@@ -28,6 +28,12 @@ assert.equal(run("normalizeLook('old-character')"), run('encodeLook(DEFAULT_LOOK
 assert.equal(run("normalizeLook('t2zzzzzzzzz99')"), run('encodeLook({...DEFAULT_LOOK,num:99})'));
 assert.equal(run("aiLook('ai12')"), run("aiLook('ai12')"));
 assert.notEqual(run("aiLook('ai12')"), run("aiLook('ai11')"));
+for (const mine of ['null', "aiLook('coach1')", "aiLook('coach2')"]) {   // 練習模式的 6 個人：臉型、髮型都不一樣，也不像玩家
+  const looks = run(`[0,1,2,3,4,5].map(k => decodeLook(practiceLook(k, ${mine})).real)`), me = run(`decodeLook(${mine}).real`);
+  const all = me ? [me, ...looks] : looks;
+  for (const key of ['face', 'hair']) assert.equal(new Set(all.map(q => q.sex + '/' + q[key])).size, all.length, `${mine} ${key}`);
+  assert.equal(run(`practiceLook(2, ${mine})`), run(`practiceLook(2, ${mine})`));
+}
 for (const team of [-1, 0, 1, undefined]) {
   context.team = team;
   assert.equal(run('teamKit(team)'), team === 1 ? 'blue' : 'orange');
