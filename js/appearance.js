@@ -101,3 +101,14 @@ export function aiLook(id) {
   for (const char of String(id)) seed = (Math.imul(seed, 31) + char.charCodeAt(0)) >>> 0;
   return encodeReal(randomReal(seed));   // 電腦球員也是新角色
 }
+// 練習模式的教練、攻擊手、攔網的人：第 k 個永遠是同一個人；臉型或髮型跟玩家（mine）、前面的人一樣就跳過
+export function practiceLook(k, mine) {
+  const seen = [decodeLook(mine).real].filter(Boolean); let code, i = 0;   // 臉型、髮型存在 .real（外層的 hair 是舊公仔的）
+  for (let n = 1; n <= 60; n++) {
+    code = aiLook('coach' + n); const L = decodeLook(code).real;
+    if (seen.some(q => q.sex === L.sex && (q.face === L.face || q.hair === L.hair))) continue;
+    if (i++ === k) return code;
+    seen.push(L);
+  }
+  return code;
+}

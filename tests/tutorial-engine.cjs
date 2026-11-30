@@ -61,7 +61,7 @@ function engine() {
     skill: {}, hands: {}, pose: 'hold', AVP: { idle: {} }, SFX: { floorT: 0 }, SPIN_AX: new Vector(), ballSpinRate: () => 0, BALL_SPIN_STEP: 0.45,
     vmIsPractice: () => true, STA: { v: 1 }, locked: () => true, tpActive: () => !!c.third,
     clamp: (x, lo, hi) => Math.max(lo, Math.min(hi, x)), rkGauss: () => 0,
-    newBallMesh: () => new Object3D(), makeAvatar: () => ({ g: new Object3D() }), myChar: () => null,
+    newBallMesh: () => new Object3D(), makeAvatar: () => ({ g: new Object3D() }), myChar: () => null, practiceLook: () => null,
     avDrive: noop, avBlockPose: () => ({}), setMenuClose: noop, unlockMouse: noop,
     toast: noop, recHit: noop, vbImpact: noop, vbFx: noop, vbBlockFx: noop, vbSpinFor: () => null,
     vbPep: () => null, vmSecond: () => false, vmThird: () => false, vbHardDefl: () => null,

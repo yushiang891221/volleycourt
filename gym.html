@@ -1087,8 +1087,8 @@ body.lobby-mode #game-loading { display: none !important; }   /* 大廳背景：
 <script type="module" id="app-script">
 import * as THREE from 'three';
 import { preloadAvatars, makeToyAvatar, decodeLook, kitOf, OPTIONS as LOOK_OPTIONS } from './js/avatar-toy.js';
-import { readLook, normalizeLook, teamKit, aiLook, myLookCode, readTeamJersey, readWornJersey } from './js/appearance.js';
-import { preloadReal, attachReal, driveReal, setRealObstacles, preloadHeadsFor } from './js/avatar-real.js';   // 新角色（寫實身體＋VRoid 日系頭）
+import { readLook, normalizeLook, teamKit, aiLook, practiceLook, myLookCode, readTeamJersey, readWornJersey } from './js/appearance.js';
+import { preloadReal, attachReal, driveReal, setRealObstacles, preloadHeadsFor, makeRealArms, poseRealArms, disposeRealArms } from './js/avatar-real.js';   // 新角色（寫實身體＋VRoid 日系頭）
 import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪一台   // 個人球衣 J4：別人送來的球衣代碼
 import { myTitle, myWheel, EMOTES } from './js/progress.js';   // WEB-010：稱號、T 輪盤
@@ -6560,7 +6560,8 @@ function mkArm(side) {
   const tt = new THREE.Mesh(new THREE.SphereGeometry(0.0088, 8, 6), skinM); tt.position.z = 0.028; thj.add(tt);
   th.userData.j = thj;
   hand.traverse((q) => { q.userData.noPick = true; });
-  return { side, fore, upper, hand, fingers, th, parts, cur: null };
+  const meshes = []; for (const o of [fore, upper, elbow, hand]) o.traverse((q) => { if (q.isMesh) meshes.push(q); });
+  return { side, fore, upper, hand, fingers, th, parts, meshes, cur: null };
 }
 const armL = mkArm(-1), armR = mkArm(1);
 // 手的外觀照自己的角色：膚色、袖型（無袖／短袖／長袖／短版）、球衣顏色、袖口、護腕；換了角色或隊服就跟著換
@@ -6581,6 +6582,23 @@ function fpArmLook() {
     P.foreSl.visible = P.cuff.visible = top === 2; P.elbow.material = top === 2 ? sleeveM : skinM;
     P.band.visible = !!wr && top !== 2;
   }
+}
+// 2026-11-30 使用者：第一人稱的手要是新角色 → 畫新角色自己的手臂（js/avatar-real.js）；上面那雙簡單的手只用來算位置（新角色載不到時才顯示）
+//   手腕、手肘方向、手指、掌心都照姿勢表（applyPose 算好的 arm.cur），換角色、換隊服就重做。只在畫面端呼叫（14-loop）
+const FP_REAL = { R: null, key: '', t: 0 };
+function fpRealArms() {
+  if (!REAL_ON || !armL.cur || !armR.cur || !armL.sh || !armR.sh) return;
+  const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - FP_REAL.t) / 1000)); FP_REAL.t = now;
+  if (FP_LOOK.key && FP_LOOK.key !== FP_REAL.key) {
+    FP_REAL.key = FP_LOOK.key; const old = FP_REAL.R;
+    try { FP_REAL.R = makeRealArms(decodeLook(myChar()), VM.on ? teamKit(vmTeamOf(vmMe())) : readWornJersey() || teamKit(-1)); } catch (e) { console.warn('[第一人稱的手]', e); FP_REAL.R = null; }
+    if (old) disposeRealArms(old);
+    if (FP_REAL.R) hands.add(FP_REAL.R.root);
+    for (const arm of [armL, armR]) for (const m of arm.meshes) m.layers.set(FP_REAL.R ? 31 : 0);   // 31＝鏡頭看不到的圖層（不動 visible：護腕、袖子會自己開關）
+  }
+  if (!FP_REAL.R) return;
+  const of = (arm) => ({ S: arm.sh, E: arm.cur.e, W: arm.cur.w, F: arm.cur.f, N: arm.cur.n });
+  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt);
 }
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 // 姿勢（鏡頭座標：x 右、y 上、z 往後；鏡頭看 -z）。e 手肘、w 手腕、f 手指方向、n 掌心方向、c 手指彎曲
@@ -6648,12 +6666,13 @@ function applyPose(dt, snap) {
     const c = arm.cur;
     // 按住 V 轉手臂平台（照參考圖：球在哪一側就壓低那一側的肩膀）：整個上半身連肩膀一起轉（往那側轉＋那側肩膀往下），
     //   兩隻手臂跟著整組轉、長度不變（2026-11-23 使用者：轉角度時手不能變短；滑鼠往右＝右肩高、左肩低，手被帶到右邊）
-    const rt = (pose === 'bump' || pose === 'bumpHit') && walk.recv && walk.recv.hold ? Math.sin(((walk.recvTilt || 0) / 0.8) * Math.PI / 2) : 0;
-    arm.tilt = (arm.tilt || 0) + (rt - (arm.tilt || 0)) * k;
-    const tl = arm.tilt; _tiltE.set(0, -tl * 0.55, tl * 0.32, 'YXZ'); _tiltQ.setFromEuler(_tiltE);   /* 往右轉（手到右邊）＋右肩往上 */
+    const rt = (pose === 'bump' || pose === 'bumpHit') && walk.recv && walk.recv.hold ? (walk.recvTilt || 0) / 0.8 : 0;
+    arm.tilt = Math.abs(rt - (arm.tilt || 0)) < 0.15 ? rt : (arm.tilt || 0) + (rt - (arm.tilt || 0)) * k;   /* recvTilt 本身已經有速度上限：直接照它畫，看到的手就是判定的位置；放開 V 才平滑收回 */
+    const tl = arm.tilt; _tiltE.set(0, -tl * 0.75, tl * 0.45, 'YXZ');   /* 2026-11-30 加大：手往旁邊約 0.45 m、平台中心約 0.36 m，跟第三人稱和碰球判定一樣 */ _tiltQ.setFromEuler(_tiltE);   /* 往右轉（手到右邊）＋右肩往上 */
     const rotP = (a) => V3(a).sub(FP_PIV).applyQuaternion(_tiltQ).add(FP_PIV), rotD = (a) => V3(a).applyQuaternion(_tiltQ);
     (arm.sh || (arm.sh = new THREE.Vector3())).copy(rotP([FP_SH[0] * arm.side, FP_SH[1], FP_SH[2]]));
-    c.e.lerp(rotP(tgt.e), k); c.w.lerp(rotP(tgt.w), k); c.f.lerp(rotD(tgt.f).normalize(), k).normalize(); c.n.lerp(rotD(tgt.n).normalize(), k).normalize(); c.c += (tgt.c - c.c) * k;
+    const kt = rt || Math.abs(tl) > 0.02 ? Math.max(k, 1 - Math.exp(-dt * 45)) : k;   // 轉平台時手緊跟著（不要比判定慢）
+    c.e.lerp(rotP(tgt.e), kt); c.w.lerp(rotP(tgt.w), kt); c.f.lerp(rotD(tgt.f).normalize(), k).normalize(); c.n.lerp(rotD(tgt.n).normalize(), k).normalize(); c.c += (tgt.c - c.c) * k;
     // 網子：指尖（手腕往手指方向 17 cm）離網面至少 6 cm；手腕已經高過網子上緣＝手伸過網上方（攔網本來就可以），不擋
     if (NP) {
       hands.localToWorld(_npW.copy(c.w)); const wy = _npW.y;
@@ -8034,8 +8053,10 @@ function avDivePose(dir, down) { const sn = Math.sin(dir), side = Math.abs(sn) >
 // 攔網的姿勢加上雙手往左右移（s＞0＝往人物的右手邊；右手往外張、左手往內收）
 // 接球轉平台（全身，第三人稱和別人看到的你）：t＞0＝右肩抬高、左肩壓低，身體往右轉、兩隻手臂一起被帶到右邊；t＜0 反過來
 function avRecvPose(P, t) {
-  if (!t || !P || !P.sh) return P; const k = Math.sin(clamp(t / 0.8, -1, 1) * Math.PI / 2);
-  return { ...P, sh: [[P.sh[0][0], P.sh[0][1] + k * 0.45], [P.sh[1][0], P.sh[1][1] - k * 0.45]], shy: [0.06 * k, -0.06 * k], tw: (P.tw || 0) - k * 0.35, hab: [(P.hab || [0, 0])[0] + k * 0.12, (P.hab || [0, 0])[1] - k * 0.05] };
+  if (!t || !P || !P.sh) return P; const k = clamp(t / 0.8, -1, 1);
+  // 2026-11-30 使用者：左右擺的動作不明顯、效果卻很大 → 腰轉最多約 54 度、上身側倒約 20 度（那側肩膀壓低）、頭轉回來看前面。
+  //   量過：轉到底手往旁邊約 0.45 m、前臂平台中心約 0.36 m；碰球判定（vbRecvStep）用同樣的 0.36 m，一起改才不會又對不上
+  return { ...P, sh: [[P.sh[0][0], P.sh[0][1] + k * 0.45], [P.sh[1][0], P.sh[1][1] - k * 0.45]], shy: [0.06 * k, -0.06 * k], tw: (P.tw || 0) - k * 0.95, lean: (P.lean || 0) - k * 0.35, head: [P.head?.[0] || 0, (P.head?.[1] || 0) + k * 0.6], hab: [(P.hab || [0, 0])[0] + Math.max(0, k) * 0.22, (P.hab || [0, 0])[1] + Math.max(0, -k) * 0.22] };
 }
 function avBlockPose(s) { if (!s) return AVP.block; const k = s * 1.1; return { ...AVP.block, sh: [[-2.78, 0.08 + k], [-2.78, 0.08 - k]], tw: -k * 0.3 }; }
 // 套用姿勢：姿勢本身（接球、舉球…）每個關節平滑靠過去；走路／跑步的步伐另外疊上去（不會被平滑吃掉，步伐才有力）
@@ -8755,7 +8776,7 @@ function emoPose(k, t) {
   if (k === 'taunt') { const w = Math.sin(t * 9); return { ...AVP.taunt, el: [1.3 + 0.45 * w, 1.3 + 0.45 * w] }; }   // 手掌朝上一勾一勾
   return AVP.hi5Up;
 }
-function myPoseCode() { if (walk.emote?.keyframes) return 0; if (walk.dive || walk.down > 0) { const sn = Math.sin(walk.diveDir || 0); return walk.diveFish ? 10 : sn < 0 ? 11 : 12; } if (walk.emote && performance.now() < walk.emote.until) return { taunt: 16, slap: 15, gather: 17 }[walk.emote.k] || 14; if (window.__rkOn) { const P = RK.P[RK.my]; return P.swing ? (P.swing.over ? 7 : 8) : 6; } if (walk.air && walk.air.block) return 9; if (walk.spike) return walk.spike.hit ? 4 : walk.air ? 5 : 1; if (walk.serve) return walk.serve.hit ? 4 : 1; if (walk.swing) return walk.swing.done ? 4 : walk.air ? 5 : 4;   /* A3：真的碰到球才送扣球動作（以前一按就送，提早按的話別人先看到揮完的手） */ if (walk.ohQ) return 2; if (walk.air) return 5; if (walk.setQ || walk.setAim) return 2; if (walk.recv) return walk.crouch ? 3 : 19; if (skill.mode === 'set' || pose === 'setPush') return 2; if (skill.mode === 'bump' || pose === 'bumpHit') return walk.crouch ? 3 : 19; return walk.hold ? 1 : vbApproachK() > 0.4 ? 13 : walk.crouch && !walk.air ? 18 : 0; }
+function myPoseCode() { if (walk.emote?.keyframes) return 0; if (walk.dive || walk.down > 0) { const sn = Math.sin(walk.diveDir || 0); return walk.diveFish ? 10 : sn < 0 ? 11 : 12; } if (walk.emote && performance.now() < walk.emote.until) return { taunt: 16, slap: 15, gather: 17 }[walk.emote.k] || 14; if (window.__rkOn) { const P = RK.P[RK.my]; return P.swing ? (P.swing.over ? 7 : 8) : 6; } if (walk.air && walk.air.block) return 9; if (walk.spike) return walk.spike.hit ? 4 : walk.air ? 5 : 1; if (walk.serve) return walk.serve.hit ? 4 : 1; if (walk.swing) return walk.swing.done ? 4 : walk.air ? 5 : 4;   /* A3：真的碰到球才送扣球動作（以前一按就送，提早按的話別人先看到揮完的手） */ if (walk.ohQ) return 2; if (walk.air) return walk.air.swung && !walk.charge ? 4 : 5; if (walk.setQ || walk.setAim) return 2; if (walk.recv) return walk.crouch ? 3 : 19; if (skill.mode === 'set' || pose === 'setPush') return 2; if (skill.mode === 'bump' || pose === 'bumpHit') return walk.crouch ? 3 : 19; return walk.hold ? 1 : vbApproachK() > 0.4 ? 13 : walk.crouch && !walk.air ? 18 : 0; }
 // WEB-018 network correction only.
 function netSmoothBall(b, dt, courts) {
   const p = b.m.position, before = p.clone();
@@ -10089,7 +10110,7 @@ document.addEventListener('mousemove', (e) => {
   e = { movementX: md[0], movementY: md[1] };
   if (EMO.menu) { emoMenuMove(e.movementX, e.movementY); return; }   // 互動選單開著：滑鼠移動的是選單游標，不轉頭
   if (setMenuHolds()) { if (SETM.m) setMenuMove(e.movementX, e.movementY); return; }   // 舉球轉盤開著：滑鼠移動的是轉盤游標，視角不轉；往選項方向拖一下就舉
-  if (walk.recv && walk.recv.hold) { vbRecvTilt(e.movementX * 0.004 * VBSettings.values.sensitivity); walk.pitch = clamp(walk.pitch - e.movementY * LOOK_SENS * VBSettings.values.sensitivity, -1.2, 1.1); return; }   // 按住 V：滑鼠左右轉手臂平台（頭不轉）
+  if (walk.recv && walk.recv.hold) { vbRecvTilt(e.movementX * 0.004 * VBSettings.values.sensitivity);   /* 滑鼠每移 1 格手往旁邊約 2.3 mm（攔網 3 mm）：不會比攔網靈敏 */ walk.pitch = clamp(walk.pitch - e.movementY * LOOK_SENS * VBSettings.values.sensitivity, -1.2, 1.1); return; }   // 按住 V：滑鼠左右轉手臂平台（頭不轉）
   if (walk.air && walk.air.block) { walk.blkAim = clamp((walk.blkAim || 0) + e.movementX * 0.003 * VBSettings.values.sensitivity, -0.5, 0.5); walk.pitch = clamp(walk.pitch - e.movementY * LOOK_SENS * VBSettings.values.sensitivity, -1.2, 1.1); return; }   // 攔網：左右移動雙手（封直線或斜線），頭不轉
   walk.lookT = performance.now(); walk.yaw -= e.movementX * LOOK_SENS * VBSettings.values.sensitivity; walk.pitch = clamp(walk.pitch - e.movementY * LOOK_SENS * VBSettings.values.sensitivity, -1.2, 1.1);
 });
@@ -11389,7 +11410,7 @@ function vbSwingStep(dt) {
     else if (best) s.prev = best.d;
     else if (s.t > 0.62) { tutEv('whiff', {}); s.done = true; s.doneT = s.t; pose = 'swing'; if (balls.some((b) => b.m.position.distanceTo(H) < 2.4)) toast('揮空了：等「攻擊！」出現（球會發亮）再按左鍵', 1500); }
   }
-  if (s.done && s.t > s.doneT + 0.3) { walk.swing = null; pose = walk.air && walk.air.block ? 'block' : 'hold'; hands.visible = !!walk.hold || !!(walk.air && walk.air.block); }
+  if (s.done && s.t > s.doneT + 0.3) { walk.swing = null; if (walk.air) walk.air.swung = true;   /* 這一跳已經揮過：落地前維持收手，不再擺拉弓（2026-11-30 使用者：扣完球又拉弓一次） */ pose = walk.air && walk.air.block ? 'block' : 'hold'; hands.visible = !!walk.hold || !!(walk.air && walk.air.block); }
 }
 // 給落點和球速：球速快＝壓下去的直線，慢＝拋物線（找飛行時間讓出手速度剛好是 spd）
 function vbShotVel(p, tx, tz, spd) {
@@ -11543,16 +11564,22 @@ function vbReceive() {
   if (walk.hold || skill.mode) { skillPress('bump'); return; }
   if ((walk.keys.has('shift') || walk.joyRun) && vbDive()) return;   // 衝刺中按接球＝撲救
   if (walk.dive || walk.down > 0) return;
-  walk.recv = { t0: performance.now(), prev: null, hold: true }; walk.recvTilt = 0; pose = 'bump'; hands.visible = true;
+  walk.recv = { t0: performance.now(), prev: null, hold: true }; walk.recvTilt = walk.recvAim = 0; pose = 'bump'; hands.visible = true;
 }
 // 2026-11-23 使用者：接球改成按住 V 才把手擺出來、放開就收；按住時滑鼠左右＝壓低一邊肩膀、把手臂平台轉向那一側（球在兩側要靠這個或移動去接）
-// 數字直接寫在用到的地方（檢查程式會把單一函式抽出來跑）：平台最多轉 0.8 弧度（約 45 度）；轉到底平台往旁邊移 0.45 m；球彈出去的方向跟著平台轉 0.55 倍
+// 數字直接寫在用到的地方（檢查程式會把單一函式抽出來跑）：平台最多轉 0.8 弧度（約 45 度）；轉到底平台往旁邊移 0.36 m、往前少 0.1 m（2026-11-30 照畫面上手的實際位置，跟轉的角度等比例）；球彈出去的方向跟著平台轉 0.55 倍
 function vbReceiveEnd() {
   const r = walk.recv; if (!r || !r.hold) return;
-  walk.recv = null; walk.recvTilt = 0;
+  walk.recv = null; walk.recvTilt = walk.recvAim = 0;
   if (!walk.hold && !(walk.flash > 0)) { hands.visible = false; pose = 'hold'; }
 }
-function vbRecvTilt(dx) { if (walk.recv && walk.recv.hold) walk.recvTilt = clamp((walk.recvTilt || 0) + dx, -0.8, 0.8); }
+// 2026-11-30 使用者：接球左右太靈敏，要跟攔網一樣 → 滑鼠只決定要轉到哪（recvAim），手臂（recvTilt）用跟攔網的手差不多的速度（每秒約 1.5 m）跟過去，不會一甩就到底
+function vbRecvTilt(dx) { if (walk.recv && walk.recv.hold) walk.recvAim = clamp((walk.recvAim || 0) + dx, -0.8, 0.8); }
+function vbRecvHands(dt) {
+  if (!(walk.recv && walk.recv.hold)) return;
+  const d = (walk.recvAim || 0) - (walk.recvTilt || 0), m = 2.6 * dt;   // 2.6 弧度／秒：手往旁邊約每秒 1.5 m，跟攔網的手差不多（轉到底約 0.3 秒）
+  walk.recvTilt = (walk.recvTilt || 0) + clamp(d, -m, m);
+}
 // 撲救：往最近一顆來球會掉到地上的地方撲（5 m 內），接的範圍變大、可以撈到很低的球，但回球品質打八折
 function vbDive() {
   if (walk.emote?.keyframes) return false;
@@ -11574,8 +11601,8 @@ function vbRecvStep() {
   if (!r.hold && performance.now() - r.t0 > 700) { tutEv('recvMiss', {}); walk.recv = null; if (!walk.hold && !(walk.flash > 0)) { hands.visible = false; pose = 'hold'; } return; }
   // 撲救：手伸出去的位置（身體前方 0.55 m）0.85 m 內、撲出去 0.12 秒後（身體已經伸直）才碰得到
   // 按住 V：碰球的地方是手臂平台（身體前方 0.42 m，滑鼠左右轉平台時跟著往那一側移），範圍很小——球在兩側沒移動、沒轉平台就碰不到
-  const [fx0, fz0] = vbFwd(), dv = walk.dive, side = r.dive ? 0 : Math.sin((walk.recvTilt || 0) / 0.8 * Math.PI / 2) * 0.45;   // 滑鼠往右＝右肩高、左肩低 → 手被帶到右邊（接右邊的球）
-  const cx = walk.x + fx0 * (r.dive ? 0.55 : 0.42) - fz0 * side, cz = walk.z + fz0 * (r.dive ? 0.55 : 0.42) + fx0 * side;
+  const [fx0, fz0] = vbFwd(), dv = walk.dive, rk = r.dive ? 0 : (walk.recvTilt || 0) / 0.8, side = rk * 0.36, fwd = r.dive ? 0.55 : 0.42 - 0.1 * Math.abs(rk);   // 滑鼠往右＝右肩高、左肩低 → 手被帶到右邊（接右邊的球）
+  const cx = walk.x + fx0 * fwd - fz0 * side, cz = walk.z + fz0 * fwd + fx0 * side;
   if (r.dive && (!dv || dv.t < 0.12)) { if (!dv) { tutEv('recvMiss', {}); walk.recv = null; } return; }
   const R = r.dive ? 0.55 : 0.4 * (VB.assist ? 1.2 : 1), top = r.dive ? 1.0 : 1.45 + (walk.air ? walk.air.y : 0), low = r.dive ? 0.06 : 0.2, hy = r.dive ? 0.35 : walk.crouch ? 0.6 : 0.8; let best = null;
   const costOf = (q) => { const dh = Math.hypot(q.x - cx, q.z - cz); return dh > R || q.y < low || q.y > top ? null : dh + Math.abs(q.y - hy) * 0.6; };
@@ -11682,7 +11709,8 @@ function vbDoReceive(o, dive) {
   const target = vbReceiveTarget({b, p, fx: afx, fz: afz, q, note, dive, vin, onLine, run});
   ({q, note} = target);
   const {ct, second, tx, tz, ty, T, back, defl} = target;
-  const plat = new THREE.Vector3(walk.x + fx * (dive ? 0.95 : 0.42), dive ? Math.max(0.15, p.y) : 0.72 + (walk.air ? walk.air.y : 0), walk.z + fz * (dive ? 0.95 : 0.42)), cp = p.clone().lerp(plat, 0.6);   // 前臂平台
+  const pk = tilt / 0.8, pf = dive ? 0.95 : 0.42 - 0.1 * Math.abs(pk), ps = pk * 0.36;   // 球貼到手臂平台實際的位置（有往旁邊擺就在旁邊）
+  const plat = new THREE.Vector3(walk.x + fx * pf - fz * ps, dive ? Math.max(0.15, p.y) : 0.72 + (walk.air ? walk.air.y : 0), walk.z + fz * pf + fx * ps), cp = p.clone().lerp(plat, 0.6);   // 前臂平台
   b.spike = null; vbMine(b);
   pose = 'bumpHit'; hands.visible = true; walk.flash = 0.45; skill.dip = 0.05; staPay('bump');
   const over = ct && ((vmThird() && q >= 0.32) || back);   // 第三球：下手把球送高高的過網（落在對面深處）；太衝＝平平的直接回對面
@@ -12491,7 +12519,7 @@ function vbOwnSide(b) {
 }
 // 球下一格會在哪裡（比賽中觸球判斷用：最近的那一刻就碰，不等球跑過頭）
 function vbNext(b) { const h = (VB.dt || 1 / 60) * VB.ts; return new THREE.Vector3(b.m.position.x + b.v.x * h, b.m.position.y + b.v.y * h - 4.9 * h * h, b.m.position.z + b.v.z * h); }
-function vbUpdate(dt) { VB.dt = dt; emoStep(); vbBlockHands(dt); hands.position.x += ((walk.air && walk.air.block ? (walk.blkShift || 0) * 0.7 : 0) - hands.position.x) * 0.4;   /* 第一人稱攔網的雙手跟著左右移 */ vbAimRing(); vbTurn(dt); vbParts(dt); vbSwingStep(dt); vbOverheadStep(); vbRecvStep(); vbSetStep(); vbNpcStep(dt); vbCamAssist(dt); vbRings(); vbCue(); }
+function vbUpdate(dt) { VB.dt = dt; emoStep(); vbBlockHands(dt); vbRecvHands(dt); hands.position.x += ((walk.air && walk.air.block ? (walk.blkShift || 0) * 0.7 : 0) - hands.position.x) * 0.4;   /* 第一人稱攔網的雙手跟著左右移 */ vbAimRing(); vbTurn(dt); vbParts(dt); vbSwingStep(dt); vbOverheadStep(); vbRecvStep(); vbSetStep(); vbNpcStep(dt); vbCamAssist(dt); vbRings(); vbCue(); }
 const TP = { manual: null, av: null, ball: null, saved: null };
 function tpActive() { if (!walk.on || window.__rkOn || RP.on || (walk.sit && !LOBBY_MODE) || walk.paused) return false;   /* 大廳：坐下也看得到自己（坐在椅子上） */ return TP.manual != null ? TP.manual : VBSettings.values.third && (VM.on || !!VB.npc || coarse()); }   /* 手機：走到哪都預設第三人稱（設定裡關掉第三人稱就照舊） */
 // 我現在的全身姿勢：[姿勢, 這一格靠近的比例]
@@ -12502,7 +12530,8 @@ function vbApproachK() {
   return d < 4 ? clamp((4.2 - d) / 2.4, 0, 1) * clamp((v - 1.0) / 1.2, 0, 1) : 0;
 }
 // 空中：起跳前 0.12 秒雙手往上甩，接著 0.18 秒內變成拉弓躬身
-function vbAirPose() { const t = walk.air ? walk.air.t : 1; return t < 0.12 ? AVP.takeoff : t < 0.3 ? avMix(AVP.takeoff, AVP.airUp, (t - 0.12) / 0.18) : AVP.airUp; }
+function vbAirPose() { if (walk.air && walk.air.swung && !walk.charge && !(walk.swing && !walk.swing.done)) return AVP.spikeFollow;   /* 揮完手：收手等落地；又按住蓄力或再揮一次才重新拉弓 */
+  const t = walk.air ? walk.air.t : 1; return t < 0.12 ? AVP.takeoff : t < 0.3 ? avMix(AVP.takeoff, AVP.airUp, (t - 0.12) / 0.18) : AVP.airUp; }
 function myAvPose() {
   if (walk.emote?.keyframes) return [emoKeySample(walk.emote.k, (performance.now() - walk.emote.t0) / 1000, walk.emote.dir).pose, 1];
   const fast = 0.55, k = 0.3, game = VM.on || VB.npc;
@@ -13725,9 +13754,51 @@ const TUT_COACH = {
     this.zoneMesh.position.set(this.zone.p.x,.045,this.zone.p.z);
   },
   avatar(p) {
-    const av = makeAvatar('#30A46C', myChar());
+    const av = makeAvatar('#30A46C', practiceLook(this.objects.filter(o => o.userData.cast).length, myChar()));   // 每個人長得不一樣（2026-11-30 使用者：全部都是自己有點恐怖）
+    av.g.userData.cast = true;
     av.g.position.copy(p); this.face(av);
     scene.add(av.g); this.objects.push(av.g); return av;
+  },
+  // 拋球的人（2026-11-30 使用者：餵球的人沒有拋球動作、球從莫名其妙的地方衝出來）：
+  //   平常雙手捧著球 → 要餵球前 TOSS_MS 開始蹲低、再往上拋 → 時間到（this.next）球從手上離開
+  TOSS_MS: 600,
+  TP_HOLD: { sh: [[-0.62, -0.1], [-0.62, -0.1]], el: [0.95, 0.95], hip: [0.12, 0.12], kn: [0.22, 0.22], hab: [0.1, 0.1], sp: 0.08, tw: 0, arm: 0, gait: 0 },
+  TP_DIP: { sh: [[-0.42, -0.1], [-0.42, -0.1]], el: [0.55, 0.55], hip: [0.62, 0.62], kn: [1.0, 1.0], hab: [0.12, 0.12], sp: 0.36, tw: 0, arm: 0, gait: 0 },
+  TP_UP: { sh: [[-1.9, -0.06], [-1.9, -0.06]], el: [0.3, 0.3], hip: [0.04, 0.04], kn: [0.08, 0.08], hab: [0.1, 0.1], sp: -0.06, tw: 0, head: [-0.2, 0], arm: 0, gait: 0 },
+  throwBy(av) {
+    if (!av.rig) return;   // 沒有骨架（測試）：維持時間到直接出球
+    const ball = new THREE.Group(); ball.add(newBallMesh()); ball.visible = false; (av.real ? av.real.B.middle_01_r : av.hands[0]).add(ball); this.objects.push(ball);   /* 掛在手上，球才不會比手慢一格 */
+    this.thrower = { av, ball, t0: 0, rel: -Infinity };
+  },
+  // 兩隻手中間（球心）；新角色用看得到的那雙手
+  throwPoint(av, out) {
+    const B = av.real && av.real.B, a = B ? B.middle_01_l : av.hands[1], b = B ? B.middle_01_r : av.hands[0];
+    out.copy(a.getWorldPosition(new THREE.Vector3())).add(b.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+    out.y += BALL_R * 0.6; return out;
+  },
+  // 可以出球了嗎；有拋球的人就先做拋球動作
+  feedReady(now, ok) {
+    const T = this.thrower;
+    if (!T) return now >= this.next && ok;
+    if (!ok) { T.t0 = 0; return false; }
+    if (!T.t0 && now >= this.next - this.TOSS_MS) T.t0 = now;
+    return !!T.t0 && now >= T.t0 + this.TOSS_MS;
+  },
+  throwFrame(now) {
+    const T = this.thrower; if (!T) return;
+    const s = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, k = T.t0 ? (now - T.t0) / this.TOSS_MS : 0, r = now - T.rel;
+    const hold = this.next < Infinity && now >= this.next - 1500 || T.t0;
+    const spike = !T.t0 && this.id === 'recv' && (this.toss || now < this.hitUntil);   // 站在箱子上扣球的教練：出手後換成拉弓、扣球（在 frame 裡）
+    if (!spike) avDrive(T.av, hold ? (k < 0.5 ? avMix(this.TP_HOLD, this.TP_DIP, s(k / 0.5)) : avMix(this.TP_DIP, this.TP_UP, 0.6 * s((k - 0.5) / 0.5)))   /* 手到胸口～臉的高度就放球，手再順勢往上 */
+      : r < 350 ? this.TP_UP : AVP.ready, T.t0 ? 0.6 : r < 350 ? 0.4 : 0.2);
+    T.ball.visible = !!hold && (!T.av.real || T.av.real.root.visible);
+    if (T.ball.visible) { const h = T.ball.parent; h.worldToLocal(this.throwPoint(T.av, T.ball.position)); T.ball.scale.setScalar(1 / (h.getWorldScale(new THREE.Vector3()).x || 1)); }
+  },
+  // 球離手：傳回出球的位置
+  throwRelease(now, fallback) {
+    const T = this.thrower; if (!T) return fallback;
+    const p = this.throwPoint(T.av, new THREE.Vector3());
+    T.t0 = 0; T.rel = now; T.ball.visible = false; return p;
   },
   startDrill(mode, setType, interval) {
     if (!this.start('drill')) return false;
@@ -13755,6 +13826,7 @@ const TUT_COACH = {
         }
       }
     }
+    if (d.feeder || this.coach) this.throwBy(d.feeder || this.coach);
     this.settled = true; this.paused = false; this.next = performance.now() + 900;
     return true;
   },
@@ -13762,15 +13834,15 @@ const TUT_COACH = {
     const d = this.drill;
     const index = Math.floor(Math.random() * d.hitters.length);
     d.hitter = d.hitters[index]; d.strike = false;
-    const from = d.mode === 'defense' ? d.handBalls[index].getWorldPosition(new THREE.Vector3()) : (d.feeder || this.coach).g.position.clone();
+    let from = d.mode === 'defense' ? d.handBalls[index].getWorldPosition(new THREE.Vector3()) : (d.feeder || this.coach).g.position.clone();
     if (d.mode !== 'defense') from.y = d.mode === 'atk' || d.mode === 'set' ? 1.1 : 2.1;
+    if (d.mode !== 'defense') from = this.throwRelease(now, from);
     const mesh = newBallMesh(); mesh.position.copy(from);
     const ball = { m: mesh, v: new THREE.Vector3(), rest: 0 };
     mesh.userData.ball = ball; ballsGroup.add(mesh); balls.push(ball); this.owned.add(ball);
     this.ball = ball; this.settled = false; this.next = Infinity; d.poseUntil = now + 500;
     if (d.mode === 'atk') {
       d.awaitingSet = true;
-      d.feedPoseUntil = now + 500;
       d.poseUntil = 0;
       const target = this.coach.g.position.clone(); target.y = 2.1;
       const seconds = 1.5;
@@ -13801,8 +13873,8 @@ const TUT_COACH = {
   drillFrame(now) {
     const d = this.drill, ball = this.ball;
     if (d.mode === 'atk') this.face(this.coach);
-    if (d.feeder) avDrive(d.feeder, now < d.feedPoseUntil ? AVP.bump : AVP.ready, 0.45);
-    if (this.coach) avDrive(this.coach, now < d.poseUntil ? (d.mode === 'set' ? AVP.bump : AVP.setPush) : AVP.ready, 0.45);
+    this.throwFrame(now);
+    if (this.coach && this.thrower?.av !== this.coach) avDrive(this.coach, now < d.poseUntil ? AVP.setPush : AVP.ready, 0.45);
     for (const av of d.hitters) {
       const active = av === d.hitter;
       avDrive(av, active && d.strike ? AVP.airUp : active && now < d.hitUntil ? AVP.spikeHit : AVP.ready, 0.45);
@@ -13833,7 +13905,7 @@ const TUT_COACH = {
         d.strike = false; d.hitUntil = now + 420;
       }
     }
-    if (now < this.next || (!locked() && !coarse())) return;
+    if (!this.feedReady(now, locked() || coarse())) return;
     if (ball) {
       ball.m.removeFromParent(); this.owned.delete(ball);
       const i = balls.indexOf(ball); if (i >= 0) balls.splice(i, 1);
@@ -13859,7 +13931,7 @@ const TUT_COACH = {
       if (object.isMesh || object.isLine) { object.geometry.dispose(); object.material.dispose(); }
     }
     this.objects = []; this.mate = null; this.ring = null; this.ball = null; this.next = 0;
-    this.coach = null; this.toss = null; this.cj = 0; this.pending=null;this.afterLanding=null;this.zone=null;this.zoneMesh=null;this.blockers=[];this.hitters=[];this.activeHitter=null;this.path=null;this.hitUntil=0;
+    this.coach = null; this.thrower = null; this.toss = null; this.cj = 0; this.pending=null;this.afterLanding=null;this.zone=null;this.zoneMesh=null;this.blockers=[];this.hitters=[];this.activeHitter=null;this.path=null;this.hitUntil=0;
     if (this.held) {
       this.held.removeFromParent(); if (walk.hold === this.held) walk.hold = null;
       this.held = null;
@@ -13909,6 +13981,7 @@ const TUT_COACH = {
       }
       if(index===3)for(const z of [-3.25,3.25]){const av=this.avatar(this.world(.7,z));av.g.rotation.y=walk.yaw+Math.PI;this.blockers.push({av,jumping:false});}
     } else this.ring = this.circle(this.world(id === 'recv' ? 5 : 1.45, 0));
+    this.throwBy(this.coach);
     return null;
   },
   give() {
@@ -13924,7 +13997,8 @@ const TUT_COACH = {
   feed() {
     const id = this.id;
     const hard=id==='recv' && this.index>=2;
-    const from = this.world(hard?-1.25:id === 'recv' ? -4 : id === 'block' ? -2 : 0.9, id === 'set' || id === 'atk' ? -1.5*this.sg : 0, hard?3.15:id === 'block' ? this.TOSS.y0 : 2.2);
+    let from = this.world(hard?-1.25:id === 'recv' ? -4 : id === 'block' ? -2 : 0.9, id === 'set' || id === 'atk' ? -1.5*this.sg : 0, hard?3.15:id === 'block' ? this.TOSS.y0 : 2.2);
+    from = this.throwRelease(performance.now(), from);
     const mesh = newBallMesh(); mesh.position.copy(from);
     const ball = { m: mesh, v: new THREE.Vector3(), rest: 0 };
     mesh.userData.ball = ball; ballsGroup.add(mesh); balls.push(ball); this.owned.add(ball);
@@ -13933,13 +14007,13 @@ const TUT_COACH = {
       ball.tutorialHeavy=this.index===2;
       const target=this.recvTarget(this.index);target.y=BALL_R;
       const flight=this.index===3?.65:.32;
-      vbLaunch(ball,from,new THREE.Vector3(0,2.8,0),'set');
+      vbLaunch(ball,from,new THREE.Vector3(0,Math.sqrt(19.6*Math.max(.1,3.55-from.y)),0),'set');   // 拋到 3.55 m 高，落回 3.25 m 時扣
       this.toss={ball,receive:true,target,flight};
       const contact=from.clone();contact.y=3.25;const v=target.clone().sub(contact).multiplyScalar(1/flight);v.y+=4.9*flight;this.trajectory(contact,v);
     } else if (id === 'block') {
       const lane=this.index===3?((this.rep||0)%2===0?-3.25:3.25):0;
       const hitter=this.hitters.find(av=>Math.abs(toLocalOf(this.court,av.g.position.x,av.g.position.z)[1]-lane)<.1);
-      const cp=this.world(-1.25,lane,3.25),feedOrigin=this.coach.g.position.clone();feedOrigin.y=2.1;
+      const cp=this.world(-1.25,lane,3.25),feedOrigin=this.thrower?from.clone():this.coach.g.position.clone();if(!this.thrower)feedOrigin.y=2.1;
       const v=cp.clone().sub(feedOrigin).multiplyScalar(1/1.18);v.y+=4.9*1.18;ball.m.position.copy(feedOrigin);vbLaunch(ball,feedOrigin,v,'set');
       const target=this.world(6,lane+(this.rep%2?1:-1)*.7,BALL_R);
       this.activeHitter=hitter;if(hitter)hitter.g.rotation.y=Math.atan2(target.x-cp.x,target.z-cp.z);
@@ -14001,8 +14075,9 @@ const TUT_COACH = {
     }
     if (this.coach) this.face(this.coach);   // 拋球／餵球的教練一直面向玩家
     if (this.toss) this.tossStep(now);
-    if(this.id==='block'){if(this.coach)avDrive(this.coach,this.toss?AVP.setPush:AVP.ready,.5);for(const av of this.hitters)avDrive(av,this.toss?.hitter===av?AVP.airUp:av===this.activeHitter && now<this.hitUntil?AVP.spikeHit:AVP.ready,.5);}
-    if(this.coach && this.id==='recv' && this.index>=2)avDrive(this.coach,this.toss?AVP.serveToss:now<this.hitUntil?AVP.spikeHit:AVP.ready,.5,0,false);
+    this.throwFrame(now);
+    if(this.id==='block'){for(const av of this.hitters)avDrive(av,this.toss?.hitter===av?AVP.airUp:av===this.activeHitter && now<this.hitUntil?AVP.spikeHit:AVP.ready,.5);}
+    if(this.coach && this.id==='recv' && this.index>=2 && !this.thrower?.t0 && (this.toss || now<this.hitUntil))avDrive(this.coach,this.toss?AVP.airUp:now<this.hitUntil?AVP.spikeHit:AVP.ready,.5,0,false);
     const incoming = this.incoming();
     if (this.id === 'recv' && this.ring) {
       this.ring.visible = !!incoming || this.settled;
@@ -14027,8 +14102,9 @@ const TUT_COACH = {
       if (now >= this.next) this.give();
       return;
     }
-    if (this.id === 'move' || now < this.next || !locked()) return;
-    if (this.id === 'block' && this.index!==3 && Math.hypot(walk.x - this.ring.position.x, walk.z - this.ring.position.z) > 0.8) return;
+    if (this.id === 'move') return;
+    const inRing = this.id !== 'block' || this.index===3 || Math.hypot(walk.x - this.ring.position.x, walk.z - this.ring.position.z) <= 0.8;
+    if (!this.feedReady(now, locked() && inRing)) return;
     if (this.ball) { this.ball.m.removeFromParent(); const i = balls.indexOf(this.ball); if (i >= 0) balls.splice(i, 1); this.owned.delete(this.ball); }
     this.feed();
   },
@@ -14172,7 +14248,7 @@ function drawFrame(force) {
   vbTrailStep(dt);   /* 球的軌跡光帶 */
   if (walk.on) vmWireTick();
   const tp = walk.on && tpBegin(dt);
-  if (walk.on) { vbChgPlace(); xhairPlace(); if (hands.visible) fpArmLook(); }   /* 第一人稱的手照自己的角色（只在畫面端做，伺服器不需要） */
+  if (walk.on) { vbChgPlace(); xhairPlace(); if (hands.visible) { fpArmLook(); fpRealArms(); } }   /* 第一人稱的手照自己的角色（只在畫面端做，伺服器不需要） */
   hideOccluders(window.__rkOn && RK.P[RK.my] && RK.P[RK.my].av ? RK.P[RK.my].av.g.position : tp && TP.av ? TP.av.g.position : null);
   vmWireRender(true);
   lensUpdate();
@@ -14512,7 +14588,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       down() { walk.keys.add(' '); if (walk.hold && vbAtServeLine()) startJumpServe(); else vbJump('attack', true); },
       up() { walk.keys.delete(' '); vbJumpRelease(); },   // 放開跳躍鈕：提早落下
     },
-    bump: { down(p) { if (walk.setAim) vbManualSetCancel(); vbReceive(); p.rt = 0; }, move(p, dx) { if (walk.recv && walk.recv.hold) walk.recvTilt = clamp(p.rt + dx * 0.006, -0.8, 0.8); }, up() { vbReceiveEnd(); } },   // 按住接球鈕；按著左右拖＝轉手臂平台
+    bump: { down(p) { if (walk.setAim) vbManualSetCancel(); vbReceive(); p.rt = 0; }, move(p, dx) { if (walk.recv && walk.recv.hold) walk.recvAim = clamp(p.rt + dx * 0.005, -0.8, 0.8); }, up() { vbReceiveEnd(); } },   // 按住接球鈕；按著左右拖＝轉手臂平台
     block: {
       down(p) { if (walk.setAim) vbManualSetCancel(); vbJump('block'); p.blk = walk.blkAim || 0; },
       move(p, dx) { if (walk.air && walk.air.block) walk.blkAim = clamp(p.blk + dx * 0.004, -0.5, 0.5); },

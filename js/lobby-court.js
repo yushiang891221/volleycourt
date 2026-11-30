@@ -1,0 +1,263 @@
+// 大廳等待畫面：自己和隊友站在同一座球場上（2026-11-30 使用者：要像多人連線時真的站在球場上，不是縮小貼上去）
+// 背景是從遊戲拍的照片；這裡用「拍照那台鏡頭」畫所有人（同一個 3D 空間、實際公尺），遠近大小由透視決定，腳踩在照片的地板上，影子也畫在地板上。
+// 站位和名牌位置在 js/lobby-spots.js；動作用遊戲那一份（js/emote-keys.js）。
+import * as THREE from 'three';
+import { decodeLook } from './avatar-toy.js';
+import { makePlayer, syncReal, realReadyOf, preloadReal } from './avatar-real.js';
+import { myLookCode, readWornJersey } from './appearance.js';
+import { AVP, EMO_KEYS, avMix, emoKeyDuration, emoKeySample, emoPose } from './emote-keys.js';
+import { SHOT, SIT_TYPES, coverView } from './lobby-spots.js';
+
+// 跟遊戲 avDrive 站著不動時一樣的套法（src/gym/game/07-net.js）：肩、手肘、髖、膝、外展、腳踝、上身前彎／側倒／扭轉、頭，最後不陷進地板
+const GROUND_V = new THREE.Vector3();
+function emoteDrive(av, P) {
+  if (!av?.rig) return;
+  const ext = [0, 0], hab = P.hab || [0, 0], shy = P.shy || [0, 0], ankle = P.ankle || [0, 0], head = P.head || [0, 0];
+  for (let i = 0; i < 2; i++) {
+    const sx = i === 0 ? -1 : 1, a = av.arms[i], h = av.legs[i], kn = av.knees[i];
+    if (a.userData.y0 == null) a.userData.y0 = a.position.y; a.position.y = a.userData.y0 + shy[i];
+    a.rotation.set(P.sh[i][0], 0, sx * P.sh[i][1]); av.elbows[i].rotation.x = -P.el[i];
+    h.rotation.set(-P.hip[i], 0, sx * hab[i]); kn.rotation.x = P.kn[i];
+    ext[i] = ((av.L1 || 0.44) * Math.cos(P.hip[i]) + (av.L2 || 0.46) * Math.cos(P.hip[i] - P.kn[i])) * Math.cos(hab[i]);
+    if (av.feet) av.feet[i].rotation.set(-(h.rotation.x + kn.rotation.x) * 0.9 + ankle[i], 0, -h.rotation.z);
+  }
+  av.root.rotation.set(0, 0, 0);
+  av.spine.rotation.set(P.sp, P.tw || 0, P.lean || 0);
+  av.head.rotation.set(-P.sp * 0.6 + head[0], head[1], 0);
+  av.root.position.set(0, -Math.max(0, (av.hipH || 0.9) - Math.max(ext[0], ext[1])), 0);
+  // 不陷進地板：鞋底四角、膝蓋、手最低的點低於地板就整個人抬上來（遊戲的 avGroundPts 精簡版）
+  av.g.updateMatrixWorld(true);
+  const gy = av.g.getWorldPosition(GROUND_V).y; let minY = Infinity;
+  const pts = av._lobbyGp || (av._lobbyGp = [...(av.feet || []).flatMap(f => [-0.052, 0.052].flatMap(x => [-0.08, 0.17].map(z => [f, x, -0.062, z]))), ...av.knees.flatMap(k => [[k, 0, 0, 0.075], [k, 0, 0, -0.05]]), ...av.hands.map(h => [h, 0, -0.08, 0])]);
+  for (const [o, x, y, z] of pts) { GROUND_V.set(x, y, z); o.localToWorld(GROUND_V); if (GROUND_V.y < minY) minY = GROUND_V.y; }
+  if (minY < gy) { av.root.position.y += (gy - minY) / (av.g.scale.y || 1); av.root.updateMatrixWorld(true); }
+}
+
+// ---- 等待姿勢：直接指定上臂／前臂、大腿／小腿朝哪邊（方向是人物自己的座標：+x 左手邊、+y 上、+z 前）
+const AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3(), AM = new THREE.Matrix4();
+function setLimb(joint, hinge, up, lo, arm) {
+  const u = new THREE.Vector3(...up).normalize(), l = new THREE.Vector3(...lo).normalize(), c = THREE.MathUtils.clamp(u.dot(l), -1, 1);
+  AY.copy(u).negate(); AZ.copy(l).addScaledVector(u, -c); if (AZ.lengthSq() < 1e-6) AZ.set(0, 0, 1); AZ.normalize(); if (!arm) AZ.negate();   // 手肘往前彎、膝蓋往後彎
+  AX.crossVectors(AY, AZ); joint.quaternion.setFromRotationMatrix(AM.makeBasis(AX, AY, AZ)); hinge.rotation.set((arm ? -1 : 1) * Math.acos(c), 0, 0);
+}
+const SEAT_Y = 0.1;   // 坐在地上：髖離地高度
+const vec = (x, y, z) => new THREE.Vector3(x, y, z), worldOf = (b) => b.getWorldPosition(new THREE.Vector3()), quatOf = (o) => o.getWorldQuaternion(new THREE.Quaternion());
+// 讓手腕到指定的位置（世界座標），手肘往 pole 那邊彎：照這個人實際的肩膀位置和手臂長度算，高矮都對得準。手指、掌心的方向記在 _hand，畫之前再套
+function armTo(av, i, target, pole, fingers, palm) {
+  const B = av.real?.B; if (!B) return;
+  const sd = i ? 'l' : 'r', S = worldOf(B['upperarm_' + sd]), E = worldOf(B['lowerarm_' + sd]), L1 = S.distanceTo(E), L2 = E.distanceTo(worldOf(B['hand_' + sd]));
+  const d = target.clone().sub(S), len = THREE.MathUtils.clamp(d.length(), Math.abs(L1 - L2) + 0.02, (L1 + L2) * 0.995); d.normalize();
+  const c = THREE.MathUtils.clamp((L1 * L1 + len * len - L2 * L2) / (2 * L1 * len), -1, 1), p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize();
+  const up = d.clone().multiplyScalar(c).addScaledVector(p, Math.sqrt(1 - c * c)), lo = d.clone().multiplyScalar(len).addScaledVector(up, -L1), qi = quatOf(av.arms[i].parent).invert();
+  setLimb(av.arms[i], av.elbows[i], up.applyQuaternion(qi).toArray(), lo.applyQuaternion(qi).toArray(), true);
+  if (fingers) av._hand[sd] = { f: fingers.normalize(), n: palm };
+}
+// 手掌轉到指定方向（f 手指、n 掌心，世界座標），w＝套用多少
+function aimHands(av, w) {
+  const R = av.real; if (!R || w < 0.01) return;
+  for (const sd of ['l', 'r']) {
+    const h = av._hand?.[sd]; if (!h) continue;
+    const rest = R.T.handRest[sd], n = h.n.clone().addScaledVector(h.f, -h.n.dot(h.f)).normalize(), b = R.B['hand_' + sd];
+    const mL = new THREE.Matrix4().makeBasis(rest.fl, rest.nl, new THREE.Vector3().crossVectors(rest.fl, rest.nl)), mT = new THREE.Matrix4().makeBasis(h.f, n, new THREE.Vector3().crossVectors(h.f, n));
+    const want = new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), q = quatOf(b).slerp(want, w);
+    b.quaternion.copy(quatOf(b.parent).invert().multiply(q)); b.updateMatrixWorld(true);
+  }
+}
+// 在站姿上面加上這個人的姿勢。mate＝搭肩的另一個人、side＝對方在我的左手邊（1）還是右手邊（-1）、m＝左右鏡像（腳往畫面外側伸，不擋到別人）
+function stancePose(av, type, mate, side, m) {
+  av._hand = {};
+  const R = m > 0 ? 0 : 1, L = 1 - R;   // 鏡像時左右手腳對調
+  const leg = (i, up, lo) => setLimb(av.legs[i], av.knees[i], [up[0] * m, up[1], up[2]], [lo[0] * m, lo[1], lo[2]], false);
+  const foot = (i, x) => { if (av.feet) av.feet[i].rotation.set(x, 0, 0); };
+  const G = () => { av.g.updateMatrixWorld(true); const q = quatOf(av.g), o = worldOf(av.g); return { p: (x, y, z) => vec(x * m, y, z).applyQuaternion(q).add(o), d: (x, y, z) => vec(x * m, y, z).applyQuaternion(q) }; };
+  if (type === 'cross') {   // 盤腿坐：膝蓋往外、小腿收回來交叉，手放在膝蓋上
+    leg(R, [-0.74, -0.04, 0.67], [0.97, -0.06, -0.06]); leg(L, [0.74, -0.04, 0.67], [-0.97, -0.06, 0.24]); foot(0, 0.75); foot(1, 0.75);
+    setLimb(av.arms[0], av.elbows[0], [-0.42, -0.82, 0.38], [-0.12, -0.6, 0.79], true); setLimb(av.arms[1], av.elbows[1], [0.42, -0.82, 0.38], [0.12, -0.6, 0.79], true);
+    av.spine.rotation.x += 0.1;
+  } else if (type === 'hug') {   // 抱膝坐：膝蓋立起來、腳掌踩地，兩手交叉放在膝蓋上
+    leg(R, [-0.06, 0.67, 0.74], [0.02, -0.83, 0.55]); leg(L, [0.06, 0.67, 0.74], [-0.02, -0.83, 0.55]);
+    av.spine.rotation.x += 0.42; av.head.rotation.x -= 0.18; const g = G();
+    if (av.feet) for (const i of [0, 1]) av.feet[i].quaternion.copy(quatOf(av.knees[i]).invert().multiply(quatOf(av.g)));
+    const B = av.real?.B; if (B) {   // 手腕放在對側膝蓋上面一點，一高一低錯開
+      const K = { r: worldOf(B.calf_r), l: worldOf(B.calf_l) }, sd = (i) => (i ? 'l' : 'r');
+      armTo(av, R, K[sd(L)].add(g.d(-0.05, 0.135, 0.02)), g.d(-0.9, -0.1, 0.3), g.d(1, -0.05, -0.12), g.d(0, -1, 0.1));
+      armTo(av, L, K[sd(R)].add(g.d(0.05, 0.07, 0.03)), g.d(0.9, -0.1, 0.3), g.d(-1, -0.05, -0.12), g.d(0, -1, 0.1));
+    }
+  } else if (type === 'side') {   // 側坐：兩條腿收到同一邊，一手在旁邊撐地、一手放在大腿上
+    leg(R, [-0.82, -0.03, 0.57], [-0.98, -0.06, 0.06]); leg(L, [-0.52, 0.06, 0.85], [-0.97, -0.1, 0.16]); foot(0, 0.8); foot(1, 0.8);
+    av.spine.rotation.z -= 0.08 * m; av.head.rotation.z += 0.08 * m; const g = G();
+    armTo(av, L, g.p(0.4, 0.065, -0.1), g.d(0.3, 0, -1), g.d(0.8, -0.05, 0.6), g.d(0, -1, 0));
+    armTo(av, R, g.p(-0.05, 0.235, 0.23), g.d(-0.9, 0.1, -0.3), g.d(-0.45, -0.12, 0.88), g.d(0, -1, 0));
+  } else if (type === 'wide') {   // 張腿坐：一腿往前、一腿往旁邊伸直（腳尖朝上），上身往前，兩手撐在中間的地板
+    leg(R, [-0.28, 0.03, 0.96], [-0.28, -0.1, 0.96]); leg(L, [0.86, 0.03, 0.5], [0.86, -0.1, 0.5]); foot(0, -0.1); foot(1, -0.1);
+    av.spine.rotation.x += 0.36; av.head.rotation.x -= 0.2; const g = G();
+    armTo(av, R, g.p(0.02, 0.065, 0.36), g.d(-0.8, 0.1, -0.4), g.d(0.2, -0.05, 1), g.d(0, -1, 0));
+    armTo(av, L, g.p(0.16, 0.065, 0.36), g.d(0.8, 0.1, -0.4), g.d(0.1, -0.05, 1), g.d(0, -1, 0));
+  } else if (type === 'ball') {   // 雙手在肚子前面抱著球
+    setLimb(av.arms[0], av.elbows[0], [-0.2, -0.93, 0.3], [0.2, -0.12, 0.97], true); setLimb(av.arms[1], av.elbows[1], [0.2, -0.93, 0.3], [-0.2, -0.12, 0.97], true);
+  } else if (type === 'arm' && mate) {
+    // 搭肩：高的人手從對方脖子後面繞過去、手掌蓋在對方另一邊的肩膀；另一個人的手繞到對方背後。兩隻手臂一高一低，不會穿過去
+    const B = av.real?.B, M = mate.real?.B, i = side > 0 ? 1 : 0, sd = side > 0 ? 'l' : 'r'; av.spine.rotation.z -= side * 0.03; av.head.rotation.y += side * 0.12;
+    if (!B || !M) return;
+    av.g.updateMatrixWorld(true); const q = quatOf(av.g), d = (x, y, z) => vec(x * side, y, z).applyQuaternion(q);   // 這裡的 +x＝往對方那邊
+    const dh = av.real.T.hip0 - mate.real.T.hip0, over = Math.abs(dh) > 0.01 ? dh > 0 : side > 0;
+    if (over) armTo(av, i, worldOf(M['upperarm_' + sd]).add(d(-0.12, 0.12, -0.05)), d(0, 0.5, -1), d(0.75, -0.5, 0.45), d(-0.35, -0.8, -0.2));
+    else armTo(av, i, worldOf(M.spine_02).add(d(0.02, -0.06, -0.19)), d(-0.1, -0.5, -1), d(1, -0.05, 0.12), d(0, 0, 1));
+  }
+}
+
+// 站著等的時候：輕輕呼吸、重心慢慢左右換、偶爾轉頭；每個人的節奏錯開
+function idlePose(i, t) {
+  const breath = Math.sin(t * 1.7 + i * 1.9), sway = Math.sin(t * 0.55 + i * 2.3), look = Math.sin(t * 0.31 + i * 1.3);
+  return { ...AVP.idle, sh: AVP.idle.sh.map(([a, b]) => [a + 0.02 * sway, b + 0.012 * breath]), sp: AVP.idle.sp + 0.012 * breath, lean: 0.018 * sway, tw: 0.03 * look, head: [0.015 * breath, 0.14 * look * Math.abs(look)] };
+}
+
+// 腳下貼著地板的軟影子（球館的燈在天花板，影子最深的地方就在腳下）
+function blobTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  r.addColorStop(0, 'rgba(20,10,6,.62)'); r.addColorStop(0.45, 'rgba(20,10,6,.3)'); r.addColorStop(1, 'rgba(20,10,6,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
+}
+
+export { emoteDrive, stancePose, aimHands, idlePose, SEAT_Y };   // 給檢查用
+// 排球（跟遊戲同一組貼圖）
+const BALL_VIS_R = 0.118;
+function ballMesh() {
+  const L = new THREE.TextureLoader(), map = L.load('assets/img/ball/ball_color.jpg'), normalMap = L.load('assets/img/ball/ball_normal.png'); map.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_VIS_R, 40, 26), new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.6 })); m.castShadow = true; return m;
+}
+
+export function lobbyCourt(old) {
+  const canvas = document.createElement('canvas'); canvas.className = old.className; canvas.setAttribute('aria-label', old.getAttribute('aria-label') || ''); old.replaceWith(canvas);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(SHOT.fov, SHOT.aspect, 0.1, 60);
+  camera.position.set(SHOT.x, SHOT.y, 0); camera.lookAt(SHOT.tx, SHOT.ty, 0);
+  // 燈光跟球館一樣（src/gym/game/02-render-setup.js 的 hemi／sun／fill），人的明暗才跟照片一致
+  scene.add(new THREE.HemisphereLight(0xfffaf0, 0xb9ad9a, 1));
+  const sun = new THREE.DirectionalLight(0xfff4e2, 1), fill = new THREE.DirectionalLight(0xe8eefc, 0.15);
+  sun.position.set(-6.5 + 4.8, 12, 6.4); sun.target.position.set(-6.5, 0, 0); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;
+  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
+  fill.position.set(-40, 30, -30); scene.add(sun, sun.target, fill);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.ShadowMaterial({ opacity: 0.34 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(-6, 0.002, 0); floor.receiveShadow = true; scene.add(floor);
+  const flat = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.visible = false; scene.add(m); return m; };
+  const blobGeo = new THREE.PlaneGeometry(1.05, 0.85), blobMat = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, toneMapped: false });
+  const ringMat = (opacity) => new THREE.MeshBasicMaterial({ color: '#E5B869', transparent: true, opacity, depthWrite: false, toneMapped: false });
+  const selfRing = flat(new THREE.RingGeometry(0.46, 0.53, 72), ringMat(0.85), 0.006);   // 自己腳下的香檳金圈
+  const spotGeo = new THREE.RingGeometry(0.34, 0.38, 48), spotMat = ringMat(0.5);          // 空位：地上畫一個小圈
+  const blobs = [], rings = [];
+
+  const ballSrc = ballMesh();
+  let party = [], keys = [], stances = [], spots = [], gen = 0, raf = 0, last = 0, settle = 0, dead = false, dirty = true, drag = null;
+  const changed = () => { dirty = true; settle = performance.now() + 1200; };   // 換人、換站位、換姿勢：接下來 1.2 秒一定要畫完（開著視窗、減少動態效果時平常不畫，會停在擺到一半的樣子）
+  const yaws = [], acts = [];   // 每個人另外轉的角度、正在做的炫技 { key, dir, t0, dur }
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const api = { onSelfYaw: null };
+
+  const joints = (a) => a._joints || (a._joints = [a.spine, a.head, ...a.arms, ...a.elbows, ...a.legs, ...a.knees, ...(a.feet || [])]);
+  function pose(i, now, dt) {
+    const a = party[i], s = spots[i]; if (!a || !s) return;
+    const st = stances[i] || { type: 'stand' }, mate = st.mate != null ? party[st.mate] : null, ms = st.mate != null ? spots[st.mate] : null;
+    if (acts[i] && now - acts[i].t0 >= acts[i].dur * 1000) acts[i] = null;
+    const act = acts[i], busy = act || (st.mate != null && acts[st.mate]);   // 搭肩的其中一個在炫技：另一個先把手放下來，做完再搭回去
+    const turned = st.mate != null && (Math.abs(yaws[i] || 0) > 0.15 || Math.abs(yaws[st.mate] || 0) > 0.15);   // 有人轉身：先放手，轉回正面再搭
+    const type = busy || turned || (st.type === 'arm' && !mate) ? 'stand' : st.type;
+    // 位置：換站位（例如走過去搭肩）時平滑移過去
+    const move = a._at ? 1 - Math.exp(-dt * 7) : 1, at = a._at || (a._at = { x: s.x, z: s.z, yaw: null });
+    at.x += (s.x - at.x) * move; at.z += (s.z - at.z) * move;
+    const fz = ms ? (s.z + ms.z) / 2 : s.z, yaw = Math.atan2(SHOT.x - s.x, -fz * 0.8) + (yaws[i] || 0);   // 面向鏡頭；搭肩的兩個人朝同一個方向
+    at.yaw = at.yaw == null || st.mate == null || turned ? yaw : at.yaw + (yaw - at.yaw) * move;
+    a.g.position.set(at.x, 0, at.z); a.g.rotation.set(0, at.yaw, 0);
+    // 這一格要擺的姿勢
+    const t = act ? (now - act.t0) / 1000 : -1, rest = still.matches ? AVP.idle : idlePose(i, now / 1000);
+    if (t >= 0 && EMO_KEYS[act.key]) emoteDrive(a, emoKeySample(act.key, t, act.dir).pose);   // 有關鍵影格的（浪子、狗熊、搖頭晃腦、閃身）照影格播；只播姿勢，人留在站位上
+    else if (t >= 0) emoteDrive(a, avMix(rest, act.key === 'taunt' ? emoPose('taunt', t) : AVP.hi5Up, Math.max(0, Math.min(1, t / 0.15, (act.dur - t) / 0.25))));
+    else emoteDrive(a, rest);
+    if (type !== 'stand') stancePose(a, type, mate, ms ? Math.sign((ms.z - s.z) * -Math.sin(at.yaw)) || 1 : 0, (type === 'wide') === (s.z > 0) ? 1 : -1);
+    a._handW = (a._handW || 0) + ((type !== 'stand' && type !== 'ball' && type !== 'cross' ? 1 : 0) - (a._handW || 0)) * (1 - Math.exp(-dt * 9));
+    // 換動作（坐下、站起來、炫技完回到原本的姿勢）平滑接過去；接好之後完全照目標，炫技才不會糊掉
+    const mode = `${type}:${act && t >= 0 ? act.t0 : ''}`; if (a._mode !== mode) { a._modeT = a._mode == null ? -1e9 : now; a._mode = mode; }
+    const f = now - a._modeT > 550 ? 1 : 1 - Math.exp(-dt * 10), J = joints(a), prev = a._prev || (a._prev = J.map(j => j.quaternion.clone()));
+    J.forEach((j, n) => { prev[n].slerp(j.quaternion, f); j.quaternion.copy(prev[n]); });
+    // 坐下的高度（髖離地多高）也平滑
+    a._seat = (a._seat || 0) + ((SIT_TYPES.includes(type) ? 1 : 0) - (a._seat || 0)) * (a._modeT < 0 ? 1 : 1 - Math.exp(-dt * 8));
+    const hip = a.real?.T?.hip0; a.realSeat = hip && a._seat > 0.01 ? hip + (SEAT_Y - hip) * a._seat : null;
+    a._type = type;
+  }
+  // 拿球：球放在兩隻手中間；炫技時先收起來，做完再拿出來
+  function holdBall(a) {
+    const B = a.real?.B, on = a._type === 'ball' && B && now_() - a._modeT > 350;
+    if (!a._ball) { if (!on) return; a._ball = ballSrc.clone(); a._ball.rotation.set(0.4, a.g.id, 0.2); scene.add(a._ball); }
+    a._ball.visible = !!on; if (!on) return;
+    B.middle_01_l.getWorldPosition(HL); B.middle_01_r.getWorldPosition(HR); a._ball.position.copy(HL).add(HR).multiplyScalar(0.5);
+  }
+  const HL = new THREE.Vector3(), HR = new THREE.Vector3(), now_ = () => performance.now();
+  function size() {
+    const W = canvas.clientWidth, H = canvas.clientHeight, pr = Math.min(2, (devicePixelRatio || 1) * Math.max(1, canvas.getBoundingClientRect().width / (W || 1)));   // 大視窗時大廳整頁放大（CSS zoom）：解析度跟著加，人才不會糊
+    if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
+    const v = coverView(W, H); renderer.setSize(W, H, false);
+    camera.setViewOffset(v.pw, v.ph, v.x, v.y, W, H);   // 跟背景照片 cover 的裁切完全一樣
+  }
+  function draw(now, dt) {
+    dirty = false; size();
+    for (let i = 0; i < Math.max(spots.length, blobs.length); i++) {
+      const b = blobs[i] || (blobs[i] = flat(blobGeo, blobMat, 0.004)), r = rings[i] || (rings[i] = flat(spotGeo, spotMat, 0.005)), s = spots[i];
+      b.visible = !!(s && party[i]); b.scale.setScalar(SIT_TYPES.includes(stances[i]?.type) ? 1.35 : 1); r.visible = !!(s && !party[i] && i > 0 && party.length);
+      if (s) { const at = party[i]?._at || s; b.position.set(at.x, 0.004, at.z); r.position.set(s.x, 0.005, s.z); }
+    }
+    selfRing.visible = !!(spots[0] && party[0]); if (spots[0]) selfRing.position.set(spots[0].x, 0.006, spots[0].z);
+    party.forEach((a, i) => { a.g.visible = !!spots[i]; if (a._ball) a._ball.visible = false; if (spots[i]) { if (!a._mode) for (let n = 0; n < 4; n++) { pose(i, now, dt); syncReal(a, dt); }   /* 手的位置照身體上一次的位置算：第一次出現先算幾次，不會閃一下沒擺好的樣子 */ pose(i, now, dt); syncReal(a, dt); aimHands(a, a._handW || 0); holdBall(a); } });
+    renderer.render(scene, camera);
+  }
+  // 每秒最多 30 張；看不到（別的分頁、別的頁面、開著視窗）就不畫
+  function loop(now) {
+    raf = requestAnimationFrame(loop);
+    if (document.hidden || !canvas.clientWidth || !canvas.clientHeight) { dirty = true; last = now; return; }
+    const moving = acts.some(Boolean) || (!still.matches && !document.querySelector('dialog[open]'));
+    if (!dirty && ((!moving && now > settle) || now - last < 32)) return;
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; draw(now, dt);
+  }
+  raf = requestAnimationFrame(loop);
+
+  canvas.style.cursor = 'grab'; canvas.style.touchAction = 'none';
+  canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, yaw: yaws[0] || 0 }; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
+  canvas.addEventListener('pointermove', (e) => { if (!drag) return; yaws[0] = drag.yaw + (e.clientX - drag.x) * 0.012; api.onSelfYaw?.(yaws[0], false); dirty = true; });
+  const up = () => { if (drag) { api.onSelfYaw?.(yaws[0] || 0, true); changed(); } drag = null; canvas.style.cursor = 'grab'; };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('dblclick', () => { yaws[0] = 0; api.onSelfYaw?.(0, true); changed(); });   // 點兩下轉回正面
+
+  return Object.assign(api, {
+    setSpots(list, poses = []) { spots = list; stances = poses; changed(); },
+    setYaw(i, v) { if (!Number.isFinite(v)) return; yaws[i] = v; changed(); },
+    playEmote(i, key, dir = 1) { if (!party[i]) return; settle = performance.now() + 5000; acts[i] = { key, dir, t0: performance.now() + (party[i]._seat > 0.5 ? 450 : 0),   /* 坐著的人先站起來再炫技 */ dur: EMO_KEYS[key] ? emoKeyDuration(key) : key === 'taunt' ? 1.6 : key === 'hi5' ? 2.5 : 1.1 }; dirty = true; },
+    setParty(members) {   // 新角色模型、頭都載好才換上（換之前先留著上一組，不會閃）
+      const seq = ++gen;
+      preloadReal().catch(() => {}).then(() => {
+        if (dead || seq !== gen) return;
+        // 同一個人、外觀和球衣都沒變就沿用（有人加入時其他人不會重新載入、動作也不會斷）
+        const pool = new Map(keys.map((k, i) => [k, party[i]])), want = members.map((m, i) => {
+          const look = m.look || myLookCode(), kit = i === 0 ? readWornJersey() || 'orange' : 'orange';
+          return { look, kit, key: `${m.id || i}|${look}|${JSON.stringify(kit)}` };
+        });
+        const next = want.map(w => pool.get(w.key) || makePlayer(decodeLook(w.look), w.kit, 1));   // 1＝實際身高
+        return Promise.all(next.map(realReadyOf)).then(() => {
+          if (dead || seq !== gen) return;
+          party.forEach((a, i) => { if (next.includes(a)) return; scene.remove(a.g); if (a._ball) scene.remove(a._ball); });   // 模型資源可能共用：只移除節點，不 dispose
+          const moved = next.map(a => party.indexOf(a)), oldYaw = [...yaws], oldAct = [...acts];
+          next.forEach((a, i) => { yaws[i] = moved[i] < 0 ? 0 : oldYaw[moved[i]]; acts[i] = moved[i] < 0 ? null : oldAct[moved[i]]; scene.add(a.g); });   // 有人離開、順序變了：方向和炫技跟著本人
+          yaws.length = acts.length = next.length; party = next; keys = want.map(w => w.key); changed();
+        });
+      }).catch((e) => console.warn('[大廳] 角色載入失敗', e));
+    },
+    redraw() { dirty = true; },
+    dispose() {
+      dead = true; cancelAnimationFrame(raf);
+      for (const g of [floor.geometry, blobGeo, selfRing.geometry, spotGeo]) g.dispose();
+      for (const m of [floor.material, blobMat, selfRing.material, spotMat]) m.dispose();
+      ballSrc.geometry.dispose(); ballSrc.material.map.dispose(); ballSrc.material.normalMap.dispose(); ballSrc.material.dispose(); blobMat.map.dispose(); renderer.dispose(); renderer.forceContextLoss();
+    },
+  });
+}
