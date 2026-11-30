@@ -176,6 +176,18 @@ export function createAccountService(client) {
       const { error } = await client.rpc('set_my_jerseys', { p_list: list, p_wear: wear });
       if (error) { const m = error.message || ''; throw Object.assign(new Error(error.code === 'PGRST202' ? '球衣存帳號功能還沒開通' : m.includes('bad jersey') ? '球衣的款式或文字不符合規定，沒有存進帳號' : '球衣存進帳號失敗，稍後會再試'), { notReady: error.code === 'PGRST202' }); }
     },
+    // 男生、女生各一套外觀（supabase/030_sex_looks.sql）：{ m: 代碼或 null, f: 代碼或 null }
+    async myLooks() {
+      await userId();
+      const { data, error } = await client.rpc('my_looks');
+      if (error) throw Object.assign(new Error('讀取男女外觀失敗'), { notReady: error.code === 'PGRST202' });
+      return data || {};
+    },
+    async setMyLooks(m, f) {
+      await userId();
+      const { error } = await client.rpc('set_my_looks', { p_m: m, p_f: f });
+      if (error) throw Object.assign(new Error('男女外觀存進帳號失敗'), { notReady: error.code === 'PGRST202' });
+    },
     async setWheel(w) { await userId(); const { error } = await client.rpc('set_wheel', { p_wheel: w }); if (error) throw new Error('T 輪盤儲存失敗'); },
     // 球隊（004 + 019_team_guild.sql）：op 對到資料庫函式，錯誤轉成中文
     async team(op, arg) {
