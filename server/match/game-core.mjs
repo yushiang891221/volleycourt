@@ -371,7 +371,8 @@ export function createGameCore(S = {}) {
     const tt = new THREE.Mesh(new THREE.SphereGeometry(0.0088, 8, 6), skinM); tt.position.z = 0.028; thj.add(tt);
     th.userData.j = thj;
     hand.traverse((q) => { q.userData.noPick = true; });
-    return { side, fore, upper, hand, fingers, th, parts, cur: null };
+    const meshes = []; for (const o of [fore, upper, elbow, hand]) o.traverse((q) => { if (q.isMesh) meshes.push(q); });
+    return { side, fore, upper, hand, fingers, th, parts, meshes, cur: null };
   }
   const armL = mkArm(-1), armR = mkArm(1);
   const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -418,12 +419,13 @@ export function createGameCore(S = {}) {
       const c = arm.cur;
       // 按住 V 轉手臂平台（照參考圖：球在哪一側就壓低那一側的肩膀）：整個上半身連肩膀一起轉（往那側轉＋那側肩膀往下），
       //   兩隻手臂跟著整組轉、長度不變（2026-11-23 使用者：轉角度時手不能變短；滑鼠往右＝右肩高、左肩低，手被帶到右邊）
-      const rt = (pose === 'bump' || pose === 'bumpHit') && walk.recv && walk.recv.hold ? Math.sin(((walk.recvTilt || 0) / 0.8) * Math.PI / 2) : 0;
-      arm.tilt = (arm.tilt || 0) + (rt - (arm.tilt || 0)) * k;
-      const tl = arm.tilt; _tiltE.set(0, -tl * 0.55, tl * 0.32, 'YXZ'); _tiltQ.setFromEuler(_tiltE);   /* 往右轉（手到右邊）＋右肩往上 */
+      const rt = (pose === 'bump' || pose === 'bumpHit') && walk.recv && walk.recv.hold ? (walk.recvTilt || 0) / 0.8 : 0;
+      arm.tilt = Math.abs(rt - (arm.tilt || 0)) < 0.15 ? rt : (arm.tilt || 0) + (rt - (arm.tilt || 0)) * k;   /* recvTilt 本身已經有速度上限：直接照它畫，看到的手就是判定的位置；放開 V 才平滑收回 */
+      const tl = arm.tilt; _tiltE.set(0, -tl * 0.75, tl * 0.45, 'YXZ');   /* 2026-11-30 加大：手往旁邊約 0.45 m、平台中心約 0.36 m，跟第三人稱和碰球判定一樣 */ _tiltQ.setFromEuler(_tiltE);   /* 往右轉（手到右邊）＋右肩往上 */
       const rotP = (a) => V3(a).sub(FP_PIV).applyQuaternion(_tiltQ).add(FP_PIV), rotD = (a) => V3(a).applyQuaternion(_tiltQ);
       (arm.sh || (arm.sh = new THREE.Vector3())).copy(rotP([FP_SH[0] * arm.side, FP_SH[1], FP_SH[2]]));
-      c.e.lerp(rotP(tgt.e), k); c.w.lerp(rotP(tgt.w), k); c.f.lerp(rotD(tgt.f).normalize(), k).normalize(); c.n.lerp(rotD(tgt.n).normalize(), k).normalize(); c.c += (tgt.c - c.c) * k;
+      const kt = rt || Math.abs(tl) > 0.02 ? Math.max(k, 1 - Math.exp(-dt * 45)) : k;   // 轉平台時手緊跟著（不要比判定慢）
+      c.e.lerp(rotP(tgt.e), kt); c.w.lerp(rotP(tgt.w), kt); c.f.lerp(rotD(tgt.f).normalize(), k).normalize(); c.n.lerp(rotD(tgt.n).normalize(), k).normalize(); c.c += (tgt.c - c.c) * k;
       // 網子：指尖（手腕往手指方向 17 cm）離網面至少 6 cm；手腕已經高過網子上緣＝手伸過網上方（攔網本來就可以），不擋
       if (NP) {
         hands.localToWorld(_npW.copy(c.w)); const wy = _npW.y;
@@ -735,8 +737,10 @@ export function createGameCore(S = {}) {
   }
   const DIVE_D = [0, -Math.PI / 2, Math.PI / 2];
   function avRecvPose(P, t) {
-    if (!t || !P || !P.sh) return P; const k = Math.sin(clamp(t / 0.8, -1, 1) * Math.PI / 2);
-    return { ...P, sh: [[P.sh[0][0], P.sh[0][1] + k * 0.45], [P.sh[1][0], P.sh[1][1] - k * 0.45]], shy: [0.06 * k, -0.06 * k], tw: (P.tw || 0) - k * 0.35, hab: [(P.hab || [0, 0])[0] + k * 0.12, (P.hab || [0, 0])[1] - k * 0.05] };
+    if (!t || !P || !P.sh) return P; const k = clamp(t / 0.8, -1, 1);
+    // 2026-11-30 使用者：左右擺的動作不明顯、效果卻很大 → 腰轉最多約 54 度、上身側倒約 20 度（那側肩膀壓低）、頭轉回來看前面。
+    //   量過：轉到底手往旁邊約 0.45 m、前臂平台中心約 0.36 m；碰球判定（vbRecvStep）用同樣的 0.36 m，一起改才不會又對不上
+    return { ...P, sh: [[P.sh[0][0], P.sh[0][1] + k * 0.45], [P.sh[1][0], P.sh[1][1] - k * 0.45]], shy: [0.06 * k, -0.06 * k], tw: (P.tw || 0) - k * 0.95, lean: (P.lean || 0) - k * 0.35, head: [P.head?.[0] || 0, (P.head?.[1] || 0) + k * 0.6], hab: [(P.hab || [0, 0])[0] + Math.max(0, k) * 0.22, (P.hab || [0, 0])[1] + Math.max(0, -k) * 0.22] };
   }
   function avBlockPose(s) { if (!s) return AVP.block; const k = s * 1.1; return { ...AVP.block, sh: [[-2.78, 0.08 + k], [-2.78, 0.08 - k]], tw: -k * 0.3 }; }
   function avDrive(...a) { return S.avDrive ? S.avDrive(...a) : undefined; }

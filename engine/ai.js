@@ -222,19 +222,22 @@ export function createAi(G) {
         if (pick && G.VM.poss[a.team] && G.VM.poss[a.team].stage === 2) G.VM.poss[a.team].attacker = pick.id;
       }
     } else if (P.attacker === a.id && st === 2) {
-      if (P.td && !P.tdDone && (G.VM.role || {})[a.id] === 'MB' && a.y <= 0 && a.vy <= 0) { P.tdDone = true; a.vy = aiJump(a, 2.0, 'jump'); a.pose = 5; a.tdFake = true; return; }   // 時間差：先小跳假裝打快攻（騙攔網），落地再照高球的時間助跑起跳   // 攻擊：照球掉到 2.8 m 的時間倒推——先在助跑起點等，時間到就三步衝進去，踩到起跳點剛好起跳（不會跑進去站著等）
-      const p = G.vmPredL(B, 2.8);
+      if (P.td && !P.tdDone && (G.VM.role || {})[a.id] === 'MB' && a.y <= 0 && a.vy <= 0) { P.tdDone = true; a.vy = aiJump(a, 2.0, 'jump'); a.pose = 5; a.tdFake = true; return; }   // 時間差：先小跳假裝打快攻（騙攔網），落地再照高球的時間助跑起跳   // 攻擊：照球掉到擊球高度（ATK.hitY）的時間倒推——先在助跑起點等，時間到就三步衝進去，踩到起跳點剛好起跳（不會跑進去站著等）
+      // AI 攻擊（2026-11-30 使用者：AI 擊球點太高，攔網根本碰不到。以前一般在 4.0～4.3 m 打，攔網手頂最高才約 3.65 m）
+      //   vy＝起跳初速（最高約跳 1.05 m，手最高約 3.45 m；實測擊球點約 3.5 m）、hitY＝對準球掉到這個高度時跳到最高點、above＝球最多比手高多少才打得到（以前手上方將近 1 m 也算打到）
+      const ATK = { vy: 4.2, hitY: 3.4, above: 0.15 };   // 放在函式裡：檢查程式會把單一函式抽出來跑
+      const p = G.vmPredL(B, ATK.hitY) || G.vmPredL(B, 2.8);   // 舉得太低、到不了擊球高度：照 2.8 m 算
       if (a.runFor !== P) { a.runFor = P; a.run = false; }
       if (p && a.y === 0) {
         let tx = p.x + sd * 0.55; if (G.VM.six && !G.vm6Front(a.id)) tx = sd * Math.max(3.25, tx * sd);   // 後排攻擊（6 對 6）：在 3 公尺線後起跳
         const tz = p.z, uz = G.clamp((a.z - tz) * 0.35, -0.6, 0.6), un = Math.hypot(1, uz), sx = tx + (sd / un) * 2.8, sz = tz + (uz / un) * 2.8;   // 助跑起點：起跳點往後（斜斜的從場內）2.8 m＝三步
-        const dT = Math.hypot(a.x - tx, a.z - tz), tUp = 4.7 / G.JUMP_G, wait = p.t - tUp - dT / 4.8;   // 起跳到最高點的時間（約 0.5 秒）；助跑約每秒 4.8 m
+        const dT = Math.hypot(a.x - tx, a.z - tz), tUp = ATK.vy / G.JUMP_G, wait = p.t - tUp - dT / 4.8;   // 起跳到最高點的時間（約 0.5 秒）；助跑約每秒 4.8 m
         if (!a.run && wait > 0.04) { a.tx = sx; a.tz = sz; a.appr = false; }
         else { a.run = true; a.tx = tx; a.tz = tz; a.appr = true; }
-        if (a.run && (dT < 0.45 || p.t < tUp)) { a.vy = aiJump(a, 4.7, 'jump'); a.pose = 5; a.appr = false; a.run = false; a.vx *= 0.25; a.vz *= 0.25; }   // 踩到起跳點就跳：衝的速度大多變成高度，空中只往前飄一點
+        if (a.run && (dT < 0.45 || p.t < tUp)) { a.vy = aiJump(a, ATK.vy, 'jump'); a.pose = 5; a.appr = false; a.run = false; a.vx *= 0.25; a.vz *= 0.25; }   // 踩到起跳點就跳：衝的速度大多變成高度，空中只往前飄一點
       }
       const H = hand();
-      if (b2d(H) < 1.0 && B.y > 2.0) vmAiSpike(a, sd);
+      if (b2d(H) < 1.0 && B.y > 2.0 && B.y <= H.y + ATK.above) vmAiSpike(a, sd);
       else if (!p && B.y < 1.6 && Math.hypot(B.x - a.x, B.z - a.z) < 1.1) vmAiFree(a, sd);   // 舉得太低：推過去
     } else if (st >= 1 && st < 3 && G.VM.touch.last !== a.id && (!G.VM.six || (st === 2 && !P.attacker))) {   // 其他情況（例如隊友沒接好）：不是剛碰過球的人去救（同一人不能連碰兩下）
       const p = G.vmPredL(B, 1.0); if (p) { a.tx = p.x + sd * 0.4; a.tz = p.z; }
@@ -521,10 +524,10 @@ export function createAi(G) {
     if (a.y > 0) return true;
     if (P.qkJ) return false;   // 跳過了、落地了（舉球員沒舉給他）：照平常當誘敵、準備
     const tx = sd * Math.max(0.95, Math.abs(pr.x) - 0.1), tz = G.clamp(pr.z + sd * 0.9, -4, 4), D = Math.hypot(a.x - tx, a.z - tz);
-    const tJ = 0.25;   // 球到舉球員手上前多久起跳（起跳到最高點約 0.5 秒、快攻球飛約 0.27 秒：舉出去時剛好快到最高點）
+    const tJ = 0.25;   // 球到舉球員手上前多久起跳（起跳到最高點約 0.48 秒、快攻球飛約 0.27 秒：舉出去時剛好快到最高點）
     if (!a.run && pr.t - tJ > D / 4.5 + 0.05) { a.tx = tx + sd * 2.0; a.tz = tz; a.appr = false; }
     else { a.run = true; a.tx = tx; a.tz = tz; a.appr = true; }
-    if (a.run && pr.t < tJ) { a.vy = aiJump(a, 4.3, 'jump'); a.pose = 5; a.run = false; a.appr = false; a.vx *= 0.25; a.vz *= 0.25; P.qkJ = true; }
+    if (a.run && pr.t < tJ) { a.vy = aiJump(a, 4.2, 'jump'); a.pose = 5; a.run = false; a.appr = false; a.vx *= 0.25; a.vz *= 0.25; P.qkJ = true; }
     return true;
   }
   function vm6CoverPlan(team, attId) {

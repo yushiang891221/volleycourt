@@ -1,7 +1,9 @@
 ﻿// WEB-027 畫面與 WEB-028B 組隊；配對保留後續工作單的回呼。
-import { livePreview } from './character-panel.js';
-import { preloadAvatars } from './avatar-toy.js';
-import { myLookCode } from './appearance.js';
+import { lobbyCourt } from './lobby-court.js';
+import { spotLayout, assignStances } from './lobby-spots.js';
+import { preloadAvatars, decodeLook } from './avatar-toy.js';
+import { preloadHeadsFor } from './avatar-real.js';
+import { myLookCode, aiLook } from './appearance.js';
 import * as P from './progress.js';
 import { installParty } from './lobby-party.js';
 import { mountLobbyGym } from './lobby-gym.js';
@@ -10,12 +12,13 @@ const read = (key, fallback) => { try { return localStorage.getItem(key) || fall
 const save = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
 const mobile = matchMedia('(pointer: coarse), (max-width: 819px)');
 const demo = new URLSearchParams(location.search).get('lobbydemo');
-// 2026-11-24：大廳背景是可以走動的球館，鋪滿整頁（js/lobby-gym.js）；網址 ?lobbygym=0 照舊用照片＋站位角色
-const gymMode = window.top === window && !matchMedia('(pointer: coarse)').matches && new URLSearchParams(location.search).get('lobbygym') !== '0';   /* 手機先不用：2026-11-24 手機同時跑大廳＋整座球館會卡死（球館卡在 20%、整頁不能點），等做輕量版再開 */   /* 被放在框框裡時不要再放球館（不會一層套一層） */
+// 2026-11-30 使用者：等待畫面改回不能走動的，角色站在球網前等配對（背景照片 assets/img/lobby-net.jpg）。可以走動的球館（js/lobby-gym.js）留著，網址 ?lobbygym=1 才開
+const gymMode = window.top === window && !matchMedia('(pointer: coarse)').matches && new URLSearchParams(location.search).get('lobbygym') === '1';   /* 手機先不用：2026-11-24 手機同時跑大廳＋整座球館會卡死（球館卡在 20%、整頁不能點），等做輕量版再開 */   /* 被放在框框裡時不要再放球館（不會一層套一層） */
 let mode = demo === '6' ? '6v6' : demo === '2' ? '2v2' : read('po.lobby.mode', '2v2');
 if (!['2v2', '6v6'].includes(mode)) mode = '2v2';
 let partyId = null;
 const canLead = () => !partyId || !!members[0]?.isLeader;
+let aiCount = 0, aiSeed = 0, aiOn = false, aiReady = -1, stances = []; const stanceOf = new Map();   // 電腦隊友、每個人的等待姿勢
 let members = [], rating = { placed: 0 }, match = { state: 'idle' }, preview;
 const nick = () => window.VBSettings?.values.nickname || '球友';
 const notice = text => { $('match-note').textContent = text; };
@@ -37,7 +40,7 @@ const api = window.PlayOneLobby = {
     const sec = Math.max(0, Math.floor(Number(match.seconds) || 0));
     $('start-match').textContent = match.state === 'searching' ? `配對中 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} · 取消` : '開始配對';
     notice(match.note || match.reason || ''); $('match-ai').hidden = match.state !== 'searching' || !match.canAI;
-    updateControls();
+    updateControls(); aiJoin(sec);
   }
 };
 function selectPage(page) {
@@ -74,31 +77,72 @@ function renderParty() {
   const count = mode === '6v6' ? 6 : 2;
   const me = { id: 'self', name: nick(), look: myLookCode(), isLeader: !members.length, ...rating, ...members[0] };
   const party = [me, ...members.slice(1, count)];
+  for (let k = 0; k < aiCount && party.length < count; k++) party.push(aiMate(k));
+  stances = assignStances(party.map((m, i) => (i ? m.id : 'self')), stanceOf, mode);
   const slots = $('party-slots'); slots.replaceChildren(); slots.dataset.mode = mode; slots.classList.toggle('mobile-party', mobile.matches);
   for (let i = 0; i < count; i++) {
     const m = party[i], el = document.createElement('div'); el.className = `party-slot slot-${i}${i === 0 ? ' is-self' : ''}`;
     if (m) {
       const label = document.createElement('div'); label.className = 'party-label';
       const name = document.createElement('b'); name.textContent = `${m.isLeader ? '♛ 隊長 · ' : ''}${m.name || '球友'}${i === 0 ? '（你）' : ''}`;
-      const rank = document.createElement('small'); rank.textContent = m.rating === null ? '定級中' : i === 0 ? rankText(m) : m.rating != null ? `${m.rating} 分 · ${m.tier || '定級中'}` : '定級中 0/10';
+      const rank = document.createElement('small'); rank.textContent = m.ai ? '電腦隊友' : m.rating === null ? '定級中' : i === 0 ? rankText(m) : m.rating != null ? `${m.rating} 分 · ${m.tier || '定級中'}` : '定級中 0/10';
       label.append(name, rank);
       if (m.online === false) { const status = document.createElement('small'); status.textContent = '斷線中'; label.append(status); }
-      if (partyId && (i === 0 || canLead())) {
+      if (partyId && !m.ai && (i === 0 || canLead())) {
         const action = document.createElement('button'); action.className = 'party-action';
         action.textContent = i === 0 ? '離開隊伍' : '請出隊伍';
         action.onclick = () => i === 0 ? api.leaveParty() : api.kickMember(m.id); label.append(action);
       }
       el.append(label);
       if (mobile.matches && i > 0) { el.classList.add('avatar-card'); const icon = document.createElement('span'); icon.className = 'party-avatar'; icon.textContent = (m.name || '球')[0]; el.prepend(icon); }
-      else { const view = document.createElement('div'); view.className = 'party-view'; el.append(view); }
     } else {
       el.classList.add('empty-slot'); const button = document.createElement('button'); button.textContent = '＋'; button.setAttribute('aria-label', `邀請隊友到位置 ${i + 1}`); button.disabled = !canLead(); button.onclick = () => api.openInvite(); el.append(button);
     }
     slots.append(el);
   }
+  placeParty();
   preview?.setParty(mobile.matches ? party.slice(0, 1) : party);
   shown = party;
 }
+// 把名牌放到每個人頭上、「＋」放到空位上，3D 的人站在同一組位置（js/lobby-spots.js）
+function placeParty() {
+  if (gymMode) return;
+  const stage = $('party-stage'), slots = $('party-slots'), W = stage.clientWidth, H = stage.clientHeight; if (!W || !H) return;
+  const right = document.querySelector('.match-card')?.offsetWidth || 0, cards = [...slots.querySelectorAll('.party-slot:not(.slot-0)')];
+  const spots = spotLayout(mode, W, H, mobile.matches
+    ? { count: 1, center: true, right, left: Math.max(0, ...cards.map(c => c.offsetLeft + c.offsetWidth)), bottom: 18, stances: stances.slice(0, 1).map(s => (s.mate != null ? { type: 'ball' } : s)) }
+    : { right, stances });
+  [...slots.children].forEach((el, i) => {
+    const p = spots[i]; if (!p) { el.style.left = el.style.top = ''; return; }
+    const empty = el.classList.contains('empty-slot');
+    el.style.left = `${Math.round(empty ? p.chestX : p.px)}px`; el.style.top = `${Math.round(empty ? p.chestY : p.headY)}px`;
+  });
+  // 搭肩的兩個人靠很近：其中一個的名牌往上疊，不要互相蓋住
+  if (!mobile.matches) stances.forEach((s, i) => {
+    if (s.mate == null || s.mate < i || !spots[i] || !spots[s.mate]) return;
+    const el = slots.children[s.mate], h = slots.children[i]?.querySelector('.party-label')?.offsetHeight || 34;
+    if (el) el.style.top = `${Math.round(Math.min(spots[i].headY, spots[s.mate].headY) - h - 4)}px`;
+  });
+  if (spots[0]) stage.style.setProperty('--self-x', `${Math.round(spots[0].px)}px`);
+  preview?.setSpots(spots, mobile.matches ? stances.slice(0, 1).map(s => (s.mate != null ? { type: 'ball' } : s)) : stances);   // 手機只畫自己：沒有隊友可以搭肩就拿球
+}
+// 2026-11-30 使用者：配對滿 10 秒，電腦隊友一個一個進場（每秒一個，各自隨機搭肩、盤腿坐、拿球）；取消配對就離開
+//   只是等待時的畫面：真正跟誰打以伺服器配到的為準，畫面上標明是電腦隊友
+function aiMate(k) { const id = `ai-${aiSeed}-${k}`; return { id, ai: true, name: `電腦 ${k + 1}`, look: aiLook(id) }; }
+function aiJoin(sec) {
+  const on = match.state === 'searching';
+  if (on && !aiOn) { aiOn = true; aiSeed = Math.floor(Math.random() * 1e6); }
+  const room = (mode === '6v6' ? 6 : 2) - Math.max(1, members.length), n = on && sec >= 10 ? Math.min(room, sec - 9) : 0;
+  if (on && sec >= 6 && aiReady !== aiSeed && !gymMode && !mobile.matches) { aiReady = aiSeed; for (let k = 0; k < room; k++) preloadHeadsFor(decodeLook(aiMate(k).look), 'orange'); }   // 先下載好，進場時不用等
+  if (!on) aiOn = false;
+  if (n !== aiCount) { aiCount = n; renderParty(); }
+}
+// 電腦隊友偶爾也炫技（做完回到原本的姿勢）
+setInterval(() => {
+  if (!aiCount || document.hidden || mobile.matches) return;
+  const list = shown.map((m, i) => (m.ai ? i : 0)).filter(Boolean), pick = list[Math.floor(Math.random() * list.length)];
+  if (pick && Math.random() < 0.6) playEmote(pick, Math.random() < 0.5 ? 'taunt' : 'hi5');
+}, 4000);
 // 大廳炫技：跟遊戲一樣按住 T 開輪盤、滑鼠往左／右／上／下選、放開就做（動作也是遊戲那一份，js/emote-keys.js）；隊友看得到
 let shown = [];
 function bubble(i, e) {
@@ -135,9 +179,9 @@ function summary(prog = P.cachedProgress() || {}) {
 if (demo === '2' || demo === '6') members = Array.from({ length: Number(demo) }, (_, i) => ({ id: `demo-${i}`, name: i ? ['小晴', '阿哲', '小宇', '可可', '阿凱'][i - 1] : nick(), rating: 1000 + i * 650, tier: ['新手', '新手', '野場小白', '野場小白', '野場NPC', '野場NPC'][i], isLeader: i === 0, look: myLookCode() }));
 setMode(mode); selectPage(location.hash === '#lobby' ? 'home' : read('po.lobby.page', 'home')); summary();
 if (gymMode) { document.body.classList.add('lobby-gym'); const mountGym = () => mountLobbyGym(document.body); if (globalThis.VBIntro?.entered) mountGym(); else addEventListener('vb-lobby-enter', mountGym, { once: true });   /* 登入進大廳後才載球館 */ const h = $('party-stage').querySelector('.stage-hint'); if (h) h.textContent = '點一下球館就能走動：WASD 移動 · 滑鼠拖曳轉視角 · 走到沙發、飲水機按 F 互動 · 按住 T 炫技 · 隊友會一起出現'; renderParty(); }
-else try { preview = livePreview($('party-stage').querySelector('canvas'), null, () => [...document.querySelectorAll('.party-view')]); preview.onSelfYaw = (yaw, final) => api.onSelfPose?.(yaw, final); renderParty(); } catch { notice('角色預覽載入失敗，請重新整理'); }
+else try { preview = lobbyCourt($('party-stage').querySelector('canvas')); preview.onSelfYaw = (yaw, final) => api.onSelfPose?.(yaw, final); renderParty(); } catch { notice('角色預覽載入失敗，請重新整理'); }
 preloadAvatars().then(renderParty, () => {});
-new ResizeObserver(() => preview?.redraw()).observe($('party-stage'));
+new ResizeObserver(() => { placeParty(); preview?.redraw(); }).observe($('party-stage'));
 mobile.addEventListener('change', renderParty);
 addEventListener('vb-look-change', renderParty);
 addEventListener('vb-settings-change', () => { summary(); renderParty(); });
