@@ -1090,6 +1090,7 @@ import { preloadAvatars, makeToyAvatar, decodeLook, kitOf, OPTIONS as LOOK_OPTIO
 import { readLook, normalizeLook, teamKit, aiLook, practiceLook, myLookCode, readTeamJersey, readWornJersey } from './js/appearance.js';
 import { preloadReal, attachReal, driveReal, setRealObstacles, preloadHeadsFor, makeRealArms, poseRealArms, disposeRealArms } from './js/avatar-real.js';   // 新角色（寫實身體＋VRoid 日系頭）
 import { decodeJersey, CUT_TOP } from './js/jersey.js';
+import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
 import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪一台   // 個人球衣 J4：別人送來的球衣代碼
 import { myTitle, myWheel, EMOTES } from './js/progress.js';   // WEB-010：稱號、T 輪盤
 import { getAccountService } from './js/auth.js';
@@ -6467,20 +6468,9 @@ function snapCamView() {
 const ballsGroup = new THREE.Group(); scene.add(ballsGroup);
 const balls = [];
 const BALL_R = 0.105;
-// 寫實排球：黃、寶藍兩色的弧形扭轉色塊（比賽球那種），色塊之間有接縫，表面是細小的凹凸紋
-// 每個像素換算成球面上的方向，在方向上決定顏色，所以貼回球上不會有接縫歪掉
-// 寫實排球貼圖：tools/ball_texture.py 事先算好（顏色、法線：面板鼓起、接縫凹、點狀紋；粗糙度）
-const BALL_TEX = (() => {
-  const L = new THREE.TextureLoader();
-  const map = L.load('assets/img/ball/ball_color.jpg'), normal = L.load('assets/img/ball/ball_normal.png'), rough = L.load('assets/img/ball/ball_rough.jpg');
-  map.colorSpace = THREE.SRGBColorSpace;
-  for (const t of [map, normal, rough]) t.anisotropy = 8;
-  return { map, normal, rough };
-})();
-function ballMaterial(hot) {
-  return new THREE.MeshPhysicalMaterial({ map: BALL_TEX.map, normalMap: BALL_TEX.normal, normalScale: new THREE.Vector2(1, 1), roughnessMap: BALL_TEX.rough, roughness: 1, sheen: 0.25, sheenRoughness: 0.6, sheenColor: '#FFF6D0', clearcoat: 0.35, clearcoatRoughness: 0.45, emissive: hot ? '#FFF2B8' : '#000000', emissiveIntensity: hot ? 0.12 : 0 });
-}
-const ballMat = ballMaterial(false), ballHot = ballMaterial(true);
+// 排球外觀（貼圖、材質）在 js/ball-look.js，跟大廳共用；貼圖由 art/ball_texture.py 產生
+const BALL_TEX = loadBallTextures();
+const ballMat = makeBallMaterial(BALL_TEX), ballHot = makeBallMaterial(BALL_TEX, true);
 const BALL_VIS = 1.125;   // 畫面上的球比實際碰撞大 1.125 倍，比較好看清楚（物理、判定仍用 BALL_R）；2026-11-18 使用者要求從 1.5 縮成 0.75 倍
 // 畫面上的球變大，球心卻還在 BALL_R 高度 → 會陷進地板。畫的時候把貼近地面的球往上抬（離地 0.6 m 以上就不抬），物理位置不動。
 const BALL_LIFT = (BALL_VIS - 1) * BALL_R;

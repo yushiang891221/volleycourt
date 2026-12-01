@@ -1,0 +1,53 @@
+// 排球的外觀（球館和大廳共用，兩邊的球才會一樣）
+// 貼圖由 art/ball_texture.py 事先算好：顏色、法線（每片鼓起、接縫 V 形凹進去、細小凹點）、粗糙度
+import * as THREE from 'three';
+
+const TEX_VER = 4;   // 重新產生貼圖後要加 1：網址不同，瀏覽器才不會拿之前存下來的舊花紋
+
+// 只影響球，不動球館和人物的燈光
+const LIGHT = {
+  key: 1.5,     // 主光（明暗分明）
+  amb: 0.85,    // 環境光（再低的話，抬頭看高球會太暗）
+  spot: 5,      // 主光的高光（集中、俐落）
+  refl: 1.1,    // 環境反射（太高深藍會變灰）
+  yellow: 0.45, // 補回黃色的飽和度：AgX 色調會把亮黃色混成奶油色，只改貼圖救不回來
+  glow: 0.35,   // 發亮提示：球自己的顏色加亮多少
+  rim: 0.45,    // 發亮提示：金色邊光
+};
+const f = (v) => v.toFixed(3);
+
+function ballShader(shader) {
+  shader.fragmentShader = shader.fragmentShader
+    .replace('vec3 totalDiffuse =', `reflectedLight.directDiffuse *= ${f(LIGHT.key)};
+	reflectedLight.indirectDiffuse *= ${f(LIGHT.amb)};
+	reflectedLight.directSpecular *= ${f(LIGHT.spot)};
+	reflectedLight.indirectSpecular *= ${f(LIGHT.refl)};
+	vec3 totalDiffuse =`)
+    // 黃色區的藍色值壓到略低於 0（AgX 之後才會是飽和的黃）；藍色區的 ballYellow 是 0，白色高光另外加，都不受影響
+    // 發亮（totalEmissiveRadiance＝球自己的顏色）要先加進去再補黃色，不然會變成一片霧白；最後再加一圈金色邊光
+    .replace('#include <opaque_fragment>', `vec3 ballColor = totalDiffuse + totalEmissiveRadiance;
+	float ballYellow = max( min( ballColor.r, ballColor.g ) - ballColor.b, 0.0 );
+	ballColor.b = max( ballColor.b - ballYellow * ${f(LIGHT.yellow)}, - 0.2 );
+	outgoingLight = ballColor + totalSpecular;
+	#ifdef BALL_HOT
+		outgoingLight += vec3( 1.0, 0.62, 0.12 ) * ( ${f(LIGHT.rim)} * pow( 1.0 - saturate( dot( normalize( vNormal ), normalize( vViewPosition ) ) ), 2.0 ) );
+	#endif
+	#include <opaque_fragment>`);
+}
+
+export function loadBallTextures() {
+  const L = new THREE.TextureLoader(), load = (name) => { const t = L.load(`assets/img/ball/${name}?v=${TEX_VER}`); t.anisotropy = 8; return t; };
+  const map = load('ball_color.jpg'), normalMap = load('ball_normal.png'), roughnessMap = load('ball_rough.jpg');
+  map.colorSpace = THREE.SRGBColorSpace;
+  return { map, normalMap, roughnessMap };
+}
+
+// hot＝輪到你打、可以碰球時微微發亮
+export function makeBallMaterial(textures, hot = false) {
+  const m = new THREE.MeshStandardMaterial({ ...textures, roughness: 0.8, envMapIntensity: 0.3, ...(hot ? { emissive: '#FFFFFF', emissiveMap: textures.map, emissiveIntensity: LIGHT.glow } : {}) });
+  if (hot) m.defines.BALL_HOT = '';
+  m.userData.env = m.envMapIntensity; m.userData.envSet = true;   // 球車上的球也用這份材質：擺設備時（inkify）不要再改它的環境反射
+  m.onBeforeCompile = ballShader;
+  m.customProgramCacheKey = () => 'ball-look';
+  return m;
+}

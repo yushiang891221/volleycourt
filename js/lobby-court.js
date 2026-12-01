@@ -7,6 +7,7 @@ import { makePlayer, syncReal, realReadyOf, preloadReal } from './avatar-real.js
 import { myLookCode, readWornJersey } from './appearance.js';
 import { AVP, EMO_KEYS, avMix, emoKeyDuration, emoKeySample, emoPose } from './emote-keys.js';
 import { SHOT, SIT_TYPES, coverView } from './lobby-spots.js';
+import { loadBallTextures, makeBallMaterial } from './ball-look.js';
 
 // 跟遊戲 avDrive 站著不動時一樣的套法（src/gym/game/07-net.js）：肩、手肘、髖、膝、外展、腳踝、上身前彎／側倒／扭轉、頭，最後不陷進地板
 const GROUND_V = new THREE.Vector3();
@@ -120,11 +121,10 @@ function blobTexture() {
 }
 
 export { emoteDrive, stancePose, aimHands, idlePose, SEAT_Y };   // 給檢查用
-// 排球（跟遊戲同一組貼圖）
+// 排球（跟遊戲同一組貼圖、同一種材質）
 const BALL_VIS_R = 0.118;
 function ballMesh() {
-  const L = new THREE.TextureLoader(), map = L.load('assets/img/ball/ball_color.jpg'), normalMap = L.load('assets/img/ball/ball_normal.png'); map.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_VIS_R, 40, 26), new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.6 })); m.castShadow = true; return m;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_VIS_R, 40, 26), makeBallMaterial(loadBallTextures())); m.castShadow = true; return m;
 }
 
 export function lobbyCourt(old) {
@@ -257,7 +257,7 @@ export function lobbyCourt(old) {
       dead = true; cancelAnimationFrame(raf);
       for (const g of [floor.geometry, blobGeo, selfRing.geometry, spotGeo]) g.dispose();
       for (const m of [floor.material, blobMat, selfRing.material, spotMat]) m.dispose();
-      ballSrc.geometry.dispose(); ballSrc.material.map.dispose(); ballSrc.material.normalMap.dispose(); ballSrc.material.dispose(); blobMat.map.dispose(); renderer.dispose(); renderer.forceContextLoss();
+      ballSrc.geometry.dispose(); ballSrc.material.map.dispose(); ballSrc.material.normalMap.dispose(); ballSrc.material.roughnessMap.dispose(); ballSrc.material.dispose(); blobMat.map.dispose(); renderer.dispose(); renderer.forceContextLoss();
     },
   });
 }

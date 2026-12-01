@@ -21,6 +21,8 @@ export function createGameCore(S = {}) {
   const localStorage = env.localStorage || { getItem: () => null, setItem() {} };
   const location = env.location || { search: '', hostname: 'server' };
   const requestAnimationFrame = () => 0, addEventListener = () => {}, setTimeout = env.setTimeout || globalThis.setTimeout, clearTimeout = env.clearTimeout || globalThis.clearTimeout;
+  const loadBallTextures = S.loadBallTextures || (() => null);
+  const makeBallMaterial = S.makeBallMaterial || (() => null);
   const normalizeLook = S.normalizeLook || (() => null);
   const myLookCode = S.myLookCode || (() => null);
   const readLook = S.readLook || (() => null);
@@ -291,17 +293,8 @@ export function createGameCore(S = {}) {
   const ballsGroup = new THREE.Group();
   const balls = [];
   const BALL_R = 0.105;
-  const BALL_TEX = (() => {
-    const L = new THREE.TextureLoader();
-    const map = L.load('assets/img/ball/ball_color.jpg'), normal = L.load('assets/img/ball/ball_normal.png'), rough = L.load('assets/img/ball/ball_rough.jpg');
-    map.colorSpace = THREE.SRGBColorSpace;
-    for (const t of [map, normal, rough]) t.anisotropy = 8;
-    return { map, normal, rough };
-  })();
-  function ballMaterial(hot) {
-    return new THREE.MeshPhysicalMaterial({ map: BALL_TEX.map, normalMap: BALL_TEX.normal, normalScale: new THREE.Vector2(1, 1), roughnessMap: BALL_TEX.rough, roughness: 1, sheen: 0.25, sheenRoughness: 0.6, sheenColor: '#FFF6D0', clearcoat: 0.35, clearcoatRoughness: 0.45, emissive: hot ? '#FFF2B8' : '#000000', emissiveIntensity: hot ? 0.12 : 0 });
-  }
-  const ballMat = ballMaterial(false);
+  const BALL_TEX = loadBallTextures();
+  const ballMat = makeBallMaterial(BALL_TEX);
   const BALL_VIS = 1.125;
   const BALL_LIFT = (BALL_VIS - 1) * BALL_R;
   function ballLift(y) { return BALL_LIFT * clamp(1 - (y - BALL_R) / 0.6, 0, 1); }
