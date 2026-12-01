@@ -6715,10 +6715,10 @@ const POSE = {
   hold: pair({ e: [-0.22, -0.42, -0.18], w: [-0.12, -0.25, -0.5], f: [0.05, 0.6, -0.8], n: [1, 0.1, 0], c: 0.3 }, [0, -0.17, -0.56]),
   // 舉球預備（2026-11-24 重做）：兩手在額頭前上方托住球的後下方，掌心朝球、十指張開微彎成碗狀，
   //   兩根大拇指往臉的方向、和食指圍成三角形的窗；手肘往外。sp＝手指張開幾倍、ts＝大拇指往後朝臉
-  //   2026-12-01 照使用者的影片：手靠近眼睛（很大）、兩手分開、手指朝上張開、大拇指朝內，畫面下緣只看到手腕
-  set: pair({ e: [-0.42, -0.62, -0.3], w: [-0.235, -0.165, -0.2], f: [0.2, 0.96, -0.16], n: [0.36, 0.15, -0.92], c: 0.42, sp: 2.8, ts: 1 }, [0, 0.2, -0.55], 0.38),
-  // 舉球出手：手臂往球的方向伸、手腕送出，手指還是張開但彎得少
-  setPush: pair({ e: [-0.38, -0.62, -0.32], w: [-0.19, -0.105, -0.205], f: [0.1, 0.98, -0.16], n: [0.2, -0.05, -0.97], c: 0.18, sp: 1.8, ts: 0.8 }, [0, 0.3, -0.52], 0.38),
+  //   2026-12-02 照使用者的實體照片重做：前臂從畫面左右下角斜斜進來、手在畫面上半部看得到手背，四指靠攏微彎朝上、大拇指往斜上方
+  set: pair({ e: [-0.78, -0.66, -0.28], w: [-0.245, -0.03, -0.245], f: [0.16, 0.98, 0.0], n: [0.12, 0.0, -0.99], c: 0.3, sp: 1, ts: 1 }, [0, 0.2, -0.55], 0.38),
+  // 舉球出手：手臂打直往球的方向送，手腕往兩側外翻（2026-12-02 使用者；跟第三人稱一樣：手指朝外上、掌心朝前外）
+  setPush: pair({ e: [-1.0, -0.25, 0.1], w: [-0.19, 0.04, -0.3], f: [-0.08, 0.92, -0.38], n: [-0.42, -0.35, -0.84], c: 0.15, sp: 1.4, ts: 0.6 }, [0, 0.3, -0.52], 0.38),
   // 背舉出手：手往頭頂上後方推（以前姿勢表沒有這個，背舉時手會跳回拿球的樣子）
   setBack: pair({ e: [-0.24, 0.05, -0.22], w: [-0.05, 0.3, -0.32], f: [-0.4, 0.6, 0.7], n: [0.5, 0.8, 0.1], c: 0.15, sp: 1.8, ts: 0.8 }, [0, 0.4, -0.2], 0.5),
   // 背舉出手後仰頭看球（練習版 Q／E，照使用者給的第一人稱照片）：兩手在畫面下半部往球的方向張開，看得到手背、十指張開，球從兩手中間飛出去
@@ -6743,7 +6743,7 @@ POSE.swing = { L: { e: [-0.2, -0.4, -0.1], w: [-0.15, -0.52, -0.32], f: [0, -0.6
 POSE.jumpBack = pair({ e: [-0.26, -0.42, 0.02], w: [-0.24, -0.62, 0.1], f: [0, -0.6, 0.8], n: [1, 0, 0], c: 0.3 });
 POSE.jumpUp = pair({ e: [-0.36, -0.65, -0.35], w: [-0.2, -0.06, -0.3], f: [0.02, 0.97, -0.25], n: [0.6, -0.1, -0.8], c: 0.15 });
 // 攔網：兩手往上往前伸、手掌朝前（手在畫面上緣看得到）
-POSE.block = pair({ e: [-0.2, -0.8, -0.5], w: [-0.185, -0.05, -0.27], f: [0.08, 0.98, -0.12], n: [0.04, -0.12, -0.99], c: 0.05 });   // 2026-12-01：前臂直直往上、手掌張開對著網子（以前手太遠、手指被縮短）
+POSE.block = pair({ e: [-1.0, -0.25, 0.1], w: [-0.135, 0.03, -0.3], f: [0.07, 0.92, -0.38], n: [0.04, -0.38, -0.92], c: 0.05 });   // 2026-12-02 使用者：手再高一點、離眼睛遠一點，兩手中間球過不去；手臂打直（js/fp-arms.js STRAIGHT），大拇指往斜上方。只改畫面，攔網判定不看這裡
 let pose = 'hold';
 const _w1 = new THREE.Vector3(), _w2 = new THREE.Vector3(), _w0 = new THREE.Vector3();
 const _ikD = new THREE.Vector3(), _ikP = new THREE.Vector3();
@@ -7533,6 +7533,16 @@ function roomKeepSpectatorOut() {
   const [x,z] = vmL(walk.x,walk.z);
   if (Math.abs(x)<10.7 && Math.abs(z)<5.4) [walk.x,walk.z] = vmW(x,Math.sign(z || 1)*5.7);
 }
+// ---- 房主規定比賽視角（2026-12-02 使用者）：比賽開始後，場上的人只能用第一（或第三）人稱；回到等待時解除，換回自己原本的視角。觀眾不限、積分賽一律自由
+const ROOM_VIEW = { rule: 'free', told: -1 };
+function roomViewChanged(rules) {
+  const f = rules.flow; ROOM_VIEW.rule = f.phase === 'playing' && !netRanked() && rules.view ? rules.view : 'free';
+  if (ROOM_VIEW.rule === 'free' || ROOM_VIEW.told === f.round || !f.picks.includes(vmMe())) return;
+  ROOM_VIEW.told = f.round; const round = f.round;
+  setTimeout(() => { if (roomViewLock() && ROOM?.snapshot.flow.round === round) toast(`房主規定：這場只能用${roomViewName()}`, 2600); }, 2800);   // 等開場的提示消失再說，才不會被蓋掉
+}
+function roomViewLock() { return ROOM_VIEW.rule !== 'free' && VM.on && vmTeamOf(vmMe()) >= 0 ? ROOM_VIEW.rule : ''; }
+const roomViewName = () => (ROOM_VIEW.rule === 'third' ? '第三人稱' : '第一人稱');
 function isRoomHost() { return new URLSearchParams(location.search).has('practice') || !!(ROOM && ROOM.isHost); }
 function renderRoomRules() {
   const host = isRoomHost(); $('w-host').hidden = !host; $('room-speed').value = String(VB.ts); $('room-speed').disabled = !host;
@@ -7728,7 +7738,7 @@ async function netJoin(room) {
   if (others.length >= NET_MAX) { tx.close(); NET.on = false; NET.tx = null; netStatus(`房間 ${room} 已經滿了（最多 ${NET_MAX} 人）`, 'warn'); return; }
   const used = new Set(others.map((m) => m.c)), color = NET_COLORS.find((c) => !used.has(c)) || NET_COLORS[0];
   NET.color = color;
-  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', count: roomDefaultCount(), courtOf: roomCourtOf, send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: roomRulesChanged });
+  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', count: roomDefaultCount(), courtOf: roomCourtOf, send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
   await tx.enter({ n: NET.name, c: color });
   for (const m of others) netPeer(m.id, m);
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
@@ -7778,7 +7788,7 @@ function netLeave(quiet) {
   chatBubbles.clear();
   window.VBGameLobby?.leave();
   if (!NET.on) return;
-  if (ROOM) { ROOM.close(); ROOM = null; }
+  if (ROOM) { ROOM.close(); ROOM = null; } ROOM_VIEW.rule = 'free';
   try { NET.tx.close(); } catch (e) { /* ignore */ }
   for (const id of [...NET.peers.keys()]) netDropPeer(id);
   NET.on = false; NET.tx = null; NET.ownBall = false;
@@ -10231,7 +10241,7 @@ addEventListener('keydown', (e) => {
   if (k === ' ') { e.preventDefault(); walk.keys.add(' '); if (!e.repeat) { if (walk.hold && vbAtServeLine()) startJumpServe(); else vbJump('attack', true); } return; }
   if (k === 'b' && !e.repeat) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbJump('block'); return; }
   if (k === 't') { e.preventDefault(); if (!e.repeat) emoMenuOpen(); return; }   // 互動選單：按住 T，游標往左擊掌、往右嘲諷，放開確定
-  if (k === 'p' && !e.repeat) { e.preventDefault(); TP.manual = !tpActive(); toast(TP.manual ? '第三人稱：看得到自己和球（P 換回第一人稱）' : '第一人稱（P 換成第三人稱）', 1800); return; }
+  if (k === 'p' && !e.repeat) { e.preventDefault(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TP.manual = !tpActive(); toast(TP.manual ? '第三人稱：看得到自己和球（P 換回第一人稱）' : '第一人稱（P 換成第三人稱）', 1800); return; }
   if (k === 'f' && !e.repeat) { e.preventDefault(); passToFacing(); return; }
 
   if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) { e.preventDefault(); walk.keys.add(k); }
@@ -13065,7 +13075,7 @@ function vbExtMine() { return VM.on && !!VM.ext && VM.ext.team === vmTeamOf(vmMe
 function vbNext(b) { const h = (VB.dt || 1 / 60) * VB.ts; return new THREE.Vector3(b.m.position.x + b.v.x * h, b.m.position.y + b.v.y * h - 4.9 * h * h, b.m.position.z + b.v.z * h); }
 function vbUpdate(dt) { VB.dt = dt; emoStep(); vbBlockHands(dt); vbRecvHands(dt); hands.position.x += ((walk.air && walk.air.block ? (walk.blkShift || 0) * 0.5 : 0) - hands.position.x) * 0.4;   /* 第一人稱攔網的雙手跟著左右移 */ vbAimRing(); vbTurn(dt); vbParts(dt); vbSwingStep(dt); vbOverheadStep(); vbRecvStep(); vbSetStep(); vbNpcStep(dt); vbCamAssist(dt); vbRings(); vbCue(); }
 const TP = { manual: null, av: null, ball: null, saved: null };
-function tpActive() { if (!walk.on || window.__rkOn || RP.on || (walk.sit && !LOBBY_MODE) || walk.paused) return false;   /* 大廳：坐下也看得到自己（坐在椅子上） */ return TP.manual != null ? TP.manual : VBSettings.values.third && (VM.on || !!VB.npc || coarse()); }   /* 手機：走到哪都預設第三人稱（設定裡關掉第三人稱就照舊） */
+function tpActive() { if (!walk.on || window.__rkOn || RP.on || (walk.sit && !LOBBY_MODE) || walk.paused) return false;   /* 大廳：坐下也看得到自己（坐在椅子上） */ const lock = roomViewLock(); if (lock) return lock === 'third';   /* 房主規定的視角；TP.manual 不動，比賽結束就換回自己原本的 */ return TP.manual != null ? TP.manual : VBSettings.values.third && (VM.on || !!VB.npc || coarse()); }   /* 手機：走到哪都預設第三人稱（設定裡關掉第三人稱就照舊） */
 // 我現在的全身姿勢：[姿勢, 這一格靠近的比例]
 // 助跑：有舉過來的球、你正往攻擊點跑（4 m 內、有速度）→ 手往後擺的程度（越接近攻擊點擺越後面）
 function vbApproachK() {
@@ -14724,7 +14734,7 @@ function aiEngine() { return AI_ENGINE || (AI_ENGINE = createAi(AI_GAME)); }
 // ---------------------------------------------------------------- loop
 ROOM_UI = createRoomFlowUI({getRoom:()=>ROOM,me:vmMe,name:id=>id===vmMe()?(NET.name || VBSettings.values.nickname || '你'):NET.peers.get(id)?.n || '球友',release:()=>{unlockMouse();walk.keys.clear();},ready:roomReady,start:roomStart});
 if (new URLSearchParams(location.search).has('practice')) {
-  ROOM = createRoomSettings({id:'me',creator:true,count:roomDefaultCount(),courtOf:roomCourtOf,send:()=>{},changed:roomRulesChanged}); ROOM.start();
+  ROOM = createRoomSettings({id:'me',creator:true,count:roomDefaultCount(),courtOf:roomCourtOf,send:()=>{},changed:r=>{roomViewChanged(r);roomRulesChanged(r);}}); ROOM.start();
   const tutorialScript = document.createElement('script');
   tutorialScript.src = 'js/tutorial.js';
   tutorialScript.onload = () => {
