@@ -9,6 +9,8 @@ import { REAL_HEADS, REAL_FACES, REAL_HAIRS, REAL_EYES, REAL_BROWS, headRef, rea
 import { VROID_MORPHS } from './vroid-morphs.js';
 import { buildTail } from './hair-tail.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS } from './avatar-toy.js';
+import { CUT_TOP } from './jersey.js';
+import { mergeUnder, addLong, buildCuts, TRIM_W } from './jersey-cuts.js';
 
 const asset = (p) => new URL('../' + p, import.meta.url).href;
 const TARGET_H = { m: 1.88, f: 1.74 };   // 使用者 2026-12-01：男女身高可以不一樣；打點、攔網判定一樣
@@ -138,10 +140,12 @@ const MAP = [['legs', 0, 'thigh_r'], ['knees', 0, 'calf_r'], ['feet', 0, 'foot_r
 const FLOOR = [['clavicle_l', 0.08], ['clavicle_r', 0.08], ['thigh_l', 0.09], ['thigh_r', 0.09], ['spine_01', 0.12], ['pelvis', 0.12], ['spine_02', 0.12], ['spine_03', 0.13], ['head', 0.12], ['neck_01', 0.08], ['hand_l', 0.03], ['hand_r', 0.03], ['lowerarm_l', 0.04], ['lowerarm_r', 0.04], ['upperarm_l', 0.06], ['upperarm_r', 0.06], ['calf_l', 0.06], ['calf_r', 0.06]];
 
 async function loadTpl(s) {
-  const gl = await new GLTFLoader().loadAsync(asset(`assets/models/real_${s}.glb?v=14`));
+  const [gl, cg] = await Promise.all([new GLTFLoader().loadAsync(asset(`assets/models/real_${s}.glb?v=14`)), new GLTFLoader().loadAsync(asset(`assets/models/real_${s}_cuts.glb?v=1`)).catch(e => { console.warn('[real] 袖型模型載入失敗，先都穿短袖', e); return null; })]);
   const root = gl.scene, parts = {}; let skel = null;
   root.traverse(o => { if (o.isMesh) { parts[o.name] = o; if (o.skeleton) skel = o.skeleton; } });
   for (const [n, o] of Object.entries(parts)) if (!['Human', 'jersey', 'shorts', 'shoes'].includes(n)) { o.parent.remove(o); o.geometry.dispose(); delete parts[n]; }   // 寫實頭髮、眼睛、眉毛、臉片：遊戲用 VRoid 頭，不需要
+  const extra = {}; if (cg) cg.scene.traverse(o => { if (o.isSkinnedMesh) extra[o.name] = o; });
+  if (extra.under && extra.jerseyLong) mergeUnder(parts.Human, extra.under);
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(parts.Human).union(new THREE.Box3().setFromObject(parts.shoes)), k = TARGET_H[s] / (box.max.y - box.min.y);   // 身高要連鞋子一起量：身體模型沒有腳（藏在鞋子裡刪掉了），以前只量身體，整個人高了約 22 公分（2026-11-30 使用者：網子、設施跟身材比例不合）
   root.scale.setScalar(k); root.position.y = -box.min.y * k; root.updateMatrixWorld(true);
@@ -158,7 +162,8 @@ async function loadTpl(s) {
     for (const i of idx) { H.getVertexPosition(i, v); hbox.expandByPoint(v.applyMatrix4(H.matrixWorld)); const y = pos.getY(i), z = pos.getZ(i); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); cx += pos.getX(i); }
     T.headBox = hbox; cx /= idx.length;
     const c = V(cx, y0 + (y1 - y0) * 0.12, z0 + (z1 - z0) * 0.4); for (const i of idx) pos.setXYZ(i, c.x, c.y, c.z); pos.needsUpdate = true; }
-  jerseyPrep(T);
+  if (extra.under && extra.jerseyLong) addLong(T, extra.jerseyLong);
+  jerseyPrep(T, parts.jersey); if (parts.jerseyLong) jerseyPrep(T, parts.jerseyLong);
   gearPrep(T);
   // 手勢：每種手型的手指骨頭局部旋轉（跟手臂姿勢無關，每格直接套）
   T.hands = {};
@@ -188,13 +193,14 @@ async function loadTpl(s) {
   T.hip0 = hipC.y;   // 站直時髖（兩個大腿根中間）離地高度
   T.footR = {}; for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) T.footR[n] = wpos(B[n]).y;   // 腳的骨頭離鞋底多高（貼地用）
   for (const b of skel.bones) b.quaternion.copy(b.userData.rest); root.updateMatrixWorld(true);
-  clothFit(T); hipPrep(T);
+  clothFit(T); for (const o of [parts.jersey, parts.jerseyLong]) if (o) swayNormals(T, o);
+  hipPrep(T); buildCuts(T);
   return T;
 }
 // 衣服貼合（2026-12-01 使用者：坐下時屁股破圖）：被短褲蓋住的皮膚、被球衣蓋住的短褲往裡縮，彎身或坐下時才不會刺穿；
 //   布料不會陷進屁股中間那道凹縫 → 同一高度的後面中間補平到左右最凸的地方
 function clothFit(T) {
-  const { Human, shorts, jersey } = T.parts, S = Human.matrixWorld.getMaxScaleOnAxis(), low = (o, f) => { const p = o.geometry.attributes.position; let m = Infinity; for (let i = 0; i < p.count; i++) if (!f || f(p.getX(i))) m = Math.min(m, p.getY(i)); return m; };
+  const { Human, shorts, jersey, jerseyLong } = T.parts, shirts = jerseyLong ? [jersey, jerseyLong] : [jersey], S = Human.matrixWorld.getMaxScaleOnAxis(), low = (o, f) => { const p = o.geometry.attributes.position; let m = Infinity; for (let i = 0; i < p.count; i++) if (!f || f(p.getX(i))) m = Math.min(m, p.getY(i)); return m; };
   const high = (o) => { const p = o.geometry.attributes.position; let m = -Infinity; for (let i = 0; i < p.count; i++) m = Math.max(m, p.getY(i)); return m; };
   const shrink = (o, from, to, deep, ramp) => {
     const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, nm = o.skeleton.bones.map(b => /^(pelvis|thigh|calf|spine)/.test(b.name));
@@ -207,8 +213,10 @@ function clothFit(T) {
   };
   const hem = Math.max(low(shorts, x => x > 0), low(shorts, x => x < 0));
   shrink(Human, hem + 0.02 / S, high(shorts) - 0.01 / S, 0.013, 0.03);
+  const was = shorts.geometry.attributes.position.array.slice();
   shrink(shorts, low(jersey) + 0.012 / S, Infinity, 0.012, 0.025);
-  for (const [o, amount] of [[jersey, 1], [shorts, 0.55]]) {
+  shorts.geometry.userData.shrunk = was.map((v, i) => v - shorts.geometry.attributes.position.array[i]);   // 短版球衣露出褲頭時要還原（js/jersey-cuts.js）
+  for (const [o, amount] of [...shirts.map(q => [q, 1]), [shorts, 0.55]]) {
     const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, top = low(jersey) + 0.16 / S, bot = o === shorts ? low(jersey) - 0.07 / S : -Infinity, W = 0.12 / S, bin = (y) => Math.round(y * S / 0.012), back = new Map();
     for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i), x = Math.abs(p.getX(i)); if (z > 0 || x > W || y > top || y < bot) continue; for (const b of [bin(y) - 1, bin(y), bin(y) + 1]) { const q = back.get(b); if (!q || z < q.z) back.set(b, { z, x }); } }
     for (let i = 0; i < p.count; i++) {
@@ -219,7 +227,7 @@ function clothFit(T) {
     p.needsUpdate = n.needsUpdate = true;
   }
   // 球衣側邊下擺有一條摺進去的縫，側邊線畫在上面會變成鋸齒 → 撫平到最外面那一層
-  { const p = jersey.geometry.attributes.position, tp = jersey.geometry.attributes.tp, si = jersey.geometry.attributes.skinIndex, sw = jersey.geometry.attributes.skinWeight, nm = jersey.skeleton.bones.map(b => /arm|hand|clav/.test(b.name)), y0 = low(jersey), out = new Map(), key = (i, dy, dz) => `${p.getX(i) > 0}/${Math.round((p.getY(i) - y0) * S / 0.015) + dy}/${Math.round(tp.getZ(i) * S / 0.015) + dz}`;
+  for (const o of shirts) { const p = o.geometry.attributes.position, tp = o.geometry.attributes.tp, si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, nm = o.skeleton.bones.map(b => /arm|hand|clav/.test(b.name)), y0 = low(jersey), out = new Map(), key = (i, dy, dz) => `${p.getX(i) > 0}/${Math.round((p.getY(i) - y0) * S / 0.015) + dy}/${Math.round(tp.getZ(i) * S / 0.015) + dz}`;
     const side = (i) => { if ((p.getY(i) - y0) * S > 0.2 || Math.abs(tp.getZ(i)) * S > 0.06 || Math.abs(p.getX(i)) * S < 0.08) return false; for (let k = 0; k < 4; k++) if (nm[si.getComponent(i, k)] && sw.getComponent(i, k) > 0.1) return false; return true; };
     const ids = []; for (let i = 0; i < p.count; i++) if (side(i)) { ids.push(i); const x = Math.abs(p.getX(i)); for (const dy of [-1, 0, 1]) for (const dz of [-1, 0, 1]) { const k = key(i, dy, dz); if (!(out.get(k) > x)) out.set(k, x); } }
     const to = ids.map(i => { const k = Math.min(1, (0.2 - (p.getY(i) - y0) * S) / 0.06) * Math.min(1, (0.06 - Math.abs(tp.getZ(i)) * S) / 0.02), x = Math.abs(p.getX(i)); return Math.sign(p.getX(i)) * (x + (out.get(key(i, 0, 0)) - x) * k); });
@@ -239,7 +247,7 @@ function hipPrep(T) {
   let gap = Infinity; { const p = T.parts.shorts.geometry.attributes.position, jy = T.parts.shorts.worldToLocal(wpos(B.thigh_l)).y; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) * T.k < 0.008) gap = Math.min(gap, (p.getY(i) - jy) * T.k); gap = -gap; }   // 胯下在髖關節下面幾公尺
   for (const sk of skels) { sk.boneMatrices = new Float32Array(sk.bones.length * 16); if (sk.boneTexture) { sk.boneTexture.dispose(); sk.boneTexture = null; } sk.update(); }
   for (const o of meshes) {
-    const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, at = Object.fromEntries(o.skeleton.bones.map((b, i) => [b.name, i])), P = at.pelvis, pos = g.attributes.position, mid = 0.05 / T.k, shirt = o === T.parts.jersey, joint = new THREE.Vector3().setFromMatrixPosition(o.skeleton.boneInverses[at.thigh_l].clone().invert()).applyMatrix4(o.bindMatrix.clone().invert()), leftPos = joint.x >= 0;
+    const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, at = Object.fromEntries(o.skeleton.bones.map((b, i) => [b.name, i])), P = at.pelvis, pos = g.attributes.position, mid = 0.05 / T.k, shirt = /^jersey/.test(o.name), joint = new THREE.Vector3().setFromMatrixPosition(o.skeleton.boneInverses[at.thigh_l].clone().invert()).applyMatrix4(o.bindMatrix.clone().invert()), leftPos = joint.x >= 0;
     for (let i = 0; i < si.count; i++) {
       const w = new Map(); for (let k = 0; k < 4; k++) { const v = sw.getComponent(i, k); if (v > 0) { const b = si.getComponent(i, k); w.set(b, (w.get(b) || 0) + v); } }
       let l = w.get(at.thigh_l) || 0, r = w.get(at.thigh_r) || 0, p = w.get(P) || 0; if (!l && !r) continue; const t0 = l + r, p0 = p;
@@ -267,10 +275,10 @@ export function halfHips(B) {
   for (const sd of ['l', 'r']) { const h = B['thighhalf_' + sd], th = B['thigh_' + sd]; if (h) { h.quaternion.copy(th.userData.rest).slerp(th.quaternion, 0.5); h.updateMatrixWorld(true); } }
 }
 // 球衣：放鬆（沿法線外推，下擺多）、側邊線用的座標、晃動權重
-function jerseyPrep(T) {
-  const o = T.parts.jersey, g = o.geometry, pos = g.attributes.position, nor = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = pos.count;
+function jerseyPrep(T, o) {
+  const g = o.geometry, pos = g.attributes.position, nor = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = pos.count;
   const bn = o.skeleton.bones.map(b => b.name), perM = 1 / o.matrixWorld.getMaxScaleOnAxis();
-  let y0 = 1e9, y1 = -1e9; for (let i = 0; i < n; i++) { const y = pos.getY(i); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  let y0 = 1e9, y1 = -1e9; const ref = T.parts.jersey.geometry.attributes.position; /* 上下範圍都照短袖那件量（長袖的袖口可能比下擺低） */ for (let i = 0; i < ref.count; i++) { const y = ref.getY(i); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const Hh = y1 - y0, sway = new Float32Array(n), tt = new Float32Array(n), arm = new Float32Array(n); let cz = 0, cn = 0;
   for (let i = 0; i < n; i++) {
     let a = 0; for (let k = 0; k < 4; k++) if (/upperarm|lowerarm|hand/.test(bn[si.getComponent(i, k)] || '')) a += sw.getComponent(i, k);
@@ -285,17 +293,36 @@ function jerseyPrep(T) {
   g.setAttribute('sway', new THREE.BufferAttribute(sway, 1)); g.setAttribute('tp', new THREE.BufferAttribute(tp, 3)); g.setAttribute('tt', new THREE.BufferAttribute(tt, 1));
 }
 // 球衣材質：側邊線（照繞身體的角度畫）＋下擺位移（uSway）
+// 2026-12-02（使用者：蹲下來褲子還會穿出衣服）：下擺整片一起位移，身體後面的布會被推進身體裡最多 2.2 公分 → 拿掉往身體裡推的部分，只往外飄或貼著身體滑
+const SWAY_GLSL = `#include <skinning_vertex>
+ { vec3 swN = (skinMatrix * vec4(swn, 0.0)).xyz; swN /= max(length(swN), 1e-5); transformed += (uSway - swN * min(0.0, dot(uSway, swN))) * sway; }`;
+// swn＝每個點的布朝外的方向：取周圍 3 公分的平均（內外兩層、屁股中間左右兩邊方向一致，布才會一起動、不會裂開）
+function swayNormals(T, o) {
+  const g = o.geometry, p = g.attributes.position, nor = g.attributes.normal, tp = g.attributes.tp, sway = g.attributes.sway, n = p.count, out = new Float32Array(n * 3), Rr = 0.03 / T.k, ids = [];
+  const raw = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const k = nor.getX(i) * tp.getX(i) + nor.getZ(i) * tp.getZ(i) < 0 ? -1 : 1; raw[i * 3] = nor.getX(i) * k; raw[i * 3 + 1] = nor.getY(i) * k; raw[i * 3 + 2] = nor.getZ(i) * k;
+    if (sway.getX(i) > 1e-4) ids.push(i); else out.set(raw.subarray(i * 3, i * 3 + 3), i * 3);
+  }
+  for (const i of ids) {
+    let x = 0, y = 0, z = 0;
+    for (const j of ids) { const dx = p.getX(j) - p.getX(i), dy = p.getY(j) - p.getY(i), dz = p.getZ(j) - p.getZ(i), w = 1 - Math.sqrt(dx * dx + dy * dy + dz * dz) / Rr; if (w <= 0) continue; x += raw[j * 3] * w; y += raw[j * 3 + 1] * w; z += raw[j * 3 + 2] * w; }
+    const L = Math.hypot(x, y, z) || 1; out[i * 3] = x / L; out[i * 3 + 1] = y / L; out[i * 3 + 2] = z / L;
+  }
+  g.setAttribute('swn', new THREE.BufferAttribute(out, 3));
+}
 function jerseyMats(R) {
   const U = R.jU = { uTrim: { value: new THREE.Color() }, uSide: { value: 0.07 }, uSway: { value: new THREE.Vector3() } };
   const patch = (sh, frag) => {
     sh.uniforms.uSway = U.uSway;
-    sh.vertexShader = 'attribute float sway;\nuniform vec3 uSway;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += uSway * sway;');
+    sh.vertexShader = 'attribute float sway;\nattribute vec3 swn;\nuniform vec3 uSway;\n' + sh.vertexShader.replace('#include <skinning_vertex>', SWAY_GLSL);
     if (!frag) return;
     Object.assign(sh.uniforms, { uTrim: U.uTrim, uSide: U.uSide });
-    sh.vertexShader = 'attribute vec3 tp;\nattribute float tt;\nvarying vec3 vTp;\nvarying float vTt;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTp = tp; vTt = tt;');
-    sh.fragmentShader = 'uniform vec3 uTrim;\nuniform float uSide;\nvarying vec3 vTp;\nvarying float vTt;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    sh.vertexShader = 'attribute vec3 tp;\nattribute float tt;\nattribute float edge;\nvarying vec3 vTp;\nvarying float vTt;\nvarying float vEdge;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTp = tp; vTt = tt; vEdge = edge;');
+    sh.fragmentShader = 'uniform vec3 uTrim;\nuniform float uSide;\nvarying vec3 vTp;\nvarying float vTt;\nvarying float vEdge;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       float sideD = abs(abs(atan(vTp.x, vTp.z)) - 1.5708);
       float side = (1.0 - smoothstep(uSide - 0.012, uSide + 0.012, sideD)) * smoothstep(0.6, 0.85, vTt);
+      side = max(side, 1.0 - smoothstep(${(TRIM_W - 0.001).toFixed(4)}, ${(TRIM_W + 0.001).toFixed(4)}, vEdge));   /* 無袖的袖洞滾邊 */
       diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, side);`);
   };
   const m = toon({ map: R.jer.t, side: THREE.DoubleSide }); m.onBeforeCompile = sh => patch(sh, true); m.customProgramCacheKey = () => 'realJersey';
@@ -754,12 +781,18 @@ export function preloadReal() {
 }
 export const realReady = () => !!(TPL.m && TPL.f);
 // 外觀：sx 'm'/'f'、skin、hairC、eyeC、vhead（臉）、vhair（髮型）、jersey/trim/num/shorts、no、knee/kneeC、sock/sockC、eq
+// 換成這種袖型的球衣、露出來的皮膚、褲頭（0 無袖、1 短袖、2 長袖、3 短版）
+function wearCut(T, parts, top) {
+  const C = T.cuts[top] || T.cuts[1];
+  for (const [n, g] of [['jersey', C.jersey], ['Human', C.human], ['shorts', C.shorts]]) if (parts[n]) parts[n].geometry = g;
+}
 export function makeReal(L) {
   const T = TPL[L.sx]; if (!T) return null;
   const root = cloneSkeleton(T.root), parts = {}; let skel = null;
   root.traverse(o => { if (o.isMesh) { parts[o.name] = o; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; if (o.skeleton) skel = o.skeleton; } });
   const R = { T, root, parts, skel, B: boneMap(skel), look: L };
   for (const b of skel.bones) b.userData.rest = T.B[b.name].userData.rest.clone();   // 複製時 userData 走 JSON，四元數會壞掉 → 從模板重拿
+  wearCut(T, parts, L.top);
   // 材質
   parts.Human.material = toon({ color: L.skin });
   R.jer = canvasTex(1024, 512); R.sho = canvasTex(512, 256);
@@ -775,7 +808,7 @@ export function makeReal(L) {
   if (L.knee) gear.push([T.knee, L.kneeC]);
   if (L.sock) gear.push([T.socks[L.sock - 1], L.sockC]);
   for (const [G, c] of gear) { const m = new THREE.SkinnedMesh(G.geo, clipToon(G.lo, G.hi, c)); m.bind(skel, H.bindMatrix); m.castShadow = true; m.frustumCulled = false; H.parent.add(m); }
-  bodyAcc(R, L.eq || {});
+  bodyAcc(R, L.top === 2 ? { ...L.eq, wrist: 0 } : L.eq || {});   // 長袖蓋住護腕
   // 頭（VRoid，每款約 2 MB）比身體晚載好：載好之前整個人先不顯示，不會看到沒有頭的身體（2026-11-25 使用者：每次進新地圖頭先不見）
   root.visible = false;
   R.ready = attachHead(R, L).catch(e => console.warn('[real] 頭載入失敗', e)).then(() => { if (!R.dead) root.visible = true; if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300); });
@@ -988,16 +1021,17 @@ function neckStep(R, dt) {
 }
 
 // 第一人稱的手在 js/fp-arms.js，要用到這裡的零件
-export const ARM_KIT = { TPL, BUMP_POSE, boneMap, wpos, setWorldQ, rotWorld, FINGER_BONES, toon, canvasTex, jerseyMats, drawJersey, makeOutline, bodyAcc, patchLit };
+export const ARM_KIT = { wearCut, TPL, BUMP_POSE, boneMap, wpos, setWorldQ, rotWorld, FINGER_BONES, toon, canvasTex, jerseyMats, drawJersey, makeOutline, bodyAcc, patchLit };
 
 // ---------- 給大廳、建角色畫面、遊戲用：做一個人物（看不見的公仔骨架＋新角色跟著它） ----------
 // look＝decodeLook() 的結果（有 look.real＝新代碼；舊 t2 代碼照髮型、眼睛款式對應過去）；kitArg＝隊服（'orange'、球隊球衣物件…）
 export function realLookOf(look, kitArg) {
   const k = kitOf(kitArg) || {};
-  if (look && look.real) return realRenderLook({ ...look.real, num: look.num ?? look.real.num, eq: look.eq }, k);
+  const top = k.design ? CUT_TOP[k.design.cut] : look && look.top != null ? look.top : 1;   // 球隊球衣自己帶袖型；其他（基本球衣、比賽隊服）照自己選的袖型
+  if (look && look.real) return realRenderLook({ ...look.real, top, num: look.num ?? look.real.num, eq: look.eq }, k);
   const L = look || {}, f = L.sex === 1, h = L.hair | 0;
   return { sx: f ? 'f' : 'm', skin: TOY_OPTIONS.skin[L.skin] || '#F7D2B4', hairC: TOY_OPTIONS.hairColor[L.hairColor] || '#2A2321', eyeC: '#6B4A30',
-    vhead: f ? [0, 1, 2, 3, 4, 5, 7][(L.eyes | 0) % 7] : 0, vhair: f ? ({ 4: 2, 5: 4, 6: 3, 7: 0 })[h] ?? [1, 5, 6, 7][h % 4] : [0, 2, 1, 0][h % 4], no: L.num ?? 10,
+    vhead: f ? [0, 1, 2, 3, 4, 5, 7][(L.eyes | 0) % 7] : 0, vhair: f ? ({ 4: 2, 5: 4, 6: 3, 7: 0 })[h] ?? [1, 5, 6, 7][h % 4] : [0, 2, 1, 0][h % 4], no: L.num ?? 10, top,
     jersey: k.body || '#F4F4F4', trim: k.trim || '#1F3F8F', num: k.num || '#1F3F8F', shorts: k.shorts || '#1F2A44',
     knee: L.knee !== 2, kneeC: L.knee === 1 ? '#F2F2EE' : '#26262B', sock: 1, sockC: '#F4F4F4', eq: L.eq || {} };
 }
