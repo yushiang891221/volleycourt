@@ -25,7 +25,7 @@ body { min-width: 0; }
 #my-summary { position:relative; z-index:2; font-size:12px; padding:8px 12px; border-left:2px solid #E5B869; background:#06211acc; }
 #party-stage { position:absolute; inset:0; }   /* 2026-11-30：跟背景照片同樣大小，3D 的人才會剛好站在照片的地板上（js/lobby-court.js） */
 /* 大廳背景：比賽球場正對球網（2026-11-30 從遊戲裡拍的，一般視角 50 度、不用廣角，assets/img/lobby-net.jpg），上面疊一層淡淡的深綠讓文字看得清楚 */
-#home-page { background:linear-gradient(180deg, rgba(6,33,26,.3), rgba(6,33,26,.05) 45%, rgba(6,33,26,.25)), url('../assets/img/lobby-net.jpg') center 60% / cover no-repeat; border-radius:12px; overflow:hidden; }
+#home-page { background:linear-gradient(180deg, rgba(6,33,26,.3), rgba(6,33,26,.05) 45%, rgba(6,33,26,.25)), url('../assets/img/lobby-net.jpg?v=2') center 85% / cover no-repeat; border-radius:12px; overflow:hidden; }
 #party-stage canvas, #party-slots { position:absolute; width:100%; height:100%; inset:0; }
 #party-stage canvas { z-index:1; }
 #party-slots { pointer-events:none; }

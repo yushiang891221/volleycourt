@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { preloadAvatars, makeToyAvatar, decodeLook, kitOf, OPTIONS as LOOK_OPTIONS } from './js/avatar-toy.js';
 import { readLook, normalizeLook, teamKit, aiLook, practiceLook, myLookCode, readTeamJersey, readWornJersey } from './js/appearance.js';
-import { preloadReal, attachReal, driveReal, setRealObstacles, preloadHeadsFor, makeRealArms, poseRealArms, disposeRealArms } from './js/avatar-real.js';   // 新角色（寫實身體＋VRoid 日系頭）
+import { preloadReal, attachReal, driveReal, setRealObstacles, preloadHeadsFor } from './js/avatar-real.js';   // 新角色（寫實身體＋VRoid 日系頭）
+import { makeRealArms, poseRealArms, disposeRealArms } from './js/fp-arms.js';   // 第一人稱的手
 import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
 import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪一台   // 個人球衣 J4：別人送來的球衣代碼

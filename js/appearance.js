@@ -1,6 +1,6 @@
 import { encodeLook, decodeLook, randomLook, decodeEquip, encodeEquip } from './avatar-toy.js';
 import { decodeJersey, CUTS, CUT_TOP } from './jersey.js';
-import { encodeReal, randomReal } from './real-look.js';
+import { encodeReal, decodeReal, randomReal } from './real-look.js';
 
 export const LOOK_KEY = 'vb.settings.look';
 export const normalizeLook = code => encodeLook(decodeLook(code));
@@ -10,8 +10,21 @@ export function readLook() {
 export function saveLook(look) {
   const { eq, ...base } = look || {}, code = encodeLook(base);   // 外觀本身（帳號裡存的）不含裝備；裝備另外存
   localStorage.setItem(LOOK_KEY, code);
+  keepSexLook(code);
   try { dispatchEvent(new Event('vb-look-change')); } catch {}   // 大廳角色卡重畫
   return code;
+}
+// 男生、女生各存一套外觀（2026-11-30 使用者：換性別不能把原本的樣子改掉）：{ m: 代碼, f: 代碼 }，現在用的那套也在裡面（saveLook 會一起更新）
+export const SEX_LOOKS_KEY = 'vb.settings.looks';
+export function readSexLooks() {   // → [男生代碼或 null, 女生代碼或 null]
+  let v = null; try { v = JSON.parse(localStorage.getItem(SEX_LOOKS_KEY) || 'null'); } catch {}
+  const out = ['m', 'f'].map((k, sex) => { const R = v && decodeReal(v[k]); return R && R.sex === sex ? encodeReal(R) : null; });
+  const now = decodeReal(readLook()); if (now) out[now.sex] = encodeReal(now);
+  return out;
+}
+export function keepSexLook(code) {
+  const R = decodeReal(code); if (!R) return;
+  try { const v = JSON.parse(localStorage.getItem(SEX_LOOKS_KEY) || 'null') || {}; v[R.sex ? 'f' : 'm'] = encodeReal(R); localStorage.setItem(SEX_LOOKS_KEY, JSON.stringify(v)); } catch {}
 }
 // 2026-11-24 起換新角色：存的外觀不是新代碼（r1，舊的公仔是 t2）就要重新建角色
 export const needsCreator = () => !/^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}$/.test(readLook() || '');

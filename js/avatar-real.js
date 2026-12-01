@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { REAL_HEADS, REAL_FACES, REAL_HAIRS, REAL_EYES, REAL_BROWS, headRef, realRenderLook } from './real-look.js';
 import { VROID_MORPHS } from './vroid-morphs.js';
+import { buildTail } from './hair-tail.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS } from './avatar-toy.js';
 
 const asset = (p) => new URL('../' + p, import.meta.url).href;
@@ -106,8 +107,15 @@ const HANDS = {
   natural: { curl: [0.28, 0.32, 0.22], spread: 0.02, thumb: [0.15, 0.2], tspread: 0.1 },
   bump: { curl: [0.38, 0.35, 0.22], spread: -0.12, thumb: [0.0, 0.0], tspread: -0.45 },
   set: { curl: [0.32, 0.3, 0.2], spread: 0.16, thumb: [0.1, 0.25], tspread: 0.45 },
+  open: { curl: [0.12, 0.14, 0.1], spread: 0.26, thumb: [0.0, 0.05], tspread: 0.5 },   // 背舉推出去後：十指張開
   spike: { curl: [0.06, 0.06, 0.04], spread: 0.08, thumb: [0.0, 0.05], tspread: 0.25 },
   block: { curl: [0.02, 0.02, 0.0], spread: 0.26, thumb: [0.0, 0.0], tspread: 0.55 },
+  // 第一人稱用（離鏡頭近，要更像真的手）：舉球張開微彎成碗狀、攔網張開撐住、放鬆
+  fpset: { curl: [-0.12, 0.16, 0.12], spread: 0.27, thumb: [0.0, 0.14], tspread: 0.42 },
+  fpblock: { curl: [-0.42, -0.02, 0.0], spread: 0.25, thumb: [0.0, 0.0], tspread: 0.3 },
+  fpspike: { curl: [-0.36, 0.0, 0.0], spread: 0.15, thumb: [0.0, 0.0], tspread: 0.3 },
+  fpopen: { curl: [-0.2, 0.1, 0.08], spread: 0.09, thumb: [0.0, 0.1], tspread: 0.15 },
+  relax: { curl: [0.34, 0.42, 0.28], spread: 0.02, thumb: [0.15, 0.2], tspread: 0.1 },
 };
 const FINGER_BONES = s => [...FINGERS.flatMap(f => [1, 2, 3].map(i => `${f}_0${i}_${s}`)), ...[1, 2, 3].map(i => `thumb_0${i}_${s}`)];
 function poseHand(B, s, P) {
@@ -175,7 +183,83 @@ async function loadTpl(s) {
   T.hip0 = hipC.y;   // 站直時髖（兩個大腿根中間）離地高度
   T.footR = {}; for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) T.footR[n] = wpos(B[n]).y;   // 腳的骨頭離鞋底多高（貼地用）
   for (const b of skel.bones) b.quaternion.copy(b.userData.rest); root.updateMatrixWorld(true);
+  clothFit(T); hipPrep(T);
   return T;
+}
+// 衣服貼合（2026-12-01 使用者：坐下時屁股破圖）：被短褲蓋住的皮膚、被球衣蓋住的短褲往裡縮，彎身或坐下時才不會刺穿；
+//   布料不會陷進屁股中間那道凹縫 → 同一高度的後面中間補平到左右最凸的地方
+function clothFit(T) {
+  const { Human, shorts, jersey } = T.parts, S = Human.matrixWorld.getMaxScaleOnAxis(), low = (o, f) => { const p = o.geometry.attributes.position; let m = Infinity; for (let i = 0; i < p.count; i++) if (!f || f(p.getX(i))) m = Math.min(m, p.getY(i)); return m; };
+  const high = (o) => { const p = o.geometry.attributes.position; let m = -Infinity; for (let i = 0; i < p.count; i++) m = Math.max(m, p.getY(i)); return m; };
+  const shrink = (o, from, to, deep, ramp) => {
+    const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, nm = o.skeleton.bones.map(b => /^(pelvis|thigh|calf|spine)/.test(b.name));
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i); if (y < from || y > to) continue;
+      let w = 0; for (let k = 0; k < 4; k++) if (nm[si.getComponent(i, k)]) w += sw.getComponent(i, k); if (w < 0.6) continue;
+      const d = deep * Math.min(1, (y - from) * S / ramp) / S; p.setXYZ(i, p.getX(i) - n.getX(i) * d, p.getY(i) - n.getY(i) * d, p.getZ(i) - n.getZ(i) * d);
+    }
+    p.needsUpdate = true;
+  };
+  const hem = Math.max(low(shorts, x => x > 0), low(shorts, x => x < 0));
+  shrink(Human, hem + 0.02 / S, high(shorts) - 0.01 / S, 0.013, 0.03);
+  shrink(shorts, low(jersey) + 0.012 / S, Infinity, 0.012, 0.025);
+  for (const [o, amount] of [[jersey, 1], [shorts, 0.55]]) {
+    const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, top = low(jersey) + 0.16 / S, bot = o === shorts ? low(jersey) - 0.07 / S : -Infinity, W = 0.12 / S, bin = (y) => Math.round(y * S / 0.012), back = new Map();
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i), x = Math.abs(p.getX(i)); if (z > 0 || x > W || y > top || y < bot) continue; for (const b of [bin(y) - 1, bin(y), bin(y) + 1]) { const q = back.get(b); if (!q || z < q.z) back.set(b, { z, x }); } }
+    for (let i = 0; i < p.count; i++) {
+      const x = Math.abs(p.getX(i)), y = p.getY(i), f = y * S / 0.012, b0 = Math.floor(f), q0 = back.get(b0), q1 = back.get(b0 + 1), u = f - b0, q = q0 && q1 ? { z: q0.z + (q1.z - q0.z) * u, x: Math.max(q0.x, q1.x) } : q0 || q1; /* 上下兩格平滑接起來，不會一階一階 */ if (!q || p.getZ(i) > q.z * 0.35 || x >= q.x || y > top || y < bot) continue;
+      const k = amount * Math.min(1, (top - y) * S / 0.06) * (bot > -1e9 ? Math.min(1, (y - bot) * S / 0.03) : 1), z = p.getZ(i); if (z <= q.z) continue;
+      p.setZ(i, z + (q.z - z) * k); const nx = n.getX(i) * (1 - 0.8 * k), L = Math.hypot(nx, n.getY(i), n.getZ(i)) || 1; n.setXYZ(i, nx / L, n.getY(i) / L, n.getZ(i) / L);
+    }
+    p.needsUpdate = n.needsUpdate = true;
+  }
+  // 球衣側邊下擺有一條摺進去的縫，側邊線畫在上面會變成鋸齒 → 撫平到最外面那一層
+  { const p = jersey.geometry.attributes.position, tp = jersey.geometry.attributes.tp, si = jersey.geometry.attributes.skinIndex, sw = jersey.geometry.attributes.skinWeight, nm = jersey.skeleton.bones.map(b => /arm|hand|clav/.test(b.name)), y0 = low(jersey), out = new Map(), key = (i, dy, dz) => `${p.getX(i) > 0}/${Math.round((p.getY(i) - y0) * S / 0.015) + dy}/${Math.round(tp.getZ(i) * S / 0.015) + dz}`;
+    const side = (i) => { if ((p.getY(i) - y0) * S > 0.2 || Math.abs(tp.getZ(i)) * S > 0.06 || Math.abs(p.getX(i)) * S < 0.08) return false; for (let k = 0; k < 4; k++) if (nm[si.getComponent(i, k)] && sw.getComponent(i, k) > 0.1) return false; return true; };
+    const ids = []; for (let i = 0; i < p.count; i++) if (side(i)) { ids.push(i); const x = Math.abs(p.getX(i)); for (const dy of [-1, 0, 1]) for (const dz of [-1, 0, 1]) { const k = key(i, dy, dz); if (!(out.get(k) > x)) out.set(k, x); } }
+    const to = ids.map(i => { const k = Math.min(1, (0.2 - (p.getY(i) - y0) * S) / 0.06) * Math.min(1, (0.06 - Math.abs(tp.getZ(i)) * S) / 0.02), x = Math.abs(p.getX(i)); return Math.sign(p.getX(i)) * (x + (out.get(key(i, 0, 0)) - x) * k); });
+    ids.forEach((i, j) => { p.setX(i, to[j]); tp.setX(i, to[j]); }); p.needsUpdate = tp.needsUpdate = true;
+  }
+}
+// 髖關節（2026-12-01 使用者：坐下時屁股的模型跑掉）：大腿抬超過 90 度時，骨盆和大腿之間的皮膚、短褲會被擠扁，胯下中間被左右腿往兩邊拉成尖角
+//   → 多一根只轉大腿一半的骨頭（thighhalf），原本「骨盆＋大腿」混在一起的點改成 骨盆→一半→大腿 漸變；越靠近胯下正中間越只跟骨盆；球衣下擺只跟到一半，不會被左右腿拉開
+function hipPrep(T) {
+  const B = T.B, meshes = Object.values(T.parts).filter(o => o.isSkinnedMesh), skels = [...new Set(meshes.map(o => o.skeleton))];
+  for (const sd of ['l', 'r']) {
+    const th = B['thigh_' + sd], h = new THREE.Bone(); h.name = 'thighhalf_' + sd;
+    h.position.copy(th.position); h.quaternion.copy(th.userData.rest); h.scale.copy(th.scale); h.userData.rest = th.userData.rest.clone(); th.parent.add(h); B[h.name] = h;
+    for (const sk of skels) { const i = sk.bones.indexOf(th); sk.boneInverses.push(sk.boneInverses[i].clone()); sk.bones.push(h); }
+  }
+  T.root.updateMatrixWorld(true);
+  let gap = Infinity; { const p = T.parts.shorts.geometry.attributes.position, jy = T.parts.shorts.worldToLocal(wpos(B.thigh_l)).y; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) * T.k < 0.008) gap = Math.min(gap, (p.getY(i) - jy) * T.k); gap = -gap; }   // 胯下在髖關節下面幾公尺
+  for (const sk of skels) { sk.boneMatrices = new Float32Array(sk.bones.length * 16); if (sk.boneTexture) { sk.boneTexture.dispose(); sk.boneTexture = null; } sk.update(); }
+  for (const o of meshes) {
+    const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, at = Object.fromEntries(o.skeleton.bones.map((b, i) => [b.name, i])), P = at.pelvis, pos = g.attributes.position, mid = 0.05 / T.k, shirt = o === T.parts.jersey, joint = new THREE.Vector3().setFromMatrixPosition(o.skeleton.boneInverses[at.thigh_l].clone().invert()).applyMatrix4(o.bindMatrix.clone().invert()), leftPos = joint.x >= 0;
+    for (let i = 0; i < si.count; i++) {
+      const w = new Map(); for (let k = 0; k < 4; k++) { const v = sw.getComponent(i, k); if (v > 0) { const b = si.getComponent(i, k); w.set(b, (w.get(b) || 0) + v); } }
+      let l = w.get(at.thigh_l) || 0, r = w.get(at.thigh_r) || 0, p = w.get(P) || 0; if (!l && !r) continue; const t0 = l + r, p0 = p;
+      const both = Math.min(l, r); l -= both; r -= both;
+      const x = Math.min(1, Math.abs(pos.getX(i)) / mid), y = Math.max(0, Math.min(1, ((pos.getY(i) - joint.y) * T.k + gap + 0.03) / 0.04)), keep = 1 - (1 - x * x * (3 - 2 * x)) * (shirt ? 1 : y * y * (3 - 2 * y));   /* 只有胯下以上（胯下往下 3 公分開始漸變）；大腿內側照舊跟著腿 */ const cut = (l + r) * (1 - keep) + both * 2; p += cut * 0.1; l *= keep; r *= keep;
+      let t = l || r; const sd = l ? 'l' : 'r', sum = p + t, s = sum ? t / sum : 0;
+      w.delete(at.thigh_l); w.delete(at.thigh_r); w.delete(P);
+      if (shirt) {   /* 球衣橫跨屁股中間：越靠近正中間，左右兩邊各跟一半 */
+        const xa = Math.min(1, Math.abs(pos.getX(i)) * T.k / 0.11), own = 0.5 + 0.5 * xa * xa * (3 - 2 * xa), mine = pos.getX(i) >= 0 === leftPos ? 'l' : 'r';
+        w.set(P, p0); w.set(at['thighhalf_' + mine], t0 * own); w.set(at['thighhalf_' + (mine === 'l' ? 'r' : 'l')], t0 * (1 - own));
+      } else {
+      if (cut > 0) for (const q of ['l', 'r']) w.set(at['thighhalf_' + q], cut * 0.45);   /* 胯下正中間：左右各跟一半（只跟骨盆的話，腿抬起來時中間會掉下來變成一個尖角） */
+      const add = (b, v) => w.set(b, (w.get(b) || 0) + v);
+      if (p > 0 && t > 0) { add(at['thighhalf_' + sd], sum * (s < 0.5 ? 2 * s : 2 - 2 * s)); if (s < 0.5) add(P, sum * (1 - 2 * s)); else add(at['thigh_' + sd], sum * (2 * s - 1)); }
+      else if (t > 0) add(at['thigh_' + sd], t); else add(P, p);
+      }
+      const top = [...w].filter(e => e[1] > 1e-5).sort((a, b) => b[1] - a[1]).slice(0, 4), n = top.reduce((a, e) => a + e[1], 0);
+      for (let k = 0; k < 4; k++) { si.setComponent(i, k, top[k] ? top[k][0] : 0); sw.setComponent(i, k, top[k] ? top[k][1] / n : 0); }
+    }
+    si.needsUpdate = sw.needsUpdate = true;
+  }
+}
+// 每格大腿擺好之後：中間那根轉一半
+export function halfHips(B) {
+  for (const sd of ['l', 'r']) { const h = B['thighhalf_' + sd], th = B['thigh_' + sd]; if (h) { h.quaternion.copy(th.userData.rest).slerp(th.quaternion, 0.5); h.updateMatrixWorld(true); } }
 }
 // 球衣：放鬆（沿法線外推，下擺多）、側邊線用的座標、晃動權重
 function jerseyPrep(T) {
@@ -298,59 +382,142 @@ function headMatrix(T, key, Vd) {
   return (T.heads[key] = T.B.head.matrixWorld.clone().invert().multiply(D));
 }
 // ---------- 臉：臉型（臉那顆頭的皮膚＋嘴，改下巴/臉頰/眼距）＋眼型（任一顆頭的眼睛）＋眉型（任一顆頭的眉毛） ----------
-// 別顆頭的眼睛、眉毛：先照兩顆頭的大小換算到臉那顆頭的座標，再把左右各自的中心對準臉那顆頭原本眼睛／眉毛的位置
+// 2026-11-30 重寫（使用者：眼睛、眉毛穿模在臉裡）。每顆頭的眼眶、眼皮形狀都不一樣，只把眼睛搬過去一定會陷進臉皮 →
+//   1. 眼睛整組（眼白、瞳孔、眼線、睫毛）照眼眶的中心搬過去，臉皮的眼眶、周圍的臉面也變成眼睛那顆頭的形狀，再往外平滑接回原本的臉
+//   2. 眼睛大小／上揚／眼距／高低、下巴／臉頰寬窄：臉皮和眼睛一起變形（同一個變形套在全部零件上），不會錯開
+//   3. 眉毛最後貼在變形好的臉面上：離臉面的距離＝在它自己那顆頭上的距離
 const FACE_GEO = new Map();
 export let FACE_OUTLINE = 0.0012; export const setFaceOutline = (w) => (FACE_OUTLINE = w);
 const isEyePart = (f) => f.kind === 'white' || f.kind === 'iris' || f.kind === 'hl' || /Eyeline|Eyelash/.test(f.mn);
 const isHiddenPart = (f) => /EyeExtra/.test(f.mn);   // 特效（愛心眼、眼淚…）平常是收起來的，不畫
+const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function sideCenters(parts, pick) {
   const c = { 1: V(0, 0, 0), '-1': V(0, 0, 0) }, n = { 1: 0, '-1': 0 }, v = new THREE.Vector3();
   for (const f of parts) if (pick(f)) { const a = f.geo.attributes.position; for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); const sd = v.x >= 0 ? 1 : -1; c[sd].add(v); n[sd]++; } }
   for (const sd of [1, -1]) c[sd].multiplyScalar(1 / Math.max(1, n[sd])); return c;
 }
-const PART_KEYS = { face: ['jaw', 'chin', 'cheek', 'eg', 'ey'], eye: ['es', 'ew', 'eh', 'et'], brow: ['bh', 'bl', 'bt', 'by'] };
-// 回傳 [{ f, geo, src }]：要畫的臉部零件（幾何已變形好），同一組合只算一次
+// 臉面：從頭中間的直軸往外看（角度、高度），最外面那層臉皮離軸多遠；沒有臉皮（眼洞）回傳 null
+function faceSurface(pos, index, cz) {
+  const n = pos.length / 3, A = new Float32Array(n), Y = new Float32Array(n), Rr = new Float32Array(n), tris = [];
+  for (let k = 0; k < n; k++) { const x = pos[k * 3], z = pos[k * 3 + 2] - cz; A[k] = Math.atan2(x, -z); Y[k] = pos[k * 3 + 1]; Rr[k] = Math.hypot(x, z); }
+  for (let t = 0; t < index.length; t += 3) { const a = index[t], b = index[t + 1], c = index[t + 2]; if (Math.max(Math.abs(A[a]), Math.abs(A[b]), Math.abs(A[c])) < 1.7) tris.push(a, b, c); }   // 只要正面（臉朝 -Z）
+  return (x, y, z) => {
+    const an = Math.atan2(x, cz - z); let best = null;
+    for (let t = 0; t < tris.length; t += 3) {
+      const a = tris[t], b = tris[t + 1], c = tris[t + 2];
+      if ((Y[a] < y && Y[b] < y && Y[c] < y) || (Y[a] > y && Y[b] > y && Y[c] > y)) continue;
+      const d = (A[b] - A[a]) * (Y[c] - Y[a]) - (A[c] - A[a]) * (Y[b] - Y[a]); if (Math.abs(d) < 1e-12) continue;
+      const u = ((an - A[a]) * (Y[c] - Y[a]) - (A[c] - A[a]) * (y - Y[a])) / d, v = ((A[b] - A[a]) * (y - Y[a]) - (an - A[a]) * (Y[b] - Y[a])) / d;
+      if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue;
+      const r = Rr[a] + u * (Rr[b] - Rr[a]) + v * (Rr[c] - Rr[a]); if (best == null || r > best) best = r;
+    }
+    return best;
+  };
+}
+const skinOf = (D) => D.face.find(f => /Face_00_SKIN/.test(f.mn)) || D.face.find(f => f.kind === 'skin');
+// 眼眶那一圈（臉皮在眼睛位置的洞），從眼頭到眼尾：上半圈、下半圈各取 RIM_N 段（照長度平均分），每顆頭都能一一對應
+const RIM_N = 24;
+function eyeRims(D) {
+  if (D.rims) return D.rims;
+  const geo = skinOf(D).geo, p = geo.attributes.position, ix = geo.index.array, id = [], rep = [], M = new Map();
+  for (let k = 0; k < p.count; k++) { const key = Math.round(p.getX(k) * 1e5) + ',' + Math.round(p.getY(k) * 1e5) + ',' + Math.round(p.getZ(k) * 1e5); let w = M.get(key); if (w == null) { w = rep.length; M.set(key, w); rep.push(k); } id.push(w); }
+  const edges = new Set(), next = new Map(); for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) edges.add(id[ix[t + e]] + '_' + id[ix[t + (e + 1) % 3]]);
+  for (const key of edges) { const [a, b] = key.split('_'); if (!edges.has(b + '_' + a)) next.set(+a, +b); }
+  const white = sideCenters(D.face, f => f.kind === 'white'), out = {}, seen = new Set();
+  for (const start of next.keys()) {
+    if (seen.has(start)) continue; const loop = []; let k = start;
+    while (k != null && !seen.has(k)) { seen.add(k); loop.push(new THREE.Vector3().fromBufferAttribute(p, rep[k])); k = next.get(k); }
+    if (loop.length < 8) continue;
+    const c = loop.reduce((s, v) => s.add(v), V(0, 0, 0)).multiplyScalar(1 / loop.length), sd = c.x >= 0 ? 1 : -1;
+    const d = Math.hypot(c.x - white[sd].x, c.y - white[sd].y); if (Math.abs(c.x) > 0.015 && d < 0.02 && (!out[sd] || d < out[sd].d)) out[sd] = { loop, d };
+  }
+  for (const sd of [1, -1]) {
+    const L = out[sd].loop, n = L.length; let i0 = 0, i1 = 0;
+    for (let k = 0; k < n; k++) { if (Math.abs(L[k].x) < Math.abs(L[i0].x)) i0 = k; if (Math.abs(L[k].x) > Math.abs(L[i1].x)) i1 = k; }
+    const arc = (a, b) => { const r = [L[a]]; for (let k = a; k !== b;) { k = (k + 1) % n; r.push(L[k]); } return r; };
+    const res = (arr) => { const len = [0]; for (let k = 1; k < arr.length; k++) len.push(len[k - 1] + arr[k].distanceTo(arr[k - 1])); const o = []; let j = 1; for (let k = 0; k <= RIM_N; k++) { const t = len[len.length - 1] * k / RIM_N; while (j < arr.length - 1 && len[j] < t) j++; o.push(arr[j - 1].clone().lerp(arr[j], (t - len[j - 1]) / Math.max(1e-9, len[j] - len[j - 1]))); } return o; };
+    let A = res(arc(i0, i1)), B = res(arc(i1, i0).reverse()); const my = (a) => a.reduce((t, v) => t + v.y, 0);
+    if (my(A) < my(B)) [A, B] = [B, A];
+    const pts = [...A, ...B.slice(1, -1)];
+    out[sd] = { pts, n, c: A[0].clone().add(A[RIM_N]).multiplyScalar(0.5) };   // 中心＝眼頭和眼尾的中間
+  }
+  return (D.rims = out);
+}
+const FIT_R = 0.034;   // 眼眶外多遠以內臉面跟著眼睛那顆頭（之後平滑接回）
+// 回傳 [{ f, geo, D }]：要畫的臉部零件（幾何已變形好），同一組合只算一次
 function buildFace(Df, De, Db, key, P) {
   if (FACE_GEO.has(key)) return FACE_GEO.get(key);
   const fp = P.face || {}, ep = P.eye || {}, bp = P.brow || {}, out = [];
-  const eyeF = sideCenters(Df.face, f => f.kind === 'white'), browF = sideCenters(Df.face, f => f.kind === 'brow');
-  const eyeY = (eyeF[1].y + eyeF[-1].y) / 2, sb = Df.skinBox, chinY = sb.min.y, mouthY = eyeY - (eyeY - chinY) * 0.62;
+  const sb = Df.skinBox, cz = (sb.min.z + sb.max.z) / 2, rimF = eyeRims(Df), eyeY = (rimF[1].c.y + rimF[-1].c.y) / 2, chinY = sb.min.y, mouthY = eyeY - (eyeY - chinY) * 0.62;
   const scaleOf = (D) => (sb.max.y - sb.min.y) / (D.skinBox.max.y - D.skinBox.min.y);
-  const toF = (D) => { const s = scaleOf(D), cs = D.skinBox.getCenter(new THREE.Vector3()), cf = sb.getCenter(new THREE.Vector3()); return (v) => v.sub(cs).multiplyScalar(s).add(cf); };
   const jaw = fp.jaw || 0, chin = fp.chin || 0, cheek = fp.cheek || 0, eg = fp.eg || 0, ey = fp.ey || 0;
-  // 臉的皮膚：眼睛以下越往下越照 jaw 變寬窄、嘴巴以下照 chin 拉長縮短、眼睛到嘴巴之間照 cheek 變寬
-  const skinMove = (v) => {
-    const t = Math.max(0, Math.min(1, (eyeY - 0.01 - v.y) / (eyeY - 0.01 - chinY)));
-    const cm = Math.max(0, Math.min(1, (eyeY + 0.01 - v.y) / 0.03)) * Math.max(0, Math.min(1, (v.y - mouthY + 0.02) / 0.03));
-    v.x *= 1 + jaw * t * t + cheek * cm;
-    if (v.y < mouthY) v.y = mouthY - (mouthY - v.y) * (1 + chin);
+  const es = ep.es || 1, ew = (ep.ew || 1) * es, eh = (ep.eh || 1) * es, et = ep.et || 0;
+  // 眼睛那顆頭 → 臉那顆頭的座標：大小照頭高，左右各自把眼眶中心對齊
+  const sE = scaleOf(De), rimE0 = eyeRims(De), eyeMap = (v, sd) => v.sub(rimE0[sd].c).multiplyScalar(sE).add(rimF[sd].c);
+  const same = De === Df, rimE = same ? rimF : { 1: { pts: rimE0[1].pts.map(v => eyeMap(v.clone(), 1)) }, '-1': { pts: rimE0[-1].pts.map(v => eyeMap(v.clone(), -1)) } };
+  // 1. 臉皮的眼眶變成眼睛那顆頭的眼眶
+  const skF = skinOf(Df), p0 = skF.geo.attributes.position, skinP = new Float32Array(p0.count * 3), v = new THREE.Vector3(), d = new THREE.Vector3();
+  for (let k = 0; k < p0.count; k++) { skinP[k * 3] = p0.getX(k); skinP[k * 3 + 1] = p0.getY(k); skinP[k * 3 + 2] = p0.getZ(k); }
+  if (!same) {
+    const surfF = faceSurface(skinP.slice(), skF.geo.index.array, cz), surfE = {};
+    const pe = skinOf(De).geo.attributes.position, ie = skinOf(De).geo.index.array;
+    for (const sd of [1, -1]) { const a = new Float32Array(pe.count * 3); for (let k = 0; k < pe.count; k++) { eyeMap(v.fromBufferAttribute(pe, k), sd); a[k * 3] = v.x; a[k * 3 + 1] = v.y; a[k * 3 + 2] = v.z; } surfE[sd] = faceSurface(a, ie, cz); }
+    for (let k = 0; k < p0.count; k++) {
+      v.fromBufferAttribute(p0, k); const sd = v.x >= 0 ? 1 : -1; if (v.z > cz) continue;
+      const F = rimF[sd].pts, Ep = rimE[sd].pts; let near = 1e9, W = 0; d.set(0, 0, 0);
+      for (let j = 0; j < F.length; j++) { const q = F[j].distanceToSquared(v), w = 1 / (q * q + 1e-14); near = Math.min(near, q); W += w; d.x += (Ep[j].x - F[j].x) * w; d.y += (Ep[j].y - F[j].y) * w; d.z += (Ep[j].z - F[j].z) * w; }
+      near = Math.sqrt(near); if (near > FIT_R) continue;
+      const mid = sstep(0, 0.014, Math.abs(v.x)), w = (1 - sstep(0.004, FIT_R, near)) * mid, fit = (1 - sstep(0.014, FIT_R, near)) * mid;
+      const r0 = surfF(v.x, v.y, v.z), in0 = r0 == null ? 0 : r0 - Math.hypot(v.x, v.z - cz);   // 原本比臉面凹進去多少（眼眶往裡折的地方）
+      v.addScaledVector(d, w / W);
+      const r1 = near > 0.0012 && r0 != null ? surfE[sd](v.x, v.y, v.z) : null;
+      if (r1 != null) { const r = Math.hypot(v.x, v.z - cz), q = 1 + (r1 - in0 - r) * fit / r; v.x *= q; v.z = cz + (v.z - cz) * q; }
+      skinP[k * 3] = v.x; skinP[k * 3 + 1] = v.y; skinP[k * 3 + 2] = v.z;
+    }
+  }
+  // 2. 眼睛形狀＋眼距高低（臉皮跟著一起動，越遠越少），最後是下巴、臉頰；ball＝瞳孔只跟大小，不跟著壓扁（被眼皮遮住）
+  const warp = (q, ball) => {
+    const sd = q.x >= 0 ? 1 : -1, c = rimF[sd].c, dx = q.x - c.x, dy = q.y - c.y;
+    if (q.z < cz) {
+      const w = (1 - sstep(0.036, 0.075, Math.hypot(dx, dy * 1.25))) * sstep(0, 0.014, Math.abs(q.x));
+      const kx = ball ? es : ew, ky = ball ? es : eh, tx = ball ? 0 : et;
+      q.x += w * (dx * (kx - 1) + sd * eg); q.y += w * (dy * (ky - 1) + tx * sd * dx + ey);
+    }
+    const t = Math.max(0, Math.min(1, (eyeY - 0.01 - q.y) / (eyeY - 0.01 - chinY)));
+    const cm = Math.max(0, Math.min(1, (eyeY + 0.01 - q.y) / 0.03)) * Math.max(0, Math.min(1, (q.y - mouthY + 0.02) / 0.03));
+    q.x *= 1 + jaw * t * t + cheek * cm;
+    if (q.y < mouthY) q.y = mouthY - (mouthY - q.y) * (1 + chin);
+    return q;
   };
+  const put = (f, D, read, ball) => {
+    const g = f.geo.clone(), n = f.geo.attributes.position.count, pos = new Float32Array(n * 3);
+    for (let k = 0; k < n; k++) { read(v, k); warp(v, ball); pos[k * 3] = v.x; pos[k * 3 + 1] = v.y; pos[k * 3 + 2] = v.z; }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.morphAttributes = {}; g.computeBoundingSphere(); out.push({ f, geo: g, D }); return pos;
+  };
+  let skinFinal = null;
   for (const f of Df.face) {
     if (isEyePart(f) || f.kind === 'brow' || isHiddenPart(f)) continue;
-    if (!jaw && !chin && !cheek) { out.push({ f, geo: f.geo, D: Df }); continue; }
-    const g = f.geo.clone(), a = f.geo.attributes.position, v = new THREE.Vector3(), pos = new Float32Array(a.count * 3);
-    for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); skinMove(v); pos[k * 3] = v.x; pos[k * 3 + 1] = v.y; pos[k * 3 + 2] = v.z; }
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.morphAttributes = {}; g.computeBoundingSphere(); out.push({ f, geo: g, D: Df });
+    const a = f.geo.attributes.position, pos = put(f, Df, f === skF ? (q, k) => q.fromArray(skinP, k * 3) : (q, k) => q.fromBufferAttribute(a, k));
+    if (f === skF) skinFinal = pos;
   }
-  // 眼睛、眉毛：換算座標 → 對準 → 形狀
-  const parts = (D, pick, target, lin, after, morphs) => {
-    const map = toF(D), list = D.face.filter(pick), src = sideCenters(list, () => true), off = {};
-    for (const sd of [1, -1]) off[sd] = target[sd].clone().sub(map(src[sd].clone()));
-    const cen = { 1: target[1], '-1': target[-1] }, s = scaleOf(D);
-    for (const f of list) {
-      const g = f.geo.clone(), a = f.geo.attributes.position, v = new THREE.Vector3(), d = new THREE.Vector3(), pos = new Float32Array(a.count * 3);
-      for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); const sd = v.x >= 0 ? 1 : -1; map(v).add(off[sd]); d.copy(v).sub(cen[sd]); lin(d, sd); v.copy(cen[sd]).add(d); after(v, sd); pos[k * 3] = v.x; pos[k * 3 + 1] = v.y; pos[k * 3 + 2] = v.z; }
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const ms = f.geo.morphAttributes.position;
-      if (morphs && ms) g.morphAttributes.position = ms.map(m => { const o = new Float32Array(m.count * 3); for (let k = 0; k < m.count; k++) { d.fromBufferAttribute(m, k).multiplyScalar(s); lin(d, a.getX(k) >= 0 ? 1 : -1); o[k * 3] = d.x; o[k * 3 + 1] = d.y; o[k * 3 + 2] = d.z; } return new THREE.BufferAttribute(o, 3); });
-      else g.morphAttributes = {};
-      g.computeBoundingSphere(); out.push({ f, geo: g, D });
+  for (const f of De.face) if (isEyePart(f)) { const a = f.geo.attributes.position; put(f, De, same ? (q, k) => q.fromBufferAttribute(a, k) : (q, k) => eyeMap(q.fromBufferAttribute(a, k), q.x >= 0 ? 1 : -1), f.kind === 'iris' || f.kind === 'hl'); }
+  // 3. 眉毛：位置對準臉那顆頭的眉毛，改形狀（表情形狀先加進去），再貼回臉面
+  const bh = bp.bh || 1, bl = bp.bl || 1, bt = bp.bt || 0, by = bp.by || 0, sB = scaleOf(Db), mo = P.morph || [];
+  const browF = sideCenters(Df.face, f => f.kind === 'brow'), browB = sideCenters(Db.face, f => f.kind === 'brow');
+  const czB = (Db.skinBox.min.z + Db.skinBox.max.z) / 2, skB = skinOf(Db).geo, surfB = faceSurface(skB.attributes.position.array, skB.index.array, czB), surf = faceSurface(skinFinal, skF.geo.index.array, cz);
+  for (const f of Db.face) {
+    if (f.kind !== 'brow') continue;
+    const g = f.geo.clone(), a = f.geo.attributes.position, ms = f.geo.morphAttributes.position, pos = new Float32Array(a.count * 3);
+    for (let k = 0; k < a.count; k++) {
+      v.fromBufferAttribute(a, k); const sd = v.x >= 0 ? 1 : -1, rb = surfB(v.x, v.y, v.z), up = (rb == null ? 0.001 : Math.hypot(v.x, v.z - czB) - rb) * sB;
+      if (ms) for (const [i, w] of mo) if (ms[i]) { d.fromBufferAttribute(ms[i], k); v.addScaledVector(d, w); }
+      d.copy(v).sub(browB[sd]).multiplyScalar(sB); d.x *= bl; d.y *= bh; d.y += bt * sd * d.x;
+      v.copy(browF[sd]).add(d); v.x += sd * eg * 0.6; v.y += by + ey * 0.6;
+      const r1 = surf(v.x, v.y, v.z); if (r1 != null) { const q = (r1 + Math.max(0.0007, Math.min(0.003, up))) / Math.hypot(v.x, v.z - cz); v.x *= q; v.z = cz + (v.z - cz) * q; }
+      pos[k * 3] = v.x; pos[k * 3 + 1] = v.y; pos[k * 3 + 2] = v.z;
     }
-  };
-  const es = ep.es || 1, ew = (ep.ew || 1) * es, eh = (ep.eh || 1) * es, et = ep.et || 0;
-  parts(De, isEyePart, eyeF, (d, sd) => { d.y += et * sd * d.x; d.x *= ew; d.y *= eh; }, (v, sd) => { v.x += sd * eg; v.y += ey; v.z -= Math.max(0, es - 1) * 0.012 + 0.0008; }, false);
-  const bh = bp.bh || 1, bl = bp.bl || 1, bt = bp.bt || 0, by = bp.by || 0;
-  parts(Db, f => f.kind === 'brow', browF, (d, sd) => { d.x *= bl; d.y *= bh; d.y += bt * sd * d.x; }, (v, sd) => { v.x += sd * eg * 0.6; v.y += by + ey * 0.6; v.z -= 0.0008; }, true);
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.morphAttributes = {}; g.computeBoundingSphere(); out.push({ f, geo: g, D: Db });
+  }
   FACE_GEO.set(key, out); return out;
 }
 const VMAT = (m) => { const t = toon({ map: m.map || null, color: 0xffffff, transparent: !!m.transparent, alphaTest: m.alphaTest || 0, depthWrite: !m.transparent, side: m.side }); if (t.map) t.map.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -369,25 +536,33 @@ async function attachHead(R, L) {
   const groups = new Map(), grp = (url, D) => { if (!groups.has(url)) { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(headMatrix(T, url, D)); R.B.head.add(g); groups.set(url, g); } return groups.get(url); };
   const gf = grp(Hf.url, Df);
   const skinW = new THREE.Color(L.skin), base = new THREE.Color('#F7E2CE');
-  const pieces = buildFace(Df, De, Db, [Hf.url, S.He.url, S.Hb.url, JSON.stringify([F.p, E.p, Bw.p])].join('|'), { face: F.p, eye: E.p, brow: Bw.p });
-  const mo = Bw.mo || {}, MI = VROID_MORPHS[S.Hb.url.replace(/^.*\/|\.glb$/g, '')] || {};
+  const mo = Bw.mo || {}, MI = VROID_MORPHS[S.Hb.url.replace(/^.*\/|\.glb$/g, '')] || {}, morph = Object.keys(mo).filter(k => MI[k] != null).map(k => [MI[k], mo[k]]);
+  const pieces = buildFace(Df, De, Db, [Hf.url, S.He.url, S.Hb.url, JSON.stringify([F.p, E.p, Bw.p, morph])].join('|'), { face: F.p, eye: E.p, brow: Bw.p, morph });
   for (const { f, geo } of pieces) {
     const m = new THREE.Mesh(geo, VMAT(f.mat));
-    if (f.kind === 'brow' && geo.morphAttributes.position) { m.morphTargetInfluences = new Array(geo.morphAttributes.position.length).fill(0); for (const k in mo) if (MI[k] != null && MI[k] < m.morphTargetInfluences.length) m.morphTargetInfluences[MI[k]] = mo[k]; }
+    if (f.kind === 'brow' || f.kind === 'line') { m.material.polygonOffset = true; m.material.polygonOffsetFactor = -1; m.material.polygonOffsetUnits = -2; }   // 貼著臉皮的薄片：遠遠看也不會跟臉皮閃爍
     m.renderOrder = 10 + ({ skin: 0, white: 1, iris: 2, brow: 3, line: 3, hl: 4 })[f.kind]; m.frustumCulled = false; m.userData.kind = f.kind;
     if (f.kind === 'skin') { m.material.color.setRGB(skinW.r / base.r, skinW.g / base.g, skinW.b / base.b); if (FACE_OUTLINE) { gf.add(m); makeOutline(m, FACE_OUTLINE); continue; } }   /* 臉的外框線：下巴形狀看得出來 */
+    if (/Eyeline|Eyelash/.test(f.mn) && f.mat.color.r < 0.8) m.material.color.set(/^M/.test(f.mn) ? '#8A756F' : '#4A3431');   /* 睫毛、眼線的貼圖是灰階，顏色在材質上（以前漏了，變成灰白色）；男生的眼睛淡一點，不像畫眼線；本來就是彩色貼圖的不動 */
     if (f.kind === 'brow') { m.material.map = grayDetail(f.mat.map); m.material.color.set(L.browC || L.hairC).multiplyScalar(0.9); }
     if (f.kind === 'iris') { m.material.map = grayDetail(f.mat.map); m.material.color.set(L.eyeC).multiplyScalar(1.6); }
     gf.add(m);
   }
   const hairMat = (mat) => { const t = VMAT(mat); t.map = grayDetail(mat.map); t.color.set(L.hairC); return t; };
-  const addList = (list, g, skipEars) => { for (const h of list) { if (skipEars && h.mname.includes(skipEars)) continue; const m = new THREE.Mesh(h.geo, hairMat(h.mat)); m.frustumCulled = false; m.castShadow = true; g.add(m); makeOutline(m, 0.0016); } };
+  const addList = (list, g, skipEars) => { for (const h of list) { if (skipEars && h.mname.includes(skipEars)) continue; const m = new THREE.Mesh(h.geo, hairMat(h.mat)); m.frustumCulled = false; m.castShadow = true; m.userData.hair = 1; g.add(m); makeOutline(m, 0.0016).userData.hair = 1; } };
   let gh;
   if (H.a) { gh = grp(heads[0].url, Dhs[0]); addList(Dhs[0].hair, gh, heads[0].ears); }   // 整頂（貓耳那片不算頭髮）
   else { addList(splitHair(Dhs[0]).front, grp(heads[0].url, Dhs[0]), heads[0].ears); gh = grp(heads[1].url, Dhs[1]); addList(splitHair(Dhs[1]).back, gh, heads[1].ears); }
+  if (H.tail) {   // 程式做的髮型（馬尾、男生短髮），照短平頭那顆頭的頭皮做的
+    const D = Dhs[Dhs.length - 1], Tl = buildTail(H.tail, D), hm = () => { const t = toon({ map: Tl.map, side: THREE.DoubleSide }); t.color.set(L.hairC); return t; };
+    for (const geo of [Tl.sweep, Tl.tail]) {
+      if (!geo) continue; const m = new THREE.Mesh(geo, hm()); m.frustumCulled = false; m.castShadow = true; m.userData.hair = 1; gh.add(m); const ol = makeOutline(m, 0.0007); ol.userData.hair = 1; m.userData.tail = ol.userData.tail = geo === Tl.tail; }
+    if (Tl.tie) { const tie = new THREE.Mesh(Tl.tie, toon({ color: '#1E1C22' })); tie.frustumCulled = false; tie.userData.hair = 1; gh.add(tie); }
+  }
   if (Hf.ears) addList(Df.hair.filter(h => h.mname.includes(Hf.ears)), gf, null);   // 貓耳跟著臉
   R.headF = gf; R.headH = gh;
-  headAcc(R, L, Df, Dhs[Dhs.length - 1], gf, gh, heads[heads.length - 1].ears);
+  const hat = headAcc(L, Df, gf);
+  if (hat) for (const g of groups.values()) hairUnderHat(g, gf, hat, Hf.url);
   for (const g of groups.values()) patchLit(g);
   if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300);   // 遊戲只在有變化時重畫：頭比較晚載完，叫它畫一次
 }
@@ -434,8 +609,8 @@ function bodyAcc(R, eq) {
   if (eq.wrist) for (const s of ['l', 'r']) { const W = A.wrist[s], m = new THREE.Mesh(W.geo, accM(eq.wrist === 2 ? 0x22252B : 0xF4F4F0, { side: THREE.DoubleSide })); W.m.decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.frustumCulled = false; R.B['lowerarm_' + s].add(m); }
 }
 const TAG_GEO = new THREE.CylinderGeometry(0.012, 0.012, 0.0035, 20);
-// 眼鏡掛在臉那款、帽子照頭髮那款的大小（VRoid 自己的座標：朝 -Z）
-function headAcc(R, L, Df, Dh, gf, gh, earsKey) {
+// 眼鏡、帽子都照臉那顆頭的大小（VRoid 自己的座標：朝 -Z）
+function headAcc(L, Df, gf) {
   const eq = L.eq || {}, v = new THREE.Vector3();
   const iris = Df.face.find(f => f.kind === 'iris'), skin = Df.face.find(f => f.kind === 'skin'); if (!iris || !skin) return;
   const p = iris.geo.attributes.position, Le = V(0, 0, 0), Re = V(0, 0, 0); let nl = 0, nr = 0;
@@ -456,15 +631,85 @@ function headAcc(R, L, Df, Dh, gf, gh, earsKey) {
     const br = new THREE.Mesh(new THREE.TorusGeometry(Math.max(r * 0.2, eyeD / 2 - r * sx), th * 0.8, 6, 16, Math.PI), frameM); br.position.set((Le.x + Re.x) / 2, ey + r * 0.1, z); g.add(br);
     g.traverse(o => { o.frustumCulled = false; }); gf.add(g);
   }
-  if (eq.hat) {
-    skin.geo.computeBoundingBox(); const sb = skin.geo.boundingBox, hb = new THREE.Box3(), cy = (sb.min.y + sb.max.y) / 2;
-    for (const h of Dh.hair) { if (earsKey && h.mname.includes(earsKey)) continue; const a = h.geo.attributes.position; for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); if (v.y > cy) hb.expandByPoint(v); } }
-    if (hb.isEmpty()) hb.copy(sb);
-    const hc = hb.getCenter(new THREE.Vector3()), hs = hb.getSize(new THREE.Vector3()), base = ey + (hb.max.y - ey) * 0.38, ch = (hb.max.y - base) * 0.92;
-    const g = new THREE.Group(), m = accM(eq.hat === 1 ? 0x1C1C20 : 0xF2F2F0, { side: THREE.DoubleSide });
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), m); crown.scale.set(hs.x * 0.5, ch, hs.z * 0.52); crown.position.set(hc.x, base, hc.z); g.add(crown);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.006, 32, 1, false, Math.PI * 0.55, Math.PI * 0.9), m); brim.scale.set(hs.x * 0.5, 1, hs.z * 0.85); brim.position.set(hc.x, base + 0.004, hc.z); brim.rotation.x = -0.12; g.add(brim);
-    g.traverse(o => { o.frustumCulled = false; o.castShadow = true; }); gh.add(g);
+  if (eq.hat) return addHat(gf, Df, eq.hat === 1 ? 0x1C1C20 : 0xF2F2F0);   // 帽子的形狀給 hairUnderHat 用
+}
+// ---------- 帽子 ----------
+// 2026-12-01 重做（使用者：帽子穿模）：大小照頭型（不照頭髮，雙馬尾才不會變成大草帽、平頭才不會露出頭皮），帽冠下面有一圈帽緣、帽簷直接接在帽緣上（以前中間有縫），
+// 頭髮從帽緣下面就開始往裡收。座標＝臉那顆頭（朝 -Z）；帽子座標：除以 s 之後 y＝0 是帽緣、半徑 1 是帽子表面
+const HAT_P = 2.2, HAT_LIP = 0.13;   // 帽冠形狀（2＝橢圓球，越大越飽滿）、帽緣往下多長（帽冠高度的比例）
+const hatR = (x, y, z) => (y > 0 ? ((x * x + z * z) ** (HAT_P / 2) + y ** HAT_P) ** (1 / HAT_P) : Math.hypot(x, z));
+function hatShape(D) {
+  if (D.hat) return D.hat;
+  const sb = D.skinBox, H = sb.max.y - sb.min.y, rims = eyeRims(D), eyeY = (rims[1].c.y + rims[-1].c.y) / 2, skin = skinOf(D).geo, p = skin.attributes.position;
+  const base = eyeY + (sb.max.y - eyeY) * 0.5, ids = new Set(skin.index.array); let fz = 1e9;
+  for (const k of ids) if (p.getY(k) > base - H * 0.03) fz = Math.min(fz, p.getZ(k));
+  const s = V(H * 0.455, sb.max.y - base + H * 0.075, H * 0.5), c = V(0, base, fz + H * 0.465);
+  let m = 0; for (const k of ids) { const y = p.getY(k); if (y > base - H * 0.03) m = Math.max(m, hatR((p.getX(k) - c.x) / s.x, (y - c.y) / s.y, (p.getZ(k) - c.z) / s.z)); }
+  if (m > 0.89) s.multiplyScalar(m / 0.89);   // 頭皮一定包得住，還留位置給頭髮
+  return (D.hat = { c, s, H });
+}
+let HAT_CROWN = null, HAT_BRIM = null;
+function hatGeos() {
+  if (HAT_CROWN) return;
+  const build = (nu, nv, f, closed) => { const pos = [], ix = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pos.push(...f(i / nu, j / nv)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
+  HAT_CROWN = build(48, 18, (u, v) => {
+    const a = u * Math.PI * 2; if (v < 0.12) return [Math.sin(a), -HAT_LIP * (1 - v / 0.12), -Math.cos(a)];
+    const t = (v - 0.12) / 0.88 * Math.PI / 2, r = Math.cos(t) ** (2 / HAT_P), y = Math.sin(t) ** (2 / HAT_P); return [Math.sin(a) * r, y, -Math.cos(a) * r];
+  });
+  // 帽簷：從帽緣（半徑 0.98）往前伸，兩邊收掉、微微往下彎；上下兩面＋前緣一圈
+  HAT_BRIM = build(32, 10, (u, v) => {
+    const a = (u * 2 - 1) * 1.2, e = 0.62 * Math.max(0, Math.cos(a / 1.2 * Math.PI / 2)) ** 0.75, k = v < 0.45 ? v / 0.45 : v < 0.55 ? 1 : (1 - v) / 0.45, dn = v < 0.5 ? 0 : 0.045, d = k * e;
+    return [Math.sin(a) * (0.985 + d * 0.45), -HAT_LIP * 0.35 - dn - d * 0.2 - 0.16 * d * Math.sin(a) ** 2, -Math.cos(a) * 0.985 - d];
+  });
+}
+function addHat(g, D, color) {
+  hatGeos(); const hat = hatShape(D), grp = new THREE.Group(), mat = accM(color, { side: THREE.DoubleSide });
+  for (const geo of [HAT_CROWN, HAT_BRIM]) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.frustumCulled = false; m.userData.hat = geo === HAT_CROWN ? 'crown' : 'brim'; grp.add(m); }
+  grp.position.copy(hat.c); grp.scale.copy(hat.s); g.add(grp); return hat;
+}
+// 太長的邊從中間切開（相鄰的面共用同一個切點，不會裂），收頭髮時面才會跟著帽子彎；M＝頭髮 → 帽子座標
+function splitLong(src, toHat, max) {
+  const A = { position: [...src.attributes.position.array], normal: [...src.attributes.normal.array], uv: [...src.attributes.uv.array] }; let ix = [...src.index.array];
+  const v = new THREE.Vector3(), N = [], at = (k) => N[k] || (N[k] = toHat(v.fromArray(A.position, k * 3)).toArray());
+  for (let pass = 0; pass < 3; pass++) {
+    const mid = new Map(), out = []; let any = false;
+    const cut = (a, b) => {
+      const key = a < b ? a + '_' + b : b + '_' + a; if (mid.has(key)) return mid.get(key);
+      const p = at(a), q = at(b), need = Math.max(p[1], q[1]) > -1.2 && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > max; let r = -1;
+      if (need) { r = A.position.length / 3; for (const [n, w] of [['position', 3], ['normal', 3], ['uv', 2]]) for (let k = 0; k < w; k++) A[n].push((A[n][a * w + k] + A[n][b * w + k]) / 2); any = true; }
+      mid.set(key, r); return r;
+    };
+    for (let t = 0; t < ix.length; t += 3) {
+      let [a, b, c] = [ix[t], ix[t + 1], ix[t + 2]], [x, y, z] = [cut(a, b), cut(b, c), cut(c, a)];
+      for (let k = 0; k < 2 && !((x >= 0 && (y >= 0 || z < 0)) || (x < 0 && y < 0 && z < 0)); k++) { [a, b, c] = [b, c, a]; [x, y, z] = [y, z, x]; }   // 轉成：切 1 邊＝x、切 2 邊＝x y
+      if (x < 0) out.push(a, b, c); else if (y < 0) out.push(a, x, c, x, b, c); else if (z < 0) out.push(a, x, c, x, y, c, x, b, y); else out.push(a, x, z, x, b, y, z, y, c, x, y, z);
+    }
+    ix = out; if (!any) break;
+  }
+  return { A, ix };
+}
+// 戴帽子：帽子範圍裡的頭髮往裡收到帽子裡面，帽緣以下慢慢放出來（程式做的馬尾不動，從帽子後面露出來）。同一種髮型＋頭型只算一次
+const HAT_HAIR = new WeakMap();
+function hairUnderHat(g, gf, hat, key) {
+  const M = gf.matrix.clone().invert().multiply(g.matrix), Mi = M.clone().invert(), v = new THREE.Vector3(), toHat = (q) => q.applyMatrix4(M).sub(hat.c).divide(hat.s);
+  for (const o of g.children) {
+    if (!o.userData.hair || o.userData.tail) continue;
+    const src = o.geometry; let m = HAT_HAIR.get(src); if (!m) HAT_HAIR.set(src, m = new Map());
+    if (!m.has(key)) {
+      const { A, ix } = splitLong(src, toHat, 0.12), P = A.position;
+      for (let k = 0; k < P.length; k += 3) {
+        toHat(v.fromArray(P, k));
+        const r = hatR(v.x, v.y, v.z), w = sstep(-0.55 - 0.9 * Math.max(0, r - 1), -0.2, v.y);   /* 越外面的（綁的馬尾）放出來得越慢，從帽緣下面自然垂下來 */
+        if (w > 0 && r > 0.9) {
+          const in0 = 0.9 + 0.06 * (1 - Math.exp(-(r - 0.9) / 0.06)), q = 1 + (in0 / r - 1) * w;   // 壓在 0.9～0.96 之間：在臉皮（0.89 以內）外面、帽子裡面，裡外層的順序不變
+          v.x *= q; v.z *= q; if (v.y > 0) v.y *= q;
+        }
+        v.multiply(hat.s).add(hat.c).applyMatrix4(Mi).toArray(P, k);
+      }
+      const ng = new THREE.BufferGeometry(); for (const [n, w] of [['position', 3], ['normal', 3], ['uv', 2]]) ng.setAttribute(n, new THREE.Float32BufferAttribute(A[n], w));
+      ng.setIndex(ix); m.set(key, ng);
+    }
+    o.geometry = m.get(key);
   }
 }
 
@@ -495,7 +740,7 @@ function patchLit(root) {
 let loading = null;
 const BUMP_POSE = {};   // 定案墊球手型：每根骨頭的局部旋轉（男、女各一份）
 async function loadBumpPose() {
-  try { const j = await (await fetch(asset('assets/models/bump_pose.json'))).json(); for (const s of ['m', 'f']) { if (!j[s]) continue; BUMP_POSE[s] = {}; for (const [n, a] of Object.entries(j[s])) BUMP_POSE[s][n] = new THREE.Quaternion().fromArray(a); } }
+  try { const j = await (await fetch(asset('assets/models/bump_pose.json?v=3'))).json(); for (const s of ['m', 'f']) { if (!j[s]) continue; BUMP_POSE[s] = {}; for (const [n, a] of Object.entries(j[s])) BUMP_POSE[s][n] = new THREE.Quaternion().fromArray(a); } }
   catch (e) { console.warn('[real] 墊球手型載入失敗', e); }
 }
 export function preloadReal() {
@@ -577,7 +822,47 @@ export function driveReal(av, dt) {
   root.position.add(g.worldToLocal(want.clone()).sub(g.worldToLocal(cur.clone()))); root.updateMatrixWorld(true);
   // 3. 碰球時手對準公仔的手（公仔的手已經對到球上）
   const tk = av._tk, w = R.ikW = (R.ikW || 0) + ((tk && tk !== 'bump' ? (av._reachW ?? 1) : 0) - (R.ikW || 0)) * Math.min(1, dt * 14);   /* 只在公仔真的伸手對準球時才對準（_reachW，球越近越大） */   /* 墊球改用定案手型（下面 4b），不用 IK 拉手 */
-  if (w > 0.02) for (const [i, sd] of [[0, 'r'], [1, 'l']]) {
+  // 5. 貼地：在地上時最低的部位貼地面（腳用鞋底），空中維持起跳前的高度差
+  const groundStep = () => {
+    root.updateMatrixWorld(true);
+    const gy = gp.y + 0.022; let low = Infinity;
+    for (const [n, r] of FLOOR) low = Math.min(low, wpos(B[n], V2).y - r * ds);
+    // 日系頭比原本的頭大：頭的中心在頭骨頭往頭頂方向約 11 cm、半徑約 14 cm（側滾翻倒過來時頭頂才不會穿進地板）
+    { const hp = wpos(B.head, V1), up = V2.copy(hp).sub(wpos(B.neck_01, new THREE.Vector3())).normalize(); low = Math.min(low, hp.y + up.y * 0.11 * ds - 0.14 * ds); }
+    for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) low = Math.min(low, wpos(B[n], V2).y - T.footR[n] * ds);
+    const need = gy - low;   // 要往上（正）或往下（負）移多少，最低點才剛好貼地
+    if (jy < 0.03) R.offY = R.offY == null || need > R.offY ? need : R.offY + (need - R.offY) * Math.min(1, dt * 20);   /* 穿進地板：馬上推上來；往下貼回地面才慢慢來 */
+    else R.offY = Math.max(R.offY ?? 0, need);   // 空中：維持起跳前的差，但不穿進地板
+    root.position.y += R.offY / gs; root.updateMatrixWorld(true);
+    if (av.realSeat != null) {   // 坐著：髖（兩個大腿根中間）放在座位高度，不照地板貼
+      const hy = (wpos(B.thigh_l).y + wpos(B.thigh_r).y) / 2, want = gp.y + av.realSeat * ds;
+      root.position.y += (want - hy) / gs; root.updateMatrixWorld(true); R.offY = null;
+    }
+  };
+  // 舉球要先把人放到地面上、再算手：以前算完手才把人往下放（實測 37 cm），手就跟著掉到胸口（2026-12-01 使用者：手要一直舉在額頭上）
+  if (tk === 'set') groundStep();
+  // 3a. 舉球：兩手直接包住真正的球。公仔比較矮、手比較低，照公仔的手會把手拉到臉旁邊、碰完球像舉雙手投降（2026-12-01 實拍發現）
+  //   球離肩膀超過手臂長度就照姿勢等球，進到手臂範圍才慢慢貼上去
+  const setB = tk === 'set' && av._reachB ? av._reachB : null;
+  if (setB) {
+    if (w > 0.02) {
+      const SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r), side = SL.clone().sub(SR).setY(0).normalize(), mid = SL.clone().add(SR).multiplyScalar(0.5);
+      const arm = wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l)), near = Math.max(0, Math.min(1, 1 - (setB.distanceTo(mid) - arm - 0.12) / 0.3)), ws = w * near * near * (3 - 2 * near);
+      const brow = wpos(B.head).y + 0.14 * ds, keep = Math.max(0, Math.min(1, (w - 0.15) / 0.25));   // 額頭高度：球來的時候手腕不會比它低
+      for (const sd of ['r', 'l']) {
+        const sx = sd === 'l' ? 1 : -1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = sx > 0 ? SL : SR, pole = S.clone().addScaledVector(side, sx * 0.5).add(V(0, 0.1, 0));   // 手肘往外
+        const tgt = setB.clone().addScaledVector(side, sx * 0.165).add(V(0, -0.13, 0)); tgt.y = Math.max(tgt.y, brow);   // 手腕在球的兩側下方
+        const q0 = [up.quaternion.clone(), lo.quaternion.clone()], hq = ha.getWorldQuaternion(new THREE.Quaternion());
+        ikArm(B, sd, tgt, pole);
+        const q1 = [up.quaternion.clone(), lo.quaternion.clone()];
+        up.quaternion.slerpQuaternions(q0[0], q1[0], ws); lo.quaternion.slerpQuaternions(q0[1], q1[1], ws);
+        up.updateMatrixWorld(true);
+        const wr = wpos(ha);   // 還在靠過去的途中（公仔的手比較低）也不能低於額頭
+        if (keep > 0 && wr.y < brow) { const p0 = [up.quaternion.clone(), lo.quaternion.clone()]; ikArm(B, sd, wr.setY(brow), pole); const p1 = [up.quaternion.clone(), lo.quaternion.clone()]; up.quaternion.slerpQuaternions(p0[0], p1[0], keep); lo.quaternion.slerpQuaternions(p0[1], p1[1], keep); up.updateMatrixWorld(true); }
+        setWorldQ(ha, hq);
+      }
+    }
+  } else if (w > 0.02) for (const [i, sd] of [[0, 'r'], [1, 'l']]) {
     const q0 = [B['upperarm_' + sd].quaternion.clone(), B['lowerarm_' + sd].quaternion.clone()], hq = B['hand_' + sd].getWorldQuaternion(new THREE.Quaternion());
     ikArm(B, sd, av.hands[i].getWorldPosition(new THREE.Vector3()), av.elbows[i].getWorldPosition(new THREE.Vector3()));
     B['upperarm_' + sd].quaternion.slerpQuaternions(q0[0], B['upperarm_' + sd].quaternion.clone(), w); B['lowerarm_' + sd].quaternion.slerpQuaternions(q0[1], B['lowerarm_' + sd].quaternion.clone(), w);
@@ -590,10 +875,10 @@ export function driveReal(av, dt) {
   { const sw = R.setW = (R.setW || 0) + ((tk === 'set' ? 1 : 0) - (R.setW || 0)) * Math.min(1, dt * 12);
     if (sw > 0.01) for (const [i, sd] of [[0, 'r'], [1, 'l']]) {
       const u = wpos(B['lowerarm_' + sd]).sub(wpos(B['upperarm_' + sd])).normalize(), l = wpos(B['hand_' + sd]).sub(wpos(B['lowerarm_' + sd])).normalize();
-      const k = sw * Math.max(0, Math.min(1, (u.dot(l) - 0.8) / 0.17)) * Math.max(0, Math.min(1, (l.y - 0.4) / 0.3));   // 手臂快伸直、往上推
+      const str = Math.max(0, Math.min(1, (u.dot(l) - 0.8) / 0.17)), k = sw * Math.max(str, Math.max(0, Math.min(1, (0.75 - u.dot(l)) / 0.25))) * Math.max(0, Math.min(1, (l.y - 0.25) / 0.3));   // 手臂快伸直、往上推；手肘還彎著＝等球、碰球（2026-12-01）
       if (k < 0.01) continue;
       const sx = sd === 'l' ? 1 : -1, sq = av.spine.getWorldQuaternion(new THREE.Quaternion());
-      const f = V(sx * 0.4, 0.85, 0.2).applyQuaternion(sq).normalize(), n = V(sx * 0.55, 0.05, 0.85).applyQuaternion(sq);
+      const f = (str > 0 ? V(sx * 0.4, 0.85, 0.2) : V(sx * 0.35, 0.85, -0.3)).applyQuaternion(sq).normalize(), n = (str > 0 ? V(sx * 0.55, 0.05, 0.85) : V(-sx * 0.65, 0.5, 0.35)).applyQuaternion(sq);   /* 等球、碰球：手腕往後折、掌心朝中間上面的球，十指往外上方張開包住球 */
       const Rr = T.handRest[sd], ft = f, nt = n.addScaledVector(ft, -n.dot(ft)).normalize();
       const mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(ft, nt, new THREE.Vector3().crossVectors(ft, nt));
       const want = new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), cur = B['hand_' + sd].getWorldQuaternion(new THREE.Quaternion());
@@ -621,12 +906,12 @@ export function driveReal(av, dt) {
   //   手指方向和前臂方向的夾角最多約 35°，超過就把手往前臂方向轉回來（墊球另外套定案手型，不在這裡管）
   if (tk !== 'bump') for (const sd of ['l', 'r']) {
     const hb = B['hand_' + sd], l = wpos(hb).sub(wpos(B['lowerarm_' + sd])).normalize(), hq = hb.getWorldQuaternion(new THREE.Quaternion());
-    const fd = T.handRest[sd].fl.clone().applyQuaternion(hq).normalize(), ang = Math.acos(Math.max(-1, Math.min(1, fd.dot(l)))), MAX = 0.6;
+    const fd = T.handRest[sd].fl.clone().applyQuaternion(hq).normalize(), ang = Math.acos(Math.max(-1, Math.min(1, fd.dot(l)))), MAX = tk === 'set' ? 0.95 : 0.6;   /* 舉球的手腕本來就要往後折比較多 */
     if (ang <= MAX) continue;
     const fix = new THREE.Quaternion().setFromUnitVectors(fd, l).multiply(hq);
     setWorldQ(hb, hq.slerp(fix, (ang - MAX) / ang));
   }
-  // 4b. 墊球：套使用者確認的定案手型（avatar-real.html 的 bumpPose，存在 assets/models/bump_pose.json：雙手掌心朝上並排、手指交疊、大拇指抬起、手腕靠攏）
+  // 4b. 墊球：套使用者確認的定案手型（2026-12-01 照使用者的照片重擺：右手四指收在左手裡、兩根大拇指併排往前下方；存在 assets/models/bump_pose.json。以前是雙手掌心朝上並排、手指交疊、大拇指抬起、手腕靠攏）
   //   手型相對上身固定；整個平台繞兩肩連線轉到公仔手的方向（球的高度），兩隻手的相對位置完全不變
   { const bp = BUMP_POSE[T.s], bw = R.bumpW = (R.bumpW || 0) + ((tk === 'bump' && bp ? 1 : 0) - (R.bumpW || 0)) * Math.min(1, dt * 12);
     if (bw > 0.01 && bp) {
@@ -648,21 +933,9 @@ export function driveReal(av, dt) {
       root.updateMatrixWorld(true);
     }
   }
-  // 5. 貼地：在地上時最低的部位貼地面（腳用鞋底），空中維持起跳前的高度差
-  root.updateMatrixWorld(true);
-  const gy = gp.y + 0.022; let low = Infinity;
-  for (const [n, r] of FLOOR) low = Math.min(low, wpos(B[n], V2).y - r * ds);
-  // 日系頭比原本的頭大：頭的中心在頭骨頭往頭頂方向約 11 cm、半徑約 14 cm（側滾翻倒過來時頭頂才不會穿進地板）
-  { const hp = wpos(B.head, V1), up = V2.copy(hp).sub(wpos(B.neck_01, new THREE.Vector3())).normalize(); low = Math.min(low, hp.y + up.y * 0.11 * ds - 0.14 * ds); }
-  for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) low = Math.min(low, wpos(B[n], V2).y - T.footR[n] * ds);
-  const need = gy - low;   // 要往上（正）或往下（負）移多少，最低點才剛好貼地
-  if (jy < 0.03) R.offY = R.offY == null || need > R.offY ? need : R.offY + (need - R.offY) * Math.min(1, dt * 20);   /* 穿進地板：馬上推上來；往下貼回地面才慢慢來 */
-  else R.offY = Math.max(R.offY ?? 0, need);   // 空中：維持起跳前的差，但不穿進地板
-  root.position.y += R.offY / gs; root.updateMatrixWorld(true);
-  if (av.realSeat != null) {   // 坐著：髖（兩個大腿根中間）放在座位高度，不照地板貼
-    const hy = (wpos(B.thigh_l).y + wpos(B.thigh_r).y) / 2, want = gp.y + av.realSeat * ds;
-    root.position.y += (want - hy) / gs; root.updateMatrixWorld(true); R.offY = null;
-  }
+  // 5. 貼地（舉球在 3a 之前就做過了）
+  if (tk !== 'set') groundStep();
+  halfHips(B);
   if (OBST) netPush(R, g, ds);
   // 6. 衣服下擺、項鍊的慣性
   clothStep(R, dt); neckStep(R, dt);
@@ -708,99 +981,8 @@ function neckStep(R, dt) {
   S.piv.rotation.x = -S.a;
 }
 
-// ---------- 第一人稱的手（2026-11-30 使用者：第一人稱還是舊的手）：從新角色身上只拿手臂、手掌、手指和袖子 ----------
-const ARM_GEO = new WeakMap();
-function armGeo(o) {   // 三個頂點都主要跟著手臂骨頭的三角形才留下（每個網格只算一次）
-  if (ARM_GEO.has(o.geometry)) return ARM_GEO.get(o.geometry);
-  const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, arm = o.skeleton.bones.map(b => /^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)_/.test(b.name));
-  const ok = new Uint8Array(si.count);
-  for (let i = 0; i < si.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (arm[si.getComponent(i, k)]) w += sw.getComponent(i, k); ok[i] = w > 0.5 ? 1 : 0; }
-  const n = g.index ? g.index.count : si.count, at = (i) => (g.index ? g.index.getX(i) : i), idx = [];
-  for (let i = 0; i < n; i += 3) { const a = at(i), b = at(i + 1), c = at(i + 2); if (ok[a] && ok[b] && ok[c]) idx.push(a, b, c); }
-  const ng = new THREE.BufferGeometry(); for (const [k, v] of Object.entries(g.attributes)) ng.setAttribute(k, v); ng.setIndex(idx);
-  // 靠近肩膀的頂點有一部分跟著鎖骨、上身（第一人稱只動手臂，那些骨頭留在原地會把袖子拉成長條）→ 那一部分改跟同一側的上臂
-  const names = o.skeleton.bones.map(b => b.name), upper = { l: names.indexOf('upperarm_l'), r: names.indexOf('upperarm_r') }, I2 = si.clone();
-  for (const i of new Set(idx)) {
-    let side = 'l', best = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (arm[b] && w > best) { best = w; side = names[b].slice(-1); } }
-    for (let k = 0; k < 4; k++) if (!arm[si.getComponent(i, k)]) I2.setComponent(i, k, upper[side]);
-  }
-  ng.setAttribute('skinIndex', I2);
-  ARM_GEO.set(g, ng); return ng;
-}
-export function makeRealArms(look, kitArg) {
-  const L = realLookOf(look, kitArg), T = TPL[L.sx]; if (!T) return null;
-  const root = cloneSkeleton(T.root), parts = {}; let skel = null;
-  root.traverse(o => { if (o.isMesh) { parts[o.name] = o; if (o.skeleton) skel = o.skeleton; } });
-  for (const n of ['shorts', 'shoes']) parts[n].parent.remove(parts[n]);
-  const R = { T, root, parts, skel, B: boneMap(skel), look: L, jer: canvasTex(1024, 512), w: 0, f: {} };
-  for (const b of skel.bones) b.userData.rest = T.B[b.name].userData.rest.clone();
-  parts.Human.geometry = armGeo(parts.Human); parts.jersey.geometry = armGeo(parts.jersey);
-  parts.Human.material = toon({ color: L.skin });
-  const J = jerseyMats(R); parts.jersey.material = J.m; R.jU.uTrim.value.set(L.trim); drawJersey(R.jer, L);
-  makeOutline(parts.Human, 0.0012, outlineMat(0.0012, true)); makeOutline(parts.jersey, 0.0012, J.ol);
-  bodyAcc(R, { wrist: L.eq && L.eq.wrist });
-  root.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } o.userData.noPick = true; });
-  patchLit(root);
-  root.position.set(0, 0, 0); root.rotation.set(0, Math.PI, 0); root.scale.setScalar(T.k);   // 角色面向 +z，鏡頭看 -z
-  return R;
-}
-export function disposeRealArms(R) {   // 幾何跟角色共用，只清自己的材質和球衣貼圖
-  if (!R) return; R.root.parent?.remove(R.root); R.jer.t.dispose(); R.parts.Human.material.dispose(); R.parts.jersey.material.dispose();
-}
-// arms＝{ l, r }：S 肩膀、E 手肘往哪邊彎的提示、W 手腕、F 手指方向、N 掌心方向（都是 root 上一層的座標）；kind＝手型；tilt＝接球轉平台的角度（四元數）
-export function poseRealArms(R, arms, kind, tilt, dt) {
-  const T = R.T, B = R.B, P = R.root.parent; if (!P) return;
-  P.updateWorldMatrix(true, false);
-  for (const b of R.skel.bones) b.quaternion.copy(b.userData.rest);
-  for (const sd of ['l', 'r']) { const u = B['upperarm_' + sd]; if (!u.userData.p0) u.userData.p0 = u.position.clone(); u.position.copy(u.userData.p0); }
-  R.root.updateMatrixWorld(true);
-  const toW = (v) => v.clone().applyMatrix4(P.matrixWorld), dirW = (v) => v.clone().transformDirection(P.matrixWorld), pq = P.getWorldQuaternion(new THREE.Quaternion());
-  const frame = (Y, Z) => { const X = new THREE.Vector3().crossVectors(Y, Z).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, new THREE.Vector3().crossVectors(X, Y))); };
-  const bp = BUMP_POSE[T.s], bump = kind === 'bump' && bp, k = 1 - Math.exp(-dt * 16);
-  R.w += ((bump ? 1 : 0) - R.w) * k; if (Math.abs((bump ? 1 : 0) - R.w) < 0.01) R.w = bump ? 1 : 0;
-  // 接球：整組照確認過的疊掌手型，繞兩肩連線轉到要的高度，再跟著平台左右轉（兩隻手的相對位置不變）
-  let BP = null;
-  if (bp && R.w > 0) {
-    for (const n of Object.keys(bp)) B[n].quaternion.copy(bp[n]); R.root.updateMatrixWorld(true);
-    const ul = wpos(B.upperarm_l), ur = wpos(B.upperarm_r), M0 = ul.clone().add(ur).multiplyScalar(0.5), C = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).sub(M0), len = C.length();
-    const Mt = toW(arms.l.S).add(toW(arms.r.S)).multiplyScalar(0.5), D = toW(arms.l.W).add(toW(arms.r.W)).multiplyScalar(0.5).sub(Mt), far = D.length(), axis = ul.clone().sub(ur).normalize();
-    const tw = pq.clone().multiply(tilt).multiply(pq.clone().invert()), D0 = D.clone().applyQuaternion(tw.clone().invert());
-    Mt.addScaledVector(D, Math.max(0, far - len) / (far || 1));   // 真的手臂比較短：肩膀往前一點，手還是在原本看得到的地方
-    C.addScaledVector(axis, -C.dot(axis)).normalize(); D0.addScaledVector(axis, -D0.dot(axis)).normalize();
-    const ang = Math.atan2(new THREE.Vector3().crossVectors(C, D0).dot(axis), C.dot(D0)), rot = tw.multiply(new THREE.Quaternion().setFromAxisAngle(axis, ang));
-    BP = {}; for (const sd of ['l', 'r']) { const u = B['upperarm_' + sd]; BP[sd] = { p: wpos(u).sub(M0).applyQuaternion(rot).add(Mt), q: rot.clone().multiply(u.getWorldQuaternion(new THREE.Quaternion())) }; }
-    for (const n of Object.keys(bp)) B[n].quaternion.copy(B[n].userData.rest); R.root.updateMatrixWorld(true);
-  }
-  const hk = { set: 'set', setPush: 'set', setBack: 'set', hold: 'set', bump: 'bump', block: 'block', cock: 'spike', swing: 'spike' }[kind] || 'natural';
-  for (const sd of ['l', 'r']) {
-    const a = arms[sd], up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = toW(a.S), W = toW(a.W);
-    const ln = R['len_' + sd] || (R['len_' + sd] = [wpos(up).distanceTo(wpos(lo)), wpos(lo).distanceTo(wpos(ha))]), L1 = ln[0], L2 = ln[1];
-    const d = W.clone().sub(S); let len = d.length(); d.normalize();
-    const max = (L1 + L2) * 0.985; if (len > max) { S.addScaledVector(d, len - max); len = max; }   // 伸得比手臂還遠：肩膀跟著往前送（手臂長度不變、不會拉長變形）
-    len = Math.max(len, Math.abs(L1 - L2) + 0.02);
-    const c = Math.max(-1, Math.min(1, (L1 * L1 + len * len - L2 * L2) / (2 * L1 * len))), pole = toW(a.E).sub(S); pole.addScaledVector(d, -pole.dot(d)); if (pole.lengthSq() < 1e-6) pole.copy(dirW(V(0, -1, 0))).addScaledVector(d, -dirW(V(0, -1, 0)).dot(d)); pole.normalize();
-    const u = d.clone().multiplyScalar(c).addScaledVector(pole, Math.sqrt(1 - c * c)), l = d.clone().multiplyScalar(len).addScaledVector(u, -L1).normalize();
-    // 手肘的彎曲面：前臂往 pole 的反方向彎 → 上臂、前臂的轉向都照這個面（跟公仔關節同一套校正 T.C）
-    const Zu = pole.clone().negate().addScaledVector(u, pole.dot(u)).normalize(), qu = frame(u.clone().negate(), Zu), X = V(1, 0, 0).applyQuaternion(qu), ql = frame(l.clone().negate(), new THREE.Vector3().crossVectors(X, l.clone().negate()));
-    up.position.copy(up.parent.worldToLocal(S.clone())); up.updateMatrixWorld(true);
-    setWorldQ(up, qu.multiply(T.C['upperarm_' + sd])); setWorldQ(lo, ql.clone().multiply(T.C['lowerarm_' + sd]));
-    // 手掌：手指朝 F、掌心朝 N；手腕轉動的量分一半多給前臂（真人的前臂會跟著轉，手腕才不會像擰毛巾）
-    const f = dirW(a.F).normalize(), n = dirW(a.N); n.addScaledVector(f, -n.dot(f)).normalize();
-    const rest = T.handRest[sd], mL = new THREE.Matrix4().makeBasis(rest.fl, rest.nl, new THREE.Vector3().crossVectors(rest.fl, rest.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
-    const qh = new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), dq = qh.clone().multiply(ql.clone().multiply(T.C['hand_' + sd]).invert());
-    let tw = 2 * Math.atan2(dq.x * l.x + dq.y * l.y + dq.z * l.z, dq.w); tw = Math.atan2(Math.sin(tw), Math.cos(tw));
-    rotWorld(lo, l, tw * 0.6); setWorldQ(ha, qh);
-    // 手指（換手型時平滑）
-    const names = FINGER_BONES(sd), want = T.hands[hk][sd], cur = R.f[sd] || (R.f[sd] = want.map(q => q.clone()));
-    names.forEach((nm, j) => B[nm].quaternion.copy(cur[j].slerp(want[j], k)));
-    if (BP) {   // 跟接球手型混合（按下 V、放開時平滑切換）
-      const w = R.w, pos = wpos(up).lerp(BP[sd].p, w), q = up.getWorldQuaternion(new THREE.Quaternion()).slerp(BP[sd].q, w);
-      up.position.copy(up.parent.worldToLocal(pos)); up.updateMatrixWorld(true); setWorldQ(up, q);
-      for (const nm of ['lowerarm_' + sd, 'hand_' + sd, ...names]) if (bp[nm]) B[nm].quaternion.slerp(bp[nm], w);
-    }
-    up.updateMatrixWorld(true);
-  }
-}
+// 第一人稱的手在 js/fp-arms.js，要用到這裡的零件
+export const ARM_KIT = { TPL, BUMP_POSE, boneMap, wpos, setWorldQ, rotWorld, FINGER_BONES, toon, canvasTex, jerseyMats, drawJersey, makeOutline, bodyAcc, patchLit };
 
 // ---------- 給大廳、建角色畫面、遊戲用：做一個人物（看不見的公仔骨架＋新角色跟著它） ----------
 // look＝decodeLook() 的結果（有 look.real＝新代碼；舊 t2 代碼照髮型、眼睛款式對應過去）；kitArg＝隊服（'orange'、球隊球衣物件…）

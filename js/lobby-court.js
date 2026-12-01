@@ -3,7 +3,7 @@
 // 站位和名牌位置在 js/lobby-spots.js；動作用遊戲那一份（js/emote-keys.js）。
 import * as THREE from 'three';
 import { decodeLook } from './avatar-toy.js';
-import { makePlayer, syncReal, realReadyOf, preloadReal } from './avatar-real.js';
+import { makePlayer, syncReal, realReadyOf, preloadReal, halfHips } from './avatar-real.js';
 import { myLookCode, readWornJersey } from './appearance.js';
 import { AVP, EMO_KEYS, avMix, emoKeyDuration, emoKeySample, emoPose } from './emote-keys.js';
 import { SHOT, SIT_TYPES, coverView } from './lobby-spots.js';
@@ -42,6 +42,21 @@ function setLimb(joint, hinge, up, lo, arm) {
   AX.crossVectors(AY, AZ); joint.quaternion.setFromRotationMatrix(AM.makeBasis(AX, AY, AZ)); hinge.rotation.set((arm ? -1 : 1) * Math.acos(c), 0, 0);
 }
 const SEAT_Y = 0.1;   // 坐在地上：髖離地高度
+// 坐在地上骨盆會往後倒、腰彎一點把上身帶回來（2026-12-01：骨盆一直直立，大腿要抬超過 90 度，屁股就被擠扁）
+const SEAT_TILT = { cross: 0.5, hug: 0.75, side: 0.4, wide: 0.35 };
+export function seatPelvis(av, type, w) {
+  const B = av.real?.B, a = (SEAT_TILT[type] || 0) * w; if (!B || a < 0.01) return;
+  const axis = vec(1, 0, 0).applyQuaternion(quatOf(av.g)), turn = (b, ang) => { const q = new THREE.Quaternion().setFromAxisAngle(axis, ang).multiply(quatOf(b)); b.quaternion.copy(quatOf(b.parent).invert().multiply(q)); b.updateMatrixWorld(true); };
+  const legs = ['thigh_l', 'thigh_r'].map(n => B[n]), keepQ = legs.map(quatOf), hip = worldOf(legs[0]).add(worldOf(legs[1])), chest = worldOf(B.spine_03);
+  turn(B.pelvis, -a);
+  turn(B.spine_01, a * 0.55); turn(B.spine_02, a * 0.45);   // 上身的方向不變
+  legs.forEach((b, i) => { b.quaternion.copy(quatOf(b.parent).invert().multiply(keepQ[i])); b.updateMatrixWorld(true); });   // 腿的方向不變
+  halfHips(B);
+  // 髖留在原來的位置；胸口因為腰彎而往後退的距離，手也跟著退（手是接在上身的）→ 整個上身的位移很小，撐地、抱膝的手在下一格會照新的肩膀重新對準
+  const d = hip.sub(worldOf(legs[0]).add(worldOf(legs[1]))).multiplyScalar(0.5), R = av.real.root;
+  R.position.add(R.parent.worldToLocal(worldOf(R).add(d)).sub(R.position)); R.updateMatrixWorld(true);
+  return worldOf(B.spine_03).sub(chest);
+}
 const vec = (x, y, z) => new THREE.Vector3(x, y, z), worldOf = (b) => b.getWorldPosition(new THREE.Vector3()), quatOf = (o) => o.getWorldQuaternion(new THREE.Quaternion());
 // 讓手腕到指定的位置（世界座標），手肘往 pole 那邊彎：照這個人實際的肩膀位置和手臂長度算，高矮都對得準。手指、掌心的方向記在 _hand，畫之前再套
 function armTo(av, i, target, pole, fingers, palm) {
@@ -73,8 +88,8 @@ function stancePose(av, type, mate, side, m) {
   const G = () => { av.g.updateMatrixWorld(true); const q = quatOf(av.g), o = worldOf(av.g); return { p: (x, y, z) => vec(x * m, y, z).applyQuaternion(q).add(o), d: (x, y, z) => vec(x * m, y, z).applyQuaternion(q) }; };
   if (type === 'cross') {   // 盤腿坐：膝蓋往外、小腿收回來交叉，手放在膝蓋上
     leg(R, [-0.74, -0.04, 0.67], [0.97, -0.06, -0.06]); leg(L, [0.74, -0.04, 0.67], [-0.97, -0.06, 0.24]); foot(0, 0.75); foot(1, 0.75);
-    setLimb(av.arms[0], av.elbows[0], [-0.42, -0.82, 0.38], [-0.12, -0.6, 0.79], true); setLimb(av.arms[1], av.elbows[1], [0.42, -0.82, 0.38], [0.12, -0.6, 0.79], true);
-    av.spine.rotation.x += 0.1;
+    av.spine.rotation.x += 0.1; const B = av.real?.B;
+    if (B) for (const i of [0, 1]) { const s = i ? 1 : -1, d = (x, y, z) => vec(x, y, z).applyQuaternion(quatOf(av.g)); armTo(av, i, worldOf(B['calf_' + (i ? 'l' : 'r')]).add(d(-s * 0.1, 0.1, -0.06)), d(s, -0.1, -0.5), d(s * 0.55, -0.4, 0.75), d(0, -1, -0.2)); }
   } else if (type === 'hug') {   // 抱膝坐：膝蓋立起來、腳掌踩地，兩手交叉放在膝蓋上
     leg(R, [-0.06, 0.67, 0.74], [0.02, -0.83, 0.55]); leg(L, [0.06, 0.67, 0.74], [-0.02, -0.83, 0.55]);
     av.spine.rotation.x += 0.42; av.head.rotation.x -= 0.18; const g = G();
@@ -120,6 +135,7 @@ function blobTexture() {
   g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
 }
 
+export function afterReal(av, type, w) { seatPelvis(av, type, w); }
 export { emoteDrive, stancePose, aimHands, idlePose, SEAT_Y };   // 給檢查用
 // 排球（跟遊戲同一組貼圖、同一種材質）
 const BALL_VIS_R = 0.118;
@@ -177,7 +193,7 @@ export function lobbyCourt(old) {
     else if (t >= 0) emoteDrive(a, avMix(rest, act.key === 'taunt' ? emoPose('taunt', t) : AVP.hi5Up, Math.max(0, Math.min(1, t / 0.15, (act.dur - t) / 0.25))));
     else emoteDrive(a, rest);
     if (type !== 'stand') stancePose(a, type, mate, ms ? Math.sign((ms.z - s.z) * -Math.sin(at.yaw)) || 1 : 0, (type === 'wide') === (s.z > 0) ? 1 : -1);
-    a._handW = (a._handW || 0) + ((type !== 'stand' && type !== 'ball' && type !== 'cross' ? 1 : 0) - (a._handW || 0)) * (1 - Math.exp(-dt * 9));
+    a._handW = (a._handW || 0) + ((type !== 'stand' && type !== 'ball' ? 1 : 0) - (a._handW || 0)) * (1 - Math.exp(-dt * 9));
     // 換動作（坐下、站起來、炫技完回到原本的姿勢）平滑接過去；接好之後完全照目標，炫技才不會糊掉
     const mode = `${type}:${act && t >= 0 ? act.t0 : ''}`; if (a._mode !== mode) { a._modeT = a._mode == null ? -1e9 : now; a._mode = mode; }
     const f = now - a._modeT > 550 ? 1 : 1 - Math.exp(-dt * 10), J = joints(a), prev = a._prev || (a._prev = J.map(j => j.quaternion.clone()));
@@ -185,7 +201,7 @@ export function lobbyCourt(old) {
     // 坐下的高度（髖離地多高）也平滑
     a._seat = (a._seat || 0) + ((SIT_TYPES.includes(type) ? 1 : 0) - (a._seat || 0)) * (a._modeT < 0 ? 1 : 1 - Math.exp(-dt * 8));
     const hip = a.real?.T?.hip0; a.realSeat = hip && a._seat > 0.01 ? hip + (SEAT_Y - hip) * a._seat : null;
-    a._type = type;
+    a._type = type; if (SIT_TYPES.includes(type)) a._seatType = type;
   }
   // 拿球：球放在兩隻手中間；炫技時先收起來，做完再拿出來
   function holdBall(a) {
@@ -209,7 +225,7 @@ export function lobbyCourt(old) {
       if (s) { const at = party[i]?._at || s; b.position.set(at.x, 0.004, at.z); r.position.set(s.x, 0.005, s.z); }
     }
     selfRing.visible = !!(spots[0] && party[0]); if (spots[0]) selfRing.position.set(spots[0].x, 0.006, spots[0].z);
-    party.forEach((a, i) => { a.g.visible = !!spots[i]; if (a._ball) a._ball.visible = false; if (spots[i]) { if (!a._mode) for (let n = 0; n < 4; n++) { pose(i, now, dt); syncReal(a, dt); }   /* 手的位置照身體上一次的位置算：第一次出現先算幾次，不會閃一下沒擺好的樣子 */ pose(i, now, dt); syncReal(a, dt); aimHands(a, a._handW || 0); holdBall(a); } });
+    party.forEach((a, i) => { a.g.visible = !!spots[i]; if (a._ball) a._ball.visible = false; if (spots[i]) { if (!a._mode) for (let n = 0; n < 4; n++) { pose(i, now, dt); syncReal(a, dt); seatPelvis(a, a._seatType, a._seat || 0); }   /* 手的位置照身體上一次的位置算：第一次出現先算幾次，不會閃一下沒擺好的樣子 */ pose(i, now, dt); syncReal(a, dt); seatPelvis(a, a._seatType, a._seat || 0); aimHands(a, a._handW || 0); holdBall(a); } });
     renderer.render(scene, camera);
   }
   // 每秒最多 30 張；看不到（別的分頁、別的頁面、開著視窗）就不畫

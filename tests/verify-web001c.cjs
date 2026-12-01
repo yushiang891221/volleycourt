@@ -52,7 +52,7 @@ await check('rebind swaps duplicates; old key stops; reset restores every alias'
  assert(p.bind('w','KeyS'));assert.equal(p.key(event('s','KeyS')),'w');assert.equal(p.key(event('w','KeyW')),'s');
  assert(p.bind('ready','KeyZ'));assert.equal(p.key(event('h','KeyH')),'');assert.equal(p.key(event('z','KeyZ')),'ready');
  assert(!p.bind('ready','Escape'));assert(!p.bind('ready','F5'));assert.equal(p.key(event('Shift','ShiftRight')),'shift');
- p.update(p.defaults());assert.equal(p.key(event('e','KeyE')),'oh');assert.equal(p.key(event('q','KeyQ')),'');assert.equal(p.key(event('1','Digit1')),'6');assert.equal(p.key(event('z','KeyZ')),'');assert.equal(p.key(event('c','KeyC')),'q');
+ p.update(p.defaults());assert.equal(p.key(event('e','KeyE')),'oh');assert.equal(p.key(event('q','KeyQ')),'sf');assert.equal(p.key(event('1','Digit1')),'6');assert.equal(p.key(event('z','KeyZ')),'');assert.equal(p.key(event('c','KeyC')),'q');
 });
 await check('real gym key handler respects remapping, keyup and settings guard',()=>{
  const {p}=settings(),listeners={},walk={on:true,keys:new Set(),paused:false},calls={interact:0,receive:0};

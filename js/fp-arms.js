@@ -1,0 +1,220 @@
+// 第一人稱的手（2026-11-30 使用者：第一人稱要用新角色的手；2026-12-01 重寫：手型、立體感、袖子、貼網破圖、扣球依序甩出、接球一長一短、被球撞到會反彈）
+// 從新角色身上只拿手臂、手掌、手指和袖子；位置照遊戲的姿勢表（src/gym/game/06-interact.js 的 POSE），這裡只管畫面，判定不看這裡。
+// 座標都是「鏡頭座標」：x 右、y 上、z 往後（鏡頭看 -z），單位公尺。
+import * as THREE from 'three';
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
+import { ARM_KIT as K, realLookOf } from './avatar-real.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
+const PIV = V(0, -0.27, 0.06);   // 兩肩中間（跟 06-interact 的 FP_PIV 一樣）
+
+const BUMP_OFF = V(0, 0.03, 0.12);   // 接球時整組往後（靠近眼睛）：低頭看得到兩根大拇指、握法和整片前臂，不會縮成遠遠的一個尖角
+
+// ---------- 網格：只留手臂；袖子靠肩膀那一端修齊、封起來（不然會看到參差不齊的邊和空空的裡面） ----------
+const GEO = new WeakMap();
+function armGeo(o, sleeve) {
+  if (GEO.has(o.geometry)) return GEO.get(o.geometry);
+  const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, names = o.skeleton.bones.map(b => b.name), arm = names.map(n => /^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)_/.test(n));
+  const ok = new Uint8Array(si.count), min = sleeve ? 0.35 : 0.5;
+  for (let i = 0; i < si.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (arm[si.getComponent(i, k)]) w += sw.getComponent(i, k); ok[i] = w > min ? 1 : 0; }
+  const idx = [], at = (i) => (g.index ? g.index.getX(i) : i), n = g.index ? g.index.count : si.count;
+  for (let i = 0; i < n; i += 3) { const a = at(i), b = at(i + 1), c = at(i + 2); if (ok[a] && ok[b] && ok[c]) idx.push(a, b, c); }
+  // 每個屬性多留 2 個位置：封口的中心點（左右各一個）
+  const extra = sleeve ? 2 : 0, ng = new THREE.BufferGeometry();
+  for (const [k, v] of Object.entries(g.attributes)) {
+    const A = new v.array.constructor((v.count + extra) * v.itemSize); A.set(v.array.length === v.count * v.itemSize ? v.array : v.array.slice(0, v.count * v.itemSize));
+    const nv = new THREE.BufferAttribute(A, v.itemSize, v.normalized);
+    if (v.isInterleavedBufferAttribute) for (let i = 0; i < v.count; i++) for (let c = 0; c < v.itemSize; c++) nv.setComponent(i, c, v.getComponent(i, c));
+    ng.setAttribute(k, nv);
+  }
+  // 靠近肩膀的點有一部分跟著鎖骨、上身（第一人稱只動手臂，那些骨頭留在原地會把袖子拉成長條）→ 改跟同一側的上臂
+  const I = ng.attributes.skinIndex, W = ng.attributes.skinWeight, upper = { l: names.indexOf('upperarm_l'), r: names.indexOf('upperarm_r') }, sideOf = new Map();
+  for (const i of new Set(idx)) {
+    let side = 'l', best = 0; for (let k = 0; k < 4; k++) { const b = I.getComponent(i, k), w = W.getComponent(i, k); if (arm[b] && w > best) { best = w; side = names[b].slice(-1); } }
+    sideOf.set(i, side); for (let k = 0; k < 4; k++) if (!arm[I.getComponent(i, k)]) I.setComponent(i, k, upper[side]);
+  }
+  if (sleeve) {
+    const pos = ng.attributes.position, key = (i) => [0, 1, 2].map(c => Math.round(pos.getComponent(i, c) * 5000)).join(',');   // 同一個位置的點（貼圖接縫會重複）當成同一點
+    const keys = new Map(); for (const i of sideOf.keys()) keys.set(i, key(i));
+    const edges = new Map(); for (let t = 0; t < idx.length; t += 3) for (const [a, b] of [[idx[t], idx[t + 1]], [idx[t + 1], idx[t + 2]], [idx[t + 2], idx[t]]]) { const ka = keys.get(a), kb = keys.get(b), k = ka < kb ? ka + '|' + kb : kb + '|' + ka, e = edges.get(k); if (e) e.n++; else edges.set(k, { n: 1, a, b }); }
+    const joint = (name) => V(0, 0, 0).setFromMatrixPosition(o.skeleton.boneInverses[names.indexOf(name)].clone().invert()).applyMatrix4(o.bindMatrix.clone().invert());   // 不能用 bindMatrixInverse：它會跟著模型現在的位置變
+    for (const [s, side] of ['l', 'r'].entries()) {
+      const S = joint('upperarm_' + side), ax = joint('lowerarm_' + side).sub(S), L = ax.length(); ax.normalize();
+      const along = (i) => V(pos.getX(i), pos.getY(i), pos.getZ(i)).sub(S).dot(ax);
+      const loop = [...edges.values()].filter(e => e.n === 1 && sideOf.get(e.a) === side && (along(e.a) + along(e.b)) / 2 < L * 0.25); if (loop.length < 3) continue;   // 靠肩膀那一圈（另一圈是袖口）
+      const ring = new Set(loop.flatMap(e => [keys.get(e.a), keys.get(e.b)])), same = [...sideOf.keys()].filter(i => sideOf.get(i) === side && ring.has(keys.get(i)));
+      const mean = same.reduce((a, i) => a + along(i), 0) / same.length, mid = V(0, 0, 0);
+      for (const i of same) { const d = mean - along(i); pos.setXYZ(i, pos.getX(i) + ax.x * d, pos.getY(i) + ax.y * d, pos.getZ(i) + ax.z * d); mid.add(V(pos.getX(i), pos.getY(i), pos.getZ(i))); }
+      mid.multiplyScalar(1 / same.length).addScaledVector(ax, -L * 0.12);   // 中心往外凸一點，像肩膀的圓弧
+      const c = g.attributes.position.count + s, from = same[0];
+      for (const A of Object.values(ng.attributes)) for (let k = 0; k < A.itemSize; k++) A.setComponent(c, k, A.getComponent(from, k));
+      pos.setXYZ(c, mid.x, mid.y, mid.z); ng.attributes.normal?.setXYZ(c, -ax.x, -ax.y, -ax.z);
+      for (let k = 0; k < 4; k++) { I.setComponent(c, k, upper[side]); W.setComponent(c, k, k ? 0 : 1); }
+      for (const e of loop) idx.push(e.b, e.a, c);
+    }
+  }
+  ng.setIndex(idx); GEO.set(g, ng); return ng;
+}
+
+// ---------- 上色：手離鏡頭很近，球館的燈照過去幾乎只有一個顏色，看起來扁扁的 ----------
+// 固定一盞「從左上方照」的光做三階動漫明暗，輪廓附近再暗一點；uFront＝1 時永遠畫在最前面（貼著球網時手不會被網子或鏡頭切開）
+const WHITE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); WHITE.needsUpdate = true;
+function fpMat(m, front, shade) {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+  if (shade) m.gradientMap = WHITE;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(m, sh, r);
+    sh.uniforms.uFront = front;
+    sh.vertexShader = 'uniform float uFront;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      if (uFront > 0.5) gl_Position.z = (-0.998 + 0.06 * clamp(-mvPosition.z * 0.5, 0.0, 1.0)) * gl_Position.w;`);
+    if (shade) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+      { vec3 fN = normalize(normal), fV = normalize(vViewPosition);
+        float kd = dot(fN, normalize(vec3(-0.42, 0.78, 0.46))) * 0.5 + 0.5;
+        float tone = mix(0.56, 0.80, smoothstep(0.33, 0.40, kd)); tone = mix(tone, 1.0, smoothstep(0.60, 0.68, kd));
+        tone *= 1.0 - 0.20 * smoothstep(0.45, 0.95, 1.0 - abs(dot(fN, fV)));
+        outgoingLight *= tone * mix(vec3(1.0, 0.86, 0.79), vec3(1.0), smoothstep(0.55, 0.95, tone)); }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => key + '+fp' + (shade ? 1 : 0); m.needsUpdate = true;
+}
+
+export function makeRealArms(look, kitArg) {
+  const L = realLookOf(look, kitArg), T = K.TPL[L.sx]; if (!T) return null;
+  const root = cloneSkeleton(T.root), parts = {}; let skel = null;
+  root.traverse(o => { if (o.isMesh) { parts[o.name] = o; if (o.skeleton) skel = o.skeleton; } });
+  for (const n of ['shorts', 'shoes']) parts[n].parent.remove(parts[n]);
+  const R = { T, root, parts, skel, B: K.boneMap(skel), look: L, jer: K.canvasTex(1024, 512), front: { value: 0 }, w: 0, f: {}, cur: {}, tt: -0.13, kind: '' };
+  for (const b of skel.bones) b.userData.rest = T.B[b.name].userData.rest.clone();
+  parts.Human.geometry = armGeo(parts.Human, false); parts.jersey.geometry = armGeo(parts.jersey, true);
+  parts.Human.material = K.toon({ color: L.skin });
+  const J = K.jerseyMats(R); parts.jersey.material = J.m; R.jU.uTrim.value.set(L.trim); K.drawJersey(R.jer, L);
+  K.bodyAcc(R, { wrist: L.eq && L.eq.wrist });
+  root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) fpMat(m, R.front, m.isMeshToonMaterial); });
+  // 邊框：皮膚和袖子一樣粗
+  const ink = new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide });
+  ink.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.0021;'); };
+  ink.customProgramCacheKey = () => 'fpInk'; fpMat(ink, R.front, false); R.ink = ink;
+  for (const n of ['Human', 'jersey']) K.makeOutline(parts[n], 0, ink);
+  root.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } o.userData.noPick = true; });
+  K.patchLit(root);
+  root.position.set(0, 0, 0); root.rotation.set(0, Math.PI, 0); root.scale.setScalar(T.k);   // 角色面向 +z，鏡頭看 -z
+  return R;
+}
+export function disposeRealArms(R) {   // 幾何跟角色共用，只清自己的材質和球衣貼圖
+  if (!R) return; R.root.parent?.remove(R.root); R.jer.t.dispose(); R.ink.dispose(); R.parts.Human.material.dispose(); R.parts.jersey.material.dispose();
+}
+
+// ---------- 扣球：手肘先帶 → 前臂甩出去碰球 → 手腕下壓 → 收到身體左側（時間以碰到球那一刻為 0） ----------
+// [秒, 手腕, 手肘往哪邊, 手指方向, 掌心方向]
+const SWING = {
+  r: [[-0.13, [0.31, 0.10, 0.06], [0.48, -0.08, 0.02], [0.1, 0.8, 0.6], [-0.2, -0.6, 0.8]],
+    [-0.03, [0.31, 0.17, -0.02], [0.44, 0.02, -0.36], [0.05, 0.55, 0.83], [-0.1, -0.8, 0.55]],
+    [0, [0.15, 0.20, -0.32], [0.42, 0.0, -0.2], [0, 0.88, -0.47], [0, -0.47, -0.88]],
+    [0.05, [0.11, 0.10, -0.41], [0.40, -0.02, -0.2], [-0.08, 0.02, -1], [-0.05, -1, -0.02]],
+    [0.11, [0.04, -0.07, -0.44], [0.38, -0.08, -0.16], [-0.18, -0.72, -0.67], [0.05, -0.67, 0.74]],
+    [0.20, [-0.08, -0.28, -0.34], [0.34, -0.2, -0.1], [-0.36, -0.84, -0.4], [0.4, -0.5, 0.76]],
+    [0.34, [-0.16, -0.46, -0.16], [0.3, -0.3, 0], [-0.4, -0.88, -0.2], [0.6, -0.4, 0.68]]],
+  l: [[-0.13, [-0.12, 0.06, -0.38], [-0.36, -0.25, -0.1], [0.1, 0.78, -0.62], [0.35, -0.5, -0.8]],
+    [-0.03, [-0.14, 0.01, -0.37], [-0.36, -0.28, -0.1], [0.12, 0.66, -0.74], [0.4, -0.55, -0.7]],
+    [0.05, [-0.19, -0.16, -0.30], [-0.36, -0.36, -0.04], [0.18, 0.2, -0.96], [0.6, -0.7, 0.1]],
+    [0.16, [-0.21, -0.34, -0.16], [-0.36, -0.46, 0.04], [0.15, -0.3, -0.94], [0.8, -0.5, 0.2]],
+    [0.34, [-0.22, -0.46, -0.06], [-0.34, -0.5, 0.1], [0.1, -0.6, -0.8], [0.9, -0.3, 0.1]]],
+};
+export function swingAt(side, t) {
+  const A = SWING[side], n = A.length; t = Math.max(A[0][0], Math.min(A[n - 1][0], t));
+  let i = 0; while (i < n - 2 && t > A[i + 1][0]) i++;
+  const p1 = A[i], p2 = A[i + 1], p0 = A[Math.max(0, i - 1)], p3 = A[Math.min(n - 1, i + 2)], h = p2[0] - p1[0], u = (t - p1[0]) / h;
+  const mix = (k) => V(...[0, 1, 2].map(c => {   // 照時間間隔的平滑曲線：甩的時候不會一頓一頓
+    const m1 = (p2[k][c] - p0[k][c]) / Math.max(1e-3, p2[0] - p0[0]) * h, m2 = (p3[k][c] - p1[k][c]) / Math.max(1e-3, p3[0] - p1[0]) * h, u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * p1[k][c] + (u3 - 2 * u2 + u) * m1 + (-2 * u3 + 3 * u2) * p2[k][c] + (u3 - u2) * m2;
+  }));
+  return { W: mix(1), E: mix(2), F: mix(3).normalize(), N: mix(4).normalize() };
+}
+
+const HAND = { set: 'fpset', setPush: 'fpblock', setBack: 'fpblock', setBackOut: 'fpopen', hold: 'set', bump: 'bump', block: 'fpblock', cock: 'relax', swing: 'fpspike', jumpUp: 'fpopen' };
+const LIMIT = { swing: 1.15, set: 1.3, setPush: 1.15, setBack: 1.15, setBackOut: 1.15, block: 1.1, jumpUp: 1 };   // 手腕最多折幾弧度（舉球、攔網真人也會往後折 60～70 度）
+const IN_FRONT = new Set(['block', 'cock', 'swing', 'jumpUp', 'jumpBack']);
+// arms＝{ l, r }：S 肩膀、E 手肘往哪邊彎的提示、W 手腕、F 手指方向、N 掌心方向（都是 root 上一層＝鏡頭座標）
+// kind＝姿勢名稱；tilt＝接球時轉平台的角度；opt：lead＝按下揮臂還沒碰到球、stop＝手停在球上的那一瞬間、kick＝{ p 位移, r 手腕往後折 }（被球撞到）、snap＝手剛出現
+export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
+  const { T, B } = R, P = R.root.parent; if (!P) return;
+  const { wpos, setWorldQ, rotWorld, FINGER_BONES, BUMP_POSE } = K, kick = opt.kick || { p: V(0, 0, 0), r: 0 };
+  if (opt.snap) { R.cur = {}; R.f = {}; R.w = kind === 'bump' ? 1 : 0; }   // 手剛出現：直接擺好，不從上一次的位置飄過來
+  P.updateWorldMatrix(true, false);
+  for (const b of R.skel.bones) b.quaternion.copy(b.userData.rest);
+  for (const sd of ['l', 'r']) { const u = B['upperarm_' + sd]; if (!u.userData.p0) u.userData.p0 = u.position.clone(); u.position.copy(u.userData.p0); }
+  R.root.updateMatrixWorld(true);
+  R.front.value = IN_FRONT.has(kind) ? 1 : 0;
+  const pq = P.getWorldQuaternion(Q()), toW = (v) => v.clone().applyMatrix4(P.matrixWorld), dirW = (v) => v.clone().applyQuaternion(pq);
+  const frame = (Y, Z) => { const X = V(0, 0, 0).crossVectors(Y, Z).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, V(0, 0, 0).crossVectors(X, Y))); };
+  const twist = (q, from, to) => Q().setFromUnitVectors(from, to).multiply(q);
+
+  // 扣球的時間：按下揮臂＝手肘先帶出來，停在「手肘在前、前臂還在後面」等球；碰到球才甩出去
+  const swinging = kind === 'swing' || kind === 'cock';
+  if (kind === 'swing') { if (R.kind !== 'swing') R.tt = opt.stop ? -0.008 : -0.03; if (!opt.stop || R.tt < 0) R.tt = Math.min(0.34, R.tt + dt); else R.tt = Math.min(R.tt + dt * 0.12, 0.02); }
+  else if (kind === 'cock' && opt.lead) R.tt = Math.min(-0.03, (R.lead ? R.tt : -0.13) + dt);
+  else R.tt = -0.13;
+  R.lead = kind === 'cock' && !!opt.lead; R.kind = kind;
+
+  // ---- 接球：兩手照定案的握法。身體轉一半、手再往那一側擺 → 靠近那側的手肘彎一點（短），另一隻伸直、肩膀往前（長）
+  const bp = BUMP_POSE[T.s], bump = kind === 'bump' && bp, k = 1 - Math.exp(-dt * 16);
+  R.w += ((bump ? 1 : 0) - R.w) * k; if (Math.abs((bump ? 1 : 0) - R.w) < 0.01) R.w = bump ? 1 : 0;
+  let BP = null;
+  if (bp && R.w > 0) {
+    for (const n of Object.keys(bp)) B[n].quaternion.copy(bp[n]); R.root.updateMatrixWorld(true);
+    const G = {}; for (const sd of ['l', 'r']) { const u = B['upperarm_' + sd], l = B['lowerarm_' + sd], h = B['hand_' + sd]; G[sd] = { S: wpos(u).clone(), E: wpos(l).clone(), W: wpos(h).clone(), qu: u.getWorldQuaternion(Q()), ql: l.getWorldQuaternion(Q()), qh: h.getWorldQuaternion(Q()) }; }
+    const M0 = G.l.S.clone().add(G.r.S).multiplyScalar(0.5), H0 = G.l.W.clone().add(G.r.W).multiplyScalar(0.5), axis = G.l.S.clone().sub(G.r.S).normalize(), reach = H0.distanceTo(M0);
+    const inv = tilt.clone().invert(), hb = arms.l.W.clone().add(arms.r.W).multiplyScalar(0.5).sub(PIV).applyQuaternion(inv).add(V(0, 0.15, 0)).normalize();   // 沒轉的時候手在哪個方向（比姿勢表高一點，畫面上才看得到握法和整個平台）
+    const tw = pq.clone().multiply(tilt).multiply(pq.clone().invert()), half = Q().slerp(tilt, 0.45);
+    const C = H0.clone().sub(M0), D = dirW(hb); C.addScaledVector(axis, -C.dot(axis)).normalize(); D.addScaledVector(axis, -D.dot(axis)).normalize();
+    const ang = Math.atan2(V(0, 0, 0).crossVectors(C, D).dot(axis), C.dot(D)) - kick.r * 0.5, rot = tw.clone().multiply(Q().setFromAxisAngle(axis, ang));
+    const Ht = toW(PIV.clone().add(BUMP_OFF).add(hb.clone().multiplyScalar(reach + 0.03).applyQuaternion(tilt)).add(kick.p));
+    BP = {};
+    for (const sd of ['l', 'r']) {
+      const g = G[sd], sx = sd === 'l' ? -1 : 1, L1 = g.S.distanceTo(g.E), L2 = g.E.distanceTo(g.W), max = (L1 + L2) * 0.995;
+      const S = toW(PIV.clone().add(BUMP_OFF).add(V(sx * 0.17, 0, 0).applyQuaternion(half))), W = g.W.clone().sub(H0).applyQuaternion(rot).add(Ht);
+      const d = W.clone().sub(S); let len = d.length(); d.normalize(); if (len > max) { S.addScaledVector(d, len - max); len = max; }
+      const c = Math.max(-1, Math.min(1, (L1 * L1 + len * len - L2 * L2) / (2 * L1 * len))), pole = dirW(V(sx * 0.9, -0.5, 0.2)); pole.addScaledVector(d, -pole.dot(d)).normalize();
+      const u = d.clone().multiplyScalar(c).addScaledVector(pole, Math.sqrt(1 - c * c)), l = W.clone().sub(S).addScaledVector(u, -L1).normalize();
+      const u0 = g.E.clone().sub(g.S).normalize().applyQuaternion(rot), l0 = g.W.clone().sub(g.E).normalize().applyQuaternion(rot);
+      BP[sd] = { p: S, qu: twist(rot.clone().multiply(g.qu), u0, u), ql: twist(rot.clone().multiply(g.ql), l0, l), qh: rot.clone().multiply(g.qh) };
+    }
+    for (const n of Object.keys(bp)) B[n].quaternion.copy(B[n].userData.rest); R.root.updateMatrixWorld(true);
+  }
+
+  const hk = kind === 'swing' && R.tt > 0.1 ? 'relax' : kind === 'cock' && R.lead && R.tt > -0.08 ? 'fpspike' : HAND[kind] || 'natural';   // 揮出去之前手掌就張開、打完才放鬆
+  for (const sd of ['l', 'r']) {
+    const sx = sd === 'l' ? -1 : 1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd];
+    // 目標：扣球照時間表，其他照姿勢表；平滑靠過去（甩的時候幾乎不平滑，才有速度）
+    const src = swinging ? { S: V(sx * 0.19, -0.27, 0.06), ...swingAt(sd, R.tt) } : arms[sd], rate = kind === 'swing' ? 1 : 1 - Math.exp(-dt * (R.lead ? 40 : 24));
+    const cur = R.cur[sd] || (R.cur[sd] = { S: src.S.clone(), E: src.E.clone(), W: src.W.clone(), F: src.F.clone(), N: src.N.clone() });
+    for (const n of ['S', 'E', 'W', 'F', 'N']) cur[n].lerp(src[n], rate); cur.F.normalize(); cur.N.normalize();
+    const own = kind !== 'swing' || sd === 'r' ? 1 : 0.25, S = toW(cur.S), W = toW(cur.W.clone().addScaledVector(kick.p, own)), hint = toW(cur.E.clone().addScaledVector(kick.p, own * 0.5));
+    const ln = R['len_' + sd] || (R['len_' + sd] = [wpos(up).distanceTo(wpos(lo)), wpos(lo).distanceTo(wpos(ha))]), L1 = ln[0], L2 = ln[1];
+    const d = W.clone().sub(S); let len = d.length(); d.normalize();
+    const max = (L1 + L2) * 0.985; if (len > max) { const push = Math.min(len - max, 0.06); S.addScaledVector(d, push); len = Math.min(len - push, max); }   // 搆不到：肩膀最多往前送 6 公分，再遠手就停在伸直的地方（以前整個肩膀推到畫面裡，袖子佔半個畫面）
+    len = Math.max(len, Math.abs(L1 - L2) + 0.02);
+    const c = Math.max(-1, Math.min(1, (L1 * L1 + len * len - L2 * L2) / (2 * L1 * len))), pole = hint.sub(S); pole.addScaledVector(d, -pole.dot(d)); if (pole.lengthSq() < 1e-6) pole.copy(dirW(V(sx, -1, 0.2))).addScaledVector(d, -dirW(V(sx, -1, 0.2)).dot(d)); pole.normalize();
+    const u = d.clone().multiplyScalar(c).addScaledVector(pole, Math.sqrt(1 - c * c)), l = d.clone().multiplyScalar(len).addScaledVector(u, -L1).normalize();
+    const Zu = pole.clone().negate().addScaledVector(u, pole.dot(u)).normalize(), qu = frame(u.clone().negate(), Zu), X = V(1, 0, 0).applyQuaternion(qu), ql = frame(l.clone().negate(), V(0, 0, 0).crossVectors(X, l.clone().negate()));
+    up.position.copy(up.parent.worldToLocal(S.clone())); up.updateMatrixWorld(true);
+    setWorldQ(up, qu.clone().multiply(T.C['upperarm_' + sd])); setWorldQ(lo, ql.clone().multiply(T.C['lowerarm_' + sd]));
+    // 手掌：手指朝 F、掌心朝 N；手指和前臂的夾角不超過人折得到的角度（約 48°，扣球下壓放寬），再加上被球撞到往後折
+    let f = dirW(cur.F).normalize(); const n = dirW(cur.N), lim = LIMIT[kind] ?? 0.84, bend = f.angleTo(l);
+    if (bend > lim) f = l.clone().lerp(f, 0).applyQuaternion(Q().setFromAxisAngle(V(0, 0, 0).crossVectors(l, f).normalize(), lim));
+    if (kick.r && own === 1) { const ax = V(0, 0, 0).crossVectors(n, f).normalize(), q = Q().setFromAxisAngle(ax, kick.r); f.applyQuaternion(q); n.applyQuaternion(q); }
+    n.addScaledVector(f, -n.dot(f)).normalize();
+    const rest = T.handRest[sd], mL = new THREE.Matrix4().makeBasis(rest.fl, rest.nl, V(0, 0, 0).crossVectors(rest.fl, rest.nl)), mT = new THREE.Matrix4().makeBasis(f, n, V(0, 0, 0).crossVectors(f, n));
+    const qh = Q().setFromRotationMatrix(mT.multiply(mL.transpose())), dq = qh.clone().multiply(ql.clone().multiply(T.C['hand_' + sd]).invert());
+    let tw = 2 * Math.atan2(dq.x * l.x + dq.y * l.y + dq.z * l.z, dq.w); tw = Math.atan2(Math.sin(tw), Math.cos(tw));
+    rotWorld(lo, l, tw * 0.6); setWorldQ(ha, qh);   // 手腕轉動的量分六成給前臂（真人的前臂會跟著轉，手腕才不會像擰毛巾）
+    const names = FINGER_BONES(sd), want = T.hands[sd === 'l' && swinging ? 'fpopen' : hk][sd], fc = R.f[sd] || (R.f[sd] = want.map(q => q.clone()));
+    names.forEach((nm, j) => B[nm].quaternion.copy(fc[j].slerp(want[j], kind === 'swing' ? 1 - Math.exp(-dt * 40) : k)));
+    if (BP) {   // 跟接球的手混合（按下 V、放開時平滑切換）
+      const w = R.w, t = BP[sd], pos = wpos(up).clone().lerp(t.p, w), q1 = up.getWorldQuaternion(Q()).slerp(t.qu, w), q2 = lo.getWorldQuaternion(Q()).slerp(t.ql, w), q3 = ha.getWorldQuaternion(Q()).slerp(t.qh, w);
+      up.position.copy(up.parent.worldToLocal(pos)); up.updateMatrixWorld(true); setWorldQ(up, q1); setWorldQ(lo, q2); setWorldQ(ha, q3);
+      for (const nm of names) if (bp[nm]) B[nm].quaternion.slerp(bp[nm], w);
+    }
+    up.updateMatrixWorld(true);
+  }
+}

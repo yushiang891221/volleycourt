@@ -37,10 +37,14 @@
     let menu, panel, button, dots, lastMarkup = '';
     let reps=0, fraction=0, holdTime=0, turnMin=0, turnMax=0, looked=false, sprintSeen=false, repeatAt=0, landedSinceRep=true;
     const routes=[[[1,'high','4 號位高球']],[[2,'high3','3 號位高球'],[2,'wheelQuick','中間快攻'],[3,'high','2 號位高球']],[[7,'line3','後排 5 號位'],[4,'line3','後排 6 號位'],[5,'line3','後排 1 號位']],[[1,'flat','4 號位快球'],[3,'flat','2 號位快球']]];
+    // 每種球路怎麼舉（Q／E）：正面的點用 Q；在身後的點可以背對它用 E
+    const routeHow=()=>{const w=route()||[],hold='按住 '+key('sf')+'（背對目標就用 '+key('oh')+'），';
+      return w[1]==='wheelQuick'?hold+'看向中間網前、稍微抬頭，力道要夠，讓球往上升時就經過攻擊點。':w[1]==='flat'?hold+'看向'+w[2].replace(/快球$/,'')+'、視線放平，力道到亮色區塊。':w[0]===3?'面向 4 號位按住 '+key('oh')+' 背舉（或轉向 2 號位按 '+key('sf')+'），抬頭舉高，力道到亮色區塊。':w[1]==='line3'?hold+'看向三米線上的'+w[2]+'，力道到亮色區塊。':hold+'看向'+String(w[2]||'').replace(/高球$/,'')+'、抬頭舉高，力道到亮色區塊。';};
     const route=()=>routes[step]?.[Math.min(routes[step].length-1,Math.floor(reps/3))];
     const required=()=>section?.id==='move' ? ([1,3].includes(step)?3:1) : section?.id==='set' && step<4 ? routes[step].length*3 : section?.id==='block' && step===3 ? 5 : 3;
     const drills = { atk: '攻擊', set: '舉球', block: '攔網', defense: '防守' };
     const drillHints = { atk: '後中 AI 先拋球給舉球手，再舉出指定球種。看一傳到位的時機助跑、起跳扣球。', set: '移動到球下方再舉球。約七成會到舉球區，其餘需要跑動修正。', block: '看對面舉球員把球送給誰，沿網移動，在攻擊手出手時起跳攔網。', defense: '看誰拋球，再看他的身體朝向，移動到直線或斜線上蹲低接球。' };
+    const drillHint = () => drillHints[drill] + (drill === 'set' ? ` 按住 ${key('sf')} 正舉（上手接球同一鍵）或 ${key('oh')} 背舉，左右看選方向、抬頭越高球越高；按越久越大力，力道到亮色區塊、球到手上時放開就推出去。拿著球時先按一下拋球，再按住集氣。` : '');
     const sets = { '1-high': '1｜左前高球', '1-flat': '1｜左前平球', '2-quick': '2｜中間快攻', '2-high3': '2｜3 號位高球', '3-high': '3｜右前高球', '3-flat': '3｜右前平球', '4-high': '4｜後排中間', '5-high': '5｜後排右側', '6-high': '6｜後排左側' };
     let drill = 'atk', setType = '1-high', interval = 5;
     let full = false, nextTimer = 0;   // full＝「新手教學」從頭走完六段（一段做完自動接下一段）
@@ -73,15 +77,15 @@
         ],
         recv: [
           '看球路提示線，走進落點圈，練習判斷三個落點；這一步不用接球。',
-          '先練習三顆不同位置的嗆司球。按住 '+key('v')+' 擺出手臂（滑鼠左右可轉），放開收手；高球改按 '+key('oh')+' 上手接球，提前 0.25 秒內舉手或到額頭前上方時按下。',
+          '先練習三顆不同位置的嗆司球。按住 '+key('v')+' 擺出手臂（滑鼠左右可轉），放開收手；高球改用上手：按住 '+key('sf')+' 抬手集氣，面向藍色舉球區，球到額頭前上方時放開。',
           '教練站在台階上重扣。看提示線移動，按住 '+key('crouch')+' 緩衝，再按 '+key('v')+' 接住，成功三顆。',
           '看教練扣球方向，按住 '+key('shift')+' 再按 '+key('v')+' 撲向球；實際撲到並接住三顆才完成。'
         ],
         set: [
-          '按住 '+key('q')+' 開輪盤，滑鼠移向左上「4 號位高球」，球到額頭前上方時放開。',
-          '分別選右中「快攻」及左下「2 號位高球」，各完成一次舉球。',
-          '按住舉球鍵，滾輪切換後排，選左側任一球路、放開，舉到三米線。',
-          '切回前排，選右上「4 號位快球」或右下「2 號位快球」，完成一次快球。'
+          '按住 '+key('sf')+' 看向 4 號位、抬頭舉高，球到手上時放開。',
+          '舉 3 號位高球、中間快攻，再按住 '+key('oh')+' 背舉到 2 號位。',
+          '舉到三米線上的後排 5、6、1 號位。',
+          '視線放平，舉 4 號位和 2 號位快球。'
         ],
         atk: [
           `按住 ${key('shift')} 往網前助跑，移動中按 ${key(' ')} 起跳。這一步要一般起跳。`,
@@ -101,7 +105,7 @@
           `你是攔中：看舉球往哪邊，跑到 2 號或 4 號位隊友旁 1.5 公尺內，扣球時按 ${key('b')}，隊友會跟你一起跳，完成五顆併攔。`
         ]
       };
-      if(section.id==='set')return step===4 ? '<strong class="vb-tut-route">本球：舉球員第二球側吊 · '+(reps+1)+' / 3</strong>教練先傳第一球，跳起來按右鍵，將第二球往側邊吊過網。' : '<strong class="vb-tut-route">本球：'+route()[2]+' · '+(reps%3+1)+' / 3</strong>按住 '+key('q')+' 選指定球路，球到額頭前上方時放開；同一球路連續練三顆。';
+      if(section.id==='set')return step===4 ? '<strong class="vb-tut-route">本球：舉球員第二球側吊 · '+(reps+1)+' / 3</strong>教練先傳第一球，跳起來按右鍵，將第二球往側邊吊過網。' : '<strong class="vb-tut-route">本球：'+route()[2]+' · '+(reps%3+1)+' / 3</strong>'+routeHow()+' 球到手上時放開；同一球路連續練三顆。';
       return (texts[section.id]?.[step] || '') + (section.id==='recv' && [1,2].includes(step)?' 面向藍色舉球區，把球傳進區域；等球落地再換球。': ['atk','serve'].includes(section.id) && !(section.id==='atk' && step===0)?' 瞄準對面藍色指定區域，落地進區才完成。':'');
     }
     function view() {
@@ -118,14 +122,14 @@
       panel.hidden = !['running', 'success', 'complete', 'drill'].includes(phase);
       if (phase === 'setup') {
         const choices = (items, selected) => Object.entries(items).map(([id, label]) => `<option value="${id}" ${id === selected ? 'selected' : ''}>${label}</option>`).join('');
-        menu.innerHTML = `<h2>專項練習</h2><label>練習項目 <select name="drill">${choices(drills, drill)}</select></label><p>${drillHints[drill]}</p>`
+        menu.innerHTML = `<h2>專項練習</h2><label>練習項目 <select name="drill">${choices(drills, drill)}</select></label><p>${drillHint()}</p>`
           + (drill === 'atk' ? `<label>電腦舉球 <select name="setType">${choices(sets, setType)}</select></label>` : '')
           + `<label>每球間隔（至少 3 秒） <input type="number" name="interval" min="3" step="1" value="${interval}" required> 秒</label><button class="vb-tut-big" data-action="beginDrill">開始練習</button><button data-action="open">返回</button>`;
         return;
       }
       if (phase === 'drill') {
         panel.dataset.phase = phase;
-        panel.innerHTML = `<strong>${drills[drill]}專項${drill === 'atk' ? ' · ' + sets[setType] : ''}</strong><p>${drillHints[drill]} 每球間隔 ${interval} 秒。</p><button data-action="setup">調整練習</button> <button data-action="open">結束專項</button>`;
+        panel.innerHTML = `<strong>${drills[drill]}專項${drill === 'atk' ? ' · ' + sets[setType] : ''}</strong><p>${drillHint()} 每球間隔 ${interval} 秒。</p><button data-action="setup">調整練習</button> <button data-action="open">結束專項</button>`;
         return;
       }
       if (phase === 'lessons') {
@@ -192,7 +196,7 @@
     function missHint() {   // 每段自己的失敗提示（按鍵照玩家設定）
       const id = section?.id;
       if (id === 'recv') return step === 3 ? `球快掉到地上時才按住 ${key('shift')} 再按 ${key('v')} 撲過去，太早撲會撲空。` : '等球靠近身體、亮起來再按，先看落點站好。';
-      if (id === 'set') return '按住 '+key('q')+' 選球路，球接近額頭前上方時放開舉球鍵；球不會停下等你。';
+      if (id === 'set') return '照「'+(route()?.[2]||'')+'」的方向看過去，力道條到亮色區塊、球到手上時放開 '+key('sf')+'／'+key('oh')+'。';
       if (id === 'atk') return '等球掉到頭頂前上方再起跳，起跳後再按左鍵。';
       if (id === 'block') return `看教練：他一起跳你就按 ${key('b')}，跟他同時跳，手才來得及舉到網上。`;
       if (id === 'serve') return '拿著球再按，發完等下一顆球回到手上。';

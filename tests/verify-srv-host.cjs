@@ -7,6 +7,17 @@ const root = path.resolve(__dirname, '..');
   assert.equal(HOST_ID, 'srv');
   const out = []; const h = new MatchHost((t, d) => out.push([t, d]));
   h.start({ c: { id: 'test-court', x: 0, z: -2.5, rot: 90 }, sg: -1, six: false, seats: [['p1', null], [null, null]], names: { p1: '小明' }, rules: { speed: 0.7 } });
+  {   // 伺服器只能有這場比賽的那一座球場：多一座就多一面看不見的網子（2026-11-30 扣球在半空中折一下）
+    const courts = h.g.state.items.filter(i => i.type === 'vb');
+    assert.deepEqual(courts.map(i => [i.id, i.x, i.z, i.rot]), [['test-court', 0, -2.5, 90]], '只留比賽的球場，位置和方向照網頁');
+    // 換成正式球館的擺法（正中央、轉 180 度），讓球飛過舊球場網子的位置（z＝-2.5），不能轉彎
+    const hp = new MatchHost(() => {}); hp.start({ c: { id: 'live', x: 0, z: 0, rot: 180 }, sg: -1, six: false, seats: [[null, null], [null, null]], rules: { speed: 1 } }); hp.stop();
+    const g = hp.g, b = { m: { position: new (g.VM.ai.values().next().value.av.g.position.constructor)(-3, 2.2, -1.8), quaternion: { set() {} }, rotateOnWorldAxis() {}, rotation: {}, scale: { set() {} }, userData: {} }, v: null, rest: 0 };
+    b.v = new b.m.position.constructor(4, 1, -12); g.balls.push(b);
+    for (let i = 0; i < 12; i++) g.updateBalls(1 / 60);
+    assert(b.m.position.z < -3.5 && b.v.z < -11.9 && Math.abs(b.v.x - 4) < 0.01, '球飛過舊球場的位置不能被看不見的網子擋到：' + JSON.stringify([b.m.position, b.v]));
+    console.log('PASS 伺服器只留比賽的球場，沒有看不見的網子');
+  }
   await new Promise(r => setTimeout(r, 1500));
   h.receive('ping', { t: 123 }, 'p1'); h.receive('room-match-sync', {}, 'p1');
   await new Promise(r => setTimeout(r, 300)); h.stop();

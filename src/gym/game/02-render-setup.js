@@ -101,7 +101,15 @@ const outputPass = new OutputPass();
 { const fs0 = outputPass.material.fragmentShader; outputPass.material.fragmentShader = fs0.replace('#ifdef SRGB_TRANSFER', 'gl_FragColor.rgb = max( gl_FragColor.rgb, vec3( 0.0 ) );\n\t\t\t#ifdef SRGB_TRANSFER'); if (outputPass.material.fragmentShader === fs0) console.warn('[畫面] OutputPass 的負值保護沒有套上（three.js 改版了？）'); }
 composer.addPass(outputPass);
 composer.addPass(smaa);
-function renderScene() { realSync(); composer.render(); }
+// 畫面程式（shader）編譯好就留著：three.js 在最後一個用到它的材質丟掉時會一起刪掉，擊球光帶、粒子、重播的球每次出現都要重新編譯，打球中會頓 40～50 毫秒（2026-11-30）
+//   種類固定、數量不多，多記一次使用次數就不會被刪
+const PINNED = new WeakSet(); let pinnedLast = null;
+function pinPrograms() {
+  const L = renderer.info.programs; if (!L || !L.length || L[L.length - 1] === pinnedLast) return;
+  for (const p of L) if (!PINNED.has(p)) { PINNED.add(p); p.usedTimes++; }
+  pinnedLast = L[L.length - 1];
+}
+function renderScene() { realSync(); composer.render(); pinPrograms(); }
 // 泛光效果開關（系統設定 → 畫面）：關掉＝亮處不暈開，畫面比較清楚、不會濛濛的
 const applyBloom = () => { bloom.enabled = VBSettings.values.bloom !== false; if (window.wakeRender) window.wakeRender(300); };
 applyBloom(); addEventListener('vb-settings-change', applyBloom);

@@ -73,12 +73,18 @@ for (const team of [0, 1]) for (const slot of [0, 1, 2]) for (const scenario of 
   // Give the attacker time to finish its approach, then execute its real jump/contact path.
   const attacker = VM.ai.get(P.attacker), jumpX = contact.x + sd * .55;
   Object.assign(attacker, { x: jumpX, z: contact.z });
-  const runAt = Math.max(0, contact.t - 4.7 / c.JUMP_G) * speed;
-  const jumpBall = { x: ball.x + ball.vx * runAt, y: ball.y + ball.vy * runAt - 4.9 * runAt * runAt,
-    z: ball.z + ball.vz * runAt, vx: ball.vx, vy: ball.vy - 9.8 * runAt, vz: ball.vz };
-  VM.ball.m.position = new Vector3(jumpBall.x, jumpBall.y, jumpBall.z);
-  c.vmAiRole(attacker, P, jumpBall, sd);
-  assert(attacker.vy > 0, 'The assigned rear attacker must jump');
+  // 起跳時間照 AI 現在的起跳力道（2026-12-01 擊球點降低、跳得比較低＝比較晚跳）：從原本那一刻起逐格往前走，球到之前一定要跳
+  //   而且不能太晚：跳起來之後要來得及升到最高點附近（至少剩下升到最高點所需時間的八成）
+  let jumpT = -1;
+  for (let runAt = Math.max(0, contact.t - 4.7 / c.JUMP_G) * speed; runAt < contact.t * speed; runAt += 1 / 120) {
+    const jumpBall = { x: ball.x + ball.vx * runAt, y: ball.y + ball.vy * runAt - 4.9 * runAt * runAt,
+      z: ball.z + ball.vz * runAt, vx: ball.vx, vy: ball.vy - 9.8 * runAt, vz: ball.vz };
+    VM.ball.m.position = new Vector3(jumpBall.x, jumpBall.y, jumpBall.z);
+    c.vmAiRole(attacker, P, jumpBall, sd);
+    if (attacker.vy > 0) { jumpT = runAt; break; }
+  }
+  assert(jumpT >= 0, 'The assigned rear attacker must jump');
+  assert(contact.t - jumpT / speed >= attacker.vy / c.JUMP_G * 0.8, 'The rear attacker must jump early enough to reach the set');
   assert(attacker.x * sd > 3, 'Takeoff must remain behind the 3 m line');
   const contactT = contact.t * speed;
   const future = new Vector3(ball.x + ball.vx * contactT, 2.8, ball.z + ball.vz * contactT);
