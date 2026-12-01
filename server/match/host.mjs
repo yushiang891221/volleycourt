@@ -33,8 +33,10 @@ export class MatchHost {
     this.result = null;
     const g = this.g, st = g.state;
     if (!d || !d.c || !Array.isArray(d.seats) || d.seats.length !== 2) throw new Error('開賽資料不完整');
-    let c = st.items.find(i => i.id === d.c.id);
-    if (!c) { c = { id: String(d.c.id), type: 'vb' }; st.items.push(c); }
+    // 場上只留這場比賽的球場。伺服器的場館檔是舊的（球場在別的位置、橫著放），網頁的球場編號又是每次載入隨機給的、一定對不到：
+    //   以前只是「再加一座」，舊球場的網子還在，變成一面看不見的網子——扣球飛到一半沒人碰卻折一下（2026-11-30 使用者影片）
+    const c = st.items.find(i => i.type === 'vb' && i.id === d.c.id) || { id: String(d.c.id), type: 'vb' };
+    st.items = st.items.filter(i => i.type !== 'vb').concat(c);
     Object.assign(c, { x: +d.c.x || 0, z: +d.c.z || 0, rot: +d.c.rot || 0 });   // 用網頁那邊的球場位置
     if (d.rules) { if (Number.isFinite(d.rules.speed)) g.VB.ts = d.rules.speed; if (g.vmApplyRoomRules) g.vmApplyRoomRules(d.rules); }
     const seats = d.seats.map(t => t.map(id => (typeof id === 'string' && id ? id : null)));

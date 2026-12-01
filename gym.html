@@ -1547,7 +1547,15 @@ function lensUpdate() {
 }
 composer.addPass(new OutputPass());
 composer.addPass(smaa);
-function renderScene() { realSync(); composer.render(); }
+// 畫面程式（shader）編譯好就留著：three.js 在最後一個用到它的材質丟掉時會一起刪掉，擊球光帶、粒子、重播的球每次出現都要重新編譯，打球中會頓 40～50 毫秒（2026-11-30）
+//   種類固定、數量不多，多記一次使用次數就不會被刪
+const PINNED = new WeakSet(); let pinnedLast = null;
+function pinPrograms() {
+  const L = renderer.info.programs; if (!L || !L.length || L[L.length - 1] === pinnedLast) return;
+  for (const p of L) if (!PINNED.has(p)) { PINNED.add(p); p.usedTimes++; }
+  pinnedLast = L[L.length - 1];
+}
+function renderScene() { realSync(); composer.render(); pinPrograms(); }
 // 泛光效果開關（系統設定 → 畫面）：關掉＝亮處不暈開，畫面比較清楚、不會濛濛的
 const applyBloom = () => { bloom.enabled = VBSettings.values.bloom !== false; if (window.wakeRender) window.wakeRender(300); };
 applyBloom(); addEventListener('vb-settings-change', applyBloom);
@@ -2565,6 +2573,7 @@ function buildFurniture(g, it, w, d, def) {
 
 // ---------------------------------------------------------------- building shell (rectangle or traced outline share one builder)
 function disposeGroup(g) {
+  batchOff();   /* 場館要改了：先把併起來的零件拆開 */
   g.traverse((o) => { if (o.geometry && !o.userData.ink) o.geometry.dispose(); if (o.element && o.element.parentNode) o.element.parentNode.removeChild(o.element); });
   while (g.children.length) g.remove(g.children[0]);
 }
@@ -3142,6 +3151,101 @@ function computeChecks() {
   if (solidCourts.length && rest / PING < 40) warns.push({ id: null, level: 'note', text: `球場以外只剩約 ${fmt1(rest / PING)} 坪，休息區、廁所、櫃台會很擠（建議 40 坪以上）` });
   return { warns, area, courtArea, rest, courts };
 }
+// ---------------------------------------------------------------- 場館零件合併（2026-11-30 使用者：玩的時候 FPS 低）
+// 場館不會動的零件很碎（牆、鋼架、描邊線、擺設加起來每格要分開畫上千次，影子還要再畫一次），顯示卡很閒、CPU 卻忙著一件一件下指令。
+// 走進館內時把它們併起來：①描邊線：每一組（一面牆、一個擺設）併成一條 ②建築的實心零件：同一組、同材質併成一件 ③影子：全部併成一件只拿來投影子的形狀。
+// 原本的零件留著（看不見），按 F 互動、擋視線的判斷照舊用它們；場館一改（disposeGroup）就拆開，下一格重新併。
+// 擺設和隔間不會整件切換顯示，就跨件合併（每 12 公尺一區，同材質併成一件；沒拍到的區不畫）。
+// 會動的不併：門、風扇、冰箱門、攝影機（看它的畫面時會把自己藏起來）、球場（網子會晃、會收起來）、隔間屋頂（會切換顯示）；拖球車的時候整個先拆開，放下再併。
+const BATCH = { on: false, added: [], hidden: [], cast: [], frozen: [], proxy: [] };
+scene.matrixAutoUpdate = buildingGroup.matrixAutoUpdate = zonesGroup.matrixAutoUpdate = itemsGroup.matrixAutoUpdate = false;   // 這幾組本身永遠在原點；自動更新會逼底下幾千個零件每格全部重算位置
+function batchMoving() {   // 會動（或會單獨切換顯示）的東西：它和底下的都不併
+  const s = new Set([...spinners, ...zoneRoofs]);
+  for (const d of zoneDoors) s.add(d.pivot);
+  for (const d of mainDoors) for (const q of d.panes) s.add(q.m);
+  for (const it of state.items) if (it.type === 'camera' || CAT[it.type]?.court) { const g = itemObjs.get(it.id); if (g) s.add(g); }
+  for (const top of [zonesGroup, itemsGroup]) top.traverse((o) => { if (o.userData.fridgeOf || o.userData.camCone) s.add(o); });
+  return s;
+}
+// 走過一組裡看得到、不會動的零件
+function batchWalk(o, moving, fn) { if (!o.visible || moving.has(o)) return; fn(o); for (const c of [...o.children]) batchWalk(c, moving, fn); }
+function batchBake(geo, m, keys, tri = true) {   // 把位置算進形狀裡；面保留共用頂點（併起來快、資料小），鏡像的要把三角形翻回來
+  const g = new THREE.BufferGeometry();
+  for (const k of keys) g.setAttribute(k, geo.attributes[k].clone());
+  g.applyMatrix4(m);
+  if (!tri) return geo.index ? (g.setIndex(geo.index.clone()), g.toNonIndexed()) : g;
+  const n = geo.index ? geo.index.count : geo.attributes.position.count, ix = new Uint32Array(n), flip = m.determinant() < 0;
+  for (let i = 0; i < n; i++) ix[i] = geo.index ? geo.index.getX(i) : i;
+  if (flip) for (let i = 0; i + 2 < n; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
+  g.setIndex(new THREE.BufferAttribute(ix, 1));
+  return g;
+}
+const batchPlain = (o) => o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !Array.isArray(o.material) && !o.geometry.morphAttributes.position && o.geometry.attributes.position && !o.geometry.attributes.position.isInterleavedBufferAttribute && o.geometry.drawRange.count === Infinity;
+// 把收集好的描邊線、實心零件併起來，掛到 parent 底下（inv＝parent 的反矩陣）
+function batchMerge(parent, lines, solids, inv) {
+  const rel = new THREE.Matrix4();
+  const add = (mesh) => { mesh.raycast = () => {}; mesh.userData.batch = true; mesh.matrixAutoUpdate = false; parent.add(mesh); mesh.updateMatrixWorld(true); BATCH.added.push(mesh); };
+  for (const list of lines.values()) {
+    if (list.length < 2) continue;
+    const g = mergeGeometries(list.map((o) => batchBake(o.geometry, rel.multiplyMatrices(inv, o.matrixWorld), ['position'], false)), false); if (!g) continue;
+    const ls = new THREE.LineSegments(g, list[0].material); ls.userData.ink = true; add(ls);
+    for (const o of list) { o.visible = false; o.matrixWorldAutoUpdate = false; BATCH.hidden.push([o, null]); }
+  }
+  for (const list of solids.values()) {
+    if (list.length < 2) continue;
+    const keys = Object.keys(list[0].geometry.attributes), g = mergeGeometries(list.map((o) => batchBake(o.geometry, rel.multiplyMatrices(inv, o.matrixWorld), keys)), false); if (!g) continue;
+    const mesh = new THREE.Mesh(g, list[0].material); mesh.receiveShadow = list[0].receiveShadow; add(mesh);
+    for (const o of list) { o.userData.batched = true; BATCH.hidden.push([o, o.material]); o.material = BATCH_NONE; }
+  }
+}
+function batchOn() {
+  BATCH.on = true;
+  scene.updateMatrixWorld(true);
+  const moving = batchMoving(), shadows = new Map(), inv = new THREE.Matrix4();
+  const shared = new THREE.Group(); shared.matrixAutoUpdate = false; shared.userData.batch = true; scene.add(shared); BATCH.shared = shared;
+  const sharedLines = new Map(), sharedSolids = new Map(), I = new THREE.Matrix4();
+  const attrKey = (g) => Object.entries(g.attributes).map(([k, a]) => `${k}${a.itemSize}${a.array.constructor.name}${a.normalized ? 'n' : ''}`).sort().join();
+  const put = (map, key, v) => { if (!map.has(key)) map.set(key, []); map.get(key).push(v); };
+  for (const top of [buildingGroup, zonesGroup, itemsGroup]) for (const unit of top.children) {
+    if (moving.has(unit) || !unit.visible) continue;
+    const own = top === buildingGroup, lines = own ? new Map() : sharedLines, solids = own ? new Map() : sharedSolids;   // 建築一組一組併（牆、天花會整組切換顯示）；擺設和隔間全部一起併
+    const cell = own ? '' : `${Math.floor(unit.position.x / 12)},${Math.floor(unit.position.z / 12)}|`;
+    batchWalk(unit, moving, (o) => {
+      if (o.userData.ink && o.isLineSegments) { put(lines, cell + o.material.uuid, o); return; }
+      if (!batchPlain(o)) return;
+      const mt = o.material, at = o.geometry.attributes;
+      if (o.castShadow && !mt.alphaTest && !mt.alphaMap && !o.customDepthMaterial) put(shadows, mt.shadowSide ?? (mt.side === THREE.DoubleSide ? THREE.DoubleSide : mt.side === THREE.BackSide ? THREE.FrontSide : THREE.BackSide), o);
+      if ((!own || unit.isGroup) && !mt.transparent && mt.visible && !o.renderOrder && at.normal && Object.values(at).every((a) => !a.isInterleavedBufferAttribute)) put(solids, `${cell}${mt.uuid}|${o.receiveShadow}|${attrKey(o.geometry)}`, o);
+    });
+    if (own) batchMerge(unit, lines, solids, inv.copy(unit.matrixWorld).invert());
+    if (unit.isGroup && ![...moving].some((q) => { for (let p = q; p; p = p.parent) if (p === unit) return true; return false; })) { unit.matrixWorldAutoUpdate = false; BATCH.frozen.push(unit); }
+  }
+  batchMerge(shared, sharedLines, sharedSolids, I);
+  for (const [side, list] of shadows) {   // 影子用的形狀：畫面上看不見（不寫顏色、不寫深度），只投影子
+    const g = mergeGeometries(list.map((o) => batchBake(o.geometry, o.matrixWorld, ['position'])), false); if (!g) continue;
+    const mt = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, side: THREE.FrontSide }); mt.shadowSide = side;   // transparent＋不寫深度：角落陰影（GTAO）也會跳過它
+    const mesh = new THREE.Mesh(g, mt); mesh.castShadow = true; mesh.matrixAutoUpdate = false; mesh.raycast = () => {}; mesh.userData.noPick = true;
+    g.computeBoundingSphere(); const all = g.index.count; g.setDrawRange(0, 0);   // 平常畫 0 個三角形，只有畫影子的那一刻打開
+    mesh.onBeforeShadow = () => g.setDrawRange(0, all); mesh.onAfterShadow = () => g.setDrawRange(0, 0); scene.add(mesh); BATCH.proxy.push(mesh);
+    for (const o of list) { o.castShadow = false; BATCH.cast.push(o); }
+  }
+}
+// 併掉的零件換成這個材質：three.js 看到 material.visible＝false 就不畫，但零件本身還是「看得到」的，底下的東西和按 F 的判斷都不受影響
+const BATCH_NONE = new THREE.MeshBasicMaterial({ visible: false });
+function batchOff() {
+  if (!BATCH.on) return;
+  BATCH.on = false;
+  for (const m of BATCH.added) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); }
+  if (BATCH.shared) { scene.remove(BATCH.shared); BATCH.shared = null; }
+  for (const m of BATCH.proxy) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
+  for (const [o, mt] of BATCH.hidden) { if (mt) { o.material = mt; delete o.userData.batched; } else { o.visible = true; o.matrixWorldAutoUpdate = true; } }
+  for (const o of BATCH.cast) o.castShadow = true;
+  for (const u of BATCH.frozen) u.matrixWorldAutoUpdate = true;
+  BATCH.added = []; BATCH.hidden = []; BATCH.cast = []; BATCH.frozen = []; BATCH.proxy = [];
+}
+// 每格：走在館內就併起來；俯視配置、球拍對戰（會把擋鏡頭的牆藏起來）照原本的畫
+const BATCH_OFF = new URLSearchParams(location.search).has('nobatch');   // 比對用：網址加 &nobatch＝照原本一件一件畫
+function batchSync() { const want = walk.on && !window.__rkOn && !BATCH_OFF && !draggedCart; if (want && !BATCH.on) batchOn(); else if (!want && BATCH.on) batchOff(); }
 // ---------------------------------------------------------------- panel UI
 function setPressed(el, v) { el.setAttribute('aria-pressed', v ? 'true' : 'false'); }
 let toastTimer = 0;
@@ -6090,7 +6194,7 @@ function targetFromHits(hits, maxD) {
     const zf = h.object.userData.zoneFix;
     if (zf) { if (h.distance > maxD) return null; const z = state.zones.find((q) => q.id === zf.zid), f = z && zoneFixtures(z)[zf.i]; if (f) { const it = { id: `zf:${zf.zid}:${zf.i}`, ...f }; return { kind: 'item', it, point: h.point, label: actionFor(f.type, it) }; } }
     // 實心的牆擋住後面的東西；玻璃、霧面玻璃看得穿
-    const m = h.object.material; if (!(m && m.transparent)) break;
+    const m = h.object.material; if (!(m && m.transparent)) break;   // 併掉的零件（BATCH_NONE）只有不透明的，照樣算實心
   }
   return null;
 }
@@ -6108,7 +6212,8 @@ function tpFocus() {
 }
 function updateFocus() {
   centerRay.setFromCamera(new THREE.Vector2(0, 0), camera);
-  walk.focus = walk.spike ? null : tpActive() ? tpFocus() : pickTargets(centerRay, 3.4);
+  // 上場比賽時不找旁邊能按 F 的東西：第三人稱一次要往 12 個方向掃整座球館（約 4 毫秒、每 0.09 秒一次），打球時會一頓一頓（2026-11-30）；撿球在下面另外判斷
+  walk.focus = walk.spike || (VM.on && VM.phase !== 'over' && vmTeamOf(vmMe()) >= 0) ? null : tpActive() ? tpFocus() : pickTargets(centerRay, 3.4);
   // 球很小，準星不一定對得準：走到球旁邊 1.5 m 內、大概面向它，也算看著它
   if (!walk.spike && !walk.hold && (!walk.focus || walk.focus.kind !== 'item')) {
     const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw); let best = null;
@@ -6509,7 +6614,8 @@ function ballSpinRate(b) {
   return w >= 28 ? clamp(b.v.length() * 0.9, 10, 26) : Math.min(w, 26);
 }
 const BALL_GEO = new THREE.SphereGeometry(BALL_R * BALL_VIS, 56, 36);   // 所有球共用一份（輪廓夠圓）
-function newBallMesh(decor) { const m = new THREE.Mesh(BALL_GEO, ballMat); m.castShadow = true; m.rotation.set(fxRandom() * 6, fxRandom() * 6, fxRandom() * 6); if (!decor) { m.onBeforeRender = ballLiftBefore; m.onAfterRender = ballLiftAfter; } return m; }   /* decor＝球車、球架上的擺設球：維持原尺寸、不抬 */
+const BALL_GEO_DECOR = new THREE.SphereGeometry(BALL_R * BALL_VIS, 24, 16);   // 球車、球架上的裝飾球（正式球館有將近 200 顆，用比賽球那麼細的模型光是球就超過 150 萬個三角形）
+function newBallMesh(decor) { const m = new THREE.Mesh(decor ? BALL_GEO_DECOR : BALL_GEO, ballMat); m.castShadow = true; m.rotation.set(fxRandom() * 6, fxRandom() * 6, fxRandom() * 6); if (!decor) { m.onBeforeRender = ballLiftBefore; m.onAfterRender = ballLiftAfter; } return m; }   /* decor＝球車、球架上的擺設球：維持原尺寸、不抬 */
 // 雙手（跟著鏡頭）：前臂＋手掌＋五根手指，每幀用「手肘、手腕、手指方向、掌心方向」擺出姿勢
 if (!camera.parent) scene.add(camera);
 const hands = new THREE.Group(); hands.visible = false; camera.add(hands);
@@ -9467,6 +9573,35 @@ function rpLive(show) {
   for (const o of objs) if (o) o.visible = show && (o !== RK.landM && o !== RK.stanceM);
   if (TP.av && !show) { TP.av.g.visible = false; TP.ball.visible = false; }
 }
+// 比賽重播用的角色留著下一球再用（2026-11-30：以前每播一次就全部重做再刪掉，開始播那一格會卡約 0.18 秒）
+//   放在場上但看不見（位置也不更新）；換比賽、比賽結束、外觀或隊伍變了才丟掉。最多 12 個
+const RP_POOL = { g: null, map: new Map() };
+const rpSig = (p) => `${p[6]}|${p[8] || ''}|${Number.isInteger(p[10]) ? p[10] : -1}`;
+const rpPid = (id) => String(id).replace(/^[0-9]+:/, '');   // 重播裡電腦代號前面加了場次（1:ai00），存的時候拿掉
+function rpActor(p) {
+  const id = rpPid(p[0]), sig = rpSig(p), have = RP_POOL.map.get(id);
+  if (have) { RP_POOL.map.delete(id); if (have.sig === sig) { if (have.av.real) REAL_AVS.add(have.av); have.av.poseC = null; have.av._rt = null; have.av._rgone = null; return have.av; } RP_POOL.g.remove(have.av.g); rpDispose(have.av.g); }
+  const av = makeAvatar(p[6] || '#F2B705', p[8], Number.isInteger(p[10]) ? p[10] : -1); av.rpSig = sig; return av;
+}
+function rpPoolPut(id, av) {
+  if (!RP_POOL.g) { RP_POOL.g = new THREE.Group(); RP_POOL.g.visible = false; RP_POOL.g.matrixAutoUpdate = false; RP_POOL.g.matrixWorldAutoUpdate = false; scene.add(RP_POOL.g); }
+  if (!VM.on || RP_POOL.map.size >= 12 || RP_POOL.map.has(id)) return false;
+  RP_POOL.g.add(av.g); RP_POOL.map.set(id, { av, sig: av.rpSig }); return true;
+}
+function rpPoolDrop(av) { if (av.g.parent) av.g.parent.remove(av.g); REAL_AVS.delete(av); rpDispose(av.g); }
+function rpPoolClear() { for (const { av } of RP_POOL.map.values()) rpPoolDrop(av); RP_POOL.map.clear(); if (RP_POOL.warm) { rpPoolDrop(RP_POOL.warm.av); RP_POOL.warm = null; } }
+// 第一次重播也不要卡：開賽後、每球打完的空檔，一次先做一個角色；放在地板下 50 公尺畫個幾格（模型、貼圖才會真的送進顯示卡），再收起來
+function rpPoolWarm(now) {
+  const w = RP_POOL.warm;
+  if (w) { if (w.ready && now - w.ready > 150 && !RP.on) { RP_POOL.warm = null; w.av.g.position.y = 0; if (!rpPoolPut(w.id, w.av)) rpPoolDrop(w.av); } return; }
+  if (VM.phase === 'rally' || RP.on || HL.tr || now - (RP_POOL.at || 0) < 400 || !HL.buf.length || RP_POOL.map.size >= 12) return;
+  RP_POOL.at = now;
+  const p = HL.buf[HL.buf.length - 1].p.find((r) => (r[0] === 'me' ? vmTeamOf(vmMe()) : vmTeamOf(r[0])) >= 0 && RP_POOL.map.get(r[0])?.sig !== rpSig(r));
+  if (!p) return;
+  const av = rpActor(p), W = RP_POOL.warm = { id: p[0], av, ready: 0 };
+  av.g.position.set(0, -50, 0); scene.add(av.g);
+  Promise.resolve(av.real && av.real.ready).then(() => { W.ready = performance.now(); });
+}
 // 重播用的人物、名牌、球用完要從顯示卡記憶體放掉（2026-11-18：以前每重播一球就多約 50 個模型、9 張貼圖，比賽打久了越來越卡）
 //   跟現場共用的（同一個模型、材質、貼圖、骨架）不放，避免現場的人物要重新上傳；骨架＝有骨頭的人物每個一張骨頭位置貼圖
 function rpDispose(root) {
@@ -9481,6 +9616,7 @@ function closeReplay() {
   if (!RP.on) return;
   if (RP.recorder && RP.recorder.state !== 'inactive') RP.recorder.stop();
   for (const tr of RP.trails.values()) { for (const mm of [tr.glow, tr.core]) if (mm) { mm.geometry.dispose(); mm.material.dispose(); } if (tr.halo) { tr.halo.parent && tr.halo.parent.remove(tr.halo); tr.halo.material.dispose(); } }
+  if (RP.hl && !RP.hl.rec) for (const [id, av] of RP.actors) if (av.rpSig) rpPoolPut(rpPid(id), av);
   RP.on = false; scene.remove(RP.g); rpDispose(RP.g); RP.g = null; if (RP.hud) { camera.remove(RP.hud); rpDispose(RP.hud); RP.hud = null; }
   ballsGroup.visible = true; for (const p2 of NET.peers.values()) p2.av.g.visible = true; hands.visible = !!walk.hold;
   rpLive(true);
@@ -9495,6 +9631,8 @@ const RP_SND = { spike: 'spike', serve: 'spike', hit: 'spike', block: 'block', t
 function rpSounds(A) {
   const t0 = RP.sndT, t1 = RP.t; RP.sndT = t1;
   if (t0 == null || t1 <= t0 || t1 - t0 > 0.5) return;
+  // 得分精華：照比賽當時真的發出的聲音放（HL.snd）。以前從球的軌跡猜哪裡有人碰球，球被連線校正、卡一下就會多一個彎，多猜出好幾下（2026-11-30 使用者：精華影片擊球聲會重複好幾次）
+  if (RP.hl && RP.hl.snd) { const s = hlSeg(); for (const e of RP.hl.snd) if (e.t > t0 && e.t <= t1 && (!s || e.t >= s.t0)) sfx(e.k, e.q, e.p ? new THREE.Vector3(...e.p) : null); return; }
   const seg = RP.hl ? hlSeg() : null, segHit = seg && seg.hit != null ? seg.hit : null, posAt = (x, y, z) => new THREE.Vector3(x, y, z);
   let segDone = false;
   for (const h of A.hits) if (h.t > t0 && h.t <= t1) {
@@ -9520,8 +9658,8 @@ function rpTan(T, i, out) {   // 第 i 點的速度（公尺／秒）
 function rpCurve(T, i, u, out) {   // T[i] → T[i+1] 這段的 u（0～1）位置
   const a = T[i], b = T[i + 1], h = b.t - a.t;
   if (!(h > 0)) return out.set(a.x, a.y, a.z);
-  const lin = _rpA.set((b.x - a.x) / h, (b.y - a.y) / h, (b.z - a.z) / h);
-  const m1 = rpTan(T, i, _rpM1) || _rpM1.copy(lin); const lx = lin.x, ly = lin.y, lz = lin.z;
+  const lx = (b.x - a.x) / h, ly = (b.y - a.y) / h, lz = (b.z - a.z) / h;   // 這一段的平均速度。不能放在 _rpA：rpTan 會蓋掉它，急轉彎旁邊那兩段就會歪出去（2026-11-30 修正）
+  const m1 = rpTan(T, i, _rpM1) || _rpM1.set(lx, ly, lz);
   const m2 = rpTan(T, i + 1, _rpM2) || _rpM2.set(lx, ly, lz);
   const u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
   return out.set(h00 * a.x + h10 * h * m1.x + h01 * b.x + h11 * h * m2.x, Math.max(BALL_R, h00 * a.y + h10 * h * m1.y + h01 * b.y + h11 * h * m2.y), h00 * a.z + h10 * h * m1.z + h01 * b.z + h11 * h * m2.z);
@@ -9540,7 +9678,7 @@ function updateReplay(dt) {
   const seen = new Set();
   for (const p0 of f0.p) {
     const [id, x, z, y, yaw, poseC, col, , ch, bs] = p0, q = f1.p.find((r2) => r2[0] === id) || p0;
-    let av = RP.actors.get(id); if (!av) { av = makeAvatar(col || '#F2B705', ch, Number.isInteger(p0[10]) ? p0[10] : -1); RP.g.add(av.g); RP.actors.set(id, av); }
+    let av = RP.actors.get(id); if (!av) { av = RP.hl && !RP.hl.rec ? rpActor(p0) : makeAvatar(col || '#F2B705', ch, Number.isInteger(p0[10]) ? p0[10] : -1); RP.g.add(av.g); RP.actors.set(id, av); }
     seen.add(id); av.g.visible = true;
     const X = x + (q[1] - x) * k, Z = z + (q[2] - z) * k; let dy = q[4] - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     const sp = Math.hypot(q[1] - x, q[2] - z) * 30;
@@ -9662,15 +9800,24 @@ function rpDownload() {
 }
 // ---- 得分精華（WEB-025）：比賽中每台電腦自己記最近 10 秒（不多傳任何訊息）；有人打出得分（不含對手失誤送分）
 //      就用 Play One 球斜拉轉場、從第三人稱重播那一球；自己得的分另外收起來，比賽結束可以下載成一支影片（在自己電腦上產生，伺服器不存）
-const HL = { buf: [], ids: new Map(), nid: 0, last: 0, mine: [], wasOn: false, pendT: 0, btn: null, tag: null, tr: null, css: false, after: null, pt: null };
+const HL = { snd: [], buf: [], ids: new Map(), nid: 0, last: 0, mine: [], wasOn: false, pendT: 0, btn: null, tag: null, tr: null, css: false, after: null, pt: null };
 const HL_KIND = { spike: '扣球', tip: '吊球', hit: '攻擊', serve: '發球', block: '攔網' };
 // 擊球前、落地後各錄幾秒、片段最長幾秒、轉場幾秒（改了要一起看 12-match-2v2.js 的 HL_GAP：重播播完回到現場後約 2～3 秒吹哨）
 const HL_PRE = 2.5, HL_POST = 1.2, HL_MAX = 5.2, HL_TR = 1.2;
 function hlId(o) { if (!HL.ids.has(o.uuid)) HL.ids.set(o.uuid, ++HL.nid); return HL.ids.get(o.uuid); }
 // 新比賽：還沒下載的精華留著（結算面板還沒按下載、下一場就開始了，以前會整個不見——2026-11-18 使用者回報），打完這場跟這場的一起下載；
 //   已經下載過的才丟掉。最多留 30 球。人物編號（ids）不歸零：留著的片段和新比賽的人不會撞號
+// 比賽中每一個跟球有關的聲音都記下來（sfx 一呼叫就記，開靜音也記）；同一種聲音 0.15 秒內只記一次
+const HL_SND = new Set(['spike', 'serve', 'hit', 'tip', 'set', 'bump', 'overhead', 'block', 'floor', 'net', 'tape', 'antenna', 'wall']), HL_TOUCH = new Set(['spike', 'serve', 'hit', 'tip', 'set', 'bump', 'overhead', 'block']);
+function hlSound(k, q, pos) {
+  if (!VM.on || RP.on || !HL_SND.has(k)) return;
+  const t = performance.now() / 1000, L = HL.snd;
+  for (let i = L.length - 1; i >= 0 && L[i].t > t - 0.15; i--) if (L[i].k === k) return;
+  L.push({ t, k, q, p: pos ? [+pos.x.toFixed(2), +pos.y.toFixed(2), +pos.z.toFixed(2)] : null });
+  while (L.length && L[0].t < t - 12) L.shift();
+}
 function hlReset() {
-  HL.buf = []; clearTimeout(HL.pendT); hlButton(false); HL.matchNo = (HL.matchNo || 0) + 1;
+  HL.snd = []; rpPoolClear(); HL.buf = []; clearTimeout(HL.pendT); hlButton(false); HL.matchNo = (HL.matchNo || 0) + 1;
   const keep = HL.mine.filter((c) => !c.saved).slice(-30);
   if (keep.length && performance.now() - (HL.keepT ?? -1e9) > 5000) HL.keepT = performance.now(), setTimeout(() => toast(`上一場還沒下載的 ${keep.length} 球得分精華先幫你留著，打完這場可以一起下載`, 4200), 3800);   // 晚一點說：不然被「比賽開始」的提示蓋掉
   HL.mine = keep; if (!keep.length) { HL.ids.clear(); HL.nid = 0; }
@@ -9678,7 +9825,9 @@ function hlReset() {
 function hlTick(now) {
   if (VM.on && !HL.wasOn) { HL.wasOn = true; hlReset(); }
   else if (!VM.on && HL.wasOn) { HL.wasOn = false; HL.buf = []; if (HL.mine.length) { hlButton(true); toast(`比賽結束：你有 ${HL.mine.length} 球得分精華，結算畫面上有下載按鈕（關掉後在右下角）`, 4500); } }
-  if (!VM.on || RP.on || now - HL.last < 33) return;
+  if (!VM.on) { if (RP_POOL.map.size) rpPoolClear(); return; }
+  rpPoolWarm(now);
+  if (RP.on || now - HL.last < 33) return;
   HL.last = now; HL.buf.push(recFrame(now / 1000, hlId));
   while (HL.buf.length && HL.buf[0].t < now / 1000 - 10) HL.buf.shift();
 }
@@ -9694,13 +9843,14 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   if (!HL.buf.length || RP.on || HL.tr || !VM.on) return false;
   const end = HL.buf[HL.buf.length - 1].t, fr = HL.buf.filter((f) => f.t >= end - 9.5);
   if (fr.length < 30) return false;
-  const t0 = fr[0].t, frames = fr.map((f) => ({ t: f.t - t0, b: f.b, p: f.p })), d = frames[frames.length - 1].t, land = d - HL_POST;
-  const hit = recAnalyze(frames, []).hits.filter((h) => h.t < land - 0.05).pop();   // 最後一下擊球（扣、吊、發、攔）
+  const t0 = fr[0].t, snd = HL.snd.filter((e) => e.t >= t0 && e.t <= end), frames = fr.map((f) => ({ t: f.t - t0, b: f.b, p: f.p })), d = frames[frames.length - 1].t, land = d - HL_POST;
+  const touch = snd.filter((e) => HL_TOUCH.has(e.k) && e.t - t0 < land - 0.05), real = touch.filter((e) => e.k === kind).pop() || touch.pop();   // 得分那一下：用真的有出聲的擊球
+  const hit = real ? { t: real.t - t0 } : recAnalyze(frames, []).hits.filter((h) => h.t < land - 0.05).pop();   // 沒記到才從球路猜
   const start = Math.max(0, (hit ? hit.t : land - 0.8) - HL_PRE, d - HL_MAX);
   const clip = frames.filter((f) => f.t >= start).map((f) => ({ t: f.t - start, b: f.b, p: f.p }));
   hlAddToss(clip);
   const me = !!by && by === vmMe(), name = by ? (me ? '你' : vmName(by)) : '';
-  const c = { frames: clip, by: me ? 'me' : by, hit: hit ? hit.t - start : null, title: by ? `${name} ${HL_KIND[kind] || ''}得分` : '得分', kind, court: VM.c ? { x: VM.c.x, z: VM.c.z, rot: VM.c.rot || 0 } : null, m: HL.matchNo || 0 };   // m＝第幾場（不同場的電腦會用一樣的代號）
+  const c = { snd: snd.filter((e) => e.t - t0 >= start).map((e) => ({ ...e, t: e.t - t0 - start })), frames: clip, by: me ? 'me' : by, hit: hit ? hit.t - start : null, title: by ? `${name} ${HL_KIND[kind] || ''}得分` : '得分', kind, court: VM.c ? { x: VM.c.x, z: VM.c.z, rot: VM.c.rot || 0 } : null, m: HL.matchNo || 0 };   // m＝第幾場（不同場的電腦會用一樣的代號）
   if (me) HL.mine.push(c);
   hlWipe(() => { if (!hlOpen([c], false)) hlFree(); });
   return true;
@@ -9732,17 +9882,18 @@ function hlOpen(clips, rec) {
 // 重播出錯：直接收掉回到現場，不能讓比賽卡在重播畫面
 function hlAbort() { try { if (RP.on) closeReplay(); } catch (e) { /* 收不乾淨也要放開 */ } if (RP.hl) walk.paused = RP.hl.paused; RP.on = false; RP.hl = null; RP.F = null; if (HL.tag) HL.tag.hidden = true; if (HL.tr) { HL.tr.el.remove(); HL.tr = null; } hlFree(); }
 function hlOpen0(clips, rec) {
-  const F = [], segs = []; let t = 0;
+  const F = [], segs = [], snd = []; let t = 0;
   for (const c of clips) {
     const rid = (id) => (!c.m || id === 'me' ? id : `${c.m}:${id}`);   // 留到下一場的片段：電腦代號加上場次，重播才不會拿這場同代號電腦的樣子
     for (const f of c.frames) F.push({ t: t + f.t, b: f.b, p: c.m ? f.p.map((r) => [rid(r[0]), ...r.slice(1)]) : f.p });
     const d = c.frames[c.frames.length - 1].t;
+    for (const e of c.snd || []) snd.push({ ...e, t: t + e.t });
     segs.push({ t0: t, t1: t + d, by: c.by && rid(c.by), hit: c.hit != null ? t + c.hit : null, title: c.title, kind: c.kind, court: c.court });
     t += d + 1 / 30;
   }
   const A = recAnalyze(F, []);
   RP.on = true; RP.A = A; RP.F = F; RP.t = 0; RP.sndT = null; RP.playing = true; RP.speed = 1; RP.view = 'hl'; RP.followJump = true; RP.hlPh = '';
-  RP.hl = { segs, rec, paused: walk.paused, ph0: VM.phase, at: performance.now(), cancel: false, seg: null };
+  RP.hl = { segs, snd, rec, paused: walk.paused, ph0: VM.phase, at: performance.now(), cancel: false, seg: null };
   RP.g = new THREE.Group(); scene.add(RP.g); RP.actors.clear(); RP.ballsM.clear(); RP.trails.clear(); RP.marks = [];
   ballsGroup.visible = false; hands.visible = false; for (const p2 of NET.peers.values()) { p2.av.g.visible = false; if (p2.ball) p2.ball.visible = false; }
   rpLive(false); walk.paused = true;
@@ -11145,6 +11296,7 @@ function netBallSound(ball, kind, quality, position) {
   sfx(kind, quality, position);
 }
 function sfx(kind, q = 1, pos) {
+  hlSound(kind, q, pos);   /* 得分精華要照當時的聲音放 */
   if (!SFX.on) return;
   try {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -14304,6 +14456,7 @@ function drawFrame(force) {
   if (walk.on) vmWireTick();
   const tp = walk.on && tpBegin(dt);
   if (walk.on) { fpHitStep(dt); vbChgPlace(); xhairPlace(); if (hands.visible) { fpArmLook(); fpRealArms(); } }   /* 第一人稱的手照自己的角色（只在畫面端做，伺服器不需要） */
+  batchSync();   /* 場館零件合併（03-z） */
   hideOccluders(window.__rkOn && RK.P[RK.my] && RK.P[RK.my].av ? RK.P[RK.my].av.g.position : tp && TP.av ? TP.av.g.position : null);
   vmWireRender(true);
   lensUpdate();
@@ -14366,7 +14519,7 @@ function start(hot) {
 
 // 除錯用：網址加 ?debug 才會開放（截圖檢查鏡頭）
 if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, openPC: () => openPC(), get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, get room() { return ROOM; }, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
-if (window.__gym) Object.assign(window.__gym, { avDrive, avPoseOf, AVP, newBallMesh, get RP() { return RP; } });   /* 偵錯：量手和球的距離 */
+if (window.__gym) Object.assign(window.__gym, { batchOn, batchOff, BATCH, rpPool: RP_POOL, avDrive, avPoseOf, AVP, newBallMesh, get RP() { return RP; } });   /* 偵錯：量手和球的距離 */
 // ---------------------------------------------------------------- existing Hsinchu venues (assets/data/venues.json): a reference model you can walk through
 // 自由規劃：大家共用一份放在網路上；網路上比較新就換上，這台比較新就傳上去
 async function syncFreePlan() {

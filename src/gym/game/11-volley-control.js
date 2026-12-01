@@ -323,6 +323,7 @@ function netBallSound(ball, kind, quality, position) {
   sfx(kind, quality, position);
 }
 function sfx(kind, q = 1, pos) {
+  hlSound(kind, q, pos);   /* 得分精華要照當時的聲音放 */
   if (!SFX.on) return;
   try {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
