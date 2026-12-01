@@ -74,7 +74,7 @@ function targetFromHits(hits, maxD) {
     const zf = h.object.userData.zoneFix;
     if (zf) { if (h.distance > maxD) return null; const z = state.zones.find((q) => q.id === zf.zid), f = z && zoneFixtures(z)[zf.i]; if (f) { const it = { id: `zf:${zf.zid}:${zf.i}`, ...f }; return { kind: 'item', it, point: h.point, label: actionFor(f.type, it) }; } }
     // 實心的牆擋住後面的東西；玻璃、霧面玻璃看得穿
-    const m = h.object.material; if (!(m && m.transparent)) break;
+    const m = h.object.material; if (!(m && m.transparent)) break;   // 併掉的零件（BATCH_NONE）只有不透明的，照樣算實心
   }
   return null;
 }
@@ -92,7 +92,8 @@ function tpFocus() {
 }
 function updateFocus() {
   centerRay.setFromCamera(new THREE.Vector2(0, 0), camera);
-  walk.focus = walk.spike ? null : tpActive() ? tpFocus() : pickTargets(centerRay, 3.4);
+  // 上場比賽時不找旁邊能按 F 的東西：第三人稱一次要往 12 個方向掃整座球館（約 4 毫秒、每 0.09 秒一次），打球時會一頓一頓（2026-11-30）；撿球在下面另外判斷
+  walk.focus = walk.spike || (VM.on && VM.phase !== 'over' && vmTeamOf(vmMe()) >= 0) ? null : tpActive() ? tpFocus() : pickTargets(centerRay, 3.4);
   // 球很小，準星不一定對得準：走到球旁邊 1.5 m 內、大概面向它，也算看著它
   if (!walk.spike && !walk.hold && (!walk.focus || walk.focus.kind !== 'item')) {
     const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw); let best = null;
@@ -493,7 +494,8 @@ function ballSpinRate(b) {
   return w >= 28 ? clamp(b.v.length() * 0.9, 10, 26) : Math.min(w, 26);
 }
 const BALL_GEO = new THREE.SphereGeometry(BALL_R * BALL_VIS, 56, 36);   // 所有球共用一份（輪廓夠圓）
-function newBallMesh(decor) { const m = new THREE.Mesh(BALL_GEO, ballMat); m.castShadow = true; m.rotation.set(fxRandom() * 6, fxRandom() * 6, fxRandom() * 6); if (!decor) { m.onBeforeRender = ballLiftBefore; m.onAfterRender = ballLiftAfter; } return m; }   /* decor＝球車、球架上的擺設球：維持原尺寸、不抬 */
+const BALL_GEO_DECOR = new THREE.SphereGeometry(BALL_R * BALL_VIS, 24, 16);   // 球車、球架上的裝飾球（正式球館有將近 200 顆，用比賽球那麼細的模型光是球就超過 150 萬個三角形）
+function newBallMesh(decor) { const m = new THREE.Mesh(decor ? BALL_GEO_DECOR : BALL_GEO, ballMat); m.castShadow = true; m.rotation.set(fxRandom() * 6, fxRandom() * 6, fxRandom() * 6); if (!decor) { m.onBeforeRender = ballLiftBefore; m.onAfterRender = ballLiftAfter; } return m; }   /* decor＝球車、球架上的擺設球：維持原尺寸、不抬 */
 // 雙手（跟著鏡頭）：前臂＋手掌＋五根手指，每幀用「手肘、手腕、手指方向、掌心方向」擺出姿勢
 if (!camera.parent) scene.add(camera);
 const hands = new THREE.Group(); hands.visible = false; camera.add(hands);

@@ -825,6 +825,7 @@ function buildFurniture(g, it, w, d, def) {
 
 // ---------------------------------------------------------------- building shell (rectangle or traced outline share one builder)
 function disposeGroup(g) {
+  batchOff();   /* 場館要改了：先把併起來的零件拆開 */
   g.traverse((o) => { if (o.geometry && !o.userData.ink) o.geometry.dispose(); if (o.element && o.element.parentNode) o.element.parentNode.removeChild(o.element); });
   while (g.children.length) g.remove(g.children[0]);
 }

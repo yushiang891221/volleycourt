@@ -324,7 +324,8 @@ export function createGameCore(S = {}) {
     return w >= 28 ? clamp(b.v.length() * 0.9, 10, 26) : Math.min(w, 26);
   }
   const BALL_GEO = new THREE.SphereGeometry(BALL_R * BALL_VIS, 56, 36);
-  function newBallMesh(decor) { const m = new THREE.Mesh(BALL_GEO, ballMat); m.castShadow = true; m.rotation.set(fxRandom() * 6, fxRandom() * 6, fxRandom() * 6); if (!decor) { m.onBeforeRender = ballLiftBefore; m.onAfterRender = ballLiftAfter; } return m; }
+  const BALL_GEO_DECOR = new THREE.SphereGeometry(BALL_R * BALL_VIS, 24, 16);
+  function newBallMesh(decor) { const m = new THREE.Mesh(decor ? BALL_GEO_DECOR : BALL_GEO, ballMat); m.castShadow = true; m.rotation.set(fxRandom() * 6, fxRandom() * 6, fxRandom() * 6); if (!decor) { m.onBeforeRender = ballLiftBefore; m.onAfterRender = ballLiftAfter; } return m; }
   const hands = new THREE.Group();
   const skinM = new THREE.MeshStandardMaterial({ color: '#D9A57E', roughness: 0.6 }), sleeveM = new THREE.MeshStandardMaterial({ color: '#F2B705', roughness: 0.7 });
   const trimM = new THREE.MeshStandardMaterial({ color: '#1C1C21', roughness: 0.7 }), wristM = new THREE.MeshStandardMaterial({ color: '#F4F4F0', roughness: 0.85 });
