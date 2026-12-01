@@ -1160,13 +1160,13 @@ function vbAntenna(b, c, from, lx, yc, lz) {
   const r = (c.rot * Math.PI) / 180, nx = Math.cos(r), nz = -Math.sin(r), vn = b.v.x * nx + b.v.z * nz, p = b.m.position;
   b.v.x -= 1.5 * vn * nx; b.v.z -= 1.5 * vn * nz; b.v.multiplyScalar(0.55); const back = Math.sign(from) * (BALL_R + 0.03) - lx; p.x += nx * back; p.z += nz * back;
   netBallSound(b, 'antenna', Math.min(1, b.v.length() / 8 + 0.4), p);
-  if (VM.on && VM.host && VM.phase === 'rally' && b === VM.ball && c.id === VM.c.id) { const team = VM.ext ? VM.ext.team : vmSide(0) === Math.sign(from) ? 0 : 1; vmPoint(1 - team, '球打到標誌桿'); }
+  if (VM.on && VM.host && VM.phase === 'rally' && b === VM.ball && c.id === VM.c.id) { const team = VM.ext ? VM.ext.team : vmSide(0) === Math.sign(from) ? 0 : 1; vmPoint(1 - team, '球打到標誌桿', 'cross'); }
 }
 function vmCrossCheck(b, c, from, yc, lz, top, bot) {
   if (!VM.on || !VM.host || VM.phase !== 'rally' || b !== VM.ball || c.id !== VM.c.id) return;
   const team = vmSide(0) === Math.sign(from) ? 0 : 1, outside = Math.abs(lz) > 4.5 + BALL_R && (yc > 0.3 || !!VM.ext);
   const r = judgeCross(VM, { from: team, under: yc <= bot - BALL_R && Math.abs(lz) < 5.3, out: outside ? Math.sign(lz) : 0, canSave: VM.team[team].length > 1 });
-  if (r.fault) { vmPoint(1 - r.loser, CROSS_TEXT[r.fault]); return; }
+  if (r.fault) { vmPoint(1 - r.loser, CROSS_TEXT[r.fault], 'cross'); return; }
   if (r.ext) vmExtSay(VM.ext);
   if (r.ext || r.back) { if (VM.wire) VM.wire.dirty = true; if (NET.on) NET.forceSt = true; }
 }

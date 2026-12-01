@@ -282,11 +282,11 @@ function vmFixSetter(...a) { return aiEngine().vmFixSetter(...a); }   /* B3：AI
 // 得分精華（WEB-025）：有人打出得分時，下一球等這麼久再擺發球位置（之後 2.5 秒吹哨）。重播一般在 6.6～7.9 秒播完回到現場，
 //   所以播完後約 2～3 秒就吹哨；重播太長還沒播完時（只剩落地後的畫面），擺發球位置會直接把它收掉。伺服器裁判也用同一個數字
 const HL_GAP = 7.0;
-function vmPoint(win, why) {
+function vmPoint(win, why, how) {   // how：'land' 球落地、'cross' 球過網犯規／標誌桿；沒有＝人的犯規（戰績要分開算）
   if (VM.phase !== 'rally') return;
   const L = VM.hlLast; VM.hlLast = null;   // 得分精華：最後碰球的是得分這一隊＝他打出這一分；對手失誤送分＝null（不重播）
   const by = L && L.team === win ? L.id : null, byK = by ? L.kind : undefined;
-  vmPerfPoint(win);   // WEB-010 戰績
+  vmPerfPoint(win, how);   // WEB-010 戰績
   const r = scorePoint(VM, win);   /* B2：比分、發球權、局數、換場判定在 engine/rules.js */
   sfx('whistle', 1);
   if (r.sideOut) { if (VM.six) vm6Rotate(win); else VM.srvIdx[win]++; }   // 拿回發球權：6 對 6 要輪轉
@@ -336,9 +336,9 @@ function vmJudge() {
   const [fx, fz] = vmL(b.floorHit[0], b.floorHit[1]), B = { x: fx, z: fz }, L = judgeLanding(B.x, B.z, VM.sg, VM.touch.team, BALL_R);   /* B2 */
   vmMark(b.floorHit[0], b.floorHit[1], L.inside);
   VM.land = [+b.floorHit[0].toFixed(3), +b.floorHit[1].toFixed(3), L.inside ? 1 : 0];   // 跟著得分訊息送給大家（伺服器裁判時每個真人都是加入者，以前看不到落點）
-  if (VM.ext) vmPoint(1 - VM.ext.team, '標誌桿外側的球沒救回來');   // 不管落在對面場內還是場外
-  else if (L.inside) vmPoint(L.winner, '落地得分');
-  else vmPoint(L.winner, 'OUT 出界');
+  if (VM.ext) vmPoint(1 - VM.ext.team, '標誌桿外側的球沒救回來', 'cross');   // 不管落在對面場內還是場外
+  else if (L.inside) vmPoint(L.winner, '落地得分', 'land');
+  else vmPoint(L.winner, 'OUT 出界', 'land');
 }
 // 攔網碰到球：手的位置閃一圈白光、跳出 TOUCH（打手出界時特別標出來，裁判也是看這個判）
 function vbTouchFx(pos, word) {
