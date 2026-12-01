@@ -110,8 +110,10 @@ const HANDS = {
   spike: { curl: [0.06, 0.06, 0.04], spread: 0.08, thumb: [0.0, 0.05], tspread: 0.25 },
   block: { curl: [0.02, 0.02, 0.0], spread: 0.26, thumb: [0.0, 0.0], tspread: 0.55 },
   // 第一人稱用（離鏡頭近，要更像真的手）：舉球張開微彎成碗狀、攔網張開撐住、放鬆
-  fpset: { curl: [0.08, 0.2, 0.14], spread: 0.26, thumb: [0.0, 0.16], tspread: 0.42 },
-  fpblock: { curl: [0.03, 0.06, 0.04], spread: 0.24, thumb: [0.0, 0.05], tspread: 0.4 },
+  fpset: { curl: [-0.12, 0.16, 0.12], spread: 0.27, thumb: [0.0, 0.14], tspread: 0.42 },
+  fpblock: { curl: [-0.42, -0.02, 0.0], spread: 0.25, thumb: [0.0, 0.0], tspread: 0.3 },
+  fpspike: { curl: [-0.36, 0.0, 0.0], spread: 0.15, thumb: [0.0, 0.0], tspread: 0.3 },
+  fpopen: { curl: [-0.2, 0.1, 0.08], spread: 0.09, thumb: [0.0, 0.1], tspread: 0.15 },
   relax: { curl: [0.34, 0.42, 0.28], spread: 0.02, thumb: [0.15, 0.2], tspread: 0.1 },
 };
 const FINGER_BONES = s => [...FINGERS.flatMap(f => [1, 2, 3].map(i => `${f}_0${i}_${s}`)), ...[1, 2, 3].map(i => `thumb_0${i}_${s}`)];
@@ -737,7 +739,7 @@ function patchLit(root) {
 let loading = null;
 const BUMP_POSE = {};   // 定案墊球手型：每根骨頭的局部旋轉（男、女各一份）
 async function loadBumpPose() {
-  try { const j = await (await fetch(asset('assets/models/bump_pose.json?v=2'))).json(); for (const s of ['m', 'f']) { if (!j[s]) continue; BUMP_POSE[s] = {}; for (const [n, a] of Object.entries(j[s])) BUMP_POSE[s][n] = new THREE.Quaternion().fromArray(a); } }
+  try { const j = await (await fetch(asset('assets/models/bump_pose.json?v=3'))).json(); for (const s of ['m', 'f']) { if (!j[s]) continue; BUMP_POSE[s] = {}; for (const [n, a] of Object.entries(j[s])) BUMP_POSE[s][n] = new THREE.Quaternion().fromArray(a); } }
   catch (e) { console.warn('[real] 墊球手型載入失敗', e); }
 }
 export function preloadReal() {
