@@ -129,7 +129,7 @@ function vmStop(silent) {
 // ---- 發球：贏球的那一隊發；同一隊兩個人輪流（每次拿回發球權換人）
 function vmServer() { const t = VM.srvTeam; return VM.six ? VM.rot[t][0] : VM.team[t][VM.srvIdx[t] % 2]; }
 function vmSetupServe() {
-  VM.phase = 'serve'; VM.ball = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++;
+  VM.phase = 'serve'; VM.ball = null; VM.ext = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++;
   if (VM.wire) { VM.wire.order.reset(VM.srvSeq); VM.wire.history = []; VM.wire.event = null; VM.wire.dirty = true; }
   vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + 2500; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null;   // 正式規則：裁判吹哨後才能發，8 秒內要發出去
   const srv = vmServer(), s = vmSide(VM.srvTeam);
@@ -205,6 +205,7 @@ const FAULT_TEXT = {
   four: () => '四次擊球（一隊最多碰三次）',
   held: n => `持球（${n}舉球時球在手上停太久）`,
   setDouble: n => `連擊（${n}舉球兩手沒同時碰到）`,
+  extTouch: n => `妨礙救球（對方從標誌桿外側救球時，${n}碰到球）`,
   netReturn: n => `觸網（${n}把對方攻擊過來的球直接扣回去，只能攔網）`,
 };
 function vmOnTouch(b, id, kind) {
@@ -219,6 +220,7 @@ function vmOnTouch(b, id, kind) {
   VM.ball = b; b.spike = null; b.floorHit = null; if (kind !== 'block') b.blkDone = false;
   // 引擎要的事實：後排與否、擊球點高過網沒、起跳點、球離中線多遠（位置都在遊戲這邊算）
   const fact = { team, id, kind, setFault: b.setFault || null };
+  if (VM.ext) fact.ownSide = vmL(b.m.position.x, b.m.position.z)[0] * vmSide(team) > 0;
   if (VM.phase === 'rally') {
     const attack = kind === 'spike' || kind === 'tip' || kind === 'hit';
     fact.aboveNet = attack && b.m.position.y > NETS[state.net].h + BALL_R;   /* 跟以前一樣：只有攻擊才需要看網高、球的位置 */
@@ -334,7 +336,8 @@ function vmJudge() {
   const [fx, fz] = vmL(b.floorHit[0], b.floorHit[1]), B = { x: fx, z: fz }, L = judgeLanding(B.x, B.z, VM.sg, VM.touch.team, BALL_R);   /* B2 */
   vmMark(b.floorHit[0], b.floorHit[1], L.inside);
   VM.land = [+b.floorHit[0].toFixed(3), +b.floorHit[1].toFixed(3), L.inside ? 1 : 0];   // 跟著得分訊息送給大家（伺服器裁判時每個真人都是加入者，以前看不到落點）
-  if (L.inside) vmPoint(L.winner, '落地得分');
+  if (VM.ext) vmPoint(1 - VM.ext.team, '標誌桿外側的球沒救回來');   // 不管落在對面場內還是場外
+  else if (L.inside) vmPoint(L.winner, '落地得分');
   else vmPoint(L.winner, 'OUT 出界');
 }
 // 攔網碰到球：手的位置閃一圈白光、跳出 TOUCH（打手出界時特別標出來，裁判也是看這個判）
@@ -428,6 +431,11 @@ function vmShout(t) {
 }
 function vmPossession(...a) { return aiEngine().vmPossession(...a); }   /* B3：AI 在 engine/ai.js */
 function vmAiStep(...a) { return aiEngine().vmAiStep(...a); }   /* B3：AI 在 engine/ai.js */
+function vmExtPlan(...a) { return aiEngine().vmExtPlan(...a); }
+function vmExtShot(...a) { return aiEngine().vmExtShot(...a); }
+function vmAiExt(...a) { return aiEngine().vmAiExt(...a); }
+function vmExtNav(...a) { return aiEngine().vmExtNav(...a); }
+function vmExtClamp(...a) { return aiEngine().vmExtClamp(...a); }
 // 對面的攻擊手（你、真人隊友或 AI）：位置、是不是已經起跳
 function vmThreat(...a) { return aiEngine().vmThreat(...a); }   /* B3：AI 在 engine/ai.js */
 function vmAiBlock(...a) { return aiEngine().vmAiBlock(...a); }   /* B3：AI 在 engine/ai.js */

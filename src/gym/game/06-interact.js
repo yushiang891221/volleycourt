@@ -1146,19 +1146,32 @@ function ballShadowSync() {
   }
 }
 function vbNetCourts() { return state.items.filter((c) => CAT[c.type].court === 'vb' && c.mode !== 'lines' && !c.use); }
-// 比賽中球過網：從網子下面過去、或從標誌桿（兩側紅白桿）外面過去，都是送球那一隊犯規
+// 比賽中球過網：從網子下面過去犯規；從標誌桿（兩側紅白桿）外面過去，第一球可以追過去救，其他犯規（規則在 engine/rules.js 的 judgeCross）
 // 打到標誌桿：彈開、算犯規（送球那一隊失分）
 function vbAntenna(b, c, from, lx, yc, lz) {
   const r = (c.rot * Math.PI) / 180, nx = Math.cos(r), nz = -Math.sin(r), vn = b.v.x * nx + b.v.z * nz, p = b.m.position;
   b.v.x -= 1.5 * vn * nx; b.v.z -= 1.5 * vn * nz; b.v.multiplyScalar(0.55); const back = Math.sign(from) * (BALL_R + 0.03) - lx; p.x += nx * back; p.z += nz * back;
   netBallSound(b, 'antenna', Math.min(1, b.v.length() / 8 + 0.4), p);
-  if (VM.on && VM.host && VM.phase === 'rally' && b === VM.ball && c.id === VM.c.id) { const team = vmSide(0) === Math.sign(from) ? 0 : 1; vmPoint(1 - team, '球打到標誌桿'); }
+  if (VM.on && VM.host && VM.phase === 'rally' && b === VM.ball && c.id === VM.c.id) { const team = VM.ext ? VM.ext.team : vmSide(0) === Math.sign(from) ? 0 : 1; vmPoint(1 - team, '球打到標誌桿'); }
 }
 function vmCrossCheck(b, c, from, yc, lz, top, bot) {
   if (!VM.on || !VM.host || VM.phase !== 'rally' || b !== VM.ball || c.id !== VM.c.id) return;
-  const team = vmSide(0) === Math.sign(from) ? 0 : 1;
-  if (yc <= bot - BALL_R && Math.abs(lz) < 5.3) vmPoint(1 - team, '球從網子下面過去');
-  else if (Math.abs(lz) > 4.5 + BALL_R && yc > 0.3) vmPoint(1 - team, '球從標誌桿外面過網');
+  const team = vmSide(0) === Math.sign(from) ? 0 : 1, outside = Math.abs(lz) > 4.5 + BALL_R && (yc > 0.3 || !!VM.ext);
+  const r = judgeCross(VM, { from: team, under: yc <= bot - BALL_R && Math.abs(lz) < 5.3, out: outside ? Math.sign(lz) : 0, canSave: VM.team[team].length > 1 });
+  if (r.fault) { vmPoint(1 - r.loser, CROSS_TEXT[r.fault]); return; }
+  if (r.ext) vmExtSay(VM.ext);
+  if (r.ext || r.back) { if (VM.wire) VM.wire.dirty = true; if (NET.on) NET.forceSt = true; }
+}
+const CROSS_TEXT = { under: '球從網子下面過去', outside: '球從標誌桿外面過網', extBack: '救球犯規（要從同一側的標誌桿外面回來）' };
+// 救球中：告訴大家現在可以追過去救（對手不能碰球）
+function vmExtSay(e) {
+  const t = vmTeamOf(vmMe());
+  vmSay(t === e.team ? '還能救！從場外追過去，從同一側標誌桿外打回來' : t >= 0 ? '對方正在救球：不要碰球' : '標誌桿外側過網：正在救球', t === e.team ? 'gold' : 'warn', 2200);
+}
+// 加入者：照主機送來的狀態（x＝[救球的隊, 哪一側]）
+function vmExtSync(x) {
+  const was = VM.ext; VM.ext = Array.isArray(x) ? { team: x[0], out: x[1] } : null;
+  if (VM.ext && !was) vmExtSay(VM.ext);
 }
 // B1：球的物理交給 engine/ball.js；下面是「遊戲這邊」要做的事（停住等回報、提示、音效、網子特效、標誌桿、攔網）
 const BALL_WORLD = { R: BALL_R, H: 9, segs: [], nets: [], toLocal: toLocalOf, netTop: 2.43, netRoll: k => vbNetRoll(k), now: () => performance.now(), midpoint: false };
@@ -1180,6 +1193,7 @@ const BALL_HOOKS = {
     if (tape) { netFxHit(c, lz, dir, Math.min(1, spd / 12) * 0.6, true); netBallSound(b, 'tape', Math.min(1, spd / 14), p); }
     else { netFxHit(c, lz, dir, Math.min(1, spd / 10), false); netBallSound(b, 'net', Math.min(1, spd / 14), p); }
     if (b.spike) { toast('掛網了！'); b.spike = null; }
+    if (tape && VM.ext && Math.sign(toLocalOf(c, p.x, p.z)[0]) === dir) vmCrossCheck(b, c, -dir, NETS[state.net].h, lz, NETS[state.net].h, NETS[state.net].h - 1);   /* 救球時擦白帶滾回來：不算從標誌桿外側回來 */
   },
   cross(b, c, from, yc, lz, top, bot) { vmCrossCheck(b, c, from, yc, lz, top, bot); },
   after(b, h) { vbBlockTest(b, h); vmBlockTest(b, h); },

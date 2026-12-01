@@ -54,7 +54,9 @@ export function createAi(G) {
     const sd = G.vmSide(a.team), b = G.VM.ball, live = G.VM.phase === 'rally' && b && G.balls.includes(b);
     a.swingT = Math.max(0, a.swingT - dt);
     if (G.VM.phase === 'serve' && G.vmServer() === a.id && G.VM.t > G.VM.serveAt && Math.hypot(a.x - a.tx, a.z - a.tz) < 0.4) { vmAiServe(a); G.VM.serveAt = 1e9; }
-    if (G.VM.six) vm6Brain(a, sd, b, live);
+    a.extGo = false;
+    if (live && vmAiExt(a, sd)) { /* 正在救標誌桿外側的球（或對方在救，我不能碰） */ }
+    else if (G.VM.six) vm6Brain(a, sd, b, live);
     else if (live && vmAiBlock(a, sd, b)) { /* 正在攔網 */ }
     else if (live) {
       // 自己隊友剛打向對面、還在我這邊飛的球（扣球、推過去）不要去碰
@@ -91,10 +93,10 @@ export function createAi(G) {
     // 移動、跳
     { const v0 = Math.hypot(a.vx, a.vz); const c = G.staCfg(); if (v0 > 3.6 && a.y <= 0) a.sta = Math.max(0, (a.sta ?? 1) - G.staCost('sprint', a.id) * 0.6 * dt); else a.sta = Math.min(1, (a.sta ?? 1) + ((G.VM.phase === 'rally' ? (v0 < 0.5 ? c.regStill : c.regMove) : c.regDead) / 100) * dt); }   // AI 體力：全速跑會耗、停下來慢慢回
     const spMax = G.vmLv(a).speed * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1));   // 累了跑比較慢
-    const nav = vmAiYieldRoute(a);
+    const nav = vmExtNav(a, sd, vmAiYieldRoute(a)), x0 = a.x * sd;
     const dx = nav.x - a.x, dz = nav.z - a.z, d = Math.hypot(dx, dz), sp = d > 0.05 ? (a.run ? Math.max(spMax, 4.8 * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1))) : Math.min(spMax, d * 5)) : 0, kk = 1 - Math.exp(-dt * (a.run ? 12 : 9));   // 助跑：不減速一路衝到起跳點
     if (a.y <= 0) { a.vx += ((d > 0.05 ? dx / d : 0) * sp - a.vx) * kk; a.vz += ((d > 0.05 ? dz / d : 0) * sp - a.vz) * kk; }
-    a.x += a.vx * dt; a.z += a.vz * dt; a.x = sd * G.clamp(a.x * sd, 0.35, 12); a.z = G.clamp(a.z, -7, 7);
+    a.x += a.vx * dt; a.z += a.vz * dt; if (a.ext) vmExtClamp(a, sd, x0); else { a.x = sd * G.clamp(a.x * sd, 0.35, 12); a.z = G.clamp(a.z, -7, 7); }
     {   // 人跟人不能重疊：AI 跟其他 AI、真人至少隔 0.6 m（互相撞到就被推開，不會兩個人疊著接同一顆球）
       const bodies = []; for (const o of G.VM.ai.values()) if (o !== a) bodies.push([o.x, o.z]);
       for (const id of [...G.VM.team[0], ...G.VM.team[1]]) if (!G.VM.ai.has(id)) { const q = G.vmPos(id); if (q) bodies.push([q.x, q.z]); }
@@ -102,6 +104,77 @@ export function createAi(G) {
     }
     if (a.y > 0 || a.vy > 0) { a.vy -= G.JUMP_G * (a.vy < 0 && G.VM.six && G.VM.role[a.id] === 'MB' && G.vmPro(a) ? 0.6 : 1) * dt; a.y += a.vy * dt;   /* 企聯中間手：下降比較慢＝滯空久 */ if (a.y <= 0) { a.y = 0; a.vy = 0; a.tdFake = false; } }
     { const want = a.blk && a.y > 0.05 ? a.blk.bsZ || 0 : 0, d = want - (a.bs || 0); a.bs = (a.bs || 0) + G.clamp(d, -1.6 * dt, 1.6 * dt); }   // 攔網雙手往左右移（跟你一樣有速度上限）
+  }
+  // ---- 救標誌桿外側的球（規則在 engine/rules.js 的 judgeCross）
+  // 這一隊要不要追：已經飛過去了，或第一球看起來會從標誌桿外側飛過去（先起跑才來得及）。回傳哪一側（1、-1），0＝不用
+  function vmExtPlan(team) {
+    const V = G.VM, T = V.touch, sd = G.vmSide(team);
+    if (V.ext) return V.ext.team === team ? V.ext.out : 0;
+    if (T.team !== team || T.n > 1 || T.serve || V.team[team].length < 2 || !V.ball) return 0;
+    const B = G.vmBallL(V.ball); if (B.x * sd <= 0 || B.vx * sd > -0.3) return 0;
+    const t = -B.x / B.vx, y = B.y + B.vy * t - 4.9 * t * t, z = B.z + B.vz * t, top = G.NETS[G.state.net].h;
+    if (y < 0.3 || Math.abs(z) < 4.65 + G.BALL_R || (Math.abs(z) < 5.3 && y < top + G.BALL_R)) return 0;   // 中間過網、會打到標誌桿或網子
+    const p = G.vmPredL(B, 0.9); return p && p.x * sd < -0.1 ? Math.sign(z) : 0;
+  }
+  // 從對面把球救回來：從同一側的標誌桿外側過網，落在自己這邊網前（球場座標）
+  function vmExtShot(B, sd, out) {
+    const d = Math.max(0.3, Math.abs(B.x)), z = B.z * out, y = 2.6, T = 1.6, top = G.NETS[G.state.net].h;
+    let tx = G.clamp(d * 0.8 + 0.8, 1.2, 3);
+    const f = d / (d + tx), yc = B.y + (y - B.y) * f + 4.9 * T * T * f * (1 - f);   // 過網那一刻的高度
+    const zc = yc > top + 1 ? 5.6 : 6.1;   // 比標誌桿高就不用繞那麼遠；低的要繞過網柱
+    if (zc > z) tx = G.clamp(tx, 0.5, Math.max(0.5, ((7 - zc) / (zc - z)) * d));   // 球離場內很近：落點近一點，才不會飛太外面
+    return { x: sd * tx, z: out * (zc + (zc - z) * (tx / d)), y, T };
+  }
+  // 這一格有沒有事要做（回傳 true＝不用再跑平常的想法）
+  function vmAiExt(a, sd) {
+    const V = G.VM, T = V.touch, e = V.ext;
+    const wait = (mode) => {
+      const k = V.team[a.team].indexOf(a.id), f = V.six ? vm6Spot(a.team, a.id, mode) : { x: sd * (mode === 'attack' ? 4 : 6), z: sd * (k === 0 ? 2 : -2) };
+      a.run = false; a.appr = false; if (f) { a.tx = f.x; a.tz = f.z; } return true;
+    };
+    if (e && e.team !== a.team) { V.poss[a.team] = null; if (a.y <= 0) a.blk = null; a.reactAt = V.t + G.vmLv(a).react; return wait('defense'); }   // 對方在救：不能碰，回防守位置
+    if (T.team !== a.team || T.n > 1) return false;   // 已經救出去了：照平常準備第三球
+    const out = vmExtPlan(a.team); if (!out) return false;
+    const B = G.vmBallL(V.ball), p = G.vmPredL(B, 0.9) || { x: B.x, z: B.z }, can = (id) => !(T.last === id && !T.blk);
+    if (!V.extCh || V.extCh.T !== T || V.extCh.n !== T.n || V.extCh.last !== T.last) {   // 一隊只派一個：從場外繞過去最快的人
+      let best = null; const gx = sd * 0.9, gz = out * 6.1;
+      for (const id of V.team[a.team]) {
+        const q = V.ai.get(id); if (!q || !can(id)) continue;
+        const d = Math.hypot(q.x - gx, q.z - gz) + Math.hypot(p.x - gx, p.z - gz); if (!best || d < best.d) best = { id, d };
+      }
+      V.extCh = { T, n: T.n, last: T.last, id: best && best.id };
+    }
+    if (V.extCh.id !== a.id) return e ? wait('attack') : false;
+    if (!a.ext && V.t < a.reactAt) return true;
+    const P = V.poss[a.team]; if (P && P.stage === 1) { P.setter = a.id; P.fix = true; }
+    a.ext = out; a.extGo = true; a.appr = false; a.tx = p.x; a.tz = p.z + out * 0.2; a.run = Math.hypot(a.tx - a.x, a.tz - a.z) > 1;
+    if (Math.hypot(B.x - a.x, B.z - a.z) < 1.2 && B.y < 1.6 && B.y > 0.3 && B.vy < 2) {
+      if (B.y > 0.7) for (const id of V.team[a.team]) { if (V.ai.has(id) || !can(id)) continue; const q = G.vmPos(id); if (q && Math.hypot(q.x - B.x, q.z - B.z) < 1.5) return true; }   // 真人隊友也追到了：讓他打，快落地才補救
+      if (e) { const s = vmExtShot(B, sd, out); vmAiTouch(a, s.x, s.z, s.y, s.T, G.vmLv(a).passErr * 0.6, 'bump', 3, true); }
+      else if (B.x * sd > 0) vmAiTouch(a, sd * 1.8, out * 2, 2.6, 1.5, G.vmLv(a).passErr, 'bump', 3);
+    }
+    return true;
+  }
+  // 去對面、回來都走場外：先到網柱外側（z＝6.1），不踩進對方球場
+  function vmExtNav(a, sd, goal) {
+    if (!a.ext) return goal;
+    const o = a.ext, x = a.x * sd, z = a.z * o, gate = { x: sd * 0.9, z: o * 6.1 };
+    if (a.extGo) {
+      if (goal.x * sd >= 0.35 && x >= 0.35) return goal;   // 球還在自己這邊
+      if (x >= 0.35 && z < 5.8) return gate;
+      return goal.x * sd > -9.3 ? { x: goal.x, z: o * Math.max(4.9, goal.z * o) } : goal;
+    }
+    if (x >= 0.35) { a.ext = 0; return goal; }
+    return z < 5.8 ? { x: a.x, z: o * 6.1 } : gate;
+  }
+  // x0＝這一格移動前的位置（自己這邊為正）：網柱旁邊只能從 z 5.75 以外通過，對方球場裡面不能踩
+  function vmExtClamp(a, sd, x0) {
+    const o = a.ext; a.z = G.clamp(a.z, -7.5, 7.5);
+    let x = G.clamp(a.x * sd, -12, 12); const z = a.z * o;
+    if (z < 5.75) { if (x0 >= 0.35) x = Math.max(x, 0.35); else if (x0 <= -0.5) x = Math.min(x, -0.5); else a.z = o * 5.75; }
+    if (z < 4.9 && x0 <= -9.3) x = Math.min(x, -9.3);
+    else if (z < 4.9 && x < 0 && x > -9.3) a.z = o * 4.9;
+    a.x = sd * x;
   }
   // 2 對 2：球在對面時誰站網前（另一個後排防守）。兩個 AI：比較靠網的那個，換人要另一個近 1.5 m 以上（不會一直交換）；
   //   真人隊友在後排（離網 4.5 m 以上）→ AI 上網前；真人在網前或中間 → 沒有指定（AI 照舊在後排、真人自己攔）
@@ -245,7 +318,7 @@ export function createAi(G) {
     }
     function b2d(H) { return G.VM.ball.m.position.distanceTo(H); }
   }
-  function vmAiOwnSide(a) { const [lx] = G.vmL(G.VM.ball.m.position.x, G.VM.ball.m.position.z); return lx * G.vmSide(a.team) > -0.02; }
+  function vmAiOwnSide(a) { const e = G.VM.ext; if (e && (e.team !== a.team || G.VM.touch.n <= 1)) return e.team === a.team && !!a.extGo;   /* 救球：只有追過去的人能碰；已經碰過第二球就等球回到自己這邊，不能在對面把第三球打掉 */ const [lx] = G.vmL(G.VM.ball.m.position.x, G.VM.ball.m.position.z); return lx * G.vmSide(a.team) > -0.02; }
   function aiEff(a) { return 0.8 + 0.2 * G.clamp((a.sta ?? 1) / 0.3, 0, 1); }
   function aiPay(a, kind) { const f = aiEff(a); a.sta = Math.max(0, (a.sta ?? 1) - G.staCost(kind, a.id)); return f; }
   function aiJump(a, vy, kind) {
@@ -670,5 +743,5 @@ export function createAi(G) {
     // With no teammate, reuse the existing rescue/free-ball action for a one-touch return.
     if(G.VM.t>=a.reactAt)vmAiRole(a,{stage:2,passer:a.id,setter:null,attacker:null},B,sd);
   }
-  return { vmProSetter, vmAiServe, vmFixSetter, vmPossession, vmAiStep, vmThreat, vmAiBlock, vmAiRole, vmAiOwnSide, aiEff, aiPay, aiJump, vmAiTouch, vmPickGap, vmAiSpike, vmLetGo, vmBlockerFacing, vmAiFree, vm6Spot, vm6RecvForm, vm6GoSpot, vm6Possession, vm6SetterFor, vm6AttackerFor, vm6AttackerByCall, vm6ChooseSet, vm6BlockPick, vm6Nearest, vm6Brain, vm6OffBlock, vm6AirMB, vm6Quick, vm6CoverPlan, vm6CoverSpot, vmSmallPossession, vmBlockLane, vmSmallBlockers, vmAttackLane, vmLaneProject, vmLaneClearPoint, vmLanePathHits, vmAiYieldRoute, vmAiSetAttack, vmSmallChooseSet, vmSoloBrain };
+  return { vmProSetter, vmAiServe, vmFixSetter, vmPossession, vmAiStep, vmExtPlan, vmExtShot, vmAiExt, vmExtNav, vmExtClamp, vmThreat, vmAiBlock, vmAiRole, vmAiOwnSide, aiEff, aiPay, aiJump, vmAiTouch, vmPickGap, vmAiSpike, vmLetGo, vmBlockerFacing, vmAiFree, vm6Spot, vm6RecvForm, vm6GoSpot, vm6Possession, vm6SetterFor, vm6AttackerFor, vm6AttackerByCall, vm6ChooseSet, vm6BlockPick, vm6Nearest, vm6Brain, vm6OffBlock, vm6AirMB, vm6Quick, vm6CoverPlan, vm6CoverSpot, vmSmallPossession, vmBlockLane, vmSmallBlockers, vmAttackLane, vmLaneProject, vmLaneClearPoint, vmLanePathHits, vmAiYieldRoute, vmAiSetAttack, vmSmallChooseSet, vmSoloBrain };
 }

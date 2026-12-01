@@ -2,7 +2,7 @@
 // 沒有畫面的比賽核心（B4）：遊戲本來的比賽程式，畫面／音效／提示換成空殼。每呼叫一次 createGameCore 就是一間獨立的比賽。
 import * as THREE from 'three';
 import { ballSubstep, ballSubsteps } from '../../engine/ball.js';
-import { touchCounts, judgeTouch, scorePoint, judgeLanding } from '../../engine/rules.js';
+import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding } from '../../engine/rules.js';
 import { createAi } from '../../engine/ai.js';
 import fs from 'node:fs';
 // 比賽畫格同步（網頁是另外載入的 js/match-sync.js）：直接讀檔執行，給它一個 module 物件拿 VBMatchSync（不管 Node 把 .js 當 CommonJS 或模組都一樣）
@@ -517,13 +517,24 @@ export function createGameCore(S = {}) {
     const r = (c.rot * Math.PI) / 180, nx = Math.cos(r), nz = -Math.sin(r), vn = b.v.x * nx + b.v.z * nz, p = b.m.position;
     b.v.x -= 1.5 * vn * nx; b.v.z -= 1.5 * vn * nz; b.v.multiplyScalar(0.55); const back = Math.sign(from) * (BALL_R + 0.03) - lx; p.x += nx * back; p.z += nz * back;
     netBallSound(b, 'antenna', Math.min(1, b.v.length() / 8 + 0.4), p);
-    if (VM.on && VM.host && VM.phase === 'rally' && b === VM.ball && c.id === VM.c.id) { const team = vmSide(0) === Math.sign(from) ? 0 : 1; vmPoint(1 - team, '球打到標誌桿'); }
+    if (VM.on && VM.host && VM.phase === 'rally' && b === VM.ball && c.id === VM.c.id) { const team = VM.ext ? VM.ext.team : vmSide(0) === Math.sign(from) ? 0 : 1; vmPoint(1 - team, '球打到標誌桿'); }
   }
   function vmCrossCheck(b, c, from, yc, lz, top, bot) {
     if (!VM.on || !VM.host || VM.phase !== 'rally' || b !== VM.ball || c.id !== VM.c.id) return;
-    const team = vmSide(0) === Math.sign(from) ? 0 : 1;
-    if (yc <= bot - BALL_R && Math.abs(lz) < 5.3) vmPoint(1 - team, '球從網子下面過去');
-    else if (Math.abs(lz) > 4.5 + BALL_R && yc > 0.3) vmPoint(1 - team, '球從標誌桿外面過網');
+    const team = vmSide(0) === Math.sign(from) ? 0 : 1, outside = Math.abs(lz) > 4.5 + BALL_R && (yc > 0.3 || !!VM.ext);
+    const r = judgeCross(VM, { from: team, under: yc <= bot - BALL_R && Math.abs(lz) < 5.3, out: outside ? Math.sign(lz) : 0, canSave: VM.team[team].length > 1 });
+    if (r.fault) { vmPoint(1 - r.loser, CROSS_TEXT[r.fault]); return; }
+    if (r.ext) vmExtSay(VM.ext);
+    if (r.ext || r.back) { if (VM.wire) VM.wire.dirty = true; if (NET.on) NET.forceSt = true; }
+  }
+  const CROSS_TEXT = { under: '球從網子下面過去', outside: '球從標誌桿外面過網', extBack: '救球犯規（要從同一側的標誌桿外面回來）' };
+  function vmExtSay(e) {
+    const t = vmTeamOf(vmMe());
+    vmSay(t === e.team ? '還能救！從場外追過去，從同一側標誌桿外打回來' : t >= 0 ? '對方正在救球：不要碰球' : '標誌桿外側過網：正在救球', t === e.team ? 'gold' : 'warn', 2200);
+  }
+  function vmExtSync(x) {
+    const was = VM.ext; VM.ext = Array.isArray(x) ? { team: x[0], out: x[1] } : null;
+    if (VM.ext && !was) vmExtSay(VM.ext);
   }
   const BALL_WORLD = { R: BALL_R, H: 9, segs: [], nets: [], toLocal: toLocalOf, netTop: 2.43, netRoll: k => vbNetRoll(k), now: () => performance.now(), midpoint: false };
   const BALL_HOOKS = {
@@ -544,6 +555,7 @@ export function createGameCore(S = {}) {
       if (tape) { netFxHit(c, lz, dir, Math.min(1, spd / 12) * 0.6, true); netBallSound(b, 'tape', Math.min(1, spd / 14), p); }
       else { netFxHit(c, lz, dir, Math.min(1, spd / 10), false); netBallSound(b, 'net', Math.min(1, spd / 14), p); }
       if (b.spike) { toast('掛網了！'); b.spike = null; }
+      if (tape && VM.ext && Math.sign(toLocalOf(c, p.x, p.z)[0]) === dir) vmCrossCheck(b, c, -dir, NETS[state.net].h, lz, NETS[state.net].h, NETS[state.net].h - 1);   /* 救球時擦白帶滾回來：不算從標誌桿外側回來 */
     },
     cross(b, c, from, yc, lz, top, bot) { vmCrossCheck(b, c, from, yc, lz, top, bot); },
     after(b, h) { vbBlockTest(b, h); vmBlockTest(b, h); },
@@ -970,7 +982,7 @@ export function createGameCore(S = {}) {
       ai.netOffset = d.at - d.time * 1000 - w.offset;
       vmAiSnapshot(ai, row, now);
     }
-    w.latest = d; VM.sc = d.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc;
+    w.latest = d; VM.sc = d.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
     NET.hitN = d.seq; NET.hitBy = from; NET.ownBall = false;
     if (w.pending && (d.round !== w.pending.request.round || d.seq > w.pending.request.base)) w.pending = null;
     if (!d.ball) { if (!w.pending) { vmClearBalls(); VM.ball = null; } return; }
@@ -1026,7 +1038,7 @@ export function createGameCore(S = {}) {
     while (w.history.length && w.history[0].at < now - 1100) w.history.shift();   /* 要涵蓋審核時往回找的 0.9 秒 */
     if (!w.dirty && now - w.sent < (VM.phase === 'rally' ? (typeof netFast === 'function' && netFast() ? 66 : 100) : (typeof netFast === 'function' && netFast() ? 200 : 400))) return;
     w.sent = now; w.dirty = false;
-    NET.tx.publish('match-frame', { session: w.session, frame: ++w.frame, round: w.order.round, seq: w.order.seq, at: now, time: VM.t, ai: vmStatePayload().ai, ball: b ? vmWireBall(b) : null, event: w.event, sc: VM.sc, phase: VM.phase, server: vmServer(), tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null });
+    NET.tx.publish('match-frame', { session: w.session, frame: ++w.frame, round: w.order.round, seq: w.order.seq, at: now, time: VM.t, ai: vmStatePayload().ai, ball: b ? vmWireBall(b) : null, event: w.event, sc: VM.sc, phase: VM.phase, server: vmServer(), tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null, x: VM.ext ? [VM.ext.team, VM.ext.out] : undefined });
   }
   function vmJudgePenetration() {
     if (!VM.host || VM.phase !== 'rally') return;
@@ -1591,7 +1603,7 @@ export function createGameCore(S = {}) {
   function vmStop(...a) { return S.vmStop ? S.vmStop(...a) : undefined; }
   function vmServer() { const t = VM.srvTeam; return VM.six ? VM.rot[t][0] : VM.team[t][VM.srvIdx[t] % 2]; }
   function vmSetupServe() {
-    VM.phase = 'serve'; VM.ball = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++;
+    VM.phase = 'serve'; VM.ball = null; VM.ext = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++;
     if (VM.wire) { VM.wire.order.reset(VM.srvSeq); VM.wire.history = []; VM.wire.event = null; VM.wire.dirty = true; }
     vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + 2500; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null;   // 正式規則：裁判吹哨後才能發，8 秒內要發出去
     const srv = vmServer(), s = vmSide(VM.srvTeam);
@@ -1643,6 +1655,7 @@ export function createGameCore(S = {}) {
     four: () => '四次擊球（一隊最多碰三次）',
     held: n => `持球（${n}舉球時球在手上停太久）`,
     setDouble: n => `連擊（${n}舉球兩手沒同時碰到）`,
+    extTouch: n => `妨礙救球（對方從標誌桿外側救球時，${n}碰到球）`,
     netReturn: n => `觸網（${n}把對方攻擊過來的球直接扣回去，只能攔網）`,
   };
   function vmOnTouch(b, id, kind) {
@@ -1657,6 +1670,7 @@ export function createGameCore(S = {}) {
     VM.ball = b; b.spike = null; b.floorHit = null; if (kind !== 'block') b.blkDone = false;
     // 引擎要的事實：後排與否、擊球點高過網沒、起跳點、球離中線多遠（位置都在遊戲這邊算）
     const fact = { team, id, kind, setFault: b.setFault || null };
+    if (VM.ext) fact.ownSide = vmL(b.m.position.x, b.m.position.z)[0] * vmSide(team) > 0;
     if (VM.phase === 'rally') {
       const attack = kind === 'spike' || kind === 'tip' || kind === 'hit';
       fact.aboveNet = attack && b.m.position.y > NETS[state.net].h + BALL_R;   /* 跟以前一樣：只有攻擊才需要看網高、球的位置 */
@@ -1760,7 +1774,8 @@ export function createGameCore(S = {}) {
     const [fx, fz] = vmL(b.floorHit[0], b.floorHit[1]), B = { x: fx, z: fz }, L = judgeLanding(B.x, B.z, VM.sg, VM.touch.team, BALL_R);   /* B2 */
     vmMark(b.floorHit[0], b.floorHit[1], L.inside);
     VM.land = [+b.floorHit[0].toFixed(3), +b.floorHit[1].toFixed(3), L.inside ? 1 : 0];   // 跟著得分訊息送給大家（伺服器裁判時每個真人都是加入者，以前看不到落點）
-    if (L.inside) vmPoint(L.winner, '落地得分');
+    if (VM.ext) vmPoint(1 - VM.ext.team, '標誌桿外側的球沒救回來');   // 不管落在對面場內還是場外
+    else if (L.inside) vmPoint(L.winner, '落地得分');
     else vmPoint(L.winner, 'OUT 出界');
   }
   function vbBlockFx(...a) { return S.vbBlockFx ? S.vbBlockFx(...a) : undefined; }
@@ -1952,7 +1967,7 @@ export function createGameCore(S = {}) {
     const matchBall = VM.ball && balls.includes(VM.ball) ? VM.ball : balls.find(b => b.room);
     const watch = { t: VM.t, ball: matchBall ? matchBall.m.position.toArray() : null, rally: VM.srvSeq };
     const ai = [...VM.ai.values()].map((a) => { const [x, z] = vmW(a.x, a.z); return [a.id, +x.toFixed(2), +z.toFixed(2), +a.y.toFixed(2), a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0, +(a.sta ?? 1).toFixed(2), a.bs ? +a.bs.toFixed(2) : 0, a.jp || null, VM.t]; });
-    return { watch, lz: [VM.langziMatch, VM.srvSeq], sc: VM.sc, ph: VM.phase, srv: vmServer(), ai, sg: VM.sg, six: VM.six ? { rot: VM.rot, sets: VM.sets, setNo: VM.setNo, rn: VM.rotN, tactics: VM.tactics } : undefined, s2: !VM.six && VM.bestOf > 1 ? [VM.sets[0], VM.sets[1], VM.setNo, VM.bestOf] : undefined,   /* 2 對 2 多局：局數、第幾局、幾戰幾勝 */ tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : undefined, setter: VM.poss?.map(p=>p?.setter||null), gr: VM.grade ? [VM.grade.s, VM.grade.team, VM.grade.g, VM.grade.why] : undefined };
+    return { watch, lz: [VM.langziMatch, VM.srvSeq], sc: VM.sc, ph: VM.phase, srv: vmServer(), ai, sg: VM.sg, six: VM.six ? { rot: VM.rot, sets: VM.sets, setNo: VM.setNo, rn: VM.rotN, tactics: VM.tactics } : undefined, s2: !VM.six && VM.bestOf > 1 ? [VM.sets[0], VM.sets[1], VM.setNo, VM.bestOf] : undefined,   /* 2 對 2 多局：局數、第幾局、幾戰幾勝 */ tc: VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : undefined, x: VM.ext ? [VM.ext.team, VM.ext.out] : undefined, setter: VM.poss?.map(p=>p?.setter||null), gr: VM.grade ? [VM.grade.s, VM.grade.team, VM.grade.g, VM.grade.why] : undefined };
   }
   function vmWatchSnapshot(frame) {
     if (!VM.watchFrames) {
@@ -2027,7 +2042,7 @@ export function createGameCore(S = {}) {
       // 新的一球：清掉場上的球；但自己剛發出去（或正在發）的球不清——狀態比「輪到你發球」晚到時，會把剛跳發出去的球清掉（球不見）
       const mySrv = d.srv === NET.me && (walk.jserve || walk.serve || balls.some((q) => q.serve && q.room && NET.hitBy === NET.me));
       if (!VM.wire && d.ph === 'serve' && VM.phase !== 'serve' && !mySrv) { vmClearBalls(); if (d.srv !== NET.me) vmDropHeld(); }
-      if (!VM.wire) { VM.sc = d.sc; VM.phase = d.ph; VM.srvId = d.srv; VM.tc = d.tc || null; }
+      if (!VM.wire) { VM.sc = d.sc; VM.phase = d.ph; VM.srvId = d.srv; VM.tc = d.tc || null; if (d.x || VM.ext) vmExtSync(d.x); }
       VM.remoteSetters = Array.isArray(d.setter) ? d.setter : null;
       if (d.gr && (!VM.grade || VM.grade.s !== d.gr[0])) { const first = !VM.grade; VM.grade = { s: d.gr[0], team: d.gr[1], g: d.gr[2], why: d.gr[3] }; if (!first) vmGradeShow(VM.grade); }   // 到位等級（剛加入時的舊等級不顯示）
       if (d.sg) VM.sg = d.sg;

@@ -4,6 +4,7 @@
 //
 // 比賽狀態 M（遊戲裡就是 VM）會用到的欄位：
 //   phase 'serve'｜'rally'｜'dead'｜'over'；touch {team, n, last, blk, serve}；sc [0,0]；srvTeam；
+//   ext 救球中（球從標誌桿外側飛到對面、還能救）：null｜{ team 救球的隊, out 哪一側（球場 z 的正負號） }；
 //   six 是否照 6 人制規則（含 3～5 人的小人數輪轉）；to 每局幾分；bestOf 幾局制；sets [0,0]；swap8 決勝局 8 分換場了沒
 export const FAULT = {
   BACK_BLOCK: 'backBlock',     // 後排攔網
@@ -14,6 +15,10 @@ export const FAULT = {
   FOUR: 'four',                // 一隊碰四次
   HELD: 'held',                // 舉球持球
   SET_DOUBLE: 'setDouble',     // 舉球兩手沒同時碰到
+  UNDER: 'under',              // 球從網子下面過去
+  OUTSIDE: 'outside',          // 球從標誌桿外側過網（不能救的）
+  EXT_BACK: 'extBack',         // 救球時球沒有從同一側的標誌桿外側回來
+  EXT_TOUCH: 'extTouch',       // 對方救球時去碰球
   NET_RETURN: 'netReturn',     // 對方攻擊過來（扣、吊）、第一下就直接扣回去（當攔網用）＝觸網：攻擊過來的球只能攔網（2026-11-18 使用者要求：扣球判定寬，扣回去太好用）
 };
 const ATTACK = new Set(['spike', 'tip', 'hit']), HARD = new Set(['spike', 'hit']);   // HARD＝扣球（跳扣、站著扣）
@@ -33,6 +38,10 @@ export function judgeTouch(M, t) {
   const prevKind = M.touchKind; M.touchKind = kind;   // 上一下是什麼（扣球扣回去要用）；放在 touch 外面，touch 的格式不變
   if (M.phase === 'serve') { M.phase = 'rally'; M.touch = { team, n: 3, last: id, serve: true }; return { serveStart: true }; }
   if (M.phase !== 'rally') return { ignored: true };
+  if (M.ext) {
+    if (team !== M.ext.team) return { fault: FAULT.EXT_TOUCH, loser: team };
+    if (t.ownSide) M.ext = null;   // 連線：其實在球過網之前就碰到了，只是訊息晚到（裁判把球退回自己這邊）→ 不算救球
+  }
   if (M.six && t.back) {
     if (kind === 'block') return { fault: FAULT.BACK_BLOCK, loser: team };
     if (ATTACK.has(kind) && t.aboveNet && t.jumpX != null && Math.abs(t.jumpX) < (t.exactJump ? 3 : 2.6)) return { fault: FAULT.BACK_ATTACK, loser: team };
@@ -57,10 +66,28 @@ export function judgeTouch(M, t) {
   return { ok: true, block, first: !block && M.touch.team === team && M.touch.n === 1, setFaultUsed: !!t.setFault };
 }
 
+// 球越過網子那個平面（沒有碰到網子、標誌桿）。會更新 M.ext。
+// c：{ from 球從哪一隊那邊過去, out 0＝兩根標誌桿中間｜1、-1＝哪一側的標誌桿外面, under 從網子下面, canSave 有沒有隊友可以救 }
+// 正式規則：第一球（攔網不算一次）從標誌桿外側飛到對面，隊友可以追過去，從「同一側」的標誌桿外側打回來，再用第三球打過網。
+//   第二球才飛出去：第三球打回自己這邊就沒有球可以過網了，所以直接算失分；發球也不行。
+// 回傳：{ fault, loser }｜{ ext: true }（開始救球）｜{ back: true }（救回來了）｜{}
+export function judgeCross(M, c) {
+  const e = M.ext;
+  if (e) {
+    if (c.from !== e.team && !c.under && c.out === e.out) { M.ext = null; return { back: true }; }
+    return { fault: c.under ? FAULT.UNDER : FAULT.EXT_BACK, loser: e.team };
+  }
+  if (c.under) return { fault: FAULT.UNDER, loser: c.from };
+  if (!c.out) return {};
+  const T = M.touch;
+  if (c.canSave && !T.serve && T.team === c.from && T.n <= 1) { M.ext = { team: c.from, out: c.out }; return { ext: true }; }
+  return { fault: FAULT.OUTSIDE, loser: c.from };
+}
+
 // 得一分。會更新 M.sc、M.srvTeam、M.sets、M.swap8、M.phase。
 // 回傳：{ sideOut（換發球權：6 人制要輪轉、2 人要換發球員）, next: 'serve'｜'nextSet'｜'over'｜'swap', setWon }
 export function scorePoint(M, win) {
-  M.phase = 'dead'; M.sc[win]++;
+  M.phase = 'dead'; M.ext = null; M.sc[win]++;
   const sideOut = win !== M.srvTeam; if (sideOut) M.srvTeam = win;
   const a = M.sc[0], b = M.sc[1], hi = Math.max(a, b);
   if (M.six) {

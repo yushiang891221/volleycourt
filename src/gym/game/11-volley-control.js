@@ -818,7 +818,8 @@ function vbHardDefl(vin, q, absorb, vzIn, skill = 1, crouch = null) {
 const DEFL_NOTE = { long: '球太重，墊得太衝', side: '球太重，從手臂旁邊噴出去', high: '球太重，彈得又高又後面' };
 function vbReceiveTarget({b, p, fx, fz, q, note, dive = false, vin, onLine, run, overhead = false, overheadResult = null}) {
   // 目標：自己這邊網前 1.1 m、偏右 1.2 m 的舉球區。要面向舉球區接：手臂平台斜一點（30 度內）沒關係，越斜越差（見下面）
-  const ct = vbCourt(), pep = vbPep(), second = !pep && vmSecond(); let tx, tz, ty = 2.4, T = 1.25, tilt = 0;   // second＝隊上第二球：下手舉高球（修正球）到 4 號位
+  let ct = vbCourt(); if (ct && VM.ext && vbExtMine()) ct = { ...ct, lx: vmSide(VM.ext.team) };   // 救球時人站在對面：自己的半場還是原來那邊（方向照面向，要自己對準標誌桿外側）
+  const pep = vbPep(), second = !pep && vmSecond(); let tx, tz, ty = 2.4, T = 1.25, tilt = 0;   // second＝隊上第二球：下手舉高球（修正球）到 4 號位
   if (pep) { tx = pep.x; tz = pep.z; ty = 2.5; T = clamp(0.8 + Math.hypot(tx - walk.x, tz - walk.z) * 0.1, 1.1, 1.7); }   // 對碰：墊回給陪練（他會舉給你）
   if (pep || ct) {
     if (second) { const [lx, lz] = toLocalOf(ct.c, walk.x, walk.z), sp = vbSpot(ct, 1, lx, lz); [tx, tz] = toWorldOf(ct.c, sp.lx, sp.lz); ty = sp.y; T = clamp(1.2 + Math.hypot(sp.lx - lx, sp.lz - lz) * 0.06, 1.35, 1.8); }
@@ -1183,8 +1184,9 @@ function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
   }
   const ct = vbCourt(); let tx, tz, ty = 2.95, T = 1.45;
   const [mlx, mlz] = VM.on ? vmL(walk.x, walk.z) : [0, 0];
+  const save = VM.ext && vbExtMine() ? vmExtShot(vmBallL(b), vmSide(VM.ext.team), VM.ext.out) : null;   // 救標誌桿外側的球：不管選哪個號位，都從同一側的標誌桿外側送回來
   let mbq = null;   // 快攻：看快攻手在哪裡攻擊起跳（不是攔網）就舉到哪，4 m 內（含平拉）；連線的真人快攻手也算
-  if (v !== 'wheelQuick' && VM.six && n === 2 && v !== 'high3') for (const id of VM.team[vmTeamOf(vmMe())]) {
+  if (!save && v !== 'wheelQuick' && VM.six && n === 2 && v !== 'high3') for (const id of VM.team[vmTeamOf(vmMe())]) {
     if (id === vmMe() || VM.role[id] !== 'MB' || !vm6Front(id)) continue;
     const a = VM.ai.get(id), p2 = a ? null : NET.peers.get(id), q = a ? { x: a.x, z: a.z } : vmPos(id);
     const air = a ? !a.blk && (a.y > 0.02 || a.vy > 0) : !!p2 && (p2.y || 0) > 0.3;
@@ -1192,7 +1194,8 @@ function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
   }
   if (mbq) { const sd = vmSide(mbq.team); [tx, tz] = vmW(sd * clamp(Math.abs(mbq.x) - 0.1, 0.7, 1.4), mbq.z); ty = 3.05; T = clamp(0.1 + Math.hypot(mbq.x - mlx, mbq.z - mlz) * 0.05, 0.15, 0.3); }   // 6 對 6 快攻：攔中已經跳起來了，又低又快直接送到他手上
   let who = '';
-  if(v==='wheelQuick') {
+  if (save) { [tx, tz] = vmW(save.x + rkGauss() * (1 - q) * 0.5, save.z + VM.ext.out * Math.abs(rkGauss()) * (1 - q) * 0.6); ty = save.y; T = save.T; n = 1; v = 'high'; who = '救回來・'; }
+  else if(v==='wheelQuick') {
     const team=VM.on ? vmTeamOf(vmMe()) : -1, full=VM.on && VM.team.every(ids=>ids.length===6);
     const ids=full ? VM.team[team].filter(id=>id!==vmMe() && vm6Front(id) && VM.role[id]!=='L') : [];
     const attackScore=id=>{const ai=VM.ai.get(id),peer=NET.peers?.get(id);if(ai?.blk || peer?.pose===9)return -100;return ((ai ? ai.y>0.02 || ai.vy>0 : (peer?.y||0)>.3)?10:0)+(VM.role[id]==='MB'?3:0);};
@@ -1214,7 +1217,7 @@ function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
   } else { const [fx, fz] = vbFwd(), k = n === 1 ? 4 : n === 2 ? 1.2 : n === 4 ? -1.5 : -3; tx = walk.x + fx * k; tz = walk.z + fz * k; T = n === 2 ? 0.7 : 1.4; }
   const [hx, hz] = vbFwd(), hp = new THREE.Vector3(walk.x + hx * 0.28, camera.position.y + 0.3, walk.z + hz * 0.28), cp = b.m.position.clone().lerp(hp, 0.7);
   vbMine(b); pose = n === 3 ? 'setBack' : 'setPush'; hands.visible = true; walk.flash = 0.5; skill.dip = 0.05; staPay('set');
-  if (ct && !menu) { const sg = Math.sign(ct.lx) || 1, [ax, az] = toWorldOf(ct.c, 0, 0), [bx, bz] = toWorldOf(ct.c, 0, sg); walk.turn = { yaw: Math.atan2(-(bx - ax), -(bz - az)), t: 0.4 }; }   // 面向 4 號位
+  if (ct && !menu && !save) { const sg = Math.sign(ct.lx) || 1, [ax, az] = toWorldOf(ct.c, 0, 0), [bx, bz] = toWorldOf(ct.c, 0, sg); walk.turn = { yaw: Math.atan2(-(bx - ax), -(bz - az)), t: 0.4 }; }   // 面向 4 號位
   // 時機沒抓好（球離額頭前上方那個點太遠）：兩手沒同時碰到＝連擊（球會轉）；球太低、在手上停太久＝持球——比賽中會被吹
   const pf = clamp((0.5 - q) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1); b.setFault =   /* 舉對幫忙舉球：連擊、持球機率只剩三成 */ Math.random() < pf ? (hy < -0.3 ? 'held' : 'double') : null;
   vbSendSet(b, tx, tz, ty, T, n, who, cp, q);
@@ -1697,8 +1700,11 @@ function vbOwnSide(b) {
   if (b.langzi && VM.on) return false; /* WEB-022 裝飾球排除接球、舉球與攻擊選球。 */
   if (!VM.on || !VM.c) return true;
   const team = vmTeamOf(vmMe()); if (team < 0) return true;
+  if (VM.ext && (VM.ext.team !== team || (VM.host ? VM.touch.n : VM.tc ? VM.tc[1] : 1) <= 1)) return VM.ext.team === team;   // 救球中：對手完全不能碰；救球的隊在對面也能碰，但第二球碰過之後要等球回來才能打第三球
   const [lx] = toLocalOf(VM.c, b.m.position.x, b.m.position.z); return lx * vmSide(team) > -0.02;
 }
+// 我這隊正在救標誌桿外側的球
+function vbExtMine() { return VM.on && !!VM.ext && VM.ext.team === vmTeamOf(vmMe()); }
 // 球下一格會在哪裡（比賽中觸球判斷用：最近的那一刻就碰，不等球跑過頭）
 function vbNext(b) { const h = (VB.dt || 1 / 60) * VB.ts; return new THREE.Vector3(b.m.position.x + b.v.x * h, b.m.position.y + b.v.y * h - 4.9 * h * h, b.m.position.z + b.v.z * h); }
 function vbUpdate(dt) { VB.dt = dt; emoStep(); vbBlockHands(dt); vbRecvHands(dt); hands.position.x += ((walk.air && walk.air.block ? (walk.blkShift || 0) * 0.7 : 0) - hands.position.x) * 0.4;   /* 第一人稱攔網的雙手跟著左右移 */ vbAimRing(); vbTurn(dt); vbParts(dt); vbSwingStep(dt); vbOverheadStep(); vbRecvStep(); vbSetStep(); vbNpcStep(dt); vbCamAssist(dt); vbRings(); vbCue(); }
