@@ -145,7 +145,7 @@
         return;
       }
       if (phase === 'menu') {
-        menu.innerHTML = '<h2>練習模式</h2><p class="vb-tut-lead">要怎麼練？</p><div class="vb-tut-cards">'
+        menu.innerHTML = '<h2>練習模式</h2><button class="vb-tut-exit" data-action="exit">回大廳</button><p class="vb-tut-lead">要怎麼練？</p><div class="vb-tut-cards">'
           + '<section class="vb-tut-card vb-tut-main"><h3>📘 新手教學</h3><p>從移動、接球、舉球、攻擊、發球到攔網，六段一步一步帶你做一遍，每一步都會提示要按哪個鍵。</p>'
           + '<button class="vb-tut-big" data-action="lessons">選擇教學</button></section>'
           + '<section class="vb-tut-card"><h3>🏐 自由練習</h3><p>自己拿球發球、叫陪練舉球或對碰。靠近球車可拖著走，再放到場邊取球。</p>'
@@ -320,6 +320,7 @@
         @media (max-height: 760px) { .vb-tut-panel { top: 12vh; max-height: calc(88vh - 290px); } }
       `;
       style.textContent+='.vb-tut-progress{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:151;display:flex;align-items:center;gap:10px;padding:8px 14px;background:#14212cdd;border-radius:24px;color:#fff;font:13px sans-serif;pointer-events:none}.vb-tut-progress[hidden]{display:none}.vb-tut-progress i{width:15px;height:15px;border:2px solid #f5cd4f;border-radius:50%;background:#263646}.vb-tut-progress i.done{background:#45d58a;border-color:#78f5b4}';
+      style.textContent+='.vb-tut-exit{display:none}';   // 只有手機顯示（src/gym/style.css 的 body.touch-ui）
       style.textContent+='.vb-tut-route{display:block;font-size:21px;color:#ffdc68;padding:8px 0}.vb-tut-stamina .sta{width:min(560px,70vw);height:32px;bottom:100px}.vb-tut-stamina .sta b{font-size:19px}';
       document.head.append(style);
       menu = document.createElement('section'); menu.className = 'vb-tut-menu'; menu.setAttribute('aria-label', '新手教學選單');
@@ -352,7 +353,7 @@
         phase = 'drill'; render();
       };
       const lessons = () => { phase = 'lessons'; render(); };
-      const actions = { open, lessons, setup, beginDrill, stop: quit, free: quit, full: startFull, next: nextSection, reset, skip: () => succeed(true) };
+      const actions = { open, lessons, setup, beginDrill, stop: quit, free: quit, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true) };
       const click = event => {
         event.stopPropagation();
         const b = event.target.closest('button');

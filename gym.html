@@ -324,7 +324,6 @@ html.phone-walk #app .stage { position: fixed !important; inset: 0 !important; w
 html.phone-walk .wk-fs { display: flex; }
 html.phone-walk .walk-top { display: none; flex-wrap: wrap; justify-content: flex-end; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 44px) !important; right: max(8px, env(safe-area-inset-right, 0px)) !important; left: 8px; }
 html.phone-walk .walk-top.open { display: flex; }
-html.phone-walk #w-exit { display: none; }
 html.phone-walk .zcard { top: max(8px, env(safe-area-inset-top, 0px)); bottom: auto; left: max(8px, env(safe-area-inset-left, 0px)); width: min(250px, calc(100% - 104px)); padding: 8px 10px; }
 html.phone-walk .zcard p { display: none; } html.phone-walk .zcard h3 { font-size: 16px; margin: 2px 0 4px; }
 html.phone-walk .wk-act { bottom: auto; top: 58%; }
@@ -843,6 +842,8 @@ body.touch-ui .vb-tut-panel p { margin: 2px 0 4px; }
 body.touch-ui .vb-tut-panel button { font-size: 12px; padding: 3px 8px; }
 body.touch-ui .sta { top: auto; bottom: max(12px, env(safe-area-inset-bottom, 0px)); width: min(200px, 28vw); height: 14px; }
 body.touch-ui .sta b { left: auto; right: calc(100% + 8px); top: 50%; transform: translateY(-50%); font-size: 12px; }
+/* 練習模式面板在手機上會蓋住 ☰，所以面板右上角放「回大廳」（2026-12-01 使用者回報手機進練習模式出不去）；電腦版右上角本來就按得到，不顯示 */
+body.touch-ui .vb-tut-menu .vb-tut-exit { display: block; position: absolute; top: 18px; right: 24px; min-height: 44px; margin: 0; padding: 8px 18px; font-size: 15px; }
 body.touch-ui .vb-tut-progress { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom, 0px)) + 24px); padding: 4px 10px; }
 /* 打開 ☰：上排＝房間資訊（左）、選單按鈕（右）；第二排＝練習說明條（左）、準備框（右）；場地列在說明條下面；體力條先收起來 */
 body.touch-ui.touch-more .vb-tut-panel { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 100px); }
