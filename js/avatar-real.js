@@ -11,7 +11,8 @@ import { buildTail } from './hair-tail.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS } from './avatar-toy.js';
 
 const asset = (p) => new URL('../' + p, import.meta.url).href;
-const TARGET_H = { m: 1.88, f: 1.74 };
+const TARGET_H = { m: 1.88, f: 1.74 };   // 使用者 2026-12-01：男女身高可以不一樣；打點、攔網判定一樣
+const REACH_STD = 2.33;   // 判定的手（站著 2.37 m）對應的模型舉手高度＝男生；手比較短的模型跳起來時多升一點，手才碰得到球
 const Q_HEAD = 1.1;   // 頭稍大（跟測試頁預設一樣）
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -181,6 +182,9 @@ async function loadTpl(s) {
   }
   T.C = {}; for (const n of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', ...MAP.map(m => m[2])]) T.C[n] = rqi.clone().multiply(B[n].getWorldQuaternion(new THREE.Quaternion()));
   const hipC = wpos(B.thigh_l).add(wpos(B.thigh_r)).multiplyScalar(0.5);
+  // 站直舉手時指尖多高（肩膀＋手臂＋手掌）。比 REACH_STD 低多少＝跳起來時畫面上要多升多少（driveReal）
+  { const len = (...n) => n.slice(1).reduce((t, k, i) => t + wpos(B[n[i]]).distanceTo(wpos(B[k])), 0);
+    T.reach = wpos(B.upperarm_r).y + len('upperarm_r', 'lowerarm_r', 'hand_r', 'middle_01_r', 'middle_02_r', 'middle_03_r') + 0.025; T.airUp = Math.max(0, REACH_STD - T.reach); }
   T.hip0 = hipC.y;   // 站直時髖（兩個大腿根中間）離地高度
   T.footR = {}; for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) T.footR[n] = wpos(B[n]).y;   // 腳的骨頭離鞋底多高（貼地用）
   for (const b of skel.bones) b.quaternion.copy(b.userData.rest); root.updateMatrixWorld(true);
@@ -817,7 +821,8 @@ export function driveReal(av, dt) {
   const rigHip = av.legs[0].getWorldPosition(new THREE.Vector3()).add(av.legs[1].getWorldPosition(V1)).multiplyScalar(0.5);
   if (R.rigHip0 == null) R.rigHip0 = (av.hipH || 0.62) * gs;
   const jy = Math.max(0, av.body.position.y), jumpRig = jy * gs * (av.chibi ? (av._jk || 1) : 1);
-  const s = T.hip0 * ds / R.rigHip0, rel = rigHip.sub(gp); rel.y -= jumpRig; rel.multiplyScalar(s); rel.y += jy;
+  const s = T.hip0 * ds / R.rigHip0, rel = rigHip.sub(gp); rel.y -= jumpRig; rel.multiplyScalar(s);
+  rel.y += jy + T.airUp * ds * sstep(0, 0.7, jy);   /* 2026-12-01 實測女生扣球手離球 14 cm（舉手比男生低 23 cm，判定一樣高）：照跳躍高度慢慢多升、落地前降回來，只動畫面；男生 airUp＝0 */
   const want = gp.clone().add(rel);
   const cur = wpos(B.thigh_l).add(wpos(B.thigh_r)).multiplyScalar(0.5);
   root.position.add(g.worldToLocal(want.clone()).sub(g.worldToLocal(cur.clone()))); root.updateMatrixWorld(true);
