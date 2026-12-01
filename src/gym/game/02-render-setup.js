@@ -95,7 +95,11 @@ function lensUpdate() {
   const half = (camera.fov * Math.PI) / 360, k = fp && camera.fov > LENS.base ? Math.tan(half) / Math.tan((LENS.base * Math.PI) / 360) - 1 : 0;
   LENS.k = k; lensPass.enabled = k > 0.005; lensPass.uniforms.k.value = k; lensPass.uniforms.aspect.value = camera.aspect;
 }
-composer.addPass(new OutputPass());
+// 很飽和的顏色（例如排球的黃色）經過 AgX 會有一點負值，轉成螢幕顏色時負數開次方＝無效數字（NaN），SMAA 再把它擴散成球邊的綠色鋸齒：
+//   在 AgX 之後、轉成螢幕顏色之前把負值改成 0（大廳、監視器小視窗不經過這裡，同樣的保護在 js/ball-look.js）
+const outputPass = new OutputPass();
+{ const fs0 = outputPass.material.fragmentShader; outputPass.material.fragmentShader = fs0.replace('#ifdef SRGB_TRANSFER', 'gl_FragColor.rgb = max( gl_FragColor.rgb, vec3( 0.0 ) );\n\t\t\t#ifdef SRGB_TRANSFER'); if (outputPass.material.fragmentShader === fs0) console.warn('[畫面] OutputPass 的負值保護沒有套上（three.js 改版了？）'); }
+composer.addPass(outputPass);
 composer.addPass(smaa);
 function renderScene() { realSync(); composer.render(); }
 // 泛光效果開關（系統設定 → 畫面）：關掉＝亮處不暈開，畫面比較清楚、不會濛濛的

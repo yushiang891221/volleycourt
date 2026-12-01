@@ -32,7 +32,13 @@ function ballShader(shader) {
 	#ifdef BALL_HOT
 		outgoingLight += vec3( 1.0, 0.62, 0.12 ) * ( ${f(LIGHT.rim)} * pow( 1.0 - saturate( dot( normalize( vNormal ), normalize( vViewPosition ) ) ), 2.0 ) );
 	#endif
-	#include <opaque_fragment>`);
+	#include <opaque_fragment>`)
+    // 直接畫到畫面時（大廳、監視器小視窗）：AgX 之後的負值改成 0，不然轉成螢幕顏色會變成無效數字（NaN）
+    // 球館先畫到後製用的暫存畫面，這時不能改（黃色補償要靠負值），由 02-render-setup.js 的 OutputPass 處理
+    .replace('#include <tonemapping_fragment>', `#include <tonemapping_fragment>
+	#ifdef TONE_MAPPING
+		gl_FragColor.rgb = max( gl_FragColor.rgb, vec3( 0.0 ) );
+	#endif`);
 }
 
 export function loadBallTextures() {
