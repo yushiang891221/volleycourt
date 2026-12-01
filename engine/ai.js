@@ -224,8 +224,9 @@ export function createAi(G) {
     } else if (P.attacker === a.id && st === 2) {
       if (P.td && !P.tdDone && (G.VM.role || {})[a.id] === 'MB' && a.y <= 0 && a.vy <= 0) { P.tdDone = true; a.vy = aiJump(a, 2.0, 'jump'); a.pose = 5; a.tdFake = true; return; }   // 時間差：先小跳假裝打快攻（騙攔網），落地再照高球的時間助跑起跳   // 攻擊：照球掉到擊球高度（ATK.hitY）的時間倒推——先在助跑起點等，時間到就三步衝進去，踩到起跳點剛好起跳（不會跑進去站著等）
       // AI 攻擊（2026-11-30 使用者：AI 擊球點太高，攔網根本碰不到。以前一般在 4.0～4.3 m 打，攔網手頂最高才約 3.65 m）
-      //   vy＝起跳初速（最高約跳 1.05 m，手最高約 3.45 m；實測擊球點約 3.5 m）、hitY＝對準球掉到這個高度時跳到最高點、above＝球最多比手高多少才打得到（以前手上方將近 1 m 也算打到）
-      const ATK = { vy: 4.2, hitY: 3.4, above: 0.15 };   // 放在函式裡：檢查程式會把單一函式抽出來跑
+      //   2026-12-01 使用者：要跟專項練習攔網的扣球（3.25 m）差不多，頂多再高一點點 → 3.5 m 再降到約 3.3 m
+      //   vy＝起跳初速（最高約跳 0.87 m）、hitY＝對準球掉到這個高度時跳到最高點、above＝球最多比手高多少才打得到（以前手上方將近 1 m 也算打到）
+      const ATK = { vy: 3.82, hitY: 3.2, above: 0.12 };   // 放在函式裡：檢查程式會把單一函式抽出來跑
       const p = G.vmPredL(B, ATK.hitY) || G.vmPredL(B, 2.8);   // 舉得太低、到不了擊球高度：照 2.8 m 算
       if (a.runFor !== P) { a.runFor = P; a.run = false; }
       if (p && a.y === 0) {

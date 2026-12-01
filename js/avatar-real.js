@@ -110,7 +110,7 @@ const HANDS = {
   spike: { curl: [0.06, 0.06, 0.04], spread: 0.08, thumb: [0.0, 0.05], tspread: 0.25 },
   block: { curl: [0.02, 0.02, 0.0], spread: 0.26, thumb: [0.0, 0.0], tspread: 0.55 },
   // 第一人稱用（離鏡頭近，要更像真的手）：舉球張開微彎成碗狀、攔網張開撐住、放鬆
-  fpset: { curl: [0.06, 0.14, 0.1], spread: 0.2, thumb: [0.0, 0.1], tspread: 0.5 },
+  fpset: { curl: [0.08, 0.2, 0.14], spread: 0.26, thumb: [0.0, 0.16], tspread: 0.42 },
   fpblock: { curl: [0.03, 0.06, 0.04], spread: 0.24, thumb: [0.0, 0.05], tspread: 0.4 },
   relax: { curl: [0.34, 0.42, 0.28], spread: 0.02, thumb: [0.15, 0.2], tspread: 0.1 },
 };
@@ -180,8 +180,43 @@ async function loadTpl(s) {
   T.hip0 = hipC.y;   // 站直時髖（兩個大腿根中間）離地高度
   T.footR = {}; for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) T.footR[n] = wpos(B[n]).y;   // 腳的骨頭離鞋底多高（貼地用）
   for (const b of skel.bones) b.quaternion.copy(b.userData.rest); root.updateMatrixWorld(true);
-  hipPrep(T);
+  clothFit(T); hipPrep(T);
   return T;
+}
+// 衣服貼合（2026-12-01 使用者：坐下時屁股破圖）：被短褲蓋住的皮膚、被球衣蓋住的短褲往裡縮，彎身或坐下時才不會刺穿；
+//   布料不會陷進屁股中間那道凹縫 → 同一高度的後面中間補平到左右最凸的地方
+function clothFit(T) {
+  const { Human, shorts, jersey } = T.parts, S = Human.matrixWorld.getMaxScaleOnAxis(), low = (o, f) => { const p = o.geometry.attributes.position; let m = Infinity; for (let i = 0; i < p.count; i++) if (!f || f(p.getX(i))) m = Math.min(m, p.getY(i)); return m; };
+  const high = (o) => { const p = o.geometry.attributes.position; let m = -Infinity; for (let i = 0; i < p.count; i++) m = Math.max(m, p.getY(i)); return m; };
+  const shrink = (o, from, to, deep, ramp) => {
+    const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, nm = o.skeleton.bones.map(b => /^(pelvis|thigh|calf|spine)/.test(b.name));
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i); if (y < from || y > to) continue;
+      let w = 0; for (let k = 0; k < 4; k++) if (nm[si.getComponent(i, k)]) w += sw.getComponent(i, k); if (w < 0.6) continue;
+      const d = deep * Math.min(1, (y - from) * S / ramp) / S; p.setXYZ(i, p.getX(i) - n.getX(i) * d, p.getY(i) - n.getY(i) * d, p.getZ(i) - n.getZ(i) * d);
+    }
+    p.needsUpdate = true;
+  };
+  const hem = Math.max(low(shorts, x => x > 0), low(shorts, x => x < 0));
+  shrink(Human, hem + 0.02 / S, high(shorts) - 0.01 / S, 0.013, 0.03);
+  shrink(shorts, low(jersey) + 0.012 / S, Infinity, 0.012, 0.025);
+  for (const [o, amount] of [[jersey, 1], [shorts, 0.55]]) {
+    const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, top = low(jersey) + 0.16 / S, bot = o === shorts ? low(jersey) - 0.07 / S : -Infinity, W = 0.12 / S, bin = (y) => Math.round(y * S / 0.012), back = new Map();
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i), x = Math.abs(p.getX(i)); if (z > 0 || x > W || y > top || y < bot) continue; for (const b of [bin(y) - 1, bin(y), bin(y) + 1]) { const q = back.get(b); if (!q || z < q.z) back.set(b, { z, x }); } }
+    for (let i = 0; i < p.count; i++) {
+      const x = Math.abs(p.getX(i)), y = p.getY(i), q = back.get(bin(y)); if (!q || p.getZ(i) > q.z * 0.35 || x >= q.x || y > top || y < bot) continue;
+      const k = amount * Math.min(1, (top - y) * S / 0.06) * (bot > -1e9 ? Math.min(1, (y - bot) * S / 0.03) : 1), z = p.getZ(i); if (z <= q.z) continue;
+      p.setZ(i, z + (q.z - z) * k); const nx = n.getX(i) * (1 - 0.8 * k), L = Math.hypot(nx, n.getY(i), n.getZ(i)) || 1; n.setXYZ(i, nx / L, n.getY(i) / L, n.getZ(i) / L);
+    }
+    p.needsUpdate = n.needsUpdate = true;
+  }
+  // 球衣側邊下擺有一條摺進去的縫，側邊線畫在上面會變成鋸齒 → 撫平到最外面那一層
+  { const p = jersey.geometry.attributes.position, tp = jersey.geometry.attributes.tp, si = jersey.geometry.attributes.skinIndex, sw = jersey.geometry.attributes.skinWeight, nm = jersey.skeleton.bones.map(b => /arm|hand|clav/.test(b.name)), y0 = low(jersey), out = new Map(), key = (i, dy, dz) => `${p.getX(i) > 0}/${Math.round((p.getY(i) - y0) * S / 0.015) + dy}/${Math.round(tp.getZ(i) * S / 0.015) + dz}`;
+    const side = (i) => { if ((p.getY(i) - y0) * S > 0.2 || Math.abs(tp.getZ(i)) * S > 0.06 || Math.abs(p.getX(i)) * S < 0.08) return false; for (let k = 0; k < 4; k++) if (nm[si.getComponent(i, k)] && sw.getComponent(i, k) > 0.1) return false; return true; };
+    const ids = []; for (let i = 0; i < p.count; i++) if (side(i)) { ids.push(i); const x = Math.abs(p.getX(i)); for (const dy of [-1, 0, 1]) for (const dz of [-1, 0, 1]) { const k = key(i, dy, dz); if (!(out.get(k) > x)) out.set(k, x); } }
+    const to = ids.map(i => { const k = Math.min(1, (0.2 - (p.getY(i) - y0) * S) / 0.06) * Math.min(1, (0.06 - Math.abs(tp.getZ(i)) * S) / 0.02), x = Math.abs(p.getX(i)); return Math.sign(p.getX(i)) * (x + (out.get(key(i, 0, 0)) - x) * k); });
+    ids.forEach((i, j) => { p.setX(i, to[j]); tp.setX(i, to[j]); }); p.needsUpdate = tp.needsUpdate = true;
+  }
 }
 // 髖關節（2026-12-01 使用者：坐下時屁股的模型跑掉）：大腿抬超過 90 度時，骨盆和大腿之間的皮膚、短褲會被擠扁，胯下中間被左右腿往兩邊拉成尖角
 //   → 多一根只轉大腿一半的骨頭（thighhalf），原本「骨盆＋大腿」混在一起的點改成 骨盆→一半→大腿 漸變；越靠近胯下正中間越只跟骨盆；球衣下擺只跟到一半，不會被左右腿拉開
@@ -193,18 +228,26 @@ function hipPrep(T) {
     for (const sk of skels) { const i = sk.bones.indexOf(th); sk.boneInverses.push(sk.boneInverses[i].clone()); sk.bones.push(h); }
   }
   T.root.updateMatrixWorld(true);
+  let gap = Infinity; { const p = T.parts.shorts.geometry.attributes.position, jy = T.parts.shorts.worldToLocal(wpos(B.thigh_l)).y; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) * T.k < 0.008) gap = Math.min(gap, (p.getY(i) - jy) * T.k); gap = -gap; }   // 胯下在髖關節下面幾公尺
   for (const sk of skels) { sk.boneMatrices = new Float32Array(sk.bones.length * 16); if (sk.boneTexture) { sk.boneTexture.dispose(); sk.boneTexture = null; } sk.update(); }
   for (const o of meshes) {
-    const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, at = Object.fromEntries(o.skeleton.bones.map((b, i) => [b.name, i])), P = at.pelvis, pos = g.attributes.position, mid = 0.05 / T.k, shirt = o === T.parts.jersey, joint = new THREE.Vector3().setFromMatrixPosition(o.skeleton.boneInverses[at.thigh_l].clone().invert()).applyMatrix4(o.bindMatrixInverse).y;
+    const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, at = Object.fromEntries(o.skeleton.bones.map((b, i) => [b.name, i])), P = at.pelvis, pos = g.attributes.position, mid = 0.05 / T.k, shirt = o === T.parts.jersey, joint = new THREE.Vector3().setFromMatrixPosition(o.skeleton.boneInverses[at.thigh_l].clone().invert()).applyMatrix4(o.bindMatrix.clone().invert()), leftPos = joint.x >= 0;
     for (let i = 0; i < si.count; i++) {
       const w = new Map(); for (let k = 0; k < 4; k++) { const v = sw.getComponent(i, k); if (v > 0) { const b = si.getComponent(i, k); w.set(b, (w.get(b) || 0) + v); } }
-      let l = w.get(at.thigh_l) || 0, r = w.get(at.thigh_r) || 0, p = w.get(P) || 0; if (!l && !r) continue;
-      const both = Math.min(l, r); l -= both; r -= both; p += both * 2;
-      const x = Math.min(1, Math.abs(pos.getX(i)) / mid), y = Math.max(0, Math.min(1, ((pos.getY(i) - joint) * T.k + 0.1) / 0.07)), keep = 1 - (1 - x * x * (3 - 2 * x)) * (shirt ? 1 : y * y * (3 - 2 * y));   /* 只有胯下以上（髖關節往下 3～10 公分漸變）；大腿內側照舊跟著腿 */ p += (l + r) * (1 - keep); l *= keep; r *= keep;
-      const t = l || r, sd = l ? 'l' : 'r', sum = p + t, s = (sum ? t / sum : 0) * (shirt ? 0.5 : 1);
+      let l = w.get(at.thigh_l) || 0, r = w.get(at.thigh_r) || 0, p = w.get(P) || 0; if (!l && !r) continue; const t0 = l + r, p0 = p;
+      const both = Math.min(l, r); l -= both; r -= both;
+      const x = Math.min(1, Math.abs(pos.getX(i)) / mid), y = Math.max(0, Math.min(1, ((pos.getY(i) - joint.y) * T.k + gap + 0.03) / 0.04)), keep = 1 - (1 - x * x * (3 - 2 * x)) * (shirt ? 1 : y * y * (3 - 2 * y));   /* 只有胯下以上（胯下往下 3 公分開始漸變）；大腿內側照舊跟著腿 */ const cut = (l + r) * (1 - keep) + both * 2; p += cut * 0.1; l *= keep; r *= keep;
+      let t = l || r; const sd = l ? 'l' : 'r', sum = p + t, s = sum ? t / sum : 0;
       w.delete(at.thigh_l); w.delete(at.thigh_r); w.delete(P);
-      if (p > 0 && t > 0) { w.set(at['thighhalf_' + sd], sum * (s < 0.5 ? 2 * s : 2 - 2 * s)); if (s < 0.5) w.set(P, sum * (1 - 2 * s)); else w.set(at['thigh_' + sd], sum * (2 * s - 1)); }
-      else if (t > 0) w.set(at[(shirt ? 'thighhalf_' : 'thigh_') + sd], t); else w.set(P, p);
+      if (shirt) {   /* 球衣橫跨屁股中間：越靠近正中間，左右兩邊各跟一半 */
+        const xa = Math.min(1, Math.abs(pos.getX(i)) * T.k / 0.11), own = 0.5 + 0.5 * xa * xa * (3 - 2 * xa), mine = pos.getX(i) >= 0 === leftPos ? 'l' : 'r';
+        w.set(P, p0); w.set(at['thighhalf_' + mine], t0 * own); w.set(at['thighhalf_' + (mine === 'l' ? 'r' : 'l')], t0 * (1 - own));
+      } else {
+      if (cut > 0) for (const q of ['l', 'r']) w.set(at['thighhalf_' + q], cut * 0.45);   /* 胯下正中間：左右各跟一半（只跟骨盆的話，腿抬起來時中間會掉下來變成一個尖角） */
+      const add = (b, v) => w.set(b, (w.get(b) || 0) + v);
+      if (p > 0 && t > 0) { add(at['thighhalf_' + sd], sum * (s < 0.5 ? 2 * s : 2 - 2 * s)); if (s < 0.5) add(P, sum * (1 - 2 * s)); else add(at['thigh_' + sd], sum * (2 * s - 1)); }
+      else if (t > 0) add(at['thigh_' + sd], t); else add(P, p);
+      }
       const top = [...w].filter(e => e[1] > 1e-5).sort((a, b) => b[1] - a[1]).slice(0, 4), n = top.reduce((a, e) => a + e[1], 0);
       for (let k = 0; k < 4; k++) { si.setComponent(i, k, top[k] ? top[k][0] : 0); sw.setComponent(i, k, top[k] ? top[k][1] / n : 0); }
     }

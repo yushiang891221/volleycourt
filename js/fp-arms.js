@@ -35,7 +35,7 @@ function armGeo(o, sleeve) {
     const pos = ng.attributes.position, key = (i) => [0, 1, 2].map(c => Math.round(pos.getComponent(i, c) * 5000)).join(',');   // 同一個位置的點（貼圖接縫會重複）當成同一點
     const keys = new Map(); for (const i of sideOf.keys()) keys.set(i, key(i));
     const edges = new Map(); for (let t = 0; t < idx.length; t += 3) for (const [a, b] of [[idx[t], idx[t + 1]], [idx[t + 1], idx[t + 2]], [idx[t + 2], idx[t]]]) { const ka = keys.get(a), kb = keys.get(b), k = ka < kb ? ka + '|' + kb : kb + '|' + ka, e = edges.get(k); if (e) e.n++; else edges.set(k, { n: 1, a, b }); }
-    const joint = (name) => V(0, 0, 0).setFromMatrixPosition(o.skeleton.boneInverses[names.indexOf(name)].clone().invert()).applyMatrix4(o.bindMatrixInverse);
+    const joint = (name) => V(0, 0, 0).setFromMatrixPosition(o.skeleton.boneInverses[names.indexOf(name)].clone().invert()).applyMatrix4(o.bindMatrix.clone().invert());   // 不能用 bindMatrixInverse：它會跟著模型現在的位置變
     for (const [s, side] of ['l', 'r'].entries()) {
       const S = joint('upperarm_' + side), ax = joint('lowerarm_' + side).sub(S), L = ax.length(); ax.normalize();
       const along = (i) => V(pos.getX(i), pos.getY(i), pos.getZ(i)).sub(S).dot(ax);
