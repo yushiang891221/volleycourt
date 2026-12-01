@@ -7,9 +7,10 @@
 //   每張圖下面的「穿出」＝本來看得到球衣、整個人一起畫時卻變成褲子／皮膚的像素數（只有從背後看才準：正面的大腿、手本來就會擋住球衣）
 import * as THREE from 'three';
 import { preloadAvatars, lookFromReal, applyStaticPose } from '../js/avatar-toy.js';
-import { preloadReal, makePlayer, syncReal, realReadyOf } from '../js/avatar-real.js';
+import { preloadReal, makePlayer, syncReal, realReadyOf, realFontsOf } from '../js/avatar-real.js';
 import { AVP } from '../js/emote-keys.js';
 import * as RL from '../js/real-look.js';
+import * as JY from '../js/jersey.js';
 const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.AgXToneMapping; R.toneMappingExposure = 1.05;
 const scene = new THREE.Scene(), BG = new THREE.Color('#CDBFA9'); scene.background = BG;
 scene.add(new THREE.HemisphereLight('#FFF6EA', '#A98458', 1.5)); const sun = new THREE.DirectionalLight('#FFFFFF', 2.3); sun.position.set(2.5, 6, 4); scene.add(sun);
@@ -41,7 +42,7 @@ window.sheet = async ({ poses = ['crouch'], yaws = [180], sexes = [0, 1], tops =
   const cam = new THREE.PerspectiveCamera(fov, w / h, 0.05, 20), p = new THREE.Vector3();
   for (const sex of sexes) for (const top of tops) {
     const look = lookFromReal(RL.normReal({ ...RL.REAL_DEFAULTS[sex], top })); if (look.top !== top) look.top = top;
-    const av = makePlayer(look, kit, 1); scene.add(av.g); syncReal(av); await realReadyOf(av);
+    const av = makePlayer(look, kit, 1); scene.add(av.g); syncReal(av); await realReadyOf(av); await realFontsOf(av);
     for (const pose of poses) {
       const P = typeof pose === 'string' ? AVP[pose] : pose.P, name = typeof pose === 'string' ? pose : pose.name;
       applyStaticPose(av, P); av.g.updateMatrixWorld(true); for (let k = 0; k < 8; k++) syncReal(av, 0.1);
@@ -60,5 +61,5 @@ window.sheet = async ({ poses = ['crouch'], yaws = [180], sexes = [0, 1], tops =
   }
   return log;
 };
-Object.assign(window, { AVP, RL, THREE, ready: true });
+Object.assign(window, { AVP, RL, JY, THREE, ready: true });
 </script>
