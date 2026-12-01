@@ -11,13 +11,22 @@ function preferences(raw) {
 }
 {
   const p=preferences().api;
-  for(const [a,code] of Object.entries({w:'KeyW',s:'KeyS',a:'KeyA',d:'KeyD',shift:'Shift',crouch:'Control',v:'KeyV',b:'KeyB',q:'KeyC',1:'',2:'',3:'',oh:'KeyE',sf:'KeyQ',6:'Digit1',4:'Digit2',5:'Digit3',interact:'KeyF',ready:'KeyH'}))assert.equal(p.values.keys[a],code);
+  for(const [a,code] of Object.entries({w:'KeyW',s:'KeyS',a:'KeyA',d:'KeyD',shift:'Shift',crouch:'Control',v:'KeyV',b:'KeyB',oh:'KeyE',sf:'KeyQ',interact:'KeyF',ready:'KeyH'}))assert.equal(p.values.keys[a],code);
+  // 2026-12-02 使用者：1／2／3、C、J／K／L 用不到了 → 沒有這些動作，按了也沒反應
+  for(const a of ['q','1','2','3','4','5','6','j','k','l']){assert(!p.bindings.some(([x])=>x===a),a+' 要拿掉');assert(!(a in p.values.keys));}
+  for(const code of ['Digit1','Digit2','Digit3','KeyC','KeyJ','KeyK','KeyL'])assert.equal(p.key({key:'',code}),'',code+' 不能有動作');
   assert.equal(new Set(Object.values(p.values.keys).filter(Boolean)).size,p.bindings.filter(b=>b[2]).length,'every default has a unique key');
   const old={...p.values,controlVersion:1,volume:37,keys:{...p.values.keys,w:'KeyI',b:'KeyB',e:'KeyE',q:'KeyQ',f:'KeyF',ready:'KeyR'}};delete old.keys.interact;
   const migrated=preferences(old).api;assert.equal(migrated.values.keys.b,'KeyB');assert.equal(migrated.values.keys.ready,'KeyH');assert.equal(migrated.values.keys.w,'KeyI');assert.equal(migrated.values.volume,37);
-  const saved=preferences();saved.api.bind('q','KeyZ');saved.api.update({setFast:13,setSlow:6,setCharge:1.2});
+  const saved=preferences();saved.api.bind('b','KeyZ');saved.api.update({setFast:13,setSlow:6,setCharge:1.2});
   const reloaded=preferences(JSON.parse(saved.store.get('vb.settings'))).api;
-  assert.equal(reloaded.values.keys.q,'KeyZ');assert.equal(reloaded.values.setFast,13);
+  assert.equal(reloaded.values.keys.b,'KeyZ');
+  { // 以前存過的七個鍵讀進來要丟掉；自己改過的其他鍵要留著；空出來的鍵可以拿去設別的動作
+    const v5={...p.values,controlVersion:5,keys:{...p.values.keys,q:'KeyC',1:'',2:'',3:'',6:'Digit1',4:'Digit2',5:'Digit3',j:'KeyJ',k:'KeyK',l:'KeyL',v:'KeyN',p:'KeyO'}};
+    const now=preferences(v5).api;for(const a of ['q','1','2','3','4','5','6','j','k','l'])assert(!(a in now.values.keys),a);
+    assert.equal(now.values.keys.v,'KeyN');assert.equal(now.values.keys.p,'KeyO');assert.equal(now.values.keys.sf,'KeyQ');assert.equal(now.values.keys.oh,'KeyE');
+    assert(now.bind('v','KeyC'));assert.equal(now.key({key:'c',code:'KeyC'}),'v');
+  }assert.equal(reloaded.values.setFast,13);
   assert(!p.bindings.some(([,label])=>label.includes('打短')));
   console.log('PASS keyboard preset, migration, no R/ready conflict, remapping and set-speed persistence');
 }
@@ -40,16 +49,15 @@ function fixture() {
 }
 {
   const {c,key,events}=fixture();
-  key('keydown','c','KeyC');assert(c.SETM.m.all);assert(!events.includes('receive'));
-  key('keyup','c','KeyC');assert.equal(c.SETM.m,null);
+  for(const [k,code] of [['c','KeyC'],['1','Digit1'],['2','Digit2'],['3','Digit3'],['j','KeyJ'],['k','KeyK'],['l','KeyL']]){key('keydown',k,code);key('keyup',k,code);}
+  assert(!c.SETM.m);assert.equal(events.length,0,'拿掉的七個鍵按了不能有反應：'+JSON.stringify(events));
   key('keydown','z','KeyZ');assert(!c.walk.setAim);assert(!events.includes('interact'));
   key('keydown','v','KeyV');assert(events.includes('receive'));
   key('keydown','b','KeyB');assert(events.includes('block'));assert(!events.includes('ready'));
   key('keydown','h','KeyH');assert(events.includes('ready'));
   key('keydown','f','KeyF');assert(events.includes('interact'));
-  c.VBSettings.bind('q','KeyZ');key('keydown','c','KeyC');assert.equal(c.SETM.m,null);
-  key('keydown','z','KeyZ');assert(c.SETM.m.all);key('keyup','z','KeyZ');assert.equal(c.SETM.m,null);
-  console.log('PASS wheel Q press/release, E reserved, V/R/F/H and remapped Q');
+  c.VBSettings.bind('v','KeyZ');events.length=0;key('keydown','v','KeyV');assert(!events.includes('receive'));key('keydown','z','KeyZ');assert(events.includes('receive'));
+  console.log('PASS removed keys do nothing, V/B/H/F work and V can be remapped');
 }
 const COURT={id:'c',x:0,z:0,rot:0};
 const deg=Math.PI/180;

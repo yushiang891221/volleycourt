@@ -1010,8 +1010,8 @@ body.lobby-mode #game-loading { display: none !important; }   /* 大廳背景：
       <div class="room-info"><strong id="room-title">練習模式</strong><p id="room-status">單人練習 · 你是房主</p><details><summary id="room-count">1 / 20 人 · 名單</summary><ul id="room-list"></ul></details></div>
       <div id="room-panel" hidden><label>全房間球速 <select id="room-speed"><option value="0.55">很慢（55%）</option><option value="0.7">慢（70%）</option><option value="1">正常（100%）</option></select></label><p>人跑、跳的速度不變</p><label class="room-size">每隊人數 <output id="room-size-value">2 對 2</output><input id="room-size" type="range" min="1" max="6" step="1" value="2"><span id="room-size-note"></span></label><button id="room-close" type="button">完成</button></div>
       <div id="room-flow"><button id="room-ready" type="button">準備</button> <button id="room-start" type="button" hidden>開始遊戲</button><p id="room-flow-note">走到球場上按準備</p><p id="room-ready-list"></p></div>
-      <div class="wk-keys" id="wk-keys" aria-label="鍵盤操作配置"><div><span><kbd data-key="sf">Q</kbd><small>上手／正舉</small></span><span><kbd data-key="w">W</kbd><small>前進</small></span><span><kbd data-key="oh">E</kbd><small>背舉</small></span><span><kbd data-key="b">B</kbd><small>攔網</small></span></div><div><span><kbd data-key="a">A</kbd><small>左移</small></span><span><kbd data-key="s">S</kbd><small>後退</small></span><span><kbd data-key="d">D</kbd><small>右移</small></span><span><kbd data-key="interact">F</kbd><small>互動</small></span></div><div><span><kbd data-key="shift">Shift</kbd><small>衝刺</small></span><span><kbd data-key="crouch">Ctrl</kbd><small>蹲下</small></span><span><kbd data-key="v">V</kbd><small>接球</small></span><span><kbd data-key=" ">空白</kbd><small>跳躍</small></span></div><p>左鍵：拿球／扣球／發球區發球<br>舉球：按住 <kbd data-key="sf">Q</kbd>／<kbd data-key="oh">E</kbd>，越久越大力，球到手上放開<br><kbd data-key="q">C</kbd> 舉球輪盤（滾輪換前／後排）<br>後排舉球：<kbd data-key="6">1</kbd> 後排 5 號 <kbd data-key="4">2</kbd> 後中 <kbd data-key="5">3</kbd> 老三</p></div>
-      <p class="walk-help" id="walk-help"><kbd data-key="w">W</kbd><kbd data-key="a">A</kbd><kbd data-key="s">S</kbd><kbd data-key="d">D</kbd> 移動 · <kbd data-key="shift">Shift</kbd> 衝刺 · <kbd data-key="crouch">Ctrl</kbd> 蹲下<br><kbd data-key="v">V</kbd> 接球 · <kbd data-key="b">B</kbd> 攔網 · <kbd data-key=" ">空白</kbd> 跳躍<br>按住 <kbd data-key="sf">Q</kbd> 正舉／上手接球、<kbd data-key="oh">E</kbd> 背舉：按越久越大力，球到手上時放開<br><kbd data-key="q">C</kbd> 舉球輪盤（滾輪切前／後排）<br>左鍵：空手拿球（練習）／攻擊來球；持球扣出；站在底線後的發球區才發球<br>右鍵：吊球／發球區飄球 · <kbd data-key="interact">F</kbd> 場景互動 · <kbd data-key="f">X</kbd> 拋給隊友<br><kbd data-key="p">P</kbd> 切換視角 · <kbd data-key="ready">H</kbd> 準備 · Enter 聊天<br>Esc 放開滑鼠；右上角 ⚙ 可查看與調整鍵位</p>
+      <div class="wk-keys" id="wk-keys" aria-label="鍵盤操作配置"><div><span><kbd data-key="sf">Q</kbd><small>上手／正舉</small></span><span><kbd data-key="w">W</kbd><small>前進</small></span><span><kbd data-key="oh">E</kbd><small>背舉</small></span><span><kbd data-key="b">B</kbd><small>攔網</small></span></div><div><span><kbd data-key="a">A</kbd><small>左移</small></span><span><kbd data-key="s">S</kbd><small>後退</small></span><span><kbd data-key="d">D</kbd><small>右移</small></span><span><kbd data-key="interact">F</kbd><small>互動</small></span></div><div><span><kbd data-key="shift">Shift</kbd><small>衝刺</small></span><span><kbd data-key="crouch">Ctrl</kbd><small>蹲下</small></span><span><kbd data-key="v">V</kbd><small>接球</small></span><span><kbd data-key=" ">空白</kbd><small>跳躍</small></span></div><p>左鍵：拿球／扣球／發球區發球<br>舉球：按住 <kbd data-key="sf">Q</kbd>／<kbd data-key="oh">E</kbd>，越久越大力，球到手上放開</p></div>
+      <p class="walk-help" id="walk-help"><kbd data-key="w">W</kbd><kbd data-key="a">A</kbd><kbd data-key="s">S</kbd><kbd data-key="d">D</kbd> 移動 · <kbd data-key="shift">Shift</kbd> 衝刺 · <kbd data-key="crouch">Ctrl</kbd> 蹲下<br><kbd data-key="v">V</kbd> 接球 · <kbd data-key="b">B</kbd> 攔網 · <kbd data-key=" ">空白</kbd> 跳躍<br>按住 <kbd data-key="sf">Q</kbd> 正舉／上手接球、<kbd data-key="oh">E</kbd> 背舉：按越久越大力，球到手上時放開<br>左鍵：空手拿球（練習）／攻擊來球；持球扣出；站在底線後的發球區才發球<br>右鍵：吊球／發球區飄球 · <kbd data-key="interact">F</kbd> 場景互動 · <kbd data-key="f">X</kbd> 拋給隊友<br><kbd data-key="p">P</kbd> 切換視角 · <kbd data-key="ready">H</kbd> 準備 · Enter 聊天<br>Esc 放開滑鼠；右上角 ⚙ 可查看與調整鍵位</p>
       <div class="wk-cross" id="wk-cross" aria-hidden="true"></div>
       <div class="set-wheel" id="set-menu" hidden><i id="set-cur"></i></div>
       <div class="emo-menu" id="emo-menu" hidden><i id="emo-cur"></i></div>
@@ -1043,7 +1043,7 @@ body.lobby-mode #game-loading { display: none !important; }   /* 大廳背景：
       <div class="vb-ring" id="vb-ring" hidden></div>
       <div class="vm-hud" id="vm-hud" hidden><div class="vm-sb"><b id="vm-title">🏖️ 2 對 2</b><span id="vm-a">你們</span><em id="vm-sc">0：0</em><span id="vm-b">AI 隊</span><small id="vm-tc">先到 7 分</small><button type="button" id="vm-x">離開</button></div><div class="vm-msg" id="vm-msg" hidden></div><div class="vm-grade" id="vm-grade" hidden></div><div class="vm-cd" id="vm-cd" hidden></div><div class="vm-rot" id="vm-rot" hidden></div></div>
       <div class="rk-hud" id="rk-hud" hidden><div class="rk-top"><span id="rk-a"></span><b id="rk-sc">0：0</b><span id="rk-b"></span><button type="button" id="rk-rec">● 錄影</button><button type="button" id="rk-play" disabled>▶ 回放</button><button type="button" id="rk-x">離開對戰</button></div><div class="rk-msg" id="rk-msg" hidden></div><p class="rk-tip" id="rk-tip"></p></div>
-      <div class="rk-pad" id="rk-pad" hidden><button type="button" class="soft" data-rk="soft">軟<small>J</small></button><button type="button" class="lob" data-rk="lob">挑<small>L</small></button><button type="button" class="main" data-rk="drive">抽<small>K</small></button><button type="button" class="jump" data-rk="jump">跳<small>空白</small></button></div>
+      <div class="rk-pad" id="rk-pad" hidden><button type="button" class="soft" data-rk="soft">軟</button><button type="button" class="lob" data-rk="lob">挑</button><button type="button" class="main" data-rk="drive">抽</button><button type="button" class="jump" data-rk="jump">跳<small>空白</small></button></div>
       <div class="rk-menu" id="rk-menu" hidden></div>
       <div class="zcard out" id="zcard" aria-live="polite"><div class="zc-k"><span id="zc-k"></span><span id="zc-n"></span></div><h3 id="zc-t"></h3><p id="zc-d"></p><dl id="zc-dl"></dl></div>
       <div class="joy" id="joy" hidden><b class="joy-run" id="joy-run">左半邊按住＝移動</b><i></i></div>
@@ -10218,18 +10218,16 @@ addEventListener('keydown', (e) => {
   if (k === 'crouch') { e.preventDefault(); if (!walk.paused) { walk.crouch = true; walk.crouchCtrl = e.key === 'Control'; } return; }   // 蹲下（按住）：接重扣比較穩
   if ((k === 'ready' || k === 'start') && !e.repeat && !walk.paused) { e.preventDefault(); if (k === 'ready') roomReady(); else roomStart(); return; }
   if (typeof ROOM_UI !== 'undefined' && ROOM_UI?.picking) return;
-  if (VM.on && roomSpectator() && ['v','oh','sf','q','e','1','2','3','4','5','6','b','f'].includes(k)) { e.preventDefault(); return; }
+  if (VM.on && roomSpectator() && ['v','oh','sf','b','f'].includes(k)) { e.preventDefault(); return; }
   if (k === 'escape' && RP.on) { e.preventDefault(); closeReplay(); return; }
   if (k === 'escape' && !$('rk-menu').hidden && !window.__rkOn && VM.phase !== 'over') { e.preventDefault(); $('rk-menu').hidden = true; return; }
   if (k === 'escape') { e.preventDefault(); setMenuClose(false); vbManualSetCancel(); if (!$('pcwin').hidden) { if (pc.app) pcClose(); else closePC(); return; } if (walk.paused) { closeModals(); return; } if (document.pointerLockElement) { document.exitPointerLock(); return; } if (performance.now() - pointerLockOffT < 400) return; if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; } return; }   // Esc 不再打開設定（用右上角 ⚙ 設定）   // Esc：先放開滑鼠，再按一次離開全螢幕
   if (walk.paused) return;
   if (window.__rkOn && rkKey(k)) { e.preventDefault(); return; }
   if (k === 'interact' && !e.repeat) { e.preventDefault(); if (!VM.on || walk.sit || (walk.focus && walk.focus.kind !== 'ball')) doInteract(); return; }
-  if (k === 'q' && !e.repeat) { e.preventDefault(); setWheelOpen(); return; }
   if ((k === 'sf' || k === 'oh') && vbManualSetOn()) { e.preventDefault(); if (!e.repeat && !e.metaKey) vbManualSetPrepare(k === 'oh'); return; }   // Q＝上手（正舉／上手接球）、E＝背舉：按住抬手集氣、放開推出去
   if (k === 'oh' && !e.repeat && !e.metaKey) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbOverheadReceive(); return; }
   if (k === 'v' && !e.repeat && !e.metaKey) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbReceive(); return; }   // 接球：V（按住 Shift＝撲救）
-  if (['1', '2', '3', '4', '5', '6'].includes(k) && !e.repeat) { e.preventDefault(); const n = k === '6' ? 7 : Number(k); if (SETM.m && SETM.m.n === n) { setMenuClose(true); return; } if (n <= 3 && !walk.hold && !skill.mode && !coarse() && locked()) setMenuOpen(n); else vbSet(n); return; }   // 滑鼠沒鎖成準心時拖不動轉盤：直接照預設舉，不會卡住等 2.5 秒   // 1～3：按住出現左右選項
   if (k === ' ') { e.preventDefault(); walk.keys.add(' '); if (!e.repeat) { if (walk.hold && vbAtServeLine()) startJumpServe(); else vbJump('attack', true); } return; }
   if (k === 'b' && !e.repeat) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbJump('block'); return; }
   if (k === 't') { e.preventDefault(); if (!e.repeat) emoMenuOpen(); return; }   // 互動選單：按住 T，游標往左擊掌、往右嘲諷，放開確定
@@ -10239,7 +10237,7 @@ addEventListener('keydown', (e) => {
   if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) { e.preventDefault(); walk.keys.add(k); }
 }, true);
 addEventListener('blur', () => { walk.crouch = false; vbManualSetCancel(); });
-addEventListener('keyup', (e) => { const k = VBSettings.key(e); if (walk.setAim && !walk.setAim.shot && k === (walk.setAim.back ? 'oh' : 'sf')) vbManualSetRelease();   /* 放開 Q／E＝推球 */ if (k === 'crouch' || e.key === 'Control') walk.crouch = false; if (k === 't') emoMenuClose(true); if (SETM.m && k === (SETM.m.all ? 'q' : String(SETM.m.n))) setMenuClose(true); /* 放開數字鍵就舉：點一下＝預設、按住拖滑鼠再放開＝選的那個 */ if (k === 'v' && typeof vbReceiveEnd === 'function') vbReceiveEnd(); if (k === ' ' && typeof vbJumpRelease === 'function') vbJumpRelease(); walk.keys.delete(k); });
+addEventListener('keyup', (e) => { const k = VBSettings.key(e); if (walk.setAim && !walk.setAim.shot && k === (walk.setAim.back ? 'oh' : 'sf')) vbManualSetRelease();   /* 放開 Q／E＝推球 */ if (k === 'crouch' || e.key === 'Control') walk.crouch = false; if (k === 't') emoMenuClose(true); if (k === 'v' && typeof vbReceiveEnd === 'function') vbReceiveEnd(); if (k === ' ' && typeof vbJumpRelease === 'function') vbJumpRelease(); walk.keys.delete(k); });
 addEventListener('blur', () => walk.keys.clear());
 addEventListener('blur', () => vbReceiveEnd());   // 視窗失焦：當作放開 V
 // 按鍵、滑鼠鍵卡住的保險（2026-11-18 使用者：Ctrl＋右鍵卡住後角色自己一直往右走）
@@ -10502,7 +10500,7 @@ function rkStart(c, o = {}) {
   if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
   skill.mode = null; hands.visible = false; $('wk-combo').hidden = true; walk.keys.clear();
   unlockMouse(); $('walk-ui').classList.add('rk'); updateLockHint();
-  $('rk-hud').hidden = false; $('rk-pad').hidden = !coarse(); $('rk-menu').hidden = true;
+  $('rk-hud').hidden = false; $('rk-pad').hidden = false; $('rk-menu').hidden = true;
   camera.fov = 60; camera.updateProjectionMatrix();
   rkSetupServe();
   toast(RK.netOp ? `跟 ${RK.P[-RK.my].name} 的${RK.S.name}單打開始！` : `${RK.S.name}單打：對手 AI（${RK_LV[RK.opt.lv].name}），先到 ${RK.st.to} 分`);
@@ -10900,8 +10898,8 @@ function rkHud() {
   $('rk-sc').textContent = `${a}：${b}`;
   const touch = coarse(), bd = RK.k === 'bd';
   $('rk-tip').textContent = RK.phase === 'serve' && meSrv
-    ? (bd ? (touch ? '你發球：軟＝短球、抽＝平快、挑＝長球' : '你發球：J 短球・K 平快・L 長球') : (touch ? '你發球：按任一顆（低手發到對角，要過廚房線）' : '你發球：J／K／L 任一鍵（低手發到對角，要過廚房線）'))
-    : touch ? '搖桿推到底衝刺（耗體力）・圓圈縮到球上時按・跳起來按「抽」＝跳殺・衝刺中按擊球鍵＝撲救' : `WASD 跑位・Shift 衝刺（耗體力）・J 軟・K 抽・L 挑・圓圈縮到球上時按（太早太晚會揮空）・空白鍵跳、跳到最高點按 K＝跳殺・Shift＋擊球鍵＝撲救・按著 A／D 控制左右${bd ? '' : '・匹克球要先讓發球、接發球各落地一次'}`;
+    ? (bd ? (touch ? '你發球：軟＝短球、抽＝平快、挑＝長球' : '你發球：軟＝短球、抽＝平快、挑＝長球') : (touch ? '你發球：按任一顆（低手發到對角，要過廚房線）' : '你發球：按任一顆（低手發到對角，要過廚房線）'))
+    : touch ? '搖桿推到底衝刺（耗體力）・圓圈縮到球上時按・跳起來按「抽」＝跳殺・衝刺中按擊球鍵＝撲救' : `WASD 跑位・Shift 衝刺（耗體力）・右下角按鈕擊球・圓圈縮到球上時按（太早太晚會揮空）・空白鍵跳、跳到最高點按「抽」＝跳殺・Shift＋擊球鍵＝撲救・按著 A／D 控制左右${bd ? '' : '・匹克球要先讓發球、接發球各落地一次'}`;
 }
 function rkPress(shot) {
   if (!RK.on || RK.phase === 'over') return;
@@ -10925,7 +10923,7 @@ function rkOpenMenu(it) {
     <label class="rk-chk"><input type="checkbox" id="rk-assist"${RK.opt.assist ? ' checked' : ''}> 擊球輔助（沒按方向時自動跑到站位圈、擊球範圍變大）</label>
     <label class="rk-chk"><input type="checkbox" id="rk-hint"${RK.opt.hint ? ' checked' : ''}> 顯示落點和站位圈</label>
     <div class="rk-btns"><button type="button" class="primary" data-rkm="ai">跟 AI 打</button><button type="button" data-rkm="net">${NET.on ? '連線對打（等房間裡的人）' : '連線對打（先開「多人連線」）'}</button><button type="button" data-rkm="close">取消</button></div>
-    <p class="rk-sub" style="margin-top:10px">${coarse() ? '左邊搖桿跑位；右邊「軟／抽／挑」三顆鍵' : 'WASD 跑位・J 軟・K 抽・L 挑'}：按下去就揮拍，球旁邊的圓圈縮到球上時按最準（PERFECT），太早太晚會揮空。站太近、太遠或撈太低，回球都會變差。</p></div>`;
+    <p class="rk-sub" style="margin-top:10px">${coarse() ? '左邊搖桿跑位；右邊「軟／抽／挑」三顆鍵' : 'WASD 跑位・右下角「軟／抽／挑」三顆鍵'}：按下去就揮拍，球旁邊的圓圈縮到球上時按最準（PERFECT），太早太晚會揮空。站太近、太遠或撈太低，回球都會變差。</p></div>`;
   m.hidden = false; unlockMouse();
 }
 function rkMenuClick(e) {
@@ -10974,11 +10972,8 @@ function rkOnNet(d, from) {
   else if (d.e === 'bye') { rkStop(true); toast('對手離開了，對戰結束'); }
 }
 function rkKey(k) {
-  if (k === 'j') { rkPress('soft'); return true; }
-  if (k === 'k') { rkPress('drive'); return true; }
-  if (k === 'l') { rkPress('lob'); return true; }
   if (k === ' ') { rkJump(); return true; }
-  if (['e', 'q', 'f'].includes(k)) { if (performance.now() - (RK.keyT || 0) > 4000) { RK.keyT = performance.now(); toast('對戰中用 J 軟、K 抽、L 挑擊球；空白鍵跳、Shift 衝刺'); } return true; }
+  if (['e', 'q', 'f'].includes(k)) { if (performance.now() - (RK.keyT || 0) > 4000) { RK.keyT = performance.now(); toast('對戰中用右下角的按鈕擊球；空白鍵跳、Shift 衝刺'); } return true; }
   return false;
 }
 $('rk-menu').addEventListener('click', rkMenuClick);
@@ -12040,7 +12035,7 @@ function setWheelOpen(page = SETM.page) {
     o.addEventListener('pointerenter',()=>setMenuHover(i)); el.appendChild(o);
   });
   const center=document.createElement('div'); center.className='sw-center';
-  center.innerHTML='<strong>'+(page?'後排':'前排')+'</strong><small>滾輪換頁<br>放開 '+VBSettings.keyName(VBSettings.values.keys.q)+' 舉球</small>';
+  center.innerHTML='<strong>'+(page?'後排':'前排')+'</strong><small>另一指換頁<br>放開舉球</small>';
   el.appendChild(center); el.style.background=''; el.style.setProperty('--sector','linear-gradient(transparent,transparent)');
   $('set-cur').style.transform='translate(0px,0px)'; el.hidden=false;
 }
@@ -13214,7 +13209,7 @@ function vmOpenMenu(c) {
     <p class="rk-sub">AI 強度（隊友和對手一樣）</p><div class="rk-seg">${vmLvChoices().map((k) => `<button type="button" data-vmlv="${k}" aria-pressed="${VM_OPT.lv === k}">${VM_LEVELS[k].name}</button>`).join('')}</div>
     <p class="rk-sub">要贏 2 分，最多打到 ${VM_OPT.to + 2} 分。球落在哪一邊的場內那一邊失分；打出界是最後碰球的那一隊失分（攔網碰到出界＝打手出界，攻擊方得分）；同一隊最多碰 3 次。高手以上的 AI 會上網攔網。</p>
     <div class="rk-btns">${mates[0] || opps.length ? `<button type="button" class="primary" data-vm="go">開始：你＋${mates[0] ? esc(mates[0].n) : 'AI'} 對 ${oppTxt}</button>` : ''}<button type="button"${mates[0] || opps.length ? '' : ' class="primary"'} data-vm="goai">開始：你＋AI 對 AI 隊</button><button type="button" data-vm="sta">⚙️ 體力設定</button><button type="button" data-vm="close">取消</button></div>
-    <p class="rk-sub" style="margin-top:10px">按住 V 接球（滑鼠左右轉手臂）、按住 Q 正舉／上手接球、E 背舉（按越久越大力，球到手上時放開）、C 舉球輪盤（AI 隊友要舉球時按 1～4＝喊球：4 號位／快攻／2 號位／後排中間）、W 助跑＋空白鍵起跳、空中按住滑鼠左鍵蓄力、放開扣球（金色格最強最準）、右鍵吊球、B 攔網、拿著球按左鍵發球</p></div>`;
+    <p class="rk-sub" style="margin-top:10px">按住 V 接球（滑鼠左右轉手臂）、按住 Q 正舉／上手接球、E 背舉（按越久越大力，球到手上時放開）、W 助跑＋空白鍵起跳、空中按住滑鼠左鍵蓄力、放開扣球（金色格最強最準）、右鍵吊球、B 攔網、拿著球按左鍵發球</p></div>`;
   m.hidden = false; unlockMouse();
 }
 function vmStart(c, sg, mateId, opps = [], seats = null) {
@@ -13684,7 +13679,7 @@ function vm6Menu(c, sg) {
     <p class="rk-sub">正式規則：要贏 2 分、每局換場、決勝局 8 分換場；拿回發球權順時針輪轉、1 號位發球；左上角是輪轉表（藍色＝前排）。完整越位規則：發球那一下，後排要站在對應前排的後面、同一排由右到左照號位（每球開始會自動把你放到站位）；後排不能攔網，後排攻擊要在 3 公尺線後起跳。</p>
     <p class="rk-sub">體力（畫面上的體力條；隊友腳下的圓環是隊友的體力）：每個動作耗多少、做自己專長少耗多少、回多快都可以在「⚙️ 體力設定」改。體力 30% 以下跳得比較矮、跑和扣都比較慢（AI 也一樣），但接、舉、吊永遠做得到——看隊友的體力決定誰接、舉給誰。</p>
     <div class="rk-btns"><button type="button" class="primary" data-vm="go6">開始 6 對 6</button><button type="button" data-vm="sta">⚙️ 體力設定</button><button type="button" data-vm="close">取消</button></div>
-    <p class="rk-sub" style="margin-top:10px">按住 V 接球（滑鼠左右轉手臂）、按住 Q 正舉／上手接球、E 背舉（按越久越大力，球到手上時放開）、C 舉球輪盤、1／2／3 後排舉球、W 助跑＋空白鍵起跳、空中左鍵攻擊、右鍵吊球、B 攔網、拿著球按左鍵發球</p></div>`;
+    <p class="rk-sub" style="margin-top:10px">按住 V 接球（滑鼠左右轉手臂）、按住 Q 正舉／上手接球、E 背舉（按越久越大力，球到手上時放開）、W 助跑＋空白鍵起跳、空中左鍵攻擊、右鍵吊球、B 攔網、拿著球按左鍵發球</p></div>`;
   m.hidden = false; unlockMouse();
 }
 function vm6Start(c, sg, asg = {}, seats = null) {
