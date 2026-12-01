@@ -84,6 +84,16 @@ function roomKeepSpectatorOut() {
   const [x,z] = vmL(walk.x,walk.z);
   if (Math.abs(x)<10.7 && Math.abs(z)<5.4) [walk.x,walk.z] = vmW(x,Math.sign(z || 1)*5.7);
 }
+// ---- 房主規定比賽視角（2026-12-02 使用者）：比賽開始後，場上的人只能用第一（或第三）人稱；回到等待時解除，換回自己原本的視角。觀眾不限、積分賽一律自由
+const ROOM_VIEW = { rule: 'free', told: -1 };
+function roomViewChanged(rules) {
+  const f = rules.flow; ROOM_VIEW.rule = f.phase === 'playing' && !netRanked() && rules.view ? rules.view : 'free';
+  if (ROOM_VIEW.rule === 'free' || ROOM_VIEW.told === f.round || !f.picks.includes(vmMe())) return;
+  ROOM_VIEW.told = f.round; const round = f.round;
+  setTimeout(() => { if (roomViewLock() && ROOM?.snapshot.flow.round === round) toast(`房主規定：這場只能用${roomViewName()}`, 2600); }, 2800);   // 等開場的提示消失再說，才不會被蓋掉
+}
+function roomViewLock() { return ROOM_VIEW.rule !== 'free' && VM.on && vmTeamOf(vmMe()) >= 0 ? ROOM_VIEW.rule : ''; }
+const roomViewName = () => (ROOM_VIEW.rule === 'third' ? '第三人稱' : '第一人稱');
 function isRoomHost() { return new URLSearchParams(location.search).has('practice') || !!(ROOM && ROOM.isHost); }
 function renderRoomRules() {
   const host = isRoomHost(); $('w-host').hidden = !host; $('room-speed').value = String(VB.ts); $('room-speed').disabled = !host;
@@ -279,7 +289,7 @@ async function netJoin(room) {
   if (others.length >= NET_MAX) { tx.close(); NET.on = false; NET.tx = null; netStatus(`房間 ${room} 已經滿了（最多 ${NET_MAX} 人）`, 'warn'); return; }
   const used = new Set(others.map((m) => m.c)), color = NET_COLORS.find((c) => !used.has(c)) || NET_COLORS[0];
   NET.color = color;
-  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', count: roomDefaultCount(), courtOf: roomCourtOf, send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: roomRulesChanged });
+  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', count: roomDefaultCount(), courtOf: roomCourtOf, send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
   await tx.enter({ n: NET.name, c: color });
   for (const m of others) netPeer(m.id, m);
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
@@ -329,7 +339,7 @@ function netLeave(quiet) {
   chatBubbles.clear();
   window.VBGameLobby?.leave();
   if (!NET.on) return;
-  if (ROOM) { ROOM.close(); ROOM = null; }
+  if (ROOM) { ROOM.close(); ROOM = null; } ROOM_VIEW.rule = 'free';
   try { NET.tx.close(); } catch (e) { /* ignore */ }
   for (const id of [...NET.peers.keys()]) netDropPeer(id);
   NET.on = false; NET.tx = null; NET.ownBall = false;
