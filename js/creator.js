@@ -74,6 +74,18 @@ const CSS = `
 .cc-cancel{background:#E9DFD2;color:#4A3424}
 .cc-done{background:#F07C24;color:#fff;box-shadow:0 3px 0 #C2671F}
 .cc-done:hover{filter:brightness(1.06)}
+/* 手機橫向（畫面很矮）：分類排成一排左右滑，空間留給下面的樣式 */
+@media (max-height:560px){
+.cc-title{left:16px;top:10px;font-size:20px}.cc-tip{left:16px;bottom:10px;font-size:11px;padding:4px 10px}
+.cc-panel{padding:8px 10px;width:min(520px,52vw);box-sizing:border-box}
+.cc-cats{display:flex;flex:none;gap:6px;overflow-x:auto;padding-bottom:4px}
+.cc-cat{flex:0 0 62px;box-sizing:border-box;padding:3px 2px;font-size:11px;white-space:nowrap}
+.cc-cat img,.cc-cat .ic{width:30px;height:30px}
+.cc-h{margin:6px 2px 4px;font-size:14px}
+.cc-grid{min-height:0;gap:6px;grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}
+.cc-opt{padding:4px}.cc-opt span{margin-top:2px;font-size:11px}
+.cc-foot{margin-top:6px}.cc-foot button{height:40px;font-size:15px}
+}
 `;
 
 // ---------- 背景：排球場 ----------
@@ -210,7 +222,7 @@ export function openCreator({ look = null, looks = null, background = 'assets/im
     });
   }
   function drawCats() {
-    catsEl.innerHTML = '';
+    const left = catsEl.scrollLeft; catsEl.innerHTML = '';
     for (const c of CATS) {
       const el = document.createElement('div'); el.className = 'cc-cat' + (c.k === cat ? ' on' : '');
       if (c.k === 'num') el.innerHTML = `<div class="ic">${L.num}</div>`;
@@ -220,10 +232,15 @@ export function openCreator({ look = null, looks = null, background = 'assets/im
       el.append(c.name); el.onclick = () => { cat = c.k; zoom = 0; drawCats(); drawGrid(); };
       catsEl.appendChild(el);
     }
+    catsEl.scrollLeft = left;   // 手機版分類是一排左右滑：重畫後留在原本的位置
   }
   function cell(content, on, onclick, off) { const el = document.createElement('div'); el.className = 'cc-opt' + (on ? ' on' : '') + (off ? ' off' : ''); if (typeof content === 'string') el.innerHTML = content; else el.append(...content); el.onclick = onclick; gridEl.appendChild(el); return el; }
   const label = (t) => { const s = document.createElement('span'); s.textContent = t; return s; };
-  function drawGrid() {
+  let gridCat = '';
+  function drawGrid() {   // 同一類重畫（選了一款）：捲動位置不變
+    const top = gridCat === cat ? gridEl.scrollTop : 0; gridCat = cat; fillGrid(); gridEl.scrollTop = top;
+  }
+  function fillGrid() {
     const c = CATS.find((x) => x.k === cat); gridEl.innerHTML = '';
     hEl.innerHTML = `${c.name}<small>${c.k === 'sex' ? '男生、女生各存一套，換來換去都不會不見' : c.k === 'preview' ? '遊戲中按 T 換動作' : c.k === 'face' ? '臉的形狀：下巴、臉頰、眼距；眼型、眉型另外選' : c.k === 'eye' ? '眼睛的畫法和形狀' : c.k === 'brow' ? '眉毛的形狀，顏色在「眉毛顏色」' : c.k === 'hair' ? (L.sex ? '女生髮型' : '男生髮型') : c.k === 'sockColor' && !L.sock ? '沒穿襪子' : ''}</small>`;
     if (c.k === 'num') {

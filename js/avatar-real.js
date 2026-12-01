@@ -470,17 +470,16 @@ async function attachHead(R, L) {
   let gh;
   if (H.a) { gh = grp(heads[0].url, Dhs[0]); addList(Dhs[0].hair, gh, heads[0].ears); }   // 整頂（貓耳那片不算頭髮）
   else { addList(splitHair(Dhs[0]).front, grp(heads[0].url, Dhs[0]), heads[0].ears); gh = grp(heads[1].url, Dhs[1]); addList(splitHair(Dhs[1]).back, gh, heads[1].ears); }
-  let Dhat = Dhs[Dhs.length - 1];
   if (H.tail) {   // 程式做的髮型（馬尾、男生短髮），照短平頭那顆頭的頭皮做的
-    const D = Dhat, Tl = buildTail(H.tail, D), hm = () => { const t = toon({ map: Tl.map, side: THREE.DoubleSide }); t.color.set(L.hairC); return t; };
+    const D = Dhs[Dhs.length - 1], Tl = buildTail(H.tail, D), hm = () => { const t = toon({ map: Tl.map, side: THREE.DoubleSide }); t.color.set(L.hairC); return t; };
     for (const geo of [Tl.sweep, Tl.tail]) {
-      if (!geo) continue; const m = new THREE.Mesh(geo, hm()); m.frustumCulled = false; m.castShadow = true; m.userData.hair = 1; gh.add(m); makeOutline(m, 0.0007).userData.hair = 1; }
+      if (!geo) continue; const m = new THREE.Mesh(geo, hm()); m.frustumCulled = false; m.castShadow = true; m.userData.hair = 1; gh.add(m); const ol = makeOutline(m, 0.0007); ol.userData.hair = 1; m.userData.tail = ol.userData.tail = geo === Tl.tail; }
     if (Tl.tie) { const tie = new THREE.Mesh(Tl.tie, toon({ color: '#1E1C22' })); tie.frustumCulled = false; tie.userData.hair = 1; gh.add(tie); }
-    Dhat = { ...D, hair: [...D.hair, { geo: Tl.sweep, mname: '' }] };   // 帽子大小要包住往後梳的頭髮
   }
   if (Hf.ears) addList(Df.hair.filter(h => h.mname.includes(Hf.ears)), gf, null);   // 貓耳跟著臉
   R.headF = gf; R.headH = gh;
-  headAcc(R, L, Df, Dhat, gf, gh, heads[heads.length - 1].ears);
+  const hat = headAcc(L, Df, gf);
+  if (hat) for (const g of groups.values()) hairUnderHat(g, gf, hat, Hf.url);
   for (const g of groups.values()) patchLit(g);
   if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300);   // 遊戲只在有變化時重畫：頭比較晚載完，叫它畫一次
 }
@@ -527,8 +526,8 @@ function bodyAcc(R, eq) {
   if (eq.wrist) for (const s of ['l', 'r']) { const W = A.wrist[s], m = new THREE.Mesh(W.geo, accM(eq.wrist === 2 ? 0x22252B : 0xF4F4F0, { side: THREE.DoubleSide })); W.m.decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.frustumCulled = false; R.B['lowerarm_' + s].add(m); }
 }
 const TAG_GEO = new THREE.CylinderGeometry(0.012, 0.012, 0.0035, 20);
-// 眼鏡掛在臉那款、帽子照頭髮那款的大小（VRoid 自己的座標：朝 -Z）
-function headAcc(R, L, Df, Dh, gf, gh, earsKey) {
+// 眼鏡、帽子都照臉那顆頭的大小（VRoid 自己的座標：朝 -Z）
+function headAcc(L, Df, gf) {
   const eq = L.eq || {}, v = new THREE.Vector3();
   const iris = Df.face.find(f => f.kind === 'iris'), skin = Df.face.find(f => f.kind === 'skin'); if (!iris || !skin) return;
   const p = iris.geo.attributes.position, Le = V(0, 0, 0), Re = V(0, 0, 0); let nl = 0, nr = 0;
@@ -549,15 +548,85 @@ function headAcc(R, L, Df, Dh, gf, gh, earsKey) {
     const br = new THREE.Mesh(new THREE.TorusGeometry(Math.max(r * 0.2, eyeD / 2 - r * sx), th * 0.8, 6, 16, Math.PI), frameM); br.position.set((Le.x + Re.x) / 2, ey + r * 0.1, z); g.add(br);
     g.traverse(o => { o.frustumCulled = false; }); gf.add(g);
   }
-  if (eq.hat) {
-    skin.geo.computeBoundingBox(); const sb = skin.geo.boundingBox, hb = new THREE.Box3(), cy = (sb.min.y + sb.max.y) / 2;
-    for (const h of Dh.hair) { if (earsKey && h.mname.includes(earsKey)) continue; const a = h.geo.attributes.position; for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); if (v.y > cy) hb.expandByPoint(v); } }
-    if (hb.isEmpty()) hb.copy(sb);
-    const hc = hb.getCenter(new THREE.Vector3()), hs = hb.getSize(new THREE.Vector3()), base = ey + (hb.max.y - ey) * 0.38, ch = (hb.max.y - base) * 0.92;
-    const g = new THREE.Group(), m = accM(eq.hat === 1 ? 0x1C1C20 : 0xF2F2F0, { side: THREE.DoubleSide });
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), m); crown.scale.set(hs.x * 0.5, ch, hs.z * 0.52); crown.position.set(hc.x, base, hc.z); g.add(crown);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.006, 32, 1, false, Math.PI * 0.55, Math.PI * 0.9), m); brim.scale.set(hs.x * 0.5, 1, hs.z * 0.85); brim.position.set(hc.x, base + 0.004, hc.z); brim.rotation.x = -0.12; g.add(brim);
-    g.traverse(o => { o.frustumCulled = false; o.castShadow = true; }); gh.add(g);
+  if (eq.hat) return addHat(gf, Df, eq.hat === 1 ? 0x1C1C20 : 0xF2F2F0);   // 帽子的形狀給 hairUnderHat 用
+}
+// ---------- 帽子 ----------
+// 2026-12-01 重做（使用者：帽子穿模）：大小照頭型（不照頭髮，雙馬尾才不會變成大草帽、平頭才不會露出頭皮），帽冠下面有一圈帽緣、帽簷直接接在帽緣上（以前中間有縫），
+// 頭髮從帽緣下面就開始往裡收。座標＝臉那顆頭（朝 -Z）；帽子座標：除以 s 之後 y＝0 是帽緣、半徑 1 是帽子表面
+const HAT_P = 2.2, HAT_LIP = 0.13;   // 帽冠形狀（2＝橢圓球，越大越飽滿）、帽緣往下多長（帽冠高度的比例）
+const hatR = (x, y, z) => (y > 0 ? ((x * x + z * z) ** (HAT_P / 2) + y ** HAT_P) ** (1 / HAT_P) : Math.hypot(x, z));
+function hatShape(D) {
+  if (D.hat) return D.hat;
+  const sb = D.skinBox, H = sb.max.y - sb.min.y, rims = eyeRims(D), eyeY = (rims[1].c.y + rims[-1].c.y) / 2, skin = skinOf(D).geo, p = skin.attributes.position;
+  const base = eyeY + (sb.max.y - eyeY) * 0.5, ids = new Set(skin.index.array); let fz = 1e9;
+  for (const k of ids) if (p.getY(k) > base - H * 0.03) fz = Math.min(fz, p.getZ(k));
+  const s = V(H * 0.455, sb.max.y - base + H * 0.075, H * 0.5), c = V(0, base, fz + H * 0.465);
+  let m = 0; for (const k of ids) { const y = p.getY(k); if (y > base - H * 0.03) m = Math.max(m, hatR((p.getX(k) - c.x) / s.x, (y - c.y) / s.y, (p.getZ(k) - c.z) / s.z)); }
+  if (m > 0.89) s.multiplyScalar(m / 0.89);   // 頭皮一定包得住，還留位置給頭髮
+  return (D.hat = { c, s, H });
+}
+let HAT_CROWN = null, HAT_BRIM = null;
+function hatGeos() {
+  if (HAT_CROWN) return;
+  const build = (nu, nv, f, closed) => { const pos = [], ix = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pos.push(...f(i / nu, j / nv)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
+  HAT_CROWN = build(48, 18, (u, v) => {
+    const a = u * Math.PI * 2; if (v < 0.12) return [Math.sin(a), -HAT_LIP * (1 - v / 0.12), -Math.cos(a)];
+    const t = (v - 0.12) / 0.88 * Math.PI / 2, r = Math.cos(t) ** (2 / HAT_P), y = Math.sin(t) ** (2 / HAT_P); return [Math.sin(a) * r, y, -Math.cos(a) * r];
+  });
+  // 帽簷：從帽緣（半徑 0.98）往前伸，兩邊收掉、微微往下彎；上下兩面＋前緣一圈
+  HAT_BRIM = build(32, 10, (u, v) => {
+    const a = (u * 2 - 1) * 1.2, e = 0.62 * Math.max(0, Math.cos(a / 1.2 * Math.PI / 2)) ** 0.75, k = v < 0.45 ? v / 0.45 : v < 0.55 ? 1 : (1 - v) / 0.45, dn = v < 0.5 ? 0 : 0.045, d = k * e;
+    return [Math.sin(a) * (0.985 + d * 0.45), -HAT_LIP * 0.35 - dn - d * 0.2 - 0.16 * d * Math.sin(a) ** 2, -Math.cos(a) * 0.985 - d];
+  });
+}
+function addHat(g, D, color) {
+  hatGeos(); const hat = hatShape(D), grp = new THREE.Group(), mat = accM(color, { side: THREE.DoubleSide });
+  for (const geo of [HAT_CROWN, HAT_BRIM]) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.frustumCulled = false; m.userData.hat = geo === HAT_CROWN ? 'crown' : 'brim'; grp.add(m); }
+  grp.position.copy(hat.c); grp.scale.copy(hat.s); g.add(grp); return hat;
+}
+// 太長的邊從中間切開（相鄰的面共用同一個切點，不會裂），收頭髮時面才會跟著帽子彎；M＝頭髮 → 帽子座標
+function splitLong(src, toHat, max) {
+  const A = { position: [...src.attributes.position.array], normal: [...src.attributes.normal.array], uv: [...src.attributes.uv.array] }; let ix = [...src.index.array];
+  const v = new THREE.Vector3(), N = [], at = (k) => N[k] || (N[k] = toHat(v.fromArray(A.position, k * 3)).toArray());
+  for (let pass = 0; pass < 3; pass++) {
+    const mid = new Map(), out = []; let any = false;
+    const cut = (a, b) => {
+      const key = a < b ? a + '_' + b : b + '_' + a; if (mid.has(key)) return mid.get(key);
+      const p = at(a), q = at(b), need = Math.max(p[1], q[1]) > -1.2 && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > max; let r = -1;
+      if (need) { r = A.position.length / 3; for (const [n, w] of [['position', 3], ['normal', 3], ['uv', 2]]) for (let k = 0; k < w; k++) A[n].push((A[n][a * w + k] + A[n][b * w + k]) / 2); any = true; }
+      mid.set(key, r); return r;
+    };
+    for (let t = 0; t < ix.length; t += 3) {
+      let [a, b, c] = [ix[t], ix[t + 1], ix[t + 2]], [x, y, z] = [cut(a, b), cut(b, c), cut(c, a)];
+      for (let k = 0; k < 2 && !((x >= 0 && (y >= 0 || z < 0)) || (x < 0 && y < 0 && z < 0)); k++) { [a, b, c] = [b, c, a]; [x, y, z] = [y, z, x]; }   // 轉成：切 1 邊＝x、切 2 邊＝x y
+      if (x < 0) out.push(a, b, c); else if (y < 0) out.push(a, x, c, x, b, c); else if (z < 0) out.push(a, x, c, x, y, c, x, b, y); else out.push(a, x, z, x, b, y, z, y, c, x, y, z);
+    }
+    ix = out; if (!any) break;
+  }
+  return { A, ix };
+}
+// 戴帽子：帽子範圍裡的頭髮往裡收到帽子裡面，帽緣以下慢慢放出來（程式做的馬尾不動，從帽子後面露出來）。同一種髮型＋頭型只算一次
+const HAT_HAIR = new WeakMap();
+function hairUnderHat(g, gf, hat, key) {
+  const M = gf.matrix.clone().invert().multiply(g.matrix), Mi = M.clone().invert(), v = new THREE.Vector3(), toHat = (q) => q.applyMatrix4(M).sub(hat.c).divide(hat.s);
+  for (const o of g.children) {
+    if (!o.userData.hair || o.userData.tail) continue;
+    const src = o.geometry; let m = HAT_HAIR.get(src); if (!m) HAT_HAIR.set(src, m = new Map());
+    if (!m.has(key)) {
+      const { A, ix } = splitLong(src, toHat, 0.12), P = A.position;
+      for (let k = 0; k < P.length; k += 3) {
+        toHat(v.fromArray(P, k));
+        const r = hatR(v.x, v.y, v.z), w = sstep(-0.55 - 0.9 * Math.max(0, r - 1), -0.2, v.y);   /* 越外面的（綁的馬尾）放出來得越慢，從帽緣下面自然垂下來 */
+        if (w > 0 && r > 0.9) {
+          const in0 = 0.9 + 0.06 * (1 - Math.exp(-(r - 0.9) / 0.06)), q = 1 + (in0 / r - 1) * w;   // 壓在 0.9～0.96 之間：在臉皮（0.89 以內）外面、帽子裡面，裡外層的順序不變
+          v.x *= q; v.z *= q; if (v.y > 0) v.y *= q;
+        }
+        v.multiply(hat.s).add(hat.c).applyMatrix4(Mi).toArray(P, k);
+      }
+      const ng = new THREE.BufferGeometry(); for (const [n, w] of [['position', 3], ['normal', 3], ['uv', 2]]) ng.setAttribute(n, new THREE.Float32BufferAttribute(A[n], w));
+      ng.setIndex(ix); m.set(key, ng);
+    }
+    o.geometry = m.get(key);
   }
 }
 
