@@ -7,7 +7,7 @@ import { ARM_KIT as K, realLookOf } from './avatar-real.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 // 畫風：動漫風（預設，使用者 2026-12-02 看過對照圖後選的）；網址加 fphand=soft＝半寫實（只給比較用）
-const SOFT = typeof location !== 'undefined' && /[?&]fphand=soft/.test(location.search);
+const SOFT = typeof location !== 'undefined' && /[?&]fphand=soft\b/.test(location.search);
 const PIV = V(0, -0.27, 0.06);   // 兩肩中間（跟 06-interact 的 FP_PIV 一樣）
 
 const BUMP_OFF = V(0, 0.03, 0.12);   // 接球時整組往後（靠近眼睛）：低頭看得到兩根大拇指、握法和整片前臂，不會縮成遠遠的一個尖角
@@ -238,10 +238,12 @@ export function makeRealArms(look, kitArg) {
   for (const n of ['shorts', 'shoes']) parts[n].parent.remove(parts[n]);
   const R = { T, root, parts, skel, B: K.boneMap(skel), look: L, jer: K.canvasTex(1024, 512), front: { value: 0 }, len: [], w: 0, f: {}, cur: {}, tt: -0.13, kind: '' };
   for (const b of skel.bones) b.userData.rest = T.B[b.name].userData.rest.clone();
-  parts.Human.geometry = armGeo(parts.Human, false); parts.jersey.geometry = armGeo(parts.jersey, true);
+  const bare = L.top === 0 && T.cuts[0] !== T.cuts[1];   // 無袖：沒有袖子，上臂的皮膚一直到肩膀，肩膀那端照袖子的做法封起來
+  K.wearCut(T, parts, L.top);
+  parts.Human.geometry = armGeo(parts.Human, bare); parts.jersey.geometry = armGeo(parts.jersey, true); if (bare) parts.jersey.parent.remove(parts.jersey);
   parts.Human.material = K.toon({ color: L.skin });
   const J = K.jerseyMats(R); parts.jersey.material = J.m; R.jU.uTrim.value.set(L.trim); K.drawJersey(R.jer, L);
-  K.bodyAcc(R, { wrist: L.eq && L.eq.wrist });
+  K.bodyAcc(R, { wrist: L.top !== 2 && L.eq && L.eq.wrist });   // 長袖蓋住護腕
   for (const sd of ['l', 'r']) for (const f of FINGERS) for (const i of [2, 3]) R.len.push([R.B[`${f}_0${i}_${sd}`], R.B[`${f}_0${i}_${sd}`].position.clone()]);   // 四根手指：手背看過去比較短（指蹼擋住一截），poseRealArms 會加長一成；接球握拳時照原本的長度
   { const H = parts.Human, d = new THREE.SkinnedMesh(detailGeo(H), K.toon({ color: L.skin, vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); d.name = 'detail'; d.bindMode = H.bindMode; d.bind(skel, H.bindMatrix); d.position.copy(H.position); d.quaternion.copy(H.quaternion); d.scale.copy(H.scale); H.parent.add(d); parts.detail = d; }
   // 護腕的材質跟場上的人物共用、左右兩個也是同一份：一定要複製再改（2026-12-02：以前直接改，改到第二次顯示程式出錯，護腕就不見了）
@@ -251,7 +253,7 @@ export function makeRealArms(look, kitArg) {
   const ink = new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide });
   ink.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.0021;'); };
   ink.customProgramCacheKey = () => 'fpInk'; fpMat(ink, R.front, false, true); R.ink = ink;
-  if (!SOFT) for (const n of ['Human', 'jersey']) K.makeOutline(parts[n], 0, ink);
+  if (!SOFT) for (const n of bare ? ['Human'] : ['Human', 'jersey']) K.makeOutline(parts[n], 0, ink);
   root.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } o.userData.noPick = true; });
   K.patchLit(root);
   root.position.set(0, 0, 0); root.rotation.set(0, Math.PI, 0); root.scale.setScalar(T.k);   // 角色面向 +z，鏡頭看 -z

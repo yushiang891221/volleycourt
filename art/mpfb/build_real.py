@@ -1,5 +1,5 @@
 # 寫實身體＋簡單臉（給貼圖五官）＋球衣球褲球鞋，輸出 glb 給網頁捏臉測試頁。
-# 用法：blender --background --factory-startup -t 4 --python build_real.py -- m|f
+# 用法：blender --background --factory-startup -t 4 --python build_real.py -- m|f [cuts]
 import bpy, bmesh, os, sys, math, re
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -17,6 +17,7 @@ DATA = LocationService.get_user_data()
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 SEX = argv[0] if argv else "m"
+CUTS = "cuts" in argv   # 只輸出袖型要用的 real_<性別>_cuts.glb：under＝被衣服蓋住而刪掉的皮膚（無袖、短版會露出來）、jerseyLong＝長袖球衣；不動 real_<性別>.glb
 M = SEX == "m"
 
 HAIRS = ["short02", "short04", "short01", "short03", "afro01", "ponytail01", "bob01", "bob02", "braid01", "long01"]
@@ -352,15 +353,21 @@ NECK_N = Vector((0, -0.45, 1)).normalized()
 NECK_P = Vector((0, nk_y, NECK_Z))
 def arm_plane(sd):
     h, t = bone_w("upperarm_" + sd); return h + (t - h) * 0.42, (t - h).normalized()
+def wrist_plane(sd):
+    h, t = bone_w("lowerarm_" + sd); return h + (t - h) * 0.93, (t - h).normalized()
 def leg_plane(sd):
     h, t = bone_w("thigh_" + sd); return h + (t - h) * 0.40, (t - h).normalized()
 
 def member(kind, p, d):
+    if kind == "l" and d and d.startswith(("lowerarm", "hand")):   # 長袖：一直到手腕
+        P, N = wrist_plane(d[-1]); return (p - P).dot(N) <= EPS
     if d is None or d.startswith(FING) or d in ("head",) or d.startswith(("calf", "foot", "ball", "lowerarm", "hand")):
         return False
-    if kind == "j":
+    if kind in "jl":
         if (p - NECK_P).dot(NECK_N) > EPS:
             return False
+        if kind == "l" and d.startswith("upperarm"):
+            return True
         if d.startswith("upperarm"):
             P, N = arm_plane(d[-1]); return (p - P).dot(N) <= EPS
         if d.startswith("thigh"):
@@ -407,7 +414,7 @@ def hull_at(h, x):
 def drape_front(bm, vdom):
     """球衣正面像布一樣撐開：橫向用凸包跨過乳溝，胸部以下自然往下垂（不貼著下胸緣）。"""
     cy = bone_w("spine_03")[0].y
-    fr = [v for v in bm.verts if v.co.y < cy and HEM_Z < v.co.z < NECK_Z - 0.02 and not (vdom(v) or "").startswith(("upperarm", "clavicle"))]
+    fr = [v for v in bm.verts if v.co.y < cy and HEM_Z < v.co.z < NECK_Z - 0.02 and not (vdom(v) or "").startswith(("upperarm", "lowerarm", "hand", "clavicle"))]
     # 橫向：每 1 cm 一層，用正面輪廓的上凸包
     bins = {}
     for v in fr:
@@ -453,12 +460,12 @@ def make_cloth(name, kind, offset, smooth_it, solid):
     def cut(geom, co, no):
         bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5, plane_co=co, plane_no=no)
     not_arm = lambda v: not (vdom(v) or "").startswith(("upperarm", "lowerarm", "hand") + FING)
-    if kind == "j":
+    if kind in "jl":
         cut(faces_where(lambda v: v.co.z > NECK_Z - 0.1 and not_arm(v)), NECK_P, NECK_N)
         cut(faces_where(not_arm), Vector((0, 0, HEM_Z)), Vector((0, 0, 1)))
         for sd in "lr":
-            P, N = arm_plane(sd)
-            cut(faces_where(lambda v: (vdom(v) or "") == "upperarm_" + sd), P, N)
+            P, N = arm_plane(sd) if kind == "j" else wrist_plane(sd)
+            cut(faces_where(lambda v: (vdom(v) or "") in (("upperarm_" + sd,) if kind == "j" else ("lowerarm_" + sd, "hand_" + sd))), P, N)
     else:
         cut(faces_where(not_arm), Vector((0, 0, WAIST_Z)), Vector((0, 0, 1)))
         for sd in "lr":
@@ -475,7 +482,7 @@ def make_cloth(name, kind, offset, smooth_it, solid):
     bm.normal_update()
     for v in bm.verts:
         v.co = v.co + v.normal * offset
-    if kind == "j":
+    if kind in "jl":
         drape_front(bm, vdom)
     bm.transform(wmat.inverted())
     me = bpy.data.meshes.new(name)
@@ -488,7 +495,7 @@ def make_cloth(name, kind, offset, smooth_it, solid):
         o.vertex_groups.new(name=g.name)
     # 圓柱投影 UV：正面 u=0.75、背面 u=0.25、v＝下擺到領口
     uv = me.uv_layers.active
-    zlo, zhi = (HEM_Z, NECK_Z) if kind == "j" else (th_h.z - 0.25, WAIST_Z)
+    zlo, zhi = (HEM_Z, NECK_Z) if kind in "jl" else (th_h.z - 0.25, WAIST_Z)
     for poly in me.polygons:
         us = []
         for li in poly.loop_indices:
@@ -512,12 +519,28 @@ def make_cloth(name, kind, offset, smooth_it, solid):
 
 jersey = make_cloth("jersey", "j", 0.013, 6, 0.004)
 shorts = make_cloth("shorts", "s", 0.009, 4, 0.004)
+if CUTS: jersey_long = make_cloth("jerseyLong", "l", 0.013, 6, 0.004)
 
 # 衣服底下的身體刪掉（留邊界兩圈，避免動作時穿出來）
 bm = bmesh.new(); bm.from_mesh(body.data); bm.verts.ensure_lookup_table()
 covered = {v for v in bm.verts if v.index in cover_j or v.index in cover_s}
 for _ in range(2):
     covered = {v for v in covered if all(e.other_vert(v) in covered for e in v.link_edges)}
+if CUTS:   # 反過來：只留被刪掉的那幾片（球衣蓋住的部分；邊界跟身體共用同一圈點，位置完全對得上）
+    kj = {v for v in bm.verts if v.index in cover_j}
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not (all(v in covered for v in f.verts) and any(v in kj for v in f.verts))], context="FACES_ONLY")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context="EDGES")
+    bm.to_mesh(body.data); bm.free()
+    print("HEIGHT under verts", len(body.data.vertices))
+    body.name = body.data.name = "under"; body.data.materials.clear(); body.data.uv_layers.active_index = 0
+    for x in bpy.context.selected_objects: x.select_set(False)
+    rig.select_set(True); body.select_set(True); jersey_long.select_set(True); bpy.context.view_layer.objects.active = rig
+    path = os.path.join(OUT, f"real_{SEX}_cuts.glb")
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format="GLB", export_skins=True, export_morph=False,
+                              export_animations=False, export_yup=True, export_materials="NONE", export_apply=False)
+    print("EXPORTED", path, os.path.getsize(path)); print("DONE")
+    sys.stdout.flush(); os._exit(0)
 bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v in covered for v in f.verts)], context="FACES_ONLY")
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
 bm.to_mesh(body.data); bm.free()

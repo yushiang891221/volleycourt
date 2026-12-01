@@ -1,5 +1,6 @@
 // 新角色（寫實身體＋VRoid 日系頭）的外觀代碼：不用 three.js，大廳、帳號、伺服器都能讀。
 // 代碼：'r1' ＋ 9 碼（性別、膚色、臉型、髮型、髮色、瞳孔色、護膝、襪子、襪子顏色，各一個 36 進位字）＋ 2 碼背號；'r2' 再多三碼（眉毛顏色、眼型、眉型）（2026-11-25 起新存的都是 r2），後面可接配件「~e＋4 碼」（跟舊代碼一樣）。
+// 袖型（2026-12-02 補回：換新角色時漏掉，選了存不住）跟襪子存在同一個字：襪子＋6×袖型（0 短袖、1 長袖、2 短版、3 無袖）。長度、格式不變，資料庫和伺服器不用改；舊代碼＝短袖
 // 舊的公仔代碼（t2 開頭）不再當作有效外觀：玩家要重新建角色。
 export const REAL_HEADS = {
   m: [
@@ -109,7 +110,7 @@ REAL_OPTIONS.browColor = [null, ...REAL_OPTIONS.hairColor];
 export const REAL_KNEE_C = ['#26262B', '#26262B', '#F2F2EE'];
 const R_KEYS = ['sex', 'skin', 'face', 'hair', 'hairColor', 'eyeColor', 'knee', 'sock', 'sockColor'];   // r1 的 9 碼
 const R2_KEYS = [...R_KEYS, 'browColor', 'eye', 'brow'];   // r2 多三碼：眉毛顏色、眼型、眉型
-export const REAL_DEFAULT = { sex: 0, skin: 1, face: 0, hair: 0, hairColor: 1, eyeColor: 0, knee: 1, sock: 1, sockColor: 0, browColor: 0, eye: 1, brow: 1, num: 10 };
+export const REAL_DEFAULT = { sex: 0, skin: 1, face: 0, hair: 0, hairColor: 1, eyeColor: 0, knee: 1, sock: 1, sockColor: 0, browColor: 0, eye: 1, brow: 1, num: 10, top: 1 };   // top：0 無袖、1 短袖、2 長袖、3 短版（跟 avatar-toy.js 的 OPTIONS.top 一樣）
 // 男生、女生各自的預設樣子（還沒設定過那個性別時用）
 export const REAL_DEFAULTS = [REAL_DEFAULT, { ...REAL_DEFAULT, sex: 1, hair: 0, eye: 4, brow: 4 }];
 export const REAL_CODE_RE = /^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}(~e[0-9a-z]{4})?$/;
@@ -134,14 +135,17 @@ export function normReal(L) {
     o.eye = REAL_EYES[e] && e > 0 ? e : ownOf(REAL_EYES, sx, o.face);
     o.brow = REAL_BROWS[b] && b > 0 ? b : ownOf(REAL_BROWS, sx, o.face);
     const n = L.num | 0; o.num = n >= 0 && n <= 99 ? n : 10;
+    if (Number.isInteger(L.top) && L.top >= 0 && L.top < 4) o.top = L.top;
   }
   return o;
 }
+const SOCK_STEP = 6;   // 不能改（存在玩家外觀代碼裡）
 // 一律寫成 r2（多眉毛顏色）；資料庫要先執行 supabase/029_brow_color.sql 才收得下
-export function encodeReal(L) { const o = normReal(L); return 'r2' + R2_KEYS.map((k) => o[k].toString(36)).join('') + String(o.num).padStart(2, '0'); }
+export function encodeReal(L) { const o = normReal(L); return 'r2' + R2_KEYS.map((k) => (k === 'sock' ? o.sock + SOCK_STEP * ((o.top + 3) % 4) : o[k]).toString(36)).join('') + String(o.num).padStart(2, '0'); }
 export function decodeReal(code) {
   if (typeof code !== 'string' || !REAL_CODE_RE.test(code)) return null;
   const keys = code[1] === '2' ? R2_KEYS : R_KEYS, L = {}; keys.forEach((k, i) => (L[k] = parseInt(code[2 + i], 36))); L.num = +code.slice(2 + keys.length, 4 + keys.length);
+  L.top = (Math.floor(L.sock / SOCK_STEP) + 1) % 4; L.sock %= SOCK_STEP;
   return normReal(L);
 }
 function realRng(seed) { let s = (seed * 2654435761) >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -153,7 +157,7 @@ export function randomReal(seed = 1, sex = null) {
 // 給 js/avatar-real.js 的外觀（顏色值）；kit＝隊服 { body, trim, num, shorts }
 export function realRenderLook(R, kit = {}) {
   const o = normReal(R);
-  return { sx: realSx(o), skin: REAL_OPTIONS.skin[o.skin], hairC: REAL_OPTIONS.hairColor[o.hairColor], browC: REAL_OPTIONS.browColor[o.browColor] || REAL_OPTIONS.hairColor[o.hairColor], eyeC: REAL_OPTIONS.eyeColor[o.eyeColor], vhead: o.face, vhair: o.hair, veye: o.eye, vbrow: o.brow, no: o.num,
+  return { sx: realSx(o), skin: REAL_OPTIONS.skin[o.skin], hairC: REAL_OPTIONS.hairColor[o.hairColor], browC: REAL_OPTIONS.browColor[o.browColor] || REAL_OPTIONS.hairColor[o.hairColor], eyeC: REAL_OPTIONS.eyeColor[o.eyeColor], vhead: o.face, vhair: o.hair, veye: o.eye, vbrow: o.brow, no: o.num, top: o.top,
     jersey: kit.body || '#F4F4F4', trim: kit.trim || '#1F3F8F', num: kit.num || '#1F3F8F', shorts: kit.shorts || '#1F2A44',
     knee: o.knee > 0, kneeC: REAL_KNEE_C[o.knee], sock: o.sock, sockC: REAL_OPTIONS.sockColor[o.sockColor], eq: R.eq || {} };
 }
