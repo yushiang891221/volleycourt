@@ -361,7 +361,7 @@ function vbBlockFx(pos, type) {
     const k = (performance.now() - t0) / 1100; if (k >= 1 || !g.parent) { vmFxDrop(g); return; }
     for (const m of [r1, r2, flash]) m.quaternion.copy(camera.quaternion);   // 光圈一直正對鏡頭
     r1.scale.setScalar(1 + k * 5); r1.material.opacity = 0.95 * (1 - k); r2.scale.setScalar(1 + Math.max(0, k - 0.12) * 7); r2.material.opacity = 0.8 * Math.max(0, 1 - k * 1.3);
-    flash.scale.setScalar(1 + k * 2); flash.material.opacity = Math.max(0, 0.9 - k * 3);
+    flash.scale.setScalar(1 + k * 2); flash.material.opacity = Math.max(0, 0.75 - k * 9);   /* 很快就淡掉：自己攔到時離鏡頭很近，太久會擋住球 */
     const pop = k < 0.12 ? 0.4 + (k / 0.12) * 0.8 : k < 0.22 ? 1.2 - ((k - 0.12) / 0.1) * 0.2 : 1;   // 字彈出來：先放大再縮回
     sp.scale.copy(base).multiplyScalar(pop); sp.position.y = 0.5 + k * 0.5; sp.material.opacity = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
     requestAnimationFrame(anim);

@@ -111,9 +111,9 @@ function fpMyTouch(kind, d) {   // 這一下是不是我碰的（連線時伺服
 function fpHit(b, kind, d) {
   if (!fpMyTouch(kind, d)) return;
   const F = FP_HIT, hit = kind === 'spike', speed = hit ? b.v.length() : b.fpSpeed || 8, k = hit ? clamp((speed - 8) / 20, 0.15, 1) : kind === 'tip' ? 0.1 : clamp((speed - 3) / 19, 0.12, 1);
-  if (kind === 'block') { F.v.add(FP_HV.set(0, 0.25, 1).multiplyScalar(1.3 + 2.4 * k)); F.rv += 7 + 11 * k; F.pv += 0.35 + 0.75 * k; }
+  if (kind === 'block') { F.v.add(FP_HV.set(0, 0.25, 1).multiplyScalar(1.0 + 1.7 * k)); F.rv += 6 + 9 * k; F.pv += 0.35 + 0.75 * k; }
   else if (hit || kind === 'tip') { F.v.add(FP_HV.set(0, 0.1, 1).multiplyScalar(0.3 + 0.9 * k)); F.rv += 1 + 3 * k; F.pv -= 0.25 + 0.65 * k; F.lv -= 0.15 + 0.45 * k; F.stop = hit ? 0.03 + 0.025 * k : 0; }
-  else { F.v.add(FP_HV.set(0, -1, 0.5).multiplyScalar(1.1 + 2.3 * k)); F.rv += 1.5 + 4 * k; F.pv -= 0.25 + 0.6 * k; }
+  else { F.v.add(FP_HV.set(0, -1, 0.35).multiplyScalar(2.6 + 3.4 * k)); F.rv += 2 + 5 * k; F.pv -= 0.25 + 0.6 * k; }
   if (!reduceMotion && kind !== 'tip') fpHitFx(b.m.position, kind, k, d);
 }
 // 衝擊線：10 幾根尖尖的三角形往外射，中間閃一下；固定在碰球的地方、永遠正對鏡頭（離鏡頭近就縮小，不會蓋住整個畫面）
@@ -137,7 +137,7 @@ function fpHitStep(dt) {
     F.rv = (F.rv - 520 * F.r * h) * Math.exp(-15 * h); F.r += F.rv * h;
     F.pv = (F.pv - 620 * F.pitch * h) * Math.exp(-26 * h); F.pitch += F.pv * h; F.lv = (F.lv - 620 * F.roll * h) * Math.exp(-26 * h); F.roll += F.lv * h;
   }
-  if (F.p.length() > 0.12) F.p.setLength(0.12); F.r = clamp(F.r, -0.35, 0.75); F.stop = Math.max(0, F.stop - dt);
+  if (F.p.length() > 0.15) F.p.setLength(0.15); F.r = clamp(F.r, -0.35, 0.75); F.stop = Math.max(0, F.stop - dt);
   F.fx = F.fx.filter((x) => {
     x.t += dt; const u = x.t / x.life; if (u >= 1 || !x.g.parent) { vmFxDrop(x.g); return false; }
     const e = 1 - (1 - u) * (1 - u); x.g.quaternion.copy(camera.quaternion); x.g.scale.setScalar(x.size);
@@ -271,10 +271,11 @@ function vbFloorImpact(b, p, vy) {
   const d = c.distanceTo(camera.position); if (k > 0.25 && d < 7) vbShake(0.12 + 0.12 * k, 0.05 * k * clamp(1.2 - d / 7, 0.3, 1));
 }
 function vbBurst(pos, color, n, speed, size = 0.05, flat = false) {
+  if (!VB.dot) { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g0 = x.createRadialGradient(16, 16, 4, 16, 16, 16); g0.addColorStop(0, '#fff'); g0.addColorStop(0.6, 'rgba(255,255,255,.9)'); g0.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g0; x.fillRect(0, 0, 32, 32); VB.dot = new THREE.CanvasTexture(c); }   // 圓點（沒有貼圖時近看是方塊）
   const P = new Float32Array(n * 3), V = [];
   for (let i = 0; i < n; i++) { P.set([pos.x, pos.y, pos.z], i * 3); const a = fxRandom() * Math.PI * 2, e = flat ? fxRandom() * 0.45 : fxRandom() * 2 - 1, r = Math.sqrt(1 - e * e), s2 = speed * (0.5 + fxRandom() * 0.7); V.push([Math.cos(a) * r * s2, e * s2, Math.sin(a) * r * s2]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  const m = new THREE.Points(g, new THREE.PointsMaterial({ color, size, transparent: true, opacity: 1, depthWrite: false })); m.frustumCulled = false; scene.add(m);
+  const m = new THREE.Points(g, new THREE.PointsMaterial({ color, size, map: VB.dot, transparent: true, opacity: 1, depthWrite: false })); m.frustumCulled = false; scene.add(m);
   (VB.parts = VB.parts || []).push({ m, V, t: 0 });
 }
 function vbParts(dt) {
@@ -1293,7 +1294,7 @@ function vbBlockTest(b, h) {
   if (!((l0 - plane) * (lx - plane) <= 0 && (lx - l0) * sg > 0)) return;
   const sh = walk.blkShift || 0, [, hz] = toLocalOf(ct.c, walk.x + Math.cos(walk.yaw) * sh, walk.z - Math.sin(walk.yaw) * sh), off = Math.abs(lz - hz), cy = camera.position.y;   // 雙手的中心：跟著滑鼠往左右移
   const top = cy + 0.95, netH = NETS[state.net].h;
-  if (off > BLOCK_HALF + BALL_R || p.y > top + BALL_R || p.y < cy + 0.2) return;   // 從手上面過去＝被打過手（攻擊手跳得比你高、或你跳早跳晚了）
+  if (off > BLOCK_HALF + BALL_R || p.y > top + BALL_R || p.y < Math.min(cy + 0.2, netH - 0.05)) return;   // 從手上面過去＝被打過手（攻擊手跳得比你高、或你跳早跳晚了）；2026-12-01：以前低於眼睛上方 20 cm（跳最高時約 2.85 m）就不算，AI 的扣球多半在 2.7～2.9 m 過網，會直接穿過手臂 → 跟 AI 攔網一樣，網子上緣以上碰到手臂就算
   const r = (ct.c.rot * Math.PI) / 180, pow = clamp((b.v.length() - 8) / 18, 0, 1), low = clamp((top - p.y) / Math.max(0.3, top - netH), 0, 1);
   const kind = vbBlockOutcome(off * 0.75 / BLOCK_HALF, low, pow, 0.8);   // 你的手寬 BLOCK_HALF：換算成 0.75 m 的比例
   const word = vbBlockApply(b, kind, lx, lz, hz, plane, sg, Math.sin(r), Math.cos(r), Math.cos(r), -Math.sin(r), pow);
