@@ -206,7 +206,7 @@ function clothFit(T) {
     const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, top = low(jersey) + 0.16 / S, bot = o === shorts ? low(jersey) - 0.07 / S : -Infinity, W = 0.12 / S, bin = (y) => Math.round(y * S / 0.012), back = new Map();
     for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i), x = Math.abs(p.getX(i)); if (z > 0 || x > W || y > top || y < bot) continue; for (const b of [bin(y) - 1, bin(y), bin(y) + 1]) { const q = back.get(b); if (!q || z < q.z) back.set(b, { z, x }); } }
     for (let i = 0; i < p.count; i++) {
-      const x = Math.abs(p.getX(i)), y = p.getY(i), q = back.get(bin(y)); if (!q || p.getZ(i) > q.z * 0.35 || x >= q.x || y > top || y < bot) continue;
+      const x = Math.abs(p.getX(i)), y = p.getY(i), f = y * S / 0.012, b0 = Math.floor(f), q0 = back.get(b0), q1 = back.get(b0 + 1), u = f - b0, q = q0 && q1 ? { z: q0.z + (q1.z - q0.z) * u, x: Math.max(q0.x, q1.x) } : q0 || q1; /* 上下兩格平滑接起來，不會一階一階 */ if (!q || p.getZ(i) > q.z * 0.35 || x >= q.x || y > top || y < bot) continue;
       const k = amount * Math.min(1, (top - y) * S / 0.06) * (bot > -1e9 ? Math.min(1, (y - bot) * S / 0.03) : 1), z = p.getZ(i); if (z <= q.z) continue;
       p.setZ(i, z + (q.z - z) * k); const nx = n.getX(i) * (1 - 0.8 * k), L = Math.hypot(nx, n.getY(i), n.getZ(i)) || 1; n.setXYZ(i, nx / L, n.getY(i) / L, n.getZ(i) / L);
     }

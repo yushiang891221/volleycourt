@@ -50,7 +50,7 @@ const VB_SPEEDS = [[0.55, '很慢'], [0.7, '慢'], [1, '正常']];
 const VB_REACH = { atk: 0.5, recv: 0.95, set: 0.45 };   // 2026-11-23 使用者：攻擊碰得到的範圍要很小（以前 1.0 m，手離球 1 m 還打得到、球被拉過去）；手掌中心 0.5 m 內才碰得到
 const vbFwd = () => [-Math.sin(walk.yaw), -Math.cos(walk.yaw)];
 // 背舉：雙手在頭上往後上方推
-POSE.setBack = pair({ e: [-0.34, -0.5, -0.35], w: [-0.13, 0.04, -0.2], f: [0.04, 0.93, 0.36], n: [0.25, 0.35, -0.9], c: 0.1 }, [0, 0.38, -0.3], 0.5);
+POSE.setBack = pair({ e: [-0.38, -0.6, -0.32], w: [-0.19, -0.06, -0.19], f: [0.03, 0.96, 0.25], n: [0.2, 0.3, -0.93], c: 0.1 }, [0, 0.38, -0.3], 0.5);
 // 我站的排球場（網子收起來的複合球場不算）
 function vbCourt() { const ct = courtAt(walk.x, walk.z, true); return ct && !ct.c.use ? ct : null; }
 // 只算重力：球往下掉到高度 y 的時間與位置
@@ -275,7 +275,7 @@ function vbBurst(pos, color, n, speed, size = 0.05, flat = false) {
   const P = new Float32Array(n * 3), V = [];
   for (let i = 0; i < n; i++) { P.set([pos.x, pos.y, pos.z], i * 3); const a = fxRandom() * Math.PI * 2, e = flat ? fxRandom() * 0.45 : fxRandom() * 2 - 1, r = Math.sqrt(1 - e * e), s2 = speed * (0.5 + fxRandom() * 0.7); V.push([Math.cos(a) * r * s2, e * s2, Math.sin(a) * r * s2]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  const m = new THREE.Points(g, new THREE.PointsMaterial({ color, size, map: VB.dot, transparent: true, opacity: 1, depthWrite: false })); m.frustumCulled = false; scene.add(m);
+  const m = new THREE.Points(g, new THREE.PointsMaterial({ color, size: size * clamp(pos.distanceTo(camera.position) / 1.6, 0.3, 1), map: VB.dot, transparent: true, opacity: 1, depthWrite: false })); m.frustumCulled = false; scene.add(m);
   (VB.parts = VB.parts || []).push({ m, V, t: 0 });
 }
 function vbParts(dt) {

@@ -573,7 +573,7 @@ function fpArmLook() {
 const FP_REAL = { R: null, key: '', t: 0 };
 function fpRealArms() {
   if (!REAL_ON || !armL.cur || !armR.cur || !armL.sh || !armR.sh) return;
-  const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - FP_REAL.t) / 1000)); FP_REAL.t = now;
+  const now = performance.now(), gap = (now - FP_REAL.t) / 1000, dt = Math.min(0.1, Math.max(0.001, gap)); FP_REAL.t = now;
   if (FP_LOOK.key && FP_LOOK.key !== FP_REAL.key) {
     FP_REAL.key = FP_LOOK.key; const old = FP_REAL.R;
     try { FP_REAL.R = makeRealArms(decodeLook(myChar()), VM.on ? teamKit(vmTeamOf(vmMe())) : readWornJersey() || teamKit(-1)); } catch (e) { console.warn('[第一人稱的手]', e); FP_REAL.R = null; }
@@ -583,7 +583,7 @@ function fpRealArms() {
   }
   if (!FP_REAL.R) return;
   const of = (arm) => ({ S: arm.sh, E: arm.cur.e, W: arm.cur.w, F: arm.cur.f, N: arm.cur.n });
-  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt, { lead: !!(walk.swing && !walk.swing.done), stop: FP_HIT.stop > 0, kick: FP_HIT });   /* FP_HIT＝被球撞到的反彈（11-volley-control） */
+  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt, { lead: !!(walk.swing && !walk.swing.done), stop: FP_HIT.stop > 0, kick: FP_HIT, snap: gap > 0.15 });   /* FP_HIT＝被球撞到的反彈（11-volley-control） */
 }
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 // 姿勢（鏡頭座標：x 右、y 上、z 往後；鏡頭看 -z）。e 手肘、w 手腕、f 手指方向、n 掌心方向、c 手指彎曲
@@ -595,9 +595,9 @@ const POSE = {
   // 舉球預備（2026-11-24 重做）：兩手在額頭前上方托住球的後下方，掌心朝球、十指張開微彎成碗狀，
   //   兩根大拇指往臉的方向、和食指圍成三角形的窗；手肘往外。sp＝手指張開幾倍、ts＝大拇指往後朝臉
   //   2026-12-01 照使用者的影片：手靠近眼睛（很大）、兩手分開、手指朝上張開、大拇指朝內，畫面下緣只看到手腕
-  set: pair({ e: [-0.34, -0.62, -0.3], w: [-0.145, -0.165, -0.2], f: [0.1, 0.98, -0.16], n: [0.3, 0.15, -0.94], c: 0.42, sp: 2.8, ts: 1 }, [0, 0.2, -0.55], 0.38),
+  set: pair({ e: [-0.42, -0.62, -0.3], w: [-0.235, -0.165, -0.2], f: [0.2, 0.96, -0.16], n: [0.36, 0.15, -0.92], c: 0.42, sp: 2.8, ts: 1 }, [0, 0.2, -0.55], 0.38),
   // 舉球出手：手臂往球的方向伸、手腕送出，手指還是張開但彎得少
-  setPush: pair({ e: [-0.34, -0.6, -0.4], w: [-0.13, -0.02, -0.3], f: [0.02, 0.98, -0.2], n: [0.1, -0.15, -0.98], c: 0.18, sp: 1.8, ts: 0.8 }, [0, 0.3, -0.52], 0.38),
+  setPush: pair({ e: [-0.38, -0.62, -0.32], w: [-0.19, -0.105, -0.205], f: [0.1, 0.98, -0.16], n: [0.2, -0.05, -0.97], c: 0.18, sp: 1.8, ts: 0.8 }, [0, 0.3, -0.52], 0.38),
   // 背舉出手：手往頭頂上後方推（以前姿勢表沒有這個，背舉時手會跳回拿球的樣子）
   setBack: pair({ e: [-0.24, 0.05, -0.22], w: [-0.05, 0.3, -0.32], f: [-0.4, 0.6, 0.7], n: [0.5, 0.8, 0.1], c: 0.15, sp: 1.8, ts: 0.8 }, [0, 0.4, -0.2], 0.5),
 };
@@ -644,6 +644,8 @@ function fpNetPlane() {
   return { x: ct.c.x, z: ct.c.z, nx: sg * Math.cos(r), nz: -sg * Math.sin(r), top: NETS[state.net].h };
 }
 function applyPose(dt, snap) {
+  const fresh = hands.visible && !hands.userData.shown; hands.userData.shown = hands.visible;
+  if (fresh && (pose === 'setPush' || pose === 'setBack')) { const p0 = pose; pose = 'set'; applyPose(0, true); pose = p0; }   // 手剛出現就是舉球：從額頭前的準備手型開始推，不要從拿球的位置慢慢飄過來
   camera.updateMatrixWorld(true);
   const NP = fpNetPlane();
   const P = POSE[pose] || POSE.hold, k = snap ? 1 : 1 - Math.exp(-dt * 18);

@@ -384,9 +384,9 @@ export function createGameCore(S = {}) {
     // 舉球預備（2026-11-24 重做）：兩手在額頭前上方托住球的後下方，掌心朝球、十指張開微彎成碗狀，
     //   兩根大拇指往臉的方向、和食指圍成三角形的窗；手肘往外。sp＝手指張開幾倍、ts＝大拇指往後朝臉
     //   2026-12-01 照使用者的影片：手靠近眼睛（很大）、兩手分開、手指朝上張開、大拇指朝內，畫面下緣只看到手腕
-    set: pair({ e: [-0.34, -0.62, -0.3], w: [-0.145, -0.165, -0.2], f: [0.1, 0.98, -0.16], n: [0.3, 0.15, -0.94], c: 0.42, sp: 2.8, ts: 1 }, [0, 0.2, -0.55], 0.38),
+    set: pair({ e: [-0.42, -0.62, -0.3], w: [-0.235, -0.165, -0.2], f: [0.2, 0.96, -0.16], n: [0.36, 0.15, -0.92], c: 0.42, sp: 2.8, ts: 1 }, [0, 0.2, -0.55], 0.38),
     // 舉球出手：手臂往球的方向伸、手腕送出，手指還是張開但彎得少
-    setPush: pair({ e: [-0.34, -0.6, -0.4], w: [-0.13, -0.02, -0.3], f: [0.02, 0.98, -0.2], n: [0.1, -0.15, -0.98], c: 0.18, sp: 1.8, ts: 0.8 }, [0, 0.3, -0.52], 0.38),
+    setPush: pair({ e: [-0.38, -0.62, -0.32], w: [-0.19, -0.105, -0.205], f: [0.1, 0.98, -0.16], n: [0.2, -0.05, -0.97], c: 0.18, sp: 1.8, ts: 0.8 }, [0, 0.3, -0.52], 0.38),
     // 背舉出手：手往頭頂上後方推（以前姿勢表沒有這個，背舉時手會跳回拿球的樣子）
     setBack: pair({ e: [-0.24, 0.05, -0.22], w: [-0.05, 0.3, -0.32], f: [-0.4, 0.6, 0.7], n: [0.5, 0.8, 0.1], c: 0.15, sp: 1.8, ts: 0.8 }, [0, 0.4, -0.2], 0.5),
   };
@@ -412,6 +412,8 @@ export function createGameCore(S = {}) {
     return { x: ct.c.x, z: ct.c.z, nx: sg * Math.cos(r), nz: -sg * Math.sin(r), top: NETS[state.net].h };
   }
   function applyPose(dt, snap) {
+    const fresh = hands.visible && !hands.userData.shown; hands.userData.shown = hands.visible;
+    if (fresh && (pose === 'setPush' || pose === 'setBack')) { const p0 = pose; pose = 'set'; applyPose(0, true); pose = p0; }   // 手剛出現就是舉球：從額頭前的準備手型開始推，不要從拿球的位置慢慢飄過來
     camera.updateMatrixWorld(true);
     const NP = fpNetPlane();
     const P = POSE[pose] || POSE.hold, k = snap ? 1 : 1 - Math.exp(-dt * 18);
