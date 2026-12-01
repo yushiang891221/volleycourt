@@ -1174,6 +1174,10 @@ function vbManualSetJumpers(ct) {
 }
 // 可以舉過去的點（世界座標）；recv＝上手接球，只瞄舉球區。有隊友起跳了：快攻改瞄他（不瞄固定的點）
 function vbManualSetSpots(recv) {
+  if (VM.on && VM.ext && vbExtMine()) {   // 救標誌桿外側的球：只瞄「從同一側標誌桿外側回到自己這邊」的點（人站在對面，照站的位置算會瞄到對方球場）
+    const H = vbManualSetHand(), [hx, hz] = toLocalOf(VM.c, H.x, H.z), t = vmExtShot({ x: hx, y: H.y, z: hz }, vmSide(VM.ext.team), VM.ext.out), [x, z] = toWorldOf(VM.c, t.x, t.z);
+    return [{ name: '從標誌桿外側救回來', x, z, y: t.y, kind: 'save' }];
+  }
   const ct = vbCourt(); if (!ct) return [];
   const sg = Math.sign(ct.lx) || 1;
   const L = recv ? [['舉球區', 1.8, -1.2, 2.3, 'pass']] : [['4 號位', 1, 3.3, 2.95], ['快攻', 0.7, 0, 3.05, 'quick'], ['3 號位', 1, 0, 2.95], ['2 號位', 1, -3.3, 2.95], ['後排 5 號位', 3, 3, 3], ['後排 6 號位', 3, 0, 3], ['後排 1 號位', 3, -3, 3]];
