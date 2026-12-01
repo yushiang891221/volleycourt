@@ -6,6 +6,8 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { ARM_KIT as K, realLookOf } from './avatar-real.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
+// 畫風：動漫風（預設，使用者 2026-12-02 看過對照圖後選的）；網址加 fphand=soft＝半寫實（只給比較用）
+const SOFT = typeof location !== 'undefined' && /[?&]fphand=soft\b/.test(location.search);
 const PIV = V(0, -0.27, 0.06);   // 兩肩中間（跟 06-interact 的 FP_PIV 一樣）
 
 const BUMP_OFF = V(0, 0.03, 0.12);   // 接球時整組往後（靠近眼睛）：低頭看得到兩根大拇指、握法和整片前臂，不會縮成遠遠的一個尖角
@@ -85,7 +87,7 @@ function detailGeo(o) {
   const face = (a, b, c) => { if (a != null && b != null && c != null) IX.push(a, b, c); };
   // 一片橢圓（指甲）：中心、沿手指方向、左右方向
   const nail = (tris, c, d, w, up, hl, hw, lift, col) => {
-    const ring = [], put = (a, b) => { const h = hit(tris, c.clone().addScaledVector(d, a).addScaledVector(w, b), up); return h ? vert(h, lift, col) : null; }, mid = put(0, 0), n = 16;
+    const ring = [], put = (a, b) => { const h = hit(tris, c.clone().addScaledVector(d, a).addScaledVector(w, b), up); return h ? vert(h, lift, SOFT && col === NAIL && a > hl * 0.78 ? [1.16, 1.08, 1.04] : col) : null; }, mid = put(0, 0), n = 16;
     for (const r of [0.5, 1]) ring.push(Array.from({ length: n }, (_, k) => { const t = (k / n) * Math.PI * 2, x = Math.cos(t), y = Math.sin(t), q = r / Math.pow(Math.abs(x) ** 3 + Math.abs(y) ** 3, 1 / 3); return put(x * q * hl, y * q * hw); }));   // 圓角的長方形，比較像指甲
     for (let k = 0; k < n; k++) { const j = (k + 1) % n; face(mid, ring[0][k], ring[0][j]); face(ring[0][k], ring[1][k], ring[1][j]); face(ring[0][k], ring[1][j], ring[0][j]); }
   };
@@ -94,7 +96,7 @@ function detailGeo(o) {
     const n = 9, rows = []; for (let k = 0; k < n; k++) { const u = (k / (n - 1)) * 2 - 1, a = bow * (1 - u * u), t = thick * (1 - u * u) * 0.5 + 1e-5; rows.push([a - t, a + t].map(x => { const h = hit(tris, c.clone().addScaledVector(d, x).addScaledVector(w, u * half), up); return h ? vert(h, 0.00035, col) : null; })); }
     for (let k = 0; k < n - 1; k++) { face(rows[k][0], rows[k][1], rows[k + 1][1]); face(rows[k][0], rows[k + 1][1], rows[k + 1][0]); }
   };
-  const EDGE = [0.50, 0.36, 0.33], NAIL = [1.04, 0.84, 0.80], CREASE = [0.70, 0.56, 0.49], KNUCKLE = [0.76, 0.62, 0.55];
+  const EDGE = SOFT ? [0.93, 0.80, 0.76] : [0.50, 0.36, 0.33], NAIL = SOFT ? [1.08, 0.95, 0.93] : [1.04, 0.84, 0.80], CREASE = [0.70, 0.56, 0.49], KNUCKLE = [0.76, 0.62, 0.55];
   const all = []; for (let i = 0; i < g.index.count; i += 3) all.push([g.index.getX(i), g.index.getX(i + 1), g.index.getX(i + 2)]);
   for (const s of ['l', 'r']) {
     const H = joint('hand_' + s), fd = joint('middle_01_' + s).sub(H).normalize(), across = joint('index_01_' + s).sub(joint('pinky_01_' + s)).normalize(), palm = V(0, 0, 0).crossVectors(fd, across).normalize();
@@ -112,6 +114,7 @@ function detailGeo(o) {
       const wide = (a) => { const near = tipV.filter(q => Math.abs(q.dot(d3) - a) < tip * 0.25).map(q => q.dot(w3)); return near.length ? [Math.min(...near), Math.max(...near)] : [0, 0]; };
       const a0 = tip * 0.6, [lo, hi] = wide(a0), half = (hi - lo) / 2, c = J[2].clone().addScaledVector(d3, a0).addScaledVector(w3, (lo + hi) / 2);
       nail(own, c, d3, w3, u3, tip * 0.33, half * 0.74, 0.0004, EDGE); nail(own, c, d3, w3, u3, tip * 0.30, half * 0.65, 0.0011, NAIL);
+      if (SOFT) continue;   // 半寫實：指節的皺褶由皮膚的起伏畫（skinInfo），不貼線
       // 指節的短弧線：第二、第三節關節
       for (const j of [1, 2]) { const d = J[Math.min(2, j + 1)].clone().sub(J[j === 2 ? 1 : j - 1]).normalize(), [up, w] = frame(d); for (const [off, bow, k] of [[-0.0016, -0.0007, 0.55], [0.0016, 0.0007, 0.48]]) line(own, J[j].clone().addScaledVector(d, off), d, w, up, half * k, bow, 0.0008, CREASE); }
       if (f !== 'thumb') { const d = J[1].clone().sub(J[0]).normalize(), [up, w] = frame(d); line(withHand, J[0].clone().addScaledVector(d, 0.001), d, w, up, half * 0.8, 0.0042, 0.0011, KNUCKLE); }   // 拳頭關節：一小段彎彎的陰影
@@ -144,6 +147,90 @@ function fpMat(m, front, shade, back) {   // back＝外框：往後移 5 公釐�
   m.customProgramCacheKey = () => key + '+fp' + (shade ? 1 : 0) + (back ? 'b' : ''); m.needsUpdate = true;
 }
 
+// ---------- 半寫實的皮膚（2026-12-02） ----------
+// 模型附的皮膚貼圖裡，一隻手只有約 150 像素寬，離鏡頭這麼近會糊 → 照關節位置逐點算：
+//   手背的肌腱、指節的皺褶、毛孔是真的起伏（改法線，跟著光影變化）；指節、指尖、掌緣偏紅。左右手對稱，只存左手、右手用 |x|
+const INFO = new WeakMap();
+function skinInfo(o) {
+  if (INFO.has(o.geometry)) return INFO.get(o.geometry);
+  const names = o.skeleton.bones.map(b => b.name), inv = o.bindMatrix.clone().invert();
+  const joint = (n) => V(0, 0, 0).setFromMatrixPosition(o.skeleton.boneInverses[names.indexOf(n)].clone().invert()).applyMatrix4(inv);
+  const J = (n) => { const v = joint(n + '_l'); v.x = Math.abs(v.x); return v; };
+  const W = J('hand'), fd = J('middle_01').sub(W).normalize(), across = J('index_01').sub(J('pinky_01')).normalize(), palm = V(0, 0, 0).crossVectors(fd, across).normalize();
+  if (palm.dot(J('thumb_02').sub(W)) < 0) palm.negate();
+  const K1 = FINGERS.map(f => J(f + '_01')), PJ = [], PD = [], TIP = [];
+  for (const f of [...FINGERS, 'thumb']) { const a = [1, 2, 3].map(k => J(`${f}_0${k}`)), d = a[2].clone().sub(a[1]).normalize(); PJ.push(a[1], a[2]); PD.push(a[1].clone().sub(a[0]).normalize().add(d).normalize(), d); TIP.push(a[2].clone().addScaledVector(d, a[2].distanceTo(a[1]) * 0.75)); }
+  const u = { uWr: { value: W }, uBack: { value: palm.clone().negate() }, uKn: { value: K1 }, uPJ: { value: PJ }, uPD: { value: PD }, uTip: { value: TIP }, uEdge: { value: J('pinky_01').lerp(W, 0.45) } };
+  INFO.set(o.geometry, u); return u;
+}
+const SKIN_GLSL = /* glsl */`
+uniform vec3 uWr, uBack, uEdge, uKn[4], uPJ[10], uPD[10], uTip[5];
+varying vec3 vBp, vBn;
+float h13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h13(i), h13(i + vec3(1,0,0)), f.x), mix(h13(i + vec3(0,1,0)), h13(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h13(i + vec3(0,0,1)), h13(i + vec3(1,0,1)), f.x), mix(h13(i + vec3(0,1,1)), h13(i + vec3(1,1,1)), f.x), f.y), f.z); }
+float g1(float x, float r) { return exp(-x * x / (r * r)); }
+// 回傳：x 起伏（公尺）、y 偏紅、z 皺褶深淺
+vec3 skinAt(vec3 p0, vec3 n0) {
+  vec3 p = vec3(abs(p0.x), p0.yz), n = vec3(n0.x * (p0.x < 0.0 ? -1.0 : 1.0), n0.yz);
+  float back = smoothstep(0.1, 0.65, dot(n, uBack)), h = 0.0, red = 0.0, crease = 0.0, w = (vn(p * 420.0) - 0.5) * 0.0011;
+  for (int i = 0; i < 4; i++) {
+    vec3 a = mix(uWr, uKn[i], 0.22), ab = uKn[i] - a, q = p - a; q -= uBack * dot(q, uBack);
+    float L = length(ab); vec3 d = ab / L; float t = dot(q, d), side = length(q - d * t);
+    h += 0.00062 * back * g1(side, 0.0040) * smoothstep(0.0, L * 0.4, t) * (1.0 - smoothstep(L * 0.82, L * 1.05, t));
+    float kn = g1(length(p - uKn[i]), 0.015) * back; red += kn * 0.85; h += 0.0004 * kn;
+  }
+  for (int i = 0; i < 10; i++) {
+    vec3 q = p - uPJ[i]; float t = dot(q, uPD[i]), near = 1.0 - smoothstep(0.011, 0.017, length(q - uPD[i] * t));
+    float c = g1(t - 0.0023 + w, 0.00055) + g1(t + w, 0.0006) * 0.8 + g1(t + 0.0025 + w, 0.00055);
+    crease += near * c * 0.7; red += near * g1(t, 0.0065) * 0.6;
+  }
+  for (int i = 0; i < 5; i++) red += g1(length(p - uTip[i]), 0.0115) * 0.75;
+  red += g1(length(p - uEdge), 0.030) * 0.45 * (1.0 - back);
+  h -= 0.00026 * crease;
+  h += (vn(p * 900.0) - 0.5) * 0.00007 + (vn(p * 260.0) - 0.5) * 0.00010;
+  return vec3(h, clamp(red, 0.0, 1.0), clamp(crease, 0.0, 1.0));
+}
+`;
+// kind：skin 皮膚、nail 指甲、cloth 袖子和護腕。燈光從球館上方打下來（照世界座標，抬頭低頭時明暗會跟著變），再加鏡頭旁邊一點補光
+function softMat(m, front, kind, info) {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), skin = kind === 'skin';
+  m.gradientMap = WHITE;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(m, sh, r);
+    sh.uniforms.uFront = front; if (skin) Object.assign(sh.uniforms, info);
+    sh.vertexShader = 'uniform float uFront;\n' + (skin ? 'varying vec3 vBp, vBn;\n' : '') + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      ${skin ? 'vBp = position; vBn = normal;' : ''}
+      if (uFront > 0.5) gl_Position.z = (-0.998 + 0.06 * clamp(-mvPosition.z * 0.5, 0.0, 1.0)) * gl_Position.w;`);
+    sh.fragmentShader = (skin ? SKIN_GLSL : '') + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      { vec3 fN = normalize(normal), fV = normalize(vViewPosition), alb = vec3(1.0);
+        ${skin ? `vec3 sk = skinAt(vBp, normalize(vBn));
+        vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, fN), r2 = cross(fN, px); float det = dot(px, r1);
+        vec3 gr = sign(det) * (dFdx(sk.x) * r1 + dFdy(sk.x) * r2);
+        fN = normalize(abs(det) * fN - gr);
+        float blot = vn(vBp * 55.0) * 0.6 + vn(vBp * 140.0) * 0.4;
+        alb *= mix(vec3(0.95, 0.94, 0.94), vec3(1.04, 1.03, 1.02), blot);
+        alb *= mix(vec3(1.0), vec3(1.02, 0.74, 0.71), sk.y * 0.85);
+        alb *= mix(vec3(1.0), vec3(0.72, 0.58, 0.54), sk.z * 0.6);` : ''}
+        vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), L = normalize(up * 0.85 + vec3(-0.38, 0.05, 0.42));
+        float nl = dot(fN, L), sky = dot(fN, up) * 0.5 + 0.5, face = max(dot(fN, fV), 0.0);
+        // 皮膚會透光：紅光散得比較遠，明暗交界是柔柔的暖色，不是一條線
+        vec3 wrap = ${kind === 'cloth' ? 'vec3(0.30)' : 'vec3(0.55, 0.36, 0.30)'};
+        vec3 dif = clamp((vec3(nl) + wrap) / (1.0 + wrap), 0.0, 1.0);
+        vec3 lit = dif * vec3(0.66, 0.645, 0.62) + mix(vec3(0.15, 0.125, 0.115), vec3(0.25, 0.255, 0.26), sky) + 0.05 * face;
+        lit *= mix(vec3(0.80, 0.74, 0.72), vec3(1.0), smoothstep(0.0, 0.55, face));
+        vec3 H = normalize(L + fV); float nh = max(dot(fN, H), 0.0), fres = 0.04 + 0.5 * pow(1.0 - face, 4.0);
+        float spec = ${kind === 'nail' ? '0.30 * pow(nh, 60.0) + 0.06 * pow(nh, 12.0)' : skin ? '(0.085 * pow(nh, 26.0) + 0.045 * pow(nh, 7.0)) * (0.75 + 0.5 * blot) + 0.10 * fres * sky * smoothstep(-0.2, 0.5, nl)' : '0.02 * pow(nh, 8.0)'};
+        vec3 base = outgoingLight;
+        outgoingLight = base * alb * lit;
+        outgoingLight = mix(vec3(dot(outgoingLight, vec3(0.299, 0.587, 0.114))), outgoingLight, ${kind === 'cloth' ? '1.0' : 'mix(0.74, 0.96, smoothstep(0.12, 0.65, dot(base, vec3(0.299, 0.587, 0.114))))'});   // 深膚色不要偏橘
+        outgoingLight += vec3(1.0, 0.97, 0.93) * spec * 0.55 * mix(0.45, 1.0, smoothstep(0.1, 0.6, dot(base, vec3(0.299, 0.587, 0.114)))); }   // 深膚色的反光看起來比較亮，調低才不會像塑膠
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => key + '+fpsoft' + kind; m.needsUpdate = true;
+}
+
 export function makeRealArms(look, kitArg) {
   const L = realLookOf(look, kitArg), T = K.TPL[L.sx]; if (!T) return null;
   const root = cloneSkeleton(T.root), parts = {}; let skel = null;
@@ -159,19 +246,21 @@ export function makeRealArms(look, kitArg) {
   K.bodyAcc(R, { wrist: L.top !== 2 && L.eq && L.eq.wrist });   // 長袖蓋住護腕
   for (const sd of ['l', 'r']) for (const f of FINGERS) for (const i of [2, 3]) R.len.push([R.B[`${f}_0${i}_${sd}`], R.B[`${f}_0${i}_${sd}`].position.clone()]);   // 四根手指：手背看過去比較短（指蹼擋住一截），poseRealArms 會加長一成；接球握拳時照原本的長度
   { const H = parts.Human, d = new THREE.SkinnedMesh(detailGeo(H), K.toon({ color: L.skin, vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); d.name = 'detail'; d.bindMode = H.bindMode; d.bind(skel, H.bindMatrix); d.position.copy(H.position); d.quaternion.copy(H.quaternion); d.scale.copy(H.scale); H.parent.add(d); parts.detail = d; }
-  root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) fpMat(m, R.front, m.isMeshToonMaterial); });
+  // 護腕的材質跟場上的人物共用、左右兩個也是同一份：一定要複製再改（2026-12-02：以前直接改，改到第二次顯示程式出錯，護腕就不見了）
+  R.own = []; root.traverse(o => { if (!o.isMesh || Object.values(parts).includes(o)) return; o.material = o.material.clone(); delete o.material.userData.lit; R.own.push(o.material); });
+  root.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (SOFT && m.isMeshToonMaterial) softMat(m, R.front, o === parts.Human ? 'skin' : o === parts.detail ? 'nail' : 'cloth', o === parts.Human ? skinInfo(o) : null); else fpMat(m, R.front, m.isMeshToonMaterial); });
   // 邊框：皮膚和袖子一樣粗
   const ink = new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide });
   ink.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * 0.0021;'); };
   ink.customProgramCacheKey = () => 'fpInk'; fpMat(ink, R.front, false, true); R.ink = ink;
-  for (const n of bare ? ['Human'] : ['Human', 'jersey']) K.makeOutline(parts[n], 0, ink);
+  if (!SOFT) for (const n of bare ? ['Human'] : ['Human', 'jersey']) K.makeOutline(parts[n], 0, ink);
   root.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } o.userData.noPick = true; });
   K.patchLit(root);
   root.position.set(0, 0, 0); root.rotation.set(0, Math.PI, 0); root.scale.setScalar(T.k);   // 角色面向 +z，鏡頭看 -z
   return R;
 }
 export function disposeRealArms(R) {   // 幾何跟角色共用，只清自己的材質和球衣貼圖
-  if (!R) return; R.dead = true; R.root.parent?.remove(R.root); R.jer.t.dispose(); R.ink.dispose(); R.parts.Human.material.dispose(); R.parts.jersey.material.dispose(); R.parts.detail.material.dispose();
+  if (!R) return; R.dead = true; R.root.parent?.remove(R.root); R.jer.t.dispose(); R.ink.dispose(); R.parts.Human.material.dispose(); R.parts.jersey.material.dispose(); R.parts.detail.material.dispose(); for (const m of R.own) m.dispose();
 }
 
 // ---------- 扣球：手肘先帶 → 前臂甩出去碰球 → 手腕下壓 → 收到身體左側（時間以碰到球那一刻為 0） ----------
@@ -201,8 +290,12 @@ export function swingAt(side, t) {
   return { W: mix(1), E: mix(2), F: mix(3).normalize(), N: mix(4).normalize() };
 }
 
-const HAND = { set: 'fpset', setPush: 'fpblock', setBack: 'fpblock', setBackOut: 'fpopen', hold: 'set', bump: 'bump', block: 'fpblock', cock: 'relax', swing: 'fpspike', jumpUp: 'fpopen' };
+const HAND = { set: 'fpset', setPush: 'fpopen', setBack: 'fpblock', setBackOut: 'fpopen', hold: 'set', bump: 'bump', block: 'fpblock', cock: 'relax', swing: 'fpspike', jumpUp: 'fpopen' };
 const LIMIT = { swing: 1.15, set: 1.3, setPush: 1.15, setBack: 1.15, setBackOut: 1.15, block: 1.1, jumpUp: 1 };   // 手腕最多折幾弧度（舉球、攔網真人也會往後折 60～70 度）
+// 攔網、舉球推出去：手臂打直，從肩膀到手腕朝這個方向（左手；右手 x 相反）。肩膀在畫面外，往後下方移到這條線上，手的位置和手臂長度不變
+//   2026-12-02 使用者：攔網的手有不自然的扭轉——以前手肘朝下、掌心朝前，差了 97 度全擠在前臂和手腕；現在手肘朝外（姿勢表的 e），前臂跟手掌成一直線
+const STRAIGHT = { block: [-0.06, 0.8, -0.6], setPush: [0.02, 0.8, -0.6] };
+const TWIST = { set: 0.85, setPush: 0.85, block: 0.85 };   // 掌心轉向的量分給前臂幾成（其他動作 6 成）；這幾個動作手肘在畫面外，多分一點給前臂，手腕才不會像擰毛巾
 const IN_FRONT = new Set(['block', 'cock', 'swing', 'jumpUp', 'jumpBack']);
 // arms＝{ l, r }：S 肩膀、E 手肘往哪邊彎的提示、W 手腕、F 手指方向、N 掌心方向（都是 root 上一層＝鏡頭座標）
 // kind＝姿勢名稱；tilt＝接球時轉平台的角度；opt：lead＝按下揮臂還沒碰到球、stop＝手停在球上的那一瞬間、kick＝{ p 位移, r 手腕往後折 }（被球撞到）、snap＝手剛出現
@@ -254,6 +347,8 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
     for (const n of Object.keys(bp)) B[n].quaternion.copy(B[n].userData.rest); R.root.updateMatrixWorld(true);
   }
 
+  if (STRAIGHT[kind]) R.sd = STRAIGHT[kind];
+  R.st = opt.snap ? +!!STRAIGHT[kind] : (R.st || 0) + (!!STRAIGHT[kind] - (R.st || 0)) * k;   // 打直的程度 0～1（慢慢變，手肘不會突然跳一下）
   const hk = kind === 'swing' && R.tt > 0.1 ? 'relax' : kind === 'cock' && R.lead && R.tt > -0.08 ? 'fpspike' : HAND[kind] || 'natural';   // 揮出去之前手掌就張開、打完才放鬆
   for (const sd of ['l', 'r']) {
     const sx = sd === 'l' ? -1 : 1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd];
@@ -263,6 +358,7 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
     for (const n of ['S', 'E', 'W', 'F', 'N']) cur[n].lerp(src[n], rate); cur.F.normalize(); cur.N.normalize();
     const own = kind !== 'swing' || sd === 'r' ? 1 : 0.25, S = toW(cur.S), W = toW(cur.W.clone().addScaledVector(kick.p, own)), hint = toW(cur.E.clone().addScaledVector(kick.p, own * 0.5));
     const ln = R['len_' + sd] || (R['len_' + sd] = [wpos(up).distanceTo(wpos(lo)), wpos(lo).distanceTo(wpos(ha))]), L1 = ln[0], L2 = ln[1];
+    if (R.sd && R.st > 0.001) S.lerp(W.clone().addScaledVector(dirW(V(-sx * R.sd[0], R.sd[1], R.sd[2])).normalize(), -(L1 + L2) * 0.984), R.st);
     const d = W.clone().sub(S); let len = d.length(); d.normalize();
     const max = (L1 + L2) * 0.985; if (len > max) { const push = Math.min(len - max, 0.06); S.addScaledVector(d, push); len = Math.min(len - push, max); }   // 搆不到：肩膀最多往前送 6 公分，再遠手就停在伸直的地方（以前整個肩膀推到畫面裡，袖子佔半個畫面）
     len = Math.max(len, Math.abs(L1 - L2) + 0.02);
@@ -279,7 +375,7 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
     const rest = T.handRest[sd], mL = new THREE.Matrix4().makeBasis(rest.fl, rest.nl, V(0, 0, 0).crossVectors(rest.fl, rest.nl)), mT = new THREE.Matrix4().makeBasis(f, n, V(0, 0, 0).crossVectors(f, n));
     const qh = Q().setFromRotationMatrix(mT.multiply(mL.transpose())), dq = qh.clone().multiply(ql.clone().multiply(T.C['hand_' + sd]).invert());
     let tw = 2 * Math.atan2(dq.x * l.x + dq.y * l.y + dq.z * l.z, dq.w); tw = Math.atan2(Math.sin(tw), Math.cos(tw));
-    rotWorld(lo, l, tw * 0.6); setWorldQ(ha, qh);   // 手腕轉動的量分六成給前臂（真人的前臂會跟著轉，手腕才不會像擰毛巾）
+    rotWorld(lo, l, tw * (TWIST[kind] || 0.6)); setWorldQ(ha, qh);   // 手腕轉動的量大部分給前臂（真人的前臂會跟著轉，手腕才不會像擰毛巾）
     const names = FINGER_BONES(sd), want = T.hands[sd === 'l' && swinging ? 'fpopen' : hk][sd], fc = R.f[sd] || (R.f[sd] = want.map(q => q.clone()));
     names.forEach((nm, j) => B[nm].quaternion.copy(fc[j].slerp(want[j], kind === 'swing' ? 1 - Math.exp(-dt * 40) : k)));
     if (BP) {   // 跟接球的手混合（按下 V、放開時平滑切換）
