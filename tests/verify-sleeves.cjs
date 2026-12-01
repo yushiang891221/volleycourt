@@ -40,3 +40,14 @@ for (const s of ['m', 'f']) {
 }
 assert(/min\(0\.0, dot\(uSway, swN\)\)/.test(real) && !/transformed \+= uSway \* sway/.test(real), '下擺晃動不能把布推進身體裡');
 console.log('PASS 袖型畫面、下擺晃動');
+
+// 2026-12-02：球隊球衣的設計（花紋、字、字型）換新角色時漏畫 → 角色、第一人稱、設計器、縮圖都要用同一套
+const jersey = read('js/jersey.js'), designer = read('js/jersey-designer.js'), panel = read('js/character-panel.js');
+assert(/drawJerseyTorso\(o\.getContext\('2d'\), W, H, L\.design, L\.no/.test(real) && /if \(L\.design\) return drawDesign\(J, L\)/.test(real), '新角色要畫出設計');
+assert.equal((real.match(/design: k\.design \|\| null, sleeve: k\.sleeve/g) || []).length, 2, '新舊外觀代碼都要把設計帶給畫面');
+assert(/R\.fonts = paintJersey\(R, L\)/.test(real) && /K\.paintJersey\(R, L\)/.test(arms), '角色、第一人稱的袖子都要照設計');
+assert(/ensureJerseyFonts\(L\.design\)\.then\(\(\) => \{ if \(R\.dead\) return; drawJersey/.test(real), '字型下載好要重畫，角色已經拿掉就不畫');
+assert((panel.match(/await realFontsOf\(av\)/g) || []).length >= 2, '拍縮圖前要等字型');
+assert(/makePlayer\(decodeLook\(myLookCode\(\)\), \{ design: \{ \.\.\.d \} \}\)/.test(designer) && !/makeToyAvatar/.test(designer), '設計器預覽要用新角色');
+const step = jersey.match(/const step = w \/ (\d+(?:\.\d+)?);/); assert(step && Number.isInteger(+step[1]), '點陣一圈要整數排，背後中間才接得起來');
+console.log('PASS 球隊球衣設計');

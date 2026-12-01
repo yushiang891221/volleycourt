@@ -155,7 +155,7 @@ export function makeRealArms(look, kitArg) {
   K.wearCut(T, parts, L.top);
   parts.Human.geometry = armGeo(parts.Human, bare); parts.jersey.geometry = armGeo(parts.jersey, true); if (bare) parts.jersey.parent.remove(parts.jersey);
   parts.Human.material = K.toon({ color: L.skin });
-  const J = K.jerseyMats(R); parts.jersey.material = J.m; R.jU.uTrim.value.set(L.trim); K.drawJersey(R.jer, L);
+  const J = K.jerseyMats(R); parts.jersey.material = J.m; R.jU.uTrim.value.set(L.trim); K.paintJersey(R, L);
   K.bodyAcc(R, { wrist: L.top !== 2 && L.eq && L.eq.wrist });   // 長袖蓋住護腕
   for (const sd of ['l', 'r']) for (const f of FINGERS) for (const i of [2, 3]) R.len.push([R.B[`${f}_0${i}_${sd}`], R.B[`${f}_0${i}_${sd}`].position.clone()]);   // 四根手指：手背看過去比較短（指蹼擋住一截），poseRealArms 會加長一成；接球握拳時照原本的長度
   { const H = parts.Human, d = new THREE.SkinnedMesh(detailGeo(H), K.toon({ color: L.skin, vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); d.name = 'detail'; d.bindMode = H.bindMode; d.bind(skel, H.bindMatrix); d.position.copy(H.position); d.quaternion.copy(H.quaternion); d.scale.copy(H.scale); H.parent.add(d); parts.detail = d; }
@@ -171,7 +171,7 @@ export function makeRealArms(look, kitArg) {
   return R;
 }
 export function disposeRealArms(R) {   // 幾何跟角色共用，只清自己的材質和球衣貼圖
-  if (!R) return; R.root.parent?.remove(R.root); R.jer.t.dispose(); R.ink.dispose(); R.parts.Human.material.dispose(); R.parts.jersey.material.dispose(); R.parts.detail.material.dispose();
+  if (!R) return; R.dead = true; R.root.parent?.remove(R.root); R.jer.t.dispose(); R.ink.dispose(); R.parts.Human.material.dispose(); R.parts.jersey.material.dispose(); R.parts.detail.material.dispose();
 }
 
 // ---------- 扣球：手肘先帶 → 前臂甩出去碰球 → 手腕下壓 → 收到身體左側（時間以碰到球那一刻為 0） ----------

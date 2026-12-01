@@ -1,7 +1,8 @@
 // 個人球衣設計器：左＝角色即時預覽（拖曳轉、正面／背面），右＝款式、花紋、配色、字與號碼四個分頁。
 // openJerseyDesigner({ code, slot }) → Promise<代碼或 null>（null＝取消）。存檔由呼叫的人處理。
 import * as THREE from 'three';
-import { makeToyAvatar, decodeLook, preloadAvatars } from './avatar-toy.js';
+import { decodeLook, preloadAvatars } from './avatar-toy.js';
+import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal } from './avatar-real.js';   // 預覽要跟遊戲裡一樣是新角色（以前還是舊公仔）
 import { myLookCode } from './appearance.js';
 import { PALETTE, STYLES, PRESETS, CUTS, NECKS, LAYOUTS, FONTS, TEXT_MAX, DEFAULT_DESIGN, applyPreset, normalizeJersey, encodeJersey, decodeJersey, drawJerseyTorso, jerseyColors, ensureJerseyFonts, jerseyProblem } from './jersey.js';
 
@@ -90,8 +91,9 @@ export function openJerseyDesigner({ code, slot = 0, title = '設計我的球衣
   const canvas = $q('.jd-left canvas'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#0B362B');   // Play One 風格：深綠底
-  scene.add(new THREE.HemisphereLight('#ffffff', '#67738a', 2)); const sun = new THREE.DirectionalLight('#ffffff', 3); sun.position.set(2, 4, 4); scene.add(sun);
-  const back = new THREE.DirectionalLight('#ffffff', 1.6); back.position.set(-2, 3, -4); scene.add(back);
+  renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.05;   // 燈光跟置物櫃的預覽一樣（新角色用太強的燈會一片白）
+  scene.add(new THREE.HemisphereLight('#FFF6EA', '#A98458', 1.5)); const sun = new THREE.DirectionalLight('#FFFFFF', 2.3); sun.position.set(2.5, 6, 4); scene.add(sun);
+  const back = new THREE.DirectionalLight('#FFE6CC', 1.2); back.position.set(-3, 3, -4); scene.add(back);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.05, 20);
   let av = null, yaw = 0, pitch = 0.05, dist = 3.3, drag = null, raf = 0, rebuildT = 0;
   const draw = () => {
@@ -100,7 +102,18 @@ export function openJerseyDesigner({ code, slot = 0, title = '設計我的球衣
     renderer.render(scene, cam);
   };
   const ask = () => { if (!raf) raf = requestAnimationFrame(draw); };
-  const rebuild = () => { clearTimeout(rebuildT); rebuildT = setTimeout(() => { if (av) scene.remove(av.g); av = makeToyAvatar(decodeLook(myLookCode()), { design: d }); scene.add(av.g); ask(); }, 60); };
+  let avGen = 0;
+  const rebuild = () => { clearTimeout(rebuildT); rebuildT = setTimeout(() => {   // 新的載好才換掉舊的，改顏色時不會閃
+    const seq = ++avGen;
+    Promise.all([preloadAvatars(), preloadReal()]).catch(() => {}).then(() => {
+      if (seq !== avGen) return;
+      const next = makePlayer(decodeLook(myLookCode()), { design: { ...d } });
+      return realReadyOf(next).then(() => {
+        if (seq !== avGen) return; if (av) { scene.remove(av.g); if (av.real) { av.real.dead = true; av.real.jer.t.dispose(); av.real.sho.t.dispose(); } }
+        av = next; scene.add(av.g); syncReal(av); ask(); realFontsOf(next).then(() => { if (seq === avGen) ask(); });
+      });
+    }).catch((e) => console.warn('[球衣設計] 角色預覽載入失敗', e));
+  }, 60); };
   canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, yaw, pitch }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', (e) => { if (!drag) return; yaw = drag.yaw - (e.clientX - drag.x) * 0.012; pitch = Math.max(-0.6, Math.min(0.9, drag.pitch + (e.clientY - drag.y) * 0.008)); ask(); });
   const up = () => { drag = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -178,7 +191,7 @@ export function openJerseyDesigner({ code, slot = 0, title = '設計我的球衣
     if (e.target.id === 'jd-front' || e.target.id === 'jd-back') { e.target.value = e.target.id === 'jd-front' ? d.front : d.back; }
   });
   let resolveFn;
-  const finish = (result) => { if (!open) return; open = false; cancelAnimationFrame(raf); clearTimeout(rebuildT); ro.disconnect(); renderer.dispose(); renderer.forceContextLoss(); dlg.close(); dlg.remove(); resolveFn(result); };
+  const finish = (result) => { if (!open) return; open = false; avGen++; cancelAnimationFrame(raf); clearTimeout(rebuildT); ro.disconnect(); renderer.dispose(); renderer.forceContextLoss(); dlg.close(); dlg.remove(); resolveFn(result); };
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); finish(null); });   // Esc＝取消
   setFace('front'); render(); dlg.showModal(); rebuild();
   preloadAvatars().then(rebuild, () => {});

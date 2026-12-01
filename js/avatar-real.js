@@ -9,7 +9,7 @@ import { REAL_HEADS, REAL_FACES, REAL_HAIRS, REAL_EYES, REAL_BROWS, headRef, rea
 import { VROID_MORPHS } from './vroid-morphs.js';
 import { buildTail } from './hair-tail.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS } from './avatar-toy.js';
-import { CUT_TOP } from './jersey.js';
+import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W } from './jersey-cuts.js';
 
 const asset = (p) => new URL('../' + p, import.meta.url).href;
@@ -61,7 +61,25 @@ function canvasTex(w, h) {
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping;
   return { c, g: c.getContext('2d'), t };
 }
+// 球隊球衣的設計（花紋、正面字、背面名字、號碼、字型）：跟設計器用同一套 drawJerseyTorso。
+//   它的正面中心在 x＝W/2，新角色的正面在 u＝0.75 → 往右移 1/4 圈，超出去的接回左邊。字型還沒下載好就先畫，好了再重畫一次
+function drawDesign(J, L) {
+  const { g, c } = J, W = c.width, H = c.height, o = document.createElement('canvas'); o.width = W; o.height = H;
+  drawJerseyTorso(o.getContext('2d'), W, H, L.design, L.no, { frontNumSize: 0.115, backNumSize: 0.17, backNumT: 0.585 });   // 新角色的球衣比較寬短，號碼縮小一點，才不會碰到上面的字、名字
+  g.drawImage(o, W / 4, 0); g.drawImage(o, W / 4 - W, 0);
+  g.fillStyle = L.trim; g.fillRect(0, 0, W, H * 0.035);   // 領口
+  J.t.needsUpdate = true;
+}
+// 畫球衣貼圖；回傳 Promise：字型都好了、最後一次畫完（拍縮圖要等它）
+function paintJersey(R, L) {
+  drawJersey(R.jer, L);
+  R.jU.uSide.value = L.design ? -1 : 0.07;   // 有設計的球衣不畫固定的側邊線，免得蓋住花紋
+  R.jU.uSlvOn.value = L.design ? 1 : 0; R.jU.uSlv.value.set(L.sleeve || L.jersey);
+  if (!L.design || jerseyFontsReady(L.design)) return Promise.resolve();
+  return ensureJerseyFonts(L.design).then(() => { if (R.dead) return; drawJersey(R.jer, L); if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300); });
+}
 function drawJersey(J, L) {
+  if (L.design) return drawDesign(J, L);
   const { g, c } = J, W = c.width, H = c.height;
   g.fillStyle = L.jersey; g.fillRect(0, 0, W, H);
   g.fillStyle = L.trim; g.fillRect(0, 0, W, H * 0.035);   // 領口（側邊線由材質畫）
@@ -287,6 +305,8 @@ function jerseyPrep(T, o) {
     pos.setXYZ(i, pos.getX(i) + nor.getX(i) * push, pos.getY(i), pos.getZ(i) + nor.getZ(i) * push);
     sway[i] = low * low * (1 - a);
   }
+  // 貼圖一圈在模型上多寬：畫布寬是高的兩倍，高＝領口到下擺 → 兩倍高（字的寬高比例才會跟設計的一樣）
+  { const uv = g.attributes.uv; let a = 0, b = 0; for (let i = 1; i < n; i++) { if (arm[i] > 0.2) continue; if (uv.getY(i) < uv.getY(a)) a = i; if (uv.getY(i) > uv.getY(b)) b = i; } if (o === T.parts.jersey) T.jerseyW = 2 * Math.abs((pos.getY(a) - pos.getY(b)) / (uv.getY(a) - uv.getY(b))); }
   cz /= Math.max(1, cn); const tp = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { tp[i * 3] = pos.getX(i); tp[i * 3 + 1] = pos.getY(i); tp[i * 3 + 2] = pos.getZ(i) - cz; }
   pos.needsUpdate = true; g.computeBoundingSphere();
@@ -312,14 +332,23 @@ function swayNormals(T, o) {
   g.setAttribute('swn', new THREE.BufferAttribute(out, 3));
 }
 function jerseyMats(R) {
-  const U = R.jU = { uTrim: { value: new THREE.Color() }, uSide: { value: 0.07 }, uSway: { value: new THREE.Vector3() } };
+  const U = R.jU = { uTrim: { value: new THREE.Color() }, uSide: { value: 0.07 }, uSway: { value: new THREE.Vector3() }, uSlv: { value: new THREE.Color() }, uSlvOn: { value: 0 }, uFlat: { value: R.T.jerseyW || 1 } };
   const patch = (sh, frag) => {
     sh.uniforms.uSway = U.uSway;
     sh.vertexShader = 'attribute float sway;\nattribute vec3 swn;\nuniform vec3 uSway;\n' + sh.vertexShader.replace('#include <skinning_vertex>', SWAY_GLSL);
     if (!frag) return;
-    Object.assign(sh.uniforms, { uTrim: U.uTrim, uSide: U.uSide });
+    Object.assign(sh.uniforms, { uTrim: U.uTrim, uSide: U.uSide, uSlv: U.uSlv, uSlvOn: U.uSlvOn, uFlat: U.uFlat });
     sh.vertexShader = 'attribute vec3 tp;\nattribute float tt;\nattribute float edge;\nvarying vec3 vTp;\nvarying float vTt;\nvarying float vEdge;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTp = tp; vTt = tt; vEdge = edge;');
-    sh.fragmentShader = 'uniform vec3 uTrim;\nuniform float uSide;\nvarying vec3 vTp;\nvarying float vTt;\nvarying float vEdge;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    sh.fragmentShader = 'uniform vec3 uTrim, uSlv;\nuniform float uSide, uSlvOn, uFlat;\nvarying vec3 vTp;\nvarying float vTt;\nvarying float vEdge;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      #ifdef USE_MAP
+      if (uSlvOn > 0.5) {   /* 球隊設計：模型的貼圖是照繞身體的角度貼的，背比較平，字會被擠窄 → 正面、背面中間照真正的寬度貼，越靠近側邊越接回角度，前後才接得起來 */
+        float aF = atan(abs(vTp.x), abs(vTp.z)) / 1.570796, off = mix(abs(vTp.x) / uFlat, 0.25 * aF, smoothstep(0.6, 1.0, aF)) * sign(vTp.x);
+        vec2 dUv = vec2(vTp.z >= 0.0 ? 0.75 + off : 0.25 - off, vMapUv.y), gx = dFdx(dUv), gy = dFdy(dUv);
+        gx.x -= floor(gx.x + 0.5); gy.x -= floor(gy.x + 0.5);   /* 左右接起來的地方會跳一整圈，扣掉才不會出現一條線 */
+        diffuseColor *= textureGrad(map, dUv, gx, gy);
+      } else diffuseColor *= texture2D(map, vMapUv);
+      #endif
+      diffuseColor.rgb = mix(diffuseColor.rgb, uSlv, uSlvOn * (1.0 - smoothstep(0.46, 0.54, vTt)));   /* 有設計的球衣：袖子單色，花紋和字不會畫到袖子上 */
       float sideD = abs(abs(atan(vTp.x, vTp.z)) - 1.5708);
       float side = (1.0 - smoothstep(uSide - 0.012, uSide + 0.012, sideD)) * smoothstep(0.6, 0.85, vTt);
       side = max(side, 1.0 - smoothstep(${(TRIM_W - 0.001).toFixed(4)}, ${(TRIM_W + 0.001).toFixed(4)}, vEdge));   /* 無袖的袖洞滾邊 */
@@ -800,7 +829,7 @@ export function makeReal(L) {
   parts.shorts.material = toon({ map: R.sho.t, side: THREE.DoubleSide });
   const sh = T.parts.shoes.material, src = sh.map && sh.map.image;
   parts.shoes.material = toon({ map: src && src.width ? shoeTex(src, sh.map, L.sock ? L.sockC : L.skin, !L.sock) : sh.map });
-  drawJersey(R.jer, L); drawShorts(R.sho, L);
+  R.fonts = paintJersey(R, L); drawShorts(R.sho, L);
   for (const n of ['Human', 'shorts', 'shoes']) makeOutline(parts[n], 0.0022);
   makeOutline(parts.jersey, 0.0022, J.ol);
   // 護膝、襪子
@@ -1021,17 +1050,17 @@ function neckStep(R, dt) {
 }
 
 // 第一人稱的手在 js/fp-arms.js，要用到這裡的零件
-export const ARM_KIT = { wearCut, TPL, BUMP_POSE, boneMap, wpos, setWorldQ, rotWorld, FINGER_BONES, toon, canvasTex, jerseyMats, drawJersey, makeOutline, bodyAcc, patchLit };
+export const ARM_KIT = { wearCut, paintJersey, TPL, BUMP_POSE, boneMap, wpos, setWorldQ, rotWorld, FINGER_BONES, toon, canvasTex, jerseyMats, drawJersey, makeOutline, bodyAcc, patchLit };
 
 // ---------- 給大廳、建角色畫面、遊戲用：做一個人物（看不見的公仔骨架＋新角色跟著它） ----------
 // look＝decodeLook() 的結果（有 look.real＝新代碼；舊 t2 代碼照髮型、眼睛款式對應過去）；kitArg＝隊服（'orange'、球隊球衣物件…）
 export function realLookOf(look, kitArg) {
   const k = kitOf(kitArg) || {};
   const top = k.design ? CUT_TOP[k.design.cut] : look && look.top != null ? look.top : 1;   // 球隊球衣自己帶袖型；其他（基本球衣、比賽隊服）照自己選的袖型
-  if (look && look.real) return realRenderLook({ ...look.real, top, num: look.num ?? look.real.num, eq: look.eq }, k);
+  if (look && look.real) return { ...realRenderLook({ ...look.real, top, num: look.num ?? look.real.num, eq: look.eq }, k), design: k.design || null, sleeve: k.sleeve };
   const L = look || {}, f = L.sex === 1, h = L.hair | 0;
   return { sx: f ? 'f' : 'm', skin: TOY_OPTIONS.skin[L.skin] || '#F7D2B4', hairC: TOY_OPTIONS.hairColor[L.hairColor] || '#2A2321', eyeC: '#6B4A30',
-    vhead: f ? [0, 1, 2, 3, 4, 5, 7][(L.eyes | 0) % 7] : 0, vhair: f ? ({ 4: 2, 5: 4, 6: 3, 7: 0 })[h] ?? [1, 5, 6, 7][h % 4] : [0, 2, 1, 0][h % 4], no: L.num ?? 10, top,
+    vhead: f ? [0, 1, 2, 3, 4, 5, 7][(L.eyes | 0) % 7] : 0, vhair: f ? ({ 4: 2, 5: 4, 6: 3, 7: 0 })[h] ?? [1, 5, 6, 7][h % 4] : [0, 2, 1, 0][h % 4], no: L.num ?? 10, top, design: k.design || null, sleeve: k.sleeve,
     jersey: k.body || '#F4F4F4', trim: k.trim || '#1F3F8F', num: k.num || '#1F3F8F', shorts: k.shorts || '#1F2A44',
     knee: L.knee !== 2, kneeC: L.knee === 1 ? '#F2F2EE' : '#26262B', sock: 1, sockC: '#F4F4F4', eq: L.eq || {} };
 }
@@ -1051,4 +1080,5 @@ export function attachReal(av, look, kitArg, ds = 1) {
 export const PREVIEW_DS = 0.81;   /* 身高修正後人矮了約 11%：0.72 → 0.81，預覽畫面上的大小不變 */
 export function makePlayer(look, kitArg, ds = PREVIEW_DS) { const av = makeToyAvatar(look, kitArg); attachReal(av, look, kitArg, ds); return av; }
 export function syncReal(av, dt = 0) { if (av && av.real) driveReal(av, dt); }
+export const realFontsOf = (av) => (av && av.real && av.real.fonts) || Promise.resolve();   // 球隊球衣的字型畫好了（拍縮圖前要等）
 export const realReadyOf = (av) => (av && av.real && av.real.ready) || Promise.resolve();
