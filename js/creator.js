@@ -1,12 +1,13 @@
 // 建角色畫面（2026-11-24 起是新角色：寫實身體＋日系頭）：建帳號、舊角色要重建時進來，之後從「角色資訊 → 調整外觀」進來。
-// openCreator({ look, background, mode: 'create' | 'edit', onDone(look), onCancel() }) → 回傳 close()。
+// 男生、女生是兩套分開的樣子（looks＝[男生代碼, 女生代碼]，沒設定過是 null）：切換性別＝換到那一套，兩套都會保留。
+// openCreator({ look, looks, background, mode: 'create' | 'edit', onDone(look, other), onCancel() }) → 回傳 close()；other＝另一個性別那套的代碼（沒有就 null）。
 //   look／onDone 的 look 都是 decodeLook() 的格式（look.real＝新角色外觀），存檔用 saveLook(look) 會變成 r1 代碼。
 // 左邊：排球場上的角色（可以拖曳轉身、滾輪拉近）；右邊：部位格子 → 樣式格子，直接點選。
 // 人物：看不見的公仔骨架擺姿勢，新角色跟著它（js/avatar-real.js），縮成跟以前公仔差不多高，鏡頭、背景照片不用改。
 import * as THREE from 'three';
 import { preloadAvatars, KITS, PREVIEW_POSES, applyStaticPose, lookFromReal } from './avatar-toy.js';
 import { preloadReal, makePlayer, syncReal, realReadyOf } from './avatar-real.js';
-import { REAL_OPTIONS, REAL_DEFAULT, faceList, hairList, eyeList, browList, normReal, randomReal } from './real-look.js';
+import { REAL_OPTIONS, REAL_DEFAULTS, encodeReal, decodeReal, faceList, hairList, eyeList, browList, normReal, randomReal } from './real-look.js';
 
 const CATS = [
   { k: 'sex', name: '性別', shot: 'bust' },
@@ -73,6 +74,18 @@ const CSS = `
 .cc-cancel{background:#E9DFD2;color:#4A3424}
 .cc-done{background:#F07C24;color:#fff;box-shadow:0 3px 0 #C2671F}
 .cc-done:hover{filter:brightness(1.06)}
+/* 手機橫向（畫面很矮）：分類排成一排左右滑，空間留給下面的樣式 */
+@media (max-height:560px){
+.cc-title{left:16px;top:10px;font-size:20px}.cc-tip{left:16px;bottom:10px;font-size:11px;padding:4px 10px}
+.cc-panel{padding:8px 10px;width:min(520px,52vw);box-sizing:border-box}
+.cc-cats{display:flex;flex:none;gap:6px;overflow-x:auto;padding-bottom:4px}
+.cc-cat{flex:0 0 62px;box-sizing:border-box;padding:3px 2px;font-size:11px;white-space:nowrap}
+.cc-cat img,.cc-cat .ic{width:30px;height:30px}
+.cc-h{margin:6px 2px 4px;font-size:14px}
+.cc-grid{min-height:0;gap:6px;grid-template-columns:repeat(auto-fill,minmax(82px,1fr))}
+.cc-opt{padding:4px}.cc-opt span{margin-top:2px;font-size:11px}
+.cc-foot{margin-top:6px}.cc-foot button{height:40px;font-size:15px}
+}
 `;
 
 // ---------- 背景：排球場 ----------
@@ -118,12 +131,18 @@ class Thumbs {   // 用主畫面的畫布畫縮圖（只開一個 3D 畫布）�
     this.r = renderer; this.S = 192; this.c = document.createElement('canvas'); this.c.width = this.c.height = this.S; this.x = this.c.getContext('2d');
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#F4ECE1'); lights(this.scene, false); this.cam = new THREE.PerspectiveCamera(30, 1, 0.05, 20); this.cache = new Map(); this.q = Promise.resolve();
   }
-  shot(look, kit, shotKey, pose) {
-    const key = JSON.stringify([look, kit, shotKey, pose || '']); if (this.cache.has(key)) return this.cache.get(key);
+  shot(look, kit, shotKey, pose, bald) {   // bald＝不畫頭髮（眼型、眉型的小圖，瀏海才不會擋住）
+    const key = JSON.stringify([look, kit, shotKey, pose || '', bald ? 1 : 0]); if (this.cache.has(key)) return this.cache.get(key);
     const job = this.q.then(async () => {
       const av = makePlayer(lookFromReal(look), kit); applyStaticPose(av, PREVIEW_POSES[pose || 'idle']); this.scene.add(av.g);
       syncReal(av); await realReadyOf(av); syncReal(av);
+      if (bald) av.g.traverse((o) => { if (o.userData.hair) o.visible = false; });
       const [p, t] = shotFor(shotKey, look.sex); this.cam.position.set(...p); this.cam.lookAt(...t);
+      if (shotKey === 'eyes' || shotKey === 'head') {   // 眼型、眉型：對準眼睛拍特寫；髮型：從斜側面拍整顆頭（看得到後面的馬尾）
+        const c = new THREE.Vector3(), v = new THREE.Vector3(); let n = 0; av.g.updateMatrixWorld(true);
+        av.g.traverse((o) => { if (o.userData.kind === 'iris') { o.geometry.computeBoundingBox(); c.add(o.geometry.boundingBox.getCenter(v).applyMatrix4(o.matrixWorld)); n++; } });
+        if (n) { c.multiplyScalar(1 / n); const eyes = shotKey === 'eyes'; this.cam.position.copy(c).add(eyes ? v.set(0, 0.012, 0.27) : v.set(0.62, 0.06, 0.48)); this.cam.lookAt(eyes ? c.add(v.set(0, 0.012, 0)) : c.add(v.set(0, -0.015, -0.1))); }
+      }
       const r = this.r, dpr = r.getPixelRatio(), S = this.S, sz = r.getSize(new THREE.Vector2());
       const small = r.domElement.width < S || r.domElement.height < S;   // 視窗太小（最小化、隱藏）時先把畫布撐開，不然複製會出錯
       if (small) r.setSize(Math.max(sz.x, S / dpr), Math.max(sz.y, S / dpr), false);
@@ -140,8 +159,11 @@ class Thumbs {   // 用主畫面的畫布畫縮圖（只開一個 3D 畫布）�
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
 const img = (url, cls = '') => { const i = document.createElement('img'); i.src = BLANK; if (cls) i.className = cls; url.then((u) => { i.src = u; }, () => {}); return i; };
 
-export function openCreator({ look = null, background = 'assets/img/creator-bg.jpg', mode = 'create', onDone, onCancel } = {}) {
-  let L = normReal(look && look.real ? { ...look.real, num: look.num ?? look.real.num } : { ...REAL_DEFAULT, sex: look && look.sex ? 1 : 0, num: look && look.num != null ? look.num : REAL_DEFAULT.num });
+export function openCreator({ look = null, looks = null, background = 'assets/img/creator-bg.jpg', mode = 'create', onDone, onCancel } = {}) {
+  const sex0 = look && look.sex ? 1 : 0;
+  let L = normReal(look && look.real ? { ...look.real, num: look.num ?? look.real.num } : { ...REAL_DEFAULTS[sex0], num: look && look.num != null ? look.num : REAL_DEFAULTS[sex0].num });
+  const slots = [0, 1].map((s) => { const R = looks && decodeReal(looks[s]); return R && R.sex === s ? R : null; });   // 兩個性別各自的樣子；L＝正在改的那套
+  const slotOf = (s) => (s === L.sex ? L : normReal({ ...(slots[s] || REAL_DEFAULTS[s]), num: L.num }));   // 背號兩套共用
   let kit = 'orange', pose = 'idle', cat = 'face', av = null, yaw = 0.35, zoom = 0;
   if (!document.getElementById('cc-css')) { const st = document.createElement('style'); st.id = 'cc-css'; st.textContent = CSS; document.head.appendChild(st); }
   const root = document.createElement('div'); root.className = 'cc';
@@ -190,32 +212,37 @@ export function openCreator({ look = null, background = 'assets/img/creator-bg.j
   renderer.domElement.addEventListener('pointerup', () => (drag = null));
   renderer.domElement.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.max(0, Math.min(1, zoom + (e.deltaY < 0 ? 0.5 : -0.5))); }, { passive: false });
 
-  const set = (k, v) => { L = normReal({ ...L, [k]: v }); rebuild(); drawCats(); drawGrid(); };   /* 換性別時臉型、髮型自動換成那個性別有的 */
+  const set = (k, v) => { if (k === 'sex') { if (v === L.sex) return; const next = slotOf(v); slots[L.sex] = L; L = next; } else L = normReal({ ...L, [k]: v }); rebuild(); drawCats(); drawGrid(); };   /* 換性別＝換到那個性別自己的那套，原本那套留著；其他選項只改自己那一項 */
   function cellsFor(c) {
     if (c.k === 'preview' || c.k === 'num') return null;
     const list = c.k === 'face' ? faceList(L.sex) : c.k === 'hair' ? hairList(L.sex) : c.k === 'eye' ? eyeList() : c.k === 'brow' ? browList() : (c.swatch ? REAL_OPTIONS[c.k] : OPTS[c.k]).map((n, i) => [n, i]);
     return list.map(([label, i]) => {
-      const lk = normReal({ ...L, [c.k]: i, ...(['face', 'eye', 'brow'].includes(c.k) ? { hair: L.sex ? 5 : 1 } : {}) });   /* 臉、眼、眉的小圖用短平頭拍，瀏海才不會擋住 */
-      return { i, label: c.swatch ? c.names[i] : label, color: c.swatch ? swatchOf(c.k, i, L) : null, img: c.swatch ? null : () => thumbs.shot(lk, kit, c.shot), off: c.k === 'sockColor' && !L.sock };
+      const lk = c.k === 'sex' ? slotOf(i) : normReal({ ...L, [c.k]: i });   /* 小圖＝現在的樣子只換這一項；性別的小圖＝那個性別自己的那套 */
+      return { i, label: c.swatch ? c.names[i] : label, color: c.swatch ? swatchOf(c.k, i, L) : null, img: c.swatch ? null : () => thumbs.shot(lk, kit, c.shot, '', c.k === 'eye' || c.k === 'brow'), off: c.k === 'sockColor' && !L.sock };
     });
   }
   function drawCats() {
-    catsEl.innerHTML = '';
+    const left = catsEl.scrollLeft; catsEl.innerHTML = '';
     for (const c of CATS) {
       const el = document.createElement('div'); el.className = 'cc-cat' + (c.k === cat ? ' on' : '');
       if (c.k === 'num') el.innerHTML = `<div class="ic">${L.num}</div>`;
       else if (c.k === 'preview') el.innerHTML = `<div class="ic">▶</div>`;
       else if (c.swatch) el.innerHTML = `<div class="ic"><div style="width:30px;height:30px;border-radius:50%;background:${swatchOf(c.k, L[c.k], L)};box-shadow:inset 0 -4px 8px #0002"></div></div>`;
-      else el.appendChild(img(thumbs.shot(L, kit, c.shot)));
+      else el.appendChild(img(thumbs.shot(L, kit, c.shot, '', c.k === 'eye' || c.k === 'brow')));
       el.append(c.name); el.onclick = () => { cat = c.k; zoom = 0; drawCats(); drawGrid(); };
       catsEl.appendChild(el);
     }
+    catsEl.scrollLeft = left;   // 手機版分類是一排左右滑：重畫後留在原本的位置
   }
   function cell(content, on, onclick, off) { const el = document.createElement('div'); el.className = 'cc-opt' + (on ? ' on' : '') + (off ? ' off' : ''); if (typeof content === 'string') el.innerHTML = content; else el.append(...content); el.onclick = onclick; gridEl.appendChild(el); return el; }
   const label = (t) => { const s = document.createElement('span'); s.textContent = t; return s; };
-  function drawGrid() {
+  let gridCat = '';
+  function drawGrid() {   // 同一類重畫（選了一款）：捲動位置不變
+    const top = gridCat === cat ? gridEl.scrollTop : 0; gridCat = cat; fillGrid(); gridEl.scrollTop = top;
+  }
+  function fillGrid() {
     const c = CATS.find((x) => x.k === cat); gridEl.innerHTML = '';
-    hEl.innerHTML = `${c.name}<small>${c.k === 'preview' ? '遊戲中按 T 換動作' : c.k === 'face' ? '臉的形狀：下巴、臉頰、眼距；眼型、眉型另外選' : c.k === 'eye' ? '眼睛的畫法和形狀' : c.k === 'brow' ? '眉毛的形狀，顏色在「眉毛顏色」' : c.k === 'hair' ? '男女髮型都能選'  : c.k === 'sockColor' && !L.sock ? '沒穿襪子' : ''}</small>`;
+    hEl.innerHTML = `${c.name}<small>${c.k === 'sex' ? '男生、女生各存一套，換來換去都不會不見' : c.k === 'preview' ? '遊戲中按 T 換動作' : c.k === 'face' ? '臉的形狀：下巴、臉頰、眼距；眼型、眉型另外選' : c.k === 'eye' ? '眼睛的畫法和形狀' : c.k === 'brow' ? '眉毛的形狀，顏色在「眉毛顏色」' : c.k === 'hair' ? (L.sex ? '女生髮型' : '男生髮型') : c.k === 'sockColor' && !L.sock ? '沒穿襪子' : ''}</small>`;
     if (c.k === 'num') {
       const box = document.createElement('div'); box.className = 'cc-num';
       box.innerHTML = `<div class="big">${L.num}</div><div class="cc-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '清除', 0, '⌫'].map((d) => `<b data-d="${d}">${d}</b>`).join('')}</div><div class="cc-sub">背號 0～99，印在球衣前後</div>`;
@@ -234,8 +261,8 @@ export function openCreator({ look = null, background = 'assets/img/creator-bg.j
     }
     for (const o of cellsFor(c)) cell(o.color ? `<div class="sw" style="background:${o.color}"></div><span>${o.label}</span>` : [img(o.img()), label(o.label)], L[c.k] === o.i, () => set(c.k, o.i), o.off);
   }
-  root.querySelector('.cc-rand').onclick = () => { L = randomReal(Math.floor(Math.random() * 1e9)); rebuild(); drawCats(); drawGrid(); };
-  root.querySelector('.cc-done').onclick = () => { close(); onDone && onDone(lookFromReal(L)); };
+  root.querySelector('.cc-rand').onclick = () => { L = normReal({ ...randomReal(Math.floor(Math.random() * 1e9), L.sex), num: L.num }); /* 只隨機現在這個性別的樣子，背號不變 */ rebuild(); drawCats(); drawGrid(); };
+  root.querySelector('.cc-done').onclick = () => { const o = 1 - L.sex, other = slots[o] ? encodeReal(slotOf(o)) : null; close(); onDone && onDone(lookFromReal(L), other); };
   const cancel = root.querySelector('.cc-cancel'); if (cancel) cancel.onclick = () => { close(); onCancel && onCancel(); };
 
   const panel = root.querySelector('.cc-panel'); panel.inert = true;

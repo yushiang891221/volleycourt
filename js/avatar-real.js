@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { REAL_HEADS, REAL_FACES, REAL_HAIRS, REAL_EYES, REAL_BROWS, headRef, realRenderLook } from './real-look.js';
 import { VROID_MORPHS } from './vroid-morphs.js';
+import { buildTail } from './hair-tail.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS } from './avatar-toy.js';
 
 const asset = (p) => new URL('../' + p, import.meta.url).href;
@@ -298,59 +299,142 @@ function headMatrix(T, key, Vd) {
   return (T.heads[key] = T.B.head.matrixWorld.clone().invert().multiply(D));
 }
 // ---------- 臉：臉型（臉那顆頭的皮膚＋嘴，改下巴/臉頰/眼距）＋眼型（任一顆頭的眼睛）＋眉型（任一顆頭的眉毛） ----------
-// 別顆頭的眼睛、眉毛：先照兩顆頭的大小換算到臉那顆頭的座標，再把左右各自的中心對準臉那顆頭原本眼睛／眉毛的位置
+// 2026-11-30 重寫（使用者：眼睛、眉毛穿模在臉裡）。每顆頭的眼眶、眼皮形狀都不一樣，只把眼睛搬過去一定會陷進臉皮 →
+//   1. 眼睛整組（眼白、瞳孔、眼線、睫毛）照眼眶的中心搬過去，臉皮的眼眶、周圍的臉面也變成眼睛那顆頭的形狀，再往外平滑接回原本的臉
+//   2. 眼睛大小／上揚／眼距／高低、下巴／臉頰寬窄：臉皮和眼睛一起變形（同一個變形套在全部零件上），不會錯開
+//   3. 眉毛最後貼在變形好的臉面上：離臉面的距離＝在它自己那顆頭上的距離
 const FACE_GEO = new Map();
 export let FACE_OUTLINE = 0.0012; export const setFaceOutline = (w) => (FACE_OUTLINE = w);
 const isEyePart = (f) => f.kind === 'white' || f.kind === 'iris' || f.kind === 'hl' || /Eyeline|Eyelash/.test(f.mn);
 const isHiddenPart = (f) => /EyeExtra/.test(f.mn);   // 特效（愛心眼、眼淚…）平常是收起來的，不畫
+const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function sideCenters(parts, pick) {
   const c = { 1: V(0, 0, 0), '-1': V(0, 0, 0) }, n = { 1: 0, '-1': 0 }, v = new THREE.Vector3();
   for (const f of parts) if (pick(f)) { const a = f.geo.attributes.position; for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); const sd = v.x >= 0 ? 1 : -1; c[sd].add(v); n[sd]++; } }
   for (const sd of [1, -1]) c[sd].multiplyScalar(1 / Math.max(1, n[sd])); return c;
 }
-const PART_KEYS = { face: ['jaw', 'chin', 'cheek', 'eg', 'ey'], eye: ['es', 'ew', 'eh', 'et'], brow: ['bh', 'bl', 'bt', 'by'] };
-// 回傳 [{ f, geo, src }]：要畫的臉部零件（幾何已變形好），同一組合只算一次
+// 臉面：從頭中間的直軸往外看（角度、高度），最外面那層臉皮離軸多遠；沒有臉皮（眼洞）回傳 null
+function faceSurface(pos, index, cz) {
+  const n = pos.length / 3, A = new Float32Array(n), Y = new Float32Array(n), Rr = new Float32Array(n), tris = [];
+  for (let k = 0; k < n; k++) { const x = pos[k * 3], z = pos[k * 3 + 2] - cz; A[k] = Math.atan2(x, -z); Y[k] = pos[k * 3 + 1]; Rr[k] = Math.hypot(x, z); }
+  for (let t = 0; t < index.length; t += 3) { const a = index[t], b = index[t + 1], c = index[t + 2]; if (Math.max(Math.abs(A[a]), Math.abs(A[b]), Math.abs(A[c])) < 1.7) tris.push(a, b, c); }   // 只要正面（臉朝 -Z）
+  return (x, y, z) => {
+    const an = Math.atan2(x, cz - z); let best = null;
+    for (let t = 0; t < tris.length; t += 3) {
+      const a = tris[t], b = tris[t + 1], c = tris[t + 2];
+      if ((Y[a] < y && Y[b] < y && Y[c] < y) || (Y[a] > y && Y[b] > y && Y[c] > y)) continue;
+      const d = (A[b] - A[a]) * (Y[c] - Y[a]) - (A[c] - A[a]) * (Y[b] - Y[a]); if (Math.abs(d) < 1e-12) continue;
+      const u = ((an - A[a]) * (Y[c] - Y[a]) - (A[c] - A[a]) * (y - Y[a])) / d, v = ((A[b] - A[a]) * (y - Y[a]) - (an - A[a]) * (Y[b] - Y[a])) / d;
+      if (u < -1e-4 || v < -1e-4 || u + v > 1.0001) continue;
+      const r = Rr[a] + u * (Rr[b] - Rr[a]) + v * (Rr[c] - Rr[a]); if (best == null || r > best) best = r;
+    }
+    return best;
+  };
+}
+const skinOf = (D) => D.face.find(f => /Face_00_SKIN/.test(f.mn)) || D.face.find(f => f.kind === 'skin');
+// 眼眶那一圈（臉皮在眼睛位置的洞），從眼頭到眼尾：上半圈、下半圈各取 RIM_N 段（照長度平均分），每顆頭都能一一對應
+const RIM_N = 24;
+function eyeRims(D) {
+  if (D.rims) return D.rims;
+  const geo = skinOf(D).geo, p = geo.attributes.position, ix = geo.index.array, id = [], rep = [], M = new Map();
+  for (let k = 0; k < p.count; k++) { const key = Math.round(p.getX(k) * 1e5) + ',' + Math.round(p.getY(k) * 1e5) + ',' + Math.round(p.getZ(k) * 1e5); let w = M.get(key); if (w == null) { w = rep.length; M.set(key, w); rep.push(k); } id.push(w); }
+  const edges = new Set(), next = new Map(); for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) edges.add(id[ix[t + e]] + '_' + id[ix[t + (e + 1) % 3]]);
+  for (const key of edges) { const [a, b] = key.split('_'); if (!edges.has(b + '_' + a)) next.set(+a, +b); }
+  const white = sideCenters(D.face, f => f.kind === 'white'), out = {}, seen = new Set();
+  for (const start of next.keys()) {
+    if (seen.has(start)) continue; const loop = []; let k = start;
+    while (k != null && !seen.has(k)) { seen.add(k); loop.push(new THREE.Vector3().fromBufferAttribute(p, rep[k])); k = next.get(k); }
+    if (loop.length < 8) continue;
+    const c = loop.reduce((s, v) => s.add(v), V(0, 0, 0)).multiplyScalar(1 / loop.length), sd = c.x >= 0 ? 1 : -1;
+    const d = Math.hypot(c.x - white[sd].x, c.y - white[sd].y); if (Math.abs(c.x) > 0.015 && d < 0.02 && (!out[sd] || d < out[sd].d)) out[sd] = { loop, d };
+  }
+  for (const sd of [1, -1]) {
+    const L = out[sd].loop, n = L.length; let i0 = 0, i1 = 0;
+    for (let k = 0; k < n; k++) { if (Math.abs(L[k].x) < Math.abs(L[i0].x)) i0 = k; if (Math.abs(L[k].x) > Math.abs(L[i1].x)) i1 = k; }
+    const arc = (a, b) => { const r = [L[a]]; for (let k = a; k !== b;) { k = (k + 1) % n; r.push(L[k]); } return r; };
+    const res = (arr) => { const len = [0]; for (let k = 1; k < arr.length; k++) len.push(len[k - 1] + arr[k].distanceTo(arr[k - 1])); const o = []; let j = 1; for (let k = 0; k <= RIM_N; k++) { const t = len[len.length - 1] * k / RIM_N; while (j < arr.length - 1 && len[j] < t) j++; o.push(arr[j - 1].clone().lerp(arr[j], (t - len[j - 1]) / Math.max(1e-9, len[j] - len[j - 1]))); } return o; };
+    let A = res(arc(i0, i1)), B = res(arc(i1, i0).reverse()); const my = (a) => a.reduce((t, v) => t + v.y, 0);
+    if (my(A) < my(B)) [A, B] = [B, A];
+    const pts = [...A, ...B.slice(1, -1)];
+    out[sd] = { pts, n, c: A[0].clone().add(A[RIM_N]).multiplyScalar(0.5) };   // 中心＝眼頭和眼尾的中間
+  }
+  return (D.rims = out);
+}
+const FIT_R = 0.034;   // 眼眶外多遠以內臉面跟著眼睛那顆頭（之後平滑接回）
+// 回傳 [{ f, geo, D }]：要畫的臉部零件（幾何已變形好），同一組合只算一次
 function buildFace(Df, De, Db, key, P) {
   if (FACE_GEO.has(key)) return FACE_GEO.get(key);
   const fp = P.face || {}, ep = P.eye || {}, bp = P.brow || {}, out = [];
-  const eyeF = sideCenters(Df.face, f => f.kind === 'white'), browF = sideCenters(Df.face, f => f.kind === 'brow');
-  const eyeY = (eyeF[1].y + eyeF[-1].y) / 2, sb = Df.skinBox, chinY = sb.min.y, mouthY = eyeY - (eyeY - chinY) * 0.62;
+  const sb = Df.skinBox, cz = (sb.min.z + sb.max.z) / 2, rimF = eyeRims(Df), eyeY = (rimF[1].c.y + rimF[-1].c.y) / 2, chinY = sb.min.y, mouthY = eyeY - (eyeY - chinY) * 0.62;
   const scaleOf = (D) => (sb.max.y - sb.min.y) / (D.skinBox.max.y - D.skinBox.min.y);
-  const toF = (D) => { const s = scaleOf(D), cs = D.skinBox.getCenter(new THREE.Vector3()), cf = sb.getCenter(new THREE.Vector3()); return (v) => v.sub(cs).multiplyScalar(s).add(cf); };
   const jaw = fp.jaw || 0, chin = fp.chin || 0, cheek = fp.cheek || 0, eg = fp.eg || 0, ey = fp.ey || 0;
-  // 臉的皮膚：眼睛以下越往下越照 jaw 變寬窄、嘴巴以下照 chin 拉長縮短、眼睛到嘴巴之間照 cheek 變寬
-  const skinMove = (v) => {
-    const t = Math.max(0, Math.min(1, (eyeY - 0.01 - v.y) / (eyeY - 0.01 - chinY)));
-    const cm = Math.max(0, Math.min(1, (eyeY + 0.01 - v.y) / 0.03)) * Math.max(0, Math.min(1, (v.y - mouthY + 0.02) / 0.03));
-    v.x *= 1 + jaw * t * t + cheek * cm;
-    if (v.y < mouthY) v.y = mouthY - (mouthY - v.y) * (1 + chin);
+  const es = ep.es || 1, ew = (ep.ew || 1) * es, eh = (ep.eh || 1) * es, et = ep.et || 0;
+  // 眼睛那顆頭 → 臉那顆頭的座標：大小照頭高，左右各自把眼眶中心對齊
+  const sE = scaleOf(De), rimE0 = eyeRims(De), eyeMap = (v, sd) => v.sub(rimE0[sd].c).multiplyScalar(sE).add(rimF[sd].c);
+  const same = De === Df, rimE = same ? rimF : { 1: { pts: rimE0[1].pts.map(v => eyeMap(v.clone(), 1)) }, '-1': { pts: rimE0[-1].pts.map(v => eyeMap(v.clone(), -1)) } };
+  // 1. 臉皮的眼眶變成眼睛那顆頭的眼眶
+  const skF = skinOf(Df), p0 = skF.geo.attributes.position, skinP = new Float32Array(p0.count * 3), v = new THREE.Vector3(), d = new THREE.Vector3();
+  for (let k = 0; k < p0.count; k++) { skinP[k * 3] = p0.getX(k); skinP[k * 3 + 1] = p0.getY(k); skinP[k * 3 + 2] = p0.getZ(k); }
+  if (!same) {
+    const surfF = faceSurface(skinP.slice(), skF.geo.index.array, cz), surfE = {};
+    const pe = skinOf(De).geo.attributes.position, ie = skinOf(De).geo.index.array;
+    for (const sd of [1, -1]) { const a = new Float32Array(pe.count * 3); for (let k = 0; k < pe.count; k++) { eyeMap(v.fromBufferAttribute(pe, k), sd); a[k * 3] = v.x; a[k * 3 + 1] = v.y; a[k * 3 + 2] = v.z; } surfE[sd] = faceSurface(a, ie, cz); }
+    for (let k = 0; k < p0.count; k++) {
+      v.fromBufferAttribute(p0, k); const sd = v.x >= 0 ? 1 : -1; if (v.z > cz) continue;
+      const F = rimF[sd].pts, Ep = rimE[sd].pts; let near = 1e9, W = 0; d.set(0, 0, 0);
+      for (let j = 0; j < F.length; j++) { const q = F[j].distanceToSquared(v), w = 1 / (q * q + 1e-14); near = Math.min(near, q); W += w; d.x += (Ep[j].x - F[j].x) * w; d.y += (Ep[j].y - F[j].y) * w; d.z += (Ep[j].z - F[j].z) * w; }
+      near = Math.sqrt(near); if (near > FIT_R) continue;
+      const mid = sstep(0, 0.014, Math.abs(v.x)), w = (1 - sstep(0.004, FIT_R, near)) * mid, fit = (1 - sstep(0.014, FIT_R, near)) * mid;
+      const r0 = surfF(v.x, v.y, v.z), in0 = r0 == null ? 0 : r0 - Math.hypot(v.x, v.z - cz);   // 原本比臉面凹進去多少（眼眶往裡折的地方）
+      v.addScaledVector(d, w / W);
+      const r1 = near > 0.0012 && r0 != null ? surfE[sd](v.x, v.y, v.z) : null;
+      if (r1 != null) { const r = Math.hypot(v.x, v.z - cz), q = 1 + (r1 - in0 - r) * fit / r; v.x *= q; v.z = cz + (v.z - cz) * q; }
+      skinP[k * 3] = v.x; skinP[k * 3 + 1] = v.y; skinP[k * 3 + 2] = v.z;
+    }
+  }
+  // 2. 眼睛形狀＋眼距高低（臉皮跟著一起動，越遠越少），最後是下巴、臉頰；ball＝瞳孔只跟大小，不跟著壓扁（被眼皮遮住）
+  const warp = (q, ball) => {
+    const sd = q.x >= 0 ? 1 : -1, c = rimF[sd].c, dx = q.x - c.x, dy = q.y - c.y;
+    if (q.z < cz) {
+      const w = (1 - sstep(0.036, 0.075, Math.hypot(dx, dy * 1.25))) * sstep(0, 0.014, Math.abs(q.x));
+      const kx = ball ? es : ew, ky = ball ? es : eh, tx = ball ? 0 : et;
+      q.x += w * (dx * (kx - 1) + sd * eg); q.y += w * (dy * (ky - 1) + tx * sd * dx + ey);
+    }
+    const t = Math.max(0, Math.min(1, (eyeY - 0.01 - q.y) / (eyeY - 0.01 - chinY)));
+    const cm = Math.max(0, Math.min(1, (eyeY + 0.01 - q.y) / 0.03)) * Math.max(0, Math.min(1, (q.y - mouthY + 0.02) / 0.03));
+    q.x *= 1 + jaw * t * t + cheek * cm;
+    if (q.y < mouthY) q.y = mouthY - (mouthY - q.y) * (1 + chin);
+    return q;
   };
+  const put = (f, D, read, ball) => {
+    const g = f.geo.clone(), n = f.geo.attributes.position.count, pos = new Float32Array(n * 3);
+    for (let k = 0; k < n; k++) { read(v, k); warp(v, ball); pos[k * 3] = v.x; pos[k * 3 + 1] = v.y; pos[k * 3 + 2] = v.z; }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.morphAttributes = {}; g.computeBoundingSphere(); out.push({ f, geo: g, D }); return pos;
+  };
+  let skinFinal = null;
   for (const f of Df.face) {
     if (isEyePart(f) || f.kind === 'brow' || isHiddenPart(f)) continue;
-    if (!jaw && !chin && !cheek) { out.push({ f, geo: f.geo, D: Df }); continue; }
-    const g = f.geo.clone(), a = f.geo.attributes.position, v = new THREE.Vector3(), pos = new Float32Array(a.count * 3);
-    for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); skinMove(v); pos[k * 3] = v.x; pos[k * 3 + 1] = v.y; pos[k * 3 + 2] = v.z; }
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.morphAttributes = {}; g.computeBoundingSphere(); out.push({ f, geo: g, D: Df });
+    const a = f.geo.attributes.position, pos = put(f, Df, f === skF ? (q, k) => q.fromArray(skinP, k * 3) : (q, k) => q.fromBufferAttribute(a, k));
+    if (f === skF) skinFinal = pos;
   }
-  // 眼睛、眉毛：換算座標 → 對準 → 形狀
-  const parts = (D, pick, target, lin, after, morphs) => {
-    const map = toF(D), list = D.face.filter(pick), src = sideCenters(list, () => true), off = {};
-    for (const sd of [1, -1]) off[sd] = target[sd].clone().sub(map(src[sd].clone()));
-    const cen = { 1: target[1], '-1': target[-1] }, s = scaleOf(D);
-    for (const f of list) {
-      const g = f.geo.clone(), a = f.geo.attributes.position, v = new THREE.Vector3(), d = new THREE.Vector3(), pos = new Float32Array(a.count * 3);
-      for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); const sd = v.x >= 0 ? 1 : -1; map(v).add(off[sd]); d.copy(v).sub(cen[sd]); lin(d, sd); v.copy(cen[sd]).add(d); after(v, sd); pos[k * 3] = v.x; pos[k * 3 + 1] = v.y; pos[k * 3 + 2] = v.z; }
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const ms = f.geo.morphAttributes.position;
-      if (morphs && ms) g.morphAttributes.position = ms.map(m => { const o = new Float32Array(m.count * 3); for (let k = 0; k < m.count; k++) { d.fromBufferAttribute(m, k).multiplyScalar(s); lin(d, a.getX(k) >= 0 ? 1 : -1); o[k * 3] = d.x; o[k * 3 + 1] = d.y; o[k * 3 + 2] = d.z; } return new THREE.BufferAttribute(o, 3); });
-      else g.morphAttributes = {};
-      g.computeBoundingSphere(); out.push({ f, geo: g, D });
+  for (const f of De.face) if (isEyePart(f)) { const a = f.geo.attributes.position; put(f, De, same ? (q, k) => q.fromBufferAttribute(a, k) : (q, k) => eyeMap(q.fromBufferAttribute(a, k), q.x >= 0 ? 1 : -1), f.kind === 'iris' || f.kind === 'hl'); }
+  // 3. 眉毛：位置對準臉那顆頭的眉毛，改形狀（表情形狀先加進去），再貼回臉面
+  const bh = bp.bh || 1, bl = bp.bl || 1, bt = bp.bt || 0, by = bp.by || 0, sB = scaleOf(Db), mo = P.morph || [];
+  const browF = sideCenters(Df.face, f => f.kind === 'brow'), browB = sideCenters(Db.face, f => f.kind === 'brow');
+  const czB = (Db.skinBox.min.z + Db.skinBox.max.z) / 2, skB = skinOf(Db).geo, surfB = faceSurface(skB.attributes.position.array, skB.index.array, czB), surf = faceSurface(skinFinal, skF.geo.index.array, cz);
+  for (const f of Db.face) {
+    if (f.kind !== 'brow') continue;
+    const g = f.geo.clone(), a = f.geo.attributes.position, ms = f.geo.morphAttributes.position, pos = new Float32Array(a.count * 3);
+    for (let k = 0; k < a.count; k++) {
+      v.fromBufferAttribute(a, k); const sd = v.x >= 0 ? 1 : -1, rb = surfB(v.x, v.y, v.z), up = (rb == null ? 0.001 : Math.hypot(v.x, v.z - czB) - rb) * sB;
+      if (ms) for (const [i, w] of mo) if (ms[i]) { d.fromBufferAttribute(ms[i], k); v.addScaledVector(d, w); }
+      d.copy(v).sub(browB[sd]).multiplyScalar(sB); d.x *= bl; d.y *= bh; d.y += bt * sd * d.x;
+      v.copy(browF[sd]).add(d); v.x += sd * eg * 0.6; v.y += by + ey * 0.6;
+      const r1 = surf(v.x, v.y, v.z); if (r1 != null) { const q = (r1 + Math.max(0.0007, Math.min(0.003, up))) / Math.hypot(v.x, v.z - cz); v.x *= q; v.z = cz + (v.z - cz) * q; }
+      pos[k * 3] = v.x; pos[k * 3 + 1] = v.y; pos[k * 3 + 2] = v.z;
     }
-  };
-  const es = ep.es || 1, ew = (ep.ew || 1) * es, eh = (ep.eh || 1) * es, et = ep.et || 0;
-  parts(De, isEyePart, eyeF, (d, sd) => { d.y += et * sd * d.x; d.x *= ew; d.y *= eh; }, (v, sd) => { v.x += sd * eg; v.y += ey; v.z -= Math.max(0, es - 1) * 0.012 + 0.0008; }, false);
-  const bh = bp.bh || 1, bl = bp.bl || 1, bt = bp.bt || 0, by = bp.by || 0;
-  parts(Db, f => f.kind === 'brow', browF, (d, sd) => { d.x *= bl; d.y *= bh; d.y += bt * sd * d.x; }, (v, sd) => { v.x += sd * eg * 0.6; v.y += by + ey * 0.6; v.z -= 0.0008; }, true);
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.morphAttributes = {}; g.computeBoundingSphere(); out.push({ f, geo: g, D: Db });
+  }
   FACE_GEO.set(key, out); return out;
 }
 const VMAT = (m) => { const t = toon({ map: m.map || null, color: 0xffffff, transparent: !!m.transparent, alphaTest: m.alphaTest || 0, depthWrite: !m.transparent, side: m.side }); if (t.map) t.map.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -369,25 +453,33 @@ async function attachHead(R, L) {
   const groups = new Map(), grp = (url, D) => { if (!groups.has(url)) { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(headMatrix(T, url, D)); R.B.head.add(g); groups.set(url, g); } return groups.get(url); };
   const gf = grp(Hf.url, Df);
   const skinW = new THREE.Color(L.skin), base = new THREE.Color('#F7E2CE');
-  const pieces = buildFace(Df, De, Db, [Hf.url, S.He.url, S.Hb.url, JSON.stringify([F.p, E.p, Bw.p])].join('|'), { face: F.p, eye: E.p, brow: Bw.p });
-  const mo = Bw.mo || {}, MI = VROID_MORPHS[S.Hb.url.replace(/^.*\/|\.glb$/g, '')] || {};
+  const mo = Bw.mo || {}, MI = VROID_MORPHS[S.Hb.url.replace(/^.*\/|\.glb$/g, '')] || {}, morph = Object.keys(mo).filter(k => MI[k] != null).map(k => [MI[k], mo[k]]);
+  const pieces = buildFace(Df, De, Db, [Hf.url, S.He.url, S.Hb.url, JSON.stringify([F.p, E.p, Bw.p, morph])].join('|'), { face: F.p, eye: E.p, brow: Bw.p, morph });
   for (const { f, geo } of pieces) {
     const m = new THREE.Mesh(geo, VMAT(f.mat));
-    if (f.kind === 'brow' && geo.morphAttributes.position) { m.morphTargetInfluences = new Array(geo.morphAttributes.position.length).fill(0); for (const k in mo) if (MI[k] != null && MI[k] < m.morphTargetInfluences.length) m.morphTargetInfluences[MI[k]] = mo[k]; }
+    if (f.kind === 'brow' || f.kind === 'line') { m.material.polygonOffset = true; m.material.polygonOffsetFactor = -1; m.material.polygonOffsetUnits = -2; }   // 貼著臉皮的薄片：遠遠看也不會跟臉皮閃爍
     m.renderOrder = 10 + ({ skin: 0, white: 1, iris: 2, brow: 3, line: 3, hl: 4 })[f.kind]; m.frustumCulled = false; m.userData.kind = f.kind;
     if (f.kind === 'skin') { m.material.color.setRGB(skinW.r / base.r, skinW.g / base.g, skinW.b / base.b); if (FACE_OUTLINE) { gf.add(m); makeOutline(m, FACE_OUTLINE); continue; } }   /* 臉的外框線：下巴形狀看得出來 */
+    if (/Eyeline|Eyelash/.test(f.mn) && f.mat.color.r < 0.8) m.material.color.set(/^M/.test(f.mn) ? '#8A756F' : '#4A3431');   /* 睫毛、眼線的貼圖是灰階，顏色在材質上（以前漏了，變成灰白色）；男生的眼睛淡一點，不像畫眼線；本來就是彩色貼圖的不動 */
     if (f.kind === 'brow') { m.material.map = grayDetail(f.mat.map); m.material.color.set(L.browC || L.hairC).multiplyScalar(0.9); }
     if (f.kind === 'iris') { m.material.map = grayDetail(f.mat.map); m.material.color.set(L.eyeC).multiplyScalar(1.6); }
     gf.add(m);
   }
   const hairMat = (mat) => { const t = VMAT(mat); t.map = grayDetail(mat.map); t.color.set(L.hairC); return t; };
-  const addList = (list, g, skipEars) => { for (const h of list) { if (skipEars && h.mname.includes(skipEars)) continue; const m = new THREE.Mesh(h.geo, hairMat(h.mat)); m.frustumCulled = false; m.castShadow = true; g.add(m); makeOutline(m, 0.0016); } };
+  const addList = (list, g, skipEars) => { for (const h of list) { if (skipEars && h.mname.includes(skipEars)) continue; const m = new THREE.Mesh(h.geo, hairMat(h.mat)); m.frustumCulled = false; m.castShadow = true; m.userData.hair = 1; g.add(m); makeOutline(m, 0.0016).userData.hair = 1; } };
   let gh;
   if (H.a) { gh = grp(heads[0].url, Dhs[0]); addList(Dhs[0].hair, gh, heads[0].ears); }   // 整頂（貓耳那片不算頭髮）
   else { addList(splitHair(Dhs[0]).front, grp(heads[0].url, Dhs[0]), heads[0].ears); gh = grp(heads[1].url, Dhs[1]); addList(splitHair(Dhs[1]).back, gh, heads[1].ears); }
+  if (H.tail) {   // 程式做的髮型（馬尾、男生短髮），照短平頭那顆頭的頭皮做的
+    const D = Dhs[Dhs.length - 1], Tl = buildTail(H.tail, D), hm = () => { const t = toon({ map: Tl.map, side: THREE.DoubleSide }); t.color.set(L.hairC); return t; };
+    for (const geo of [Tl.sweep, Tl.tail]) {
+      if (!geo) continue; const m = new THREE.Mesh(geo, hm()); m.frustumCulled = false; m.castShadow = true; m.userData.hair = 1; gh.add(m); const ol = makeOutline(m, 0.0007); ol.userData.hair = 1; m.userData.tail = ol.userData.tail = geo === Tl.tail; }
+    if (Tl.tie) { const tie = new THREE.Mesh(Tl.tie, toon({ color: '#1E1C22' })); tie.frustumCulled = false; tie.userData.hair = 1; gh.add(tie); }
+  }
   if (Hf.ears) addList(Df.hair.filter(h => h.mname.includes(Hf.ears)), gf, null);   // 貓耳跟著臉
   R.headF = gf; R.headH = gh;
-  headAcc(R, L, Df, Dhs[Dhs.length - 1], gf, gh, heads[heads.length - 1].ears);
+  const hat = headAcc(L, Df, gf);
+  if (hat) for (const g of groups.values()) hairUnderHat(g, gf, hat, Hf.url);
   for (const g of groups.values()) patchLit(g);
   if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300);   // 遊戲只在有變化時重畫：頭比較晚載完，叫它畫一次
 }
@@ -434,8 +526,8 @@ function bodyAcc(R, eq) {
   if (eq.wrist) for (const s of ['l', 'r']) { const W = A.wrist[s], m = new THREE.Mesh(W.geo, accM(eq.wrist === 2 ? 0x22252B : 0xF4F4F0, { side: THREE.DoubleSide })); W.m.decompose(m.position, m.quaternion, m.scale); m.castShadow = true; m.frustumCulled = false; R.B['lowerarm_' + s].add(m); }
 }
 const TAG_GEO = new THREE.CylinderGeometry(0.012, 0.012, 0.0035, 20);
-// 眼鏡掛在臉那款、帽子照頭髮那款的大小（VRoid 自己的座標：朝 -Z）
-function headAcc(R, L, Df, Dh, gf, gh, earsKey) {
+// 眼鏡、帽子都照臉那顆頭的大小（VRoid 自己的座標：朝 -Z）
+function headAcc(L, Df, gf) {
   const eq = L.eq || {}, v = new THREE.Vector3();
   const iris = Df.face.find(f => f.kind === 'iris'), skin = Df.face.find(f => f.kind === 'skin'); if (!iris || !skin) return;
   const p = iris.geo.attributes.position, Le = V(0, 0, 0), Re = V(0, 0, 0); let nl = 0, nr = 0;
@@ -456,15 +548,85 @@ function headAcc(R, L, Df, Dh, gf, gh, earsKey) {
     const br = new THREE.Mesh(new THREE.TorusGeometry(Math.max(r * 0.2, eyeD / 2 - r * sx), th * 0.8, 6, 16, Math.PI), frameM); br.position.set((Le.x + Re.x) / 2, ey + r * 0.1, z); g.add(br);
     g.traverse(o => { o.frustumCulled = false; }); gf.add(g);
   }
-  if (eq.hat) {
-    skin.geo.computeBoundingBox(); const sb = skin.geo.boundingBox, hb = new THREE.Box3(), cy = (sb.min.y + sb.max.y) / 2;
-    for (const h of Dh.hair) { if (earsKey && h.mname.includes(earsKey)) continue; const a = h.geo.attributes.position; for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); if (v.y > cy) hb.expandByPoint(v); } }
-    if (hb.isEmpty()) hb.copy(sb);
-    const hc = hb.getCenter(new THREE.Vector3()), hs = hb.getSize(new THREE.Vector3()), base = ey + (hb.max.y - ey) * 0.38, ch = (hb.max.y - base) * 0.92;
-    const g = new THREE.Group(), m = accM(eq.hat === 1 ? 0x1C1C20 : 0xF2F2F0, { side: THREE.DoubleSide });
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), m); crown.scale.set(hs.x * 0.5, ch, hs.z * 0.52); crown.position.set(hc.x, base, hc.z); g.add(crown);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.006, 32, 1, false, Math.PI * 0.55, Math.PI * 0.9), m); brim.scale.set(hs.x * 0.5, 1, hs.z * 0.85); brim.position.set(hc.x, base + 0.004, hc.z); brim.rotation.x = -0.12; g.add(brim);
-    g.traverse(o => { o.frustumCulled = false; o.castShadow = true; }); gh.add(g);
+  if (eq.hat) return addHat(gf, Df, eq.hat === 1 ? 0x1C1C20 : 0xF2F2F0);   // 帽子的形狀給 hairUnderHat 用
+}
+// ---------- 帽子 ----------
+// 2026-12-01 重做（使用者：帽子穿模）：大小照頭型（不照頭髮，雙馬尾才不會變成大草帽、平頭才不會露出頭皮），帽冠下面有一圈帽緣、帽簷直接接在帽緣上（以前中間有縫），
+// 頭髮從帽緣下面就開始往裡收。座標＝臉那顆頭（朝 -Z）；帽子座標：除以 s 之後 y＝0 是帽緣、半徑 1 是帽子表面
+const HAT_P = 2.2, HAT_LIP = 0.13;   // 帽冠形狀（2＝橢圓球，越大越飽滿）、帽緣往下多長（帽冠高度的比例）
+const hatR = (x, y, z) => (y > 0 ? ((x * x + z * z) ** (HAT_P / 2) + y ** HAT_P) ** (1 / HAT_P) : Math.hypot(x, z));
+function hatShape(D) {
+  if (D.hat) return D.hat;
+  const sb = D.skinBox, H = sb.max.y - sb.min.y, rims = eyeRims(D), eyeY = (rims[1].c.y + rims[-1].c.y) / 2, skin = skinOf(D).geo, p = skin.attributes.position;
+  const base = eyeY + (sb.max.y - eyeY) * 0.5, ids = new Set(skin.index.array); let fz = 1e9;
+  for (const k of ids) if (p.getY(k) > base - H * 0.03) fz = Math.min(fz, p.getZ(k));
+  const s = V(H * 0.455, sb.max.y - base + H * 0.075, H * 0.5), c = V(0, base, fz + H * 0.465);
+  let m = 0; for (const k of ids) { const y = p.getY(k); if (y > base - H * 0.03) m = Math.max(m, hatR((p.getX(k) - c.x) / s.x, (y - c.y) / s.y, (p.getZ(k) - c.z) / s.z)); }
+  if (m > 0.89) s.multiplyScalar(m / 0.89);   // 頭皮一定包得住，還留位置給頭髮
+  return (D.hat = { c, s, H });
+}
+let HAT_CROWN = null, HAT_BRIM = null;
+function hatGeos() {
+  if (HAT_CROWN) return;
+  const build = (nu, nv, f, closed) => { const pos = [], ix = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pos.push(...f(i / nu, j / nv)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + nu + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
+  HAT_CROWN = build(48, 18, (u, v) => {
+    const a = u * Math.PI * 2; if (v < 0.12) return [Math.sin(a), -HAT_LIP * (1 - v / 0.12), -Math.cos(a)];
+    const t = (v - 0.12) / 0.88 * Math.PI / 2, r = Math.cos(t) ** (2 / HAT_P), y = Math.sin(t) ** (2 / HAT_P); return [Math.sin(a) * r, y, -Math.cos(a) * r];
+  });
+  // 帽簷：從帽緣（半徑 0.98）往前伸，兩邊收掉、微微往下彎；上下兩面＋前緣一圈
+  HAT_BRIM = build(32, 10, (u, v) => {
+    const a = (u * 2 - 1) * 1.2, e = 0.62 * Math.max(0, Math.cos(a / 1.2 * Math.PI / 2)) ** 0.75, k = v < 0.45 ? v / 0.45 : v < 0.55 ? 1 : (1 - v) / 0.45, dn = v < 0.5 ? 0 : 0.045, d = k * e;
+    return [Math.sin(a) * (0.985 + d * 0.45), -HAT_LIP * 0.35 - dn - d * 0.2 - 0.16 * d * Math.sin(a) ** 2, -Math.cos(a) * 0.985 - d];
+  });
+}
+function addHat(g, D, color) {
+  hatGeos(); const hat = hatShape(D), grp = new THREE.Group(), mat = accM(color, { side: THREE.DoubleSide });
+  for (const geo of [HAT_CROWN, HAT_BRIM]) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.frustumCulled = false; m.userData.hat = geo === HAT_CROWN ? 'crown' : 'brim'; grp.add(m); }
+  grp.position.copy(hat.c); grp.scale.copy(hat.s); g.add(grp); return hat;
+}
+// 太長的邊從中間切開（相鄰的面共用同一個切點，不會裂），收頭髮時面才會跟著帽子彎；M＝頭髮 → 帽子座標
+function splitLong(src, toHat, max) {
+  const A = { position: [...src.attributes.position.array], normal: [...src.attributes.normal.array], uv: [...src.attributes.uv.array] }; let ix = [...src.index.array];
+  const v = new THREE.Vector3(), N = [], at = (k) => N[k] || (N[k] = toHat(v.fromArray(A.position, k * 3)).toArray());
+  for (let pass = 0; pass < 3; pass++) {
+    const mid = new Map(), out = []; let any = false;
+    const cut = (a, b) => {
+      const key = a < b ? a + '_' + b : b + '_' + a; if (mid.has(key)) return mid.get(key);
+      const p = at(a), q = at(b), need = Math.max(p[1], q[1]) > -1.2 && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > max; let r = -1;
+      if (need) { r = A.position.length / 3; for (const [n, w] of [['position', 3], ['normal', 3], ['uv', 2]]) for (let k = 0; k < w; k++) A[n].push((A[n][a * w + k] + A[n][b * w + k]) / 2); any = true; }
+      mid.set(key, r); return r;
+    };
+    for (let t = 0; t < ix.length; t += 3) {
+      let [a, b, c] = [ix[t], ix[t + 1], ix[t + 2]], [x, y, z] = [cut(a, b), cut(b, c), cut(c, a)];
+      for (let k = 0; k < 2 && !((x >= 0 && (y >= 0 || z < 0)) || (x < 0 && y < 0 && z < 0)); k++) { [a, b, c] = [b, c, a]; [x, y, z] = [y, z, x]; }   // 轉成：切 1 邊＝x、切 2 邊＝x y
+      if (x < 0) out.push(a, b, c); else if (y < 0) out.push(a, x, c, x, b, c); else if (z < 0) out.push(a, x, c, x, y, c, x, b, y); else out.push(a, x, z, x, b, y, z, y, c, x, y, z);
+    }
+    ix = out; if (!any) break;
+  }
+  return { A, ix };
+}
+// 戴帽子：帽子範圍裡的頭髮往裡收到帽子裡面，帽緣以下慢慢放出來（程式做的馬尾不動，從帽子後面露出來）。同一種髮型＋頭型只算一次
+const HAT_HAIR = new WeakMap();
+function hairUnderHat(g, gf, hat, key) {
+  const M = gf.matrix.clone().invert().multiply(g.matrix), Mi = M.clone().invert(), v = new THREE.Vector3(), toHat = (q) => q.applyMatrix4(M).sub(hat.c).divide(hat.s);
+  for (const o of g.children) {
+    if (!o.userData.hair || o.userData.tail) continue;
+    const src = o.geometry; let m = HAT_HAIR.get(src); if (!m) HAT_HAIR.set(src, m = new Map());
+    if (!m.has(key)) {
+      const { A, ix } = splitLong(src, toHat, 0.12), P = A.position;
+      for (let k = 0; k < P.length; k += 3) {
+        toHat(v.fromArray(P, k));
+        const r = hatR(v.x, v.y, v.z), w = sstep(-0.55 - 0.9 * Math.max(0, r - 1), -0.2, v.y);   /* 越外面的（綁的馬尾）放出來得越慢，從帽緣下面自然垂下來 */
+        if (w > 0 && r > 0.9) {
+          const in0 = 0.9 + 0.06 * (1 - Math.exp(-(r - 0.9) / 0.06)), q = 1 + (in0 / r - 1) * w;   // 壓在 0.9～0.96 之間：在臉皮（0.89 以內）外面、帽子裡面，裡外層的順序不變
+          v.x *= q; v.z *= q; if (v.y > 0) v.y *= q;
+        }
+        v.multiply(hat.s).add(hat.c).applyMatrix4(Mi).toArray(P, k);
+      }
+      const ng = new THREE.BufferGeometry(); for (const [n, w] of [['position', 3], ['normal', 3], ['uv', 2]]) ng.setAttribute(n, new THREE.Float32BufferAttribute(A[n], w));
+      ng.setIndex(ix); m.set(key, ng);
+    }
+    o.geometry = m.get(key);
   }
 }
 

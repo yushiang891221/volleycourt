@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeToyAvatar, decodeLook, preloadAvatars, EQUIP, OPTIONS } from './avatar-toy.js';
 import { openCreator } from './creator.js';
 import { makePlayer, syncReal, realReadyOf, preloadReal } from './avatar-real.js';   // 2026-11-24 起畫面上都是新角色（看不見的公仔骨架＋新角色跟著它）
-import { readLook, saveLook, myLookCode, readEquip, saveEquip, readTeamJersey, saveTeamJersey, readWornJersey, BASIC_JERSEYS, wearBasicJersey, readTeamWear, wearTeamJersey } from './appearance.js';
+import { readLook, saveLook, readSexLooks, keepSexLook, myLookCode, readEquip, saveEquip, readTeamJersey, saveTeamJersey, readWornJersey, BASIC_JERSEYS, wearBasicJersey, readTeamWear, wearTeamJersey } from './appearance.js';
 import { decodeJersey, PALETTE, CUTS } from './jersey.js';
 
 let editing = false;
@@ -16,9 +16,10 @@ export function editAppearance(mode = 'edit') {
     const cleanup = () => { removeEventListener('pagehide', close); editing = false; shell.inert = wasInert; };
     const finish = result => { cleanup(); resolve(result); };
     try {
-      close = openCreator({ mode, look: decodeLook(readLook()),
-        async onDone(look) {
+      close = openCreator({ mode, look: decodeLook(readLook()), looks: readSexLooks(),
+        async onDone(look, other) {
           try {
+            if (other) keepSexLook(other);   // 另一個性別的樣子也留著
             saveLook(look);
             const { syncAppearance } = await import('./account-flow.js'); await syncAppearance();   // 登入模式：存進帳號
             finish(true);
