@@ -6,8 +6,8 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { ARM_KIT as K, realLookOf } from './avatar-real.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
-// 畫風：半寫實（預設）；網址加 fphand=anime＝原本的動漫風（2026-12-02 使用者覺得太動漫，先做來比較）
-const SOFT = !(typeof location !== 'undefined' && /[?&]fphand=anime\b/.test(location.search));
+// 畫風：動漫風（預設，使用者 2026-12-02 看過對照圖後選的）；網址加 fphand=soft＝半寫實（只給比較用）
+const SOFT = typeof location !== 'undefined' && /[?&]fphand=soft/.test(location.search);
 const PIV = V(0, -0.27, 0.06);   // 兩肩中間（跟 06-interact 的 FP_PIV 一樣）
 
 const BUMP_OFF = V(0, 0.03, 0.12);   // 接球時整組往後（靠近眼睛）：低頭看得到兩根大拇指、握法和整片前臂，不會縮成遠遠的一個尖角
