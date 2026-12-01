@@ -199,8 +199,12 @@ export function swingAt(side, t) {
   return { W: mix(1), E: mix(2), F: mix(3).normalize(), N: mix(4).normalize() };
 }
 
-const HAND = { set: 'fpset', setPush: 'fpblock', setBack: 'fpblock', setBackOut: 'fpopen', hold: 'set', bump: 'bump', block: 'fpblock', cock: 'relax', swing: 'fpspike', jumpUp: 'fpopen' };
+const HAND = { set: 'fpset', setPush: 'fpopen', setBack: 'fpblock', setBackOut: 'fpopen', hold: 'set', bump: 'bump', block: 'fpblock', cock: 'relax', swing: 'fpspike', jumpUp: 'fpopen' };
 const LIMIT = { swing: 1.15, set: 1.3, setPush: 1.15, setBack: 1.15, setBackOut: 1.15, block: 1.1, jumpUp: 1 };   // 手腕最多折幾弧度（舉球、攔網真人也會往後折 60～70 度）
+// 攔網、舉球推出去：手臂打直，從肩膀到手腕朝這個方向（左手；右手 x 相反）。肩膀在畫面外，往後下方移到這條線上，手的位置和手臂長度不變
+//   2026-12-02 使用者：攔網的手有不自然的扭轉——以前手肘朝下、掌心朝前，差了 97 度全擠在前臂和手腕；現在手肘朝外（姿勢表的 e），前臂跟手掌成一直線
+const STRAIGHT = { block: [-0.06, 0.8, -0.6], setPush: [0.02, 0.8, -0.6] };
+const TWIST = { set: 0.85, setPush: 0.85, block: 0.85 };   // 掌心轉向的量分給前臂幾成（其他動作 6 成）；這幾個動作手肘在畫面外，多分一點給前臂，手腕才不會像擰毛巾
 const IN_FRONT = new Set(['block', 'cock', 'swing', 'jumpUp', 'jumpBack']);
 // arms＝{ l, r }：S 肩膀、E 手肘往哪邊彎的提示、W 手腕、F 手指方向、N 掌心方向（都是 root 上一層＝鏡頭座標）
 // kind＝姿勢名稱；tilt＝接球時轉平台的角度；opt：lead＝按下揮臂還沒碰到球、stop＝手停在球上的那一瞬間、kick＝{ p 位移, r 手腕往後折 }（被球撞到）、snap＝手剛出現
@@ -252,6 +256,8 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
     for (const n of Object.keys(bp)) B[n].quaternion.copy(B[n].userData.rest); R.root.updateMatrixWorld(true);
   }
 
+  if (STRAIGHT[kind]) R.sd = STRAIGHT[kind];
+  R.st = opt.snap ? +!!STRAIGHT[kind] : (R.st || 0) + (!!STRAIGHT[kind] - (R.st || 0)) * k;   // 打直的程度 0～1（慢慢變，手肘不會突然跳一下）
   const hk = kind === 'swing' && R.tt > 0.1 ? 'relax' : kind === 'cock' && R.lead && R.tt > -0.08 ? 'fpspike' : HAND[kind] || 'natural';   // 揮出去之前手掌就張開、打完才放鬆
   for (const sd of ['l', 'r']) {
     const sx = sd === 'l' ? -1 : 1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd];
@@ -261,6 +267,7 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
     for (const n of ['S', 'E', 'W', 'F', 'N']) cur[n].lerp(src[n], rate); cur.F.normalize(); cur.N.normalize();
     const own = kind !== 'swing' || sd === 'r' ? 1 : 0.25, S = toW(cur.S), W = toW(cur.W.clone().addScaledVector(kick.p, own)), hint = toW(cur.E.clone().addScaledVector(kick.p, own * 0.5));
     const ln = R['len_' + sd] || (R['len_' + sd] = [wpos(up).distanceTo(wpos(lo)), wpos(lo).distanceTo(wpos(ha))]), L1 = ln[0], L2 = ln[1];
+    if (R.sd && R.st > 0.001) S.lerp(W.clone().addScaledVector(dirW(V(-sx * R.sd[0], R.sd[1], R.sd[2])).normalize(), -(L1 + L2) * 0.984), R.st);
     const d = W.clone().sub(S); let len = d.length(); d.normalize();
     const max = (L1 + L2) * 0.985; if (len > max) { const push = Math.min(len - max, 0.06); S.addScaledVector(d, push); len = Math.min(len - push, max); }   // 搆不到：肩膀最多往前送 6 公分，再遠手就停在伸直的地方（以前整個肩膀推到畫面裡，袖子佔半個畫面）
     len = Math.max(len, Math.abs(L1 - L2) + 0.02);
@@ -277,7 +284,7 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
     const rest = T.handRest[sd], mL = new THREE.Matrix4().makeBasis(rest.fl, rest.nl, V(0, 0, 0).crossVectors(rest.fl, rest.nl)), mT = new THREE.Matrix4().makeBasis(f, n, V(0, 0, 0).crossVectors(f, n));
     const qh = Q().setFromRotationMatrix(mT.multiply(mL.transpose())), dq = qh.clone().multiply(ql.clone().multiply(T.C['hand_' + sd]).invert());
     let tw = 2 * Math.atan2(dq.x * l.x + dq.y * l.y + dq.z * l.z, dq.w); tw = Math.atan2(Math.sin(tw), Math.cos(tw));
-    rotWorld(lo, l, tw * 0.6); setWorldQ(ha, qh);   // 手腕轉動的量分六成給前臂（真人的前臂會跟著轉，手腕才不會像擰毛巾）
+    rotWorld(lo, l, tw * (TWIST[kind] || 0.6)); setWorldQ(ha, qh);   // 手腕轉動的量大部分給前臂（真人的前臂會跟著轉，手腕才不會像擰毛巾）
     const names = FINGER_BONES(sd), want = T.hands[sd === 'l' && swinging ? 'fpopen' : hk][sd], fc = R.f[sd] || (R.f[sd] = want.map(q => q.clone()));
     names.forEach((nm, j) => B[nm].quaternion.copy(fc[j].slerp(want[j], kind === 'swing' ? 1 - Math.exp(-dt * 40) : k)));
     if (BP) {   // 跟接球的手混合（按下 V、放開時平滑切換）
