@@ -50,7 +50,7 @@ const VB_SPEEDS = [[0.55, '很慢'], [0.7, '慢'], [1, '正常']];
 const VB_REACH = { atk: 0.5, recv: 0.95, set: 0.45 };   // 2026-11-23 使用者：攻擊碰得到的範圍要很小（以前 1.0 m，手離球 1 m 還打得到、球被拉過去）；手掌中心 0.5 m 內才碰得到
 const vbFwd = () => [-Math.sin(walk.yaw), -Math.cos(walk.yaw)];
 // 背舉：雙手在頭上往後上方推
-POSE.setBack = pair({ e: [-0.17, 0.06, -0.16], w: [-0.07, 0.3, -0.24], f: [-0.05, 0.97, 0.2], n: [0.3, 0.55, 0.25], c: 0.1 }, [0, 0.38, -0.3], 0.5);
+POSE.setBack = pair({ e: [-0.34, -0.5, -0.35], w: [-0.13, 0.04, -0.2], f: [0.04, 0.93, 0.36], n: [0.25, 0.35, -0.9], c: 0.1 }, [0, 0.38, -0.3], 0.5);
 // 我站的排球場（網子收起來的複合球場不算）
 function vbCourt() { const ct = courtAt(walk.x, walk.z, true); return ct && !ct.c.use ? ct : null; }
 // 只算重力：球往下掉到高度 y 的時間與位置
@@ -94,6 +94,56 @@ function vbImpact(b, kind, q = 1) {
   if (S && d < S[2]) vbShake(S[0], S[1] * (0.55 + 0.45 * clamp(q, 0, 1)) * clamp(1.25 - d / S[2], 0.35, 1));
   if (kind === 'spike') { vbBurst(b.m.position, '#FFFFFF', 14, 4.6, 0.09); if (d < 4) vbScreenFlash(0.22 + 0.18 * clamp(q, 0, 1)); }
   if (navigator.vibrate && coarse() && b.m.position.distanceTo(camera.position) < 4) try { navigator.vibrate(kind === 'spike' ? 25 : 12); } catch (e) { /* ignore */ }
+  if (typeof fpHit === 'function') fpHit(b, kind, d);   /* 測試只抽出這個函式時沒有 fpHit */
+}
+// ---- 自己碰到球的撞擊感（2026-12-01 使用者：第一人稱扣球、接球、攔網碰到球都沒感覺）。只有畫面，判定和球路不看這裡 ----
+//   手：照來球速度被撞開再彈回來（彈簧）——攔網往後推、手腕往後折；接球往下壓；扣球手在球上停一瞬間再甩出去
+//   鏡頭：往受力方向頓一下；球的位置：放射狀衝擊線＋閃光。p／r 給 js/fp-arms.js 用（鏡頭座標：公尺、弧度）
+const FP_HIT = { p: new THREE.Vector3(), v: new THREE.Vector3(), r: 0, rv: 0, pitch: 0, pv: 0, roll: 0, lv: 0, stop: 0, fx: [] };
+const FP_HV = new THREE.Vector3();
+function fpMyTouch(kind, d) {   // 這一下是不是我碰的（連線時伺服器判的攔網也會走到這裡，所以看動作和距離，不看誰送來的）
+  if (!walk.on || (VM.on && roomSpectator())) return false;
+  if (kind === 'block') return !!(walk.air && walk.air.block) && d < 1.6;
+  if (kind === 'spike' || kind === 'tip') return !!walk.swing && d < 1.5;
+  if (kind === 'bump' || kind === 'dig') return d < 1.9 && !!(walk.recv || walk.dive || walk.down > 0 || pose === 'bumpHit');
+  return false;
+}
+function fpHit(b, kind, d) {
+  if (!fpMyTouch(kind, d)) return;
+  const F = FP_HIT, hit = kind === 'spike', speed = hit ? b.v.length() : b.fpSpeed || 8, k = hit ? clamp((speed - 8) / 20, 0.15, 1) : kind === 'tip' ? 0.1 : clamp((speed - 3) / 19, 0.12, 1);
+  if (kind === 'block') { F.v.add(FP_HV.set(0, 0.25, 1).multiplyScalar(1.3 + 2.4 * k)); F.rv += 7 + 11 * k; F.pv += 0.35 + 0.75 * k; }
+  else if (hit || kind === 'tip') { F.v.add(FP_HV.set(0, 0.1, 1).multiplyScalar(0.3 + 0.9 * k)); F.rv += 1 + 3 * k; F.pv -= 0.25 + 0.65 * k; F.lv -= 0.15 + 0.45 * k; F.stop = hit ? 0.03 + 0.025 * k : 0; }
+  else { F.v.add(FP_HV.set(0, -1, 0.5).multiplyScalar(1.1 + 2.3 * k)); F.rv += 1.5 + 4 * k; F.pv -= 0.25 + 0.6 * k; }
+  if (!reduceMotion && kind !== 'tip') fpHitFx(b.m.position, kind, k, d);
+}
+// 衝擊線：10 幾根尖尖的三角形往外射，中間閃一下；固定在碰球的地方、永遠正對鏡頭（離鏡頭近就縮小，不會蓋住整個畫面）
+function fpHitFx(pos, kind, k, d) {
+  const n = 9 + Math.round(7 * k), P = new Float32Array(n * 9), g = new THREE.Group(), col = kind === 'spike' ? '#FFD75A' : kind === 'block' ? '#BFE9FF' : '#FFFFFF';
+  for (let i = 0; i < n; i++) {
+    const a = ((i + 0.6 * fxRandom()) / n) * Math.PI * 2, r0 = 0.62 + 0.2 * fxRandom(), r1 = r0 + (0.35 + 0.75 * fxRandom()) * (0.7 + 0.6 * k), w = 0.035 + 0.03 * fxRandom(), c = Math.cos(a), s = Math.sin(a);
+    P.set([c * r0 - s * w, s * r0 + c * w, 0, c * r0 + s * w, s * r0 - c * w, 0, c * r1, s * r1, 0], i * 9);
+  }
+  const M = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  const rays = new THREE.Mesh(geo, M(col, 0.95)), ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.56, 40), M('#FFFFFF', 0.8)), core = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), M('#FFFFFF', 0.55 + 0.3 * k));
+  for (const m of [core, ring, rays]) { m.renderOrder = 21; m.frustumCulled = false; m.userData.noPick = true; g.add(m); }
+  g.position.copy(pos); g.quaternion.copy(camera.quaternion); scene.add(g);
+  FP_HIT.fx.push({ g, rays, ring, core, t: 0, life: 0.17 + 0.1 * k, size: (0.2 + 0.16 * k) * clamp(d / 0.9, 0.45, 1.3) });
+}
+function fpHitStep(dt) {
+  const F = FP_HIT; for (const b of balls) b.fpSpeed = b.v.length();   // 記住碰到之前的球速（碰到的那一刻球速已經變了）
+  for (let t = Math.min(dt, 0.1); t > 1e-5; t -= 1 / 240) {   // 手的彈簧晃兩三下就停；鏡頭的比較硬，頓一下就回來
+    const h = Math.min(t, 1 / 240); F.v.addScaledVector(F.p, -430 * h).multiplyScalar(Math.exp(-17 * h)); F.p.addScaledVector(F.v, h);
+    F.rv = (F.rv - 520 * F.r * h) * Math.exp(-15 * h); F.r += F.rv * h;
+    F.pv = (F.pv - 620 * F.pitch * h) * Math.exp(-26 * h); F.pitch += F.pv * h; F.lv = (F.lv - 620 * F.roll * h) * Math.exp(-26 * h); F.roll += F.lv * h;
+  }
+  if (F.p.length() > 0.12) F.p.setLength(0.12); F.r = clamp(F.r, -0.35, 0.75); F.stop = Math.max(0, F.stop - dt);
+  F.fx = F.fx.filter((x) => {
+    x.t += dt; const u = x.t / x.life; if (u >= 1 || !x.g.parent) { vmFxDrop(x.g); return false; }
+    const e = 1 - (1 - u) * (1 - u); x.g.quaternion.copy(camera.quaternion); x.g.scale.setScalar(x.size);
+    x.rays.scale.setScalar(0.7 + 0.75 * e); x.rays.material.opacity = 0.95 * (1 - u * u); x.ring.scale.setScalar(0.8 + 1.5 * e); x.ring.material.opacity = 0.8 * (1 - u);
+    x.core.scale.setScalar(1.1 - 0.7 * e); x.core.material.opacity *= Math.exp(-dt * 16); return true;
+  });
 }
 // ---- 球的軌跡光帶（每一顆球、每種模式都一樣，取代原本那條 1 像素的細線）----
 // 每次碰球都從碰球點長出一條新光帶：面向鏡頭的彩帶＝外層柔光＋內層亮芯，越靠近球越寬越亮、尾巴細而淡，走過的路過一下子自己淡掉。
@@ -1701,7 +1751,7 @@ function vbOwnSide(b) {
 }
 // 球下一格會在哪裡（比賽中觸球判斷用：最近的那一刻就碰，不等球跑過頭）
 function vbNext(b) { const h = (VB.dt || 1 / 60) * VB.ts; return new THREE.Vector3(b.m.position.x + b.v.x * h, b.m.position.y + b.v.y * h - 4.9 * h * h, b.m.position.z + b.v.z * h); }
-function vbUpdate(dt) { VB.dt = dt; emoStep(); vbBlockHands(dt); vbRecvHands(dt); hands.position.x += ((walk.air && walk.air.block ? (walk.blkShift || 0) * 0.7 : 0) - hands.position.x) * 0.4;   /* 第一人稱攔網的雙手跟著左右移 */ vbAimRing(); vbTurn(dt); vbParts(dt); vbSwingStep(dt); vbOverheadStep(); vbRecvStep(); vbSetStep(); vbNpcStep(dt); vbCamAssist(dt); vbRings(); vbCue(); }
+function vbUpdate(dt) { VB.dt = dt; emoStep(); vbBlockHands(dt); vbRecvHands(dt); hands.position.x += ((walk.air && walk.air.block ? (walk.blkShift || 0) * 0.5 : 0) - hands.position.x) * 0.4;   /* 第一人稱攔網的雙手跟著左右移 */ vbAimRing(); vbTurn(dt); vbParts(dt); vbSwingStep(dt); vbOverheadStep(); vbRecvStep(); vbSetStep(); vbNpcStep(dt); vbCamAssist(dt); vbRings(); vbCue(); }
 const TP = { manual: null, av: null, ball: null, saved: null };
 function tpActive() { if (!walk.on || window.__rkOn || RP.on || (walk.sit && !LOBBY_MODE) || walk.paused) return false;   /* 大廳：坐下也看得到自己（坐在椅子上） */ return TP.manual != null ? TP.manual : VBSettings.values.third && (VM.on || !!VB.npc || coarse()); }   /* 手機：走到哪都預設第三人稱（設定裡關掉第三人稱就照舊） */
 // 我現在的全身姿勢：[姿勢, 這一格靠近的比例]

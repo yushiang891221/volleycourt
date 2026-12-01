@@ -36,7 +36,7 @@ handler(); assert.equal(toggle['aria-expanded'], 'false'); assert.equal(toggle.t
 // 2026-11-30 使用者：大家要真的站在同一座球場上（同一台鏡頭、實際公尺），不是各自縮小貼上去；背景照片是不能走動的球場正面
 const court = fs.readFileSync('js/lobby-court.js', 'utf8'), panel = fs.readFileSync('js/character-panel.js', 'utf8');
 assert(js.includes("get('lobbygym') === '1'"), '預設是不能走動的等待畫面');
-assert(css.includes('lobby-net.jpg') && css.includes('center 60%') && fs.existsSync('assets/img/lobby-net.jpg'), '背景照片');
+assert(css.includes('lobby-net.jpg') && css.includes('center 85%') && fs.existsSync('assets/img/lobby-net.jpg'), '背景照片');
 assert(court.includes('camera.setViewOffset(v.pw, v.ph, v.x, v.y, W, H)') && !panel.includes('setScissor'), '全部的人用同一台鏡頭、照背景照片的裁切畫');
 import('../js/lobby-spots.js').then(({ SHOT, SPOTS, SIT_TYPES, project, spotLayout, assignStances }) => {
   assert(css.includes(`center ${SHOT.posY * 100}%`), '照片裁切位置要跟鏡頭設定一樣');

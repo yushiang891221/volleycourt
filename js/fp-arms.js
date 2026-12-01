@@ -150,7 +150,7 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
 
   // 扣球的時間：按下揮臂＝手肘先帶出來，停在「手肘在前、前臂還在後面」等球；碰到球才甩出去
   const swinging = kind === 'swing' || kind === 'cock';
-  if (kind === 'swing') { if (R.kind !== 'swing') R.tt = -0.03; if (!opt.stop || R.tt < 0) R.tt = Math.min(0.34, R.tt + dt); else R.tt = Math.min(R.tt + dt * 0.12, 0.02); }
+  if (kind === 'swing') { if (R.kind !== 'swing') R.tt = opt.stop ? -0.008 : -0.03; if (!opt.stop || R.tt < 0) R.tt = Math.min(0.34, R.tt + dt); else R.tt = Math.min(R.tt + dt * 0.12, 0.02); }
   else if (kind === 'cock' && opt.lead) R.tt = Math.min(-0.03, (R.lead ? R.tt : -0.13) + dt);
   else R.tt = -0.13;
   R.lead = kind === 'cock' && !!opt.lead; R.kind = kind;
