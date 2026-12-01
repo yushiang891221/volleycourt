@@ -102,7 +102,8 @@ function updateFocus() {
   }
   const near = !walk.spike && nearNet();
   let t = '';
-  if (skill.mode) t = '按住 Q／E 準備舉球，左鍵短按快、長按慢';
+  if (walk.setAim || walk.setQ) t = '';   // 抬手舉球時不顯示「撿起球」等按鈕（會蓋住力道條）
+  else if (skill.mode) t = '按住 Q 上手或 E 背舉，按越久越大力，球到手上時放開';
   else if (walk.serve) t = '';
   else if (walk.hold) t = coarse() ? (vbAtServeLine() ? '按住「扣」瞄準、放開發球・「跳」跳發' : '按「扣」把球打出去') : vbAtServeLine() ? '左鍵發球・空白鍵跳發・X 拋給隊友' : '左鍵扣球・Q／E 自拋舉球・X 拋給隊友';   /* 手機換成按鈕說法 */
   else if (walk.sit) t = walk.sit.desk ? '打開電腦（走路就站起來）' : '站起來';
@@ -157,7 +158,7 @@ function useItem(it, point, noReach) {
     toast(t === 'referee' ? '爬上裁判椅了：從這裡看得到整面網。按 F 或開始走路就會下來' : '坐下了。按 F 或開始走路就會站起來');
     return;
   }
-  if (t === 'ballcart' || t === 'ballbasket') { grabBall(); toast('拿到一顆球：C 輪盤舉球、V 接球、E 上手接球、左鍵發球、在網子前起跳按左鍵攻擊'); return; }
+  if (t === 'ballcart' || t === 'ballbasket') { grabBall(); toast('拿到一顆球：按 Q／E 自拋舉球、V 接球、左鍵發球、在網子前起跳按左鍵攻擊'); return; }
   if (['fan', 'floorfan', 'wallfan', 'exhaust', 'aircon', 'standac', 'packac', 'tv'].includes(t)) {
     if (on) walk.off.add(it.id); else walk.off.delete(it.id);
     const ac = ['aircon', 'standac', 'packac'].includes(t);
@@ -449,7 +450,7 @@ function snapCamView() {
   const a = document.createElement('a'); a.href = $('cv-canvas').toDataURL('image/jpeg', 0.92); a.download = '智慧球場.jpg'; document.body.appendChild(a); a.click(); a.remove();
   toast('喀嚓！照片存下來了');
 }
-// ---- 排球：第一人稱雙手。C 輪盤舉球、V 接球、E 上手接球（時機對才接得住）、網前 R 攻擊；點一下丟出去
+// ---- 排球：第一人稱雙手。Q 正舉／上手接球、E 背舉、V 接球（時機對才接得住）、網前 R 攻擊；點一下丟出去
 const ballsGroup = new THREE.Group(); scene.add(ballsGroup);
 const balls = [];
 const BALL_R = 0.105;
@@ -602,6 +603,8 @@ const POSE = {
   setPush: pair({ e: [-0.38, -0.62, -0.32], w: [-0.19, -0.105, -0.205], f: [0.1, 0.98, -0.16], n: [0.2, -0.05, -0.97], c: 0.18, sp: 1.8, ts: 0.8 }, [0, 0.3, -0.52], 0.38),
   // 背舉出手：手往頭頂上後方推（以前姿勢表沒有這個，背舉時手會跳回拿球的樣子）
   setBack: pair({ e: [-0.24, 0.05, -0.22], w: [-0.05, 0.3, -0.32], f: [-0.4, 0.6, 0.7], n: [0.5, 0.8, 0.1], c: 0.15, sp: 1.8, ts: 0.8 }, [0, 0.4, -0.2], 0.5),
+  // 背舉出手後仰頭看球（練習版 Q／E，照使用者給的第一人稱照片）：兩手在畫面下半部往球的方向張開，看得到手背、十指張開，球從兩手中間飛出去
+  setBackOut: pair({ e: [-0.36, -0.3, -0.24], w: [-0.23, -0.13, -0.44], f: [-0.12, 0.96, -0.25], n: [0.15, -0.25, -0.95], c: 0.14, sp: 1.9, ts: 0.8 }, [0, 0.3, -0.6], 0.5),
 };
 // 低手墊球（2026-11-23 使用者照片：疊掌式）：兩臂打直併攏（手腕貼在一起、手肘不彎），掌心朝上、右手疊在左手掌心裡，
 //   兩根大拇指併排放在上面、朝前下方；前臂內側形成平台。hs＝手掌往中間／往上挪（兩手疊起來），tb＝大拇指併排
@@ -725,7 +728,7 @@ function throwBall() {
 }
 function pickBall(b) {
   if (walk.hold) return;
-  if (VM.on) { toast('比賽中不能撿球：按住 Q／E，瞄準後用左鍵舉球', 1800); return; }
+  if (VM.on) { toast('比賽中不能撿球：按住 Q 或 E 舉球', 1800); return; }
   const i = balls.indexOf(b); if (i >= 0) balls.splice(i, 1);
   if (b.room) netGrab();
   ballsGroup.remove(b.m); delete b.m.userData.ball; b.m.userData.noPick = true; walk.hold = b.m; camera.add(b.m);
@@ -742,7 +745,7 @@ function skillPress(kind) {
   if (!walk.hold) return;
   if (!skill.mode) {
     skill.mode = kind; skill.h = 0; skill.v = SKV[kind]; skill.n = 0; skill.since = 0; skill.kick = 0.16; pose = kind === 'set' ? 'setPush' : 'bumpHit';
-    toast(kind === 'set' ? '舉球：手在額頭前，球掉回手上（球亮起來）時用 C 輪盤舉球' : '墊球：雙手交握、手臂伸直，球掉到前臂（球亮起來）時按 V');
+    toast(kind === 'set' ? '舉球：手在額頭前，球掉回手上（球亮起來）時再按' : '墊球：雙手交握、手臂伸直，球掉到前臂（球亮起來）時按 V');
     return;
   }
   if (skill.since < 0.22) return;
@@ -761,7 +764,7 @@ function skillMiss(why) {
 }
 function updateSkill(dt) {
   // 碰完來球：手亮一下就收起來
-  if (walk.flash > 0) { walk.flash -= dt; skill.dip = skill.mode ? skill.dip : 0.05 * Math.max(0, walk.flash) / 0.45; if (walk.flash <= 0 && !walk.hold && !reachState && !walk.serve) { if (walk.recv && walk.recv.hold) pose = 'bump'; else { hands.visible = false; pose = 'hold'; } } }   /* 按住 V：接完手回到接球姿勢 */
+  if (walk.flash > 0) { walk.flash -= dt; skill.dip = skill.mode ? skill.dip : 0.05 * clamp(walk.flash / 0.45, 0, 1); if (walk.flash <= 0 && !walk.hold && !reachState && !walk.serve) { if (walk.recv && walk.recv.hold) pose = 'bump'; else { hands.visible = false; pose = 'hold'; } } }   /* 按住 V：接完手回到接球姿勢 */
   else if (!skill.mode) skill.dip = 0;
   if (!skill.mode || !walk.hold) return;
   skill.since += dt;
@@ -773,7 +776,7 @@ function updateSkill(dt) {
   const tp = POSE[skill.mode].pitch; if (tp != null) walk.pitch += (tp - walk.pitch) * (1 - Math.exp(-dt * 4));
   walk.hold.material = inWindow() ? ballHot : ballMat;
   walk.hold.rotation.x += dt * 6;
-  if (skill.h < -0.55) skillMiss(skill.mode === 'set' ? '沒接到（舉球要在球回到額頭前用 C 輪盤舉球）' : '沒接到（墊球要在球掉到前臂時按 V）');
+  if (skill.h < -0.55) skillMiss(skill.mode === 'set' ? '沒接到（球回到額頭前再按）' : '沒接到（墊球要在球掉到前臂時按 V）');
 }
 // ---- 網前攻擊：助跑、起跳、揮臂把舊舉過來的球扣過網、落地
 // ---- 扣球：R 站著扣（手臂揮下去，球從頭上打過網）；按住空白鍵再按 R（或跳起來時按 R）＝助跑起跳扣球
@@ -1279,7 +1282,7 @@ function facingPeer(maxAng = 0.44) {
 // F：手上的球用下手拋給面前的人（沒有人就往前 6 m）
 function passToFacing() {
   if (walk.emote?.keyframes) return;
-  if (VM.on) { toast('比賽中：按住 Q／E，用左鍵舉球', 1500); return; }
+  if (VM.on) { toast('比賽中：按住 Q 或 E 舉球', 1500); return; }
   if (!walk.hold || walk.spike || walk.serve) { toast('先拿一顆球，再面向要傳的人按 F'); return; }
   if (skill.mode) { skill.mode = null; $('wk-combo').hidden = true; }
   let peer = facingPeer(0.6); const p0 = new THREE.Vector3(); walk.hold.getWorldPosition(p0);

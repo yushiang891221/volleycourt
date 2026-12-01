@@ -415,6 +415,9 @@ export function createAi(G) {
     return G.VM.team[team].find((id) => id !== passer && G.VM.role[id] === 'OPP') || G.VM.team[team].find((id) => id !== passer && G.vm6Front(id)) || G.VM.team[team].find((id) => id !== passer);   // 舉球員自己接了第一球：舉對或前排的人來舉
   }
   function vm6AttackerFor(team, b, setterId) {
+    // 真人舉快攻：球往上升時就打，照「掉到 2.8 m 的地方」找會找錯人 → 舉球的人瞄的是哪個已經起跳的隊友，跟著擊球資料一起送來（b.setTo）
+    //   不能用球路猜：中間手假跑時就站在舉球員旁邊，舉去 4 號位的球也會從他旁邊經過，會被他搶走（2026-12-01 上線前實測抓到）
+    if (b.setTo && !G.VM.ai.has(setterId) && b.setTo !== setterId && G.VM.team[team].includes(b.setTo) && G.vm6Front(b.setTo)) return b.setTo;
     const sp = G.vmPredL(G.vmBallL(b), 2.8); if (!sp) return null;
     const sd = G.vmSide(team); let best = null;
     for (const id of G.VM.team[team]) {
@@ -526,8 +529,10 @@ export function createAi(G) {
     if (P.qkJ) return false;   // 跳過了、落地了（舉球員沒舉給他）：照平常當誘敵、準備
     const tx = sd * Math.max(0.95, Math.abs(pr.x) - 0.1), tz = G.clamp(pr.z + sd * 0.9, -4, 4), D = Math.hypot(a.x - tx, a.z - tz);
     const tJ = 0.25;   // 球到舉球員手上前多久起跳（起跳到最高點約 0.48 秒、快攻球飛約 0.27 秒：舉出去時剛好快到最高點）
-    if (!a.run && pr.t - tJ > D / 4.5 + 0.05) { a.tx = tx + sd * 2.0; a.tz = tz; a.appr = false; }
-    else { a.run = true; a.tx = tx; a.tz = tz; a.appr = true; }
+    // 真人舉球（2026-12-01 實測：起跳時離該站的地方 1.1～1.2 m、左右差 0.4～1.6 m，還沒跑到就跳了，真人沒辦法瞄）：早一點起跑，跑到定點就停住等起跳
+    const hum = !G.VM.ai.has(P.setter);
+    if (!a.run && pr.t - tJ > D / (hum ? 3.6 : 4.5) + (hum ? 0.2 : 0.05)) { a.tx = tx + sd * (hum ? 1.4 : 2.0); a.tz = tz; a.appr = false; }
+    else { a.run = true; a.tx = tx; a.tz = tz; a.appr = true; if (hum && D < 0.3) { a.vx *= 0.6; a.vz *= 0.6; a.tx = a.x; a.tz = a.z; } }
     if (a.run && pr.t < tJ) { a.vy = aiJump(a, 4.2, 'jump'); a.pose = 5; a.run = false; a.appr = false; a.vx *= 0.25; a.vz *= 0.25; P.qkJ = true; }
     return true;
   }
@@ -616,6 +621,7 @@ export function createAi(G) {
     const goal = { x: a.tx, z: a.tz }, P = G.VM.poss[a.team];
     if (G.VM.phase !== 'rally' || !P || G.VM.touch.team !== a.team || a.y > .05) return goal;
     if ((P.stage === 1 && P.setter === a.id) || (P.stage === 2 && P.attacker === a.id) || P.stage < 1 || P.stage > 2) return goal;
+    if (P.stage === 1 && P.qk === a.id && !G.VM.ai.has(P.setter)) return goal;   // 要打快攻的人本來就要站在舉球員旁邊 0.9 m，不是掩護者：讓路（0.85 m）會把他繞到後面，真人舉不到（2026-12-01）
     const lanes = [];
     if (P.stage === 1 && P.setter) {
       const q = G.vmPos(P.setter), b = G.VM.ball && G.vmBallL(G.VM.ball), p = b && (G.vmPredL(b, 2.2) || G.vmPredL(b, 1));

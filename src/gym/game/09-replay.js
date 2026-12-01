@@ -752,7 +752,7 @@ addEventListener('keydown', (e) => {
   if (k === 'crouch') { e.preventDefault(); if (!walk.paused) { walk.crouch = true; walk.crouchCtrl = e.key === 'Control'; } return; }   // 蹲下（按住）：接重扣比較穩
   if ((k === 'ready' || k === 'start') && !e.repeat && !walk.paused) { e.preventDefault(); if (k === 'ready') roomReady(); else roomStart(); return; }
   if (typeof ROOM_UI !== 'undefined' && ROOM_UI?.picking) return;
-  if (VM.on && roomSpectator() && ['v','oh','q','e','1','2','3','4','5','6','b','f'].includes(k)) { e.preventDefault(); return; }
+  if (VM.on && roomSpectator() && ['v','oh','sf','q','e','1','2','3','4','5','6','b','f'].includes(k)) { e.preventDefault(); return; }
   if (k === 'escape' && RP.on) { e.preventDefault(); closeReplay(); return; }
   if (k === 'escape' && !$('rk-menu').hidden && !window.__rkOn && VM.phase !== 'over') { e.preventDefault(); $('rk-menu').hidden = true; return; }
   if (k === 'escape') { e.preventDefault(); setMenuClose(false); vbManualSetCancel(); if (!$('pcwin').hidden) { if (pc.app) pcClose(); else closePC(); return; } if (walk.paused) { closeModals(); return; } if (document.pointerLockElement) { document.exitPointerLock(); return; } if (performance.now() - pointerLockOffT < 400) return; if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; } return; }   // Esc 不再打開設定（用右上角 ⚙ 設定）   // Esc：先放開滑鼠，再按一次離開全螢幕
@@ -760,6 +760,7 @@ addEventListener('keydown', (e) => {
   if (window.__rkOn && rkKey(k)) { e.preventDefault(); return; }
   if (k === 'interact' && !e.repeat) { e.preventDefault(); if (!VM.on || walk.sit || (walk.focus && walk.focus.kind !== 'ball')) doInteract(); return; }
   if (k === 'q' && !e.repeat) { e.preventDefault(); setWheelOpen(); return; }
+  if ((k === 'sf' || k === 'oh') && vbManualSetOn()) { e.preventDefault(); if (!e.repeat && !e.metaKey) vbManualSetPrepare(k === 'oh'); return; }   // Q＝上手（正舉／上手接球）、E＝背舉：按住抬手集氣、放開推出去
   if (k === 'oh' && !e.repeat && !e.metaKey) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbOverheadReceive(); return; }
   if (k === 'v' && !e.repeat && !e.metaKey) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbReceive(); return; }   // 接球：V（按住 Shift＝撲救）
   if (['1', '2', '3', '4', '5', '6'].includes(k) && !e.repeat) { e.preventDefault(); const n = k === '6' ? 7 : Number(k); if (SETM.m && SETM.m.n === n) { setMenuClose(true); return; } if (n <= 3 && !walk.hold && !skill.mode && !coarse() && locked()) setMenuOpen(n); else vbSet(n); return; }   // 滑鼠沒鎖成準心時拖不動轉盤：直接照預設舉，不會卡住等 2.5 秒   // 1～3：按住出現左右選項
@@ -772,7 +773,7 @@ addEventListener('keydown', (e) => {
   if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) { e.preventDefault(); walk.keys.add(k); }
 }, true);
 addEventListener('blur', () => { walk.crouch = false; vbManualSetCancel(); });
-addEventListener('keyup', (e) => { const k = VBSettings.key(e); if (walk.setAim && !walk.setAim.shot && k === (walk.setAim.back ? 'e' : 'q')) vbManualSetCancel(); if (k === 'crouch' || e.key === 'Control') walk.crouch = false; if (k === 't') emoMenuClose(true); if (SETM.m && k === (SETM.m.all ? 'q' : String(SETM.m.n))) setMenuClose(true); /* 放開數字鍵就舉：點一下＝預設、按住拖滑鼠再放開＝選的那個 */ if (k === 'v' && typeof vbReceiveEnd === 'function') vbReceiveEnd(); if (k === ' ' && typeof vbJumpRelease === 'function') vbJumpRelease(); walk.keys.delete(k); });
+addEventListener('keyup', (e) => { const k = VBSettings.key(e); if (walk.setAim && !walk.setAim.shot && k === (walk.setAim.back ? 'oh' : 'sf')) vbManualSetRelease();   /* 放開 Q／E＝推球 */ if (k === 'crouch' || e.key === 'Control') walk.crouch = false; if (k === 't') emoMenuClose(true); if (SETM.m && k === (SETM.m.all ? 'q' : String(SETM.m.n))) setMenuClose(true); /* 放開數字鍵就舉：點一下＝預設、按住拖滑鼠再放開＝選的那個 */ if (k === 'v' && typeof vbReceiveEnd === 'function') vbReceiveEnd(); if (k === ' ' && typeof vbJumpRelease === 'function') vbJumpRelease(); walk.keys.delete(k); });
 addEventListener('blur', () => walk.keys.clear());
 addEventListener('blur', () => vbReceiveEnd());   // 視窗失焦：當作放開 V
 // 按鍵、滑鼠鍵卡住的保險（2026-11-18 使用者：Ctrl＋右鍵卡住後角色自己一直往右走）
@@ -848,11 +849,6 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   if (RP.hl && e.button === 0) { e.preventDefault(); hlSkip(false); return; }   // 得分精華：點一下跳過
   if (EMO.menu) { e.preventDefault(); emoMenuClose(true); return; }   // 互動選單：點一下確定
   if (SETM.m) { e.preventDefault(); setMenuClose(true); return; }   // 舉球轉盤：點一下＝選亮著的（沒亮＝預設）
-  if (walk.on && walk.setAim && walk.noLock && !locked() && e.button === 0 && !walk.paused) {
-    e.preventDefault(); vbManualSetDown();
-    walk.look = { id:e.pointerId, x:e.clientX, y:e.clientY, sx:e.clientX, sy:e.clientY, t:performance.now(), moved:false, setGesture:true };
-    renderer.domElement.setPointerCapture(e.pointerId); return;
-  }
   if (walk.on && !window.__rkOn && (e.button === 0 || e.button === 2) && locked() && vbClickOK() && !walk.paused && !walk.sit) { e.preventDefault(); vbPrimaryDown(e.button === 2); return; }
   if (!walk.on || e.button !== 0 || window.__rkOn) return;
   if (locked()) { walk.look = { id: e.pointerId, locked: true, t: performance.now() }; return; }
@@ -869,7 +865,6 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 function endLook(e) {
   const l = walk.look; if (!walk.on || !l || l.id !== e.pointerId) return;
   walk.look = null;
-  if (l.setGesture) return;
   if (walk.spike || walk.paused) return;
   let ray = raycaster, maxD = 4;
   if (l.locked) { ray = centerRay; centerRay.setFromCamera(new THREE.Vector2(0, 0), camera); maxD = 3.4; }
@@ -892,7 +887,7 @@ function endLook(e) {
 }
 renderer.domElement.addEventListener('pointerup', endLook);
 function vbPointerRelease() { const g = walk.chargeArmGround && walk.chargeArm && !walk.air; walk.chargeArm = null; walk.chargeArmGround = false; if (walk.charge) vbChargeRelease(); else if (g) vbAttack(false); }   // 地上按、地上放＝站著打
-addEventListener('pointerup', (e) => { if (e.button === 0 && vbManualSetRelease()) return; if (e.button === 0 || e.button === 2) vbPointerRelease(); });
+addEventListener('pointerup', (e) => { if (e.button === 0 || e.button === 2) vbPointerRelease(); });
 // 左右鍵一起按時瀏覽器只送一次放開（另一鍵的放開收不到）：滑鼠一動就照「現在真的按著哪些鍵」對一次；Ctrl 也一樣
 addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (walk.chargeArm || walk.charge) && !(e.buttons & 3)) vbPointerRelease(); if (walk.crouch && walk.crouchCtrl && !e.ctrlKey) walk.crouch = false; });
 for (const el of document.querySelectorAll('#emo-menu [data-emo]')) {   // 沒鎖定滑鼠時：直接指、點選單

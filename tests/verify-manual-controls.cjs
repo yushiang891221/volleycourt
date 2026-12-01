@@ -11,7 +11,7 @@ function preferences(raw) {
 }
 {
   const p=preferences().api;
-  for(const [a,code] of Object.entries({w:'KeyW',s:'KeyS',a:'KeyA',d:'KeyD',shift:'Shift',crouch:'Control',v:'KeyV',b:'KeyB',q:'KeyC',1:'',2:'',3:'',oh:'KeyE',6:'Digit1',4:'Digit2',5:'Digit3',interact:'KeyF',ready:'KeyH'}))assert.equal(p.values.keys[a],code);
+  for(const [a,code] of Object.entries({w:'KeyW',s:'KeyS',a:'KeyA',d:'KeyD',shift:'Shift',crouch:'Control',v:'KeyV',b:'KeyB',q:'KeyC',1:'',2:'',3:'',oh:'KeyE',sf:'KeyQ',6:'Digit1',4:'Digit2',5:'Digit3',interact:'KeyF',ready:'KeyH'}))assert.equal(p.values.keys[a],code);
   assert.equal(new Set(Object.values(p.values.keys).filter(Boolean)).size,p.bindings.filter(b=>b[2]).length,'every default has a unique key');
   const old={...p.values,controlVersion:1,volume:37,keys:{...p.values.keys,w:'KeyI',b:'KeyB',e:'KeyE',q:'KeyQ',f:'KeyF',ready:'KeyR'}};delete old.keys.interact;
   const migrated=preferences(old).api;assert.equal(migrated.values.keys.b,'KeyB');assert.equal(migrated.values.keys.ready,'KeyH');assert.equal(migrated.values.keys.w,'KeyI');assert.equal(migrated.values.volume,37);
@@ -29,7 +29,9 @@ function fixture() {
   c.doInteract=()=>events.push('interact');c.vbReceive=()=>events.push('receive');c.vbJump=kind=>events.push(kind);
   c.tutEv=(type,data)=>events.push({type,data});c.NET.on=false;
   c.walk.x=0;c.walk.z=0;c.walk.yaw=0;c.walk.pitch=.5;c.camera.position.set(0,1.62,0);
-  for(const name of ['vbManualSetCancel','vbManualSetPrepare','vbManualSetDown','vbManualSetShot','vbManualSetRelease','vbManualSetHud','vbDoManualSet','vbMarkSet','vbPrimaryDown','vbHeldAttack','vbAttack'])vm.runInContext(source(name),c);
+  c.coarse=()=>false;c.LOBBY_MODE=false;c.TOUCH={setId:null};c.vbTruePos=b=>b.m.position;c.vbOwnSide=()=>true;c.vmTeamOf=()=>0;c.vmW=(x,z)=>[x,z];c.vm6Front=()=>true;c.NET.peers=new Map();c.VM.team=[['me'],[]];c.VM.ai=new Map();c.thirdTouch=false;c.secondTouch=true;c.vmThird=()=>c.thirdTouch;c.vmSecond=()=>c.secondTouch;c.gameRandom=()=>.99;c.VB_REACH={atk:.5,recv:.95,set:.45};c.VB.setPath=null;c.toastLog=[];c.toast=t=>c.toastLog.push(t);
+  for(const name of ['vbManualSetOn','vbManualSetPhase','vbManualSetJumpers','vbManualSetRoute','vbManualSetOver','vbFacingOverVel','vbManualSetCancel','vbManualSetPrepare','vbManualSetShot','vbManualSetHand','vbManualSetNeed','vbManualSetSpots','vbManualSetAssist','vbManualSetName','vbManualSetVel','vbManualSetIsRecv','vbManualSetBall','vbManualSetLanding','vbManualSetMove','vbBackLook','vbManualSetRelease','vbManualSetMiss','vbManualSetStep','vbManualSetQuality','vbManualSetHud','vbDoManualSet','vbOverheadTiming','vbOverheadClosest','vbMarkSet','vbPrimaryDown','vbHeldAttack','vbAttack'])vm.runInContext(source(name),c);
+  c.vbManualSetPath=()=>{};
   const listeners={};c.addEventListener=(name,fn)=>(listeners[name]??=[]).push(fn);
   const begin=gym.indexOf("addEventListener('keydown', (e) => {\n  if (!walk.on"),end=gym.indexOf("addEventListener('blur', () => walk.keys.clear());",begin);
   vm.runInContext(gym.slice(begin,end),c);
@@ -49,26 +51,161 @@ function fixture() {
   key('keydown','z','KeyZ');assert(c.SETM.m.all);key('keyup','z','KeyZ');assert.equal(c.SETM.m,null);
   console.log('PASS wheel Q press/release, E reserved, V/R/F/H and remapped Q');
 }
-for(const back of [false,true])for(const hold of [0,.45,.9]) {
-  const f=fixture(),{c}=f;c.vbManualSetPrepare(back);assert(!c.$('set-charge').hidden);
-  c.vbManualSetDown();f.setTime(1000+hold*1000);assert(c.vbManualSetRelease());
-  const shot=c.walk.setQ.manual;assert(Math.abs(shot.speed-(11-5.5*hold/.9))<1e-9);
-  assert.equal(c.balls.length,0,'charging cannot spawn a ball');
-  const b={m:c.newBallMesh(),v:new Vector(0,-1,0),rest:0};b.m.position.set(0,1.92,-.3);c.balls.push(b);
-  c.vbSetStep();assert.equal(c.walk.setAim,null);assert.equal(c.walk.setQ,null);
-  assert.equal(c.$('set-charge').hidden,true);
-  assert.equal(Math.sign(b.v.z),back?1:-1,'Q front / E back');
-  assert(Math.abs(b.v.length()-shot.speed)<1e-8);assert(Math.abs(Math.atan2(b.v.y,Math.hypot(b.v.x,b.v.z))-.5)<1e-8);
-  assert.equal(f.events.filter(e=>e.type==='set').length,1);
-  c.vbSetStep();assert.equal(f.events.filter(e=>e.type==='set').length,1,'one release produces one contact');
+const COURT={id:'c',x:0,z:0,rot:0};
+const deg=Math.PI/180;
+function ballAt(c,dx=0,dy=0,dz=0,vy=-4) {   // 放在手中心旁邊的球
+  const H=c.vbManualSetHand(),b={m:c.newBallMesh(),v:new Vector(0,vy,0),rest:0,lk:'bump'};
+  b.m.position.set(H.x+dx,H.y+dy,H.z+dz);c.balls.push(b);return b;
 }
-console.log('PASS actual contact: front/back, short/medium/long hold, pitch angle and single touch');
 {
-  const f=fixture(),{c}=f;c.vbManualSetPrepare(false);c.vbManualSetDown();f.setTime(1600);c.vbManualSetCancel();assert.equal(c.vbManualSetRelease(),false);assert(!c.walk.setQ);
-  c.vbManualSetPrepare(false);c.vbManualSetDown();c.vbManualSetRelease();f.setTime(2200);c.vbSetStep();assert.equal(c.walk.setAim,null);assert(!c.walk.setQ);
-  c.vbManualSetPrepare(false);c.vbManualSetDown();c.walk.paused=true;c.vbManualSetRelease();assert.equal(c.walk.setAim,null);
+  // 按鍵：Q＝正舉／上手接球、E＝背舉，放開就收手；比賽、教學都一樣；不是來回球、觀戰時不動作
+  const {c,key}=fixture();
+  key('keydown','q','KeyQ');assert.equal(c.walk.setAim.back,false);key('keyup','q','KeyQ');assert.equal(c.walk.setAim,null);
+  key('keydown','e','KeyE');assert.equal(c.walk.setAim.back,true);key('keyup','e','KeyE');assert.equal(c.walk.setAim,null);
+  c.VM.on=true;c.VM.phase='rally';
+  key('keydown','q','KeyQ');assert.equal(c.walk.setAim.back,false);key('keyup','q','KeyQ');assert.equal(c.walk.setAim,null);
+  key('keydown','e','KeyE');assert.equal(c.walk.setAim.back,true);key('keyup','e','KeyE');
+  c.VM.phase='serve';key('keydown','q','KeyQ');assert.equal(c.walk.setAim,null);
+  c.VM.phase='rally';c.roomSpectator=()=>true;assert.equal(c.vbManualSetOn(),false);c.roomSpectator=()=>false;
+  c.VM.on=false;vm.runInContext("TUT_COACH.id='set'",c);assert.equal(c.vbManualSetOn(),true);
+  console.log('PASS Q overhead / E back set in practice, matches and tutorial; rally only, no spectators');
+}
+{
+  // 力道越久越大（前 0.1 秒只抬手、0.6 秒到頂就停）、抬頭 0～40 度＝35～75 度
+  const {c}=fixture(),sp=t=>c.vbManualSetShot(false,t,0,0).speed,an=p=>c.vbManualSetShot(false,0,0,p*deg).angle/deg;
+  assert(Math.abs(sp(0)-4.5)<1e-9);assert.equal(sp(.1),sp(0),'hands rise first');assert(Math.abs(sp(.35)-7.5)<1e-9);assert(Math.abs(sp(.6)-10.5)<1e-9);assert.equal(sp(3),sp(.6));
+  for(const [p,a] of [[-20,35],[0,35],[20,55],[40,75],[60,75]])assert(Math.abs(an(p)-a)<1e-9);
+  assert(Math.abs(c.vbManualSetShot(true,0,1,0).yaw-1-Math.PI)<1e-9);
+  // 離 5 公尺、高 0.95 公尺：跟給使用者看的表一樣
+  for(const [a,v] of [[40,8],[55,7.8],[70,9.1]])assert(Math.abs(c.vbManualSetNeed(5,.95,a*deg).speed-v)<.07);
+  console.log('PASS longer hold = faster, power cap, pitch mapping and 5 m reference speeds');
+}
+{
+  // 輔助：方向最多 8 度、力道最多 15%，角度不動；差太多就不幫；快攻是往上升的球
+  const {c}=fixture();c.vbCourt=()=>({c:COURT,lx:1.5,lz:0});
+  const p=new Vector(1.5,1.95,0),yawTo=(x,z)=>Math.atan2(-(x-p.x),-(z-p.z)),y4=yawTo(1,3.3);
+  const need=c.vbManualSetNeed(Math.hypot(.5,3.3),1,60*deg).speed,go=(dy,k)=>c.vbManualSetAssist(p,{yaw:y4+dy*deg,angle:60*deg,speed:need*k});
+  let f=go(5,1.08);assert(f.hit);assert.equal(f.spot.name,'4 號位');assert(Math.abs(f.yaw-y4)<1e-9);assert(Math.abs(f.speed-need)<1e-9);
+  f=go(12,1);assert(!f.hit);assert(Math.abs(f.yaw-(y4+4*deg))<1e-9,'only 8 degrees');
+  f=go(0,.8);assert(!f.hit);assert(Math.abs(f.speed-need*.8*1.15)<1e-9,'only 15 percent');
+  f=c.vbManualSetAssist(p,{yaw:y4+Math.PI/2,angle:60*deg,speed:need});assert.equal(f.hit,false);
+  // 修正後的球真的會經過 4 號位、高度 2.95
+  f=go(5,1.08);const v=c.vbManualSetVel(f.yaw,60*deg,f.speed),pr=c.vbPredict(p,v,2.95);assert(Math.hypot(pr.x-1,pr.z-3.3)<1e-6);
+  const q0=new Vector(1,1.95,-1.4),yq=Math.atan2(.3,-1.4),nq=c.vbManualSetNeed(Math.hypot(.3,1.4),1.1,48*deg);
+  assert(nq.rising && nq.T<.5);f=c.vbManualSetAssist(q0,{yaw:yq,angle:48*deg,speed:nq.speed});assert.equal(f.spot.name,'快攻');assert(f.hit);
+  const r=c.vbManualSetAssist(new Vector(6,1.95,0),{yaw:Math.atan2(4.2,1.2),angle:60*deg,speed:c.vbManualSetNeed(Math.hypot(4.2,1.2),.35,60*deg).speed},true);assert.equal(r.spot.name,'舉球區');assert(r.hit);
+  console.log('PASS bounded assist, untouched angle, rising quick, setter target for overhead receive');
+}
+for(const back of [false,true]) {
+  const f=fixture(),{c}=f;c.vbCourt=()=>null;c.vbManualSetPrepare(back);assert(!c.$('set-charge').hidden);
+  f.setTime(1350);const b=ballAt(c);c.vbPrimaryDown();assert(c.walk.setAim,'left click does nothing while hands are up');
+  assert(c.vbManualSetRelease());c.vbSetStep();assert.equal(c.walk.setAim,null);assert.equal(c.walk.setQ,null);assert.equal(c.$('set-charge').hidden,true);
+  assert.equal(Math.sign(b.v.z),back?1:-1,'Q front / E back');assert(Math.abs(b.v.length()-7.5)<1e-6);assert.equal(b.setFault,null);
+  assert.equal(f.events.filter(e=>e.type==='set').length,1);c.vbSetStep();assert.equal(f.events.filter(e=>e.type==='set').length,1,'one release produces one contact');
+  assert(c.toastLog.at(-1).includes('時機剛好'));assert(c.toastLog.at(-1).includes('站位很準'));
+}
+console.log('PASS actual contact: front/back, power, single touch and feedback');
+{
+  // 提早 0.2 秒放開：等球到手才碰；提早太多＝空推；太遠、太晚＝碰不到
+  const run=(setup,after)=>{const f=fixture(),{c}=f;c.vbCourt=()=>null;c.vbManualSetPrepare(false);f.setTime(1600);const b=setup(c);c.vbManualSetRelease();return after(f,c,b);};
+  run(c=>ballAt(c,0,4*.14+4.9*.14*.14,0,-4),(f,c,b)=>{
+    assert(c.walk.setQ);assert(Math.abs(c.walk.setQ.manual.err+.2)<.01);c.vbSetStep();assert.equal(f.events.length,0,'waits for the ball');
+    for(let i=0;i<20 && c.walk.setQ;i++){const h=c.VB.ts/60;b.m.position.y+=b.v.y*h-4.9*h*h;b.v.y-=9.8*h;f.setTime(1600+i*16);c.vbSetStep();}
+    assert.equal(f.events.filter(e=>e.type==='set').length,1);assert(c.toastLog.at(-1).includes('早了 0.2'));});
+  run(c=>ballAt(c,0,3,0,-2),(f,c)=>{assert.equal(c.walk.setAim,null);assert(!c.walk.setQ);assert(c.toastLog.at(-1).includes('太早'));});
+  run(c=>ballAt(c,.8,0,0),(f,c)=>{assert(!c.walk.setQ);assert(c.toastLog.at(-1).includes('碰不到'));});
+  run(c=>ballAt(c,0,-.8,0),(f,c)=>{assert(!c.walk.setQ);assert(c.toastLog.at(-1).includes('太晚'));});
+  run(()=>null,(f,c)=>{assert(!c.walk.setQ);assert.equal(c.walk.setAim,null);assert.equal(c.toastLog.length,0,'no ball: just lower the hands');});
+  run(c=>ballAt(c,0,6,0,2),(f,c)=>{assert(!c.walk.setQ);assert.equal(c.walk.setAim,null);assert.equal(c.toastLog.length,0,'ball still far: just lower the hands');});
+  {   // 真的按鍵：按住 Q 0.35 秒、球到手上時放開 Q 就推出去（不用左鍵）
+    const f=fixture(),{c,key}=f;c.vbCourt=()=>null;key('keydown','q','KeyQ');f.setTime(1350);const b=ballAt(c);key('keyup','q','KeyQ');c.vbSetStep();
+    assert.equal(f.events.filter(e=>e.type==='set').length,1);assert(Math.abs(b.v.length()-7.5)<1e-6);
+  }
+  {   // 手上有球：第一下只拋球，不會開始集氣
+    const f=fixture(),{c}=f;let toss=null;c.releaseBall=v=>{toss=v;c.walk.hold=null;};c.walk.hold={getWorldPosition:p=>p.set(0,1.4,-.5)};
+    c.vbManualSetPrepare(true);assert(toss.y>3);assert(!c.walk.setAim);c.vbManualSetPrepare(true);assert.equal(c.walk.setAim.back,true);
+  }
+  // 球在右邊 → 球往右偏（面向 -z，右邊＝+x）
+  run(c=>ballAt(c,.35,0,0),(f,c,b)=>{assert(b.v.x>.5);assert(c.toastLog.at(-1).includes('球偏右 35'));});
+  // 重球：同樣時機也比較差，而且算上手接球
+  run(c=>{const b=ballAt(c,0,0,0,-1);b.lk='spike';b.v.z=17;return b;},(f)=>{assert.equal(f.events.filter(e=>e.type==='recv').length,1);assert.equal(f.events.filter(e=>e.type==='set').length,0);});
+  const {c}=fixture(),Q=c.vbManualSetQuality;assert.equal(Q(.1,-.1,5,false,false),1);assert(Q(.3,0,5,true,false)<Q(.3,0,5,false,false));assert(Q(0,-.25,5,false,false)<.6);assert.equal(Q(0,-.12,5,false,false),1);assert.equal(Q(0,.06,5,false,false),1);assert(Q(0,.1,5,false,false)<.62,'late contact can be held');assert(Q(0,0,18,false,true)<.75);
+  console.log('PASS timing windows, reach, off-centre drift, hot ball and quality');
+}
+{
+  // 落點輔助：照剩下時間輕輕帶過去、有速度上限、往反方向走不拉、太遠不幫、自己舉出去的球不跟、比賽中不動作
+  const {c}=fixture();c.vbCourt=()=>({c:COURT,lx:2,lz:0});c.walk.x=2;c.walk.z=0;c.camera.position.set(2,1.62,0);
+  const H=c.vbManualSetHand(),put=(dx,dz,lk='bump')=>{c.balls.length=0;const b={m:c.newBallMesh(),v:new Vector(0,0,0),rest:0,lk};b.m.position.set(H.x+dx,H.y+3,H.z+dz);c.balls.push(b);return b;};
+  const len=m=>m?Math.hypot(...m):0;
+  put(1,0);let m=c.vbManualSetMove(0,0);assert(m[0]>0 && Math.abs(m[1])<1e-9);assert(len(m)<=1.3+1e-9);
+  put(2.2,0);const idle=len(c.vbManualSetMove(0,0));c.vbManualSetPrepare(false);const held=len(c.vbManualSetMove(0,0));assert(held>idle && held<=2+1e-9,'stronger while holding Q/E, still capped');c.vbManualSetCancel();
+  assert.equal(c.vbManualSetMove(-3,0),null,'never fights the player');assert(len(c.vbManualSetMove(0,3))<=.65+1e-9);
+  put(3.2,0);assert.equal(c.vbManualSetMove(0,0),null,'must run there first');assert(c.vbManualSetLanding(),'still shows where to go');
+  put(.02,0);assert.equal(c.vbManualSetMove(0,0),null);
+  put(1,0).mine=true;assert.equal(c.vbManualSetLanding(),null);put(1,0,'spike');assert.equal(c.vbManualSetLanding(),null);
+  put(-3,0);assert.equal(c.vbManualSetLanding(),null,'other side of the net');
+  put(1,0);c.VB.assist=false;assert.equal(c.vbManualSetMove(0,0),null);c.VB.assist=true;
+  // 比賽：輪到我舉、或按住 Q／E 才幫；別顆球不算
+  c.VM.on=true;c.VM.phase='rally';const mb=put(1,0,'spike');c.VM.ball=mb;c.secondTouch=true;c.vbIsSetter=()=>true;assert(c.vbManualSetLanding());
+  c.vbIsSetter=()=>false;assert.equal(c.vbManualSetLanding(),null);c.walk.setAim={back:false,chargingAt:0};assert(c.vbManualSetLanding());c.walk.setAim=null;
+  c.vbIsSetter=()=>true;c.VM.ball={};assert.equal(c.vbManualSetLanding(),null);c.VM.phase='over';c.VM.ball=mb;assert.equal(c.vbManualSetLanding(),null);
+  console.log('PASS landing assist: gentle, capped, yields to the player, only for my touch in matches');
+}
+{
+  // 比賽三種碰球：第一球瞄舉球區、第二球舉球（犯規要在送出去之前記好）、第三球送過網
+  const make=(second,third)=>{const f=fixture(),{c}=f;Object.assign(c.VM,{on:true,phase:'rally',ai:new Map(),team:[['me'],[]]});c.secondTouch=second;c.thirdTouch=third;
+    c.vbCourt=()=>({c:COURT,lx:1.5,lz:0});c.MREC={local:{sets:{}}};
+    c.walk.x=1.5;c.walk.z=0;c.walk.yaw=0;c.camera.position.set(1.5,1.62,0);const b=ballAt(c);f.sent=null;
+    const launch=c.vbLaunch;c.vbLaunch=(x,...r)=>{f.sent={fault:x.setFault,kind:r[2],to:x.setTo};return launch(x,...r);};return {f,c,b};};
+  const shot=(c,t,err)=>({...c.vbManualSetShot(false,t),err});
+  let {f,c,b}=make(false,false);assert.equal(c.vbManualSetPhase(b),'recv');assert.equal([...c.vbManualSetSpots(true)].map(s=>s.name).join(),'舉球區');
+  ({f,c,b}=make(true,false));assert.equal(c.vbManualSetPhase(b),'set');c.gameRandom=()=>0;
+  c.vbDoManualSet(b,shot(c,.4,.12));assert.equal(f.sent.fault,'held','the referee receives the fault with the launch');assert.equal(f.sent.kind,'set');assert.equal(b.setFault,'held');assert.equal(c.MREC.local.sets[1].f,1);
+  assert.equal(f.sent.to,null,'not a quick: no target sent');
+  ({f,c,b}=make(true,false));c.vbManualSetAssist=()=>({yaw:0,speed:6,hit:true,spot:{name:'快攻',kind:'quick',id:'ai9',x:0,y:3,z:0},bands:[]});c.vbDoManualSet(b,shot(c,.4,0));assert.equal(f.sent.to,'ai9','the referee is told who the quick is for');
+  ({f,c,b}=make(false,false));c.gameRandom=()=>0;c.vbDoManualSet(b,shot(c,.4,.12));assert.equal(f.sent.fault,null,'first ball may be doubled');assert.equal(Object.keys(c.MREC.local.sets).length,0);
+  ({f,c,b}=make(false,true));assert.equal(c.vbManualSetPhase(b),'over');const yaw=c.walk.yaw=Math.PI/2;   // 面向 -x＝對面
+  c.vbDoManualSet(b,shot(c,0,0));assert.equal(c.walk.yaw,yaw,'aim direction is restored');
+  const p=b.m.position,atNet=p.x/-b.v.x;assert(atNet>0);assert(p.y+b.v.y*atNet-4.9*atNet*atNet>2.43+.105,'third ball clears the net');
+  console.log('PASS match first / second / third contact, fault recorded before launch');
+}
+{
+  // 快攻瞄已經起跳的隊友：電腦、連線真人都算；攔網、站著、後排的不算；加入者用同步來的位置
+  const {c}=fixture(),ct={c:COURT,lx:1.5,lz:0};c.vbCourt=()=>ct;
+  const ai={x:1.2,z:.9,y:.5,vy:1,pose:5},peer={x:1.1,z:-2,y:0,pose:0};
+  Object.assign(c.VM,{on:true,phase:'rally',host:true,six:true,team:[['me','ai1','p1'],[]],ai:new Map([['ai1',ai]])});c.NET.peers=new Map([['p1',peer]]);
+  let J=c.vbManualSetJumpers(ct);assert.equal(J.length,1);assert.equal(J[0].id,'ai1');assert(Math.abs(J[0].x-1.1)<1e-9);
+  const quick=()=>[...c.vbManualSetSpots(false)].filter(s=>s.kind==='quick');assert.equal(quick().length,1);assert.equal(quick()[0].id,'ai1');
+  {   // 起跳的隊友：方向 15 度、力道 25% 內都幫；其他點還是 8 度、15%；角度太低舉不到＝提示抬高
+    const p=new Vector(1.5,1.95,-.1),s=quick()[0],d=Math.hypot(s.x-p.x,s.z-p.z),yaw=Math.atan2(-(s.x-p.x),-(s.z-p.z)),need=c.vbManualSetNeed(d,s.y-p.y,60*deg);assert(need.rising);
+    let f=c.vbManualSetAssist(p,{yaw:yaw+14*deg,angle:60*deg,speed:need.speed/1.22});assert(f.hit);assert.equal(f.spot.id,'ai1');assert(Math.abs(f.speed-need.speed)<1e-9);
+    f=c.vbManualSetAssist(p,{yaw:yaw+18*deg,angle:60*deg,speed:need.speed});assert(!(f.hit&&f.spot.id));
+    f=c.vbManualSetAssist(p,{yaw,angle:38*deg,speed:6});assert.equal(f.low,true);
+  }
+  peer.y=.6;assert.equal(c.vbManualSetJumpers(ct).length,2);peer.pose=9;assert.equal(c.vbManualSetJumpers(ct).length,1);
+  ai.blk={};assert.equal(c.vbManualSetJumpers(ct).length,0);ai.blk=null;
+  c.VM.host=false;Object.assign(ai,{x:9,z:9,wx:1,wz:1.5});assert(Math.abs(c.vbManualSetJumpers(ct)[0].z-1.5)<1e-9,'joined players use synced positions');
+  c.vm6Front=()=>false;assert.equal(c.vbManualSetJumpers(ct).length,0);assert.equal(quick()[0].id,undefined);
+  // 還沒有人跳：快攻點在球旁邊 0.9 m（往 4 號位那邊），跟著舉球的人走，換邊也一樣
+  for(const sg of [1,-1])for(const z of [-1.2,.5]){const at={c:COURT,lx:sg*1.5,lz:z};c.vbCourt=()=>at;c.walk.x=sg*1.5;c.walk.z=z;c.walk.yaw=0;c.camera.position.set(sg*1.5,1.62,z);const H=c.vbManualSetHand(),s=quick()[0];assert(Math.abs((s.z-H.z)*sg-.9)<1e-9);assert(Math.abs(s.x)>=.7&&Math.abs(s.x)<=1.4&&Math.sign(s.x)===sg);}
+  const route=(name,kind,a)=>[...c.vbManualSetRoute({name,kind},a*deg)].join();
+  assert.equal(route('4 號位','set',70),'1,high');assert.equal(route('4 號位','set',40),'1,flat');assert.equal(route('3 號位','set',60),'2,high3');
+  assert.equal(route('2 號位','set',70),'3,high');assert.equal(route('後排 5 號位','set',60),'7,line3');assert.equal(route('快攻','quick',60),'2,wheelQuick');
+  assert.equal([...c.vbManualSetRoute(null,1)].join(),'0,');
+  console.log('PASS quick set follows the jumping teammate; same route codes as the wheel');
+}
+{
+  // 背舉仰頭：只疊在畫面上，不改瞄準；0.9 秒內回正；按別的動作更快收回
+  const {c}=fixture();c.walk.setAim=null;c.walk.pitch=.5;c.walk.backLook={t:0};let top=0,n=0,r;
+  while((r=c.vbBackLook(1/60))&&n++<100)top=Math.max(top,r.pitch);assert(Math.abs(top-.8)<1e-9);assert.equal(c.walk.pitch,.5);assert(n>48&&n<=54);assert.equal(c.walk.backLook,null);
+  c.walk.backLook={t:0};c.walk.recv={};n=0;while(c.vbBackLook(1/60))n++;assert(n<=14);
+  console.log('PASS back-set look-up never changes aim and returns');
+}
+{
+  const f=fixture(),{c}=f;c.vbManualSetPrepare(false);f.setTime(1600);c.vbManualSetCancel();assert.equal(c.vbManualSetRelease(),false);assert(!c.walk.setQ);
+  c.vbManualSetPrepare(false);c.walk.paused=true;c.vbManualSetRelease();assert.equal(c.walk.setAim,null);
   c.walk.paused=false;c.VM.on=true;c.VM.phase='serve';c.vbManualSetPrepare(false);assert.equal(c.walk.setAim,null);
-  console.log('PASS cancel, missing-ball timeout, pause and non-rally guards');
+  console.log('PASS cancel, pause and non-rally guards');
 }
 {
   const {c,events}=fixture();let grabs=0,serves=0,attacks=0;c.grabBall=()=>{grabs++;};c.startServe=()=>serves++;c.vbHeldAttack=()=>attacks++;c.vbChargeStart=()=>false;c.vbAtServeLine=()=>false;
@@ -76,7 +213,7 @@ console.log('PASS actual contact: front/back, short/medium/long hold, pitch angl
   c.walk.hold={};c.vbPrimaryDown();assert.equal(attacks,1);assert.equal(serves,0,'inside court is not serving');
   c.vbAtServeLine=()=>true;c.vbPrimaryDown();assert.equal(serves,1);
   c.walk.hold=null;c.VM.on=true;c.VM.phase='rally';c.vbPrimaryDown();assert.equal(grabs,0,'match cannot spawn another ball');
-  c.vbManualSetPrepare(false);c.vbPrimaryDown();assert(c.walk.setAim.chargingAt!=null);assert.equal(grabs,0);assert.equal(attacks,1);
+  c.vbManualSetPrepare(false);c.vbPrimaryDown();assert(c.walk.setAim);assert.equal(grabs,0);assert.equal(attacks,1);
   console.log('PASS primary click: practice pickup, held attack, baseline serve, no match ball duplication, set priority');
 }
 {

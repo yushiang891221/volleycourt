@@ -107,6 +107,7 @@ const HANDS = {
   natural: { curl: [0.28, 0.32, 0.22], spread: 0.02, thumb: [0.15, 0.2], tspread: 0.1 },
   bump: { curl: [0.38, 0.35, 0.22], spread: -0.12, thumb: [0.0, 0.0], tspread: -0.45 },
   set: { curl: [0.32, 0.3, 0.2], spread: 0.16, thumb: [0.1, 0.25], tspread: 0.45 },
+  open: { curl: [0.12, 0.14, 0.1], spread: 0.26, thumb: [0.0, 0.05], tspread: 0.5 },   // 背舉推出去後：十指張開
   spike: { curl: [0.06, 0.06, 0.04], spread: 0.08, thumb: [0.0, 0.05], tspread: 0.25 },
   block: { curl: [0.02, 0.02, 0.0], spread: 0.26, thumb: [0.0, 0.0], tspread: 0.55 },
   // 第一人稱用（離鏡頭近，要更像真的手）：舉球張開微彎成碗狀、攔網張開撐住、放鬆
@@ -821,7 +822,47 @@ export function driveReal(av, dt) {
   root.position.add(g.worldToLocal(want.clone()).sub(g.worldToLocal(cur.clone()))); root.updateMatrixWorld(true);
   // 3. 碰球時手對準公仔的手（公仔的手已經對到球上）
   const tk = av._tk, w = R.ikW = (R.ikW || 0) + ((tk && tk !== 'bump' ? (av._reachW ?? 1) : 0) - (R.ikW || 0)) * Math.min(1, dt * 14);   /* 只在公仔真的伸手對準球時才對準（_reachW，球越近越大） */   /* 墊球改用定案手型（下面 4b），不用 IK 拉手 */
-  if (w > 0.02) for (const [i, sd] of [[0, 'r'], [1, 'l']]) {
+  // 5. 貼地：在地上時最低的部位貼地面（腳用鞋底），空中維持起跳前的高度差
+  const groundStep = () => {
+    root.updateMatrixWorld(true);
+    const gy = gp.y + 0.022; let low = Infinity;
+    for (const [n, r] of FLOOR) low = Math.min(low, wpos(B[n], V2).y - r * ds);
+    // 日系頭比原本的頭大：頭的中心在頭骨頭往頭頂方向約 11 cm、半徑約 14 cm（側滾翻倒過來時頭頂才不會穿進地板）
+    { const hp = wpos(B.head, V1), up = V2.copy(hp).sub(wpos(B.neck_01, new THREE.Vector3())).normalize(); low = Math.min(low, hp.y + up.y * 0.11 * ds - 0.14 * ds); }
+    for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) low = Math.min(low, wpos(B[n], V2).y - T.footR[n] * ds);
+    const need = gy - low;   // 要往上（正）或往下（負）移多少，最低點才剛好貼地
+    if (jy < 0.03) R.offY = R.offY == null || need > R.offY ? need : R.offY + (need - R.offY) * Math.min(1, dt * 20);   /* 穿進地板：馬上推上來；往下貼回地面才慢慢來 */
+    else R.offY = Math.max(R.offY ?? 0, need);   // 空中：維持起跳前的差，但不穿進地板
+    root.position.y += R.offY / gs; root.updateMatrixWorld(true);
+    if (av.realSeat != null) {   // 坐著：髖（兩個大腿根中間）放在座位高度，不照地板貼
+      const hy = (wpos(B.thigh_l).y + wpos(B.thigh_r).y) / 2, want = gp.y + av.realSeat * ds;
+      root.position.y += (want - hy) / gs; root.updateMatrixWorld(true); R.offY = null;
+    }
+  };
+  // 舉球要先把人放到地面上、再算手：以前算完手才把人往下放（實測 37 cm），手就跟著掉到胸口（2026-12-01 使用者：手要一直舉在額頭上）
+  if (tk === 'set') groundStep();
+  // 3a. 舉球：兩手直接包住真正的球。公仔比較矮、手比較低，照公仔的手會把手拉到臉旁邊、碰完球像舉雙手投降（2026-12-01 實拍發現）
+  //   球離肩膀超過手臂長度就照姿勢等球，進到手臂範圍才慢慢貼上去
+  const setB = tk === 'set' && av._reachB ? av._reachB : null;
+  if (setB) {
+    if (w > 0.02) {
+      const SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r), side = SL.clone().sub(SR).setY(0).normalize(), mid = SL.clone().add(SR).multiplyScalar(0.5);
+      const arm = wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l)), near = Math.max(0, Math.min(1, 1 - (setB.distanceTo(mid) - arm - 0.12) / 0.3)), ws = w * near * near * (3 - 2 * near);
+      const brow = wpos(B.head).y + 0.14 * ds, keep = Math.max(0, Math.min(1, (w - 0.15) / 0.25));   // 額頭高度：球來的時候手腕不會比它低
+      for (const sd of ['r', 'l']) {
+        const sx = sd === 'l' ? 1 : -1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = sx > 0 ? SL : SR, pole = S.clone().addScaledVector(side, sx * 0.5).add(V(0, 0.1, 0));   // 手肘往外
+        const tgt = setB.clone().addScaledVector(side, sx * 0.165).add(V(0, -0.13, 0)); tgt.y = Math.max(tgt.y, brow);   // 手腕在球的兩側下方
+        const q0 = [up.quaternion.clone(), lo.quaternion.clone()], hq = ha.getWorldQuaternion(new THREE.Quaternion());
+        ikArm(B, sd, tgt, pole);
+        const q1 = [up.quaternion.clone(), lo.quaternion.clone()];
+        up.quaternion.slerpQuaternions(q0[0], q1[0], ws); lo.quaternion.slerpQuaternions(q0[1], q1[1], ws);
+        up.updateMatrixWorld(true);
+        const wr = wpos(ha);   // 還在靠過去的途中（公仔的手比較低）也不能低於額頭
+        if (keep > 0 && wr.y < brow) { const p0 = [up.quaternion.clone(), lo.quaternion.clone()]; ikArm(B, sd, wr.setY(brow), pole); const p1 = [up.quaternion.clone(), lo.quaternion.clone()]; up.quaternion.slerpQuaternions(p0[0], p1[0], keep); lo.quaternion.slerpQuaternions(p0[1], p1[1], keep); up.updateMatrixWorld(true); }
+        setWorldQ(ha, hq);
+      }
+    }
+  } else if (w > 0.02) for (const [i, sd] of [[0, 'r'], [1, 'l']]) {
     const q0 = [B['upperarm_' + sd].quaternion.clone(), B['lowerarm_' + sd].quaternion.clone()], hq = B['hand_' + sd].getWorldQuaternion(new THREE.Quaternion());
     ikArm(B, sd, av.hands[i].getWorldPosition(new THREE.Vector3()), av.elbows[i].getWorldPosition(new THREE.Vector3()));
     B['upperarm_' + sd].quaternion.slerpQuaternions(q0[0], B['upperarm_' + sd].quaternion.clone(), w); B['lowerarm_' + sd].quaternion.slerpQuaternions(q0[1], B['lowerarm_' + sd].quaternion.clone(), w);
@@ -834,10 +875,10 @@ export function driveReal(av, dt) {
   { const sw = R.setW = (R.setW || 0) + ((tk === 'set' ? 1 : 0) - (R.setW || 0)) * Math.min(1, dt * 12);
     if (sw > 0.01) for (const [i, sd] of [[0, 'r'], [1, 'l']]) {
       const u = wpos(B['lowerarm_' + sd]).sub(wpos(B['upperarm_' + sd])).normalize(), l = wpos(B['hand_' + sd]).sub(wpos(B['lowerarm_' + sd])).normalize();
-      const k = sw * Math.max(0, Math.min(1, (u.dot(l) - 0.8) / 0.17)) * Math.max(0, Math.min(1, (l.y - 0.4) / 0.3));   // 手臂快伸直、往上推
+      const str = Math.max(0, Math.min(1, (u.dot(l) - 0.8) / 0.17)), k = sw * Math.max(str, Math.max(0, Math.min(1, (0.75 - u.dot(l)) / 0.25))) * Math.max(0, Math.min(1, (l.y - 0.25) / 0.3));   // 手臂快伸直、往上推；手肘還彎著＝等球、碰球（2026-12-01）
       if (k < 0.01) continue;
       const sx = sd === 'l' ? 1 : -1, sq = av.spine.getWorldQuaternion(new THREE.Quaternion());
-      const f = V(sx * 0.4, 0.85, 0.2).applyQuaternion(sq).normalize(), n = V(sx * 0.55, 0.05, 0.85).applyQuaternion(sq);
+      const f = (str > 0 ? V(sx * 0.4, 0.85, 0.2) : V(sx * 0.35, 0.85, -0.3)).applyQuaternion(sq).normalize(), n = (str > 0 ? V(sx * 0.55, 0.05, 0.85) : V(-sx * 0.65, 0.5, 0.35)).applyQuaternion(sq);   /* 等球、碰球：手腕往後折、掌心朝中間上面的球，十指往外上方張開包住球 */
       const Rr = T.handRest[sd], ft = f, nt = n.addScaledVector(ft, -n.dot(ft)).normalize();
       const mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(ft, nt, new THREE.Vector3().crossVectors(ft, nt));
       const want = new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), cur = B['hand_' + sd].getWorldQuaternion(new THREE.Quaternion());
@@ -865,7 +906,7 @@ export function driveReal(av, dt) {
   //   手指方向和前臂方向的夾角最多約 35°，超過就把手往前臂方向轉回來（墊球另外套定案手型，不在這裡管）
   if (tk !== 'bump') for (const sd of ['l', 'r']) {
     const hb = B['hand_' + sd], l = wpos(hb).sub(wpos(B['lowerarm_' + sd])).normalize(), hq = hb.getWorldQuaternion(new THREE.Quaternion());
-    const fd = T.handRest[sd].fl.clone().applyQuaternion(hq).normalize(), ang = Math.acos(Math.max(-1, Math.min(1, fd.dot(l)))), MAX = 0.6;
+    const fd = T.handRest[sd].fl.clone().applyQuaternion(hq).normalize(), ang = Math.acos(Math.max(-1, Math.min(1, fd.dot(l)))), MAX = tk === 'set' ? 0.95 : 0.6;   /* 舉球的手腕本來就要往後折比較多 */
     if (ang <= MAX) continue;
     const fix = new THREE.Quaternion().setFromUnitVectors(fd, l).multiply(hq);
     setWorldQ(hb, hq.slerp(fix, (ang - MAX) / ang));
@@ -892,21 +933,8 @@ export function driveReal(av, dt) {
       root.updateMatrixWorld(true);
     }
   }
-  // 5. 貼地：在地上時最低的部位貼地面（腳用鞋底），空中維持起跳前的高度差
-  root.updateMatrixWorld(true);
-  const gy = gp.y + 0.022; let low = Infinity;
-  for (const [n, r] of FLOOR) low = Math.min(low, wpos(B[n], V2).y - r * ds);
-  // 日系頭比原本的頭大：頭的中心在頭骨頭往頭頂方向約 11 cm、半徑約 14 cm（側滾翻倒過來時頭頂才不會穿進地板）
-  { const hp = wpos(B.head, V1), up = V2.copy(hp).sub(wpos(B.neck_01, new THREE.Vector3())).normalize(); low = Math.min(low, hp.y + up.y * 0.11 * ds - 0.14 * ds); }
-  for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) low = Math.min(low, wpos(B[n], V2).y - T.footR[n] * ds);
-  const need = gy - low;   // 要往上（正）或往下（負）移多少，最低點才剛好貼地
-  if (jy < 0.03) R.offY = R.offY == null || need > R.offY ? need : R.offY + (need - R.offY) * Math.min(1, dt * 20);   /* 穿進地板：馬上推上來；往下貼回地面才慢慢來 */
-  else R.offY = Math.max(R.offY ?? 0, need);   // 空中：維持起跳前的差，但不穿進地板
-  root.position.y += R.offY / gs; root.updateMatrixWorld(true);
-  if (av.realSeat != null) {   // 坐著：髖（兩個大腿根中間）放在座位高度，不照地板貼
-    const hy = (wpos(B.thigh_l).y + wpos(B.thigh_r).y) / 2, want = gp.y + av.realSeat * ds;
-    root.position.y += (want - hy) / gs; root.updateMatrixWorld(true); R.offY = null;
-  }
+  // 5. 貼地（舉球在 3a 之前就做過了）
+  if (tk !== 'set') groundStep();
   halfHips(B);
   if (OBST) netPush(R, g, ds);
   // 6. 衣服下擺、項鍊的慣性

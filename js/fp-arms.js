@@ -131,8 +131,8 @@ export function swingAt(side, t) {
   return { W: mix(1), E: mix(2), F: mix(3).normalize(), N: mix(4).normalize() };
 }
 
-const HAND = { set: 'fpset', setPush: 'fpblock', setBack: 'fpblock', hold: 'set', bump: 'bump', block: 'fpblock', cock: 'relax', swing: 'fpspike', jumpUp: 'fpopen' };
-const LIMIT = { swing: 1.15, set: 1.3, setPush: 1.15, setBack: 1.15, block: 1.1, jumpUp: 1 };   // 手腕最多折幾弧度（舉球、攔網真人也會往後折 60～70 度）
+const HAND = { set: 'fpset', setPush: 'fpblock', setBack: 'fpblock', setBackOut: 'fpopen', hold: 'set', bump: 'bump', block: 'fpblock', cock: 'relax', swing: 'fpspike', jumpUp: 'fpopen' };
+const LIMIT = { swing: 1.15, set: 1.3, setPush: 1.15, setBack: 1.15, setBackOut: 1.15, block: 1.1, jumpUp: 1 };   // 手腕最多折幾弧度（舉球、攔網真人也會往後折 60～70 度）
 const IN_FRONT = new Set(['block', 'cock', 'swing', 'jumpUp', 'jumpBack']);
 // arms＝{ l, r }：S 肩膀、E 手肘往哪邊彎的提示、W 手腕、F 手指方向、N 掌心方向（都是 root 上一層＝鏡頭座標）
 // kind＝姿勢名稱；tilt＝接球時轉平台的角度；opt：lead＝按下揮臂還沒碰到球、stop＝手停在球上的那一瞬間、kick＝{ p 位移, r 手腕往後折 }（被球撞到）、snap＝手剛出現

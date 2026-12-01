@@ -390,6 +390,8 @@ export function createGameCore(S = {}) {
     setPush: pair({ e: [-0.38, -0.62, -0.32], w: [-0.19, -0.105, -0.205], f: [0.1, 0.98, -0.16], n: [0.2, -0.05, -0.97], c: 0.18, sp: 1.8, ts: 0.8 }, [0, 0.3, -0.52], 0.38),
     // 背舉出手：手往頭頂上後方推（以前姿勢表沒有這個，背舉時手會跳回拿球的樣子）
     setBack: pair({ e: [-0.24, 0.05, -0.22], w: [-0.05, 0.3, -0.32], f: [-0.4, 0.6, 0.7], n: [0.5, 0.8, 0.1], c: 0.15, sp: 1.8, ts: 0.8 }, [0, 0.4, -0.2], 0.5),
+    // 背舉出手後仰頭看球（練習版 Q／E，照使用者給的第一人稱照片）：兩手在畫面下半部往球的方向張開，看得到手背、十指張開，球從兩手中間飛出去
+    setBackOut: pair({ e: [-0.36, -0.3, -0.24], w: [-0.23, -0.13, -0.44], f: [-0.12, 0.96, -0.25], n: [0.15, -0.25, -0.95], c: 0.14, sp: 1.9, ts: 0.8 }, [0, 0.3, -0.6], 0.5),
   };
   let pose = 'hold';
   const _w1 = new THREE.Vector3(), _w2 = new THREE.Vector3(), _w0 = new THREE.Vector3();
@@ -675,9 +677,11 @@ export function createGameCore(S = {}) {
     bump: { sh: [[-0.98, -0.14], [-0.98, -0.14]], el: [0.02, 0.02], hip: [0.92, 0.92], kn: [1.42, 1.42], hab: [0.2, 0.2], sp: 0.55, tw: 0, arm: 0, gait: 0.5 },   // 墊球：手臂打直併攏成平台、壓低
     bumpStand: { sh: [[-0.98, -0.14], [-0.98, -0.14]], el: [0.02, 0.02], hip: [0.38, 0.38], kn: [0.52, 0.52], hab: [0.18, 0.18], sp: 0.32, tw: 0, arm: 0, gait: 0.5 },   // 站著墊球（沒按 Ctrl）：膝蓋微彎，重心比蹲接高
     bumpHit: { sh: [[-1.12, -0.14], [-1.12, -0.14]], el: [0, 0], hip: [0.55, 0.55], kn: [0.8, 0.8], hab: [0.16, 0.16], sp: 0.36, tw: 0, arm: 0, gait: 0.4 },   // 墊到球：腿往上送、平台抬到胸前（手不甩）
-    setReady: { sh: [[-2.55, 0.45], [-2.55, 0.45]], el: [1.75, 1.75], hip: [0.38, 0.3], kn: [0.68, 0.55], hab: [0.08, 0.08], sp: -0.04, tw: 0, arm: 0, gait: 0.6 },   // 舉球準備：雙手在額頭前上方（手肘張開成窗戶）
+    setReady: { sh: [[-2.6, 0.7], [-2.6, 0.7]], el: [1.5, 1.5], shr: [1.5, 1.5], /* 2026-12-01：量新角色的骨頭調的，兩手腕隔約 34 公分（以前 60 公分，像舉雙手投降）、手肘往外 */ hip: [0.38, 0.3], kn: [0.68, 0.55], hab: [0.08, 0.08], sp: -0.04, tw: 0, arm: 0, gait: 0.6 },   // 舉球準備：雙手在額頭前上方（手肘張開成窗戶）
     setPush: { sh: [[-2.98, 0.16], [-2.98, 0.16]], el: [0.18, 0.18], hip: [0.1, 0.06], kn: [0.14, 0.1], hab: [0.06, 0.06], sp: -0.14, tw: 0, arm: 0, gait: 0.4 },   // 舉出去：腿、手一起伸直往上推
-    setBack: { sh: [[-3.2, 0.12], [-3.2, 0.12]], el: [0.12, 0.12], hip: [-0.05, -0.05], kn: [0.12, 0.12], sp: -0.48, tw: 0, arm: 0, gait: 0.4 },   // 背舉：上身往後仰
+    // 背舉準備、碰球（2026-12-01 使用者照片）：手肘往外打開、雙手在頭頂上方包住球、上身後仰、抬頭看球。shr＝上臂繞自己轉（手肘往外、前臂才能往內收）
+    setBackReady: { sh: [[-2.9, 0.6], [-2.9, 0.6]], el: [1.4, 1.4], shr: [1.35, 1.35], hip: [0.12, 0.05], kn: [0.35, 0.3], hab: [0.1, 0.1], sp: -0.38, head: [-0.95, 0], tw: 0, arm: 0, gait: 0.5 },
+    setBack: { sh: [[-3.2, 0.12], [-3.2, 0.12]], el: [0.12, 0.12], hip: [-0.05, -0.05], kn: [0.12, 0.12], sp: -0.48, head: [-0.9, 0], tw: 0, arm: 0, gait: 0.4 },   // 背舉：上身往後仰
     hold: { sh: [[-0.85, -0.1], [-0.85, -0.1]], el: [1.0, 1.0], hip: [0.03, 0.03], kn: [0.08, 0.08], sp: 0.04, tw: 0, arm: 0 },
     approach: { sh: [[1.7, 0.18], [1.7, 0.18]],   /* 2026-11-25 照預覽頁：手往後擺約 100° */ el: [0.12, 0.12], hip: [0.8, 0.45], kn: [1.3, 0.95], hab: [0.1, 0.1], sp: 0.62, tw: 0, arm: 0, gait: 0.8 },   // 助跑最後一步：雙手甩到後面、蹲低
     takeoff: { sh: [[-2.75, 0.22], [-2.75, 0.22]], el: [0.35, 0.35], hip: [0.12, 0.08], kn: [0.22, 0.18], sp: 0.02, tw: 0, arm: 0, gait: 0, shy: [0.07, 0.07] },   // 起跳：雙手從後面往上甩（帶著身體往上）、腿蹬直
@@ -737,7 +741,7 @@ export function createGameCore(S = {}) {
   };
   function avMix(a, b, t) {
     t = clamp(t, 0, 1); const L = (x, y) => x + (y - x) * t, ha = a.hab || [0, 0], hb = b.hab || [0, 0];
-    return { sh: [0, 1].map((i) => [L(a.sh[i][0], b.sh[i][0]), L(a.sh[i][1], b.sh[i][1])]), el: [0, 1].map((i) => L(a.el[i], b.el[i])), hip: [0, 1].map((i) => L(a.hip[i], b.hip[i])), kn: [0, 1].map((i) => L(a.kn[i], b.kn[i])), hab: [0, 1].map((i) => L(ha[i], hb[i])), ankle: [0, 1].map(i => L(a.ankle?.[i] || 0, b.ankle?.[i] || 0)), head: [0, 1].map(i => L(a.head?.[i] || 0, b.head?.[i] || 0)), lean: L(a.lean || 0, b.lean || 0), sp: L(a.sp, b.sp), tw: L(a.tw || 0, b.tw || 0), arm: L(a.arm ?? 1, b.arm ?? 1), gait: L(a.gait ?? 1, b.gait ?? 1), shy: [0, 1].map((i) => L((a.shy || [0, 0])[i], (b.shy || [0, 0])[i])), touch: t < 0.5 ? a.touch || b.touch : b.touch || a.touch };
+    return { sh: [0, 1].map((i) => [L(a.sh[i][0], b.sh[i][0]), L(a.sh[i][1], b.sh[i][1])]), el: [0, 1].map((i) => L(a.el[i], b.el[i])), hip: [0, 1].map((i) => L(a.hip[i], b.hip[i])), kn: [0, 1].map((i) => L(a.kn[i], b.kn[i])), hab: [0, 1].map((i) => L(ha[i], hb[i])), shr: [0, 1].map((i) => L(a.shr?.[i] || 0, b.shr?.[i] || 0)), ankle: [0, 1].map(i => L(a.ankle?.[i] || 0, b.ankle?.[i] || 0)), head: [0, 1].map(i => L(a.head?.[i] || 0, b.head?.[i] || 0)), lean: L(a.lean || 0, b.lean || 0), sp: L(a.sp, b.sp), tw: L(a.tw || 0, b.tw || 0), arm: L(a.arm ?? 1, b.arm ?? 1), gait: L(a.gait ?? 1, b.gait ?? 1), shy: [0, 1].map((i) => L((a.shy || [0, 0])[i], (b.shy || [0, 0])[i])), touch: t < 0.5 ? a.touch || b.touch : b.touch || a.touch };
   }
   const DIVE_D = [0, -Math.PI / 2, Math.PI / 2];
   function avRecvPose(P, t) {
@@ -951,7 +955,7 @@ export function createGameCore(S = {}) {
     w.seen.set(key, accepted); if (w.seen.size > 128) w.seen.delete(w.seen.keys().next().value);
     NET.tx.publish('match-ack', { session: w.session, to: from, id: d.id, accepted });
     if (!accepted) { w.dirty = true; return; }
-    const b = vmWireGetBall(); vmWireApply(b, d.ball); b.mine = false; b.lk = d.kind;
+    const b = vmWireGetBall(); vmWireApply(b, d.ball); b.mine = false; b.lk = d.kind; b.setTo = d.kind === 'set' && typeof d.to === 'string' && d.to.length <= 64 ? d.to : null;
     NET.hitN = w.order.seq; NET.hitBy = NET.me; NET.ownBall = true;
     w.event = { seq: w.order.seq, actor: from, kind: d.kind, quality: clamp(Number(d.quality) || 1, 0, 1.5), p: d.ball.p, id: d.id };
     vmOnTouch(b, from, d.kind); vbImpact(b, d.kind, w.event.quality);
@@ -1280,7 +1284,7 @@ export function createGameCore(S = {}) {
     b.thirdReturn = !!(localReturn && vmThird() && (kind === 'bump' || kind === 'set') && vbCourt());
     if (b.thirdReturn) v = vbThirdOverVel(cp, vbCourt(), q);
     b.m.position.copy(cp); b.v.copy(v); b.rest = 0; b.serve = false; b.err = null; b.lk = kind; b.lkNpc = false;
-    if (kind !== 'set') b.setFault = null;
+    if (kind !== 'set') { b.setFault = null; b.setTo = null; }
     b.spinW = vbSpinFor(b, v, kind, q);
     if (NET.on) netBallHit(b, kind, q);   // 別人收到的是「碰到的位置＋出去的速度」
     b.snap = null;
@@ -1695,7 +1699,7 @@ export function createGameCore(S = {}) {
     if (block) { VM.poss[team] = null; if (res.sameTeamBlock) return; }
     if (!block && VM.six) {   // 6 對 6：第一球誰接都好，舉球員（他接了就換舉對／前排的人）舉；舉出去的球照落點找攻擊手
       let P = VM.poss[team]; if (!P) P = VM.poss[team] = { stage: 0, passer: id, setter: null, attacker: null };
-      if (VM.touch.n === 1) { P.passer = id; P.setter = vm6SetterFor(team, id); P.attacker = null; } else if (VM.touch.n === 2) { P.setter = id; P.attacker = vm6AttackerFor(team, b, id); }
+      if (VM.touch.n === 1) { P.passer = id; P.setter = vm6SetterFor(team, id); P.attacker = null; } else if (VM.touch.n === 2) { P.setter = id; P.attacker = vm6AttackerFor(team, b, id); if (kind === 'set' && !VM.ai.has(id) && !P.qkJ && VM.ai.has(P.attacker) && VM.role?.[P.attacker] === 'MB') { const tp = vmPredL(vmBallL(b), 2.95); if (tp && tp.t > 1 && Math.abs(tp.z) < 1.4) P.td = true; } }   /* 真人把 3 號位舉高給電腦中間手＝打時間差（以前只有輪盤、而且自己是房主才有） */
       P.stage = VM.touch.n;
     } else if (!block) {
       const mate = VM.team[team].find((x) => x !== id); let P = VM.poss[team]; if (!P) P = VM.poss[team] = { stage: 0, passer: id, setter: mate, attacker: id };
@@ -2359,14 +2363,15 @@ export function createGameCore(S = {}) {
         if(index===4){STA.v=1;STA.lock=false;STA.useT=performance.now();}
         const p=this.moveTarget(index);if(index!==4)this.ring=this.circle(p);this.progress(0);return {x:p.x,z:p.z};
       }
-      this.place(id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : 1.8, 0);
+      const setZ = this.setZ = id === 'set' && index < 4 ? -1.2 * this.sg : 0;   // 舉球四步：跟比賽的舉球員站同一個位置（站正中間離 3 號位太近，舉不了高球），教練在後面傳過來
+      this.place(id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : 1.8, setZ);
       this.updateZone();
       if (id === 'serve') {
         this.next = Math.max(performance.now(), this.lastServe + 1500);
         if (performance.now() >= this.next) this.give();
         return null;
       }
-      this.coach = this.avatar(this.world(id === 'recv' ? -4 : id === 'block' ? -2 : 0.9, id === 'set' || id === 'atk' ? -1.5*this.sg : 0));
+      this.coach = this.avatar(setZ ? this.world(5.2, 0.6 * this.sg) : this.world(id === 'recv' ? -4 : id === 'block' ? -2 : 0.9, id === 'set' || id === 'atk' ? -1.5*this.sg : 0));
       if(id==='recv' && index>=2){
         const base=this.world(-1.25,0);const stool=new THREE.Mesh(new THREE.BoxGeometry(.85,.85,.85),new THREE.MeshStandardMaterial({color:0x876849}));
         stool.position.copy(base);stool.position.y=.425;scene.add(stool);this.objects.push(stool);base.y=.85;this.coach.g.position.copy(base);
@@ -2379,7 +2384,7 @@ export function createGameCore(S = {}) {
           box.position.copy(base);box.position.y=.425;scene.add(box);this.objects.push(box);base.y=.85;this.hitters.push(this.avatar(base));
         }
         if(index===3)for(const z of [-3.25,3.25]){const av=this.avatar(this.world(.7,z));av.g.rotation.y=walk.yaw+Math.PI;this.blockers.push({av,jumping:false});}
-      } else this.ring = this.circle(this.world(id === 'recv' ? 5 : 1.45, 0));
+      } else this.ring = this.circle(this.world(id === 'recv' ? 5 : 1.45, setZ));
       this.throwBy(this.coach);
       return null;
     },
@@ -2396,7 +2401,7 @@ export function createGameCore(S = {}) {
     feed() {
       const id = this.id;
       const hard=id==='recv' && this.index>=2;
-      let from = this.world(hard?-1.25:id === 'recv' ? -4 : id === 'block' ? -2 : 0.9, id === 'set' || id === 'atk' ? -1.5*this.sg : 0, hard?3.15:id === 'block' ? this.TOSS.y0 : 2.2);
+      let from = id === 'set' && this.setZ ? this.world(5.2, 0.6 * this.sg, 2.2) : this.world(hard?-1.25:id === 'recv' ? -4 : id === 'block' ? -2 : 0.9, id === 'set' || id === 'atk' ? -1.5*this.sg : 0, hard?3.15:id === 'block' ? this.TOSS.y0 : 2.2);
       from = this.throwRelease(performance.now(), from);
       const mesh = newBallMesh(); mesh.position.copy(from);
       const ball = { m: mesh, v: new THREE.Vector3(), rest: 0 };

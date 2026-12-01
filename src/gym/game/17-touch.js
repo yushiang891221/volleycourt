@@ -3,7 +3,8 @@
 //   搖桿：輕推＝走、推到邊緣＝跑；跑動中按「接」＝撲救（跟電腦 Shift＋V 一樣）
 //   扣：地上按住＝起跳＋蓄力；（沒有陀螺儀時）按住拖曳＝左右定方向、往上打長、往下扣釘；放開＝揮臂；在空中輕點一下＝吊球
 //       拿著球：按住拖曳＝調發球落點（紅圈），放開＝發球；跳發＝拿球按「跳」，空中再按住「扣」
-//   舉：按住＝舉球輪盤，往要的位置拖、放開＝舉；另一隻手指點一下畫面＝換前排／後排
+//   舉：按住＝抬手集氣（按越久越大力），拖曳或轉手機瞄準，球到手上時放開＝推出去；另一隻手指點一下畫面＝換正舉／背舉
+//       輪到電腦隊友舉、球不在身邊時按住＝喊球輪盤（往要的位置拖、放開）
 //   攔：按住＝起跳攔網，左右拖＝雙手往左右移
 //   轉動手機瞄準（陀螺儀，使用者 2026-11-17 要求）：按住「扣」的時候，轉動手機＝轉視角——左右轉＝方向、往下傾＝往下扣（落點近、釘）、往上＝打長；
 //     地板上的落點圈跟著動。手機沒有感應器（或沒允許）時，退回「按住扣拖曳」瞄準。手機預設第三人稱（tpActive）
@@ -99,6 +100,11 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   for (const el of [zone, joy]) { el.addEventListener('pointerdown', joyStart); el.addEventListener('pointermove', joyMove); el.addEventListener('pointerup', joyEnd); el.addEventListener('pointercancel', joyEnd); }
   tag.textContent = '左半邊按住＝移動';
 
+  // 輪到電腦隊友舉球、球不會到我手邊：「舉」＝喊球輪盤
+  const touchCallTime = () => {
+    if (!VM.on || !VM.host || walk.hold || vbManualSetBall()) return false;
+    const P = VM.poss[0]; return !!P && P.stage < 2 && P.setter !== vmMe() && VM.team[0].some((id) => VM.ai.has(id));
+  };
   // 五顆鈕：每顆有 down／move／up
   const ACT = {
     spike: {
@@ -138,12 +144,24 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     },
     set: {
       down(p) {
+        if (!touchCallTime()) {   // 12-01：跟電腦的 Q 一樣（正舉、上手接球、第三球送過網）
+          const had = !!walk.hold; vbManualSetPrepare(false);
+          if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; TOUCH.setId = p.id; } else if (had && !walk.hold) p.man = true;
+          return;
+        }
         setWheelOpen(); if (!SETM.m) return;
         p.lx = p.x; p.ly = p.y; TOUCH.setId = p.id;
         const c = $('set-menu').querySelector('.sw-center small'); if (c) c.innerHTML = '拖到位置放開<br>另一指點畫面換' + (SETM.page ? '前排' : '後排');
       },
-      move(p, dx, dy, e) { if (!SETM.m) return; setMenuMove((e.clientX - p.lx) * 1.5, (e.clientY - p.ly) * 1.5); p.lx = e.clientX; p.ly = e.clientY; },
-      up() { TOUCH.setId = null; if (SETM.m) setMenuClose(true); },
+      move(p, dx, dy, e) {
+        if (p.man) {   // 拖曳＝轉視角瞄準（左右＝方向、往上拖＝高球）
+          if (!walk.setAim || walk.setAim.shot) return;
+          const k = 0.005 * VBSettings.values.sensitivity;
+          walk.yaw -= (e.clientX - p.mx) * k; walk.pitch = clamp(walk.pitch - (e.clientY - p.my) * k * 0.85, -1.2, 1.1); walk.lookT = performance.now();
+          p.mx = e.clientX; p.my = e.clientY; return;
+        }
+        if (!SETM.m) return; setMenuMove((e.clientX - p.lx) * 1.5, (e.clientY - p.ly) * 1.5); p.lx = e.clientX; p.ly = e.clientY; },
+      up(p) { TOUCH.setId = null; if (p.man) { if (walk.setAim && !walk.setAim.shot) vbManualSetRelease(); return; } if (SETM.m) setMenuClose(true); },
     },
     pass: { down() { passToFacing(); } },
   };
@@ -159,15 +177,18 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const end = (e) => {
       if (!p || e.pointerId !== p.id) return; e.preventDefault(); e.stopPropagation();
       const q = p; p = null; TOUCH.press = null; b.classList.remove('on');
-      if (e.type === 'pointercancel') { if (A === ACT.set) { TOUCH.setId = null; setMenuClose(false); } else if (A === ACT.spike) { TOUCH.aim = null; GYRO.on = false; walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); } else A.up && A.up(q, 0, 0, 999); return; }
+      if (e.type === 'pointercancel') { if (A === ACT.set) { TOUCH.setId = null; if (q.man) vbManualSetCancel(); setMenuClose(false); } else if (A === ACT.spike) { TOUCH.aim = null; GYRO.on = false; walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); } else A.up && A.up(q, 0, 0, 999); return; }
       A.up && A.up(q, e.clientX - q.x, e.clientY - q.y, performance.now() - q.t);
       gyroAsk();   // iPhone：第一次放開按鈕時問「允許動作感應」
     };
     b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  // 舉球輪盤開著時，另一隻手指點畫面＝換前排／後排
+  // 按住「舉」時，另一隻手指點畫面＝換正舉／背舉（集氣不重來）；輪盤開著時＝換前排／後排
   addEventListener('pointerdown', (e) => {
+    if (TOUCH.setId != null && e.pointerId !== TOUCH.setId && walk.setAim && !walk.setAim.shot && !e.target?.closest?.('#vpad, #joy, .joy-zone, button')) {
+      e.preventDefault(); e.stopPropagation(); walk.setAim.back = !walk.setAim.back; buzz(); vbManualSetHud(); return;
+    }
     if (TOUCH.setId == null || e.pointerId === TOUCH.setId || !SETM.m || !SETM.m.all) return;
     e.preventDefault(); e.stopPropagation(); setWheelOpen(1 - SETM.page);
     const c = $('set-menu').querySelector('.sw-center small'); if (c) c.innerHTML = '拖到位置放開<br>另一指點畫面換' + (SETM.page ? '前排' : '後排');
