@@ -1048,7 +1048,7 @@ function setWheelOpen(page = SETM.page) {
     o.addEventListener('pointerenter',()=>setMenuHover(i)); el.appendChild(o);
   });
   const center=document.createElement('div'); center.className='sw-center';
-  center.innerHTML='<strong>'+(page?'後排':'前排')+'</strong><small>滾輪換頁<br>放開 '+VBSettings.keyName(VBSettings.values.keys.q)+' 舉球</small>';
+  center.innerHTML='<strong>'+(page?'後排':'前排')+'</strong><small>另一指換頁<br>放開舉球</small>';
   el.appendChild(center); el.style.background=''; el.style.setProperty('--sector','linear-gradient(transparent,transparent)');
   $('set-cur').style.transform='translate(0px,0px)'; el.hidden=false;
 }

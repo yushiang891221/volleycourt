@@ -136,7 +136,7 @@ function rkStart(c, o = {}) {
   if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
   skill.mode = null; hands.visible = false; $('wk-combo').hidden = true; walk.keys.clear();
   unlockMouse(); $('walk-ui').classList.add('rk'); updateLockHint();
-  $('rk-hud').hidden = false; $('rk-pad').hidden = !coarse(); $('rk-menu').hidden = true;
+  $('rk-hud').hidden = false; $('rk-pad').hidden = false; $('rk-menu').hidden = true;
   camera.fov = 60; camera.updateProjectionMatrix();
   rkSetupServe();
   toast(RK.netOp ? `跟 ${RK.P[-RK.my].name} 的${RK.S.name}單打開始！` : `${RK.S.name}單打：對手 AI（${RK_LV[RK.opt.lv].name}），先到 ${RK.st.to} 分`);
@@ -534,8 +534,8 @@ function rkHud() {
   $('rk-sc').textContent = `${a}：${b}`;
   const touch = coarse(), bd = RK.k === 'bd';
   $('rk-tip').textContent = RK.phase === 'serve' && meSrv
-    ? (bd ? (touch ? '你發球：軟＝短球、抽＝平快、挑＝長球' : '你發球：J 短球・K 平快・L 長球') : (touch ? '你發球：按任一顆（低手發到對角，要過廚房線）' : '你發球：J／K／L 任一鍵（低手發到對角，要過廚房線）'))
-    : touch ? '搖桿推到底衝刺（耗體力）・圓圈縮到球上時按・跳起來按「抽」＝跳殺・衝刺中按擊球鍵＝撲救' : `WASD 跑位・Shift 衝刺（耗體力）・J 軟・K 抽・L 挑・圓圈縮到球上時按（太早太晚會揮空）・空白鍵跳、跳到最高點按 K＝跳殺・Shift＋擊球鍵＝撲救・按著 A／D 控制左右${bd ? '' : '・匹克球要先讓發球、接發球各落地一次'}`;
+    ? (bd ? (touch ? '你發球：軟＝短球、抽＝平快、挑＝長球' : '你發球：軟＝短球、抽＝平快、挑＝長球') : (touch ? '你發球：按任一顆（低手發到對角，要過廚房線）' : '你發球：按任一顆（低手發到對角，要過廚房線）'))
+    : touch ? '搖桿推到底衝刺（耗體力）・圓圈縮到球上時按・跳起來按「抽」＝跳殺・衝刺中按擊球鍵＝撲救' : `WASD 跑位・Shift 衝刺（耗體力）・右下角按鈕擊球・圓圈縮到球上時按（太早太晚會揮空）・空白鍵跳、跳到最高點按「抽」＝跳殺・Shift＋擊球鍵＝撲救・按著 A／D 控制左右${bd ? '' : '・匹克球要先讓發球、接發球各落地一次'}`;
 }
 function rkPress(shot) {
   if (!RK.on || RK.phase === 'over') return;
@@ -559,7 +559,7 @@ function rkOpenMenu(it) {
     <label class="rk-chk"><input type="checkbox" id="rk-assist"${RK.opt.assist ? ' checked' : ''}> 擊球輔助（沒按方向時自動跑到站位圈、擊球範圍變大）</label>
     <label class="rk-chk"><input type="checkbox" id="rk-hint"${RK.opt.hint ? ' checked' : ''}> 顯示落點和站位圈</label>
     <div class="rk-btns"><button type="button" class="primary" data-rkm="ai">跟 AI 打</button><button type="button" data-rkm="net">${NET.on ? '連線對打（等房間裡的人）' : '連線對打（先開「多人連線」）'}</button><button type="button" data-rkm="close">取消</button></div>
-    <p class="rk-sub" style="margin-top:10px">${coarse() ? '左邊搖桿跑位；右邊「軟／抽／挑」三顆鍵' : 'WASD 跑位・J 軟・K 抽・L 挑'}：按下去就揮拍，球旁邊的圓圈縮到球上時按最準（PERFECT），太早太晚會揮空。站太近、太遠或撈太低，回球都會變差。</p></div>`;
+    <p class="rk-sub" style="margin-top:10px">${coarse() ? '左邊搖桿跑位；右邊「軟／抽／挑」三顆鍵' : 'WASD 跑位・右下角「軟／抽／挑」三顆鍵'}：按下去就揮拍，球旁邊的圓圈縮到球上時按最準（PERFECT），太早太晚會揮空。站太近、太遠或撈太低，回球都會變差。</p></div>`;
   m.hidden = false; unlockMouse();
 }
 function rkMenuClick(e) {
@@ -608,11 +608,8 @@ function rkOnNet(d, from) {
   else if (d.e === 'bye') { rkStop(true); toast('對手離開了，對戰結束'); }
 }
 function rkKey(k) {
-  if (k === 'j') { rkPress('soft'); return true; }
-  if (k === 'k') { rkPress('drive'); return true; }
-  if (k === 'l') { rkPress('lob'); return true; }
   if (k === ' ') { rkJump(); return true; }
-  if (['e', 'q', 'f'].includes(k)) { if (performance.now() - (RK.keyT || 0) > 4000) { RK.keyT = performance.now(); toast('對戰中用 J 軟、K 抽、L 挑擊球；空白鍵跳、Shift 衝刺'); } return true; }
+  if (['e', 'q', 'f'].includes(k)) { if (performance.now() - (RK.keyT || 0) > 4000) { RK.keyT = performance.now(); toast('對戰中用右下角的按鈕擊球；空白鍵跳、Shift 衝刺'); } return true; }
   return false;
 }
 $('rk-menu').addEventListener('click', rkMenuClick);

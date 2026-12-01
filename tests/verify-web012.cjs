@@ -73,10 +73,10 @@ async function main() {
   const sql = read('supabase/010_public_profile.sql'); assert(!/email|coins/i.test(sql)); assert(/from public, anon/.test(sql)); assert(/to authenticated/.test(sql)); assert(sql.includes("auth.uid() is null"));
   const settings = { window: {}, localStorage: { getItem: key => key === 'vb.settings' ? JSON.stringify({ keys: { j: 'KeyJ', k: 'KeyK', l: 'KeyL' }, volume: 42 }) : null }, matchMedia: () => ({ matches: false }), innerWidth: 1200 };
   vm.runInNewContext(read('js/settings.js'), settings);
-  assert.equal(settings.window.VBSettings.values.volume, 42); assert.equal(settings.window.VBSettings.values.keys.j, 'KeyJ');
+  assert.equal(settings.window.VBSettings.values.volume, 42); for (const a of ['j', 'k', 'l']) assert(!(a in settings.window.VBSettings.values.keys), '羽球、匹克球的按鍵已拿掉');
   const bindings = settings.window.VBSettings.bindings;
-  const visible = bindings.filter(([a]) => !['j', 'k', 'l'].includes(a)); assert(!visible.some(([, title]) => /羽球|匹克球/.test(title)));
-  assert(read('js/settings.js').includes("bindings.filter(([a])=>!['j','k','l'].includes(a)).map"));
+  const visible = bindings; assert(!visible.some(([, title]) => /羽球|匹克球/.test(title)));
+  assert(read('js/settings.js').includes('bindings.map(([a,t])=>`<div class="settings-row">') && !/data-swap="\$\{i\}"/.test(read('js/settings.js')));
   assert(read('js/public-profile.js').includes('P.levelOf(data.exp)'));
   assert(read('js/public-profile.js').includes('P.ACH_SERIES.find'));
   assert(read('js/auth.js').includes('個人檔案功能還沒開通'));
