@@ -59,5 +59,5 @@ const ATK = new Function('return ' + ai.match(/const ATK = (\{[^}]+\})/)[1])(), 
 assert(jump > 0.8 && jump < 0.92 && ATK.hitY <= 3.25, 'AI 起跳高度約等於專項練習的箱子（0.85 m）');
 
 // 坐姿：骨盆往後倒、髖關節有中間骨頭、衣服貼合
-assert(/clothFit\(T\); hipPrep\(T\);/.test(real) && /thighhalf_/.test(real) && /seatPelvis/.test(court), '坐姿貼合');
+assert(/clothFit\(T\);[^\n]*swayNormals\(T, o\);\s*hipPrep\(T\); buildCuts\(T\);/.test(real) && /thighhalf_/.test(real) && /seatPelvis/.test(court), '坐姿貼合');
 console.log('PASS 第一人稱的手、撞擊回饋、攔網高度、坐姿');

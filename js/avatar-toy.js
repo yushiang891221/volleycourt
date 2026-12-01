@@ -27,12 +27,12 @@ export const DEFAULT_LOOK = { v: 2, sex: 0, skin: 1, hair: 0, hairColor: 1, eyes
 //   護膝、背號兩邊共用：改 L.knee／L.num 也會寫回新代碼（大廳「球衣與裝備」改護膝就是改 L.knee）
 const K_R2T = [2, 0, 1], K_T2R = [1, 2, 0];   // 新角色護膝 0 不戴、1 黑、2 白 ↔ 公仔 0 黑、1 白、2 不戴
 export function lookFromReal(R, eq) {
-  const o = normLook({ sex: R.sex, skin: R.skin < 6 ? R.skin : [1, 3][R.skin - 6], hair: R.sex ? 4 : 0, hairColor: Math.min(R.hairColor, 5), num: R.num, knee: K_R2T[R.knee] });
+  const o = normLook({ sex: R.sex, skin: R.skin < 6 ? R.skin : [1, 3][R.skin - 6], hair: R.sex ? 4 : 0, hairColor: Math.min(R.hairColor, 5), num: R.num, knee: K_R2T[R.knee], top: R.top ?? 1 });
   o.real = { ...R }; if (eq) o.eq = eq; return o;
 }
 export function encodeLook(L) {
   const eq = L && L.eq;
-  if (L && L.real) return encodeReal({ ...L.real, num: L.num ?? L.real.num, knee: L.knee != null ? K_T2R[L.knee] : L.real.knee }) + equipSuffix(eq);
+  if (L && L.real) return encodeReal({ ...L.real, top: L.top ?? L.real.top, num: L.num ?? L.real.num, knee: L.knee != null ? K_T2R[L.knee] : L.real.knee }) + equipSuffix(eq);
   L = normLook(L);
   return 't2' + KEYS.map((k) => L[k].toString(36)).join('') + String(L.num).padStart(2, '0') + equipSuffix(eq);
 }

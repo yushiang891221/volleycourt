@@ -163,7 +163,7 @@ export function openCreator({ look = null, looks = null, background = 'assets/im
   const sex0 = look && look.sex ? 1 : 0;
   let L = normReal(look && look.real ? { ...look.real, num: look.num ?? look.real.num } : { ...REAL_DEFAULTS[sex0], num: look && look.num != null ? look.num : REAL_DEFAULTS[sex0].num });
   const slots = [0, 1].map((s) => { const R = looks && decodeReal(looks[s]); return R && R.sex === s ? R : null; });   // 兩個性別各自的樣子；L＝正在改的那套
-  const slotOf = (s) => (s === L.sex ? L : normReal({ ...(slots[s] || REAL_DEFAULTS[s]), num: L.num }));   // 背號兩套共用
+  const slotOf = (s) => (s === L.sex ? L : normReal({ ...(slots[s] || REAL_DEFAULTS[s]), num: L.num, top: L.top }));   // 背號、袖型兩套共用
   let kit = 'orange', pose = 'idle', cat = 'face', av = null, yaw = 0.35, zoom = 0;
   if (!document.getElementById('cc-css')) { const st = document.createElement('style'); st.id = 'cc-css'; st.textContent = CSS; document.head.appendChild(st); }
   const root = document.createElement('div'); root.className = 'cc';
@@ -261,7 +261,7 @@ export function openCreator({ look = null, looks = null, background = 'assets/im
     }
     for (const o of cellsFor(c)) cell(o.color ? `<div class="sw" style="background:${o.color}"></div><span>${o.label}</span>` : [img(o.img()), label(o.label)], L[c.k] === o.i, () => set(c.k, o.i), o.off);
   }
-  root.querySelector('.cc-rand').onclick = () => { L = normReal({ ...randomReal(Math.floor(Math.random() * 1e9), L.sex), num: L.num }); /* 只隨機現在這個性別的樣子，背號不變 */ rebuild(); drawCats(); drawGrid(); };
+  root.querySelector('.cc-rand').onclick = () => { L = normReal({ ...randomReal(Math.floor(Math.random() * 1e9), L.sex), num: L.num, top: L.top }); /* 只隨機現在這個性別的樣子，背號、袖型不變 */ rebuild(); drawCats(); drawGrid(); };
   root.querySelector('.cc-done').onclick = () => { const o = 1 - L.sex, other = slots[o] ? encodeReal(slotOf(o)) : null; close(); onDone && onDone(lookFromReal(L), other); };
   const cancel = root.querySelector('.cc-cancel'); if (cancel) cancel.onclick = () => { close(); onCancel && onCancel(); };
 
