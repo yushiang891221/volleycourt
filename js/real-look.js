@@ -49,7 +49,7 @@ export const REAL_FACES = {
     { n: '成熟臉', head: 5, p: { eg: -0.004, chin: 0.14, jaw: -0.12, ey: 0.004 } },
   ],
 };
-// 眼型（男女共用）：src＝用哪顆頭的眼睛（眼白、瞳孔、眼線、睫毛一整組；null＝跟臉型那顆）＋形狀
+// 眼型（男女共用）：src＝用哪顆頭的眼睛（眼白、瞳孔、眼線、睫毛一整組）＋形狀；0＝舊代碼的「跟臉型」，讀進來就換成那張臉原本的眼睛（normReal），選單不顯示 → 換臉型不會動到眼睛
 //   es 大小、ew/eh 寬/高、et 眼尾（+上揚 −下垂）
 export const REAL_EYES = [
   { n: '跟臉型', src: null },
@@ -57,10 +57,10 @@ export const REAL_EYES = [
   { n: '圓亮眼', src: 'f0' }, { n: '水汪汪', src: 'f1' }, { n: '細緻眼', src: 'f2' }, { n: '溫婉眼', src: 'f3' },
   { n: '大眼睛', src: 'f4' }, { n: '簡約眼', src: 'f5' }, { n: '神秘眼', src: 'f6' }, { n: '貓咪眼', src: 'f7' },
   { n: '鳳眼', src: 'm0', p: { et: 0.22, eh: 0.78, ew: 1.06 } }, { n: '下垂眼', src: 'f3', p: { et: -0.2 } },
-  { n: '細長眼', src: 'f5', p: { eh: 0.7, ew: 1.12 } }, { n: '大圓眼', src: 'f1', p: { es: 1.16, eh: 1.12 } },
+  { n: '細長眼', src: 'f5', p: { eh: 0.7, ew: 1.12 } }, { n: '大圓眼', src: 'f4', p: { es: 1.14, eh: 1.14 } },
   { n: '銳利眼', src: 'm1', p: { et: 0.18, eh: 0.75 } }, { n: '杏眼', src: 'f0', p: { et: 0.1, ew: 1.06, eh: 0.92 } },
 ];
-// 眉型（男女共用）：src＝用哪顆頭的眉毛（null＝跟臉型那顆）＋ bh 粗細、bl 長短、bt 眉尾（+上揚）、by 高低、mo 眉毛形狀鍵
+// 眉型（男女共用）：src＝用哪顆頭的眉毛（0 同上，只給舊代碼用）＋ bh 粗細、bl 長短、bt 眉尾（+上揚）、by 高低、mo 眉毛形狀鍵
 export const REAL_BROWS = [
   { n: '跟臉型', src: null },
   { n: '自然眉', src: 'm0' }, { n: '平直眉', src: 'm1' }, { n: '少年眉', src: 'm2' }, { n: '柔和眉', src: 'f0' },
@@ -68,26 +68,30 @@ export const REAL_BROWS = [
   { n: '粗眉', src: 'm1', p: { bh: 1.8 } }, { n: '細眉', src: 'f0', p: { bh: 0.72 } }, { n: '上揚眉', src: 'm0', p: { bt: 0.22 } },
   { n: '劍眉', src: 'm1', p: { bh: 1.5, bl: 1.1 }, mo: { BRW_Angry: 0.6 } }, { n: '八字眉', src: 'f3', p: { bt: -0.28, bh: 1.15 }, mo: { BRW_Sorrow: 0.7 } },
   { n: '高挑眉', src: 'f2', p: { by: 0.004 }, mo: { BRW_Surprised: 0.4 } }, { n: '長眉', src: 'm2', p: { bl: 1.2 } },
+  { n: '細彎眉', src: 'f1' }, { n: '俐落眉', src: 'f7' },
 ];
-// 髮型：a＝整頂用某個頭的頭髮；f＋b＝前面瀏海用 f 那頂、後面用 b 那頂（混搭）。'm0'＝REAL_HEADS.m[0]
-// 編號固定不能改順序：前面幾個＝舊代碼的髮型（男 0～2、女 0～7）
+// 髮型：a＝整頂用某個頭的頭髮；f＋b＝前面瀏海用 f 那頂、後面用 b 那頂（混搭）；tail＝程式做的髮型（js/hair-tail.js：女生高低馬尾、男生三款），蓋在短平頭上。'm0'＝REAL_HEADS.m[0]
+// 編號固定不能改順序（存在玩家外觀代碼裡）
+// 2026-11-30（使用者：髮型要照男女分開，不要胡亂搭配）：to＝不再使用的款式（男生套到女生髮型那些），讀到舊代碼就換成 to 那款，選單也不顯示
 export const REAL_HAIRS = {
   m: [
     { n: '碎瀏海', a: 'm0' }, { n: '短平頭', a: 'm1' }, { n: '層次短髮', a: 'm2' },
-    { n: '鮑伯', a: 'f0' }, { n: '蓬鬆短髮', a: 'f1' }, { n: '短鮑伯', a: 'f6' }, { n: '短髮（髮夾）', a: 'f7' },
-    { n: '斜瀏海短髮', f: 'f2', b: 'm1' }, { n: '香菇頭', f: 'f1', b: 'm1' },
-    { n: '旁分短髮', f: 'f7', b: 'm1' }, { n: '瀏海短髮', f: 'f0', b: 'm1' }, { n: '長直髮', a: 'f3' }, { n: '綁馬尾', a: 'f2' },
-    { n: '齊瀏海鮑伯', f: 'f3', b: 'f0' }, { n: '斜瀏海鮑伯', f: 'f2', b: 'f6' },
+    { to: 15 }, { to: 16 }, { to: 9 }, { to: 9 },
+    { to: 16 }, { to: 16 },
+    { n: '旁分短髮', f: 'f7', b: 'm1' }, { to: 15 }, { to: 2 }, { to: 2 },
+    { to: 15 }, { to: 16 },
+    { n: '自然瀏海', a: 'm1', tail: 'fringe' }, { n: '中分', a: 'm1', tail: 'part' }, { n: '後梳油頭', a: 'm1', tail: 'slick' },
   ],
   f: [
     { n: '鮑伯', a: 'f0' }, { n: '蓬鬆短髮', a: 'f1' }, { n: '長髮側馬尾', a: 'f2' }, { n: '齊瀏海長直髮', a: 'f3' },
-    { n: '雙馬尾（貓耳）', a: 'f4' }, { n: '短平頭', a: 'f5' }, { n: '短鮑伯', a: 'f6' }, { n: '短髮（髮夾）', a: 'f7' },
-    { n: '碎瀏海', a: 'm0' }, { n: '層次短髮', a: 'm2' }, { n: '齊瀏海鮑伯', f: 'f3', b: 'f0' }, { n: '齊瀏海側馬尾', f: 'f3', b: 'f2' },
+    { n: '雙馬尾（貓耳）', a: 'f4' }, { to: 6 }, { n: '短鮑伯', a: 'f6' }, { n: '短髮（髮夾）', a: 'f7' },
+    { to: 7 }, { to: 7 }, { n: '齊瀏海鮑伯', f: 'f3', b: 'f0' }, { n: '齊瀏海側馬尾', f: 'f3', b: 'f2' },
     { n: '蓬鬆瀏海長直髮', f: 'f1', b: 'f3' }, { n: '鮑伯瀏海雙馬尾', f: 'f0', b: 'f4' }, { n: '鮑伯瀏海長直髮', f: 'f0', b: 'f3' },
     { n: '齊瀏海雙馬尾', f: 'f3', b: 'f4' }, { n: '蓬鬆瀏海側馬尾', f: 'f1', b: 'f2' }, { n: '旁分長直髮', f: 'f7', b: 'f3' },
     { n: '旁分雙馬尾', f: 'f7', b: 'f4' },
     { n: '斜瀏海長直髮', f: 'f2', b: 'f3' }, { n: '雙馬尾瀏海鮑伯', f: 'f4', b: 'f0' }, { n: '旁分側馬尾', f: 'f7', b: 'f2' },
-    { n: '斜瀏海短髮', f: 'f2', b: 'f5' }, { n: '香菇頭', f: 'f1', b: 'f5' },
+    { to: 10 }, { to: 1 },
+    { n: '低馬尾', a: 'f5', tail: 'low' }, { n: '高馬尾', f: 'f2', b: 'f5', tail: 'high' },
   ],
 };
 export const headRef = (r) => REAL_HEADS[r[0]][+r.slice(1)];
@@ -105,7 +109,9 @@ REAL_OPTIONS.browColor = [null, ...REAL_OPTIONS.hairColor];
 export const REAL_KNEE_C = ['#26262B', '#26262B', '#F2F2EE'];
 const R_KEYS = ['sex', 'skin', 'face', 'hair', 'hairColor', 'eyeColor', 'knee', 'sock', 'sockColor'];   // r1 的 9 碼
 const R2_KEYS = [...R_KEYS, 'browColor', 'eye', 'brow'];   // r2 多三碼：眉毛顏色、眼型、眉型
-export const REAL_DEFAULT = { sex: 0, skin: 1, face: 0, hair: 0, hairColor: 1, eyeColor: 0, knee: 1, sock: 1, sockColor: 0, browColor: 0, eye: 0, brow: 0, num: 10 };
+export const REAL_DEFAULT = { sex: 0, skin: 1, face: 0, hair: 0, hairColor: 1, eyeColor: 0, knee: 1, sock: 1, sockColor: 0, browColor: 0, eye: 1, brow: 1, num: 10 };
+// 男生、女生各自的預設樣子（還沒設定過那個性別時用）
+export const REAL_DEFAULTS = [REAL_DEFAULT, { ...REAL_DEFAULT, sex: 1, hair: 0, eye: 4, brow: 4 }];
 export const REAL_CODE_RE = /^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}(~e[0-9a-z]{4})?$/;
 export const REAL_BASE_RE = /^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}$/;   // 不含配件
 export const realBaseLen = (code) => (code[1] === '2' ? 16 : 13);
@@ -113,18 +119,20 @@ export const realBaseLen = (code) => (code[1] === '2' ? 16 : 13);
 export const realToR1 = (code) => (typeof code === 'string' && /^r2[0-9a-z]{12}\d{2}$/.test(code) ? 'r1' + code.slice(2, 11) + code.slice(14, 16) : code);
 const realSx = (L) => (L.sex ? 'f' : 'm');
 export const faceList = (sex) => REAL_FACES[sex ? 'f' : 'm'].map((h, i) => [h && h.n, i]).filter((x) => x[0]);   // [[名字, 臉型編號]]
-export const hairList = (sex) => REAL_HAIRS[sex ? 'f' : 'm'].map((h, i) => [h.n, i]);
-export const eyeList = () => REAL_EYES.map((h, i) => [h.n, i]);
-export const browList = () => REAL_BROWS.map((h, i) => [h.n, i]);
+export const hairList = (sex) => REAL_HAIRS[sex ? 'f' : 'm'].map((h, i) => [h.n, i]).filter((x) => x[0]);   // 只有這個性別的髮型
+export const eyeList = () => REAL_EYES.map((h, i) => [h.n, i]).filter((x) => REAL_EYES[x[1]].src);
+export const browList = () => REAL_BROWS.map((h, i) => [h.n, i]).filter((x) => REAL_BROWS[x[1]].src);
+// 某張臉原本的眼睛、眉毛是第幾款（舊代碼的「跟臉型」換成這個，樣子不變）；f4、f5 的眉毛跟 f0 一樣
+const ownOf = (list, sx, face) => { const r = sx + REAL_FACES[sx][face].head, find = (x) => list.findIndex((e) => e.src === x && !e.p && !e.mo); const i = find(r); return i > 0 ? i : find('f0'); };
 export function normReal(L) {
-  const o = { ...REAL_DEFAULT };
+  const sex = L && typeof L === 'object' && L.sex ? 1 : 0, o = { ...REAL_DEFAULTS[sex] };
   if (L && typeof L === 'object') {
-    o.sex = L.sex ? 1 : 0;
     for (const k of ['skin', 'hairColor', 'eyeColor', 'knee', 'sock', 'sockColor', 'browColor']) { const n = L[k] | 0; if (n >= 0 && n < REAL_OPTIONS[k].length) o[k] = n; }
-    { const e = L.eye | 0, b = L.brow | 0; o.eye = REAL_EYES[e] ? e : 0; o.brow = REAL_BROWS[b] ? b : 0; }
-    const sx = realSx(o), f = L.face | 0, h = L.hair | 0;
+    const sx = realSx(o), f = L.face | 0, h = L.hair | 0, e = L.eye | 0, b = L.brow | 0;
     o.face = REAL_FACES[sx][f] ? f : faceList(o.sex)[0][1];
-    o.hair = REAL_HAIRS[sx][h] ? h : 0;
+    o.hair = REAL_HAIRS[sx][h] ? REAL_HAIRS[sx][h].to ?? h : 0;
+    o.eye = REAL_EYES[e] && e > 0 ? e : ownOf(REAL_EYES, sx, o.face);
+    o.brow = REAL_BROWS[b] && b > 0 ? b : ownOf(REAL_BROWS, sx, o.face);
     const n = L.num | 0; o.num = n >= 0 && n <= 99 ? n : 10;
   }
   return o;
@@ -137,9 +145,10 @@ export function decodeReal(code) {
   return normReal(L);
 }
 function realRng(seed) { let s = (seed * 2654435761) >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-export function randomReal(seed = 1) {
-  const r = realRng(seed), pick = (n) => Math.floor(r() * n), sex = pick(2), faces = faceList(sex);
-  return normReal({ sex, skin: pick(6), face: faces[pick(faces.length)][1], hair: pick(REAL_HAIRS[sex ? 'f' : 'm'].length), hairColor: pick(6), eyeColor: pick(4), eye: pick(REAL_EYES.length), brow: pick(REAL_BROWS.length), knee: pick(3), sock: 1 + pick(3), sockColor: r() < 0.7 ? 0 : pick(REAL_OPTIONS.sockColor.length), num: 1 + pick(99) });
+// sex 有給就只隨機那個性別（捏臉畫面的「隨機」不會把男生變女生）
+export function randomReal(seed = 1, sex = null) {
+  const r = realRng(seed), pick = (n) => Math.floor(r() * n), any = (list) => list[pick(list.length)][1], sx = pick(2), s = sex == null ? sx : sex ? 1 : 0;
+  return normReal({ sex: s, skin: pick(6), face: any(faceList(s)), hair: any(hairList(s)), hairColor: pick(6), eyeColor: pick(4), eye: any(eyeList()), brow: any(browList()), knee: pick(3), sock: 1 + pick(3), sockColor: r() < 0.7 ? 0 : pick(REAL_OPTIONS.sockColor.length), num: 1 + pick(99) });
 }
 // 給 js/avatar-real.js 的外觀（顏色值）；kit＝隊服 { body, trim, num, shorts }
 export function realRenderLook(R, kit = {}) {

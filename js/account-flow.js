@@ -2,7 +2,7 @@
 // 流程：開始遊戲 → 沒登入顯示 Google 登入 → 登入後把本機暱稱／外觀帶進帳號 → 沒暱稱先取暱稱 → 沒外觀進捏臉 → 大廳
 import { getAccountService, authMode, cleanNickname } from './auth.js';
 import { realToR1 } from './real-look.js';
-import { readLook, saveLook, normalizeLook, readMyJerseys, saveMyJerseys, MY_JERSEYS_KEY, MY_JERSEY_MAX, readTeamWear, wearTeamJersey } from './appearance.js';
+import { readLook, saveLook, readSexLooks, keepSexLook, SEX_LOOKS_KEY, normalizeLook, readMyJerseys, saveMyJerseys, MY_JERSEYS_KEY, MY_JERSEY_MAX, readTeamWear, wearTeamJersey } from './appearance.js';
 import { decodeJersey } from './jersey.js';
 import { decodeLook } from './avatar-toy.js';
 
@@ -90,10 +90,12 @@ export async function accountGate() {
       store.set(OWNER_KEY, uid);
       if (!profile.nickname) await nicknameScreen(r.nicknameConflict ? '這個暱稱已有人使用，請換一個。' : '');
       else cacheNickname(profile.nickname);
+      if (owner && owner !== uid) store.del(SEX_LOOKS_KEY);   // 這台電腦存的男女外觀是別的帳號的：不要帶進來
       // 外觀：帳號有就用帳號的（覆蓋本機），沒有就讓 intro 開捏臉畫面
       if (profile.appearance && !(realToR1(readLook()) === profile.appearance && readLook() !== profile.appearance)) saveLook(decodeLook(profile.appearance));   // 帳號只存得下 r1（還沒執行 029 SQL）時，這台電腦保留完整的 r2
       else if (owner && owner !== uid) store.del('vb.settings.look');
       watchNickname();
+      await loadSexLooks();
       await syncTeamWear();   // 球隊球衣 T3：照帳號裡「穿球隊第幾件」更新這台電腦（個人設計的球衣已經拿掉，不再同步）
       try { const g = await import('./session-guard.js'); await g.claim(); } catch {}   // WEB-007：登記「現在是這台裝置」，別處登入的會被踢掉
       return 'account';
@@ -108,6 +110,22 @@ export async function syncAppearance() {
   if (!accountEnabled() || !service) return;
   const code = normalizeLook(readLook());
   profile = await service.save({ appearance: code });
+  await uploadSexLooks();
+}
+
+// ---- 男生、女生各一套外觀：存進帳號（supabase/030_sex_looks.sql 還沒執行時，就只存在這台電腦，不會出錯） ----
+// 現在用的那套以 profiles.appearance 為準，這裡只補另一個性別那套
+export async function loadSexLooks(svc = service) {   // svc 可以換成假的（檢查用）
+  try {
+    const now = decodeLook(readLook()); if (!now.real) return;
+    const saved = await svc.myLooks(), key = now.real.sex ? 'm' : 'f';   // 另一個性別
+    if (saved[key]) keepSexLook(saved[key]);   // 帳號裡有：用帳號的
+    else if (readSexLooks()[key === 'f' ? 1 : 0]) await uploadSexLooks(svc);   // 帳號還沒有：把這台電腦的傳上去
+  } catch (e) { if (!e?.notReady) console.warn('[外觀] 讀取帳號裡的男女外觀失敗', e?.message); }
+}
+export async function uploadSexLooks(svc = service) {
+  try { const [m, f] = readSexLooks(); await svc.setMyLooks(m, f); return true; }
+  catch (e) { if (!e?.notReady) console.warn('[外觀] 男女外觀存進帳號失敗', e?.message); return false; }
 }
 
 // ---- 個人球衣 J3：存進帳號（supabase/017_my_jerseys.sql 還沒執行時，就只存在這台電腦，不會出錯） ----
@@ -178,7 +196,7 @@ export async function deleteAccount() {
   if (!service) service = await getAccountService();
   if (!service) return;
   await service.deleteAccount();
-  for (const k of [OWNER_KEY, 'vb.account.sid', 'vb.mp.name', 'vb.settings.look']) store.del(k);
+  for (const k of [OWNER_KEY, 'vb.account.sid', 'vb.mp.name', 'vb.settings.look', SEX_LOOKS_KEY]) store.del(k);
   try { const s = JSON.parse(store.get('vb.settings')); if (s && typeof s === 'object') { s.nickname = ''; store.set('vb.settings', JSON.stringify(s)); } } catch {}   // 按鍵、音量等設定保留
   location.href = location.pathname.replace(/[^/]*$/, '') + 'index.html?deleted=1';
 }
