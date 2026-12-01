@@ -3,7 +3,7 @@
 // 這裡只有計算（不碰畫面），js/lobby-court.js 畫 3D、js/lobby-ranked.js 放名牌都用同一份，tests/verify-web027.cjs 也直接測。
 
 // 背景照片 assets/img/lobby-net.jpg 是用這台鏡頭拍的：換照片時這裡的數字要一起換，不然腳會浮起來
-export const SHOT = { x: -12, y: 1.4, tx: 0, ty: 2, fov: 50, aspect: 16 / 9, posY: 0.6 };   // posY＝CSS background-position 的上下百分比（css/lobby-ranked.css 的 60%）
+export const SHOT = { x: -12, y: 1.4, tx: 0, ty: 1.4, fov: 50, aspect: 16 / 9, posY: 0.85 };   // posY＝CSS background-position 的上下百分比（css/lobby-ranked.css 的 85%）。2026-12-01 使用者：整體往上一點、腳不要被擋 → 鏡頭改平視（以前往上看，ty 2）、多露一點地板（以前 60%）
 const PERSON = 1.86, LABEL_Y = 2, CHEST_Y = 1;   // 人高、名牌離地高度、空位「＋」離地高度
 
 // [x, z]：第一個是自己，其餘照隊友順序
@@ -27,6 +27,7 @@ export function assignStances(ids, memory, mode, rnd = Math.random) {
   }
   return list.map((s) => (s.type === 'arm' && s.mate == null ? { type: 'ball' } : s));
 }
+const REACH = { cross: 0.5, hug: 0.75, side: 0.65, wide: 1.05 };   // 坐著時腿比髖往前（往鏡頭）伸多遠（公尺）：腳也要留在畫面裡
 const SIT_LABEL_Y = 1.12, PAIR_GAP = 0.56;   // 坐著時名牌的高度、搭肩的兩個人相隔多遠
 
 const DEG = Math.PI / 180, pitch = Math.atan2(SHOT.ty - SHOT.y, SHOT.tx - SHOT.x), tan = Math.tan((SHOT.fov / 2) * DEG);
@@ -49,8 +50,8 @@ export function spotLayout(mode, W, H, { count = Infinity, left = 0, right = 0, 
   const base = (SPOTS[mode] || SPOTS['2v2']).slice(0, count);
   if (!(W > 0 && H > 0) || !base.length) return [];
   let back = 0;
-  const nearest = Math.min(...base.map((p) => p[0]));
-  while (back < 5 && project(nearest + back, 0, 0, W, H).y > H - bottom - 10) back += 0.1;
+  const nearest = Math.min(...base.map((p, i) => p[0] - (REACH[stances[i]?.type] || 0.15)));   // 最靠近鏡頭的腳
+  while (back < 5 && project(nearest + back, 0, 0, W, H).y > H - bottom - 12) back += 0.05;
   const at = base.map(([x, z]) => [x + back, z]), half = 0.36;   // 一個人的半寬（公尺）
   if (center && at.length === 1) {
     const s = project(at[0][0], 0, 0, W, H); at[0][1] = ((left + W - right) / 2 - s.x) / s.scale;

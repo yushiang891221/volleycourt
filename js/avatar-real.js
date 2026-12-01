@@ -108,6 +108,10 @@ const HANDS = {
   set: { curl: [0.32, 0.3, 0.2], spread: 0.16, thumb: [0.1, 0.25], tspread: 0.45 },
   spike: { curl: [0.06, 0.06, 0.04], spread: 0.08, thumb: [0.0, 0.05], tspread: 0.25 },
   block: { curl: [0.02, 0.02, 0.0], spread: 0.26, thumb: [0.0, 0.0], tspread: 0.55 },
+  // 第一人稱用（離鏡頭近，要更像真的手）：舉球張開微彎成碗狀、攔網張開撐住、放鬆
+  fpset: { curl: [0.06, 0.14, 0.1], spread: 0.2, thumb: [0.0, 0.1], tspread: 0.5 },
+  fpblock: { curl: [0.03, 0.06, 0.04], spread: 0.24, thumb: [0.0, 0.05], tspread: 0.4 },
+  relax: { curl: [0.34, 0.42, 0.28], spread: 0.02, thumb: [0.15, 0.2], tspread: 0.1 },
 };
 const FINGER_BONES = s => [...FINGERS.flatMap(f => [1, 2, 3].map(i => `${f}_0${i}_${s}`)), ...[1, 2, 3].map(i => `thumb_0${i}_${s}`)];
 function poseHand(B, s, P) {
@@ -175,7 +179,40 @@ async function loadTpl(s) {
   T.hip0 = hipC.y;   // 站直時髖（兩個大腿根中間）離地高度
   T.footR = {}; for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) T.footR[n] = wpos(B[n]).y;   // 腳的骨頭離鞋底多高（貼地用）
   for (const b of skel.bones) b.quaternion.copy(b.userData.rest); root.updateMatrixWorld(true);
+  hipPrep(T);
   return T;
+}
+// 髖關節（2026-12-01 使用者：坐下時屁股的模型跑掉）：大腿抬超過 90 度時，骨盆和大腿之間的皮膚、短褲會被擠扁，胯下中間被左右腿往兩邊拉成尖角
+//   → 多一根只轉大腿一半的骨頭（thighhalf），原本「骨盆＋大腿」混在一起的點改成 骨盆→一半→大腿 漸變；越靠近胯下正中間越只跟骨盆；球衣下擺只跟到一半，不會被左右腿拉開
+function hipPrep(T) {
+  const B = T.B, meshes = Object.values(T.parts).filter(o => o.isSkinnedMesh), skels = [...new Set(meshes.map(o => o.skeleton))];
+  for (const sd of ['l', 'r']) {
+    const th = B['thigh_' + sd], h = new THREE.Bone(); h.name = 'thighhalf_' + sd;
+    h.position.copy(th.position); h.quaternion.copy(th.userData.rest); h.scale.copy(th.scale); h.userData.rest = th.userData.rest.clone(); th.parent.add(h); B[h.name] = h;
+    for (const sk of skels) { const i = sk.bones.indexOf(th); sk.boneInverses.push(sk.boneInverses[i].clone()); sk.bones.push(h); }
+  }
+  T.root.updateMatrixWorld(true);
+  for (const sk of skels) { sk.boneMatrices = new Float32Array(sk.bones.length * 16); if (sk.boneTexture) { sk.boneTexture.dispose(); sk.boneTexture = null; } sk.update(); }
+  for (const o of meshes) {
+    const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, at = Object.fromEntries(o.skeleton.bones.map((b, i) => [b.name, i])), P = at.pelvis, pos = g.attributes.position, mid = 0.05 / T.k, shirt = o === T.parts.jersey, joint = new THREE.Vector3().setFromMatrixPosition(o.skeleton.boneInverses[at.thigh_l].clone().invert()).applyMatrix4(o.bindMatrixInverse).y;
+    for (let i = 0; i < si.count; i++) {
+      const w = new Map(); for (let k = 0; k < 4; k++) { const v = sw.getComponent(i, k); if (v > 0) { const b = si.getComponent(i, k); w.set(b, (w.get(b) || 0) + v); } }
+      let l = w.get(at.thigh_l) || 0, r = w.get(at.thigh_r) || 0, p = w.get(P) || 0; if (!l && !r) continue;
+      const both = Math.min(l, r); l -= both; r -= both; p += both * 2;
+      const x = Math.min(1, Math.abs(pos.getX(i)) / mid), y = Math.max(0, Math.min(1, ((pos.getY(i) - joint) * T.k + 0.1) / 0.07)), keep = 1 - (1 - x * x * (3 - 2 * x)) * (shirt ? 1 : y * y * (3 - 2 * y));   /* 只有胯下以上（髖關節往下 3～10 公分漸變）；大腿內側照舊跟著腿 */ p += (l + r) * (1 - keep); l *= keep; r *= keep;
+      const t = l || r, sd = l ? 'l' : 'r', sum = p + t, s = (sum ? t / sum : 0) * (shirt ? 0.5 : 1);
+      w.delete(at.thigh_l); w.delete(at.thigh_r); w.delete(P);
+      if (p > 0 && t > 0) { w.set(at['thighhalf_' + sd], sum * (s < 0.5 ? 2 * s : 2 - 2 * s)); if (s < 0.5) w.set(P, sum * (1 - 2 * s)); else w.set(at['thigh_' + sd], sum * (2 * s - 1)); }
+      else if (t > 0) w.set(at[(shirt ? 'thighhalf_' : 'thigh_') + sd], t); else w.set(P, p);
+      const top = [...w].filter(e => e[1] > 1e-5).sort((a, b) => b[1] - a[1]).slice(0, 4), n = top.reduce((a, e) => a + e[1], 0);
+      for (let k = 0; k < 4; k++) { si.setComponent(i, k, top[k] ? top[k][0] : 0); sw.setComponent(i, k, top[k] ? top[k][1] / n : 0); }
+    }
+    si.needsUpdate = sw.needsUpdate = true;
+  }
+}
+// 每格大腿擺好之後：中間那根轉一半
+export function halfHips(B) {
+  for (const sd of ['l', 'r']) { const h = B['thighhalf_' + sd], th = B['thigh_' + sd]; if (h) { h.quaternion.copy(th.userData.rest).slerp(th.quaternion, 0.5); h.updateMatrixWorld(true); } }
 }
 // 球衣：放鬆（沿法線外推，下擺多）、側邊線用的座標、晃動權重
 function jerseyPrep(T) {
@@ -495,7 +532,7 @@ function patchLit(root) {
 let loading = null;
 const BUMP_POSE = {};   // 定案墊球手型：每根骨頭的局部旋轉（男、女各一份）
 async function loadBumpPose() {
-  try { const j = await (await fetch(asset('assets/models/bump_pose.json'))).json(); for (const s of ['m', 'f']) { if (!j[s]) continue; BUMP_POSE[s] = {}; for (const [n, a] of Object.entries(j[s])) BUMP_POSE[s][n] = new THREE.Quaternion().fromArray(a); } }
+  try { const j = await (await fetch(asset('assets/models/bump_pose.json?v=2'))).json(); for (const s of ['m', 'f']) { if (!j[s]) continue; BUMP_POSE[s] = {}; for (const [n, a] of Object.entries(j[s])) BUMP_POSE[s][n] = new THREE.Quaternion().fromArray(a); } }
   catch (e) { console.warn('[real] 墊球手型載入失敗', e); }
 }
 export function preloadReal() {
@@ -626,7 +663,7 @@ export function driveReal(av, dt) {
     const fix = new THREE.Quaternion().setFromUnitVectors(fd, l).multiply(hq);
     setWorldQ(hb, hq.slerp(fix, (ang - MAX) / ang));
   }
-  // 4b. 墊球：套使用者確認的定案手型（avatar-real.html 的 bumpPose，存在 assets/models/bump_pose.json：雙手掌心朝上並排、手指交疊、大拇指抬起、手腕靠攏）
+  // 4b. 墊球：套使用者確認的定案手型（2026-12-01 照使用者的照片重擺：右手四指收在左手裡、兩根大拇指併排往前下方；存在 assets/models/bump_pose.json。以前是雙手掌心朝上並排、手指交疊、大拇指抬起、手腕靠攏）
   //   手型相對上身固定；整個平台繞兩肩連線轉到公仔手的方向（球的高度），兩隻手的相對位置完全不變
   { const bp = BUMP_POSE[T.s], bw = R.bumpW = (R.bumpW || 0) + ((tk === 'bump' && bp ? 1 : 0) - (R.bumpW || 0)) * Math.min(1, dt * 12);
     if (bw > 0.01 && bp) {
@@ -663,6 +700,7 @@ export function driveReal(av, dt) {
     const hy = (wpos(B.thigh_l).y + wpos(B.thigh_r).y) / 2, want = gp.y + av.realSeat * ds;
     root.position.y += (want - hy) / gs; root.updateMatrixWorld(true); R.offY = null;
   }
+  halfHips(B);
   if (OBST) netPush(R, g, ds);
   // 6. 衣服下擺、項鍊的慣性
   clothStep(R, dt); neckStep(R, dt);
@@ -708,99 +746,8 @@ function neckStep(R, dt) {
   S.piv.rotation.x = -S.a;
 }
 
-// ---------- 第一人稱的手（2026-11-30 使用者：第一人稱還是舊的手）：從新角色身上只拿手臂、手掌、手指和袖子 ----------
-const ARM_GEO = new WeakMap();
-function armGeo(o) {   // 三個頂點都主要跟著手臂骨頭的三角形才留下（每個網格只算一次）
-  if (ARM_GEO.has(o.geometry)) return ARM_GEO.get(o.geometry);
-  const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, arm = o.skeleton.bones.map(b => /^(upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)_/.test(b.name));
-  const ok = new Uint8Array(si.count);
-  for (let i = 0; i < si.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (arm[si.getComponent(i, k)]) w += sw.getComponent(i, k); ok[i] = w > 0.5 ? 1 : 0; }
-  const n = g.index ? g.index.count : si.count, at = (i) => (g.index ? g.index.getX(i) : i), idx = [];
-  for (let i = 0; i < n; i += 3) { const a = at(i), b = at(i + 1), c = at(i + 2); if (ok[a] && ok[b] && ok[c]) idx.push(a, b, c); }
-  const ng = new THREE.BufferGeometry(); for (const [k, v] of Object.entries(g.attributes)) ng.setAttribute(k, v); ng.setIndex(idx);
-  // 靠近肩膀的頂點有一部分跟著鎖骨、上身（第一人稱只動手臂，那些骨頭留在原地會把袖子拉成長條）→ 那一部分改跟同一側的上臂
-  const names = o.skeleton.bones.map(b => b.name), upper = { l: names.indexOf('upperarm_l'), r: names.indexOf('upperarm_r') }, I2 = si.clone();
-  for (const i of new Set(idx)) {
-    let side = 'l', best = 0; for (let k = 0; k < 4; k++) { const b = si.getComponent(i, k), w = sw.getComponent(i, k); if (arm[b] && w > best) { best = w; side = names[b].slice(-1); } }
-    for (let k = 0; k < 4; k++) if (!arm[si.getComponent(i, k)]) I2.setComponent(i, k, upper[side]);
-  }
-  ng.setAttribute('skinIndex', I2);
-  ARM_GEO.set(g, ng); return ng;
-}
-export function makeRealArms(look, kitArg) {
-  const L = realLookOf(look, kitArg), T = TPL[L.sx]; if (!T) return null;
-  const root = cloneSkeleton(T.root), parts = {}; let skel = null;
-  root.traverse(o => { if (o.isMesh) { parts[o.name] = o; if (o.skeleton) skel = o.skeleton; } });
-  for (const n of ['shorts', 'shoes']) parts[n].parent.remove(parts[n]);
-  const R = { T, root, parts, skel, B: boneMap(skel), look: L, jer: canvasTex(1024, 512), w: 0, f: {} };
-  for (const b of skel.bones) b.userData.rest = T.B[b.name].userData.rest.clone();
-  parts.Human.geometry = armGeo(parts.Human); parts.jersey.geometry = armGeo(parts.jersey);
-  parts.Human.material = toon({ color: L.skin });
-  const J = jerseyMats(R); parts.jersey.material = J.m; R.jU.uTrim.value.set(L.trim); drawJersey(R.jer, L);
-  makeOutline(parts.Human, 0.0012, outlineMat(0.0012, true)); makeOutline(parts.jersey, 0.0012, J.ol);
-  bodyAcc(R, { wrist: L.eq && L.eq.wrist });
-  root.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } o.userData.noPick = true; });
-  patchLit(root);
-  root.position.set(0, 0, 0); root.rotation.set(0, Math.PI, 0); root.scale.setScalar(T.k);   // 角色面向 +z，鏡頭看 -z
-  return R;
-}
-export function disposeRealArms(R) {   // 幾何跟角色共用，只清自己的材質和球衣貼圖
-  if (!R) return; R.root.parent?.remove(R.root); R.jer.t.dispose(); R.parts.Human.material.dispose(); R.parts.jersey.material.dispose();
-}
-// arms＝{ l, r }：S 肩膀、E 手肘往哪邊彎的提示、W 手腕、F 手指方向、N 掌心方向（都是 root 上一層的座標）；kind＝手型；tilt＝接球轉平台的角度（四元數）
-export function poseRealArms(R, arms, kind, tilt, dt) {
-  const T = R.T, B = R.B, P = R.root.parent; if (!P) return;
-  P.updateWorldMatrix(true, false);
-  for (const b of R.skel.bones) b.quaternion.copy(b.userData.rest);
-  for (const sd of ['l', 'r']) { const u = B['upperarm_' + sd]; if (!u.userData.p0) u.userData.p0 = u.position.clone(); u.position.copy(u.userData.p0); }
-  R.root.updateMatrixWorld(true);
-  const toW = (v) => v.clone().applyMatrix4(P.matrixWorld), dirW = (v) => v.clone().transformDirection(P.matrixWorld), pq = P.getWorldQuaternion(new THREE.Quaternion());
-  const frame = (Y, Z) => { const X = new THREE.Vector3().crossVectors(Y, Z).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, new THREE.Vector3().crossVectors(X, Y))); };
-  const bp = BUMP_POSE[T.s], bump = kind === 'bump' && bp, k = 1 - Math.exp(-dt * 16);
-  R.w += ((bump ? 1 : 0) - R.w) * k; if (Math.abs((bump ? 1 : 0) - R.w) < 0.01) R.w = bump ? 1 : 0;
-  // 接球：整組照確認過的疊掌手型，繞兩肩連線轉到要的高度，再跟著平台左右轉（兩隻手的相對位置不變）
-  let BP = null;
-  if (bp && R.w > 0) {
-    for (const n of Object.keys(bp)) B[n].quaternion.copy(bp[n]); R.root.updateMatrixWorld(true);
-    const ul = wpos(B.upperarm_l), ur = wpos(B.upperarm_r), M0 = ul.clone().add(ur).multiplyScalar(0.5), C = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).sub(M0), len = C.length();
-    const Mt = toW(arms.l.S).add(toW(arms.r.S)).multiplyScalar(0.5), D = toW(arms.l.W).add(toW(arms.r.W)).multiplyScalar(0.5).sub(Mt), far = D.length(), axis = ul.clone().sub(ur).normalize();
-    const tw = pq.clone().multiply(tilt).multiply(pq.clone().invert()), D0 = D.clone().applyQuaternion(tw.clone().invert());
-    Mt.addScaledVector(D, Math.max(0, far - len) / (far || 1));   // 真的手臂比較短：肩膀往前一點，手還是在原本看得到的地方
-    C.addScaledVector(axis, -C.dot(axis)).normalize(); D0.addScaledVector(axis, -D0.dot(axis)).normalize();
-    const ang = Math.atan2(new THREE.Vector3().crossVectors(C, D0).dot(axis), C.dot(D0)), rot = tw.multiply(new THREE.Quaternion().setFromAxisAngle(axis, ang));
-    BP = {}; for (const sd of ['l', 'r']) { const u = B['upperarm_' + sd]; BP[sd] = { p: wpos(u).sub(M0).applyQuaternion(rot).add(Mt), q: rot.clone().multiply(u.getWorldQuaternion(new THREE.Quaternion())) }; }
-    for (const n of Object.keys(bp)) B[n].quaternion.copy(B[n].userData.rest); R.root.updateMatrixWorld(true);
-  }
-  const hk = { set: 'set', setPush: 'set', setBack: 'set', hold: 'set', bump: 'bump', block: 'block', cock: 'spike', swing: 'spike' }[kind] || 'natural';
-  for (const sd of ['l', 'r']) {
-    const a = arms[sd], up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = toW(a.S), W = toW(a.W);
-    const ln = R['len_' + sd] || (R['len_' + sd] = [wpos(up).distanceTo(wpos(lo)), wpos(lo).distanceTo(wpos(ha))]), L1 = ln[0], L2 = ln[1];
-    const d = W.clone().sub(S); let len = d.length(); d.normalize();
-    const max = (L1 + L2) * 0.985; if (len > max) { S.addScaledVector(d, len - max); len = max; }   // 伸得比手臂還遠：肩膀跟著往前送（手臂長度不變、不會拉長變形）
-    len = Math.max(len, Math.abs(L1 - L2) + 0.02);
-    const c = Math.max(-1, Math.min(1, (L1 * L1 + len * len - L2 * L2) / (2 * L1 * len))), pole = toW(a.E).sub(S); pole.addScaledVector(d, -pole.dot(d)); if (pole.lengthSq() < 1e-6) pole.copy(dirW(V(0, -1, 0))).addScaledVector(d, -dirW(V(0, -1, 0)).dot(d)); pole.normalize();
-    const u = d.clone().multiplyScalar(c).addScaledVector(pole, Math.sqrt(1 - c * c)), l = d.clone().multiplyScalar(len).addScaledVector(u, -L1).normalize();
-    // 手肘的彎曲面：前臂往 pole 的反方向彎 → 上臂、前臂的轉向都照這個面（跟公仔關節同一套校正 T.C）
-    const Zu = pole.clone().negate().addScaledVector(u, pole.dot(u)).normalize(), qu = frame(u.clone().negate(), Zu), X = V(1, 0, 0).applyQuaternion(qu), ql = frame(l.clone().negate(), new THREE.Vector3().crossVectors(X, l.clone().negate()));
-    up.position.copy(up.parent.worldToLocal(S.clone())); up.updateMatrixWorld(true);
-    setWorldQ(up, qu.multiply(T.C['upperarm_' + sd])); setWorldQ(lo, ql.clone().multiply(T.C['lowerarm_' + sd]));
-    // 手掌：手指朝 F、掌心朝 N；手腕轉動的量分一半多給前臂（真人的前臂會跟著轉，手腕才不會像擰毛巾）
-    const f = dirW(a.F).normalize(), n = dirW(a.N); n.addScaledVector(f, -n.dot(f)).normalize();
-    const rest = T.handRest[sd], mL = new THREE.Matrix4().makeBasis(rest.fl, rest.nl, new THREE.Vector3().crossVectors(rest.fl, rest.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
-    const qh = new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), dq = qh.clone().multiply(ql.clone().multiply(T.C['hand_' + sd]).invert());
-    let tw = 2 * Math.atan2(dq.x * l.x + dq.y * l.y + dq.z * l.z, dq.w); tw = Math.atan2(Math.sin(tw), Math.cos(tw));
-    rotWorld(lo, l, tw * 0.6); setWorldQ(ha, qh);
-    // 手指（換手型時平滑）
-    const names = FINGER_BONES(sd), want = T.hands[hk][sd], cur = R.f[sd] || (R.f[sd] = want.map(q => q.clone()));
-    names.forEach((nm, j) => B[nm].quaternion.copy(cur[j].slerp(want[j], k)));
-    if (BP) {   // 跟接球手型混合（按下 V、放開時平滑切換）
-      const w = R.w, pos = wpos(up).lerp(BP[sd].p, w), q = up.getWorldQuaternion(new THREE.Quaternion()).slerp(BP[sd].q, w);
-      up.position.copy(up.parent.worldToLocal(pos)); up.updateMatrixWorld(true); setWorldQ(up, q);
-      for (const nm of ['lowerarm_' + sd, 'hand_' + sd, ...names]) if (bp[nm]) B[nm].quaternion.slerp(bp[nm], w);
-    }
-    up.updateMatrixWorld(true);
-  }
-}
+// 第一人稱的手在 js/fp-arms.js，要用到這裡的零件
+export const ARM_KIT = { TPL, BUMP_POSE, boneMap, wpos, setWorldQ, rotWorld, FINGER_BONES, toon, canvasTex, jerseyMats, drawJersey, makeOutline, bodyAcc, patchLit };
 
 // ---------- 給大廳、建角色畫面、遊戲用：做一個人物（看不見的公仔骨架＋新角色跟著它） ----------
 // look＝decodeLook() 的結果（有 look.real＝新代碼；舊 t2 代碼照髮型、眼睛款式對應過去）；kitArg＝隊服（'orange'、球隊球衣物件…）
