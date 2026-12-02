@@ -1,7 +1,7 @@
 /* Additional room-settings message only; existing game/presence payloads stay unchanged. */
 (() => {
   'use strict';
-  window.createRoomSettings = ({id, creator=false, send, changed, speed=.7, count=2, courtOf=()=>null}) => {
+  window.createRoomSettings = ({id, creator=false, preferredHost='', send, changed, speed=.7, count=2, courtOf=()=>null}) => {
     let order=[], settled=false, revision=0, timer, retry, beat=0, tactics='roles', lv=3, to=25, bestOf=1, view='free';   // lv＝AI 強度（隊友和對手一樣）、to＝每局分數、bestOf＝局數、view＝比賽中的視角（free 自由、first 只能第一人稱、third 只能第三人稱）
     count = Number.isInteger(count) && count>=1 && count<=6 ? count : 2;
     let flow={phase:'waiting',ready:[],picks:[],court:null,deadline:0,round:0};
@@ -61,7 +61,7 @@
       } else if(d.e==='state'){
         if(!Array.isArray(d.order)||d.order.length>20||d.order[0]!==from||!d.order.includes(id)||new Set(d.order).size!==d.order.length||!d.order.every(x=>typeof x==='string' && !departed.has(x))||!validSpeed(d.speed)||!Number.isInteger(d.revision))return;
         // Once discovered, only the current host can author rules or membership order.
-        if(settled && host()!==from)return;
+        if(settled && host()!==from && from!==preferredHost)return;
         if(settled && d.revision<revision)return;
         if(d.count!==undefined && (!Number.isInteger(d.count)||d.count<1||d.count>6))return;
         if(d.tactics!==undefined && !['roles','rotation'].includes(d.tactics))return;
@@ -84,7 +84,7 @@
       if(wasHost)elect();else{if(host()===id){revision++;state();}notify();}
       if(host()===id && flow.phase==='pick' && flow.ready.every(x=>flow.picks.includes(x)))finishPick();
     }
-    function start(){send({e:'hello',...members.get(id),request:true});timer=setTimeout(()=>{if(!settled)elect();},1200);retry=setInterval(()=>{if(settled && host()===id && flow.phase==='pick' && Date.now()>=flow.deadline)finishPick();if(Date.now()-beat>=5000){beat=Date.now();if(settled && host()===id)state();else if(!settled)send({e:'hello',...members.get(id),request:true});}},250);}
+    function start(){send({e:'hello',...members.get(id),request:true});timer=setTimeout(()=>{if(!settled && (!preferredHost || preferredHost===id))elect();},1200);retry=setInterval(()=>{if(settled && host()===id && flow.phase==='pick' && Date.now()>=flow.deadline)finishPick();if(Date.now()-beat>=5000){beat=Date.now();if(settled && host()===id)state();else if(!settled)send({e:'hello',...members.get(id),request:true});}},250);}
     return {start,receive,join,leave,get host(){return host();},get isHost(){return settled && host()===id;},get speed(){return speed;},
       get snapshot(){return snapshot();},get count(){return count;},
       setCount(n){if(!settled||host()!==id||flow.phase!=='waiting'||!Number.isInteger(n)||n<1||n>6)return false;count=n;flow.ready=flow.ready.slice(0,2*n);commit();return true;},
