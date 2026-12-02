@@ -10156,7 +10156,13 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   const me = !!by && by === vmMe(), name = by ? (me ? '你' : vmName(by)) : '';
   const c = { snd: snd.filter((e) => e.t - t0 >= start).map((e) => ({ ...e, t: e.t - t0 - start })), frames: clip, by: me ? 'me' : by, hit: hit ? hit.t - start : null, title: by ? `${name} ${HL_KIND[kind] || ''}得分` : '得分', kind, court: VM.c ? { x: VM.c.x, z: VM.c.z, rot: VM.c.rot || 0 } : null, m: HL.matchNo || 0 };   // m＝第幾場（不同場的電腦會用一樣的代號）
   if (me) HL.mine.push(c);
-  hlWipe(() => { if (!hlOpen([c], false)) hlFree(); });
+  const previewStart = Math.max(0, c.frames[c.frames.length - 1].t - 3), preview = {
+    ...c,
+    frames: c.frames.filter(f => f.t >= previewStart).map(f => ({ ...f, t: f.t - previewStart })),
+    snd: c.snd.filter(e => e.t >= previewStart).map(e => ({ ...e, t: e.t - previewStart })),
+    hit: c.hit == null ? null : Math.max(0, c.hit - previewStart),
+  };
+  hlWipe(() => { if (!hlOpen([preview], false)) hlFree(); });
   return true;
 }
 // 電腦發球是在擊球點直接變出球（沒有拋球）：重播補一段拋球——球在半空中突然出現的，往前 1 秒從發球的人手上拋上去，剛好落到擊球點
