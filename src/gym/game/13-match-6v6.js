@@ -323,7 +323,7 @@ function vmStaRings() {
     if (!g || v == null) continue;
     let r = STA_RING.get(id);
     if (!r) {
-      r = new THREE.Group(); const M = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });   // 深度往前推：遠處也不會跟地板打架
+      r = new THREE.Group(); const M = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: !coarse(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });   // 深度往前推：遠處也不會跟地板打架
       const bg = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.64, 48), M('#1B2638', 0.55)), fg = new THREE.Mesh(staArc(40), M('#30A46C', 0.95));
       bg.rotation.x = fg.rotation.x = -Math.PI / 2; fg.position.y = 0.003; bg.renderOrder = 20; fg.renderOrder = 21; r.add(bg, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
     }
@@ -510,7 +510,7 @@ function tutSnapshot() {
   const ct = vbCourt(), velocity = walk.vel || [0, 0];
   return { x: walk.x, z: walk.z, yaw: walk.yaw, pitch: walk.pitch,
     speed: Math.hypot(...velocity), sprint: (walk.keys.has('shift') || walk.joyRun) && Math.hypot(...velocity) > 0.1,
-    focused:!globalThis.document?.hidden && (locked() || !!walk.noLock), stamina: STA.v, crouch: !!walk.crouch, air: !!walk.air, airBlock: !!walk.air?.block,
+    focused:!globalThis.document?.hidden && (locked() || !!walk.noLock || coarse()), stamina: STA.v, crouch: !!walk.crouch, air: !!walk.air, airBlock: !!walk.air?.block,
     blkAim: walk.blkAim || 0, locked: locked(), tp: tpActive(), hold: !!walk.hold,
     nearNet: ct ? Math.abs(ct.lx) : null, onCourt: !!ct && Math.abs(ct.lx) <= 9 && Math.abs(ct.lz) <= 4.5,
     incoming: TUT_COACH.incoming() };
@@ -973,7 +973,7 @@ const TUT_COACH = {
     }
     if (this.id === 'move') return;
     const inRing = this.id !== 'block' || this.index===3 || Math.hypot(walk.x - this.ring.position.x, walk.z - this.ring.position.z) <= 0.8;
-    if (!this.feedReady(now, locked() && inRing)) return;
+    if (!this.feedReady(now, (locked() || coarse()) && inRing)) return;
     if (this.ball) { this.ball.m.removeFromParent(); const i = balls.indexOf(this.ball); if (i >= 0) balls.splice(i, 1); this.owned.delete(this.ball); }
     this.feed();
   },

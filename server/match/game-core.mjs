@@ -2589,7 +2589,7 @@ export function createGameCore(S = {}) {
       }
       if (this.id === 'move') return;
       const inRing = this.id !== 'block' || this.index===3 || Math.hypot(walk.x - this.ring.position.x, walk.z - this.ring.position.z) <= 0.8;
-      if (!this.feedReady(now, locked() && inRing)) return;
+      if (!this.feedReady(now, (locked() || coarse()) && inRing)) return;
       if (this.ball) { this.ball.m.removeFromParent(); const i = balls.indexOf(this.ball); if (i >= 0) balls.splice(i, 1); this.owned.delete(this.ball); }
       this.feed();
     },
