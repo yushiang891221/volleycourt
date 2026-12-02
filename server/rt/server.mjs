@@ -288,7 +288,9 @@ function openRankedRoom(match) {
   const plan = planFor(match), code = crypto.randomBytes(10).toString('hex').toUpperCase(), now = Date.now();
   const hAvg = t => match.teams[t].length ? match.teams[t].reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 1000), 0) / match.teams[t].length : null;
   const tg = [hAvg(0) ?? hAvg(1) ?? 1000, hAvg(1) ?? hAvg(0) ?? 1000], bots = ladder.fill(match.mode, match.ai, tg);   // 補位的 AI 帳號：分數接近那一隊（全 AI 的隊伍看對面）
-  for (let t = 0; t < 2; t++) { let j = 0; for (let k = 0; k < match.n; k++) { const slot = t * match.n + k; if (plan.picks[slot]) continue; const b = bots[t][j++], mode = match.mode, rating = b ? ladder.ratingOf(b, mode) : Math.round(match.lv * 2000), placed = b?.r[mode]?.games || 0; plan.roster[slot] = { name: b?.name || `AI 球員 ${k + 1}`, title: '電腦球員', rating, placed, tier: placed >= PLACEMENT_GAMES ? tierOf(rating) : null, bot: true }; } }
+  if (bots.some((team, t) => team.length !== match.ai[t])) throw new Error('AI 名單尚未完整載入，請稍後再配對');
+  for (let t = 0; t < 2; t++) { let j = 0; for (let k = 0; k < match.n; k++) { const slot = t * match.n + k; if (plan.picks[slot]) continue; const b = bots[t][j++], mode = match.mode, rating = ladder.ratingOf(b, mode), placed = b.r[mode]?.games || 0; plan.roster[slot] = { name: b.name, title: '電腦球員', rating, placed, tier: placed >= PLACEMENT_GAMES ? tierOf(rating) : null, bot: true }; } }
+  console.log('[配對] AI 名單', match.mode, JSON.stringify(bots.map(team => team.map(b => ({ id: b.id, name: b.name })))));
   rankedRooms.set(code, { bots, plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0 });
   L.data.rooms.push({ no: L.data.next++, name: `積分賽 ${match.mode}`, mode: match.mode, code, salt: '', passwordHash: '', count: match.teams.flat().length, status: 'waiting', host: '', hostToken: '', hostPlayer: '', hostName: '', latency: null, lastBeat: now, hidden: true, ranked: true, members: [] });
   L.save();

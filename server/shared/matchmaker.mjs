@@ -128,7 +128,7 @@ export function createRanked({ send, sockets, parties, openRoom, now = Date.now,
     for (const match of mm.tick()) {
       for (const k of match.keys) roster.delete(k);
       let room;
-      try { room = openRoom(match); } catch (err) { console.warn('[配對] 開房失敗', err && err.message); for (const p of match.teams.flat()) toPlayer(p.player, { k: 'mm-status', state: 'idle', reason: '開房失敗，請再按一次開始配對' }); continue; }
+      try { room = openRoom(match); } catch (err) { console.warn('[配對] 開房失敗', err && err.message); const reason = String(err && err.message || '').startsWith('AI 名單') ? err.message : '開房失敗，請再按一次開始配對'; for (const p of match.teams.flat()) toPlayer(p.player, { k: 'mm-status', state: 'idle', reason }); continue; }
       for (const p of match.teams.flat()) toPlayer(p.player, { k: 'mm-found', ...room.forPlayer(p.player) });
     }
     for (const e of mm.queue.values()) for (const p of e.players) toPlayer(p.player, { k: 'mm-status', state: 'searching', mode: e.mode, ...mm.status(e.key) });
