@@ -619,6 +619,44 @@ function makeAvatar(color, ch, team = -1, tj = null) {   // tj＝球隊球衣（
   if (REAL_ON && attachReal(av, look, kitArg, 1)) REAL_AVS.add(av);   // 新角色：公仔照舊在算（看不見），新角色每一格跟著它擺姿勢（js/avatar-real.js）
   return av;
 }
+let rankedPreview = null;
+window.renderRankedLoadingCharacters = () => {
+  try {
+    const data = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null'), plan = data?.plan;
+    const canvas = $('rl-character-canvas'); if (!plan || !canvas) return;
+    const count = plan.count || 2, six = count === 6, n = count, me = new URLSearchParams(location.search).get('me');
+    const mySlot = plan.picks?.indexOf(me) ?? -1, home = mySlot >= 0 ? Math.floor(mySlot / n) : 0, order = [home, 1 - home];
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    if (!rankedPreview) {
+      const gl = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+      gl.setPixelRatio(dpr); gl.setSize(canvas.clientWidth, canvas.clientHeight, false); gl.outputColorSpace = THREE.SRGBColorSpace;
+      const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xfff4df, 0x34435b, 2.1)); const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(-4, 8, 10); sc.add(key);
+      const cam = new THREE.OrthographicCamera(-5, 5, 3.1, -3.1, 0.1, 60); cam.position.set(0, 1.45, 24); cam.lookAt(0, 1.45, 0);
+      rankedPreview = { gl, sc, cam, made: '' };
+    }
+    const R = rankedPreview; R.gl.setPixelRatio(dpr); R.gl.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight), halfH = six ? 4.4 : 3.2, halfW = halfH * aspect;
+    R.cam.left = -halfW; R.cam.right = halfW; R.cam.top = halfH; R.cam.bottom = -halfH; R.cam.updateProjectionMatrix();
+    const stamp = JSON.stringify({ picks: plan.picks, me, peers: [...NET.peers].map(([id, p]) => [id, p.ch || '']) });
+    if (R.made !== stamp) {
+      while (R.sc.children.length > 2) R.sc.remove(R.sc.children[R.sc.children.length - 1]);
+      const span = six ? Math.min(halfW * 1.62, 12) : Math.min(halfW * 0.7, 5.2);
+      for (let shown = 0; shown < 2; shown++) {
+        const t = order[shown];
+        for (let k = 0; k < n; k++) {
+          const slot = t * n + k, id = plan.picks?.[slot], peer = id === me ? null : NET.peers.get(id);
+          const look = (id ? (id === me ? myChar() : peer?.ch) : null) || aiLook(id ? `loading-${id}` : `ai${t}${k}`);
+          const av = makeAvatar(t ? '#22A99B' : '#F28A3D', look, t), g = av.g;
+          const x = six ? -span / 2 + span * (k + .5) / n : (shown ? 1 : -1) * halfW * (k ? .25 : .75);
+          g.position.set(x, six ? (shown ? -1.55 : 1.55) : -0.15, 0); g.rotation.y = 0; g.scale.multiplyScalar(six ? .72 : 1.08); R.sc.add(g);
+        }
+      }
+      R.made = stamp;
+    }
+    R.gl.render(R.sc, R.cam);
+  } catch (e) { console.warn('[配對載入角色] 顯示失敗', e); }
+};
+addEventListener('resize', () => { if (rankedPreview) window.renderRankedLoadingCharacters(); });
 // 新角色不要伸進排球網（只動畫面）：每面排球場的網子（場地中線、左右各 5.5 m、上緣 2.43 m）
 setRealObstacles(() => state ? state.items.filter((it) => { const def = CAT[it.type]; return def && def.court && (it.mode === 'lines' ? def.court : it.use || def.court) === 'vb' && !STOW.has(it.id); }).map((it) => [...toWorldOf(it, 0, -5.5), ...toWorldOf(it, 0, 5.5), 2.43]) : []);
 // 畫面要畫之前：場上看得到的新角色都跟著自己的公仔擺好
