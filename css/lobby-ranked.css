@@ -112,11 +112,11 @@ html:not(.m-touch) #lobby-shell .chat:not(.is-collapsed) .messages { flex:1; min
 .rb-hint { margin:4px 18px 0; font-size:11px; color:#A9B6D1; }
 .rb-list, .rb-me ul { list-style:none; margin:0; padding:8px 14px; display:flex; flex-direction:column; gap:6px; }
 .rb-list { overflow:auto; flex:1; min-height:120px; }
-.rb-row { display:grid; grid-template-columns:52px 48px minmax(0,1fr) auto; align-items:center; gap:10px; padding:6px 14px 6px 8px; background:linear-gradient(90deg, #172E5C, #0b2c24); border:1px solid #FFB81C26; clip-path:polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); cursor:context-menu; user-select:none; -webkit-touch-callout:none; }
+.rb-row { display:grid; grid-template-columns:52px 62px minmax(0,1fr) auto; align-items:center; gap:10px; padding:6px 14px 6px 8px; background:linear-gradient(90deg, #172E5C, #0b2c24); border:1px solid #FFB81C26; clip-path:polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); cursor:context-menu; user-select:none; -webkit-touch-callout:none; }
 .rb-row.me { border-color:#FFB81C; background:linear-gradient(90deg, #3a3315, #172E5C); }
 .rb-rank { font:700 28px Anton, sans-serif; text-align:center; color:#EADFC8; font-style:italic; }
 .rb-rank.top1 { color:#FFB81C; } .rb-rank.top2 { color:#d6dde2; } .rb-rank.top3 { color:#d08a4e; }
-.rb-avatar { width:44px; height:55px; object-fit:cover; object-position:50% 15%; border-radius:6px; background:#12264D; border:1px solid #FFB81C33; }
+.rb-avatar { width:58px; height:58px; object-fit:cover; object-position:50% 50%; border-radius:50%; background:#12264D; border:1px solid #FFB81C66; }
 .rb-who { display:flex; flex-direction:column; min-width:0; }
 .rb-who strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15px; }
 .rb-who small { color:#FFB81C; font-size:12px; }

@@ -2,6 +2,7 @@
 // 每列只顯示：名次、頭像、名稱、段位、分數（使用者 2026-11-18 定）；右鍵（手機長按）打開個人檔案。
 import { tierOf, tierIcon } from './ranks.js';
 import { getAccountService, authMode } from './auth.js';
+import { myLookCode } from './appearance.js';
 
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SCOPES = [['all', '全服'], ['friends', '好友'], ['team', '球隊']];
@@ -20,7 +21,7 @@ function avatars(box) {
   const imgs = [...box.querySelectorAll('img.rb-avatar[data-look]')].filter(i => i.dataset.look).slice(0, 30);   // 只畫前 30 個（每個頭像要開一次 3D）
   avatarQueue = avatarQueue.then(async () => {
     const { preview } = await import('./character-panel.js');
-    for (const img of imgs) { if (!img.isConnected) continue; try { preview(img, img.dataset.look, { w: 64, h: 80, tight: true, jersey: 'orange' }); } catch (_) { /* 畫不出來就留預設頭像 */ } await new Promise(r => setTimeout(r, 0)); }
+    for (const img of imgs) { if (!img.isConnected) continue; try { preview(img, img.dataset.look, { w: 96, h: 96, head: true, jersey: 'orange' }); } catch (_) { /* 畫不出來就留預設頭像 */ } await new Promise(r => setTimeout(r, 0)); }
   }).catch(() => {});
 }
 
@@ -72,9 +73,10 @@ async function load(d) {
     const rows = data?.rows || [], mine = data?.me || {};
     list.innerHTML = rows.length ? rows.map(r => row(r, false)).join('') : `<li class="rb-empty">${scope === 'team' ? '加入球隊後，這裡會列出隊友的排名' : '還沒有人上榜：打滿 10 場積分賽就會出現在這裡'}</li>`;
     rows.forEach((r, i) => { if (mine.rank === r.rank) list.children[i]?.classList.add('me'); });
-    me.innerHTML = mine.rank ? `<ul>${row({ rank: mine.rank, name: '你', rating: mine.rating, look: '' }, true)}</ul>`
+    me.innerHTML = mine.rank ? `<ul>${row({ rank: mine.rank, name: '你', rating: mine.rating, look: myLookCode() }, true)}</ul>`
       : `<p>你還沒上榜：${mine.need > 0 ? `再打 ${mine.need} 場積分賽就能上榜` : '14 天內打一場積分賽就會回到榜上'}（目前 ${mine.rating ?? 1000} 分）</p>`;
     avatars(list);
+    avatars(me);
   } catch (e) {
     if (d.dataset.loading !== key) return;
     list.innerHTML = `<li class="rb-empty">${esc(String(e.message || '').includes('PGRST202') || String(e.message || '').includes('ranked_leaderboard') ? '排行榜還沒開通' : e.message || '讀取排行榜失敗')}</li>`;
