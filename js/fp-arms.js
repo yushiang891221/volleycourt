@@ -290,6 +290,57 @@ export function swingAt(side, t) {
   return { W: mix(1), E: mix(2), F: mix(3).normalize(), N: mix(4).normalize() };
 }
 
+// ---------- 舉球包球（2026-12-02 使用者：手穿模球；照宣傳片的做法） ----------
+// 包球的手型：宣傳片 volleygame/宣傳片/full/v2/grip.js 照使用者的第一人稱實體照片算出來的（皮膚表面貼著球，手指離球面 1 公釐內）。
+//   x 手指角度（0～15 四指［張開, 指根, 中間, 指尖］、16～20 拇指）；w 手腕、f 手指方向、n 掌心方向（左手；球心為原點、z 朝眼睛、單位公尺）。[男, 女]
+const GRIP = [{"x": [0.0139, 0.2443, 0.2528, 0.0869, -0.32, 0.265, 0.0813, 0.1841, -0.32, 0.3, 0.0651, 0.14, -0.4386, -0.0208, 0.5986, 0.1287, 0.6, 0.261, 0.595, 0.1425, 0.0444], "w": [-0.132, -0.1052, 0.0254], "f": [0.078, 0.8834, 0.4621], "n": [0.8961, 0.1411, -0.4209]}, {"x": [0.2901, -0.169, 0.0937, 0.1013, -0.2975, 0.2353, 0.1103, 0.1852, -0.1272, 0.4928, 0.0611, 0.1034, 0.4377, 0.9474, 0.1513, 0.14, 0.5997, -0.1568, 0.6, 0.0185, -0.0439], "w": [-0.1486, -0.086, 0.0554], "f": [0.3348, 0.8669, 0.3693], "n": [0.5242, 0.1543, -0.8375]}];
+const F4 = ['index', 'middle', 'ring', 'pinky'];
+function setFingers(R, s, x) {   // 手指照 x 擺（以手骨頭現在的方向為準）
+  const B = R.B, { wpos, rotWorld } = K;
+  for (const f of [...F4, 'thumb']) for (const j of [1, 2, 3]) B[`${f}_0${j}_${s}`].quaternion.copy(B[`${f}_0${j}_${s}`].userData.rest);
+  B['hand_' + s].updateMatrixWorld(true);
+  const h = wpos(B['hand_' + s]), fd = wpos(B['middle_01_' + s]).sub(h).normalize(), ac = wpos(B['index_01_' + s]).sub(wpos(B['pinky_01_' + s])), n = V(0, 0, 0).crossVectors(fd, ac).normalize();
+  if (n.dot(wpos(B['thumb_02_' + s]).sub(h)) < 0) n.negate();
+  ac.addScaledVector(fd, -ac.dot(fd)).normalize(); const k = Math.sign(V(0, 0, 0).crossVectors(n, fd).dot(ac)) || 1;
+  F4.forEach((f, i) => {
+    const [sp, a, b, c] = x.slice(i * 4, i * 4 + 4), J = [1, 2, 3].map((j) => B[`${f}_0${j}_${s}`]);
+    rotWorld(J[0], n, k * sp); J[0].updateMatrixWorld(true);
+    const ax = V(0, 0, 0).crossVectors(wpos(J[1]).sub(wpos(J[0])).normalize(), n).normalize();
+    [a, b, c].forEach((g, j) => { rotWorld(J[j], ax, g); J[j].updateMatrixWorld(true); });
+  });
+  const [tn, tf, ti, t2, t3] = x.slice(16, 21), T = [1, 2, 3].map((j) => B[`thumb_0${j}_${s}`]);
+  rotWorld(T[0], n, k * tn); rotWorld(T[0], fd, k * tf); rotWorld(T[0], V(0, 0, 0).crossVectors(fd, n).normalize(), ti); T[0].updateMatrixWorld(true);
+  const bend = V(0, 0, 0).crossVectors(wpos(T[1]).sub(wpos(T[0])).normalize(), n).normalize();
+  rotWorld(T[1], bend, t2); T[1].updateMatrixWorld(true); rotWorld(T[2], bend, t3); T[2].updateMatrixWorld(true);
+}
+// 球心 c（鏡頭座標）→ 這隻手包球時的手腕、手肘提示、手指方向、掌心方向
+function gripArm(sex, c, sd) {
+  const G = GRIP[sex], m = sd === 'l' ? 1 : -1, z = c.clone().negate().normalize(), x = V(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x);
+  const M = (v) => V(0, 0, 0).addScaledVector(x, v[0] * m).addScaledVector(y, v[1]).addScaledVector(z, v[2]);
+  return { W: M(G.w).add(c), E: V(0.62 * -m, -0.72, -0.22), F: M(G.f).normalize(), N: M(G.n).normalize() };
+}
+// 手指不能插進球裡：每根手指從指根到指尖一節一節檢查，指節、指尖進到球面裡就把那一節往外打開，打開到剛好貼著球面
+//   （手搆不太到球、男女手長不同，套好的手型都會差一點，靠這一步保證不穿模）。cW＝球心（世界座標）、rMin＝球半徑＋手指的厚度
+function unclip(R, sd, cW, rMin) {
+  const B = R.B, { wpos, rotWorld } = K, h = wpos(B['hand_' + sd]), fd = wpos(B['middle_01_' + sd]).sub(h).normalize(), ac = wpos(B['index_01_' + sd]).sub(wpos(B['pinky_01_' + sd])), n = V(0, 0, 0).crossVectors(fd, ac).normalize();
+  if (n.dot(wpos(B['thumb_02_' + sd]).sub(h)) < 0) n.negate();
+  for (const f of [...F4, 'thumb']) {
+    const J = [1, 2, 3].map((j) => B[`${f}_0${j}_${sd}`]);
+    for (let j = 0; j < 3; j++) {
+      const worst = () => { const p = J.map((b) => wpos(b)), tip = p[2].clone().add(p[2].clone().sub(p[1]).multiplyScalar(0.75)); return Math.min(...[...p.slice(j + 1), tip].map((q) => q.distanceTo(cW))) - rMin; };
+      if (worst() >= 0) continue;
+      const ax = V(0, 0, 0).crossVectors(wpos(J[Math.min(j + 1, 2)]).sub(wpos(J[j])).normalize(), n).normalize(), q0 = J[j].quaternion.clone();
+      const at = (a) => { J[j].quaternion.copy(q0); rotWorld(J[j], ax, a); J[j].updateMatrixWorld(true); return worst(); };
+      const sg = at(-0.12) > at(0.12) ? -1 : 1; let a0 = 0, a1 = sg * 1.1;
+      if (at(a1) < 0) continue;   // 打開到底還是碰到（手掌本身就貼著球）：就停在打最開的地方
+      for (let it = 0; it < 10; it++) { const m = (a0 + a1) / 2; if (at(m) < 0) a0 = m; else a1 = m; }
+      at(a1);
+    }
+  }
+}
+// open＝球還沒進手裡：手指先張開一點（球到手上才收成包球的樣子）
+const gripX = (sex, open) => GRIP[sex].x.map((v, i) => (i < 16 ? (i % 4 === 0 ? v + open * [0.06, 0, -0.06, -0.14][i / 4] : v - open * [0, 0.2, 0.24, 0.12][i % 4] * (i >= 12 ? 2 : 1)) : v - (i > 18 ? open * 0.2 : 0)));
+
 const HAND = { set: 'fpset', setPush: 'fpopen', setBack: 'fpblock', setBackOut: 'fpopen', hold: 'set', bump: 'bump', block: 'fpblock', cock: 'relax', swing: 'fpspike', jumpUp: 'fpopen' };
 const LIMIT = { swing: 1.15, set: 1.3, setPush: 1.15, setBack: 1.15, setBackOut: 1.15, block: 1.1, jumpUp: 1 };   // 手腕最多折幾弧度（舉球、攔網真人也會往後折 60～70 度）
 // 攔網、舉球推出去：手臂打直，從肩膀到手腕朝這個方向（左手；右手 x 相反）。肩膀在畫面外，往後下方移到這條線上，手的位置和手臂長度不變
@@ -299,7 +350,7 @@ const TWIST = { set: 0.85, setPush: 0.85, block: 0.85 };   // 掌心轉向的量
 const IN_FRONT = new Set(['block', 'cock', 'swing', 'jumpUp', 'jumpBack']);
 // arms＝{ l, r }：S 肩膀、E 手肘往哪邊彎的提示、W 手腕、F 手指方向、N 掌心方向（都是 root 上一層＝鏡頭座標）
 // kind＝姿勢名稱；tilt＝接球時轉平台的角度；opt：lead＝按下揮臂還沒碰到球、stop＝手停在球上的那一瞬間、kick＝{ p 位移, r 手腕往後折 }（被球撞到）、snap＝手剛出現
-export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
+export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {   // eslint-disable-line no-param-reassign
   const { T, B } = R, P = R.root.parent; if (!P) return;
   const { wpos, setWorldQ, rotWorld, FINGER_BONES, BUMP_POSE } = K, kick = opt.kick || { p: V(0, 0, 0), r: 0 };
   if (opt.snap) { R.cur = {}; R.f = {}; R.w = kind === 'bump' ? 1 : 0; }   // 手剛出現：直接擺好，不從上一次的位置飄過來
@@ -319,6 +370,9 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
   else R.tt = -0.13;
   R.lead = kind === 'cock' && !!opt.lead; R.kind = kind;
 
+  // ---- 舉球包球：opt.grip＝{ w 程度, c 球心（鏡頭座標）, open 手指張開 }；手腕、手掌照包球的手型，球到哪手就到哪
+  const gr = opt.grip && opt.grip.w > 0.01 && (kind === 'set' || kind === 'setPush' || kind === 'setBackOut') ? opt.grip : null, sexI = T.s === 'f' ? 1 : 0;
+  if (gr) { const mix = (a, b) => ({ S: a.S, E: a.E.clone().lerp(b.E, gr.w), W: a.W.clone().lerp(b.W, gr.w), F: a.F.clone().lerp(b.F, gr.w).normalize(), N: a.N.clone().lerp(b.N, gr.w).normalize() }); arms = { l: mix(arms.l, gripArm(sexI, gr.c, 'l')), r: mix(arms.r, gripArm(sexI, gr.c, 'r')) }; }
   // ---- 接球：兩手照定案的握法。身體轉一半、手再往那一側擺 → 靠近那側的手肘彎一點（短），另一隻伸直、肩膀往前（長）
   const bp = BUMP_POSE[T.s], bump = kind === 'bump' && bp, k = 1 - Math.exp(-dt * 16);
   R.w += ((bump ? 1 : 0) - R.w) * k; if (Math.abs((bump ? 1 : 0) - R.w) < 0.01) R.w = bump ? 1 : 0;
@@ -353,12 +407,12 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
   for (const sd of ['l', 'r']) {
     const sx = sd === 'l' ? -1 : 1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd];
     // 目標：扣球照時間表，其他照姿勢表；平滑靠過去（甩的時候幾乎不平滑，才有速度）
-    const src = swinging ? { S: V(sx * 0.19, -0.27, 0.06), ...swingAt(sd, R.tt) } : arms[sd], rate = kind === 'swing' ? 1 : 1 - Math.exp(-dt * (R.lead ? 40 : 24));
+    const tr = opt.track || 0, src = swinging ? { S: V(sx * 0.19, -0.27, 0.06), ...swingAt(sd, R.tt) } : arms[sd], rate = kind === 'swing' || gr ? 1 : Math.max(tr, 1 - Math.exp(-dt * (R.lead ? 40 : 24)));   /* 包球時手直接到位（包的程度由 gr.w 慢慢加），手和手指才不會一個先到一個慢到 */   // tr＝舉球包著球：手直接跟著球
     const cur = R.cur[sd] || (R.cur[sd] = { S: src.S.clone(), E: src.E.clone(), W: src.W.clone(), F: src.F.clone(), N: src.N.clone() });
     for (const n of ['S', 'E', 'W', 'F', 'N']) cur[n].lerp(src[n], rate); cur.F.normalize(); cur.N.normalize();
     const own = kind !== 'swing' || sd === 'r' ? 1 : 0.25, S = toW(cur.S), W = toW(cur.W.clone().addScaledVector(kick.p, own)), hint = toW(cur.E.clone().addScaledVector(kick.p, own * 0.5));
     const ln = R['len_' + sd] || (R['len_' + sd] = [wpos(up).distanceTo(wpos(lo)), wpos(lo).distanceTo(wpos(ha))]), L1 = ln[0], L2 = ln[1];
-    if (R.sd && R.st > 0.001) S.lerp(W.clone().addScaledVector(dirW(V(-sx * R.sd[0], R.sd[1], R.sd[2])).normalize(), -(L1 + L2) * 0.984), R.st);
+    if (R.sd && R.st > 0.001) S.lerp(W.clone().addScaledVector(dirW(V(-sx * R.sd[0], R.sd[1], R.sd[2])).normalize(), -(L1 + L2) * 0.984), R.st * (gr ? 1 - gr.w : 1));   /* 手還包著球往上送：肩膀先不拉直（不然肩膀、袖子跟著上來跑進畫面） */
     const d = W.clone().sub(S); let len = d.length(); d.normalize();
     const max = (L1 + L2) * 0.985; if (len > max) { const push = Math.min(len - max, 0.06); S.addScaledVector(d, push); len = Math.min(len - push, max); }   // 搆不到：肩膀最多往前送 6 公分，再遠手就停在伸直的地方（以前整個肩膀推到畫面裡，袖子佔半個畫面）
     len = Math.max(len, Math.abs(L1 - L2) + 0.02);
@@ -368,7 +422,7 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
     up.position.copy(up.parent.worldToLocal(S.clone())); up.updateMatrixWorld(true);
     setWorldQ(up, qu.clone().multiply(T.C['upperarm_' + sd])); setWorldQ(lo, ql.clone().multiply(T.C['lowerarm_' + sd]));
     // 手掌：手指朝 F、掌心朝 N；手指和前臂的夾角不超過人折得到的角度（約 48°，扣球下壓放寬），再加上被球撞到往後折
-    let f = dirW(cur.F).normalize(); const n = dirW(cur.N), lim = LIMIT[kind] ?? 0.84, bend = f.angleTo(l);
+    let f = dirW(cur.F).normalize(); const n = dirW(cur.N), lim = gr ? 3 : LIMIT[kind] ?? 0.84, bend = f.angleTo(l);   /* 包球：手腕照手型擺，不限制（限制了左右會差一點，手指就插進球裡） */
     if (bend > lim) f = l.clone().lerp(f, 0).applyQuaternion(Q().setFromAxisAngle(V(0, 0, 0).crossVectors(l, f).normalize(), lim));
     if (kick.r && own === 1) { const ax = V(0, 0, 0).crossVectors(n, f).normalize(), q = Q().setFromAxisAngle(ax, kick.r); f.applyQuaternion(q); n.applyQuaternion(q); }
     n.addScaledVector(f, -n.dot(f)).normalize();
@@ -378,6 +432,7 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
     rotWorld(lo, l, tw * (TWIST[kind] || 0.6)); setWorldQ(ha, qh);   // 手腕轉動的量大部分給前臂（真人的前臂會跟著轉，手腕才不會像擰毛巾）
     const names = FINGER_BONES(sd), want = T.hands[sd === 'l' && swinging ? 'fpopen' : hk][sd], fc = R.f[sd] || (R.f[sd] = want.map(q => q.clone()));
     names.forEach((nm, j) => B[nm].quaternion.copy(fc[j].slerp(want[j], kind === 'swing' ? 1 - Math.exp(-dt * 40) : k)));
+    if (gr) { const a = names.map((nm) => B[nm].quaternion.clone()); setFingers(R, sd, gripX(sexI, gr.open || 0)); names.forEach((nm, j) => B[nm].quaternion.copy(a[j]).slerp(B[nm].quaternion.clone(), gr.w)); }
     if (BP) {   // 跟接球的手混合（按下 V、放開時平滑切換）
       const w = R.w, t = BP[sd], pos = wpos(up).clone().lerp(t.p, w), q1 = up.getWorldQuaternion(Q()).slerp(t.qu, w), q2 = lo.getWorldQuaternion(Q()).slerp(t.ql, w), q3 = ha.getWorldQuaternion(Q()).slerp(t.qh, w);
       up.position.copy(up.parent.worldToLocal(pos)); up.updateMatrixWorld(true); setWorldQ(up, q1); setWorldQ(lo, q2); setWorldQ(ha, q3);
@@ -385,4 +440,6 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
     }
     up.updateMatrixWorld(true);
   }
+  if (gr) for (const sd of ['l', 'r']) { const u = B['upperarm_' + sd], m = toW(arms[sd].W.clone().addScaledVector(kick.p, 1)).sub(wpos(B['hand_' + sd])).multiplyScalar(gr.w); if (m.length() > 0.04) m.setLength(0.04);   /* 最多挪 4 公分：肩膀不會被拉進畫面 */ u.position.copy(u.parent.worldToLocal(wpos(u).add(m))); u.updateMatrixWorld(true); }
+  if (gr) { const cW = toW(gr.c); for (const sd of ['l', 'r']) unclip(R, sd, cW, 0.118 + (T.s === 'f' ? 0.0068 : 0.0075)); }
 }
