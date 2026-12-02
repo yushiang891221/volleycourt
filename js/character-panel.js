@@ -55,7 +55,12 @@ async function previewNow(img, code, opt) {
   const av = makePlayer(decodeLook(code), opt.jersey === undefined ? readWornJersey() || 'orange' : opt.jersey || 'orange'); av.g.rotation.y = opt.ang || 0; scene.add(av.g);   // 含裝備、穿著的球隊球衣
   syncReal(av); await realReadyOf(av); await realFontsOf(av); syncReal(av);
   const camera = new THREE.PerspectiveCamera(32, W / H, .05, 20);
-  if (opt.head) { camera.position.set(.12, 1.57, 1.05); camera.lookAt(0, 1.52, 0); }
+  if (opt.head) {
+    const target = av.real?.B?.head?.getWorldPosition(new THREE.Vector3()) || new THREE.Vector3(0, 1.3, 0);
+    target.y += 0.015;
+    camera.position.set(target.x, target.y + 0.02, target.z + 0.52);
+    camera.lookAt(target);
+  }
   else if (opt.tight) { camera.position.set(.25, 1.0, 2.65); camera.lookAt(0, .8, 0); } else { camera.position.set(.35, 1.0, 2.95); camera.lookAt(0, .78, 0); }   // tight＝裝備面板的大預覽；head＝天梯用大頭照
   previewR.render(scene, camera); img.src = previewR.domElement.toDataURL();
 }
