@@ -27,7 +27,7 @@ function css() {
 .mr-bar i span { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #E39B00, #FFD84F); transition: width .6s; }
 .mr-bar b { text-align: right; }
 .mr-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0; }
-.mr-stats div { background: rgba(255,255,255,.06); border-radius: 8px; padding: 6px 4px; text-align: center; } .mr-stats b { display: block; font-size: 18px; } .mr-stats small { color: #B8C2D0; font-size: 11.5px; }
+.mr-stats div { background: rgba(255,255,255,.06); border-radius: 8px; padding: 6px 4px; text-align: center; } .mr-stats .wide { grid-column: span 2; } .mr-stats b { display: block; font-size: 18px; } .mr-stats small { color: #B8C2D0; font-size: 11.5px; }
 .mr-say { background: rgba(242,183,5,.08); border-left: 3px solid #F2B705; border-radius: 6px; padding: 9px 12px; font-size: 13.5px; line-height: 1.75; }
 .mr-say p { margin: 0; }
 .mr-reward { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 14px; }
@@ -64,16 +64,16 @@ function commentary(my, st, isMvp, won) {
     `攔網得 ${st.b} 分、攔網碰球 ${st.bt} 次，網前很有壓迫感。`,
     `發球 ${st.sv} 次${st.a ? `、直接得 ${st.a} 分` : ''}，${st.es ? `失誤 ${st.es} 次` : '沒有失誤'}，發球很穩。`,
     `接了 ${st.rc} 球${st.eb ? `、只失誤 ${st.eb} 次` : '、沒有失誤'}${st.fs ? `，還救回 ${st.fs} 顆場外球` : ''}，防守很可靠。`,
-    `舉球 ${st.st} 次、助攻隊友得 ${st.as} 分，是球隊的指揮官。`,
+    `${st.sn ? `好舉球 ${st.sg}／${st.sn}` : `舉球 ${st.st} 次`}、助攻隊友得 ${st.as} 分${st.sf ? `，還把 ${st.sf} 顆不到位的球舉好` : ''}，是球隊的指揮官。`,
     `整場失誤只有 ${st.e} 次，打得非常穩。`,
   ][top];
   const low = BARS.map(([k, n]) => [k, n, my[k] | 0]).sort((a, b) => a[2] - b[2])[0];
   const tip = low[2] >= 70 ? '五個面向都很平均，沒有明顯弱點。' : {
     w: '比賽結果也算進評分：多拿分、少送分，和隊友一起把比分拉開。',
-    c: '得分貢獻偏低：多找機會進攻、或把球舉給好位置的攻擊手，分數會明顯提高。',
+    c: '得分貢獻偏低：多找機會進攻、或把隊友接不到位的球舉好，分數會明顯提高。',
     f: `效率偏低：這場失誤 ${st.e} 次，少一點冒險的球，評分會上升很多。`,
     p: '參與度偏低：碰球次數比隊友少，多跑位、主動去接球。',
-    r: `位置表現偏低：你這場主要在${ROLE[my.m] || '打球'}，${{ st: '舉出好球讓攻擊手得分會加分', rc: '接球時注意時機、減少接飛', sp: '多看對面空檔、別硬扣進攔網', bt: '攔網時機再抓準一點' }[my.m] || '多參與自己位置的工作'}。`,
+    r: `位置表現偏低：你這場主要在${ROLE[my.m] || '打球'}，${{ st: '把球舉到夠高、離網不太遠、攻擊手趕得到的位置，就算沒得分也會加分', rc: '接球時注意時機、減少接飛', sp: '多看對面空檔、別硬扣進攔網', bt: '攔網時機再抓準一點' }[my.m] || '多參與自己位置的工作'}。`,
   }[low[0]];
   const resultText = my.w == null ? '' : !won ? '這場沒贏下來，整隊評分會往下修；多拿分、少送分就會回來。' : my.w >= 85 ? '這場贏得漂亮！和隊友一起拉開比分，整隊評分也跟著加分。' : '贏下這場了！比賽結果也幫評分加分，繼續和隊友一起拿分。';
   return `<p>${esc(resultText)}</p><p>${esc(open)}${isMvp ? '　<b>全場最佳 MVP！</b>' : ''}</p>${strong ? `<p>💪 ${esc(strong)}</p>` : ''}<p>📈 ${esc(tip)}</p>`;
@@ -109,6 +109,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', my, i
         <div class="mr-stats">
           <div><b>${st.k}</b><small>扣球得分</small></div><div><b>${st.b}</b><small>攔網得分</small></div><div><b>${st.a}</b><small>發球得分</small></div><div><b>${st.as}</b><small>助攻</small></div>
           <div><b>${st.rc}</b><small>接球</small></div><div><b>${st.fs}</b><small>救球</small></div><div><b>${st.t}</b><small>碰球</small></div><div><b>${st.e}</b><small>失誤</small></div>
+          ${st.sn ? `<div class="wide"><b>${st.sg}／${st.sn}</b><small>好舉球</small></div><div class="wide"><b>${st.sf}</b><small>救球舉球（隊友接不到位還舉好）</small></div>` : ''}
         </div>
         <div class="mr-say">${commentary(my, st, isMvp, won)}</div>
         <div class="mr-reward" data-reward><small>經驗值計算中…</small></div>

@@ -70,7 +70,7 @@ function vmOpenMenu(c) {
     <p class="rk-sub">AI 強度（隊友和對手一樣）</p><div class="rk-seg">${vmLvChoices().map((k) => `<button type="button" data-vmlv="${k}" aria-pressed="${VM_OPT.lv === k}">${VM_LEVELS[k].name}</button>`).join('')}</div>
     <p class="rk-sub">要贏 2 分，最多打到 ${VM_OPT.to + 2} 分。球落在哪一邊的場內那一邊失分；打出界是最後碰球的那一隊失分（攔網碰到出界＝打手出界，攻擊方得分）；同一隊最多碰 3 次。高手以上的 AI 會上網攔網。</p>
     <div class="rk-btns">${mates[0] || opps.length ? `<button type="button" class="primary" data-vm="go">開始：你＋${mates[0] ? esc(mates[0].n) : 'AI'} 對 ${oppTxt}</button>` : ''}<button type="button"${mates[0] || opps.length ? '' : ' class="primary"'} data-vm="goai">開始：你＋AI 對 AI 隊</button><button type="button" data-vm="sta">⚙️ 體力設定</button><button type="button" data-vm="close">取消</button></div>
-    <p class="rk-sub" style="margin-top:10px">按住 V 接球（滑鼠左右轉手臂）、按住 Q 正舉／上手接球、E 背舉（按越久越大力，球到手上時放開）、C 舉球輪盤（AI 隊友要舉球時按 1～4＝喊球：4 號位／快攻／2 號位／後排中間）、W 助跑＋空白鍵起跳、空中按住滑鼠左鍵蓄力、放開扣球（金色格最強最準）、右鍵吊球、B 攔網、拿著球按左鍵發球</p></div>`;
+    <p class="rk-sub" style="margin-top:10px">按住 V 接球（滑鼠左右轉手臂）、按住 Q 正舉／上手接球、E 背舉（按越久越大力，球到手上時放開）、W 助跑＋空白鍵起跳、空中按住滑鼠左鍵蓄力、放開扣球（金色格最強最準）、右鍵吊球、B 攔網、拿著球按左鍵發球</p></div>`;
   m.hidden = false; unlockMouse();
 }
 function vmStart(c, sg, mateId, opps = [], seats = null) {
@@ -282,11 +282,11 @@ function vmFixSetter(...a) { return aiEngine().vmFixSetter(...a); }   /* B3：AI
 // 得分精華（WEB-025）：有人打出得分時，下一球等這麼久再擺發球位置（之後 2.5 秒吹哨）。重播一般在 6.6～7.9 秒播完回到現場，
 //   所以播完後約 2～3 秒就吹哨；重播太長還沒播完時（只剩落地後的畫面），擺發球位置會直接把它收掉。伺服器裁判也用同一個數字
 const HL_GAP = 7.0;
-function vmPoint(win, why) {
+function vmPoint(win, why, how) {   // how：'land' 球落地、'cross' 球過網犯規／標誌桿；沒有＝人的犯規（戰績要分開算）
   if (VM.phase !== 'rally') return;
   const L = VM.hlLast; VM.hlLast = null;   // 得分精華：最後碰球的是得分這一隊＝他打出這一分；對手失誤送分＝null（不重播）
   const by = L && L.team === win ? L.id : null, byK = by ? L.kind : undefined;
-  vmPerfPoint(win);   // WEB-010 戰績
+  vmPerfPoint(win, how);   // WEB-010 戰績
   const r = scorePoint(VM, win);   /* B2：比分、發球權、局數、換場判定在 engine/rules.js */
   sfx('whistle', 1);
   if (r.sideOut) { if (VM.six) vm6Rotate(win); else VM.srvIdx[win]++; }   // 拿回發球權：6 對 6 要輪轉
@@ -336,9 +336,9 @@ function vmJudge() {
   const [fx, fz] = vmL(b.floorHit[0], b.floorHit[1]), B = { x: fx, z: fz }, L = judgeLanding(B.x, B.z, VM.sg, VM.touch.team, BALL_R);   /* B2 */
   vmMark(b.floorHit[0], b.floorHit[1], L.inside);
   VM.land = [+b.floorHit[0].toFixed(3), +b.floorHit[1].toFixed(3), L.inside ? 1 : 0];   // 跟著得分訊息送給大家（伺服器裁判時每個真人都是加入者，以前看不到落點）
-  if (VM.ext) vmPoint(1 - VM.ext.team, '標誌桿外側的球沒救回來');   // 不管落在對面場內還是場外
-  else if (L.inside) vmPoint(L.winner, '落地得分');
-  else vmPoint(L.winner, 'OUT 出界');
+  if (VM.ext) vmPoint(1 - VM.ext.team, '標誌桿外側的球沒救回來', 'cross');   // 不管落在對面場內還是場外
+  else if (L.inside) vmPoint(L.winner, '落地得分', 'land');
+  else vmPoint(L.winner, 'OUT 出界', 'land');
 }
 // 攔網碰到球：手的位置閃一圈白光、跳出 TOUCH（打手出界時特別標出來，裁判也是看這個判）
 function vbTouchFx(pos, word) {

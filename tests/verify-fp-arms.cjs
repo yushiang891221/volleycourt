@@ -22,9 +22,18 @@ const set = html.match(/  set: pair\(\{ e: (\[[^\]]+\]), w: (\[[^\]]+\])/), push
 assert(Math.abs(sw[0]) >= 0.2 && sw[2] > -0.25, '舉球預備兩手要分開、靠近眼睛');
 assert(Math.abs(pw[0]) < Math.abs(sw[0]) && Math.abs(pw[0]) > 0.15, '推出去時往內收一點');
 
-// 接球握法：男女各 38 根骨頭
+// 接球握法（並拳式）：男女各 38 根骨頭；左右手互為鏡像（兩手都握拳、沒有一手包住另一手）
 const bump = JSON.parse(read('assets/models/bump_pose.json'));
 for (const s of ['m', 'f']) { assert.equal(Object.keys(bump[s]).length, 38); for (const q of Object.values(bump[s])) assert(Math.abs(Math.hypot(...q) - 1) < 1e-3, '旋轉要是單位長度'); }
+for (const s of ['m', 'f']) for (const f of ['index', 'middle', 'ring', 'pinky']) for (const i of [2, 3]) {   // 第二、三節只繞彎曲的軸轉：左右彎的角度要一樣，而且彎很多（握拳）
+  const ang = (sd) => 2 * Math.acos(Math.min(1, Math.abs(bump[s][`${f}_0${i}_${sd}`][3]))), l = ang('l'), r = ang('r');
+  assert(Math.abs(l - r) < 0.06, `${s} ${f}${i} 左右要對稱：${l.toFixed(2)} / ${r.toFixed(2)}`); if (i === 2) assert(l > 1.2, '要握拳');
+}
+assert(/sx \* apart, 0, 0\)\.applyQuaternion\(half\)\)\.add\(kick\.p\)/.test(arms) && /const turn = 2 \* Math\.acos/.test(arms), '前臂貼近：正中間最近、往旁邊擺稍微分開、被撞到時不張開');
+// 手形（2026-12-01 使用者：手形怪怪的）：拇指往上斜、每根手指各自張開；手背有指甲和指節
+const HN = new Function(real.match(/const HANDS = (\{[\s\S]*?\n\});/)[0] + ' return HANDS;')();
+for (const k of ['fpset', 'fpblock', 'fpspike', 'fpopen']) { const h = HN[k]; assert(h.fs.length === 4 && h.fc.length === 4 && h.fs[0] > 0 && h.fs[3] < h.fs[2] && h.tspread <= 0.15, k + '：拇指不能水平外翻'); }
+assert(/parts\.detail/.test(arms) && /DETAIL\.get\(o\.geometry\)/.test(arms) && /R\.parts\.detail\.material\.dispose\(\)/.test(arms), '指甲、指節：男女各算一次，換角色時清掉');
 
 // 撞擊回饋：只在畫面端，伺服器核心完全沒有；自己的扣球、接球、攔網都有
 assert(/fpHit\(b, kind, d\)/.test(html) && /fpHitStep\(dt\)/.test(html) && /kick: FP_HIT/.test(html), '撞擊回饋有接上');
@@ -50,5 +59,5 @@ const ATK = new Function('return ' + ai.match(/const ATK = (\{[^}]+\})/)[1])(), 
 assert(jump > 0.8 && jump < 0.92 && ATK.hitY <= 3.25, 'AI 起跳高度約等於專項練習的箱子（0.85 m）');
 
 // 坐姿：骨盆往後倒、髖關節有中間骨頭、衣服貼合
-assert(/clothFit\(T\); hipPrep\(T\);/.test(real) && /thighhalf_/.test(real) && /seatPelvis/.test(court), '坐姿貼合');
+assert(/clothFit\(T\);[^\n]*swayNormals\(T, o\);\s*hipPrep\(T\); buildCuts\(T\);/.test(real) && /thighhalf_/.test(real) && /seatPelvis/.test(court), '坐姿貼合');
 console.log('PASS 第一人稱的手、撞擊回饋、攔網高度、坐姿');

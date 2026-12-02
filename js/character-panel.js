@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { makeToyAvatar, decodeLook, preloadAvatars, EQUIP, OPTIONS } from './avatar-toy.js';
 import { openCreator } from './creator.js';
-import { makePlayer, syncReal, realReadyOf, preloadReal } from './avatar-real.js';   // 2026-11-24 起畫面上都是新角色（看不見的公仔骨架＋新角色跟著它）
+import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal } from './avatar-real.js';   // 2026-11-24 起畫面上都是新角色（看不見的公仔骨架＋新角色跟著它）
 import { readLook, saveLook, readSexLooks, keepSexLook, myLookCode, readEquip, saveEquip, readTeamJersey, saveTeamJersey, readWornJersey, BASIC_JERSEYS, wearBasicJersey, readTeamWear, wearTeamJersey } from './appearance.js';
 import { decodeJersey, PALETTE, CUTS } from './jersey.js';
 
@@ -53,7 +53,7 @@ async function previewNow(img, code, opt) {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(opt.bg || '#0B362B');   /* Play One 風格：深綠底 */
   previewLights(scene);
   const av = makePlayer(decodeLook(code), opt.jersey === undefined ? readWornJersey() || 'orange' : opt.jersey || 'orange'); av.g.rotation.y = opt.ang || 0; scene.add(av.g);   // 含裝備、穿著的球隊球衣
-  syncReal(av); await realReadyOf(av); syncReal(av);
+  syncReal(av); await realReadyOf(av); await realFontsOf(av); syncReal(av);
   const camera = new THREE.PerspectiveCamera(32, W / H, .05, 20);
   if (opt.tight) { camera.position.set(.25, 1.0, 2.65); camera.lookAt(0, .8, 0); } else { camera.position.set(.35, 1.0, 2.95); camera.lookAt(0, .78, 0); }   // 角色整個人（含頭頂、帽子）都在預覽圖裡；tight＝裝備面板的大預覽
   previewR.render(scene, camera); img.src = previewR.domElement.toDataURL();
@@ -75,7 +75,7 @@ async function renderShot(shot) {
   if (!shotR) { shotR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); shotR.setSize(200, 200); shotR.outputColorSpace = THREE.SRGBColorSpace; toneOf(shotR); }
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#0B2E25');
   previewLights(scene);
-  const av = makePlayer(look, kit); scene.add(av.g); syncReal(av); await realReadyOf(av); syncReal(av);
+  const av = makePlayer(look, kit); scene.add(av.g); syncReal(av); await realReadyOf(av); await realFontsOf(av); syncReal(av);
   const [p, t] = SHOT_CAM[shot.at] || SHOT_CAM.torso, cam = new THREE.PerspectiveCamera(30, 1, 0.05, 20); cam.position.set(...p); cam.lookAt(...t);
   shotR.render(scene, cam); const url = shotR.domElement.toDataURL('image/png');
   SHOT_CACHE.set(key, url); return url;
@@ -122,7 +122,7 @@ export function livePreview(old, bg = '#0B362B') {
       preloadReal().catch(() => {}).then(() => {
         if (seq !== avGen) return;
         const next = makePlayer(decodeLook(code), readWornJersey() || 'orange');
-        return realReadyOf(next).then(() => { if (seq !== avGen) return; if (av) scene.remove(av.g); av = next; scene.add(av.g); ask(); });
+        return realReadyOf(next).then(() => { if (seq !== avGen) return; if (av) scene.remove(av.g); av = next; scene.add(av.g); ask(); realFontsOf(next).then(ask); });
       }).catch((e) => console.warn('[角色預覽] 載入失敗', e));
     },
     redraw: ask,

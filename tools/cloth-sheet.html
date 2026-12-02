@@ -1,0 +1,65 @@
+<!doctype html><meta charset="utf-8"><title>衣服 一覽（開發用）</title>
+<body style="margin:0;background:#1d1d1d;color:#eee;font:12px sans-serif">
+<div id="out" style="display:flex;flex-wrap:wrap;gap:4px;padding:4px"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+// 用法（主控台）：await sheet({ poses: ['crouch'], yaws: [180], sexes: [0, 1], tops: [1] })
+//   每張圖下面的「穿出」＝本來看得到球衣、整個人一起畫時卻變成褲子／皮膚的像素數（只有從背後看才準：正面的大腿、手本來就會擋住球衣）
+import * as THREE from 'three';
+import { preloadAvatars, lookFromReal, applyStaticPose } from '../js/avatar-toy.js';
+import { preloadReal, makePlayer, syncReal, realReadyOf, realFontsOf } from '../js/avatar-real.js';
+import { AVP } from '../js/emote-keys.js';
+import * as RL from '../js/real-look.js';
+import * as JY from '../js/jersey.js';
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.AgXToneMapping; R.toneMappingExposure = 1.05;
+const scene = new THREE.Scene(), BG = new THREE.Color('#CDBFA9'); scene.background = BG;
+scene.add(new THREE.HemisphereLight('#FFF6EA', '#A98458', 1.5)); const sun = new THREE.DirectionalLight('#FFFFFF', 2.3); sun.position.set(2.5, 6, 4); scene.add(sun);
+const back = new THREE.DirectionalLight('#FFE6CC', 1.2); back.position.set(-3, 3, -4); scene.add(back);
+const rt = new THREE.WebGLRenderTarget(500, 500);
+// 把每個零件畫成單一顏色：球衣＝綠、其他＝紅；show(o) 決定畫不畫。位移（下擺晃動）靜止時是 0，用一般材質就一樣
+const ID = { j: new THREE.MeshBasicMaterial({ color: '#00ff00', side: THREE.DoubleSide, toneMapped: false }), o: new THREE.MeshBasicMaterial({ color: '#ff0000', side: THREE.DoubleSide, toneMapped: false }) };
+// 球衣的晃動寫在它自己的材質裡：計算時直接用同一份頂點程式，只把顏色換掉，數字才跟看到的一樣
+function idJersey(m) {
+  const c = m.clone(); c.map = null; c.toneMapped = false; c.onBeforeCompile = (sh, r) => { m.onBeforeCompile(sh, r); sh.fragmentShader = sh.fragmentShader.replace(/}\s*$/, ' gl_FragColor = vec4(0.0, 1.0, 0.0, 1.0); }'); };
+  c.customProgramCacheKey = () => m.customProgramCacheKey() + 'id'; return c;
+}
+function idPass(av, cam, only) {
+  const keep = [];
+  av.g.traverse((o) => {
+    if (!o.isMesh) return; keep.push([o, o.material, o.visible]);
+    const body = o.isSkinnedMesh && ['Human', 'shorts', 'jersey'].includes(o.name) && !o.userData.of;
+    if (!body || (only && o.name !== 'jersey')) { o.visible = o.isSkinnedMesh && body && !only ? o.visible : false; if (!body) return; }
+    o.material = o.name === 'jersey' ? (o.material.userData.idm = o.material.userData.idm || idJersey(o.material)) : ID.o;
+  });
+  scene.background = new THREE.Color('#000'); R.setRenderTarget(rt); R.render(scene, cam);
+  const px = new Uint8Array(rt.width * rt.height * 4); R.readRenderTargetPixels(rt, 0, 0, rt.width, rt.height, px);
+  R.setRenderTarget(null); scene.background = BG; for (const [o, m, v] of keep) { o.material = m; o.visible = v; }
+  return px;
+}
+window.sheet = async ({ poses = ['crouch'], yaws = [180], sexes = [0, 1], tops = [1], w = 320, h = 320, dist = 1.5, kit = 'orange', at = 'spine_01', pitch = 0.35, dy = 0, fov = 30, clear = true, anim = null } = {}) => {
+  await preloadAvatars(); await preloadReal();
+  const out = document.getElementById('out'), log = []; if (clear) out.innerHTML = ''; R.setSize(w, h);
+  const cam = new THREE.PerspectiveCamera(fov, w / h, 0.05, 20), p = new THREE.Vector3();
+  for (const sex of sexes) for (const top of tops) {
+    const look = lookFromReal(RL.normReal({ ...RL.REAL_DEFAULTS[sex], top })); if (look.top !== top) look.top = top;
+    const av = makePlayer(look, kit, 1); scene.add(av.g); syncReal(av); await realReadyOf(av); await realFontsOf(av);
+    for (const pose of poses) {
+      const P = typeof pose === 'string' ? AVP[pose] : pose.P, name = typeof pose === 'string' ? pose : pose.name;
+      applyStaticPose(av, P); av.g.updateMatrixWorld(true); for (let k = 0; k < 8; k++) syncReal(av, 0.1);
+      if (anim) anim(av);
+      for (const yaw of yaws) {
+        const a = yaw * Math.PI / 180; av.real.B[at].getWorldPosition(p); p.y += dy;
+        cam.position.set(p.x + Math.sin(a) * dist * Math.cos(pitch), p.y + dist * Math.sin(pitch), p.z + Math.cos(a) * dist * Math.cos(pitch)); cam.lookAt(p);
+        const A = idPass(av, cam, true), B = idPass(av, cam, false); let bad = 0, all = 0;
+        for (let i = 0; i < A.length; i += 4) if (A[i + 1] > 128) { all++; if (B[i] > 128) bad++; }
+        R.render(scene, cam); const im = new Image(); im.src = R.domElement.toDataURL(); await im.decode();
+        const t = `${sex ? '女' : '男'} 袖${top} ${name} ${yaw}° 穿出 ${bad}／${all}`; log.push(t);
+        const d = document.createElement('div'); d.style.textAlign = 'center'; d.append(im, Object.assign(document.createElement('div'), { textContent: t })); out.append(d);
+      }
+    }
+    scene.remove(av.g);
+  }
+  return log;
+};
+Object.assign(window, { AVP, RL, JY, THREE, ready: true });
+</script>

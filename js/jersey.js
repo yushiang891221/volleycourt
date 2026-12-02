@@ -177,7 +177,7 @@ const PATTERNS = [
 ];
 // 點陣：size(u, t) 回傳 0～1，u 是離那一片中心的距離（-0.5～0.5，往右正），t 是高度比例
 function halftone(x, w, h, c, size) {
-  const step = w * 0.016;
+  const step = w / 62;   // 一圈要剛好整數排，不然背後正中間接起來會空一條
   x.fillStyle = alpha(c.accent, 0.9);
   for (let py = step / 2; py < h; py += step) for (let px = step / 2; px < w; px += step) {
     const pu = ((px / w + 0.25) % 0.5) - 0.25, s = size(pu * 2, 1 - py / h);   // 每一片（正面、背面）用一樣的花紋

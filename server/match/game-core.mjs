@@ -377,10 +377,10 @@ export function createGameCore(S = {}) {
     hold: pair({ e: [-0.22, -0.42, -0.18], w: [-0.12, -0.25, -0.5], f: [0.05, 0.6, -0.8], n: [1, 0.1, 0], c: 0.3 }, [0, -0.17, -0.56]),
     // 舉球預備（2026-11-24 重做）：兩手在額頭前上方托住球的後下方，掌心朝球、十指張開微彎成碗狀，
     //   兩根大拇指往臉的方向、和食指圍成三角形的窗；手肘往外。sp＝手指張開幾倍、ts＝大拇指往後朝臉
-    //   2026-12-01 照使用者的影片：手靠近眼睛（很大）、兩手分開、手指朝上張開、大拇指朝內，畫面下緣只看到手腕
-    set: pair({ e: [-0.42, -0.62, -0.3], w: [-0.235, -0.165, -0.2], f: [0.2, 0.96, -0.16], n: [0.36, 0.15, -0.92], c: 0.42, sp: 2.8, ts: 1 }, [0, 0.2, -0.55], 0.38),
-    // 舉球出手：手臂往球的方向伸、手腕送出，手指還是張開但彎得少
-    setPush: pair({ e: [-0.38, -0.62, -0.32], w: [-0.19, -0.105, -0.205], f: [0.1, 0.98, -0.16], n: [0.2, -0.05, -0.97], c: 0.18, sp: 1.8, ts: 0.8 }, [0, 0.3, -0.52], 0.38),
+    //   2026-12-02 照使用者的實體照片重做：前臂從畫面左右下角斜斜進來、手在畫面上半部看得到手背，四指靠攏微彎朝上、大拇指往斜上方
+    set: pair({ e: [-0.78, -0.66, -0.28], w: [-0.245, -0.03, -0.245], f: [0.16, 0.98, 0.0], n: [0.12, 0.0, -0.99], c: 0.3, sp: 1, ts: 1 }, [0, 0.2, -0.55], 0.38),
+    // 舉球出手：手臂打直往球的方向送，手腕往兩側外翻（2026-12-02 使用者；跟第三人稱一樣：手指朝外上、掌心朝前外）
+    setPush: pair({ e: [-1.0, -0.25, 0.1], w: [-0.19, 0.04, -0.3], f: [-0.08, 0.92, -0.38], n: [-0.42, -0.35, -0.84], c: 0.15, sp: 1.4, ts: 0.6 }, [0, 0.3, -0.52], 0.38),
     // 背舉出手：手往頭頂上後方推（以前姿勢表沒有這個，背舉時手會跳回拿球的樣子）
     setBack: pair({ e: [-0.24, 0.05, -0.22], w: [-0.05, 0.3, -0.32], f: [-0.4, 0.6, 0.7], n: [0.5, 0.8, 0.1], c: 0.15, sp: 1.8, ts: 0.8 }, [0, 0.4, -0.2], 0.5),
     // 背舉出手後仰頭看球（練習版 Q／E，照使用者給的第一人稱照片）：兩手在畫面下半部往球的方向張開，看得到手背、十指張開，球從兩手中間飛出去
@@ -523,13 +523,13 @@ export function createGameCore(S = {}) {
     const r = (c.rot * Math.PI) / 180, nx = Math.cos(r), nz = -Math.sin(r), vn = b.v.x * nx + b.v.z * nz, p = b.m.position;
     b.v.x -= 1.5 * vn * nx; b.v.z -= 1.5 * vn * nz; b.v.multiplyScalar(0.55); const back = Math.sign(from) * (BALL_R + 0.03) - lx; p.x += nx * back; p.z += nz * back;
     netBallSound(b, 'antenna', Math.min(1, b.v.length() / 8 + 0.4), p);
-    if (VM.on && VM.host && VM.phase === 'rally' && b === VM.ball && c.id === VM.c.id) { const team = VM.ext ? VM.ext.team : vmSide(0) === Math.sign(from) ? 0 : 1; vmPoint(1 - team, '球打到標誌桿'); }
+    if (VM.on && VM.host && VM.phase === 'rally' && b === VM.ball && c.id === VM.c.id) { const team = VM.ext ? VM.ext.team : vmSide(0) === Math.sign(from) ? 0 : 1; vmPoint(1 - team, '球打到標誌桿', 'cross'); }
   }
   function vmCrossCheck(b, c, from, yc, lz, top, bot) {
     if (!VM.on || !VM.host || VM.phase !== 'rally' || b !== VM.ball || c.id !== VM.c.id) return;
     const team = vmSide(0) === Math.sign(from) ? 0 : 1, outside = Math.abs(lz) > 4.5 + BALL_R && (yc > 0.3 || !!VM.ext);
     const r = judgeCross(VM, { from: team, under: yc <= bot - BALL_R && Math.abs(lz) < 5.3, out: outside ? Math.sign(lz) : 0, canSave: VM.team[team].length > 1 });
-    if (r.fault) { vmPoint(1 - r.loser, CROSS_TEXT[r.fault]); return; }
+    if (r.fault) { vmPoint(1 - r.loser, CROSS_TEXT[r.fault], 'cross'); return; }
     if (r.ext) vmExtSay(VM.ext);
     if (r.ext || r.back) { if (VM.wire) VM.wire.dirty = true; if (NET.on) NET.forceSt = true; }
   }
@@ -1422,7 +1422,22 @@ export function createGameCore(S = {}) {
     }
     return roles;
   }
-  const mrecPf = (id) => MREC.pf[id] || (MREC.pf[id] = { k: 0, kc: 0, b: 0, a: 0, e: 0, kl: 0, ks: 0, fs: 0, md: 0, qk: 0, ss: 0, as: 0, t: 0, sp: 0, sv: 0, rc: 0, st: 0, bt: 0, eb: 0, es: 0, wall: false });
+  const mrecPf = (id) => MREC.pf[id] || (MREC.pf[id] = { k: 0, kc: 0, b: 0, a: 0, e: 0, kl: 0, ks: 0, fs: 0, md: 0, qk: 0, ss: 0, as: 0, t: 0, sp: 0, sv: 0, rc: 0, st: 0, bt: 0, eb: 0, es: 0, sn: 0, sg: 0, sf: 0, sb: 0, eh: 0, wall: false });
+  function vmSetGood(team, id, b, poor) {
+    if (!b || !VM.c || b.setFault) return 0;
+    let best = 0;
+    const B = vmBallL(b), sd = vmSide(team), lo = NETS[state.net].h + 0.15, hi = 3.45, nice = poor ? 3.5 : 2.2, hv = Math.hypot(B.vx, B.vz);
+    const inAir = (x) => { const a = VM.ai.get(x); return a ? !a.blk && (a.y > 0.02 || a.vy > 0) : x === vmMe() ? !!walk.air : (NET.peers.get(x)?.y || 0) > 0.3; };
+    const mates = VM.team[team].filter((x) => x && x !== id).map((x) => ({ q: vmPos(x), back: VM.six && !vm6Front(x), air: inAir(x) })).filter((m) => m.q);
+    for (let t = 0.1; t < 3; t += 0.02) {
+      const y = B.y + B.vy * t - 4.9 * t * t, x = (B.x + B.vx * t) * sd, z = B.z + B.vz * t;
+      if (x < 0.15 || (y < lo && B.vy - 9.8 * t < 0)) return best;   // 過網了、或已經掉到打不到的高度
+      if (y < lo || y > hi || Math.abs(z) > 4.6 || (t > 0.5 && hv > 10)) continue;
+      const real = t / VB.ts, up = B.vy - 9.8 * t > 0;   // real＝球速倍率換成真實時間；球還在往上：只有快攻（隊友已經跳起來、就在旁邊）才打得到，不然球從旁邊經過也會被算成好球
+      for (const m of mates) if (x <= (m.back ? 5 : 4) && (!m.back || x >= 2.4) && Math.hypot(m.q.x * sd - x, m.q.z - z) <= (up ? (m.air ? 1.2 : 0) : 1 + 4.8 * Math.max(0, real - 0.15))) { if (m.back || (x >= 0.3 && x <= nice)) return 2; best = 1; }
+    }
+    return best;
+  }
   function vmPerfTouch(id, kind, b) {   // 房主：每次有效觸球
     VM.hlLast = { id, kind, team: vmTeamOf(id) };   // 得分精華：誰最後碰球（練習也要記，所以放在戰績判斷前面）
     if (!MREC.id) return;
@@ -1431,6 +1446,16 @@ export function createGameCore(S = {}) {
     if (MREC.save && MREC.save.id !== id) mrecPf(MREC.save.id).fs++;   // 救起來的球有人再碰到＝救球成功
     MREC.save = null;
     MREC.last = { id, kind, team, role: VM.six ? VM.role?.[id] : null, t: performance.now() };
+    // 對手的攻擊：攔網碰到、或第一下去接的人碰到後就死球＝打手出界、接飛，得分要算給攻擊手（vmPerfPoint 用）
+    if (!['spike', 'tip', 'hit'].includes(kind) && prev) { const A = ['spike', 'tip', 'hit'].includes(prev.kind) ? prev : prev.kind === 'block' && prev.team === team ? prev.atk : null; if (A && A.team !== team) MREC.last.atk = A; }
+    if (kind !== 'block' && kind !== 'serve' && VM.touch) {
+      const T = VM.touch, same = T.team === team; MREC.last.n = same ? T.n + 1 : 1;   // 這隊的第幾下（這時規則還沒判這一下）
+      if ((kind === 'set' || kind === 'bump') && MREC.last.n === 2 && (T.last !== id || T.blk)) {   // 第二下＝舉球（追不到用下手舉也算）
+        const g = VM.poss?.[team]?.grade, poor = g === 'B' || g === 'C', q = vmSetGood(team, id, b, poor), good = q === 2;
+        P.sn++; if (good) { P.sg++; if (poor) P.sf++; } else if (poor) P.sb++;
+        MREC.last.hit = q > 0; MREC.last.poor = poor;
+      }
+    }
     if (kind === 'spike' && prev && prev.kind === 'set' && prev.team === team && MREC.last.t - prev.t < 700) MREC.last.quick = true;
     if ((kind === 'spike' || kind === 'tip') && prev && prev.kind === 'set' && prev.team === team && prev.id !== id) MREC.last.setBy = prev.id;   // 這球是誰舉的（請享用吧！）   // 快攻：舉球到扣球不到 0.7 秒
     if (kind === 'tip' && VM.touch && VM.touch.team === team && VM.touch.n === 1) MREC.last.dump = true;   // 第二下就吊過去＝二次進攻
@@ -1440,7 +1465,7 @@ export function createGameCore(S = {}) {
     if (kind === 'spike') { const q = vmPos(id); MREC.last.az = q ? q.z : null; }   // 扣球時攻擊手站的左右位置（判斷直線）
     if (kind === 'block') { MREC.blkR[id] = (MREC.blkR[id] || 0) + 1; if (MREC.blkR[id] >= 10) mrecPf(id).wall = true;   /* 禁止通行：同一球內攔網碰到 10 次 */ }
   }
-  function vmPerfPoint(win) {   // 房主：得分歸給誰（最後碰球的人）；順便記絕處逢生
+  function vmPerfPoint(win, how) {   // 房主：得分歸給誰（最後碰球的人）；順便記絕處逢生
     const L = MREC.last; MREC.blkR = {}; MREC.last = null;
     if (MREC.save) { if (win === MREC.save.team) mrecPf(MREC.save.id).fs++; MREC.save = null; }   // 救起來後直接得分也算；救起來直接失分不算
     if (MREC.id) {   // 絕處逢生：對方到局末點（例：24）、我方還在 to−5 以下（例：20），最後這局是我方拿下
@@ -1462,7 +1487,23 @@ export function createGameCore(S = {}) {
         if (Math.abs(B.x) < 3) mrecPf(L.id).ks++;
       }
     }
-    else { mrecPf(L.id).e++; if (L.kind === 'bump') mrecPf(L.id).eb++; else if (L.kind === 'serve') mrecPf(L.id).es++; }
+    else {
+      // 球舉到打得到的地方、或第一下接到位（A），球卻沒人碰就落地：不是他的失誤
+      const okPass = L.n === 1 && (L.kind === 'bump' || L.kind === 'set') && VM.grade?.team === L.team && VM.grade.g === 'A';
+      if (!(how === 'land' && (L.hit || okPass))) {
+        const P = mrecPf(L.id); P.e++; if (L.kind === 'bump') P.eb++; else if (L.kind === 'serve') P.es++;
+        if (how && L.poor) P.eh++;
+      }
+      // 對手接飛、打手出界：攻擊手得分、舉球手助攻（「影子排球員」、直線、三米內要直接落地，不在這裡算）
+      const A = L.atk;
+      if (how && A && A.team === win && !okPass) {
+        const P = mrecPf(A.id); P.k++;
+        if (A.kind === 'spike' && !A.quick && !A.self && A.role === 'OH') P.kc++;
+        if (A.dump) P.md++;
+        if (A.self) P.ss++;
+        if (A.setBy) mrecPf(A.setBy).as++;
+      }
+    }
   }
   function vmRateMatch() {
     const cl = (v) => Math.max(0, Math.min(100, v)), out = {};
@@ -1477,15 +1518,18 @@ export function createGameCore(S = {}) {
       const touches = ids.reduce((sum, id) => sum + (mrecPf(id).t || 0), 0) || 1;
       for (const id of ids) {
         const P = mrecPf(id), pts = P.k + P.b + P.a;
-        const contrib = cl(((pts + P.as * 0.5 + P.fs + Math.max(0, P.rc - P.eb) * 0.2) / average) * 50);   /* 跟全場每人平均一樣＝50，兩倍＝100 */
-        const eff = P.t ? cl(100 * (1 - (2.5 * P.e) / P.t)) : 0;   /* 失誤直接送對手一分 */
+        const contrib = cl(((pts + P.as * 0.5 + (P.sf || 0) * 0.3 + P.fs + Math.max(0, P.rc - P.eb) * 0.2) / average) * 50);   /* 跟全場每人平均一樣＝50，兩倍＝100 */
+        const err = P.e - 0.5 * (P.eh || 0);   // 隊友接不到位、硬追去舉的失誤只扣一半
+        const eff = P.t ? cl(100 * (1 - (2.5 * err) / P.t)) : 0;   /* 失誤直接送對手一分 */
         const part = cl((P.t / (touches / n)) * 50);   // 碰球次數跟隊上平均一樣＝50
         const main = [['st', P.st], ['rc', P.rc], ['sp', P.sp], ['bt', P.bt]].sort((x, y) => y[1] - x[1])[0];   // 這場主要在做什麼
-        const role = !main[1] ? 50 : main[0] === 'st' ? cl((P.as / P.st) * 200) : main[0] === 'rc' ? cl((1 - P.eb / P.rc) * 100) : main[0] === 'sp' ? cl((P.k / P.sp) * 160) : cl((P.b / P.bt) * 200);
+        // 舉球：品質 70%（好舉球的比例；隊友接不到位而沒舉好的只算半球）＋助攻 30%（一半變助攻＝滿分）
+        const setQ = P.sn ? cl((100 * P.sg) / (P.sn - 0.5 * P.sb)) : 0, setR = !P.st ? 0 : P.sn ? 0.7 * setQ + 0.3 * cl((P.as / P.st) * 200) : cl((P.as / P.st) * 200);
+        const role = !main[1] ? 50 : main[0] === 'st' ? setR : main[0] === 'rc' ? cl((1 - P.eb / P.rc) * 100) : main[0] === 'sp' ? cl((P.k / P.sp) * 160) : cl((P.b / P.bt) * 200);
         const rt = Math.round(0.30 * contrib + 0.20 * eff + 0.15 * part + 0.20 * role + 0.15 * result);
         // 戰力六角圖：攻擊、攔網、發球、接球、舉球、穩定（各 0～100）
         const hx = [P.sp ? cl((P.k / P.sp) * 110 + Math.min(P.k, 12) * 3.5) : 0, cl(P.b * 22 + P.bt * 4), P.sv ? cl((1 - P.es / P.sv) * 65 + P.a * 15) : 0,
-          P.rc ? cl((1 - P.eb / P.rc) * 65 + Math.min(P.rc, 20) * 1.75 + P.fs * 8) : 0, P.st ? cl((P.as / P.st) * 130 + Math.min(P.st, 25) * 1.4) : 0, P.t ? Math.round(cl(100 * (1 - (1.5 * P.e) / P.t))) : 0].map((v) => Math.round(v));
+          P.rc ? cl((1 - P.eb / P.rc) * 65 + Math.min(P.rc, 20) * 1.75 + P.fs * 8) : 0, P.st ? cl((P.sn ? setR * 0.65 : (P.as / P.st) * 130) + Math.min(P.st, 25) * 1.4) : 0, P.t ? Math.round(cl(100 * (1 - (1.5 * err) / P.t))) : 0].map((v) => Math.round(v));
         out[id] = { rt, gr: rt >= 90 ? 'S' : rt >= 75 ? 'A' : rt >= 60 ? 'B' : rt >= 40 ? 'C' : 'D', c: Math.round(contrib), f: Math.round(eff), p: Math.round(part), r: Math.round(role), w: Math.round(result), m: main[1] ? main[0] : '', hx };
       }
     }
@@ -1514,7 +1558,7 @@ export function createGameCore(S = {}) {
     if (d.six && d.team.every(ids => ids.length === 6) && ['OH', 'S', 'MB', 'OPP'].includes(d.roles?.[me])) perf.role = d.roles[me];
     MREC.local = { p: 0, sets: {} };
     const MR = my ? await import('./js/match-result.js').catch(() => null) : null;   // 結算面板（等級、六角圖、長條圖、解說、排名）
-    if (MR) { try { MR.showMatchResult({ won, final: multi ? `局數 ${d.sets[0]}：${d.sets[1]}${Array.isArray(d.setLog) && d.setLog.length > 1 ? `（${d.setLog.filter((x) => Array.isArray(x) && x.length === 2).map((x) => x.join(':')).join('、')}）` : ''}` : `${d.sc[0]}：${d.sc[1]}`, scoreLabel: netRanked() ? '最終比分（伺服器裁判）' : '最終比分', my, isMvp: mvp, rate: d.rate, mvp: d.mvp, bestLoser: d.bestLoser, teams: d.team, myTeam: team, me, nameOf: vmName, teamLabel: vmTeamLabel, st: { k: hp.k | 0, b: hp.b | 0, a: hp.a | 0, as: hp.as | 0, rc: hp.rc | 0, fs: hp.fs | 0, t: hp.t | 0, e: hp.e | 0, sp: hp.sp | 0, bt: hp.bt | 0, sv: hp.sv | 0, es: hp.es | 0, eb: hp.eb | 0, st: hp.st | 0 } }); unlockMouse(); vmResultHlBtn(); } catch (x) { console.warn('結算面板', x); } }
+    if (MR) { try { MR.showMatchResult({ won, final: multi ? `局數 ${d.sets[0]}：${d.sets[1]}${Array.isArray(d.setLog) && d.setLog.length > 1 ? `（${d.setLog.filter((x) => Array.isArray(x) && x.length === 2).map((x) => x.join(':')).join('、')}）` : ''}` : `${d.sc[0]}：${d.sc[1]}`, scoreLabel: netRanked() ? '最終比分（伺服器裁判）' : '最終比分', my, isMvp: mvp, rate: d.rate, mvp: d.mvp, bestLoser: d.bestLoser, teams: d.team, myTeam: team, me, nameOf: vmName, teamLabel: vmTeamLabel, st: { k: hp.k | 0, b: hp.b | 0, a: hp.a | 0, as: hp.as | 0, rc: hp.rc | 0, fs: hp.fs | 0, t: hp.t | 0, e: hp.e | 0, sp: hp.sp | 0, bt: hp.bt | 0, sv: hp.sv | 0, es: hp.es | 0, eb: hp.eb | 0, st: hp.st | 0, sn: hp.sn | 0, sg: hp.sg | 0, sf: hp.sf | 0 } }); unlockMouse(); vmResultHlBtn(); } catch (x) { console.warn('結算面板', x); } }
     try {
       const { recordMatch, ACHIEVEMENTS, cachedProgress, EXP_PER_LEVEL } = await import('./js/progress.js');
       const r = await recordMatch({ id: d.id, level: [3, 4, 5].includes(d.lv) ? d.lv : 3, human: !!d.human, won, sets, points: [15, 20, 25].includes(d.pts) ? d.pts : 25, seconds: clamp(d.sec | 0, 60, 4 * 3600), perf });
@@ -1730,11 +1774,11 @@ export function createGameCore(S = {}) {
   function vmGradeShow(...a) { return S.vmGradeShow ? S.vmGradeShow(...a) : undefined; }
   function vmFixSetter(...a) { return aiEngine().vmFixSetter(...a); }
   const HL_GAP = 7.0;
-  function vmPoint(win, why) {
+  function vmPoint(win, why, how) {   // how：'land' 球落地、'cross' 球過網犯規／標誌桿；沒有＝人的犯規（戰績要分開算）
     if (VM.phase !== 'rally') return;
     const L = VM.hlLast; VM.hlLast = null;   // 得分精華：最後碰球的是得分這一隊＝他打出這一分；對手失誤送分＝null（不重播）
     const by = L && L.team === win ? L.id : null, byK = by ? L.kind : undefined;
-    vmPerfPoint(win);   // WEB-010 戰績
+    vmPerfPoint(win, how);   // WEB-010 戰績
     const r = scorePoint(VM, win);   /* B2：比分、發球權、局數、換場判定在 engine/rules.js */
     sfx('whistle', 1);
     if (r.sideOut) { if (VM.six) vm6Rotate(win); else VM.srvIdx[win]++; }   // 拿回發球權：6 對 6 要輪轉
@@ -1782,9 +1826,9 @@ export function createGameCore(S = {}) {
     const [fx, fz] = vmL(b.floorHit[0], b.floorHit[1]), B = { x: fx, z: fz }, L = judgeLanding(B.x, B.z, VM.sg, VM.touch.team, BALL_R);   /* B2 */
     vmMark(b.floorHit[0], b.floorHit[1], L.inside);
     VM.land = [+b.floorHit[0].toFixed(3), +b.floorHit[1].toFixed(3), L.inside ? 1 : 0];   // 跟著得分訊息送給大家（伺服器裁判時每個真人都是加入者，以前看不到落點）
-    if (VM.ext) vmPoint(1 - VM.ext.team, '標誌桿外側的球沒救回來');   // 不管落在對面場內還是場外
-    else if (L.inside) vmPoint(L.winner, '落地得分');
-    else vmPoint(L.winner, 'OUT 出界');
+    if (VM.ext) vmPoint(1 - VM.ext.team, '標誌桿外側的球沒救回來', 'cross');   // 不管落在對面場內還是場外
+    else if (L.inside) vmPoint(L.winner, '落地得分', 'land');
+    else vmPoint(L.winner, 'OUT 出界', 'land');
   }
   function vbBlockFx(...a) { return S.vbBlockFx ? S.vbBlockFx(...a) : undefined; }
   function vbWallFx(...a) { return S.vbWallFx ? S.vbWallFx(...a) : undefined; }
