@@ -7,9 +7,11 @@ export const K = 100, SCALE = 2000, AI_FARM_CAP = 4500;
 // 回傳 [{ player, team, before, delta, after, won }]
 // sets：多局時的局數 [a, b]（2026-11-19 使用者：輸了但有贏一局，多少補一點）——輸的一隊每贏一局少扣，贏到差一局就輸（例 1:2、2:3）最多少扣 40%
 // sc：只打一局時的比分 [a, b]（2026-11-19 使用者要）——輸得越接近少扣越多：輸的分數是贏的一半以下照扣，13:15 少扣約 29%，最多少扣 40%
-export function rankedChanges({ teams, n, lv, winner, left = [], sets = null, sc = null }) {
+export function rankedChanges({ teams, n, lv, winner, left = [], sets = null, sc = null, aiRatings = null }) {
   const ai = aiRatingFor(lv);   // 電腦的分數＝它的強度對應的積分
-  const avg = t => (teams[t].reduce((s, p) => s + p.rating, 0) + (n - teams[t].length) * ai) / n;   // 隊伍分數＝含 AI 的平均
+  // aiRatings：AI 帳號的分數（2026-12-02 AI 天梯）；有幾個就用幾個，其餘 AI 照強度換算
+  const aiSum = t => { const rs = (aiRatings && aiRatings[t]) || [], k = n - teams[t].length; return rs.slice(0, k).reduce((s, v) => s + v, 0) + Math.max(0, k - rs.length) * ai; };
+  const avg = t => (teams[t].reduce((s, p) => s + p.rating, 0) + aiSum(t)) / n;   // 隊伍分數＝含 AI 的平均
   const out = [];
   for (const t of [0, 1]) {
     const mine = avg(t), opp = avg(1 - t), E = 1 / (1 + 10 ** ((opp - mine) / SCALE));

@@ -12,6 +12,7 @@ import { createRanked, planFor } from '../shared/matchmaker.mjs';
 import { settleRanked } from '../shared/ranked-result.mjs';
 import { ratingsOf, reportMatch, recordPartial } from '../shared/ranked-db.mjs';
 import { rankView } from '../../js/ranks.js';
+import { createBotLadder } from '../shared/bot-ladder.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
 const ALLOWED = (process.env.ALLOWED_ORIGINS || 'https://volleycourts.vercel.app').split(',').map(s => s.trim()).filter(Boolean);
@@ -32,7 +33,9 @@ const rooms = new Map();   // 房號 → Set(ws)
 // WEB-029 積分賽房間：房號 → { plan（座位表）, byId: 房間 id → 帳號, at }；只有配到這場的人進得去，開賽座位以伺服器為準
 const rankedRooms = new Map();
 setInterval(() => { const t = Date.now(); for (const [k, r] of rankedRooms) if (t - r.at > 3 * 3600000) rankedRooms.delete(k); }, 600000).unref();
-const hosts = new Map();   // 房號 → MatchHost（B5：伺服器當房主，網頁加 &srv=1 才會用到）
+const hosts = new Map();
+// AI 天梯（2026-12-02）：有比賽在打就不在背景模擬
+const ladder = createBotLadder({ busy: () => hosts.size > 0 }); ladder.start();   // 房號 → MatchHost（B5：伺服器當房主，網頁加 &srv=1 才會用到）
 function cast(set, from, obj) {
   const s = JSON.stringify(obj);
   for (const ws of set) if (ws !== from && ws.readyState === 1) { try { ws.send(s); } catch (_) { /* ignore */ } }
@@ -69,6 +72,10 @@ function roomJoin(ws, name, id, player) {
           // 2026-11-20：積分賽可以選位置——網頁送來的座位，每一隊的真人都還在配對分好的那一隊、沒有重複，就照它（隊伍不能換）；不合規則才用配對時的座位
           const cs = m.d.seats, okSeats = Array.isArray(cs) && cs.length === 2 && cs.every((t, k) => Array.isArray(t) && t.length === n && t.every(x => x === null || (typeof x === 'string' && planT[k].includes(x)))) && new Set(cs.flat().filter(Boolean)).size === cs.flat().filter(Boolean).length;
           m.d = { ...m.d, six: n !== 2, count: n, seats: okSeats ? cs.map(t => t.slice()) : planT, names: { ...pl.names }, rules: { ...(m.d.rules && typeof m.d.rules === 'object' ? m.d.rules : {}), count: n, lv: pl.lv, to: pl.to, bestOf: pl.bestOf } };
+          // AI 座位由配對時挑好的 AI 帳號坐（照空位順序）：名字、各自的實力；記下 AI 代號 → 帳號，結算時加減分
+          const bots = {}; rk.aiBots = new Map();
+          m.d.seats.forEach((row, t) => { let j = 0; row.forEach((x, k) => { const b = x === null ? (rk.bots?.[t] || [])[j++] : null; if (b) { bots[`ai${t}${k}`] = { name: b.name, lv: b.skill }; rk.aiBots.set(`ai${t}${k}`, b.id); } }); });
+          m.d.rules.bots = bots;
           rk.started = Date.now();
         }
         hosts.get(name)?.stop();   // 每次開賽都用全新的一份比賽，不沿用上一場（或上一次失敗）的殘留
@@ -268,7 +275,8 @@ async function rankedResult(code, rk, d, set) {
   if (rk.reported) return; rk.reported = true;
   try {
     const present = new Set([...set].filter(ws => ws.readyState === 1).map(ws => ws.meta.id));
-    const r = await settleRanked({ code, rk, d, present, ratingsOf, reportMatch }); if (!r) return;
+    const r = await settleRanked({ code, rk, d, present, ratingsOf, reportMatch, botRating: id => { const b = ladder.bots.get(rk.aiBots?.get(id)); return b ? ladder.ratingOf(b, `${rk.plan.count}v${rk.plan.count}`) : null; } }); if (!r) return;
+    if (r.botChanges?.length) ladder.apply(r.mode, r.botChanges).catch(() => {});   // AI 帳號也加減分
     cast(set, null, { k: 'm', t: 'ranked-result', d: { mode: r.mode, saved: r.saved, list: r.list }, f: HOST_ID });
     console.log('[積分]', code, r.saved ? '已記錄' : '未寫入', JSON.stringify(r.changes.map(c => [c.before, c.delta])));
     for (const c of r.changes) for (const ws of L.sockets()) if (ws.meta.player === c.player && ws.meta.ratings) ws.meta.ratings[r.mode] = { rating: c.after, games: r.games(c.player) };
@@ -278,7 +286,9 @@ async function rankedResult(code, rk, d, set) {
 // 配到一場：開一間隱藏的積分賽房間（大廳清單看不到），回傳每個人要用的房號、房間 id、座位表
 function openRankedRoom(match) {
   const plan = planFor(match), code = crypto.randomBytes(10).toString('hex').toUpperCase(), now = Date.now();
-  rankedRooms.set(code, { plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0 });
+  const hAvg = t => match.teams[t].length ? match.teams[t].reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 1000), 0) / match.teams[t].length : null;
+  const tg = [hAvg(0) ?? hAvg(1) ?? 1000, hAvg(1) ?? hAvg(0) ?? 1000], bots = ladder.fill(match.mode, match.ai, tg);   // 補位的 AI 帳號：分數接近那一隊（全 AI 的隊伍看對面）
+  rankedRooms.set(code, { bots, plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0 });
   L.data.rooms.push({ no: L.data.next++, name: `積分賽 ${match.mode}`, mode: match.mode, code, salt: '', passwordHash: '', count: match.teams.flat().length, status: 'waiting', host: '', hostToken: '', hostPlayer: '', hostName: '', latency: null, lastBeat: now, hidden: true, ranked: true, members: [] });
   L.save();
   console.log('[配對]', match.mode, code, JSON.stringify({ humans: match.teams.map(t => t.length), lv: match.lv }));

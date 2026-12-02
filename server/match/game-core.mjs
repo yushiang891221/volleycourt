@@ -1599,12 +1599,14 @@ export function createGameCore(S = {}) {
   function vmApplyRoomRules(rules) {
     mrecReset(vmIsPractice() ? '' : `${NET.room || 'room'}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);   // WEB-010：房主開賽＝新的比賽代碼
     VM.langziMatch = MREC.id; /* WEB-022 比賽識別。 */
-    VM_OPT.lv = vmLvChoices().includes(rules.lv) ? rules.lv : vmLevelAt(rules.lv) ? rules.lv : 3; VM_OPT.to = VM_OPT.to6 = [15, 20, 25].includes(rules.to) ? rules.to : 25; VM_OPT.sets = VM_OPT.sets2 = [1, 3, 5].includes(rules.bestOf) ? rules.bestOf : 1; }
+    VM_OPT.lv = vmLvChoices().includes(rules.lv) ? rules.lv : vmLevelAt(rules.lv) ? rules.lv : 3; VM_OPT.to = VM_OPT.to6 = [15, 20, 25].includes(rules.to) ? rules.to : 25; VM_OPT.sets = VM_OPT.sets2 = [1, 3, 5].includes(rules.bestOf) ? rules.bestOf : 1;
+    VM_BOTS = rules.bots && typeof rules.bots === 'object' ? rules.bots : {}; }
   const practiceRoom = new URLSearchParams(location.search).has('practice');
   function vmIsPractice() { return practiceRoom; }
   const vmLvChoices = () => (vmIsPractice() ? [1, 2, 3, 4, 5] : VM_ROOM_LV);
   const VM_OPT = { to: 7, lv: 2, mate: 3, mode: '2', role: 'OH', sets: 3, to6: 25 };
-  const vmLv = (a) => VM_LEVELS[VM_OPT.lv] || VM_LEVELS[2];
+  let VM_BOTS = {};
+  const vmLv = (a) => (a && a.lv != null && vmLevelAt(a.lv)) || VM_LEVELS[VM_OPT.lv] || VM_LEVELS[2];
   const vmPro = (a) => !!vmLv(a).pro;
   const vmProLv = () => !!VM_LEVELS[VM_OPT.lv]?.pro;
   const vmMe = () => (NET.on ? NET.me : 'me');
@@ -1653,10 +1655,12 @@ export function createGameCore(S = {}) {
     const code = aiLook(used.size); used.add(code); return code;
   }
   function vmMkAi(id, team, name, color, ch) {
+    const bot = vmIsPractice() ? null : VM_BOTS[id]; if (bot && typeof bot.name === 'string') name = bot.name.slice(0, 16);
     ch = aiLook(id); VM.chars[id] = ch;
     const av = makeAvatar(color, ch, team), el = document.createElement('div'); el.className = 'mp-tag'; el.textContent = name;
     const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag); scene.add(av.g);
     const side = vmSide(team), a = { id, team, name, color, ch, av, tag, x: side * 6, z: id === 'ai2' ? -2 : 2, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: side * 6, tz: 0 };
+    if (bot && Number.isFinite(bot.lv)) a.lv = Math.max(0.6, Math.min(5, bot.lv));
     VM.ai.set(id, a); VM.names[id] = name; return a;
   }
   function vmStop(...a) { return S.vmStop ? S.vmStop(...a) : undefined; }
