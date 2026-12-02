@@ -1670,7 +1670,7 @@ function vmWireReceive(d, from) {
     b.wireVisualError = hadFrame && !d.ball.floor && error.length() < 2 ? error : null;
   }
   b.wireFrame = d;
-  const event = d.event, eventKey = `${d.round}:${event?.seq}`;
+  const event = d.event, eventKey = `${d.round}:${event?.seq}:${event?.n || 0}`;
   if (event && w.eventSeen !== eventKey) {
     w.eventSeen = eventKey; b.lk = event.kind; b.mine = event.actor === NET.me;
     if (event.kind === 'set') vbMarkSet(b);

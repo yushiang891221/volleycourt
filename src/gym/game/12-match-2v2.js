@@ -217,7 +217,12 @@ function vmOnTouch(b, id, kind) {
   const team = vmTeamOf(id); if (team < 0 || kind === 'throw') return;
   // 只有比賽球算：發球階段只認輪到的人發出去的那一下；開打之後別顆球（有人手上本來拿著的、場外的）碰到、落地都不算
   if (!touchCounts(VM, id, kind, VM.phase === 'serve' ? vmServer() : null)) return;   /* B2：規則判定在 engine/rules.js */
-  if (VM.wire) { VM.wire.dirty = true; if (VM.wire.event) VM.wire.event.actor = id; }
+  if (VM.wire) {
+    VM.wire.dirty = true;
+    // 2026-12-02 使用者：聽不到別人接球——電腦碰球以前只改上一個事件的 actor（序號沒變，大家當成已經播過），改成給一個新事件（n 區分，不動 seq）
+    if (VM.ai.has(id)) VM.wire.event = { seq: VM.wire.order.seq, n: (VM.wire.touchN = (VM.wire.touchN || 0) + 1), actor: id, kind, quality: 0.85, p: [b.m.position.x, b.m.position.y, b.m.position.z] };
+    else if (VM.wire.event) VM.wire.event.actor = id;
+  }
   vmPerfTouch(id, kind, b);   // WEB-010 戰績
   if (VM.phase === 'rally' && VM.ball && balls.includes(VM.ball) && b !== VM.ball) return;
   VM.ball = b; b.spike = null; b.floorHit = null; if (kind !== 'block') b.blkDone = false;
