@@ -5,6 +5,7 @@
 // 同一個序號兩個人同時打到：代號比較大的那一下算數（每台電腦都用同一條規則，結果一致）
 let ROOM = null;
 let ROOM_UI = null, roomLaunched = -1, roomPlaced = -1;
+let rankedPlacedOnCourt = false;
 const roomDefaultCount = () => { const m = new URLSearchParams(location.search).get('mode'); return /^[1-6]v[1-6]$/.test(m || '') && m[0] === m[2] ? Number(m[0]) : 2; };
 function rankedPreferredHost() {
   if (new URLSearchParams(location.search).get('ranked') !== '1') return '';
@@ -17,6 +18,21 @@ function roomCourtOf(id) {
   const p = id === vmMe() ? walk : NET.peers.get(id); if (!p) return null;
   const ct = courtAt(p.x, p.z, true); return ct && Math.abs(ct.lx) <= 9 && Math.abs(ct.lz) <= 4.5 ? ct.c.id : null;
 }
+function rankedPlacementPlan() {
+  try { const saved = JSON.parse(sessionStorage.getItem('vb.ranked')); return saved?.room === NET.room && saved?.me === NET.me ? saved.plan : null; }
+  catch (_) { return null; }
+}
+function rankedPlaceOnCourt(court, plan = rankedPlacementPlan()) {
+  if (rankedPlacedOnCourt) return true;
+  if (!court || !plan || !Array.isArray(plan.picks)) return false;
+  const slot = plan.picks.indexOf(NET.me), n = plan.count;
+  if (slot < 0) return false;
+  const team = Math.floor(slot / n), k = slot % n, sd = team === 0 ? -1 : 1;
+  const [depth, left] = n === 6 ? V6_BASE[k] : n === 2 ? [6, k === 0 ? 2.1 : -2.1] : CourtFormations.home(n, k);
+  [walk.x, walk.z] = toWorldOf(court, sd * depth, sd * left); walk.vel = [0, 0]; walk.keys.clear();
+  const [nx, nz] = toWorldOf(court, 0, sd * left); walk.yaw = Math.atan2(walk.x - nx, walk.z - nz);
+  rankedPlacedOnCourt = true; window.wakeRender?.(1000); return true;
+}
 function roomReady() {
   if (!ROOM) { toast('正在確認房間連線'); return; }
   if (!ROOM.snapshot.flow.ready.includes(vmMe()) && !roomCourtOf(vmMe())) { toast('走到球場上再按準備'); return; }
@@ -26,16 +42,28 @@ function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人
 function roomRulesChanged(rules) {
   VB.ts = rules.speed; renderRoomRules(); ROOM_UI?.render(); peerTagsAll();
   const f = rules.flow;
-  if (f.phase === 'waiting') { if (rules.isHost && roomLaunched >= 0 && NET.tx) NET.tx.publish('srv-stop', {}); if (VM.on) vmStop(true); roomLaunched = -1; roomPlaced = -1; return; }   /* 結束比賽：也叫伺服器停掉那一場（不然它還在送資料，大家又自動跟上） */
+  if (f.phase === 'waiting') { if (rules.isHost && roomLaunched >= 0 && NET.tx) NET.tx.publish('srv-stop', {}); if (VM.on) vmStop(true); roomLaunched = -1; roomPlaced = -1; rankedPlacedOnCourt = false; return; }   /* 結束比賽：也叫伺服器停掉那一場（不然它還在送資料，大家又自動跟上） */
+  if (netRanked() && f.phase === 'pick') {
+    const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb');
+    if (rankedPlaceOnCourt(c)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
+    return;
+  }
   if (f.phase !== 'playing') return;
   if (!rules.isHost && !VM.on && NET.tx) NET.tx.publish('room-match-sync', {});
   const c = state.items.find(i => i.id === f.court); if (!c) return;
   // Place each participant once, before the engine distributes service positions.
   const slot = f.picks.indexOf(vmMe());
   if (slot >= 0 && roomPlaced !== f.round) {
-    roomPlaced = f.round; const team = Math.floor(slot / rules.count), k = slot % rules.count, sd = team === 0 ? -1 : 1;
-    const [depth,left] = rules.count === 6 ? V6_BASE[k] : rules.count === 2 ? [6,k === 0 ? 2.1 : -2.1] : CourtFormations.home(rules.count,k);
-    [walk.x,walk.z] = toWorldOf(c,sd*depth,sd*left); walk.keys.clear();
+    roomPlaced = f.round;
+    if (netRanked()) {
+      rankedPlacedOnCourt = false;
+      if (rankedPlaceOnCourt(c, { picks: f.picks, count: rules.count })) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
+    } else {
+      const team = Math.floor(slot / rules.count), k = slot % rules.count, sd = team === 0 ? -1 : 1;
+      const [depth,left] = rules.count === 6 ? V6_BASE[k] : rules.count === 2 ? [6,k === 0 ? 2.1 : -2.1] : CourtFormations.home(rules.count,k);
+      [walk.x,walk.z] = toWorldOf(c,sd*depth,sd*left); walk.vel = [0,0]; walk.keys.clear();
+      const [nx,nz] = toWorldOf(c,0,sd*left); walk.yaw = Math.atan2(walk.x-nx,walk.z-nz);
+    }
   }
   if (rules.isHost && roomLaunched !== f.round && typeof SRV_MODE !== 'undefined' && SRV_MODE && NET.srvDown !== f.round && NET.tx && /^cf/.test(NET.tx.kind || '')) {   /* B5：請伺服器開賽 */
     roomLaunched = f.round; NET.srvFailed = false; const round = f.round;
@@ -272,6 +300,7 @@ function netStatus(msg, kind) { const el = $('room-status'); if (el) { el.textCo
 function roomCode() { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s2 = ''; for (let i = 0; i < 5; i++) s2 += a[Math.floor(Math.random() * a.length)]; return s2; }
 function inviteLink(room) { const u = new URL(location.href); u.searchParams.delete('debug'); u.searchParams.delete('host'); u.searchParams.set('room', room); return u.toString(); }
 async function netJoin(room) {
+  rankedPlacedOnCourt = false; window.__rankedPlacementReady = false;
   room = String(room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 64);
   if (!room) { netStatus('請輸入房間代碼', 'warn'); return; }
   if (NET.on) netLeave(true);
@@ -306,15 +335,15 @@ async function netJoin(room) {
     try { saved = JSON.parse(sessionStorage.getItem('vb.ranked')); } catch (_) {}
     const plan = saved?.room === room && saved?.me === NET.me ? saved.plan : null;
     const q = new URLSearchParams(location.search);
-    let since = 0, started = false, placed = false;
+    let since = 0, started = false;
     NET.rankedTimer = setInterval(() => {
       ROOM_UI?.render();
       // 2026-11-20 使用者：配對進場不要站在大廳門口——一進來就站到自己隊的半場（自己在配對名單上的那個位置）
       const court = state.items.find(i => i.type === 'vb');
-      if (!placed && plan && Array.isArray(plan.picks) && court && ROOM?.snapshot?.flow?.phase === 'waiting') {
-        const slot = plan.picks.indexOf(NET.me), n = plan.count;
-        if (slot >= 0) { placed = true; const team = Math.floor(slot / n), k = slot % n, sd = team === 0 ? -1 : 1; const [depth, left] = n === 6 ? V6_BASE[k] : n === 2 ? [6, k === 0 ? 2.1 : -2.1] : CourtFormations.home(n, k); [walk.x, walk.z] = toWorldOf(court, sd * depth, sd * left); walk.vel = [0, 0]; walk.keys.clear(); const [nx, nz] = toWorldOf(court, 0, sd * left); walk.yaw = Math.atan2(walk.x - nx, walk.z - nz); }
-      }
+      const flow = ROOM?.snapshot?.flow;
+      if (!rankedPlacedOnCourt && plan && flow?.phase === 'waiting') rankedPlaceOnCourt(court, plan);
+      else if (flow?.phase === 'pick' && !rankedPlacedOnCourt && plan && rankedPlaceOnCourt(court, plan)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
+      else if (flow?.phase === 'playing' && !rankedPlacedOnCourt && rankedPlaceOnCourt(court, { picks: flow.picks, count: ROOM?.snapshot?.count || plan?.count })) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
       if (!ROOM || q.get('host') !== '1' || !ROOM.isHost) return;
       if (!plan || !Array.isArray(plan.picks)) { netStatus('配對資料遺失，請回大廳重新配對', 'warn'); clearInterval(NET.rankedTimer); return; }
       const present = id => id === NET.me || NET.peers.has(id);
@@ -337,7 +366,6 @@ async function netJoin(room) {
   }
   $('room-title').textContent = '房間 ' + room;
   renderMpList();
-  if (new URLSearchParams(location.search).get('ranked') !== '1') toast(`進入房間 ${room}：把邀請連結傳給朋友，最多 ${NET_MAX} 人一起打`);
 }
 function netLeave(quiet) {
   clearInterval(NET.rankedTimer);
@@ -1233,6 +1261,7 @@ function emoKeyDirection() {
 }
 function emoKeyActive() { return !!walk.emote?.keyframes; }
 function emoKeyStart(key) {
+  if (!myWheel().includes(key)) return;
   if (emoKeyBlocked(vmMe())) { toast('發球後到死球前不能用'); return; }
   if (emoKeyActive() || walk.air || walk.dive || walk.down > 0 || walk.sit || walk.paused || walk.spike || walk.serve || walk.jserve || window.__rkOn) return;
   const now = performance.now(), dir = key === 'langzi' ? 1 : emoKeyDirection();
@@ -1357,6 +1386,7 @@ function emoMenuMove(dx, dy = 0) {
 function emoMenuDraw() { const m = EMO.menu; if (!m) return; $('emo-cur').style.transform = `translate(${m.dx}px, ${m.dy}px)`; for (const el of $('emo-menu').querySelectorAll('[data-emo]')) el.classList.toggle('on', el.dataset.emo === m.pick); }
 function emoMenuClose(ok) { const m = EMO.menu; if (!m) return; EMO.menu = null; $('emo-menu').hidden = true; if (ok && m.pick) emoDo(m.pick); }
 function emoDo(k) {
+  if (!myWheel().includes(k)) return;
   if (Object.hasOwn(EMO_KEYS, k)) { emoKeyStart(k); return; }
   const me = vmMe(), now = performance.now();
   if (k === 'taunt') { walk.emote = { k: 'taunt', t0: now, until: now + 1600 }; toast('😜 嘲諷！', 1100); if (NET.on) NET.tx.publish('emo', { e: 'taunt', id: me }); return; }

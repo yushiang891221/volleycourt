@@ -798,8 +798,7 @@ body.touch-ui #room-flow button { font-size: 13px; padding: 6px 12px; min-height
 body.touch-ui #room-flow p { margin: 3px 0; }
 body.touch-ui:not(.touch-more) #room-ready-list { display: none; }
 /* 玩的時候畫面只留搖桿和按鍵（2026-11-18 使用者要求）：準備框、場地列（1 號場／陪練）、專項說明條平常收起來，打開 ☰ 才出現（新手教學的步驟提示照樣顯示） */
-body.touch-ui:not(.touch-more) #room-flow, body.touch-ui:not(.touch-more) .walk-ui .wk-use, body.touch-ui:not(.touch-more) .vb-tut-panel[data-phase="drill"] { display: none !important; }
-body.touch-ui .walk-ui .wk-use [data-npc] { display: none !important; }   /* 手機不放「陪練舉球／陪練對碰」（2026-11-18 使用者要求）；2 對 2 等開賽按鈕照留 */
+body.touch-ui:not(.touch-more) #room-flow, body.touch-ui:not(.touch-more) .vb-tut-panel[data-phase="drill"] { display: none !important; }
 body.touch-ui.touch-more #room-flow { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 100px); right: max(10px, env(safe-area-inset-right, 0px)); }
 body.touch-ui .walk-ui .wk-act { font-size: 12px; padding: 4px 10px; max-width: 46vw; }
 /* 浮動搖桿：左半邊（避開上方的計分板、面板）按下去就出現；沒按時搖桿在左下角變淡 */
@@ -858,6 +857,10 @@ body.touch-ui .vpad { right: max(44px, env(safe-area-inset-right, 0px)); bottom:
 .vpad button.tb-jump { --dx: -177px; --dy: -60px; --s: 62px; }
 .vpad button.tb-pass { --dx: -190px; --dy: 20px; --s: 54px; }
 .tlay { display: none !important; } /* 12-02 使用者：改從設定 → 控制進入，不放左下（壓到搖桿） */ .tlay-x { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); bottom: max(6px, env(safe-area-inset-bottom, 0px)); height: 28px; min-height: 0; padding: 0 10px; border-radius: 8px; font-size: 11px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; }
+/* 自由練習時的場地／陪練控制：移到左側中段，避免壓在球網正上方；比賽模式由 .vm／.rk 和程式狀態收起 */
+.walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) { left: max(20px, 4vw); top: 20vh; bottom: auto; transform: none; width: min(250px, 25vw); max-width: 42vw; flex-direction: column; align-items: stretch; justify-content: flex-start; }
+.walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button { justify-content: flex-start; border-radius: 6px; }
+@media (max-width: 720px) { .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) { left: max(8px, env(safe-area-inset-left, 0px)); top: 18vh; width: min(210px, 42vw); max-width: 42vw; padding: 5px; gap: 4px; } .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button { font-size: 11px; padding: 4px 6px; } }
 .tlay[hidden], .tlay-bar[hidden] { display: none; }
 .tlay-bar { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(15,23,36,.88); color: #fff; font-size: 12px; z-index: 40; }
 .tlay-bar button { min-height: 0; padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; }

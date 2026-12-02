@@ -1655,6 +1655,7 @@ export function createGameCore(S = {}) {
     if (NET.on && globalThis.VBMatchSync) vmWireInit(true);
     if (NET.on) NET.tx.publish('vm', VM.startData);
     $('rk-menu').hidden = true; $('vm-hud').hidden = false; $('walk-ui').classList.add('vm');
+    VM.firstServePending = true;
     vmSetupServe();
     toast(`2 對 2 開始！先到 ${VM.to} 分・對手：${opps.length ? VM.team[1].map(vmName).join('＋') : 'AI（' + VM_LEVELS[VM_OPT.lv].name + '）'}`, 2400);
   }
@@ -1675,9 +1676,10 @@ export function createGameCore(S = {}) {
   function vmSetupServe() {
     VM.phase = 'serve'; VM.ball = null; VM.ext = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++;
     if (VM.wire) { VM.wire.order.reset(VM.srvSeq); VM.wire.history = []; VM.wire.event = null; VM.wire.dirty = true; }
-    vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + 2500; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null;   // 正式規則：裁判吹哨後才能發，8 秒內要發出去
+    const whistleDelay = VM.firstServePending ? 10500 : 2500; VM.firstServePending = false;
+    vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + whistleDelay; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null;   // 第一球等 10.5 秒，之後每球照一般發球節奏
     const srv = vmServer(), s = vmSide(VM.srvTeam);
-    VM.serveAt = VM.t + 3.0 + gameRandom() * 1.6;   // AI：吹哨（2.5 秒）後 0.5～2 秒發
+    VM.serveAt = VM.t + whistleDelay / 1000 + 0.5 + gameRandom() * 1.6;   // AI：吹哨後 0.5～2 秒發
     // AI 先站位：發球的人在底線後，其他人在自己半場
     for (const a of VM.ai.values()) {
       const sd = vmSide(a.team); a.blk = null;
@@ -1800,7 +1802,6 @@ export function createGameCore(S = {}) {
   }
   function vmGradeShow(...a) { return S.vmGradeShow ? S.vmGradeShow(...a) : undefined; }
   function vmFixSetter(...a) { return aiEngine().vmFixSetter(...a); }
-  const HL_GAP = 10.5;
   function vmPoint(win, why, how) {   // how：'land' 球落地、'cross' 球過網犯規／標誌桿；沒有＝人的犯規（戰績要分開算）
     if (VM.phase !== 'rally') return;
     const L = VM.hlLast; VM.hlLast = null;   // 得分精華：最後碰球的是得分這一隊＝他打出這一分；對手失誤送分＝null（不重播）
@@ -1815,7 +1816,7 @@ export function createGameCore(S = {}) {
     else if (r.next === 'nextSet') fn = VM.six ? vm6NextSet : vm2NextSet;
     else if (r.next === 'swap') fn = () => { vm6Swap(); vmSetupServe(); vmSay('決勝局 8 分換場', 'srv', 2200); };
     vmSay(vmPointMsg(win, why), VM.team[win].includes(vmMe()) ? 'gold' : 'warn', 3000);
-    VM.next = { at: VM.t + (by ? HL_GAP : 3.2), fn };   // 有得分重播的球：等大家看完重播再發下一球
+    VM.next = { at: VM.t + 3.2, fn };   // 長等待只給第一球；每一分後恢復一般發球節奏
     const land = VM.land; VM.land = null;
     vmBroadcast(true, null, { win, why, by, k: byK, ...(land ? { fl: land } : {}) });   // by／k 跟著原本的得分訊息走，不多送訊息
     if (typeof hlOnPoint === 'function') hlOnPoint(win, why, by, byK);
@@ -1950,6 +1951,7 @@ export function createGameCore(S = {}) {
     if (NET.on && globalThis.VBMatchSync) vmWireInit(true);
     if (NET.on) NET.tx.publish('vm', VM.startData);
     $('rk-menu').hidden = true; $('vm-hud').hidden = false; $('walk-ui').classList.add('vm'); peerTagsAll();
+    VM.firstServePending = true;
     vmSetupServe();
     if (count !== 6) { toast(`${count} 對 ${count} 開始${roomSpectator() ? ' · 你是觀眾' : ' · '+vmSmallLabel(vmMe())}`,3600); return; }
     toast(roomSpectator() ? '6 對 6 開始 · 你是觀眾' : `6 對 6 開始！${VM.bestOf > 1 ? (VM.bestOf === 3 ? '三戰兩勝・' : '五戰三勝・') : ''}每局 ${VM.to} 分・你是${V6_NAME[VM.role[vmMe()]]}（${vm6Idx(vmMe()) + 1} 號位，${vm6Front(vmMe()) ? '前排' : '後排'}）${clash.length ? '・位置重複，改成：' + clash.join('、') : ''}`, 3600);

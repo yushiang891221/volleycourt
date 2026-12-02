@@ -513,7 +513,7 @@ function hlEnd() {
 }
 // 自己當主機（練習、自己開的房）：得分時先把下一球延到最慢的重播也播得完（HL_HOLD），重播一收掉（或沒播成）就擺發球位置、2.5 秒後吹哨
 //   ＝播完約 2～3 秒就發球，電腦快慢都一樣；至少跟沒重播的球一樣等 3.2 秒。伺服器裁判沒有重播，照 HL_GAP
-const HL_HOLD = 13.4;   // 精華最長 9 秒＋轉場
+const HL_HOLD = 3.2;   // 長等待只給第一球；精華不再延長後續發球。
 function hlHold() { if (VM.on && VM.host && VM.next) { HL.pt = VM.t; VM.next.at = Math.max(VM.next.at, VM.t + HL_HOLD); } }
 function hlFree(wait = 0) { if (VM.on && VM.host && VM.next && HL.pt != null && VM.phase !== 'serve') VM.next.at = Math.min(VM.next.at, Math.max(VM.t + wait, HL.pt + 3.2)); HL.pt = null; }
 function hlSkip(cancelRec) { if (!RP.hl) return false; if (RP.hl.rec) { if (cancelRec) { RP.hl.cancel = true; hlEnd(); } return true; } if (performance.now() - RP.hl.at < 300) return true; hlLeave(); return true; }
@@ -731,14 +731,14 @@ function updateZoneCard(force) {
 function renderUseBar(c) {
   const bar = $('wk-use'), def = c && CAT[c.type], use = c && (c.use || def.court), rc = rkCourtNear(walk.x, walk.z);
   const comp = c && c.mode !== 'lines' && c.extra && c.extra.length, racket = !!rc, vbc = c && c.mode !== 'lines' && use === 'vb';
-  if (!comp && !racket && !vbc) { bar.hidden = true; bar.dataset.id = ''; return; }
+  if (VM.on || netRanked() || (!comp && !racket && !vbc)) { bar.hidden = true; bar.dataset.id = ''; return; }
   bar.dataset.id = c ? c.id : '';
   // 第一次站上羽球場／匹克球場：提示入口在哪
   if (rc && !walk.rkHint) walk.rkHint = new Set();
   if (rc && !walk.rkHint.has(rc.k)) { walk.rkHint.add(rc.k); toast(`這裡可以打${SPORT[rc.k]}：按上方的「${rc.k === 'bd' ? '🏸' : '🥒'} 開打${SPORT[rc.k]}」，跟 AI 或朋友對打`, 3500); }
-  bar.innerHTML = (comp ? `<span>${esc(labelOf(c))}要打</span>${[def.court, ...c.extra].map((k) => `<button type="button" data-use="${k}" aria-pressed="${use === k}"><i style="background:${k === def.court ? '#fff' : EXTRA_COL[k]}"></i>${SPORT[k]}</button>`).join('')}<button type="button" data-use="none" aria-pressed="${use === 'none'}">收起來</button>` : `<span>${esc(c ? labelOf(c) : rkLabel(rc))}</span>`)
+  bar.innerHTML = (comp ? `<span>${esc(labelOf(c))}要打</span>${[def.court, ...c.extra].map((k) => `<button type="button" data-use="${k}" aria-pressed="${use === k}"><i style="background:${k === def.court ? '#fff' : EXTRA_COL[k]}"></i>${SPORT[k]}</button>`).join('')}<button type="button" data-use="none" aria-pressed="${use === 'none'}">收起來</button>` : racket ? `<span>${esc(rkLabel(rc))}</span>` : '')
     + (racket ? `<button type="button" class="rk-go" data-rkopen="1">${rc.k === 'bd' ? '🏸' : '🥒'} 開打${SPORT[rc.k]}</button>` : '')
-    + (vbc ? (VB.npc ? `<button type="button" data-npc="off" aria-pressed="true">${VB.npc.mode === 'pepper' ? '對碰' : '陪練舉球'}收工</button>` : `<button type="button" data-npc="set" title="他站在網前，你把球拋給他（F）或接到網前（V），他舉給你攻擊">🙋 陪練舉球</button><button type="button" data-npc="pepper" title="兩個人對碰：你拋給他、他墊給你；你舉給他他就打你、你扣他他就接起來給你">🤝 陪練對碰</button>`) + `<button type="button" class="rk-go" data-vmopen="2" title="2 對 2 沙排：你＋隊友（真人或 AI）對兩個人">🏖️ 2 對 2</button><button type="button" class="rk-go" data-vmopen="6" title="6 對 6 室內：選位置、照輪轉表輪轉、正式規則">🏐 6 對 6</button>` : '');
+    + (vbc ? `<button type="button" data-npc="set" aria-pressed="${VB.npc?.mode === 'set'}" title="他站在網前，你把球拋給他（F）或接到網前（V），他舉給你攻擊">🙋 陪練舉球</button><button type="button" data-npc="pepper" aria-pressed="${VB.npc?.mode === 'pepper'}" title="兩個人對碰：你拋給他、他墊給你；你舉給他他就打你、你扣他他就接起來給你">🤝 陪練對碰</button>${VB.npc ? '<button type="button" data-npc="off">收工</button>' : ''}<button type="button" class="rk-go" data-vmopen="2" title="2 對 2 沙排：你＋隊友（真人或 AI）對兩個人">🏖️ 2 對 2</button><button type="button" class="rk-go" data-vmopen="6" title="6 對 6 室內：選位置、照輪轉表輪轉、正式規則">🏐 6 對 6</button>` : '');
   bar.hidden = false;
 }
 function setCourtUse(c, k) {

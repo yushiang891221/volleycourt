@@ -1021,7 +1021,7 @@ function vbAimRing() {
     ar.position.y = 1.55 + 0.3 * (k - 1) + Math.sin(performance.now() / 220) * 0.08 * k; ar.rotation.y += 0.03; VB.aimLbl.position.y = 2.2 + 0.55 * (k - 1); VB.aimLbl.scale.multiplyScalar(k / (VB.aimLblK || 1)); VB.aimLblK = k;
     for (const m of VB.aim.children) if (!m.userData.arrow && m.geometry.type !== 'CylinderGeometry') m.scale.setScalar(1 + (k - 1) * 0.35);   // 地上的圈遠的時候也放大一點（從底線看過去很扁）
   }
-  if (a.ant && walk.hold && performance.now() - (VB.antT || 0) > 3000) { VB.antT = performance.now(); toast('這個方向會從標誌桿外面過網（犯規）', 1500); }
+  if (a.ant && walk.hold && performance.now() - (VB.antT || 0) > 3000) VB.antT = performance.now();   // 方向操作提醒已移除；犯規仍由裁判結果提示。
 
 }
 // 給落點、球速、重力（上旋球下墜快＝重力大）：找出手速度剛好是 spd 的拋物線；過不了網就放慢拉高

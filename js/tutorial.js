@@ -129,7 +129,7 @@
     function render() {
       options.changed?.(view());
       if(panel)panel.ownerDocument.body.classList.toggle('vb-tut-stamina',section?.id==='move' && step===4 && phase==='running');
-      if(dots){dots.hidden=!['running','success'].includes(phase);dots.innerHTML=Array.from({length:required()},(_,i)=>'<i class="'+(i<reps?'done':'')+'"></i>').join('')+'<span>'+reps+' / '+required()+(fraction>0 && phase==='running'?' · '+Math.round(fraction*100)+'%':'')+'</span>';}
+      if(dots){dots.hidden=!['running','success'].includes(phase);dots.innerHTML=Array.from({length:required()},(_,i)=>'<i class="'+(i<reps?'done':'')+'"></i>').join('')+'<span class="vb-tut-count">'+reps+' / '+required()+(fraction>0 && phase==='running'?' · '+Math.round(fraction*100)+'%':'')+'</span>';}
       if (!panel) return;
       menu.hidden = !['menu','lessons','setup'].includes(phase);
       panel.hidden = !['running', 'success', 'complete', 'drill'].includes(phase);
@@ -339,7 +339,7 @@
         .vb-tut-panel .vb-hl, .vb-tut-panel kbd { color: #ffd44b; font-weight: 800; }
         @media (max-height: 760px) { .vb-tut-panel { top: 12vh; max-height: calc(88vh - 290px); } }
       `;
-      style.textContent+='.vb-tut-progress{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:151;display:flex;align-items:center;gap:10px;padding:8px 14px;background:#14212cdd;border-radius:24px;color:#fff;font:13px sans-serif;pointer-events:none}.vb-tut-progress[hidden]{display:none}.vb-tut-progress i{width:15px;height:15px;border:2px solid #f5cd4f;border-radius:50%;background:#263646}.vb-tut-progress i.done{background:#45d58a;border-color:#78f5b4}';
+      style.textContent+='.vb-tut-progress{position:fixed;top:auto;bottom:calc(100px + env(safe-area-inset-bottom,0px) + 48px);left:50%;transform:translateX(-50%);z-index:151;display:flex;align-items:center;gap:10px;padding:0;background:transparent;border-radius:0;color:#fff;font:13px sans-serif;pointer-events:none}.vb-tut-progress[hidden]{display:none}.vb-tut-progress i{width:15px;height:15px;border:2px solid #f5cd4f;border-radius:50%;background:#263646}.vb-tut-progress i.done{background:#45d58a;border-color:#78f5b4}.vb-tut-progress .vb-tut-count{font:400 clamp(24px,3vw,38px)/1 Anton,"Noto Sans TC",sans-serif;color:#fff1d2;letter-spacing:.03em;text-shadow:2px 2px 0 #d65b3d,4px 4px 0 #102345;white-space:nowrap}@media(pointer:coarse){.vb-tut-progress{bottom:calc(max(12px,env(safe-area-inset-bottom,0px)) + 38px)}.vb-tut-progress .vb-tut-count{font-size:25px}}';
       style.textContent+='.vb-tut-exit{display:none}';   // 只有手機顯示（src/gym/style.css 的 body.touch-ui）
       style.textContent+='.vb-tut-route{display:block;font-size:21px;color:#ffdc68;padding:8px 0}.vb-tut-stamina .sta{width:min(560px,70vw);height:32px;bottom:100px}.vb-tut-stamina .sta b{font-size:19px}';
       document.head.append(style);

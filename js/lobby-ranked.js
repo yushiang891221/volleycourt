@@ -24,6 +24,7 @@ const nick = () => window.VBSettings?.values.nickname || '球友';
 const notice = text => { $('match-note').textContent = text; };
 // setParty 的第一筆是自己，其餘依序放入隊友位置；空陣列回復單人。
 const api = window.PlayOneLobby = {
+  getTitle: () => { const prog = P.cachedProgress() || {}; return P.ACHIEVEMENTS[prog.title]?.title || ''; },
   onStartMatch: () => notice('配對功能即將開放'),
   onCancelMatch: () => notice('配對功能即將開放'),
   onStartAI: () => notice('配對功能即將開放'),

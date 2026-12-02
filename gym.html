@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <script>if (!location.search) location.replace("index.html#lobby");</script>
+<script>const entryParams=new URLSearchParams(location.search);if(entryParams.get('ranked')==='1')document.documentElement.classList.add('ranked-entry');else if(entryParams.has('room'))document.documentElement.classList.add('room-entry');</script>
 <meta charset="utf-8">
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
@@ -25,12 +26,62 @@
 <link rel="apple-touch-icon" href="assets/img/brand/apple-touch-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style id="game-entry-style">
 html{background:#0b1220}#plan-host{display:none!important}
 #game-loading{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:#0b1220;color:#e9eef7;transition:opacity .3s;font-family:'Noto Sans TC',sans-serif}
 #game-loading.done{opacity:0;pointer-events:none}#game-loading[hidden]{display:none}#game-loading .entry-box{width:min(420px,80vw)}#game-loading h1{font-size:28px;color:#f5a268}#game-loading small{color:#61cdb8;letter-spacing:3px}#game-loading progress{width:100%;height:8px;accent-color:#ed9458}#game-loading p{color:#a3b4ca}#game-loading a{color:#f5a268}
+#ranked-loading{display:none;position:absolute;inset:0;overflow:hidden;background:#07152e;color:#fff4df;font-family:'Noto Sans TC',sans-serif}
+html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-entry #game-loading:not(.done) #ranked-loading{display:block}
+.rl-art{position:absolute;inset:0;background-position:center;background-size:cover}
+#ranked-loading[data-mode="2v2"] .rl-art{background-image:url("assets/img/match-loading-2v2.png")}
+#ranked-loading[data-mode="6v6"] .rl-art{background-image:url("assets/img/match-loading-6v6.png")}
+.rl-head{position:absolute;top:max(18px,env(safe-area-inset-top));left:max(24px,env(safe-area-inset-left));z-index:2}
+.rl-kicker{display:block;color:#f5b84c!important;background:#102345;padding:3px 10px;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);font-family:'Anton',sans-serif;font-size:14px;letter-spacing:.13em}
+.rl-head h1{margin:2px 0;color:#fff2d3!important;font:400 clamp(48px,8vw,104px)/.95 'Anton','Noto Sans TC',sans-serif;text-shadow:4px 4px 0 #d65b3d,7px 7px 0 #122342;letter-spacing:.04em}
+.rl-two-teams{position:absolute;left:3%;right:3%;bottom:16%;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#ranked-loading[data-mode="6v6"] .rl-two-teams{display:none}
+#ranked-loading[data-mode="6v6"] .rl-head{display:none}
+.rl-team{min-width:0;padding:10px 12px;background:rgba(7,20,43,.84);border:1px solid rgba(255,244,223,.7);box-shadow:4px 4px 0 rgba(10,20,37,.6)}
+.rl-team h2{margin:0 0 6px;color:#f9bd4d;font-size:14px;font-weight:900;letter-spacing:.08em}
+.rl-players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.rl-player{display:grid;grid-template-columns:34px minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:7px;align-items:center;min-width:0;padding:6px 7px;background:rgba(20,43,77,.86);border-left:3px solid #f6b843}
+.rl-player i{grid-row:1/4;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#d95c3d;color:#fff1d2;font:20px 'Anton',sans-serif;font-style:normal;text-shadow:1px 1px 0 #152746}
+.rl-player strong,.rl-player span,.rl-player small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rl-player strong{font-size:13px;line-height:1.25;color:#fff4df}.rl-player span{font-size:11px;color:#d6e1ec;line-height:1.3}.rl-player small{font-size:10px;color:#ffc34a;line-height:1.3}
+.rl-six-teams{position:absolute;inset:0;z-index:2;display:none;pointer-events:none}
+#ranked-loading[data-mode="6v6"] .rl-six-teams{display:block}
+.rl-six-row{position:absolute;left:2%;right:2%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:8px;background:rgba(7,20,43,.88);border:1px solid rgba(255,244,223,.7);box-shadow:4px 4px 0 rgba(10,20,37,.6)}
+.rl-six-row.home{top:max(10px,env(safe-area-inset-top));}.rl-six-row.away{bottom:max(10px,env(safe-area-inset-bottom))}
+.rl-six-row h2{grid-column:1/-1;margin:0;color:#f9bd4d;font-size:12px;letter-spacing:.08em}
+.rl-six-row .rl-player{grid-template-columns:24px minmax(0,1fr);padding:4px;column-gap:5px}.rl-six-row .rl-player i{width:23px;height:23px;font-size:16px}.rl-six-row .rl-player strong{font-size:11px}.rl-six-row .rl-player span{font-size:9px}.rl-six-row .rl-player small{font-size:9px}
+.rl-progress{position:absolute;left:50%;bottom:3.5%;z-index:3;transform:translateX(-50%);display:grid;grid-template-columns:auto minmax(180px,min(34vw,480px));align-items:center;gap:4px 12px;width:max-content;max-width:92vw;padding:10px 16px;background:rgba(7,20,43,.88);border:1px solid #fff4df;box-shadow:4px 4px 0 rgba(10,20,37,.7)}
+.rl-progress-number{grid-row:1/3;color:#fff1d2;font:400 clamp(34px,5vw,58px)/.85 'Anton','Noto Sans TC',sans-serif;text-shadow:3px 3px 0 #d65b3d,5px 5px 0 #102345;white-space:nowrap}
+.rl-progress-number small{color:#ffc34a;font:inherit;letter-spacing:.02em}
+.rl-track{height:17px;border:2px solid #fff4df;background:#101f3b;box-shadow:2px 2px 0 #132541;overflow:hidden}
+.rl-track i{display:block;width:0;height:100%;background:linear-gradient(90deg,#ffbd39,#db5943);transition:width .12s linear}
+.rl-stage{grid-column:2;margin:0;color:#fff4df!important;font-size:12px;letter-spacing:.04em}
+.rl-back{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));z-index:4;padding:6px 10px;background:rgba(7,20,43,.82);color:#fff4df!important;border:1px solid #fff4df;text-decoration:none}
+#ranked-loading[data-mode="6v6"] .rl-progress{top:50%;bottom:auto;transform:translate(-50%,-50%)}
+.room-entry #game-loading:not(.done) .entry-box{display:none}.room-entry #game-loading:not(.done) #room-loading{display:block}
+#room-loading{display:none;position:absolute;inset:0;overflow:hidden;background:#fbb518;color:#fff4df;font-family:'Noto Sans TC',sans-serif}
+.room-loading-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#fbb518}
+.room-loading-shade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,20,43,.72),transparent 35%,transparent 75%,rgba(8,20,43,.08));pointer-events:none}
+.room-loading-head{position:absolute;left:max(18px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));z-index:2;display:grid;gap:3px;padding:9px 14px;background:rgba(7,20,43,.88);border-left:4px solid #f9bd4d;box-shadow:3px 3px 0 rgba(10,20,37,.4);color:#fff4df}
+.room-loading-head b{font-size:17px;font-weight:900;letter-spacing:.08em}.room-loading-head span{font-size:12px;color:#d6e1ec}.room-loading-head strong{margin-left:4px;color:#ffc34a;font:600 14px 'IBM Plex Mono',monospace;letter-spacing:.06em}
+.room-loading-progress{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:auto minmax(220px,min(48vw,620px));align-items:center;gap:7px 14px;width:max-content;max-width:92vw;padding:12px 18px;background:rgba(7,20,43,.9);border:1px solid #fff4df;box-shadow:4px 4px 0 rgba(10,20,37,.55)}
+.room-loading-tip{grid-column:1/-1;margin:0;text-align:center;color:#fff4df;font-size:clamp(13px,1.6vw,19px);font-weight:900;letter-spacing:.035em;text-shadow:1px 2px 0 #102345}
+.room-loading-number{grid-row:2/4;color:#fff1d2;font:400 clamp(34px,5vw,58px)/.85 'Anton','Noto Sans TC',sans-serif;text-shadow:3px 3px 0 #d65b3d,5px 5px 0 #102345;white-space:nowrap}
+.room-loading-number small{color:#ffc34a;font:inherit}
+.room-loading-track{height:17px;border:2px solid #fff4df;background:#101f3b;box-shadow:2px 2px 0 #132541;overflow:hidden}
+.room-loading-track i{display:block;width:0;height:100%;background:linear-gradient(90deg,#ffbd39,#db5943);transition:width .24s ease}
+.room-loading-stage{grid-column:2;margin:0;color:#fff4df;font-size:12px;letter-spacing:.04em}
+.room-loading-back{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));z-index:2;padding:6px 10px;background:rgba(7,20,43,.78);color:#fff4df!important;border:1px solid rgba(255,244,223,.8);text-decoration:none}
+@media(max-width:720px){.room-loading-progress{bottom:max(12px,env(safe-area-inset-bottom));grid-template-columns:auto minmax(140px,58vw);gap:6px 9px;padding:9px 11px}.room-loading-number{font-size:34px}.room-loading-track{height:14px}.room-loading-stage{font-size:10px}.room-loading-back{font-size:11px;padding:4px 7px}}
+@media(max-width:720px){.rl-head{top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left))}.rl-head h1{font-size:clamp(38px,10vw,64px)}.rl-kicker{font-size:11px}.rl-two-teams{left:2%;right:2%;bottom:18%;gap:5px}.rl-team{padding:6px}.rl-team h2{font-size:11px;margin-bottom:4px}.rl-players{gap:4px}.rl-player{grid-template-columns:24px minmax(0,1fr);padding:4px;gap:0 4px}.rl-player i{width:23px;height:23px;font-size:16px}.rl-player strong{font-size:10px}.rl-player span,.rl-player small{font-size:8px}.rl-progress{bottom:3%;grid-template-columns:auto minmax(130px,55vw);gap:3px 8px;padding:7px 10px}.rl-progress-number{font-size:34px}.rl-track{height:13px}.rl-stage{font-size:10px}.rl-back{font-size:11px;padding:4px 7px}}
+@media(max-width:900px){.rl-six-row{left:1%;right:1%;gap:3px;padding:5px}.rl-six-row .rl-player{grid-template-columns:20px minmax(0,1fr);padding:3px;gap:0 3px}.rl-six-row .rl-player i{width:19px;height:19px;font-size:13px}.rl-six-row .rl-player strong{font-size:9px}.rl-six-row .rl-player span,.rl-six-row .rl-player small{font-size:7px}.rl-six-row h2{font-size:10px}}
 .room-info{position:absolute;left:14px;top:12px;max-width:390px;padding:10px 14px;background:#111c2deb;border:1px solid #516078;border-radius:9px;pointer-events:auto;color:#e7edf6;font-size:12px}.room-info summary{cursor:pointer;color:#66d2bc}.room-info ul{margin:8px 0 0;padding-left:20px;max-height:160px;overflow:auto}.room-info p{margin:4px 0}.room-info details{margin-top:5px}
 #room-panel{position:absolute;right:14px;top:56px;padding:16px;background:#111c2d;border:1px solid #ed9458;border-radius:9px;pointer-events:auto;color:#eee}#room-panel[hidden],#w-host[hidden]{display:none!important}.walk-top{z-index:20}html.phone-walk .walk-top{display:flex!important}html.phone-walk .wk-fs{display:none!important}
 #walk-ui.settings-no-cues #wk-keys,#walk-ui.settings-no-cues #walk-help,#walk-ui.settings-no-cues #vb-cue,#walk-ui.settings-no-cues #vb-keycue,#walk-ui.settings-no-cues #wk-lock{display:none!important}
@@ -838,8 +889,7 @@ body.touch-ui #room-flow button { font-size: 13px; padding: 6px 12px; min-height
 body.touch-ui #room-flow p { margin: 3px 0; }
 body.touch-ui:not(.touch-more) #room-ready-list { display: none; }
 /* 玩的時候畫面只留搖桿和按鍵（2026-11-18 使用者要求）：準備框、場地列（1 號場／陪練）、專項說明條平常收起來，打開 ☰ 才出現（新手教學的步驟提示照樣顯示） */
-body.touch-ui:not(.touch-more) #room-flow, body.touch-ui:not(.touch-more) .walk-ui .wk-use, body.touch-ui:not(.touch-more) .vb-tut-panel[data-phase="drill"] { display: none !important; }
-body.touch-ui .walk-ui .wk-use [data-npc] { display: none !important; }   /* 手機不放「陪練舉球／陪練對碰」（2026-11-18 使用者要求）；2 對 2 等開賽按鈕照留 */
+body.touch-ui:not(.touch-more) #room-flow, body.touch-ui:not(.touch-more) .vb-tut-panel[data-phase="drill"] { display: none !important; }
 body.touch-ui.touch-more #room-flow { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 100px); right: max(10px, env(safe-area-inset-right, 0px)); }
 body.touch-ui .walk-ui .wk-act { font-size: 12px; padding: 4px 10px; max-width: 46vw; }
 /* 浮動搖桿：左半邊（避開上方的計分板、面板）按下去就出現；沒按時搖桿在左下角變淡 */
@@ -898,6 +948,10 @@ body.touch-ui .vpad { right: max(44px, env(safe-area-inset-right, 0px)); bottom:
 .vpad button.tb-jump { --dx: -177px; --dy: -60px; --s: 62px; }
 .vpad button.tb-pass { --dx: -190px; --dy: 20px; --s: 54px; }
 .tlay { display: none !important; } /* 12-02 使用者：改從設定 → 控制進入，不放左下（壓到搖桿） */ .tlay-x { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); bottom: max(6px, env(safe-area-inset-bottom, 0px)); height: 28px; min-height: 0; padding: 0 10px; border-radius: 8px; font-size: 11px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; }
+/* 自由練習時的場地／陪練控制：移到左側中段，避免壓在球網正上方；比賽模式由 .vm／.rk 和程式狀態收起 */
+.walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) { left: max(20px, 4vw); top: 20vh; bottom: auto; transform: none; width: min(250px, 25vw); max-width: 42vw; flex-direction: column; align-items: stretch; justify-content: flex-start; }
+.walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button { justify-content: flex-start; border-radius: 6px; }
+@media (max-width: 720px) { .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) { left: max(8px, env(safe-area-inset-left, 0px)); top: 18vh; width: min(210px, 42vw); max-width: 42vw; padding: 5px; gap: 4px; } .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button { font-size: 11px; padding: 4px 6px; } }
 .tlay[hidden], .tlay-bar[hidden] { display: none; }
 .tlay-bar { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(15,23,36,.88); color: #fff; font-size: 12px; z-index: 40; }
 .tlay-bar button { min-height: 0; padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; }
@@ -906,14 +960,86 @@ body.lobby-mode .tlay { display: none !important; }
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 </head><body>
-<div id="game-loading" role="status" aria-live="polite"><div class="entry-box"><small>PLAY ONE</small><h1>進入球館中…</h1><progress id="entry-progress" max="100" value="5" aria-label="球館載入進度"></progress><p id="entry-stage">5% · 載入遊戲程式</p><a href="index.html#lobby">回大廳</a></div></div>
+<div id="game-loading" role="status" aria-live="polite">
+  <div class="entry-box"><small>PLAY ONE</small><h1>進入球館中…</h1><progress id="entry-progress" max="100" value="0" aria-label="球館載入進度"></progress><p id="entry-stage">0% · 載入遊戲程式</p><a href="index.html#lobby">回大廳</a></div>
+  <section id="ranked-loading" data-mode="2v2" aria-label="積分賽載入畫面">
+    <div class="rl-art" aria-hidden="true"></div>
+    <header class="rl-head"><span class="rl-kicker">RANKED MATCH</span><h1 id="rl-mode-title">2 VS 2</h1></header>
+    <div class="rl-two-teams">
+      <section class="rl-team"><h2>我方隊伍</h2><div class="rl-players" id="rl-home-2"></div></section>
+      <section class="rl-team"><h2>對手隊伍</h2><div class="rl-players" id="rl-away-2"></div></section>
+    </div>
+    <div class="rl-six-teams">
+      <section class="rl-six-row home"><h2>我方隊伍</h2><div class="rl-player-list" id="rl-home-6" style="display:contents"></div></section>
+      <section class="rl-six-row away"><h2>對手隊伍</h2><div class="rl-player-list" id="rl-away-6" style="display:contents"></div></section>
+    </div>
+    <div class="rl-progress"><strong class="rl-progress-number"><span id="rl-percent">0</span><small>%</small></strong><div class="rl-track" role="progressbar" aria-label="積分賽載入進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="rl-fill"></i></div><p class="rl-stage" id="rl-stage">讀取配對資料</p></div>
+    <a class="rl-back" href="index.html#lobby">回大廳</a>
+  </section>
+  <section id="room-loading" aria-label="房間載入畫面">
+    <video class="room-loading-video" src="assets/video/custom-room-loading.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
+    <div class="room-loading-shade" aria-hidden="true"></div>
+    <header class="room-loading-head"><b>自訂房間</b><span>房號<strong id="room-load-code">—</strong></span></header>
+    <div class="room-loading-progress"><p class="room-loading-tip">現在註冊／登入送炫技動作，記得前往系統郵件領取！</p><strong class="room-loading-number"><span id="room-load-percent">0</span><small>%</small></strong><div class="room-loading-track" role="progressbar" aria-label="房間載入進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="room-load-fill"></i></div><p class="room-loading-stage" id="room-load-stage">載入球館</p></div>
+    <a class="room-loading-back" href="index.html#lobby">回大廳</a>
+  </section>
+</div>
 <script>
 // 出錯時直接顯示在畫面左下角（方便截圖回報；同一個錯誤只列一次）
 (() => { const seen = new Set(), NL = String.fromCharCode(10); const show = (msg) => { if (seen.has(msg) || seen.size > 4) return; seen.add(msg); let box = document.getElementById('err-box'); if (!box) { box = document.createElement('div'); box.id = 'err-box'; box.style.cssText = 'position:fixed;left:10px;bottom:60px;z-index:99999;max-width:min(90vw,720px);background:#3a0d12f0;color:#fff;border:2px solid #ff6b6b;border-radius:8px;padding:8px 12px;font:12px/1.5 monospace;white-space:pre-wrap;pointer-events:auto'; box.title = '點一下關閉'; box.onclick = () => box.remove(); document.body.appendChild(box); box.textContent = '⚠ 遊戲出錯（請截圖回報）'; } box.textContent += NL + msg; };
   addEventListener('error', (e) => { if (e.message) show(e.message + '  @行 ' + e.lineno + ':' + e.colno + (e.error && e.error.stack ? NL + String(e.error.stack).split(NL).slice(1, 4).join(NL) : '')); });
   addEventListener('unhandledrejection', (e) => show('Promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason))); })();
 </script>
-<script>window.entryProgress=(n,t)=>{document.getElementById('entry-progress').value=n;document.getElementById('entry-stage').textContent=n+'% · '+t;};window.entryFail=()=>{document.getElementById('entry-stage').textContent='球館載入失敗，請重新整理或回大廳重試';};addEventListener('error',()=>{if(!document.getElementById('game-loading').hidden)window.entryFail();});</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), ranked = params.get('ranked') === '1', roomEntry = !ranked && params.has('room');
+  let rankedValue = 0, rankedTarget = 0, rankedStage = '讀取配對資料', rankedFrame = 0, rankedWaiters = [];
+  if (roomEntry) $('room-load-code').textContent = params.get('room') || '—';
+  const rankFor = rating => { const r = Number(rating) || 0; return r >= 10000 ? '職業隊' : r >= 9000 ? '校隊先發' : r >= 8000 ? '校隊撿球' : r >= 6000 ? '系隊先發' : r >= 5000 ? '系隊支柱' : r >= 3000 ? '野場 NPC' : r >= 2000 ? '野場小白' : r >= 1000 ? '新手' : '菜雞'; };
+  function playerCard(slot, i, n, plan) {
+    const id = plan.picks?.[slot], info = plan.roster?.[slot] || null, name = info?.name || (id && plan.names?.[id]) || `AI 球員 ${slot % n + 1}`;
+    const bot = !!info?.bot || !id, rating = Number(info?.rating ?? (bot && Number.isFinite(Number(plan.lv)) ? Number(plan.lv) * 2000 : NaN)), placed = Number(info?.placed) || 0;
+    const tier = info?.tier || (bot || placed >= 10 ? rankFor(rating) : `定級中 ${placed}/10`);
+    const card = document.createElement('div'); card.className = 'rl-player';
+    const initial = document.createElement('i'); initial.textContent = [...name][0] || '球';
+    const playerName = document.createElement('strong'); playerName.textContent = name + (id === params.get('me') ? '（你）' : '');
+    const title = document.createElement('span'); title.textContent = info?.title || (bot ? '電腦球員' : '未套用稱號');
+    const rank = document.createElement('small'); rank.textContent = `${tier} · ${Number.isFinite(rating) ? rating.toLocaleString('zh-TW') : '—'} 分`;
+    card.append(initial, playerName, title, rank); return card;
+  }
+  function showRankedRoster() {
+    if (!ranked) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null'), plan = saved?.plan || {}, n = plan.count || (params.get('mode') === '6v6' ? 6 : 2), mode = n === 6 ? '6v6' : '2v2';
+      const cover = $('ranked-loading'); cover.dataset.mode = mode; $('rl-mode-title').textContent = mode === '6v6' ? '6 VS 6' : '2 VS 2';
+      const groups = mode === '6v6' ? [$('rl-home-6'), $('rl-away-6')] : [$('rl-home-2'), $('rl-away-2')];
+      const me = plan.picks?.indexOf(params.get('me')) ?? -1, myTeam = me >= 0 ? Math.floor(me / n) : 0, teamOrder = [myTeam, 1 - myTeam];
+      for (let t = 0; t < 2; t++) { const box = groups[t]; box.replaceChildren(); for (let k = 0; k < n; k++) box.append(playerCard(teamOrder[t] * n + k, k, n, plan)); }
+    } catch (_) { /* 沒有 session 資料時仍顯示載入畫面 */ }
+  }
+  function paintRankedProgress() {
+    const value = Math.floor(rankedValue);
+    $('rl-percent').textContent = String(value); $('rl-stage').textContent = rankedStage;
+    const track = $('ranked-loading').querySelector('[role="progressbar"]'); track.setAttribute('aria-valuenow', String(value)); $('rl-fill').style.width = `${value}%`;
+  }
+  function animateRankedProgress() {
+    const distance = rankedTarget - rankedValue;
+    if (Math.abs(distance) > .1) { rankedValue += Math.sign(distance) * Math.min(1, Math.max(.2, Math.abs(distance) * .08)); paintRankedProgress(); rankedFrame = requestAnimationFrame(animateRankedProgress); return; }
+    rankedValue = rankedTarget; paintRankedProgress(); rankedFrame = 0;
+    for (const resolve of rankedWaiters.splice(0)) resolve();
+  }
+  showRankedRoster();
+  window.entryProgress = (n, label) => {
+    const value = Math.max(0, Math.min(100, Number(n) || 0)), stage = label || '準備球館';
+    $('entry-progress').value = value; $('entry-stage').textContent = `${value}% · ${stage}`;
+    if (roomEntry) { $('room-load-percent').textContent = String(Math.floor(value)); $('room-load-stage').textContent = `${Math.floor(value)}% · ${stage}`; const track = $('room-loading').querySelector('[role="progressbar"]'); track.setAttribute('aria-valuenow', String(Math.floor(value))); $('room-load-fill').style.width = `${value}%`; }
+    if (ranked) { rankedTarget = value; rankedStage = stage; const settled = new Promise(resolve => rankedWaiters.push(resolve)); if (!rankedFrame) rankedFrame = requestAnimationFrame(animateRankedProgress); return settled; }
+  };
+  window.entryRankedReady = () => { window.entryProgress(100, '球隊已到場').then(() => { const cover = $('game-loading'); cover.classList.add('done'); setTimeout(() => { cover.hidden = true; }, 320); }); };
+  window.entryFail = reason => { const message = reason || '球館載入失敗，請重新整理或回大廳重試'; $('entry-stage').textContent = message; if (ranked) $('rl-stage').textContent = message; if (roomEntry) $('room-load-stage').textContent = message; };
+  addEventListener('error', () => { if (!$('game-loading').hidden) window.entryFail(); });
+})();
+</script>
 <header class="sitebar"><a id="goback" href="index.html#lobby">回大廳</a></header>
 <div id="app" class="app" data-mode="plan">
   <aside class="rail" id="rail">
@@ -1135,7 +1261,7 @@ import { makeRealArms, poseRealArms, disposeRealArms } from './js/fp-arms.js';  
 import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
 import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪一台   // 個人球衣 J4：別人送來的球衣代碼
-import { myTitle, myWheel, EMOTES } from './js/progress.js';   // WEB-010：稱號、T 輪盤
+import { myTitle, myWheel, EMOTES, loadProgress } from './js/progress.js';   // WEB-010：稱號、T 輪盤
 import { getAccountService } from './js/auth.js';
 import { ballSubstep, ballSubsteps } from './engine/ball.js';   // B1：球的物理（伺服器共用）
 import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding } from './engine/rules.js';   // B2：排球規則（伺服器共用）
@@ -1153,6 +1279,7 @@ try { if (!DEV_LOCAL) await gameAccount.accessToken(); } catch {
   location.replace('index.html#lobby');
   throw new Error('請先登入。');
 }
+try { await loadProgress(); } catch { /* 解鎖動作在本機載入失敗時維持鎖定；免費預設動作照常可用。 */ }
 await preloadAvatars(); // 首次建立玩家／AI 之前等待；失敗由模型模組回退。
 // 新角色：預設就用（2026-11-24 起全部換新角色）；網址 ?real=0 是開發用的退路（舊公仔）。載入失敗也退回公仔
 const REAL_ON = new URLSearchParams(location.search).get('real') !== '0' && await preloadReal();
@@ -3311,9 +3438,9 @@ const TOUCH_WORDS = [
   [/再按 Q/g, '再按「接球」'], [/按 F/g, '按「傳球」'],
 ];
 // 2026-12-02 使用者：「左鍵站發、右鍵站飄…」這種教操作的提示都拿掉（新手教學、按鍵面板已經教了）；結果類提示（持球、發球失誤…）照常
-const TOAST_HOWTO = /左鍵|右鍵|滾輪|空白鍵|按住|按一下|再按|Esc|（[A-Z]）|[A-Z] 換|拖曳/;
+const TOAST_HOWTO = /左鍵|右鍵|滾輪|空白鍵|按住|按一下|再按|Esc|（[A-Z]）|[A-Z] 換|拖曳|這個方向會.*犯規|會從標誌桿外面過網|把邀請連結傳給朋友|最多 \d+ 人一起打/;
 function toast(msg, ms = 3200) {
-  if (window.__walk && TOAST_HOWTO.test(String(msg))) return;
+  if (TOAST_HOWTO.test(String(msg))) return;
   if (window.__walk && matchMedia('(pointer: coarse)').matches) for (const [re, to] of TOUCH_WORDS) msg = msg.replace(re, to);
   const t = $('toast'); t.textContent = msg; t.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
@@ -7193,7 +7320,7 @@ function vbAimRing() {
     ar.position.y = 1.55 + 0.3 * (k - 1) + Math.sin(performance.now() / 220) * 0.08 * k; ar.rotation.y += 0.03; VB.aimLbl.position.y = 2.2 + 0.55 * (k - 1); VB.aimLbl.scale.multiplyScalar(k / (VB.aimLblK || 1)); VB.aimLblK = k;
     for (const m of VB.aim.children) if (!m.userData.arrow && m.geometry.type !== 'CylinderGeometry') m.scale.setScalar(1 + (k - 1) * 0.35);   // 地上的圈遠的時候也放大一點（從底線看過去很扁）
   }
-  if (a.ant && walk.hold && performance.now() - (VB.antT || 0) > 3000) { VB.antT = performance.now(); toast('這個方向會從標誌桿外面過網（犯規）', 1500); }
+  if (a.ant && walk.hold && performance.now() - (VB.antT || 0) > 3000) VB.antT = performance.now();   // 方向操作提醒已移除；犯規仍由裁判結果提示。
 
 }
 // 給落點、球速、重力（上旋球下墜快＝重力大）：找出手速度剛好是 spd 的拋物線；過不了網就放慢拉高
@@ -7529,10 +7656,33 @@ function hitWorldBall(b, kind) {
 // 同一個序號兩個人同時打到：代號比較大的那一下算數（每台電腦都用同一條規則，結果一致）
 let ROOM = null;
 let ROOM_UI = null, roomLaunched = -1, roomPlaced = -1;
+let rankedPlacedOnCourt = false;
 const roomDefaultCount = () => { const m = new URLSearchParams(location.search).get('mode'); return /^[1-6]v[1-6]$/.test(m || '') && m[0] === m[2] ? Number(m[0]) : 2; };
+function rankedPreferredHost() {
+  if (new URLSearchParams(location.search).get('ranked') !== '1') return '';
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('vb.ranked'));
+    return saved?.room === new URLSearchParams(location.search).get('room') && saved?.me === NET.me && typeof saved.plan?.host === 'string' ? saved.plan.host : '';
+  } catch (_) { return ''; }
+}
 function roomCourtOf(id) {
   const p = id === vmMe() ? walk : NET.peers.get(id); if (!p) return null;
   const ct = courtAt(p.x, p.z, true); return ct && Math.abs(ct.lx) <= 9 && Math.abs(ct.lz) <= 4.5 ? ct.c.id : null;
+}
+function rankedPlacementPlan() {
+  try { const saved = JSON.parse(sessionStorage.getItem('vb.ranked')); return saved?.room === NET.room && saved?.me === NET.me ? saved.plan : null; }
+  catch (_) { return null; }
+}
+function rankedPlaceOnCourt(court, plan = rankedPlacementPlan()) {
+  if (rankedPlacedOnCourt) return true;
+  if (!court || !plan || !Array.isArray(plan.picks)) return false;
+  const slot = plan.picks.indexOf(NET.me), n = plan.count;
+  if (slot < 0) return false;
+  const team = Math.floor(slot / n), k = slot % n, sd = team === 0 ? -1 : 1;
+  const [depth, left] = n === 6 ? V6_BASE[k] : n === 2 ? [6, k === 0 ? 2.1 : -2.1] : CourtFormations.home(n, k);
+  [walk.x, walk.z] = toWorldOf(court, sd * depth, sd * left); walk.vel = [0, 0]; walk.keys.clear();
+  const [nx, nz] = toWorldOf(court, 0, sd * left); walk.yaw = Math.atan2(walk.x - nx, walk.z - nz);
+  rankedPlacedOnCourt = true; window.wakeRender?.(1000); return true;
 }
 function roomReady() {
   if (!ROOM) { toast('正在確認房間連線'); return; }
@@ -7543,16 +7693,28 @@ function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人
 function roomRulesChanged(rules) {
   VB.ts = rules.speed; renderRoomRules(); ROOM_UI?.render(); peerTagsAll();
   const f = rules.flow;
-  if (f.phase === 'waiting') { if (rules.isHost && roomLaunched >= 0 && NET.tx) NET.tx.publish('srv-stop', {}); if (VM.on) vmStop(true); roomLaunched = -1; roomPlaced = -1; return; }   /* 結束比賽：也叫伺服器停掉那一場（不然它還在送資料，大家又自動跟上） */
+  if (f.phase === 'waiting') { if (rules.isHost && roomLaunched >= 0 && NET.tx) NET.tx.publish('srv-stop', {}); if (VM.on) vmStop(true); roomLaunched = -1; roomPlaced = -1; rankedPlacedOnCourt = false; return; }   /* 結束比賽：也叫伺服器停掉那一場（不然它還在送資料，大家又自動跟上） */
+  if (netRanked() && f.phase === 'pick') {
+    const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb');
+    if (rankedPlaceOnCourt(c)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
+    return;
+  }
   if (f.phase !== 'playing') return;
   if (!rules.isHost && !VM.on && NET.tx) NET.tx.publish('room-match-sync', {});
   const c = state.items.find(i => i.id === f.court); if (!c) return;
   // Place each participant once, before the engine distributes service positions.
   const slot = f.picks.indexOf(vmMe());
   if (slot >= 0 && roomPlaced !== f.round) {
-    roomPlaced = f.round; const team = Math.floor(slot / rules.count), k = slot % rules.count, sd = team === 0 ? -1 : 1;
-    const [depth,left] = rules.count === 6 ? V6_BASE[k] : rules.count === 2 ? [6,k === 0 ? 2.1 : -2.1] : CourtFormations.home(rules.count,k);
-    [walk.x,walk.z] = toWorldOf(c,sd*depth,sd*left); walk.keys.clear();
+    roomPlaced = f.round;
+    if (netRanked()) {
+      rankedPlacedOnCourt = false;
+      if (rankedPlaceOnCourt(c, { picks: f.picks, count: rules.count })) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
+    } else {
+      const team = Math.floor(slot / rules.count), k = slot % rules.count, sd = team === 0 ? -1 : 1;
+      const [depth,left] = rules.count === 6 ? V6_BASE[k] : rules.count === 2 ? [6,k === 0 ? 2.1 : -2.1] : CourtFormations.home(rules.count,k);
+      [walk.x,walk.z] = toWorldOf(c,sd*depth,sd*left); walk.vel = [0,0]; walk.keys.clear();
+      const [nx,nz] = toWorldOf(c,0,sd*left); walk.yaw = Math.atan2(walk.x-nx,walk.z-nz);
+    }
   }
   if (rules.isHost && roomLaunched !== f.round && typeof SRV_MODE !== 'undefined' && SRV_MODE && NET.srvDown !== f.round && NET.tx && /^cf/.test(NET.tx.kind || '')) {   /* B5：請伺服器開賽 */
     roomLaunched = f.round; NET.srvFailed = false; const round = f.round;
@@ -7789,6 +7951,7 @@ function netStatus(msg, kind) { const el = $('room-status'); if (el) { el.textCo
 function roomCode() { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s2 = ''; for (let i = 0; i < 5; i++) s2 += a[Math.floor(Math.random() * a.length)]; return s2; }
 function inviteLink(room) { const u = new URL(location.href); u.searchParams.delete('debug'); u.searchParams.delete('host'); u.searchParams.set('room', room); return u.toString(); }
 async function netJoin(room) {
+  rankedPlacedOnCourt = false; window.__rankedPlacementReady = false;
   room = String(room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 64);
   if (!room) { netStatus('請輸入房間代碼', 'warn'); return; }
   if (NET.on) netLeave(true);
@@ -7813,7 +7976,7 @@ async function netJoin(room) {
   if (others.length >= NET_MAX) { tx.close(); NET.on = false; NET.tx = null; netStatus(`房間 ${room} 已經滿了（最多 ${NET_MAX} 人）`, 'warn'); return; }
   const used = new Set(others.map((m) => m.c)), color = NET_COLORS.find((c) => !used.has(c)) || NET_COLORS[0];
   NET.color = color;
-  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', count: roomDefaultCount(), courtOf: roomCourtOf, send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
+  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
   await tx.enter({ n: NET.name, c: color });
   for (const m of others) netPeer(m.id, m);
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
@@ -7823,15 +7986,15 @@ async function netJoin(room) {
     try { saved = JSON.parse(sessionStorage.getItem('vb.ranked')); } catch (_) {}
     const plan = saved?.room === room && saved?.me === NET.me ? saved.plan : null;
     const q = new URLSearchParams(location.search);
-    let since = 0, started = false, placed = false;
+    let since = 0, started = false;
     NET.rankedTimer = setInterval(() => {
       ROOM_UI?.render();
       // 2026-11-20 使用者：配對進場不要站在大廳門口——一進來就站到自己隊的半場（自己在配對名單上的那個位置）
       const court = state.items.find(i => i.type === 'vb');
-      if (!placed && plan && Array.isArray(plan.picks) && court && ROOM?.snapshot?.flow?.phase === 'waiting') {
-        const slot = plan.picks.indexOf(NET.me), n = plan.count;
-        if (slot >= 0) { placed = true; const team = Math.floor(slot / n), k = slot % n, sd = team === 0 ? -1 : 1; const [depth, left] = n === 6 ? V6_BASE[k] : n === 2 ? [6, k === 0 ? 2.1 : -2.1] : CourtFormations.home(n, k); [walk.x, walk.z] = toWorldOf(court, sd * depth, sd * left); walk.vel = [0, 0]; walk.keys.clear(); const [nx, nz] = toWorldOf(court, 0, sd * left); walk.yaw = Math.atan2(walk.x - nx, walk.z - nz); }
-      }
+      const flow = ROOM?.snapshot?.flow;
+      if (!rankedPlacedOnCourt && plan && flow?.phase === 'waiting') rankedPlaceOnCourt(court, plan);
+      else if (flow?.phase === 'pick' && !rankedPlacedOnCourt && plan && rankedPlaceOnCourt(court, plan)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
+      else if (flow?.phase === 'playing' && !rankedPlacedOnCourt && rankedPlaceOnCourt(court, { picks: flow.picks, count: ROOM?.snapshot?.count || plan?.count })) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
       if (!ROOM || q.get('host') !== '1' || !ROOM.isHost) return;
       if (!plan || !Array.isArray(plan.picks)) { netStatus('配對資料遺失，請回大廳重新配對', 'warn'); clearInterval(NET.rankedTimer); return; }
       const present = id => id === NET.me || NET.peers.has(id);
@@ -7854,7 +8017,6 @@ async function netJoin(room) {
   }
   $('room-title').textContent = '房間 ' + room;
   renderMpList();
-  if (new URLSearchParams(location.search).get('ranked') !== '1') toast(`進入房間 ${room}：把邀請連結傳給朋友，最多 ${NET_MAX} 人一起打`);
 }
 function netLeave(quiet) {
   clearInterval(NET.rankedTimer);
@@ -8750,6 +8912,7 @@ function emoKeyDirection() {
 }
 function emoKeyActive() { return !!walk.emote?.keyframes; }
 function emoKeyStart(key) {
+  if (!myWheel().includes(key)) return;
   if (emoKeyBlocked(vmMe())) { toast('發球後到死球前不能用'); return; }
   if (emoKeyActive() || walk.air || walk.dive || walk.down > 0 || walk.sit || walk.paused || walk.spike || walk.serve || walk.jserve || window.__rkOn) return;
   const now = performance.now(), dir = key === 'langzi' ? 1 : emoKeyDirection();
@@ -8874,6 +9037,7 @@ function emoMenuMove(dx, dy = 0) {
 function emoMenuDraw() { const m = EMO.menu; if (!m) return; $('emo-cur').style.transform = `translate(${m.dx}px, ${m.dy}px)`; for (const el of $('emo-menu').querySelectorAll('[data-emo]')) el.classList.toggle('on', el.dataset.emo === m.pick); }
 function emoMenuClose(ok) { const m = EMO.menu; if (!m) return; EMO.menu = null; $('emo-menu').hidden = true; if (ok && m.pick) emoDo(m.pick); }
 function emoDo(k) {
+  if (!myWheel().includes(k)) return;
   if (Object.hasOwn(EMO_KEYS, k)) { emoKeyStart(k); return; }
   const me = vmMe(), now = performance.now();
   if (k === 'taunt') { walk.emote = { k: 'taunt', t0: now, until: now + 1600 }; toast('😜 嘲諷！', 1100); if (NET.on) NET.tx.publish('emo', { e: 'taunt', id: me }); return; }
@@ -10065,7 +10229,7 @@ function hlEnd() {
 }
 // 自己當主機（練習、自己開的房）：得分時先把下一球延到最慢的重播也播得完（HL_HOLD），重播一收掉（或沒播成）就擺發球位置、2.5 秒後吹哨
 //   ＝播完約 2～3 秒就發球，電腦快慢都一樣；至少跟沒重播的球一樣等 3.2 秒。伺服器裁判沒有重播，照 HL_GAP
-const HL_HOLD = 13.4;   // 精華最長 9 秒＋轉場
+const HL_HOLD = 3.2;   // 長等待只給第一球；精華不再延長後續發球。
 function hlHold() { if (VM.on && VM.host && VM.next) { HL.pt = VM.t; VM.next.at = Math.max(VM.next.at, VM.t + HL_HOLD); } }
 function hlFree(wait = 0) { if (VM.on && VM.host && VM.next && HL.pt != null && VM.phase !== 'serve') VM.next.at = Math.min(VM.next.at, Math.max(VM.t + wait, HL.pt + 3.2)); HL.pt = null; }
 function hlSkip(cancelRec) { if (!RP.hl) return false; if (RP.hl.rec) { if (cancelRec) { RP.hl.cancel = true; hlEnd(); } return true; } if (performance.now() - RP.hl.at < 300) return true; hlLeave(); return true; }
@@ -10283,14 +10447,14 @@ function updateZoneCard(force) {
 function renderUseBar(c) {
   const bar = $('wk-use'), def = c && CAT[c.type], use = c && (c.use || def.court), rc = rkCourtNear(walk.x, walk.z);
   const comp = c && c.mode !== 'lines' && c.extra && c.extra.length, racket = !!rc, vbc = c && c.mode !== 'lines' && use === 'vb';
-  if (!comp && !racket && !vbc) { bar.hidden = true; bar.dataset.id = ''; return; }
+  if (VM.on || netRanked() || (!comp && !racket && !vbc)) { bar.hidden = true; bar.dataset.id = ''; return; }
   bar.dataset.id = c ? c.id : '';
   // 第一次站上羽球場／匹克球場：提示入口在哪
   if (rc && !walk.rkHint) walk.rkHint = new Set();
   if (rc && !walk.rkHint.has(rc.k)) { walk.rkHint.add(rc.k); toast(`這裡可以打${SPORT[rc.k]}：按上方的「${rc.k === 'bd' ? '🏸' : '🥒'} 開打${SPORT[rc.k]}」，跟 AI 或朋友對打`, 3500); }
-  bar.innerHTML = (comp ? `<span>${esc(labelOf(c))}要打</span>${[def.court, ...c.extra].map((k) => `<button type="button" data-use="${k}" aria-pressed="${use === k}"><i style="background:${k === def.court ? '#fff' : EXTRA_COL[k]}"></i>${SPORT[k]}</button>`).join('')}<button type="button" data-use="none" aria-pressed="${use === 'none'}">收起來</button>` : `<span>${esc(c ? labelOf(c) : rkLabel(rc))}</span>`)
+  bar.innerHTML = (comp ? `<span>${esc(labelOf(c))}要打</span>${[def.court, ...c.extra].map((k) => `<button type="button" data-use="${k}" aria-pressed="${use === k}"><i style="background:${k === def.court ? '#fff' : EXTRA_COL[k]}"></i>${SPORT[k]}</button>`).join('')}<button type="button" data-use="none" aria-pressed="${use === 'none'}">收起來</button>` : racket ? `<span>${esc(rkLabel(rc))}</span>` : '')
     + (racket ? `<button type="button" class="rk-go" data-rkopen="1">${rc.k === 'bd' ? '🏸' : '🥒'} 開打${SPORT[rc.k]}</button>` : '')
-    + (vbc ? (VB.npc ? `<button type="button" data-npc="off" aria-pressed="true">${VB.npc.mode === 'pepper' ? '對碰' : '陪練舉球'}收工</button>` : `<button type="button" data-npc="set" title="他站在網前，你把球拋給他（F）或接到網前（V），他舉給你攻擊">🙋 陪練舉球</button><button type="button" data-npc="pepper" title="兩個人對碰：你拋給他、他墊給你；你舉給他他就打你、你扣他他就接起來給你">🤝 陪練對碰</button>`) + `<button type="button" class="rk-go" data-vmopen="2" title="2 對 2 沙排：你＋隊友（真人或 AI）對兩個人">🏖️ 2 對 2</button><button type="button" class="rk-go" data-vmopen="6" title="6 對 6 室內：選位置、照輪轉表輪轉、正式規則">🏐 6 對 6</button>` : '');
+    + (vbc ? `<button type="button" data-npc="set" aria-pressed="${VB.npc?.mode === 'set'}" title="他站在網前，你把球拋給他（F）或接到網前（V），他舉給你攻擊">🙋 陪練舉球</button><button type="button" data-npc="pepper" aria-pressed="${VB.npc?.mode === 'pepper'}" title="兩個人對碰：你拋給他、他墊給你；你舉給他他就打你、你扣他他就接起來給你">🤝 陪練對碰</button>${VB.npc ? '<button type="button" data-npc="off">收工</button>' : ''}<button type="button" class="rk-go" data-vmopen="2" title="2 對 2 沙排：你＋隊友（真人或 AI）對兩個人">🏖️ 2 對 2</button><button type="button" class="rk-go" data-vmopen="6" title="6 對 6 室內：選位置、照輪轉表輪轉、正式規則">🏐 6 對 6</button>` : '');
   bar.hidden = false;
 }
 function setCourtUse(c, k) {
@@ -13405,6 +13569,7 @@ function vmStart(c, sg, mateId, opps = [], seats = null) {
   if (NET.on && globalThis.VBMatchSync) vmWireInit(true);
   if (NET.on) NET.tx.publish('vm', VM.startData);
   $('rk-menu').hidden = true; $('vm-hud').hidden = false; $('walk-ui').classList.add('vm');
+  VM.firstServePending = true;
   vmSetupServe();
   toast(`2 對 2 開始！先到 ${VM.to} 分・對手：${opps.length ? VM.team[1].map(vmName).join('＋') : 'AI（' + VM_LEVELS[VM_OPT.lv].name + '）'}`, 2400);
 }
@@ -13440,9 +13605,10 @@ function vmServer() { const t = VM.srvTeam; return VM.six ? VM.rot[t][0] : VM.te
 function vmSetupServe() {
   VM.phase = 'serve'; VM.ball = null; VM.ext = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++;
   if (VM.wire) { VM.wire.order.reset(VM.srvSeq); VM.wire.history = []; VM.wire.event = null; VM.wire.dirty = true; }
-  vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + 2500; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null;   // 正式規則：裁判吹哨後才能發，8 秒內要發出去
+  const whistleDelay = VM.firstServePending ? 10500 : 2500; VM.firstServePending = false;
+  vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + whistleDelay; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null;   // 第一球等 10.5 秒，之後每球照一般發球節奏
   const srv = vmServer(), s = vmSide(VM.srvTeam);
-  VM.serveAt = VM.t + 3.0 + gameRandom() * 1.6;   // AI：吹哨（2.5 秒）後 0.5～2 秒發
+  VM.serveAt = VM.t + whistleDelay / 1000 + 0.5 + gameRandom() * 1.6;   // AI：吹哨後 0.5～2 秒發
   // AI 先站位：發球的人在底線後，其他人在自己半場
   for (const a of VM.ai.values()) {
     const sd = vmSide(a.team); a.blk = null;
@@ -13599,7 +13765,6 @@ function vmGradeShow(G) {
 function vmFixSetter(...a) { return aiEngine().vmFixSetter(...a); }   /* B3：AI 在 engine/ai.js */
 // 得分精華（WEB-025）：有人打出得分時，下一球等這麼久再擺發球位置（之後 2.5 秒吹哨）。重播一般在 6.6～7.9 秒播完回到現場，
 //   所以播完後約 2～3 秒就吹哨；重播太長還沒播完時（只剩落地後的畫面），擺發球位置會直接把它收掉。伺服器裁判也用同一個數字
-const HL_GAP = 10.5;   // 2026-12-02：精華最長 9 秒（原本 5.2），等久一點才不會重播播到一半就換發球
 function vmPoint(win, why, how) {   // how：'land' 球落地、'cross' 球過網犯規／標誌桿；沒有＝人的犯規（戰績要分開算）
   if (VM.phase !== 'rally') return;
   const L = VM.hlLast; VM.hlLast = null;   // 得分精華：最後碰球的是得分這一隊＝他打出這一分；對手失誤送分＝null（不重播）
@@ -13614,7 +13779,7 @@ function vmPoint(win, why, how) {   // how：'land' 球落地、'cross' 球過�
   else if (r.next === 'nextSet') fn = VM.six ? vm6NextSet : vm2NextSet;
   else if (r.next === 'swap') fn = () => { vm6Swap(); vmSetupServe(); vmSay('決勝局 8 分換場', 'srv', 2200); };
   vmSay(vmPointMsg(win, why), VM.team[win].includes(vmMe()) ? 'gold' : 'warn', 3000);
-  VM.next = { at: VM.t + (by ? HL_GAP : 3.2), fn };   // 有得分重播的球：等大家看完重播再發下一球
+  VM.next = { at: VM.t + 3.2, fn };   // 長等待只給第一球；每一分後恢復一般發球節奏
   const land = VM.land; VM.land = null;
   vmBroadcast(true, null, { win, why, by, k: byK, ...(land ? { fl: land } : {}) });   // by／k 跟著原本的得分訊息走，不多送訊息
   if (typeof hlOnPoint === 'function') hlOnPoint(win, why, by, byK);
@@ -13897,6 +14062,7 @@ function vm6Start(c, sg, asg = {}, seats = null) {
   if (NET.on && globalThis.VBMatchSync) vmWireInit(true);
   if (NET.on) NET.tx.publish('vm', VM.startData);
   $('rk-menu').hidden = true; $('vm-hud').hidden = false; $('walk-ui').classList.add('vm'); peerTagsAll();
+  VM.firstServePending = true;
   vmSetupServe();
   if (count !== 6) { toast(`${count} 對 ${count} 開始${roomSpectator() ? ' · 你是觀眾' : ' · '+vmSmallLabel(vmMe())}`,3600); return; }
   toast(roomSpectator() ? '6 對 6 開始 · 你是觀眾' : `6 對 6 開始！${VM.bestOf > 1 ? (VM.bestOf === 3 ? '三戰兩勝・' : '五戰三勝・') : ''}每局 ${VM.to} 分・你是${V6_NAME[VM.role[vmMe()]]}（${vm6Idx(vmMe()) + 1} 號位，${vm6Front(vmMe()) ? '前排' : '後排'}）${clash.length ? '・位置重複，改成：' + clash.join('、') : ''}`, 3600);
@@ -15114,15 +15280,28 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
 if (SITE_ID && location.search) {
   const requestedMode = new URLSearchParams(location.search).get('mode');
   VM_OPT.mode = requestedMode === '6v6' ? '6' : '2';
-  entryProgress(20, '讀取球館配置');
+  const rankedEntry = new URLSearchParams(location.search).get('ranked') === '1';
+  entryProgress(0, rankedEntry ? '載入配對名單' : '載入遊戲程式');
   generateFromSite(SITE_ID).then(async () => {
     if (CREATOR_SHOT) { await prepareCreatorShot(); return; }
+    let placement = Promise.resolve();
+    if (rankedEntry) placement = new Promise((resolve, reject) => {
+      if (window.__rankedPlacementReady) { resolve(); return; }
+      const done = () => { clearTimeout(timer); resolve(); };
+      const timer = setTimeout(() => { removeEventListener('vb-ranked-placement-ready', done); reject(new Error('配對球員沒有完成進場，請回大廳重新配對')); }, 45000);
+      addEventListener('vb-ranked-placement-ready', done, { once: true });
+    });
     entryProgress(75, '準備 3D 球館'); setMode('walk');
     await new Promise(requestAnimationFrame); drawFrame(true);
-    entryProgress(100, '準備完成');
-    await new Promise(requestAnimationFrame);
-    const cover = $('game-loading'); cover.classList.add('done'); setTimeout(() => { cover.hidden = true; }, 320);
-  }).catch((e) => { console.error(e); entryFail(); });
+    if (rankedEntry) {
+      entryProgress(90, '等待隊伍進場'); await placement;
+      await new Promise(requestAnimationFrame); drawFrame(true);
+      window.entryRankedReady?.();
+    } else {
+      entryProgress(100, '準備完成'); await new Promise(requestAnimationFrame);
+      const cover = $('game-loading'); cover.classList.add('done'); setTimeout(() => { cover.hidden = true; }, 320);
+    }
+  }).catch((e) => { console.error(e); entryFail(e?.message); });
 }
 if (VENUE_ID) loadVenue(VENUE_ID);
 

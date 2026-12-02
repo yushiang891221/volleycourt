@@ -149,22 +149,48 @@ export const STAT_KEYS = [['5', '企聯'], ['4', '校隊'], ['3', '高手'], ['h
 
 // 本機快取（離線、還沒建資料表時也能顯示上次的值；T 輪盤也存在這裡）
 const KEY = 'vb.progress';
-export function cachedProgress() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } }
-export function cacheProgress(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {} try { dispatchEvent(new Event('vb-progress-change')); } catch {} }
-export function myWheel() { const p = cachedProgress(); const w = Array.isArray(p?.wheel) && p.wheel.length ? p.wheel : DEFAULT_WHEEL; return w.filter((k) => EMOTES[k]).slice(0, 4); }
+let currentProgressOwner = null;
+function readProgress(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } }
+export function cachedProgress() {
+  if (currentProgressOwner) return readProgress(`${KEY}.${currentProgressOwner}`);
+  return readProgress(KEY);
+}
+export function cacheProgress(p) {
+  const owner = typeof p?.user_id === 'string' ? p.user_id : currentProgressOwner;
+  if (owner) {
+    currentProgressOwner = owner;
+    try { localStorage.setItem(`${KEY}.${owner}`, JSON.stringify({ ...p, user_id: owner })); } catch {}
+  }
+  try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {}
+  try { dispatchEvent(new Event('vb-progress-change')); } catch {}
+}
+export function myWheel() {
+  // 炫技權限只採用這次工作階段載入的帳號資料；舊版共用快取可能屬於另一個帳號。
+  const p = currentProgressOwner ? cachedProgress() : null;
+  const saved = Array.isArray(p?.wheel) && p.wheel.length ? p.wheel : DEFAULT_WHEEL;
+  const allowed = saved.filter((k) => EMOTES[k] && emoteUnlocked(k, p)).slice(0, 4);
+  return allowed.length ? allowed : DEFAULT_WHEEL;
+}
 export function myTitle() { const t = cachedProgress()?.title; return t && ACHIEVEMENTS[t] ? ACHIEVEMENTS[t].title : ''; }
 
 // 帳號服務（沒登入、或資料表還沒建時回 null，不丟錯）
 async function svc() { try { const { getAccountService, authMode } = await import('./auth.js'); if (authMode() !== 'account') return null; const s = await getAccountService(); return s && (await s.signedIn()) ? s : null; } catch { return null; } }
 export async function loadProgress() {
-  const s = await svc(); if (!s) return cachedProgress();
-  try { const p = await s.progress(); if (p) cacheProgress(p); return p || cachedProgress(); } catch { return cachedProgress(); }
+  const s = await svc(); if (!s) { currentProgressOwner = null; return null; }
+  const owner = await s.signedIn(); if (!owner) { currentProgressOwner = null; return null; }
+  currentProgressOwner = owner;
+  try { const p = await s.progress(); if (p) cacheProgress({ ...p, user_id: p.user_id || owner }); return p || cachedProgress(); } catch { return cachedProgress(); }
 }
 export async function recordMatch(m) { const s = await svc(); if (!s) return null; const r = await s.recordMatch(m); await loadProgress(); return r; }
 export async function setTitle(key) { const s = await svc(); if (!s) throw new Error('要登入才能套用稱號'); await s.setTitle(key); await loadProgress(); }
 export async function setWheel(w) {
-  const p = cachedProgress() || {}; p.wheel = w; cacheProgress(p);
-  const s = await svc(); if (s) { try { await s.setWheel(w); } catch { /* 資料表還沒建：先存在這台電腦 */ } }
+  const s = await svc();
+  if (s) currentProgressOwner = await s.signedIn() || null;
+  else currentProgressOwner = null;
+  const p = cachedProgress() || {}, safe = [...new Set(Array.isArray(w) ? w : [])].filter((k) => EMOTES[k] && emoteUnlocked(k, p)).slice(0, 4);
+  p.wheel = safe.length ? safe : DEFAULT_WHEEL;
+  if (s) { try { await s.setWheel(p.wheel); } catch (error) { if (error?.code !== 'PGRST202') throw error; } }
+  cacheProgress(p);
 }
 export async function claimWelcomeMail() {
   const s = await svc(); if (!s) throw new Error('請先使用 Google 登入，才能領取系統郵件。');

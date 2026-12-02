@@ -130,12 +130,13 @@ function enter(m){const q=new URLSearchParams({site:'bs-shenjing',room:m.code,mo
 // 真的進到大廳（登入、取好暱稱之後）才連上大廳名單：被別處登入踢回首頁的分頁、還沒登入的人不會掛在在線名單上
 let client=null;
 window.VBPartyBridge = { ready:false, party:null, get players(){ return connected ? players : []; }, send(m){ return !!client?.send(m); }, notify };
-function connectLobby(){if(client)return;startAccountList();client=VBLobby.connect({hello:()=>({name:nickname||'球友',status:'大廳中'}),onstate:state=>{
+const lobbyHello = status => ({name:nickname||'球友',status:status||'大廳中',title:window.PlayOneLobby?.getTitle?.()||''});
+function connectLobby(){if(client)return;startAccountList();client=VBLobby.connect({hello:()=>lobbyHello('大廳中'),onstate:state=>{
  connected=state==='online';window.VBPartyBridge.ready=false;
  // socket 在 onstate 返回後送 hello；微任務確保 party-sync 排在 hello 後。
  if(connected)queueMicrotask(()=>{if(client?.send({k:'party-sync'})){window.VBPartyBridge.ready=true;dispatchEvent(new Event('vb-party-ready'));}});$('connection-status').textContent=({online:'已連線',connecting:'連線中…',offline:'連不上 · 自動重試中'})[state];$('connection-dot').dataset.state=state;renderRooms();renderPlayers();
 },onmessage:m=>{
- if(m.k==='mm-status'){window.PlayOneLobby?.setMatchState(m);{const st=m.state==='searching'?'匹配中':'大廳中';if(st!==window.__mmShown){window.__mmShown=st;if(typeof client!=='undefined')client?.send({k:'hello',name:nickname||'球友',status:st});}}   /* 配對中：在線名單顯示「匹配中」 */if(m.reason)notify(m.reason);}
+ if(m.k==='mm-status'){window.PlayOneLobby?.setMatchState(m);{const st=m.state==='searching'?'匹配中':'大廳中';if(st!==window.__mmShown){window.__mmShown=st;if(typeof client!=='undefined')client?.send({k:'hello',...lobbyHello(st)});}}   /* 配對中：在線名單顯示「匹配中」 */if(m.reason)notify(m.reason);}
  if(m.k==='mm-error')notify(m.reason);
  if(m.k==='rating')window.PlayOneLobby?.setRatings(m.ratings);   /* WEB-030：自己的積分與段位 */
  if(m.k==='mm-found'){
@@ -201,6 +202,7 @@ if(globalThis.VBIntro?.entered)welcome();else addEventListener('vb-lobby-enter',
 $('nickname').addEventListener('cancel',e=>e.preventDefault());
 $('name-form').addEventListener('submit',e=>{e.preventDefault();nickname=$('name').value.trim();const error=VBSettings.nicknameError(nickname);if(error){$('name').setCustomValidity(error);$('name').reportValidity();return;}if(!VBSettings.update({nickname}))notify('瀏覽器無法儲存暱稱');send({k:'hello',name:nickname,status:'大廳中'});$('nickname').close();});
 $('name').addEventListener('input',()=>$('name').setCustomValidity(''));
+addEventListener('vb-progress-change',()=>{if(client)client.send({k:'hello',...lobbyHello(window.__mmShown||'大廳中')});});
 $('filter').addEventListener('change',()=>{roomPage=0;renderRooms();});$('refresh').addEventListener('click',()=>send({k:'refresh'}));
 for(const [prefix,render] of [['rooms',renderRooms],['players',renderPlayers]])for(const [direction,step] of [['prev',-1],['next',1]])$(prefix+'-'+direction).addEventListener('click',()=>{if(prefix==='rooms')roomPage+=step;else playerPage+=step;render();});
 $('create').addEventListener('click',()=>$('room-dialog').showModal());$('cancel').addEventListener('click',()=>$('room-dialog').close());

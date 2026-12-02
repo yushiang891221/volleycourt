@@ -11,7 +11,7 @@ import { createParties } from '../shared/party.mjs';
 import { createRanked, planFor } from '../shared/matchmaker.mjs';
 import { settleRanked } from '../shared/ranked-result.mjs';
 import { ratingsOf, reportMatch, recordPartial } from '../shared/ranked-db.mjs';
-import { rankView } from '../../js/ranks.js';
+import { rankView, tierOf, PLACEMENT_GAMES } from '../../js/ranks.js';
 import { createBotLadder } from '../shared/bot-ladder.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
@@ -194,7 +194,7 @@ const L = {
     this.expire();
     if (m.k === 'hello') {
       const name = clean(m.name); if (!name || [...name].length > 12) return fail('暱稱需為 1～12 字');
-      p.name = name; loadRatings(ws).catch(() => {});
+      p.name = name; p.title = clean(m.title).slice(0, 24); loadRatings(ws).catch(() => {});
     } else if (!p.name) return fail('請先設定暱稱');
     if (typeof m.k === 'string' && m.k.startsWith('mm-')) {   // WEB-029 快速配對（server/shared/matchmaker.mjs）
       if (!allow('mm:' + p.player, 60)) return this.send(ws, { k: 'mm-error', reason: '操作太頻繁，請稍後再試' });
@@ -288,6 +288,7 @@ function openRankedRoom(match) {
   const plan = planFor(match), code = crypto.randomBytes(10).toString('hex').toUpperCase(), now = Date.now();
   const hAvg = t => match.teams[t].length ? match.teams[t].reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 1000), 0) / match.teams[t].length : null;
   const tg = [hAvg(0) ?? hAvg(1) ?? 1000, hAvg(1) ?? hAvg(0) ?? 1000], bots = ladder.fill(match.mode, match.ai, tg);   // 補位的 AI 帳號：分數接近那一隊（全 AI 的隊伍看對面）
+  for (let t = 0; t < 2; t++) { let j = 0; for (let k = 0; k < match.n; k++) { const slot = t * match.n + k; if (plan.picks[slot]) continue; const b = bots[t][j++], mode = match.mode, rating = b ? ladder.ratingOf(b, mode) : Math.round(match.lv * 2000), placed = b?.r[mode]?.games || 0; plan.roster[slot] = { name: b?.name || `AI 球員 ${k + 1}`, title: '電腦球員', rating, placed, tier: placed >= PLACEMENT_GAMES ? tierOf(rating) : null, bot: true }; } }
   rankedRooms.set(code, { bots, plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0 });
   L.data.rooms.push({ no: L.data.next++, name: `積分賽 ${match.mode}`, mode: match.mode, code, salt: '', passwordHash: '', count: match.teams.flat().length, status: 'waiting', host: '', hostToken: '', hostPlayer: '', hostName: '', latency: null, lastBeat: now, hidden: true, ranked: true, members: [] });
   L.save();

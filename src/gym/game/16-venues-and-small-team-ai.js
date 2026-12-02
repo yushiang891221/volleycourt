@@ -100,15 +100,28 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
 if (SITE_ID && location.search) {
   const requestedMode = new URLSearchParams(location.search).get('mode');
   VM_OPT.mode = requestedMode === '6v6' ? '6' : '2';
-  entryProgress(20, '讀取球館配置');
+  const rankedEntry = new URLSearchParams(location.search).get('ranked') === '1';
+  entryProgress(0, rankedEntry ? '載入配對名單' : '載入遊戲程式');
   generateFromSite(SITE_ID).then(async () => {
     if (CREATOR_SHOT) { await prepareCreatorShot(); return; }
+    let placement = Promise.resolve();
+    if (rankedEntry) placement = new Promise((resolve, reject) => {
+      if (window.__rankedPlacementReady) { resolve(); return; }
+      const done = () => { clearTimeout(timer); resolve(); };
+      const timer = setTimeout(() => { removeEventListener('vb-ranked-placement-ready', done); reject(new Error('配對球員沒有完成進場，請回大廳重新配對')); }, 45000);
+      addEventListener('vb-ranked-placement-ready', done, { once: true });
+    });
     entryProgress(75, '準備 3D 球館'); setMode('walk');
     await new Promise(requestAnimationFrame); drawFrame(true);
-    entryProgress(100, '準備完成');
-    await new Promise(requestAnimationFrame);
-    const cover = $('game-loading'); cover.classList.add('done'); setTimeout(() => { cover.hidden = true; }, 320);
-  }).catch((e) => { console.error(e); entryFail(); });
+    if (rankedEntry) {
+      entryProgress(90, '等待隊伍進場'); await placement;
+      await new Promise(requestAnimationFrame); drawFrame(true);
+      window.entryRankedReady?.();
+    } else {
+      entryProgress(100, '準備完成'); await new Promise(requestAnimationFrame);
+      const cover = $('game-loading'); cover.classList.add('done'); setTimeout(() => { cover.hidden = true; }, 320);
+    }
+  }).catch((e) => { console.error(e); entryFail(e?.message); });
 }
 if (VENUE_ID) loadVenue(VENUE_ID);
 

@@ -98,13 +98,15 @@ export function createRanked({ send, sockets, parties, openRoom, now = Date.now,
       if (party && party.leader !== p.player) return fail('只有隊長可以開始配對');
       if (party && party.mode !== m.mode) return fail('隊伍模式和選的模式不一樣');
       const players = party ? party.players : [p.player];
-      const names = new Map(sockets().filter(o => o.meta && players.includes(o.meta.player)).map(o => [o.meta.player, o.meta.name]));
+      const profiles = new Map(sockets().filter(o => o.meta && players.includes(o.meta.player)).map(o => [o.meta.player, o.meta]));
+      const names = new Map([...profiles].map(([player, meta]) => [player, meta.name]));
       if (players.some(x => !names.has(x))) return fail('有隊友不在大廳，等他回來再開始');
       for (const x of players) { const k = keyOf(x); if (k) cancel(k); }
       const key = party ? 'party:' + party.id : 'solo:' + p.player;
-      const rs = players.map(x => ratingOf(x, m.mode)?.rating ?? 1000);
+      const rv = players.map(x => ratingOf(x, m.mode) || { rating: 1000, placed: 0, tier: null });
+      const rs = rv.map(r => r.rating);
       if (Math.max(...rs) - Math.min(...rs) > 2000) return fail('隊員分數差超過 2000，不能一起排積分賽（可以去自訂房間一起打）');
-      mm.add({ key, mode: m.mode, players: players.map((x, i) => ({ player: x, name: names.get(x), rating: rs[i] })) });
+      mm.add({ key, mode: m.mode, players: players.map((x, i) => ({ player: x, name: names.get(x), title: profiles.get(x)?.title || '', rating: rs[i], placed: rv[i].placed || 0, tier: rv[i].tier || null })) });
       roster.set(key, players.slice().sort().join('|'));
       for (const x of players) toPlayer(x, { k: 'mm-status', state: 'searching', mode: m.mode, ...mm.status(key) });
       return true;
@@ -137,14 +139,14 @@ export function createRanked({ send, sockets, parties, openRoom, now = Date.now,
 
 // 開一場積分賽要用的座位表：每個真人一個房間用 id（網頁用它當自己在房間裡的代號），AI 位置是 null
 export function planFor(match) {
-  const n = match.n, ids = new Map(), names = {};
+  const n = match.n, ids = new Map(), names = {}, roster = [];
   const shuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; };
   const picks = [];
   match.teams.forEach((team, t) => {
-    const seats = shuffle(team).map(p => { const id = 'q' + crypto.randomBytes(5).toString('hex'); ids.set(p.player, id); names[id] = p.name; return id; });
-    while (seats.length < n) seats.push(null);
+    const seats = shuffle(team).map(p => { const id = 'q' + crypto.randomBytes(5).toString('hex'); ids.set(p.player, id); names[id] = p.name; roster.push({ name: p.name, title: p.title || '', rating: p.rating, placed: p.placed || 0, tier: p.tier || null }); return id; });
+    while (seats.length < n) { seats.push(null); roster.push(null); }
     picks.push(...seats);
   });
   const host = ids.get(match.teams[0][0].player);   // 房間流程由排頭那隊的第一個人（通常是隊長）的網頁帶
-  return { count: n, lv: match.lv, ...RANKED_RULES, picks, names, host, ids };
+  return { count: n, lv: match.lv, ...RANKED_RULES, picks, names, roster, host, ids };
 }

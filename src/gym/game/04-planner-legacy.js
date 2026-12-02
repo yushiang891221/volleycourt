@@ -16,9 +16,9 @@ const TOUCH_WORDS = [
   [/再按 Q/g, '再按「接球」'], [/按 F/g, '按「傳球」'],
 ];
 // 2026-12-02 使用者：「左鍵站發、右鍵站飄…」這種教操作的提示都拿掉（新手教學、按鍵面板已經教了）；結果類提示（持球、發球失誤…）照常
-const TOAST_HOWTO = /左鍵|右鍵|滾輪|空白鍵|按住|按一下|再按|Esc|（[A-Z]）|[A-Z] 換|拖曳/;
+const TOAST_HOWTO = /左鍵|右鍵|滾輪|空白鍵|按住|按一下|再按|Esc|（[A-Z]）|[A-Z] 換|拖曳|這個方向會.*犯規|會從標誌桿外面過網|把邀請連結傳給朋友|最多 \d+ 人一起打/;
 function toast(msg, ms = 3200) {
-  if (window.__walk && TOAST_HOWTO.test(String(msg))) return;
+  if (TOAST_HOWTO.test(String(msg))) return;
   if (window.__walk && matchMedia('(pointer: coarse)').matches) for (const [re, to] of TOUCH_WORDS) msg = msg.replace(re, to);
   const t = $('toast'); t.textContent = msg; t.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);

@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <script>if (!location.search) location.replace("index.html#lobby");</script>
+<script>const entryParams=new URLSearchParams(location.search);if(entryParams.get('ranked')==='1')document.documentElement.classList.add('ranked-entry');else if(entryParams.has('room'))document.documentElement.classList.add('room-entry');</script>
 <meta charset="utf-8">
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
@@ -25,12 +26,62 @@
 <link rel="apple-touch-icon" href="assets/img/brand/apple-touch-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style id="game-entry-style">
 html{background:#0b1220}#plan-host{display:none!important}
 #game-loading{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:#0b1220;color:#e9eef7;transition:opacity .3s;font-family:'Noto Sans TC',sans-serif}
 #game-loading.done{opacity:0;pointer-events:none}#game-loading[hidden]{display:none}#game-loading .entry-box{width:min(420px,80vw)}#game-loading h1{font-size:28px;color:#f5a268}#game-loading small{color:#61cdb8;letter-spacing:3px}#game-loading progress{width:100%;height:8px;accent-color:#ed9458}#game-loading p{color:#a3b4ca}#game-loading a{color:#f5a268}
+#ranked-loading{display:none;position:absolute;inset:0;overflow:hidden;background:#07152e;color:#fff4df;font-family:'Noto Sans TC',sans-serif}
+html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-entry #game-loading:not(.done) #ranked-loading{display:block}
+.rl-art{position:absolute;inset:0;background-position:center;background-size:cover}
+#ranked-loading[data-mode="2v2"] .rl-art{background-image:url("assets/img/match-loading-2v2.png")}
+#ranked-loading[data-mode="6v6"] .rl-art{background-image:url("assets/img/match-loading-6v6.png")}
+.rl-head{position:absolute;top:max(18px,env(safe-area-inset-top));left:max(24px,env(safe-area-inset-left));z-index:2}
+.rl-kicker{display:block;color:#f5b84c!important;background:#102345;padding:3px 10px;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);font-family:'Anton',sans-serif;font-size:14px;letter-spacing:.13em}
+.rl-head h1{margin:2px 0;color:#fff2d3!important;font:400 clamp(48px,8vw,104px)/.95 'Anton','Noto Sans TC',sans-serif;text-shadow:4px 4px 0 #d65b3d,7px 7px 0 #122342;letter-spacing:.04em}
+.rl-two-teams{position:absolute;left:3%;right:3%;bottom:16%;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#ranked-loading[data-mode="6v6"] .rl-two-teams{display:none}
+#ranked-loading[data-mode="6v6"] .rl-head{display:none}
+.rl-team{min-width:0;padding:10px 12px;background:rgba(7,20,43,.84);border:1px solid rgba(255,244,223,.7);box-shadow:4px 4px 0 rgba(10,20,37,.6)}
+.rl-team h2{margin:0 0 6px;color:#f9bd4d;font-size:14px;font-weight:900;letter-spacing:.08em}
+.rl-players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.rl-player{display:grid;grid-template-columns:34px minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:7px;align-items:center;min-width:0;padding:6px 7px;background:rgba(20,43,77,.86);border-left:3px solid #f6b843}
+.rl-player i{grid-row:1/4;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#d95c3d;color:#fff1d2;font:20px 'Anton',sans-serif;font-style:normal;text-shadow:1px 1px 0 #152746}
+.rl-player strong,.rl-player span,.rl-player small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rl-player strong{font-size:13px;line-height:1.25;color:#fff4df}.rl-player span{font-size:11px;color:#d6e1ec;line-height:1.3}.rl-player small{font-size:10px;color:#ffc34a;line-height:1.3}
+.rl-six-teams{position:absolute;inset:0;z-index:2;display:none;pointer-events:none}
+#ranked-loading[data-mode="6v6"] .rl-six-teams{display:block}
+.rl-six-row{position:absolute;left:2%;right:2%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:8px;background:rgba(7,20,43,.88);border:1px solid rgba(255,244,223,.7);box-shadow:4px 4px 0 rgba(10,20,37,.6)}
+.rl-six-row.home{top:max(10px,env(safe-area-inset-top));}.rl-six-row.away{bottom:max(10px,env(safe-area-inset-bottom))}
+.rl-six-row h2{grid-column:1/-1;margin:0;color:#f9bd4d;font-size:12px;letter-spacing:.08em}
+.rl-six-row .rl-player{grid-template-columns:24px minmax(0,1fr);padding:4px;column-gap:5px}.rl-six-row .rl-player i{width:23px;height:23px;font-size:16px}.rl-six-row .rl-player strong{font-size:11px}.rl-six-row .rl-player span{font-size:9px}.rl-six-row .rl-player small{font-size:9px}
+.rl-progress{position:absolute;left:50%;bottom:3.5%;z-index:3;transform:translateX(-50%);display:grid;grid-template-columns:auto minmax(180px,min(34vw,480px));align-items:center;gap:4px 12px;width:max-content;max-width:92vw;padding:10px 16px;background:rgba(7,20,43,.88);border:1px solid #fff4df;box-shadow:4px 4px 0 rgba(10,20,37,.7)}
+.rl-progress-number{grid-row:1/3;color:#fff1d2;font:400 clamp(34px,5vw,58px)/.85 'Anton','Noto Sans TC',sans-serif;text-shadow:3px 3px 0 #d65b3d,5px 5px 0 #102345;white-space:nowrap}
+.rl-progress-number small{color:#ffc34a;font:inherit;letter-spacing:.02em}
+.rl-track{height:17px;border:2px solid #fff4df;background:#101f3b;box-shadow:2px 2px 0 #132541;overflow:hidden}
+.rl-track i{display:block;width:0;height:100%;background:linear-gradient(90deg,#ffbd39,#db5943);transition:width .12s linear}
+.rl-stage{grid-column:2;margin:0;color:#fff4df!important;font-size:12px;letter-spacing:.04em}
+.rl-back{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));z-index:4;padding:6px 10px;background:rgba(7,20,43,.82);color:#fff4df!important;border:1px solid #fff4df;text-decoration:none}
+#ranked-loading[data-mode="6v6"] .rl-progress{top:50%;bottom:auto;transform:translate(-50%,-50%)}
+.room-entry #game-loading:not(.done) .entry-box{display:none}.room-entry #game-loading:not(.done) #room-loading{display:block}
+#room-loading{display:none;position:absolute;inset:0;overflow:hidden;background:#fbb518;color:#fff4df;font-family:'Noto Sans TC',sans-serif}
+.room-loading-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#fbb518}
+.room-loading-shade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,20,43,.72),transparent 35%,transparent 75%,rgba(8,20,43,.08));pointer-events:none}
+.room-loading-head{position:absolute;left:max(18px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));z-index:2;display:grid;gap:3px;padding:9px 14px;background:rgba(7,20,43,.88);border-left:4px solid #f9bd4d;box-shadow:3px 3px 0 rgba(10,20,37,.4);color:#fff4df}
+.room-loading-head b{font-size:17px;font-weight:900;letter-spacing:.08em}.room-loading-head span{font-size:12px;color:#d6e1ec}.room-loading-head strong{margin-left:4px;color:#ffc34a;font:600 14px 'IBM Plex Mono',monospace;letter-spacing:.06em}
+.room-loading-progress{position:absolute;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;grid-template-columns:auto minmax(220px,min(48vw,620px));align-items:center;gap:7px 14px;width:max-content;max-width:92vw;padding:12px 18px;background:rgba(7,20,43,.9);border:1px solid #fff4df;box-shadow:4px 4px 0 rgba(10,20,37,.55)}
+.room-loading-tip{grid-column:1/-1;margin:0;text-align:center;color:#fff4df;font-size:clamp(13px,1.6vw,19px);font-weight:900;letter-spacing:.035em;text-shadow:1px 2px 0 #102345}
+.room-loading-number{grid-row:2/4;color:#fff1d2;font:400 clamp(34px,5vw,58px)/.85 'Anton','Noto Sans TC',sans-serif;text-shadow:3px 3px 0 #d65b3d,5px 5px 0 #102345;white-space:nowrap}
+.room-loading-number small{color:#ffc34a;font:inherit}
+.room-loading-track{height:17px;border:2px solid #fff4df;background:#101f3b;box-shadow:2px 2px 0 #132541;overflow:hidden}
+.room-loading-track i{display:block;width:0;height:100%;background:linear-gradient(90deg,#ffbd39,#db5943);transition:width .24s ease}
+.room-loading-stage{grid-column:2;margin:0;color:#fff4df;font-size:12px;letter-spacing:.04em}
+.room-loading-back{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));z-index:2;padding:6px 10px;background:rgba(7,20,43,.78);color:#fff4df!important;border:1px solid rgba(255,244,223,.8);text-decoration:none}
+@media(max-width:720px){.room-loading-progress{bottom:max(12px,env(safe-area-inset-bottom));grid-template-columns:auto minmax(140px,58vw);gap:6px 9px;padding:9px 11px}.room-loading-number{font-size:34px}.room-loading-track{height:14px}.room-loading-stage{font-size:10px}.room-loading-back{font-size:11px;padding:4px 7px}}
+@media(max-width:720px){.rl-head{top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left))}.rl-head h1{font-size:clamp(38px,10vw,64px)}.rl-kicker{font-size:11px}.rl-two-teams{left:2%;right:2%;bottom:18%;gap:5px}.rl-team{padding:6px}.rl-team h2{font-size:11px;margin-bottom:4px}.rl-players{gap:4px}.rl-player{grid-template-columns:24px minmax(0,1fr);padding:4px;gap:0 4px}.rl-player i{width:23px;height:23px;font-size:16px}.rl-player strong{font-size:10px}.rl-player span,.rl-player small{font-size:8px}.rl-progress{bottom:3%;grid-template-columns:auto minmax(130px,55vw);gap:3px 8px;padding:7px 10px}.rl-progress-number{font-size:34px}.rl-track{height:13px}.rl-stage{font-size:10px}.rl-back{font-size:11px;padding:4px 7px}}
+@media(max-width:900px){.rl-six-row{left:1%;right:1%;gap:3px;padding:5px}.rl-six-row .rl-player{grid-template-columns:20px minmax(0,1fr);padding:3px;gap:0 3px}.rl-six-row .rl-player i{width:19px;height:19px;font-size:13px}.rl-six-row .rl-player strong{font-size:9px}.rl-six-row .rl-player span,.rl-six-row .rl-player small{font-size:7px}.rl-six-row h2{font-size:10px}}
 .room-info{position:absolute;left:14px;top:12px;max-width:390px;padding:10px 14px;background:#111c2deb;border:1px solid #516078;border-radius:9px;pointer-events:auto;color:#e7edf6;font-size:12px}.room-info summary{cursor:pointer;color:#66d2bc}.room-info ul{margin:8px 0 0;padding-left:20px;max-height:160px;overflow:auto}.room-info p{margin:4px 0}.room-info details{margin-top:5px}
 #room-panel{position:absolute;right:14px;top:56px;padding:16px;background:#111c2d;border:1px solid #ed9458;border-radius:9px;pointer-events:auto;color:#eee}#room-panel[hidden],#w-host[hidden]{display:none!important}.walk-top{z-index:20}html.phone-walk .walk-top{display:flex!important}html.phone-walk .wk-fs{display:none!important}
 #walk-ui.settings-no-cues #wk-keys,#walk-ui.settings-no-cues #walk-help,#walk-ui.settings-no-cues #vb-cue,#walk-ui.settings-no-cues #vb-keycue,#walk-ui.settings-no-cues #wk-lock{display:none!important}
@@ -42,14 +93,86 @@ html{background:#0b1220}#plan-host{display:none!important}
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 </head><body>
-<div id="game-loading" role="status" aria-live="polite"><div class="entry-box"><small>PLAY ONE</small><h1>進入球館中…</h1><progress id="entry-progress" max="100" value="5" aria-label="球館載入進度"></progress><p id="entry-stage">5% · 載入遊戲程式</p><a href="index.html#lobby">回大廳</a></div></div>
+<div id="game-loading" role="status" aria-live="polite">
+  <div class="entry-box"><small>PLAY ONE</small><h1>進入球館中…</h1><progress id="entry-progress" max="100" value="0" aria-label="球館載入進度"></progress><p id="entry-stage">0% · 載入遊戲程式</p><a href="index.html#lobby">回大廳</a></div>
+  <section id="ranked-loading" data-mode="2v2" aria-label="積分賽載入畫面">
+    <div class="rl-art" aria-hidden="true"></div>
+    <header class="rl-head"><span class="rl-kicker">RANKED MATCH</span><h1 id="rl-mode-title">2 VS 2</h1></header>
+    <div class="rl-two-teams">
+      <section class="rl-team"><h2>我方隊伍</h2><div class="rl-players" id="rl-home-2"></div></section>
+      <section class="rl-team"><h2>對手隊伍</h2><div class="rl-players" id="rl-away-2"></div></section>
+    </div>
+    <div class="rl-six-teams">
+      <section class="rl-six-row home"><h2>我方隊伍</h2><div class="rl-player-list" id="rl-home-6" style="display:contents"></div></section>
+      <section class="rl-six-row away"><h2>對手隊伍</h2><div class="rl-player-list" id="rl-away-6" style="display:contents"></div></section>
+    </div>
+    <div class="rl-progress"><strong class="rl-progress-number"><span id="rl-percent">0</span><small>%</small></strong><div class="rl-track" role="progressbar" aria-label="積分賽載入進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="rl-fill"></i></div><p class="rl-stage" id="rl-stage">讀取配對資料</p></div>
+    <a class="rl-back" href="index.html#lobby">回大廳</a>
+  </section>
+  <section id="room-loading" aria-label="房間載入畫面">
+    <video class="room-loading-video" src="assets/video/custom-room-loading.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
+    <div class="room-loading-shade" aria-hidden="true"></div>
+    <header class="room-loading-head"><b>自訂房間</b><span>房號<strong id="room-load-code">—</strong></span></header>
+    <div class="room-loading-progress"><p class="room-loading-tip">現在註冊／登入送炫技動作，記得前往系統郵件領取！</p><strong class="room-loading-number"><span id="room-load-percent">0</span><small>%</small></strong><div class="room-loading-track" role="progressbar" aria-label="房間載入進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="room-load-fill"></i></div><p class="room-loading-stage" id="room-load-stage">載入球館</p></div>
+    <a class="room-loading-back" href="index.html#lobby">回大廳</a>
+  </section>
+</div>
 <script>
 // 出錯時直接顯示在畫面左下角（方便截圖回報；同一個錯誤只列一次）
 (() => { const seen = new Set(), NL = String.fromCharCode(10); const show = (msg) => { if (seen.has(msg) || seen.size > 4) return; seen.add(msg); let box = document.getElementById('err-box'); if (!box) { box = document.createElement('div'); box.id = 'err-box'; box.style.cssText = 'position:fixed;left:10px;bottom:60px;z-index:99999;max-width:min(90vw,720px);background:#3a0d12f0;color:#fff;border:2px solid #ff6b6b;border-radius:8px;padding:8px 12px;font:12px/1.5 monospace;white-space:pre-wrap;pointer-events:auto'; box.title = '點一下關閉'; box.onclick = () => box.remove(); document.body.appendChild(box); box.textContent = '⚠ 遊戲出錯（請截圖回報）'; } box.textContent += NL + msg; };
   addEventListener('error', (e) => { if (e.message) show(e.message + '  @行 ' + e.lineno + ':' + e.colno + (e.error && e.error.stack ? NL + String(e.error.stack).split(NL).slice(1, 4).join(NL) : '')); });
   addEventListener('unhandledrejection', (e) => show('Promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason))); })();
 </script>
-<script>window.entryProgress=(n,t)=>{document.getElementById('entry-progress').value=n;document.getElementById('entry-stage').textContent=n+'% · '+t;};window.entryFail=()=>{document.getElementById('entry-stage').textContent='球館載入失敗，請重新整理或回大廳重試';};addEventListener('error',()=>{if(!document.getElementById('game-loading').hidden)window.entryFail();});</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), ranked = params.get('ranked') === '1', roomEntry = !ranked && params.has('room');
+  let rankedValue = 0, rankedTarget = 0, rankedStage = '讀取配對資料', rankedFrame = 0, rankedWaiters = [];
+  if (roomEntry) $('room-load-code').textContent = params.get('room') || '—';
+  const rankFor = rating => { const r = Number(rating) || 0; return r >= 10000 ? '職業隊' : r >= 9000 ? '校隊先發' : r >= 8000 ? '校隊撿球' : r >= 6000 ? '系隊先發' : r >= 5000 ? '系隊支柱' : r >= 3000 ? '野場 NPC' : r >= 2000 ? '野場小白' : r >= 1000 ? '新手' : '菜雞'; };
+  function playerCard(slot, i, n, plan) {
+    const id = plan.picks?.[slot], info = plan.roster?.[slot] || null, name = info?.name || (id && plan.names?.[id]) || `AI 球員 ${slot % n + 1}`;
+    const bot = !!info?.bot || !id, rating = Number(info?.rating ?? (bot && Number.isFinite(Number(plan.lv)) ? Number(plan.lv) * 2000 : NaN)), placed = Number(info?.placed) || 0;
+    const tier = info?.tier || (bot || placed >= 10 ? rankFor(rating) : `定級中 ${placed}/10`);
+    const card = document.createElement('div'); card.className = 'rl-player';
+    const initial = document.createElement('i'); initial.textContent = [...name][0] || '球';
+    const playerName = document.createElement('strong'); playerName.textContent = name + (id === params.get('me') ? '（你）' : '');
+    const title = document.createElement('span'); title.textContent = info?.title || (bot ? '電腦球員' : '未套用稱號');
+    const rank = document.createElement('small'); rank.textContent = `${tier} · ${Number.isFinite(rating) ? rating.toLocaleString('zh-TW') : '—'} 分`;
+    card.append(initial, playerName, title, rank); return card;
+  }
+  function showRankedRoster() {
+    if (!ranked) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null'), plan = saved?.plan || {}, n = plan.count || (params.get('mode') === '6v6' ? 6 : 2), mode = n === 6 ? '6v6' : '2v2';
+      const cover = $('ranked-loading'); cover.dataset.mode = mode; $('rl-mode-title').textContent = mode === '6v6' ? '6 VS 6' : '2 VS 2';
+      const groups = mode === '6v6' ? [$('rl-home-6'), $('rl-away-6')] : [$('rl-home-2'), $('rl-away-2')];
+      const me = plan.picks?.indexOf(params.get('me')) ?? -1, myTeam = me >= 0 ? Math.floor(me / n) : 0, teamOrder = [myTeam, 1 - myTeam];
+      for (let t = 0; t < 2; t++) { const box = groups[t]; box.replaceChildren(); for (let k = 0; k < n; k++) box.append(playerCard(teamOrder[t] * n + k, k, n, plan)); }
+    } catch (_) { /* 沒有 session 資料時仍顯示載入畫面 */ }
+  }
+  function paintRankedProgress() {
+    const value = Math.floor(rankedValue);
+    $('rl-percent').textContent = String(value); $('rl-stage').textContent = rankedStage;
+    const track = $('ranked-loading').querySelector('[role="progressbar"]'); track.setAttribute('aria-valuenow', String(value)); $('rl-fill').style.width = `${value}%`;
+  }
+  function animateRankedProgress() {
+    const distance = rankedTarget - rankedValue;
+    if (Math.abs(distance) > .1) { rankedValue += Math.sign(distance) * Math.min(1, Math.max(.2, Math.abs(distance) * .08)); paintRankedProgress(); rankedFrame = requestAnimationFrame(animateRankedProgress); return; }
+    rankedValue = rankedTarget; paintRankedProgress(); rankedFrame = 0;
+    for (const resolve of rankedWaiters.splice(0)) resolve();
+  }
+  showRankedRoster();
+  window.entryProgress = (n, label) => {
+    const value = Math.max(0, Math.min(100, Number(n) || 0)), stage = label || '準備球館';
+    $('entry-progress').value = value; $('entry-stage').textContent = `${value}% · ${stage}`;
+    if (roomEntry) { $('room-load-percent').textContent = String(Math.floor(value)); $('room-load-stage').textContent = `${Math.floor(value)}% · ${stage}`; const track = $('room-loading').querySelector('[role="progressbar"]'); track.setAttribute('aria-valuenow', String(Math.floor(value))); $('room-load-fill').style.width = `${value}%`; }
+    if (ranked) { rankedTarget = value; rankedStage = stage; const settled = new Promise(resolve => rankedWaiters.push(resolve)); if (!rankedFrame) rankedFrame = requestAnimationFrame(animateRankedProgress); return settled; }
+  };
+  window.entryRankedReady = () => { window.entryProgress(100, '球隊已到場').then(() => { const cover = $('game-loading'); cover.classList.add('done'); setTimeout(() => { cover.hidden = true; }, 320); }); };
+  window.entryFail = reason => { const message = reason || '球館載入失敗，請重新整理或回大廳重試'; $('entry-stage').textContent = message; if (ranked) $('rl-stage').textContent = message; if (roomEntry) $('room-load-stage').textContent = message; };
+  addEventListener('error', () => { if (!$('game-loading').hidden) window.entryFail(); });
+})();
+</script>
 <header class="sitebar"><a id="goback" href="index.html#lobby">回大廳</a></header>
 <div id="app" class="app" data-mode="plan">
   <aside class="rail" id="rail">

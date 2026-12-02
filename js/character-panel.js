@@ -203,7 +203,7 @@ export async function openEquipPanel() {
     const w = P.myWheel(), slots = ['左', '右', '上', '下'];
     $q('.eqx-wheel').innerHTML = `<div class="eqx-hub">T</div>${slots.map((t, i) => `<div class="eqx-slot s${i}"><small>${t}</small><b>${w[i] ? P.EMOTES[w[i]].icon : '＋'}</b><span>${w[i] ? P.EMOTES[w[i]].name : '空'}</span></div>`).join('')}`;
     const mailDate = prog.welcome_mail_claimed_at ? new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(prog.welcome_mail_claimed_at)) : '';
-    $q('.eqx-emos').innerHTML = Object.entries(P.EMOTES).map(([k, e]) => { const ok = P.emoteUnlocked(k, prog), title = e.mail ? (mailDate ? `${mailDate} 領取` : '到系統郵件領取') : e.lv ? `Lv${e.lv} 解鎖` : e.ach ? `成就「${P.ACHIEVEMENTS[e.ach].name}」解鎖` : '一開始就有'; return `<button type="button" data-emo="${k}" aria-pressed="${w.includes(k)}"${ok ? '' : ' disabled'} title="${title}">${ok ? e.icon : '🔒'} ${e.name}</button>`; }).join('');
+    $q('.eqx-emos').innerHTML = Object.entries(P.EMOTES).filter(([k, e]) => !e.mail || P.emoteUnlocked(k, prog)).map(([k, e]) => { const ok = P.emoteUnlocked(k, prog), title = e.mail ? `${mailDate} 領取` : e.lv ? `Lv${e.lv} 解鎖` : e.ach ? `成就「${P.ACHIEVEMENTS[e.ach].name}」解鎖` : '一開始就有'; return `<button type="button" data-emo="${k}" aria-pressed="${w.includes(k)}"${ok ? '' : ' disabled'} title="${title}">${ok ? e.icon : '🔒'} ${e.name}</button>`; }).join('');
   };
   const drawInfo = () => {
     const nickEl = $q('[data-nick]'); if (document.activeElement !== nickEl) nickEl.value = (window.VBSettings && window.VBSettings.values.nickname) || '';
@@ -230,7 +230,7 @@ export async function openEquipPanel() {
     }
     if (b.dataset.tt) { const n = d._titles.length; ttIdx = (ttIdx + (+b.dataset.tt) + n) % n; d._showTitle(); return; }
     if (b.hasAttribute('data-tt-apply')) { try { await P.setTitle(d._titles[ttIdx]); prog = P.cachedProgress() || prog; setErr(''); } catch (x) { setErr((x && x.message) || '套用稱號失敗'); } drawRight(); drawInfo(); return; }
-    if (b.dataset.emo) { let w = P.myWheel(); const k = b.dataset.emo; if (w.includes(k)) w = w.filter((x) => x !== k); else if (w.length >= 4) { setErr('輪盤最多 4 個，先拿掉一個'); return; } else w = [...w, k]; await P.setWheel(w.length ? w : P.DEFAULT_WHEEL.slice(0, 1)); setErr(''); drawRight(); return; }
+    if (b.dataset.emo) { let w = P.myWheel(); const k = b.dataset.emo; if (!P.emoteUnlocked(k, prog)) { setErr('這個炫技還沒解鎖'); drawRight(); return; } if (w.includes(k)) w = w.filter((x) => x !== k); else if (w.length >= 4) { setErr('輪盤最多 4 個，先拿掉一個'); return; } else w = [...w, k]; await P.setWheel(w.length ? w : P.DEFAULT_WHEEL.slice(0, 1)); setErr(''); drawRight(); return; }
     if (b.hasAttribute('data-rename')) {
       const v = $q('[data-nick]').value.trim(), bad = window.VBSettings && window.VBSettings.nicknameError(v);
       if (bad) { setErr(bad); return; }
