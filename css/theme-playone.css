@@ -204,3 +204,11 @@ html .lobby-tabs button:last-child { border-right-color: rgba(255,244,223,.12); 
 html .lobby-tabs button:hover { color: var(--po-cream); background: rgba(255,244,223,.08); }
 html .lobby-tabs button[aria-current="page"] { color: var(--po-ink); background: var(--po-sun); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); border-color: transparent; }
 html .lobby-tabs button[aria-current="page"]::after { display: none; }
+
+/* ---------- 大廳公告、第一次上場歡迎框：跟其他對話框同一套海報風 ---------- */
+html #lobby-news, html #tutorial-welcome { background: var(--po-dots), linear-gradient(160deg, #12264D, #0B1B3A); color: var(--po-cream); border: 2px solid var(--po-ink); border-radius: 8px; box-shadow: 0 0 0 3px var(--po-cream), 10px 10px 0 3px rgba(16,23,35,.6); }
+html #lobby-news::backdrop, html #tutorial-welcome::backdrop { background: radial-gradient(rgba(16,23,35,.35) 1.6px, transparent 2px) 0 0 / 12px 12px, rgba(185,67,42,.72); }
+html #lobby-news h2, html #tutorial-welcome h2 { color: var(--po-cream); font-weight: 900; text-shadow: 3px 3px 0 var(--po-clay); }
+html #lobby-news h3 { display: inline-block; color: var(--po-ink); background: var(--po-sun); padding: 3px 14px; font-weight: 900; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+html #lobby-news p, html #tutorial-welcome p { color: var(--pl-text-2); }
+html #tutorial-welcome .eyebrow { display: inline-block; color: var(--po-cream); background: var(--po-ink); padding: 2px 12px; font-family: var(--pl-sport); letter-spacing: .14em; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }

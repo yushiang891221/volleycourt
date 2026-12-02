@@ -763,7 +763,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
     const it = state.items.find((x) => x.id === id);
     const p = floorHit();
     if (it && p) {
-      drag.off = [it.x - p.x, it.z - p.z]; drag.start = [it.x, it.z]; controls.enabled = false; renderer.domElement.setPointerCapture(e.pointerId);
+      drag.off = [it.x - p.x, it.z - p.z]; drag.start = [it.x, it.z]; controls.enabled = false; try { renderer.domElement.setPointerCapture(e.pointerId); } catch (er) { /* 指標已經不在就不抓 */ }
       if (selItems().length > 1) drag.group = selItems().filter((i) => !i.locked).map((i) => ({ it: i, x: i.x, z: i.z }));
     }
     if (selItems().length < 2) select(id);
@@ -2132,7 +2132,7 @@ function planToolState() {
 function setPlanTool(t, type) { planTool = t; if (type) drawType = type; planToolState(); }
 svgEl.addEventListener('pointerdown', (e) => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  svgEl.setPointerCapture(e.pointerId);
+  try { svgEl.setPointerCapture(e.pointerId); } catch (er) { /* 指標已經不在就不抓 */ }
   if (pointers.size === 2) { const [p1, p2] = [...pointers.values()]; planDrag = { kind: 'pinch', d0: Math.hypot(p1.x - p2.x, p1.y - p2.y), s0: pv.s, mid: [(p1.x + p2.x) / 2, (p1.y + p2.y) / 2] }; return; }
   if (pointers.size > 2) return;
   const w = toWorld(e), hit = hitAt(e);

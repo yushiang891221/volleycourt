@@ -841,7 +841,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   if (!walk.on || e.button !== 0 || window.__rkOn) return;
   if (locked()) { walk.look = { id: e.pointerId, locked: true, t: performance.now() }; return; }
   walk.look = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), moved: false };
-  renderer.domElement.setPointerCapture(e.pointerId);
+  try { renderer.domElement.setPointerCapture(e.pointerId); } catch (er) { /* 指標已經不在（剛切全螢幕／鎖滑鼠的那一下）：不抓也能照常拖曳轉頭 */ }
 });
 renderer.domElement.addEventListener('pointermove', (e) => {
   const l = walk.look; if (!walk.on || !l || l.locked || l.id !== e.pointerId || (walk.spike && walk.spike.t > 0.98) || setMenuHolds() || EMO.menu) return;   // 轉盤開著：只選球路，視角不轉
