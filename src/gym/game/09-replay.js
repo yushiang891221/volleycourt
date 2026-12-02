@@ -522,7 +522,8 @@ function hlWipe(swap, word = 'REPLAY') {
   hlCss();
   const src = renderer.domElement, r = src.getBoundingClientRect(), fz = document.createElement('canvas');
   fz.width = src.width; fz.height = src.height;
-  try { renderScene(); fz.getContext('2d').drawImage(src, 0, 0); } catch (e) { /* 拍不到就只有色帶 */ }
+  // 2026-12-02 使用者：轉場出現穿模的臉——以前在主迴圈外拍，第三人稱的鏡頭沒移過去（鏡頭在自己頭裡）；照主迴圈一樣先 tpBegin 再拍
+  { let tp = false; try { tp = walk.on && tpBegin(0); renderScene(); fz.getContext('2d').drawImage(src, 0, 0); } catch (e) { /* 拍不到就只有色帶 */ } finally { if (tp) tpEnd(); } }
   const W = r.width, H = r.height, k = 0.26 * H;   // k：色帶上緣比下緣往右偏多少（斜度）
   const el = document.createElement('div'); el.className = 'hl-wipe'; el.style.cssText = `left:${r.left}px;top:${r.top}px;width:${W}px;height:${H}px`;
   const fzw = document.createElement('div'); fzw.className = 'hl-fzw'; fzw.style.width = `${W + 2 * k + 60}px`; fzw.style.height = `${H}px`;

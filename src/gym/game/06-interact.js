@@ -1121,7 +1121,7 @@ function startJumpServe() {
   // 2026-11-25 照預覽頁：左手先把球帶到身體中線、往正上方高高拋出去（JS_REL 秒出手），拋完看球才助跑
   const rel = new THREE.Vector3(walk.x + fx * 0.28, EYE + 0.5, walk.z + fz * 0.28), tF = tA - JS_REL;
   const v0 = new THREE.Vector3((hand.x - rel.x) / tF, (hand.y - rel.y + 4.9 * tF * tF) / tF, (hand.z - rel.z) / tF);
-  walk.jserve = { t: 0, ball, from: rel, p0: p, fwd, v0, appr, vy: VY, hit: false, swung: false, jumped: false, aim: vbServeAim() };
+  walk.jserve = { t: 0, ball, from: rel, p0: p, fwd, v0, appr, vy: VY, hit: false, swung: false, jumped: false, aim: vbServeAim(), tA };
   hands.visible = true; pose = 'cock';
   toast('拋球——跳起來在空中按住左鍵（跳發）或右鍵（跳飄）蓄力，放開就打；金色甜蜜點最強', 2200);
 }
@@ -1137,7 +1137,10 @@ function updateJumpServe(dt) {
     const JS_MOVE = [[0.5, 0.86, 0.15], [0.86, 1.12, 0.4], [1.12, 1.34, 0.45], [1.34, 1.5, 0.15]], seg = JS_MOVE.find((m) => t >= m[0] && t < m[1]);
     if (seg && !walk.air) { const sp = (s.appr / 1.15) * seg[2] / (seg[1] - seg[0]), [nx, nz] = collide(walk.x + s.fwd.x * sp * dt, walk.z + s.fwd.z * sp * dt); walk.x = nx; walk.z = nz; vbServeZone(); }   // 助跑（距離已經算好，不會超過底線）
     if (!s.jumped && t >= JS_UP) { s.jumped = true; walk.air = { y: 0, vy: s.vy, vx: s.fwd.x * 0.55, vz: s.fwd.z * 0.55, block: false, serve: true, t: 0 }; staPay('jserve'); if (walk.chargeArm) { const k2 = walk.chargeArm; walk.chargeArm = null; vbChargeStart(k2); } }
-    walk.pitch += (0.32 - walk.pitch) * (1 - Math.exp(-dt * 3));
+    // 視角（2026-12-02 使用者）：球拋起來就抬頭看球；跳到快到擊球點（剩 0.32 秒）時視線拉回前方。落點在開始時已算好（s.aim），轉視角不影響
+    { const left = s.tA - t, back = left < 0.32;
+      const look = back ? 0.12 : Math.max(0.1, Math.min(1.05, Math.atan2(b.position.y - camera.position.y, Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z))));
+      walk.pitch += (look - walk.pitch) * (1 - Math.exp(-dt * (back ? 9 : tf < 0 ? 3 : 6))); }
     // 時機提示：球進到手邊就發亮
     const near = walk.air && b.position.distanceTo(vbHand()) < 0.7; b.material = near ? ballHot : ballMat;
     if (s.pend && walk.air) { if (b.position.distanceTo(vbHand()) <= 1.0) { const tp = s.pend.type, pc = s.pend.chg; s.pend = null; jumpServeHit(tp, pc); return; } if (s.t - s.pend.t > 0.5) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }

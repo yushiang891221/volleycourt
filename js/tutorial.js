@@ -117,7 +117,7 @@
         serve: { 0: '站著發球：站在底線後，拿著球按「扣」發球；按著拖曳可調方向。', 2: '跳發：拿著球按「跳」拋球起跳，在空中按住「扣」蓄力再放開。' },
         block: { 1: '按「攔」起跳後，按著左右拖曳移手，練習封直線或斜線。' }
       };
-      if(section.id==='set')return step===4 ? '<strong class="vb-tut-route">本球：舉球員第二球側吊</strong>教練先傳第一球，跳起來'+(touch()?'在空中輕點「扣」':'按右鍵')+'，將第二球往側邊吊過網。' : '<strong class="vb-tut-route">本球：'+route()[2]+' · '+(reps+1)+' / '+required()+'</strong>空中的黃色圈圈是目標、黃虛線是示範球路。'+routeHow()+' 球到手上時放開，讓球飛進圈圈。';
+      if(section.id==='set')return step===4 ? '<strong class="vb-tut-route">本球：舉球員第二球側吊</strong>教練先傳第一球，跳起來'+(touch()?'在空中輕點「扣」':'按右鍵')+'，將第二球往側邊吊過網。' : '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?' · 第 '+(reps+1)+' 種（共 '+required()+' 種，各舉一顆）':'')+'</strong>空中的黃色圈圈是目標、黃虛線是示範球路。'+routeHow()+' 球到手上時放開，讓球飛進圈圈。';
       if (touch() && touchTexts[section.id]?.[step]) return touchTexts[section.id][step] + (['atk','serve'].includes(section.id) && !(section.id==='atk' && step===0)?' 瞄準對面藍色指定區域，落地進區才完成。':'');
       return (texts[section.id]?.[step] || '') + (section.id==='recv' && [1,2].includes(step)?' 面向藍色舉球區，把球傳進區域；等球落地再換球。': ['atk','serve'].includes(section.id) && !(section.id==='atk' && step===0)?' 瞄準對面藍色指定區域，落地進區才完成。':'');
     }
@@ -251,7 +251,9 @@
       }
       if (section.id === 'set' && name === 'set') {
         const wanted=route();
-        if(wanted && data.n===wanted[0] && data.v===wanted[1])succeed();
+        // 2026-12-02 使用者：中間快攻舉進去了沒算——快攻只看號位（2 號、不是 3 號位高球），球種代號不一定是 wheelQuick
+        const hit=w=>w && data.n===w[0] && (data.v===w[1] || w[1]==='wheelQuick' && data.v!=='high3');
+        if(hit(wanted))succeed();
         else hint='這顆要練「'+(wanted?.[2]||'第二球側吊')+'」，請照提示再試一次。';
       }
       if(section.id==='set' && step===4 && name==='atk' && data.dump && data.air)succeed();

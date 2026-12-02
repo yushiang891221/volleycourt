@@ -128,7 +128,13 @@ const L = {
   sockets() { return [...this.socks].filter(ws => ws.readyState === 1 && !ws.meta.closed); },
   send(ws, data) { try { ws.send(JSON.stringify(data)); } catch (_) { /* ignore */ } },
   cast(data) { for (const ws of this.sockets()) this.send(ws, data); },
-  players() { return this.sockets().map(ws => ws.meta).filter(p => p.name).map(({ id, name, status, no }) => ({ id, name, status, no })); },
+  // 2026-12-02 使用者：大廳看大家一直上線下線——換頁（大廳↔比賽）時舊連線先斷、新連線後到。斷線後 10 秒內仍列在名單（同一個人只列一次）
+  players() {
+    const now = Date.now(), by = new Map();
+    for (const p of this.sockets().map(ws => ws.meta)) if (p.name) by.set(p.player || p.id, p);
+    for (const [k, g] of this.gone || []) { if (g.until < now) this.gone.delete(k); else if (!by.has(k)) by.set(k, g.meta); }
+    return [...by.values()].map(({ id, name, status, no }) => ({ id, name, status, no }));
+  },
   ownerOnline(r) { return this.sockets().some(ws => { const p = ws.meta; return p.id === r.host && p.token === r.hostToken && p.no === r.no; }); },
   publicRooms() {
     return this.data.rooms.filter(r => !r.hidden && Date.now() - r.lastBeat < TTL).map(r => ({
@@ -248,6 +254,7 @@ const L = {
   },
   bye(ws) {
     const p = ws.meta; if (p.closed) return; p.closed = true;
+    if (p.name) { (this.gone ||= new Map()).set(p.player || p.id, { meta: { ...p }, until: Date.now() + 10000 }); clearTimeout(this.goneT); this.goneT = setTimeout(() => this.publish(), 10100); }
     for (const r of this.data.rooms) if (r.host === p.id && r.hostToken === p.token) r.hidden = true;
     this.save(); this.publish();
   },
