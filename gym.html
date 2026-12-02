@@ -10392,9 +10392,7 @@ function endLook(e) {
   // 單擊互動（稍等一下，雙擊就改成看資訊報表）
   if (tg) { clearTimeout(walk.clickT); walk.clickT = setTimeout(() => doInteract(tg), 260); return; }
   if (walk.sit) { standUp(); return; }
-  const p = new THREE.Vector3(); if (!ray.ray.intersectPlane(floorPlane, p)) return;
-  if (Math.hypot(p.x - walk.x, p.z - walk.z) > 40) return;
-  walk.target = [p.x, p.z]; targetMark.position.set(p.x, 0.04, p.z); targetMark.visible = true;
+  // 2026-12-02 使用者：拿掉「點地板自動走過去」（舊的網頁球館功能）
 }
 renderer.domElement.addEventListener('pointerup', endLook);
 function vbPointerRelease() { const g = walk.chargeArmGround && walk.chargeArm && !walk.air; walk.chargeArm = null; walk.chargeArmGround = false; if (walk.charge) vbChargeRelease(); else if (g) vbAttack(false); }   // 地上按、地上放＝站著打
