@@ -710,49 +710,62 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .two-wheel .sw-opt{width:120px;max-width:32%}
 .two-wheel .sw-center{width:38%;height:38%;font-size:18px}
 
-/* ===== Play One 介面風格（職業聯賽轉播風，照 volleygame/play_one.html）：只改比賽資訊、輪轉表、按鍵面板、面板顏色「看起來的樣子」；位置和遊戲本身不動 ===== */
-:root { --pl-deep: #06211A; --pl-main: #0B362B; --pl-row: #07261E; --pl-well: #061D17; --pl-gold: #E5B869; --pl-gold-l: #F5D596; --pl-gold-d: #D49B42; --pl-blue: #0284C7; --pl-cyan: #38BDF8;
-  --pl-text: #F8FAFC; --pl-text-2: #CBD5E1; --pl-mute: #94A3B8; --pl-line: rgba(229,184,105,.22); --pl-line-2: rgba(255,255,255,.1); --pl-panel: rgba(10,38,31,.86); --pl-sport: 'Oswald', 'Noto Sans TC', sans-serif; }
-/* 計分板：深綠毛玻璃＋細金框；比分兩塊（我方香檳金、對方電光藍），中間深綠底局數 */
-.vm-sb { background: var(--pl-panel); color: var(--pl-text); border: 1px solid var(--pl-line); border-radius: 14px; box-shadow: 0 12px 32px -6px rgba(0,0,0,.55); backdrop-filter: blur(12px); padding: 5px 6px 5px 12px; gap: 10px; }
-.vm-sb #vm-title { color: var(--pl-gold); font-weight: 900; }
-.vm-sb span { font-weight: 900; font-size: 14px; color: #fff; }
+/* ===== Play One 介面風格（宣傳片海報風，2026-12-02）：只改比賽資訊、輪轉表、按鍵面板、面板顏色「看起來的樣子」；位置和遊戲本身不動
+   配色跟宣傳片一樣：接＝橘紅、舉＝青綠、扣＝球黃、攔＝寶藍；深藍網點面板＋墨黑框＋錯位陰影；數字用 Anton ===== */
+:root { --po-clay: #D8583A; --po-clay-d: #B9432A; --po-teal: #1E9489; --po-teal-d: #14736B; --po-sun: #FFB81C; --po-sun-d: #F29A00; --po-navy: #0B1B3A; --po-blue: #1D3FB0; --po-cream: #FFF4DF; --po-ink: #101723;
+  --po-dots: radial-gradient(rgba(255,244,223,.09) 1.3px, transparent 1.7px) 0 0 / 11px 11px;
+  --pl-deep: #0B1B3A; --pl-main: #12264D; --pl-row: #0E2147; --pl-well: #0A1733; --pl-gold: #FFB81C; --pl-gold-l: #FFD36B; --pl-gold-d: #F29A00; --pl-blue: #1E9489; --pl-cyan: #5FD3C5;
+  --pl-text: #FFF4DF; --pl-text-2: #EADFC8; --pl-mute: #A9B6D1; --pl-line: rgba(255,244,223,.18); --pl-line-2: rgba(255,244,223,.12); --pl-panel: rgba(11,27,58,.9); --pl-sport: 'Anton', 'Noto Sans TC', sans-serif; }
+/* 計分板：深藍網點＋墨黑框；比分兩塊（我方橘紅、對方青綠，跟影片「2 對 2」一樣），中間墨黑底球黃局數 */
+.vm-sb { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); padding: 5px 6px 5px 12px; gap: 10px; }
+.vm-sb #vm-title { color: var(--po-sun); font-weight: 900; }
+.vm-sb span { font-weight: 900; font-size: 14px; color: var(--po-cream); }
 .vm-sb span.srv::after { content: ' 🏐'; color: inherit; }
-.vm-sb em#vm-sc { display: inline-flex; align-items: stretch; gap: 0; min-width: 0; border-radius: 8px; overflow: hidden; font: inherit; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
-.vm-sb em#vm-sc i { font-family: var(--pl-sport); font-style: normal; font-weight: 700; font-size: 30px; line-height: 1; padding: 5px 12px; min-width: 54px; text-align: center; }
-.vm-sb em#vm-sc i.sa { background: linear-gradient(180deg, var(--pl-gold-l), var(--pl-gold)); color: #051A14; } .vm-sb em#vm-sc i.sb { background: linear-gradient(180deg, #0EA5E9, var(--pl-blue)); color: #fff; }
-.vm-sb em#vm-sc b { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--pl-deep); color: var(--pl-gold); font-family: var(--pl-sport); font-size: 20px; padding: 0 9px; line-height: 1; }
-.vm-sb em#vm-sc b small { font-family: 'Noto Sans TC', sans-serif; font-size: 10px; color: var(--pl-text-2); opacity: 1; }
-.vm-sb small#vm-tc { opacity: 1; background: rgba(2,132,199,.25); color: #E0F2FE; border: 1px solid rgba(56,189,248,.35); border-radius: 6px; font-weight: 700; padding: 2px 8px; font-size: 12px; }
-.vm-sb button { background: var(--pl-well); color: var(--pl-text-2); border: 1px solid var(--pl-line-2); border-radius: 8px; font-weight: 700; }
-.vm-sb button:hover { background: #0E3A2F; border-color: rgba(229,184,105,.45); }
-/* 輪轉表 */
-.vm-rot { background: var(--pl-panel); color: var(--pl-text); border: 1px solid var(--pl-line); border-radius: 14px; box-shadow: 0 12px 32px -6px rgba(0,0,0,.55); backdrop-filter: blur(12px); }
-.vm-rot .rt b { color: var(--pl-gold); font-weight: 900; opacity: 1; }
-.vm-rot .rt .net { background: linear-gradient(90deg, transparent, var(--pl-gold), transparent); height: 2px; }
-.vm-rot .rt i { background: var(--pl-row); border: 1px solid var(--pl-line-2); border-radius: 8px; color: var(--pl-text); }
-.vm-rot .rt i.fr { background: rgba(2,132,199,.28); border-color: rgba(56,189,248,.35); }
-.vm-rot .rt i.me { outline: 2px solid var(--pl-gold); outline-offset: -2px; background: rgba(229,184,105,.22); }
-.vm-rot .rt i em { font-family: var(--pl-sport); font-weight: 700; font-size: 12px; }
-.vm-rot .rt i u { opacity: .75; }
-/* 練習房按鍵面板 */
-.wk-keys { background: var(--pl-panel); color: var(--pl-text); border: 1px solid var(--pl-line); border-radius: 14px; box-shadow: 0 12px 32px -6px rgba(0,0,0,.55); backdrop-filter: blur(12px); }
-.wk-keys span { background: var(--pl-well); border: 1px solid var(--pl-line-2); border-bottom: 2px solid rgba(229,184,105,.35); border-radius: 8px; }
-.wk-keys kbd { color: var(--pl-gold-l); font-family: var(--pl-sport); font-weight: 600; }
+.vm-sb em#vm-sc { display: inline-flex; align-items: stretch; gap: 0; min-width: 0; border-radius: 0; overflow: hidden; font: inherit; border: 2px solid var(--po-ink); box-shadow: 3px 3px 0 var(--po-ink); }
+.vm-sb em#vm-sc i { font-family: var(--pl-sport); font-style: normal; font-weight: 400; font-size: 30px; line-height: 1; padding: 5px 12px; min-width: 54px; text-align: center; color: var(--po-cream); text-shadow: 2px 2px 0 rgba(16,23,35,.55); }
+.vm-sb em#vm-sc i.sa { background: var(--po-dots), var(--po-clay); } .vm-sb em#vm-sc i.sb { background: var(--po-dots), var(--po-teal); }
+.vm-sb em#vm-sc b { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--po-ink); color: var(--po-sun); font-family: var(--pl-sport); font-weight: 400; font-size: 20px; padding: 0 9px; line-height: 1; }
+.vm-sb em#vm-sc b small { font-family: 'Noto Sans TC', sans-serif; font-size: 10px; font-weight: 900; color: var(--pl-text-2); opacity: 1; }
+.vm-sb small#vm-tc { opacity: 1; background: var(--po-ink); color: var(--po-cream); border: 0; border-radius: 0; font-weight: 900; padding: 2px 10px; font-size: 12px; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+.vm-sb button { background: var(--pl-well); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 4px; font-weight: 900; }
+.vm-sb button:hover { background: #172E5C; border-color: var(--po-sun); }
+/* 輪轉表：前排青綠、自己球黃 */
+.vm-rot { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); }
+.vm-rot .rt b { color: var(--po-cream); font-weight: 900; opacity: 1; text-shadow: 2px 2px 0 var(--po-clay); }
+.vm-rot .rt .net { background: var(--po-cream); height: 3px; }
+.vm-rot .rt i { background: var(--pl-row); border: 1.5px solid var(--po-ink); border-radius: 4px; color: var(--pl-text); }
+.vm-rot .rt i.fr { background: var(--po-teal); border-color: var(--po-ink); }
+.vm-rot .rt i.me { outline: 0; background: var(--po-sun); color: var(--po-ink); border-color: var(--po-ink); box-shadow: 0 0 0 2px var(--po-cream); }
+.vm-rot .rt i em { font-family: var(--pl-sport); font-weight: 400; font-size: 13px; }
+.vm-rot .rt i u { opacity: .8; }
+/* 練習房按鍵面板：按鍵米白小方塊；接（V）橘紅、舉（Q／E）青綠、攔（B）寶藍，跟手機按鈕同色 */
+.wk-keys { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); }
+.wk-keys span { background: var(--pl-well); border: 1.5px solid var(--po-ink); border-bottom: 3px solid var(--po-ink); border-radius: 4px; }
+.wk-keys kbd { color: var(--po-cream); font-family: var(--pl-sport); font-weight: 400; letter-spacing: .03em; }
 .wk-keys small, .wk-keys p { color: var(--pl-text-2); }
-.wk-keys span.pressed { background: var(--pl-gold); border-color: var(--pl-gold); box-shadow: 0 0 12px rgba(229,184,105,.5); }
-.wk-keys span.pressed kbd, .wk-keys span.pressed small { color: #051A14; }
-/* 遊戲介面（.walk-ui 裡的面板、按鈕、選單）：顏色變數換成深綠＋香檳金；3D 場景不在這裡面，不受影響 */
-.walk-ui { --paper: #0B362B; --paper-2: #07261E; --paper-3: #0E4235; --sheet: rgba(10,38,31,.9); --ink: #F8FAFC; --ink-2: #CBD5E1; --soft: #94A3B8; --faint: #64748B;
-  --rule: rgba(255,255,255,.1); --hl: rgba(229,184,105,.45); --accent: #E5B869; --accent-ink: #051A14; --chip: #07261E; --line: rgba(255,255,255,.1); --muted: #94A3B8; color-scheme: dark; }
-.walk-ui button { border-radius: 10px; font-weight: 700; }
-.walk-ui button:hover { background: #0E3A2F; border-color: rgba(229,184,105,.45); }
-.walk-ui button.primary { background: linear-gradient(90deg, var(--pl-gold), var(--pl-gold-d)); color: #051A14; border: 0; }
-.walk-top button { background: var(--pl-panel); border: 1px solid var(--pl-line); backdrop-filter: blur(12px); box-shadow: 0 8px 20px rgba(0,0,0,.4); color: var(--pl-text); }
-/* 體力條：深綠底、香檳金→橘的體力 */
-.sta { background: rgba(3,16,12,.85); border: 1px solid var(--pl-line); border-radius: 999px; box-shadow: 0 6px 16px rgba(0,0,0,.45); padding: 2px; }
-.sta i { background: linear-gradient(90deg, var(--pl-gold), #FBBF24, #F97316); border-radius: 999px; }
-.sta b { color: var(--pl-gold-l); background: transparent; border: 0; padding: 0; text-shadow: 0 1px 4px rgba(0,0,0,.8); font-family: var(--pl-sport); }
+.wk-keys p kbd { color: var(--po-sun); }
+.wk-keys span:has(kbd[data-key="v"]) { background: var(--po-clay); }
+.wk-keys span:has(kbd[data-key="sf"]), .wk-keys span:has(kbd[data-key="oh"]) { background: var(--po-teal); }
+.wk-keys span:has(kbd[data-key="b"]) { background: var(--po-blue); }
+.wk-keys span:has(kbd[data-key="v"]) small, .wk-keys span:has(kbd[data-key="sf"]) small, .wk-keys span:has(kbd[data-key="oh"]) small, .wk-keys span:has(kbd[data-key="b"]) small { color: var(--po-cream); }
+.wk-keys span.pressed { background: var(--po-sun); border-color: var(--po-ink); box-shadow: 0 0 0 2px var(--po-cream); }
+.wk-keys span.pressed kbd, .wk-keys span.pressed small { color: var(--po-ink); }
+/* 遊戲介面（.walk-ui 裡的面板、按鈕、選單）：顏色變數換成深藍＋米白＋球黃；3D 場景不在這裡面，不受影響 */
+.walk-ui { --paper: #12264D; --paper-2: #0E2147; --paper-3: #172E5C; --sheet: rgba(11,27,58,.92); --ink: #FFF4DF; --ink-2: #EADFC8; --soft: #A9B6D1; --faint: #6F7DA0;
+  --rule: rgba(255,244,223,.12); --hl: rgba(255,184,28,.5); --accent: #FFB81C; --accent-ink: #101723; --chip: #0E2147; --line: rgba(255,244,223,.12); --muted: #A9B6D1; color-scheme: dark; }
+.walk-ui button { border-radius: 5px; font-weight: 900; }
+.walk-ui button:hover { background: #172E5C; border-color: var(--po-sun); }
+.walk-ui button.primary { background: var(--po-sun); color: var(--po-ink); border: 2px solid var(--po-ink); }
+.walk-top button { background: var(--po-dots), var(--pl-panel); border: 2px solid var(--po-ink); backdrop-filter: blur(10px); box-shadow: 3px 3px 0 rgba(16,23,35,.55); color: var(--pl-text); }
+/* 體力條：墨黑底、球黃→橘紅 */
+.sta { background: var(--po-ink); border: 2px solid var(--po-ink); border-radius: 0; box-shadow: 0 0 0 2px rgba(255,244,223,.75), 4px 4px 0 2px rgba(16,23,35,.45); padding: 0; }
+.sta i { background: linear-gradient(90deg, var(--po-sun), var(--po-clay)); border-radius: 0; }
+.sta b { color: var(--po-cream); background: transparent; border: 0; padding: 0; text-shadow: 2px 2px 0 var(--po-ink); font-family: var(--pl-sport); font-weight: 400; letter-spacing: .04em; }
+/* 手機按鈕：接橘紅、舉青綠、扣球黃、攔寶藍、跳米白、傳深藍（墨黑框） */
+.vpad button.tb { border: 2.5px solid var(--po-ink); color: var(--po-cream); font-weight: 900; text-shadow: 1px 1px 0 rgba(16,23,35,.6); box-shadow: 0 0 0 2px rgba(255,244,223,.8); }
+.vpad button.tb-bump { background: var(--po-clay); } .vpad button.tb-set { background: var(--po-teal); } .vpad button.tb-block { background: var(--po-blue); }
+.vpad button.tb-spike { background: var(--po-sun) !important; color: var(--po-ink) !important; text-shadow: none; }
+.vpad button.tb-jump { background: var(--po-cream); color: var(--po-ink); text-shadow: none; } .vpad button.tb-pass { background: var(--po-navy); }
 
 /* ---- WEB-026 手機操作：五顆鈕（扣在右下最大，其他圍一圈）、☰ 選單、橫放提示；只有 body.touch-ui（觸控裝置）才有作用 */
 .vpad button.tb { --s: 64px; font-size: 22px; opacity: .72; }

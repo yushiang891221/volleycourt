@@ -307,8 +307,8 @@ function updateReplay(dt) {
   // 角落資訊
   if (RP.hud && RP.hl && performance.now() - RP.hudT > 100) {   // 得分精華（下載的影片）：Play One 配色的簡單標籤
     RP.hudT = performance.now();
-    const c = RP.hudCv.getContext('2d'); c.clearRect(0, 0, 512, 120); c.fillStyle = 'rgba(12,51,36,.9)'; c.fillRect(0, 0, 512, 120); c.fillStyle = '#D9B76A'; c.fillRect(0, 0, 8, 120);
-    c.font = 'italic 900 24px sans-serif'; c.fillText('REPLAY', 26, 44); c.fillStyle = '#fff'; c.font = 'bold 32px sans-serif'; c.fillText(hlSeg()?.title || '', 26, 92);
+    const c = RP.hudCv.getContext('2d'); c.clearRect(0, 0, 512, 120); c.fillStyle = '#0B1B3A'; c.fillRect(0, 0, 512, 120); c.fillStyle = '#D8583A'; c.beginPath(); c.moveTo(14, 16); c.lineTo(156, 16); c.lineTo(146, 56); c.lineTo(4, 56); c.fill(); c.fillStyle = '#FFB81C'; c.fillRect(0, 112, 512, 8);
+    c.fillStyle = '#FFF4DF'; c.font = "26px Anton, 'Arial Black', sans-serif"; c.fillText('REPLAY', 30, 46); c.font = "900 32px 'Noto Sans TC', sans-serif"; c.fillText(hlSeg()?.title || '', 18, 96);
     RP.hud.material.map.needsUpdate = true;
   } else if (RP.hud && performance.now() - RP.hudT > 100) {
     RP.hudT = performance.now();
@@ -485,7 +485,7 @@ function hlPace() {
   if (s && H.seg !== s) { H.seg = s; RP.hudT = 0; RP.followJump = true; RP.hlPh = ''; hlTagShow(); }
 }
 // 結束重播：做影片時直接收；平常用轉場換回現場
-function hlLeave() { if (!RP.hl || HL.tr) return; if (RP.hl.rec) hlEnd(); else hlWipe(hlEnd); }
+function hlLeave() { if (!RP.hl || HL.tr) return; if (RP.hl.rec) hlEnd(); else hlWipe(hlEnd, 'LIVE'); }
 function hlEnd() {
   if (!RP.hl) return;
   const H = RP.hl;
@@ -500,40 +500,43 @@ const HL_HOLD = 9.6;
 function hlHold() { if (VM.on && VM.host && VM.next) { HL.pt = VM.t; VM.next.at = Math.max(VM.next.at, VM.t + HL_HOLD); } }
 function hlFree(wait = 0) { if (VM.on && VM.host && VM.next && HL.pt != null && VM.phase !== 'serve') VM.next.at = Math.min(VM.next.at, Math.max(VM.t + wait, HL.pt + 3.2)); HL.pt = null; }
 function hlSkip(cancelRec) { if (!RP.hl) return false; if (RP.hl.rec) { if (cancelRec) { RP.hl.cancel = true; hlEnd(); } return true; } if (performance.now() - RP.hl.at < 300) return true; hlLeave(); return true; }
-// ---- 轉場（使用者畫的樣子）：一條接近垂直、上端偏右的粗分界線從右往左掃，分界線左邊是原本的畫面（先凍結成一張圖）、右邊是新的畫面；
-//      Play One 球在分界線前面一點、從右往左下橫著飛，後面拖著一條飄動的 PLAY ONE 旗帶（往右上飄、會跨過分界線）
+// ---- 轉場（照宣傳片的彩帶轉場，2026-12-02 使用者要求）：四條斜色帶（球黃、橘紅、深藍大色帶、青綠）從左往右掃過去，
+//      色帶右邊是原本的畫面（先凍結成一張圖）、左邊是新的畫面；深藍大色帶蓋滿整個畫面時放慢，中間是 REPLAY（回到現場時是 LIVE）大字。
+//      只動 transform（交給顯示卡合成），不用每格重算 clip-path。總長 HL_TR（1.2 秒），伺服器的等待時間不用改。
 function hlCss() {
   if (HL.css) return; HL.css = true;
   const st = document.createElement('style');
-  st.textContent = `.hl-wipe{position:fixed;z-index:70;pointer-events:none;overflow:hidden}.hl-fzw{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0;will-change:transform}.hl-fzw canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
-.hl-line{position:absolute;left:0;top:0;width:26px;transform-origin:50% 50%;will-change:transform;background:linear-gradient(90deg,#0c3324 0 4px,#D9B76A 4px calc(100% - 4px),#0c3324 calc(100% - 4px));box-shadow:0 0 22px rgba(0,0,0,.5)}
-.hl-rib{position:absolute;left:0;top:0;overflow:visible;transform-origin:0 50%;will-change:transform}
-.hl-ball{position:absolute;left:0;top:0;width:150px;height:150px;will-change:transform;filter:drop-shadow(0 8px 16px rgba(0,0,0,.55))}
-.hl-tag{position:fixed;left:50%;bottom:128px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:8px 18px 8px 8px;border-radius:10px;background:rgba(12,51,36,.9);border:1px solid #D9B76A;color:#fff;font:600 19px/1.3 'Segoe UI',sans-serif;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.35)}
-.hl-tag b{background:#D9B76A;color:#0c3324;font:italic 900 15px/1 'Arial Black',sans-serif;letter-spacing:.12em;padding:6px 10px;border-radius:6px}
-.hl-tag small{font-weight:400;font-size:13px;opacity:.7;margin-left:6px}`;
+  st.textContent = `.hl-wipe{position:fixed;z-index:70;pointer-events:none;overflow:hidden}.hl-fzw{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 100%;will-change:transform}.hl-fzw canvas{position:absolute;left:0;top:0;transform-origin:0 100%;will-change:transform}
+.hl-band{position:absolute;left:0;top:0;transform-origin:0 100%;will-change:transform}
+.hl-band.big{background:radial-gradient(rgba(255,244,223,.1) 1.6px,transparent 2.1px) 0 0/14px 14px,#0B1B3A}
+.hl-word{position:absolute;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.12em;white-space:nowrap}
+.hl-word b{font:400 1em/1 Anton,'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#FFF4DF;text-shadow:.05em .05em 0 #D8583A,.085em .085em 0 #101723}
+.hl-word i{font:400 .2em/1 Anton,'Noto Sans TC',sans-serif;font-style:normal;letter-spacing:.2em;color:#101723;background:#FFB81C;padding:.3em 1.1em;clip-path:polygon(.5em 0,100% 0,calc(100% - .5em) 100%,0 100%)}
+.hl-tag{position:fixed;left:50%;bottom:128px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:8px 18px 8px 8px;border-radius:6px;background:radial-gradient(rgba(255,244,223,.09) 1.3px,transparent 1.7px) 0 0/11px 11px,rgba(11,27,58,.92);border:2px solid #101723;color:#FFF4DF;font:900 19px/1.3 'Noto Sans TC','Segoe UI',sans-serif;pointer-events:none;box-shadow:0 0 0 2px rgba(255,244,223,.8),5px 5px 0 2px rgba(16,23,35,.55)}
+.hl-tag b{background:#D8583A;color:#FFF4DF;font:400 17px/1 Anton,'Arial Black',sans-serif;letter-spacing:.12em;padding:7px 14px;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.hl-tag small{font-weight:500;font-size:13px;opacity:.7;margin-left:6px}`;
   document.head.appendChild(st);
 }
-const HL_RIB = { L: 500, H: 160 };   // 旗帶的畫布大小（px）
-function hlWipe(swap) {
+const HL_BANDS = [['#FFB81C', 0.09], ['#D8583A', 0.09], ['big', 0], ['#1E9489', 0.09]];   // 左到右（最右邊那條先進畫面）；0＝大色帶，寬度另外算
+function hlWipe(swap, word = 'REPLAY') {
   hlCss();
   const src = renderer.domElement, r = src.getBoundingClientRect(), fz = document.createElement('canvas');
   fz.width = src.width; fz.height = src.height;
-  try { renderScene(); fz.getContext('2d').drawImage(src, 0, 0); } catch (e) { /* 拍不到就只有球和旗帶 */ }
-  const el = document.createElement('div'); el.className = 'hl-wipe'; el.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
-  const line = document.createElement('div'); line.className = 'hl-line'; line.style.height = `${r.height * 1.3}px`;
-  const NS = 'http://www.w3.org/2000/svg', rib = document.createElementNS(NS, 'svg'), uid = 'hlrib' + Date.now();
-  rib.setAttribute('class', 'hl-rib'); rib.setAttribute('width', HL_RIB.L); rib.setAttribute('height', HL_RIB.H); rib.setAttribute('viewBox', `0 0 ${HL_RIB.L} ${HL_RIB.H}`);
-  rib.innerHTML = `<path class="hl-rib-body" fill="#0c3324" stroke="#D9B76A" stroke-width="5" stroke-linejoin="round"/><path id="${uid}" fill="none"/><text font-family="'Arial Black','Segoe UI',sans-serif" font-style="italic" font-weight="900" font-size="44" letter-spacing="5" fill="#F1DDA4" dominant-baseline="central"><textPath href="#${uid}" startOffset="16%">PLAY ONE</textPath></text>`;
-  const ball = document.createElement('img'); ball.className = 'hl-ball'; ball.src = 'assets/img/brand/ball-512.webp'; ball.alt = '';
-  // 凍結的舊畫面：外框斜切（skew）＋平移、裡面的圖反向抵銷，只動 transform（交給顯示卡合成），不用每格重算 clip-path（整張大圖重畫會卡）
-  const fzw = document.createElement('div'); fzw.className = 'hl-fzw'; const M = 0.13 * r.height + 220; fzw.style.width = `${r.width + 2 * M}px`; fzw.style.height = `${r.height}px`;
-  fz.style.width = `${r.width}px`; fz.style.height = `${r.height}px`; fzw.append(fz);
-  // 旗帶的陰影：用一層不會動的模糊色塊代替 drop-shadow 濾鏡（濾鏡跟著每格變形的旗帶重算很吃效能）
-  el.append(fzw, line, rib, ball); document.body.appendChild(el);
-  HL.tr = { el, fz, fzw, M, line, rib, body: rib.querySelector('.hl-rib-body'), mid: rib.querySelector('#' + uid), ball, W: r.width, H: r.height, t0: 0 };
+  try { renderScene(); fz.getContext('2d').drawImage(src, 0, 0); } catch (e) { /* 拍不到就只有色帶 */ }
+  const W = r.width, H = r.height, k = 0.26 * H;   // k：色帶上緣比下緣往右偏多少（斜度）
+  const el = document.createElement('div'); el.className = 'hl-wipe'; el.style.cssText = `left:${r.left}px;top:${r.top}px;width:${W}px;height:${H}px`;
+  const fzw = document.createElement('div'); fzw.className = 'hl-fzw'; fzw.style.width = `${W + 2 * k + 60}px`; fzw.style.height = `${H}px`;
+  fz.style.width = `${W}px`; fz.style.height = `${H}px`; fzw.append(fz); el.append(fzw);
+  const big = W + k + 0.3 * W, bands = []; let off = 0;
+  for (const [col, f] of HL_BANDS) {
+    const w = col === 'big' ? big : f * W, d = document.createElement('div'); d.className = 'hl-band' + (col === 'big' ? ' big' : ''); d.style.cssText += `;width:${w + 2}px;height:${H}px` + (col === 'big' ? '' : `;background:${col}`);
+    if (col === 'big') { const t = document.createElement('div'); t.className = 'hl-word'; t.style.left = `${0.65 * W + k / 2}px`; t.style.fontSize = `${Math.round(Math.min(H * 0.22, W * 0.13))}px`; t.innerHTML = `<b>${word}</b><i>PLAY ONE</i>`; d.append(t); }
+    bands.push({ d, off, w }); off += w; el.append(d);
+  }
+  document.body.appendChild(el);
+  HL.tr = { el, fz, fzw, bands, tot: off, W, H, k, t0: 0 };
   try { swap(); } catch (e) { console.error(e); }
-  // 重播的人、球、光帶在 swap 裡建好；先把新材質編譯好、算一次畫面，動畫時間從這之後才開始算（不然前幾格卡住，球和旗帶會一下跳好遠）
+  // 重播的人、球、光帶在 swap 裡建好；先把新材質編譯好、算一次畫面，動畫時間從這之後才開始算（不然前幾格卡住，色帶會一下跳好遠）
   try { if (RP.on) { updateReplay(0); renderer.compile(scene, camera); } } catch (e) { /* 預先準備失敗就照常播 */ }
   hlWipeStep0(HL.tr, 0); requestAnimationFrame(() => { if (HL.tr) { HL.tr.t0 = performance.now(); hlWipeStep(); } });
 }
@@ -542,26 +545,13 @@ function hlWipeStep() {
   try { hlWipeStep0(T); } catch (e) { console.error('[得分精華] 轉場出錯', e); T.el.remove(); HL.tr = null; }
 }
 function hlWipeStep0(T, p0) {
-  // 三段速度：快速飛進來（前 25% 時間走到 42%）→ 中間放慢讓 PLAY ONE 看得清楚（到 75% 時間才走到 58%）→ 加速飛出左邊
+  // 三段：快速掃進來蓋滿（前 28%）→ 大色帶蓋滿時慢慢移、看得清楚大字（到 78%）→ 加速掃出右邊
   const now = performance.now(), p = p0 != null ? p0 : Math.min(1, (now - T.t0) / (HL_TR * 1000));
-  const e = p < 0.25 ? 0.42 * (1 - (1 - p / 0.25) ** 2) : p < 0.75 ? 0.42 + 0.16 * ((p - 0.25) / 0.5) : 0.58 + 0.42 * ((p - 0.75) / 0.25) ** 2;
-  const { W, H } = T, s = 0.13, lead = 150;   // s：分界線的斜度（往下每 1 px 往左 0.13 px）；lead：球在分界線前面多少
-  const c = W + 240 - e * (W + 640);   // 分界線在畫面中間高度的 x：從右邊外面掃到左邊外面（連旗帶尾巴都要掃出去）
-  const lineX = (y) => c + s * (H / 2 - y);
-  { const a = Math.atan(s), tx = c + s * H / 2 - (W + 2 * T.M);   // 外框右邊緣＝分界線：x = tx + 寬 − s·y
-    T.fzw.style.transform = `translateX(${tx}px) skewX(${-a}rad)`; T.fz.style.transform = `skewX(${a}rad) translateX(${-tx}px)`; }
-  T.line.style.transform = `translate(${c - 13}px, ${H / 2 - parseFloat(T.line.style.height) / 2}px) rotate(${Math.atan(s)}rad)`;
-  const by = H * (0.36 + 0.26 * e), bx = lineX(by) - lead;   // 球：從右邊偏上橫著飛到左邊偏下
-  T.ball.style.transform = `translate(${bx - 75}px, ${by - 75}px) rotate(${-e * 720}deg)`;
-  // 旗帶：頭接在球的右邊、往右上飄（-15°），上下兩邊跟中線一起波浪擺動，越往尾巴擺越大
-  const { L, H: RH } = HL_RIB, ph = (p * HL_TR) * 9, top = [], bot = [], mid = [];
-  for (let i = 0; i <= 25; i++) {
-    const x = (L * i) / 25, f = x / L, yc = RH / 2 + (6 + 16 * f) * Math.sin(x / 60 - ph), hh = 40 - 7 * f;
-    top.push(`${x.toFixed(1)},${(yc - hh).toFixed(1)}`); bot.unshift(`${x.toFixed(1)},${(yc + hh).toFixed(1)}`); mid.push(`${x.toFixed(1)},${yc.toFixed(1)}`);
-  }
-  T.body.setAttribute('d', `M${top.join(' L')} L${bot.join(' L')} Z`);
-  T.mid.setAttribute('d', `M${mid.join(' L')}`);
-  T.rib.style.transform = `translate(${bx + 45}px, ${by - RH / 2 - 6}px) rotate(-15deg)`;
+  const { W, H, k, tot } = T, a = Math.atan(k / H), g0 = -tot - k - 10, gIn = -k - 0.47 * W, gOut = -k - 0.19 * W, g1 = W + 10;
+  const G = p < 0.28 ? g0 + (gIn - g0) * (1 - (1 - p / 0.28) ** 3) : p < 0.78 ? gIn + (gOut - gIn) * ((p - 0.28) / 0.5) : gOut + (g1 - gOut) * ((p - 0.78) / 0.22) ** 3;   // G：最左邊色帶下緣的 x
+  for (const b of T.bands) b.d.style.transform = `translateX(${G + b.off - 1}px) skewX(${-a}rad)`;
+  const lb = G + tot;   // 最右邊色帶的右下角：凍結畫面從這條斜線往右
+  T.fzw.style.transform = `translateX(${lb}px) skewX(${-a}rad)`; T.fz.style.transform = `skewX(${a}rad) translateX(${-lb}px)`;
   if (p0 != null) return;
   if (p < 1) { requestAnimationFrame(hlWipeStep); return; }
   T.el.remove(); HL.tr = null;
@@ -640,7 +630,7 @@ function hlButton(show) {
   if (!HL.mine.length) return;
   if (!HL.btn) {
     HL.btn = document.createElement('div'); HL.btn.style.cssText = 'position:fixed;right:18px;bottom:96px;z-index:60;display:flex;gap:6px';
-    HL.btn.innerHTML = '<button type="button" data-hl="dl" style="padding:10px 16px;border-radius:10px;border:2px solid #D9B76A;background:#0c3324;color:#fff;font:600 16px sans-serif;cursor:pointer"></button><button type="button" data-hl="x" title="收起來" style="padding:10px 12px;border-radius:10px;border:0;background:rgba(0,0,0,.55);color:#fff;cursor:pointer">✕</button>';
+    HL.btn.innerHTML = '<button type="button" data-hl="dl" style="padding:10px 16px;border-radius:4px;border:2px solid #101723;background:#FFB81C;color:#101723;font:900 16px Noto Sans TC,sans-serif;box-shadow:0 0 0 2px #FFF4DF,4px 4px 0 2px rgba(16,23,35,.55);cursor:pointer"></button><button type="button" data-hl="x" title="收起來" style="padding:10px 12px;border-radius:4px;border:2px solid #101723;background:#0B1B3A;color:#FFF4DF;cursor:pointer">✕</button>';
     HL.btn.addEventListener('click', (e) => { const k = e.target.closest('[data-hl]')?.dataset.hl; if (k === 'x') hlButton(false); else if (k === 'dl') hlDownload(); });
     document.body.appendChild(HL.btn);
   }
@@ -659,7 +649,7 @@ function hlDownload(after) {
 function hlPanelBtn(box, panel) {
   if (!box || !panel || !HL.mine.length || box.querySelector('[data-hldl]')) return;
   const b = document.createElement('button'); b.type = 'button'; b.dataset.hldl = '1';
-  b.style.cssText = 'background:#0c3324;color:#fff;border:2px solid #D9B76A;font-weight:700;margin-right:auto';
+  b.style.cssText = 'background:#FFB81C;color:#101723;border:2px solid #101723;font-weight:900;margin-right:auto';
   b.textContent = `🎬 下載我的得分精華（${HL.mine.length} 球）`;
   b.addEventListener('click', () => { if (hlDownload(() => { panel.hidden = false; })) panel.hidden = true; });
   box.prepend(b);

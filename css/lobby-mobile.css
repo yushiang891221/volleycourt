@@ -42,16 +42,16 @@ html.m-touch footer nav { flex-wrap: wrap; justify-content: center; gap: 6px; }
 html.m-touch footer button { min-height: 40px; font-size: 13px; padding: 6px 10px; }
 
 /* 把手 */
-html.m-touch .m-handle { position: fixed; z-index: 46; min-height: 0; padding: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #FFE7A8; background: rgba(17,24,36,.94); border: 1px solid rgba(226,184,101,.55); touch-action: none; }
+html.m-touch .m-handle { position: fixed; z-index: 46; min-height: 0; padding: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #FFE7A8; background: rgba(17,24,36,.94); border: 1px solid rgba(255,184,28,.55); touch-action: none; }
 html.m-touch .m-pull { left: 50%; top: 0; transform: translateX(-50%); padding: 2px 18px 5px; border-top: 0; border-radius: 0 0 12px 12px; font-size: 12px; }
 html.m-touch .m-side { left: var(--m-pl, 8px); top: 50%; transform: translateY(-50%); margin-left: -8px; width: 26px; height: 92px; border-left: 0; border-radius: 0 12px 12px 0; writing-mode: vertical-rl; font-size: 12px; letter-spacing: .1em; }
 html.m-touch .m-right { right: var(--m-pr, 8px); margin-right: -8px; width: 30px; border-right: 0; border-radius: 12px 0 0 12px; writing-mode: vertical-rl; font-size: 12px; letter-spacing: .08em; padding: 8px 0; }
-html.m-touch .m-right.on { background: #E2B865; color: #1B2638; }
+html.m-touch .m-right.on { background: #FFB81C; color: #1B2638; }
 html.m-touch .m-right i { position: absolute; top: -3px; left: -3px; width: 9px; height: 9px; border-radius: 50%; background: #F2545B; box-shadow: 0 0 0 2px #111824; }
 html.m-touch .m-right i[hidden] { display: none; }
 html.m-touch .m-scrim { position: fixed; inset: 0; z-index: 43; background: rgba(0,0,0,.35); display: none; }
 html.m-touch body.m-show-menu .m-scrim, html.m-touch body.m-show-players .m-scrim, html.m-touch body.m-show-chat .m-scrim, html.m-touch body.m-show-side .m-scrim { display: block; }
 /* 2026-11-24 使用者：左邊選單裡的分頁（大廳、自訂房間、練習、球隊）擠成一排疊在一起 → 直的一排，每顆一整行 */
 html.m-touch header.top .lobby-tabs { position: static !important; transform: none !important; flex-direction: column; align-items: stretch; gap: 6px; }
-html.m-touch header.top .lobby-tabs button { min-width: 0 !important; width: 100%; min-height: 42px; padding: 8px 12px !important; font-size: 15px; border: 1px solid #e5b86930 !important; border-radius: 8px !important; text-align: center; white-space: nowrap; }
+html.m-touch header.top .lobby-tabs button { min-width: 0 !important; width: 100%; min-height: 42px; padding: 8px 12px !important; font-size: 15px; border: 1px solid #FFB81C30 !important; border-radius: 8px !important; text-align: center; white-space: nowrap; }
 html.m-touch header.top .lobby-tabs button[aria-current="page"]::after { left: 10px; right: 10px; }

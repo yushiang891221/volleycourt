@@ -21,7 +21,7 @@
 <title>Play One｜球館</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/brand/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/img/brand/favicon-64.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
 <link rel="apple-touch-icon" href="assets/img/brand/apple-touch-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
@@ -750,49 +750,62 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .two-wheel .sw-opt{width:120px;max-width:32%}
 .two-wheel .sw-center{width:38%;height:38%;font-size:18px}
 
-/* ===== Play One 介面風格（職業聯賽轉播風，照 volleygame/play_one.html）：只改比賽資訊、輪轉表、按鍵面板、面板顏色「看起來的樣子」；位置和遊戲本身不動 ===== */
-:root { --pl-deep: #06211A; --pl-main: #0B362B; --pl-row: #07261E; --pl-well: #061D17; --pl-gold: #E5B869; --pl-gold-l: #F5D596; --pl-gold-d: #D49B42; --pl-blue: #0284C7; --pl-cyan: #38BDF8;
-  --pl-text: #F8FAFC; --pl-text-2: #CBD5E1; --pl-mute: #94A3B8; --pl-line: rgba(229,184,105,.22); --pl-line-2: rgba(255,255,255,.1); --pl-panel: rgba(10,38,31,.86); --pl-sport: 'Oswald', 'Noto Sans TC', sans-serif; }
-/* 計分板：深綠毛玻璃＋細金框；比分兩塊（我方香檳金、對方電光藍），中間深綠底局數 */
-.vm-sb { background: var(--pl-panel); color: var(--pl-text); border: 1px solid var(--pl-line); border-radius: 14px; box-shadow: 0 12px 32px -6px rgba(0,0,0,.55); backdrop-filter: blur(12px); padding: 5px 6px 5px 12px; gap: 10px; }
-.vm-sb #vm-title { color: var(--pl-gold); font-weight: 900; }
-.vm-sb span { font-weight: 900; font-size: 14px; color: #fff; }
+/* ===== Play One 介面風格（宣傳片海報風，2026-12-02）：只改比賽資訊、輪轉表、按鍵面板、面板顏色「看起來的樣子」；位置和遊戲本身不動
+   配色跟宣傳片一樣：接＝橘紅、舉＝青綠、扣＝球黃、攔＝寶藍；深藍網點面板＋墨黑框＋錯位陰影；數字用 Anton ===== */
+:root { --po-clay: #D8583A; --po-clay-d: #B9432A; --po-teal: #1E9489; --po-teal-d: #14736B; --po-sun: #FFB81C; --po-sun-d: #F29A00; --po-navy: #0B1B3A; --po-blue: #1D3FB0; --po-cream: #FFF4DF; --po-ink: #101723;
+  --po-dots: radial-gradient(rgba(255,244,223,.09) 1.3px, transparent 1.7px) 0 0 / 11px 11px;
+  --pl-deep: #0B1B3A; --pl-main: #12264D; --pl-row: #0E2147; --pl-well: #0A1733; --pl-gold: #FFB81C; --pl-gold-l: #FFD36B; --pl-gold-d: #F29A00; --pl-blue: #1E9489; --pl-cyan: #5FD3C5;
+  --pl-text: #FFF4DF; --pl-text-2: #EADFC8; --pl-mute: #A9B6D1; --pl-line: rgba(255,244,223,.18); --pl-line-2: rgba(255,244,223,.12); --pl-panel: rgba(11,27,58,.9); --pl-sport: 'Anton', 'Noto Sans TC', sans-serif; }
+/* 計分板：深藍網點＋墨黑框；比分兩塊（我方橘紅、對方青綠，跟影片「2 對 2」一樣），中間墨黑底球黃局數 */
+.vm-sb { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); padding: 5px 6px 5px 12px; gap: 10px; }
+.vm-sb #vm-title { color: var(--po-sun); font-weight: 900; }
+.vm-sb span { font-weight: 900; font-size: 14px; color: var(--po-cream); }
 .vm-sb span.srv::after { content: ' 🏐'; color: inherit; }
-.vm-sb em#vm-sc { display: inline-flex; align-items: stretch; gap: 0; min-width: 0; border-radius: 8px; overflow: hidden; font: inherit; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
-.vm-sb em#vm-sc i { font-family: var(--pl-sport); font-style: normal; font-weight: 700; font-size: 30px; line-height: 1; padding: 5px 12px; min-width: 54px; text-align: center; }
-.vm-sb em#vm-sc i.sa { background: linear-gradient(180deg, var(--pl-gold-l), var(--pl-gold)); color: #051A14; } .vm-sb em#vm-sc i.sb { background: linear-gradient(180deg, #0EA5E9, var(--pl-blue)); color: #fff; }
-.vm-sb em#vm-sc b { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--pl-deep); color: var(--pl-gold); font-family: var(--pl-sport); font-size: 20px; padding: 0 9px; line-height: 1; }
-.vm-sb em#vm-sc b small { font-family: 'Noto Sans TC', sans-serif; font-size: 10px; color: var(--pl-text-2); opacity: 1; }
-.vm-sb small#vm-tc { opacity: 1; background: rgba(2,132,199,.25); color: #E0F2FE; border: 1px solid rgba(56,189,248,.35); border-radius: 6px; font-weight: 700; padding: 2px 8px; font-size: 12px; }
-.vm-sb button { background: var(--pl-well); color: var(--pl-text-2); border: 1px solid var(--pl-line-2); border-radius: 8px; font-weight: 700; }
-.vm-sb button:hover { background: #0E3A2F; border-color: rgba(229,184,105,.45); }
-/* 輪轉表 */
-.vm-rot { background: var(--pl-panel); color: var(--pl-text); border: 1px solid var(--pl-line); border-radius: 14px; box-shadow: 0 12px 32px -6px rgba(0,0,0,.55); backdrop-filter: blur(12px); }
-.vm-rot .rt b { color: var(--pl-gold); font-weight: 900; opacity: 1; }
-.vm-rot .rt .net { background: linear-gradient(90deg, transparent, var(--pl-gold), transparent); height: 2px; }
-.vm-rot .rt i { background: var(--pl-row); border: 1px solid var(--pl-line-2); border-radius: 8px; color: var(--pl-text); }
-.vm-rot .rt i.fr { background: rgba(2,132,199,.28); border-color: rgba(56,189,248,.35); }
-.vm-rot .rt i.me { outline: 2px solid var(--pl-gold); outline-offset: -2px; background: rgba(229,184,105,.22); }
-.vm-rot .rt i em { font-family: var(--pl-sport); font-weight: 700; font-size: 12px; }
-.vm-rot .rt i u { opacity: .75; }
-/* 練習房按鍵面板 */
-.wk-keys { background: var(--pl-panel); color: var(--pl-text); border: 1px solid var(--pl-line); border-radius: 14px; box-shadow: 0 12px 32px -6px rgba(0,0,0,.55); backdrop-filter: blur(12px); }
-.wk-keys span { background: var(--pl-well); border: 1px solid var(--pl-line-2); border-bottom: 2px solid rgba(229,184,105,.35); border-radius: 8px; }
-.wk-keys kbd { color: var(--pl-gold-l); font-family: var(--pl-sport); font-weight: 600; }
+.vm-sb em#vm-sc { display: inline-flex; align-items: stretch; gap: 0; min-width: 0; border-radius: 0; overflow: hidden; font: inherit; border: 2px solid var(--po-ink); box-shadow: 3px 3px 0 var(--po-ink); }
+.vm-sb em#vm-sc i { font-family: var(--pl-sport); font-style: normal; font-weight: 400; font-size: 30px; line-height: 1; padding: 5px 12px; min-width: 54px; text-align: center; color: var(--po-cream); text-shadow: 2px 2px 0 rgba(16,23,35,.55); }
+.vm-sb em#vm-sc i.sa { background: var(--po-dots), var(--po-clay); } .vm-sb em#vm-sc i.sb { background: var(--po-dots), var(--po-teal); }
+.vm-sb em#vm-sc b { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--po-ink); color: var(--po-sun); font-family: var(--pl-sport); font-weight: 400; font-size: 20px; padding: 0 9px; line-height: 1; }
+.vm-sb em#vm-sc b small { font-family: 'Noto Sans TC', sans-serif; font-size: 10px; font-weight: 900; color: var(--pl-text-2); opacity: 1; }
+.vm-sb small#vm-tc { opacity: 1; background: var(--po-ink); color: var(--po-cream); border: 0; border-radius: 0; font-weight: 900; padding: 2px 10px; font-size: 12px; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+.vm-sb button { background: var(--pl-well); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 4px; font-weight: 900; }
+.vm-sb button:hover { background: #172E5C; border-color: var(--po-sun); }
+/* 輪轉表：前排青綠、自己球黃 */
+.vm-rot { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); }
+.vm-rot .rt b { color: var(--po-cream); font-weight: 900; opacity: 1; text-shadow: 2px 2px 0 var(--po-clay); }
+.vm-rot .rt .net { background: var(--po-cream); height: 3px; }
+.vm-rot .rt i { background: var(--pl-row); border: 1.5px solid var(--po-ink); border-radius: 4px; color: var(--pl-text); }
+.vm-rot .rt i.fr { background: var(--po-teal); border-color: var(--po-ink); }
+.vm-rot .rt i.me { outline: 0; background: var(--po-sun); color: var(--po-ink); border-color: var(--po-ink); box-shadow: 0 0 0 2px var(--po-cream); }
+.vm-rot .rt i em { font-family: var(--pl-sport); font-weight: 400; font-size: 13px; }
+.vm-rot .rt i u { opacity: .8; }
+/* 練習房按鍵面板：按鍵米白小方塊；接（V）橘紅、舉（Q／E）青綠、攔（B）寶藍，跟手機按鈕同色 */
+.wk-keys { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); }
+.wk-keys span { background: var(--pl-well); border: 1.5px solid var(--po-ink); border-bottom: 3px solid var(--po-ink); border-radius: 4px; }
+.wk-keys kbd { color: var(--po-cream); font-family: var(--pl-sport); font-weight: 400; letter-spacing: .03em; }
 .wk-keys small, .wk-keys p { color: var(--pl-text-2); }
-.wk-keys span.pressed { background: var(--pl-gold); border-color: var(--pl-gold); box-shadow: 0 0 12px rgba(229,184,105,.5); }
-.wk-keys span.pressed kbd, .wk-keys span.pressed small { color: #051A14; }
-/* 遊戲介面（.walk-ui 裡的面板、按鈕、選單）：顏色變數換成深綠＋香檳金；3D 場景不在這裡面，不受影響 */
-.walk-ui { --paper: #0B362B; --paper-2: #07261E; --paper-3: #0E4235; --sheet: rgba(10,38,31,.9); --ink: #F8FAFC; --ink-2: #CBD5E1; --soft: #94A3B8; --faint: #64748B;
-  --rule: rgba(255,255,255,.1); --hl: rgba(229,184,105,.45); --accent: #E5B869; --accent-ink: #051A14; --chip: #07261E; --line: rgba(255,255,255,.1); --muted: #94A3B8; color-scheme: dark; }
-.walk-ui button { border-radius: 10px; font-weight: 700; }
-.walk-ui button:hover { background: #0E3A2F; border-color: rgba(229,184,105,.45); }
-.walk-ui button.primary { background: linear-gradient(90deg, var(--pl-gold), var(--pl-gold-d)); color: #051A14; border: 0; }
-.walk-top button { background: var(--pl-panel); border: 1px solid var(--pl-line); backdrop-filter: blur(12px); box-shadow: 0 8px 20px rgba(0,0,0,.4); color: var(--pl-text); }
-/* 體力條：深綠底、香檳金→橘的體力 */
-.sta { background: rgba(3,16,12,.85); border: 1px solid var(--pl-line); border-radius: 999px; box-shadow: 0 6px 16px rgba(0,0,0,.45); padding: 2px; }
-.sta i { background: linear-gradient(90deg, var(--pl-gold), #FBBF24, #F97316); border-radius: 999px; }
-.sta b { color: var(--pl-gold-l); background: transparent; border: 0; padding: 0; text-shadow: 0 1px 4px rgba(0,0,0,.8); font-family: var(--pl-sport); }
+.wk-keys p kbd { color: var(--po-sun); }
+.wk-keys span:has(kbd[data-key="v"]) { background: var(--po-clay); }
+.wk-keys span:has(kbd[data-key="sf"]), .wk-keys span:has(kbd[data-key="oh"]) { background: var(--po-teal); }
+.wk-keys span:has(kbd[data-key="b"]) { background: var(--po-blue); }
+.wk-keys span:has(kbd[data-key="v"]) small, .wk-keys span:has(kbd[data-key="sf"]) small, .wk-keys span:has(kbd[data-key="oh"]) small, .wk-keys span:has(kbd[data-key="b"]) small { color: var(--po-cream); }
+.wk-keys span.pressed { background: var(--po-sun); border-color: var(--po-ink); box-shadow: 0 0 0 2px var(--po-cream); }
+.wk-keys span.pressed kbd, .wk-keys span.pressed small { color: var(--po-ink); }
+/* 遊戲介面（.walk-ui 裡的面板、按鈕、選單）：顏色變數換成深藍＋米白＋球黃；3D 場景不在這裡面，不受影響 */
+.walk-ui { --paper: #12264D; --paper-2: #0E2147; --paper-3: #172E5C; --sheet: rgba(11,27,58,.92); --ink: #FFF4DF; --ink-2: #EADFC8; --soft: #A9B6D1; --faint: #6F7DA0;
+  --rule: rgba(255,244,223,.12); --hl: rgba(255,184,28,.5); --accent: #FFB81C; --accent-ink: #101723; --chip: #0E2147; --line: rgba(255,244,223,.12); --muted: #A9B6D1; color-scheme: dark; }
+.walk-ui button { border-radius: 5px; font-weight: 900; }
+.walk-ui button:hover { background: #172E5C; border-color: var(--po-sun); }
+.walk-ui button.primary { background: var(--po-sun); color: var(--po-ink); border: 2px solid var(--po-ink); }
+.walk-top button { background: var(--po-dots), var(--pl-panel); border: 2px solid var(--po-ink); backdrop-filter: blur(10px); box-shadow: 3px 3px 0 rgba(16,23,35,.55); color: var(--pl-text); }
+/* 體力條：墨黑底、球黃→橘紅 */
+.sta { background: var(--po-ink); border: 2px solid var(--po-ink); border-radius: 0; box-shadow: 0 0 0 2px rgba(255,244,223,.75), 4px 4px 0 2px rgba(16,23,35,.45); padding: 0; }
+.sta i { background: linear-gradient(90deg, var(--po-sun), var(--po-clay)); border-radius: 0; }
+.sta b { color: var(--po-cream); background: transparent; border: 0; padding: 0; text-shadow: 2px 2px 0 var(--po-ink); font-family: var(--pl-sport); font-weight: 400; letter-spacing: .04em; }
+/* 手機按鈕：接橘紅、舉青綠、扣球黃、攔寶藍、跳米白、傳深藍（墨黑框） */
+.vpad button.tb { border: 2.5px solid var(--po-ink); color: var(--po-cream); font-weight: 900; text-shadow: 1px 1px 0 rgba(16,23,35,.6); box-shadow: 0 0 0 2px rgba(255,244,223,.8); }
+.vpad button.tb-bump { background: var(--po-clay); } .vpad button.tb-set { background: var(--po-teal); } .vpad button.tb-block { background: var(--po-blue); }
+.vpad button.tb-spike { background: var(--po-sun) !important; color: var(--po-ink) !important; text-shadow: none; }
+.vpad button.tb-jump { background: var(--po-cream); color: var(--po-ink); text-shadow: none; } .vpad button.tb-pass { background: var(--po-navy); }
 
 /* ---- WEB-026 手機操作：五顆鈕（扣在右下最大，其他圍一圈）、☰ 選單、橫放提示；只有 body.touch-ui（觸控裝置）才有作用 */
 .vpad button.tb { --s: 64px; font-size: 22px; opacity: .72; }
@@ -9772,8 +9785,8 @@ function updateReplay(dt) {
   // 角落資訊
   if (RP.hud && RP.hl && performance.now() - RP.hudT > 100) {   // 得分精華（下載的影片）：Play One 配色的簡單標籤
     RP.hudT = performance.now();
-    const c = RP.hudCv.getContext('2d'); c.clearRect(0, 0, 512, 120); c.fillStyle = 'rgba(12,51,36,.9)'; c.fillRect(0, 0, 512, 120); c.fillStyle = '#D9B76A'; c.fillRect(0, 0, 8, 120);
-    c.font = 'italic 900 24px sans-serif'; c.fillText('REPLAY', 26, 44); c.fillStyle = '#fff'; c.font = 'bold 32px sans-serif'; c.fillText(hlSeg()?.title || '', 26, 92);
+    const c = RP.hudCv.getContext('2d'); c.clearRect(0, 0, 512, 120); c.fillStyle = '#0B1B3A'; c.fillRect(0, 0, 512, 120); c.fillStyle = '#D8583A'; c.beginPath(); c.moveTo(14, 16); c.lineTo(156, 16); c.lineTo(146, 56); c.lineTo(4, 56); c.fill(); c.fillStyle = '#FFB81C'; c.fillRect(0, 112, 512, 8);
+    c.fillStyle = '#FFF4DF'; c.font = "26px Anton, 'Arial Black', sans-serif"; c.fillText('REPLAY', 30, 46); c.font = "900 32px 'Noto Sans TC', sans-serif"; c.fillText(hlSeg()?.title || '', 18, 96);
     RP.hud.material.map.needsUpdate = true;
   } else if (RP.hud && performance.now() - RP.hudT > 100) {
     RP.hudT = performance.now();
@@ -9950,7 +9963,7 @@ function hlPace() {
   if (s && H.seg !== s) { H.seg = s; RP.hudT = 0; RP.followJump = true; RP.hlPh = ''; hlTagShow(); }
 }
 // 結束重播：做影片時直接收；平常用轉場換回現場
-function hlLeave() { if (!RP.hl || HL.tr) return; if (RP.hl.rec) hlEnd(); else hlWipe(hlEnd); }
+function hlLeave() { if (!RP.hl || HL.tr) return; if (RP.hl.rec) hlEnd(); else hlWipe(hlEnd, 'LIVE'); }
 function hlEnd() {
   if (!RP.hl) return;
   const H = RP.hl;
@@ -9965,40 +9978,43 @@ const HL_HOLD = 9.6;
 function hlHold() { if (VM.on && VM.host && VM.next) { HL.pt = VM.t; VM.next.at = Math.max(VM.next.at, VM.t + HL_HOLD); } }
 function hlFree(wait = 0) { if (VM.on && VM.host && VM.next && HL.pt != null && VM.phase !== 'serve') VM.next.at = Math.min(VM.next.at, Math.max(VM.t + wait, HL.pt + 3.2)); HL.pt = null; }
 function hlSkip(cancelRec) { if (!RP.hl) return false; if (RP.hl.rec) { if (cancelRec) { RP.hl.cancel = true; hlEnd(); } return true; } if (performance.now() - RP.hl.at < 300) return true; hlLeave(); return true; }
-// ---- 轉場（使用者畫的樣子）：一條接近垂直、上端偏右的粗分界線從右往左掃，分界線左邊是原本的畫面（先凍結成一張圖）、右邊是新的畫面；
-//      Play One 球在分界線前面一點、從右往左下橫著飛，後面拖著一條飄動的 PLAY ONE 旗帶（往右上飄、會跨過分界線）
+// ---- 轉場（照宣傳片的彩帶轉場，2026-12-02 使用者要求）：四條斜色帶（球黃、橘紅、深藍大色帶、青綠）從左往右掃過去，
+//      色帶右邊是原本的畫面（先凍結成一張圖）、左邊是新的畫面；深藍大色帶蓋滿整個畫面時放慢，中間是 REPLAY（回到現場時是 LIVE）大字。
+//      只動 transform（交給顯示卡合成），不用每格重算 clip-path。總長 HL_TR（1.2 秒），伺服器的等待時間不用改。
 function hlCss() {
   if (HL.css) return; HL.css = true;
   const st = document.createElement('style');
-  st.textContent = `.hl-wipe{position:fixed;z-index:70;pointer-events:none;overflow:hidden}.hl-fzw{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0;will-change:transform}.hl-fzw canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
-.hl-line{position:absolute;left:0;top:0;width:26px;transform-origin:50% 50%;will-change:transform;background:linear-gradient(90deg,#0c3324 0 4px,#D9B76A 4px calc(100% - 4px),#0c3324 calc(100% - 4px));box-shadow:0 0 22px rgba(0,0,0,.5)}
-.hl-rib{position:absolute;left:0;top:0;overflow:visible;transform-origin:0 50%;will-change:transform}
-.hl-ball{position:absolute;left:0;top:0;width:150px;height:150px;will-change:transform;filter:drop-shadow(0 8px 16px rgba(0,0,0,.55))}
-.hl-tag{position:fixed;left:50%;bottom:128px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:8px 18px 8px 8px;border-radius:10px;background:rgba(12,51,36,.9);border:1px solid #D9B76A;color:#fff;font:600 19px/1.3 'Segoe UI',sans-serif;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.35)}
-.hl-tag b{background:#D9B76A;color:#0c3324;font:italic 900 15px/1 'Arial Black',sans-serif;letter-spacing:.12em;padding:6px 10px;border-radius:6px}
-.hl-tag small{font-weight:400;font-size:13px;opacity:.7;margin-left:6px}`;
+  st.textContent = `.hl-wipe{position:fixed;z-index:70;pointer-events:none;overflow:hidden}.hl-fzw{position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 100%;will-change:transform}.hl-fzw canvas{position:absolute;left:0;top:0;transform-origin:0 100%;will-change:transform}
+.hl-band{position:absolute;left:0;top:0;transform-origin:0 100%;will-change:transform}
+.hl-band.big{background:radial-gradient(rgba(255,244,223,.1) 1.6px,transparent 2.1px) 0 0/14px 14px,#0B1B3A}
+.hl-word{position:absolute;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.12em;white-space:nowrap}
+.hl-word b{font:400 1em/1 Anton,'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#FFF4DF;text-shadow:.05em .05em 0 #D8583A,.085em .085em 0 #101723}
+.hl-word i{font:400 .2em/1 Anton,'Noto Sans TC',sans-serif;font-style:normal;letter-spacing:.2em;color:#101723;background:#FFB81C;padding:.3em 1.1em;clip-path:polygon(.5em 0,100% 0,calc(100% - .5em) 100%,0 100%)}
+.hl-tag{position:fixed;left:50%;bottom:128px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:8px 18px 8px 8px;border-radius:6px;background:radial-gradient(rgba(255,244,223,.09) 1.3px,transparent 1.7px) 0 0/11px 11px,rgba(11,27,58,.92);border:2px solid #101723;color:#FFF4DF;font:900 19px/1.3 'Noto Sans TC','Segoe UI',sans-serif;pointer-events:none;box-shadow:0 0 0 2px rgba(255,244,223,.8),5px 5px 0 2px rgba(16,23,35,.55)}
+.hl-tag b{background:#D8583A;color:#FFF4DF;font:400 17px/1 Anton,'Arial Black',sans-serif;letter-spacing:.12em;padding:7px 14px;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.hl-tag small{font-weight:500;font-size:13px;opacity:.7;margin-left:6px}`;
   document.head.appendChild(st);
 }
-const HL_RIB = { L: 500, H: 160 };   // 旗帶的畫布大小（px）
-function hlWipe(swap) {
+const HL_BANDS = [['#FFB81C', 0.09], ['#D8583A', 0.09], ['big', 0], ['#1E9489', 0.09]];   // 左到右（最右邊那條先進畫面）；0＝大色帶，寬度另外算
+function hlWipe(swap, word = 'REPLAY') {
   hlCss();
   const src = renderer.domElement, r = src.getBoundingClientRect(), fz = document.createElement('canvas');
   fz.width = src.width; fz.height = src.height;
-  try { renderScene(); fz.getContext('2d').drawImage(src, 0, 0); } catch (e) { /* 拍不到就只有球和旗帶 */ }
-  const el = document.createElement('div'); el.className = 'hl-wipe'; el.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
-  const line = document.createElement('div'); line.className = 'hl-line'; line.style.height = `${r.height * 1.3}px`;
-  const NS = 'http://www.w3.org/2000/svg', rib = document.createElementNS(NS, 'svg'), uid = 'hlrib' + Date.now();
-  rib.setAttribute('class', 'hl-rib'); rib.setAttribute('width', HL_RIB.L); rib.setAttribute('height', HL_RIB.H); rib.setAttribute('viewBox', `0 0 ${HL_RIB.L} ${HL_RIB.H}`);
-  rib.innerHTML = `<path class="hl-rib-body" fill="#0c3324" stroke="#D9B76A" stroke-width="5" stroke-linejoin="round"/><path id="${uid}" fill="none"/><text font-family="'Arial Black','Segoe UI',sans-serif" font-style="italic" font-weight="900" font-size="44" letter-spacing="5" fill="#F1DDA4" dominant-baseline="central"><textPath href="#${uid}" startOffset="16%">PLAY ONE</textPath></text>`;
-  const ball = document.createElement('img'); ball.className = 'hl-ball'; ball.src = 'assets/img/brand/ball-512.webp'; ball.alt = '';
-  // 凍結的舊畫面：外框斜切（skew）＋平移、裡面的圖反向抵銷，只動 transform（交給顯示卡合成），不用每格重算 clip-path（整張大圖重畫會卡）
-  const fzw = document.createElement('div'); fzw.className = 'hl-fzw'; const M = 0.13 * r.height + 220; fzw.style.width = `${r.width + 2 * M}px`; fzw.style.height = `${r.height}px`;
-  fz.style.width = `${r.width}px`; fz.style.height = `${r.height}px`; fzw.append(fz);
-  // 旗帶的陰影：用一層不會動的模糊色塊代替 drop-shadow 濾鏡（濾鏡跟著每格變形的旗帶重算很吃效能）
-  el.append(fzw, line, rib, ball); document.body.appendChild(el);
-  HL.tr = { el, fz, fzw, M, line, rib, body: rib.querySelector('.hl-rib-body'), mid: rib.querySelector('#' + uid), ball, W: r.width, H: r.height, t0: 0 };
+  try { renderScene(); fz.getContext('2d').drawImage(src, 0, 0); } catch (e) { /* 拍不到就只有色帶 */ }
+  const W = r.width, H = r.height, k = 0.26 * H;   // k：色帶上緣比下緣往右偏多少（斜度）
+  const el = document.createElement('div'); el.className = 'hl-wipe'; el.style.cssText = `left:${r.left}px;top:${r.top}px;width:${W}px;height:${H}px`;
+  const fzw = document.createElement('div'); fzw.className = 'hl-fzw'; fzw.style.width = `${W + 2 * k + 60}px`; fzw.style.height = `${H}px`;
+  fz.style.width = `${W}px`; fz.style.height = `${H}px`; fzw.append(fz); el.append(fzw);
+  const big = W + k + 0.3 * W, bands = []; let off = 0;
+  for (const [col, f] of HL_BANDS) {
+    const w = col === 'big' ? big : f * W, d = document.createElement('div'); d.className = 'hl-band' + (col === 'big' ? ' big' : ''); d.style.cssText += `;width:${w + 2}px;height:${H}px` + (col === 'big' ? '' : `;background:${col}`);
+    if (col === 'big') { const t = document.createElement('div'); t.className = 'hl-word'; t.style.left = `${0.65 * W + k / 2}px`; t.style.fontSize = `${Math.round(Math.min(H * 0.22, W * 0.13))}px`; t.innerHTML = `<b>${word}</b><i>PLAY ONE</i>`; d.append(t); }
+    bands.push({ d, off, w }); off += w; el.append(d);
+  }
+  document.body.appendChild(el);
+  HL.tr = { el, fz, fzw, bands, tot: off, W, H, k, t0: 0 };
   try { swap(); } catch (e) { console.error(e); }
-  // 重播的人、球、光帶在 swap 裡建好；先把新材質編譯好、算一次畫面，動畫時間從這之後才開始算（不然前幾格卡住，球和旗帶會一下跳好遠）
+  // 重播的人、球、光帶在 swap 裡建好；先把新材質編譯好、算一次畫面，動畫時間從這之後才開始算（不然前幾格卡住，色帶會一下跳好遠）
   try { if (RP.on) { updateReplay(0); renderer.compile(scene, camera); } } catch (e) { /* 預先準備失敗就照常播 */ }
   hlWipeStep0(HL.tr, 0); requestAnimationFrame(() => { if (HL.tr) { HL.tr.t0 = performance.now(); hlWipeStep(); } });
 }
@@ -10007,26 +10023,13 @@ function hlWipeStep() {
   try { hlWipeStep0(T); } catch (e) { console.error('[得分精華] 轉場出錯', e); T.el.remove(); HL.tr = null; }
 }
 function hlWipeStep0(T, p0) {
-  // 三段速度：快速飛進來（前 25% 時間走到 42%）→ 中間放慢讓 PLAY ONE 看得清楚（到 75% 時間才走到 58%）→ 加速飛出左邊
+  // 三段：快速掃進來蓋滿（前 28%）→ 大色帶蓋滿時慢慢移、看得清楚大字（到 78%）→ 加速掃出右邊
   const now = performance.now(), p = p0 != null ? p0 : Math.min(1, (now - T.t0) / (HL_TR * 1000));
-  const e = p < 0.25 ? 0.42 * (1 - (1 - p / 0.25) ** 2) : p < 0.75 ? 0.42 + 0.16 * ((p - 0.25) / 0.5) : 0.58 + 0.42 * ((p - 0.75) / 0.25) ** 2;
-  const { W, H } = T, s = 0.13, lead = 150;   // s：分界線的斜度（往下每 1 px 往左 0.13 px）；lead：球在分界線前面多少
-  const c = W + 240 - e * (W + 640);   // 分界線在畫面中間高度的 x：從右邊外面掃到左邊外面（連旗帶尾巴都要掃出去）
-  const lineX = (y) => c + s * (H / 2 - y);
-  { const a = Math.atan(s), tx = c + s * H / 2 - (W + 2 * T.M);   // 外框右邊緣＝分界線：x = tx + 寬 − s·y
-    T.fzw.style.transform = `translateX(${tx}px) skewX(${-a}rad)`; T.fz.style.transform = `skewX(${a}rad) translateX(${-tx}px)`; }
-  T.line.style.transform = `translate(${c - 13}px, ${H / 2 - parseFloat(T.line.style.height) / 2}px) rotate(${Math.atan(s)}rad)`;
-  const by = H * (0.36 + 0.26 * e), bx = lineX(by) - lead;   // 球：從右邊偏上橫著飛到左邊偏下
-  T.ball.style.transform = `translate(${bx - 75}px, ${by - 75}px) rotate(${-e * 720}deg)`;
-  // 旗帶：頭接在球的右邊、往右上飄（-15°），上下兩邊跟中線一起波浪擺動，越往尾巴擺越大
-  const { L, H: RH } = HL_RIB, ph = (p * HL_TR) * 9, top = [], bot = [], mid = [];
-  for (let i = 0; i <= 25; i++) {
-    const x = (L * i) / 25, f = x / L, yc = RH / 2 + (6 + 16 * f) * Math.sin(x / 60 - ph), hh = 40 - 7 * f;
-    top.push(`${x.toFixed(1)},${(yc - hh).toFixed(1)}`); bot.unshift(`${x.toFixed(1)},${(yc + hh).toFixed(1)}`); mid.push(`${x.toFixed(1)},${yc.toFixed(1)}`);
-  }
-  T.body.setAttribute('d', `M${top.join(' L')} L${bot.join(' L')} Z`);
-  T.mid.setAttribute('d', `M${mid.join(' L')}`);
-  T.rib.style.transform = `translate(${bx + 45}px, ${by - RH / 2 - 6}px) rotate(-15deg)`;
+  const { W, H, k, tot } = T, a = Math.atan(k / H), g0 = -tot - k - 10, gIn = -k - 0.47 * W, gOut = -k - 0.19 * W, g1 = W + 10;
+  const G = p < 0.28 ? g0 + (gIn - g0) * (1 - (1 - p / 0.28) ** 3) : p < 0.78 ? gIn + (gOut - gIn) * ((p - 0.28) / 0.5) : gOut + (g1 - gOut) * ((p - 0.78) / 0.22) ** 3;   // G：最左邊色帶下緣的 x
+  for (const b of T.bands) b.d.style.transform = `translateX(${G + b.off - 1}px) skewX(${-a}rad)`;
+  const lb = G + tot;   // 最右邊色帶的右下角：凍結畫面從這條斜線往右
+  T.fzw.style.transform = `translateX(${lb}px) skewX(${-a}rad)`; T.fz.style.transform = `skewX(${a}rad) translateX(${-lb}px)`;
   if (p0 != null) return;
   if (p < 1) { requestAnimationFrame(hlWipeStep); return; }
   T.el.remove(); HL.tr = null;
@@ -10105,7 +10108,7 @@ function hlButton(show) {
   if (!HL.mine.length) return;
   if (!HL.btn) {
     HL.btn = document.createElement('div'); HL.btn.style.cssText = 'position:fixed;right:18px;bottom:96px;z-index:60;display:flex;gap:6px';
-    HL.btn.innerHTML = '<button type="button" data-hl="dl" style="padding:10px 16px;border-radius:10px;border:2px solid #D9B76A;background:#0c3324;color:#fff;font:600 16px sans-serif;cursor:pointer"></button><button type="button" data-hl="x" title="收起來" style="padding:10px 12px;border-radius:10px;border:0;background:rgba(0,0,0,.55);color:#fff;cursor:pointer">✕</button>';
+    HL.btn.innerHTML = '<button type="button" data-hl="dl" style="padding:10px 16px;border-radius:4px;border:2px solid #101723;background:#FFB81C;color:#101723;font:900 16px Noto Sans TC,sans-serif;box-shadow:0 0 0 2px #FFF4DF,4px 4px 0 2px rgba(16,23,35,.55);cursor:pointer"></button><button type="button" data-hl="x" title="收起來" style="padding:10px 12px;border-radius:4px;border:2px solid #101723;background:#0B1B3A;color:#FFF4DF;cursor:pointer">✕</button>';
     HL.btn.addEventListener('click', (e) => { const k = e.target.closest('[data-hl]')?.dataset.hl; if (k === 'x') hlButton(false); else if (k === 'dl') hlDownload(); });
     document.body.appendChild(HL.btn);
   }
@@ -10124,7 +10127,7 @@ function hlDownload(after) {
 function hlPanelBtn(box, panel) {
   if (!box || !panel || !HL.mine.length || box.querySelector('[data-hldl]')) return;
   const b = document.createElement('button'); b.type = 'button'; b.dataset.hldl = '1';
-  b.style.cssText = 'background:#0c3324;color:#fff;border:2px solid #D9B76A;font-weight:700;margin-right:auto';
+  b.style.cssText = 'background:#FFB81C;color:#101723;border:2px solid #101723;font-weight:900;margin-right:auto';
   b.textContent = `🎬 下載我的得分精華（${HL.mine.length} 球）`;
   b.addEventListener('click', () => { if (hlDownload(() => { panel.hidden = false; })) panel.hidden = true; });
   box.prepend(b);

@@ -1,176 +1,206 @@
-/* Play One 介面風格：職業聯賽轉播風（2026-11-16，照 volleygame/play_one.html 的設計）
+/* Play One 介面風格：宣傳片海報風（2026-12-02，照宣傳片 v4 的配色與字）
    只改「看起來的樣子」：顏色、字、邊框、陰影。版面結構、按鈕功能、遊戲本身都不動。
    放在 lobby.css 等原本的樣式後面，蓋過原本的顏色；要退回舊樣子，拿掉這個檔就好。
-   設計語言：深綠球場底（藍、香檳金光暈＋細斜線）、半透明深綠毛玻璃面板＋細金框、香檳金主色、電光藍輔色、Oswald 運動字、斜切按鈕。 */
-@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&display=swap');
+   設計語言：橘紅 #D8583A、青綠 #1E9489、球黃 #FFB81C、寶藍 #1D3FB0、深藍 #0B1B3A、米白 #FFF4DF、墨黑 #101723；
+   網點、斜切色塊、墨黑斜標籤、米白粗字＋色塊錯位陰影、Anton 英文數字＋Noto Sans TC 900 中文。
+   接＝橘紅、舉＝青綠、扣＝球黃、攔＝寶藍（跟宣傳片一樣）。 */
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Noto+Sans+TC:wght@500;700;900&display=swap');
 
 :root {
-  --pl-deep: #06211A; --pl-main: #0B362B; --pl-card: #0E4235; --pl-row: #07261E; --pl-well: #061D17; --pl-well-2: #041510;
-  --pl-gold: #E5B869; --pl-gold-l: #F5D596; --pl-gold-d: #D49B42; --pl-blue: #0284C7; --pl-cyan: #38BDF8;
-  --pl-text: #F8FAFC; --pl-text-2: #CBD5E1; --pl-mute: #94A3B8; --pl-dim: #64748B; --pl-green: #34D399;
-  --pl-line: rgba(229, 184, 105, .22); --pl-line-2: rgba(255, 255, 255, .1);
-  --pl-panel: rgba(10, 38, 31, .84);
-  --pl-sport: 'Oswald', 'Noto Sans TC', sans-serif;
-  /* 舊變數也對到新顏色（原本樣式裡有用到） */
-  --orange: var(--pl-gold); --teal: var(--pl-cyan); --line: var(--pl-line); --muted: var(--pl-mute);
+  --po-clay: #D8583A; --po-clay-d: #B9432A; --po-teal: #1E9489; --po-teal-d: #14736B; --po-sun: #FFB81C; --po-sun-d: #F29A00;
+  --po-navy: #0B1B3A; --po-navy-2: #12264D; --po-blue: #1D3FB0; --po-cream: #FFF4DF; --po-ink: #101723;
+  --act-bump: var(--po-clay); --act-set: var(--po-teal); --act-spike: var(--po-sun); --act-block: var(--po-blue);
+  --po-dots: radial-gradient(rgba(255,244,223,.09) 1.3px, transparent 1.7px) 0 0 / 11px 11px;
+  --po-dots-dark: radial-gradient(rgba(16,23,35,.14) 1.4px, transparent 1.8px) 0 0 / 11px 11px;
+  --po-cut: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  --po-hard: 5px 5px 0 rgba(16,23,35,.55);
+  /* 舊變數名稱照用，值換成海報風（其他檔案裡也有用到） */
+  --pl-deep: #0B1B3A; --pl-main: #12264D; --pl-card: #172E5C; --pl-row: #0E2147; --pl-well: #0A1733; --pl-well-2: #081229;
+  --pl-gold: #FFB81C; --pl-gold-l: #FFD36B; --pl-gold-d: #F29A00; --pl-blue: #1E9489; --pl-cyan: #5FD3C5;
+  --pl-text: #FFF4DF; --pl-text-2: #EADFC8; --pl-mute: #A9B6D1; --pl-dim: #6F7DA0; --pl-green: #5FD3C5;
+  --pl-line: rgba(255,244,223,.18); --pl-line-2: rgba(255,244,223,.12);
+  --pl-panel: rgba(11,27,58,.9);
+  --pl-sport: 'Anton', 'Noto Sans TC', sans-serif;
+  --orange: var(--po-sun); --teal: var(--po-teal); --line: var(--pl-line); --muted: var(--pl-mute);
   color-scheme: dark;
   color: var(--pl-text);
-  background: var(--pl-deep);
+  background: var(--po-navy);
 }
 body {
   color: var(--pl-text);
-  background-color: var(--pl-deep);
+  font-family: 'Noto Sans TC', system-ui, sans-serif;
+  background-color: var(--po-clay);
   background-image:
-    repeating-linear-gradient(-55deg, rgba(255,255,255,.025) 0 2px, transparent 2px 18px),
-    radial-gradient(circle at 18% 0%, rgba(2,132,199,.22) 0%, transparent 48%),
-    radial-gradient(circle at 82% 8%, rgba(229,184,105,.16) 0%, transparent 45%),
-    linear-gradient(160deg, #051A14 0%, #092C23 48%, #071F2E 100%);
+    radial-gradient(rgba(16,23,35,.13) 1.6px, transparent 2px),
+    linear-gradient(112deg, transparent 0 58%, var(--po-teal) 58% 100%),
+    linear-gradient(180deg, var(--po-clay), var(--po-clay-d));
+  background-size: 12px 12px, 100% 100%, 100% 100%;
   background-attachment: fixed;
 }
-* { scrollbar-width: thin; scrollbar-color: rgba(229,184,105,.35) rgba(5,26,20,.6); }
+* { scrollbar-width: thin; scrollbar-color: rgba(255,184,28,.6) rgba(11,27,58,.6); }
 
-/* ---------- 共用：毛玻璃面板、按鈕、輸入框 ---------- */
-.panel { background: var(--pl-panel); color: var(--pl-text); border: 1px solid var(--pl-line); border-radius: 16px;
-  box-shadow: 0 12px 32px -6px rgba(0,0,0,.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+/* ---------- 共用：深藍網點面板、按鈕、輸入框 ---------- */
+.panel { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px;
+  box-shadow: var(--po-hard); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .panel::before { display: none; }
-button, input, select, textarea { color: var(--pl-text-2); background: var(--pl-well); border: 1px solid var(--pl-line-2); border-radius: 10px; box-shadow: none; }
-button { font-weight: 700; transition: background .15s, border-color .15s, transform .15s; }
-button:hover { background: #0E3A2F; border-color: rgba(229,184,105,.45); color: var(--pl-text); }
+button, input, select, textarea { color: var(--pl-text); background: var(--pl-well); border: 1.5px solid var(--pl-line); border-radius: 5px; box-shadow: none; font-family: inherit; }
+button { font-weight: 900; transition: background .15s, border-color .15s, transform .15s; }
+button:hover { background: var(--pl-card); border-color: var(--po-sun); color: var(--po-cream); }
 button:active { transform: scale(.97); }
-button:disabled:hover { background: var(--pl-well); border-color: var(--pl-line-2); }
-button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--pl-gold); outline-offset: 2px; }
-input:focus, select:focus, textarea:focus { border-color: var(--pl-gold); }
-select { border-color: rgba(229,184,105,.35); color: var(--pl-text); }
+button:disabled:hover { background: var(--pl-well); border-color: var(--pl-line); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--po-sun); outline-offset: 2px; }
+input:focus, select:focus, textarea:focus { border-color: var(--po-sun); }
+select { border-color: rgba(255,184,28,.45); color: var(--pl-text); }
 input::placeholder, textarea::placeholder { color: var(--pl-dim); }
-/* 主按鈕：香檳金漸層；練習：電光藍；快速加入：白底 */
-.orange, button.orange { color: #051A14; background: linear-gradient(90deg, var(--pl-gold), var(--pl-gold-d)); border: 0; font-weight: 900; box-shadow: 0 6px 16px rgba(0,0,0,.3); }
-.orange:hover { background: linear-gradient(90deg, #F3CC82, var(--pl-gold)); color: #051A14; }
-.green, button.green { color: #fff; background: linear-gradient(90deg, var(--pl-blue), #0369A1); border: 1px solid rgba(125,211,252,.3); font-weight: 900; box-shadow: 0 6px 16px rgba(12,74,110,.4); }
-.green:hover { background: linear-gradient(90deg, #0EA5E9, var(--pl-blue)); color: #fff; }
-.quick, button.quick { color: #06211A; background: #fff; border: 0; font-weight: 900; }
-.quick:hover { background: #F1F5F9; color: #06211A; }
-/* 上方三個主要按鈕：運動斜切（字不歪） */
-.actions .orange, .actions .green, .actions .quick { clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); padding-left: 18px; padding-right: 18px; border-radius: 4px; }
-.icon { stroke-width: 2; }
+/* 主按鈕：球黃；練習：青綠；快速加入：米白 */
+.orange, button.orange { color: var(--po-ink); background: var(--po-sun); border: 2px solid var(--po-ink); font-weight: 900; box-shadow: 3px 3px 0 var(--po-ink); }
+.orange:hover { background: #FFC94A; color: var(--po-ink); border-color: var(--po-ink); }
+.green, button.green { color: var(--po-cream); background: var(--po-teal); border: 2px solid var(--po-ink); font-weight: 900; box-shadow: 3px 3px 0 var(--po-ink); }
+.green:hover { background: #24A89B; color: #fff; border-color: var(--po-ink); }
+.quick, button.quick { color: var(--po-ink); background: var(--po-cream); border: 2px solid var(--po-ink); font-weight: 900; box-shadow: 3px 3px 0 var(--po-ink); }
+.quick:hover { background: #fff; color: var(--po-ink); border-color: var(--po-ink); }
+/* 上方主要按鈕：斜切（字不歪） */
+.actions .orange, .actions .green, .actions .quick { clip-path: var(--po-cut); padding-left: 18px; padding-right: 18px; border-radius: 0; box-shadow: none; }
+.icon { stroke-width: 2.2; }
 
-/* ---------- 上方：PLAY ONE ＋ VOLLEYBALL LEAGUE ---------- */
-.logo.logo-img { width: 44px; height: 44px; border-radius: 12px; padding: 2px; background: linear-gradient(135deg, var(--pl-gold), #B48236, var(--pl-blue)); box-shadow: 0 6px 16px rgba(0,0,0,.4); }
-h1 { color: #fff; font-family: var(--pl-sport); font-style: normal; font-weight: 700; font-size: 25px; letter-spacing: .06em; }
-h1 .po-one { color: var(--pl-gold); }
-.wordmark { color: var(--pl-deep); background: var(--pl-gold); font-family: inherit; font-weight: 900; font-size: 10px; letter-spacing: .18em; padding: 2px 8px; border-radius: 3px; }
-.status { color: var(--pl-green); font-weight: 700; } .dot { background: var(--pl-green); box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
-.server-note { color: var(--pl-text-2); border-left-color: rgba(255,255,255,.2); }
+/* ---------- 上方：PLAY ONE ---------- */
+.logo.logo-img { width: 44px; height: 44px; border-radius: 50%; padding: 2px; background: var(--po-cream); border: 2px solid var(--po-ink); box-shadow: 3px 3px 0 var(--po-ink); }
+h1 { color: var(--po-cream); font-family: var(--pl-sport); font-style: normal; font-weight: 400; font-size: 27px; letter-spacing: .05em; text-shadow: 3px 3px 0 var(--po-ink); }
+h1 .po-one { color: var(--po-sun); }
+.wordmark { color: var(--po-cream); background: var(--po-ink); font-family: var(--pl-sport); font-weight: 400; font-size: 11px; letter-spacing: .14em; padding: 2px 10px; border-radius: 0; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.status { color: var(--pl-green); font-weight: 900; } .dot { background: var(--pl-green); box-shadow: 0 0 0 3px rgba(95,211,197,.2); }
+.server-note { color: var(--pl-text-2); border-left-color: rgba(255,244,223,.25); }
 
-/* ---------- 區塊標題：前面一條金色小直條 ---------- */
-h2 { color: #fff; font-size: 14px; font-weight: 900; letter-spacing: .03em; }
-.panel-head h2::before, .chat-heading h2::before, .players h2::before, .me-card h2::before { content: ''; width: 6px; height: 16px; border-radius: 9px; background: var(--pl-gold); margin-right: 2px; }
-.chat-heading h2::before { background: var(--pl-blue); }
-h2 .icon, .count { color: var(--pl-gold); }
-.count { font-family: var(--pl-sport); }
+/* ---------- 區塊標題：米白粗字＋橘紅錯位陰影，前面一塊斜色塊 ---------- */
+h2 { color: var(--po-cream); font-size: 15px; font-weight: 900; letter-spacing: .04em; text-shadow: 2px 2px 0 var(--po-clay); }
+.panel-head h2::before, .chat-heading h2::before, .players h2::before, .me-card h2::before { content: ''; width: 12px; height: 16px; border-radius: 0; background: var(--po-sun); margin-right: 3px; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+.players h2::before { background: var(--po-teal); } .chat-heading h2::before { background: var(--po-clay); } .me-card h2::before { background: var(--po-blue); }
+h2 .icon, .count { color: var(--po-sun); text-shadow: none; }
+.count { font-family: var(--pl-sport); font-weight: 400; }
 .muted, #list-note { color: var(--pl-mute); }
-.panel-head { border-bottom: 1px solid var(--pl-line); margin-bottom: 10px; }
+.panel-head { border-bottom: 2px solid var(--pl-line); margin-bottom: 10px; }
 
-/* ---------- 房間卡片：毛玻璃漸層（珊瑚粉 → 薰衣草 → 天藍） ---------- */
-.room-card { color: #fff; border: 1px solid rgba(255,255,255,.28); border-radius: 12px;
-  background: linear-gradient(125deg, rgba(195,110,105,.35) 0%, rgba(165,115,220,.35) 38%, rgba(56,189,248,.40) 72%, rgba(103,232,249,.45) 100%);
-  background-color: rgba(6,33,26,.55); box-shadow: 0 10px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.3); }
-.room-card.busy { border-left: 1px solid rgba(255,255,255,.28); }
-.room-card:hover { border-color: rgba(245,213,150,.75); box-shadow: 0 14px 32px rgba(2,132,199,.28), inset 0 1px 0 rgba(255,255,255,.45); transform: translateY(-2px); }
-.card-number { color: var(--pl-gold-l); background: rgba(6,33,26,.7); border: 1px solid rgba(255,255,255,.2); font-family: var(--pl-sport); font-weight: 700; font-size: 11px; border-radius: 4px; }
-.badge { color: var(--pl-gold-l); background: rgba(6,33,26,.75); border: 1px solid rgba(229,184,105,.4); border-radius: 999px; font-weight: 900; }
-.state { color: var(--pl-green); font-weight: 900; background: rgba(6,33,26,.75); border: 1px solid rgba(52,211,153,.4); border-radius: 999px; padding: 1px 8px; }
-.state.busy { color: #FDA4AF; border-color: rgba(253,164,175,.4); }
-.state.practice { color: var(--pl-gold-l); border-color: rgba(229,184,105,.4); }
-.state.in-room { color: var(--pl-cyan); border-color: rgba(56,189,248,.4); }
-.lock { color: var(--pl-gold-l); }
-.room-name { font-weight: 900; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
-.card-bottom { color: #F1F5F9; border-top: 1px solid rgba(255,255,255,.2); font-family: var(--pl-sport); }
-.latency { color: #6EE7B7; }
-.empty { color: var(--pl-text-2); border: 1px dashed rgba(229,184,105,.4); border-radius: 12px;
-  background: linear-gradient(180deg, rgba(7,38,30,.8), rgba(4,21,16,.9)); }
-.empty strong { color: #fff; font-weight: 900; }
-.empty .icon { color: var(--pl-gold); }
+/* ---------- 房間卡片：一張一個色塊（橘紅、青綠、寶藍、球黃輪流），網點＋白邊貼紙 ---------- */
+.room-card { --c: var(--po-clay); --c2: var(--po-clay-d); color: var(--po-cream); border: 2px solid var(--po-ink); border-radius: 6px;
+  background: var(--po-dots), linear-gradient(135deg, var(--c) 0 62%, var(--c2) 62% 100%);
+  box-shadow: 0 0 0 2px rgba(255,244,223,.85), 5px 5px 0 2px rgba(16,23,35,.6); }
+.room-card:nth-child(4n+2) { --c: var(--po-teal); --c2: var(--po-teal-d); }
+.room-card:nth-child(4n+3) { --c: var(--po-blue); --c2: #16308A; }
+.room-card:nth-child(4n+4) { --c: var(--po-sun); --c2: var(--po-sun-d); color: var(--po-ink); }
+.room-card.busy { border-left: 2px solid var(--po-ink); filter: saturate(.75); }
+.room-card:hover { border-color: var(--po-ink); box-shadow: 0 0 0 2px var(--po-cream), 7px 7px 0 2px rgba(16,23,35,.7); transform: translate(-2px, -2px); }
+.card-number { color: var(--po-cream); background: var(--po-ink); border: 0; font-family: var(--pl-sport); font-weight: 400; font-size: 12px; border-radius: 0; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); padding-left: 8px; padding-right: 8px; }
+.badge { color: var(--po-ink); background: var(--po-cream); border: 1.5px solid var(--po-ink); border-radius: 3px; font-weight: 900; }
+.state { color: var(--po-cream); font-weight: 900; background: var(--po-ink); border: 0; border-radius: 3px; padding: 1px 8px; }
+.state.busy { color: #FFB4A3; } .state.practice { color: var(--po-sun); } .state.in-room { color: var(--pl-cyan); }
+.lock { color: inherit; }
+.room-name { font-weight: 900; color: inherit; text-shadow: none; }
+.room-card:not(:nth-child(4n+4)) .room-name { text-shadow: 2px 2px 0 rgba(16,23,35,.45); }
+.card-bottom { color: inherit; border-top: 2px solid rgba(16,23,35,.35); font-family: var(--pl-sport); font-weight: 400; letter-spacing: .03em; }
+.latency { color: inherit; }
+.empty { color: var(--pl-text-2); border: 2px dashed rgba(255,244,223,.4); border-radius: 6px; background: var(--po-dots), rgba(11,27,58,.7); }
+.empty strong { color: var(--po-cream); font-weight: 900; }
+.empty .icon { color: var(--po-sun); }
 .pager { color: var(--pl-text-2); }
-.pager span { color: #051A14; background: var(--pl-gold); border: 0; border-radius: 6px; font-family: var(--pl-sport); font-weight: 700; }
-.join { border-top: 1px solid var(--pl-line); } .join-label, .join small { color: var(--pl-text-2); }
+.pager span { color: var(--po-ink); background: var(--po-sun); border: 0; border-radius: 0; font-family: var(--pl-sport); font-weight: 400; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+.join { border-top: 2px solid var(--pl-line); } .join-label, .join small { color: var(--pl-text-2); }
 
 /* ---------- 左欄在線球員、右欄選手卡 ---------- */
-.players h2, .me-card h2 { color: #fff; } .players h2 .icon { color: var(--pl-gold); }
-.online-count { color: var(--pl-gold); background: rgba(229,184,105,.15); border: 1px solid rgba(229,184,105,.35); border-radius: 999px; font-weight: 700; }
+.players h2 .icon { color: var(--po-sun); }
+.online-count { color: var(--po-ink); background: var(--po-teal); border: 0; border-radius: 3px; font-weight: 900; color: var(--po-cream); }
 .player-list { background: transparent; border: 0; padding: 0 2px 0 0; gap: 6px; }
-.player { background: rgba(7,38,30,.9); border: 1px solid var(--pl-line-2); border-radius: 12px; padding: 8px 10px; }
-.player:hover { border-color: rgba(229,184,105,.4); }
-.player.self { background: linear-gradient(90deg, rgba(229,184,105,.25), rgba(229,184,105,.1), transparent); border-color: rgba(229,184,105,.7); box-shadow: none; }
-.player.offline { opacity: .6; background: rgba(4,21,16,.5); border-color: transparent; }
-.player.offline .state { color: var(--pl-dim); background: transparent; border-color: transparent; }
-.avatar { width: 28px; height: 28px; color: var(--pl-text-2); background: var(--pl-well); border: 1px solid rgba(255,255,255,.15); border-radius: 8px; font-family: var(--pl-sport); font-weight: 700; }
-.self .avatar { color: #051A14; background: var(--pl-gold); border-color: var(--pl-gold); }
-.player strong { color: #F1F5F9; font-weight: 700; } .self strong { color: var(--pl-gold); }
+.player { background: var(--pl-row); border: 1.5px solid var(--pl-line-2); border-radius: 5px; padding: 8px 10px; }
+.player:hover { border-color: var(--po-sun); }
+.player.self { background: linear-gradient(100deg, var(--po-clay) 0 6px, rgba(216,88,58,.3) 6px, rgba(216,88,58,.08)); border-color: var(--po-clay); box-shadow: none; }
+.player.offline { opacity: .55; background: rgba(8,18,41,.6); border-color: transparent; }
+.player.offline .state { color: var(--pl-dim); background: transparent; }
+.avatar { width: 28px; height: 28px; color: var(--po-cream); background: var(--po-blue); border: 1.5px solid var(--po-ink); border-radius: 4px; font-family: var(--pl-sport); font-weight: 400; }
+.self .avatar { color: var(--po-ink); background: var(--po-sun); border-color: var(--po-ink); }
+.player strong { color: var(--po-cream); font-weight: 900; } .self strong { color: var(--po-cream); }
 .player-level { color: var(--pl-mute); }
-.players-pager { border-top: 1px solid var(--pl-line); } .players-pager span { color: var(--pl-mute); }
-.me-card { border-top: 1px solid var(--pl-line); }
-.me-body { border: 1px solid rgba(229,184,105,.35); border-radius: 16px; background: linear-gradient(180deg, #0E3F32, #07241C 55%, #041410); }
-.me-body img { border-radius: 12px; background: transparent; border: 0; }
-.me-name { color: #fff; font-weight: 900; } .me-title { color: var(--pl-gold-l); }
-.me-lvn { color: #051A14; background: var(--pl-gold); font-family: var(--pl-sport); font-weight: 700; padding: 0 8px; border-radius: 4px; }
-.me-exp { color: var(--pl-text-2); font-family: var(--pl-sport); }
-.me-bar { height: 8px; background: #03100C; border: 1px solid var(--pl-line-2); border-radius: 999px; padding: 1px; }
-.me-bar i { border-radius: 999px; background: linear-gradient(90deg, var(--pl-gold), #FBBF24, #F97316); }
-.me-coins { color: var(--pl-gold); font-weight: 700; } .me-time { color: var(--pl-mute); font-weight: 700; }
-.me-stats th { color: var(--pl-gold); font-weight: 900; font-size: 10px; }
-.me-stats td { color: var(--pl-text-2); font-family: var(--pl-sport); font-weight: 600; border-bottom: 1px solid rgba(255,255,255,.05); }
-.me-stats td:first-child { color: var(--pl-gold); font-family: inherit; font-weight: 900; }
+.players-pager { border-top: 2px solid var(--pl-line); } .players-pager span { color: var(--pl-mute); }
+.me-card { border-top: 2px solid var(--pl-line); }
+.me-body { border: 2px solid var(--po-ink); border-radius: 6px; background: var(--po-dots), linear-gradient(160deg, var(--po-teal) 0 46%, var(--po-navy-2) 46% 100%); box-shadow: 4px 4px 0 rgba(16,23,35,.5); }
+.me-body img { border-radius: 4px; background: transparent; border: 0; }
+.me-name { color: var(--po-cream); font-weight: 900; text-shadow: 2px 2px 0 var(--po-ink); } .me-title { color: var(--po-sun); }
+.me-lvn { color: var(--po-ink); background: var(--po-sun); font-family: var(--pl-sport); font-weight: 400; padding: 0 8px; border-radius: 0; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+.me-exp { color: var(--pl-text-2); font-family: var(--pl-sport); font-weight: 400; }
+.me-bar { height: 9px; background: var(--po-ink); border: 1.5px solid var(--po-ink); border-radius: 0; padding: 0; }
+.me-bar i { border-radius: 0; background: linear-gradient(90deg, var(--po-sun), var(--po-clay)); }
+.me-coins { color: var(--po-sun); font-weight: 900; } .me-time { color: var(--pl-mute); font-weight: 700; }
+.me-stats th { color: var(--po-sun); font-weight: 900; font-size: 10px; }
+.me-stats td { color: var(--pl-text-2); font-family: var(--pl-sport); font-weight: 400; border-bottom: 1px solid rgba(255,244,223,.08); }
+.me-stats td:first-child { color: var(--po-sun); font-family: inherit; font-weight: 900; }
 .me-side dt { color: var(--pl-mute); } .me-side dd { color: var(--pl-text); }
 
-/* ---------- 大廳留言板：公告金色左條、系統藍色左條 ---------- */
+/* ---------- 大廳留言板：公告球黃左條、系統青綠左條 ---------- */
 .messages, .chat { color: var(--pl-text-2); }
 .messages { background: transparent; border: 0; padding: 4px 4px 4px 0; }
-.messages p { color: var(--pl-text-2); padding: 5px 10px; border-radius: 0 8px 8px 0; background: rgba(255,255,255,.05); }
-.messages p.notice { background: rgba(229,184,105,.1); border-left: 2px solid var(--pl-gold); }
-.messages p.notice b { color: var(--pl-gold); }
-.messages p.system { background: rgba(2,132,199,.15); border-left: 2px solid var(--pl-blue); color: var(--pl-text-2); }
+.messages p { color: var(--pl-text-2); padding: 5px 10px; border-radius: 0 4px 4px 0; background: rgba(255,244,223,.06); }
+.messages p.notice { background: rgba(255,184,28,.12); border-left: 4px solid var(--po-sun); }
+.messages p.notice b { color: var(--po-sun); }
+.messages p.system { background: rgba(30,148,137,.18); border-left: 4px solid var(--po-teal); color: var(--pl-text-2); }
 .messages p.system b { color: var(--pl-cyan); }
-.chat-heading h2 { color: #fff; font-size: 14px; } .chat-heading span { color: #7DD3FC; background: rgba(2,132,199,.2); border: 1px solid rgba(56,189,248,.3); border-radius: 4px; padding: 1px 8px; font-weight: 700; }
+.chat-heading h2 { color: var(--po-cream); font-size: 15px; }
+.chat-heading span { color: var(--po-cream); background: var(--po-clay); border: 0; border-radius: 0; padding: 1px 9px; font-weight: 900; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 
 /* ---------- 下方功能列 ---------- */
-footer { background: var(--pl-panel); color: var(--pl-text); border: 1px solid var(--pl-line); border-radius: 16px; box-shadow: 0 12px 32px -6px rgba(0,0,0,.55); backdrop-filter: blur(14px); }
-footer button { background: var(--pl-well); color: var(--pl-text-2); border: 1px solid var(--pl-line-2); border-radius: 12px; }
-footer button:hover { background: #0E3A2F; transform: translateY(-2px); }
-#achievements-open, #ach-open { background: rgba(229,184,105,.2); border-color: rgba(229,184,105,.5); color: var(--pl-gold); }
+footer { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: var(--po-hard); backdrop-filter: blur(10px); }
+footer button { background: var(--pl-well); color: var(--pl-text); border: 1.5px solid var(--pl-line); border-radius: 5px; }
+footer button:hover { background: var(--pl-card); transform: translateY(-2px); }
+#achievements-open, #ach-open { background: var(--po-sun); border-color: var(--po-ink); color: var(--po-ink); }
 
-/* ---------- 開場畫面 ---------- */
-#intro { color: var(--pl-text);
-  background-color: var(--pl-deep);
-  background-image: repeating-linear-gradient(-55deg, rgba(255,255,255,.025) 0 2px, transparent 2px 18px),
-    radial-gradient(circle at 18% 0%, rgba(2,132,199,.25) 0%, transparent 50%), radial-gradient(circle at 82% 8%, rgba(229,184,105,.2) 0%, transparent 46%),
-    linear-gradient(160deg, #051A14 0%, #092C23 48%, #071F2E 100%); }
-#intro::backdrop { background: var(--pl-deep); }
-.intro-content::before { border: 1px solid rgba(229,184,105,.3); box-shadow: 0 0 80px rgba(229,184,105,.08); }
-.intro-kicker { color: var(--pl-deep); background: var(--pl-gold); padding: 3px 12px; border-radius: 3px; font-weight: 900; letter-spacing: .3em; }
-#intro-title { display: inline-flex; align-items: center; gap: 14px; padding-left: .08em; color: #fff; font-family: var(--pl-sport); font-style: normal; font-weight: 700; letter-spacing: .08em; text-shadow: 0 6px 24px rgba(0,0,0,.45); }
-#intro-title .po-one { color: var(--pl-gold); }
-#intro-subtitle { color: var(--pl-text-2); font-weight: 700; }
-#intro #start { border-radius: 4px; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
-#intro .intro-skip { color: var(--pl-text-2); } #intro .intro-skip:hover { color: var(--pl-gold); background: transparent; }
-.intro-account { color: var(--pl-text-2); } .intro-account b { color: #fff; }
-#phase { background: var(--pl-panel); color: var(--pl-text); border: 1px solid var(--pl-line); border-radius: 12px; box-shadow: 0 12px 32px -6px rgba(0,0,0,.55); } #phase b { color: var(--pl-gold); }
+/* ---------- 開場畫面：橘紅＋青綠斜切兩半、網點，PLAY ONE 米白大字＋墨黑錯位陰影 ---------- */
+#intro { color: var(--po-cream);
+  background-color: var(--po-clay);
+  background-image: radial-gradient(rgba(16,23,35,.14) 1.8px, transparent 2.3px), linear-gradient(108deg, transparent 0 56%, var(--po-cream) 56% 56.6%, var(--po-teal) 56.6% 100%), linear-gradient(180deg, var(--po-clay), var(--po-clay-d));
+  background-size: 13px 13px, 100% 100%, 100% 100%; }
+#intro::backdrop { background: var(--po-clay); }
+.intro-content::before { border: 0; box-shadow: none; }
+.intro-kicker { color: var(--po-ink); background: var(--po-sun); padding: 4px 14px; border-radius: 0; font-family: var(--pl-sport); font-weight: 400; letter-spacing: .14em; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+#intro-title { display: inline-flex; align-items: center; gap: 14px; padding-left: .08em; color: var(--po-cream); font-family: var(--pl-sport); font-style: normal; font-weight: 400; letter-spacing: .05em; text-shadow: .06em .06em 0 var(--po-ink); transform: skewX(-6deg); }
+#intro-title .po-one { color: var(--po-sun); }
+#intro-subtitle { color: var(--po-cream); background: var(--po-ink); display: inline-block; padding: 4px 16px; font-weight: 900; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+#intro #start { border-radius: 0; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); box-shadow: none; }
+#intro .intro-skip { color: var(--po-cream); } #intro .intro-skip:hover { color: var(--po-sun); background: transparent; }
+.intro-account { color: var(--po-cream); } .intro-account b { color: var(--po-sun); }
+#phase { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: var(--po-hard); } #phase b { color: var(--po-sun); }
 
 /* ---------- 大廳上方：目前伺服器（點了可以換） ---------- */
-.server-pick { margin-left: 6px; padding: 1px 9px; font-size: 11px; font-weight: 700; color: var(--pl-text-2); background: #051813; border: 1px solid rgba(229,184,105,.3); border-radius: 6px; }
-.server-pick b { font-family: var(--pl-sport); padding: 0 2px; background: transparent !important; }
-.server-pick .lv-good { color: var(--pl-green); } .server-pick .lv-ok { color: #FB923C; } .server-pick .lv-bad { color: #F87171; } .server-pick .lv-off { color: var(--pl-dim); }
+.server-pick { margin-left: 6px; padding: 1px 9px; font-size: 11px; font-weight: 900; color: var(--pl-text); background: var(--po-ink); border: 1.5px solid rgba(255,244,223,.3); border-radius: 3px; }
+.server-pick b { font-family: var(--pl-sport); font-weight: 400; padding: 0 2px; background: transparent !important; }
+.server-pick .lv-good { color: var(--pl-green); } .server-pick .lv-ok { color: var(--po-sun); } .server-pick .lv-bad { color: #FF8A73; } .server-pick .lv-off { color: var(--pl-dim); }
 
 /* ---------- 跑馬燈（LIVE TICKER）：上方列下面一條 ---------- */
 body { grid-template-rows: 62px 26px minmax(0, 1fr) 62px; }
-.po-ticker { display: flex; align-items: center; min-width: 0; overflow: hidden; background: #041510; border: 1px solid var(--pl-line); border-radius: 10px; }
-.po-ticker .tk-label { flex-shrink: 0; align-self: stretch; display: flex; align-items: center; padding: 0 10px; background: var(--pl-blue); color: #fff; font-family: var(--pl-sport); font-weight: 700; font-size: 11px; letter-spacing: .08em; }
+.po-ticker { display: flex; align-items: center; min-width: 0; overflow: hidden; background: var(--po-ink); border: 2px solid var(--po-ink); border-radius: 4px; }
+.po-ticker .tk-label { flex-shrink: 0; align-self: stretch; display: flex; align-items: center; padding: 0 12px 0 10px; background: var(--po-clay); color: var(--po-cream); font-family: var(--pl-sport); font-weight: 400; font-size: 12px; letter-spacing: .08em; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
 .po-ticker .tk-view { flex: 1; min-width: 0; overflow: hidden; }
 .po-ticker .tk-track { display: flex; width: max-content; gap: 34px; padding-left: 20px; white-space: nowrap; font-size: 12px; font-weight: 700; animation: po-marquee 40s linear infinite; }
 .po-ticker:hover .tk-track { animation-play-state: paused; }   /* 滑鼠移上去停住，方便看 */
 @keyframes po-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.po-ticker .tk-news { color: var(--pl-gold); }
-.po-ticker .tk-brand { color: transparent; -webkit-text-stroke: 1px rgba(229,184,105,.5); font-family: var(--pl-sport); font-size: 13px; letter-spacing: .06em; }
-.po-ticker .tk-join { color: #6EE7B7; } .po-ticker .tk-team { color: var(--pl-cyan); } .po-ticker .tk-war { color: #FDBA74; }
-.po-ticker .tk-win { color: var(--pl-text-2); } .po-ticker .tk-ach { color: var(--pl-gold-l); }
-.po-ticker b { color: #fff; }
+.po-ticker .tk-news { color: var(--po-sun); }
+.po-ticker .tk-brand { color: transparent; -webkit-text-stroke: 1px rgba(255,244,223,.55); font-family: var(--pl-sport); font-weight: 400; font-size: 13px; letter-spacing: .06em; }
+.po-ticker .tk-join { color: var(--pl-cyan); } .po-ticker .tk-team { color: #8FA8FF; } .po-ticker .tk-war { color: #FF9C84; }
+.po-ticker .tk-win { color: var(--pl-text-2); } .po-ticker .tk-ach { color: var(--po-sun); }
+.po-ticker b { color: var(--po-cream); }
 @media (prefers-reduced-motion: reduce) { .po-ticker .tk-track { animation-duration: 120s !important; } }
+
+/* ---------- 登入／取名框（account-flow.js 的樣式是後來加進頁面的，前面加 html 蓋過去） ---------- */
+html .acct { background: radial-gradient(rgba(16,23,35,.3) 1.6px, transparent 2px) 0 0 / 12px 12px, rgba(185,67,42,.82); }
+html .acct-box { background: var(--po-dots), linear-gradient(160deg, #12264D, #0B1B3A); color: var(--po-cream); border: 2px solid var(--po-ink); border-radius: 8px; box-shadow: 0 0 0 3px var(--po-cream), 10px 10px 0 3px rgba(16,23,35,.6); }
+html .acct-box .eyebrow { display: inline-block; color: var(--po-ink); background: var(--po-sun); padding: 2px 12px; font-family: var(--pl-sport); letter-spacing: .14em; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+html .acct-box h2 { color: var(--po-cream); font-weight: 900; text-shadow: 3px 3px 0 var(--po-clay); }
+html .acct-box p { color: var(--pl-text-2); }
+html .acct-box button { border: 2px solid var(--po-ink); border-radius: 0; clip-path: var(--po-cut); }
+html .acct-google { background: var(--po-cream); color: var(--po-ink); }
+html .acct-orange { background: var(--po-sun); color: var(--po-ink); }
+html .acct-box input { background: var(--pl-well); border: 1.5px solid var(--pl-line); border-radius: 5px; color: var(--po-cream); }
+html .acct-box a { color: var(--po-sun); }
+
+/* ---------- 上方分頁（大廳／自訂房間／練習／球隊）：選中＝球黃斜標籤 ---------- */
+html .lobby-tabs button { font-weight: 900; color: var(--pl-text-2); border-left-color: rgba(255,244,223,.12); }
+html .lobby-tabs button:last-child { border-right-color: rgba(255,244,223,.12); }
+html .lobby-tabs button:hover { color: var(--po-cream); background: rgba(255,244,223,.08); }
+html .lobby-tabs button[aria-current="page"] { color: var(--po-ink); background: var(--po-sun); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); border-color: transparent; }
+html .lobby-tabs button[aria-current="page"]::after { display: none; }
