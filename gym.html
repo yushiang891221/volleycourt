@@ -877,6 +877,32 @@ body.lobby-mode #w-settings, body.lobby-mode #w-exit, body.lobby-mode .room-info
 body.lobby-mode #app .stage { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; min-height: 0 !important; border: 0 !important; }
 body.lobby-mode #vpad, body.lobby-mode #tmenu, body.lobby-mode #wk-cart, body.lobby-mode .tgyro, body.lobby-mode #trotate, body.lobby-mode .m-rotate { display: none !important; }
 body.lobby-mode #game-loading { display: none !important; }   /* 大廳背景：載入中的框框不要蓋在大廳上 */
+/* ---- 2026-12-02 使用者：手機面板、字盡量小（像掌上型遊戲），不要擋場地；五顆鈕大一點、整組往左上移；可自己調按鍵位置 */
+body.touch-ui .vb-tut-panel { top: max(6px, env(safe-area-inset-top, 0px)); left: max(8px, env(safe-area-inset-left, 0px)); width: min(300px, 38vw); max-height: 38vh; padding: 6px 10px; font-size: 12px; line-height: 1.45; border-radius: 8px; }
+body.touch-ui .vb-tut-panel > strong { font-size: 11px; }
+body.touch-ui .vb-tut-panel p { margin: 3px 0 4px; }
+body.touch-ui .vb-tut-panel .vb-tut-route { font-size: 13px; padding: 2px 0; }
+body.touch-ui .vb-tut-panel button { padding: 3px 8px; font-size: 11px; }
+body.touch-ui .vb-tut-progress { top: 6px; padding: 3px 9px; gap: 6px; font-size: 11px; }
+body.touch-ui .vb-tut-progress i { width: 10px; height: 10px; border-width: 1.5px; }
+body.touch-ui .vb-tut-menu, body.touch-ui .vb-settings { zoom: .8; }
+body.touch-ui .toast { font-size: 11px; padding: 5px 10px; max-width: min(60%, 360px); }
+body.touch-ui .sta { width: min(200px, 34vw); height: 12px; }
+body.touch-ui .sta b { font-size: 10px; }
+body.touch-ui .vpad { right: max(44px, env(safe-area-inset-right, 0px)); bottom: max(40px, env(safe-area-inset-bottom, 0px)); }
+.vpad button.tb { --s: 70px; }
+.vpad button.tb-spike { --s: 94px; }
+.vpad button.tb-bump { --dx: -112px; --dy: 9px; }
+.vpad button.tb-set { --dx: -89px; --dy: -89px; }
+.vpad button.tb-block { --dx: 2px; --dy: -115px; }
+.vpad button.tb-jump { --dx: -177px; --dy: -60px; --s: 62px; }
+.vpad button.tb-pass { --dx: -190px; --dy: 20px; --s: 54px; }
+.tlay { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); bottom: max(6px, env(safe-area-inset-bottom, 0px)); height: 28px; min-height: 0; padding: 0 10px; border-radius: 8px; font-size: 11px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; }
+.tlay[hidden], .tlay-bar[hidden] { display: none; }
+.tlay-bar { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(15,23,36,.88); color: #fff; font-size: 12px; z-index: 40; }
+.tlay-bar button { min-height: 0; padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; }
+body.tb-edit .vpad button.tb { opacity: 1; outline: 2px dashed #FFD84F; outline-offset: 3px; }
+body.lobby-mode .tlay { display: none !important; }
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 </head><body>
@@ -15293,6 +15319,36 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   }
+  // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage vb.touchLayout）
+  {
+    const KEY = 'vb.touchLayout', load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (er) { return {}; } };
+    const apply = () => { const L = load(); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act]; if (v) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } } };
+    apply();
+    const eb = document.createElement('button'); eb.type = 'button'; eb.className = 'tlay'; eb.id = 'tlay'; eb.hidden = true; eb.textContent = '調整按鍵'; $('tmenu').after(eb);
+    const bar = document.createElement('div'); bar.className = 'tlay-bar'; bar.hidden = true; bar.innerHTML = '<span>拖曳按鍵到順手的位置</span><button type="button" data-l="reset">重設</button><button type="button" data-l="done">完成</button>'; $('tmenu').after(bar);
+    const mode = (on) => { document.body.classList.toggle('tb-edit', on); bar.hidden = !on; eb.hidden = on || menu.hidden; };
+    for (const el of [eb, bar]) el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    eb.addEventListener('click', (e) => { e.stopPropagation(); mode(true); });
+    bar.addEventListener('click', (e) => { e.stopPropagation(); const l = e.target.closest('button')?.dataset.l; if (l === 'reset') { try { localStorage.removeItem(KEY); } catch (er) { /* ignore */ } apply(); } else if (l === 'done') mode(false); });
+    let ed = null; const editing = () => document.body.classList.contains('tb-edit');
+    pad.addEventListener('pointerdown', (e) => {   // 調整中：按鈕只拖、不出招（capture：比按鈕自己的監聽先收到）
+      if (!editing()) return; const b = e.target.closest('button[data-act]'); if (!b) return;
+      e.preventDefault(); e.stopImmediatePropagation(); const cs = getComputedStyle(b);
+      ed = { b, id: e.pointerId, x: e.clientX, y: e.clientY, dx: parseFloat(cs.getPropertyValue('--dx')) || 0, dy: parseFloat(cs.getPropertyValue('--dy')) || 0 };
+      try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+    }, true);
+    pad.addEventListener('pointermove', (e) => {
+      if (!ed || e.pointerId !== ed.id) return; e.stopImmediatePropagation();
+      ed.nx = clamp(ed.dx + e.clientX - ed.x, -innerWidth + 70, 30); ed.ny = clamp(ed.dy + e.clientY - ed.y, -innerHeight + 70, 30);
+      ed.b.style.setProperty('--dx', ed.nx + 'px'); ed.b.style.setProperty('--dy', ed.ny + 'px');
+    }, true);
+    const end = (e) => {
+      if (!ed || e.pointerId !== ed.id) return; e.stopImmediatePropagation();
+      if (ed.nx != null) { const L = load(); L[ed.b.dataset.act] = [Math.round(ed.nx), Math.round(ed.ny)]; try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (er) { /* ignore */ } }
+      ed = null;
+    };
+    pad.addEventListener('pointerup', end, true); pad.addEventListener('pointercancel', end, true);
+  }
   // 按住「舉」時，另一隻手指點畫面＝換正舉／背舉（集氣不重來）；輪盤開著時＝換前排／後排
   addEventListener('pointerdown', (e) => {
     if (TOUCH.setId != null && e.pointerId !== TOUCH.setId && walk.setAim && !walk.setAim.shot && !e.target?.closest?.('#vpad, #joy, .joy-zone, button')) {
@@ -15331,7 +15387,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const tick = () => {
     requestAnimationFrame(tick);
     const on = walk.on && !window.__rkOn;
-    menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
+    menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; const lb = $('tlay'); if (lb && !document.body.classList.contains('tb-edit')) lb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
     if (!on) { if (TOUCH.mark) TOUCH.mark.visible = false; return; }
     markStep();
     const cue = $('vb-cue'), k = cue.hidden ? '' : cue.dataset.k;

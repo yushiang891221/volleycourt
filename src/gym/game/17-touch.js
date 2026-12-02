@@ -188,6 +188,36 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   }
+  // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage vb.touchLayout）
+  {
+    const KEY = 'vb.touchLayout', load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (er) { return {}; } };
+    const apply = () => { const L = load(); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act]; if (v) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } } };
+    apply();
+    const eb = document.createElement('button'); eb.type = 'button'; eb.className = 'tlay'; eb.id = 'tlay'; eb.hidden = true; eb.textContent = '調整按鍵'; $('tmenu').after(eb);
+    const bar = document.createElement('div'); bar.className = 'tlay-bar'; bar.hidden = true; bar.innerHTML = '<span>拖曳按鍵到順手的位置</span><button type="button" data-l="reset">重設</button><button type="button" data-l="done">完成</button>'; $('tmenu').after(bar);
+    const mode = (on) => { document.body.classList.toggle('tb-edit', on); bar.hidden = !on; eb.hidden = on || menu.hidden; };
+    for (const el of [eb, bar]) el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    eb.addEventListener('click', (e) => { e.stopPropagation(); mode(true); });
+    bar.addEventListener('click', (e) => { e.stopPropagation(); const l = e.target.closest('button')?.dataset.l; if (l === 'reset') { try { localStorage.removeItem(KEY); } catch (er) { /* ignore */ } apply(); } else if (l === 'done') mode(false); });
+    let ed = null; const editing = () => document.body.classList.contains('tb-edit');
+    pad.addEventListener('pointerdown', (e) => {   // 調整中：按鈕只拖、不出招（capture：比按鈕自己的監聽先收到）
+      if (!editing()) return; const b = e.target.closest('button[data-act]'); if (!b) return;
+      e.preventDefault(); e.stopImmediatePropagation(); const cs = getComputedStyle(b);
+      ed = { b, id: e.pointerId, x: e.clientX, y: e.clientY, dx: parseFloat(cs.getPropertyValue('--dx')) || 0, dy: parseFloat(cs.getPropertyValue('--dy')) || 0 };
+      try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+    }, true);
+    pad.addEventListener('pointermove', (e) => {
+      if (!ed || e.pointerId !== ed.id) return; e.stopImmediatePropagation();
+      ed.nx = clamp(ed.dx + e.clientX - ed.x, -innerWidth + 70, 30); ed.ny = clamp(ed.dy + e.clientY - ed.y, -innerHeight + 70, 30);
+      ed.b.style.setProperty('--dx', ed.nx + 'px'); ed.b.style.setProperty('--dy', ed.ny + 'px');
+    }, true);
+    const end = (e) => {
+      if (!ed || e.pointerId !== ed.id) return; e.stopImmediatePropagation();
+      if (ed.nx != null) { const L = load(); L[ed.b.dataset.act] = [Math.round(ed.nx), Math.round(ed.ny)]; try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (er) { /* ignore */ } }
+      ed = null;
+    };
+    pad.addEventListener('pointerup', end, true); pad.addEventListener('pointercancel', end, true);
+  }
   // 按住「舉」時，另一隻手指點畫面＝換正舉／背舉（集氣不重來）；輪盤開著時＝換前排／後排
   addEventListener('pointerdown', (e) => {
     if (TOUCH.setId != null && e.pointerId !== TOUCH.setId && walk.setAim && !walk.setAim.shot && !e.target?.closest?.('#vpad, #joy, .joy-zone, button')) {
@@ -226,7 +256,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const tick = () => {
     requestAnimationFrame(tick);
     const on = walk.on && !window.__rkOn;
-    menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
+    menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; const lb = $('tlay'); if (lb && !document.body.classList.contains('tb-edit')) lb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
     if (!on) { if (TOUCH.mark) TOUCH.mark.visible = false; return; }
     markStep();
     const cue = $('vb-cue'), k = cue.hidden ? '' : cue.dataset.k;

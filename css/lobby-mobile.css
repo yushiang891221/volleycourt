@@ -55,3 +55,14 @@ html.m-touch body.m-show-menu .m-scrim, html.m-touch body.m-show-players .m-scri
 html.m-touch header.top .lobby-tabs { position: static !important; transform: none !important; flex-direction: column; align-items: stretch; gap: 6px; }
 html.m-touch header.top .lobby-tabs button { min-width: 0 !important; width: 100%; min-height: 42px; padding: 8px 12px !important; font-size: 15px; border: 1px solid #FFB81C30 !important; border-radius: 8px !important; text-align: center; white-space: nowrap; }
 html.m-touch header.top .lobby-tabs button[aria-current="page"]::after { left: 10px; right: 10px; }
+/* 2026-12-02 使用者：①中間畫面滿版、不要看到底版 ②「已連線」不換行、伺服器框不被切 ③沒按聊天時右邊抽屜不能露出來 */
+html.m-touch body { padding: 0 !important; }
+html.m-touch main { margin: 0 !important; }
+html.m-touch .rooms { border-radius: 0 !important; border: 0 !important; box-shadow: none !important; }
+html.m-touch header.top { width: 250px; }
+html.m-touch header.top .brand > div { min-width: 0; flex: 1; }
+html.m-touch header.top .status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+html.m-touch #connection-status { white-space: nowrap; }
+html.m-touch #server-pick { flex: 1 1 100%; max-width: 100%; min-width: 0; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.m-touch body:not(.m-show-chat) .chat, html.m-touch body:not(.m-show-players) .players { visibility: hidden !important; transition: visibility 0s .22s; }
+html.m-touch body.m-show-chat .chat, html.m-touch body.m-show-players .players { visibility: visible !important; transition: visibility 0s; }
