@@ -56,7 +56,7 @@ html.m-touch header.top .lobby-tabs { position: static !important; transform: no
 html.m-touch header.top .lobby-tabs button { min-width: 0 !important; width: 100%; min-height: 42px; padding: 8px 12px !important; font-size: 15px; border: 1px solid #FFB81C30 !important; border-radius: 8px !important; text-align: center; white-space: nowrap; }
 html.m-touch header.top .lobby-tabs button[aria-current="page"]::after { left: 10px; right: 10px; }
 /* 2026-12-02 使用者：①中間畫面滿版、不要看到底版 ②「已連線」不換行、伺服器框不被切 ③沒按聊天時右邊抽屜不能露出來 */
-html.m-touch body { padding: 0 !important; }
+html.m-touch body, html.m-touch.m-fit body { padding: 0 !important; }   /* m-fit 原本左右讓瀏海：使用者要滿版，3D 畫面鋪到瀏海底下 */
 html.m-touch main { margin: 0 !important; }
 html.m-touch .rooms { border-radius: 0 !important; border: 0 !important; box-shadow: none !important; }
 html.m-touch header.top { width: 250px; }

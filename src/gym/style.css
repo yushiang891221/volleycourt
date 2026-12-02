@@ -843,7 +843,7 @@ body.touch-ui .vb-tut-panel > strong { font-size: 11px; }
 body.touch-ui .vb-tut-panel p { margin: 3px 0 4px; }
 body.touch-ui .vb-tut-panel .vb-tut-route { font-size: 13px; padding: 2px 0; }
 body.touch-ui .vb-tut-panel button { padding: 3px 8px; font-size: 11px; }
-body.touch-ui .vb-tut-progress { top: 6px; padding: 3px 9px; gap: 6px; font-size: 11px; }
+body.touch-ui .vb-tut-progress { padding: 3px 9px; gap: 6px; font-size: 11px; }
 body.touch-ui .vb-tut-progress i { width: 10px; height: 10px; border-width: 1.5px; }
 body.touch-ui .vb-tut-menu, body.touch-ui .vb-settings { zoom: .8; }
 body.touch-ui .toast { font-size: 11px; padding: 5px 10px; max-width: min(60%, 360px); }
@@ -857,7 +857,7 @@ body.touch-ui .vpad { right: max(44px, env(safe-area-inset-right, 0px)); bottom:
 .vpad button.tb-block { --dx: 2px; --dy: -115px; }
 .vpad button.tb-jump { --dx: -177px; --dy: -60px; --s: 62px; }
 .vpad button.tb-pass { --dx: -190px; --dy: 20px; --s: 54px; }
-.tlay { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); bottom: max(6px, env(safe-area-inset-bottom, 0px)); height: 28px; min-height: 0; padding: 0 10px; border-radius: 8px; font-size: 11px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; }
+.tlay { display: none !important; } /* 12-02 使用者：改從設定 → 控制進入，不放左下（壓到搖桿） */ .tlay-x { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); bottom: max(6px, env(safe-area-inset-bottom, 0px)); height: 28px; min-height: 0; padding: 0 10px; border-radius: 8px; font-size: 11px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; }
 .tlay[hidden], .tlay-bar[hidden] { display: none; }
 .tlay-bar { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(15,23,36,.88); color: #fff; font-size: 12px; z-index: 40; }
 .tlay-bar button { min-height: 0; padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; }

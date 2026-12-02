@@ -883,7 +883,7 @@ body.touch-ui .vb-tut-panel > strong { font-size: 11px; }
 body.touch-ui .vb-tut-panel p { margin: 3px 0 4px; }
 body.touch-ui .vb-tut-panel .vb-tut-route { font-size: 13px; padding: 2px 0; }
 body.touch-ui .vb-tut-panel button { padding: 3px 8px; font-size: 11px; }
-body.touch-ui .vb-tut-progress { top: 6px; padding: 3px 9px; gap: 6px; font-size: 11px; }
+body.touch-ui .vb-tut-progress { padding: 3px 9px; gap: 6px; font-size: 11px; }
 body.touch-ui .vb-tut-progress i { width: 10px; height: 10px; border-width: 1.5px; }
 body.touch-ui .vb-tut-menu, body.touch-ui .vb-settings { zoom: .8; }
 body.touch-ui .toast { font-size: 11px; padding: 5px 10px; max-width: min(60%, 360px); }
@@ -897,7 +897,7 @@ body.touch-ui .vpad { right: max(44px, env(safe-area-inset-right, 0px)); bottom:
 .vpad button.tb-block { --dx: 2px; --dy: -115px; }
 .vpad button.tb-jump { --dx: -177px; --dy: -60px; --s: 62px; }
 .vpad button.tb-pass { --dx: -190px; --dy: 20px; --s: 54px; }
-.tlay { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); bottom: max(6px, env(safe-area-inset-bottom, 0px)); height: 28px; min-height: 0; padding: 0 10px; border-radius: 8px; font-size: 11px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; }
+.tlay { display: none !important; } /* 12-02 使用者：改從設定 → 控制進入，不放左下（壓到搖桿） */ .tlay-x { position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); bottom: max(6px, env(safe-area-inset-bottom, 0px)); height: 28px; min-height: 0; padding: 0 10px; border-radius: 8px; font-size: 11px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; }
 .tlay[hidden], .tlay-bar[hidden] { display: none; }
 .tlay-bar { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(15,23,36,.88); color: #fff; font-size: 12px; z-index: 40; }
 .tlay-bar button { min-height: 0; padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; }
@@ -3310,7 +3310,10 @@ const TOUCH_WORDS = [
   [/按 F 或開始走路/g, '點互動鈕或開始走路'], [/按 F 打開電腦/g, '點互動鈕打開電腦'],
   [/再按 Q/g, '再按「接球」'], [/按 F/g, '按「傳球」'],
 ];
+// 2026-12-02 使用者：「左鍵站發、右鍵站飄…」這種教操作的提示都拿掉（新手教學、按鍵面板已經教了）；結果類提示（持球、發球失誤…）照常
+const TOAST_HOWTO = /左鍵|右鍵|滾輪|空白鍵|按住|按一下|再按|Esc|（[A-Z]）|[A-Z] 換|拖曳/;
 function toast(msg, ms = 3200) {
+  if (window.__walk && TOAST_HOWTO.test(String(msg))) return;
   if (window.__walk && matchMedia('(pointer: coarse)').matches) for (const [re, to] of TOUCH_WORDS) msg = msg.replace(re, to);
   const t = $('toast'); t.textContent = msg; t.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
@@ -9584,7 +9587,7 @@ function recFrame(t, idOf) {
   // 第 7 欄：畫面上的轉速（每秒幾弧度，0＝不轉），重播照這個轉（扣球、跳發轉得快；飄球不轉）
   for (const b of balls) bl.push([recId(b.m), +b.m.position.x.toFixed(3), +b.m.position.y.toFixed(3), +b.m.position.z.toFixed(3), 0, 0, +ballSpinRate(b).toFixed(1)]);
   if (walk.hold) { const v = new THREE.Vector3(); walk.hold.getWorldPosition(v); bl.push([recId(walk.hold), +v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3), 1]); }
-  for (const s0 of [walk.spike, walk.serve]) if (s0 && s0.ball && !s0.hit) bl.push([recId(s0.ball), +s0.ball.position.x.toFixed(3), +s0.ball.position.y.toFixed(3), +s0.ball.position.z.toFixed(3), 1]);
+  for (const s0 of [walk.spike, walk.serve, walk.jserve])   /* 2026-12-02：跳發的拋球也要錄（以前 ACE 重播沒有拋球） */ if (s0 && s0.ball && !s0.hit) bl.push([recId(s0.ball), +s0.ball.position.x.toFixed(3), +s0.ball.position.y.toFixed(3), +s0.ball.position.z.toFixed(3), 1]);
   for (const p2 of NET.peers.values()) if (p2.ball && p2.ball.visible) bl.push([recId(p2.ball), +p2.ball.position.x.toFixed(3), +p2.ball.position.y.toFixed(3), +p2.ball.position.z.toFixed(3), 1]);
   // 第 10 欄：攔網時雙手往左右移多少（重播的攔網手才會跟著實際左右揮）
   // 第 11 欄：哪一隊（比賽中才有，-1＝沒分隊）：重播照隊伍穿隊服（以前沒記，重播時對手跟我們穿一樣的衣服）
@@ -15323,12 +15326,12 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   {
     const KEY = 'vb.touchLayout', load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (er) { return {}; } };
     const apply = () => { const L = load(); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act]; if (v) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } } };
-    apply();
+    apply(); window.vbTouchLayoutApply = apply;   /* 設定 → 控制（手機）用 */
     const eb = document.createElement('button'); eb.type = 'button'; eb.className = 'tlay'; eb.id = 'tlay'; eb.hidden = true; eb.textContent = '調整按鍵'; $('tmenu').after(eb);
     const bar = document.createElement('div'); bar.className = 'tlay-bar'; bar.hidden = true; bar.innerHTML = '<span>拖曳按鍵到順手的位置</span><button type="button" data-l="reset">重設</button><button type="button" data-l="done">完成</button>'; $('tmenu').after(bar);
     const mode = (on) => { document.body.classList.toggle('tb-edit', on); bar.hidden = !on; eb.hidden = on || menu.hidden; };
     for (const el of [eb, bar]) el.addEventListener('pointerdown', (e) => e.stopPropagation());
-    eb.addEventListener('click', (e) => { e.stopPropagation(); mode(true); });
+    eb.addEventListener('click', (e) => { e.stopPropagation(); mode(true); }); window.vbTouchLayoutEdit = () => mode(true);
     bar.addEventListener('click', (e) => { e.stopPropagation(); const l = e.target.closest('button')?.dataset.l; if (l === 'reset') { try { localStorage.removeItem(KEY); } catch (er) { /* ignore */ } apply(); } else if (l === 'done') mode(false); });
     let ed = null; const editing = () => document.body.classList.contains('tb-edit');
     pad.addEventListener('pointerdown', (e) => {   // 調整中：按鈕只拖、不出招（capture：比按鈕自己的監聽先收到）

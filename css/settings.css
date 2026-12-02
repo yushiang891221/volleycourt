@@ -17,3 +17,6 @@
 .keyboard-num [data-physical="NumpadAdd"]{grid-column:4;grid-row:2 / span 2;height:auto}.keyboard-num [data-physical="NumpadEnter"]{grid-column:4;grid-row:4 / span 2;height:auto}.keyboard-num [data-physical="Numpad0"]{grid-column:span 2}
 
 .control-keyboard button.control-key{cursor:pointer;margin:0;font:inherit}.control-keyboard .control-key:hover{border-color:#ffd44b}.control-keyboard .control-key.capturing{outline:2px solid #ffd44b}.hotkey-editor{padding:12px;border:1px solid #4b6178;border-radius:8px}.hotkey-editor p{font-size:13px}.hotkey-editor select{max-width:55%;padding:6px}
+
+/* 2026-12-02 使用者：手機的「控制」頁不顯示電腦鍵盤，改成調整按鍵位置（settings.js） */
+@media (pointer: coarse) { .vb-settings .control-keyboard, .vb-settings .hotkey-editor, .vb-settings [data-reset-keys] { display: none !important; } }

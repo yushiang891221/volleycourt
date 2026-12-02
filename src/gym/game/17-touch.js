@@ -192,12 +192,12 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   {
     const KEY = 'vb.touchLayout', load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (er) { return {}; } };
     const apply = () => { const L = load(); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act]; if (v) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } } };
-    apply();
+    apply(); window.vbTouchLayoutApply = apply;   /* 設定 → 控制（手機）用 */
     const eb = document.createElement('button'); eb.type = 'button'; eb.className = 'tlay'; eb.id = 'tlay'; eb.hidden = true; eb.textContent = '調整按鍵'; $('tmenu').after(eb);
     const bar = document.createElement('div'); bar.className = 'tlay-bar'; bar.hidden = true; bar.innerHTML = '<span>拖曳按鍵到順手的位置</span><button type="button" data-l="reset">重設</button><button type="button" data-l="done">完成</button>'; $('tmenu').after(bar);
     const mode = (on) => { document.body.classList.toggle('tb-edit', on); bar.hidden = !on; eb.hidden = on || menu.hidden; };
     for (const el of [eb, bar]) el.addEventListener('pointerdown', (e) => e.stopPropagation());
-    eb.addEventListener('click', (e) => { e.stopPropagation(); mode(true); });
+    eb.addEventListener('click', (e) => { e.stopPropagation(); mode(true); }); window.vbTouchLayoutEdit = () => mode(true);
     bar.addEventListener('click', (e) => { e.stopPropagation(); const l = e.target.closest('button')?.dataset.l; if (l === 'reset') { try { localStorage.removeItem(KEY); } catch (er) { /* ignore */ } apply(); } else if (l === 'done') mode(false); });
     let ed = null; const editing = () => document.body.classList.contains('tb-edit');
     pad.addEventListener('pointerdown', (e) => {   // 調整中：按鈕只拖、不出招（capture：比按鈕自己的監聽先收到）
