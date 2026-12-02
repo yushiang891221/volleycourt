@@ -278,6 +278,31 @@ function vbBurst(pos, color, n, speed, size = 0.05, flat = false) {
   const m = new THREE.Points(g, new THREE.PointsMaterial({ color, size: size * clamp(pos.distanceTo(camera.position) / 1.6, 0.3, 1), map: VB.dot, transparent: true, opacity: 1, depthWrite: false })); m.frustumCulled = false; scene.add(m);
   (VB.parts = VB.parts || []).push({ m, V, t: 0 });
 }
+// 第一次拿球、第一次碰球不卡（2026-12-02 量到：第一次拿球畫面停 0.5 秒、第一次舉球停 0.22 秒；其中約 0.1 秒是第一次放擊球聲時才做殘響）：
+//   第一人稱的手、光帶、光圈、光點第一次出現時顯示卡要先把畫法準備好（編譯）。進遊戲後先在背景準備一次；
+//   準備用的東西留著（藏起來）不釋放——釋放了，準備好的畫法也會跟著丟掉，第一次用時又要重來
+const WARM = { done: false, keep: [] };
+function vbWarmFx() {
+  if (WARM.done || (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE)) return; WARM.done = true;
+  const far = new THREE.Vector3(0, -50, 0), show = [];
+  const glow = vbTrailMesh(), core = vbTrailMesh(true), halo = vbHaloSprite(new THREE.Color('#FFFFFF'));
+  for (const m of [glow, core]) { m.geometry.setDrawRange(0, 6); }
+  for (const m of [glow, core, halo]) { m.position.copy(far); m.visible = true; show.push(m); WARM.keep.push(m); }
+  { const P = vbManualSetPathMake(); P.g.visible = true; show.push(P.g); }   // 按住 Q／E 時的舉球路線、落點圈（done 會再藏起來，之後照常由舉球開關）
+  try { if (SFX.on) { if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)(); sfxBus(SFX.ctx); } } catch (e) { /* 不支援就安靜 */ }   // 擊球聲的球館殘響：第一次碰球才算要 0.1 秒（每一種碰球的第一下都會頓）
+  vbBurst(far, '#FFFFFF', 2, 0);   // 光點：0.38 秒後自己收掉（同一種畫法的材質之後都共用）
+  // 第一人稱的手（新角色）：先擺一次姿勢把它做出來，再跟著一起準備
+  const hv = hands.visible;
+  try { if (!armL.cur) { const p0 = pose; pose = 'hold'; applyPose(0, true); pose = p0; } fpArmLook(); fpRealArms(); } catch (e) { console.warn('[預先準備] 手', e); }
+  hands.visible = true;
+  const done = () => { hands.visible = hv; for (const m of show) m.visible = false; };
+  try {
+    // 要照遊戲真正的畫法準備：場景是先畫到後製用的暫存畫面（composer），不是直接畫到螢幕，兩種的畫法不一樣
+    const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer);
+    let p = null; try { p = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), null); } finally { renderer.setRenderTarget(rt); }
+    if (p && p.then) p.then(done, done); else done();
+  } catch (e) { done(); console.warn('[預先準備]', e); }
+}
 function vbParts(dt) {
   VB.parts = (VB.parts || []).filter((q) => {
     q.t += dt; const a = q.m.geometry.attributes.position;

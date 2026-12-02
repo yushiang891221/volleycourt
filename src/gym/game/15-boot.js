@@ -34,6 +34,7 @@ function start(hot) {
   resize(); fullRefresh(); frameView(hot && hot.view ? hot.view : 'bird'); firstOrbit = false;
   renderPlan(); fitPlan(); renderPlan(); planToolState();
   tick();
+  setTimeout(() => { try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } }, 2500);   // 第一次拿球、碰球不卡
   if (note) toast(note);
   renderHist();
   if (!window.__siteId && !window.__venueId && !viaLink) { markClean(); syncFreePlan(); }

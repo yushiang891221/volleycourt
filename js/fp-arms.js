@@ -353,7 +353,7 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {
   for (const sd of ['l', 'r']) {
     const sx = sd === 'l' ? -1 : 1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd];
     // 目標：扣球照時間表，其他照姿勢表；平滑靠過去（甩的時候幾乎不平滑，才有速度）
-    const src = swinging ? { S: V(sx * 0.19, -0.27, 0.06), ...swingAt(sd, R.tt) } : arms[sd], rate = kind === 'swing' ? 1 : 1 - Math.exp(-dt * (R.lead ? 40 : 24));
+    const tr = opt.track || 0, src = swinging ? { S: V(sx * 0.19, -0.27, 0.06), ...swingAt(sd, R.tt) } : arms[sd], rate = kind === 'swing' ? 1 : Math.max(tr, 1 - Math.exp(-dt * (R.lead ? 40 : 24)));   // tr＝舉球包著球：手直接跟著球
     const cur = R.cur[sd] || (R.cur[sd] = { S: src.S.clone(), E: src.E.clone(), W: src.W.clone(), F: src.F.clone(), N: src.N.clone() });
     for (const n of ['S', 'E', 'W', 'F', 'N']) cur[n].lerp(src[n], rate); cur.F.normalize(); cur.N.normalize();
     const own = kind !== 'swing' || sd === 'r' ? 1 : 0.25, S = toW(cur.S), W = toW(cur.W.clone().addScaledVector(kick.p, own)), hint = toW(cur.E.clone().addScaledVector(kick.p, own * 0.5));

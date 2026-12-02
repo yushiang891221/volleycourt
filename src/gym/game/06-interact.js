@@ -575,7 +575,7 @@ function fpRealArms() {
   }
   if (!FP_REAL.R) return;
   const of = (arm) => ({ S: arm.sh, E: arm.cur.e, W: arm.cur.w, F: arm.cur.f, N: arm.cur.n });
-  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt, { lead: !!(walk.swing && !walk.swing.done), stop: FP_HIT.stop > 0, kick: FP_HIT, snap: gap > 0.15 });   /* FP_HIT＝被球撞到的反彈（11-volley-control） */
+  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt, { lead: !!(walk.swing && !walk.swing.done), stop: FP_HIT.stop > 0, kick: FP_HIT, track: FP_CUP.w, snap: gap > 0.15 });   /* FP_HIT＝被球撞到的反彈（11-volley-control） */
 }
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 // 姿勢（鏡頭座標：x 右、y 上、z 往後；鏡頭看 -z）。e 手肘、w 手腕、f 手指方向、n 掌心方向、c 手指彎曲
@@ -616,6 +616,7 @@ POSE.jumpUp = pair({ e: [-0.36, -0.65, -0.35], w: [-0.2, -0.06, -0.3], f: [0.02,
 // 攔網：兩手往上往前伸、手掌朝前（手在畫面上緣看得到）
 POSE.block = pair({ e: [-1.0, -0.25, 0.1], w: [-0.135, 0.03, -0.3], f: [0.07, 0.92, -0.38], n: [0.04, -0.38, -0.92], c: 0.05 });   // 2026-12-02 使用者：手再高一點、離眼睛遠一點，兩手中間球過不去；手臂打直（js/fp-arms.js STRAIGHT），大拇指往斜上方。只改畫面，攔網判定不看這裡
 let pose = 'hold';
+const FP_CUP = { w: 0 };   // 舉球迎球的程度（給 js/fp-arms.js：手直接跟著球、不平滑）
 const _w1 = new THREE.Vector3(), _w2 = new THREE.Vector3(), _w0 = new THREE.Vector3();
 const _ikD = new THREE.Vector3(), _ikP = new THREE.Vector3();
 const FP_PIV = new THREE.Vector3(0, -0.27, 0.06), _tiltQ = new THREE.Quaternion(), _tiltE = new THREE.Euler();   // 轉平台的軸心：兩肩中間
@@ -637,13 +638,35 @@ function fpNetPlane() {
   const r = (ct.c.rot * Math.PI) / 180, sg = Math.sign(ct.lx) || 1;
   return { x: ct.c.x, z: ct.c.z, nx: sg * Math.cos(r), nz: -sg * Math.sin(r), top: NETS[state.net].h };
 }
+// 舉球迎球（2026-12-02 使用者）：按住 Q／E 手在額頭前上方等；球進來時手先貼合球（從後下方兩側包住），
+//   再跟著球的慣性往額頭靠一點（手就是跟著真正的球走，往下掉多少就跟多少，不另外編位置），碰到球的那一刻才推出去。
+//   這段只有零點幾秒，球不會停在手上；只改畫面，判定（vbManualSetStep）不變
+const _cupB = new THREE.Vector3();
+function fpSetCup() {
+  if (pose !== 'set' || !(walk.setAim || walk.setQ)) return null;
+  const s = walk.setQ, b = s && s.b ? s.b : (vbManualSetBall() || {}).b; if (!b || !balls.includes(b)) return null;
+  const H = vbManualSetHand(), t = vbOverheadClosest(b.m.position, b.v, H).t / VB.ts;   // 還要幾秒碰到球（負的＝已經過了）
+  const sm = (a, z, x) => { const u = clamp((x - a) / (z - a), 0, 1); return u * u * (3 - 2 * u); };
+  const w = sm(0.22, 0.08, t) * (t > -0.1 ? 1 : 0); if (w < 0.01) return null;   // 剩 0.22 秒才把手迎上去、0.08 秒前貼好；球掉過頭就放開
+  // 手在碰球點上方約 8 公分（沿著來球的方向）等球；球到了才跟著球往額頭走，最多到碰球點下方 3 公分（約 0.05 秒的事），之後就推出去
+  const tc = Math.max(0, t) * VB.ts, v = b.v, C = _cupB.set(b.m.position.x + v.x * tc, b.m.position.y + v.y * tc - 4.9 * tc * tc, b.m.position.z + v.z * tc);
+  const vy = v.y - 9.8 * tc, sp = Math.hypot(v.x, vy, v.z) || 1, off = clamp(sp * t, -0.03, 0.08);
+  C.x -= v.x / sp * off; C.y -= vy / sp * off; C.z -= v.z / sp * off;
+  camera.updateMatrixWorld(true); hands.updateMatrixWorld(true); hands.worldToLocal(C);
+  return { w, b: C };
+}
+function cupPose(tgt, cup, side) {   // 手腕在球的後下方兩側、手指往球頂包、掌心朝球心
+  const B = cup.b, Wr = [B.x + side * 0.112, B.y - 0.075, B.z + 0.075], to = [B.x - Wr[0], B.y + 0.05 - Wr[1], B.z - Wr[2]], m = (a, c) => a.map((v, i) => v + (c[i] - v) * cup.w);
+  return { ...tgt, w: m(tgt.w, Wr), f: m(tgt.f, [-side * 0.38, 0.78, -0.5]), n: m(tgt.n, to), e: m(tgt.e, [side * 0.75, -0.62, -0.15]), c: tgt.c + (0.48 - tgt.c) * cup.w };
+}
 function applyPose(dt, snap) {
   const fresh = hands.visible && !hands.userData.shown; hands.userData.shown = hands.visible;
   if (fresh && (pose === 'setPush' || pose === 'setBack')) { const p0 = pose; pose = 'set'; applyPose(0, true); pose = p0; }   // 手剛出現就是舉球：從額頭前的準備手型開始推，不要從拿球的位置慢慢飄過來
   camera.updateMatrixWorld(true);
   const NP = fpNetPlane();
-  const P = POSE[pose] || POSE.hold, k = snap ? 1 : 1 - Math.exp(-dt * 18);
-  for (const [arm, tgt] of [[armL, P.L], [armR, P.R]]) {
+  const P = POSE[pose] || POSE.hold, k = snap ? 1 : 1 - Math.exp(-dt * 18), CUP = fpSetCup(); FP_CUP.w = CUP ? CUP.w : 0;
+  for (const [arm, tgt0] of [[armL, P.L], [armR, P.R]]) {
+    const tgt = CUP ? cupPose(tgt0, CUP, arm.side) : tgt0;
     if (!arm.cur || snap) arm.cur = { e: V3(tgt.e), w: V3(tgt.w), f: V3(tgt.f).normalize(), n: V3(tgt.n).normalize(), c: tgt.c };
     const c = arm.cur;
     // 按住 V 轉手臂平台（照參考圖：球在哪一側就壓低那一側的肩膀）：整個上半身連肩膀一起轉（往那側轉＋那側肩膀往下），
@@ -653,7 +676,7 @@ function applyPose(dt, snap) {
     const tl = arm.tilt; _tiltE.set(0, -tl * 0.75, tl * 0.45, 'YXZ');   /* 2026-11-30 加大：手往旁邊約 0.45 m、平台中心約 0.36 m，跟第三人稱和碰球判定一樣 */ _tiltQ.setFromEuler(_tiltE);   /* 往右轉（手到右邊）＋右肩往上 */
     const rotP = (a) => V3(a).sub(FP_PIV).applyQuaternion(_tiltQ).add(FP_PIV), rotD = (a) => V3(a).applyQuaternion(_tiltQ);
     (arm.sh || (arm.sh = new THREE.Vector3())).copy(rotP([FP_SH[0] * arm.side, FP_SH[1], FP_SH[2]]));
-    const kt = rt || Math.abs(tl) > 0.02 ? Math.max(k, 1 - Math.exp(-dt * 45)) : k;   // 轉平台時手緊跟著（不要比判定慢）
+    const kt = CUP ? Math.max(k, CUP.w) : rt || Math.abs(tl) > 0.02 ? Math.max(k, 1 - Math.exp(-dt * 45)) : k;   // 包著球：手緊跟著球（不平滑，不然會落後）   // 轉平台時手緊跟著（不要比判定慢）
     c.e.lerp(rotP(tgt.e), kt); c.w.lerp(rotP(tgt.w), kt); c.f.lerp(rotD(tgt.f).normalize(), k).normalize(); c.n.lerp(rotD(tgt.n).normalize(), k).normalize(); c.c += (tgt.c - c.c) * k;
     // 網子：指尖（手腕往手指方向 17 cm）離網面至少 6 cm；手腕已經高過網子上緣＝手伸過網上方（攔網本來就可以），不擋
     if (NP) {
