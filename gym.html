@@ -39,26 +39,31 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
 #ranked-loading[data-mode="2v2"] .rl-art{background:radial-gradient(circle,rgba(120,40,28,.34) 0 4px,transparent 5px) 0 0/34px 34px,linear-gradient(108deg,#D8583A 0 49.4%,#FFF4DF 49.4% 50.6%,#0E8981 50.6%)}
 #ranked-loading[data-mode="6v6"] .rl-art{background:radial-gradient(circle,rgba(18,45,80,.3) 0 4px,transparent 5px) 0 0/34px 34px,linear-gradient(180deg,#D8583A 0 49.5%,#FFF4DF 49.5% 50.5%,#0E8981 50.5%)}
 .rl-character-stage{position:absolute;inset:0;z-index:1;pointer-events:none}.rl-character-stage canvas{display:block;width:100%;height:100%}
-.rl-head{position:absolute;top:max(18px,env(safe-area-inset-top));left:max(24px,env(safe-area-inset-left));z-index:2}
+.rl-head{position:absolute;top:max(18px,env(safe-area-inset-top));left:max(24px,env(safe-area-inset-left));z-index:4}
 .rl-kicker{display:block;color:#f5b84c!important;background:#102345;padding:3px 10px;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);font-family:'Anton',sans-serif;font-size:14px;letter-spacing:.13em}
 .rl-head h1{margin:2px 0;color:#fff2d3!important;font:400 clamp(26px,3.3vw,46px)/.95 'Anton','Noto Sans TC',sans-serif;text-shadow:2px 2px 0 #d65b3d,4px 4px 0 #122342;letter-spacing:.04em}
-.rl-two-teams{position:absolute;left:3%;right:3%;bottom:16%;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rl-two-teams{position:absolute;left:3%;right:3%;bottom:10%;height:27%;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #ranked-loading[data-mode="6v6"] .rl-two-teams{display:none}
-#ranked-loading[data-mode="6v6"] .rl-head{display:none}
-.rl-team{min-width:0;padding:10px 12px;background:rgba(7,20,43,.84);border:1px solid rgba(255,244,223,.7);box-shadow:4px 4px 0 rgba(10,20,37,.6)}
-.rl-team h2{margin:0 0 6px;color:#f9bd4d;font-size:14px;font-weight:900;letter-spacing:.08em}
-.rl-players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.rl-player{display:grid;grid-template-columns:34px minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:7px;align-items:center;min-width:0;padding:6px 7px;background:rgba(20,43,77,.86);border-left:3px solid #f6b843}
-.rl-team:nth-child(2) .rl-player,.rl-six-row.away .rl-player{border-left-color:#22A99B}.rl-team:nth-child(2) .rl-player i,.rl-six-row.away .rl-player i{background:#0E8981}
-.rl-player i{grid-row:1/4;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#d95c3d;color:#fff1d2;font:20px 'Anton',sans-serif;font-style:normal;text-shadow:1px 1px 0 #152746}
-.rl-player strong,.rl-player span,.rl-player small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rl-player strong{font-size:13px;line-height:1.25;color:#fff4df}.rl-player span{font-size:11px;color:#d6e1ec;line-height:1.3}.rl-player small{font-size:10px;color:#ffc34a;line-height:1.3}
+.rl-team{display:flex;flex-direction:column;min-width:0;min-height:0;}
+.rl-team h2{margin:0 0 5px;color:#fff4df;font-size:14px;font-weight:900;letter-spacing:.08em;text-shadow:1px 2px 0 #102345}
+.rl-players{display:grid;flex:1;min-height:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rl-slot{position:relative;display:flex;align-items:flex-end;min-width:0;min-height:0;overflow:hidden;border:1px solid rgba(255,244,223,.54);background:linear-gradient(180deg,rgba(242,138,61,.05),rgba(10,29,52,.32));}
+.rl-team:nth-child(2) .rl-slot{background:linear-gradient(180deg,rgba(34,169,155,.06),rgba(10,29,52,.32))}
+.rl-player{position:relative;z-index:2;display:grid;grid-template-columns:56px minmax(0,1fr);grid-template-rows:auto auto;column-gap:6px;align-items:center;box-sizing:border-box;width:100%;min-width:0;padding:5px 7px;background:rgba(10,27,51,.92);border-left:3px solid #f6b843;text-align:left}
+.rl-team:nth-child(2) .rl-player,.rl-six-row.away .rl-player{border-left-color:#22A99B}
+.rl-avatar{grid-row:1/3;display:block;width:48px;height:48px;object-fit:cover;object-position:50% 50%;border-radius:50%;background:#12264D;border:1px solid #FFB81C88;box-shadow:0 1px 3px #07152e}
+.rl-player strong,.rl-player small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rl-player strong{font-size:14px;line-height:1.25;color:#fff4df}.rl-player small{font-size:12px;color:#ffc34a;line-height:1.3}
 .rl-six-teams{position:absolute;inset:0;z-index:2;display:none;pointer-events:none}
 #ranked-loading[data-mode="6v6"] .rl-six-teams{display:block}
-.rl-six-row{position:absolute;left:2%;right:2%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:8px;background:rgba(7,20,43,.88);border:1px solid rgba(255,244,223,.7);box-shadow:4px 4px 0 rgba(10,20,37,.6)}
-.rl-six-row.home{top:max(10px,env(safe-area-inset-top));}.rl-six-row.away{bottom:max(10px,env(safe-area-inset-bottom))}
-.rl-six-row h2{grid-column:1/-1;margin:0;color:#f9bd4d;font-size:12px;letter-spacing:.08em}
-.rl-six-row .rl-player{grid-template-columns:24px minmax(0,1fr);padding:4px;column-gap:5px}.rl-six-row .rl-player i{width:23px;height:23px;font-size:16px}.rl-six-row .rl-player strong{font-size:11px}.rl-six-row .rl-player span{font-size:9px}.rl-six-row .rl-player small{font-size:9px}
+.rl-six-row{position:absolute;left:2%;right:2%;height:42%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;padding:0}
+.rl-six-row.home{top:4%;}.rl-six-row.away{bottom:4%}
+.rl-six-slot{background:linear-gradient(180deg,rgba(216,88,58,.3),rgba(9,27,50,.13));border-top:3px solid rgba(255,190,62,.95)}
+.rl-six-row.away .rl-six-slot{background:linear-gradient(180deg,rgba(14,137,129,.3),rgba(9,27,50,.13));border-top-color:rgba(111,226,209,.95)}
+.rl-six-row .rl-player{position:absolute;left:4px;right:4px;bottom:6px;grid-template-columns:42px minmax(0,1fr);grid-template-rows:auto auto;padding:5px;column-gap:5px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.rl-six-row .rl-avatar{width:36px;height:36px}.rl-six-row .rl-player strong{font-size:12px}.rl-six-row .rl-player small{font-size:10px}
+.rl-center-divider{display:none}
+#ranked-loading[data-mode="6v6"] .rl-center-divider{display:block;position:absolute;left:0;right:0;top:50%;height:3px;z-index:2;background:linear-gradient(90deg,#f6b843,#fff4df 48%,#fff4df 52%,#22A99B);box-shadow:0 0 14px rgba(255,244,223,.65)}
 .rl-progress{position:absolute;left:50%;bottom:3.5%;z-index:3;transform:translateX(-50%);display:grid;grid-template-columns:auto minmax(180px,min(34vw,480px));align-items:center;gap:4px 12px;width:max-content;max-width:92vw;padding:10px 16px;background:rgba(7,20,43,.88);border:1px solid #fff4df;box-shadow:4px 4px 0 rgba(10,20,37,.7)}
 .rl-progress-number{grid-row:1/3;color:#fff1d2;font:400 clamp(34px,5vw,58px)/.85 'Anton','Noto Sans TC',sans-serif;text-shadow:3px 3px 0 #d65b3d,5px 5px 0 #102345;white-space:nowrap}
 .rl-progress-number small{color:#ffc34a;font:inherit;letter-spacing:.02em}
@@ -66,7 +71,10 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
 .rl-track i{display:block;width:0;height:100%;background:linear-gradient(90deg,#ffbd39,#db5943);transition:width .12s linear}
 .rl-stage{grid-column:2;margin:0;color:#fff4df!important;font-size:12px;letter-spacing:.04em}
 .rl-back{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));z-index:4;padding:6px 10px;background:rgba(7,20,43,.82);color:#fff4df!important;border:1px solid #fff4df;text-decoration:none}
-#ranked-loading[data-mode="6v6"] .rl-progress{top:50%;bottom:auto;transform:translate(-50%,-50%)}
+#ranked-loading[data-mode="6v6"] .rl-progress{top:50%;bottom:auto;transform:translate(-50%,-50%);grid-template-columns:auto minmax(180px,min(32vw,420px));gap:2px 10px;max-width:78vw;padding:5px 12px;background:rgba(7,20,43,.96)}
+#ranked-loading[data-mode="6v6"] .rl-progress-number{font-size:clamp(25px,3vw,38px)}
+#ranked-loading[data-mode="6v6"] .rl-track{height:13px}
+#ranked-loading[data-mode="6v6"] .rl-stage{font-size:10px}
 .room-entry #game-loading:not(.done) .entry-box{display:none}.room-entry #game-loading:not(.done) #room-loading{display:block}
 #room-loading{display:none;position:absolute;inset:0;overflow:hidden;background:radial-gradient(circle,rgba(194,112,0,.52) 0 7px,transparent 8px) 0 0/48px 48px,linear-gradient(110deg,#ffc029,#f6ad17);color:#fff4df;font-family:'Noto Sans TC',sans-serif}
 .room-loading-video{position:absolute;left:3%;top:2%;width:94%;height:90%;object-fit:contain;background:transparent}
@@ -83,8 +91,9 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
 .room-loading-track i{display:block;width:0;height:100%;background:linear-gradient(90deg,#ffbd39,#db5943);transition:width .24s ease}
 .room-loading-back{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));z-index:2;padding:6px 10px;background:rgba(7,20,43,.78);color:#fff4df!important;border:1px solid rgba(255,244,223,.8);text-decoration:none}
 @media(max-width:720px){.room-loading-head{left:5%;top:7%}.room-loading-head b{font-size:clamp(42px,9vw,70px)}.room-loading-head span{min-width:0;height:42px;margin-top:clamp(30px,7vh,56px);padding:6px 12px;font-size:12px;max-width:88vw;overflow:hidden;text-overflow:ellipsis}.room-loading-progress{bottom:max(12px,env(safe-area-inset-bottom));grid-template-columns:auto minmax(0,1fr);gap:6px 9px;padding:9px 11px}.room-loading-number{font-size:30px}.room-loading-track{height:14px}.room-loading-back{font-size:11px;padding:4px 7px}}
-@media(max-width:720px){.rl-head{top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left))}.rl-head h1{font-size:clamp(38px,10vw,64px)}.rl-kicker{font-size:11px}.rl-two-teams{left:2%;right:2%;bottom:18%;gap:5px}.rl-team{padding:6px}.rl-team h2{font-size:11px;margin-bottom:4px}.rl-players{gap:4px}.rl-player{grid-template-columns:24px minmax(0,1fr);padding:4px;gap:0 4px}.rl-player i{width:23px;height:23px;font-size:16px}.rl-player strong{font-size:10px}.rl-player span,.rl-player small{font-size:8px}.rl-progress{bottom:3%;grid-template-columns:auto minmax(130px,55vw);gap:3px 8px;padding:7px 10px}.rl-progress-number{font-size:34px}.rl-track{height:13px}.rl-stage{font-size:10px}.rl-back{font-size:11px;padding:4px 7px}}
-@media(max-width:900px){.rl-six-row{left:1%;right:1%;gap:3px;padding:5px}.rl-six-row .rl-player{grid-template-columns:20px minmax(0,1fr);padding:3px;gap:0 3px}.rl-six-row .rl-player i{width:19px;height:19px;font-size:13px}.rl-six-row .rl-player strong{font-size:9px}.rl-six-row .rl-player span,.rl-six-row .rl-player small{font-size:7px}.rl-six-row h2{font-size:10px}}
+@media(max-width:720px){.rl-head{top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left))}.rl-head h1{font-size:clamp(26px,7vw,40px)}.rl-kicker{font-size:11px}.rl-two-teams{left:2%;right:2%;bottom:14%;height:28%;gap:5px}.rl-team h2{font-size:10px;margin-bottom:3px}.rl-players{gap:4px}.rl-slot{border-radius:2px}.rl-player{grid-template-columns:32px minmax(0,1fr);grid-template-rows:auto auto;padding:3px;gap:0 4px}.rl-avatar{width:28px;height:28px}.rl-player strong{font-size:9px}.rl-player small{font-size:8px}.rl-progress{bottom:2%;grid-template-columns:auto minmax(120px,52vw);gap:3px 7px;padding:6px 8px}.rl-progress-number{font-size:30px}.rl-track{height:12px}.rl-stage{font-size:9px}.rl-back{font-size:11px;padding:4px 7px}}
+@media(max-width:900px){.rl-six-row{left:1%;right:1%;height:42%;gap:3px}.rl-six-row .rl-player{left:2px;right:2px;bottom:4px;grid-template-columns:28px minmax(0,1fr);padding:3px;gap:0 3px}.rl-six-row .rl-avatar{width:24px;height:24px}.rl-six-row .rl-player strong{font-size:9px}.rl-six-row .rl-player small{font-size:7px}}
+@media(max-width:720px){#ranked-loading[data-mode="6v6"] .rl-progress{box-sizing:border-box;width:min(78vw,460px);grid-template-columns:auto minmax(0,1fr)}#ranked-loading[data-mode="6v6"] .rl-progress-number{font-size:26px}#ranked-loading[data-mode="6v6"] .rl-track{height:10px}}
 .room-info{position:absolute;left:14px;top:12px;max-width:390px;padding:10px 14px;background:#111c2deb;border:1px solid #516078;border-radius:9px;pointer-events:auto;color:#e7edf6;font-size:12px}.room-info summary{cursor:pointer;color:#66d2bc}.room-info ul{margin:8px 0 0;padding-left:20px;max-height:160px;overflow:auto}.room-info p{margin:4px 0}.room-info details{margin-top:5px}
 #room-panel{position:absolute;right:14px;top:56px;padding:16px;background:#111c2d;border:1px solid #ed9458;border-radius:9px;pointer-events:auto;color:#eee}#room-panel[hidden],#w-host[hidden]{display:none!important}.walk-top{z-index:20}html.phone-walk .walk-top{display:flex!important}html.phone-walk .wk-fs{display:none!important}
 #walk-ui.settings-no-cues #wk-keys,#walk-ui.settings-no-cues #walk-help,#walk-ui.settings-no-cues #vb-cue,#walk-ui.settings-no-cues #vb-keycue,#walk-ui.settings-no-cues #wk-lock{display:none!important}
@@ -973,8 +982,9 @@ body.lobby-mode .tlay { display: none !important; }
       <section class="rl-team"><h2>對手隊伍</h2><div class="rl-players" id="rl-away-2"></div></section>
     </div>
     <div class="rl-six-teams">
-      <section class="rl-six-row home"><h2>我方隊伍</h2><div class="rl-player-list" id="rl-home-6" style="display:contents"></div></section>
-      <section class="rl-six-row away"><h2>對手隊伍</h2><div class="rl-player-list" id="rl-away-6" style="display:contents"></div></section>
+      <section class="rl-six-row home" aria-label="我方隊伍"><div class="rl-player-list" id="rl-home-6" style="display:contents"></div></section>
+      <section class="rl-six-row away" aria-label="對手隊伍"><div class="rl-player-list" id="rl-away-6" style="display:contents"></div></section>
+      <div class="rl-center-divider" aria-hidden="true"></div>
     </div>
     <div class="rl-progress"><strong class="rl-progress-number"><span id="rl-percent">0</span><small>%</small></strong><div class="rl-track" role="progressbar" aria-label="積分賽載入進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="rl-fill"></i></div><p class="rl-stage" id="rl-stage">讀取配對資料</p></div>
     <a class="rl-back" href="index.html#lobby">回大廳</a>
@@ -1004,12 +1014,14 @@ body.lobby-mode .tlay { display: none !important; }
     const id = plan.picks?.[slot], info = plan.roster?.[slot] || null, name = info?.name || (id && plan.names?.[id]) || `AI 球員 ${slot % n + 1}`;
     const bot = !!info?.bot || !id, rating = Number(info?.rating ?? (bot && Number.isFinite(Number(plan.lv)) ? Number(plan.lv) * 2000 : NaN)), placed = Number(info?.placed) || 0;
     const tier = info?.tier || (bot || placed >= 10 ? rankFor(rating) : `定級中 ${placed}/10`);
+    const slotEl = document.createElement('div'); slotEl.className = `rl-slot${n === 6 ? ' rl-six-slot' : ''}`; slotEl.dataset.rosterSlot = String(slot);
     const card = document.createElement('div'); card.className = 'rl-player';
-    const initial = document.createElement('i'); initial.textContent = [...name][0] || '球';
+    const avatar = document.createElement('img'); avatar.className = 'rl-avatar'; avatar.alt = ''; avatar.decoding = 'async';
     const playerName = document.createElement('strong'); playerName.textContent = name + (id === params.get('me') ? '（你）' : '');
-    const title = document.createElement('span'); title.textContent = info?.title || (bot ? '電腦球員' : '未套用稱號');
-    const rank = document.createElement('small'); rank.textContent = `${tier} · ${Number.isFinite(rating) ? rating.toLocaleString('zh-TW') : '—'} 分`;
-    card.append(initial, playerName, title, rank); return card;
+    const title = info?.title || (bot ? '電腦球員' : '未套用稱號');
+    playerName.textContent += `　${title}`;
+    const rank = document.createElement('small'); rank.textContent = `${tier} ${Number.isFinite(rating) ? rating.toLocaleString('zh-TW') : '—'}分`;
+    card.append(avatar, playerName, rank); slotEl.append(card); return slotEl;
   }
   function showRankedRoster() {
     if (!ranked) return;
@@ -1032,6 +1044,21 @@ body.lobby-mode .tlay { display: none !important; }
     rankedValue = rankedTarget; paintRankedProgress(); rankedFrame = 0;
     for (const resolve of rankedWaiters.splice(0)) resolve();
   }
+  let rankedPortraitQueue = Promise.resolve();
+  window.renderRankedLoadingPortraits = () => {
+    const imgs = [...document.querySelectorAll('#ranked-loading .rl-avatar[data-look]')].filter(img => img.isConnected && img.dataset.painted !== img.dataset.look);
+    if (!imgs.length) return rankedPortraitQueue;
+    rankedPortraitQueue = rankedPortraitQueue.then(async () => {
+      const { preview } = await import('./js/character-panel.js');
+      for (const img of imgs) {
+        if (!img.isConnected || !img.dataset.look || img.dataset.painted === img.dataset.look) continue;
+        const look = img.dataset.look;
+        await preview(img, look, { w: 96, h: 96, head: true, jersey: 'orange' });
+        if (img.dataset.look === look) img.dataset.painted = look;
+      }
+    }).catch(error => console.warn('[積分載入頭像]', error));
+    return rankedPortraitQueue;
+  };
   showRankedRoster();
   window.entryProgress = (n, label) => {
     const value = Math.max(0, Math.min(100, Number(n) || 0)), stage = label || '準備球館';
@@ -1044,10 +1071,11 @@ body.lobby-mode .tlay { display: none !important; }
     entryFinishPromise = (async () => {
       await window.entryProgress(100, ranked ? '球隊已到場' : '場地載入完成');
       window.renderRankedLoadingCharacters?.();
+      const portraitsReady = ranked ? window.renderRankedLoadingPortraits?.() : null;
       if (minimumAfterCompleteMs > 0) {
         const previewRefresh = ranked ? setInterval(() => window.renderRankedLoadingCharacters?.(), 250) : 0;
         await window.entryProgress(100, '場地已就緒，準備進場');
-        await new Promise(resolve => setTimeout(resolve, minimumAfterCompleteMs));
+        await Promise.all([new Promise(resolve => setTimeout(resolve, minimumAfterCompleteMs)), portraitsReady]);
         if (previewRefresh) clearInterval(previewRefresh);
       }
       const cover = $('game-loading'); cover.classList.add('done'); setTimeout(() => { cover.hidden = true; }, 320);
@@ -8309,19 +8337,24 @@ window.renderRankedLoadingCharacters = () => {
     const stamp = JSON.stringify({ picks: plan.picks, me, peers: [...NET.peers].map(([id, p]) => [id, p.ch || '']) });
     if (R.made !== stamp) {
       while (R.sc.children.length > 2) R.sc.remove(R.sc.children[R.sc.children.length - 1]);
-      const span = six ? Math.min(halfW * 1.62, 12) : Math.min(halfW * 0.7, 5.2);
+      const edge = matchMedia('(max-width: 900px)').matches ? .99 : .98;
       for (let shown = 0; shown < 2; shown++) {
         const t = order[shown];
         for (let k = 0; k < n; k++) {
           const slot = t * n + k, id = plan.picks?.[slot], peer = id === me ? null : NET.peers.get(id);
           const look = (id ? (id === me ? myChar() : peer?.ch) : null) || aiLook(id ? `loading-${id}` : `ai${t}${k}`);
           const av = makeAvatar(t ? '#22A99B' : '#F28A3D', look, t), g = av.g;
-          const x = six ? -span / 2 + span * (k + .5) / n : (shown ? 1 : -1) * halfW * (k ? .25 : .75);
-          g.position.set(x, six ? (shown ? -1.55 : 1.55) : -0.15, 0); g.rotation.y = 0; g.scale.multiplyScalar(six ? .72 : 1.08); R.sc.add(g);
+          const x = six
+            ? -halfW * edge + (2 * halfW * edge) * (k + .5) / n
+            : (shown ? 1 : -1) * halfW * (shown ? (k ? .72 : .28) : (k ? .28 : .72));
+          g.position.set(x, six ? (shown ? -1.55 : 1.55) : -0.15, 0); g.rotation.y = 0; g.scale.multiplyScalar(six ? 1.45 : 2.0); R.sc.add(g);
+          const portrait = document.querySelector(`#ranked-loading [data-roster-slot="${slot}"] .rl-avatar`);
+          if (portrait && portrait.dataset.look !== look) portrait.dataset.look = look;
         }
       }
       R.made = stamp;
     }
+    window.renderRankedLoadingPortraits?.();
     R.gl.render(R.sc, R.cam);
   } catch (e) { console.warn('[配對載入角色] 顯示失敗', e); }
 };

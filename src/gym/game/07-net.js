@@ -640,19 +640,24 @@ window.renderRankedLoadingCharacters = () => {
     const stamp = JSON.stringify({ picks: plan.picks, me, peers: [...NET.peers].map(([id, p]) => [id, p.ch || '']) });
     if (R.made !== stamp) {
       while (R.sc.children.length > 2) R.sc.remove(R.sc.children[R.sc.children.length - 1]);
-      const span = six ? Math.min(halfW * 1.62, 12) : Math.min(halfW * 0.7, 5.2);
+      const edge = matchMedia('(max-width: 900px)').matches ? .99 : .98;
       for (let shown = 0; shown < 2; shown++) {
         const t = order[shown];
         for (let k = 0; k < n; k++) {
           const slot = t * n + k, id = plan.picks?.[slot], peer = id === me ? null : NET.peers.get(id);
           const look = (id ? (id === me ? myChar() : peer?.ch) : null) || aiLook(id ? `loading-${id}` : `ai${t}${k}`);
           const av = makeAvatar(t ? '#22A99B' : '#F28A3D', look, t), g = av.g;
-          const x = six ? -span / 2 + span * (k + .5) / n : (shown ? 1 : -1) * halfW * (k ? .25 : .75);
-          g.position.set(x, six ? (shown ? -1.55 : 1.55) : -0.15, 0); g.rotation.y = 0; g.scale.multiplyScalar(six ? .72 : 1.08); R.sc.add(g);
+          const x = six
+            ? -halfW * edge + (2 * halfW * edge) * (k + .5) / n
+            : (shown ? 1 : -1) * halfW * (shown ? (k ? .72 : .28) : (k ? .28 : .72));
+          g.position.set(x, six ? (shown ? -1.55 : 1.55) : -0.15, 0); g.rotation.y = 0; g.scale.multiplyScalar(six ? 1.45 : 2.0); R.sc.add(g);
+          const portrait = document.querySelector(`#ranked-loading [data-roster-slot="${slot}"] .rl-avatar`);
+          if (portrait && portrait.dataset.look !== look) portrait.dataset.look = look;
         }
       }
       R.made = stamp;
     }
+    window.renderRankedLoadingPortraits?.();
     R.gl.render(R.sc, R.cam);
   } catch (e) { console.warn('[配對載入角色] 顯示失敗', e); }
 };
