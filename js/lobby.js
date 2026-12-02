@@ -93,7 +93,7 @@ function renderPlayers(){
   const label=p.name+(p.self?'（你）':'');row.querySelector('strong').textContent=label;row.querySelector('strong').title='按右鍵查看更多';if(!p.self)row.querySelector('strong').dataset.player=p.name;
   row.querySelector('.player-level').textContent=p.no?`NO.${p.no}`:'';
   const state=row.querySelector('.state');state.textContent=p.status;
-  state.classList.toggle('busy',p.status==='比賽中');state.classList.toggle('practice',p.status==='練習中');state.classList.toggle('in-room',p.status==='房間中');list.append(row);
+  state.classList.toggle('busy',p.status==='比賽中');state.classList.toggle('practice',p.status==='練習中');state.classList.toggle('in-room',p.status==='房間中');state.classList.toggle('matching',p.status==='匹配中');list.append(row);
  }
  $('player-count').textContent=accounts===null?`${all.length} 人`:`在線 ${all.filter(p=>!p.offline).length} 人・共 ${all.length} 人`;$('player-note').textContent=connected?'在線狀態由大廳同步':'正在重新連線，名單可能尚未更新';
  fitPlayerPage();
@@ -134,7 +134,7 @@ function connectLobby(){if(client)return;startAccountList();client=VBLobby.conne
  // socket 在 onstate 返回後送 hello；微任務確保 party-sync 排在 hello 後。
  if(connected)queueMicrotask(()=>{if(client?.send({k:'party-sync'})){window.VBPartyBridge.ready=true;dispatchEvent(new Event('vb-party-ready'));}});$('connection-status').textContent=({online:'已連線',connecting:'連線中…',offline:'連不上 · 自動重試中'})[state];$('connection-dot').dataset.state=state;renderRooms();renderPlayers();
 },onmessage:m=>{
- if(m.k==='mm-status'){window.PlayOneLobby?.setMatchState(m);if(m.reason)notify(m.reason);}
+ if(m.k==='mm-status'){window.PlayOneLobby?.setMatchState(m);{const st=m.state==='searching'?'匹配中':'大廳中';if(st!==window.__mmShown){window.__mmShown=st;if(typeof client!=='undefined')client?.send({k:'hello',name:nickname||'球友',status:st});}}   /* 配對中：在線名單顯示「匹配中」 */if(m.reason)notify(m.reason);}
  if(m.k==='mm-error')notify(m.reason);
  if(m.k==='rating')window.PlayOneLobby?.setRatings(m.ratings);   /* WEB-030：自己的積分與段位 */
  if(m.k==='mm-found'){

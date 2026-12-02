@@ -92,7 +92,7 @@ h2 .icon, .count { color: var(--po-sun); text-shadow: none; }
 .card-number { color: var(--po-cream); background: var(--po-ink); border: 0; font-family: var(--pl-sport); font-weight: 400; font-size: 12px; border-radius: 0; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); padding-left: 8px; padding-right: 8px; }
 .badge { color: var(--po-ink); background: var(--po-cream); border: 1.5px solid var(--po-ink); border-radius: 3px; font-weight: 900; }
 .state { color: var(--po-cream); font-weight: 900; background: var(--po-ink); border: 0; border-radius: 3px; padding: 1px 8px; }
-.state.busy { color: #FFB4A3; } .state.practice { color: var(--po-sun); } .state.in-room { color: var(--pl-cyan); }
+.state.busy { color: #FFB4A3; } .state.practice { color: var(--po-sun); } .state.in-room { color: var(--pl-cyan); } .state.matching { color: #7CF0A8; }
 .lock { color: inherit; }
 .room-name { font-weight: 900; color: inherit; text-shadow: none; }
 .room-card:not(:nth-child(4n+4)) .room-name { text-shadow: 2px 2px 0 rgba(16,23,35,.45); }

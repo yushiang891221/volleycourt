@@ -1672,8 +1672,11 @@ export function createGameCore(S = {}) {
       const sd = vmSide(a.team); a.blk = null;
       if (VM.six) { const f = vm6Spot(a.team, a.id, 'serve'); a.tx = f.x; a.tz = f.z; if (Math.hypot(a.x - f.x, a.z - f.z) > 5) { a.x = f.x; a.z = f.z; } continue; }   // 6 對 6：發球隊照號位、接發球隊排接發球陣型
       if (a.id === srv) { a.tx = sd * 9.8; a.tz = -sd * 1.0; }
-      else if (a.team === VM.srvTeam) { a.tx = sd * 1.5; a.tz = 0; }   // 發球員的隊友：站網前準備攔網（2 對 2 分工）
-      else { const k = VM.team[a.team].indexOf(a.id); a.tx = sd * 6.2; a.tz = sd * (k === 0 ? 2.1 : -2.1); }   /* 面向網子的左右：兩隊都一樣 */
+      else if (a.team === VM.srvTeam) { a.tx = sd * 1.5; a.tz = sd * 1.2; }   // 發球員的隊友＝2 號位（左邊）：站網前偏左準備攔網（2 對 2 分工）
+      else {   // 接發球照輪轉（2026-12-02 使用者）：1 號位（上次發球的人）站右邊、2 號位（拿回發球權後換他發）站左邊；面向網子右邊＝-sd 的 z
+        const k = VM.team[a.team].indexOf(a.id), one = k === VM.srvIdx[a.team] % 2;
+        a.tx = sd * 6.2; a.tz = sd * (one ? -2.1 : 2.1);
+      }
     }
     vmSay(`輪到 ${vmName(srv)} 發球${VM.ai.has(srv) ? '' : srv === vmMe() ? '：拿著球按滑鼠左鍵' : ''}`, 'srv', 3200);
     if (VM.six) vm6PlaceHumans(srv);

@@ -118,7 +118,7 @@ function leftMidMatch(name, set, me) {
 
 // ---- 大廳：照 rt-worker/src/lobby.js 搬過來（資料存在 lobby.json）
 const TTL = 30000;
-const STATES = ['大廳中', '房間中', '比賽中', '練習中'];
+const STATES = ['大廳中', '房間中', '比賽中', '練習中', '匹配中'];   // 匹配中：2026-12-02 使用者要求，配對時名單顯示
 const clean = s => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩]/g, '').trim() : '';
 const random = () => crypto.randomBytes(16).toString('hex').toUpperCase();
 const hash = (salt, password) => crypto.createHash('sha256').update(salt + ':' + password).digest('hex');
@@ -200,7 +200,7 @@ const L = {
         if (!r) return fail('房間公告已過期，遊戲連線不受影響');
         if (!member(r) && Math.max(r.count, r.members.length) >= 20) return fail('房間已滿');
         this.admit(ws, p, r, false);
-      } else if (m.status === '大廳中' || m.status === '練習中') {
+      } else if (m.status === '大廳中' || m.status === '練習中' || m.status === '匹配中') {
         for (const r of this.data.rooms) r.members = r.members.filter(x => x.id !== p.id || x.token !== p.token);
         p.no = null;
       } else if (!p.no || (m.no && Number(m.no) !== p.no)) return fail('請先加入房間');
