@@ -993,7 +993,8 @@ body.lobby-mode .tlay { display: none !important; }
 <script>
 (() => {
   const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), ranked = params.get('ranked') === '1', roomEntry = !ranked && params.has('room');
-  let rankedValue = 0, rankedTarget = 0, rankedStage = '讀取配對資料', rankedFrame = 0, rankedWaiters = [];
+  let rankedValue = 0, rankedTarget = 0, rankedStage = '讀取配對資料', rankedFrame = 0, rankedWaiters = [], entryFinishPromise = null;
+  const entryStartedAt = performance.now(), minimumEntryMs = ranked || roomEntry ? 10000 : 0;
   if (roomEntry) $('room-load-code').textContent = params.get('room') || '—';
   const rankFor = rating => { const r = Number(rating) || 0; return r >= 10000 ? '職業隊' : r >= 9000 ? '校隊先發' : r >= 8000 ? '校隊撿球' : r >= 6000 ? '系隊先發' : r >= 5000 ? '系隊支柱' : r >= 3000 ? '野場 NPC' : r >= 2000 ? '野場小白' : r >= 1000 ? '新手' : '菜雞'; };
   function playerCard(slot, i, n, plan) {
@@ -1035,7 +1036,19 @@ body.lobby-mode .tlay { display: none !important; }
     if (roomEntry) { $('room-load-percent').textContent = String(Math.floor(value)); $('room-load-stage').textContent = `${Math.floor(value)}% · ${stage}`; const track = $('room-loading').querySelector('[role="progressbar"]'); track.setAttribute('aria-valuenow', String(Math.floor(value))); $('room-load-fill').style.width = `${value}%`; }
     if (ranked) { rankedTarget = value; rankedStage = stage; const settled = new Promise(resolve => rankedWaiters.push(resolve)); if (!rankedFrame) rankedFrame = requestAnimationFrame(animateRankedProgress); return settled; }
   };
-  window.entryRankedReady = () => { window.entryProgress(100, '球隊已到場').then(() => { const cover = $('game-loading'); cover.classList.add('done'); setTimeout(() => { cover.hidden = true; }, 320); }); };
+  window.entryRankedReady = () => {
+    if (entryFinishPromise) return entryFinishPromise;
+    entryFinishPromise = (async () => {
+      await window.entryProgress(100, ranked ? '球隊已到場' : '場地載入完成');
+      const remaining = Math.max(0, minimumEntryMs - (performance.now() - entryStartedAt));
+      if (remaining > 0) {
+        await window.entryProgress(100, '場地已就緒，準備進場');
+        await new Promise(resolve => setTimeout(resolve, remaining));
+      }
+      const cover = $('game-loading'); cover.classList.add('done'); setTimeout(() => { cover.hidden = true; }, 320);
+    })();
+    return entryFinishPromise;
+  };
   window.entryFail = reason => { const message = reason || '球館載入失敗，請重新整理或回大廳重試'; $('entry-stage').textContent = message; if (ranked) $('rl-stage').textContent = message; if (roomEntry) $('room-load-stage').textContent = message; };
   addEventListener('error', () => { if (!$('game-loading').hidden) window.entryFail(); });
 })();
@@ -15299,7 +15312,7 @@ if (SITE_ID && location.search) {
       window.entryRankedReady?.();
     } else {
       entryProgress(100, '準備完成'); await new Promise(requestAnimationFrame);
-      const cover = $('game-loading'); cover.classList.add('done'); setTimeout(() => { cover.hidden = true; }, 320);
+      await window.entryRankedReady?.();
     }
   }).catch((e) => { console.error(e); entryFail(e?.message); });
 }

@@ -119,7 +119,7 @@ if (SITE_ID && location.search) {
       window.entryRankedReady?.();
     } else {
       entryProgress(100, '準備完成'); await new Promise(requestAnimationFrame);
-      const cover = $('game-loading'); cover.classList.add('done'); setTimeout(() => { cover.hidden = true; }, 320);
+      await window.entryRankedReady?.();
     }
   }).catch((e) => { console.error(e); entryFail(e?.message); });
 }
