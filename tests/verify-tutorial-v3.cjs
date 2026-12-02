@@ -35,8 +35,8 @@ for(const id of ['atk','serve','block']){
     if(b.v.y<0&&b.m.position.y<4&&!c.walk.air){c.walk.vel=[0,0];c.vbJump('attack');}
     if(c.walk.air&&!c.walk.swing&&b.m.position.distanceTo(c.vbHand())<1)c.vbAttack(index===3,index===2?.8:.5);
    }else if(id==='serve'){
-    if(c.walk.hold&&!c.walk.serve&&!c.walk.jserve){if(index===2)c.startJumpServe();else c.startServe(index===0?'std':'float');}
-    if(index===2&&c.walk.air&&c.walk.jserve?.ball.position.distanceTo(c.vbHand())<.7)c.jumpServeHit('jump',.8);
+    if(c.walk.hold&&!c.walk.serve&&!c.walk.jserve){if(index>=2)c.startJumpServe();else c.startServe(index===0?'std':'float');}
+    if(index>=2&&c.walk.air&&c.walk.jserve?.ball.position.distanceTo(c.vbHand())<.7)c.jumpServeHit(index===3?'float':'jump',.8);
    }else{
     assert.equal(c.coach.hitters.length,index===3?3:1);
     for(const av of c.coach.hitters)assert.equal(av.g.position.y,.85);
@@ -45,7 +45,7 @@ for(const id of ['atk','serve','block']){
     if(c.coach.hitUntil&&c.coach.hitUntil!==lastHit){lastHit=c.coach.hitUntil;c.vbJump('block');}
    }
   },3000);
-  assert.equal(f.api.view().reps,id==='block'&&index===3?5:3);
+  assert.equal(f.api.view().reps,1);   /* 2026-12-02：攻擊、發球、攔網每步一次 */
   if(id!=='block'||index>=2)if(id!=='atk'||index>0)assert(c.coach.ball.floorHit);
   f.advance();
  }
@@ -58,7 +58,7 @@ for(const id of ['atk','serve','block']){
   const b=c.coach.ball;if(!b||c.coach.pending||c.coach.settled)return;
   if(b.v.y<0&&b.m.position.y<4&&!c.walk.air)c.vbJump('attack');
   if(c.walk.air&&!c.walk.swing&&b.m.position.distanceTo(c.vbHand())<1)c.vbAttack(true,.5);
- },2200);assert.equal(contacts,3);assert(c.coach.ball.floorHit);f.api.stop();
+ },2200);assert.equal(contacts,1);   /* 2026-12-02：側吊一顆 */assert(c.coach.ball.floorHit);f.api.stop();
 }
 // Shared action and sprint costs retain 70%, including role discounts.
 {

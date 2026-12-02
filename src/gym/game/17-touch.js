@@ -43,6 +43,10 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const gbtn = document.createElement('button'); gbtn.type = 'button'; gbtn.className = 'tgyro'; gbtn.hidden = true; $('tmenu').after(gbtn);
   gbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   gbtn.addEventListener('click', () => { if (GYRO.perm === 'no') GYRO.noHide = true; gyroAsk(); });
+  // 手機切換第一／第三人稱（2026-12-02 使用者：手機沒有第一人稱視角）：跟電腦按 P 一樣，房主規定視角時不能換
+  const vbtn = document.createElement('button'); vbtn.type = 'button'; vbtn.className = 'tview'; vbtn.id = 'tview'; vbtn.hidden = true; vbtn.textContent = '視角'; vbtn.setAttribute('aria-label', '切換第一／第三人稱'); $('tmenu').after(vbtn);
+  vbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  vbtn.addEventListener('click', (e) => { e.stopPropagation(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TOUCH.view = Date.now(); TP.manual = !tpActive(); toast(TP.manual ? '第三人稱' : '第一人稱', 1200); });
   const gbtnStep = (on) => {   // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）
     const show = on && VBSettings.values.gyroLook !== false && !document.body.classList.contains('touch-more') && (GYRO.perm === 'ask' || (GYRO.perm === 'no' && !GYRO.noHide)) && !gyroLive();
     gbtn.hidden = !show; if (show) gbtn.textContent = GYRO.perm === 'no' ? '陀螺儀被拒絕：關掉 App 重開再按允許' : '📱 開啟陀螺儀';
@@ -222,7 +226,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const tick = () => {
     requestAnimationFrame(tick);
     const on = walk.on && !window.__rkOn;
-    menu.hidden = !on; rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
+    menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
     if (!on) { if (TOUCH.mark) TOUCH.mark.visible = false; return; }
     markStep();
     const cue = $('vb-cue'), k = cue.hidden ? '' : cue.dataset.k;

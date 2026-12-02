@@ -84,12 +84,11 @@ let browser,ws,server;
   fs.writeFileSync(path.join(output,'controls-keyboard-preview.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
   await evaluate("VBSettings.close();lesson.start('set');lesson.emit('set',{n:1,v:'high',menu:true})");
   assert.equal(await evaluate("document.querySelectorAll('.vb-tut-progress i.done').length"),1);
-  assert.equal(await evaluate("document.querySelectorAll('.vb-tut-progress i').length"),3);
+  assert.equal(await evaluate("document.querySelectorAll('.vb-tut-progress i').length"),1);
   for(let i=0;i<100;i++){if(await evaluate('!!window.preview'))break;await new Promise(r=>setTimeout(r,100));}
   assert(await evaluate('!!window.preview'),'Three.js preview loaded');
   fs.writeFileSync(path.join(output,'tutorial-progress-preview.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
-  for(let i=0;i<2;i++)await evaluate("lessonClock=(window.lessonClock||0)+900;lesson.frame({x:0,z:0,focused:true});lesson.emit('set',{n:1,v:'high',menu:true})");
-  assert.equal(await evaluate("document.querySelectorAll('.vb-tut-progress i.done').length"),3);
+  /* 2026-12-02：舉球每個球路一顆，第一步一顆就完成 */
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.vb-tut-panel')).backgroundColor"),'rgb(23, 36, 49)');
   await evaluate('preview.coach.progress(1);preview.render()');
   fs.writeFileSync(path.join(output,'tutorial-complete-preview.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));

@@ -86,7 +86,7 @@ for (const speed of [.55, .7, 1]) for (const side of [-1, 1]) for (const rotatio
   g.VB.ts = speed; g.state.items[0].rot = rotation;
   [w.x, w.z] = g.toWorldOf(g.state.items[0], side * 2, 0);
   test.api.start('block');
-  for (let step = 0; step < 2; step++) { test.api.skip(); test.advance(); }
+  /* 2026-12-02：攔網只剩前兩步，直接測第一步（地面舉球、箱上扣球） */
   let jumped = false;
   test.until(() => test.api.view().reps>0, () => {
     if (g.coach.hitUntil && !jumped) { jumped = true; g.vbJump('block'); }

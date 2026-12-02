@@ -6,8 +6,8 @@
     { id: 'recv', name: '接球', count: 4, enabled: true },
     { id: 'set', name: '舉球', count: 5, enabled: true },
     { id: 'atk', name: '攻擊', count: 4, enabled: true },
-    { id: 'serve', name: '發球', count: 3, enabled: true },
-    { id: 'block', name: '攔網', count: 4, enabled: true }
+    { id: 'serve', name: '發球', count: 4, enabled: true },
+    { id: 'block', name: '攔網', count: 2, enabled: true }
   ];
   const empty = () => ({ v: 3, done: {}, at: {}, updated: 0 });
   const copy = value => JSON.parse(JSON.stringify(value));
@@ -38,10 +38,15 @@
     let reps=0, fraction=0, holdTime=0, turnMin=0, turnMax=0, looked=false, sprintSeen=false, repeatAt=0, landedSinceRep=true;
     const routes=[[[1,'high','4 號位高球']],[[2,'high3','3 號位高球'],[2,'wheelQuick','中間快攻'],[3,'high','2 號位高球']],[[7,'line3','後排 5 號位'],[4,'line3','後排 6 號位'],[5,'line3','後排 1 號位']],[[1,'flat','4 號位快球'],[3,'flat','2 號位快球']]];
     // 每種球路怎麼舉（Q／E）：正面的點用 Q；在身後的點可以背對它用 E
-    const routeHow=()=>{const w=route()||[],hold='按住 '+key('sf')+'（背對目標就用 '+key('oh')+'），';
+    // 手機（2026-12-02 使用者）：操作跟電腦不一樣的步驟用手機的說法；手機做不到的（鎖滑鼠、蹲下、撲球、飄球）直接跳過
+    const touch=()=>!!root.document?.body?.classList.contains('touch-ui');
+    const touchSkip=()=>touch() && ({move:[0,5],recv:[3],serve:[1,3]}[section?.id]||[]).includes(step);
+    const TOUCH_KEY={sf:'舉',oh:'舉',v:'接',b:'攔',' ':'跳',p:'視角',shift:'搖桿推到底'};
+    const routeHow=()=>{const w=route()||[],hold=touch()?'按住「舉」、手指拖曳（左右選方向、往上拖舉高），':'按住 '+key('sf')+'（背對目標就用 '+key('oh')+'），';
       return w[1]==='wheelQuick'?hold+'看向中間網前、稍微抬頭，力道要夠，讓球往上升時就經過攻擊點。':w[1]==='flat'?hold+'看向'+w[2].replace(/快球$/,'')+'、視線放平，力道到亮色區塊。':w[0]===3?'面向 4 號位按住 '+key('oh')+' 背舉（或轉向 2 號位按 '+key('sf')+'），抬頭舉高，力道到亮色區塊。':w[1]==='line3'?hold+'看向三米線上的'+w[2]+'，力道到亮色區塊。':hold+'看向'+String(w[2]||'').replace(/高球$/,'')+'、抬頭舉高，力道到亮色區塊。';};
-    const route=()=>routes[step]?.[Math.min(routes[step].length-1,Math.floor(reps/3))];
-    const required=()=>section?.id==='move' ? ([1,3].includes(step)?3:1) : section?.id==='set' && step<4 ? routes[step].length*3 : section?.id==='block' && step===3 ? 5 : 3;
+    // 次數（2026-12-02 使用者：簡單的一次就好，容易失敗的才多做）：舉球每個球路一顆、接球兩顆，其餘一次
+    const route=()=>routes[step]?.[Math.min(routes[step].length-1,reps)];
+    const required=()=>section?.id==='move' ? (step===1?3:1) : section?.id==='set' && step<4 ? routes[step].length : section?.id==='recv' && [1,2].includes(step) ? 2 : 1;
     const drills = { atk: '攻擊', set: '舉球', block: '攔網', defense: '防守' };
     const drillHints = { atk: '後中 AI 先拋球給舉球手，再舉出指定球種。看一傳到位的時機助跑、起跳扣球。', set: '移動到球下方再舉球。約七成會到舉球區，其餘需要跑動修正。', block: '看對面舉球員把球送給誰，沿網移動，在攻擊手出手時起跳攔網。', defense: '看誰拋球，再看他的身體朝向，移動到直線或斜線上蹲低接球。' };
     const drillHint = () => drillHints[drill] + (drill === 'set' ? ` 按住 ${key('sf')} 正舉（上手接球同一鍵）或 ${key('oh')} 背舉，左右看選方向、抬頭越高球越高；按越久越大力，力道到亮色區塊、球到手上時放開就推出去。拿著球時先按一下拋球，再按住集氣。` : '');
@@ -56,6 +61,7 @@
       try { storage?.setItem('vb.tutorial', JSON.stringify(saved)); } catch (_) { /* 本次工作階段仍可繼續。 */ }
     };
     const key = action => {
+      if (touch() && TOUCH_KEY[action]) return '<kbd>' + TOUCH_KEY[action] + '</kbd>';
       const config = settings();
       return '<kbd>' + escape(config?.keyName(config.values.keys[action]) || '未設定') + '</kbd>';
     };
@@ -70,16 +76,16 @@
           '點一下遊戲畫面，鎖定滑鼠。',
           '用 '+movement+' 依序走到發球線、六米、三米線的黃圈，各停留 1 秒；走出圈外會重新計時。',
           '移動滑鼠，完整轉一圈 360°。地上圓圈會隨探索過的角度填綠，來回小幅擺頭不會累加。',
-          '先轉頭看向黃色圈，再走進圈內停留 1 秒。隨機換三個位置練習。',
+          '先轉頭看向黃色圈，再走進圈內停留 1 秒。',
           '按住 '+key('shift')+' 加 '+movement+' 衝刺，將體力從 100% 跑到 0%。沒體力會變慢，放開衝刺讓體力恢復。',
           '走進黃圈，按住 '+key('crouch')+' 蹲滿 1 秒，感受視野從 85° 平滑擴大到 100°。離開圈或放開按鍵都重新計時，這項做一次。',
           '按 '+key('p')+' 切換視角，看看自己。'
         ],
         recv: [
           '看球路提示線，走進落點圈，練習判斷三個落點；這一步不用接球。',
-          '先練習三顆不同位置的嗆司球。按住 '+key('v')+' 擺出手臂（滑鼠左右可轉），放開收手；高球改用上手：按住 '+key('sf')+' 抬手集氣，面向藍色舉球區，球到額頭前上方時放開。',
-          '教練站在台階上重扣。看提示線移動，按住 '+key('crouch')+' 緩衝，再按 '+key('v')+' 接住，成功三顆。',
-          '看教練扣球方向，按住 '+key('shift')+' 再按 '+key('v')+' 撲向球；實際撲到並接住三顆才完成。'
+          '練習兩顆嗆司球。按住 '+key('v')+' 擺出手臂（滑鼠左右可轉），放開收手；高球改用上手：按住 '+key('sf')+' 抬手集氣，面向藍色舉球區，球到額頭前上方時放開。',
+          '教練站在台階上重扣。看提示線移動，按住 '+key('crouch')+' 緩衝，再按 '+key('v')+' 接住，成功兩顆。',
+          '看教練扣球方向，按住 '+key('shift')+' 再按 '+key('v')+' 撲向球；實際撲到並接住一顆就完成。'
         ],
         set: [
           '按住 '+key('sf')+' 看向 4 號位、抬頭舉高，球到手上時放開。',
@@ -94,18 +100,25 @@
           '等球到身前上方，起跳後在空中按右鍵吊球。'
         ],
         serve: [
-          '站在底線後，拿著球按左鍵站發。對面紅圈是落點：轉頭調左右、滾輪調深淺。',
-          '拿到下一顆球後，按右鍵站飄。',
-          `拿著球按 ${key(' ')} 拋球起跳，等球發亮，在空中按住左鍵蓄力再放開跳發；改用右鍵可以跳飄，這一步請完成跳發。`
+          '站著發一般球：站在底線後，拿著球按左鍵。對面紅圈是落點：轉頭調左右、滾輪調深淺。',
+          '站著發飄球：拿到下一顆球後，按右鍵。',
+          `跳發一般球：拿著球按 ${key(' ')} 拋球起跳，等球發亮，在空中按住左鍵蓄力再放開。`,
+          `跳發飄球：拿著球按 ${key(' ')} 拋球起跳，在空中按住右鍵蓄力再放開。`
         ],
         block: [
           `走進網前黃色圈（離網 1 公尺內）。看地面舉球員把球舉給箱上的攻擊手，球到扣球高度時按 ${key('b')} 起跳攔網。`,
-          `按 ${key('b')} 起跳後，在空中左右移動滑鼠移手，練習封直線或斜線。`,
-          `地面舉球員傳給箱上的攻擊手，扣球時按 ${key('b')}，讓球碰到攔網手；任何碰手都算。`,
-          `你是攔中：看舉球往哪邊，跑到 2 號或 4 號位隊友旁 1.5 公尺內，扣球時按 ${key('b')}，隊友會跟你一起跳，完成五顆併攔。`
+          `按 ${key('b')} 起跳後，在空中左右移動滑鼠移手，練習封直線或斜線。`
         ]
       };
-      if(section.id==='set')return step===4 ? '<strong class="vb-tut-route">本球：舉球員第二球側吊 · '+(reps+1)+' / 3</strong>教練先傳第一球，跳起來按右鍵，將第二球往側邊吊過網。' : '<strong class="vb-tut-route">本球：'+route()[2]+' · '+(reps%3+1)+' / 3</strong>'+routeHow()+' 球到手上時放開；同一球路連續練三顆。';
+      const touchTexts = {
+        move: { 1: '用左下搖桿依序走到發球線、六米、三米線的黃圈，各停留 1 秒；走出圈外會重新計時。', 2: '在畫面右半邊拖曳手指（或轉動手機），完整轉一圈 360°。', 4: '把搖桿推到底就會衝刺，將體力從 100% 跑到 0%。放開讓體力恢復。', 6: '按右上角「視角」切換第一／第三人稱，看看自己。' },
+        recv: { 1: '練習兩顆嗆司球。按住「接」擺出手臂（按著左右拖可轉），放開收手；高球改按住「舉」，面向藍色舉球區，球到額頭前上方時放開。', 2: '教練站在台階上重扣。看提示線移動，按住「接」接住（手機接球會自動蹲低卸力），成功兩顆。' },
+        atk: { 0: '把搖桿推到底往網前助跑，移動中按「跳」起跳。', 1: '等舉球來到身前上方，空中按住「扣」蓄力，放開打到球。', 2: '空中蓄力條到金色時放開「扣」。金色最大力又最準；橘色、紅色表示蓄過頭。', 3: '等球到身前上方，起跳後在空中輕點一下「扣」吊球。' },
+        serve: { 0: '站著發球：站在底線後，拿著球按「扣」發球；按著拖曳可調方向。', 2: '跳發：拿著球按「跳」拋球起跳，在空中按住「扣」蓄力再放開。' },
+        block: { 1: '按「攔」起跳後，按著左右拖曳移手，練習封直線或斜線。' }
+      };
+      if(section.id==='set')return step===4 ? '<strong class="vb-tut-route">本球：舉球員第二球側吊</strong>教練先傳第一球，跳起來'+(touch()?'在空中輕點「扣」':'按右鍵')+'，將第二球往側邊吊過網。' : '<strong class="vb-tut-route">本球：'+route()[2]+' · '+(reps+1)+' / '+required()+'</strong>空中的黃色圈圈是目標、黃虛線是示範球路。'+routeHow()+' 球到手上時放開，讓球飛進圈圈。';
+      if (touch() && touchTexts[section.id]?.[step]) return touchTexts[section.id][step] + (['atk','serve'].includes(section.id) && !(section.id==='atk' && step===0)?' 瞄準對面藍色指定區域，落地進區才完成。':'');
       return (texts[section.id]?.[step] || '') + (section.id==='recv' && [1,2].includes(step)?' 面向藍色舉球區，把球傳進區域；等球落地再換球。': ['atk','serve'].includes(section.id) && !(section.id==='atk' && step===0)?' 瞄準對面藍色指定區域，落地進區才完成。':'');
     }
     function view() {
@@ -167,7 +180,9 @@
       phase = 'running'; since = now(); previous = null; turn = 0; crouchTime = 0;
       seen = new Set(); failures = 0; dived = false; hint = ''; skipped = false;
       reps=0;fraction=0;holdTime=0;turnMin=0;turnMax=0;looked=false;sprintSeen=false;repeatAt=0;landedSinceRep=true;
+      if (touchSkip()) { advance(); return; }
       target = coach.step?.(section.id, step, snapshot) || null;
+      if (section.id === 'set') coach.route?.(route());   // 空中黃圈＋示範球路
       saved.at[section.id] = step; persist(); render();
     }
     function start(id) {
@@ -243,9 +258,11 @@
       if (section.id === 'atk') {
         if (name === 'whiff') hint = '等球發亮、掉到身前上方再放開左鍵，太早揮會打不到。';
         if (step === 0 && name === 'jump' && data.block === false && data.speed >= 2) succeed();
-        if (name === 'atk' && (step === 1 && data.air && Number.isFinite(data.chg) || step === 2 && data.zone === 'sweet' || step === 3 && data.tip)) succeed();
+        const gold = data.zone === 'sweet' || data.zone === 'super';
+        if (name === 'atk' && (step === 1 && data.air && Number.isFinite(data.chg) || step === 2 && gold || step === 3 && data.tip)) succeed();
+        else if (name === 'atk' && step === 2 && !data.tip) hint = '這球放開時是' + ({ light: '白色（太早）', mid: '白色（再晚一點）', late: '橘色（蓄過頭一點，橘色在金色上面）', over: '紅色（蓄太久）' }[data.zone] || '不是金色') + '，要在蓄力條變金色時放開。';   // 2026-12-02：橘色跟金色很像，以前放在橘色沒有任何提示，看起來像沒算
       }
-      if (section.id === 'serve' && name === 'serve' && data.type === ['std', 'float', 'jump'][step]) succeed();
+      if (section.id === 'serve' && name === 'serve' && (data.type === ['std', 'float', 'jump', 'jfloat'][step] || touch() && (step === 0 ? ['std', 'float'] : ['jump', 'jfloat']).includes(data.type))) succeed();
       if (section.id === 'block') {
         if(step===1 && name==='jump' && data.block)landedSinceRep=true;
         if (name === 'block' && (step<=2 && (step!==1 || Math.abs(data.aim)>=.2) || step === 3 && data.mate === true)) {
@@ -265,6 +282,7 @@
         if(now()<repeatAt){previous={...state,time:now()};return;}
         repeatAt=0;fraction=0;holdTime=0;turn=0;turnMin=0;turnMax=0;looked=false;sprintSeen=false;seen.clear();dived=false;hint='';
         target=coach.repeat?.(section.id,step,reps) || target;coach.progress?.(0);previous=null;
+        if(section.id==='set')coach.route?.(route());
       }
       coach.frame?.(state);
       const dt = previous ? Math.max(0, Math.min(0.1, (now() - previous.time) / 1000)) : 0;

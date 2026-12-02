@@ -33,7 +33,7 @@ function fixture(id,step=0){
  const sprint=fixture('move',4);sprint.tick({x:4,sprint:true,stamina:1});assert.equal(sprint.api.view().reps,0);
  sprint.tick({stamina:.5});assert.equal(sprint.api.view().fraction,.5);sprint.tick({stamina:0});assert.equal(sprint.api.view().reps,1);
 }
-for(const [id,step,event,data] of [['recv',1,'recv',{}],['recv',2,'recv',{crouch:true}],['recv',3,'recv',{dive:true}],['atk',0,'jump',{block:false,speed:3}],['atk',1,'atk',{air:true,chg:.5}],['atk',2,'atk',{zone:'sweet'}],['atk',3,'atk',{tip:true}],['serve',0,'serve',{type:'std'}],['serve',1,'serve',{type:'float'}],['serve',2,'serve',{type:'jump'}],['block',2,'block',{kind:'stuff'}],['block',3,'block',{kind:'soft',mate:true}]]){
+for(const [id,step,event,data] of [['recv',1,'recv',{}],['recv',2,'recv',{crouch:true}],['recv',3,'recv',{dive:true}],['atk',0,'jump',{block:false,speed:3}],['atk',1,'atk',{air:true,chg:.5}],['atk',2,'atk',{zone:'sweet'}],['atk',3,'atk',{tip:true}],['serve',0,'serve',{type:'std'}],['serve',1,'serve',{type:'float'}],['serve',2,'serve',{type:'jump'}],['serve',3,'serve',{type:'jfloat'}]]){
  const f=fixture(id,step),count=f.api.view().required;
  for(let r=0;r<count;r++){
   if(id==='recv'&&step===3){for(let n=0;n<3;n++)f.api.emit('recvMiss');f.api.emit('dive');assert.equal(f.api.view().reps,r,'dive alone never counts');}
@@ -46,7 +46,7 @@ for(const [id,step,event,data] of [['recv',1,'recv',{}],['recv',2,'recv',{crouch
 const routeGroups=[[[1,'high']],[[2,'high3'],[2,'wheelQuick'],[3,'high']],[[7,'line3'],[4,'line3'],[5,'line3']],[[1,'flat'],[3,'flat']]];
 for(const [step,group] of routeGroups.entries()){
  const f=fixture('set',step);let done=0;
- for(const [n,v] of group)for(let i=0;i<3;i++){assert(f.api.view().instruction.includes('本球'));f.api.emit('set',{n,v});assert.equal(f.api.view().reps,++done);if(done<group.length*3)f.wait();}
+ for(const [n,v] of group)for(let i=0;i<1;i++){assert(f.api.view().instruction.includes('本球'));f.api.emit('set',{n,v});assert.equal(f.api.view().reps,++done);if(done<group.length)f.wait();}
  assert.equal(f.api.view().phase,'success');
 }
 for(const section of sections){const f=fixture(section.id);for(let i=0;i<section.count;i++){f.api.skip();f.tick({},800);}assert.equal(f.api.progress().done[section.id],true);f.api.stop();f.api.emit('recv');assert.equal(f.api.view().phase,'closed');}
@@ -68,7 +68,7 @@ for(const index of [1,2,3]){
   if(index===3){if(c.coach.toss)return;const pr=c.vbPredict(b.m.position,b.v,c.BALL_R);if(pr && pr.t<.5 && !c.walk.dive && !c.walk.down){c.walk.keys.add('shift');c.vbReceive();}}
   else if(b.v.y<0 && b.m.position.y<1.8 && !c.walk.recv && !c.coach.toss)c.vbReceive();
  },2400);
- assert.equal(f.api.view().reps,3);assert.equal(contacts,3);assert(c.coach.path,'trajectory hint exists');
+ {const need=index===3?1:2;assert.equal(f.api.view().reps,need);assert.equal(contacts,need);}   /* 2026-12-02：接球兩顆、撲球一顆 */assert(c.coach.path,'trajectory hint exists');
  if(index>=2){assert.equal(c.coach.coach.g.position.y,.85,'hitter stands on platform');assert.equal(c.coach.ball.lk,'bump','spike was actually received');}
  f.api.stop();assert.equal(c.balls.length,0);assert.equal(c.coach.objects.length,0);
 }
@@ -80,9 +80,9 @@ module.exports={engine,Vector,source};
  for(let step=0;step<4;step++){
   f.until(()=>f.api.view().phase==='success',()=>{
    const b=c.coach.ball;if(!b || c.coach.settled || b.v.y>=0 || b.m.position.y>=2.6 || c.walk.setQ || c.coach.pending)return;
-   const [n,v]=routeGroups[step][Math.floor(f.api.view().reps/3)];
+   const [n,v]=routeGroups[step][f.api.view().reps];
    c.vbSet(n,v,true);
-  },6000);assert.equal(f.api.view().reps,routeGroups[step].length*3);f.advance();
+  },6000);assert.equal(f.api.view().reps,routeGroups[step].length);f.advance();
  }
  assert.equal(f.api.view().step,4);assert(f.api.view().instruction.includes('第二球'));f.api.stop();
 }

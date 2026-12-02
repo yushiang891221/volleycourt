@@ -592,6 +592,20 @@ const TUT_COACH = {
     if(index===5)return this.world([5,6,4][rep],[-1.8,1.8,0][rep]*this.sg);
     return new THREE.Vector3(walk.x,0,walk.z);
   },
+  // 舉球教學（2026-12-02 使用者：空中放一個圈圈、先有示範）：攻擊點畫黃色直立圈＋從舉球位置過去的示範虛線
+  route(r){
+    if(this.guide){for(const o of this.guide){o.removeFromParent();o.geometry.dispose();o.material.dispose();}this.objects=this.objects.filter(o=>!this.guide.includes(o));}
+    this.guide=null;
+    if(!r||!this.court)return;
+    const me=this.world(1.45,this.setZ||0),[flx,flz]=toLocalOf(this.court,me.x,me.z),sp=vbSpot({c:this.court,lx:this.sg},r[0],flx,flz,r[1]);
+    const [tx,tz]=toWorldOf(this.court,sp.lx,sp.lz),fy=2.6,T=sp.T;
+    const ring=new THREE.Mesh(new THREE.RingGeometry(.5,.6,40),new THREE.MeshBasicMaterial({color:0xffd34e,side:THREE.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));
+    ring.position.set(tx,sp.y,tz);ring.rotation.y=Math.atan2(me.x-tx,me.z-tz);ring.userData.noPick=true;scene.add(ring);
+    const pts=[];for(let i=0;i<=40;i++){const k=i/40,t=T*k;pts.push(new THREE.Vector3(me.x+(tx-me.x)*k,fy+((sp.y-fy)/T+4.9*T)*t-4.9*t*t,me.z+(tz-me.z)*k));}
+    const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineDashedMaterial({color:0xffd34e,transparent:true,opacity:.75,dashSize:.25,gapSize:.15,depthWrite:false}));
+    line.computeLineDistances();line.userData.noPick=true;scene.add(line);
+    this.guide=[ring,line];this.objects.push(ring,line);
+  },
   deferSuccess(done){if(this.ball && !this.ball.floorHit && !this.settled){this.afterLanding=done;return true;}return false;},
   roundComplete(){if(this.id!=='move'){this.settled=true;this.next=performance.now()+1800;}},
   repeat(id,index,rep){
@@ -785,7 +799,7 @@ const TUT_COACH = {
       if (object.isMesh || object.isLine) { object.geometry.dispose(); object.material.dispose(); }
     }
     this.objects = []; this.mate = null; this.ring = null; this.ball = null; this.next = 0;
-    this.coach = null; this.thrower = null; this.toss = null; this.cj = 0; this.pending=null;this.afterLanding=null;this.zone=null;this.zoneMesh=null;this.blockers=[];this.hitters=[];this.activeHitter=null;this.path=null;this.hitUntil=0;
+    this.coach = null; this.thrower = null; this.toss = null; this.cj = 0; this.pending=null;this.guide=null;this.afterLanding=null;this.zone=null;this.zoneMesh=null;this.blockers=[];this.hitters=[];this.activeHitter=null;this.path=null;this.hitUntil=0;
     if (this.held) {
       this.held.removeFromParent(); if (walk.hold === this.held) walk.hold = null;
       this.held = null;
