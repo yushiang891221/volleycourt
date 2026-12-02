@@ -44,7 +44,7 @@ html.m-touch footer button { min-height: 40px; font-size: 13px; padding: 6px 10p
 /* 把手 */
 html.m-touch .m-handle { position: fixed; z-index: 46; min-height: 0; padding: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #FFE7A8; background: rgba(17,24,36,.94); border: 1px solid rgba(255,184,28,.55); touch-action: none; }
 html.m-touch .m-pull { left: 50%; top: 0; transform: translateX(-50%); padding: 2px 18px 5px; border-top: 0; border-radius: 0 0 12px 12px; font-size: 12px; }
-html.m-touch .m-side { left: var(--m-pl, 8px); top: 50%; transform: translateY(-50%); margin-left: -8px; width: 26px; height: 92px; border-left: 0; border-radius: 0 12px 12px 0; writing-mode: vertical-rl; font-size: 12px; letter-spacing: .1em; }
+html.m-touch .m-side { left: var(--m-pl, 8px); top: calc(50% - 64px); transform: translateY(-50%); margin-left: -8px; width: 26px; height: 92px; border-left: 0; border-radius: 0 12px 12px 0; writing-mode: vertical-rl; font-size: 12px; letter-spacing: .1em; }
 html.m-touch .m-right { right: var(--m-pr, 8px); margin-right: -8px; width: 30px; border-right: 0; border-radius: 12px 0 0 12px; writing-mode: vertical-rl; font-size: 12px; letter-spacing: .08em; padding: 8px 0; }
 html.m-touch .m-right.on { background: #FFB81C; color: #1B2638; }
 html.m-touch .m-right i { position: absolute; top: -3px; left: -3px; width: 9px; height: 9px; border-radius: 50%; background: #F2545B; box-shadow: 0 0 0 2px #111824; }
