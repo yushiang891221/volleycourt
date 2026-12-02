@@ -52,7 +52,7 @@ body { min-width: 0; }
  #lobby-shell main { grid-template-columns:minmax(0,1fr) !important; grid-template-rows:minmax(260px,1fr) !important; }
  #home-page, #custom-page, #rank-page { grid-column:1; grid-row:1; }
  #my-summary { font-size:10px; padding:4px; }
- .match-card { width:195px; padding:10px; }
+ .match-card { right:48px; width:min(195px, calc(100vw - 64px)); padding:10px; }
  .match-card h2 { margin:3px 0 8px; font-size:20px; }
  .mode-options { gap:4px; } .mode-options button { padding:6px; font-size:12px; }
  #start-match { min-height:38px; }
