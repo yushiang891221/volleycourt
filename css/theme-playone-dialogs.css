@@ -1,208 +1,228 @@
-/* Play One 介面風格（職業聯賽轉播風，照 volleygame/play_one.html）：對話框
+/* Play One 介面風格（宣傳片海報風，2026-12-02）：對話框
    設定、置物櫃（球衣與裝備）、好友、成就、球隊主頁、球衣設計器、遊戲裡的準備框／選位／練習選單／教學面板／載入畫面。大廳和遊戲都會載入。
-   只改顏色、邊框、字，不動版面和功能。球隊主頁、設計器、教學的樣式是打開時才加進頁面的，所以選擇器前面加 html，確保蓋得過去。 */
-:root { --pl-deep: #06211A; --pl-main: #0B362B; --pl-card: #0E4235; --pl-row: #07261E; --pl-well: #061D17; --pl-well-2: #041510;
-  --pl-gold: #E5B869; --pl-gold-l: #F5D596; --pl-gold-d: #D49B42; --pl-blue: #0284C7; --pl-cyan: #38BDF8;
-  --pl-text: #F8FAFC; --pl-text-2: #CBD5E1; --pl-mute: #94A3B8; --pl-dim: #64748B; --pl-green: #34D399; --pl-red: #FB7185;
-  --pl-line: rgba(229,184,105,.22); --pl-line-2: rgba(255,255,255,.1); --pl-panel: rgba(10,38,31,.94);
-  --pl-sport: 'Oswald', 'Noto Sans TC', sans-serif; }
+   只改顏色、邊框、字，不動版面和功能。球隊主頁、設計器、教學的樣式是打開時才加進頁面的，所以選擇器前面加 html，確保蓋得過去。
+   做法：深藍網點面板＋墨黑框＋錯位硬陰影；標題列是橘紅網點色帶、米白粗字；選中＝球黃；主按鈕＝球黃斜切。 */
+@import url('https://fonts.googleapis.com/css2?family=Anton&display=swap');
+:root { --po-clay: #D8583A; --po-clay-d: #B9432A; --po-teal: #1E9489; --po-teal-d: #14736B; --po-sun: #FFB81C; --po-sun-d: #F29A00;
+  --po-navy: #0B1B3A; --po-navy-2: #12264D; --po-blue: #1D3FB0; --po-cream: #FFF4DF; --po-ink: #101723;
+  --act-bump: var(--po-clay); --act-set: var(--po-teal); --act-spike: var(--po-sun); --act-block: var(--po-blue);
+  --po-dots: radial-gradient(rgba(255,244,223,.09) 1.3px, transparent 1.7px) 0 0 / 11px 11px;
+  --po-band: radial-gradient(rgba(16,23,35,.16) 1.4px, transparent 1.8px) 0 0 / 10px 10px, linear-gradient(100deg, var(--po-clay) 0 78%, var(--po-sun) 78% 79.2%, var(--po-teal) 79.2% 100%);
+  --po-cut: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%);
+  --pl-deep: #0B1B3A; --pl-main: #12264D; --pl-card: #172E5C; --pl-row: #0E2147; --pl-well: #0A1733; --pl-well-2: #081229;
+  --pl-gold: #FFB81C; --pl-gold-l: #FFD36B; --pl-gold-d: #F29A00; --pl-blue: #1E9489; --pl-cyan: #5FD3C5;
+  --pl-text: #FFF4DF; --pl-text-2: #EADFC8; --pl-mute: #A9B6D1; --pl-dim: #6F7DA0; --pl-green: #5FD3C5; --pl-red: #FF8A73;
+  --pl-line: rgba(255,244,223,.18); --pl-line-2: rgba(255,244,223,.12); --pl-panel: rgba(11,27,58,.95);
+  --pl-sport: 'Anton', 'Noto Sans TC', sans-serif; }
 
-/* ---------- 共用外框：深綠毛玻璃、細金框、圓角 ---------- */
+/* ---------- 共用外框：深藍網點、墨黑框、米白貼紙邊、錯位陰影 ---------- */
 html .vb-settings, html #equip-panel, html #friends-panel, html #ach-panel, html #team-hub, html #jersey-designer, html #room-pick, html .vb-tut-menu {
-  background: linear-gradient(160deg, rgba(11,54,43,.97), rgba(6,33,26,.97)); color: var(--pl-text); border: 1px solid rgba(229,184,105,.5); border-radius: 22px;
-  box-shadow: 0 24px 60px rgba(0,0,0,.6); }
-html .vb-settings::backdrop, html #equip-panel::backdrop, html #friends-panel::backdrop, html #ach-panel::backdrop, html #team-hub::backdrop, html #jersey-designer::backdrop, html #room-pick::backdrop { background: rgba(0,0,0,.78); backdrop-filter: blur(6px); }
-/* 標題列 */
-html .vb-settings header, html .vb-settings footer, html #equip-panel .eqx-top, html #friends-panel .fr-top, html #ach-panel .ach-top, html #team-hub .th-top, html #jersey-designer .jd-top { background: transparent; border-bottom: 1px solid var(--pl-line); }
-html .vb-settings footer { border-bottom: 0; border-top: 1px solid var(--pl-line); }
-html .vb-settings h2, html #equip-panel .eqx-top h2, html #friends-panel .fr-top h2, html #ach-panel .ach-top h2, html #team-hub .th-top h2, html #jersey-designer .jd-top h2, html #room-pick h2, html .vb-tut-menu h2 { color: #fff; font-weight: 900; }
-html .vb-settings small { color: #051A14; background: var(--pl-gold); padding: 1px 8px; border-radius: 3px; font-weight: 900; letter-spacing: .15em; }
-html #jersey-designer .jd-top small { color: var(--pl-text-2); }
-html #equip-panel .eqx-back, html #friends-panel .fr-back, html #ach-panel .ach-back, html #team-hub .th-back { color: var(--pl-gold); }
+  background: var(--po-dots), linear-gradient(160deg, #12264D, #0B1B3A); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 8px;
+  box-shadow: 0 0 0 3px var(--po-cream), 10px 10px 0 3px rgba(16,23,35,.6); }
+html .vb-settings::backdrop, html #equip-panel::backdrop, html #friends-panel::backdrop, html #ach-panel::backdrop, html #team-hub::backdrop, html #jersey-designer::backdrop, html #room-pick::backdrop {
+  background: radial-gradient(rgba(16,23,35,.35) 1.6px, transparent 2px) 0 0 / 12px 12px, rgba(185,67,42,.72); backdrop-filter: blur(4px); }
+/* 標題列：橘紅網點色帶＋斜切青綠尾巴 */
+html .vb-settings header, html #equip-panel .eqx-top, html #friends-panel .fr-top, html #ach-panel .ach-top, html #team-hub .th-top, html #jersey-designer .jd-top { background: var(--po-band); border-bottom: 2px solid var(--po-ink); }
+html .vb-settings footer { background: transparent; border-bottom: 0; border-top: 2px solid var(--pl-line); }
+html .vb-settings h2, html #equip-panel .eqx-top h2, html #friends-panel .fr-top h2, html #ach-panel .ach-top h2, html #team-hub .th-top h2, html #jersey-designer .jd-top h2 { color: var(--po-cream); font-weight: 900; text-shadow: 3px 3px 0 var(--po-ink); letter-spacing: .04em; }
+html #room-pick h2, html .vb-tut-menu h2 { color: var(--po-cream); font-weight: 900; text-shadow: 3px 3px 0 var(--po-clay); letter-spacing: .04em; }
+html .vb-settings small { color: var(--po-cream); background: var(--po-ink); padding: 1px 9px; border-radius: 0; font-family: var(--pl-sport); font-weight: 400; letter-spacing: .12em; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+html #jersey-designer .jd-top small { color: var(--po-cream); }
+html #equip-panel .eqx-back, html #friends-panel .fr-back, html #ach-panel .ach-back, html #team-hub .th-back { color: var(--po-cream); }
 /* 一般按鈕、輸入框 */
 html .vb-settings button, html .vb-settings select, html .vb-settings input:not([type=range]):not([type=checkbox]),
 html #equip-panel button, html #friends-panel button, html #ach-panel button, html #team-hub button.th-btn, html #jersey-designer .jd-foot button,
 html #friends-panel input, html #equip-panel .eqx-name input, html #team-hub input[type=text], html #team-hub input[type=number], html #team-hub textarea, html #jersey-designer .jd-field input[type=text] {
-  color: var(--pl-text-2); background: var(--pl-well); border: 1px solid var(--pl-line-2); border-radius: 10px; box-shadow: none; }
-html #team-hub input, html #team-hub textarea, html #friends-panel input, html #jersey-designer .jd-field input[type=text] { color: #fff; }
+  color: var(--pl-text); background: var(--pl-well); border: 1.5px solid var(--pl-line); border-radius: 5px; box-shadow: none; }
+html #team-hub input, html #team-hub textarea, html #friends-panel input, html #jersey-designer .jd-field input[type=text] { color: var(--po-cream); }
 html .vb-settings button:hover, html #equip-panel button:hover, html #friends-panel button:hover, html #ach-panel button:hover, html #team-hub button.th-btn:hover, html #jersey-designer .jd-foot button:hover {
-  background: #0E3A2F; border-color: rgba(229,184,105,.45); color: #fff; }
-/* 主按鈕：香檳金漸層 */
+  background: var(--pl-card); border-color: var(--po-sun); color: var(--po-cream); }
+/* 標題列上的返回／關閉鈕：墨黑底 */
+html #equip-panel .eqx-top button, html #friends-panel .fr-top button, html #ach-panel .ach-top button, html #team-hub .th-top button, html #jersey-designer .jd-top button, html .vb-settings header button { background: var(--po-ink); color: var(--po-cream); border-color: var(--po-ink); }
+/* 主按鈕：球黃＋墨黑框、斜切 */
 html #equip-panel button.orange, html #friends-panel button.orange, html #team-hub button.th-btn.orange, html #jersey-designer .jd-foot .orange, html #equip-panel .eqx-look, html #equip-panel .eqx-apply {
-  color: #051A14; background: linear-gradient(90deg, var(--pl-gold), var(--pl-gold-d)); border: 0; font-weight: 900; box-shadow: 0 6px 16px rgba(0,0,0,.3); }
-html #team-hub button.th-btn.red, html .vb-settings .settings-danger { background: rgba(225,29,72,.12); color: #FDA4AF; border-color: rgba(253,164,175,.4); }
-/* 分頁：選中的是香檳金底深綠字 */
-html .vb-settings nav, html #team-hub .th-tabs, html #jersey-designer .jd-tabs { border-bottom: 1px solid var(--pl-line); }
+  color: var(--po-ink); background: var(--po-sun); border: 2px solid var(--po-ink); font-weight: 900; box-shadow: 3px 3px 0 var(--po-ink); }
+html #equip-panel button.orange:hover, html #friends-panel button.orange:hover, html #team-hub button.th-btn.orange:hover, html #jersey-designer .jd-foot .orange:hover, html #equip-panel .eqx-look:hover, html #equip-panel .eqx-apply:hover { background: #FFC94A; color: var(--po-ink); border-color: var(--po-ink); }
+html #team-hub button.th-btn.red, html .vb-settings .settings-danger { background: var(--po-clay); color: var(--po-cream); border: 2px solid var(--po-ink); }
+/* 分頁：選中＝球黃底墨黑字、斜切（跟影片的「主色」小標籤一樣） */
+html .vb-settings nav, html #team-hub .th-tabs, html #jersey-designer .jd-tabs { border-bottom: 2px solid var(--pl-line); }
 html .vb-settings button[aria-selected=true], html #equip-panel .eqx-tabs button[aria-selected="true"], html #ach-panel .ach-cats button[aria-selected="true"] {
-  background: var(--pl-gold); color: #051A14; border-color: var(--pl-gold); font-weight: 900; }
-html #team-hub .th-tabs button, html #jersey-designer .jd-tabs button { color: var(--pl-text-2); background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; }
-html #team-hub .th-tabs button[aria-selected=true], html #jersey-designer .jd-tabs button[aria-selected=true] { color: var(--pl-gold); border-bottom-color: var(--pl-gold); font-weight: 900; }
+  background: var(--po-sun); color: var(--po-ink); border-color: var(--po-ink); font-weight: 900; }
+html #team-hub .th-tabs button, html #jersey-designer .jd-tabs button { color: var(--pl-text-2); background: none; border: 0; border-bottom: 4px solid transparent; border-radius: 0; font-weight: 900; }
+html #team-hub .th-tabs button[aria-selected=true], html #jersey-designer .jd-tabs button[aria-selected=true] { color: var(--po-ink); background: var(--po-sun); border-bottom-color: var(--po-ink); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 
 /* ---------- 設定 ---------- */
-html .vb-settings .settings-row { border-bottom: 1px solid rgba(255,255,255,.06); }
+html .vb-settings .settings-row { border-bottom: 1px solid rgba(255,244,223,.08); }
 html .settings-note, html .settings-pages p { color: var(--pl-mute); }
-html .settings-pages h3 { color: var(--pl-gold); font-weight: 900; }
-html .settings-row input[type=range], html .settings-row input[type=checkbox] { accent-color: var(--pl-gold); }
-html .control-keyboard { background: var(--pl-well-2); border: 1px solid var(--pl-line); border-radius: 12px; }
-html .control-keyboard .control-key { background: var(--pl-well); border: 1px solid var(--pl-line-2); color: var(--pl-text-2); border-radius: 8px; }
-html .control-keyboard .control-key.assigned { background: rgba(229,184,105,.18); border-color: rgba(229,184,105,.6); color: #fff; }
+html .settings-pages h3 { color: var(--po-sun); font-weight: 900; }
+html .settings-row input[type=range], html .settings-row input[type=checkbox] { accent-color: var(--po-sun); }
+html .control-keyboard { background: var(--pl-well-2); border: 2px solid var(--po-ink); border-radius: 6px; }
+html .control-keyboard .control-key { background: var(--pl-well); border: 1.5px solid var(--pl-line); color: var(--pl-text-2); border-radius: 4px; }
+html .control-keyboard .control-key.assigned { background: rgba(255,184,28,.2); border-color: var(--po-sun); color: var(--po-cream); }
 html .control-keyboard .control-key small { color: var(--pl-gold-l); }
-html .settings-account a { color: var(--pl-gold); }
+html .settings-account a { color: var(--po-sun); }
 
 /* ---------- 置物櫃（球衣與裝備） ---------- */
-html #equip-panel .eqx-money span { background: #051813; color: var(--pl-gold); border: 1px solid rgba(229,184,105,.35); border-radius: 10px; font-weight: 700; } html #equip-panel .eqx-money b { color: #fff; font-family: var(--pl-sport); }
-html #equip-panel .eqx-cols > section { background: rgba(10,38,31,.84); border: 1px solid var(--pl-line); border-radius: 16px; }
-html #equip-panel .eqx-stage { background: linear-gradient(180deg, #0E3F32, #07241C 55%, #041410); border: 1px solid rgba(229,184,105,.35); border-radius: 16px; }
-html #equip-panel .eqx-worn { background: rgba(5,24,19,.85); border: 1px solid rgba(229,184,105,.5); border-radius: 12px; } html #equip-panel .eqx-worn h4 { color: var(--pl-gold); } html #equip-panel .eqx-worn small { color: var(--pl-mute); }
-html #equip-panel .eqx-wi, html #equip-panel .eqx-ii { border: 1px solid rgba(255,255,255,.15); border-radius: 12px; background: linear-gradient(135deg, color-mix(in srgb, var(--t) 50%, #06211A), #06211A); }
-html #equip-panel .eqx-card, html #equip-panel .eqx-box { background: rgba(6,29,23,.9); border: 1px solid var(--pl-line-2); border-radius: 12px; }
+html #equip-panel .eqx-money span { background: var(--po-ink); color: var(--po-sun); border: 0; border-radius: 3px; font-weight: 900; } html #equip-panel .eqx-money b { color: var(--po-cream); font-family: var(--pl-sport); font-weight: 400; }
+html #equip-panel .eqx-cols > section { background: rgba(11,27,58,.75); border: 2px solid var(--po-ink); border-radius: 6px; }
+html #equip-panel .eqx-stage { background: radial-gradient(rgba(16,23,35,.13) 1.5px, transparent 1.9px) 0 0 / 11px 11px, radial-gradient(circle at 50% 45%, var(--po-clay) 0 38%, transparent 38.5%), var(--po-cream); border: 2px solid var(--po-ink); border-radius: 6px; }
+html #equip-panel .eqx-worn { background: var(--po-ink); border: 2px solid var(--po-sun); border-radius: 5px; } html #equip-panel .eqx-worn h4 { color: var(--po-sun); } html #equip-panel .eqx-worn small { color: var(--pl-mute); }
+html #equip-panel .eqx-wi, html #equip-panel .eqx-ii { border: 1.5px solid var(--po-ink); border-radius: 5px; background: linear-gradient(135deg, color-mix(in srgb, var(--t) 60%, #0B1B3A), #0B1B3A); }
+html #equip-panel .eqx-card, html #equip-panel .eqx-box { background: var(--pl-row); border: 1.5px solid var(--pl-line-2); border-radius: 5px; }
 html #equip-panel .eqx-card dt, html #equip-panel .eqx-card dd small { color: var(--pl-mute); }
-html #equip-panel .eqx-bar { height: 8px; background: #03100C; border: 1px solid var(--pl-line-2); border-radius: 999px; } html #equip-panel .eqx-bar i { background: linear-gradient(90deg, var(--pl-gold), #FBBF24, #F97316); border-radius: 999px; }
-html #equip-panel .eqx-err { color: var(--pl-gold); }
-html #equip-panel .eqx-item { background: var(--pl-row); border: 1px solid var(--pl-line-2); border-radius: 14px; color: var(--pl-text); }
-html #equip-panel .eqx-item:hover { border-color: rgba(229,184,105,.45); background: #0A2E25; }
-html #equip-panel .eqx-item.on { background: linear-gradient(135deg, rgba(229,184,105,.28), rgba(229,184,105,.08)); border: 1px solid rgba(229,184,105,.8); box-shadow: 0 8px 22px rgba(0,0,0,.35); }
-html #equip-panel .eqx-item small { color: var(--pl-mute); }
-html #equip-panel .eqx-check { background: var(--pl-gold); color: #051A14; }
+html #equip-panel .eqx-bar { height: 9px; background: var(--po-ink); border: 1.5px solid var(--po-ink); border-radius: 0; } html #equip-panel .eqx-bar i { background: linear-gradient(90deg, var(--po-sun), var(--po-clay)); border-radius: 0; }
+html #equip-panel .eqx-err { color: var(--po-sun); }
+html #equip-panel .eqx-item { background: var(--pl-row); border: 2px solid var(--pl-line-2); border-radius: 6px; color: var(--pl-text); }
+html #equip-panel .eqx-item:hover { border-color: var(--po-sun); background: var(--pl-card); }
+html #equip-panel .eqx-item.on { background: var(--po-dots), var(--po-teal); border: 2px solid var(--po-ink); box-shadow: 0 0 0 2px var(--po-cream), 4px 4px 0 2px rgba(16,23,35,.6); }
+html #equip-panel .eqx-item small { color: var(--pl-mute); } html #equip-panel .eqx-item.on small { color: var(--po-cream); }
+html #equip-panel .eqx-check { background: var(--po-sun); color: var(--po-ink); }
 html #equip-panel .eqx-hint { color: var(--pl-mute); }
-html #equip-panel .eqx-box h3 { color: var(--pl-gold); font-weight: 900; }
-html #equip-panel .eqx-badge b { background: var(--pl-well); color: var(--pl-gold-l); border: 1px solid rgba(229,184,105,.35); border-radius: 10px; } html #equip-panel .eqx-badge small { color: var(--pl-mute); } html #equip-panel .eqx-badge button { color: var(--pl-gold); background: none; border: 0; }
-html #equip-panel .eqx-wheel { background: radial-gradient(circle, #0E3F32, #051813); border: 1px solid rgba(229,184,105,.35); } html #equip-panel .eqx-hub { border-color: var(--pl-gold); color: #051A14; background: var(--pl-gold); }
+html #equip-panel .eqx-box h3 { color: var(--po-sun); font-weight: 900; }
+html #equip-panel .eqx-badge b { background: var(--pl-well); color: var(--pl-gold-l); border: 1.5px solid rgba(255,184,28,.45); border-radius: 4px; } html #equip-panel .eqx-badge small { color: var(--pl-mute); } html #equip-panel .eqx-badge button { color: var(--po-sun); background: none; border: 0; }
+html #equip-panel .eqx-wheel { background: radial-gradient(rgba(255,244,223,.1) 1.3px, transparent 1.7px) 0 0 / 10px 10px, radial-gradient(circle, var(--po-navy-2), var(--po-ink)); border: 2px solid var(--po-ink); } html #equip-panel .eqx-hub { border-color: var(--po-ink); color: var(--po-ink); background: var(--po-sun); }
 html #equip-panel .eqx-slot small { color: var(--pl-mute); }
-html #equip-panel .eqx-emos button { background: var(--pl-well); color: var(--pl-text-2); border: 1px solid var(--pl-line-2); border-radius: 8px; }
-html #equip-panel .eqx-emos button[aria-pressed="true"] { background: rgba(229,184,105,.2); color: var(--pl-gold-l); border-color: rgba(229,184,105,.6); }
-html #equip-panel .eqx-drag { background: rgba(5,24,19,.85); color: var(--pl-text-2); border: 1px solid var(--pl-line-2); border-radius: 999px; }
-html #equip-panel .eqx-tabs button { background: var(--pl-well); color: var(--pl-text-2); border: 1px solid var(--pl-line-2); border-radius: 10px; }
+html #equip-panel .eqx-emos button { background: var(--pl-well); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 4px; }
+html #equip-panel .eqx-emos button[aria-pressed="true"] { background: var(--po-sun); color: var(--po-ink); border-color: var(--po-ink); }
+html #equip-panel .eqx-drag { background: var(--po-ink); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 999px; }
+html #equip-panel .eqx-tabs button { background: var(--pl-well); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 4px; }
 
 /* ---------- 好友 ---------- */
-html #friends-panel .fr-left { border-right: 1px solid var(--pl-line); }
-html #friends-panel .fr-list h4 { color: var(--pl-gold); }
-html #friends-panel .fr-row { background: var(--pl-row); border: 1px solid var(--pl-line-2); border-radius: 12px; color: var(--pl-text); }
-html #friends-panel .fr-row.on { background: linear-gradient(90deg, rgba(229,184,105,.25), rgba(229,184,105,.06)); border-color: rgba(229,184,105,.7); }
-html #friends-panel .fr-msg { color: var(--pl-gold); }
-html #friends-panel .fr-chat-h { border-bottom: 1px solid var(--pl-line); } html #friends-panel .fr-chat-h b { color: var(--pl-gold); }
-html #friends-panel .fr-m span { background: rgba(255,255,255,.06); border: 1px solid var(--pl-line-2); border-radius: 12px; color: var(--pl-text); }
-html #friends-panel .fr-m.mine span { background: linear-gradient(90deg, var(--pl-gold), var(--pl-gold-d)); color: #051A14; border: 0; }
+html #friends-panel .fr-left { border-right: 2px solid var(--pl-line); }
+html #friends-panel .fr-list h4 { color: var(--po-sun); }
+html #friends-panel .fr-row { background: var(--pl-row); border: 1.5px solid var(--pl-line-2); border-radius: 5px; color: var(--pl-text); }
+html #friends-panel .fr-row.on { background: linear-gradient(100deg, var(--po-teal) 0 6px, rgba(30,148,137,.35) 6px, rgba(30,148,137,.1)); border-color: var(--po-teal); }
+html #friends-panel .fr-msg { color: var(--po-sun); }
+html #friends-panel .fr-chat-h { border-bottom: 2px solid var(--pl-line); } html #friends-panel .fr-chat-h b { color: var(--po-sun); }
+html #friends-panel .fr-m span { background: rgba(255,244,223,.08); border: 1.5px solid var(--pl-line-2); border-radius: 10px; color: var(--pl-text); }
+html #friends-panel .fr-m.mine span { background: var(--po-sun); color: var(--po-ink); border: 1.5px solid var(--po-ink); }
 html #friends-panel .fr-m small, html #friends-panel .fr-empty { color: var(--pl-mute); }
-html #friends-panel .fr-send { border-top: 1px solid var(--pl-line); }
+html #friends-panel .fr-send { border-top: 2px solid var(--pl-line); }
 html #friends-panel .fr-dot.online { background: var(--pl-green); box-shadow: 0 0 6px var(--pl-green); }
 
 /* ---------- 成就 ---------- */
-html #ach-panel .ach-detail { border-right: 1px solid var(--pl-line); }
-html #ach-panel .ach-hero { background: radial-gradient(circle at 50% 0, rgba(229,184,105,.22), rgba(6,33,26,.9) 70%); border: 1px solid rgba(229,184,105,.5); border-radius: 16px; }
-html #ach-panel .ach-hero h3 { color: var(--pl-gold); font-weight: 900; } html #ach-panel .ach-hero p, html #ach-panel .ach-hero-pr { color: var(--pl-text-2); } html #ach-panel .ach-hero-pr b, html #ach-panel .ach-tiers-h b { color: var(--pl-gold); font-family: var(--pl-sport); }
-html #ach-panel .ach-bar { background: #03100C; border: 1px solid var(--pl-line-2); border-radius: 999px; } html #ach-panel .ach-bar i { background: linear-gradient(90deg, var(--pl-gold), #FBBF24, #F97316); }
+html #ach-panel .ach-detail { border-right: 2px solid var(--pl-line); }
+html #ach-panel .ach-hero { background: radial-gradient(rgba(16,23,35,.15) 1.5px, transparent 1.9px) 0 0 / 11px 11px, linear-gradient(120deg, var(--po-sun) 0 60%, var(--po-sun-d) 60%); color: var(--po-ink); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 4px 4px 0 rgba(16,23,35,.6); }
+html #ach-panel .ach-hero h3 { color: var(--po-cream); font-weight: 900; text-shadow: 2px 2px 0 var(--po-clay), 3px 3px 0 var(--po-ink); } html #ach-panel .ach-hero p, html #ach-panel .ach-hero-pr { color: var(--po-ink); } html #ach-panel .ach-hero-pr b { color: var(--po-ink); font-family: var(--pl-sport); font-weight: 400; }
+html #ach-panel .ach-tiers-h b { color: var(--po-sun); font-family: var(--pl-sport); font-weight: 400; }
+html #ach-panel .ach-bar { background: var(--po-ink); border: 1.5px solid var(--po-ink); border-radius: 0; } html #ach-panel .ach-bar i { background: linear-gradient(90deg, var(--po-clay), var(--po-teal)); }
 html #ach-panel .ach-tiers-h { color: var(--pl-mute); }
-html #ach-panel .ach-t, html #ach-panel .ach-me, html #ach-panel .ach-s { background: var(--pl-row); border: 1px solid var(--pl-line-2); border-radius: 12px; color: var(--pl-text); }
-html #ach-panel .ach-t.ok { background: rgba(229,184,105,.1); border-color: rgba(229,184,105,.55); }
-html #ach-panel .ach-t-n { background: var(--pl-gold); color: #051A14; border-radius: 6px; font-family: var(--pl-sport); }
+html #ach-panel .ach-t, html #ach-panel .ach-me, html #ach-panel .ach-s { background: var(--pl-row); border: 1.5px solid var(--pl-line-2); border-radius: 5px; color: var(--pl-text); }
+html #ach-panel .ach-t.ok { background: rgba(255,184,28,.12); border-color: var(--po-sun); }
+html #ach-panel .ach-t-n { background: var(--po-sun); color: var(--po-ink); border-radius: 0; font-family: var(--pl-sport); font-weight: 400; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 html #ach-panel .ach-t p, html #ach-panel .ach-t-pr, html #ach-panel .ach-t-one, html #ach-panel .ach-me-tx span, html #ach-panel .ach-s-tx small, html #ach-panel .ach-s-ar, html #ach-panel .ach-tip { color: var(--pl-mute); }
-html #ach-panel .ach-t-done { background: rgba(52,211,153,.15); color: var(--pl-green); border: 1px solid rgba(52,211,153,.4); border-radius: 8px; font-weight: 700; }
-html #ach-panel .ach-badge { background: rgba(229,184,105,.15); color: var(--pl-gold); border: 1px solid rgba(229,184,105,.45); border-radius: 999px; font-weight: 700; }
+html #ach-panel .ach-t-done { background: var(--po-teal); color: var(--po-cream); border: 1.5px solid var(--po-ink); border-radius: 3px; font-weight: 900; }
+html #ach-panel .ach-badge { background: var(--po-sun); color: var(--po-ink); border: 1.5px solid var(--po-ink); border-radius: 3px; font-weight: 900; }
 html #ach-panel .ach-badge.off { background: transparent; color: var(--pl-dim); border-color: var(--pl-line-2); }
-html #ach-panel .ach-me-ic, html #ach-panel .ach-s-ic { border: 1px solid rgba(229,184,105,.5); border-radius: 12px; background: var(--pl-well); }
-html #ach-panel .ach-cats button { background: var(--pl-well); color: var(--pl-text-2); border: 1px solid var(--pl-line-2); border-radius: 999px; }
-html #ach-panel .ach-s:hover { border-color: rgba(229,184,105,.45); }
-html #ach-panel .ach-s.on { background: linear-gradient(90deg, rgba(229,184,105,.22), rgba(229,184,105,.05)); border-color: rgba(229,184,105,.75); box-shadow: none; }
-html #ach-panel .ach-s-b { background: var(--pl-well); color: var(--pl-text-2); border: 1px solid var(--pl-line-2); border-radius: 999px; font-family: var(--pl-sport); }
-html #ach-panel .ach-s.done .ach-s-b { background: rgba(52,211,153,.15); color: var(--pl-green); border-color: rgba(52,211,153,.4); }
-html #ach-panel .ach-tip { border-top: 1px solid var(--pl-line); }
+html #ach-panel .ach-me-ic, html #ach-panel .ach-s-ic { border: 2px solid var(--po-ink); border-radius: 5px; background: var(--po-cream); }
+html #ach-panel .ach-cats button { background: var(--pl-well); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 3px; }
+html #ach-panel .ach-s:hover { border-color: var(--po-sun); }
+html #ach-panel .ach-s.on { background: linear-gradient(100deg, var(--po-clay) 0 6px, rgba(216,88,58,.32) 6px, rgba(216,88,58,.08)); border-color: var(--po-clay); box-shadow: none; }
+html #ach-panel .ach-s-b { background: var(--pl-well); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 3px; font-family: var(--pl-sport); font-weight: 400; }
+html #ach-panel .ach-s.done .ach-s-b { background: var(--po-teal); color: var(--po-cream); border-color: var(--po-ink); }
+html #ach-panel .ach-tip { border-top: 2px solid var(--pl-line); }
 
 /* ---------- 球隊主頁 ---------- */
-html #team-hub .th-badge { background: var(--pl-gold); color: #051A14; border: 0; border-radius: 4px; font-family: var(--pl-sport); }
-html #team-hub .th-bar { height: 8px; background: #03100C; border: 1px solid var(--pl-line-2); border-radius: 999px; } html #team-hub .th-bar i { background: linear-gradient(90deg, var(--pl-gold), #FBBF24, #F97316); border-radius: 999px; }
-html #team-hub .th-stat { color: var(--pl-mute); } html #team-hub .th-stat b { color: #fff; font-family: var(--pl-sport); }
-html #team-hub .th-box { background: rgba(10,38,31,.84); border: 1px solid var(--pl-line); border-radius: 16px; box-shadow: 0 12px 32px -6px rgba(0,0,0,.5); color: var(--pl-text); }
-html #team-hub .th-notice, html #team-hub .th-team, html #team-hub .th-jersey, html #team-hub .th-item, html #team-hub .th-msg { background: var(--pl-row); color: var(--pl-text); border: 1px solid var(--pl-line-2); border-radius: 12px; }
-html #team-hub .th-box h3 { color: #fff; font-weight: 900; }
+html #team-hub .th-badge { background: var(--po-sun); color: var(--po-ink); border: 0; border-radius: 0; font-family: var(--pl-sport); font-weight: 400; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+html #team-hub .th-bar { height: 9px; background: var(--po-ink); border: 1.5px solid var(--po-ink); border-radius: 0; } html #team-hub .th-bar i { background: linear-gradient(90deg, var(--po-sun), var(--po-clay)); border-radius: 0; }
+html #team-hub .th-stat { color: var(--pl-mute); } html #team-hub .th-stat b { color: var(--po-cream); font-family: var(--pl-sport); font-weight: 400; }
+html #team-hub .th-box { background: var(--po-dots), rgba(11,27,58,.85); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); color: var(--pl-text); }
+html #team-hub .th-notice, html #team-hub .th-team, html #team-hub .th-jersey, html #team-hub .th-item, html #team-hub .th-msg { background: var(--pl-row); color: var(--pl-text); border: 1.5px solid var(--pl-line-2); border-radius: 5px; }
+html #team-hub .th-box h3 { color: var(--po-cream); font-weight: 900; text-shadow: 2px 2px 0 var(--po-clay); }
 html #team-hub .th-note, html #team-hub .th-notice small, html #team-hub .th-log small, html #team-hub .th-team small, html #team-hub .th-item small, html #team-hub .th-msg small, html #team-hub .th-table th { color: var(--pl-mute); }
-html #team-hub .th-notice.pin { background: rgba(229,184,105,.1); border-color: rgba(229,184,105,.6); }
-html #team-hub .th-log li, html #team-hub .th-table td, html #team-hub .th-table th, html #team-hub .th-levels td { border-color: rgba(255,255,255,.06); }
-html #team-hub .th-levels tr.now td { color: var(--pl-gold); background: rgba(229,184,105,.1); }
-html #team-hub .th-role { background: var(--pl-well); border: 1px solid var(--pl-line-2); color: var(--pl-text-2); border-radius: 999px; } html #team-hub .th-role.owner { background: var(--pl-gold); color: #051A14; border-color: var(--pl-gold); } html #team-hub .th-role.vice { background: var(--pl-blue); color: #fff; border-color: var(--pl-blue); }
-html #team-hub .th-code { color: var(--pl-gold); background: transparent; border: 0; padding: 0; font-family: var(--pl-sport); }
-html #team-hub .th-err { color: var(--pl-gold); } html #team-hub .th-ok { color: var(--pl-green); }
-html #team-hub .th-msg.mine { background: linear-gradient(90deg, rgba(229,184,105,.3), rgba(229,184,105,.12)); border-color: rgba(229,184,105,.5); }
-html #team-hub .th-item.on { background: rgba(229,184,105,.12); border-color: rgba(229,184,105,.7); }
-html #team-hub .th-jersey.th-slot { border-style: dashed; border-color: rgba(229,184,105,.35); color: var(--pl-mute); }
-html #team-hub .th-price { color: var(--pl-gold); font-family: var(--pl-sport); } html #team-hub .th-gold { color: var(--pl-gold) !important; text-shadow: 0 0 12px rgba(229,184,105,.5); }
-html #team-hub .th-vs span { color: var(--pl-gold); font-family: var(--pl-sport); } html #team-hub .th-soon { color: var(--pl-mute); } html #team-hub .th-soon b { color: #fff; }
+html #team-hub .th-notice.pin { background: rgba(255,184,28,.12); border-color: var(--po-sun); }
+html #team-hub .th-log li, html #team-hub .th-table td, html #team-hub .th-table th, html #team-hub .th-levels td { border-color: rgba(255,244,223,.08); }
+html #team-hub .th-levels tr.now td { color: var(--po-sun); background: rgba(255,184,28,.12); }
+html #team-hub .th-role { background: var(--pl-well); border: 1.5px solid var(--pl-line); color: var(--pl-text-2); border-radius: 3px; } html #team-hub .th-role.owner { background: var(--po-sun); color: var(--po-ink); border-color: var(--po-ink); } html #team-hub .th-role.vice { background: var(--po-teal); color: var(--po-cream); border-color: var(--po-ink); }
+html #team-hub .th-code { color: var(--po-sun); background: transparent; border: 0; padding: 0; font-family: var(--pl-sport); font-weight: 400; }
+html #team-hub .th-err { color: var(--po-sun); } html #team-hub .th-ok { color: var(--pl-green); }
+html #team-hub .th-msg.mine { background: rgba(255,184,28,.18); border-color: var(--po-sun); }
+html #team-hub .th-item.on { background: rgba(30,148,137,.3); border-color: var(--po-teal); }
+html #team-hub .th-jersey.th-slot { border-style: dashed; border-color: rgba(255,244,223,.35); color: var(--pl-mute); }
+html #team-hub .th-price { color: var(--po-sun); font-family: var(--pl-sport); font-weight: 400; } html #team-hub .th-gold { color: var(--po-sun) !important; text-shadow: 2px 2px 0 var(--po-ink); }
+html #team-hub .th-vs span { color: var(--po-sun); font-family: var(--pl-sport); font-weight: 400; } html #team-hub .th-soon { color: var(--pl-mute); } html #team-hub .th-soon b { color: var(--po-cream); }
 html #team-hub .th-jersey small { color: var(--pl-green); }
 html #team-hub .th-dot { background: var(--pl-dim); } html #team-hub .th-dot.on { background: var(--pl-green); }
 html #team-hub label { color: var(--pl-text-2) !important; }
 
-/* ---------- 球衣設計器 ---------- */
-html #jersey-designer .jd-left { background: linear-gradient(180deg, #0E3F32, #07241C 55%, #041410); border-right: 1px solid var(--pl-line); }
-html #jersey-designer .jd-hint { color: var(--pl-mute); }
-html #jersey-designer .jd-pane h4 { color: var(--pl-gold); font-weight: 900; }
-html #jersey-designer .jd-card { background: var(--pl-row) !important; color: var(--pl-text) !important; border: 1px solid var(--pl-line-2) !important; border-radius: 14px !important; }
-html #jersey-designer .jd-card[aria-pressed=true] { background: linear-gradient(135deg, rgba(229,184,105,.3), rgba(229,184,105,.08)) !important; border-color: rgba(229,184,105,.85) !important; }
-html #jersey-designer .jd-face button, html #jersey-designer .jd-chip { background: var(--pl-well); color: var(--pl-text-2); border: 1px solid var(--pl-line-2); border-radius: 999px; }
-html #jersey-designer .jd-face button[aria-pressed=true], html #jersey-designer .jd-chip[aria-pressed=true] { background: var(--pl-gold); color: #051A14; border-color: var(--pl-gold); }
-html #jersey-designer .jd-sw button { border: 2px solid rgba(255,255,255,.25); border-radius: 8px; }
-html #jersey-designer .jd-sw button[aria-pressed=true] { outline: 3px solid var(--pl-gold); box-shadow: none; }
-html #jersey-designer .jd-note { color: var(--pl-mute); } html #jersey-designer .jd-err { color: var(--pl-gold); }
-html #jersey-designer .jd-foot { border-top: 1px solid var(--pl-line); }
+/* ---------- 球衣設計器：左邊像影片「球衣自己配色」米白網點＋橘紅圓 ---------- */
+html #jersey-designer .jd-left { background: radial-gradient(rgba(16,23,35,.13) 1.5px, transparent 1.9px) 0 0 / 11px 11px, radial-gradient(circle at 50% 46%, var(--po-clay) 0 36%, transparent 36.5%), var(--po-cream); border-right: 2px solid var(--po-ink); }
+html #jersey-designer .jd-hint { color: var(--pl-mute); } html #jersey-designer .jd-left .jd-hint { color: #5B5245; }
+html #jersey-designer .jd-pane h4 { color: var(--po-sun); font-weight: 900; }
+html #jersey-designer .jd-card { background: var(--pl-row) !important; color: var(--pl-text) !important; border: 2px solid var(--pl-line-2) !important; border-radius: 6px !important; }
+html #jersey-designer .jd-card[aria-pressed=true] { background: var(--po-teal) !important; border-color: var(--po-ink) !important; box-shadow: 0 0 0 2px var(--po-cream); }
+html #jersey-designer .jd-face button, html #jersey-designer .jd-chip { background: var(--pl-well); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 3px; }
+html #jersey-designer .jd-face button[aria-pressed=true], html #jersey-designer .jd-chip[aria-pressed=true] { background: var(--po-sun); color: var(--po-ink); border-color: var(--po-ink); }
+/* 色票：圓形＋墨黑框，選中外圈球黃（跟影片一樣） */
+html #jersey-designer .jd-sw button { border: 2.5px solid var(--po-ink); border-radius: 50%; }
+html #jersey-designer .jd-sw button[aria-pressed=true] { outline: 4px solid var(--po-sun); outline-offset: 1px; box-shadow: none; }
+html #jersey-designer .jd-note { color: var(--pl-mute); } html #jersey-designer .jd-err { color: var(--po-sun); }
+html #jersey-designer .jd-foot { border-top: 2px solid var(--pl-line); }
 html #jersey-designer label { color: var(--pl-text-2); }
 
 /* ---------- 遊戲裡：準備框、選隊伍與位置 ---------- */
-html #room-flow { background: rgba(10,38,31,.9); color: var(--pl-text); border: 1px solid var(--pl-line); border-radius: 16px; box-shadow: 0 12px 32px -6px rgba(0,0,0,.55); backdrop-filter: blur(12px); }
-html #room-flow button { background: var(--pl-well); color: var(--pl-text); border: 1px solid var(--pl-line-2); border-radius: 10px; font-weight: 900; }
-html #room-flow button:hover { background: #0E3A2F; border-color: rgba(229,184,105,.45); }
-html #room-flow #room-start { background: linear-gradient(90deg, var(--pl-gold), var(--pl-gold-d)); color: #051A14; border: 0; }
-html #room-flow #room-start:disabled { background: var(--pl-well); color: var(--pl-dim); }
-html #pick-clock { color: var(--pl-gold); font-family: var(--pl-sport); }
+html #room-flow { background: var(--po-dots), rgba(11,27,58,.92); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); }
+html #room-flow button { background: var(--pl-well); color: var(--pl-text); border: 1.5px solid var(--pl-line); border-radius: 5px; font-weight: 900; }
+html #room-flow button:hover { background: var(--pl-card); border-color: var(--po-sun); }
+html #room-flow #room-start { background: var(--po-sun); color: var(--po-ink); border: 2px solid var(--po-ink); clip-path: var(--po-cut); border-radius: 0; }
+html #room-flow #room-start:disabled { background: var(--pl-well); color: var(--pl-dim); border-color: var(--pl-line); }
+html #pick-clock { color: var(--po-sun); font-family: var(--pl-sport); font-weight: 400; }
 html #room-pick .pick-rule { color: var(--pl-gold-l); }
-html .pick-court { background: var(--pl-main); border: 1px solid var(--pl-line); border-radius: 12px; }
-html .pick-half { background: #0E4235; border: 2px solid rgba(255,255,255,.6); }
-html .pick-half > b { color: var(--pl-gold); font-weight: 900; }
-html .pick-half[data-team="0"] { border-right: 4px solid var(--pl-gold); } html .pick-half[data-team="1"] { border-left: 4px solid var(--pl-gold); }
-html .pick-slot { background: rgba(6,33,26,.85); color: #fff; border: 1px solid var(--pl-line-2); border-radius: 12px; }
-html .pick-slot:disabled { background: rgba(6,33,26,.6); }
-html .pick-avatar { background: var(--pl-well); color: var(--pl-text); border: 2px solid rgba(229,184,105,.6); }
-html .setter .pick-avatar { background: var(--pl-blue); border-color: #7DD3FC; }
-html .pick-role { color: var(--pl-gold-l); font-weight: 700; }
+html .pick-court { background: var(--po-teal); border: 2px solid var(--po-ink); border-radius: 6px; }
+html .pick-half { background: radial-gradient(rgba(16,23,35,.14) 1.4px, transparent 1.8px) 0 0 / 10px 10px, var(--po-clay); border: 2px solid var(--po-cream); }
+html .pick-half > b { color: var(--po-cream); font-weight: 900; text-shadow: 2px 2px 0 var(--po-ink); }
+html .pick-half[data-team="0"] { border-right: 5px solid var(--po-cream); } html .pick-half[data-team="1"] { border-left: 5px solid var(--po-cream); }
+html .pick-slot { background: rgba(11,27,58,.92); color: var(--po-cream); border: 2px solid var(--po-ink); border-radius: 5px; }
+html .pick-slot:disabled { background: rgba(11,27,58,.6); }
+html .pick-avatar { background: var(--pl-well); color: var(--pl-text); border: 2px solid var(--po-sun); }
+html .setter .pick-avatar { background: var(--po-teal); border-color: var(--po-cream); }
+html .pick-role { color: var(--po-sun); font-weight: 900; }
 html .pick-person { color: var(--pl-text-2); }
-html .mine { outline: 2px solid var(--pl-gold); outline-offset: 2px; }
-html #room-pick button:not(.pick-slot) { background: var(--pl-well); color: var(--pl-text); border: 1px solid var(--pl-line-2); border-radius: 10px; font-weight: 800; }
-html #room-pick button.primary, html #room-pick button.orange { background: linear-gradient(90deg, var(--pl-gold), var(--pl-gold-d)); color: #051A14; border: 0; }
+html .mine { outline: 3px solid var(--po-sun); outline-offset: 2px; }
+html #room-pick button:not(.pick-slot) { background: var(--pl-well); color: var(--pl-text); border: 1.5px solid var(--pl-line); border-radius: 5px; font-weight: 900; }
+html #room-pick button.primary, html #room-pick button.orange { background: var(--po-sun); color: var(--po-ink); border: 2px solid var(--po-ink); }
 /* 左上房間資訊、點一下畫面提示 */
-html .room-info { background: rgba(10,38,31,.88) !important; color: var(--pl-text) !important; border: 1px solid var(--pl-line) !important; border-radius: 12px !important; box-shadow: 0 8px 20px rgba(0,0,0,.4) !important; }
-html .room-info strong { color: var(--pl-gold) !important; } html .room-info p, html .room-info summary { color: var(--pl-text-2) !important; }
-html .wk-lock { background: rgba(6,33,26,.9); color: var(--pl-gold-l); border: 1px solid var(--pl-line); border-radius: 999px; }
+html .room-info { background: var(--po-dots), rgba(11,27,58,.9) !important; color: var(--pl-text) !important; border: 2px solid var(--po-ink) !important; border-radius: 6px !important; box-shadow: 4px 4px 0 rgba(16,23,35,.5) !important; }
+html .room-info strong { color: var(--po-sun) !important; } html .room-info p, html .room-info summary { color: var(--pl-text-2) !important; }
+html .wk-lock { background: var(--po-ink); color: var(--po-cream); border: 2px solid var(--po-sun); border-radius: 4px; }
 
-/* ---------- 練習模式選單（毛玻璃漸層卡）、新手教學面板 ---------- */
-html .vb-tut-menu { box-shadow: 0 0 0 100vmax rgba(0,0,0,.7), 0 24px 60px rgba(0,0,0,.6); }
+/* ---------- 練習模式選單（四張色塊卡：橘紅、青綠、寶藍、球黃）、新手教學面板 ---------- */
+html .vb-tut-menu { box-shadow: 0 0 0 100vmax rgba(11,27,58,.72), 0 0 0 3px var(--po-cream), 10px 10px 0 3px rgba(16,23,35,.6); }
 html .vb-tut-lead, html .vb-tut-sub { color: var(--pl-text-2) !important; }
-html .vb-tut-card { color: #fff; border: 1px solid rgba(255,255,255,.28); border-top: 2px solid #7DD3FC; border-radius: 18px;
-  background: linear-gradient(125deg, rgba(195,110,105,.35) 0%, rgba(165,115,220,.35) 38%, rgba(56,189,248,.40) 72%, rgba(103,232,249,.45) 100%); background-color: rgba(6,33,26,.55);
-  box-shadow: 0 10px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.3); }
-html .vb-tut-card:hover { border-color: rgba(245,213,150,.75); transform: translateY(-3px); }
-html .vb-tut-card p { color: rgba(241,245,249,.9); }
-html .vb-tut-main { border-top-color: var(--pl-gold); }
-html .vb-tut-menu .vb-tut-big { background: rgba(2,132,199,.9); color: #fff; border: 1px solid rgba(186,230,253,.5); border-radius: 12px; }
-html .vb-tut-main .vb-tut-big { background: rgba(6,33,26,.9); color: var(--pl-gold-l); border-color: rgba(229,184,105,.6); }
-html .vb-tut-card:last-child .vb-tut-big { background: linear-gradient(90deg, var(--pl-gold), var(--pl-gold-d)); color: #051A14; border: 0; }
-html .vb-tut-menu .vb-tut-chips button { background: var(--pl-well); color: var(--pl-text-2); border: 1px solid var(--pl-line-2); border-radius: 999px; }
-html .vb-tut-menu .vb-tut-link { color: var(--pl-gold); }
+html .vb-tut-card { --c: var(--po-clay); --c2: var(--po-clay-d); color: var(--po-cream); border: 2px solid var(--po-ink); border-radius: 6px;
+  background: var(--po-dots), linear-gradient(135deg, var(--c) 0 64%, var(--c2) 64% 100%); box-shadow: 0 0 0 2px var(--po-cream), 5px 5px 0 2px rgba(16,23,35,.55); }
+html .vb-tut-card:nth-child(4n+2) { --c: var(--po-teal); --c2: var(--po-teal-d); }
+html .vb-tut-card:nth-child(4n+3) { --c: var(--po-blue); --c2: #16308A; }
+html .vb-tut-card:nth-child(4n+4) { --c: var(--po-sun); --c2: var(--po-sun-d); color: var(--po-ink); }
+html .vb-tut-card:hover { border-color: var(--po-ink); transform: translate(-2px, -3px); }
+html .vb-tut-card h3, html .vb-tut-card strong { text-shadow: 2px 2px 0 rgba(16,23,35,.5); }
+html .vb-tut-card:nth-child(4n+4) h3, html .vb-tut-card:nth-child(4n+4) strong { text-shadow: none; }
+html .vb-tut-card p { color: inherit; opacity: .92; }
+html .vb-tut-main { border-top-color: var(--po-ink); }
+html .vb-tut-menu .vb-tut-big { background: var(--po-ink); color: var(--po-cream); border: 2px solid var(--po-ink); border-radius: 0; clip-path: var(--po-cut); }
+html .vb-tut-main .vb-tut-big { background: var(--po-ink); color: var(--po-sun); }
+html .vb-tut-card:last-child .vb-tut-big { background: var(--po-sun); color: var(--po-ink); border-color: var(--po-ink); }
+html .vb-tut-card:nth-child(4n+4):last-child .vb-tut-big { background: var(--po-ink); color: var(--po-sun); }
+html .vb-tut-menu .vb-tut-chips button { background: rgba(16,23,35,.55); color: var(--po-cream); border: 1.5px solid rgba(255,244,223,.35); border-radius: 3px; }
+html .vb-tut-menu .vb-tut-link { color: var(--po-sun); }
 html .vb-tut-menu button:not(.vb-tut-big) { color: var(--pl-text-2); }
-html .vb-tut-panel { background: rgba(10,38,31,.9); color: var(--pl-text); border: 1px solid var(--pl-line); border-radius: 16px; box-shadow: 0 12px 32px -6px rgba(0,0,0,.55); backdrop-filter: blur(12px); }
-html .vb-tut-panel > strong { color: var(--pl-gold); }
-html .vb-tut-panel button { background: var(--pl-well); color: var(--pl-text-2); border: 1px solid var(--pl-line-2); border-radius: 10px; }
-html .vb-tut-panel kbd { border: 1px solid rgba(229,184,105,.5); background: var(--pl-well); color: var(--pl-gold-l); }
-html .vb-tut-panel .vb-hl { color: var(--pl-gold); }
-html .vb-tut-progress { background: rgba(6,33,26,.88); color: var(--pl-text); border: 1px solid var(--pl-line); border-radius: 999px; }
-html .vb-tut-progress i { border: 2px solid var(--pl-gold); background: var(--pl-well); } html .vb-tut-progress i.done { background: var(--pl-green); border-color: #6EE7B7; }
-html .vb-tut-route { color: var(--pl-gold); background: transparent; padding: 8px 0; }
+html .vb-tut-panel { background: var(--po-dots), rgba(11,27,58,.92); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); }
+html .vb-tut-panel > strong { color: var(--po-cream); text-shadow: 2px 2px 0 var(--po-clay); }
+html .vb-tut-panel button { background: var(--pl-well); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 5px; }
+html .vb-tut-panel kbd { border: 1.5px solid var(--po-ink); background: var(--po-cream); color: var(--po-ink); }
+html .vb-tut-panel .vb-hl { color: var(--po-sun); }
+html .vb-tut-progress { background: var(--po-ink); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 4px; }
+html .vb-tut-progress i { border: 2px solid var(--po-sun); background: var(--pl-well); } html .vb-tut-progress i.done { background: var(--po-teal); border-color: var(--po-cream); }
+html .vb-tut-route { color: var(--po-sun); background: transparent; padding: 8px 0; }
 
-/* ---------- 進球館的載入畫面 ---------- */
-html #game-loading { background-color: var(--pl-deep); background-image: radial-gradient(circle at 18% 0%, rgba(2,132,199,.22) 0%, transparent 48%), radial-gradient(circle at 82% 8%, rgba(229,184,105,.16) 0%, transparent 45%), linear-gradient(160deg, #051A14, #092C23 48%, #071F2E); color: var(--pl-text); }
-html #game-loading .entry-box { background: var(--pl-panel); border: 1px solid var(--pl-line); border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.6); padding: 22px 26px; }
-html #game-loading h1 { color: #fff; font-weight: 900; } html #game-loading small { color: #051A14; background: var(--pl-gold); padding: 2px 10px; border-radius: 3px; font-weight: 900; letter-spacing: .2em; }
-html #game-loading progress { accent-color: var(--pl-gold); }
+/* ---------- 進球館的載入畫面：橘紅／青綠斜切＋網點 ---------- */
+html #game-loading { background-color: var(--po-clay); background-image: radial-gradient(rgba(16,23,35,.14) 1.8px, transparent 2.3px), linear-gradient(108deg, transparent 0 56%, var(--po-cream) 56% 56.6%, var(--po-teal) 56.6% 100%), linear-gradient(180deg, var(--po-clay), var(--po-clay-d)); background-size: 13px 13px, 100% 100%, 100% 100%; color: var(--po-cream); }
+html #game-loading .entry-box { background: var(--po-dots), var(--pl-panel); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 0 0 0 3px var(--po-cream), 9px 9px 0 3px rgba(16,23,35,.55); padding: 22px 26px; }
+html #game-loading h1 { color: var(--po-cream); font-weight: 900; text-shadow: 3px 3px 0 var(--po-clay); } html #game-loading small { color: var(--po-ink); background: var(--po-sun); padding: 2px 12px; border-radius: 0; font-family: var(--pl-sport); font-weight: 400; letter-spacing: .14em; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+html #game-loading progress { accent-color: var(--po-sun); }
 /* 置物櫃格子：真的角色縮圖（有縮圖就不顯示圖示） */
 html #equip-panel .eqx-grid { grid-auto-rows: 176px; }
-html #equip-panel .eqx-item .eqx-shot { width: 118px; height: 118px; border-radius: 12px; border: 1px solid var(--pl-line-2); object-fit: cover; }
+html #equip-panel .eqx-item .eqx-shot { width: 118px; height: 118px; border-radius: 5px; border: 2px solid var(--po-ink); object-fit: cover; background: var(--po-cream); }
 html #equip-panel .eqx-item.has-shot .eqx-ii { display: none; }
-html #equip-panel .eqx-item.on .eqx-shot { border-color: rgba(229,184,105,.8); }
+html #equip-panel .eqx-item.on .eqx-shot { border-color: var(--po-ink); }
 html #equip-panel .eqx-item.lock .eqx-shot { filter: grayscale(.6); }
