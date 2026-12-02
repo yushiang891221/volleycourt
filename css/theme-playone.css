@@ -148,7 +148,6 @@ h2 .icon, .count { color: var(--po-sun); text-shadow: none; }
 footer { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: var(--po-hard); backdrop-filter: blur(10px); }
 footer button { background: var(--pl-well); color: var(--pl-text); border: 1.5px solid var(--pl-line); border-radius: 5px; }
 footer button:hover { background: var(--pl-card); transform: translateY(-2px); }
-#achievements-open, #ach-open { background: var(--po-sun); border-color: var(--po-ink); color: var(--po-ink); }
 
 /* ---------- 開場畫面：橘紅＋青綠斜切兩半、網點，PLAY ONE 米白大字＋墨黑錯位陰影 ---------- */
 #intro { color: var(--po-cream);

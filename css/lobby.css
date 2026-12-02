@@ -159,7 +159,6 @@ footer button { min-height: 44px; font-size: 14px; padding: 8px 14px; white-spac
 footer button .icon { width: 18px; height: 18px; color: #e4b350; }
 footer [data-soon] .icon { color: #f29c59; }
 footer #team-open .icon { color: #40d3d1; }
-footer #system-settings .icon { color: #adbed1; }
 footer .muted { margin-left: auto; }
 dialog { width: 440px; max-height: calc(100dvh - 36px); background: #121d2b; color: #e1e9f2; border: 1px solid #ad702c; border-top: 3px solid #f99528; border-radius: 6px; padding: 27px; box-shadow: 0 20px 100px #000; }
 dialog::backdrop { background: #03070cdd; }

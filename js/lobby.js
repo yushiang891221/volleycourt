@@ -13,6 +13,7 @@ const paths = {
   signal: '<path d="M4 20v-3M9 20v-7M14 20V9M19 20V4"/>',
   link: '<path d="m9 15 6-6M9 7l3-3a5 5 0 0 1 7 7l-3 3M15 17l-3 3a5 5 0 0 1-7-7l3-3"/>',
   chat: '<path d="M3 3h18v14H9l-6 5z"/><path d="M7 8h10M7 12h7"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
   megaphone: '<path d="m3 9 17-5v16L3 15zM6 16l2 6h4l-2-5"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7h.01"/>',
   send: '<path d="m2 3 20 9-20 9 4-9zM6 12h16"/>',
