@@ -1674,6 +1674,7 @@ function vmWireReceive(d, from) {
   if (event && w.eventSeen !== eventKey) {
     w.eventSeen = eventKey; b.lk = event.kind; b.mine = event.actor === NET.me;
     if (event.kind === 'set') vbMarkSet(b);
+    if (typeof hlTouch === 'function') hlTouch(event.actor, event.kind, d.ball && Array.isArray(d.ball.v) ? Math.hypot(...d.ball.v) : 0);   /* 加入者也記碰球（精華剪輯用） */
     if (event.actor !== NET.me) sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
   }
 }

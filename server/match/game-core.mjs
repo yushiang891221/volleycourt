@@ -1016,6 +1016,7 @@ export function createGameCore(S = {}) {
     if (event && w.eventSeen !== eventKey) {
       w.eventSeen = eventKey; b.lk = event.kind; b.mine = event.actor === NET.me;
       if (event.kind === 'set') vbMarkSet(b);
+      if (typeof hlTouch === 'function') hlTouch(event.actor, event.kind, d.ball && Array.isArray(d.ball.v) ? Math.hypot(...d.ball.v) : 0);   /* 加入者也記碰球（精華剪輯用） */
       if (event.actor !== NET.me) sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
     }
   }
@@ -1249,6 +1250,12 @@ export function createGameCore(S = {}) {
     root.traverse((o) => { drop(o.skeleton); drop(o.geometry); for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) drop(m[k]); drop(m); } });
   }
   function fxDrop(g) { if (g.parent) g.parent.remove(g); rpDispose(g); }
+  const HL = { snd: [], buf: [], ids: new Map(), nid: 0, last: 0, mine: [], wasOn: false, pendT: 0, btn: null, tag: null, tr: null, css: false, after: null, pt: null };
+  function hlTouch(id, k, spd) {
+    if (!VM.on || RP.on || !id) return;
+    const L = HL.touch || (HL.touch = []); L.push({ t: performance.now() / 1000, id, k, team: vmTeamOf(id), spd: +spd || 0 });
+    if (L.length > 60) L.splice(0, L.length - 60);
+  }
   function hlReset(...a) { return S.hlReset ? S.hlReset(...a) : undefined; }
   function hlOnPoint(...a) { return S.hlOnPoint ? S.hlOnPoint(...a) : undefined; }
   function hlPanelBtn(...a) { return S.hlPanelBtn ? S.hlPanelBtn(...a) : undefined; }
@@ -1737,6 +1744,7 @@ export function createGameCore(S = {}) {
       else if (VM.wire.event) VM.wire.event.actor = id;
     }
     vmPerfTouch(id, kind, b);   // WEB-010 戰績
+    if (typeof hlTouch === 'function') hlTouch(id, kind, b.v ? b.v.length() : 0);   // 精華剪輯：誰、什麼時候碰球
     if (VM.phase === 'rally' && VM.ball && balls.includes(VM.ball) && b !== VM.ball) return;
     VM.ball = b; b.spike = null; b.floorHit = null; if (kind !== 'block') b.blkDone = false;
     // 引擎要的事實：後排與否、擊球點高過網沒、起跳點、球離中線多遠（位置都在遊戲這邊算）
@@ -1792,7 +1800,7 @@ export function createGameCore(S = {}) {
   }
   function vmGradeShow(...a) { return S.vmGradeShow ? S.vmGradeShow(...a) : undefined; }
   function vmFixSetter(...a) { return aiEngine().vmFixSetter(...a); }
-  const HL_GAP = 7.0;
+  const HL_GAP = 10.5;
   function vmPoint(win, why, how) {   // how：'land' 球落地、'cross' 球過網犯規／標誌桿；沒有＝人的犯規（戰績要分開算）
     if (VM.phase !== 'rally') return;
     const L = VM.hlLast; VM.hlLast = null;   // 得分精華：最後碰球的是得分這一隊＝他打出這一分；對手失誤送分＝null（不重播）

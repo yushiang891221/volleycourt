@@ -361,12 +361,18 @@ function rpDownload() {
 const HL = { snd: [], buf: [], ids: new Map(), nid: 0, last: 0, mine: [], wasOn: false, pendT: 0, btn: null, tag: null, tr: null, css: false, after: null, pt: null };
 const HL_KIND = { spike: '扣球', tip: '吊球', hit: '攻擊', serve: '發球', block: '攔網' };
 // 擊球前、落地後各錄幾秒、片段最長幾秒、轉場幾秒（改了要一起看 12-match-2v2.js 的 HL_GAP：重播播完回到現場後約 2～3 秒吹哨）
-const HL_PRE = 2.5, HL_POST = 1.2, HL_MAX = 5.2, HL_TR = 1.2;
+const HL_PRE = 2.5, HL_POST = 1.2, HL_MAX = 9, HL_TR = 1.2;   // 2026-12-02 使用者：精華長短照這一球怎麼打（見 hlCut），最長 9 秒
 function hlId(o) { if (!HL.ids.has(o.uuid)) HL.ids.set(o.uuid, ++HL.nid); return HL.ids.get(o.uuid); }
 // 新比賽：還沒下載的精華留著（結算面板還沒按下載、下一場就開始了，以前會整個不見——2026-11-18 使用者回報），打完這場跟這場的一起下載；
 //   已經下載過的才丟掉。最多留 30 球。人物編號（ids）不歸零：留著的片段和新比賽的人不會撞號
 // 比賽中每一個跟球有關的聲音都記下來（sfx 一呼叫就記，開靜音也記）；同一種聲音 0.15 秒內只記一次
 const HL_SND = new Set(['spike', 'serve', 'hit', 'tip', 'set', 'bump', 'overhead', 'block', 'floor', 'net', 'tape', 'antenna', 'wall']), HL_TOUCH = new Set(['spike', 'serve', 'hit', 'tip', 'set', 'bump', 'overhead', 'block']);
+// 精華剪輯用的碰球紀錄（2026-12-02）：誰（代號、隊伍）、什麼時候、哪一種、碰完球速；最多留 60 筆
+function hlTouch(id, k, spd) {
+  if (!VM.on || RP.on || !id) return;
+  const L = HL.touch || (HL.touch = []); L.push({ t: performance.now() / 1000, id, k, team: vmTeamOf(id), spd: +spd || 0 });
+  if (L.length > 60) L.splice(0, L.length - 60);
+}
 function hlSound(k, q, pos) {
   if (!VM.on || RP.on || !HL_SND.has(k)) return;
   const t = performance.now() / 1000, L = HL.snd;
@@ -404,7 +410,18 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   const t0 = fr[0].t, snd = HL.snd.filter((e) => e.t >= t0 && e.t <= end), frames = fr.map((f) => ({ t: f.t - t0, b: f.b, p: f.p })), d = frames[frames.length - 1].t, land = d - HL_POST;
   const touch = snd.filter((e) => HL_TOUCH.has(e.k) && e.t - t0 < land - 0.05), real = touch.filter((e) => e.k === kind).pop() || touch.pop();   // 得分那一下：用真的有出聲的擊球
   const hit = real ? { t: real.t - t0 } : recAnalyze(frames, []).hits.filter((h) => h.t < land - 0.05).pop();   // 沒記到才從球路猜
-  const start = Math.max(0, (hit ? hit.t : land - 0.8) - HL_PRE, d - HL_MAX);
+  // 剪輯規則（2026-12-02 使用者同意）：ACE 從拋球開始；攔網得分從對方舉球開始；攻擊得分從我方這一波的第一下（接發／防守）開始；
+  //   如果第一下是接起對方的強扣，就從對方扣球開始（整串都算）；最長 HL_MAX 秒。找不到碰球紀錄時照舊：得分那一下往前 HL_PRE 秒
+  let st = (hit ? hit.t : land - 0.8) - HL_PRE;
+  const team = by ? vmTeamOf(by) : -1, T = (HL.touch || []).filter((e) => e.t >= t0 && e.t - t0 < land - 0.05).map((e) => ({ ...e, r: e.t - t0 }));
+  let i = T.length - 1; while (i >= 0 && T[i].team !== team) i--;
+  if (team >= 0 && i >= 0) {
+    const last = T[i];
+    if (last.k === serve) st = last.r - 2.1;
+    else if (last.k === block) { let j = i - 1; while (j >= 0 && !(T[j].team !== team && T[j].k === set)) j--; st = j >= 0 ? T[j].r - 0.5 : last.r - 1.5; }
+    else { let j = i; while (j > 0 && T[j - 1].team === team) j--; st = T[j].r - 0.8; const p = T[j - 1]; if (p && p.team !== team && p.k === spike && p.spd >= 14) st = p.r - 1.0; }
+  }
+  const start = Math.max(0, st, d - HL_MAX);
   const clip = frames.filter((f) => f.t >= start).map((f) => ({ t: f.t - start, b: f.b, p: f.p }));
   hlAddToss(clip);
   const me = !!by && by === vmMe(), name = by ? (me ? '你' : vmName(by)) : '';
@@ -496,7 +513,7 @@ function hlEnd() {
 }
 // 自己當主機（練習、自己開的房）：得分時先把下一球延到最慢的重播也播得完（HL_HOLD），重播一收掉（或沒播成）就擺發球位置、2.5 秒後吹哨
 //   ＝播完約 2～3 秒就發球，電腦快慢都一樣；至少跟沒重播的球一樣等 3.2 秒。伺服器裁判沒有重播，照 HL_GAP
-const HL_HOLD = 9.6;
+const HL_HOLD = 13.4;   // 精華最長 9 秒＋轉場
 function hlHold() { if (VM.on && VM.host && VM.next) { HL.pt = VM.t; VM.next.at = Math.max(VM.next.at, VM.t + HL_HOLD); } }
 function hlFree(wait = 0) { if (VM.on && VM.host && VM.next && HL.pt != null && VM.phase !== 'serve') VM.next.at = Math.min(VM.next.at, Math.max(VM.t + wait, HL.pt + 3.2)); HL.pt = null; }
 function hlSkip(cancelRec) { if (!RP.hl) return false; if (RP.hl.rec) { if (cancelRec) { RP.hl.cancel = true; hlEnd(); } return true; } if (performance.now() - RP.hl.at < 300) return true; hlLeave(); return true; }
