@@ -19,6 +19,32 @@
 html .vb-settings, html #equip-panel, html #friends-panel, html #ach-panel, html #team-hub, html #jersey-designer, html #room-pick, html .vb-tut-menu {
   background: var(--po-dots), linear-gradient(160deg, #12264D, #0B1B3A); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 8px;
   box-shadow: 0 0 0 3px var(--po-cream), 10px 10px 0 3px rgba(16,23,35,.6); }
+html #system-mail { width: min(780px, calc(100vw - 32px)); max-width: none; max-height: min(680px, calc(100dvh - 36px)); padding: 0; overflow: hidden; background: var(--po-dots), linear-gradient(160deg, #12264D, #0B1B3A); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 8px; box-shadow: 0 0 0 3px var(--po-cream), 10px 10px 0 3px rgba(16,23,35,.6); }
+html #system-mail::backdrop { background: radial-gradient(rgba(16,23,35,.35) 1.6px, transparent 2px) 0 0 / 12px 12px, rgba(185,67,42,.72); backdrop-filter: blur(4px); }
+html #system-mail .sm-top { display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: var(--po-band); border-bottom: 2px solid var(--po-ink); }
+html #system-mail .sm-top > span { font-size: 22px; }
+html #system-mail .sm-top h2 { flex: 1; margin: 0; color: var(--po-cream); font-weight: 900; text-shadow: 3px 3px 0 var(--po-ink); letter-spacing: .04em; }
+html #system-mail .sm-close { border: 0; padding: 0 8px; color: var(--po-cream); background: transparent; font: inherit; font-size: 28px; line-height: 1; cursor: pointer; }
+html #system-mail .sm-tabs { padding: 8px 14px 0; border-bottom: 2px solid var(--pl-line); }
+html #system-mail .sm-tabs button { padding: 8px 14px; color: var(--po-ink); background: var(--po-sun); border: 1.5px solid var(--po-ink); border-bottom: 0; border-radius: 4px 4px 0 0; font: inherit; font-weight: 900; }
+html #system-mail .sm-layout { display: grid; grid-template-columns: minmax(190px, .8fr) 1.4fr; min-height: 300px; max-height: 520px; }
+html #system-mail .sm-list { padding: 12px; overflow: auto; border-right: 2px solid var(--pl-line); }
+html #system-mail .sm-row { display: flex; width: 100%; align-items: center; gap: 9px; padding: 10px; text-align: left; color: var(--pl-text); background: linear-gradient(100deg, var(--po-clay) 0 5px, rgba(216,88,58,.22) 5px, rgba(216,88,58,.07)); border: 1.5px solid var(--po-clay); border-radius: 5px; font: inherit; cursor: pointer; }
+html #system-mail .sm-envelope { font-size: 22px; }
+html #system-mail .sm-row > span:nth-child(2) { display: flex; flex: 1; flex-direction: column; gap: 4px; }
+html #system-mail .sm-row small, html #system-mail .sm-row time { color: var(--pl-mute); font-size: 11px; }
+html #system-mail .sm-detail { padding: 18px 20px; overflow: auto; }
+html #system-mail .sm-kicker { margin: 0; color: var(--po-sun); font-size: 10px; font-weight: 900; letter-spacing: .12em; }
+html #system-mail .sm-detail h3 { margin: 5px 0 12px; color: var(--po-cream); font-size: 20px; }
+html #system-mail .sm-detail > p:not(.sm-kicker):not(.sm-status) { color: var(--pl-mute); line-height: 1.7; }
+html #system-mail .sm-rewards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; list-style: none; }
+html #system-mail .sm-rewards li { display: flex; align-items: center; gap: 9px; padding: 9px 10px; color: var(--pl-text); background: var(--pl-row); border: 1.5px solid var(--pl-line-2); border-radius: 5px; }
+html #system-mail .sm-rewards li span { font-size: 22px; }
+html #system-mail .sm-status { min-height: 24px; color: var(--pl-green); }
+html #system-mail .sm-actions { display: flex; justify-content: flex-end; border: 0; padding: 4px 0 0; }
+html #system-mail .sm-claim { padding: 9px 18px; color: var(--po-ink); background: var(--po-sun); border: 1.5px solid var(--po-ink); border-radius: 4px; font: inherit; font-weight: 900; cursor: pointer; }
+html #system-mail .sm-claim:disabled { opacity: .55; cursor: default; }
+@media (max-width: 600px) { html #system-mail .sm-layout { grid-template-columns: 1fr; max-height: min(72dvh, 540px); } html #system-mail .sm-list { padding: 8px; border-right: 0; border-bottom: 2px solid var(--pl-line); } html #system-mail .sm-row { padding: 7px 9px; } html #system-mail .sm-row small { display: none; } html #system-mail .sm-detail { padding: 14px; } }
 html .vb-settings::backdrop, html #equip-panel::backdrop, html #friends-panel::backdrop, html #ach-panel::backdrop, html #team-hub::backdrop, html #jersey-designer::backdrop, html #room-pick::backdrop {
   background: radial-gradient(rgba(16,23,35,.35) 1.6px, transparent 2px) 0 0 / 12px 12px, rgba(185,67,42,.72); backdrop-filter: blur(4px); }
 /* 標題列：橘紅網點色帶＋斜切青綠尾巴 */

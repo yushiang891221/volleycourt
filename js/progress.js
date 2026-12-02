@@ -122,22 +122,23 @@ export function achProgress(key, p = {}) {
 }
 // 表情／動作（T 輪盤）：hi5、taunt 一開始就有；其他照等級或成就解鎖
 export const EMOTES = {
-  langzi: { name: '浪子踢球', icon: '🦶' },
+  langzi: { name: '浪子踢球', icon: '🦶', mail: true },
   hi5: { name: '擊掌', icon: '🙌' },
   taunt: { name: '嘲諷', icon: '😜' },
-  shanshen: { name: '閃身步', icon: '💨' },
-  gouxiong: { name: '狗熊哆嗦毛', icon: '🐻' },
-  yaotou: { name: '搖頭晃腦', icon: '🤪' },
-  thumb: { name: '比讚', icon: '👍', lv: 2 },
-  clap: { name: '拍手', icon: '👏', lv: 3 },
+  shanshen: { name: '閃身步', icon: '💨', mail: true },
+  gouxiong: { name: '狗熊哆嗦毛', icon: '🐻', mail: true },
+  yaotou: { name: '搖頭晃腦', icon: '🤪', mail: true },
+  thumb: { name: '比讚', icon: '👍' },
+  clap: { name: '拍手', icon: '👏' },
   cheer: { name: '歡呼', icon: '🎉', lv: 5 },
   fire: { name: '火力全開', icon: '🔥', ach: 'cannon1' },
   wall: { name: '推牆', icon: '🧱', ach: 'wall' },
   crown: { name: '王者', icon: '👑', ach: 'pro1' },
 };
-export const DEFAULT_WHEEL = ['hi5', 'taunt'];
+export const DEFAULT_WHEEL = ['taunt', 'thumb', 'clap', 'hi5'];
 export function emoteUnlocked(key, prog) {
   const e = EMOTES[key]; if (!e) return false;
+  if (e.mail) return !!prog?.welcome_mail_claimed_at;
   if (e.lv) return levelOf(prog?.exp) >= e.lv;
   if (e.ach) return !!prog?.achievements?.includes(e.ach);
   return true;
@@ -164,6 +165,12 @@ export async function setTitle(key) { const s = await svc(); if (!s) throw new E
 export async function setWheel(w) {
   const p = cachedProgress() || {}; p.wheel = w; cacheProgress(p);
   const s = await svc(); if (s) { try { await s.setWheel(w); } catch { /* 資料表還沒建：先存在這台電腦 */ } }
+}
+export async function claimWelcomeMail() {
+  const s = await svc(); if (!s) throw new Error('請先使用 Google 登入，才能領取系統郵件。');
+  const result = await s.claimWelcomeMail();
+  await loadProgress();
+  return result;
 }
 export async function teamApi(op, arg) { if (globalThis.__vbTeamApi) return globalThis.__vbTeamApi(op, arg);   /* 開發預覽頁（tools/team-preview.html）換成假的；資料庫照樣會檢查權限 */
   const s = await svc(); if (!s) throw new Error('要登入才能使用球隊'); return s.team(op, arg); }
