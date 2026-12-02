@@ -26,12 +26,12 @@ alter table public.ranked_bot_ratings enable row level security;
 revoke all on public.ranked_bots, public.ranked_bot_ratings from anon, authenticated;
 
 insert into public.ranked_bots (id, name, skill) values
-  ('bot01', '阿哲', 0.8), ('bot02', '小柚子', 0.9), ('bot03', '排球菜鳥', 1.0), ('bot04', 'Kevin', 1.1), ('bot05', '晴天', 1.2),
-  ('bot06', '小胖', 1.35), ('bot07', '阿凱', 1.5), ('bot08', '米粒', 1.6), ('bot09', 'Jason', 1.75), ('bot10', '咖啡', 1.9),
-  ('bot11', '小安', 2.0), ('bot12', '阿翔', 2.15), ('bot13', '布丁', 2.3), ('bot14', 'Eric', 2.4), ('bot15', '大頭', 2.55),
-  ('bot16', '小雨', 2.7), ('bot17', '阿峰', 2.85), ('bot18', '牛奶糖', 3.0), ('bot19', 'Ryan', 3.1), ('bot20', '阿傑', 3.25),
-  ('bot21', '跳跳', 3.4), ('bot22', '小魚', 3.55), ('bot23', '阿豪', 3.7), ('bot24', 'Leo', 3.85), ('bot25', '冠宇', 4.0),
-  ('bot26', '彥廷', 4.2), ('bot27', '宇軒', 4.4), ('bot28', 'Max', 4.6), ('bot29', '柏翰', 4.8), ('bot30', '承恩', 4.95)
+  ('bot01', '椅子', 0.8), ('bot02', '小柚子', 0.9), ('bot03', '排球菜鳥', 1.0), ('bot04', '羅解', 1.1), ('bot05', '晴天', 1.2),
+  ('bot06', '小胖', 1.35), ('bot07', '摳PP', 1.5), ('bot08', '米粒', 1.6), ('bot09', '來一克', 1.75), ('bot10', '咖啡', 1.9),
+  ('bot11', 'Jolin', 2.0), ('bot12', '潔西卡', 2.15), ('bot13', '布丁', 2.3), ('bot14', 'Andy', 2.4), ('bot15', '你多惠', 2.55),
+  ('bot16', '小雨', 2.7), ('bot17', '熊大', 2.85), ('bot18', '牛奶糖', 3.0), ('bot19', '札克', 3.1), ('bot20', 'Joe曼', 3.25),
+  ('bot21', '跳跳', 3.4), ('bot22', '小魚', 3.55), ('bot23', '來陰的', 3.7), ('bot24', 'Thomas', 3.85), ('bot25', '清水盧廣仲', 4.0),
+  ('bot26', '超派', 4.2), ('bot27', '王妃天崩開局穿越來', 4.4), ('bot28', '傑哥', 4.6), ('bot29', '8菲特', 4.8), ('bot30', '黃CEO', 4.95)
 on conflict (id) do nothing;
 
 insert into public.ranked_bot_ratings (bot, mode)

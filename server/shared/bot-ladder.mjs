@@ -101,6 +101,6 @@ export function createBotLadder({ busy = () => false, log = (...a) => console.lo
 
   return {
     bots, ratingOf, pick, fill, changes, apply, load, stop,
-    start() { load().then(() => { clearInterval(timer); timer = setInterval(() => { if (busy()) stop(); else next(); }, 30000); if (timer.unref) timer.unref(); }); },
+    start() { load().then(() => { clearInterval(timer); let loadedAt = Date.now(); timer = setInterval(() => { if (busy()) stop(); else if (!worker && Date.now() - loadedAt > 30 * 60 * 1000) { loadedAt = Date.now(); load(); } else next(); }, 30000);   /* 每 30 分鐘重讀一次（在後台改名字、加 AI 不用重開伺服器） */ if (timer.unref) timer.unref(); }); },
   };
 }
