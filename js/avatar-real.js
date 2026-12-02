@@ -8,7 +8,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { REAL_HEADS, REAL_FACES, REAL_HAIRS, REAL_EYES, REAL_BROWS, headRef, realRenderLook } from './real-look.js';
 import { VROID_MORPHS } from './vroid-morphs.js';
 import { buildTail } from './hair-tail.js';
-import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS } from './avatar-toy.js';
+import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W } from './jersey-cuts.js';
 
@@ -1057,7 +1057,7 @@ export const ARM_KIT = { wearCut, paintJersey, TPL, BUMP_POSE, boneMap, wpos, se
 export function realLookOf(look, kitArg) {
   const k = kitOf(kitArg) || {};
   const top = k.design ? CUT_TOP[k.design.cut] : look && look.top != null ? look.top : 1;   // 球隊球衣自己帶袖型；其他（基本球衣、比賽隊服）照自己選的袖型
-  if (look && look.real) return { ...realRenderLook({ ...look.real, top, num: look.num ?? look.real.num, eq: look.eq }, k), design: k.design || null, sleeve: k.sleeve };
+  if (look && look.real) return { ...realRenderLook({ ...look.real, top, num: look.num ?? look.real.num, knee: look.knee != null ? TOY_KNEE_TO_REAL[look.knee] : look.real.knee, eq: look.eq }, k), design: k.design || null, sleeve: k.sleeve };
   const L = look || {}, f = L.sex === 1, h = L.hair | 0;
   return { sx: f ? 'f' : 'm', skin: TOY_OPTIONS.skin[L.skin] || '#F7D2B4', hairC: TOY_OPTIONS.hairColor[L.hairColor] || '#2A2321', eyeC: '#6B4A30',
     vhead: f ? [0, 1, 2, 3, 4, 5, 7][(L.eyes | 0) % 7] : 0, vhair: f ? ({ 4: 2, 5: 4, 6: 3, 7: 0 })[h] ?? [1, 5, 6, 7][h % 4] : [0, 2, 1, 0][h % 4], no: L.num ?? 10, top, design: k.design || null, sleeve: k.sleeve,

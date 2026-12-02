@@ -25,7 +25,9 @@ export const DEFAULT_LOOK = { v: 2, sex: 0, skin: 1, hair: 0, hairColor: 1, eyes
 
 // 新角色（r1 代碼，js/real-look.js）：L.real 放新角色的外觀；其他欄位照舊（遊戲看不見的公仔骨架、第一人稱手臂用）
 //   護膝、背號兩邊共用：改 L.knee／L.num 也會寫回新代碼（大廳「球衣與裝備」改護膝就是改 L.knee）
-const K_R2T = [2, 0, 1], K_T2R = [1, 2, 0];   // 新角色護膝 0 不戴、1 黑、2 白 ↔ 公仔 0 黑、1 白、2 不戴
+const K_R2T = [2, 0, 1];
+export const TOY_KNEE_TO_REAL = [1, 2, 0];   // 公仔 0 黑、1 白、2 不戴 → 新角色 1 黑、2 白、0 不戴
+const K_T2R = TOY_KNEE_TO_REAL;
 export function lookFromReal(R, eq) {
   const o = normLook({ sex: R.sex, skin: R.skin < 6 ? R.skin : [1, 3][R.skin - 6], hair: R.sex ? 4 : 0, hairColor: Math.min(R.hairColor, 5), num: R.num, knee: K_R2T[R.knee], top: R.top ?? 1 });
   o.real = { ...R }; if (eq) o.eq = eq; return o;
