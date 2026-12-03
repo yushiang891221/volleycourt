@@ -1,7 +1,7 @@
 ﻿// WEB-027 畫面與 WEB-028B 組隊；配對保留後續工作單的回呼。
 import { lobbyCourt } from './lobby-court.js';
 import { spotLayout, assignStances } from './lobby-spots.js';
-import { preloadAvatars, decodeLook } from './avatar-toy.js';
+import { preloadAvatars, hasAvatarAsset, decodeLook } from './avatar-toy.js';
 import { preloadHeadsFor } from './avatar-real.js';
 import { myLookCode, aiLook } from './appearance.js';
 import * as P from './progress.js';
@@ -19,7 +19,7 @@ if (!['2v2', '6v6'].includes(mode)) mode = '2v2';
 let partyId = null;
 const canLead = () => !partyId || !!members[0]?.isLeader;
 let aiCount = 0, aiSeed = 0, aiOn = false, aiReady = -1, stances = []; const stanceOf = new Map();   // 電腦隊友、每個人的等待姿勢
-let members = [], rating = { placed: 0 }, match = { state: 'idle' }, preview;
+let members = [], rating = { placed: 0 }, match = { state: 'idle' }, preview, avatarModelsEnabled = false;
 const nick = () => window.VBSettings?.values.nickname || '球友';
 const notice = text => { $('match-note').textContent = text; };
 // setParty 的第一筆是自己，其餘依序放入隊友位置；空陣列回復單人。
@@ -104,6 +104,12 @@ function renderParty() {
   placeParty();
   preview?.setParty(mobile.matches ? party.slice(0, 1) : party);
   shown = party;
+  if (avatarModelsEnabled) {
+    const visible = mobile.matches ? party.slice(0, 1) : party, sexes = new Set();
+    for (const m of visible) { try { sexes.add(decodeLook(m.look).sex); } catch {} }
+    const missing = [...sexes].filter(sex => !hasAvatarAsset(sex));
+    if (missing.length) preloadAvatars(missing).then(() => { if (missing.some(hasAvatarAsset)) renderParty(); }, () => {});
+  }
 }
 // 把名牌放到每個人頭上、「＋」放到空位上，3D 的人站在同一組位置（js/lobby-spots.js）
 function placeParty() {
@@ -181,7 +187,9 @@ if (demo === '2' || demo === '6') members = Array.from({ length: Number(demo) },
 setMode(mode); selectPage(location.hash === '#lobby' ? 'home' : read('po.lobby.page', 'home')); summary();
 if (gymMode) { document.body.classList.add('lobby-gym'); const mountGym = () => mountLobbyGym(document.body); if (globalThis.VBIntro?.entered) mountGym(); else addEventListener('vb-lobby-enter', mountGym, { once: true });   /* 登入進大廳後才載球館 */ const h = $('party-stage').querySelector('.stage-hint'); if (h) h.textContent = '點一下球館就能走動：WASD 移動 · 滑鼠拖曳轉視角 · 走到沙發、飲水機按 F 互動 · 按住 T 炫技 · 隊友會一起出現'; renderParty(); }
 else try { preview = lobbyCourt($('party-stage').querySelector('canvas')); preview.onSelfYaw = (yaw, final) => api.onSelfPose?.(yaw, final); renderParty(); } catch { notice('角色預覽載入失敗，請重新整理'); }
-preloadAvatars().then(renderParty, () => {});
+const loadLobbyAvatars = () => { avatarModelsEnabled = true; renderParty(); };
+if (globalThis.VBIntro?.entered) loadLobbyAvatars();
+else addEventListener('vb-lobby-enter', loadLobbyAvatars, { once: true });
 new ResizeObserver(() => { placeParty(); preview?.redraw(); }).observe($('party-stage'));
 mobile.addEventListener('change', renderParty);
 addEventListener('vb-look-change', renderParty);

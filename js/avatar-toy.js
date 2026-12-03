@@ -333,7 +333,7 @@ function loadNumFont() {
   });
   return Promise.race([sheet.then(() => document.fonts.load('64px "Anton"', '0123456789')), new Promise((r) => setTimeout(r, 4000))]).catch(() => {});
 }
-let avatarPromise, jerseyLayout;
+let avatarSetupPromise, avatarPromises = [], jerseyLayout;
 const webPoint = ([x, y, z]) => new THREE.Vector3(x, z, -y);
 const boneKey = name => name.replace(/[.]/g, '');
 function partVisible(name, L) {
@@ -404,19 +404,29 @@ async function loadAvatar(sex) {
   for (const required of ['body', 'head']) if (!found.has(required)) throw new Error(`缺少必要零件 ${required}`);
   return { scene, meta };
 }
-export function preloadAvatars() {
-  if (!avatarPromise) avatarPromise = (async () => {
+async function prepareAvatarAssets() {
+  if (!avatarSetupPromise) avatarSetupPromise = (async () => {
     await loadNumFont();   // 背號字型先載好再畫球衣
     if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('avatar') === 'legacy') return false;   // 開發用：?avatar=legacy 用舊的程式角色（比較效能）
     try { jerseyLayout = await readAvatarJSON('../assets/models/jersey_layout.json'); }
     catch (error) { console.warn('[avatar] 球衣排版載入失敗，使用備用角色', error); return false; }
-    await Promise.all([0, 1].map(async sex => {
+    return true;
+  })();
+  return avatarSetupPromise;
+}
+export function hasAvatarAsset(sex) { return Boolean(AVATAR_ASSETS[sex]); }
+export async function preloadAvatars(sexes = [0, 1]) {
+  const wanted = [...new Set((Array.isArray(sexes) ? sexes : [sexes]).map(Number).filter(sex => sex === 0 || sex === 1))];
+  if (!wanted.length) return true;
+  if (!await prepareAvatarAssets()) return false;
+  await Promise.all(wanted.map(sex => {
+    if (!avatarPromises[sex]) avatarPromises[sex] = (async () => {
       try { AVATAR_ASSETS[sex] = await loadAvatar(sex); }
       catch (error) { console.warn(`[avatar] 模型 ${sex} 載入失敗，使用備用角色`, error); }
-    }));
-    return [0, 1].every(sex => Boolean(AVATAR_ASSETS[sex]));
-  })();
-  return avatarPromise;
+    })();
+    return avatarPromises[sex];
+  }));
+  return wanted.every(hasAvatarAsset);
 }
 // 個人球衣：先畫在「正面在正中間」的畫布，再照模型的正面位置（frontU）左右各貼一次，接縫兩邊接得起來
 function blitTorso(x, design, num, W, h, y0, y1, frontU) {
@@ -636,8 +646,6 @@ function addAccessories(rig, eq, meta, meshes = []) {
     });
   }
 }
-// 模組載入即開始；失敗會被 preloadAvatars 捕捉，不產生未處理 rejection。
-void preloadAvatars();
 
 // ---------- 頭髮：髮束 ----------
 // 頭的位置用球座標：pol＝離頭頂的角度（0 頭頂、π/2 耳朵高度），az＝0 正前方、π 正後方、正值往左（+x）
