@@ -31,6 +31,12 @@ html #system-mail .sm-layout { display: grid; grid-template-columns: minmax(190p
 html #system-mail .sm-list { padding: 12px; overflow: auto; border-right: 2px solid var(--pl-line); }
 html #system-mail .sm-row { display: flex; width: 100%; align-items: center; gap: 9px; padding: 10px; text-align: left; color: var(--pl-text); background: linear-gradient(100deg, var(--po-clay) 0 5px, rgba(216,88,58,.22) 5px, rgba(216,88,58,.07)); border: 1.5px solid var(--po-clay); border-radius: 5px; font: inherit; cursor: pointer; }
 html #system-mail .sm-row[aria-current="true"] { box-shadow: inset 0 0 0 2px var(--po-sun); }
+html #system-mail .sm-row.is-unread > span:nth-child(2) b { color: #ff6472; }
+html #system-mail .sm-unread-tag, html #mail-open .mail-unread-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; color: #fff; background: #d5233b; border: 1px solid rgba(255,255,255,.8); border-radius: 999px; font-size: 10px; font-weight: 900; line-height: 1; white-space: nowrap; }
+html #system-mail .sm-unread-tag[hidden], html #mail-open .mail-unread-badge[hidden] { display: none; }
+html #system-mail .sm-read-tag { color: var(--pl-mute); font-size: 10px; white-space: nowrap; }
+html #system-mail .sm-read-tag[hidden] { display: none; }
+html #mail-open .mail-unread-badge { margin-inline-start: 5px; }
 html #system-mail .sm-envelope { font-size: 22px; }
 html #system-mail .sm-row > span:nth-child(2) { display: flex; flex: 1; flex-direction: column; gap: 4px; }
 html #system-mail .sm-row small, html #system-mail .sm-row time { color: var(--pl-mute); font-size: 11px; }
