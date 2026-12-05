@@ -78,14 +78,14 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     if (Math.abs(y) + Math.abs(pt) > 6) walk.lookT = now;   // 真的在轉才暫停視角輔助
   });
 
-  // 搖桿（浮動，使用者 2026-11-17 要求）：螢幕左半邊任何地方按下去，搖桿就出現在手指底下；輕推＝走、推到邊緣（八成五以上）＝跑；
+  // 搖桿（浮動，使用者 2026-11-17 要求）：螢幕左半邊任何地方按下去，搖桿就出現在手指底下；輕推＝走、手指拖出圈外＝跑（12-06 改）；
   //   放開就停、搖桿回到左下角（變淡，當作提示）。右半邊空白處照舊是拖曳轉視角
   const zone = document.createElement('div'); zone.className = 'joy-zone'; zone.id = 'joy-zone'; joy.parentElement.prepend(zone);   // 放最前面：其他按鈕、面板都疊在它上面
   let jid = null, jc = null;
   const joySet = (e) => {
     const R = joy.getBoundingClientRect().width / 2;
     let x = (e.clientX - jc[0]) / R, y = (e.clientY - jc[1]) / R; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
-    const run = m >= 0.85; walk.joy = { x, y }; walk.joyRun = run; walk.autoRun = false;
+    const run = m >= 1.35;   /* 2026-12-06 使用者：手機體力耗比較快 → 原本推到八成五就衝刺（等於一直按著 Shift），改成手指拖出圈外才衝刺 */ walk.joy = { x, y }; walk.joyRun = run; walk.autoRun = false;
     joy.classList.toggle('run', run); tag.textContent = run ? '跑' : '走';
     knob.style.transform = `translate(${x * R * 0.55}px, ${y * R * 0.55}px)`;
   };
