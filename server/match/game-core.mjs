@@ -246,6 +246,7 @@ export function createGameCore(S = {}) {
     }
     return best;
   }
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   let mode = 'plan';
   const walk = { on: false, x: 0, z: 0, yaw: 0, pitch: -0.04, keys: new Set(), target: null, joy: { x: 0, y: 0 }, zoneKey: '', lastZ: 0, saved: null, look: null, off: new Set(), sit: null, hold: null, focus: null, lastF: 0, score: [0, 0], sets: [0, 0], drinks: 0, dark: false, open: new Set(), bags: new Map(), spike: null, paused: false, clickT: 0 };
   const EYE = 1.62;
@@ -607,19 +608,47 @@ export function createGameCore(S = {}) {
   }
   let ROOM = null;
   let ROOM_UI = null, roomLaunched = -1, roomPlaced = -1;
+  let rankedPlacedOnCourt = false;
+  function rankedPlacementPlan() {
+    try { const saved = JSON.parse(sessionStorage.getItem('vb.ranked')); return saved?.room === NET.room && saved?.me === NET.me ? saved.plan : null; }
+    catch (_) { return null; }
+  }
+  function rankedPlaceOnCourt(court, plan = rankedPlacementPlan()) {
+    if (rankedPlacedOnCourt) return true;
+    if (!court || !plan || !Array.isArray(plan.picks)) return false;
+    const slot = plan.picks.indexOf(NET.me), n = plan.count;
+    if (slot < 0) return false;
+    const team = Math.floor(slot / n), k = slot % n, sd = team === 0 ? -1 : 1;
+    const [depth, left] = n === 6 ? V6_BASE[k] : n === 2 ? [6, k === 0 ? 2.1 : -2.1] : CourtFormations.home(n, k);
+    [walk.x, walk.z] = toWorldOf(court, sd * depth, sd * left); walk.vel = [0, 0]; walk.keys.clear();
+    const [nx, nz] = toWorldOf(court, 0, sd * left); walk.yaw = Math.atan2(walk.x - nx, walk.z - nz);
+    rankedPlacedOnCourt = true; window.wakeRender?.(1000); return true;
+  }
   function roomRulesChanged(rules) {
     VB.ts = rules.speed; renderRoomRules(); ROOM_UI?.render(); peerTagsAll();
     const f = rules.flow;
-    if (f.phase === 'waiting') { if (rules.isHost && roomLaunched >= 0 && NET.tx) NET.tx.publish('srv-stop', {}); if (VM.on) vmStop(true); roomLaunched = -1; roomPlaced = -1; return; }   /* 結束比賽：也叫伺服器停掉那一場（不然它還在送資料，大家又自動跟上） */
+    if (f.phase === 'waiting') { if (rules.isHost && roomLaunched >= 0 && NET.tx) NET.tx.publish('srv-stop', {}); if (VM.on) vmStop(true); roomLaunched = -1; roomPlaced = -1; rankedPlacedOnCourt = false; return; }   /* 結束比賽：也叫伺服器停掉那一場（不然它還在送資料，大家又自動跟上） */
+    if (netRanked() && f.phase === 'pick') {
+      const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb');
+      if (rankedPlaceOnCourt(c)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
+      return;
+    }
     if (f.phase !== 'playing') return;
     if (!rules.isHost && !VM.on && NET.tx) NET.tx.publish('room-match-sync', {});
     const c = state.items.find(i => i.id === f.court); if (!c) return;
     // Place each participant once, before the engine distributes service positions.
     const slot = f.picks.indexOf(vmMe());
     if (slot >= 0 && roomPlaced !== f.round) {
-      roomPlaced = f.round; const team = Math.floor(slot / rules.count), k = slot % rules.count, sd = team === 0 ? -1 : 1;
-      const [depth,left] = rules.count === 6 ? V6_BASE[k] : rules.count === 2 ? [6,k === 0 ? 2.1 : -2.1] : CourtFormations.home(rules.count,k);
-      [walk.x,walk.z] = toWorldOf(c,sd*depth,sd*left); walk.keys.clear();
+      roomPlaced = f.round;
+      if (netRanked()) {
+        rankedPlacedOnCourt = false;
+        if (rankedPlaceOnCourt(c, { picks: f.picks, count: rules.count })) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
+      } else {
+        const team = Math.floor(slot / rules.count), k = slot % rules.count, sd = team === 0 ? -1 : 1;
+        const [depth,left] = rules.count === 6 ? V6_BASE[k] : rules.count === 2 ? [6,k === 0 ? 2.1 : -2.1] : CourtFormations.home(rules.count,k);
+        [walk.x,walk.z] = toWorldOf(c,sd*depth,sd*left); walk.vel = [0,0]; walk.keys.clear();
+        const [nx,nz] = toWorldOf(c,0,sd*left); walk.yaw = Math.atan2(walk.x-nx,walk.z-nz);
+      }
     }
     if (rules.isHost && roomLaunched !== f.round && typeof SRV_MODE !== 'undefined' && SRV_MODE && NET.srvDown !== f.round && NET.tx && /^cf/.test(NET.tx.kind || '')) {   /* B5：請伺服器開賽 */
       roomLaunched = f.round; NET.srvFailed = false; const round = f.round;
@@ -858,17 +887,19 @@ export function createGameCore(S = {}) {
   function avPoseOf(...a) { return S.avPoseOf ? S.avPoseOf(...a) : undefined; }
   function peerTag(p2) { const tag = (p2.tt ? `「${p2.tt}」` : '') + VM.on && VM.six && VM.role && VM.role[p2.id] ? `${V6_TAG[VM.role[p2.id]]}・${p2.n}` : p2.n; return tag + (ROOM?.snapshot.flow.ready.includes(p2.id) && ROOM.snapshot.flow.phase !== 'playing' ? ' · 準備' : ''); }
   function peerTagsAll(...a) { return S.peerTagsAll ? S.peerTagsAll(...a) : undefined; }
+  function netColor(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#3E63DD'; }
+  function netNick(n, fb = '球友') { const t = [...String(n ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '')].slice(0, 24).join('').trim(); return t || fb; }
   function netPeer(id, d) {
     let p2 = NET.peers.get(id);
     if (!p2) {
-      const av = makeAvatar(d.c || '#3E63DD');
-      const el = document.createElement('div'); el.className = 'mp-tag'; el.textContent = d.n || '球友';
+      const av = makeAvatar(netColor(d.c));
+      const el = document.createElement('div'); el.className = 'mp-tag'; el.textContent = netNick(d.n);
       const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag);
       scene.add(av.g);
-      p2 = { id, n: d.n || '球友', c: d.c || '#3E63DD', av, tag, x: 0, z: 0, y: 0, yaw: 0, pose: 0, ball: null, buf: [], vx: 0, vz: 0 };
+      p2 = { id, n: netNick(d.n), c: netColor(d.c), av, tag, x: 0, z: 0, y: 0, yaw: 0, pose: 0, ball: null, buf: [], vx: 0, vz: 0 };
       NET.peers.set(id, p2); if (ROOM) ROOM.join(id);
       if (NET.on) toast(`${p2.n} 進來了`);
-    } else { p2.n = d.n || p2.n; p2.tag.element.textContent = peerTag(p2); }
+    } else { p2.n = netNick(d.n, p2.n); p2.tag.element.textContent = peerTag(p2); }
     return p2;
   }
   function langziReceive(...a) { return S.langziReceive ? S.langziReceive(...a) : undefined; }
@@ -1080,6 +1111,7 @@ export function createGameCore(S = {}) {
     if (t === 'chat') { RoomChat.receive(d, from); return; }
     if (t === 'room-settings') { if (ROOM) ROOM.receive(d, from); return; }
     if (t === 'ranked-result') { if (from === 'srv' && d && d.list) import('./js/match-result.js').then(mr => mr.setRankedResult?.(d.list[NET.me], d)).catch(() => {}); return; }   /* WEB-030 積分賽加減分 */
+    if (t === 'match-reward') { if (from === 'srv') srvRewardGot(d); return; }   /* 12-05：伺服器替我記好的戰績 */
     if (t === 'srv-fail') { if (from === 'srv') srvJudgeFailed(d?.why || '伺服器裁判出錯'); return; }   /* B5：伺服器開賽失敗／比賽途中出錯 */
     if (t === 'room-match-sync') { if (ROOM?.isHost && VM.on && VM.host && VM.startData) { NET.tx.publish('vm', VM.startData); vmBroadcast(true); } return; }
     if (t === 'ping') { NET.tx.publish('pong', { to: from, t: d.t, hostTime: performance.now() }); return; }   // 量延遲
@@ -1103,7 +1135,7 @@ export function createGameCore(S = {}) {
       if ('tj' in d) p2.tj = d.tj || null;   // WEB-010 球隊球衣／J4 個人球衣：只有換衣服或每 4 秒才帶，沒帶就照舊（先存再換外觀，馬上穿上）
       p2.ch = dch; refreshPeerAppearance(p2);
       if ((d.tt || '') !== (p2.tt || '')) { p2.tt = String(d.tt || '').slice(0, 12); p2.tag.element.textContent = peerTag(p2); }   // WEB-010 稱號
-      if (d.n && p2.n !== d.n) { p2.n = String(d.n).slice(0, 24); p2.tag.element.textContent = peerTag(p2); renderMpList(); }
+      if (d.n && p2.n !== netNick(d.n)) { p2.n = netNick(d.n); p2.tag.element.textContent = peerTag(p2); renderMpList(); }
       p2.pose = d.p; p2.rk = d.rk || null; rkPeerAi(p2, d.ai); p2.sta = d.sta ?? null;
       p2.tossing = !!d.ts; p2.bs = d.bs || 0; p2.rt = d.rt || 0;   /* 接球平台的角度 */   // 攔網雙手往哪邊移
       if (d.b) { if (!p2.ball) { p2.ball = newBallMesh(); scene.add(p2.ball); } if (d.ts && !p2.ball.visible) p2.ball.position.set(...d.b); p2.ballT = d.b; p2.ball.visible = true; }
@@ -1574,13 +1606,24 @@ export function createGameCore(S = {}) {
     const MR = my ? await import('./js/match-result.js').catch(() => null) : null;   // 結算面板（等級、六角圖、長條圖、解說、排名）
     if (MR) { try { MR.showMatchResult({ won, final: multi ? `局數 ${d.sets[0]}：${d.sets[1]}${Array.isArray(d.setLog) && d.setLog.length > 1 ? `（${d.setLog.filter((x) => Array.isArray(x) && x.length === 2).map((x) => x.join(':')).join('、')}）` : ''}` : `${d.sc[0]}：${d.sc[1]}`, scoreLabel: netRanked() ? '最終比分（伺服器裁判）' : '最終比分', my, isMvp: mvp, rate: d.rate, mvp: d.mvp, bestLoser: d.bestLoser, teams: d.team, myTeam: team, me, nameOf: vmName, teamLabel: vmTeamLabel, st: { k: hp.k | 0, b: hp.b | 0, a: hp.a | 0, as: hp.as | 0, rc: hp.rc | 0, fs: hp.fs | 0, t: hp.t | 0, e: hp.e | 0, sp: hp.sp | 0, bt: hp.bt | 0, sv: hp.sv | 0, es: hp.es | 0, eb: hp.eb | 0, st: hp.st | 0, sn: hp.sn | 0, sg: hp.sg | 0, sf: hp.sf | 0 } }); unlockMouse(); vmResultHlBtn(); } catch (x) { console.warn('結算面板', x); } }
     try {
-      const { recordMatch, ACHIEVEMENTS, cachedProgress, EXP_PER_LEVEL } = await import('./js/progress.js');
-      const r = await recordMatch({ id: d.id, level: [3, 4, 5].includes(d.lv) ? d.lv : 3, human: !!d.human, won, sets, points: [15, 20, 25].includes(d.pts) ? d.pts : 25, seconds: clamp(d.sec | 0, 60, 4 * 3600), perf });
+      const { recordMatch, recordMatchExtra, ACHIEVEMENTS, cachedProgress, EXP_PER_LEVEL } = await import('./js/progress.js');
+      // 12-05 資安：伺服器裁判的比賽由伺服器記（經驗、金幣），這裡只等結果；只有自己電腦知道的完美接球、setter、浪子另外補（不給經驗金幣）
+      const r = d.rec === 'srv' ? await srvRewardWait(d.id).then(async (x) => { if (!x.ok) throw new Error(x.why === 'daily' ? '今天記錄的場數到上限了' : '戰績記錄失敗（伺服器）'); const ex = x.r && !x.r.dup ? await recordMatchExtra(d.id, { p: perf.p, clean: perf.clean, lk: perf.lk }).catch(() => null) : null; return x.r && ex?.new?.length ? { ...x.r, new: [...(x.r.new || []), ...ex.new] } : x.r; }) : await recordMatch({ id: d.id, level: [3, 4, 5].includes(d.lv) ? d.lv : 3, human: !!d.human, won, sets, points: [15, 20, 25].includes(d.pts) ? d.pts : 25, seconds: clamp(d.sec | 0, 60, 4 * 3600), perf });
       if (MR) { if (!r) MR.setMatchReward(null); else if (r.dup) MR.setMatchRewardError('這場已經記過了'); else MR.setMatchReward(r, cachedProgress(), EXP_PER_LEVEL); }
       if (!r || r.dup) return;
       if (!MR) toast(`${won ? '🏆 贏了！' : '比賽結束'}${my ? `　評分 ${my.gr}・${my.rt}` : ''}${mvp ? '　⭐MVP' : ''}　+${r.exp} 經驗　+${r.coins} 金幣${r.levelUp ? `　⬆ 升到 Lv${r.level}！` : ''}`, 5200);
       (r.new || []).forEach((k, i) => setTimeout(() => toast(`🎖 解鎖成就「${ACHIEVEMENTS[k]?.name || k}」・可以套用稱號「${ACHIEVEMENTS[k]?.title || ''}」`, 3600), 4400 + i * 3800));
     } catch (e) { if (MR) MR.setMatchRewardError((e && e.message) || '戰績記錄失敗'); toast((e && e.message) || '戰績記錄失敗', 2600); }
+  }
+  function srvRewardWait(id) {
+    const m = srvRewardWait.m ||= new Map(), got = m.get(id);
+    if (got && got.d) { m.delete(id); return Promise.resolve(got.d); }
+    return new Promise((res) => { const t = setTimeout(() => { m.delete(id); res({ ok: false, why: 'timeout' }); }, 20000); m.set(id, { res: (d) => { clearTimeout(t); m.delete(id); res(d); } }); });
+  }
+  function srvRewardGot(d) {
+    if (!d || typeof d.id !== 'string') return;
+    const m = srvRewardWait.m ||= new Map(), w = m.get(d.id);
+    if (w && w.res) w.res(d); else { m.set(d.id, { d }); if (m.size > 20) m.delete(m.keys().next().value); }
   }
   function vmResultHlBtn(...a) { return S.vmResultHlBtn ? S.vmResultHlBtn(...a) : undefined; }
   function vbFx(...a) { return S.vbFx ? S.vbFx(...a) : undefined; }
@@ -1839,7 +1882,7 @@ export function createGameCore(S = {}) {
     const inRoom = !!ROOM;   // 先記好比分、隊名：結束這場（ROOM.end）會把比賽收掉
     if (inRoom) { if (ROOM.isHost) ROOM.end(); } else { VM.phase = 'over'; vmBroadcast(true); }
     const btns = inRoom ? '<button type="button" class="primary" data-vm="close">確定</button>' : `${VM.host ? '<button type="button" class="primary" data-vm="again">再一局</button>' : ''}<button type="button" data-vm="quit">離開比賽</button>`;
-    m.innerHTML = `<div class="rk-box"><h3>${won ? '🏆 你們贏了！' : `${winLabel}贏了`}</h3><p class="rk-final">${multi ? `局數 ${sets[0]}：${sets[1]}` : `${sc[0]}：${sc[1]}`}</p>${multi ? `<p class="rk-sub" style="text-align:center">最後一局 ${sc[0]}：${sc[1]}</p>` : ''}${inRoom ? '<p class="rk-sub" style="text-align:center">想再打一場：站上球場按「準備」</p>' : ''}<div class="rk-btns">${btns}</div></div>`;
+    m.innerHTML = `<div class="rk-box"><h3>${won ? '🏆 你們贏了！' : `${esc(winLabel)}贏了`}</h3><p class="rk-final">${multi ? `局數 ${sets[0]}：${sets[1]}` : `${sc[0]}：${sc[1]}`}</p>${multi ? `<p class="rk-sub" style="text-align:center">最後一局 ${sc[0]}：${sc[1]}</p>` : ''}${inRoom ? '<p class="rk-sub" style="text-align:center">想再打一場：站上球場按「準備」</p>' : ''}<div class="rk-btns">${btns}</div></div>`;
     m.hidden = false; unlockMouse();
     if (typeof hlPanelBtn === 'function') hlPanelBtn(m.querySelector('.rk-btns'), m);   // 得分精華下載
   }

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { deliverFeedback } = require('../server/shared/feedback-mail.cjs');
 const handler = require('../api/feedback.js');
-const env = {RESEND_API_KEY:'test-mail',FEEDBACK_FROM:'Play One <test@example.com>',SUPABASE_SERVICE_ROLE_KEY:'test-service'};
+const env = {RESEND_API_KEY:'test-mail',FEEDBACK_FROM:'Play One <test@example.com>',SUPABASE_SERVICE_ROLE_KEY:'test-service',FEEDBACK_TO:'owner@example.com'};
 const ok = value => ({ok:true,json:async()=>value});
 (async()=>{
   const calls=[];
@@ -12,7 +12,7 @@ const ok = value => ({ok:true,json:async()=>value});
     return ok([{id:'receipt-1',body:'希望可以調整練習模式的球速',created_at:'2026-11-16T01:00:00Z'}]);
   }});
   const mail=JSON.parse(calls[1].init.body);
-  assert.deepEqual(mail.to,['yushiang891221@gmail.com']);
+  assert.deepEqual(mail.to,['owner@example.com']);
   assert.equal(calls[1].init.headers['Idempotency-Key'],'feedback/receipt-1');
   assert(!('html' in mail));assert(!('reply_to' in mail));
   let patched=false;

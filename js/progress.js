@@ -182,6 +182,8 @@ export async function loadProgress() {
   try { const p = await s.progress(); if (p) cacheProgress({ ...p, user_id: p.user_id || owner }); return p || cachedProgress(); } catch { return cachedProgress(); }
 }
 export async function recordMatch(m) { const s = await svc(); if (!s) return null; const r = await s.recordMatch(m); await loadProgress(); return r; }
+// 12-05：伺服器記好的比賽，補上只有自己電腦知道的完美接球、setter、浪子（supabase/035）
+export async function recordMatchExtra(id, perf) { const s = await svc(); if (!s || !s.recordMatchExtra) return null; const r = await s.recordMatchExtra(id, perf); await loadProgress(); return r; }
 export async function setTitle(key) { const s = await svc(); if (!s) throw new Error('要登入才能套用稱號'); await s.setTitle(key); await loadProgress(); }
 export async function setWheel(w) {
   const s = await svc();

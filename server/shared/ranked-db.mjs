@@ -33,6 +33,12 @@ export async function recordPartial(player, match, seconds, perf) {
   return rpc('record_partial_for', { p_player: player, p_match: match, p_seconds: seconds, p_perf: perf }, SERVICE);
 }
 
+// 12-05：一般比賽的戰績（supabase/035 的 record_match_for）；伺服器打完替玩家記
+export async function recordMatchFor(player, args) {
+  if (!SERVICE) throw new Error('no service key');
+  return rpc('record_match_for', { p_player: player, ...args }, SERVICE);
+}
+
 export async function reportMatch(match, mode, changes, data) {
   if (!SERVICE) { console.warn('[積分] 伺服器沒有 SUPABASE_SERVICE_ROLE_KEY，這場不寫分數', match); return null; }
   return rpc('ranked_report', { p_match: match, p_mode: mode, p_changes: changes.map(c => ({ player: c.player, delta: c.delta, won: c.won })), p_data: data }, SERVICE);

@@ -1,4 +1,4 @@
-const RECIPIENT = 'yushiang891221@gmail.com';
+// 12-05 資安：收件信箱改用環境變數 FEEDBACK_TO，不再寫在程式裡（repo 若公開，信箱會被看到）
 async function mailFailure(stage, response) {
   let code = '';
   try {
@@ -9,7 +9,7 @@ async function mailFailure(stage, response) {
   return Object.assign(new Error(stage), { stage, status: response.status, code });
 }
 function configured(env = process.env) {
-  return !!(env.RESEND_API_KEY && env.FEEDBACK_FROM && env.SUPABASE_SERVICE_ROLE_KEY);
+  return !!(env.RESEND_API_KEY && env.FEEDBACK_FROM && env.FEEDBACK_TO && env.SUPABASE_SERVICE_ROLE_KEY);
 }
 // 僅伺服器使用 service role；正文與 Email 都不帶玩家資料。
 async function deliverFeedback({ url, id, fetcher = fetch, env = process.env }) {
@@ -25,7 +25,7 @@ async function deliverFeedback({ url, id, fetcher = fetch, env = process.env }) 
     const mail = await fetcher('https://api.resend.com/emails', {
       method: 'POST', signal: AbortSignal.timeout(8000),
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': `feedback/${row.id}` },
-      body: JSON.stringify({ from: env.FEEDBACK_FROM, to: [RECIPIENT], subject: 'Play One｜收到一封匿名建議',
+      body: JSON.stringify({ from: env.FEEDBACK_FROM, to: [env.FEEDBACK_TO], subject: 'Play One｜收到一封匿名建議',
         text: `匿名建議編號：${row.id}\n送出時間：${row.created_at}\n\n${row.body}\n\n這封信不包含玩家姓名、帳號或 Email。` })
     });
     if (!mail.ok) throw await mailFailure('resend_send', mail);

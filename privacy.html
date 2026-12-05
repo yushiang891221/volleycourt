@@ -29,13 +29,15 @@
 <main>
   <span class="eyebrow">PRIVACY POLICY</span>
   <h1>隱私權政策</h1>
-  <p class="date">最後更新：2026 年 11 月 11 日</p>
+  <p class="date">最後更新：2026 年 12 月 5 日</p>
 
   <section>
     <h2>我們收集哪些資料</h2>
     <ul>
       <li><strong>Google 帳號基本資料：</strong>你用 Google 登入時，帳號服務（Supabase）會收到並保存你的 Email、Google 上的名字和大頭貼網址。我們拿不到你的 Google 密碼。</li>
       <li><strong>遊戲資料：</strong>你取的暱稱、角色外觀（捏臉的設定）、帳號建立與更新時間。</li>
+      <li><strong>遊戲進度與社群：</strong>等級、經驗、金幣、成就、稱號、球衣、比賽紀錄（最近 50 場）、積分與排行、好友與私訊、球隊與球隊聊天、最後上線時間。</li>
+      <li><strong>匿名建議：</strong>你在遊戲裡送出的建議內容。寄給營運者時只寄內容，不附你的帳號或 Email。</li>
       <li><strong>登入裝置代碼：</strong>一組隨機產生的代碼，用來讓同一個帳號只能在一個地方登入，不包含裝置的任何資訊。</li>
       <li><strong>連線記錄：</strong>網站主機和帳號服務會像一般網站一樣，留下 IP 位址、瀏覽器類型、登入時間等記錄。</li>
       <li><strong>存在你瀏覽器裡的設定：</strong>按鍵、音量、畫質等設定只存在你自己的瀏覽器（localStorage），不會上傳。</li>
@@ -57,8 +59,9 @@
     <ul>
       <li><strong>Google：</strong>提供登入。</li>
       <li><strong>Supabase：</strong>帳號和遊戲資料的資料庫。</li>
-      <li><strong>Vercel：</strong>網站主機。</li>
-      <li><strong>Ably、Cloudflare：</strong>多人連線。你的暱稱、角色外觀和球場上的動作會即時傳給同一個房間的玩家，比賽結束後不另外保存。</li>
+      <li><strong>Cloudflare：</strong>網站主機與網站的 API。</li>
+      <li><strong>LightNode（台北的遊戲伺服器）、Ably（備用線路）：</strong>多人連線與伺服器裁判。連線時伺服器會收到你的 IP 位址和登入憑證（只用來確認你是誰，不會轉給其他玩家）；你的暱稱、角色外觀和球場上的動作會即時傳給同一個房間的玩家，比賽結束後不另外保存。比賽結果由伺服器寫進你的遊戲進度。</li>
+      <li><strong>Resend：</strong>把匿名建議寄給營運者。</li>
     </ul>
     <p>這些服務只會依照它們各自的隱私權政策，替我們處理上面列出的資料。</p>
   </section>

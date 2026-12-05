@@ -109,6 +109,8 @@ for (const file of ['js/avatar-toy.js', 'js/creator.js', 'gym.html', 'toy-previe
   const requests = [];
   const missing = vm.createContext({ URL, AbortSignal, console: { warn() {} },
     GLTFLoader: class {},
+    glbLoader: () => ({}),   // 12-05：模型改走 js/glb-fetch.js（avatar_*.min.glb）
+    fetchGlb: async href => { const url = new URL(href); requests.push(url.pathname); throw new Error('404'); },
     fetch: async url => {
       requests.push(url.pathname);
       return url.pathname.endsWith('.glb') ? { ok: false, status: 404 }
@@ -117,7 +119,7 @@ for (const file of ['js/avatar-toy.js', 'js/creator.js', 'gym.html', 'toy-previe
   });
   vm.runInContext(block, missing);
   assert.equal(await vm.runInContext('preloadAvatars()', missing), false);
-  assert(requests.includes('/assets/models/avatar_0.glb')); assert(requests.includes('/assets/models/avatar_1.glb'));
+  assert(requests.includes('/assets/models/avatar_0.min.glb')); assert(requests.includes('/assets/models/avatar_1.min.glb'));
   assert.equal(vm.runInContext('AVATAR_ASSETS.length', missing), 0);
   const first = run('preloadAvatars()'); assert.equal(first, run('preloadAvatars()')); assert.equal(await first, false);
   assert.equal(run('AVATAR_ASSETS.length'), 0);

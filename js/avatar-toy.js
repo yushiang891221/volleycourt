@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { fetchGlb, glbLoader } from './glb-fetch.js';
 import { decodeJersey, normalizeJersey, encodeJersey, jerseyColors, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady, CUT_TOP } from './jersey.js';
 import { decodeReal, encodeReal, REAL_CODE_RE, realBaseLen } from './real-look.js';
 
@@ -366,11 +367,10 @@ async function readAvatarJSON(file) {
   return response.json();
 }
 async function loadAvatar(sex) {
-  const loader = new GLTFLoader();
+  const loader = glbLoader();   // 12-05：avatar_*.min.glb 有 meshopt 壓縮
   const [gltf, meta] = await Promise.all([
     // 先 fetch 以限定等待時間，失敗仍可使用舊角色。
-    fetch(new URL(`../assets/models/avatar_${sex}.glb`, import.meta.url), { signal: AbortSignal.timeout(15000) })
-      .then(r => { if (!r.ok) throw new Error(`avatar_${sex}.glb: HTTP ${r.status}`); return r.arrayBuffer(); })
+    fetchGlb(new URL(`../assets/models/avatar_${sex}.min.glb?v=2`, import.meta.url).href, { signal: AbortSignal.timeout(15000) })
       .then(data => loader.parseAsync(data, new URL('../assets/models/', import.meta.url).href)),
     readAvatarJSON(`../assets/models/avatar_${sex}.json`),
   ]);

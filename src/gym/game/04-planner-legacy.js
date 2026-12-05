@@ -1671,7 +1671,7 @@ const svgEl = $('plan-svg'), planHost = $('plan-host');
 const pv = { s: 20, ox: -30, oz: -30, fitted: false };   // s = 螢幕 px/m，(ox, oz) = 左上角的世界座標
 let planTool = 'select', drawType = 'rest', planDrag = null, sheetBox = null;
 const pointers = new Map();
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');   /* 引號也要跳脫：名字會放進 title="…"、data-player="…"（12-05 資安） */
 const f2 = (v) => (Math.round(v * 100) / 100);
 const X = (x) => f2(x * S), Y = (z) => f2(z * S), M = (m) => f2(m * S);
 const PT = ([x, z]) => `${X(x)},${Y(z)}`;

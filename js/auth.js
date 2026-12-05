@@ -166,7 +166,13 @@ export function createAccountService(client) {
     async recordMatch(m) {
       await userId();
       const { data, error } = await client.rpc('record_match', { p_match: m.id, p_level: m.level, p_human: !!m.human, p_won: !!m.won, p_sets: m.sets, p_points: m.points, p_seconds: m.seconds, p_perf: m.perf || {} });
-      if (error) throw new Error(error.code === 'PGRST202' ? '戰績功能還沒開通' : error.message.includes('daily') ? '今天記錄的場數到上限了' : `戰績記錄失敗（${String(error.message || error.code || '').slice(0, 60)}）`);   // 附上原因，方便查
+      if (error) throw new Error(error.code === 'PGRST202' ? '戰績功能還沒開通' : error.code === '42501' ? '只有伺服器裁判的比賽會記戰績' : error.message.includes('daily') ? '今天記錄的場數到上限了' : `戰績記錄失敗（${String(error.message || error.code || '').slice(0, 60)}）`);   // 附上原因，方便查
+      return data;
+    },
+    async recordMatchExtra(id, perf) {
+      await userId();
+      const { data, error } = await client.rpc('record_match_extra', { p_match: id, p_perf: perf || {} });
+      if (error) return null;
       return data;
     },
     async setTitle(key) { await userId(); const { error } = await client.rpc('set_title', { p_title: key }); if (error) throw new Error(error.message.includes('locked') ? '這個稱號還沒解鎖' : '套用稱號失敗'); },
@@ -244,11 +250,21 @@ export function createAccountService(client) {
   };
 }
 
+function loadSupabase() {
+  if (globalThis.supabase?.createClient) return Promise.resolve(globalThis.supabase);
+  return new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = new URL('./vendor/supabase-2.49.1/supabase.js', import.meta.url).href;
+    el.onload = () => (globalThis.supabase?.createClient ? resolve(globalThis.supabase) : reject(new Error('supabase')));
+    el.onerror = reject; document.head.appendChild(el);
+  });
+}
 let servicePromise;
 export async function getAccountService() {
   authMode();
   if (!servicePromise) servicePromise = (async () => {
-    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.49.1');
+    // 12-05 資安：登入程式庫改放自己網站（js/vendor），不再從 esm.sh 載入——外部網站被入侵就能偷登入憑證
+    const { createClient } = await loadSupabase();
     const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true, debug: false },
       global: { fetch: (input, init = {}) => fetch(input, { ...init, signal: init.signal || AbortSignal.timeout(15000) }) }

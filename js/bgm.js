@@ -6,7 +6,7 @@
   const BASE = 0.10;
   const music = new Audio('assets/bgm/lobby-theme.mp3');
   music.loop = true;
-  music.preload = 'auto';
+  music.preload = 'none';   // 12-05 流量：以前開頁就下載整首 5MB；現在第一次真的播放才開始邊下邊播（靜音的玩家完全不用下載）
   music.volume = 0;
   let started = false, fadeTimer = 0;
 
@@ -30,6 +30,7 @@
     started = true;
     removeEventListener('pointerdown', start, true);
     removeEventListener('keydown', start, true);
+    if (target() <= 0) return;   // 12-05：靜音或音樂音量 0：先不播（也就不用下載），打開音量時再播
     music.play().then(() => fadeTo(target())).catch(() => { started = false; listen(); });
   }
   function listen() {
@@ -38,16 +39,20 @@
   }
   listen();
 
-  addEventListener('vb-settings-change', () => { if (started) fadeTo(target(), 200); });
+  addEventListener('vb-settings-change', () => {
+    if (!started) return;
+    if (music.paused && target() > 0 && !document.hidden) music.play().then(() => fadeTo(target(), 200)).catch(() => {});
+    else fadeTo(target(), 200);
+  });
   // 切到別的分頁就暫停，回來再接著播
   document.addEventListener('visibilitychange', () => {
     if (!started) return;
     if (document.hidden) music.pause();
-    else music.play().then(() => fadeTo(target(), 600)).catch(() => {});
+    else if (target() > 0) music.play().then(() => fadeTo(target(), 600)).catch(() => {});
   });
   // 一按進房間、練習模式（開始載入下一頁）就淡出，不要等新頁面載完
   addEventListener('beforeunload', () => { if (started) fadeTo(0, 400); });
   addEventListener('pagehide', () => { clearInterval(fadeTimer); music.pause(); });
   // 從房間按「上一頁」回到大廳時（瀏覽器直接拿舊頁面出來），音樂接著播
-  addEventListener('pageshow', e => { if (e.persisted && started && !document.hidden) music.play().then(() => fadeTo(target(), 600)).catch(() => {}); });
+  addEventListener('pageshow', e => { if (e.persisted && started && !document.hidden && target() > 0) music.play().then(() => fadeTo(target(), 600)).catch(() => {}); });
 })();

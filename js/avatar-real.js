@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { REAL_HEADS, REAL_FACES, REAL_HAIRS, REAL_EYES, REAL_BROWS, headRef, realRenderLook } from './real-look.js';
 import { VROID_MORPHS } from './vroid-morphs.js';
+import { loadGlb } from './glb-fetch.js';
 import { buildTail } from './hair-tail.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
@@ -158,7 +159,7 @@ const MAP = [['legs', 0, 'thigh_r'], ['knees', 0, 'calf_r'], ['feet', 0, 'foot_r
 const FLOOR = [['clavicle_l', 0.08], ['clavicle_r', 0.08], ['thigh_l', 0.09], ['thigh_r', 0.09], ['spine_01', 0.12], ['pelvis', 0.12], ['spine_02', 0.12], ['spine_03', 0.13], ['head', 0.12], ['neck_01', 0.08], ['hand_l', 0.03], ['hand_r', 0.03], ['lowerarm_l', 0.04], ['lowerarm_r', 0.04], ['upperarm_l', 0.06], ['upperarm_r', 0.06], ['calf_l', 0.06], ['calf_r', 0.06]];
 
 async function loadTpl(s) {
-  const [gl, cg] = await Promise.all([new GLTFLoader().loadAsync(asset(`assets/models/real_${s}.glb?v=14`)), new GLTFLoader().loadAsync(asset(`assets/models/real_${s}_cuts.glb?v=1`)).catch(e => { console.warn('[real] 袖型模型載入失敗，先都穿短袖', e); return null; })]);
+  const [gl, cg] = await Promise.all([loadGlb(asset(`assets/models/real_${s}.min.glb?v=15`)), new GLTFLoader().loadAsync(asset(`assets/models/real_${s}_cuts.glb?v=1`)).catch(e => { console.warn('[real] 袖型模型載入失敗，先都穿短袖', e); return null; })]);
   const root = gl.scene, parts = {}; let skel = null;
   root.traverse(o => { if (o.isMesh) { parts[o.name] = o; if (o.skeleton) skel = o.skeleton; } });
   for (const [n, o] of Object.entries(parts)) if (!['Human', 'jersey', 'shorts', 'shoes'].includes(n)) { o.parent.remove(o); o.geometry.dispose(); delete parts[n]; }   // 寫實頭髮、眼睛、眉毛、臉片：遊戲用 VRoid 頭，不需要
@@ -393,7 +394,7 @@ const VROID = {};
 function loadVroid(url) {
   if (VROID[url]) return VROID[url];
   return (VROID[url] = (async () => {
-    const g = await new GLTFLoader().loadAsync(asset(url)); const s = g.scene; s.updateMatrixWorld(true);
+    const g = await loadGlb(asset(url)); const s = g.scene; s.updateMatrixWorld(true);
     const face = [], groups = new Map(), caps = [], skinBox = new THREE.Box3();
     s.traverse(o => {
       if (!o.isMesh) return; const mn = o.material.name || '';

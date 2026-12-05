@@ -1,0 +1,15 @@
+{
+  "name": "volleycourt-model-opt",
+  "private": true,
+  "type": "module",
+  "description": "壓縮遊戲模型用的工具（不上線）",
+  "scripts": {
+    "build": "node optimize.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^0.22.0"
+  }
+}
