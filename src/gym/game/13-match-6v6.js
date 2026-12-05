@@ -439,6 +439,7 @@ function vmOnNet(d, from) {
 function vmSay(t, kind = '', ms = 1600) { const m = $('vm-msg'); m.textContent = t; m.dataset.k = kind; m.hidden = false; clearTimeout(VM.sayT); VM.sayT = setTimeout(() => { m.hidden = true; }, ms); }
 function vmHud() {
   if ($('vm-hud').hidden) return;
+  document.body.classList.toggle('vm-live', VM.phase === 'rally');   /* 12-06 使用者：手機打球中藏計分板、死球才顯示（樣式在 style.css 最後） */
   if (ROOM) { $('vm-x').hidden = !ROOM.isHost; $('vm-x').textContent = '結束比賽'; }
   vmServeHint();
   if (!VM.host && !VM.srvDone && VM.hostId !== 'srv' && VM.lastStT && performance.now() - VM.lastStT > 4000 && performance.now() - (VM.stallSayT || 0) > 4000) { VM.stallSayT = performance.now(); vmSay(`主機（${vmName(VM.hostId)}）的遊戲畫面沒有在前景或斷線了：比賽暫停中`, 'warn', 3800); }
