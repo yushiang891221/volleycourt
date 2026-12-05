@@ -1051,5 +1051,5 @@ body:not(.touch-ui) .wk-keys { left: auto; right: max(12px, env(safe-area-inset-
 /* 12-06 使用者：手機計分板只留隊名跟比分（拿掉 2 對 2 標題、觸球數、結束比賽、發球球圖示），打球中藏起來、死球才出現 */
 body.touch-ui #vm-title, body.touch-ui #vm-tc, body.touch-ui #vm-x { display: none !important; }
 body.touch-ui .vm-sb span.srv::after { content: none; }
-body.touch-ui .vm-hud .vm-sb { transition: opacity .25s, visibility .25s; }
-body.touch-ui.vm-live .vm-hud .vm-sb { opacity: 0; visibility: hidden; }
+body.touch-ui .vm-hud .vm-sb { transition: transform .35s cubic-bezier(.4,0,.2,1), opacity .35s, visibility .35s; }   /* 往上收起來／掉下來 */
+body.touch-ui.vm-live .vm-hud .vm-sb { transform: translateY(calc(-100% - 12px)); opacity: 0; visibility: hidden; }
