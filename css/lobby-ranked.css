@@ -219,4 +219,4 @@ body.lobby-gym { min-width:0 !important; overflow:hidden; }
 #my-summary .ms-main, #my-summary .ms-exp { display:contents; }
 #my-summary .ms-lv { order:1; } #my-summary .ms-name { order:0; } #my-summary .ms-exp { order:2; } #my-summary .ms-coin { order:3; } #my-summary .ms-title { order:4; }
 #my-summary:not(:empty) { display:flex; flex-wrap:wrap; column-gap:1em; }
-#my-summary .ms-exp i { display:none; } #my-summary em { font-style:normal; }
+#my-summary .ms-bar { display:none; } #my-summary em { font-style:normal; }

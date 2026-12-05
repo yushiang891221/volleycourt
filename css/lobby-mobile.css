@@ -297,3 +297,8 @@ html.m-touch .m-topbar #my-summary .ms-exp { order: 2; display: block; position:
 html.m-touch .m-topbar #my-summary .ms-exp i { display: block; height: 100%; background: linear-gradient(90deg, var(--po-teal, #18B7A0), #7EF0C8); border-radius: 3px; }
 html.m-touch .m-topbar #my-summary .ms-exp em { display: none; }
 html.m-touch .m-topbar #my-summary .ms-coin { order: 3; flex: none; font-size: 11px; font-weight: 900; color: var(--po-cream, #FFF4DF); background: rgba(0,0,0,.35); border-radius: 10px; padding: 2px 7px; white-space: nowrap; }
+/* 12-05 使用者：不要稱號、經驗寫出數字 → 經驗條右邊加數字 */
+html.m-touch .m-topbar #my-summary .ms-title { display: none; }
+html.m-touch .m-topbar #my-summary .ms-exp { display: flex; align-items: center; gap: 5px; height: auto; margin-top: 3px; background: none; border-radius: 0; overflow: visible; }
+html.m-touch .m-topbar #my-summary .ms-bar { display: block; flex: 1 1 auto; min-width: 40px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.18); overflow: hidden; }
+html.m-touch .m-topbar #my-summary .ms-exp em { display: block; flex: none; font: 800 9px/1 system-ui, sans-serif; color: var(--po-cream, #FFF4DF); opacity: .85; white-space: nowrap; }

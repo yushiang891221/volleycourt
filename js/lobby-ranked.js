@@ -200,7 +200,7 @@ function summary(prog = P.cachedProgress() || {}) {
   const el = $('my-summary'), mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const exp = P.expInLevel(prog.exp || 0), lv = mk('span', 'ms-lv', 'Lv'), main = mk('span', 'ms-main'), bar = mk('span', 'ms-exp'), fill = mk('i');
   lv.append(mk('b', '', String(P.levelOf(prog.exp || 0)))); fill.style.width = Math.min(100, exp / P.EXP_PER_LEVEL * 100) + '%';
-  bar.append(fill, mk('em', '', `經驗 ${exp} / ${P.EXP_PER_LEVEL}`));
+  const track = mk('span', 'ms-bar'); track.append(fill); bar.append(track, mk('em', '', `經驗 ${exp} / ${P.EXP_PER_LEVEL}`));
   main.append(mk('span', 'ms-name', nick()), mk('span', 'ms-title', title), bar);
   el.replaceChildren(lv, main, mk('span', 'ms-coin', `🪙 ${prog.coins || 0}`));
 }
