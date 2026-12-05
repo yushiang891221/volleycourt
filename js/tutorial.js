@@ -249,7 +249,8 @@
       if (section.id === 'set' && name === 'set') {
         const wanted=route();
         // 2026-12-02 使用者：中間快攻舉進去了沒算——快攻只看號位（2 號、不是 3 號位高球），球種代號不一定是 wheelQuick
-        const hit=w=>w && data.n===w[0] && (data.v===w[1] || w[1]==='wheelQuick' && data.v!=='high3');
+        const hl=v=>v==='high'||v==='flat';   // 手機（12-05）：高球、平球不分（抬頭角度很難用手指拖準），號位對就算
+        const hit=w=>w && data.n===w[0] && (data.v===w[1] || w[1]==='wheelQuick' && data.v!=='high3' || touch() && hl(w[1]) && hl(data.v));
         if(hit(wanted))succeed();
         else hint='這顆要練「'+(wanted?.[2]||'第二球側吊')+'」，請照提示再試一次。';
       }
