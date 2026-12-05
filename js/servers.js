@@ -36,19 +36,19 @@ const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const CSS = `
 #server-select{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:24px;font-family:'Noto Sans TC',sans-serif;color:#FFF4DF;background-color:#101723;
   background-image:repeating-linear-gradient(-55deg,rgba(255,255,255,.025) 0 2px,transparent 2px 18px),radial-gradient(circle at 18% 0%,rgba(30,148,137,.22) 0%,transparent 48%),radial-gradient(circle at 82% 8%,rgba(255,184,28,.16) 0%,transparent 45%),linear-gradient(160deg,#0B1B3A 0%,#12264D 48%,#071F2E 100%)}
-.ss-box{width:min(860px,96vw);max-height:92vh;overflow:auto;background:rgba(11,27,58,.9);border:1px solid rgba(255,184,28,.4);border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.6);backdrop-filter:blur(14px);padding:24px 28px}
+.ss-box{width:min(620px,96vw);max-height:92vh;overflow:auto;background:rgba(11,27,58,.9);border:1px solid rgba(255,184,28,.4);border-radius:14px;box-shadow:0 18px 44px rgba(0,0,0,.6);backdrop-filter:blur(14px);padding:14px 18px}   /* 12-05 使用者：面板太大 → 縮小、拿掉英文小標和說明字 */
 .ss-kicker{display:inline-block;margin:0;padding:2px 10px;border-radius:3px;background:#FFB81C;color:#101723;font:700 12px 'Anton','Noto Sans TC',sans-serif;letter-spacing:.18em}
-.ss-box h2{margin:8px 0 4px;font-size:28px;font-weight:900;color:#fff}.ss-note{margin:0 0 16px;color:#EADFC8;font-size:14px}
-.ss-list{display:grid;gap:10px}
-.ss-row{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:18px;padding:14px 18px;background:#07261E;border:1px solid rgba(255,255,255,.1);border-radius:14px;cursor:pointer;text-align:left;font:inherit;color:#FFF4DF;transition:border-color .15s,transform .15s}
+.ss-box h2{margin:0 0 10px;font-size:19px;font-weight:900;color:#fff}.ss-note{margin:0 0 10px;color:#EADFC8;font-size:13px}
+.ss-list{display:grid;gap:6px}
+.ss-row{display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:12px;padding:7px 12px;background:#07261E;border:1px solid rgba(255,255,255,.1);border-radius:10px;cursor:pointer;text-align:left;font:inherit;color:#FFF4DF;transition:border-color .15s,transform .15s}
 .ss-row:hover{border-color:rgba(255,184,28,.45);transform:translateY(-1px)}.ss-row[aria-pressed=true]{background:linear-gradient(90deg,rgba(255,184,28,.25),rgba(255,184,28,.06));border-color:rgba(255,184,28,.8)}.ss-row:disabled{opacity:.45;cursor:default;transform:none}
-.ss-name b{display:block;font-size:22px;font-weight:900;color:#fff}.ss-name small{color:#A9B6D1;font-size:13px}.ss-tag{display:inline-block;margin-left:8px;padding:0 9px;border-radius:999px;background:rgba(95,211,197,.15);border:1px solid rgba(95,211,197,.45);color:#5FD3C5;font-size:12px;font-weight:800;vertical-align:middle}
-.ss-num{text-align:center;min-width:86px}.ss-num b{display:block;font:700 28px/1.1 'Anton','Noto Sans TC',sans-serif;color:#FFD36B}.ss-num small{color:#A9B6D1;font-size:12px}
-.ss-ping.good b{color:#5FD3C5}.ss-ping.ok b{color:#FB923C}.ss-ping.bad b{color:#F87171}.ss-ping.off b{color:#6F7DA0;font-size:22px}
-.ss-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px}
-.ss-foot button{padding:11px 24px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:#061D17;color:#EADFC8;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
-.ss-foot .ss-go{border:0;background:linear-gradient(90deg,#FFB81C,#F29A00);color:#0B1B3A;font-size:17px;font-weight:900;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);padding:12px 32px;box-shadow:0 6px 16px rgba(0,0,0,.3)}.ss-foot button:disabled{opacity:.45;cursor:default}
-.ss-refresh{color:#6F7DA0;font-size:13px}
+.ss-name b{display:block;font-size:16px;font-weight:900;color:#fff}.ss-name small{color:#A9B6D1;font-size:11px}.ss-tag{display:inline-block;margin-left:8px;padding:0 9px;border-radius:999px;background:rgba(95,211,197,.15);border:1px solid rgba(95,211,197,.45);color:#5FD3C5;font-size:11px;font-weight:800;vertical-align:middle}
+.ss-num{text-align:center;min-width:58px}.ss-num b{display:block;font:700 19px/1.1 'Anton','Noto Sans TC',sans-serif;color:#FFD36B}.ss-num small{color:#A9B6D1;font-size:10px}
+.ss-ping.good b{color:#5FD3C5}.ss-ping.ok b{color:#FB923C}.ss-ping.bad b{color:#F87171}.ss-ping.off b{color:#6F7DA0;font-size:15px}
+.ss-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}
+.ss-foot button{padding:7px 16px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:#061D17;color:#EADFC8;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.ss-foot .ss-go{border:0;background:linear-gradient(90deg,#FFB81C,#F29A00);color:#0B1B3A;font-size:15px;font-weight:900;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);padding:8px 24px;box-shadow:0 6px 16px rgba(0,0,0,.3)}.ss-foot button:disabled{opacity:.45;cursor:default}
+.ss-refresh{color:#F2A65A;font-size:12px}
 `;
 // 回傳選好的伺服器（使用者按「進入」才結束）；allowCancel＝大廳裡打開的可以取消（回傳 null）
 export async function openServerSelect({ allowCancel = false } = {}) {
@@ -60,14 +60,14 @@ export async function openServerSelect({ allowCancel = false } = {}) {
   const best = () => { const on = list.filter((s) => info.get(s.id)?.online); return on.sort((a, b) => info.get(a.id).ping - info.get(b.id).ping)[0] || null; };
   const draw = () => {
     const rec = best(), anyOn = list.some((s) => info.get(s.id)?.online);   // 全部量不到（例如伺服器還沒更新）時不鎖，照樣可以進入
-    el.innerHTML = `<div class="ss-box"><p class="ss-kicker">SELECT SERVER</p><h2 id="ss-title">選擇伺服器</h2><p class="ss-note">選一台延遲（ping）低的伺服器，打起來比較順。之後可以在大廳上方換。</p>
+    el.innerHTML = `<div class="ss-box"><h2 id="ss-title">選擇伺服器</h2>
       <div class="ss-list">${list.length ? list.map((s) => { const i = info.get(s.id), lv = pingLevel(i?.ping);
         return `<button type="button" class="ss-row" data-id="${esc(s.id)}" aria-pressed="${chosen && chosen.id === s.id}" ${i && !i.online ? 'disabled' : ''}>
           <span class="ss-name"><b>${esc(s.name)}${rec && rec.id === s.id && list.length > 1 ? '<span class="ss-tag">推薦</span>' : ''}</b><small>${esc(s.region || '')}</small></span>
           <span class="ss-num"><b>${i ? (i.online ? i.players : '—') : '…'}</b><small>目前人數</small></span>
           <span class="ss-num"><b>${i ? (i.online ? i.rooms : '—') : '…'}</b><small>房間</small></span>
           <span class="ss-num ss-ping ${lv}"><b>${i ? (i.online ? i.ping : '離線') : '…'}</b><small>${i && i.online ? 'ping（毫秒）' : i ? '連不上' : '量測中'}</small></span></button>`; }).join('') : '<p class="ss-note">找不到伺服器清單，請稍後再試。</p>'}</div>
-      <div class="ss-foot"><span class="ss-refresh">${!anyOn && info.size ? '⚠️ 伺服器都連不上，每 5 秒自動重試' : '每 5 秒更新一次'}</span><span>${allowCancel ? '<button type="button" data-act="cancel">取消</button> ' : ''}<button type="button" class="ss-go" data-act="go" ${chosen && info.get(chosen.id)?.online ? '' : 'disabled'}>進入${chosen ? `「${esc(chosen.name)}」` : ''}</button></span></div></div>`;
+      <div class="ss-foot"><span class="ss-refresh">${!anyOn && info.size ? '⚠️ 伺服器都連不上，自動重試中' : ''}</span><span>${allowCancel ? '<button type="button" data-act="cancel">取消</button> ' : ''}<button type="button" class="ss-go" data-act="go" ${chosen && info.get(chosen.id)?.online ? '' : 'disabled'}>進入${chosen ? `「${esc(chosen.name)}」` : ''}</button></span></div></div>`;
   };
   const refresh = async () => {
     await Promise.all(list.map(async (s) => { const r = await probeServer(s); if (alive) info.set(s.id, r); }));

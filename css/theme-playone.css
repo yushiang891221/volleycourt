@@ -211,3 +211,13 @@ html #lobby-news h2, html #tutorial-welcome h2 { color: var(--po-cream); font-we
 html #lobby-news h3 { display: inline-block; color: var(--po-ink); background: var(--po-sun); padding: 3px 14px; font-weight: 900; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
 html #lobby-news p, html #tutorial-welcome p { color: var(--pl-text-2); }
 html #tutorial-welcome .eyebrow { display: inline-block; color: var(--po-cream); background: var(--po-ink); padding: 2px 12px; font-family: var(--pl-sport); letter-spacing: .14em; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+
+/* 12-05 使用者：開始畫面 ① 拿掉最上面「VOLLEYBALL LEAGUE」 ② PLAY ONE 大一點點 ③ 登入的人放左上角，只顯示暱稱＋切換帳號小圖示（js/account-line.js） */
+#intro .intro-kicker { display: none; }
+#intro #intro-title { font-size: clamp(56px, 5.8vw, 88px); }
+#intro .intro-account { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); left: calc(env(safe-area-inset-left, 0px) + 14px); z-index: 3; margin: 0; display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; font-size: 14px; background: rgba(16,23,35,.72); border: 1px solid rgba(255,184,28,.45); border-radius: 8px; }
+#intro .intro-account[hidden] { display: none; }
+#intro .intro-account b { color: var(--po-sun); font-weight: 900; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#intro .intro-account .intro-switch { margin: 0; width: 30px; height: 30px; min-height: 0; padding: 0; display: grid; place-items: center; color: var(--po-cream); background: transparent; border: 1px solid rgba(255,244,223,.3); border-radius: 6px; }
+#intro .intro-account .intro-switch svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#intro .intro-account .intro-switch:hover { color: var(--po-sun); border-color: var(--po-sun); }

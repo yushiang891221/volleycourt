@@ -7,8 +7,9 @@ async function show() {
   const me = await accountInfo();
   if (!me) { el.hidden = true; return; }
   const nick = (window.VBSettings && window.VBSettings.values.nickname) || '';
-  el.innerHTML = `目前登入：<b>${esc(me.email || me.name || 'Google 帳號')}</b>${nick ? `（${esc(nick)}）` : ''}<button type="button">切換帳號</button>`;
-  el.querySelector('button').onclick = async (e) => { e.target.disabled = true; e.target.textContent = '正在前往 Google…'; try { await switchAccount(); } catch { e.target.disabled = false; e.target.textContent = '切換帳號'; } };
+  // 12-05 使用者：放左上角、只顯示遊戲暱稱（不顯示信箱）；切換帳號改成名字旁邊的小圖示
+  el.innerHTML = `<b>${esc(nick || me.name || '玩家')}</b><button type="button" class="intro-switch" aria-label="切換帳號" title="切換帳號"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>`;
+  el.querySelector('button').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; b.title = '正在前往 Google…'; try { await switchAccount(); } catch { b.disabled = false; b.title = '切換帳號'; } };
   el.hidden = false;
 }
 show();
