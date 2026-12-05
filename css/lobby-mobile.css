@@ -1,68 +1,102 @@
-/* 手機大廳（2026-11-17 使用者要求）：只在 html.m-touch（觸控裝置）作用，電腦版不變
-   平常畫面只有房間列表（最大）。拿掉：角色資訊、LIVE TICKER、說明小字
-   收起來、要用再叫出來：
-     - 上方列（Logo、連線、開啟房間、練習模式、快速加入、篩選、重新整理）：收在最左邊，點左邊的把手或往右拉就滑出來
-     - 功能列（系統設定、公告、成就…）：收在最上面，點上方中間的「▼ 功能」或往下拉就滑下來
-     - 在線玩家、留言板：右邊的「在線」「聊天」小把手，點了從右邊滑出來 */
-html.m-touch body { grid-template-rows: minmax(0, 1fr) !important; gap: 0 !important; padding-top: 28px !important; }   /* 上面留位置給「▼ 功能」把手，不蓋房間列表標題 */
-html.m-touch .po-ticker, html.m-touch .me-col, html.m-touch .mode-help, html.m-touch #list-note, html.m-touch footer > .muted, html.m-touch .wordmark { display: none !important; }
+/* 手機大廳：只在 html.m-touch（觸控裝置）作用，電腦版不變（程式在 js/lobby-mobile.js）
+   2026-12-05 使用者：手機介面很難按、多人反映 → 參考 PUBG 手機大廳重排
+     - 上方固定一條：左＝我的資料、中＝大分頁、右＝聊天／在線／設定／更多（大圖示鈕）
+     - 左下：積分賽模式＋大「開始配對」；隊友卡片改放右邊
+     - 所有按鈕至少約 44 px 高（大廳整頁會等比縮放約 0.8～1 倍，所以這裡寫 46～64）
+   拿掉：舊的側邊／上方細把手、角色說明小字、LIVE TICKER */
+html.m-touch { --m-tb: 54px; }   /* 上方列高度 */
+html.m-touch body, html.m-touch.m-fit body { padding: 0 !important; gap: 0 !important; grid-template-rows: minmax(0, 1fr) !important; }   /* 3D 畫面滿版鋪到瀏海底下 */
+html.m-touch .po-ticker, html.m-touch .me-col, html.m-touch .mode-help, html.m-touch #list-note, html.m-touch footer > .muted, html.m-touch .wordmark, html.m-touch .stage-hint { display: none !important; }
+html.m-touch header.top { display: none !important; }   /* 內容搬到上方列（分頁）和「更多」（連線狀態） */
 
-/* 房間列表佔滿；左右留位置給把手 */
-html.m-touch main { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; margin: 0 34px 0 30px; }
-html.m-touch .rooms { grid-column: 1 !important; grid-row: 1 !important; }
+/* 主畫面佔滿 */
+html.m-touch main { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: minmax(0, 1fr) !important; margin: 0 !important; }
+html.m-touch .rooms { grid-column: 1 !important; grid-row: 1 !important; border-radius: 0 !important; border: 0 !important; box-shadow: none !important; }
+html.m-touch #home-page { border-radius: 0 !important; }
 
-/* 上方列 → 左邊側拉選單（直的） */
-html.m-touch header.top { position: fixed !important; left: 0; top: 0; bottom: 0; z-index: 45; width: 230px; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 12px;
-  padding: 14px 12px calc(var(--m-pb, 8px) + 8px) calc(var(--m-pl, 8px) + 4px) !important; border-radius: 0 14px 14px 0; overflow-y: auto;
-  transform: translateX(-102%); transition: transform .22s ease; box-shadow: 14px 0 34px rgba(0,0,0,.5); }
-html.m-touch body.m-show-side header.top { transform: none; }
-html.m-touch header.top .brand { flex-wrap: wrap; }
-html.m-touch header.top .logo { width: 38px !important; height: 38px !important; }
-html.m-touch header.top h1 { font-size: 22px !important; }
-html.m-touch header.top .actions { flex-direction: column; align-items: stretch; gap: 8px; }
-html.m-touch header.top .actions > * { width: 100%; min-height: 42px; font-size: 14px; justify-content: center; }
+/* ── 上方列 ── */
+html.m-touch .m-topbar { position: fixed; z-index: 47; left: 0; right: 0; top: 0; height: var(--m-tb); box-sizing: border-box; display: flex; align-items: stretch; gap: 8px;
+  padding: 0 calc(var(--m-pr, 0px) + 6px) 0 calc(var(--m-pl, 0px) + 6px); background: linear-gradient(180deg, rgba(10,16,28,.92), rgba(10,16,28,.72)); border-bottom: 1px solid rgba(255,184,28,.35); }
+html.m-touch .m-tb-left { flex: 0 1 190px; min-width: 0; display: flex; align-items: center; }
+html.m-touch .m-topbar #my-summary { position: static; margin: 0; padding: 4px 8px; font-size: 11px; line-height: 1.35; max-height: 44px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-all; background: rgba(16,23,35,.8); border-left: 3px solid #FFB81C; border-radius: 0 6px 6px 0; }
+html.m-touch .m-tb-mid { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; }
+html.m-touch .m-topbar .lobby-tabs { position: static !important; transform: none !important; display: flex; align-items: stretch; gap: 2px; }
+html.m-touch .m-topbar .lobby-tabs button { min-width: 64px !important; min-height: 0; height: 100%; padding: 0 12px !important; font-size: 17px; letter-spacing: .06em; white-space: nowrap; border: 0 !important; border-radius: 0 !important; clip-path: none !important; background: transparent; color: #EADFC8; }
+html.m-touch .m-topbar .lobby-tabs button[aria-current="page"] { color: #FFB81C; background: linear-gradient(to top, rgba(255,184,28,.28), transparent 80%) !important; }
+html.m-touch .m-topbar .lobby-tabs button[aria-current="page"]::after { display: block !important; content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 4px; background: #FFB81C; }
+html.m-touch .m-tb-right { flex: none; display: flex; align-items: center; gap: 4px; }
+html.m-touch .m-tb-btn { position: relative; width: 50px; height: 48px; min-height: 0; padding: 2px 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: rgba(18,38,77,.75) !important; color: #FFF4DF !important; border: 1px solid rgba(255,184,28,.4) !important; border-radius: 10px !important; box-shadow: none !important; transform: none !important; clip-path: none !important; font-weight: 800; }
+html.m-touch .m-tb-btn .icon { width: 22px; height: 22px; color: #FFB81C; }
+html.m-touch .m-tb-btn .m-burger { font-size: 22px; line-height: 22px; color: #FFB81C; }
+html.m-touch .m-tb-btn small { font-size: 11px; line-height: 1; }
+html.m-touch .m-tb-btn.on { background: #FFB81C !important; color: #1B2638 !important; } html.m-touch .m-tb-btn.on .icon, html.m-touch .m-tb-btn.on .m-burger { color: #1B2638; }
+html.m-touch .m-tb-btn b { position: absolute; top: 2px; right: 3px; min-width: 16px; padding: 0 3px; box-sizing: border-box; border-radius: 8px; background: #1E9489; color: #fff; font-size: 10px; line-height: 16px; }
+html.m-touch .m-tb-btn i { position: absolute; top: -3px; right: -3px; width: 11px; height: 11px; border-radius: 50%; background: #F2545B; box-shadow: 0 0 0 2px #111824; }
+html.m-touch .m-tb-btn i[hidden] { display: none; }
 
-/* 在線玩家、留言板：從右邊滑出的抽屜 */
-html.m-touch .players, html.m-touch .chat { position: fixed !important; top: 8px; bottom: var(--m-pb, 8px); right: calc(var(--m-pr, 8px) + 26px); width: min(380px, 52%); z-index: 44; grid-column: auto !important; grid-row: auto !important;
+/* 內容讓出上方列 */
+html.m-touch #custom-page { padding-top: calc(var(--m-tb) + 6px); padding-left: calc(var(--m-pl, 0px) + 8px); padding-right: calc(var(--m-pr, 0px) + 8px); box-sizing: border-box; }
+html.m-touch #party-slots.mobile-party { padding-top: calc(var(--m-tb) + 8px) !important; }
+
+/* ── 大廳首頁：左下＝模式＋開始（PUBG 的「開始」位置） ── */
+html.m-touch .match-card { left: calc(var(--m-pl, 0px) + 10px) !important; right: auto !important; bottom: calc(var(--m-pb, 0px) + 10px) !important; width: 232px !important; padding: 10px !important; border-radius: 10px; }
+html.m-touch .match-card .eyebrow { display: none; }
+html.m-touch .match-card h2 { margin: 0 0 8px !important; font-size: 18px !important; }
+html.m-touch .mode-options { gap: 6px !important; }
+html.m-touch .mode-options button { min-height: 46px !important; font-size: 17px !important; font-weight: 800; padding: 6px !important; }
+html.m-touch .mode-options button:disabled { min-height: 34px !important; font-size: 12px !important; }
+html.m-touch #match-note:not(:empty) { margin: 6px 0 0; font-size: 13px !important; }
+html.m-touch #start-match { min-height: 62px !important; margin-top: 8px; font-size: 26px !important; font-weight: 900; letter-spacing: .08em; }
+html.m-touch #match-ai { min-height: 46px !important; font-size: 16px !important; }
+/* 隊友卡片：放右邊一直列（左下讓給開始鍵） */
+html.m-touch #party-slots.mobile-party { align-items: flex-end !important; padding-right: calc(var(--m-pr, 0px) + 10px) !important; justify-content: flex-start !important; }
+html.m-touch #party-slots.mobile-party .empty-slot button { height: 46px !important; font-size: 26px; }
+html.m-touch .avatar-card .party-label { font-size: 12px !important; } html.m-touch .avatar-card .party-label small { font-size: 10px !important; }
+
+/* ── 自訂房間 ── */
+html.m-touch #custom-page { height: 100%; padding-bottom: calc(var(--m-pb, 0px) + 6px); }
+html.m-touch #custom-page .rooms { display: flex; flex-direction: column; min-height: 0; }
+html.m-touch #custom-page .room-grid { flex: 1 1 auto; min-height: 0; overflow: auto; }
+html.m-touch #custom-page .actions { gap: 8px; flex-wrap: nowrap; }
+html.m-touch #custom-page .actions > * { min-height: 48px; font-size: 16px; }
+html.m-touch #custom-page .actions #create, html.m-touch #custom-page .actions #quick { flex: 1 1 0; justify-content: center; font-weight: 900; }
+html.m-touch #custom-page .actions #refresh { width: 52px; flex: none; }
+html.m-touch .pager button { min-height: 44px; min-width: 52px; padding: 0 16px; font-size: 15px; }
+html.m-touch .pager span { font-size: 15px; }
+
+/* ── 「更多」：從右上角掉下來的大格子 ── */
+html.m-touch footer { position: fixed !important; z-index: 46; top: calc(var(--m-tb) + 6px); right: calc(var(--m-pr, 0px) + 6px); left: auto; width: min(440px, calc(100% - 24px)); max-height: calc(100% - var(--m-tb) - 14px); overflow: auto; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px !important; box-shadow: 0 14px 34px rgba(0,0,0,.5);
+  transform: translateY(-12px); opacity: 0; visibility: hidden; transition: transform .18s ease, opacity .18s ease, visibility 0s .18s; }
+html.m-touch body.m-show-menu footer { transform: none; opacity: 1; visibility: visible; transition: transform .18s ease, opacity .18s ease, visibility 0s; }
+html.m-touch footer nav { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+html.m-touch footer nav button { min-height: 58px; padding: 6px 4px !important; font-size: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; position: relative; }
+html.m-touch footer nav button[hidden] { display: none !important; }
+html.m-touch footer nav button .icon { width: 22px; height: 22px; }
+html.m-touch footer .fr-badge, html.m-touch footer .mail-unread-badge { position: absolute; top: 4px; right: 6px; }
+html.m-touch footer .status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 2px 4px 6px; border-bottom: 1px solid rgba(255,244,223,.12); font-size: 13px; }
+html.m-touch #connection-status { white-space: nowrap; }
+html.m-touch #server-pick { flex: 1 1 auto; min-height: 40px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── 在線玩家、留言板：從右邊滑出的抽屜（在上方列下面） ── */
+html.m-touch .players, html.m-touch .chat { position: fixed !important; top: calc(var(--m-tb) + 6px); bottom: calc(var(--m-pb, 0px) + 6px); right: calc(var(--m-pr, 0px) + 6px); width: min(400px, 56%); z-index: 46; grid-column: auto !important; grid-row: auto !important;
   transform: translateX(calc(100% + 60px)); transition: transform .22s ease; box-shadow: -12px 0 30px rgba(0,0,0,.45); }
 html.m-touch body.m-show-players .players, html.m-touch body.m-show-chat .chat { transform: none; }
-html.m-touch .m-drawer-x { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 8px; font-size: 18px; line-height: 1; z-index: 2; }
-html.m-touch .chat .messages { flex: 1; min-height: 0; overflow: auto; }
-/* 抽屜右邊讓出把手（上一行 right 多 26px）；標題列右邊讓出 ×，不蓋「全服聊天」「0 人」 */
-html.m-touch .players .panel-head, html.m-touch .chat .chat-heading { padding-right: 40px; }
+html.m-touch body:not(.m-show-chat) .chat, html.m-touch body:not(.m-show-players) .players { visibility: hidden !important; transition: transform .22s ease, visibility 0s .22s; }
+html.m-touch body.m-show-chat .chat, html.m-touch body.m-show-players .players { visibility: visible !important; transition: transform .22s ease, visibility 0s; }
+html.m-touch .m-drawer-x { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 10px; font-size: 24px; line-height: 1; z-index: 2; }
+html.m-touch .players .panel-head, html.m-touch .chat .chat-heading { padding-right: 52px; min-height: 44px; }
+html.m-touch .chat .messages { flex: 1; min-height: 0; overflow: auto; font-size: 14px; }
+html.m-touch #chat { display: flex; gap: 6px; min-width: 0; }
+html.m-touch #chat select { display: none; }   /* 只有一個頻道，手機省位置 */
+html.m-touch #chat input { flex: 1 1 auto; min-width: 0; }
+html.m-touch #chat input, html.m-touch #chat button { min-height: 44px; font-size: 15px; }
+html.m-touch #chat button { flex: none; }
 
-/* 換頁按鈕：手指點得到 */
-html.m-touch .pager button { min-height: 34px; min-width: 40px; padding: 0 14px; font-size: 14px; }
-html.m-touch .pager span { font-size: 14px; }
+html.m-touch .m-scrim { position: fixed; inset: 0; z-index: 45; background: rgba(0,0,0,.35); display: none; }
+html.m-touch body.m-show-menu .m-scrim, html.m-touch body.m-show-players .m-scrim, html.m-touch body.m-show-chat .m-scrim { display: block; }
 
-/* 功能列：收在上面，「▼ 功能」把手拉下來 */
-html.m-touch footer { position: fixed !important; left: 50%; top: 0; z-index: 45; width: min(760px, calc(100% - 80px)); transform: translate(-50%, calc(-100% - 10px)); transition: transform .22s ease; flex-wrap: wrap; justify-content: center; box-shadow: 0 14px 34px rgba(0,0,0,.5); }
-html.m-touch body.m-show-menu footer { transform: translate(-50%, 8px); }
-html.m-touch footer nav { flex-wrap: wrap; justify-content: center; gap: 6px; }
-html.m-touch footer button { min-height: 40px; font-size: 13px; padding: 6px 10px; }
-
-/* 把手 */
-html.m-touch .m-handle { position: fixed; z-index: 46; min-height: 0; padding: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #FFE7A8; background: rgba(17,24,36,.94); border: 1px solid rgba(255,184,28,.55); touch-action: none; }
-html.m-touch .m-pull { left: 50%; top: 0; transform: translateX(-50%); padding: 2px 18px 5px; border-top: 0; border-radius: 0 0 12px 12px; font-size: 12px; }
-html.m-touch .m-side { left: var(--m-pl, 8px); top: calc(50% - 64px); transform: translateY(-50%); margin-left: -8px; width: 26px; height: 92px; border-left: 0; border-radius: 0 12px 12px 0; writing-mode: vertical-rl; font-size: 12px; letter-spacing: .1em; }
-html.m-touch .m-right { right: var(--m-pr, 8px); margin-right: -8px; width: 30px; border-right: 0; border-radius: 12px 0 0 12px; writing-mode: vertical-rl; font-size: 12px; letter-spacing: .08em; padding: 8px 0; }
-html.m-touch .m-right.on { background: #FFB81C; color: #1B2638; }
-html.m-touch .m-right i { position: absolute; top: -3px; left: -3px; width: 9px; height: 9px; border-radius: 50%; background: #F2545B; box-shadow: 0 0 0 2px #111824; }
-html.m-touch .m-right i[hidden] { display: none; }
-html.m-touch .m-scrim { position: fixed; inset: 0; z-index: 43; background: rgba(0,0,0,.35); display: none; }
-html.m-touch body.m-show-menu .m-scrim, html.m-touch body.m-show-players .m-scrim, html.m-touch body.m-show-chat .m-scrim, html.m-touch body.m-show-side .m-scrim { display: block; }
-/* 2026-11-24 使用者：左邊選單裡的分頁（大廳、自訂房間、練習、球隊）擠成一排疊在一起 → 直的一排，每顆一整行 */
-html.m-touch header.top .lobby-tabs { position: static !important; transform: none !important; flex-direction: column; align-items: stretch; gap: 6px; }
-html.m-touch header.top .lobby-tabs button { min-width: 0 !important; width: 100%; min-height: 42px; padding: 8px 12px !important; font-size: 15px; border: 1px solid #FFB81C30 !important; border-radius: 8px !important; text-align: center; white-space: nowrap; }
-html.m-touch header.top .lobby-tabs button[aria-current="page"]::after { left: 10px; right: 10px; }
-/* 2026-12-02 使用者：①中間畫面滿版、不要看到底版 ②「已連線」不換行、伺服器框不被切 ③沒按聊天時右邊抽屜不能露出來 */
-html.m-touch body, html.m-touch.m-fit body { padding: 0 !important; }   /* m-fit 原本左右讓瀏海：使用者要滿版，3D 畫面鋪到瀏海底下 */
-html.m-touch main { margin: 0 !important; }
-html.m-touch .rooms { border-radius: 0 !important; border: 0 !important; box-shadow: none !important; }
-html.m-touch header.top { width: 250px; }
-html.m-touch header.top .brand > div { min-width: 0; flex: 1; }
-html.m-touch header.top .status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-html.m-touch #connection-status { white-space: nowrap; }
-html.m-touch #server-pick { flex: 1 1 100%; max-width: 100%; min-width: 0; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html.m-touch body:not(.m-show-chat) .chat, html.m-touch body:not(.m-show-players) .players { visibility: hidden !important; transition: visibility 0s .22s; }
-html.m-touch body.m-show-chat .chat, html.m-touch body.m-show-players .players { visibility: visible !important; transition: visibility 0s; }
+/* ── 跳出來的視窗：按鈕也要好按 ── */
+/* 只放大視窗底下的確定／取消那排（色塊、小圖示鈕不動，免得版面跑掉） */
+html.m-touch dialog .buttons button, html.m-touch dialog menu button { min-height: 46px; padding-left: 18px; padding-right: 18px; font-size: 16px; }

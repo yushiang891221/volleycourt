@@ -115,9 +115,13 @@ function renderParty() {
 function placeParty() {
   if (gymMode) return;
   const stage = $('party-stage'), slots = $('party-slots'), W = stage.clientWidth, H = stage.clientHeight; if (!W || !H) return;
-  const right = document.querySelector('.match-card')?.offsetWidth || 0, cards = [...slots.querySelectorAll('.party-slot:not(.slot-0)')];
+  const card = document.querySelector('.match-card'), right = card?.offsetWidth || 0, cards = [...slots.querySelectorAll('.party-slot:not(.slot-0)')];
+  // 2026-12-05 手機（css/lobby-mobile.css）：開始配對在左下、隊友卡片在右邊 → 自己站兩者中間
+  const touchUI = document.documentElement.classList.contains('m-touch');
+  const sideL = touchUI ? (card ? card.offsetLeft + card.offsetWidth : 0) : Math.max(0, ...cards.map(c => c.offsetLeft + c.offsetWidth));
+  const sideR = touchUI ? (cards.length ? Math.max(0, W - Math.min(...cards.map(c => c.offsetLeft))) : 0) : right;
   const spots = spotLayout(mode, W, H, mobile.matches
-    ? { count: 1, center: true, right, left: Math.max(0, ...cards.map(c => c.offsetLeft + c.offsetWidth)), bottom: 18, stances: stances.slice(0, 1).map(s => (s.mate != null ? { type: 'ball' } : s)) }
+    ? { count: 1, center: true, right: sideR, left: sideL, bottom: 18, stances: stances.slice(0, 1).map(s => (s.mate != null ? { type: 'ball' } : s)) }
     : { right, stances });
   [...slots.children].forEach((el, i) => {
     const p = spots[i]; if (!p) { el.style.left = el.style.top = ''; return; }

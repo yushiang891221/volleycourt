@@ -1,57 +1,59 @@
-// 手機大廳的收合把手（樣式在 css/lobby-mobile.css）：只在觸控裝置（js/mobile-gate.js 加的 html.m-touch）作用
-//   左邊把手「選單」：上方列（開啟房間、練習模式、快速加入…）從左邊滑出；往右拉也可以
-//   上方中間「▼ 功能」：功能列（系統設定、公告、成就…）從上面滑下來；往下拉也可以
-//   右邊把手「在線」「聊天」：名單／留言板從右邊滑出；收起來時有新留言會亮紅點
-//   點外面（半透明底）或再點一次把手就收起來；按了選單裡的按鈕也會自動收起來
+// 手機大廳（樣式在 css/lobby-mobile.css）：只在觸控裝置（js/mobile-gate.js 加的 html.m-touch）作用，電腦版不變
+// 2026-12-05 使用者：手機介面很難按、多人反映 → 參考 PUBG 手機大廳重排，按鈕都放大到手指好按
+//   上方固定一條：左邊我的資料（等級、經驗、金幣）、中間大分頁（大廳／自訂房間／練習／球隊）、右邊大圖示鈕（聊天、在線、設定、更多）
+//   「更多」：其他功能（公告、成就、球衣、好友、排行榜、建議、郵件、連線與伺服器）從右上角掉下來的大格子
+//   左下：積分賽模式＋大大的「開始配對」（樣式在 CSS，搬位置不用動 HTML）
+//   聊天、在線：從右邊滑出的抽屜（原本就有）；點外面（半透明底）或 × 收起
 (() => {
   if (!document.documentElement.classList.contains('m-touch')) return;
   const body = document.body, $ = (id) => document.getElementById(id);
-  const STATES = ['m-show-side', 'm-show-menu', 'm-show-players', 'm-show-chat'], foot = document.querySelector('footer');
+  const STATES = ['m-show-menu', 'm-show-players', 'm-show-chat'], foot = document.querySelector('footer');
   const isOn = (c) => body.classList.contains(c);
   let openedAt = 0;
   const open = (cls) => { const on = !isOn(cls); for (const c of STATES) body.classList.remove(c); if (on) { body.classList.add(cls); openedAt = performance.now(); } sync(); };
   const close = () => { for (const c of STATES) body.classList.remove(c); sync(); };
-  const scrim = document.createElement('div'); scrim.className = 'm-scrim'; scrim.addEventListener('click', () => { if (performance.now() - openedAt > 400) close(); });   /* 真手機：點把手打開後把手會移走，手放開那一下的點擊會落在半透明底上 → 剛打開 0.4 秒內不算（2026-11-24 使用者：功能點了又縮回去） */ body.appendChild(scrim);
+  const scrim = document.createElement('div'); scrim.className = 'm-scrim'; scrim.addEventListener('click', () => { if (performance.now() - openedAt > 400) close(); });   /* 真手機：手放開那一下的點擊會落在半透明底上 → 剛打開 0.4 秒內不算（2026-11-24 使用者：功能點了又縮回去） */
+  const shell = $('lobby-shell') || body; shell.appendChild(scrim);
 
-  // 把手：點一下＝開／關；往 dir 方向拉超過 24 px＝打開，反方向＝收起
-  const handle = (cls, extra, label, state, dir) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'm-handle ' + extra; b.innerHTML = label; body.appendChild(b);
-    let p0 = null, moved = false;
-    b.addEventListener('pointerdown', (e) => { p0 = [e.clientX, e.clientY]; moved = false; try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } });
-    b.addEventListener('pointermove', (e) => {
-      if (!p0) return; const d = dir === 'x' ? e.clientX - p0[0] : e.clientY - p0[1], s = dir === 'left' ? -1 : 1, v = dir === 'left' ? e.clientX - p0[0] : d;
-      if (s * v > 24 && !isOn(state)) { moved = true; open(state); } else if (s * v < -24 && isOn(state)) { moved = true; close(); }
-    });
-    b.addEventListener('pointerup', () => { if (p0 && !moved) open(state); p0 = null; });
-    b.addEventListener('pointercancel', () => { p0 = null; });
-    return b;
-  };
-  const side = handle('side', 'm-side', '選單', 'm-show-side', 'x');
-  const pull = handle('pull', 'm-pull', '▼ 功能', 'm-show-menu', 'y');
-  const players = handle('players', 'm-right', '在線 <b id="m-pc">0</b><i hidden></i>', 'm-show-players', 'left');
-  const chat = handle('chat', 'm-right', '聊天<i hidden></i>', 'm-show-chat', 'left');
-  players.style.top = 'calc(50% - 96px)'; chat.style.top = 'calc(50% + 8px)';
+  // 上方列
+  const bar = document.createElement('div'); bar.className = 'm-topbar';
+  const left = document.createElement('div'); left.className = 'm-tb-left';
+  const mid = document.createElement('div'); mid.className = 'm-tb-mid';
+  const right = document.createElement('div'); right.className = 'm-tb-right';
+  bar.append(left, mid, right); shell.appendChild(bar);
+  const sum = $('my-summary'); if (sum) left.appendChild(sum);   // 搬過來：id 不變，原本的程式照樣更新文字
+  const tabs = document.querySelector('.lobby-tabs'); if (tabs) { mid.appendChild(tabs); tabs.addEventListener('click', close); }   // 換分頁時順便收起抽屜
+  const icon = (name, label, html) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'm-tb-btn'; b.innerHTML = (name ? `<span data-icon="${name}"></span>` : '<span class="m-burger">☰</span>') + `<small>${label}</small>${html || ''}`; right.appendChild(b); return b; };
+  const chat = icon('chat', '聊天', '<i hidden></i>');
+  const players = icon('users', '在線', '<b id="m-pc">0</b>');
+  const settings = $('system-settings');
+  if (settings) { settings.classList.add('m-tb-btn'); settings.innerHTML = '<span data-icon="settings"></span><small>設定</small>'; right.appendChild(settings); }
+  const more = icon('', '更多', '<i hidden></i>');   // 圖示由 js/lobby.js 晚一步畫上（data-icon），☰ 不用圖示
+  chat.addEventListener('click', () => open('m-show-chat'));
+  players.addEventListener('click', () => open('m-show-players'));
+  more.addEventListener('click', () => open('m-show-menu'));
+
+  // 連線狀態、換伺服器放進「更多」裡（原本在上方列，手機把上方列收掉了）
+  const status = document.querySelector('header.top .status'); if (status && foot) foot.prepend(status);
 
   for (const sel of ['.players', '.chat']) { const p = document.querySelector(sel); if (!p) continue; const x = document.createElement('button'); x.type = 'button'; x.className = 'm-drawer-x'; x.setAttribute('aria-label', '收起來'); x.textContent = '×'; x.addEventListener('click', close); p.appendChild(x); }
-  // 選單、功能列裡的按鈕按下去就收起來（原本的功能照常）；下拉選單（篩選）例外，不然選不到
-  for (const sel of ['header.top', 'footer']) { const el = document.querySelector(sel); if (el) el.addEventListener('click', (e) => { if (e.target.closest('button')) setTimeout(close, 0); }); }
+  // 「更多」裡的按鈕按下去就收起來（原本的功能照常）；換伺服器例外，不然選不到
+  if (foot) foot.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.id !== 'server-pick') setTimeout(close, 0); });
 
   // 在線人數跟著大廳的數字
   const pc = $('player-count'), syncCount = () => { const m = (pc && pc.textContent || '').match(/\d+/); $('m-pc').textContent = m ? m[0] : '0'; };
   if (pc) new MutationObserver(syncCount).observe(pc, { childList: true, characterData: true, subtree: true }); syncCount();
-  // 留言板收起來時有新留言：聊天把手亮紅點
+  // 聊天收起來時有新留言：聊天鈕亮紅點
   const msgs = $('messages'), dot = chat.querySelector('i');
   if (msgs) new MutationObserver(() => { if (!isOn('m-show-chat')) dot.hidden = false; }).observe(msgs, { childList: true });
+  // 「更多」裡有未讀（好友邀請、系統郵件）：更多鈕亮紅點
+  const badges = ['friends-badge', 'mail-unread-badge'].map($).filter(Boolean), moreDot = more.querySelector('i');
+  const syncBadge = () => { moreDot.hidden = !badges.some((b) => !b.hidden); };
+  for (const b of badges) new MutationObserver(syncBadge).observe(b, { attributes: true, attributeFilter: ['hidden'] }); syncBadge();
 
   function sync() {
-    players.classList.toggle('on', isOn('m-show-players')); chat.classList.toggle('on', isOn('m-show-chat'));
+    players.classList.toggle('on', isOn('m-show-players')); chat.classList.toggle('on', isOn('m-show-chat')); more.classList.toggle('on', isOn('m-show-menu'));
     if (isOn('m-show-chat')) dot.hidden = true;
-    pull.textContent = isOn('m-show-menu') ? '▲ 收起' : '▼ 功能';
-    pull.style.top = '';   // 功能列拉下來後，把手移到功能列下緣（不蓋住按鈕）
-    // 用功能列本身的高度算（不量畫面位置：滑下來的動畫還沒跑完時量到的是收起來的位置，把手會卡在最上面蓋住按鈕）
-    if (isOn('m-show-menu') && foot) pull.style.top = (foot.offsetHeight + 8) + 'px';
-    side.textContent = isOn('m-show-side') ? '收起' : '選單';
-    side.style.left = isOn('m-show-side') ? 'calc(230px + var(--m-pl, 8px) - 8px)' : '';
   }
   sync();
 })();
