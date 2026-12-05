@@ -87,7 +87,57 @@ html.m-touch #lobby-shell .chat.is-collapsed { align-content:start; }
 .party-invite-row { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:8px 0; }
 .party-invite-row span { overflow-wrap:anywhere; min-width:0; }
 .party-invite-row button, #party-incoming button, #party-copy button, #party-link, #lobby-shell .player > button { min-height:44px; min-width:44px; }
-#party-invite, #party-incoming, #party-copy { max-width:min(480px, calc(100vw - 32px)); max-height:85dvh; overflow:auto; }
+#party-incoming, #party-copy { max-width:min(480px, calc(100vw - 32px)); max-height:85dvh; overflow:auto; }
+/* 12-05 邀請隊友：大面板、左邊分頁、右邊名單（js/lobby-party.js buildDialog）；配色照系統郵件面板 */
+html #party-invite.pi { width:calc(min(880px, 100vw - 32px) / var(--z, 1)); max-width:none; height:calc(min(620px, 100dvh - 40px) / var(--z, 1)); max-height:none; padding:0; overflow:hidden; flex-direction:column;
+  background:var(--po-dots), linear-gradient(160deg, #12264D, #0B1B3A); color:var(--pl-text); border:2px solid var(--po-ink); border-radius:8px; box-shadow:0 0 0 3px var(--po-cream), 10px 10px 0 3px rgba(16,23,35,.6); }
+html #party-invite.pi[open] { display:flex; }
+html #party-invite.pi::backdrop { background:radial-gradient(rgba(16,23,35,.35) 1.6px, transparent 2px) 0 0 / 12px 12px, rgba(185,67,42,.72); backdrop-filter:blur(4px); }
+html #party-invite .pi-head { display:flex; align-items:center; gap:10px; padding:12px 14px 12px 20px; background:var(--po-band, var(--po-clay)); border-bottom:2px solid var(--po-ink); }
+html #party-invite .pi-head h2 { flex:1; margin:0; color:var(--po-cream); font-size:24px; font-weight:900; text-shadow:3px 3px 0 var(--po-ink); letter-spacing:.04em; }
+html #party-invite .pi-x { min-width:44px; min-height:44px; padding:0; color:var(--po-cream); background:var(--po-ink); border:0; border-radius:5px; font:inherit; font-size:26px; line-height:1; cursor:pointer; }
+html #party-invite .pi-body { flex:1; min-height:0; display:grid; grid-template-columns:210px minmax(0, 1fr); }
+html #party-invite .pi-tabs { display:flex; flex-direction:column; gap:8px; padding:14px 12px; overflow:auto; background:rgba(8,18,41,.55); border-right:2px solid var(--pl-line); }
+html #party-invite .pi-tab { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:52px; padding:0 14px; text-align:left; color:var(--pl-text); background:var(--pl-well); border:1.5px solid var(--pl-line); border-radius:5px; font:inherit; font-size:15px; font-weight:900; cursor:pointer; }
+html #party-invite .pi-tab:hover { border-color:var(--po-sun); }
+html #party-invite .pi-tab[aria-selected="true"] { color:var(--po-ink); background:var(--po-sun); border-color:var(--po-ink); box-shadow:4px 4px 0 var(--po-ink); }
+html #party-invite .pi-count { min-width:26px; padding:2px 7px; text-align:center; color:var(--po-ink); background:var(--pl-green); border-radius:999px; font-size:12px; }
+html #party-invite .pi-tab[aria-selected="true"] .pi-count { color:var(--po-cream); background:var(--po-ink); }
+html #party-invite .pi-main { min-height:0; display:flex; flex-direction:column; padding:14px 18px; }
+html #party-invite .pi-hint { margin:0 0 12px; color:var(--pl-mute); font-size:12px; line-height:1.6; }
+html #party-invite .pi-list { flex:1; min-height:0; overflow:auto; display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); align-content:start; gap:8px; padding-right:4px; }
+html #party-invite .pi-row { display:grid; grid-template-columns:12px minmax(0, 1fr) auto; grid-template-rows:auto auto; column-gap:10px; row-gap:2px; align-items:center; padding:10px 10px 10px 12px; background:var(--pl-row); border:1.5px solid var(--pl-line-2); border-radius:5px; }
+html #party-invite .pi-dot { grid-row:1 / 3; width:10px; height:10px; border-radius:50%; background:var(--pl-dim); }
+html #party-invite .pi-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--po-cream); font-size:15px; }
+html #party-invite .pi-st { grid-column:2; color:var(--pl-mute); font-size:11px; }
+html #party-invite .pi-row button { grid-column:3; grid-row:1 / 3; min-width:72px; min-height:40px; padding:0 14px; color:var(--po-ink); background:var(--po-sun); border:1.5px solid var(--po-ink); border-radius:4px; font:inherit; font-weight:900; cursor:pointer; }
+html #party-invite .pi-row button:disabled { color:var(--pl-dim); background:transparent; border-color:var(--pl-line); cursor:default; }
+html #party-invite .pi-row.is-on { border-color:rgba(95,211,197,.55); }
+html #party-invite .pi-row.is-on .pi-dot { background:var(--pl-green); box-shadow:0 0 0 3px rgba(95,211,197,.22); }
+html #party-invite .pi-row.is-on .pi-st { color:var(--pl-green); }
+html #party-invite .pi-row.is-busy .pi-dot { background:var(--po-sun); }
+html #party-invite .pi-row.is-busy .pi-st { color:var(--po-sun); }
+html #party-invite .pi-row.is-in .pi-dot { background:var(--po-teal); }
+html #party-invite .pi-row.is-off { opacity:.62; }
+html #party-invite .pi-empty { grid-column:1 / -1; margin:40px 0; text-align:center; color:var(--pl-mute); font-size:14px; }
+html #party-invite .pi-foot { display:flex; align-items:center; justify-content:flex-end; gap:12px; padding:10px 18px; border-top:2px solid var(--pl-line); color:var(--pl-mute); font-size:12px; }
+html #party-invite .pi-foot #party-link { min-height:40px; padding:0 16px; color:var(--pl-text); background:var(--pl-well); border:1.5px solid var(--pl-line); border-radius:5px; font:inherit; font-weight:700; cursor:pointer; }
+html #party-invite .pi-foot #party-link:hover { border-color:var(--po-sun); }
+/* 窄螢幕（手機直／橫）：分頁欄變窄、名單一欄、面板幾乎滿版 */
+@media (max-width:700px), (max-height:500px) {
+  html #party-invite.pi { width:calc(100vw - 16px); height:calc(100dvh - 16px); }
+  html #party-invite .pi-head { padding:6px 8px 6px 14px; }
+  html #party-invite .pi-head h2 { font-size:18px; }
+  html #party-invite .pi-body { grid-template-columns:112px minmax(0, 1fr); }
+  html #party-invite .pi-tabs { padding:8px 6px; gap:6px; }
+  html #party-invite .pi-tab { min-height:46px; padding:4px 8px; flex-direction:column; align-items:flex-start; justify-content:center; gap:3px; font-size:13px; }
+  html #party-invite .pi-main { padding:8px 10px; }
+  html #party-invite .pi-hint { margin-bottom:6px; font-size:11px; }
+  html #party-invite .pi-list { grid-template-columns:1fr; gap:6px; }
+  html #party-invite .pi-row { padding:6px 8px 6px 10px; }
+  html #party-invite .pi-row button { min-height:38px; min-width:64px; }
+  html #party-invite .pi-foot { padding:6px 10px; }
+}
 #party-incoming-title { overflow-wrap:anywhere; }
 #party-copy-url { width:100%; box-sizing:border-box; }
 @media (pointer:coarse), (max-width:819px) {
@@ -161,3 +211,5 @@ html.m-touch #lobby-shell .chat.is-collapsed .messages > * { display:revert !imp
 html.m-touch #chat-toggle { display:none; }
 /* 2026-11-25 使用者：大廳畫面不在正中間——視窗比 1100 窄時整頁被撐寬、左右被切掉；球館大廳不設最小寬度，面板跟著縮 */
 body.lobby-gym { min-width:0 !important; overflow:hidden; }
+/* 12-05 使用者：「娛樂模式・即將推出」先拿掉（電腦、手機都不顯示） */
+.match-card .mode-options button:disabled { display:none !important; }

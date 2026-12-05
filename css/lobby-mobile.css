@@ -200,16 +200,4 @@ html.m-touch .m-tb-btn .icon, html.m-touch .m-tb-btn .m-burger { color: var(--po
 html.m-touch .m-tb-btn small { font-size: 11px; }
 html.m-touch .m-tb-btn.on { background: var(--po-sun, #FFB81C) !important; } html.m-touch .m-tb-btn.on small { color: var(--po-ink, #101723) !important; text-shadow: none; } html.m-touch .m-tb-btn.on .icon, html.m-touch .m-tb-btn.on .m-burger { color: var(--po-ink, #101723) !important; filter: none; }
 html.m-touch .m-topbar #my-summary { background: rgba(16,23,35,.55); color: var(--po-cream, #FFF4DF); font-weight: 700; border-left-color: var(--po-sun, #FFB81C); }
-/* 12-05 使用者：積分賽面板也換成 Play One 海報風（米白卡、墨黑粗框＋錯位硬陰影；選中＝橘紅底米白粗字；開始＝球黃斜切） */
-html.m-touch .match-card { background: radial-gradient(rgba(16,23,35,.07) 1.3px, transparent 1.7px) 0 0 / 10px 10px, var(--po-cream, #FFF4DF) !important; color: var(--po-ink, #101723) !important;
-  border: 2.5px solid var(--po-ink, #101723) !important; border-radius: 4px !important; box-shadow: 5px 5px 0 var(--po-ink, #101723) !important; backdrop-filter: none !important; }
-html.m-touch .match-card h2 { font-size: 17px !important; color: var(--po-navy, #0B1B3A) !important; font-weight: 900; letter-spacing: .06em; text-shadow: 2px 2px 0 var(--po-sun, #FFB81C); }
-html.m-touch .mode-options button { color: var(--po-cream, #FFF4DF) !important; background: var(--po-navy, #0B1B3A) !important; border: 2px solid var(--po-ink, #101723) !important; border-radius: 3px !important; font-weight: 900 !important; text-shadow: 1.5px 1.5px 0 var(--po-ink, #101723); box-shadow: none !important; }
-html.m-touch .mode-options button[aria-pressed="true"] { background: var(--po-clay, #D8583A) !important; color: var(--po-cream, #FFF4DF) !important; text-shadow: 2px 2px 0 var(--po-ink, #101723); box-shadow: 2px 2px 0 var(--po-ink, #101723) !important; }
-html.m-touch .mode-options button:disabled { color: rgba(16,23,35,.5) !important; background: transparent !important; border: 1.5px dashed rgba(16,23,35,.35) !important; text-shadow: none; }
-html.m-touch #match-note { color: var(--po-clay-d, #B9432A) !important; font-weight: 700; }
-html.m-touch #start-match { color: var(--po-ink, #101723) !important; background: var(--po-sun, #FFB81C) !important; border: 2.5px solid var(--po-ink, #101723) !important; border-radius: 0 !important;
-  clip-path: none !important; box-shadow: 3px 3px 0 var(--po-ink, #101723) !important; font-weight: 900 !important; text-shadow: none; }
-html.m-touch #start-match:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--po-ink, #101723) !important; }
-html.m-touch #match-ai { color: var(--po-cream, #FFF4DF) !important; background: var(--po-teal, #1E9489) !important; border: 2px solid var(--po-ink, #101723) !important; font-weight: 900; text-shadow: 1.5px 1.5px 0 var(--po-ink, #101723); }
 html.m-touch #m-invite { color: var(--po-cream, #FFF4DF); background: var(--po-teal, #1E9489); border: 2px solid var(--po-ink, #101723); border-radius: 3px; box-shadow: 3px 3px 0 var(--po-ink, #101723); font-weight: 900; text-shadow: 1.5px 1.5px 0 var(--po-ink, #101723); }
