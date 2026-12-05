@@ -196,7 +196,13 @@ addEventListener('mousemove', e => { if (wheel.open) wheelMove(e.movementX, e.mo
 addEventListener('blur', () => wheelClose(false));
 function summary(prog = P.cachedProgress() || {}) {
   const title = P.ACHIEVEMENTS[prog.title]?.title || '未套用稱號';
-  $('my-summary').textContent = `${nick()}　Lv${P.levelOf(prog.exp || 0)}　經驗 ${P.expInLevel(prog.exp || 0)} / ${P.EXP_PER_LEVEL}　🪙 ${prog.coins || 0}　${title}`;
+  // 12-05 拆成小塊（手機做成名牌：等級徽章＋名字稱號＋經驗條＋金幣；電腦版 CSS 排回一行）；用 DOM 建，暱稱不會被當 HTML
+  const el = $('my-summary'), mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const exp = P.expInLevel(prog.exp || 0), lv = mk('span', 'ms-lv', 'Lv'), main = mk('span', 'ms-main'), bar = mk('span', 'ms-exp'), fill = mk('i');
+  lv.append(mk('b', '', String(P.levelOf(prog.exp || 0)))); fill.style.width = Math.min(100, exp / P.EXP_PER_LEVEL * 100) + '%';
+  bar.append(fill, mk('em', '', `經驗 ${exp} / ${P.EXP_PER_LEVEL}`));
+  main.append(mk('span', 'ms-name', nick()), mk('span', 'ms-title', title), bar);
+  el.replaceChildren(lv, main, mk('span', 'ms-coin', `🪙 ${prog.coins || 0}`));
 }
 if (demo === '2' || demo === '6') members = Array.from({ length: Number(demo) }, (_, i) => ({ id: `demo-${i}`, name: i ? ['小晴', '阿哲', '小宇', '可可', '阿凱'][i - 1] : nick(), rating: 1000 + i * 650, tier: ['新手', '新手', '野場小白', '野場小白', '野場NPC', '野場NPC'][i], isLeader: i === 0, look: myLookCode() }));
 setMode(mode); selectPage(location.hash === '#lobby' ? 'home' : read('po.lobby.page', 'home')); summary();

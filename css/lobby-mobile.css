@@ -282,3 +282,18 @@ html.m-touch #team-hub.m-full .th-tabs:empty { display: none !important; }
 html.m-touch #team-hub.m-full .th-err { grid-column: 2; grid-row: 2; }
 html.m-touch #team-hub.m-full .th-body { grid-column: 2; grid-row: 3; min-height: 0; overflow-y: auto; }
 html.m-touch #team-hub.m-full .th-tabs:empty ~ .th-err, html.m-touch #team-hub.m-full .th-tabs:empty ~ .th-body { grid-column: 1 / -1; }
+
+/* 12-05 使用者：左上角色資訊跟整體風格不合 → 手遊名牌：黃色等級徽章＋名字／稱號＋經驗條，金幣小膠囊 */
+html.m-touch .m-tb-left { flex: 0 1 200px; }
+html.m-touch .m-topbar #my-summary:not(:empty) { display: flex !important; flex-wrap: nowrap; align-items: center; gap: 7px; max-height: none; -webkit-line-clamp: unset; word-break: normal;
+  padding: 3px 10px 3px 4px; background: rgba(16,23,35,.72); border: 2px solid var(--po-ink, #10182A); border-left: 0; border-radius: 0 22px 22px 0; box-shadow: 0 2px 0 rgba(0,0,0,.35); overflow: hidden; }
+html.m-touch .m-topbar #my-summary .ms-main { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; gap: 1px; }
+html.m-touch .m-topbar #my-summary .ms-lv { order: 0; flex: none; width: 34px; height: 34px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--po-sun, #FFB81C); color: var(--po-ink, #10182A); border: 2px solid var(--po-ink, #10182A); font: 900 8px/1 system-ui, sans-serif; letter-spacing: .5px; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); }
+html.m-touch .m-topbar #my-summary .ms-lv b { font: 900 15px/1 'Anton', system-ui, sans-serif; }
+html.m-touch .m-topbar #my-summary .ms-name { order: 0; font-size: 13px; font-weight: 900; color: var(--po-cream, #FFF4DF); text-shadow: 1px 1px 0 var(--po-ink, #10182A); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
+html.m-touch .m-topbar #my-summary .ms-title { order: 1; font-size: 9px; font-weight: 700; color: var(--po-sun, #FFB81C); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; }
+html.m-touch .m-topbar #my-summary .ms-exp { order: 2; display: block; position: relative; height: 5px; margin-top: 2px; border-radius: 3px; background: rgba(255,255,255,.18); overflow: hidden; }
+html.m-touch .m-topbar #my-summary .ms-exp i { display: block; height: 100%; background: linear-gradient(90deg, var(--po-teal, #18B7A0), #7EF0C8); border-radius: 3px; }
+html.m-touch .m-topbar #my-summary .ms-exp em { display: none; }
+html.m-touch .m-topbar #my-summary .ms-coin { order: 3; flex: none; font-size: 11px; font-weight: 900; color: var(--po-cream, #FFF4DF); background: rgba(0,0,0,.35); border-radius: 10px; padding: 2px 7px; white-space: nowrap; }

@@ -214,3 +214,9 @@ html.m-touch #chat-toggle { display:none; }
 body.lobby-gym { min-width:0 !important; overflow:hidden; }
 /* 12-05 使用者：「娛樂模式・即將推出」先拿掉（電腦、手機都不顯示） */
 .match-card .mode-options button:disabled { display:none !important; }
+
+/* 12-05 我的資料拆成小塊：電腦版照舊排一行（名字 Lv 經驗 金幣 稱號） */
+#my-summary .ms-main, #my-summary .ms-exp { display:contents; }
+#my-summary .ms-lv { order:1; } #my-summary .ms-name { order:0; } #my-summary .ms-exp { order:2; } #my-summary .ms-coin { order:3; } #my-summary .ms-title { order:4; }
+#my-summary:not(:empty) { display:flex; flex-wrap:wrap; column-gap:1em; }
+#my-summary .ms-exp i { display:none; } #my-summary em { font-style:normal; }
