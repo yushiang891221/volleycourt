@@ -6,6 +6,7 @@ import { preloadHeadsFor } from './avatar-real.js';
 import { myLookCode, aiLook } from './appearance.js';
 import * as P from './progress.js';
 import { installParty } from './lobby-party.js';
+import { tierOf } from './ranks.js';
 import { mountLobbyGym } from './lobby-gym.js';
 const $ = id => document.getElementById(id);
 const read = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
@@ -86,7 +87,7 @@ function renderParty() {
     if (m) {
       const label = document.createElement('div'); label.className = 'party-label';
       const name = document.createElement('b'); name.textContent = `${m.isLeader ? '♛ 隊長 · ' : ''}${m.name || '球友'}${i === 0 ? '（你）' : ''}`;
-      const rank = document.createElement('small'); rank.textContent = m.ai ? '電腦隊友' : m.rating === null ? '定級中' : i === 0 ? rankText(m) : m.rating != null ? `${m.rating} 分 · ${m.tier || '定級中'}` : '定級中 0/10';
+      const rank = document.createElement('small'); rank.textContent = m.rating === null ? '定級中' : i === 0 ? rankText(m) : m.rating != null ? `${m.rating} 分 · ${m.tier || '定級中'}` : '定級中 0/10';
       label.append(name, rank);
       if (m.online === false) { const status = document.createElement('small'); status.textContent = '斷線中'; label.append(status); }
       if (partyId && !m.ai && (i === 0 || canLead())) {
@@ -94,7 +95,7 @@ function renderParty() {
         action.textContent = i === 0 ? '離開隊伍' : '請出隊伍';
         action.onclick = () => i === 0 ? api.leaveParty() : api.kickMember(m.id); label.append(action);
       }
-      el.append(label);
+      el.append(label); squeezeLater(name);
       if (mobile.matches && i > 0) { el.classList.add('avatar-card'); const icon = document.createElement('span'); icon.className = 'party-avatar'; icon.textContent = (m.name || '球')[0]; el.prepend(icon); }
     } else {
       el.classList.add('empty-slot'); const button = document.createElement('button'); button.textContent = '＋'; button.setAttribute('aria-label', `邀請隊友到位置 ${i + 1}`); button.disabled = !canLead(); button.onclick = () => api.openInvite(); el.append(button);
@@ -139,18 +140,41 @@ function placeParty() {
     const empty = el.classList.contains('empty-slot');
     el.style.left = `${Math.round(empty ? p.chestX : p.px)}px`; el.style.top = `${Math.round(empty ? p.chestY : p.headY)}px`;
   });
-  // 搭肩的兩個人靠很近：其中一個的名牌往上疊，不要互相蓋住
-  if (!mobile.matches) stances.forEach((s, i) => {
-    if (s.mate == null || s.mate < i || !spots[i] || !spots[s.mate]) return;
-    const el = slots.children[s.mate], h = slots.children[i]?.querySelector('.party-label')?.offsetHeight || 34;
-    if (el) el.style.top = `${Math.round(Math.min(spots[i].headY, spots[s.mate].headY) - h - 4)}px`;
-  });
+  // 2026-12-06 使用者：名牌高高低低、搭肩那個被往上疊到上方資料列後面 → 全部排在同一個高度（最高的頭頂上），靠太近就左右推開；不會高過上方的資料列
+  if (!mobile.matches) levelLabels(stage, slots, spots);
   if (spots[0]) stage.style.setProperty('--self-x', `${Math.round(spots[0].px)}px`);
   preview?.setSpots(spots, mobile.matches ? stances.slice(0, 1).map(s => (s.mate != null ? { type: 'ball' } : s)) : stances);   // 手機只畫自己：沒有隊友可以搭肩就拿球
 }
+// 2026-12-06 使用者：名牌固定長度；放不下的（以前取的 9～12 字暱稱）把字壓窄塞進去，不截字
+function squeeze(el) {
+  if (!el.isConnected || !el.clientWidth) return;
+  let s = el.querySelector(':scope > .sq'); if (!s) { s = document.createElement('span'); s.className = 'sq'; s.append(...el.childNodes); el.append(s); }
+  s.style.cssText = 'display:inline-block;white-space:nowrap'; el.style.textOverflow = '';
+  const w = s.offsetWidth, room = el.clientWidth; if (w <= room) { s.style.cssText = ''; return; }
+  s.style.cssText = `display:inline-block;white-space:nowrap;transform:scaleX(${room / w});transform-origin:left center`; el.style.textOverflow = 'clip';
+}
+function squeezeLater(el) { requestAnimationFrame(() => squeeze(el)); }
+function levelLabels(stage, slots, spots) {
+  const items = [...slots.children].map((el, i) => ({ el, i, label: el.querySelector('.party-label') })).filter(o => o.label && spots[o.i] && !o.el.classList.contains('empty-slot'));
+  if (!items.length) return;
+  const sr = stage.getBoundingClientRect(), h = Math.max(...items.map(o => o.label.offsetHeight || 34));
+  const bar = Math.max(0, ...['my-summary', 'po-ticker'].map(id => document.getElementById(id)).filter(e => e && e.offsetParent).map(e => e.getBoundingClientRect().bottom - sr.top));
+  const top = Math.max(bar + h + 6, Math.min(...items.map(o => spots[o.i].headY)));
+  const box = items.map(o => ({ o, x: spots[o.i].px, w: o.label.offsetWidth || 80 })).sort((a, b) => a.x - b.x);
+  for (let pass = 0; pass < 6; pass++) for (let k = 1; k < box.length; k++) {   /* 重疊就左右推開，兩邊各讓一半 */
+    const a = box[k - 1], b = box[k], d = (a.x + a.w / 2 + 4) - (b.x - b.w / 2); if (d > 0) { a.x -= d / 2; b.x += d / 2; }
+  }
+  for (const b of box) { b.o.el.style.top = `${Math.round(top)}px`; b.o.el.style.left = `${Math.round(b.x)}px`; }
+}
 // 2026-11-30 使用者：配對滿 10 秒，電腦隊友一個一個進場（每秒一個，各自隨機搭肩、盤腿坐、拿球）；取消配對就離開
 //   只是等待時的畫面：真正跟誰打以伺服器配到的為準，畫面上標明是電腦隊友
-function aiMate(k) { const id = `ai-${aiSeed}-${k}`; return { id, ai: true, name: `電腦 ${k + 1}`, look: aiLook(id) }; }
+// 2026-12-06 使用者：等待時的電腦隊友用 AI 帳號的名字（supabase/031、032 的 ranked_bots），分數、段位在自己附近，名牌跟真人一樣
+const BOT_NAMES = ['椅子', '小柚子', '排球菜鳥', '羅解', '晴天', '小胖', '摳PP', '米粒', '來一克', '咖啡', 'Jolin', '潔西卡', '布丁', 'Andy', '你多惠', '小雨', '熊大', '牛奶糖', '札克', 'Joe曼', '跳跳', '小魚', '來陰的', 'Thomas', '清水盧廣仲', '超派', '王妃天崩開局穿越來', '傑哥', '8菲特', '黃CEO'];
+function aiMate(k) {
+  const id = `ai-${aiSeed}-${k}`, jitter = ((aiSeed * 9301 + k * 49297) % 233280) / 233280;
+  const value = Math.max(0, Math.round((Number(rating?.rating) || 1000) + (jitter - 0.5) * 600));
+  return { id, ai: true, name: BOT_NAMES[(aiSeed + k * 7) % BOT_NAMES.length], look: aiLook(id), rating: value, tier: tierOf(value), placed: 10 };
+}
 function aiJoin(sec) {
   const on = match.state === 'searching';
   if (on && !aiOn) { aiOn = true; aiSeed = Math.floor(Math.random() * 1e6); }

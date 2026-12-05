@@ -166,7 +166,10 @@ $('feedback-open').addEventListener('click',()=>import('./feedback.js').then(m=>
 $('mail-open').addEventListener('click',()=>import('./system-mail.js').then(m=>m.openSystemMail()).catch(()=>notify('系統郵件暫時無法開啟，請稍後再試')));
 const initMailBadge=()=>import('./system-mail.js').then(m=>m.initMailNotifications()).catch(()=>{});
 if(globalThis.VBIntro?.entered)initMailBadge();else addEventListener('vb-lobby-enter',initMailBadge,{once:true});
-addEventListener('vb-settings-change',()=>{nickname=VBSettings.values.nickname;send({k:'hello',name:nickname,status:'大廳中'});});
+addEventListener('vb-settings-change',()=>{nickname=VBSettings.values.nickname;send({k:'hello',name:nickname,status:'大廳中'});longNameHint();});
+// 2026-12-06 使用者：暱稱改成最多 8 個字；以前取超過 8 個字的照用（名條上的字壓窄塞進去），進大廳提示一次建議改名
+function longNameHint(){if([...(nickname||'')].length<=8||!globalThis.VBIntro?.entered)return;try{if(sessionStorage.getItem('vb.longNameHint'))return;sessionStorage.setItem('vb.longNameHint','1');}catch{}setTimeout(()=>notify(`暱稱「${nickname}」超過 8 個字，名條上的字會被壓窄；建議到「球衣與裝備」改成 8 個字以內`),2500);}
+if(globalThis.VBIntro?.entered)longNameHint();else addEventListener('vb-lobby-enter',longNameHint,{once:true});
 let tutorialWelcomeHandled=false;
 function offerTutorial(){
  if(tutorialWelcomeHandled)return;

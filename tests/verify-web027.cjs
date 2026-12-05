@@ -69,7 +69,7 @@ import('../js/lobby-spots.js').then(({ SHOT, SPOTS, SIT_TYPES, project, spotLayo
   console.log('大廳站位、鏡頭、等待姿勢檢查通過。');
 }).catch(e => { console.error(e); process.exit(1); });
 // 電腦隊友：配對滿 10 秒每秒進場一個、標明是電腦，不能被當成真人請出隊伍
-assert(js.includes('sec >= 10 ? Math.min(room, sec - 9) : 0') && js.includes("m.ai ? '電腦隊友'") && js.includes('partyId && !m.ai'));
+assert(js.includes('sec >= 10 ? Math.min(room, sec - 9) : 0') && js.includes('BOT_NAMES[') && js.includes('levelLabels(') && js.includes('partyId && !m.ai'));
 console.log('WEB-027B 入口、留言板切換、站位與尺寸比例檢查通過。');
 // 大廳炫技（使用者 2026-11-19）：不要按鈕列、改按住 T 開輪盤；動作跟遊戲同一份（js/emote-keys.js 由遊戲程式產生）
 assert(!js.includes('lobby-emotes') && !css.includes('#lobby-emotes'), '炫技按鈕列拿掉');

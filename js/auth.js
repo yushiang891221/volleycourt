@@ -8,12 +8,12 @@ export function authMode(url = SUPABASE_URL, key = SUPABASE_ANON_KEY) {
   return 'account';
 }
 
-export function cleanNickname(value) {
+export function cleanNickname(value, max = 12) {   // 新取暱稱的地方傳 8（2026-12-06）；帳號裡以前的 9～12 字照用
   if (typeof value !== 'string' || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value)) {
     throw new Error('暱稱不能包含控制字元或換行。');
   }
   const nickname = value.trim();
-  if ([...nickname].length < 2 || [...nickname].length > 12) throw new Error('暱稱需要 2～12 字。');
+  if ([...nickname].length < 2 || [...nickname].length > max) throw new Error(`暱稱需要 2～${max} 字。`);
   return nickname;
 }
 

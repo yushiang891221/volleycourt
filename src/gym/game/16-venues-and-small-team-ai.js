@@ -62,7 +62,7 @@ function vm6SyncRotationRoles() {
   const roles=['MB','OPP','S','OH','MB','OH'];
   for (const rot of VM.rot) rot.forEach((id,k)=>{
     VM.role[id]=roles[k];const a=VM.ai.get(id);
-    if(a){a.name=VM.names[id]=`AI・${k+1}號位`;if(a.tag?.element)a.tag.element.textContent=a.name;}
+    if(a){a.name=VM.names[id]=`AI・${k+1}號位`;if(a.tag?.element)setTagText(a.tag.element,a.name);}
   });
   mrecRoles();
 }

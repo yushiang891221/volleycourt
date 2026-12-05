@@ -59,7 +59,7 @@
       $('room-flow-note').textContent=(f.phase==='playing'?(f.picks.includes(me())?'比賽中 · 你已上場':'比賽中 · 你是觀眾'):f.phase==='pick'?'選位中…':'走到球場上按準備；房主開始後選位')+(view?`・${f.phase==='playing'?'':'開始後'}${view}`:'');
       $('room-ready-list').textContent=`${f.ready.length} 人準備／需要 ${2*n} 人`+(f.ready.length?'：'+f.ready.map(name).join('、'):'');
       if(f.phase!=='pick'||!mine){if(panel.open)panel.close();return;}
-      if(!panel.open){release();panel.showModal();}
+      if(!panel.open){const cover=document.getElementById('game-loading');if(cover&&!cover.hidden)return;release();panel.showModal();}   /* 2026-12-06 使用者：進場動畫還在播就跳出選位面板——等載入畫面收掉才打開 */
       $('pick-clock').textContent=`${Math.max(0,Math.ceil((f.deadline-Date.now())/1000))} 秒`;
       for(const half of panel.querySelectorAll('.pick-half')){
         const team=Number(half.dataset.team);

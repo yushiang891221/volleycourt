@@ -342,6 +342,8 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 .mp-list li { display: flex; align-items: center; gap: 6px; } .mp-list i { width: 10px; height: 10px; border-radius: 50%; }
 .mp .hint { color: #AEB8C6; margin: 0; font-size: 12px; line-height: 1.5; }
 .mp-tag { background: rgba(27,38,56,.85); color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+/* 2026-12-06 使用者：名條固定長度（字少也不縮短），比以前長一點；名字最多 8 個字（js 裁），太長的前綴用 … 收掉；喊話泡泡不受影響 */
+.mp-tag:not(.mp-shout) { box-sizing: border-box; width: 148px; text-align: center; overflow: hidden; text-overflow: ellipsis; }
 /* CSS2DRenderer writes inline display; visibility keeps this preference independent. */
 .hide-nametags .mp-tag:not(.mp-shout) { visibility: hidden; }
 .pcwin { position: absolute; inset: 0; z-index: 12; display: grid; place-items: center; background: rgba(8,12,18,.55); padding: 14px; }
@@ -1032,3 +1034,17 @@ body.touch-ui .vb-tut-panel > strong { font-size: 10px; }
 body.touch-ui .vb-tut-panel .vb-tut-route { font-size: 10px; }
 body.touch-ui .vb-tut-panel p { margin: 2px 0 3px; }
 body.touch-ui .vb-tut-panel button { padding: 2px 6px; font-size: 10px; }
+
+/* 2026-12-06 使用者（電腦版）：輪轉表放左邊、記分板縮小、裁判訊息條（紅／藍那條）放在輪轉表下面、按鍵提示移到右下角；手機（touch-ui）不動 */
+body:not(.touch-ui) .vm-hud { left: max(12px, env(safe-area-inset-left, 0px)); top: 108px; transform: none; align-items: flex-start; }
+body:not(.touch-ui) .vm-hud .vm-sb { position: fixed; left: 50%; top: 0; transform: translateX(-50%); z-index: 11; padding: 2px 4px 2px 9px; gap: 6px; font-size: 11px; box-shadow: 3px 3px 0 rgba(16,23,35,.5); }
+body:not(.touch-ui) .vm-sb span { font-size: 11px; }
+body:not(.touch-ui) .vm-sb em#vm-sc i { font-size: 19px; padding: 3px 8px; min-width: 34px; }
+body:not(.touch-ui) .vm-sb em#vm-sc b { font-size: 13px; padding: 0 6px; }
+body:not(.touch-ui) .vm-sb em#vm-sc b small { font-size: 9px; }
+body:not(.touch-ui) .vm-sb small#vm-tc { font-size: 10px; padding: 1px 8px; }
+body:not(.touch-ui) .vm-sb button { font-size: 11px; padding: 2px 8px; }
+body:not(.touch-ui) .vm-rot { order: 1; }
+body:not(.touch-ui) .vm-msg { order: 2; position: static; transform: none; z-index: auto; font-size: 14px; padding: 6px 12px; border-radius: 8px; max-width: 340px; text-align: left; box-shadow: 0 3px 12px rgba(0,0,0,.3); }
+body:not(.touch-ui) .vm-grade { order: 3; }
+body:not(.touch-ui) .wk-keys { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); }

@@ -40,6 +40,9 @@ body { min-width: 0; }
 /* 分隔上下排整個視窗；自己的角色視窗高度為隊友的 1.25 倍。 */
 /* 6 對 6：像合照的 V 字隊形——自己站最前面（對齊大廳正中間；舞台右邊讓給積分賽面板，所以自己在舞台 60% 的位置），其他人往兩側斜後方排，越後面越小（使用者 2026-11-19） */
 [data-mode="6v6"] .party-slot:not(.slot-0) .party-label { font-size:10px; padding:2px 5px; max-width:112px; }
+/* 2026-12-06 使用者：名牌固定長度（字少也不縮短），比以前長一點；手機的隊友卡片不動 */
+#party-slots:not(.mobile-party) .party-label { width:190px; max-width:none; }
+#party-slots:not(.mobile-party)[data-mode="6v6"] .party-slot:not(.slot-0) .party-label { width:136px; max-width:none; }
 [data-mode="6v6"] .empty-slot button { width:42px; height:50px; font-size:22px; }
 .stage-hint { position:absolute; bottom:6px; left:12px; z-index:2; pointer-events:none; font-size:11px; color:#FFF4DF; text-shadow:0 1px 3px #000a; }
 .match-card { position:absolute; z-index:3; bottom:0; right:0; width:190px; padding:10px 12px; box-sizing:border-box; }   /* 2026-11-19 使用者：面板小一點 */

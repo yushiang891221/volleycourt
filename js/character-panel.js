@@ -157,7 +157,7 @@ export async function openEquipPanel() {
         <section class="eqx-left">
           <div class="eqx-stage">
             <canvas class="eqx-img" aria-label="目前穿戴的角色（按住拖曳可以轉）"></canvas><span class="eqx-drag">🖱️ 拖曳轉動・滾輪拉近拉遠・點兩下還原</span><div class="eqx-worn"><h4>目前穿戴 ✓</h4><ul></ul></div></div>
-          <div class="eqx-card"><div class="eqx-name"><input data-nick maxlength="12" aria-label="暱稱"><button type="button" data-rename>改名</button></div><p class="eqx-err" role="status"></p>
+          <div class="eqx-card"><div class="eqx-name"><input data-nick maxlength="8" aria-label="暱稱"><button type="button" data-rename>改名</button></div><p class="eqx-err" role="status"></p>
             <dl><dt>👤 稱號</dt><dd data-title-now>—</dd><dt>🛡️ 球隊</dt><dd data-team>—</dd><dt>🏐 位置</dt><dd data-role>—</dd><dt>⭐ 等級</dt><dd><span data-lv>Lv1</span><span class="eqx-bar"><i></i></span><small data-exp>0 / 500</small></dd></dl></div>
           <button type="button" class="orange eqx-look" data-edit-look>👕 調整外觀（捏臉）</button>
         </section>

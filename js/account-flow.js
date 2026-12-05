@@ -53,13 +53,13 @@ function loginScreen(message = '') {
 
 function nicknameScreen(hint = '') {
   return new Promise(resolve => {
-    const el = panel(`<span class="eyebrow">WELCOME TO THE COURT</span><h2>取一個暱稱</h2><p>球友會在球場上看到這個名字（2～12 個字）。</p>
-      <form><input maxlength="12" autocomplete="nickname" placeholder="你的暱稱" value=""><button class="acct-orange">確定</button></form><div class="acct-err" role="status">${hint}</div>`);
+    const el = panel(`<span class="eyebrow">WELCOME TO THE COURT</span><h2>取一個暱稱</h2><p>球友會在球場上看到這個名字（2～8 個字）。</p>
+      <form><input maxlength="8" autocomplete="nickname" placeholder="你的暱稱" value=""><button class="acct-orange">確定</button></form><div class="acct-err" role="status">${hint}</div>`);
     const input = el.querySelector('input'), err = el.querySelector('.acct-err'), btn = el.querySelector('button');
     input.value = (window.VBSettings && window.VBSettings.values.nickname) || ''; input.focus();
     el.querySelector('form').onsubmit = async e => {
       e.preventDefault(); btn.disabled = true; err.textContent = '';
-      try { profile = await service.save({ nickname: cleanNickname(input.value) }); cacheNickname(profile.nickname); el.remove(); resolve(); }
+      try { profile = await service.save({ nickname: cleanNickname(input.value, 8) }); cacheNickname(profile.nickname); el.remove(); resolve(); }
       catch (x) { err.textContent = (x && x.message) || '儲存失敗，請重試。'; btn.disabled = false; }
     };
   });

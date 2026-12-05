@@ -356,7 +356,7 @@ async function netJoin(room) {
       if (!court || ROOM.snapshot.flow.phase !== 'waiting') return;
       if (typeof ROOM.startPlannedPick === 'function') {   /* 先選位置（只能選自己隊上的） */
         const lock = {}; plan.picks.forEach((id, i) => { if (id) lock[id] = i < plan.count ? 0 : 1; });
-        started = ROOM.startPlannedPick({ lock, court: court.id, count: plan.count, lv: plan.lv, to: plan.to, bestOf: plan.bestOf, secs: 15 });
+        started = ROOM.startPlannedPick({ lock, court: court.id, count: plan.count, lv: plan.lv, to: plan.to, bestOf: plan.bestOf, secs: 21 });   /* 2026-12-06：選位面板等進場動畫（到 100% 後停 5 秒）收掉才打開，多給 6 秒，看得到面板的時間還是約 15 秒 */
         return;
       }
       const picks = plan.picks.map(id => id && present(id) ? id : null);
@@ -1127,8 +1127,14 @@ function avPoseOf(code, t = 0.5, ready = false) {
   }
 }
 // 名條：6 對 6 時前面加位置簡稱（S、OP、OH、M）
-function peerTag(p2) { const tag = (p2.tt ? `「${p2.tt}」` : '') + VM.on && VM.six && VM.role && VM.role[p2.id] ? `${V6_TAG[VM.role[p2.id]]}・${p2.n}` : p2.n; return tag + (ROOM?.snapshot.flow.ready.includes(p2.id) && ROOM.snapshot.flow.phase !== 'playing' ? ' · 準備' : ''); }
-function peerTagsAll() { for (const p2 of NET.peers.values()) if (p2.tag) p2.tag.element.textContent = peerTag(p2); }
+function setTagText(el, text) {   /* 2026-12-06 使用者：名條固定長度；放不下的（以前取的 9～12 字暱稱）把字壓窄塞進去，不截字 */
+  el.replaceChildren(); const s = document.createElement('span'); s.textContent = text; el.append(s);
+  const c = setTagText.c || (setTagText.c = document.createElement('canvas').getContext('2d')); c.font = "12px 'Noto Sans TC', 'Microsoft JhengHei', sans-serif";
+  const w = c.measureText(text).width * 1.04, room = 132;   /* 名條寬 148 扣左右留白 */
+  if (w > room) { s.style.cssText = `display:inline-block;width:${w}px;transform:scaleX(${room / w});transform-origin:left center`; el.style.textOverflow = 'clip'; } else el.style.textOverflow = '';
+}
+function peerTag(p2) { const tag = VM.on && VM.six && VM.role && VM.role[p2.id] ? `${V6_TAG[VM.role[p2.id]]}・${p2.n}` : p2.n; return tag + (ROOM?.snapshot.flow.ready.includes(p2.id) && ROOM.snapshot.flow.phase !== 'playing' ? ' · 準備' : ''); }
+function peerTagsAll() { for (const p2 of NET.peers.values()) if (p2.tag) setTagText(p2.tag.element, peerTag(p2)); }
 // 12-05 資安：同房玩家送來的顏色、名字不可信——顏色只收 #RRGGBB，名字去掉控制字元、限長度（以前顏色原樣放進名單 innerHTML，可塞程式偷登入憑證）
 function netColor(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#3E63DD'; }
 function netNick(n, fb = '球友') { const t = [...String(n ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '')].slice(0, 24).join('').trim(); return t || fb; }
@@ -1136,13 +1142,13 @@ function netPeer(id, d) {
   let p2 = NET.peers.get(id);
   if (!p2) {
     const av = makeAvatar(netColor(d.c));
-    const el = document.createElement('div'); el.className = 'mp-tag'; el.textContent = netNick(d.n);
+    const el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, netNick(d.n));
     const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag);
     scene.add(av.g);
     p2 = { id, n: netNick(d.n), c: netColor(d.c), av, tag, x: 0, z: 0, y: 0, yaw: 0, pose: 0, ball: null, buf: [], vx: 0, vz: 0 };
     NET.peers.set(id, p2); if (ROOM) ROOM.join(id);
     if (NET.on) toast(`${p2.n} 進來了`);
-  } else { p2.n = netNick(d.n, p2.n); p2.tag.element.textContent = peerTag(p2); }
+  } else { p2.n = netNick(d.n, p2.n); setTagText(p2.tag.element, peerTag(p2)); }
   return p2;
 }
 function netDropPeer(id) {
@@ -1851,8 +1857,8 @@ function netOnMessage(t, d, from) {
     const dch = normalizeLook(d.ch);
     if ('tj' in d) p2.tj = d.tj || null;   // WEB-010 球隊球衣／J4 個人球衣：只有換衣服或每 4 秒才帶，沒帶就照舊（先存再換外觀，馬上穿上）
     p2.ch = dch; refreshPeerAppearance(p2);
-    if ((d.tt || '') !== (p2.tt || '')) { p2.tt = String(d.tt || '').slice(0, 12); p2.tag.element.textContent = peerTag(p2); }   // WEB-010 稱號
-    if (d.n && p2.n !== netNick(d.n)) { p2.n = netNick(d.n); p2.tag.element.textContent = peerTag(p2); renderMpList(); }
+    if ((d.tt || '') !== (p2.tt || '')) { p2.tt = String(d.tt || '').slice(0, 12); setTagText(p2.tag.element, peerTag(p2)); }   // WEB-010 稱號
+    if (d.n && p2.n !== netNick(d.n)) { p2.n = netNick(d.n); setTagText(p2.tag.element, peerTag(p2)); renderMpList(); }
     p2.pose = d.p; p2.rk = d.rk || null; rkPeerAi(p2, d.ai); p2.sta = d.sta ?? null;
     p2.tossing = !!d.ts; p2.bs = d.bs || 0; p2.rt = d.rt || 0;   /* 接球平台的角度 */   // 攔網雙手往哪邊移
     if (d.b) { if (!p2.ball) { p2.ball = newBallMesh(); scene.add(p2.ball); } if (d.ts && !p2.ball.visible) p2.ball.position.set(...d.b); p2.ballT = d.b; p2.ball.visible = true; }

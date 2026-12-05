@@ -77,6 +77,7 @@ const CSS = `
 .ml-plate em{grid-column:1/3;justify-self:start;margin:.4vh 0 0 .6vh;padding:.15vh .9vh;background:#FFB81C;color:#101723;font:900 min(1.7vh,1.15vw)/1.3 'Noto Sans TC',sans-serif;font-style:normal;white-space:nowrap}
 .ml-plate em i{font:400 min(1.9vh,1.3vw)/1 Anton,sans-serif;font-style:normal;margin-left:.6vh;letter-spacing:.03em}
 .ml-plate.me{border-color:#FFB81C}
+.ml-plate{box-sizing:border-box;width:min(24vh,17vw);min-width:0;max-width:none}.ml.six .ml-plate{width:min(17vh,11vw)}   /* 2026-12-06 使用者：名條固定長度（字少也不縮短），比以前長一點 */
 .ml-you{display:inline-block;vertical-align:.25em;margin-left:.8vh;padding:0 .7vh;background:#FFB81C;color:#101723;font:400 min(1.6vh,1.1vw)/1.45 Anton,sans-serif;letter-spacing:.08em}   /* 使用者 12-05：YOU 正正地放在名字旁邊 */
 @keyframes ml-plate{from{opacity:0;transform:translate(-50%,-20%) scale(.7)}to{opacity:1;transform:translate(-50%,-50%)}}
 .ml-load{position:absolute;left:50%;bottom:max(2.2vh,env(safe-area-inset-bottom));z-index:3;transform:translateX(-50%) skewX(-8deg);display:grid;grid-template-columns:auto min(15vw,27vh);grid-template-rows:auto auto;align-items:center;gap:.4vh 1.6vh;padding:.8vh 1.6vh;background:#101723;border:max(2px,.3vh) solid #FFF4DF;box-shadow:.7vh .8vh 0 rgba(16,23,35,.45)}
@@ -191,6 +192,13 @@ function startFx(cv, t0, six = false) {
 
 let cssDone = false;
 // 單人版（練習、自訂房間共用）：mountMatchLoading(容器, { solo: true, title: '練習模式', sub: '房號 <b>ABCD</b>' 可放 HTML 的房號, tip, teams: [[自己]] })
+// 2026-12-06 使用者：名條固定長度；放不下的（以前取的 9～12 字暱稱）把字壓窄塞進去，不截字（YOU 一起算）
+function squeezeName(b) {
+  if (!b.isConnected || !b.clientWidth) return;
+  const s = document.createElement('span'); s.append(...b.childNodes); b.append(s); s.style.cssText = 'display:inline-block;white-space:nowrap';
+  const cs = getComputedStyle(b), room = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), w = s.offsetWidth;
+  if (w > room) { s.style.transform = `scaleX(${room / w})`; s.style.transformOrigin = 'left center'; b.style.textOverflow = 'clip'; }
+}
 export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip = '', solo = false, teams = [[], []], poses = POSE_ORDER } = {}) {
   if (!cssDone) { const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); cssDone = true; }
   const six = Math.max(teams[0]?.length || 0, teams[1]?.length || 0) > 2;
@@ -241,7 +249,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     const e = document.createElement('em'); e.textContent = p.info.tier || ''; if (Number.isFinite(p.info.rating)) { const i = document.createElement('i'); i.textContent = p.info.rating.toLocaleString('zh-TW'); e.append(i); }
     d.append(b); if (s.textContent) d.append(s); if (e.textContent) d.append(e);
     if (p.info.me) { const y = document.createElement('i'); y.className = 'ml-you'; y.textContent = 'YOU'; b.append(y); }
-    $('.ml-plates').append(d); return d;
+    $('.ml-plates').append(d); requestAnimationFrame(() => squeezeName(b)); return d;
   });
 
   // 貼紙邊：把 3D 畫面（透明背景）往 20 個方向各偏一點、染成米白疊在下面，再加往右下的硬陰影
