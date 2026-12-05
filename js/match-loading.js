@@ -32,6 +32,14 @@ const CSS = `
 .ml.six .ml-load{left:50%;bottom:auto;top:50%;transform:translate(-50%,-50%) rotate(-1.8deg) skewX(-8deg);grid-template-columns:auto auto min(17vw,30vh);padding:.5vh 1.4vh;gap:.2vh 1.2vh}   /* 6 對 6：「6 VS 6」＋進度條合成扁扁一塊，放在正中間的分隔線上（上面只蓋到上排膝蓋） */
 .ml-vs{display:none}.ml.six .ml-vs{display:block;grid-row:1/3;padding-right:1.2vh;border-right:2px solid rgba(255,244,223,.5);font:400 min(4.6vh,2.8vw)/1 Anton,sans-serif;color:#FFF4DF;text-shadow:.25vh .25vh 0 #D8583A;white-space:nowrap}
 .ml.six .ml-pct{font-size:min(4vh,2.6vw)}.ml.six .ml-track{height:max(8px,1.3vh)}
+.ml.solo .ml-head{left:auto;right:max(5vw,env(safe-area-inset-right));top:18vh;transform:none;text-align:right;display:grid;justify-items:end}
+.ml.solo .ml-title{font-size:min(15vh,8.4vw);line-height:1.05;transform-origin:right bottom!important}
+.ml.solo .ml-sub{margin-top:2.4vh;font-size:min(3.4vh,2.1vw);padding:.8vh 2vh .9vh}
+.ml.solo .ml-sub b{font:400 1.15em/1 Anton,sans-serif;color:#FFB81C;letter-spacing:.06em;margin-left:.8vh}
+.ml-tip{display:none}.ml.solo .ml-tip{display:block;max-width:min(46vw,80vh);margin:2vh 0 0;font:900 min(2.2vh,1.4vw)/1.5 'Noto Sans TC',sans-serif;color:#FFF4DF;text-shadow:.2vh .2vh 0 #101723;animation:ml-wipe .35s .45s ease-out both}
+.ml.solo .ml-tip:empty{display:none}
+.ml.solo .ml-load{left:auto;right:max(5vw,env(safe-area-inset-right));transform:skewX(-8deg);grid-template-columns:auto min(26vw,46vh)}
+.ml.solo .ml-stage{max-width:min(26vw,46vh)}
 @keyframes ml-cut6{0%,78%{opacity:0;transform:scaleX(0)}100%{opacity:1;transform:scaleX(1)}}
 @keyframes ml-bg-t{0%{transform:translateY(-100%);animation-timing-function:cubic-bezier(.55,0,1,.6)}52%{transform:translateY(0);animation-timing-function:cubic-bezier(0,.6,.4,1)}66%{transform:translateY(-8%);animation-timing-function:cubic-bezier(.6,0,1,.6)}80%{transform:translateY(0);animation-timing-function:cubic-bezier(0,.6,.4,1)}89%{transform:translateY(-2%);animation-timing-function:ease-in}100%{transform:translateY(0)}}
 @keyframes ml-bg-b{0%{transform:translateY(100%);animation-timing-function:cubic-bezier(.55,0,1,.6)}52%{transform:translateY(0);animation-timing-function:cubic-bezier(0,.6,.4,1)}66%{transform:translateY(8%);animation-timing-function:cubic-bezier(.6,0,1,.6)}80%{transform:translateY(0);animation-timing-function:cubic-bezier(0,.6,.4,1)}89%{transform:translateY(2%);animation-timing-function:ease-in}100%{transform:translateY(0)}}
@@ -182,19 +190,21 @@ function startFx(cv, t0, six = false) {
 }
 
 let cssDone = false;
-export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', teams = [[], []], poses = POSE_ORDER } = {}) {
+// 單人版（練習、自訂房間共用）：mountMatchLoading(容器, { solo: true, title: '練習模式', sub: '房號 <b>ABCD</b>' 可放 HTML 的房號, tip, teams: [[自己]] })
+export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip = '', solo = false, teams = [[], []], poses = POSE_ORDER } = {}) {
   if (!cssDone) { const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); cssDone = true; }
   const six = Math.max(teams[0]?.length || 0, teams[1]?.length || 0) > 2;
   if (six && poses === POSE_ORDER) poses = SIX_POSES;
   if (six && title === '2 VS 2') title = '6 VS 6';
-  const el = document.createElement('div'); el.className = six ? 'ml six' : 'ml';
+  if (solo) { teams = [[teams[0]?.[0] || teams[1]?.[0]].filter(Boolean), []]; if (title === '2 VS 2') title = '練習模式'; }
+  const el = document.createElement('div'); el.className = six ? 'ml six' : solo ? 'ml solo' : 'ml';
   el.innerHTML = `<div class="ml-shake ml-bg"><div class="ml-bg ml-left"><div class="ml-dots"></div><canvas class="ml-strips"></canvas></div><div class="ml-right"><div class="ml-dots"></div><canvas class="ml-strips"></canvas></div><div class="ml-cut"></div><div class="ml-flash"></div><canvas class="ml-fx"></canvas></div>
     <canvas class="ml-team home"></canvas><canvas class="ml-team away"></canvas><div class="ml-plates"></div>
-    <header class="ml-head"><h1 class="ml-title"></h1><div class="ml-sub"></div></header>
+    <header class="ml-head"><h1 class="ml-title"></h1><div class="ml-sub"></div><p class="ml-tip"></p></header>
     <div class="ml-load"><b class="ml-vs"></b><strong class="ml-pct"><span>0</span><small>%</small></strong><div class="ml-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="ml-stage">讀取配對資料</p></div>`;
   root.append(el);
   const t0 = performance.now(), $ = (q) => el.querySelector(q);
-  $('.ml-title').textContent = title; $('.ml-vs').textContent = title; $('.ml-sub').textContent = sub; $('.ml-sub').hidden = !sub;
+  $('.ml-title').textContent = title; $('.ml-vs').textContent = title; if (solo) $('.ml-sub').innerHTML = sub; else $('.ml-sub').textContent = sub; $('.ml-tip').textContent = tip; $('.ml-sub').hidden = !sub;
   const cv = [$('.ml-team.home'), $('.ml-team.away')];
   for (const c of cv) c.style.visibility = 'hidden';
 
@@ -213,7 +223,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', team
   for (let t = 0; t < 2; t++) for (let k = 0; k < (teams[t] || []).length; k++) {
     const info = teams[t][k], av = makePlayer(decodeLook(info.look), teamKit(t), 1);
     await realReadyOf(av); av.g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); sc.add(av.g);
-    const p = { av, t, k, info, pose: info.pose || poses[t]?.[k] || 'wave' };
+    const p = { av, t, k, info, pose: info.pose || (solo ? 'fist' : poses[t]?.[k]) || 'wave' };
     if (POSES[p.pose]?.ball) { p.ball = new THREE.Mesh(new THREE.SphereGeometry(0.118, 48, 32), ballMat); sc.add(p.ball); }
     people.push(p);
   }
@@ -252,13 +262,13 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', team
   }
   function shoot(D, aspect) {
     const tan = Math.tan(THREE.MathUtils.degToRad(15));
-    cam.aspect = aspect; cam.position.set(0, 1.46, D); cam.lookAt(0, 1.32, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+    const ly = solo ? 1.38 : 1.32; cam.aspect = aspect; cam.position.set(0, ly + 0.14, D); cam.lookAt(0, ly, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
     const halfW = D * tan * aspect, back = 0;   /* 四個人站同一排（使用者 12-05：高度、前後要一樣） */
     // 每隊站在自己顏色區塊的中間（畫面 1/4、3/4 附近），兩個人靠在一起；外側的人站後面一點。
     // 看起來的位置（半寬的比例）：靠中間 0.3、外側 0.72；站後面的人照透視換算回真正的 x
     for (const p of people) {
       const side = p.t ? -1 : 1, n = teams[p.t].length, outer = n > 1 && p.k === 1;
-      const a = n === 1 ? 0.52 : outer ? 0.71 : 0.34, z = outer ? -back : 0, x = -side * a * halfW * (D - z) / D;
+      const a = solo ? 0.5 : n === 1 ? 0.52 : outer ? 0.71 : 0.34, z = outer ? -back : 0, x = -side * a * halfW * (D - z) / D;
       const ry = n > 1 ? side * (outer ? 0.28 : -0.18) : side * 0.12;   // 同隊兩個人稍微往彼此轉，不朝對手
       const av = p.av; av.g.position.set(x, 0, z); av.g.rotation.set(0, ry, 0); av.body && (av.body.position.y = 0);
       if (av.real) { const r = av.real; r.ikW = 0; r.setW = 0; r.bumpW = 0; r.faceW = 0; r.faceLast = null; r.offY = null; }
@@ -334,7 +344,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', team
     gl.setPixelRatio(1); gl.setSize(W, H, false); for (const c of cv) { c.width = W; c.height = H; }
     // 鏡頭：跟宣傳片一樣 30 度、從正面略高往前看；畫面窄就往後退（左右半寬至少 1.5 公尺）
     const tan = Math.tan(THREE.MathUtils.degToRad(15));
-    let D = Math.max(3.05, 1.5 / (tan * aspect));
+    let D = solo ? Math.max(2.8, 1.25 / (tan * aspect)) : Math.max(3.05, 1.5 / (tan * aspect));
     const guard = [$('.ml-head')];   /* 只有標題不能蓋到人；名條、進度條在膝蓋大腿附近蓋到沒關係（使用者 12-05） */
     for (let i = 0; i < 8; i++) { shoot(D, aspect); if (!guard.some((g) => hits(g.getBoundingClientRect()))) break; D *= 1.06; }
     el.dataset.cam = D.toFixed(2);
@@ -343,7 +353,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', team
       const B = p.av.real?.B; if (!B) return;
       const knee = wpos(B.calf_l).add(wpos(B.calf_r)).multiplyScalar(0.5), thigh = wpos(B.thigh_l).add(wpos(B.thigh_r)).multiplyScalar(0.5), at = knee.lerp(thigh, 0.3);
       at.x = p.av.g.position.x; at.z = p.av.g.position.z; const v = at.project(cam);
-      plates[i].style.left = `${((v.x + 1) / 2) * 100}%`; plates[i].style.top = `${((1 - v.y) / 2) * 100}%`;
+      plates[i].style.left = `${((v.x + 1) / 2) * 100}%`; plates[i].style.top = `${Math.min(84, ((1 - v.y) / 2) * 100)}%`;   /* 名條不掉出畫面 */
     });
     for (const c of cv) c.style.visibility = '';
   }
