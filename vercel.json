@@ -1,6 +1,10 @@
 {
   "cleanUrls": false,
   "git": { "deploymentEnabled": { "game-site": false, "planning-site": false } },
+  "redirects": [
+    { "source": "/", "destination": "https://playone.fyi/", "permanent": true },
+    { "source": "/:path((?!api).*)", "destination": "https://playone.fyi/:path*", "permanent": true }
+  ],
   "crons": [{ "path": "/api/feedback", "schedule": "0 1 * * *" }],
   "functions": { "api/feedback.js": { "maxDuration": 300 } },
   "headers": [
