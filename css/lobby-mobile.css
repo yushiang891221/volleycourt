@@ -127,3 +127,37 @@ html.m-touch .players .player-identity { display: flex; align-items: baseline; g
 html.m-touch .players .player-identity strong { min-width: 0; }
 html.m-touch .players .player-level { flex: none; }
 html.m-touch .players .player { padding: 2px 6px !important; }
+
+/* 12-05 使用者：「更多」裡每個視窗上面的標題列都太高（黑框英文小標＋大標題）→ 手機版統一：拿掉英文小標，只留中文標題，標題列縮矮
+   要用 html.m-touch 開頭：主題檔（theme-playone-dialogs.css）用 html 開頭，這樣才蓋得過 */
+html.m-touch .vb-settings header small, html.m-touch .jd-top small { display: none !important; }
+html.m-touch .vb-settings header, html.m-touch #equip-panel .eqx-top, html.m-touch #friends-panel .fr-top, html.m-touch #ach-panel .ach-top, html.m-touch #team-hub .th-top, html.m-touch #jersey-designer .jd-top,
+html.m-touch #system-mail .sm-top, html.m-touch #rank-board header {
+  min-height: 0 !important; padding-top: 4px !important; padding-bottom: 4px !important; gap: 8px; }
+html.m-touch .vb-settings h2, html.m-touch #equip-panel .eqx-top h2, html.m-touch #friends-panel .fr-top h2, html.m-touch #ach-panel .ach-top h2, html.m-touch #team-hub .th-top h2, html.m-touch #jersey-designer .jd-top h2,
+html.m-touch #system-mail .sm-top h2, html.m-touch #rank-board h2, html.m-touch #lobby-news h2 {
+  margin: 0 !important; font-size: 17px !important; line-height: 1.2; text-shadow: 2px 2px 0 var(--po-ink, #101723); }
+html.m-touch .vb-settings header button, html.m-touch #equip-panel .eqx-top button, html.m-touch #friends-panel .fr-top button, html.m-touch #ach-panel .ach-top button, html.m-touch #team-hub .th-top button, html.m-touch #jersey-designer .jd-top button,
+html.m-touch #system-mail .sm-close, html.m-touch #rank-board header button {
+  width: 32px !important; height: 32px !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; font-size: 16px !important; line-height: 1 !important; }
+html.m-touch #system-mail .sm-top > span { font-size: 16px; }
+/* 標題列下面的分頁 */
+html.m-touch .vb-settings nav, html.m-touch #team-hub .th-tabs, html.m-touch #jersey-designer .jd-tabs, html.m-touch #rank-board nav, html.m-touch #system-mail .sm-tabs { padding-top: 5px !important; padding-bottom: 5px !important; gap: 5px !important; }
+html.m-touch .vb-settings nav button, html.m-touch #team-hub .th-tabs button, html.m-touch #jersey-designer .jd-tabs button, html.m-touch #rank-board nav button, html.m-touch #system-mail .sm-tabs button,
+html.m-touch #equip-panel .eqx-tabs button, html.m-touch #ach-panel .ach-cats button { min-height: 30px !important; padding: 3px 12px !important; font-size: 13px !important; }
+html.m-touch .vb-settings .settings-pages { padding: 4px 16px 10px !important; }
+html.m-touch .vb-settings .settings-row { min-height: 38px !important; padding-top: 4px !important; padding-bottom: 4px !important; font-size: 13px; }
+/* 成就：個人卡變一行、分類鈕一排可左右滑、底下說明拿掉 → 清單多露幾項 */
+html.m-touch #ach-panel .ach-tip { display: none !important; }
+html.m-touch #ach-panel .ach-me { flex: none !important; padding: 4px 8px !important; min-height: 0 !important; gap: 8px; }
+html.m-touch #ach-panel .ach-me img, html.m-touch #ach-panel .ach-me canvas, html.m-touch #ach-panel .ach-me .ach-avatar { width: 30px !important; height: 30px !important; }
+html.m-touch #ach-panel .ach-me strong, html.m-touch #ach-panel .ach-me b { font-size: 13px; }
+html.m-touch #ach-panel .ach-cats { flex: none !important; display: flex !important; flex-wrap: nowrap !important; overflow-x: auto; gap: 4px !important; padding: 4px 0 !important; scrollbar-width: none; }
+html.m-touch #ach-panel .ach-cats button { flex: none; white-space: nowrap; }
+/* 所有跳出視窗：英文小標（.eyebrow）拿掉、標題縮小 */
+html.m-touch dialog .eyebrow { display: none !important; }
+html.m-touch dialog > form > h2, html.m-touch dialog > h2 { margin-top: 0 !important; margin-bottom: 6px !important; font-size: 17px !important; }
+/* 匿名建議：視窗加寬、輸入框變矮，不用一直往下捲 */
+html.m-touch #feedback-panel { width: min(640px, calc(100% - 24px)) !important; max-width: none !important; }
+html.m-touch #feedback-panel p { margin: 4px 0 !important; font-size: 12px; }
+html.m-touch #feedback-panel textarea { height: 90px !important; min-height: 0 !important; }
