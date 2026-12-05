@@ -1904,7 +1904,9 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
   let lost = false;
   renderer.domElement.addEventListener('webglcontextlost', () => {
     lost = true; let seen = 0;
-    const check = () => { if (!lost) return; if (!document.hidden) seen++; if (seen >= 4) { location.reload(); return; } setTimeout(check, 1000); };
+    // 流量：一直被收回的手機不能變成每幾秒重新載入一次（每次都重抓模型）→ 3 分鐘內最多自動重新載入一次
+    const reload = () => { let t = 0; try { t = +sessionStorage.getItem('vb.glReloadAt') || 0; sessionStorage.setItem('vb.glReloadAt', String(Date.now())); } catch (e) { /* ignore */ } if (Date.now() - t > 180000) location.reload(); else toast('畫面載入失敗：手機記憶體不足，請關掉其他 App 後重新整理'); };
+    const check = () => { if (!lost) return; if (!document.hidden) seen++; if (seen >= 4) { reload(); return; } setTimeout(check, 1000); };
     setTimeout(check, 1000);
   });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
@@ -4813,8 +4815,10 @@ function shareStatus(msg, kind) {
 }
 async function pullShared(id) {
   try {
+    /* 12-05 流量：球館是唯讀的固定場地，改讀靜態檔（不經過 Cloudflare 函式、不吃每日次數；瀏覽器可用快取）。其他代號以前 API 也一律回找不到，直接略過不發請求 */
+    if (id !== 'bs-shenjing') { share.mode = 'on'; return null; }
     const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 4000);
-    const r = await fetch('api/hall?site=' + encodeURIComponent(id), { cache: 'no-store', signal: ctl.signal }); clearTimeout(to);
+    const r = await fetch('assets/data/hall-bs-shenjing.json', { signal: ctl.signal }); clearTimeout(to);
     if (r.status === 501 || r.status === 404 && !(r.headers.get('content-type') || '').includes('json')) { share.mode = 'off'; return null; }
     share.mode = 'on';
     if (r.status === 404) return null;

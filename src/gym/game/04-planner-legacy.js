@@ -1100,8 +1100,10 @@ function shareStatus(msg, kind) {
 }
 async function pullShared(id) {
   try {
+    /* 12-05 流量：球館是唯讀的固定場地，改讀靜態檔（不經過 Cloudflare 函式、不吃每日次數；瀏覽器可用快取）。其他代號以前 API 也一律回找不到，直接略過不發請求 */
+    if (id !== 'bs-shenjing') { share.mode = 'on'; return null; }
     const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 4000);
-    const r = await fetch('api/hall?site=' + encodeURIComponent(id), { cache: 'no-store', signal: ctl.signal }); clearTimeout(to);
+    const r = await fetch('assets/data/hall-bs-shenjing.json', { signal: ctl.signal }); clearTimeout(to);
     if (r.status === 501 || r.status === 404 && !(r.headers.get('content-type') || '').includes('json')) { share.mode = 'off'; return null; }
     share.mode = 'on';
     if (r.status === 404) return null;
