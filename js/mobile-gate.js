@@ -66,6 +66,7 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   // 大廳：整個畫面等比縮進手機（設計寬度 fitW，太矮的手機也照高度縮）
   if (fitW && (app || skip)) {   // 教學頁蓋著時不用縮
     de.classList.add('m-fit');
+    const FULL = '.vb-settings, #equip-panel, #ach-panel, #team-hub, #friends-panel, #system-mail, #rank-board, #lobby-news';
     const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
     const fit = () => {
       if (!probe.isConnected) de.appendChild(probe);
@@ -77,6 +78,8 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
       de.style.setProperty('--m-pl', ((8 + sl) / k).toFixed(1) + 'px'); de.style.setProperty('--m-pr', ((8 + sr) / k).toFixed(1) + 'px'); de.style.setProperty('--m-pb', ((8 + sb) / k).toFixed(1) + 'px');
       // 打開的視窗（開場、取暱稱、建房間…）：先量原本大小，太大就再縮到剛好放進螢幕
       for (const d of document.querySelectorAll('body dialog[open]')) {
+        // 12-05 使用者：設定、成就、球衣、球隊…這類大面板手機改滿版（樣式在 css/lobby-mobile.css 的 .m-full）：跟大廳同一個縮放，不再照內容大小縮（不然切分頁寬度會變）
+        if (d.matches(FULL)) { if (!d.classList.contains('m-full')) { d.classList.add('m-full'); d.scrollTop = 0; d.addEventListener('close', () => d.classList.remove('m-full'), { once: true }); } d.style.zoom = ''; d.style.maxHeight = ''; d.style.maxWidth = ''; continue; }   // 每次打開從最上面看起（公告的「知道了」有 autofocus 會跳到最底）
         d.style.zoom = String(1 / k); d.style.maxHeight = 'none'; d.style.maxWidth = 'none';
         const b = d.getBoundingClientRect();
         if (b.width >= innerWidth - 20 && b.height >= innerHeight - 20) {   // 滿版的視窗（開場畫面）：視窗本身不縮，縮裡面的內容

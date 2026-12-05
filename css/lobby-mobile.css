@@ -201,3 +201,80 @@ html.m-touch .m-tb-btn small { font-size: 11px; }
 html.m-touch .m-tb-btn.on { background: var(--po-sun, #FFB81C) !important; } html.m-touch .m-tb-btn.on small { color: var(--po-ink, #101723) !important; text-shadow: none; } html.m-touch .m-tb-btn.on .icon, html.m-touch .m-tb-btn.on .m-burger { color: var(--po-ink, #101723) !important; filter: none; }
 html.m-touch .m-topbar #my-summary { background: rgba(16,23,35,.55); color: var(--po-cream, #FFF4DF); font-weight: 700; border-left-color: var(--po-sun, #FFB81C); }
 html.m-touch #m-invite { color: var(--po-cream, #FFF4DF); background: var(--po-teal, #1E9489); border: 2px solid var(--po-ink, #101723); border-radius: 3px; box-shadow: 3px 3px 0 var(--po-ink, #101723); font-weight: 900; text-shadow: 1.5px 1.5px 0 var(--po-ink, #101723); }
+
+/* ===== 12-05 使用者：大面板滿版、分頁放左邊、不要捲動條（看起來像手遊 App，不要有網頁感） ===== */
+/* 全部捲動區都不顯示捲動條（手指照樣可以滑） */
+html.m-touch *, html.m-touch dialog * { scrollbar-width: none !important; }
+html.m-touch *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+
+/* 滿版面板（js/mobile-gate.js 加 .m-full） */
+html.m-touch dialog.m-full { position: fixed !important; inset: 0 !important; margin: 0 !important; width: var(--m-w, 100vw) !important; height: var(--m-h, 100dvh) !important;
+  max-width: none !important; max-height: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; box-sizing: border-box !important;
+  padding-left: calc(var(--m-pl, 8px) - 8px) !important; padding-right: calc(var(--m-pr, 8px) - 8px) !important; padding-bottom: calc(var(--m-pb, 8px) - 8px) !important; overflow: hidden !important; }
+html.m-touch dialog.m-full > form:only-child { height: 100% !important; max-height: none !important; display: flex; flex-direction: column; min-height: 0; }
+
+/* 左邊分頁列（共用外觀） */
+html.m-touch .vb-settings.m-full > nav, html.m-touch #team-hub.m-full .th-tabs, html.m-touch #ach-panel.m-full .ach-cats { flex-direction: column !important; flex-wrap: nowrap !important; align-items: stretch !important; justify-content: flex-start !important; gap: 4px !important; width: 112px; flex: none !important;
+  padding: 8px 6px !important; border-bottom: 0 !important; border-right: 2px solid var(--pl-line, rgba(255,244,223,.18)) !important; overflow-y: auto !important; overflow-x: hidden !important; box-sizing: border-box; }
+html.m-touch .vb-settings.m-full > nav button, html.m-touch #team-hub.m-full .th-tabs button, html.m-touch #ach-panel.m-full .ach-cats button { width: 100% !important; min-height: 38px !important; padding: 4px 8px !important; font-size: 14px !important; text-align: left !important; justify-content: flex-start !important; white-space: nowrap; flex: none !important; }
+
+/* 1. 個人設定：分頁移到左邊、拿掉底下「變更立即生效／完成」那條（右上 ✕ 就能關） */
+html.m-touch .vb-settings.m-full[open] { display: grid !important; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+html.m-touch .vb-settings.m-full > header { grid-column: 1 / -1; }
+html.m-touch .vb-settings.m-full > nav { grid-row: 2; grid-column: 1; }
+html.m-touch .vb-settings.m-full > .settings-pages { grid-row: 2; grid-column: 2; overflow-y: auto; padding: 6px 16px 12px !important; }
+html.m-touch .vb-settings.m-full > footer { display: none !important; }
+
+/* 4. 玩家名單：拿掉最下面「正在重新連線…」那行，多放幾個人 */
+html.m-touch .players #player-note { display: none !important; }
+
+/* 7. 成就系統滿版：左＝分類、中＝成就清單（主要）、右＝選中成就的詳情（窄、大圖示縮小） */
+html.m-touch #ach-panel.m-full .ach-cols { flex: 1 1 auto; min-height: 0; display: grid !important; grid-template-columns: minmax(0, 1fr) 210px !important; gap: 6px !important; padding: 6px 8px !important; }
+html.m-touch #ach-panel.m-full .ach-right { order: 1; display: grid !important; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 6px; min-height: 0; overflow: hidden !important; }
+html.m-touch #ach-panel.m-full .ach-me { grid-column: 1 / -1; }
+html.m-touch #ach-panel.m-full .ach-cats { grid-row: 2; grid-column: 1; width: auto !important; padding: 0 4px 0 0 !important; overflow-y: auto !important; }
+html.m-touch #ach-panel.m-full .ach-series { grid-row: 2; grid-column: 2; min-height: 0; overflow-y: auto !important; }
+html.m-touch #ach-panel.m-full .ach-detail { order: 2; min-height: 0; overflow-y: auto !important; padding: 6px !important; }
+html.m-touch #ach-panel.m-full .ach-hero { padding: 8px !important; min-height: 0 !important; height: auto !important; }
+html.m-touch #ach-panel.m-full .ach-hero-ic { font-size: 26px !important; line-height: 1.1 !important; height: auto !important; margin: 0 !important; }
+html.m-touch #ach-panel.m-full .ach-hero h3 { font-size: 14px !important; margin: 2px 0 !important; }
+html.m-touch #ach-panel.m-full .ach-hero p { font-size: 11px !important; margin: 0 0 4px !important; }
+html.m-touch dialog.m-full > form:only-child > header, html.m-touch dialog.m-full > form:only-child > nav, html.m-touch dialog.m-full > header { flex: none !important; }
+html.m-touch dialog.m-full > form:only-child > :not(header):not(nav) { min-height: 0; }
+
+/* 5. 系統郵件：上面已經有大標題 → 拿掉「系統郵件」分頁那條，內容拉滿 */
+html.m-touch #system-mail.m-full[open] { display: flex !important; flex-direction: column; }
+html.m-touch #system-mail.m-full .sm-tabs { display: none !important; }
+html.m-touch #system-mail.m-full .sm-layout { flex: 1 1 auto; min-height: 0 !important; max-height: none !important; grid-template-columns: 240px minmax(0, 1fr) !important; }
+html.m-touch #system-mail.m-full .sm-list, html.m-touch #system-mail.m-full .sm-detail { min-height: 0; overflow-y: auto; }
+
+/* 天梯排行榜：滿版，2 對 2／6 對 6、全服／好友／球隊放左邊，右邊排行 */
+html.m-touch #rank-board.m-full[open] { display: grid !important; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+html.m-touch #rank-board.m-full > header { grid-column: 1 / -1; grid-row: 1; }
+html.m-touch #rank-board.m-full > .rb-modes { grid-column: 1; grid-row: 2; }
+html.m-touch #rank-board.m-full > .rb-scopes { grid-column: 1; grid-row: 3; align-self: start; }
+html.m-touch #rank-board.m-full > .rb-modes, html.m-touch #rank-board.m-full > .rb-scopes { flex-direction: column; gap: 4px; padding: 6px !important; border-right: 2px solid var(--pl-line, rgba(255,244,223,.18)); }
+html.m-touch #rank-board.m-full > .rb-modes button, html.m-touch #rank-board.m-full > .rb-scopes button { flex: none; width: 100%; min-height: 34px !important; font-size: 14px; }
+html.m-touch #rank-board.m-full > .rb-hint { grid-column: 2; grid-row: 2; margin: 6px 12px 0; }
+html.m-touch #rank-board.m-full > .rb-list { grid-column: 2; grid-row: 3; min-height: 0; overflow-y: auto; }
+html.m-touch #rank-board.m-full > .rb-me { grid-column: 1 / -1; grid-row: 4; }
+html.m-touch #rank-board.m-full > .rb-scopes { grid-row: 3; }
+html.m-touch #rank-board.m-full { background: #101723 !important; }
+
+/* 好友：滿版，左邊名單、右邊私訊 */
+html.m-touch #friends-panel.m-full .fr-cols { flex: 1 1 auto; min-height: 0; grid-template-columns: 260px minmax(0, 1fr) !important; }
+
+/* 6. 大廳公告：滿版、字大一點，可以上下滑 */
+html.m-touch #lobby-news.m-full { overflow-y: auto !important; padding: 12px calc(var(--m-pr, 8px) + 16px) 16px calc(var(--m-pl, 8px) + 16px) !important; font-size: 15px; line-height: 1.75; }
+html.m-touch #lobby-news.m-full h2 { font-size: 20px !important; }
+html.m-touch #lobby-news.m-full h3 { font-size: 17px !important; margin: 14px 0 4px !important; }
+html.m-touch #lobby-news.m-full p { font-size: 15px !important; }
+html.m-touch #rank-board.m-full > header { background: var(--po-band); border-bottom: 2px solid var(--po-ink, #101723); padding-left: 14px !important; padding-right: 10px !important; } html.m-touch #rank-board.m-full h2 { color: var(--po-cream, #FFF4DF) !important; }
+/* 球隊：滿版，分頁放左邊（還沒有分頁時內容佔滿） */
+html.m-touch #team-hub.m-full > form:only-child { display: grid !important; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+html.m-touch #team-hub.m-full .th-top { grid-column: 1 / -1; grid-row: 1; }
+html.m-touch #team-hub.m-full .th-tabs { grid-column: 1; grid-row: 2 / span 2; }
+html.m-touch #team-hub.m-full .th-tabs:empty { display: none !important; }
+html.m-touch #team-hub.m-full .th-err { grid-column: 2; grid-row: 2; }
+html.m-touch #team-hub.m-full .th-body { grid-column: 2; grid-row: 3; min-height: 0; overflow-y: auto; }
+html.m-touch #team-hub.m-full .th-tabs:empty ~ .th-err, html.m-touch #team-hub.m-full .th-tabs:empty ~ .th-body { grid-column: 1 / -1; }
