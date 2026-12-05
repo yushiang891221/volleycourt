@@ -265,7 +265,11 @@ html.m-touch #rank-board.m-full { background: #101723 !important; }
 html.m-touch #friends-panel.m-full .fr-cols { flex: 1 1 auto; min-height: 0; grid-template-columns: 260px minmax(0, 1fr) !important; }
 
 /* 6. 大廳公告：滿版、字大一點，可以上下滑 */
-html.m-touch #lobby-news.m-full { overflow-y: auto !important; padding: 12px calc(var(--m-pr, 8px) + 16px) 16px calc(var(--m-pl, 8px) + 16px) !important; font-size: 15px; line-height: 1.75; }
+/* 12-05 使用者：公告太滿版 → 置中、四周留邊（寬 80%、高 88%），其他大面板維持滿版 */
+html.m-touch #lobby-news.m-full { margin: auto !important; width: calc(var(--m-w, 100vw) * .8) !important; height: calc(var(--m-h, 100dvh) * .88) !important;
+  border: 2px solid var(--pl-line, rgba(255,255,255,.18)) !important; border-radius: 14px !important; box-shadow: 0 12px 40px rgba(0,0,0,.55) !important;
+  overflow-y: auto !important; padding: 10px 20px 16px !important; font-size: 15px; line-height: 1.75; }
+html.m-touch #lobby-news.m-full::backdrop { background: rgba(0,0,0,.55); }
 html.m-touch #lobby-news.m-full h2 { font-size: 20px !important; }
 html.m-touch #lobby-news.m-full h3 { font-size: 17px !important; margin: 14px 0 4px !important; }
 html.m-touch #lobby-news.m-full p { font-size: 15px !important; }
