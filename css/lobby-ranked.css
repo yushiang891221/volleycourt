@@ -125,7 +125,8 @@ html #party-invite .pi-foot #party-link { min-height:40px; padding:0 16px; color
 html #party-invite .pi-foot #party-link:hover { border-color:var(--po-sun); }
 /* 窄螢幕（手機直／橫）：分頁欄變窄、名單一欄、面板幾乎滿版 */
 @media (max-width:700px), (max-height:500px) {
-  html #party-invite.pi { width:calc(100vw - 16px); height:calc(100dvh - 16px); }
+  /* 12-05：iPhone 橫拿時左右有動態島、圓角，要避開安全區（env）再留邊，不然邊框和左邊分頁會被蓋住 */
+  html #party-invite.pi { width:calc(100vw - 28px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); max-width:880px; height:calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); margin:auto; }
   html #party-invite .pi-head { padding:6px 8px 6px 14px; }
   html #party-invite .pi-head h2 { font-size:18px; }
   html #party-invite .pi-body { grid-template-columns:112px minmax(0, 1fr); }
