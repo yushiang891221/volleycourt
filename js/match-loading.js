@@ -1,0 +1,362 @@
+// 比賽載入畫面（2 對 2）：照宣傳片「2 對 2」那一格的做法——真的 3D 角色擺姿勢、透明背景畫出來，再貼上米白貼紙邊＋硬陰影，
+// 疊在海報風的底圖（左橘紅、右青綠、斜切中線、網點、大大的 2V2 空心字）上。名條放在大腿～膝蓋的高度，跟著每個人的位置。
+// 用法：const ml = await mountMatchLoading(容器, { title, sub, teams: [[球員, 球員], [球員, 球員]] })；ml.progress(0~100, '文字')；ml.destroy()
+//   球員＝{ name, title, tier, rating, look（外觀代碼）, me（是不是自己）, bot }
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { decodeLook } from './avatar-toy.js';
+import { makePlayer, syncReal, realReadyOf, preloadReal } from './avatar-real.js';
+import { teamKit } from './appearance.js';
+import { AVP } from './emote-keys.js';
+import { emoteDrive } from './lobby-court.js';
+import { loadBallTextures, makeBallMaterial } from './ball-look.js';
+
+const CSS = `
+.ml{position:absolute;inset:0;overflow:hidden;background:#101723;color:#FFF4DF;font-family:'Noto Sans TC','Microsoft JhengHei',sans-serif;user-select:none}
+.ml-bg{position:absolute;inset:0}
+.ml-left{background:#D8583A;clip-path:polygon(0 0,calc(50% - 4vw + 13vh + .5vh) 0,calc(50% - 4vw + .5vh) 100%,0 100%)}
+/* 進場：橘色從左、綠色從右衝進來，在中線撞在一起（0.5 秒）→ 回彈分開一點 → 再貼回去；撞到時閃一下、整個畫面輕震 */
+.ml-left{animation:ml-bg-l .95s both}.ml-right{animation:ml-bg-r .95s both}
+@keyframes ml-bg-l{0%{transform:translateX(-100%);animation-timing-function:cubic-bezier(.55,0,1,.6)}52%{transform:translateX(0);animation-timing-function:cubic-bezier(0,.6,.4,1)}66%{transform:translateX(-6%);animation-timing-function:cubic-bezier(.6,0,1,.6)}80%{transform:translateX(0);animation-timing-function:cubic-bezier(0,.6,.4,1)}89%{transform:translateX(-1.5%);animation-timing-function:ease-in}100%{transform:translateX(0)}}
+@keyframes ml-bg-r{0%{transform:translateX(100%);animation-timing-function:cubic-bezier(.55,0,1,.6)}52%{transform:translateX(0);animation-timing-function:cubic-bezier(0,.6,.4,1)}66%{transform:translateX(6%);animation-timing-function:cubic-bezier(.6,0,1,.6)}80%{transform:translateX(0);animation-timing-function:cubic-bezier(0,.6,.4,1)}89%{transform:translateX(1.5%);animation-timing-function:ease-in}100%{transform:translateX(0)}}
+.ml-cut{animation:ml-cut .95s both}
+@keyframes ml-cut{0%,78%{opacity:0;transform:scaleY(0)}100%{opacity:1;transform:scaleY(1)}}
+.ml-flash{position:absolute;left:50%;top:50%;width:150vh;height:150vh;margin:-75vh 0 0 -75vh;border-radius:50%;background:radial-gradient(circle,#FFF4DF 0 6%,rgba(255,244,223,.65) 14%,transparent 45%);pointer-events:none;z-index:1;animation:ml-flash .95s both}
+@keyframes ml-flash{0%,50%{opacity:0;transform:scale(.2)}55%{opacity:1;transform:scale(.6)}80%,100%{opacity:0;transform:scale(1.3)}}
+.ml-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.75;animation:ml-fx .6s .5s both}@keyframes ml-fx{from{opacity:0}}
+.ml-strips{position:absolute;inset:0;width:100%;height:100%}
+.ml.six .ml-left{clip-path:polygon(0 0,100% 0,100% calc(50% - 2vh + .5vh),0 calc(50% + 2vh + .5vh));animation-name:ml-bg-t}
+.ml.six .ml-right{clip-path:polygon(0 calc(50% + 2vh),100% calc(50% - 2vh),100% 100%,0 100%);animation-name:ml-bg-b}
+.ml.six .ml-head{display:none}.ml.six .ml-title{font-size:min(9vh,5vw)}
+.ml.six .ml-cut{display:none}
+.ml.six .ml-load{left:50%;bottom:auto;top:50%;transform:translate(-50%,-50%) rotate(-1.8deg) skewX(-8deg);grid-template-columns:auto auto min(17vw,30vh);padding:.5vh 1.4vh;gap:.2vh 1.2vh}   /* 6 對 6：「6 VS 6」＋進度條合成扁扁一塊，放在正中間的分隔線上（上面只蓋到上排膝蓋） */
+.ml-vs{display:none}.ml.six .ml-vs{display:block;grid-row:1/3;padding-right:1.2vh;border-right:2px solid rgba(255,244,223,.5);font:400 min(4.6vh,2.8vw)/1 Anton,sans-serif;color:#FFF4DF;text-shadow:.25vh .25vh 0 #D8583A;white-space:nowrap}
+.ml.six .ml-pct{font-size:min(4vh,2.6vw)}.ml.six .ml-track{height:max(8px,1.3vh)}
+@keyframes ml-cut6{0%,78%{opacity:0;transform:scaleX(0)}100%{opacity:1;transform:scaleX(1)}}
+@keyframes ml-bg-t{0%{transform:translateY(-100%);animation-timing-function:cubic-bezier(.55,0,1,.6)}52%{transform:translateY(0);animation-timing-function:cubic-bezier(0,.6,.4,1)}66%{transform:translateY(-8%);animation-timing-function:cubic-bezier(.6,0,1,.6)}80%{transform:translateY(0);animation-timing-function:cubic-bezier(0,.6,.4,1)}89%{transform:translateY(-2%);animation-timing-function:ease-in}100%{transform:translateY(0)}}
+@keyframes ml-bg-b{0%{transform:translateY(100%);animation-timing-function:cubic-bezier(.55,0,1,.6)}52%{transform:translateY(0);animation-timing-function:cubic-bezier(0,.6,.4,1)}66%{transform:translateY(8%);animation-timing-function:cubic-bezier(.6,0,1,.6)}80%{transform:translateY(0);animation-timing-function:cubic-bezier(0,.6,.4,1)}89%{transform:translateY(2%);animation-timing-function:ease-in}100%{transform:translateY(0)}}
+.ml.six .ml-team.home{animation-name:ml-in-t}.ml.six .ml-team.away{animation-name:ml-in-b}
+@keyframes ml-in-t{from{transform:translateY(-40%);opacity:0}to{transform:none;opacity:1}}
+@keyframes ml-in-b{from{transform:translateY(40%);opacity:0}to{transform:none;opacity:1}}
+.ml.six .ml-plate{min-width:0;padding:.5vh .9vh .6vh .9vh;gap:0}.ml.six .ml-plate b{font-size:min(1.9vh,1.2vw)}.ml.six .ml-plate span:not(.ml-you){display:none}.ml.six .ml-plate em{font-size:min(1.4vh,.95vw);margin-top:.25vh}.ml.six .ml-plate em i{font-size:min(1.5vh,1vw)}.ml.six .ml-you{font-size:min(1.3vh,.9vw);right:.8vh;top:-1.6vh;clip-path:none}
+.ml-shake{animation:ml-shake .95s both}
+@keyframes ml-shake{0%,51%,72%,100%{transform:none}54%{transform:translate(-.7vh,.5vh)}58%{transform:translate(.6vh,-.6vh)}62%{transform:translate(-.4vh,.3vh)}67%{transform:translate(.2vh,-.2vh)}}
+
+.ml-dots{position:absolute;inset:0;background:radial-gradient(circle,var(--dot) 0 34%,transparent 36%) 0 0/22px 22px}
+.ml-left .ml-dots{--dot:#B9432A;-webkit-mask:linear-gradient(200deg,#000 0,transparent 55%);mask:linear-gradient(200deg,#000 0,transparent 55%)}
+.ml-right{position:absolute;inset:0;background:#1E9489;clip-path:polygon(calc(50% - 4vw + 13vh) 0,100% 0,100% 100%,calc(50% - 4vw) 100%)}
+.ml-right .ml-dots{--dot:#14736B;-webkit-mask:linear-gradient(20deg,transparent 40%,#000 100%);mask:linear-gradient(20deg,transparent 40%,#000 100%)}
+.ml-cut{position:absolute;inset:0;background:#FFF4DF;clip-path:polygon(calc(50% - 4vw + 13vh - .9vh) 0,calc(50% - 4vw + 13vh + .3vh) 0,calc(50% - 4vw + .3vh) 100%,calc(50% - 4vw - .9vh) 100%)}
+.ml-team{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ml:not(.go) .ml-team,.ml:not(.go) .ml-plate{animation-play-state:paused!important}
+.ml-team.home{animation:ml-in-l .55s cubic-bezier(.2,1.4,.4,1) var(--td,.85s) both}
+.ml-team.away{animation:ml-in-r .55s cubic-bezier(.2,1.4,.4,1) calc(var(--td,.85s) + .12s) both}
+@keyframes ml-in-l{from{transform:translateX(-45%);opacity:0}to{transform:none;opacity:1}}
+@keyframes ml-in-r{from{transform:translateX(45%);opacity:0}to{transform:none;opacity:1}}
+.ml-head{position:absolute;left:50%;top:max(2.5vh,env(safe-area-inset-top));z-index:3;transform:translateX(-50%);text-align:center;white-space:nowrap}
+.ml-title{margin:0;font:400 min(10vh,5.6vw)/1 Anton,'Noto Sans TC',sans-serif;transform-origin:center bottom!important;color:#FFF4DF;transform:skewX(-6deg);transform-origin:left bottom;letter-spacing:.02em;
+  text-shadow:1px 1px 0 #101723,2px 2px 0 #101723,3px 3px 0 #101723,4px 4px 0 #101723,5px 5px 0 #101723,6px 6px 0 #101723,7px 7px 0 #101723,8px 8px 0 #101723;animation:ml-pop .4s cubic-bezier(.2,1.6,.4,1) .75s both}
+.ml-sub[hidden]{display:none}.ml-sub{display:inline-block;margin-top:1.6vh;padding:.7vh 1.6vh .8vh;background:#101723;color:#FFF4DF;font:900 min(3.6vh,2.3vw)/1.2 'Noto Sans TC',sans-serif;clip-path:polygon(1.2vh 0,100% 0,calc(100% - 1.2vh) 100%,0 100%);animation:ml-wipe .35s .25s ease-out both}
+@keyframes ml-pop{from{transform:skewX(-6deg) scale(.6);opacity:0}}
+@keyframes ml-wipe{from{clip-path:polygon(1.2vh 0,1.2vh 0,0 100%,0 100%)}}
+.ml-plates{position:absolute;inset:0;z-index:2;pointer-events:none}
+.ml-plate{position:absolute;transform:translate(-50%,-50%);display:grid;grid-template-columns:auto auto;align-items:center;gap:0 .9vh;min-width:min(19vh,15vw);max-width:min(30vh,21vw);padding:.8vh 1.5vh .9vh 1.2vh;
+  background:#101723;border:max(2px,.3vh) solid #FFF4DF;box-shadow:.7vh .8vh 0 rgba(16,23,35,.45);clip-path:polygon(1vh 0,100% 0,calc(100% - 1vh) 100%,0 100%);opacity:0;animation:ml-plate .35s cubic-bezier(.2,1.5,.4,1) forwards}
+.ml-plate::before{content:'';position:absolute;left:0;top:0;bottom:0;width:1vh;background:var(--team)}
+.ml-plate.home{--team:#F28A3D}.ml-plate.away{--team:#22C3B2}
+.ml-plate b{grid-column:1/3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:.6vh;font:900 min(3vh,2vw)/1.25 'Noto Sans TC',sans-serif;color:#FFF4DF}
+.ml-plate span{grid-column:1/3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:.6vh;font:700 min(1.8vh,1.25vw)/1.35 'Noto Sans TC',sans-serif;color:var(--team)}
+.ml-plate em{grid-column:1/3;justify-self:start;margin:.4vh 0 0 .6vh;padding:.15vh .9vh;background:#FFB81C;color:#101723;font:900 min(1.7vh,1.15vw)/1.3 'Noto Sans TC',sans-serif;font-style:normal;white-space:nowrap}
+.ml-plate em i{font:400 min(1.9vh,1.3vw)/1 Anton,sans-serif;font-style:normal;margin-left:.6vh;letter-spacing:.03em}
+.ml-plate.me{border-color:#FFB81C}
+.ml-you{position:absolute;right:1.6vh;top:-.1vh;padding:0 .8vh;background:#FFB81C;color:#101723;font:400 min(1.6vh,1.1vw)/1.5 Anton,sans-serif;letter-spacing:.08em}
+@keyframes ml-plate{from{opacity:0;transform:translate(-50%,-20%) scale(.7)}to{opacity:1;transform:translate(-50%,-50%)}}
+.ml-load{position:absolute;left:50%;bottom:max(2.2vh,env(safe-area-inset-bottom));z-index:3;transform:translateX(-50%) skewX(-8deg);display:grid;grid-template-columns:auto min(15vw,27vh);grid-template-rows:auto auto;align-items:center;gap:.4vh 1.6vh;padding:.8vh 1.6vh;background:#101723;border:max(2px,.3vh) solid #FFF4DF;box-shadow:.7vh .8vh 0 rgba(16,23,35,.45)}
+.ml-pct{grid-row:1/3;font:400 min(5vh,3.2vw)/.9 Anton,sans-serif;color:#FFF4DF;text-shadow:.3vh .3vh 0 #D8583A;white-space:nowrap}
+.ml-pct small{font:inherit;font-size:.55em;color:#FFB81C}
+.ml-track{height:max(10px,1.7vh);background:#22314d;border:2px solid #FFF4DF;overflow:hidden}
+.ml-track i{display:block;height:100%;width:0;background:linear-gradient(90deg,#FFB81C,#D8583A);transition:width .15s linear}
+.ml-stage{margin:0;max-width:min(15vw,27vh);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 min(1.6vh,1.1vw)/1.2 'Noto Sans TC',sans-serif;color:#FFF4DF;letter-spacing:.04em}
+`;
+
+// 姿勢：先用遊戲的全身姿勢（AVP 格式）擺腿和上身，再用方向直接擺手臂（人物自己的座標：+x 左手邊、+y 上、+z 前）
+// arms[0]＝右手、arms[1]＝左手；inner＝靠畫面中線那隻手（左隊是左手…因為左隊面向右邊，靠中間的是左手）
+const BASE = { ...AVP.idle, hip: [0.04, 0.04], kn: [0.08, 0.08], hab: [0.1, 0.1], sp: 0, head: [0, 0] };
+export const POSES = {
+  wave: { body: BASE, arms: { outer: [[-0.3, 0.95, 0.05], [-0.05, 1, 0.12]], inner: [[0.2, -0.85, 0.48], [-0.35, -0.05, 0.94]] }, head: [0, 0] },   // 外側的手舉高打招呼、另一手在腰前（不朝對手，免得像跟對面擊掌）
+  hips: { body: { ...BASE, hab: [0.16, 0.16] }, arms: { inner: [[0.62, -0.77, -0.12], [-0.62, -0.74, 0.25]], outer: [[-0.62, -0.77, -0.12], [0.62, -0.74, 0.25]] }, head: [-0.05, 0.15] },   // 雙手叉腰
+  fist: { body: { ...BASE, hab: [0.14, 0.14] }, arms: { outer: [[-0.78, 0.55, 0.15], [0.05, 0.98, 0.18]], inner: [[0.1, -0.97, 0.2], [-0.05, -0.9, 0.4]] }, head: [0, 0] },   // 外側的手握拳舉起
+  cross: { body: { ...BASE, hab: [0.12, 0.12] }, arms: { right: [[-0.2, -0.93, 0.3], [0.96, 0.12, 0.25]], left: [[0.2, -0.9, 0.38], [-0.96, 0.18, 0.18]] }, head: [-0.08, 0.2] },   // 雙手抱胸
+  ball: { body: BASE, arms: { right: [[-0.2, -0.93, 0.3], [0.2, -0.12, 0.97]], left: [[0.2, -0.93, 0.3], [-0.2, -0.12, 0.97]] }, ball: true, head: [0.05, 0.12] },   // 雙手在肚子前抱著球
+  ready: { body: { ...AVP.ready, sp: 0.38, hip: [0.6, 0.6], kn: [0.95, 0.95] }, head: [-0.35, 0] },   // 接球準備姿勢
+};
+// 6 對 6：照宣傳片那一格，用遊戲裡真的排球動作；y＝跳起來多高
+Object.assign(POSES, {
+  block: { body: AVP.block, y: 0.18 }, spike: { body: AVP.spikeHit, y: 0.25 }, set: { body: AVP.setPush }, bump: { body: AVP.bump },
+  air: { body: AVP.airUp, y: 0.28 }, takeoff: { body: AVP.takeoff, y: 0.22 }, blockReady: { body: AVP.blockReady },
+});
+Object.assign(POSES, {
+  flex: { body: { ...BASE, hab: [0.14, 0.14] }, arms: { outer: [[-0.95, 0.28, 0.1], [0.05, 0.99, 0.12]], inner: [[0.95, 0.28, 0.1], [-0.05, 0.99, 0.12]] }, head: [0, 0] },   // 雙手比肌肉
+  point: { body: BASE, arms: { outer: [[-0.15, -0.15, 0.98], [-0.05, 0.08, 1]], inner: [[0.62, -0.77, -0.12], [-0.62, -0.74, 0.25]] }, head: [0, 0] },   // 外側的手指著鏡頭、另一手叉腰
+});
+const SIX_POSES = [['wave', 'hips', 'ball', 'cross', 'flex', 'fist'], ['cross', 'fist', 'flex', 'hips', 'ball', 'wave']];   // 由左到右；使用者 12-05：6 對 6 也擺 pose，不要排球動作
+const SIX_POS = ['OH', 'MB', 'S', 'L', 'OP', 'OH'];   // 斜條上的位置縮寫（沒給 pos 時照順序）
+// 斜條顏色：我方橘紅系、對手青綠藍系（跟宣傳片一樣每條不同色，但守住隊伍色）
+const STRIP = [['#D8583A', '#F28A3D', '#B9432A', '#E9733B', '#C8492F', '#F29A45'], ['#1E9489', '#14736B', '#22A99B', '#1D6FA0', '#0E8981', '#2AB3A4']];
+const POSE_ORDER = [['hips', 'ball'], ['cross', 'wave']];   /* k=0 靠中間、k=1 外側 */   // [隊伍][第幾個人＝0 靠中間、1 外側] 預設的姿勢
+
+const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const wpos = (o) => o.getWorldPosition(new THREE.Vector3());
+// 照方向擺一段手臂：up＝上臂方向、lo＝前臂方向（父骨頭的座標）
+const AX = v3(), AY = v3(), AZ = v3(), AM = new THREE.Matrix4();
+function setArm(joint, hinge, up, lo) {
+  const u = v3(...up).normalize(), l = v3(...lo).normalize(), c = THREE.MathUtils.clamp(u.dot(l), -1, 1);
+  AY.copy(u).negate(); AZ.copy(l).addScaledVector(u, -c); if (AZ.lengthSq() < 1e-6) AZ.set(0, 0, 1); AZ.normalize();
+  AX.crossVectors(AY, AZ); joint.quaternion.setFromRotationMatrix(AM.makeBasis(AX, AY, AZ)); hinge.rotation.set(-Math.acos(c), 0, 0);
+}
+function pose(av, key, side) {   // side：1＝左隊（面向右）、-1＝右隊（面向左，左右鏡像）
+  const P = POSES[key] || POSES.wave, m = side;
+  const body = m > 0 ? P.body : { ...P.body, sh: [P.body.sh[1], P.body.sh[0]], el: [P.body.el[1], P.body.el[0]], hip: [P.body.hip[1], P.body.hip[0]], kn: [P.body.kn[1], P.body.kn[0]], tw: -(P.body.tw || 0) };
+  emoteDrive(av, { ...body, head: [P.head?.[0] || 0, (P.head?.[1] || 0) * m] });
+  if (!P.arms) return;
+  const mir = (d) => [d[0] * m, d[1], d[2]];
+  // inner/outer：左隊（m=1）靠中間的是左手 arms[1]；右隊鏡像
+  const A = P.arms, pairs = [];
+  if (A.inner) { pairs.push([m > 0 ? 1 : 0, A.inner]); pairs.push([m > 0 ? 0 : 1, A.outer]); }
+  else { pairs.push([m > 0 ? 0 : 1, A.right]); pairs.push([m > 0 ? 1 : 0, A.left]); }
+  for (const [i, [up, lo]] of pairs) {
+    // 方向寫的是「右手在 -x」的座標；鏡像時 x 反過來
+    setArm(av.arms[i], av.elbows[i], mir(up), mir(lo));
+  }
+}
+
+// ---- 背景特效（熱血）：兩邊底部燒著卡通平面火焰（左橘紅黃、右青綠）、火星往上飄、撞擊那一下從中間爆出速度線
+// 半解析度、每秒約 30 格；中線跟背景一樣斜（上面 50%−4vw+13vh、下面 50%−4vw），火只燒在自己那半邊
+const FIRE = [['#C64C31', '#E0663F', '#E87A48', '#F0A15A'], ['#17837A', '#21A193', '#2BAF9F', '#5CC4B4']];   /* 低調版（使用者 12-05：火不要那麼明顯）：跟背景同色系、只深淺一點 */
+function startFx(cv, t0, six = false) {
+  const c = cv.getContext('2d'), K = 0.5; let raf = 0, last = 0, W = 0, H = 0, sparks = [];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const midX = (y) => { const vw = W / 100 / K * K, vh = H / 100; return W / 2 - 4 * vw + 13 * vh * (1 - y / H); };
+  const side = (t) => { c.beginPath(); if (t === 0) { c.moveTo(0, 0); c.lineTo(midX(0), 0); c.lineTo(midX(H), H); c.lineTo(0, H); } else { c.moveTo(midX(0), 0); c.lineTo(W, 0); c.lineTo(W, H); c.lineTo(midX(H), H); } c.closePath(); };
+  // 火舌：一排水滴形，底寬 bw、高 bh，尖端左右擺；同一層同色疊成一道火牆
+  function flames(t, team, now) {
+    const x0 = team ? midX(H) : 0, x1 = team ? W : midX(H), n = Math.ceil((x1 - x0) / (H * 0.075)) + 2, bw = (x1 - x0) / (n - 2) * 1.9;
+    const layers = [[0.55, 1], [0.4, 0.8], [0.26, 0.62]];
+    layers.forEach(([hk, wk], L) => {
+      c.fillStyle = FIRE[team][L]; c.beginPath();
+      for (let i = 0; i < n; i++) {
+        const seed = i * 2.37 + L * 5.1 + team * 11, bx = x0 + (i - 0.5) * (x1 - x0) / (n - 2) + Math.sin(seed) * bw * 0.15;
+        const bh = H * hk * (0.62 + 0.38 * (0.5 + 0.5 * Math.sin(now * (2.6 + (i % 3) * 0.7) + seed)) * (0.7 + 0.3 * Math.sin(now * 1.3 + seed * 0.7))) * (0.75 + 0.25 * Math.abs(Math.sin(seed * 3.1)));
+        const sw = Math.sin(now * 3.4 + seed) * bw * 0.35, w = bw * wk, y = H + 2;
+        c.moveTo(bx - w / 2, y); c.quadraticCurveTo(bx - w * 0.62, y - bh * 0.55, bx + sw, y - bh); c.quadraticCurveTo(bx + w * 0.62, y - bh * 0.55, bx + w / 2, y);
+      }
+      c.fill();
+    });
+  }
+  function frame(ms) {
+    raf = requestAnimationFrame(frame); if (ms - last < 33) return; const dt = Math.min(0.1, (ms - last) / 1000 || 0.033); last = ms;
+    const w = Math.round(cv.clientWidth * K), h = Math.round(cv.clientHeight * K); if (!w || !h) return;
+    if (w !== W || h !== H) { W = cv.width = w; H = cv.height = h; }
+    const now = ms / 1000, since = (ms - t0) / 1000;
+    c.clearRect(0, 0, W, H);
+    // 撞擊速度線：0.5 秒撞在一起，0.5～1.2 秒從中間往外射、淡掉
+    const u = (since - 0.5) / 0.7;
+    if (u > 0 && u < 1) {
+      const cx = six ? W / 2 : midX(H / 2), cy = H / 2, R = Math.hypot(W, H); c.save(); c.globalAlpha = 1 - u; c.fillStyle = '#FFF4DF';
+      for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2 + i * 0.37, r0 = R * (0.08 + u * 0.55) * (0.8 + 0.4 * Math.abs(Math.sin(i * 7.3))), r1 = r0 + R * (0.12 + 0.1 * Math.abs(Math.sin(i * 3.1))), sp = 0.012 + 0.01 * Math.abs(Math.sin(i * 5.7));
+        c.beginPath(); c.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); c.lineTo(cx + Math.cos(a + sp) * r1, cy + Math.sin(a + sp) * r1); c.lineTo(cx + Math.cos(a - sp) * r1, cy + Math.sin(a - sp) * r1); c.fill(); }
+      c.restore();
+    }
+    if (!six) for (let t = 0; t < 2; t++) { c.save(); side(t); c.clip(); flames(t, t, now); c.restore(); }
+    // 火星：菱形小點往上飄、左右晃、一閃一閃
+    while (sparks.length < 24) sparks.push({ x: rnd(0, W), y: H + rnd(0, H * 0.3), v: rnd(0.12, 0.32) * H, s: rnd(1.2, 3.2) * (H / 360), ph: rnd(0, 6.28), life: rnd(0.55, 0.95) });
+    sparks = sparks.filter((p) => p.y > H * (1 - p.life));
+    for (const p of sparks) {
+      p.y -= p.v * dt; p.x += Math.sin(now * 2 + p.ph) * 0.6; const team = six ? (p.y > H / 2 ? 1 : 0) : p.x > midX(p.y) ? 1 : 0, k = (H - p.y) / (H * p.life), a = Math.max(0, 1 - k) * (0.6 + 0.4 * Math.sin(now * 9 + p.ph));
+      c.globalAlpha = a; c.fillStyle = FIRE[team][2 + (Math.sin(p.ph * 3) > 0 ? 1 : 0)]; c.beginPath(); c.moveTo(p.x, p.y - p.s * 1.8); c.lineTo(p.x + p.s, p.y); c.lineTo(p.x, p.y + p.s * 1.8); c.lineTo(p.x - p.s, p.y); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  raf = requestAnimationFrame(frame);
+  return () => cancelAnimationFrame(raf);
+}
+
+let cssDone = false;
+export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', teams = [[], []], poses = POSE_ORDER } = {}) {
+  if (!cssDone) { const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); cssDone = true; }
+  const six = Math.max(teams[0]?.length || 0, teams[1]?.length || 0) > 2;
+  if (six && poses === POSE_ORDER) poses = SIX_POSES;
+  if (six && title === '2 VS 2') title = '6 VS 6';
+  const el = document.createElement('div'); el.className = six ? 'ml six' : 'ml';
+  el.innerHTML = `<div class="ml-shake ml-bg"><div class="ml-bg ml-left"><div class="ml-dots"></div><canvas class="ml-strips"></canvas></div><div class="ml-right"><div class="ml-dots"></div><canvas class="ml-strips"></canvas></div><div class="ml-cut"></div><div class="ml-flash"></div><canvas class="ml-fx"></canvas></div>
+    <canvas class="ml-team home"></canvas><canvas class="ml-team away"></canvas><div class="ml-plates"></div>
+    <header class="ml-head"><h1 class="ml-title"></h1><div class="ml-sub"></div></header>
+    <div class="ml-load"><b class="ml-vs"></b><strong class="ml-pct"><span>0</span><small>%</small></strong><div class="ml-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="ml-stage">讀取配對資料</p></div>`;
+  root.append(el);
+  const t0 = performance.now(), $ = (q) => el.querySelector(q);
+  $('.ml-title').textContent = title; $('.ml-vs').textContent = title; $('.ml-sub').textContent = sub; $('.ml-sub').hidden = !sub;
+  const cv = [$('.ml-team.home'), $('.ml-team.away')];
+  for (const c of cv) c.style.visibility = 'hidden';
+
+  const stopFx = startFx($('.ml-fx'), t0, six);
+  // 3D：跟宣傳片一樣的燈光（AgX、室內環境光、主光從左上）
+  const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+  gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.AgXToneMapping; gl.toneMappingExposure = 1.2; gl.setClearColor(0, 0);
+  const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 60);
+  const pm = new THREE.PMREMGenerator(gl); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+  const hemi = new THREE.HemisphereLight(0xfffaf0, 0xb9ad9a, 1.1), key = new THREE.DirectionalLight(0xfff4e2, 1.15), fill = new THREE.DirectionalLight(0xdfeaff, 0.25);
+  key.position.set(-3, 6, 5); fill.position.set(5, 3, 2); sc.add(hemi, key, fill);
+
+  await preloadReal();
+  const people = [];   // { av, t, k, info, x, ry, ball }
+  const tex = loadBallTextures(), ballMat = makeBallMaterial(tex);
+  for (let t = 0; t < 2; t++) for (let k = 0; k < (teams[t] || []).length; k++) {
+    const info = teams[t][k], av = makePlayer(decodeLook(info.look), teamKit(t), 1);
+    await realReadyOf(av); av.g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); sc.add(av.g);
+    const p = { av, t, k, info, pose: info.pose || poses[t]?.[k] || 'wave' };
+    if (POSES[p.pose]?.ball) { p.ball = new THREE.Mesh(new THREE.SphereGeometry(0.118, 48, 32), ballMat); sc.add(p.ball); }
+    people.push(p);
+  }
+
+  const plates = people.map((p) => {
+    const d = document.createElement('div'); d.className = `ml-plate ${p.t ? 'away' : 'home'}${p.info.me ? ' me' : ''}`; d.dataset.k = String(p.t * 0.12 + p.k * 0.08);
+    const b = document.createElement('b'); b.textContent = p.info.name || '球員';
+    const s = document.createElement('span'); s.textContent = p.info.title || (p.info.bot ? '電腦球員' : '');
+    const e = document.createElement('em'); e.textContent = p.info.tier || ''; if (Number.isFinite(p.info.rating)) { const i = document.createElement('i'); i.textContent = p.info.rating.toLocaleString('zh-TW'); e.append(i); }
+    d.append(b); if (s.textContent) d.append(s); if (e.textContent) d.append(e);
+    if (p.info.me) { const y = document.createElement('span'); y.className = 'ml-you'; y.textContent = 'YOU'; d.append(y); }
+    $('.ml-plates').append(d); return d;
+  });
+
+  // 貼紙邊：把 3D 畫面（透明背景）往 20 個方向各偏一點、染成米白疊在下面，再加往右下的硬陰影
+  const tmp = document.createElement('canvas'), tc = tmp.getContext('2d'), tint = document.createElement('canvas'), tt = tint.getContext('2d');
+  function sticker(dst, w) {
+    const c = dst.getContext('2d'), W = dst.width, H = dst.height;
+    for (const x of [tmp, tint]) { x.width = W; x.height = H; }
+    tc.filter = 'saturate(1.2) contrast(1.06)'; tc.drawImage(gl.domElement, 0, 0, W, H); tc.filter = 'none';
+    const paint = (col) => { tt.globalCompositeOperation = 'source-over'; tt.clearRect(0, 0, W, H); tt.drawImage(tmp, 0, 0); tt.globalCompositeOperation = 'source-in'; tt.fillStyle = col; tt.fillRect(0, 0, W, H); };
+    c.clearRect(0, 0, W, H);
+    paint('rgba(16,23,35,0.35)'); c.drawImage(tint, w * 2.4, w * 2.2);
+    paint('#FFF4DF'); for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; c.drawImage(tint, Math.cos(a) * w, Math.sin(a) * w); }
+    c.drawImage(tmp, 0, 0);
+  }
+
+  // 3D 畫面（透明）在某個方框裡有沒有東西（含貼紙邊）：標題、進度條不可以蓋到人
+  function hits(rect) {
+    const box = el.getBoundingClientRect(), k = cv[0].width / Math.max(1, box.width), pad = 4;
+    const x = Math.max(0, Math.floor((rect.left - box.left - pad) * k)), y = Math.max(0, Math.floor((rect.top - box.top - pad) * k));
+    const w = Math.min(cv[0].width - x, Math.ceil((rect.width + pad * 2) * k)), h = Math.min(cv[0].height - y, Math.ceil((rect.height + pad * 2) * k));
+    if (w <= 0 || h <= 0) return false;
+    for (const c of cv) { const d = c.getContext('2d').getImageData(x, y, w, h).data; for (let i = 3; i < d.length; i += 16) if (d[i] > 10) return true; }
+    return false;
+  }
+  function shoot(D, aspect) {
+    const tan = Math.tan(THREE.MathUtils.degToRad(15));
+    cam.aspect = aspect; cam.position.set(0, 1.46, D); cam.lookAt(0, 1.32, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+    const halfW = D * tan * aspect, back = 0;   /* 四個人站同一排（使用者 12-05：高度、前後要一樣） */
+    // 每隊站在自己顏色區塊的中間（畫面 1/4、3/4 附近），兩個人靠在一起；外側的人站後面一點。
+    // 看起來的位置（半寬的比例）：靠中間 0.3、外側 0.72；站後面的人照透視換算回真正的 x
+    for (const p of people) {
+      const side = p.t ? -1 : 1, n = teams[p.t].length, outer = n > 1 && p.k === 1;
+      const a = n === 1 ? 0.52 : outer ? 0.71 : 0.34, z = outer ? -back : 0, x = -side * a * halfW * (D - z) / D;
+      const ry = n > 1 ? side * (outer ? 0.28 : -0.18) : side * 0.12;   // 同隊兩個人稍微往彼此轉，不朝對手
+      const av = p.av; av.g.position.set(x, 0, z); av.g.rotation.set(0, ry, 0); av.body && (av.body.position.y = 0);
+      if (av.real) { const r = av.real; r.ikW = 0; r.setW = 0; r.bumpW = 0; r.faceW = 0; r.faceLast = null; r.offY = null; }
+      for (let i = 0; i < 8; i++) { pose(av, p.pose, side); av.g.updateMatrixWorld(true); syncReal(av, 1 / 30); }
+      if (p.ball) { const B = av.real.B, h = wpos(B.middle_01_l).add(wpos(B.middle_01_r)).multiplyScalar(0.5); p.ball.position.copy(h).add(v3(0, 0.04, 0).add(v3(0, 0, 0.1).applyQuaternion(av.g.quaternion))); p.ball.rotation.set(0.4, 0.6 + p.k, 0); }
+    }
+    const w = Math.max(3, cv[0].height * 0.007);
+    for (let t = 0; t < 2; t++) {
+      for (const p of people) { p.av.g.visible = p.t === t; if (p.ball) p.ball.visible = p.t === t; }
+      gl.render(sc, cam); sticker(cv[t], w);
+    }
+    for (const p of people) { p.av.g.visible = true; if (p.ball) p.ball.visible = true; }
+  }
+  // ---- 6 對 6：上下切（使用者 12-05）——上半部我方 6 條、下半部對手 6 條；中線橫的、左邊低右邊高（跟背景一樣）
+  //      每條斜斜的（斜度跟 2 對 2 的中線一樣），每個人單獨拍、貼紙邊、剪在自己那一條裡
+  const one = document.createElement('canvas');
+  function strips(W, H) {   // y0/y1＝這一排的上下、cm＝這一排中間高度的中心 x、sk＝上面比下面往右偏多少、yd(x)＝中線在 x 的高度（畫布像素）
+    const vh = H / 100, hb = 0, yd = (x) => H / 2 + 2 * vh - 4 * vh * x / W, w = W / 6, sk = 0.13 * H / 2;   // hb＝中間帶子的一半高（使用者 12-05：不要帶子，上下直接貼在一起）
+    return [0, 1].map((t) => Array.from({ length: 6 }, (_, i) => ({ t, i, y0: t ? H / 2 + hb : 0, y1: t ? H : H / 2 - hb, hb, bl: i * w - sk / 2 - (i ? 0 : sk), br: (i + 1) * w - sk / 2 + (i === 5 ? sk : 0), cm: (i + 0.5) * w, w, sk, yd, H })));
+  }
+  const sxAt = (S, y) => S.cm + S.sk * (0.5 - (y - S.y0) / (S.y1 - S.y0));   // 斜條在高度 y 的中心
+  const stripPath = (c, S) => {   // 上排：上面是畫面頂、下面是中線；下排：上面是中線、下面是畫面底
+    const top = (x) => (S.t ? S.yd(x) + S.hb : 0), bot = (x) => (S.t ? S.H : S.yd(x) - S.hb);
+    c.beginPath(); c.moveTo(S.bl, bot(S.bl)); c.lineTo(S.br, bot(S.br)); c.lineTo(S.br + S.sk, top(S.br + S.sk)); c.lineTo(S.bl + S.sk, top(S.bl + S.sk)); c.closePath();
+  };
+  function paintStrips(G) {
+    el.querySelectorAll('.ml-strips').forEach((cs, t) => {
+      cs.width = cv[0].width; cs.height = cv[0].height; const c = cs.getContext('2d'), H = cs.height;
+      c.clearRect(0, 0, cs.width, H);
+      G[t].forEach((S, i) => {
+        c.save(); stripPath(c, S); c.clip(); c.fillStyle = STRIP[t][i]; c.fillRect(-S.sk, 0, cs.width + S.sk * 2, H);
+        c.fillStyle = 'rgba(0,0,0,0.12)'; const st = H / 40; for (let y = S.y0 + st / 2; y < S.y1 + st; y += st) for (let x = S.bl - st; x < S.br + S.sk + st; x += st) { const r = st * 0.26 * (0.4 + 0.6 * (y - S.y0) / (S.y1 - S.y0)); c.beginPath(); c.arc(x + (Math.round(y / st) % 2) * st / 2, y, r, 0, 6.29); c.fill(); }
+        const info = teams[t][i] || {}, ty = S.y0 + (S.y1 - S.y0) * (t ? 0.14 : 0.06); c.font = `400 ${(S.y1 - S.y0) * 0.3}px Anton, Oswald, sans-serif`; c.fillStyle = 'rgba(255,255,255,0.22)'; c.textAlign = 'center'; c.textBaseline = 'top'; c.fillText(info.pos || SIX_POS[i], sxAt(S, ty), ty);
+        c.restore();
+        c.strokeStyle = '#FFF4DF'; c.lineWidth = Math.max(2, H * 0.006); stripPath(c, S); c.stroke();
+      });
+    });
+  }
+  function shootSix(Vh, G) {
+    const W = cv[0].width, H = cv[0].height, rh = G[0][0].y1 - G[0][0].y0 + H * 0.02, tan = Math.tan(THREE.MathUtils.degToRad(15)), D = Vh / 2 / tan, lookY = 0.42 + Vh / 2;   // 每排看得到：膝蓋（0.42 公尺）以上
+    const bw = Math.ceil(G[0][0].w * 1.8), w = Math.max(2, H * 0.005);
+    gl.setSize(bw, rh, false); one.width = bw; one.height = rh;
+    cam.aspect = bw / rh; cam.position.set(0, lookY + 0.1, D); cam.lookAt(0, lookY, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+    const ctx = cv.map((c) => c.getContext('2d')); ctx.forEach((c) => c.clearRect(0, 0, W, H));
+    for (const p of people) { p.av.g.visible = false; if (p.ball) p.ball.visible = false; }
+    for (const p of people) {
+      const side = p.t ? -1 : 1, av = p.av, S = G[p.t][p.k]; if (!S) continue;
+      av.g.visible = true; av.g.position.set(0, POSES[p.pose]?.y || 0, 0); av.g.rotation.set(0, (p.k - 2.5) * -0.08 + 0.1, 0); av.body && (av.body.position.y = 0); av._tk = null;
+      if (av.real) { const r = av.real; r.ikW = 0; r.setW = 0; r.bumpW = 0; r.faceW = 0; r.faceLast = null; r.offY = null; }
+      for (let i = 0; i < 8; i++) { pose(av, p.pose, side); av.g.updateMatrixWorld(true); syncReal(av, 1 / 30); }
+      if (p.ball) { const B = av.real.B, h = wpos(B.middle_01_l).add(wpos(B.middle_01_r)).multiplyScalar(0.5); p.ball.position.copy(h).add(v3(0, 0.04, 0).add(v3(0, 0, 0.1).applyQuaternion(av.g.quaternion))); p.ball.rotation.set(0.4, 0.6 + p.k, 0); p.ball.visible = true; }
+      gl.render(sc, cam); sticker(one, w); av.g.visible = false; if (p.ball) p.ball.visible = false;
+      const dx = sxAt(S, S.y0 + rh * 0.5) - bw / 2, c = ctx[p.t]; c.save(); stripPath(c, S); c.clip(); c.drawImage(one, dx, S.y0); c.restore();
+      // 名條：膝蓋往上一點
+      const B = av.real?.B; if (B) { const at = wpos(B.calf_l).add(wpos(B.calf_r)).multiplyScalar(0.5).lerp(wpos(B.thigh_l).add(wpos(B.thigh_r)).multiplyScalar(0.5), 0.35); at.x = 0; at.z = 0; const v = at.project(cam), px = dx + (v.x + 1) / 2 * bw, py = S.y0 + (1 - v.y) / 2 * rh; p.plate = [px / W * 100, Math.min(py, S.y1 - rh * 0.08) / H * 100]; }
+    }
+    for (const p of people) p.av.g.visible = true;
+  }
+  function layoutSix() {
+    const Wc = el.clientWidth || 1, Hc = el.clientHeight || 1, dpr = Math.min(window.devicePixelRatio || 1, 1.5), W = Math.round(Wc * dpr), H = Math.round(Hc * dpr);
+    gl.setPixelRatio(1); for (const c of cv) { c.width = W; c.height = H; }
+    const G = strips(W, H); paintStrips(G);
+    let Vh = 1.85;   // 每排看得到的高度：膝蓋到頭上一點（舉高、跳起來的手會超出上緣，跟宣傳片一樣）
+    shootSix(Vh, G);   // 6 對 6 沒有另外的標題要避開（寫在中間的進度條上）
+    el.dataset.cam = Vh.toFixed(2);
+    people.forEach((p, i) => { if (p.plate) { plates[i].style.left = `clamp(${G[0][0].w / dpr * 0.45}px, ${p.plate[0]}%, calc(100% - ${G[0][0].w / dpr * 0.45}px))`;   /* 名條不跑出畫面 */ plates[i].style.top = `${p.plate[1]}%`; plates[i].style.maxWidth = `${G[0][0].w / dpr * 0.85}px`; } });
+    for (const c of cv) c.style.visibility = '';
+  }
+  function layout() {
+    if (six) return layoutSix();
+    const Wc = el.clientWidth || 1, Hc = el.clientHeight || 1, aspect = Wc / Hc, dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const W = Math.round(Wc * dpr), H = Math.round(Hc * dpr);
+    gl.setPixelRatio(1); gl.setSize(W, H, false); for (const c of cv) { c.width = W; c.height = H; }
+    // 鏡頭：跟宣傳片一樣 30 度、從正面略高往前看；畫面窄就往後退（左右半寬至少 1.5 公尺）
+    const tan = Math.tan(THREE.MathUtils.degToRad(15));
+    let D = Math.max(3.05, 1.5 / (tan * aspect));
+    const guard = [$('.ml-head')];   /* 只有標題不能蓋到人；名條、進度條在膝蓋大腿附近蓋到沒關係（使用者 12-05） */
+    for (let i = 0; i < 8; i++) { shoot(D, aspect); if (!guard.some((g) => hits(g.getBoundingClientRect()))) break; D *= 1.06; }
+    el.dataset.cam = D.toFixed(2);
+    // 名條：大腿～膝蓋之間
+    people.forEach((p, i) => {
+      const B = p.av.real?.B; if (!B) return;
+      const knee = wpos(B.calf_l).add(wpos(B.calf_r)).multiplyScalar(0.5), thigh = wpos(B.thigh_l).add(wpos(B.thigh_r)).multiplyScalar(0.5), at = knee.lerp(thigh, 0.3);
+      at.x = p.av.g.position.x; at.z = p.av.g.position.z; const v = at.project(cam);
+      plates[i].style.left = `${((v.x + 1) / 2) * 100}%`; plates[i].style.top = `${((1 - v.y) / 2) * 100}%`;
+    });
+    for (const c of cv) c.style.visibility = '';
+  }
+  layout();
+  // 人物、名條：等模型都準備好才進場，最快在橘綠撞完（0.85 秒）之後
+  { const td = Math.max(0, 0.85 - (performance.now() - t0) / 1000); el.style.setProperty('--td', `${td}s`); for (const d of plates) d.style.animationDelay = `${td + 0.5 + Number(d.dataset.k)}s`; el.classList.add('go'); }
+  let rz = 0; const onResize = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(layout); };
+  addEventListener('resize', onResize);
+
+  return {
+    el,
+    progress(n, label) { const v = Math.max(0, Math.min(100, Math.floor(Number(n) || 0))); $('.ml-pct span').textContent = String(v); $('.ml-track i').style.width = `${v}%`; $('.ml-track').setAttribute('aria-valuenow', String(v)); if (label) $('.ml-stage').textContent = label; },
+    relayout: layout,
+    destroy() { stopFx(); removeEventListener('resize', onResize); for (const p of people) sc.remove(p.av.g); gl.dispose(); el.remove(); },
+  };
+}
