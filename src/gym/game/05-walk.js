@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------- free walk: WASD / arrows + drag to look, joystick on phones, click the floor to walk there
 const walk = { on: false, x: 0, z: 0, yaw: 0, pitch: -0.04, keys: new Set(), target: null, joy: { x: 0, y: 0 }, zoneKey: '', lastZ: 0, saved: null, look: null, off: new Set(), sit: null, hold: null, focus: null, lastF: 0, score: [0, 0], sets: [0, 0], drinks: 0, dark: false, open: new Set(), bags: new Map(), spike: null, paused: false, clickT: 0 };
 const EYE = 1.62, RADIUS = 0.32;
-const targetMark = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 32), new THREE.MeshBasicMaterial({ color: 0xc4552a, transparent: true, opacity: 0.9, depthWrite: false }));
+const targetMark = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 32), new THREE.MeshBasicMaterial({ color: 0xc4552a, transparent: true, opacity: 0.9, depthWrite: false, ...FLOOR_PO }));
 targetMark.rotation.x = -Math.PI / 2; targetMark.visible = false; scene.add(targetMark);
 // 手機進導覽：整個畫面給 3D（瀏覽器支援的話也進系統全螢幕），右上角只留「⋯」和「✕」
 const isPhone = () => matchMedia('(pointer: coarse) and (max-width: 900px), (pointer: coarse) and (max-height: 520px)').matches;

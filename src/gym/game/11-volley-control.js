@@ -1425,7 +1425,7 @@ function vbManualSetPathMake() {
   x.lineWidth = 6; for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, c = Math.cos(a), s = Math.sin(a); x.beginPath(); x.moveTo(128 + c * 94, 128 + s * 94); x.lineTo(128 + c * 112, 128 + s * 112); x.stroke(); }
   const ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })); ring.renderOrder = 6;
   // 沒對準時地上的落點
-  const floor = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 48), new THREE.MeshBasicMaterial({ color: '#E9CE8A', transparent: true, depthWrite: false, side: THREE.DoubleSide })); floor.rotation.x = -Math.PI / 2;
+  const floor = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 48), new THREE.MeshBasicMaterial({ color: '#E9CE8A', transparent: true, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); floor.rotation.x = -Math.PI / 2;
   const g = new THREE.Group(); g.add(ribbon, ring, floor); g.visible = false; g.traverse((o) => { o.userData.noPick = true; }); scene.add(g);
   return (VB.setPath = { g, N, ribbon, ring, floor, v: new THREE.Vector3(), mix: 0, fade: 0, on: false, t: 0, gold: new THREE.Color('#E9CE8A'), mint: new THREE.Color('#4FEBA6') });
 }
@@ -1802,7 +1802,7 @@ function vbWarmShaders() {
 }
 // ---- 地上的圈：紅／白＝球會掉在你附近（紅＝重扣），黃＝攻擊點（舉過來的球會經過那裡），藍＝你是舉球員：隊友接起來的球到舉球高度的地方
 function vbRings() {
-  const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
+  const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
   if (!VB.ringLand) { VB.ringLand = mk(0.28, 0.36, '#FFFFFF'); VB.ringSet = mk(0.42, 0.52, '#F2B705'); VB.ringPass = mk(0.36, 0.46, '#3E9BFF'); vbWarmShaders(); }
   const pr0 = vmPassRing() || vbManualSetLanding();   /* 地上畫出要站過去碰球的落點 */ VB.ringPass.visible = !!pr0; if (pr0) VB.ringPass.position.set(pr0.x, 0.02, pr0.z);
   const t = VB.target; VB.ringLand.visible = !!t && VBSettings.values.landing;
@@ -2211,7 +2211,7 @@ function rkSpectate(d) {
   // 球場：先用代號找；找不到（例如規劃還沒同步）就用訊息帶來的位置和方向
   const c = rkCourts().find((q) => q.key === d.key) || (d.cw ? { key: d.key, cx: d.cw[0], cz: d.cw[1], yaw: d.cw[2], k: d.cw[3] } : null); if (!c) return;
   let e = RKV.get(d.key);
-  if (!e) { const m = rkBallMesh(c.k), sh = new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.3, depthWrite: false })); sh.rotation.x = -Math.PI / 2; scene.add(m); scene.add(sh); e = { m, sh }; RKV.set(d.key, e); }
+  if (!e) { const m = rkBallMesh(c.k), sh = new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.3, depthWrite: false, ...FLOOR_PO })); sh.rotation.x = -Math.PI / 2; scene.add(m); scene.add(sh); e = { m, sh }; RKV.set(d.key, e); }
   e.c = c; e.path = rkPath(RK_SPEC[c.k], d.p, d.v); e.t = 0.05; e.p0 = d.p;
 }
 // 別人跟 AI 打：AI 的位置跟著他的狀態一起送過來，旁觀的人也看得到 AI 球員

@@ -1003,7 +1003,7 @@ function vbAimRing() {
   const a = !show ? null : walk.jserve ? walk.jserve.aim : walk.serve ? walk.serve.aim : vbServeAim();
   // 紅色目標圈：外圈、半透明底、十字、中心點；旁邊標「離網幾 m」（出界或從標誌桿外過網＝灰色＋標出來）
   if (!VB.aim) {
-    const g = new THREE.Group(), M2 = (o = 0.95) => new THREE.MeshBasicMaterial({ color: '#E5484D', transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
+    const g = new THREE.Group(), M2 = (o = 0.95) => new THREE.MeshBasicMaterial({ color: '#E5484D', transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO });
     const parts = [new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 40), M2()), new THREE.Mesh(new THREE.CircleGeometry(0.62, 40), M2(0.22)), new THREE.Mesh(new THREE.CircleGeometry(0.09, 20), M2()), new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.05), M2(0.8)), new THREE.Mesh(new THREE.PlaneGeometry(0.05, 1.8), M2(0.8))];
     for (const m of parts) { m.rotation.x = -Math.PI / 2; m.renderOrder = 3; g.add(m); }
     // 從底線斜斜看過去地上的圈會很扁：再加一個浮在空中、往下指的紅色倒三角＋一道淡淡的光柱
@@ -1178,7 +1178,7 @@ const ballShadows = [];
 function ballShadowSync() {
   for (let i = 0; i < Math.max(balls.length, ballShadows.length); i++) {
     let m = ballShadows[i];
-    if (!m && i < balls.length) { m = new THREE.Mesh(new THREE.CircleGeometry(0.13 * BALL_VIS, 20), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; ballShadows.push(m); }
+    if (!m && i < balls.length) { m = new THREE.Mesh(new THREE.CircleGeometry(0.13 * BALL_VIS, 20), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; ballShadows.push(m); }
     if (!m) continue;
     if (i >= balls.length) { m.visible = false; continue; }
     if (!m.parent) ballsGroup.add(m);

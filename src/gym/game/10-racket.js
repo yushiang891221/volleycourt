@@ -128,9 +128,9 @@ function rkStart(c, o = {}) {
   if (!RK.netOp) RK.P[-RK.my] = rkMkPlayer(-RK.my, '#E5484D', 'AI・' + RK_LV[RK.opt.lv].name, true);
   else { const p2 = NET.peers.get(RK.netOp); RK.P[-RK.my] = { side: -RK.my, remote: true, name: p2 ? p2.n : '對手', x: -RK.my * 4, z: 0, vx: 0, vz: 0 }; }
   RK.ballM = rkBallMesh(RK.k); scene.add(RK.ballM);
-  RK.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false })); RK.shadow.rotation.x = -Math.PI / 2; scene.add(RK.shadow);
+  RK.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false, ...FLOOR_PO })); RK.shadow.rotation.x = -Math.PI / 2; scene.add(RK.shadow);
   RK.trailN = 18; RK.trailPts = []; RK.trail = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: RK.trailN }, () => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.45 })); RK.trail.frustumCulled = false; scene.add(RK.trail);
-  const ring = (a, b, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
+  const ring = (a, b, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
   RK.landM = ring(0.1, 0.16, '#FFFFFF'); RK.stanceM = ring(0.34, 0.42, '#FFFFFF');
   STA.v = 1; STA.lock = false; RK.cam = null; RK.look = null; RK.hitN = 0; RK.rally = 0; RK.bounceReq = 0; RK.waitPt = null; RK.acc = 0; RK.clock = 0; RK.next = null;
   if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }

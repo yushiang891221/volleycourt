@@ -20,6 +20,9 @@ scene.background = PAPER.clone();
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
 const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 600);
+// 地板上的圈圈（落點、教學目標、進度圈、影子）：深度往前推。第一人稱視線貼著地板，球場色塊本身也往前推過，
+//   圈圈只高幾公分的話 6 公尺外就開始被吃掉、10 公尺外整個不見（2026-12-05 手機回報、電腦第一人稱實測同樣）
+const FLOOR_PO = { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 };
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = !reduceMotion;
 controls.dampingFactor = 0.12;

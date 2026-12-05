@@ -110,7 +110,7 @@ function openReplay() {
   rpLive(false);
   walk.paused = true; walk.keys.clear(); unlockMouse(); closeCamView(true);
   // 落地點、擊球點、最高點標記（時間到了才出現）
-  for (const b of A.bounces) { const ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.24, 32), new THREE.MeshBasicMaterial({ color: '#FF4D4F', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(b.x, 0.03, b.z); ring.visible = false; RP.g.add(ring); RP.marks.push({ t: b.t, o: ring, life: 4 }); }
+  for (const b of A.bounces) { const ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.24, 32), new THREE.MeshBasicMaterial({ color: '#FF4D4F', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); ring.rotation.x = -Math.PI / 2; ring.position.set(b.x, 0.03, b.z); ring.visible = false; RP.g.add(ring); RP.marks.push({ t: b.t, o: ring, life: 4 }); }
   for (const h of A.hits) { const sp = labelSprite(`${KMH(h.v || 0)} km/h`, '#F2B705'); sp.position.set(h.x, h.y + 0.55, h.z); sp.visible = false; RP.g.add(sp); RP.marks.push({ t: h.t, o: sp, life: 2.2 }); }
   for (const a of A.apex) { const sp = labelSprite(`最高 ${a.y.toFixed(1)} m`, '#5BC0EB', 0.8); sp.position.set(a.x, a.y + 0.35, a.z); sp.visible = false; RP.g.add(sp); RP.marks.push({ t: a.t, o: sp, life: 1.6 }); }
   // 畫面角落的資訊（錄進影片裡）

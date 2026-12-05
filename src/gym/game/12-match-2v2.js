@@ -420,9 +420,9 @@ const LAND_FLAG = { g: null, t: 0 };
 function vmMark(x, z, inside) {
   if (LAND_FLAG.g) vmFxDrop(LAND_FLAG.g);
   const col = inside ? '#2FBF71' : '#E5484D', g = new THREE.Group();
-  const foot = new THREE.Mesh(new THREE.CircleGeometry(BALL_R, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false }));
+  const foot = new THREE.Mesh(new THREE.CircleGeometry(BALL_R, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false, ...FLOOR_PO }));
   foot.rotation.x = -Math.PI / 2; foot.position.y = 0.012; g.add(foot);
-  const rim = new THREE.Mesh(new THREE.RingGeometry(BALL_R - 0.008, BALL_R + 0.006, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+  const rim = new THREE.Mesh(new THREE.RingGeometry(BALL_R - 0.008, BALL_R + 0.006, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO }));
   rim.rotation.x = -Math.PI / 2; rim.position.y = 0.014; g.add(rim);
   cyl(g, 0.009, 0.009, 1.15, '#F4F4F0', 0, 0, 0);   // 旗桿：插在正中間
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const c = cv.getContext('2d');
