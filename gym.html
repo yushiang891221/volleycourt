@@ -657,12 +657,12 @@ html.phone-walk .wk-use { top: auto; bottom: 214px; left: max(10px, env(safe-are
 /* 排球動作鍵：右下角一顆大的「扣球」，旁邊圍兩圈技能鍵（像手遊的技能盤） */
 .vpad { position: absolute; right: max(18px, env(safe-area-inset-right, 0px)); bottom: max(22px, env(safe-area-inset-bottom, 0px)); width: 78px; height: 78px; pointer-events: none !important; }
 .vpad[hidden] { display: none; }
-.vpad button { --s: 54px; position: absolute; left: 50%; top: 50%; width: var(--s); height: var(--s); min-height: 0; margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); padding: 0; transform: translate(var(--dx, 0px), var(--dy, 0px)); border-radius: 50%; pointer-events: auto; background: radial-gradient(circle at 50% 32%, rgba(64,84,118,.88), rgba(18,26,40,.88)); color: #fff; border: 2px solid rgba(242,183,5,.8); font-size: 13px; font-weight: 800; letter-spacing: .02em; box-shadow: 0 3px 10px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.22); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .08s, filter .08s; display: grid; place-items: center; align-content: center; line-height: 1.1; }
+.vpad button { --s: 54px; position: absolute; left: 50%; top: 50%; width: var(--s); height: var(--s); min-height: 0; margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); padding: 0; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--k, 1)); border-radius: 50%; pointer-events: auto; background: radial-gradient(circle at 50% 32%, rgba(64,84,118,.88), rgba(18,26,40,.88)); color: #fff; border: 2px solid rgba(242,183,5,.8); font-size: 13px; font-weight: 800; letter-spacing: .02em; box-shadow: 0 3px 10px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.22); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .08s, filter .08s; display: grid; place-items: center; align-content: center; line-height: 1.1; }
 .vpad button small { display: block; font-size: 9.5px; font-weight: 600; opacity: .7; }
 .vpad button.sm { --s: 46px; font-size: 12px; }
 .vpad button.main { --s: 78px; font-size: 18px; color: #1B2638; background: radial-gradient(circle at 50% 30%, #FFD84F, #E39B00); border-color: rgba(255,255,255,.85); }
 .vpad button.main small { opacity: .75; }
-.vpad button.on { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(.88); filter: brightness(1.3); }
+.vpad button.on { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .88)); filter: brightness(1.3); }
 .walk-ui:has(.rp:not([hidden])) .vpad, .walk-ui:has(.rp:not([hidden])) .joy, .walk-ui:has(.vmodal:not([hidden])) .vpad { display: none; }
 .walk-target { position: absolute; width: 0; height: 0; pointer-events: none; }
 
@@ -878,8 +878,8 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .vpad button.tb-block { --dx: 2px; --dy: -106px; }
 .vpad button.tb-jump { --dx: -164px; --dy: -56px; --s: 56px; font-size: 19px; }
 .vpad button.tb-pass { --dx: -176px; --dy: 18px; --s: 50px; font-size: 16px; }
-.vpad button.tb.hot { opacity: 1; border-color: #FFF3B0; box-shadow: 0 0 0 4px rgba(242,183,5,.55), 0 0 22px rgba(242,183,5,.8); transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(1.1); }
-.vpad button.tb.on { opacity: 1; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(.9); filter: brightness(1.3); }
+.vpad button.tb.hot { opacity: 1; border-color: #FFF3B0; box-shadow: 0 0 0 4px rgba(242,183,5,.55), 0 0 22px rgba(242,183,5,.8); transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * 1.1)); }
+.vpad button.tb.on { opacity: 1; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .9)); filter: brightness(1.3); }
 .vpad button.tb[hidden] { display: none; }
 .tmenu { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 12px; font-size: 22px; line-height: 1; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; }
 .tmenu[hidden] { display: none; }
@@ -991,7 +991,10 @@ body.touch-ui .vpad { right: max(44px, env(safe-area-inset-right, 0px)); bottom:
 .tlay[hidden], .tlay-bar[hidden] { display: none; }
 .tlay-bar { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(15,23,36,.88); color: #fff; font-size: 12px; z-index: 40; }
 .tlay-bar button { min-height: 0; padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; }
+.tlay-bar { flex-wrap: wrap; justify-content: center; width: max-content; max-width: min(560px, 92vw); } .tlay-bar span, .tlay-bar button, .tlay-size { white-space: nowrap; }
 body.tb-edit .vpad button.tb { opacity: 1; outline: 2px dashed #FFD84F; outline-offset: 3px; }
+body.tb-edit .vpad button.tb.tsel { outline: 3px solid #4FEBA6; }
+.tlay-size { display: flex; align-items: center; gap: 6px; } .tlay-size b { min-width: 2em; text-align: center; color: #FFD84F; } .tlay-size input { width: 110px; accent-color: #FFD84F; } .tlay-size output { min-width: 3em; font-variant-numeric: tabular-nums; }
 body.lobby-mode .tlay { display: none !important; }
 
 /* 手機遊戲 HUD：依可視區縮放，讓練習與 6 對 6 設定保留球場視野。 */
@@ -1066,18 +1069,19 @@ body.touch-ui .walk-ui:has(#rk-menu:not([hidden])) #wk-use { display: none !impo
   }
   body.touch-ui .joy i { left: 50%; top: 50%; width: 42%; height: 42%; margin: -21% 0 0 -21%; }
   body.touch-ui .joy .joy-run { top: -26px; }
+  /* 12-05 使用者：按鍵太小、難按 → 整組放大、往左上移到大拇指自然伸到的位置（像 MOBA 手遊：大顆攻擊鍵＋旁邊一圈技能鍵）；扣球最大 */
   body.touch-ui .vpad {
-    --pad-u: clamp(42px, 12vh, 58px); right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px));
-    width: calc(var(--pad-u) * 1.35); height: calc(var(--pad-u) * 1.35);
+    --pad-u: clamp(54px, 15.5vh, 74px); right: max(48px, calc(env(safe-area-inset-right, 0px) + 26px)); bottom: max(40px, calc(env(safe-area-inset-bottom, 0px) + 22px));
+    width: calc(var(--pad-u) * 1.55); height: calc(var(--pad-u) * 1.55);
   }
-  body.touch-ui .vpad button.tb { --s: var(--pad-u); font-size: clamp(12px, 3vh, 16px); }
-  body.touch-ui .vpad button.tb small { font-size: clamp(9px, 2.2vh, 10px); }
-  body.touch-ui .vpad button.tb-spike { --s: calc(var(--pad-u) * 1.35); font-size: clamp(18px, 4.5vh, 24px); }
-  body.touch-ui .vpad button.tb-bump { --dx: calc(var(--pad-u) * -1.6); --dy: calc(var(--pad-u) * .12); }
-  body.touch-ui .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.38); --dy: calc(var(--pad-u) * -1.38); }
-  body.touch-ui .vpad button.tb-block { --dx: calc(var(--pad-u) * .03); --dy: calc(var(--pad-u) * -1.78); }
-  body.touch-ui .vpad button.tb-jump { --dx: calc(var(--pad-u) * -2.5); --dy: calc(var(--pad-u) * -.85); --s: calc(var(--pad-u) * .86); font-size: clamp(11px, 2.8vh, 14px); }
-  body.touch-ui .vpad button.tb-pass { --dx: calc(var(--pad-u) * -2.65); --dy: calc(var(--pad-u) * .28); --s: calc(var(--pad-u) * .8); font-size: clamp(10px, 2.4vh, 12px); }
+  body.touch-ui .vpad button.tb { --s: var(--pad-u); font-size: clamp(15px, 3.8vh, 20px); opacity: .8; }
+  body.touch-ui .vpad button.tb small { font-size: clamp(9px, 2.3vh, 11px); }
+  body.touch-ui .vpad button.tb-spike { --s: calc(var(--pad-u) * 1.55); font-size: clamp(22px, 5.8vh, 30px); opacity: .92; }
+  body.touch-ui .vpad button.tb-bump { --dx: calc(var(--pad-u) * -1.5); --dy: calc(var(--pad-u) * .1); }
+  body.touch-ui .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.12); --dy: calc(var(--pad-u) * -1.12); }
+  body.touch-ui .vpad button.tb-block { --dx: calc(var(--pad-u) * .03); --dy: calc(var(--pad-u) * -1.58); }
+  body.touch-ui .vpad button.tb-jump { --dx: calc(var(--pad-u) * -2.55); --dy: calc(var(--pad-u) * -.95); --s: calc(var(--pad-u) * .9); font-size: clamp(14px, 3.4vh, 18px); }
+  body.touch-ui .vpad button.tb-pass { --dx: calc(var(--pad-u) * -2.75); --dy: calc(var(--pad-u) * .35); --s: calc(var(--pad-u) * .8); font-size: clamp(12px, 2.8vh, 15px); }
   body.touch-ui .sta { width: min(170px, 24vw); height: 10px; }
 
   body.touch-ui .vb-settings {
@@ -1846,6 +1850,9 @@ scene.background = PAPER.clone();
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
 const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 600);
+// 地板上的圈圈（落點、教學目標、進度圈、影子）：深度往前推。第一人稱視線貼著地板，球場色塊本身也往前推過，
+//   圈圈只高幾公分的話 6 公尺外就開始被吃掉、10 公尺外整個不見（2026-12-05 手機回報、電腦第一人稱實測同樣）
+const FLOOR_PO = { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 };
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = !reduceMotion;
 controls.dampingFactor = 0.12;
@@ -6262,7 +6269,7 @@ $('w-exit').addEventListener('click', () => { netLeave(true); window.__leavingOk
 // ---------------------------------------------------------------- free walk: WASD / arrows + drag to look, joystick on phones, click the floor to walk there
 const walk = { on: false, x: 0, z: 0, yaw: 0, pitch: -0.04, keys: new Set(), target: null, joy: { x: 0, y: 0 }, zoneKey: '', lastZ: 0, saved: null, look: null, off: new Set(), sit: null, hold: null, focus: null, lastF: 0, score: [0, 0], sets: [0, 0], drinks: 0, dark: false, open: new Set(), bags: new Map(), spike: null, paused: false, clickT: 0 };
 const EYE = 1.62, RADIUS = 0.32;
-const targetMark = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 32), new THREE.MeshBasicMaterial({ color: 0xc4552a, transparent: true, opacity: 0.9, depthWrite: false }));
+const targetMark = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 32), new THREE.MeshBasicMaterial({ color: 0xc4552a, transparent: true, opacity: 0.9, depthWrite: false, ...FLOOR_PO }));
 targetMark.rotation.x = -Math.PI / 2; targetMark.visible = false; scene.add(targetMark);
 // 手機進導覽：整個畫面給 3D（瀏覽器支援的話也進系統全螢幕），右上角只留「⋯」和「✕」
 const isPhone = () => matchMedia('(pointer: coarse) and (max-width: 900px), (pointer: coarse) and (max-height: 520px)').matches;
@@ -7562,7 +7569,7 @@ function vbAimRing() {
   const a = !show ? null : walk.jserve ? walk.jserve.aim : walk.serve ? walk.serve.aim : vbServeAim();
   // 紅色目標圈：外圈、半透明底、十字、中心點；旁邊標「離網幾 m」（出界或從標誌桿外過網＝灰色＋標出來）
   if (!VB.aim) {
-    const g = new THREE.Group(), M2 = (o = 0.95) => new THREE.MeshBasicMaterial({ color: '#E5484D', transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
+    const g = new THREE.Group(), M2 = (o = 0.95) => new THREE.MeshBasicMaterial({ color: '#E5484D', transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO });
     const parts = [new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 40), M2()), new THREE.Mesh(new THREE.CircleGeometry(0.62, 40), M2(0.22)), new THREE.Mesh(new THREE.CircleGeometry(0.09, 20), M2()), new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.05), M2(0.8)), new THREE.Mesh(new THREE.PlaneGeometry(0.05, 1.8), M2(0.8))];
     for (const m of parts) { m.rotation.x = -Math.PI / 2; m.renderOrder = 3; g.add(m); }
     // 從底線斜斜看過去地上的圈會很扁：再加一個浮在空中、往下指的紅色倒三角＋一道淡淡的光柱
@@ -7737,7 +7744,7 @@ const ballShadows = [];
 function ballShadowSync() {
   for (let i = 0; i < Math.max(balls.length, ballShadows.length); i++) {
     let m = ballShadows[i];
-    if (!m && i < balls.length) { m = new THREE.Mesh(new THREE.CircleGeometry(0.13 * BALL_VIS, 20), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; ballShadows.push(m); }
+    if (!m && i < balls.length) { m = new THREE.Mesh(new THREE.CircleGeometry(0.13 * BALL_VIS, 20), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; ballShadows.push(m); }
     if (!m) continue;
     if (i >= balls.length) { m.visible = false; continue; }
     if (!m.parent) ballsGroup.add(m);
@@ -10133,7 +10140,7 @@ function openReplay() {
   rpLive(false);
   walk.paused = true; walk.keys.clear(); unlockMouse(); closeCamView(true);
   // 落地點、擊球點、最高點標記（時間到了才出現）
-  for (const b of A.bounces) { const ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.24, 32), new THREE.MeshBasicMaterial({ color: '#FF4D4F', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(b.x, 0.03, b.z); ring.visible = false; RP.g.add(ring); RP.marks.push({ t: b.t, o: ring, life: 4 }); }
+  for (const b of A.bounces) { const ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.24, 32), new THREE.MeshBasicMaterial({ color: '#FF4D4F', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); ring.rotation.x = -Math.PI / 2; ring.position.set(b.x, 0.03, b.z); ring.visible = false; RP.g.add(ring); RP.marks.push({ t: b.t, o: ring, life: 4 }); }
   for (const h of A.hits) { const sp = labelSprite(`${KMH(h.v || 0)} km/h`, '#F2B705'); sp.position.set(h.x, h.y + 0.55, h.z); sp.visible = false; RP.g.add(sp); RP.marks.push({ t: h.t, o: sp, life: 2.2 }); }
   for (const a of A.apex) { const sp = labelSprite(`最高 ${a.y.toFixed(1)} m`, '#5BC0EB', 0.8); sp.position.set(a.x, a.y + 0.35, a.z); sp.visible = false; RP.g.add(sp); RP.marks.push({ t: a.t, o: sp, life: 1.6 }); }
   // 畫面角落的資訊（錄進影片裡）
@@ -11063,9 +11070,9 @@ function rkStart(c, o = {}) {
   if (!RK.netOp) RK.P[-RK.my] = rkMkPlayer(-RK.my, '#E5484D', 'AI・' + RK_LV[RK.opt.lv].name, true);
   else { const p2 = NET.peers.get(RK.netOp); RK.P[-RK.my] = { side: -RK.my, remote: true, name: p2 ? p2.n : '對手', x: -RK.my * 4, z: 0, vx: 0, vz: 0 }; }
   RK.ballM = rkBallMesh(RK.k); scene.add(RK.ballM);
-  RK.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false })); RK.shadow.rotation.x = -Math.PI / 2; scene.add(RK.shadow);
+  RK.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.35, depthWrite: false, ...FLOOR_PO })); RK.shadow.rotation.x = -Math.PI / 2; scene.add(RK.shadow);
   RK.trailN = 18; RK.trailPts = []; RK.trail = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: RK.trailN }, () => new THREE.Vector3())), new THREE.LineBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.45 })); RK.trail.frustumCulled = false; scene.add(RK.trail);
-  const ring = (a, b, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
+  const ring = (a, b, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
   RK.landM = ring(0.1, 0.16, '#FFFFFF'); RK.stanceM = ring(0.34, 0.42, '#FFFFFF');
   STA.v = 1; STA.lock = false; RK.cam = null; RK.look = null; RK.hitN = 0; RK.rally = 0; RK.bounceReq = 0; RK.waitPt = null; RK.acc = 0; RK.clock = 0; RK.next = null;
   if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
@@ -11605,7 +11612,7 @@ const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: nul
 // 球速（球的時間倍率）：很慢 0.55、慢 0.7（預設）、正常 1；預測出來的時間都換算成真實時間，提示、輔助、AI 才會對得上
 const VB_SPEEDS = [[0.55, '很慢'], [0.7, '慢'], [1, '正常']];
 // Room ball speed starts at the original default, never from personal storage.
-const VB_REACH = { atk: 0.5, recv: 0.95, set: 0.45 };   // 2026-11-23 使用者：攻擊碰得到的範圍要很小（以前 1.0 m，手離球 1 m 還打得到、球被拉過去）；手掌中心 0.5 m 內才碰得到
+const VB_REACH = { atk: 0.62, recv: 0.95, set: 0.45 };   // 2026-12-05 玩家回報太難：攻擊 0.5→0.62 m（打正的範圍 0.25→0.3 m）。 2026-11-23 使用者：攻擊碰得到的範圍要很小（以前 1.0 m，手離球 1 m 還打得到、球被拉過去）；手掌中心 0.5 m 內才碰得到
 const vbFwd = () => [-Math.sin(walk.yaw), -Math.cos(walk.yaw)];
 // 背舉：雙手在頭上往後上方推
 POSE.setBack = pair({ e: [-0.38, -0.6, -0.32], w: [-0.19, -0.06, -0.19], f: [0.03, 0.96, 0.25], n: [0.2, 0.3, -0.93], c: 0.1 }, [0, 0.38, -0.3], 0.5);
@@ -12078,6 +12085,19 @@ function vbClearAir() {
   if (walk.air) vbSpikeCamOffset(walk.air, 0);
   walk.air = null;
 }
+// ---- 助跑修正（輔助開著才有）：舉給你的球，起跳時看球到手的高度時你會在哪裡，把空中的水平速度往那邊修，最多改 1.6 m/s（約 0.5～0.7 m）
+function vbApproachFix(a) {
+  if (!VB.assist) return;
+  const sp = VB.setSpot; if (!sp || sp.jumped || performance.now() > sp.until || !balls.includes(sp.b)) return;
+  const b = sp.b, bp = b.m.position; if (Math.hypot(bp.x - walk.x, bp.z - walk.z) > 6) return;
+  const T = (2 * a.vy) / a.g, hy = camera.position.y + 0.75 + (a.vy * a.vy) / (2 * a.g) - 0.1, pr = vbPredict(bp, b.v, hy); if (!pr) return;
+  const t = clamp(pr.t, 0.25, T * 0.85); if (pr.t > T + 0.3) return;
+  const [fx, fz] = vbFwd(), tx = pr.x - fx * 0.35 + fz * 0.12, tz = pr.z - fz * 0.35 - fx * 0.12;   // 身體要在的位置＝球減掉手在身體前右方的偏移（vbHand）
+  if (Math.hypot(tx - walk.x, tz - walk.z) > 2.5) return;   // 差太遠＝自己沒跑到，不硬拉
+  let dx = (tx - walk.x) / t - a.vx, dz = (tz - walk.z) / t - a.vz; const m = Math.hypot(dx, dz), cap = 1.6;
+  if (m > cap) { dx *= cap / m; dz *= cap / m; }
+  a.vx += dx; a.vz += dz;
+}
 function vbJump(kind, held = false, go = false) {   // held＝用空白鍵／跳躍鈕起跳（放開會提早落下）；go＝前搖做完、真的離地
   if (walk.emote?.keyframes) return;
   if (walk.air || walk.sit || walk.serve || walk.paused || walk.spike || (walk.jumpPrep && !go)) return;
@@ -12094,6 +12114,7 @@ function vbJump(kind, held = false, go = false) {   // held＝用空白鍵／跳
   const snap = block ? 1 : 1.127, lift = block ? 1 : 1.139;   /* 2026-11-23 使用者：攻擊跳要高一點、滯空久一點點 → 重力×1.127、初速×1.139：高約 +15%、滯空約 +1%（比原本 1.12 那版 +7%） */
   walk.air = { held: held && !block, g: JUMP_G * hk * snap, y: 0, vy: (block ? 4.3 : vbJumpVy(hs)) * tired * Math.sqrt(hk) * lift, vx: hv[0] * (block ? 0.2 : 0.35), vz: hv[1] * (block ? 0.2 : 0.35), block, t: 0, x0: walk.x, z0: walk.z };
   const a = walk.air;
+  if (!block) vbApproachFix(a);   /* 2026-12-05 玩家回報助跑很難剛好到打點：輔助開著時，起跳那一下把衝勁往球的方向修一點 */
   a.camK = !block && VBSettings.values.cameraAssist && balls.some(b => b.rest <= 0.2 && b.v.lengthSq() > 0 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) <= 4) ? camK : 0;
   a.camT = 2 * a.vy / a.g; a.camOff = 0;
   tutEv('jump', { block, speed: hs });
@@ -12239,7 +12260,7 @@ function vbShotVel(p, tx, tz, spd) {
 }
 function vbHitAttack(b, d, tip, chg = null) {
   const pb = b.m.position.clone(), H = vbHand(), dy = pb.y - H.y, air = !!walk.air, ct = vbCourt(), p = pb.clone();   // 從球現在的位置打出去（不再把球移到手上）   // 球貼在手掌前面出去
-  let q = 1 - (Math.max(0, d - 0.25) / (VB_REACH.atk - 0.25)) * 0.5, note = '';   // 手離球 0.25 m 以內都算打正
+  let q = 1 - (Math.max(0, d - 0.3) / (VB_REACH.atk - 0.3)) * 0.5, note = '';   // 手離球 0.3 m 以內都算打正
   if (dy < -0.3) { q *= 0.72; note = '打晚了'; } else if (dy > 0.3) { q *= 0.85; note = '打早了'; }
   const low = !tip && pb.y < NETS[state.net].h + BALL_R;   // 球比網子上緣低：扣不下去，只能往上推過網（慢、軟）
   const C = air && !tip ? vbChargeOf(chg == null ? 0.55 : chg, chg == null ? null : ROLE_SUPER[vbMyRole()]) : null;   // 蓄力（沒有蓄力的手機按鈕＝中等力道）
@@ -12421,7 +12442,7 @@ function vbRecvStep() {
   const [fx0, fz0] = vbFwd(), dv = walk.dive, rk = r.dive ? 0 : (walk.recvTilt || 0) / 0.8, side = rk * 0.36, fwd = r.dive ? 0.55 : 0.42 - 0.1 * Math.abs(rk);   // 滑鼠往右＝右肩高、左肩低 → 手被帶到右邊（接右邊的球）
   const cx = walk.x + fx0 * fwd - fz0 * side, cz = walk.z + fz0 * fwd + fx0 * side;
   if (r.dive && (!dv || dv.t < 0.12)) { if (!dv) { tutEv('recvMiss', {}); walk.recv = null; } return; }
-  const R = r.dive ? 0.55 : 0.4 * (VB.assist ? 1.2 : 1), top = r.dive ? 1.0 : 1.45 + (walk.air ? walk.air.y : 0), low = r.dive ? 0.06 : 0.2, hy = r.dive ? 0.35 : (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) ? 0.6 : 0.8; let best = null;
+  const R = r.dive ? 0.68 : 0.5 * (VB.assist ? 1.2 : 1), top = r.dive ? 1.0 : 1.45 + (walk.air ? walk.air.y : 0), low = r.dive ? 0.06 : 0.2, hy = r.dive ? 0.35 : (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) ? 0.6 : 0.8; let best = null;
   const costOf = (q) => { const dh = Math.hypot(q.x - cx, q.z - cz); return dh > R || q.y < low || q.y > top ? null : dh + Math.abs(q.y - hy) * 0.6; };
   for (const b of balls) {
     if (b.rest > 0.3 || (b.mine && performance.now() - b.mineT < 400) || (VM.on && (b.floorHit || !vbOwnSide(b)))) continue;   // 比賽中落地過的球、還在對面的球都碰不到
@@ -12986,7 +13007,7 @@ function vbManualSetPathMake() {
   x.lineWidth = 6; for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, c = Math.cos(a), s = Math.sin(a); x.beginPath(); x.moveTo(128 + c * 94, 128 + s * 94); x.lineTo(128 + c * 112, 128 + s * 112); x.stroke(); }
   const ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })); ring.renderOrder = 6;
   // 沒對準時地上的落點
-  const floor = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 48), new THREE.MeshBasicMaterial({ color: '#E9CE8A', transparent: true, depthWrite: false, side: THREE.DoubleSide })); floor.rotation.x = -Math.PI / 2;
+  const floor = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 48), new THREE.MeshBasicMaterial({ color: '#E9CE8A', transparent: true, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); floor.rotation.x = -Math.PI / 2;
   const g = new THREE.Group(); g.add(ribbon, ring, floor); g.visible = false; g.traverse((o) => { o.userData.noPick = true; }); scene.add(g);
   return (VB.setPath = { g, N, ribbon, ring, floor, v: new THREE.Vector3(), mix: 0, fade: 0, on: false, t: 0, gold: new THREE.Color('#E9CE8A'), mint: new THREE.Color('#4FEBA6') });
 }
@@ -13363,7 +13384,7 @@ function vbWarmShaders() {
 }
 // ---- 地上的圈：紅／白＝球會掉在你附近（紅＝重扣），黃＝攻擊點（舉過來的球會經過那裡），藍＝你是舉球員：隊友接起來的球到舉球高度的地方
 function vbRings() {
-  const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
+  const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
   if (!VB.ringLand) { VB.ringLand = mk(0.28, 0.36, '#FFFFFF'); VB.ringSet = mk(0.42, 0.52, '#F2B705'); VB.ringPass = mk(0.36, 0.46, '#3E9BFF'); vbWarmShaders(); }
   const pr0 = vmPassRing() || vbManualSetLanding();   /* 地上畫出要站過去碰球的落點 */ VB.ringPass.visible = !!pr0; if (pr0) VB.ringPass.position.set(pr0.x, 0.02, pr0.z);
   const t = VB.target; VB.ringLand.visible = !!t && VBSettings.values.landing;
@@ -13729,8 +13750,19 @@ function myAvPose() {
   if (VB.npc && VB.target) return [AVP.ready, k];
   return [AVP.idle, k];
 }
+// 背舉鏡頭（2026-12-05 使用者選的）：第一人稱背舉時球往身後飛，整條方向線都在鏡頭後面看不到 →
+//   按住背舉時鏡頭平順滑到身體右前上方、斜看身後（看得到自己、球路、攻擊點），推球後再停 0.8 秒讓你看球飛，再平順滑回眼睛
+//   只動畫面用的鏡頭（跟第三人稱一樣只在畫這一格時移過去），判定、瞄準方向都照第一人稱
+const BK_HOLD = 800;
+function tpBackStep(dt) {
+  const a = walk.setAim, now = performance.now(), tp = tpActive();
+  if (!tp && a && a.back) TP.bkT = now;
+  const want = !tp && walk.on && TP.bkT != null && now - TP.bkT < BK_HOLD;
+  TP.bk = clamp((TP.bk || 0) + (want ? dt / 0.35 : -dt / 0.45), 0, 1);   // 0.35 秒滑過去、0.45 秒滑回來
+  const k = TP.bk; return tp ? 0 : k * k * (3 - 2 * k);   // 頭尾放慢（smoothstep）
+}
 function tpBegin(dt) {
-  const on = tpActive(); $('walk-ui').classList.toggle('tp', on);
+  const tp = tpActive(), bk = tpBackStep(dt), on = tp || bk > 0.001; $('walk-ui').classList.toggle('tp', tp);
   if (!on) { if (TP.av) { TP.av.g.visible = false; TP.ball.visible = false; } return false; }
   const kit = teamKit(VM.on ? vmTeamOf(vmMe()) : -1);
   if (TP.av && (TP.avCh !== myChar() || TP.av.gameKit !== kit)) { scene.remove(TP.av.g); TP.av = null; }   // 換了角色就重做
@@ -13744,6 +13776,17 @@ function tpBegin(dt) {
   // 手上的球：第一人稱掛在鏡頭上，第三人稱改畫在人的手上
   TP.ball.visible = !!walk.hold; if (walk.hold) walk.hold.getWorldPosition(TP.ball.position);
   TP.saved = { p: E, q: camera.quaternion.clone(), hv: hands.visible };
+  if (!tp) {   // 背舉鏡頭：剛離開眼睛時還在頭裡，先留第一人稱的手、不畫自己的人
+    const show = bk > 0.3; av.g.visible = show; TP.ball.visible = show && !!walk.hold; if (show) { hands.visible = false; if (walk.hold) walk.hold.visible = false; }
+    const fh = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw)), rt = new THREE.Vector3(Math.cos(walk.yaw), 0, -Math.sin(walk.yaw)), P0 = av.g.position;
+    const C = P0.clone().addScaledVector(fh, 1.0).addScaledVector(rt, 3.1); C.y = 2.9 + air;
+    const P = outlinePoly(), xs = P.map((q) => q[0]), zs = P.map((q) => q[1]);
+    C.x = clamp(C.x, Math.min(...xs) + 0.3, Math.max(...xs) - 0.3); C.z = clamp(C.z, Math.min(...zs) + 0.3, Math.max(...zs) - 0.3);
+    const L = P0.clone().addScaledVector(fh, -2.0); L.y = 2.6 + air;
+    const m4 = new THREE.Matrix4().lookAt(C, L, camera.up), qB = new THREE.Quaternion().setFromRotationMatrix(m4);
+    camera.position.lerpVectors(E, C, bk); camera.quaternion.copy(TP.saved.q).slerp(qB, bk); camera.updateMatrixWorld(true);
+    return true;
+  }
   hands.visible = false; if (walk.hold) walk.hold.visible = false;
   // 鏡頭：在你右肩後上方（人不會擋住畫面中間），看你前方；不跑出建物
   const cp = Math.cos(walk.pitch), f = new THREE.Vector3(-Math.sin(walk.yaw) * cp, Math.sin(walk.pitch), -Math.cos(walk.yaw) * cp);
@@ -13772,7 +13815,7 @@ function rkSpectate(d) {
   // 球場：先用代號找；找不到（例如規劃還沒同步）就用訊息帶來的位置和方向
   const c = rkCourts().find((q) => q.key === d.key) || (d.cw ? { key: d.key, cx: d.cw[0], cz: d.cw[1], yaw: d.cw[2], k: d.cw[3] } : null); if (!c) return;
   let e = RKV.get(d.key);
-  if (!e) { const m = rkBallMesh(c.k), sh = new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.3, depthWrite: false })); sh.rotation.x = -Math.PI / 2; scene.add(m); scene.add(sh); e = { m, sh }; RKV.set(d.key, e); }
+  if (!e) { const m = rkBallMesh(c.k), sh = new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.3, depthWrite: false, ...FLOOR_PO })); sh.rotation.x = -Math.PI / 2; scene.add(m); scene.add(sh); e = { m, sh }; RKV.set(d.key, e); }
   e.c = c; e.path = rkPath(RK_SPEC[c.k], d.p, d.v); e.t = 0.05; e.p0 = d.p;
 }
 // 別人跟 AI 打：AI 的位置跟著他的狀態一起送過來，旁觀的人也看得到 AI 球員
@@ -14219,9 +14262,9 @@ const LAND_FLAG = { g: null, t: 0 };
 function vmMark(x, z, inside) {
   if (LAND_FLAG.g) vmFxDrop(LAND_FLAG.g);
   const col = inside ? '#2FBF71' : '#E5484D', g = new THREE.Group();
-  const foot = new THREE.Mesh(new THREE.CircleGeometry(BALL_R, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false }));
+  const foot = new THREE.Mesh(new THREE.CircleGeometry(BALL_R, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false, ...FLOOR_PO }));
   foot.rotation.x = -Math.PI / 2; foot.position.y = 0.012; g.add(foot);
-  const rim = new THREE.Mesh(new THREE.RingGeometry(BALL_R - 0.008, BALL_R + 0.006, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+  const rim = new THREE.Mesh(new THREE.RingGeometry(BALL_R - 0.008, BALL_R + 0.006, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO }));
   rim.rotation.x = -Math.PI / 2; rim.position.y = 0.014; g.add(rim);
   cyl(g, 0.009, 0.009, 1.15, '#F4F4F0', 0, 0, 0);   // 旗桿：插在正中間
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const c = cv.getContext('2d');
@@ -14892,14 +14935,14 @@ const TUT_COACH = {
     camera.rotation.set(0, walk.yaw, 0, 'YXZ');
   },
   circle(p, color = 0xffd34e) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.67, 0.8, 48), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.67, 0.8, 48), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthWrite: false, ...FLOOR_PO }));
     ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.035, p.z); ring.userData.noPick = true;
     scene.add(ring); this.objects.push(ring); return ring;
   },
   progress(value) {
     const ring=this.ring;if(!ring)return;
     if(!ring.userData.progress){
-      const arc=new THREE.Mesh(new THREE.RingGeometry(.67,.8,120),new THREE.MeshBasicMaterial({color:0x42dd88,side:THREE.DoubleSide,depthWrite:false}));
+      const arc=new THREE.Mesh(new THREE.RingGeometry(.67,.8,120),new THREE.MeshBasicMaterial({color:0x42dd88,side:THREE.DoubleSide,depthWrite:false,...FLOOR_PO,polygonOffsetFactor:-9,polygonOffsetUnits:-9}));
       arc.rotation.x=-Math.PI/2;arc.userData.noPick=true;scene.add(arc);this.objects.push(arc);ring.userData.progress=arc;
     }
     const arc=ring.userData.progress;arc.position.copy(ring.position);arc.position.y+=.003;arc.visible=value>0;arc.geometry.setDrawRange(0,Math.floor(clamp(value,0,1)*120)*6);
@@ -15855,21 +15898,29 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage vb.touchLayout）
+  // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage）
+  //   12-05：可調大小（點一顆鈕再拉「大小」，或按「全部」一起調）；預設位置改過，換新的存檔名，舊的位置不會蓋掉新預設
+  //   存的格式：{ 按鍵: [x 位移, y 位移, 大小倍數] }，位移 null＝照預設位置
   {
-    const KEY = 'vb.touchLayout', load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (er) { return {}; } };
-    const apply = () => { const L = load(); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act]; if (v) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } } };
+    const KEY = 'vb.touchLayout2', load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (er) { return {}; } };
+    const save = (L) => { try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (er) { /* ignore */ } };
+    const apply = () => { const L = load(); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act] || []; if (v[0] != null) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } if (v[2] && v[2] !== 1) b.style.setProperty('--k', v[2]); else b.style.removeProperty('--k'); } };
     apply(); window.vbTouchLayoutApply = apply;   /* 設定 → 控制（手機）用 */
     const eb = document.createElement('button'); eb.type = 'button'; eb.className = 'tlay'; eb.id = 'tlay'; eb.hidden = true; eb.textContent = '調整按鍵'; $('tmenu').after(eb);
-    const bar = document.createElement('div'); bar.className = 'tlay-bar'; bar.hidden = true; bar.innerHTML = '<span>拖曳按鍵到順手的位置</span><button type="button" data-l="reset">重設</button><button type="button" data-l="done">完成</button>'; $('tmenu').after(bar);
-    const mode = (on) => { document.body.classList.toggle('tb-edit', on); bar.hidden = !on; eb.hidden = on || menu.hidden; };
+    const bar = document.createElement('div'); bar.className = 'tlay-bar'; bar.hidden = true; bar.innerHTML = '<span>拖曳移位置・點一顆調大小</span><label class="tlay-size"><b data-l="name">全部</b><input type="range" min="70" max="160" step="5" value="100" aria-label="按鍵大小"><output>100%</output></label><button type="button" data-l="all">全部</button><button type="button" data-l="reset">重設</button><button type="button" data-l="done">完成</button>'; $('tmenu').after(bar);
+    let sel = null;   // 正在調大小的按鍵（null＝全部）
+    const slider = bar.querySelector('input'), out = bar.querySelector('output'), nameEl = bar.querySelector('[data-l="name"]');
+    const pick = (b) => { sel = b; for (const x of pad.querySelectorAll('button[data-act]')) x.classList.toggle('tsel', x === b); const L = load(), k = b ? (L[b.dataset.act]?.[2] || 1) : (L.spike?.[2] || 1); nameEl.textContent = b ? b.textContent.trim().slice(0, 1) : '全部'; slider.value = Math.round(k * 100); out.textContent = slider.value + '%'; };
+    slider.addEventListener('input', () => { const k = +slider.value / 100, L = load(); out.textContent = slider.value + '%'; for (const b of sel ? [sel] : pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act] || [null, null, 1]; v[2] = k; L[b.dataset.act] = v; } save(L); apply(); });
+    for (const ev of ['pointerdown', 'pointermove', 'pointerup']) slider.addEventListener(ev, (e) => e.stopPropagation());
+    const mode = (on) => { document.body.classList.toggle('tb-edit', on); bar.hidden = !on; eb.hidden = on || menu.hidden; if (on) pick(null); else for (const x of pad.querySelectorAll('button.tsel')) x.classList.remove('tsel'); };
     for (const el of [eb, bar]) el.addEventListener('pointerdown', (e) => e.stopPropagation());
     eb.addEventListener('click', (e) => { e.stopPropagation(); mode(true); }); window.vbTouchLayoutEdit = () => mode(true);
-    bar.addEventListener('click', (e) => { e.stopPropagation(); const l = e.target.closest('button')?.dataset.l; if (l === 'reset') { try { localStorage.removeItem(KEY); } catch (er) { /* ignore */ } apply(); } else if (l === 'done') mode(false); });
+    bar.addEventListener('click', (e) => { e.stopPropagation(); const l = e.target.closest('button')?.dataset.l; if (l === 'reset') { try { localStorage.removeItem(KEY); } catch (er) { /* ignore */ } apply(); pick(null); } else if (l === 'all') pick(null); else if (l === 'done') mode(false); });
     let ed = null; const editing = () => document.body.classList.contains('tb-edit');
     pad.addEventListener('pointerdown', (e) => {   // 調整中：按鈕只拖、不出招（capture：比按鈕自己的監聽先收到）
       if (!editing()) return; const b = e.target.closest('button[data-act]'); if (!b) return;
-      e.preventDefault(); e.stopImmediatePropagation(); const cs = getComputedStyle(b);
+      e.preventDefault(); e.stopImmediatePropagation(); const cs = getComputedStyle(b); pick(b);
       ed = { b, id: e.pointerId, x: e.clientX, y: e.clientY, dx: parseFloat(cs.getPropertyValue('--dx')) || 0, dy: parseFloat(cs.getPropertyValue('--dy')) || 0 };
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
     }, true);
@@ -15880,7 +15931,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     }, true);
     const end = (e) => {
       if (!ed || e.pointerId !== ed.id) return; e.stopImmediatePropagation();
-      if (ed.nx != null) { const L = load(); L[ed.b.dataset.act] = [Math.round(ed.nx), Math.round(ed.ny)]; try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (er) { /* ignore */ } }
+      if (ed.nx != null) { const L = load(), v = L[ed.b.dataset.act] || [null, null, 1]; v[0] = Math.round(ed.nx); v[1] = Math.round(ed.ny); L[ed.b.dataset.act] = v; save(L); }
       ed = null;
     };
     pad.addEventListener('pointerup', end, true); pad.addEventListener('pointercancel', end, true);
