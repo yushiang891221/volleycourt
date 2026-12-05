@@ -177,7 +177,7 @@ export async function openEquipPanel() {
   }
   let tab = 'jersey', ang = 0, prog = P.cachedProgress() || {}, team = undefined, ttIdx = 0, history = [];
   const setErr = (t) => { $q('.eqx-err').textContent = t || ''; };
-  if (!d._live) { d._live = livePreview($q('.eqx-img'), document.documentElement.classList.contains('m-touch') ? null : undefined);   /* 12-06 手機：透明底，後面是橘底網點＋米白大圓（css/lobby-mobile.css） */ d.addEventListener('close', () => { d._live?.dispose(); d._live = null; }, { once: true }); }   // 關面板就釋放 WebGL，下次開再建（換新畫布）
+  if (!d._live) { d._live = livePreview($q('.eqx-img'), null);   /* 12-06：透明底，後面是橘底網點＋米白大圓（css/theme-playone-dialogs.css） */ d.addEventListener('close', () => { d._live?.dispose(); d._live = null; }, { once: true }); }   // 關面板就釋放 WebGL，下次開再建（換新畫布）
   const drawStage = () => { try { d._live.rebuild(myLookCode()); } catch { setErr('角色預覽載入失敗'); } };
   const itemsOf = (k) => {
     if (k === 'jersey') {

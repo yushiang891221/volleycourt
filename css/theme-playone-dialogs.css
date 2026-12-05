@@ -98,7 +98,10 @@ html .settings-account a { color: var(--po-sun); }
 /* ---------- 置物櫃（球衣與裝備） ---------- */
 html #equip-panel .eqx-money span { background: var(--po-ink); color: var(--po-sun); border: 0; border-radius: 3px; font-weight: 900; } html #equip-panel .eqx-money b { color: var(--po-cream); font-family: var(--pl-sport); font-weight: 400; }
 html #equip-panel .eqx-cols > section { background: rgba(11,27,58,.75); border: 2px solid var(--po-ink); border-radius: 6px; }
-html #equip-panel .eqx-stage { background: radial-gradient(rgba(16,23,35,.13) 1.5px, transparent 1.9px) 0 0 / 11px 11px, radial-gradient(circle at 50% 45%, var(--po-clay) 0 38%, transparent 38.5%), var(--po-cream); border: 2px solid var(--po-ink); border-radius: 6px; }
+/* 12-06 使用者：拿掉「目前穿戴」；角色照進場畫面的頭像風格（橘紅網點底＋米白大圓＋角色米白描邊），全身照（電腦、手機一樣；透明底畫布見 js/character-panel.js） */
+html #equip-panel .eqx-stage { background: radial-gradient(circle closest-side at 50% 54%, var(--po-cream, #FFF4DF) 0 88%, transparent 88.6%), radial-gradient(rgba(16,23,35,.15) 2.2px, transparent 2.7px) 0 0 / 13px 13px, var(--po-clay, #D8583A) !important; border: 2px solid var(--po-ink); border-radius: 6px; }
+html #equip-panel .eqx-worn { display: none !important; }
+html #equip-panel .eqx-stage canvas.eqx-img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(2px 0 0 #FFF4DF) drop-shadow(-2px 0 0 #FFF4DF) drop-shadow(0 2px 0 #FFF4DF) drop-shadow(0 -2px 0 #FFF4DF) drop-shadow(1px 1px 0 #101723); }
 html #equip-panel .eqx-worn { background: var(--po-ink); border: 2px solid var(--po-sun); border-radius: 5px; } html #equip-panel .eqx-worn h4 { color: var(--po-sun); } html #equip-panel .eqx-worn small { color: var(--pl-mute); }
 html #equip-panel .eqx-wi, html #equip-panel .eqx-ii { border: 1.5px solid var(--po-ink); border-radius: 5px; background: linear-gradient(135deg, color-mix(in srgb, var(--t) 60%, #0B1B3A), #0B1B3A); }
 html #equip-panel .eqx-card, html #equip-panel .eqx-box { background: var(--pl-row); border: 1.5px solid var(--pl-line-2); border-radius: 5px; }
