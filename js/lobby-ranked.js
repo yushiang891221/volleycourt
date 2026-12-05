@@ -101,6 +101,7 @@ function renderParty() {
     }
     slots.append(el);
   }
+  syncMobileInvite(slots);
   placeParty();
   preview?.setParty(mobile.matches ? party.slice(0, 1) : party);
   shown = party;
@@ -111,11 +112,21 @@ function renderParty() {
     if (missing.length) preloadAvatars(missing).then(() => { if (missing.some(hasAvatarAsset)) renderParty(); }, () => {});
   }
 }
+// 12-05 使用者：手機右上角的「＋」空位看不懂 → 手機藏起空位（css/lobby-mobile.css），改在配對面板上方放「邀請隊友」；隊伍滿了就不顯示
+function syncMobileInvite(slots) {
+  if (!document.documentElement.classList.contains('m-touch')) return;
+  const card = document.querySelector('.match-card'); if (!card) return;
+  let b = $('m-invite');
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'm-invite'; b.onclick = () => api.openInvite(); card.prepend(b); }
+  const empty = slots.querySelectorAll('.empty-slot').length;
+  b.hidden = !empty; b.disabled = !canLead(); b.textContent = '＋ 邀請隊友';
+  b.title = canLead() ? '' : '只有隊長可以邀請';
+}
 // 把名牌放到每個人頭上、「＋」放到空位上，3D 的人站在同一組位置（js/lobby-spots.js）
 function placeParty() {
   if (gymMode) return;
   const stage = $('party-stage'), slots = $('party-slots'), W = stage.clientWidth, H = stage.clientHeight; if (!W || !H) return;
-  const card = document.querySelector('.match-card'), right = card?.offsetWidth || 0, cards = [...slots.querySelectorAll('.party-slot:not(.slot-0)')];
+  const card = document.querySelector('.match-card'), right = card?.offsetWidth || 0, cards = [...slots.querySelectorAll('.party-slot:not(.slot-0)')].filter(c => c.offsetParent);   /* 藏起來的空位（手機）不算 */
   // 2026-12-05 手機（css/lobby-mobile.css）：開始配對在左下、隊友卡片在右邊 → 自己站兩者中間
   const touchUI = document.documentElement.classList.contains('m-touch');
   const sideL = touchUI ? (card ? card.offsetLeft + card.offsetWidth : 0) : Math.max(0, ...cards.map(c => c.offsetLeft + c.offsetWidth));

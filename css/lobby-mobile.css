@@ -4,7 +4,7 @@
      - 左下：積分賽模式＋大「開始配對」；隊友卡片改放右邊
      - 所有按鈕至少約 44 px 高（大廳整頁會等比縮放約 0.8～1 倍，所以這裡寫 46～64）
    拿掉：舊的側邊／上方細把手、角色說明小字、LIVE TICKER */
-html.m-touch { --m-tb: 42px; }   /* 12-05 使用者：太大太擠 → 整體縮小約 25～30% */   /* 上方列高度 */
+html.m-touch { --m-tb: 50px; }   /* 12-05 使用者：太大太擠 → 整體縮小約 25～30% */   /* 上方列高度 */
 html.m-touch body, html.m-touch.m-fit body { padding: 0 !important; gap: 0 !important; grid-template-rows: minmax(0, 1fr) !important; }   /* 3D 畫面滿版鋪到瀏海底下 */
 html.m-touch .po-ticker, html.m-touch .me-col, html.m-touch .mode-help, html.m-touch #list-note, html.m-touch footer > .muted, html.m-touch .wordmark, html.m-touch .stage-hint { display: none !important; }
 html.m-touch header.top { display: none !important; }   /* 內容搬到上方列（分頁）和「更多」（連線狀態） */
@@ -18,17 +18,17 @@ html.m-touch #home-page { border-radius: 0 !important; }
 html.m-touch .m-topbar { position: fixed; z-index: 47; left: 0; right: 0; top: 0; height: var(--m-tb); box-sizing: border-box; display: flex; align-items: stretch; gap: 8px;
   padding: 0 calc(var(--m-pr, 0px) + 6px) 0 calc(var(--m-pl, 0px) + 6px); background: linear-gradient(180deg, rgba(10,16,28,.92), rgba(10,16,28,.72)); border-bottom: 1px solid rgba(255,184,28,.35); }
 html.m-touch .m-tb-left { flex: 0 1 170px; min-width: 0; display: flex; align-items: center; }
-html.m-touch .m-topbar #my-summary { position: static; margin: 0; padding: 2px 7px; font-size: 10px; line-height: 1.3; max-height: 36px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-all; background: rgba(16,23,35,.8); border-left: 3px solid #FFB81C; border-radius: 0 6px 6px 0; }
+html.m-touch .m-topbar #my-summary { position: static; margin: 0; padding: 3px 8px; font-size: 11px; line-height: 1.35; max-height: 44px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-all; background: rgba(16,23,35,.8); border-left: 3px solid #FFB81C; border-radius: 0 6px 6px 0; }
 html.m-touch .m-tb-mid { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; }
 html.m-touch .m-topbar .lobby-tabs { position: static !important; transform: none !important; display: flex; align-items: stretch; gap: 2px; }
 html.m-touch .m-topbar .lobby-tabs button { min-width: 52px !important; min-height: 0; height: 100%; padding: 0 10px !important; font-size: 15px; letter-spacing: .06em; white-space: nowrap; border: 0 !important; border-radius: 0 !important; clip-path: none !important; background: transparent; color: #EADFC8; }
 html.m-touch .m-topbar .lobby-tabs button[aria-current="page"] { color: #FFB81C; background: linear-gradient(to top, rgba(255,184,28,.28), transparent 80%) !important; }
 html.m-touch .m-topbar .lobby-tabs button[aria-current="page"]::after { display: block !important; content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; background: #FFB81C; }
 html.m-touch .m-tb-right { flex: none; display: flex; align-items: center; gap: 4px; }
-html.m-touch .m-tb-btn { position: relative; width: 40px; height: 36px; min-height: 0; padding: 2px 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+html.m-touch .m-tb-btn { position: relative; width: 46px; height: 42px; min-height: 0; padding: 2px 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   background: rgba(18,38,77,.75) !important; color: #FFF4DF !important; border: 1px solid rgba(255,184,28,.4) !important; border-radius: 8px !important; box-shadow: none !important; transform: none !important; clip-path: none !important; font-weight: 700; }
-html.m-touch .m-tb-btn .icon { width: 16px; height: 16px; color: #FFB81C; }
-html.m-touch .m-tb-btn .m-burger { font-size: 16px; line-height: 16px; color: #FFB81C; }
+html.m-touch .m-tb-btn .icon { width: 19px; height: 19px; color: #FFB81C; }
+html.m-touch .m-tb-btn .m-burger { font-size: 19px; line-height: 19px; color: #FFB81C; }
 html.m-touch .m-tb-btn small { font-size: 10px; line-height: 1; }   /* 字級參考傳說對決、PUBG 手機版：分頁 15、圖示字 10、內文 11～12、主按鈕 18 */
 html.m-touch .m-tb-btn.on { background: #FFB81C !important; color: #1B2638 !important; } html.m-touch .m-tb-btn.on .icon, html.m-touch .m-tb-btn.on .m-burger { color: #1B2638; }
 html.m-touch .m-tb-btn b { position: absolute; top: 2px; right: 3px; min-width: 13px; padding: 0 2px; box-sizing: border-box; border-radius: 7px; background: #1E9489; color: #fff; font-size: 8px; line-height: 13px; }
@@ -179,3 +179,8 @@ html.m-touch #equip-panel .eqx-card dl { margin: 4px 0 0 !important; row-gap: 2p
 html.m-touch #equip-panel .eqx-name input, html.m-touch #equip-panel .eqx-name button { min-height: 32px !important; height: 32px; font-size: 13px; }
 html.m-touch #equip-panel .eqx-err:empty { display: none; }
 html.m-touch #equip-panel .eqx-look { min-height: 38px !important; padding: 6px 10px !important; font-size: 14px !important; }
+/* 邀請隊友：手機藏起「＋」空位，改成配對面板上方的按鈕（js/lobby-ranked.js syncMobileInvite） */
+html.m-touch #party-slots.mobile-party .empty-slot { display: none !important; }
+html.m-touch #m-invite { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); min-height: 34px; padding: 4px 8px; font-size: 14px; font-weight: 800; color: #FFF4DF; background: rgba(16,23,35,.85); border: 1.5px dashed rgba(255,184,28,.75); border-radius: 8px; }
+html.m-touch #m-invite:disabled { opacity: .55; }
+html.m-touch #m-invite[hidden] { display: none; }
