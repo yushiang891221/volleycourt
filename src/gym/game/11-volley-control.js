@@ -47,7 +47,7 @@ const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: nul
 // 球速（球的時間倍率）：很慢 0.55、慢 0.7（預設）、正常 1；預測出來的時間都換算成真實時間，提示、輔助、AI 才會對得上
 const VB_SPEEDS = [[0.55, '很慢'], [0.7, '慢'], [1, '正常']];
 // Room ball speed starts at the original default, never from personal storage.
-const VB_REACH = { atk: 0.5, recv: 0.95, set: 0.45 };   // 2026-11-23 使用者：攻擊碰得到的範圍要很小（以前 1.0 m，手離球 1 m 還打得到、球被拉過去）；手掌中心 0.5 m 內才碰得到
+const VB_REACH = { atk: 0.62, recv: 0.95, set: 0.45 };   // 2026-12-05 玩家回報太難：攻擊 0.5→0.62 m（打正的範圍 0.25→0.3 m）。 2026-11-23 使用者：攻擊碰得到的範圍要很小（以前 1.0 m，手離球 1 m 還打得到、球被拉過去）；手掌中心 0.5 m 內才碰得到
 const vbFwd = () => [-Math.sin(walk.yaw), -Math.cos(walk.yaw)];
 // 背舉：雙手在頭上往後上方推
 POSE.setBack = pair({ e: [-0.38, -0.6, -0.32], w: [-0.19, -0.06, -0.19], f: [0.03, 0.96, 0.25], n: [0.2, 0.3, -0.93], c: 0.1 }, [0, 0.38, -0.3], 0.5);
@@ -520,6 +520,19 @@ function vbClearAir() {
   if (walk.air) vbSpikeCamOffset(walk.air, 0);
   walk.air = null;
 }
+// ---- 助跑修正（輔助開著才有）：舉給你的球，起跳時看球到手的高度時你會在哪裡，把空中的水平速度往那邊修，最多改 1.6 m/s（約 0.5～0.7 m）
+function vbApproachFix(a) {
+  if (!VB.assist) return;
+  const sp = VB.setSpot; if (!sp || sp.jumped || performance.now() > sp.until || !balls.includes(sp.b)) return;
+  const b = sp.b, bp = b.m.position; if (Math.hypot(bp.x - walk.x, bp.z - walk.z) > 6) return;
+  const T = (2 * a.vy) / a.g, hy = camera.position.y + 0.75 + (a.vy * a.vy) / (2 * a.g) - 0.1, pr = vbPredict(bp, b.v, hy); if (!pr) return;
+  const t = clamp(pr.t, 0.25, T * 0.85); if (pr.t > T + 0.3) return;
+  const [fx, fz] = vbFwd(), tx = pr.x - fx * 0.35 + fz * 0.12, tz = pr.z - fz * 0.35 - fx * 0.12;   // 身體要在的位置＝球減掉手在身體前右方的偏移（vbHand）
+  if (Math.hypot(tx - walk.x, tz - walk.z) > 2.5) return;   // 差太遠＝自己沒跑到，不硬拉
+  let dx = (tx - walk.x) / t - a.vx, dz = (tz - walk.z) / t - a.vz; const m = Math.hypot(dx, dz), cap = 1.6;
+  if (m > cap) { dx *= cap / m; dz *= cap / m; }
+  a.vx += dx; a.vz += dz;
+}
 function vbJump(kind, held = false, go = false) {   // held＝用空白鍵／跳躍鈕起跳（放開會提早落下）；go＝前搖做完、真的離地
   if (walk.emote?.keyframes) return;
   if (walk.air || walk.sit || walk.serve || walk.paused || walk.spike || (walk.jumpPrep && !go)) return;
@@ -536,6 +549,7 @@ function vbJump(kind, held = false, go = false) {   // held＝用空白鍵／跳
   const snap = block ? 1 : 1.127, lift = block ? 1 : 1.139;   /* 2026-11-23 使用者：攻擊跳要高一點、滯空久一點點 → 重力×1.127、初速×1.139：高約 +15%、滯空約 +1%（比原本 1.12 那版 +7%） */
   walk.air = { held: held && !block, g: JUMP_G * hk * snap, y: 0, vy: (block ? 4.3 : vbJumpVy(hs)) * tired * Math.sqrt(hk) * lift, vx: hv[0] * (block ? 0.2 : 0.35), vz: hv[1] * (block ? 0.2 : 0.35), block, t: 0, x0: walk.x, z0: walk.z };
   const a = walk.air;
+  if (!block) vbApproachFix(a);   /* 2026-12-05 玩家回報助跑很難剛好到打點：輔助開著時，起跳那一下把衝勁往球的方向修一點 */
   a.camK = !block && VBSettings.values.cameraAssist && balls.some(b => b.rest <= 0.2 && b.v.lengthSq() > 0 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) <= 4) ? camK : 0;
   a.camT = 2 * a.vy / a.g; a.camOff = 0;
   tutEv('jump', { block, speed: hs });
@@ -681,7 +695,7 @@ function vbShotVel(p, tx, tz, spd) {
 }
 function vbHitAttack(b, d, tip, chg = null) {
   const pb = b.m.position.clone(), H = vbHand(), dy = pb.y - H.y, air = !!walk.air, ct = vbCourt(), p = pb.clone();   // 從球現在的位置打出去（不再把球移到手上）   // 球貼在手掌前面出去
-  let q = 1 - (Math.max(0, d - 0.25) / (VB_REACH.atk - 0.25)) * 0.5, note = '';   // 手離球 0.25 m 以內都算打正
+  let q = 1 - (Math.max(0, d - 0.3) / (VB_REACH.atk - 0.3)) * 0.5, note = '';   // 手離球 0.3 m 以內都算打正
   if (dy < -0.3) { q *= 0.72; note = '打晚了'; } else if (dy > 0.3) { q *= 0.85; note = '打早了'; }
   const low = !tip && pb.y < NETS[state.net].h + BALL_R;   // 球比網子上緣低：扣不下去，只能往上推過網（慢、軟）
   const C = air && !tip ? vbChargeOf(chg == null ? 0.55 : chg, chg == null ? null : ROLE_SUPER[vbMyRole()]) : null;   // 蓄力（沒有蓄力的手機按鈕＝中等力道）
@@ -863,7 +877,7 @@ function vbRecvStep() {
   const [fx0, fz0] = vbFwd(), dv = walk.dive, rk = r.dive ? 0 : (walk.recvTilt || 0) / 0.8, side = rk * 0.36, fwd = r.dive ? 0.55 : 0.42 - 0.1 * Math.abs(rk);   // 滑鼠往右＝右肩高、左肩低 → 手被帶到右邊（接右邊的球）
   const cx = walk.x + fx0 * fwd - fz0 * side, cz = walk.z + fz0 * fwd + fx0 * side;
   if (r.dive && (!dv || dv.t < 0.12)) { if (!dv) { tutEv('recvMiss', {}); walk.recv = null; } return; }
-  const R = r.dive ? 0.55 : 0.4 * (VB.assist ? 1.2 : 1), top = r.dive ? 1.0 : 1.45 + (walk.air ? walk.air.y : 0), low = r.dive ? 0.06 : 0.2, hy = r.dive ? 0.35 : (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) ? 0.6 : 0.8; let best = null;
+  const R = r.dive ? 0.68 : 0.5 * (VB.assist ? 1.2 : 1), top = r.dive ? 1.0 : 1.45 + (walk.air ? walk.air.y : 0), low = r.dive ? 0.06 : 0.2, hy = r.dive ? 0.35 : (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) ? 0.6 : 0.8; let best = null;
   const costOf = (q) => { const dh = Math.hypot(q.x - cx, q.z - cz); return dh > R || q.y < low || q.y > top ? null : dh + Math.abs(q.y - hy) * 0.6; };
   for (const b of balls) {
     if (b.rest > 0.3 || (b.mine && performance.now() - b.mineT < 400) || (VM.on && (b.floorHit || !vbOwnSide(b)))) continue;   // 比賽中落地過的球、還在對面的球都碰不到
