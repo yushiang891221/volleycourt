@@ -1897,6 +1897,24 @@ scene.background = PAPER.clone();
 // 室內環境反射：地板、金屬、玻璃有反光，不必下載天空圖
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+// 2026-12-05 玩家回報：有人進房後整個場地變暗、只看得到名條看不到人物。手機顯示卡記憶體不夠時瀏覽器會收回 WebGL（context lost）：
+//   還回來後上面那張環境光貼圖是空的 → 全場變暗（本機用 WEBGL_lose_context 重現過）；一直沒還回來 → 只剩 HTML 名條。
+//   還回來：重算環境光、這次改 1 倍解析度（少吃記憶體、不容易再被收）；畫面開著 4 秒還沒還回來：重新載入（房間網址都在，會回同一間）
+{
+  let lost = false;
+  renderer.domElement.addEventListener('webglcontextlost', () => {
+    lost = true; let seen = 0;
+    const check = () => { if (!lost) return; if (!document.hidden) seen++; if (seen >= 4) { location.reload(); return; } setTimeout(check, 1000); };
+    setTimeout(check, 1000);
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    lost = false;
+    const old = scene.environment, pm = new THREE.PMREMGenerator(renderer);
+    scene.environment = pm.fromScene(new RoomEnvironment(renderer), 0.04).texture; pm.dispose(); old?.dispose?.();
+    gameLowRes = true; renderer.setPixelRatio(1); if (typeof resize === 'function') resize();
+    if (window.wakeRender) window.wakeRender(1500);
+  });
+}
 const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 600);
 // 地板上的圈圈（落點、教學目標、進度圈、影子）：深度往前推。第一人稱視線貼著地板，球場色塊本身也往前推過，
 //   圈圈只高幾公分的話 6 公尺外就開始被吃掉、10 公尺外整個不見（2026-12-05 手機回報、電腦第一人稱實測同樣）
