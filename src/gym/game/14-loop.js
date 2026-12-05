@@ -5,7 +5,8 @@ if (new URLSearchParams(location.search).has('practice')) {
   const tutorialScript = document.createElement('script');
   tutorialScript.src = 'js/tutorial.js';
   tutorialScript.onload = () => {
-    window.VBTutorial = window.VBTutorialFactory.create({ coach: TUT_COACH });
+    let tutPhase = '';
+    window.VBTutorial = window.VBTutorialFactory.create({ coach: TUT_COACH, changed: (v) => { if (v.phase !== tutPhase) { tutPhase = v.phase; if (typeof updateZoneCard === 'function' && walk.on) updateZoneCard(true); } } });   // 教學開始／結束：重畫上方球場按鈕列
     window.VBTutorial.mount(document);
     tutAutoOpen();
   };

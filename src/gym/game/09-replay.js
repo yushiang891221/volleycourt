@@ -737,7 +737,9 @@ function updateZoneCard(force) {
 function renderUseBar(c) {
   const bar = $('wk-use'), def = c && CAT[c.type], use = c && (c.use || def.court), rc = rkCourtNear(walk.x, walk.z);
   const comp = c && c.mode !== 'lines' && c.extra && c.extra.length, racket = !!rc, vbc = c && c.mode !== 'lines' && use === 'vb';
-  if (VM.on || netRanked() || (!comp && !racket && !vbc)) { bar.hidden = true; bar.dataset.id = ''; return; }
+  // 2026-12-05 使用者：跟電腦對打／對碰／陪練這排只在自由練習出現；專項、新手教學（含選單）都不顯示
+  const tutBusy = window.VBTutorial && window.VBTutorial.view().phase !== 'closed';
+  if (VM.on || netRanked() || tutBusy || (!comp && !racket && !vbc)) { bar.hidden = true; bar.dataset.id = ''; return; }
   bar.dataset.id = c ? c.id : '';
   // 第一次站上羽球場／匹克球場：提示入口在哪
   if (rc && !walk.rkHint) walk.rkHint = new Set();
