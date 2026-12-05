@@ -50,7 +50,7 @@ ${line}・延遲 ${lat == null ? '量測中' : lat + ' ms'}・收 ${Math.round(i
 }
 function fpsTick(now) {
   if (!VBSettings.values.showFps) { if (FPS.el) FPS.el.hidden = true; FPS.last = now; return; }
-  if (!FPS.el) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'white-space:pre;text-align:right;position:fixed;right:14px;bottom:70px;z-index:50;padding:4px 10px;border-radius:6px;background:#0b1220d9;color:#9ff0c8;font:13px/1.4 monospace;pointer-events:none'; document.body.appendChild(FPS.el); }
+  if (!FPS.el) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'white-space:pre;text-align:right;position:fixed;left:50%;transform:translateX(-50%);top:max(6px,env(safe-area-inset-top));z-index:50;padding:4px 10px;border-radius:6px;background:#0b1220d9;color:#9ff0c8;font:13px/1.4 monospace;pointer-events:none'; document.body.appendChild(FPS.el); }
   FPS.el.hidden = false; if (FPS.last) FPS.worst = Math.max(FPS.worst, now - FPS.last); FPS.last = now; FPS.n++;
   if (!FPS.t0) FPS.t0 = now; else if (now - FPS.t0 >= 500) { FPS.el.textContent = `FPS ${Math.round(FPS.n * 1000 / (now - FPS.t0))}・最慢一格 ${Math.round(FPS.worst)} ms` + netStatLine(now - FPS.t0); FPS.n = 0; FPS.t0 = now; FPS.worst = 0; }
 }

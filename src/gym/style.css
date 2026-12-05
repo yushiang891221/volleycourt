@@ -1026,3 +1026,9 @@ body.touch-ui .walk-ui:has(#rk-menu:not([hidden])) #wk-use { display: none !impo
   body.touch-ui .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) > span { grid-column: 1 / -1; }
   body.touch-ui .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button { min-height: 40px; padding: 6px 8px; font-size: 12px; }
 }
+/* 使用者 12-05：手機教學面板再往左一點、小一點 */
+body.touch-ui .vb-tut-panel { left: max(4px, calc(env(safe-area-inset-left, 0px) * .35)); top: max(4px, env(safe-area-inset-top, 0px)); width: min(210px, 25vw); max-height: min(30dvh, 160px); padding: 5px 7px; font-size: 10px; line-height: 1.4; }
+body.touch-ui .vb-tut-panel > strong { font-size: 10px; }
+body.touch-ui .vb-tut-panel .vb-tut-route { font-size: 10px; }
+body.touch-ui .vb-tut-panel p { margin: 2px 0 3px; }
+body.touch-ui .vb-tut-panel button { padding: 2px 6px; font-size: 10px; }

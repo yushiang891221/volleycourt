@@ -1131,6 +1131,12 @@ body.touch-ui .walk-ui:has(#rk-menu:not([hidden])) #wk-use { display: none !impo
   body.touch-ui .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) > span { grid-column: 1 / -1; }
   body.touch-ui .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button { min-height: 40px; padding: 6px 8px; font-size: 12px; }
 }
+/* 使用者 12-05：手機教學面板再往左一點、小一點 */
+body.touch-ui .vb-tut-panel { left: max(4px, calc(env(safe-area-inset-left, 0px) * .35)); top: max(4px, env(safe-area-inset-top, 0px)); width: min(210px, 25vw); max-height: min(30dvh, 160px); padding: 5px 7px; font-size: 10px; line-height: 1.4; }
+body.touch-ui .vb-tut-panel > strong { font-size: 10px; }
+body.touch-ui .vb-tut-panel .vb-tut-route { font-size: 10px; }
+body.touch-ui .vb-tut-panel p { margin: 2px 0 3px; }
+body.touch-ui .vb-tut-panel button { padding: 2px 6px; font-size: 10px; }
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 </head><body>
@@ -15500,7 +15506,7 @@ ${line}・延遲 ${lat == null ? '量測中' : lat + ' ms'}・收 ${Math.round(i
 }
 function fpsTick(now) {
   if (!VBSettings.values.showFps) { if (FPS.el) FPS.el.hidden = true; FPS.last = now; return; }
-  if (!FPS.el) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'white-space:pre;text-align:right;position:fixed;right:14px;bottom:70px;z-index:50;padding:4px 10px;border-radius:6px;background:#0b1220d9;color:#9ff0c8;font:13px/1.4 monospace;pointer-events:none'; document.body.appendChild(FPS.el); }
+  if (!FPS.el) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'white-space:pre;text-align:right;position:fixed;left:50%;transform:translateX(-50%);top:max(6px,env(safe-area-inset-top));z-index:50;padding:4px 10px;border-radius:6px;background:#0b1220d9;color:#9ff0c8;font:13px/1.4 monospace;pointer-events:none'; document.body.appendChild(FPS.el); }
   FPS.el.hidden = false; if (FPS.last) FPS.worst = Math.max(FPS.worst, now - FPS.last); FPS.last = now; FPS.n++;
   if (!FPS.t0) FPS.t0 = now; else if (now - FPS.t0 >= 500) { FPS.el.textContent = `FPS ${Math.round(FPS.n * 1000 / (now - FPS.t0))}・最慢一格 ${Math.round(FPS.worst)} ms` + netStatLine(now - FPS.t0); FPS.n = 0; FPS.t0 = now; FPS.worst = 0; }
 }

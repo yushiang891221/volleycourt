@@ -46,7 +46,7 @@ const CSS = `
 .ml.six .ml-team.home{animation-name:ml-in-t}.ml.six .ml-team.away{animation-name:ml-in-b}
 @keyframes ml-in-t{from{transform:translateY(-40%);opacity:0}to{transform:none;opacity:1}}
 @keyframes ml-in-b{from{transform:translateY(40%);opacity:0}to{transform:none;opacity:1}}
-.ml.six .ml-plate{min-width:0;padding:.5vh .9vh .6vh .9vh;gap:0}.ml.six .ml-plate b{font-size:min(1.9vh,1.2vw)}.ml.six .ml-plate span:not(.ml-you){display:none}.ml.six .ml-plate em{font-size:min(1.4vh,.95vw);margin-top:.25vh}.ml.six .ml-plate em i{font-size:min(1.5vh,1vw)}.ml.six .ml-you{font-size:min(1.3vh,.9vw);right:.8vh;top:-1.6vh;clip-path:none}
+.ml.six .ml-plate{min-width:0;padding:.5vh .9vh .6vh .9vh;gap:0}.ml.six .ml-plate b{font-size:min(1.9vh,1.2vw)}.ml.six .ml-plate > span{display:none}.ml.six .ml-plate em{font-size:min(1.4vh,.95vw);margin-top:.25vh}.ml.six .ml-plate em i{font-size:min(1.5vh,1vw)}.ml.six .ml-you{font-size:min(1.3vh,.9vw);margin-left:.5vh}
 .ml-shake{animation:ml-shake .95s both}
 @keyframes ml-shake{0%,51%,72%,100%{transform:none}54%{transform:translate(-.7vh,.5vh)}58%{transform:translate(.6vh,-.6vh)}62%{transform:translate(-.4vh,.3vh)}67%{transform:translate(.2vh,-.2vh)}}
 
@@ -77,7 +77,7 @@ const CSS = `
 .ml-plate em{grid-column:1/3;justify-self:start;margin:.4vh 0 0 .6vh;padding:.15vh .9vh;background:#FFB81C;color:#101723;font:900 min(1.7vh,1.15vw)/1.3 'Noto Sans TC',sans-serif;font-style:normal;white-space:nowrap}
 .ml-plate em i{font:400 min(1.9vh,1.3vw)/1 Anton,sans-serif;font-style:normal;margin-left:.6vh;letter-spacing:.03em}
 .ml-plate.me{border-color:#FFB81C}
-.ml-you{position:absolute;right:1.6vh;top:-.1vh;padding:0 .8vh;background:#FFB81C;color:#101723;font:400 min(1.6vh,1.1vw)/1.5 Anton,sans-serif;letter-spacing:.08em}
+.ml-you{display:inline-block;vertical-align:.25em;margin-left:.8vh;padding:0 .7vh;background:#FFB81C;color:#101723;font:400 min(1.6vh,1.1vw)/1.45 Anton,sans-serif;letter-spacing:.08em}   /* 使用者 12-05：YOU 正正地放在名字旁邊 */
 @keyframes ml-plate{from{opacity:0;transform:translate(-50%,-20%) scale(.7)}to{opacity:1;transform:translate(-50%,-50%)}}
 .ml-load{position:absolute;left:50%;bottom:max(2.2vh,env(safe-area-inset-bottom));z-index:3;transform:translateX(-50%) skewX(-8deg);display:grid;grid-template-columns:auto min(15vw,27vh);grid-template-rows:auto auto;align-items:center;gap:.4vh 1.6vh;padding:.8vh 1.6vh;background:#101723;border:max(2px,.3vh) solid #FFF4DF;box-shadow:.7vh .8vh 0 rgba(16,23,35,.45)}
 .ml-pct{grid-row:1/3;font:400 min(5vh,3.2vw)/.9 Anton,sans-serif;color:#FFF4DF;text-shadow:.3vh .3vh 0 #D8583A;white-space:nowrap}
@@ -240,7 +240,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     const s = document.createElement('span'); s.textContent = p.info.title || (p.info.bot ? '電腦球員' : '');
     const e = document.createElement('em'); e.textContent = p.info.tier || ''; if (Number.isFinite(p.info.rating)) { const i = document.createElement('i'); i.textContent = p.info.rating.toLocaleString('zh-TW'); e.append(i); }
     d.append(b); if (s.textContent) d.append(s); if (e.textContent) d.append(e);
-    if (p.info.me) { const y = document.createElement('span'); y.className = 'ml-you'; y.textContent = 'YOU'; d.append(y); }
+    if (p.info.me) { const y = document.createElement('i'); y.className = 'ml-you'; y.textContent = 'YOU'; b.append(y); }
     $('.ml-plates').append(d); return d;
   });
 
