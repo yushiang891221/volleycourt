@@ -12,8 +12,13 @@ const socket = fs.readFileSync('js/lobby-client.js', 'utf8');
 assert(socket.includes("onstate('online');send({k:'hello',...hello()});"));
 class Element {
   constructor(){ this.children=[]; this.events={}; this.open=false; this.value=''; }
+  // 12-05 邀請面板改版：面板由 JS 組，需要 class、dataset、往下找子元素
+  get classList(){ const c=()=>(this.className||'').split(/s+/).filter(Boolean); return {contains:k=>c().includes(k),add:k=>{if(!c().includes(k))this.className=[...c(),k].join(' ');}}; }
+  get dataset(){ return this._ds||(this._ds={}); }
+  querySelectorAll(sel){ const k=sel.replace(/^./,''),out=[]; const walk=n=>{for(const x of n.children||[]){if(x&&x.classList&&x.classList.contains(k))out.push(x);walk(x||{});}}; walk(this); return out; }
+  querySelector(sel){ return this.querySelectorAll(sel)[0]||null; }
   append(...nodes){ this.children.push(...nodes); }
-  replaceChildren(){ this.children=[]; }
+  replaceChildren(...nodes){ this.children=nodes; }
   addEventListener(k, fn){ this.events[k]=fn; }
   showModal(){ this.open=true; }
   close(){ this.open=false; }

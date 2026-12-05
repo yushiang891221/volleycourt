@@ -21,23 +21,69 @@ export function installParty(api, { myLookCode, setMode }) {
     if (!player) return notify('對方目前不在大廳');
     send({ k:'party-invite', to:player.id, mode:api.getMode(), look:myLookCode() });
   }
-  function rows(box, names) {
-    box.replaceChildren();
-    const available = online();
-    for (const name of [...new Set(names)]) {
-      if (!available.some(p => p.name === name)) continue;
-      const row = document.createElement('div'), label = document.createElement('span'), button = document.createElement('button');
-      row.className = 'party-invite-row'; label.textContent = name; button.type = 'button'; button.textContent = '邀請'; button.disabled = !api.canLead(); button.onclick = () => invite(name);
-      row.append(label, button); box.append(row);
-    }
-    if (!box.children.length) box.textContent = '目前沒有可邀請的在線球友';
+  // 12-05 使用者：邀請面板放大、左邊分頁（在線好友／最近隊友／球隊成員／大廳在線玩家）；
+  // 每頁都列出全部的人，在線的排最上面；不在大廳（離線、比賽中…）的照樣顯示，只是不能邀請
+  const TABS = [['friends', '在線好友', '你的好友'], ['recent', '最近隊友', '最近一起組過隊的人'], ['team', '球隊成員', '你所在球隊的成員'], ['lobby', '大廳在線玩家', '現在連在大廳的所有人']];
+  const EMPTY = { friends: '還沒有好友：可以在「好友」面板加好友', recent: '還沒有一起組過隊的人', team: '還沒加入球隊', lobby: '大廳目前沒有其他人' };
+  let tab = (() => { try { const t = localStorage.getItem('po.party.tab'); return TABS.some(x => x[0] === t) ? t : 'friends'; } catch { return 'friends'; } })();
+  let loaded = false, redraw = 0, lastSig = '';
+  const myName = () => (bridge()?.players || []).find(p => p.id === window.VBLobby?.id)?.name || '';
+  // 這個人現在的狀態：rank 0＝可以邀請（大廳中）、1＝在線但在忙、2＝已經在隊伍裡、3＝離線
+  function statusOf(name) {
+    if (party?.members.some(m => !m.self && m.name === name)) return { text: '已在隊伍', cls: 'is-in', rank: 2 };
+    const p = (bridge()?.players || []).find(x => x.name === name && x.id !== window.VBLobby?.id);
+    if (!p) return { text: '離線', cls: 'is-off', rank: 3 };
+    if (p.status === '大廳中') return { text: '大廳中', cls: 'is-on', rank: 0, ok: true };
+    return { text: p.status || '在線', cls: 'is-busy', rank: 1 };
   }
-  function drawLists() {
-    const box = $('party-invite-list'); box.replaceChildren();
-    for (const [title, names] of [['在線好友', friends], ['最近隊友', readRecent()], ['球隊成員', team], ['大廳在線玩家', online().map(p => p.name)]]) {
-      const section = document.createElement('section'), heading = document.createElement('h3'), list = document.createElement('div');
-      heading.textContent = title; rows(list, names); section.append(heading, list); box.append(section);
+  const namesOf = key => key === 'friends' ? friends : key === 'recent' ? readRecent() : key === 'team' ? team
+    : (bridge()?.players || []).filter(p => p.id && p.id !== window.VBLobby?.id).map(p => p.name);
+  // 排序：可以邀請的 → 在線但在忙 → 已在隊伍 → 離線（同一類照原本順序）
+  const listOf = key => { const me = myName(); return [...new Set(namesOf(key))].filter(n => n && n !== me).map((name, i) => ({ name, i, st: statusOf(name) })).sort((a, b) => a.st.rank - b.st.rank || a.i - b.i); };
+  function buildDialog() {
+    const d = $('party-invite'); if (d.classList.contains('pi')) return;
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const head = el('header', 'pi-head'), title = el('h2', '', '邀請隊友'), close = el('button', 'pi-x', '×');
+    close.type = 'button'; close.setAttribute('aria-label', '關閉'); close.onclick = () => d.close(); head.append(title, close);
+    const nav = el('nav', 'pi-tabs'); nav.setAttribute('role', 'tablist'); nav.setAttribute('aria-label', '名單');
+    for (const [key, label] of TABS) {
+      const b = el('button', 'pi-tab'); b.type = 'button'; b.dataset.tab = key; b.setAttribute('role', 'tab');
+      b.append(el('span', '', label), el('b', 'pi-count', '0')); b.onclick = () => { tab = key; try { localStorage.setItem('po.party.tab', key); } catch {} drawLists(); };
+      nav.append(b);
     }
+    const main = el('div', 'pi-main'), hint = el('p', 'pi-hint'), list = $('party-invite-list') || el('div');
+    list.id = 'party-invite-list'; list.className = 'pi-list'; list.setAttribute('role', 'tabpanel'); main.append(hint, list);
+    const body = el('div', 'pi-body'); body.append(nav, main);
+    const foot = el('footer', 'pi-foot'), link = $('party-link');
+    foot.append(el('span', '', '朋友不在線上？'), link);
+    if (link) link.textContent = '複製邀請連結';
+    d.replaceChildren(head, body, foot); d.classList.add('pi');
+    d.addEventListener('close', () => { clearInterval(redraw); redraw = 0; });
+  }
+  function row(item) {
+    const r = document.createElement('div'), dot = document.createElement('i'), name = document.createElement('b'), st = document.createElement('small'), button = document.createElement('button');
+    r.className = 'pi-row ' + item.st.cls; dot.className = 'pi-dot';
+    name.className = 'pi-name'; name.textContent = item.name; name.title = item.name;
+    st.className = 'pi-st'; st.textContent = item.st.text;
+    button.type = 'button'; button.textContent = item.st.rank === 2 ? '已加入' : '邀請';
+    button.disabled = !item.st.ok || !api.canLead();
+    if (!item.st.ok) button.title = item.st.rank === 3 ? '對方不在線上' : item.st.rank === 2 ? '已經在隊伍裡' : '對方不在大廳，沒辦法邀請';
+    button.onclick = () => invite(item.name);
+    r.append(dot, name, st, button); return r;
+  }
+  function drawLists(force = true) {
+    buildDialog();
+    const d = $('party-invite'), box = $('party-invite-list'), info = TABS.find(t => t[0] === tab);
+    const sig = JSON.stringify([tab, loaded, api.canLead(), TABS.map(t => listOf(t[0]).map(x => x.name + x.st.rank + x.st.text))]);
+    if (!force && sig === lastSig) return; lastSig = sig;   // 自動更新時：沒變就不重畫（不然按鈕會在手指下被換掉）
+    for (const b of d.querySelectorAll('.pi-tab')) {
+      const on = b.dataset.tab === tab, n = listOf(b.dataset.tab).filter(x => x.st.rank <= 1).length;
+      b.setAttribute('aria-selected', on ? 'true' : 'false'); b.querySelector('.pi-count').textContent = n; b.querySelector('.pi-count').title = `${n} 人在線`;
+    }
+    const items = listOf(tab), nOn = items.filter(x => x.st.rank <= 1).length;
+    d.querySelector('.pi-hint').textContent = `${info[2]}・${nOn} 人在線／共 ${items.length} 人　只能邀請「大廳中」的人`;
+    box.replaceChildren(...items.map(row));
+    if (!items.length) { const e = document.createElement('p'); e.className = 'pi-empty'; e.textContent = !loaded && (tab === 'friends' || tab === 'team') ? '讀取中…' : EMPTY[tab]; box.append(e); }
   }
   async function loadLists() {
     const version = ++loading;
@@ -45,12 +91,13 @@ export function installParty(api, { myLookCode, setMode }) {
     if (version !== loading) return;
     friends = results[0].status === 'fulfilled' ? results[0].value.filter(f => f.state === 'friend').map(f => f.nickname || f.name) : [];
     team = results[1].status === 'fulfilled' ? (results[1].value?.members || []).map(m => m.nickname || m.name) : [];
-    drawLists();
+    loaded = true; drawLists();
   }
   api.openInvite = name => {
     if (name) return invite(name);
     if (!api.canLead()) return notify('只有隊長可以邀請');
     drawLists(); if (!$('party-invite').open) $('party-invite').showModal(); loadLists();
+    clearInterval(redraw); redraw = setInterval(() => { if ($('party-invite').open) drawLists(false); }, 3000);   // 開著的時候每 3 秒更新誰在線（只讀大廳名單，不連網）
   };
   api.onStartMatch = mode => { if (api.canLead()) send({ k:'mm-start', mode }); };
   api.onCancelMatch = () => send({ k:'mm-cancel' });
