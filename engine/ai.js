@@ -77,7 +77,7 @@ export function createAi(G) {
           const pull = th && a.blkRoll === vmBlkKey() && !a.blkGo, bz = b ? G.vmBallL(b).z : 0;
           a.tx = sd * (pull ? 3.0 : 1.5); a.tz = G.clamp(th ? th.z * (pull ? 0.6 : 1) : bz * 0.6, -3.2, 3.2);
         }
-        else if (mateFront) { a.tx = sd * 6.5; a.tz = G.clamp(th ? -th.z * 0.35 : 0, -2.2, 2.2); }
+        else if (mateFront) { const base = { x: sd * 6.5, z: G.clamp(th ? -th.z * 0.35 : 0, -2.2, 2.2) }, f = th ? vmDefSpot(a, th, (id) => id === a.id, base) : base; a.tx = f.x; a.tz = f.z; }   // 對方要攻擊了：站到隊友攔網擋不到的空位
         else { a.tx = sd * (G.vmLv(a).block > 0.8 ? 5.5 : 6); a.tz = sd * (k === 0 ? 2 : -2); }   /* 面向網子的左右：兩隊都一樣（以前左隊顛倒，AI 會站到真人的位置） */
         a.reactAt = G.VM.t + G.vmLv(a).react;
         if (G.VM.touch.team !== a.team) G.VM.poss[a.team] = null;
@@ -182,12 +182,60 @@ export function createAi(G) {
     const V = G.VM; if (V.six) return null;
     const ids = V.team[team] || [], ais = ids.filter((id) => V.ai.has(id)); if (!ais.length) return null;
     const hum = ids.find((id) => !V.ai.has(id));
-    if (hum) { const q = G.vmPos(hum); return q && Math.abs(q.x) > 4.5 ? ais[0] : null; }
+    /* 2026-12-06 使用者：隊友發完球也不攔網——以前真人要退到 4.5 m 後 AI 才上網，真人站 2.2～4.5 m 時兩個人都不在網前；
+       改成真人沒有貼網（3.2 m 外）AI 就上網，等真人走到 2.2 m 內才換他攔（中間留緩衝，不會來回換） */
+    if (hum) { const q = G.vmPos(hum), f = V.f2h || (V.f2h = [false, false]); if (q) f[team] = f[team] ? Math.abs(q.x) > 2.2 : Math.abs(q.x) > 3.2; return f[team] ? ais[0] : null; }
     if (ais.length < 2) return ais[0];
     const f = V.f2 || (V.f2 = [null, null]), [p, q] = ais.map((id) => V.ai.get(id)), near = Math.abs(p.x) <= Math.abs(q.x) ? p : q;
     let cur = ais.includes(f[team]) ? f[team] : null;
     if (!cur || (cur !== near.id && Math.abs(V.ai.get(cur).x) - Math.abs(near.x) > 1.5)) cur = near.id;
     f[team] = cur; return cur;
+  }
+  // ---- 攔網後面的防守站位（2026-12-06 使用者：隊友攔網時，後面的人不會找空位接球）
+  // 從攻擊手擊球點往我方場地每一格畫直線，過網那一點被攔網的手（每人約 ±0.5 m）擋到＝攔網影子，扣不過來；
+  // 其他格子是「扣得到的地方」，後排的人一個一個挑能顧到最多空位的點（已經站好的真人、網前不攔的人先算進去）
+  function vmDefPlan(team, th, isDef) {
+    const V = G.VM, sd = G.vmSide(team), walls = [], fixed = [], ais = [];
+    for (const id of V.team[team]) {
+      const o = V.ai.get(id);
+      if (o) { if (o.blk) walls.push(o.tz + (o.blk.bsZ || 0) * 0.5); else if (isDef(id)) ais.push(o); else fixed.push({ x: o.tx, z: o.tz }); continue; }
+      const q = G.vmPos(id); if (!q) continue;
+      if (Math.abs(q.x) < 1.3) walls.push(q.z); else fixed.push(q);
+    }
+    if (!ais.length) return {};
+    const cx = -sd * G.clamp(Math.abs(th.x), 0.5, 4), cz = th.z, T = [], R = 2.0;
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) {
+      const d = 1 + i * 0.7, z = -4.2 + j * (8.4 / 11), zn = cz + (z - cz) * (Math.abs(cx) / (Math.abs(cx) + d));
+      let w = d < 2.6 ? 0.35 : 1;   // 網前短球（吊球）比較少、也有網前的人顧
+      if (walls.some((wz) => Math.abs(zn - wz) < 0.5)) w *= 0.15;   // 攔網影子：只剩碰手、吊過攔網
+      T.push({ x: sd * d, z, w });
+    }
+    const cover = (p) => { for (const t of T) { const e = Math.hypot(t.x - p.x, t.z - p.z); if (e < R) t.w *= e / R; } };
+    for (const q of fixed) cover(q);
+    const picks = [];
+    for (let n = 0; n < ais.length; n++) {
+      let best = null;
+      for (let i = 0; i < 12; i++) for (let j = 0; j < 16; j++) {
+        const px = sd * (2.5 + i * 0.5), pz = -3.75 + j * 0.5; let s = 0;
+        for (const t of T) { const ex = t.x - px, ez = t.z - pz, e2 = ex * ex + ez * ez; if (e2 < R * R) s += t.w * (1 - Math.sqrt(e2) / R); }
+        if (!best || s > best.s) best = { x: px, z: pz, s };
+      }
+      picks.push(best); cover(best);
+    }
+    const map = {}; let rest = ais.slice();
+    while (rest.length) {   // 每次挑人跟點最近的一組配對（不會兩個人交叉跑）
+      let b = null; for (const o of rest) for (const p of picks) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (!b || d < b.d) b = { o, p, d }; }
+      map[b.o.id] = { x: b.p.x, z: b.p.z }; rest = rest.filter((o) => o !== b.o); picks.splice(picks.indexOf(b.p), 1);
+    }
+    return map;
+  }
+  // 這個 AI 的防守點：程度低的判斷差，會偏回原本的固定位置（新手偏一半、企聯幾乎完全照算出來的空位）
+  function vmDefSpot(a, th, isDef, base) {
+    const V = G.VM, C = V.defC || (V.defC = [null, null]), key = Math.floor(V.t * 8) + '|' + th.id + '|' + V.srvSeq;
+    if (!C[a.team] || C[a.team].key !== key) C[a.team] = { key, map: vmDefPlan(a.team, th, isDef) };
+    const p = C[a.team].map[a.id]; if (!p) return base;
+    const k = G.clamp((G.vmLv(a).judge ?? 0.3) * 0.8, 0, 0.6);
+    return { x: p.x + (base.x - p.x) * k, z: p.z + (base.z - p.z) * k };
   }
   function vmBlkKey() { return G.VM.srvSeq * 100 + G.VM.touch.n + G.VM.touch.team * 10; }   // 每一波攻擊重新決定要不要跳
   function vmThreat(team) {
@@ -567,8 +615,8 @@ export function createAi(G) {
     const coming = !outgoing && (onMine || (Math.sign(B.vx) === sd && land && Math.sign(land.x) === sd)) && !(G.VM.touch.team === a.team && G.VM.touch.n >= 3) && !vmLetGo(a.team, b);   // 會出界的球放掉
     if (coming && !onMine && G.VM.touch.team !== a.team) G.VM.poss[a.team] = null;   // 還沒過網：誰接每一格照最新的落點重算，過網才定
     if (!coming) {
-      const th = G.vm6Front(a.id) ? vmThreat(a.team) : null;
-      const f = th ? vm6OffBlock(a, th) : vm6Spot(a.team, a.id, 'defense'); a.tx = f.x; a.tz = f.z;
+      const th = vmThreat(a.team), base = vm6Spot(a.team, a.id, 'defense');
+      const f = th && G.vm6Front(a.id) ? vm6OffBlock(a, th) : th ? vmDefSpot(a, th, (id) => !G.vm6Front(id), base) : base; a.tx = f.x; a.tz = f.z;   // 後排：站到攔網擋不到的空位
       a.reactAt = G.VM.t + G.vmLv(a).react; if (G.VM.touch.team !== a.team) G.VM.poss[a.team] = null; return;
     }
     if (G.VM.touch.team !== a.team && G.VM.poss[a.team] && G.VM.poss[a.team].stage > 0) G.VM.poss[a.team] = null;   // 球剛從對面過來：重新分工
