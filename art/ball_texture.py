@@ -5,7 +5,7 @@
 - 圍出 4 大塊黃色，每塊中間用 Y 字接縫分成 3 片（共 12 片）→ 6＋12＝18 片
 形狀：RHO、接縫走向都是從 5 個角度的參考照片擬合出來的（藍黃分界誤判 0.5～1.0%）。
 
-用法：python art/ball_texture.py   → 輸出 assets/img/ball/ball_color.jpg、ball_normal.png、ball_rough.jpg
+用法：python art/ball_texture.py   → 輸出 assets/img/ball/ball_color.jpg、ball_normal.webp、ball_rough.jpg
 產生後把 js/ball-look.js 的 TEX_VER 加 1，瀏覽器才會抓新的貼圖
 """
 import os
@@ -123,7 +123,7 @@ col = (YELLOW * (1 - m) + BLUE * m) * shade[..., None]
 rough = 0.42 + 0.08 * dimple + 0.30 * crease      # 圓肩保持原本的亮度才有反光，只有縫底變霧
 
 Image.fromarray(col.clip(0, 255).astype(np.uint8)).save(os.path.join(OUT, 'ball_color.jpg'), quality=92, subsampling=0)
-Image.fromarray(((n * .5 + .5) * 255).round().clip(0, 255).astype(np.uint8)).save(os.path.join(OUT, 'ball_normal.png'), optimize=True)
+Image.fromarray(((n * .5 + .5) * 255).round().clip(0, 255).astype(np.uint8)).save(os.path.join(OUT, 'ball_normal.webp'), lossless=True, method=6)   # 12-05：無損 WebP，比 PNG 小、畫質完全一樣
 Image.fromarray((rough.clip(0, 1) * 255).astype(np.uint8)).save(os.path.join(OUT, 'ball_rough.jpg'), quality=90)
 w = st / st.sum()
 print('藍色佔 %.1f%%，凹點佔 %.1f%%，邊界擬合最大誤差 %.1f 度' % (

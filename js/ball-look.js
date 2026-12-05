@@ -2,7 +2,7 @@
 // 貼圖由 art/ball_texture.py 事先算好：顏色、法線（每片鼓起、接縫 V 形凹進去、細小凹點）、粗糙度
 import * as THREE from 'three';
 
-const TEX_VER = 4;   // 重新產生貼圖後要加 1：網址不同，瀏覽器才不會拿之前存下來的舊花紋
+const TEX_VER = 5;   // 重新產生貼圖後要加 1：網址不同，瀏覽器才不會拿之前存下來的舊花紋
 
 // 只影響球，不動球館和人物的燈光
 const LIGHT = {
@@ -43,7 +43,7 @@ function ballShader(shader) {
 
 export function loadBallTextures() {
   const L = new THREE.TextureLoader(), load = (name) => { const t = L.load(`assets/img/ball/${name}?v=${TEX_VER}`); t.anisotropy = 8; return t; };
-  const map = load('ball_color.jpg'), normalMap = load('ball_normal.png'), roughnessMap = load('ball_rough.jpg');
+  const map = load('ball_color.jpg'), normalMap = load('ball_normal.webp'), roughnessMap = load('ball_rough.jpg');
   map.colorSpace = THREE.SRGBColorSpace;
   return { map, normalMap, roughnessMap };
 }

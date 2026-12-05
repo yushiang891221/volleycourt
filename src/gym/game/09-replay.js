@@ -332,7 +332,7 @@ function rpStream(cv, music) {
     const ac = SFX.ctx, dest = ac.createMediaStreamDestination(); if (ac.state === 'suspended') ac.resume();
     if (SFX.on) { const tap = ac.createGain(); tap.gain.value = 0.9; sfxBus(ac).master.connect(tap).connect(dest); parts.push(() => tap.disconnect()); }
     if (music) {
-      const a = new Audio('assets/bgm/lobby-theme.mp3'); a.loop = true; a.crossOrigin = 'anonymous';
+      const a = new Audio('assets/bgm/lobby-theme.mp3?v=2'); a.loop = true; a.crossOrigin = 'anonymous';
       const src = ac.createMediaElementSource(a), g = ac.createGain(); g.gain.value = 0.32; src.connect(g).connect(dest);   // 只接到錄影，不接喇叭
       a.play().catch(() => {}); parts.push(() => { a.pause(); src.disconnect(); g.disconnect(); });
     }

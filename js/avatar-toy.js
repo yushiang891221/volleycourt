@@ -370,7 +370,7 @@ async function loadAvatar(sex) {
   const loader = glbLoader();   // 12-05：avatar_*.min.glb 有 meshopt 壓縮
   const [gltf, meta] = await Promise.all([
     // 先 fetch 以限定等待時間，失敗仍可使用舊角色。
-    fetchGlb(new URL(`../assets/models/avatar_${sex}.min.glb?v=2`, import.meta.url).href, { signal: AbortSignal.timeout(15000) })
+    fetchGlb(new URL(`../assets/models/avatar_${sex}.min.glb?v=3`, import.meta.url).href, { signal: AbortSignal.timeout(15000) })
       .then(data => loader.parseAsync(data, new URL('../assets/models/', import.meta.url).href)),
     readAvatarJSON(`../assets/models/avatar_${sex}.json`),
   ]);
@@ -400,7 +400,9 @@ async function loadAvatar(sex) {
       if (name !== 'neutral_bone' && !meta.bones.some(b => boneKey(b) === boneKey(name))) throw new Error(`未知骨頭：${name}`);
     }
   });
-  for (const part of meta.parts) if (!found.has(part) && !part.startsWith('collar_')) console.warn(`[avatar] 缺少零件 ${sex}/${part}`);
+  // 12-05：上線的 avatar_*.min.glb 只有 body、head（新角色只借公仔骨架，外表都藏起來），其他零件少了是正常的，只記一行
+  const missing = meta.parts.filter(part => !found.has(part) && !part.startsWith('collar_'));
+  if (missing.length) console.debug(`[avatar] 公仔精簡版：少 ${missing.length} 個外表零件（正常）`);
   for (const required of ['body', 'head']) if (!found.has(required)) throw new Error(`缺少必要零件 ${required}`);
   return { scene, meta };
 }

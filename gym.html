@@ -1146,7 +1146,7 @@ body.touch-ui .walk-ui:has(#rk-menu:not([hidden])) #wk-use { display: none !impo
     <a class="rl-back" href="index.html#lobby">回大廳</a>
   </section>
   <section id="room-loading" aria-label="房間載入畫面">
-    <video class="room-loading-video" data-src="assets/video/custom-room-loading.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+    <video class="room-loading-video" data-src="assets/video/custom-room-loading.mp4?v=2" muted loop playsinline preload="none" aria-hidden="true"></video>
     <div class="room-loading-shade" aria-hidden="true"></div>
     <header class="room-loading-head"><b>自訂房間</b><span>房號<strong id="room-load-code">—</strong></span></header>
     <div class="room-loading-progress"><p class="room-loading-tip">現在註冊／登入送炫技動作，記得前往系統郵件領取！</p><strong class="room-loading-number"><span id="room-load-percent">0</span><small>%</small></strong><div class="room-loading-track" role="progressbar" aria-label="房間載入進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="room-load-fill"></i></div></div>
@@ -6902,7 +6902,7 @@ function renderCctv(now) {
   avatar.visible = false; hands.visible = hv; if (g) g.visible = vis;
 }
 // ---- 電腦：播影片
-const VIDEO_SRC = 'assets/video/nandian-2022-fcu-vs-nsysu-v2.mp4', VIDEO_TITLE = '2022 南電盃｜逢甲通訊 A vs 中山機電';
+const VIDEO_SRC = 'assets/video/nandian-2022-fcu-vs-nsysu-v2.mp4?v=2', VIDEO_TITLE = '2022 南電盃｜逢甲通訊 A vs 中山機電';
 function playVideo(title) {
   const v = $('vplayer'); if (!v.src) v.src = VIDEO_SRC;
   $('vtitle').textContent = title; $('vmodal').hidden = false; walk.keys.clear(); walk.paused = true; unlockMouse(); updateLockHint();
@@ -10301,7 +10301,7 @@ function rpStream(cv, music) {
     const ac = SFX.ctx, dest = ac.createMediaStreamDestination(); if (ac.state === 'suspended') ac.resume();
     if (SFX.on) { const tap = ac.createGain(); tap.gain.value = 0.9; sfxBus(ac).master.connect(tap).connect(dest); parts.push(() => tap.disconnect()); }
     if (music) {
-      const a = new Audio('assets/bgm/lobby-theme.mp3'); a.loop = true; a.crossOrigin = 'anonymous';
+      const a = new Audio('assets/bgm/lobby-theme.mp3?v=2'); a.loop = true; a.crossOrigin = 'anonymous';
       const src = ac.createMediaElementSource(a), g = ac.createGain(); g.gain.value = 0.32; src.connect(g).connect(dest);   // 只接到錄影，不接喇叭
       a.play().catch(() => {}); parts.push(() => { a.pause(); src.disconnect(); g.disconnect(); });
     }
