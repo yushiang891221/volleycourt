@@ -15931,7 +15931,11 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   for (const b of pad.querySelectorAll('button[data-act]')) {
     const A = ACT[b.dataset.act]; let p = null;
     b.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); e.stopPropagation(); if (p || !ok()) return;
+      e.preventDefault(); e.stopPropagation();
+      /* 12-05 手機回報攔網之後按鈕卡住、前面按得到後面按不到：上一次按的「放開」沒收到（多指同時按時手機會漏），p 一直留著，之後每次按都被擋掉。
+         同一顆鈕不可能同時被兩根手指按：又被按下＝上一次早就放開了，先當取消收尾再重新開始 */
+      if (p && e.pointerId !== p.id) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} });
+      if (p || !ok()) return;
       p = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; TOUCH.press = b.dataset.act;
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
       b.classList.add('on'); buzz(); A.down && A.down(p);
@@ -15945,6 +15949,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       gyroAsk();   // iPhone：第一次放開按鈕時問「允許動作感應」
     };
     b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+    b.addEventListener('lostpointercapture', (e) => { if (p && e.pointerId === p.id) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); });   // 手指追蹤被搶走（畫面跳出東西等）＝當放開
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage）
