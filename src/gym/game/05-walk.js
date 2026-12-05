@@ -178,7 +178,49 @@ function collide(x, z, ignoreCart = null) {
   const B = hallBounds();
   return [clamp(x, B.x0 - 8, B.x1 + 8), clamp(z, B.z0 - 8, B.z1 + 8)];
 }
+// 2026-12-05 使用者：手機人和球太小、像很遠 → 手機平常視角窄 15 度（人和球變大）；
+//   高球往自己這邊來、或自己在跳／揮手／舉球／攔網時，0.2 秒內放寬回電腦版角度（舉球攻擊看得到頭上的球），球走了再慢慢縮回
+var PHONE_NARROW = 15;
+var phoneWide = 0;
+function phoneWideWant() {
+  if (walk.air || walk.swing || walk.setQ || walk.setAim || walk.blkAim) return 1;
+  const cy = camera.position.y;
+  for (const b of balls) {
+    if (b.rest > 0.3) continue; const p = b.m.position; if (p.y < cy + 0.8) continue;
+    const dx = walk.x - p.x, dz = walk.z - p.z, d = Math.hypot(dx, dz); if (d > 9) continue;
+    if (d < 3.5 || (b.v && b.v.x * dx + b.v.z * dz > 0)) return 1;
+  }
+  return 0;
+}
+function phoneViewStep(dt) {
+  if (!PHONE_VIEW) return;
+  const want = walk.on && !RP.on ? phoneWideWant() : 1;
+  phoneWide += (want - phoneWide) * (1 - Math.exp(-(want > phoneWide ? 12 : 2.5) * dt));
+  LENS.base = 95 - PHONE_NARROW * (1 - phoneWide);   // 廣角鏡頭：中間看起來的角度跟著縮
+  ballArrowStep();
+}
+// 手機：球跑出畫面時，畫面邊緣出現指向球的小箭頭
+let ballArrowEl = null; const BA_V = new THREE.Vector3();
+function ballArrowStep() {
+  let best = null;
+  if (walk.on && !RP.on) for (const b of balls) { if (b.rest > 0.3) continue; const p = b.m.position, d = Math.hypot(p.x - walk.x, p.z - walk.z); if (d < 22 && (!best || d < best.d)) best = { b, d }; }
+  let show = false, x = 0, y = 0;
+  if (best) {
+    BA_V.copy(best.b.m.position).project(camera); const behind = BA_V.z > 1; lensNdc(BA_V);
+    x = behind ? -BA_V.x : BA_V.x; y = behind ? -BA_V.y : BA_V.y;
+    show = behind || Math.abs(x) > 0.98 || Math.abs(y) > 0.96;
+  }
+  if (!show) { if (ballArrowEl) ballArrowEl.hidden = true; return; }
+  if (!ballArrowEl) { ballArrowEl = document.createElement('div'); ballArrowEl.id = 'ball-arrow'; ballArrowEl.innerHTML = '<span>🏐</span><i></i>'; ballArrowEl.style.cssText = 'position:fixed;z-index:30;width:40px;height:40px;margin:-20px 0 0 -20px;pointer-events:none;display:grid;place-items:center;font-size:20px;filter:drop-shadow(0 1px 2px #000)'; ballArrowEl.lastChild.style.cssText = 'position:absolute;inset:0;'; document.body.appendChild(ballArrowEl); }
+  const R = renderer.domElement.getBoundingClientRect(), m = Math.max(Math.abs(x) / 0.88, Math.abs(y) / 0.8, 1e-6);
+  const ex = x / m, ey = y / m, ang = Math.atan2(-y, x);
+  ballArrowEl.hidden = false;
+  ballArrowEl.style.left = (R.left + (ex * 0.5 + 0.5) * R.width) + 'px'; ballArrowEl.style.top = (R.top + (-ey * 0.5 + 0.5) * R.height) + 'px';
+  ballArrowEl.lastChild.style.background = `conic-gradient(from ${90 + ang * 180 / Math.PI - 18}deg, #FFB81C 0 36deg, transparent 0)`;
+  ballArrowEl.lastChild.style.mask = ballArrowEl.lastChild.style.webkitMask = 'radial-gradient(circle, transparent 13px, #000 14px 19px, transparent 20px)';
+}
 function updateWalk(dt) {
+  phoneViewStep(dt);
   const targetFov=walkFov();if(!RP.on && Math.abs(camera.fov-targetFov)>.01){camera.fov+=(targetFov-camera.fov)*(1-Math.exp(-6*dt));camera.updateProjectionMatrix();}
   if (draggedCart) movePracticeCart(dt);
   xhairTick();   // 準心圈的擊球時機

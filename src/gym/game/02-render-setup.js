@@ -113,9 +113,13 @@ function renderScene() { realSync(); composer.render(); pinPrograms(); }
 // 泛光效果開關（系統設定 → 畫面）：關掉＝亮處不暈開，畫面比較清楚、不會濛濛的
 const applyBloom = () => { bloom.enabled = VBSettings.values.bloom !== false; if (window.wakeRender) window.wakeRender(300); };
 applyBloom(); addEventListener('vb-settings-change', applyBloom);
+// 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
+var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
+const prFor = (q) => Math.min(window.devicePixelRatio || 1, q === 'high' ? 1.5 : PHONE_VIEW ? 1.25 : 1);
+let gameLowRes = false;
 function applyQuality(save) {
   gtao.enabled = quality === 'high';
-  renderer.setPixelRatio(quality === 'high' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1);
+  renderer.setPixelRatio(prFor(quality));
   sun.shadow.mapSize.set(quality === 'high' ? 2048 : 1024, quality === 'high' ? 2048 : 1024);
   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   for (const id of ['t-quality', 'w-quality']) { const b = document.getElementById(id); if (b) { b.textContent = quality === 'high' ? '畫質：高' : '畫質：省電'; b.setAttribute('aria-pressed', String(quality === 'high')); } }
@@ -128,12 +132,20 @@ function syncGameFast() {
   const want = walk.on && typeof staGame === 'function' && staGame() && !RP.on;
   if (want === gameFast) return;
   gameFast = want;
-  if (want) { gtao.enabled = false; renderer.setPixelRatio(1); resize(); }
+  perf.n = 0; perf.sum = 0;
+  if (want) { gtao.enabled = false; renderer.setPixelRatio(gameLowRes ? 1 : prFor(quality)); resize(); }
   else applyQuality(false);
 }
 function watchPerf(dt) {
   syncGameFast();
-  if (quality !== 'high' || gameFast || document.hidden || dt <= 0) return;
+  if (document.hidden || dt <= 0) return;
+  if (gameFast) {   // 比賽中太卡：這次登入的比賽都改回 1 倍解析度
+    if (gameLowRes || renderer.getPixelRatio() <= 1) return;
+    perf.n++; perf.sum += dt;
+    if (perf.n >= 90) { const avg = perf.sum / perf.n; perf.n = 0; perf.sum = 0; if (avg > 0.045) { gameLowRes = true; renderer.setPixelRatio(1); resize(); toast('畫面有點卡，比賽中先降低解析度', 2400); } }
+    return;
+  }
+  if (quality !== 'high') return;
   perf.n++; perf.sum += dt;
   if (perf.n >= 90) { const avg = perf.sum / perf.n; perf.n = 0; perf.sum = 0; if (avg > 0.045) { quality = 'low'; applyQuality(false); VBSettings.update({ quality }); toast('畫面有點卡，已自動切到省電畫質（可在設定切回來）'); } }
 }

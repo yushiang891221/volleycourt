@@ -1939,9 +1939,13 @@ function renderScene() { realSync(); composer.render(); pinPrograms(); }
 // 泛光效果開關（系統設定 → 畫面）：關掉＝亮處不暈開，畫面比較清楚、不會濛濛的
 const applyBloom = () => { bloom.enabled = VBSettings.values.bloom !== false; if (window.wakeRender) window.wakeRender(300); };
 applyBloom(); addEventListener('vb-settings-change', applyBloom);
+// 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
+var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
+const prFor = (q) => Math.min(window.devicePixelRatio || 1, q === 'high' ? 1.5 : PHONE_VIEW ? 1.25 : 1);
+let gameLowRes = false;
 function applyQuality(save) {
   gtao.enabled = quality === 'high';
-  renderer.setPixelRatio(quality === 'high' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1);
+  renderer.setPixelRatio(prFor(quality));
   sun.shadow.mapSize.set(quality === 'high' ? 2048 : 1024, quality === 'high' ? 2048 : 1024);
   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   for (const id of ['t-quality', 'w-quality']) { const b = document.getElementById(id); if (b) { b.textContent = quality === 'high' ? '畫質：高' : '畫質：省電'; b.setAttribute('aria-pressed', String(quality === 'high')); } }
@@ -1954,12 +1958,20 @@ function syncGameFast() {
   const want = walk.on && typeof staGame === 'function' && staGame() && !RP.on;
   if (want === gameFast) return;
   gameFast = want;
-  if (want) { gtao.enabled = false; renderer.setPixelRatio(1); resize(); }
+  perf.n = 0; perf.sum = 0;
+  if (want) { gtao.enabled = false; renderer.setPixelRatio(gameLowRes ? 1 : prFor(quality)); resize(); }
   else applyQuality(false);
 }
 function watchPerf(dt) {
   syncGameFast();
-  if (quality !== 'high' || gameFast || document.hidden || dt <= 0) return;
+  if (document.hidden || dt <= 0) return;
+  if (gameFast) {   // 比賽中太卡：這次登入的比賽都改回 1 倍解析度
+    if (gameLowRes || renderer.getPixelRatio() <= 1) return;
+    perf.n++; perf.sum += dt;
+    if (perf.n >= 90) { const avg = perf.sum / perf.n; perf.n = 0; perf.sum = 0; if (avg > 0.045) { gameLowRes = true; renderer.setPixelRatio(1); resize(); toast('畫面有點卡，比賽中先降低解析度', 2400); } }
+    return;
+  }
+  if (quality !== 'high') return;
   perf.n++; perf.sum += dt;
   if (perf.n >= 90) { const avg = perf.sum / perf.n; perf.n = 0; perf.sum = 0; if (avg > 0.045) { quality = 'low'; applyQuality(false); VBSettings.update({ quality }); toast('畫面有點卡，已自動切到省電畫質（可在設定切回來）'); } }
 }
@@ -6427,7 +6439,49 @@ function collide(x, z, ignoreCart = null) {
   const B = hallBounds();
   return [clamp(x, B.x0 - 8, B.x1 + 8), clamp(z, B.z0 - 8, B.z1 + 8)];
 }
+// 2026-12-05 使用者：手機人和球太小、像很遠 → 手機平常視角窄 15 度（人和球變大）；
+//   高球往自己這邊來、或自己在跳／揮手／舉球／攔網時，0.2 秒內放寬回電腦版角度（舉球攻擊看得到頭上的球），球走了再慢慢縮回
+var PHONE_NARROW = 15;
+var phoneWide = 0;
+function phoneWideWant() {
+  if (walk.air || walk.swing || walk.setQ || walk.setAim || walk.blkAim) return 1;
+  const cy = camera.position.y;
+  for (const b of balls) {
+    if (b.rest > 0.3) continue; const p = b.m.position; if (p.y < cy + 0.8) continue;
+    const dx = walk.x - p.x, dz = walk.z - p.z, d = Math.hypot(dx, dz); if (d > 9) continue;
+    if (d < 3.5 || (b.v && b.v.x * dx + b.v.z * dz > 0)) return 1;
+  }
+  return 0;
+}
+function phoneViewStep(dt) {
+  if (!PHONE_VIEW) return;
+  const want = walk.on && !RP.on ? phoneWideWant() : 1;
+  phoneWide += (want - phoneWide) * (1 - Math.exp(-(want > phoneWide ? 12 : 2.5) * dt));
+  LENS.base = 95 - PHONE_NARROW * (1 - phoneWide);   // 廣角鏡頭：中間看起來的角度跟著縮
+  ballArrowStep();
+}
+// 手機：球跑出畫面時，畫面邊緣出現指向球的小箭頭
+let ballArrowEl = null; const BA_V = new THREE.Vector3();
+function ballArrowStep() {
+  let best = null;
+  if (walk.on && !RP.on) for (const b of balls) { if (b.rest > 0.3) continue; const p = b.m.position, d = Math.hypot(p.x - walk.x, p.z - walk.z); if (d < 22 && (!best || d < best.d)) best = { b, d }; }
+  let show = false, x = 0, y = 0;
+  if (best) {
+    BA_V.copy(best.b.m.position).project(camera); const behind = BA_V.z > 1; lensNdc(BA_V);
+    x = behind ? -BA_V.x : BA_V.x; y = behind ? -BA_V.y : BA_V.y;
+    show = behind || Math.abs(x) > 0.98 || Math.abs(y) > 0.96;
+  }
+  if (!show) { if (ballArrowEl) ballArrowEl.hidden = true; return; }
+  if (!ballArrowEl) { ballArrowEl = document.createElement('div'); ballArrowEl.id = 'ball-arrow'; ballArrowEl.innerHTML = '<span>🏐</span><i></i>'; ballArrowEl.style.cssText = 'position:fixed;z-index:30;width:40px;height:40px;margin:-20px 0 0 -20px;pointer-events:none;display:grid;place-items:center;font-size:20px;filter:drop-shadow(0 1px 2px #000)'; ballArrowEl.lastChild.style.cssText = 'position:absolute;inset:0;'; document.body.appendChild(ballArrowEl); }
+  const R = renderer.domElement.getBoundingClientRect(), m = Math.max(Math.abs(x) / 0.88, Math.abs(y) / 0.8, 1e-6);
+  const ex = x / m, ey = y / m, ang = Math.atan2(-y, x);
+  ballArrowEl.hidden = false;
+  ballArrowEl.style.left = (R.left + (ex * 0.5 + 0.5) * R.width) + 'px'; ballArrowEl.style.top = (R.top + (-ey * 0.5 + 0.5) * R.height) + 'px';
+  ballArrowEl.lastChild.style.background = `conic-gradient(from ${90 + ang * 180 / Math.PI - 18}deg, #FFB81C 0 36deg, transparent 0)`;
+  ballArrowEl.lastChild.style.mask = ballArrowEl.lastChild.style.webkitMask = 'radial-gradient(circle, transparent 13px, #000 14px 19px, transparent 20px)';
+}
 function updateWalk(dt) {
+  phoneViewStep(dt);
   const targetFov=walkFov();if(!RP.on && Math.abs(camera.fov-targetFov)>.01){camera.fov+=(targetFov-camera.fov)*(1-Math.exp(-6*dt));camera.updateProjectionMatrix();}
   if (draggedCart) movePracticeCart(dt);
   xhairTick();   // 準心圈的擊球時機
@@ -10766,7 +10820,7 @@ addEventListener('contextmenu', () => { if (walk.on) { walk.keys.clear(); walk.c
 // 手機用手指拖。往右移就往右看、往上移就往上看。
 const LOOK_SENS = 0.0022;
 // 第一人稱的視野（垂直角度）：預設 80 度比較廣、看得到旁邊的隊友和來球；[ 變窄、] 變廣，記在這台電腦
-function walkFov() { return typeof tpActive === 'function' && tpActive() ? (walk.crouch ? 100 : 85) : VBSettings.values.lens !== false ? (walk.crouch ? 118 : 112) : walk.crouch ? 102 : 95; }   // 2026-11-23 使用者：攔網／接球／舉球／攻擊畫面都要更廣角 → 廣角鏡頭開著時畫 112 度、再收邊（中間看起來還是 95 度）   // 2026-11-20 使用者：第一人稱廣角一點（90～100）→ 95；第三人稱照舊 85
+function walkFov() { return (typeof tpActive === 'function' && tpActive() ? (walk.crouch ? 100 : 85) : VBSettings.values.lens !== false ? (walk.crouch ? 118 : 112) : walk.crouch ? 102 : 95) - (PHONE_VIEW ? PHONE_NARROW * (1 - phoneWide) : 0); }   // 2026-11-23 使用者：攔網／接球／舉球／攻擊畫面都要更廣角 → 廣角鏡頭開著時畫 112 度、再收邊（中間看起來還是 95 度）   // 2026-11-20 使用者：第一人稱廣角一點（90～100）→ 95；第三人稱照舊 85
 const coarse = () => matchMedia('(pointer: coarse)').matches;
 const locked = () => document.pointerLockElement === renderer.domElement;
 // Ctrl＋W 在瀏覽器是「關分頁」：全螢幕時把整個鍵盤交給遊戲（蹲下＝Ctrl、前進＝W 才不會關掉網頁）
