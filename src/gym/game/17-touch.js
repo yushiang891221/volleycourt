@@ -188,21 +188,29 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage vb.touchLayout）
+  // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage）
+  //   12-05：可調大小（點一顆鈕再拉「大小」，或按「全部」一起調）；預設位置改過，換新的存檔名，舊的位置不會蓋掉新預設
+  //   存的格式：{ 按鍵: [x 位移, y 位移, 大小倍數] }，位移 null＝照預設位置
   {
-    const KEY = 'vb.touchLayout', load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (er) { return {}; } };
-    const apply = () => { const L = load(); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act]; if (v) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } } };
+    const KEY = 'vb.touchLayout2', load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (er) { return {}; } };
+    const save = (L) => { try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (er) { /* ignore */ } };
+    const apply = () => { const L = load(); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act] || []; if (v[0] != null) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } if (v[2] && v[2] !== 1) b.style.setProperty('--k', v[2]); else b.style.removeProperty('--k'); } };
     apply(); window.vbTouchLayoutApply = apply;   /* 設定 → 控制（手機）用 */
     const eb = document.createElement('button'); eb.type = 'button'; eb.className = 'tlay'; eb.id = 'tlay'; eb.hidden = true; eb.textContent = '調整按鍵'; $('tmenu').after(eb);
-    const bar = document.createElement('div'); bar.className = 'tlay-bar'; bar.hidden = true; bar.innerHTML = '<span>拖曳按鍵到順手的位置</span><button type="button" data-l="reset">重設</button><button type="button" data-l="done">完成</button>'; $('tmenu').after(bar);
-    const mode = (on) => { document.body.classList.toggle('tb-edit', on); bar.hidden = !on; eb.hidden = on || menu.hidden; };
+    const bar = document.createElement('div'); bar.className = 'tlay-bar'; bar.hidden = true; bar.innerHTML = '<span>拖曳移位置・點一顆調大小</span><label class="tlay-size"><b data-l="name">全部</b><input type="range" min="70" max="160" step="5" value="100" aria-label="按鍵大小"><output>100%</output></label><button type="button" data-l="all">全部</button><button type="button" data-l="reset">重設</button><button type="button" data-l="done">完成</button>'; $('tmenu').after(bar);
+    let sel = null;   // 正在調大小的按鍵（null＝全部）
+    const slider = bar.querySelector('input'), out = bar.querySelector('output'), nameEl = bar.querySelector('[data-l="name"]');
+    const pick = (b) => { sel = b; for (const x of pad.querySelectorAll('button[data-act]')) x.classList.toggle('tsel', x === b); const L = load(), k = b ? (L[b.dataset.act]?.[2] || 1) : (L.spike?.[2] || 1); nameEl.textContent = b ? b.textContent.trim().slice(0, 1) : '全部'; slider.value = Math.round(k * 100); out.textContent = slider.value + '%'; };
+    slider.addEventListener('input', () => { const k = +slider.value / 100, L = load(); out.textContent = slider.value + '%'; for (const b of sel ? [sel] : pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act] || [null, null, 1]; v[2] = k; L[b.dataset.act] = v; } save(L); apply(); });
+    for (const ev of ['pointerdown', 'pointermove', 'pointerup']) slider.addEventListener(ev, (e) => e.stopPropagation());
+    const mode = (on) => { document.body.classList.toggle('tb-edit', on); bar.hidden = !on; eb.hidden = on || menu.hidden; if (on) pick(null); else for (const x of pad.querySelectorAll('button.tsel')) x.classList.remove('tsel'); };
     for (const el of [eb, bar]) el.addEventListener('pointerdown', (e) => e.stopPropagation());
     eb.addEventListener('click', (e) => { e.stopPropagation(); mode(true); }); window.vbTouchLayoutEdit = () => mode(true);
-    bar.addEventListener('click', (e) => { e.stopPropagation(); const l = e.target.closest('button')?.dataset.l; if (l === 'reset') { try { localStorage.removeItem(KEY); } catch (er) { /* ignore */ } apply(); } else if (l === 'done') mode(false); });
+    bar.addEventListener('click', (e) => { e.stopPropagation(); const l = e.target.closest('button')?.dataset.l; if (l === 'reset') { try { localStorage.removeItem(KEY); } catch (er) { /* ignore */ } apply(); pick(null); } else if (l === 'all') pick(null); else if (l === 'done') mode(false); });
     let ed = null; const editing = () => document.body.classList.contains('tb-edit');
     pad.addEventListener('pointerdown', (e) => {   // 調整中：按鈕只拖、不出招（capture：比按鈕自己的監聽先收到）
       if (!editing()) return; const b = e.target.closest('button[data-act]'); if (!b) return;
-      e.preventDefault(); e.stopImmediatePropagation(); const cs = getComputedStyle(b);
+      e.preventDefault(); e.stopImmediatePropagation(); const cs = getComputedStyle(b); pick(b);
       ed = { b, id: e.pointerId, x: e.clientX, y: e.clientY, dx: parseFloat(cs.getPropertyValue('--dx')) || 0, dy: parseFloat(cs.getPropertyValue('--dy')) || 0 };
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
     }, true);
@@ -213,7 +221,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     }, true);
     const end = (e) => {
       if (!ed || e.pointerId !== ed.id) return; e.stopImmediatePropagation();
-      if (ed.nx != null) { const L = load(); L[ed.b.dataset.act] = [Math.round(ed.nx), Math.round(ed.ny)]; try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (er) { /* ignore */ } }
+      if (ed.nx != null) { const L = load(), v = L[ed.b.dataset.act] || [null, null, 1]; v[0] = Math.round(ed.nx); v[1] = Math.round(ed.ny); L[ed.b.dataset.act] = v; save(L); }
       ed = null;
     };
     pad.addEventListener('pointerup', end, true); pad.addEventListener('pointercancel', end, true);
