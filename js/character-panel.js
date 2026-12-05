@@ -123,6 +123,7 @@ export function livePreview(old, bg = '#0B362B') {
   const up = () => { drag = null; canvas.style.cursor = 'grab'; };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   return {
+    redraw: ask,   // 手機分頁切回「角色」時重畫（藏起來的時候不會畫）
     rebuild(code) {   // 新角色載好才換上，不先畫公仔
       lastCode = code; const seq = ++avGen;
       preloadReal().catch(() => {}).then(() => {
@@ -151,6 +152,7 @@ export async function openEquipPanel() {
     d = document.createElement('dialog'); d.id = 'equip-panel'; d.setAttribute('aria-labelledby', 'equip-title');
     d.innerHTML = `<form method="dialog">
       <header class="eqx-top"><button class="eqx-back" aria-label="關閉">←</button><h2 id="equip-title">球衣與裝備</h2><div class="eqx-money"><span title="成就點數">🎖️ <b data-pt>0</b> PT</span><span title="金幣">🪙 <b data-coin>0</b></span></div></header>
+      <nav class="eqx-mtabs" role="tablist" aria-label="球衣與裝備分頁" hidden><button type="button" role="tab" data-mt="left" aria-selected="true">角色</button><button type="button" role="tab" data-mt="mid" aria-selected="false">裝備</button><button type="button" role="tab" data-mt="right" aria-selected="false">稱號與動作</button></nav>
       <div class="eqx-cols">
         <section class="eqx-left">
           <div class="eqx-stage">
@@ -168,6 +170,11 @@ export async function openEquipPanel() {
     document.body.append(d);
   }
   const $q = (sel) => d.querySelector(sel), P = await import('./progress.js');
+  // 12-05 使用者：手機三欄太擠 → 手機一次只看一欄，用上面的分頁切換（電腦版這排分頁藏著，三欄照舊；樣式在 css/lobby-mobile.css）
+  if (!d.dataset.mt) {
+    d.dataset.mt = 'left';
+    d.querySelector('.eqx-mtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-mt]'); if (!b) return; d.dataset.mt = b.dataset.mt; for (const x of d.querySelectorAll('[data-mt]')) x.setAttribute('aria-selected', String(x === b)); d._live?.redraw?.(); });
+  }
   let tab = 'jersey', ang = 0, prog = P.cachedProgress() || {}, team = undefined, ttIdx = 0, history = [];
   const setErr = (t) => { $q('.eqx-err').textContent = t || ''; };
   if (!d._live) { d._live = livePreview($q('.eqx-img')); d.addEventListener('close', () => { d._live?.dispose(); d._live = null; }, { once: true }); }   // 關面板就釋放 WebGL，下次開再建（換新畫布）
