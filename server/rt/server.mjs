@@ -345,7 +345,7 @@ const server = http.createServer((req, res) => {
   }
   res.writeHead(404, { 'content-type': 'text/plain' }); res.end('volleycourt rt');
 });
-const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_BYTES * 2, perMessageDeflate: { threshold: 512, serverMaxWindowBits: 11, clientMaxWindowBits: 11, zlibDeflateOptions: { level: 3, memLevel: 7 }, serverNoContextTakeover: false },   /* 12-05：比賽畫面是 JSON，壓縮後流量少一半以上；訊息數不變。視窗調小，每條連線記憶體約 30KB */ handleProtocols: () => 'volleycourt' });
+const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_BYTES * 2, perMessageDeflate: { threshold: 512, serverMaxWindowBits: 11, zlibDeflateOptions: { level: 3, memLevel: 7 }, serverNoContextTakeover: false },   /* 12-05：比賽畫面是 JSON，壓縮後流量少一半以上；訊息數不變。視窗調小，每條連線記憶體約 30KB。不可設 clientMaxWindowBits：iPhone Safari／Firefox 沒帶這個參數會被回 400、整個大廳連不上 */ handleProtocols: () => 'volleycourt' });
 server.on('upgrade', async (req, socket, head) => {
   const reject = (code, text) => { socket.write(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\n\r\n`); socket.destroy(); };
   try {
