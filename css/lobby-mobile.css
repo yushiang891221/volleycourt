@@ -103,3 +103,27 @@ html.m-touch body.m-show-menu .m-scrim, html.m-touch body.m-show-players .m-scri
 /* ── 跳出來的視窗：按鈕也要好按 ── */
 /* 只放大視窗底下的確定／取消那排（色塊、小圖示鈕不動，免得版面跑掉） */
 html.m-touch dialog .buttons button, html.m-touch dialog menu button { min-height: 38px; padding-left: 14px; padding-right: 14px; font-size: 14px; }
+
+/* 12-05 使用者：玩家名單一頁只顯示 3 個（標題、說明、換頁鈕佔太多，每列又太高）→ 手機版把每列和上下壓扁
+   每頁人數是 js/lobby.js fitPlayerPage 照名單高度自動算的，列變矮就自動多放幾個 */
+html.m-touch #lobby-shell .players { gap: 4px; padding: 8px !important; }
+html.m-touch .players .panel-head { min-height: 30px; padding-bottom: 0; margin: 0; }
+html.m-touch .players .panel-head h2 { font-size: 13px; margin: 0; }
+html.m-touch .players .online-count { font-size: 11px; }
+html.m-touch .players .player-list { padding: 3px; gap: 3px; }
+html.m-touch .players .player { padding: 3px 6px; gap: 6px; min-height: 0; flex-wrap: nowrap; }
+html.m-touch .players .player .avatar { width: 22px; height: 22px; }
+html.m-touch .players .player .avatar .icon { width: 14px; height: 14px; }
+html.m-touch .players .player strong { font-size: 12px; }
+html.m-touch .players .player-level { font-size: 9px; margin-top: 0; }
+html.m-touch .players .player .state { font-size: 10px; padding: 1px 6px; }
+html.m-touch #lobby-shell .players .player > button { min-height: 28px; min-width: 28px; padding: 0 6px; font-size: 11px; }
+html.m-touch .players .player-note { padding: 2px; font-size: 10px; }
+html.m-touch .players .player-note:empty { display: none; }
+html.m-touch .players .players-pager { padding-top: 4px; }
+html.m-touch .players .players-pager button { min-height: 30px; min-width: 40px; font-size: 13px; }
+html.m-touch .players .player .avatar { width: 20px !important; height: 20px !important; min-width: 0 !important; padding: 0 !important; flex: none; }
+html.m-touch .players .player-identity { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+html.m-touch .players .player-identity strong { min-width: 0; }
+html.m-touch .players .player-level { flex: none; }
+html.m-touch .players .player { padding: 2px 6px !important; }
