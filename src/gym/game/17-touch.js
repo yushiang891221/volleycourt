@@ -169,9 +169,18 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     },
     pass: { down() { passToFacing(); } },
   };
+  /* 12-06 使用者：手指按著一顆鈕滑到另一顆＝換成那顆（例：按著扣球滑到攔網＝攔網）。原本的鈕當「取消」收尾（扣球不會扣出去）
+     瞄準中不換：發球瞄準（拿著球按扣）、手動舉球拖曳瞄準、舉球輪盤——這時手指本來就要拖過別的鈕 */
+  const PRESS = new Map(), fake = (e) => ({ type: 'pointerdown', pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, preventDefault() {}, stopPropagation() {} });
+  const slideTo = (b, p, e) => {
+    if (p.hold || p.man || SETM.m) return null;
+    const hit = document.elementFromPoint(e.clientX, e.clientY), t = hit && hit.closest && hit.closest('button[data-act]');
+    return t && t !== b && pad.contains(t) && !t.hidden && PRESS.has(t) ? t : null;
+  };
   for (const b of pad.querySelectorAll('button[data-act]')) {
     const A = ACT[b.dataset.act]; let p = null;
-    b.addEventListener('pointerdown', (e) => {
+    PRESS.set(b, (e) => down(e));
+    const down = (e) => {
       e.preventDefault(); e.stopPropagation();
       /* 12-05 手機回報攔網之後按鈕卡住、前面按得到後面按不到：上一次按的「放開」沒收到（多指同時按時手機會漏），p 一直留著，之後每次按都被擋掉。
          同一顆鈕不可能同時被兩根手指按：又被按下＝上一次早就放開了，先當取消收尾再重新開始 */
@@ -180,8 +189,13 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       p = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; TOUCH.press = b.dataset.act;
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
       b.classList.add('on'); buzz(); A.down && A.down(p);
+    };
+    b.addEventListener('pointerdown', down);
+    b.addEventListener('pointermove', (e) => {
+      if (!p || e.pointerId !== p.id) return; e.stopPropagation();
+      const t = slideTo(b, p, e); if (t) { end({ ...fake(e), type: 'pointercancel' }); PRESS.get(t)(fake(e)); return; }
+      A.move && A.move(p, e.clientX - p.x, e.clientY - p.y, e);
     });
-    b.addEventListener('pointermove', (e) => { if (!p || e.pointerId !== p.id) return; e.stopPropagation(); A.move && A.move(p, e.clientX - p.x, e.clientY - p.y, e); });
     const end = (e) => {
       if (!p || e.pointerId !== p.id) return; e.preventDefault(); e.stopPropagation();
       const q = p; p = null; TOUCH.press = null; b.classList.remove('on');
