@@ -97,20 +97,20 @@ async function fillShots(d, items) {
 }
 
 // 即時預覽（裝備面板）：按住拖曳轉角色、放開停住；換外觀時 rebuild()；面板關掉 dispose() 釋放 WebGL
-export function livePreview(old, bg = '#0B362B') {
+export function livePreview(old, bg = '#0B362B') {   // bg＝null：透明底（底圖交給 CSS）
   // 每次都換一個新的畫布：關面板時釋放過的畫布不能再拿來畫（第二次打開會載入失敗）
   const canvas = document.createElement('canvas'); canvas.className = old.className; canvas.setAttribute('aria-label', old.getAttribute('aria-label') || ''); old.replaceWith(canvas);
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: bg === null });
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); toneOf(renderer);
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(bg);
+  const scene = new THREE.Scene(); if (bg !== null) scene.background = new THREE.Color(bg);
   previewLights(scene);
   const camera = new THREE.PerspectiveCamera(32, 0.75, 0.05, 20); camera.position.set(0.25, 1.0, 2.65); camera.lookAt(0, 0.8, 0);
   // 鏡頭繞著角色轉：左右拖＝繞一圈、上下拖＝從上面／下面看（不會翻過頭頂）
   let lastCode = null, av = null, yaw = 0.1, pitch = 0.08, drag = null, raf = 0;
-  const target = new THREE.Vector3(0, 0.77, 0), DIST0 = 2.8; let dist = DIST0;   /* 新角色比例比較修長（頭小）：鏡頭拉近，人在畫面裡大一點 */   // 滾輪縮放遠近（1.2～5 公尺）
+  const full = bg === null, Y0 = full ? 0.93 : 0.77, target = new THREE.Vector3(0, Y0, 0), DIST0 = full ? 3.5 : 2.8; let dist = DIST0;   /* full：手機全身照，頭腳都留空 */   /* 新角色比例比較修長（頭小）：鏡頭拉近，人在畫面裡大一點 */   // 滾輪縮放遠近（1.2～5 公尺）
   const size = () => { const w = canvas.clientWidth || 300, h = canvas.clientHeight || 400; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   let avGen = 0;
-  const draw = () => { raf = 0; if (!canvas.getClientRects().length || document.hidden) return; size(); if (av) syncReal(av); target.y = 0.77 + 0.45 * Math.max(0, Math.min(1, (DIST0 - dist) / (DIST0 - 1.2))); camera.position.set(target.x + Math.sin(yaw) * Math.cos(pitch) * dist, target.y + Math.sin(pitch) * dist, target.z + Math.cos(yaw) * Math.cos(pitch) * dist); camera.lookAt(target);
+  const draw = () => { raf = 0; if (!canvas.getClientRects().length || document.hidden) return; size(); if (av) syncReal(av); target.y = Y0 + (1.22 - Y0) * Math.max(0, Math.min(1, (DIST0 - dist) / (DIST0 - 1.2))); camera.position.set(target.x + Math.sin(yaw) * Math.cos(pitch) * dist, target.y + Math.sin(pitch) * dist, target.z + Math.cos(yaw) * Math.cos(pitch) * dist); camera.lookAt(target);
     renderer.render(scene, camera);
   };
   const ask = () => { if (!raf) raf = requestAnimationFrame(draw); };
@@ -177,7 +177,7 @@ export async function openEquipPanel() {
   }
   let tab = 'jersey', ang = 0, prog = P.cachedProgress() || {}, team = undefined, ttIdx = 0, history = [];
   const setErr = (t) => { $q('.eqx-err').textContent = t || ''; };
-  if (!d._live) { d._live = livePreview($q('.eqx-img')); d.addEventListener('close', () => { d._live?.dispose(); d._live = null; }, { once: true }); }   // 關面板就釋放 WebGL，下次開再建（換新畫布）
+  if (!d._live) { d._live = livePreview($q('.eqx-img'), document.documentElement.classList.contains('m-touch') ? null : undefined);   /* 12-06 手機：透明底，後面是橘底網點＋米白大圓（css/lobby-mobile.css） */ d.addEventListener('close', () => { d._live?.dispose(); d._live = null; }, { once: true }); }   // 關面板就釋放 WebGL，下次開再建（換新畫布）
   const drawStage = () => { try { d._live.rebuild(myLookCode()); } catch { setErr('角色預覽載入失敗'); } };
   const itemsOf = (k) => {
     if (k === 'jersey') {

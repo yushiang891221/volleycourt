@@ -171,6 +171,10 @@ html.m-touch #equip-panel[data-mt="left"] .eqx-cols > section:not(.eqx-left), ht
 html.m-touch #equip-panel .eqx-left { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-auto-rows: min-content; gap: 8px; overflow: auto !important; }
 html.m-touch #equip-panel .eqx-left > .eqx-stage { grid-row: 1 / span 6; min-height: 190px; }
 html.m-touch #equip-panel .eqx-drag { display: none; }
+/* 12-06 使用者：拿掉「目前穿戴」；角色照進場畫面的頭像風格（橘紅網點底＋米白大圓＋角色米白描邊），但是全身 */
+html.m-touch #equip-panel .eqx-worn { display: none !important; }
+html.m-touch #equip-panel .eqx-stage { background: radial-gradient(circle closest-side at 50% 54%, var(--po-cream, #FFF4DF) 0 88%, transparent 88.6%), radial-gradient(rgba(16,23,35,.15) 2.2px, transparent 2.7px) 0 0 / 13px 13px, var(--po-clay, #D8583A) !important; }
+html.m-touch #equip-panel .eqx-stage canvas.eqx-img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(2px 0 0 #FFF4DF) drop-shadow(-2px 0 0 #FFF4DF) drop-shadow(0 2px 0 #FFF4DF) drop-shadow(0 -2px 0 #FFF4DF) drop-shadow(1px 1px 0 #101723); }
 /* 稱號與動作：兩塊並排 */
 html.m-touch #equip-panel .eqx-right { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
 html.m-touch #equip-panel .eqx-box h3 { font-size: 14px; margin-bottom: 6px; }
