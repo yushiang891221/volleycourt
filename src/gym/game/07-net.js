@@ -620,6 +620,7 @@ function makeAvatar(color, ch, team = -1, tj = null) {   // tj＝球隊球衣（
   return av;
 }
 let rankedPreview = null;
+window.rankedPeerLook = (id) => NET.peers.get(id)?.ch || null;   // 新載入畫面（js/match-loading.js）用：連線玩家的外觀
 window.renderRankedLoadingCharacters = () => {
   try {
     const data = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null'), plan = data?.plan;

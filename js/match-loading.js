@@ -197,11 +197,12 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
   if (six && poses === POSE_ORDER) poses = SIX_POSES;
   if (six && title === '2 VS 2') title = '6 VS 6';
   if (solo) { teams = [[teams[0]?.[0] || teams[1]?.[0]].filter(Boolean), []]; if (title === '2 VS 2') title = '練習模式'; }
+  const stage0 = solo ? '載入中' : '讀取配對資料';
   const el = document.createElement('div'); el.className = six ? 'ml six' : solo ? 'ml solo' : 'ml';
   el.innerHTML = `<div class="ml-shake ml-bg"><div class="ml-bg ml-left"><div class="ml-dots"></div><canvas class="ml-strips"></canvas></div><div class="ml-right"><div class="ml-dots"></div><canvas class="ml-strips"></canvas></div><div class="ml-cut"></div><div class="ml-flash"></div><canvas class="ml-fx"></canvas></div>
     <canvas class="ml-team home"></canvas><canvas class="ml-team away"></canvas><div class="ml-plates"></div>
     <header class="ml-head"><h1 class="ml-title"></h1><div class="ml-sub"></div><p class="ml-tip"></p></header>
-    <div class="ml-load"><b class="ml-vs"></b><strong class="ml-pct"><span>0</span><small>%</small></strong><div class="ml-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="ml-stage">讀取配對資料</p></div>`;
+    <div class="ml-load"><b class="ml-vs"></b><strong class="ml-pct"><span>0</span><small>%</small></strong><div class="ml-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="ml-stage">${stage0}</p></div>`;
   root.append(el);
   const t0 = performance.now(), $ = (q) => el.querySelector(q);
   $('.ml-title').textContent = title; $('.ml-vs').textContent = title; if (solo) $('.ml-sub').innerHTML = sub; else $('.ml-sub').textContent = sub; $('.ml-tip').textContent = tip; $('.ml-sub').hidden = !sub;
@@ -220,13 +221,18 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
   await preloadReal();
   const people = [];   // { av, t, k, info, x, ry, ball }
   const tex = loadBallTextures(), ballMat = makeBallMaterial(tex);
-  for (let t = 0; t < 2; t++) for (let k = 0; k < (teams[t] || []).length; k++) {
-    const info = teams[t][k], av = makePlayer(decodeLook(info.look), teamKit(t), 1);
-    await realReadyOf(av); av.g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); sc.add(av.g);
-    const p = { av, t, k, info, pose: info.pose || (solo ? 'fist' : poses[t]?.[k]) || 'wave' };
-    if (POSES[p.pose]?.ball) { p.ball = new THREE.Mesh(new THREE.SphereGeometry(0.118, 48, 32), ballMat); sc.add(p.ball); }
-    people.push(p);
+  async function dress(p, look) {   // 照外觀做角色（換外觀時把舊的拿掉）
+    const av = makePlayer(decodeLook(look), teamKit(p.t), 1);
+    await realReadyOf(av); av.g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    if (dead) return; if (p.av) sc.remove(p.av.g); sc.add(av.g); p.av = av; p.look = look;
+    if (POSES[p.pose]?.ball && !p.ball) { p.ball = new THREE.Mesh(new THREE.SphereGeometry(0.118, 48, 32), ballMat); sc.add(p.ball); }
   }
+  let dead = false;
+  for (let t = 0; t < 2; t++) for (let k = 0; k < (teams[t] || []).length; k++) {
+    const info = teams[t][k], p = { av: null, t, k, info, pose: info.pose || (solo ? 'fist' : poses[t]?.[k]) || 'wave' };
+    people.push(p); if (info.look) await dress(p, info.look);
+  }
+  const live = () => people.filter((p) => p.av);
 
   const plates = people.map((p) => {
     const d = document.createElement('div'); d.className = `ml-plate ${p.t ? 'away' : 'home'}${p.info.me ? ' me' : ''}`; d.dataset.k = String(p.t * 0.12 + p.k * 0.08);
@@ -266,7 +272,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     const halfW = D * tan * aspect, back = 0;   /* 四個人站同一排（使用者 12-05：高度、前後要一樣） */
     // 每隊站在自己顏色區塊的中間（畫面 1/4、3/4 附近），兩個人靠在一起；外側的人站後面一點。
     // 看起來的位置（半寬的比例）：靠中間 0.3、外側 0.72；站後面的人照透視換算回真正的 x
-    for (const p of people) {
+    for (const p of live()) {
       const side = p.t ? -1 : 1, n = teams[p.t].length, outer = n > 1 && p.k === 1;
       const a = solo ? 0.5 : n === 1 ? 0.52 : outer ? 0.71 : 0.34, z = outer ? -back : 0, x = -side * a * halfW * (D - z) / D;
       const ry = n > 1 ? side * (outer ? 0.28 : -0.18) : side * 0.12;   // 同隊兩個人稍微往彼此轉，不朝對手
@@ -277,10 +283,10 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     }
     const w = Math.max(3, cv[0].height * 0.007);
     for (let t = 0; t < 2; t++) {
-      for (const p of people) { p.av.g.visible = p.t === t; if (p.ball) p.ball.visible = p.t === t; }
+      for (const p of live()) { p.av.g.visible = p.t === t; if (p.ball) p.ball.visible = p.t === t; }
       gl.render(sc, cam); sticker(cv[t], w);
     }
-    for (const p of people) { p.av.g.visible = true; if (p.ball) p.ball.visible = true; }
+    for (const p of live()) { p.av.g.visible = true; if (p.ball) p.ball.visible = true; }
   }
   // ---- 6 對 6：上下切（使用者 12-05）——上半部我方 6 條、下半部對手 6 條；中線橫的、左邊低右邊高（跟背景一樣）
   //      每條斜斜的（斜度跟 2 對 2 的中線一樣），每個人單獨拍、貼紙邊、剪在自己那一條裡
@@ -313,8 +319,8 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     gl.setSize(bw, rh, false); one.width = bw; one.height = rh;
     cam.aspect = bw / rh; cam.position.set(0, lookY + 0.1, D); cam.lookAt(0, lookY, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
     const ctx = cv.map((c) => c.getContext('2d')); ctx.forEach((c) => c.clearRect(0, 0, W, H));
-    for (const p of people) { p.av.g.visible = false; if (p.ball) p.ball.visible = false; }
-    for (const p of people) {
+    for (const p of live()) { p.av.g.visible = false; if (p.ball) p.ball.visible = false; }
+    for (const p of live()) {
       const side = p.t ? -1 : 1, av = p.av, S = G[p.t][p.k]; if (!S) continue;
       av.g.visible = true; av.g.position.set(0, POSES[p.pose]?.y || 0, 0); av.g.rotation.set(0, (p.k - 2.5) * -0.08 + 0.1, 0); av.body && (av.body.position.y = 0); av._tk = null;
       if (av.real) { const r = av.real; r.ikW = 0; r.setW = 0; r.bumpW = 0; r.faceW = 0; r.faceLast = null; r.offY = null; }
@@ -325,7 +331,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
       // 名條：膝蓋往上一點
       const B = av.real?.B; if (B) { const at = wpos(B.calf_l).add(wpos(B.calf_r)).multiplyScalar(0.5).lerp(wpos(B.thigh_l).add(wpos(B.thigh_r)).multiplyScalar(0.5), 0.35); at.x = 0; at.z = 0; const v = at.project(cam), px = dx + (v.x + 1) / 2 * bw, py = S.y0 + (1 - v.y) / 2 * rh; p.plate = [px / W * 100, Math.min(py, S.y1 - rh * 0.08) / H * 100]; }
     }
-    for (const p of people) p.av.g.visible = true;
+    for (const p of live()) p.av.g.visible = true;
   }
   function layoutSix() {
     const Wc = el.clientWidth || 1, Hc = el.clientHeight || 1, dpr = Math.min(window.devicePixelRatio || 1, 1.5), W = Math.round(Wc * dpr), H = Math.round(Hc * dpr);
@@ -334,7 +340,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     let Vh = 1.85;   // 每排看得到的高度：膝蓋到頭上一點（舉高、跳起來的手會超出上緣，跟宣傳片一樣）
     shootSix(Vh, G);   // 6 對 6 沒有另外的標題要避開（寫在中間的進度條上）
     el.dataset.cam = Vh.toFixed(2);
-    people.forEach((p, i) => { if (p.plate) { plates[i].style.left = `clamp(${G[0][0].w / dpr * 0.45}px, ${p.plate[0]}%, calc(100% - ${G[0][0].w / dpr * 0.45}px))`;   /* 名條不跑出畫面 */ plates[i].style.top = `${p.plate[1]}%`; plates[i].style.maxWidth = `${G[0][0].w / dpr * 0.85}px`; } });
+    people.forEach((p, i) => { plates[i].style.visibility = p.av ? '' : 'hidden'; if (p.plate) { plates[i].style.left = `clamp(${G[0][0].w / dpr * 0.45}px, ${p.plate[0]}%, calc(100% - ${G[0][0].w / dpr * 0.45}px))`;   /* 名條不跑出畫面 */ plates[i].style.top = `${p.plate[1]}%`; plates[i].style.maxWidth = `${G[0][0].w / dpr * 0.85}px`; } });
     for (const c of cv) c.style.visibility = '';
   }
   function layout() {
@@ -345,12 +351,13 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     // 鏡頭：跟宣傳片一樣 30 度、從正面略高往前看；畫面窄就往後退（左右半寬至少 1.5 公尺）
     const tan = Math.tan(THREE.MathUtils.degToRad(15));
     let D = solo ? Math.max(2.8, 1.25 / (tan * aspect)) : Math.max(3.05, 1.5 / (tan * aspect));
-    const guard = [$('.ml-head')];   /* 只有標題不能蓋到人；名條、進度條在膝蓋大腿附近蓋到沒關係（使用者 12-05） */
-    for (let i = 0; i < 8; i++) { shoot(D, aspect); if (!guard.some((g) => hits(g.getBoundingClientRect()))) break; D *= 1.06; }
+    const box = el.getBoundingClientRect(), top = { left: box.left, top: box.top - 2, width: box.width * 0.62, height: 3 };   // 單人版：人（舉高的手）不可以碰到畫面頂端（男生比較高）
+    const guard = solo ? [$('.ml-head'), { getBoundingClientRect: () => top }] : [$('.ml-head')];   /* 只有標題不能蓋到人；名條、進度條在膝蓋大腿附近蓋到沒關係（使用者 12-05） */
+    for (let i = 0; i < 10; i++) { shoot(D, aspect); if (!guard.some((g) => hits(g.getBoundingClientRect()))) break; D *= 1.06; }
     el.dataset.cam = D.toFixed(2);
     // 名條：大腿～膝蓋之間
     people.forEach((p, i) => {
-      const B = p.av.real?.B; if (!B) return;
+      plates[i].style.visibility = p.av ? '' : 'hidden'; const B = p.av?.real?.B; if (!B) return;
       const knee = wpos(B.calf_l).add(wpos(B.calf_r)).multiplyScalar(0.5), thigh = wpos(B.thigh_l).add(wpos(B.thigh_r)).multiplyScalar(0.5), at = knee.lerp(thigh, 0.3);
       at.x = p.av.g.position.x; at.z = p.av.g.position.z; const v = at.project(cam);
       plates[i].style.left = `${((v.x + 1) / 2) * 100}%`; plates[i].style.top = `${Math.min(84, ((1 - v.y) / 2) * 100)}%`;   /* 名條不掉出畫面 */
@@ -367,6 +374,9 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     el,
     progress(n, label) { const v = Math.max(0, Math.min(100, Math.floor(Number(n) || 0))); $('.ml-pct span').textContent = String(v); $('.ml-track i').style.width = `${v}%`; $('.ml-track').setAttribute('aria-valuenow', String(v)); if (label) $('.ml-stage').textContent = label; },
     relayout: layout,
-    destroy() { stopFx(); removeEventListener('resize', onResize); for (const p of people) sc.remove(p.av.g); gl.dispose(); el.remove(); },
+    // 連線玩家的外觀晚一點才知道：補上後重拍一次
+    async setLook(t, k, look) { const p = people.find((q) => q.t === t && q.k === k); if (!p || !look || p.look === look || dead) return; await dress(p, look); if (!dead) layout(); },
+    stage(label) { if (label) $('.ml-stage').textContent = label; },
+    destroy() { dead = true; stopFx(); removeEventListener('resize', onResize); for (const p of live()) sc.remove(p.av.g); gl.dispose(); el.remove(); },
   };
 }

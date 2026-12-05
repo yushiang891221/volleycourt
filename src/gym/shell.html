@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <script>if (!location.search) location.replace("index.html#lobby");</script>
-<script>const entryParams=new URLSearchParams(location.search);if(entryParams.get('ranked')==='1')document.documentElement.classList.add('ranked-entry');else if(entryParams.has('room'))document.documentElement.classList.add('room-entry');</script>
+<script>const entryParams=new URLSearchParams(location.search);if(entryParams.get('ranked')==='1')document.documentElement.classList.add('ranked-entry');else if(entryParams.has('room'))document.documentElement.classList.add('room-entry');if(entryParams.get('ranked')==='1'||entryParams.has('room')||entryParams.get('practice')==='1')document.documentElement.classList.add('ml-entry');</script>
 <meta charset="utf-8">
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
@@ -32,7 +32,9 @@
 <style id="game-entry-style">
 html{background:#0b1220}#plan-host{display:none!important}
 #game-loading{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:#0b1220;color:#e9eef7;transition:opacity .3s;font-family:'Noto Sans TC',sans-serif}
-#game-loading.done{opacity:0;pointer-events:none}#game-loading[hidden]{display:none}#game-loading .entry-box{width:min(420px,80vw)}#game-loading h1{font-size:28px;color:#f5a268}#game-loading small{color:#61cdb8;letter-spacing:3px}#game-loading progress{width:100%;height:8px;accent-color:#ed9458}#game-loading p{color:#a3b4ca}#game-loading a{color:#f5a268}
+#game-loading.done{opacity:0;pointer-events:none}#game-loading[hidden]{display:none}#game-loading .entry-box{width:min(420px,80vw)}#game-loading .entry-box h1{font-size:28px;color:#f5a268}#game-loading .entry-box small{color:#61cdb8;letter-spacing:3px}#game-loading .entry-box progress{width:100%;height:8px;accent-color:#ed9458}#game-loading .entry-box p{color:#a3b4ca}#game-loading .entry-box a{color:#f5a268}
+#ml-root{display:none;position:absolute;inset:0;z-index:5}html.ml-entry #game-loading:not(.done) #ml-root{display:block}html.ml-entry #game-loading:not(.done)>:not(#ml-root){display:none!important}
+#ml-root .ml-back{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:9;padding:6px 12px;background:rgba(16,23,35,.82);color:#FFF4DF;border:1px solid rgba(255,244,223,.8);font:700 13px 'Noto Sans TC',sans-serif;text-decoration:none}
 #ranked-loading{display:none;position:absolute;inset:0;overflow:hidden;background:#07152e;color:#fff4df;font-family:'Noto Sans TC',sans-serif}
 html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-entry #game-loading:not(.done) #ranked-loading{display:block}
 .rl-art{position:absolute;inset:0;z-index:0;background-position:center;background-size:cover}
@@ -106,6 +108,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 </head><body>
 <div id="game-loading" role="status" aria-live="polite">
+  <div id="ml-root"><a class="ml-back" href="index.html#lobby">回大廳</a></div>
   <div class="entry-box"><small>PLAY ONE</small><h1>進入球館中…</h1><progress id="entry-progress" max="100" value="0" aria-label="球館載入進度"></progress><p id="entry-stage">0% · 載入遊戲程式</p><a href="index.html#lobby">回大廳</a></div>
   <section id="ranked-loading" data-mode="2v2" aria-label="積分賽載入畫面">
     <div class="rl-art" aria-hidden="true"></div><div class="rl-character-stage" aria-hidden="true"><canvas id="rl-character-canvas"></canvas></div>
@@ -140,8 +143,8 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
 (() => {
   const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), ranked = params.get('ranked') === '1', roomEntry = !ranked && params.has('room');
   let rankedValue = 0, rankedTarget = 0, rankedStage = '讀取配對資料', rankedFrame = 0, rankedWaiters = [], entryFinishPromise = null;
-  const minimumAfterCompleteMs = ranked || roomEntry ? 5000 : 0;
-  if (roomEntry) {
+  const minimumAfterCompleteMs = ranked || roomEntry ? 5000 : params.get('practice') === '1' ? 2500 : 0;   // 練習也停一下，看得到新載入畫面的進場動畫
+  if (roomEntry && !document.documentElement.classList.contains('ml-entry')) {
     const video = document.querySelector('.room-loading-video');
     if (video) { video.src = video.dataset.src; video.load(); video.play().catch(() => {}); }
   }
@@ -172,7 +175,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
   }
   function paintRankedProgress() {
     const value = Math.floor(rankedValue);
-    $('rl-percent').textContent = String(value); $('rl-stage').textContent = rankedStage;
+    $('rl-percent').textContent = String(value); $('rl-stage').textContent = rankedStage; window.__mlState = { value, stage: rankedStage }; window.__ml?.progress(value, rankedStage);
     const track = $('ranked-loading').querySelector('[role="progressbar"]'); track.setAttribute('aria-valuenow', String(value)); $('rl-fill').style.width = `${value}%`;
   }
   function animateRankedProgress() {
@@ -200,6 +203,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
   window.entryProgress = (n, label) => {
     const value = Math.max(0, Math.min(100, Number(n) || 0)), stage = label || '準備球館';
     $('entry-progress').value = value; $('entry-stage').textContent = `${value}% · ${stage}`;
+    if (!ranked) { window.__mlState = { value, stage }; window.__ml?.progress(value, stage); }
     if (roomEntry) { $('room-load-percent').textContent = String(Math.floor(value)); const track = $('room-loading').querySelector('[role="progressbar"]'); track.setAttribute('aria-valuenow', String(Math.floor(value))); $('room-load-fill').style.width = `${value}%`; }
     if (ranked) { rankedTarget = value; rankedStage = stage; const settled = new Promise(resolve => rankedWaiters.push(resolve)); if (!rankedFrame) rankedFrame = requestAnimationFrame(animateRankedProgress); return settled; }
   };
@@ -207,19 +211,20 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
     if (entryFinishPromise) return entryFinishPromise;
     entryFinishPromise = (async () => {
       await window.entryProgress(100, ranked ? '球隊已到場' : '場地載入完成');
-      window.renderRankedLoadingCharacters?.();
-      const portraitsReady = ranked ? window.renderRankedLoadingPortraits?.() : null;
+      const mlOn = document.documentElement.classList.contains('ml-entry');
+      if (!mlOn) window.renderRankedLoadingCharacters?.();
+      const portraitsReady = ranked && !mlOn ? window.renderRankedLoadingPortraits?.() : null;
       if (minimumAfterCompleteMs > 0) {
-        const previewRefresh = ranked ? setInterval(() => window.renderRankedLoadingCharacters?.(), 250) : 0;
+        const previewRefresh = ranked && !mlOn ? setInterval(() => window.renderRankedLoadingCharacters?.(), 250) : 0;
         await window.entryProgress(100, '場地已就緒，準備進場');
         await Promise.all([new Promise(resolve => setTimeout(resolve, minimumAfterCompleteMs)), portraitsReady]);
         if (previewRefresh) clearInterval(previewRefresh);
       }
-      const cover = $('game-loading'); cover.classList.add('done'); setTimeout(() => { cover.hidden = true; }, 320);
+      const cover = $('game-loading'); cover.classList.add('done'); setTimeout(() => { cover.hidden = true; window.__mlDone = true; window.__ml?.destroy(); window.__ml = null; }, 320);
     })();
     return entryFinishPromise;
   };
-  window.entryFail = reason => { const message = reason || '球館載入失敗，請重新整理或回大廳重試'; $('entry-stage').textContent = message; if (ranked) $('rl-stage').textContent = message; };
+  window.entryFail = reason => { const message = reason || '球館載入失敗，請重新整理或回大廳重試'; $('entry-stage').textContent = message; if (ranked) $('rl-stage').textContent = message; window.__ml?.stage(message); };
   addEventListener('error', () => { if (!$('game-loading').hidden) window.entryFail(); });
 })();
 </script>
@@ -435,6 +440,43 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
 <script type="importmap" id="app-importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module" src="js/session-guard.js"></script>
 <script type="module">import { startLastSeen } from './js/last-seen.js'; startLastSeen();</script>
+<script type="module">
+// 新的進場載入畫面（積分賽 2v2／6v6、自訂房間、練習）：真的 3D 角色＋海報風底圖，見 js/match-loading.js
+(() => {
+  if (!document.documentElement.classList.contains('ml-entry')) return;
+  const params = new URLSearchParams(location.search), ranked = params.get('ranked') === '1';
+  const giveUp = (e) => { console.warn('[新載入畫面]', e); document.documentElement.classList.remove('ml-entry'); };
+  (async () => {
+    const [{ mountMatchLoading }, A] = await Promise.all([import('./js/match-loading.js'), import('./js/appearance.js')]);
+    const myLook = A.readLook() ? A.myLookCode() : A.normalizeLook(A.readLook());
+    const myName = [...(window.VBSettings?.values?.nickname || '球友')].slice(0, 12).join('');
+    let opts, wait = [];   // wait：還不知道外觀的連線玩家 [隊, 第幾個, id]
+    if (ranked) {
+      const plan = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null')?.plan || {}, n = plan.count || (params.get('mode') === '6v6' ? 6 : 2), me = params.get('me');
+      const mi = plan.picks?.indexOf(me) ?? -1, home = mi >= 0 ? Math.floor(mi / n) : 0;
+      const rankFor = (r) => r >= 10000 ? '職業隊' : r >= 9000 ? '校隊先發' : r >= 8000 ? '校隊撿球' : r >= 6000 ? '系隊先發' : r >= 5000 ? '系隊支柱' : r >= 3000 ? '野場 NPC' : r >= 2000 ? '野場小白' : r >= 1000 ? '新手' : '菜雞';
+      const teams = [home, 1 - home].map((tt, t) => Array.from({ length: n }, (_, k) => {
+        const slot = tt * n + k, id = plan.picks?.[slot], info = plan.roster?.[slot] || {}, bot = !!info.bot || !id;
+        const rating = Number(info.rating ?? (bot && Number.isFinite(Number(plan.lv)) ? Number(plan.lv) * 2000 : NaN)), placed = Number(info.placed) || 0;
+        const look = id === me ? myLook : bot ? A.aiLook(id ? `loading-${id}` : `ai${tt}${k}`) : null;
+        if (!look) wait.push([t, k, id]);
+        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: info.tier || (bot || placed >= 10 ? rankFor(rating) : `定級中 ${placed}/10`), rating: Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot };
+      }));
+      opts = { teams };
+    } else {
+      const you = { name: myName, look: myLook, me: true };
+      opts = params.has('room')
+        ? { solo: true, teams: [[you]], title: '自訂房間', sub: `房號<b>${(params.get('room') || '—').replace(/[^\w-]/g, '').slice(0, 12)}</b>`, tip: '現在註冊／登入送炫技動作，記得前往系統郵件領取！' }
+        : { solo: true, teams: [[you]], title: params.get('tutorial') === '1' ? '新手教學' : '練習模式' };
+    }
+    const ml = await mountMatchLoading(document.getElementById('ml-root'), opts);
+    if (window.__mlDone) { ml.destroy(); return; }
+    window.__ml = ml; const st = window.__mlState; if (st) ml.progress(st.value, st.stage);
+    // 連線玩家的外觀：連上之後從遊戲拿（每半秒看一次，拿齊或畫面關掉就停）
+    let full = 0; const t0 = performance.now(); if (wait.length) { const iv = setInterval(() => { if (!window.__ml) return clearInterval(iv); if ((window.__mlState?.value || 0) >= 100) full = full || performance.now(); const late = (full && performance.now() - full > 3000) || performance.now() - t0 > 10000;   /* 到 100% 三秒後還拿不到：先用電腦外觀，不要空著 */ wait = wait.filter(([t, k, id]) => { const ch = window.rankedPeerLook?.(id) || (late ? A.aiLook(`loading-${id}`) : null); if (ch) ml.setLook(t, k, ch); return !ch; }); if (!wait.length) clearInterval(iv); }, 500); }
+  })().catch(giveUp);
+})();
+</script>
 <script type="module" id="app-script">
 //@@APP_SCRIPT@@
 </script>
