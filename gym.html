@@ -12998,10 +12998,11 @@ function vbManualSetRelease() {
 //   只疊在畫面上，不改 walk.pitch（原本瞄準的方向不變）；這時按別的動作就馬上收回
 function vbBackLook(dt) {
   const s = walk.backLook; if (!s) return null;
-  s.t += walk.setAim || walk.air || walk.recv || walk.swing || walk.dive ? dt * 4 : dt;
-  if (s.t >= 0.9) { walk.backLook = null; return null; }
-  const k = s.t < 0.12 ? s.t / 0.12 : s.t < 0.5 ? 1 : 1 - (s.t - 0.5) / 0.4, e = k * k * (3 - 2 * k);
-  return { pitch: Math.max(0, 1.3 - walk.pitch) * e, roll: 0.07 * e };
+  // 2026-12-06 使用者：背舉後鏡頭突然大轉會暈 → 以前 0.12 秒就仰到 75 度＋側傾；改成 0.35 秒慢慢仰、最多多抬 0.55 弧度（約 30 度）、不側傾，收回 0.5 秒；接著做別的動作時收回快 2 倍（以前 4 倍，等於一下子甩回來）
+  s.t += walk.setAim || walk.air || walk.recv || walk.swing || walk.dive ? dt * 2 : dt;
+  if (s.t >= 1.15) { walk.backLook = null; return null; }
+  const k = s.t < 0.35 ? s.t / 0.35 : s.t < 0.65 ? 1 : 1 - (s.t - 0.65) / 0.5, e = k * k * (3 - 2 * k);
+  return { pitch: Math.min(0.55, Math.max(0, 1.1 - walk.pitch)) * e, roll: 0 };
 }
 function vbManualSetMiss(back, note) {
   pose = back ? 'setBackOut' : 'setPush'; hands.visible = true; walk.flash = 0.35;

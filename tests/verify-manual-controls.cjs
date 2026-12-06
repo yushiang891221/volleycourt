@@ -205,8 +205,8 @@ console.log('PASS actual contact: front/back, power, single touch and feedback')
 {
   // 背舉仰頭：只疊在畫面上，不改瞄準；0.9 秒內回正；按別的動作更快收回
   const {c}=fixture();c.walk.setAim=null;c.walk.pitch=.5;c.walk.backLook={t:0};let top=0,n=0,r;
-  while((r=c.vbBackLook(1/60))&&n++<100)top=Math.max(top,r.pitch);assert(Math.abs(top-.8)<1e-9);assert.equal(c.walk.pitch,.5);assert(n>48&&n<=54);assert.equal(c.walk.backLook,null);
-  c.walk.backLook={t:0};c.walk.recv={};n=0;while(c.vbBackLook(1/60))n++;assert(n<=14);
+  while((r=c.vbBackLook(1/60))&&n++<100)top=Math.max(top,r.pitch);assert(Math.abs(top-.55)<1e-9);assert.equal(c.walk.pitch,.5);assert(n>66&&n<=70);assert.equal(r?r.roll:0,0);assert.equal(c.walk.backLook,null);
+  c.walk.backLook={t:0};c.walk.recv={};n=0;while(c.vbBackLook(1/60))n++;assert(n<=35);
   console.log('PASS back-set look-up never changes aim and returns');
 }
 {
