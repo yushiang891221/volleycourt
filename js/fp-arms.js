@@ -341,7 +341,7 @@ function unclip(R, sd, cW, rMin) {
 // open＝球還沒進手裡：手指先張開一點（球到手上才收成包球的樣子）
 const gripX = (sex, open) => GRIP[sex].x.map((v, i) => (i < 16 ? (i % 4 === 0 ? v + open * [0.06, 0, -0.06, -0.14][i / 4] : v - open * [0, 0.2, 0.24, 0.12][i % 4] * (i >= 12 ? 2 : 1)) : v - (i > 18 ? open * 0.2 : 0)));
 
-const HAND = { set: 'fpset', setPush: 'fpopen', setBack: 'fpblock', setBackOut: 'fpopen', hold: 'set', bump: 'bump', block: 'fpblock', cock: 'relax', swing: 'fpspike', jumpUp: 'fpopen' };
+const HAND = { toss: 'fpopen', set: 'fpset', setPush: 'fpopen', setBack: 'fpblock', setBackOut: 'fpopen', hold: 'set', bump: 'bump', block: 'fpblock', cock: 'relax', swing: 'fpspike', jumpUp: 'fpopen' };
 const LIMIT = { swing: 1.15, set: 1.3, setPush: 1.15, setBack: 1.15, setBackOut: 1.15, block: 1.1, jumpUp: 1 };   // 手腕最多折幾弧度（舉球、攔網真人也會往後折 60～70 度）
 // 攔網、舉球推出去：手臂打直，從肩膀到手腕朝這個方向（左手；右手 x 相反）。肩膀在畫面外，往後下方移到這條線上，手的位置和手臂長度不變
 //   2026-12-02 使用者：攔網的手有不自然的扭轉——以前手肘朝下、掌心朝前，差了 97 度全擠在前臂和手腕；現在手肘朝外（姿勢表的 e），前臂跟手掌成一直線
@@ -382,7 +382,7 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {   // eslint-di
     for (const n of Object.keys(bp)) B[n].quaternion.copy(bp[n]); R.root.updateMatrixWorld(true);
     const G = {}; for (const sd of ['l', 'r']) { const u = B['upperarm_' + sd], l = B['lowerarm_' + sd], h = B['hand_' + sd]; G[sd] = { S: wpos(u).clone(), E: wpos(l).clone(), W: wpos(h).clone(), qu: u.getWorldQuaternion(Q()), ql: l.getWorldQuaternion(Q()), qh: h.getWorldQuaternion(Q()) }; }
     const M0 = G.l.S.clone().add(G.r.S).multiplyScalar(0.5), H0 = G.l.W.clone().add(G.r.W).multiplyScalar(0.5), axis = G.l.S.clone().sub(G.r.S).normalize(), reach = H0.distanceTo(M0);
-    const inv = tilt.clone().invert(), hb = arms.l.W.clone().add(arms.r.W).multiplyScalar(0.5).sub(PIV).applyQuaternion(inv).add(V(0, 0.15, 0)).normalize();   // 沒轉的時候手在哪個方向（比姿勢表高一點，畫面上才看得到握法和整個平台）
+    const inv = tilt.clone().invert(), hb = arms.l.W.clone().add(arms.r.W).multiplyScalar(0.5).sub(PIV).applyQuaternion(inv).add(V(0, -0.16, 0)).normalize();   // 沒轉的時候手在哪個方向（2026-12-06 使用者：以前往上加 0.15、整隻手臂抬到肩膀以上；改成手臂往前下方約 25 度，像真人接球）
     const tw = pq.clone().multiply(tilt).multiply(pq.clone().invert()), half = Q().slerp(tilt, 0.45);
     const C = H0.clone().sub(M0), D = dirW(hb); C.addScaledVector(axis, -C.dot(axis)).normalize(); D.addScaledVector(axis, -D.dot(axis)).normalize();
     const ang = Math.atan2(V(0, 0, 0).crossVectors(C, D).dot(axis), C.dot(D)) - kick.r * 0.5, rot = tw.clone().multiply(Q().setFromAxisAngle(axis, ang));

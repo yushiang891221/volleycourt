@@ -424,7 +424,9 @@ export function createGameCore(S = {}) {
     const NP = fpNetPlane();
     const P = POSE[pose] || POSE.hold, k = snap ? 1 : 1 - Math.exp(-dt * 18), CUP = fpSetCup(); FP_CUP.w = CUP ? CUP.w : 0; FP_CUP.ball = CUP ? CUP.ball : null; if (CUP) FP_CUP.open = CUP.open;
     for (const [arm, tgt0] of [[armL, P.L], [armR, P.R]]) {
-      const tgt = CUP ? cupPose(tgt0, CUP, arm.side) : tgt0;
+      let tgt = CUP ? cupPose(tgt0, CUP, arm.side) : tgt0;
+      const tossT = pose === 'toss' && arm.side < 0 && walk.jserve && !walk.jserve.hit && walk.jserve.t < JS_REL + 0.04;   // 跳發拋球：左手托在球下面、跟著球往上送，球出手後手留在上面
+      if (tossT) { hands.worldToLocal(_npO.copy(walk.jserve.ball.position)); tgt = { ...tgt0, w: [_npO.x - 0.03, _npO.y - 0.15, _npO.z + 0.05], e: [_npO.x - 0.14, _npO.y - 0.5, _npO.z * 0.5] }; }
       if (!arm.cur || snap) arm.cur = { e: V3(tgt.e), w: V3(tgt.w), f: V3(tgt.f).normalize(), n: V3(tgt.n).normalize(), c: tgt.c };
       const c = arm.cur;
       // 按住 V 轉手臂平台（照參考圖：球在哪一側就壓低那一側的肩膀）：整個上半身連肩膀一起轉（往那側轉＋那側肩膀往下），
@@ -434,7 +436,7 @@ export function createGameCore(S = {}) {
       const tl = arm.tilt; _tiltE.set(0, -tl * 0.75, tl * 0.45, 'YXZ');   /* 2026-11-30 加大：手往旁邊約 0.45 m、平台中心約 0.36 m，跟第三人稱和碰球判定一樣 */ _tiltQ.setFromEuler(_tiltE);   /* 往右轉（手到右邊）＋右肩往上 */
       const rotP = (a) => V3(a).sub(FP_PIV).applyQuaternion(_tiltQ).add(FP_PIV), rotD = (a) => V3(a).applyQuaternion(_tiltQ);
       (arm.sh || (arm.sh = new THREE.Vector3())).copy(rotP([FP_SH[0] * arm.side, FP_SH[1], FP_SH[2]]));
-      const kt = CUP ? Math.max(k, CUP.w) : rt || Math.abs(tl) > 0.02 ? Math.max(k, 1 - Math.exp(-dt * 45)) : k;   // 包著球：手緊跟著球（不平滑，不然會落後）   // 轉平台時手緊跟著（不要比判定慢）
+      const kt = CUP ? Math.max(k, CUP.w) : tossT ? Math.max(k, 1 - Math.exp(-dt * 30)) : rt || Math.abs(tl) > 0.02 ? Math.max(k, 1 - Math.exp(-dt * 45)) : k;   // 包著球：手緊跟著球（不平滑，不然會落後）   // 轉平台時手緊跟著（不要比判定慢）
       c.e.lerp(rotP(tgt.e), kt); c.w.lerp(rotP(tgt.w), kt); c.f.lerp(rotD(tgt.f).normalize(), k).normalize(); c.n.lerp(rotD(tgt.n).normalize(), k).normalize(); c.c += (tgt.c - c.c) * k;
       // 網子：指尖（手腕往手指方向 17 cm）離網面至少 6 cm；手腕已經高過網子上緣＝手伸過網上方（攔網本來就可以），不擋
       if (NP) {
@@ -528,6 +530,7 @@ export function createGameCore(S = {}) {
     let v = V(T); for (let i = 0; i < 40 && !clear(v); i++) { T += 0.03; v = V(T); }
     return v;
   }
+  const JS_REL = 0.32;
   function ballShadowSync(...a) { return S.ballShadowSync ? S.ballShadowSync(...a) : undefined; }
   function vbNetCourts() { return state.items.filter((c) => CAT[c.type].court === 'vb' && c.mode !== 'lines' && !c.use); }
   function vbAntenna(b, c, from, lx, yc, lz) {
