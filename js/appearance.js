@@ -33,7 +33,13 @@ export const EQUIP_KEY = 'vb.settings.equip';
 export function readEquip() { try { return decodeEquip(localStorage.getItem(EQUIP_KEY) || '') || {}; } catch { return {}; } }
 export function saveEquip(eq) {
   try { const c = encodeEquip(eq); if (c) localStorage.setItem(EQUIP_KEY, c); else localStorage.removeItem(EQUIP_KEY); } catch {}
+  syncPhonesMusic(eq);
   try { dispatchEvent(new Event('vb-look-change')); } catch {}
+}
+// 12-07 耳機顏色決定練習、比賽 DJ 播哪首（大廳主題曲不換；src/gym/game/11-z-ambience.js 讀 vb.phones：1～6，沒戴就沒有）
+export function syncPhonesMusic(eq = readEquip()) {
+  const n = (eq && eq.phones) | 0;
+  try { const old = localStorage.getItem('vb.phones') || ''; if (n > 0) localStorage.setItem('vb.phones', String(n)); else localStorage.removeItem('vb.phones'); if (old !== (n > 0 ? String(n) : '')) dispatchEvent(new Event('vb-phones-change')); } catch {}
 }
 // WEB-010 球隊球衣：穿上時存在這台電腦（{ name, body, trim, num }），比賽以外的時間穿（比賽照兩隊隊服）
 export const TEAM_JERSEY_KEY = 'vb.teamJersey';
@@ -72,7 +78,7 @@ export function wearMyJersey(i) {   // i＝-1 脫掉自己的
 // 基本球衣（短袖、長袖、短版、無袖；照預設隊服顏色）：脫掉球隊球衣和自己的，角色換成這種袖子
 export const BASIC_JERSEYS = CUTS.map((name, i) => ({ name: `基本球衣・${name}`, top: CUT_TOP[i] }));
 export function wearBasicJersey(i) {
-  saveTeamJersey(null, false); setLookTop(BASIC_JERSEYS[i].top);
+  saveTeamJersey(null, false); takeOffTee(); setLookTop(BASIC_JERSEYS[i].top);
   try { localStorage.removeItem(TEAM_WEAR_KEY); } catch {}
   try { dispatchEvent(new Event('vb-look-change')); } catch {}
 }
@@ -85,13 +91,25 @@ export function readTeamWear() { try { const v = JSON.parse(localStorage.getItem
 export function wearTeamJersey(idx, code) {   // idx＝-1 或 code 空＝脫掉（穿基本球衣）
   const d = idx >= 0 && decodeJersey(code);
   try { if (d) localStorage.setItem(TEAM_WEAR_KEY, JSON.stringify({ idx, code })); else localStorage.removeItem(TEAM_WEAR_KEY); } catch {}
+  if (d) takeOffTee();
   if (d) setLookTop(CUT_TOP[d.cut]);
   try { dispatchEvent(new Event('vb-look-change')); } catch {}
 }
 // 比賽以外穿什麼：球隊球衣 { design: 代碼 } ＞ null（基本球衣，照預設隊服顏色）
 export function readWornJersey() {
   const w = readTeamWear();
-  return w ? { design: w.code } : null;
+  if (w) return { design: w.code };
+  const t = readTee();
+  return t >= 0 ? { tee: t } : null;
+}
+// 12-07 七天任務第 7 天的限量黑 T（0～3＝一接懸命、神隼狂舉、禁止通行、一鎚定音）：存在這台電腦，跟球隊球衣二選一，比賽中照兩隊隊服
+export const TEE_KEY = 'vb.limitedTee';
+export function readTee() { try { const n = +(localStorage.getItem(TEE_KEY) ?? -1); return Number.isInteger(n) && n >= 0 && n < 4 ? n : -1; } catch { return -1; } }
+function takeOffTee() { try { localStorage.removeItem(TEE_KEY); } catch {} }
+export function wearTee(n) {
+  try { localStorage.removeItem(TEAM_WEAR_KEY); localStorage.setItem(TEE_KEY, String(n)); } catch {}
+  saveTeamJersey(null, false);
+  try { dispatchEvent(new Event('vb-look-change')); } catch {}
 }
 // 自己的外觀＋裝備（連線送給別人、遊戲裡的角色用這個）
 export const myLookCode = () => encodeLook({ ...decodeLook(readLook()), eq: readEquip() });

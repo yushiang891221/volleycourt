@@ -48,7 +48,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   vbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   vbtn.addEventListener('click', (e) => { e.stopPropagation(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TOUCH.view = Date.now(); TP.manual = !tpActive(); toast(TP.manual ? '第三人稱' : '第一人稱', 1200); });
   // 噴漆（12-07）：右上「視角」左邊；比賽中只有死球能噴（sprayDo 會提示）
-  const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'tview tspray'; sbtn.id = 'tspray'; sbtn.hidden = true; sbtn.textContent = '🎨'; sbtn.setAttribute('aria-label', '噴漆'); $('tmenu').after(sbtn);
+  const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'tview tspray'; sbtn.id = 'tspray'; sbtn.hidden = true; sbtn.style.display = 'none';   /* 12-07 噴漆改在 T 輪盤，這顆不再顯示 */ sbtn.textContent = '🎨'; sbtn.setAttribute('aria-label', '噴漆'); $('tmenu').after(sbtn);
   sbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   sbtn.addEventListener('click', (e) => { e.stopPropagation(); sprayDo(); });
   const gbtnStep = (on) => {   // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）

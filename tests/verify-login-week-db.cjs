@@ -45,5 +45,17 @@ const { makeDb } = require('./supabase-db.cjs');
   await match({ b: 1, as: 3 });
   assert.equal((await claim(2)).gift.spray, 'ace');
   w = await week(); assert.deepEqual(w.sprays, ['ace']);
-  console.log('PASS login-week-db: 只讀模式不寫入、七天任務照天打開、照比賽算、完成才能領、第 3 天拿到紅白藍球、第 2 天拿到噴漆');
+  // 12-07：進度是「那天打開後一直累積」——第 3 天打開後打的同一場，第 1～3 天都算（不用當天做完）
+  const before = (await week()).days.map((d) => d.tasks.find((t) => t.k === 'play')?.have);
+  await match({});
+  const after = (await week()).days.map((d) => d.tasks.find((t) => t.k === 'play')?.have);
+  for (const i of [0, 1, 2]) assert.ok(after[i] >= Math.min(before[i] + 1, w.days[i].tasks.find((t) => t.k === 'play').need), `第 ${i + 1} 天也要算到`);
+  // 039：噴漆放進 T 輪盤（sp＋噴漆代號），要有那張噴漆才行
+  await assert.rejects(() => db.as(me, `select public.set_wheel(array['spblock','hi5'])`), /locked emote/);
+  await db.as(me, `select public.set_wheel(array['space','hi5'])`);
+  assert.deepEqual((await db.query('select wheel from public.player_progress where user_id = $1', [me])).rows[0].wheel, ['space', 'hi5']);
+  // 040：活動到 1/1（week_end）結束，之後不能領
+  await db.query(`create or replace function public.week_end() returns date language sql immutable set search_path = '' as $$ select date '2000-01-01' $$`);
+  await assert.rejects(() => claim(4), /event over/);
+  console.log('PASS login-week-db: 只讀模式不寫入、七天任務照天打開、照比賽算、完成才能領、第 3 天拿到紅白藍球、第 2 天拿到噴漆、打開後一直累積、噴漆可放輪盤、1/1 後不能領');
 })().catch((e) => { console.error(e); process.exit(1); });

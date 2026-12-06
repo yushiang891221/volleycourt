@@ -1542,7 +1542,7 @@ import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
 import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07）
 import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪一台   // 個人球衣 J4：別人送來的球衣代碼
-import { myTitle, myWheel, EMOTES, loadProgress } from './js/progress.js';   // WEB-010：稱號、T 輪盤
+import { myTitle, myWheel, EMOTES, loadProgress, wheelInfo, sprayOfWheel } from './js/progress.js';   // WEB-010：稱號、T 輪盤
 import { getAccountService } from './js/auth.js';
 import { ballSubstep, ballSubsteps } from './engine/ball.js';   // B1：球的物理（伺服器共用）
 import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding } from './engine/rules.js';   // B2：排球規則（伺服器共用）
@@ -2554,8 +2554,8 @@ function netTextTexture(span, depth, text, band = 4.5) {
   grid(c, 'rgba(20,20,20,0.85)', 1.8);
   // 字＝印在網線上：只有字經過的那段網線變白（網目一樣是空的，看得到對面）；字裡面的網線畫粗一點，細字也看得出形狀
   const lit = document.createElement('canvas'); lit.width = W; lit.height = H; const l = lit.getContext('2d');
-  grid(l, 'rgba(255,255,255,0.38)', 6.5);   /* 2026-11-20：再粗一點、淡一點 */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
-  c.globalAlpha = 0.06; c.drawImage(mk, 0, 0); c.globalAlpha = 1;   // 字裡面的網目鋪一層極淡的白（2026-11-19 使用者：太細太深 → 加粗；又說太深 → 字的網線半透明、底更淡）
+  grid(l, 'rgba(255,255,255,0.24)', 6.5);   /* 2026-11-20：再粗一點、淡一點；12-07 使用者：再淡一點（0.38→0.24） */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
+  c.globalAlpha = 0.035; c.drawImage(mk, 0, 0); c.globalAlpha = 1;   /* 12-07 0.06→0.035 */   // 字裡面的網目鋪一層極淡的白（2026-11-19 使用者：太細太深 → 加粗；又說太深 → 字的網線半透明、底更淡）
   c.drawImage(lit, 0, 0);
   // 下白帶＋兩條側邊白帶（在邊線正上方、天線下面）：畫在網面上，網子被打到晃的時候一起晃
   c.fillStyle = '#F7F7F2'; c.fillRect(0, H - BOT * PPM, W, BOT * PPM);
@@ -8747,7 +8747,7 @@ function makeChibi(C) {
   return { g, body, root, spine, head, hc, arms, elbows, hands, legs, knees, feet, phase: 0, rig: true, L1: 0.46, L2: 0.52, hipH: 0.98, chibi: true };
 }
 // 別人比賽以外穿的球衣：球隊球衣（物件）或個人球衣（代碼字串，J4）；格式不對就當沒穿
-const tjOk = (j) => (typeof j === 'string' ? (decodeJersey(j) ? { design: j } : null) : j && typeof j === 'object' && /^#[0-9a-fA-F]{6}$/.test(j.body || '') ? { name: String(j.name || '').slice(0, 12), body: j.body, trim: j.trim, num: j.num } : null);
+const tjOk = (j) => (typeof j === 'string' ? (decodeJersey(j) ? { design: j } : null) : j && typeof j === 'object' && Number.isInteger(j.tee) && j.tee >= 0 && j.tee < 4 ? { tee: j.tee } /* 12-07 限量黑 T */ : j && typeof j === 'object' && /^#[0-9a-fA-F]{6}$/.test(j.body || '') ? { name: String(j.name || '').slice(0, 12), body: j.body, trim: j.trim, num: j.num } : null);
 // 自己穿的球衣（送給別人用）：每秒最多讀一次本機設定；個人球衣送代碼字串、球隊球衣送物件、沒穿送 0
 function myWornForNet(now) {
   if (!NET.worn || now - NET.worn.at > 1000) { const w = readWornJersey(); NET.worn = { at: now, v: w ? (w.design || w) : 0 }; }
@@ -9581,7 +9581,7 @@ function emoMenuOpen() {
   if (EMO.menu || walk.dive || walk.down > 0 || walk.sit || walk.paused || window.__rkOn) return;
   // WEB-010：T 輪盤四格（左、右、上、下），放的是玩家在「球衣與裝備 → 動作與表情」選的
   const w = myWheel(), menu = $('emo-menu'); menu.querySelectorAll('button').forEach((b) => b.remove());
-  w.forEach((k, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.emo = k; b.dataset.slot = i; b.textContent = `${EMOTES[k].icon} ${EMOTES[k].name}`; menu.append(b); });
+  w.forEach((k, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.emo = k; b.dataset.slot = i; b.textContent = `${wheelInfo(k).icon} ${wheelInfo(k).name}`; menu.append(b); });
   EMO.menu = { dx: 0, dy: 0, pick: null, w }; menu.hidden = false; emoMenuDraw();
 }
 function emoMenuMove(dx, dy = 0) {
@@ -9593,6 +9593,7 @@ function emoMenuDraw() { const m = EMO.menu; if (!m) return; $('emo-cur').style.
 function emoMenuClose(ok) { const m = EMO.menu; if (!m) return; EMO.menu = null; $('emo-menu').hidden = true; if (ok && m.pick) emoDo(m.pick); }
 function emoDo(k) {
   if (!myWheel().includes(k)) return;
+  if (sprayOfWheel(k)) { sprayDo(sprayOfWheel(k)); return; }   // 12-07 噴漆也在 T 輪盤
   if (Object.hasOwn(EMO_KEYS, k)) { emoKeyStart(k); return; }
   const me = vmMe(), now = performance.now();
   if (k === 'taunt') { walk.emote = { k: 'taunt', t0: now, until: now + 1600 }; toast('😜 嘲諷！', 1100); if (NET.on) NET.tx.publish('emo', { e: 'taunt', id: me }); return; }
@@ -10173,7 +10174,7 @@ function netTick(dt, now) {
   }
 }
 // ---- 噴漆（12-07 使用者：像瓦羅蘭局內噴漆）
-//   按 Z（手機右上「噴漆」）：在看著的地板（場內也可以）或牆上噴一張圖，大家都看得到
+//   T 輪盤選噴漆（12-07 起跟動作共用 4 格，Z 鍵和手機 🎨 拿掉）：在看著的地板（場內也可以）或牆上噴一張圖，大家都看得到
 //   比賽中只有死球、得分後、局間能噴（跟炫技動作同一個判斷）；噴上去留 15 秒再慢慢淡掉，開始打了還在也沒關係
 //   每人場上只留一張（再噴就換掉舊的）；自己 8 秒噴一次；一次只送一則小訊息（圖案代號＋位置＋方向）
 const SPRAY = { list: new Map(), tex: new Map(), geo: null, last: 0, rx: new Map(), ray: new THREE.Raycaster(),
@@ -10217,7 +10218,7 @@ function sprayPlace(owner, id, p, n, yaw) {
   const mat = new THREE.MeshStandardMaterial({ map: sprayTex(id), transparent: true, roughness: 0.92, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   mat.color.setScalar(0.72);   // 球館燈很亮：原色會被泛光吃掉變白，壓暗一點才像漆
   const m = new THREE.Mesh(SPRAY.geo, mat), floor = n.y > 0.9;
-  m.renderOrder = 3; m.userData.noInk = true; m.raycast = () => {};
+  m.renderOrder = -1; m.userData.noInk = true; m.raycast = () => {};   /* 12-07：比半透明的網子、玻璃先畫，網子才會蓋在噴漆上面（以前 3＝後畫，噴漆把網子蓋掉） */
   if (floor) {
     m.scale.setScalar(SPRAY.FLOOR);
     m.rotation.set(-Math.PI / 2, yaw + Math.PI, 0, 'YXZ');   // 平放；上方朝噴的人前面
@@ -10247,14 +10248,14 @@ function sprayHiss(at) {
 function sprayRemove(owner) { const s = SPRAY.list.get(owner); if (!s) return; scene.remove(s.m); s.m.material.dispose(); SPRAY.list.delete(owner); }
 function sprayClear() { for (const k of [...SPRAY.list.keys()]) sprayRemove(k); }
 function sprayAllowed() { return !(VM.on && emoKeyBlocked(vmMe())); }
-function sprayDo() {
+function sprayDo(id = mySpray()) {
   if (!walk.on || walk.paused || RP.on || window.__rkOn) return;
-  if (!mySpray()) { toast('還沒有噴漆：七天任務第 2、4、6 天的禮物', 1800); return; }
+  if (!id) { toast('還沒有噴漆：七天任務第 2、4、6 天的禮物', 1800); return; }
   if (!sprayAllowed()) { toast('比賽中只有死球、得分後、局間可以噴漆', 1600); return; }
   const now = performance.now(), wait = SPRAY.last + SPRAY.CD - now;
   if (wait > 0) { toast(`噴漆還要等 ${Math.ceil(wait / 1000)} 秒`, 1000); return; }
   const a = sprayAim(); if (!a) { toast('對準近一點的地板或牆再噴', 1300); return; }
-  const id = mySpray(), yaw = Math.atan2(a.p.x - walk.x, a.p.z - walk.z);
+  const yaw = Math.atan2(a.p.x - walk.x, a.p.z - walk.z);
   SPRAY.last = now;
   sprayPlace(vmMe(), id, a.p, a.n, yaw);
   if (NET.on && NET.tx) {
@@ -11209,7 +11210,6 @@ addEventListener('keydown', (e) => {
   if (k === 'v' && !e.repeat && !e.metaKey) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbReceive(); return; }   // 接球：V（按住 Shift＝撲救）
   if (k === ' ') { e.preventDefault(); walk.keys.add(' '); if (!e.repeat) { if (walk.hold && vbAtServeLine()) vbTossStart('space'); else vbJump('attack', true); } return; }
   if (k === 'b' && !e.repeat) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbJump('block'); return; }
-  if (k === 'spray') { e.preventDefault(); if (!e.repeat) sprayDo(); return; }   // 噴漆（Z）
   if (k === 't') { e.preventDefault(); if (!e.repeat) emoMenuOpen(); return; }   // 互動選單：按住 T，游標往左擊掌、往右嘲諷，放開確定
   if (k === 'p' && !e.repeat) { e.preventDefault(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TP.manual = !tpActive(); toast(TP.manual ? '第三人稱：看得到自己和球（P 換回第一人稱）' : '第一人稱（P 換成第三人稱）', 1800); return; }
   if (k === 'f' && !e.repeat) { e.preventDefault(); passToFacing(); return; }
@@ -14472,11 +14472,20 @@ const AMB_CROWD = ['monsterBlock', 'cheer', 'cheerBig', 'applause', 'aww', 'beep
 //   DJ：ikoliks〈Uplifting Action Sport Energetic Rock〉；練習：ZephiraMusic〈Chill Lofi〉。整首很長，用 <audio> 邊下邊播（不解碼成整段）
 const AMB_MUSIC = { dj: ['assets/bgm/match-dj-rock.mp3'], lofi: ['assets/bgm/practice-lofi.mp3'] };
 // 播一首音樂（接到音樂音量）：from＝隨機從整首前面多少比例的地方開始（DJ 每次放不同段）
+// 戴耳機（七天任務第 1 天禮物）：練習的背景音樂換成那個顏色的歌（只有自己聽得到）；vb.phones＝1～6，順序跟 avatar-real.js 的 PHONE_COLORS 一樣
+// 比賽 DJ 每個顏色另外一首比較快的（12-07 使用者選好：白 Piano House、藍 Acid Jazz Groove、黑 Disco Funk Rock、粉 Kawaii Friends、綠 Upbeat Energetic Indie Rock、紫 Synthwave Driving）
+const AMB_PHONES = ['white', 'blue', 'black', 'pink', 'green', 'purple'], AMB_PHONES_DJ = true;
+function ambPhonesTrack(kind) {
+  let n = 0; try { n = +localStorage.getItem('vb.phones') || 0; } catch (e) { /* 不能用本機儲存就當沒戴 */ }
+  if (!(n >= 1 && n <= AMB_PHONES.length)) return null;
+  if (kind === 'dj') return AMB_PHONES_DJ ? `assets/bgm/phones-dj-${AMB_PHONES[n - 1]}.mp3` : null;
+  return `assets/bgm/phones-${AMB_PHONES[n - 1]}.mp3`;
+}
 function ambMusic(kind, o = {}) {
-  const list = AMB_MUSIC[kind]; if (!list || !list.length || !AMB.ac) return null;
+  const ph = ambPhonesTrack(kind), list = ph ? [ph] : AMB_MUSIC[kind]; if (!list || !list.length || !AMB.ac) return null;
   try {
     const ac = AMB.ac, el = new Audio(list[Math.floor(fxRandom() * list.length)]), g = ac.createGain(), gain = o.gain ?? 1;
-    el.loop = !!o.loop; el.preload = 'auto';
+    el.loop = !!o.loop || (kind === 'dj' && !!ph);   /* 紫 43 秒、綠 67 秒：播到尾巴就接回開頭 */ el.preload = 'auto';
     const src = ac.createMediaElementSource(el); src.connect(g).connect(AMB.mus); g.gain.value = 0;
     let dead = false;
     const go = () => { if (dead) return; if (o.from && isFinite(el.duration)) el.currentTime = el.duration * o.from * fxRandom(); el.play().then(() => { const t = ac.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + (o.fade || 0.5)); }).catch(() => {}); };
@@ -16527,7 +16536,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   vbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   vbtn.addEventListener('click', (e) => { e.stopPropagation(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TOUCH.view = Date.now(); TP.manual = !tpActive(); toast(TP.manual ? '第三人稱' : '第一人稱', 1200); });
   // 噴漆（12-07）：右上「視角」左邊；比賽中只有死球能噴（sprayDo 會提示）
-  const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'tview tspray'; sbtn.id = 'tspray'; sbtn.hidden = true; sbtn.textContent = '🎨'; sbtn.setAttribute('aria-label', '噴漆'); $('tmenu').after(sbtn);
+  const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'tview tspray'; sbtn.id = 'tspray'; sbtn.hidden = true; sbtn.style.display = 'none';   /* 12-07 噴漆改在 T 輪盤，這顆不再顯示 */ sbtn.textContent = '🎨'; sbtn.setAttribute('aria-label', '噴漆'); $('tmenu').after(sbtn);
   sbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   sbtn.addEventListener('click', (e) => { e.stopPropagation(); sprayDo(); });
   const gbtnStep = (on) => {   // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）

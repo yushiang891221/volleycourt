@@ -113,7 +113,7 @@ const R2_KEYS = [...R_KEYS, 'browColor', 'eye', 'brow'];   // r2 多三碼：眉
 export const REAL_DEFAULT = { sex: 0, skin: 1, face: 0, hair: 0, hairColor: 1, eyeColor: 0, knee: 1, sock: 1, sockColor: 0, browColor: 0, eye: 1, brow: 1, num: 10, top: 1 };   // top：0 無袖、1 短袖、2 長袖、3 短版（跟 avatar-toy.js 的 OPTIONS.top 一樣）
 // 男生、女生各自的預設樣子（還沒設定過那個性別時用）
 export const REAL_DEFAULTS = [REAL_DEFAULT, { ...REAL_DEFAULT, sex: 1, hair: 0, eye: 4, brow: 4 }];
-export const REAL_CODE_RE = /^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}(~e[0-9a-z]{4})?$/;
+export const REAL_CODE_RE = /^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}(~e[0-9a-z]{4,5})?$/;
 export const REAL_BASE_RE = /^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}$/;   // 不含配件
 export const realBaseLen = (code) => (code[1] === '2' ? 16 : 13);
 // r2 → r1（拿掉眉毛顏色、眼型、眉型）：帳號資料庫還沒執行 029 SQL 時先存這個，外觀其他部分一樣

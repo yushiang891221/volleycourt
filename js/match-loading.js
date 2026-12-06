@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { decodeLook } from './avatar-toy.js';
 import { makePlayer, syncReal, realReadyOf, preloadReal } from './avatar-real.js';
-import { teamKit } from './appearance.js';
+import { teamKit, readWornJersey } from './appearance.js';
 import { AVP } from './emote-keys.js';
 import { emoteDrive } from './lobby-court.js';
 import { loadBallTextures, makeBallMaterial } from './ball-look.js';
@@ -230,7 +230,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
   const people = [];   // { av, t, k, info, x, ry, ball }
   const tex = loadBallTextures(), ballMat = makeBallMaterial(tex);
   async function dress(p, look) {   // 照外觀做角色（換外觀時把舊的拿掉）
-    const av = makePlayer(decodeLook(look), teamKit(p.t), 1);
+    const av = makePlayer(decodeLook(look), (solo && readWornJersey()) || teamKit(p.t), 1);   // 12-07 單人版（練習、房間）穿自己穿著的（限量 T 恤、球隊球衣）；積分賽照兩隊隊服
     await realReadyOf(av); av.g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
     if (dead) return; if (p.av) sc.remove(p.av.g); sc.add(av.g); p.av = av; p.look = look;
     if (POSES[p.pose]?.ball && !p.ball) { p.ball = new THREE.Mesh(new THREE.SphereGeometry(0.118, 48, 32), ballMat); sc.add(p.ball); }

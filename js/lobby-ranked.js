@@ -204,7 +204,7 @@ function wheelOpen() {
   if (gymMode || wheel.open || mobile.matches || $('home-page')?.hidden || document.querySelector('dialog[open]') || !shown.length) return;
   const keys = P.myWheel(); if (!keys.length) return;
   if (!wheel.el) { wheel.el = document.createElement('div'); wheel.el.id = 'lobby-wheel'; wheel.el.setAttribute('aria-label', '炫技輪盤'); $('party-stage').append(wheel.el); }
-  wheel.el.replaceChildren(...keys.map((k, i) => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.dataset.emo = k; b.dataset.slot = i; b.textContent = `${P.EMOTES[k].icon} ${P.EMOTES[k].name}`; return b; }), Object.assign(document.createElement('i'), { className: 'lw-cur' }));
+  wheel.el.replaceChildren(...keys.map((k, i) => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.dataset.emo = k; b.dataset.slot = i; const w = P.wheelInfo(k); b.textContent = `${w.icon} ${w.name}`; if (w.spray) b.title = '噴漆要在球館裡用'; return b; }), Object.assign(document.createElement('i'), { className: 'lw-cur' }));
   wheel.open = { dx: 0, dy: 0, pick: null, keys }; wheel.el.hidden = false; wheelDraw();
 }
 function wheelMove(dx, dy) {   // 跟遊戲 emoMenuMove 一樣：離中心 25 以內不選，看左右／上下哪個移比較多
@@ -213,7 +213,7 @@ function wheelMove(dx, dy) {   // 跟遊戲 emoMenuMove 一樣：離中心 25 �
   m.pick = slot >= 0 ? m.keys[slot] || null : null; wheelDraw();
 }
 function wheelDraw() { const m = wheel.open; if (!m) return; wheel.el.querySelector('.lw-cur').style.transform = `translate(${m.dx}px, ${m.dy}px)`; for (const b of wheel.el.querySelectorAll('[data-emo]')) b.classList.toggle('on', b.dataset.emo === m.pick); }
-function wheelClose(ok) { const m = wheel.open; if (!m) return; wheel.open = null; wheel.el.hidden = true; if (ok && m.pick) { playEmote(0, m.pick); api.onSelfEmote?.(m.pick); } }
+function wheelClose(ok) { const m = wheel.open; if (!m) return; wheel.open = null; wheel.el.hidden = true; if (ok && m.pick && !P.sprayOfWheel(m.pick)) { playEmote(0, m.pick); api.onSelfEmote?.(m.pick); } }
 const typing = t => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 addEventListener('keydown', e => { if (e.code !== 'KeyT' || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return; e.preventDefault(); if (!e.repeat) wheelOpen(); });
 addEventListener('keyup', e => { if (e.code === 'KeyT') wheelClose(true); });

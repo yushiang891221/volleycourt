@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第七天限量 T 恤預覽</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Anton&display=swap&text=%E4%B8%80%E6%8E%A5%E6%87%B8%E5%91%BD%E7%A5%9E%E9%9A%BC%E7%8B%82%E8%88%89%E7%A6%81%E6%AD%A2%E9%80%9A%E8%A1%8C%E9%8E%9A%E5%AE%9A%E9%9F%B3%E9%99%90%E9%87%8F%E7%AC%AC%E4%B8%83%E5%A4%A9ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789%C2%B7%20-">
+<style>
+  body { margin: 0; background: #e9e6e0; font-family: system-ui, sans-serif; color: #222; }
+  h1 { font-size: 20px; margin: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; padding: 0 16px 24px; }
+  .card { background: #fff; border-radius: 10px; padding: 10px; }
+  .card h2 { font-size: 16px; margin: 4px 6px 8px; }
+  canvas { width: 100%; height: auto; display: block; }
+</style>
+</head>
+<body>
+<h1>第七天限量 T 恤：四選一（左＝正面、右＝背面）</h1>
+<div class="grid" id="grid"></div>
+<script type="module">
+import { drawLimitedTee, LIMITED_TEES } from '../js/jersey-limited.js';
+await document.fonts.load('700 80px "LXGW WenKai TC"', '一接懸命神隼狂舉禁止通行鎚定音限量');
+await document.fonts.load('40px Anton', 'LIBERO');
+const grid = document.getElementById('grid');
+LIMITED_TEES.forEach((t, i) => {
+  const card = document.createElement('div'); card.className = 'card';
+  card.innerHTML = `<h2>${i + 1}. ${t.text}（${t.role}）</h2>`;
+  const c = document.createElement('canvas'); c.width = 840; c.height = 460; card.append(c); grid.append(card);
+  const x = c.getContext('2d');
+  // 先畫一整圈的貼圖（寬＝整圈身體），再剪成 T 恤輪廓的正面、背面
+  const W = 1024, H = 512, tex = document.createElement('canvas'); tex.width = W; tex.height = H;
+  drawLimitedTee(tex.getContext('2d'), W, H, i, 7);
+  shirt(x, 20, 20, 400, 420, tex, W * 0.25, W * 0.5);     // 正面：貼圖 w/4～3w/4
+  shirt(x, 430, 20, 400, 420, tex, -W * 0.25, W * 0.5);   // 背面：接縫兩邊（-w/4～w/4）
+});
+function shirt(x, ox, oy, sw, sh, tex, sx, swid) {
+  x.save(); x.translate(ox, oy);
+  const p = new Path2D();
+  p.moveTo(sw * 0.36, 0); p.quadraticCurveTo(sw * 0.5, sh * 0.07, sw * 0.64, 0);
+  p.lineTo(sw * 0.86, sh * 0.06); p.lineTo(sw, sh * 0.26); p.lineTo(sw * 0.86, sh * 0.32); p.lineTo(sw * 0.8, sh * 0.24);
+  p.lineTo(sw * 0.8, sh); p.lineTo(sw * 0.2, sh); p.lineTo(sw * 0.2, sh * 0.24); p.lineTo(sw * 0.14, sh * 0.32);
+  p.lineTo(0, sh * 0.26); p.lineTo(sw * 0.14, sh * 0.06); p.closePath();
+  x.clip(p);
+  x.fillStyle = '#121212'; x.fillRect(0, 0, sw, sh);
+  // 身體部分（0.2～0.8 寬、0.06～1 高）貼上那一面
+  const bx = sw * 0.2, bw = sw * 0.6, by = sh * 0.04, bh = sh * 0.96;
+  const H = tex.height;
+  if (sx < 0) { const half = -sx; x.drawImage(tex, tex.width - half, 0, half, H, bx, by, bw * half / swid, bh); x.drawImage(tex, 0, 0, swid - half, H, bx + bw * half / swid, by, bw * (swid - half) / swid, bh); }
+  else x.drawImage(tex, sx, 0, swid, H, bx, by, bw, bh);
+  x.restore();
+  x.save(); x.translate(ox, oy); x.strokeStyle = '#000'; x.lineWidth = 2; x.stroke(p);
+  x.strokeStyle = '#2a2a2a'; x.lineWidth = 6; x.beginPath(); x.moveTo(sw * 0.36, 1); x.quadraticCurveTo(sw * 0.5, sh * 0.08, sw * 0.64, 1); x.stroke(); x.restore();
+}
+</script>
+</body>
+</html>

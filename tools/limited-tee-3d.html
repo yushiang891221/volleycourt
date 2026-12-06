@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><title>限量 T 恤穿在角色上</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&family=Anton&display=swap">
+<body style="margin:0;background:#1d1d1d;color:#eee;font:13px sans-serif">
+<div id="out" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:6px"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+// 第七天限量 T 恤：男生、女生各穿四款，正面＋背面（開發用預覽）
+import * as THREE from 'three';
+import { preloadAvatars, lookFromReal, applyStaticPose } from '../js/avatar-toy.js';
+import { preloadReal, makePlayer, syncReal, realReadyOf } from '../js/avatar-real.js';
+import { AVP } from '../js/emote-keys.js';
+import * as RL from '../js/real-look.js';
+import { drawLimitedTee, LIMITED_TEES, LIMITED_COLORS } from '../js/jersey-limited.js';
+const COLOR = new URLSearchParams(location.search).get('c') === 'white' ? 'white' : 'black';   // ?c=white 看白 T
+await document.fonts.load('700 80px "LXGW WenKai TC"', '一接懸命神隼狂舉禁止通行鎚定音限量');
+await document.fonts.load('40px Anton', 'LIBEROSETTERBLOCKERSPIKERVOLLEYBALL');
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.AgXToneMapping; R.toneMappingExposure = 1.05;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#CDBFA9');
+scene.add(new THREE.HemisphereLight('#FFF6EA', '#A98458', 1.5)); const sun = new THREE.DirectionalLight('#FFFFFF', 2.3); sun.position.set(2.5, 6, 4); scene.add(sun);
+const back = new THREE.DirectionalLight('#FFE6CC', 1.6); back.position.set(-3, 4, -5); scene.add(back);
+const W = 300, H = 400; R.setSize(W, H);
+const cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 20), p = new THREE.Vector3();
+await preloadAvatars(); await preloadReal();
+const out = document.getElementById('out');
+function wear(av, kind) {   // 跟 avatar-real.js 的 drawDesign 一樣：正面在 u＝0.75，往右移 1/4 圈
+  const J = av.real.jer, w = J.c.width, h = J.c.height, o = document.createElement('canvas'); o.width = w; o.height = h;
+  drawLimitedTee(o.getContext('2d'), w, h, kind, 7, COLOR);
+  J.g.drawImage(o, w / 4, 0); J.g.drawImage(o, w / 4 - w, 0); J.t.needsUpdate = true;
+  const U = av.real.jU; U.uSide.value = -1; U.uSlvOn.value = 1; U.uSlv.value.set(LIMITED_COLORS[COLOR]); U.uTrim.value.set(COLOR === 'white' ? '#DDDBD5' : '#222222');
+}
+for (const sex of [0, 1]) for (let kind = 0; kind < LIMITED_TEES.length; kind++) {
+  const look = lookFromReal(RL.normReal({ ...RL.REAL_DEFAULTS[sex], top: 1 })); look.top = 1;
+  const av = makePlayer(look, 'orange', 1); scene.add(av.g); syncReal(av); await realReadyOf(av);
+  applyStaticPose(av, AVP.idle); av.g.updateMatrixWorld(true); for (let k = 0; k < 8; k++) syncReal(av, 0.1);
+  wear(av, kind);
+  const cell = document.createElement('div'); cell.style.cssText = 'display:flex;flex-direction:column;align-items:center;background:#2a2a2a;border-radius:6px;padding:4px';
+  const row = document.createElement('div'); row.style.display = 'flex';
+  for (const yaw of [0, 180]) {
+    const a = yaw * Math.PI / 180; av.real.B.spine_01.getWorldPosition(p); p.y += 0.12;
+    const d = 2.3; cam.position.set(p.x + Math.sin(a) * d, p.y + 0.15, p.z + Math.cos(a) * d); cam.lookAt(p);
+    R.render(scene, cam); const im = new Image(); im.src = R.domElement.toDataURL(); im.style.width = '50%'; await im.decode(); row.append(im);
+  }
+  cell.append(row, Object.assign(document.createElement('div'), { textContent: `${sex ? '女生' : '男生'}｜${LIMITED_TEES[kind].text}` }));
+  out.append(cell); scene.remove(av.g);
+}
+window.done = true;
+</script>

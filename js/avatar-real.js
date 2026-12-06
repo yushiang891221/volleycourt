@@ -12,6 +12,7 @@ import { buildTail } from './hair-tail.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W } from './jersey-cuts.js';
+import { drawLimitedTee, LIMITED_BODY, ensureLimitedFonts, limitedFontsReady } from './jersey-limited.js';
 
 const asset = (p) => new URL('../' + p, import.meta.url).href;
 const TARGET_H = { m: 1.88, f: 1.74 };   // 使用者 2026-12-01：男女身高可以不一樣；打點、攔網判定一樣
@@ -74,12 +75,22 @@ function drawDesign(J, L) {
 // 畫球衣貼圖；回傳 Promise：字型都好了、最後一次畫完（拍縮圖要等它）
 function paintJersey(R, L) {
   drawJersey(R.jer, L);
+  if (L.tee != null) {   // 12-07 限量黑 T：不畫側邊線、袖子跟身體同色、領口深灰
+    R.jU.uSide.value = -1; R.jU.uSlvOn.value = 1; R.jU.uSlv.value.set(LIMITED_BODY); R.jU.uTrim.value.set('#222222');
+    if (limitedFontsReady()) return Promise.resolve();
+    return ensureLimitedFonts().then(() => { if (R.dead) return; drawJersey(R.jer, L); if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300); });
+  }
   R.jU.uSide.value = L.design ? -1 : 0.07;   // 有設計的球衣不畫固定的側邊線，免得蓋住花紋
   R.jU.uSlvOn.value = L.design ? 1 : 0; R.jU.uSlv.value.set(L.sleeve || L.jersey);
   if (!L.design || jerseyFontsReady(L.design)) return Promise.resolve();
   return ensureJerseyFonts(L.design).then(() => { if (R.dead) return; drawJersey(R.jer, L); if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300); });
 }
 function drawJersey(J, L) {
+  if (L.tee != null) {   // 限量黑 T：正面中心在畫布 x＝W/2 → 跟 drawDesign 一樣往右移 1/4 圈
+    const { g, c } = J, W = c.width, H = c.height, o = document.createElement('canvas'); o.width = W; o.height = H;
+    drawLimitedTee(o.getContext('2d'), W, H, L.tee, L.no);
+    g.drawImage(o, W / 4, 0); g.drawImage(o, W / 4 - W, 0); J.t.needsUpdate = true; return;
+  }
   if (L.design) return drawDesign(J, L);
   const { g, c } = J, W = c.width, H = c.height;
   g.fillStyle = L.jersey; g.fillRect(0, 0, W, H);
@@ -693,7 +704,72 @@ function headAcc(L, Df, gf) {
     const br = new THREE.Mesh(new THREE.TorusGeometry(Math.max(r * 0.2, eyeD / 2 - r * sx), th * 0.8, 6, 16, Math.PI), frameM); br.position.set((Le.x + Re.x) / 2, ey + r * 0.1, z); g.add(br);
     g.traverse(o => { o.frustumCulled = false; }); gf.add(g);
   }
+  if (eq.phones) addPhones(gf, Df, eyeD, ey, eq.phones - 1, !!eq.hat);   // 戴帽子的話頭帶跨在帽子外面
   if (eq.hat) return addHat(gf, Df, eq.hat === 1 ? 0x1C1C20 : 0xF2F2F0);   // 帽子的形狀給 hairUnderHat 用
+}
+// ---------- 耳罩式耳機（七天任務第 1 天禮物，可換 5 色；自己畫的造型，不印任何牌子） ----------
+// 大小照頭型（跟帽子同一套 hatShape）：頭帶繞過頭頂、耳罩貼在耳朵外面。座標＝臉那顆頭（朝 -Z）
+export const PHONE_COLORS = [
+  { name: '霧白', body: 0xDCD9D2, pad: 0xC9C5BD, metal: 0xB8B3AA },
+  { name: '午夜藍', body: 0x2E3D5C, pad: 0x26324B, metal: 0x46587A },
+  { name: '曜石黑', body: 0x262629, pad: 0x1C1C1F, metal: 0x4A4A50 },
+  { name: '煙燻粉', body: 0xD8C2C4, pad: 0xC6AEB1, metal: 0xB9A2A5 },
+  { name: '鼠尾草綠', body: 0x8D9783, pad: 0x7B8572, metal: 0x9FA894 },
+  { name: '薰衣草紫', body: 0xC3B4DA, pad: 0xAE9DC8, metal: 0xB2A6C6 },
+];
+const PHONE_M = new Map(), phoneM = (c, o = {}) => { const k = c + JSON.stringify(o); if (!PHONE_M.has(k)) PHONE_M.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0, side: THREE.DoubleSide, ...o })); return PHONE_M.get(k); };
+// 繞 Y 軸轉一圈的形狀（pts＝[半徑, 高度]），轉成朝 +X（sd＝1）或 -X 的耳罩零件；垂直方向拉長成橢圓
+function phoneLathe(pts, sd, mat, ell) {
+  const geo = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 40); geo.rotateZ(-sd * Math.PI / 2); geo.scale(1, ell, 1);
+  const m = new THREE.Mesh(geo, mat); return m;
+}
+function phoneEar(D, ey, H) {
+  if (D.ear !== undefined) return D.ear;
+  const p = skinOf(D).geo.attributes.position; let mx = 0;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < ey - H * 0.25 || y > ey + H * 0.1) continue; mx = Math.max(mx, Math.abs(p.getX(i))); }
+  // 整個耳朵：比頭的側面還往外的那些點（外面 15%）取上下前後的範圍，中心＝耳朵正中間
+  let n = 0, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (let i = 0; i < p.count; i++) { const yy = p.getY(i); if (yy < ey - H * 0.25 || yy > ey + H * 0.1 || Math.abs(p.getX(i)) < mx * 0.85) continue; const zz = p.getZ(i); y0 = Math.min(y0, yy); y1 = Math.max(y1, yy); z0 = Math.min(z0, zz); z1 = Math.max(z1, zz); n++; }
+  return (D.ear = n ? { x: mx, y: (y0 + y1) / 2, z: (z0 + z1) / 2, h: y1 - y0, d: z1 - z0 } : null);
+}
+function addPhones(g, D, eyeD, ey, ci, withHat) {
+  const C = PHONE_COLORS[ci] || PHONE_COLORS[0], { c, s, H } = hatShape(D), grp = new THREE.Group();
+  const body = phoneM(C.body), dark = phoneM(C.pad, { roughness: 0.85 }), metal = phoneM(C.metal, { roughness: 0.3, metalness: 0.55 }), cloth = phoneM(0x1A1A1C, { roughness: 1 });
+  // 耳朵：臉皮在眼睛上下那段高度裡，最往兩側凸出去的那些點（耳朵外緣）→ 耳罩中心對準它、整個蓋住
+  const ear = phoneEar(D, ey, H);
+  // 量到的是耳朵最外圈（耳輪）；耳朵前半部接臉的地方比它前面、耳垂比它低 → 耳罩中心往前、往下挪，半徑要大到前後上下都包住
+  const cupR = H * 0.17, ell = 1.3, cupD = H * 0.075, padD = H * 0.05, cupY = ear ? ear.y - H * 0.035 : ey - H * 0.08, cupZ = ear ? ear.z - H * 0.045 : c.z + s.z * 0.08;
+  const cupX = Math.max(ear ? ear.x + H * 0.01 : 0, s.x * 0.9) + padD;   // 耳墊靠頭那面壓在耳朵外面
+  const yb = cupY + cupR * ell, bandR = H * 0.024, bandZ = 2.4;
+  // 頭帶中心線：兩端在耳罩正上方，往上繞過頭頂；每一點都推到帽子外面（hatR≥ 帽子表面＋頭帶厚度），戴帽子時就跨在帽子上
+  const minR = (withHat ? 1.0 : 1.02) + (bandR * 1.3) / Math.min(s.x, s.y);
+  const pts = [];
+  for (let i = 0; i <= 48; i++) {
+    const t = i / 48 * Math.PI, top = c.y + s.y * 1.0, p = V(Math.cos(t) * (cupX + cupD * 0.35), yb + H * 0.05 + (top - yb) * Math.sin(t) ** 0.65, cupZ);
+    const q = V((p.x - c.x) / s.x, (p.y - c.y) / s.y, (p.z - c.z) / s.z);
+    for (let k = 0; k < 30 && hatR(q.x, q.y, q.z) < minR; k++) { q.x *= 1.01; q.y = q.y > 0 ? q.y * 1.01 : q.y; }
+    pts.push(V(c.x + q.x * s.x, c.y + q.y * s.y, p.z));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const flat = (geo, k) => { geo.translate(0, 0, -cupZ); geo.scale(1, 1, k); geo.translate(0, 0, cupZ); return geo; };   // 前後壓扁成寬帶
+  grp.add(new THREE.Mesh(flat(new THREE.TubeGeometry(curve, 80, bandR, 12), bandZ), body));
+  const inner = new THREE.CatmullRomCurve3(pts.slice(9, 40).map(p => { const d = V(p.x - c.x, p.y - c.y, 0).normalize(); return V(p.x - d.x * bandR * 0.9, p.y - d.y * bandR * 0.9, p.z); }));
+  grp.add(new THREE.Mesh(flat(new THREE.TubeGeometry(inner, 50, bandR * 0.75, 10), bandZ * 1.05), dark));   // 頭頂內側軟墊
+  for (const sd of [-1, 1]) {
+    const cup = new THREE.Group(); cup.position.set(sd * cupX, cupY, cupZ); grp.add(cup);
+    // 外殼：側面微微往外收、外緣圓角、外蓋微凸
+    cup.add(phoneLathe([[0.001, cupD * 1.06], [cupR * 0.55, cupD * 1.03], [cupR * 0.82, cupD * 0.97], [cupR * 0.93, cupD * 0.88], [cupR * 0.985, cupD * 0.74], [cupR, cupD * 0.55], [cupR, 0.001], [cupR * 0.6, 0]], sd, body, ell));
+    // 外蓋跟側面之間的一圈接縫
+    cup.add(phoneLathe([[cupR * 0.9, cupD * 0.86], [cupR * 0.955, cupD * 0.79], [cupR * 0.995, cupD * 0.72]], sd, metal, ell));
+    // 耳墊：厚厚一圈皮質，靠頭那面微微鼓起、中間凹進去
+    cup.add(phoneLathe([[cupR * 0.97, 0.002], [cupR * 1.0, -padD * 0.35], [cupR * 0.96, -padD * 0.8], [cupR * 0.85, -padD], [cupR * 0.62, -padD * 0.98], [cupR * 0.5, -padD * 0.75], [cupR * 0.47, -padD * 0.2], [cupR * 0.47, 0.002]], sd, dark, ell));
+    cup.add(phoneLathe([[0.001, -padD * 0.25], [cupR * 0.48, -padD * 0.25]], sd, cloth, ell));   // 耳墊中間的布
+    // 頭帶接到耳罩：金屬滑桿＋上面一顆轉軸
+    const stemH = H * 0.07, stem = new THREE.Mesh(new THREE.CylinderGeometry(H * 0.007, H * 0.007, stemH, 10), metal); stem.position.set(sd * cupD * 0.35, cupR * ell + stemH * 0.5 - H * 0.01, 0); cup.add(stem);
+    const hinge = new THREE.Mesh(new THREE.CapsuleGeometry(H * 0.016, H * 0.03, 4, 10), body); hinge.rotation.x = Math.PI / 2; hinge.position.set(sd * cupD * 0.35, cupR * ell + H * 0.004, 0); cup.add(hinge);
+  }
+  grp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  g.add(grp);
 }
 // ---------- 帽子 ----------
 // 2026-12-01 重做（使用者：帽子穿模）：大小照頭型（不照頭髮，雙馬尾才不會變成大草帽、平頭才不會露出頭皮），帽冠下面有一圈帽緣、帽簷直接接在帽緣上（以前中間有縫），
@@ -1079,11 +1155,12 @@ export const ARM_KIT = { wearCut, paintJersey, TPL, BUMP_POSE, boneMap, wpos, se
 // look＝decodeLook() 的結果（有 look.real＝新代碼；舊 t2 代碼照髮型、眼睛款式對應過去）；kitArg＝隊服（'orange'、球隊球衣物件…）
 export function realLookOf(look, kitArg) {
   const k = kitOf(kitArg) || {};
-  const top = k.design ? CUT_TOP[k.design.cut] : look && look.top != null ? look.top : 1;   // 球隊球衣自己帶袖型；其他（基本球衣、比賽隊服）照自己選的袖型
-  if (look && look.real) return { ...realRenderLook({ ...look.real, top, num: look.num ?? look.real.num, knee: look.knee != null ? TOY_KNEE_TO_REAL[look.knee] : look.real.knee, eq: look.eq }, k), design: k.design || null, sleeve: k.sleeve };
+  const top = k.tee != null ? 1 : k.design ? CUT_TOP[k.design.cut] : look && look.top != null ? look.top : 1;   // 球隊球衣自己帶袖型、限量 T 恤是短袖；其他（基本球衣、比賽隊服）照自己選的袖型
+  const tee = k.tee != null ? k.tee : null;
+  if (look && look.real) return { ...realRenderLook({ ...look.real, top, num: look.num ?? look.real.num, knee: look.knee != null ? TOY_KNEE_TO_REAL[look.knee] : look.real.knee, eq: look.eq }, k), design: k.design || null, sleeve: k.sleeve, tee };
   const L = look || {}, f = L.sex === 1, h = L.hair | 0;
   return { sx: f ? 'f' : 'm', skin: TOY_OPTIONS.skin[L.skin] || '#F7D2B4', hairC: TOY_OPTIONS.hairColor[L.hairColor] || '#2A2321', eyeC: '#6B4A30',
-    vhead: f ? [0, 1, 2, 3, 4, 5, 7][(L.eyes | 0) % 7] : 0, vhair: f ? ({ 4: 2, 5: 4, 6: 3, 7: 0 })[h] ?? [1, 5, 6, 7][h % 4] : [0, 2, 1, 0][h % 4], no: L.num ?? 10, top, design: k.design || null, sleeve: k.sleeve,
+    vhead: f ? [0, 1, 2, 3, 4, 5, 7][(L.eyes | 0) % 7] : 0, vhair: f ? ({ 4: 2, 5: 4, 6: 3, 7: 0 })[h] ?? [1, 5, 6, 7][h % 4] : [0, 2, 1, 0][h % 4], no: L.num ?? 10, top, design: k.design || null, sleeve: k.sleeve, tee,
     jersey: k.body || '#F4F4F4', trim: k.trim || '#1F3F8F', num: k.num || '#1F3F8F', shorts: k.shorts || '#1F2A44',
     knee: L.knee !== 2, kneeC: L.knee === 1 ? '#F2F2EE' : '#26262B', sock: 1, sockC: '#F4F4F4', eq: L.eq || {} };
 }

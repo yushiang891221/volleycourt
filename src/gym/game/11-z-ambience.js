@@ -159,11 +159,20 @@ const AMB_CROWD = ['monsterBlock', 'cheer', 'cheerBig', 'applause', 'aww', 'beep
 //   DJ：ikoliks〈Uplifting Action Sport Energetic Rock〉；練習：ZephiraMusic〈Chill Lofi〉。整首很長，用 <audio> 邊下邊播（不解碼成整段）
 const AMB_MUSIC = { dj: ['assets/bgm/match-dj-rock.mp3'], lofi: ['assets/bgm/practice-lofi.mp3'] };
 // 播一首音樂（接到音樂音量）：from＝隨機從整首前面多少比例的地方開始（DJ 每次放不同段）
+// 戴耳機（七天任務第 1 天禮物）：練習的背景音樂換成那個顏色的歌（只有自己聽得到）；vb.phones＝1～6，順序跟 avatar-real.js 的 PHONE_COLORS 一樣
+// 比賽 DJ 每個顏色另外一首比較快的（12-07 使用者選好：白 Piano House、藍 Acid Jazz Groove、黑 Disco Funk Rock、粉 Kawaii Friends、綠 Upbeat Energetic Indie Rock、紫 Synthwave Driving）
+const AMB_PHONES = ['white', 'blue', 'black', 'pink', 'green', 'purple'], AMB_PHONES_DJ = true;
+function ambPhonesTrack(kind) {
+  let n = 0; try { n = +localStorage.getItem('vb.phones') || 0; } catch (e) { /* 不能用本機儲存就當沒戴 */ }
+  if (!(n >= 1 && n <= AMB_PHONES.length)) return null;
+  if (kind === 'dj') return AMB_PHONES_DJ ? `assets/bgm/phones-dj-${AMB_PHONES[n - 1]}.mp3` : null;
+  return `assets/bgm/phones-${AMB_PHONES[n - 1]}.mp3`;
+}
 function ambMusic(kind, o = {}) {
-  const list = AMB_MUSIC[kind]; if (!list || !list.length || !AMB.ac) return null;
+  const ph = ambPhonesTrack(kind), list = ph ? [ph] : AMB_MUSIC[kind]; if (!list || !list.length || !AMB.ac) return null;
   try {
     const ac = AMB.ac, el = new Audio(list[Math.floor(fxRandom() * list.length)]), g = ac.createGain(), gain = o.gain ?? 1;
-    el.loop = !!o.loop; el.preload = 'auto';
+    el.loop = !!o.loop || (kind === 'dj' && !!ph);   /* 紫 43 秒、綠 67 秒：播到尾巴就接回開頭 */ el.preload = 'auto';
     const src = ac.createMediaElementSource(el); src.connect(g).connect(AMB.mus); g.gain.value = 0;
     let dead = false;
     const go = () => { if (dead) return; if (o.from && isFinite(el.duration)) el.currentTime = el.duration * o.from * fxRandom(); el.play().then(() => { const t = ac.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + (o.fade || 0.5)); }).catch(() => {}); };

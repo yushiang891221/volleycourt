@@ -1,5 +1,5 @@
 // ---- 噴漆（12-07 使用者：像瓦羅蘭局內噴漆）
-//   按 Z（手機右上「噴漆」）：在看著的地板（場內也可以）或牆上噴一張圖，大家都看得到
+//   T 輪盤選噴漆（12-07 起跟動作共用 4 格，Z 鍵和手機 🎨 拿掉）：在看著的地板（場內也可以）或牆上噴一張圖，大家都看得到
 //   比賽中只有死球、得分後、局間能噴（跟炫技動作同一個判斷）；噴上去留 15 秒再慢慢淡掉，開始打了還在也沒關係
 //   每人場上只留一張（再噴就換掉舊的）；自己 8 秒噴一次；一次只送一則小訊息（圖案代號＋位置＋方向）
 const SPRAY = { list: new Map(), tex: new Map(), geo: null, last: 0, rx: new Map(), ray: new THREE.Raycaster(),
@@ -43,7 +43,7 @@ function sprayPlace(owner, id, p, n, yaw) {
   const mat = new THREE.MeshStandardMaterial({ map: sprayTex(id), transparent: true, roughness: 0.92, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   mat.color.setScalar(0.72);   // 球館燈很亮：原色會被泛光吃掉變白，壓暗一點才像漆
   const m = new THREE.Mesh(SPRAY.geo, mat), floor = n.y > 0.9;
-  m.renderOrder = 3; m.userData.noInk = true; m.raycast = () => {};
+  m.renderOrder = -1; m.userData.noInk = true; m.raycast = () => {};   /* 12-07：比半透明的網子、玻璃先畫，網子才會蓋在噴漆上面（以前 3＝後畫，噴漆把網子蓋掉） */
   if (floor) {
     m.scale.setScalar(SPRAY.FLOOR);
     m.rotation.set(-Math.PI / 2, yaw + Math.PI, 0, 'YXZ');   // 平放；上方朝噴的人前面
@@ -73,14 +73,14 @@ function sprayHiss(at) {
 function sprayRemove(owner) { const s = SPRAY.list.get(owner); if (!s) return; scene.remove(s.m); s.m.material.dispose(); SPRAY.list.delete(owner); }
 function sprayClear() { for (const k of [...SPRAY.list.keys()]) sprayRemove(k); }
 function sprayAllowed() { return !(VM.on && emoKeyBlocked(vmMe())); }
-function sprayDo() {
+function sprayDo(id = mySpray()) {
   if (!walk.on || walk.paused || RP.on || window.__rkOn) return;
-  if (!mySpray()) { toast('還沒有噴漆：七天任務第 2、4、6 天的禮物', 1800); return; }
+  if (!id) { toast('還沒有噴漆：七天任務第 2、4、6 天的禮物', 1800); return; }
   if (!sprayAllowed()) { toast('比賽中只有死球、得分後、局間可以噴漆', 1600); return; }
   const now = performance.now(), wait = SPRAY.last + SPRAY.CD - now;
   if (wait > 0) { toast(`噴漆還要等 ${Math.ceil(wait / 1000)} 秒`, 1000); return; }
   const a = sprayAim(); if (!a) { toast('對準近一點的地板或牆再噴', 1300); return; }
-  const id = mySpray(), yaw = Math.atan2(a.p.x - walk.x, a.p.z - walk.z);
+  const yaw = Math.atan2(a.p.x - walk.x, a.p.z - walk.z);
   SPRAY.last = now;
   sprayPlace(vmMe(), id, a.p, a.n, yaw);
   if (NET.on && NET.tx) {

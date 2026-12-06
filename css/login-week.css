@@ -63,3 +63,18 @@ html.m-touch .lw7-ico { font-size: 22px; }
   .lw7-tasks li { grid-template-columns: 18px 1fr 60px 44px; font-size: 12px; }
   .lw7-top h2 { font-size: 20px; } .lw7-body { padding: 10px; gap: 10px; }
 }
+
+/* 12-07 測試站重置鈕、第 7 天「選一款限量 T 恤」 */
+.lw7-reset { width: 100%; margin-top: 8px; padding: 7px; border: 1px dashed #4a5d85; border-radius: 8px; background: transparent; color: #c9d3e6; font-weight: 700; cursor: pointer; }
+.lw7-pick { width: min(860px, 96vw); }
+.lw7-tees { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.lw7-tee { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px 10px; border: 2px solid #2b3a58; border-radius: 12px; background: #18233a; color: #FFF4DF; cursor: pointer; font: 900 16px/1.2 'Noto Sans TC', sans-serif; }
+.lw7-tee:hover { border-color: #4a5d85; transform: translateY(-2px); }
+.lw7-tee.on { border-color: var(--po-sun, #FFB81C); background: #22304d; box-shadow: 0 0 0 3px rgba(255,184,28,.25); }
+.lw7-tee-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 100%; }
+.lw7-tee-pics img { width: 100%; aspect-ratio: 1; border-radius: 8px; background: #0B2E25; object-fit: cover; }
+.lw7-tee small { font: 400 12px/1 'Anton', sans-serif; letter-spacing: .12em; opacity: .75; }
+@media (max-width: 600px), (max-height: 480px) {
+  .lw7-tees { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .lw7-tee { font-size: 13px; padding: 5px 4px 7px; }
+}

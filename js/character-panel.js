@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import { makeToyAvatar, decodeLook, preloadAvatars, EQUIP, OPTIONS } from './avatar-toy.js';
 import { openCreator } from './creator.js';
 import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal } from './avatar-real.js';   // 2026-11-24 起畫面上都是新角色（看不見的公仔骨架＋新角色跟著它）
-import { readLook, saveLook, readSexLooks, keepSexLook, myLookCode, readEquip, saveEquip, readTeamJersey, saveTeamJersey, readWornJersey, BASIC_JERSEYS, wearBasicJersey, readTeamWear, wearTeamJersey } from './appearance.js';
+import { readLook, saveLook, readSexLooks, keepSexLook, myLookCode, readEquip, saveEquip, readTeamJersey, saveTeamJersey, readWornJersey, BASIC_JERSEYS, wearBasicJersey, readTeamWear, wearTeamJersey, readTee, wearTee } from './appearance.js';
 import { decodeJersey, PALETTE, CUTS } from './jersey.js';
-import { BALLS, TEST_SITE, WEEK_ON, myBall, setMyBall } from './ball-look.js';
+import { BALLS, TEST_SITE, WEEK_ON, myBall, setMyBall, weekGot } from './ball-look.js';
+import { LIMITED_TEES } from './jersey-limited.js';
 import { SPRAYS, drawSpray, mySpray, setMySpray, ownedSprays } from './spray.js';
 
 let editing = false;
@@ -70,13 +71,13 @@ async function previewNow(img, code, opt) {
 // 置物櫃格子的縮圖：用自己的角色實際穿戴那件東西拍一張（不是圖示）。共用一個畫布，一張一張畫，畫過的記起來。
 // shot：{ at: 'torso'|'hat'|'glasses'|'neck'|'wrist'|'knee', top?, design?, item?, value? }
 const SHOT_CAM = {   // [相機位置, 看的點]（角色站在原點、面向 +z）
-  torso: [[0.25, 1.05, 1.7], [0, 0.98, 0]], hat: [[0.3, 1.62, 1.15], [0, 1.5, 0]], glasses: [[0.15, 1.46, 0.75], [0, 1.44, 0]],
+  torso: [[0.25, 1.05, 1.7], [0, 0.98, 0]], torsoBack: [[-0.25, 1.05, -1.7], [0, 0.98, 0]], hat: [[0.3, 1.62, 1.15], [0, 1.5, 0]], phones: [[0.55, 1.56, 0.85], [0, 1.5, 0]], glasses: [[0.15, 1.46, 0.75], [0, 1.44, 0]],
   neck: [[0.2, 1.35, 0.9], [0, 1.27, 0]], wrist: [[0.85, 0.72, 0.95], [0.3, 0.6, 0]], knee: [[0.3, 0.45, 1.2], [0, 0.38, 0]],
 };
 const SHOT_CACHE = new Map(); let shotR = null;
 async function renderShot(shot) {
   const look = decodeLook(myLookCode()); let kit = readWornJersey() || 'orange';
-  if (shot.at === 'torso') { if (shot.design) kit = { design: shot.design }; else { kit = 'orange'; look.top = shot.top; } }
+  if (shot.at === 'torso' || shot.at === 'torsoBack') { if (shot.tee != null) kit = { tee: shot.tee }; else if (shot.design) kit = { design: shot.design }; else { kit = 'orange'; look.top = shot.top; } }
   else if (shot.item === 'knee') look.knee = shot.value;
   else look.eq = { ...(look.eq || {}), [shot.item]: shot.value };
   const key = JSON.stringify([shot, look, kit]); if (SHOT_CACHE.has(key)) return SHOT_CACHE.get(key);
@@ -87,6 +88,11 @@ async function renderShot(shot) {
   const [p, t] = SHOT_CAM[shot.at] || SHOT_CAM.torso, cam = new THREE.PerspectiveCamera(30, 1, 0.05, 20); cam.position.set(...p); cam.lookAt(...t);
   shotR.render(scene, cam); const url = shotR.domElement.toDataURL('image/png');
   SHOT_CACHE.set(key, url); return url;
+}
+// 12-07 七天任務第 7 天領完跳出的「選一款限量 T 恤」：自己的角色穿上那一款，正面、背面各拍一張
+export async function teeShots(n) {
+  try { await preloadAvatars(); await preloadReal(); } catch {}
+  return [await renderShot({ at: 'torso', tee: n }), await renderShot({ at: 'torsoBack', tee: n })];
 }
 async function fillShots(d, items) {
   try { await preloadAvatars(); await preloadReal(); } catch {}
@@ -140,9 +146,11 @@ export function livePreview(old, bg = '#0B362B') {   // bg＝null：透明底（
 }
 // 球衣與裝備（三欄）：左＝角色預覽（可轉）、目前穿戴、玩家資料（可改暱稱）、調整外觀；中＝分類＋物品格；右＝稱號、T 輪盤動作
 //   護膝存在外觀裡（會同步到帳號）；帽子、眼鏡、項鍊、護腕存在這台電腦；球隊球衣要加入球隊才有
-const EQ_TABS = [['jersey', '球衣', '👕'], ['knee', '護膝', '🦵'], ['hat', '帽子', '🧢'], ['glasses', '眼鏡', '🕶️'], ['neck', '項鍊', '📿'], ['wrist', '護腕', '🎽'], ['ball', '排球', '🏐'], ['spray', '噴漆', '🎨']].filter(([k]) => (k !== 'ball' && k !== 'spray') || WEEK_ON);   // 排球分頁跟著七天任務，正式站先不顯示
-const ITEM_ICON = { knee: ['⬛', '⬜', '🚫'], hat: ['🚫', '🧢', '🧢'], glasses: ['🚫', '👓', '👓', '🕶️'], neck: ['🚫', '⚪', '🟡'], wrist: ['🚫', '⬜', '⬛'] };
-const ITEM_TINT = { knee: ['#1c1c21', '#f2f2ee', ''], hat: ['', '#22252b', '#f2f2ee'], glasses: ['', '#1c1e24', '#d4af5a', '#14171c'], neck: ['', '#d9dde3', '#e8b94a'], wrist: ['', '#f4f4f0', '#22252b'] };
+const EQ_TABS = [['jersey', '球衣', '👕'], ['knee', '護膝', '🦵'], ['hat', '帽子', '🧢'], ['glasses', '眼鏡', '🕶️'], ['neck', '項鍊', '📿'], ['wrist', '護腕', '🎽'], ['ball', '排球', '🏐'], ['spray', '炫技', '✨']].filter(([k]) => (k !== 'ball' && k !== 'spray') || WEEK_ON);   // 排球分頁跟著七天任務，正式站先不顯示
+// 12-07 耳機分頁：七天任務第 1 天領過才出現（沒領過連分頁都不顯示）
+const PHONES_TAB = ['phones', '耳機', '🎧'], tabsNow = () => [...EQ_TABS, ...(weekGot(1) ? [PHONES_TAB] : [])];
+const ITEM_ICON = { phones: ['🚫', '🎧', '🎧', '🎧', '🎧', '🎧', '🎧'], knee: ['⬛', '⬜', '🚫'], hat: ['🚫', '🧢', '🧢'], glasses: ['🚫', '👓', '👓', '🕶️'], neck: ['🚫', '⚪', '🟡'], wrist: ['🚫', '⬜', '⬛'] };
+const ITEM_TINT = { phones: ['', '#DCD9D2', '#2E3D5C', '#262629', '#D8C2C4', '#8D9783', '#C3B4DA'], knee: ['#1c1c21', '#f2f2ee', ''], hat: ['', '#22252b', '#f2f2ee'], glasses: ['', '#1c1e24', '#d4af5a', '#14171c'], neck: ['', '#d9dde3', '#e8b94a'], wrist: ['', '#f4f4f0', '#22252b'] };
 const dayText = (t) => { const x = new Date(t); return isNaN(x) ? '?' : x.toLocaleDateString('zh-TW'); };
 const SLEEVE_ICON = ['👕', '🥋', '🩱', '🎽'];   // 短袖、長袖、短版、無袖
 const syncLook = async () => { try { const { syncAppearance } = await import('./account-flow.js'); await syncAppearance(); } catch {} };
@@ -154,7 +162,7 @@ export async function openEquipPanel() {
     d = document.createElement('dialog'); d.id = 'equip-panel'; d.setAttribute('aria-labelledby', 'equip-title');
     d.innerHTML = `<form method="dialog">
       <header class="eqx-top"><button class="eqx-back" aria-label="關閉">←</button><h2 id="equip-title">球衣與裝備</h2><div class="eqx-money"><span title="成就點數">🎖️ <b data-pt>0</b> PT</span><span title="金幣">🪙 <b data-coin>0</b></span></div></header>
-      <nav class="eqx-mtabs" role="tablist" aria-label="球衣與裝備分頁" hidden><button type="button" role="tab" data-mt="left" aria-selected="true">角色</button><button type="button" role="tab" data-mt="mid" aria-selected="false">裝備</button><button type="button" role="tab" data-mt="right" aria-selected="false">稱號與動作</button></nav>
+      <nav class="eqx-mtabs" role="tablist" aria-label="球衣與裝備分頁" hidden><button type="button" role="tab" data-mt="left" aria-selected="true">角色</button><button type="button" role="tab" data-mt="mid" aria-selected="false">裝備</button><button type="button" role="tab" data-mt="right" aria-selected="false">稱號與輪盤</button></nav>
       <div class="eqx-cols">
         <section class="eqx-left">
           <div class="eqx-stage">
@@ -166,7 +174,7 @@ export async function openEquipPanel() {
         <section class="eqx-mid"><nav class="eqx-tabs" role="tablist"></nav><div class="eqx-grid"></div><p class="eq-note eqx-hint"></p></section>
         <section class="eqx-right">
           <div class="eqx-box"><h3>🏅 玩家稱號</h3><div class="eqx-badge"><button type="button" data-tt="-1" aria-label="上一個">‹</button><div><div class="eqx-medal">🏆</div><b data-tt-name>不顯示稱號</b><small data-tt-desc></small></div><button type="button" data-tt="1" aria-label="下一個">›</button></div><button type="button" class="eqx-apply" data-tt-apply>套用這個稱號</button></div>
-          <div class="eqx-box"><h3>🏃 玩家動作（T 輪盤）</h3><div class="eqx-wheel"></div><div class="eqx-emos"></div><p class="eq-note">點動作放進／拿出輪盤（最多 4 個）。遊戲中按住 T、滑鼠往左／右／上／下選。</p></div>
+          <div class="eqx-box"><h3>✨ 炫技輪盤（T）</h3><div class="eqx-wheel"></div><p class="eq-note">先點輪盤的一格，再到「炫技」分頁點要放的動作（最多 4 個）。遊戲中按住 T、滑鼠往左／右／上／下選。</p></div>
         </section>
       </div></form>`;
     document.body.append(d);
@@ -177,6 +185,7 @@ export async function openEquipPanel() {
     d.dataset.mt = 'left';
     d.querySelector('.eqx-mtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-mt]'); if (!b) return; d.dataset.mt = b.dataset.mt; for (const x of d.querySelectorAll('[data-mt]')) x.setAttribute('aria-selected', String(x === b)); d._live?.redraw?.(); });
   }
+  let slotPick = -1;   // 12-07 輪盤：先點一格（0 左、1 右、2 上、3 下），再到「炫技」分頁點要放的動作
   let tab = 'jersey', ang = 0, prog = P.cachedProgress() || {}, team = undefined, ttIdx = 0, history = [];
   const setErr = (t) => { $q('.eqx-err').textContent = t || ''; };
   if (!d._live) { d._live = livePreview($q('.eqx-img'), null);   /* 12-06：透明底，後面是橘底網點＋米白大圓（css/theme-playone-dialogs.css） */ d.addEventListener('close', () => { d._live?.dispose(); d._live = null; }, { once: true }); }   // 關面板就釋放 WebGL，下次開再建（換新畫布）
@@ -184,12 +193,14 @@ export async function openEquipPanel() {
   const itemsOf = (k) => {
     if (k === 'jersey') {
       // 0～3 基本球衣（短袖、長袖、短版、無袖）、10＋n 目前球隊的第 n 件（可以穿）、100＋k 紀念球衣（待過的球隊，不能穿）
-      const worn = readTeamWear(), top = decodeLook(readLook()).top;
-      const basic = BASIC_JERSEYS.map((b, n) => ({ i: n, name: b.name, icon: SLEEVE_ICON[n], tint: '#F07C24', on: !worn && top === b.top, shot: { at: 'torso', top: b.top } }));
+      // 200＋n 限量 T 恤（七天任務第 7 天，領過才出現）
+      const worn = readTeamWear(), top = decodeLook(readLook()).top, tee = worn ? -1 : readTee();
+      const tees = weekGot(7) ? LIMITED_TEES.map((t, n) => ({ i: 200 + n, shot: { at: 'torso', tee: n }, name: `限量 T 恤・${t.text}`, icon: '👕', tint: '#121212', on: tee === n })) : [];
+      const basic = BASIC_JERSEYS.map((b, n) => ({ i: n, name: b.name, icon: SLEEVE_ICON[n], tint: '#F07C24', on: !worn && tee < 0 && top === b.top, shot: { at: 'torso', top: b.top } }));
       const mine = ((team && team.jerseys) || []).map((c, n) => { const dd = decodeJersey(c); return dd && { i: 10 + n, shot: { at: 'torso', design: c }, name: `${team.name}・球衣 ${n + 1}（${CUTS[dd.cut]}）`, icon: SLEEVE_ICON[dd.cut], tint: PALETTE[dd.body], on: !!worn && worn.idx === n && worn.code === c }; }).filter(Boolean);
       const keep = [];
       history.forEach((h, k) => (h.jerseys || []).forEach((c, n) => { const dd = decodeJersey(c); if (dd) keep.push({ i: 100 + keep.length, shot: { at: 'torso', design: c }, name: `紀念｜${h.team}・球衣 ${n + 1}`, icon: SLEEVE_ICON[dd.cut], tint: PALETTE[dd.body], on: false, lock: `${dayText(h.joined)}～${dayText(h.left)} 待在這隊` }); }));
-      return [...basic, ...mine, ...keep];
+      return [...basic, ...tees, ...mine, ...keep];
     }
     if (k === 'spray') {   // 12-07 噴漆：8 張內建都能用，選的存在這台裝置
       const cur = mySpray(), own = ownedSprays(), shots = (openEquipPanel._spr ||= {});
@@ -203,14 +214,26 @@ export async function openEquipPanel() {
     return list.map((name, i) => ({ i, name, icon: ITEM_ICON[k][i], tint: ITEM_TINT[k][i], on: cur === i, lock: k === 'knee' && L.pants === 1 ? '穿長褲時不戴護膝' : '', shot: { at: k, item: k, value: i } }));
   };
   const drawWorn = () => {
-    $q('.eqx-worn ul').innerHTML = EQ_TABS.map(([k, name, icon]) => { const it = itemsOf(k).find((x) => x.on); const none = !it || /不戴|不穿/.test(it.name); return `<li${none ? ' class="off"' : ''}><span class="eqx-wi" style="--t:${it?.tint || '#2a3a52'}">${it && !none ? it.icon : icon}</span><span><small>${name}</small><b>${none ? '未裝備' : esc(it.name)}</b></span></li>`; }).join('');
+    $q('.eqx-worn ul').innerHTML = tabsNow().filter(([k]) => k !== 'spray').map(([k, name, icon]) => { const it = itemsOf(k).find((x) => x.on); const none = !it || /不戴|不穿/.test(it.name); return `<li${none ? ' class="off"' : ''}><span class="eqx-wi" style="--t:${it?.tint || '#2a3a52'}">${it && !none ? it.icon || icon : icon}</span><span><small>${name}</small><b>${none ? '未裝備' : esc(it.name)}</b></span></li>`; }).join('');
   };
   const drawMid = () => {
-    $q('.eqx-tabs').innerHTML = EQ_TABS.map(([k, name, icon]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${icon} ${name}</button>`).join('');
+    if (!tabsNow().some(([k]) => k === tab)) tab = 'jersey';
+    $q('.eqx-tabs').innerHTML = tabsNow().map(([k, name, icon]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${icon} ${name}</button>`).join('');
     const items = itemsOf(tab);
     setTimeout(() => fillShots(d, items), 0);
+    $q('.eqx-grid').classList.toggle('eqx-mix', tab === 'spray');
     $q('.eqx-grid').innerHTML = items.map((it) => `<button type="button" class="eqx-item${it.on ? ' on' : ''}${it.lock ? ' lock' : ''}" data-k="${tab}" data-i="${it.i}"${it.lock ? ' disabled' : ''}><img class="eqx-shot" alt="" hidden><span class="eqx-ii" style="--t:${it.tint || '#1d2a3d'}">${it.img ? `<img class="eqx-ball" src="${it.img}" alt=""${it.lock ? ' style="filter:grayscale(1);opacity:.5"' : ''}>` : it.lock ? '🔒' : it.icon}</span><b>${esc(it.name)}</b>${it.on ? '<i class="eqx-check">✓</i>' : ''}${it.lock ? `<small>${esc(it.lock)}</small>` : ''}</button>`).join('');
-    $q('.eqx-hint').innerHTML = tab === 'jersey' ? `比賽中照兩隊隊服；球隊球衣在大廳、練習、走動時穿。球衣由球隊的隊長、副隊長在「球隊 → 球衣」設計。${team ? '' : '加入球隊後，球隊的球衣會出現在這裡。'}退出球隊後，球衣會留下當紀念（不能穿）。` : tab === 'spray' ? `噴漆從七天任務第 2、4、6 天拿。遊戲中按 Z（手機右上 🎨）在看著的地板或牆上噴，留 15 秒；比賽中只有死球、得分後、局間能噴，每 8 秒一次。${TEST_SITE ? '（測試站：三款都先給你試用）' : ''}` : tab === 'knee' ? '護膝會存在帳號裡。' : tab === 'ball' ? `換球只會改你自己畫面上的球（比賽、練習、大廳都是）。新的球從「七天任務」拿。${TEST_SITE ? '（測試站：全部的球都先給你試用）' : ''}` : '之後商店買到的配件也會出現在這裡。';
+    if (tab === 'spray') {   // 12-07 使用者：「炫技」分頁＝噴漆（Z）＋T 輪盤的動作，點動作放進／拿出輪盤
+      const w = P.myWheel(), SLOT = ['左', '右', '上', '下'];
+      const emos = emoList().map(({ k, e, ok, title }) => { const at = w.indexOf(k); return `<button type="button" class="eqx-item eqx-emo${at >= 0 ? ' on' : ''}${ok ? '' : ' lock'}" data-emo="${k}" aria-pressed="${at >= 0}"${ok ? '' : ' disabled'} title="${title}"><span class="eqx-ii" style="--t:#1d2a3d">${ok ? e.icon : '🔒'}</span><b>${esc(e.name)}</b>${at >= 0 ? `<i class="eqx-check eqx-slotmark">${SLOT[at]}</i>` : ''}${ok ? '' : `<small>${esc(title)}</small>`}</button>`; }).join('');
+      const own = ownedSprays(), sprs = Object.entries(SPRAYS).map(([key, sp]) => { const wk = 'sp' + key, at = w.indexOf(wk), ok = own.includes(key); return `<button type="button" class="eqx-item eqx-emo eqx-spr${at >= 0 ? ' on' : ''}${ok ? '' : ' lock'}" data-emo="${wk}" aria-pressed="${at >= 0}"${ok ? '' : ' disabled'}><span class="eqx-ii" style="--t:#1d2a3d"><img class="eqx-ball" src="${(openEquipPanel._spr ||= {})[key] ||= drawSpray(key, 128).toDataURL()}" alt=""${ok ? '' : ' style="filter:grayscale(1);opacity:.5"'}></span><b>${esc(sp.name)}</b>${at >= 0 ? `<i class="eqx-check eqx-slotmark">${SLOT[at]}</i>` : ''}${ok ? '' : `<small>${esc(sp.from || '')}</small>`}</button>`; }).join('');
+      $q('.eqx-grid').innerHTML = `<p class="eqx-sec">T 輪盤只有 4 格：噴漆和動作一起選。先點右邊輪盤的一格，再點要放的。</p><h4 class="eqx-sec">🎨 噴漆</h4>${sprs}<h4 class="eqx-sec">🏃 動作</h4>${emos}`;
+    }
+    $q('.eqx-hint').innerHTML = tab === 'jersey' ? `比賽中照兩隊隊服；球隊球衣在大廳、練習、走動時穿。球衣由球隊的隊長、副隊長在「球隊 → 球衣」設計。${team ? '' : '加入球隊後，球隊的球衣會出現在這裡。'}退出球隊後，球衣會留下當紀念（不能穿）。` : tab === 'spray' ? `T 輪盤：先點右邊輪盤的一格，再點這裡的噴漆或動作放進去，遊戲中按住 T 選。噴漆從七天任務第 2、4、6 天拿，噴在看著的地板或牆上，留 15 秒；比賽中只有死球、得分後、局間能噴，每 8 秒一次。${TEST_SITE ? '（測試站：三款都先給你試用）' : ''}` : tab === 'knee' ? '護膝會存在帳號裡。' : tab === 'phones' ? '七天任務第 1 天的禮物。每個顏色的音樂都不一樣：練習的背景音樂、比賽 DJ 會換成那個顏色的歌（大廳主題曲照舊）。' : tab === 'ball' ? `換球只會改你自己畫面上的球（比賽、練習、大廳都是）。新的球從「七天任務」拿。${TEST_SITE ? '（測試站：全部的球都先給你試用）' : ''}` : '之後商店買到的配件也會出現在這裡。';
+  };
+  const emoList = () => {
+    const mailDate = prog.welcome_mail_claimed_at ? new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(prog.welcome_mail_claimed_at)) : '';
+    return Object.entries(P.EMOTES).filter(([k, e]) => !e.mail || P.emoteUnlocked(k, prog)).map(([k, e]) => ({ k, e, ok: P.emoteUnlocked(k, prog), title: e.mail ? `${mailDate} 領取` : e.lv ? `Lv${e.lv} 解鎖` : e.ach ? `成就「${P.ACHIEVEMENTS[e.ach].name}」解鎖` : '一開始就有' }));
   };
   const unlockedTitles = () => [null, ...Object.keys(P.ACHIEVEMENTS).filter((k) => (prog.achievements || []).includes(k))];
   const drawRight = () => {
@@ -218,9 +241,7 @@ export async function openEquipPanel() {
     const showTitle = () => { const k = list[ttIdx], a = k && P.ACHIEVEMENTS[k]; $q('[data-tt-name]').textContent = a ? a.title : '不顯示稱號'; $q('[data-tt-desc]').textContent = a ? `${a.name}：${a.desc}` : `已解鎖 ${list.length - 1} 個稱號`; $q('.eqx-medal').textContent = a ? '🏆' : '🔘'; const cur = (prog.title || null) === k; $q('[data-tt-apply]').textContent = cur ? '✓ 使用中' : '套用這個稱號'; $q('[data-tt-apply]').disabled = cur; };
     d._showTitle = showTitle; d._titles = list; showTitle();
     const w = P.myWheel(), slots = ['左', '右', '上', '下'];
-    $q('.eqx-wheel').innerHTML = `<div class="eqx-hub">T</div>${slots.map((t, i) => `<div class="eqx-slot s${i}"><small>${t}</small><b>${w[i] ? P.EMOTES[w[i]].icon : '＋'}</b><span>${w[i] ? P.EMOTES[w[i]].name : '空'}</span></div>`).join('')}`;
-    const mailDate = prog.welcome_mail_claimed_at ? new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(prog.welcome_mail_claimed_at)) : '';
-    $q('.eqx-emos').innerHTML = Object.entries(P.EMOTES).filter(([k, e]) => !e.mail || P.emoteUnlocked(k, prog)).map(([k, e]) => { const ok = P.emoteUnlocked(k, prog), title = e.mail ? `${mailDate} 領取` : e.lv ? `Lv${e.lv} 解鎖` : e.ach ? `成就「${P.ACHIEVEMENTS[e.ach].name}」解鎖` : '一開始就有'; return `<button type="button" data-emo="${k}" aria-pressed="${w.includes(k)}"${ok ? '' : ' disabled'} title="${title}">${ok ? e.icon : '🔒'} ${e.name}</button>`; }).join('');
+    $q('.eqx-wheel').innerHTML = `<div class="eqx-hub">T</div>${slots.map((t, i) => `<button type="button" class="eqx-slot s${i}${slotPick === i ? ' pick' : ''}" data-slot="${i}" aria-pressed="${slotPick === i}" title="點這格，再到「炫技」分頁選動作"><small>${t}</small><b>${w[i] ? P.wheelInfo(w[i]).icon : '＋'}</b><span>${w[i] ? P.wheelInfo(w[i]).name : '空'}</span></button>`).join('')}`;
   };
   const drawInfo = () => {
     const nickEl = $q('[data-nick]'); if (document.activeElement !== nickEl) nickEl.value = (window.VBSettings && window.VBSettings.values.nickname) || '';
@@ -238,6 +259,7 @@ export async function openEquipPanel() {
       const k = b.dataset.k, i = +b.dataset.i; setErr('');
       if (k === 'jersey') {
         if (i < BASIC_JERSEYS.length) { wearBasicJersey(i); if (team) P.teamApi('wear', -1).catch(() => {}); }
+        else if (i >= 200 && i < 200 + LIMITED_TEES.length && weekGot(7)) { wearTee(i - 200); if (team) P.teamApi('wear', -1).catch(() => {}); }
         else if (i >= 10 && i < 100 && team) { const n = i - 10; try { await P.teamApi('wear', n); wearTeamJersey(n, team.jerseys[n]); } catch (x) { setErr((x && x.message) || '換球衣失敗'); } }
         syncLook();   // 袖型存在外觀裡，同步到帳號
       }
@@ -253,7 +275,25 @@ export async function openEquipPanel() {
     }
     if (b.dataset.tt) { const n = d._titles.length; ttIdx = (ttIdx + (+b.dataset.tt) + n) % n; d._showTitle(); return; }
     if (b.hasAttribute('data-tt-apply')) { try { await P.setTitle(d._titles[ttIdx]); prog = P.cachedProgress() || prog; setErr(''); } catch (x) { setErr((x && x.message) || '套用稱號失敗'); } drawRight(); drawInfo(); return; }
-    if (b.dataset.emo) { let w = P.myWheel(); const k = b.dataset.emo; if (!P.emoteUnlocked(k, prog)) { setErr('這個炫技還沒解鎖'); drawRight(); return; } if (w.includes(k)) w = w.filter((x) => x !== k); else if (w.length >= 4) { setErr('輪盤最多 4 個，先拿掉一個'); return; } else w = [...w, k]; await P.setWheel(w.length ? w : P.DEFAULT_WHEEL.slice(0, 1)); setErr(''); drawRight(); return; }
+    if (b.dataset.slot != null) {   // 先選輪盤的一格（空格一律從第一個空的開始放，輪盤不留洞）
+      const w = P.myWheel(); let n = +b.dataset.slot; if (n > w.length) n = w.length;
+      slotPick = slotPick === n ? -1 : n; tab = 'spray';
+      setErr(slotPick >= 0 ? `選一個動作放進輪盤「${['左', '右', '上', '下'][n]}」（再點一次同一個動作＝拿掉）` : '');
+      if (slotPick >= 0 && d.dataset.mt === 'right') d.querySelector('[data-mt="mid"]')?.click();   // 手機：跳到裝備欄的「炫技」分頁
+      drawRight(); drawMid(); return;
+    }
+    if (b.dataset.emo) {
+      const k = b.dataset.emo; if (!P.wheelOk(k, prog)) { setErr('這個炫技還沒解鎖'); return; }
+      if (slotPick < 0) { setErr('先點右邊輪盤的一格（左／右／上／下），再選要放的動作'); return; }
+      const w = P.myWheel().slice(), n = Math.min(slotPick, w.length), at = w.indexOf(k);
+      if (at === n) w.splice(n, 1);   // 點同一個＝拿掉這格
+      else if (n >= w.length) { if (at >= 0) w.splice(at, 1); w.push(k); }
+      else if (at >= 0) { w[at] = w[n]; w[n] = k; }   // 已經在別格：兩格交換
+      else w[n] = k;
+      if (!w.length) { setErr('輪盤至少要放 1 個動作'); return; }
+      try { await P.setWheel(w); } catch (x) { setErr((x && x.message) || '輪盤存檔失敗'); return; }
+      setErr(at === n ? '✓ 已拿掉這格' : `✓ 已放進輪盤「${['左', '右', '上', '下'][Math.min(n, w.length - 1)]}」`); slotPick = -1; drawRight(); drawMid(); return;
+    }
     if (b.hasAttribute('data-rename')) {
       const v = $q('[data-nick]').value.trim(), bad = window.VBSettings && window.VBSettings.nicknameError(v);
       if (bad) { setErr(bad); return; }
@@ -329,13 +369,14 @@ export async function openTeamPanel() {   // 球隊系統（T2）：新的球隊
 // 大廳右欄下半部的角色資訊卡（登出、刪除帳號在「系統設定 → 其他」）
 // 大廳角色看板（2026-11-18 使用者要求）：角色跟「球衣與裝備」一樣可以拖曳 360 度轉、滾輪縮放；
 //   左側疊著稱號＋目前穿戴的裝備，右側疊著 T 輪盤裡的炫技動作（4 個）；名字、等級、戰績照舊在下面
-const SLOT_ICON = { jersey: '👕', knee: '🦵', hat: '🧢', glasses: '🕶️', neck: '📿', wrist: '🎽' };
+const SLOT_ICON = { phones: '🎧', jersey: '👕', knee: '🦵', hat: '🧢', glasses: '🕶️', neck: '📿', wrist: '🎽' };
 function wornNow() {
   const L = decodeLook(readLook()), eq = readEquip(), out = [];
   const tw = readTeamWear(), basic = BASIC_JERSEYS.find((b) => b.top === L.top);
-  out.push(['jersey', tw ? '球隊球衣' : basic ? basic.name.replace('基本球衣・', '') + '球衣' : '球衣']);
+  const tee = tw ? -1 : readTee();
+  out.push(['jersey', tw ? '球隊球衣' : tee >= 0 ? `限量 T 恤・${LIMITED_TEES[tee].text}` : basic ? basic.name.replace('基本球衣・', '') + '球衣' : '球衣']);
   if (L.pants !== 1 && OPTIONS.knee[L.knee] && !/不戴|不穿/.test(OPTIONS.knee[L.knee])) out.push(['knee', OPTIONS.knee[L.knee]]);
-  for (const k of ['hat', 'glasses', 'neck', 'wrist']) { const n = EQUIP[k] && EQUIP[k].items[eq[k] | 0]; if (n && !/不戴|不穿/.test(n)) out.push([k, n]); }
+  for (const k of ['hat', 'phones', 'glasses', 'neck', 'wrist']) { const n = EQUIP[k] && EQUIP[k].items[eq[k] | 0]; if (n && !/不戴|不穿/.test(n)) out.push([k, n]); }
   return out;
 }
 export function mountCharacterCard(card) {

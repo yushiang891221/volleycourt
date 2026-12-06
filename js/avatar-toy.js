@@ -41,7 +41,7 @@ export function encodeLook(L) {
 }
 export function decodeLook(code) {
   if (typeof code === 'string' && REAL_CODE_RE.test(code)) { const n = realBaseLen(code); return lookFromReal(decodeReal(code.slice(0, n)), decodeEquip(code.slice(n + 1))); }
-  if (typeof code !== 'string' || !/^t2[0-9a-z]{9}\d{2}(~e[0-9a-z]{4})?$/.test(code)) return { ...DEFAULT_LOOK };
+  if (typeof code !== 'string' || !/^t2[0-9a-z]{9}\d{2}(~e[0-9a-z]{4,5})?$/.test(code)) return { ...DEFAULT_LOOK };
   const L = {}; KEYS.forEach((k, i) => (L[k] = parseInt(code[2 + i], 36))); L.num = +code.slice(11, 13);
   const o = normLook(L), eq = decodeEquip(code.slice(14)); if (eq) o.eq = eq;
   return o;
@@ -53,16 +53,18 @@ export const EQUIP = {
   glasses: { name: '眼鏡', items: ['不戴', '粗框眼鏡（黑）', '細框眼鏡（金）', '運動墨鏡'] },
   neck: { name: '項鍊', items: ['不戴', '運動項鍊（銀）', '運動項鍊（金）'] },
   wrist: { name: '護腕', items: ['不戴', '護腕（白）', '護腕（黑）'] },
+  phones: { name: '耳機', items: ['不戴', '耳機（霧白）', '耳機（午夜藍）', '耳機（曜石黑）', '耳機（煙燻粉）', '耳機（鼠尾草綠）', '耳機（薰衣草紫）'] },   // 12-07 七天任務第 1 天；顏色順序跟 avatar-real.js 的 PHONE_COLORS 一樣
 };
 const EQ_KEYS = Object.keys(EQUIP);
 function equipSuffix(eq) {
   if (!eq) return '';
   const d = EQ_KEYS.map((k) => { const n = eq[k] | 0; return n > 0 && n < EQUIP[k].items.length ? n : 0; });
+  while (d.length > 4 && !d[d.length - 1]) d.pop();   // 第 5 碼起（耳機）沒戴就不寫，舊的 4 碼代碼不變
   return d.some(Boolean) ? '~e' + d.map((n) => n.toString(36)).join('') : '';
 }
 export function decodeEquip(s) {
-  if (typeof s !== 'string' || !/^e[0-9a-z]{4}$/.test(s)) return null;
-  const eq = {}; EQ_KEYS.forEach((k, i) => { const n = parseInt(s[1 + i], 36); eq[k] = n < EQUIP[k].items.length ? n : 0; });
+  if (typeof s !== 'string' || !/^e[0-9a-z]{4,5}$/.test(s)) return null;
+  const eq = {}; EQ_KEYS.forEach((k, i) => { const n = s[1 + i] ? parseInt(s[1 + i], 36) : 0; eq[k] = n < EQUIP[k].items.length ? n : 0; });
   return eq;
 }
 export const encodeEquip = (eq) => equipSuffix(eq).slice(1);
@@ -101,6 +103,8 @@ export const KITS = {
 };
 export function kitOf(team) {
   if (KITS[team]) return KITS[team];
+  if (team && typeof team === 'object' && Number.isInteger(team.tee) && team.tee >= 0 && team.tee < 4)   // 12-07 七天任務第 7 天的限量黑 T（四款字，花紋在 js/jersey-limited.js）
+    return { name: 'tee:' + team.tee, label: '限量 T 恤', body: '#121212', trim: '#222222', num: '#F4F1EA', numEdge: '#121212', shorts: '#1C1C21', accent: '#121212', sleeve: '#121212', tee: team.tee };
   if (team && typeof team === 'object' && team.design) {   // 個人球衣（J1）：{ design: 代碼或設計物件 }
     const d = typeof team.design === 'string' ? decodeJersey(team.design) : normalizeJersey(team.design);
     if (d) { const c = jerseyColors(d); return { name: 'my:' + encodeJersey(d), label: '我的球衣', body: c.body, trim: c.trim, num: c.ink, numEdge: c.inkEdge, shorts: c.shorts, accent: c.accent, sleeve: c.sleeve, design: d }; }

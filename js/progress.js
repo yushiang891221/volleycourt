@@ -1,3 +1,4 @@
+import { SPRAYS, ownedSprays } from './spray.js';   // 12-07 噴漆也放進 T 輪盤
 // WEB-010 玩家進度：等級、成就、稱號、表情的定義（網頁端顯示用；真正的計算在 Supabase 的 record_match）
 export const EXP_PER_LEVEL = 500;   // 每等固定 500 經驗
 export const TEAM_LEVEL = 10;       // Lv10 解鎖球隊
@@ -164,11 +165,18 @@ export function cacheProgress(p) {
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {}
   try { dispatchEvent(new Event('vb-progress-change')); } catch {}
 }
+// 12-07 使用者：噴漆也用 T 輪盤（跟動作共用 4 格，Z 鍵拿掉）。輪盤代號＝'sp'＋噴漆代號（動作沒有 sp 開頭的）
+export const sprayOfWheel = (k) => (typeof k === 'string' && k.startsWith('sp') && SPRAYS[k.slice(2)] ? k.slice(2) : null);
+export const wheelInfo = (k) => { const s = sprayOfWheel(k); return s ? { icon: '🎨', name: SPRAYS[s].name, spray: s } : EMOTES[k] ? { icon: EMOTES[k].icon, name: EMOTES[k].name } : null; };
+export const wheelOk = (k, p) => { const s = sprayOfWheel(k); return s ? ownedSprays().includes(s) : !!EMOTES[k] && emoteUnlocked(k, p); };
+// 測試站（跟正式站同一個帳號）：輪盤只存在這台電腦，不寫進正式帳號
+const WHEEL_TEST = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname), WHEEL_TEST_KEY = 'vb.wheel.test';
 export function myWheel() {
   // 炫技權限只採用這次工作階段載入的帳號資料；舊版共用快取可能屬於另一個帳號。
   const p = currentProgressOwner ? cachedProgress() : null;
-  const saved = Array.isArray(p?.wheel) && p.wheel.length ? p.wheel : DEFAULT_WHEEL;
-  const allowed = saved.filter((k) => EMOTES[k] && emoteUnlocked(k, p)).slice(0, 4);
+  let saved = Array.isArray(p?.wheel) && p.wheel.length ? p.wheel : DEFAULT_WHEEL;
+  if (WHEEL_TEST) { try { const t = JSON.parse(localStorage.getItem(WHEEL_TEST_KEY) || 'null'); if (Array.isArray(t) && t.length) saved = t; } catch {} }
+  const allowed = saved.filter((k) => wheelOk(k, p)).slice(0, 4);
   return allowed.length ? allowed : DEFAULT_WHEEL;
 }
 export function myTitle() { const t = cachedProgress()?.title; return t && ACHIEVEMENTS[t] ? ACHIEVEMENTS[t].title : ''; }
@@ -189,8 +197,9 @@ export async function setWheel(w) {
   const s = await svc();
   if (s) currentProgressOwner = await s.signedIn() || null;
   else currentProgressOwner = null;
-  const p = cachedProgress() || {}, safe = [...new Set(Array.isArray(w) ? w : [])].filter((k) => EMOTES[k] && emoteUnlocked(k, p)).slice(0, 4);
+  const p = cachedProgress() || {}, safe = [...new Set(Array.isArray(w) ? w : [])].filter((k) => wheelOk(k, p)).slice(0, 4);
   p.wheel = safe.length ? safe : DEFAULT_WHEEL;
+  if (WHEEL_TEST) { try { localStorage.setItem(WHEEL_TEST_KEY, JSON.stringify(p.wheel)); } catch {} try { dispatchEvent(new Event('vb-progress-change')); } catch {} return; }
   if (s) { try { await s.setWheel(p.wheel); } catch (error) { if (error?.code !== 'PGRST202') throw error; } }
   cacheProgress(p);
 }
