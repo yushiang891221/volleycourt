@@ -12,6 +12,7 @@ import { createRanked, planFor, aiLevelFor, rookieFor } from '../shared/matchmak
 import { settleRanked } from '../shared/ranked-result.mjs';
 import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite } from '../shared/ranked-db.mjs';
 import { recordFor } from '../shared/match-record.mjs';
+import { pruneChats, nextChatWeek } from '../shared/chat-week.mjs';
 import { rankView, tierOf, PLACEMENT_GAMES } from '../../js/ranks.js';
 import { createBotLadder } from '../shared/bot-ladder.mjs';
 import { cardFor, STYLES } from '../../engine/ai-brain.js';
@@ -176,6 +177,17 @@ const L = {
       status: r.status, hostName: r.hostName, latency: r.latency, lastBeat: r.lastBeat,
     }));
   },
+  // 大廳聊天每週清空（台灣時間禮拜日 00:00）：跨週就丟掉上週留言，在線玩家重送一次 state 讓列表也清空
+  freshWeek(now = Date.now()) {
+    if (!pruneChats(this.data, now)) return false;
+    this.save(); this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats });
+    return true;
+  },
+  weekly() {
+    clearTimeout(this.weekT);
+    this.weekT = setTimeout(() => this.weekly(), Math.max(1000, nextChatWeek(Date.now()) - Date.now() + 50));
+    this.freshWeek();
+  },
   publish() { this.cast({ k: 'players', players: this.players() }); this.cast({ k: 'rooms', rooms: this.publicRooms() }); },
   save() {
     try { fs.writeFileSync(DATA + '.tmp', JSON.stringify(this.data)); fs.renameSync(DATA + '.tmp', DATA); } catch (e) { console.warn('lobby save failed', e.message); }
@@ -202,7 +214,7 @@ const L = {
       o.meta.closed = true; o.close(4001, 'replaced');
     }
     ws.meta = { id, token, player, name: '', status: '大廳中', no: null, rateAt: 0, rateN: 0, chatAt: 0, createAt: 0 };
-    this.socks.add(ws); this.expire();
+    this.socks.add(ws); this.expire(); this.freshWeek();
     this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats });
     ws.on('message', (raw, binary) => { const s = raw.toString(); if (s === 'ping') { ws.send('pong'); return; } this.message(ws, binary ? null : s); });
     ws.on('close', () => { this.socks.delete(ws); parties.bye(ws); this.bye(ws); });
@@ -246,6 +258,7 @@ const L = {
       } else if (!p.no || (m.no && Number(m.no) !== p.no)) return fail('請先加入房間');
       p.status = m.status;
     } else if (m.k === 'refresh') {
+      this.freshWeek(now);
       this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats }); return;
     } else if (m.k === 'chat') {
       const text = clean(m.text);
@@ -253,7 +266,7 @@ const L = {
       this.data.chatRates = (this.data.chatRates || []).filter(r => now - r.at < 1000);
       if (now - p.chatAt < 1000 || this.data.chatRates.some(r => r.player === p.player)) return fail('留言太頻繁，每秒最多一則');
       this.data.chatRates.push({ player: p.player, at: now });
-      p.chatAt = now;
+      p.chatAt = now; this.freshWeek(now);
       const chat = { id: p.id, name: p.name, text, at: now }; this.data.chats.push(chat); this.data.chats = this.data.chats.slice(-50);
       this.save(); this.cast({ k: 'chat', chat }); return;
     } else if (m.k === 'create') {
@@ -293,6 +306,8 @@ const L = {
     this.save(); this.publish();
   },
 };
+
+L.weekly();   // 開機先照週界線清一次（重開不會留上週、也不會清掉本週），再排好下個禮拜日 00:00
 
 // WEB-030 每個連線記著自己兩個模式的分數（進大廳時查一次；打完積分賽會更新）
 const ratingOf = (player, mode) => { const ws = L.sockets().find(o => o.meta.player === player && o.meta.ratings); return ws ? rankView(ws.meta.ratings[mode]) : null; };
