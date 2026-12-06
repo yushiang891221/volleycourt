@@ -5,12 +5,16 @@ const { makeDb } = require('./supabase-db.cjs');
   const db = await makeDb();
   if (!db) { console.log('SKIP login-week-db（沒有 PGlite）'); return; }
   const me = await db.player('小明', { coins: 10 });
-  const week = async () => (await db.as(me, 'select public.login_week() as r'))[0].r;
+  const week = async () => (await db.as(me, 'select public.login_week() as r'))[0].r;   // 不帶參數＝正式（會寫入）
   const claim = (d) => db.as(me, 'select public.claim_week_day($1) as r', [d]).then((x) => x[0].r);
   let n = 0;
   const match = (perf, won = true, ago = '0 days') => db.query(`insert into public.match_records(user_id, match_id, payload, exp_gain, coin_gain, created_at)
     values ($1, $2, $3::jsonb, 10, 3, now() - $4::interval)`, [me, `match-${String(++n).padStart(6, '0')}`, JSON.stringify({ won, perf }), ago]);
 
+  // 只讀（測試站）：算得出來但不寫入，不會替帳號開始計天
+  const dry = (await db.as(me, 'select public.login_week(true) as r'))[0].r;
+  assert.equal(dry.days[0].open, true);
+  assert.equal((await db.query('select week_start from public.player_progress where user_id = $1', [me])).rows[0].week_start, null, '只讀模式不能寫入');
   let w = await week();
   assert.equal(w.days.length, 7);
   assert.equal(w.days[0].open, true); assert.equal(w.days[1].open, false);
@@ -36,5 +40,5 @@ const { makeDb } = require('./supabase-db.cjs');
   await db.as(me, `select public.set_ball('tricolor')`);
   w = await week(); assert.equal(w.ball, 'tricolor'); assert.deepEqual(w.balls, ['classic', 'tricolor']);
   await assert.rejects(() => claim(4), /not yet/, '還沒打開的不能領');
-  console.log('PASS login-week-db: 七天任務照天打開、照比賽算、完成才能領、第 3 天拿到紅白藍球');
+  console.log('PASS login-week-db: 只讀模式不寫入、七天任務照天打開、照比賽算、完成才能領、第 3 天拿到紅白藍球');
 })().catch((e) => { console.error(e); process.exit(1); });

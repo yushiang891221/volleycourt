@@ -157,10 +157,10 @@ export function createAccountService(client) {
       if (error) throw new Error('匿名建議信箱暫時無法讀取，請稍後再試。');
       return data;
     },
-    // 七天任務＋球款（supabase/036_login_week.sql）：op＝week 讀面板、claim 領第幾天、ball 換球
+    // 七天任務＋球款（supabase/036_login_week.sql）：op＝week 讀面板（arg true＝只讀不寫）、claim 領第幾天、ball 換球
     async week(op, arg) {
       await userId();
-      const [fn, args] = op === 'claim' ? ['claim_week_day', { p_day: arg }] : op === 'ball' ? ['set_ball', { p_ball: arg }] : ['login_week', {}];
+      const [fn, args] = op === 'claim' ? ['claim_week_day', { p_day: arg }] : op === 'ball' ? ['set_ball', { p_ball: arg }] : ['login_week', { p_dry: !!arg }];   // week 的 arg＝true：只讀（測試站）
       const { data, error } = await client.rpc(fn, args);
       if (error) { const m = error.message || ''; throw Object.assign(new Error(error.code === 'PGRST202' ? '七天任務還沒開通' : m.includes('not yet') ? '這一天的任務還沒全部完成' : m.includes('locked') ? '你還沒有這顆球' : '讀取七天任務失敗，請稍後再試'), { notReady: error.code === 'PGRST202' }); }
       return data;

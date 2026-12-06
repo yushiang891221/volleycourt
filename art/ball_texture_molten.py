@@ -22,6 +22,9 @@ RED = np.array([176, 4, 22], np.float32)       # 比照片深：遊戲的 AgX �
 GREEN = np.array([0, 104, 66], np.float32)
 WHITE = np.array([240, 240, 236], np.float32)
 SWIRL_A, SWIRL_R = np.radians(float(os.environ.get('SWIRL_A', 40))), np.radians(26)   # 交會點的旋轉：最多轉幾度、影響範圍（越遠轉越少）
+SHAPE = os.environ.get('SHAPE', 'swoosh')   # lens：白色是中間寬、兩頭尖的彎葉片（使用者說最接近）；swoosh：白色等寬 S、紅綠一頭尖
+LENS_HALF, LENS_TAPER, LENS_BEND = 24.0, 0.7, 14.0   # 葉片最寬處的一半（度）、收尖快慢、S 形彎曲（度）
+CORNERS = os.environ.get('CORNERS', 'tetra')   # 哪些角扭成風車：tetra＝隔開的 4 個角、all＝8 個角、none
 TIP, WIDE = np.radians(4), np.radians(43)   # 白色上緣在這一面兩端的位置（離面中心的角度）：白色寬 36 度（跟紅綠最寬處差不多），紅綠一頭寬 43 度、另一頭 11 度
 SEAM_W, SEAM_D, SEAM_AO = 0.010, 0.0060, 0.20
 HEX = 0.088                            # 六角格大小（面上的 tan 座標）：照正面照約球直徑的 1/13，線很細
@@ -44,7 +47,7 @@ for cx in (-1, 1):
         for cz in (-1, 1):
             c = np.array([cx, cy, cz], np.float32) / np.sqrt(3)
             cosd = P @ c
-            if cx * cy * cz != -1: continue   # 只轉紅綠尖端收進來的那 4 個角（xyz＝-1，像四面體互相隔開）；寬頭交會的另外 4 個角不轉
+            if CORNERS == 'none' or (CORNERS == 'tetra' and cx * cy * cz != -1): continue   # 只轉紅綠尖端收進來的那 4 個角（xyz＝-1，像四面體互相隔開）；寬頭交會的另外 4 個角不轉
             ang_ = SWIRL_A * np.exp(-(np.arccos(np.clip(cosd, -1, 1)) / SWIRL_R) ** 2)
             ca, sa = np.cos(ang_)[..., None], np.sin(ang_)[..., None]
             P = P * ca + np.cross(c, P) * sa + c * cosd[..., None] * (1 - ca)
@@ -60,8 +63,13 @@ sign = np.take_along_axis(P, face[..., None], -1)[..., 0] > 0
 ang = np.degrees(np.arctan2(pj, pi))   # 橫過三片的方向（-45～45 度）
 bng = np.degrees(np.arctan2(pk, pi)) * np.where(sign, -1, 1)   # 沿著片的方向；反面那一面翻過來，6 面才都是同一個旋轉方向（正負照正面照的白色 S 方向）
 mid, amp = np.degrees(TIP + WIDE) / 2, np.degrees(WIDE - TIP) / 2
-up = mid + amp * np.sin(np.radians(bng * 2))       # 白／紅的分界：S 形，兩端變平（片尖順著邊收進去）
-lo = -(mid + amp * np.sin(np.radians(-bng * 2)))   # 白／綠的分界＝上面那條轉 180 度
+if SHAPE == 'lens':
+    cen = LENS_BEND * np.sin(np.radians(bng * 2))
+    hw = LENS_HALF * np.clip(np.cos(np.radians(bng * 2)), 0, 1) ** LENS_TAPER
+    up, lo = cen + hw, cen - hw
+else:
+    up = mid + amp * np.sin(np.radians(bng * 2))       # 白／紅的分界：S 形，兩端變平（片尖順著邊收進去）
+    lo = -(mid + amp * np.sin(np.radians(-bng * 2)))   # 白／綠的分界＝上面那條轉 180 度
 col_id = np.where(ang > up, 0, np.where(ang < lo, 1, 2))      # 0 紅、1 綠、2 白
 # 每一面哪一邊放紅、哪一邊放綠（6 個位元：X+ X- Y+ Y- Z+ Z-）；用 tools 算過 64 種，挑同色相碰最少的
 RG_FLIP = int(os.environ.get('RG_FLIP', 17))   # 17：同色相碰最少的幾組之一，交會點最像特寫照片（紅、白、綠交錯旋進去）
@@ -71,7 +79,7 @@ PAL = np.stack([RED, GREEN, WHITE])
 base = PAL[col_id]
 
 # 離接縫多遠：兩條 S 形分界（除以斜率修正）＋骰子的邊（片的頭尾）
-slope = np.abs(amp * 2 * np.radians(1) * np.cos(np.radians(bng * 2))) * 1.0
+slope = np.abs((LENS_BEND if SHAPE == 'lens' else amp) * 2 * np.radians(1) * np.cos(np.radians(bng * 2)))
 r = np.sqrt(pi * pi + pj * pj)
 d_curve = np.minimum(np.abs(np.sin(np.radians(ang - up))), np.abs(np.sin(np.radians(ang - lo)))) * r / np.sqrt(1 + (slope * 57.3 / 57.3) ** 2)
 As = np.sort(A, -1)

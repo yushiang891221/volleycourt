@@ -45,6 +45,15 @@ function ballShader(shader) {
 // 只換自己畫面上的球；擁有哪些球由資料庫 set_ball 檢查，這裡只記住選了哪一顆
 export const BALL_KEY = 'vb.ball';
 const BALL_DIR = { classic: '', tricolor: 'tricolor/', molten: 'molten/' };
+// 球款清單（裝備面板「排球」分頁、七天任務禮物都用這份）；from＝怎麼拿到
+export const BALLS = {
+  classic: { name: '經典黃藍球', img: 'assets/img/brand/ball-512.webp', from: '一開始就有' },
+  tricolor: { name: '紅白藍膠面球', img: 'assets/img/ball/tricolor/icon.webp', from: '七天任務第 3 天' },
+  molten: { name: '紅綠白旋風球', img: 'assets/img/ball/molten/icon.webp', from: '七天任務第 5 天' },
+};
+// 測試站（private-test、每次部署的網址、本機）：全部的球都能直接換來試，只存在這台電腦
+export const TEST_SITE = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+export function setMyBall(k) { try { localStorage.setItem(BALL_KEY, k); } catch {} }
 export function myBall() { try { const b = localStorage.getItem(BALL_KEY); return BALL_DIR[b] != null ? b : 'classic'; } catch { return 'classic'; } }
 
 export function loadBallTextures(ball = myBall()) {

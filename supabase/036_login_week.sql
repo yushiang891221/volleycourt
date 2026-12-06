@@ -42,15 +42,21 @@ $$;
 revoke all on function public.week_metrics(uuid, date) from public, anon, authenticated;
 
 -- 面板資料：每天打開了沒、每個任務的進度、領過沒
-create or replace function public.login_week() returns jsonb
+-- p_dry＝true（測試站用）：只算、完全不寫入——還沒開始的帳號當作今天開始，不會替正式帳號開始計天
+drop function if exists public.login_week();
+create or replace function public.login_week(p_dry boolean default false) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare uid uuid := auth.uid(); r public.player_progress; today date := public.team_today(); plan jsonb := public.week_plan();
   days jsonb := '[]'::jsonb; d int; opens date; met jsonb; tasks jsonb; t jsonb; cur int; all_done boolean;
 begin
   if uid is null then raise exception 'not signed in' using errcode = '28000'; end if;
-  insert into public.player_progress(user_id) values (uid) on conflict (user_id) do nothing;
-  update public.player_progress set week_start = today where user_id = uid and week_start is null;
+  if not coalesce(p_dry, false) then
+    insert into public.player_progress(user_id) values (uid) on conflict (user_id) do nothing;
+    update public.player_progress set week_start = today where user_id = uid and week_start is null;
+  end if;
   select * into r from public.player_progress where user_id = uid;
+  if not found then r.user_id := uid; r.week_claimed := '{}'; r.balls := '{classic}'; r.ball := 'classic'; end if;
+  r.week_start := coalesce(r.week_start, today);
   for d in 1..7 loop
     opens := r.week_start + (d - 1);
     tasks := '[]'::jsonb; all_done := opens <= today;
@@ -65,8 +71,8 @@ begin
   end loop;
   return jsonb_build_object('today', today, 'days', days, 'balls', to_jsonb(r.balls), 'ball', r.ball);
 end; $$;
-revoke all on function public.login_week() from public, anon;
-grant execute on function public.login_week() to authenticated;
+revoke all on function public.login_week(boolean) from public, anon;
+grant execute on function public.login_week(boolean) to authenticated;
 
 -- 領第 p_day 天的禮物（那天 5 個任務都要完成）
 create or replace function public.claim_week_day(p_day integer) returns jsonb
@@ -75,7 +81,7 @@ declare uid uuid := auth.uid(); r public.player_progress; info jsonb; dd jsonb; 
 begin
   if uid is null then raise exception 'not signed in' using errcode = '28000'; end if;
   if p_day is null or p_day not between 1 and 7 then raise exception 'bad day'; end if;
-  info := public.login_week();
+  info := public.login_week(false);
   dd := info->'days'->(p_day - 1);
   select * into r from public.player_progress where user_id = uid for update;
   if p_day = any(r.week_claimed) then return jsonb_build_object('dup', true); end if;
