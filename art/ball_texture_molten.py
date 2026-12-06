@@ -1,7 +1,7 @@
 """第三款球「紅綠白 S 形」（Molten 5000 那種風格）：顏色圖、法線圖、粗糙度圖。不印任何字樣或商標。材質在 js/ball-look.js。
 
-結構：跟 ball_texture_tricolor.py 一樣是骰子 6 面 × 3 條＝18 片，但每條分界彎成 S 形（看起來像旋轉的彎片）。
-每一面中間那條白色比較寬，兩邊一紅一綠。
+結構（12-06 使用者看參考圖後改）：綠、紅、白照順序排成彎帶，繞一圈 3 組（9 條），像風車一樣往兩個中心捲（螺旋）。
+綠和紅的形狀完全一樣，只是錯開位置；白色自己一種：在中間最寬、往捲的中心收尖。沒有三片撞在一起的 Y 字交接。
 表面：PU 軟皮，滿滿的小六角形紋（凸起的六角格＋細溝），霧面。
 
 用法：python art/ball_texture_molten.py   → 輸出 assets/img/ball/molten/ball_color.jpg、ball_normal.webp、ball_rough.jpg、icon.webp
@@ -15,14 +15,15 @@ W, H = 4096, 2048
 OW, OH = 2048, 1024
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'img', 'ball', 'molten')
 os.makedirs(OUT, exist_ok=True)
-RED = np.array([196, 16, 36], np.float32)
-GREEN = np.array([0, 138, 92], np.float32)
+RED = np.array([176, 4, 22], np.float32)       # 比照片深：遊戲的 AgX 色調會洗淡
+GREEN = np.array([0, 104, 66], np.float32)
 WHITE = np.array([240, 240, 236], np.float32)
-STRIP = np.radians(17)                 # 白色那條：±17 度（比紅綠寬）
-SWIRL = np.radians(16)                 # S 形彎曲的幅度
+TWIST = 1.5                            # 螺旋捲的程度（越大越捲）
+NPER = 3                               # 綠紅白一組，繞一圈有幾組
+WHITE_W, WHITE_GROW = 0.30, 0.20       # 白色佔一組的比例：捲的中心 0.30、中間 0.50
 SEAM_W, SEAM_D, SEAM_AO = 0.010, 0.0060, 0.20
-HEX = 0.072                            # 六角格大小（面上的 tan 座標）
-HEX_W, HEX_D, HEX_AO = 0.045, 0.0011, 0.10   # 六角溝寬（以格子大小的比例）、深度、壓暗
+HEX = 0.042                            # 六角格大小（面上的 tan 座標）：很小很細（使用者 12-06）
+HEX_W, HEX_D, HEX_AO = 0.055, 0.0008, 0.16   # 六角溝寬（以格子大小的比例）、深度、壓暗（白色區淡一半）
 
 th, ph = np.meshgrid(((np.arange(H) + 0.5) / H * np.pi).astype(np.float32), ((np.arange(W) + 0.5) / W * 2 * np.pi).astype(np.float32), indexing='ij')
 st = np.sin(th)
@@ -36,22 +37,21 @@ pi = np.take_along_axis(A, face[..., None], -1)[..., 0]
 pj = np.take_along_axis(P, split[..., None], -1)[..., 0]
 pk = np.take_along_axis(P, third[..., None], -1)[..., 0]
 sign = np.take_along_axis(P, face[..., None], -1)[..., 0] > 0
-ang = np.arctan2(pj, pi)               # 切條方向的角度
-bng = np.arctan2(pk, pi)               # 沿著條的方向（-45～45 度）
-bend = SWIRL * np.sin(2 * bng) * np.where(sign, 1, -1)   # S 形：沿著條走，分界左右擺
-a2 = ang - bend
-strip = np.where(a2 < -STRIP, 0, np.where(a2 > STRIP, 2, 1))
-outer_first = np.where(sign ^ (face == 1), 0, 2)
-col_id = np.where(strip == 1, 1, np.where(strip == outer_first, 0, 2))
-PAL = np.stack([RED, WHITE, GREEN])
+lat = np.arcsin(np.clip(P[..., 1], -1, 1))
+tw = TWIST * np.tanh(2 * lat)
+u = np.mod((np.arctan2(P[..., 2], P[..., 0]) + tw) * NPER / (2 * np.pi), 1.0)
+wW = WHITE_W + WHITE_GROW * np.cos(lat) ** 2
+wG = (1 - wW) / 2
+col_id = np.where(u < wG, 0, np.where(u < 2 * wG, 1, 2))      # 0 紅、1 綠、2 白（照參考圖：往下捲的順序是綠、紅、白）
+PAL = np.stack([RED, GREEN, WHITE])
 base = PAL[col_id]
 
-r = np.sqrt(pi * pi + pj * pj)
-d_strip = np.minimum(np.abs(np.sin(a2 - STRIP)), np.abs(np.sin(a2 + STRIP))) * r * np.cos(2 * SWIRL)
-As = np.sort(A, -1)
-d_edge = (As[..., 2] - As[..., 1]) / np.sqrt(2)
-near = np.minimum(d_strip, d_edge)
-del As, A
+# 離色帶分界多遠：相位差 ÷ 相位的梯度
+du_ = np.minimum(np.minimum(u, 1 - u), np.minimum(np.abs(u - wG), np.abs(u - 2 * wG)))
+grad = np.sqrt((1 / np.maximum(np.cos(lat), 0.05)) ** 2 + (TWIST * 2 * (1 - np.tanh(2 * lat) ** 2)) ** 2)
+near = du_ * (2 * np.pi / NPER) / grad
+del du_, grad, tw
+
 
 # ---- 六角紋（每一面自己的格子；面上座標＝tan）
 u, v = pj / pi / HEX, pk / pi / HEX
@@ -79,7 +79,7 @@ n /= np.linalg.norm(n, axis=-1, keepdims=True)
 del hx, hy, height
 
 # ---- 顏色、粗糙度（霧面 PU；六角溝更霧）
-shade = (1 - SEAM_AO * g) * (1 - 0.10 * crease) * (1 - HEX_AO * groove)
+shade = (1 - SEAM_AO * g) * (1 - 0.10 * crease) * (1 - HEX_AO * np.where(col_id == 2, 0.5, 1.0) * groove)
 col = base * shade[..., None]
 rough = 0.55 + 0.15 * groove + 0.25 * crease
 
@@ -89,4 +89,4 @@ save(col.clip(0, 255).astype(np.uint8), 'ball_color.jpg', quality=92, subsamplin
 save(((n * .5 + .5) * 255).round().clip(0, 255).astype(np.uint8), 'ball_normal.webp', lossless=True, method=6)
 save((rough.clip(0, 1) * 255).astype(np.uint8), 'ball_rough.jpg', quality=90)
 w = st / st.sum()
-print('紅 %.1f%%  白 %.1f%%  綠 %.1f%%' % tuple(((col_id == c) * w).sum() * 100 for c in range(3)))
+print('紅 %.1f%%  綠 %.1f%%  白 %.1f%%' % tuple(((col_id == c) * w).sum() * 100 for c in range(3)))
