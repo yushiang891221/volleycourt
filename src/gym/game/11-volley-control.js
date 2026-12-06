@@ -417,19 +417,19 @@ function emoVoice(key, x, z, dur) {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const ac = SFX.ctx; if (ac.state === 'suspended') ac.resume();
     const vc = SFX.voice || (SFX.voice = {});
-    const buf = vc[key] || (vc[key] = fetch(`assets/sfx/emote-${key}.mp3?v=2`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)));
+    const buf = vc[key] || (vc[key] = fetch(`assets/sfx/emote-${key}.mp3?v=2`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).catch((e) => { delete vc[key]; throw e; }));   /* 載入失敗下次再抓 */
     const t0 = performance.now();
     buf.then((b) => {
       const late = (performance.now() - t0) / 1000; if (late > 1) return;   // 第一次載入太久就不播了（動作都做一半了）
       const pos = new THREE.Vector3(x, 1.6, z), d = pos.distanceTo(camera.position);
       const rt = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), rel = pos.clone().sub(camera.position);
       const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime + 0.004, end = t + Math.max(0.3, dur - late) + 0.35;
-      s.buffer = b; g.gain.value = clamp(1.15 - d / 25, 0.25, 1) * 0.9;
-      if (end < t + b.duration) { g.gain.setValueAtTime(g.gain.value, end - 0.35); g.gain.linearRampToValueAtTime(0, end); s.stop(end + 0.02); }
+      const vol = clamp(1.15 - d / 25, 0.25, 1) * 0.9; s.buffer = b; g.gain.setValueAtTime(vol, t); s.start(t);   /* 要先 start 才能 stop（以前反過來，比動作長的狗熊哆嗦毛會報錯、完全沒聲音） */
+      if (end < t + b.duration) { g.gain.setValueAtTime(vol, end - 0.35); g.gain.linearRampToValueAtTime(0, end); s.stop(end + 0.02); }
       let node = s.connect(g);
       if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = d > 0.5 ? clamp(rel.normalize().dot(rt), -0.7, 0.7) : 0; node = node.connect(pn); }
-      node.connect(ac.destination); s.start(t);
-    }).catch(() => { delete vc[key]; });
+      node.connect(ac.destination);
+    }).catch((e) => { console.warn('[炫技語音]', key, e); });
   } catch (e) { /* 不支援就安靜 */ }
 }
 // 第一次要出聲時載入；標誌桿的脆響沒有錄音，照舊合成
