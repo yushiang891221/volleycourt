@@ -47,7 +47,7 @@ export const BALL_KEY = 'vb.ball';
 const BALL_DIR = { classic: '', tricolor: 'tricolor/', molten: 'molten/' };
 // 球款清單（裝備面板「排球」分頁、七天任務禮物都用這份）；from＝怎麼拿到
 export const BALLS = {
-  classic: { name: '經典黃藍球', img: 'assets/img/brand/ball-512.webp', from: '一開始就有' },
+  classic: { name: '經典黃藍球', img: 'assets/img/ball/icon.webp', from: '一開始就有' },
   tricolor: { name: '紅白藍膠面球', img: 'assets/img/ball/tricolor/icon.webp', from: '七天任務第 3 天' },
   molten: { name: '紅綠白旋風球', img: 'assets/img/ball/molten/icon.webp', from: '七天任務第 5 天' },
 };
