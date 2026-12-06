@@ -2,7 +2,7 @@
 // 第一次進大廳開始，第 N 天的任務在第 N 天打開；每天 5 個任務全部完成就能領當天禮物（第 3 天＝紅白藍球）
 // 任務只算伺服器記的連線比賽，所以這裡只顯示和送「領取」；換球在裝備面板（js/character-panel.js 的排球分頁），數字都由資料庫算
 import { weekApi } from './progress.js';
-import { BALLS, TEST_SITE, myBall, setMyBall } from './ball-look.js';
+import { BALLS, TEST_SITE, WEEK_ON, myBall, setMyBall } from './ball-look.js';
 
 const TASK = {
   login: () => '進入大廳', play: (n) => `打完 ${n} 場比賽`, win: (n) => `贏 ${n} 場比賽`, kill: (n) => `扣球得 ${n} 分`,
@@ -122,4 +122,4 @@ function mount() {
   addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 }
 
-if (globalThis.VBIntro?.entered) mount(); else addEventListener('vb-lobby-enter', mount, { once: true });
+if (!WEEK_ON) { /* 正式站還沒開放七天任務：不顯示按鈕、也不呼叫資料庫（不會開始算天數） */ } else if (globalThis.VBIntro?.entered) mount(); else addEventListener('vb-lobby-enter', mount, { once: true });

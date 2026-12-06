@@ -53,6 +53,8 @@ export const BALLS = {
 };
 // 測試站（private-test、每次部署的網址、本機）：全部的球都能直接換來試，只存在這台電腦
 export const TEST_SITE = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+// 12-06 使用者：七天任務（和換球分頁）先只開在測試站，正式站還不要；要上正式站時改成 true
+export const WEEK_ON = TEST_SITE;
 export function setMyBall(k) { try { localStorage.setItem(BALL_KEY, k); } catch {} }
 export function myBall() { try { const b = localStorage.getItem(BALL_KEY); return BALL_DIR[b] != null ? b : 'classic'; } catch { return 'classic'; } }
 
