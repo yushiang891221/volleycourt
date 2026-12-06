@@ -244,8 +244,8 @@ function vbAudioEvent(type, win, why, by, kind) {
     if (S.swap && AMB.swapSet !== VM.setNo) { AMB.swapSet = VM.setNo; ambPlay('horn', { at: 1.2, gain: 0.6 }); }
     ambStopDj(0.3); ambClapStop();
     const now = performance.now();
-    if (S.over) { AMB.dj = ambMusic('dj', { at: 1.8, fade: 0.8, from: 0.5, gain: 0.7 }); AMB.djEnd = now + 16000; }
-    else if (S.sp || S.deuce) { ambPlay('boom', { at: 0.9, gain: 0.75 }); AMB.dj = ambMusic('dj', { at: 1.3, fade: 0.6, from: 0.5, gain: 0.55 }); AMB.djEnd = now + 25000; ambClapStart(1.6); }
-    else { AMB.dj = ambMusic('dj', { at: 1.2, fade: 0.5, from: 0.6, gain: 0.55 }); AMB.djEnd = now + (S.won ? 24000 : 10000); }
+    if (S.over) { AMB.dj = ambMusic('dj', { at: 1.8, fade: 0.8, from: 0.5, gain: 0.52 }); AMB.djEnd = now + 16000; }
+    else if (S.sp || S.deuce) { ambPlay('boom', { at: 0.9, gain: 0.75 }); AMB.dj = ambMusic('dj', { at: 1.3, fade: 0.6, from: 0.5, gain: 0.42 }); AMB.djEnd = now + 25000; ambClapStart(1.6); }
+    else { AMB.dj = ambMusic('dj', { at: 1.2, fade: 0.5, from: 0.6, gain: 0.42 }); AMB.djEnd = now + (S.won ? 24000 : 10000); }
   } catch (e) { console.warn('[氣氛音效]', e); }
 }
