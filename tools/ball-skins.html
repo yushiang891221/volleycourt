@@ -10,10 +10,10 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
 const c = document.getElementById('c'), r = new THREE.WebGLRenderer({ canvas: c, antialias: true });
 r.toneMapping = THREE.AgXToneMapping; r.setPixelRatio(devicePixelRatio);
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50); cam.position.set(0, 0.4, 6);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50); cam.position.set(0, 0.4, 8);
 scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.2)); const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-3, 4, 5); scene.add(sun);
-const balls = ['classic', 'tricolor'].map((k, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.9, 64, 40), makeBallMaterial(loadBallTextures(k))); m.position.x = i ? 1.1 : -1.1; scene.add(m); return m; });
+const balls = ['classic', 'tricolor', 'molten'].map((k, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.8, 64, 40), makeBallMaterial(loadBallTextures(k))); m.position.x = (i - 1) * 1.8; scene.add(m); return m; });
 const spin = new URLSearchParams(location.search).get('spin') !== '0';
 function frame(t) { const w = innerWidth, h = innerHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); balls.forEach((b, i) => { b.rotation.y = spin ? t / 2500 + i : 0.5; b.rotation.x = 0.35; }); r.render(scene, cam); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);

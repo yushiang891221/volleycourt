@@ -2,7 +2,7 @@
 // 貼圖由 art/ball_texture.py 事先算好：顏色、法線（每片鼓起、接縫 V 形凹進去、細小凹點）、粗糙度
 import * as THREE from 'three';
 
-const TEX_VER = 7;   // 重新產生貼圖後要加 1：網址不同，瀏覽器才不會拿之前存下來的舊花紋
+const TEX_VER = 8;   // 重新產生貼圖後要加 1：網址不同，瀏覽器才不會拿之前存下來的舊花紋
 
 // 只影響球，不動球館和人物的燈光
 const LIGHT = {
@@ -41,10 +41,10 @@ function ballShader(shader) {
 	#endif`);
 }
 
-// 球款（12-06 七天任務）：classic＝原本的黃藍球、tricolor＝紅白藍 18 片（art/ball_texture_tricolor.py）
+// 球款（12-06 七天任務）：classic＝原本的黃藍球、tricolor＝紅白藍 18 片膠面球（art/ball_texture_tricolor.py）、molten＝紅綠白 S 形六角紋（art/ball_texture_molten.py）
 // 只換自己畫面上的球；擁有哪些球由資料庫 set_ball 檢查，這裡只記住選了哪一顆
 export const BALL_KEY = 'vb.ball';
-const BALL_DIR = { classic: '', tricolor: 'tricolor/' };
+const BALL_DIR = { classic: '', tricolor: 'tricolor/', molten: 'molten/' };
 export function myBall() { try { const b = localStorage.getItem(BALL_KEY); return BALL_DIR[b] != null ? b : 'classic'; } catch { return 'classic'; } }
 
 export function loadBallTextures(ball = myBall()) {

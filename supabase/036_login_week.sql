@@ -1,6 +1,6 @@
 -- 036（2026-12-06）：七天任務＋球款
 --   第一次進大廳就開始；第 N 天的任務在開始後第 N 天（台北時間）打開，打開後一直都能做，不用連續登入。
---   每天 5 個任務，全部完成就能領當天的禮物。第 3 天的禮物是紅白藍球（tricolor）。
+--   每天 5 個任務，全部完成就能領當天的禮物。第 3 天的禮物是紅白藍膠面球（tricolor）、第 5 天是紅綠白 S 形球（molten）。
 --   任務進度直接從伺服器記的比賽（match_records，035 起只有台北伺服器能寫）算：只算那一天打開之後打的場次。
 --   球款：balls＝擁有的球、ball＝正在用的球（只換自己畫面上的球）。
 -- 在 Supabase → SQL Editor 貼上整段執行一次即可（可重複執行）。要先執行過 004、019（team_today）、035。
@@ -20,7 +20,7 @@ language sql immutable set search_path = '' as $$ select '[
   {"gift":{"coins":80},   "tasks":[["login",1],["play",2],["kill",5],["block",1],["assist",3]]},
   {"gift":{"ball":"tricolor"}, "tasks":[["login",1],["play",3],["win",2],["kill",8],["perfect",5]]},
   {"gift":{"coins":100},  "tasks":[["login",1],["play",3],["block",3],["ace",3],["assist",8]]},
-  {"gift":{"coins":120},  "tasks":[["login",1],["play",4],["win",2],["kill",12],["mvp",1]]},
+  {"gift":{"ball":"molten"}, "tasks":[["login",1],["play",4],["win",2],["kill",12],["mvp",1]]},
   {"gift":{"coins":150},  "tasks":[["login",1],["play",4],["perfect",15],["block",4],["ace",4]]},
   {"gift":{"coins":200},  "tasks":[["login",1],["play",5],["win",3],["kill",20],["mvp",2]]}
 ]'::jsonb $$;

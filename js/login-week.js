@@ -8,7 +8,9 @@ const TASK = {
   login: () => '進入大廳', play: (n) => `打完 ${n} 場比賽`, win: (n) => `贏 ${n} 場比賽`, kill: (n) => `扣球得 ${n} 分`,
   block: (n) => `攔網得 ${n} 分`, ace: (n) => `發球得 ${n} 分`, assist: (n) => `助攻 ${n} 次`, perfect: (n) => `完美接球 ${n} 次`, mvp: (n) => `拿到 ${n} 次 MVP`,
 };
-const BALLS = { classic: { name: '經典黃藍球', img: 'assets/img/brand/ball-512.webp' }, tricolor: { name: '紅白藍 18 片球', img: 'assets/img/ball/tricolor/icon.webp' } };
+const BALLS = { classic: { name: '經典黃藍球', img: 'assets/img/brand/ball-512.webp' }, tricolor: { name: '紅白藍膠面球', img: 'assets/img/ball/tricolor/icon.webp' }, molten: { name: '紅綠白旋風球', img: 'assets/img/ball/molten/icon.webp' } };
+// 測試站（private-test、每次部署的網址、本機）：全部的球都能直接換來試，只存在這台電腦；任務、領獎照常走資料庫
+const TEST_SITE = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const giftText = (g) => g?.ball ? BALLS[g.ball]?.name || '新球' : `${g?.coins || 0} 金幣`;
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -30,7 +32,8 @@ function refreshButton() {
 
 async function load() {
   try { const s = await weekApi('week'); if (!s) return; state = s; } catch { return; }
-  if (state.ball && state.ball !== myBall()) { try { localStorage.setItem(BALL_KEY, state.ball); } catch {} }   // 換電腦時照帳號裡的球
+  if (!TEST_SITE && state.ball && state.ball !== myBall()) { try { localStorage.setItem(BALL_KEY, state.ball); } catch {} }   // 換電腦時照帳號裡的球（測試站以本機選的為準）
+  if (TEST_SITE) state.ball = myBall();
   if (pick === 0) { const first = state.days.findIndex((d) => d.open && !d.claimed); pick = first >= 0 ? first : state.days.filter((d) => d.open).length - 1; }
   refreshButton(); if (dlg?.open) render();
 }
@@ -81,17 +84,20 @@ function render() {
   // 我的球
   const own = mk('div', 'lw7-balls'); own.append(mk('h3', '', '我的球'));
   const list = mk('div', 'lw7-blist');
-  for (const k of s.balls || ['classic']) {
+  for (const k of TEST_SITE ? Object.keys(BALLS) : s.balls || ['classic']) {
     const b = mk('button', 'lw7-ball'); b.type = 'button'; b.classList.toggle('on', k === (s.ball || 'classic'));
     const im = mk('img'); im.src = BALLS[k]?.img || ''; im.alt = ''; b.append(im, mk('span', '', BALLS[k]?.name || k));
     b.onclick = async () => {
       if (busy || k === s.ball) return; busy = true;
-      try { await weekApi('ball', k); s.ball = k; try { localStorage.setItem(BALL_KEY, k); } catch {} toast('已換球，下一場比賽就會用這顆'); } catch (e) { toast(e.message || '換球失敗'); }
+      try {
+        if (TEST_SITE && !(s.balls || []).includes(k)) await weekApi('ball', k).catch(() => {}); else await weekApi('ball', k);   /* 測試站：還沒拿到的球只換本機 */
+        s.ball = k; try { localStorage.setItem(BALL_KEY, k); } catch {} toast('已換球，下一場比賽就會用這顆');
+      } catch (e) { toast(e.message || '換球失敗'); }
       busy = false; render();
     };
     list.append(b);
   }
-  own.append(list, mk('p', 'lw7-note', '任務只算連線比賽（積分賽、開房），練習模式不算。換球只會改你自己畫面上的球。'));
+  own.append(list, mk('p', 'lw7-note', `任務只算連線比賽（積分賽、開房），練習模式不算。換球只會改你自己畫面上的球。${TEST_SITE ? '（測試站：全部的球都先給你試用）' : ''}`));
   body.append(own);
 }
 
@@ -108,7 +114,7 @@ function open() {
     dlg = mk('dialog', 'lw7-dialog'); dlg.id = 'login-week'; dlg.setAttribute('aria-labelledby', 'lw7-title');
     const top = mk('div', 'lw7-top'); const h = mk('h2', '', '七天任務'); h.id = 'lw7-title';
     const x = mk('button', 'lw7-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', '關閉'); x.onclick = () => dlg.close();
-    top.append(mk('span', 'eyebrow', '7-DAY MISSIONS'), h, mk('p', 'lw7-sub', '每天 5 個任務全部完成，就能領當天的禮物。第 3 天送紅白藍 18 片球！'), x);
+    top.append(mk('span', 'eyebrow', '7-DAY MISSIONS'), h, mk('p', 'lw7-sub', '每天 5 個任務全部完成，就能領當天的禮物。第 3 天送紅白藍膠面球、第 5 天送紅綠白旋風球！'), x);
     const msg = mk('p', 'lw7-msg'); msg.hidden = true; msg.setAttribute('role', 'status');
     dlg.append(top, msg, mk('div', 'lw7-body'));
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
