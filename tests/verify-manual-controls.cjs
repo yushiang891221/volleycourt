@@ -79,10 +79,10 @@ function ballAt(c,dx=0,dy=0,dz=0,vy=-4) {   // 放在手中心旁邊的球
   console.log('PASS Q overhead / E back set in practice, matches and tutorial; rally only, no spectators');
 }
 {
-  // 力道越久越大（前 0.1 秒只抬手、0.6 秒到頂就停）、抬頭 0～40 度＝35～75 度
+  // 力道越久越大（前 0.1 秒只抬手、0.6 秒到頂就停）、抬頭 20～55 度＝35～75 度（12-06 整段往上挪，看得到球）
   const {c}=fixture(),sp=t=>c.vbManualSetShot(false,t,0,0).speed,an=p=>c.vbManualSetShot(false,0,0,p*deg).angle/deg;
   assert(Math.abs(sp(0)-4.5)<1e-9);assert.equal(sp(.1),sp(0),'hands rise first');assert(Math.abs(sp(.35)-7.5)<1e-9);assert(Math.abs(sp(.6)-10.5)<1e-9);assert.equal(sp(3),sp(.6));
-  for(const [p,a] of [[-20,35],[0,35],[20,55],[40,75],[60,75]])assert(Math.abs(an(p)-a)<1e-9);
+  for(const [p,a] of [[-20,35],[0,35],[20,35],[37.5,55],[55,75],[63,75]])assert(Math.abs(an(p)-a)<1e-9);
   assert(Math.abs(c.vbManualSetShot(true,0,1,0).yaw-1-Math.PI)<1e-9);
   // 離 5 公尺、高 0.95 公尺：跟給使用者看的表一樣
   for(const [a,v] of [[40,8],[55,7.8],[70,9.1]])assert(Math.abs(c.vbManualSetNeed(5,.95,a*deg).speed-v)<.07);

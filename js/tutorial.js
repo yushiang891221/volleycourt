@@ -44,7 +44,7 @@
     const TOUCH_KEY={sf:'舉',oh:'舉',v:'接',b:'攔',' ':'跳',p:'視角',shift:'搖桿推出圈外'};
     // 2026-12-05 使用者：看板廢話太多 → 只寫要做什麼
     const routeHow=()=>{const w=route()||[],hold=touch()?'按住「舉」拖曳瞄準，':'按住 '+key('sf')+'（背對用 '+key('oh')+'），',name=String(w[2]||'').replace(/(高球|快球)$/,'');
-      return (w[1]==='wheelQuick'?hold+'看中間網前、稍抬頭。':w[1]==='flat'?hold+'看'+name+'、視線放平。':w[0]===3?'面向 4 號位按住 '+key('oh')+' 背舉、抬頭。':w[1]==='line3'?hold+'看'+w[2]+'。':hold+'看'+name+'、抬頭。')+'力道到亮色區，球到手上放開。';};
+      return (w[1]==='wheelQuick'?hold+'看中間網前、稍抬頭。':w[1]==='flat'?hold+'看'+name+'、稍微抬頭看著球（別抬太高）。':w[0]===3?'面向 4 號位按住 '+key('oh')+' 背舉、抬頭。':w[1]==='line3'?hold+'看'+w[2]+'。':hold+'看'+name+'、抬頭。')+'力道到亮色區，球到手上放開。';};
     // 次數（2026-12-02 使用者：簡單的一次就好，容易失敗的才多做）：舉球每個球路一顆、接球兩顆，其餘一次
     const route=()=>routes[step]?.[Math.min(routes[step].length-1,reps)];
     const required=()=>section?.id==='move' ? (step===1?3:1) : section?.id==='set' && step<4 ? routes[step].length : section?.id==='recv' && [1,2].includes(step) ? 2 : 1;
