@@ -378,7 +378,7 @@ export function createGameCore(S = {}) {
   function pair(L, ball, pitch) { return { L, R: mir(L), ball, pitch }; }
   const POSE = {
     // 拿著球：兩手托在球的兩側
-    hold: pair({ e: [-0.22, -0.42, -0.18], w: [-0.12, -0.25, -0.5], f: [0.05, 0.6, -0.8], n: [1, 0.1, 0], c: 0.3 }, [0, -0.17, -0.56]),
+    hold: pair({ e: [-0.22, -0.42, -0.18], w: [-0.165, -0.25, -0.51], f: [0.0, 0.75, -0.66], n: [1, 0.1, 0], c: 0.3 }, [0, -0.17, -0.56]),
     // 舉球預備（2026-11-24 重做）：兩手在額頭前上方托住球的後下方，掌心朝球、十指張開微彎成碗狀，
     //   兩根大拇指往臉的方向、和食指圍成三角形的窗；手肘往外。sp＝手指張開幾倍、ts＝大拇指往後朝臉
     //   2026-12-02 照使用者的實體照片重做：前臂從畫面左右下角斜斜進來、手在畫面上半部看得到手背，四指靠攏微彎朝上、大拇指往斜上方
@@ -472,6 +472,11 @@ export function createGameCore(S = {}) {
   const skill = { mode: null, h: 0, v: 0, n: 0, best: 0, since: 9, kick: 0, dip: 0 };
   const SKDIR = { set: [0, 0.75, -0.66, 0.5], bump: [0, 0.8, -0.6, 0.45] };
   function grabBall() { if (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE) { toast('大廳只能走走逛逛、坐沙發、喝水；打球請開始配對或進練習模式', 1800); return; } if (walk.hold) return; if (VM.on && !VM.grabOK) { toast('比賽中不能拿球（輪到你發球時球會自動給你）', 1800); return; } walk.hold = newBallMesh(); walk.hold.userData.noPick = true; camera.add(walk.hold); pose = 'hold'; hands.visible = true; applyPose(0, true); placeHeld(); }
+  const HELD_A = new THREE.Vector3(), HELD_B = new THREE.Vector3();
+  function avHeldBall(av, out) {
+    av.g.updateMatrixWorld(true); av.hands[0].localToWorld(HELD_A.set(0, -0.06, 0)); av.hands[1].localToWorld(HELD_B.set(0, -0.06, 0));
+    return out.addVectors(HELD_A, HELD_B).multiplyScalar(0.5);
+  }
   function placeHeld() {
     const m = walk.hold; if (!m) return;
     if (skill.mode) {
@@ -607,7 +612,7 @@ export function createGameCore(S = {}) {
       if (b.netEv) { b.netEv = false; if (NET.on && NET.ownBall && b.room) { const m = netBallMsg(b); m.n = 1; NET.tx.publish('ball', m); NET.lastBall = performance.now(); } }   // 碰網：負責這顆球的人馬上把結果送出去
       const sr = ballSpinRate(b);
       if (sr > 0) b.m.rotateOnWorldAxis(SPIN_AX.copy(b.spinW).normalize(), Math.min(sr * flightDt, BALL_SPIN_STEP));   // 空中：照擊球時的旋轉（每格最多轉 BALL_SPIN_STEP）
-      else if (b.m.position.y <= BALL_R + 0.03) { b.spinW = null; if (sp > 0.01) {   /* 地上才滾；空中沒有旋轉的球（飄球、好的舉球）不轉 */ b.m.rotation.x += (b.v.z / BALL_R) * dt; b.m.rotation.z -= (b.v.x / BALL_R) * dt; } }   // 新同步空中零旋轉／飄球不能套用地面滾動。
+      else if (b.m.position.y <= BALL_R + 0.03) { if (sp > 0.01) (b.spinW ||= new THREE.Vector3()).set(b.v.z / BALL_R, 0, -b.v.x / BALL_R); else b.spinW = null; /* 12-06：碰地時把轉向換成滾動方向，彈起來在空中照慣性繼續轉（以前直接歸零，彈起來就不轉） */ if (sp > 0.01) {   /* 地上才滾；空中沒有旋轉的球（飄球、好的舉球）不轉 */ b.m.rotation.x += (b.v.z / BALL_R) * dt; b.m.rotation.z -= (b.v.x / BALL_R) * dt; } }   // 新同步空中零旋轉／飄球不能套用地面滾動。
       b.rest = sp < 0.05 && b.m.position.y <= BALL_R + 0.01 ? b.rest + dt : 0;
       if (b.squash > 0) { b.squash -= dt; const sq = Math.sin((Math.max(0, b.squash) / 0.12) * Math.PI) * 0.22; b.m.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5); if (b.squash <= 0) b.m.scale.set(1, 1, 1); }
     }
@@ -1285,7 +1290,7 @@ export function createGameCore(S = {}) {
       if (p2.pose !== p2.poseC) { p2.poseC = p2.pose; p2.poseT = 0; } p2.poseT = (p2.poseT || 0) + dt;
       av.fall = p2.pose >= 10 && p2.pose <= 12 ? { a: 1, d: DIVE_D[p2.pose - 10], t: p2.poseT } : null;   // 撲救：整個人往撲的方向倒
       avDrive(av, p2.keyPose || (p2.pose === 9 ? avBlockPose(p2.bs) : p2.rt && [3, 18, 19, 21].includes(p2.pose) ? avRecvPose(avPoseOf(p2.pose, p2.poseT / 0.45), p2.rt) : avPoseOf(p2.pose, p2.poseT / 0.45)), p2.keyPose ? 1 : Math.min(1, k * 1.3), p2.keyPose ? 0 : sp, y > 0.08);   /* 攔網偏移與關鍵影格姿勢 */
-      if (p2.ball && p2.ballT) p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k);
+      if (p2.ball && p2.ballT) { if (p2.pose === 1 && av.hands) avHeldBall(av, p2.ball.position); else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
       if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
     }
   }
@@ -1776,7 +1781,7 @@ export function createGameCore(S = {}) {
     if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
     const [x, z] = vmW(s * 9.8, -s * 1.0); walk.x = x; walk.z = z; vbClearAir();
     const [ax, az] = vmW(0, 0); walk.yaw = Math.atan2(-(ax - x), -(az - z)); walk.pitch = 0.05;
-    VM.grabOK = true; grabBall(); VM.grabOK = false; toast('輪到你發球：等裁判吹哨，8 秒內發出去。對面紅圈是落點（轉頭調左右、滾輪調深淺）。左鍵站發、右鍵站飄、空白鍵拋球起跳後按住左鍵跳發／右鍵跳飄', 4600);
+    VM.grabOK = true; grabBall(); VM.grabOK = false; toast('輪到你發球：等裁判吹哨，8 秒內發出去。對面紅圈是落點（轉頭調左右、滾輪調深淺）。按住左鍵蓄力、放開拋球（短＝矮拋飄球、長＝高拋會轉），自己助跑起跳、空中按住左鍵打', 4600);
   }
   function vmAiServe(...a) { return aiEngine().vmAiServe(...a); }
   const FAULT_TEXT = {
