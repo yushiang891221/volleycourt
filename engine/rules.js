@@ -52,18 +52,20 @@ export function judgeTouch(M, t) {
   }
   // 連擊、四次擊球；攔網不算一次，攔網的人也可以再碰下一球
   const block = kind === 'block';
+  // 2026-12-06 使用者：隊友同時碰球算兩下（攔網除外）；先碰到的人（id）算前一下、t.with 算後一下 → 下一下不能是 t.with（不連續就好），先碰的人可以接
+  const sim = !block && t.with != null && t.with !== id, n0 = sim ? 2 : 1, last = sim ? t.with : id;
   if (team === M.touch.team) {
     if (block) { M.touch.last = id; M.touch.blk = true; return { ok: true, block: true, sameTeamBlock: true }; }
     if (M.touch.last === id && !M.touch.blk) return { fault: FAULT.DOUBLE, loser: team };
-    M.touch.n++; M.touch.last = id; M.touch.blk = false;
+    M.touch.n += n0; M.touch.last = last; M.touch.blk = false;
     if (M.touch.n > 3) return { fault: FAULT.FOUR, loser: team };
   } else {
     // 球從對面過來：對面最後一下是攻擊（扣、吊）、這邊沒攔網直接扣回去
     if (!block && HARD.has(kind) && !M.touch.serve && ATTACK.has(prevKind)) return { fault: FAULT.NET_RETURN, loser: team };
-    M.touch = { team, n: block ? 0 : 1, last: id, blk: block };
+    M.touch = { team, n: block ? 0 : n0, last, blk: block };
   }
   if (t.setFault && kind === 'set') return { fault: t.setFault === 'held' ? FAULT.HELD : FAULT.SET_DOUBLE, loser: team, setFaultUsed: true };
-  return { ok: true, block, first: !block && M.touch.team === team && M.touch.n === 1, setFaultUsed: !!t.setFault };
+  return { ok: true, block, sim, first: !block && M.touch.team === team && M.touch.n === n0, setFaultUsed: !!t.setFault };
 }
 
 // 球越過網子那個平面（沒有碰到網子、標誌桿）。會更新 M.ext。

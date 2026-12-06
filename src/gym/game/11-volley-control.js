@@ -61,12 +61,17 @@ function vbPredict(p, v, y) {
 function vbMine(b) { b.mine = true; b.mineT = performance.now(); walk.contactUntil = b.mineT + 900; walk.turn = null; }
 // 接觸位置修正後立即延續球路，避免觸球校正期間暫停物理。
 const SPIN_AX = new THREE.Vector3();
-function vbLaunch(b, cp, v, kind, q = 1, localReturn = false) {
+function vbLaunch(b, cp, v, kind, q = 1, localReturn = false, touchBy = null) {
   const from = b.m.position.clone(); b.acc = null; b.float = null;   // 被碰到：上旋、飄的效果就沒了
   if (from.distanceTo(cp) > 0.06) cp = from.clone().add(cp.clone().sub(from).setLength(0.06));   // 2026-11-23 使用者：球不要被拉過去——碰到球時球最多只挪 6 cm（以前 20 cm）
   for (const c of vbNetCourts()) { const [a0, z0] = toLocalOf(c, from.x, from.z), [a1] = toLocalOf(c, cp.x, cp.z); if (Math.sign(a0) !== Math.sign(a1) && Math.abs(z0) < 5.3) cp = from.clone(); }
   b.thirdReturn = !!(localReturn && vmThird() && (kind === 'bump' || kind === 'set') && vbCourt());
   if (b.thirdReturn) v = vbThirdOverVel(cp, vbCourt(), q);
+  if (typeof vmSimMate === 'function' && typeof VM !== 'undefined' && VM.on && VM.phase === 'rally' && (kind === 'bump' || kind === 'set')) {   /* 測試只抽出這個函式時沒有 vmSimMate */   // 隊友同時碰到（vmSimMate）：接噴；碰球的人＝自己，或（房主／伺服器跑的 AI）離球最近的人
+    let by = touchBy || (localReturn ? vmMe() : null);
+    if (!by) { const [lx, lz] = vmL(cp.x, cp.z); let bd = 1.6; for (const id of [...VM.team[0], ...VM.team[1]]) { if (!VM.ai.has(id) && id !== vmMe()) continue; const q2 = vmPos(id);   /* 這台電腦會打出去的：自己（Q／E 手動舉球沒標 localReturn）、房主跑的 AI */ const d = q2 ? Math.hypot(q2.x - lx, q2.z - lz) : 9; if (d < bd) { bd = d; by = id; } } }
+    if (by && vmSimMate(by, kind, cp)) { v = vbShankVel(v); q = Math.min(q, 0.2); b.thirdReturn = false; }
+  }
   b.m.position.copy(cp); b.v.copy(v); b.rest = 0; b.serve = false; b.err = null; b.lk = kind; b.lkNpc = false;
   if (kind !== 'set') { b.setFault = null; b.setTo = null; }
   b.spinW = vbSpinFor(b, v, kind, q);
@@ -498,6 +503,7 @@ function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
     case 'net': { net(0.55 * Math.max(0.4, p)); ball(0.2 * p, 0.5); break; }
     case 'tape': { ring(232 * J(), 0.02, 0.38); ring(1050 * J(), 0.02, 0.2); burst(0.008, 700, 0.8, 0.35); net(0.32); ring(96 * J(), 0.16, 0.3, 'triangle'); break; }   // 擦到白帶：悶的「噗」＋鋼索嗡得比較久
     case 'land': { burst(0.016, 300, 0.8, 0.32 * A(), 'lowpass'); ring(78 * J(), 0.03, 0.3); if (fxRandom() < 0.35) sfxPlay(ac, 'squeak', 0.6, vol * 0.7, pan); break; }
+    case 'body': { const g = 0.45 + 0.55 * Math.min(1, p); burst(0.03, 420, 0.7, 0.5 * g * A(), 'lowpass'); burst(0.012, 1300, 0.6, 0.12 * g, 'bandpass'); ring(72 * J(), 0.05, 0.5 * g); ring(131 * J(), 0.03, 0.25 * g); sfxPlay(ac, 'squeak', 0.9, vol * 0.8, pan); break; }   // 2026-12-06 人撞人：身體的悶「碰」＋球鞋煞住的吱
     case 'slide': { burst(0.32, 900, 0.6, 0.3, 'lowpass', t, 'lin'); burst(0.02, 320, 0.8, 0.4, 'lowpass'); ring(70, 0.04, 0.3); if (fxRandom() < 0.6) sfxPlay(ac, 'squeak', 0.9, vol, pan); break; }
     case 'squeak': {   // 球鞋在木地板上的「唧」：橡膠一卡一滑，音高快速抖動
       const o = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), f = ac.createBiquadFilter(), e = ac.createGain(), f0 = 1700 + fxRandom() * 1000, L = 0.07 + fxRandom() * 0.09;

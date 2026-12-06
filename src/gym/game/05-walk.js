@@ -272,6 +272,15 @@ function updateWalk(dt) {
   else { walk.vel = [vx, vz]; const as0 = vbAssist(mag), as = vbManualSetMove(vx, vz) || as0; if (as) { vx += as[0]; vz += as[1]; } }
   if (RoomChat.isOpen) { vx = vz = 0; walk.vel = [0, 0]; }
   if (keyMoving) { vx = vz = 0; walk.vel = [0, 0]; walk.target = null; }
+  if (walk.knock) {   // 被撞開（vbBodyPush）：一開始幾乎全是被撞的速度，0.3 秒內慢慢拿回控制
+    const kn = walk.knock; kn.t -= dt;
+    if (kn.t <= 0 || walk.air || walk.dive || walk.sit) walk.knock = null;
+    else {
+      const fr = kn.t / 0.3, kl = Math.hypot(kn.vx, kn.vz) || 1, ux = kn.vx / kl, uz = kn.vz / kl, into = vx * ux + vz * uz;
+      if (into < 0) { vx -= ux * into * fr; vz -= uz * into * fr; }   // 還往對方衝的那部分先擋掉，才是真的被彈開
+      vx = vx * (1 - fr * 0.8) + kn.vx * fr; vz = vz * (1 - fr * 0.8) + kn.vz * fr;
+    }
+  }
   if (game && !walk.air && !walk.dive) {   // 急停、急轉（速度掉一半、或方向轉超過 60°）：球鞋「唧」
     const pv = walk.pv || [0, 0], ps = Math.hypot(pv[0], pv[1]), cs = Math.hypot(vx, vz), cosA = ps > 0.1 && cs > 0.1 ? (pv[0] * vx + pv[1] * vz) / (ps * cs) : 1;
     // 急停、急轉、突然起跑都會「吱」（球場上最常聽到的聲音）
@@ -283,8 +292,8 @@ function updateWalk(dt) {
     const [nx, nz] = collide(walk.x + vx * dt, walk.z + vz * dt);
     if (walk.target && Math.hypot(nx - walk.x, nz - walk.z) < Math.hypot(vx, vz) * dt * 0.2) { walk.target = null; targetMark.visible = false; }
     walk.x = nx; walk.z = nz;
-    vbBodyPush();
   }
+  if (dt > 0) vbBodyPush(dt, vx, vz);   // 站著不動也要算：別人衝過來一樣會被撞開
   if (!keyMoving) vbServeZone();
   const bob = !keyMoving && (mag > 0.01 || walk.target) ? Math.sin(performance.now() / 160) * 0.015 : 0;
   camera.position.set(walk.x, EYE + bob - (skill.dip || 0) - (walk.low || 0) + jumpY(dt), walk.z);

@@ -18,6 +18,13 @@ export function createAi(G) {
     return a ? a._brain : DEFAULT_BRAIN;
   }
   // 真人的移動速度（AI 撞人要知道對方衝多快）：用比賽時間前後兩次的位置差估，瞬移（換位置、重新站位）不算
+  function vmBodyVel(id, q) {
+    const c = G.VM._bv || (G.VM._bv = new Map()); let e = c.get(id);
+    if (!e) { e = { x: q.x, z: q.z, t: G.VM.t, vx: 0, vz: 0 }; c.set(id, e); return e; }
+    const h = G.VM.t - e.t; if (h < 1e-4) return e;
+    const vx = (q.x - e.x) / h, vz = (q.z - e.z) / h, ok = h < 0.5 && Math.hypot(vx, vz) < 7;
+    e.vx = ok ? vx : 0; e.vz = ok ? vz : 0; e.x = q.x; e.z = q.z; e.t = G.VM.t; return e;
+  }
   function vmProSetter(team, passer, b = G.VM.ball) {
     if (!G.vmProLv() || !b || G.vmSmallCount() || G.VM.tactics === 'rotation') return null;
     const sp = G.vmPredL(G.vmBallL(b), 2.3); if (!sp) return null;
@@ -109,16 +116,27 @@ export function createAi(G) {
     const spMax = aiLv(a).speed * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1));   // 累了跑比較慢
     const nav = vmExtNav(a, sd, vmAiYieldRoute(a)), x0 = a.x * sd;
     const dx = nav.x - a.x, dz = nav.z - a.z, d = Math.hypot(dx, dz), sp = d > 0.05 ? (a.run ? Math.max(spMax, 4.8 * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1))) : Math.min(spMax, d * 5)) : 0, kk = 1 - Math.exp(-dt * (a.run ? 12 : 9));   // 助跑：不減速一路衝到起跳點
-    if (a.y <= 0) {   /* 2026-12-06 起步要時間：以前 0.1 秒就到全速（像瞬間移動，重扣幾乎都救得到）；改成加速度上限，快的人起步也比較快（助跑不限） */
+    if (a.kt > 0) { a.kt -= dt; if (a.y <= 0) { const fr = Math.exp(-dt * 4); a.vx *= fr; a.vz *= fr; } }   // 被撞開：站不穩的這一下不能控制，慢慢停住
+    else if (a.y <= 0) {   /* 2026-12-06 起步要時間：以前 0.1 秒就到全速（像瞬間移動，重扣幾乎都救得到）；改成加速度上限，快的人起步也比較快（助跑不限） */
       let ex = ((d > 0.05 ? dx / d : 0) * sp - a.vx) * kk, ez = ((d > 0.05 ? dz / d : 0) * sp - a.vz) * kk;
       const am = (6.5 + 1.6 * (aiLv(a).speed - 4)) * dt, e = Math.hypot(ex, ez); if (e > am && !a.run) { ex *= am / e; ez *= am / e; }
       a.vx += ex; a.vz += ez;
     }
     a.x += a.vx * dt; a.z += a.vz * dt; if (a.ext) vmExtClamp(a, sd, x0); else { a.x = sd * G.clamp(a.x * sd, 0.35, 12); a.z = G.clamp(a.z, -7, 7); }
     {   // 人跟人不能重疊：AI 跟其他 AI、真人至少隔 0.6 m（互相撞到就被推開，不會兩個人疊著接同一顆球）
-      const bodies = []; for (const o of G.VM.ai.values()) if (o !== a) bodies.push([o.x, o.z]);
-      for (const id of [...G.VM.team[0], ...G.VM.team[1]]) if (!G.VM.ai.has(id)) { const q = G.vmPos(id); if (q) bodies.push([q.x, q.z]); }
-      for (const [ox, oz] of bodies) { const ex = a.x - ox, ez = a.z - oz, e = Math.hypot(ex, ez); if (e > 0.001 && e < 0.62) { a.x += (ex / e) * (0.62 - e) * 0.6; a.z += (ez / e) * (0.62 - e) * 0.6; } }
+      // 2026-12-06 使用者：人撞人要被撞開 → 兩個人互相靠近的速度夠快（1.6 m/s 以上）就往反方向彈開、站不穩 0.3 秒；跳起來的人不算
+      const bodies = []; for (const o of G.VM.ai.values()) if (o !== a) bodies.push([o.x, o.z, o.vx, o.vz, o.id, o.y > 0]);
+      for (const id of [...G.VM.team[0], ...G.VM.team[1]]) if (!G.VM.ai.has(id)) { const q = G.vmPos(id); if (q) { const v = vmBodyVel(id, q); bodies.push([q.x, q.z, v.vx, v.vz, id, false]); } }
+      for (const [ox, oz, ovx, ovz, oid, oAir] of bodies) {
+        const ex = a.x - ox, ez = a.z - oz, e = Math.hypot(ex, ez); if (!(e > 0.001 && e < 0.9)) continue;
+        const nx = ex / e, nz = ez / e; if (e < 0.62) { a.x += nx * (0.62 - e) * 0.6; a.z += nz * (0.62 - e) * 0.6; }
+        const vc = -((a.vx - (ovx || 0)) * nx + (a.vz - (ovz || 0)) * nz), bk = G.VM._bump || (G.VM._bump = new Map()), key = a.id + '>' + oid;
+        // 撞到＝已經貼在一起（0.68 內），或照兩人靠近的速度、兩格內就會撞上（對方那邊可能先算到、先彈開了，這邊也要算得到）
+        if (e > 0.68 && e - vc * dt * 2 > 0.62) continue;
+        if (a.y > 0 || oAir || vc < 1.6 || G.VM.t - (bk.get(key) ?? -9) < 0.6) continue;
+        bk.set(key, G.VM.t); const k = Math.min(3, 0.55 * vc + 0.4), vn = a.vx * nx + a.vz * nz; if (vn < 0) { a.vx -= nx * vn; a.vz -= nz * vn; } a.vx += nx * k; a.vz += nz * k; a.kt = 0.3;   // 往對方衝的那部分速度先歸零，再往反方向彈
+        if (G.VM.ai.has(oid) && String(a.id) < String(oid)) { const [wx, wz] = G.vmW((a.x + ox) / 2, (a.z + oz) / 2); G.sfx('body', Math.min(1.3, vc / 4), new G.THREE.Vector3(wx, 1, wz)); }   // 兩個 AI 撞在一起：只出一次聲；真人被撞的聲音由真人那邊出
+      }
     }
     if (a.y > 0 || a.vy > 0) { a.vy -= G.JUMP_G * (a.vy < 0 && G.VM.six && G.VM.role[a.id] === 'MB' && G.vmPro(a) ? 0.6 : 1) * dt; a.y += a.vy * dt;   /* 企聯中間手：下降比較慢＝滯空久 */ if (a.y <= 0) { a.y = 0; a.vy = 0; a.tdFake = false; } }
     { const want = a.blk && a.y > 0.05 ? a.blk.bsZ || 0 : 0, d = want - (a.bs || 0); a.bs = (a.bs || 0) + G.clamp(d, -1.6 * dt, 1.6 * dt); }   // 攔網雙手往左右移（跟你一樣有速度上限）
@@ -418,7 +436,7 @@ export function createAi(G) {
     const p = b.m.position.clone().lerp(new G.THREE.Vector3(ax0, a.y + (kind === 'set' ? 2.35 : 0.75), az0).lerp(b.m.position, 0.25), 0.65);
     b.mine = false; b.setT = kind === 'set' ? performance.now() : 0; aiPay(a, kind === 'set' ? 'set' : 'bump');
     a.pose = pose; a.swingT = 0.4; a.reactAt = G.VM.t + 0.25;
-    G.vbLaunch(b, p, new G.THREE.Vector3((wx - p.x) / T, (ty - p.y) / T + 4.9 * T, (wz - p.z) / T), kind, 0.85);
+    G.vbLaunch(b, p, new G.THREE.Vector3((wx - p.x) / T, (ty - p.y) / T + 4.9 * T, (wz - p.z) / T), kind, 0.85, false, a.id);   // a.id：誰碰的（隊友同時碰到會接噴）
     if (kind === 'set') G.vbMarkSet(b);
     G.vmOnTouch(b, a.id, kind);
   }

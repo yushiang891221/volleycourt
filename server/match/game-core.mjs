@@ -1348,12 +1348,17 @@ export function createGameCore(S = {}) {
   }
   function vbMine(b) { b.mine = true; b.mineT = performance.now(); walk.contactUntil = b.mineT + 900; walk.turn = null; }
   const SPIN_AX = new THREE.Vector3();
-  function vbLaunch(b, cp, v, kind, q = 1, localReturn = false) {
+  function vbLaunch(b, cp, v, kind, q = 1, localReturn = false, touchBy = null) {
     const from = b.m.position.clone(); b.acc = null; b.float = null;   // 被碰到：上旋、飄的效果就沒了
     if (from.distanceTo(cp) > 0.06) cp = from.clone().add(cp.clone().sub(from).setLength(0.06));   // 2026-11-23 使用者：球不要被拉過去——碰到球時球最多只挪 6 cm（以前 20 cm）
     for (const c of vbNetCourts()) { const [a0, z0] = toLocalOf(c, from.x, from.z), [a1] = toLocalOf(c, cp.x, cp.z); if (Math.sign(a0) !== Math.sign(a1) && Math.abs(z0) < 5.3) cp = from.clone(); }
     b.thirdReturn = !!(localReturn && vmThird() && (kind === 'bump' || kind === 'set') && vbCourt());
     if (b.thirdReturn) v = vbThirdOverVel(cp, vbCourt(), q);
+    if (typeof vmSimMate === 'function' && typeof VM !== 'undefined' && VM.on && VM.phase === 'rally' && (kind === 'bump' || kind === 'set')) {   /* 測試只抽出這個函式時沒有 vmSimMate */   // 隊友同時碰到（vmSimMate）：接噴；碰球的人＝自己，或（房主／伺服器跑的 AI）離球最近的人
+      let by = touchBy || (localReturn ? vmMe() : null);
+      if (!by) { const [lx, lz] = vmL(cp.x, cp.z); let bd = 1.6; for (const id of [...VM.team[0], ...VM.team[1]]) { if (!VM.ai.has(id) && id !== vmMe()) continue; const q2 = vmPos(id);   /* 這台電腦會打出去的：自己（Q／E 手動舉球沒標 localReturn）、房主跑的 AI */ const d = q2 ? Math.hypot(q2.x - lx, q2.z - lz) : 9; if (d < bd) { bd = d; by = id; } } }
+      if (by && vmSimMate(by, kind, cp)) { v = vbShankVel(v); q = Math.min(q, 0.2); b.thirdReturn = false; }
+    }
     b.m.position.copy(cp); b.v.copy(v); b.rest = 0; b.serve = false; b.err = null; b.lk = kind; b.lkNpc = false;
     if (kind !== 'set') { b.setFault = null; b.setTo = null; }
     b.spinW = vbSpinFor(b, v, kind, q);
@@ -1814,6 +1819,7 @@ export function createGameCore(S = {}) {
     VM.ball = b; b.spike = null; b.floorHit = null; if (kind !== 'block') b.blkDone = false;
     // 引擎要的事實：後排與否、擊球點高過網沒、起跳點、球離中線多遠（位置都在遊戲這邊算）
     const fact = { team, id, kind, setFault: b.setFault || null };
+    const simMate = VM.phase === 'rally' && typeof vmSimMate === 'function' ? vmSimMate(id, kind, b.m.position) : null; if (simMate) fact.with = simMate;   // 隊友同時碰到：算兩下
     if (VM.ext) fact.ownSide = vmL(b.m.position.x, b.m.position.z)[0] * vmSide(team) > 0;
     if (VM.phase === 'rally') {
       const attack = kind === 'spike' || kind === 'tip' || kind === 'hit';
@@ -1837,6 +1843,7 @@ export function createGameCore(S = {}) {
     }
     if (res.ignored) return;
     if (res.setFaultUsed) b.setFault = null;
+    if (res.sim && typeof toast === 'function') toast(`${vmName(id)}和${vmName(simMate)}同時碰球：算兩下`, 1400);
     if (res.fault) { vmPoint(1 - team, FAULT_TEXT[res.fault](vmName(id))); return; }
     const block = res.block;
     if (block) { VM.poss[team] = null; if (res.sameTeamBlock) return; }
@@ -1846,7 +1853,7 @@ export function createGameCore(S = {}) {
       P.stage = VM.touch.n;
     } else if (!block) {
       const mate = VM.team[team].find((x) => x !== id); let P = VM.poss[team]; if (!P) P = VM.poss[team] = { stage: 0, passer: id, setter: mate, attacker: id };
-      if (VM.touch.n === 1) { P.passer = id; P.setter = mate; P.attacker = id; } else if (VM.touch.n === 2) { P.setter = id; P.attacker = mate; }
+      if (VM.touch.n === 1) { P.passer = id; P.setter = mate; P.attacker = id; } else if (VM.touch.n === 2) { if (res.sim) { P.passer = id; P.setter = mate; P.attacker = id; } else { P.setter = id; P.attacker = mate; } }   // 兩人同時碰（算兩下）：最後算到隊友，第三下要先碰的人打
       P.stage = VM.touch.n;
     }
     if (!block && VM.touch.team === team && VM.touch.n === 1 && kind !== 'spike' && kind !== 'tip' && kind !== 'hit') vmGrade(team, b, id);
@@ -1923,6 +1930,22 @@ export function createGameCore(S = {}) {
   }
   function vbBlockFx(...a) { return S.vbBlockFx ? S.vbBlockFx(...a) : undefined; }
   function vbWallFx(...a) { return S.vbWallFx ? S.vbWallFx(...a) : undefined; }
+  function vmSimMate(id, kind, p) {
+    if (!VM.on || VM.phase !== 'rally' || (kind !== 'bump' && kind !== 'set') || p.y > 2.4) return null;
+    const team = vmTeamOf(id); if (team < 0) return null;
+    const [lx, lz] = vmL(p.x, p.z); let best = null;
+    for (const m of VM.team[team]) {
+      if (m === id || (VM.touch.team === team && VM.touch.last === m)) continue;   // 剛碰過球的人（例如自己接起來、球還在旁邊）是讓隊友來，不算搶
+      const ai = VM.ai.get(m); if (ai ? ai.y > 0.05 : m === vmMe() ? !!walk.air : false) continue;   // 跳起來的不算
+      const q = vmPos(m); if (!q) continue;
+      const d = Math.hypot(q.x - lx, q.z - lz); if (d < 0.75 && (!best || d < best.d)) best = { m, d };
+    }
+    return best ? best.m : null;
+  }
+  function vbShankVel(v) {
+    const a = gameRandom() * Math.PI * 2, h = 1.2 + gameRandom() * 5, up = 2 + gameRandom() * 5;
+    return new THREE.Vector3(Math.cos(a) * h + v.x * 0.25, up, Math.sin(a) * h + v.z * 0.25);
+  }
   function vmMark(...a) { return S.vmMark ? S.vmMark(...a) : undefined; }
   function vmAiStep(...a) { return aiEngine().vmAiStep(...a); }
   function vbBlockOutcome(off, low, pow, skill) {

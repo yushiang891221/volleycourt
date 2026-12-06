@@ -6631,6 +6631,15 @@ function updateWalk(dt) {
   else { walk.vel = [vx, vz]; const as0 = vbAssist(mag), as = vbManualSetMove(vx, vz) || as0; if (as) { vx += as[0]; vz += as[1]; } }
   if (RoomChat.isOpen) { vx = vz = 0; walk.vel = [0, 0]; }
   if (keyMoving) { vx = vz = 0; walk.vel = [0, 0]; walk.target = null; }
+  if (walk.knock) {   // 被撞開（vbBodyPush）：一開始幾乎全是被撞的速度，0.3 秒內慢慢拿回控制
+    const kn = walk.knock; kn.t -= dt;
+    if (kn.t <= 0 || walk.air || walk.dive || walk.sit) walk.knock = null;
+    else {
+      const fr = kn.t / 0.3, kl = Math.hypot(kn.vx, kn.vz) || 1, ux = kn.vx / kl, uz = kn.vz / kl, into = vx * ux + vz * uz;
+      if (into < 0) { vx -= ux * into * fr; vz -= uz * into * fr; }   // 還往對方衝的那部分先擋掉，才是真的被彈開
+      vx = vx * (1 - fr * 0.8) + kn.vx * fr; vz = vz * (1 - fr * 0.8) + kn.vz * fr;
+    }
+  }
   if (game && !walk.air && !walk.dive) {   // 急停、急轉（速度掉一半、或方向轉超過 60°）：球鞋「唧」
     const pv = walk.pv || [0, 0], ps = Math.hypot(pv[0], pv[1]), cs = Math.hypot(vx, vz), cosA = ps > 0.1 && cs > 0.1 ? (pv[0] * vx + pv[1] * vz) / (ps * cs) : 1;
     // 急停、急轉、突然起跑都會「吱」（球場上最常聽到的聲音）
@@ -6642,8 +6651,8 @@ function updateWalk(dt) {
     const [nx, nz] = collide(walk.x + vx * dt, walk.z + vz * dt);
     if (walk.target && Math.hypot(nx - walk.x, nz - walk.z) < Math.hypot(vx, vz) * dt * 0.2) { walk.target = null; targetMark.visible = false; }
     walk.x = nx; walk.z = nz;
-    vbBodyPush();
   }
+  if (dt > 0) vbBodyPush(dt, vx, vz);   // 站著不動也要算：別人衝過來一樣會被撞開
   if (!keyMoving) vbServeZone();
   const bob = !keyMoving && (mag > 0.01 || walk.target) ? Math.sin(performance.now() / 160) * 0.015 : 0;
   camera.position.set(walk.x, EYE + bob - (skill.dip || 0) - (walk.low || 0) + jumpY(dt), walk.z);
@@ -11825,12 +11834,17 @@ function vbPredict(p, v, y) {
 function vbMine(b) { b.mine = true; b.mineT = performance.now(); walk.contactUntil = b.mineT + 900; walk.turn = null; }
 // 接觸位置修正後立即延續球路，避免觸球校正期間暫停物理。
 const SPIN_AX = new THREE.Vector3();
-function vbLaunch(b, cp, v, kind, q = 1, localReturn = false) {
+function vbLaunch(b, cp, v, kind, q = 1, localReturn = false, touchBy = null) {
   const from = b.m.position.clone(); b.acc = null; b.float = null;   // 被碰到：上旋、飄的效果就沒了
   if (from.distanceTo(cp) > 0.06) cp = from.clone().add(cp.clone().sub(from).setLength(0.06));   // 2026-11-23 使用者：球不要被拉過去——碰到球時球最多只挪 6 cm（以前 20 cm）
   for (const c of vbNetCourts()) { const [a0, z0] = toLocalOf(c, from.x, from.z), [a1] = toLocalOf(c, cp.x, cp.z); if (Math.sign(a0) !== Math.sign(a1) && Math.abs(z0) < 5.3) cp = from.clone(); }
   b.thirdReturn = !!(localReturn && vmThird() && (kind === 'bump' || kind === 'set') && vbCourt());
   if (b.thirdReturn) v = vbThirdOverVel(cp, vbCourt(), q);
+  if (typeof vmSimMate === 'function' && typeof VM !== 'undefined' && VM.on && VM.phase === 'rally' && (kind === 'bump' || kind === 'set')) {   /* 測試只抽出這個函式時沒有 vmSimMate */   // 隊友同時碰到（vmSimMate）：接噴；碰球的人＝自己，或（房主／伺服器跑的 AI）離球最近的人
+    let by = touchBy || (localReturn ? vmMe() : null);
+    if (!by) { const [lx, lz] = vmL(cp.x, cp.z); let bd = 1.6; for (const id of [...VM.team[0], ...VM.team[1]]) { if (!VM.ai.has(id) && id !== vmMe()) continue; const q2 = vmPos(id);   /* 這台電腦會打出去的：自己（Q／E 手動舉球沒標 localReturn）、房主跑的 AI */ const d = q2 ? Math.hypot(q2.x - lx, q2.z - lz) : 9; if (d < bd) { bd = d; by = id; } } }
+    if (by && vmSimMate(by, kind, cp)) { v = vbShankVel(v); q = Math.min(q, 0.2); b.thirdReturn = false; }
+  }
   b.m.position.copy(cp); b.v.copy(v); b.rest = 0; b.serve = false; b.err = null; b.lk = kind; b.lkNpc = false;
   if (kind !== 'set') { b.setFault = null; b.setTo = null; }
   b.spinW = vbSpinFor(b, v, kind, q);
@@ -12262,6 +12276,7 @@ function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
     case 'net': { net(0.55 * Math.max(0.4, p)); ball(0.2 * p, 0.5); break; }
     case 'tape': { ring(232 * J(), 0.02, 0.38); ring(1050 * J(), 0.02, 0.2); burst(0.008, 700, 0.8, 0.35); net(0.32); ring(96 * J(), 0.16, 0.3, 'triangle'); break; }   // 擦到白帶：悶的「噗」＋鋼索嗡得比較久
     case 'land': { burst(0.016, 300, 0.8, 0.32 * A(), 'lowpass'); ring(78 * J(), 0.03, 0.3); if (fxRandom() < 0.35) sfxPlay(ac, 'squeak', 0.6, vol * 0.7, pan); break; }
+    case 'body': { const g = 0.45 + 0.55 * Math.min(1, p); burst(0.03, 420, 0.7, 0.5 * g * A(), 'lowpass'); burst(0.012, 1300, 0.6, 0.12 * g, 'bandpass'); ring(72 * J(), 0.05, 0.5 * g); ring(131 * J(), 0.03, 0.25 * g); sfxPlay(ac, 'squeak', 0.9, vol * 0.8, pan); break; }   // 2026-12-06 人撞人：身體的悶「碰」＋球鞋煞住的吱
     case 'slide': { burst(0.32, 900, 0.6, 0.3, 'lowpass', t, 'lin'); burst(0.02, 320, 0.8, 0.4, 'lowpass'); ring(70, 0.04, 0.3); if (fxRandom() < 0.6) sfxPlay(ac, 'squeak', 0.9, vol, pan); break; }
     case 'squeak': {   // 球鞋在木地板上的「唧」：橡膠一卡一滑，音高快速抖動
       const o = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), f = ac.createBiquadFilter(), e = ac.createGain(), f0 = 1700 + fxRandom() * 1000, L = 0.07 + fxRandom() * 0.09;
@@ -14331,6 +14346,7 @@ function vmOnTouch(b, id, kind) {
   VM.ball = b; b.spike = null; b.floorHit = null; if (kind !== 'block') b.blkDone = false;
   // 引擎要的事實：後排與否、擊球點高過網沒、起跳點、球離中線多遠（位置都在遊戲這邊算）
   const fact = { team, id, kind, setFault: b.setFault || null };
+  const simMate = VM.phase === 'rally' && typeof vmSimMate === 'function' ? vmSimMate(id, kind, b.m.position) : null; if (simMate) fact.with = simMate;   // 隊友同時碰到：算兩下
   if (VM.ext) fact.ownSide = vmL(b.m.position.x, b.m.position.z)[0] * vmSide(team) > 0;
   if (VM.phase === 'rally') {
     const attack = kind === 'spike' || kind === 'tip' || kind === 'hit';
@@ -14354,6 +14370,7 @@ function vmOnTouch(b, id, kind) {
   }
   if (res.ignored) return;
   if (res.setFaultUsed) b.setFault = null;
+  if (res.sim && typeof toast === 'function') toast(`${vmName(id)}和${vmName(simMate)}同時碰球：算兩下`, 1400);
   if (res.fault) { vmPoint(1 - team, FAULT_TEXT[res.fault](vmName(id))); return; }
   const block = res.block;
   if (block) { VM.poss[team] = null; if (res.sameTeamBlock) return; }
@@ -14363,7 +14380,7 @@ function vmOnTouch(b, id, kind) {
     P.stage = VM.touch.n;
   } else if (!block) {
     const mate = VM.team[team].find((x) => x !== id); let P = VM.poss[team]; if (!P) P = VM.poss[team] = { stage: 0, passer: id, setter: mate, attacker: id };
-    if (VM.touch.n === 1) { P.passer = id; P.setter = mate; P.attacker = id; } else if (VM.touch.n === 2) { P.setter = id; P.attacker = mate; }
+    if (VM.touch.n === 1) { P.passer = id; P.setter = mate; P.attacker = id; } else if (VM.touch.n === 2) { if (res.sim) { P.passer = id; P.setter = mate; P.attacker = id; } else { P.setter = id; P.attacker = mate; } }   // 兩人同時碰（算兩下）：最後算到隊友，第三下要先碰的人打
     P.stage = VM.touch.n;
   }
   if (!block && VM.touch.team === team && VM.touch.n === 1 && kind !== 'spike' && kind !== 'tip' && kind !== 'hit') vmGrade(team, b, id);
@@ -14501,11 +14518,47 @@ function vbWallFx() {
   }
 }
 // 人跟人不能重疊：每個人身體半徑約 0.3 m，兩個人中心至少隔 0.6 m——被擋住就停在旁邊，不會穿過去、疊在一起搶同一顆球
-function vbBodyPush() {
+// 2026-12-06 使用者：兩個人一起去接同一顆球，實際上很容易把球接噴；隊友同時碰球算兩下（攔網除外）
+//   誰算「同時碰到」：比賽中、接球或舉球（不是扣、吊、攔、發）、球還在手搆得到的高度（2.4 m 以下），
+//   有隊友（站在地上）離碰球點 0.75 m 內＝兩個人的手都在球上。回傳那個隊友的 id，沒有就 null
+function vmSimMate(id, kind, p) {
+  if (!VM.on || VM.phase !== 'rally' || (kind !== 'bump' && kind !== 'set') || p.y > 2.4) return null;
+  const team = vmTeamOf(id); if (team < 0) return null;
+  const [lx, lz] = vmL(p.x, p.z); let best = null;
+  for (const m of VM.team[team]) {
+    if (m === id || (VM.touch.team === team && VM.touch.last === m)) continue;   // 剛碰過球的人（例如自己接起來、球還在旁邊）是讓隊友來，不算搶
+    const ai = VM.ai.get(m); if (ai ? ai.y > 0.05 : m === vmMe() ? !!walk.air : false) continue;   // 跳起來的不算
+    const q = vmPos(m); if (!q) continue;
+    const d = Math.hypot(q.x - lx, q.z - lz); if (d < 0.75 && (!best || d < best.d)) best = { m, d };
+  }
+  return best ? best.m : null;
+}
+// 兩人同時碰到：球亂飛（方向、力道都亂，常常直接飛出場外）。用比賽亂數，伺服器跟網頁算出一樣
+function vbShankVel(v) {
+  const a = gameRandom() * Math.PI * 2, h = 1.2 + gameRandom() * 5, up = 2 + gameRandom() * 5;
+  return new THREE.Vector3(Math.cos(a) * h + v.x * 0.25, up, Math.sin(a) * h + v.z * 0.25);
+}
+// 2026-12-06 使用者：人撞人要被撞開 → 兩個人互相靠近夠快（1.6 m/s 以上）就往反方向彈開（walk.knock，0.3 秒站不穩、控制變差）；
+//   對方怎麼彈由對方自己算（AI 在 engine/ai.js、連線的人在他自己的電腦），不多送任何連線訊息；跳起來、撲救中不算
+const BODY_PREV = new WeakMap();
+function vbBodyPush(dt = 0, vx = 0, vz = 0) {
   const others = []; if (VM.on) for (const a of VM.ai.values()) others.push(a.av.g.position);
   for (const p2 of NET.peers.values()) if (p2.av && p2.av.g.visible !== false) others.push(p2.av.g.position);
   if (VB.npc) others.push(VB.npc.av.g.position);
-  for (const o of others) { const dx = walk.x - o.x, dz = walk.z - o.z, d = Math.hypot(dx, dz); if (d > 0.001 && d < 0.6) { walk.x = o.x + (dx / d) * 0.6; walk.z = o.z + (dz / d) * 0.6; } }
+  const t = performance.now();
+  for (const o of others) {
+    const pv = BODY_PREV.get(o), h = pv ? (t - pv.t) / 1000 : 0; let ovx = 0, ovz = 0;
+    if (pv && h > 1e-3 && h < 0.3) { ovx = (o.x - pv.x) / h; ovz = (o.z - pv.z) / h; if (Math.hypot(ovx, ovz) > 7) ovx = ovz = 0; }   // 對方的速度：上一格到這一格的位置差（瞬移不算）
+    BODY_PREV.set(o, { x: o.x, z: o.z, t });
+    const dx = walk.x - o.x, dz = walk.z - o.z, d = Math.hypot(dx, dz); if (!(d > 0.001 && d < 0.9)) continue;
+    const nx = dx / d, nz = dz / d; if (d < 0.6) { walk.x = o.x + nx * 0.6; walk.z = o.z + nz * 0.6; }
+    const vc = -((vx - ovx) * nx + (vz - ovz) * nz);   // 互相靠近的速度
+    if (d > 0.68 && d - vc * dt * 2 > 0.6) continue;   // 撞到＝貼在一起（0.68 內），或兩格內就會撞上（AI 那邊可能先算到、先彈開了）
+    if (dt <= 0 || vc < 1.6 || walk.air || walk.dive || walk.sit || o.y > 0.15 || t - (walk.knockT || 0) < 600) continue;
+    const k = Math.min(3, 0.55 * vc + 0.4); walk.knock = { vx: nx * k, vz: nz * k, t: 0.3 }; walk.knockT = t; walk.target = null;
+    sfx('body', Math.min(1.3, vc / 4), new THREE.Vector3((walk.x + o.x) / 2, 1, (walk.z + o.z) / 2));
+    try { navigator.vibrate?.(35); } catch (e) { /* 不支援就算了 */ }
+  }
 }
 // 落點：場內綠圈 IN、場外紅圈 OUT，停 2.5 秒
 // 特效、電腦球員拿掉時順便放掉顯示卡記憶體（fxDrop 在 09-replay.js；單獨測這個檔時沒有就只拿掉）
