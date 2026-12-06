@@ -409,6 +409,29 @@ async function sfxSynth(kind, seed) {
 }
 // 真實音效（sfx/ 裡，室內球場錄的）：扣球、發球、球彈地、球打進網子、球鞋吱吱聲；舉球（短的「啵」）和墊球（悶的）是從發球那一聲切短、調音色做的
 const SFX_FILES = { spike: ['vb-spike'], serve: ['vb-serve'], floor: ['vb-floor-1', 'vb-floor-2'], net: ['vb-net'], set: ['vb-set'], bump: ['vb-bump'], squeak: [1, 2, 3, 4, 5, 6].map((i) => 'vb-squeak-' + i) };
+// 炫技喊招式名稱（2026-12-06 使用者給的原版音檔，去掉背景雜訊）：自己和別人用都聽得到，越遠越小聲；動作結束就淡出
+const EMO_VOICE = { shanshen: 1, langzi: 1, gouxiong: 1, yaotou: 1 };
+function emoVoice(key, x, z, dur) {
+  if (!EMO_VOICE[key] || !SFX.on) return;
+  try {
+    if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const ac = SFX.ctx; if (ac.state === 'suspended') ac.resume();
+    const vc = SFX.voice || (SFX.voice = {});
+    const buf = vc[key] || (vc[key] = fetch(`assets/sfx/emote-${key}.mp3?v=2`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)));
+    const t0 = performance.now();
+    buf.then((b) => {
+      const late = (performance.now() - t0) / 1000; if (late > 1) return;   // 第一次載入太久就不播了（動作都做一半了）
+      const pos = new THREE.Vector3(x, 1.6, z), d = pos.distanceTo(camera.position);
+      const rt = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), rel = pos.clone().sub(camera.position);
+      const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime + 0.004, end = t + Math.max(0.3, dur - late) + 0.35;
+      s.buffer = b; g.gain.value = clamp(1.15 - d / 25, 0.25, 1) * 0.9;
+      if (end < t + b.duration) { g.gain.setValueAtTime(g.gain.value, end - 0.35); g.gain.linearRampToValueAtTime(0, end); s.stop(end + 0.02); }
+      let node = s.connect(g);
+      if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = d > 0.5 ? clamp(rel.normalize().dot(rt), -0.7, 0.7) : 0; node = node.connect(pn); }
+      node.connect(ac.destination); s.start(t);
+    }).catch(() => { delete vc[key]; });
+  } catch (e) { /* 不支援就安靜 */ }
+}
 // 第一次要出聲時載入；標誌桿的脆響沒有錄音，照舊合成
 function sfxLoad() {
   if (SFX.recLoading) return; SFX.recLoading = true; SFX.rec = {};

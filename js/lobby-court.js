@@ -11,8 +11,22 @@ import { loadBallTextures, makeBallMaterial } from './ball-look.js';
 
 // 跟遊戲 avDrive 站著不動時一樣的套法（src/gym/game/07-net.js）：肩、手肘、髖、膝、外展、腳踝、上身前彎／側倒／扭轉、頭，最後不陷進地板
 const GROUND_V = new THREE.Vector3();
+// 炫技喊招式名稱（跟遊戲同一份音檔）；照設定的音量、靜音，動作結束就淡出
+const EMO_VOICE = new Set(['shanshen', 'langzi', 'gouxiong', 'yaotou']);
+function lobbyEmoVoice(key, delayMs, dur) {
+  const S = globalThis.VBSettings?.values || {}; if (!EMO_VOICE.has(key) || S.mute) return;
+  const pct = (v) => Math.max(0, Math.min(100, Number.isFinite(v) ? v : 100)) / 100, vol = 0.9 * pct(S.volume);
+  if (vol <= 0) return;
+  const a = new Audio(`assets/sfx/emote-${key}.mp3?v=2`); a.volume = vol;
+  setTimeout(() => {
+    a.play().catch(() => {});
+    const t0 = performance.now(), fade = () => { const k = (performance.now() - t0) / 1000 - dur; if (k > 0.35 || a.ended) { a.pause(); return; } if (k > 0) a.volume = vol * (1 - k / 0.35); requestAnimationFrame(fade); };
+    requestAnimationFrame(fade);
+  }, Math.max(0, delayMs));
+}
 function emoteDrive(av, P) {
   if (!av?.rig) return;
+  av._emo = P.emo || null;   /* 炫技中（新角色手不穿身體） */
   const ext = [0, 0], hab = P.hab || [0, 0], shy = P.shy || [0, 0], ankle = P.ankle || [0, 0], head = P.head || [0, 0];
   for (let i = 0; i < 2; i++) {
     const sx = i === 0 ? -1 : 1, a = av.arms[i], h = av.legs[i], kn = av.knees[i];
@@ -248,7 +262,7 @@ export function lobbyCourt(old) {
   return Object.assign(api, {
     setSpots(list, poses = []) { spots = list; stances = poses; changed(); },
     setYaw(i, v) { if (!Number.isFinite(v)) return; yaws[i] = v; changed(); },
-    playEmote(i, key, dir = 1) { if (!party[i]) return; settle = performance.now() + 5000; acts[i] = { key, dir, t0: performance.now() + (party[i]._seat > 0.5 ? 450 : 0),   /* 坐著的人先站起來再炫技 */ dur: EMO_KEYS[key] ? emoKeyDuration(key) : key === 'taunt' ? 1.6 : key === 'hi5' ? 2.5 : 1.1 }; dirty = true; },
+    playEmote(i, key, dir = 1) { if (!party[i]) return; settle = performance.now() + 5000; acts[i] = { key, dir, t0: performance.now() + (party[i]._seat > 0.5 ? 450 : 0),   /* 坐著的人先站起來再炫技 */ dur: EMO_KEYS[key] ? emoKeyDuration(key) : key === 'taunt' ? 1.6 : key === 'hi5' ? 2.5 : 1.1 }; dirty = true; lobbyEmoVoice(key, acts[i].t0 - performance.now(), acts[i].dur); },
     setParty(members) {   // 新角色模型、頭都載好才換上（換之前先留著上一組，不會閃）
       const seq = ++gen;
       preloadReal().catch(() => {}).then(() => {

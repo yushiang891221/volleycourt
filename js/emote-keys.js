@@ -188,6 +188,7 @@ function emoKeySample(key, time, dir = 1) {
   /* spline：穿過前後的關鍵姿勢、中間不停頓（Catmull-Rom），跳舞的連續動作用；其他照舊 */
   let pose = b.ease === 'spline' ? emoKeySpline([frames[Math.max(0, i - 2)], a, b, frames[Math.min(frames.length - 1, i + 1)]].map((f) => emoKeyPose(f.pose)), u) : avMix(emoKeyPose(a.pose), emoKeyPose(b.pose), ease);
   if (dir < 0) pose = { ...pose, sh: [pose.sh[1], pose.sh[0]], el: [pose.el[1], pose.el[0]], hip: [pose.hip[1], pose.hip[0]], kn: [pose.kn[1], pose.kn[0]], hab: [pose.hab[1], pose.hab[0]], shy: [pose.shy[1], pose.shy[0]], tw: -pose.tw, ankle: [pose.ankle[1], pose.ankle[0]], head: [pose.head[0], -pose.head[1]], lean: -pose.lean };
+  pose = { ...pose, emo: key };   /* 標記炫技：新角色看到就把手推出身體外（js/avatar-real.js armClear） */
   return { pose, move: [dir * (a.move[0] + (b.move[0] - a.move[0]) * ease), a.move[1] + (b.move[1] - a.move[1]) * ease], done: time >= emoKeyDuration(key) };
 }
 function emoPose(k, t) {

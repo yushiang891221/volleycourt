@@ -862,6 +862,27 @@ function ikArm(B, s, target, pole) {
   aimBone(B, 'upperarm_' + s, 'lowerarm_' + s, elbow.sub(S));
   aimBone(B, 'lowerarm_' + s, 'hand_' + s, S.clone().addScaledVector(d, Ld).sub(wpos(lo)));
 }
+// 手臂不穿進身體（照預覽頁 avatar-real.html 的 armClear）：上身當成橢圓柱（spine_01 → neck_01），
+//   手肘、上臂中段、前臂中段、手腕在裡面就把那一節往前轉，直到貼著外面。公仔身體很細，手往內收也不會碰到；寫實身材要擋
+const ARM_CLEAR = { rx: 0.2, rz: 0.15 };   // 橢圓半徑（公尺，已含手臂粗細）：左右、前後
+function armClear(B, root, s, spQ, ds) {
+  const L = V(1, 0, 0).applyQuaternion(spQ), Fw = V(0, 0, 1).applyQuaternion(spQ), rx = ARM_CLEAR.rx * ds, rz = ARM_CLEAR.rz * ds;
+  const A = wpos(B.spine_01, new THREE.Vector3()), ax = wpos(B.neck_01, new THREE.Vector3()).sub(A), len = ax.length(); ax.normalize();
+  const inside = p => { const o = p.clone().sub(A), t = Math.max(0, Math.min(len, o.dot(ax))); o.addScaledVector(ax, -t); return Math.hypot(o.dot(L) / rx, o.dot(Fw) / rz) < 1; };
+  const P = n => wpos(B[n + '_' + s], new THREE.Vector3());
+  const fix = (bone, to, pts) => {
+    for (let k = 0; k < 40; k++) {
+      root.updateMatrixWorld(true);
+      if (!pts().some(inside)) return;
+      const axis = new THREE.Vector3().crossVectors(P(to).sub(P(bone)).normalize(), Fw);
+      if (axis.lengthSq() < 1e-6) return;
+      rotWorld(B[bone + '_' + s], axis.normalize(), 0.05);   // 這一節往前轉一點
+    }
+  };
+  fix('upperarm', 'lowerarm', () => [P('lowerarm'), P('upperarm').lerp(P('lowerarm'), 0.6)]);
+  fix('lowerarm', 'hand', () => [P('hand'), P('lowerarm').lerp(P('hand'), 0.5)]);
+  root.updateMatrixWorld(true);
+}
 const TOUCH_HAND = { bump: 'bump', set: 'set', spike: 'spike', block: 'block' };
 export function driveReal(av, dt) {
   const R = av.real; if (!R || R.dead) return;
@@ -880,6 +901,7 @@ export function driveReal(av, dt) {
   mix(rootQ, spQ, 0.12, 'pelvis'); mix(rootQ, spQ, 0.42, 'spine_01'); mix(rootQ, spQ, 0.72, 'spine_02'); mix(rootQ, spQ, 1, 'spine_03');   /* 骨盆也跟著上身轉一點點（2026-11-25 使用者：側身時髖不可能完全正對前面） */
   mix(spQ, hdQ, 0.5, 'neck_01'); mix(spQ, hdQ, 1, 'head');
   for (const [k, i, n] of MAP) setWorldQ(B[n], av[k][i].getWorldQuaternion(new THREE.Quaternion()).multiply(T.C[n]));
+  if (av._emo) { root.updateMatrixWorld(true); for (const sd of ['l', 'r']) armClear(B, root, sd, spQ, ds); }   /* 炫技：手不穿進身體（2026-12-06 使用者：閃身步、搖頭晃腦手穿身體） */
   // 2. 髖的位置：公仔髖（扣掉跳躍）離 av.g 原點的位移照比例放大，再加真的跳躍高度
   const rigHip = av.legs[0].getWorldPosition(new THREE.Vector3()).add(av.legs[1].getWorldPosition(V1)).multiplyScalar(0.5);
   if (R.rigHip0 == null) R.rigHip0 = (av.hipH || 0.62) * gs;

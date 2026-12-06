@@ -854,6 +854,7 @@ function avGroundPts(av) {
 }
 function avDrive(av, P, k, sp = 0, air = false) {
   if (!av.rig) return;
+  av._emo = P.emo || null;   /* 炫技中（新角色手不穿身體） */
   const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (av._t || now - 16)) / 1000)); av._t = now;
   // 撲救（av.fall＝{a 0～1, d 方向, t 撲出去幾秒}）：姿勢照時間換（avDiveAnim）；沒給 t 就自己計時
   const F = av.fall, fT = F ? clamp(F.a, 0, 1) : 0;
@@ -1279,6 +1280,7 @@ function emoKeySample(key, time, dir = 1) {
   /* spline：穿過前後的關鍵姿勢、中間不停頓（Catmull-Rom），跳舞的連續動作用；其他照舊 */
   let pose = b.ease === 'spline' ? emoKeySpline([frames[Math.max(0, i - 2)], a, b, frames[Math.min(frames.length - 1, i + 1)]].map((f) => emoKeyPose(f.pose)), u) : avMix(emoKeyPose(a.pose), emoKeyPose(b.pose), ease);
   if (dir < 0) pose = { ...pose, sh: [pose.sh[1], pose.sh[0]], el: [pose.el[1], pose.el[0]], hip: [pose.hip[1], pose.hip[0]], kn: [pose.kn[1], pose.kn[0]], hab: [pose.hab[1], pose.hab[0]], shy: [pose.shy[1], pose.shy[0]], tw: -pose.tw, ankle: [pose.ankle[1], pose.ankle[0]], head: [pose.head[0], -pose.head[1]], lean: -pose.lean };
+  pose = { ...pose, emo: key };   /* 標記炫技：新角色看到就把手推出身體外（js/avatar-real.js armClear） */
   return { pose, move: [dir * (a.move[0] + (b.move[0] - a.move[0]) * ease), a.move[1] + (b.move[1] - a.move[1]) * ease], done: time >= emoKeyDuration(key) };
 }
 function emoKeyPosition(event, time) {
@@ -1329,6 +1331,7 @@ function emoKeyStart(key) {
   if (skill.mode) { skill.mode = null; skill.dip = 0; $('wk-combo').hidden = true; }
   if (SETM.m) setMenuClose(false);
   if (NET.on) NET.tx.publish('emo', { e: 'em', k: key, id: vmMe(), dir, x: walk.x, z: walk.z, yaw: walk.yaw });
+  emoVoice(key, walk.x, walk.z, emoKeyDuration(key));   /* 喊招式名稱 */
 }
 function emoKeyWalk() {
   const event = walk.emote;
@@ -1408,6 +1411,7 @@ function emoKeyReceive(d) {
   if (!peer.last) { peer.last = { t: performance.now(), x: d.x, z: d.z, yaw: d.yaw, y: 0, vx: 0, vz: 0 }; peer.buf = [peer.last]; }
   peer.keyEmote = { k: d.k, dir: d.dir, x: d.x, z: d.z, yaw: d.yaw, t0: performance.now() - netLat(d.id) * 1000, match: VM.on };
   peer.jump = null;
+  emoVoice(d.k, d.x, d.z, emoKeyDuration(d.k));   /* 別人用炫技也聽得到喊招式名稱 */
 }
 function emoKeyInterrupted(event, id, x, z) {
   return emoKeyBlocked(id) || event.match !== VM.on || balls.some((ball) => ball.rest < 0.3 && ball.m.position.y > 0.2 && ball.m.position.y < 2.1 && Math.hypot(ball.m.position.x - x, ball.m.position.z - z) < 0.35);
