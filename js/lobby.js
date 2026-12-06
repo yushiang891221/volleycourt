@@ -75,7 +75,7 @@ function loadAccountPage(offset,force=false){
    if(totalRow)accountTotal=Math.max(0,Number(totalRow.total_count)||0);
    const pageRows=Array.isArray(rows)?rows.filter(row=>row.nickname):[];
    accountChunks.delete(offset);accountChunks.set(offset,{rows:pageRows,loadedAt:Date.now()});
-   while(accountChunks.size>4)accountChunks.delete(accountChunks.keys().next().value);
+   while(accountChunks.size>30)accountChunks.delete(accountChunks.keys().next().value);
    accountFailures.delete(offset);accountUnavailable=false;
    if(accountTotal!==null)playerPage=Math.min(playerPage,Math.max(0,Math.ceil((accountTotal+players.length)/playersPerPage)-1));
   }catch{
@@ -117,14 +117,23 @@ function renderPlayers(){
  const list=$('players');list.replaceChildren();
  /* 12-07 使用者：在線的人要排最上面（分批載入後只照資料庫最後上線時間排，在線的會夾在離線中間）→ 先列在線（自己第一），再列帳號名單裡不在線的 */
  const on=[...players].sort((a,b)=>Number(b.id===VBLobby.id)-Number(a.id===VBLobby.id)||a.name.localeCompare(b.name)),onNames=new Set(on.map(p=>p.name)),nOn=on.length;
- playerPage=page('players',playerPage,nOn+(accountTotal??0),playersPerPage);
- const first=playerPage*playersPerPage,end=accountTotal===null?first+playersPerPage:Math.min(nOn+accountTotal,first+playersPerPage);
- const a0=Math.max(0,first-nOn),a1=Math.max(0,end-nOn),offsets=new Set();
- for(let i=a0;i<a1;){const offset=Math.floor(i/ACCOUNT_PAGE_SIZE)*ACCOUNT_PAGE_SIZE;offsets.add(offset);i=offset+ACCOUNT_PAGE_SIZE;}
+ /* 12-07 修正：帳號名單本來就含在線的人（照最後上線排，通常就在最前面），以前直接按位置切、遇到在線的就拿掉 → 第一頁只剩在線的人、總數也重複算。
+    改成：照順序走帳號名單、跳過在線的，取這一頁需要的第幾到第幾個離線帳號；還沒載到的那批先去載，載好會再畫一次 */
+ let dup=0;for(const [,c] of accountChunks)for(const r of c.rows||[])if(onNames.has(r.nickname))dup++;
+ const total=nOn+Math.max(0,(accountTotal??0)-dup);
+ playerPage=page('players',playerPage,total,playersPerPage);
+ const first=playerPage*playersPerPage,end=accountTotal===null?first+playersPerPage:Math.min(total,first+playersPerPage);
+ const o0=Math.max(0,first-nOn),o1=Math.max(0,end-nOn),offsets=new Set(),visibleRows=[];
+ for(let i=0,k=0;k<o1&&(accountTotal===null||i<accountTotal);i++){
+  const offset=Math.floor(i/ACCOUNT_PAGE_SIZE)*ACCOUNT_PAGE_SIZE,chunk=accountChunks.get(offset);
+  if(!chunk){offsets.add(offset);break;}
+  const row=chunk.rows[i-offset];if(!row){if(chunk.rows.length<ACCOUNT_PAGE_SIZE)break;continue;}
+  if(onNames.has(row.nickname))continue;
+  if(k>=o0)visibleRows.push(row);k++;
+ }
+ if(o1>0&&!accountChunks.size)offsets.add(0);
  if(accountListStarted)for(const offset of offsets)if(!accountChunks.has(offset)&&!accountRequests.has(offset))loadAccountPage(offset);
  const pageUnavailable=[...offsets].some(offset=>accountFailures.has(offset)&&!accountChunks.has(offset));
- const visibleRows=[];
- for(let i=a0;i<a1;i++){const offset=Math.floor(i/ACCOUNT_PAGE_SIZE)*ACCOUNT_PAGE_SIZE,row=accountChunks.get(offset)?.rows[i-offset];if(row&&!onNames.has(row.nickname))visibleRows.push(row);}
  const all=on.slice(first,Math.min(end,nOn)).map(p=>({...p,offline:false,self:p.id===VBLobby.id})).concat(mergePlayers([],visibleRows,VBLobby.id,nickname));
  for(const p of all){
   const row=document.createElement('div');row.className='player'+(p.self?' self':'')+(p.offline?' offline':'');

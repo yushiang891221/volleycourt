@@ -11,7 +11,7 @@ import { loadBallTextures, makeBallMaterial } from './ball-look.js';
 
 // 跟遊戲 avDrive 站著不動時一樣的套法（src/gym/game/07-net.js）：肩、手肘、髖、膝、外展、腳踝、上身前彎／側倒／扭轉、頭，最後不陷進地板
 const GROUND_V = new THREE.Vector3();
-// 炫技喊招式名稱（跟遊戲同一份音檔）；照設定的音量、靜音，動作結束就淡出
+// 炫技喊招式名稱（跟遊戲同一份音檔）；照設定的音量、靜音，動作結束時剛好停
 const EMO_VOICE = new Set(['shanshen', 'langzi', 'gouxiong', 'yaotou']);
 function lobbyEmoVoice(key, delayMs, dur) {
   const S = globalThis.VBSettings?.values || {}; if (!EMO_VOICE.has(key) || S.mute) return;
@@ -20,7 +20,7 @@ function lobbyEmoVoice(key, delayMs, dur) {
   const a = new Audio(`assets/sfx/emote-${key}.mp3?v=3`); a.volume = vol;
   setTimeout(() => {
     a.play().catch(() => {});
-    const t0 = performance.now(), fade = () => { const k = (performance.now() - t0) / 1000 - dur; if (k > 0.35 || a.ended) { a.pause(); return; } if (k > 0) a.volume = vol * (1 - k / 0.35); requestAnimationFrame(fade); };
+    const t0 = performance.now(), fade = () => { const k = (performance.now() - t0) / 1000 - (dur - 0.3); if (k >= 0.3 || a.ended) { a.pause(); return; } if (k > 0) a.volume = vol * (1 - k / 0.3); requestAnimationFrame(fade); };   /* 12-07：動作結束時聲音剛好停（最後 0.3 秒淡出） */
     requestAnimationFrame(fade);
   }, Math.max(0, delayMs));
 }

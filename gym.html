@@ -12282,9 +12282,9 @@ function emoVoice(key, x, z, dur) {
       const late = (performance.now() - t0) / 1000; if (late > 1) return;   // 第一次載入太久就不播了（動作都做一半了）
       const pos = new THREE.Vector3(x, 1.6, z), d = pos.distanceTo(camera.position);
       const rt = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), rel = pos.clone().sub(camera.position);
-      const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime + 0.004, end = t + Math.max(0.3, dur - late) + 0.35;
+      const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime + 0.004, end = t + Math.max(0.3, dur - late);   /* 12-07 使用者：動作做完聲音就要停（以前動作結束後還多淡出 0.35 秒，狗熊哆嗦毛語音比動作長，尾巴會拖到動作之後） */
       const vol = clamp(1.15 - d / 25, 0.25, 1) * 0.9; s.buffer = b; g.gain.setValueAtTime(vol, t); s.start(t);   /* 要先 start 才能 stop（以前反過來，比動作長的狗熊哆嗦毛會報錯、完全沒聲音） */
-      if (end < t + b.duration) { g.gain.setValueAtTime(vol, end - 0.35); g.gain.linearRampToValueAtTime(0, end); s.stop(end + 0.02); }
+      if (end < t + b.duration) { g.gain.setValueAtTime(vol, end - 0.3); g.gain.linearRampToValueAtTime(0, end); s.stop(end + 0.01); }   /* 最後 0.3 秒內淡出，動作結束時剛好沒聲音 */
       let node = s.connect(g);
       if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = d > 0.5 ? clamp(rel.normalize().dot(rt), -0.7, 0.7) : 0; node = node.connect(pn); }
       node.connect(ac.destination);
