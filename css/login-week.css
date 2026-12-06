@@ -1,5 +1,5 @@
 /* 12-06 七天任務：右上角按鈕＋面板（js/login-week.js） */
-.lw7-btn { position: fixed; top: 52px; right: 18px; z-index: 40; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 70px; padding: 8px 4px 6px;
+.lw7-btn { position: fixed; top: 112px; right: 18px;   /* 12-07 使用者：往下移，不要壓到跑馬燈（跑馬燈約在 77～103 px） */  z-index: 40; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 70px; padding: 8px 4px 6px;
   border: 2px solid var(--po-sun, #FFB81C); border-radius: 14px; background: linear-gradient(180deg, rgba(29,42,68,.92), rgba(16,24,42,.92)); color: #FFF4DF;
   font: 900 12px/1.1 'Noto Sans TC', system-ui, sans-serif; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.35); pointer-events: auto; }
 .lw7-btn:hover { transform: translateY(-2px); filter: brightness(1.12); }
