@@ -43,9 +43,9 @@ function weekItem() {
   if (!WEEK_ON || (!TEST_SITE && taipeiToday() > WEEK_END)) return null;
   const h = mk('h3', '', '<span aria-hidden="true">🎁</span> 七天登入禮物活動');
   const body = [
-    mk('p', '', '為了感謝大家一直以來遊玩 Play One，我們準備了七天登入禮物，送給每一位來打球的你！'),
+    mk('p', '', '為了感謝大家遊玩 Play One，我們準備了七天登入禮物，送給每一位來打球的你！'),
     mk('p', '', '<b>限量活動，到 1/1 結束。</b>從你第一次進大廳那天開始算，每天完成任務就能領一份禮物，最後一天還有限量的紀念 T 恤。'),
-    mk('p', '', '謝謝你願意陪這個小小的排球場一起長大，希望大家玩得開心！'),
+    mk('p', '', '謝謝大家願意給這個排球遊戲一個機會，希望大家玩得開心！'),
   ];
   return { h, body };
 }
