@@ -54,7 +54,7 @@ export const BALLS = {
 // 測試站（private-test、每次部署的網址、本機）：全部的球都能直接換來試，只存在這台電腦
 export const TEST_SITE = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 // 12-06 使用者：七天任務（和換球分頁）先只開在測試站，正式站還不要；要上正式站時改成 true
-export const WEEK_ON = TEST_SITE;
+export const WEEK_ON = true;   // 12-07 使用者：正式站一起開放（活動到 1/1，js/login-week.js 的 WEEK_END 之後自己不顯示）
 // 12-07 七天任務領過哪幾天（裝備面板：第 1 天的耳機、第 7 天的限量 T 恤，領過才出現）：測試站＝本機記的、正式站＝上次從帳號讀回來的
 export const WEEK_GOT_KEY = 'vb.week.got', WEEK_TEST_KEY = 'vb.week.test.claimed';
 export function weekGot(day) { if (!WEEK_ON) return false; try { return JSON.parse(localStorage.getItem(TEST_SITE ? WEEK_TEST_KEY : WEEK_GOT_KEY) || '[]').includes(day); } catch { return false; } }
