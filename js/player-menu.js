@@ -49,6 +49,12 @@ document.addEventListener('contextmenu', event => {
   const name = event.target.closest('[data-player]');
   if (name) openPlayerMenu(event, name.dataset.player);
 });
+// 12-07 使用者：手機沒有右鍵 → 大廳玩家清單點一下整列就跳出選單（檢視個人檔案、加好友）
+document.addEventListener('click', event => {
+  if (!document.documentElement.classList.contains('m-touch') || menu) return;
+  const row = event.target.closest('#players .player'), name = row?.querySelector('[data-player]');
+  if (name && !event.target.closest('button, a, input')) openPlayerMenu(event, name.dataset.player);
+});
 document.addEventListener('pointerdown', event => { if (menu && !menu.contains(event.target)) closeMenu(); }, true);
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu) { event.preventDefault(); event.stopPropagation(); closeMenu(); } }, true);
 document.addEventListener('keydown', event => {
