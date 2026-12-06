@@ -13232,6 +13232,7 @@ function vbManualSetRelease() {
 //   只疊在畫面上，不改 walk.pitch（原本瞄準的方向不變）；這時按別的動作就馬上收回
 function vbBackLook(dt) {
   const s = walk.backLook; if (!s) return null;
+  if (VBSettings.values.setLook === false) { walk.backLook = null; return null; }   // 2026-12-07 玩家回報背舉鏡頭會暈：設定「遊戲」頁可關，關掉＝鏡頭完全不轉
   // 2026-12-06 使用者：背舉後鏡頭突然大轉會暈 → 以前 0.12 秒就仰到 75 度＋側傾；改成 0.35 秒慢慢仰、最多多抬 0.55 弧度（約 30 度）、不側傾，收回 0.5 秒；接著做別的動作時收回快 2 倍（以前 4 倍，等於一下子甩回來）
   s.t += walk.setAim || walk.air || walk.recv || walk.swing || walk.dive ? dt * 2 : dt;
   // 2026-12-06 使用者：鏡頭直接順著球往上、往後看（像真人舉完後仰看球，畫面會倒過來也沒關係）：抬頭的角度＝球在眼睛上方／前後的角度，球跑到頭後面就超過 90 度（倒著看）；1.0 秒後 0.5 秒慢慢回來
