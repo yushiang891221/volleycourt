@@ -110,7 +110,7 @@
         move: { 1: '用搖桿走進黃圈：發球線 → 六米 → 三米線，各站 1 秒。', 2: '右半邊拖曳手指，轉一圈 360°。', 4: '手指拖出搖桿圈外衝刺，把體力跑光。', 6: '按右上「視角」切換。' },
         recv: { 1: '接 2 顆球：低球按住「接」，高球按住「舉」，球到時放開。', 2: '教練扣球：按住「接」，接起 2 顆。' },
         atk: { 0: '搖桿推出圈外助跑到網前，按「跳」起跳。', 1: '球到身前上方時，空中按住「扣」、放開扣球。', 2: '蓄力條到金色時放開「扣」。', 3: '起跳後空中輕點「扣」吊球。' },
-        serve: { 0: '站在底線後，按住「扣」蓄力、放開拋球（拖曳調方向），球掉下來再按「扣」。', 2: '按住「扣」蓄過一半高拋，自己跑、按「跳」，空中按住「扣」再放開。' },
+        serve: { 0: '站在底線後，按住「扣」蓄力、放開拋球（拖曳調方向），會自動起跳，空中按住「扣」再放開。', 2: '按住「扣」蓄過一半高拋，會自動助跑起跳，空中按住「扣」再放開。' },
         block: { 1: '起跳後左右拖曳移手，封直線或斜線。' }
       };
       const goal = ['atk','serve'].includes(section.id) && !(section.id==='atk' && step===0) ? ' 打進對面藍區。' : section.id==='recv' && [1,2].includes(step) ? ' 傳進藍區。' : '';
@@ -262,7 +262,7 @@
         if (name === 'atk' && (step === 1 && data.air && Number.isFinite(data.chg) || step === 2 && gold || step === 3 && data.tip)) succeed();
         else if (name === 'atk' && step === 2 && !data.tip) hint = '這球放開時是' + ({ light: '白色（太早）', mid: '白色（再晚一點）', late: '橘色（蓄過頭一點，橘色在金色上面）', over: '紅色（蓄太久）' }[data.zone] || '不是金色') + '，要在蓄力條變金色時放開。';   // 2026-12-02：橘色跟金色很像，以前放在橘色沒有任何提示，看起來像沒算
       }
-      if (section.id === 'serve' && name === 'serve' && (data.type === ['std', 'float', 'jump', 'jfloat'][step] || touch() && (step === 0 ? ['std', 'float'] : ['jump', 'jfloat']).includes(data.type))) succeed();
+      if (section.id === 'serve' && name === 'serve' && (data.type === ['std', 'float', 'jump', 'jfloat'][step] || touch() && (step === 0 ? ['std', 'float', 'jump', 'jfloat'] : ['jump', 'jfloat']).includes(data.type))) succeed();
       if (section.id === 'block') {
         if(step===1 && name==='jump' && data.block)landedSinceRep=true;
         if (name === 'block' && (step<=2 && (step!==1 || Math.abs(data.aim)>=.2) || step === 3 && data.mate === true)) {
