@@ -21,6 +21,7 @@
           const { editAppearance } = await import('./character-panel.js');
           intro.close(); intro.hidden = true;
           await editAppearance('create');
+          try { localStorage.setItem('po.guide.must', '1'); } catch {}   // 12-07 新帳號：進大廳一定要看完功能介紹（js/lobby-guide.js）
         }
         creatorReady = true;
         // 選伺服器：從開場進來都會問；從比賽回大廳（#lobby）且已經選過就不問

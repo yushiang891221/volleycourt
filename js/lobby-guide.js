@@ -1,10 +1,10 @@
 // 大廳功能介紹（2026-11-20 使用者：剛創好角色的那一次，讓玩家看到每個功能的介紹；改成一次只介紹一個，點一下換下一個）
-//   第一次進大廳（已取好暱稱、沒有其他視窗開著）自動出現一次，看過（或按略過）就記在 localStorage；公告視窗裡的按鈕可以再看一次（PlayOneGuide.open()）
+//   12-07 使用者：只有新帳號（剛捏好角色，js/intro.js 記 po.guide.must）一定要看完、不能略過，看完就不再出現；公告裡的「看大廳功能介紹」拿掉了
 //   每一步：畫面變暗、只有這個按鈕是亮的＋金框，旁邊一張說明卡（第幾個／共幾個、上一步／下一步／略過）；點畫面任何地方＝下一步
 //   位置每一步照按鈕實際在畫面上的位置算；看不到的按鈕（手機收起來、沒加入球隊）就跳過
 (() => {
   'use strict';
-  const SEEN = 'po.guide.lobby.v1';
+  const SEEN = 'po.guide.lobby.v1', MUST = 'po.guide.must';
   // [要標的元素, 名稱, 說明, 說明卡放哪一邊（up 上、down 下、left 左、right 右）]
   const ITEMS = [
     ['.match-card', '積分賽', '選 2 對 2 或 6 對 6，按「開始配對」。系統會找實力差不多的玩家，不夠人就用電腦補位。打贏加分、輸了扣分，從菜雞一路打到職業隊！', 'left'],
@@ -15,7 +15,7 @@
     ['#tab-team', '球隊', '建立或加入球隊，跟隊友一起升級、穿球隊球衣、打球隊戰。', 'down'],
     ['.players.panel .panel-head', '在線玩家', '現在在大廳的玩家。點名字可以看他的資料、加好友。', 'right'],
     ['#system-settings', '系統設定', '調整按鍵、畫面品質、視角和音效。', 'up'],
-    ['#news-open', '公告', '看最新版本的更新內容。這個介紹之後也可以從公告裡再看一次。', 'up'],
+    ['#news-open', '公告', '看最新的公告和活動。', 'up'],
     ['#ach-open', '成就', '完成各種挑戰，領取獎勵和稱號。', 'up'],
     ['#equip-open', '球衣與裝備', '換球衣、護膝、帽子和配件，還可以自己設計球衣，大家都看得到。', 'up'],
     ['#friends-open', '好友', '好友名單，看誰在線上、邀請好友一起打。', 'up'],
@@ -49,13 +49,13 @@
   function close() {
     if (!root) return; root.remove(); root = null;
     removeEventListener('resize', relayout); removeEventListener('scroll', relayout, true); removeEventListener('keydown', onKey, true);
-    try { localStorage.setItem(SEEN, '1'); } catch (_) {}
+    try { localStorage.setItem(SEEN, '1'); localStorage.removeItem(MUST); } catch (_) {}
   }
   function go(i) { if (!root) return; if (i >= steps.length) { close(); return; } at = Math.max(-1, i); draw(); }
   function onKey(e) {
     const k = e.key; if (!['Escape', 'Enter', ' ', 'ArrowRight', 'ArrowLeft'].includes(k)) return;
     e.preventDefault(); e.stopPropagation();
-    if (k === 'Escape') close(); else if (k === 'ArrowLeft') go(at - 1); else go(at + 1);
+    if (k === 'Escape') return; /* 不能略過 */ if (k === 'ArrowLeft') go(at - 1); else go(at + 1);
   }
   function relayout() { if (root) draw(); }
   function card(cls, html) { const c = document.createElement('div'); c.className = 'pog-card' + (cls ? ' ' + cls : ''); c.innerHTML = html; c.addEventListener('click', (e) => e.stopPropagation()); root.append(c); return c; }
@@ -68,17 +68,17 @@
     svg.append(svgEl('rect', { x: 0, y: 0, width: W, height: H, fill: 'rgba(11,27,58,.82)', mask: 'url(#pog-mask)' }));
     root.append(svg);
     if (at < 0) {   // 開頭：歡迎卡
-      const c = card('center', `<h2>👋 歡迎來到 Play One</h2><p>花一點時間認識大廳的 ${steps.length} 個功能吧！點畫面任何地方就會換下一個。</p><div class="pog-foot"><button type="button" data-skip>略過</button><button type="button" class="main" data-next>開始介紹</button></div>`);
-      c.querySelector('[data-skip]').addEventListener('click', close); c.querySelector('[data-next]').addEventListener('click', () => go(0));
+      const c = card('center', `<h2>👋 歡迎來到 Play One</h2><p>花一點時間認識大廳的 ${steps.length} 個功能吧！點畫面任何地方就會換下一個。</p><div class="pog-foot"><button type="button" class="main" data-next>開始介紹</button></div>`);
+      c.querySelector('[data-next]').addEventListener('click', () => go(0));
       c.querySelector('[data-next]').focus({ preventScroll: true });
       return;
     }
     const s = steps[at], el = [...document.querySelectorAll(s.sel)].find((e) => visible(e));
     if (!el) { go(at + 1); return; }   // 這一步的按鈕剛好看不到：跳過
     const r = el.getBoundingClientRect(), last = at === steps.length - 1;
-    const c = card('', `<h2></h2><p></p><div class="pog-foot"><span class="pog-n">${at + 1} / ${steps.length}</span>${at > 0 ? '<button type="button" data-prev>上一步</button>' : ''}<button type="button" data-skip>略過</button><button type="button" class="main" data-next>${last ? '開始玩吧' : '下一步'}</button></div>`);
+    const c = card('', `<h2></h2><p></p><div class="pog-foot"><span class="pog-n">${at + 1} / ${steps.length}</span>${at > 0 ? '<button type="button" data-prev>上一步</button>' : ''}<button type="button" class="main" data-next>${last ? '開始玩吧' : '下一步'}</button></div>`);
     c.querySelector('h2').textContent = s.name; c.querySelector('p').textContent = s.text;
-    c.querySelector('[data-skip]').addEventListener('click', close); c.querySelector('[data-next]').addEventListener('click', () => go(at + 1));
+    c.querySelector('[data-next]').addEventListener('click', () => go(at + 1));
     c.querySelector('[data-prev]')?.addEventListener('click', () => go(at - 1));
     // 說明卡位置：照指定的方向放在按鈕旁邊，超出畫面就夾回來；放不下就換到對面
     const w = c.offsetWidth, h = c.offsetHeight, gap = 34, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -111,7 +111,7 @@
     addEventListener('resize', relayout); addEventListener('scroll', relayout, true); addEventListener('keydown', onKey, true);
   }
   // 第一次進大廳：已取好暱稱、沒有其他視窗開著時自動出現一次（手機直拿版大廳按鈕大多收起來，不自動出現）
-  function seen() { try { return localStorage.getItem(SEEN) === '1'; } catch (_) { return true; } }
+  function seen() { try { return localStorage.getItem(MUST) !== '1'; } catch (_) { return true; } }   // 12-07：只有新帳號才自動出現
   const auto = setInterval(() => {
     if (seen() || root) { clearInterval(auto); return; }
     const shell = document.getElementById('lobby-shell');
@@ -121,6 +121,5 @@
     if (!document.querySelector('#my-summary') || !visible(document.querySelector('.match-card'))) return;
     clearInterval(auto); setTimeout(() => { if (!document.querySelector('dialog[open]')) open(); }, 600);
   }, 1000);
-  document.getElementById('guide-open')?.addEventListener('click', () => { document.getElementById('lobby-news')?.close(); setTimeout(open, 50); });   // 公告視窗裡的「看大廳功能介紹」
   globalThis.PlayOneGuide = { open, close };
 })();
