@@ -3,8 +3,9 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs';
 import { createGameCore } from '../match/game-core.mjs';
+import { cardFor } from '../../engine/ai-brain.js';
 
-const { six, lvs, names, seed } = workerData;
+const { six, lvs, names, seed, ids } = workerData;
 let clock = 100000; const performance = { now: () => clock };   // 假時鐘：不用等真的時間，算完就結束
 let s = seed; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647);
 const g = createGameCore({ env: { performance } });
@@ -16,7 +17,7 @@ for (const t of [0, 1]) for (let k = 0; k < n; k++) bots[`ai${t}${k}`] = { name:
 g.vmApplyRoomRules({ lv: 3, to: 15, bestOf: 1, bots });   // 跟積分賽一樣：一局 15 分
 const seats = [Array(n).fill(null), Array(n).fill(null)];
 if (six) g.vm6Start(c, -1, {}, seats); else g.vmStart(c, -1, null, [], seats);
-for (const [id, a] of g.VM.ai) if (bots[id]) a.lv = bots[id].lv;
+for (const [id, a] of g.VM.ai) if (bots[id]) { a.lv = bots[id].lv; const bid = ids && ids[a.team] && ids[a.team][+id.slice(3)]; if (bid) a.prof = cardFor(bid); }   // 能力卡（2026-12-06）
 const MAX = 60 * 60 * 30;   // 比賽時間最多 30 分鐘（卡住就放棄這場）
 let steps = 0;
 while (g.VM.on && g.VM.phase !== 'over' && steps < MAX) {

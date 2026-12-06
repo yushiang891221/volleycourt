@@ -3,7 +3,21 @@
 // G 需要提供：BALL_R、JUMP_G、NET、NETS、ROLE_SUPER、THREE、V6_BASE、V6_NAME、VM、VM_LEVELS、balls、ballsGroup、clamp、netBallHit、newBallMesh、rkGauss、serveVel、sfx、staCfg、staCost、state、toast、vbClearAir、vbHardDefl、vbImpact、vbLaunch、vbMarkSet、vbShotVel、vm6Front、vm6Idx、vm6P、vmBallL、vmL、vmLv、vmMe、vmOnTouch、vmOppPos、vmPos、vmPositionSetters、vmPredL、vmPro、vmProLv、vmServer、vmSide、vmSmallCount、vmSmallLabel、vmTeamOf、vmW、walk、gameRandom（比賽專用亂數）
 // 之後在伺服器上跑時，G 換成伺服器版本（沒有畫面，只有位置與規則）。
 export const AI_DEPS = ["BALL_R","JUMP_G","NET","NETS","ROLE_SUPER","THREE","V6_BASE","V6_NAME","VM","VM_LEVELS","balls","ballsGroup","clamp","gameRandom","netBallHit","newBallMesh","rkGauss","serveVel","sfx","staCfg","staCost","state","toast","vbClearAir","vbHardDefl","vbImpact","vbLaunch","vbMarkSet","vbShotVel","vm6Front","vm6Idx","vm6P","vmBallL","vmL","vmLv","vmMe","vmOnTouch","vmOppPos","vmPos","vmPositionSetters","vmPredL","vmPro","vmProLv","vmServer","vmSide","vmSmallCount","vmSmallLabel","vmTeamOf","vmW","walk"];
+import { applyCard, brainFor, DEFAULT_BRAIN } from './ai-brain.js';
 export function createAi(G) {
+  // 能力卡（a.prof＝{ style, s }，伺服器替 AI 帳號設定）套在程度上；戰術腦：訓練時 G.VM.brain[隊] 優先，再來是帳號自己的，最後是一般 AI 的
+  function aiLv(a) {
+    const base = G.vmLv(a); if (!a || !a.prof) return base;
+    if (a._lvB !== base) { a._lvB = base; a._lvC = applyCard(base, a.prof); }
+    return a._lvC;
+  }
+  function aiBrain(a) {
+    const t = G.VM.brain && a && G.VM.brain[a.team]; if (t) return t;
+    if (a && a._brain) return a._brain;
+    if (a) a._brain = brainFor(a.prof || null);
+    return a ? a._brain : DEFAULT_BRAIN;
+  }
+  // 真人的移動速度（AI 撞人要知道對方衝多快）：用比賽時間前後兩次的位置差估，瞬移（換位置、重新站位）不算
   function vmProSetter(team, passer, b = G.VM.ball) {
     if (!G.vmProLv() || !b || G.vmSmallCount() || G.VM.tactics === 'rotation') return null;
     const sp = G.vmPredL(G.vmBallL(b), 2.3); if (!sp) return null;
@@ -13,7 +27,7 @@ export function createAi(G) {
     return best;
   }
   function vmAiServe(a) {
-    const sd = G.vmSide(a.team), err = G.gameRandom(), L = G.vmLv(a), S = L.serve || {}, rt = G.gameRandom();
+    const sd = G.vmSide(a.team), err = G.gameRandom(), L = aiLv(a), rk = aiBrain(a).srvRisk, S0 = L.serve || {}, S = { jump: (S0.jump || 0) * rk, jfloat: (S0.jfloat || 0) * rk, float: S0.float || 0 }, rt = G.gameRandom();
     const type = rt < S.jump ? 'jump' : rt < S.jump + S.jfloat ? 'jfloat' : rt < S.jump + S.jfloat + S.float ? 'float' : 'std', sweet = (type === 'jump' || type === 'jfloat') && G.gameRandom() < L.sweet;
     const g0 = vmPickGap(a, sd, 3, 8.3, 3.6); let tx = g0.tx, tz = g0.tz, net = false;
     const outK = type === 'jump' ? (sweet ? 1 : 1.8) : 1;   // 跳發比較容易失誤（沒打到甜蜜點更容易）
@@ -37,7 +51,7 @@ export function createAi(G) {
   }
   function vmFixSetter(team, P, p, passer) {
     if (!P.setter || !G.VM.ai.has(P.setter)) return;
-    const eta = (id) => { const a = G.VM.ai.get(id); return a ? Math.hypot(a.x - p.x, a.z - p.z) / G.vmLv(a).speed + G.vmLv(a).react : 99; };
+    const eta = (id) => { const a = G.VM.ai.get(id); return a ? Math.hypot(a.x - p.x, a.z - p.z) / aiLv(a).speed + aiLv(a).react : 99; };
     const e0 = eta(P.setter); if (e0 <= p.t + 0.35) return;
     let best = null; for (const id of G.VM.team[team]) { if (id === passer || id === P.setter || !G.VM.ai.has(id)) continue; const e = eta(id); if (!best || e < best.e) best = { id, e }; }
     if (best && best.e < e0) { P.setter = best.id; P.fix = true; }
@@ -78,8 +92,8 @@ export function createAi(G) {
           a.tx = sd * (pull ? 3.0 : 1.5); a.tz = G.clamp(th ? th.z * (pull ? 0.6 : 1) : bz * 0.6, -3.2, 3.2);
         }
         else if (mateFront) { const base = { x: sd * 6.5, z: G.clamp(th ? -th.z * 0.35 : 0, -2.2, 2.2) }, f = th ? vmDefSpot(a, th, (id) => id === a.id, base) : base; a.tx = f.x; a.tz = f.z; }   // 對方要攻擊了：站到隊友攔網擋不到的空位
-        else { a.tx = sd * (G.vmLv(a).block > 0.8 ? 5.5 : 6); a.tz = sd * (k === 0 ? 2 : -2); }   /* 面向網子的左右：兩隊都一樣（以前左隊顛倒，AI 會站到真人的位置） */
-        a.reactAt = G.VM.t + G.vmLv(a).react;
+        else { a.tx = sd * (aiLv(a).block > 0.8 ? 5.5 : 6); a.tz = sd * (k === 0 ? 2 : -2); }   /* 面向網子的左右：兩隊都一樣（以前左隊顛倒，AI 會站到真人的位置） */
+        a.reactAt = G.VM.t + aiLv(a).react;
         if (G.VM.touch.team !== a.team) G.VM.poss[a.team] = null;
       }
     }
@@ -92,10 +106,14 @@ export function createAi(G) {
       const kf = Math.min(1, dt * 4); a.pvx = (a.pvx || 0) + (a.vx - (a.pvx || 0)) * kf; a.pvz = (a.pvz || 0) + (a.vz - (a.pvz || 0)) * kf; }   // 跟著慢慢走的速度：跟現在差很多＝剛急停／急轉
     // 移動、跳
     { const v0 = Math.hypot(a.vx, a.vz); const c = G.staCfg(); if (v0 > 3.6 && a.y <= 0) a.sta = Math.max(0, (a.sta ?? 1) - G.staCost('sprint', a.id) * 0.6 * dt); else a.sta = Math.min(1, (a.sta ?? 1) + ((G.VM.phase === 'rally' ? (v0 < 0.5 ? c.regStill : c.regMove) : c.regDead) / 100) * dt); }   // AI 體力：全速跑會耗、停下來慢慢回
-    const spMax = G.vmLv(a).speed * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1));   // 累了跑比較慢
+    const spMax = aiLv(a).speed * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1));   // 累了跑比較慢
     const nav = vmExtNav(a, sd, vmAiYieldRoute(a)), x0 = a.x * sd;
     const dx = nav.x - a.x, dz = nav.z - a.z, d = Math.hypot(dx, dz), sp = d > 0.05 ? (a.run ? Math.max(spMax, 4.8 * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1))) : Math.min(spMax, d * 5)) : 0, kk = 1 - Math.exp(-dt * (a.run ? 12 : 9));   // 助跑：不減速一路衝到起跳點
-    if (a.y <= 0) { a.vx += ((d > 0.05 ? dx / d : 0) * sp - a.vx) * kk; a.vz += ((d > 0.05 ? dz / d : 0) * sp - a.vz) * kk; }
+    if (a.y <= 0) {   /* 2026-12-06 起步要時間：以前 0.1 秒就到全速（像瞬間移動，重扣幾乎都救得到）；改成加速度上限，快的人起步也比較快（助跑不限） */
+      let ex = ((d > 0.05 ? dx / d : 0) * sp - a.vx) * kk, ez = ((d > 0.05 ? dz / d : 0) * sp - a.vz) * kk;
+      const am = (6.5 + 1.6 * (aiLv(a).speed - 4)) * dt, e = Math.hypot(ex, ez); if (e > am && !a.run) { ex *= am / e; ez *= am / e; }
+      a.vx += ex; a.vz += ez;
+    }
     a.x += a.vx * dt; a.z += a.vz * dt; if (a.ext) vmExtClamp(a, sd, x0); else { a.x = sd * G.clamp(a.x * sd, 0.35, 12); a.z = G.clamp(a.z, -7, 7); }
     {   // 人跟人不能重疊：AI 跟其他 AI、真人至少隔 0.6 m（互相撞到就被推開，不會兩個人疊著接同一顆球）
       const bodies = []; for (const o of G.VM.ai.values()) if (o !== a) bodies.push([o.x, o.z]);
@@ -132,7 +150,7 @@ export function createAi(G) {
       const k = V.team[a.team].indexOf(a.id), f = V.six ? vm6Spot(a.team, a.id, mode) : { x: sd * (mode === 'attack' ? 4 : 6), z: sd * (k === 0 ? 2 : -2) };
       a.run = false; a.appr = false; if (f) { a.tx = f.x; a.tz = f.z; } return true;
     };
-    if (e && e.team !== a.team) { V.poss[a.team] = null; if (a.y <= 0) a.blk = null; a.reactAt = V.t + G.vmLv(a).react; return wait('defense'); }   // 對方在救：不能碰，回防守位置
+    if (e && e.team !== a.team) { V.poss[a.team] = null; if (a.y <= 0) a.blk = null; a.reactAt = V.t + aiLv(a).react; return wait('defense'); }   // 對方在救：不能碰，回防守位置
     if (T.team !== a.team || T.n > 1) return false;   // 已經救出去了：照平常準備第三球
     const out = vmExtPlan(a.team); if (!out) return false;
     const B = G.vmBallL(V.ball), p = G.vmPredL(B, 0.9) || { x: B.x, z: B.z }, can = (id) => !(T.last === id && !T.blk);
@@ -150,8 +168,8 @@ export function createAi(G) {
     a.ext = out; a.extGo = true; a.appr = false; a.tx = p.x; a.tz = p.z + out * 0.2; a.run = Math.hypot(a.tx - a.x, a.tz - a.z) > 1;
     if (Math.hypot(B.x - a.x, B.z - a.z) < 1.2 && B.y < 1.6 && B.y > 0.3 && B.vy < 2) {
       if (B.y > 0.7) for (const id of V.team[a.team]) { if (V.ai.has(id) || !can(id)) continue; const q = G.vmPos(id); if (q && Math.hypot(q.x - B.x, q.z - B.z) < 1.5) return true; }   // 真人隊友也追到了：讓他打，快落地才補救
-      if (e) { const s = vmExtShot(B, sd, out); vmAiTouch(a, s.x, s.z, s.y, s.T, G.vmLv(a).passErr * 0.6, 'bump', 3, true); }
-      else if (B.x * sd > 0) vmAiTouch(a, sd * 1.8, out * 2, 2.6, 1.5, G.vmLv(a).passErr, 'bump', 3);
+      if (e) { const s = vmExtShot(B, sd, out); vmAiTouch(a, s.x, s.z, s.y, s.T, aiLv(a).passErr * 0.6, 'bump', 3, true); }
+      else if (B.x * sd > 0) vmAiTouch(a, sd * 1.8, out * 2, 2.6, 1.5, aiLv(a).passErr, 'bump', 3);
     }
     return true;
   }
@@ -203,10 +221,10 @@ export function createAi(G) {
       if (Math.abs(q.x) < 1.3) walls.push(q.z); else fixed.push(q);
     }
     if (!ais.length) return {};
-    const cx = -sd * G.clamp(Math.abs(th.x), 0.5, 4), cz = th.z, T = [], R = 2.0;
+    const Bn = aiBrain(ais[0]), cx = -sd * G.clamp(Math.abs(th.x), 0.5, 4), cz = th.z, T = [], R = Bn.defR;
     for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) {
       const d = 1 + i * 0.7, z = -4.2 + j * (8.4 / 11), zn = cz + (z - cz) * (Math.abs(cx) / (Math.abs(cx) + d));
-      let w = d < 2.6 ? 0.35 : 1;   // 網前短球（吊球）比較少、也有網前的人顧
+      let w = d < 2.6 ? Bn.defShort : 1;   // 網前短球（吊球）比較少、也有網前的人顧
       if (walls.some((wz) => Math.abs(zn - wz) < 0.5)) w *= 0.15;   // 攔網影子：只剩碰手、吊過攔網
       T.push({ x: sd * d, z, w });
     }
@@ -234,7 +252,7 @@ export function createAi(G) {
     const V = G.VM, C = V.defC || (V.defC = [null, null]), key = Math.floor(V.t * 8) + '|' + th.id + '|' + V.srvSeq;
     if (!C[a.team] || C[a.team].key !== key) C[a.team] = { key, map: vmDefPlan(a.team, th, isDef) };
     const p = C[a.team].map[a.id]; if (!p) return base;
-    const k = G.clamp((G.vmLv(a).judge ?? 0.3) * 0.8, 0, 0.6);
+    const k = G.clamp((aiLv(a).judge ?? 0.3) * 0.8, 0, 0.6);
     return { x: p.x + (base.x - p.x) * k, z: p.z + (base.z - p.z) * k };
   }
   function vmBlkKey() { return G.VM.srvSeq * 100 + G.VM.touch.n + G.VM.touch.team * 10; }   // 每一波攻擊重新決定要不要跳
@@ -265,12 +283,17 @@ export function createAi(G) {
       const pick = mates.sort((p, q) => Math.abs(p.z - th.z) + Math.abs(p.x) * 0.3 - (Math.abs(q.z - th.z) + Math.abs(q.x) * 0.3))[0];
       if (pick !== a) return false;
     }
-    const L = G.vmLv(a);
-    if (a.blkRoll !== vmBlkKey()) { a.blkRoll = vmBlkKey(); a.blkGo = G.gameRandom() < L.block; }
+    const L = aiLv(a);
+    /* 2026-12-06 使用者：AI 不攔網、看起來不會想——以前每一波攻擊擲骰子決定要不要跳（新手一半不攔）；
+       改成一定會攔，程度只影響「攔得準不準」：站位偏差（blkErr）、起跳時機、手封哪邊、會不會被假動作騙。
+       只有看懂了才不攔：2 對 2 舉得離網太遠（攻擊手要在 3 m 外打），網前的人退下來守吊球和後場 */
+    if (a.blkRoll !== vmBlkKey()) { a.blkRoll = vmBlkKey(); a.blkErr = G.rkGauss() * (1 - L.blockSkill) * 0.7; }
+    { const B0 = G.VM.ball && G.vmBallL(G.VM.ball), sp = B0 && G.VM.poss[1 - a.team]?.stage === 2 ? G.vmPredL(B0, 2.9) : null;
+      a.blkGo = !!(a.blk && a.blk.jumped) || G.VM.six || !sp || Math.abs(sp.x) < aiBrain(a).pullX; }
     if (!a.blkGo) return false;
     if (!a.blk) a.blk = { until: G.VM.t + 3 };
-    a.tx = sd * 0.45; a.tz = G.clamp(th.z + lane + (G.gameRandom() - 0.5) * 0.1, -4.2, 4.2);
-    if (a.blk.bsZ == null) { const cross = -Math.sign(th.z || (G.gameRandom() < 0.5 ? 1 : -1)); a.blk.bsZ = (G.gameRandom() < 0.65 ? cross : -cross) * (0.15 + G.gameRandom() * 0.3); }   // 雙手要往哪邊（球場座標的左右）：多半封往場中間的斜線
+    a.tx = sd * 0.45; a.tz = G.clamp(th.z + lane + (a.blkErr || 0), -4.2, 4.2);
+    if (a.blk.bsZ == null) { const cross = -Math.sign(th.z || (G.gameRandom() < 0.5 ? 1 : -1)); a.blk.bsZ = (G.gameRandom() < aiBrain(a).blkCross ? cross : -cross) * (0.15 + G.gameRandom() * 0.3); }   // 雙手要往哪邊（球場座標的左右）：多半封往場中間的斜線
     // 攻擊手起跳後，過反應時間就跟著跳
     const bite = !th.fake || (a.blk.bite ??= G.gameRandom() < 1.15 - L.blockSkill);   // 時間差的假跳：程度越高越不會被騙
     if (th.air && bite && a.y <= 0 && a.vy <= 0 && !a.blk.jumped) { a.blk.jumpAt = a.blk.jumpAt || G.VM.t + Math.max(0, L.react * 0.6 + G.rkGauss() * (0.16 - 0.12 * L.blockSkill)); if (G.VM.t >= a.blk.jumpAt) { a.vy = aiJump(a, 4.0, 'block'); a.pose = 9; a.swingT = 0.9; a.blk.jumped = true; a.blk.until = G.VM.t + 1.2; } }   // 起跳時機有誤差：程度低的常常跳早或跳晚
@@ -285,8 +308,10 @@ export function createAi(G) {
       const p = G.vmPredL(B, 0.85); if (p) { a.tx = p.x + sd * 0.4; a.tz = p.z; }
       const dh = Math.hypot(B.x - a.x, B.z - a.z);
       if (dh < (G.VM.six && G.VM.touch.blk && G.VM.touch.team !== a.team ? 1.4 : 1.05) && B.y < 1.5 && B.y > 0.3) {   // 被攔回來的球：蹲在旁邊 cover 的人撲得比較遠
-        const vin = Math.hypot(B.vx, B.vy, B.vz), fast = vin > 15, L = G.vmLv(a), onLine = dh < 0.55 - 0.25 * G.clamp((vin - 10) / 15, 0, 1);   // 有沒有站在球路上（越重容許偏差越小）
-        if (fast && G.gameRandom() < L.miss * (onLine ? 0.7 : 1.3)) { a.reactAt = G.VM.t + 1.2; return; }   // 重扣沒接到
+        const vin = Math.hypot(B.vx, B.vy, B.vz), fast = vin > 15, L = aiLv(a), onLine = dh < 0.55 - 0.25 * G.clamp((vin - 10) / 15, 0, 1);   // 有沒有站在球路上（越重容許偏差越小）
+        if (fast && G.gameRandom() < L.miss * (onLine ? 0.7 : 1.3)) {   /* 接噴（2026-12-06 使用者：AI 不接球）：以前擲到就原地僵住 1.2 秒；改成有去接、手也碰到，只是球彈飛 */
+          const dz = (B.z - a.z) * sd; vmAiTouch(a, sd * (2 + G.gameRandom() * 8.5), a.z + G.rkGauss() * 3.5, 0.4 + G.gameRandom() * 2.6, 0.8 + G.gameRandom() * 0.7, 1.2, 'bump', Math.abs(dz) < 0.35 ? 10 : dz > 0 ? 11 : 12, true); a.swingT = 1.25; return;
+        }
         if (fast && !onLine) {   // 沒對到球路：撲過去撈，球高高的落在自己附近（往場中間一點），讓隊友修正
           const dz = (B.z - a.z) * sd;
           vmAiTouch(a, sd * G.clamp(Math.abs(a.x) - 0.5, 2.2, 7), a.z * 0.6, 1.0, 1.5, 0.8 + L.passErr, 'bump', Math.abs(dz) < 0.35 ? 10 : dz > 0 ? 11 : 12); a.swingT = 1.25; return;
@@ -306,7 +331,7 @@ export function createAi(G) {
       if (!pHi && dh < 1.2 && B.y < 1.5 && B.y > 0.35 && B.vy < 0 && G.VM.six) {
         vmAiSetAttack(a, P, B, vm6ChooseSet(a, B), true); return;
       }
-      if (!pHi && dh < 1.2 && B.y < 1.5 && B.y > 0.35 && B.vy < 0) { const ap = G.vmPos(P.attacker) || { z: 0 }; vmAiTouch(a, sd * 1.2, G.clamp(ap.z, -3.6, 3.6), 2.9, 1.3, G.vmLv(a).setErr * 1.5, 'set', 3); return; }   // 傳得太低：低手墊舉
+      if (!pHi && dh < 1.2 && B.y < 1.5 && B.y > 0.35 && B.vy < 0) { const ap = G.vmPos(P.attacker) || { z: 0 }; vmAiTouch(a, sd * 1.2, G.clamp(ap.z, -3.6, 3.6), 2.9, 1.3, aiLv(a).setErr * 1.5, 'set', 3); return; }   // 傳得太低：低手墊舉
       const activeCall = a.team === G.vmTeamOf(G.vmMe()) && G.VM.call && G.VM.t - G.VM.call.t < 8 ? G.VM.call : null;
       const qmb = G.VM.six && !G.vmSmallCount() && (!activeCall || (activeCall.n === 2 && activeCall.v !== 'high3')) && !P.fix && (!P.grade || P.grade === 'A') ? vm6AirMB(a.team, a.id) : null, early = !!qmb && dh < 1.45 && B.y < 3.8 && B.y > 1.8;
       if (early && B.y > 2.9 && a.y <= 0 && a.vy <= 0) { a.vy = aiJump(a, 2.6, 'set'); }   // 球還很高：舉球員跳起來舉（跳離地 0.2 m 以上或球掉到 2.6 m 以下才碰球，畫面上手摸得到）
@@ -326,21 +351,21 @@ export function createAi(G) {
         // 修正球：傳得不到位（C）、離網太遠、或不是舉球員在舉（舉球員追不到、第一球是他接的）→ 又高又慢的高球到兩邊（大多 4 號位），比較不準
         const far = Math.max(0, Math.abs(a.x) - 2.6), fixS = !early && call !== 2 && (P.fix || far > 0.8 || (G.VM.six && !G.vmSmallCount() && G.VM.role[a.id] !== 'S' && !G.vmPro(a)));   // 小人數沒有專職舉球員：誰舉都照正常舉
         if (fixS) {
-          const e = G.vmLv(a).setErr * (G.VM.six && !G.vmSmallCount() && G.VM.role[a.id] !== 'S' ? 2.2 : 1.3) * (1 + 0.15 * far), lz = G.VM.six ? (call === 3 ? -sd : sd) * 3.0 : G.clamp(ap.z, -3.3, 3.3);
+          const e = aiLv(a).setErr * (G.VM.six && !G.vmSmallCount() && G.VM.role[a.id] !== 'S' ? 2.2 : 1.3) * (1 + 0.15 * far), lz = G.VM.six ? (call === 3 ? -sd : sd) * 3.0 : G.clamp(ap.z, -3.3, 3.3);
           vmAiTouch(a, sd * 1.3, lz, 3.1, 1.45 + far * 0.06, e, 'set', far > 2.5 || B.y < 1.6 ? 3 : 2);
           P.fix = true; if (pick && P.stage === 2) P.attacker = pick.id;
           return;
         }
         // 有喊球就照喊的舉：快攻＝在舉球員旁邊、又低又快；4 號位／2 號位＝高球到兩邊；沒喊就舉到攻擊手那邊
-        if (call === 2 && callV === 'high3') { vmAiTouch(a, sd * 1.0, G.VM.six ? G.clamp(ap.z, -1.2, 1.2) : 0, 2.95, 1.1, G.vmLv(a).setErr, 'set', 2); P.td = true; }   // 3 號位高球：打時間差
-        else if (call === 2 && G.VM.six) vmAiTouch(a, sd * G.clamp(Math.abs(ap.x ?? 1) - 0.1, 0.7, 1.4), G.clamp(ap.z, a.z - 1.6, a.z + 1.6), 3.05, 0.19, G.vmLv(a).setErr * 0.4, 'set', 2);   // 6 對 6 快攻：又低又快直接送到已經跳起來的中間手手上
-        else if (call === 2) vmAiTouch(a, sd * 0.75, G.clamp(ap.z, a.z - 1.5, a.z + 1.5), 2.95, 0.32, G.vmLv(a).setErr * 0.6, 'set', 2);
-        else if (call === 1 || call === 3) { const flat = callV ? callV === 'flat' : G.gameRandom() < (G.vmLv(a).flat || 0); vmAiTouch(a, sd * 1.0, (call === 1 ? sd : -sd) * 3.3, 2.95, flat ? 0.82 : 1.2, G.vmLv(a).setErr, 'set', 2); }   // 平球：又平又快（喊的照喊，沒喊照程度自己選）
-        else if (call === 6) { vmAiTouch(a, sd * 1.0, G.clamp(ap.z, -1.2, 1.2), 2.95, 1.1, G.vmLv(a).setErr, 'set', 2); P.td = true; }   // 3 號位高球：打時間差
-        else if (call === 4) vmAiTouch(a, sd * 3.6, 0, 3.0, 1.2, G.vmLv(a).setErr, 'set', 2);
-        else if (call === 5) vmAiTouch(a, sd * 3.6, -sd * 3.0, 3.0, 1.3, G.vmLv(a).setErr, 'set', 2);
-        else if (call === 7) vmAiTouch(a, sd * 3.6, sd * 3.0, 3.0, 1.3, G.vmLv(a).setErr, 'set', 2);   // 後排 5 號位（左邊後排攻擊）   // 右邊後排攻擊（舉對在後排時）
-        else vmAiTouch(a, sd * 1.0, G.clamp(ap.z, -3.6, 3.6), 2.85, G.gameRandom() < (G.vmLv(a).flat || 0) ? 0.85 : 1.25, G.vmLv(a).setErr, 'set', 2);   // 2 對 2：照程度有時舉平球
+        if (call === 2 && callV === 'high3') { vmAiTouch(a, sd * 1.0, G.VM.six ? G.clamp(ap.z, -1.2, 1.2) : 0, 2.95, 1.1, aiLv(a).setErr, 'set', 2); P.td = true; }   // 3 號位高球：打時間差
+        else if (call === 2 && G.VM.six) vmAiTouch(a, sd * G.clamp(Math.abs(ap.x ?? 1) - 0.1, 0.7, 1.4), G.clamp(ap.z, a.z - 1.6, a.z + 1.6), 3.05, 0.19, aiLv(a).setErr * 0.4, 'set', 2);   // 6 對 6 快攻：又低又快直接送到已經跳起來的中間手手上
+        else if (call === 2) vmAiTouch(a, sd * 0.75, G.clamp(ap.z, a.z - 1.5, a.z + 1.5), 2.95, 0.32, aiLv(a).setErr * 0.6, 'set', 2);
+        else if (call === 1 || call === 3) { const flat = callV ? callV === 'flat' : G.gameRandom() < (aiLv(a).flat || 0); vmAiTouch(a, sd * 1.0, (call === 1 ? sd : -sd) * 3.3, 2.95, flat ? 0.82 : 1.2, aiLv(a).setErr, 'set', 2); }   // 平球：又平又快（喊的照喊，沒喊照程度自己選）
+        else if (call === 6) { vmAiTouch(a, sd * 1.0, G.clamp(ap.z, -1.2, 1.2), 2.95, 1.1, aiLv(a).setErr, 'set', 2); P.td = true; }   // 3 號位高球：打時間差
+        else if (call === 4) vmAiTouch(a, sd * 3.6, 0, 3.0, 1.2, aiLv(a).setErr, 'set', 2);
+        else if (call === 5) vmAiTouch(a, sd * 3.6, -sd * 3.0, 3.0, 1.3, aiLv(a).setErr, 'set', 2);
+        else if (call === 7) vmAiTouch(a, sd * 3.6, sd * 3.0, 3.0, 1.3, aiLv(a).setErr, 'set', 2);   // 後排 5 號位（左邊後排攻擊）   // 右邊後排攻擊（舉對在後排時）
+        else vmAiTouch(a, sd * 1.0, G.clamp(ap.z, -3.6, 3.6), 2.85, G.gameRandom() < (aiLv(a).flat || 0) ? 0.85 : 1.25, aiLv(a).setErr, 'set', 2);   // 2 對 2：照程度有時舉平球
         if (pick && G.VM.poss[a.team] && G.VM.poss[a.team].stage === 2) G.VM.poss[a.team].attacker = pick.id;
       }
     } else if (P.attacker === a.id && st === 2) {
@@ -398,7 +423,7 @@ export function createAi(G) {
     G.vmOnTouch(b, a.id, kind);
   }
   function vmPickGap(a, sd, x0, x1, zMax) {
-    const opp = G.vmOppPos(a.team), L = G.vmLv(a); let best = null;
+    const opp = G.vmOppPos(a.team), L = aiLv(a); let best = null;
     for (let i = 0; i < 12; i++) {
       const tx = -sd * (x0 + G.gameRandom() * (x1 - x0)), tz = (G.gameRandom() - 0.5) * 2 * zMax, d = Math.min(9, ...opp.map((q) => Math.hypot(q.x - tx, q.z - tz)));
       const score = d + G.rkGauss() * (1.2 - L.blockSkill) * 1.5;
@@ -408,10 +433,11 @@ export function createAi(G) {
   }
   function vmAiSpike(a, sd) {
     if (!vmAiOwnSide(a)) return;
-    const b = G.VM.ball, r = G.gameRandom(), L = G.vmLv(a), [ax0, az0] = G.vmW(a.x - sd * 0.25, a.z), p = b.m.position.clone().lerp(new G.THREE.Vector3(ax0, a.y + 2.45, az0), 0.7);
-    const gap = vmPickGap(a, sd, 2.5, 8.3, 3.9), netGuard = G.vmOppPos(a.team).some((q) => Math.abs(q.x) < 2.5);
-    const fixB = !!(G.VM.poss[a.team] && G.VM.poss[a.team].fix), Lo = L.out * (fixB ? 1.6 : 1), Lt = L.tip + (fixB ? 0.08 : 0), Ln = L.net * (fixB ? 1.6 : 1);   // 修正球：打不重、出界掛網多、常常吊
-    let tx = gap.tx, tz = gap.tz, spd = (L.spike[0] + G.gameRandom() * (L.spike[1] - L.spike[0])) * (0.6 + 0.4 * aiEff(a)) * (fixB ? 0.85 : 1), tip = false;
+    const b = G.VM.ball, r = G.gameRandom(), L = aiLv(a), [ax0, az0] = G.vmW(a.x - sd * 0.25, a.z), p = b.m.position.clone().lerp(new G.THREE.Vector3(ax0, a.y + 2.45, az0), 0.7);
+    { const p0 = b.m.position; if (p.distanceTo(p0) > 0.06) p.copy(p0.clone().add(p.clone().sub(p0).setLength(0.06))); }   /* 出手點跟 G.vbLaunch 一樣（球最多被拉 6 cm）：以前用手的位置算過網高度，比實際高了快 10 cm，以為過得去其實掛網 */
+    const BR = aiBrain(a), gap = vmPickGap(a, sd, BR.spkMinX, 8.3, 3.9), netGuard = G.vmOppPos(a.team).some((q) => Math.abs(q.x) < 2.5);
+    const fixB = !!(G.VM.poss[a.team] && G.VM.poss[a.team].fix), Lo = L.out * (fixB ? 1.6 : 1), Lt = L.tip * BR.tipK + (fixB ? 0.08 : 0), Ln = L.net * (fixB ? 1.6 : 1);   // 修正球：打不重、出界掛網多、常常吊
+    let laneOk = false, rolled = false, lob = false, overTip = false, tx = gap.tx, tz = gap.tz, spd = (L.spike[0] + G.gameRandom() * (L.spike[1] - L.spike[0])) * (0.6 + 0.4 * aiEff(a)) * (fixB ? 0.85 : 1), tip = false;
     const mix = G.gameRandom();
     const sup = L.pro && !fixB && G.VM.six && G.ROLE_SUPER[G.VM.role[a.id]] && G.gameRandom() < 0.25 ? G.ROLE_SUPER[G.VM.role[a.id]] : null;   // 企聯技能：大砲／舉對打到紫色區
     if (sup) { spd = L.spike[1] * sup.pw * (0.6 + 0.4 * aiEff(a)); const g2 = vmPickGap(a, sd, 2.5, 6.5, 3.9); tx = g2.tx; tz = g2.tz; }
@@ -419,25 +445,53 @@ export function createAi(G) {
     else if (mix > 0.9) { spd = 12 + G.gameRandom() * 2.5; const g2 = vmPickGap(a, sd, 6.5, 8.2, 3.9); tx = g2.tx; tz = g2.tz; }   // 輕打：吊到後場深角
     if (r < Lo) { if (G.gameRandom() < 0.5) tx = -sd * (9.5 + G.gameRandom() * 1.8); else tz = Math.sign(tz || 1) * (4.8 + G.gameRandom() * 1.2); }
     else if (!netGuard && r < Lo + Lt) { tip = true; tx = -sd * (1.5 + G.gameRandom() * 1.5); }   // 網前沒人才吊，吊在網後
+    /* 2026-12-06 看攔網再打（6 對 6 一半的扣球打進攔網手裡）：網前準備攔的人（跳起來的、正在攔的 AI、貼網的真人）擋住的線路先避開，
+       看得懂才換方向（程度低常看不懂、照打）；整個都被封住才照下面的打手出界／繞手 */
     if (!tip && r >= Lo) {
+      const walls = []; for (const id of G.VM.team[1 - a.team]) { const o = G.VM.ai.get(id), q = o ? null : G.vmPos(id);
+        if (o) { if ((o.blk || o.y > 0.05) && Math.abs(o.x) < 1.5) walls.push((o.blk && o.y <= 0.05 ? o.tz : o.z) + (o.bs || 0)); } else if (q && Math.abs(q.x) < 1.3) walls.push(q.z); }
+      const ax = Math.max(0.3, Math.abs(a.x)), into = (x0, z0) => { const f = ax / (ax + Math.abs(x0)), zn = a.z + (z0 - a.z) * f; return walls.some((w) => Math.abs(zn - w) < 0.45 + G.BALL_R + 0.03); };
+      if (walls.length && !into(tx, tz)) laneOk = true;
+      else if (walls.length && G.gameRandom() > L.judge) {
+        // 整個場地照格子找一遍沒被手擋住的線路（斜線、直線、深角），挑離對方防守最遠的（程度低的判斷有雜訊）
+        const opp = G.vmOppPos(a.team); let best = null;
+        for (let i = 0; i < 6; i++) for (let j = 0; j < 25; j++) {
+          const cx = -sd * (Math.max(2.5, BR.spkMinX) + i * 1.15), cz = -4.2 + j * 0.35; if (Math.abs(cx) > 8.6 || into(cx, cz)) continue;
+          const sc = Math.min(9, ...opp.map((q) => Math.hypot(q.x - cx, q.z - cz))) + G.rkGauss() * L.judge * 1.5;
+          if (!best || sc > best.score) best = { tx: cx, tz: cz, score: sc };
+        }
+        if (best) { tx = best.tx; tz = best.tz; laneOk = true; }
+        else {   // 整個被封住：吊過攔網落在他身後，或輕打越過手到後場深角；剩下的硬打（交給下面的打手出界／繞手）
+          const u = G.gameRandom(), wz = walls[0], away = Math.sign(a.z - wz) || (G.gameRandom() < 0.5 ? 1 : -1);
+          if (u < 0.15 * BR.tipK) { overTip = true; tip = true; tx = -sd * (2.0 + G.gameRandom() * 1.6); tz = G.clamp(wz + away * (0.8 + G.gameRandom() * 1.2), -4.0, 4.0); }
+          else if (u < 0.15 * BR.tipK + 0.2) { lob = true; const g4 = vmPickGap(a, sd, 6.0, 8.4, 3.9); tx = g4.tx; tz = g4.tz; }
+        }
+      }
+    }
+    if (!tip && !lob && !laneOk && r >= Lo) {   // 有空檔就照空檔打；被封住才打手出界／繞手
       const bl = vmBlockerFacing(a);
       if (bl) {
         const rc = G.gameRandom(), side = Math.sign(bl.z) || (G.gameRandom() < 0.5 ? 1 : -1), f = Math.max(0.15, Math.abs(a.x) / (Math.abs(a.x) + Math.abs(tx)));
-        if (rc < 0.15 + 0.35 * L.blockSkill) { tz = G.clamp(a.z + (bl.z + side * 0.55 - a.z) / f, -4.4, 4.4); spd = Math.max(spd, L.spike[1] * 0.95); }   // 打手出界：瞄外側那隻手、用力，落點壓邊線
-        else if (rc < 0.45 + 0.35 * L.blockSkill) tz = G.clamp(a.z + (bl.z - side * 1.0 - a.z) / f, -4.2, 4.2);   // 繞手：打攔網沒封到的裡面那邊
+        if (rc < (0.15 + 0.35 * L.blockSkill) * BR.tool) { tz = G.clamp(a.z + (bl.z + side * 0.55 - a.z) / f, -4.4, 4.4); spd = Math.max(spd, L.spike[1] * 0.95); }   // 打手出界：瞄外側那隻手、用力，落點壓邊線
+        else if (rc < (0.45 + 0.35 * L.blockSkill) * BR.tool) tz = G.clamp(a.z + (bl.z - side * 1.0 - a.z) / f, -4.2, 4.2);   // 繞手：打攔網沒封到的裡面那邊
       }
     }
     const [wx, wz] = G.vmW(tx, tz);
     let v;
-    if (tip) { const T = 0.85; v = new G.THREE.Vector3((wx - p.x) / T, (G.BALL_R - p.y) / T + 4.9 * T, (wz - p.z) / T); }
+    if (tip || lob) { const T = lob ? 1.45 : overTip ? 1.2 : 0.85; v = new G.THREE.Vector3((wx - p.x) / T, (G.BALL_R - p.y) / T + 4.9 * T, (wz - p.z) / T); }   // 吊過攔網、輕打越過手：弧線拉高
     else {
       v = G.vbShotVel(p, wx, wz, spd);
       const netY = (vv) => { for (let t = 0.01; t < 2; t += 0.01) { const [l] = G.vmL(p.x + vv.x * t, p.z + vv.z * t); if (Math.sign(l) !== sd) return p.y + vv.y * t - 4.9 * t * t; } return 99; };
       // 過網：先往深處打（速度不變），還不夠才放慢一點；不會變成慢慢飄過去的球
-      if (r > Lo + Lt + Ln || (netGuard && r >= Lo && r < Lo + Lt)) { let sp2 = spd; for (let i = 0; i < 12 && netY(v) < G.NETS[G.state.net].h + G.BALL_R + 0.08; i++) { if (i < 6 && Math.abs(tx) < 8.4) tx -= sd * 0.6; else sp2 *= 0.92; const w2 = G.vmW(tx, tz); v = G.vbShotVel(p, w2[0], w2[1], sp2); } }
+      if (r > Lo + Lt + Ln || (netGuard && r >= Lo && r < Lo + Lt)) { let sp2 = spd; for (let i = 0; i < 12 && netY(v) < G.NETS[G.state.net].h + G.BALL_R + 0.08; i++) { if (i < 6 && Math.abs(tx) < 8.4) tx -= sd * 0.6; else sp2 *= 0.92; const w2 = G.vmW(tx, tz); v = G.vbShotVel(p, w2[0], w2[1], sp2); }
+        /* 2026-12-06：球太低（離網近、只比網高一點）硬扣一定掛網（6 對 6 每 100 分有 45 分是這樣丟的）→ 跟真人一樣改輕打：往上帶過網、落到後場空檔 */
+        if (netY(v) < G.NETS[G.state.net].h + G.BALL_R + 0.06) { rolled = true; const g3 = vmPickGap(a, sd, 4.5, 8.2, 3.6), w3 = G.vmW(g3.tx, g3.tz), T = 0.95 + 0.25 * G.gameRandom(); v = new G.THREE.Vector3((w3[0] - p.x) / T, (G.BALL_R - p.y) / T + 4.9 * T, (w3[1] - p.z) / T); } }
     }
     b.mine = false; a.pose = 4; a.swingT = 0.35; aiPay(a, tip ? 'tip' : 'spike');
     G.vbLaunch(b, p, v, tip ? 'tip' : 'spike', 0.85);
+    b.shot = tip ? (overTip ? 'overTip' : 'tip') : lob ? 'lob' : rolled ? 'roll' : 'hard';   // 量測用：這一球是哪種攻擊
+    // 重扣：對面防守的人要一點時間才反應得過來（球越快越久；以前企聯 0.06 秒就開始跑到落點，幾乎每球都救得起來）
+    const vs = v.length(); if (!tip && vs > 14) for (const id of G.VM.team[1 - a.team]) { const o = G.VM.ai.get(id); if (o) o.reactAt = Math.max(o.reactAt || 0, G.VM.t + aiLv(o).react + 0.16 * G.clamp((vs - 12) / 14, 0, 1)); }
     G.vmOnTouch(b, a.id, tip ? 'tip' : 'spike');
   }
   function vmLetGo(team, b) {
@@ -447,7 +501,7 @@ export function createAi(G) {
     if (Math.sign(lx) !== G.vmSide(team)) return false;
     const key = G.VM.srvSeq * 1000 + G.VM.touch.n * 10 + (G.VM.touch.team + 1) + (G.VM.touch.blk ? 500 : 0);
     const C = G.VM.letGo || (G.VM.letGo = [{}, {}]);
-    if (C[team].key !== key) { const ids = G.VM.team[team].filter((id) => G.VM.ai.has(id)), L = ids.length ? G.vmLv(G.VM.ai.get(ids[0])) : G.VM_LEVELS[2]; C[team] = { key, noise: G.rkGauss() * (L.judge ?? 0.3) * 0.5, v: false }; }
+    if (C[team].key !== key) { const ids = G.VM.team[team].filter((id) => G.VM.ai.has(id)), L = ids.length ? aiLv(G.VM.ai.get(ids[0])) : G.VM_LEVELS[2]; C[team] = { key, noise: G.rkGauss() * (L.judge ?? 0.3) * 0.5, v: false }; }
     const c = C[team], outBy = Math.max(Math.abs(lx) - 9, Math.abs(lz) - 4.5) - G.BALL_R + c.noise - (b.float ? 0.6 : 0);   // 飄球不好預測：靠近邊線的保守接
     c.v = outBy > 0 && G.VM.touch.team !== team;   // 對面打的／發球（含被對方攔網碰回來的）：放掉；自己隊碰過的（含自己攔網碰出去的 touch out）：去追救
     return c.v;
@@ -617,7 +671,7 @@ export function createAi(G) {
     if (!coming) {
       const th = vmThreat(a.team), base = vm6Spot(a.team, a.id, 'defense');
       const f = th && G.vm6Front(a.id) ? vm6OffBlock(a, th) : th ? vmDefSpot(a, th, (id) => !G.vm6Front(id), base) : base; a.tx = f.x; a.tz = f.z;   // 後排：站到攔網擋不到的空位
-      a.reactAt = G.VM.t + G.vmLv(a).react; if (G.VM.touch.team !== a.team) G.VM.poss[a.team] = null; return;
+      a.reactAt = G.VM.t + aiLv(a).react; if (G.VM.touch.team !== a.team) G.VM.poss[a.team] = null; return;
     }
     if (G.VM.touch.team !== a.team && G.VM.poss[a.team] && G.VM.poss[a.team].stage > 0) G.VM.poss[a.team] = null;   // 球剛從對面過來：重新分工
     const P = vm6Possession(a.team, B); if (!P) return;
@@ -772,7 +826,7 @@ export function createAi(G) {
     const L = zone ? G.clamp(zone.L, -3.0, 3.0) : pick.n === 7 || pick.n === 1 ? 3 : pick.n === 5 || pick.n === 3 ? -3 : 0;
     // 所有人數共用：依選中的攻擊手是否在後排決定球深度，修正球與低手舉球也不能強制送到網前。
     const T = (low ? 1.65 : fix ? 1.5 : 1.3) + Math.min(far, 4) * 0.06;
-    vmAiTouch(a, sd * (back ? 4.4 : 1.2), sd * L, 3.1, T, Math.min(G.vmLv(a).setErr * (fix ? 1.5 : 1), 0.5), 'set', low ? 3 : 2, false, back);
+    vmAiTouch(a, sd * (back ? 4.4 : 1.2), sd * L, 3.1, T, Math.min(aiLv(a).setErr * (fix ? 1.5 : 1), 0.5), 'set', low ? 3 : 2, false, back);
     if (G.VM.poss[a.team]?.stage === 2) { G.VM.poss[a.team].attacker = pick.id; G.VM.poss[a.team].fix = fix; G.VM.poss[a.team].td = false; }
   }
   function vmSmallChooseSet(a,B) {
@@ -795,7 +849,7 @@ export function createAi(G) {
     if(!live)return;
     const B=G.vmBallL(b),land=G.vmPredL(B,G.BALL_R);
     const coming=G.VM.touch.team!==a.team&&(Math.sign(B.x)===sd||(Math.sign(B.vx)===sd&&land&&Math.sign(land.x)===sd))&&!vmLetGo(a.team,b);
-    if(!coming){const f=vm6Spot(a.team,a.id,'defense');a.tx=f.x;a.tz=f.z;a.reactAt=G.VM.t+G.vmLv(a).react;return;}
+    if(!coming){const f=vm6Spot(a.team,a.id,'defense');a.tx=f.x;a.tz=f.z;a.reactAt=G.VM.t+aiLv(a).react;return;}
     // With no teammate, reuse the existing rescue/free-ball action for a one-touch return.
     if(G.VM.t>=a.reactAt)vmAiRole(a,{stage:2,passer:a.id,setter:null,attacker:null},B,sd);
   }

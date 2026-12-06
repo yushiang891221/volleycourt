@@ -23,7 +23,10 @@ function aiScript() {
   const body = ai.slice(ai.indexOf('export function createAi(G) {') + 'export function createAi(G) {'.length, ai.lastIndexOf('  return {'));
   const plain = body.replace(/\b([A-Za-z_$][\w$]*): G\.\1\b/g, '$1').replace(/(?<![\w$.])G\.([A-Za-z_$][\w$]*)/g, '$1')
     .replace(/^  (async )?function ([A-Za-z_$][\w$]*)\(/gm, (m, as, n) => `__ai.${n} = ${as || ''}function ${n}(`);
-  return 'if (typeof gameRandom === "undefined") globalThis.gameRandom = () => Math.random();\nvar __ai = {};\n' + plain + '\nfunction aiEngine() { return __ai; }\n';
+  // 能力卡／戰術腦（engine/ai-brain.js）一起放進去；AI 內部的小工具（aiLv、aiBrain…遊戲沒有轉接的）用環境全域的名字也找得到
+  const brain = fs.readFileSync(path.join(root, 'engine', 'ai-brain.js'), 'utf8').replace(/^export /gm, '');
+  return 'if (typeof gameRandom === "undefined") globalThis.gameRandom = () => Math.random();\n' + brain + '\nvar __ai = {};\n' + plain +
+    '\nfor (const k of ["aiLv", "aiBrain", "vmDefPlan", "vmDefSpot"]) if (typeof globalThis[k] === "undefined" && __ai[k]) globalThis[k] = __ai[k];\nfunction aiEngine() { return __ai; }\n';
 }
 function installAi(vm) {
   if (vm.__aiInstalled) return; vm.__aiInstalled = true;

@@ -43,6 +43,11 @@ export class MatchHost {
     this.frameAcks = d.requireFrameAck ? new Map(seats.flat().filter(Boolean).map(id => [id, performance.now()])) : null;
     this.frameTimes.clear(); this.paused = false;
     if (d.six) g.vm6Start(c, d.sg === 1 ? 1 : -1, {}, seats); else g.vmStart(c, d.sg === 1 ? 1 : -1, null, [], seats);
+    // 2026-12-06：AI 帳號的能力卡（伺服器配對時給的；每項限制在 ±0.45，網頁送來的也不能超過）
+    const bots = d.rules && d.rules.bots && typeof d.rules.bots === 'object' ? d.rules.bots : {};
+    for (const [id, a] of g.VM.ai) { const p = bots[id] && bots[id].prof; if (!p || typeof p !== 'object' || !p.s || typeof p.s !== 'object') continue;
+      const s = {}; for (const [k, v] of Object.entries(p.s)) if (Number.isFinite(v)) s[k] = Math.max(-0.45, Math.min(0.45, v));
+      a.prof = { style: Number.isInteger(p.style) ? p.style : 0, s }; }
     // 真人暱稱（房主開賽時給的）：播報（例如「發球超過 8 秒（小明）」）、結算才不會寫「球友」
     const names = d.names && typeof d.names === 'object' ? d.names : {};
     for (const id of seats.flat()) if (id && typeof names[id] === 'string' && names[id].trim()) { const n = names[id].trim().slice(0, 24); g.VM.names[id] = n; if (g.VM.startData?.names) g.VM.startData.names[id] = n; }

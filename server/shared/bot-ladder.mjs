@@ -85,7 +85,7 @@ export function createBotLadder({ busy = () => false, log = (...a) => console.lo
     const all = [...bots.values()], first = all[Math.floor(Math.random() * all.length)];
     const group = [first, ...pick(mode, ratingOf(first, mode), 2 * n - 1, new Set([first.id]))].sort((a, b) => ratingOf(b, mode) - ratingOf(a, mode));
     const teams = [[], []]; group.forEach((b, i) => teams[[0, 1, 1, 0][i % 4]].push(b));   // 蛇形分隊：兩隊分數差不多
-    const w = worker = new Worker(new URL('./bot-sim-worker.mjs', import.meta.url), { workerData: { six: n === 6, lvs: teams.map(t => t.map(b => b.skill)), names: teams.map(t => t.map(b => b.name)), seed: 1 + Math.floor(Math.random() * 2e9) } });
+    const w = worker = new Worker(new URL('./bot-sim-worker.mjs', import.meta.url), { workerData: { six: n === 6, lvs: teams.map(t => t.map(b => b.skill)), names: teams.map(t => t.map(b => b.name)), ids: teams.map(t => t.map(b => b.id)), seed: 1 + Math.floor(Math.random() * 2e9) } });
     const t0 = Date.now();
     w.once('message', async res => {
       if (worker !== w) return; worker = null;
