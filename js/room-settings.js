@@ -1,7 +1,7 @@
 /* Additional room-settings message only; existing game/presence payloads stay unchanged. */
 (() => {
   'use strict';
-  window.createRoomSettings = ({id, creator=false, preferredHost='', send, changed, speed=.7, count=2, courtOf=()=>null}) => {
+  window.createRoomSettings = ({id, creator=false, preferredHost='', send, changed, speed=.7, count=2, courtOf=()=>null, sideOf=()=>null}) => {   /* sideOf(id)：站在哪個半場（0＝左隊、1＝右隊、不在場上＝null） */
     let order=[], settled=false, revision=0, timer, retry, beat=0, tactics='roles', lv=3, to=25, bestOf=1, view='free';   // lv＝AI 強度（隊友和對手一樣）、to＝每局分數、bestOf＝局數、view＝比賽中的視角（free 自由、first 只能第一人稱、third 只能第三人稱）
     count = Number.isInteger(count) && count>=1 && count<=6 ? count : 2;
     let flow={phase:'waiting',ready:[],picks:[],court:null,deadline:0,round:0};
@@ -21,7 +21,9 @@
       if(!flow.ready.length){waiting();commit();return;}
       for(const who of flow.ready)if(!flow.picks.includes(who)){
         const totals=[0,1].map(t=>flow.picks.slice(t*count,(t+1)*count).filter(Boolean).length);
-        const team=flow.lock&&flow.lock[who]!=null?flow.lock[who]:totals[0]<=totals[1]?0:1;   /* 積分賽：隊伍是配對分好的，只補到自己隊上 */
+        const free=t=>flow.picks.some((x,k)=>!x && Math.floor(k/count)===t), side=sideOf(who);
+        /* 積分賽：隊伍是配對分好的，只補到自己隊上；自訂房間：沒點位置的人照他站的半場（2026-12-07 使用者：4 人進場被亂分隊——以前一律塞到人少的那隊） */
+        const team=flow.lock&&flow.lock[who]!=null?flow.lock[who]:(side===0||side===1)&&free(side)?side:totals[0]<=totals[1]?0:1;
         const slot=flow.picks.findIndex((x,k)=>!x && Math.floor(k/count)===team);
         if(slot>=0)flow.picks[slot]=who;
       }
@@ -118,7 +120,9 @@
         if(!settled||host()!==id||flow.phase!=='waiting')return false;
         flow.ready=flow.ready.filter(x=>courtOf(x)===flow.court);
         if(!flow.ready.length){flow.court=null;commit();return false;}
-        flow.phase='pick';flow.picks=Array(count*2).fill(null);flow.deadline=Date.now()+15000;flow.round++;commit();return true;
+        flow.phase='pick';flow.picks=Array(count*2).fill(null);
+        for(const who of flow.ready){const t=sideOf(who),k=t===0||t===1?flow.picks.findIndex((x,j)=>!x && Math.floor(j/count)===t):-1;if(k>=0)flow.picks[k]=who;}   /* 選位一開始先照站的半場排好（還是可以自己換位置） */
+        flow.deadline=Date.now()+15000;flow.round++;commit();return true;
       },
       end(){if(host()!==id)return false;waiting();commit();return true;},
       setSpeed(n){if(!settled||host()!==id||!validSpeed(n))return false;speed=n;commit();return true;},

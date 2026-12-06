@@ -18,6 +18,11 @@ function roomCourtOf(id) {
   const p = id === vmMe() ? walk : NET.peers.get(id); if (!p) return null;
   const ct = courtAt(p.x, p.z, true); return ct && Math.abs(ct.lx) <= 9 && Math.abs(ct.lz) <= 4.5 ? ct.c.id : null;
 }
+// 站在哪個半場：左隊（球場座標 x<0，開賽 sd=-1）＝0、右隊＝1；網子附近或場外＝null
+function roomSideOf(id) {
+  const p = id === vmMe() ? walk : NET.peers.get(id); if (!p) return null;
+  const ct = courtAt(p.x, p.z, true); return ct && Math.abs(ct.lx) >= 0.3 && Math.abs(ct.lx) <= 12 && Math.abs(ct.lz) <= 7 ? (ct.lx < 0 ? 0 : 1) : null;
+}
 function rankedPlacementPlan() {
   try { const saved = JSON.parse(sessionStorage.getItem('vb.ranked')); return saved?.room === NET.room && saved?.me === NET.me ? saved.plan : null; }
   catch (_) { return null; }
@@ -325,7 +330,7 @@ async function netJoin(room) {
   if (others.length >= NET_MAX) { tx.close(); NET.on = false; NET.tx = null; netStatus(`房間 ${room} 已經滿了（最多 ${NET_MAX} 人）`, 'warn'); return; }
   const used = new Set(others.map((m) => m.c)), color = NET_COLORS.find((c) => !used.has(c)) || NET_COLORS[0];
   NET.color = color;
-  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
+  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, sideOf: roomSideOf, send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
   await tx.enter({ n: NET.name, c: color });
   for (const m of others) netPeer(m.id, m);
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
