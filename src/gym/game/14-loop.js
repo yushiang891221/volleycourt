@@ -62,7 +62,7 @@ function drawFrame(force) {
   if (mode === 'plan' || !state) return;
   if (RP.on) updateReplay(dt); else if (walk.on) { if (window.__rkOn) rkUpdate(dt); else updateWalk(dt); watchPerf(dt); } else { if (moveEditCam(dt)) renderUntil = Math.max(renderUntil, now + 200); controls.update(); }
   frameNo++;
-  ambTick();   /* 球館底噪、觀眾、練習 lo-fi（11-z-ambience.js） */
+  ambTick();   /* 觀眾、DJ、練習 lo-fi（11-z-ambience.js） */
   const e = camera.matrixWorld.elements, pr = camera.projectionMatrix.elements;
   const key = e[12].toFixed(3) + e[13].toFixed(3) + e[14].toFixed(3) + e[8].toFixed(4) + e[9].toFixed(4) + e[10].toFixed(4) + pr[8].toFixed(4) + pr[9].toFixed(4) + pr[0].toFixed(4);
   const camMoved = key !== lastCamKey; lastCamKey = key;
