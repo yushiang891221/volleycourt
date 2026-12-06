@@ -221,3 +221,5 @@ html #tutorial-welcome .eyebrow { display: inline-block; color: var(--po-cream);
 #intro .intro-account .intro-switch { margin: 0; width: 30px; height: 30px; min-height: 0; padding: 0; display: grid; place-items: center; color: var(--po-cream); background: transparent; border: 1px solid rgba(255,244,223,.3); border-radius: 6px; }
 #intro .intro-account .intro-switch svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 #intro .intro-account .intro-switch:hover { color: var(--po-sun); border-color: var(--po-sun); }
+/* 12-06 使用者：玩家名單最下面的註解（載入中／重新連線／同步說明）不要，一律不顯示 */
+#player-note { display: none !important; }
