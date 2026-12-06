@@ -1,7 +1,7 @@
-// ---- 比賽氣氛音效（2026-12-06 使用者選 1／2／4／5）：觀眾反應、哨音種類＋記分板＋賽末點提示、死球時間 DJ 音樂、練習模式 lo-fi
+// ---- 比賽氣氛音效（2026-12-06 使用者選 1／2／4／5）：觀眾反應、哨音種類＋記分板＋賽末點提示、死球時間 DJ 音樂、練習模式 lo-fi（音樂 12-06 改成真實曲子）
 //   全部在自己電腦用 WebAudio 合成（不下載音檔、不多傳任何連線訊息）：只靠現有的發球哨、得分事件、碰球聲觸發
 //   音量：主音量 ×「觀眾與環境」（觀眾、記分板）或 ×「音樂」（DJ、緊張鼓點、lo-fi），在設定的音效分頁調
-const AMB = { ac: null, out: null, mus: null, B: {}, P: {}, match: false, lofi: null, dj: null, djEnd: 0, djI: 0, clapT: 0, rally: 0, lastSpk: 0, wowT: 0, oohN: 0, swapSet: -1 };
+const AMB = { ac: null, out: null, mus: null, B: {}, P: {}, match: false, lofi: null, dj: null, djEnd: 0, clapT: 0, rally: 0, lastSpk: 0, wowT: 0, oohN: 0, swapSet: -1 };
 function ambPct(v) { return Math.max(0, Math.min(100, Number.isFinite(v) ? v : 100)) / 100; }
 function ambApplyVol() {
   if (!AMB.ac) return;
@@ -115,6 +115,8 @@ function ambKit(oc, inp, R, nb, ch) {
 }
 // 每一種聲音的做法（第一次要用才合成，之後留著）
 const AMB_DEF = {
+  // 攔網直接得分：播報員喊「Monster block!」（2026-12-06 使用者選的 bryce-A：Piper 語音 en_US-bryce-medium〔公有領域〕＋播報效果）
+  monsterBlock: { file: 'assets/sfx/announce-monster-block.mp3' },
   // 2026-12-06 使用者：觀眾交談、球館底噪不要（太吵太假）→ 拿掉；其他先留
   // 得分歡呼：「耶～」一起喊、音高先往上
   cheer: { sec: 2.6, tail: 1.2, ch: 2, verb: 0.9, rt: 2.0, lp: 4500, peak: 0.7, seed: 11, build(X) {
@@ -151,81 +153,30 @@ const AMB_DEF = {
   } },
   // 換場的電子喇叭
   horn: { sec: 1.0, tail: 1, ch: 2, verb: 0.5, rt: 2.0, peak: 0.5, seed: 43, build(X) { X.stab(0, 0.85, [46, 53, 58], 0.3, 1800, true); } },
-  // ---- 音樂（自己寫的，不是主題曲）：死球時間的 DJ 三種、賽末點的緊張鼓點、練習模式的 lo-fi
-  //   DJ 1：浩室（124 BPM），Am F C G，反拍貝斯＋和弦短打，最後一小節拍手加花
-  dj0: { sec: 4 * 4 * 60 / 124, tail: 1.5, loop: 'fold', verb: 0.25, rt: 1.4, peak: 0.85, seed: 51, build(X) {
-    const b = 60 / 124, s = b / 4, CH = [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]], RT = [45, 41, 48, 43];
-    for (let bar = 0; bar < 4; bar++) {
-      const t0 = bar * 16 * s;
-      for (let i = 0; i < 16; i++) {
-        const t = t0 + i * s;
-        if (i % 4 === 0) X.kick(t, 0.9);
-        if (i === 4 || i === 12) X.clapD(t, 0.5);
-        if (i % 4 === 2) { X.hat(t, 0.16, true, 0.2); X.bass(t, s * 1.6, RT[bar], 0.4); }
-        else X.hat(t, 0.05, false, -0.2);
-        if ([0, 3, 6, 10].includes(i)) X.stab(t, s * 0.9, CH[bar].map((n) => n + 12), 0.1, 2600, false, i % 2 ? 0.3 : -0.3);
-        if (bar === 3 && i >= 12) X.clapD(t, 0.2 + (i - 12) * 0.1);
-      }
-    }
-  } },
-  //   DJ 2：放克碎拍（104 BPM），Dm7－G7，銅管短打
-  dj1: { sec: 4 * 4 * 60 / 104, tail: 1.5, loop: 'fold', verb: 0.25, rt: 1.4, peak: 0.85, seed: 53, build(X) {
-    const b = 60 / 104, s = b / 4, CH = [[62, 65, 69, 72], [62, 65, 69, 72], [59, 62, 65, 67], [62, 65, 69, 72]], RT = [38, 38, 43, 38];
-    for (let bar = 0; bar < 4; bar++) {
-      const t0 = bar * 16 * s;
-      for (const i of [0, 7, 10]) X.kick(t0 + i * s, 0.85);
-      for (const i of [4, 12]) X.snare(t0 + i * s, 0.6);
-      if (bar % 2) X.snare(t0 + 15 * s, 0.25);
-      for (let i = 0; i < 16; i += 2) X.hat(t0 + i * s, i % 4 ? 0.12 : 0.07, i === 14, 0.25);
-      for (const [i, d, o] of [[0, 2, 0], [3, 1, 12], [6, 2, 0], [10, 1, 7], [11, 1, 12], [14, 2, 10]]) X.bass(t0 + i * s, s * d * 0.9, RT[bar] + o, 0.45, 520);
-      for (const i of [6, 14]) X.stab(t0 + i * s, s * 1.6, CH[bar], 0.12, 3200, true);
-    }
-  } },
-  //   DJ 3：電子（128 BPM），Em C G D，十六分音符琶音
-  dj2: { sec: 4 * 4 * 60 / 128, tail: 1.5, loop: 'fold', verb: 0.3, rt: 1.4, peak: 0.85, seed: 59, build(X) {
-    const b = 60 / 128, s = b / 4, CH = [[64, 67, 71], [60, 64, 67], [67, 71, 74], [62, 66, 69]], RT = [40, 36, 43, 38];
-    for (let bar = 0; bar < 4; bar++) {
-      const t0 = bar * 16 * s;
-      for (let i = 0; i < 16; i++) {
-        const t = t0 + i * s;
-        if (i % 4 === 0) X.kick(t, 0.9);
-        if (i === 4 || i === 12) X.clapD(t, 0.45);
-        X.hat(t, i % 2 ? 0.09 : 0.04, false, i % 2 ? 0.3 : -0.3);
-        if (i % 2 === 0) X.bass(t, s * 1.7, RT[bar], 0.38, 380);
-        const arp = CH[bar], n = arp[i % 3] + (i % 6 < 3 ? 12 : 24);
-        X.stab(t, s * 0.7, [n], 0.06, 3000 + 1500 * Math.sin(i / 16 * Math.PI), false, (i % 3 - 1) * 0.4);
-      }
-    }
-  } },
-  //   賽末點：心跳般的低鼓＋低音持續＋滴答（92 BPM，兩小節循環）
-  tense: { sec: 2 * 4 * 60 / 92, tail: 1.5, loop: 'fold', verb: 0.35, rt: 2.0, peak: 0.8, seed: 61, build(X, sec) {
-    const b = 60 / 92;
-    X.pad(0, sec + 0.4, [33, 40, 45], 0.12, 260);
-    for (let i = 0; i < 8; i++) { const t = i * b; if (i % 2 === 0) { X.kick(t, 0.9, 40); X.kick(t + b * 0.28, 0.55, 40); } X.hat(t, 0.08, false, 0.3); X.hat(t + b / 2, 0.05, false, -0.3); }
-    X.stab(6 * b, b * 2, [57, 58], 0.04, 1200, true);
-  } },
-  //   練習模式 lo-fi（76 BPM、四小節）：電鋼琴 Fmaj7 Em7 Dm7 Cmaj7、輕的鼓、黑膠沙沙聲
-  lofi: { sec: 4 * 4 * 60 / 76, tail: 2, loop: 'fold', verb: 0.3, rt: 1.6, lp: 3400, peak: 0.7, seed: 67, noiseSec: 4, build(X, sec) {
-    const { oc, R } = X, b = 60 / 76, s = b / 4, sw = s * 0.28, CH = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]], RT = [41, 40, 38, 36];
-    for (let bar = 0; bar < 4; bar++) {
-      const t0 = bar * 16 * s;
-      X.ep(t0, b * 2.6, CH[bar], 0.22); X.ep(t0 + 10 * s + sw, b * 1.4, CH[bar].slice(1), 0.12);
-      X.bass(t0, b * 1.8, RT[bar], 0.3, 260, 'triangle'); X.bass(t0 + 10 * s + sw, b * 1.2, RT[bar] + 7, 0.22, 260, 'triangle');
-      for (const i of [0, 7, 10]) X.kick(t0 + i * s + (i % 2 ? sw : 0), 0.55, 44);
-      for (const i of [4, 12]) X.snare(t0 + i * s, 0.22, 1500, 0.05);
-      for (let i = 0; i < 16; i += 2) X.hat(t0 + i * s + (i % 4 ? sw : 0), i % 4 ? 0.06 : 0.035, false, 0.2);
-    }
-    { const s2 = X.noise(0, sec + 2), f = oc.createBiquadFilter(), g = oc.createGain(); f.type = 'bandpass'; f.frequency.value = 3000; f.Q.value = 0.5; g.gain.value = 0.012; s2.connect(f).connect(g); X.out(g, 0); }   // 沙沙聲
-    for (let t = 0; t < sec; t += 0.02 + R() * 0.12) X.hat(t, 0.02 + R() * 0.05, false, R() - 0.5);   // 黑膠的小爆音
-  } },
 };
-const AMB_CROWD = ['cheer', 'cheerBig', 'applause', 'aww', 'beep', 'wow', 'ooh', 'boom', 'clapU', 'horn', 'dj0', 'tense', 'dj1', 'dj2'];
+const AMB_CROWD = ['monsterBlock', 'cheer', 'cheerBig', 'applause', 'aww', 'beep', 'wow', 'ooh', 'boom', 'clapU', 'horn'];
+// 音樂（2026-12-06 使用者：合成的音樂不好聽 → 換成使用者在 Pixabay 挑的兩首，Pixabay 授權，兩首都有 YouTube Content ID）
+//   DJ：ikoliks〈Uplifting Action Sport Energetic Rock〉；練習：ZephiraMusic〈Chill Lofi〉。整首很長，用 <audio> 邊下邊播（不解碼成整段）
+const AMB_MUSIC = { dj: ['assets/bgm/match-dj-rock.mp3'], lofi: ['assets/bgm/practice-lofi.mp3'] };
+// 播一首音樂（接到音樂音量）：from＝隨機從整首前面多少比例的地方開始（DJ 每次放不同段）
+function ambMusic(kind, o = {}) {
+  const list = AMB_MUSIC[kind]; if (!list || !list.length || !AMB.ac) return null;
+  try {
+    const ac = AMB.ac, el = new Audio(list[Math.floor(fxRandom() * list.length)]), g = ac.createGain(), gain = o.gain ?? 1;
+    el.loop = !!o.loop; el.preload = 'auto';
+    const src = ac.createMediaElementSource(el); src.connect(g).connect(AMB.mus); g.gain.value = 0;
+    let dead = false;
+    const go = () => { if (dead) return; if (o.from && isFinite(el.duration)) el.currentTime = el.duration * o.from * fxRandom(); el.play().then(() => { const t = ac.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + (o.fade || 0.5)); }).catch(() => {}); };
+    const timer = setTimeout(() => { if (el.readyState >= 1) go(); else el.addEventListener('loadedmetadata', go, { once: true }); }, (o.at || 0) * 1000);
+    return { stop(fade = 0.6) { dead = true; clearTimeout(timer); const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); setTimeout(() => { el.pause(); el.removeAttribute('src'); el.load(); try { src.disconnect(); } catch (e) { /* 已拔掉 */ } }, fade * 1000 + 100); } };
+  } catch (e) { return null; }
+}
 // 要用某段聲音：已經做好就回傳，沒有就開始做（一次只做一段，不要一進場就卡）
 function ambWant(name) {
   if (AMB.B[name]) return AMB.B[name];
   if (!AMB.P[name] && AMB_DEF[name] && AMB.ac) {
-    const prev = AMB.chain || Promise.resolve();
-    AMB.P[name] = AMB.chain = prev.then(() => ambRender(AMB_DEF[name])).then((b) => { AMB.B[name] = b; }).catch((e) => { console.warn('[氣氛音效] 合成失敗', name, e); });
+    const prev = AMB.chain || Promise.resolve(), D = AMB_DEF[name];
+    AMB.P[name] = AMB.chain = prev.then(() => D.file ? fetch(D.file).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => AMB.ac.decodeAudioData(b)) : ambRender(D)).then((b) => { AMB.B[name] = b; }).catch((e) => { console.warn('[氣氛音效] 合成失敗', name, e); });
   }
   return null;
 }
@@ -253,7 +204,7 @@ function ambTick() {
   const inGym = walk.on, match = inGym && VM.on && !vmIsPractice(), prac = inGym && vmIsPractice();
   if (match && !AMB.match) for (const k of AMB_CROWD) ambWant(k);   // 一進比賽就先在背景做好觀眾的聲音
   AMB.match = match;
-  if (prac && !AMB.lofi) AMB.lofi = ambPlay('lofi', { loop: true, mus: true, fade: 3, gain: 0.6 });
+  if (prac && !AMB.lofi) AMB.lofi = ambMusic('lofi', { loop: true, fade: 3, gain: 0.5 });
   else if (!prac && AMB.lofi) { AMB.lofi.stop(1.2); AMB.lofi = null; }
   if (!match) { if (AMB.dj) ambStopDj(0.8); if (AMB.clapT) ambClapStop(); AMB.rally = 0; }
   else if (AMB.dj && performance.now() > AMB.djEnd) ambStopDj(1.2);
@@ -288,13 +239,13 @@ function vbAudioEvent(type, win, why, by, kind) {
     const rally = AMB.rally; AMB.rally = 0; AMB.lastSpk = 0;
     const err = by === null, big = S.won || rally >= 8 || kind === 'block' || kind === 'serve';
     if (err) { ambPlay('aww', { gain: 0.65 }); ambPlay('applause', { at: 0.7, gain: 0.3 }); }
-    else { ambPlay(big ? 'cheerBig' : 'cheer', { gain: big ? 0.85 : 0.65 }); ambPlay('applause', { at: 0.25, gain: big ? 0.6 : 0.4 }); }
+    else { ambPlay(big ? 'cheerBig' : 'cheer', { gain: big ? 0.85 : 0.65 }); if (kind === 'block') ambPlay('monsterBlock', { at: 0.2, gain: 1 }); ambPlay('applause', { at: 0.25, gain: big ? 0.6 : 0.4 }); }
     ambPlay('beep', { at: 0.6, gain: 0.4 });
     if (S.swap && AMB.swapSet !== VM.setNo) { AMB.swapSet = VM.setNo; ambPlay('horn', { at: 1.2, gain: 0.6 }); }
     ambStopDj(0.3); ambClapStop();
     const now = performance.now();
-    if (S.over) { AMB.dj = ambPlay('dj' + (AMB.djI++ % 3), { mus: true, at: 1.8, fade: 0.8, loop: true, gain: 0.7 }); AMB.djEnd = now + 16000; }
-    else if (S.sp || S.deuce) { ambPlay('boom', { at: 0.9, gain: 0.75 }); AMB.dj = ambPlay('tense', { mus: true, at: 1.3, fade: 0.6, loop: true, gain: 0.6 }); AMB.djEnd = now + 25000; ambClapStart(1.6); }
-    else { AMB.dj = ambPlay('dj' + (AMB.djI++ % 3), { mus: true, at: 1.2, fade: 0.5, loop: true, gain: 0.55 }); AMB.djEnd = now + (S.won ? 24000 : 10000); }
+    if (S.over) { AMB.dj = ambMusic('dj', { at: 1.8, fade: 0.8, from: 0.5, gain: 0.7 }); AMB.djEnd = now + 16000; }
+    else if (S.sp || S.deuce) { ambPlay('boom', { at: 0.9, gain: 0.75 }); AMB.dj = ambMusic('dj', { at: 1.3, fade: 0.6, from: 0.5, gain: 0.55 }); AMB.djEnd = now + 25000; ambClapStart(1.6); }
+    else { AMB.dj = ambMusic('dj', { at: 1.2, fade: 0.5, from: 0.6, gain: 0.55 }); AMB.djEnd = now + (S.won ? 24000 : 10000); }
   } catch (e) { console.warn('[氣氛音效]', e); }
 }
