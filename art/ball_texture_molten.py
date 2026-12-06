@@ -1,7 +1,10 @@
 """第三款球「紅綠白 S 形」（Molten 5000 那種風格）：顏色圖、法線圖、粗糙度圖。不印任何字樣或商標。材質在 js/ball-look.js。
 
-結構（12-06 使用者看參考圖後改）：綠、紅、白照順序排成彎帶，繞一圈 2 組（6 條，照特寫照片：捲的中心有 6 條彎片收進去），像風車一樣往兩個中心捲（螺旋）。
-綠和紅的形狀完全一樣，只是錯開位置；白色自己一種：在中間最寬、往捲的中心收尖。沒有三片撞在一起的 Y 字交接。
+結構（12-06 查證：V5M5000 是 18 片球）：跟傳統 18 片一樣，骰子 6 面 × 每面 3 片，相鄰兩面互相垂直。
+每一面＝綠＋白＋紅三片：
+- 白色：中間一條斜斜的 S 形長片，寬度固定
+- 紅、綠：同一個形狀轉 180 度——一頭寬、另一頭收尖的彎片，夾住白色的兩邊（紅寬的那頭對著綠尖的那頭）
+所以全球綠 6 片、紅 6 片、白 6 片；看不到的地方也都是同樣的三片組，不是把看得到的那面往外延伸。
 表面：PU 軟皮，滿滿的小六角形紋（凸起的六角格＋細溝），霧面。
 
 用法：python art/ball_texture_molten.py   → 輸出 assets/img/ball/molten/ball_color.jpg、ball_normal.webp、ball_rough.jpg、icon.webp
@@ -18,9 +21,7 @@ os.makedirs(OUT, exist_ok=True)
 RED = np.array([176, 4, 22], np.float32)       # 比照片深：遊戲的 AgX 色調會洗淡
 GREEN = np.array([0, 104, 66], np.float32)
 WHITE = np.array([240, 240, 236], np.float32)
-TWIST = 1.4                            # 螺旋捲的程度（越大越捲）
-NPER = 2                               # 綠紅白一組，繞一圈有幾組
-WHITE_W, WHITE_GROW = 0.26, 0.12       # 白色佔一組的比例：捲的中心 0.26、中間 0.38（照正面照：紅綠跟白差不多寬）
+TIP, WIDE = np.radians(4), np.radians(43)   # 白色上緣在這一面兩端的位置（離面中心的角度）：紅片一頭寬 41 度、另一頭只剩 2 度（收尖）
 SEAM_W, SEAM_D, SEAM_AO = 0.010, 0.0060, 0.20
 HEX = 0.088                            # 六角格大小（面上的 tan 座標）：照正面照約球直徑的 1/13，線很細
 HEX_W, HEX_D, HEX_AO = 0.040, 0.0010, 0.16   # 六角溝寬（以格子大小的比例）、深度、壓暗（白色區淡一半）
@@ -37,20 +38,24 @@ pi = np.take_along_axis(A, face[..., None], -1)[..., 0]
 pj = np.take_along_axis(P, split[..., None], -1)[..., 0]
 pk = np.take_along_axis(P, third[..., None], -1)[..., 0]
 sign = np.take_along_axis(P, face[..., None], -1)[..., 0] > 0
-lat = np.arcsin(np.clip(P[..., 1], -1, 1))
-tw = TWIST * np.tanh(2 * lat)
-u = np.mod((np.arctan2(P[..., 2], P[..., 0]) + tw) * NPER / (2 * np.pi), 1.0)
-wW = WHITE_W + WHITE_GROW * np.cos(lat) ** 2
-wG = (1 - wW) / 2
-col_id = np.where(u < wG, 0, np.where(u < 2 * wG, 1, 2))      # 0 紅、1 綠、2 白（照參考圖：往下捲的順序是綠、紅、白）
+ang = np.degrees(np.arctan2(pj, pi))   # 橫過三片的方向（-45～45 度）
+bng = np.degrees(np.arctan2(pk, pi)) * np.where(sign, -1, 1)   # 沿著片的方向；反面那一面翻過來，6 面才都是同一個旋轉方向（正負照正面照的白色 S 方向）
+mid, amp = np.degrees(TIP + WIDE) / 2, np.degrees(WIDE - TIP) / 2
+up = mid + amp * np.sin(np.radians(bng * 2))       # 白／紅的分界：S 形，兩端變平（片尖順著邊收進去）
+lo = -(mid + amp * np.sin(np.radians(-bng * 2)))   # 白／綠的分界＝上面那條轉 180 度
+col_id = np.where(ang > up, 0, np.where(ang < lo, 1, 2))      # 0 紅、1 綠、2 白
 PAL = np.stack([RED, GREEN, WHITE])
 base = PAL[col_id]
 
-# 離色帶分界多遠：相位差 ÷ 相位的梯度
-du_ = np.minimum(np.minimum(u, 1 - u), np.minimum(np.abs(u - wG), np.abs(u - 2 * wG)))
-grad = np.sqrt((1 / np.maximum(np.cos(lat), 0.05)) ** 2 + (TWIST * 2 * (1 - np.tanh(2 * lat) ** 2)) ** 2)
-near = du_ * (2 * np.pi / NPER) / grad
-del du_, grad, tw
+# 離接縫多遠：兩條 S 形分界（除以斜率修正）＋骰子的邊（片的頭尾）
+slope = np.abs(amp * 2 * np.radians(1) * np.cos(np.radians(bng * 2))) * 1.0
+r = np.sqrt(pi * pi + pj * pj)
+d_curve = np.minimum(np.abs(np.sin(np.radians(ang - up))), np.abs(np.sin(np.radians(ang - lo)))) * r / np.sqrt(1 + (slope * 57.3 / 57.3) ** 2)
+As = np.sort(A, -1)
+d_edge = (As[..., 2] - As[..., 1]) / np.sqrt(2)
+near = np.minimum(d_curve, d_edge)
+del As, ang, up, lo, slope, r
+
 
 
 # ---- 六角紋（每一面自己的格子；面上座標＝tan）
