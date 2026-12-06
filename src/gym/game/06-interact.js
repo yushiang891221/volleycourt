@@ -1241,7 +1241,7 @@ function tossServe(c) {
   const p = new THREE.Vector3(); walk.hold.getWorldPosition(p); camera.remove(walk.hold);
   const ball = walk.hold; walk.hold = null; ball.position.copy(p); ball.material = ballMat; ball.visible = true; delete ball.userData.noPick; ballsGroup.add(ball);
   const fwd = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw)), spin = c >= TOSS.spin, k = spin ? (c - TOSS.spin) / (1 - TOSS.spin) : c / TOSS.spin;
-  const h = spin ? 2.4 + 2.2 * k : 0.6 + 0.8 * k, dist = spin ? 0.9 + 0.9 * k : 0.25 + 0.25 * k;   // 出手點以上拋多高、落回出手高度時往前多遠
+  const h = spin ? 2.4 + 2.2 * k : 0.6 + 0.8 * k, dist = spin ? 2.0 + 1.0 * k : 0.5 + 0.5 * k;   // 出手點以上拋多高、落回出手高度時往前多遠（12-06 使用者：往前拋一點才有助跑空間；高拋 2～3 m、矮拋 0.5～1 m）
   const rel = new THREE.Vector3(walk.x + fwd.x * 0.28, EYE + (spin ? 0.5 : 0.35), walk.z + fwd.z * 0.28);
   const vy = Math.sqrt(2 * 9.8 * h), vh = dist / ((2 * vy) / 9.8);
   walk.jserve = { t: 0, ball, from: rel, p0: p, fwd, v0: new THREE.Vector3(fwd.x * vh, vy, fwd.z * vh), free: true, spin, hit: false, swung: false, jumped: false, aim: vbServeAim(), tA: 99 };
