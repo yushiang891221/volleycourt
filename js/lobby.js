@@ -27,7 +27,8 @@ const paths = {
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.user}</svg>`;
 document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
 ﻿let nickname=VBSettings.values.nickname, rooms=[], players=[], roomPage=0, playerPage=0, connected=false, selectedRoom=null;
-let accounts=null, accountTimer=null;
+const ACCOUNT_PAGE_SIZE=100;
+let accountChunks=new Map(), accountTotal=null, accountFailures=new Map(), accountRequests=new Map(), accountUnavailable=false, accountListStarted=false, accountTimer=null;
 let sound=false, audioContext;
 const demo=new URLSearchParams(location.search).get('demo')==='1';
 const samples=Array.from({length:8},(_,i)=>({no:101+i,name:`開發示範練球室 ${i+1}`,mode:i%2?'6v6':'2v2',count:i+1,max:20,status:i%3?'waiting':'playing',locked:i===2,latency:20+i}));
@@ -36,7 +37,7 @@ function notify(message){
  // Native dialogs occupy the top layer; display errors inside them too.
  for(const dialog of document.querySelectorAll('dialog[open]')){
   let error=dialog.querySelector('.form-error');
-  if(!error){error=document.createElement('p');error.className='form-error';error.setAttribute('role','alert');dialog.querySelector('form').append(error);}
+  if(!error){const host=dialog.querySelector('form')||dialog.querySelector('.pi-main');if(!host)continue;error=document.createElement('p');error.className='form-error';error.setAttribute('role','alert');host.append(error);}   /* 12-07：邀請隊友視窗沒有 form，以前這裡出錯 → 顯示成「組隊畫面更新失敗」 */
   error.textContent=message;
  }
 }
@@ -51,22 +52,50 @@ function offlineStatus(lastSeen, now=Date.now()){
  return '離線・'+(minutes<5?'剛剛':minutes<60?`${minutes} 分鐘前`:minutes<1440?`${Math.floor(minutes/60)} 小時前`:`${Math.floor(minutes/1440)} 天前`);
 }
 function mergePlayers(online, accounts, selfId, selfName, now=Date.now()){
- const byName=new Map();
- for(const p of online)byName.set(p.name,{...p,offline:false,self:p.id===selfId});
- for(const a of accounts||[])if(!byName.has(a.nickname))byName.set(a.nickname,{name:a.nickname,last_seen_at:a.last_seen_at,status:offlineStatus(a.last_seen_at,now),offline:true,self:a.nickname===selfName});
- const seen=p=>Date.parse(p.last_seen_at)||0;
- return [...byName.values()].sort((a,b)=>Number(b.self)-Number(a.self)||Number(a.offline)-Number(b.offline)||(a.offline?seen(b)-seen(a):0)||a.name.localeCompare(b.name));
+ const onlineByName=new Map(online.map(p=>[p.name,p]));
+ return (accounts||[]).map(a=>{
+  const active=onlineByName.get(a.nickname);
+  return active
+   ? {...active,last_seen_at:a.last_seen_at||active.last_seen_at,offline:false,self:active.id===selfId||a.nickname===selfName}
+   : {name:a.nickname,last_seen_at:a.last_seen_at,status:offlineStatus(a.last_seen_at,now),offline:true,self:a.nickname===selfName};
+ });
 }
-async function refreshAccounts(){
- try{
-  const {getAccountService}=await import('./auth.js');
-  const service=await getAccountService();
-  accounts=service?await service.rpc('lobby_accounts'):null;
- }catch{accounts=null;}
- renderPlayers();
+function loadAccountPage(offset,force=false){
+ if(!accountListStarted)return;
+ if(accountRequests.has(offset))return accountRequests.get(offset);
+ if(!force&&accountChunks.has(offset))return;
+ const failedAt=accountFailures.get(offset)||0;
+ if(!force&&Date.now()-failedAt<30000)return;
+ const request=(async()=>{
+  try{
+   const {getAccountService}=await import('./auth.js');
+   const service=await getAccountService();
+   const rows=service?await service.rpc('lobby_accounts_page',{p_limit:ACCOUNT_PAGE_SIZE,p_offset:offset}):[];
+   const totalRow=Array.isArray(rows)?rows.find(row=>row.total_count!==null&&row.total_count!==undefined):null;
+   if(totalRow)accountTotal=Math.max(0,Number(totalRow.total_count)||0);
+   const pageRows=Array.isArray(rows)?rows.filter(row=>row.nickname):[];
+   accountChunks.delete(offset);accountChunks.set(offset,{rows:pageRows,loadedAt:Date.now()});
+   while(accountChunks.size>4)accountChunks.delete(accountChunks.keys().next().value);
+   accountFailures.delete(offset);accountUnavailable=false;
+   if(accountTotal!==null)playerPage=Math.min(playerPage,Math.max(0,Math.ceil((accountTotal+players.length)/playersPerPage)-1));
+  }catch{
+   accountFailures.set(offset,Date.now());accountUnavailable=true;
+  }finally{
+   accountRequests.delete(offset);
+   if(accountListStarted)renderPlayers();
+  }
+ })();
+ accountRequests.set(offset,request);
+ return request;
+}
+function refreshAccounts(){
+ const first=Math.max(0,playerPage*playersPerPage-players.length),end=accountTotal===null?first+1:Math.min(accountTotal,first+playersPerPage),offsets=new Set();   /* 名單前面先列在線的人 */
+ for(let i=first;i<end;){const offset=Math.floor(i/ACCOUNT_PAGE_SIZE)*ACCOUNT_PAGE_SIZE;offsets.add(offset);i=offset+ACCOUNT_PAGE_SIZE;}
+ return Promise.all([...offsets].map(offset=>loadAccountPage(offset,true)));
 }
 function startAccountList(){
- if(accountTimer!==null)return;
+ if(accountListStarted)return;
+ accountListStarted=true;
  import('./last-seen.js').then(({startLastSeen})=>startLastSeen()).catch(()=>{});
  refreshAccounts();
  accountTimer=setInterval(refreshAccounts,2*60*1000);
@@ -86,9 +115,18 @@ function fitPlayerPage(){
 }
 function renderPlayers(){
  const list=$('players');list.replaceChildren();
- const all=mergePlayers(players,accounts,VBLobby.id,nickname);
- playerPage=page('players',playerPage,all.length,playersPerPage);
- for(const p of all.slice(playerPage*playersPerPage,(playerPage+1)*playersPerPage)){
+ /* 12-07 使用者：在線的人要排最上面（分批載入後只照資料庫最後上線時間排，在線的會夾在離線中間）→ 先列在線（自己第一），再列帳號名單裡不在線的 */
+ const on=[...players].sort((a,b)=>Number(b.id===VBLobby.id)-Number(a.id===VBLobby.id)||a.name.localeCompare(b.name)),onNames=new Set(on.map(p=>p.name)),nOn=on.length;
+ playerPage=page('players',playerPage,nOn+(accountTotal??0),playersPerPage);
+ const first=playerPage*playersPerPage,end=accountTotal===null?first+playersPerPage:Math.min(nOn+accountTotal,first+playersPerPage);
+ const a0=Math.max(0,first-nOn),a1=Math.max(0,end-nOn),offsets=new Set();
+ for(let i=a0;i<a1;){const offset=Math.floor(i/ACCOUNT_PAGE_SIZE)*ACCOUNT_PAGE_SIZE;offsets.add(offset);i=offset+ACCOUNT_PAGE_SIZE;}
+ if(accountListStarted)for(const offset of offsets)if(!accountChunks.has(offset)&&!accountRequests.has(offset))loadAccountPage(offset);
+ const pageUnavailable=[...offsets].some(offset=>accountFailures.has(offset)&&!accountChunks.has(offset));
+ const visibleRows=[];
+ for(let i=a0;i<a1;i++){const offset=Math.floor(i/ACCOUNT_PAGE_SIZE)*ACCOUNT_PAGE_SIZE,row=accountChunks.get(offset)?.rows[i-offset];if(row&&!onNames.has(row.nickname))visibleRows.push(row);}
+ const all=on.slice(first,Math.min(end,nOn)).map(p=>({...p,offline:false,self:p.id===VBLobby.id})).concat(mergePlayers([],visibleRows,VBLobby.id,nickname));
+ for(const p of all){
   const row=document.createElement('div');row.className='player'+(p.self?' self':'')+(p.offline?' offline':'');
   row.innerHTML=`<span class="avatar">${icon('user')}</span><div class="player-identity"><strong></strong><div class="player-level"></div></div><span class="state"></span>`;
   const label=p.name+(p.self?'（你）':'');row.querySelector('strong').textContent=label;row.querySelector('strong').title='按右鍵查看更多';if(!p.self)row.querySelector('strong').dataset.player=p.name;
@@ -96,7 +134,8 @@ function renderPlayers(){
   const state=row.querySelector('.state');state.textContent=p.status;
   state.classList.toggle('busy',p.status==='比賽中');state.classList.toggle('practice',p.status==='練習中');state.classList.toggle('in-room',p.status==='房間中');state.classList.toggle('matching',p.status==='匹配中');list.append(row);
  }
- $('player-count').textContent=accounts===null?`${all.length} 人`:`在線 ${all.filter(p=>!p.offline).length} 人・共 ${all.length} 人`;$('player-note').textContent=connected?'在線狀態由大廳同步':'正在重新連線，名單可能尚未更新';
+ $('player-count').textContent=accountTotal===null?(accountUnavailable?`在線 ${players.length} 人`:`在線 ${players.length} 人・名單載入中`):`在線 ${players.length} 人・共 ${accountTotal} 人`;
+ $('player-note').textContent=pageUnavailable?'名單載入失敗，請點重新整理重試':connected?'':'正在重新連線，名單可能尚未更新';
  fitPlayerPage();
 }
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(fitPlayerPage).observe($('players'));
@@ -208,7 +247,7 @@ $('nickname').addEventListener('cancel',e=>e.preventDefault());
 $('name-form').addEventListener('submit',e=>{e.preventDefault();nickname=$('name').value.trim();const error=VBSettings.nicknameError(nickname);if(error){$('name').setCustomValidity(error);$('name').reportValidity();return;}if(!VBSettings.update({nickname}))notify('瀏覽器無法儲存暱稱');send({k:'hello',name:nickname,status:'大廳中'});$('nickname').close();});
 $('name').addEventListener('input',()=>$('name').setCustomValidity(''));
 addEventListener('vb-progress-change',()=>{if(client)client.send({k:'hello',...lobbyHello(window.__mmShown||'大廳中')});});
-$('filter').addEventListener('change',()=>{roomPage=0;renderRooms();});$('refresh').addEventListener('click',()=>send({k:'refresh'}));
+ $('filter').addEventListener('change',()=>{roomPage=0;renderRooms();});$('refresh').addEventListener('click',()=>{send({k:'refresh'});refreshAccounts();});
 for(const [prefix,render] of [['rooms',renderRooms],['players',renderPlayers]])for(const [direction,step] of [['prev',-1],['next',1]])$(prefix+'-'+direction).addEventListener('click',()=>{if(prefix==='rooms')roomPage+=step;else playerPage+=step;render();});
 $('create').addEventListener('click',()=>$('room-dialog').showModal());$('cancel').addEventListener('click',()=>$('room-dialog').close());
 $('room-form').addEventListener('submit',e=>{e.preventDefault();send({k:'create',name:$('room-name').value.trim(),mode:$('mode').value,password:$('password').value});$('password').value='';});
