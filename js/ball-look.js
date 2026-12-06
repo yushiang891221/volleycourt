@@ -2,7 +2,7 @@
 // 貼圖由 art/ball_texture.py 事先算好：顏色、法線（每片鼓起、接縫 V 形凹進去、細小凹點）、粗糙度
 import * as THREE from 'three';
 
-const TEX_VER = 15;   // 重新產生貼圖後要加 1：網址不同，瀏覽器才不會拿之前存下來的舊花紋
+const TEX_VER = 16;   // 重新產生貼圖後要加 1：網址不同，瀏覽器才不會拿之前存下來的舊花紋
 
 // 只影響球，不動球館和人物的燈光
 const LIGHT = {
