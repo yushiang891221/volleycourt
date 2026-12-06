@@ -14,14 +14,15 @@ import os
 import numpy as np
 from PIL import Image
 
-W, H = 4096, 2048
+W, H = (512, 256) if os.environ.get('LOWRES') else (4096, 2048)
 OW, OH = 2048, 1024
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'img', 'ball', 'molten')
 os.makedirs(OUT, exist_ok=True)
 RED = np.array([176, 4, 22], np.float32)       # 比照片深：遊戲的 AgX 色調會洗淡
 GREEN = np.array([0, 104, 66], np.float32)
 WHITE = np.array([240, 240, 236], np.float32)
-TIP, WIDE = np.radians(4), np.radians(43)   # 白色上緣在這一面兩端的位置（離面中心的角度）：紅片一頭寬 41 度、另一頭只剩 2 度（收尖）
+SWIRL_A, SWIRL_R = np.radians(float(os.environ.get('SWIRL_A', 40))), np.radians(26)   # 交會點的旋轉：最多轉幾度、影響範圍（越遠轉越少）
+TIP, WIDE = np.radians(4), np.radians(43)   # 白色上緣在這一面兩端的位置（離面中心的角度）：白色寬 36 度（跟紅綠最寬處差不多），紅綠一頭寬 43 度、另一頭 11 度
 SEAM_W, SEAM_D, SEAM_AO = 0.010, 0.0060, 0.20
 HEX = 0.088                            # 六角格大小（面上的 tan 座標）：照正面照約球直徑的 1/13，線很細
 HEX_W, HEX_D, HEX_AO = 0.040, 0.0010, 0.16   # 六角溝寬（以格子大小的比例）、深度、壓暗（白色區淡一半）
@@ -30,6 +31,24 @@ th, ph = np.meshgrid(((np.arange(H) + 0.5) / H * np.pi).astype(np.float32), ((np
 st = np.sin(th)
 P = np.stack([-np.cos(ph) * st, np.cos(th), np.sin(ph) * st], -1)
 del ph
+
+# 六角格用沒扭過的位置（格子大小才平均）
+A0 = np.abs(P); f0 = A0.argmax(-1); i0 = np.take_along_axis(A0, f0[..., None], -1)[..., 0]
+hu = np.take_along_axis(P, ((f0 + 1) % 3)[..., None], -1)[..., 0] / i0 / HEX
+hv = np.take_along_axis(P, ((f0 + 2) % 3)[..., None], -1)[..., 0] / i0 / HEX
+del A0, f0, i0
+
+# 8 個三面交會點附近整個旋轉一下（越靠近轉越多）：直邊扭成彎的，交會點變成風車狀（照特寫照片）
+for cx in (-1, 1):
+    for cy in (-1, 1):
+        for cz in (-1, 1):
+            c = np.array([cx, cy, cz], np.float32) / np.sqrt(3)
+            cosd = P @ c
+            if cx * cy * cz != -1: continue   # 只轉紅綠尖端收進來的那 4 個角（xyz＝-1，像四面體互相隔開）；寬頭交會的另外 4 個角不轉
+            ang_ = SWIRL_A * np.exp(-(np.arccos(np.clip(cosd, -1, 1)) / SWIRL_R) ** 2)
+            ca, sa = np.cos(ang_)[..., None], np.sin(ang_)[..., None]
+            P = P * ca + np.cross(c, P) * sa + c * cosd[..., None] * (1 - ca)
+            del cosd, ang_, ca, sa
 
 A = np.abs(P)
 face = A.argmax(-1)
@@ -44,6 +63,10 @@ mid, amp = np.degrees(TIP + WIDE) / 2, np.degrees(WIDE - TIP) / 2
 up = mid + amp * np.sin(np.radians(bng * 2))       # 白／紅的分界：S 形，兩端變平（片尖順著邊收進去）
 lo = -(mid + amp * np.sin(np.radians(-bng * 2)))   # 白／綠的分界＝上面那條轉 180 度
 col_id = np.where(ang > up, 0, np.where(ang < lo, 1, 2))      # 0 紅、1 綠、2 白
+# 每一面哪一邊放紅、哪一邊放綠（6 個位元：X+ X- Y+ Y- Z+ Z-）；用 tools 算過 64 種，挑同色相碰最少的
+RG_FLIP = int(os.environ.get('RG_FLIP', 17))   # 17：同色相碰最少的幾組之一，交會點最像特寫照片（紅、白、綠交錯旋進去）
+flip = ((RG_FLIP >> (face * 2 + (~sign).astype(int))) & 1).astype(bool) & (col_id < 2)
+col_id = np.where(flip, 1 - col_id, col_id)
 PAL = np.stack([RED, GREEN, WHITE])
 base = PAL[col_id]
 
@@ -59,7 +82,7 @@ del As, ang, up, lo, slope, r
 
 
 # ---- 六角紋（每一面自己的格子；面上座標＝tan）
-u, v = pj / pi / HEX, pk / pi / HEX
+u, v = hu, hv
 R3 = np.sqrt(3)
 def hexcell(x, y):
     ax, ay = np.mod(x, 1.0) - 0.5, np.mod(y, R3) - R3 / 2
