@@ -611,8 +611,8 @@ function myWornForNet(now) {
   if (!NET.worn || now - NET.worn.at > 1000) { const w = readWornJersey(); NET.worn = { at: now, v: w ? (w.design || w) : 0 }; }
   return NET.worn.v;
 }
-function makeAvatar(color, ch, team = -1, tj = null) {   // tj＝球隊球衣（比賽以外才穿）
-  const kitArg = tj && team < 0 ? tj : teamKit(team), look = decodeLook(ch);
+function makeAvatar(color, ch, team = -1, tj = null) {   // tj＝自己的球衣（12-07 起比賽中也穿，不受隊服規定）
+  const kitArg = tj || teamKit(team), look = decodeLook(ch);
   const av = makeToyAvatar(look, kitArg);
   av.g.scale.setScalar(AV_SCALE);   // 遊戲裡整個人放大一點（維持 Q 版比例；捏臉畫面不放大）
   av.gameKit = teamKit(team);
@@ -620,7 +620,8 @@ function makeAvatar(color, ch, team = -1, tj = null) {   // tj＝球隊球衣（
   return av;
 }
 let rankedPreview = null;
-window.rankedPeerLook = (id) => NET.peers.get(id)?.ch || null;   // 新載入畫面（js/match-loading.js）用：連線玩家的外觀
+window.rankedPeerLook = (id) => NET.peers.get(id)?.ch || null;
+window.rankedPeerTj = (id) => tjOk(NET.peers.get(id)?.tj);   // 12-07 載入畫面也穿對方自己的球衣   // 新載入畫面（js/match-loading.js）用：連線玩家的外觀
 window.renderRankedLoadingCharacters = () => {
   try {
     const data = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null'), plan = data?.plan;
@@ -679,7 +680,7 @@ function realSync() {
 }
 function refreshPeerAppearance(p2) {
   const kit = teamKit(VM.on ? vmTeamOf(p2.id) : -1);
-  const tj = VM.on ? null : tjOk(p2.tj), tjKey = tj ? JSON.stringify(tj) : '';   // WEB-010 球隊球衣
+  const tj = tjOk(p2.tj), tjKey = tj ? JSON.stringify(tj) : '';   // WEB-010 球隊球衣；12-07 比賽中也穿自己的球衣
   if (p2.av.gameKit === kit && p2.avCode === p2.ch && (p2.avTj || '') === tjKey) return;
   const old = p2.av, av = makeAvatar(p2.c, p2.ch, VM.on ? vmTeamOf(p2.id) : -1, tj); p2.avTj = tjKey;
   av.g.position.copy(old.g.position); av.g.rotation.copy(old.g.rotation);
@@ -1995,8 +1996,8 @@ function netTick(dt, now) {
   // 2 對 2 的主機：比分、階段、AI 位置一起放在自己的狀態裡送（不另外送）；有事（得分、換發球、觸球數變了）馬上送
   if (VM.on && VM.host) { st.vm = vmStatePayload(); if (NET.vmPend) { Object.assign(st.vm, NET.vmPend); NET.vmPend = null; } }
   const L = NET.lastSent, poseChanged = !L || st.p !== L.p, moved = !L || JSON.stringify(st.ai) !== JSON.stringify(L.ai) || Math.hypot(st.x - L.x, st.z - L.z) > 0.05 || Math.hypot(st.vx - L.vx, st.vz - L.vz) > 0.4 || Math.abs(st.yaw - L.yaw) > 0.07 || Math.abs((st.rt || 0) - (L.rt || 0)) > 0.1 || Math.abs(st.y - L.y) > 0.05 || !!st.b !== !!L.b || (VM.on && VM.host);
-  // 球衣（比賽以外）：換了衣服、或每 4 秒才帶一次（新進來的人也拿得到），平常不帶，訊息比較小
-  if (!VM.on) { const wv = myWornForNet(now), wk = JSON.stringify(wv); if (wk !== NET.tjKey || now - (NET.tjAt || 0) > 4000) st.tj = wv; }
+  // 球衣：換了衣服、或每 4 秒才帶一次（新進來的人也拿得到），平常不帶，訊息比較小（12-07 起比賽中也帶：自己的球衣比賽也穿）
+  { const wv = myWornForNet(now), wk = JSON.stringify(wv); if (wk !== NET.tjKey || now - (NET.tjAt || 0) > 4000) st.tj = wv; }
   if (toss) st.ts = 1;   // 拋球中：主機知道你正在發，不會在拋球途中判 8 秒
   const rally = VM.on && VM.phase === 'rally';
   const fast = netFast();

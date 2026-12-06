@@ -230,7 +230,8 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
   const people = [];   // { av, t, k, info, x, ry, ball }
   const tex = loadBallTextures(), ballMat = makeBallMaterial(tex);
   async function dress(p, look) {   // 照外觀做角色（換外觀時把舊的拿掉）
-    const av = makePlayer(decodeLook(look), (solo && readWornJersey()) || teamKit(p.t), 1);   // 12-07 單人版（練習、房間）穿自己穿著的（限量 T 恤、球隊球衣）；積分賽照兩隊隊服
+    const own = p.info.me || solo ? readWornJersey() : p.info.id ? window.rankedPeerTj?.(p.info.id) : null;   // 12-07 使用者：有自己的球衣（個人、球隊、限量 T）比賽也直接穿，不受隊服規定；沒有才穿隊服
+    const av = makePlayer(decodeLook(look), own || teamKit(p.t), 1);
     await realReadyOf(av); av.g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
     if (dead) return; if (p.av) sc.remove(p.av.g); sc.add(av.g); p.av = av; p.look = look;
     if (POSES[p.pose]?.ball && !p.ball) { p.ball = new THREE.Mesh(new THREE.SphereGeometry(0.118, 48, 32), ballMat); sc.add(p.ball); }

@@ -545,7 +545,7 @@ const armL = mkArm(-1), armR = mkArm(1);
 const FP_LOOK = { key: '', t: 0 };
 function fpArmLook() {
   const now = performance.now(); if (now - FP_LOOK.t < 500) return; FP_LOOK.t = now;
-  const code = myChar(), team = VM.on ? teamKit(vmTeamOf(vmMe())) : readWornJersey() || teamKit(-1), key = code + '|' + JSON.stringify(team);
+  const code = myChar(), team = readWornJersey() || teamKit(VM.on ? vmTeamOf(vmMe()) : -1) /* 12-07 使用者：有自己的球衣（個人、球隊、限量 T）比賽也直接穿，不受隊服規定 */, key = code + '|' + JSON.stringify(team);
   if (key === FP_LOOK.key) return; FP_LOOK.key = key;
   const L = decodeLook(code), kit = kitOf(team); let top = L.top;
   if (kit.design && CUT_TOP[kit.design.cut] != null) top = CUT_TOP[kit.design.cut];
@@ -568,7 +568,7 @@ function fpRealArms() {
   const now = performance.now(), gap = (now - FP_REAL.t) / 1000, dt = Math.min(0.1, Math.max(0.001, gap)); FP_REAL.t = now;
   if (FP_LOOK.key && FP_LOOK.key !== FP_REAL.key) {
     FP_REAL.key = FP_LOOK.key; const old = FP_REAL.R;
-    try { FP_REAL.R = makeRealArms(decodeLook(myChar()), VM.on ? teamKit(vmTeamOf(vmMe())) : readWornJersey() || teamKit(-1)); } catch (e) { console.warn('[第一人稱的手]', e); FP_REAL.R = null; }
+    try { FP_REAL.R = makeRealArms(decodeLook(myChar()), readWornJersey() || teamKit(VM.on ? vmTeamOf(vmMe()) : -1)); } catch (e) { console.warn('[第一人稱的手]', e); FP_REAL.R = null; }
     if (old) disposeRealArms(old);
     if (FP_REAL.R) hands.add(FP_REAL.R.root);
     for (const arm of [armL, armR]) for (const m of arm.meshes) m.layers.set(FP_REAL.R ? 31 : 0);   // 31＝鏡頭看不到的圖層（不動 visible：護腕、袖子會自己開關）

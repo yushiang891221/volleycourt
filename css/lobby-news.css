@@ -1,14 +1,16 @@
 /* 12-07 大廳公告分則（像信箱）：左邊標題列表、右邊內容（js/lobby-news.js） */
 #lobby-news:has(.news-inbox) { width: min(860px, calc(100vw - 32px)); }
-.news-inbox { display: grid; grid-template-columns: minmax(170px, 230px) 1fr; gap: 14px; margin-top: 14px; min-height: 300px; max-height: min(58vh, 520px); }
+.news-inbox { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; gap: 14px; margin-top: 14px; min-height: 300px; max-height: min(58vh, 520px); }
 .news-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding-right: 2px; }
-.news-row { position: relative; display: grid; grid-template-columns: 24px 1fr; align-items: center; gap: 8px; width: 100%; padding: 10px 26px 10px 10px; text-align: left; border: 2px solid rgba(255,255,255,.16); border-radius: 8px; background: rgba(255,255,255,.07); color: inherit; font: 700 14px/1.35 'Noto Sans TC', system-ui, sans-serif; cursor: pointer; }
-.news-row:hover { border-color: rgba(255,255,255,.45); }
-.news-row.on { border-color: var(--po-ink, #101723); background: var(--po-sun, #FFB81C); color: var(--po-ink, #101723); box-shadow: 3px 3px 0 var(--po-ink, #101723); }
-.news-no { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--po-cream, #FFF4DF); color: var(--po-ink, #101723); font: 400 13px/1 Anton, sans-serif; }
-.news-dot { position: absolute; right: 9px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: #E8462F; display: none; }
+/* 每封信＝一張封底（js/lobby-news.js 畫的海報風背景）＋大標題 */
+.news-row { position: relative; display: flex; align-items: flex-end; justify-content: flex-start; gap: 8px; width: 100%; min-height: 92px; flex: 0 0 auto; padding: 10px 12px 18px; text-align: left; border: 3px solid var(--po-cream, #FFF4DF); border-radius: 10px; background: #D8583A center / cover no-repeat; color: var(--po-cream, #FFF4DF); font: 900 17px/1.2 'Noto Sans TC', system-ui, sans-serif; cursor: pointer; overflow: hidden; opacity: .78; transition: transform .12s, opacity .12s, box-shadow .12s; }
+.news-row:hover { opacity: .95; }
+.news-row.on { opacity: 1; transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--po-sun, #FFB81C); outline: 2px solid var(--po-cream, #FFF4DF); outline-offset: -5px; }
+.news-tt { display: block; max-width: 80%; font: 900 21px/1.15 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif; letter-spacing: .04em; color: var(--po-cream, #FFF4DF); text-shadow: 3px 3px 0 var(--po-ink, #101723); }
+.news-row.dark .news-tt { color: #0B1B3A; text-shadow: 3px 3px 0 var(--po-cream, #FFF4DF); }
+.news-no { position: absolute; top: 8px; left: 10px; display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 4px; background: var(--po-ink, #101723); color: var(--po-cream, #FFF4DF); font: 400 14px/1 Anton, sans-serif; transform: skewX(-10deg); }
+.news-dot { position: absolute; right: 9px; top: 9px; width: 12px; height: 12px; border-radius: 50%; background: #E8462F; box-shadow: 0 0 0 2px #fff; display: none; }
 .news-row.unread .news-dot { display: block; }
-.news-row.unread .news-tt { font-weight: 900; }
 .news-view { overflow-y: auto; padding: 4px 16px 8px; border-left: 2px solid rgba(255,255,255,.14); }
 .news-page h3 { margin-top: 4px !important; }
 #news-open { position: relative; }
@@ -16,6 +18,6 @@
 @media (max-width: 640px), (max-height: 480px) {
   .news-inbox { grid-template-columns: 1fr; grid-template-rows: auto 1fr; max-height: none; }
   .news-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
-  .news-row { flex: 0 0 auto; width: auto; max-width: 70vw; white-space: nowrap; }
+  .news-row { flex: 0 0 auto; width: 190px; min-height: 76px; font-size: 15px; }
   .news-view { border-left: 0; border-top: 2px solid rgba(255,255,255,.14); padding: 10px 2px; }
 }

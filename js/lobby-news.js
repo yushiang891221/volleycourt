@@ -4,6 +4,32 @@
 import { WEEK_ON, TEST_SITE } from './ball-look.js';
 
 const ORDER = ['作者', '維護', '網址', '七天'];
+// 12-07 使用者：左邊每封信底下有封底圖＋標題，用宣傳片的海報風背景（橘紅、青綠、球黃、深藍、米白＋網點、球場線、大圓弧）
+//   用程式畫（不用另外下載圖檔），一則一種：作者＝橘紅＋米白圓弧、維護＝深藍＋黃圓弧、網址＝青綠＋球場、七天＝球黃＋球場線
+const PO = { CLAY: '#D8583A', CLAY2: '#B9432A', TEAL: '#1E9489', TEAL2: '#14736B', SUN: '#FFB81C', SUN2: '#F29A00', NAVY: '#0B1B3A', NAVY2: '#1B3366', CREAM: '#FFF4DF', INK: '#101723' };
+const COVERS = [
+  { bg: PO.CLAY, dot: PO.CLAY2, ax: 0, ay: 1, arc: PO.CREAM },
+  { bg: PO.NAVY, dot: PO.NAVY2, ax: 0, ay: 0, arc: PO.SUN },
+  { bg: PO.TEAL, dot: PO.TEAL2, ax: 0, ay: 0, court: PO.CLAY },
+  { bg: PO.SUN, dot: PO.SUN2, ax: 0.1, ay: 1.1, lines: true, dark: true },
+];
+const coverCache = {};
+function cover(i) {
+  if (coverCache[i]) return coverCache[i];
+  const C = COVERS[i % COVERS.length], W = 480, H = 180, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); if (!g) return '';
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  const dots = (col, ax, ay, step = 16, reach = 1.15) => { g.fillStyle = col; for (let y = -step; y < H + step; y += step) for (let x = -step; x < W + step; x += step) { const px = x + ((Math.round(y / step) & 1) ? step / 2 : 0), d = Math.hypot((px / W - ax) * 1.2, y / H - ay) / reach, r = step * 0.5 * (1 - d); if (r < 0.9) continue; g.beginPath(); g.arc(px, y, r, 0, 7); g.fill(); } };
+  dots(C.dot, C.ax, C.ay);
+  const court = (cx, cy, sc, rot, fillCol, col, lw) => { g.save(); g.translate(cx, cy); g.rotate(rot); if (fillCol) { g.fillStyle = fillCol; g.fillRect(-9 * sc, -4.5 * sc, 18 * sc, 9 * sc); } g.strokeStyle = col; g.lineWidth = lw; g.strokeRect(-9 * sc, -4.5 * sc, 18 * sc, 9 * sc); g.beginPath(); for (const x of [-3, 0, 3]) { g.moveTo(x * sc, -4.5 * sc); g.lineTo(x * sc, 4.5 * sc); } g.stroke(); g.restore(); };
+  if (C.arc) { g.fillStyle = C.arc; g.beginPath(); g.arc(W * 1.02, H * 0.5, H * 0.95, 0, 7); g.fill(); }
+  if (C.court) court(W * 0.92, H * 0.55, 15, 0.22, C.court, 'rgba(255,255,255,.9)', 4);
+  if (C.lines) { g.globalAlpha = 0.85; court(W * 0.66, H * 1.05, 22, -0.16, null, 'rgba(255,255,255,.8)', 5); g.globalAlpha = 1; }
+  // 斜切彩帶（宣傳片轉場那種），左下一小條
+  g.fillStyle = C.dark ? PO.INK : PO.CREAM; g.globalAlpha = 0.9; g.beginPath(); g.moveTo(0, H - 14); g.lineTo(W * 0.42, H - 14); g.lineTo(W * 0.42 - 8, H); g.lineTo(0, H); g.fill(); g.globalAlpha = 1;
+  try { coverCache[i] = c.toDataURL('image/png'); } catch { coverCache[i] = ''; }
+  return coverCache[i];
+}
 const READ_KEY = 'vb.news.read';
 const WEEK_END = '2027-01-01';
 const taipeiToday = () => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date()); } catch { return new Date().toISOString().slice(0, 10); } };
@@ -38,14 +64,18 @@ function build() {
   const rank = (it) => { const t = it.h.textContent; const i = ORDER.findIndex((k) => t.includes(k)); return i < 0 ? ORDER.length : i; };
   items.sort((a, b) => rank(a) - rank(b));
   built = true;
-  if (!document.getElementById('lobby-news-css')) { const l = document.createElement('link'); l.id = 'lobby-news-css'; l.rel = 'stylesheet'; l.href = 'css/lobby-news.css?v=1'; document.head.append(l); }
+  if (!document.getElementById('lobby-news-css')) { const l = document.createElement('link'); l.id = 'lobby-news-css'; l.rel = 'stylesheet'; l.href = 'css/lobby-news.css?v=3'; document.head.append(l); }
   const inbox = mk('div', 'news-inbox'), list = mk('nav', 'news-list'), view = mk('div', 'news-view');
   list.setAttribute('role', 'tablist'); list.setAttribute('aria-label', '公告列表'); view.setAttribute('role', 'tabpanel');
   const read = readList();
   const rows = items.map((it, i) => {
     const id = it.h.textContent.trim();
     const b = mk('button', 'news-row' + (read.includes(id) ? '' : ' unread')); b.type = 'button'; b.setAttribute('role', 'tab');
-    b.append(mk('span', 'news-no', String(i + 1)), mk('span', 'news-tt', it.h.innerHTML), mk('i', 'news-dot'));
+    const cv = COVERS[i % COVERS.length], url = cover(i);
+    if (url) b.style.backgroundImage = `url(${url})`;
+    if (cv.dark) b.classList.add('dark');
+    const tt = mk('span', 'news-tt'); tt.textContent = [...it.h.childNodes].filter((n) => !(n.nodeType === 1 && n.getAttribute('aria-hidden') === 'true')).map((n) => n.textContent).join('').trim();   // 封底上的標題只放字（不放表情符號）
+    b.append(mk('span', 'news-no', String(i + 1)), tt, mk('i', 'news-dot'));
     const page = mk('article', 'news-page'); page.hidden = true; page.append(it.h, ...it.body);
     b.onclick = () => show(i);
     list.append(b); view.append(page);
