@@ -24,22 +24,24 @@
     ['#feedback-open', '匿名建議', '有任何建議或發現問題，都可以匿名留言給作者，每週還能領 500 金幣。', 'up'],
   ];
   const css = `
-#po-guide{position:fixed;inset:0;z-index:2147483000;font-family:'Noto Sans TC',system-ui,sans-serif;color:#F8FAFC;cursor:pointer}
+#po-guide{position:fixed;inset:0;z-index:2147483000;font-family:'Noto Sans TC',system-ui,sans-serif;color:#FFF4DF;cursor:pointer}
 #po-guide svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#po-guide .pog-hl{fill:none;stroke:#E5B869;stroke-width:2.5;filter:drop-shadow(0 0 8px rgba(229,184,105,.85))}
-#po-guide .pog-line{stroke:#F5D596;stroke-width:1.8}
-#po-guide .pog-dot{fill:#F5D596}
-#po-guide .pog-card{position:absolute;width:min(300px,calc(100vw - 24px));padding:14px 16px 12px;border-radius:12px;background:rgba(11,54,43,.97);border:1px solid #E5B869;box-shadow:0 10px 36px rgba(0,0,0,.6);cursor:default}
+#po-guide .pog-hl{fill:none;stroke:#FFB81C;stroke-width:3.5;stroke-dasharray:10 6;filter:drop-shadow(3px 3px 0 #101723)}
+#po-guide .pog-line{stroke:#FFB81C;stroke-width:2.5}
+#po-guide .pog-dot{fill:#FFB81C;stroke:#101723;stroke-width:2}
+#po-guide .pog-card{position:absolute;width:min(300px,calc(100vw - 24px));padding:14px 16px 12px;border-radius:6px;background:radial-gradient(rgba(255,244,223,.09) 1.3px,transparent 1.7px) 0 0/11px 11px,linear-gradient(160deg,#12264D,#0B1B3A);border:2px solid #101723;box-shadow:0 0 0 3px #FFF4DF,8px 8px 0 3px rgba(16,23,35,.6);cursor:default}
 #po-guide .pog-card.center{left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,calc(100vw - 32px));padding:20px;text-align:center}
-#po-guide .pog-card h2{margin:0 0 6px;font-size:18px;color:#F5D596}
-#po-guide .pog-card.center h2{font-size:21px}
-#po-guide .pog-card p{margin:0 0 12px;font-size:14px;color:#E2E8F0;line-height:1.55}
+#po-guide .pog-card h2{margin:0 0 8px;font-size:19px;font-weight:900;letter-spacing:.04em;color:#FFF4DF;text-shadow:2px 2px 0 #D8583A}
+#po-guide .pog-card.center h2{font-size:23px;text-shadow:3px 3px 0 #D8583A}
+#po-guide .pog-card p{margin:0 0 12px;font-size:14px;color:#EADFC8;line-height:1.6}
 #po-guide .pog-foot{display:flex;align-items:center;gap:8px}
 #po-guide .pog-card.center .pog-foot{justify-content:center}
-#po-guide .pog-n{margin-right:auto;font-size:12px;color:#94A3B8}
-#po-guide button{font:inherit;font-size:13px;padding:6px 14px;border-radius:999px;cursor:pointer;border:1px solid rgba(229,184,105,.5);background:transparent;color:#F5D596}
-#po-guide button.main{font-weight:700;border:0;background:linear-gradient(#F5D596,#D49B42);color:#06211A}
-#po-guide .pog-card.center button.main{font-size:15px;padding:9px 22px}`;
+#po-guide .pog-n{margin-right:auto;white-space:nowrap;flex-shrink:0;font:400 13px/1 Anton,'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#101723;background:#FFB81C;padding:4px 10px;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}
+#po-guide button{font:inherit;font-size:13px;font-weight:900;padding:6px 14px;border-radius:4px;cursor:pointer;border:1.5px solid rgba(255,244,223,.35);background:#0A1733;color:#FFF4DF}
+#po-guide button:hover{border-color:#FFB81C}
+#po-guide button.main{border:2px solid #101723;border-radius:0;background:#FFB81C;color:#101723;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);padding:6px 18px}
+#po-guide button.main:hover{background:#FFC94A}
+#po-guide .pog-card.center button.main{font-size:15px;padding:9px 26px}`;
   let root = null, steps = [], at = -1;
   const visible = (el) => { if (!el || el.closest('[hidden]') || el.closest('[inert]')) return null; const r = el.getBoundingClientRect(), s = getComputedStyle(el); if (r.width < 4 || r.height < 4 || s.visibility === 'hidden' || s.display === 'none' || +s.opacity === 0) return null; if (r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) return null; return r; };
   const svgNS = 'http://www.w3.org/2000/svg';
@@ -63,7 +65,7 @@
     const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}` }), mask = svgEl('mask', { id: 'pog-mask' });
     mask.append(svgEl('rect', { x: 0, y: 0, width: W, height: H, fill: '#fff' }));
     const defs = svgEl('defs', {}); defs.append(mask); svg.append(defs);
-    svg.append(svgEl('rect', { x: 0, y: 0, width: W, height: H, fill: 'rgba(3,16,12,.8)', mask: 'url(#pog-mask)' }));
+    svg.append(svgEl('rect', { x: 0, y: 0, width: W, height: H, fill: 'rgba(11,27,58,.82)', mask: 'url(#pog-mask)' }));
     root.append(svg);
     if (at < 0) {   // 開頭：歡迎卡
       const c = card('center', `<h2>👋 歡迎來到 Play One</h2><p>花一點時間認識大廳的 ${steps.length} 個功能吧！點畫面任何地方就會換下一個。</p><div class="pog-foot"><button type="button" data-skip>略過</button><button type="button" class="main" data-next>開始介紹</button></div>`);
