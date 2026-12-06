@@ -10545,9 +10545,9 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   let i = T.length - 1; while (i >= 0 && T[i].team !== team) i--;
   if (team >= 0 && i >= 0) {
     const last = T[i];
-    if (last.k === serve) st = last.r - 2.1;
-    else if (last.k === block) { let j = i - 1; while (j >= 0 && !(T[j].team !== team && T[j].k === set)) j--; st = j >= 0 ? T[j].r - 0.5 : last.r - 1.5; }
-    else { let j = i; while (j > 0 && T[j - 1].team === team) j--; st = T[j].r - 0.8; const p = T[j - 1]; if (p && p.team !== team && p.k === spike && p.spd >= 14) st = p.r - 1.0; }
+    if (last.k === 'serve') st = last.r - 2.1;
+    else if (last.k === 'block') { let j = i - 1; while (j >= 0 && !(T[j].team !== team && T[j].k === 'set')) j--; st = j >= 0 ? T[j].r - 0.5 : last.r - 1.5; }
+    else { let j = i; while (j > 0 && T[j - 1].team === team) j--; st = T[j].r - 0.8; const p = T[j - 1]; if (p && p.team !== team && p.k === 'spike' && p.spd >= 14) st = p.r - 1.0; }
   }
   const start = Math.max(0, st, d - HL_MAX);
   const clip = frames.filter((f) => f.t >= start).map((f) => ({ t: f.t - start, b: f.b, p: f.p }));

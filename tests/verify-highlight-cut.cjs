@@ -1,0 +1,44 @@
+// 得分精華剪輯（2026-12-06）：hlCut 要真的跑得完、照規則決定從哪裡開始剪
+//   起因：12-02 的剪輯規則寫成 last.k === serve（少了引號），每次得分都出錯、一球精華都沒有，原本的檢查沒跑到這一步
+const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+const gym = fs.readFileSync(path.join(__dirname, '..', 'gym.html'), 'utf8').replaceAll('\r\n', '\n');
+function source(name) {
+  const i = gym.indexOf(`function ${name}(`); assert(i >= 0, `找不到 ${name}`);
+  let depth = 0, j = gym.indexOf('{', i);
+  for (; j < gym.length; j++) { if (gym[j] === '{') depth++; else if (gym[j] === '}' && --depth === 0) break; }
+  return gym.slice(i, j + 1);
+}
+const consts = gym.match(/const HL_PRE = [^;]+;/)[0] + '\n' + gym.match(/const HL_SND = [^\n]+/)[0] + '\n' + gym.match(/const HL_KIND = [^\n]+/)[0];
+
+// 一段 9.5 秒的比賽：每 1/30 秒一格；touches＝[秒, 代號, 種類, 球速]；A、B 是 0 隊，X、Y 是 1 隊
+function run(touches, by, kind) {
+  let opened = null;
+  const team = { A: 0, B: 0, X: 1, Y: 1 };
+  const ctx = {
+    console, Math, Set, Map, Array, Number, Object, JSON,
+    HL: { buf: [], snd: [], touch: [], mine: [], matchNo: 0 }, RP: { on: false }, VM: { on: true, c: null },
+    vmTeamOf: id => team[id] ?? -1, vmMe: () => by, vmName: id => id,
+    recAnalyze: () => ({ hits: [] }), hlAddToss: () => {}, hlFree: () => {},
+    hlWipe: fn => fn(), hlOpen: clips => { opened = clips[0]; return true; },
+  };
+  for (let t = 0; t <= 9.5; t += 1 / 30) ctx.HL.buf.push({ t: 100 + t, b: [], p: [] });
+  for (const [t, id, k, spd] of touches) { ctx.HL.touch.push({ t: 100 + t, id, k, team: team[id], spd }); ctx.HL.snd.push({ t: 100 + t, k }); }
+  vm.createContext(ctx);
+  vm.runInContext(consts + '\n' + source('hlCut') + '\nthis.hlCut = hlCut;', ctx);
+  assert.equal(ctx.hlCut(by, kind), true, '要開始播重播');
+  assert(opened, '比賽中有播重播');
+  const full = ctx.HL.mine[0]; assert(full, '自己的得分有存進賽後下載');
+  assert(opened.frames[opened.frames.length - 1].t <= 3.05, '比賽中只播最後 3 秒');
+  return 100 + 9.5 - (full.frames[full.frames.length - 1].t - full.frames[0].t);   // 完整片段開始的時間（秒）
+}
+const near = (a, b, msg) => assert(Math.abs(a - b) < 0.1, `${msg}：${a.toFixed(2)} 應該約 ${b}`);
+
+// ACE：發球在 6.0 秒 → 從拋球（約 2.1 秒前）開始
+near(run([[6.0, 'A', 'serve', 20]], 'A', 'serve'), 100 + 6.0 - 2.1, 'ACE 從拋球開始');
+// 攔網得分：對面 4.0 舉球、5.0 扣、5.2 我方攔 → 從對面舉球前 0.5 秒
+near(run([[3.0, 'X', 'bump', 8], [4.0, 'Y', 'set', 7], [5.0, 'X', 'spike', 22], [5.2, 'B', 'block', 10]], 'B', 'block'), 100 + 3.5, '攔網從對方舉球開始');
+// 攻擊得分：我方 4.0 接、5.0 舉、6.0 扣 → 從我方第一下前 0.8 秒
+near(run([[2.5, 'X', 'hit', 10], [4.0, 'A', 'bump', 8], [5.0, 'B', 'set', 7], [6.0, 'A', 'spike', 24]], 'A', 'spike'), 100 + 3.2, '攻擊從我方第一下開始');
+// 救起強扣再反擊：對面 3.0 重扣（24 m/s）、我方 3.4 救起 → 從對面扣球前 1 秒
+near(run([[2.0, 'Y', 'set', 7], [3.0, 'X', 'spike', 24], [3.4, 'A', 'bump', 9], [4.5, 'B', 'set', 7], [5.5, 'A', 'spike', 25]], 'A', 'spike'), 100 + 2.0, '救起強扣整串都算');
+console.log('PASS 得分精華剪輯：ACE／攔網／攻擊／救起強扣都剪得出來');
