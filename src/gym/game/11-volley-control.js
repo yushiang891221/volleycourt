@@ -336,10 +336,12 @@ function sfxIR(ac, rt) {
   }
   return b;
 }
+// 音效音量＝主音量×「擊球等音效」（2026-12-06 設定分開：音效／觀眾與環境／音樂）
+function sfxOutGain() { const p = VBSettings.values; return p.mute ? 0 : .9 * p.volume / 100 * (Number.isFinite(p.sfx) ? p.sfx : 100) / 100; }
 function sfxBus(ac) {
   if (SFX.bus && SFX.bus.ac === ac) return SFX.bus;
   const master = ac.createDynamicsCompressor(); master.threshold.value = -14; master.ratio.value = 4; master.attack.value = 0.002; master.release.value = 0.15;
-  const out = ac.createGain(); out.gain.value = VBSettings.values.mute ? 0 : .9 * VBSettings.values.volume / 100; master.connect(out).connect(ac.destination);
+  const out = ac.createGain(); out.gain.value = sfxOutGain(); master.connect(out).connect(ac.destination);
   const conv = ac.createConvolver(); conv.buffer = sfxIR(ac, 2.1); const wet = ac.createGain(); wet.gain.value = 0.42; conv.connect(wet).connect(master);
   const noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = fxRandom() * 2 - 1;
   return (SFX.bus = { ac, master, conv, noise, out });
@@ -354,6 +356,7 @@ function netBallSound(ball, kind, quality, position) {
 }
 function sfx(kind, q = 1, pos) {
   hlSound(kind, q, pos);   /* 得分精華要照當時的聲音放 */
+  if (SFX_TOUCH.has(kind)) ambTouch(kind, q);   /* 觀眾反應：算回合長度、救起扣球（11-z-ambience.js） */
   if (!SFX.on) return;
   try {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -469,7 +472,11 @@ function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
   // 照錄音校正好的合成聲；還沒做好（第一下）才用簡易版
   const R = (k, g, rate, at) => sfxRec(ac, dry, k, g, rate, at);
   switch (kind) {
-    case 'spike': if (R('spike', 0.75 + 0.25 * Math.min(1, p), 1)) return; break;   // 沉重、渾厚的擊球
+    case 'spike': {   // 沉重、渾厚的擊球。2026-12-06 使用者要更大聲、更重、更有扣下去的感覺：錄音放大、音高壓低一點，再疊一層手掌爆擊＋往下沉的低頻「轟」
+      const k = 0.6 + 0.4 * Math.min(1, p);
+      if (R('spike', 1.25 * k, 0.9)) { slap(0.55 * k * A(), Math.min(1, p)); ring(62 * J(), 0.085, 0.75 * k, 'sine', t, 1.9); ring(135 * J(), 0.035, 0.35 * k); return; }
+      break;
+    }
     case 'serve': if (R('serve', 0.9, 1)) return; break;
     case 'hit': if (R('spike', 0.7, 1.05)) return; break;
     case 'tip': if (R('set', 0.8, 0.95)) return; break;
@@ -514,8 +521,8 @@ function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
     case 'shuttle': { burst(0.003, 4200, 0.9, 0.5 * A()); ring(2400 * J(), 0.006, 0.12); ring(620 * J(), 0.01, 0.12 * p); break; }   // 羽球拍線：清脆的「叮」
     case 'paddle': { ring(1150 * J(), 0.018, 0.4 * Math.min(1, p)); burst(0.004, 2600, 0.8, 0.45 * A()); ring(330 * J(), 0.012, 0.2); break; }   // 匹克球拍：空心的「啵」
     case 'racket': { burst(0.003, 3800, 0.9, 0.4); break; }
-    case 'whistle': case 'whistle1': {   // 裁判哨（有珠的哨子）：3 kHz 左右、帶「嗶嚕」的快速顫動、加一點吹氣聲
-      const L = kind === 'whistle' ? 0.62 : 0.22, o = ac.createOscillator(), o2 = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), am = ac.createGain(), amg = ac.createGain(), f = ac.createBiquadFilter(), e = ac.createGain();
+    case 'whistle': case 'whistle1': case 'whistleL': {   // whistleL＝局末、比賽結束的長哨   // 裁判哨（有珠的哨子）：3 kHz 左右、帶「嗶嚕」的快速顫動、加一點吹氣聲
+      const L = kind === 'whistle' ? 0.62 : kind === 'whistleL' ? 1.2 : 0.22, o = ac.createOscillator(), o2 = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), am = ac.createGain(), amg = ac.createGain(), f = ac.createBiquadFilter(), e = ac.createGain();
       o.type = 'square'; o.frequency.value = 3150; o2.type = 'sine'; o2.frequency.value = 3150 * 2.01; lfo.frequency.value = 32; lg.gain.value = 70; lfo.connect(lg).connect(o.frequency); lfo.connect(amg); amg.gain.value = 0.35; amg.connect(am.gain); am.gain.value = 0.65;
       f.type = 'bandpass'; f.frequency.value = 3150; f.Q.value = 2.5; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.13, t + 0.025); e.gain.setValueAtTime(0.13, t + L - 0.07); e.gain.linearRampToValueAtTime(0, t + L);
       o.connect(f); o2.connect(f); f.connect(am).connect(e).connect(dry); burst(L, 3000, 1.2, 0.05, 'bandpass', t, 'lin');

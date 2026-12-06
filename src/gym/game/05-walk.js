@@ -35,7 +35,7 @@ function applyPersonalSettings() {
   const p = VBSettings.values;
   if (quality !== p.quality) { quality = p.quality; perf.n = 0; perf.sum = 0; applyQuality(false); }
   VB.assist = p.assist; SFX.on = !p.mute;
-  if (SFX.bus) SFX.bus.out.gain.value = p.mute ? 0 : .9 * p.volume / 100;
+  if (SFX.bus) SFX.bus.out.gain.value = sfxOutGain();
   if (walk.on) { camera.fov = walkFov(); camera.updateProjectionMatrix(); }
   if (applyPersonalSettings.third !== p.third) { TP.manual = null; applyPersonalSettings.third = p.third; }
   if (NET.on && p.nickname && NET.name !== p.nickname) { NET.name = p.nickname; NET.forceSt = true; renderMpList(); }

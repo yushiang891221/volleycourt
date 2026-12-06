@@ -17,7 +17,7 @@ function context(code, seed) {
   vm.runInContext(`
     function vmTeamOf(id) { return VM.team[0].includes(id) ? 0 : VM.team[1].includes(id) ? 1 : -1; }
     function vmServer() { const t = VM.srvTeam; return VM.six ? VM.rot[t][0] : VM.team[t][VM.srvIdx[t] % 2]; }
-    function vmPerfTouch() {} function vmPerfPoint() {} function sfx() {} function vmSay(m) { log.push(['say', m]); } function vmBroadcast() {}
+    function vmPerfTouch() {} function vmPerfPoint() {} function sfx() {} function vbAudioEvent() {} function vmSay(m) { log.push(['say', m]); } function vmBroadcast() {}
     function vmName(id) { return id; } function vmMe() { return 'nobody'; } function vmL(x, z) { return [x, z]; } function vmW(x, z) { return [x, z]; }
     function vmPos(id) { return VM.pos[id] || null; } function vmSmallCount() { return VM.small || 0; }
     function vm6Idx(id) { for (const r of VM.rot || []) { const k = r.indexOf(id); if (k >= 0) return k; } return -1; }

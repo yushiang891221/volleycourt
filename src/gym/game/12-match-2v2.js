@@ -171,7 +171,7 @@ function vmServeClock() {
 }
 function vmWhistle() {
   const now = performance.now(); VM.whT = Math.min(VM.whT ?? now, now); VM.srvDl = now + 8000; VM.cdN = null;
-  sfx('whistle1', 1);
+  sfx('whistle1', 1); vbAudioEvent('serve');
 }
 // 輪到你發球時：吹哨前提示等一下，吹哨後倒數 8 秒（在計分板下面）
 function vmServeHint() {
@@ -304,7 +304,7 @@ function vmPoint(win, why, how) {   // how：'land' 球落地、'cross' 球過�
   const by = L && L.team === win ? L.id : null, byK = by ? L.kind : undefined;
   vmPerfPoint(win, how);   // WEB-010 戰績
   const r = scorePoint(VM, win);   /* B2：比分、發球權、局數、換場判定在 engine/rules.js */
-  sfx('whistle', 1);
+  vbAudioEvent('point', win, why, by, byK);   // 哨音（一般／局末長哨／結束）＋觀眾＋DJ（11-z-ambience.js）
   if (r.sideOut) { if (VM.six) vm6Rotate(win); else VM.srvIdx[win]++; }   // 拿回發球權：6 對 6 要輪轉
   let fn = vmSetupServe;
   if (r.setWon) { why += `・${vmTeamLabel(win)}拿下第 ${VM.setNo} 局（局數 ${VM.sets[0]}：${VM.sets[1]}）`; (VM.setLog || (VM.setLog = [])).push([...VM.sc]); }   // 每局比分：結算面板列出來
