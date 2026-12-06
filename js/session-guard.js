@@ -74,3 +74,8 @@ if (kickedPage() || deletedPage) {
 } else {
   watch();
 }
+
+// 12-07 遊玩時數：大廳（進到大廳後）和球場頁都開始計時，上線就算（js/online-time.js、supabase/037）
+import('./online-time.js').then(({ startOnlineTime }) => {
+  if (!globalThis.VBIntro || globalThis.VBIntro.entered) startOnlineTime(); else addEventListener('vb-lobby-enter', startOnlineTime, { once: true });
+}).catch(() => {});

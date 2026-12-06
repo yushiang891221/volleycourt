@@ -1,4 +1,5 @@
 import { authMode, getAccountService } from './auth.js';
+import { formatOnline } from './online-time.js';
 import { bindFriendAction } from './player-menu.js';
 
 const grades = ['E','D','C','B','B+','A','A+','S','S+'];
@@ -53,7 +54,8 @@ export async function openPublicProfile(nickname) {
     if (authMode() !== 'account') { status.textContent = '要登入才能看個人檔案'; return; }
     const service = await getAccountService();
     if (!service || !(await service.signedIn())) { status.textContent = '要登入才能看個人檔案'; return; }
-    const data = await service.rpc('public_profile', { p_nickname: nickname });
+    /* 12-07 遊玩時數（supabase/037）：另外查，還沒執行 037 就不顯示這一行 */
+    const [data, online] = await Promise.all([service.rpc('public_profile', { p_nickname: nickname }), service.rpc('public_online_time', { p_nickname: nickname }).catch(() => null)]);
     if (!dialog.open) return;
     if (!data) { status.textContent = '找不到這個暱稱'; return; }
     const [P, character, avatars] = await Promise.all([import('./progress.js'), import('./character-panel.js'), import('./avatar-toy.js')]);
@@ -62,7 +64,7 @@ export async function openPublicProfile(nickname) {
     const img = document.createElement('img'); img.alt = `${data.nickname} 的角色`; img.width = 240; img.height = 300;
     const info = document.createElement('section');
     const unlocked = [...new Set(data.achievements || [])].filter(id => P.ACHIEVEMENTS[id]);
-    for (const text of [data.nickname, `Lv${P.levelOf(data.exp)}`, `稱號　${P.ACHIEVEMENTS[data.title]?.title || '未套用'}`, `球隊　${data.team_name || '未加入'}`, `勝場 ${data.wins || 0} ／ 敗場 ${data.losses || 0}`, `成就 ${unlocked.length} ／ ${Object.keys(P.ACHIEVEMENTS).length}`]) {
+    for (const text of [data.nickname, `Lv${P.levelOf(data.exp)}`, `稱號　${P.ACHIEVEMENTS[data.title]?.title || '未套用'}`, `球隊　${data.team_name || '未加入'}`, `勝場 ${data.wins || 0} ／ 敗場 ${data.losses || 0}`, ...(online == null ? [] : [`遊玩時數　${formatOnline(online)} 小時`]), `成就 ${unlocked.length} ／ ${Object.keys(P.ACHIEVEMENTS).length}`]) {
       const line = document.createElement('p'); line.textContent = text; info.append(line);
     }
     const achievements = document.createElement('ul'); achievements.className = 'profile-achievements';

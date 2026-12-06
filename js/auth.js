@@ -208,6 +208,8 @@ export function createAccountService(client) {
       const { error } = await client.rpc('set_my_looks', { p_m: m, p_f: f });
       if (error) throw Object.assign(new Error('男女外觀存進帳號失敗'), { notReady: error.code === 'PGRST202' });
     },
+    // 12-07 遊玩時數（037）：每 60 秒回報一次在線，秒數由資料庫自己算；還沒執行 037 時回 null、不丟錯
+    async onlinePing() { await userId(); const { data, error } = await client.rpc('online_ping'); return error ? null : data; },
     async setWheel(w) { await userId(); const { error } = await client.rpc('set_wheel', { p_wheel: w }); if (error) throw new Error('T 輪盤儲存失敗'); },
     // 球隊（004 + 019_team_guild.sql）：op 對到資料庫函式，錯誤轉成中文
     async team(op, arg) {
