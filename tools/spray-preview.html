@@ -1,0 +1,9 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>噴漆全部圖案</title>
+<style>body{margin:0;padding:24px;background:#6b4a33 repeating-linear-gradient(90deg,#6b4a33 0 60px,#5e412d 60px 62px);font-family:"Microsoft JhengHei",sans-serif;color:#fff}
+.g{display:grid;grid-template-columns:repeat(4,200px);gap:18px;justify-content:center}.c{text-align:center}.c canvas{width:200px;height:200px;display:block;background:rgba(0,0,0,.12);border-radius:10px}.c b{display:block;margin-top:6px;font-size:18px;text-shadow:0 1px 2px #000}</style>
+<div class="g" id="g"></div>
+<script type="module">
+import { SPRAYS, drawSpray } from '../js/spray.js';
+const g = document.getElementById('g');
+for (const [k, s] of Object.entries(SPRAYS)) { const d = document.createElement('div'); d.className = 'c'; const cv = drawSpray(k, 256); d.append(cv); const b = document.createElement('b'); b.textContent = s.name; d.append(b); g.append(d); }
+</script></html>

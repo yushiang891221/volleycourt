@@ -41,6 +41,7 @@ function fixture() {
   c.coarse=()=>false;c.LOBBY_MODE=false;c.TOUCH={setId:null};c.vbTruePos=b=>b.m.position;c.vbOwnSide=()=>true;c.vmTeamOf=()=>0;c.vmW=(x,z)=>[x,z];c.vm6Front=()=>true;c.NET.peers=new Map();c.VM.team=[['me'],[]];c.VM.ai=new Map();c.thirdTouch=false;c.secondTouch=true;c.vmThird=()=>c.thirdTouch;c.vmSecond=()=>c.secondTouch;c.gameRandom=()=>.99;c.VB_REACH={atk:.5,recv:.95,set:.45};c.VB.setPath=null;c.toastLog=[];c.toast=t=>c.toastLog.push(t);
   for(const name of ['vbManualSetOn','vbManualSetPhase','vbManualSetJumpers','vbManualSetRoute','vbManualSetOver','vbFacingOverVel','vbManualSetCancel','vbManualSetPrepare','vbManualSetShot','vbManualSetHand','vbManualSetNeed','vbManualSetSpots','vbManualSetAssist','vbManualSetName','vbManualSetVel','vbManualSetIsRecv','vbManualSetBall','vbManualSetLanding','vbManualSetMove','vbBackLook','vbManualSetRelease','vbManualSetMiss','vbManualSetStep','vbManualSetQuality','vbManualSetHud','vbDoManualSet','vbOverheadTiming','vbOverheadClosest','vbMarkSet','vbPrimaryDown','vbHeldAttack','vbAttack'])vm.runInContext(source(name),c);
   c.vbManualSetPath=()=>{};
+  c.sprayDo=()=>{};   // 噴漆（Z）：這裡只測舉球鍵，不畫噴漆
   const listeners={};c.addEventListener=(name,fn)=>(listeners[name]??=[]).push(fn);
   const begin=gym.indexOf("addEventListener('keydown', (e) => {\n  if (!walk.on"),end=gym.indexOf("addEventListener('blur', () => walk.keys.clear());",begin);
   vm.runInContext(gym.slice(begin,end),c);

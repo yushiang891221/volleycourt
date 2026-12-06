@@ -40,5 +40,10 @@ const { makeDb } = require('./supabase-db.cjs');
   await db.as(me, `select public.set_ball('tricolor')`);
   w = await week(); assert.equal(w.ball, 'tricolor'); assert.deepEqual(w.balls, ['classic', 'tricolor']);
   await assert.rejects(() => claim(4), /not yet/, '還沒打開的不能領');
-  console.log('PASS login-week-db: 只讀模式不寫入、七天任務照天打開、照比賽算、完成才能領、第 3 天拿到紅白藍球');
+  // 038：第 2 天送噴漆 ACE（攔網 1、助攻 3）
+  assert.deepEqual(w.sprays, [], '一開始沒有噴漆'); assert.equal(w.days[1].gift.spray, 'ace'); assert.equal(w.days[3].gift.spray, 'block'); assert.equal(w.days[5].gift.spray, 'veg');
+  await match({ b: 1, as: 3 });
+  assert.equal((await claim(2)).gift.spray, 'ace');
+  w = await week(); assert.deepEqual(w.sprays, ['ace']);
+  console.log('PASS login-week-db: 只讀模式不寫入、七天任務照天打開、照比賽算、完成才能領、第 3 天拿到紅白藍球、第 2 天拿到噴漆');
 })().catch((e) => { console.error(e); process.exit(1); });

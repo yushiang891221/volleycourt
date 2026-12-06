@@ -888,6 +888,7 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .tmenu { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 12px; font-size: 22px; line-height: 1; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; }
 .tmenu[hidden] { display: none; }
 .tview { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 52px); height: 44px; min-height: 0; padding: 0 12px; border-radius: 12px; font-size: 15px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; } .tview[hidden] { display: none; } body.lobby-mode .tview { display: none !important; }
+.tspray { right: calc(max(10px, env(safe-area-inset-right, 0px)) + 120px); font-size: 20px; padding: 0 10px; } body.lobby-mode .tspray { display: none !important; }
 .tgyro { position: absolute; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 74px); right: max(10px, env(safe-area-inset-right, 0px)); height: 36px; min-height: 0; padding: 0 14px; border-radius: 12px; font-size: 14px; font-weight: 800; background: rgba(242,183,5,.92); color: #1B2638; border: 0; z-index: 30; }
 .tgyro[hidden] { display: none; }
 .trotate { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: rgba(10,16,26,.92); color: #fff; font-size: 22px; font-weight: 800; }
@@ -1539,6 +1540,7 @@ import { preloadReal, attachReal, driveReal, setRealObstacles, preloadHeadsFor }
 import { makeRealArms, poseRealArms, disposeRealArms } from './js/fp-arms.js';   // 第一人稱的手
 import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
+import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07）
 import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪一台   // 個人球衣 J4：別人送來的球衣代碼
 import { myTitle, myWheel, EMOTES, loadProgress } from './js/progress.js';   // WEB-010：稱號、T 輪盤
 import { getAccountService } from './js/auth.js';
@@ -10079,6 +10081,7 @@ function netOnMessage(t, d, from) {
     peer.soundSeq = d.seq;
     sfx(d.kind, clamp(Number(d.q) || 1, 0, 1.5), new THREE.Vector3(...d.p));
   } else if (t === 'emo') { emoOnNet(d, from);
+  } else if (t === 'spray') { sprayOnNet(d, from);
   } else if (t === 'vm') { vmOnNet(d, from);
   } else if (t === 'rk') { rkOnNet(d, from);
   } else if (t === 'grab') {
@@ -10167,6 +10170,116 @@ function netTick(dt, now) {
     avDrive(av, p2.keyPose || (p2.pose === 9 ? avBlockPose(p2.bs) : p2.rt && [3, 18, 19, 21].includes(p2.pose) ? avRecvPose(avPoseOf(p2.pose, p2.poseT / 0.45), p2.rt) : avPoseOf(p2.pose, p2.poseT / 0.45)), p2.keyPose ? 1 : Math.min(1, k * 1.3), p2.keyPose ? 0 : sp, y > 0.08);   /* 攔網偏移與關鍵影格姿勢 */
     av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { if (av._held) avHeldBall(av, p2.ball.position); else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
     if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
+  }
+}
+// ---- 噴漆（12-07 使用者：像瓦羅蘭局內噴漆）
+//   按 Z（手機右上「噴漆」）：在看著的地板（場內也可以）或牆上噴一張圖，大家都看得到
+//   比賽中只有死球、得分後、局間能噴（跟炫技動作同一個判斷）；噴上去留 15 秒再慢慢淡掉，開始打了還在也沒關係
+//   每人場上只留一張（再噴就換掉舊的）；自己 8 秒噴一次；一次只送一則小訊息（圖案代號＋位置＋方向）
+const SPRAY = { list: new Map(), tex: new Map(), geo: null, last: 0, rx: new Map(), ray: new THREE.Raycaster(),
+  LIFE: 15000, FADE: 1500, CD: 8000, RANGE: 9, MAX: 14, FLOOR: 1.1, WALL: 0.9 };
+const _spV = new THREE.Vector3(), _spN = new THREE.Vector3(), _spQ = new THREE.Quaternion(), _spM = new THREE.Matrix4();
+function sprayTex(id) {
+  let t = SPRAY.tex.get(id);
+  if (!t) { t = new THREE.CanvasTexture(drawSpray(id, 256)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; SPRAY.tex.set(id, t); }
+  return t;
+}
+// 看著的地方：先找牆（直立的面），再算地板（y＝0）；取比較近的，太遠（9 m）不行
+function sprayAim() {
+  camera.updateMatrixWorld();
+  const o = camera.getWorldPosition(new THREE.Vector3()), dir = camera.getWorldDirection(new THREE.Vector3());
+  const me = new THREE.Vector3(walk.x, 1.2, walk.z), B = hallBounds();
+  let best = null;
+  SPRAY.ray.set(o, dir); SPRAY.ray.far = 40;
+  for (const h of SPRAY.ray.intersectObject(buildingGroup, true)) {
+    if (!h.face || !h.object.visible || h.object.userData.noInk) continue;
+    _spN.copy(h.face.normal).transformDirection(h.object.matrixWorld);
+    if (Math.abs(_spN.y) > 0.25) continue;   // 只要直立的牆（屋頂、樑不算）
+    if (_spN.dot(dir) > 0) _spN.negate();
+    if (h.point.y < 0.4 || h.point.y > 4.5) continue;
+    best = { p: h.point.clone(), n: _spN.clone(), wall: true, d: h.distance }; break;
+  }
+  if (dir.y < -0.02) {
+    const d = -o.y / dir.y, p = o.clone().addScaledVector(dir, d);
+    if ((!best || d < best.d) && p.x > B.x0 + 0.3 && p.x < B.x1 - 0.3 && p.z > B.z0 + 0.3 && p.z < B.z1 - 0.3) best = { p, n: new THREE.Vector3(0, 1, 0), wall: false, d };
+  }
+  if (!best) return null;
+  const flat = Math.hypot(best.p.x - me.x, best.p.z - me.z);
+  if (flat > SPRAY.RANGE) return null;
+  if (best.wall) best.p.y = clamp(best.p.y, SPRAY.WALL / 2 + 0.05, 4.4);
+  return best;
+}
+// 放一張：地板的圖上方朝噴的人看出去的方向（自己看是正的），牆上的圖照牆擺正
+function sprayPlace(owner, id, p, n, yaw) {
+  sprayRemove(owner);
+  if (SPRAY.list.size >= SPRAY.MAX) { let old = null; for (const s of SPRAY.list.values()) if (!old || s.t0 < old.t0) old = s; if (old) sprayRemove(old.owner); }
+  if (!SPRAY.geo) SPRAY.geo = new THREE.PlaneGeometry(1, 1);
+  const mat = new THREE.MeshStandardMaterial({ map: sprayTex(id), transparent: true, roughness: 0.92, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  mat.color.setScalar(0.72);   // 球館燈很亮：原色會被泛光吃掉變白，壓暗一點才像漆
+  const m = new THREE.Mesh(SPRAY.geo, mat), floor = n.y > 0.9;
+  m.renderOrder = 3; m.userData.noInk = true; m.raycast = () => {};
+  if (floor) {
+    m.scale.setScalar(SPRAY.FLOOR);
+    m.rotation.set(-Math.PI / 2, yaw + Math.PI, 0, 'YXZ');   // 平放；上方朝噴的人前面
+    m.position.set(p.x, 0.012, p.z);
+  } else {
+    m.scale.setScalar(SPRAY.WALL);
+    _spN.copy(n); _spN.y = 0; _spN.normalize();
+    m.quaternion.setFromUnitVectors(_spV.set(0, 0, 1), _spN);
+    m.position.copy(p).addScaledVector(_spN, 0.02);
+  }
+  scene.add(m);
+  SPRAY.list.set(owner, { owner, m, t0: performance.now() });
+  sprayHiss(m.position);
+}
+// 「嘶—」噴漆聲：一小段雜訊過帶通濾波，越遠越小聲
+function sprayHiss(at) {
+  try {
+    if (!SFX.on) return;
+    if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const ac = SFX.ctx, bus = sfxBus(ac), t = ac.currentTime, vol = clamp(1.2 - at.distanceTo(camera.position) / 20, 0.08, 1);
+    const src = ac.createBufferSource(); src.buffer = bus.noise;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 5200; bp.Q.value = 0.9;
+    const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.22 * vol, t + 0.04); g.gain.setValueAtTime(0.22 * vol, t + 0.32); g.gain.linearRampToValueAtTime(0, t + 0.5);
+    src.connect(bp).connect(g).connect(bus.master); src.start(t); src.stop(t + 0.55);
+  } catch (_) { /* 不支援就安靜 */ }
+}
+function sprayRemove(owner) { const s = SPRAY.list.get(owner); if (!s) return; scene.remove(s.m); s.m.material.dispose(); SPRAY.list.delete(owner); }
+function sprayClear() { for (const k of [...SPRAY.list.keys()]) sprayRemove(k); }
+function sprayAllowed() { return !(VM.on && emoKeyBlocked(vmMe())); }
+function sprayDo() {
+  if (!walk.on || walk.paused || RP.on || window.__rkOn) return;
+  if (!mySpray()) { toast('還沒有噴漆：七天任務第 2、4、6 天的禮物', 1800); return; }
+  if (!sprayAllowed()) { toast('比賽中只有死球、得分後、局間可以噴漆', 1600); return; }
+  const now = performance.now(), wait = SPRAY.last + SPRAY.CD - now;
+  if (wait > 0) { toast(`噴漆還要等 ${Math.ceil(wait / 1000)} 秒`, 1000); return; }
+  const a = sprayAim(); if (!a) { toast('對準近一點的地板或牆再噴', 1300); return; }
+  const id = mySpray(), yaw = Math.atan2(a.p.x - walk.x, a.p.z - walk.z);
+  SPRAY.last = now;
+  sprayPlace(vmMe(), id, a.p, a.n, yaw);
+  if (NET.on && NET.tx) {
+    const r2 = (v) => Math.round(v * 100) / 100;
+    NET.tx.publish('spray', { k: id, p: [r2(a.p.x), r2(a.p.y), r2(a.p.z)], n: [r2(a.n.x), r2(a.n.y), r2(a.n.z)], y: r2(yaw) });
+  }
+}
+function sprayOnNet(d, from) {
+  if (!from || !d || !SPRAYS[d.k]) return;
+  const ok = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
+  if (!ok(d.p, 3) || !ok(d.n, 3) || !Number.isFinite(d.y)) return;
+  if (Math.abs(d.p[0]) > 80 || Math.abs(d.p[2]) > 80 || d.p[1] < -1 || d.p[1] > 6) return;
+  const now = performance.now(); if (now - (SPRAY.rx.get(from) || -1e9) < SPRAY.CD * 0.6) return;   // 別人洗版：太快的不理
+  SPRAY.rx.set(from, now);
+  const n = new THREE.Vector3(...d.n); if (n.lengthSq() < 0.5) return; n.normalize();
+  sprayPlace(from, d.k, new THREE.Vector3(...d.p), n, d.y);
+}
+// 每格：15 秒後 1.5 秒淡掉
+function sprayStep() {
+  if (!SPRAY.list.size) return;
+  const now = performance.now();
+  for (const s of [...SPRAY.list.values()]) {
+    const age = now - s.t0;
+    if (age > SPRAY.LIFE + SPRAY.FADE) { sprayRemove(s.owner); continue; }
+    s.m.material.opacity = age > SPRAY.LIFE ? 1 - (age - SPRAY.LIFE) / SPRAY.FADE : 1;
   }
 }
 // ---------------------------------------------------------------- 即時共同編輯：同一個球館（候選場地／現有球館／自由規劃）頁面的人自動連在一起
@@ -11096,6 +11209,7 @@ addEventListener('keydown', (e) => {
   if (k === 'v' && !e.repeat && !e.metaKey) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbReceive(); return; }   // 接球：V（按住 Shift＝撲救）
   if (k === ' ') { e.preventDefault(); walk.keys.add(' '); if (!e.repeat) { if (walk.hold && vbAtServeLine()) vbTossStart('space'); else vbJump('attack', true); } return; }
   if (k === 'b' && !e.repeat) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbJump('block'); return; }
+  if (k === 'spray') { e.preventDefault(); if (!e.repeat) sprayDo(); return; }   // 噴漆（Z）
   if (k === 't') { e.preventDefault(); if (!e.repeat) emoMenuOpen(); return; }   // 互動選單：按住 T，游標往左擊掌、往右嘲諷，放開確定
   if (k === 'p' && !e.repeat) { e.preventDefault(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TP.manual = !tpActive(); toast(TP.manual ? '第三人稱：看得到自己和球（P 換回第一人稱）' : '第一人稱（P 換成第三人稱）', 1800); return; }
   if (k === 'f' && !e.repeat) { e.preventDefault(); passToFacing(); return; }
@@ -14048,7 +14162,7 @@ function vbOwnSide(b) {
 function vbExtMine() { return VM.on && !!VM.ext && VM.ext.team === vmTeamOf(vmMe()); }
 // 球下一格會在哪裡（比賽中觸球判斷用：最近的那一刻就碰，不等球跑過頭）
 function vbNext(b) { const h = (VB.dt || 1 / 60) * VB.ts; return new THREE.Vector3(b.m.position.x + b.v.x * h, b.m.position.y + b.v.y * h - 4.9 * h * h, b.m.position.z + b.v.z * h); }
-function vbUpdate(dt) { VB.dt = dt; emoStep(); vbBlockHands(dt); vbRecvHands(dt); hands.position.x += ((walk.air && walk.air.block ? (walk.blkShift || 0) * 0.5 : 0) - hands.position.x) * 0.4;   /* 第一人稱攔網的雙手跟著左右移 */ vbAimRing(); vbTurn(dt); vbParts(dt); vbSwingStep(dt); vbOverheadStep(); vbRecvStep(); vbSetStep(); vbNpcStep(dt); vbCamAssist(dt); vbRings(); vbCue(); }
+function vbUpdate(dt) { VB.dt = dt; emoStep(); sprayStep(); vbBlockHands(dt); vbRecvHands(dt); hands.position.x += ((walk.air && walk.air.block ? (walk.blkShift || 0) * 0.5 : 0) - hands.position.x) * 0.4;   /* 第一人稱攔網的雙手跟著左右移 */ vbAimRing(); vbTurn(dt); vbParts(dt); vbSwingStep(dt); vbOverheadStep(); vbRecvStep(); vbSetStep(); vbNpcStep(dt); vbCamAssist(dt); vbRings(); vbCue(); }
 const TP = { manual: null, av: null, ball: null, saved: null };
 function tpActive() { if (!walk.on || window.__rkOn || RP.on || (walk.sit && !LOBBY_MODE) || walk.paused) return false;   /* 大廳：坐下也看得到自己（坐在椅子上） */ const lock = roomViewLock(); if (lock) return lock === 'third';   /* 房主規定的視角；TP.manual 不動，比賽結束就換回自己原本的 */ return TP.manual != null ? TP.manual : VBSettings.values.third && (VM.on || !!VB.npc); }   /* 2026-12-02 使用者：手機也先第一人稱（按右上「視角」換） */
 // 我現在的全身姿勢：[姿勢, 這一格靠近的比例]
@@ -16412,6 +16526,10 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const vbtn = document.createElement('button'); vbtn.type = 'button'; vbtn.className = 'tview'; vbtn.id = 'tview'; vbtn.hidden = true; vbtn.textContent = '視角'; vbtn.setAttribute('aria-label', '切換第一／第三人稱'); $('tmenu').after(vbtn);
   vbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   vbtn.addEventListener('click', (e) => { e.stopPropagation(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TOUCH.view = Date.now(); TP.manual = !tpActive(); toast(TP.manual ? '第三人稱' : '第一人稱', 1200); });
+  // 噴漆（12-07）：右上「視角」左邊；比賽中只有死球能噴（sprayDo 會提示）
+  const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'tview tspray'; sbtn.id = 'tspray'; sbtn.hidden = true; sbtn.textContent = '🎨'; sbtn.setAttribute('aria-label', '噴漆'); $('tmenu').after(sbtn);
+  sbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  sbtn.addEventListener('click', (e) => { e.stopPropagation(); sprayDo(); });
   const gbtnStep = (on) => {   // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）
     const show = on && VBSettings.values.gyroLook !== false && !document.body.classList.contains('touch-more') && (GYRO.perm === 'ask' || (GYRO.perm === 'no' && !GYRO.noHide)) && !gyroLive();
     gbtn.hidden = !show; if (show) gbtn.textContent = GYRO.perm === 'no' ? '陀螺儀被拒絕：關掉 App 重開再按允許' : '📱 開啟陀螺儀';
@@ -16648,7 +16766,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const tick = () => {
     requestAnimationFrame(tick);
     const on = walk.on && !window.__rkOn;
-    menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; const lb = $('tlay'); if (lb && !document.body.classList.contains('tb-edit')) lb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
+    menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; const sb = $('tspray'); if (sb) sb.hidden = !on; const lb = $('tlay'); if (lb && !document.body.classList.contains('tb-edit')) lb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
     if (!on) { if (TOUCH.mark) TOUCH.mark.visible = false; return; }
     markStep();
     const cue = $('vb-cue'), k = cue.hidden ? '' : cue.dataset.k;

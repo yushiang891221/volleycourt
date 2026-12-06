@@ -2,13 +2,15 @@
 // 第一次進大廳開始，第 N 天的任務在第 N 天打開；每天 5 個任務全部完成就能領當天禮物（第 3 天＝紅白藍球）
 // 任務只算伺服器記的連線比賽，所以這裡只顯示和送「領取」；換球在裝備面板（js/character-panel.js 的排球分頁），數字都由資料庫算
 import { weekApi } from './progress.js';
+import { SPRAYS, drawSpray, setOwnedSprays, addOwnedSpray, setMySpray } from './spray.js';
 import { BALLS, TEST_SITE, WEEK_ON, myBall, setMyBall } from './ball-look.js';
 
 const TASK = {
   login: () => '進入大廳', play: (n) => `打完 ${n} 場比賽`, win: (n) => `贏 ${n} 場比賽`, kill: (n) => `扣球得 ${n} 分`,
   block: (n) => `攔網得 ${n} 分`, ace: (n) => `發球得 ${n} 分`, assist: (n) => `助攻 ${n} 次`, perfect: (n) => `完美接球 ${n} 次`, mvp: (n) => `拿到 ${n} 次 MVP`,
 };
-const giftText = (g) => g?.ball ? BALLS[g.ball]?.name || '新球' : `${g?.coins || 0} 金幣`;
+const giftText = (g) => g?.ball ? BALLS[g.ball]?.name || '新球' : g?.spray ? `噴漆「${SPRAYS[g.spray]?.name || '新噴漆'}」` : `${g?.coins || 0} 金幣`;
+const sprayImg = {}, sprayUrl = (k) => (sprayImg[k] ||= drawSpray(k, 128).toDataURL());
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 let state = null, pick = 0, btn, dlg, busy = false;
@@ -33,6 +35,7 @@ function refreshButton() {
 async function load() {
   try { const s = await weekApi('week', TEST_SITE); if (!s) return; state = s; } catch { return; }
   if (TEST_SITE) { const got = testClaimed(); for (const d of state.days) d.claimed = got.includes(d.day); }
+  if (!TEST_SITE && Array.isArray(state.sprays)) setOwnedSprays(state.sprays);   // 噴漆：照帳號裡有的
   if (!TEST_SITE && state.ball && state.ball !== myBall()) setMyBall(state.ball);   // 換電腦時照帳號裡的球（測試站以本機選的為準）
   if (pick === 0) { const first = state.days.findIndex((d) => d.open && !d.claimed); pick = first >= 0 ? first : state.days.filter((d) => d.open).length - 1; }
   refreshButton(); if (dlg?.open) render();
@@ -48,9 +51,9 @@ function render() {
     b.classList.toggle('on', i === pick); b.classList.toggle('locked', !d.open); b.classList.toggle('ready', d.open && d.done && !d.claimed); b.classList.toggle('claimed', d.claimed);
     b.append(mk('span', 'lw7-dn', `第 ${d.day} 天`));
     const g = mk('span', 'lw7-gift');
-    if (d.gift?.ball) { const im = mk('img'); im.src = BALLS[d.gift.ball]?.img || ''; im.alt = ''; g.append(im); } else g.append(mk('b', '', '🪙'), mk('em', '', String(d.gift?.coins || 0)));
+    if (d.gift?.ball || (d.gift?.spray && SPRAYS[d.gift.spray])) { const im = mk('img'); im.src = d.gift.ball ? BALLS[d.gift.ball]?.img || '' : sprayUrl(d.gift.spray); im.alt = ''; g.append(im); } else g.append(mk('b', '', '🪙'), mk('em', '', String(d.gift?.coins || 0)));
     b.append(g, mk('span', 'lw7-st', d.claimed ? '已領取' : !d.open ? '未開放' : d.done ? '可以領' : `${d.tasks.filter((t) => t.have >= t.need).length} / ${d.tasks.length}`));
-    if (d.gift?.ball) b.classList.add('big');
+    if (d.gift?.ball || d.gift?.spray) b.classList.add('big');
     b.onclick = () => { pick = i; render(); };
     row.append(b);
   });
@@ -78,6 +81,7 @@ function render() {
       }
       const r = await weekApi('claim', d.day);
       if (r?.gift?.ball) { await weekApi('ball', r.gift.ball).catch(() => {}); setMyBall(r.gift.ball); toast(`拿到「${BALLS[r.gift.ball]?.name}」！已經換上，可以到「球衣與裝備 → 排球」換球`); }
+      else if (r?.gift?.spray) { addOwnedSpray(r.gift.spray); setMySpray(r.gift.spray); toast(`拿到${giftText(r.gift)}！遊戲中按 Z（手機右上 🎨）噴，可到「球衣與裝備 → 噴漆」換`); }
       else if (r?.gift?.coins) toast(`領到 ${r.gift.coins} 金幣`);
       import('./progress.js').then((P) => P.loadProgress()).catch(() => {});
     } catch (e) { toast(e.message || '領取失敗'); }
@@ -101,7 +105,7 @@ function open() {
     dlg = mk('dialog', 'lw7-dialog'); dlg.id = 'login-week'; dlg.setAttribute('aria-labelledby', 'lw7-title');
     const top = mk('div', 'lw7-top'); const h = mk('h2', '', '七天任務'); h.id = 'lw7-title';
     const x = mk('button', 'lw7-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', '關閉'); x.onclick = () => dlg.close();
-    top.append(mk('span', 'eyebrow', '7-DAY MISSIONS'), h, mk('p', 'lw7-sub', `每天 5 個任務全部完成，就能領當天的禮物。第 3 天送紅白藍膠面球、第 5 天送紅綠白旋風球！${TEST_SITE ? '（測試站：只顯示進度，領取只記在這台電腦）' : ''}`), x);
+    top.append(mk('span', 'eyebrow', '7-DAY MISSIONS'), h, mk('p', 'lw7-sub', `每天 5 個任務全部完成，就能領當天的禮物。第 2、4、6 天送噴漆，第 3 天送紅白藍膠面球、第 5 天送紅綠白旋風球！${TEST_SITE ? '（測試站：只顯示進度，領取只記在這台電腦）' : ''}`), x);
     const msg = mk('p', 'lw7-msg'); msg.hidden = true; msg.setAttribute('role', 'status');
     dlg.append(top, msg, mk('div', 'lw7-body'));
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });

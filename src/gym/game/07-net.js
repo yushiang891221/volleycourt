@@ -1939,6 +1939,7 @@ function netOnMessage(t, d, from) {
     peer.soundSeq = d.seq;
     sfx(d.kind, clamp(Number(d.q) || 1, 0, 1.5), new THREE.Vector3(...d.p));
   } else if (t === 'emo') { emoOnNet(d, from);
+  } else if (t === 'spray') { sprayOnNet(d, from);
   } else if (t === 'vm') { vmOnNet(d, from);
   } else if (t === 'rk') { rkOnNet(d, from);
   } else if (t === 'grab') {
