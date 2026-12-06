@@ -2198,7 +2198,11 @@ function myAvPose() {
   if (walk.flash > 0 && (pose === 'setPush' || pose === 'setBack' || pose === 'setBackOut')) return [pose === 'setPush' ? AVP.setPush : AVP.setBack, fast];
   if (walk.setQ || walk.setAim) return [walk.setAim?.back || walk.setQ?.manual?.back ? AVP.setBackReady : AVP.setReady, k];
   if (walk.flash > 0 && pose === 'bumpHit') return [AVP.bumpHit, fast];
-  if (walk.recv) return [avRecvPose((!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) ? AVP.bump : AVP.bumpStand, walk.recv.hold ? walk.recvTilt || 0 : 0), 0.4];   // 站著接（V）／蹲低接（Ctrl＋V）
+  if (walk.recv) {   // 2026-12-06 使用者：第三人稱也要看得出按 V 的時機——手臂跟第一人稱一樣從斜下抬到平（20 度＝姿勢表原本的角度）
+    const B0 = (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) ? AVP.bump : AVP.bumpStand, da = walk.recv.dive ? 0 : ((vbRecvArmDeg() - RECV_ARM.best) * Math.PI) / 180;
+    const Bp = da ? { ...B0, sh: [[B0.sh[0][0] + da, B0.sh[0][1]], [B0.sh[1][0] + da, B0.sh[1][1]]] } : B0;
+    return [avRecvPose(Bp, walk.recv.hold ? walk.recvTilt || 0 : 0), 0.4];   // 站著接（V）／蹲低接（Ctrl＋V）
+  }   // 站著接（V）／蹲低接（Ctrl＋V）
   if (walk.hold) return [AVP.hold, k];
   if (walk.crouch) return [AVP.crouch, 0.35];   // 按住 Ctrl：蹲低
   const ak = vbApproachK(); if (ak > 0) return [avMix(AVP.idle, AVP.approach, ak), 0.35];
@@ -2232,7 +2236,7 @@ function tpBegin(dt) {
   const av = TP.av, k = 1 - Math.exp(-dt * 14), E = camera.position.clone(), air = walk.air ? walk.air.y : 0;
   // 我的人形：位置、朝向、跑步擺腿、手臂姿勢（跟別人看到的一樣）
   av.g.visible = true; av.g.position.set(walk.sit ? walk.sit.x : walk.x, 0, walk.sit ? walk.sit.z : walk.z);   /* 坐著：畫在座位上（裁判椅、沙發），不是站起來前的位置 */
-  av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = walk.yaw + Math.PI; av.g.rotation.x = 0; av.fall = (walk.dive && walk.dive.t > 0.06) || walk.down > 0.25 ? { a: 1, d: walk.diveDir || 0, fish: !!walk.diveFish, t: walk.dive ? walk.dive.t : 0.45 + (0.75 - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
+  av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = walk.yaw + Math.PI; av.g.rotation.x = 0; av.fall = (walk.dive && walk.dive.t > 0.06) || walk.down > 0 ? { a: 1, d: walk.diveDir || 0, fish: !!walk.diveFish, t: walk.dive ? walk.dive.t : 0.45 + (0.75 - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
   const v = walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
   avDrive(av, ...myAvPose(), sp, air > 0.05);
   // 手上的球：第一人稱掛在鏡頭上，第三人稱改畫在人的手上

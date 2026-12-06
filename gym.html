@@ -8767,6 +8767,9 @@ const AVP = {
   sideTuck: { sh: [[-2.1, 0.55], [-1.7, 0.75]], el: [1.0, 1.2], hip: [2.0, 2.0], kn: [2.1, 2.1], hab: [0.12, 0.12], sp: 0.55, tw: 0, arm: 0, gait: 0 },
   sit: { sh: [[-0.3, 0.14], [-0.3, 0.14]], el: [0.7, 0.7], hip: [1.5, 1.5], kn: [1.45, 1.45], hab: [0.1, 0.1], sp: 0.08, tw: 0, arm: 0, gait: 0 },   // 坐著（椅子、沙發、裁判椅）
   kneel: { sh: [[-1.25, 0.22], [-1.25, 0.22]], el: [0.15, 0.15], hip: [1.45, 1.45], kn: [2.3, 2.3], hab: [0.14, 0.14], sp: 0.45, tw: 0, arm: 0, gait: 0 },
+  // 撲救起身（2026-12-06）：身體前傾約 55 度、雙手撐地，右腳收到胸口下面（左腳還在後面跪著）→ 單膝跪的弓箭步：右腳踩在前面、左膝跪地、上身直起來（腳 0＝右、1＝左）
+  getKnee: { sh: [[-0.95, 0.15], [-0.95, 0.15]], el: [0.1, 0.1], hip: [1.55, 0.95], kn: [2.05, 1.6], hab: [0.14, 0.12], sp: 0.1, tw: 0, arm: 0, gait: 0, head: [-0.5, 0] },
+  getLunge: { sh: [[-0.45, 0.2], [-0.45, 0.2]], el: [0.85, 0.85], hip: [1.6, 0.25], kn: [1.5, 1.5], hab: [0.12, 0.1], sp: 0.15, tw: 0, arm: 0, gait: 0, head: [-0.2, 0] },
   // 互動：擊掌（舉手等、拍下去）、嘲諷（挺胸、雙手掌心朝上比「來啊」）
   hi5Up: { sh: [[-2.95, 0.3], [-2.95, 0.3]], el: [0.15, 0.15], hip: [0.05, 0.05], kn: [0.1, 0.1], sp: -0.06, tw: 0, arm: 0, gait: 0.6 },   // 雙手舉高等隊友
   hi5Two: { sh: [[-2.9, 0.2], [-2.9, 0.2]], el: [0.75, 0.75], hip: [0.08, 0.08], kn: [0.18, 0.18], sp: 0.0, tw: 0, arm: 0, gait: 0.6 },   // 雙手舉到面前上方、靠過去
@@ -8796,8 +8799,10 @@ const DIVE_D = [0, -Math.PI / 2, Math.PI / 2];
 //   左右滾翻：側弓箭步、雙手往球那側伸到地上 → 坐到球那側屁股上、手伸長 → 側躺 → 腳從肩膀上方翻過去（整個人往球那側翻一圈）→ 跪著雙手撐地 → 站起來
 // 最後一欄＝這一格哪裡貼地（avGroundSolve）：0＝空中（只防穿地）、1＝全身最低點貼地（腳、手撐地、跪）、2＝軀幹貼地（胸口、屁股、背、肩膀），穿進地板的手腳自己轉上來，不會把整個人撐高
 const DIVE_KF = {
-  fwd: [[0, 0, 0.98, 0, 0, 'ready', 1], [0.12, 0.1, 0.55, 0.8, 0, 'diveLunge', 1], [0.26, -0.5, 0.42, 1.4, 0, 'diveReach', 0], [0.36, -0.75, 0.3, 1.78, 0, 'diveForearm', 1], [0.48, -0.85, 0.1, 1.7, 0, 'diveChest', 2], [0.62, -0.9, 0.06, 1.6, 0, 'diveBelly', 2], [0.8, -0.93, 0.04, 1.52, 0, 'diveThigh', 2], [1.0, -0.95, 0.04, 1.52, 0, 'down', 1]],
-  side: [[0, 0, 0.98, 0, 0, 'idle', 1], [0.22, 0.12, 0.55, 0.35, 0.35, 'sideLunge', 1], [0.42, 0.2, 0.1, 0.15, 1.15, 'sideFall', 2], [0.6, 0.25, 0.04, -0.15, 1.55, 'sideFlat', 2], [0.8, 0.35, 0.3, 0.0, 3.0, 'sideTuck', 2], [0.98, 0.45, 0.25, 0.2, 4.6, 'sideTuck', 2], [1.15, 0.55, 0.3, 0.4, Math.PI * 2, 'kneel', 1]],
+  // 2026-12-06 使用者：撲完站起來腳亂閃、用不可能的角度把腳伸直 → 以前趴著／跪著就結束，再整個慢慢混回站姿（腳穿過奇怪的角度、身體還從 0.95 m 外滑回來）
+  //   現在加起身的關鍵格：撐起來 → 一腳收到胸口下面（四肢著地）→ 單膝跪的弓箭步、上身直起來 → 站起來（準備姿勢）；髖慢慢移回腳底，像跨一步起身，整段 1.2 秒內做完（倒地時間不變）
+  fwd: [[0, 0, 0.98, 0, 0, 'ready', 1], [0.12, 0.1, 0.55, 0.8, 0, 'diveLunge', 1], [0.26, -0.5, 0.42, 1.4, 0, 'diveReach', 0], [0.36, -0.75, 0.3, 1.78, 0, 'diveForearm', 1], [0.48, -0.85, 0.1, 1.7, 0, 'diveChest', 2], [0.6, -0.9, 0.06, 1.6, 0, 'diveBelly', 2], [0.74, -0.93, 0.04, 1.52, 0, 'diveThigh', 2], [0.84, -0.95, 0.12, 1.4, 0, 'down', 1], [0.96, -0.8, 0.4, 0.95, 0, 'getKnee', 1], [1.08, -0.45, 0.62, 0.4, 0, 'getLunge', 1], [1.2, 0, 0.9, 0.1, 0, 'ready', 1]],
+  side: [[0, 0, 0.98, 0, 0, 'idle', 1], [0.2, 0.12, 0.55, 0.35, 0.35, 'sideLunge', 1], [0.38, 0.2, 0.1, 0.15, 1.15, 'sideFall', 2], [0.54, 0.25, 0.04, -0.15, 1.55, 'sideFlat', 2], [0.7, 0.35, 0.3, 0.0, 3.0, 'sideTuck', 2], [0.84, 0.45, 0.25, 0.2, 4.6, 'sideTuck', 2], [0.96, 0.5, 0.3, 0.4, Math.PI * 2, 'kneel', 1], [1.08, 0.3, 0.62, 0.35, Math.PI * 2, 'getLunge', 1], [1.2, 0, 0.9, 0.1, Math.PI * 2, 'ready', 1]],
   // 髖的高度只是大概：真正的高度由 avGroundSolve 照貼地的部位往上抬或往下壓到剛好貼著地板
 };
 // fish＝魚躍（true）／側倒滾翻（false）；沒給就照方向分：球在左右兩側、或在身後 → 側倒滾翻（2026-11-19 使用者：魚躍只用在球在前方或遠處，往旁邊、往後魚躍很怪）
@@ -13874,7 +13879,11 @@ function myAvPose() {
   if (walk.flash > 0 && (pose === 'setPush' || pose === 'setBack' || pose === 'setBackOut')) return [pose === 'setPush' ? AVP.setPush : AVP.setBack, fast];
   if (walk.setQ || walk.setAim) return [walk.setAim?.back || walk.setQ?.manual?.back ? AVP.setBackReady : AVP.setReady, k];
   if (walk.flash > 0 && pose === 'bumpHit') return [AVP.bumpHit, fast];
-  if (walk.recv) return [avRecvPose((!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) ? AVP.bump : AVP.bumpStand, walk.recv.hold ? walk.recvTilt || 0 : 0), 0.4];   // 站著接（V）／蹲低接（Ctrl＋V）
+  if (walk.recv) {   // 2026-12-06 使用者：第三人稱也要看得出按 V 的時機——手臂跟第一人稱一樣從斜下抬到平（20 度＝姿勢表原本的角度）
+    const B0 = (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) ? AVP.bump : AVP.bumpStand, da = walk.recv.dive ? 0 : ((vbRecvArmDeg() - RECV_ARM.best) * Math.PI) / 180;
+    const Bp = da ? { ...B0, sh: [[B0.sh[0][0] + da, B0.sh[0][1]], [B0.sh[1][0] + da, B0.sh[1][1]]] } : B0;
+    return [avRecvPose(Bp, walk.recv.hold ? walk.recvTilt || 0 : 0), 0.4];   // 站著接（V）／蹲低接（Ctrl＋V）
+  }   // 站著接（V）／蹲低接（Ctrl＋V）
   if (walk.hold) return [AVP.hold, k];
   if (walk.crouch) return [AVP.crouch, 0.35];   // 按住 Ctrl：蹲低
   const ak = vbApproachK(); if (ak > 0) return [avMix(AVP.idle, AVP.approach, ak), 0.35];
@@ -13908,7 +13917,7 @@ function tpBegin(dt) {
   const av = TP.av, k = 1 - Math.exp(-dt * 14), E = camera.position.clone(), air = walk.air ? walk.air.y : 0;
   // 我的人形：位置、朝向、跑步擺腿、手臂姿勢（跟別人看到的一樣）
   av.g.visible = true; av.g.position.set(walk.sit ? walk.sit.x : walk.x, 0, walk.sit ? walk.sit.z : walk.z);   /* 坐著：畫在座位上（裁判椅、沙發），不是站起來前的位置 */
-  av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = walk.yaw + Math.PI; av.g.rotation.x = 0; av.fall = (walk.dive && walk.dive.t > 0.06) || walk.down > 0.25 ? { a: 1, d: walk.diveDir || 0, fish: !!walk.diveFish, t: walk.dive ? walk.dive.t : 0.45 + (0.75 - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
+  av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = walk.yaw + Math.PI; av.g.rotation.x = 0; av.fall = (walk.dive && walk.dive.t > 0.06) || walk.down > 0 ? { a: 1, d: walk.diveDir || 0, fish: !!walk.diveFish, t: walk.dive ? walk.dive.t : 0.45 + (0.75 - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
   const v = walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
   avDrive(av, ...myAvPose(), sp, air > 0.05);
   // 手上的球：第一人稱掛在鏡頭上，第三人稱改畫在人的手上
