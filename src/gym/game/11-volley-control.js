@@ -2270,7 +2270,7 @@ function tpBegin(dt) {
   const v = walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
   avDrive(av, ...myAvPose(), sp, air > 0.05);
   // 手上的球：第一人稱掛在鏡頭上，第三人稱改畫在人的手上
-  TP.ball.visible = !!walk.hold; if (walk.hold) { if (skill.mode || !av.hands) walk.hold.getWorldPosition(TP.ball.position); else avHeldBall(av, TP.ball.position); }   // 拿著球：畫在人的兩手中間（不跟鏡頭上下跑）
+  TP.ball.visible = !!walk.hold; av._held = walk.hold && !skill.mode && av.hands ? TP.ball : null; TP.ball.userData.held = true; if (walk.hold) { if (!av._held) walk.hold.getWorldPosition(TP.ball.position); else avHeldBall(av, TP.ball.position); }   // 拿著球：畫在人的兩手中間（不跟鏡頭上下跑）
   TP.saved = { p: E, q: camera.quaternion.clone(), hv: hands.visible };
   if (!tp) {   // 背舉鏡頭：剛離開眼睛時還在頭裡，先留第一人稱的手、不畫自己的人
     const show = bk > 0.3; av.g.visible = show; TP.ball.visible = show && !!walk.hold; if (show) { hands.visible = false; if (walk.hold) walk.hold.visible = false; }

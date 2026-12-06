@@ -474,6 +474,12 @@ export function createGameCore(S = {}) {
   function grabBall() { if (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE) { toast('大廳只能走走逛逛、坐沙發、喝水；打球請開始配對或進練習模式', 1800); return; } if (walk.hold) return; if (VM.on && !VM.grabOK) { toast('比賽中不能拿球（輪到你發球時球會自動給你）', 1800); return; } walk.hold = newBallMesh(); walk.hold.userData.noPick = true; camera.add(walk.hold); pose = 'hold'; hands.visible = true; applyPose(0, true); placeHeld(); }
   const HELD_A = new THREE.Vector3(), HELD_B = new THREE.Vector3();
   function avHeldBall(av, out) {
+    const B = av.real && av.real.B;
+    if (B && B.hand_l && B.middle_01_l) {
+      B.hand_l.getWorldPosition(HELD_A); B.middle_01_l.getWorldPosition(HELD_B); out.addVectors(HELD_A, HELD_B);
+      B.hand_r.getWorldPosition(HELD_A); B.middle_01_r.getWorldPosition(HELD_B); out.add(HELD_A).add(HELD_B);
+      return out.multiplyScalar(0.25);
+    }
     av.g.updateMatrixWorld(true); av.hands[0].localToWorld(HELD_A.set(0, -0.06, 0)); av.hands[1].localToWorld(HELD_B.set(0, -0.06, 0));
     return out.addVectors(HELD_A, HELD_B).multiplyScalar(0.5);
   }
@@ -853,7 +859,7 @@ export function createGameCore(S = {}) {
     const now = performance.now(); if (now - (touchPass.t || 0) < 4) return; touchPass.prev = touchPass.t || 0; touchPass.t = now;
     for (const m of LIVE_BALLS) {
       const U = m.userData;
-      if (!m.parent || !ballShown(m)) { U.hp = null; U.hv = null; U.lock = null; continue; }
+      if (!m.parent || !ballShown(m) || U.held) { U.hp = null; U.hv = null; U.lock = null; continue; }   // 拿在手上的球（第三人稱、別人手上）跟著手動，不算擊球
       const p = TCH.B.setFromMatrixPosition(m.matrixWorld), dtm = U.hp ? (now - U.ht) / 1000 : 0;
       if (U.tev) {   // A1：遊戲剛擊球——擊球點＝上一格畫面上的球，找離它最近、正在做那個動作的人
         const E = U.tev; U.tev = null;
@@ -1290,7 +1296,7 @@ export function createGameCore(S = {}) {
       if (p2.pose !== p2.poseC) { p2.poseC = p2.pose; p2.poseT = 0; } p2.poseT = (p2.poseT || 0) + dt;
       av.fall = p2.pose >= 10 && p2.pose <= 12 ? { a: 1, d: DIVE_D[p2.pose - 10], t: p2.poseT } : null;   // 撲救：整個人往撲的方向倒
       avDrive(av, p2.keyPose || (p2.pose === 9 ? avBlockPose(p2.bs) : p2.rt && [3, 18, 19, 21].includes(p2.pose) ? avRecvPose(avPoseOf(p2.pose, p2.poseT / 0.45), p2.rt) : avPoseOf(p2.pose, p2.poseT / 0.45)), p2.keyPose ? 1 : Math.min(1, k * 1.3), p2.keyPose ? 0 : sp, y > 0.08);   /* 攔網偏移與關鍵影格姿勢 */
-      if (p2.ball && p2.ballT) { if (p2.pose === 1 && av.hands) avHeldBall(av, p2.ball.position); else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
+      av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { if (av._held) avHeldBall(av, p2.ball.position); else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
       if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
     }
   }

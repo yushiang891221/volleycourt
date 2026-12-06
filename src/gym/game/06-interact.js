@@ -734,7 +734,14 @@ const SKDIR = { set: [0, 0.75, -0.66, 0.5], bump: [0, 0.8, -0.6, 0.45] };
 function grabBall() { if (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE) { toast('大廳只能走走逛逛、坐沙發、喝水；打球請開始配對或進練習模式', 1800); return; } if (walk.hold) return; if (VM.on && !VM.grabOK) { toast('比賽中不能拿球（輪到你發球時球會自動給你）', 1800); return; } walk.hold = newBallMesh(); walk.hold.userData.noPick = true; camera.add(walk.hold); pose = 'hold'; hands.visible = true; applyPose(0, true); placeHeld(); }
 // 第三人稱／別人看到的手上的球（2026-12-06 使用者：轉視角時手固定平舉，球卻跟著鏡頭跑進身體）：畫在人形兩手手掌中間，跟著手走
 const HELD_A = new THREE.Vector3(), HELD_B = new THREE.Vector3();
+//   真人模型：用模型自己的手骨頭（手腕→中指根部的中間＝手掌），要在模型擺好姿勢之後算（07 realSync 會用 av._held 再放一次）
 function avHeldBall(av, out) {
+  const B = av.real && av.real.B;
+  if (B && B.hand_l && B.middle_01_l) {
+    B.hand_l.getWorldPosition(HELD_A); B.middle_01_l.getWorldPosition(HELD_B); out.addVectors(HELD_A, HELD_B);
+    B.hand_r.getWorldPosition(HELD_A); B.middle_01_r.getWorldPosition(HELD_B); out.add(HELD_A).add(HELD_B);
+    return out.multiplyScalar(0.25);
+  }
   av.g.updateMatrixWorld(true); av.hands[0].localToWorld(HELD_A.set(0, -0.06, 0)); av.hands[1].localToWorld(HELD_B.set(0, -0.06, 0));
   return out.addVectors(HELD_A, HELD_B).multiplyScalar(0.5);
 }
@@ -1247,7 +1254,7 @@ function tossServe(c) {
   const p = new THREE.Vector3(); walk.hold.getWorldPosition(p); camera.remove(walk.hold);
   const ball = walk.hold; walk.hold = null; ball.position.copy(p); ball.material = ballMat; ball.visible = true; delete ball.userData.noPick; ballsGroup.add(ball);
   const fwd = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw)), spin = c >= TOSS.spin, k = spin ? (c - TOSS.spin) / (1 - TOSS.spin) : c / TOSS.spin;
-  const h = spin ? 2.4 + 2.2 * k : 0.6 + 0.8 * k, dist = spin ? 2.0 + 1.0 * k : 0.9 + 0.6 * k;   // 出手點以上拋多高、落回出手高度時往前多遠（12-06 使用者：往前拋一點才有助跑空間；高拋 2～3 m、矮拋（飄球）再前面一點 0.9～1.5 m）
+  const h = spin ? 2.4 + 2.2 * k : 1.0 + 1.0 * k,   /* 12-06 使用者：飄球再拋高、遠一點 → 矮拋 1～2 m、往前 1.1～1.8 m */ dist = spin ? 2.0 + 1.0 * k : 1.1 + 0.7 * k;   // 出手點以上拋多高、落回出手高度時往前多遠（12-06 使用者：往前拋一點才有助跑空間；高拋 2～3 m、矮拋（飄球）再前面一點 0.9～1.5 m）
   const rel = new THREE.Vector3(walk.x + fwd.x * 0.28, EYE + (spin ? 0.5 : 0.35), walk.z + fwd.z * 0.28);
   const vy = Math.sqrt(2 * 9.8 * h), vh = dist / ((2 * vy) / 9.8);
   walk.jserve = { t: 0, ball, from: rel, p0: p, fwd, v0: new THREE.Vector3(fwd.x * vh, vy, fwd.z * vh), free: true, spin, hit: false, swung: false, jumped: false, aim: vbServeAim(), tA: 99 };
