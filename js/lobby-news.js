@@ -1,9 +1,10 @@
 // 12-07 使用者：大廳公告分則，像信箱一樣——左邊是一則一則的標題（沒看過的有紅點），右邊看內容
 //   內容照舊寫在 index.html 的 #lobby-news（每則＝一個 h3 加下面的段落），這裡把它拆開、照順序排，再加上活動公告
-//   順序：1 作者想說的話、2 維護公告、3 網址更新、4 七天登入禮物活動（活動到 1/1，之後自動不顯示）；其他沒排到的放最後
+//   順序：最新的在上面（七天活動、網址更新、維護公告、作者想說的話；七天活動到 1/1，之後自動不顯示）；其他沒排到的放最後
 import { WEEK_ON, TEST_SITE } from './ball-look.js';
 
-const ORDER = ['作者', '維護', '網址', '七天'];
+// 12-07 使用者：不用編號、最新的在最上面（七天活動 → 網址更新 → 維護公告 → 作者的話）；封底跟著那一則走，不跟位置
+const ORDER = ['七天', '網址', '維護', '作者'], COVER_OF = ['作者', '維護', '網址', '七天'];
 // 12-07 使用者：左邊每封信底下有封底圖＋標題，用宣傳片的海報風背景（橘紅、青綠、球黃、深藍、米白＋網點、球場線、大圓弧）
 //   用程式畫（不用另外下載圖檔），一則一種：作者＝橘紅＋米白圓弧、維護＝深藍＋黃圓弧、網址＝青綠＋球場、七天＝球黃＋球場線
 const PO = { CLAY: '#D8583A', CLAY2: '#B9432A', TEAL: '#1E9489', TEAL2: '#14736B', SUN: '#FFB81C', SUN2: '#F29A00', NAVY: '#0B1B3A', NAVY2: '#1B3366', CREAM: '#FFF4DF', INK: '#101723' };
@@ -42,9 +43,9 @@ function weekItem() {
   if (!WEEK_ON || (!TEST_SITE && taipeiToday() > WEEK_END)) return null;
   const h = mk('h3', '', '<span aria-hidden="true">🎁</span> 七天登入禮物活動');
   const body = [
-    mk('p', '', '<b>限量活動，到 1/1 結束！</b>第一次進大廳就開始算第一天，每天 5 個任務全部完成就能領當天的禮物。'),
-    mk('p', '', '🎧 第 1 天：耳罩式耳機（6 色，每個顏色的練習音樂、比賽 DJ 都不一樣）<br>🎨 第 2、4、6 天：噴漆（T 輪盤使用）<br>🏐 第 3 天：紅白藍膠面球　🌀 第 5 天：紅綠白旋風球<br>👕 第 7 天：限量 T 恤（四款字選一款）'),
-    mk('p', '', '每一天的任務打開後就一直累積，不用當天做完。點大廳右上角的「🎁 七天任務」開始！'),
+    mk('p', '', '為了感謝大家一直以來遊玩 Play One，我們準備了七天登入禮物，送給每一位來打球的你！'),
+    mk('p', '', '<b>限量活動，到 1/1 結束。</b>從你第一次進大廳那天開始算，每天完成任務就能領一份禮物，最後一天還有限量的紀念 T 恤。'),
+    mk('p', '', '謝謝你願意陪這個小小的排球場一起長大，希望大家玩得開心！'),
   ];
   return { h, body };
 }
@@ -71,11 +72,11 @@ function build() {
   const rows = items.map((it, i) => {
     const id = it.h.textContent.trim();
     const b = mk('button', 'news-row' + (read.includes(id) ? '' : ' unread')); b.type = 'button'; b.setAttribute('role', 'tab');
-    const cv = COVERS[i % COVERS.length], url = cover(i);
+    const ci = COVER_OF.findIndex((k) => it.h.textContent.includes(k)), cv = COVERS[(ci < 0 ? i : ci) % COVERS.length], url = cover(ci < 0 ? i : ci);
     if (url) b.style.backgroundImage = `url(${url})`;
     if (cv.dark) b.classList.add('dark');
     const tt = mk('span', 'news-tt'); tt.textContent = [...it.h.childNodes].filter((n) => !(n.nodeType === 1 && n.getAttribute('aria-hidden') === 'true')).map((n) => n.textContent).join('').trim();   // 封底上的標題只放字（不放表情符號）
-    b.append(mk('span', 'news-no', String(i + 1)), tt, mk('i', 'news-dot'));
+    b.append(tt, mk('i', 'news-dot'));
     const page = mk('article', 'news-page'); page.hidden = true; page.append(it.h, ...it.body);
     b.onclick = () => show(i);
     list.append(b); view.append(page);
