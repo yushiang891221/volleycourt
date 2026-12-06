@@ -48,6 +48,8 @@ export class MatchHost {
     for (const [id, a] of g.VM.ai) { const p = bots[id] && bots[id].prof; if (!p || typeof p !== 'object' || !p.s || typeof p.s !== 'object') continue;
       const s = {}; for (const [k, v] of Object.entries(p.s)) if (Number.isFinite(v)) s[k] = Math.max(-0.45, Math.min(0.45, v));
       a.prof = { style: Number.isInteger(p.style) ? p.style : 0, s }; }
+    const rkT = d.rules && Array.isArray(d.rules.rk) ? d.rules.rk : null;   // 菜鳥程度（積分很低時電腦更弱，0～1）
+    if (rkT) for (const a of g.VM.ai.values()) { const v = +rkT[a.team]; if (v > 0) a.rk = Math.min(1, v); }
     // 真人暱稱（房主開賽時給的）：播報（例如「發球超過 8 秒（小明）」）、結算才不會寫「球友」
     const names = d.names && typeof d.names === 'object' ? d.names : {};
     for (const id of seats.flat()) if (id && typeof names[id] === 'string' && names[id].trim()) { const n = names[id].trim().slice(0, 24); g.VM.names[id] = n; if (g.VM.startData?.names) g.VM.startData.names[id] = n; }

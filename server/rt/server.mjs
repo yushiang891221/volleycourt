@@ -8,7 +8,7 @@ import { WebSocketServer } from 'ws';
 import { verifiedPlayer } from '../shared/verify-player.mjs';
 import { MatchHost, HOST_ID } from '../match/host.mjs';
 import { createParties } from '../shared/party.mjs';
-import { createRanked, planFor, aiLevelFor } from '../shared/matchmaker.mjs';
+import { createRanked, planFor, aiLevelFor, rookieFor } from '../shared/matchmaker.mjs';
 import { settleRanked } from '../shared/ranked-result.mjs';
 import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite } from '../shared/ranked-db.mjs';
 import { recordFor } from '../shared/match-record.mjs';
@@ -86,8 +86,8 @@ function roomJoin(ws, name, id, player) {
           // AI 座位由配對時挑好的 AI 帳號坐（照空位順序）：名字；記下 AI 代號 → 帳號，結算時加減分
           // 2026-12-06 使用者：AI 沒照積分該有的強度——以前用帳號固定的隱藏實力（0.6～5 隨機），現在照那一隊真人的積分換算（AI_CURVE）
           const bots = {}; rk.aiBots = new Map();
-          m.d.seats.forEach((row, t) => { let j = 0; row.forEach((x, k) => { const b = x === null ? (rk.bots?.[t] || [])[j++] : null; if (b) { bots[`ai${t}${k}`] = { name: b.name, lv: rk.botLv?.[t] ?? pl.lv, prof: cardFor(b.id) };   /* 2026-12-06：每個 AI 帳號有自己的能力卡（長處短處，總和不變）*/ rk.aiBots.set(`ai${t}${k}`, b.id); } }); });
-          m.d.rules.bots = bots;
+          m.d.seats.forEach((row, t) => { let j = 0; row.forEach((x, k) => { const b = x === null ? (rk.bots?.[t] || [])[j++] : null; if (b) { bots[`ai${t}${k}`] = { name: b.name, lv: rk.botLv?.[t] ?? pl.lv, rk: rk.botRk?.[t] || 0, prof: cardFor(b.id) };   /* 2026-12-06：每個 AI 帳號有自己的能力卡（長處短處，總和不變）*/ rk.aiBots.set(`ai${t}${k}`, b.id); } }); });
+          m.d.rules.bots = bots; if (rk.botRk) m.d.rules.rk = rk.botRk.slice();   // 菜鳥程度（每隊，沒有 AI 帳號的電腦也套）
           rk.started = Date.now();
         }
         hosts.get(name)?.stop();   // 每次開賽都用全新的一份比賽，不沿用上一場（或上一次失敗）的殘留
@@ -302,7 +302,7 @@ async function rankedResult(code, rk, d, set) {
   if (rk.reported) return; rk.reported = true;
   try {
     const present = new Set([...set].filter(ws => ws.readyState === 1).map(ws => ws.meta.id));
-    const r = await settleRanked({ code, rk, d, present, ratingsOf, reportMatch, botRating: id => { const b = ladder.bots.get(rk.aiBots?.get(id)); return b ? ladder.ratingOf(b, `${rk.plan.count}v${rk.plan.count}`) : null; } }); if (!r) return;
+    const r = await settleRanked({ code, rk, d, present, ratingsOf, reportMatch, botRating: id => { const t = +String(id).charAt(2); return rk.botR && Number.isFinite(rk.botR[t]) ? rk.botR[t] : (() => { const b = ladder.bots.get(rk.aiBots?.get(id)); return b ? ladder.ratingOf(b, `${rk.plan.count}v${rk.plan.count}`) : null; })(); } });   /* 2026-12-06：電腦照它實際打出來的強度算分（那一隊配對時的目標積分），不是 AI 帳號自己天梯上的分數 */ if (!r) return;
     if (r.botChanges?.length) ladder.apply(r.mode, r.botChanges).catch(() => {});   // AI 帳號也加減分
     cast(set, null, { k: 'm', t: 'ranked-result', d: { mode: r.mode, saved: r.saved, list: r.list }, f: HOST_ID });
     console.log('[積分]', code, r.saved ? '已記錄' : '未寫入', JSON.stringify(r.changes.map(c => [c.before, c.delta])));
@@ -318,7 +318,7 @@ function openRankedRoom(match) {
   if (bots.some((team, t) => team.length !== match.ai[t])) throw new Error('AI 名單尚未完整載入，請稍後再配對');
   for (let t = 0; t < 2; t++) { let j = 0; for (let k = 0; k < match.n; k++) { const slot = t * match.n + k; if (plan.picks[slot]) continue; const b = bots[t][j++], mode = match.mode, rating = ladder.ratingOf(b, mode), placed = b.r[mode]?.games || 0; plan.roster[slot] = { name: b.name, title: `電腦球員・${STYLES[cardFor(b.id).style].name}`, rating, placed, tier: placed >= PLACEMENT_GAMES ? tierOf(rating) : null, bot: true }; } }
   console.log('[配對] AI 名單', match.mode, JSON.stringify(bots.map(team => team.map(b => ({ id: b.id, name: b.name })))));
-  rankedRooms.set(code, { bots, botLv: tg.map(aiLevelFor), plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0 });
+  rankedRooms.set(code, { bots, botLv: tg.map(aiLevelFor), botRk: tg.map(rookieFor), botR: tg.map(Math.round), plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0 });
   L.data.rooms.push({ no: L.data.next++, name: `積分賽 ${match.mode}`, mode: match.mode, code, salt: '', passwordHash: '', count: match.teams.flat().length, status: 'waiting', host: '', hostToken: '', hostPlayer: '', hostName: '', latency: null, lastBeat: now, hidden: true, ranked: true, members: [] });
   L.save();
   console.log('[配對]', match.mode, code, JSON.stringify({ humans: match.teams.map(t => t.length), lv: match.lv }));

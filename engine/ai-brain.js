@@ -54,6 +54,30 @@ export function applyCard(L, card) {
   };
 }
 
+// 菜鳥程度（2026-12-06 使用者：玩家從 1000 分開始幾乎全輸、一路掉到 0 分還是贏不了）：
+//   r＝0～1，套在最弱的新手（強度 1）上面再變弱：跑得慢、反應慢、接舉誤差大、常接噴、扣得輕又常失誤、攔網常攔不到、只會一般發球
+//   積分 2000 以下才會有（見 server/shared/matchmaker.mjs 的 AI_CURVE），1000 分＝0.5、0 分＝1
+export function applyRookie(L, r) {
+  if (!(r > 0)) return L; r = Math.min(1, r);
+  return {
+    ...L,
+    speed: L.speed * (1 - 0.3 * r),
+    react: L.react + 0.3 * r,
+    passErr: L.passErr * (1 + 1.4 * r),
+    miss: Math.min(0.6, L.miss + 0.3 * r),
+    setErr: L.setErr * (1 + 1.4 * r),
+    spike: [L.spike[0] * (1 - 0.3 * r), L.spike[1] * (1 - 0.3 * r)],
+    out: L.out + 0.1 * r,
+    net: L.net + 0.07 * r,
+    tip: L.tip + 0.1 * r,
+    blockSkill: L.blockSkill * (1 - 0.55 * r),
+    judge: L.judge + 0.5 * r,
+    sweet: (L.sweet || 0) * (1 - r),
+    flat: (L.flat || 0) * (1 - r),
+    serve: { jump: 0, jfloat: (L.serve?.jfloat || 0) * (1 - r), float: (L.serve?.float || 0) * (1 - r) },
+  };
+}
+
 // 戰術腦的參數與範圍（訓練只在範圍內找）
 export const BRAIN_RANGE = {
   pullX: [2.2, 3.6],      // 2 對 2 網前的人：對方舉到離網多遠以外就不攔、退下來守

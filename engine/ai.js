@@ -3,12 +3,12 @@
 // G 需要提供：BALL_R、JUMP_G、NET、NETS、ROLE_SUPER、THREE、V6_BASE、V6_NAME、VM、VM_LEVELS、balls、ballsGroup、clamp、netBallHit、newBallMesh、rkGauss、serveVel、sfx、staCfg、staCost、state、toast、vbClearAir、vbHardDefl、vbImpact、vbLaunch、vbMarkSet、vbShotVel、vm6Front、vm6Idx、vm6P、vmBallL、vmL、vmLv、vmMe、vmOnTouch、vmOppPos、vmPos、vmPositionSetters、vmPredL、vmPro、vmProLv、vmServer、vmSide、vmSmallCount、vmSmallLabel、vmTeamOf、vmW、walk、gameRandom（比賽專用亂數）
 // 之後在伺服器上跑時，G 換成伺服器版本（沒有畫面，只有位置與規則）。
 export const AI_DEPS = ["BALL_R","JUMP_G","NET","NETS","ROLE_SUPER","THREE","V6_BASE","V6_NAME","VM","VM_LEVELS","balls","ballsGroup","clamp","gameRandom","netBallHit","newBallMesh","rkGauss","serveVel","sfx","staCfg","staCost","state","toast","vbClearAir","vbHardDefl","vbImpact","vbLaunch","vbMarkSet","vbShotVel","vm6Front","vm6Idx","vm6P","vmBallL","vmL","vmLv","vmMe","vmOnTouch","vmOppPos","vmPos","vmPositionSetters","vmPredL","vmPro","vmProLv","vmServer","vmSide","vmSmallCount","vmSmallLabel","vmTeamOf","vmW","walk"];
-import { applyCard, brainFor, DEFAULT_BRAIN } from './ai-brain.js';
+import { applyCard, applyRookie, brainFor, DEFAULT_BRAIN } from './ai-brain.js';
 export function createAi(G) {
   // 能力卡（a.prof＝{ style, s }，伺服器替 AI 帳號設定）套在程度上；戰術腦：訓練時 G.VM.brain[隊] 優先，再來是帳號自己的，最後是一般 AI 的
   function aiLv(a) {
-    const base = G.vmLv(a); if (!a || !a.prof) return base;
-    if (a._lvB !== base) { a._lvB = base; a._lvC = applyCard(base, a.prof); }
+    const base = G.vmLv(a); if (!a || (!a.prof && !(a.rk > 0))) return base;
+    if (a._lvB !== base || a._lvR !== a.rk) { a._lvB = base; a._lvR = a.rk; a._lvC = applyRookie(a.prof ? applyCard(base, a.prof) : base, a.rk); }   // 能力卡、菜鳥程度（積分很低時更弱）
     return a._lvC;
   }
   function aiBrain(a) {

@@ -8,7 +8,7 @@ import { createGameCore } from './game-core.mjs';
 const VENUE = JSON.parse(fs.readFileSync(new URL('./venue-bs-shenjing.json', import.meta.url), 'utf8'));
 
 // opt：{ six, lv, seed, to, prof:{ id → 能力卡 }, brain:{ team → 戰術參數 }, maxSec }
-export function playMatch({ six = false, lv = 3, seed = 1, to = 15, lvs = null, prof = null, brain = null, maxSec = 1800 } = {}) {
+export function playMatch({ six = false, lv = 3, seed = 1, to = 15, lvs = null, prof = null, brain = null, maxSec = 1800, rk = null } = {}) {   /* rk：[隊0菜鳥程度, 隊1]（0～1） */
   let s = seed; const realRandom = Math.random; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   let clock = 100000; const performance = { now: () => clock };
   const M = { attacks: 0, netAttacks: 0, noBlock: 0, blockTouch: 0, digs: 0, inLand: 0, standLand: 0, frozen: 0, out: {}, shot: {}, points: 0, rallyTouches: 0, why: {}, kinds: {} };
@@ -24,7 +24,7 @@ export function playMatch({ six = false, lv = 3, seed = 1, to = 15, lvs = null, 
     g.vmApplyRoomRules({ lv: 3, to, bestOf: 1, bots });
     const seats = [Array(n).fill(null), Array(n).fill(null)];
     if (six) g.vm6Start(c, -1, {}, seats); else g.vmStart(c, -1, null, [], seats);
-    for (const [id, a] of g.VM.ai) { a.lv = lvs ? lvs[a.team] : lv; if (prof && prof[id]) a.prof = prof[id]; }
+    for (const [id, a] of g.VM.ai) { a.lv = lvs ? lvs[a.team] : lv; if (prof && prof[id]) a.prof = prof[id]; if (rk && rk[a.team] > 0) a.rk = rk[a.team]; }
     if (brain) g.VM.brain = brain;
     const V = g.VM, lastAir = {}, still = {};
     let atk = null, lastNetY = null, lastV = null, lastSpikeY = 0, lastSpikeX = 0, lastSpikeFix = false, lastLk = '', lastSpd = 0, evN = '', sc = '0:0', rallyN = 0, steps = 0;
