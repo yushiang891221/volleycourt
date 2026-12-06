@@ -85,7 +85,7 @@ function drawFrame(force) {
   hideOccluders(window.__rkOn && RK.P[RK.my] && RK.P[RK.my].av ? RK.P[RK.my].av.g.position : tp && TP.av ? TP.av.g.position : null);
   vmWireRender(true);
   lensUpdate();
-  renderScene();
+  { const hv = hands.visible; if (RP.on) hands.visible = false; renderScene(); hands.visible = hv; }   /* 12-06：精華重播中下一球已擺好發球位置（拿球的手打開），重播畫面不要出現第一人稱的手 */
   vmWireRender(false);
   chatBubbleStep();
   labelRenderer.render(scene, camera); lensLabels();
