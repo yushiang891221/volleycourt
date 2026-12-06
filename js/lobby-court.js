@@ -17,7 +17,7 @@ function lobbyEmoVoice(key, delayMs, dur) {
   const S = globalThis.VBSettings?.values || {}; if (!EMO_VOICE.has(key) || S.mute) return;
   const pct = (v) => Math.max(0, Math.min(100, Number.isFinite(v) ? v : 100)) / 100, vol = 0.9 * pct(S.volume);
   if (vol <= 0) return;
-  const a = new Audio(`assets/sfx/emote-${key}.mp3?v=2`); a.volume = vol;
+  const a = new Audio(`assets/sfx/emote-${key}.mp3?v=3`); a.volume = vol;
   setTimeout(() => {
     a.play().catch(() => {});
     const t0 = performance.now(), fade = () => { const k = (performance.now() - t0) / 1000 - dur; if (k > 0.35 || a.ended) { a.pause(); return; } if (k > 0) a.volume = vol * (1 - k / 0.35); requestAnimationFrame(fade); };

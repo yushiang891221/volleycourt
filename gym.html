@@ -12175,7 +12175,7 @@ function emoVoice(key, x, z, dur) {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const ac = SFX.ctx; if (ac.state === 'suspended') ac.resume();
     const vc = SFX.voice || (SFX.voice = {});
-    const buf = vc[key] || (vc[key] = fetch(`assets/sfx/emote-${key}.mp3?v=2`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).catch((e) => { delete vc[key]; throw e; }));   /* 載入失敗下次再抓 */
+    const buf = vc[key] || (vc[key] = fetch(`assets/sfx/emote-${key}.mp3?v=3`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).catch((e) => { delete vc[key]; throw e; }));   /* 載入失敗下次再抓 */
     const t0 = performance.now();
     buf.then((b) => {
       const late = (performance.now() - t0) / 1000; if (late > 1) return;   // 第一次載入太久就不播了（動作都做一半了）
