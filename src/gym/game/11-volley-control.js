@@ -1331,6 +1331,15 @@ function vbBackLook(dt) {
   const s = walk.backLook; if (!s) return null;
   // 2026-12-06 使用者：背舉後鏡頭突然大轉會暈 → 以前 0.12 秒就仰到 75 度＋側傾；改成 0.35 秒慢慢仰、最多多抬 0.55 弧度（約 30 度）、不側傾，收回 0.5 秒；接著做別的動作時收回快 2 倍（以前 4 倍，等於一下子甩回來）
   s.t += walk.setAim || walk.air || walk.recv || walk.swing || walk.dive ? dt * 2 : dt;
+  // 2026-12-06 使用者：鏡頭直接順著球往上、往後看（像真人舉完後仰看球，畫面會倒過來也沒關係）：抬頭的角度＝球在眼睛上方／前後的角度，球跑到頭後面就超過 90 度（倒著看）；1.0 秒後 0.5 秒慢慢回來
+  if (s.b && typeof balls !== 'undefined') {
+    if (s.t >= 1.5) { walk.backLook = null; return null; }
+    const q = s.b.m.position, [fx, fz] = vbFwd(), dx = q.x - camera.position.x, dz = q.z - camera.position.z, ahead = dx * fx + dz * fz, up = q.y - camera.position.y;
+    if (s.t < 1.0 && balls.includes(s.b) && up > -0.3) s.want = clamp(Math.atan2(up, ahead) - walk.pitch, 0, 2.7);   // 最多仰到 155 度左右（頭往後倒著看）
+    const back = s.t < 1.0 ? 1 : 1 - clamp((s.t - 1.0) / 0.5, 0, 1), e = back * back * (3 - 2 * back);
+    s.off += ((s.want || 0) * e - s.off) * (1 - Math.exp(-dt * (s.t < 1.0 ? 9 : 14)));   // 跟著球平順地轉（不會一格一格跳）
+    return { pitch: s.off, roll: 0 };
+  }
   if (s.t >= 1.15) { walk.backLook = null; return null; }
   const k = s.t < 0.35 ? s.t / 0.35 : s.t < 0.65 ? 1 : 1 - (s.t - 0.65) / 0.5, e = k * k * (3 - 2 * k);
   return { pitch: Math.min(0.55, Math.max(0, 1.1 - walk.pitch)) * e, roll: 0 };
@@ -1365,7 +1374,7 @@ function vbDoManualSet(b, shot) {
   // 球沒在兩手中間：偏哪邊就往哪邊跑（超過 12 公分才開始偏）
   const push = (d, k) => Math.sign(d) * Math.max(0, Math.abs(d) - 0.12) * k, sr = push(right, 3), sf = push(fore, 1.8) - (slip && slip.hit ? slip.back : 0);
   velocity.x += -fz * sr + fx * sf; velocity.z += fx * sr + fz * sf; velocity.y += slip && slip.hit ? slip.rise : 0;
-  vbMine(b); walk.turn = null; pose = shot.back ? 'setBackOut' : 'setPush'; hands.visible = true; walk.flash = shot.back ? 0.85 : 0.5; walk.backLook = shot.back && VBSettings.values.cameraAssist !== false ? { t: 0 } : null; skill.dip = 0.05; staPay(kind === 'set' ? 'set' : 'overhead');
+  vbMine(b); walk.turn = null; pose = shot.back ? 'setBackOut' : 'setPush'; hands.visible = true; walk.flash = shot.back ? 0.85 : 0.5; walk.backLook = shot.back && VBSettings.values.cameraAssist !== false ? { t: 0, b, off: 0 } : null; skill.dip = 0.05; staPay(kind === 'set' ? 'set' : 'overhead');
   const pf = clamp((0.62 - q) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1), fault = kind === 'set' && gameRandom() < pf ? (err > 0.06 ? 'held' : 'double') : null;
   b.spike = null; b.setFault = fault; b.setTo = kind === 'set' && fix.spot && fix.spot.id ? fix.spot.id : null;   /* setTo＝快攻瞄的是誰。這兩個都要在 vbLaunch 之前記：擊球資料就是在裡面送給裁判的 */
   vbLaunch(b, cp, velocity, 'set', q); if (kind === 'set') vbMarkSet(b);

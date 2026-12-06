@@ -10,7 +10,8 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternio
 const SOFT = typeof location !== 'undefined' && /[?&]fphand=soft\b/.test(location.search);
 const PIV = V(0, -0.27, 0.06);   // 兩肩中間（跟 06-interact 的 FP_PIV 一樣）
 
-const BUMP_OFF = V(0, 0.03, 0.12);   // 接球時整組往後（靠近眼睛）：低頭看得到兩根大拇指、握法和整片前臂，不會縮成遠遠的一個尖角
+const BUMP_OFF = V(0, 0.03, 0.12);
+const BUMP_WRIST = 0.3;   // 接球時手掌往下壓幾弧度（繞兩肩連線轉）   // 接球時整組往後（靠近眼睛）：低頭看得到兩根大拇指、握法和整片前臂，不會縮成遠遠的一個尖角
 
 // ---------- 網格：只留手臂；袖子靠肩膀那一端修齊、封起來（不然會看到參差不齊的邊和空空的裡面） ----------
 const GEO = new WeakMap();
@@ -382,7 +383,7 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {   // eslint-di
     for (const n of Object.keys(bp)) B[n].quaternion.copy(bp[n]); R.root.updateMatrixWorld(true);
     const G = {}; for (const sd of ['l', 'r']) { const u = B['upperarm_' + sd], l = B['lowerarm_' + sd], h = B['hand_' + sd]; G[sd] = { S: wpos(u).clone(), E: wpos(l).clone(), W: wpos(h).clone(), qu: u.getWorldQuaternion(Q()), ql: l.getWorldQuaternion(Q()), qh: h.getWorldQuaternion(Q()) }; }
     const M0 = G.l.S.clone().add(G.r.S).multiplyScalar(0.5), H0 = G.l.W.clone().add(G.r.W).multiplyScalar(0.5), axis = G.l.S.clone().sub(G.r.S).normalize(), reach = H0.distanceTo(M0);
-    const inv = tilt.clone().invert(), hb = arms.l.W.clone().add(arms.r.W).multiplyScalar(0.5).sub(PIV).applyQuaternion(inv).add(V(0, 0.04, 0)).normalize();   // 沒轉的時候手在哪個方向（2026-12-06 使用者：+0.15 太高、整隻手臂抬到肩膀以上；-0.16 太低看不到握法；-0.05 還是低 → +0.04，手臂大約平平往前、稍微往下）
+    const inv = tilt.clone().invert(), hb = arms.l.W.clone().add(arms.r.W).multiplyScalar(0.5).sub(PIV).applyQuaternion(inv).add(V(0, opt.bumpLift ?? 0.04, 0)).normalize();   // 沒轉的時候手在哪個方向（2026-12-06 使用者：+0.15 太高、整隻手臂抬到肩膀以上；-0.16 太低看不到握法；-0.05 還是低 → +0.04，手臂大約平平往前、稍微往下）
     const tw = pq.clone().multiply(tilt).multiply(pq.clone().invert()), half = Q().slerp(tilt, 0.45);
     const C = H0.clone().sub(M0), D = dirW(hb); C.addScaledVector(axis, -C.dot(axis)).normalize(); D.addScaledVector(axis, -D.dot(axis)).normalize();
     const ang = Math.atan2(V(0, 0, 0).crossVectors(C, D).dot(axis), C.dot(D)) - kick.r * 0.5, rot = tw.clone().multiply(Q().setFromAxisAngle(axis, ang));
@@ -396,7 +397,7 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {   // eslint-di
       const c = Math.max(-1, Math.min(1, (L1 * L1 + len * len - L2 * L2) / (2 * L1 * len))), bent = Math.min(1, Math.max(0, (max - len) / 0.05)), pole = dirW(V(sx * (bent * 1.6 - (1 - bent) * (1 - 0.95 * open)), -0.35 - 0.4 * open, 0.15)); pole.addScaledVector(d, -pole.dot(d)).normalize();   // 手臂打直時手肘往內夾（兩隻前臂貼在一起）；往旁邊擺、彎起來的那隻才往外彎，不會撞到另一隻
       const u = d.clone().multiplyScalar(c).addScaledVector(pole, Math.sqrt(1 - c * c)), l = W.clone().sub(S).addScaledVector(u, -L1).normalize();
       const u0 = g.E.clone().sub(g.S).normalize().applyQuaternion(rot), l0 = g.W.clone().sub(g.E).normalize().applyQuaternion(rot);
-      BP[sd] = { p: S, qu: twist(rot.clone().multiply(g.qu), u0, u), ql: twist(rot.clone().multiply(g.ql), l0, l), qh: rot.clone().multiply(g.qh) };
+      BP[sd] = { p: S, qu: twist(rot.clone().multiply(g.qu), u0, u), ql: twist(rot.clone().multiply(g.ql), l0, l), qh: Q().setFromAxisAngle(axis, BUMP_WRIST).multiply(rot.clone().multiply(g.qh)) };   // 2026-12-06 使用者：手掌看起來往上翹（超過 180 度）→ 手腕往下壓一點
     }
     for (const n of Object.keys(bp)) B[n].quaternion.copy(B[n].userData.rest); R.root.updateMatrixWorld(true);
   }
