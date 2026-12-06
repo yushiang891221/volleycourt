@@ -57,8 +57,12 @@ const { pathToFileURL } = require('node:url');
   // 段位表
   assert.equal(R.tierOf(0), '菜雞'); assert.equal(R.tierOf(1000), '菜雞'); assert.equal(R.tierOf(1001), '新手');
   assert.equal(R.tierOf(5000), '野場NPC'); assert.equal(R.tierOf(5001), '系隊支柱'); assert.equal(R.tierOf(9999), '校隊先發'); assert.equal(R.tierOf(10000), '職業隊');
-  assert.deepEqual(R.rankView({ rating: 1200, games: 3 }), { rating: 1200, placed: 3, tier: null }, '定級中不顯示段位');
-  assert.deepEqual(R.rankView({ rating: 1200, games: 10 }), { rating: 1200, placed: 10, tier: '新手' });
+  assert.deepEqual(R.rankView({ rating: 1200, games: 3 }), { rating: 1200, placed: 3, tier: null, shields: 0 }, '定級中不顯示段位');
+  assert.deepEqual(R.rankView({ rating: 1200, games: 10 }), { rating: 1200, placed: 10, tier: '新手', shields: 0 });
+  assert.deepEqual(R.rankView({ rating: 1200, games: 10, shields: 2, floor: 1001 }).shields, 2, '保段盾牌');
+  assert.equal(R.applyShields({ before: 1010, delta: -40, after: 970 }, { games: 20, shields: 2, floor: 1001 }).after, 1001, '盾牌擋下掉段');
+  assert.equal(R.applyShields({ before: 1001, delta: -40, after: 961 }, { games: 20, shields: 0, floor: 1001 }).after, 961, '沒盾牌掉段');
+  assert.equal(R.rankedSpeed(5001), 1); assert.equal(R.rankedSpeed(4999), 0.7);
   // 打完結算（server/shared/ranked-result.mjs）：照伺服器裁判送的結果算每個人、寫進資料庫、回傳給畫面
   const { settleRanked } = await import(pathToFileURL(path.join(__dirname, '..', 'server', 'shared', 'ranked-result.mjs')).href);
   const rk = { plan: { count: 2, lv: 3, picks: ['qa', 'qb', 'qc', null] }, byId: new Map([['qa', 'A'], ['qb', 'B'], ['qc', 'C']]) };

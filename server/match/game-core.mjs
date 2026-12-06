@@ -960,6 +960,13 @@ export function createGameCore(S = {}) {
     const hadState = !!p2.last, buf = p2.buf || (p2.buf = []);
     if (p2.last) p2.netGap = (p2.netGap || 150) * 0.85 + clamp(now - p2.last.t, 0, 500) * 0.15;
     if (stamp != null && p2.netOffset == null) p2.netOffset = now - stamp;
+    /* 12-06 使用者：看朋友會瞬移、朋友看我不會＝對方上傳忽快忽慢（無線網路、手機），偶爾晚到 100 ms 以上，緩衝見底只能停住再追。
+       量每筆比預期晚多少（jit，慢慢回落），播放緩衝至少留這麼多；比預期早到就把基準往前移 */
+    if (stamp != null) {
+      let late = now - (stamp + p2.netOffset);
+      if (late < 0) { p2.netOffset += late; late = 0; }
+      p2.netJit = Math.max(late, (p2.netJit || 0) - Math.max(0, now - (p2.netJitAt || now)) * 0.015); p2.netJitAt = now;
+    }
     const t = Math.max((buf[buf.length - 1]?.t ?? -Infinity) + 0.001, stamp == null ? now : stamp + p2.netOffset);
     if (stamp != null) p2.netStamp = stamp;
     const row = { t, x: d.x, z: d.z, y: d.y || 0, yaw: d.yaw, vx: d.vx || 0, vz: d.vz || 0 };
@@ -1466,7 +1473,7 @@ export function createGameCore(S = {}) {
     tutEv('block', { kind, aim: walk.blkAim || 0, mate: TUT_COACH.together() }, b);
     vbFx(b, kind === 'stuff' ? 1 : 0.7); vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind]);
     toast({ stuff: '攔網成功！🧱', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了' }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
-    b.spike = null; vbMine(b);
+    b.spike = null; vbMine(b); b.blkT = performance.now();
     if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
     vmOnTouch(b, vmMe(), 'block');
     recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'block' });
@@ -1810,6 +1817,7 @@ export function createGameCore(S = {}) {
     netReturn: n => `觸網（${n}把對方攻擊過來的球直接扣回去，只能攔網）`,
   };
   function vmOnTouch(b, id, kind) {
+    b.blkT = kind === 'block' ? performance.now() : 0;   /* 12-07：攔網碰過的球，落點提示放寬（vbAssist） */
     if (b.langzi || kind === 'kick') return; /* WEB-022 裝飾球不計比賽事件。 */
     if (!VM.on || !VM.host) return;
     const team = vmTeamOf(id); if (team < 0 || kind === 'throw') return;
@@ -2192,6 +2200,7 @@ export function createGameCore(S = {}) {
       if (VM.on) return;
       const c = state.items.find((i) => i.id === d.c) || (d.cw ? { id: d.c, type: 'vb', x: d.cw[0], z: d.cw[1], rot: d.cw[2] } : null); if (!c) return;
       mrecReset('');   // 真正接受新比賽才清統計，重送開賽資料不清。
+      if (Number.isFinite(d.ts) && d.ts >= 0.5 && d.ts <= 1) VB.ts = d.ts;   // 2026-12-07：一場所有人用開賽的球速（天梯由伺服器照分數決定）
       vmStop(true);
       Object.assign(VM, { on: true, host: false, srvDone: false, hostId: from, c, sg: d.sg, to: d.to, sc: [0, 0], phase: 'serve', team: d.team, names: d.names || {}, t: 0, chars: d.chars || {}, six: !!d.six, rot: d.six ? d.six.rot : null, role: d.six ? d.six.role : {}, bestOf: d.six ? d.six.bestOf : 1, sets: [0, 0], setNo: 1, rotN: [1, 1], stacfg: d.stacfg || null });
       VM.names = { ...VM.names }; for (const id of [...d.team[0], ...d.team[1]]) if (id && !/^ai/.test(id) && NET.peers.get(id)?.n) VM.names[id] = NET.peers.get(id).n;   /* 伺服器開賽時不知道暱稱（名單寫「球友」）：真人一律用自己這邊知道的暱稱 */

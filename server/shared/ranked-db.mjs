@@ -16,13 +16,13 @@ async function rpc(fn, args, key) {
   return res.json();
 }
 
-// 回傳 Map(帳號 → { rating, games })；查不到（例如 SQL 還沒執行）就全部當 1000、0 場
+// 回傳 Map(帳號 → { rating, games, shields, floor })；查不到（例如 SQL 還沒執行）就全部當 1000、0 場（037 沒執行時沒有盾牌）
 export async function ratingsOf(players, mode) {
   const out = new Map(players.map(p => [p, { rating: 1000, games: 0 }]));
   const ids = players.filter(p => /^[0-9a-f-]{36}$/i.test(p));
   if (!ids.length) return out;
   try {
-    for (const r of await rpc('ranked_ratings_of', { p_players: ids, p_mode: mode }, SERVICE || SUPABASE_ANON_KEY)) out.set(r.player, { rating: r.rating, games: r.games });
+    for (const r of await rpc('ranked_ratings_of', { p_players: ids, p_mode: mode }, SERVICE || SUPABASE_ANON_KEY)) out.set(r.player, { rating: r.rating, games: r.games, shields: r.shields ?? 0, floor: r.shield_floor ?? 0 });
   } catch (e) { console.warn('[積分] 查分數失敗', e.message); }
   return out;
 }
@@ -41,5 +41,5 @@ export async function recordMatchFor(player, args) {
 
 export async function reportMatch(match, mode, changes, data) {
   if (!SERVICE) { console.warn('[積分] 伺服器沒有 SUPABASE_SERVICE_ROLE_KEY，這場不寫分數', match); return null; }
-  return rpc('ranked_report', { p_match: match, p_mode: mode, p_changes: changes.map(c => ({ player: c.player, delta: c.delta, won: c.won })), p_data: data }, SERVICE);
+  return rpc('ranked_report', { p_match: match, p_mode: mode, p_changes: changes.map(c => ({ player: c.player, delta: c.delta, won: c.won, ...(Number.isFinite(c.shields) ? { shields: c.shields, floor: c.floor } : {}) })), p_data: data }, SERVICE);
 }

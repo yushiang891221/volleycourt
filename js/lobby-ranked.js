@@ -65,7 +65,7 @@ function setMode(value) {
   renderParty();
 }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { if (canLead() && match.state !== 'searching') api.onMode(b.dataset.mode); });
-function rankText(m) { return Number(m.placed) >= 10 || (m.placed === true) ? `${m.rating ?? 1000} 分 · ${m.tier || '未定段位'}` : `定級中 ${Math.max(0, Math.min(9, Number(m.placed) || 0))}/10`; }
+function rankText(m) { return Number(m.placed) >= 10 || (m.placed === true) ? `${m.rating ?? 1000} 分 · ${m.tier || '未定段位'}${m.shields > 0 ? ` · 🛡×${m.shields}` : ''}` : `定級中 ${Math.max(0, Math.min(9, Number(m.placed) || 0))}/10`; }
 function updateControls() {
   const leader = canLead();
   document.querySelectorAll('[data-mode]').forEach(b => { b.disabled = !leader || match.state === 'searching'; });
