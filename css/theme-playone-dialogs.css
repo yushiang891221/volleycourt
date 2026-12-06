@@ -262,3 +262,6 @@ html #equip-panel .eqx-item .eqx-shot { width: 118px; height: 118px; border-radi
 html #equip-panel .eqx-item.has-shot .eqx-ii { display: none; }
 html #equip-panel .eqx-item.on .eqx-shot { border-color: var(--po-ink); }
 html #equip-panel .eqx-item.lock .eqx-shot { filter: grayscale(.6); }
+
+/* 12-06 裝備「排球」分頁：球的圖片限制在小方框裡（沒限制會整張原圖撐開） */
+html #equip-panel .eqx-ball { width: 54px; height: 54px; max-width: 100%; object-fit: contain; display: block; border-radius: 50%; }
