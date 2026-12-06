@@ -20,6 +20,7 @@ export function createGameCore(S = {}) {
   const performance = env.performance || globalThis.performance;
   const localStorage = env.localStorage || { getItem: () => null, setItem() {} };
   const location = env.location || { search: '', hostname: 'server' };
+  const matchMedia = env.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));   /* 12-06：網頁有 PHONE_VIEW＝matchMedia(...)，伺服器沒有這個函式會整個開不了賽 */
   const requestAnimationFrame = () => 0, addEventListener = () => {}, setTimeout = env.setTimeout || globalThis.setTimeout, clearTimeout = env.clearTimeout || globalThis.clearTimeout;
   const loadBallTextures = S.loadBallTextures || (() => null);
   const makeBallMaterial = S.makeBallMaterial || (() => null);
@@ -120,6 +121,8 @@ export function createGameCore(S = {}) {
   const renderer = S.renderer || { domElement: {}, setSize() {}, render() {} };
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 600);
+  const FLOOR_PO = { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 };
+  var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
   const perf = { n: 0, sum: 0 };
   let cols = [];
   let colliders = [];
@@ -296,7 +299,7 @@ export function createGameCore(S = {}) {
   const BALL_R = 0.105;
   const BALL_TEX = loadBallTextures();
   const ballMat = makeBallMaterial(BALL_TEX);
-  const BALL_VIS = 1.125;
+  const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.4 : 1.125;
   const BALL_LIFT = (BALL_VIS - 1) * BALL_R;
   function ballLift(y) { return BALL_LIFT * clamp(1 - (y - BALL_R) / 0.6, 0, 1); }
   const BALL_SAVE = new Float32Array(16);
@@ -885,7 +888,13 @@ export function createGameCore(S = {}) {
     }
   }
   function avPoseOf(...a) { return S.avPoseOf ? S.avPoseOf(...a) : undefined; }
-  function peerTag(p2) { const tag = (p2.tt ? `「${p2.tt}」` : '') + VM.on && VM.six && VM.role && VM.role[p2.id] ? `${V6_TAG[VM.role[p2.id]]}・${p2.n}` : p2.n; return tag + (ROOM?.snapshot.flow.ready.includes(p2.id) && ROOM.snapshot.flow.phase !== 'playing' ? ' · 準備' : ''); }
+  function setTagText(el, text) {   /* 2026-12-06 使用者：名條固定長度；放不下的（以前取的 9～12 字暱稱）把字壓窄塞進去，不截字 */
+    el.replaceChildren(); const s = document.createElement('span'); s.textContent = text; el.append(s);
+    const c = setTagText.c || (setTagText.c = document.createElement('canvas').getContext('2d')); c.font = "12px 'Noto Sans TC', 'Microsoft JhengHei', sans-serif";
+    const w = c.measureText(text).width * 1.04, room = 132;   /* 名條寬 148 扣左右留白 */
+    if (w > room) { s.style.cssText = `display:inline-block;width:${w}px;transform:scaleX(${room / w});transform-origin:left center`; el.style.textOverflow = 'clip'; } else el.style.textOverflow = '';
+  }
+  function peerTag(p2) { const tag = VM.on && VM.six && VM.role && VM.role[p2.id] ? `${V6_TAG[VM.role[p2.id]]}・${p2.n}` : p2.n; return tag + (ROOM?.snapshot.flow.ready.includes(p2.id) && ROOM.snapshot.flow.phase !== 'playing' ? ' · 準備' : ''); }
   function peerTagsAll(...a) { return S.peerTagsAll ? S.peerTagsAll(...a) : undefined; }
   function netColor(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#3E63DD'; }
   function netNick(n, fb = '球友') { const t = [...String(n ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '')].slice(0, 24).join('').trim(); return t || fb; }
@@ -893,13 +902,13 @@ export function createGameCore(S = {}) {
     let p2 = NET.peers.get(id);
     if (!p2) {
       const av = makeAvatar(netColor(d.c));
-      const el = document.createElement('div'); el.className = 'mp-tag'; el.textContent = netNick(d.n);
+      const el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, netNick(d.n));
       const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag);
       scene.add(av.g);
       p2 = { id, n: netNick(d.n), c: netColor(d.c), av, tag, x: 0, z: 0, y: 0, yaw: 0, pose: 0, ball: null, buf: [], vx: 0, vz: 0 };
       NET.peers.set(id, p2); if (ROOM) ROOM.join(id);
       if (NET.on) toast(`${p2.n} 進來了`);
-    } else { p2.n = netNick(d.n, p2.n); p2.tag.element.textContent = peerTag(p2); }
+    } else { p2.n = netNick(d.n, p2.n); setTagText(p2.tag.element, peerTag(p2)); }
     return p2;
   }
   function langziReceive(...a) { return S.langziReceive ? S.langziReceive(...a) : undefined; }
@@ -1134,8 +1143,8 @@ export function createGameCore(S = {}) {
       const dch = normalizeLook(d.ch);
       if ('tj' in d) p2.tj = d.tj || null;   // WEB-010 球隊球衣／J4 個人球衣：只有換衣服或每 4 秒才帶，沒帶就照舊（先存再換外觀，馬上穿上）
       p2.ch = dch; refreshPeerAppearance(p2);
-      if ((d.tt || '') !== (p2.tt || '')) { p2.tt = String(d.tt || '').slice(0, 12); p2.tag.element.textContent = peerTag(p2); }   // WEB-010 稱號
-      if (d.n && p2.n !== netNick(d.n)) { p2.n = netNick(d.n); p2.tag.element.textContent = peerTag(p2); renderMpList(); }
+      if ((d.tt || '') !== (p2.tt || '')) { p2.tt = String(d.tt || '').slice(0, 12); setTagText(p2.tag.element, peerTag(p2)); }   // WEB-010 稱號
+      if (d.n && p2.n !== netNick(d.n)) { p2.n = netNick(d.n); setTagText(p2.tag.element, peerTag(p2)); renderMpList(); }
       p2.pose = d.p; p2.rk = d.rk || null; rkPeerAi(p2, d.ai); p2.sta = d.sta ?? null;
       p2.tossing = !!d.ts; p2.bs = d.bs || 0; p2.rt = d.rt || 0;   /* 接球平台的角度 */   // 攔網雙手往哪邊移
       if (d.b) { if (!p2.ball) { p2.ball = newBallMesh(); scene.add(p2.ball); } if (d.ts && !p2.ball.visible) p2.ball.position.set(...d.b); p2.ballT = d.b; p2.ball.visible = true; }
@@ -1708,7 +1717,7 @@ export function createGameCore(S = {}) {
   function vmMkAi(id, team, name, color, ch) {
     const bot = vmIsPractice() ? null : VM_BOTS[id]; if (bot && typeof bot.name === 'string') name = bot.name.slice(0, 16);
     ch = aiLook(id); VM.chars[id] = ch;
-    const av = makeAvatar(color, ch, team), el = document.createElement('div'); el.className = 'mp-tag'; el.textContent = name;
+    const av = makeAvatar(color, ch, team), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, name);
     const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag); scene.add(av.g);
     const side = vmSide(team), a = { id, team, name, color, ch, av, tag, x: side * 6, z: id === 'ai2' ? -2 : 2, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: side * 6, tz: 0 };
     if (bot && Number.isFinite(bot.lv)) a.lv = Math.max(0.6, Math.min(5, bot.lv));
@@ -2240,14 +2249,14 @@ export function createGameCore(S = {}) {
       camera.rotation.set(0, walk.yaw, 0, 'YXZ');
     },
     circle(p, color = 0xffd34e) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.67, 0.8, 48), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthWrite: false }));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.67, 0.8, 48), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthWrite: false, ...FLOOR_PO }));
       ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.035, p.z); ring.userData.noPick = true;
       scene.add(ring); this.objects.push(ring); return ring;
     },
     progress(value) {
       const ring=this.ring;if(!ring)return;
       if(!ring.userData.progress){
-        const arc=new THREE.Mesh(new THREE.RingGeometry(.67,.8,120),new THREE.MeshBasicMaterial({color:0x42dd88,side:THREE.DoubleSide,depthWrite:false}));
+        const arc=new THREE.Mesh(new THREE.RingGeometry(.67,.8,120),new THREE.MeshBasicMaterial({color:0x42dd88,side:THREE.DoubleSide,depthWrite:false,...FLOOR_PO,polygonOffsetFactor:-9,polygonOffsetUnits:-9}));
         arc.rotation.x=-Math.PI/2;arc.userData.noPick=true;scene.add(arc);this.objects.push(arc);ring.userData.progress=arc;
       }
       const arc=ring.userData.progress;arc.position.copy(ring.position);arc.position.y+=.003;arc.visible=value>0;arc.geometry.setDrawRange(0,Math.floor(clamp(value,0,1)*120)*6);
@@ -2721,7 +2730,7 @@ export function createGameCore(S = {}) {
     const roles=['MB','OPP','S','OH','MB','OH'];
     for (const rot of VM.rot) rot.forEach((id,k)=>{
       VM.role[id]=roles[k];const a=VM.ai.get(id);
-      if(a){a.name=VM.names[id]=`AI・${k+1}號位`;if(a.tag?.element)a.tag.element.textContent=a.name;}
+      if(a){a.name=VM.names[id]=`AI・${k+1}號位`;if(a.tag?.element)setTagText(a.tag.element,a.name);}
     });
     mrecRoles();
   }

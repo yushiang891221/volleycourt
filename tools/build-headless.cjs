@@ -89,6 +89,7 @@ export function createGameCore(S = {}) {
   const performance = env.performance || globalThis.performance;
   const localStorage = env.localStorage || { getItem: () => null, setItem() {} };
   const location = env.location || { search: '', hostname: 'server' };
+  const matchMedia = env.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));   /* 12-06：網頁有 PHONE_VIEW＝matchMedia(...)，伺服器沒有這個函式會整個開不了賽 */
   const requestAnimationFrame = () => 0, addEventListener = () => {}, setTimeout = env.setTimeout || globalThis.setTimeout, clearTimeout = env.clearTimeout || globalThis.clearTimeout;
 ${other.map(n => n === 'CSS2DObject' ? `  const CSS2DObject = S.CSS2DObject || class extends THREE.Object3D { constructor(el) { super(); this.element = el; } };` : `  const ${n} = S.${n} || (() => null);`).join('\n')}
 ${out.join('\n').replace(/^/gm, '  ')}
