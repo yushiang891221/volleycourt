@@ -430,7 +430,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   let i = T.length - 1; while (i >= 0 && T[i].team !== team) i--;
   if (team >= 0 && i >= 0) {
     const last = T[i];
-    if (last.k === 'serve') st = last.r - 2.1;
+    if (last.k === 'serve') { const rel = hlTossStart(frames, last.r); st = Math.min(last.r - 2.1, rel != null ? rel - 0.5 : Infinity); }   /* 12-07：蓄力高拋比 2.1 秒長時從出手前 0.5 秒 */
     else if (last.k === 'block') { let j = i - 1; while (j >= 0 && !(T[j].team !== team && T[j].k === 'set')) j--; st = j >= 0 ? T[j].r - 0.5 : last.r - 1.5; }
     else { let j = i; while (j > 0 && T[j - 1].team === team) j--; st = T[j].r - 0.8; const p = T[j - 1]; if (p && p.team !== team && p.k === 'spike' && p.spd >= 14) st = p.r - 1.0; }
   }
@@ -443,6 +443,8 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   // 自動播的片段：以得分那一下為準，前 HL_LEAD 秒起、共 HL_SHOW 秒（以前取最後 3 秒＝大半是落地後，扣球那一下常常沒播到）
   const cd = c.frames[c.frames.length - 1].t, anchor = c.hit != null ? c.hit : Math.max(0, cd - HL_POST - 0.8);
   let pv0 = Math.max(0, anchor - HL_LEAD); const pv1 = Math.min(cd, pv0 + HL_SHOW); pv0 = Math.max(0, Math.min(pv0, pv1 - HL_SHOW));
+  /* 12-07 使用者：ACE 重播看不到拋球（蓄力高拋從出手到擊球超過 1.5 秒）→ 發球得分從球離手前 0.3 秒開始播，下一球照多出來的時間延後 */
+  if (kind === 'serve' && c.hit != null) { const rel = hlTossStart(c.frames, c.hit); if (rel != null && rel - 0.3 < pv0) { const more = pv0 - Math.max(0, rel - 0.3); pv0 -= more; if (VM.host && VM.next) VM.next.at += more; } }
   const preview = {
     ...c,
     frames: c.frames.filter((f) => f.t >= pv0 && f.t <= pv1).map((f) => ({ ...f, t: f.t - pv0 })),
@@ -454,6 +456,19 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
 }
 // 電腦發球是在擊球點直接變出球（沒有拋球）：重播補一段拋球——球在半空中突然出現的，往前 1 秒從發球的人手上拋上去，剛好落到擊球點
 //   （補的這段標成「在手上」，不算擊球、不畫軌跡）
+// 發球的球離手那一刻：擊球前「在手上」（第 5 欄＝1）的球往回找，高度一路往下到最低點＝出手；最多往前找 3 秒
+function hlTossStart(frames, hit) {
+  let i = frames.findIndex((f) => f.t >= hit); if (i < 0) i = frames.length - 1;
+  let best = null, by = -Infinity, up = true;   /* 往回看：先往上到拋球最高點，再往下到出手點 */
+  for (let j = i; j >= 0 && frames[j].t >= hit - 3; j--) {
+    const r = frames[j].b.find((q) => q[4] === 1); if (!r) { if (best != null) break; continue; }
+    if (up) { if (r[2] >= by) { by = r[2]; best = frames[j].t; continue; } up = false; }
+    if (r[2] >= by - 1e-4) break;   /* 不再往下（拿在手上沒動）＝出手點 */
+    by = r[2]; best = frames[j].t;
+  }
+  if (up) return null;   /* 沒看到往下那段＝不是拋球 */
+  return best != null && hit - best > 0.25 ? best : null;
+}
 function hlAddToss(clip) {
   const seen = new Set();
   for (let i = 0; i < clip.length; i++) for (const r of clip[i].b) {

@@ -132,7 +132,12 @@ function pinPrograms() {
   for (const p of L) if (!PINNED.has(p)) { PINNED.add(p); p.usedTimes++; }
   pinnedLast = L[L.length - 1];
 }
-function renderScene() { realSync(); composer.render(); pinPrograms(); }
+/* 12-07：精華重播（含轉場拍的那一格）不畫第一人稱的手和拿在手上的球（重播中下一球已擺好發球位置） */
+function renderScene() {
+  const rp = RP.on, hv = hands.visible, held = walk.hold && walk.hold.parent === camera ? walk.hold : null, bv = held && held.visible;
+  if (rp) { hands.visible = false; if (held) held.visible = false; }
+  try { realSync(); composer.render(); pinPrograms(); } finally { if (rp) { hands.visible = hv; if (held) held.visible = bv; } }
+}
 // 泛光效果開關（系統設定 → 畫面）：關掉＝亮處不暈開，畫面比較清楚、不會濛濛的
 const applyBloom = () => { bloom.enabled = VBSettings.values.bloom !== false; if (window.wakeRender) window.wakeRender(300); };
 applyBloom(); addEventListener('vb-settings-change', applyBloom);
