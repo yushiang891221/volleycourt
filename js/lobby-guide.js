@@ -8,12 +8,15 @@
   // [要標的元素, 名稱, 說明, 說明卡放哪一邊（up 上、down 下、left 左、right 右）]
   const ITEMS = [
     ['.match-card', '積分賽', '選 2 對 2 或 6 對 6，按「開始配對」。系統會找實力差不多的玩家，不夠人就用電腦補位。打贏加分、輸了扣分，從菜雞一路打到職業隊！', 'left'],
+    ['#m-invite', '邀請隊友', '點這裡邀請好友組隊，一起排積分賽。隊長按開始配對，整隊會一起進同一場。', 'up'],   // 手機版
     ['.party-slot.empty-slot button', '邀請隊友', '點「＋」邀請好友組隊，一起排積分賽。隊長按開始配對，整隊會一起進同一場。', 'up'],
     ['#my-summary', '我的資料', '你的等級、經驗、金幣和稱號。打比賽會得到經驗和金幣，每 500 經驗升一級。', 'down'],
     ['.lobby-tabs [data-page="custom"]', '自訂房間', '自己開房間，或加入朋友的房間。可以設定人數、電腦強度、每局分數和局數。', 'down'],
     ['#practice', '練習', '一個人也能練：新手教學一步一步教你接、舉、扣、攔；專項練習可以專心練一種動作。', 'down'],
     ['#tab-team', '球隊', '建立或加入球隊，跟隊友一起升級、穿球隊球衣、打球隊戰。', 'down'],
     ['.players.panel .panel-head', '在線玩家', '現在在大廳的玩家。點名字可以看他的資料、加好友。', 'right'],
+    ['.m-tb-right .m-tb-btn:has([data-icon="chat"])', '聊天', '大廳聊天室，跟大家打招呼、找人一起打。', 'down'],   // 手機版
+    ['.m-tb-right .m-tb-btn:has([data-icon="users"])', '在線玩家', '現在在大廳的玩家。點名字可以看他的資料、加好友。', 'down'],   // 手機版
     ['#system-settings', '系統設定', '調整按鍵、畫面品質、視角和音效。', 'up'],
     ['#news-open', '公告', '看最新的公告和活動。', 'up'],
     ['#ach-open', '成就', '完成各種挑戰，領取獎勵和稱號。', 'up'],
@@ -21,6 +24,7 @@
     ['#friends-open', '好友', '好友名單，看誰在線上、邀請好友一起打。', 'up'],
     ['#team-open', '球隊主頁', '球隊的公佈欄、聊天室和商店。', 'up'],
     ['#rank-open', '天梯排行榜', '看積分賽的排名，跟大家比一比。', 'up'],
+    ['.m-tb-right .m-tb-btn:has(.m-burger)', '更多', '公告、成就、球衣與裝備、好友、球隊、排行榜、匿名建議都收在這裡。', 'down'],   // 手機版
     ['#feedback-open', '匿名建議', '有任何建議或發現問題，都可以匿名留言給作者，每週還能領 500 金幣。', 'up'],
   ];
   const css = `
@@ -110,13 +114,13 @@
     at = -1; draw();
     addEventListener('resize', relayout); addEventListener('scroll', relayout, true); addEventListener('keydown', onKey, true);
   }
-  // 第一次進大廳：已取好暱稱、沒有其他視窗開著時自動出現一次（手機直拿版大廳按鈕大多收起來，不自動出現）
+  // 新帳號第一次進大廳：已取好暱稱、沒有其他視窗開著時自動出現（電腦、手機都會）
   function seen() { try { return localStorage.getItem(MUST) !== '1'; } catch (_) { return true; } }   // 12-07：只有新帳號才自動出現
   const auto = setInterval(() => {
     if (seen() || root) { clearInterval(auto); return; }
     const shell = document.getElementById('lobby-shell');
     if (!shell || shell.inert || !globalThis.VBIntro?.entered) return;
-    if (document.querySelector('dialog[open]') || innerWidth < 820 || matchMedia('(pointer: coarse)').matches) return;
+    if (document.querySelector('dialog[open]')) return;   // 12-07 使用者：手機的新帳號也要看（手機版介紹看得到的按鈕：邀請、聊天、在線、設定、更多…）
     if (!globalThis.VBSettings?.values?.nickname) return;
     if (!document.querySelector('#my-summary') || !visible(document.querySelector('.match-card'))) return;
     clearInterval(auto); setTimeout(() => { if (!document.querySelector('dialog[open]')) open(); }, 600);
