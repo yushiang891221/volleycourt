@@ -7666,30 +7666,73 @@ function vbServeAim() {
   const kz = (0 - lx) / (-sg * depth - lx), netZ = lz + (tlz - lz) * kz, ant = Math.abs(netZ) > 4.5 - BALL_R;
   return { court, sg, tx, tz, depth, tlz, ant, inside: depth <= 9 && Math.abs(tlz) <= 4.5 && !ant };
 }
+// ---- 發球落點標誌的圖（畫在 canvas 上，做一次就快取起來）；ok＝界內（球黃／橘紅），否則灰色
+const AIM_C = { ink: '#101723', cream: '#FFF4DF', sun: '#FFB81C', clay: '#D8583A', grey: '#9AA4B2', greyD: '#5E6A7A' }, AIM_TEX = {};
+function vbAimTex(ok) {
+  const id = 'deco' + +ok; if (AIM_TEX[id]) return AIM_TEX[id];
+  const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d'), C = S / 2, main = ok ? AIM_C.sun : AIM_C.grey;
+  // 2026-12-06 使用者：不用那麼大，只要瞄準圈就好 → 只留一圈（米白邊＋墨黑框＋球黃）＋四個往外的刻度＋靶心
+  const band = (r, wd, col) => { c.beginPath(); c.arc(C, C, r, 0, Math.PI * 2); c.lineWidth = wd; c.strokeStyle = col; c.stroke(); };
+  c.beginPath(); c.arc(C, C, 160, 0, Math.PI * 2); c.fillStyle = 'rgba(16,23,35,.22)'; c.fill();   // 圈內壓暗一點（球場本身是橘紅／藍，靶心才跳得出來）
+  band(160, 34, AIM_C.cream); band(160, 24, AIM_C.ink); band(160, 12, main);
+  c.lineCap = 'round';   // 四個刻度：從圈往外，米白底＋墨黑
+  for (const [wd, col] of [[26, AIM_C.cream], [14, AIM_C.ink]]) for (let i = 0; i < 4; i++) { const t = (i * Math.PI) / 2, x = Math.cos(t), y = Math.sin(t); c.beginPath(); c.moveTo(C + x * 118, C + y * 118); c.lineTo(C + x * 232, C + y * 232); c.lineWidth = wd; c.strokeStyle = col; c.stroke(); }
+  band(160, 12, main);   // 刻度壓在圈上的地方補回主色，圈看起來是連續的
+  c.beginPath(); c.arc(C, C, 50, 0, Math.PI * 2); c.fillStyle = AIM_C.cream; c.fill();   // 靶心：米白邊＋墨黑框＋主色＋墨黑中心點
+  c.beginPath(); c.arc(C, C, 41, 0, Math.PI * 2); c.fillStyle = AIM_C.ink; c.fill();
+  c.beginPath(); c.arc(C, C, 32, 0, Math.PI * 2); c.fillStyle = main; c.fill();
+  c.beginPath(); c.arc(C, C, 10, 0, Math.PI * 2); c.fillStyle = AIM_C.ink; c.fill();
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return (AIM_TEX[id] = t);
+}
+function vbAimArrowTex(ok) {   // 往下指的粗箭頭：墨黑硬陰影（往右下錯開）＋米白邊＋墨黑框＋球黃（跟地上的靶心同色）
+  const id = 'arrow' + +ok; if (AIM_TEX[id]) return AIM_TEX[id];
+  const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d');
+  const shape = (dx, dy, k) => { c.beginPath(); const P = [[46, 40], [210, 40], [210, 92], [128, 214], [46, 92]]; P.forEach(([x, y], i) => { const X = 128 + (x - 128) * k + dx, Y = 127 + (y - 127) * k + dy; i ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.closePath(); };
+  c.lineJoin = 'round';
+  shape(10, 10, 1); c.fillStyle = AIM_C.ink; c.fill();
+  shape(0, 0, 1); c.lineWidth = 16; c.strokeStyle = AIM_C.cream; c.stroke(); c.lineWidth = 8; c.strokeStyle = AIM_C.ink; c.stroke(); c.fillStyle = ok ? AIM_C.sun : AIM_C.grey; c.fill();
+  c.beginPath(); c.moveTo(70, 56); c.lineTo(186, 56); c.lineTo(186, 66); c.lineTo(70, 66); c.closePath(); c.fillStyle = 'rgba(255,244,223,.55)'; c.fill();   // 上緣亮邊
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return (AIM_TEX[id] = t);
+}
+function vbAimTag(num, word) {   // 斜切標籤：墨黑底＋硬陰影；界內＝球黃「離網」小標＋米白 Anton 大數字＋M；出界／標誌桿外＝灰底墨黑字
+  const W = 512, H = 144, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), sk = 22;
+  const para = (x, y, w, h) => { c.beginPath(); c.moveTo(x + sk, y); c.lineTo(x + w, y); c.lineTo(x + w - sk, y + h); c.lineTo(x, y + h); c.closePath(); };
+  const anton = "'Anton', 'Noto Sans TC', sans-serif", tc = "900 34px 'Noto Sans TC', sans-serif";
+  let w = 0; c.font = `76px ${anton}`; const nw = num ? c.measureText(num).width : 0; c.font = "900 56px 'Noto Sans TC', sans-serif"; const ww = word ? c.measureText(word).width : 0;
+  w = num ? 150 + nw + 64 : ww + 90; w = Math.min(W - 24, w); const x0 = (W - 12 - w) / 2, y0 = 18, h = 104;
+  para(x0 + 10, y0 + 10, w, h); c.fillStyle = AIM_C.ink; c.fill();   // 硬陰影
+  para(x0, y0, w, h); c.fillStyle = num ? AIM_C.ink : AIM_C.grey; c.fill(); c.lineWidth = 6; c.strokeStyle = AIM_C.cream; c.stroke();
+  c.textBaseline = 'middle';
+  if (num) {
+    para(x0 + 16, y0 + 22, 118, 60); c.fillStyle = AIM_C.sun; c.fill();
+    c.fillStyle = AIM_C.ink; c.font = tc; c.textAlign = 'center'; c.fillText('離網', x0 + 16 + 59, y0 + 53);
+    c.fillStyle = AIM_C.cream; c.font = `76px ${anton}`; c.textAlign = 'left'; c.fillText(num, x0 + 148, y0 + 58);
+    c.fillStyle = AIM_C.sun; c.font = `40px ${anton}`; c.fillText('M', x0 + 154 + nw, y0 + 70);
+  } else { c.fillStyle = AIM_C.ink; c.font = "900 56px 'Noto Sans TC', sans-serif"; c.textAlign = 'center'; c.fillText(word, x0 + w / 2, y0 + 56); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.set(1.5, 1.5 * H / W, 1); sp.renderOrder = 20; return sp;
+}
 function vbAimRing() {
   const show = !RP.on && (walk.hold || (walk.jserve && !walk.jserve.hit) || (walk.serve && !walk.serve.hit)) && (VM.on || vbCourt());
   const a = !show ? null : walk.jserve ? walk.jserve.aim : walk.serve ? walk.serve.aim : vbServeAim();
-  // 紅色目標圈：外圈、半透明底、十字、中心點；旁邊標「離網幾 m」（出界或從標誌桿外過網＝灰色＋標出來）
+  // 2026-12-06 使用者：落點標誌改成遊戲的海報風（橘紅 #D8583A、球黃 #FFB81C、米白 #FFF4DF、墨黑 #101723、Anton、斜切標籤、硬陰影）
+  //   地上＝貼紙風瞄準圈（直徑約 0.65 m：米白邊＋墨黑框＋球黃一圈、四個刻度、球黃靶心，慢慢轉、輕輕呼吸）；空中＝往下指的球黃箭頭＋斜切標籤（離網幾 m）；出界／標誌桿外＝灰色
   if (!VB.aim) {
-    const g = new THREE.Group(), M2 = (o = 0.95) => new THREE.MeshBasicMaterial({ color: '#E5484D', transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO });
-    const parts = [new THREE.Mesh(new THREE.RingGeometry(0.62, 0.78, 40), M2()), new THREE.Mesh(new THREE.CircleGeometry(0.62, 40), M2(0.22)), new THREE.Mesh(new THREE.CircleGeometry(0.09, 20), M2()), new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.05), M2(0.8)), new THREE.Mesh(new THREE.PlaneGeometry(0.05, 1.8), M2(0.8))];
-    for (const m of parts) { m.rotation.x = -Math.PI / 2; m.renderOrder = 3; g.add(m); }
-    // 從底線斜斜看過去地上的圈會很扁：再加一個浮在空中、往下指的紅色倒三角＋一道淡淡的光柱
-    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 4), M2()); arrow.rotation.x = Math.PI; arrow.position.y = 1.55; arrow.renderOrder = 3; arrow.userData.arrow = true; g.add(arrow);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 8), M2(0.35)); beam.position.y = 0.66; g.add(beam);
+    const g = new THREE.Group(), deco = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ map: vbAimTex(true), transparent: true, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO }));
+    deco.rotation.x = -Math.PI / 2; deco.renderOrder = 3; deco.userData.deco = true; g.add(deco);
+    const arrow = new THREE.Sprite(new THREE.SpriteMaterial({ map: vbAimArrowTex(true), transparent: true, depthTest: false, depthWrite: false })); arrow.scale.set(0.62, 0.62, 1); arrow.position.y = 1.55; arrow.renderOrder = 21; arrow.userData.arrow = true; g.add(arrow);
     scene.add(g); VB.aim = g;
   }
   VB.aim.visible = !!a; if (VB.aimLbl) VB.aimLbl.visible = !!a; if (!a) return;
-  const col = a.inside ? '#E5484D' : '#9AA4B2', txt = a.ant ? '標誌桿外' : !a.inside ? '出界' : `離網 ${a.depth.toFixed(1)} m`;
-  VB.aim.position.set(a.tx, 0.025, a.tz); for (const m of VB.aim.children) m.material.color.set(col);
-  if (VB.aimTxt !== txt) { if (VB.aimLbl) { scene.remove(VB.aimLbl); VB.aimLbl.material.map.dispose(); } VB.aimLbl = labelSprite(txt, col, 1.5); VB.aimLblK = 1; scene.add(VB.aimLbl); VB.aimTxt = txt; }
-  VB.aimLbl.position.set(a.tx, 2.15, a.tz);
-  const ar = VB.aim.children.find((m) => m.userData.arrow); if (ar) {   // 離得越遠箭頭放越大，而且不會被網子擋住
-    const k = clamp(Math.hypot(camera.position.x - a.tx, camera.position.z - a.tz) / 4.5, 1, 4); ar.scale.setScalar(k); ar.material.depthTest = false;
-    ar.position.y = 1.55 + 0.3 * (k - 1) + Math.sin(performance.now() / 220) * 0.08 * k; ar.rotation.y += 0.03; VB.aimLbl.position.y = 2.2 + 0.55 * (k - 1); VB.aimLbl.scale.multiplyScalar(k / (VB.aimLblK || 1)); VB.aimLblK = k;
-    for (const m of VB.aim.children) if (!m.userData.arrow && m.geometry.type !== 'CylinderGeometry') m.scale.setScalar(1 + (k - 1) * 0.35);   // 地上的圈遠的時候也放大一點（從底線看過去很扁）
-  }
-  if (a.ant && walk.hold && performance.now() - (VB.antT || 0) > 3000) VB.antT = performance.now();   // 方向操作提醒已移除；犯規仍由裁判結果提示。
+  const ok = a.inside, txt = a.ant ? '標誌桿外' : !ok ? '出界' : a.depth.toFixed(1), key = (ok ? 'in:' : 'out:') + txt;
+  VB.aim.position.set(a.tx, 0.025, a.tz);
+  const deco = VB.aim.children.find((m) => m.userData.deco), ar = VB.aim.children.find((m) => m.userData.arrow);
+  if (VB.aimOk !== ok) { VB.aimOk = ok; deco.material.map = vbAimTex(ok); ar.material.map = vbAimArrowTex(ok); deco.material.needsUpdate = ar.material.needsUpdate = true; }
+  if (VB.aimTxt !== key) { if (VB.aimLbl) { scene.remove(VB.aimLbl); VB.aimLbl.material.map.dispose(); VB.aimLbl.material.dispose(); } VB.aimLbl = vbAimTag(ok ? txt : null, ok ? null : txt); VB.aimLblK = 1; scene.add(VB.aimLbl); VB.aimTxt = key; }
+  const now = performance.now(), k = clamp(Math.hypot(camera.position.x - a.tx, camera.position.z - a.tz) / 4.5, 1, 4);   // 離得越遠箭頭、標籤放越大（從底線看過去才看得清楚），而且不會被網子擋住
+  deco.rotation.z = now / 2600; deco.scale.setScalar((1 + (k - 1) * 0.35) * (1 + 0.035 * Math.sin(now / 260)));   // 地上的靶心遠的時候也放大一點（從底線看過去很扁）
+  ar.scale.set(0.62 * k, 0.62 * k, 1); ar.position.y = 1.5 + 0.3 * (k - 1) + Math.abs(Math.sin(now / 300)) * 0.12 * k;
+  VB.aimLbl.position.set(a.tx, 2.05 + 0.5 * (k - 1), a.tz); VB.aimLbl.scale.multiplyScalar(k / (VB.aimLblK || 1)); VB.aimLblK = k;
 
 }
 // 給落點、球速、重力（上旋球下墜快＝重力大）：找出手速度剛好是 spd 的拋物線；過不了網就放慢拉高
@@ -7935,7 +7978,7 @@ function updateBalls(dt) {
     if (b.netEv) { b.netEv = false; if (NET.on && NET.ownBall && b.room) { const m = netBallMsg(b); m.n = 1; NET.tx.publish('ball', m); NET.lastBall = performance.now(); } }   // 碰網：負責這顆球的人馬上把結果送出去
     const sr = ballSpinRate(b);
     if (sr > 0) b.m.rotateOnWorldAxis(SPIN_AX.copy(b.spinW).normalize(), Math.min(sr * flightDt, BALL_SPIN_STEP));   // 空中：照擊球時的旋轉（每格最多轉 BALL_SPIN_STEP）
-    else if (b.m.position.y <= BALL_R + 0.03) { b.spinW = null; if (sp > 0.01) {   /* 地上才滾；空中沒有旋轉的球（飄球、好的舉球）不轉 */ b.m.rotation.x += (b.v.z / BALL_R) * dt; b.m.rotation.z -= (b.v.x / BALL_R) * dt; } }   // 新同步空中零旋轉／飄球不能套用地面滾動。
+    else if (b.m.position.y <= BALL_R + 0.03) { if (sp > 0.01) (b.spinW ||= new THREE.Vector3()).set(b.v.z / BALL_R, 0, -b.v.x / BALL_R); else b.spinW = null; /* 12-06：碰地時把轉向換成滾動方向，彈起來在空中照慣性繼續轉（以前直接歸零，彈起來就不轉） */ if (sp > 0.01) {   /* 地上才滾；空中沒有旋轉的球（飄球、好的舉球）不轉 */ b.m.rotation.x += (b.v.z / BALL_R) * dt; b.m.rotation.z -= (b.v.x / BALL_R) * dt; } }   // 新同步空中零旋轉／飄球不能套用地面滾動。
     b.rest = sp < 0.05 && b.m.position.y <= BALL_R + 0.01 ? b.rest + dt : 0;
     if (b.squash > 0) { b.squash -= dt; const sq = Math.sin((Math.max(0, b.squash) / 0.12) * Math.PI) * 0.22; b.m.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5); if (b.squash <= 0) b.m.scale.set(1, 1, 1); }
   }
