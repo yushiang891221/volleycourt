@@ -575,7 +575,7 @@ function fpRealArms() {
   }
   if (!FP_REAL.R) return;
   const of = (arm) => ({ S: arm.sh, E: arm.cur.e, W: arm.cur.w, F: arm.cur.f, N: arm.cur.n });
-  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt, { lead: !!(walk.swing && !walk.swing.done), stop: FP_HIT.stop > 0, kick: FP_HIT, track: FP_CUP.w, bumpLift: fpBumpLift(dt), grip: FP_CUP.w > 0.01 && FP_CUP.ball && (pose === 'set' && FP_CUP.c.copy(fpCupAt(FP_CUP.ball)), FP_CUP),   /* 推出去之後：手停在碰球那一刻包球的位置慢慢張開，球自己飛走（跟著球往上，手臂會被拉進畫面） */ snap: gap > 0.15 });   /* FP_HIT＝被球撞到的反彈（11-volley-control） */
+  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt, { lead: !!(walk.swing && !walk.swing.done), stop: FP_HIT.stop > 0, kick: FP_HIT, track: FP_CUP.w, bumpLift: fpBumpLift(), grip: FP_CUP.w > 0.01 && FP_CUP.ball && (pose === 'set' && FP_CUP.c.copy(fpCupAt(FP_CUP.ball)), FP_CUP),   /* 推出去之後：手停在碰球那一刻包球的位置慢慢張開，球自己飛走（跟著球往上，手臂會被拉進畫面） */ snap: gap > 0.15 });   /* FP_HIT＝被球撞到的反彈（11-volley-control） */
 }
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 // 姿勢（鏡頭座標：x 右、y 上、z 往後；鏡頭看 -z）。e 手肘、w 手腕、f 手指方向、n 掌心方向、c 手指彎曲
@@ -667,26 +667,12 @@ function cupPose(tgt, cup, side) {   // 手腕在球的後下方兩側、手指�
   const B = cup.b, Wr = [B.x + side * 0.112, B.y - 0.075, B.z + 0.075], to = [B.x - Wr[0], B.y + 0.05 - Wr[1], B.z - Wr[2]], m = (a, c) => a.map((v, i) => v + (c[i] - v) * cup.w);
   return { ...tgt, w: m(tgt.w, Wr), f: m(tgt.f, [-side * 0.38, 0.78, -0.5]), n: m(tgt.n, to), e: m(tgt.e, [side * 0.75, -0.62, -0.15]), c: tgt.c + (0.48 - tgt.c) * cup.w };
 }
-// 接球手臂的高度（2026-12-06 使用者：球掉到手下面才被接起來、沒有碰到手就彈的感覺；按 V 手要由下往上抬）
-//   按下 V：0.18 秒從下面抬到平平往前；球快到平台時（0.6 秒前開始）手臂往下對準球到那裡的高度，碰到的那一刻球就在手臂上（判定在腰的高度 0.8 m）；接完球變成自己的，手再抬回來
-const FP_BL = { v: 0.04, on: false, t0: 0 }, _blB = new THREE.Vector3();
-function fpBumpLift(dt) {
-  const r = walk.recv, now = performance.now();
-  if (!r || r.dive) { FP_BL.on = false; FP_BL.v = 0.04; return 0.04; }
-  if (!FP_BL.on) { FP_BL.on = true; FP_BL.t0 = now; FP_BL.v = -0.45; }
-  const u = clamp((now - FP_BL.t0) / 180, 0, 1); let want = -0.45 + 0.49 * u * u * (3 - 2 * u);
-  const [fx, fz] = vbFwd(), cx = walk.x + fx * 0.42, cz = walk.z + fz * 0.42;
-  for (const b of balls) {   // 先算球什麼時候到平台（水平距離／朝你來的速度）、那時候多高；0.6 秒前開始往下、0.2 秒前對準
-    if (b.rest > 0.3 || (b.mine && now - b.mineT < 400)) continue;
-    const p = b.m.position, ex = cx - p.x, ez = cz - p.z, dh = Math.hypot(ex, ez), vh = (b.v.x * ex + b.v.z * ez) / (dh || 1);
-    if (dh > 4 || (dh > 0.25 && vh < 0.5)) continue;
-    const th = dh > 0.25 ? dh / vh : 0, w = clamp((0.6 - th) / 0.4, 0, 1); if (!w) continue;
-    _blB.set(p.x + b.v.x * th, p.y + b.v.y * th - 4.9 * th * th, p.z + b.v.z * th); if (_blB.y > 1.8) continue; _blB.y = Math.max(_blB.y, 0.3);   /* 0.3 m 以下碰不到（判定的下限） */
-    hands.worldToLocal(_blB); const dz = _blB.z - 0.18; if (dz > -0.2) continue;
-    const lt = clamp(0.07 + (0.66 * (_blB.y + 0.24)) / -dz, -0.55, 0.04), t = want + (lt - want) * w; if (t < want) want = t;
-  }
-  FP_BL.v += (want - FP_BL.v) * (1 - Math.exp(-dt * 22));   // 最低到手臂往前下約 43 度（真人接球最低大概這樣，再低要靠蹲）
-  return FP_BL.v;
+// 接球手臂的角度（2026-12-06 使用者）：照 vbRecvArmDeg（按 V 後 0.6 秒從往前下 43 度抬到平），手在畫面上跟著抬
+function fpBumpLift() {
+  if (!walk.recv || walk.recv.dive) return 0.04;
+  // 畫面上照真的角度會整個在畫面外（43 度看不到手）→ 對應到使用者看過的三個高度：剛按（43 度）＝-0.16（之前嫌太低那版）、最準（20 度）＝+0.04（使用者滿意那版）、抬平（0 度）＝+0.15（最早嫌太高那版）
+  const d = vbRecvArmDeg();
+  return d >= 20 ? 0.04 - ((d - 20) / 23) * 0.2 : 0.04 + ((20 - d) / 20) * 0.11;
 }
 function applyPose(dt, snap) {
   const fresh = hands.visible && !hands.userData.shown; hands.userData.shown = hands.visible;
