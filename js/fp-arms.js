@@ -382,7 +382,7 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {   // eslint-di
     for (const n of Object.keys(bp)) B[n].quaternion.copy(bp[n]); R.root.updateMatrixWorld(true);
     const G = {}; for (const sd of ['l', 'r']) { const u = B['upperarm_' + sd], l = B['lowerarm_' + sd], h = B['hand_' + sd]; G[sd] = { S: wpos(u).clone(), E: wpos(l).clone(), W: wpos(h).clone(), qu: u.getWorldQuaternion(Q()), ql: l.getWorldQuaternion(Q()), qh: h.getWorldQuaternion(Q()) }; }
     const M0 = G.l.S.clone().add(G.r.S).multiplyScalar(0.5), H0 = G.l.W.clone().add(G.r.W).multiplyScalar(0.5), axis = G.l.S.clone().sub(G.r.S).normalize(), reach = H0.distanceTo(M0);
-    const inv = tilt.clone().invert(), hb = arms.l.W.clone().add(arms.r.W).multiplyScalar(0.5).sub(PIV).applyQuaternion(inv).add(V(0, -0.05, 0)).normalize();   // 沒轉的時候手在哪個方向（2026-12-06 使用者：以前往上加 0.15 太高、整隻手臂抬到肩膀以上；改 -0.16 又太低看不到握法 → 取中間，手臂往前下方約 10 度）
+    const inv = tilt.clone().invert(), hb = arms.l.W.clone().add(arms.r.W).multiplyScalar(0.5).sub(PIV).applyQuaternion(inv).add(V(0, 0.04, 0)).normalize();   // 沒轉的時候手在哪個方向（2026-12-06 使用者：+0.15 太高、整隻手臂抬到肩膀以上；-0.16 太低看不到握法；-0.05 還是低 → +0.04，手臂大約平平往前、稍微往下）
     const tw = pq.clone().multiply(tilt).multiply(pq.clone().invert()), half = Q().slerp(tilt, 0.45);
     const C = H0.clone().sub(M0), D = dirW(hb); C.addScaledVector(axis, -C.dot(axis)).normalize(); D.addScaledVector(axis, -D.dot(axis)).normalize();
     const ang = Math.atan2(V(0, 0, 0).crossVectors(C, D).dot(axis), C.dot(D)) - kick.r * 0.5, rot = tw.clone().multiply(Q().setFromAxisAngle(axis, ang));
