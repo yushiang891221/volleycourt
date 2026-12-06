@@ -1671,8 +1671,10 @@ function vmWireInit(host, data = VM.startData) {
   if (host) Object.assign(data, { wire: 2, session });
   NET.ownBall = host; NET.hitBy = host ? NET.me : VM.hostId;
 }
+/* 12-06：轉速每一軸最多 190（收的一方超過 200 會把整格丟掉，落地後滾動轉速＝球速÷半徑，重扣會超過；舊版網頁也照 200 檢查） */
+function vmWireSpin(w) { if (!w) return undefined; const m = Math.max(Math.abs(w.x), Math.abs(w.y), Math.abs(w.z)); const k = m > 190 ? 190 / m : 1; return [w.x * k, w.y * k, w.z * k]; }
 function vmWireBall(b) {
-  return { p: b.m.position.toArray(), v: b.v.toArray(), q: b.m.quaternion.toArray(), s: b.spinW?.toArray(), a: b.acc?.toArray(), f: b.float ? [b.float.t, b.float.w, b.float.ph, b.float.a] : undefined, floor: b.floorHit?.slice(), sf: b.setFault, j: b.jump0 };
+  return { p: b.m.position.toArray(), v: b.v.toArray(), q: b.m.quaternion.toArray(), s: vmWireSpin(b.spinW), a: b.acc?.toArray(), f: b.float ? [b.float.t, b.float.w, b.float.ph, b.float.a] : undefined, floor: b.floorHit?.slice(), sf: b.setFault, j: b.jump0 };
 }
 function vmWireApply(b, data) {
   b.m.position.set(...data.p); b.v.set(...data.v); b.m.quaternion.set(...(data.q || [0, 0, 0, 1]));

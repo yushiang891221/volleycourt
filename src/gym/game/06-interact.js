@@ -1382,7 +1382,7 @@ function updateBalls(dt) {
     if (b.netEv) { b.netEv = false; if (NET.on && NET.ownBall && b.room) { const m = netBallMsg(b); m.n = 1; NET.tx.publish('ball', m); NET.lastBall = performance.now(); } }   // 碰網：負責這顆球的人馬上把結果送出去
     const sr = ballSpinRate(b);
     if (sr > 0) b.m.rotateOnWorldAxis(SPIN_AX.copy(b.spinW).normalize(), Math.min(sr * flightDt, BALL_SPIN_STEP));   // 空中：照擊球時的旋轉（每格最多轉 BALL_SPIN_STEP）
-    else if (b.m.position.y <= BALL_R + 0.03) { if (sp > 0.01) (b.spinW ||= new THREE.Vector3()).set(b.v.z / BALL_R, 0, -b.v.x / BALL_R); else b.spinW = null; /* 12-06：碰地時把轉向換成滾動方向，彈起來在空中照慣性繼續轉（以前直接歸零，彈起來就不轉） */ if (sp > 0.01) {   /* 地上才滾；空中沒有旋轉的球（飄球、好的舉球）不轉 */ b.m.rotation.x += (b.v.z / BALL_R) * dt; b.m.rotation.z -= (b.v.x / BALL_R) * dt; } }   // 新同步空中零旋轉／飄球不能套用地面滾動。
+    else if (b.m.position.y <= BALL_R + 0.03) { if (sp > 0.01) (b.spinW ||= new THREE.Vector3()).set(b.v.z / BALL_R, 0, -b.v.x / BALL_R).clampLength(0, 180); /* 轉速上限（重扣落地會超過 200，連線收的一方會把整格丟掉） */ else b.spinW = null; /* 12-06：碰地時把轉向換成滾動方向，彈起來在空中照慣性繼續轉（以前直接歸零，彈起來就不轉） */ if (sp > 0.01) {   /* 地上才滾；空中沒有旋轉的球（飄球、好的舉球）不轉 */ b.m.rotation.x += (b.v.z / BALL_R) * dt; b.m.rotation.z -= (b.v.x / BALL_R) * dt; } }   // 新同步空中零旋轉／飄球不能套用地面滾動。
     b.rest = sp < 0.05 && b.m.position.y <= BALL_R + 0.01 ? b.rest + dt : 0;
     if (b.squash > 0) { b.squash -= dt; const sq = Math.sin((Math.max(0, b.squash) / 0.12) * Math.PI) * 0.22; b.m.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5); if (b.squash <= 0) b.m.scale.set(1, 1, 1); }
   }
