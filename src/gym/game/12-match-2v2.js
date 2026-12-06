@@ -200,7 +200,7 @@ function vmPrepServe(s = VM.sg) {
   if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
   const [x, z] = vmW(s * 9.8, -s * 1.0); walk.x = x; walk.z = z; vbClearAir();
   const [ax, az] = vmW(0, 0); walk.yaw = Math.atan2(-(ax - x), -(az - z)); walk.pitch = 0.05;
-  VM.grabOK = true; grabBall(); VM.grabOK = false; toast('輪到你發球：等裁判吹哨，8 秒內發出去。對面紅圈是落點（轉頭調左右、滾輪調深淺）。左鍵站發、右鍵站飄、空白鍵拋球起跳後按住左鍵跳發／右鍵跳飄', 4600);
+  VM.grabOK = true; grabBall(); VM.grabOK = false; toast('輪到你發球：等裁判吹哨，8 秒內發出去。對面紅圈是落點（轉頭調左右、滾輪調深淺）。按住左鍵蓄力、放開拋球（短＝矮拋飄球、長＝高拋會轉），自己助跑起跳、空中按住左鍵打', 4600);
 }
 function vmAiServe(...a) { return aiEngine().vmAiServe(...a); }   /* B3：AI 在 engine/ai.js */
 // ---- 觸球紀錄（只有開局的人判）

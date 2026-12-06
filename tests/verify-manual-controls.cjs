@@ -216,7 +216,7 @@ console.log('PASS actual contact: front/back, power, single touch and feedback')
   console.log('PASS cancel, pause and non-rally guards');
 }
 {
-  const {c,events}=fixture();let grabs=0,serves=0,attacks=0;c.grabBall=()=>{grabs++;};c.startServe=()=>serves++;c.vbHeldAttack=()=>attacks++;c.vbChargeStart=()=>false;c.vbAtServeLine=()=>false;
+  const {c,events}=fixture();let grabs=0,serves=0,attacks=0;c.grabBall=()=>{grabs++;};c.vbTossStart=()=>(serves++,true);c.vbHeldAttack=()=>attacks++;c.vbChargeStart=()=>false;c.vbAtServeLine=()=>false;
   c.vbPrimaryDown();assert.equal(grabs,0,'沒有球時按扣球不會自己生球（2026-11-15 使用者要求）');
   c.walk.hold={};c.vbPrimaryDown();assert.equal(attacks,1);assert.equal(serves,0,'inside court is not serving');
   c.vbAtServeLine=()=>true;c.vbPrimaryDown();assert.equal(serves,1);

@@ -105,7 +105,7 @@ function updateFocus() {
   if (walk.setAim || walk.setQ) t = '';   // 抬手舉球時不顯示「撿起球」等按鈕（會蓋住力道條）
   else if (skill.mode) t = '按住 Q 上手或 E 背舉，按越久越大力，球到手上時放開';
   else if (walk.serve) t = '';
-  else if (walk.hold) t = coarse() ? (vbAtServeLine() ? '按住「扣」瞄準、放開發球・「跳」跳發' : '按「扣」把球打出去') : vbAtServeLine() ? '左鍵發球・空白鍵跳發・X 拋給隊友' : '左鍵扣球・Q／E 自拋舉球・X 拋給隊友';   /* 手機換成按鈕說法 */
+  else if (walk.hold) t = coarse() ? (vbAtServeLine() ? '按住「扣」蓄力拋球（越久拋越高）・自己跑、按「跳」・空中按住「扣」打' : '按「扣」把球打出去') : vbAtServeLine() ? '按住左鍵蓄力拋球：短＝飄球、長＝高拋跳發・自己助跑起跳、空中按住左鍵打' : '左鍵扣球・Q／E 自拋舉球・X 拋給隊友';   /* 手機換成按鈕說法 */
   else if (walk.sit) t = walk.sit.desk ? '打開電腦（走路就站起來）' : '站起來';
   else if (walk.focus) t = `${walk.focus.label}・${walk.focus.kind === 'ball' ? '排球' : walk.focus.kind === 'door' ? (walk.focus.d.main ? '主入口' : '門') : labelOf(walk.focus.it)}`;
   else if (near && balls.some((b) => b.rest < 0.3 && b.m.position.y > 1 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 3.4)) t = coarse() ? '按住「扣」起跳蓄力、轉手機瞄準、放開扣球' : '空白鍵起跳，在空中按住左鍵蓄力、放開扣球（金色格最強最準）';
@@ -613,6 +613,7 @@ POSE.swing = { L: { e: [-0.2, -0.4, -0.1], w: [-0.15, -0.52, -0.32], f: [0, -0.6
 // 起跳擺臂（第一人稱）：先在身體後下方（畫面外），再一起往前上方甩過畫面
 POSE.jumpBack = pair({ e: [-0.26, -0.42, 0.02], w: [-0.24, -0.62, 0.1], f: [0, -0.6, 0.8], n: [1, 0, 0], c: 0.3 });
 // 跳發拋球（2026-12-06 使用者：以前一拋球就是拉弓）：左手掌心朝上把球往上送、手臂伸直跟著球（applyPose 裡讓左手跟著球），右手垂在身體旁邊（畫面外）
+POSE.toss2 = { ...pair({ e: [-0.2, -0.36, -0.2], w: [-0.1, 0.12, -0.44], f: [0.05, 0.6, -0.8], n: [0.3, 0.8, 0.5], c: 0.15 }, [0, 0.3, -0.5]) };   // 2026-12-06 矮拋（飄球）：雙手一起把球往上送
 POSE.toss = { L: { e: [-0.16, -0.3, -0.22], w: [-0.07, 0.22, -0.42], f: [0.05, 0.55, -0.83], n: [0.12, 0.83, 0.55], c: 0.12 }, R: mir({ e: [-0.26, -0.42, 0.02], w: [-0.24, -0.62, 0.1], f: [0, -0.6, 0.8], n: [1, 0, 0], c: 0.3 }), ball: [0, 0.3, -0.5] };
 POSE.jumpUp = pair({ e: [-0.36, -0.65, -0.35], w: [-0.2, -0.06, -0.3], f: [0.02, 0.97, -0.25], n: [0.6, -0.1, -0.8], c: 0.15 });
 // 攔網：兩手往上往前伸、手掌朝前（手在畫面上緣看得到）
@@ -1035,6 +1036,7 @@ function vbAimRipple(ok) {   // 往外擴散的光圈（米白＋主色細圈）
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return (AIM_TEX[id] = t);
 }
 function vbAimRing() {
+  vbTossHud();   // 發球蓄力條（每一格更新）
   const show = !RP.on && (walk.hold || (walk.jserve && !walk.jserve.hit) || (walk.serve && !walk.serve.hit)) && (VM.on || vbCourt());
   const a = !show ? null : walk.jserve ? walk.jserve.aim : walk.serve ? walk.serve.aim : vbServeAim();
   // 2026-12-06 使用者：落點標誌改成遊戲的海報風（球黃 #FFB81C、米白 #FFF4DF、墨黑 #101723）；後來說不要看板、不要空中箭頭，只要地上的瞄準圈、顏色明顯一點
@@ -1162,21 +1164,25 @@ function updateJumpServe(dt) {
     const tf = t - JS_REL;
     if (tf < 0) { const u = t / JS_REL, e = u * u * (3 - 2 * u); b.position.lerpVectors(s.p0, s.from, e); }   // 還沒出手：球跟著左手從胸前帶到中線、往上送
     else b.position.set(s.from.x + s.v0.x * tf, s.from.y + s.v0.y * tf - 4.9 * tf * tf, s.from.z + s.v0.z * tf);
-    b.rotation.y += dt * 4;
+    if (!s.free) b.rotation.y += dt * 4;
+    else if (s.spin) b.rotateOnWorldAxis(TOSS_V.set(-s.fwd.z, 0, s.fwd.x), -dt * 13);   // 單手高拋：球往前轉（上旋）；矮拋不轉
+    if (s.free && !s.jumped && walk.air) s.jumped = true;
+    if (s.free && !walk.air) vbServeZone();   // 比賽中起跳前不能踩進場內
     // 拋完看球，JS_GO 秒才開始助跑（左大步 → 右左很快跟上），JS_UP 秒起跳；這樣跳到最高點時球剛好掉到手的高度
     // 每一段走多遠（照腳步：小碎步走一點點、左大步、右大步、左小步併上）；腳踩在地上的時候身體才往前，不會像在地上滑
     const JS_MOVE = [[0.5, 0.86, 0.15], [0.86, 1.12, 0.4], [1.12, 1.34, 0.45], [1.34, 1.5, 0.15]], seg = JS_MOVE.find((m) => t >= m[0] && t < m[1]);
-    if (seg && !walk.air) { const sp = (s.appr / 1.15) * seg[2] / (seg[1] - seg[0]), [nx, nz] = collide(walk.x + s.fwd.x * sp * dt, walk.z + s.fwd.z * sp * dt); walk.x = nx; walk.z = nz; vbServeZone(); }   // 助跑（距離已經算好，不會超過底線）
-    if (!s.jumped && t >= JS_UP) { s.jumped = true; walk.air = { y: 0, vy: s.vy, vx: s.fwd.x * 0.55, vz: s.fwd.z * 0.55, block: false, serve: true, t: 0 }; staPay('jserve'); if (walk.chargeArm) { const k2 = walk.chargeArm; walk.chargeArm = null; vbChargeStart(k2); } }
+    if (seg && !walk.air && !s.free) { const sp = (s.appr / 1.15) * seg[2] / (seg[1] - seg[0]), [nx, nz] = collide(walk.x + s.fwd.x * sp * dt, walk.z + s.fwd.z * sp * dt); walk.x = nx; walk.z = nz; vbServeZone(); }   // 助跑（距離已經算好，不會超過底線）
+    if (!s.free && !s.jumped && t >= JS_UP) { s.jumped = true; walk.air = { y: 0, vy: s.vy, vx: s.fwd.x * 0.55, vz: s.fwd.z * 0.55, block: false, serve: true, t: 0 }; staPay('jserve'); if (walk.chargeArm) { const k2 = walk.chargeArm; walk.chargeArm = null; vbChargeStart(k2); } }
     // 視角（2026-12-02 使用者）：球拋起來就抬頭看球；跳到快到擊球點（剩 0.32 秒）時視線拉回前方。落點在開始時已算好（s.aim），轉視角不影響
-    { const left = s.tA - t, back = left < 0.32;
+    { const left = s.tA - t, back = s.free ? walk.air && s.v0.y - 9.8 * tf < 0 && b.position.y - vbHand().y < 1.0 : left < 0.32;
       const look = back ? 0.12 : Math.max(0.1, Math.min(1.05, Math.atan2(b.position.y - camera.position.y, Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z))));
       walk.pitch += (look - walk.pitch) * (1 - Math.exp(-dt * (back ? 9 : tf < 0 ? 3 : 6))); }
     // 第一人稱的手（2026-12-06 使用者）：拋球 → 手放下助跑 → 起跳前兩手往後擺 → 起跳往上甩 → 空中拉弓；蓄力、揮臂中不改
-    if (!walk.charge && !walk.swing) pose = walk.air ? (walk.air.t < 0.2 ? 'jumpUp' : 'cock') : t < JS_REL + 0.3 ? 'toss' : 'jumpBack';
+    if (s.free) { if (!walk.charge && !walk.swing && !walk.air && !walk.jumpPrep) { if (t < JS_REL + 0.3) pose = s.spin ? 'toss' : 'toss2'; else { pose = 'hold'; hands.visible = false; } } }   // 拋完手放下，自己跑；起跳後擺臂、拉弓照平常
+    else if (!walk.charge && !walk.swing) pose = walk.air ? (walk.air.t < 0.2 ? 'jumpUp' : 'cock') : t < JS_REL + 0.3 ? 'toss' : 'jumpBack';
     // 時機提示：球進到手邊就發亮
-    const near = walk.air && b.position.distanceTo(vbHand()) < 0.7; b.material = near ? ballHot : ballMat;
-    if (s.pend && walk.air) { if (b.position.distanceTo(vbHand()) <= 1.0) { const tp = s.pend.type, pc = s.pend.chg; s.pend = null; jumpServeHit(tp, pc); return; } if (s.t - s.pend.t > 0.5) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
+    const near = (walk.air || s.free) && tf > 0 && b.position.distanceTo(vbHand()) < 0.7; b.material = near ? ballHot : ballMat;
+    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(vbHand()) <= 1.0) { const tp = s.pend.type, pc = s.pend.chg; s.pend = null; jumpServeHit(tp, pc); return; } if (s.t - s.pend.t > 0.5) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
     if (tf > 0 && b.position.y < 1.0) {   // 拋了沒打到：球掉下去，發球失誤
       b.material = ballMat; const ob = { m: b, v: new THREE.Vector3(s.v0.x, s.v0.y - 9.8 * tf, s.v0.z), rest: 0 }; b.userData.ball = ob; balls.push(ob);
       walk.jserve = null; hands.visible = false; pose = 'hold'; toast('拋了沒打到：發球失誤', 1600);
@@ -1187,13 +1193,60 @@ function updateJumpServe(dt) {
 }
 // 空中擊球：手離球越近越好（0.3 m 內＝完美）；太遠就揮空（只能揮一次）
 function jumpServeHit(type, chg = null) {
-  const s = walk.jserve; if (!s || s.hit || s.swung || !walk.air) return;
+  const s = walk.jserve; if (!s || s.hit || s.swung || (!walk.air && !s.free) || s.t < JS_REL) return;
   const H = vbHand(), d = s.ball.position.distanceTo(H);
   walk.swing = { t: 0, tip: false, done: true, doneT: 0, prev: null }; pose = 'swing';   // 揮臂動作
   if (d > 1.1) { if (!s.pend) s.pend = { type, t: s.t, chg }; return; }   // 按早了：先不算揮空，0.5 秒內球掉到手邊就自動打
   const q = clamp(1 - (Math.max(0, d - 0.3) / 0.8) * 0.65, 0.3, 1);
   s.hit = true; s.hitT = s.t; s.ball.material = ballMat;
-  serveLaunch(s.ball, s.ball.position.clone(), type === 'float' ? 'jfloat' : 'jump', q, s.aim, chg);
+  const kind = s.free ? (walk.air ? (s.spin ? 'jump' : 'jfloat') : s.spin ? 'std' : 'float') : type === 'float' ? 'jfloat' : 'jump';   // 拋起來會轉＝打出去也轉；不轉＝飄
+  serveLaunch(s.ball, s.ball.position.clone(), kind, q, s.aim, walk.air ? chg : null);
+}
+// ---- 2026-12-06 使用者：發球改成「蓄力拋球 → 自己助跑、自己起跳 → 空中蓄力打」（取代站發、站飄、自動助跑的跳發）
+//   發球區拿著球按住左鍵（或空白鍵；手機按住「扣」或「跳」）蓄力，放開＝拋球：
+//     蓄力不到一半＝雙手往上拋矮球（0.6～1.4 m）、球不轉 → 打出去是飄球（站著打＝站飄、跳起來打＝跳飄）
+//     蓄力超過一半＝左手單手高拋（2.4～4.6 m）、球往前轉、往前拋比較遠 → 打出去是上旋（站著打＝站發、跳起來打＝跳發）
+//   拋完自己走、按空白鍵起跳，空中按住左鍵蓄力、放開揮臂（跟扣球一樣）；地上按左鍵＝站著打；球掉下去沒打到＝發球失誤
+const TOSS = { full: 1.1, spin: 0.5 }, TOSS_V = new THREE.Vector3();
+function vbTossVal() { const c = walk.tossChg; return c ? Math.min(1, (performance.now() - c.t0) / 1000 / TOSS.full) : 0; }
+function vbTossStart(src) {
+  if (walk.emote?.keyframes) return false;
+  if (walk.tossChg || walk.serve || walk.jserve || walk.air || walk.sit || !walk.hold) return false;
+  if (!vmServeOK()) return false;
+  if (vbServeInside()) return false;
+  walk.tossChg = { t0: performance.now(), src }; vbTossHud(); return true;
+}
+function vbTossRelease(src) {
+  const c = walk.tossChg; if (!c || (src && c.src !== src)) return false;
+  const v = vbTossVal(); walk.tossChg = null; vbTossHud();
+  if (walk.hold && !walk.air) tossServe(v);
+  return true;
+}
+function vbTossHud() {
+  const c = walk.tossChg; if (c && (!walk.hold || walk.air || walk.paused || !walk.on)) walk.tossChg = null;
+  let el = document.getElementById('wk-toss'); if (!el && !walk.tossChg) return;
+  if (!el) {
+    el = document.createElement('div'); el.id = 'wk-toss';
+    el.style.cssText = 'position:absolute;left:calc(50% + 70px);top:50%;transform:translateY(-50%) skewX(-6deg);width:26px;height:170px;background:#101723;border:3px solid #FFF4DF;box-shadow:5px 5px 0 #101723;z-index:30;pointer-events:none';
+    el.innerHTML = '<b style="position:absolute;left:0;right:0;bottom:0;height:0;background:#1E9489"></b><i style="position:absolute;left:-6px;right:-6px;top:50%;height:3px;background:#FFF4DF"></i>'
+      + '<span style="position:absolute;left:34px;top:4px;font:900 15px/1 \'Noto Sans TC\',sans-serif;color:#FFB81C;text-shadow:2px 2px 0 #101723;white-space:nowrap">高拋・旋</span>'
+      + '<span style="position:absolute;left:34px;bottom:4px;font:900 15px/1 \'Noto Sans TC\',sans-serif;color:#7FE0D4;text-shadow:2px 2px 0 #101723;white-space:nowrap">矮拋・飄</span>';
+    ($('wk-chg')?.parentElement || document.body).appendChild(el);
+  }
+  el.hidden = !walk.tossChg; if (!walk.tossChg) return;
+  const v = vbTossVal(), f = el.firstChild; f.style.height = (v * 100).toFixed(1) + '%'; f.style.background = v >= TOSS.spin ? '#FFB81C' : '#1E9489';
+}
+function tossServe(c) {
+  if (skill.mode) { skill.mode = null; $('wk-combo').hidden = true; }
+  const p = new THREE.Vector3(); walk.hold.getWorldPosition(p); camera.remove(walk.hold);
+  const ball = walk.hold; walk.hold = null; ball.position.copy(p); ball.material = ballMat; ball.visible = true; delete ball.userData.noPick; ballsGroup.add(ball);
+  const fwd = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw)), spin = c >= TOSS.spin, k = spin ? (c - TOSS.spin) / (1 - TOSS.spin) : c / TOSS.spin;
+  const h = spin ? 2.4 + 2.2 * k : 0.6 + 0.8 * k, dist = spin ? 0.9 + 0.9 * k : 0.25 + 0.25 * k;   // 出手點以上拋多高、落回出手高度時往前多遠
+  const rel = new THREE.Vector3(walk.x + fwd.x * 0.28, EYE + (spin ? 0.5 : 0.35), walk.z + fwd.z * 0.28);
+  const vy = Math.sqrt(2 * 9.8 * h), vh = dist / ((2 * vy) / 9.8);
+  walk.jserve = { t: 0, ball, from: rel, p0: p, fwd, v0: new THREE.Vector3(fwd.x * vh, vy, fwd.z * vh), free: true, spin, hit: false, swung: false, jumped: false, aim: vbServeAim(), tA: 99 };
+  staPay('serve'); hands.visible = true; pose = spin ? 'toss' : 'toss2';
+  toast(spin ? '高拋（會轉）：自己助跑起跳，空中按住左鍵打' : '矮拋（不轉）：站著或跳起來打＝飄球', 1600);
 }
 function updateServe(dt) {
   const s = walk.serve; s.t += dt; const t = s.t;

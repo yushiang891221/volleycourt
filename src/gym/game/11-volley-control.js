@@ -619,7 +619,7 @@ function vbPrimaryDown(tip = false) {
   if (walk.setAim) { if (!tip) return; vbManualSetCancel(); }   // 抬手時左鍵沒有作用；按右鍵＝改成吊球
   if (walk.hold) { vbAttack(tip); return; }
   const kind = tip ? 'float' : 'jump'; if (vbChargeStart(kind)) return;
-  if (walk.jserve && !walk.jserve.jumped && !walk.jserve.hit) { walk.chargeArm = kind; return; }
+  if (walk.jserve && !walk.jserve.jumped && !walk.jserve.hit) { walk.chargeArm = walk.jserve.free ? 'jump' : kind; walk.chargeArmGround = !!walk.jserve.free; return; }   // 新發球：地上按住＝起跳那一刻開始蓄力；地上放開＝站著打
   if (!tip && !walk.air && !walk.serve && !walk.jserve) { walk.chargeArm = 'jump'; walk.chargeArmGround = true; return; }
   vbAttack(tip);
 }
@@ -636,7 +636,7 @@ function vbAttack(tip, chg = null) {
   if (walk.emote?.keyframes) return;
   if (walk.jserve && !walk.jserve.hit) { jumpServeHit(tip ? 'float' : 'jump'); return; }
   if (walk.hold) {
-    if (!walk.air && vbAtServeLine()) startServe(tip ? 'float' : 'std');
+    if (!walk.air && vbAtServeLine()) vbTossStart('mouse');   // 2026-12-06：按住蓄力、放開拋球
     else if (!VM.on) vbHeldAttack();
     else toast('發球請站到底線後的發球區', 1400);
     return;
@@ -2206,7 +2206,8 @@ function myAvPose() {
     if (!s2.done) { const base = walk.air ? vbAirPose() : avMix(AVP.idle, AVP.airUp, 0.85); return [walk.air ? avMix(base, AVP.spikeElbow, Math.min(1, s2.t / 0.14)) : base, fast]; }   /* 按下揮臂到碰到球之間：手肘先往前帶（2026-11-25 使用者：手肘先帶、再依序甩出去） */
     const e2 = s2.t - s2.doneT; return [e2 < 0.07 ? AVP.spikeHit : avMix(AVP.spikeHit, AVP.spikeFollow, (e2 - 0.07) / 0.2), 0.6];
   }
-  if (walk.jserve && !walk.jserve.hit && !walk.air) {   // 跳發：中線高拋 → 看球 → 小碎步 → 左（大）→ 右（大、雙手往後）→ 左併上（照 06-interact 的 JS_MOVE 時間）
+  if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && walk.jserve.t < 0.5) { const t = walk.jserve.t, sp = walk.jserve.spin, a = t < 0.16 ? AVP.hold : sp ? AVP.jsPrep : AVP.hold, b = sp ? AVP.jsToss : AVP.serveToss, u = clamp(t / JS_REL, 0, 1); return [avMix(a, b, u * u * (3 - 2 * u)), 0.6]; }   // 新發球：只有拋球這一下是固定動作，拋完自己跑
+  if (walk.jserve && !walk.jserve.free && !walk.jserve.hit && !walk.air) {   // 跳發：中線高拋 → 看球 → 小碎步 → 左（大）→ 右（大、雙手往後）→ 左併上（照 06-interact 的 JS_MOVE 時間）
     const t = walk.jserve.t, ap = { ...AVP.approach, head: [-0.45, 0], gait: 0 };
     const K = [[0, AVP.hold], [0.16, AVP.jsPrep], [JS_REL, AVP.jsToss], [0.5, AVP.jsWatch], [0.62, AVP.jsShufR], [0.74, AVP.jsShufL], [0.86, AVP.jsShufR], [1.12, AVP.jsStepL], [1.34, AVP.jsStepR], [1.46, ap]];
     let i = 0; while (i < K.length - 1 && t >= K[i + 1][0]) i++;

@@ -2,7 +2,7 @@
 //   畫面只留：左下搖桿、右下五顆鈕（扣（發）、跳、舉、接、攔）、右上 ☰ 選單
 //   搖桿：輕推＝走、推到邊緣＝跑；跑動中按「接」＝撲救（跟電腦 Shift＋V 一樣）
 //   扣：地上按住＝起跳＋蓄力；（沒有陀螺儀時）按住拖曳＝左右定方向、往上打長、往下扣釘；放開＝揮臂；在空中輕點一下＝吊球
-//       拿著球：按住拖曳＝調發球落點（紅圈），放開＝發球；跳發＝拿球按「跳」，空中再按住「扣」
+//       拿著球（發球區）：按住「扣」蓄力（可拖曳調落點）、放開＝拋球（短＝矮拋飄球、長＝高拋會轉）；拋完自己跑、按「跳」，空中按住「扣」放開打；地上按「扣」＝站著打
 //   舉：按住＝抬手集氣（按越久越大力），拖曳或轉手機瞄準，球到手上時放開＝推出去；另一隻手指點一下畫面＝換正舉／背舉
 //       輪到電腦隊友舉、球不在身邊時按住＝喊球輪盤（往要的位置拖、放開）
 //   攔：按住＝起跳攔網，左右拖＝雙手往左右移
@@ -115,7 +115,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       down(p) {
         p.hold = !!walk.hold; p.yaw = walk.yaw; p.pitch = walk.pitch; walk.touchAim = null;
         p.gyro = gyroLive(); GYRO.on = p.gyro;   // 有陀螺儀：轉手機瞄準；沒有：拖曳瞄準
-        if (p.hold) return;   // 拿著球：先瞄準（轉手機或拖曳），放開才發
+        if (p.hold) { if (vbAtServeLine()) vbTossStart('touch'); return; }   // 拿著球：按住蓄力拋球（可以同時拖曳瞄準），放開才拋
         TOUCH.aim = p.gyro ? { view: true } : touchAimOf(0, 0);
         const ground = !walk.air && !walk.jserve;
         vbPrimaryDown(false);   // 空中＝開始蓄力；地上＝準備（起跳那一刻開始蓄力）
@@ -128,7 +128,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       },
       up(p, dx, dy, dur) {
         const aim = TOUCH.aim; TOUCH.aim = null; GYRO.on = false;
-        if (p.hold) { if (walk.hold) vbPrimaryDown(false); return; }
+        if (p.hold) { if (!vbTossRelease('touch') && walk.hold && !vbAtServeLine()) vbPrimaryDown(false); return; }
         if (walk.charge && walk.air && !walk.jserve && dur < 160 && Math.hypot(dx, dy) < 14) {   // 空中輕點＝吊球
           walk.charge = null; vbChgHud(); walk.chargeArm = null; walk.chargeArmGround = false; vbAttack(true); return;
         }
@@ -138,8 +138,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       },
     },
     jump: {
-      down() { walk.keys.add(' '); if (walk.hold && vbAtServeLine()) startJumpServe(); else vbJump('attack', true); },
-      up() { walk.keys.delete(' '); vbJumpRelease(); },   // 放開跳躍鈕：提早落下
+      down() { walk.keys.add(' '); if (walk.hold && vbAtServeLine()) vbTossStart('touchJ'); else vbJump('attack', true); },
+      up() { walk.keys.delete(' '); vbTossRelease('touchJ'); vbJumpRelease(); },   // 放開跳躍鈕：提早落下
     },
     bump: { down(p) { if (walk.setAim) vbManualSetCancel(); vbReceive(); p.rt = 0; }, move(p, dx) { if (walk.recv && walk.recv.hold) walk.recvAim = clamp(p.rt + dx * 0.005, -0.8, 0.8); }, up() { vbReceiveEnd(); } },   // 按住接球鈕；按著左右拖＝轉手臂平台
     block: {
