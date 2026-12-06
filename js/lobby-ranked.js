@@ -8,6 +8,7 @@ import * as P from './progress.js';
 import { installParty } from './lobby-party.js';
 import { tierOf } from './ranks.js';
 import { mountLobbyGym } from './lobby-gym.js';
+import './login-week.js';   // 12-06 右上角七天任務
 const $ = id => document.getElementById(id);
 const read = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
 const save = (key, value) => { try { localStorage.setItem(key, value); } catch {} };

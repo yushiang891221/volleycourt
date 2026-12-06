@@ -1,0 +1,40 @@
+// 12-06 七天任務（supabase/036）：第一次進大廳開始、第 N 天才打開、任務照伺服器記的比賽算、全部完成才能領、第 3 天送紅白藍球、只能換有的球
+const assert = require('node:assert/strict');
+const { makeDb } = require('./supabase-db.cjs');
+(async () => {
+  const db = await makeDb();
+  if (!db) { console.log('SKIP login-week-db（沒有 PGlite）'); return; }
+  const me = await db.player('小明', { coins: 10 });
+  const week = async () => (await db.as(me, 'select public.login_week() as r'))[0].r;
+  const claim = (d) => db.as(me, 'select public.claim_week_day($1) as r', [d]).then((x) => x[0].r);
+  let n = 0;
+  const match = (perf, won = true, ago = '0 days') => db.query(`insert into public.match_records(user_id, match_id, payload, exp_gain, coin_gain, created_at)
+    values ($1, $2, $3::jsonb, 10, 3, now() - $4::interval)`, [me, `match-${String(++n).padStart(6, '0')}`, JSON.stringify({ won, perf }), ago]);
+
+  let w = await week();
+  assert.equal(w.days.length, 7);
+  assert.equal(w.days[0].open, true); assert.equal(w.days[1].open, false);
+  assert.equal(w.days[0].tasks.length, 5); assert.equal(w.days[0].tasks[0].have, 1, '進大廳算完成');
+  await assert.rejects(() => claim(1), /not yet/);
+  // 開始之前打的不算
+  await match({ k: 10, a: 5 }, true, '3 days');
+  assert.equal((await week()).days[0].tasks[1].have, 0);
+  await match({ k: 3, a: 1 });
+  w = await week();
+  assert.equal(w.days[0].done, true);
+  const r = await claim(1); assert.equal(r.ok, true); assert.equal(r.gift.coins, 50);
+  assert.equal((await claim(1)).dup, true, '同一天不能領兩次');
+  assert.equal((await db.query('select coins from public.player_progress where user_id = $1', [me])).rows[0].coins, 60);
+  // 第 3 天：把開始日往前推兩天，第 3 天打開；任務完成 → 拿到球
+  await db.query(`update public.player_progress set week_start = week_start - 2 where user_id = $1`, [me]);
+  w = await week(); assert.equal(w.days[2].open, true); assert.equal(w.days[3].open, false);
+  await assert.rejects(() => db.as(me, `select public.set_ball('tricolor')`), /locked/);
+  for (let i = 0; i < 3; i++) await match({ k: 3 }, i < 2);
+  await db.query(`update public.match_records set payload = payload || '{"extra":{"p":5}}' where match_id = $1`, [`match-${String(n).padStart(6, '0')}`]);
+  w = await week(); assert.equal(w.days[2].done, true, JSON.stringify(w.days[2].tasks));
+  assert.equal((await claim(3)).gift.ball, 'tricolor');
+  await db.as(me, `select public.set_ball('tricolor')`);
+  w = await week(); assert.equal(w.ball, 'tricolor'); assert.deepEqual(w.balls, ['classic', 'tricolor']);
+  await assert.rejects(() => claim(4), /not yet/, '還沒打開的不能領');
+  console.log('PASS login-week-db: 七天任務照天打開、照比賽算、完成才能領、第 3 天拿到紅白藍球');
+})().catch((e) => { console.error(e); process.exit(1); });

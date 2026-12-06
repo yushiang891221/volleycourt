@@ -200,5 +200,8 @@ export async function claimWelcomeMail() {
   await loadProgress();
   return result;
 }
+// 七天任務（js/login-week.js）；開發預覽可用 globalThis.__vbWeekApi 換成假的
+export async function weekApi(op, arg) { if (globalThis.__vbWeekApi) return globalThis.__vbWeekApi(op, arg);
+  const s = await svc(); if (!s || !s.week) return null; return s.week(op, arg); }
 export async function teamApi(op, arg) { if (globalThis.__vbTeamApi) return globalThis.__vbTeamApi(op, arg);   /* 開發預覽頁（tools/team-preview.html）換成假的；資料庫照樣會檢查權限 */
   const s = await svc(); if (!s) throw new Error('要登入才能使用球隊'); return s.team(op, arg); }
