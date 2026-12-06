@@ -13531,7 +13531,7 @@ function vbBlockTest(b, h) {
   tutEv('block', { kind, aim: walk.blkAim || 0, mate: TUT_COACH.together() }, b);
   vbFx(b, kind === 'stuff' ? 1 : 0.7); vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind]);
   toast({ stuff: '攔網成功！🧱', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了' }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
-  b.spike = null; vbMine(b);
+  b.spike = null; vbMine(b); b.blkT = performance.now();
   if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
   vmOnTouch(b, vmMe(), 'block');
   recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'block' });
@@ -13564,16 +13564,18 @@ function vbAssist(inputMag) {
   const ct = vbCourt(); if (!ct) return null;
   const sg = Math.sign(ct.lx) || 1; let best = null;
   for (const b of balls) {
-    if (b.rest > 0.3 || b.mine || (b.setT && performance.now() - b.setT < 4000)) continue;
+    /* 12-07 使用者：攔網 touch 過的球沒有落點提示、很難抓去哪接 → 攔網碰過的球（自己攔到的也算，攔網不算一次觸球）整個半場都提示，不自動帶身體 */
+    const blk = (b.blkT && performance.now() - b.blkT < 5000) || b.lk === 'block';
+    if (b.rest > 0.3 || (b.mine && !blk) || (b.setT && performance.now() - b.setT < 4000)) continue;
     const bp = vbTruePos(b), keep = VB.target && VB.target.b === b, [cl] = toLocalOf(ct.c, bp.x, bp.z); if (Math.sign(cl) !== sg) b.oppT = performance.now();   /* keep：已經在提示的球，門檻放寬一點才消失（不會在邊界閃） */
-    if (performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) continue;
-    const pr = vbPredict(bp, b.v, 0.8); if (!pr || pr.t > (keep ? 4.2 : 3.5)) continue;
+    if (!blk && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) continue;
+    const pr = vbPredict(bp, b.v, 0.8); if (!pr || pr.t > (blk ? 5 : keep ? 4.2 : 3.5)) continue;
     const [lx] = toLocalOf(ct.c, pr.x, pr.z); if (Math.sign(lx) !== sg) continue;
-    const d = Math.hypot(pr.x - walk.x, pr.z - walk.z); if (d > (keep ? 4.3 : 3.5)) continue;
-    if (!best || pr.t < best.t) best = { ...pr, b, fast: b.v.length() > 14 };
+    const d = Math.hypot(pr.x - walk.x, pr.z - walk.z); if (d > (blk ? 14 : keep ? 4.3 : 3.5)) continue;
+    if (!best || pr.t < best.t) best = { ...pr, b, d, fast: b.v.length() > 14 };
   }
   VB.target = best;
-  if (!best || !VB.assist) return null;
+  if (!best || !VB.assist || best.d > 4.3) return null;   /* 遠的球只畫圈，不把人帶過去 */
   const [fx, fz] = vbFwd(), sx = best.x - fx * 0.45, sz = best.z - fz * 0.45, dx = sx - walk.x, dz = sz - walk.z, d = Math.hypot(dx, dz);
   if (d < 0.08) return null;
   const sp = Math.min(1.3, d * 3) * (inputMag > 0.01 ? 0.5 : 1);
@@ -14666,6 +14668,7 @@ const FAULT_TEXT = {
   netReturn: n => `觸網（${n}把對方攻擊過來的球直接扣回去，只能攔網）`,
 };
 function vmOnTouch(b, id, kind) {
+  b.blkT = kind === 'block' ? performance.now() : 0;   /* 12-07：攔網碰過的球，落點提示放寬（vbAssist） */
   if (b.langzi || kind === 'kick') return; /* WEB-022 裝飾球不計比賽事件。 */
   if (!VM.on || !VM.host) return;
   const team = vmTeamOf(id); if (team < 0 || kind === 'throw') return;

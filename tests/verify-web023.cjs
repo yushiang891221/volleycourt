@@ -49,7 +49,7 @@ for (const n of ['sqFromMotion', 'ballWaitFloor', 'vbTruePos']) vm.runInContext(
   assert.deepEqual([b.m.position.x, b.m.position.z], [1, 3], '不能改到原本的位置');
   b.err = null; assert.equal(ctx.vbTruePos(b), b.m.position);
   for (const s of ['vbPredict(bp, b.v, 0.8)', 'vbPredict(vbTruePos(t.b), t.b.v, BALL_R)', "vbPredict(vbTruePos(VB.target.b), VB.target.b.v, 0.8)", "vbPredict(vbTruePos(b), b.v, cy + 0.3)"]) assert(gym.includes(s), `落點／時機圈要用真正位置：${s}`);
-  assert(gym.includes('(keep ? 4.3 : 3.5)') && gym.includes('(keep ? 4.2 : 3.5)'), '已經在提示的球要放寬門檻');
+  assert(gym.includes('keep ? 4.3 : 3.5)') && gym.includes('keep ? 4.2 : 3.5)'), '已經在提示的球要放寬門檻');
   assert(gym.includes('VM.remoteSetters?.[myT] === vmMe()'), '加入者的舉球時機圈要用同步來的舉球員');
 }
 

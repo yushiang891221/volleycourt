@@ -218,6 +218,7 @@ const FAULT_TEXT = {
   netReturn: n => `觸網（${n}把對方攻擊過來的球直接扣回去，只能攔網）`,
 };
 function vmOnTouch(b, id, kind) {
+  b.blkT = kind === 'block' ? performance.now() : 0;   /* 12-07：攔網碰過的球，落點提示放寬（vbAssist） */
   if (b.langzi || kind === 'kick') return; /* WEB-022 裝飾球不計比賽事件。 */
   if (!VM.on || !VM.host) return;
   const team = vmTeamOf(id); if (team < 0 || kind === 'throw') return;
