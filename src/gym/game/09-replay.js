@@ -158,7 +158,17 @@ function rpPoolWarm(now) {
   if (!p) return;
   const av = rpActor(p), W = RP_POOL.warm = { id: p[0], av, ready: 0 };
   av.g.position.set(0, -50, 0); scene.add(av.g);
-  Promise.resolve(av.real && av.real.ready).then(() => { W.ready = performance.now(); });
+  Promise.resolve(av.real && av.real.ready).then(() => rpWarmGpu(av.g)).catch(() => {}).then(() => { W.ready = performance.now(); });
+}
+// 預熱的角色在鏡頭外，主迴圈不會畫它：自己照主迴圈的畫法（畫到後製暫存畫面）編譯材質、把貼圖送進顯示卡（2026-12-06 使用者：前一、兩次重播會卡）
+function rpWarmGpu(root) {
+  const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer);
+  let p = null;
+  try {
+    p = renderer.compileAsync ? renderer.compileAsync(root, camera, scene) : (renderer.compile(root, camera, scene), null);
+    const seen = new Set(); root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); try { renderer.initTexture(t); } catch (e) { /* 不支援就等畫的時候再送 */ } } } });
+  } finally { renderer.setRenderTarget(rt); }
+  return p;
 }
 // 重播用的人物、名牌、球用完要從顯示卡記憶體放掉（2026-11-18：以前每重播一球就多約 50 個模型、9 張貼圖，比賽打久了越來越卡）
 //   跟現場共用的（同一個模型、材質、貼圖、骨架）不放，避免現場的人物要重新上傳；骨架＝有骨頭的人物每個一張骨頭位置貼圖
@@ -361,7 +371,10 @@ function rpDownload() {
 const HL = { snd: [], buf: [], ids: new Map(), nid: 0, last: 0, mine: [], wasOn: false, pendT: 0, btn: null, tag: null, tr: null, css: false, after: null, pt: null };
 const HL_KIND = { spike: '扣球', tip: '吊球', hit: '攻擊', serve: '發球', block: '攔網' };
 // 擊球前、落地後各錄幾秒、片段最長幾秒、轉場幾秒（改了要一起看 12-match-2v2.js 的 HL_GAP：重播播完回到現場後約 2～3 秒吹哨）
-const HL_PRE = 2.5, HL_POST = 1.2, HL_MAX = 9, HL_TR = 1.2;   // 2026-12-02 使用者：精華長短照這一球怎麼打（見 hlCut），最長 9 秒
+const HL_PRE = 2.5, HL_POST = 0.6, HL_MAX = 9, HL_TR = 1.2, HL_LEAD = 1.5, HL_SHOW = 2.8, HL_SRV_LEAVE = 1.3;   // 2026-12-02 使用者：精華長短照這一球怎麼打（見 hlCut），最長 9 秒
+// 比賽中自動播的那一段（2026-12-06 使用者：3 秒把轉場也算進去，真正播不到 3 秒、重點都還沒看到）：
+//   只播得分那一下前 HL_LEAD 秒起、共 HL_SHOW 秒（慢動作另外加約 0.2 秒）；轉場色帶開始退出才開始播；
+//   發球位置擺好後 HL_SRV_LEAVE 秒一定收（收尾轉場跑完剛好吹哨，發球時間不變）
 function hlId(o) { if (!HL.ids.has(o.uuid)) HL.ids.set(o.uuid, ++HL.nid); return HL.ids.get(o.uuid); }
 // 新比賽：還沒下載的精華留著（結算面板還沒按下載、下一場就開始了，以前會整個不見——2026-11-18 使用者回報），打完這場跟這場的一起下載；
 //   已經下載過的才丟掉。最多留 30 球。人物編號（ids）不歸零：留著的片段和新比賽的人不會撞號
@@ -427,11 +440,14 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   const me = !!by && by === vmMe(), name = by ? (me ? '你' : vmName(by)) : '';
   const c = { snd: snd.filter((e) => e.t - t0 >= start).map((e) => ({ ...e, t: e.t - t0 - start })), frames: clip, by: me ? 'me' : by, hit: hit ? hit.t - start : null, title: by ? `${name} ${HL_KIND[kind] || ''}得分` : '得分', kind, court: VM.c ? { x: VM.c.x, z: VM.c.z, rot: VM.c.rot || 0 } : null, m: HL.matchNo || 0 };   // m＝第幾場（不同場的電腦會用一樣的代號）
   if (me) HL.mine.push(c);
-  const previewStart = Math.max(0, c.frames[c.frames.length - 1].t - 3), preview = {
+  // 自動播的片段：以得分那一下為準，前 HL_LEAD 秒起、共 HL_SHOW 秒（以前取最後 3 秒＝大半是落地後，扣球那一下常常沒播到）
+  const cd = c.frames[c.frames.length - 1].t, anchor = c.hit != null ? c.hit : Math.max(0, cd - HL_POST - 0.8);
+  let pv0 = Math.max(0, anchor - HL_LEAD); const pv1 = Math.min(cd, pv0 + HL_SHOW); pv0 = Math.max(0, Math.min(pv0, pv1 - HL_SHOW));
+  const preview = {
     ...c,
-    frames: c.frames.filter(f => f.t >= previewStart).map(f => ({ ...f, t: f.t - previewStart })),
-    snd: c.snd.filter(e => e.t >= previewStart).map(e => ({ ...e, t: e.t - previewStart })),
-    hit: c.hit == null ? null : Math.max(0, c.hit - previewStart),
+    frames: c.frames.filter((f) => f.t >= pv0 && f.t <= pv1).map((f) => ({ ...f, t: f.t - pv0 })),
+    snd: c.snd.filter((e) => e.t >= pv0 && e.t <= pv1).map((e) => ({ ...e, t: e.t - pv0 })),
+    hit: c.hit == null ? null : Math.max(0, c.hit - pv0),
   };
   hlWipe(() => { if (!hlOpen([preview], false)) hlFree(); });
   return true;
@@ -501,8 +517,13 @@ function hlOpen0(clips, rec) {
 function hlSeg() { const s = RP.hl && RP.hl.segs; return s ? s.find((q) => RP.t <= q.t1) || s[s.length - 1] : null; }
 // 每格：播放速度（得分那一下前後放慢）、下一球要發了就收掉、做影片時更新第幾球
 function hlPace() {
-  const H = RP.hl;
-  if (!H.rec && (!VM.on || (VM.phase === 'serve' && H.ph0 !== 'serve') || performance.now() - H.at > (HL_MAX + 1.2 + HL_TR) * 1000)) { hlLeave(); return; }
+  const H = RP.hl, now = performance.now();
+  if (!H.rec) {   // 下一球要發了：擺好發球位置 HL_SRV_LEAVE 秒後（或已經吹哨）收掉；不再一擺位置就收（以前重播只露出約 1 秒）
+    if (VM.phase === 'serve' && H.ph0 !== 'serve' && H.srvAt == null) H.srvAt = now;
+    const late = H.srvAt != null && (now - H.srvAt > HL_SRV_LEAVE * 1000 || (VM.whDone && now >= VM.whT));
+    if (!VM.on || late || now - H.at > (HL_MAX + 1.2 + HL_TR) * 1000) { hlLeave(); return; }
+  }
+  if (HL.tr && HL.tr.enter && !(HL.tr.p >= 0.78)) { RP.speed = 0; return; }   // 進場轉場的色帶還蓋著：先停在第一格，色帶退出時才開始播
   const s = hlSeg();
   RP.speed = s && s.hit != null && RP.t > s.hit - 0.12 && RP.t < s.hit + 0.33 ? 0.5 : 1;
   if (s && H.seg !== s) { H.seg = s; RP.hudT = 0; RP.followJump = true; RP.hlPh = ''; hlTagShow(); }
@@ -558,10 +579,11 @@ function hlWipe(swap, word = 'REPLAY') {
     bands.push({ d, off, w }); off += w; el.append(d);
   }
   document.body.appendChild(el);
-  HL.tr = { el, fz, fzw, bands, tot: off, W, H, k, t0: 0 };
+  HL.tr = { el, fz, fzw, bands, tot: off, W, H, k, t0: 0, p: 0, enter: word === 'REPLAY' };
   try { swap(); } catch (e) { console.error(e); }
   // 重播的人、球、光帶在 swap 裡建好；先把新材質編譯好、算一次畫面，動畫時間從這之後才開始算（不然前幾格卡住，色帶會一下跳好遠）
-  try { if (RP.on) { updateReplay(0); renderer.compile(scene, camera); } } catch (e) { /* 預先準備失敗就照常播 */ }
+  //   要編譯成「畫到後製暫存畫面」的版本（跟主迴圈一樣）；以前直接對螢幕編譯，編出 40 多個用不到的版本，第一次重播卡一下（2026-12-06）
+  try { if (RP.on) { updateReplay(0); const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); try { renderer.compile(scene, camera); } finally { renderer.setRenderTarget(rt); } } } catch (e) { /* 預先準備失敗就照常播 */ }
   hlWipeStep0(HL.tr, 0); requestAnimationFrame(() => { if (HL.tr) { HL.tr.t0 = performance.now(); hlWipeStep(); } });
 }
 function hlWipeStep() {
@@ -570,7 +592,7 @@ function hlWipeStep() {
 }
 function hlWipeStep0(T, p0) {
   // 三段：快速掃進來蓋滿（前 28%）→ 大色帶蓋滿時慢慢移、看得清楚大字（到 78%）→ 加速掃出右邊
-  const now = performance.now(), p = p0 != null ? p0 : Math.min(1, (now - T.t0) / (HL_TR * 1000));
+  const now = performance.now(), p = T.p = p0 != null ? p0 : Math.min(1, (now - T.t0) / (HL_TR * 1000));
   const { W, H, k, tot } = T, a = Math.atan(k / H), g0 = -tot - k - 10, gIn = -k - 0.47 * W, gOut = -k - 0.19 * W, g1 = W + 10;
   const G = p < 0.28 ? g0 + (gIn - g0) * (1 - (1 - p / 0.28) ** 3) : p < 0.78 ? gIn + (gOut - gIn) * ((p - 0.28) / 0.5) : gOut + (g1 - gOut) * ((p - 0.78) / 0.22) ** 3;   // G：最左邊色帶下緣的 x
   for (const b of T.bands) b.d.style.transform = `translateX(${G + b.off - 1}px) skewX(${-a}rad)`;
