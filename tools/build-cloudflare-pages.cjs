@@ -17,8 +17,7 @@ const publicFiles = [
   'index.html',
   'manifest.webmanifest',
   'privacy.html',
-  'sw.js',
-  'vbtv.html'
+  'sw.js'
 ];
 // 12-05 流量：沒有任何頁面用到的檔案不上傳（rally-demo 15.7MB 等，共約 17MB）
 const unusedAssets = new Set([
