@@ -1441,7 +1441,7 @@ function vbDoManualSet(b, shot) {
   const side = Math.abs(right) >= Math.abs(fore), far = side ? right : fore, word = side ? (far > 0 ? '右' : '左') : far > 0 ? '前' : '後';
   const place = Math.abs(far) <= 0.15 ? '站位很準' : `球偏${word} ${Math.round(Math.abs(far) * 100)} 公分`;
   const head = fault ? (fault === 'held' ? '持球！' : '連擊！') : slip && slip.hit && slip.note ? slip.note : fix.hit ? vbManualSetName(fix.spot, shot.angle) : over ? '第三球：往前送過網' : recv ? (fix.hit ? '傳到舉球區' : '上手接起來了') : '沒有對準攻擊點';
-  toast(`${head}｜${time}｜${place}`, 2400);
+  if (window.VBTutorial?.active) toast(`${head}｜${time}｜${place}`, 2400); else if (fault) toast(head, 1400);   /* 12-07 使用者：判斷結果不顯示（新手教學才顯示；持球／連擊照樣講） */
 }
 // 畫面提示：力道條（亮的區塊＝這個方向需要的力道）＋球路名稱；集氣時畫出預測球路
 function vbManualSetHud() {
@@ -2180,6 +2180,7 @@ function vbDomFx() {
 }
 // 碰到球的那一刻：PERFECT（金）／GOOD（綠）／BAD（紅）
 function vbFx(b, q, word) {
+  if (!window.VBTutorial?.active) return;   /* 12-07 使用者：PERFECT／GOOD／BAD 不顯示（新手教學才顯示） */
   const g = word ? [word, '#9AA4B2'] : q >= 0.88 ? ['PERFECT', '#F2B705'] : q >= 0.6 ? ['GOOD', '#3DD68C'] : ['BAD', '#FF5A5F'];
   const el = document.createElement('div'); el.className = 'vb-fx'; el.style.color = g[1]; el.innerHTML = `<i></i><b>${g[0]}</b>`;
   $('walk-ui').appendChild(el); VB.fx = VB.fx || []; VB.fx.push({ el, b, t0: performance.now() });

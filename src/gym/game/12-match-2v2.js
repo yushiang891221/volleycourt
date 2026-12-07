@@ -149,7 +149,7 @@ function vmSetupServe() {
       a.tx = sd * 6.2; a.tz = sd * (one ? -2.1 : 2.1);
     }
   }
-  vmSay(`輪到 ${vmName(srv)} 發球${VM.ai.has(srv) ? '' : srv === vmMe() ? '：拿著球按滑鼠左鍵' : ''}`, 'srv', 3200);
+  vmSay(`輪到 ${vmName(srv)} 發球${VM.ai.has(srv) || !window.VBTutorial?.active ? '' : srv === vmMe() ? '：拿著球按滑鼠左鍵' : ''}`, 'srv', 3200);   /* 12-07 操作說明只在新手教學顯示 */
   if (VM.six) vm6PlaceHumans(srv);
   if (srv === vmMe()) vmPrepServe(s);
   else if (!VM.ai.has(srv) && NET.on) NET.tx.publish('vm', { e: 'serve', id: srv, seq: VM.srvSeq, s });

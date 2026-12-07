@@ -11,6 +11,8 @@
   list.addEventListener('click', (e) => { if (e.target.closest('button')) setOpen(false); });
   addEventListener('pointerdown', (e) => { if (isOpen() && !list.contains(e.target) && !btn.contains(e.target)) setOpen(false); }, true);
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) setOpen(false); });
+  // 12-07 使用者：判斷結果、操作提示電腦手機都不顯示；新手教學進行中才顯示（body.hints-on，樣式在 style.css）
+  setInterval(() => document.body.classList.toggle('hints-on', !!window.VBTutorial?.active), 400);
   // 12-07 使用者：☰ →「房間玩家」頁面：列出房間裡所有玩家，點別人跳出「檢視個人檔案／加好友」（跟大廳同一個 js/player-menu.js）
   const dlg = document.createElement('dialog'); dlg.id = 'room-players'; dlg.setAttribute('aria-label', '房間玩家');
   dlg.innerHTML = '<header><h2>房間玩家</h2><small id="rp-n"></small><button type="button" aria-label="關閉">✕</button></header><ul id="rp-list"></ul>';

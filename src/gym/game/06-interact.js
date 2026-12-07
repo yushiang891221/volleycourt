@@ -103,11 +103,14 @@ function updateFocus() {
   const near = !walk.spike && nearNet();
   let t = '';
   if (walk.setAim || walk.setQ) t = '';   // 抬手舉球時不顯示「撿起球」等按鈕（會蓋住力道條）
+  else if (!window.VBTutorial?.active && (skill.mode || walk.hold || walk.serve)) t = '';   /* 12-07 使用者：操作說明不顯示（新手教學才顯示）；撿球、坐下這種能按的照留 */
   else if (skill.mode) t = '按住 Q 上手或 E 背舉，按越久越大力，球到手上時放開';
   else if (walk.serve) t = '';
   else if (walk.hold) t = coarse() ? (vbAtServeLine() ? '按住「扣」蓄力拋球（越久拋越高）・自動助跑起跳・空中按住「扣」打' : '按「扣」把球打出去') : vbAtServeLine() ? '按住左鍵蓄力拋球：短＝飄球、長＝高拋跳發・自己助跑起跳、空中按住左鍵打' : '左鍵扣球・Q／E 自拋舉球・X 拋給隊友';   /* 手機換成按鈕說法 */
   else if (walk.sit) t = walk.sit.desk ? '打開電腦（走路就站起來）' : '站起來';
+  else if (walk.focus && walk.focus.kind === 'ball') t = walk.focus.label;   /* 只寫「撿起球」 */
   else if (walk.focus) t = `${walk.focus.label}・${walk.focus.kind === 'ball' ? '排球' : walk.focus.kind === 'door' ? (walk.focus.d.main ? '主入口' : '門') : labelOf(walk.focus.it)}`;
+  else if (!window.VBTutorial?.active) t = '';   /* 12-07 使用者：「按住扣起跳蓄力…」這類說明不顯示 */
   else if (near && balls.some((b) => b.rest < 0.3 && b.m.position.y > 1 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 3.4)) t = coarse() ? '按住「扣」起跳蓄力、轉手機瞄準、放開扣球' : '空白鍵起跳，在空中按住左鍵蓄力、放開扣球（金色格最強最準）';
   const btn = $('wk-act'); btn.hidden = !t; if (t) $('wk-act-t').textContent = t;
   const cartButton = $('wk-cart');
