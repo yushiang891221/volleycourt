@@ -5,6 +5,8 @@
 //   3. 頁面固定大小、不能捲動、不能縮放；大廳（data-fit＝設計寬度）整個等比縮進手機畫面
 //   本機測試：網址加 ?pwa=skip（只在 localhost 有效）跳過第 1 關
 (() => {
+  // 12-07 省流量：電腦也要註冊（sw.js 把模型、貼圖、音樂存在玩家裝置，關掉網頁再開不用重新下載）
+  if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
   if (!matchMedia('(pointer: coarse)').matches) return;
   const de = document.documentElement, me = document.currentScript, fitW = +(me && me.dataset.fit) || 0, fitH = +(me && me.dataset.fitH) || 560;
   de.classList.add('m-touch');
@@ -29,7 +31,6 @@
   add('meta', { name: 'apple-mobile-web-app-title', content: 'Play One' });
   add('meta', { name: 'theme-color', content: '#111B2B' });
   const vp = document.querySelector('meta[name=viewport]'); if (vp) vp.setAttribute('content', 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
-  if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 
   const css = `
 html.m-touch, html.m-touch body { overflow: hidden !important; overscroll-behavior: none; -webkit-text-size-adjust: 100%; touch-action: manipulation; }
@@ -66,7 +67,7 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   // 大廳：整個畫面等比縮進手機（設計寬度 fitW，太矮的手機也照高度縮）
   if (fitW && (app || skip)) {   // 教學頁蓋著時不用縮
     de.classList.add('m-fit');
-    const FULL = '.vb-settings, #equip-panel, #ach-panel, #team-hub, #friends-panel, #system-mail, #rank-board, #lobby-news';
+    const FULL = '.vb-settings, #equip-panel, #ach-panel, #team-hub, #friends-panel, #system-mail, #about-game, #rank-board, #lobby-news';
     const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
     const fit = () => {
       if (!probe.isConnected) de.appendChild(probe);

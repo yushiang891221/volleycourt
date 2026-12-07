@@ -28,6 +28,7 @@
     const rules=document.createElement('div');rules.id='room-match-rules';
     rules.innerHTML=`<label>AI 強度 <select id="room-lv">${LV.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label><label>每局分數 <select id="room-to">${[15,20,25].map(n=>`<option value="${n}">${n} 分</option>`).join('')}</select></label><label>局數 <select id="room-best"><option value="1">一局</option><option value="3">三戰兩勝</option><option value="5">五戰三勝</option></select></label><label>比賽視角 <select id="room-view"><option value="free">自由選擇</option><option value="first">只能第一人稱</option><option value="third">只能第三人稱</option></select></label><label>娛樂模式 <select id="room-fun"><option value="none">一般</option><option value="dark">關燈（球會發光）</option><option value="cloth">黑布（看不到對面）</option><option value="items">道具</option></select></label><p id="room-rules-note">AI 隊友和對手同一個強度${practice?'':'・開房只能選企聯、校隊、高手'}</p>`;
     tactics.after(rules);
+    if(window.VB_FUN_ON===false){const f=$('room-fun');if(f)(f.closest('label')||f).hidden=true;}   /* 12-07：正式站還沒開放娛樂模式（js/room-settings.js FUN_ON） */
     $('room-lv').addEventListener('change',e=>{getRoom()?.setLevel(Number(e.target.value));render();});
     $('room-to').addEventListener('change',e=>{getRoom()?.setPoints(Number(e.target.value));render();});
     $('room-best').addEventListener('change',e=>{getRoom()?.setBestOf(Number(e.target.value));render();});

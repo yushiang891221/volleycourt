@@ -1,10 +1,116 @@
-// 加到主畫面（安裝成 App）用的最小 Service Worker：只處理「打開頁面」這一種請求，一律走網路（不快取，更新馬上生效）；
-// 網路斷掉時給一個簡單的提示頁。其他請求（圖片、程式、連線）完全不碰。
+// Play One 的 Service Worker（js/mobile-gate.js 註冊，管整個網站）
+// 1. 打開頁面：一律走網路（不快取，更新馬上生效）；網路斷掉時給一個簡單的提示頁
+// 2. 12-07 省流量：/assets/ 底下的素材（模型、貼圖、音樂、音效、影片）存在玩家自己的裝置（Cache Storage），關掉網頁再開也不用重新下載
+//    - 網址有 ?v=數字 的：內容固定，存了就一直用；換數字（素材改版）才抓新的，舊版自動刪掉
+//    - 沒有 ?v= 的：先用存著的，超過一天在背景問一次伺服器「有沒有改」（沒改只回一個很小的 304，不會整個重抓）
+//    - assets/data/（設定資料）不存，照舊每次問
+//    - 本機開發（localhost、127.0.0.1）不存，改素材馬上看得到
+//    - 音樂、影片播放器會分段要（Range）：從存著的整個檔切一段給它
+const ASSET_CACHE = 'po-assets-1';
+const RECHECK_MS = 24 * 3600 * 1000;
+const DEV = /^(localhost|127\.0\.0\.1)$/.test(self.location.hostname) && !new URL(self.location.href).searchParams.has('cache');   // 本機要測快取：register('/sw.js?cache=1')
+
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith('po-assets-') && k !== ASSET_CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
 self.addEventListener('fetch', (e) => {
-  if (e.request.mode !== 'navigate') return;
-  e.respondWith(fetch(e.request).catch(() => new Response(
-    '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;height:100vh;display:grid;place-items:center;background:#111B2B;color:#fff;font:700 20px sans-serif">沒有網路：連上網路後再打開 Play One</body>',
-    { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
+  const req = e.request;
+  if (req.mode === 'navigate') {
+    e.respondWith(fetch(req).catch(() => new Response(
+      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;height:100vh;display:grid;place-items:center;background:#111B2B;color:#fff;font:700 20px sans-serif">沒有網路：連上網路後再打開 Play One</body>',
+      { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
+    return;
+  }
+  if (DEV || req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin || !url.pathname.startsWith('/assets/') || url.pathname.startsWith('/assets/data/')) return;
+  url.hash = '';
+  e.respondWith(asset(e, req, url.href).catch(() => fetch(req)));
 });
+
+const loading = new Map();
+const versioned = (href) => new URL(href).searchParams.has('v');
+
+async function asset(e, req, key) {
+  const cache = await caches.open(ASSET_CACHE);
+  let res = await cache.match(key);
+  if (res) {
+    if (!versioned(key) && Date.now() - (+res.headers.get('x-po-at') || 0) > RECHECK_MS) e.waitUntil(recheck(cache, key, res.clone()).catch(() => {}));
+  } else {
+    // 同一個檔案同時被要好幾次（例如音樂播放器一次要好幾段）→ 只下載一次，大家等同一份
+    let p = loading.get(key);
+    if (!p) { p = download(cache, key).finally(() => loading.delete(key)); loading.set(key, p); }
+    res = await p; if (res) res = res.clone();
+    if (!res) return fetch(req);   // 抓失敗、不能存（例如 404）→ 照原本的方式抓
+  }
+  return req.headers.has('range') ? slice(res, req.headers.get('range')) : res;
+}
+
+// 整個檔案抓下來存好；回傳存好的那一份
+async function download(cache, key) {
+  const r = await fetch(key, { redirect: 'error' });
+  if (r.status !== 200 || r.type !== 'basic') return null;
+  const saved = await stamp(r, r, key);
+  if (!saved) return null;   // 內容跟副檔名對不上 → 不存（頁面照原本的方式抓）
+  await cache.put(key, saved.clone());
+  if (versioned(key)) prune(cache, key);
+  return saved;
+}
+
+// 存的時候記下時間（x-po-at）和伺服器給的版本標記，之後問「有沒有改」用
+// 資安：只存「內容真的是那種素材」的檔案（看檔頭的固定位元組），HTML、程式、SVG 一律不存；類型照副檔名寫死、不讓瀏覽器猜
+async function stamp(r, from, key) {
+  const blob = await r.blob(), kind = await sniff(key, blob); if (!kind) return null;
+  const h = new Headers(from.headers); h.set('x-po-at', String(Date.now()));
+  h.delete('content-encoding'); h.delete('content-length');   // 拿到的已經是解開的內容，長度也不一樣了
+  h.set('Content-Type', kind); h.set('X-Content-Type-Options', 'nosniff');
+  return new Response(blob, { status: 200, statusText: 'OK', headers: h });
+}
+const TYPES = {
+  glb: ['model/gltf-binary', (b) => asc(b, 0, 'glTF')],
+  gz: ['application/gzip', (b) => b[0] === 0x1f && b[1] === 0x8b],
+  jpg: ['image/jpeg', (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  png: ['image/png', (b) => b[0] === 0x89 && asc(b, 1, 'PNG')],
+  webp: ['image/webp', (b) => asc(b, 0, 'RIFF') && asc(b, 8, 'WEBP')],
+  wav: ['audio/wav', (b) => asc(b, 0, 'RIFF') && asc(b, 8, 'WAVE')],
+  mp3: ['audio/mpeg', (b) => asc(b, 0, 'ID3') || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)],
+  mp4: ['video/mp4', (b) => asc(b, 4, 'ftyp')],
+  json: ['application/json', (b) => { let i = 0; while (i < b.length && /\s/.test(String.fromCharCode(b[i]))) i++; return b[i] === 0x7b || b[i] === 0x5b; }],
+};
+const asc = (b, at, str) => [...str].every((c, i) => b[at + i] === c.charCodeAt(0));
+async function sniff(key, blob) {
+  const ext = (/\.([a-z0-9]+)$/i.exec(new URL(key).pathname) || [])[1], t = TYPES[(ext || '').toLowerCase()];
+  if (!t || !blob.size) return null;
+  return t[1](new Uint8Array(await blob.slice(0, 16).arrayBuffer())) ? t[0] : null;
+}
+
+async function recheck(cache, key, old) {
+  const h = {}, tag = old.headers.get('etag'), mod = old.headers.get('last-modified');
+  if (tag) h['If-None-Match'] = tag; else if (mod) h['If-Modified-Since'] = mod;
+  const r = await fetch(key, { headers: h, cache: 'no-store', redirect: 'error' });
+  if (r.status === 304) { const k = await stamp(old.clone(), old, key); if (k) await cache.put(key, k); else await cache.delete(key); }   // 沒改：只更新檢查時間
+  else if (r.status === 200 && r.type === 'basic') { const k = await stamp(r, r, key); if (k) await cache.put(key, k); else await cache.delete(key); }
+}
+
+// 同一個檔案換了 ?v= → 舊版刪掉，不佔玩家空間
+async function prune(cache, key) {
+  const path = new URL(key).pathname;
+  for (const k of await cache.keys()) if (k.url !== key && new URL(k.url).pathname === path) await cache.delete(k);
+}
+
+async function slice(res, range) {
+  const blob = await res.blob(), size = blob.size, m = /bytes=(\d*)-(\d*)/.exec(range || '');
+  let start = 0, end = size - 1;
+  if (m) {
+    if (m[1] === '' && m[2] !== '') start = Math.max(0, size - +m[2]);   // bytes=-500：最後 500 個位元組
+    else { start = +m[1] || 0; if (m[2] !== '') end = Math.min(size - 1, +m[2]); }
+  }
+  if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+  const part = blob.slice(start, end + 1);
+  return new Response(part, { status: 206, statusText: 'Partial Content', headers: {
+    'Content-Type': res.headers.get('content-type') || blob.type || 'application/octet-stream',
+    'Content-Length': String(part.size), 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes' } });
+}

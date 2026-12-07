@@ -91,7 +91,9 @@ fs.writeFileSync(path.join(output, '_headers'), [
   '/*',
   '  X-Content-Type-Options: nosniff',
   '  Referrer-Policy: strict-origin-when-cross-origin',
-  "  Content-Security-Policy: object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
+  // 12-07 資安：程式只能從自己的網站、jsdelivr（Ably 備援有鎖指紋）、cdnjs（地圖，有鎖指紋）、Cloudflare 訪客統計載入；別的網站塞進來的程式瀏覽器拒絕執行
+  //   wasm-unsafe-eval＝模型解壓（meshopt、draco）要用 WebAssembly；worker blob:＝draco 解壓在背景執行緒
+  "  Content-Security-Policy: script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://static.cloudflareinsights.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
   '  X-Frame-Options: SAMEORIGIN',
   '/assets/*',
   '  Cache-Control: public, max-age=86400, stale-while-revalidate=604800',

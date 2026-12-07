@@ -71,7 +71,7 @@ function kit(name, g, x = 0, y = 0, z = 0, o = {}) {
 }
 function loadKit() {
   const draco = new DRACOLoader();
-  draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+  draco.setDecoderPath('/js/vendor/three-0.160.0/examples/jsm/libs/draco/gltf/');
   const loader = new GLTFLoader();
   loader.setDRACOLoader(draco);
   KIT.ao = new THREE.TextureLoader().load('assets/models/gym-kit-ao.jpg?v=' + KIT_V);

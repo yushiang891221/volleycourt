@@ -168,16 +168,24 @@ function ambPhonesTrack(kind) {
   if (kind === 'dj') return AMB_PHONES_DJ ? `assets/bgm/phones-dj-${AMB_PHONES[n - 1]}.mp3` : null;
   return `assets/bgm/phones-${AMB_PHONES[n - 1]}.mp3`;
 }
+// 12-07 省流量：DJ 每得一分都會開一個新的播放器，以前每次都重新下載整首（1～2.5 MB）→ 一首只抓一次、存在記憶體，之後每分都用同一份
+const AMB_SONG = {};
+function ambSong(url) {
+  return AMB_SONG[url] || (AMB_SONG[url] = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+    .then((b) => URL.createObjectURL(b)).catch((e) => { delete AMB_SONG[url]; console.warn('[amb] 音樂下載失敗，這次直接播', url, e); return url; }));
+}
+function ambMusicList(kind) { const ph = ambPhonesTrack(kind); return ph ? [ph] : AMB_MUSIC[kind]; }
 function ambMusic(kind, o = {}) {
-  const ph = ambPhonesTrack(kind), list = ph ? [ph] : AMB_MUSIC[kind]; if (!list || !list.length || !AMB.ac) return null;
+  const list = ambMusicList(kind); if (!list || !list.length || !AMB.ac) return null;
   try {
-    const ac = AMB.ac, el = new Audio(list[Math.floor(fxRandom() * list.length)]), g = ac.createGain(), gain = o.gain ?? 1;
+    const ac = AMB.ac, el = new Audio(), g = ac.createGain(), gain = o.gain ?? 1;
+    ambSong(list[Math.floor(fxRandom() * list.length)]).then((u) => { if (!el.dataset.dead) el.src = u; });
     el.loop = !!o.loop || (kind === 'dj' && !!ph);   /* 紫 43 秒、綠 67 秒：播到尾巴就接回開頭 */ el.preload = 'auto';
     const src = ac.createMediaElementSource(el); src.connect(g).connect(AMB.mus); g.gain.value = 0;
     let dead = false;
     const go = () => { if (dead) return; if (o.from && isFinite(el.duration)) el.currentTime = el.duration * o.from * fxRandom(); el.play().then(() => { const t = ac.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + (o.fade || 0.5)); }).catch(() => {}); };
     const timer = setTimeout(() => { if (el.readyState >= 1) go(); else el.addEventListener('loadedmetadata', go, { once: true }); }, (o.at || 0) * 1000);
-    return { stop(fade = 0.6) { dead = true; clearTimeout(timer); const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); setTimeout(() => { el.pause(); el.removeAttribute('src'); el.load(); try { src.disconnect(); } catch (e) { /* 已拔掉 */ } }, fade * 1000 + 100); } };
+    return { stop(fade = 0.6) { dead = true; el.dataset.dead = '1'; clearTimeout(timer); const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); setTimeout(() => { el.pause(); el.removeAttribute('src'); el.load(); try { src.disconnect(); } catch (e) { /* 已拔掉 */ } }, fade * 1000 + 100); } };
   } catch (e) { return null; }
 }
 // 要用某段聲音：已經做好就回傳，沒有就開始做（一次只做一段，不要一進場就卡）
@@ -211,7 +219,7 @@ function ambTick() {
   if (!AMB.ac) { if (!SFX.ctx || !walk.on) return; ambInit(); if (!AMB.ac) return; }
   if (AMB.ac.state !== 'running') return;
   const inGym = walk.on, match = inGym && VM.on && !vmIsPractice(), prac = inGym && vmIsPractice();
-  if (match && !AMB.match) for (const k of AMB_CROWD) ambWant(k);   // 一進比賽就先在背景做好觀眾的聲音
+  if (match && !AMB.match) { for (const k of AMB_CROWD) ambWant(k); for (const u of ambMusicList('dj') || []) ambSong(u); }   // 一進比賽就先在背景做好觀眾的聲音、抓好 DJ 音樂（只抓一次）
   AMB.match = match;
   if (prac && !AMB.lofi) AMB.lofi = ambMusic('lofi', { loop: true, fade: 3, gain: 0.5 });
   else if (!prac && AMB.lofi) { AMB.lofi.stop(1.2); AMB.lofi = null; }

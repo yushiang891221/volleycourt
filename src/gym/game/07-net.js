@@ -160,7 +160,7 @@ const NET_MAX = 20;
   latency: NET.lat.size ? Math.round([...NET.lat.values()].reduce((a,b) => a+b,0)/NET.lat.size) : null,
 }));
 const NET_COLORS = ['#F2B705', '#E5484D', '#3E63DD', '#30A46C', '#8E4EC6', '#F76B15', '#12A594', '#D6409F', '#0090FF', '#978365', '#E54666', '#46A758'];
-function loadScript(src) { return new Promise((ok, bad) => { const s2 = document.createElement('script'); s2.src = src; s2.onload = ok; s2.onerror = bad; document.head.appendChild(s2); }); }
+function loadScript(src, integrity) { return new Promise((ok, bad) => { const s2 = document.createElement('script'); if (integrity) { s2.integrity = integrity; s2.crossOrigin = 'anonymous'; } s2.src = src; s2.onload = ok; s2.onerror = bad; document.head.appendChild(s2); }); }
 // 流量保護：比賽每分鐘 660 則、其他時間 240 則；超量才放慢位置更新。
 const NETQ = { ts: [], slow: 1, warned: false, sent: 0 };
 // 連線量測（設定 → 顯示 FPS 時一起顯示）：收到幾筆、斷糧幾格（別人的動作緩衝空了）
@@ -182,7 +182,7 @@ async function ablyTransport(room, cid = NET.me) {
     return response.json();
   }
   let first = await requestToken();
-  if (!window.Ably) await loadScript('https://cdn.jsdelivr.net/npm/ably@2.20.0/build/ably.min.js');
+  if (!window.Ably) await loadScript('https://cdn.jsdelivr.net/npm/ably@2.20.0/build/ably.min.js', 'sha384-Exy570Krf7RW18/n7BG+MaboxanwideT/Sti10sPnnJUczgSDU76E30HWPCBfiaB');   // 12-07 資安：鎖內容指紋（jsdelivr、unpkg 兩邊比對過），被換掉瀏覽器就拒絕執行
   const client = new window.Ably.Realtime({ clientId: cid, echoMessages: false, authCallback: (_, callback) => {
     const result = first ? Promise.resolve(first) : requestToken();
     first = null;
@@ -1774,7 +1774,7 @@ function vmWireReceive(d, from) {
     ai.netOffset = d.at - d.time * 1000 - w.offset;
     vmAiSnapshot(ai, row, now);
   }
-  w.latest = d; VM.sc = d.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
+  w.latest = d; VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
   NET.hitN = d.seq; NET.hitBy = from; NET.ownBall = false;
   if (w.pending && (d.round !== w.pending.request.round || d.seq > w.pending.request.base)) w.pending = null;
   if (!d.ball) { if (!w.pending) { vmClearBalls(); VM.ball = null; } return; }

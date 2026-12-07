@@ -176,9 +176,11 @@ function vm6Quick(...a) { return aiEngine().vm6Quick(...a); }   /* B3：AI 在 e
 function vm6CoverPlan(...a) { return aiEngine().vm6CoverPlan(...a); }   /* B3：AI 在 engine/ai.js */
 function vm6CoverSpot(...a) { return aiEngine().vm6CoverSpot(...a); }   /* B3：AI 在 engine/ai.js */
 // 連線的人：收到主機的輪轉表、局數
+// 12-07 資安：比分、局數是主機（可能是別的玩家）送來的，會放進計分板 → 只收兩個數字，其他（例如塞程式碼）一律不收
+function vmNums2(a) { return Array.isArray(a) && a.length === 2 && a.every((x) => Number.isFinite(x)) ? [Math.max(0, a[0] | 0), Math.max(0, a[1] | 0)] : null; }
 function vm6Apply(d) {
   const before = vm6Idx(vmMe());
-  VM.rot = d.rot; VM.sets = d.sets; VM.setNo = d.setNo; VM.rotN = d.rn || VM.rotN;
+  VM.rot = d.rot; VM.sets = vmNums2(d.sets) || VM.sets || [0, 0]; VM.setNo = Math.max(1, Math.min(9, d.setNo | 0)); VM.rotN = vmNums2(d.rn) || VM.rotN;
   if (d.tactics) VM.tactics = d.tactics;
   vm6SyncRotationRoles();
   const now = vm6Idx(vmMe()); if (before >= 0 && now !== before) vm6RotToast();
@@ -400,7 +402,7 @@ function vmOnNet(d, from) {
   // 結算只收目前這場的裁判；本機接手後，舊伺服器的結果不能結束新比賽。
   if (d.e === 'result' && (VM.host || from !== VM.hostId || (d.session && d.session !== VM.wire?.session))) return;
   if (d.e === 'result' && d.id && VM.resultId === d.id) return;
-  if (d.e === 'result' && from === 'srv' && Array.isArray(d.sc) && d.sc.length === 2) { VM.phase = 'over'; VM.resultId = d.id; VM.sc = [...d.sc]; if (Array.isArray(d.sets)) VM.sets = [...d.sets]; try { drawScore(); } catch (_) { /* 計分板還沒建好 */ } }   // 結算以伺服器的比分為準，左上角計分板也改成一樣（2026-11-20 使用者：畫面 5:5、結算卻判輸）
+  if (d.e === 'result' && from === 'srv' && Array.isArray(d.sc) && d.sc.length === 2) { VM.phase = 'over'; VM.resultId = d.id; VM.sc = vmNums2(d.sc) || VM.sc; if (vmNums2(d.sets)) VM.sets = vmNums2(d.sets); try { drawScore(); } catch (_) { /* 計分板還沒建好 */ } }   // 結算以伺服器的比分為準，左上角計分板也改成一樣（2026-11-20 使用者：畫面 5:5、結算卻判輸）
   if (d.e === 'result') { if (from === 'srv') VM.srvDone = true; /* 伺服器打完了：不要再當成伺服器斷線而改由房主接手開新的一場 */ if (!ROOM || from === ROOM.host || from === 'srv') vmGotResult(d); return; }   // WEB-010 戰績（B5：伺服器裁判的也收）   // WEB-010 戰績
   if (from === 'srv' && ROOM && ROOM.snapshot?.flow?.phase !== 'playing' && d.e !== 'result') return;   /* 房間已經結束比賽：伺服器晚到的開賽、狀態都不收 */
   if (ROOM && (d.e === 'start' || d.e === 'end') && from !== ROOM.host && from !== 'srv') return;   /* B5：伺服器（srv）開的比賽也收 */
@@ -434,7 +436,7 @@ function vmOnNet(d, from) {
     // 新的一球：清掉場上的球；但自己剛發出去（或正在發）的球不清——狀態比「輪到你發球」晚到時，會把剛跳發出去的球清掉（球不見）
     const mySrv = d.srv === NET.me && (walk.jserve || walk.serve || balls.some((q) => q.serve && q.room && NET.hitBy === NET.me));
     if (!VM.wire && d.ph === 'serve' && VM.phase !== 'serve' && !mySrv) { vmClearBalls(); if (d.srv !== NET.me) vmDropHeld(); }
-    if (!VM.wire) { VM.sc = d.sc; VM.phase = d.ph; VM.srvId = d.srv; VM.tc = d.tc || null; if (d.x || VM.ext) vmExtSync(d.x); }
+    if (!VM.wire) { VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.ph; VM.srvId = d.srv; VM.tc = d.tc || null; if (d.x || VM.ext) vmExtSync(d.x); }
     VM.remoteSetters = Array.isArray(d.setter) ? d.setter : null;
     if (d.gr && (!VM.grade || VM.grade.s !== d.gr[0])) { const first = !VM.grade; VM.grade = { s: d.gr[0], team: d.gr[1], g: d.gr[2], why: d.gr[3] }; if (!first) vmGradeShow(VM.grade); }   // 到位等級（剛加入時的舊等級不顯示）
     if (d.sg) VM.sg = d.sg;

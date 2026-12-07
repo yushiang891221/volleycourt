@@ -92,7 +92,11 @@ function renderRanked() {
 }
 export function setRankedResult(mine, all) { if (!mine) return; rankedPending = { ...mine, saved: !!all?.saved }; renderRanked(); }
 
+// 12-07 資安：成績是房主（可能是別的玩家）送來的 → 放進畫面前只留合法值（等級 S～D、分數、六角圖都只收數字），塞程式碼也只會變成 C／0
+const cleanRate = (r) => r && typeof r === 'object' ? { ...r, gr: ['S', 'A', 'B', 'C', 'D'].includes(r.gr) ? r.gr : 'C', rt: Math.max(0, Math.min(100, +r.rt || 0)) | 0,
+  hx: Array.isArray(r.hx) ? r.hx.slice(0, 6).map((x) => Math.max(0, Math.min(100, +x || 0))) : [0, 0, 0, 0, 0, 0] } : null;
 export function showMatchResult({ won, final, scoreLabel = '最終比分', my, isMvp, st, rate, mvp, bestLoser, teams, myTeam, me, nameOf, teamLabel }) {
+  my = cleanRate(my) || cleanRate({}); rate = Object.fromEntries(Object.entries(rate && typeof rate === 'object' ? rate : {}).map(([k, v]) => [k, cleanRate(v)]).filter(([, v]) => v));
   css();
   let d = document.getElementById('mr-panel');
   if (!d) { d = document.createElement('div'); d.id = 'mr-panel'; document.body.append(d); }

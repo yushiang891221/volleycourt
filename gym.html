@@ -1627,7 +1627,7 @@ body.touch-ui #tab-board thead th { padding-top: 3px; padding-bottom: 3px; }
 <script>
 // Equipment reports are not part of the game. Existing optional callers check for this hook.
 </script>
-<script type="importmap" id="app-importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap" id="app-importmap">{"imports":{"three":"/js/vendor/three-0.160.0/build/three.module.js","three/addons/":"/js/vendor/three-0.160.0/examples/jsm/"}}</script>
 <script type="module" src="js/session-guard.js"></script>
 <script type="module">import { startLastSeen } from './js/last-seen.js'; startLastSeen();</script>
 <script type="module">
@@ -2449,7 +2449,7 @@ function kit(name, g, x = 0, y = 0, z = 0, o = {}) {
 }
 function loadKit() {
   const draco = new DRACOLoader();
-  draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+  draco.setDecoderPath('/js/vendor/three-0.160.0/examples/jsm/libs/draco/gltf/');
   const loader = new GLTFLoader();
   loader.setDRACOLoader(draco);
   KIT.ao = new THREE.TextureLoader().load('assets/models/gym-kit-ao.jpg?v=' + KIT_V);
@@ -8481,7 +8481,7 @@ const NET_MAX = 20;
   latency: NET.lat.size ? Math.round([...NET.lat.values()].reduce((a,b) => a+b,0)/NET.lat.size) : null,
 }));
 const NET_COLORS = ['#F2B705', '#E5484D', '#3E63DD', '#30A46C', '#8E4EC6', '#F76B15', '#12A594', '#D6409F', '#0090FF', '#978365', '#E54666', '#46A758'];
-function loadScript(src) { return new Promise((ok, bad) => { const s2 = document.createElement('script'); s2.src = src; s2.onload = ok; s2.onerror = bad; document.head.appendChild(s2); }); }
+function loadScript(src, integrity) { return new Promise((ok, bad) => { const s2 = document.createElement('script'); if (integrity) { s2.integrity = integrity; s2.crossOrigin = 'anonymous'; } s2.src = src; s2.onload = ok; s2.onerror = bad; document.head.appendChild(s2); }); }
 // 流量保護：比賽每分鐘 660 則、其他時間 240 則；超量才放慢位置更新。
 const NETQ = { ts: [], slow: 1, warned: false, sent: 0 };
 // 連線量測（設定 → 顯示 FPS 時一起顯示）：收到幾筆、斷糧幾格（別人的動作緩衝空了）
@@ -8503,7 +8503,7 @@ async function ablyTransport(room, cid = NET.me) {
     return response.json();
   }
   let first = await requestToken();
-  if (!window.Ably) await loadScript('https://cdn.jsdelivr.net/npm/ably@2.20.0/build/ably.min.js');
+  if (!window.Ably) await loadScript('https://cdn.jsdelivr.net/npm/ably@2.20.0/build/ably.min.js', 'sha384-Exy570Krf7RW18/n7BG+MaboxanwideT/Sti10sPnnJUczgSDU76E30HWPCBfiaB');   // 12-07 資安：鎖內容指紋（jsdelivr、unpkg 兩邊比對過），被換掉瀏覽器就拒絕執行
   const client = new window.Ably.Realtime({ clientId: cid, echoMessages: false, authCallback: (_, callback) => {
     const result = first ? Promise.resolve(first) : requestToken();
     first = null;
@@ -10095,7 +10095,7 @@ function vmWireReceive(d, from) {
     ai.netOffset = d.at - d.time * 1000 - w.offset;
     vmAiSnapshot(ai, row, now);
   }
-  w.latest = d; VM.sc = d.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
+  w.latest = d; VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
   NET.hitN = d.seq; NET.hitBy = from; NET.ownBall = false;
   if (w.pending && (d.round !== w.pending.request.round || d.seq > w.pending.request.base)) w.pending = null;
   if (!d.ball) { if (!w.pending) { vmClearBalls(); VM.ball = null; } return; }
@@ -15582,16 +15582,24 @@ function ambPhonesTrack(kind) {
   if (kind === 'dj') return AMB_PHONES_DJ ? `assets/bgm/phones-dj-${AMB_PHONES[n - 1]}.mp3` : null;
   return `assets/bgm/phones-${AMB_PHONES[n - 1]}.mp3`;
 }
+// 12-07 省流量：DJ 每得一分都會開一個新的播放器，以前每次都重新下載整首（1～2.5 MB）→ 一首只抓一次、存在記憶體，之後每分都用同一份
+const AMB_SONG = {};
+function ambSong(url) {
+  return AMB_SONG[url] || (AMB_SONG[url] = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+    .then((b) => URL.createObjectURL(b)).catch((e) => { delete AMB_SONG[url]; console.warn('[amb] 音樂下載失敗，這次直接播', url, e); return url; }));
+}
+function ambMusicList(kind) { const ph = ambPhonesTrack(kind); return ph ? [ph] : AMB_MUSIC[kind]; }
 function ambMusic(kind, o = {}) {
-  const ph = ambPhonesTrack(kind), list = ph ? [ph] : AMB_MUSIC[kind]; if (!list || !list.length || !AMB.ac) return null;
+  const list = ambMusicList(kind); if (!list || !list.length || !AMB.ac) return null;
   try {
-    const ac = AMB.ac, el = new Audio(list[Math.floor(fxRandom() * list.length)]), g = ac.createGain(), gain = o.gain ?? 1;
+    const ac = AMB.ac, el = new Audio(), g = ac.createGain(), gain = o.gain ?? 1;
+    ambSong(list[Math.floor(fxRandom() * list.length)]).then((u) => { if (!el.dataset.dead) el.src = u; });
     el.loop = !!o.loop || (kind === 'dj' && !!ph);   /* 紫 43 秒、綠 67 秒：播到尾巴就接回開頭 */ el.preload = 'auto';
     const src = ac.createMediaElementSource(el); src.connect(g).connect(AMB.mus); g.gain.value = 0;
     let dead = false;
     const go = () => { if (dead) return; if (o.from && isFinite(el.duration)) el.currentTime = el.duration * o.from * fxRandom(); el.play().then(() => { const t = ac.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + (o.fade || 0.5)); }).catch(() => {}); };
     const timer = setTimeout(() => { if (el.readyState >= 1) go(); else el.addEventListener('loadedmetadata', go, { once: true }); }, (o.at || 0) * 1000);
-    return { stop(fade = 0.6) { dead = true; clearTimeout(timer); const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); setTimeout(() => { el.pause(); el.removeAttribute('src'); el.load(); try { src.disconnect(); } catch (e) { /* 已拔掉 */ } }, fade * 1000 + 100); } };
+    return { stop(fade = 0.6) { dead = true; el.dataset.dead = '1'; clearTimeout(timer); const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); setTimeout(() => { el.pause(); el.removeAttribute('src'); el.load(); try { src.disconnect(); } catch (e) { /* 已拔掉 */ } }, fade * 1000 + 100); } };
   } catch (e) { return null; }
 }
 // 要用某段聲音：已經做好就回傳，沒有就開始做（一次只做一段，不要一進場就卡）
@@ -15625,7 +15633,7 @@ function ambTick() {
   if (!AMB.ac) { if (!SFX.ctx || !walk.on) return; ambInit(); if (!AMB.ac) return; }
   if (AMB.ac.state !== 'running') return;
   const inGym = walk.on, match = inGym && VM.on && !vmIsPractice(), prac = inGym && vmIsPractice();
-  if (match && !AMB.match) for (const k of AMB_CROWD) ambWant(k);   // 一進比賽就先在背景做好觀眾的聲音
+  if (match && !AMB.match) { for (const k of AMB_CROWD) ambWant(k); for (const u of ambMusicList('dj') || []) ambSong(u); }   // 一進比賽就先在背景做好觀眾的聲音、抓好 DJ 音樂（只抓一次）
   AMB.match = match;
   if (prac && !AMB.lofi) AMB.lofi = ambMusic('lofi', { loop: true, fade: 3, gain: 0.5 });
   else if (!prac && AMB.lofi) { AMB.lofi.stop(1.2); AMB.lofi = null; }
@@ -16415,9 +16423,11 @@ function vm6Quick(...a) { return aiEngine().vm6Quick(...a); }   /* B3：AI 在 e
 function vm6CoverPlan(...a) { return aiEngine().vm6CoverPlan(...a); }   /* B3：AI 在 engine/ai.js */
 function vm6CoverSpot(...a) { return aiEngine().vm6CoverSpot(...a); }   /* B3：AI 在 engine/ai.js */
 // 連線的人：收到主機的輪轉表、局數
+// 12-07 資安：比分、局數是主機（可能是別的玩家）送來的，會放進計分板 → 只收兩個數字，其他（例如塞程式碼）一律不收
+function vmNums2(a) { return Array.isArray(a) && a.length === 2 && a.every((x) => Number.isFinite(x)) ? [Math.max(0, a[0] | 0), Math.max(0, a[1] | 0)] : null; }
 function vm6Apply(d) {
   const before = vm6Idx(vmMe());
-  VM.rot = d.rot; VM.sets = d.sets; VM.setNo = d.setNo; VM.rotN = d.rn || VM.rotN;
+  VM.rot = d.rot; VM.sets = vmNums2(d.sets) || VM.sets || [0, 0]; VM.setNo = Math.max(1, Math.min(9, d.setNo | 0)); VM.rotN = vmNums2(d.rn) || VM.rotN;
   if (d.tactics) VM.tactics = d.tactics;
   vm6SyncRotationRoles();
   const now = vm6Idx(vmMe()); if (before >= 0 && now !== before) vm6RotToast();
@@ -16639,7 +16649,7 @@ function vmOnNet(d, from) {
   // 結算只收目前這場的裁判；本機接手後，舊伺服器的結果不能結束新比賽。
   if (d.e === 'result' && (VM.host || from !== VM.hostId || (d.session && d.session !== VM.wire?.session))) return;
   if (d.e === 'result' && d.id && VM.resultId === d.id) return;
-  if (d.e === 'result' && from === 'srv' && Array.isArray(d.sc) && d.sc.length === 2) { VM.phase = 'over'; VM.resultId = d.id; VM.sc = [...d.sc]; if (Array.isArray(d.sets)) VM.sets = [...d.sets]; try { drawScore(); } catch (_) { /* 計分板還沒建好 */ } }   // 結算以伺服器的比分為準，左上角計分板也改成一樣（2026-11-20 使用者：畫面 5:5、結算卻判輸）
+  if (d.e === 'result' && from === 'srv' && Array.isArray(d.sc) && d.sc.length === 2) { VM.phase = 'over'; VM.resultId = d.id; VM.sc = vmNums2(d.sc) || VM.sc; if (vmNums2(d.sets)) VM.sets = vmNums2(d.sets); try { drawScore(); } catch (_) { /* 計分板還沒建好 */ } }   // 結算以伺服器的比分為準，左上角計分板也改成一樣（2026-11-20 使用者：畫面 5:5、結算卻判輸）
   if (d.e === 'result') { if (from === 'srv') VM.srvDone = true; /* 伺服器打完了：不要再當成伺服器斷線而改由房主接手開新的一場 */ if (!ROOM || from === ROOM.host || from === 'srv') vmGotResult(d); return; }   // WEB-010 戰績（B5：伺服器裁判的也收）   // WEB-010 戰績
   if (from === 'srv' && ROOM && ROOM.snapshot?.flow?.phase !== 'playing' && d.e !== 'result') return;   /* 房間已經結束比賽：伺服器晚到的開賽、狀態都不收 */
   if (ROOM && (d.e === 'start' || d.e === 'end') && from !== ROOM.host && from !== 'srv') return;   /* B5：伺服器（srv）開的比賽也收 */
@@ -16673,7 +16683,7 @@ function vmOnNet(d, from) {
     // 新的一球：清掉場上的球；但自己剛發出去（或正在發）的球不清——狀態比「輪到你發球」晚到時，會把剛跳發出去的球清掉（球不見）
     const mySrv = d.srv === NET.me && (walk.jserve || walk.serve || balls.some((q) => q.serve && q.room && NET.hitBy === NET.me));
     if (!VM.wire && d.ph === 'serve' && VM.phase !== 'serve' && !mySrv) { vmClearBalls(); if (d.srv !== NET.me) vmDropHeld(); }
-    if (!VM.wire) { VM.sc = d.sc; VM.phase = d.ph; VM.srvId = d.srv; VM.tc = d.tc || null; if (d.x || VM.ext) vmExtSync(d.x); }
+    if (!VM.wire) { VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.ph; VM.srvId = d.srv; VM.tc = d.tc || null; if (d.x || VM.ext) vmExtSync(d.x); }
     VM.remoteSetters = Array.isArray(d.setter) ? d.setter : null;
     if (d.gr && (!VM.grade || VM.grade.s !== d.gr[0])) { const first = !VM.grade; VM.grade = { s: d.gr[0], team: d.gr[1], g: d.gr[2], why: d.gr[3] }; if (!first) vmGradeShow(VM.grade); }   // 到位等級（剛加入時的舊等級不顯示）
     if (d.sg) VM.sg = d.sg;
