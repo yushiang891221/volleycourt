@@ -434,7 +434,22 @@ function vmOnNet(d, from) {
   else if (d.e === 'end') { vmStop(true); toast('比賽結束了'); }
 }
 // ---- 計分板（左上角）
-function vmSay(t, kind = '', ms = 1600) { const m = $('vm-msg'); m.textContent = t; m.dataset.k = kind; m.hidden = false; clearTimeout(VM.sayT); VM.sayT = setTimeout(() => { m.hidden = true; }, ms); }
+// 12-07 使用者：裁判結果、狀態要顯示但要好看、不要多餘說明 → 大字＝結果（誰得分／第幾局），小字＝原因；括號裡的解釋、重複的比分都拿掉
+function vmSayFmt(t) {
+  let s = String(t || '').replace(/（[^）]*）/g, '').replace(/[　\s]*\d+：\d+\s*$/, '').trim(), head = s, sub = '', side = -1;
+  const pt = s.match(/^(.*)・(.+)得分$/);   // vmPointMsg：「原因・誰得分　比分」→ 計分板上那隊的分數閃一下，字只留原因
+  if (pt) { side = pt[2] === $('vm-a').textContent.trim() ? 0 : pt[2] === $('vm-b').textContent.trim() ? 1 : -1; head = pt[1] || `${pt[2]}得分`; }
+  else { const k = s.search(/[：｜・]/); if (k > 0) { head = s.slice(0, k); sub = s.slice(k + 1); } }
+  return { side, html: `<b>${esc(head.replace(/[！!]+$/, ''))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}` };
+}
+// 12-07 使用者：放中間上面還是擋視野 → 裁判訊息直接寫在計分板裡（隊名右邊），得分那隊的分數閃一下；手機打球中計分板收起來，只有 2 秒以上的重要訊息才讓它掉下來
+function vmSay(t, kind = '', ms = 1600) {
+  const m = $('vm-msg'), f = vmSayFmt(t), sc = $('vm-sc');
+  m.innerHTML = f.html; m.dataset.k = kind; m.hidden = false; m.classList.remove('in'); void m.offsetWidth; m.classList.add('in');
+  $('vm-hud').classList.add('saying'); document.body.classList.toggle('vm-say', ms >= 2000);
+  sc.classList.remove('fa', 'fb'); void sc.offsetWidth; if (f.side >= 0) sc.classList.add(f.side ? 'fb' : 'fa');
+  clearTimeout(VM.sayT); VM.sayT = setTimeout(() => { m.hidden = true; $('vm-hud').classList.remove('saying'); document.body.classList.remove('vm-say'); sc.classList.remove('fa', 'fb'); }, ms);
+}
 function vmHud() {
   if ($('vm-hud').hidden) return;
   /* 12-06 使用者：手機打球中藏計分板、死球才顯示；發球員把球拋起來那一刻就往上收（樣式在 style.css 最後）

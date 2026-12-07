@@ -1325,7 +1325,7 @@ const CROSS_TEXT = { under: '球從網子下面過去', outside: '球從標誌�
 // 救球中：告訴大家現在可以追過去救（對手不能碰球）
 function vmExtSay(e) {
   const t = vmTeamOf(vmMe());
-  vmSay(t === e.team ? '還能救！從場外追過去，從同一側標誌桿外打回來' : t >= 0 ? '對方正在救球：不要碰球' : '標誌桿外側過網：正在救球', t === e.team ? 'gold' : 'warn', 2200);
+  vmSay(t === e.team ? '還能救：從標誌桿外打回' : t >= 0 ? '對方救球中：別碰球' : '標誌桿外救球', t === e.team ? 'gold' : 'warn', 2200);
 }
 // 加入者：照主機送來的狀態（x＝[救球的隊, 哪一側]）
 function vmExtSync(x) {

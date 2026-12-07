@@ -100,7 +100,7 @@ function vmStart(c, sg, mateId, opps = [], seats = null) {
   $('rk-menu').hidden = true; $('vm-hud').hidden = false; $('walk-ui').classList.add('vm');
   VM.firstServePending = true;
   vmSetupServe();
-  toast(`2 對 2 開始！先到 ${VM.to} 分・對手：${opps.length ? VM.team[1].map(vmName).join('＋') : 'AI（' + VM_LEVELS[VM_OPT.lv].name + '）'}`, 2400);
+  /* 12-07 介面改版：開賽「先到幾分・對手」計分板上已經有，不另外跳字蓋住裁判訊息 */
 }
 function vmPickChar(used) {
   const code = aiLook(used.size); used.add(code); return code;
@@ -171,14 +171,14 @@ function vmWhistle() {
   const now = performance.now(); VM.whT = Math.min(VM.whT ?? now, now); VM.srvDl = now + 8000; VM.cdN = null;
   sfx('whistle1', 1); vbAudioEvent('serve');
 }
-// 輪到你發球時：吹哨前提示等一下，吹哨後倒數 8 秒（在計分板下面）
+// 輪到你發球時：吹哨後在計分板上倒數 8 秒
 function vmServeHint() {
   const el = $('vm-cd'); if (!el) return;
-  if (VM.netPaused) { el.hidden = true; return; }
-  const me = vmMe(), mine = VM.on && VM.phase === 'serve' && (VM.host ? vmServer() === me : VM.srvId === me) && !walk.serve && !walk.jserve, now = performance.now();
-  if (!mine) { el.hidden = true; return; }
-  const txt = !(now >= VM.whT) ? '等裁判吹哨…' : `發球倒數 ${Math.max(0, Math.ceil((VM.srvDl - now) / 1000))} 秒`;
-  el.hidden = false; if (el.textContent !== txt) el.textContent = txt; el.dataset.k = !(now >= VM.whT) ? 'wait' : VM.srvDl - now < 3000 ? 'hurry' : 'go';
+  const me = vmMe(), mine = !VM.netPaused && VM.on && VM.phase === 'serve' && (VM.host ? vmServer() === me : VM.srvId === me) && !walk.serve && !walk.jserve, now = performance.now();
+  /* 12-07 使用者：倒數不要另外一塊 → 寫在計分板發球那隊的 🏐 旁邊（data-cd，樣式在 style.css） */
+  el.hidden = true;
+  const cd = mine && now >= VM.whT ? String(Math.max(0, Math.ceil((VM.srvDl - now) / 1000))) : '', hurry = cd && VM.srvDl - now < 3000;
+  for (const id of ['vm-a', 'vm-b']) { const s2 = $(id), v = s2.classList.contains('srv') ? cd : ''; if ((s2.dataset.cd || '') !== v) { if (v) s2.dataset.cd = v; else delete s2.dataset.cd; } s2.classList.toggle('hurry', !!(v && hurry)); }
 }
 // 拿著球按發球：吹哨前、超過 8 秒都不行
 function vmServeOK() {
@@ -336,7 +336,7 @@ function vmOver() {
   const inRoom = !!ROOM;   // 先記好比分、隊名：結束這場（ROOM.end）會把比賽收掉
   if (inRoom) { if (ROOM.isHost) ROOM.end(); } else { VM.phase = 'over'; vmBroadcast(true); }
   const btns = inRoom ? '<button type="button" class="primary" data-vm="close">確定</button>' : `${VM.host ? '<button type="button" class="primary" data-vm="again">再一局</button>' : ''}<button type="button" data-vm="quit">離開比賽</button>`;
-  m.innerHTML = `<div class="rk-box"><h3>${won ? '🏆 你們贏了！' : `${esc(winLabel)}贏了`}</h3><p class="rk-final">${multi ? `局數 ${sets[0]}：${sets[1]}` : `${sc[0]}：${sc[1]}`}</p>${multi ? `<p class="rk-sub" style="text-align:center">最後一局 ${sc[0]}：${sc[1]}</p>` : ''}${inRoom ? '<p class="rk-sub" style="text-align:center">想再打一場：站上球場按「準備」</p>' : ''}<div class="rk-btns">${btns}</div></div>`;
+  m.innerHTML = `<div class="rk-box"><h3>${won ? '🏆 你們贏了！' : `${esc(winLabel)}贏了`}</h3><p class="rk-final">${multi ? `局數 ${sets[0]}：${sets[1]}` : `${sc[0]}：${sc[1]}`}</p>${multi ? `<p class="rk-sub" style="text-align:center">最後一局 ${sc[0]}：${sc[1]}</p>` : ''}<div class="rk-btns">${btns}</div></div>`;
   m.hidden = false; unlockMouse();
   if (typeof hlPanelBtn === 'function') hlPanelBtn(m.querySelector('.rk-btns'), m);   // 得分精華下載
 }

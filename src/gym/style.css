@@ -1121,3 +1121,32 @@ body:not(.hints-on) #vb-cue, body:not(.hints-on) #vb-keycue, body:not(.hints-on)
 body:not(.hints-on) #set-charge-title, body:not(.hints-on) #set-charge-note, body:not(.hints-on) #walk-help, .joy .joy-run { display: none !important; }
 /* 手機舉球力道條：從左上（會壓到小地圖）搬到下方中間 */
 body.touch-ui .set-charge { left: 50% !important; right: auto !important; top: auto !important; bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 34px) !important; transform: translateX(-50%) !important; width: min(220px, 36vw) !important; }
+
+/* 12-07 使用者：裁判結果、狀態要顯示但不擋視野 → 不另外掛一塊，直接寫在計分板裡（隊名右邊，取代「先到幾分」），得分那隊分數閃一下 */
+html body .vm-sb .vm-msg.vm-msg { position: static !important; transform: none !important; display: flex; align-items: baseline; gap: 6px; order: 0; margin: 0; width: auto; max-width: 230px; padding: 0 4px 0 8px !important;
+  background: none !important; border: 0 !important; border-left: 2px solid rgba(255,244,223,.22) !important; border-radius: 0 !important; box-shadow: none !important; color: #FFF4DF !important; font-size: 12px; text-align: left; white-space: nowrap; overflow: hidden; pointer-events: none; }
+.vm-sb .vm-msg b { font: 900 14px 'Noto Sans TC', sans-serif; letter-spacing: .5px; overflow: hidden; text-overflow: ellipsis; }
+.vm-sb .vm-msg small { font-size: 11px; color: rgba(255,244,223,.6); overflow: hidden; text-overflow: ellipsis; }
+.vm-sb .vm-msg[data-k="gold"] b { color: #FFB81C; } .vm-sb .vm-msg[data-k="warn"] b { color: #FF8A6E; } .vm-sb .vm-msg[data-k="srv"] b { color: #9DB8FF; }
+.vm-hud.saying #vm-tc { display: none !important; }
+.vm-sb .vm-msg.in { animation: vmSayIn .25s ease-out; }
+@keyframes vmSayIn { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+#vm-sc.fa i.sa, #vm-sc.fb i.sb { animation: vmScFlash .6s ease-out 3; }
+@keyframes vmScFlash { 0% { box-shadow: inset 0 0 0 3px #FFB81C; filter: brightness(1.5); } 100% { box-shadow: inset 0 0 0 0 transparent; filter: none; } }
+/* 發球倒數：寫在計分板發球那隊的 🏐 後面，最後 3 秒變紅 */
+.vm-cd { display: none !important; }
+body .vm-sb span.srv[data-cd]::after { content: ' 🏐 ' attr(data-cd); color: #FFB81C; font-family: Anton, sans-serif; }
+body .vm-sb span.srv.hurry[data-cd]::after { color: #FF8A6E; }
+/* 手機計分板縮小（原本分數 30px 太擋） */
+body.touch-ui .vm-hud .vm-sb { padding: 2px 4px 2px 7px; gap: 5px; border-width: 1.5px; box-shadow: 2px 2px 0 rgba(16,23,35,.5); }
+body.touch-ui .vm-sb span { font-size: 11px; }
+body.touch-ui .vm-sb em#vm-sc { border-width: 1.5px; box-shadow: none; }
+body.touch-ui .vm-sb em#vm-sc i { font-size: 17px; padding: 2px 7px; min-width: 28px; text-shadow: 1px 1px 0 rgba(16,23,35,.55); }
+body.touch-ui .vm-sb em#vm-sc b { font-size: 12px; padding: 0 5px; }
+body.touch-ui .vm-sb .vm-msg b { font-size: 12px; } body.touch-ui .vm-sb .vm-msg small { font-size: 10px; }
+html body.touch-ui .vm-sb .vm-msg.vm-msg { max-width: 170px; padding-left: 6px !important; }
+/* 手機打球中計分板收起來；2 秒以上的重要訊息（救球、連線暫停）才讓它掉下來 */
+body.touch-ui.vm-live.vm-say .vm-hud .vm-sb { transform: none; opacity: 1; visibility: visible; }
+/* 比賽中其他跳字放在計分板下面 */
+body:has(#vm-hud:not([hidden])) .app[data-mode="walk"] .toast { top: calc(env(safe-area-inset-top, 0px) + 52px) !important; bottom: auto; }
+body.touch-ui:has(#vm-hud:not([hidden])) .app[data-mode="walk"] .toast { top: calc(env(safe-area-inset-top, 0px) + 40px) !important; }

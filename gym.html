@@ -1226,6 +1226,35 @@ body:not(.hints-on) #vb-cue, body:not(.hints-on) #vb-keycue, body:not(.hints-on)
 body:not(.hints-on) #set-charge-title, body:not(.hints-on) #set-charge-note, body:not(.hints-on) #walk-help, .joy .joy-run { display: none !important; }
 /* 手機舉球力道條：從左上（會壓到小地圖）搬到下方中間 */
 body.touch-ui .set-charge { left: 50% !important; right: auto !important; top: auto !important; bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 34px) !important; transform: translateX(-50%) !important; width: min(220px, 36vw) !important; }
+
+/* 12-07 使用者：裁判結果、狀態要顯示但不擋視野 → 不另外掛一塊，直接寫在計分板裡（隊名右邊，取代「先到幾分」），得分那隊分數閃一下 */
+html body .vm-sb .vm-msg.vm-msg { position: static !important; transform: none !important; display: flex; align-items: baseline; gap: 6px; order: 0; margin: 0; width: auto; max-width: 230px; padding: 0 4px 0 8px !important;
+  background: none !important; border: 0 !important; border-left: 2px solid rgba(255,244,223,.22) !important; border-radius: 0 !important; box-shadow: none !important; color: #FFF4DF !important; font-size: 12px; text-align: left; white-space: nowrap; overflow: hidden; pointer-events: none; }
+.vm-sb .vm-msg b { font: 900 14px 'Noto Sans TC', sans-serif; letter-spacing: .5px; overflow: hidden; text-overflow: ellipsis; }
+.vm-sb .vm-msg small { font-size: 11px; color: rgba(255,244,223,.6); overflow: hidden; text-overflow: ellipsis; }
+.vm-sb .vm-msg[data-k="gold"] b { color: #FFB81C; } .vm-sb .vm-msg[data-k="warn"] b { color: #FF8A6E; } .vm-sb .vm-msg[data-k="srv"] b { color: #9DB8FF; }
+.vm-hud.saying #vm-tc { display: none !important; }
+.vm-sb .vm-msg.in { animation: vmSayIn .25s ease-out; }
+@keyframes vmSayIn { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+#vm-sc.fa i.sa, #vm-sc.fb i.sb { animation: vmScFlash .6s ease-out 3; }
+@keyframes vmScFlash { 0% { box-shadow: inset 0 0 0 3px #FFB81C; filter: brightness(1.5); } 100% { box-shadow: inset 0 0 0 0 transparent; filter: none; } }
+/* 發球倒數：寫在計分板發球那隊的 🏐 後面，最後 3 秒變紅 */
+.vm-cd { display: none !important; }
+body .vm-sb span.srv[data-cd]::after { content: ' 🏐 ' attr(data-cd); color: #FFB81C; font-family: Anton, sans-serif; }
+body .vm-sb span.srv.hurry[data-cd]::after { color: #FF8A6E; }
+/* 手機計分板縮小（原本分數 30px 太擋） */
+body.touch-ui .vm-hud .vm-sb { padding: 2px 4px 2px 7px; gap: 5px; border-width: 1.5px; box-shadow: 2px 2px 0 rgba(16,23,35,.5); }
+body.touch-ui .vm-sb span { font-size: 11px; }
+body.touch-ui .vm-sb em#vm-sc { border-width: 1.5px; box-shadow: none; }
+body.touch-ui .vm-sb em#vm-sc i { font-size: 17px; padding: 2px 7px; min-width: 28px; text-shadow: 1px 1px 0 rgba(16,23,35,.55); }
+body.touch-ui .vm-sb em#vm-sc b { font-size: 12px; padding: 0 5px; }
+body.touch-ui .vm-sb .vm-msg b { font-size: 12px; } body.touch-ui .vm-sb .vm-msg small { font-size: 10px; }
+html body.touch-ui .vm-sb .vm-msg.vm-msg { max-width: 170px; padding-left: 6px !important; }
+/* 手機打球中計分板收起來；2 秒以上的重要訊息（救球、連線暫停）才讓它掉下來 */
+body.touch-ui.vm-live.vm-say .vm-hud .vm-sb { transform: none; opacity: 1; visibility: visible; }
+/* 比賽中其他跳字放在計分板下面 */
+body:has(#vm-hud:not([hidden])) .app[data-mode="walk"] .toast { top: calc(env(safe-area-inset-top, 0px) + 52px) !important; bottom: auto; }
+body.touch-ui:has(#vm-hud:not([hidden])) .app[data-mode="walk"] .toast { top: calc(env(safe-area-inset-top, 0px) + 40px) !important; }
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 </head><body>
@@ -1517,7 +1546,7 @@ body.touch-ui .set-charge { left: 50% !important; right: auto !important; top: a
       <div class="vb-keycue" id="vb-keycue" hidden></div>
       <div class="sta" id="sta" hidden><b>體力</b><i></i></div>
       <div class="vb-ring" id="vb-ring" hidden></div>
-      <div class="vm-hud" id="vm-hud" hidden><div class="vm-sb"><b id="vm-title">🏖️ 2 對 2</b><span id="vm-a">你們</span><em id="vm-sc">0：0</em><span id="vm-b">AI 隊</span><small id="vm-tc">先到 7 分</small><button type="button" id="vm-x">離開</button></div><div class="vm-msg" id="vm-msg" hidden></div><div class="vm-grade" id="vm-grade" hidden></div><div class="vm-cd" id="vm-cd" hidden></div><div class="vm-rot" id="vm-rot" hidden></div></div>
+      <div class="vm-hud" id="vm-hud" hidden><div class="vm-sb"><b id="vm-title">🏖️ 2 對 2</b><span id="vm-a">你們</span><em id="vm-sc">0：0</em><span id="vm-b">AI 隊</span><small id="vm-tc">先到 7 分</small><div class="vm-msg" id="vm-msg" hidden></div><button type="button" id="vm-x">離開</button></div><div class="vm-grade" id="vm-grade" hidden></div><div class="vm-cd" id="vm-cd" hidden></div><div class="vm-rot" id="vm-rot" hidden></div></div>
       <div class="rk-hud" id="rk-hud" hidden><div class="rk-top"><span id="rk-a"></span><b id="rk-sc">0：0</b><span id="rk-b"></span><button type="button" id="rk-rec">● 錄影</button><button type="button" id="rk-play" disabled>▶ 回放</button><button type="button" id="rk-x">離開對戰</button></div><div class="rk-msg" id="rk-msg" hidden></div><p class="rk-tip" id="rk-tip"></p></div>
       <div class="rk-pad" id="rk-pad" hidden><button type="button" class="soft" data-rk="soft">軟</button><button type="button" class="lob" data-rk="lob">挑</button><button type="button" class="main" data-rk="drive">抽</button><button type="button" class="jump" data-rk="jump">跳<small>空白</small></button></div>
       <div class="rk-menu" id="rk-menu" hidden></div>
@@ -8103,7 +8132,7 @@ const CROSS_TEXT = { under: '球從網子下面過去', outside: '球從標誌�
 // 救球中：告訴大家現在可以追過去救（對手不能碰球）
 function vmExtSay(e) {
   const t = vmTeamOf(vmMe());
-  vmSay(t === e.team ? '還能救！從場外追過去，從同一側標誌桿外打回來' : t >= 0 ? '對方正在救球：不要碰球' : '標誌桿外側過網：正在救球', t === e.team ? 'gold' : 'warn', 2200);
+  vmSay(t === e.team ? '還能救：從標誌桿外打回' : t >= 0 ? '對方救球中：別碰球' : '標誌桿外救球', t === e.team ? 'gold' : 'warn', 2200);
 }
 // 加入者：照主機送來的狀態（x＝[救球的隊, 哪一側]）
 function vmExtSync(x) {
@@ -15322,7 +15351,7 @@ function vmStart(c, sg, mateId, opps = [], seats = null) {
   $('rk-menu').hidden = true; $('vm-hud').hidden = false; $('walk-ui').classList.add('vm');
   VM.firstServePending = true;
   vmSetupServe();
-  toast(`2 對 2 開始！先到 ${VM.to} 分・對手：${opps.length ? VM.team[1].map(vmName).join('＋') : 'AI（' + VM_LEVELS[VM_OPT.lv].name + '）'}`, 2400);
+  /* 12-07 介面改版：開賽「先到幾分・對手」計分板上已經有，不另外跳字蓋住裁判訊息 */
 }
 function vmPickChar(used) {
   const code = aiLook(used.size); used.add(code); return code;
@@ -15393,14 +15422,14 @@ function vmWhistle() {
   const now = performance.now(); VM.whT = Math.min(VM.whT ?? now, now); VM.srvDl = now + 8000; VM.cdN = null;
   sfx('whistle1', 1); vbAudioEvent('serve');
 }
-// 輪到你發球時：吹哨前提示等一下，吹哨後倒數 8 秒（在計分板下面）
+// 輪到你發球時：吹哨後在計分板上倒數 8 秒
 function vmServeHint() {
   const el = $('vm-cd'); if (!el) return;
-  if (VM.netPaused) { el.hidden = true; return; }
-  const me = vmMe(), mine = VM.on && VM.phase === 'serve' && (VM.host ? vmServer() === me : VM.srvId === me) && !walk.serve && !walk.jserve, now = performance.now();
-  if (!mine) { el.hidden = true; return; }
-  const txt = !(now >= VM.whT) ? '等裁判吹哨…' : `發球倒數 ${Math.max(0, Math.ceil((VM.srvDl - now) / 1000))} 秒`;
-  el.hidden = false; if (el.textContent !== txt) el.textContent = txt; el.dataset.k = !(now >= VM.whT) ? 'wait' : VM.srvDl - now < 3000 ? 'hurry' : 'go';
+  const me = vmMe(), mine = !VM.netPaused && VM.on && VM.phase === 'serve' && (VM.host ? vmServer() === me : VM.srvId === me) && !walk.serve && !walk.jserve, now = performance.now();
+  /* 12-07 使用者：倒數不要另外一塊 → 寫在計分板發球那隊的 🏐 旁邊（data-cd，樣式在 style.css） */
+  el.hidden = true;
+  const cd = mine && now >= VM.whT ? String(Math.max(0, Math.ceil((VM.srvDl - now) / 1000))) : '', hurry = cd && VM.srvDl - now < 3000;
+  for (const id of ['vm-a', 'vm-b']) { const s2 = $(id), v = s2.classList.contains('srv') ? cd : ''; if ((s2.dataset.cd || '') !== v) { if (v) s2.dataset.cd = v; else delete s2.dataset.cd; } s2.classList.toggle('hurry', !!(v && hurry)); }
 }
 // 拿著球按發球：吹哨前、超過 8 秒都不行
 function vmServeOK() {
@@ -15558,7 +15587,7 @@ function vmOver() {
   const inRoom = !!ROOM;   // 先記好比分、隊名：結束這場（ROOM.end）會把比賽收掉
   if (inRoom) { if (ROOM.isHost) ROOM.end(); } else { VM.phase = 'over'; vmBroadcast(true); }
   const btns = inRoom ? '<button type="button" class="primary" data-vm="close">確定</button>' : `${VM.host ? '<button type="button" class="primary" data-vm="again">再一局</button>' : ''}<button type="button" data-vm="quit">離開比賽</button>`;
-  m.innerHTML = `<div class="rk-box"><h3>${won ? '🏆 你們贏了！' : `${esc(winLabel)}贏了`}</h3><p class="rk-final">${multi ? `局數 ${sets[0]}：${sets[1]}` : `${sc[0]}：${sc[1]}`}</p>${multi ? `<p class="rk-sub" style="text-align:center">最後一局 ${sc[0]}：${sc[1]}</p>` : ''}${inRoom ? '<p class="rk-sub" style="text-align:center">想再打一場：站上球場按「準備」</p>' : ''}<div class="rk-btns">${btns}</div></div>`;
+  m.innerHTML = `<div class="rk-box"><h3>${won ? '🏆 你們贏了！' : `${esc(winLabel)}贏了`}</h3><p class="rk-final">${multi ? `局數 ${sets[0]}：${sets[1]}` : `${sc[0]}：${sc[1]}`}</p>${multi ? `<p class="rk-sub" style="text-align:center">最後一局 ${sc[0]}：${sc[1]}</p>` : ''}<div class="rk-btns">${btns}</div></div>`;
   m.hidden = false; unlockMouse();
   if (typeof hlPanelBtn === 'function') hlPanelBtn(m.querySelector('.rk-btns'), m);   // 得分精華下載
 }
@@ -16219,7 +16248,22 @@ function vmOnNet(d, from) {
   else if (d.e === 'end') { vmStop(true); toast('比賽結束了'); }
 }
 // ---- 計分板（左上角）
-function vmSay(t, kind = '', ms = 1600) { const m = $('vm-msg'); m.textContent = t; m.dataset.k = kind; m.hidden = false; clearTimeout(VM.sayT); VM.sayT = setTimeout(() => { m.hidden = true; }, ms); }
+// 12-07 使用者：裁判結果、狀態要顯示但要好看、不要多餘說明 → 大字＝結果（誰得分／第幾局），小字＝原因；括號裡的解釋、重複的比分都拿掉
+function vmSayFmt(t) {
+  let s = String(t || '').replace(/（[^）]*）/g, '').replace(/[　\s]*\d+：\d+\s*$/, '').trim(), head = s, sub = '', side = -1;
+  const pt = s.match(/^(.*)・(.+)得分$/);   // vmPointMsg：「原因・誰得分　比分」→ 計分板上那隊的分數閃一下，字只留原因
+  if (pt) { side = pt[2] === $('vm-a').textContent.trim() ? 0 : pt[2] === $('vm-b').textContent.trim() ? 1 : -1; head = pt[1] || `${pt[2]}得分`; }
+  else { const k = s.search(/[：｜・]/); if (k > 0) { head = s.slice(0, k); sub = s.slice(k + 1); } }
+  return { side, html: `<b>${esc(head.replace(/[！!]+$/, ''))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}` };
+}
+// 12-07 使用者：放中間上面還是擋視野 → 裁判訊息直接寫在計分板裡（隊名右邊），得分那隊的分數閃一下；手機打球中計分板收起來，只有 2 秒以上的重要訊息才讓它掉下來
+function vmSay(t, kind = '', ms = 1600) {
+  const m = $('vm-msg'), f = vmSayFmt(t), sc = $('vm-sc');
+  m.innerHTML = f.html; m.dataset.k = kind; m.hidden = false; m.classList.remove('in'); void m.offsetWidth; m.classList.add('in');
+  $('vm-hud').classList.add('saying'); document.body.classList.toggle('vm-say', ms >= 2000);
+  sc.classList.remove('fa', 'fb'); void sc.offsetWidth; if (f.side >= 0) sc.classList.add(f.side ? 'fb' : 'fa');
+  clearTimeout(VM.sayT); VM.sayT = setTimeout(() => { m.hidden = true; $('vm-hud').classList.remove('saying'); document.body.classList.remove('vm-say'); sc.classList.remove('fa', 'fb'); }, ms);
+}
 function vmHud() {
   if ($('vm-hud').hidden) return;
   /* 12-06 使用者：手機打球中藏計分板、死球才顯示；發球員把球拋起來那一刻就往上收（樣式在 style.css 最後）
