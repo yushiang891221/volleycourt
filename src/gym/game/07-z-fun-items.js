@@ -100,6 +100,7 @@ function itSynth(ac, out, t, kind) {
   else if (kind === 'splash' || kind === 'splat') {   // 水球破：「啵」＋嘩啦水聲＋幾滴水珠；splat＝砸在自己臉上，更近更大聲
     const k = kind === 'splat' ? 1.4 : 1; itTone(ac, out, t, 'sine', 760, 130, 0.09, 0.5 * k); itNoise(ac, out, t, 0.55, 0.5 * k, 'lowpass', 3600, 500, 0.7);
     for (let i = 0; i < 6; i++) { const f = 1100 + Math.random() * 1500; itTone(ac, out, t + 0.05 + Math.random() * 0.3, 'sine', f, f * 1.6, 0.045, 0.07 * k); }
+  } else if (kind === 'net') { itNoise(ac, out, t, 0.22, 0.35, 'bandpass', 2600, 900, 0.8); itTone(ac, out, t, 'sine', 120, 70, 0.14, 0.25);   // 撞網：網子「唰」＋悶悶一下
   } else if (kind === 'peel') { itNoise(ac, out, t, 0.12, 0.3, 'lowpass', 1600, 350); itTone(ac, out, t, 'sine', 230, 140, 0.08, 0.2); }   // 香蕉皮落地：軟軟的「啪」
   else if (kind === 'slip') {   // 踩到香蕉：卡通滑哨往上「咻～」，接著摔在地上「咚」
     itTone(ac, out, t, 'sine', 330, 1500, 0.36, 0.22); itTone(ac, out, t, 'triangle', 330, 1500, 0.36, 0.08);
@@ -137,6 +138,17 @@ function itArc(S, T) {
   return { h, dur: 0.6 + Math.hypot(T.x - S.x, T.z - S.z) * 0.045 + h * 0.06 };
 }
 function itPos(f, u, out) { out.lerpVectors(f.S, f.T, u); out.y = f.S.y + (f.T.y - f.S.y) * u + f.h * 4 * u * (1 - u); return out; }
+// 丟出去的路線穿過網子（比網子低、在兩根標誌桿之間）→ 撞網，不能穿過去：掉回丟的人自己這邊（12-07 使用者）
+//   每台用同一組 S／T／h 算，結果一樣；落點改成 f.T，水球就在那裡炸、香蕉皮就留在那裡
+const IT_NET_BACK = 0.9, IT_NET_HALF = 4.6, IT_R = 0.1;
+function itNetPlan(f) {
+  const [sx] = vmL(f.S.x, f.S.z), [tx] = vmL(f.T.x, f.T.z); if (sx * tx >= 0) return;
+  const u = sx / (sx - tx), P = itPos(f, u, new THREE.Vector3()), [, lz] = vmL(P.x, P.z);
+  if (P.y - IT_R > NETS[state.net].h || Math.abs(lz) > IT_NET_HALF) return;
+  const back = new THREE.Vector3(f.S.x - f.T.x, 0, f.S.z - f.T.z).normalize(); P.addScaledVector(back, IT_R + 0.04);
+  const gy = f.it === 'water' ? 0.12 : 0.04, tl = Math.sqrt(Math.max(0, P.y - gy) / 4.9);
+  f.net = { u, P, back, tl }; f.T = P.clone().addScaledVector(back, IT_NET_BACK * tl).setY(gy);
+}
 const itStart = () => new THREE.Vector3(walk.x, 1.95 + (walk.air ? walk.air.y || 0 : 0), walk.z);
 // ---- 拿在手上（12-07 使用者：水球怎麼在頭頂、不是拿在手上丟；平底鍋也要拿在手上）
 const IT_HA = new THREE.Vector3(), IT_HB = new THREE.Vector3(), IT_M4 = new THREE.Matrix4(), IT_X = new THREE.Vector3(), IT_Y = new THREE.Vector3(), IT_Z = new THREE.Vector3();
@@ -373,7 +385,8 @@ function itAimTick() {
   const b = VM.ball && VM.ball.m;
   if (!itOn() || itMyTeam() < 0 || walk.hold || RP.on || (b && b.position.y < 5 && Math.hypot(b.position.x - walk.x, b.position.z - walk.z) < 3.5)) { itStow(); return; }   // 球靠近：先收起來打球（左鍵要還給攻擊）
   const M = itAimMeshes(), A = itAimTarget(IT.hold); IT.aimT = A.T;
-  const hand = M.hand[IT.hold] || (M.hand[IT.hold] = itMesh(IT.hold)); if (IT.hold === 'banana') hand.scale.setScalar(0.7);   // 手上的香蕉小一點（地上的放大是為了看得到）
+  const hand = M.hand[IT.hold] || (M.hand[IT.hold] = itMesh(IT.hold)), gk = clamp((performance.now() - (IT.holdT || 0) - 150) / 150, 0, 1);   // 剛拿出來手還在身體後面、離第三人稱鏡頭很近會看起來超大（12-07 使用者）→ 前 0.15 秒先藏起來，再 0.15 秒長到原尺寸
+  hand.scale.setScalar((IT.hold === 'banana' ? 0.7 : 1) * (0.3 + 0.7 * gk)); hand.visible = gk > 0;   // 手上的香蕉小一點（地上的放大是為了看得到）
   if (!hand.parent) scene.add(hand); if (!M.ring.parent) scene.add(M.ring);
   const av = itFP() ? null : itAv(vmMe()), two = IT.hold === 'water';   // 水球兩手捧著（12-07 使用者：要雙手拿）
   let hp = itFP() ? (two ? itFpBoth(IT_V2) : itFpHand(IT_V2, 0.11)) : av && (two ? itCradle(av, IT_V2) : IT.hold === 'banana' ? itPinch(av, IT_V2) : itHandR(av, IT_V2));
@@ -391,7 +404,7 @@ function itUse() {
   if (kind === 'shield') { IT.have.shift(); IT.shield = performance.now() + SHIELD_MS; itSend({ k: 'shield', on: 1 }); return; }
   if (kind === 'pan') { IT.have.shift(); IT.pan = performance.now() + PAN_MS; IT.pblk = 0; IT.panT0 = performance.now(); itSend({ k: 'pan' }); return; }
   if (IT.pan > performance.now()) return;   // 兩手正拿著平底鍋：水球、香蕉等鍋子用完再拿
-  IT.hold = kind; itSfx('pull', null);
+  IT.hold = kind; IT.holdT = performance.now(); itSfx('pull', null);
 }
 function itThrow() {
   const kind = IT.hold; if (!kind) return;
@@ -415,7 +428,7 @@ function itRecv(d, from) {
   if (d.k === 'throw') {
     if (!['water', 'banana'].includes(d.it) || typeof d.id !== 'string' || IT.fly.has(d.id) || !itOkV(d.s) || !itOkV(d.t)) return;
     const f = { id: d.id, it: d.it, by: d.by, team: vmTeamOf(d.by), S: new THREE.Vector3(...d.s), T: new THREE.Vector3(...d.t), h: clamp(+d.h || 1, 0.5, 8), dur: clamp(+d.dur || 1, 0.3, 3), t0: now, m: itMesh(d.it) };
-    itPos(f, 0, f.m.position); scene.add(f.m); IT.fly.set(d.id, f); itSfx('throw', f.S);
+    itNetPlan(f); itPos(f, 0, f.m.position); scene.add(f.m); IT.fly.set(d.id, f); itSfx('throw', f.S);
   } else if (d.k === 'shield') { if (d.on) { IT.shields.set(d.by, now + SHIELD_MS); itSfx('shield', itHead(d.by, new THREE.Vector3())); } else IT.shields.delete(d.by); }
   else if (d.k === 'pan' && d.off) {   // 平底鍋用完：鍋子「噗」一下不見
     const m = IT.vis.get(d.by + '|p'); if (m && m.visible) itBurst(m.position.clone(), '#C9CCD3', 12);
@@ -613,7 +626,15 @@ function itTick() {
   const now = performance.now(), dt = Math.min(0.05, IT.t ? (now - IT.t) / 1000 : 0); IT.t = now;
   if (itOn()) { const key = VM.sets ? VM.sets.join('-') : '0'; if (key !== IT.setKey) { IT.setKey = key; itNewSet(); } }
   for (const f of [...IT.fly.values()]) {
-    const u = (now - f.t0) / (f.dur * 1000); itPos(f, Math.min(1, u), f.m.position); f.m.rotation.x += dt * 9; f.m.rotation.z += dt * 5;
+    const u = (now - f.t0) / (f.dur * 1000); f.m.rotation.x += dt * 9; f.m.rotation.z += dt * 5;
+    if (f.net) {   // 撞網：網子前停住，往自己這邊彈一點掉下去
+      const t = (now - f.t0) / 1000 - f.net.u * f.dur; if (t < 0) { itPos(f, u, f.m.position); continue; }
+      if (!f.net.hit) { f.net.hit = 1; itSfx('net', f.net.P); }
+      const k = Math.min(t, f.net.tl); f.m.position.copy(f.net.P).addScaledVector(f.net.back, IT_NET_BACK * k).setY(f.net.P.y - 4.9 * k * k);
+      if (t >= f.net.tl && IT.fly.has(f.id)) itFlyEnd(f, true);
+      continue;
+    }
+    itPos(f, Math.min(1, u), f.m.position);
     if (u >= 1 && IT.fly.has(f.id)) itFlyEnd(f, true);
   }
   for (const b of [...IT.bananas.values()]) { if (now > b.until) itBananaGone(b); else if (itOn() && IT.bananas.has(b.id)) itBananaCheck(b); }
