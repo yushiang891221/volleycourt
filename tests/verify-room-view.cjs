@@ -48,7 +48,7 @@ const cut = (from, to) => { const a = html.indexOf(from), b = html.indexOf(to, a
 function game({ ranked = false, team = 0, third = true } = {}) {
   const toasts = [], timers = [], listeners = {};
   const c = { VM: { on: false }, walk: { on: true, keys: new Set(), paused: false, sit: null }, RP: { on: false }, LOBBY_MODE: false, VB: { npc: null }, TP: { manual: null }, SETM: {}, ROOM: null,
-    window: { __rkOn: false }, netRanked: () => ranked, vmMe: () => 'me', vmTeamOf: () => team, coarse: () => false, toast: (t) => toasts.push(t), setTimeout: (f) => timers.push(f), roomSpectator: () => team < 0, performance: { now: () => 0 },
+    window: { __rkOn: false }, netRanked: () => ranked, vmMe: () => 'me', vmTeamOf: () => team, coarse: () => false, toast: (t) => toasts.push(t), setTimeout: (f) => timers.push(f), roomSpectator: () => team < 0, funModeChanged: () => {}, performance: { now: () => 0 },
     VBSettings: { values: { third }, isOpen: false, key: (e) => e.key }, addEventListener: (n, f) => (listeners[n] ??= []).push(f), $: () => ({ hidden: true }), document: {} };
   vm.createContext(c);
   vm.runInContext(cut('const ROOM_VIEW = {', 'function isRoomHost()') + cut('function tpActive()', '\n') + cut("addEventListener('keydown', (e) => {\n  if (!walk.on", "addEventListener('blur', () => walk.keys.clear());") + ';globalThis.ROOM_VIEW=ROOM_VIEW;', c);
@@ -78,6 +78,31 @@ assert(/ROOM = null; \} ROOM_VIEW\.rule = 'free';/.test(html), '離開房間要�
 assert(!/ROOM_VIEW|roomViewLock/.test(read('server/match/game-core.mjs')), '只是畫面規則，不進伺服器核心');
 const ui = read('js/room-flow-ui.js');
 for (const [v, t] of [['free', '自由選擇'], ['first', '只能第一人稱'], ['third', '只能第三人稱']]) assert(ui.includes(`<option value="${v}">${t}</option>`));
-assert(/setView\(e\.target\.value\)/.test(ui) && /'room-best','room-view'\]/.test(ui), '不是房主、開始之後要鎖住');
+assert(/setView\(e\.target\.value\)/.test(ui) && /'room-best','room-view','room-fun'\]/.test(ui), '不是房主、開始之後要鎖住');
 assert(/#room-panel\{[^}]*max-height:calc\(100% - 88px\)[^}]*overflow-y:auto/.test(read('css/room-flow.css')), '手機橫放時設定面板要能捲動，才按得到最下面的選項');
 console.log('PASS 房主規定視角：同步、權限、換房主、舊版相容、積分賽、鎖定與還原');
+
+// ---- 2026-12-07 娛樂模式（一般／關燈）：跟視角一樣只有房主、等待中能改；同步給大家；看不懂的值當一般；積分賽一律一般
+{
+  const n = network(), host = n.add('host', true), guest = n.add('guest'); n.tick(1500);
+  assert.equal(host.snapshot.fun, 'none', '預設一般');
+  assert(!guest.setFun('dark'), '不是房主不能改'); assert(!host.setFun('disco'), '亂填不收');
+  assert(host.setFun('dark')); n.flush(); assert.equal(guest.snapshot.fun, 'dark', '同步給大家');
+  const late = n.add('late'); n.tick(400); assert.equal(late.snapshot.fun, 'dark', '後來加入的人也拿得到');
+  host.toggleReady(); n.flush(); host.begin(); n.flush(); assert(!host.setFun('none'), '選位中不能改');
+  host.pick(0); n.flush(); n.tick(16000); assert.equal(guest.snapshot.flow.phase, 'playing'); assert.equal(guest.snapshot.fun, 'dark');
+  host.end(); n.flush(); assert(host.setFun('none')); n.flush(); assert.equal(late.snapshot.fun, 'none');
+  late.receive({ e: 'state', order: ['host', 'guest', 'late'], speed: 0.7, count: 2, fun: 'future-mode', revision: 9999 }, 'host'); assert.equal(late.snapshot.fun, 'none', '新版房主送不認得的模式：當一般、整包照收');
+}
+{
+  const n = network(), host = n.add('host', true); n.add('guest'); n.tick(1500); assert(host.setFun('dark'));
+  assert(host.startPlanned({ picks: ['host', null, 'guest', null], court: 'c', count: 2, lv: 3, to: 15, bestOf: 1 })); assert.equal(host.snapshot.fun, 'none', '積分賽沒有娛樂模式');
+}
+{ // 遊戲端：比賽中才關燈、離開房間恢復
+  const g = read('src/gym/game/07-z-fun-mode.js'), net = read('src/gym/game/07-net.js');
+  assert(net.includes('function roomViewChanged(rules) {\n  funModeChanged(rules);'),'房間規則一變就通知娛樂模式');
+  assert(net.includes("ROOM_VIEW.rule = 'free'; funModeChanged(null);"), '離開房間恢復燈光');
+  assert(g.includes("f.phase === 'playing' && !netRanked()"), '只有比賽中、非積分賽');
+  assert(html.includes('function funDark(on)'), 'gym.html 要重新 build');
+}
+console.log('verify-room-view fun-mode ok');

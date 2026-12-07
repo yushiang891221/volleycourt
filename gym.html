@@ -8268,6 +8268,7 @@ function roomKeepSpectatorOut() {
 // ---- 房主規定比賽視角（2026-12-02 使用者）：比賽開始後，場上的人只能用第一（或第三）人稱；回到等待時解除，換回自己原本的視角。觀眾不限、積分賽一律自由
 const ROOM_VIEW = { rule: 'free', told: -1 };
 function roomViewChanged(rules) {
+  funModeChanged(rules);   // 娛樂模式（07-z-fun-mode.js）
   const f = rules.flow; ROOM_VIEW.rule = f.phase === 'playing' && !netRanked() && rules.view ? rules.view : 'free';
   if (ROOM_VIEW.rule === 'free' || ROOM_VIEW.told === f.round || !f.picks.includes(vmMe())) return;
   ROOM_VIEW.told = f.round; const round = f.round;
@@ -8300,7 +8301,7 @@ const NET_MAX = 20;
   latency: NET.lat.size ? Math.round([...NET.lat.values()].reduce((a,b) => a+b,0)/NET.lat.size) : null,
 }));
 const NET_COLORS = ['#F2B705', '#E5484D', '#3E63DD', '#30A46C', '#8E4EC6', '#F76B15', '#12A594', '#D6409F', '#0090FF', '#978365', '#E54666', '#46A758'];
-function loadScript(src) { return new Promise((ok, bad) => { const s2 = document.createElement('script'); s2.src = src; s2.onload = ok; s2.onerror = bad; document.head.appendChild(s2); }); }
+function loadScript(src, integrity) { return new Promise((ok, bad) => { const s2 = document.createElement('script'); if (integrity) { s2.integrity = integrity; s2.crossOrigin = 'anonymous'; } s2.src = src; s2.onload = ok; s2.onerror = bad; document.head.appendChild(s2); }); }
 // 流量保護：比賽每分鐘 660 則、其他時間 240 則；超量才放慢位置更新。
 const NETQ = { ts: [], slow: 1, warned: false, sent: 0 };
 // 連線量測（設定 → 顯示 FPS 時一起顯示）：收到幾筆、斷糧幾格（別人的動作緩衝空了）
@@ -8322,7 +8323,7 @@ async function ablyTransport(room, cid = NET.me) {
     return response.json();
   }
   let first = await requestToken();
-  if (!window.Ably) await loadScript('https://cdn.jsdelivr.net/npm/ably@2.20.0/build/ably.min.js');
+  if (!window.Ably) await loadScript('https://cdn.jsdelivr.net/npm/ably@2.20.0/build/ably.min.js', 'sha384-Exy570Krf7RW18/n7BG+MaboxanwideT/Sti10sPnnJUczgSDU76E30HWPCBfiaB');   // 12-07 資安：鎖內容指紋（jsdelivr、unpkg 兩邊比對過），被換掉瀏覽器就拒絕執行
   const client = new window.Ably.Realtime({ clientId: cid, echoMessages: false, authCallback: (_, callback) => {
     const result = first ? Promise.resolve(first) : requestToken();
     first = null;
@@ -8521,7 +8522,7 @@ function netLeave(quiet) {
   chatBubbles.clear();
   window.VBGameLobby?.leave();
   if (!NET.on) return;
-  if (ROOM) { ROOM.close(); ROOM = null; } ROOM_VIEW.rule = 'free';
+  if (ROOM) { ROOM.close(); ROOM = null; } ROOM_VIEW.rule = 'free'; funModeChanged(null);
   try { NET.tx.close(); } catch (e) { /* ignore */ }
   for (const id of [...NET.peers.keys()]) netDropPeer(id);
   NET.on = false; NET.tx = null; NET.ownBall = false;
@@ -9914,7 +9915,7 @@ function vmWireReceive(d, from) {
     ai.netOffset = d.at - d.time * 1000 - w.offset;
     vmAiSnapshot(ai, row, now);
   }
-  w.latest = d; VM.sc = d.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
+  w.latest = d; VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
   NET.hitN = d.seq; NET.hitBy = from; NET.ownBall = false;
   if (w.pending && (d.round !== w.pending.request.round || d.seq > w.pending.request.base)) w.pending = null;
   if (!d.ball) { if (!w.pending) { vmClearBalls(); VM.ball = null; } return; }
@@ -10179,6 +10180,52 @@ function netTick(dt, now) {
     if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
   }
 }
+// ---- 娛樂模式（2026-12-07 使用者）：自訂房間房主選一個，比賽開始才生效、回到等待就恢復；積分賽一律一般
+//   dark 關燈：全場暗到只剩人影，球變成螢光黃綠色會發光，球旁邊一顆點光源照亮附近的人和地板
+//   之後的黑布、道具也接在這裡（funModeChanged 從 07-net 的 roomViewChanged 呼叫，練習模式的本機房間也會走到）
+const FUN = { mode: 'none', save: null, light: null, at: new THREE.Vector3(0, 2, 0) };
+function funModeChanged(rules) {
+  const f = rules && rules.flow, mode = f && f.phase === 'playing' && !netRanked() ? rules.fun || 'none' : 'none';
+  if (mode === FUN.mode) return;
+  if (FUN.mode === 'dark') funDark(false);
+  FUN.mode = mode;
+  if (mode === 'dark') funDark(true);
+  if (window.wakeRender) window.wakeRender(500);
+}
+// 做法：後製加一道「整個畫面乘 DARK.k」（人物、牆、窗戶很多是不吃燈光的材質，只關燈壓不暗；
+//   three.js 0.160 的 AgX 色調也不吃 toneMappingExposure，所以不能用曝光）。在泛光之後、色調處理之前乘，球的發光暈開也一起算進去
+//   球的自發光、球旁的點光源再按比例調高 → 只有球和球附近是亮的；名條、介面是網頁元素不受影響
+const DARK = { k: 0.025, glow: 30, light: 60 };   /* AgX 會把暗部拉亮，k 要很小才像關燈 */
+const funDimPass = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, k: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform float k; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(c.rgb * k, c.a); }',
+});
+funDimPass.enabled = false;
+composer.insertPass(funDimPass, composer.passes.indexOf(outputPass));
+function funDark(on) {
+  if (on) {
+    FUN.save = { bg: scene.background, ball: { e: ballMat.emissive.getHex(), map: ballMat.emissiveMap, i: ballMat.emissiveIntensity } };
+    funDimPass.uniforms.k.value = DARK.k; funDimPass.enabled = true; scene.background = new THREE.Color('#000000');
+    ballMat.emissive.set('#C8FF2E'); ballMat.emissiveMap = BALL_TEX.map; ballMat.emissiveIntensity = DARK.glow; ballMat.needsUpdate = true;
+    if (!FUN.light) FUN.light = new THREE.PointLight('#D6FF70', DARK.light, 9, 1.6);
+    scene.add(FUN.light);
+  } else {
+    const s = FUN.save; if (!s) return;
+    funDimPass.enabled = false; scene.background = s.bg;
+    ballMat.emissive.setHex(s.ball.e); ballMat.emissiveMap = s.ball.map; ballMat.emissiveIntensity = s.ball.i; ballMat.needsUpdate = true;
+    if (FUN.light) scene.remove(FUN.light);
+    FUN.save = null;
+  }
+}
+// 點光源跟著比賽球（沒有比賽球就跟手上的球、最後一顆丟出去的球；都沒有就停在原地）
+function funDarkFollow() {
+  if (FUN.mode !== 'dark' || !FUN.light) return;
+  const m = (VM.ball && VM.ball.m) || walk.hold || (balls.length ? balls[balls.length - 1].m : null);
+  if (m) { if (m.userData.drawAt && m.userData.drawF >= frameNo - 1) FUN.at.copy(m.userData.drawAt); else m.getWorldPosition(FUN.at); }
+  FUN.light.position.copy(FUN.at);
+}
+{ const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { if (prev) prev.apply(this, a); funDarkFollow(); }; }
 // ---- 噴漆（12-07 使用者：像瓦羅蘭局內噴漆）
 //   T 輪盤選噴漆（12-07 起跟動作共用 4 格，Z 鍵和手機 🎨 拿掉）：在看著的地板（場內也可以）或牆上噴一張圖，大家都看得到
 //   比賽中只有死球、得分後、局間能噴（跟炫技動作同一個判斷）；噴上去留 15 秒再慢慢淡掉，開始打了還在也沒關係
