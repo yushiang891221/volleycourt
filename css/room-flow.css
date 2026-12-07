@@ -23,3 +23,16 @@ body:has(#room-panel:not([hidden])) #room-flow{display:none}
 #room-panel{top:74px;font-size:15px;max-height:calc(100% - 88px);box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;z-index:22}   /* 設定項目多、畫面矮（手機橫放）時在面板裡捲動，下面的「比賽視角」和「完成」才按得到 */
 /* 操作說明欄排在準備框下面，不被蓋住 */
 .walk-help{top:74px!important}   /* 12-07 準備框搬到下方中間，說明欄改固定在右上 ☰ 下面 */
+
+/* 12-07 使用者：手機的選位面板太大、整個畫面都被蓋住 → 手機改成中間一塊小卡、底色變淡看得到後面球場，說明文字收起來 */
+html body.touch-ui #room-pick{width:min(440px,56vw);max-height:86dvh;padding:8px 10px 10px;overflow:hidden}
+html body.touch-ui #room-pick::backdrop{background:rgba(6,12,23,.3);backdrop-filter:none}
+html body.touch-ui #room-pick h2{font-size:15px;margin:0;text-shadow:2px 2px 0 var(--po-clay,#D8583A)}
+html body.touch-ui #pick-clock{font-size:16px}
+html body.touch-ui #room-pick>p{display:none}
+html body.touch-ui #room-pick .pick-court{min-width:0;padding:17px 6px 6px;margin-top:4px}
+html body.touch-ui #room-pick .pick-half{height:min(48dvh,180px)}
+html body.touch-ui #room-pick .pick-half>b{top:-16px;font-size:11px}
+html body.touch-ui #room-pick .pick-slot{min-width:0;max-width:96px;padding:2px 5px;gap:0;font-size:9px;line-height:1.25;border-radius:7px}
+html body.touch-ui #room-pick .pick-avatar{width:22px;height:22px;font-size:11px;border-width:1.5px}
+html body.touch-ui #room-pick .pick-person{max-width:86px}
