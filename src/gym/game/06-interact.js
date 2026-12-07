@@ -428,7 +428,6 @@ function openCamView(camIt) {
   pc.position.set(camIt.x + (dx / dl) * 0.4, cy - 0.1, camIt.z + (dz / dl) * 0.4); pc.lookAt(aim.x, 0.6, aim.z);
   camView.it = camIt; camView.cam = pc; camView.last = 0;
   $('camview').hidden = false; $('cv-name').textContent = labelOf(camIt);
-  toast('智慧球場攝影機的即時畫面在右上角，可以邊走邊看；按「拍照」存下這一張');
 }
 function closeCamView() { camView.it = null; $('camview').hidden = true; }
 function renderCamView(now) {

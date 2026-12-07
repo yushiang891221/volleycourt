@@ -112,7 +112,7 @@ function render() {
 
 // 領到耳機就先戴上霧白（音樂跟著換）；T 恤四款讓玩家自己挑
 function extraTip(day) {
-  if (day === 1) { const eq = readEquip(); if (!eq.phones) { eq.phones = 1; saveEquip(eq); } return '。耳機已經戴上，到「球衣與裝備 → 耳機」換顏色（每個顏色的音樂都不一樣）'; }
+  if (day === 1) { const eq = readEquip(); if (!eq.phones) { eq.phones = 1; saveEquip(eq); } return '。耳機已經戴上'; }
   if (day === 7) return '。到「球衣與裝備 → 球衣」挑一款限量 T 恤穿上';
   return '';
 }
@@ -120,7 +120,7 @@ function extraTip(day) {
 async function pickTee() {
   const p = mk('dialog', 'lw7-dialog lw7-pick'); p.setAttribute('aria-label', '選一款限量 T 恤');
   const top = mk('div', 'lw7-top'), x = mk('button', 'lw7-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', '關閉'); x.onclick = () => p.close();
-  top.append(mk('span', 'eyebrow', 'DAY 7 · LIMITED 2026'), mk('h2', '', '選一款限量 T 恤'), mk('p', 'lw7-sub', '四款字選一款穿上。之後隨時可以在「球衣與裝備 → 球衣」換別款；比賽中照兩隊隊服。'), x);
+  top.append(mk('span', 'eyebrow', 'DAY 7 · LIMITED 2026'), mk('h2', '', '選一款限量 T 恤'), mk('p', 'lw7-sub', '四款字選一款穿上。'), x);
   const grid = mk('div', 'lw7-tees'), done = mk('button', 'orange lw7-claim', '先選一款'); done.type = 'button'; done.disabled = true; done.onclick = () => p.close();
   const cards = LIMITED_TEES.map((t, n) => {
     const c = mk('button', 'lw7-tee'); c.type = 'button';

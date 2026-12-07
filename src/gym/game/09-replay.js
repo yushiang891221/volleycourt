@@ -396,12 +396,12 @@ function hlSound(k, q, pos) {
 function hlReset() {
   HL.snd = []; rpPoolClear(); HL.buf = []; clearTimeout(HL.pendT); hlButton(false); HL.matchNo = (HL.matchNo || 0) + 1;
   const keep = HL.mine.filter((c) => !c.saved).slice(-30);
-  if (keep.length && performance.now() - (HL.keepT ?? -1e9) > 5000) HL.keepT = performance.now(), setTimeout(() => toast(`上一場還沒下載的 ${keep.length} 球得分精華先幫你留著，打完這場可以一起下載`, 4200), 3800);   // 晚一點說：不然被「比賽開始」的提示蓋掉
+  if (keep.length && performance.now() - (HL.keepT ?? -1e9) > 5000) HL.keepT = performance.now();   // 晚一點說：不然被「比賽開始」的提示蓋掉
   HL.mine = keep; if (!keep.length) { HL.ids.clear(); HL.nid = 0; }
 }
 function hlTick(now) {
   if (VM.on && !HL.wasOn) { HL.wasOn = true; hlReset(); }
-  else if (!VM.on && HL.wasOn) { HL.wasOn = false; HL.buf = []; if (HL.mine.length) { hlButton(true); toast(`比賽結束：你有 ${HL.mine.length} 球得分精華，結算畫面上有下載按鈕（關掉後在右下角）`, 4500); } }
+  else if (!VM.on && HL.wasOn) { HL.wasOn = false; HL.buf = []; if (HL.mine.length) hlButton(true); }
   if (!VM.on) { if (RP_POOL.map.size) rpPoolClear(); return; }
   rpPoolWarm(now);
   if (RP.on || now - HL.last < 33) return;
@@ -889,7 +889,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 // 瀏覽器不讓鎖定滑鼠（有些內嵌視窗、舊瀏覽器）：改用按住拖曳轉頭，點一下照樣互動
 document.addEventListener('pointerlockerror', () => { walk.noLock = true; updateLockHint(); toast('這個瀏覽器不能鎖定滑鼠：改成按住滑鼠拖曳轉頭'); });
-function updateLockHint() { const h = $('wk-lock'); if (!h) return; h.hidden = !walk.on || coarse() || locked() || walk.paused || walk.noLock || !!window.__rkOn; const t = document.fullscreenElement || !document.documentElement.requestFullscreen ? '再點一下畫面：滑鼠變準心　Esc：放開滑鼠，再按一次離開全螢幕' : '點一下畫面：進入全螢幕（再點一下滑鼠變準心）'; if (h.textContent !== t) h.textContent = t; }
+function updateLockHint() { const h = $('wk-lock'); if (h) h.hidden = true; }   /* 12-07 使用者：全螢幕／準心提示拿掉 */
 document.addEventListener('fullscreenchange', () => updateLockHint());
 // 右側操作說明欄排在準備框下面（準備框高度會變）
 { const f = document.getElementById('room-flow'), put = () => { const r = f.getBoundingClientRect(), top = r.height ? Math.round(r.bottom + 8) : 74; document.documentElement.style.setProperty('--help-top', top + 'px'); }; if (f && window.ResizeObserver) { new ResizeObserver(put).observe(f); put(); } }   // 只在準備框大小變的時候量（原本每 0.5 秒量一次會讓整頁重排、遊戲一頓一頓）

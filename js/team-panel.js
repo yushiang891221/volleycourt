@@ -126,8 +126,7 @@ export async function openTeamHub({ api, progress } = {}) {
           ${t.applied ? `<button type="button" class="th-btn" data-op="cancelApply" data-id="${esc(t.id)}">取消申請</button>` : `<button type="button" class="th-btn orange" data-op="apply" data-id="${esc(t.id)}" ${t.open && t.members < t.cap && lv >= TEAM_LEVEL_REQ ? '' : 'disabled'}>申請加入</button>`}</div>`).join('') : '<p class="th-note">找不到球隊。</p>'}</div></div>
     </div></div>`;
   };
-  const levelTable = (now) => `<table class="th-levels">${TEAM_LEVELS.map((l) => `<tr class="${l.lv === now ? 'now' : ''}"><td>Lv${l.lv}</td><td>${l.exp.toLocaleString()} 經驗</td><td>${l.cap} 人</td><td>球衣 ${l.jerseys} 件</td><td>開放：${l.open}</td></tr>`).join('')}</table>
-    <p class="th-note">隊員開房比賽的經驗會算進球隊（每人每天最多 300）；捐 1 金幣＝1 球隊經驗＋1 球隊資金。</p>`;
+  const levelTable = (now) => `<table class="th-levels">${TEAM_LEVELS.map((l) => `<tr class="${l.lv === now ? 'now' : ''}"><td>Lv${l.lv}</td><td>${l.exp.toLocaleString()} 經驗</td><td>${l.cap} 人</td><td>球衣 ${l.jerseys} 件</td><td>開放：${l.open}</td></tr>`).join('')}</table>`;
   // ---------- 有球隊：分頁 ----------
   const drawTabs = () => { $q('.th-tabs').innerHTML = TABS.map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${n}${k === 'members' && apps.length ? ` (${apps.length})` : ''}</button>`).join(''); };
   const panes = {
@@ -138,7 +137,7 @@ export async function openTeamHub({ api, progress } = {}) {
       <div class="th-box"><h3>📰 球隊動態</h3><ul class="th-log">${team.log.length ? team.log.map((l) => `<li>${logText(l)}<small>${when(l.at)}</small></li>`).join('') : '<li class="th-note">還沒有動態。</li>'}</ul></div>
       <div class="th-box"><h3>📈 球隊等級</h3>${levelTable(team.level)}</div>
     </div><div>
-      <div class="th-box"><h3>🪙 捐金幣給球隊</h3><p class="th-note">你有 🪙 ${(prog.coins | 0).toLocaleString()}。捐 1 金幣＝1 球隊經驗＋1 球隊資金（資金用來在球隊商店買全隊共用的東西）。</p>
+      <div class="th-box"><h3>🪙 捐金幣給球隊</h3><p class="th-note">你有 🪙 ${(prog.coins | 0).toLocaleString()}。捐 1 金幣＝1 球隊經驗＋1 球隊資金。</p>
         <div class="th-row"><input type="number" id="th-amount" min="1" max="100000" step="1" placeholder="金額" style="max-width:140px"><button type="button" class="th-btn orange" data-op="donate">捐款</button></div></div>
       <div class="th-box"><h3>🔑 邀請碼</h3><span class="th-code">${esc(team.code)}</span> <button type="button" class="th-btn" data-op="copy">複製</button>
         <p class="th-note">給朋友輸入就能直接加入。</p>
@@ -152,11 +151,10 @@ export async function openTeamHub({ api, progress } = {}) {
       <div class="th-box"><h3>⚙️ ${isOwner() ? '隊長設定' : '我的球隊'}</h3>
         ${isOwner() ? `<div class="th-row"><input type="text" id="th-rename" maxlength="12" value="${esc(team.name)}" style="max-width:220px"><button type="button" class="th-btn" data-op="rename">改隊名</button></div>` : ''}
         <div class="th-row"><button type="button" class="th-btn red" data-op="leave">離開球隊</button>${isOwner() ? '<button type="button" class="th-btn red" data-op="disband">解散球隊</button>' : ''}</div>
-        <p class="th-note">離開後 24 小時內不能加入或建立別的球隊。${isOwner() ? '隊長離開會自動交給副隊長（沒有就交給最早加入的隊員）。' : ''}</p></div>`,
+        </div>`,
     jersey: () => {
       const n = team.jerseyCap || TEAM_LEVELS[team.level - 1].jerseys, list = team.jerseys || [];   // 等級＋商店買的球衣格
       return `<div class="th-box"><h3>👕 球隊球衣（${list.length} / ${n} 件）</h3>
-        <p class="th-note">${isMgr() ? '隊長、副隊長可以設計。' : '隊長、副隊長負責設計。'}球隊 Lv${team.level} 可以有 ${n} 件，升級可以設計更多。隊員在「球衣與裝備」選要穿哪一件；退出球隊後球衣會留下當紀念（不能穿）。</p>
         <div class="th-jerseys">${Array.from({ length: n }, (_, i) => list[i]
           ? `<div class="th-jersey"><canvas data-jt="${i}"></canvas><b>球隊球衣 ${i + 1}</b>${team.myWear === i ? '<small>✓ 你正在穿</small>' : ''}<div class="th-row">
               <button type="button" class="th-btn${team.myWear === i ? '' : ' orange'}" data-op="wearJ" data-id="${i}">${team.myWear === i ? '脫下' : '穿這件'}</button>
@@ -170,13 +168,13 @@ export async function openTeamHub({ api, progress } = {}) {
       const item = (key, arg, icon, name, desc, price, have, max) => { const full = have >= max, poor = funds < price;
         return `<div class="th-item"><span class="th-item-ic">${icon}</span><b>${name}</b><small>${desc}</small><span class="th-price">🪙 ${price.toLocaleString()}</span>
           <button type="button" class="th-btn orange" data-op="buy" data-id="${key}" data-arg="${esc(arg || '')}" data-name="${esc(name)}" data-price="${price}" ${!owner || full || poor ? 'disabled' : ''}>${full ? (max > 1 ? `已買滿（${have}/${max}）` : '已擁有') : max > 1 ? `購買（${have}/${max}）` : '購買'}</button></div>`; };
-      return `<div class="th-box"><h3>🛒 球隊商店</h3><p class="th-note">用球隊資金購買，全隊共用。${owner ? '只有隊長可以購買。' : '只有隊長可以購買；隊員可以在「主頁」捐金幣增加球隊資金。'}球隊資金：🪙 ${funds.toLocaleString()}</p>
+      return `<div class="th-box"><h3>🛒 球隊商店</h3><p class="th-note">球隊資金：🪙 ${funds.toLocaleString()}</p>
         <div class="th-shop">
           ${item('jersey_slot', '', '👕', '額外球衣格', '球隊多 1 件球衣可以設計', 2000, team.extra_jerseys | 0, 3)}
           ${item('cap5', '', '👥', '擴充人數', '人數上限 +5', 3000, (team.extra_cap | 0) / 5, 2)}
           ${item('gold', '', '✨', '金色隊名', '隊名在球隊主頁和找球隊列表變成金色', 5000, team.gold_name ? 1 : 0, 1)}
         </div></div>
-        <div class="th-box"><h3>🏅 球隊徽章</h3><p class="th-note">每個 1,000，買了就顯示在隊名旁邊；${isMgr() ? '隊長、副隊長可以換成買過的其他徽章。' : '隊長、副隊長可以換。'}</p>
+        <div class="th-box"><h3>🏅 球隊徽章</h3><p class="th-note">每個 1,000。</p>
         <div class="th-shop">${BADGES.map((b) => owned.includes(b)
           ? `<div class="th-item${team.badge === b ? ' on' : ''}"><span class="th-item-ic">${b}</span><b>${team.badge === b ? '使用中' : '已擁有'}</b>${isMgr() ? `<button type="button" class="th-btn" data-op="badge" data-arg="${team.badge === b ? '' : b}">${team.badge === b ? '不顯示' : '換成這個'}</button>` : ''}</div>`
           : item('badge', b, b, '徽章', '顯示在隊名旁邊', 1000, 0, 1)).join('')}</div></div>`;
@@ -194,7 +192,6 @@ export async function openTeamHub({ api, progress } = {}) {
       if (w) body = `<div class="th-war"><div class="th-vs"><b>${esc(team.name)}</b><span>VS</span><b>${esc(w.opponent)}</b></div>
           <p class="th-note">對手 Lv${w.opponentLevel}・積分 ${w.opponentPoints}。房間代碼 <span class="th-code">${esc(w.room)}</span>${w.host ? '（你們是房主隊：隊長先進房）' : ''}</p>
           <div class="th-row"><button type="button" class="th-btn orange" data-op="warEnter">🏐 進入球隊戰房間</button></div>
-          <p class="th-note">進房後兩隊各站一邊、按準備，由房主開始 6 對 6（人不夠由 AI 補）。打完由隊長或副隊長回報結果：</p>
           <p class="th-note">我們回報：${claimText(w.myClaim)}・對方回報：${claimText(w.theirClaim)}${w.status === 'reported' ? '（只有一隊回報的話，30 分鐘後照那一隊的結果）' : ''}</p>
           ${isMgr() ? `<div class="th-row"><button type="button" class="th-btn orange" data-op="warReport" data-id="1">我們贏了</button><button type="button" class="th-btn" data-op="warReport" data-id="0">我們輸了</button></div>` : ''}</div>`;
       else if (st.queued) body = `<div class="th-war"><p>🔍 正在找對手…（已經等 ${Math.max(0, Math.round((Date.now() - new Date(st.since)) / 1000))} 秒）</p><p class="th-note">先找等級差 1 以內的球隊，等越久放越寬。配到後這裡會出現房間。</p>

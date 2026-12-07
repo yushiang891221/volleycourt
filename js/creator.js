@@ -242,7 +242,7 @@ export function openCreator({ look = null, looks = null, background = 'assets/im
   }
   function fillGrid() {
     const c = CATS.find((x) => x.k === cat); gridEl.innerHTML = '';
-    hEl.innerHTML = `${c.name}<small>${c.k === 'sex' ? '男生、女生各存一套，換來換去都不會不見' : c.k === 'preview' ? '遊戲中按 T 換動作' : c.k === 'face' ? '臉的形狀：下巴、臉頰、眼距；眼型、眉型另外選' : c.k === 'eye' ? '眼睛的畫法和形狀' : c.k === 'brow' ? '眉毛的形狀，顏色在「眉毛顏色」' : c.k === 'hair' ? (L.sex ? '女生髮型' : '男生髮型') : c.k === 'sockColor' && !L.sock ? '沒穿襪子' : ''}</small>`;
+    hEl.innerHTML = `${c.name}<small>${c.k === 'sex' ? '' : c.k === 'preview' ? '遊戲中按 T 換動作' : c.k === 'face' ? '' : c.k === 'eye' ? '' : c.k === 'brow' ? '' : c.k === 'hair' ? (L.sex ? '女生髮型' : '男生髮型') : c.k === 'sockColor' && !L.sock ? '沒穿襪子' : ''}</small>`;
     if (c.k === 'num') {
       const box = document.createElement('div'); box.className = 'cc-num';
       box.innerHTML = `<div class="big">${L.num}</div><div class="cc-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '清除', 0, '⌫'].map((d) => `<b data-d="${d}">${d}</b>`).join('')}</div><div class="cc-sub">背號 0～99，印在球衣前後</div>`;

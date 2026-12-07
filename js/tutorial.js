@@ -156,11 +156,11 @@
       }
       if (phase === 'menu') {
         menu.innerHTML = '<h2>練習模式</h2><button class="vb-tut-exit" data-action="exit">回大廳</button><p class="vb-tut-lead">要怎麼練？</p><div class="vb-tut-cards">'
-          + '<section class="vb-tut-card vb-tut-main"><h3>📘 新手教學</h3><p>從移動、接球、舉球、攻擊、發球到攔網，六段一步一步帶你做一遍，每一步都會提示要按哪個鍵。</p>'
+          + '<section class="vb-tut-card vb-tut-main"><h3>📘 新手教學</h3><p>六段基本操作教學。</p>'
           + '<button class="vb-tut-big" data-action="lessons">選擇教學</button></section>'
-          + '<section class="vb-tut-card"><h3>🏐 自由練習</h3><p>自己拿球發球、叫陪練舉球或對碰。靠近球車可拖著走，再放到場邊取球。</p>'
+          + '<section class="vb-tut-card"><h3>🏐 自由練習</h3><p>自己發球、叫陪練舉球或對碰。</p>'
           + '<button class="vb-tut-big" data-action="free">開始自由練習</button></section>'
-          + '<section class="vb-tut-card"><h3>🎯 專項練習</h3><p>選擇攻擊、舉球、攔網或防守，讓電腦重複餵球，專心練一個動作。</p><button class="vb-tut-big" data-action="setup">選擇專項</button></section></div>';
+          + '<section class="vb-tut-card"><h3>🎯 專項練習</h3><p>電腦重複餵球，專練一個動作。</p><button class="vb-tut-big" data-action="setup">選擇專項</button></section></div>';
       }
       const next = sections[sections.indexOf(section) + 1];
       const body = phase === 'complete'

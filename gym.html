@@ -971,17 +971,17 @@ body.touch-ui .vpad { right: max(44px, env(safe-area-inset-right, 0px)); bottom:
 @media (max-width: 720px) { .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) { left: max(8px, env(safe-area-inset-left, 0px)); top: 18vh; width: min(210px, 42vw); max-width: 42vw; padding: 5px; gap: 4px; } .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button { font-size: 11px; padding: 4px 6px; } }
 /* 陪練選項：套用大廳面板／按鈕的海報風，並放大觸控尺寸 */
 .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) {
-  width: min(340px, calc(100vw - 36px)); max-width: min(90vw, 360px); padding: 12px; gap: 10px;
+  width: min(200px, calc(100vw - 36px)); max-width: min(90vw, 220px); padding: 8px; gap: 6px;   /* 12-07 使用者：陪練按鈕太大，縮小 */
   background: var(--po-dots), linear-gradient(145deg, rgba(18,38,77,.97), rgba(11,27,58,.97)); color: var(--po-cream);
   border: 2px solid var(--po-ink); border-radius: 7px; box-shadow: 0 0 0 3px var(--po-cream), 8px 8px 0 3px rgba(16,23,35,.62);
   backdrop-filter: blur(8px);
 }
 .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button {
-  width: 100%; min-height: 50px; padding: 10px 14px; justify-content: flex-start; gap: 10px;
+  width: 100%; min-height: 32px; padding: 5px 10px; justify-content: flex-start; gap: 6px;
   color: var(--po-cream); background: var(--po-dots), var(--po-teal); border: 2px solid var(--po-ink); border-radius: 4px;
   box-shadow: 0 0 0 2px rgba(255,244,223,.72), 3px 3px 0 rgba(16,23,35,.65);
   clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
-  font-size: clamp(15px, 1.25vw, 18px); font-weight: 900; line-height: 1.25;
+  font-size: 13px; font-weight: 900; line-height: 1.2;
 }
 .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button[data-npc="pepper"] { background: var(--po-dots), var(--po-blue); }
 .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button[data-npc="off"] { background: var(--po-dots), var(--po-clay); }
@@ -990,8 +990,8 @@ body.touch-ui .vpad { right: max(44px, env(safe-area-inset-right, 0px)); bottom:
 .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button:hover { filter: brightness(1.12); transform: translateY(-1px); }
 .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button:focus-visible { outline: 3px solid var(--po-cream); outline-offset: 3px; }
 @media (max-width: 720px) {
-  .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) { left: max(12px, env(safe-area-inset-left, 0px)); width: min(340px, calc(100vw - 24px)); max-width: calc(100vw - 24px); padding: 9px; gap: 8px; }
-  .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button { min-height: 48px; padding: 10px 13px; font-size: 16px; }
+  .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) { left: max(12px, env(safe-area-inset-left, 0px)); width: min(200px, calc(100vw - 24px)); max-width: calc(100vw - 24px); padding: 7px; gap: 5px; }
+  .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button { min-height: 36px; padding: 5px 10px; font-size: 13px; }
 }
 .tlay[hidden], .tlay-bar[hidden] { display: none; }
 .tlay-bar { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: rgba(15,23,36,.88); color: #fff; font-size: 12px; z-index: 40; }
@@ -1008,13 +1008,13 @@ body.touch-ui .walk-ui:has(#rk-menu:not([hidden])) #wk-use { display: none !impo
   body.touch-ui .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) {
     box-sizing: border-box; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
     left: max(8px, env(safe-area-inset-left, 0px)); right: auto; top: clamp(48px, 11vh, 72px); bottom: auto;
-    width: min(240px, 42vw); max-width: calc(100vw - 16px); max-height: min(42dvh, 220px);
-    overflow: auto; padding: 8px; gap: 6px; transform: none;
+    width: min(170px, 32vw); max-width: calc(100vw - 16px); max-height: min(42dvh, 220px);   /* 12-07 使用者：手機陪練按鈕再小 */
+    overflow: auto; padding: 5px; gap: 4px; transform: none;
   }
   body.touch-ui .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) > span { grid-column: 1 / -1; font-size: 11px; }
   body.touch-ui .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button {
-    box-sizing: border-box; min-width: 0; min-height: clamp(34px, 8vh, 40px); padding: 5px 6px;
-    justify-content: center; gap: 4px; white-space: nowrap; font-size: clamp(10px, 2.7vh, 12px); line-height: 1.15;
+    box-sizing: border-box; min-width: 0; min-height: clamp(24px, 6vh, 28px); padding: 3px 5px;
+    justify-content: center; gap: 3px; white-space: nowrap; font-size: clamp(10px, 2.6vh, 11px); line-height: 1.1;
   }
   body.touch-ui.touch-more .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) {
     top: calc(max(8px, env(safe-area-inset-top, 0px)) + clamp(92px, 18vh, 120px));
@@ -1129,10 +1129,10 @@ body.touch-ui .walk-ui:has(#rk-menu:not([hidden])) #wk-use { display: none !impo
   body.touch-ui .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) {
     box-sizing: border-box; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
     left: max(8px, env(safe-area-inset-left, 0px)); right: auto; top: max(8px, env(safe-area-inset-top, 0px)); bottom: auto;
-    width: min(320px, 88vw); max-height: min(54dvh, 420px); overflow: auto; padding: 9px; gap: 7px;
+    width: min(220px, 62vw); max-height: min(54dvh, 420px); overflow: auto; padding: 6px; gap: 4px;
   }
   body.touch-ui .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) > span { grid-column: 1 / -1; }
-  body.touch-ui .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button { min-height: 40px; padding: 6px 8px; font-size: 12px; }
+  body.touch-ui .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button { min-height: 28px; padding: 3px 6px; font-size: 11px; }
 }
 /* 使用者 12-05：手機教學面板再往左一點、小一點 */
 body.touch-ui .vb-tut-panel { left: max(4px, calc(env(safe-area-inset-left, 0px) * .35)); top: max(4px, env(safe-area-inset-top, 0px)); width: min(210px, 25vw); max-height: min(30dvh, 160px); padding: 5px 7px; font-size: 10px; line-height: 1.4; }
@@ -1442,7 +1442,7 @@ body.touch-ui.vm-live .vm-hud .vm-sb { transform: translateY(calc(-100% - 12px))
         <div class="pc-bar"><span class="pc-start">🏐 Play One</span><span class="pc-tasks" id="pc-tasks"></span><span class="pc-clock" id="pc-clock"></span><button type="button" id="pc-off">離開電腦（Esc）</button></div>
       </div></div></div>
       <div class="camview" id="camview" hidden><canvas id="cv-canvas" width="640" height="360"></canvas><div class="cv-row"><b id="cv-name"></b><button type="button" id="cv-rec">● 錄影</button><button type="button" id="cv-play" disabled>▶ 球路回放</button><button type="button" id="cv-snap">拍照</button><button type="button" id="cv-big">放大</button><button type="button" id="cv-x" aria-label="關閉">✕</button></div></div>
-      <div class="wk-lock" id="wk-lock" hidden>點一下畫面：全螢幕；再點一下：滑鼠變準心　Esc：放開滑鼠，再按一次離開全螢幕</div>
+      <div class="wk-lock" id="wk-lock" hidden></div>
       <div class="vmodal" id="vmodal" hidden><div class="vbox"><video id="vplayer" controls playsinline preload="none"></video><div class="vrow"><b id="vtitle"></b><button type="button" id="vclose">關閉（Esc）</button></div></div></div>
       <div class="vmodal" id="pmodal" hidden><div class="vbox"><img id="pimg" alt="智慧球場攝影機拍到的你"><div class="vrow"><b>智慧球場攝影機</b><a id="pdl" class="btn" download="智慧球場.jpg">下載照片</a><button type="button" id="pclose">關閉（Esc）</button></div></div></div>
       <div class="wk-use" id="wk-use" hidden></div>
@@ -7101,7 +7101,6 @@ function openCamView(camIt) {
   pc.position.set(camIt.x + (dx / dl) * 0.4, cy - 0.1, camIt.z + (dz / dl) * 0.4); pc.lookAt(aim.x, 0.6, aim.z);
   camView.it = camIt; camView.cam = pc; camView.last = 0;
   $('camview').hidden = false; $('cv-name').textContent = labelOf(camIt);
-  toast('智慧球場攝影機的即時畫面在右上角，可以邊走邊看；按「拍照」存下這一張');
 }
 function closeCamView() { camView.it = null; $('camview').hidden = true; }
 function renderCamView(now) {
@@ -10796,12 +10795,12 @@ function hlSound(k, q, pos) {
 function hlReset() {
   HL.snd = []; rpPoolClear(); HL.buf = []; clearTimeout(HL.pendT); hlButton(false); HL.matchNo = (HL.matchNo || 0) + 1;
   const keep = HL.mine.filter((c) => !c.saved).slice(-30);
-  if (keep.length && performance.now() - (HL.keepT ?? -1e9) > 5000) HL.keepT = performance.now(), setTimeout(() => toast(`上一場還沒下載的 ${keep.length} 球得分精華先幫你留著，打完這場可以一起下載`, 4200), 3800);   // 晚一點說：不然被「比賽開始」的提示蓋掉
+  if (keep.length && performance.now() - (HL.keepT ?? -1e9) > 5000) HL.keepT = performance.now();   // 晚一點說：不然被「比賽開始」的提示蓋掉
   HL.mine = keep; if (!keep.length) { HL.ids.clear(); HL.nid = 0; }
 }
 function hlTick(now) {
   if (VM.on && !HL.wasOn) { HL.wasOn = true; hlReset(); }
-  else if (!VM.on && HL.wasOn) { HL.wasOn = false; HL.buf = []; if (HL.mine.length) { hlButton(true); toast(`比賽結束：你有 ${HL.mine.length} 球得分精華，結算畫面上有下載按鈕（關掉後在右下角）`, 4500); } }
+  else if (!VM.on && HL.wasOn) { HL.wasOn = false; HL.buf = []; if (HL.mine.length) hlButton(true); }
   if (!VM.on) { if (RP_POOL.map.size) rpPoolClear(); return; }
   rpPoolWarm(now);
   if (RP.on || now - HL.last < 33) return;
@@ -11289,7 +11288,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 // 瀏覽器不讓鎖定滑鼠（有些內嵌視窗、舊瀏覽器）：改用按住拖曳轉頭，點一下照樣互動
 document.addEventListener('pointerlockerror', () => { walk.noLock = true; updateLockHint(); toast('這個瀏覽器不能鎖定滑鼠：改成按住滑鼠拖曳轉頭'); });
-function updateLockHint() { const h = $('wk-lock'); if (!h) return; h.hidden = !walk.on || coarse() || locked() || walk.paused || walk.noLock || !!window.__rkOn; const t = document.fullscreenElement || !document.documentElement.requestFullscreen ? '再點一下畫面：滑鼠變準心　Esc：放開滑鼠，再按一次離開全螢幕' : '點一下畫面：進入全螢幕（再點一下滑鼠變準心）'; if (h.textContent !== t) h.textContent = t; }
+function updateLockHint() { const h = $('wk-lock'); if (h) h.hidden = true; }   /* 12-07 使用者：全螢幕／準心提示拿掉 */
 document.addEventListener('fullscreenchange', () => updateLockHint());
 // 右側操作說明欄排在準備框下面（準備框高度會變）
 { const f = document.getElementById('room-flow'), put = () => { const r = f.getBoundingClientRect(), top = r.height ? Math.round(r.bottom + 8) : 74; document.documentElement.style.setProperty('--help-top', top + 'px'); }; if (f && window.ResizeObserver) { new ResizeObserver(put).observe(f); put(); } }   // 只在準備框大小變的時候量（原本每 0.5 秒量一次會讓整頁重排、遊戲一頓一頓）
@@ -13756,7 +13755,7 @@ function vbNpcToggle(mode) {
   const el = document.createElement('div'); el.className = 'mp-tag'; el.textContent = mode === 'pepper' ? '陪練對碰' : '陪練舉球'; const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag); scene.add(av.g);
   VB.npc = { mode, av, tag, ch: npcCh, c: ct.c, sg, x: home[0], z: home[1], home, vx: 0, vz: 0, up: 0, n: 0 };
   if (mode === 'pepper') { const ax = home[0] - walk.x, az = home[1] - walk.z; walk.turn = { yaw: Math.atan2(-ax, -az), t: 0.4 }; }
-  toast(mode === 'pepper' ? '對碰：拿球面向他按 F 拋給他 → 他墊給你；你舉給他（1）他就打你、你扣他（左鍵）他就接起來給你、你墊給他（V）他就舉給你' : '陪練來了：把球拋給他（F）或接到網前（V），他會舉給你。你站左邊就前舉、靠近他就快攻、站右邊就後舉', 6000);
+  toast(mode === 'pepper' ? '對碰：拿球面向他按 F 拋給他' : '陪練來了：把球拋給他（F），他會舉給你', 6000);
 }
 function vbPep() { return VB.npc && VB.npc.mode === 'pepper' && !VM.on ? VB.npc : null; }
 function vbNpcStep(dt) {
@@ -14648,12 +14647,10 @@ function vmOpenMenu(c) {
   const oppTxt = opps.length ? `${opps.map((q) => esc(q.n)).join('＋')}${opps.length < 2 ? '＋AI' : ''}` : 'AI 隊', m = $('rk-menu');
   m.innerHTML = `<div class="rk-box"><h3>🏖️ 2 對 2 沙排</h3>
     <div class="rk-seg"><button type="button" data-vmmode="2" aria-pressed="true">2 對 2 沙排</button><button type="button" data-vmmode="6">6 對 6 室內</button></div>
-    <p class="rk-sub">${NET.on ? `你這半場：<b style="color:#fff">你${mates[0] ? '、' + esc(mates[0].n) : ''}</b>　對面半場：<b style="color:#fff">${opps.length ? opps.map((q) => esc(q.n)).join('、') : '沒有人'}</b>　（站在哪個半場就是哪一隊，人不夠的位置由 AI 補）` : '要跟朋友打：先開「多人連線」、進同一個房間，隊友站你這半場、對手站對面半場，再按一次這個按鈕'}</p>
+    <p class="rk-sub">${NET.on ? `你這半場：<b style="color:#fff">你${mates[0] ? '、' + esc(mates[0].n) : ''}</b>　對面半場：<b style="color:#fff">${opps.length ? opps.map((q) => esc(q.n)).join('、') : '沒有人'}</b>` : '要跟朋友打：先開「多人連線」、進同一個房間，隊友站你這半場、對手站對面半場，再按一次這個按鈕'}</p>
     <p class="rk-sub">打到幾分</p><div class="rk-seg">${[7, 11, 15, 21, 25].map((n) => `<button type="button" data-vmto="${n}" aria-pressed="${VM_OPT.to === n}">${n} 分</button>`).join('')}</div>
     <p class="rk-sub">AI 強度（隊友和對手一樣）</p><div class="rk-seg">${vmLvChoices().map((k) => `<button type="button" data-vmlv="${k}" aria-pressed="${VM_OPT.lv === k}">${VM_LEVELS[k].name}</button>`).join('')}</div>
-    <p class="rk-sub">要贏 2 分，最多打到 ${VM_OPT.to + 2} 分。球落在哪一邊的場內那一邊失分；打出界是最後碰球的那一隊失分（攔網碰到出界＝打手出界，攻擊方得分）；同一隊最多碰 3 次。高手以上的 AI 會上網攔網。</p>
-    <div class="rk-btns">${mates[0] || opps.length ? `<button type="button" class="primary" data-vm="go">開始：你＋${mates[0] ? esc(mates[0].n) : 'AI'} 對 ${oppTxt}</button>` : ''}<button type="button"${mates[0] || opps.length ? '' : ' class="primary"'} data-vm="goai">開始：你＋AI 對 AI 隊</button><button type="button" data-vm="sta">⚙️ 體力設定</button><button type="button" data-vm="close">取消</button></div>
-    <p class="rk-sub" style="margin-top:10px">按住 V 接球（滑鼠左右轉手臂）、按住 Q 正舉／上手接球、E 背舉（按越久越大力，球到手上時放開）、W 助跑＋空白鍵起跳、空中按住滑鼠左鍵蓄力、放開扣球（金色格最強最準）、右鍵吊球、B 攔網、拿著球按左鍵發球</p></div>`;
+    <div class="rk-btns">${mates[0] || opps.length ? `<button type="button" class="primary" data-vm="go">開始：你＋${mates[0] ? esc(mates[0].n) : 'AI'} 對 ${oppTxt}</button>` : ''}<button type="button"${mates[0] || opps.length ? '' : ' class="primary"'} data-vm="goai">開始：你＋AI 對 AI 隊</button><button type="button" data-vm="sta">⚙️ 體力設定</button><button type="button" data-vm="close">取消</button></div></div>`;
   m.hidden = false; unlockMouse();
 }
 function vmStart(c, sg, mateId, opps = [], seats = null) {
@@ -14781,7 +14778,7 @@ function vmPrepServe(s = VM.sg) {
   if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
   const [x, z] = vmW(s * 9.8, -s * 1.0); walk.x = x; walk.z = z; vbClearAir();
   const [ax, az] = vmW(0, 0); walk.yaw = Math.atan2(-(ax - x), -(az - z)); walk.pitch = 0.05;
-  VM.grabOK = true; grabBall(); VM.grabOK = false; toast('輪到你發球：等裁判吹哨，8 秒內發出去。對面紅圈是落點（轉頭調左右、滾輪調深淺）。按住左鍵蓄力、放開拋球（短＝矮拋飄球、長＝高拋會轉），自己助跑起跳、空中按住左鍵打', 4600);
+  VM.grabOK = true; grabBall(); VM.grabOK = false;
 }
 function vmAiServe(...a) { return aiEngine().vmAiServe(...a); }   /* B3：AI 在 engine/ai.js */
 // ---- 觸球紀錄（只有開局的人判）
@@ -15166,15 +15163,12 @@ function vm6Menu(c, sg) {
   const m = $('rk-menu');
   m.innerHTML = `<div class="rk-box"><h3>🏐 6 對 6 室內排球</h3>
     <div class="rk-seg"><button type="button" data-vmmode="2">2 對 2 沙排</button><button type="button" data-vmmode="6" aria-pressed="true">6 對 6 室內</button></div>
-    <p class="rk-sub">你的位置（每隊：1 舉球、1 舉對、2 主攻、2 中間手）</p><p class="rk-sub" style="font-size:12px;opacity:.85">位置能力｜舉球：舉球時按右鍵貼網吊到對面三米線中間｜大砲：蓄力條有紫色區，打到是超強重扣（發球沒有）｜中間手：跳起來滯空比較久｜舉對：幫忙舉球不太會連擊，蓄力條也有紫色區（力道比大砲小）</p><div class="rk-seg">${roleBtns(VM_OPT.role, (r) => `data-vmrole="${r}"`)}</div>
+    <p class="rk-sub">你的位置（每隊：1 舉球、1 舉對、2 主攻、2 中間手）</p><div class="rk-seg">${roleBtns(VM_OPT.role, (r) => `data-vmrole="${r}"`)}</div>
     ${peers.length ? `<p class="rk-sub">房間裡的朋友</p>${peers.map((p2) => `<div class="vm6-peer"><span>${esc(p2.n)}</span><div class="rk-seg">${[[0, '我方'], [1, '對方'], [-1, '不參加']].map(([v, l]) => `<button type="button" data-vmpt="${p2.id}|${v}" aria-pressed="${asg[p2.id].team === v}">${l}</button>`).join('')}</div>${asg[p2.id].team >= 0 ? `<div class="rk-seg">${roleBtns(asg[p2.id].role, (r) => `data-vmpr="${p2.id}|${r}"`)}</div>` : ''}</div>`).join('')}` : `<p class="rk-sub">要跟朋友打：先開「多人連線」進同一個房間，再按一次這個按鈕就能幫每個人選隊伍和位置</p>`}
     <p class="rk-sub">局數</p><div class="rk-seg">${[[1, '一局'], [3, '三戰兩勝'], [5, '五戰三勝']].map(([n, l]) => `<button type="button" data-vmsets="${n}" aria-pressed="${VM_OPT.sets === n}">${l}</button>`).join('')}</div>
     <p class="rk-sub">每局幾分（決勝局 15 分）</p><div class="rk-seg">${[15, 20, 25].map((n) => `<button type="button" data-vmto6="${n}" aria-pressed="${VM_OPT.to6 === n}">${n} 分</button>`).join('')}</div>
     <p class="rk-sub">AI 強度（隊友和對手一樣）</p><div class="rk-seg">${vmLvChoices().map((k) => `<button type="button" data-vmlv="${k}" aria-pressed="${VM_OPT.lv === k}">${VM_LEVELS[k].name}</button>`).join('')}</div>
-    <p class="rk-sub">正式規則：要贏 2 分、每局換場、決勝局 8 分換場；拿回發球權順時針輪轉、1 號位發球；左上角是輪轉表（藍色＝前排）。完整越位規則：發球那一下，後排要站在對應前排的後面、同一排由右到左照號位（每球開始會自動把你放到站位）；後排不能攔網，後排攻擊要在 3 公尺線後起跳。</p>
-    <p class="rk-sub">體力（畫面上的體力條；隊友腳下的圓環是隊友的體力）：每個動作耗多少、做自己專長少耗多少、回多快都可以在「⚙️ 體力設定」改。體力 30% 以下跳得比較矮、跑和扣都比較慢（AI 也一樣），但接、舉、吊永遠做得到——看隊友的體力決定誰接、舉給誰。</p>
-    <div class="rk-btns"><button type="button" class="primary" data-vm="go6">開始 6 對 6</button><button type="button" data-vm="sta">⚙️ 體力設定</button><button type="button" data-vm="close">取消</button></div>
-    <p class="rk-sub" style="margin-top:10px">按住 V 接球（滑鼠左右轉手臂）、按住 Q 正舉／上手接球、E 背舉（按越久越大力，球到手上時放開）、W 助跑＋空白鍵起跳、空中左鍵攻擊、右鍵吊球、B 攔網、拿著球按左鍵發球</p></div>`;
+    <div class="rk-btns"><button type="button" class="primary" data-vm="go6">開始 6 對 6</button><button type="button" data-vm="sta">⚙️ 體力設定</button><button type="button" data-vm="close">取消</button></div></div>`;
   m.hidden = false; unlockMouse();
 }
 function vm6Start(c, sg, asg = {}, seats = null) {

@@ -1784,7 +1784,7 @@ function vbNpcToggle(mode) {
   const el = document.createElement('div'); el.className = 'mp-tag'; el.textContent = mode === 'pepper' ? '陪練對碰' : '陪練舉球'; const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag); scene.add(av.g);
   VB.npc = { mode, av, tag, ch: npcCh, c: ct.c, sg, x: home[0], z: home[1], home, vx: 0, vz: 0, up: 0, n: 0 };
   if (mode === 'pepper') { const ax = home[0] - walk.x, az = home[1] - walk.z; walk.turn = { yaw: Math.atan2(-ax, -az), t: 0.4 }; }
-  toast(mode === 'pepper' ? '對碰：拿球面向他按 F 拋給他 → 他墊給你；你舉給他（1）他就打你、你扣他（左鍵）他就接起來給你、你墊給他（V）他就舉給你' : '陪練來了：把球拋給他（F）或接到網前（V），他會舉給你。你站左邊就前舉、靠近他就快攻、站右邊就後舉', 6000);
+  toast(mode === 'pepper' ? '對碰：拿球面向他按 F 拋給他' : '陪練來了：把球拋給他（F），他會舉給你', 6000);
 }
 function vbPep() { return VB.npc && VB.npc.mode === 'pepper' && !VM.on ? VB.npc : null; }
 function vbNpcStep(dt) {

@@ -143,7 +143,7 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
       '回到手機主畫面，點 <strong>Play One</strong> 圖示開始玩'];
     const g = make('m-gate');
     g.innerHTML = `<div class="m-in"><div class="m-logo"><img src="/assets/img/brand/apple-touch-180.png" alt=""><b>PLAY <i>ONE</i></b></div>
-<h1>先把 Play One 加到主畫面</h1><p class="m-sub">手機要從主畫面的圖示打開才能玩：全螢幕、畫面不會亂捲，操作比較順。</p>
+<h1>先把 Play One 加到主畫面</h1>
 <button type="button" class="m-btn" id="m-install" hidden>一鍵安裝 Play One</button>
 <ol>${steps.map((s, i) => `<li><span class="n">${i + 1}</span><span>${s}</span></li>`).join('')}</ol>
 <div class="m-ok" id="m-ok" hidden>安裝好了！回到手機主畫面，點 Play One 圖示開始玩。</div>

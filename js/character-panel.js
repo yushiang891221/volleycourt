@@ -174,7 +174,7 @@ export async function openEquipPanel() {
         <section class="eqx-mid"><nav class="eqx-tabs" role="tablist"></nav><div class="eqx-grid"></div><p class="eq-note eqx-hint"></p></section>
         <section class="eqx-right">
           <div class="eqx-box"><h3>🏅 玩家稱號</h3><div class="eqx-badge"><button type="button" data-tt="-1" aria-label="上一個">‹</button><div><div class="eqx-medal">🏆</div><b data-tt-name>不顯示稱號</b><small data-tt-desc></small></div><button type="button" data-tt="1" aria-label="下一個">›</button></div><button type="button" class="eqx-apply" data-tt-apply>套用這個稱號</button></div>
-          <div class="eqx-box"><h3>✨ 炫技輪盤（T）</h3><div class="eqx-wheel"></div><p class="eq-note">先點輪盤的一格，再到「炫技」分頁點要放的動作（最多 4 個）。遊戲中按住 T、滑鼠往左／右／上／下選。</p></div>
+          <div class="eqx-box"><h3>✨ 炫技輪盤（T）</h3><div class="eqx-wheel"></div></div>
         </section>
       </div></form>`;
     document.body.append(d);
@@ -227,9 +227,9 @@ export async function openEquipPanel() {
       const w = P.myWheel(), SLOT = ['左', '右', '上', '下'];
       const emos = emoList().map(({ k, e, ok, title }) => { const at = w.indexOf(k); return `<button type="button" class="eqx-item eqx-emo${at >= 0 ? ' on' : ''}${ok ? '' : ' lock'}" data-emo="${k}" aria-pressed="${at >= 0}"${ok ? '' : ' disabled'} title="${title}"><span class="eqx-ii" style="--t:#1d2a3d">${ok ? e.icon : '🔒'}</span><b>${esc(e.name)}</b>${at >= 0 ? `<i class="eqx-check eqx-slotmark">${SLOT[at]}</i>` : ''}${ok ? '' : `<small>${esc(title)}</small>`}</button>`; }).join('');
       const own = ownedSprays(), sprs = Object.entries(SPRAYS).map(([key, sp]) => { const wk = 'sp' + key, at = w.indexOf(wk), ok = own.includes(key); return `<button type="button" class="eqx-item eqx-emo eqx-spr${at >= 0 ? ' on' : ''}${ok ? '' : ' lock'}" data-emo="${wk}" aria-pressed="${at >= 0}"${ok ? '' : ' disabled'}><span class="eqx-ii" style="--t:#1d2a3d"><img class="eqx-ball" src="${(openEquipPanel._spr ||= {})[key] ||= drawSpray(key, 128).toDataURL()}" alt=""${ok ? '' : ' style="filter:grayscale(1);opacity:.5"'}></span><b>${esc(sp.name)}</b>${at >= 0 ? `<i class="eqx-check eqx-slotmark">${SLOT[at]}</i>` : ''}${ok ? '' : `<small>${esc(sp.from || '')}</small>`}</button>`; }).join('');
-      $q('.eqx-grid').innerHTML = `<p class="eqx-sec">T 輪盤只有 4 格：噴漆和動作一起選。先點右邊輪盤的一格，再點要放的。</p><h4 class="eqx-sec">🎨 噴漆</h4>${sprs}<h4 class="eqx-sec">🏃 動作</h4>${emos}`;
+      $q('.eqx-grid').innerHTML = `<h4 class="eqx-sec">🎨 噴漆</h4>${sprs}<h4 class="eqx-sec">🏃 動作</h4>${emos}`;
     }
-    $q('.eqx-hint').innerHTML = tab === 'jersey' ? `比賽中照兩隊隊服；球隊球衣在大廳、練習、走動時穿。球衣由球隊的隊長、副隊長在「球隊 → 球衣」設計。${team ? '' : '加入球隊後，球隊的球衣會出現在這裡。'}退出球隊後，球衣會留下當紀念（不能穿）。` : tab === 'spray' ? `T 輪盤：先點右邊輪盤的一格，再點這裡的噴漆或動作放進去，遊戲中按住 T 選。噴漆從七天任務第 2、4、6 天拿，噴在看著的地板或牆上，留 15 秒；比賽中只有死球、得分後、局間能噴，每 8 秒一次。${TEST_SITE ? '（測試站：三款都先給你試用）' : ''}` : tab === 'knee' ? '護膝會存在帳號裡。' : tab === 'phones' ? '七天任務第 1 天的禮物。每個顏色的音樂都不一樣：練習的背景音樂、比賽 DJ 會換成那個顏色的歌（大廳主題曲照舊）。' : tab === 'ball' ? `換球只會改你自己畫面上的球（比賽、練習、大廳都是）。新的球從「七天任務」拿。${TEST_SITE ? '（測試站：全部的球都先給你試用）' : ''}` : '之後商店買到的配件也會出現在這裡。';
+    $q('.eqx-hint').innerHTML = tab === 'jersey' ? '' : tab === 'spray' ? `${TEST_SITE ? '（測試站：三款都先給你試用）' : ''}` : tab === 'knee' ? '護膝會存在帳號裡。' : tab === 'phones' ? '' : tab === 'ball' ? `換球只會改你自己畫面上的球（比賽、練習、大廳都是）。新的球從「七天任務」拿。${TEST_SITE ? '（測試站：全部的球都先給你試用）' : ''}` : '之後商店買到的配件也會出現在這裡。';
   };
   const emoList = () => {
     const mailDate = prog.welcome_mail_claimed_at ? new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(prog.welcome_mail_claimed_at)) : '';

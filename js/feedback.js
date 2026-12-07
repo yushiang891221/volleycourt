@@ -11,7 +11,6 @@ export async function openFeedback() {
       <h2 id="feedback-title">匿名建議信箱</h2>
       <p>有想改善的玩法、遇到的問題，或想對我們說的話嗎？</p>
       <p><b>成功送出可獲得 500 金幣，每個帳號每週限一次。</b><br>台灣時間每週一 00:00 重置。</p>
-      <p class="muted">建議會寄給開發者，信中不附姓名、帳號或 Email。系統另記本週是否領獎。若想保持匿名，請勿在內容留下個人資料。</p>
       <label for="feedback-body">你的建議（10～2000 字）</label>
       <textarea id="feedback-body" rows="7" maxlength="4000" required placeholder="例如：希望練習模式可以調整球速，讓剛加入的玩家更容易熟悉接球……" style="display:block;box-sizing:border-box;width:100%;resize:vertical;padding:12px;font:inherit;color:inherit;background:rgba(0,0,0,.2);border:1px solid #748778;border-radius:10px"></textarea>
       <p data-count class="muted">0 / 2000 字</p>
