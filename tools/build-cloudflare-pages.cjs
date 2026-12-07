@@ -73,7 +73,7 @@ const gzList = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) walk(p);
-undefined
+    else if (/\.glb$/.test(e.name) && (/\.min\.glb$|_cuts\.glb$/.test(e.name) || path.basename(dir) === 'vroid')   /* 12-07：袖型模型也壓（js/avatar-real.js 改用 loadGlb） */) gzList.push(p);
   }
 })(path.join(output, 'assets', 'models'));
 let gzBefore = 0, gzAfter = 0;
