@@ -24,7 +24,7 @@ function network(){
 }
 (async()=>{
 await check('inline scripts and shared scripts compile',()=>{
- for(const f of ['gym.html','index.html','vbtv.html'])for(const m of read(f).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
+ for(const f of ['gym.html','index.html'])for(const m of read(f).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
   if(/importmap|application\/json|\bsrc=/.test(m[1]))continue;
   const r=spawnSync(process.execPath,['--check',...(/type="module"/.test(m[1])?['--input-type=module']:[])],{input:m[2],encoding:'utf8'});assert.equal(r.status,0,f+': '+r.stderr);
  }

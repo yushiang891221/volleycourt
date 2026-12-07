@@ -62,7 +62,7 @@ function startWalk() {
   updateLockHint();
   if (!walk.actWired) {
     walk.actWired = true; $('wk-act').addEventListener('click', () => doInteract());
-    $('vclose').addEventListener('click', closeModals); $('pclose').addEventListener('click', closeModals);
+    $('pclose').addEventListener('click', closeModals);
     $('cv-x').addEventListener('click', closeCamView); $('cv-snap').addEventListener('click', snapCamView);
     $('cv-rec').addEventListener('click', recToggle); $('cv-play').addEventListener('click', openReplay);
     $('rp-play').addEventListener('click', () => { if (RP.t >= RP.A.dur) RP.t = 0; rpSetPlay(!RP.playing); });
@@ -70,10 +70,6 @@ function startWalk() {
     for (const b of document.querySelectorAll('[data-rps]')) b.addEventListener('click', () => { RP.speed = Number(b.dataset.rps); for (const q of document.querySelectorAll('[data-rps]')) setPressed(q, q === b); });
     for (const b of document.querySelectorAll('[data-rpv]')) b.addEventListener('click', () => rpView(b.dataset.rpv));
     $('rp-dl').addEventListener('click', rpDownload); $('rp-x').addEventListener('click', closeReplay);
-    $('pc-desk').addEventListener('click', (e) => { const b = e.target.closest('[data-app]'); if (b) pcOpen(b.dataset.app); });
-    $('pc-tasks').addEventListener('click', () => $('pc-app').classList.toggle('min'));
-    $('pc-min').addEventListener('click', () => $('pc-app').classList.add('min'));
-    $('pc-close').addEventListener('click', pcClose); $('pc-off').addEventListener('click', closePC);
     $('wk-use').addEventListener('click', (e) => { const b = e.target.closest('[data-use],[data-rkopen],[data-npc],[data-vmopen]'), c = state.items.find((i) => i.id === $('wk-use').dataset.id); if (!b) return; if (b.dataset.rkopen) { rkOpenMenu(null); return; } if (!c) return; if (b.dataset.vmopen) { VM_OPT.mode = b.dataset.vmopen === '6' ? '6' : '2'; vmOpenMenu(c); } else if (b.dataset.npc) { vbNpcToggle(b.dataset.npc === 'off' ? null : b.dataset.npc); renderUseBar(c); } else if (b.dataset.rkopen) rkOpenMenu(c); else setCourtUse(c, b.dataset.use); });
     $('wk-use').addEventListener('pointerdown', (e) => e.stopPropagation());
     $('cv-big').addEventListener('click', () => { const b = $('camview').classList.toggle('big'); $('cv-big').textContent = b ? '縮小' : '放大'; });
@@ -95,7 +91,7 @@ function stopWalk() {
   vmStop();
   vbStop();
   walk.on = false; window.__walk = false; targetMark.visible = false; unlockMouse(); updateLockHint();
-  walk.sit = null; walk.focus = null; walk.off.clear(); setDark(false); closeModals(); closeCamView(); closePC(); netLeave(true); $('mp').hidden = true;
+  walk.sit = null; walk.focus = null; walk.off.clear(); setDark(false); closeModals(); closeCamView(); netLeave(true); $('mp').hidden = true;
   if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
   walk.spike = null; walk.serve = null; reachState = null; closeReplay(); if (REC.on) recToggle(); skill.mode = null; hands.visible = false; $('wk-combo').hidden = true;
   for (const id of [...winds.keys()]) removeWind(id);

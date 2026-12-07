@@ -15,7 +15,6 @@ function actionFor(t, it) {
   if (t === 'shoerack') return '放鞋子';
   if (t === 'panel') return '開／關全館的燈';
   if (t === 'tv') return '開／關電視';
-  if (t === 'desk') return '坐到電腦前';
   if (t === 'camera') return '看智慧球場即時畫面（可拍照）';
   if (t === 'whiteboard') return '看戰術板';
   if (t === 'sinkrow' || t === 'steelsink') return '洗手';
@@ -107,7 +106,7 @@ function updateFocus() {
   else if (skill.mode) t = '按住 Q 上手或 E 背舉，按越久越大力，球到手上時放開';
   else if (walk.serve) t = '';
   else if (walk.hold) t = coarse() ? (vbAtServeLine() ? '按住「扣」蓄力拋球（越久拋越高）・自動助跑起跳・空中按住「扣」打' : '按「扣」把球打出去') : vbAtServeLine() ? '按住左鍵蓄力拋球：短＝飄球、長＝高拋跳發・自己助跑起跳、空中按住左鍵打' : '左鍵扣球・Q／E 自拋舉球・X 拋給隊友';   /* 手機換成按鈕說法 */
-  else if (walk.sit) t = walk.sit.desk ? '打開電腦（走路就站起來）' : '站起來';
+  else if (walk.sit) t = '站起來';
   else if (walk.focus && walk.focus.kind === 'ball') t = walk.focus.label;   /* 只寫「撿起球」 */
   else if (walk.focus) t = `${walk.focus.label}・${walk.focus.kind === 'ball' ? '排球' : walk.focus.kind === 'door' ? (walk.focus.d.main ? '主入口' : '門') : labelOf(walk.focus.it)}`;
   else if (!window.VBTutorial?.active) t = '';   /* 12-07 使用者：「按住扣起跳蓄力…」這類說明不顯示 */
@@ -124,7 +123,7 @@ function doInteract(tg) {
   tg = tg || walk.focus;
   if (!walk.hold && !tg) { const nb = incomingBall('set'); if (nb) return hitWorldBall(nb, 'set'); }
   if (walk.hold) return skillPress('set');
-  if (walk.sit) return walk.sit.desk ? openPC() : standUp();
+  if (walk.sit) return standUp();
   if (!tg) return;
   if (tg.kind === 'ball') return pickBall(tg.b);
   if (tg.kind === 'door') { const dp = tg.point || null; if (dp) return reach(dp, () => toggleDoor(tg.d)); return toggleDoor(tg.d); }
@@ -176,14 +175,6 @@ function useItem(it, point, noReach) {
   if (['locker', 'cubby', 'lowcubby'].includes(t)) { toggleBag(it, point); return; }
   if (t === 'shoerack') { toast('鞋子放好了：球場只能穿室內球鞋'); return; }
   if (t === 'panel') { setDark(!walk.dark); toast(walk.dark ? '全館的燈關掉了（再按一次打開）' : '燈全部打開了'); return; }
-  if (t === 'desk') {
-    // 坐到辦公椅上、面向螢幕；再按 E 才打開電腦
-    const [sx, sz] = toWorldOf(it, -0.2, -0.62);
-    walk.sit = { x: sx, z: sz, eye: 1.2, it, desk: true }; walk.target = null; targetMark.visible = false;
-    walk.yaw = r + Math.PI; walk.pitch = -0.12;
-    toast('坐到電腦前了：按 F 打開電腦，走路就站起來');
-    return;
-  }
   if (t === 'camera') { openCamView(it); return; }
   if (t === 'whiteboard') { toast('戰術板上畫著 5-1 輪轉的站位（示意）'); return; }
   if (t === 'sinkrow' || t === 'steelsink') { washHands(it, point); return; }
@@ -330,83 +321,7 @@ function addPoint(side, flip) {
   drawScore();
 }
 drawScore();
-// ---- 電腦：像真的桌面——桌布、桌面圖示、視窗（標題列、最小化、關閉）、工作列與時鐘
-const PIKA_URL = 'https://gorisanson.github.io/pikachu-volleyball/zh/';
-const PC_APPS = {
-  pika: { name: '皮卡丘打排球', icon: '⚡', open: () => `<iframe src="${PIKA_URL}" title="皮卡丘打排球" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe><p class="pc-credit">遊戲：gorisanson/pikachu-volleyball（原作者網站，點一下遊戲畫面再用鍵盤玩）・<a href="${PIKA_URL}" target="_blank" rel="noopener">在新分頁開原作網站 ↗</a></p>` },
-  cctv: { name: '監視器', icon: '📹', open: () => cctvHtml() },
-  // 影音網站（vbtv.html）：版面像一般影音平台，能播的是球館頻道的影片，其他點開會說還沒上架
-  video: { name: '球館TV', icon: '📺', open: () => '<iframe class="full" src="vbtv.html" title="球館TV 影音網站" allow="autoplay; fullscreen" allowfullscreen></iframe>' },
-};
-const pc = { app: null, cams: [], camI: 0, last: 0, clockT: 0 };
-function openPC() {
-  $('pcwin').hidden = false; walk.paused = true; walk.keys.clear(); unlockMouse(); updateLockHint(); $('zcard').classList.add('out'); walk.zoneKey = '';
-  $('pc-desk').innerHTML = Object.entries(PC_APPS).map(([k, a]) => `<button type="button" class="pc-icon" data-app="${k}"><span>${a.icon}</span><b>${a.name}</b></button>`).join('');
-  pcClose(); pcClock();
-}
-function closePC() { pcClose(); $('pcwin').hidden = true; walk.paused = false; updateLockHint(); }
-function pcOpen(k) {
-  const a = PC_APPS[k]; pc.app = k;
-  $('pc-title').textContent = `${a.icon} ${a.name}`; $('pc-body').innerHTML = a.open(); $('pc-app').hidden = false; $('pc-app').classList.remove('min');
-  $('pc-tasks').innerHTML = `<button type="button" class="pc-task on" data-app="${k}">${a.icon} ${a.name}</button>`;
-  if (k === 'cctv') setupCctv();
-}
-function pcClose() { pc.app = null; pc.cams = []; $('pc-body').innerHTML = ''; $('pc-app').hidden = true; $('pc-tasks').innerHTML = ''; }
-function pcClock() { const el = $('pc-clock'); if (el) el.textContent = new Date().toLocaleString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }) + '\n' + new Date().toLocaleDateString('zh-TW'); }
-// 監視器：館內有幾支攝影機（智慧球場攝影機、安全監視器）就切幾格，每格輪流更新
-function cctvList() { return state.items.filter((i) => i.type === 'camera' || i.type === 'cctv'); }
-function cctvHtml() {
-  const list = cctvList();
-  if (!list.length) return '<p class="pc-empty">這座球館目前沒有可用的攝影機畫面。</p>';
-  const cols = list.length <= 1 ? 1 : list.length <= 4 ? 2 : list.length <= 9 ? 3 : 4;
-  return `<div class="cctv-bar"><b>錄影 ＋ 球路偵測</b><button type="button" id="pc-rec" class="${REC.on ? 'on' : ''}">${REC.on ? '■ 停止' : '● 錄影'}</button><button type="button" id="pc-play"${REC.on || REC.frames.length < 10 ? ' disabled' : ''}>▶ 球路回放</button><span>錄的是球和人的位置（不是影片檔），回放時可以再下載成影片</span></div><div class="cctv" style="grid-template-columns:repeat(${cols},1fr)">${list.map((it, i) => `<figure><canvas data-cam="${i}" width="480" height="270"></canvas><figcaption>CH${String(i + 1).padStart(2, '0')}・${esc(labelOf(it))}</figcaption></figure>`).join('')}</div>`;
-}
-function setupCctv() {
-  const H = state.building.H;
-  pc.cams = cctvList().map((it, i) => {
-    const def = CAT[it.type], y = it.type === 'cctv' ? (def.mountY || 3.2) : Math.min(H - 1.2, 5.5);
-    const courts = state.items.filter((c) => CAT[c.type].court);
-    const aim = it.type === 'camera' ? (courts.sort((a, b) => Math.hypot(a.x - it.x, a.z - it.z) - Math.hypot(b.x - it.x, b.z - it.z))[0] || { x: 0, z: 0 }) : null;
-    const cam = new THREE.PerspectiveCamera(it.type === 'camera' ? 78 : 70, 16 / 9, 0.1, 300);
-    if (aim) { const dx = aim.x - it.x, dz = aim.z - it.z, dl = Math.hypot(dx, dz) || 1; cam.position.set(it.x + (dx / dl) * 0.4, y - 0.1, it.z + (dz / dl) * 0.4); cam.lookAt(aim.x, 0.6, aim.z); }
-    else { const r = (it.rot * Math.PI) / 180, fx = Math.sin(r), fz = Math.cos(r); cam.position.set(it.x + fx * 0.3, y - 0.1, it.z + fz * 0.3); cam.lookAt(it.x + fx * 8, 0.8, it.z + fz * 8); }
-    return { it, cam, canvas: $('pc-body').querySelector(`canvas[data-cam="${i}"]`) };
-  });
-  pc.camI = 0;
-  if ($('pc-rec')) {
-    $('pc-rec').addEventListener('click', () => recToggle('pc'));
-    $('pc-play').addEventListener('click', () => { closePC(); openReplay(); });
-  }
-}
-function renderCctv(now) {
-  if (pc.app !== 'cctv' || !pc.cams.length || now - pc.last < 70) return;
-  pc.last = now;
-  const c = pc.cams[pc.camI++ % pc.cams.length]; if (!c.canvas) return;
-  const g = itemObjs.get(c.it.id), vis = g ? g.visible : true; if (g) g.visible = false;
-  avatar.position.set(walk.x, 0, walk.z); avatar.rotation.y = walk.yaw + Math.PI; avatar.visible = true;
-  const hv = hands.visible; hands.visible = false;
-  const src = renderer.domElement; c.cam.aspect = src.width / src.height; c.cam.updateProjectionMatrix();
-  realSync(); renderer.render(scene, c.cam);
-  const ctx = c.canvas.getContext('2d'), sw = Math.min(src.width, (src.height * 16) / 9), sh = (sw * 9) / 16;
-  ctx.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, c.canvas.width, c.canvas.height);
-  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, c.canvas.height - 22, c.canvas.width, 22); ctx.fillStyle = '#fff'; ctx.font = '13px monospace';
-  ctx.fillText(new Date().toLocaleString('zh-TW', { hour12: false }), 8, c.canvas.height - 7);
-  if (REC.on) {
-    const sec = Math.floor((now - REC.t0) / 1000), on = Math.floor(now / 500) % 2;
-    const X0 = c.canvas.width - 112; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(X0, 6, 104, 24);
-    if (on) { ctx.fillStyle = '#E5484D'; ctx.beginPath(); ctx.arc(X0 + 12, 18, 6, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px monospace'; ctx.fillText(`REC ${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`, X0 + 24, 23);
-  }
-  avatar.visible = false; hands.visible = hv; if (g) g.visible = vis;
-}
-// ---- 電腦：播影片
-const VIDEO_SRC = 'assets/video/nandian-2022-fcu-vs-nsysu-v2.mp4?v=2', VIDEO_TITLE = '2022 南電盃｜逢甲通訊 A vs 中山機電';
-function playVideo(title) {
-  const v = $('vplayer'); if (!v.src) v.src = VIDEO_SRC;
-  $('vtitle').textContent = title; $('vmodal').hidden = false; walk.keys.clear(); walk.paused = true; unlockMouse(); updateLockHint();
-  v.currentTime = 0; v.play().catch(() => {});
-}
-function closeModals() { const v = $('vplayer'); v.pause(); $('vmodal').hidden = true; $('pmodal').hidden = true; walk.paused = false; updateLockHint(); }
+function closeModals() { $('pmodal').hidden = true; walk.paused = false; updateLockHint(); }
 // ---- 智慧球場攝影機：從那支攝影機的位置拍你（畫面裡放一個你的人形）
 const avatar = (() => {
   const g = new THREE.Group(), skin = mat('#D9A57E'), jersey = mat('#F2B705', { roughness: 0.7 }), dark = mat('#22304A', { roughness: 0.7 });

@@ -451,37 +451,6 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 .mp-tag:not(.mp-shout) { box-sizing: border-box; width: 148px; text-align: center; overflow: hidden; text-overflow: ellipsis; }
 /* CSS2DRenderer writes inline display; visibility keeps this preference independent. */
 .hide-nametags .mp-tag:not(.mp-shout) { visibility: hidden; }
-.pcwin { position: absolute; inset: 0; z-index: 12; display: grid; place-items: center; background: rgba(8,12,18,.55); padding: 14px; }
-.pcwin[hidden] { display: none !important; }
-.pc-mon { width: min(1100px, 100%); aspect-ratio: 16 / 10; max-height: 100%; background: #0B0D10; border-radius: 14px; padding: 12px 12px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.6), inset 0 0 0 2px #22262C; }
-.pc-screen { position: relative; width: 100%; height: 100%; border-radius: 4px; overflow: hidden; background: radial-gradient(circle at 70% 30%, #2F5FA8 0, #1B2638 55%, #0E1420 100%); color: #fff; font-size: 13px; }
-.pc-screen::before { content: "Play One"; position: absolute; right: 28px; bottom: 56px; font-size: clamp(20px, 4vw, 44px); font-weight: 900; letter-spacing: .1em; color: rgba(242,183,5,.18); }
-.pc-desk { position: absolute; left: 14px; top: 14px; display: flex; flex-direction: column; gap: 10px; }
-.pc-icon { width: 92px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: transparent; border: 1px solid transparent; color: #fff; padding: 6px 4px; border-radius: 8px; min-height: 0; }
-.pc-icon:hover, .pc-icon:focus-visible { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.25); }
-.pc-icon span { font-size: 34px; line-height: 1; } .pc-icon b { font-size: 12px; font-weight: 600; text-shadow: 0 1px 2px #000; }
-.pc-app { position: absolute; left: 120px; right: 16px; top: 14px; bottom: 50px; background: #F4F6F8; color: #1B2638; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
-.pc-app[hidden], .pc-app.min { display: none !important; }
-.pc-tb { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: #E3E7EC; font-weight: 700; }
-.pc-tb span { flex: 1; } .pc-tb button { min-height: 0; padding: 2px 10px; }
-.pc-body { flex: 1; position: relative; overflow: auto; background: #000; }
-.pc-body iframe, .pc-body video { position: absolute; inset: 0 0 24px; width: 100%; height: calc(100% - 24px); border: 0; background: #000; }
-.pc-body iframe.full { inset: 0; height: 100%; background: #fff; }
-.pc-credit a { color: #F2B705; }
-.pc-credit { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; height: 24px; line-height: 24px; padding: 0 8px; font-size: 11px; color: #C9D1DC; background: #111; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pc-empty { color: #fff; padding: 20px; }
-.cctv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; background: #111820; color: #fff; font-size: 13px; }
-.cctv-bar button { min-height: 0; padding: 4px 12px; font-size: 13px; }
-.cctv-bar button.on { background: #E5484D; color: #fff; border-color: #E5484D; }
-.cctv-bar span { font-size: 11.5px; opacity: .65; }
-.cctv { display: grid; gap: 4px; padding: 4px; background: #000; min-height: 100%; align-content: start; }
-.cctv figure { margin: 0; position: relative; } .cctv canvas { width: 100%; height: auto; aspect-ratio: 16 / 9; display: block; background: #111; }
-.cctv figcaption { position: absolute; left: 6px; top: 4px; font: 12px monospace; color: #7BE0A5; text-shadow: 0 1px 2px #000; }
-.pc-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 8px; background: rgba(14,20,32,.88); backdrop-filter: blur(6px); }
-.pc-start { font-weight: 800; color: #F2B705; } .pc-tasks { flex: 1; display: flex; gap: 6px; }
-.pc-task { min-height: 0; padding: 4px 10px; font-size: 12px; background: rgba(255,255,255,.12); color: #fff; border: 0; border-bottom: 2px solid #F2B705; }
-.pc-clock { white-space: pre; text-align: right; font-size: 11px; line-height: 1.3; color: #DDE3EA; }
-.pc-bar #pc-off { min-height: 0; padding: 4px 10px; font-size: 12px; }
 .co-badge { position: absolute; left: 12px; top: 58px; z-index: 6; background: rgba(27,38,56,.9); color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid #F2B705; max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .co-badge[hidden] { display: none !important; }
 .rp { position: absolute; left: 0; right: 0; bottom: 0; z-index: 12; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 12px; background: linear-gradient(to top, rgba(14,20,32,.92), rgba(14,20,32,.6)); color: #fff; font-size: 13px; }
@@ -571,7 +540,7 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 .wk-keys { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; padding: 3px 10px; border-radius: 8px; background: rgba(15,23,36,.45); color: rgba(255,255,255,.88); font-size: 11px; line-height: 1.6; pointer-events: none !important; }
 .wk-keys span { white-space: nowrap; } .wk-keys kbd { font-family: var(--font-mono); font-size: 10px; padding: 0 4px; margin-right: 3px; border-radius: 3px; background: rgba(255,255,255,.18); color: #fff; border: 0; }
 @media (pointer: coarse) { .wk-keys { display: none; } }
-.walk-ui.rk .wk-keys, .walk-ui:has(.rp:not([hidden])) .wk-keys, .walk-ui:has(.pcwin:not([hidden])) .wk-keys { display: none; }
+.walk-ui.rk .wk-keys, .walk-ui:has(.rp:not([hidden])) .wk-keys { display: none; }
 @media (pointer: fine) { .walk-ui .zcard { bottom: 52px; } .walk-ui .wk-act { bottom: 118px; } }
 /* 2 對 2 沙排：左上角計分板 */
 .vm-hud { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: 104px; /* 排在房間資訊框（練習模式／房間名稱）下面，不要擋到它 */ z-index: 11; pointer-events: none !important; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
@@ -645,7 +614,7 @@ html.phone-walk .vm-hud { top: max(8px, env(safe-area-inset-top, 0px)); left: 8p
 .rk-btns .primary { background: #F2B705; color: #1B2638; border-color: #F2B705; font-weight: 800; }
 .rk-final { font: 900 40px var(--font-mono); margin: 4px 0; color: #F2B705; }
 .wk-use .rk-go { background: #F2B705 !important; color: #1B2638 !important; border-color: #F2B705 !important; font-weight: 800; }
-.wk-use[hidden], .walk-ui:has(.pcwin:not([hidden])) .wk-use, .walk-ui:has(.rp:not([hidden])) .wk-use { display: none; }
+.wk-use[hidden], .walk-ui:has(.rp:not([hidden])) .wk-use { display: none; }
 .walk-ui:has(.rp:not([hidden])) .zcard { display: none; }
 .app[data-mode="walk"]:has(#wk-use:not([hidden])) .toast { top: 112px; }
 html.phone-walk .app[data-mode="walk"]:has(#wk-use:not([hidden])) .toast { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 48px); }
@@ -1571,14 +1540,8 @@ body.touch-ui #tab-board thead th { padding-top: 3px; padding-bottom: 3px; }
           <span class="seg"><button type="button" data-rpv="cam">攝影機</button><button type="button" data-rpv="top">俯視</button><button type="button" data-rpv="follow">跟著球</button></span>
           <button type="button" id="rp-dl">下載影片</button><button type="button" id="rp-x">關閉（Esc）</button></div>
       </div>
-      <div class="pcwin" id="pcwin" hidden><div class="pc-mon"><div class="pc-screen">
-        <div class="pc-desk" id="pc-desk"></div>
-        <div class="pc-app" id="pc-app" hidden><div class="pc-tb"><span id="pc-title"></span><button type="button" id="pc-min" aria-label="最小化">–</button><button type="button" id="pc-close" aria-label="關閉視窗">✕</button></div><div class="pc-body" id="pc-body"></div></div>
-        <div class="pc-bar"><span class="pc-start">🏐 Play One</span><span class="pc-tasks" id="pc-tasks"></span><span class="pc-clock" id="pc-clock"></span><button type="button" id="pc-off">離開電腦（Esc）</button></div>
-      </div></div></div>
       <div class="camview" id="camview" hidden><canvas id="cv-canvas" width="640" height="360"></canvas><div class="cv-row"><b id="cv-name"></b><button type="button" id="cv-rec">● 錄影</button><button type="button" id="cv-play" disabled>▶ 球路回放</button><button type="button" id="cv-snap">拍照</button><button type="button" id="cv-big">放大</button><button type="button" id="cv-x" aria-label="關閉">✕</button></div></div>
       <div class="wk-lock" id="wk-lock" hidden></div>
-      <div class="vmodal" id="vmodal" hidden><div class="vbox"><video id="vplayer" controls playsinline preload="none"></video><div class="vrow"><b id="vtitle"></b><button type="button" id="vclose">關閉（Esc）</button></div></div></div>
       <div class="vmodal" id="pmodal" hidden><div class="vbox"><img id="pimg" alt="智慧球場攝影機拍到的你"><div class="vrow"><b>智慧球場攝影機</b><a id="pdl" class="btn" download="智慧球場.jpg">下載照片</a><button type="button" id="pclose">關閉（Esc）</button></div></div></div>
       <div class="wk-use" id="wk-use" hidden></div>
       <div class="vb-cue" id="vb-cue" hidden></div>
@@ -6563,7 +6526,7 @@ function startWalk() {
   updateLockHint();
   if (!walk.actWired) {
     walk.actWired = true; $('wk-act').addEventListener('click', () => doInteract());
-    $('vclose').addEventListener('click', closeModals); $('pclose').addEventListener('click', closeModals);
+    $('pclose').addEventListener('click', closeModals);
     $('cv-x').addEventListener('click', closeCamView); $('cv-snap').addEventListener('click', snapCamView);
     $('cv-rec').addEventListener('click', recToggle); $('cv-play').addEventListener('click', openReplay);
     $('rp-play').addEventListener('click', () => { if (RP.t >= RP.A.dur) RP.t = 0; rpSetPlay(!RP.playing); });
@@ -6571,10 +6534,6 @@ function startWalk() {
     for (const b of document.querySelectorAll('[data-rps]')) b.addEventListener('click', () => { RP.speed = Number(b.dataset.rps); for (const q of document.querySelectorAll('[data-rps]')) setPressed(q, q === b); });
     for (const b of document.querySelectorAll('[data-rpv]')) b.addEventListener('click', () => rpView(b.dataset.rpv));
     $('rp-dl').addEventListener('click', rpDownload); $('rp-x').addEventListener('click', closeReplay);
-    $('pc-desk').addEventListener('click', (e) => { const b = e.target.closest('[data-app]'); if (b) pcOpen(b.dataset.app); });
-    $('pc-tasks').addEventListener('click', () => $('pc-app').classList.toggle('min'));
-    $('pc-min').addEventListener('click', () => $('pc-app').classList.add('min'));
-    $('pc-close').addEventListener('click', pcClose); $('pc-off').addEventListener('click', closePC);
     $('wk-use').addEventListener('click', (e) => { const b = e.target.closest('[data-use],[data-rkopen],[data-npc],[data-vmopen]'), c = state.items.find((i) => i.id === $('wk-use').dataset.id); if (!b) return; if (b.dataset.rkopen) { rkOpenMenu(null); return; } if (!c) return; if (b.dataset.vmopen) { VM_OPT.mode = b.dataset.vmopen === '6' ? '6' : '2'; vmOpenMenu(c); } else if (b.dataset.npc) { vbNpcToggle(b.dataset.npc === 'off' ? null : b.dataset.npc); renderUseBar(c); } else if (b.dataset.rkopen) rkOpenMenu(c); else setCourtUse(c, b.dataset.use); });
     $('wk-use').addEventListener('pointerdown', (e) => e.stopPropagation());
     $('cv-big').addEventListener('click', () => { const b = $('camview').classList.toggle('big'); $('cv-big').textContent = b ? '縮小' : '放大'; });
@@ -6596,7 +6555,7 @@ function stopWalk() {
   vmStop();
   vbStop();
   walk.on = false; window.__walk = false; targetMark.visible = false; unlockMouse(); updateLockHint();
-  walk.sit = null; walk.focus = null; walk.off.clear(); setDark(false); closeModals(); closeCamView(); closePC(); netLeave(true); $('mp').hidden = true;
+  walk.sit = null; walk.focus = null; walk.off.clear(); setDark(false); closeModals(); closeCamView(); netLeave(true); $('mp').hidden = true;
   if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
   walk.spike = null; walk.serve = null; reachState = null; closeReplay(); if (REC.on) recToggle(); skill.mode = null; hands.visible = false; $('wk-combo').hidden = true;
   for (const id of [...winds.keys()]) removeWind(id);
@@ -6865,7 +6824,6 @@ function actionFor(t, it) {
   if (t === 'shoerack') return '放鞋子';
   if (t === 'panel') return '開／關全館的燈';
   if (t === 'tv') return '開／關電視';
-  if (t === 'desk') return '坐到電腦前';
   if (t === 'camera') return '看智慧球場即時畫面（可拍照）';
   if (t === 'whiteboard') return '看戰術板';
   if (t === 'sinkrow' || t === 'steelsink') return '洗手';
@@ -6957,7 +6915,7 @@ function updateFocus() {
   else if (skill.mode) t = '按住 Q 上手或 E 背舉，按越久越大力，球到手上時放開';
   else if (walk.serve) t = '';
   else if (walk.hold) t = coarse() ? (vbAtServeLine() ? '按住「扣」蓄力拋球（越久拋越高）・自動助跑起跳・空中按住「扣」打' : '按「扣」把球打出去') : vbAtServeLine() ? '按住左鍵蓄力拋球：短＝飄球、長＝高拋跳發・自己助跑起跳、空中按住左鍵打' : '左鍵扣球・Q／E 自拋舉球・X 拋給隊友';   /* 手機換成按鈕說法 */
-  else if (walk.sit) t = walk.sit.desk ? '打開電腦（走路就站起來）' : '站起來';
+  else if (walk.sit) t = '站起來';
   else if (walk.focus && walk.focus.kind === 'ball') t = walk.focus.label;   /* 只寫「撿起球」 */
   else if (walk.focus) t = `${walk.focus.label}・${walk.focus.kind === 'ball' ? '排球' : walk.focus.kind === 'door' ? (walk.focus.d.main ? '主入口' : '門') : labelOf(walk.focus.it)}`;
   else if (!window.VBTutorial?.active) t = '';   /* 12-07 使用者：「按住扣起跳蓄力…」這類說明不顯示 */
@@ -6974,7 +6932,7 @@ function doInteract(tg) {
   tg = tg || walk.focus;
   if (!walk.hold && !tg) { const nb = incomingBall('set'); if (nb) return hitWorldBall(nb, 'set'); }
   if (walk.hold) return skillPress('set');
-  if (walk.sit) return walk.sit.desk ? openPC() : standUp();
+  if (walk.sit) return standUp();
   if (!tg) return;
   if (tg.kind === 'ball') return pickBall(tg.b);
   if (tg.kind === 'door') { const dp = tg.point || null; if (dp) return reach(dp, () => toggleDoor(tg.d)); return toggleDoor(tg.d); }
@@ -7026,14 +6984,6 @@ function useItem(it, point, noReach) {
   if (['locker', 'cubby', 'lowcubby'].includes(t)) { toggleBag(it, point); return; }
   if (t === 'shoerack') { toast('鞋子放好了：球場只能穿室內球鞋'); return; }
   if (t === 'panel') { setDark(!walk.dark); toast(walk.dark ? '全館的燈關掉了（再按一次打開）' : '燈全部打開了'); return; }
-  if (t === 'desk') {
-    // 坐到辦公椅上、面向螢幕；再按 E 才打開電腦
-    const [sx, sz] = toWorldOf(it, -0.2, -0.62);
-    walk.sit = { x: sx, z: sz, eye: 1.2, it, desk: true }; walk.target = null; targetMark.visible = false;
-    walk.yaw = r + Math.PI; walk.pitch = -0.12;
-    toast('坐到電腦前了：按 F 打開電腦，走路就站起來');
-    return;
-  }
   if (t === 'camera') { openCamView(it); return; }
   if (t === 'whiteboard') { toast('戰術板上畫著 5-1 輪轉的站位（示意）'); return; }
   if (t === 'sinkrow' || t === 'steelsink') { washHands(it, point); return; }
@@ -7180,83 +7130,7 @@ function addPoint(side, flip) {
   drawScore();
 }
 drawScore();
-// ---- 電腦：像真的桌面——桌布、桌面圖示、視窗（標題列、最小化、關閉）、工作列與時鐘
-const PIKA_URL = 'https://gorisanson.github.io/pikachu-volleyball/zh/';
-const PC_APPS = {
-  pika: { name: '皮卡丘打排球', icon: '⚡', open: () => `<iframe src="${PIKA_URL}" title="皮卡丘打排球" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe><p class="pc-credit">遊戲：gorisanson/pikachu-volleyball（原作者網站，點一下遊戲畫面再用鍵盤玩）・<a href="${PIKA_URL}" target="_blank" rel="noopener">在新分頁開原作網站 ↗</a></p>` },
-  cctv: { name: '監視器', icon: '📹', open: () => cctvHtml() },
-  // 影音網站（vbtv.html）：版面像一般影音平台，能播的是球館頻道的影片，其他點開會說還沒上架
-  video: { name: '球館TV', icon: '📺', open: () => '<iframe class="full" src="vbtv.html" title="球館TV 影音網站" allow="autoplay; fullscreen" allowfullscreen></iframe>' },
-};
-const pc = { app: null, cams: [], camI: 0, last: 0, clockT: 0 };
-function openPC() {
-  $('pcwin').hidden = false; walk.paused = true; walk.keys.clear(); unlockMouse(); updateLockHint(); $('zcard').classList.add('out'); walk.zoneKey = '';
-  $('pc-desk').innerHTML = Object.entries(PC_APPS).map(([k, a]) => `<button type="button" class="pc-icon" data-app="${k}"><span>${a.icon}</span><b>${a.name}</b></button>`).join('');
-  pcClose(); pcClock();
-}
-function closePC() { pcClose(); $('pcwin').hidden = true; walk.paused = false; updateLockHint(); }
-function pcOpen(k) {
-  const a = PC_APPS[k]; pc.app = k;
-  $('pc-title').textContent = `${a.icon} ${a.name}`; $('pc-body').innerHTML = a.open(); $('pc-app').hidden = false; $('pc-app').classList.remove('min');
-  $('pc-tasks').innerHTML = `<button type="button" class="pc-task on" data-app="${k}">${a.icon} ${a.name}</button>`;
-  if (k === 'cctv') setupCctv();
-}
-function pcClose() { pc.app = null; pc.cams = []; $('pc-body').innerHTML = ''; $('pc-app').hidden = true; $('pc-tasks').innerHTML = ''; }
-function pcClock() { const el = $('pc-clock'); if (el) el.textContent = new Date().toLocaleString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false }) + '\n' + new Date().toLocaleDateString('zh-TW'); }
-// 監視器：館內有幾支攝影機（智慧球場攝影機、安全監視器）就切幾格，每格輪流更新
-function cctvList() { return state.items.filter((i) => i.type === 'camera' || i.type === 'cctv'); }
-function cctvHtml() {
-  const list = cctvList();
-  if (!list.length) return '<p class="pc-empty">這座球館目前沒有可用的攝影機畫面。</p>';
-  const cols = list.length <= 1 ? 1 : list.length <= 4 ? 2 : list.length <= 9 ? 3 : 4;
-  return `<div class="cctv-bar"><b>錄影 ＋ 球路偵測</b><button type="button" id="pc-rec" class="${REC.on ? 'on' : ''}">${REC.on ? '■ 停止' : '● 錄影'}</button><button type="button" id="pc-play"${REC.on || REC.frames.length < 10 ? ' disabled' : ''}>▶ 球路回放</button><span>錄的是球和人的位置（不是影片檔），回放時可以再下載成影片</span></div><div class="cctv" style="grid-template-columns:repeat(${cols},1fr)">${list.map((it, i) => `<figure><canvas data-cam="${i}" width="480" height="270"></canvas><figcaption>CH${String(i + 1).padStart(2, '0')}・${esc(labelOf(it))}</figcaption></figure>`).join('')}</div>`;
-}
-function setupCctv() {
-  const H = state.building.H;
-  pc.cams = cctvList().map((it, i) => {
-    const def = CAT[it.type], y = it.type === 'cctv' ? (def.mountY || 3.2) : Math.min(H - 1.2, 5.5);
-    const courts = state.items.filter((c) => CAT[c.type].court);
-    const aim = it.type === 'camera' ? (courts.sort((a, b) => Math.hypot(a.x - it.x, a.z - it.z) - Math.hypot(b.x - it.x, b.z - it.z))[0] || { x: 0, z: 0 }) : null;
-    const cam = new THREE.PerspectiveCamera(it.type === 'camera' ? 78 : 70, 16 / 9, 0.1, 300);
-    if (aim) { const dx = aim.x - it.x, dz = aim.z - it.z, dl = Math.hypot(dx, dz) || 1; cam.position.set(it.x + (dx / dl) * 0.4, y - 0.1, it.z + (dz / dl) * 0.4); cam.lookAt(aim.x, 0.6, aim.z); }
-    else { const r = (it.rot * Math.PI) / 180, fx = Math.sin(r), fz = Math.cos(r); cam.position.set(it.x + fx * 0.3, y - 0.1, it.z + fz * 0.3); cam.lookAt(it.x + fx * 8, 0.8, it.z + fz * 8); }
-    return { it, cam, canvas: $('pc-body').querySelector(`canvas[data-cam="${i}"]`) };
-  });
-  pc.camI = 0;
-  if ($('pc-rec')) {
-    $('pc-rec').addEventListener('click', () => recToggle('pc'));
-    $('pc-play').addEventListener('click', () => { closePC(); openReplay(); });
-  }
-}
-function renderCctv(now) {
-  if (pc.app !== 'cctv' || !pc.cams.length || now - pc.last < 70) return;
-  pc.last = now;
-  const c = pc.cams[pc.camI++ % pc.cams.length]; if (!c.canvas) return;
-  const g = itemObjs.get(c.it.id), vis = g ? g.visible : true; if (g) g.visible = false;
-  avatar.position.set(walk.x, 0, walk.z); avatar.rotation.y = walk.yaw + Math.PI; avatar.visible = true;
-  const hv = hands.visible; hands.visible = false;
-  const src = renderer.domElement; c.cam.aspect = src.width / src.height; c.cam.updateProjectionMatrix();
-  realSync(); renderer.render(scene, c.cam);
-  const ctx = c.canvas.getContext('2d'), sw = Math.min(src.width, (src.height * 16) / 9), sh = (sw * 9) / 16;
-  ctx.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, c.canvas.width, c.canvas.height);
-  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(0, c.canvas.height - 22, c.canvas.width, 22); ctx.fillStyle = '#fff'; ctx.font = '13px monospace';
-  ctx.fillText(new Date().toLocaleString('zh-TW', { hour12: false }), 8, c.canvas.height - 7);
-  if (REC.on) {
-    const sec = Math.floor((now - REC.t0) / 1000), on = Math.floor(now / 500) % 2;
-    const X0 = c.canvas.width - 112; ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(X0, 6, 104, 24);
-    if (on) { ctx.fillStyle = '#E5484D'; ctx.beginPath(); ctx.arc(X0 + 12, 18, 6, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px monospace'; ctx.fillText(`REC ${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`, X0 + 24, 23);
-  }
-  avatar.visible = false; hands.visible = hv; if (g) g.visible = vis;
-}
-// ---- 電腦：播影片
-const VIDEO_SRC = 'assets/video/nandian-2022-fcu-vs-nsysu-v2.mp4?v=2', VIDEO_TITLE = '2022 南電盃｜逢甲通訊 A vs 中山機電';
-function playVideo(title) {
-  const v = $('vplayer'); if (!v.src) v.src = VIDEO_SRC;
-  $('vtitle').textContent = title; $('vmodal').hidden = false; walk.keys.clear(); walk.paused = true; unlockMouse(); updateLockHint();
-  v.currentTime = 0; v.play().catch(() => {});
-}
-function closeModals() { const v = $('vplayer'); v.pause(); $('vmodal').hidden = true; $('pmodal').hidden = true; walk.paused = false; updateLockHint(); }
+function closeModals() { $('pmodal').hidden = true; walk.paused = false; updateLockHint(); }
 // ---- 智慧球場攝影機：從那支攝影機的位置拍你（畫面裡放一個你的人形）
 const avatar = (() => {
   const g = new THREE.Group(), skin = mat('#D9A57E'), jersey = mat('#F2B705', { roughness: 0.7 }), dark = mat('#22304A', { roughness: 0.7 });
@@ -11496,21 +11370,20 @@ const REC = { on: false, t0: 0, last: 0, frames: [], events: [], cam: null, ids:
 function recId(o) { if (!REC.ids.has(o.uuid)) REC.ids.set(o.uuid, ++REC.nid); return REC.ids.get(o.uuid); }
 // 錄影可以從兩個地方開：攝影機畫面（cv-），或電腦的監視器 App（pc-）；兩邊按鈕狀態一起更新
 function recUI() {
-  for (const [r, pl] of [['cv-rec', 'cv-play'], ['pc-rec', 'pc-play'], ['rk-rec', 'rk-play']]) {
+  for (const [r, pl] of [['cv-rec', 'cv-play'], ['rk-rec', 'rk-play']]) {
     const b = $(r); if (b) { b.textContent = REC.on ? '■ 停止' : '● 錄影'; b.classList.toggle('on', REC.on); }
     const q = $(pl); if (q) q.disabled = REC.on || REC.frames.length < 10;
   }
 }
-function pcRecCam() { const c = pc.cams.find((x) => x.it.type === 'camera') || pc.cams[0]; return c && c.cam; }
 function recToggle(src) {
   if (REC.on) { REC.on = false; recUI(); toast(`錄好了（${(REC.frames.length / 30).toFixed(1)} 秒）：按「▶ 球路回放」看球路`); return; }
-  const cam = src === 'pc' ? pcRecCam() : src === 'rk' ? camView.cam || pcRecCam() : camView.cam;
+  const cam = camView.cam;
   if (!cam && src === 'rk') { REC.on = true; REC.t0 = performance.now(); REC.last = 0; REC.frames = []; REC.events = []; REC.ids.clear(); REC.nid = 0; REC.cam = null; recUI(); toast('開始錄球路（最多 3 分鐘）：打完按「■ 停止」，再按「▶ 回放」'); return; }
-  if (!cam) { toast(src === 'pc' ? '館內還沒有攝影機，先到素材庫放一支' : '先打開一支智慧球場攝影機'); return; }
+  if (!cam) { toast('先打開一支智慧球場攝影機'); return; }
   REC.on = true; REC.t0 = performance.now(); REC.last = 0; REC.frames = []; REC.events = []; REC.ids.clear(); REC.nid = 0;
   REC.cam = { p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov };
   recUI();
-  toast(src === 'pc' ? '開始錄影（最多 3 分鐘）：監視器畫面左上角會顯示 REC，打完按「■ 停止」' : '開始錄影（最多 3 分鐘）：去打球吧，打完按「■ 停止」');
+  toast('開始錄影（最多 3 分鐘）：去打球吧，打完按「■ 停止」');
 }
 function recEvent(type, e) { if (REC.on) REC.events.push({ type, t: (performance.now() - REC.t0) / 1000, ...e }); }
 function recTick(now) {
@@ -12300,7 +12173,7 @@ addEventListener('keydown', (e) => {
   if (VM.on && roomSpectator() && ['v','oh','sf','b','f'].includes(k)) { e.preventDefault(); return; }
   if (k === 'escape' && RP.on) { e.preventDefault(); closeReplay(); return; }
   if (k === 'escape' && !$('rk-menu').hidden && !window.__rkOn && VM.phase !== 'over') { e.preventDefault(); $('rk-menu').hidden = true; return; }
-  if (k === 'escape') { e.preventDefault(); setMenuClose(false); vbManualSetCancel(); if (!$('pcwin').hidden) { if (pc.app) pcClose(); else closePC(); return; } if (walk.paused) { closeModals(); return; } if (document.pointerLockElement) { document.exitPointerLock(); return; } if (performance.now() - pointerLockOffT < 400) return; if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; } return; }   // Esc 不再打開設定（用右上角 ⚙ 設定）   // Esc：先放開滑鼠，再按一次離開全螢幕
+  if (k === 'escape') { e.preventDefault(); setMenuClose(false); vbManualSetCancel(); if (walk.paused) { closeModals(); return; } if (document.pointerLockElement) { document.exitPointerLock(); return; } if (performance.now() - pointerLockOffT < 400) return; if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; } return; }   // Esc 不再打開設定（用右上角 ⚙ 設定）   // Esc：先放開滑鼠，再按一次離開全螢幕
   if (walk.paused) return;
   if (window.__rkOn && rkKey(k)) { e.preventDefault(); return; }
   if (k === 'interact' && !e.repeat) { e.preventDefault(); if (!VM.on || walk.sit || (walk.focus && walk.focus.kind !== 'ball')) doInteract(); return; }
@@ -17449,7 +17322,7 @@ function drawFrame(force) {
   for (const r of zoneRoofs) r.visible = walk.on && !RP.on;
   if (ceilingGroup && RP.on) ceilingGroup.visible = cp.y < H + 0.5;
   if (!reduceMotion) for (const s of spinners) if (!walk.off.has(s.userData.spinOf)) s.rotation.y += 0.01;
-  if (walk.on) { roomKeepSpectatorOut(); staTick(dt); stowSync(); recTick(now); hlTick(now); if (!RP.on) renderCamView(now); renderCctv(now); netTick(dt, now); rkSpecStep(dt); vmUpdate(dt); if (now - pc.clockT > 20000) { pc.clockT = now; pcClock(); } }
+  if (walk.on) { roomKeepSpectatorOut(); staTick(dt); stowSync(); recTick(now); hlTick(now); if (!RP.on) renderCamView(now); netTick(dt, now); rkSpecStep(dt); vmUpdate(dt); }
   if (walk.on) updateBalls(dt);
   vbTrailStep(dt);   /* 球的軌跡光帶 */
   if (walk.on) vmWireTick();
@@ -17518,7 +17391,7 @@ function start(hot) {
 
 
 // 除錯用：網址加 ?debug 才會開放（截圖檢查鏡頭）
-if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, openPC: () => openPC(), get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, get room() { return ROOM; }, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
+if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, get room() { return ROOM; }, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
 if (window.__gym) Object.assign(window.__gym, { batchOn, batchOff, BATCH, rpPool: RP_POOL, avDrive, avPoseOf, AVP, newBallMesh, get RP() { return RP; } });   /* 偵錯：量手和球的距離 */
 if (window.__gym) Object.assign(window.__gym, { vbDive: () => vbDive(), get pose() { return pose; }, get hands() { return hands; }, get TP() { return TP; } });   /* 偵錯：撲救後手有沒有收回 */
 if (window.__gym) Object.assign(window.__gym, { AMB, vbAudioEvent, ambScoreState, ambWant, ambPlay, ambMusic, sfx, get SFX() { return SFX; } });   /* 偵錯：氣氛音效（11-z-ambience.js） */

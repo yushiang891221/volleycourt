@@ -4,21 +4,20 @@ const REC = { on: false, t0: 0, last: 0, frames: [], events: [], cam: null, ids:
 function recId(o) { if (!REC.ids.has(o.uuid)) REC.ids.set(o.uuid, ++REC.nid); return REC.ids.get(o.uuid); }
 // 錄影可以從兩個地方開：攝影機畫面（cv-），或電腦的監視器 App（pc-）；兩邊按鈕狀態一起更新
 function recUI() {
-  for (const [r, pl] of [['cv-rec', 'cv-play'], ['pc-rec', 'pc-play'], ['rk-rec', 'rk-play']]) {
+  for (const [r, pl] of [['cv-rec', 'cv-play'], ['rk-rec', 'rk-play']]) {
     const b = $(r); if (b) { b.textContent = REC.on ? '■ 停止' : '● 錄影'; b.classList.toggle('on', REC.on); }
     const q = $(pl); if (q) q.disabled = REC.on || REC.frames.length < 10;
   }
 }
-function pcRecCam() { const c = pc.cams.find((x) => x.it.type === 'camera') || pc.cams[0]; return c && c.cam; }
 function recToggle(src) {
   if (REC.on) { REC.on = false; recUI(); toast(`錄好了（${(REC.frames.length / 30).toFixed(1)} 秒）：按「▶ 球路回放」看球路`); return; }
-  const cam = src === 'pc' ? pcRecCam() : src === 'rk' ? camView.cam || pcRecCam() : camView.cam;
+  const cam = camView.cam;
   if (!cam && src === 'rk') { REC.on = true; REC.t0 = performance.now(); REC.last = 0; REC.frames = []; REC.events = []; REC.ids.clear(); REC.nid = 0; REC.cam = null; recUI(); toast('開始錄球路（最多 3 分鐘）：打完按「■ 停止」，再按「▶ 回放」'); return; }
-  if (!cam) { toast(src === 'pc' ? '館內還沒有攝影機，先到素材庫放一支' : '先打開一支智慧球場攝影機'); return; }
+  if (!cam) { toast('先打開一支智慧球場攝影機'); return; }
   REC.on = true; REC.t0 = performance.now(); REC.last = 0; REC.frames = []; REC.events = []; REC.ids.clear(); REC.nid = 0;
   REC.cam = { p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov };
   recUI();
-  toast(src === 'pc' ? '開始錄影（最多 3 分鐘）：監視器畫面左上角會顯示 REC，打完按「■ 停止」' : '開始錄影（最多 3 分鐘）：去打球吧，打完按「■ 停止」');
+  toast('開始錄影（最多 3 分鐘）：去打球吧，打完按「■ 停止」');
 }
 function recEvent(type, e) { if (REC.on) REC.events.push({ type, t: (performance.now() - REC.t0) / 1000, ...e }); }
 function recTick(now) {
@@ -808,7 +807,7 @@ addEventListener('keydown', (e) => {
   if (VM.on && roomSpectator() && ['v','oh','sf','b','f'].includes(k)) { e.preventDefault(); return; }
   if (k === 'escape' && RP.on) { e.preventDefault(); closeReplay(); return; }
   if (k === 'escape' && !$('rk-menu').hidden && !window.__rkOn && VM.phase !== 'over') { e.preventDefault(); $('rk-menu').hidden = true; return; }
-  if (k === 'escape') { e.preventDefault(); setMenuClose(false); vbManualSetCancel(); if (!$('pcwin').hidden) { if (pc.app) pcClose(); else closePC(); return; } if (walk.paused) { closeModals(); return; } if (document.pointerLockElement) { document.exitPointerLock(); return; } if (performance.now() - pointerLockOffT < 400) return; if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; } return; }   // Esc 不再打開設定（用右上角 ⚙ 設定）   // Esc：先放開滑鼠，再按一次離開全螢幕
+  if (k === 'escape') { e.preventDefault(); setMenuClose(false); vbManualSetCancel(); if (walk.paused) { closeModals(); return; } if (document.pointerLockElement) { document.exitPointerLock(); return; } if (performance.now() - pointerLockOffT < 400) return; if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; } return; }   // Esc 不再打開設定（用右上角 ⚙ 設定）   // Esc：先放開滑鼠，再按一次離開全螢幕
   if (walk.paused) return;
   if (window.__rkOn && rkKey(k)) { e.preventDefault(); return; }
   if (k === 'interact' && !e.repeat) { e.preventDefault(); if (!VM.on || walk.sit || (walk.focus && walk.focus.kind !== 'ball')) doInteract(); return; }

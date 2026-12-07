@@ -14,7 +14,7 @@ function syntax(source, module = false) {
   const r = spawnSync(process.execPath, ['--check', ...(module ? ['--input-type=module'] : [])], { input: source, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
 }
-for (const file of ['gym.html', 'index.html', 'vbtv.html']) {
+for (const file of ['gym.html', 'index.html']) {
   check(file + ' inline script syntax', () => {
     for (const m of read(file).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
       if (/application\/json|importmap|\bsrc=/.test(m[1])) continue;
@@ -42,13 +42,12 @@ check('network and avatars unchanged except user-facing errors', () => {
 });
 check('deleted files and frontend links', () => {
   for (const f of ['demo.html', 'eval.html', 'api/geocode.js', 'checklist.html', 'plan', 'allnav.js', 'spike3d.js', 'files']) assert(!fs.existsSync(path.join(root, f)), f);
-  for (const file of ['index.html', 'gym.html', 'js/lobby.js', 'vbtv.html']) {
+  for (const file of ['index.html', 'gym.html', 'js/lobby.js']) {
     assert(!/(?:demo|eval|checklist)\.html|api\/geocode|allnav\.js|spike3d\.js|(?:href|src)=["'](?:plan|files)\//i.test(read(file)), file);
     assert(!/\b(?:valorant|jett|sage|reyna|phoenix|raze|killjoy|omen|skye|neon|viper|sova|brimstone|cypher|yoru)\b/i.test(read(file)), file);
   }
 });
 check('no planning content in TV, no price catalogue or hall write request', () => {
-  assert(!/估價|費用|廠商|候選場地|企劃|價格|預算/.test(read('vbtv.html')));
   assert(gym.includes('const CATALOG = {}, TYPE_CATS = {};'));
   assert(!/fetch\('api\/hall',/.test(gym));
   assert(!gym.includes('api/geocode'));
@@ -132,7 +131,7 @@ async function httpTests() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
     const origin = `http://127.0.0.1:${server.address().port}`;
-    for (const name of ['index.html', 'css/lobby.css', 'js/lobby.js', 'gym.html', 'vbtv.html', 'assets/data/sites.json']) {
+    for (const name of ['index.html', 'css/lobby.css', 'js/lobby.js', 'gym.html', 'assets/data/sites.json']) {
       const r = await fetch(`${origin}/${name}`); assert.equal(r.status, 200, name); await r.arrayBuffer();
     }
     for (const name of ['demo.html', 'eval.html', 'api/geocode.js']) assert.equal((await fetch(`${origin}/${name}`)).status, 404, name);
