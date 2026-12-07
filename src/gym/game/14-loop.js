@@ -55,7 +55,14 @@ function fpsTick(now) {
   if (!FPS.t0) FPS.t0 = now; else if (now - FPS.t0 >= 500) { FPS.el.textContent = `FPS ${Math.round(FPS.n * 1000 / (now - FPS.t0))}・最慢一格 ${Math.round(FPS.worst)} ms` + netStatLine(now - FPS.t0); FPS.n = 0; FPS.t0 = now; FPS.worst = 0; }
 }
 import('./js/friends.js').then(({ startBadge }) => startBadge(() => ROOM?.snapshot.flow.phase === 'playing'));
-function tick(now) { requestAnimationFrame(tick); fpsTick(now || performance.now()); drawFrame(false); }
+// 2026-12-07 手機發燙：90／120Hz 螢幕的手機以前每秒畫 90～120 張 → 手機最多 60 張（電腦不限）；陰影隔一張才重算；面板（dialog）蓋住球場時每秒只畫 8 張
+const PHONE_PACE = { next: 0, paint: 0, shadow: 0 };
+const panelCovers = () => { try { return !!document.querySelector('dialog:modal'); } catch (e) { return !!document.querySelector('dialog[open]'); } };
+function tick(now) {
+  requestAnimationFrame(tick); now = now || performance.now();
+  if (PHONE_VIEW) { if (now < PHONE_PACE.next - 2) return; PHONE_PACE.next = Math.max(PHONE_PACE.next + 1000 / 60, now); }
+  fpsTick(now); drawFrame(false);
+}
 function drawFrame(force) {
   if (CREATOR_SHOT) return; // 拍照模式由 prepareCreatorShot 單次繪製，不進遊戲更新。
   const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
@@ -83,10 +90,15 @@ function drawFrame(force) {
   if (walk.on) { fpHitStep(dt); vbChgPlace(); xhairPlace(); if (hands.visible) { fpArmLook(); fpRealArms(); } }   /* 第一人稱的手照自己的角色（只在畫面端做，伺服器不需要） */
   batchSync();   /* 場館零件合併（03-z） */
   hideOccluders(window.__rkOn && RK.P[RK.my] && RK.P[RK.my].av ? RK.P[RK.my].av.g.position : tp && TP.av ? TP.av.g.position : null);
-  vmWireRender(true);
-  lensUpdate();
-  renderScene();
-  vmWireRender(false);
+  const paint = !PHONE_VIEW || force || RP.on || now - PHONE_PACE.paint >= 120 || !panelCovers();   /* 精華重播（錄影）時照常畫 */
+  if (paint) {
+    PHONE_PACE.paint = now;
+    if (PHONE_VIEW) { renderer.shadowMap.autoUpdate = false; if (PHONE_PACE.shadow++ % 2 === 0) renderer.shadowMap.needsUpdate = true; }
+    vmWireRender(true);
+    lensUpdate();
+    renderScene();
+    vmWireRender(false);
+  }
   chatBubbleStep();
   labelRenderer.render(scene, camera); lensLabels();
   if (walk.on) vbDomFx();

@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------- three.js setup
 const host = $('canvas-host');
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+// 2026-12-07 手機發燙：畫面都經過後製（composer）畫在暗處再貼上來，螢幕這層的反鋸齒（antialias）沒有作用、只多耗電 → 關掉；鋸齒由最後的 SMAA 處理
+const renderer = new THREE.WebGLRenderer({ antialias: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.AgXToneMapping;
@@ -89,11 +90,10 @@ gtao.blendIntensity = 0.9;
   const ov = gtao.overrideVisibility.bind(gtao);
   gtao.overrideVisibility = function () { ov(); this.scene.traverse((o) => { if (o.isMesh && o.material && o.material.transparent && !o.material.depthWrite) o.visible = false; }); };
 }
-const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.34, 0.5, 1.1);
 const smaa = new SMAAPass(1, 1);
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(gtao);
-composer.addPass(bloom);
+/* 2026-12-07 使用者：泛光（亮處暈開）整個拿掉——手機每張畫面多畫約 10 次、看不太出差別，畫面也比較清楚 */
 // 第一人稱廣角鏡頭（像運動攝影機）：先用更大的視角畫，再把畫面往中間收——中間的大小跟原本一樣、邊緣看得更多又不會被拉長
 //   四個角維持在原位（不會出現黑邊）；LENS.k＝收的程度，0＝關（每一格在 14-loop 依視角算）
 const LENS = { k: 0, base: 95 };   // base＝中間要看起來像幾度的一般鏡頭
@@ -138,9 +138,6 @@ function renderScene() {
   if (rp) { hands.visible = false; if (held) held.visible = false; }
   try { realSync(); composer.render(); pinPrograms(); } finally { if (rp) { hands.visible = hv; if (held) held.visible = bv; } }
 }
-// 泛光效果開關（系統設定 → 畫面）：關掉＝亮處不暈開，畫面比較清楚、不會濛濛的
-const applyBloom = () => { bloom.enabled = VBSettings.values.bloom !== false; if (window.wakeRender) window.wakeRender(300); };
-applyBloom(); addEventListener('vb-settings-change', applyBloom);
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
 const prFor = (q) => Math.min(window.devicePixelRatio || 1, q === 'high' ? 1.5 : PHONE_VIEW ? 1.25 : 1);
@@ -150,6 +147,7 @@ function applyQuality(save) {
   renderer.setPixelRatio(prFor(quality));
   sun.shadow.mapSize.set(quality === 'high' ? 2048 : 1024, quality === 'high' ? 2048 : 1024);
   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  renderer.shadowMap.needsUpdate = true;   /* 手機陰影隔一張才重算（14-loop）：換了大小馬上重畫一次 */
   for (const id of ['t-quality', 'w-quality']) { const b = document.getElementById(id); if (b) { b.textContent = quality === 'high' ? '畫質：高' : '畫質：省電'; b.setAttribute('aria-pressed', String(quality === 'high')); } }
   if (save) VBSettings.update({ quality });
   if (typeof resize === 'function' && host.clientWidth) resize();
