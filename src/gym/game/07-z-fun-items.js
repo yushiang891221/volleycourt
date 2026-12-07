@@ -160,7 +160,7 @@ function itFist(B, sd, out) {   // 新角色握拳時「拳心」（世界座標
 }
 // ---- 第三人稱握鍋柄（12-07 使用者：手握的地方穿模、手型怪）：先決定鍋柄在哪、朝哪，再用 IK 把兩隻手臂拉過去，
 //   手掌轉成「食指側朝鍋子、手指包住鍋柄」，拳心剛好套在鍋柄上（右手在後、左手在前，隔 IT_GRIP_GAP）
-const IT_GRIP_GAP = 0.085, IK_Q = new THREE.Quaternion(), IK_Q2 = new THREE.Quaternion(), IK_M = new THREE.Matrix4(), IK_M2 = new THREE.Matrix4();
+const IT_GRIP_GAP = 0.115, IK_Q = new THREE.Quaternion(), IK_Q2 = new THREE.Quaternion(), IK_M = new THREE.Matrix4(), IK_M2 = new THREE.Matrix4();
 const IK_A = new THREE.Vector3(), IK_B = new THREE.Vector3(), IK_C = new THREE.Vector3(), IK_D = new THREE.Vector3(), IK_E = new THREE.Vector3(), IK_F = new THREE.Vector3(), IK_W = new THREE.Vector3(), IK_N = new THREE.Vector3();
 function itBoneTurn(b, from, to) {   // 骨頭在世界座標裡轉一下，讓 from 方向變成 to 方向
   IK_Q.setFromUnitVectors(from.normalize(), to.normalize()).multiply(b.getWorldQuaternion(IK_Q2));
@@ -206,6 +206,31 @@ function itGripIK(av, blk, rear, A) {   // 自己第三人稱拿平底鍋：算�
   itGripHand(B, 'r', rear, A); itGripHand(B, 'l', IK_D.copy(rear).addScaledVector(A, IT_GRIP_GAP).clone(), A);
   return true;
 }
+// ---- 水球兩手捧著（12-07 使用者：要雙手拿）：第三人稱像界外球那樣兩手把水球舉到頭上，兩隻手掌貼在水球兩側
+const IT_CR_R = 0.13;   // 手掌心離水球中心多遠（水球半徑 0.11＋手掌厚度）
+function itCradleHand(B, sd, P, Ft, Wt, pole) {   // 手掌心到 P、手指朝 Ft、食指根→小指根朝 Wt
+  const h = B['hand_' + sd], [f, w, o] = IT_GRIP_HF; h.updateMatrixWorld(true);
+  itHandFrame(B, sd, f, w); o.copy(B['middle_01_' + sd].getWorldPosition(IK_A)).sub(h.getWorldPosition(IK_B)).multiplyScalar(0.6);   // o＝手腕→掌心
+  Wt.addScaledVector(Ft, -Wt.dot(Ft)).normalize();
+  IK_M.makeBasis(f, w, IK_C.crossVectors(f, w)); IK_M2.makeBasis(Ft, Wt, IK_D.crossVectors(Ft, Wt)); IK_M2.multiply(IK_M.transpose());
+  const R = IK_Q.setFromRotationMatrix(IK_M2).clone(), Qw = R.clone().multiply(h.getWorldQuaternion(IK_Q2));
+  o.applyQuaternion(R); itArmTo(B, sd, IK_E.copy(P).sub(o).clone(), pole);
+  h.quaternion.copy(h.parent.getWorldQuaternion(IK_Q2).invert().multiply(Qw)); h.updateMatrixWorld(true);
+}
+function itCradle(av, out) {   // 自己第三人稱拿水球：兩手 IK 捧住，回傳水球中心
+  const B = av.real && av.real.B, H = av.real && av.real.T && av.real.T.hands && av.real.T.hands.set; if (!B || !B.upperarm_r || !B.upperarm_l || !H) return null;
+  for (const sd of ['l', 'r']) { const q = H[sd]; [...['index', 'middle', 'ring', 'pinky'].flatMap((f) => [1, 2, 3].map((i) => `${f}_0${i}_${sd}`)), ...[1, 2, 3].map((i) => `thumb_0${i}_${sd}`)].forEach((n, j) => { if (B[n] && q[j]) B[n].quaternion.copy(q[j]); }); }   // 手指微彎貼著水球
+  av.g.getWorldDirection(IT_V4); IT_V4.y = 0; IT_V4.normalize(); const F = IT_V4, Rt = IT_V6.set(-F.z, 0, F.x);
+  const S = B.upperarm_r.getWorldPosition(IT_HA).add(B.upperarm_l.getWorldPosition(IT_HB)).multiplyScalar(0.5);
+  out.copy(S).add(IK_A.set(0, 0.5, 0)).addScaledVector(F, 0.03);   // 舉在頭頂上（低一點會陷進頭髮）
+  for (const [sd, k] of [['r', 1], ['l', -1]]) {
+    const P = IT_V5.copy(out).addScaledVector(Rt, k * IT_CR_R).clone(), Ft = new THREE.Vector3(0, 1, 0).addScaledVector(F, 0.25).addScaledVector(Rt, -k * 0.35).normalize();
+    const pole = B['upperarm_' + sd].getWorldPosition(new THREE.Vector3()).addScaledVector(Rt, k * 0.4).addScaledVector(F, 0.3);   // 手肘往外前
+    itCradleHand(B, sd, P, Ft, IT_X.copy(F).multiplyScalar(IT_CR_W), pole);
+  }
+  return out;
+}
+const IT_CR_W = 1;   // 食指根→小指根的方向：+1＝朝前（掌心朝水球）；看起來掌心朝外就改 -1
 function itFpFist(sd, out) { const B = typeof FP_REAL !== 'undefined' && FP_REAL.R && FP_REAL.R.B; itThumbWrap(B, sd); return itFist(B, sd, out); }   // 第一人稱新角色的拳頭
 function itGripFingers(av) {   // 第三人稱：自己的新角色兩手握拳（driveReal 擺完手指之後蓋掉；itTick 在畫面前才跑）
   const R = av.real, H = R && R.T && R.T.hands && R.T.hands.grip; if (!H) return false;
@@ -221,8 +246,12 @@ function itFpFists(rear, front) {   // 握鍋柄：右手在後（鍋柄尾端�
 }
 // 第一人稱握鍋柄的手（06-interact 的姿勢表，鏡頭座標：x 右、y 上、z 往後）：兩手握拳（js/fp-arms.js 手型 grip），右手在後、左手在前，鍋柄從兩個拳頭中間穿過去
 //   拿著：鍋柄朝前上、兩手在畫面下面；攔網：鍋柄朝上、兩手舉到眼睛前面，鍋子在頭上
-POSE.panHold = { R: { e: [0.22, -0.62, -0.18], w: [0.02, -0.36, -0.40], f: [0, 0.96, 0.29], n: [-1, 0, 0], c: 1 }, L: { e: [-0.22, -0.6, -0.3], w: [-0.02, -0.328, -0.496], f: [0, 0.96, 0.29], n: [1, 0, 0], c: 1 }, ball: [0, -0.25, -0.5] };
-POSE.panBlock = { R: { e: [0.25, -0.42, -0.1], w: [0.02, -0.089, -0.357], f: [0, -0.44, -0.9], n: [-1, 0, 0], c: 1 }, L: { e: [-0.25, -0.36, -0.14], w: [-0.02, 0.001, -0.401], f: [0, -0.44, -0.9], n: [1, 0, 0], c: 1 }, ball: [0, 0.2, -0.5] };   // 鍋柄往前上斜，鍋子在畫面上半部看得到
+POSE.panHold = { R: { e: [0.22, -0.62, -0.18], w: [0.02, -0.36, -0.40], f: [0, 0.96, 0.29], n: [-1, 0, 0], c: 1 }, L: { e: [-0.228, -0.594, -0.319], w: [-0.028, -0.322, -0.515], f: [0, 0.96, 0.29], n: [1, 0, 0], c: 1 }, ball: [0, -0.25, -0.5] };   // 12-07 使用者：兩隻手穿模 → 左手往前多拉開 2 公分
+POSE.panBlock = { R: { e: [0.25, -0.42, -0.1], w: [0.02, -0.089, -0.357], f: [0, -0.44, -0.9], n: [-1, 0, 0], c: 1 }, L: { e: [-0.258, -0.342, -0.149], w: [-0.028, 0.019, -0.41], f: [0, -0.44, -0.9], n: [1, 0, 0], c: 1 }, ball: [0, 0.2, -0.5] };   // 鍋柄往前上斜，鍋子在畫面上半部看得到
+function itFpBoth(out) {   // 第一人稱兩手捧著的東西（POSE.hold 兩手托球的位置）
+  if (typeof hands === 'undefined' || !POSE.hold || !POSE.hold.ball) return itFpHand(out, 0.11);
+  hands.updateMatrixWorld(true); return hands.localToWorld(out.fromArray(POSE.hold.ball));
+}
 function itFpGrip(out) {   // 第一人稱：兩手中間
   if (typeof armR !== 'undefined' && armR.cur && armL.cur) { hands.updateMatrixWorld(true); return hands.localToWorld(out.copy(armL.cur.w).add(armR.cur.w).multiplyScalar(0.5)); }
   return camera.localToWorld(out.set(0, -0.25, -0.5));
@@ -285,6 +314,8 @@ function itPanAxes(m, grip, k) {   // IT_X＝鍋柄方向（鍋→手）、IT_Y�
 // 自己丟東西的動作（第三人稱、別台電腦看自己的公仔不會變）：拿著＝右手拉到耳朵後面、左手指前面；丟出去＝右手往前上甩、慢慢收回
 const IT_POSE = {
   aim: { sh: [[-2.5, 0.55], [-1.3, 0.2]], el: [1.85, 0.15], hip: [0.02, 0.1], kn: [0.12, 0.2], sp: -0.06, tw: -0.45, arm: 0 },
+  aim2: { sh: [[-2.9, 0.35], [-2.9, 0.35]], el: [1.4, 1.4], hip: [0.02, 0.02], kn: [0.12, 0.12], sp: -0.12, tw: 0, arm: 0 },   // 水球：兩手舉過頭（手的位置再由 itCradle 用 IK 對準）
+  rel2: { sh: [[-1.9, 0.12], [-1.9, 0.12]], el: [0.15, 0.15], hip: [0.2, 0.2], kn: [0.25, 0.25], sp: 0.25, tw: 0, arm: 0 },   // 水球丟出去：兩手一起往前甩
   rel: { sh: [[-2.6, 0.05], [-0.45, 0.3]], el: [0.15, 0.6], hip: [0.25, 0.05], kn: [0.3, 0.15], sp: 0.22, tw: 0.3, arm: 0 },
   // 平底鍋（12-07 使用者：要真的兩手拿）：兩手併在身體前面一前一後握鍋柄（右手在下／後）；攔網＝兩手併攏舉過頭
   panHold: { sh: [[-0.15, -0.5], [-1.1, -0.45]], el: [1.7, 0.2], hip: [0.03, 0.03], kn: [0.08, 0.08], sp: 0.04, tw: -0.1, arm: 0 },
@@ -296,9 +327,10 @@ function itPanBlockPose(s) { const P = IT_POSE.panBlock; if (!s) return P; const
   if (walk.air && walk.air.pan) return [itPanBlockPose(walk.blkShift || 0), 0.55];   // 站著舉鍋
   if (FUN.mode !== 'items' || walk.sit || walk.dive || walk.down > 0 || walk.air || walk.swing || walk.hold || walk.emote || walk.recv || walk.serve || walk.jserve || walk.spike || walk.setQ || walk.setAim || skill.mode) return r;   // 打球的動作優先
   const t = (performance.now() - (IT.thrT || 0)) / 1000;
-  if (IT.hold) return [IT_POSE.aim, 0.3];
-  if (t < 0.12) return [IT_POSE.rel, 0.6];
-  if (t < 0.45) return [avMix(IT_POSE.rel, AVP.idle, (t - 0.12) / 0.33), 0.4];
+  if (IT.hold) return [IT.hold === 'water' ? IT_POSE.aim2 : IT_POSE.aim, 0.3];
+  const rel = IT.thrK === 'water' ? IT_POSE.rel2 : IT_POSE.rel;
+  if (t < 0.12) return [rel, 0.6];
+  if (t < 0.45) return [avMix(rel, AVP.idle, (t - 0.12) / 0.33), 0.4];
   if (IT.pan > performance.now() && itOn()) {
     const u = (performance.now() - (IT.panT0 || 0)) / PAN_DRAW_MS, H = IT_POSE.panHold;
     if (u < 1) { const D = IT_POSE.draw || (IT_POSE.draw = { ...H, sh: [[-3.0, 0.35], H.sh[1]], el: [2.3, H.el[1]], tw: -0.25 }); return [avMix(D, H, u * u), 0.75]; }
@@ -335,8 +367,10 @@ function itAimTick() {
   const M = itAimMeshes(), A = itAimTarget(IT.hold); IT.aimT = A.T;
   const hand = M.hand[IT.hold] || (M.hand[IT.hold] = itMesh(IT.hold)); if (IT.hold === 'banana') hand.scale.setScalar(1.1);   // 手上的香蕉小一點（地上的放大是為了看得到）
   if (!hand.parent) scene.add(hand); if (!M.ring.parent) scene.add(M.ring);
-  const av = itFP() ? null : itAv(vmMe()), hp = itFP() ? itFpHand(IT_V2, 0.11) : av && itHandR(av, IT_V2);
-  if (hp && av) { av.g.getWorldDirection(IT_V4); hp.addScaledVector(IT_V4, 0.1).y += 0.05; }   // 12-07 使用者：穿模到手裡 → 放在手心前面（拉到耳後時掌心朝前）
+  const av = itFP() ? null : itAv(vmMe()), two = IT.hold === 'water';   // 水球兩手捧著（12-07 使用者：要雙手拿）
+  let hp = itFP() ? (two ? itFpBoth(IT_V2) : itFpHand(IT_V2, 0.11)) : av && (two ? itCradle(av, IT_V2) : itHandR(av, IT_V2));
+  if (two && av && !hp) hp = itHandR(av, IT_V2);
+  if (hp && av && !(two && av.real)) { av.g.getWorldDirection(IT_V4); hp.addScaledVector(IT_V4, 0.1).y += 0.05; }   // 12-07 使用者：穿模到手裡 → 放在手心前面（拉到耳後時掌心朝前）
   hand.position.copy(hp || itStart()); IT.handP = (IT.handP || new THREE.Vector3()).copy(hand.position);   // 丟出去從手上出發
   M.ring.geometry = IT.hold === 'water' ? IT_GEO.splash : IT_GEO.ring; M.ring.userData.disc.visible = IT.hold === 'water'; M.ring.position.set(A.T.x, 0.07, A.T.z);
 }
@@ -347,13 +381,14 @@ function itUse() {
   const kind = IT.have[0];
   if (kind === 'shield') { IT.have.shift(); IT.shield = performance.now() + SHIELD_MS; itSend({ k: 'shield', on: 1 }); return; }
   if (kind === 'pan') { IT.have.shift(); IT.pan = performance.now() + PAN_MS; IT.panT0 = performance.now(); itSend({ k: 'pan' }); return; }
+  if (IT.pan > performance.now()) return;   // 兩手正拿著平底鍋：水球、香蕉等鍋子用完再拿
   IT.hold = kind; itSfx('pull', null);
 }
 function itThrow() {
   const kind = IT.hold; if (!kind) return;
   const T = IT.aimT || itAimTarget(kind).T, S = IT.handP ? IT.handP.clone() : itStart(), { h, dur } = itArc(S, T);
   const i = IT.have.indexOf(kind); if (i >= 0) IT.have.splice(i, 1);
-  itStow(); IT.thrT = performance.now();
+  itStow(); IT.thrT = performance.now(); IT.thrK = kind;
   itSend({ k: 'throw', id: vmMe() + ':' + ++IT.seq, it: kind, s: itV3(S), t: itV3(T), h: itR2(h), dur: itR2(dur) });
 }
 addEventListener('keydown', (e) => {
@@ -373,7 +408,10 @@ function itRecv(d, from) {
     const f = { id: d.id, it: d.it, by: d.by, team: vmTeamOf(d.by), S: new THREE.Vector3(...d.s), T: new THREE.Vector3(...d.t), h: clamp(+d.h || 1, 0.5, 8), dur: clamp(+d.dur || 1, 0.3, 3), t0: now, m: itMesh(d.it) };
     itPos(f, 0, f.m.position); scene.add(f.m); IT.fly.set(d.id, f); itSfx('throw', f.S);
   } else if (d.k === 'shield') { if (d.on) { IT.shields.set(d.by, now + SHIELD_MS); itSfx('shield', itHead(d.by, new THREE.Vector3())); } else IT.shields.delete(d.by); }
-  else if (d.k === 'pan') { IT.pans.set(d.by, now + PAN_MS); itSfx('pan', itHead(d.by, new THREE.Vector3())); }
+  else if (d.k === 'pan' && d.off) {   // 平底鍋用完：鍋子「噗」一下不見
+    const m = IT.vis.get(d.by + '|p'); if (m && m.visible) itBurst(m.position.clone(), '#C9CCD3', 12);
+    IT.pans.delete(d.by); if (d.by === vmMe()) IT.pan = 0;
+  } else if (d.k === 'pan') { IT.pans.set(d.by, now + PAN_MS); itSfx('pan', itHead(d.by, new THREE.Vector3())); }
   else if (d.k === 'wet' || d.k === 'pop' || d.k === 'slip') {
     const b = IT.bananas.get(d.bid); if (b) itBananaGone(b);
     const h = itHead(d.by, new THREE.Vector3());
@@ -549,7 +587,7 @@ function itTick() {
   }
   for (const b of [...IT.bananas.values()]) { if (now > b.until) itBananaGone(b); else if (itOn() && IT.bananas.has(b.id)) itBananaCheck(b); }
   if (IT.hold) itAimTick();
-  if (IT.pblk && now > IT.pblk) { IT.pblk = 0; const a = walk.air; if (a && a.pan) { a.g = JUMP_G; a.vy = -1; } }   // 舉鍋結束：交給落地那段收手
+  if (IT.pblk && now > IT.pblk) { IT.pblk = 0; const a = walk.air; if (a && a.pan) { a.g = JUMP_G; a.vy = -1; } if (IT.pan > now) itSend({ k: 'pan', off: 1 }); }   // 舉鍋結束：交給落地那段收手；平底鍋用一次就沒了（12-07 使用者：道具觸發一次就會消失）
   if (itFP()) {   /* 第一人稱拿道具要看得到手：平底鍋＝兩手握拳握柄（panHold）、水球香蕉＝拿在右手（hold） */
     const free = itOn() && !walk.air && !walk.hold && !skill.mode, mine = pose === 'hold' || pose === 'panHold';
     if (free && mine && IT.pan > now && !IT.hold) { pose = 'panHold'; hands.visible = true; IT.panHands = 1; }
