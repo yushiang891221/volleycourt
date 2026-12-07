@@ -26,7 +26,14 @@ self.addEventListener('fetch', (e) => {
   }
   if (DEV || req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin || !url.pathname.startsWith('/assets/') || url.pathname.startsWith('/assets/data/')) return;
+  if (url.origin !== self.location.origin) return;
+  // 12-07：網域的快取設定讓瀏覽器把 js、css 存 4 小時（max-age=14400），部署後舊程式配新網頁會壞 →
+  //   程式和樣式每次都問伺服器有沒有改（沒改只回很小的 304，不會重新下載）；js/vendor 路徑帶版本號，照舊用快取
+  if ((url.pathname.startsWith('/js/') && !url.pathname.startsWith('/js/vendor/')) || url.pathname.startsWith('/css/')) {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).catch(() => fetch(req)));
+    return;
+  }
+  if (!url.pathname.startsWith('/assets/') || url.pathname.startsWith('/assets/data/')) return;
   url.hash = '';
   e.respondWith(asset(e, req, url.href).catch(() => fetch(req)));
 });
