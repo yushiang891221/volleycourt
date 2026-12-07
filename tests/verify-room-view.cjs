@@ -92,6 +92,7 @@ console.log('PASS 房主規定視角：同步、權限、換房主、舊版相�
   host.toggleReady(); n.flush(); host.begin(); n.flush(); assert(!host.setFun('none'), '選位中不能改');
   host.pick(0); n.flush(); n.tick(16000); assert.equal(guest.snapshot.flow.phase, 'playing'); assert.equal(guest.snapshot.fun, 'dark');
   host.end(); n.flush(); assert(host.setFun('none')); n.flush(); assert.equal(late.snapshot.fun, 'none');
+  assert(host.setFun('cloth')); n.flush(); assert.equal(late.snapshot.fun, 'cloth', '黑布'); assert(host.setFun('none')); n.flush();
   late.receive({ e: 'state', order: ['host', 'guest', 'late'], speed: 0.7, count: 2, fun: 'future-mode', revision: 9999 }, 'host'); assert.equal(late.snapshot.fun, 'none', '新版房主送不認得的模式：當一般、整包照收');
 }
 {
@@ -104,5 +105,7 @@ console.log('PASS 房主規定視角：同步、權限、換房主、舊版相�
   assert(net.includes("ROOM_VIEW.rule = 'free'; funModeChanged(null);"), '離開房間恢復燈光');
   assert(g.includes("f.phase === 'playing' && !netRanked()"), '只有比賽中、非積分賽');
   assert(html.includes('function funDark(on)'), 'gym.html 要重新 build');
+  assert(html.includes('function funCloth(on)') && html.includes('function tmapTick()') && html.includes('funLandLines(inside);'), '黑布、小地圖、界內出界線色都要在 gym.html');
+  assert(g.includes('const CLOTH_LOW = 0.8') && /hide = y > CLOTH_LOW/.test(g), '黑布從 0.8 m 蓋到網子上緣，名條照同一個範圍藏');
 }
 console.log('verify-room-view fun-mode ok');

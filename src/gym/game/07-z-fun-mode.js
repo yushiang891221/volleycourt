@@ -1,11 +1,13 @@
 // ---- 娛樂模式（2026-12-07 使用者）：自訂房間房主選一個，比賽開始才生效、回到等待就恢復；積分賽一律一般
 //   dark 關燈：全場暗到只剩人影，球變成螢光黃綠色會發光，球旁邊一顆點光源照亮附近的人和地板
-//   之後的黑布、道具也接在這裡（funModeChanged 從 07-net 的 roomViewChanged 呼叫，練習模式的本機房間也會走到）
+//   cloth 黑布：照實際「黑布排球」，黑布從離地 CLOTH_LOW 一路蓋到網子上緣（下面留空，要彎腰蹲低才看得到對面的腳）；對面的名條被黑布擋住時也藏起來
+//   之後的道具也接在這裡（funModeChanged 從 07-net 的 roomViewChanged 呼叫，練習模式的本機房間也會走到）
 const FUN = { mode: 'none', save: null, light: null, at: new THREE.Vector3(0, 2, 0) };
 function funModeChanged(rules) {
   const f = rules && rules.flow, mode = f && f.phase === 'playing' && !netRanked() ? rules.fun || 'none' : 'none';
   if (mode === FUN.mode) return;
   if (FUN.mode === 'dark') funDark(false);
+  if (FUN.mode === 'cloth') funCloth(false);
   FUN.mode = mode;
   if (mode === 'dark') funDark(true);
   if (window.wakeRender) window.wakeRender(500);
@@ -61,6 +63,14 @@ function funCourtLines(on) {
     m.emissive.set('#CFF4FF'); m.emissiveMap = funLineTex(o.geometry.parameters.width, o.geometry.parameters.height); m.emissiveIntensity = DARK.line; m.needsUpdate = true;
   });
 }
+// 球落地（vmMark）：地板線界內變綠、出界變紅，亮 LAND_MS 再回白色（2026-12-07 使用者）
+const LAND_MS = 2000; let funLandT = 0;
+function funLandLines(inside) {
+  if (FUN.mode !== 'dark' || !FUN_LINES.size) return;
+  for (const m of FUN_LINES.keys()) { m.emissive.set(inside ? '#3DFF6E' : '#FF3B3B'); m.emissiveIntensity = DARK.line * 1.8; }
+  const t = ++funLandT;
+  setTimeout(() => { if (t !== funLandT) return; for (const m of FUN_LINES.keys()) { m.emissive.set('#CFF4FF'); m.emissiveIntensity = DARK.line; } }, LAND_MS);
+}
 // 點光源跟著比賽球（沒有比賽球就跟手上的球、最後一顆丟出去的球；都沒有就停在原地）
 function funDarkFollow() {
   if (FUN.mode !== 'dark' || !FUN.light) return;
@@ -68,4 +78,46 @@ function funDarkFollow() {
   if (m) { if (m.userData.drawAt && m.userData.drawF >= frameNo - 1) FUN.at.copy(m.userData.drawAt); else m.getWorldPosition(FUN.at); }
   FUN.light.position.copy(FUN.at);
 }
-{ const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { if (prev) prev.apply(this, a); funDarkFollow(); }; }
+// ---- 黑布：一片平的布掛在網子那個平面（比網子往下長），寬度跟網子一樣；比賽開始時球場可能還沒定，所以每格檢查
+const CLOTH_LOW = 0.8;   // 黑布下緣離地（2026-12-07 使用者給的照片：大約膝蓋到大腿高）
+const CLOTH = { mesh: null, net: null, tags: new Set(), mat: new THREE.MeshStandardMaterial({ color: '#0B0B0D', roughness: 0.95, side: THREE.DoubleSide }) };
+{ const st = document.createElement('style'); st.textContent = '.fun-behind{display:none!important}'; document.head.append(st); }   /* CSS2DRenderer 每格會改 style.display，用 !important 蓋過 */
+function funCloth(on) {
+  if (on) return;   // 掛上去在 funClothTick（要等比賽球場）
+  if (CLOTH.mesh && CLOTH.mesh.parent) { CLOTH.mesh.parent.remove(CLOTH.mesh); CLOTH.mesh.geometry.dispose(); }
+  CLOTH.mesh = null; CLOTH.net = null;
+  for (const el of CLOTH.tags) el.classList.remove('fun-behind'); CLOTH.tags.clear();
+}
+function funClothNet() {
+  const g = VM.c && itemObjs.get(VM.c.id); if (!g) return null; let net = null;
+  g.traverse((o) => { if (!net && o.userData.netMesh && o.userData.netMesh.span >= 9) net = o; });   /* 排球網 10.6 m（複合球場的羽球網、匹克球網比較短） */
+  return net;
+}
+const CLOTH_V = { c: new THREE.Vector3(), t: new THREE.Vector3() };
+function funClothTick() {
+  if (FUN.mode !== 'cloth' || CLOTH.f === frameNo) return; CLOTH.f = frameNo;   /* 一格會畫好幾次（後製），只算一次 */
+  const net = funClothNet();
+  if (net !== CLOTH.net) {
+    if (CLOTH.mesh && CLOTH.mesh.parent) { CLOTH.mesh.parent.remove(CLOTH.mesh); CLOTH.mesh.geometry.dispose(); }
+    CLOTH.net = net; CLOTH.mesh = null;
+    if (net) {   /* 掛在網子的上一層（網柱那組），跟網子同一個平面、稍微往後一點點；網子是透明的、畫在黑布之後，網邊的白帶和字還看得到 */
+      const top = NETS[state.net].h, h = top - CLOTH_LOW, m = new THREE.Mesh(new THREE.PlaneGeometry(net.userData.netMesh.span, h), CLOTH.mat);
+      m.rotation.y = Math.PI / 2; m.position.set(0.004, CLOTH_LOW + h / 2, 0); m.renderOrder = -1; net.parent.add(m); CLOTH.mesh = m;
+    }
+  }
+  if (!net) return;
+  // 名條：從鏡頭到名條的直線穿過黑布那一塊（離地 CLOTH_LOW 到網子上緣、兩根柱子之間）就藏起來
+  const { span } = net.userData.netMesh, top = NETS[state.net].h, C = CLOTH_V.c.copy(camera.position);
+  const [cx, cz] = toLocalOf(VM.c, C.x, C.z);
+  for (const av of LIVE_AVS) {
+    if (!av.g || !av.g.parent) continue;
+    for (const o of av.g.children) {
+      if (!o.isCSS2DObject) continue;
+      const T = o.getWorldPosition(CLOTH_V.t), [tx, tz] = toLocalOf(VM.c, T.x, T.z);
+      let hide = false;
+      if (cx * tx < 0) { const f = cx / (cx - tx), y = C.y + f * (T.y - C.y), z = cz + f * (tz - cz); hide = y > CLOTH_LOW && y < top + 0.02 && Math.abs(z) < span / 2; }
+      o.element.classList.toggle('fun-behind', hide); if (hide) CLOTH.tags.add(o.element);
+    }
+  }
+}
+{ const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { if (prev) prev.apply(this, a); funDarkFollow(); funClothTick(); }; }

@@ -455,6 +455,7 @@ function vmFxDrop(g) { if (typeof fxDrop === 'function') fxDrop(g); else if (g.p
 //   正中間插一支旗子，旗面寫 IN（綠）／OUT（紅），面向自己的鏡頭；下一支旗子插下去或 6 秒後收掉
 const LAND_FLAG = { g: null, t: 0 };
 function vmMark(x, z, inside) {
+  funLandLines(inside);   // 關燈模式：地板線界內變綠、出界變紅（07-z-fun-mode.js）
   if (LAND_FLAG.g) vmFxDrop(LAND_FLAG.g);
   const col = inside ? '#2FBF71' : '#E5484D', g = new THREE.Group();
   const foot = new THREE.Mesh(new THREE.CircleGeometry(BALL_R, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, depthWrite: false, ...FLOOR_PO }));

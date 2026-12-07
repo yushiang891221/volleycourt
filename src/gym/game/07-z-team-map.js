@@ -1,0 +1,75 @@
+// ---- 隊友小地圖（2026-12-07 使用者）：第一人稱常常不知道隊友在哪 → 左上角畫一個小球場，標出自己（白點＋視線扇形）、隊友（黃點＋名字第一個字）、球（含軌跡）
+//   只在比賽中、自己在場上時顯示。網子在上、自己的底線在下，左右跟面向網子時一樣；對面半場畫一部分（看得到球過來）
+//   不畫對手；黑布模式下球在對面又比網子低時也不畫（被黑布擋住的東西小地圖不能洩漏）
+const TMAP = { el: null, cv: null, f: -1, top: -1, trail: [] };
+const TMAP_R = { x0: -5, x1: 13, z: 6.2 };   // 離網距離：對面 5 m ～ 自己底線後 4 m（發球區）、左右 ±6.2 m
+const TMAP_COL = { free: '#1F6F6B', court: '#D3643A', far: 'rgba(8,14,24,.42)', line: 'rgba(255,255,255,.92)', mate: '#F2B705', me: '#FFFFFF', ball: '#FFF06A' };
+function tmapEl() {
+  if (TMAP.el) return TMAP.el;
+  const ui = $('walk-ui'); if (!ui) return null;
+  const el = document.createElement('div'); el.id = 'team-map'; el.hidden = true;
+  const phone = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW, w = phone ? 96 : 136, h = Math.round(w * (TMAP_R.x1 - TMAP_R.x0) / (TMAP_R.z * 2));
+  el.style.cssText = `position:absolute;left:12px;top:120px;width:${w}px;height:${h}px;pointer-events:none;z-index:10;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 6px 16px rgba(0,0,0,.35)`;
+  const cv = document.createElement('canvas'), pr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(w * pr); cv.height = Math.round(h * pr); cv.style.cssText = 'width:100%;height:100%;display:block';
+  el.append(cv); ui.append(el); Object.assign(TMAP, { el, cv, w, h, pr });
+  return el;
+}
+function tmapTick() {
+  if (TMAP.f === frameNo) return; TMAP.f = frameNo;
+  const me = typeof vmMe === 'function' ? vmMe() : null, team = VM.on && VM.c && me ? vmTeamOf(me) : -1;
+  const show = team >= 0 && walk.on && !RP.on && !window.__rkOn;
+  const el = show ? tmapEl() : TMAP.el; if (!el) return;
+  if (el.hidden !== !show) { el.hidden = !show; TMAP.trail.length = 0; } if (!show) return;
+  if (frameNo % 2) return;   // 隔一格畫一次就夠
+  // 放在左上角房間資訊下面（留一行提示訊息的空間）
+  if (frameNo % 30 === 0 || TMAP.top < 0) { const info = document.querySelector('#walk-ui .room-info'), r = info && info.offsetParent ? info.getBoundingClientRect() : null, t = r ? Math.round(r.bottom + 40) : 120; if (t !== TMAP.top) { TMAP.top = t; el.style.top = t + 'px'; if (r) el.style.left = Math.round(r.left) + 'px'; } }
+  const c = TMAP.cv.getContext('2d'), { w, h, pr } = TMAP, s = vmSide(team), k = w / (TMAP_R.z * 2), rot = (VM.c.rot * Math.PI) / 180;
+  // 球場座標 → 小地圖：往下＝離網越遠（往自己底線）、往右＝面向網子時的右手邊
+  const X = (lz) => (-s * lz + TMAP_R.z) * k, Y = (lx) => (s * lx - TMAP_R.x0) * k;
+  const toL = (dx, dz) => [dx * Math.cos(rot) - dz * Math.sin(rot), dx * Math.sin(rot) + dz * Math.cos(rot)];
+  c.setTransform(pr, 0, 0, pr, 0, 0);
+  // 地板：外圍青綠、球場橘色；對面半場蓋一層暗色
+  c.fillStyle = TMAP_COL.free; c.fillRect(0, 0, w, h);
+  const cl = X(4.5 * s) < X(-4.5 * s) ? X(4.5 * s) : X(-4.5 * s), cw = 9 * k;
+  c.fillStyle = TMAP_COL.court; c.fillRect(cl, Y(-9 * s), cw, 18 * k);
+  c.fillStyle = TMAP_COL.far; c.fillRect(0, 0, w, Y(0));
+  // 線：外框、中線、兩條三米線
+  c.strokeStyle = TMAP_COL.line; c.lineWidth = 1.2;
+  c.strokeRect(cl, Y(-9 * s), cw, 18 * k);
+  for (const d of [3, -3]) { c.beginPath(); c.moveTo(cl, Y(d * s)); c.lineTo(cl + cw, Y(d * s)); c.stroke(); }
+  // 網子：白帶＋兩邊網柱（黑布模式畫成黑的）
+  const ny = Y(0), cloth = typeof FUN !== 'undefined' && FUN.mode === 'cloth';
+  c.fillStyle = cloth ? '#0B0B0D' : '#FFFFFF'; c.fillRect(cl - 0.5 * k, ny - 1.6, cw + 1 * k, 3.2);
+  c.fillStyle = '#2B3A4F'; for (const px of [cl - 1 * k, cl + cw + 1 * k]) { c.beginPath(); c.arc(px, ny, 2.6, 0, Math.PI * 2); c.fill(); }
+  // 球：軌跡（最近約 0.6 秒）＋球（越高畫越大，地上留影子）
+  const b = VM.ball && VM.ball.m ? VM.ball.m : null; let bl = null;
+  if (b) { const [lx, lz] = toL(b.position.x - VM.c.x, b.position.z - VM.c.z); bl = { x: lx, z: lz, y: b.position.y }; if (cloth && lx * s < 0 && b.position.y < NETS[state.net].h) bl = null; }
+  if (bl) { TMAP.trail.push([X(bl.z), Y(bl.x) - Math.min(6, bl.y * 1.2)]);   /* 跟球畫的位置一樣（越高越往上浮） */ if (TMAP.trail.length > 18) TMAP.trail.shift(); } else TMAP.trail.length = 0;
+  if (TMAP.trail.length > 1) {
+    c.lineCap = 'round';
+    for (let i = 1; i < TMAP.trail.length; i++) { const a = i / TMAP.trail.length; c.strokeStyle = `rgba(255,240,106,${0.55 * a})`; c.lineWidth = 1 + 2 * a; c.beginPath(); c.moveTo(...TMAP.trail[i - 1]); c.lineTo(...TMAP.trail[i]); c.stroke(); }
+  }
+  // 人：先隊友、最後畫自己（疊在最上面）
+  const ids = VM.team[team].filter((id) => id !== me).concat([me]);
+  for (const id of ids) {
+    const p = vmPos(id); if (!p) continue;
+    const x = X(p.z), y = Y(p.x), self = id === me;
+    if (self) {   // 視線扇形
+      const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), [lx, lz] = toL(fx, fz), a = Math.atan2(s * lx, -s * lz), g = c.createRadialGradient(x, y, 2, x, y, 26);
+      g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 26, a - 0.55, a + 0.55); c.closePath(); c.fill();
+    }
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(x + 0.8, y + 1.2, self ? 5 : 6.5, 0, Math.PI * 2); c.fill();   // 小影子，看起來浮在場上
+    c.fillStyle = self ? TMAP_COL.me : TMAP_COL.mate; c.strokeStyle = '#1C1C21'; c.lineWidth = 1.2;
+    c.beginPath(); c.arc(x, y, self ? 4.6 : 6.2, 0, Math.PI * 2); c.fill(); c.stroke();
+    if (!self) { c.fillStyle = '#1C1C21'; c.font = 'bold 8.5px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText([...String(vmName(id) || '隊')][0], x, y + 0.5); }
+  }
+  if (bl) {
+    const x = X(bl.z), y = Y(bl.x), r = 2.6 + Math.min(2.2, Math.max(0, bl.y - 0.2) * 0.35);
+    c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.arc(x, y, 2.4, 0, Math.PI * 2); c.fill();   // 地上的影子（球正下方）
+    const yy = y - Math.min(6, bl.y * 1.2);   // 球畫在影子上方一點：越高越往上浮
+    c.shadowColor = 'rgba(255,240,106,.9)'; c.shadowBlur = 6; c.fillStyle = TMAP_COL.ball; c.strokeStyle = '#1C1C21'; c.lineWidth = 1;
+    c.beginPath(); c.arc(x, yy, r, 0, Math.PI * 2); c.fill(); c.shadowBlur = 0; c.stroke();
+  }
+}
+{ const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { if (prev) prev.apply(this, a); tmapTick(); }; }
