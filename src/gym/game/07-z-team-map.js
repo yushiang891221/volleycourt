@@ -14,6 +14,21 @@ function tmapEl() {
   el.append(cv); ui.append(el); Object.assign(TMAP, { el, cv, w, h, pr });
   return el;
 }
+// 頭像（2026-12-07 使用者：圓點換成隊友的小頭像）：用排行榜同一個大頭照產生器（character-panel preview, head），每個外觀拍一次存起來
+const TMAP_HEADS = new Map();   // 外觀代碼 → Image（拍好之前是 null）
+function tmapLook(id) {
+  if (id === vmMe()) return myChar();
+  return (VM.ai.get(id) || {}).ch || VM.chars?.[id] || (NET.peers.get(id) || {}).ch || '';
+}
+function tmapHead(look) {
+  if (!look) return null;
+  if (TMAP_HEADS.has(look)) return TMAP_HEADS.get(look);
+  TMAP_HEADS.set(look, null);
+  const img = new Image();
+  img.onload = () => { if (img.src.startsWith('data:')) TMAP_HEADS.set(look, img); };
+  import('./js/character-panel.js').then(({ preview }) => preview(img, look, { w: 64, h: 64, head: true, jersey: 'orange', offscreen: true })).catch(() => {});
+  return null;
+}
 function tmapTick() {
   if (TMAP.f === frameNo) return; TMAP.f = frameNo;
   const me = typeof vmMe === 'function' ? vmMe() : null, team = VM.on && VM.c && me ? vmTeamOf(me) : -1;
@@ -59,10 +74,11 @@ function tmapTick() {
       g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
       c.fillStyle = g; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 26, a - 0.55, a + 0.55); c.closePath(); c.fill();
     }
-    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(x + 0.8, y + 1.2, self ? 5 : 6.5, 0, Math.PI * 2); c.fill();   // 小影子，看起來浮在場上
-    c.fillStyle = self ? TMAP_COL.me : TMAP_COL.mate; c.strokeStyle = '#1C1C21'; c.lineWidth = 1.2;
-    c.beginPath(); c.arc(x, y, self ? 4.6 : 6.2, 0, Math.PI * 2); c.fill(); c.stroke();
-    if (!self) { c.fillStyle = '#1C1C21'; c.font = 'bold 8.5px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText([...String(vmName(id) || '隊')][0], x, y + 0.5); }
+    const R0 = TMAP.w < 120 ? 6.5 : 8.5, head = tmapHead(tmapLook(id));   // 頭像半徑
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(x + 0.8, y + 1.4, R0 + 1.5, 0, Math.PI * 2); c.fill();   // 小影子，看起來浮在場上
+    c.fillStyle = self ? TMAP_COL.me : TMAP_COL.mate; c.beginPath(); c.arc(x, y, R0 + 1.6, 0, Math.PI * 2); c.fill();   // 外圈：自己白、隊友黃
+    if (head) { c.save(); c.beginPath(); c.arc(x, y, R0, 0, Math.PI * 2); c.clip(); c.drawImage(head, x - R0, y - R0, R0 * 2, R0 * 2); c.restore(); }
+    else { c.fillStyle = '#0B362B'; c.beginPath(); c.arc(x, y, R0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#FFFFFF'; c.font = 'bold 9px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(self ? '你' : [...String(vmName(id) || '隊')][0], x, y + 0.5); }   // 頭像還沒拍好：先放名字第一個字
   }
   if (bl) {
     const x = X(bl.z), y = Y(bl.x), r = 2.6 + Math.min(2.2, Math.max(0, bl.y - 0.2) * 0.35);

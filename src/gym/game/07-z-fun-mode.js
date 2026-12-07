@@ -85,6 +85,7 @@ const CLOTH = { mesh: null, net: null, tags: new Set(), mat: new THREE.MeshStand
 function funCloth(on) {
   if (on) return;   // 掛上去在 funClothTick（要等比賽球場）
   if (CLOTH.mesh && CLOTH.mesh.parent) { CLOTH.mesh.parent.remove(CLOTH.mesh); CLOTH.mesh.geometry.dispose(); }
+  if (CLOTH.net) CLOTH.net.visible = true;   // 網子放回來
   CLOTH.mesh = null; CLOTH.net = null;
   for (const el of CLOTH.tags) el.classList.remove('fun-behind'); CLOTH.tags.clear();
 }
@@ -99,10 +100,12 @@ function funClothTick() {
   const net = funClothNet();
   if (net !== CLOTH.net) {
     if (CLOTH.mesh && CLOTH.mesh.parent) { CLOTH.mesh.parent.remove(CLOTH.mesh); CLOTH.mesh.geometry.dispose(); }
+    if (CLOTH.net) CLOTH.net.visible = true;
     CLOTH.net = net; CLOTH.mesh = null;
-    if (net) {   /* 掛在網子的上一層（網柱那組），跟網子同一個平面、稍微往後一點點；網子是透明的、畫在黑布之後，網邊的白帶和字還看得到 */
+    if (net) {   /* 掛在網子的上一層（網柱那組），跟網子同一個平面；兩面都蓋住，網子本身（含白帶和 PLAY ONE 字）藏起來（2026-12-07 使用者） */
+      net.visible = false;
       const top = NETS[state.net].h, h = top - CLOTH_LOW, m = new THREE.Mesh(new THREE.PlaneGeometry(net.userData.netMesh.span, h), CLOTH.mat);
-      m.rotation.y = Math.PI / 2; m.position.set(0.004, CLOTH_LOW + h / 2, 0); m.renderOrder = -1; net.parent.add(m); CLOTH.mesh = m;
+      m.rotation.y = Math.PI / 2; m.position.set(0, CLOTH_LOW + h / 2, 0); net.parent.add(m); CLOTH.mesh = m;
     }
   }
   if (!net) return;

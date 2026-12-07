@@ -2554,8 +2554,8 @@ function netTextTexture(span, depth, text, band = 4.5) {
   grid(c, 'rgba(20,20,20,0.85)', 1.8);
   // 字＝印在網線上：只有字經過的那段網線變白（網目一樣是空的，看得到對面）；字裡面的網線畫粗一點，細字也看得出形狀
   const lit = document.createElement('canvas'); lit.width = W; lit.height = H; const l = lit.getContext('2d');
-  grid(l, 'rgba(255,255,255,0.24)', 6.5);   /* 2026-11-20：再粗一點、淡一點；12-07 使用者：再淡一點（0.38→0.24） */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
-  c.globalAlpha = 0.035; c.drawImage(mk, 0, 0); c.globalAlpha = 1;   /* 12-07 0.06→0.035 */   // 字裡面的網目鋪一層極淡的白（2026-11-19 使用者：太細太深 → 加粗；又說太深 → 字的網線半透明、底更淡）
+  grid(l, 'rgba(236,236,236,0.13)', 6.5);   /* 2026-11-20：再粗一點、淡一點；12-07 使用者：再淡一點（0.38→0.24）；12-07 又說太白太明顯（0.24→0.13、不要純白） */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
+  c.globalAlpha = 0.018; c.drawImage(mk, 0, 0); c.globalAlpha = 1;   /* 12-07 0.06→0.035→0.018 */   // 字裡面的網目鋪一層極淡的白（2026-11-19 使用者：太細太深 → 加粗；又說太深 → 字的網線半透明、底更淡）
   c.drawImage(lit, 0, 0);
   // 下白帶＋兩條側邊白帶（在邊線正上方、天線下面）：畫在網面上，網子被打到晃的時候一起晃
   c.fillStyle = '#F7F7F2'; c.fillRect(0, H - BOT * PPM, W, BOT * PPM);
@@ -10267,6 +10267,7 @@ const CLOTH = { mesh: null, net: null, tags: new Set(), mat: new THREE.MeshStand
 function funCloth(on) {
   if (on) return;   // 掛上去在 funClothTick（要等比賽球場）
   if (CLOTH.mesh && CLOTH.mesh.parent) { CLOTH.mesh.parent.remove(CLOTH.mesh); CLOTH.mesh.geometry.dispose(); }
+  if (CLOTH.net) CLOTH.net.visible = true;   // 網子放回來
   CLOTH.mesh = null; CLOTH.net = null;
   for (const el of CLOTH.tags) el.classList.remove('fun-behind'); CLOTH.tags.clear();
 }
@@ -10281,10 +10282,12 @@ function funClothTick() {
   const net = funClothNet();
   if (net !== CLOTH.net) {
     if (CLOTH.mesh && CLOTH.mesh.parent) { CLOTH.mesh.parent.remove(CLOTH.mesh); CLOTH.mesh.geometry.dispose(); }
+    if (CLOTH.net) CLOTH.net.visible = true;
     CLOTH.net = net; CLOTH.mesh = null;
-    if (net) {   /* 掛在網子的上一層（網柱那組），跟網子同一個平面、稍微往後一點點；網子是透明的、畫在黑布之後，網邊的白帶和字還看得到 */
+    if (net) {   /* 掛在網子的上一層（網柱那組），跟網子同一個平面；兩面都蓋住，網子本身（含白帶和 PLAY ONE 字）藏起來（2026-12-07 使用者） */
+      net.visible = false;
       const top = NETS[state.net].h, h = top - CLOTH_LOW, m = new THREE.Mesh(new THREE.PlaneGeometry(net.userData.netMesh.span, h), CLOTH.mat);
-      m.rotation.y = Math.PI / 2; m.position.set(0.004, CLOTH_LOW + h / 2, 0); m.renderOrder = -1; net.parent.add(m); CLOTH.mesh = m;
+      m.rotation.y = Math.PI / 2; m.position.set(0, CLOTH_LOW + h / 2, 0); net.parent.add(m); CLOTH.mesh = m;
     }
   }
   if (!net) return;
@@ -10429,6 +10432,21 @@ function tmapEl() {
   el.append(cv); ui.append(el); Object.assign(TMAP, { el, cv, w, h, pr });
   return el;
 }
+// 頭像（2026-12-07 使用者：圓點換成隊友的小頭像）：用排行榜同一個大頭照產生器（character-panel preview, head），每個外觀拍一次存起來
+const TMAP_HEADS = new Map();   // 外觀代碼 → Image（拍好之前是 null）
+function tmapLook(id) {
+  if (id === vmMe()) return myChar();
+  return (VM.ai.get(id) || {}).ch || VM.chars?.[id] || (NET.peers.get(id) || {}).ch || '';
+}
+function tmapHead(look) {
+  if (!look) return null;
+  if (TMAP_HEADS.has(look)) return TMAP_HEADS.get(look);
+  TMAP_HEADS.set(look, null);
+  const img = new Image();
+  img.onload = () => { if (img.src.startsWith('data:')) TMAP_HEADS.set(look, img); };
+  import('./js/character-panel.js').then(({ preview }) => preview(img, look, { w: 64, h: 64, head: true, jersey: 'orange', offscreen: true })).catch(() => {});
+  return null;
+}
 function tmapTick() {
   if (TMAP.f === frameNo) return; TMAP.f = frameNo;
   const me = typeof vmMe === 'function' ? vmMe() : null, team = VM.on && VM.c && me ? vmTeamOf(me) : -1;
@@ -10474,10 +10492,11 @@ function tmapTick() {
       g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
       c.fillStyle = g; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 26, a - 0.55, a + 0.55); c.closePath(); c.fill();
     }
-    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(x + 0.8, y + 1.2, self ? 5 : 6.5, 0, Math.PI * 2); c.fill();   // 小影子，看起來浮在場上
-    c.fillStyle = self ? TMAP_COL.me : TMAP_COL.mate; c.strokeStyle = '#1C1C21'; c.lineWidth = 1.2;
-    c.beginPath(); c.arc(x, y, self ? 4.6 : 6.2, 0, Math.PI * 2); c.fill(); c.stroke();
-    if (!self) { c.fillStyle = '#1C1C21'; c.font = 'bold 8.5px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText([...String(vmName(id) || '隊')][0], x, y + 0.5); }
+    const R0 = TMAP.w < 120 ? 6.5 : 8.5, head = tmapHead(tmapLook(id));   // 頭像半徑
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(x + 0.8, y + 1.4, R0 + 1.5, 0, Math.PI * 2); c.fill();   // 小影子，看起來浮在場上
+    c.fillStyle = self ? TMAP_COL.me : TMAP_COL.mate; c.beginPath(); c.arc(x, y, R0 + 1.6, 0, Math.PI * 2); c.fill();   // 外圈：自己白、隊友黃
+    if (head) { c.save(); c.beginPath(); c.arc(x, y, R0, 0, Math.PI * 2); c.clip(); c.drawImage(head, x - R0, y - R0, R0 * 2, R0 * 2); c.restore(); }
+    else { c.fillStyle = '#0B362B'; c.beginPath(); c.arc(x, y, R0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#FFFFFF'; c.font = 'bold 9px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(self ? '你' : [...String(vmName(id) || '隊')][0], x, y + 0.5); }   // 頭像還沒拍好：先放名字第一個字
   }
   if (bl) {
     const x = X(bl.z), y = Y(bl.x), r = 2.6 + Math.min(2.2, Math.max(0, bl.y - 0.2) * 0.35);
