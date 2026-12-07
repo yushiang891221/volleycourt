@@ -1176,3 +1176,16 @@ body.touch-ui #tab-board table { border-spacing: 0 1px; font-size: 11px; }
 body.touch-ui #tab-board th { font-size: 9px; padding: 0 4px 1px; }
 body.touch-ui #tab-board td { padding: 1px 6px; font-size: 12px; line-height: 16px; } body.touch-ui #tab-board .tb-n { font-size: 11px; } body.touch-ui #tab-board .tb-ping { font-size: 11px; } body.touch-ui #tab-board .tb-ping small { display: none; }
 body.touch-ui #tab-board tr.tb-gap td { padding: 1px 0; line-height: 2px; }
+/* 12-07 使用者：戰績板太寬、空白太多（減少一點點）→ 寬度照內容：電腦約 560、手機約 370 */
+#tab-board { width: max-content !important; max-width: 92vw; }
+#tab-board table { width: auto; }
+#tab-board .tb-n { width: 200px; max-width: 200px; }
+#tab-board td:not(.tb-n), #tab-board th:not(.tb-n) { width: 80px; padding-left: 4px; padding-right: 4px; }
+body.touch-ui #tab-board .tb-n { width: 130px; max-width: 130px; }
+body.touch-ui #tab-board td:not(.tb-n), body.touch-ui #tab-board th:not(.tb-n) { width: 58px; padding-left: 2px; padding-right: 2px; }
+/* 12-07 使用者：每個人之間不要有空隙 → 列跟列貼在一起，只留一條很淡的分隔線 */
+#tab-board table, body.touch-ui #tab-board table { border-spacing: 0; }
+#tab-board tbody td { box-shadow: inset 0 -1px 0 rgba(255,244,223,.06); }
+/* 12-07 使用者：最上面欄位名稱也要在表上（有底色才看得清楚） */
+#tab-board thead th { background: #081430; color: rgba(255,244,223,.72); padding-top: 6px; padding-bottom: 6px; box-shadow: inset 0 -2px 0 #FFB81C; }
+body.touch-ui #tab-board thead th { padding-top: 3px; padding-bottom: 3px; }
