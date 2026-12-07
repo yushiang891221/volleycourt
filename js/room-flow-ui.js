@@ -40,6 +40,7 @@
         if(panel.open)panel.close();
         const count=rankedPlan?.count||n, humans=(rankedPlan?.picks||[]).filter(Boolean), arrived=humans.filter(id=>s.order.includes(id)).length;
         $('room-title').textContent=`積分賽 ${count} 對 ${count}`;
+        $('room-flow').classList.toggle('rf-off',f.phase==='playing');   /* 12-07 比賽打起來就收起準備列 */
         $('room-flow-note').textContent=f.phase==='playing'?'比賽中':`積分賽 ${count} 對 ${count}・等待所有球員進場…（已到 ${arrived}/${humans.length}）`;
         const ai='AI '+(['新手','球友','高手','校隊','企聯'][Math.min(4,Math.max(0,Math.round(rankedPlan?.lv??3)-1))]);
         $('room-ready-list').textContent=f.phase==='playing'?'':rankedPlan?.picks?.map((id,i)=>(i===count?'｜ ':'')+(id?(rankedPlan.names?.[id]||'球友'):ai)).join('、')||'正在讀取配對名單…';
@@ -58,7 +59,8 @@
       panel.querySelector('header + p').textContent=(n===6&&rotation?'依當輪號位分工，3 號位負責舉球；接第一球時由隊友補舉。':'發球時維持正確的前後左右相對位置，發球後依分工行動。')+(view?` 這場${view}。`:'');
       $('room-ready').hidden=locked;$('room-ready').textContent=mine?'取消準備':'準備';$('room-ready').setAttribute('aria-pressed',String(mine));
       $('room-start').hidden=!s.isHost||locked;$('room-start').disabled=!f.ready.length;
-      $('room-flow-note').textContent=(f.phase==='playing'?(f.picks.includes(me())?'比賽中 · 你已上場':'比賽中 · 你是觀眾'):f.phase==='pick'?'選位中…':'走到球場上按準備；房主開始後選位')+(view?`・${f.phase==='playing'?'':'開始後'}${view}`:'');
+      $('room-flow').classList.toggle('rf-off',f.phase==='playing'&&f.picks.includes(me()));   /* 12-07 準備列搬到下方中間：自己上場打球時收起來，觀眾留著看提示 */
+      $('room-flow-note').textContent=f.phase==='playing'?['比賽中 · 你是觀眾',view].filter(Boolean).join('・'):[f.phase==='pick'?'選位中…':'',view&&('開始後'+view)].filter(Boolean).join('・');   /* 拿掉「走到球場上按準備…」長說明，只留選位中、房主規定的視角／模式 */
       $('room-ready-list').textContent=`${f.ready.length} 人準備／需要 ${2*n} 人`+(f.ready.length?'：'+f.ready.map(name).join('、'):'');
       if(f.phase!=='pick'||!mine){if(panel.open)panel.close();return;}
       if(!panel.open){const cover=document.getElementById('game-loading');if(cover&&!cover.hidden)return;release();panel.showModal();}   /* 2026-12-06 使用者：進場動畫還在播就跳出選位面板——等載入畫面收掉才打開 */

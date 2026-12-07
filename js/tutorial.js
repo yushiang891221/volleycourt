@@ -343,7 +343,7 @@
       document.head.append(style);
       menu = document.createElement('section'); menu.className = 'vb-tut-menu'; menu.setAttribute('aria-label', '新手教學選單');
       panel = document.createElement('section'); panel.className = 'vb-tut-panel'; panel.setAttribute('aria-label', '教學步驟');
-      button = document.createElement('button'); button.type = 'button'; button.className = 'vb-tut-entry'; button.textContent = '🏐 練習模式'; button.onclick = open;
+      button = document.createElement('button'); button.type = 'button'; button.className = 'vb-tut-entry'; button.textContent = '練習模式'; button.dataset.ic = '◎'; button.onclick = open;
       dots=document.createElement('div');dots.className='vb-tut-progress';dots.setAttribute('aria-label','本項練習完成次數');
       document.body.append(menu, panel, dots);
       const toolbar = document.querySelector('.walk-top');

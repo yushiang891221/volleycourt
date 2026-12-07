@@ -1054,3 +1054,41 @@ body.touch-ui #vm-title, body.touch-ui #vm-tc, body.touch-ui #vm-x { display: no
 body.touch-ui .vm-sb span.srv::after { content: none; }
 body.touch-ui .vm-hud .vm-sb { transition: transform .35s cubic-bezier(.4,0,.2,1), opacity .35s, visibility .35s; }   /* 往上收起來／掉下來 */
 body.touch-ui.vm-live .vm-hud .vm-sb { transform: translateY(calc(-100% - 12px)); opacity: 0; visibility: hidden; }
+
+/* 12-07 介面改版第一步：右上角只留 ☰，點開是下拉小清單（電腦版）；手機一樣是 ☰（#tmenu）點開後同一種清單 */
+.w-menu { position: absolute; top: 12px; right: max(14px, env(safe-area-inset-right, 0px)); z-index: 21; width: 46px; height: 46px; min-height: 0; padding: 0; display: grid; place-items: center;
+  background: rgba(11,27,58,.86) !important; color: #FFF4DF; border: 1px solid rgba(255,244,223,.28) !important; border-radius: 0 !important; box-shadow: none !important;
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); transition: background .15s, color .15s; }
+.w-menu:hover { border-color: #FFB81C !important; }
+.w-menu.on { background: #FFB81C !important; color: #101723; }
+.w-menu b { display: block; width: 20px; height: 2px; background: currentColor; box-shadow: 0 -6px 0 currentColor, 0 6px 0 currentColor; }
+body.touch-ui .w-menu, body.lobby-mode .w-menu, .walk-ui.rk .w-menu { display: none !important; }
+body:not(.touch-ui) .walk-ui .walk-top:not(.open), #w-host[hidden] { display: none !important; }
+.walk-ui .walk-top { top: 68px; right: max(14px, env(safe-area-inset-right, 0px)); left: auto !important; z-index: 22; width: 230px; flex-direction: column; flex-wrap: nowrap !important; gap: 0 !important; padding: 6px 0;
+  background: rgba(11,27,58,.95); border: 1px solid rgba(255,244,223,.14); border-top: 3px solid #FFB81C; backdrop-filter: blur(8px); box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+.walk-ui .walk-top button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 18px; font-size: 15px; font-weight: 500; letter-spacing: .5px; color: #FFF4DF; cursor: pointer; }
+.walk-ui .walk-top button::before { content: attr(data-ic); width: 18px; text-align: center; color: #FFB81C; font-size: 15px; }
+.walk-ui .walk-top button:hover, .walk-ui .walk-top button:focus-visible { background: rgba(255,184,28,.13); box-shadow: inset 3px 0 0 #FFB81C; }
+.walk-ui .walk-top #w-exit { margin-top: 5px; border-top: 1px solid rgba(255,244,223,.12); color: #ff8a6e; }
+.walk-ui .walk-top #w-exit::before { color: #ff8a6e; }
+.walk-top #w-list-n { margin-left: auto; color: rgba(255,244,223,.5); font: 12px Anton, sans-serif; letter-spacing: 1px; }
+body.touch-ui #w-list { display: none !important; }
+body.touch-ui.touch-more .walk-ui .walk-top { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 52px) !important; right: max(10px, env(safe-area-inset-right, 0px)) !important; width: 190px; padding: 4px 0; }
+body.touch-ui .walk-ui .walk-top button { padding: 10px 14px; font-size: 14px; }
+/* 左上房間資訊：電腦版平常只留房名，名單從 ☰ →「房間名單」打開 */
+body:not(.touch-ui):not(.show-roomlist) .room-info details { display: none; }
+body:not(.touch-ui) .room-info { padding: 7px 12px; }
+
+/* 準備框：從右上搬到下方中間（體力條上面）做成一條；比賽打起來、自己在場上時收起來（js/room-flow-ui.js 加 rf-off） */
+.walk-ui #room-flow { top: auto; right: auto; left: 50%; bottom: 118px; transform: translateX(-50%); min-width: 0; max-width: min(760px, 92vw); box-sizing: border-box;
+  display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 16px; font-size: 14px;
+  background: rgba(11,27,58,.88); border: 1px solid rgba(255,244,223,.18); border-left: 3px solid #FFB81C; border-radius: 0; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.walk-ui #room-flow.rf-off { display: none !important; }
+.walk-ui #room-flow p { margin: 0; }
+#room-flow #room-ready-list { order: -2; font: 13px Anton, 'Noto Sans TC', sans-serif; letter-spacing: 1px; color: rgba(255,244,223,.8); max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#room-flow #room-flow-note { order: -1; font-size: 12px; color: #FFB81C; white-space: nowrap; }
+#room-flow #room-flow-note:empty, #room-flow #room-ready-list:empty { display: none; }
+.walk-ui #room-flow button { min-width: 120px; min-height: 40px; padding: 0 18px; font-size: 16px; border-radius: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+body.touch-ui.touch-more .walk-ui #room-flow { top: auto !important; right: auto !important; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 8px); max-width: 60vw; padding: 5px 6px 5px 10px; gap: 8px; }
+body.touch-ui .walk-ui #room-flow button { min-width: 84px; min-height: 34px; font-size: 13px; padding: 0 10px; }
+body.touch-ui #room-flow #room-ready-list { max-width: 30vw; font-size: 11px; }
