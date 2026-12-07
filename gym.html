@@ -10356,7 +10356,8 @@ function netTick(dt, now) {
     if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
   }
 }
-// ---- 道具模式（2026-12-07 使用者）：自訂房間房主選「道具」。每人每局隨機拿 1 個、碰球 5 次再補 1 個（最多拿著 2 個），AI 也會用
+// ---- 道具模式（2026-12-07 使用者）：自訂房間房主選「道具」。每一球每人隨機拿 1 個（AI 也有）；死球（有人得分）就整個重來：手上、場上、飛行中的道具全部清掉再重抽
+//   道具模式球速一律「慢」（IT_TS），房主設定的球速鎖住；AI 不會一開球就丟，等對面要接球的時候才丟（itAiTick）
 //   電腦：R 拿出來（護盾、平底鍋按 R 直接用）、看哪裡丟哪裡、左鍵丟出去、再按 R 收回；手機：點道具鈕拿出來、再點一下丟
 //   丟的東西一律從網子上面過去、落在對面場地（2026-12-07 使用者）：拋物線過網時比網子高 IT_CLEAR
 //   水球：落地炸開，SPLASH_R 內的人畫面糊一大片水 WET_MS；香蕉：落地留 BANANA_MS，踩到滑倒；護盾：擋掉下一個打到自己的道具；平底鍋：PAN_MS 內攔網變寬
@@ -10364,7 +10365,7 @@ function netTick(dt, now) {
 const IT_KINDS = ['water', 'shield', 'banana', 'pan'], IT_AI_KINDS = ['water', 'shield', 'banana'];
 const IT_ICON = { water: '💧', shield: '🛡️', banana: '🍌', pan: '🍳' };
 const IT_PAN_K = 1.7, IT_GRIP_R = 0.015;   // 平底鍋放大倍數（12-07 使用者：不夠大）
-const IT_MAX = 2, IT_TOUCH = 5, IT_CLEAR = 0.7, BANANA_MS = 20000, PAN_MS = 8000, WET_MS = 3500, SHIELD_MS = 10000, SPLASH_R = 1.6;   /* 12-07 使用者：水球落地炸開，小範圍內的人都噴到 */   /* 12-07 使用者：隊友一直被泡泡包著 → 護盾只撐 10 秒 */
+const IT_MAX = 1, IT_TS = 0.7, IT_CLEAR = 0.7, BANANA_MS = 20000, PAN_MS = 8000, WET_MS = 3500, SHIELD_MS = 10000, SPLASH_R = 1.6;   /* 12-07 使用者：水球落地炸開，小範圍內的人都噴到 */   /* 12-07 使用者：隊友一直被泡泡包著 → 護盾只撐 10 秒 */
 const IT = { have: [], touch: 0, setKey: null, hold: null, shield: 0, pan: 0, wetT: 0, seq: 0, f: -1, t: 0, sig: '', el: null,
   last: new Map(), ai: new Map(), fly: new Map(), bananas: new Map(), shields: new Map(), pans: new Map(), vis: new Map(), fx: [] };
 const IT_V = new THREE.Vector3(), IT_V2 = new THREE.Vector3(), IT_V3 = new THREE.Vector3(), IT_V4 = new THREE.Vector3();
@@ -10727,12 +10728,11 @@ function itPanBlockPose(s) { const P = IT_POSE.panBlock; if (!s) return P; const
 // ---- 瞄準：視線打到地板的點，限制在對面場地裡（水球的落點圈＝炸開的範圍 SPLASH_R）
 //   射線從畫面上的準心（#wk-cross）打出去：第三人稱鏡頭不一定對準畫面中間（12-07 試玩：落點跑到底線，跟準心不合）
 const IT_RC = new THREE.Raycaster(), IT_NDC = new THREE.Vector2();
-function itAimTarget(kind) {
-  const team = itMyTeam(), s = vmSide(team), cv = renderer.domElement.getBoundingClientRect(), xe = document.getElementById('wk-cross'), xr = xe && xe.offsetParent ? xe.getBoundingClientRect() : null;
-  if (xr && cv.width) IT_NDC.set(((xr.left + xr.width / 2 - cv.left) / cv.width) * 2 - 1, -(((xr.top + xr.height / 2 - cv.top) / cv.height) * 2 - 1)); else IT_NDC.set(0, 0);
-  IT_RC.setFromCamera(IT_NDC, camera); const o = IT_RC.ray.origin, dir = IT_RC.ray.direction;
-  const p = dir.y < -0.02 ? o.clone().addScaledVector(dir, -o.y / dir.y) : o.clone().addScaledVector(IT_V4.copy(dir).setY(0).normalize(), 12);
-  let [lx, lz] = vmL(p.x, p.z); lx = s * clamp(lx * s, -9.3, -0.8); lz = clamp(lz, -4.3, 4.3);
+function itAimTarget(kind) {   // 12-07 使用者：沒辦法調整丟哪裡 → 以前用準心照到地上的點，抬頭低頭一點點就跳好幾公尺、再抬就停在原地
+  //   現在：滑鼠上下＝遠近（低頭丟網前 0.8 m、抬頭丟到底線 9.3 m，中間平順變化），左右＝方向（從自己往看的方向延伸到那個深度）
+  const team = itMyTeam(), s = vmSide(team), k = clamp((walk.pitch + 0.5) / 0.8, 0, 1), depth = 0.8 + 8.5 * k;
+  const [px, pz] = vmL(walk.x, walk.z), [fx0, fz0] = vbFwd(), [ax, az] = vmL(walk.x + fx0, walk.z + fz0), fx = ax - px, fz = az - pz;
+  const lx = -s * depth, gx = (lx - px) * fx > 0.05 ? fx : -s * 0.05, lz = clamp(pz + fz * (lx - px) / gx, -4.3, 4.3);
   const [wx, wz] = vmW(lx, lz); return { T: new THREE.Vector3(wx, kind === 'water' ? 0.12 : 0.04, wz) };
 }
 let itAimObj = null;
@@ -10813,17 +10813,16 @@ function itRecv(d, from) {
 function itGive() { if (IT.have.length < IT_MAX) IT.have.push(IT_KINDS[Math.floor(Math.random() * IT_KINDS.length)]); }
 function itAi(id) { let s = IT.ai.get(id); if (!s) IT.ai.set(id, (s = { have: [], touch: 0, shield: 0, next: performance.now() + 3000 + Math.random() * 6000 })); return s; }
 function itAiGive(id) { const s = itAi(id); if (s.have.length < IT_MAX) s.have.push(IT_AI_KINDS[Math.floor(Math.random() * IT_AI_KINDS.length)]); }
-function itNewSet() {
+function itNewRally() {   // 死球、開新的一球：場上、手上、飛行中的道具全部清掉，每人重抽 1 個（12-07 使用者：每球都可以拿一次道具、reset 就是場上的道具也要清空）
+  itStow();
+  for (const f of IT.fly.values()) if (f.m.parent) f.m.parent.remove(f.m);
+  for (const b of IT.bananas.values()) if (b.m.parent) b.m.parent.remove(b.m);
+  for (const k of ['fly', 'bananas', 'shields', 'pans']) IT[k].clear();
+  Object.assign(IT, { have: [], shield: 0, pan: 0 });
+  for (const st of IT.ai.values()) { st.have = []; st.shield = 0; }
   if (itMyTeam() >= 0) itGive();
   if (itAiOwner()) for (const id of VM.ai.keys()) itAiGive(id);
 }
-function itTouch(b, id, kind) {
-  if (!itOn() || !b || b.langzi || kind === 'kick' || kind === 'throw') return;
-  const now = performance.now(); if (now - (IT.last.get(id) || 0) < 300) return; IT.last.set(id, now);   // 同一下只算一次
-  if (id === vmMe()) { if (++IT.touch >= IT_TOUCH) { IT.touch = 0; itGive(); } }
-  else if (VM.ai.has(id) && itAiOwner()) { const s = itAi(id); if (++s.touch >= IT_TOUCH) { s.touch = 0; itAiGive(id); } }
-}
-{ const prev = vmOnTouch; vmOnTouch = function (b, id, kind) { try { itTouch(b, id, kind); } catch (_) { /* 道具出錯不能影響比賽 */ } return prev.call(this, b, id, kind); }; }
 // ---- 打到人
 function itHitMe(fid, bid) {
   if (IT.shield > performance.now()) { IT.shield = 0; itSend({ k: 'pop', fid, bid }); return false; }
@@ -10958,39 +10957,53 @@ function itHud(now) {
   const pan = IT.pan > now, shield = IT.shield > now, sig = [IT.have.join(), IT.touch, IT.hold || '', shield, pan].join('|');
   if (sig !== IT.sig) {
     IT.sig = sig; const [a, b] = IT.have;
-    el.innerHTML = `<div class="fi-slot${a ? '' : ' empty'}${IT.hold ? ' on' : ''}">${a ? IT_ICON[a] : ''}${a && !PHONE_VIEW ? '<b>R</b>' : ''}</div>${b ? `<div class="fi-slot sm">${IT_ICON[b]}</div>` : ''}<div class="fi-dots">${Array.from({ length: IT_TOUCH }, (_, i) => `<i${i < IT.touch ? ' class="on"' : ''}></i>`).join('')}</div>${shield ? '<span class="fi-act">🛡️</span>' : ''}${pan ? '<span class="fi-act">🍳</span>' : ''}`;
+    el.innerHTML = `<div class="fi-slot${a ? '' : ' empty'}${IT.hold ? ' on' : ''}">${a ? IT_ICON[a] : ''}${a && !PHONE_VIEW ? '<b>R</b>' : ''}</div>${b ? `<div class="fi-slot sm">${IT_ICON[b]}</div>` : ''}${shield ? '<span class="fi-act">🛡️</span>' : ''}${pan ? '<span class="fi-act">🍳</span>' : ''}`;
   }
   if (frameNo % 30 === 0 || !el.style.top) {   // 放在隊友小地圖下面
     const map = document.getElementById('team-map'), r = map && !map.hidden ? map.getBoundingClientRect() : null, ur = el.offsetParent ? el.offsetParent.getBoundingClientRect() : { top: 0, left: 0 };
     el.style.top = (r && r.height ? Math.round(r.bottom - ur.top + 10) : 120) + 'px'; if (r && r.width) el.style.left = Math.round(r.left - ur.left) + 'px';
   }
 }
-// ---- AI：手上有道具、球不在旁邊時，隔幾秒用一個（水球瞄對面某人的頭、香蕉丟到對面某人附近，都會有誤差）
+// ---- AI（12-07 使用者：不要開局就馬上丟，挑會影響戰局的時機）：球正飛往對面、再 0.7～2.6 秒落下 → 對面有人要接
+//   水球砸在要接球的人身上（落點往球那邊偏一點）、香蕉丟在他跑去接球的路上；水球要在他接到之前落地才丟；護盾等對面的道具快落到自己附近才開
+//   同一隊一次只一個人丟、每次機會 45% 才丟，不會每球都整排一起丟
 function itAiTick(now) {
-  if (!itOn() || !itAiOwner()) return;
-  const b = VM.ball && VM.ball.m;
+  if (!itOn() || !itAiOwner() || now < (IT.aiNext || 0)) return; IT.aiNext = now + 200;
+  const bl = VM.ball, bm = bl && bl.m, P = VM.phase === 'rally' && bm && bl.v ? vbPredict(bm.position, bl.v, 1.0) : null;
+  const tt = IT.aiTeamT || (IT.aiTeamT = [0, 0]);
   for (const [id, s] of IT.ai) {
-    if (!s.have.length || now < s.next) continue;
+    if (!s.have.length) continue;
     const a = VM.ai.get(id), team = vmTeamOf(id); if (!a || !a.av || team < 0) continue;
-    s.next = now + 4000 + Math.random() * 6000;
-    const p = a.av.g.position; if (b && b.position.y < 5 && Math.hypot(b.position.x - p.x, b.position.z - p.z) < 3.5) continue;   // 球在旁邊先打球
-    const kind = s.have.shift();
-    if (kind === 'shield') { s.shield = now + SHIELD_MS; itSend({ k: 'shield', on: 1, by: id }); continue; }
-    const opp = VM.team[1 - team] || []; if (!opp.length) continue;
-    const h = itHead(opp[Math.floor(Math.random() * opp.length)], new THREE.Vector3()); if (!h) continue;
-    const S = itHandR(a.av, new THREE.Vector3()) || new THREE.Vector3(p.x, p.y + 1.95, p.z), T = h.setY(kind === 'water' ? 0.12 : 0.04), err = kind === 'water' ? 1.3 : 1.2;
+    const kind = s.have[0], sd = vmSide(team), p = a.av.g.position;
+    if (kind === 'shield') {
+      for (const f of IT.fly.values()) if (f.team !== team && Math.hypot(f.T.x - p.x, f.T.z - p.z) < SPLASH_R + 0.6) { s.have.shift(); s.shield = now + SHIELD_MS; itSend({ k: 'shield', on: 1, by: id }); break; }
+      continue;
+    }
+    if (!P || P.t < 0.7 || P.t > 2.6 || tt[team] > now || !VM.touch || VM.touch.serve || VM.touch.team !== team) continue;   // 發球那一下不丟（看起來像開局就丟）；自己這隊把球打過去才丟
+    const [blx] = vmL(P.x, P.z); if (blx * sd > -0.5) continue;   // 球要落在對面
+    if (bm.position.y < 4 && Math.hypot(bm.position.x - p.x, bm.position.z - p.z) < 2.5) continue;   // 自己正要打球
+    if (Math.random() > 0.45) continue;
+    let tgt = null, td = 1e9;
+    for (const oid of VM.team[1 - team] || []) { const h = itHead(oid, new THREE.Vector3()); if (!h) continue; const d = Math.hypot(h.x - P.x, h.z - P.z); if (d < td) { td = d; tgt = h; } }
+    if (!tgt) continue;
+    const T = tgt.lerp(IT_V.set(P.x, tgt.y, P.z), kind === 'water' ? 0.3 : 0.55).setY(kind === 'water' ? 0.12 : 0.04), err = 0.45;
     T.x += (Math.random() - 0.5) * 2 * err; T.z += (Math.random() - 0.5) * 2 * err;
     const so = vmSide(1 - team); let [lx, lz] = vmL(T.x, T.z); lx = so * clamp(lx * so, 0.8, 9.3); lz = clamp(lz, -4.3, 4.3); [T.x, T.z] = vmW(lx, lz);
-    const { h: hh, dur } = itArc(S, T);
+    const S = itHandR(a.av, new THREE.Vector3()) || new THREE.Vector3(p.x, p.y + 1.95, p.z), { h: hh, dur } = itArc(S, T);
+    if (kind === 'water' && dur > P.t + 0.4) continue;   // 來不及在他接球前砸到
+    s.have.shift(); tt[team] = now + 1500;
     itSend({ k: 'throw', by: id, id: id + ':' + ++IT.seq, it: kind, s: itV3(S), t: itV3(T), h: itR2(hh), dur: itR2(dur) });
   }
 }
+// ---- 房主設定的球速：道具模式鎖在「慢」
+{ const prev = renderRoomRules; renderRoomRules = function () { const r = prev.apply(this, arguments); try { if (ROOM && ROOM.snapshot && ROOM.snapshot.fun === 'items') { const el = $('room-speed'); el.value = String(IT_TS); el.disabled = true; } } catch (_) { /* 介面出錯不影響比賽 */ } return r; }; }
 // ---- 每格
 function itTick() {
   if (IT.f === frameNo) return; IT.f = frameNo;
   if (FUN.mode !== 'items') return;
   const now = performance.now(), dt = Math.min(0.05, IT.t ? (now - IT.t) / 1000 : 0); IT.t = now;
-  if (itOn()) { const key = VM.sets ? VM.sets.join('-') : '0'; if (key !== IT.setKey) { IT.setKey = key; itNewSet(); } }
+  if (VB.ts !== IT_TS) VB.ts = IT_TS;   // 道具模式球速一律慢（每台都這樣設，預測、AI 才對得上）
+  if (itOn()) { const key = [VM.setNo, VM.sets && VM.sets.join('-'), VM.sc && VM.sc.join('-')].join('|'); if (key !== IT.setKey) { IT.setKey = key; itNewRally(); } }   // 比分一變＝死球
   for (const f of [...IT.fly.values()]) {
     const u = (now - f.t0) / (f.dur * 1000); f.m.rotation.x += dt * 9; f.m.rotation.z += dt * 5;
     if (f.net) {   // 撞網：網子前停住，往自己這邊彈一點掉下去
