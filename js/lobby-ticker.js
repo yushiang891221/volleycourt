@@ -48,7 +48,10 @@ export function mountTicker(el, { fetchFeed, achievements } = {}) {
     try { feed = (await fetchFeed()) || []; } catch { feed = []; }
     render(feed);
   };
-  render([]); load(); setInterval(() => { if (!document.hidden) load(); }, 60000);
+  // 12-07 省資料庫流量：台北伺服器每分鐘推一次（vb-lobby-feed）；2.5 分鐘內有收到就不自己查，伺服器沒推（舊版、沒金鑰）才照舊每分鐘查
+  let pushedAt = 0;
+  addEventListener('vb-lobby-feed', (e) => { if (Array.isArray(e.detail)) { pushedAt = Date.now(); render(e.detail); } });
+  render([]); setTimeout(() => { if (!pushedAt) load(); }, 4000); setInterval(() => { if (!document.hidden && Date.now() - pushedAt > 150000) load(); }, 60000);
 }
 
 // 大廳用：從帳號服務讀動態、從 progress.js 拿成就名稱

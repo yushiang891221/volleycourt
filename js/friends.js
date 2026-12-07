@@ -58,7 +58,7 @@ export function refreshBadge() {
 export function startBadge(playing = () => false) {
   configureNotifications(playing);
   if (badgeTimer) return;
-  refreshBadge(); badgeTimer = setInterval(() => { if (!document.hidden) refreshBadge(); }, 60000);
+  refreshBadge(); badgeTimer = setInterval(() => { if (!document.hidden) refreshBadge(); }, 120000);   // 12-07 省資料庫流量：60 → 120 秒（好友邀請紅點最多晚 2 分鐘；組隊邀請走大廳連線，不受影響）
   setInterval(flushInvites, 500);
   addEventListener('visibilitychange', () => { if (!document.hidden) refreshBadge(); });
 }

@@ -108,7 +108,6 @@ function render() {
     box.append(reset);
   }
   body.append(box);
-  body.append(mk('p', 'lw7-note', `每一天的任務打開後就一直累積（之後打的比賽也算），不用當天做完；活動到 ${END_TEXT} 結束。任務只算連線比賽（積分賽、開房），練習模式不算。拿到的禮物在「球衣與裝備」換。`));
 }
 
 // 領到耳機就先戴上霧白（音樂跟著換）；T 恤四款讓玩家自己挑
@@ -147,7 +146,7 @@ function open() {
     dlg = mk('dialog', 'lw7-dialog'); dlg.id = 'login-week'; dlg.setAttribute('aria-labelledby', 'lw7-title');
     const top = mk('div', 'lw7-top'); const h = mk('h2', '', '七天任務'); h.id = 'lw7-title';
     const x = mk('button', 'lw7-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', '關閉'); x.onclick = () => dlg.close();
-    top.append(mk('span', 'eyebrow', '7-DAY MISSIONS'), h, mk('p', 'lw7-sub', `限量活動，到 ${END_TEXT} 結束！每天 5 個任務全部完成就能領禮物，打開後一直累積、不用當天做完。第 1 天送耳罩式耳機、第 7 天送限量 T 恤，第 2、4、6 天送噴漆，第 3 天送紅白藍膠面球、第 5 天送紅綠白旋風球！${TEST_SITE ? '（測試站：只顯示進度，領取只記在這台電腦）' : ''}`), x);
+    top.append(mk('span', 'eyebrow', '7-DAY MISSIONS'), h, mk('p', 'lw7-sub', `限量活動，到 ${END_TEXT} 結束${TEST_SITE ? '（測試站：只顯示進度，領取只記在這台電腦）' : ''}`), x);
     const msg = mk('p', 'lw7-msg'); msg.hidden = true; msg.setAttribute('role', 'status');
     dlg.append(top, msg, mk('div', 'lw7-body'));
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });

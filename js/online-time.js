@@ -1,6 +1,6 @@
 // 12-07 遊玩時數：上線就算（大廳、練習、比賽都算）。登入後每 60 秒呼叫一次 online_ping（supabase/037），
 // 秒數由資料庫用「距離上次回報多久」算；分頁在背景時不回報（隔太久資料庫會把那段空檔當成下線，不算）。
-const EVERY = 60000;
+const EVERY = 120000;   // 12-07 省資料庫流量：60 → 120 秒（資料庫隔 150 秒內都算連續上線，時數不會少）
 let timer = null, busy = false;
 async function ping() {
   if (busy || document.visibilityState !== 'visible') return;

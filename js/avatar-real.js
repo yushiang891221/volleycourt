@@ -170,7 +170,7 @@ const MAP = [['legs', 0, 'thigh_r'], ['knees', 0, 'calf_r'], ['feet', 0, 'foot_r
 const FLOOR = [['clavicle_l', 0.08], ['clavicle_r', 0.08], ['thigh_l', 0.09], ['thigh_r', 0.09], ['spine_01', 0.12], ['pelvis', 0.12], ['spine_02', 0.12], ['spine_03', 0.13], ['head', 0.12], ['neck_01', 0.08], ['hand_l', 0.03], ['hand_r', 0.03], ['lowerarm_l', 0.04], ['lowerarm_r', 0.04], ['upperarm_l', 0.06], ['upperarm_r', 0.06], ['calf_l', 0.06], ['calf_r', 0.06]];
 
 async function loadTpl(s) {
-  const [gl, cg] = await Promise.all([loadGlb(asset(`assets/models/real_${s}.min.glb?v=15`)), new GLTFLoader().loadAsync(asset(`assets/models/real_${s}_cuts.glb?v=1`)).catch(e => { console.warn('[real] 袖型模型載入失敗，先都穿短袖', e); return null; })]);
+  const [gl, cg] = await Promise.all([loadGlb(asset(`assets/models/real_${s}.min.glb?v=15`)), loadGlb(asset(`assets/models/real_${s}_cuts.glb?v=1`))   /* 12-07 省流量：走 glb-fetch 先抓 .gz（430→約 230 KB） */.catch(e => { console.warn('[real] 袖型模型載入失敗，先都穿短袖', e); return null; })]);
   const root = gl.scene, parts = {}; let skel = null;
   root.traverse(o => { if (o.isMesh) { parts[o.name] = o; if (o.skeleton) skel = o.skeleton; } });
   for (const [n, o] of Object.entries(parts)) if (!['Human', 'jersey', 'shorts', 'shoes'].includes(n)) { o.parent.remove(o); o.geometry.dispose(); delete parts[n]; }   // 寫實頭髮、眼睛、眉毛、臉片：遊戲用 VRoid 頭，不需要

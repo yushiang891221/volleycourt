@@ -43,3 +43,14 @@ export async function reportMatch(match, mode, changes, data) {
   if (!SERVICE) { console.warn('[積分] 伺服器沒有 SUPABASE_SERVICE_ROLE_KEY，這場不寫分數', match); return null; }
   return rpc('ranked_report', { p_match: match, p_mode: mode, p_changes: changes.map(c => ({ player: c.player, delta: c.delta, won: c.won, ...(Number.isFinite(c.shields) ? { shields: c.shields, floor: c.floor } : {}) })), p_data: data }, SERVICE);
 }
+
+// 12-07 省資料庫流量：大廳跑馬燈改由伺服器每分鐘讀一次再推給大廳所有人（以前每個玩家每分鐘各查一次 lobby_feed）
+//   lobby_feed() 要登入者才能叫，伺服器用 service_role 直接讀表（跟 lobby_feed() 回傳一樣的格式）；沒有金鑰就回 null，網頁照舊自己查
+export async function lobbyFeed(limit = 30) {
+  if (!SERVICE) return null;
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/lobby_feed?select=id,kind,data,created_at&order=id.desc&limit=${limit}`, {
+    signal: AbortSignal.timeout(8000), headers: { apikey: SERVICE, Authorization: 'Bearer ' + SERVICE },
+  });
+  if (!res.ok) throw new Error(`lobby_feed ${res.status}`);
+  return (await res.json()).map(f => ({ id: f.id, kind: f.kind, data: f.data, at: f.created_at }));
+}

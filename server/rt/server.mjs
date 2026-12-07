@@ -52,7 +52,29 @@ function cast(set, from, obj) {
   const s = JSON.stringify(obj);
   for (const ws of set) if (ws !== from && ws.readyState === 1) { try { ws.send(s); } catch (_) { /* ignore */ } }
 }
-function roomJoin(ws, name, id, player) {
+// 12-07 容量（6 打 6）：每人每秒送十幾次自己的位置，以前每一則都分別轉給同房每個人（12 人一場每秒約 1,600 則）。
+//   房間 5 人以上時，新版網頁（連線帶 b=1）改成每 0.04 秒收一包「這段時間大家的最新位置」：則數少約 5 倍，最多晚 0.04 秒
+//   （網頁的播放緩衝本來就留 0.1 秒，看起來一樣順）。動作變了（起跳、擊球、換姿勢、拋球）不等，馬上轉。舊版網頁照舊一則一則收
+const ST_BATCH_MS = 40, ST_BATCH_MIN = 5;
+function relaySt(set, from, d) {
+  const me = from.meta, key = JSON.stringify([d && d.p, d && d.jp && d.jp.s, d && d.ts]);
+  const urgent = key !== me.stKey; me.stKey = key;
+  const one = JSON.stringify({ k: 'm', t: 'st', d, f: me.id }), B = set.bund || (set.bund = { q: new Map(), t: 0 });
+  if (urgent) { B.q.delete(me.id); for (const ws of set) if (ws !== from && ws.readyState === 1) { try { ws.send(one); } catch (_) { /* ignore */ } } return; }
+  for (const ws of set) if (ws !== from && ws.readyState === 1 && !ws.meta.b) { try { ws.send(one); } catch (_) { /* ignore */ } }
+  B.q.set(me.id, JSON.stringify([me.id, d]));
+  if (!B.t) B.t = setTimeout(() => flushSt(set), ST_BATCH_MS);
+}
+function flushSt(set) {
+  const B = set.bund; B.t = 0; if (!B.q.size) return;
+  const items = [...B.q]; B.q.clear();
+  for (const ws of set) {
+    if (ws.readyState !== 1 || !ws.meta.b) continue;
+    const parts = items.filter(([id]) => id !== ws.meta.id).map(x => x[1]);
+    if (parts.length) { try { ws.send(`{"k":"mb","m":[${parts.join(',')}]}`); } catch (_) { /* ignore */ } }
+  }
+}
+function roomJoin(ws, name, id, player, b = false) {
   const set = rooms.get(name) || new Set(); rooms.set(name, set);
   const rk = rankedRooms.get(name);
   if (rk && (!rk.byId.has(id) || (rk.byId.get(id) !== player && process.env.ALLOW_DEV_TOKEN !== '1'))) { if (!set.size) rooms.delete(name); return ws.close(4003, 'not in this match'); }   /* 積分賽：不是這場的人不能進（本機開發的測試帳號不比對帳號） */
@@ -61,7 +83,7 @@ function roomJoin(ws, name, id, player) {
   const others = [...set].filter(o => o !== duplicate);
   if (others.length >= MAX_PEOPLE || others.filter(o => o.meta.player === player).length >= 2) return ws.close(4029, 'room full');
   if (duplicate) { duplicate.meta.replaced = true; set.delete(duplicate); duplicate.close(4001, 'replaced'); }
-  ws.meta = { id, player, d: null, t: 0, n: 0 }; set.add(ws);
+  ws.meta = { id, player, b, d: null, t: 0, n: 0 }; set.add(ws);
   if (rk && hosts.get(name)?.running) { const g = hosts.get(name).g; console.log('[積分]', name, '比賽中重新連線', id, JSON.stringify({ at: new Date().toISOString(), sc: g.VM.sc, ph: g.VM.phase })); }
   ws.send(JSON.stringify({ k: 'hello', members: others.map(o => o.meta).filter(a => a.d).map(a => ({ id: a.id, ...a.d })) }));
   ws.on('message', (raw, binary) => {
@@ -104,7 +126,8 @@ function roomJoin(ws, name, id, player) {
         if (rankedRooms.has(name)) { console.log('[積分]', name, '不理會網頁送來的 srv-stop', me.id); return; }
         hosts.get(name)?.stop(); hosts.delete(name); return;
       }
-      if (m.t !== 'match-frame-ack') cast(set, ws, { k: 'm', t: m.t, d: m.t === 'st' ? cleanPeer(m.d) : m.d, f: me.id });
+      if (m.t === 'st' && set.size >= ST_BATCH_MIN) relaySt(set, ws, cleanPeer(m.d));
+      else if (m.t !== 'match-frame-ack') cast(set, ws, { k: 'm', t: m.t, d: m.t === 'st' ? cleanPeer(m.d) : m.d, f: me.id });
       const h = hosts.get(name); if (h && (h.running || m.t === 'room-match-sync')) h.receive(m.t, m.d, me.id);
     }
   });
@@ -162,7 +185,8 @@ const L = {
   socks: new Set(), alarm: 0,
   sockets() { return [...this.socks].filter(ws => ws.readyState === 1 && !ws.meta.closed); },
   send(ws, data) { try { ws.send(JSON.stringify(data)); } catch (_) { /* ignore */ } },
-  cast(data) { for (const ws of this.sockets()) this.send(ws, data); },
+  raw(ws, s) { try { ws.send(s); } catch (_) { /* ignore */ } },
+  cast(data) { const s = JSON.stringify(data); for (const ws of this.sockets()) this.raw(ws, s); },   /* 12-07 容量：同一則只轉一次文字，不是每人各轉一次 */
   // 2026-12-02 使用者：大廳看大家一直上線下線——換頁（大廳↔比賽）時舊連線先斷、新連線後到。斷線後 10 秒內仍列在名單（同一個人只列一次）
   players() {
     const now = Date.now(), by = new Map();
@@ -174,7 +198,7 @@ const L = {
   publicRooms() {
     return this.data.rooms.filter(r => !r.hidden && Date.now() - r.lastBeat < TTL).map(r => ({
       no: r.no, name: r.name, mode: r.mode, locked: !!r.passwordHash, count: r.count, max: 20,
-      status: r.status, hostName: r.hostName, latency: r.latency, lastBeat: r.lastBeat,
+      status: r.status, hostName: r.hostName, latency: r.latency,   /* 12-07：lastBeat 網頁沒用到，拿掉後房主每 10 秒回報不會讓房間列表整份重送 */
     }));
   },
   // 大廳聊天每週清空（台灣時間禮拜日 00:00）：跨週就丟掉上週留言，在線玩家重送一次 state 讓列表也清空
@@ -188,16 +212,45 @@ const L = {
     this.weekT = setTimeout(() => this.weekly(), Math.max(1000, nextChatWeek(Date.now()) - Date.now() + 50));
     this.freshWeek();
   },
-  publish() { this.cast({ k: 'players', players: this.players() }); this.cast({ k: 'rooms', rooms: this.publicRooms() }); },
-  save() {
+  // 12-07 容量（500 人）：以前每有人動一下，整份名單＋房間就送給大廳每個人（人數平方）。
+  //   現在 0.25 秒內的變動合併成一次；新版網頁（連線帶 pd=1）只收有變的那幾筆（pl／rl），舊版網頁照舊收整份
+  publish() { if (!this.pubT) this.pubT = setTimeout(() => this.flush(), 250); },
+  flush() {
+    this.pubT = 0;
+    const socks = this.sockets(), diff = (list, key, last) => {
+      const now = new Map(list.map(x => [x[key], JSON.stringify(x)])), up = [], rm = [];
+      for (const [k, s] of now) if (last.get(k) !== s) up.push(s);
+      for (const k of last.keys()) if (!now.has(k)) rm.push(k);
+      return { now, up, rm };
+    };
+    const P = this.players(), pd = diff(P, 'id', this.lastPl || new Map());
+    if (pd.up.length || pd.rm.length) {
+      this.lastPl = pd.now;
+      const full = JSON.stringify({ k: 'players', players: P }), part = `{"k":"pl","up":[${pd.up.join(',')}],"rm":${JSON.stringify(pd.rm)}}`;
+      for (const ws of socks) this.raw(ws, ws.meta.pd ? part : full);
+    }
+    const R = this.publicRooms(), rd = diff(R, 'no', this.lastRm || new Map());
+    if (rd.up.length || rd.rm.length) {
+      this.lastRm = rd.now;
+      const full = JSON.stringify({ k: 'rooms', rooms: R }), part = `{"k":"rl","up":[${rd.up.join(',')}],"rm":${JSON.stringify(rd.rm)}}`;
+      for (const ws of socks) this.raw(ws, ws.meta.pd ? part : full);
+    }
+  },
+  // 12-07 容量：以前每則大廳訊息都同步寫一次硬碟（會卡住整台伺服器）；現在最多 2 秒寫一次，關機前補寫
+  writeNow() {
+    clearTimeout(this.saveT); this.saveT = 0;
     try { fs.writeFileSync(DATA + '.tmp', JSON.stringify(this.data)); fs.renameSync(DATA + '.tmp', DATA); } catch (e) { console.warn('lobby save failed', e.message); }
+  },
+  save() {
+    if (!this.saveT) this.saveT = setTimeout(() => this.writeNow(), 2000);
     clearTimeout(this.alarm);
     if (this.data.rooms.length) this.alarm = setTimeout(() => { this.expire(); this.save(); this.publish(); }, Math.max(1, Math.min(...this.data.rooms.map(r => r.lastBeat + TTL)) - Date.now()));
   },
   expire() {
     const now = Date.now();
     this.data.rooms = this.data.rooms.filter(r => now - r.lastBeat < TTL);
-    for (const r of this.data.rooms) r.members = r.members.filter(m => m.until > now || this.sockets().some(ws => { const p = ws.meta; return p.id === m.id && p.token === m.token && p.no === r.no; }));
+    const on = new Set(this.sockets().map(ws => ws.meta.id + '|' + ws.meta.token + '|' + ws.meta.no));   /* 12-07：先列好在線的人，不用每個房間成員都掃一遍全部連線 */
+    for (const r of this.data.rooms) r.members = r.members.filter(m => m.until > now || on.has(m.id + '|' + m.token + '|' + r.no));
     for (const ws of this.sockets()) { const p = ws.meta; if (p.no && !this.data.rooms.some(r => r.no === p.no)) { p.no = null; p.status = '大廳中'; } }
   },
   admit(ws, p, r, reply) {
@@ -205,15 +258,15 @@ const L = {
     r.count = Math.max(r.count, r.members.length); p.no = r.no; p.status = '房間中';
     if (reply) this.send(ws, { k: 'joined', no: r.no, code: r.code, mode: r.mode, host: r.host === p.id && r.hostToken === p.token });
   },
-  join(ws, id, token, player) {
+  join(ws, id, token, player, pd = false) {
     const active = this.sockets();
     const others = active.filter(o => o.meta.id !== id);
-    if (others.length >= 250 || others.filter(o => o.meta.player === player).length >= 2) return ws.close(4029, 'lobby full');
+    if (others.length >= 3000 ||   /* 12-07：以前 250 人就說大廳已滿；500 人同時在線要進得來 */ others.filter(o => o.meta.player === player).length >= 2) return ws.close(4029, 'lobby full');
     for (const o of active) if (o.meta.id === id) {
       if (o.meta.player !== player || o.meta.token !== token) return ws.close(4009, 'identity in use');
       o.meta.closed = true; o.close(4001, 'replaced');
     }
-    ws.meta = { id, token, player, name: '', status: '大廳中', no: null, rateAt: 0, rateN: 0, chatAt: 0, createAt: 0 };
+    ws.meta = { id, token, player, pd, name: '', status: '大廳中', no: null, rateAt: 0, rateN: 0, chatAt: 0, createAt: 0 };
     this.socks.add(ws); this.expire(); this.freshWeek();
     this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats });
     ws.on('message', (raw, binary) => { const s = raw.toString(); if (s === 'ping') { ws.send('pong'); return; } this.message(ws, binary ? null : s); });
@@ -308,6 +361,7 @@ const L = {
 };
 
 L.weekly();   // 開機先照週界線清一次（重開不會留上週、也不會清掉本週），再排好下個禮拜日 00:00
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { L.writeNow(); process.exit(0); });   // 12-07：存檔改成延後寫，重開（部署）前先把最後 2 秒的聊天、房間寫進去
 
 // WEB-030 每個連線記著自己兩個模式的分數（進大廳時查一次；打完積分賽會更新）
 const ratingOf = (player, mode) => { const ws = L.sockets().find(o => o.meta.player === player && o.meta.ratings); return ws ? rankView(ws.meta.ratings[mode]) : null; };
@@ -385,8 +439,8 @@ server.on('upgrade', async (req, socket, head) => {
     if (lobby) {
       const t = url.searchParams.get('token');
       if (!/^[\w-]{8,40}$/.test(id) || !/^[\w-]{24,80}$/.test(t || '')) return reject(400, 'Bad Request');
-      wss.handleUpgrade(req, socket, head, ws => L.join(ws, id, t, player));
-    } else wss.handleUpgrade(req, socket, head, ws => roomJoin(ws, m[1], id, player));
+      wss.handleUpgrade(req, socket, head, ws => L.join(ws, id, t, player, url.searchParams.get('pd') === '1'));
+    } else wss.handleUpgrade(req, socket, head, ws => roomJoin(ws, m[1], id, player, url.searchParams.get('b') === '1'));
   } catch (e) { console.warn('upgrade failed', e.message); reject(500, 'Internal Server Error'); }
 });
 server.listen(PORT, '127.0.0.1', () => console.log('volleycourt rt listening on', PORT));

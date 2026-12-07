@@ -74,7 +74,7 @@ const gzList = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) walk(p);
-    else if (/\.glb$/.test(e.name) && (/\.min\.glb$/.test(e.name) || path.basename(dir) === 'vroid')) gzList.push(p);
+undefined
   }
 })(path.join(output, 'assets', 'models'));
 let gzBefore = 0, gzAfter = 0;

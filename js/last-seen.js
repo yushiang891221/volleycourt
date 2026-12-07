@@ -4,6 +4,7 @@ let timer = null;
 export function startLastSeen() {
   if (timer !== null) return;
   const touch = async () => {
+    if (document.hidden) return;   // 12-07 省資料庫流量：分頁在背景不回報
     try {
       const service = await getAccountService();
       if (service && await service.signedIn()) await service.rpc('touch_seen');

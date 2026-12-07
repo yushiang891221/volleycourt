@@ -171,7 +171,7 @@ footer button:hover { background: var(--pl-card); transform: translateY(-2px); }
 .server-pick .lv-good { color: var(--pl-green); } .server-pick .lv-ok { color: var(--po-sun); } .server-pick .lv-bad { color: #FF8A73; } .server-pick .lv-off { color: var(--pl-dim); }
 
 /* ---------- 跑馬燈（LIVE TICKER）：上方列下面一條 ---------- */
-body { grid-template-rows: 62px 26px minmax(0, 1fr) 62px; }
+body { grid-template-rows: 62px minmax(0, 1fr) 62px; }   /* 12-07 拿掉跑馬燈那一列 */
 .po-ticker { display: flex; align-items: center; min-width: 0; overflow: hidden; background: var(--po-ink); border: 2px solid var(--po-ink); border-radius: 4px; }
 .po-ticker .tk-label { flex-shrink: 0; align-self: stretch; display: flex; align-items: center; padding: 0 12px 0 10px; background: var(--po-clay); color: var(--po-cream); font-family: var(--pl-sport); font-weight: 400; font-size: 12px; letter-spacing: .08em; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
 .po-ticker .tk-view { flex: 1; min-width: 0; overflow: hidden; }

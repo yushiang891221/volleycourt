@@ -88,7 +88,9 @@ function loadAccountPage(offset,force=false){
  accountRequests.set(offset,request);
  return request;
 }
-function refreshAccounts(){
+function refreshAccounts(auto){
+ if(auto&&(document.hidden||!$('players')?.offsetParent))return;
+ refreshAccounts.at=Date.now();   /* 12-07 省資料庫流量：分頁在背景、名單沒顯示（手機切到別的分頁）就不自動更新；回來時再補 */
  const first=Math.max(0,playerPage*playersPerPage-players.length),end=accountTotal===null?first+1:Math.min(accountTotal,first+playersPerPage),offsets=new Set();   /* 名單前面先列在線的人 */
  for(let i=first;i<end;){const offset=Math.floor(i/ACCOUNT_PAGE_SIZE)*ACCOUNT_PAGE_SIZE;offsets.add(offset);i=offset+ACCOUNT_PAGE_SIZE;}
  return Promise.all([...offsets].map(offset=>loadAccountPage(offset,true)));
@@ -98,7 +100,8 @@ function startAccountList(){
  accountListStarted=true;
  import('./last-seen.js').then(({startLastSeen})=>startLastSeen()).catch(()=>{});
  refreshAccounts();
- accountTimer=setInterval(refreshAccounts,2*60*1000);
+ accountTimer=setInterval(()=>refreshAccounts(true),10*60*1000);   /* 12-07 使用者：名單更新再放慢，10 分鐘一次（按重新整理照樣馬上更新） */
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(refreshAccounts.at||0)>10*60*1000)refreshAccounts(true);});
  setInterval(renderPlayers,60*1000);
 }
 let playersPerPage=8;

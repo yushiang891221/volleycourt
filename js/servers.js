@@ -4,7 +4,8 @@
 export const SERVER_KEY = 'vb.server';
 let listPromise = null;
 export function serverList() {
-  if (!listPromise) listPromise = fetch('/api/rt-config', { cache: 'no-store', signal: AbortSignal.timeout(8000) })
+  // 12-07 省 Cloudflare 函式次數（免費每天 10 萬次）：不再 no-store，照伺服器給的 max-age=300 讓瀏覽器存 5 分鐘，大廳↔比賽換頁不用每次重叫
+  if (!listPromise) listPromise = fetch('/api/rt-config', { signal: AbortSignal.timeout(8000) })
     .then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
     .then((c) => { const s = Array.isArray(c.servers) && c.servers.length ? c.servers : c.cf ? [{ id: 'tw1', name: '台北', region: '台灣', url: c.cf }] : []; return s; });
   return listPromise;

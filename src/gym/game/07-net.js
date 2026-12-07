@@ -219,7 +219,7 @@ function localTransport(room, cid = NET.me) {
 }
 // Cloudflare 房間伺服器（rt-worker/）：WebSocket 直接連，伺服器只轉發；斷線自動重連（最多 8 次、約 20 秒），重連後重新報到、補上這段時間進出的人
 async function cfTransport(room, cid, base) {
-  const url = base + '/room/' + encodeURIComponent(room) + '?id=' + encodeURIComponent(cid), members = new Map(), mainNet = cid === NET.me;
+  const url = base + '/room/' + encodeURIComponent(room) + '?id=' + encodeURIComponent(cid) + '&b=1', members = new Map(), mainNet = cid === NET.me;
   let ws = null, onMsg = null, onPres = null, mine = null, closed = false, tries = 0, ping = 0, lastMessage = Date.now();
   const open = async () => {
     const token = typeof DEV_LOCAL !== 'undefined' && DEV_LOCAL ? 'dev.local.token' : await gameAccount.accessToken();   /* 本機開發（localhost＋&dev）用測試通行證，只有開了 ALLOW_DEV_TOKEN 的本機伺服器收 */
@@ -231,6 +231,7 @@ async function cfTransport(room, cid, base) {
       if (e.data === 'pong') return;
       let m; try { m = JSON.parse(e.data); } catch (er) { return; }
       if (m.k === 'm') { onMsg && onMsg(m.t, m.d, m.f); return; }
+      if (m.k === 'mb') { if (onMsg && Array.isArray(m.m)) for (const x of m.m) if (Array.isArray(x)) onMsg('st', x[1], x[0]); return; }   // 12-07：伺服器把同房大家的位置合成一包（6 打 6 減少訊息數）
       if (m.k === 'p') { if (m.a === 'leave') members.delete(m.id); else members.set(m.id, { id: m.id, ...(m.d || {}) }); onPres && onPres(m.a, m.id, m.d || {}); return; }
       if (m.k === 'hello') {
         const before = new Set(members.keys()); members.clear(); for (const x of m.members) members.set(x.id, x);
@@ -286,7 +287,7 @@ async function rtConfig() {
   if (RT_CFG !== undefined) return RT_CFG;
   const devCf = typeof DEV_LOCAL !== 'undefined' && DEV_LOCAL && new URLSearchParams(location.search).get('cf');   /* 本機開發：&cf=ws://localhost:8787 直接連本機房間伺服器 */
   if (devCf && /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(devCf)) return (RT_CFG = { cf: devCf, prefer: 'cf' });
-  try { const r = await fetch('api/rt-config', { cache: 'no-store' }); RT_CFG = r.ok && (r.headers.get('content-type') || '').includes('json') ? await r.json() : { cf: null }; } catch (e) { RT_CFG = { cf: null }; }
+  try { const r = await fetch('api/rt-config');   /* 12-07 省 Cloudflare 函式次數：讓瀏覽器照 max-age=300 存 5 分鐘 */ RT_CFG = r.ok && (r.headers.get('content-type') || '').includes('json') ? await r.json() : { cf: null }; } catch (e) { RT_CFG = { cf: null }; }
   /* 選伺服器：網址的 server（球隊戰）＞這台電腦選過的＞清單第一台 */
   if (Array.isArray(RT_CFG.servers) && RT_CFG.servers.length) { const s = pickServer(RT_CFG.servers); if (s && s.url) RT_CFG = { ...RT_CFG, cf: s.url, server: s }; }
   return RT_CFG;
