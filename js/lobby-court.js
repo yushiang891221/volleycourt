@@ -57,7 +57,7 @@ function setLimb(joint, hinge, up, lo, arm) {
 }
 const SEAT_Y = 0.1;   // 坐在地上：髖離地高度
 // 坐在地上骨盆會往後倒、腰彎一點把上身帶回來（2026-12-01：骨盆一直直立，大腿要抬超過 90 度，屁股就被擠扁）
-const SEAT_TILT = { cross: 0.5, hug: 0.75, side: 0.4, wide: 0.35 };
+const SEAT_TILT = { cross: 0.5, hug: 0.75, wide: 0.35 };
 export function seatPelvis(av, type, w) {
   const B = av.real?.B, a = (SEAT_TILT[type] || 0) * w; if (!B || a < 0.01) return;
   const axis = vec(1, 0, 0).applyQuaternion(quatOf(av.g)), turn = (b, ang) => { const q = new THREE.Quaternion().setFromAxisAngle(axis, ang).multiply(quatOf(b)); b.quaternion.copy(quatOf(b.parent).invert().multiply(q)); b.updateMatrixWorld(true); };
@@ -113,11 +113,6 @@ function stancePose(av, type, mate, side, m) {
       armTo(av, R, K[sd(L)].add(g.d(-0.05, 0.135, 0.02)), g.d(-0.9, -0.1, 0.3), g.d(1, -0.05, -0.12), g.d(0, -1, 0.1));
       armTo(av, L, K[sd(R)].add(g.d(0.05, 0.07, 0.03)), g.d(0.9, -0.1, 0.3), g.d(-1, -0.05, -0.12), g.d(0, -1, 0.1));
     }
-  } else if (type === 'side') {   // 側坐：兩條腿收到同一邊，一手在旁邊撐地、一手放在大腿上
-    leg(R, [-0.82, -0.03, 0.57], [-0.98, -0.06, 0.06]); leg(L, [-0.52, 0.06, 0.85], [-0.97, -0.1, 0.16]); foot(0, 0.8); foot(1, 0.8);
-    av.spine.rotation.z -= 0.08 * m; av.head.rotation.z += 0.08 * m; const g = G();
-    armTo(av, L, g.p(0.4, 0.065, -0.1), g.d(0.3, 0, -1), g.d(0.8, -0.05, 0.6), g.d(0, -1, 0));
-    armTo(av, R, g.p(-0.05, 0.235, 0.23), g.d(-0.9, 0.1, -0.3), g.d(-0.45, -0.12, 0.88), g.d(0, -1, 0));
   } else if (type === 'wide') {   // 張腿坐：一腿往前、一腿往旁邊伸直（腳尖朝上），上身往前，兩手撐在中間的地板
     leg(R, [-0.28, 0.03, 0.96], [-0.28, -0.1, 0.96]); leg(L, [0.86, 0.03, 0.5], [0.86, -0.1, 0.5]); foot(0, -0.1); foot(1, -0.1);
     av.spine.rotation.x += 0.36; av.head.rotation.x -= 0.2; const g = G();

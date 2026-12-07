@@ -54,9 +54,9 @@ import('../js/lobby-spots.js').then(({ SHOT, SPOTS, SIT_TYPES, project, spotLayo
   // 等待姿勢：抽過就不變、離開就忘掉、搭肩一定成對而且站在一起、沒有搭肩對象就拿球
   const rnd = (list) => { let k = 0; return () => list[k++ % list.length]; };
   const memory = new Map(), ids = ['self', 'a', 'b', 'c', 'd', 'e'];
-  const first = assignStances(ids, memory, '6v6', rnd([0.95, 0.1, 0.45, 0.75, 0.55, 0.65])), again = assignStances(ids, memory, '6v6', () => 0);
+  const first = assignStances(ids, memory, '6v6', rnd([0.95, 0.1, 0.45, 0.75, 0.62, 0.32])), again = assignStances(ids, memory, '6v6', () => 0);
   assert.deepEqual(first, again);
-  assert.deepEqual(first.map(x => x.type), ['stand', 'arm', 'hug', 'arm', 'side', 'wide']); assert.equal(first[1].mate, 3); assert.equal(first[3].mate, 1);
+  assert.deepEqual(first.map(x => x.type), ['stand', 'arm', 'hug', 'arm', 'wide', 'cross']); assert.equal(first[1].mate, 3); assert.equal(first[3].mate, 1);
   const pair = spotLayout('6v6', 1192, 600, { right: 190, stances: first }); assert(Math.abs(pair[1].x - pair[3].x) < 1e-9 && Math.abs(Math.abs(pair[1].z - pair[3].z) - 0.56) < 1e-9);
   assert(pair[2].headY > spotLayout('6v6', 1192, 600, { right: 190 })[2].headY, '坐著的人名牌比較低');
   assert.deepEqual(assignStances(['self', 'a'], new Map(), '2v2', rnd([0.1, 0.95])).map(x => x.mate), [1, 0]);   // 自己也會搭肩

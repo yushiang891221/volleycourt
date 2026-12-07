@@ -14,12 +14,12 @@ export const SPOTS = {
 
 // ---- 等待時的姿勢（2026-11-30 使用者：隊友隨機搭肩站在一起、盤腿坐地上、拿球站著；AI 和玩家加入都一樣）
 // memory：每個人抽到的姿勢（Map，離開就忘掉），重畫時不會一直換。自己也一起抽。
-//   搭肩要兩個站在旁邊的人：其中一個抽到就一起搭；旁邊沒人就改成拿球。坐姿：盤腿、抱膝、側坐撐地、張腿坐
-export const SIT_TYPES = ['cross', 'hug', 'side', 'wide'];
+//   搭肩要兩個站在旁邊的人：其中一個抽到就一起搭；旁邊沒人就改成拿球。坐姿：盤腿、抱膝、張腿坐（2026-12-07 使用者：側坐撐地拿掉）
+export const SIT_TYPES = ['cross', 'hug', 'wide'];
 const NEXT = { '6v6': [[1, 3], [2, 4], [0, 1], [0, 2], [3, 5]], '2v2': [[0, 1]] };
 export function assignStances(ids, memory, mode, rnd = Math.random) {
   for (const id of [...memory.keys()]) if (!ids.includes(id)) memory.delete(id);
-  for (const id of ids) if (!memory.has(id)) { const k = rnd(); memory.set(id, k < 0.3 ? 'arm' : k < 0.7 ? SIT_TYPES[Math.min(3, Math.floor((k - 0.3) * 10))] : k < 0.9 ? 'ball' : 'stand'); }
+  for (const id of ids) if (!memory.has(id)) { const k = rnd(); memory.set(id, k < 0.3 ? 'arm' : k < 0.7 ? SIT_TYPES[Math.min(2, Math.floor((k - 0.3) * 7.5))] : k < 0.9 ? 'ball' : 'stand'); }
   const list = ids.map((id) => ({ type: memory.get(id) }));
   for (const [a, b] of NEXT[mode] || []) {
     if (!list[a] || !list[b] || list[a].mate != null || list[b].mate != null || (list[a].type !== 'arm' && list[b].type !== 'arm')) continue;
@@ -27,7 +27,7 @@ export function assignStances(ids, memory, mode, rnd = Math.random) {
   }
   return list.map((s) => (s.type === 'arm' && s.mate == null ? { type: 'ball' } : s));
 }
-const REACH = { cross: 0.5, hug: 0.75, side: 0.65, wide: 1.05 };   // 坐著時腿比髖往前（往鏡頭）伸多遠（公尺）：腳也要留在畫面裡
+const REACH = { cross: 0.5, hug: 0.75, wide: 1.05 };   // 坐著時腿比髖往前（往鏡頭）伸多遠（公尺）：腳也要留在畫面裡
 const SIT_LABEL_Y = 1.12, PAIR_GAP = 0.56;   // 坐著時名牌的高度、搭肩的兩個人相隔多遠
 
 const DEG = Math.PI / 180, pitch = Math.atan2(SHOT.ty - SHOT.y, SHOT.tx - SHOT.x), tan = Math.tan((SHOT.fov / 2) * DEG);
