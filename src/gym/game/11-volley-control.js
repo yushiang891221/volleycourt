@@ -2262,7 +2262,8 @@ function myAvPose() {
 const BK_HOLD = 800;
 function tpBackStep(dt) {
   const a = walk.setAim, now = performance.now(), tp = tpActive();
-  if (!tp && a && a.back) TP.bkT = now;
+  if (!tp && a && a.back && VBSettings.values.setLook !== false) TP.bkT = now;   // 12-07：設定「背舉視角轉移」關掉＝按住背舉時鏡頭也不移
+  if (VBSettings.values.setLook === false) TP.bkT = null;
   const want = !tp && walk.on && TP.bkT != null && now - TP.bkT < BK_HOLD;
   TP.bk = clamp((TP.bk || 0) + (want ? dt / 0.35 : -dt / 0.45), 0, 1);   // 0.35 秒滑過去、0.45 秒滑回來
   const k = TP.bk; return tp ? 0 : k * k * (3 - 2 * k);   // 頭尾放慢（smoothstep）
