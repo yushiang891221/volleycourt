@@ -148,6 +148,26 @@ function vm6Brain(...a) { return aiEngine().vm6Brain(...a); }   /* B3：AI 在 e
 function vm6OffBlock(...a) { return aiEngine().vm6OffBlock(...a); }   /* B3：AI 在 engine/ai.js */
 // 前排攔中（真人或 AI）現在是不是已經跳在空中（舉球員看到就提早出手舉快攻）
 function vm6AirMB(...a) { return aiEngine().vm6AirMB(...a); }   /* B3：AI 在 engine/ai.js */
+// 新手教學的球路示範線（12-07 使用者：1 像素虛線很醜 → 跟比賽中球的光帶同一種感覺）：外層柔光＋亮芯，起點淡入、往落點慢慢亮，光點沿著路線往前流
+let TUT_GLOW_TEX = null;
+function tutGlowTex() {
+  if (TUT_GLOW_TEX) return TUT_GLOW_TEX;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 2; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 128, 0);
+  for (const [k, v] of [[0, 0], [0.12, 0.75], [0.5, 1], [0.92, 1], [1, 0.55]]) g.addColorStop(k, `rgba(255,255,255,${v})`);
+  x.fillStyle = g; x.fillRect(0, 0, 128, 2); TUT_GLOW_TEX = new THREE.CanvasTexture(c); return TUT_GLOW_TEX;
+}
+function tutGlowPath(pts, color) {
+  const g = new THREE.Group(); g.userData.noPick = true; if (pts.length < 2) return g;
+  const curve = new THREE.CatmullRomCurve3(pts), n = Math.max(24, pts.length * 2), col = new THREE.Color(color);
+  const mat = (o, add) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, alphaMap: tutGlowTex(), depthWrite: false, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+  const glow = new THREE.Mesh(new THREE.TubeGeometry(curve, n, 0.075, 10, false), mat(0.22, false)), core = new THREE.Mesh(new THREE.TubeGeometry(curve, n, 0.022, 8, false), mat(0.95, true));
+  core.material.color.lerp(new THREE.Color('#FFFFFF'), 0.35); glow.renderOrder = 12; core.renderOrder = 13;
+  const dots = []; for (let i = 0; i < 3; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mat(0.9, true)); d.material.alphaMap = null; d.renderOrder = 14; dots.push(d); g.add(d); }
+  g.add(glow, core); for (const o of g.children) o.userData.noPick = true;
+  core.onBeforeRender = () => { const t = performance.now() / 1600; dots.forEach((d, i) => { const u = (t + i / 3) % 1; curve.getPointAt(u, d.position); const s = Math.sin(u * Math.PI); d.scale.setScalar(0.4 + 0.6 * s); d.material.opacity = 0.9 * s; d.updateMatrixWorld(); }); };
+  return g;
+}
+function tutGlowDrop(o) { o.removeFromParent(); o.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); }
 // 快攻（AI 舉球員要舉時）：這一球要不要打快攻先決定好；要打就照傳過來的球倒推——先在舉球員左前方後面等，
 //   球快到舉球員手上時衝兩步，在舉球員碰到球前一下起跳（舉球那一刻已經在空中），舉球員再把球又低又快地送到手上
 function vm6Quick(...a) { return aiEngine().vm6Quick(...a); }   /* B3：AI 在 engine/ai.js */
@@ -599,11 +619,10 @@ const TUT_COACH = {
     const arc=ring.userData.progress;arc.position.copy(ring.position);arc.position.y+=.003;arc.visible=value>0;arc.geometry.setDrawRange(0,Math.floor(clamp(value,0,1)*120)*6);
   },
   trajectory(from,velocity) {
-    if(this.path){this.path.removeFromParent();this.path.geometry.dispose();this.path.material.dispose();this.objects=this.objects.filter(o=>o!==this.path);}
+    if(this.path){tutGlowDrop(this.path);this.objects=this.objects.filter(o=>o!==this.path);}
     const points=[];
     for(let i=0;i<=100;i++){const t=i*.035,p=from.clone().add(velocity.clone().multiplyScalar(t));p.y-=4.9*t*t;if(p.y<BALL_R){p.y=BALL_R;points.push(p);break;}points.push(p);}
-    this.path=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineDashedMaterial({color:0x6ce8ff,transparent:true,opacity:.9,dashSize:.22,gapSize:.1,depthWrite:false}));
-    this.path.computeLineDistances();this.path.userData.noPick=true;scene.add(this.path);this.objects.push(this.path);
+    this.path=tutGlowPath(points,'#6CE8FF');scene.add(this.path);this.objects.push(this.path);
   },
   moveTarget(index,rep=0){
     if(index===1)return this.world([9,6,3][rep],0);
@@ -613,7 +632,7 @@ const TUT_COACH = {
   },
   // 舉球教學（2026-12-02 使用者：空中放一個圈圈、先有示範）：攻擊點畫黃色直立圈＋從舉球位置過去的示範虛線
   route(r){
-    if(this.guide){for(const o of this.guide){o.removeFromParent();o.geometry.dispose();o.material.dispose();}this.objects=this.objects.filter(o=>!this.guide.includes(o));}
+    if(this.guide){for(const o of this.guide)tutGlowDrop(o);this.objects=this.objects.filter(o=>!this.guide.includes(o));}
     this.guide=null;
     if(!r||!this.court)return;
     const me=this.world(1.45,this.setZ||0),[flx,flz]=toLocalOf(this.court,me.x,me.z),sp=vbSpot({c:this.court,lx:this.sg},r[0],flx,flz,r[1]);
@@ -621,8 +640,7 @@ const TUT_COACH = {
     const ring=new THREE.Mesh(new THREE.RingGeometry(.5,.6,40),new THREE.MeshBasicMaterial({color:0xffd34e,side:THREE.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));
     ring.position.set(tx,sp.y,tz);ring.rotation.y=Math.atan2(me.x-tx,me.z-tz);ring.userData.noPick=true;scene.add(ring);
     const pts=[];for(let i=0;i<=40;i++){const k=i/40,t=T*k;pts.push(new THREE.Vector3(me.x+(tx-me.x)*k,fy+((sp.y-fy)/T+4.9*T)*t-4.9*t*t,me.z+(tz-me.z)*k));}
-    const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineDashedMaterial({color:0xffd34e,transparent:true,opacity:.75,dashSize:.25,gapSize:.15,depthWrite:false}));
-    line.computeLineDistances();line.userData.noPick=true;scene.add(line);
+    const line=tutGlowPath(pts,'#FFD34E');scene.add(line);
     this.guide=[ring,line];this.objects.push(ring,line);
   },
   deferSuccess(done){if(this.ball && !this.ball.floorHit && !this.settled){this.afterLanding=done;return true;}return false;},
@@ -816,6 +834,7 @@ const TUT_COACH = {
     for (const object of this.objects) {
       object.removeFromParent();
       if (object.isMesh || object.isLine) { object.geometry.dispose(); object.material.dispose(); }
+      else if (object.isGroup) tutGlowDrop(object);   /* 示範光帶 */
     }
     this.objects = []; this.mate = null; this.ring = null; this.ball = null; this.next = 0;
     this.coach = null; this.thrower = null; this.toss = null; this.cj = 0; this.pending=null;this.guide=null;this.afterLanding=null;this.zone=null;this.zoneMesh=null;this.blockers=[];this.hitters=[];this.activeHitter=null;this.path=null;this.hitUntil=0;
