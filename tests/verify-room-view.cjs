@@ -106,6 +106,7 @@ console.log('PASS 房主規定視角：同步、權限、換房主、舊版相�
   assert(g.includes("f.phase === 'playing' && !netRanked()"), '只有比賽中、非積分賽');
   assert(html.includes('function funDark(on)'), 'gym.html 要重新 build');
   assert(html.includes('function funCloth(on)') && html.includes('function tmapTick()') && html.includes('funLandLines(inside);'), '黑布、小地圖、界內出界線色都要在 gym.html');
-  assert(g.includes('const CLOTH_LOW = 0.8') && /hide = y > CLOTH_LOW/.test(g), '黑布從 0.8 m 蓋到網子上緣，名條照同一個範圍藏');
+  assert(g.includes('const CLOTH_LOW = 0.8') && g.includes('if (cx * tx < 0) hide = true;'), '黑布從 0.8 m 蓋到網子上緣，對面名條一律藏');
+  assert(net.includes("view = rules.fun === 'cloth' ? 'first' : rules.view"), '黑布模式一律第一人稱');
 }
 console.log('verify-room-view fun-mode ok');

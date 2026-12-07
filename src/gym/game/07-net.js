@@ -128,7 +128,7 @@ function roomKeepSpectatorOut() {
 const ROOM_VIEW = { rule: 'free', told: -1 };
 function roomViewChanged(rules) {
   funModeChanged(rules);   // 娛樂模式（07-z-fun-mode.js）
-  const f = rules.flow; ROOM_VIEW.rule = f.phase === 'playing' && !netRanked() && rules.view ? rules.view : 'free';
+  const f = rules.flow, view = rules.fun === 'cloth' ? 'first' : rules.view;   /* 黑布模式一律第一人稱（2026-12-07 使用者：第三人稱鏡頭比網子高，會從黑布上面偷看） */ ROOM_VIEW.rule = f.phase === 'playing' && !netRanked() && view ? view : 'free';
   if (ROOM_VIEW.rule === 'free' || ROOM_VIEW.told === f.round || !f.picks.includes(vmMe())) return;
   ROOM_VIEW.told = f.round; const round = f.round;
   setTimeout(() => { if (roomViewLock() && ROOM?.snapshot.flow.round === round) toast(`房主規定：這場只能用${roomViewName()}`, 2600); }, 2800);   // 等開場的提示消失再說，才不會被蓋掉

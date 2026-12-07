@@ -109,8 +109,8 @@ function funClothTick() {
     }
   }
   if (!net) return;
-  // 名條：從鏡頭到名條的直線穿過黑布那一塊（離地 CLOTH_LOW 到網子上緣、兩根柱子之間）就藏起來
-  const { span } = net.userData.netMesh, top = NETS[state.net].h, C = CLOTH_V.c.copy(camera.position);
+  // 名條：網子另一邊（跟鏡頭不同邊）的名條一律藏起來
+  const C = CLOTH_V.c.copy(camera.position);
   const [cx, cz] = toLocalOf(VM.c, C.x, C.z);
   for (const av of LIVE_AVS) {
     if (!av.g || !av.g.parent) continue;
@@ -118,7 +118,7 @@ function funClothTick() {
       if (!o.isCSS2DObject) continue;
       const T = o.getWorldPosition(CLOTH_V.t), [tx, tz] = toLocalOf(VM.c, T.x, T.z);
       let hide = false;
-      if (cx * tx < 0) { const f = cx / (cx - tx), y = C.y + f * (T.y - C.y), z = cz + f * (tz - cz); hide = y > CLOTH_LOW && y < top + 0.02 && Math.abs(z) < span / 2; }
+      if (cx * tx < 0) hide = true;   /* 2026-12-07 使用者：黑布模式對面的名條一律收掉（以前是視線穿過黑布才藏） */
       o.element.classList.toggle('fun-behind', hide); if (hide) CLOTH.tags.add(o.element);
     }
   }
