@@ -1092,3 +1092,7 @@ body:not(.touch-ui) .room-info { padding: 7px 12px; }
 body.touch-ui.touch-more .walk-ui #room-flow { top: auto !important; right: auto !important; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 8px); max-width: 60vw; padding: 5px 6px 5px 10px; gap: 8px; }
 body.touch-ui .walk-ui #room-flow button { min-width: 84px; min-height: 34px; font-size: 13px; padding: 0 10px; }
 body.touch-ui #room-flow #room-ready-list { max-width: 30vw; font-size: 11px; }
+
+/* 12-07 使用者：隊友小地圖做好了，輪轉表就不用了；電腦版比賽訊息、評分排到小地圖下面 */
+body.tmap-on .vm-rot { display: none !important; }
+body.tmap-on:not(.touch-ui) .vm-hud { top: var(--tmap-bottom, 108px); }

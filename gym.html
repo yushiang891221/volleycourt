@@ -1197,6 +1197,10 @@ body:not(.touch-ui) .room-info { padding: 7px 12px; }
 body.touch-ui.touch-more .walk-ui #room-flow { top: auto !important; right: auto !important; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 8px); max-width: 60vw; padding: 5px 6px 5px 10px; gap: 8px; }
 body.touch-ui .walk-ui #room-flow button { min-width: 84px; min-height: 34px; font-size: 13px; padding: 0 10px; }
 body.touch-ui #room-flow #room-ready-list { max-width: 30vw; font-size: 11px; }
+
+/* 12-07 使用者：隊友小地圖做好了，輪轉表就不用了；電腦版比賽訊息、評分排到小地圖下面 */
+body.tmap-on .vm-rot { display: none !important; }
+body.tmap-on:not(.touch-ui) .vm-hud { top: var(--tmap-bottom, 108px); }
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 </head><body>
@@ -10483,10 +10487,10 @@ function tmapEl() {
   if (TMAP.el) return TMAP.el;
   const ui = $('walk-ui'); if (!ui) return null;
   const el = document.createElement('div'); el.id = 'team-map'; el.hidden = true;
-  const phone = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW, w = phone ? 96 : 136, h = Math.round(w * (TMAP_R.x1 - TMAP_R.x0) / (TMAP_R.z * 2));
-  el.style.cssText = `position:absolute;left:12px;top:120px;width:${w}px;height:${h}px;pointer-events:none;z-index:10;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 6px 16px rgba(0,0,0,.35)`;
+  const phone = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW, w = phone ? 62 : 136, h = Math.round(w * (TMAP_R.x1 - TMAP_R.x0) / (TMAP_R.z * 2));
+  el.style.cssText = `position:absolute;left:max(12px, calc(env(safe-area-inset-left, 0px) + 8px));top:${phone ? 'calc(max(8px, env(safe-area-inset-top, 0px)) + 4px)' : '120px'};width:${w}px;height:${h}px;pointer-events:none;z-index:10;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 6px 16px rgba(0,0,0,.35)`;
   const cv = document.createElement('canvas'), pr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(w * pr); cv.height = Math.round(h * pr); cv.style.cssText = 'width:100%;height:100%;display:block';
-  el.append(cv); ui.append(el); Object.assign(TMAP, { el, cv, w, h, pr });
+  el.append(cv); ui.append(el); Object.assign(TMAP, { el, cv, w, h, pr, phone });
   return el;
 }
 // 頭像（2026-12-07 使用者：圓點換成隊友的小頭像）：用排行榜同一個大頭照產生器（character-panel preview, head），每個外觀拍一次存起來
@@ -10504,15 +10508,21 @@ function tmapHead(look) {
   import('./js/character-panel.js').then(({ preview }) => preview(img, look, { w: 64, h: 64, head: true, jersey: 'orange', offscreen: true })).catch(() => {});
   return null;
 }
+// 12-07 使用者：AI 在小地圖上不會動 → 用畫面上 3D 人物的位置（伺服器裁判時 AI 的 a.x／a.z 不會在本機更新，只有人物模型在動）
+function tmapPos(id) {
+  const a = VM.ai.get(id), g = a && a.av && a.av.g;
+  if (g) { const [x, z] = vmL(g.position.x, g.position.z); return { x, z }; }
+  return vmPos(id);
+}
 function tmapTick() {
   if (TMAP.f === frameNo) return; TMAP.f = frameNo;
   const me = typeof vmMe === 'function' ? vmMe() : null, team = VM.on && VM.c && me ? vmTeamOf(me) : -1;
   const show = team >= 0 && walk.on && !RP.on && !window.__rkOn;
   const el = show ? tmapEl() : TMAP.el; if (!el) return;
-  if (el.hidden !== !show) { el.hidden = !show; TMAP.trail.length = 0; } if (!show) return;
+  if (el.hidden !== !show) { el.hidden = !show; TMAP.trail.length = 0; document.body.classList.toggle('tmap-on', show); } if (!show) return;   /* tmap-on：有小地圖就不顯示輪轉表（12-07 使用者） */
   if (frameNo % 2) return;   // 隔一格畫一次就夠
   // 放在左上角房間資訊下面（留一行提示訊息的空間）
-  if (frameNo % 30 === 0 || TMAP.top < 0) { const info = document.querySelector('#walk-ui .room-info'), r = info && info.offsetParent ? info.getBoundingClientRect() : null, t = r ? Math.round(r.bottom + 40) : 120; if (t !== TMAP.top) { TMAP.top = t; el.style.top = t + 'px'; if (r) el.style.left = Math.round(r.left) + 'px'; } }
+  if (!TMAP.phone && (frameNo % 30 === 0 || TMAP.top < 0)) { const info = document.querySelector('#walk-ui .room-info'), r = info && info.offsetParent ? info.getBoundingClientRect() : null, t = r ? Math.round(r.bottom + 12) : 120; if (t !== TMAP.top) { TMAP.top = t; el.style.top = t + 'px'; document.body.style.setProperty('--tmap-bottom', (t + TMAP.h + 10) + 'px'); } }   /* 手機固定在左上角（避開動態島）；電腦版比賽訊息排在小地圖下面 */
   const c = TMAP.cv.getContext('2d'), { w, h, pr } = TMAP, s = vmSide(team), k = w / (TMAP_R.z * 2), rot = (VM.c.rot * Math.PI) / 180;
   // 球場座標 → 小地圖：往下＝離網越遠（往自己底線）、往右＝面向網子時的右手邊
   const X = (lz) => (-s * lz + TMAP_R.z) * k, Y = (lx) => (s * lx - TMAP_R.x0) * k;
@@ -10542,18 +10552,18 @@ function tmapTick() {
   // 人：先隊友、最後畫自己（疊在最上面）
   const ids = VM.team[team].filter((id) => id !== me).concat([me]);
   for (const id of ids) {
-    const p = vmPos(id); if (!p) continue;
+    const p = tmapPos(id); if (!p) continue;
     const x = X(p.z), y = Y(p.x), self = id === me;
     if (self) {   // 視線扇形
       const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), [lx, lz] = toL(fx, fz), a = Math.atan2(s * lx, -s * lz), g = c.createRadialGradient(x, y, 2, x, y, 26);
       g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
       c.fillStyle = g; c.beginPath(); c.moveTo(x, y); c.arc(x, y, 26, a - 0.55, a + 0.55); c.closePath(); c.fill();
     }
-    const R0 = TMAP.w < 120 ? 6.5 : 8.5, head = tmapHead(tmapLook(id));   // 頭像半徑
+    const R0 = TMAP.w < 80 ? 4.6 : TMAP.w < 120 ? 6.5 : 8.5, head = tmapHead(tmapLook(id));   // 頭像半徑
     c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(x + 0.8, y + 1.4, R0 + 1.5, 0, Math.PI * 2); c.fill();   // 小影子，看起來浮在場上
     c.fillStyle = self ? TMAP_COL.me : TMAP_COL.mate; c.beginPath(); c.arc(x, y, R0 + 1.6, 0, Math.PI * 2); c.fill();   // 外圈：自己白、隊友黃
     if (head) { c.save(); c.beginPath(); c.arc(x, y, R0, 0, Math.PI * 2); c.clip(); c.drawImage(head, x - R0, y - R0, R0 * 2, R0 * 2); c.restore(); }
-    else { c.fillStyle = '#0B362B'; c.beginPath(); c.arc(x, y, R0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#FFFFFF'; c.font = 'bold 9px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(self ? '你' : [...String(vmName(id) || '隊')][0], x, y + 0.5); }   // 頭像還沒拍好：先放名字第一個字
+    else { c.fillStyle = '#0B362B'; c.beginPath(); c.arc(x, y, R0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#FFFFFF'; c.font = `bold ${TMAP.w < 80 ? 7 : 9}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(self ? '你' : [...String(vmName(id) || '隊')][0], x, y + 0.5); }   // 頭像還沒拍好：先放名字第一個字
   }
   if (bl) {
     const x = X(bl.z), y = Y(bl.x), r = 2.6 + Math.min(2.2, Math.max(0, bl.y - 0.2) * 0.35);
