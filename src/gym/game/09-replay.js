@@ -41,7 +41,7 @@ function recFrame(t, idOf) {
   // 第 10 欄：攔網時雙手往左右移多少（重播的攔網手才會跟著實際左右揮）
   // 第 11 欄：哪一隊（比賽中才有，-1＝沒分隊）：重播照隊伍穿隊服（以前沒記，重播時對手跟我們穿一樣的衣服）
   const tmOf = (id) => (VM.on && typeof vmTeamOf === 'function' ? vmTeamOf(id) : -1);
-  const ppl = [['me', walk.x, walk.z, window.__rkOn ? RK.P[RK.my].jy || 0 : Math.max(0, camera.position.y - EYE), walk.yaw, myPoseCode(), NET.color || '#F2B705', NET.on ? NET.name : '你', myChar(), +(walk.blkShift || 0).toFixed(3), tmOf(vmMe())]];
+  const ppl = [['me', walk.x, walk.z, window.__rkOn ? RK.P[RK.my].jy || 0 : Math.max(0, camera.position.y - EYE), (walk.bodyYaw ?? walk.yaw) + ((walk.dive || walk.down > 0) && walk.diveFish ? walk.diveDir || 0 : 0), myPoseCode(), NET.color || '#F2B705', NET.on ? NET.name : '你', myChar(), +(walk.blkShift || 0).toFixed(3), tmOf(vmMe())]];
   for (const p2 of NET.peers.values()) ppl.push([p2.id, p2.x, p2.z, p2.y, p2.yaw, p2.pose, p2.c, p2.n, p2.ch || null, +(p2.bs || 0), tmOf(p2.id)]);
   const npcRow = (id, g, y, poseC, col, name, ch, bs) => ppl.push([id, +g.position.x.toFixed(3), +g.position.z.toFixed(3), +(y || 0).toFixed(3), +(g.rotation.y - Math.PI).toFixed(3), poseC, col, name, ch || null, +(bs || 0).toFixed(3), tmOf(id)]);
   const aiBs = (a) => { if (!a.bs || a.pose !== 9 || typeof vmW !== 'function') return 0; const [ox, oz] = vmW(0, a.bs), [cx, cz] = vmW(0, 0), r = a.av.g.rotation.y; return (ox - cx) * -Math.cos(r) + (oz - cz) * Math.sin(r); };   /* 同 13-match-6v6.js 畫 AI 攔網手 */

@@ -499,7 +499,7 @@ function itBananaCheck(b) {
 function itSlipMe() {   // 踩到香蕉：照「走過去的方向」滑出去摔倒（借撲救倒地的動作），倒地多躺一下
   //   12-07 使用者：往前走踩到卻往後滑 → 以前沒設 diveDir，用的是上一次撲救的方向；現在照走路速度的方向（站著不動才照臉朝的方向）
   const v = walk.vel || [0, 0], sp = Math.hypot(v[0], v[1]), dx = sp > 0.3 ? v[0] / sp : -Math.sin(walk.yaw), dz = sp > 0.3 ? v[1] / sp : -Math.cos(walk.yaw);
-  walk.dive = { t: 0, vx: dx * 3.2, vz: dz * 3.2 };
+  walk.dive = { t: 0, vx: dx * 3.2, vz: dz * 3.2 }; walk.bodyYaw = walk.yaw;   // 倒地時身體方向鎖住（跟撲救一樣）
   walk.diveDir = Math.atan2(dx * -Math.cos(walk.yaw) + dz * Math.sin(walk.yaw), dx * -Math.sin(walk.yaw) + dz * -Math.cos(walk.yaw));   // 身體座標（跟 vbDive 一樣）
   walk.diveFish = Math.abs(walk.diveDir) <= 0.7; if (!walk.diveFish) walk.diveDir = (Math.sin(walk.diveDir) < 0 ? -1 : 1) * Math.PI / 2;
   setTimeout(() => { walk.down = Math.max(walk.down || 0, 1.1); }, 470);

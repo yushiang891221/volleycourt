@@ -272,6 +272,10 @@ function updateWalk(dt) {
   else { walk.vel = [vx, vz]; const as0 = vbAssist(mag), as = vbManualSetMove(vx, vz) || as0; if (as) { vx += as[0]; vz += as[1]; } }
   if (RoomChat.isOpen) { vx = vz = 0; walk.vel = [0, 0]; }
   if (keyMoving) { vx = vz = 0; walk.vel = [0, 0]; walk.target = null; }
+  // 12-07 使用者：往前撲完在地上原地 360 度轉 → 以前人物方向＝鏡頭方向，趴著時移滑鼠、鏡頭自動追球，整個人就跟著在地上轉
+  //   撲出去到起身前身體方向鎖住（bodyYaw），鏡頭照樣能轉；人物、送給別人的方向、重播都用 bodyYaw；起身後很快轉回鏡頭方向
+  if (walk.dive || walk.down > 0) { if (walk.bodyYaw == null) walk.bodyYaw = walk.yaw; }
+  else if (walk.bodyYaw != null) { let d = walk.yaw - walk.bodyYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); walk.bodyYaw = Math.abs(d) < 0.02 ? null : walk.bodyYaw + d * Math.min(1, dt * 12); }
   if (walk.knock) {   // 被撞開（vbBodyPush）：一開始幾乎全是被撞的速度，0.3 秒內慢慢拿回控制
     const kn = walk.knock; kn.t -= dt;
     if (kn.t <= 0 || walk.air || walk.dive || walk.sit) walk.knock = null;
