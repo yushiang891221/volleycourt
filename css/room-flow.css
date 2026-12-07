@@ -36,3 +36,25 @@ html body.touch-ui #room-pick .pick-half>b{top:-16px;font-size:11px}
 html body.touch-ui #room-pick .pick-slot{min-width:0;max-width:96px;padding:2px 5px;gap:0;font-size:9px;line-height:1.25;border-radius:7px}
 html body.touch-ui #room-pick .pick-avatar{width:22px;height:22px;font-size:11px;border-width:1.5px}
 html body.touch-ui #room-pick .pick-person{max-width:86px}
+
+/* 12-07 使用者：格子不寫幾號位（只留角色）→ 格子縮小；天梯選位改直的（像小地圖）：對手在上面、只看得到空位點，我們在下面 */
+.pick-slot{min-width:70px}
+#room-pick .pick-role:empty,#room-pick .pick-person:empty{display:none}
+#room-pick.pick-vert{width:min(420px,94vw)}
+#room-pick.pick-vert .pick-court{flex-direction:column;min-width:0;padding:26px 24px 30px}
+#room-pick.pick-vert .pick-half{flex:none;width:100%}
+#room-pick.pick-vert .pick-half[data-side="opp"]{order:0;height:130px;border:2px solid #fff;border-bottom:5px dashed #122433;opacity:.75}
+#room-pick.pick-vert .pick-half[data-side="me"]{order:1;height:300px;border:2px solid #fff;border-top:0}
+#room-pick.pick-vert .pick-half:before{left:0;right:0;height:0;border-left:0;border-top:2px solid #fff9}
+#room-pick.pick-vert .pick-half[data-side="me"]:before{top:33.333%;bottom:auto}
+#room-pick.pick-vert .pick-half[data-side="opp"]:before{top:auto;bottom:33.333%}
+#room-pick.pick-vert .pick-half[data-side="me"]>b{top:auto;bottom:-24px}
+#room-pick.pick-vert [data-side="opp"] .pick-slot{padding:0;min-width:0;background:transparent}
+#room-pick.pick-vert [data-side="opp"] .pick-role,#room-pick.pick-vert [data-side="opp"] .pick-person{display:none}
+#room-pick.pick-vert [data-side="opp"] .pick-avatar{width:16px;height:16px;background:#101d2e;border:2px solid #fff8}
+html body.touch-ui #room-pick.pick-vert{width:min(250px,40vw)}
+html body.touch-ui #room-pick.pick-vert .pick-court{padding:16px 8px 18px}
+html body.touch-ui #room-pick.pick-vert .pick-half[data-side="opp"]{height:min(19dvh,74px)}
+html body.touch-ui #room-pick.pick-vert .pick-half[data-side="me"]{height:min(44dvh,165px)}
+html body.touch-ui #room-pick.pick-vert .pick-half[data-side="me"]>b{bottom:-16px}
+html body.touch-ui #room-pick.pick-vert [data-side="opp"] .pick-avatar{width:12px;height:12px}

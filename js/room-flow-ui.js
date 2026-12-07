@@ -65,32 +65,39 @@
       if(f.phase!=='pick'||!mine){if(panel.open)panel.close();return;}
       if(!panel.open){const cover=document.getElementById('game-loading');if(cover&&!cover.hidden)return;release();panel.showModal();}   /* 2026-12-06 使用者：進場動畫還在播就跳出選位面板——等載入畫面收掉才打開 */
       $('pick-clock').textContent=`${Math.max(0,Math.ceil((f.deadline-Date.now())/1000))} 秒`;
+      // 12-07 使用者：自訂房間橫的、兩隊都能選；天梯（有分好隊）直的、像小地圖：對手在上面、看不到他們怎麼選，我們在下面；格子不寫幾號位
+      const myTeam=f.lock&&f.lock[me()]!=null?f.lock[me()]:null, vert=myTeam!=null;
+      panel.classList.toggle('pick-vert',vert);
       for(const half of panel.querySelectorAll('.pick-half')){
-        const team=Number(half.dataset.team);
-        if(half.dataset.count!==`${n}:${s.tactics}`){
-          half.querySelectorAll('button,.pick-zone').forEach(b=>b.remove());half.dataset.count=`${n}:${s.tactics}`;
+        const team=Number(half.dataset.team), side=!vert?'':team===myTeam?'me':'opp';
+        // pos(離網距離, 面向網子的左手邊)→[x%, y%]
+        const pos=(d,l)=>!vert?[team===0?(9-d)/9*100:d/9*100,50+(team===0?-l:l)/9*100]:side==='me'?[50-l/9*100,d/9*100]:[50+l/9*100,(9-d)/9*100];
+        const key=`${n}:${s.tactics}:${side}`;
+        if(half.dataset.count!==key){
+          half.querySelectorAll('button,.pick-zone').forEach(b=>b.remove());half.dataset.count=key;half.dataset.side=side;
+          half.querySelector('b').textContent=!vert?(team===0?'左隊':'右隊'):side==='me'?'我們':'對手';
           const zones=CourtFormations.get(n);
           if(zones)for(const z of zones){
             const line=document.createElement('div');line.className='pick-zone';
-            line.style.left=(team===0?(9-z.d1):z.d0)/9*100+'%';
-            line.style.top=(team===0?(4.5-z.l1):(z.l0+4.5))/9*100+'%';
-            line.style.width=(z.d1-z.d0)/9*100+'%';line.style.height=(z.l1-z.l0)/9*100+'%';half.append(line);
+            const [x0,y0]=pos(z.d0,z.l0),[x1,y1]=pos(z.d1,z.l1);
+            Object.assign(line.style,{left:Math.min(x0,x1)+'%',top:Math.min(y0,y1)+'%',width:Math.abs(x1-x0)+'%',height:Math.abs(y1-y0)+'%'});half.append(line);
           }
           for(let k=0;k<n;k++){
             const b=document.createElement('button');b.type='button';b.dataset.slot=team*n+k;
             const role=['S','OH','MB','OP','OH','MB'][k], label={S:'舉球',OH:'主攻',MB:'副攻',OP:'舉對'}[role];
             const [depth,left]=n===6?[[6.8,-3],[2.2,-3],[2.2,0],[2.2,3],[6.8,3],[7.4,0]][k]:n===2?[4.5,k===0?2.2:-2.2]:CourtFormations.home(n,k);
-            b.style.left=`${team===0?(9-depth)/9*100:depth/9*100}%`;b.style.top=`${50+(team===0?-left:left)/9*100}%`;
+            const [x,y]=pos(depth,left);b.style.left=x+'%';b.style.top=y+'%';
             b.className='pick-slot'+(n===6&&(rotation?k===2:role==='S')?' setter':'');
             b.innerHTML='<span class="pick-avatar"></span><span class="pick-role"></span><span class="pick-person"></span>';
-            b.querySelector('.pick-role').textContent=n===6?(rotation?`${k+1} 號位 · ${['後排右','前排右','舉球','前排左','後排左','後排中'][k]}`:`${k+1} 號位 · ${label} ${role}`):zones?`${k+1} 號位 · ${zones[k].name}`:`${k+1} 號位`;
+            b.querySelector('.pick-role').textContent=n===6?(rotation?['後排右','前排右','舉球','前排左','後排左','後排中'][k]:label):zones?zones[k].name:'';
             half.append(b);
           }
         }
         for(const b of half.querySelectorAll('button')){
-          const who=f.picks[Number(b.dataset.slot)], self=who===me(), myTeam=f.lock&&f.lock[me()]!=null?f.lock[me()]:null;b.disabled=(!!who&&!self)||(myTeam!=null&&Math.floor(Number(b.dataset.slot)/n)!==myTeam);   /* 積分賽：另一隊的位置不能點 */b.classList.toggle('mine',self);
-          b.querySelector('.pick-avatar').textContent=who?[...name(who)][0]:'♙＋';
-          b.querySelector('.pick-person').textContent=who?name(who)+(self?'（你）':''):'點擊選位';
+          const who=f.picks[Number(b.dataset.slot)], self=who===me(), hide=side==='opp';   /* 天梯：對手怎麼選看不到 */
+          b.disabled=hide||(!!who&&!self)||(myTeam!=null&&Math.floor(Number(b.dataset.slot)/n)!==myTeam);b.classList.toggle('mine',self);
+          b.querySelector('.pick-avatar').textContent=hide?'':who?[...name(who)][0]:'＋';
+          b.querySelector('.pick-person').textContent=hide||!who?'':name(who)+(self?'（你）':'');
         }
       }
     }
