@@ -24,6 +24,8 @@ body.intro-active:not(.intro-skip) #lobby-shell { visibility: hidden; }
 .intro-kicker { margin: 0; color: var(--teal); font-size: 13px; font-weight: 700; letter-spacing: .4em; }
 #intro-title { font-size: clamp(48px, 5vw, 76px); letter-spacing: .1em; color: #ffae48; }
 #intro-subtitle { margin: 0; font-size: 17px; color: #aebdcd; }
+.site-migration-notice { margin: 0; max-width: min(600px, calc(100vw - 32px)); padding: 8px 14px; color: #171e27; background: #ffd463; border: 2px solid #171e27; box-shadow: 4px 4px 0 #171e2755; font-size: 13px; font-weight: 900; line-height: 1.5; text-align: center; }
+.site-migration-notice a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 #ball-start { padding: 0; border: 0; background: none; box-shadow: none; border-radius: 50%; }
 #ball { display: block; width: min(32vh, 340px); height: min(32vh, 340px); filter: drop-shadow(0 22px 26px #0007); }
 .intro-account { margin: 10px 0 0; font-size: 13px; color: #9fb2c8; } .intro-account b { color: #e8eef8; font-weight: 600; } .intro-account button { margin-left: 8px; padding: 3px 10px; font-size: 12px; background: transparent; color: #F2A65A; border: 1px solid #F2A65A88; border-radius: 6px; cursor: pointer; }

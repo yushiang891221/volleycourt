@@ -97,6 +97,7 @@ h2 .icon, .count { color: #f3a24b; }
 .self strong { color: #ffb363; }
 .player-level { color: #7d91aa; font-size: 9px; margin-top: 2px; }
 .player-note { padding: 10px 2px; text-align: center; font-size: 9px; }
+.player-note:empty { display: none; }
 .players-pager { justify-content: space-between; border-top: 1px solid #222f41; padding-top: 8px; }
 .players-pager span { color: #90a0b4; background: transparent; border: 0; }
 /* 右欄下半部：角色資訊（玩家名單佔上半） */
