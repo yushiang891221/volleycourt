@@ -40,8 +40,8 @@ function recFrame(t, idOf) {
   // 第 10 欄：攔網時雙手往左右移多少（重播的攔網手才會跟著實際左右揮）
   // 第 11 欄：哪一隊（比賽中才有，-1＝沒分隊）：重播照隊伍穿隊服（以前沒記，重播時對手跟我們穿一樣的衣服）
   const tmOf = (id) => (VM.on && typeof vmTeamOf === 'function' ? vmTeamOf(id) : -1);
-  const ppl = [['me', walk.x, walk.z, window.__rkOn ? RK.P[RK.my].jy || 0 : Math.max(0, camera.position.y - EYE), (walk.bodyYaw ?? walk.yaw) + ((walk.dive || walk.down > 0) && walk.diveFish ? walk.diveDir || 0 : 0), myPoseCode(), NET.color || '#F2B705', NET.on ? NET.name : '你', myChar(), +(walk.blkShift || 0).toFixed(3), tmOf(vmMe())]];
-  for (const p2 of NET.peers.values()) ppl.push([p2.id, p2.x, p2.z, p2.y, p2.yaw, p2.pose, p2.c, p2.n, p2.ch || null, +(p2.bs || 0), tmOf(p2.id)]);
+  const ppl = [['me', walk.x, walk.z, window.__rkOn ? RK.P[RK.my].jy || 0 : Math.max(0, camera.position.y - EYE), (walk.bodyYaw ?? walk.yaw) + ((walk.dive || walk.down > 0) && walk.diveFish ? walk.diveDir || 0 : 0), myPoseCode(), NET.color || '#F2B705', NET.on ? NET.name : '你', myChar(), +(walk.blkShift || 0).toFixed(3), tmOf(vmMe()), tjOk(myWornForNet(performance.now()))]];   /* 第 12 欄：身上的球衣（12-07 使用者：換新衣服，精華裡還是穿預設的） */
+  for (const p2 of NET.peers.values()) ppl.push([p2.id, p2.x, p2.z, p2.y, p2.yaw, p2.pose, p2.c, p2.n, p2.ch || null, +(p2.bs || 0), tmOf(p2.id), tjOk(p2.tj)]);
   const npcRow = (id, g, y, poseC, col, name, ch, bs) => ppl.push([id, +g.position.x.toFixed(3), +g.position.z.toFixed(3), +(y || 0).toFixed(3), +(g.rotation.y - Math.PI).toFixed(3), poseC, col, name, ch || null, +(bs || 0).toFixed(3), tmOf(id)]);
   const aiBs = (a) => { if (!a.bs || a.pose !== 9 || typeof vmW !== 'function') return 0; const [ox, oz] = vmW(0, a.bs), [cx, cz] = vmW(0, 0), r = a.av.g.rotation.y; return (ox - cx) * -Math.cos(r) + (oz - cz) * Math.sin(r); };   /* 同 13-match-6v6.js 畫 AI 攔網手 */
   if (VM.on) for (const a of VM.ai.values()) npcRow(a.id, a.av.g, a.y, a.swingT > 0 || a.y > 0 ? a.pose : a.antic || 0, a.color, a.name, a.ch, aiBs(a));
@@ -133,12 +133,12 @@ function rpLive(show) {
 // 比賽重播用的角色留著下一球再用（2026-11-30：以前每播一次就全部重做再刪掉，開始播那一格會卡約 0.18 秒）
 //   放在場上但看不見（位置也不更新）；換比賽、比賽結束、外觀或隊伍變了才丟掉。最多 12 個
 const RP_POOL = { g: null, map: new Map() };
-const rpSig = (p) => `${p[6]}|${p[8] || ''}|${Number.isInteger(p[10]) ? p[10] : -1}`;
+const rpSig = (p) => `${p[6]}|${p[8] || ''}|${Number.isInteger(p[10]) ? p[10] : -1}|${p[11] ? JSON.stringify(p[11]) : ''}`;
 const rpPid = (id) => String(id).replace(/^[0-9]+:/, '');   // 重播裡電腦代號前面加了場次（1:ai00），存的時候拿掉
 function rpActor(p) {
   const id = rpPid(p[0]), sig = rpSig(p), have = RP_POOL.map.get(id);
   if (have) { RP_POOL.map.delete(id); if (have.sig === sig) { if (have.av.real) REAL_AVS.add(have.av); have.av.poseC = null; have.av._rt = null; have.av._rgone = null; return have.av; } RP_POOL.g.remove(have.av.g); rpDispose(have.av.g); }
-  const av = makeAvatar(p[6] || '#F2B705', p[8], Number.isInteger(p[10]) ? p[10] : -1); av.rpSig = sig; return av;
+  const av = makeAvatar(p[6] || '#F2B705', p[8], Number.isInteger(p[10]) ? p[10] : -1, p[11] || null); av.rpSig = sig; return av;
 }
 function rpPoolPut(id, av) {
   if (!RP_POOL.g) { RP_POOL.g = new THREE.Group(); RP_POOL.g.visible = false; RP_POOL.g.matrixAutoUpdate = false; RP_POOL.g.matrixWorldAutoUpdate = false; scene.add(RP_POOL.g); }
@@ -245,7 +245,7 @@ function updateReplay(dt) {
   const seen = new Set();
   for (const p0 of f0.p) {
     const [id, x, z, y, yaw, poseC, col, , ch, bs] = p0, q = f1.p.find((r2) => r2[0] === id) || p0;
-    let av = RP.actors.get(id); if (!av) { av = RP.hl && !RP.hl.rec ? rpActor(p0) : makeAvatar(col || '#F2B705', ch, Number.isInteger(p0[10]) ? p0[10] : -1); RP.g.add(av.g); RP.actors.set(id, av); }
+    let av = RP.actors.get(id); if (!av) { av = RP.hl && !RP.hl.rec ? rpActor(p0) : makeAvatar(col || '#F2B705', ch, Number.isInteger(p0[10]) ? p0[10] : -1, p0[11] || null); RP.g.add(av.g); RP.actors.set(id, av); }
     seen.add(id); av.g.visible = true;
     const X = x + (q[1] - x) * k, Z = z + (q[2] - z) * k; let dy = q[4] - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     const sp = Math.hypot(q[1] - x, q[2] - z) * 30;
