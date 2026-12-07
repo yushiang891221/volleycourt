@@ -1072,11 +1072,10 @@ body:not(.touch-ui) .walk-ui .walk-top:not(.open), #w-host[hidden] { display: no
 .walk-ui .walk-top #w-exit { margin-top: 5px; border-top: 1px solid rgba(255,244,223,.12); color: #ff8a6e; }
 .walk-ui .walk-top #w-exit::before { color: #ff8a6e; }
 .walk-top #w-list-n { margin-left: auto; color: rgba(255,244,223,.5); font: 12px Anton, sans-serif; letter-spacing: 1px; }
-body.touch-ui #w-list { display: none !important; }
 body.touch-ui.touch-more .walk-ui .walk-top { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 52px) !important; right: max(10px, env(safe-area-inset-right, 0px)) !important; width: 190px; padding: 4px 0; }
 body.touch-ui .walk-ui .walk-top button { padding: 10px 14px; font-size: 14px; }
-/* 左上房間資訊：電腦版平常只留房名，名單從 ☰ →「房間名單」打開 */
-body:not(.touch-ui):not(.show-roomlist) .room-info details { display: none; }
+/* 左上房間資訊只留房名；名單改成 ☰ →「房間玩家」頁面（05-z-hud-menu.js） */
+.room-info details { display: none !important; }
 body:not(.touch-ui) .room-info { padding: 7px 12px; }
 
 /* 準備框：從右上搬到下方中間（體力條上面）做成一條；比賽打起來、自己在場上時收起來（js/room-flow-ui.js 加 rf-off） */
@@ -1096,3 +1095,23 @@ body.touch-ui #room-flow #room-ready-list { max-width: 30vw; font-size: 11px; }
 /* 12-07 使用者：隊友小地圖做好了，輪轉表就不用了；電腦版比賽訊息、評分排到小地圖下面 */
 body.tmap-on .vm-rot { display: none !important; }
 body.tmap-on:not(.touch-ui) .vm-hud { top: var(--tmap-bottom, 108px); }
+
+/* 12-07 使用者：☰ →「房間玩家」：看房間裡所有玩家，點一下看個人檔案、加好友（js/player-menu.js） */
+#room-players { width: min(420px, 92vw); max-height: min(560px, 86vh); box-sizing: border-box; padding: 0; overflow: hidden; display: flex; flex-direction: column;
+  background: rgba(11,27,58,.97); color: #FFF4DF; border: 1px solid rgba(255,244,223,.16); border-top: 3px solid #FFB81C; border-radius: 0; box-shadow: 0 20px 60px rgba(0,0,0,.55); font-family: 'Noto Sans TC', sans-serif; }
+#room-players:not([open]) { display: none; }
+#room-players::backdrop { background: rgba(6,12,23,.55); }
+#room-players header { display: flex; align-items: center; gap: 10px; padding: 14px 16px 12px 20px; border-bottom: 1px solid rgba(255,244,223,.1); }
+#room-players h2 { margin: 0; font: 400 20px Anton, 'Noto Sans TC', sans-serif; letter-spacing: 1.5px; color: #FFF4DF; }
+#room-players header small { font: 13px Anton, sans-serif; letter-spacing: 1px; color: rgba(255,244,223,.5); }
+#room-players header button { all: unset; margin-left: auto; width: 34px; height: 34px; display: grid; place-items: center; font-size: 20px; color: rgba(255,244,223,.7); cursor: pointer; }
+#room-players header button:hover { color: #FFB81C; }
+#room-players ul { list-style: none; margin: 0; padding: 6px 0; overflow-y: auto; }
+#room-players li button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 20px; font-size: 15px; cursor: pointer; }
+#room-players li button:hover, #room-players li button:focus-visible { background: rgba(255,184,28,.12); box-shadow: inset 3px 0 0 #FFB81C; }
+#room-players li button[disabled] { cursor: default; } #room-players li button[disabled]:hover { background: none; box-shadow: none; }
+#room-players li i { width: 12px; height: 12px; flex: none; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,244,223,.25); }
+#room-players li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#room-players li em { font-style: normal; font-size: 12px; color: #FFB81C; }
+#room-players li b { font-weight: 400; color: rgba(255,244,223,.4); font-size: 18px; }
+body.touch-ui #room-players li button { padding: 12px 18px; }

@@ -1177,11 +1177,10 @@ body:not(.touch-ui) .walk-ui .walk-top:not(.open), #w-host[hidden] { display: no
 .walk-ui .walk-top #w-exit { margin-top: 5px; border-top: 1px solid rgba(255,244,223,.12); color: #ff8a6e; }
 .walk-ui .walk-top #w-exit::before { color: #ff8a6e; }
 .walk-top #w-list-n { margin-left: auto; color: rgba(255,244,223,.5); font: 12px Anton, sans-serif; letter-spacing: 1px; }
-body.touch-ui #w-list { display: none !important; }
 body.touch-ui.touch-more .walk-ui .walk-top { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 52px) !important; right: max(10px, env(safe-area-inset-right, 0px)) !important; width: 190px; padding: 4px 0; }
 body.touch-ui .walk-ui .walk-top button { padding: 10px 14px; font-size: 14px; }
-/* 左上房間資訊：電腦版平常只留房名，名單從 ☰ →「房間名單」打開 */
-body:not(.touch-ui):not(.show-roomlist) .room-info details { display: none; }
+/* 左上房間資訊只留房名；名單改成 ☰ →「房間玩家」頁面（05-z-hud-menu.js） */
+.room-info details { display: none !important; }
 body:not(.touch-ui) .room-info { padding: 7px 12px; }
 
 /* 準備框：從右上搬到下方中間（體力條上面）做成一條；比賽打起來、自己在場上時收起來（js/room-flow-ui.js 加 rf-off） */
@@ -1201,6 +1200,26 @@ body.touch-ui #room-flow #room-ready-list { max-width: 30vw; font-size: 11px; }
 /* 12-07 使用者：隊友小地圖做好了，輪轉表就不用了；電腦版比賽訊息、評分排到小地圖下面 */
 body.tmap-on .vm-rot { display: none !important; }
 body.tmap-on:not(.touch-ui) .vm-hud { top: var(--tmap-bottom, 108px); }
+
+/* 12-07 使用者：☰ →「房間玩家」：看房間裡所有玩家，點一下看個人檔案、加好友（js/player-menu.js） */
+#room-players { width: min(420px, 92vw); max-height: min(560px, 86vh); box-sizing: border-box; padding: 0; overflow: hidden; display: flex; flex-direction: column;
+  background: rgba(11,27,58,.97); color: #FFF4DF; border: 1px solid rgba(255,244,223,.16); border-top: 3px solid #FFB81C; border-radius: 0; box-shadow: 0 20px 60px rgba(0,0,0,.55); font-family: 'Noto Sans TC', sans-serif; }
+#room-players:not([open]) { display: none; }
+#room-players::backdrop { background: rgba(6,12,23,.55); }
+#room-players header { display: flex; align-items: center; gap: 10px; padding: 14px 16px 12px 20px; border-bottom: 1px solid rgba(255,244,223,.1); }
+#room-players h2 { margin: 0; font: 400 20px Anton, 'Noto Sans TC', sans-serif; letter-spacing: 1.5px; color: #FFF4DF; }
+#room-players header small { font: 13px Anton, sans-serif; letter-spacing: 1px; color: rgba(255,244,223,.5); }
+#room-players header button { all: unset; margin-left: auto; width: 34px; height: 34px; display: grid; place-items: center; font-size: 20px; color: rgba(255,244,223,.7); cursor: pointer; }
+#room-players header button:hover { color: #FFB81C; }
+#room-players ul { list-style: none; margin: 0; padding: 6px 0; overflow-y: auto; }
+#room-players li button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 20px; font-size: 15px; cursor: pointer; }
+#room-players li button:hover, #room-players li button:focus-visible { background: rgba(255,184,28,.12); box-shadow: inset 3px 0 0 #FFB81C; }
+#room-players li button[disabled] { cursor: default; } #room-players li button[disabled]:hover { background: none; box-shadow: none; }
+#room-players li i { width: 12px; height: 12px; flex: none; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,244,223,.25); }
+#room-players li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#room-players li em { font-style: normal; font-size: 12px; color: #FFB81C; }
+#room-players li b { font-weight: 400; color: rgba(255,244,223,.4); font-size: 18px; }
+body.touch-ui #room-players li button { padding: 12px 18px; }
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 </head><body>
@@ -1457,7 +1476,7 @@ body.tmap-on:not(.touch-ui) .vm-hud { top: var(--tmap-bottom, 108px); }
     <div class="co-badge" id="co-badge" hidden></div>
     <p class="stage-hint mode-3d">按住元件直接拖曳移動（球場要先點一下選取）｜拖曳空白處轉視角、右鍵拖曳平移｜<b>WASD 移動、Q／E 下降上升、Shift 加速</b>｜R 旋轉、L 鎖定、Delete 刪除、Ctrl+Z 復原</p>
     <div class="walk-ui" id="walk-ui" hidden>
-      <button type="button" class="w-menu" id="w-menu" aria-label="選單" aria-expanded="false"><b></b></button><div class="walk-top" id="walk-top"><button type="button" id="w-host" data-ic="♛" hidden>房主設定</button><button type="button" id="w-list" data-ic="≡">房間名單<small id="w-list-n"></small></button><button type="button" id="w-settings" data-ic="⚙︎">設定</button><button type="button" id="w-exit" data-ic="⏏︎">回大廳</button></div>
+      <button type="button" class="w-menu" id="w-menu" aria-label="選單" aria-expanded="false"><b></b></button><div class="walk-top" id="walk-top"><button type="button" id="w-host" data-ic="♛" hidden>房主設定</button><button type="button" id="w-list" data-ic="≡">房間玩家<small id="w-list-n"></small></button><button type="button" id="w-settings" data-ic="⚙︎">設定</button><button type="button" id="w-exit" data-ic="⏏︎">回大廳</button></div>
       <div class="room-info"><strong id="room-title">練習模式</strong><p id="room-status">單人練習 · 你是房主</p><details><summary id="room-count">1 / 20 人 · 名單</summary><ul id="room-list"></ul></details></div>
       <div id="room-panel" hidden><label>全房間球速 <select id="room-speed"><option value="0.55">很慢（55%）</option><option value="0.7">慢（70%）</option><option value="1">正常（100%）</option></select></label><p>人跑、跳的速度不變</p><label class="room-size">每隊人數 <output id="room-size-value">2 對 2</output><input id="room-size" type="range" min="1" max="6" step="1" value="2"><span id="room-size-note"></span></label><button id="room-close" type="button">完成</button></div>
       <div id="room-flow"><button id="room-ready" type="button">準備</button> <button id="room-start" type="button" hidden>開始遊戲</button><p id="room-flow-note">走到球場上按準備</p><p id="room-ready-list"></p></div>
@@ -6726,11 +6745,28 @@ function updateWalk(dt) {
   list.addEventListener('click', (e) => { if (e.target.closest('button')) setOpen(false); });
   addEventListener('pointerdown', (e) => { if (isOpen() && !list.contains(e.target) && !btn.contains(e.target)) setOpen(false); }, true);
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) setOpen(false); });
-  // 房間名單：電腦版平常只留房名，按這裡才把名單攤開在左上角
-  $('w-list').addEventListener('click', () => {
-    const on = !document.body.classList.contains('show-roomlist'), d = document.querySelector('.room-info details');
-    document.body.classList.toggle('show-roomlist', on); if (d) d.open = on;
+  // 12-07 使用者：☰ →「房間玩家」頁面：列出房間裡所有玩家，點別人跳出「檢視個人檔案／加好友」（跟大廳同一個 js/player-menu.js）
+  const dlg = document.createElement('dialog'); dlg.id = 'room-players'; dlg.setAttribute('aria-label', '房間玩家');
+  dlg.innerHTML = '<header><h2>房間玩家</h2><small id="rp-n"></small><button type="button" aria-label="關閉">✕</button></header><ul id="rp-list"></ul>';
+  document.body.append(dlg);
+  let rpTimer = 0;
+  const rpRender = () => {
+    const host = ROOM?.snapshot?.host, meId = vmMe(), rows = [];
+    rows.push({ id: meId, n: NET.on ? NET.name : (VBSettings.values.nickname || '球友'), c: NET.on ? netColor(NET.color) : '#FFB81C', me: true });
+    if (NET.on) for (const [id, p2] of NET.peers) rows.push({ id, n: p2.n || '球友', c: netColor(p2.c) });
+    $('rp-n').textContent = `${rows.length} / ${NET_MAX} 人`;
+    $('rp-list').innerHTML = rows.map((r) => `<li><button type="button" data-n="${esc(r.n)}"${r.me ? ' disabled' : ''}><i style="background:${r.c}"></i><span>${esc(r.n)}</span>${r.me ? '<em>你</em>' : ''}${(r.me ? isRoomHost() : r.id === host) ? '<em>房主</em>' : ''}${r.me ? '' : '<b>›</b>'}</button></li>`).join('');
+  };
+  const rpClose = () => { clearInterval(rpTimer); if (dlg.open) dlg.close(); };
+  $('w-list').addEventListener('click', () => { walk.keys.clear(); unlockMouse(); rpRender(); if (!dlg.open) dlg.showModal(); clearInterval(rpTimer); rpTimer = setInterval(rpRender, 2000); });
+  dlg.querySelector('header button').addEventListener('click', rpClose);
+  dlg.addEventListener('close', () => clearInterval(rpTimer));
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg) { rpClose(); return; }   // 點外面暗色的地方關掉
+    const b = e.target.closest('li button'); if (!b || b.disabled) return;
+    import('./js/player-menu.js').then((m) => m.openPlayerMenu(e, b.dataset.n)).catch(() => toast('讀取玩家資料失敗'));
   });
+  for (const t of ['pointerdown', 'mousedown', 'wheel', 'contextmenu']) dlg.addEventListener(t, (e) => e.stopPropagation());   // 不要穿過去轉鏡頭、鎖滑鼠
 }
 // ---------------------------------------------------------------- 導覽互動：看著物件（畫面中間的準星）按 E，手機點下方的按鈕，或直接點物件；雙擊物件看資訊報表
 const SIT_EYE = { sofa: 1.12, bench: 1.12, foldchair: 1.18, campchair: 1.05, referee: 2.55 };
