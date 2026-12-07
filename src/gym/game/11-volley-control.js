@@ -1665,7 +1665,7 @@ function vbBlockHands(dt) {
   walk.blkShift = (walk.blkShift || 0) + clamp(d, -m, m);
 }
 function vbBlockTest(b, h) {
-  const BLOCK_HALF = 0.45;   // 攔網雙手中心往左右各算多寬（2026-11-19 使用者：寬一點點，0.62 → 0.72）
+  const BLOCK_HALF = 0.45 * funPanK();   /* 道具模式平底鍋：攔網變寬 */   // 攔網雙手中心往左右各算多寬（2026-11-19 使用者：寬一點點，0.62 → 0.72）
   if (b.langzi && VM.on) return; /* WEB-022 裝飾球不觸發攔網。 */
   if (!walk.air || !walk.air.block || (b.mine && performance.now() - b.mineT < 300)) return;
   const ct = vbCourt(); if (!ct || Math.abs(ct.lx) > 1.3) return;

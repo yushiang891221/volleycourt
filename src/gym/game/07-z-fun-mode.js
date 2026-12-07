@@ -8,8 +8,10 @@ function funModeChanged(rules) {
   if (mode === FUN.mode) return;
   if (FUN.mode === 'dark') funDark(false);
   if (FUN.mode === 'cloth') funCloth(false);
+  if (FUN.mode === 'items') funItems(false);
   FUN.mode = mode;
   if (mode === 'dark') funDark(true);
+  if (mode === 'items') funItems(true);
   if (window.wakeRender) window.wakeRender(500);
 }
 // 做法：後製加一道「整個畫面乘 DARK.k」（人物、牆、窗戶很多是不吃燈光的材質，只關燈壓不暗；

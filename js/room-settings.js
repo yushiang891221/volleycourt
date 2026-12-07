@@ -11,7 +11,7 @@
     const validLv = n => Number.isFinite(n) && n>=0.5 && n<=5 && Math.abs(n*20-Math.round(n*20))<1e-6,   /* 積分賽的 AI 強度照分數內插，可以是 0.05 一格的小數 */ validTo = n => [15,20,25].includes(n), validBest = n => [1,3,5].includes(n);
     const validView = v => ['free','first','third'].includes(v);
     /* 2026-12-07 娛樂模式（自訂房間，一次選一個）：none 一般、dark 關燈、cloth 黑布；之後還有 items 道具。看不懂的值當一般，不整包丟掉（新版房主送新模式給舊版網頁也不會壞） */
-    const FUN = ['none','dark','cloth'], validFun = v => FUN.includes(v), funOf = v => validFun(v) ? v : 'none';
+    const FUN = ['none','dark','cloth','items'], validFun = v => FUN.includes(v), funOf = v => validFun(v) ? v : 'none';
     const host=()=>order[0] || '';
     const snapshot=()=>({host:host(),isHost:settled && host()===id,speed,count,tactics,lv,to,bestOf,view,fun,order:[...order],flow:copy(flow)});
     const notify=()=>changed(snapshot());

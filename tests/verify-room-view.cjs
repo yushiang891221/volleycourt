@@ -93,6 +93,7 @@ console.log('PASS 房主規定視角：同步、權限、換房主、舊版相�
   host.pick(0); n.flush(); n.tick(16000); assert.equal(guest.snapshot.flow.phase, 'playing'); assert.equal(guest.snapshot.fun, 'dark');
   host.end(); n.flush(); assert(host.setFun('none')); n.flush(); assert.equal(late.snapshot.fun, 'none');
   assert(host.setFun('cloth')); n.flush(); assert.equal(late.snapshot.fun, 'cloth', '黑布'); assert(host.setFun('none')); n.flush();
+  assert(host.setFun('items')); n.flush(); assert.equal(late.snapshot.fun, 'items', '道具'); assert(host.setFun('none')); n.flush();
   late.receive({ e: 'state', order: ['host', 'guest', 'late'], speed: 0.7, count: 2, fun: 'future-mode', revision: 9999 }, 'host'); assert.equal(late.snapshot.fun, 'none', '新版房主送不認得的模式：當一般、整包照收');
 }
 {
@@ -108,5 +109,9 @@ console.log('PASS 房主規定視角：同步、權限、換房主、舊版相�
   assert(html.includes('function funCloth(on)') && html.includes('function tmapTick()') && html.includes('funLandLines(inside);'), '黑布、小地圖、界內出界線色都要在 gym.html');
   assert(g.includes('const CLOTH_LOW = 0.8') && g.includes('if (cx * tx < 0) hide = true;'), '黑布從 0.8 m 蓋到網子上緣，對面名條一律藏');
   assert(net.includes("view = rules.fun === 'cloth' ? 'first' : rules.view"), '黑布模式一律第一人稱');
+  const it = read('src/gym/game/07-z-fun-items.js');
+  assert(g.includes("if (mode === 'items') funItems(true);") && html.includes('function funItems(on)') && html.includes('function itArc(S, T)'), '道具模式要接上、gym.html 要重新 build');
+  assert(it.includes('IT_MAX = 2, IT_TOUCH = 5, IT_CLEAR = 0.7') && it.includes('NETS[state.net].h + IT_CLEAR'), '每局 1 個、碰 5 次補、拋物線一定高過網子');
+  assert(read('src/gym/game/11-volley-control.js').includes('const BLOCK_HALF = 0.45 * funPanK();'), '平底鍋攔網變寬');
 }
 console.log('verify-room-view fun-mode ok');
