@@ -67,16 +67,57 @@ function itHandR(av, out) {   // 右手掌中間（世界座標）：新角色�
   if (B && B.hand_r && B.middle_01_r) { B.hand_r.getWorldPosition(IT_HA); B.middle_01_r.getWorldPosition(IT_HB); return out.addVectors(IT_HA, IT_HB).multiplyScalar(0.5); }
   if (!av.hands || !av.hands[0]) return null; av.g.updateMatrixWorld(true); return av.hands[0].localToWorld(out.set(0, -0.06, 0));
 }
-function itFpHand(out) {   // 第一人稱：畫面上右手的手掌（06-interact 的 armR，鏡頭座標）
-  if (typeof armR !== 'undefined' && armR.cur && armR.cur.w) { hands.updateMatrixWorld(true); return hands.localToWorld(out.copy(armR.cur.w).addScaledVector(armR.cur.f, 0.05)); }
+function itFpHand(out, palm = 0) {   // 第一人稱：畫面上右手的手掌（06-interact 的 armR，鏡頭座標）；palm＝往掌心外推多少（東西放在手心上，不穿進手裡）
+  if (typeof armR !== 'undefined' && armR.cur && armR.cur.w) { hands.updateMatrixWorld(true); return hands.localToWorld(out.copy(armR.cur.w).addScaledVector(armR.cur.f, 0.05).addScaledVector(armR.cur.n, palm)); }
   return camera.localToWorld(out.set(0.26, -0.24, -0.62));
 }
-function itPanHold(m, grip, fx, fz) {   // 平底鍋握在手裡（別人、第三人稱）：鍋柄往下、往自己這邊斜，鍋面朝前（朝網子）
-  IT_Y.set(fx, 0, fz).normalize(); IT_X.set(0, -1, 0).addScaledVector(IT_Y, -0.35).normalize(); itPanAxes(m, grip, IT_PAN_K);
+function itFpGrip(out) {   // 第一人稱：兩手中間
+  if (typeof armR !== 'undefined' && armR.cur && armL.cur) { hands.updateMatrixWorld(true); return hands.localToWorld(out.copy(armL.cur.w).add(armR.cur.w).multiplyScalar(0.5)); }
+  return camera.localToWorld(out.set(0, -0.25, -0.5));
 }
-function itPanFp(m, grip) {   // 第一人稱攔網：照鏡頭擺（鍋柄從手往下朝自己、鍋面朝前），小一點，只露出下半個鍋在畫面上方（12-07 試玩：放中間會擋到球）
-  camera.updateMatrixWorld(); IT_X.set(0, -1, 0.6).normalize().transformDirection(camera.matrixWorld); IT_Y.set(0, 0, -1).transformDirection(camera.matrixWorld); itPanAxes(m, grip, 1.1);
+// 平底鍋（12-07 使用者）：R＝從背後快速掏出來、兩手拿著；B＝站著把鍋子舉高攔網（不跳），滑鼠左右調位置
+const PAN_DRAW_MS = 320, PAN_BLK_MS = 1000, IT_V5 = new THREE.Vector3(), IT_V6 = new THREE.Vector3(), IT_Q = new THREE.Quaternion();
+function itPanVis(m, id, self, fp, now, h, rot) {
+  const t0 = self ? IT.panT0 || 0 : (IT.pans.get(id) || 0) - PAN_MS, u = clamp((now - t0) / PAN_DRAW_MS, 0, 1), e = 1 - (1 - u) * (1 - u);   // 掏出來：先快後慢
+  m.visible = true;
+  if (self && fp) {
+    camera.updateMatrixWorld(); itFpGrip(IT_V2);
+    if (walk.air && walk.air.block) { IT_X.set(0, -1, 0.6); IT_Y.set(0, 0, -1); }   // 攔網：鍋子舉在兩手上方、鍋面朝前（只露出下半個鍋，不擋球）
+    else { IT_X.set(0, -0.3, 1); IT_Y.set(0, 1, 0.5); }   // 拿著：鍋子平平的拿在兩手前面（看得到鍋裡、不擋畫面）
+    IT_X.normalize().transformDirection(camera.matrixWorld); IT_Y.transformDirection(camera.matrixWorld); itPanAxes(m, IT_V2, 1.1);
+    if (u < 1) { camera.localToWorld(IT_V5.set(0.7, 0.55, 0.15)); m.position.lerpVectors(IT_V5, m.position, e); m.rotateZ((1 - e) * 2.2); }   // 從右肩後面甩到前面
+    return;
+  }
+  const av = itAv(id);
+  if (!av) { m.scale.setScalar(IT_PAN_K); m.position.set(h.x, h.y + 0.8, h.z); m.rotation.set(0, rot, -Math.PI / 2); return; }
+  av.g.getWorldDirection(IT_V4); IT_V4.y = 0; IT_V4.normalize();
+  const grip = avHeldBall(av, IT_V2); if (!grip) { m.visible = false; return; }
+  const blk = self ? !!(walk.air && walk.air.block) : itPeerBlock(id), R0 = IT_V6.set(-IT_V4.z, 0, IT_V4.x);
+  if (blk) { IT_X.set(0, -1, 0).addScaledVector(IT_V4, -0.35).normalize(); IT_Y.copy(IT_V4); }   // 攔網：兩手舉高，鍋柄往下朝自己、鍋面朝前＝鍋子在頭上
+  else { IT_X.copy(IT_V4).negate().addScaledVector(R0, -0.12).setY(0.6).normalize(); IT_Y.set(0, 1, 0).addScaledVector(IT_V4, 0.6); }   // 平常：兩手握著鍋柄，鍋子在身體前下方、鍋面朝前上（第三人稱不擋視線）
+  itPanAxes(m, grip, IT_PAN_K);
+  if (u < 1) {   // 掏出來：鍋子一開始背在背上（鍋柄從右肩後面翹出來），沿著右肩上方甩到前面
+    IT_Q.copy(m.quaternion); IT_V5.copy(m.position);
+    const R = IT_V3.set(-IT_V4.z, 0, IT_V4.x);   // 右邊
+    IT_X.set(0, 1, 0).addScaledVector(R, -0.35).normalize(); IT_Y.copy(IT_V4).negate();   // 背上：鍋柄朝上偏右肩、鍋面朝後
+    const g = av.g.position; itPanAxes(m, IT_V2, IT_PAN_K); m.position.set(g.x, g.y + 1.25, g.z).addScaledVector(IT_V4, -0.32).addScaledVector(R, 0.12);   // 鍋子中心在背後
+    m.position.lerp(IT_V5, e).y += Math.sin(Math.PI * e) * 0.45; m.quaternion.slerp(IT_Q, e);
+  }
 }
+function itPeerBlock(id) {   // 別人／AI 是不是正在攔網（看姿勢）
+  const a = VM.ai.get(id), p = NET.peers.get(id); return (a && a.pose === 9) || (p && p.pose === 9) || false;   // 9＝攔網姿勢（07-net avPoseOf）
+}
+function itPanBlock() {   // 拿著平底鍋按 B：不跳，站著把鍋子舉高 PAN_BLK_MS（借攔網的狀態：雙手舉高、滑鼠左右移、攔網判定都照舊）
+  if (walk.air || walk.sit || walk.serve || walk.paused || walk.spike || walk.jumpPrep || walk.dive || walk.down > 0 || walk.emote?.keyframes) return;
+  walk.blkShift = 0; walk.blkAim = 0;
+  walk.air = { block: true, pan: true, g: 1e-9, y: 0.001, vy: 0, vx: 0, vz: 0, t: 0, x0: walk.x, z0: walk.z, camK: 0, camT: 1, camOff: 0 };   // 高度 1 mm、幾乎沒重力（g 不能給 0：vbAirStep 會當成沒設、用正常重力）：時間到再讓它落地（落地那段會收手）
+  pose = 'block'; hands.visible = true; IT.pblk = performance.now() + PAN_BLK_MS;
+}
+{ const prev = vbJump; vbJump = function (kind) { if (kind === 'block' && FUN.mode === 'items' && IT.pan > performance.now() && itOn()) { itPanBlock(); return; } return prev.apply(this, arguments); }; }   /* 電腦 B 鍵、手機攔網鈕都走 vbJump */
+{ const prev = vbBlockTest; vbBlockTest = function (b, h) {   // 站著舉鍋：攔網高度照「鍋子頂端」算（手再往上約 0.9 m）
+  if (!(walk.air && walk.air.pan)) return prev.call(this, b, h);
+  const y0 = camera.position.y; camera.position.y += 0.9; try { return prev.call(this, b, h); } finally { camera.position.y = y0; }
+}; }
 function itPanAxes(m, grip, k) {   // IT_X＝鍋柄方向（鍋→手）、IT_Y＝鍋面朝向；手握在鍋柄尾端
   IT_Y.addScaledVector(IT_X, -IT_Y.dot(IT_X)).normalize(); IT_Z.crossVectors(IT_X, IT_Y);
   m.quaternion.setFromRotationMatrix(IT_M4.makeBasis(IT_X, IT_Y, IT_Z)); m.scale.setScalar(k); m.position.copy(grip).addScaledVector(IT_X, -0.73 * k);
@@ -93,6 +134,11 @@ const IT_POSE = {
   if (IT.hold) return [IT_POSE.aim, 0.3];
   if (t < 0.12) return [IT_POSE.rel, 0.6];
   if (t < 0.45) return [avMix(IT_POSE.rel, AVP.idle, (t - 0.12) / 0.33), 0.4];
+  if (IT.pan > performance.now() && itOn()) {
+    const u = (performance.now() - (IT.panT0 || 0)) / PAN_DRAW_MS, H = AVP.hold;
+    if (u < 1) { const D = IT_POSE.draw || (IT_POSE.draw = { ...H, sh: [[-3.0, 0.35], H.sh[1]], el: [2.3, H.el[1]], tw: -0.25 }); return [avMix(D, H, u * u), 0.75]; }
+    return [H, 0.35];
+  }
   return r;
 }; }
 // ---- 瞄準：視線打到地板的點，限制在對面場地裡（水球的落點圈＝炸開的範圍 SPLASH_R）
@@ -121,9 +167,10 @@ function itAimTick() {
   const b = VM.ball && VM.ball.m;
   if (!itOn() || itMyTeam() < 0 || walk.hold || RP.on || (b && b.position.y < 5 && Math.hypot(b.position.x - walk.x, b.position.z - walk.z) < 3.5)) { itStow(); return; }   // 球靠近：先收起來打球（左鍵要還給攻擊）
   const M = itAimMeshes(), A = itAimTarget(IT.hold); IT.aimT = A.T;
-  const hand = M.hand[IT.hold] || (M.hand[IT.hold] = itMesh(IT.hold)); if (IT.hold === 'banana') hand.scale.setScalar(1.5);   // 手上的香蕉小一點（地上的放大是為了看得到）
+  const hand = M.hand[IT.hold] || (M.hand[IT.hold] = itMesh(IT.hold)); if (IT.hold === 'banana') hand.scale.setScalar(1.1);   // 手上的香蕉小一點（地上的放大是為了看得到）
   if (!hand.parent) scene.add(hand); if (!M.ring.parent) scene.add(M.ring);
-  const av = itFP() ? null : itAv(vmMe()), hp = itFP() ? itFpHand(IT_V2) : av && itHandR(av, IT_V2);
+  const av = itFP() ? null : itAv(vmMe()), hp = itFP() ? itFpHand(IT_V2, 0.11) : av && itHandR(av, IT_V2);
+  if (hp && av) { av.g.getWorldDirection(IT_V4); hp.addScaledVector(IT_V4, 0.1).y += 0.05; }   // 12-07 使用者：穿模到手裡 → 放在手心前面（拉到耳後時掌心朝前）
   hand.position.copy(hp || itStart()); IT.handP = (IT.handP || new THREE.Vector3()).copy(hand.position);   // 丟出去從手上出發
   M.ring.geometry = IT.hold === 'water' ? IT_GEO.splash : IT_GEO.ring; M.ring.userData.disc.visible = IT.hold === 'water'; M.ring.position.set(A.T.x, 0.07, A.T.z);
 }
@@ -133,7 +180,7 @@ function itUse() {
   if (!itOn() || itMyTeam() < 0 || !IT.have.length || walk.hold || RP.on) return;   /* 重播中不能拿 */
   const kind = IT.have[0];
   if (kind === 'shield') { IT.have.shift(); IT.shield = performance.now() + SHIELD_MS; itSend({ k: 'shield', on: 1 }); return; }
-  if (kind === 'pan') { IT.have.shift(); IT.pan = performance.now() + PAN_MS; itSend({ k: 'pan' }); return; }
+  if (kind === 'pan') { IT.have.shift(); IT.pan = performance.now() + PAN_MS; IT.panT0 = performance.now(); itSend({ k: 'pan' }); return; }
   IT.hold = kind;
 }
 function itThrow() {
@@ -275,9 +322,7 @@ function itVisuals(now) {
     const h = itHead(id, IT_V3), self = id === vmMe(); if (!h) { m.visible = false; continue; }
     if (rp) { m.visible = false; continue; }   // 重播時不畫（位置是現在的，不是重播裡的）
     if (t === 's') { const left = IT.shields.get(id) - now; m.visible = !(self && fp) && (left > 2000 || Math.floor(now / 160) % 2 === 0); m.position.set(h.x, h.y - 0.6, h.z); m.rotation.y = now / 1400; continue; }   /* 最後 2 秒閃 */
-    if (self && fp) { m.visible = !!(walk.air && walk.air.block); if (m.visible) itPanFp(m, itFpHand(IT_V2)); continue; }   /* 第一人稱：攔網舉手時才看得到（平常拿著會擋住畫面） */
-    const av = itAv(id), gp = av && itHandR(av, IT_V2); m.visible = true;
-    if (gp) { av.g.getWorldDirection(IT_V4); itPanHold(m, gp, IT_V4.x, IT_V4.z); } else { m.scale.setScalar(IT_PAN_K); m.position.set(h.x, h.y + 0.8, h.z); m.rotation.set(0, rot, -Math.PI / 2); }
+    itPanVis(m, id, self, fp, now, h, rot);
   }
   let sh = document.getElementById('fun-shield');
   const on = IT.shield > now && fp && itOn() && !rp && (IT.shield - now > 2000 || Math.floor(now / 160) % 2 === 0);
@@ -336,6 +381,8 @@ function itTick() {
   }
   for (const b of [...IT.bananas.values()]) { if (now > b.until) itBananaGone(b); else if (itOn() && IT.bananas.has(b.id)) itBananaCheck(b); }
   if (IT.hold) itAimTick();
+  if (IT.pblk && now > IT.pblk) { IT.pblk = 0; const a = walk.air; if (a && a.pan) { a.g = JUMP_G; a.vy = -1; } }   // 舉鍋結束：交給落地那段收手
+  if (itFP()) { const hold = (IT.pan > now || IT.hold) && itOn() && !walk.air && !walk.hold && pose === 'hold' && !skill.mode; if (hold) { hands.visible = true; IT.panHands = 1; } else if (IT.panHands && !(IT.pan > now) && !IT.hold) {   /* 第一人稱拿道具（平底鍋、水球、香蕉）要看得到手 */ IT.panHands = 0; if (pose === 'hold' && !walk.hold) hands.visible = false; } }
   itAiTick(now); itVisuals(now); itHud(now); itFxTick(dt);
   if (IT.wetT && now > IT.wetT) { IT.wetT = 0; const el = document.getElementById('fun-wet'); if (el) { el.style.transition = 'opacity 1.1s'; el.style.opacity = '0'; } }
 }
@@ -352,4 +399,4 @@ function funItems(on) {   // 07-z-fun-mode 的 funModeChanged 呼叫：開始、
   if (IT.el) IT.el.hidden = true;
 }
 { const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { if (prev) prev.apply(this, a); itTick(); }; }
-if (new URLSearchParams(location.search).has('debug')) IT.dbg = [], window.__funIT = { IT, itUse, itThrow, itAimTarget, get RP() { return RP; } };   /* 本機測試用 */
+if (new URLSearchParams(location.search).has('debug')) IT.dbg = [], window.__funIT = { IT, itUse, itThrow, itAimTarget, itPanBlock, jump: (k) => vbJump(k), get RP() { return RP; } };   /* 本機測試用 */
