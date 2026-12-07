@@ -10556,18 +10556,26 @@ function itThumbWrap(B, sd) {   // 大拇指包住鍋柄：拇指根轉到指尖
   itBoneTurn(t1, IK_B.subVectors(t3.getWorldPosition(IK_C), P), IK_D.copy(i2.getWorldPosition(IK_C)).lerp(m2.getWorldPosition(IK_E), 0.5).sub(P));
 }
 const IT_GRIP_HF = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-function itGripHand(B, sd, C, A) {   // 一隻手握在鍋柄上：拳心到 C、食指側朝鍋子（A＝鍋柄往鍋子的方向）
+const IT_GH = { W: new THREE.Vector3(), F: new THREE.Vector3(), W2: new THREE.Vector3(), pole: new THREE.Vector3(), T: new THREE.Vector3(), E: new THREE.Vector3() };
+function itGripOrient(B, sd, Ft, Wt) {   // 手背方向＝前臂方向（手腕打直），只轉手讓食指根→小指根盡量順著鍋柄；回傳手腕→拳心（世界）
   const h = B['hand_' + sd], [f, w, o] = IT_GRIP_HF; h.updateMatrixWorld(true);
-  itHandFrame(B, sd, f, w); itFist(B, sd, o); o.sub(h.getWorldPosition(IK_A));   // o＝手腕→拳心
-  const Wt = IK_W.copy(A).negate();   // 兩手食指都朝鍋子；前臂從兩側橫過來跟鍋柄交叉，掌心自然朝自己（12-07 使用者：左手掌心朝內才是正著握）
-  const Ft = IK_N.subVectors(C, B['lowerarm_' + sd].getWorldPosition(IK_B)); Ft.addScaledVector(Wt, -Ft.dot(Wt)).normalize();   // 手背跟著前臂的方向
-  IK_M.makeBasis(f, w, IK_C.crossVectors(f, w)); IK_M2.makeBasis(Ft, Wt, IK_D.crossVectors(Ft, Wt)); IK_M2.multiply(IK_M.transpose());
-  const R = IK_Q.setFromRotationMatrix(IK_M2).clone(), Qw = R.clone().multiply(h.getWorldQuaternion(IK_Q2));
-  o.applyQuaternion(R); const T = IK_E.copy(C).sub(o).clone();
-  const pole = IK_F.copy(B['upperarm_' + sd].getWorldPosition(IK_A)).add(IK_B.set(0, -0.25, 0)).addScaledVector(IT_V6, sd === 'r' ? 0.5 : -0.5).clone();   // 手肘往兩側張開：前臂才會橫著跟鍋柄交叉（順著鍋柄握手腕會折 90 度）
-  itArmTo(B, sd, T, pole);
-  h.quaternion.copy(h.parent.getWorldQuaternion(IK_Q2).invert().multiply(Qw)); h.updateMatrixWorld(true);
-  itThumbWrap(B, sd);
+  itHandFrame(B, sd, f, w); itFist(B, sd, o); o.sub(h.getWorldPosition(IK_A));
+  const W2 = IT_GH.W2.copy(Wt).addScaledVector(Ft, -Wt.dot(Ft)).normalize();
+  IK_M.makeBasis(f, w, IK_C.crossVectors(f, w)); IK_M2.makeBasis(Ft, W2, IK_D.crossVectors(Ft, W2)); IK_M2.multiply(IK_M.transpose());
+  const R = IK_Q.setFromRotationMatrix(IK_M2), Qw = IK_Q2.copy(R).multiply(h.getWorldQuaternion(new THREE.Quaternion()));
+  o.applyQuaternion(R); h.quaternion.copy(h.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(Qw)); h.updateMatrixWorld(true);
+  return o;
+}
+function itGripHand(B, sd, C, A) {   // 一隻手握在鍋柄上：拳心到 C、食指側朝鍋子（A＝鍋柄往鍋子的方向）
+  //   12-07 使用者：手腕多彎一截很怪，手肘到手腕要直的、拳頭抓鍋柄 → 先 IK 再照「真的前臂方向」轉手，來回三次收斂；手腕不彎，只讓鍋柄跟拳頭有一點點斜
+  const Wt = IT_GH.W.copy(A).negate(), Ft = IT_GH.F, lo = B['lowerarm_' + sd], h = B['hand_' + sd];
+  const pole = IT_GH.pole.copy(B['upperarm_' + sd].getWorldPosition(IK_A)).add(IK_B.set(0, -0.25, 0)).addScaledVector(IT_V6, sd === 'r' ? 0.5 : -0.5);   // 手肘往兩側張開：前臂才會橫著跟鍋柄交叉
+  Ft.subVectors(C, lo.getWorldPosition(IK_A)).normalize();
+  for (let k = 0; k < 3; k++) {
+    const o = itGripOrient(B, sd, Ft, Wt); itArmTo(B, sd, IT_GH.T.copy(C).sub(o), pole);
+    Ft.subVectors(h.getWorldPosition(IT_GH.E), lo.getWorldPosition(IK_A)).normalize();
+  }
+  itGripOrient(B, sd, Ft, Wt); itThumbWrap(B, sd);
 }
 function itGripIK(av, blk, rear, A) {   // 自己第三人稱拿平底鍋：算鍋柄位置（rear＝右手拳心、A＝往鍋子的方向），兩手 IK 握上去
   const B = av.real && av.real.B; if (!B || !B.upperarm_r || !B.upperarm_l || !B.middle_02_r) return false;
@@ -10677,7 +10685,7 @@ function itPanBlock() {   // 拿著平底鍋按 B：不跳，站著把鍋子舉�
   if (walk.air || walk.sit || walk.serve || walk.paused || walk.spike || walk.jumpPrep || walk.dive || walk.down > 0 || walk.emote?.keyframes) return;
   walk.blkShift = 0; walk.blkAim = 0;
   walk.air = { block: true, pan: true, g: 1e-9, y: 0.001, vy: 0, vx: 0, vz: 0, t: 0, x0: walk.x, z0: walk.z, camK: 0, camT: 1, camOff: 0 };   // 高度 1 mm、幾乎沒重力（g 不能給 0：vbAirStep 會當成沒設、用正常重力）：時間到再讓它落地（落地那段會收手）
-  pose = itFP() ? 'panBlock' : 'block'; if (itFP()) hands.visible = true; IT.pblk = performance.now() + PAN_BLK_MS;
+  pose = itFP() ? 'panBlock' : 'block'; if (itFP()) hands.visible = true; IT.pblk = performance.now() + PAN_BLK_MS; IT.pblkT0 = IT.panT0;
 }
 { const prev = vbJump; vbJump = function (kind) { if (kind === 'block' && FUN.mode === 'items' && IT.pan > performance.now() && itOn()) { itPanBlock(); return; } return prev.apply(this, arguments); }; }   /* 電腦 B 鍵、手機攔網鈕都走 vbJump */
 { const prev = vbBlockTest; vbBlockTest = function (b, h) {   // 站著舉鍋：攔網高度照「鍋子頂端」算（手再往上約 0.9 m）
@@ -10760,7 +10768,7 @@ function itUse() {
   if (!itOn() || itMyTeam() < 0 || !IT.have.length || walk.hold || RP.on) return;   /* 重播中不能拿 */
   const kind = IT.have[0];
   if (kind === 'shield') { IT.have.shift(); IT.shield = performance.now() + SHIELD_MS; itSend({ k: 'shield', on: 1 }); return; }
-  if (kind === 'pan') { IT.have.shift(); IT.pan = performance.now() + PAN_MS; IT.pblk = 0; IT.panT0 = performance.now(); itSend({ k: 'pan' }); return; }
+  if (kind === 'pan') { IT.have.shift(); IT.pan = performance.now() + PAN_MS; IT.panT0 = performance.now(); itSend({ k: 'pan' }); return; }
   if (IT.pan > performance.now()) return;   // 兩手正拿著平底鍋：水球、香蕉等鍋子用完再拿
   IT.hold = kind; IT.holdT = performance.now(); itSfx('pull', null);
 }
@@ -10997,7 +11005,7 @@ function itTick() {
   }
   for (const b of [...IT.bananas.values()]) { if (now > b.until) itBananaGone(b); else if (itOn() && IT.bananas.has(b.id)) itBananaCheck(b); }
   if (IT.hold) itAimTick();
-  if (IT.pblk && now > IT.pblk) { IT.pblk = 0; const a = walk.air; if (a && a.pan) { a.g = JUMP_G; a.vy = -1; } if (IT.pan > now) itSend({ k: 'pan', off: 1 }); }   // 舉鍋結束：交給落地那段收手；平底鍋用一次就沒了（12-07 使用者：道具觸發一次就會消失）
+  if (IT.pblk && now > IT.pblk) { IT.pblk = 0; const a = walk.air; if (a && a.pan) { a.g = JUMP_G; a.vy = -1; } if (IT.pan > now && IT.pblkT0 === IT.panT0) itSend({ k: 'pan', off: 1 }); }   /* 只收掉舉鍋那時手上那一支（中途換新鍋不會被吃掉） */   // 舉鍋結束：交給落地那段收手；平底鍋用一次就沒了（12-07 使用者：道具觸發一次就會消失）
   if (itFP()) {   /* 第一人稱拿道具要看得到手：平底鍋＝兩手握拳握柄（panHold）、水球香蕉＝拿在右手（hold） */
     const free = itOn() && !walk.air && !walk.hold && !skill.mode, mine = pose === 'hold' || pose === 'panHold';
     if (free && mine && IT.pan > now && !IT.hold) { pose = 'panHold'; hands.visible = true; IT.panHands = 1; }
