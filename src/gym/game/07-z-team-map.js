@@ -54,7 +54,7 @@ function tmapTick() {
   for (const d of [3, -3]) { c.beginPath(); c.moveTo(cl, Y(d * s)); c.lineTo(cl + cw, Y(d * s)); c.stroke(); }
   // 網子：白帶＋兩邊網柱（黑布模式畫成黑的）
   const ny = Y(0), cloth = typeof FUN !== 'undefined' && FUN.mode === 'cloth';
-  c.fillStyle = cloth ? '#0B0B0D' : '#FFFFFF'; c.fillRect(cl - 0.5 * k, ny - 1.6, cw + 1 * k, 3.2);
+  c.fillStyle = '#FFFFFF'; c.fillRect(cl - 0.5 * k, ny - 1.6, cw + 1 * k, 3.2); if (cloth) { c.fillStyle = '#0B0B0D'; c.fillRect(cl, ny - 1.6, cw, 3.2); }   /* 黑布只蓋到標誌桿 */
   c.fillStyle = '#2B3A4F'; for (const px of [cl - 1 * k, cl + cw + 1 * k]) { c.beginPath(); c.arc(px, ny, 2.6, 0, Math.PI * 2); c.fill(); }
   // 球：軌跡（最近約 0.6 秒）＋球（越高畫越大，地上留影子）
   const b = VM.ball && VM.ball.m ? VM.ball.m : null; let bl = null;

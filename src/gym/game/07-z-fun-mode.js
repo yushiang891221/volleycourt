@@ -79,13 +79,13 @@ function funDarkFollow() {
   FUN.light.position.copy(FUN.at);
 }
 // ---- 黑布：一片平的布掛在網子那個平面（比網子往下長），寬度跟網子一樣；比賽開始時球場可能還沒定，所以每格檢查
+const CLOTH_W = 9;   /* 2026-12-07 使用者：黑布左右只蓋到兩根標誌桿（邊線正上方 ±4.5 m） */
 const CLOTH_LOW = 0.8;   // 黑布下緣離地（2026-12-07 使用者給的照片：大約膝蓋到大腿高）
 const CLOTH = { mesh: null, net: null, tags: new Set(), mat: new THREE.MeshStandardMaterial({ color: '#0B0B0D', roughness: 0.95, side: THREE.DoubleSide }) };
 { const st = document.createElement('style'); st.textContent = '.fun-behind{display:none!important}'; document.head.append(st); }   /* CSS2DRenderer 每格會改 style.display，用 !important 蓋過 */
 function funCloth(on) {
   if (on) return;   // 掛上去在 funClothTick（要等比賽球場）
   if (CLOTH.mesh && CLOTH.mesh.parent) { CLOTH.mesh.parent.remove(CLOTH.mesh); CLOTH.mesh.geometry.dispose(); }
-  if (CLOTH.net) CLOTH.net.visible = true;   // 網子放回來
   CLOTH.mesh = null; CLOTH.net = null;
   for (const el of CLOTH.tags) el.classList.remove('fun-behind'); CLOTH.tags.clear();
 }
@@ -100,12 +100,12 @@ function funClothTick() {
   const net = funClothNet();
   if (net !== CLOTH.net) {
     if (CLOTH.mesh && CLOTH.mesh.parent) { CLOTH.mesh.parent.remove(CLOTH.mesh); CLOTH.mesh.geometry.dispose(); }
-    if (CLOTH.net) CLOTH.net.visible = true;
     CLOTH.net = net; CLOTH.mesh = null;
     if (net) {   /* 掛在網子的上一層（網柱那組），跟網子同一個平面；兩面都蓋住，網子本身（含白帶和 PLAY ONE 字）藏起來（2026-12-07 使用者） */
-      net.visible = false;
-      const top = NETS[state.net].h, h = top - CLOTH_LOW, m = new THREE.Mesh(new THREE.PlaneGeometry(net.userData.netMesh.span, h), CLOTH.mat);
-      m.rotation.y = Math.PI / 2; m.position.set(0, CLOTH_LOW + h / 2, 0); net.parent.add(m); CLOTH.mesh = m;
+      /* 2026-12-07 使用者：只蓋到兩根標誌桿 → 網子留著（標誌桿外側還看得到網），黑布兩片貼在網子前後各 4 cm，兩面都看不到 PLAY ONE */
+      const top = NETS[state.net].h + 0.02, h = top - CLOTH_LOW, m = new THREE.Group(), geo = new THREE.PlaneGeometry(CLOTH_W, h);
+      for (const dx of [-0.04, 0.04]) { const p = new THREE.Mesh(geo, CLOTH.mat); p.rotation.y = Math.PI / 2; p.position.set(dx, 0, 0); m.add(p); }
+      m.position.set(0, CLOTH_LOW + h / 2, 0); net.parent.add(m); CLOTH.mesh = m; m.geometry = geo;
     }
   }
   if (!net) return;
