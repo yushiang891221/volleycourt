@@ -1972,7 +1972,7 @@ function vmSetGood(team, id, b, poor) {
 }
 function vmPerfTouch(id, kind, b) {   // 房主：每次有效觸球
   VM.hlLast = { id, kind, team: vmTeamOf(id) };   // 得分精華：誰最後碰球（練習也要記，所以放在戰績判斷前面）
-  if (!MREC.id) return;
+  if (!MREC.id && !vmIsPractice()) return;   // 12-07 練習也記（TAB 戰績板要看）；練習不送戰績（vmSendResult 擋掉）
   const prev = MREC.last, team = vmTeamOf(id), P = mrecPf(id);
   P.t++; if (['spike', 'tip', 'hit'].includes(kind)) P.sp++; else if (kind === 'serve') P.sv++; else if (kind === 'bump') P.rc++; else if (kind === 'set') P.st++; else if (kind === 'block') P.bt++;
   if (MREC.save && MREC.save.id !== id) mrecPf(MREC.save.id).fs++;   // 救起來的球有人再碰到＝救球成功
@@ -2007,7 +2007,7 @@ function vmPerfPoint(win, how) {   // 房主：得分歸給誰（最後碰球的
     if (Math.max(...sc) >= to && Math.abs(sc[0] - sc[1]) >= 2) { const w = sc[0] > sc[1] ? 0 : 1; if (MREC.cbF[w]) MREC.cb[w]++; MREC.cbF = [false, false]; }
   }
   if (MREC.id) MREC.tp[win] = (MREC.tp[win] || 0) + 1;
-  if (!MREC.id || !L || L.team < 0) return;
+  if ((!MREC.id && !vmIsPractice()) || !L || L.team < 0) return;
   if (L.team === win) {
     if (L.kind === 'serve') mrecPf(L.id).a++; else if (L.kind === 'block') mrecPf(L.id).b++; else if (['spike', 'tip', 'hit'].includes(L.kind)) mrecPf(L.id).k++;
     if (L.kind === 'spike' && !L.quick && !L.self && L.role === 'OH') mrecPf(L.id).kc++;
