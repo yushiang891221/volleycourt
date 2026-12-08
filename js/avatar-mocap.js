@@ -14,7 +14,7 @@ let DATA = null, LOADING = null;
 export const MOCAP = { on: true };   // 量測、比較用：MOCAP.on = false 回到舊腳步
 
 export function loadMocap() {
-  if (!LOADING) LOADING = fetch(asset('assets/anim/loco.json?v=2')).then(r => r.json()).then(j => {
+  if (!LOADING) LOADING = fetch(asset('assets/anim/loco.json?v=3')).then(r => r.json()).then(j => {
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.SW = Float32Array.from(c.sw, v => v / 1000); c.LO = Float32Array.from(c.lo, v => v / 1000); delete c.q; delete c.sw; delete c.lo; }
     for (const s of Object.values(j.sets)) for (const t of ['W', 'J', 'R']) s[t] = s[t].map(([a, k]) => [((a % 360) + 360) % 360, k]).sort((x, y) => x[0] - y[0]);
     j.nb = j.bones.length; DATA = j; return j;
@@ -24,6 +24,7 @@ export function loadMocap() {
 
 const ARM = new Set(['clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r']);
 const HEAD = new Set(['neck_01', 'head']);
+const SPINE = new Set(['spine_01', 'spine_02', 'spine_03']);
 const LOW = ['foot_l', 'foot_r', 'ball_l', 'ball_r'];
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3();
@@ -64,18 +65,22 @@ export function mocapStep(av, R, dt) {
   if (st.last && dt > 0) { const dx = gp.x - st.last.x, dz = gp.z - st.last.z; if (dx * dx + dz * dz > 0.64) st.v.set(0, 0, 0); else { const k = Math.min(1, dt * 10); st.v.x += (dx / dt - st.v.x) * k; st.v.z += (dz / dt - st.v.z) * k; } }
   st.last = (st.last || new THREE.Vector3()).copy(gp);
   const gq = g.getWorldQuaternion(st.gq || (st.gq = new THREE.Quaternion())), vL = V2.set(st.v.x, 0, st.v.z).applyQuaternion(Q1.copy(gq).invert()), spd = Math.hypot(vL.x, vL.z) / ds;
-  // 什麼時候套：在地上踏步（av._step）、一般姿勢（gait 高＝不是接球預備、蹲低）、有在移動
-  const gait = av._b ? av._b.gait : 1, legs = av._step ? clamp01((gait - 0.75) / 0.2) : 0;
+  // 方向（平滑，不然速度方向一抖動作就跳）
+  if (spd > 0.2) { const a = Math.atan2(vL.x, vL.z) * 57.2958; let d = a - st.ang; d = ((d + 540) % 360) - 180; st.ang += d * Math.min(1, dt * 12); st.ang = ((st.ang + 540) % 360) - 180; }
+  // 什麼時候套：在地上踏步（av._step）、有在移動；一般姿勢（gait 高）全套
+  //   接球預備、按住 V 接球（gait 低）：12-09 使用者「手併起來橫移腳又不對」→ 往旁邊移動時腳也用側並步（上身、手照原本的接球姿勢）
+  const gait = av._b ? av._b.gait : 1, hi = clamp01((gait - 0.75) / 0.2), lat = clamp01((Math.abs(Math.sin(st.ang / 57.2958)) - 0.7) / 0.2);
+  const legs = av._step ? Math.max(hi, (1 - hi) * lat) : 0;
+  st.hs = st.hs == null ? hi : st.hs + (hi - st.hs) * Math.min(1, dt * 8);
   st.on = st.on ? spd > 0.3 : spd > 0.55;
   const want = st.on ? legs : 0;
   st.w += (want - st.w) * Math.min(1, dt * (want > st.w ? 7 : 9));
-  if (st.w < 0.005) { st.w = 0; return 0; }
-  // 方向（平滑，不然速度方向一抖動作就跳）
-  if (spd > 0.2) { const a = Math.atan2(vL.x, vL.z) * 57.2958; let d = a - st.ang; d = ((d + 540) % 360) - 180; st.ang += d * Math.min(1, dt * 12); st.ang = ((st.ang + 540) % 360) - 180; }
+  if (st.w < 0.005) { st.w = 0; st.armI = false; return 0; }
   // 三層速度：走、慢跑、跑（照每層往前那個動作的原始速度）
   const CL = DATA.clips, sW = CL[set.W.find(x => x[0] === 0)[1]].sp, sJ = CL[set.J.find(x => x[0] === 0)[1]].sp, sR = CL[set.R.find(x => x[0] === 0)[1]].sp;
   let wW = 0, wJ = 0, wR = 0;
   if (spd <= sW) wW = 1; else if (spd <= sJ) { wJ = (spd - sW) / (sJ - sW); wW = 1 - wJ; } else if (spd <= sR) { wR = (spd - sJ) / (sR - sJ); wJ = 1 - wR; } else wR = 1;
+  if (hi < 0.5) { wW = 0; wJ = 1; wR = 0; }   // 接球預備的橫移：不管快慢都用側並步（慢的那層是交叉步）
   const parts = [];
   if (wW) dirPick(set.W, st.ang, wW, parts); if (wJ) dirPick(set.J, st.ang, wJ, parts); if (wR) dirPick(set.R, st.ang, wR, parts);
   // 播放速度：實際速度 ÷ 混合後一個循環走的距離（照腿長換算；我們的腿比 Mixamo 長）
@@ -94,15 +99,21 @@ export function mocapStep(av, R, dt) {
   const pw = B[bones[0]].parent.getWorldQuaternion(Q3);
   for (let b = 0; b < bones.length; b++) (cur[b] || (cur[b] = new THREE.Quaternion())).copy(par[b] < 0 ? pw : cur[par[b]]).multiply(B[bones[b]].quaternion);
   for (let b = 0; b < bones.length; b++) {
-    const n = bones[b], k = b * 4, wb = HEAD.has(n) ? 0 : ARM.has(n) ? st.w * st.aw : st.w, W = nw[b];
+    const n = bones[b], k = b * 4, wb = HEAD.has(n) ? 0 : ARM.has(n) ? st.w * st.aw : SPINE.has(n) ? st.w * st.hs : st.w, W = nw[b];
+    Q1.set(acc[k], acc[k + 1], acc[k + 2], acc[k + 3]).normalize();
+    if (ARM.has(n)) {   // 12-09 使用者「擺手太刻意、太快」：手慢半拍跟上（像放鬆的手），換方向時也不會瞬間甩過去
+      const A = st.arm || (st.arm = bones.map(() => new THREE.Quaternion()));
+      if (!st.armI) A[b].copy(Q1); else A[b].slerp(Q1, 1 - Math.exp(-dt * 9));
+      Q1.copy(A[b]);
+    }
     if (wb < 1e-3) W.copy(cur[b]);
     else {
-      Q1.set(acc[k], acc[k + 1], acc[k + 2], acc[k + 3]).normalize();
       Q2.copy(gq).multiply(Q1).multiply(T.C[n]);
       if (wb >= 0.999) W.copy(Q2); else W.copy(cur[b]).slerp(Q2, wb);
     }
     B[n].quaternion.copy(par[b] < 0 ? pw : nw[par[b]]).invert().multiply(W);
   }
+  st.armI = true;
   // 位置：髖在 av.g 原點＋動作的晃動；最低的腳離地跟動作一樣
   root.updateMatrixWorld(true);
   const hip = B.thigh_l.getWorldPosition(new THREE.Vector3()).add(B.thigh_r.getWorldPosition(V2)).multiplyScalar(0.5);

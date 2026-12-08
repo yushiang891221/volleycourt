@@ -39,6 +39,11 @@ CLIPS = {
 SOFT = {'gkL': 0.18, 'gkR': 0.18}
 ARM_SOFT = {'gkL': 0.45, 'gkR': 0.45}   # 守門員兩手張開像翅膀 → 往下放
 ARM_BONES = {'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r'}
+# 手往「平均姿勢」收（0＝不收）：試過 0.45 → 跑步前臂一直平舉在胸前、側並步手跑到臉前面，不能用
+#   擺手太刻意、太快（12-09 使用者）改在遊戲裡處理：js/avatar-mocap.js 手慢半拍跟上
+ARM_DAMP = 0.0
+# 12-09 使用者：側並步腳步太快 → 一步走遠一點、步頻放慢（兩支原本步頻不同，統一）
+STRIDE = {'gkL': 1.45, 'gkR': 1.45}
 SOFT_BONES = {'pelvis', 'spine_01', 'spine_02', 'spine_03', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'}
 # 12-09 使用者：慢的橫移＝交叉步（走路那層），一般、快的橫移＝側並步（守門員側步）
 JOG = [[0, 'jogF'], [45, 'jogFL'], [90, 'gkL'], [135, 'jogBL'], [180, 'jogB'], [-135, 'jogBR'], [-90, 'gkR'], [-45, 'jogFR']]
@@ -73,7 +78,7 @@ for key, (pack, name) in CLIPS.items():
     thr = min(hr) + 0.02
     pl = [h < thr for h in hr]
     off = next((t for t in range(m) if pl[t] and not pl[t - 1]), 0)
-    q = []
+    frames = []
     for t in range(m):
         fr = list(c['q'][t])
         if kS or kA:
@@ -83,9 +88,24 @@ for key, (pack, name) in CLIPS.items():
                 x, y, z, w = fr[b * 4:b * 4 + 4]; sg = 1 if w >= 0 else -1
                 x, y, z, w = x * (1 - k), y * (1 - k), z * (1 - k), w * (1 - k) + k * sg
                 L = math.sqrt(x * x + y * y + z * z + w * w); fr[b * 4:b * 4 + 4] = [x / L, y / L, z / L, w / L]
+        frames.append(fr)
+    if ARM_DAMP:
+        for b, bn in enumerate(c['bones']):
+            if bn not in ARM_BONES: continue
+            r0 = frames[0][b * 4:b * 4 + 4]; mean = [0.0] * 4
+            for fr in frames:
+                qq = fr[b * 4:b * 4 + 4]; sg = 1 if sum(a * c0 for a, c0 in zip(qq, r0)) >= 0 else -1
+                for i in range(4): mean[i] += qq[i] * sg
+            L = math.sqrt(sum(v * v for v in mean)); mean = [v / L for v in mean]
+            for fr in frames:
+                qq = fr[b * 4:b * 4 + 4]; sg = 1 if sum(a * c0 for a, c0 in zip(qq, mean)) >= 0 else -1
+                qq = [qq[i] * (1 - ARM_DAMP) + mean[i] * sg * ARM_DAMP for i in range(4)]
+                L = math.sqrt(sum(v * v for v in qq)); fr[b * 4:b * 4 + 4] = [v / L for v in qq]
+    q = []
+    for fr in frames:
         q += [round(x * 10000) for x in fr]
     if kS: lo = [round(v * (1 - kS)) for v in lo]
-    out['clips'][key] = {'n': m, 'sp': round(sp, 3), 'st': round(sp * T * (1 - kS), 3), 'off': round(off / m, 4), 'y0': round(sum(h[1] for h in H[:m]) / m - R['Hips'], 4), 'q': q, 'sw': sw, 'lo': lo}
+    out['clips'][key] = {'n': m, 'sp': round(sp, 3), 'st': round(STRIDE.get(key, sp * T * (1 - kS)), 3), 'off': round(off / m, 4), 'y0': round(sum(h[1] for h in H[:m]) / m - R['Hips'], 4), 'q': q, 'sw': sw, 'lo': lo}
     print('%-7s n=%3d sp=%.2f stride=%.2f off=%.2f lo %d..%d swx %d..%d' % (key, m, sp, sp * T, off / m, min(lo), max(lo), min(sw[0::2]), max(sw[0::2])))
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 s = json.dumps(out, separators=(',', ':'))
