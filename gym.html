@@ -1264,6 +1264,8 @@ body.touch-ui #tab-board td:not(.tb-n), body.touch-ui #tab-board th:not(.tb-n) {
 /* 12-07 使用者：最上面欄位名稱也要在表上（有底色才看得清楚） */
 #tab-board thead th { background: #081430; color: rgba(255,244,223,.72); padding-top: 6px; padding-bottom: 6px; box-shadow: inset 0 -2px 0 #FFB81C; }
 body.touch-ui #tab-board thead th { padding-top: 3px; padding-bottom: 3px; }
+/* 12-08 使用者：手機只留扣、舉、接、攔（扣會自己跳、發球會自己助跑起跳、舉球球高會自己跳）→ 拿掉「跳」 */
+body.touch-ui .vpad button.tb-jump { display: none !important; }
 /* 12-08 使用者：左手搖桿平常不顯示，左邊區域按下去才在手指底下出現、放開就消失 */
 body.touch-ui .joy:not(.live) { opacity: 0; pointer-events: none; }
 </style>
@@ -3848,7 +3850,7 @@ const TOUCH_WORDS = [
   [/按 Q／E 自拋舉球、V 接球、左鍵發球/g, '按「舉」自拋舉球、「接」接球、「扣」發球'],
   [/再按住 Q 或 E/g, '再按住「舉」'], [/按住 Q 或 E/g, '按住「舉」'],
   [/V 發球、F 拋給隊友、1／2／3 自己拋起來舉、C 自己墊/g, '「攻擊」鍵發球、「傳」拋給隊友、「舉前／舉中／舉後」自己拋起來舉'],
-  [/跑到黃圈、起跳、按 V/g, '跑到黃圈、按「跳」、在空中按「攻擊」'],
+  [/跑到黃圈、起跳、按 V/g, '跑到黃圈、按住「扣」起跳、空中放開打'],
   [/再按 V/g, '再按「攻擊」'], [/按 V/g, '按「攻擊」'], [/按左鍵/g, '按「攻擊」'], [/左鍵發球/g, '「攻擊」鍵發球'],
   [/用 E（上手接球）或 V（接球）接/g, '用「舉球」或「接球」接'],
   [/時按 V/g, '時按「接球」'],
@@ -14837,7 +14839,7 @@ function vbCue() {
   if (!walk.air && sb && Math.hypot(sp.x - walk.x, sp.z - walk.z) < 4.5) {
     const hk = vbHangK(), hv = walk.vel || [0, 0], vy = vbJumpVy(Math.hypot(hv[0], hv[1])) * Math.sqrt(hk) * 1.139, tApex = vy / (JUMP_G * hk * 1.127), hand = EYE + 0.75 + (vy * vy) / (2 * JUMP_G * hk * 1.127) - 0.15;
     const pr = vbPredict(sb.m.position, sb.v, hand) || vbPredict(sb.m.position, sb.v, 2.9);
-    if (pr) { const d = pr.t - tApex; if (d < 0.14 && d > -0.12) cue = ['jump', touch ? '跳！' : '跳！（空白鍵）']; else if (d >= 0.14 && d < 0.9) cue = ['ready', '準備起跳…']; }
+    if (pr) { const d = pr.t - tApex; if (d < 0.14 && d > -0.12) cue = ['jump', touch ? '扣！' : '跳！（空白鍵）']; else if (d >= 0.14 && d < 0.9) cue = ['ready', '準備起跳…']; }
   }
   // 揮臂：在空中、球進到手邊（還沒揮）就提示，球也會發亮
   let glow = null;
@@ -17678,6 +17680,16 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     if (!VM.on || !VM.host || walk.hold || vbManualSetBall()) return false;
     const P = VM.poss[0]; return !!P && P.stage < 2 && P.setter !== vmMe() && VM.team[0].some((id) => VM.ai.has(id));
   };
+  // 球會從頭上過：站著的舉球手高度碰不到（落到那個高度時離你超過 1.6 m）、跳起來的高度碰得到（1.2 m 內、0.9 秒內）
+  const touchHighBall = () => {
+    const H = vbManualSetHand().y;
+    for (const b of balls) {
+      if (b.rest > 0.3 || b.v.lengthSq() < 1) continue; const q = b.m.position; if (Math.hypot(q.x - walk.x, q.z - walk.z) > 8) continue;
+      const hi = vbPredict(q, b.v, H + 0.7), lo = vbPredict(q, b.v, H); if (!hi || hi.t > 0.9) continue;
+      if (Math.hypot(hi.x - walk.x, hi.z - walk.z) < 1.2 && (!lo || Math.hypot(lo.x - walk.x, lo.z - walk.z) > 1.6)) return true;
+    }
+    return false;
+  };
   // 五顆鈕：每顆有 down／move／up
   const ACT = {
     spike: {
@@ -17717,6 +17729,12 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     },
     set: {
       down(p) {
+        // 12-08 使用者：手機拿掉「跳」鍵 → 球會從頭上過（站著舉碰不到、跳起來碰得到）：按「舉」自動跳起來舉，離地後才開始舉
+        if (!touchCallTime() && !walk.air && !walk.hold && touchHighBall()) {
+          vbJump('attack'); p.jw = true; const t0 = performance.now();
+          const wait = () => { if (!p.jw) return; if (!walk.air) { if (performance.now() - t0 < 450) requestAnimationFrame(wait); else p.jw = false; return; } p.jw = false; vbManualSetPrepare(false); if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; TOUCH.setId = p.id; if (p.rel) vbManualSetRelease(); } };
+          requestAnimationFrame(wait); return;
+        }
         if (!touchCallTime()) {   // 12-01：跟電腦的 Q 一樣（正舉、上手接球、第三球送過網）
           const had = !!walk.hold; vbManualSetPrepare(false);
           if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; TOUCH.setId = p.id; } else if (had && !walk.hold) p.man = true;
@@ -17734,7 +17752,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
           p.mx = e.clientX; p.my = e.clientY; return;
         }
         if (!SETM.m) return; setMenuMove((e.clientX - p.lx) * 1.5, (e.clientY - p.ly) * 1.5); p.lx = e.clientX; p.ly = e.clientY; },
-      up(p) { TOUCH.setId = null; if (p.man) { if (walk.setAim && !walk.setAim.shot) vbManualSetRelease(); return; } if (SETM.m) setMenuClose(true); },
+      up(p) { if (p.jw) { p.rel = true; return; } TOUCH.setId = null; if (p.man) { if (walk.setAim && !walk.setAim.shot) vbManualSetRelease(); return; } if (SETM.m) setMenuClose(true); },
     },
     pass: { down() { passToFacing(); } },
   };
@@ -17847,7 +17865,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   };
 
   // 每格：當下該按的鈕亮起來、「傳」只在閒逛拿球時出現、☰ 和橫放提示
-  const HOT = { jump: 'jump', hit: 'spike', set: 'set', block: 'block' };
+  const HOT = { jump: 'spike', hit: 'spike', set: 'set', block: 'block' };   /* 12-08 手機沒有「跳」鍵：該起跳時亮「扣」（地上按扣會自己跳） */
   const btn = Object.fromEntries([...pad.querySelectorAll('button[data-act]')].map((b) => [b.dataset.act, b]));
   const portrait = matchMedia('(orientation: portrait)');
   let last = '';

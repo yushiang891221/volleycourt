@@ -1158,5 +1158,7 @@ body.touch-ui #tab-board td:not(.tb-n), body.touch-ui #tab-board th:not(.tb-n) {
 /* 12-07 使用者：最上面欄位名稱也要在表上（有底色才看得清楚） */
 #tab-board thead th { background: #081430; color: rgba(255,244,223,.72); padding-top: 6px; padding-bottom: 6px; box-shadow: inset 0 -2px 0 #FFB81C; }
 body.touch-ui #tab-board thead th { padding-top: 3px; padding-bottom: 3px; }
+/* 12-08 使用者：手機只留扣、舉、接、攔（扣會自己跳、發球會自己助跑起跳、舉球球高會自己跳）→ 拿掉「跳」 */
+body.touch-ui .vpad button.tb-jump { display: none !important; }
 /* 12-08 使用者：左手搖桿平常不顯示，左邊區域按下去才在手指底下出現、放開就消失 */
 body.touch-ui .joy:not(.live) { opacity: 0; pointer-events: none; }
