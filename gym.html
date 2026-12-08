@@ -14059,6 +14059,10 @@ const SET_WHEEL = [
   [[1,'high','4 號位','高球'],[1,'flat','4 號位','快球'],[2,'wheelQuick','快攻','6v6 跟人／A 快'],[3,'flat','2 號位','快球'],[3,'high','2 號位','高球'],[2,'high3','3 號位','高球']],
   [[7,'line3','後排 5 號位','三米線'],null,null,null,[5,'line3','後排 1 號位','三米線'],[4,'line3','後排 6 號位','三米線']]
 ];
+// 12-08 使用者：輪轉模式＝當輪 3 號位的人舉球、沒有中間手，舉球選項不放快攻（按快攻改成 3 號位高球）
+const vmRotSet = () => VM.on && VM.six && VM.tactics === 'rotation';
+const setOpt = (n) => vmRotSet() && n === 2 ? SET_OPT[2].filter(([v]) => v !== 'quick') : SET_OPT[n];
+const setWheel = (p) => vmRotSet() ? SET_WHEEL[p].map((r) => r && r[1] === 'wheelQuick' ? null : r) : SET_WHEEL[p];
 const setWheelAngle = i => (120-i*60)*Math.PI/180;
 function setWheelOpen(page = SETM.page) {
   if (!walk.on || walk.paused || walk.sit || (VM.on && (roomSpectator() || VM.phase !== 'rally'))) return;
@@ -14071,7 +14075,7 @@ function setWheelOpen(page = SETM.page) {
     setMenuMove(e.clientX-rect.left-rect.width/2-m.dx,e.clientY-rect.top-rect.height/2-m.dy);
   };
   for (const o of el.querySelectorAll('.sw-opt,.sw-center')) o.remove();
-  SET_WHEEL[page].forEach((route,i) => {
+  setWheel(page).forEach((route,i) => {
     if (!route) return;
     const o = document.createElement('div'), a = setWheelAngle(i);
     o.className='sw-opt'; o.dataset.sv=i;
@@ -14111,7 +14115,7 @@ function setMenuOpen(n) {
   if (SETM.m) setMenuClose(true);
   $('set-menu').classList.add('all-wheel','two-wheel');   // Q／E／R：跟 C 輪盤一樣的樣式，只是兩個選項各占 180°
   for(const o of $('set-menu').querySelectorAll('.sw-center'))o.remove();
-  const opts = SET_OPT[n], N = opts.length, el = $('set-menu'), m = SETM.m = { n, dx: 0, dy: 0, hov: -1, t0: performance.now() };
+  const opts = setOpt(n), N = opts.length, el = $('set-menu'), m = SETM.m = { n, dx: 0, dy: 0, hov: -1, t0: performance.now() };
   clearTimeout(SETM.to); SETM.to = setTimeout(() => { if (SETM.m === m) setMenuClose(true); }, 2500);   // 點一下就放開：轉盤留著等你拖，2.5 秒沒動作＝預設
   for (const o of el.querySelectorAll('.sw-opt')) o.remove();
   opts.forEach(([, label], i) => {
@@ -14125,11 +14129,11 @@ function setMenuOpen(n) {
   el.style.background = ''; el.style.setProperty('--sector', 'linear-gradient(transparent,transparent)');
   $('set-cur').style.transform = 'translate(0px, 0px)'; el.hidden = false;
 }
-function setMenuHover(i) { const m = SETM.m; if (!m || m.hov === i) return; m.hov = i; m.invalid=false; if(m.all){const d=i*60;$('set-menu').style.setProperty('--sector',`conic-gradient(from -60deg,transparent 0deg ${d}deg,rgba(255,205,55,.65) ${d}deg ${d+60}deg,transparent ${d+60}deg 360deg)`);} else { const c=90-setAng(i,SET_OPT[m.n].length)*180/Math.PI; $('set-menu').style.setProperty('--sector',`conic-gradient(from ${c-90}deg,rgba(255,205,55,.65) 0deg 180deg,transparent 180deg 360deg)`); } for (const o of $('set-menu').querySelectorAll('.sw-opt')) o.classList.toggle('on', +o.dataset.sv === i); }
+function setMenuHover(i) { const m = SETM.m; if (!m || m.hov === i) return; m.hov = i; m.invalid=false; if(m.all){const d=i*60;$('set-menu').style.setProperty('--sector',`conic-gradient(from -60deg,transparent 0deg ${d}deg,rgba(255,205,55,.65) ${d}deg ${d+60}deg,transparent ${d+60}deg 360deg)`);} else { const c=90-setAng(i,setOpt(m.n).length)*180/Math.PI; $('set-menu').style.setProperty('--sector',`conic-gradient(from ${c-90}deg,rgba(255,205,55,.65) 0deg 180deg,transparent 180deg 360deg)`); } for (const o of $('set-menu').querySelectorAll('.sw-opt')) o.classList.toggle('on', +o.dataset.sv === i); }
 // 滑鼠移動：游標在轉盤裡跟著動（不轉頭）；方向最接近哪個選項就亮哪個，拖出去夠遠（45 px）就舉
 function setMenuMove(dx, dy) {
   const m = SETM.m; if (!m) return; m.dx += dx; m.dy += dy;
-  const r = Math.hypot(m.dx, m.dy), N = m.all ? 6 : SET_OPT[m.n].length;
+  const r = Math.hypot(m.dx, m.dy), N = m.all ? 6 : setOpt(m.n).length;
   const radius=$('set-menu').clientWidth*.43;
   const deadZone=$('set-menu').querySelector('.sw-center') ? $('set-menu').querySelector('.sw-center').offsetWidth/2+6 : 12;
   if (r > radius) { m.dx *= radius / r; m.dy *= radius / r; }
@@ -14137,13 +14141,13 @@ function setMenuMove(dx, dy) {
   if (r <= deadZone) { m.hov=-1;m.invalid=false;$('set-menu').style.setProperty('--sector','linear-gradient(transparent,transparent)');for(const o of $('set-menu').querySelectorAll('.sw-opt'))o.classList.remove('on'); return; }
   const phi = Math.atan2(-m.dy, m.dx); let best = 0, bd = 9;
   for (let i = 0; i < N; i++) { const a=m.all ? setWheelAngle(i) : setAng(i,N); const d = Math.abs(Math.atan2(Math.sin(phi-a),Math.cos(phi-a))); if (d < bd) { bd = d; best = i; } }
-  if(m.all && !SET_WHEEL[m.page][best]){m.hov=-1;m.invalid=true;$('set-menu').style.setProperty('--sector','linear-gradient(transparent,transparent)');for(const o of $('set-menu').querySelectorAll('.sw-opt'))o.classList.remove('on');return;}
+  if(m.all && !setWheel(m.page)[best]){m.hov=-1;m.invalid=true;$('set-menu').style.setProperty('--sector','linear-gradient(transparent,transparent)');for(const o of $('set-menu').querySelectorAll('.sw-opt'))o.classList.remove('on');return;}
   m.invalid=false; setMenuHover(best); if (!m.all && r >= deadZone + 30) setMenuPick(best);
 }
-function setMenuPick(i) { const m = SETM.m; if (!m) return; if(m.all){const route=SET_WHEEL[m.page][i];if(!route)return;SETM.last[m.page]=i;SETM.m=null;SETM.until=0;$('set-menu').hidden=true;vbSet(route[0],route[1],true);return;} SETM.m = null; SETM.until = performance.now() + 350; clearTimeout(SETM.to); $('set-menu').hidden = true; vbSet(m.n, SET_OPT[m.n][i][0], true); }   // 選完 0.35 秒內滑鼠還在滑也不轉視角
+function setMenuPick(i) { const m = SETM.m; if (!m) return; if(m.all){const route=setWheel(m.page)[i];if(!route)return;SETM.last[m.page]=i;SETM.m=null;SETM.until=0;$('set-menu').hidden=true;vbSet(route[0],route[1],true);return;} SETM.m = null; SETM.until = performance.now() + 350; clearTimeout(SETM.to); $('set-menu').hidden = true; vbSet(m.n, setOpt(m.n)[i][0], true); }   // 選完 0.35 秒內滑鼠還在滑也不轉視角
 const setMenuHolds = () => !!SETM.m || performance.now() < (SETM.until || 0);
 // 放開數字鍵：有亮著的選項就用它，沒有＝最後一個（原本的舉法）
-function setMenuClose(pickDefault) { const m = SETM.m; if (!m) return; if (pickDefault && !m.invalid) setMenuPick(m.hov >= 0 ? m.hov : (m.all ? SETM.last[m.page] : Math.max(0, SET_OPT[m.n].findIndex(([v]) => v === SET_DEF[m.n])))); else { SETM.m = null; clearTimeout(SETM.to); $('set-menu').hidden = true; } }
+function setMenuClose(pickDefault) { const m = SETM.m; if (!m) return; if (pickDefault && !m.invalid) setMenuPick(m.hov >= 0 ? m.hov : (m.all ? SETM.last[m.page] : Math.max(0, setOpt(m.n).findIndex(([v]) => v === SET_DEF[m.n])))); else { SETM.m = null; clearTimeout(SETM.to); $('set-menu').hidden = true; } }
 // Q/E choose the side（檢查程式用這行找切點，別改）
 // ---- 上手球（2026-11-30 使用者；12-01 練習版試過可以，開放到比賽、教學、手機）：Q＝上手（正舉、上手接球是同一個動作）、E＝背舉
 //   按住 Q／E 抬手 → 看的方向決定左右、抬頭 20～55 度對應出手 35～75 度 → 按越久越大力（力道＝球速）→ 球到手上時放開 Q／E 就推出去（一個鍵管到底，不用左鍵）
@@ -14219,6 +14223,7 @@ function vbManualSetSpots(recv) {
     q[1] = clamp(Math.max(0.95, Math.abs(hx) - 0.1) - 0.1, 0.7, 1.4); q[2] = clamp(hz * sg + 0.9, -4, 4);
   }
   const spots = L.map(([name, lx, lz, y, kind]) => { const [x, z] = toWorldOf(ct.c, sg * lx, sg * lz); return { name, x, z, y, kind: kind || 'set' }; }), J = recv ? [] : vbManualSetJumpers(ct);
+  if (vmRotSet()) return spots.filter((s) => s.kind !== 'quick');   // 輪轉模式沒有快攻點
   return J.length ? [...spots.filter((s) => s.kind !== 'quick'), ...J] : spots;
 }
 // 找最接近的球路，回傳修正後的方向和球速（角度不動）。hit＝修正後真的會經過那個點；bands＝這個方向上每個點需要的力道（畫在力道條上）
@@ -14538,6 +14543,7 @@ function vbSendSet(b, tx, tz, ty, T, n, who, cp, q = 0.9) {
   toast(b.thirdReturn ? '第三下：自動送回對面' : `${who}${['', '舉到 4 號位', '快攻（中間）', '舉到 2 號位', '舉到後排中間', '老3（右邊後排）', '3 號位高球', '後排 5 號位（左邊後排）'][n] || ''}：跑到黃圈、起跳、按左鍵`, 1800);
 }
 function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
+  if (vmRotSet() && (v === 'quick' || v === 'wheelQuick' || (n === 2 && !v))) v = 'high3';   // 輪轉模式沒有快攻
   const tutorialSet = { n, v: v || SET_DEF[n] || 'high', menu: !!menu, def: !v || v === SET_DEF[n] };
   const pep = vbPep(); b.setFault = null;
   if (pep && !menu) {   // 對碰：不管按 1～4，都舉給陪練（他會打你）
