@@ -296,7 +296,7 @@ function vmRenderAi(dt) {
     const bb = VM.ball && balls.includes(VM.ball) ? VM.ball : balls.find((q) => q.room);
     if (bb) { const ddx = bb.m.position.x - x, ddz = bb.m.position.z - z, dd = Math.hypot(ddx, ddz), [blx] = vmL(bb.m.position.x, bb.m.position.z); if (dd > 0.3 && dd < 10 && Math.sign(blx) === sd) ry = Math.atan2(ddx, ddz); }
     if (a.faceW) ry = Math.atan2(a.faceW.x - x, a.faceW.z - z);   // 擊掌：面向圍起來的中間
-    if ((!VM.host || a.swingT > 0 || a.y > 0) && a.pose >= 10 && a.pose <= 12) ry = av.g.rotation.y;   // 12-07 撲救倒地中不轉身（以前趴著還一直轉向球＝在地上原地轉圈）
+    if ((!VM.host || a.swingT > 0 || a.y > 0) && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ry = av.g.rotation.y;   // 12-07 撲救倒地中不轉身（以前趴著還一直轉向球＝在地上原地轉圈）
     let dr = ry - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * Math.min(1, dt * 8);
     av.phase += dt * Math.min(12, sp * 5.5);
     // AI：碰球那一下照動作做（swingT 從 0.35～0.4 倒數＝動作進度）；攔網的人在網前雙手舉在肩前；球在場上時低重心準備
@@ -315,7 +315,7 @@ function vmRenderAi(dt) {
     }
     if (P2 === 9 && a.bs) { const [ox, oz] = vmW(0, a.bs), [cx, cz] = vmW(0, 0), r = av.g.rotation.y; pz = avBlockPose((ox - cx) * -Math.cos(r) + (oz - cz) * Math.sin(r)); }   // 攔網雙手往左右移（換算成人物的右手邊）
     if (P2 === 4 && a.y <= 0.05 && a.swingT > 0.3) pz = avMix(AVP.serveToss, AVP.spikeHit, 0.6);
-    av.fall = P2 >= 10 && P2 <= 12 ? { a: 1, d: DIVE_D[P2 - 10], t: VM.host ? 1.25 - a.swingT : a.poseT } : null;   // 撲救：整個人往撲的方向倒
+    av.fall = P2 >= 10 && P2 <= 12 ? { a: 1, d: DIVE_D[P2 - 10], t: VM.host ? 1.25 - a.swingT : a.poseT } : P2 === 24 ? { a: 1, d: 0, fish: 'slip', t: VM.host ? 1.25 - a.swingT : a.poseT } : null;   // 撲救：整個人往撲的方向倒
     avDrive(av, pz, kk, sp, a.y > 0.05);
   }
   vmStaRings();

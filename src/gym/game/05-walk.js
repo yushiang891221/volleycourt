@@ -261,7 +261,7 @@ function updateWalk(dt) {
   }
   // 撲救：往球掉下來的地方撲出去（約 0.45 秒），落地後趴著 0.75 秒才能動
   const dv = walk.dive;
-  if (dv) { dv.t += dt; const e = clamp(dv.t / 0.45, 0, 1), f2v = e < 0.6 ? 1 : 1 - (e - 0.6) / 0.4 * 0.85; vx = dv.vx * f2v; vz = dv.vz * f2v; walk.target = null; if (e >= 1) { walk.dive = null; walk.down = 0.75; sfx('slide', 0.8); } }
+  if (dv) { dv.t += dt; const e = clamp(dv.t / 0.45, 0, 1), f2v = e < 0.6 ? 1 : 1 - (e - 0.6) / 0.4 * 0.85; vx = dv.vx * f2v; vz = dv.vz * f2v; walk.target = null; if (e >= 1) { walk.dive = null; walk.down = walk.slipDown || 0.75; walk.slipDown = 0; sfx('slide', 0.8); } }   /* slipDown：香蕉滑倒要躺比較久（07-z-fun-items2） */
   else if (walk.down > 0) { walk.down -= dt; vx = vz = 0; }
   else if (walk.air) { vx = walk.air.vx + vx * 0.12; vz = walk.air.vz + vz * 0.12; walk.target = null; }
   else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; }   // 舉球轉盤開著：腳站住，專心選球路
@@ -281,6 +281,7 @@ function updateWalk(dt) {
       vx = vx * (1 - fr * 0.8) + kn.vx * fr; vz = vz * (1 - fr * 0.8) + kn.vz * fr;
     }
   }
+  if (typeof funWalkVel === 'function') { const fv = funWalkVel(vx, vz, dt); if (fv) { vx = fv[0]; vz = fv[1]; } }   // 道具模式：站在冰上滑（07-z-fun-items2）
   if (game && !walk.air && !walk.dive) {   // 急停、急轉（速度掉一半、或方向轉超過 60°）：球鞋「唧」
     const pv = walk.pv || [0, 0], ps = Math.hypot(pv[0], pv[1]), cs = Math.hypot(vx, vz), cosA = ps > 0.1 && cs > 0.1 ? (pv[0] * vx + pv[1] * vz) / (ps * cs) : 1;
     // 急停、急轉、突然起跑都會「吱」（球場上最常聽到的聲音）
@@ -296,7 +297,7 @@ function updateWalk(dt) {
   if (dt > 0) vbBodyPush(dt, vx, vz);   // 站著不動也要算：別人衝過來一樣會被撞開
   if (!keyMoving) vbServeZone();
   const bob = !keyMoving && (mag > 0.01 || walk.target) ? Math.sin(performance.now() / 160) * 0.015 : 0;
-  camera.position.set(walk.x, EYE + bob - (skill.dip || 0) - (walk.low || 0) + jumpY(dt), walk.z);
+  camera.position.set(walk.x, EYE + bob - (skill.dip || 0) - (walk.low || 0) - (walk.shrink || 0) + jumpY(dt), walk.z);
   if (VB.shake > 0) { VB.shake = Math.max(0, VB.shake - dt); const a = VB.shakeA ? VB.shakeA * 2 * Math.pow(VB.shake / (VB.shakeT || 1), 1.5) : VB.shake * 0.3; camera.position.x += (fxRandom() - 0.5) * a; camera.position.y += (fxRandom() - 0.5) * a; camera.position.z += (fxRandom() - 0.5) * a; }
   const bl = vbBackLook(dt);
   camera.rotation.order = 'YXZ'; camera.rotation.set(walk.pitch + FP_HIT.pitch + (bl ? bl.pitch : 0), walk.yaw, FP_HIT.roll + (bl ? bl.roll : 0));   /* FP_HIT＝自己碰到球時鏡頭頓一下、bl＝背舉出手後仰頭看球（瞄準照 walk.pitch，不受影響） */

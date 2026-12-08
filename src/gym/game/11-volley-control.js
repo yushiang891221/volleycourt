@@ -92,6 +92,8 @@ function vbSpinFor(b, v, kind, q) {
 function vbNetRoll(k) { if (!NET.on) return gameRandom(); const x = Math.sin(NET.hitN * 12.9898 + k * 78.233 + (NET.hitBy || '').length * 3.7) * 43758.5453; return x - Math.floor(x); }
 // 碰到的那一刻：粒子、球壓扁一下、擊球聲；扣球、攔網鏡頭震一下
 function vbImpact(b, kind, q = 1) {
+  b.fxPrev = b.fxCur; b.fxCur = { k: kind, x: b.m.position.x, z: b.m.position.z };   /* 記前兩下碰球的位置：判斷攔網攔回去 */
+  if (kind === 'block' && b.fxPrev && typeof funNoEntry === 'function') { const ix = b.fxCur.x - b.fxPrev.x, iz = b.fxCur.z - b.fxPrev.z; if (ix * b.v.x + iz * b.v.z < 0) funNoEntry(b.fxCur, ix, iz); }   /* 關燈模式：球被攔回扣球那邊＝攔網那一點下方的地板亮禁止通行（07-z-fun-mode.js） */
   vbTrailStart(b, q);
   vbBurst(b.m.position, q >= 0.88 ? '#F2B705' : '#FFFFFF', kind === 'spike' ? 22 : 13, kind === 'spike' ? 3.4 : 2);
   b.squash = 0.12; sfx(kind, q, b.m.position);
@@ -268,6 +270,7 @@ function vbScreenFlash(o) {
 function vbFloorImpact(b, p, vy) {
   const k = clamp((vy - 2.5) / 9, 0, 1); if (vy < 2.5) return;
   b.fsq = { t: 0, dur: 0.1 + 0.08 * k, amt: 0.14 + 0.3 * k };
+  if (typeof funRipple === 'function') funRipple(p, k);   /* 關燈模式：地板螢光波紋往外擴散（07-z-fun-mode.js） */
   const g = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 + 0.35 * k, depthWrite: false, side: THREE.DoubleSide }));
   g.rotation.x = -Math.PI / 2; g.position.set(p.x, 0.012, p.z); scene.add(g);
   const t0 = performance.now(), life = 380 + 260 * k, grow = 3 + 6 * k;
@@ -2221,7 +2224,7 @@ function myAvPose() {
   if (walk.emote?.keyframes) return [emoKeySample(walk.emote.k, (performance.now() - walk.emote.t0) / 1000, walk.emote.dir).pose, 1];
   const fast = 0.55, k = 0.3, game = VM.on || VB.npc;
   if (walk.sit) return [AVP.sit, 0.3];   // 坐下（大廳第三人稱看得到）
-  if (walk.dive || walk.down > 0) { const dp = avDivePose(walk.diveDir || 0, !walk.dive); return [!walk.dive && walk.down < 0.3 ? avMix(dp, AVP.ready, 1 - walk.down / 0.3) : dp, fast]; }   // 撲出去→倒地→撐起來
+  if (walk.dive || walk.down > 0) { const dp = avDivePose(walk.diveDir || 0, !walk.dive); return [!walk.dive && walk.down < 0.3 && walk.diveFish !== 'slip' ? avMix(dp, AVP.ready, 1 - walk.down / 0.3) : dp, fast]; }   // 撲出去→倒地→撐起來
   if (walk.emote && performance.now() < walk.emote.until) return [emoPose(walk.emote.k, (performance.now() - walk.emote.t0) / 1000), k];   // 擊掌、嘲諷
   if (walk.air && walk.air.block) return [avBlockPose(walk.blkShift || 0), fast];   // 攔網：雙手跟著滑鼠往左右移
   if (walk.swing) {   // 揮臂：還沒碰到球＝拉弓；碰到之後 0.07 秒是擊球那一下、接著收到身體另一側
@@ -2284,7 +2287,7 @@ function tpBegin(dt) {
   const av = TP.av, k = 1 - Math.exp(-dt * 14), E = camera.position.clone(), air = walk.air ? walk.air.y : 0;
   // 我的人形：位置、朝向、跑步擺腿、手臂姿勢（跟別人看到的一樣）
   av.g.visible = true; av.g.position.set(walk.sit ? walk.sit.x : walk.x, 0, walk.sit ? walk.sit.z : walk.z);   /* 坐著：畫在座位上（裁判椅、沙發），不是站起來前的位置 */
-  av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = (walk.bodyYaw ?? walk.yaw) + Math.PI; /* 撲救倒地時身體方向鎖住 */ av.g.rotation.x = 0; av.fall = (walk.dive && walk.dive.t > 0.06) || walk.down > 0 ? { a: 1, d: walk.diveDir || 0, fish: !!walk.diveFish, t: walk.dive ? walk.dive.t : 0.45 + (0.75 - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
+  av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = (walk.bodyYaw ?? walk.yaw) + Math.PI; /* 撲救倒地時身體方向鎖住 */ av.g.rotation.x = 0; av.fall = (walk.dive && walk.dive.t > 0.06) || walk.down > 0 ? { a: 1, d: walk.diveDir || 0, fish: walk.diveFish === 'slip' ? 'slip' : !!walk.diveFish, t: walk.diveFish === 'slip' ? (performance.now() - (walk.slipT0 || 0)) / 1000 : walk.dive ? walk.dive.t : 0.45 + (0.75 - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
   const v = walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
   avDrive(av, ...myAvPose(), sp, air > 0.05);
   // 手上的球：第一人稱掛在鏡頭上，第三人稱改畫在人的手上

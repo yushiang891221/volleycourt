@@ -27,9 +27,11 @@ funDimPass.enabled = false;
 composer.insertPass(funDimPass, composer.passes.indexOf(outputPass));
 function funDark(on) {
   if (on) {
-    FUN.save = { bg: scene.background, ball: { e: ballMat.emissive.getHex(), map: ballMat.emissiveMap, i: ballMat.emissiveIntensity } };
+    FUN.save = { bg: scene.background, ball: { e: ballMat.emissive.getHex(), map: ballMat.emissiveMap, i: ballMat.emissiveIntensity }, hot: { e: ballHot.emissive.getHex(), map: ballHot.emissiveMap, i: ballHot.emissiveIntensity } };
     funDimPass.uniforms.k.value = DARK.k; funDimPass.enabled = true; scene.background = new THREE.Color('#000000');
     ballMat.emissive.set('#C8FF2E'); ballMat.emissiveMap = BALL_TEX.map; ballMat.emissiveIntensity = DARK.glow; ballMat.needsUpdate = true;
+    /* 可以打的時候球換成 ballHot（發亮提示）：也要一起變螢光，不然一進到手邊就變暗、離開又亮＝一直閃（2026-12-07 使用者：球在空中打的過程一直閃）；提示版再亮一點、偏白 */
+    ballHot.emissive.set('#E6FF8A'); ballHot.emissiveMap = BALL_TEX.map; ballHot.emissiveIntensity = DARK.glow * 1.35; ballHot.needsUpdate = true;
     if (!FUN.light) FUN.light = new THREE.PointLight('#D6FF70', DARK.light, 9, 1.6);
     scene.add(FUN.light);
     funCourtLines(true);
@@ -37,8 +39,9 @@ function funDark(on) {
     const s = FUN.save; if (!s) return;
     funDimPass.enabled = false; scene.background = s.bg;
     ballMat.emissive.setHex(s.ball.e); ballMat.emissiveMap = s.ball.map; ballMat.emissiveIntensity = s.ball.i; ballMat.needsUpdate = true;
+    ballHot.emissive.setHex(s.hot.e); ballHot.emissiveMap = s.hot.map; ballHot.emissiveIntensity = s.hot.i; ballHot.needsUpdate = true;
     if (FUN.light) scene.remove(FUN.light);
-    funCourtLines(false);
+    funCourtLines(false); funRippleClear();
     FUN.save = null;
   }
 }
@@ -72,6 +75,103 @@ function funLandLines(inside) {
   for (const m of FUN_LINES.keys()) { m.emissive.set(inside ? '#3DFF6E' : '#FF3B3B'); m.emissiveIntensity = DARK.line * 1.8; }
   const t = ++funLandT;
   setTimeout(() => { if (t !== funLandT) return; for (const m of FUN_LINES.keys()) { m.emissive.set('#CFF4FF'); m.emissiveIntensity = DARK.line; } }, LAND_MS);
+}
+// 球落地的地板波紋（2026-12-07 使用者：「關燈模式扣球落地後會地板有一個波形往外擴散」）：球碰地那一刻（vbFloorImpact）從落點冒出三圈螢光往外擴散再淡掉；
+//   顏色跟球一樣螢光黃綠，越用力（扣球）圈越大、越久。亮度要先乘很大，後製整個畫面還會乘 DARK.k
+const RIPPLE = { set: new Set(), last: [], geo: new THREE.PlaneGeometry(2, 2), col: new THREE.Color('#C8FF2E'), gain: 34 };
+const RIPPLE_FS = 'uniform float e; uniform vec3 col; varying vec2 vUv;' +
+  'void main(){ float r = length(vUv - 0.5) * 2.0; if (r > 1.0) discard; float f = 1.0 - pow(1.0 - e, 2.4), w = 0.014 + 0.022 * e, s = 0.0;' +
+  ' for (int i = 0; i < 3; i++) { float ri = f - float(i) * (0.06 + 0.12 * e); if (ri > 0.0) s += exp(-pow((r - ri) / w, 2.0)) * (1.0 - 0.3 * float(i)); }' +
+  ' float flash = exp(-r * r / 0.003) * pow(max(0.0, 1.0 - e * 5.0), 2.0) * 1.2;' +
+  ' gl_FragColor = vec4(col * (s + flash) * pow(1.0 - e, 1.5) * smoothstep(1.0, 0.85, r), 1.0); }';
+function funRipple(p, k) {
+  if (FUN.mode !== 'dark') return;
+  const now = performance.now(); if (RIPPLE.last.some((r) => now - r.t < 800 && Math.hypot(r.x - p.x, r.z - p.z) < 0.8)) return;   /* 同一個落點 0.8 秒內只放一次（2026-12-07 使用者：球不在了還持續閃＝連線時同一個落地被重送很多次） */
+  RIPPLE.last = RIPPLE.last.filter((r) => now - r.t < 800); RIPPLE.last.push({ t: now, x: p.x, z: p.z });
+  const R = 1.6 + 2.6 * k, life = 900 + 700 * k;
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { e: { value: 0 }, col: { value: RIPPLE.col.clone().multiplyScalar(RIPPLE.gain * (0.55 + 0.45 * k)) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: RIPPLE_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...FLOOR_PO,
+  });
+  const m = new THREE.Mesh(RIPPLE.geo, mat); m.rotation.x = -Math.PI / 2; m.scale.set(R, R, 1); m.position.set(p.x, 0.016, p.z); m.renderOrder = 2;
+  scene.add(m); RIPPLE.set.add(m); if (window.wakeRender) window.wakeRender(life + 100);
+  const t0 = performance.now();
+  (function anim() {
+    const e = (performance.now() - t0) / life;
+    if (e >= 1 || !m.parent) { if (m.parent) m.parent.remove(m); mat.dispose(); RIPPLE.set.delete(m); return; }
+    mat.uniforms.e.value = e; requestAnimationFrame(anim);
+  })();
+}
+function funRippleClear() { for (const m of RIPPLE.set) if (m.parent) m.parent.remove(m); }
+// 攔網攔回去的禁止通行符號（2026-12-07 使用者：「攔網回去的話可以在地板顯示一個禁止通行⛔️的符號」「就想像地板是一個電子看板」「是攔網把球攔回去的地方」）：
+//   關燈模式，攔網把球攔回扣球那邊的那一刻（vbImpact）→ 攔網那一點下方、攔網這邊的地板像 LED 看板亮出點陣的禁止符號（槓跟網子平行）：
+//   從中間往外一圈圈點亮、閃兩下、停一下再暗掉
+let NOENTRY_TEX = null;
+function funNoEntryTex() {
+  if (NOENTRY_TEX) return NOENTRY_TEX;
+  const N = 26, C = 10, src = document.createElement('canvas'); src.width = src.height = N; const s = src.getContext('2d');
+  s.fillStyle = '#FF2B2B'; s.beginPath(); s.arc(N / 2, N / 2, N / 2 - 0.6, 0, Math.PI * 2); s.fill();
+  s.fillStyle = '#FFFFFF'; s.fillRect(4, 10.5, N - 8, 5);
+  const px = s.getImageData(0, 0, N, N).data, c = document.createElement('canvas'); c.width = c.height = N * C; const x = c.getContext('2d');
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const k = (j * N + i) * 4; if (px[k + 3] < 90) continue;
+    x.fillStyle = `rgb(${px[k]},${px[k + 1]},${px[k + 2]})`; x.beginPath(); x.arc(i * C + C / 2, j * C + C / 2, C * 0.38, 0, Math.PI * 2); x.fill();
+  }
+  NOENTRY_TEX = new THREE.CanvasTexture(c); NOENTRY_TEX.colorSpace = THREE.SRGBColorSpace; return NOENTRY_TEX;
+}
+function funNoEntry(p, dx, dz) {
+  if (FUN.mode !== 'dark') return;
+  const life = 2000, D = 2.2, n = Math.hypot(dx, dz) || 1, back = 1.25;   // 往攔網這邊退 1.25 m：整個圖案在攔網的人腳下這半場，不壓到網子另一邊
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: funNoEntryTex() }, a: { value: 0 }, rev: { value: 0 }, g: { value: RIPPLE.gain * 0.42 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D map; uniform float a, rev, g; varying vec2 vUv; void main(){ if (length(vUv - 0.5) * 2.0 > rev) discard; vec4 t = texture2D(map, vUv); gl_FragColor = vec4(t.rgb * t.a * a * g, 1.0); }',
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...FLOOR_PO,
+  });
+  const m = new THREE.Mesh(RIPPLE.geo, mat); m.rotation.order = 'YXZ'; m.rotation.set(-Math.PI / 2, Math.atan2(dx, dz), 0); m.scale.set(D / 2, D / 2, 1);
+  m.position.set(p.x + dx / n * back, 0.018, p.z + dz / n * back); m.renderOrder = 3; scene.add(m); RIPPLE.set.add(m); if (window.wakeRender) window.wakeRender(life + 100);
+  const t0 = performance.now();
+  (function anim() {
+    const t = performance.now() - t0, e = t / life;
+    if (e >= 1 || !m.parent) { if (m.parent) m.parent.remove(m); mat.dispose(); RIPPLE.set.delete(m); return; }
+    const blink = t > 220 && t < 560 && Math.floor((t - 220) / 85) % 2 === 0 ? 0.25 : 1;   // 亮完閃兩下
+    mat.uniforms.rev.value = Math.min(1.01, t / 200); mat.uniforms.a.value = blink * (e > 0.72 ? 1 - (e - 0.72) / 0.28 : 1); requestAnimationFrame(anim);
+  })();
+}
+// 地板倒數發球秒數（2026-12-07 使用者：「地板可以有倒數發球的秒數」）：關燈模式，裁判吹哨後到發球員拋球前，
+//   兩個半場中間各亮一個 LED 點陣大數字（各自從自己的底線看是正的），每跳一秒閃一下，剩 3 秒變紅
+const SCD = { tex: {}, m: [], n: -1, t: 0 };
+function funCdTex(n) {
+  if (SCD.tex[n]) return SCD.tex[n];
+  const W = 16, H = 22, C = 10, src = document.createElement('canvas'); src.width = W; src.height = H; const s = src.getContext('2d');
+  s.fillStyle = '#fff'; s.font = 'bold 24px Arial, sans-serif'; s.textAlign = 'center'; s.textBaseline = 'middle'; s.fillText(String(n), W / 2, H / 2 + 1);
+  const px = s.getImageData(0, 0, W, H).data, c = document.createElement('canvas'); c.width = W * C; c.height = H * C; const x = c.getContext('2d');
+  x.fillStyle = '#fff';
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (px[(j * W + i) * 4 + 3] < 110) continue; x.beginPath(); x.arc(i * C + C / 2, j * C + C / 2, C * 0.38, 0, Math.PI * 2); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (SCD.tex[n] = t);
+}
+function funServeCd() {
+  const now = performance.now();
+  const tossing = !!(walk.serve || walk.jserve || balls.some((b) => b.m.position.y > 2.2) || (NET.peers && [...NET.peers.values()].some((q) => q && q.tossing)));
+  const n = FUN.mode === 'dark' && VM.on && VM.c && VM.phase === 'serve' && !VM.netPaused && now >= VM.whT && isFinite(VM.srvDl) && !tossing ? Math.ceil((VM.srvDl - now) / 1000) : 0;
+  if (n <= 0 || n > 8) { for (const m of SCD.m) m.visible = false; SCD.n = -1; return; }
+  if (!SCD.m.length) for (let i = 0; i < 2; i++) {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: null }, col: { value: new THREE.Color() }, a: { value: 1 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D map; uniform vec3 col; uniform float a; varying vec2 vUv; void main(){ vec4 t = texture2D(map, vUv); gl_FragColor = vec4(col * t.r * t.a * a, 1.0); }',
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...FLOOR_PO,
+    });
+    const m = new THREE.Mesh(RIPPLE.geo, mat); m.rotation.order = 'YXZ'; m.renderOrder = 3; m.scale.set(2.3 * 16 / 22, 2.3, 1); scene.add(m); SCD.m.push(m);   // 數字約 4.6 m 高：半場 9 m 見方，從底線、遠處看都認得出來
+  }
+  if (n !== SCD.n) { SCD.n = n; SCD.t = now; for (const m of SCD.m) m.material.uniforms.map.value = funCdTex(n); if (window.wakeRender) window.wakeRender(1200); }
+  const r = (VM.c.rot * Math.PI) / 180, hot = n <= 3, k = 1 + 1.2 * Math.exp(-(now - SCD.t) / 120);   // 跳秒那一下比較亮
+  SCD.m.forEach((m, i) => {
+    const sd = i ? 1 : -1, [wx, wz] = toWorldOf(VM.c, sd * 4.5, 0), ux = -sd * Math.cos(r), uz = sd * Math.sin(r);   // 數字的「上」朝網子
+    m.position.set(wx, 0.017, wz); m.rotation.set(-Math.PI / 2, Math.atan2(-ux, -uz), 0); m.visible = true;
+    m.material.uniforms.col.value.set(hot ? '#FF3B30' : '#C8FF2E').multiplyScalar(RIPPLE.gain * 0.36 * k);
+  });
 }
 // 點光源跟著比賽球（沒有比賽球就跟手上的球、最後一顆丟出去的球；都沒有就停在原地）
 function funDarkFollow() {
@@ -125,4 +225,4 @@ function funClothTick() {
     }
   }
 }
-{ const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { if (prev) prev.apply(this, a); funDarkFollow(); funClothTick(); }; }
+{ const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { if (prev) prev.apply(this, a); funDarkFollow(); funClothTick(); funServeCd(); }; }

@@ -794,7 +794,7 @@ const DIVE_KF = {
 };
 // fish＝魚躍（true）／側倒滾翻（false）；沒給就照方向分：球在左右兩側、或在身後 → 側倒滾翻（2026-11-19 使用者：魚躍只用在球在前方或遠處，往旁邊、往後魚躍很怪）
 function avDiveKey(dir, t, fish) {
-  const sn = Math.sin(dir), side = fish === true ? false : fish === false ? true : Math.abs(sn) > 0.6 || Math.cos(dir) < -0.3, K = side ? DIVE_KF.side : DIVE_KF.fwd, M = (p) => (side && sn > 0 ? avMirror(AVP[p]) : AVP[p]);
+  const sn = Math.sin(dir), slip = fish === 'slip' && !!DIVE_KF.slip, side = slip ? false : fish === true ? false : fish === false ? true : Math.abs(sn) > 0.6 || Math.cos(dir) < -0.3, K = slip ? DIVE_KF.slip : side ? DIVE_KF.side : DIVE_KF.fwd, M = (p) => (side && sn > 0 ? avMirror(AVP[p]) : AVP[p]);
   let i = 0; while (i < K.length - 2 && t >= K[i + 1][0]) i++;
   const a = K[i], b = K[i + 1], u0 = clamp((t - a[0]) / (b[0] - a[0]), 0, 1), u = u0 * u0 * (3 - 2 * u0), L = (j) => a[j] + (b[j] - a[j]) * u;
   return { side, sn, d: L(1), y: L(2), pitch: L(3), roll: L(4), pose: u >= 1 ? M(b[5]) : avMix(M(a[5]), M(b[5]), u), ga: a[6] ?? 1, gb: b[6] ?? 1, u };
@@ -1134,6 +1134,7 @@ function avPoseOf(code, t = 0.5, ready = false) {
     case 8: return avMix(AVP.rkSideBack, AVP.rkSideFollow, t);
     case 9: return AVP.block;
     case 10: case 11: case 12: return avDivePose(DIVE_D[code - 10], t > 1);
+    case 24: return AVP.slipBack || AVP.idle;   // 踩到香蕉往後摔（07-z-fun-items2）
     case 14: return AVP.hi5Up;
     case 15: return AVP.hi5Hit;
     case 17: return AVP.hi5Two;
@@ -1581,7 +1582,7 @@ function emoPose(k, t) {
   if (k === 'taunt') { const w = Math.sin(t * 9); return { ...AVP.taunt, el: [1.3 + 0.45 * w, 1.3 + 0.45 * w] }; }   // 手掌朝上一勾一勾
   return AVP.hi5Up;
 }
-function myPoseCode() { if (walk.emote?.keyframes) return 0; if (walk.dive || walk.down > 0) { const sn = Math.sin(walk.diveDir || 0); return walk.diveFish ? 10 : sn < 0 ? 11 : 12; } if (walk.emote && performance.now() < walk.emote.until) return { taunt: 16, slap: 15, gather: 17 }[walk.emote.k] || 14; if (window.__rkOn) { const P = RK.P[RK.my]; return P.swing ? (P.swing.over ? 7 : 8) : 6; } if (walk.air && walk.air.block) return 9; if (walk.spike) return walk.spike.hit ? 4 : walk.air ? 5 : 1; if (walk.serve) return walk.serve.hit ? 4 : 1; if (walk.swing) return walk.swing.done ? 4 : walk.air ? 5 : 4;   /* A3：真的碰到球才送扣球動作（以前一按就送，提早按的話別人先看到揮完的手） */ if (walk.ohQ) return 2; if (walk.air) return walk.air.swung && !walk.charge ? 4 : 5; if (walk.flash > 0 && pose === 'setBackOut') return 23; if (walk.setAim || walk.setQ?.manual) return walk.setAim?.back || walk.setQ?.manual?.back ? 22 : 20; if (walk.setQ) return 2; if (walk.recv) return walk.crouch ? 3 : 19; if (skill.mode === 'set' || pose === 'setPush') return 2; if (skill.mode === 'bump' || pose === 'bumpHit') return walk.crouch ? 3 : 19; return walk.hold ? 1 : vbApproachK() > 0.4 ? 13 : walk.crouch && !walk.air ? 18 : 0; }
+function myPoseCode() { if (walk.emote?.keyframes) return 0; if (walk.dive || walk.down > 0) { if (walk.diveFish === 'slip') return 24; /* 道具模式踩到香蕉：往後摔 */ const sn = Math.sin(walk.diveDir || 0); return walk.diveFish ? 10 : sn < 0 ? 11 : 12; } if (walk.emote && performance.now() < walk.emote.until) return { taunt: 16, slap: 15, gather: 17 }[walk.emote.k] || 14; if (window.__rkOn) { const P = RK.P[RK.my]; return P.swing ? (P.swing.over ? 7 : 8) : 6; } if (walk.air && walk.air.block) return 9; if (walk.spike) return walk.spike.hit ? 4 : walk.air ? 5 : 1; if (walk.serve) return walk.serve.hit ? 4 : 1; if (walk.swing) return walk.swing.done ? 4 : walk.air ? 5 : 4;   /* A3：真的碰到球才送扣球動作（以前一按就送，提早按的話別人先看到揮完的手） */ if (walk.ohQ) return 2; if (walk.air) return walk.air.swung && !walk.charge ? 4 : 5; if (walk.flash > 0 && pose === 'setBackOut') return 23; if (walk.setAim || walk.setQ?.manual) return walk.setAim?.back || walk.setQ?.manual?.back ? 22 : 20; if (walk.setQ) return 2; if (walk.recv) return walk.crouch ? 3 : 19; if (skill.mode === 'set' || pose === 'setPush') return 2; if (skill.mode === 'bump' || pose === 'bumpHit') return walk.crouch ? 3 : 19; return walk.hold ? 1 : vbApproachK() > 0.4 ? 13 : walk.crouch && !walk.air ? 18 : 0; }
 // WEB-018 network correction only.
 function netSmoothBall(b, dt, courts) {
   const p = b.m.position, before = p.clone();
@@ -1719,7 +1720,7 @@ function vmWireHit(b, kind, quality) {
   } else {
     // Predict the local action immediately, but never claim authority over its result.
     if (w.pending) return;
-    const now = performance.now(), request = { session: w.session, round: w.order.round, base: w.order.seq, id: ++w.serial, at: now + (w.offset || 0), kind, quality, ball: data, ...(kind === 'set' && b.setTo ? { to: b.setTo } : {}) };   /* to＝快攻給誰（原本的訊息多一個欄位，不多送訊息） */
+    const now = performance.now(), request = { session: w.session, round: w.order.round, base: w.order.seq, id: ++w.serial, at: now + (w.offset || 0), kind, quality, ball: data, ...(kind === 'set' && b.setTo ? { to: b.setTo } : {}), ...(VM.magHint ? { mag: VM.magHint } : {}) };   /* to＝快攻給誰（原本的訊息多一個欄位，不多送訊息） */
     VM.ball = b; b.wireRemote = true;
     w.pending = { request, since: now, sent: now }; b.wirePrediction = { ball: data, at: now };
     NET.tx.publish('match-claim', request);
@@ -1736,9 +1737,13 @@ function vmWireClaim(d, from) {
   else if (valid && VM.phase === 'rally' && d.kind !== 'serve') {
     const at = clamp(d.at, now - 900, now);
     const history = w.history.filter(h => h.seq === d.base && Math.abs(h.at - at) < 150 && !h.floor);
-    valid = history.some(h => Math.hypot(...h.p.map((n, i) => n - d.ball.p[i])) < 1.3);
+    /* 道具模式的磁鐵（07-z-fun-items2）：剛送過 fun-item mag 的人，請求帶 mag＝球被吸之前的位置 → 球路照那個位置對、人離那顆球 9.5 m 內、吸到手上的位置離人 2.5 m 內；一次用掉 */
+    const mg = Array.isArray(d.mag) && d.mag.length === 3 && d.mag.every(Number.isFinite) && d.kind === 'bump' && VM.magAt && VM.magAt.get(from) > now - 1500 ? d.mag : null;
+    const bp = mg || d.ball.p;
+    valid = history.some(h => Math.hypot(...h.p.map((n, i) => n - bp[i])) < 1.3);
     const peer = NET.peers.get(from)?.last;
-    valid = valid && !!peer && Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]) < 4.5;
+    valid = valid && !!peer && (mg ? Math.hypot(peer.x - mg[0], peer.z - mg[2]) < 9.5 && Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]) < 2.5 : Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]) < 4.5);
+    if (valid && mg) VM.magAt.delete(from);
   } else valid = false;
   const accepted = !!(valid && w.order.claim(d));
   w.seen.set(key, accepted); if (w.seen.size > 128) w.seen.delete(w.seen.keys().next().value);
@@ -1812,7 +1817,8 @@ function vmWireRemoteStep(b, dt) {
   if (b.wireVisualError) b.wireVisualError.multiplyScalar(Math.exp(-dt / .08));
   if (ball.floor && !prediction) {   /* 落地後：直接用房主回報的位置和速度（已經彈起來了），交給本機物理接著彈跳滾動，不再釘在落點 */
     b.m.position.set(ball.p[0], Math.max(BALL_R, ball.p[1]), ball.p[2]); b.v.set(...ball.v); b.acc = null; b.float = null;
-    if (!b.wireLocal && typeof vbFloorImpact === 'function') vbFloorImpact(b, b.m.position, Math.abs(b.v.y) / 0.62); b.floorHit = ball.floor.slice(); b.floorReport = true; b.waitFloor = null; b.wireLocal = true; b.wireCatchup = age; b.wireVisualError = null;
+    const fk = ball.floor.join(',');   /* 主機會重送同一個落地：同一個落地只放一次落地效果（以前每收到一次就再閃一次） */
+    if (!b.wireLocal && b.fxFloorK !== fk && typeof vbFloorImpact === 'function') { b.fxFloorK = fk; vbFloorImpact(b, b.m.position, Math.abs(b.v.y) / 0.62); } b.floorHit = ball.floor.slice(); b.floorReport = true; b.waitFloor = null; b.wireLocal = true; b.wireCatchup = age; b.wireVisualError = null;
   }
   if (!VM.netPaused && !prediction && !ball.floor && vmTeamOf(vmMe()) >= 0) vbBlockTest(b, dt * VB.ts);
 }
@@ -2033,7 +2039,7 @@ function netTick(dt, now) {
     else if (!p2.rk && p2.racket) { av.hands[0].remove(p2.racket); p2.racket = null; p2.racketK = null; }
     // 姿勢代碼換了就從頭做一次那個動作（扣球揮臂、舉球推出去…）
     if (p2.pose !== p2.poseC) { p2.poseC = p2.pose; p2.poseT = 0; } p2.poseT = (p2.poseT || 0) + dt;
-    av.fall = p2.pose >= 10 && p2.pose <= 12 ? { a: 1, d: DIVE_D[p2.pose - 10], t: p2.poseT } : null;   // 撲救：整個人往撲的方向倒
+    av.fall = p2.pose >= 10 && p2.pose <= 12 ? { a: 1, d: DIVE_D[p2.pose - 10], t: p2.poseT } : p2.pose === 24 ? { a: 1, d: 0, fish: 'slip', t: p2.poseT } : null;   // 撲救：整個人往撲的方向倒
     avDrive(av, p2.keyPose || (p2.pose === 9 ? avBlockPose(p2.bs) : p2.rt && [3, 18, 19, 21].includes(p2.pose) ? avRecvPose(avPoseOf(p2.pose, p2.poseT / 0.45), p2.rt) : avPoseOf(p2.pose, p2.poseT / 0.45)), p2.keyPose ? 1 : Math.min(1, k * 1.3), p2.keyPose ? 0 : sp, y > 0.08);   /* 攔網偏移與關鍵影格姿勢 */
     av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { if (av._held) avHeldBall(av, p2.ball.position); else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
     if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }

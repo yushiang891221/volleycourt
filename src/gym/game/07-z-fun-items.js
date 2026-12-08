@@ -1,5 +1,5 @@
 // ---- 道具模式（2026-12-07 使用者）：自訂房間房主選「道具」。每一球每人隨機拿 1 個（AI 也有）；死球（有人得分）就整個重來：手上、場上、飛行中的道具全部清掉再重抽
-//   道具模式球速一律「慢」（IT_TS），房主設定的球速鎖住；AI 不會一開球就丟，等對面要接球的時候才丟（itAiTick）
+//   道具模式球速一律「很慢」＝最慢那檔（IT_TS；12-08 使用者：不然節奏太快沒機會用道具），房主設定的球速鎖住；AI 不會一開球就丟，等對面要接球的時候才丟（itAiTick）
 //   電腦：R 拿出來（護盾、平底鍋按 R 直接用）、看哪裡丟哪裡、左鍵丟出去、再按 R 收回；手機：點道具鈕拿出來、再點一下丟
 //   丟的東西一律從網子上面過去、落在對面場地（2026-12-07 使用者）：拋物線過網時比網子高 IT_CLEAR
 //   水球：落地炸開，SPLASH_R 內的人畫面糊一大片水 WET_MS；香蕉：落地留 BANANA_MS，踩到滑倒；護盾：擋掉下一個打到自己的道具；平底鍋：PAN_MS 內攔網變寬
@@ -7,8 +7,8 @@
 const IT_KINDS = ['water', 'shield', 'banana', 'pan'], IT_AI_KINDS = ['water', 'shield', 'banana'];
 const IT_ICON = { water: '💧', shield: '🛡️', banana: '🍌', pan: '🍳' };
 const IT_PAN_K = 1.7, IT_GRIP_R = 0.015;   // 平底鍋放大倍數（12-07 使用者：不夠大）
-const IT_MAX = 1, IT_TS = 0.7, IT_CLEAR = 0.7, BANANA_MS = 20000, PAN_MS = 8000, WET_MS = 3500, SHIELD_MS = 10000, SPLASH_R = 1.6;   /* 12-07 使用者：水球落地炸開，小範圍內的人都噴到 */   /* 12-07 使用者：隊友一直被泡泡包著 → 護盾只撐 10 秒 */
-const IT = { have: [], touch: 0, setKey: null, hold: null, shield: 0, pan: 0, wetT: 0, seq: 0, f: -1, t: 0, sig: '', el: null,
+const IT_MAX = 1, IT_TS = 0.55, IT_CLEAR = 0.7, BANANA_MS = 20000, PAN_MS = 8000, WET_MS = 6000, SLIP_MS = 2800, SHIELD_MS = 10000, SPLASH_R = 1.6;   /* 12-07 使用者：水球落地炸開，小範圍內的人都噴到 */   /* 12-07 使用者：隊友一直被泡泡包著 → 護盾只撐 10 秒 */
+const IT = { slip: new Map(), aiLast: new Map(), have: [], touch: 0, setKey: null, hold: null, shield: 0, pan: 0, wetT: 0, seq: 0, f: -1, t: 0, sig: '', el: null,
   last: new Map(), ai: new Map(), fly: new Map(), bananas: new Map(), shields: new Map(), pans: new Map(), vis: new Map(), fx: [] };
 const IT_V = new THREE.Vector3(), IT_V2 = new THREE.Vector3(), IT_V3 = new THREE.Vector3(), IT_V4 = new THREE.Vector3();
 const itR2 = (n) => Math.round(n * 100) / 100, itV3 = (v) => [itR2(v.x), itR2(v.y), itR2(v.z)], itOkV = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
@@ -275,8 +275,8 @@ function itFpFists(rear, front) {   // 握鍋柄：右手在後（鍋柄尾端�
 // 第一人稱握鍋柄的手（06-interact 的姿勢表，鏡頭座標：x 右、y 上、z 往後）：兩手握拳（js/fp-arms.js 手型 grip），右手在後、左手在前，鍋柄從兩個拳頭中間穿過去
 //   拿著：鍋柄朝前上、兩手在畫面下面；攔網：鍋柄朝上、兩手舉到眼睛前面，鍋子在頭上
 //   12-07 使用者：手被折了 → 前臂從兩側橫過來跟鍋柄交叉（手肘張開），f 照前臂方向、掌心朝自己，手腕才是直的
-POSE.panHold = { R: { e: [0.34, -0.5, -0.36], w: [0.015, -0.42, -0.42], f: [-0.955, 0.235, -0.176], n: [0.124, 0.787, 0.379], c: 1 }, L: { e: [-0.34, -0.44, -0.47], w: [-0.015, -0.36, -0.535], f: [0.955, 0.235, -0.19], n: [-0.118, 0.87, 0.485], c: 1 }, ball: [0, -0.25, -0.5] };
-POSE.panBlock = { R: { e: [0.18, -0.14, -0.28], w: [-0.12, -0.09, -0.35], f: [-0.96, 0.16, -0.22], n: [-0.16, 0.31, 0.91], c: 1 }, L: { e: [-0.42, -0.02, -0.32], w: [-0.12, 0.03, -0.39], f: [0.96, 0.16, -0.22], n: [0.16, 0.31, 0.91], c: 1 }, ball: [0, 0.2, -0.5] };   // 鍋柄往前上斜，鍋子在畫面上半部看得到
+POSE.panHold = { R: { e: [0.415, -0.5, -0.36], w: [0.09, -0.42, -0.42], f: [-0.955, 0.235, -0.176], n: [0.124, 0.787, 0.379], c: 1 }, L: { e: [-0.416, -0.44, -0.47], w: [-0.091, -0.36, -0.535], f: [0.955, 0.235, -0.19], n: [-0.118, 0.87, 0.485], c: 1 }, ball: [0, -0.25, -0.5] };   /* 12-08：兩個拳頭左右對齊在畫面正中（以前差 15 cm，鍋子會斜） */
+POSE.panBlock = { R: { e: [0.397, -0.14, -0.28], w: [0.097, -0.09, -0.35], f: [-0.96, 0.16, -0.22], n: [-0.16, 0.31, 0.91], c: 1 }, L: { e: [-0.398, -0.02, -0.32], w: [-0.098, 0.03, -0.39], f: [0.96, 0.16, -0.22], n: [0.16, 0.31, 0.91], c: 1 }, ball: [0, 0.2, -0.5] };   // 鍋柄往前上斜，鍋子在畫面上半部看得到
 function itFpBoth(out) {   // 第一人稱兩手捧著的東西（POSE.hold 兩手托球的位置）
   if (typeof hands === 'undefined' || !POSE.hold || !POSE.hold.ball) return itFpHand(out, 0.11);
   hands.updateMatrixWorld(true); return hands.localToWorld(out.fromArray(POSE.hold.ball));
@@ -293,10 +293,12 @@ function itPanVis(m, id, self, fp, now, h, rot) {
   if (self && fp) {
     camera.updateMatrixWorld(); const blk = !!(walk.air && walk.air.block);
     //   12-07 使用者：手只是張開擺在鍋柄旁邊、根本沒拿 → 兩手握拳（姿勢 panHold／panBlock），鍋柄穿過兩個拳頭：後面的拳頭＝右手，鍋柄往左手的方向伸出去
-    if (itFpFists(IT_V2, IT_V3)) IT_X.subVectors(IT_V2, IT_V3).normalize();
+    //   12-08 使用者：第一人稱鍋子斜斜的 → 鍋柄方向照兩個拳頭連線但拿掉左右分量（畫面上直直的），從兩個拳頭中間穿過；拳頭左右對齊靠 POSE.panHold／panBlock
+    if (itFpFists(IT_V2, IT_V3)) { const half = IT_V2.distanceTo(IT_V3) / 2; IT_V5.addVectors(IT_V2, IT_V3).multiplyScalar(0.5); camera.worldToLocal(IT_X.copy(IT_V2)).sub(camera.worldToLocal(IT_V6.copy(IT_V3))).setX(0).normalize().transformDirection(camera.matrixWorld); IT_V2.copy(IT_V5).addScaledVector(IT_X, half); }
     else { itFpGrip(IT_V2); IT_X.set(0, blk ? -1 : -0.3, blk ? -0.15 : 1).normalize().transformDirection(camera.matrixWorld); }
     if (blk) IT_Y.set(0, 0, 1); else IT_Y.set(0, 1, 0.5);   // 攔網：鍋底朝網子（12-07 使用者：用鍋底攔）；拿著：鍋口朝上偏前（看得到鍋裡）
     IT_Y.transformDirection(camera.matrixWorld); IT_V2.addScaledVector(IT_X, 0.05); itPanAxes(m, IT_V2, 1.1);
+    if (u >= 1) itPanNetFix(m, id, IT_V2);
     if (u < 1) { camera.localToWorld(IT_V5.set(0.7, 0.55, 0.15)); m.position.lerpVectors(IT_V5, m.position, e); m.rotateZ((1 - e) * 2.2); }   // 從右肩後面甩到前面
     return;
   }
@@ -313,12 +315,37 @@ function itPanVis(m, id, self, fp, now, h, rot) {
   if (blk) IT_Y.copy(IT_V4).negate(); else IT_Y.set(0, 1, 0).addScaledVector(IT_V4, 0.6);   // 攔網：鍋底朝網子；拿著：鍋口朝上
   if (fist) IT_V2.addScaledVector(IT_X, 0.06);   // 鍋柄尾端留一點在右手後面
   itPanAxes(m, IT_V2, IT_PAN_K);
+  if (u >= 1) itPanNetFix(m, id, IT_V2);
   if (u < 1) {   // 掏出來：鍋子一開始背在背上（鍋柄從右肩後面翹出來），沿著右肩上方甩到前面
     IT_Q.copy(m.quaternion); IT_V5.copy(m.position);
     const R = IT_V3.set(-IT_V4.z, 0, IT_V4.x);   // 右邊
     IT_X.set(0, 1, 0).addScaledVector(R, -0.35).normalize(); IT_Y.copy(IT_V4);   // 背上：鍋柄朝上偏右肩、鍋底朝後（鍋口貼著背）
     const g = av.g.position; itPanAxes(m, IT_V2, IT_PAN_K); m.position.set(g.x, g.y + 1.25, g.z).addScaledVector(IT_V4, -0.32).addScaledVector(R, 0.12);   // 鍋子中心在背後
     m.position.lerp(IT_V5, e).y += Math.sin(Math.PI * e) * 0.45; m.quaternion.slerp(IT_Q, e);
+  }
+}
+// 平底鍋不能穿過網子（12-07 使用者：攔網時鍋子穿過網子 → 要往上）：鍋子有一點跑到網子另一邊、又比網子上緣低
+//   → 以握的地方為軸把鍋子往上翹（每次 6 度，最多 84 度），直到整支都在自己這邊或越過網子上緣
+const IT_PN = { pts: null, V: new THREE.Vector3(), A: new THREE.Vector3(), Q: new THREE.Quaternion(), G: new THREE.Vector3(), C: new THREE.Vector3() };
+function itPanNetPts(m) {   // 鍋子的取樣點（鍋子自己的座標，只算一次）
+  if (IT_PN.pts) return IT_PN.pts; const P = []; m.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(m.matrixWorld).invert();
+  m.traverse((o) => { const g = o.isMesh && o.geometry && o.geometry.attributes.position; if (!g) return; const st = Math.max(1, Math.floor(g.count / 40)); for (let i = 0; i < g.count; i += st) P.push(new THREE.Vector3().fromBufferAttribute(g, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv)); });
+  return (IT_PN.pts = P);
+}
+function itPanNetBad(m, sd, top) {   // 有沒有一部分在網子另一邊又低於網子上緣
+  m.updateMatrixWorld(true); for (const q of itPanNetPts(m)) { const w = IT_PN.V.copy(q).applyMatrix4(m.matrixWorld), [lx] = vmL(w.x, w.z); if (lx * sd < 0.03 && w.y < top) return true; } return false;
+}
+function itPanNetFix(m, id, grip) {
+  if (!VM.c) return; const team = vmTeamOf(id); if (team < 0) return;
+  const sd = vmSide(team), top = (NETS[state.net] ? NETS[state.net].h : 2.43) + 0.04;
+  if (!itPanNetBad(m, sd, top)) return;
+  const [ax, az] = vmW(0, -1), [bx, bz] = vmW(0, 1); IT_PN.A.set(bx - ax, 0, bz - az).normalize();   // 跟網子平行的軸
+  IT_PN.G.copy(grip); IT_PN.C.copy(m.position).sub(IT_PN.G); const c0 = IT_PN.C.clone();
+  const sign = IT_PN.V.copy(IT_PN.A).cross(c0).y > 0 ? 1 : -1;   // 往哪邊轉鍋子中心會往上
+  const q0 = m.quaternion.clone();
+  for (let i = 1; i <= 14; i++) {
+    IT_PN.Q.setFromAxisAngle(IT_PN.A, sign * i * 0.105); m.quaternion.copy(q0).premultiply(IT_PN.Q); m.position.copy(IT_PN.G).add(IT_PN.C.copy(c0).applyQuaternion(IT_PN.Q));
+    if (!itPanNetBad(m, sd, top)) return;
   }
 }
 function itPeerBlock(id) {   // 別人／AI 是不是正在攔網（看姿勢）
@@ -391,7 +418,7 @@ function itStow() {
 }
 function itAimTick() {
   const b = VM.ball && VM.ball.m;
-  if (!itOn() || itMyTeam() < 0 || walk.hold || RP.on || (b && b.position.y < 5 && Math.hypot(b.position.x - walk.x, b.position.z - walk.z) < 3.5)) { itStow(); return; }   // 球靠近：先收起來打球（左鍵要還給攻擊）
+  if (!itOn() || itMyTeam() < 0 || walk.hold || RP.on) { itStow(); return; }   /* 12-07 使用者：丟一丟瞄準被取消 → 球靠近不再自動收起來（要打球再按一次 R 收） */
   const M = itAimMeshes(), A = itAimTarget(IT.hold); IT.aimT = A.T;
   const hand = M.hand[IT.hold] || (M.hand[IT.hold] = itMesh(IT.hold)), gk = clamp((performance.now() - (IT.holdT || 0) - 150) / 150, 0, 1);   // 剛拿出來手還在身體後面、離第三人稱鏡頭很近會看起來超大（12-07 使用者）→ 前 0.15 秒先藏起來，再 0.15 秒長到原尺寸
   hand.scale.setScalar((IT.hold === 'banana' ? 0.7 : 1) * (0.3 + 0.7 * gk)); hand.visible = gk > 0;   // 手上的香蕉小一點（地上的放大是為了看得到）
@@ -443,11 +470,11 @@ function itRecv(d, from) {
     IT.pans.delete(d.by); if (d.by === vmMe()) IT.pan = 0;
   } else if (d.k === 'pan') { IT.pans.set(d.by, now + PAN_MS); itSfx('pan', itHead(d.by, new THREE.Vector3())); }
   else if (d.k === 'wet' || d.k === 'pop' || d.k === 'slip') {
-    const b = IT.bananas.get(d.bid); if (b) itBananaGone(b);
+    { const b = d.bid && IT.bananas.get(d.bid); if (b) itBananaGone(b); }   /* 12-07 使用者：香蕉被踩到（滑倒或打破護盾）才消失，沒人踩就留到死球 */
     const h = itHead(d.by, new THREE.Vector3());
-    if (d.k === 'pop') { IT.shields.delete(d.by); if (h) itBurst(h.setY(h.y - 0.5), '#7FE8FF', 22); itSfx('pop', h); }
+    if (d.k === 'pop') { const tm = vmTeamOf(d.by); for (const id of [...IT.shields.keys()]) if (id === d.by || vmTeamOf(id) === tm) IT.shields.delete(id); if (tm >= 0 && tm === itMyTeam()) IT.shield = 0; for (const [id, st] of IT.ai) if (vmTeamOf(id) === tm) st.shield = 0; if (h) itBurst(h.setY(h.y - 0.5), '#7FE8FF', 22); itSfx('pop', h); }
     else if (d.k === 'wet' && h) { if (!(d.by === vmMe() && itFP())) itBurst(h, '#CFEAFF', 10); if (d.by === vmMe()) itSfx('splat', null); }   // 第一人稱自己被噴：水花碎片會整塊擋在鏡頭前，只留畫面上的水
-    else if (d.k === 'slip') itSfx('slip', d.by === vmMe() ? null : h);
+    else if (d.k === 'slip') { itSfx('slip', d.by === vmMe() ? null : h); if (VM.ai.has(d.by)) itAiSlipStart(d.by); }   // 電腦踩到：每台都畫它摔倒（伺服器裁判時電腦位置是伺服器給的）
   }
 }
 { const prev = netOnMessage; netOnMessage = function (t, d, from) { if (t === 'fun-item') { if (from !== NET.me) itRecv(d, from); return; } return prev.call(this, t, d, from); }; }   /* 連線時才 subscribe，所以包一層就好，不用改 07-net */
@@ -461,39 +488,67 @@ function itNewRally() {   // 死球、開新的一球：場上、手上、飛行
   for (const b of IT.bananas.values()) if (b.m.parent) b.m.parent.remove(b.m);
   for (const k of ['fly', 'bananas', 'shields', 'pans']) IT[k].clear();
   Object.assign(IT, { have: [], shield: 0, pan: 0 });
+  if (IT.pblk) { IT.pblk = 0; const a = walk.air; if (a && a.pan) { a.g = JUMP_G; a.vy = -1; } }   /* 舉鍋中死球：馬上放下來落地（不然人卡在舉鍋、發球拿不到球） */
   for (const st of IT.ai.values()) { st.have = []; st.shield = 0; }
   if (itMyTeam() >= 0) itGive();
   if (itAiOwner()) for (const id of VM.ai.keys()) itAiGive(id);
 }
+// ---- 護盾保護全隊（12-08 使用者：開了就保護全隊）：同隊有人的護盾還在 → 這隊誰被打到都擋掉一次，擋掉後整隊的護盾一起破
+function itTeamShield(team, now = performance.now()) { if (team < 0) return null; for (const [id, t] of IT.shields) if (t > now && vmTeamOf(id) === team) return id; return null; }
 // ---- 打到人
 function itHitMe(fid, bid) {
-  if (IT.shield > performance.now()) { IT.shield = 0; itSend({ k: 'pop', fid, bid }); return false; }
+  if (itTeamShield(itMyTeam())) { itSend({ k: 'pop', fid, bid }); return false; }
   itSend({ k: fid ? 'wet' : 'slip', fid, bid }); return true;
 }
 function itHitAi(id, fid, bid) {
-  const s = itAi(id); if (s.shield > performance.now()) { s.shield = 0; itSend({ k: 'pop', by: id, fid, bid }); return; }
-  itSend({ k: fid ? 'wet' : 'slip', by: id, fid, bid });
+  if (itTeamShield(vmTeamOf(id))) { itSend({ k: 'pop', by: id, fid, bid }); return; }
+  if (!fid) itAiSlipStart(id);   // 先算好往哪邊倒，連同姿勢一起送（伺服器照這個姿勢）
+  itSend({ k: fid ? 'wet' : 'slip', by: id, fid, bid, pose: fid ? undefined : (IT.slip.get(id) || {}).pose });   // 伺服器裁判時伺服器收到 slip 也會讓電腦躺下（server/match/host.mjs）
   const a = VM.ai.get(id); if (!a || !VM.host) return;
-  a.kt = Math.max(a.kt || 0, fid ? 0.6 : 1.5);
+  if (fid) a.kt = Math.max(a.kt || 0, 0.6); else { a.down = SLIP_MS / 1000; a.downPose = (IT.slip.get(id) || {}).pose || 10; }   // 滑倒：整段倒地時間不能動、不能碰球（engine/ai.js a.down）
   if (!fid) {   // 踩到香蕉：照走過去的方向滑出去摔倒（往前＝魚躍倒、往旁邊＝側倒；12-07 使用者：不會往前走卻往後滑）
-    const v = Math.hypot(a.vx || 0, a.vz || 0); a.pose = 10; a.swingT = 1.5; if (v <= 0.3) return;
+    const v = Math.hypot(a.vx || 0, a.vz || 0); if (v <= 0.3) return;
     a.vx *= 2.6 / v; a.vz *= 2.6 / v;
-    const [x0, z0] = vmW(a.x, a.z), [x1, z1] = vmW(a.x + a.vx, a.z + a.vz), dx = x1 - x0, dz = z1 - z0, d = Math.hypot(dx, dz) || 1;
-    a.av.g.getWorldDirection(IT_V4); const fwd = (dx * IT_V4.x + dz * IT_V4.z) / d, right = (dx * -IT_V4.z + dz * IT_V4.x) / d;
-    if (fwd < Math.cos(0.7)) a.pose = right > 0 ? 11 : 12;
   }   // 踩到香蕉：借撲救倒地的姿勢摔一跤、往前滑   // 本機在算 AI 才能讓它停住（伺服器裁判時 AI 不受影響）
 }
+// 電腦踩到香蕉（12-07 使用者：對方踩到都不會滑倒）：伺服器當裁判時電腦的位置、動作是伺服器給的，本機改不了它 →
+//   每台自己畫：照它走的方向滑出去 1.3 m、借撲救倒地姿勢（10 魚躍／11、12 側倒）躺 SLIP_MS，起來後 0.35 秒滑回伺服器的位置
+function itAiSlipStart(id) {
+  const a = VM.ai.get(id); if (!a || !a.av) return;
+  const g = a.av.g, L = IT.aiLast.get(id); let dx = L ? g.position.x - L.x : 0, dz = L ? g.position.z - L.z : 0, d = Math.hypot(dx, dz);
+  g.getWorldDirection(IT_V4); if (d < 1e-3) { dx = IT_V4.x; dz = IT_V4.z; d = Math.hypot(dx, dz) || 1; }
+  dx /= d; dz /= d; const fwd = dx * IT_V4.x + dz * IT_V4.z, right = dx * -IT_V4.z + dz * IT_V4.x;
+  IT.slip.set(id, { t0: performance.now(), x: g.position.x, z: g.position.z, dx, dz, pose: fwd >= Math.cos(0.7) ? 10 : right > 0 ? 11 : 12, ry: g.rotation.y });
+}
+function itAiSlipAt(st, now, out) { const u = Math.min(1, (now - st.t0) / 550), e = 1 - (1 - u) * (1 - u); out[0] = st.x + st.dx * 1.3 * e; out[1] = st.z + st.dz * 1.3 * e; return out; }
+{ const prev = vmAiPlayback; vmAiPlayback = function (a, dt, now, ox, oz) {   // 加入者（伺服器裁判）：倒地時照本機畫的位置和姿勢
+  const r = prev.apply(this, arguments), st = IT.slip.get(a.id); if (!st) return r;
+  const t = now - st.t0;
+  if (t < SLIP_MS) { a.pose = st.pose; a.poseT = st.pose === 24 ? t / 1000 : Math.min(t / 1000, 1.25); return itAiSlipAt(st, now, [0, 0]); }
+  const k = Math.min(1, (t - SLIP_MS) / 350), q = itAiSlipAt(st, now, [0, 0]); if (k >= 1) IT.slip.delete(a.id);
+  return [q[0] + (r[0] - q[0]) * k, q[1] + (r[1] - q[1]) * k];
+}; }
+{ const prev = vmRenderAi; vmRenderAi = function (dt) {   // 主機：電腦真的停住（a.kt），畫面上倒地照撲救姿勢、躺滿 SLIP_MS
+  const now = performance.now(), keep = [];
+  if (FUN.mode === 'items') for (const a of VM.ai.values()) {
+    if (a.av) IT.aiLast.set(a.id, { x: a.av.g.position.x, z: a.av.g.position.z });
+    const st = IT.slip.get(a.id); if (!st || !VM.host) continue;
+    const t = now - st.t0; if (t >= SLIP_MS) { IT.slip.delete(a.id); continue; }
+    keep.push([a, a.pose, a.swingT]); a.pose = st.pose; a.swingT = st.pose === 24 ? 1.25 - t / 1000 : Math.max(0.001, 1.25 - t / 1000);
+  }
+  try { return prev.apply(this, arguments); } finally { for (const [a, p, s2] of keep) { a.pose = p; a.swingT = s2; } }
+}; }
 function itWaterLand(f) {   // 水球落地炸開：SPLASH_R 內（水平距離）的人全部中（每台判斷自己，AI 由房主判斷）
   const p = f.T, me = vmMe(), mt = vmTeamOf(me), near = (id) => { const h = itHead(id, IT_V3); return h && Math.hypot(p.x - h.x, p.z - h.z) < SPLASH_R; };
   if (mt >= 0 && mt !== f.team && near(me)) { if (itHitMe(f.id, null)) itWet(); }
   if (itAiOwner()) for (const id of VM.team[1 - f.team] || []) if (VM.ai.has(id) && near(id)) itHitAi(id, f.id, null);
 }
-function itBananaCheck(b) {
-  const me = vmMe(), mt = vmTeamOf(me);
-  if (mt >= 0 && mt !== b.team && !walk.air && !walk.dive && !(walk.down > 0) && Math.hypot(walk.x - b.x, walk.z - b.z) < 0.42) { if (itHitMe(null, b.id)) itSlipMe(); return; }
+function itBananaCheck(b) {   // 香蕉留在地上到死球：同一個人滑倒後要先離開香蕉、過 SLIP_MS＋1 秒才會再踩到
+  const me = vmMe(), mt = vmTeamOf(me), now = performance.now(), ok = (id) => !(b.cd.get(id) > now);
+  if (mt >= 0 && mt !== b.team && ok(me) && !walk.air && !walk.dive && !(walk.down > 0) && Math.hypot(walk.x - b.x, walk.z - b.z) < 0.42) { b.cd.set(me, now + SLIP_MS + 1000); if (itHitMe(null, b.id)) itSlipMe(); return; }
   if (itAiOwner()) for (const id of VM.team[1 - b.team] || []) {
-    const a = VM.ai.get(id); if (!a || !a.av || (a.y || 0) > 0.05) continue;
-    const p = a.av.g.position; if (Math.hypot(p.x - b.x, p.z - b.z) < 0.42) { itHitAi(id, null, b.id); return; }
+    const a = VM.ai.get(id); if (!a || !a.av || (a.y || 0) > 0.05 || !ok(id) || IT.slip.has(id)) continue;
+    const p = a.av.g.position; if (Math.hypot(p.x - b.x, p.z - b.z) < 0.42) { b.cd.set(id, now + SLIP_MS + 1000); itHitAi(id, null, b.id); return; }
   }
 }
 function itSlipMe() {   // 踩到香蕉：照「走過去的方向」滑出去摔倒（借撲救倒地的動作），倒地多躺一下
@@ -502,7 +557,7 @@ function itSlipMe() {   // 踩到香蕉：照「走過去的方向」滑出去�
   walk.dive = { t: 0, vx: dx * 3.2, vz: dz * 3.2 }; walk.bodyYaw = walk.yaw;   // 倒地時身體方向鎖住（跟撲救一樣）
   walk.diveDir = Math.atan2(dx * -Math.cos(walk.yaw) + dz * Math.sin(walk.yaw), dx * -Math.sin(walk.yaw) + dz * -Math.cos(walk.yaw));   // 身體座標（跟 vbDive 一樣）
   walk.diveFish = Math.abs(walk.diveDir) <= 0.7; if (!walk.diveFish) walk.diveDir = (Math.sin(walk.diveDir) < 0 ? -1 : 1) * Math.PI / 2;
-  setTimeout(() => { walk.down = Math.max(walk.down || 0, 1.1); }, 470);
+  setTimeout(() => { walk.down = Math.max(walk.down || 0, 2.3); }, 470);   // 12-07 使用者：要比撲救跌倒還久（撲救 1.1 秒）
 }
 function itWet() {   // 12-07 使用者：一大片水糊在鏡頭上、視線超模糊（不要一顆一顆、不要立體）：整片背景模糊＋不規則邊緣，最後 1 秒慢慢退
   let el = document.getElementById('fun-wet');
@@ -541,7 +596,7 @@ function itFlyEnd(f, landed) {
   if (f.it === 'banana') {
     itSfx('peel', f.T);
     const m = itMesh('banana'); itPeelDroop(m, 0); m.rotation.set(0, Math.random() * 6.28, 0); m.position.set(f.T.x, 0.005, f.T.z); scene.add(m);
-    IT.bananas.set(f.id, { id: f.id, m, x: f.T.x, z: f.T.z, team: f.team, until: performance.now() + BANANA_MS });
+    IT.bananas.set(f.id, { id: f.id, m, x: f.T.x, z: f.T.z, team: f.team, cd: new Map() });
   } else { itSfx('splash', f.T); itBurst(f.T.clone().setY(0.15), '#CFEAFF', 34); itPuddle(f.T); if (itOn()) itWaterLand(f); }
 }
 // 水球落地：地上一圈水往外擴散到 SPLASH_R 再淡掉（別人看得出炸在哪、多大）
@@ -569,7 +624,8 @@ function itFxTick(dt) {
 // 護盾泡泡、平底鍋：大家都看得到（自己第一人稱時：護盾＝畫面邊緣一圈青光，平底鍋起跳攔網時舉在頭上）
 function itVisuals(now) {
   const want = new Set();
-  for (const [id, t] of IT.shields) { if (t < now) IT.shields.delete(id); else want.add(id + '|s'); }
+  const shEnd = new Map();   // 護盾保護全隊：泡泡罩在開護盾那隊每個人身上
+  for (const [id, t] of IT.shields) { if (t < now) { IT.shields.delete(id); continue; } const tm = vmTeamOf(id); for (const m of tm >= 0 ? VM.team[tm] || [] : [id]) { if (!m) continue; if (!(shEnd.get(m) > t)) shEnd.set(m, t); want.add(m + '|s'); } }
   for (const [id, t] of IT.pans) { if (t < now) IT.pans.delete(id); else want.add(id + '|p'); }
   for (const [k, m] of IT.vis) if (!want.has(k)) { scene.remove(m); IT.vis.delete(k); }
   const fp = itFP(), rp = typeof RP !== 'undefined' && RP.on, rot = VM.c ? (VM.c.rot * Math.PI) / 180 : 0;
@@ -578,12 +634,13 @@ function itVisuals(now) {
     let m = IT.vis.get(k); if (!m) { m = t === 's' ? new THREE.Mesh(IT_GEO.bubble, IT_MAT.shield) : itMesh('pan'); scene.add(m); IT.vis.set(k, m); }
     const h = itHead(id, IT_V3), self = id === vmMe(); if (!h) { m.visible = false; continue; }
     if (rp) { m.visible = false; continue; }   // 重播時不畫（位置是現在的，不是重播裡的）
-    if (t === 's') { const left = IT.shields.get(id) - now; m.visible = !(self && fp) && (left > 2000 || Math.floor(now / 160) % 2 === 0); m.position.set(h.x, h.y - 0.6, h.z); m.rotation.y = now / 1400; continue; }   /* 最後 2 秒閃 */
+    if (t === 's') { const left = (shEnd.get(id) || 0) - now; m.visible = !(self && fp) && (left > 2000 || Math.floor(now / 160) % 2 === 0); m.position.set(h.x, h.y - 0.75, h.z); m.rotation.y = now / 1400; continue; }   /* 最後 2 秒閃 */
     itPanVis(m, id, self, fp, now, h, rot);
   }
   let sh = document.getElementById('fun-shield');
-  const on = IT.shield > now && fp && itOn() && !rp && (IT.shield - now > 2000 || Math.floor(now / 160) % 2 === 0);
-  if (on && !sh) { sh = document.createElement('div'); sh.id = 'fun-shield'; sh.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:29;box-shadow:inset 0 0 60px 14px rgba(127,232,255,.45);border-radius:18px'; document.body.append(sh); }
+  const tsh = itTeamShield(itMyTeam(), now), tEnd = tsh ? IT.shields.get(tsh) : 0;   // 隊友開的護盾也會罩到自己
+  const on = !!tsh && fp && itOn() && !rp && (tEnd - now > 2000 || Math.floor(now / 160) % 2 === 0);
+  if (on && !sh) { sh = document.createElement('div'); sh.id = 'fun-shield'; sh.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:29;box-shadow:inset 0 0 0 3px rgba(190,250,255,.7),inset 0 0 90px 34px rgba(110,228,255,.62);background:radial-gradient(ellipse 75% 70% at 50% 50%,rgba(127,232,255,0) 60%,rgba(127,232,255,.16) 100%)';   /* 12-08 使用者：第一人稱看不到青光 → 加粗加亮 */ document.body.append(sh); }
   if (sh) sh.hidden = !on;
 }
 // ---- 畫面上的道具欄：大的＝下一個要用的（電腦右下角標 R）、小的＝第二個；旁邊 5 個點＝碰球進度
@@ -596,10 +653,10 @@ function itHud(now) {
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (IT.hold) itThrow(); else itUse(); });
   }
   const el = IT.el; if (el.hidden !== !show) el.hidden = !show; if (!show) return;
-  const pan = IT.pan > now, shield = IT.shield > now, sig = [IT.have.join(), IT.touch, IT.hold || '', shield, pan].join('|');
+  const pan = IT.pan > now, shield = !!itTeamShield(itMyTeam(), now), sig = [IT.have.join(), IT.touch, IT.hold || '', shield, pan].join('|');
   if (sig !== IT.sig) {
     IT.sig = sig; const [a, b] = IT.have;
-    el.innerHTML = `<div class="fi-slot${a ? '' : ' empty'}${IT.hold ? ' on' : ''}">${a ? IT_ICON[a] : ''}${a && !PHONE_VIEW ? '<b>R</b>' : ''}</div>${b ? `<div class="fi-slot sm">${IT_ICON[b]}</div>` : ''}${shield ? '<span class="fi-act">🛡️</span>' : ''}${pan ? '<span class="fi-act">🍳</span>' : ''}`;
+    el.innerHTML = `<div class="fi-slot${a ? '' : ' empty'}${IT.hold ? ' on' : ''}">${a ? IT_ICON[a] : ''}${a && !PHONE_VIEW ? '<b>R</b>' : ''}</div>${b ? `<div class="fi-slot sm">${IT_ICON[b]}</div>` : ''}${shield ? `<span class="fi-act">${IT_ICON.shield}</span>` : ''}${pan ? `<span class="fi-act">${IT_ICON.pan}</span>` : ''}`;
   }
   if (frameNo % 30 === 0 || !el.style.top) {   // 放在隊友小地圖下面
     const map = document.getElementById('team-map'), r = map && !map.hidden ? map.getBoundingClientRect() : null, ur = el.offsetParent ? el.offsetParent.getBoundingClientRect() : { top: 0, left: 0 };
@@ -618,7 +675,8 @@ function itAiTick(now) {
     const a = VM.ai.get(id), team = vmTeamOf(id); if (!a || !a.av || team < 0) continue;
     const kind = s.have[0], sd = vmSide(team), p = a.av.g.position;
     if (kind === 'shield') {
-      for (const f of IT.fly.values()) if (f.team !== team && Math.hypot(f.T.x - p.x, f.T.z - p.z) < SPLASH_R + 0.6) { s.have.shift(); s.shield = now + SHIELD_MS; itSend({ k: 'shield', on: 1, by: id }); break; }
+      if (itTeamShield(team, now)) continue;   // 隊上已經有護盾了，留著下一次
+      for (const f of IT.fly.values()) if (f.team !== team && (VM.team[team] || []).some((m) => { const h = m && itHead(m, IT_V3); return h && Math.hypot(f.T.x - h.x, f.T.z - h.z) < SPLASH_R + 0.6; })) { s.have.shift(); s.shield = now + SHIELD_MS; itSend({ k: 'shield', on: 1, by: id }); break; }
       continue;
     }
     if (!P || P.t < 0.7 || P.t > 2.6 || tt[team] > now || !VM.touch || VM.touch.serve || VM.touch.team !== team) continue;   // 發球那一下不丟（看起來像開局就丟）；自己這隊把球打過去才丟
@@ -637,6 +695,42 @@ function itAiTick(now) {
     itSend({ k: 'throw', by: id, id: id + ':' + ++IT.seq, it: kind, s: itV3(S), t: itV3(T), h: itR2(hh), dur: itR2(dur) });
   }
 }
+// ---- 精華影片／重播也要有道具（12-07 使用者：精華影片上沒有看到道具效果）
+//   錄每一格時順便記：飛行中的道具、地上的香蕉、水花圈、護盾泡泡和平底鍋（照當下畫面上的位置方向）；電腦滑倒中的動作改成倒地
+//   重播時照記下來的畫一份（現場的道具先藏起來），重播結束收掉
+const itQ = (v) => +v.toFixed(3);
+{ const prev = recFrame; recFrame = function () {
+  const F = prev.apply(this, arguments);
+  if (FUN.mode !== 'items' || !F) return F;
+  const it = { f: [], b: [], w: [], v: [] };
+  for (const f of IT.fly.values()) it.f.push([f.it, itQ(f.m.position.x), itQ(f.m.position.y), itQ(f.m.position.z), itQ(f.m.rotation.x), itQ(f.m.rotation.z)]);
+  for (const b of IT.bananas.values()) it.b.push([itQ(b.x), itQ(b.z), itQ(b.m.rotation.y)]);
+  for (const q of IT.fx) if (q.puddle) it.w.push([itQ(q.m.position.x), itQ(q.m.position.z), itQ(q.m.scale.x), itQ(q.m.material.opacity)]);
+  for (const [k, m] of IT.vis) if (m.visible) { const t = k.slice(k.lastIndexOf('|') + 1); it.v.push([t, itQ(m.position.x), itQ(m.position.y), itQ(m.position.z), itQ(m.quaternion.x), itQ(m.quaternion.y), itQ(m.quaternion.z), itQ(m.quaternion.w), itQ(m.scale.x)]); }
+  if (IT.slip.size) for (const r of F.p) { const st = IT.slip.get(r[0]); if (st && performance.now() - st.t0 < SLIP_MS) r[5] = st.pose; }   // 電腦滑倒：重播也倒地
+  if (it.f.length || it.b.length || it.w.length || it.v.length) F.it = it;
+  return F;
+}; }
+const IT_RP = { g: null, pool: new Map(), live: true };
+function itRpMesh(key, make) { let m = IT_RP.pool.get(key); if (!m) { m = make(); IT_RP.g.add(m); IT_RP.pool.set(key, m); } m.visible = true; return m; }
+function itRpLive(show) {   // 重播時藏現場的道具
+  if (IT_RP.live === show) return; IT_RP.live = show;
+  for (const f of IT.fly.values()) f.m.visible = show; for (const b of IT.bananas.values()) b.m.visible = show; for (const q of IT.fx) q.m.visible = show;
+}
+{ const prev = updateReplay; updateReplay = function () {
+  const r = prev.apply(this, arguments);
+  try {
+    if (!RP.on || !RP.A) { if (IT_RP.g) IT_RP.g.visible = false; itRpLive(true); return r; }
+    if (!IT_RP.g) { IT_RP.g = new THREE.Group(); IT_RP.g.renderOrder = 2; } if (!IT_RP.g.parent) scene.add(IT_RP.g); IT_RP.g.visible = true; itRpLive(false);
+    for (const m of IT_RP.pool.values()) m.visible = false;
+    const [f0] = rpFrameAt(RP.t), it = f0 && f0.it; if (!it) return r;
+    it.f.forEach((q, i) => { const m = itRpMesh('f' + i + q[0], () => itMesh(q[0])); m.position.set(q[1], q[2], q[3]); m.rotation.set(q[4], 0, q[5]); });
+    it.b.forEach((q, i) => { const m = itRpMesh('b' + i, () => { const o = itMesh('banana'); itPeelDroop(o, 0); return o; }); m.position.set(q[0], 0.005, q[1]); m.rotation.set(0, q[2], 0); });
+    it.w.forEach((q, i) => { const m = itRpMesh('w' + i, () => { const o = new THREE.Mesh(IT_GEO.puddle, new THREE.MeshBasicMaterial({ color: '#9FE3FF', transparent: true, depthWrite: false, side: THREE.DoubleSide })); o.rotation.x = -Math.PI / 2; return o; }); m.position.set(q[0], 0.05, q[1]); m.scale.setScalar(q[2]); m.material.opacity = q[3]; });
+    it.v.forEach((q, i) => { const m = itRpMesh('v' + i + q[0], () => q[0] === 's' ? new THREE.Mesh(IT_GEO.bubble, IT_MAT.shield) : itMesh('pan')); m.position.set(q[1], q[2], q[3]); m.quaternion.set(q[4], q[5], q[6], q[7]); m.scale.setScalar(q[8]); });
+  } catch (e) { /* 道具畫不出來不影響重播 */ }
+  return r;
+}; }
 // ---- 房主設定的球速：道具模式鎖在「慢」
 { const prev = renderRoomRules; renderRoomRules = function () { const r = prev.apply(this, arguments); try { if (ROOM && ROOM.snapshot && ROOM.snapshot.fun === 'items') { const el = $('room-speed'); el.value = String(IT_TS); el.disabled = true; } } catch (_) { /* 介面出錯不影響比賽 */ } return r; }; }
 // ---- 每格
@@ -644,7 +738,8 @@ function itTick() {
   if (IT.f === frameNo) return; IT.f = frameNo;
   if (FUN.mode !== 'items') return;
   const now = performance.now(), dt = Math.min(0.05, IT.t ? (now - IT.t) / 1000 : 0); IT.t = now;
-  if (VB.ts !== IT_TS) VB.ts = IT_TS;   // 道具模式球速一律慢（每台都這樣設，預測、AI 才對得上）
+  if (!RP.on && IT_RP.g && IT_RP.g.visible) { IT_RP.g.visible = false; itRpLive(true); }   /* 12-08 手機回報「鍋子用完卡在網子上」：重播收掉後 updateReplay 不會再跑，重播用的道具（最後一格的鍋子）一直留著、現場道具也一直藏著 → 這裡收 */
+  if (VB.ts !== IT_TS) VB.ts = IT_TS;   // 道具模式球速一律最慢（每台都這樣設，預測、AI 才對得上）
   if (itOn()) { const key = [VM.setNo, VM.sets && VM.sets.join('-'), VM.sc && VM.sc.join('-')].join('|'); if (key !== IT.setKey) { IT.setKey = key; itNewRally(); } }   // 比分一變＝死球
   for (const f of [...IT.fly.values()]) {
     const u = (now - f.t0) / (f.dur * 1000); f.m.rotation.x += dt * 9; f.m.rotation.z += dt * 5;
@@ -658,7 +753,7 @@ function itTick() {
     itPos(f, Math.min(1, u), f.m.position);
     if (u >= 1 && IT.fly.has(f.id)) itFlyEnd(f, true);
   }
-  for (const b of [...IT.bananas.values()]) { if (now > b.until) itBananaGone(b); else if (itOn() && IT.bananas.has(b.id)) itBananaCheck(b); }
+  for (const b of [...IT.bananas.values()]) if (itOn()) itBananaCheck(b);   /* 12-07 使用者：香蕉要到死球才消失（itNewRally 清） */
   if (IT.hold) itAimTick();
   if (IT.pblk && now > IT.pblk) { IT.pblk = 0; const a = walk.air; if (a && a.pan) { a.g = JUMP_G; a.vy = -1; } if (IT.pan > now && IT.pblkT0 === IT.panT0) itSend({ k: 'pan', off: 1 }); }   /* 只收掉舉鍋那時手上那一支（中途換新鍋不會被吃掉） */   // 舉鍋結束：交給落地那段收手；平底鍋用一次就沒了（12-07 使用者：道具觸發一次就會消失）
   if (itFP()) {   /* 第一人稱拿道具要看得到手：平底鍋＝兩手握拳握柄（panHold）、水球香蕉＝拿在右手（hold） */
@@ -677,7 +772,7 @@ function funItems(on) {   // 07-z-fun-mode 的 funModeChanged 呼叫：開始、
   for (const b of IT.bananas.values()) if (b.m.parent) b.m.parent.remove(b.m);
   for (const m of IT.vis.values()) scene.remove(m);
   for (const q of IT.fx) scene.remove(q.m);
-  for (const k of ['fly', 'bananas', 'shields', 'pans', 'vis', 'ai', 'last']) IT[k].clear();
+  for (const k of ['fly', 'bananas', 'shields', 'pans', 'vis', 'ai', 'last', 'slip']) IT[k].clear();
   Object.assign(IT, { have: [], touch: 0, setKey: null, shield: 0, pan: 0, wetT: 0, fx: [], sig: '' });
   const w = document.getElementById('fun-wet'); if (w) w.style.opacity = '0'; if (IT.drops) { for (const o of IT.drops) o.d.remove(); IT.drops = []; }
   const sh = document.getElementById('fun-shield'); if (sh) sh.hidden = true;

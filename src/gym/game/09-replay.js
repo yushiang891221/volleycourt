@@ -252,7 +252,7 @@ function updateReplay(dt) {
     av.g.position.set(X, 0, Z); av.g.rotation.y = yaw + dy * k + Math.PI; av.body.position.y = y + (q[3] - y) * k;
     av.phase += dt * Math.min(12, sp * 5.5) * RP.speed;
     if (av.poseC !== poseC) { av.poseC = poseC; av.poseT = 0; } av.poseT = (av.poseT || 0) + dt * RP.speed;
-    av.fall = poseC >= 10 && poseC <= 12 ? { a: 1, d: DIVE_D[poseC - 10] } : null;
+    av.fall = poseC >= 10 && poseC <= 12 ? { a: 1, d: DIVE_D[poseC - 10] } : poseC === 24 ? { a: 1, d: 0, fish: 'slip' } : null;
     avDrive(av, poseC === 9 ? avBlockPose((bs || 0) + ((q[9] || 0) - (bs || 0)) * k) : avPoseOf(poseC, av.poseT / 0.45), 0.4, sp, av.body.position.y > 0.08);
   }
   for (const [id, av] of RP.actors) if (!seen.has(id)) av.g.visible = false;
@@ -419,7 +419,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   if (!HL.buf.length || RP.on || HL.tr || !VM.on) return false;
   const end = HL.buf[HL.buf.length - 1].t, fr = HL.buf.filter((f) => f.t >= end - 9.5);
   if (fr.length < 30) return false;
-  const t0 = fr[0].t, snd = HL.snd.filter((e) => e.t >= t0 && e.t <= end), frames = fr.map((f) => ({ t: f.t - t0, b: f.b, p: f.p })), d = frames[frames.length - 1].t, land = d - HL_POST;
+  const t0 = fr[0].t, snd = HL.snd.filter((e) => e.t >= t0 && e.t <= end), frames = fr.map((f) => ({ t: f.t - t0, b: f.b, p: f.p, it: f.it })), d = frames[frames.length - 1].t, land = d - HL_POST;
   const touch = snd.filter((e) => HL_TOUCH.has(e.k) && e.t - t0 < land - 0.05), real = touch.filter((e) => e.k === kind).pop() || touch.pop();   // 得分那一下：用真的有出聲的擊球
   const hit = real ? { t: real.t - t0 } : recAnalyze(frames, []).hits.filter((h) => h.t < land - 0.05).pop();   // 沒記到才從球路猜
   // 剪輯規則（2026-12-02 使用者同意）：ACE 從拋球開始；攔網得分從對方舉球開始；攻擊得分從我方這一波的第一下（接發／防守）開始；
@@ -434,7 +434,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
     else { let j = i; while (j > 0 && T[j - 1].team === team) j--; st = T[j].r - 0.8; const p = T[j - 1]; if (p && p.team !== team && p.k === 'spike' && p.spd >= 14) st = p.r - 1.0; }
   }
   const start = Math.max(0, st, d - HL_MAX);
-  const clip = frames.filter((f) => f.t >= start).map((f) => ({ t: f.t - start, b: f.b, p: f.p }));
+  const clip = frames.filter((f) => f.t >= start).map((f) => ({ t: f.t - start, b: f.b, p: f.p, it: f.it }));   /* it＝道具模式的道具（07-z-fun-items） */
   hlAddToss(clip);
   const me = !!by && by === vmMe(), name = by ? (me ? '你' : vmName(by)) : '';
   const c = { snd: snd.filter((e) => e.t - t0 >= start).map((e) => ({ ...e, t: e.t - t0 - start })), frames: clip, by: me ? 'me' : by, hit: hit ? hit.t - start : null, title: by ? `${name} ${HL_KIND[kind] || ''}得分` : '得分', kind, court: VM.c ? { x: VM.c.x, z: VM.c.z, rot: VM.c.rot || 0 } : null, m: HL.matchNo || 0 };   // m＝第幾場（不同場的電腦會用一樣的代號）
@@ -496,7 +496,7 @@ function hlOpen0(clips, rec) {
   const F = [], segs = [], snd = []; let t = 0;
   for (const c of clips) {
     const rid = (id) => (!c.m || id === 'me' ? id : `${c.m}:${id}`);   // 留到下一場的片段：電腦代號加上場次，重播才不會拿這場同代號電腦的樣子
-    for (const f of c.frames) F.push({ t: t + f.t, b: f.b, p: c.m ? f.p.map((r) => [rid(r[0]), ...r.slice(1)]) : f.p });
+    for (const f of c.frames) F.push({ t: t + f.t, b: f.b, it: f.it, p: c.m ? f.p.map((r) => [rid(r[0]), ...r.slice(1)]) : f.p });
     const d = c.frames[c.frames.length - 1].t;
     for (const e of c.snd || []) snd.push({ ...e, t: t + e.t });
     segs.push({ t0: t, t1: t + d, by: c.by && rid(c.by), hit: c.hit != null ? t + c.hit : null, title: c.title, kind: c.kind, court: c.court });

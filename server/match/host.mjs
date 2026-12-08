@@ -30,7 +30,7 @@ export class MatchHost {
   }
   // d：{ c: {id, x, z, rot}, sg, six, count, seats: [[id|null…],[…]], rules: {speed, …} }
   start(d) {
-    this.result = null;
+    this.result = null; this.fun = d && d.rules && typeof d.rules.fun === 'string' ? d.rules.fun : null;   // 娛樂模式（道具模式才收 fun-item）
     const g = this.g, st = g.state;
     if (!d || !d.c || !Array.isArray(d.seats) || d.seats.length !== 2) throw new Error('開賽資料不完整');
     // 場上只留這場比賽的球場。伺服器的場館檔是舊的（球場在別的位置、橫著放），網頁的球場編號又是每次載入隨機給的、一定對不到：
@@ -38,7 +38,7 @@ export class MatchHost {
     const c = st.items.find(i => i.type === 'vb' && i.id === d.c.id) || { id: String(d.c.id), type: 'vb' };
     st.items = st.items.filter(i => i.type !== 'vb').concat(c);
     Object.assign(c, { x: +d.c.x || 0, z: +d.c.z || 0, rot: +d.c.rot || 0 });   // 用網頁那邊的球場位置
-    if (d.rules) { if (Number.isFinite(d.rules.speed)) g.VB.ts = d.rules.speed; if (g.vmApplyRoomRules) g.vmApplyRoomRules(d.rules); }
+    if (d.rules) { if (Number.isFinite(d.rules.speed)) g.VB.ts = d.rules.speed; if (d.rules.fun === 'items') g.VB.ts = 0.55;   /* 道具模式一律最慢，跟網頁 IT_TS 一樣 */ if (g.vmApplyRoomRules) g.vmApplyRoomRules(d.rules); }
     const seats = d.seats.map(t => t.map(id => (typeof id === 'string' && id ? id : null)));
     this.frameAcks = d.requireFrameAck ? new Map(seats.flat().filter(Boolean).map(id => [id, performance.now()])) : null;
     this.frameTimes.clear(); this.paused = false;
@@ -104,6 +104,20 @@ export class MatchHost {
       return;
     }
     if (this.paused && !['st', 'ping', 'pong'].includes(t)) return;
+    // 道具模式（2026-12-07 使用者：電腦踩到香蕉要真的滑倒）：房主那台判斷電腦踩到香蕉會送 fun-item slip →
+    //   伺服器讓那個電腦躺 2.8 秒（engine/ai.js a.down：不能動、不能碰球）。只收開賽的房主送的、道具模式才收、同一個電腦 4 秒內只算一次
+    if (t === 'fun-item') {
+      // 磁鐵（2026-12-08）：玩家用磁鐵把球吸到手上 → 記下時間，接著那個擊球請求（帶 mag）裁判放寬檢查（game-core vmWireClaim）
+      if (this.fun === 'items' && d && d.k === 'mag' && d.off && [...(this.g.VM.team?.[0] || []), ...(this.g.VM.team?.[1] || [])].includes(from)) { (this.g.VM.magAt || (this.g.VM.magAt = new Map())).set(from, performance.now()); return; }
+      // 電腦用衝刺鞋／彈簧鞋／平底鍋（2026-12-08 使用者：電腦要會用全部道具）：房主那台決定、伺服器照著設在電腦身上（engine/ai.js a.dashT／a.springN、game-core vmBlockTest a.panT）
+      if (this.fun === 'items' && d && ['dash', 'spring', 'pan'].includes(d.k) && !d.off && typeof d.by === 'string' && (!this.owner || from === this.owner)) {
+        const a = this.g.VM.ai.get(d.by), t = this.g.VM.t; if (!a) return;
+        if (d.k === 'dash') a.dashT = t + 8; else if (d.k === 'spring') a.springN = 1; else a.panT = t + 8; return;
+      }
+      if (this.fun !== 'items' || !d || d.k !== 'slip' || typeof d.by !== 'string' || (this.owner && from !== this.owner)) return;
+      const a = this.g.VM.ai.get(d.by), now = performance.now(); if (!a || a.down > 0 || a.y > 0.05 || (a.slipAt != null && now - a.slipAt < 4000)) return;
+      a.slipAt = now; a.down = 2.8; a.downPose = [10, 11, 12, 24].includes(d.pose) ? d.pose : 10; return;
+    }
     if (t === 'match-claim' && process.env.DEBUG_CLAIM === '1') this.debugClaim(d, from);
     const seen = t === 'match-claim' && d && this.g.VM.wire ? this.g.VM.wire.seen.has(`${from}:${d.id}`) : true;
     try { this.g.netOnMessage(t, d, from); } catch (e) { this.log('receive error', t, e && e.message); }

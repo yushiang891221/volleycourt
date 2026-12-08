@@ -74,9 +74,12 @@ export function createAi(G) {
   function vmAiStep(a, dt) {
     const sd = G.vmSide(a.team), b = G.VM.ball, live = G.VM.phase === 'rally' && b && G.balls.includes(b);
     a.swingT = Math.max(0, a.swingT - dt);
-    if (G.VM.phase === 'serve' && G.vmServer() === a.id && G.VM.t > G.VM.serveAt && Math.hypot(a.x - a.tx, a.z - a.tz) < 0.4) { vmAiServe(a); G.VM.serveAt = 1e9; }
+    // 道具模式踩到香蕉滑倒（2026-12-07 使用者）：a.down 秒內躺在地上——不能移動、不能碰球、不能攔網；姿勢 a.downPose（10 魚躍／11、12 側倒）
+    const downNow = a.down > 0; if (downNow) { a.down = Math.max(0, a.down - dt); a.kt = Math.max(a.kt || 0, 0.05); a.appr = false; a.tx = a.x; a.tz = a.z; if (a.down > 0) { a.pose = a.downPose || 10; a.swingT = Math.max(a.swingT, 0.02); } else { a.pose = 0; a.swingT = 0; } }
+    if (!downNow && G.VM.phase === 'serve' && G.vmServer() === a.id && G.VM.t > G.VM.serveAt && Math.hypot(a.x - a.tx, a.z - a.tz) < 0.4) { vmAiServe(a); G.VM.serveAt = 1e9; }
     a.extGo = false;
-    if (live && vmAiExt(a, sd)) { /* 正在救標誌桿外側的球（或對方在救，我不能碰） */ }
+    if (downNow) { /* 滑倒躺在地上：什麼都不做 */ }
+    else if (live && vmAiExt(a, sd)) { /* 正在救標誌桿外側的球（或對方在救，我不能碰） */ }
     else if (G.VM.six) vm6Brain(a, sd, b, live);
     else if (live && vmAiBlock(a, sd, b)) { /* 正在攔網 */ }
     else if (live) {
@@ -112,10 +115,11 @@ export function createAi(G) {
       if (a.y <= 0 && ((ps > 2 && (cs < ps * 0.55 || cosA < 0.6)) || (ps < 1 && cs > 3.2)) && G.VM.t - (a.sqT || 0) > 0.5) { a.sqT = G.VM.t; const [wx, wz] = G.vmW(a.x, a.z); G.sfx('squeak', 0.6 + G.gameRandom() * 0.3, new G.THREE.Vector3(wx, 0.05, wz)); }
       const kf = Math.min(1, dt * 4); a.pvx = (a.pvx || 0) + (a.vx - (a.pvx || 0)) * kf; a.pvz = (a.pvz || 0) + (a.vz - (a.pvz || 0)) * kf; }   // 跟著慢慢走的速度：跟現在差很多＝剛急停／急轉
     // 移動、跳
-    { const v0 = Math.hypot(a.vx, a.vz); const c = G.staCfg(); if (v0 > 3.6 && a.y <= 0) a.sta = Math.max(0, (a.sta ?? 1) - G.staCost('sprint', a.id) * 0.6 * dt); else a.sta = Math.min(1, (a.sta ?? 1) + ((G.VM.phase === 'rally' ? (v0 < 0.5 ? c.regStill : c.regMove) : c.regDead) / 100) * dt); }   // AI 體力：全速跑會耗、停下來慢慢回
-    const spMax = aiLv(a).speed * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1));   // 累了跑比較慢
+    { const v0 = Math.hypot(a.vx, a.vz); const c = G.staCfg(); if (v0 > 3.6 && a.y <= 0 && !(a.dashT > G.VM.t)) a.sta = Math.max(0, (a.sta ?? 1) - G.staCost('sprint', a.id) * 0.6 * dt); else a.sta = Math.min(1, (a.sta ?? 1) + ((G.VM.phase === 'rally' ? (v0 < 0.5 ? c.regStill : c.regMove) : c.regDead) / 100) * dt); }   // AI 體力：全速跑會耗、停下來慢慢回
+    const dashK = a.dashT > G.VM.t ? 1.35 : 1;   // 道具模式衝刺鞋（a.dashT＝穿到什麼時候，07-z-fun-items2／server host.mjs 設）：跑快 35%、不耗體力
+    const spMax = aiLv(a).speed * dashK * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1));   // 累了跑比較慢
     const nav = vmExtNav(a, sd, vmAiYieldRoute(a)), x0 = a.x * sd;
-    const dx = nav.x - a.x, dz = nav.z - a.z, d = Math.hypot(dx, dz), sp = d > 0.05 ? (a.run ? Math.max(spMax, 4.8 * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1))) : Math.min(spMax, d * 5)) : 0, kk = 1 - Math.exp(-dt * (a.run ? 12 : 9));   // 助跑：不減速一路衝到起跳點
+    const dx = nav.x - a.x, dz = nav.z - a.z, d = Math.hypot(dx, dz), sp = d > 0.05 ? (a.run ? Math.max(spMax, 4.8 * dashK * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1))) : Math.min(spMax, d * 5)) : 0, kk = 1 - Math.exp(-dt * (a.run ? 12 : 9));   // 助跑：不減速一路衝到起跳點
     if (a.kt > 0) { a.kt -= dt; if (a.y <= 0) { const fr = Math.exp(-dt * 4); a.vx *= fr; a.vz *= fr; } }   // 被撞開：站不穩的這一下不能控制，慢慢停住
     else if (a.y <= 0) {   /* 2026-12-06 起步要時間：以前 0.1 秒就到全速（像瞬間移動，重扣幾乎都救得到）；改成加速度上限，快的人起步也比較快（助跑不限） */
       let ex = ((d > 0.05 ? dx / d : 0) * sp - a.vx) * kk, ez = ((d > 0.05 ? dz / d : 0) * sp - a.vz) * kk;
@@ -415,7 +419,8 @@ export function createAi(G) {
   function aiEff(a) { return 0.8 + 0.2 * G.clamp((a.sta ?? 1) / 0.3, 0, 1); }
   function aiPay(a, kind) { const f = aiEff(a); a.sta = Math.max(0, (a.sta ?? 1) - G.staCost(kind, a.id)); return f; }
   function aiJump(a, vy, kind) {
-    const v = vy * (0.4 + 0.6 * aiPay(a, kind));
+    let v = vy * (0.4 + 0.6 * aiPay(a, kind));
+    if (kind === 'jump' && a.springN && v > 0) { v *= 1.3; a.springN = 0; }   // 道具模式彈簧鞋：下一次扣球起跳特別高
     if (G.VM.host && a.y <= 0 && a.vy <= 0 && v > 0) {
       const [jx, jz] = G.vmW(a.x, a.z);
       a.jp = { s: (a.jp?.s || 0) + 1, vy: v, g: G.JUMP_G, down: G.VM.six && G.VM.role[a.id] === 'MB' && G.vmPro(a) ? 0.6 : 1, t: G.VM.t, x: +jx.toFixed(2), z: +jz.toFixed(2) };

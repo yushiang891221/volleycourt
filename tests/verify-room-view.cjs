@@ -111,7 +111,10 @@ console.log('PASS 房主規定視角：同步、權限、換房主、舊版相�
   assert(net.includes("view = rules.fun === 'cloth' ? 'first' : rules.view"), '黑布模式一律第一人稱');
   const it = read('src/gym/game/07-z-fun-items.js');
   assert(g.includes("if (mode === 'items') funItems(true);") && html.includes('function funItems(on)') && html.includes('function itArc(S, T)'), '道具模式要接上、gym.html 要重新 build');
-  assert(it.includes('IT_MAX = 2, IT_TOUCH = 5, IT_CLEAR = 0.7') && it.includes('NETS[state.net].h + IT_CLEAR'), '每局 1 個、碰 5 次補、拋物線一定高過網子');
+  const it2 = read('src/gym/game/07-z-fun-items2.js');
+  assert(it.includes('const IT_MAX = 1,') && it.includes('IT_CLEAR = 0.7') && it.includes('NETS[state.net].h + IT_CLEAR'), '每球 1 個、只能用一次、拋物線一定高過網子');
+  assert(it2.includes('function itTossed()') && it2.includes('IT2.q = itOn() && itMyTeam() >= 0') && !it2.includes('itBoxSpawn'), '死球變問號箱、拋球才拉霸轉（不用跑去拿箱子）');
+  assert(it.includes('function itTeamShield(team') && it.includes('if (itTeamShield(itMyTeam())) {'), '護盾保護全隊');
   assert(read('src/gym/game/11-volley-control.js').includes('const BLOCK_HALF = 0.45 * funPanK();'), '平底鍋攔網變寬');
 }
 console.log('verify-room-view fun-mode ok');
