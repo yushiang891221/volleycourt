@@ -162,7 +162,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     },
     set: {
       down(p) {
-        // 12-08 使用者：手機拿掉「跳」鍵 → 球會從頭上過（站著舉碰不到、跳起來碰得到）：按「舉」自動跳起來舉，離地後才開始舉
+        // 12-08 使用者：球會從頭上過（站著舉碰不到、跳起來碰得到）：按「舉」自動跳起來舉，離地後才開始舉
         if (!touchCallTime() && !walk.air && !walk.hold && touchHighBall()) {
           vbJump('attack'); p.jw = true; const t0 = performance.now();
           const wait = () => { if (!p.jw) return; if (!walk.air) { if (performance.now() - t0 < 450) requestAnimationFrame(wait); else p.jw = false; return; } p.jw = false; vbManualSetPrepare(false); if (walk.setAim) { p.man = true; p.mx = p.x; p.my = p.y; TOUCH.setId = p.id; if (p.rel) vbManualSetRelease(); } };
@@ -193,7 +193,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
      瞄準中不換：發球瞄準（拿著球按扣）、手動舉球拖曳瞄準、舉球輪盤——這時手指本來就要拖過別的鈕 */
   const PRESS = new Map(), fake = (e) => ({ type: 'pointerdown', pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, preventDefault() {}, stopPropagation() {} });
   const slideTo = (b, p, e) => {
-    if (p.hold || p.man || SETM.m) return null;
+    if (p.hold || p.man || SETM.m || b.dataset.act === 'bump') return null;   /* 12-08 使用者：按住「接」左右拖是轉手臂，滑到「扣」不能變成扣球 */
     const hit = document.elementFromPoint(e.clientX, e.clientY), t = hit && hit.closest && hit.closest('button[data-act]');
     return t && t !== b && pad.contains(t) && !t.hidden && PRESS.has(t) ? t : null;
   };
@@ -298,7 +298,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   };
 
   // 每格：當下該按的鈕亮起來、「傳」只在閒逛拿球時出現、☰ 和橫放提示
-  const HOT = { jump: 'spike', hit: 'spike', set: 'set', block: 'block' };   /* 12-08 手機沒有「跳」鍵：該起跳時亮「扣」（地上按扣會自己跳） */
+  const HOT = { jump: 'jump', hit: 'spike', set: 'set', block: 'block' };
   const btn = Object.fromEntries([...pad.querySelectorAll('button[data-act]')].map((b) => [b.dataset.act, b]));
   const portrait = matchMedia('(orientation: portrait)');
   let last = '';
