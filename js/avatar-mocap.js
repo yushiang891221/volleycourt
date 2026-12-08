@@ -15,7 +15,13 @@ export const MOCAP = { on: true };   // 量測、比較用：MOCAP.on = false �
 
 export function loadMocap() {
   if (!LOADING) LOADING = fetch(asset('assets/anim/loco.json?v=3')).then(r => r.json()).then(j => {
-    for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.SW = Float32Array.from(c.sw, v => v / 1000); c.LO = Float32Array.from(c.lo, v => v / 1000); delete c.q; delete c.sw; delete c.lo; }
+    const nb = j.bones.length;
+    for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.SW = Float32Array.from(c.sw, v => v / 1000); c.LO = Float32Array.from(c.lo, v => v / 1000); delete c.q; delete c.sw; delete c.lo;
+      // 每根骨頭整個循環的平均方向（擺動縮小時往這裡收，平均姿勢不變）
+      const M = c.M = new Float32Array(nb * 4), Q = c.Q, n = Q.length / (nb * 4);
+      for (let b = 0; b < nb; b++) { const k = b * 4; let x = 0, y = 0, z = 0, w = 0;
+        for (let i = 0; i < n; i++) { const o = (i * nb + b) * 4, sg = Q[o] * Q[k] + Q[o + 1] * Q[k + 1] + Q[o + 2] * Q[k + 2] + Q[o + 3] * Q[k + 3] < 0 ? -1 : 1; x += Q[o] * sg; y += Q[o + 1] * sg; z += Q[o + 2] * sg; w += Q[o + 3] * sg; }
+        const l = Math.hypot(x, y, z, w) || 1; M[k] = x / l; M[k + 1] = y / l; M[k + 2] = z / l; M[k + 3] = w / l; } }
     for (const s of Object.values(j.sets)) for (const t of ['W', 'J', 'R']) s[t] = s[t].map(([a, k]) => [((a % 360) + 360) % 360, k]).sort((x, y) => x[0] - y[0]);
     j.nb = j.bones.length; DATA = j; return j;
   }).catch(e => { console.warn('[mocap] 動作資料載入失敗，維持程式腳步', e); return null; });
@@ -26,8 +32,11 @@ const ARM = new Set(['clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavic
 const HEAD = new Set(['neck_01', 'head']);
 const SPINE = new Set(['spine_01', 'spine_02', 'spine_03']);
 const LOW = ['foot_l', 'foot_r', 'ball_l', 'ball_r'];
+// 12-09 使用者「走路跑步肩膀跟手晃太大」：上身扭轉、肩膀、手臂的擺動往平均方向收（數字＝收掉幾成）
+//   量過（慢跑 2.6／衝刺 4.9 m/s）：肩膀看到的轉動 31°／51°、手前後 0.6 m，真人約 20～30°
+const DAMP = { spine_01: 0.3, spine_02: 0.3, spine_03: 0.3, clavicle_l: 0.35, clavicle_r: 0.35, upperarm_l: 0.25, upperarm_r: 0.25, lowerarm_l: 0.2, lowerarm_r: 0.2 };
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
-const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3();
+const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), Q4 = new THREE.Quaternion(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3();
 
 // 一層裡照方向（度，0＝前、90＝左）挑相鄰兩個動作
 function dirPick(list, ang, w, out) {
@@ -68,9 +77,10 @@ export function mocapStep(av, R, dt) {
   // 方向（平滑，不然速度方向一抖動作就跳）
   if (spd > 0.2) { const a = Math.atan2(vL.x, vL.z) * 57.2958; let d = a - st.ang; d = ((d + 540) % 360) - 180; st.ang += d * Math.min(1, dt * 12); st.ang = ((st.ang + 540) % 360) - 180; }
   // 什麼時候套：在地上踏步（av._step）、有在移動；一般姿勢（gait 高）全套
-  //   接球預備、按住 V 接球（gait 低）：12-09 使用者「手併起來橫移腳又不對」→ 往旁邊移動時腳也用側並步（上身、手照原本的接球姿勢）
-  const gait = av._b ? av._b.gait : 1, hi = clamp01((gait - 0.75) / 0.2), lat = clamp01((Math.abs(Math.sin(st.ang / 57.2958)) - 0.7) / 0.2);
-  const legs = av._step ? Math.max(hi, (1 - hi) * lat) : 0;
+  //   接球預備、按住 V 接球（gait 低）：12-09 使用者「手併起來橫移腳又不對」「斜著走腳被拉扯（站著蹲著都會）」→ 腳也全套動捕（上身、手照原本的接球姿勢）
+  //   （以前只有正側面套：斜走、前後走還是程式腳步，蹲低時腿被拉到打直、腳被拖著走）
+  const gait = av._b ? av._b.gait : 1, hi = clamp01((gait - 0.75) / 0.2);
+  const legs = av._step ? 1 : 0;
   st.hs = st.hs == null ? hi : st.hs + (hi - st.hs) * Math.min(1, dt * 8);
   st.on = st.on ? spd > 0.3 : spd > 0.55;
   const want = st.on ? legs : 0;
@@ -87,8 +97,10 @@ export function mocapStep(av, R, dt) {
   const kL = (T.legLen || DATA.leg) / DATA.leg; let stride = 0; for (const [k, w] of parts) stride += w * CL[k].st;
   stride *= kL;
   if (stride > 0.05) st.ph = (st.ph + dt * Math.max(0.2, spd) / stride) % 1;
-  const acc = st.acc.fill(0), ex = [0, 0, 0];
+  const acc = st.acc.fill(0), ex = [0, 0, 0], accM = st.accM || (st.accM = new Float32Array(88));
   for (const [k, w] of parts) sample(CL[k], st.ph, w, acc, ex);
+  accM.fill(0);
+  for (const [k, w] of parts) { const M = CL[k].M; for (let i = 0; i < M.length; i += 4) { const s2 = accM[i] * M[i] + accM[i + 1] * M[i + 1] + accM[i + 2] * M[i + 2] + accM[i + 3] * M[i + 3] < 0 ? -w : w; accM[i] += M[i] * s2; accM[i + 1] += M[i + 1] * s2; accM[i + 2] += M[i + 2] * s2; accM[i + 3] += M[i + 3] * s2; } }
   // 手臂沒在做事（一般姿勢、沒碰球）才跟著擺
   const arm = av._b ? av._b.arm : 1, aw = clamp01((arm - 0.45) / 0.45) * (av._tk ? 0 : 1);
   st.aw += (aw - st.aw) * Math.min(1, dt * 10);
@@ -101,6 +113,7 @@ export function mocapStep(av, R, dt) {
   for (let b = 0; b < bones.length; b++) {
     const n = bones[b], k = b * 4, wb = HEAD.has(n) ? 0 : ARM.has(n) ? st.w * st.aw : SPINE.has(n) ? st.w * st.hs : st.w, W = nw[b];
     Q1.set(acc[k], acc[k + 1], acc[k + 2], acc[k + 3]).normalize();
+    const dm = DAMP[n]; if (dm) Q1.copy(Q4.set(accM[k], accM[k + 1], accM[k + 2], accM[k + 3]).normalize().slerp(Q1, 1 - dm));
     if (ARM.has(n)) {   // 12-09 使用者「擺手太刻意、太快」：手慢半拍跟上（像放鬆的手），換方向時也不會瞬間甩過去
       const A = st.arm || (st.arm = bones.map(() => new THREE.Quaternion()));
       if (!st.armI) A[b].copy(Q1); else A[b].slerp(Q1, 1 - Math.exp(-dt * 9));
@@ -123,4 +136,84 @@ export function mocapStep(av, R, dt) {
   want3.sub(hip).multiplyScalar(st.w).add(hip);
   root.position.add(g.worldToLocal(want3.clone()).sub(g.worldToLocal(hip.clone()))); root.updateMatrixWorld(true);
   return st.w;
+}
+
+// ---- 撲救（12-09 使用者「重做魚躍」「Run To Dive 就是魚躍的前置動作」「守門員側坐救球很像排球側坐救球」）
+//   不循環的動捕：照撲出去後的時間（av._ft，跟公仔一樣 0～1.2 秒）播一串片段，av._fa 淡入淡出；香蕉滑倒（slip）照舊用公仔
+//   act.json：clips（每格 22 根骨頭、髖的位置）＋ seq（fwd 魚躍、sideL／sideR 側坐）：
+//     segs＝[[遊戲秒 t0, t1, 動作, 動作秒 a, b, 貼地 g（0＝空中只防穿地、1＝最低點貼地）, 從上一段接過來的秒數, 髖高倍數]...]
+//     d＝[[遊戲秒, 髖往撲的方向離 av.g 多遠 m]...]（跟公仔的撲救一樣，遊戲的位置是手、球那一端）
+let ACT = null, ACT_LOADING = null;
+export function loadAct() {
+  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=1')).then(r => r.json()).then(j => {
+    for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.H = Float32Array.from(c.h, v => v / 1000); delete c.q; delete c.h; delete c.lo; }
+    ACT = j; return j;
+  }).catch(e => { console.warn('[mocap] 撲救動作載入失敗，維持公仔撲救', e); return null; });
+  return ACT_LOADING;
+}
+const QY = new THREE.Quaternion(), YAX = new THREE.Vector3(0, 1, 0), HP = [0, 0, 0], HP2 = [0, 0, 0];
+const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
+function sampleAt(c, f, acc, hp) {
+  const nb = ACT.bones.length, ff = Math.max(0, Math.min(c.n - 1, f)), i0 = Math.floor(ff), i1 = Math.min(c.n - 1, i0 + 1), a = ff - i0, Q = c.Q;
+  for (let b = 0; b < nb; b++) {
+    const o0 = (i0 * nb + b) * 4, o1 = (i1 * nb + b) * 4, k = b * 4;
+    const s1 = Q[o0] * Q[o1] + Q[o0 + 1] * Q[o1 + 1] + Q[o0 + 2] * Q[o1 + 2] + Q[o0 + 3] * Q[o1 + 3] < 0 ? -1 : 1;
+    for (let j = 0; j < 4; j++) acc[k + j] = Q[o0 + j] * (1 - a) + Q[o1 + j] * a * s1;
+  }
+  for (let j = 0; j < 3; j++) hp[j] = c.H[i0 * 3 + j] * (1 - a) + c.H[i1 * 3 + j] * a;
+}
+function keyAt(K, t) {
+  if (!K || !K.length) return 0; let i = 0; while (i < K.length - 2 && t >= K[i + 1][0]) i++;
+  const a = K[i], b = K[i + 1] || a; return a[1] + (b[1] - a[1]) * smooth((t - a[0]) / ((b[0] - a[0]) || 1));
+}
+// 這個時間的姿勢 → acc；回傳貼地權重
+function actFill(S, t, acc, hp) {
+  const G = S.segs; let i = 0; while (i < G.length - 1 && t >= G[i + 1][0]) i++;
+  const [t0, t1, k, a, b, g, bl, hk = 1] = G[i], c = ACT.clips[k], u = clamp01((t - t0) / ((t1 - t0) || 1));
+  sampleAt(c, (a + (b - a) * u) * c.fps, acc, hp); hp[1] *= hk;   // hk：髖高倍數（Run To Dive 飛太高 → 壓低）
+  if (i > 0 && bl > 0 && t - t0 < bl) {   // 換片段：從上一段最後一格慢慢接過來
+    const P = G[i - 1], cp = ACT.clips[P[2]], A2 = actFill.A2 || (actFill.A2 = new Float32Array(acc.length)), k2 = smooth((t - t0) / bl);
+    sampleAt(cp, P[4] * cp.fps, A2, HP2); HP2[1] *= P[7] ?? 1;
+    for (let j = 0; j < acc.length; j += 4) { const s = A2[j] * acc[j] + A2[j + 1] * acc[j + 1] + A2[j + 2] * acc[j + 2] + A2[j + 3] * acc[j + 3] < 0 ? -1 : 1; for (let m = 0; m < 4; m++) acc[j + m] = A2[j + m] * (1 - k2) + acc[j + m] * k2 * s; }
+    for (let j = 0; j < 3; j++) hp[j] = HP2[j] * (1 - k2) + hp[j] * k2;
+    return P[5] * (1 - k2) + g * k2;
+  }
+  return g;
+}
+// driveReal 最後呼叫（動捕移動之後）；low()＝全身最低點的高度（avatar-real.js 的貼地用的同一套）
+export function actStep(av, R, dt, low) {
+  const V = MOCAP.view, fa = V ? 1 : Math.min(1, av._fa || 0), T = R.T, B = R.B, root = R.root, g = av.g;
+  if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || !ACT.seq))) return 0;
+  const ds = R.ds || 1, acc = R.actAcc || (R.actAcc = new Float32Array(ACT.bones.length * 4));
+  let yaw = 0, gw = 0, dd = 0;
+  if (V) { const c = ACT.clips[V.k]; sampleAt(c, V.f, acc, HP); yaw = V.yaw || 0; gw = V.g || 0; }
+  else {
+    const d = av._fd || 0, sn = Math.sin(d), side = av._ff === true ? false : av._ff === false ? true : Math.abs(sn) > 0.6 || Math.cos(d) < -0.3;
+    const S = side ? ACT.seq[sn >= 0 ? 'sideL' : 'sideR'] : ACT.seq.fwd, t = av._ft || 0;
+    if (!S) return 0;
+    yaw = side ? Math.max(-1, Math.min(1, Math.atan2(Math.sin(d - (sn >= 0 ? 1 : -1) * Math.PI / 2), Math.cos(d - (sn >= 0 ? 1 : -1) * Math.PI / 2)))) : d;
+    gw = actFill(S, t, acc, HP); dd = keyAt(S.d, t);
+  }
+  const gp = g.getWorldPosition(V1).clone(), gq = g.getWorldQuaternion(Q4), gY = Q3.copy(gq).multiply(QY.setFromAxisAngle(YAX, yaw));
+  const bones = ACT.bones, cur = R.actCur || (R.actCur = bones.map(() => new THREE.Quaternion())), nw = R.actNw || (R.actNw = bones.map(() => new THREE.Quaternion()));
+  const par = R.mocPar || (R.mocPar = bones.map(n => bones.indexOf(B[n].parent && B[n].parent.name)));
+  const pw = B[bones[0]].parent.getWorldQuaternion(new THREE.Quaternion());
+  for (let b = 0; b < bones.length; b++) cur[b].copy(par[b] < 0 ? pw : cur[par[b]]).multiply(B[bones[b]].quaternion);
+  for (let b = 0; b < bones.length; b++) {
+    const n = bones[b], k = b * 4, W = nw[b];
+    Q1.set(acc[k], acc[k + 1], acc[k + 2], acc[k + 3]).normalize();
+    Q2.copy(gY).multiply(Q1).multiply(T.C[n]);
+    if (fa >= 0.999) W.copy(Q2); else W.copy(cur[b]).slerp(Q2, fa);
+    B[n].quaternion.copy(par[b] < 0 ? pw : nw[par[b]]).invert().multiply(W);
+  }
+  // 位置：髖放在撲的方向上 dd 的地方、高度照動作（我們的人比較高 → 照站直的髖高換算）；再照貼地權重把最低點放到地上（不穿地）
+  root.updateMatrixWorld(true);
+  const hip = B.thigh_l.getWorldPosition(new THREE.Vector3()).add(B.thigh_r.getWorldPosition(V2)).multiplyScalar(0.5), hip0 = hip.clone();
+  const off = V2.set(0, 0, dd * ds).applyQuaternion(gY);
+  const want = new THREE.Vector3(gp.x + off.x, gp.y + 0.022 + HP[1] / (DATA.rest.Hips || 1.04) * T.hip0 * ds, gp.z + off.z);
+  root.position.add(g.worldToLocal(want.clone()).sub(g.worldToLocal(hip.clone()))); root.updateMatrixWorld(true);
+  const need = gp.y + 0.022 - low();
+  root.position.y += (gw * need + (1 - gw) * Math.max(0, need)) / (g.scale.y || 1); root.updateMatrixWorld(true);
+  if (fa < 0.999) { const now = B.thigh_l.getWorldPosition(new THREE.Vector3()).add(B.thigh_r.getWorldPosition(V2)).multiplyScalar(0.5), mix = now.clone().sub(hip0).multiplyScalar(fa).add(hip0); root.position.add(g.worldToLocal(mix.clone()).sub(g.worldToLocal(now.clone()))); root.updateMatrixWorld(true); }
+  return fa;
 }

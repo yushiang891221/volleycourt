@@ -8,7 +8,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { REAL_HEADS, REAL_FACES, REAL_HAIRS, REAL_EYES, REAL_BROWS, headRef, realRenderLook } from './real-look.js';
 import { VROID_MORPHS } from './vroid-morphs.js';
 import { loadGlb } from './glb-fetch.js';
-import { loadMocap, mocapStep } from './avatar-mocap.js';
+import { loadMocap, mocapStep, loadAct, actStep } from './avatar-mocap.js';
 import { buildTail } from './hair-tail.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
@@ -169,6 +169,15 @@ function poseHand(B, s, P) {
 // 公仔關節 → 新角色骨頭（世界方向照公仔轉，再乘站姿校正）
 const MAP = [['legs', 0, 'thigh_r'], ['knees', 0, 'calf_r'], ['feet', 0, 'foot_r'], ['legs', 1, 'thigh_l'], ['knees', 1, 'calf_l'], ['feet', 1, 'foot_l'],
   ['arms', 0, 'upperarm_r'], ['elbows', 0, 'lowerarm_r'], ['hands', 0, 'hand_r'], ['arms', 1, 'upperarm_l'], ['elbows', 1, 'lowerarm_l'], ['hands', 1, 'hand_l']];
+// 全身最低點的高度（世界座標）：身體各部位照粗細、頭、鞋底
+function lowest(R, ds) {
+  const B = R.B, T = R.T; let low = Infinity;
+  for (const [n, r] of FLOOR) low = Math.min(low, wpos(B[n], V2).y - r * ds);
+  // 日系頭比原本的頭大：頭的中心在頭骨頭往頭頂方向約 11 cm、半徑約 14 cm（側滾翻倒過來時頭頂才不會穿進地板）
+  { const hp = wpos(B.head, V1), up = V2.copy(hp).sub(wpos(B.neck_01, new THREE.Vector3())).normalize(); low = Math.min(low, hp.y + up.y * 0.11 * ds - 0.14 * ds); }
+  for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) low = Math.min(low, wpos(B[n], V2).y - T.footR[n] * ds);
+  return low;
+}
 const FLOOR = [['clavicle_l', 0.08], ['clavicle_r', 0.08], ['thigh_l', 0.09], ['thigh_r', 0.09], ['spine_01', 0.12], ['pelvis', 0.12], ['spine_02', 0.12], ['spine_03', 0.13], ['head', 0.12], ['neck_01', 0.08], ['hand_l', 0.03], ['hand_r', 0.03], ['lowerarm_l', 0.04], ['lowerarm_r', 0.04], ['upperarm_l', 0.06], ['upperarm_r', 0.06], ['calf_l', 0.06], ['calf_r', 0.06]];
 
 async function loadTpl(s) {
@@ -885,7 +894,7 @@ async function loadBumpPose() {
   catch (e) { console.warn('[real] 墊球手型載入失敗', e); }
 }
 export function preloadReal() {
-  loadMocap();   // 動捕移動資料（不擋載入；失敗就維持程式腳步）
+  loadMocap(); loadAct();   // 動捕移動、撲救資料（不擋載入；失敗就維持程式腳步、公仔撲救）
   if (!loading) loading = Promise.all([loadBumpPose(), ...['m', 'f'].map(async s => { try { TPL[s] = await loadTpl(s); } catch (e) { console.warn('[real] 模型載入失敗', s, e); } })]).then(() => !!(TPL.m && TPL.f));
   return loading;
 }
@@ -1243,11 +1252,7 @@ export function driveReal(av, dt) {
   // 5. 貼地：在地上時最低的部位貼地面（腳用鞋底），空中維持起跳前的高度差
   const groundStep = () => {
     root.updateMatrixWorld(true);
-    const gy = gp.y + 0.022; let low = Infinity;
-    for (const [n, r] of FLOOR) low = Math.min(low, wpos(B[n], V2).y - r * ds);
-    // 日系頭比原本的頭大：頭的中心在頭骨頭往頭頂方向約 11 cm、半徑約 14 cm（側滾翻倒過來時頭頂才不會穿進地板）
-    { const hp = wpos(B.head, V1), up = V2.copy(hp).sub(wpos(B.neck_01, new THREE.Vector3())).normalize(); low = Math.min(low, hp.y + up.y * 0.11 * ds - 0.14 * ds); }
-    for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) low = Math.min(low, wpos(B[n], V2).y - T.footR[n] * ds);
+    const gy = gp.y + 0.022, low = lowest(R, ds);
     const need = gy - low;   // 要往上（正）或往下（負）移多少，最低點才剛好貼地
     if (jy < 0.03) R.offY = R.offY == null || need > R.offY ? need : R.offY + (need - R.offY) * Math.min(1, dt * 20);   /* 穿進地板：馬上推上來；往下貼回地面才慢慢來 */
     else R.offY = Math.max(R.offY ?? 0, need);   // 空中：維持起跳前的差，但不穿進地板
@@ -1356,6 +1361,7 @@ export function driveReal(av, dt) {
   if (OBST) netPush(R, g, ds);
   footStep(av, R, dt, gs);   // 腳步：踩地的腳釘住、照移動方向跨步（貼地、網子推開之後才放腳）
   mocapStep(av, R, dt);   // 一般姿勢移動時改用真人動捕（2026-12-09）
+  actStep(av, R, dt, () => { root.updateMatrixWorld(true); return lowest(R, ds); });   // 撲救改用真人動捕（12-09）
   halfHips(B);
   // 6. 衣服下擺、項鍊的慣性
   clothStep(R, dt); neckStep(R, dt);

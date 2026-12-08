@@ -111,3 +111,58 @@ os.makedirs(os.path.dirname(OUT), exist_ok=True)
 s = json.dumps(out, separators=(',', ':'))
 open(OUT, 'w', encoding='utf-8').write(s)
 print('bytes', len(s))
+
+# ---- 撲救類（不循環）：assets/anim/act.json（12-09 魚躍、側坐救球改用動捕）
+#   h：髖的位置（x、z 相對第一格，y＝離地高度，mm）；lo：最低的腳離「站好」多高（mm）
+ACTS = {
+    'rtd': ('Volley Extras', '10 Run To Dive Diving From A Run Pose'),
+    'gu13': ('Volley Extras', '13 Getting Up Getting Up From Stomach'),
+    'gub': ('Volley Extras', '13 Getting Up Getting Up From Stomach'),   # 同一個動作的撐起來那段（中間趴著不動的不放）
+    'su29': ('Standing Up Extras', '29 Standing Up Standing Up From Lying On Stomach'),
+    'sf30': ('Standing Up Extras', '30 Standing Up Standing Up From A Soccer Fall'),
+    'kn31': ('Standing Up Extras', '31 Standing Standing Up From A Kneeling Position'),
+    'cr32': ('Standing Up Extras', '32 Stand Standing From Crouched Hands On Ground'),
+    'bb1': ('Soccer Game Pack', 'goalkeeper body block'),
+    'bb2': ('Soccer Game Pack', 'goalkeeper body block (2)'),
+    'bb3': ('Soccer Game Pack', 'goalkeeper body block (3)'),
+    'ds1': ('Soccer Game Pack', 'goalkeeper diving save'),
+    'ds2': ('Soccer Game Pack', 'goalkeeper diving save (2)'),
+    'dr11': ('Volley Extras', '11 Dive Roll Dive Roll From Standing'),
+}
+# 撲救的片段（時間＝遊戲裡撲出去後幾秒，跟公仔的撲救一樣整段 1.2 秒：撲 0.45 秒＋倒地 0.75 秒）
+#   [遊戲秒 t0, t1, 動作, 動作秒 a, b, 貼地（0＝空中只防穿地、1＝最低點貼地）, 從上一段接過來的秒數, 髖高倍數]
+#   d：髖往撲的方向離遊戲位置多遠（m；魚躍時遊戲位置在手那端，趴著時髖在後面）
+SEQ = {
+    # 魚躍：Run To Dive 踩地起跳 → 低飛（原本髖 1 m 高，壓到 0.7 倍）→ 接趴地（13 號起身的第一格）滑出去 → 撐起來（13 號）→ 蹲姿手撐地站起來（32 號）
+    #   Run To Dive 最後幾格頭朝下、腳翹到垂直 → 0.85 秒就接趴地
+    'fwd': {'segs': [[0.0, 0.08, 'rtd', 0.40, 0.50, 1, 0, 1], [0.08, 0.30, 'rtd', 0.50, 0.85, 0, 0, 0.7],
+                     [0.30, 0.46, 'gu13', 0.0, 0.1, 1, 0.16, 1], [0.46, 0.62, 'gu13', 0.1, 0.3, 1, 0, 1],
+                     [0.62, 0.92, 'gub', 2.4, 3.9, 1, 0.06, 1], [0.92, 1.2, 'cr32', 0.9, 1.6, 1, 0.08, 1]],
+            'd': [[0, 0], [0.2, -0.25], [0.4, -0.5], [0.62, -0.55], [0.92, -0.3], [1.2, 0]]},
+    # 側坐救球：足球守門員 body block（bb1 往左倒、bb2 往右倒）：跨步坐下去 → 側躺腳翻起來 → 坐起 → 單膝 → 站成預備姿勢
+    'sideL': {'segs': [[0.0, 1.2, 'bb1', 0.25, 2.45, 1, 0, 1]], 'd': [[0, 0], [0.4, 0.25], [0.8, 0.25], [1.2, 0]]},
+    'sideR': {'segs': [[0.0, 1.2, 'bb2', 0.25, 2.45, 1, 0, 1]], 'd': [[0, 0], [0.4, 0.25], [0.8, 0.25], [1.2, 0]]},
+}
+ACT_OUT = os.environ.get('ACT_OUT', os.path.join(os.path.dirname(OUT), 'act.json'))
+ACT_FULL = os.environ.get('ACT_FULL')   # 預覽用：整段動作都放進去
+if ACT_OUT:
+    import copy
+    seq = copy.deepcopy(SEQ); rng = {}
+    for S in seq.values():
+        for g in S['segs']: lo_, hi_ = rng.get(g[2], (9e9, -9e9)); rng[g[2]] = (min(lo_, g[3], g[4]), max(hi_, g[3], g[4]))
+    act = {'v': 1, 'fps': 30, 'bones': out['bones'], 'clips': {}, 'seq': seq}
+    for key, (pack, name) in ACTS.items():
+        if not ACT_FULL and key not in rng: continue
+        c = J(pack, name); assert c['bones'] == out['bones']
+        H = c['hips']; F = c['feet']; R = c['rest']; n = c['n']; fps = c['fps']
+        f0, f1 = (0, n - 1) if ACT_FULL else (max(0, int(rng[key][0] * fps) - 1), min(n - 1, int(math.ceil(rng[key][1] * fps)) + 1))
+        q, h = [], []
+        for t in range(f0, f1 + 1):
+            q += [round(x * 10000) for x in c['q'][t]]
+            h += [round((H[t][0] - H[f0][0]) * 1000), round(H[t][1] * 1000), round((H[t][2] - H[f0][2]) * 1000)]
+        act['clips'][key] = {'n': f1 - f0 + 1, 'fps': fps, 'q': q, 'h': h}
+        for S in seq.values():   # 動作秒改成從截下來的第一格算
+            for g in S['segs']:
+                if g[2] == key: g[3] = round(g[3] - f0 / fps, 4); g[4] = round(g[4] - f0 / fps, 4)
+        print('act %-5s frames %d..%d (%d)' % (key, f0, f1, f1 - f0 + 1))
+    s = json.dumps(act, separators=(',', ':')); open(ACT_OUT, 'w', encoding='utf-8').write(s); print('act bytes', len(s))
