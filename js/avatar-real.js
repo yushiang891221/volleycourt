@@ -8,6 +8,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { REAL_HEADS, REAL_FACES, REAL_HAIRS, REAL_EYES, REAL_BROWS, headRef, realRenderLook } from './real-look.js';
 import { VROID_MORPHS } from './vroid-morphs.js';
 import { loadGlb } from './glb-fetch.js';
+import { loadMocap, mocapStep } from './avatar-mocap.js';
 import { buildTail } from './hair-tail.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
@@ -216,12 +217,13 @@ async function loadTpl(s) {
     const qi = B['hand_' + sd].getWorldQuaternion(new THREE.Quaternion()).invert(), fl = fd.clone().applyQuaternion(qi).normalize(), nl = n.clone().applyQuaternion(qi); nl.addScaledVector(fl, -nl.dot(fl)).normalize();
     T.handRest[sd] = { fl, nl };
   }
-  T.C = {}; for (const n of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', ...MAP.map(m => m[2])]) T.C[n] = rqi.clone().multiply(B[n].getWorldQuaternion(new THREE.Quaternion()));
+  T.C = {}; for (const n of ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'clavicle_r', 'ball_l', 'ball_r', ...MAP.map(m => m[2])]) T.C[n] = rqi.clone().multiply(B[n].getWorldQuaternion(new THREE.Quaternion()));
   const hipC = wpos(B.thigh_l).add(wpos(B.thigh_r)).multiplyScalar(0.5);
   // 站直舉手時指尖多高（肩膀＋手臂＋手掌）。比 REACH_STD 低多少＝跳起來時畫面上要多升多少（driveReal）
   { const len = (...n) => n.slice(1).reduce((t, k, i) => t + wpos(B[n[i]]).distanceTo(wpos(B[k])), 0);
     T.reach = wpos(B.upperarm_r).y + len('upperarm_r', 'lowerarm_r', 'hand_r', 'middle_01_r', 'middle_02_r', 'middle_03_r') + 0.025; T.airUp = Math.max(0, REACH_STD - T.reach); }
   T.hip0 = hipC.y;   // 站直時髖（兩個大腿根中間）離地高度
+  T.legLen = wpos(B.thigh_l).distanceTo(wpos(B.calf_l)) + wpos(B.calf_l).distanceTo(wpos(B.foot_l));   // 大腿根到腳踝（動捕步幅換算用）
   T.footR = {}; for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) T.footR[n] = wpos(B[n]).y;   // 腳的骨頭離鞋底多高（貼地用）
   for (const b of skel.bones) b.quaternion.copy(b.userData.rest); root.updateMatrixWorld(true);
   clothFit(T); for (const o of [parts.jersey, parts.jerseyLong]) if (o) swayNormals(T, o);
@@ -883,6 +885,7 @@ async function loadBumpPose() {
   catch (e) { console.warn('[real] 墊球手型載入失敗', e); }
 }
 export function preloadReal() {
+  loadMocap();   // 動捕移動資料（不擋載入；失敗就維持程式腳步）
   if (!loading) loading = Promise.all([loadBumpPose(), ...['m', 'f'].map(async s => { try { TPL[s] = await loadTpl(s); } catch (e) { console.warn('[real] 模型載入失敗', s, e); } })]).then(() => !!(TPL.m && TPL.f));
   return loading;
 }
@@ -990,7 +993,7 @@ function footStep(av, R, dt, gs) {
   if (st.last && dt > 0) { const dx = gp.x - st.last.x, dz = gp.z - st.last.z; if (dx * dx + dz * dz > 0.64) tele = true; else { const k = Math.min(1, dt * 10); st.v.x += (dx / dt - st.v.x) * k; st.v.z += (dz / dt - st.v.z) * k; } }
   st.last = (st.last || new THREE.Vector3()).copy(gp);
   if (tele) { st.v.set(0, 0, 0); st.mov = false; for (const f of st.f) { f.p = null; f.sw = null; f.tv = null; } }
-  const want = av._step ? 1 : 0; st.W += (want - st.W) * Math.min(1, dt * (want ? 8 : 14));
+  const want = av._step && !(R.moc && R.moc.w > 0.5) ? 1 : 0; st.W += (want - st.W) * Math.min(1, dt * (want ? 8 : 14));   // 動捕在跑（avatar-mocap.js）就不踏程式腳步
   if (st.W < 0.01) { st.W = 0; st.mov = false; st.drop = 0; st.bob = 0; for (const f of st.f) { f.p = null; f.sw = null; f.tv = null; } return; }
   if (dt <= 0) return;
   // 腳步的方向（F、yaw、side＝右手邊）：平常＝身體面向；斜著走、斜著跑（不管快慢）髖跟腳轉向走的方向（最多 50 度），骨盆跟著轉（driveReal），上身照樣面向前方
@@ -1352,6 +1355,7 @@ export function driveReal(av, dt) {
   if (tk !== 'set') groundStep();
   if (OBST) netPush(R, g, ds);
   footStep(av, R, dt, gs);   // 腳步：踩地的腳釘住、照移動方向跨步（貼地、網子推開之後才放腳）
+  mocapStep(av, R, dt);   // 一般姿勢移動時改用真人動捕（2026-12-09）
   halfHips(B);
   // 6. 衣服下擺、項鍊的慣性
   clothStep(R, dt); neckStep(R, dt);
