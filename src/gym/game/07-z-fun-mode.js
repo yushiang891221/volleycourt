@@ -415,16 +415,81 @@ function funDarkFollow() {
   if (m) { if (m.userData.drawAt && m.userData.drawF >= frameNo - 1) FUN.at.copy(m.userData.drawAt); else m.getWorldPosition(FUN.at); }
   FUN.light.position.copy(FUN.at);
 }
-// ---- 黑布：一片平的布掛在網子那個平面（比網子往下長），寬度跟網子一樣；比賽開始時球場可能還沒定，所以每格檢查
+// ---- 黑布：一塊布從網子上緣翻過去、兩面垂下來（比網子往下長）；比賽開始時球場可能還沒定，所以每格檢查
+//   2026-12-08 使用者：「做成真正的黑布」→ 不再是兩片平板：上緣包住白帶、往下越來越多直的皺褶、下襬不整齊，
+//   平常微微飄，球打到網子時跟著網子鼓起來晃（讀 NETFX，跟網子同一套晃法）；布料用絨布反光（sheen）＋細織紋貼圖
 const CLOTH_W = 9;   /* 2026-12-07 使用者：黑布左右只蓋到兩根標誌桿（邊線正上方 ±4.5 m） */
 const CLOTH_LOW = 0.8;   // 黑布下緣離地（2026-12-07 使用者給的照片：大約膝蓋到大腿高）
-const CLOTH = { mesh: null, net: null, tags: new Set(), mat: new THREE.MeshStandardMaterial({ color: '#0B0B0D', roughness: 0.95, side: THREE.DoubleSide }) };
+const CLOTH_GAP = 0.04;   // 布離網子平面的距離（兩面各一層，網子夾在中間）
+const CLOTH_SEG = [150, 18];   // 沿網子、上下的分格（皺褶要夠細才圓）
+function funClothWeave() {   // 斜紋布：灰階貼圖乘在布色上，近看有織紋、遠看 mipmap 平均掉
+  const S = 64, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d');
+  c.fillStyle = '#c8c8c8'; c.fillRect(0, 0, S, S);
+  for (let y = 0; y < S; y += 4) for (let x = 0; x < S; x += 4) {
+    const on = ((x / 4 + y / 4) % 4) < 2;   /* 2 上 2 下的斜紋 */
+    c.fillStyle = on ? '#f2f2f2' : '#9a9a9a'; c.fillRect(x, y, 4, 3);
+    c.fillStyle = '#7c7c7c'; c.fillRect(x, y + 3, 4, 1);
+  }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t;
+}
+const CLOTH_TEX = funClothWeave();
+function funClothMat(rx, ry) {
+  const map = CLOTH_TEX.clone(); map.needsUpdate = true; map.repeat.set(rx, ry);
+  return new THREE.MeshPhysicalMaterial({ color: '#15151A', map, roughness: 0.88, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color('#4E4E5C'), side: THREE.DoubleSide });
+}
+const CLOTH = { mesh: null, net: null, tags: new Set(), sheets: [], h: 0, top: 0 };
 { const st = document.createElement('style'); st.textContent = '.fun-behind{display:none!important}'; document.head.append(st); }   /* CSS2DRenderer 每格會改 style.display，用 !important 蓋過 */
+function funClothDrop() {
+  const m = CLOTH.mesh; if (m && m.parent) m.parent.remove(m);
+  if (m) m.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+  CLOTH.mesh = null; CLOTH.sheets = [];
+}
 function funCloth(on) {
   if (on) return;   // 掛上去在 funClothTick（要等比賽球場）
-  if (CLOTH.mesh && CLOTH.mesh.parent) { CLOTH.mesh.parent.remove(CLOTH.mesh); CLOTH.mesh.geometry.dispose(); }
-  CLOTH.mesh = null; CLOTH.net = null;
+  funClothDrop(); CLOTH.net = null;
   for (const el of CLOTH.tags) el.classList.remove('fun-behind'); CLOTH.tags.clear();
+}
+function funClothBuild(net) {
+  const top = NETS[state.net].h + 0.02, h = top - CLOTH_LOW, m = new THREE.Group(), R = CLOTH_W / 0.06, Ry = h / 0.06;
+  CLOTH.h = h; CLOTH.top = top;
+  for (const s of [-1, 1]) {   /* 兩面各一層；頂點的 z＝往外推出去多少（網子平面是 0），兩層都轉 90 度跟網子一樣 */
+    const geo = new THREE.PlaneGeometry(CLOTH_W, h, CLOTH_SEG[0], CLOTH_SEG[1]), p = new THREE.Mesh(geo, funClothMat(R, Ry));
+    p.rotation.y = Math.PI / 2; m.add(p);
+    CLOTH.sheets.push({ p, s, base: geo.attributes.position.array.slice(), ph: s > 0 ? 0 : 2.3 });
+  }
+  // 上緣翻過白帶的那一圈（半圓筒，接住兩面）
+  const r = CLOTH_GAP, roll = new THREE.Mesh(new THREE.CylinderGeometry(r, r, CLOTH_W, 12, 1, true, Math.PI / 2, Math.PI), funClothMat(2, R));
+  roll.rotation.x = Math.PI / 2; roll.position.y = h / 2; m.add(roll);
+  m.position.set(0, CLOTH_LOW + h / 2, 0); net.parent.add(m); CLOTH.mesh = m;
+  funClothShape(0);
+}
+// 每格改布的形狀：直的皺褶（越往下越深、有點斜）、下襬高低不齊、兩邊角往外翻；T＝秒（慢慢飄）；網子被打到時照網子的晃法鼓起來
+function funClothShape(T) {
+  const net = CLOTH.net, f = net && NETFX.find((q) => q.m === net), D = net && net.userData.netMesh, h = CLOTH.h;
+  const netMid = D ? (NETS[state.net].h - D.depth / 2) - (CLOTH_LOW + h / 2) : 0;   // 網子中心在布的座標裡的高度
+  const k = f ? Math.exp(-f.t * 4.5) * Math.cos(f.t * 26) : 0, kb = f ? Math.exp(-f.t * 2.6) * Math.cos(f.t * 11 - 0.6) : 0;   /* 網子下面的布比較重、晃得慢一點 */
+  for (const S of CLOTH.sheets) {
+    const pos = S.p.geometry.attributes.position, b = S.base, ph = S.ph;
+    for (let j = 0; j < pos.count; j++) {
+      const x = b[j * 3], y = b[j * 3 + 1], t = (h / 2 - y) / h;   // t：0＝上緣、1＝下襬
+      const sway = Math.sin(T * 0.6 + x * 0.3 + ph) * 0.35;
+      const fold = 0.5 + 0.5 * (0.55 * Math.sin(x * 11.4 + t * 0.9 + ph + sway) + 0.3 * Math.sin(x * 27.3 + ph * 1.7 - t * 1.4) + 0.15 * Math.sin(x * 4.8 + ph * 0.6));
+      const edge = Math.max(0, (Math.abs(x) - CLOTH_W / 2 + 0.35) / 0.35);
+      let out = CLOTH_GAP + (0.052 * Math.pow(t, 1.15) + 0.004) * fold * Math.min(1, t * 12) + 0.05 * edge * edge * t;
+      out += 0.004 * t * Math.sin(T * 1.3 + x * 0.9 + ph);   // 冷氣吹的小飄動
+      let dy = 0;
+      if (t > 0.75) dy = ((t - 0.75) / 0.25) ** 2 * (0.018 * Math.sin(x * 3.7 + ph * 2) + 0.01 * Math.sin(x * 9.1 + ph) + 0.012 * fold);   // 下襬不整齊、皺褶的地方被拉上去一點
+      let z = S.s * out;
+      if (f) {   /* 跟網子一樣：打到的地方往球的方向鼓 */
+        const u = Math.exp(-((x + f.lz) ** 2) / 2.2), yn = y - netMid, inNet = Math.abs(yn) <= D.depth / 2;
+        const v = f.tape ? Math.max(0.15, 0.5 + yn / D.depth) : inNet ? 1 - Math.abs(yn) / (D.depth / 2) * 0.6 : 0.4 + Math.min(0.6, (-yn - D.depth / 2) * 1.2);
+        z += f.dir * f.amp * 0.22 * u * v * (inNet || yn > 0 ? k : kb);
+      }
+      pos.setXYZ(j, x, y - dy, z);
+    }
+    pos.needsUpdate = true; S.p.geometry.computeVertexNormals();
+  }
 }
 function funClothNet() {
   const g = VM.c && itemObjs.get(VM.c.id); if (!g) return null; let net = null;
@@ -436,16 +501,12 @@ function funClothTick() {
   if (FUN.mode !== 'cloth' || CLOTH.f === frameNo) return; CLOTH.f = frameNo;   /* 一格會畫好幾次（後製），只算一次 */
   const net = funClothNet();
   if (net !== CLOTH.net) {
-    if (CLOTH.mesh && CLOTH.mesh.parent) { CLOTH.mesh.parent.remove(CLOTH.mesh); CLOTH.mesh.geometry.dispose(); }
-    CLOTH.net = net; CLOTH.mesh = null;
-    if (net) {   /* 掛在網子的上一層（網柱那組），跟網子同一個平面；兩面都蓋住，網子本身（含白帶和 PLAY ONE 字）藏起來（2026-12-07 使用者） */
-      /* 2026-12-07 使用者：只蓋到兩根標誌桿 → 網子留著（標誌桿外側還看得到網），黑布兩片貼在網子前後各 4 cm，兩面都看不到 PLAY ONE */
-      const top = NETS[state.net].h + 0.02, h = top - CLOTH_LOW, m = new THREE.Group(), geo = new THREE.PlaneGeometry(CLOTH_W, h);
-      for (const dx of [-0.04, 0.04]) { const p = new THREE.Mesh(geo, CLOTH.mat); p.rotation.y = Math.PI / 2; p.position.set(dx, 0, 0); m.add(p); }
-      m.position.set(0, CLOTH_LOW + h / 2, 0); net.parent.add(m); CLOTH.mesh = m; m.geometry = geo;
-    }
+    funClothDrop(); CLOTH.net = net;
+    /* 掛在網子的上一層（網柱那組），跟網子同一個平面；2026-12-07 使用者：只蓋到兩根標誌桿 → 網子留著（標誌桿外側還看得到網），兩面都看不到 PLAY ONE */
+    if (net) funClothBuild(net);
   }
   if (!net) return;
+  funClothShape(performance.now() / 1000);
   // 名條：網子另一邊（跟鏡頭不同邊）的名條一律藏起來
   const C = CLOTH_V.c.copy(camera.position);
   const [cx, cz] = toLocalOf(VM.c, C.x, C.z);
