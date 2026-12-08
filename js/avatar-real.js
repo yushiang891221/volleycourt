@@ -1031,6 +1031,8 @@ function footStep(av, R, dt, gs) {
   let Ts = duty * Tc, travel = 1.8 * Math.max(0.12 * ds, reach - latS * (st.wide + 0.08 * ds)); travel += (0.44 * ds - travel) * latB;
   travel += (reachF + reachB - travel) * fwdK;   // 往前：前腳搆得到的＋後腳抬腳跟搆得到的
   if (v * Ts > travel) { Ts = travel / v; const dm = 0.28 + 0.17 * latB + 0.24 * walkK; if (Ts / Tc < dm) Tc = Ts / dm; }   /* 走路步子不夠大就踏快一點，不變成跑 */
+  const stepMx = ds * (0.75 + 0.4 * runK);   // 往前一步最長：走 75 cm、跑 1.15 m，超過就踏快一點（12-08 使用者：不要跨太大步、腳軟軟的；原本走 93 cm、跑 1.32 m，步子大落地時身體要沉很低、踩下去膝蓋就被壓彎）
+  if (st.mov && fwdK > 0 && v * Tc > 2 * stepMx) { const q = 1 + ((2 * stepMx) / (v * Tc) - 1) * fwdK; Tc *= q; Ts *= q; }
   duty = Ts / Tc; st.Tc = Tc; st.Ts = Ts; st.reach = reach;   // 量測用
   const was = st.mov; st.mov = st.mov ? v > 0.22 : v > 0.4;
   for (const [j, f] of st.f.entries()) if (!f.p) { f.p = H[j].clone(); f.yaw = yaw; }
@@ -1067,7 +1069,7 @@ function footStep(av, R, dt, gs) {
   // 跑步：踩著的腳在身體後面、腿快伸直（膝蓋剩約 16 度）、另一腳在空中＝就蹬離地（節奏從這腳剛離地重新算）
   //   （12-08 逐格看：原本蹬到膝蓋全直、腳跟抬到底才離地，後腳拖在後面 2～3 格才開始彎、身體還往下沉 3 cm；真人跑步離地時膝蓋還彎 15～20 度）
   if (st.mov && runK > 0.6 && v > 0.3) for (const [j, f] of st.f.entries()) {
-    if (f.sw || !st.f[1 - j].sw || !(f.ext > 0.985) || ((hips[j].x - f.p.x) * st.v.x + (hips[j].z - f.p.z) * st.v.z) <= 0) continue;
+    if (f.sw || !st.f[1 - j].sw || !(f.ext > 0.985) || (f.age || 0) < 0.5 * Ts || ((hips[j].x - f.p.x) * st.v.x + (hips[j].z - f.p.z) * st.v.z) <= 0) continue;   /* 踩地至少過一半（12-08：步子縮短後落點離髖近，剛踩 2 格就被當成蹬完 → 兩腳變成一起騰空、一起落地） */
     lift(f, Tc - Ts, liftH); st.ph = (((duty - st.off[j]) % 1) + 1) % 1; for (const [k, g] of st.f.entries()) g.wasSw = g.sw ? phJ(k) >= duty : false; st.nf4 = (st.nf4 || 0) + 1;
   }
   // 腳現在在哪：踩著的在踩下去的地方；抬起來的照擺線從起點走到落點（落點＝站位＋這段時間會移動的距離，不跨過另一腳），中間抬高
@@ -1120,13 +1122,13 @@ function footStep(av, R, dt, gs) {
     need = Math.max(need, nd);
   }
   const latK = st.mov ? latS * Math.min(1, v / 1.2) : 0;
-  let base = ds * (0.03 * runK * runV + 0.04 * latK);   /* 12-08：原本腿最多只伸到 95%＝膝蓋一直彎 36 度以上（站著也是）→ 看起來軟腳；改成腿可以打直，只在跑步踩地中段沉一點 */
+  let base = ds * (0.01 * runK * runV + 0.04 * latK);   /* 12-08：原本腿最多只伸到 95%＝膝蓋一直彎 36 度以上（站著也是）→ 看起來軟腳；改成腿可以打直，只在跑步踩地中段沉一點（跑步原本沉 3 cm、踩地膝蓋彎到 47 度，使用者說軟 → 1 cm） */
   const dWant = Math.max(base, Math.min(need, 0.15 * ds));
-  st.drop += (dWant - st.drop) * Math.min(1, dt * (dWant > st.drop ? 20 : 12));
-  // 跑步上下起伏（±2.5 cm），另外加在下沉量上面：落地時在中間高度往下、踩地前 40% 最低、蹬離後最高、空中往下掉
+  st.drop += (dWant - st.drop) * Math.min(1, dt * (dWant > st.drop ? 20 : 12 + 30 * walkK));   // 走路踩下去後身體很快撐回來（12-08 使用者：腳軟；原本落地後 8 格膝蓋被壓彎到 27 度，改成最多約 12 度）
+  // 跑步上下起伏（±1.5 cm；原本 2.5 cm 加上下沉，踩地膝蓋太彎），另外加在下沉量上面：落地時在中間高度往下、踩地前 40% 最低、蹬離後最高、空中往下掉
   //   （12-08 逐格看：原本只在踩地中段多沉一點，但「腳搆得到」的下沉量一直比較大、又被平滑削掉 → 髖高度完全不動，像滑行；
   //     最低點放踩地正中間的話，最高點會落在快落地 → 腿打直落地、接著膝蓋一格彎 15 度）
-  const bobT = st.mov && runK > 0 ? ds * 0.025 * runK * runV * Math.cos(4 * Math.PI * (phJ(0) - duty * 0.4)) : 0;
+  const bobT = st.mov && runK > 0 ? ds * 0.015 * runK * runV * Math.cos(4 * Math.PI * (phJ(0) - duty * 0.4)) : 0;
   st.bob = (st.bob || 0) + (bobT - (st.bob || 0)) * Math.min(1, dt * 45);
   const dd = st.drop + st.bob;
   if (Math.abs(dd) > 1e-4) { root.position.y -= (dd * st.W) / gs; root.updateMatrixWorld(true); }
@@ -1172,12 +1174,12 @@ function footStep(av, R, dt, gs) {
       const lim = Lg * (0.999 - 0.019 * e1 * e1 * (3 - 2 * e1) * (1 - e2 * e2 * (3 - 2 * e2))), hz = Math.hypot(ank.x - Sj.x, ank.z - Sj.z);
       if (hz < lim) ank.y = Math.max(ank.y, Sj.y - Math.sqrt(lim * lim - hz * hz));
     } else if (f.sw && st.W > 0.99 && st.mov) {   // 擺動腳往前伸：伸太遠就把腳抬高一點
-      //   跑步：膝蓋留約 20 度到落地（腿最多伸到 98.3%）；走路：後半段膝蓋伸直的速度最多約每秒 500 度（一格 8 度），最後 10% 放開讓腳踩到地
+      //   跑步：膝蓋留約 20 度到落地（腿最多伸到 98.3%）；走路：後半段膝蓋伸直的速度最多約每秒 500 度（一格 8 度），快落地時照剩下的時間放快
       //   （12-08 逐格看：跑步腳往前伸時腿打直 2 格、踩下去下一格膝蓋才彎 15 度；走路落地前 3 格膝蓋 53→41→24→5 一下甩直）
       //   （只限制「伸直的速度」、不規定最少彎幾度：電腦側跨、轉身時腳一離地就在前面，規定最少彎 50 度會一格彎 20 度以上）
-      const u = f.sw.u || 0, e = Math.max(0, Math.min(1, (u - 0.45) / 0.25)), eR = Math.max(0, Math.min(1, (u - 0.9) / 0.1));
+      const u = f.sw.u || 0, e = Math.max(0, Math.min(1, (u - 0.45) / 0.25)), rT = Math.max(0, f.sw.T - f.sw.t) + dt;
       let lW = 0.999;
-      if (u > 0.5 && f.dk != null && runK < 1) { const cW = Math.cos(Math.max(0, f.dk - (500 + 4000 * eR * eR) * dt) / 57.3); lW = Math.min(0.999, Math.sqrt(La * La + Lb * Lb + 2 * La * Lb * cW) / Lg); }
+      if (u > 0.5 && f.dk != null && runK < 1) { const cW = Math.cos(Math.max(0, f.dk - Math.max(500, (1.1 * f.dk) / rT) * dt) / 57.3);   /* 照剩下的時間平均伸直、落地那格剛好伸到底（原本最後 10% 才放開，步子變快後只剩 1～2 格 → 一格伸直 17 度） */ lW = Math.min(0.999, Math.sqrt(La * La + Lb * Lb + 2 * La * Lb * cW) / Lg); }
       const lim = Lg * Math.min(0.999 - 0.016 * runK * runV * e * e * (3 - 2 * e), lW + (0.999 - lW) * runK), hz = Math.hypot(ank.x - Sj.x, ank.z - Sj.z);
       if (hz < lim) ank.y = Math.max(ank.y, Sj.y - Math.sqrt(lim * lim - hz * hz));
     }
