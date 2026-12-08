@@ -122,9 +122,11 @@ export function createAi(G) {
     const dx = nav.x - a.x, dz = nav.z - a.z, d = Math.hypot(dx, dz), sp = d > 0.05 ? (a.run ? Math.max(spMax, 4.8 * dashK * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1))) : Math.min(spMax, d * 5)) : 0, kk = 1 - Math.exp(-dt * (a.run ? 12 : 9));   // 助跑：不減速一路衝到起跳點
     if (a.kt > 0) { a.kt -= dt; if (a.y <= 0) { const fr = Math.exp(-dt * 4); a.vx *= fr; a.vz *= fr; } }   // 被撞開：站不穩的這一下不能控制，慢慢停住
     else if (a.y <= 0) {   /* 2026-12-06 起步要時間：以前 0.1 秒就到全速（像瞬間移動，重扣幾乎都救得到）；改成加速度上限，快的人起步也比較快（助跑不限） */
-      let ex = ((d > 0.05 ? dx / d : 0) * sp - a.vx) * kk, ez = ((d > 0.05 ? dz / d : 0) * sp - a.vz) * kk;
-      const am = (6.5 + 1.6 * (aiLv(a).speed - 4)) * dt, e = Math.hypot(ex, ez); if (e > am && !a.run) { ex *= am / e; ez *= am / e; }
+      const ice = aiOnIce(a), ki = Math.min(1, dt * 1.1);   // 道具模式冰凍彈：站在冰上＝速度慢慢才跟上（停不下來、轉不了彎），跟玩家 funWalkVel 一樣
+      let ex = ((d > 0.05 ? dx / d : 0) * sp - a.vx) * (ice ? ki : kk), ez = ((d > 0.05 ? dz / d : 0) * sp - a.vz) * (ice ? ki : kk);
+      const am = (6.5 + 1.6 * (aiLv(a).speed - 4)) * dt, e = Math.hypot(ex, ez); if (!ice && e > am && !a.run) { ex *= am / e; ez *= am / e; }
       a.vx += ex; a.vz += ez;
+      if (ice) { const v = Math.hypot(a.vx, a.vz); if (v > 5.5) { a.vx *= 5.5 / v; a.vz *= 5.5 / v; } }
     }
     a.x += a.vx * dt; a.z += a.vz * dt; if (a.ext) vmExtClamp(a, sd, x0); else { a.x = sd * G.clamp(a.x * sd, 0.35, 12); a.z = G.clamp(a.z, -7, 7); }
     {   // 人跟人不能重疊：AI 跟其他 AI、真人至少隔 0.6 m（互相撞到就被推開，不會兩個人疊著接同一顆球）
@@ -418,9 +420,18 @@ export function createAi(G) {
   function vmAiOwnSide(a) { const e = G.VM.ext; if (e && (e.team !== a.team || G.VM.touch.n <= 1)) return e.team === a.team && !!a.extGo;   /* 救球：只有追過去的人能碰；已經碰過第二球就等球回到自己這邊，不能在對面把第三球打掉 */ const [lx] = G.vmL(G.VM.ball.m.position.x, G.VM.ball.m.position.z); return lx * G.vmSide(a.team) > -0.02; }
   function aiEff(a) { return 0.8 + 0.2 * G.clamp((a.sta ?? 1) / 0.3, 0, 1); }
   function aiPay(a, kind) { const f = aiEff(a); a.sta = Math.max(0, (a.sta ?? 1) - G.staCost(kind, a.id)); return f; }
+  // 道具模式（2026-12-08）：G.VM.funIce＝地上的冰 [{x, z, r, t0, t1, key}]（本地座標；t0～t1 用 VM.t；key＝哪一球，死球就不算）
+  //   網頁本機當主機由 07-z-fun-items2 itIceLand 設，伺服器裁判由 server/match/host.mjs 收到冰凍彈自己算落點設
+  const aiRallyKey = () => `${G.VM.setNo || 1}:${G.VM.sc}`;
+  function aiOnIce(a) {
+    const L = G.VM.funIce; if (!L || !L.length || a.y > 0.05 || a.down > 0) return false; const t = G.VM.t, k = aiRallyKey();
+    return L.some((p) => p.key === k && t >= p.t0 && t < p.t1 && Math.hypot(a.x - p.x, a.z - p.z) < p.r);
+  }
+  const aiSmall = (a) => a.smallT > G.VM.t;   // 被縮小光線打到（a.smallT＝縮到什麼時候）：跳得低、碰球比較不準
   function aiJump(a, vy, kind) {
     let v = vy * (0.4 + 0.6 * aiPay(a, kind));
     if (kind === 'jump' && a.springN && v > 0) { v *= 1.3; a.springN = 0; }   // 道具模式彈簧鞋：下一次扣球起跳特別高
+    if (aiSmall(a) && v > 0) v *= 0.8;
     if (G.VM.host && a.y <= 0 && a.vy <= 0 && v > 0) {
       const [jx, jz] = G.vmW(a.x, a.z);
       a.jp = { s: (a.jp?.s || 0) + 1, vy: v, g: G.JUMP_G, down: G.VM.six && G.VM.role[a.id] === 'MB' && G.vmPro(a) ? 0.6 : 1, t: G.VM.t, x: +jx.toFixed(2), z: +jz.toFixed(2) };
@@ -433,6 +444,7 @@ export function createAi(G) {
   const setArcT = (T) => T * (T < 0.45 ? 1.25 : T < 0.98 ? 1.2 : T < 1.4 ? 1.22 : 1.05);
   function vmAiTouch(a, tlx, tlz, ty, T, err, kind, pose, free = false, backSet = false) {
     if (!vmAiOwnSide(a)) return;
+    if (aiSmall(a)) err = err * 1.7 + 0.25;   // 縮小了：碰球歪掉比較多
     if (kind === 'set') T = setArcT(T);
     if (!free && (kind === 'set' || (kind === 'bump' && ty > 1)) && tlx * G.vmSide(a.team) < 0.7) tlx = G.vmSide(a.team) * 0.7;   // 傳、舉都留在自己這邊（free＝接過頭撞網那種）
     let targetX = tlx + G.rkGauss() * err * 0.5, targetZ = tlz + G.rkGauss() * err;

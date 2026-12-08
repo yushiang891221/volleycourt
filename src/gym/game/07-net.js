@@ -1743,16 +1743,16 @@ function vmWireClaim(d, from) {
     valid = history.some(h => Math.hypot(...h.p.map((n, i) => n - bp[i])) < 1.3);
     const peer = NET.peers.get(from)?.last;
     valid = valid && !!peer && (mg ? Math.hypot(peer.x - mg[0], peer.z - mg[2]) < 9.5 && Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]) < 2.5 : Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]) < 4.5);
-    if (valid && mg) VM.magAt.delete(from);
+    if (valid && mg) { VM.magAt.delete(from); VM.magClaim = true; }
   } else valid = false;
-  const accepted = !!(valid && w.order.claim(d));
+  const accepted = !!(valid && w.order.claim(d)), magTouch = !!VM.magClaim; VM.magClaim = false;   /* 磁鐵吸到手上那一下：vmOnTouch 不算隊友一起碰（12-match vmSimMate） */
   w.seen.set(key, accepted); if (w.seen.size > 128) w.seen.delete(w.seen.keys().next().value);
   NET.tx.publish('match-ack', { session: w.session, to: from, id: d.id, accepted });
   if (!accepted) { w.dirty = true; return; }
   const b = vmWireGetBall(); vmWireApply(b, d.ball); b.mine = false; b.lk = d.kind; b.setTo = d.kind === 'set' && typeof d.to === 'string' && d.to.length <= 64 ? d.to : null;
   NET.hitN = w.order.seq; NET.hitBy = NET.me; NET.ownBall = true;
   w.event = { seq: w.order.seq, actor: from, kind: d.kind, quality: clamp(Number(d.quality) || 1, 0, 1.5), p: d.ball.p, id: d.id };
-  vmOnTouch(b, from, d.kind); vbImpact(b, d.kind, w.event.quality);
+  VM.magNoSim = magTouch; try { vmOnTouch(b, from, d.kind); } finally { VM.magNoSim = false; } vbImpact(b, d.kind, w.event.quality);
   // Advance only the accepted outgoing flight, using elapsed host time.
   if (VM.phase === 'rally') {
     const age = clamp((now - d.at) / 1000, 0, .35);

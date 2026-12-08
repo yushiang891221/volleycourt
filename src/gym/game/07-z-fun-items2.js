@@ -176,13 +176,14 @@ function itFeet(id, out) { const h = itHead(id, out); return h ? h.setY(Math.max
     else if (VM.ai.has(d.tgt) && itAiOwner()) { if (itTeamShield(vmTeamOf(d.tgt), now)) itSend({ k: 'pop', by: d.tgt }); else itSend({ k: 'small', by: d.tgt }); }
   } else if (d.k === 'small') {
     IT2.small.set(d.by, now + SHRINK_MS); if (d.by === me) IT2.me.small = now + SHRINK_MS;
+    if (VM.host && VM.ai.has(d.by)) VM.ai.get(d.by).smallT = VM.t + SHRINK_MS / 1000;   // 電腦縮小：跳得低、碰球不準（engine/ai.js aiSmall；伺服器裁判由 host.mjs 設）
     const h = itHead(d.by, new THREE.Vector3()); if (h) itPoof(h.setY(h.y - 0.6), '#FFD6F6', 8, 0.18, 1, 0.5); itSfx('shrink', d.by === me ? null : h);
   } else if (d.k === 'dash') {
     if (d.off) IT2.dash.delete(d.by); else { IT2.dash.set(d.by, now + DASH_MS); const p = itFeet(d.by, new THREE.Vector3()); if (p) itPoof(p, '#FFB15C', 6, 0.12, 1, 0.3); itSfx('dash', d.by === me ? null : p); }
   } else if (d.k === 'spring') {
     const p = itFeet(d.by, new THREE.Vector3());
     if (d.off) { IT2.spring.delete(d.by); if (p) itPoof(p, '#FFFFFF', 8, 0.16, 1.4, 0.2); itSfx('boing', d.by === me ? null : p); }
-    else { IT2.spring.set(d.by, 1); itSfx('pull', p); }
+    else { IT2.spring.set(d.by, 1); itSfx('springOn', p); }
   } else if (d.k === 'mag') {
     if (!d.off || !itOkV(d.p) || !itOkV(d.h)) return;
     (VM.magAt || (VM.magAt = new Map())).set(d.by, now);   // 主機（裁判）記下：這個人剛用磁鐵，接著的擊球請求放寬檢查
@@ -217,30 +218,18 @@ function itIceLand(f) {
   }
   itOutline(g); g.position.set(f.T.x, 0.035, f.T.z);   /* 場邊地面比 0 高約 2 cm：太低會被蓋住半邊 */ g.scale.setScalar(0.2); scene.add(g);
   IT2.ice.set(f.id, { g, mats: [mat, rim], x: f.T.x, z: f.T.z, t0: performance.now(), k: 0.2, cd: new Map() });
+  { const [lx, lz] = vmL(f.T.x, f.T.z); (VM.funIce || (VM.funIce = [])).push({ id: f.id, x: lx, z: lz, r: ICE_R, t0: VM.t, t1: VM.t + ICE_MS / 1000, key: `${VM.setNo || 1}:${VM.sc}` }); }   // 電腦踩到會滑（engine/ai.js aiOnIce，本機在跑電腦時才有用；伺服器裁判由 host.mjs 自己算）
   itPoof(IT2_V.set(f.T.x, 0.2, f.T.z), '#DFF8FF', 10, 0.22, 2.2, 0.5); itBurst(IT2_V.clone(), '#BFF3FF', 18); itSfx('ice', IT2_V.clone());
 }
-function itIceGone(id) { const p = IT2.ice.get(id); if (!p) return; scene.remove(p.g); p.mats.forEach((m) => m.dispose()); IT2.ice.delete(id); }
+function itIceGone(id) { if (VM.funIce) VM.funIce = VM.funIce.filter((q) => q.id !== id); const p = IT2.ice.get(id); if (!p) return; scene.remove(p.g); p.mats.forEach((m) => m.dispose()); IT2.ice.delete(id); }
 function itIceTick(now) {
   for (const [id, p] of IT2.ice) {
     const t = now - p.t0, u = Math.min(1, t / 250); p.k = 0.2 + 0.8 * (1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2)); p.g.scale.setScalar(p.k);   // 彈一下長出來
     const left = ICE_MS - t; if (left <= 0) { itIceGone(id); continue; }
     const a = Math.min(1, left / 600); p.mats[0].opacity = a; p.mats[1].opacity = a; p.g.children.forEach((c, i) => { if (i > 1) c.visible = a > 0.3; });
   }
-  itIceAi(now);
 }
-// 12-08 使用者：冰不會讓人跌倒，只是走上去會滑（停不住、轉不了彎，可能因此錯過接球位置）——電腦也一樣：
-//   電腦這一格想走到的位置算出「想要的速度」，實際速度慢慢才跟上（跟自己的 funWalkVel 同一套）
-function itIceAi(now) {
-  const dt = IT2.iceAiT ? Math.min(0.05, (now - IT2.iceAiT) / 1000) : 0; IT2.iceAiT = now; const M = IT2.iceAi || (IT2.iceAi = new Map());
-  if (!IT2.ice.size || !itOn() || !itAiOwner() || !dt) { M.clear(); return; }
-  for (const a of VM.ai.values()) {
-    const o = M.get(a.id), on = (a.y || 0) < 0.05 && !IT.slip.has(a.id) && [...IT2.ice.values()].some((p) => Math.hypot(a.x - p.x, a.z - p.z) < ICE_R * p.k);
-    if (!on || !o) { if (on) M.set(a.id, { x: a.x, z: a.z, vx: a.vx || 0, vz: a.vz || 0 }); else M.delete(a.id); continue; }
-    const wx = (a.x - o.x) / dt, wz = (a.z - o.z) / dt, k = Math.min(1, dt * 1.1);
-    o.vx += (wx - o.vx) * k; o.vz += (wz - o.vz) * k; const sp = Math.hypot(o.vx, o.vz); if (sp > 5.5) { o.vx *= 5.5 / sp; o.vz *= 5.5 / sp; }
-    o.x += o.vx * dt; o.z += o.vz * dt; a.x = o.x; a.z = o.z; a.vx = o.vx; a.vz = o.vz;
-  }
-}
+// 12-08 使用者：冰不會讓人跌倒，只是走上去會滑（停不住、轉不了彎，可能因此錯過接球位置）——電腦也一樣（engine/ai.js aiOnIce，伺服器裁判時也有效）
 // 05-walk 每格算完想走的速度後呼叫：站在冰上＝速度慢慢才跟上（停不下來、轉不了彎），在空中、撲救、倒地不管
 function funWalkVel(vx, vz, dt) {
   if (FUN.mode !== 'items' || !IT2.ice.size || walk.air || walk.dive || walk.down > 0 || !itOn()) { IT2.iceV = null; return null; }
@@ -333,7 +322,7 @@ function itMagUse(hp) {
   const peak = H.y + 3.4, vy = Math.sqrt(2 * 9.8 * 3.4), Tt = vy / 9.8 + Math.sqrt((2 * (peak - 1.0)) / 9.8);
   IT2.magC = hp; itSend({ k: 'mag', off: 1, p: itV3(p), h: itV3(H) }); IT2.magC = null;
   VM.magHint = itV3(p); if (typeof vbMine === 'function') vbMine(b);
-  b.m.position.copy(H); vbLaunch(b, H, new THREE.Vector3((tx - H.x) / Tt, vy, (tz - H.z) / Tt), 'bump', 0.9, false, me); vmOnTouch(b, me, 'bump'); VM.magHint = null;
+  b.m.position.copy(H); VM.magNoSim = true; try { vbLaunch(b, H, new THREE.Vector3((tx - H.x) / Tt, vy, (tz - H.z) / Tt), 'bump', 0.9, false, me); vmOnTouch(b, me, 'bump'); } finally { VM.magNoSim = false; } VM.magHint = null;   // magNoSim：旁邊的隊友不算一起碰
   return true;
 }
 // 球被吸過來的樣子（12-08 使用者：要先吸到胸前、停一下才打高；磁鐵拿在手上）：每台都畫，球真的位置（裁判、AI 用的）一按就已經從胸前往上飛
@@ -359,7 +348,7 @@ function itMagVisTick(now) {
     const lag = f(tau).clone(), cur = f(e);   // 畫面＝真的球＋（晚一點的球路 − 現在的球路）＋（停的位置跟真的出手點的差，慢慢歸零）
     P.copy(b.position).add(lag.sub(cur)).addScaledVector(IT2_V3.subVectors(v.S, v.P0), 1 - k);
   } else { itMagHeldGone(true); IT2.magVis = null; return; }
-  IT2.magOrig = b.position.clone(); b.position.copy(P); b.updateMatrixWorld(true);
+  IT2.magOrig = b.position.clone(); IT2.magShow = P.clone(); b.position.copy(P); b.updateMatrixWorld(true);   // magShow：精華重播記球畫在哪（07-z-fun-items3）
 }
 // 吸到的那一刻：自己第一人稱也看得到——光束從自己右手前面出去、球被一圈紅光包著飛一下、畫面邊緣閃一下紅
 function itMagFx(by, p) {
@@ -428,7 +417,7 @@ itSlipMe = function () {
 // ---- 電腦用新道具：冰凍彈照水球香蕉的時機丟（prev）；縮小光線＝球正飛往對面時打要接球的人；煙霧彈＝自己這隊在組織進攻時丟
 { const prev = itAiGive; itAiGive = function (id) {
   if (FUN.mode !== 'items') return prev.apply(this, arguments);
-  const s = itAi(id); if (s.have.length >= IT_MAX) return; const L = VM.host ? [...IT_AI_KINDS, 'magnet'] : IT_AI_KINDS; s.have.push(L[Math.floor(Math.random() * L.length)]);
+  const s = itAi(id); if (s.have.length >= IT_MAX) return; const L = itAiOwner() ? [...IT_AI_KINDS, 'magnet'] : IT_AI_KINDS; s.have.push(L[Math.floor(Math.random() * L.length)]);
 }; }
 // 電腦用衝刺鞋／彈簧鞋／平底鍋：效果寫在電腦身上（engine/ai.js 的 a.dashT／a.springN、12-match vmBlockTest 的 a.panT）；自己這台在跑電腦才設，伺服器裁判時伺服器 host.mjs 收到房主送的同一則訊息自己設
 { const prev = itRecv; itRecv = function (d, from) {
@@ -447,7 +436,8 @@ function itMagAi(id) {
   const [mx, mz] = vmL(P.x, P.z), [tx, tz] = vmW(clamp(Math.abs(mx) - 0.8, 1.5, 8.5) * s, mz);
   const vy = Math.sqrt(2 * 9.8 * 3.4), Tt = vy / 9.8 + Math.sqrt((2 * (H.y + 3.4 - 1.0)) / 9.8);
   itSend({ k: 'mag', by: id, off: 1, p: itV3(p), h: itV3(H) });
-  bl.m.position.copy(H); vbLaunch(bl, H, new THREE.Vector3((tx - H.x) / Tt, vy, (tz - H.z) / Tt), 'bump', 0.9, false, id); vmOnTouch(bl, id, 'bump');
+  if (!VM.host) return true;   // 伺服器裁判：伺服器收到這則（房主送、by 電腦）自己把球吸過來打高（server/match/host.mjs），這台只畫動畫
+  bl.m.position.copy(H); VM.magNoSim = true; try { vbLaunch(bl, H, new THREE.Vector3((tx - H.x) / Tt, vy, (tz - H.z) / Tt), 'bump', 0.9, false, id); vmOnTouch(bl, id, 'bump'); } finally { VM.magNoSim = false; }
   a.vx = 0; a.vz = 0; a.tx = a.x; a.tz = a.z; return true;
 }
 { const prev = itAiTick; itAiTick = function (now) {
@@ -493,7 +483,7 @@ function itAiUse2(id, a, s, team, kind, P, now) {
   else if (kind === 'dash') { if (P && P.t > 0.3 && P.t < 2.2) { const [blx] = vmL(P.x, P.z); if (blx * sd > 0) { let best = null, bd = 1e9; for (const m of VM.team[team] || []) { const h = itHead(m, IT2_V); if (!h) continue; const dd = Math.hypot(h.x - P.x, h.z - P.z); if (dd < bd) { bd = dd; best = m; } } go = best === id && bd > 1.4; rate = 0.75; } } }
   else if (kind === 'spring') { if (T.team === team && T.n === 2 && Math.abs(ax) < 3.5 && P) { go = Math.hypot(P.x - pos.x, P.z - pos.z) < 3; rate = 0.75; } }
   else if (kind === 'magnet') {
-    const bm = VM.ball && VM.ball.m; if (!VM.host || !bm || !P) return;
+    const bm = VM.ball && VM.ball.m; if (!itAiOwner() || !bm || !P) return;
     const [plx, plz] = vmL(P.x, P.z), [blx] = vmL(bm.position.x, bm.position.z), near = blx * sd > 0.3 && bm.position.y > 0.4 && bm.position.y < 6 && Math.hypot(bm.position.x - pos.x, bm.position.z - pos.z) < MAG_R;
     if (!near) return;
     if (T.team === team && T.n >= 1 && T.last !== id) go = Math.abs(plx) > 9.3 || Math.abs(plz) > 4.8 || plx * sd < 0;   // 自己人接壞了：要出界／飛回對面

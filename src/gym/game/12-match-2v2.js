@@ -412,6 +412,7 @@ function vbWallFx() {
 //   誰算「同時碰到」：比賽中、接球或舉球（不是扣、吊、攔、發）、球還在手搆得到的高度（2.4 m 以下），
 //   有隊友（站在地上）離碰球點 0.75 m 內＝兩個人的手都在球上。回傳那個隊友的 id，沒有就 null
 function vmSimMate(id, kind, p) {
+  if (VM.magNoSim) return null;   /* 道具模式磁鐵（07-z-fun-items2）：球是被吸到手上打高的，旁邊站著的隊友不算一起碰（以前會被當成搶球、球噴掉） */
   if (!VM.on || VM.phase !== 'rally' || (kind !== 'bump' && kind !== 'set') || p.y > 2.4) return null;
   const team = vmTeamOf(id); if (team < 0) return null;
   const [lx, lz] = vmL(p.x, p.z); let best = null;
