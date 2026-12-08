@@ -1062,7 +1062,8 @@ body.touch-ui .walk-ui #room-flow button { min-width: 84px; min-height: 34px; fo
 body.touch-ui #room-flow #room-ready-list { max-width: 30vw; font-size: 11px; }
 
 /* 12-07 使用者：隊友小地圖做好了，輪轉表就不用了；電腦版比賽訊息、評分排到小地圖下面 */
-body.tmap-on .vm-rot { display: none !important; }
+/* 12-08 使用者：死球、重播時小地圖收起來，舊的輪轉表會跑出來 → 輪轉表整個不顯示 */
+.vm-rot { display: none !important; }
 body.tmap-on:not(.touch-ui) .vm-hud { top: var(--tmap-bottom, 108px); }
 
 /* 12-07 使用者：☰ →「房間玩家」：看房間裡所有玩家，點一下看個人檔案、加好友（js/player-menu.js） */
