@@ -16717,7 +16717,7 @@ const AMB_DEF = {
   // 換場的電子喇叭
   horn: { sec: 1.0, tail: 1, ch: 2, verb: 0.5, rt: 2.0, peak: 0.5, seed: 43, build(X) { X.stab(0, 0.85, [46, 53, 58], 0.3, 1800, true); } },
 };
-const AMB_CROWD = ['monsterBlock', 'cheer', 'cheerBig', 'applause', 'aww', 'beep', 'wow', 'ooh', 'boom', 'clapU', 'horn'];
+const AMB_CROWD = ['applause', 'aww', 'beep', 'wow', 'ooh', 'boom', 'clapU', 'horn'];
 // 音樂（2026-12-06 使用者：合成的音樂不好聽 → 換成使用者在 Pixabay 挑的兩首，Pixabay 授權，兩首都有 YouTube Content ID）
 //   DJ：ikoliks〈Uplifting Action Sport Energetic Rock〉；練習：ZephiraMusic〈Chill Lofi〉。整首很長，用 <audio> 邊下邊播（不解碼成整段）
 const AMB_MUSIC = { dj: ['assets/bgm/match-dj-rock.mp3'], lofi: ['assets/bgm/practice-lofi.mp3'] };
@@ -16819,7 +16819,7 @@ function vbAudioEvent(type, win, why, by, kind) {
     const rally = AMB.rally; AMB.rally = 0; AMB.lastSpk = 0;
     const err = by === null, big = S.won || rally >= 8 || kind === 'block' || kind === 'serve';
     if (err) { ambPlay('aww', { gain: 0.65 }); ambPlay('applause', { at: 0.7, gain: 0.3 }); }
-    else { ambPlay(big ? 'cheerBig' : 'cheer', { gain: big ? 0.85 : 0.65 }); if (kind === 'block') ambPlay('monsterBlock', { at: 0.2, gain: 1 }); ambPlay('applause', { at: 0.25, gain: big ? 0.6 : 0.4 }); }
+    else { ambPlay('applause', { at: 0.25, gain: big ? 0.6 : 0.4 }); }
     ambPlay('beep', { at: 0.6, gain: 0.4 });
     if (S.swap && AMB.swapSet !== VM.setNo) { AMB.swapSet = VM.setNo; ambPlay('horn', { at: 1.2, gain: 0.6 }); }
     ambStopDj(0.3); ambClapStop();
