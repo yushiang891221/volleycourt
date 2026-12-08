@@ -1160,7 +1160,6 @@ body.touch-ui #tab-board td:not(.tb-n), body.touch-ui #tab-board th:not(.tb-n) {
 body.touch-ui #tab-board thead th { padding-top: 3px; padding-bottom: 3px; }
 /* 12-08 手機按鍵的動作圖示（17-touch.js 畫的火柴人） */
 body.touch-ui .vpad button.ticon .tic { position: absolute; inset: 0; border-radius: 50%; background: center / contain no-repeat; pointer-events: none; }
-body.touch-ui .vpad button.tb-jump.ticon .tic { inset: 5%; }
 body.touch-ui .vpad button.tb-spike.ticon .tic { background-image: url(assets/img/touch/spike.webp); }
 body.touch-ui .vpad button.tb-set.ticon .tic { background-image: url(assets/img/touch/set.webp); }
 body.touch-ui .vpad button.tb-bump.ticon .tic { background-image: url(assets/img/touch/bump.webp); }
