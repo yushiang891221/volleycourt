@@ -1162,6 +1162,8 @@ function vbTossRelease(src) {
 }
 function vbTossHud() {
   const c = walk.tossChg; if (c && (!walk.hold || walk.air || walk.paused || !walk.on)) walk.tossChg = null;
+  /* 12-09：蓄力算「正在發球」（裁判不判 8 秒），所以不能一直按著拖時間 → 滿了再 1.5 秒自己拋出去 */
+  else if (c && performance.now() - c.t0 > (TOSS.full + 1.5) * 1000) { vbTossRelease(); return; }
   let el = document.getElementById('wk-toss'); if (!el && !walk.tossChg) return;
   if (!el) {
     el = document.createElement('div'); el.id = 'wk-toss';

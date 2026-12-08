@@ -1712,8 +1712,8 @@ function vmWireGetBall() {
   VM.ball = b; return b;
 }
 function vmWireHit(b, kind, quality) {
-  if (VM.netPaused) return;
   const w = VM.wire;
+  if (VM.netPaused) { if (kind === 'serve' && !VM.host) w.mySrv = b; return; }   /* 發球沒送出去：記著，伺服器畫面沒球時把球還給發球的人（vmSrvLost） */
   if (vmTeamOf(vmMe()) < 0 && !VM.host) return;
   if (!['serve', 'bump', 'set', 'spike', 'hit', 'tip', 'block'].includes(kind)) return;
   b.room = true; b.floorHit = null; b.floorReport = null; b.waitFloor = null; b.err = null;
@@ -1724,6 +1724,7 @@ function vmWireHit(b, kind, quality) {
     w.event = { seq: w.order.seq, actor: vmMe(), kind, quality, p: data.p }; w.dirty = true;
   } else {
     // Predict the local action immediately, but never claim authority over its result.
+    if (kind === 'serve') w.mySrv = b;
     if (w.pending) return;
     const now = performance.now(), request = { session: w.session, round: w.order.round, base: w.order.seq, id: ++w.serial, at: now + (w.offset || 0), kind, quality, ball: data, ...(kind === 'set' && b.setTo ? { to: b.setTo } : {}), ...(VM.magHint ? { mag: VM.magHint } : {}) };   /* to＝快攻給誰（原本的訊息多一個欄位，不多送訊息） */
     VM.ball = b; b.wireRemote = true;
@@ -1787,7 +1788,9 @@ function vmWireReceive(d, from) {
   w.latest = d; VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
   NET.hitN = d.seq; NET.hitBy = from; NET.ownBall = false;
   if (w.pending && (d.round !== w.pending.request.round || d.seq > w.pending.request.base)) w.pending = null;
-  if (!d.ball) { if (!w.pending) { vmClearBalls(); VM.ball = null; } return; }
+  if (d.round !== previousRound) w.mySrv = null;
+  if (!d.ball) { if (!w.pending) { const lost = !!w.mySrv && balls.includes(w.mySrv); w.mySrv = null; vmClearBalls(); VM.ball = null; if (lost) vmSrvLost(d); } return; }
+  w.mySrv = null;   /* 伺服器那邊有球了＝發球算數 */
   const b = vmWireGetBall(), hadFrame = !!b.wireFrame;
   const before = b.m.position.clone(); if (b.wireVisualError) before.add(b.wireVisualError);
   b.wireRemote = true;
@@ -1806,6 +1809,13 @@ function vmWireReceive(d, from) {
     if (typeof hlTouch === 'function') hlTouch(event.actor, event.kind, d.ball && Array.isArray(d.ball.v) ? Math.hypot(...d.ball.v) : 0);   /* 加入者也記碰球（精華剪輯用） */
     if (event.actor !== NET.me) sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
   }
+}
+// 12-09 玩家回報「發球時球不見」：打出去的發球沒被裁判確認（網路卡、比賽暫停），伺服器那邊還在等發球、場上沒球 → 本機的球被清掉。
+//   以前什麼都沒說、手上也沒球（只能等 8 秒判失誤）；現在把球還給發球的人再發一次
+function vmSrvLost(d) {
+  if (walk.jserve?.hit) walk.jserve = null; if (walk.serve?.hit) walk.serve = null;   /* 已經打出去那一下的收尾動作不用等了 */
+  if (d.phase === 'serve' && d.server === NET.me && !walk.hold && !walk.jserve && !walk.serve) { VM.grabOK = true; grabBall(); VM.grabOK = false; toast('發球沒傳到裁判，再發一次', 2200); }
+  else toast('發球沒傳到裁判', 1800);
 }
 function vmWireRemoteStep(b, dt) {
   const w = VM.wire, now = performance.now(), prediction = w.pending && b.wirePrediction;
@@ -2016,11 +2026,11 @@ function netTick(dt, now) {
   const L = NET.lastSent, poseChanged = !L || st.p !== L.p, moved = !L || JSON.stringify(st.ai) !== JSON.stringify(L.ai) || Math.hypot(st.x - L.x, st.z - L.z) > 0.05 || Math.hypot(st.vx - L.vx, st.vz - L.vz) > 0.4 || Math.abs(st.yaw - L.yaw) > 0.07 || Math.abs((st.rt || 0) - (L.rt || 0)) > 0.1 || Math.abs(st.y - L.y) > 0.05 || !!st.b !== !!L.b || (VM.on && VM.host);
   // 球衣：換了衣服、或每 4 秒才帶一次（新進來的人也拿得到），平常不帶，訊息比較小（12-07 起比賽中也帶：自己的球衣比賽也穿）
   { const wv = myWornForNet(now), wk = JSON.stringify(wv); if (wk !== NET.tjKey || now - (NET.tjAt || 0) > 4000) st.tj = wv; }
-  if (toss) st.ts = 1;   // 拋球中：主機知道你正在發，不會在拋球途中判 8 秒
+  if (toss || (walk.tossChg && walk.hold)) st.ts = 1;   // 拋球中（12-09 起按住蓄力也算）：主機知道你正在發，不會在拋球途中判 8 秒（以前蓄力拖過時限，手上的球會突然被收走）
   const rally = VM.on && VM.phase === 'rally';
   const fast = netFast();
   const gap = fast ? (toss ? 66 : document.hidden ? 10000 : rally ? (moved ? 66 : 300) : moved ? 100 : 1000) : toss ? 80 : VM.on && VM.host ? (document.hidden ? 10000 : rally ? 150 : 400) * NETQ.slow :(document.hidden ? 10000 : rally ? (moved ? 150 : 600) : moved ? 330 : 2000) * NETQ.slow;
-  if (NET.forceSt || (poseChanged && now - NET.lastSt > (fast ? 60 : 120)) || now - NET.lastSt > gap) { NET.forceSt = false; NET.lastSt = now; NET.lastSent = st; NET.tx.publish('st', st); if ('tj' in st) { NET.tjKey = JSON.stringify(st.tj); NET.tjAt = now; } }
+  if (NET.forceSt || (poseChanged && now - NET.lastSt > (fast ? 60 : 120)) || !!st.ts !== !!(L && L.ts) || now - NET.lastSt > gap) {   /* 開始／結束發球：馬上送 */ NET.forceSt = false; NET.lastSt = now; NET.lastSent = st; NET.tx.publish('st', st); if ('tj' in st) { NET.tjKey = JSON.stringify(st.tj); NET.tjAt = now; } }
   // 我負責的球：擊球那一下已經送了（位置＋速度，大家各自算物理）；飛行中每秒校正 1 次就好
   const rb = !VM.wire && NET.ownBall && balls.find((q) => q.room);
   if (rb && rb.rest < 0.5 && now - NET.lastBall > (VM.on && VM.phase === 'rally' ? 400 : 1000) * NETQ.slow) { NET.lastBall = now; NET.tx.publish('ball', netBallMsg(rb)); }

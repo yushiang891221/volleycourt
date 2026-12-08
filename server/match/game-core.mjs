@@ -1071,7 +1071,9 @@ export function createGameCore(S = {}) {
     w.latest = d; VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
     NET.hitN = d.seq; NET.hitBy = from; NET.ownBall = false;
     if (w.pending && (d.round !== w.pending.request.round || d.seq > w.pending.request.base)) w.pending = null;
-    if (!d.ball) { if (!w.pending) { vmClearBalls(); VM.ball = null; } return; }
+    if (d.round !== previousRound) w.mySrv = null;
+    if (!d.ball) { if (!w.pending) { const lost = !!w.mySrv && balls.includes(w.mySrv); w.mySrv = null; vmClearBalls(); VM.ball = null; if (lost) vmSrvLost(d); } return; }
+    w.mySrv = null;   /* 伺服器那邊有球了＝發球算數 */
     const b = vmWireGetBall(), hadFrame = !!b.wireFrame;
     const before = b.m.position.clone(); if (b.wireVisualError) before.add(b.wireVisualError);
     b.wireRemote = true;
@@ -1090,6 +1092,11 @@ export function createGameCore(S = {}) {
       if (typeof hlTouch === 'function') hlTouch(event.actor, event.kind, d.ball && Array.isArray(d.ball.v) ? Math.hypot(...d.ball.v) : 0);   /* 加入者也記碰球（精華剪輯用） */
       if (event.actor !== NET.me) sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
     }
+  }
+  function vmSrvLost(d) {
+    if (walk.jserve?.hit) walk.jserve = null; if (walk.serve?.hit) walk.serve = null;   /* 已經打出去那一下的收尾動作不用等了 */
+    if (d.phase === 'serve' && d.server === NET.me && !walk.hold && !walk.jserve && !walk.serve) { VM.grabOK = true; grabBall(); VM.grabOK = false; toast('發球沒傳到裁判，再發一次', 2200); }
+    else toast('發球沒傳到裁判', 1800);
   }
   function vmWireRemoteStep(b, dt) {
     const w = VM.wire, now = performance.now(), prediction = w.pending && b.wirePrediction;
@@ -1282,11 +1289,11 @@ export function createGameCore(S = {}) {
     const L = NET.lastSent, poseChanged = !L || st.p !== L.p, moved = !L || JSON.stringify(st.ai) !== JSON.stringify(L.ai) || Math.hypot(st.x - L.x, st.z - L.z) > 0.05 || Math.hypot(st.vx - L.vx, st.vz - L.vz) > 0.4 || Math.abs(st.yaw - L.yaw) > 0.07 || Math.abs((st.rt || 0) - (L.rt || 0)) > 0.1 || Math.abs(st.y - L.y) > 0.05 || !!st.b !== !!L.b || (VM.on && VM.host);
     // 球衣：換了衣服、或每 4 秒才帶一次（新進來的人也拿得到），平常不帶，訊息比較小（12-07 起比賽中也帶：自己的球衣比賽也穿）
     { const wv = myWornForNet(now), wk = JSON.stringify(wv); if (wk !== NET.tjKey || now - (NET.tjAt || 0) > 4000) st.tj = wv; }
-    if (toss) st.ts = 1;   // 拋球中：主機知道你正在發，不會在拋球途中判 8 秒
+    if (toss || (walk.tossChg && walk.hold)) st.ts = 1;   // 拋球中（12-09 起按住蓄力也算）：主機知道你正在發，不會在拋球途中判 8 秒（以前蓄力拖過時限，手上的球會突然被收走）
     const rally = VM.on && VM.phase === 'rally';
     const fast = netFast();
     const gap = fast ? (toss ? 66 : document.hidden ? 10000 : rally ? (moved ? 66 : 300) : moved ? 100 : 1000) : toss ? 80 : VM.on && VM.host ? (document.hidden ? 10000 : rally ? 150 : 400) * NETQ.slow :(document.hidden ? 10000 : rally ? (moved ? 150 : 600) : moved ? 330 : 2000) * NETQ.slow;
-    if (NET.forceSt || (poseChanged && now - NET.lastSt > (fast ? 60 : 120)) || now - NET.lastSt > gap) { NET.forceSt = false; NET.lastSt = now; NET.lastSent = st; NET.tx.publish('st', st); if ('tj' in st) { NET.tjKey = JSON.stringify(st.tj); NET.tjAt = now; } }
+    if (NET.forceSt || (poseChanged && now - NET.lastSt > (fast ? 60 : 120)) || !!st.ts !== !!(L && L.ts) || now - NET.lastSt > gap) {   /* 開始／結束發球：馬上送 */ NET.forceSt = false; NET.lastSt = now; NET.lastSent = st; NET.tx.publish('st', st); if ('tj' in st) { NET.tjKey = JSON.stringify(st.tj); NET.tjAt = now; } }
     // 我負責的球：擊球那一下已經送了（位置＋速度，大家各自算物理）；飛行中每秒校正 1 次就好
     const rb = !VM.wire && NET.ownBall && balls.find((q) => q.room);
     if (rb && rb.rest < 0.5 && now - NET.lastBall > (VM.on && VM.phase === 'rally' ? 400 : 1000) * NETQ.slow) { NET.lastBall = now; NET.tx.publish('ball', netBallMsg(rb)); }
@@ -1863,13 +1870,13 @@ export function createGameCore(S = {}) {
     else if (!VM.ai.has(srv) && NET.on) NET.tx.publish('vm', { e: 'serve', id: srv, seq: VM.srvSeq, s });
     vmBroadcast(true);
   }
-  function vmDropHeld() { if (walk.hold) { camera.remove(walk.hold); walk.hold = null; } walk.jserve = null; walk.serve = null; if (skill.mode) { skill.mode = null; $('wk-combo').hidden = true; } }
+  function vmDropHeld() { if (walk.hold) { camera.remove(walk.hold); walk.hold = null; } for (const s of [walk.jserve, walk.serve]) if (s && s.ball && !s.hit) { ballsGroup.remove(s.ball); hands.visible = false; pose = 'hold'; }   /* 12-09：拋到一半換局，拋起來的球一起收掉（以前會卡在半空中） */ walk.jserve = null; walk.serve = null; walk.tossChg = null;   /* 蓄力條每一格自己會收（vbAimRing）；這裡別呼叫畫面的東西，伺服器版也會跑這段 */ if (skill.mode) { skill.mode = null; $('wk-combo').hidden = true; } }
   function vmClearBalls() { for (const b of balls) ballsGroup.remove(b.m); balls.length = 0; VB.setSpot = null; VB.target = null; }
   function vmServeClock() {
     const now = performance.now(), srv = vmServer();
     if (!VM.whDone && now >= VM.whT) { VM.whDone = true; vmWhistle(); if (NET.on) NET.tx.publish('vm', { e: 'whistle', seq: VM.srvSeq }); }
     if (!VM.whDone || VM.ai.has(srv)) return;
-    const p2 = NET.peers.get(srv), busy = srv === vmMe() ? !!(walk.serve || walk.jserve) : !!(p2 && p2.tossing);   // 已經拋球了（自己、或連線的人正在拋）
+    const p2 = NET.peers.get(srv), busy = srv === vmMe() ? !!(walk.serve || walk.jserve || (walk.tossChg && walk.hold)) : !!(p2 && p2.tossing);   // 已經拋球了（自己、或連線的人正在拋）
     if (!busy && now > VM.srvDl + (srv === vmMe() ? 0 : 1500)) { const team = vmTeamOf(srv); VM.phase = 'rally'; VM.touch = { team, n: 3, last: srv, serve: true }; vmDropHeld(); vmPoint(1 - team, `發球超過 8 秒（${vmName(srv)}）`); }
   }
   function vmWhistle() {
