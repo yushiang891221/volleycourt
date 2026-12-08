@@ -24,6 +24,7 @@ function vmLevelAt(lv) {
 const VM_ROOM_LV = [5, 4, 3];   // 開房只能選企聯、校隊、高手；練習模式五級都能選
 // 房主設定：AI 強度（隊友和對手一樣；開房只能企聯／校隊／高手）、每局分數、局數
 function vmApplyRoomRules(rules) {
+  VM_OPT.tactics = rules.tactics === 'rotation' ? 'rotation' : 'roles';   // 12-08：伺服器裁判沒有 ROOM，開房選的輪轉模式要從開賽規則帶過去
   mrecReset(vmIsPractice() ? '' : `${NET.room || 'room'}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);   // WEB-010：房主開賽＝新的比賽代碼
   VM.langziMatch = MREC.id; /* WEB-022 比賽識別。 */
   VM_OPT.lv = vmLvChoices().includes(rules.lv) ? rules.lv : vmLevelAt(rules.lv) ? rules.lv : 3; VM_OPT.to = VM_OPT.to6 = [15, 20, 25].includes(rules.to) ? rules.to : 25; VM_OPT.sets = VM_OPT.sets2 = [1, 3, 5].includes(rules.bestOf) ? rules.bestOf : 1;

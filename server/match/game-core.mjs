@@ -32,6 +32,8 @@ export function createGameCore(S = {}) {
   const aiLook = S.aiLook || (() => null);
   const readWornJersey = S.readWornJersey || (() => null);
   const myTitle = S.myTitle || (() => null);
+  const drawSpray = S.drawSpray || (() => null);
+  const SPRAYS = S.SPRAYS || (() => null);
   const GAME_RNG = { s: 0 };
   function gameRandom() { if (!GAME_RNG.s) return Math.random(); GAME_RNG.s = (GAME_RNG.s * 16807) % 2147483647; return GAME_RNG.s / 2147483647; }
   const fxRandom = (() => { let s = 1234567; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
@@ -203,8 +205,8 @@ export function createGameCore(S = {}) {
     grid(c, 'rgba(20,20,20,0.85)', 1.8);
     // 字＝印在網線上：只有字經過的那段網線變白（網目一樣是空的，看得到對面）；字裡面的網線畫粗一點，細字也看得出形狀
     const lit = document.createElement('canvas'); lit.width = W; lit.height = H; const l = lit.getContext('2d');
-    grid(l, 'rgba(255,255,255,0.38)', 6.5);   /* 2026-11-20：再粗一點、淡一點 */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
-    c.globalAlpha = 0.06; c.drawImage(mk, 0, 0); c.globalAlpha = 1;   // 字裡面的網目鋪一層極淡的白（2026-11-19 使用者：太細太深 → 加粗；又說太深 → 字的網線半透明、底更淡）
+    grid(l, 'rgba(236,236,236,0.13)', 6.5);   /* 2026-11-20：再粗一點、淡一點；12-07 使用者：再淡一點（0.38→0.24）；12-07 又說太白太明顯（0.24→0.13、不要純白） */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
+    c.globalAlpha = 0.018; c.drawImage(mk, 0, 0); c.globalAlpha = 1;   /* 12-07 0.06→0.035→0.018 */   // 字裡面的網目鋪一層極淡的白（2026-11-19 使用者：太細太深 → 加粗；又說太深 → 字的網線半透明、底更淡）
     c.drawImage(lit, 0, 0);
     // 下白帶＋兩條側邊白帶（在邊線正上方、天線下面）：畫在網面上，網子被打到晃的時候一起晃
     c.fillStyle = '#F7F7F2'; c.fillRect(0, H - BOT * PPM, W, BOT * PPM);
@@ -561,7 +563,7 @@ export function createGameCore(S = {}) {
   const CROSS_TEXT = { under: '球從網子下面過去', outside: '球從標誌桿外面過網', extBack: '救球犯規（要從同一側的標誌桿外面回來）' };
   function vmExtSay(e) {
     const t = vmTeamOf(vmMe());
-    vmSay(t === e.team ? '還能救！從場外追過去，從同一側標誌桿外打回來' : t >= 0 ? '對方正在救球：不要碰球' : '標誌桿外側過網：正在救球', t === e.team ? 'gold' : 'warn', 2200);
+    vmSay(t === e.team ? '還能救：從標誌桿外打回' : t >= 0 ? '對方救球中：別碰球' : '標誌桿外救球', t === e.team ? 'gold' : 'warn', 2200);
   }
   function vmExtSync(x) {
     const was = VM.ext; VM.ext = Array.isArray(x) ? { team: x[0], out: x[1] } : null;
@@ -1062,7 +1064,7 @@ export function createGameCore(S = {}) {
       ai.netOffset = d.at - d.time * 1000 - w.offset;
       vmAiSnapshot(ai, row, now);
     }
-    w.latest = d; VM.sc = d.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
+    w.latest = d; VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
     NET.hitN = d.seq; NET.hitBy = from; NET.ownBall = false;
     if (w.pending && (d.round !== w.pending.request.round || d.seq > w.pending.request.base)) w.pending = null;
     if (!d.ball) { if (!w.pending) { vmClearBalls(); VM.ball = null; } return; }
@@ -1230,6 +1232,7 @@ export function createGameCore(S = {}) {
       peer.soundSeq = d.seq;
       sfx(d.kind, clamp(Number(d.q) || 1, 0, 1.5), new THREE.Vector3(...d.p));
     } else if (t === 'emo') { emoOnNet(d, from);
+    } else if (t === 'spray') { sprayOnNet(d, from);
     } else if (t === 'vm') { vmOnNet(d, from);
     } else if (t === 'rk') { rkOnNet(d, from);
     } else if (t === 'grab') {
@@ -1268,12 +1271,12 @@ export function createGameCore(S = {}) {
     const kv = 1 - Math.exp(-dt * 10); NET.vx = (NET.vx || 0) + (((walk.x - (NET.px ?? walk.x)) / Math.max(dt, 1e-3)) - (NET.vx || 0)) * kv; NET.vz = (NET.vz || 0) + (((walk.z - (NET.pz ?? walk.z)) / Math.max(dt, 1e-3)) - (NET.vz || 0)) * kv; NET.px = walk.x; NET.pz = walk.z;
     const toss = walk.jserve && !walk.jserve.hit ? walk.jserve.ball : walk.serve && !walk.serve.hit ? walk.serve.ball : null;   // 正在拋球發球
     let bp = null; if (walk.hold || toss) { const v = new THREE.Vector3(); (toss || walk.hold).getWorldPosition(v); bp = v.toArray().map((q) => +q.toFixed(2)); }
-    const st = { tm: +(now / 1000).toFixed(2), sta: staGame() ? +STA.v.toFixed(2) : undefined, x: +walk.x.toFixed(2), z: +walk.z.toFixed(2), y: +(window.__rkOn ? RK.P[RK.my].jy || 0 : Math.max(0, camera.position.y - EYE)).toFixed(2), yaw: +walk.yaw.toFixed(3), p: myPoseCode(), n: NET.name, tt: myTitle() || undefined, c: NET.color, ch: myChar() || 'none', b: bp, bs: walk.air && walk.air.block && walk.blkShift ? +walk.blkShift.toFixed(2) : undefined, rt: walk.recv && walk.recv.hold && walk.recvTilt ? +walk.recvTilt.toFixed(2) : undefined, rk: window.__rkOn ? RK.k : undefined, ai: window.__rkOn ? rkAiState() : undefined, vx: +NET.vx.toFixed(2), vz: +NET.vz.toFixed(2), jp: NET.jp || undefined };
+    const st = { tm: +(now / 1000).toFixed(2), sta: staGame() ? +STA.v.toFixed(2) : undefined, x: +walk.x.toFixed(2), z: +walk.z.toFixed(2), y: +(window.__rkOn ? RK.P[RK.my].jy || 0 : Math.max(0, camera.position.y - EYE)).toFixed(2), yaw: +((walk.bodyYaw ?? walk.yaw) + ((walk.dive || walk.down > 0) && walk.diveFish ? walk.diveDir || 0 : 0)).toFixed(3), /* 撲救倒地時送鎖住的身體方向；斜前方魚躍＝轉向撲的方向（別人那邊魚躍一律往正前） */ p: myPoseCode(), n: NET.name, tt: myTitle() || undefined, c: NET.color, ch: myChar() || 'none', b: bp, bs: walk.air && walk.air.block && walk.blkShift ? +walk.blkShift.toFixed(2) : undefined, rt: walk.recv && walk.recv.hold && walk.recvTilt ? +walk.recvTilt.toFixed(2) : undefined, rk: window.__rkOn ? RK.k : undefined, ai: window.__rkOn ? rkAiState() : undefined, vx: +NET.vx.toFixed(2), vz: +NET.vz.toFixed(2), jp: NET.jp || undefined };
     // 2 對 2 的主機：比分、階段、AI 位置一起放在自己的狀態裡送（不另外送）；有事（得分、換發球、觸球數變了）馬上送
     if (VM.on && VM.host) { st.vm = vmStatePayload(); if (NET.vmPend) { Object.assign(st.vm, NET.vmPend); NET.vmPend = null; } }
     const L = NET.lastSent, poseChanged = !L || st.p !== L.p, moved = !L || JSON.stringify(st.ai) !== JSON.stringify(L.ai) || Math.hypot(st.x - L.x, st.z - L.z) > 0.05 || Math.hypot(st.vx - L.vx, st.vz - L.vz) > 0.4 || Math.abs(st.yaw - L.yaw) > 0.07 || Math.abs((st.rt || 0) - (L.rt || 0)) > 0.1 || Math.abs(st.y - L.y) > 0.05 || !!st.b !== !!L.b || (VM.on && VM.host);
-    // 球衣（比賽以外）：換了衣服、或每 4 秒才帶一次（新進來的人也拿得到），平常不帶，訊息比較小
-    if (!VM.on) { const wv = myWornForNet(now), wk = JSON.stringify(wv); if (wk !== NET.tjKey || now - (NET.tjAt || 0) > 4000) st.tj = wv; }
+    // 球衣：換了衣服、或每 4 秒才帶一次（新進來的人也拿得到），平常不帶，訊息比較小（12-07 起比賽中也帶：自己的球衣比賽也穿）
+    { const wv = myWornForNet(now), wk = JSON.stringify(wv); if (wk !== NET.tjKey || now - (NET.tjAt || 0) > 4000) st.tj = wv; }
     if (toss) st.ts = 1;   // 拋球中：主機知道你正在發，不會在拋球途中判 8 秒
     const rally = VM.on && VM.phase === 'rally';
     const fast = netFast();
@@ -1307,6 +1310,62 @@ export function createGameCore(S = {}) {
       av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { if (av._held) avHeldBall(av, p2.ball.position); else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
       if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
     }
+  }
+  const IT = { have: [], touch: 0, setKey: null, hold: null, shield: 0, pan: 0, wetT: 0, seq: 0, f: -1, t: 0, sig: '', el: null,
+    last: new Map(), ai: new Map(), fly: new Map(), bananas: new Map(), shields: new Map(), pans: new Map(), vis: new Map(), fx: [] };
+  function funPanK() { return FUN.mode === 'items' && IT.pan > performance.now() ? 2.2 : 1; }
+  const FUN = { mode: 'none', save: null, light: null, at: new THREE.Vector3(0, 2, 0) };
+  const SPRAY = { list: new Map(), tex: new Map(), geo: null, last: 0, rx: new Map(), ray: new THREE.Raycaster(),
+    LIFE: 15000, FADE: 1500, CD: 8000, RANGE: 9, MAX: 14, FLOOR: 1.1, WALL: 0.9 };
+  const _spV = new THREE.Vector3(), _spN = new THREE.Vector3();
+  function sprayTex(id) {
+    let t = SPRAY.tex.get(id);
+    if (!t) { t = new THREE.CanvasTexture(drawSpray(id, 256)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; SPRAY.tex.set(id, t); }
+    return t;
+  }
+  function sprayPlace(owner, id, p, n, yaw) {
+    sprayRemove(owner);
+    if (SPRAY.list.size >= SPRAY.MAX) { let old = null; for (const s of SPRAY.list.values()) if (!old || s.t0 < old.t0) old = s; if (old) sprayRemove(old.owner); }
+    if (!SPRAY.geo) SPRAY.geo = new THREE.PlaneGeometry(1, 1);
+    const mat = new THREE.MeshStandardMaterial({ map: sprayTex(id), transparent: true, roughness: 0.92, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    mat.color.setScalar(0.72);   // 球館燈很亮：原色會被泛光吃掉變白，壓暗一點才像漆
+    const m = new THREE.Mesh(SPRAY.geo, mat), floor = n.y > 0.9;
+    m.renderOrder = -1; m.userData.noInk = true; m.raycast = () => {};   /* 12-07：比半透明的網子、玻璃先畫，網子才會蓋在噴漆上面（以前 3＝後畫，噴漆把網子蓋掉） */
+    if (floor) {
+      m.scale.setScalar(SPRAY.FLOOR);
+      m.rotation.set(-Math.PI / 2, yaw + Math.PI, 0, 'YXZ');   // 平放；上方朝噴的人前面
+      m.position.set(p.x, 0.012, p.z);
+    } else {
+      m.scale.setScalar(SPRAY.WALL);
+      _spN.copy(n); _spN.y = 0; _spN.normalize();
+      m.quaternion.setFromUnitVectors(_spV.set(0, 0, 1), _spN);
+      m.position.copy(p).addScaledVector(_spN, 0.02);
+    }
+    scene.add(m);
+    SPRAY.list.set(owner, { owner, m, t0: performance.now() });
+    sprayHiss(m.position);
+  }
+  function sprayHiss(at) {
+    try {
+      if (!SFX.on) return;
+      if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const ac = SFX.ctx, bus = sfxBus(ac), t = ac.currentTime, vol = clamp(1.2 - at.distanceTo(camera.position) / 20, 0.08, 1);
+      const src = ac.createBufferSource(); src.buffer = bus.noise;
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 5200; bp.Q.value = 0.9;
+      const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.22 * vol, t + 0.04); g.gain.setValueAtTime(0.22 * vol, t + 0.32); g.gain.linearRampToValueAtTime(0, t + 0.5);
+      src.connect(bp).connect(g).connect(bus.master); src.start(t); src.stop(t + 0.55);
+    } catch (_) { /* 不支援就安靜 */ }
+  }
+  function sprayRemove(owner) { const s = SPRAY.list.get(owner); if (!s) return; scene.remove(s.m); s.m.material.dispose(); SPRAY.list.delete(owner); }
+  function sprayOnNet(d, from) {
+    if (!from || !d || !SPRAYS[d.k]) return;
+    const ok = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
+    if (!ok(d.p, 3) || !ok(d.n, 3) || !Number.isFinite(d.y)) return;
+    if (Math.abs(d.p[0]) > 80 || Math.abs(d.p[2]) > 80 || d.p[1] < -1 || d.p[1] > 6) return;
+    const now = performance.now(); if (now - (SPRAY.rx.get(from) || -1e9) < SPRAY.CD * 0.6) return;   // 別人洗版：太快的不理
+    SPRAY.rx.set(from, now);
+    const n = new THREE.Vector3(...d.n); if (n.lengthSq() < 0.5) return; n.normalize();
+    sprayPlace(from, d.k, new THREE.Vector3(...d.p), n, d.y);
   }
   const RP = { on: false, t: 0, playing: true, speed: 1, view: 'cam', A: null, g: null, actors: new Map(), ballsM: new Map(), trails: new Map(), marks: [], hud: null, hudT: 0, recorder: null, chunks: [] };
   function rpDispose(root) {
@@ -1399,6 +1458,24 @@ export function createGameCore(S = {}) {
   function vbTrailClear() { while (TRAIL.list.length) vbTrailDrop(TRAIL.list[0]); }
   function vbFloorImpact(...a) { return S.vbFloorImpact ? S.vbFloorImpact(...a) : undefined; }
   const SFX = { on: true, ctx: null, floorT: 0, bus: null, noise: null };
+  function sfxIR(ac, rt) {
+    const sr = ac.sampleRate, len = Math.floor(sr * rt), b = ac.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch); let y = 0;
+      for (let i = 0; i < len; i++) { const t = i / sr, a = 0.85 - 0.72 * Math.min(1, t / rt); y += a * ((fxRandom() * 2 - 1) - y); d[i] = y * Math.pow(10, (-3 * t) / rt) * (t < 0.012 ? t / 0.012 : 1); }
+      for (const [ms, g] of [[11, 0.5], [19, 0.35], [27, 0.3], [38, 0.22], [52, 0.18]]) { const k = Math.floor((ms + ch * 3) * sr / 1000); if (k < len) d[k] += g * (ch ? -1 : 1); }
+    }
+    return b;
+  }
+  function sfxOutGain() { const p = VBSettings.values; return p.mute ? 0 : .9 * p.volume / 100 * (Number.isFinite(p.sfx) ? p.sfx : 100) / 100; }
+  function sfxBus(ac) {
+    if (SFX.bus && SFX.bus.ac === ac) return SFX.bus;
+    const master = ac.createDynamicsCompressor(); master.threshold.value = -14; master.ratio.value = 4; master.attack.value = 0.002; master.release.value = 0.15;
+    const out = ac.createGain(); out.gain.value = sfxOutGain(); master.connect(out).connect(ac.destination);
+    const conv = ac.createConvolver(); conv.buffer = sfxIR(ac, 2.1); const wet = ac.createGain(); wet.gain.value = 0.42; conv.connect(wet).connect(master);
+    const noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = fxRandom() * 2 - 1;
+    return (SFX.bus = { ac, master, conv, noise, out });
+  }
   function netBallSound(...a) { return S.netBallSound ? S.netBallSound(...a) : undefined; }
   function sfx(...a) { return S.sfx ? S.sfx(...a) : undefined; }
   const ROLE_SUPER = { OH: { lo: 0.78, hi: 0.86, pw: 1.3, sta: 1.9 }, OPP: { lo: 0.78, hi: 0.86, pw: 1.15, sta: 1.7 } };
@@ -1458,7 +1535,7 @@ export function createGameCore(S = {}) {
   }
   function vbMarkSet(b) { b.setT = performance.now(); const pr = vbPredict(b.m.position, b.v, 2.9); if (pr) VB.setSpot = { x: pr.x, z: pr.z, until: performance.now() + pr.t * 1000 + 1500, b }; }
   function vbBlockTest(b, h) {
-    const BLOCK_HALF = 0.45;   // 攔網雙手中心往左右各算多寬（2026-11-19 使用者：寬一點點，0.62 → 0.72）
+    const BLOCK_HALF = 0.45 * funPanK();   /* 道具模式平底鍋：攔網變寬 */   // 攔網雙手中心往左右各算多寬（2026-11-19 使用者：寬一點點，0.62 → 0.72）
     if (b.langzi && VM.on) return; /* WEB-022 裝飾球不觸發攔網。 */
     if (!walk.air || !walk.air.block || (b.mine && performance.now() - b.mineT < 300)) return;
     const ct = vbCourt(); if (!ct || Math.abs(ct.lx) > 1.3) return;
@@ -1525,7 +1602,7 @@ export function createGameCore(S = {}) {
   }
   function vmPerfTouch(id, kind, b) {   // 房主：每次有效觸球
     VM.hlLast = { id, kind, team: vmTeamOf(id) };   // 得分精華：誰最後碰球（練習也要記，所以放在戰績判斷前面）
-    if (!MREC.id) return;
+    if (!MREC.id && !vmIsPractice()) return;   // 12-07 練習也記（TAB 戰績板要看）；練習不送戰績（vmSendResult 擋掉）
     const prev = MREC.last, team = vmTeamOf(id), P = mrecPf(id);
     P.t++; if (['spike', 'tip', 'hit'].includes(kind)) P.sp++; else if (kind === 'serve') P.sv++; else if (kind === 'bump') P.rc++; else if (kind === 'set') P.st++; else if (kind === 'block') P.bt++;
     if (MREC.save && MREC.save.id !== id) mrecPf(MREC.save.id).fs++;   // 救起來的球有人再碰到＝救球成功
@@ -1559,7 +1636,7 @@ export function createGameCore(S = {}) {
       if (Math.max(...sc) >= to && Math.abs(sc[0] - sc[1]) >= 2) { const w = sc[0] > sc[1] ? 0 : 1; if (MREC.cbF[w]) MREC.cb[w]++; MREC.cbF = [false, false]; }
     }
     if (MREC.id) MREC.tp[win] = (MREC.tp[win] || 0) + 1;
-    if (!MREC.id || !L || L.team < 0) return;
+    if ((!MREC.id && !vmIsPractice()) || !L || L.team < 0) return;
     if (L.team === win) {
       if (L.kind === 'serve') mrecPf(L.id).a++; else if (L.kind === 'block') mrecPf(L.id).b++; else if (['spike', 'tip', 'hit'].includes(L.kind)) mrecPf(L.id).k++;
       if (L.kind === 'spike' && !L.quick && !L.self && L.role === 'OH') mrecPf(L.id).kc++;
@@ -1687,6 +1764,7 @@ export function createGameCore(S = {}) {
   }
   const VM_ROOM_LV = [5, 4, 3];
   function vmApplyRoomRules(rules) {
+    VM_OPT.tactics = rules.tactics === 'rotation' ? 'rotation' : 'roles';   // 12-08：伺服器裁判沒有 ROOM，開房選的輪轉模式要從開賽規則帶過去
     mrecReset(vmIsPractice() ? '' : `${NET.room || 'room'}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);   // WEB-010：房主開賽＝新的比賽代碼
     VM.langziMatch = MREC.id; /* WEB-022 比賽識別。 */
     VM_OPT.lv = vmLvChoices().includes(rules.lv) ? rules.lv : vmLevelAt(rules.lv) ? rules.lv : 3; VM_OPT.to = VM_OPT.to6 = [15, 20, 25].includes(rules.to) ? rules.to : 25; VM_OPT.sets = VM_OPT.sets2 = [1, 3, 5].includes(rules.bestOf) ? rules.bestOf : 1;
@@ -1740,7 +1818,7 @@ export function createGameCore(S = {}) {
     $('rk-menu').hidden = true; $('vm-hud').hidden = false; $('walk-ui').classList.add('vm');
     VM.firstServePending = true;
     vmSetupServe();
-    toast(`2 對 2 開始！先到 ${VM.to} 分・對手：${opps.length ? VM.team[1].map(vmName).join('＋') : 'AI（' + VM_LEVELS[VM_OPT.lv].name + '）'}`, 2400);
+    /* 12-07 介面改版：開賽「先到幾分・對手」計分板上已經有，不另外跳字蓋住裁判訊息 */
   }
   function vmPickChar(used) {
     const code = aiLook(used.size); used.add(code); return code;
@@ -1774,7 +1852,7 @@ export function createGameCore(S = {}) {
         a.tx = sd * 6.2; a.tz = sd * (one ? -2.1 : 2.1);
       }
     }
-    vmSay(`輪到 ${vmName(srv)} 發球${VM.ai.has(srv) ? '' : srv === vmMe() ? '：拿著球按滑鼠左鍵' : ''}`, 'srv', 3200);
+    vmSay(`輪到 ${vmName(srv)} 發球${VM.ai.has(srv) || !window.VBTutorial?.active ? '' : srv === vmMe() ? '：拿著球按滑鼠左鍵' : ''}`, 'srv', 3200);   /* 12-07 操作說明只在新手教學顯示 */
     if (VM.six) vm6PlaceHumans(srv);
     if (srv === vmMe()) vmPrepServe(s);
     else if (!VM.ai.has(srv) && NET.on) NET.tx.publish('vm', { e: 'serve', id: srv, seq: VM.srvSeq, s });
@@ -1801,7 +1879,7 @@ export function createGameCore(S = {}) {
     if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
     const [x, z] = vmW(s * 9.8, -s * 1.0); walk.x = x; walk.z = z; vbClearAir();
     const [ax, az] = vmW(0, 0); walk.yaw = Math.atan2(-(ax - x), -(az - z)); walk.pitch = 0.05;
-    VM.grabOK = true; grabBall(); VM.grabOK = false; toast('輪到你發球：等裁判吹哨，8 秒內發出去。對面紅圈是落點（轉頭調左右、滾輪調深淺）。按住左鍵蓄力、放開拋球（短＝矮拋飄球、長＝高拋會轉），自己助跑起跳、空中按住左鍵打', 4600);
+    VM.grabOK = true; grabBall(); VM.grabOK = false;
   }
   function vmAiServe(...a) { return aiEngine().vmAiServe(...a); }
   const FAULT_TEXT = {
@@ -1888,6 +1966,7 @@ export function createGameCore(S = {}) {
   }
   function vmGradeShow(...a) { return S.vmGradeShow ? S.vmGradeShow(...a) : undefined; }
   function vmFixSetter(...a) { return aiEngine().vmFixSetter(...a); }
+  function tabPack() { const o = {}; for (const [id, P] of Object.entries(MREC.pf || {})) if (P.k || P.as || P.e) o[id] = [P.k | 0, P.as | 0, P.e | 0]; return o; }
   function vmPoint(win, why, how) {   // how：'land' 球落地、'cross' 球過網犯規／標誌桿；沒有＝人的犯規（戰績要分開算）
     if (VM.phase !== 'rally') return;
     const L = VM.hlLast; VM.hlLast = null;   // 得分精華：最後碰球的是得分這一隊＝他打出這一分；對手失誤送分＝null（不重播）
@@ -1904,7 +1983,7 @@ export function createGameCore(S = {}) {
     vmSay(vmPointMsg(win, why), VM.team[win].includes(vmMe()) ? 'gold' : 'warn', 3000);
     VM.next = { at: VM.t + 3.2, fn };   // 長等待只給第一球；每一分後恢復一般發球節奏
     const land = VM.land; VM.land = null;
-    vmBroadcast(true, null, { win, why, by, k: byK, ...(land ? { fl: land } : {}) });   // by／k 跟著原本的得分訊息走，不多送訊息
+    vmBroadcast(true, null, { win, why, by, k: byK, sb: tabPack(), ...(land ? { fl: land } : {}) });   // by／k／sb（TAB 戰績板）跟著原本的得分訊息走，不多送訊息
     if (typeof hlOnPoint === 'function') hlOnPoint(win, why, by, byK);
   }
   function vm2NextSet() {
@@ -1925,7 +2004,7 @@ export function createGameCore(S = {}) {
     const inRoom = !!ROOM;   // 先記好比分、隊名：結束這場（ROOM.end）會把比賽收掉
     if (inRoom) { if (ROOM.isHost) ROOM.end(); } else { VM.phase = 'over'; vmBroadcast(true); }
     const btns = inRoom ? '<button type="button" class="primary" data-vm="close">確定</button>' : `${VM.host ? '<button type="button" class="primary" data-vm="again">再一局</button>' : ''}<button type="button" data-vm="quit">離開比賽</button>`;
-    m.innerHTML = `<div class="rk-box"><h3>${won ? '🏆 你們贏了！' : `${esc(winLabel)}贏了`}</h3><p class="rk-final">${multi ? `局數 ${sets[0]}：${sets[1]}` : `${sc[0]}：${sc[1]}`}</p>${multi ? `<p class="rk-sub" style="text-align:center">最後一局 ${sc[0]}：${sc[1]}</p>` : ''}${inRoom ? '<p class="rk-sub" style="text-align:center">想再打一場：站上球場按「準備」</p>' : ''}<div class="rk-btns">${btns}</div></div>`;
+    m.innerHTML = `<div class="rk-box"><h3>${won ? '🏆 你們贏了！' : `${esc(winLabel)}贏了`}</h3><p class="rk-final">${multi ? `局數 ${sets[0]}：${sets[1]}` : `${sc[0]}：${sc[1]}`}</p>${multi ? `<p class="rk-sub" style="text-align:center">最後一局 ${sc[0]}：${sc[1]}</p>` : ''}<div class="rk-btns">${btns}</div></div>`;
     m.hidden = false; unlockMouse();
     if (typeof hlPanelBtn === 'function') hlPanelBtn(m.querySelector('.rk-btns'), m);   // 得分精華下載
   }
@@ -2043,7 +2122,7 @@ export function createGameCore(S = {}) {
     }
     for (const t of [0, 1]) for (const id of VM.rot[t]) if (!VM.ai.has(id) && id !== vmMe()) VM.names[id] = (NET.peers.get(id) || {}).n || '球友';
     VM.team = VM.rot.map((r) => r.slice()); VM.rot0 = VM.rot.map((r) => r.slice());
-    VM.tactics = count === 6 && ROOM?.snapshot.tactics === 'rotation' ? 'rotation' : 'roles';
+    VM.tactics = count === 6 && (ROOM ? ROOM.snapshot.tactics : VM_OPT.tactics) === 'rotation' ? 'rotation' : 'roles';
     vm6SyncRotationRoles();
     VM.srvTeam = gameRandom() < 0.5 ? 0 : 1; VM.firstSrv = VM.srvTeam;   // 擲硬幣決定誰先發球
     for (const a of VM.ai.values()) { const f = vm6Spot(a.team, a.id, 'defense'); a.x = a.tx = f.x; a.z = a.tz = f.z; }
@@ -2107,9 +2186,29 @@ export function createGameCore(S = {}) {
   }
   function vm6SetterFor(...a) { return aiEngine().vm6SetterFor(...a); }
   function vm6AttackerFor(...a) { return aiEngine().vm6AttackerFor(...a); }
+  let TUT_GLOW_TEX = null;
+  function tutGlowTex() {
+    if (TUT_GLOW_TEX) return TUT_GLOW_TEX;
+    const c = document.createElement('canvas'); c.width = 128; c.height = 2; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 128, 0);
+    for (const [k, v] of [[0, 0], [0.12, 0.75], [0.5, 1], [0.92, 1], [1, 0.55]]) g.addColorStop(k, `rgba(255,255,255,${v})`);
+    x.fillStyle = g; x.fillRect(0, 0, 128, 2); TUT_GLOW_TEX = new THREE.CanvasTexture(c); return TUT_GLOW_TEX;
+  }
+  function tutGlowPath(pts, color) {
+    const g = new THREE.Group(); g.userData.noPick = true; if (pts.length < 2) return g;
+    const curve = new THREE.CatmullRomCurve3(pts), n = Math.max(24, pts.length * 2), col = new THREE.Color(color);
+    const mat = (o, add) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, alphaMap: tutGlowTex(), depthWrite: false, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+    const glow = new THREE.Mesh(new THREE.TubeGeometry(curve, n, 0.075, 10, false), mat(0.22, false)), core = new THREE.Mesh(new THREE.TubeGeometry(curve, n, 0.022, 8, false), mat(0.95, true));
+    core.material.color.lerp(new THREE.Color('#FFFFFF'), 0.35); glow.renderOrder = 12; core.renderOrder = 13;
+    const dots = []; for (let i = 0; i < 3; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mat(0.9, true)); d.material.alphaMap = null; d.renderOrder = 14; dots.push(d); g.add(d); }
+    g.add(glow, core); for (const o of g.children) o.userData.noPick = true;
+    core.onBeforeRender = () => { const t = performance.now() / 1600; dots.forEach((d, i) => { const u = (t + i / 3) % 1; curve.getPointAt(u, d.position); const s = Math.sin(u * Math.PI); d.scale.setScalar(0.4 + 0.6 * s); d.material.opacity = 0.9 * s; d.updateMatrixWorld(); }); };
+    return g;
+  }
+  function tutGlowDrop(o) { o.removeFromParent(); o.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); }); }
+  function vmNums2(a) { return Array.isArray(a) && a.length === 2 && a.every((x) => Number.isFinite(x)) ? [Math.max(0, a[0] | 0), Math.max(0, a[1] | 0)] : null; }
   function vm6Apply(d) {
     const before = vm6Idx(vmMe());
-    VM.rot = d.rot; VM.sets = d.sets; VM.setNo = d.setNo; VM.rotN = d.rn || VM.rotN;
+    VM.rot = d.rot; VM.sets = vmNums2(d.sets) || VM.sets || [0, 0]; VM.setNo = Math.max(1, Math.min(9, d.setNo | 0)); VM.rotN = vmNums2(d.rn) || VM.rotN;
     if (d.tactics) VM.tactics = d.tactics;
     vm6SyncRotationRoles();
     const now = vm6Idx(vmMe()); if (before >= 0 && now !== before) vm6RotToast();
@@ -2192,14 +2291,14 @@ export function createGameCore(S = {}) {
     // 結算只收目前這場的裁判；本機接手後，舊伺服器的結果不能結束新比賽。
     if (d.e === 'result' && (VM.host || from !== VM.hostId || (d.session && d.session !== VM.wire?.session))) return;
     if (d.e === 'result' && d.id && VM.resultId === d.id) return;
-    if (d.e === 'result' && from === 'srv' && Array.isArray(d.sc) && d.sc.length === 2) { VM.phase = 'over'; VM.resultId = d.id; VM.sc = [...d.sc]; if (Array.isArray(d.sets)) VM.sets = [...d.sets]; try { drawScore(); } catch (_) { /* 計分板還沒建好 */ } }   // 結算以伺服器的比分為準，左上角計分板也改成一樣（2026-11-20 使用者：畫面 5:5、結算卻判輸）
+    if (d.e === 'result' && from === 'srv' && Array.isArray(d.sc) && d.sc.length === 2) { VM.phase = 'over'; VM.resultId = d.id; VM.sc = vmNums2(d.sc) || VM.sc; if (vmNums2(d.sets)) VM.sets = vmNums2(d.sets); try { drawScore(); } catch (_) { /* 計分板還沒建好 */ } }   // 結算以伺服器的比分為準，左上角計分板也改成一樣（2026-11-20 使用者：畫面 5:5、結算卻判輸）
     if (d.e === 'result') { if (from === 'srv') VM.srvDone = true; /* 伺服器打完了：不要再當成伺服器斷線而改由房主接手開新的一場 */ if (!ROOM || from === ROOM.host || from === 'srv') vmGotResult(d); return; }   // WEB-010 戰績（B5：伺服器裁判的也收）   // WEB-010 戰績
     if (from === 'srv' && ROOM && ROOM.snapshot?.flow?.phase !== 'playing' && d.e !== 'result') return;   /* 房間已經結束比賽：伺服器晚到的開賽、狀態都不收 */
     if (ROOM && (d.e === 'start' || d.e === 'end') && from !== ROOM.host && from !== 'srv') return;   /* B5：伺服器（srv）開的比賽也收 */
     if (d.e === 'start') {
       if (VM.on) return;
       const c = state.items.find((i) => i.id === d.c) || (d.cw ? { id: d.c, type: 'vb', x: d.cw[0], z: d.cw[1], rot: d.cw[2] } : null); if (!c) return;
-      mrecReset('');   // 真正接受新比賽才清統計，重送開賽資料不清。
+      mrecReset(''); VM.sb = null;   // 真正接受新比賽才清統計，重送開賽資料不清。
       if (Number.isFinite(d.ts) && d.ts >= 0.5 && d.ts <= 1) VB.ts = d.ts;   // 2026-12-07：一場所有人用開賽的球速（天梯由伺服器照分數決定）
       vmStop(true);
       Object.assign(VM, { on: true, host: false, srvDone: false, hostId: from, c, sg: d.sg, to: d.to, sc: [0, 0], phase: 'serve', team: d.team, names: d.names || {}, t: 0, chars: d.chars || {}, six: !!d.six, rot: d.six ? d.six.rot : null, role: d.six ? d.six.role : {}, bestOf: d.six ? d.six.bestOf : 1, sets: [0, 0], setNo: 1, rotN: [1, 1], stacfg: d.stacfg || null });
@@ -2226,7 +2325,7 @@ export function createGameCore(S = {}) {
       // 新的一球：清掉場上的球；但自己剛發出去（或正在發）的球不清——狀態比「輪到你發球」晚到時，會把剛跳發出去的球清掉（球不見）
       const mySrv = d.srv === NET.me && (walk.jserve || walk.serve || balls.some((q) => q.serve && q.room && NET.hitBy === NET.me));
       if (!VM.wire && d.ph === 'serve' && VM.phase !== 'serve' && !mySrv) { vmClearBalls(); if (d.srv !== NET.me) vmDropHeld(); }
-      if (!VM.wire) { VM.sc = d.sc; VM.phase = d.ph; VM.srvId = d.srv; VM.tc = d.tc || null; if (d.x || VM.ext) vmExtSync(d.x); }
+      if (!VM.wire) { VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.ph; VM.srvId = d.srv; VM.tc = d.tc || null; if (d.x || VM.ext) vmExtSync(d.x); }
       VM.remoteSetters = Array.isArray(d.setter) ? d.setter : null;
       if (d.gr && (!VM.grade || VM.grade.s !== d.gr[0])) { const first = !VM.grade; VM.grade = { s: d.gr[0], team: d.gr[1], g: d.gr[2], why: d.gr[3] }; if (!first) vmGradeShow(VM.grade); }   // 到位等級（剛加入時的舊等級不顯示）
       if (d.sg) VM.sg = d.sg;
@@ -2237,6 +2336,7 @@ export function createGameCore(S = {}) {
       const nowS = performance.now();
       for (const row of d.ai) { const a = VM.ai.get(row[0]); if (a) vmAiSnapshot(a, row, nowS); }
       if (d.pt && Array.isArray(d.pt.fl) && d.pt.fl.length === 3 && d.pt.fl.slice(0, 2).every(Number.isFinite)) vmMark(d.pt.fl[0], d.pt.fl[1], !!d.pt.fl[2]);   // 落點旗子（房主／伺服器判的）
+      if (d.pt && d.pt.sb && typeof d.pt.sb === 'object') VM.sb = d.pt.sb;   // TAB 戰績板：房主／伺服器每分送一次
       if (d.pt) { vmSay(vmPointMsg(d.pt.win, d.pt.why), VM.team[d.pt.win].includes(vmMe()) ? 'gold' : 'warn', 3000); vbAudioEvent('point', d.pt.win, d.pt.why, 'by' in d.pt ? d.pt.by : undefined, d.pt.k); if (typeof hlOnPoint === 'function') hlOnPoint(d.pt.win, d.pt.why, 'by' in d.pt ? d.pt.by : undefined, d.pt.k); }
       else if (d.msg) { vmSay(d.msg, /你們得分/.test(d.msg) ? 'gold' : 'warn', 3000); sfx('whistle', 1); }
       if (d.ph === 'over') vmOver();
@@ -2313,11 +2413,10 @@ export function createGameCore(S = {}) {
       const arc=ring.userData.progress;arc.position.copy(ring.position);arc.position.y+=.003;arc.visible=value>0;arc.geometry.setDrawRange(0,Math.floor(clamp(value,0,1)*120)*6);
     },
     trajectory(from,velocity) {
-      if(this.path){this.path.removeFromParent();this.path.geometry.dispose();this.path.material.dispose();this.objects=this.objects.filter(o=>o!==this.path);}
+      if(this.path){tutGlowDrop(this.path);this.objects=this.objects.filter(o=>o!==this.path);}
       const points=[];
       for(let i=0;i<=100;i++){const t=i*.035,p=from.clone().add(velocity.clone().multiplyScalar(t));p.y-=4.9*t*t;if(p.y<BALL_R){p.y=BALL_R;points.push(p);break;}points.push(p);}
-      this.path=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineDashedMaterial({color:0x6ce8ff,transparent:true,opacity:.9,dashSize:.22,gapSize:.1,depthWrite:false}));
-      this.path.computeLineDistances();this.path.userData.noPick=true;scene.add(this.path);this.objects.push(this.path);
+      this.path=tutGlowPath(points,'#6CE8FF');scene.add(this.path);this.objects.push(this.path);
     },
     moveTarget(index,rep=0){
       if(index===1)return this.world([9,6,3][rep],0);
@@ -2327,7 +2426,7 @@ export function createGameCore(S = {}) {
     },
     // 舉球教學（2026-12-02 使用者：空中放一個圈圈、先有示範）：攻擊點畫黃色直立圈＋從舉球位置過去的示範虛線
     route(r){
-      if(this.guide){for(const o of this.guide){o.removeFromParent();o.geometry.dispose();o.material.dispose();}this.objects=this.objects.filter(o=>!this.guide.includes(o));}
+      if(this.guide){for(const o of this.guide)tutGlowDrop(o);this.objects=this.objects.filter(o=>!this.guide.includes(o));}
       this.guide=null;
       if(!r||!this.court)return;
       const me=this.world(1.45,this.setZ||0),[flx,flz]=toLocalOf(this.court,me.x,me.z),sp=vbSpot({c:this.court,lx:this.sg},r[0],flx,flz,r[1]);
@@ -2335,8 +2434,7 @@ export function createGameCore(S = {}) {
       const ring=new THREE.Mesh(new THREE.RingGeometry(.5,.6,40),new THREE.MeshBasicMaterial({color:0xffd34e,side:THREE.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));
       ring.position.set(tx,sp.y,tz);ring.rotation.y=Math.atan2(me.x-tx,me.z-tz);ring.userData.noPick=true;scene.add(ring);
       const pts=[];for(let i=0;i<=40;i++){const k=i/40,t=T*k;pts.push(new THREE.Vector3(me.x+(tx-me.x)*k,fy+((sp.y-fy)/T+4.9*T)*t-4.9*t*t,me.z+(tz-me.z)*k));}
-      const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineDashedMaterial({color:0xffd34e,transparent:true,opacity:.75,dashSize:.25,gapSize:.15,depthWrite:false}));
-      line.computeLineDistances();line.userData.noPick=true;scene.add(line);
+      const line=tutGlowPath(pts,'#FFD34E');scene.add(line);
       this.guide=[ring,line];this.objects.push(ring,line);
     },
     deferSuccess(done){if(this.ball && !this.ball.floorHit && !this.settled){this.afterLanding=done;return true;}return false;},
@@ -2530,6 +2628,7 @@ export function createGameCore(S = {}) {
       for (const object of this.objects) {
         object.removeFromParent();
         if (object.isMesh || object.isLine) { object.geometry.dispose(); object.material.dispose(); }
+        else if (object.isGroup) tutGlowDrop(object);   /* 示範光帶 */
       }
       this.objects = []; this.mate = null; this.ring = null; this.ball = null; this.next = 0;
       this.coach = null; this.thrower = null; this.toss = null; this.cj = 0; this.pending=null;this.guide=null;this.afterLanding=null;this.zone=null;this.zoneMesh=null;this.blockers=[];this.hitters=[];this.activeHitter=null;this.path=null;this.hitUntil=0;

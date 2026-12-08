@@ -55,7 +55,7 @@ function vm6Start(c, sg, asg = {}, seats = null) {
   }
   for (const t of [0, 1]) for (const id of VM.rot[t]) if (!VM.ai.has(id) && id !== vmMe()) VM.names[id] = (NET.peers.get(id) || {}).n || '球友';
   VM.team = VM.rot.map((r) => r.slice()); VM.rot0 = VM.rot.map((r) => r.slice());
-  VM.tactics = count === 6 && ROOM?.snapshot.tactics === 'rotation' ? 'rotation' : 'roles';
+  VM.tactics = count === 6 && (ROOM ? ROOM.snapshot.tactics : VM_OPT.tactics) === 'rotation' ? 'rotation' : 'roles';
   vm6SyncRotationRoles();
   VM.srvTeam = gameRandom() < 0.5 ? 0 : 1; VM.firstSrv = VM.srvTeam;   // 擲硬幣決定誰先發球
   for (const a of VM.ai.values()) { const f = vm6Spot(a.team, a.id, 'defense'); a.x = a.tx = f.x; a.z = a.tz = f.z; }
