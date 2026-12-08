@@ -14,7 +14,7 @@ let DATA = null, LOADING = null;
 export const MOCAP = { on: true };   // 量測、比較用：MOCAP.on = false 回到舊腳步
 
 export function loadMocap() {
-  if (!LOADING) LOADING = fetch(asset('assets/anim/loco.json?v=1')).then(r => r.json()).then(j => {
+  if (!LOADING) LOADING = fetch(asset('assets/anim/loco.json?v=2')).then(r => r.json()).then(j => {
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.SW = Float32Array.from(c.sw, v => v / 1000); c.LO = Float32Array.from(c.lo, v => v / 1000); delete c.q; delete c.sw; delete c.lo; }
     for (const s of Object.values(j.sets)) for (const t of ['W', 'J', 'R']) s[t] = s[t].map(([a, k]) => [((a % 360) + 360) % 360, k]).sort((x, y) => x[0] - y[0]);
     j.nb = j.bones.length; DATA = j; return j;

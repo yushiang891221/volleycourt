@@ -31,17 +31,29 @@ CLIPS = {
     'frunL': ('Female Locomotion Pack', 'left strafe'),
     'frunR': ('Female Locomotion Pack', 'right strafe'),
     'frunB': ('Volley Extras', '04 Running Backward Female Run Backward'),
+    # 側並步（兩腳不交叉）：足球守門員側步，原本蹲很低 → SOFT 往站直拉一點變微蹲
+    'gkL': ('Soccer Game Pack', 'goalkeeper sidestep'),
+    'gkR': ('Soccer Game Pack', 'goalkeeper sidestep (2)'),
 }
-JOG = [[0, 'jogF'], [45, 'jogFL'], [90, 'jogL'], [135, 'jogBL'], [180, 'jogB'], [-135, 'jogBR'], [-90, 'jogR'], [-45, 'jogFR']]
+# 往站直拉多少（0＝原樣）：只拉骨盆、脊椎、腿；步幅、離地高度照比例縮（不然腳會滑）
+SOFT = {'gkL': 0.18, 'gkR': 0.18}
+ARM_SOFT = {'gkL': 0.45, 'gkR': 0.45}   # 守門員兩手張開像翅膀 → 往下放
+ARM_BONES = {'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r'}
+SOFT_BONES = {'pelvis', 'spine_01', 'spine_02', 'spine_03', 'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'}
+# 12-09 使用者：慢的橫移＝交叉步（走路那層），一般、快的橫移＝側並步（守門員側步）
+JOG = [[0, 'jogF'], [45, 'jogFL'], [90, 'gkL'], [135, 'jogBL'], [180, 'jogB'], [-135, 'jogBR'], [-90, 'gkR'], [-45, 'jogFR']]
 SETS = {
     'm': {'W': [[0, 'walk'], [90, 'walkL'], [180, 'walkB'], [-90, 'walkR']], 'J': JOG,
-          'R': [[0, 'run'], [90, 'runL'], [180, 'runB'], [-90, 'runR']]},
+          'R': [[0, 'run'], [90, 'gkL'], [180, 'runB'], [-90, 'gkR']]},
     'f': {'W': [[0, 'fwalk'], [90, 'fwalkL'], [180, 'walkB'], [-90, 'fwalkR']], 'J': JOG,
-          'R': [[0, 'frun'], [90, 'frunL'], [180, 'frunB'], [-90, 'frunR']]},
+          'R': [[0, 'frun'], [90, 'gkL'], [180, 'frunB'], [-90, 'gkR']]},
 }
+USED = {k for st in SETS.values() for tier in st.values() for _, k in tier}
 out = {'v': 1, 'fps': 30, 'clips': {}, 'sets': SETS}
 for key, (pack, name) in CLIPS.items():
+    if key not in USED: continue
     c = J(pack, name)
+    kS = SOFT.get(key, 0.0); kA = ARM_SOFT.get(key, 0.0)
     if 'bones' not in out:
         out['bones'] = c['bones']; out['rest'] = {k: round(v, 4) for k, v in c['rest'].items()}; out['leg'] = c['leg']
     n = c['n']; m = n - 1   # 循環：最後一格＝第一格
@@ -63,8 +75,17 @@ for key, (pack, name) in CLIPS.items():
     off = next((t for t in range(m) if pl[t] and not pl[t - 1]), 0)
     q = []
     for t in range(m):
-        q += [round(x * 10000) for x in c['q'][t]]
-    out['clips'][key] = {'n': m, 'sp': round(sp, 3), 'st': round(sp * T, 3), 'off': round(off / m, 4), 'y0': round(sum(h[1] for h in H[:m]) / m - R['Hips'], 4), 'q': q, 'sw': sw, 'lo': lo}
+        fr = list(c['q'][t])
+        if kS or kA:
+            for b, bn in enumerate(c['bones']):
+                k = kS if bn in SOFT_BONES else kA if bn in ARM_BONES else 0
+                if not k: continue
+                x, y, z, w = fr[b * 4:b * 4 + 4]; sg = 1 if w >= 0 else -1
+                x, y, z, w = x * (1 - k), y * (1 - k), z * (1 - k), w * (1 - k) + k * sg
+                L = math.sqrt(x * x + y * y + z * z + w * w); fr[b * 4:b * 4 + 4] = [x / L, y / L, z / L, w / L]
+        q += [round(x * 10000) for x in fr]
+    if kS: lo = [round(v * (1 - kS)) for v in lo]
+    out['clips'][key] = {'n': m, 'sp': round(sp, 3), 'st': round(sp * T * (1 - kS), 3), 'off': round(off / m, 4), 'y0': round(sum(h[1] for h in H[:m]) / m - R['Hips'], 4), 'q': q, 'sw': sw, 'lo': lo}
     print('%-7s n=%3d sp=%.2f stride=%.2f off=%.2f lo %d..%d swx %d..%d' % (key, m, sp, sp * T, off / m, min(lo), max(lo), min(sw[0::2]), max(sw[0::2])))
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 s = json.dumps(out, separators=(',', ':'))
