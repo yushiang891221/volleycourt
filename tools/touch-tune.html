@@ -22,6 +22,7 @@
   <span>紅色斜線＝動態島／圓角會擋到的地方，按鍵別放進去</span>
   <button id="flip">動態島換邊</button>
   <button id="reset">全部回預設</button>
+  <label>🍳 道具大小 <input id="isize" type="range" min="60" max="200" step="5" value="100"> <output id="iout">100%</output></label>
   <button id="copy" style="background:#FFB81C;color:#101723;font-weight:900">複製給 Claude</button>
   <span id="copied"></span>
 </header>
@@ -33,6 +34,7 @@
     <div class="unsafe" style="left:0;right:0;bottom:0;height:21px"></div>
     <div class="island" id="isl" style="left:11px"></div>
     <div class="home"></div>
+    <div id="item" title="道具（娛樂模式）" style="position:absolute;left:12px;top:300px;width:48px;height:48px;border-radius:12px;background:rgba(10,18,30,.62);box-shadow:0 0 0 2px rgba(255,255,255,.85);display:grid;place-items:center;font-size:26px;cursor:grab;touch-action:none;user-select:none">🍳</div>
   </div>
 </div>
 <script>
@@ -44,10 +46,23 @@
   let side = 'left';
   document.getElementById('flip').onclick = () => { side = side === 'left' ? 'right' : 'left'; const i = document.getElementById('isl'); i.style.left = side === 'left' ? '11px' : ''; i.style.right = side === 'right' ? '11px' : ''; };
   document.getElementById('reset').onclick = () => { try { localStorage.removeItem('vb.touchLayout2'); } catch (e) {} game.contentWindow.vbTouchLayoutApply?.(); };
+  // 道具格（娛樂模式才有）：直接拖這個 🍳 決定位置；位置存在這台電腦
+  { const it = document.getElementById('item'), K = 'touchTune.item', k = () => stage.getBoundingClientRect().width / W;
+    const sz = document.getElementById('isize'), so = document.getElementById('iout');
+    const size = (p) => { const c = [parseFloat(it.style.left) + it.offsetWidth / 2, parseFloat(it.style.top) + it.offsetHeight / 2], d = Math.round(48 * p / 100); it.style.width = it.style.height = d + 'px'; it.style.fontSize = Math.round(d * 0.55) + 'px'; it.style.borderRadius = Math.round(d / 4) + 'px'; it.style.left = Math.round(c[0] - d / 2) + 'px'; it.style.top = Math.round(c[1] - d / 2) + 'px'; so.textContent = p + '%'; };
+    const keep = () => localStorage.setItem(K, JSON.stringify([parseFloat(it.style.left), parseFloat(it.style.top), +sz.value]));
+    try { const v = JSON.parse(localStorage.getItem(K)); if (v) { it.style.left = v[0] + 'px'; it.style.top = v[1] + 'px'; if (v[2]) { sz.value = v[2]; size(v[2]); } } } catch (e) {}
+    sz.addEventListener('input', () => { size(+sz.value); keep(); });
+    let s = null;
+    it.addEventListener('pointerdown', (e) => { s = { x: e.clientX, y: e.clientY, l: parseFloat(it.style.left), t: parseFloat(it.style.top) }; it.setPointerCapture(e.pointerId); });
+    it.addEventListener('pointermove', (e) => { if (!s) return; it.style.left = Math.round(s.l + (e.clientX - s.x) / k()) + 'px'; it.style.top = Math.round(s.t + (e.clientY - s.y) / k()) + 'px'; });
+    it.addEventListener('pointerup', () => { s = null; keep(); });
+  }
   // 複製：每顆按鍵在 852×393 畫面裡的中心位置、直徑（貼給 Claude 換算成手機預設）
   document.getElementById('copy').onclick = async () => {
     const d = game.contentDocument, out = { w: W, h: H, raw: localStorage.getItem('vb.touchLayout2'), btn: {} };
     for (const b of d.querySelectorAll('#vpad button[data-act]')) { if (getComputedStyle(b).display === 'none') continue; const r = b.getBoundingClientRect(); out.btn[b.dataset.act] = [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2), Math.round(r.width)]; }
+    const it = document.getElementById('item'); out.item = [Math.round(parseFloat(it.style.left) + it.offsetWidth / 2), Math.round(parseFloat(it.style.top) + it.offsetHeight / 2), it.offsetWidth];
     const text = 'TOUCH-LAYOUT ' + JSON.stringify(out);
     try { await navigator.clipboard.writeText(text); document.getElementById('copied').textContent = '已複製，貼到聊天室給 Claude'; } catch (e) { prompt('複製這段，貼給 Claude', text); }
   };
