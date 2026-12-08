@@ -1083,7 +1083,11 @@ function footStep(av, R, dt, gs) {
   const up = V(0, 1, 0), vd = v > 0.05 ? V(st.v.x / v, 0, st.v.z / v) : F, toeK = Math.max(0, Math.min(1, dirF * 2)) * Math.min(1, v / 2) * (st.mov ? 1 : 0);
   for (const [j, f] of st.f.entries()) {
     const s = STEP_FT[j], fo = B['foot_' + s], hq = fo.getWorldQuaternion(new THREE.Quaternion());
-    const yo = f.sw ? f.sw.y0 * (1 - (f.sw.u || 0)) + st.gy * (f.sw.u || 0) : Math.max(-1.1, Math.min(1.1, wrapA(f.yaw - yawB)));   /* 腳掌方向（相對身體）：擺動時轉到腳步方向 */
+    // 膝蓋對著腳尖：腳跨到髖外側越多，膝蓋和腳尖一起往外轉（最多約 29 度）
+    //   （12-08 使用者：側併步跨開時內八。原本膝蓋方向參考「站直時的小腿」→ 腳往外跨，參考點相對在內側，膝蓋被拉向中間）
+    const Sj = wpos(B['thigh_' + s]), a0 = H[j].clone().lerp(f.cur, st.W), outO = ((a0.x - Sj.x) * side.x + (a0.z - Sj.z) * side.z) * sg[j];
+    const phi = 0.12 + 0.38 * Math.max(0, Math.min(1, outO / (0.25 * ds)));
+    const yo = (f.sw ? f.sw.y0 * (1 - (f.sw.u || 0)) + st.gy * (f.sw.u || 0) : Math.max(-1.1, Math.min(1.1, wrapA(f.yaw - yawB)))) - sg[j] * 0.7 * (phi - 0.12);   /* 腳掌方向（相對身體）：擺動時轉到腳步方向；跨開時腳尖外展 */
     const yq = new THREE.Quaternion().setFromAxisAngle(up, yo * st.W), tvP = wpos(B['ball_' + s]).sub(wpos(fo)).applyQuaternion(yq);   // 腳踝到腳尖（腳掌平放時）
     if (!f.sw && !f.tv) f.tv = tvP.clone();   // 踩下去那一刻記住腳掌方向，踩著的時候整個腳掌鎖在地上
     const tv = f.sw ? tvP : f.tv;
@@ -1102,7 +1106,9 @@ function footStep(av, R, dt, gs) {
       if (!f.sw) ank.add(po);
       else { const x = Math.min(1, (f.sw.u || 0) / 0.3); ank.addScaledVector(po, 1 - x * x * (3 - 2 * x)); ank.y = Math.max(ank.y, H[j].y + Math.hypot(tv.x, tv.z) * Math.sin(th)); }
     }
-    ikLeg(B, s, ank, wpos(B['calf_' + s]).addScaledVector(F, 0.3 * ds));
+    // 膝蓋方向：髖和腳踝中點往「前方＋往外 phi」推出去；剛開始／結束踏步（W 小）時從原本姿勢的膝蓋方向慢慢轉過來
+    const pole = wpos(B['calf_' + s]).addScaledVector(F, 0.3 * ds).lerp(Sj.clone().add(ank).multiplyScalar(0.5).addScaledVector(F, Math.cos(phi) * 0.5 * ds).addScaledVector(side, sg[j] * Math.sin(phi) * 0.5 * ds), st.W);
+    ikLeg(B, s, ank, pole);
     setWorldQ(fo, yq.multiply(hq));
     if (!f.sw || th > 1e-4) aimBone(B, 'foot_' + s, 'ball_' + s, tv2);
   }
