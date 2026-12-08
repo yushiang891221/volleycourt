@@ -65,6 +65,15 @@ fs.writeFileSync(
   `${JSON.stringify({ version: 1, include: ['/api/*'], exclude: [] }, null, 2)}\n`
 );
 
+// 12-09：有 404.html，Pages 找不到檔案時才會回 404；沒有的話會回首頁（200），
+// 被 /assets/* 的一天快取存起來，之後檔案上線了也一直拿到假網頁（12-07、12-09 都發生過）。
+// 另在 Cloudflare 快取規則設定 404 不快取。
+fs.writeFileSync(path.join(output, '404.html'), `<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>找不到頁面｜Play One</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d1b2a;color:#fff;font:16px/1.6 system-ui,sans-serif;text-align:center}a{color:#ffd23f}</style></head>
+<body><main><h1>找不到這個頁面</h1><p><a href="/">回到 Play One 首頁</a></p></main></body></html>
+`);
+
 // 12-05 流量：Cloudflare 不會幫 .glb 壓縮，先壓好 .gz 放旁邊（js/glb-fetch.js 會先抓 .gz、瀏覽器自己解開）。
 // VRoid 頭 2～2.7MB → 0.5～1MB，完全無損；*.min.glb 再小 20～30%
 const zlib = require('node:zlib');
