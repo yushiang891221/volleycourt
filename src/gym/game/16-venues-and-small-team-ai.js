@@ -85,12 +85,6 @@ function vmAiYieldRoute(...a) { return aiEngine().vmAiYieldRoute(...a); }   /* B
 function vmAiSetAttack(...a) { return aiEngine().vmAiSetAttack(...a); }   /* B3：AI 在 engine/ai.js */
 function vmSmallChooseSet(...a) { return aiEngine().vmSmallChooseSet(...a); }   /* B3：AI 在 engine/ai.js */
 function vmSoloBrain(...a) { return aiEngine().vmSoloBrain(...a); }   /* B3：AI 在 engine/ai.js */
-function vmSmallChart() {
-  const el=$('vm-rot'),n=vmSmallCount(),zones=CourtFormations.get(n),my=Math.max(0,vmTeamOf(vmMe()));
-  const srv=VM.host?vmServer():VM.srvId;
-  const key=JSON.stringify([VM.rot,srv,my,VM.rotN]);if(el.dataset.k===key)return;el.dataset.k=key;el.hidden=false;
-  el.innerHTML=[my,1-my].map(t=>`<div class="rt" style="grid-template-columns:repeat(${Math.min(n,3)},1fr)"><b>${t===my?'我方':'對方'} · ${n} 人</b><span class="net"></span>${zones.map((z,k)=>({z,k})).sort((a,b)=>Number(b.z.front)-Number(a.z.front)||b.z.L-a.z.L).map(({z,k})=>{const id=VM.rot[t][k];return `<i class="${z.front?'fr':''}${id===vmMe()?' me':''}${id===srv?' sv':''}" title="${esc(vmName(id))}"><u>${k+1}</u><em>${z.name} · ${esc(id===vmMe()?'你':VM.ai.has(id)?'AI':vmName(id))}</em></i>`;}).join('')}</div>`).join('');
-}
 
 const SITE_ID = 'bs-shenjing';
 const VENUE_ID = SITE_ID ? null : new URLSearchParams(location.search).get('venue');

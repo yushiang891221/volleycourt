@@ -125,7 +125,6 @@ function vmStop(silent) {
   if (VM.host && NET.on && !silent) NET.tx.publish('vm', { e: 'end' });
   for (const a of VM.ai.values()) { if (typeof fxDrop === 'function') fxDrop(a.av.g); else scene.remove(a.av.g); a.tag.element.remove(); }
   VM.ai.clear(); VM.on = false; VM.host = false; VM.phase = 'idle'; VM.six = false; peerTagsAll();
-  $('vm-rot').hidden = true; $('vm-rot').dataset.k = '';
   $('vm-hud').hidden = true; $('walk-ui').classList.remove('vm');
   if (!$('rk-menu').hidden && $('rk-menu').querySelector('[data-vm]')) $('rk-menu').hidden = true;
 }

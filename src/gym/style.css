@@ -454,17 +454,6 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 .vm-cd { position: fixed; left: 50%; top: 140px; transform: translateX(-50%); z-index: 12; font-size: 17px; padding: 7px 16px; }
 .vm-cd[data-k="go"] { background: #3E63DD; } .vm-cd[data-k="hurry"] { background: #E5484D; }
 .vm-grade[data-g="A"] { background: #30A46C; } .vm-grade[data-g="B"] { background: #F2B705; color: #1B2638; } .vm-grade[data-g="C"] { background: #E5484D; }
-.vm-rot { display: flex; gap: 8px; padding: 6px 8px; border-radius: 12px; background: rgba(15,23,36,.86); color: #fff; pointer-events: auto; font-size: 10px; }
-.vm-rot[hidden] { display: none !important; }
-.vm-rot .rt { display: grid; grid-template-columns: repeat(3, 56px); gap: 2px; align-content: start; }
-.vm-rot .rt b { grid-column: 1 / -1; font-size: 11px; font-weight: 800; opacity: .9; }
-.vm-rot .rt .net { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.7); }
-.vm-rot .rt i { font-style: normal; display: flex; flex-direction: column; align-items: center; padding: 2px 0; border-radius: 6px; background: rgba(255,255,255,.08); line-height: 1.2; white-space: nowrap; overflow: hidden; }
-.vm-rot .rt i.fr { background: rgba(62,99,221,.4); }
-.vm-rot .rt i.me { outline: 2px solid #F2B705; outline-offset: -2px; }
-.vm-rot .rt i.sv u::after { content: ' 🏐'; }
-.vm-rot .rt i u { text-decoration: none; opacity: .7; font-size: 9px; }
-.vm-rot .rt i em { font-style: normal; font-weight: 700; }
 .sta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
 .sta-row { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
 .sta-row span { flex: 1; color: #DDE3EA; }
@@ -472,7 +461,6 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 .sta-row i { font-style: normal; opacity: .6; }
 .vm6-peer { display: grid; grid-template-columns: 1fr; gap: 4px; margin: 6px 0; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.05); }
 .vm6-peer > span { font-weight: 700; font-size: 13px; }
-html.phone-walk .vm-rot { transform: scale(.85); transform-origin: left top; }
 .vm-msg[data-k="gold"] { background: #F2B705; color: #1B2638; } .vm-msg[data-k="warn"] { background: rgba(229,72,77,.92); } .vm-msg[data-k="srv"] { background: #3E63DD; }
 html.phone-walk .vm-hud { top: max(8px, env(safe-area-inset-top, 0px)); left: 8px; }
 .walk-ui.vm .wk-use, .walk-ui.vm .zcard { display: none !important; }
@@ -699,15 +687,6 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .vm-sb small#vm-tc { opacity: 1; background: var(--po-ink); color: var(--po-cream); border: 0; border-radius: 0; font-weight: 900; padding: 2px 10px; font-size: 12px; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 .vm-sb button { background: var(--pl-well); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 4px; font-weight: 900; }
 .vm-sb button:hover { background: #172E5C; border-color: var(--po-sun); }
-/* 輪轉表：前排青綠、自己球黃 */
-.vm-rot { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); }
-.vm-rot .rt b { color: var(--po-cream); font-weight: 900; opacity: 1; text-shadow: 2px 2px 0 var(--po-clay); }
-.vm-rot .rt .net { background: var(--po-cream); height: 3px; }
-.vm-rot .rt i { background: var(--pl-row); border: 1.5px solid var(--po-ink); border-radius: 4px; color: var(--pl-text); }
-.vm-rot .rt i.fr { background: var(--po-teal); border-color: var(--po-ink); }
-.vm-rot .rt i.me { outline: 0; background: var(--po-sun); color: var(--po-ink); border-color: var(--po-ink); box-shadow: 0 0 0 2px var(--po-cream); }
-.vm-rot .rt i em { font-family: var(--pl-sport); font-weight: 400; font-size: 13px; }
-.vm-rot .rt i u { opacity: .8; }
 /* 練習房按鍵面板：按鍵米白小方塊；接（V）橘紅、舉（Q／E）青綠、攔（B）寶藍，跟手機按鈕同色 */
 .wk-keys { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); }
 .wk-keys span { background: var(--pl-well); border: 1.5px solid var(--po-ink); border-bottom: 3px solid var(--po-ink); border-radius: 4px; }
@@ -912,9 +891,6 @@ body.touch-ui .walk-ui:has(#rk-menu:not([hidden])) #wk-use { display: none !impo
   body.touch-ui .vm-sb em { min-width: 48px; font-size: 18px; }
   body.touch-ui .vm-sb small { font-size: 9px; }
   body.touch-ui .vm-sb button { padding: 3px 6px; font-size: 10px; }
-  body.touch-ui .vm-rot { gap: 5px; padding: 4px 5px; max-width: calc(100vw - 16px); }
-  body.touch-ui .vm-rot .rt { grid-template-columns: repeat(3, clamp(30px, 4.4vh, 42px)); }
-  body.touch-ui .vm-rot .rt i em { font-size: 10px; }
   body.touch-ui .vm-msg { top: 56px; max-width: 84vw; padding: 6px 12px; font-size: clamp(13px, 3.5vh, 16px); }
   body.touch-ui .vm-cd { top: 98px; padding: 5px 10px; font-size: 14px; }
 
@@ -1014,7 +990,6 @@ body:not(.touch-ui) .vm-sb em#vm-sc b { font-size: 13px; padding: 0 6px; }
 body:not(.touch-ui) .vm-sb em#vm-sc b small { font-size: 9px; }
 body:not(.touch-ui) .vm-sb small#vm-tc { font-size: 10px; padding: 1px 8px; }
 body:not(.touch-ui) .vm-sb button { font-size: 11px; padding: 2px 8px; }
-body:not(.touch-ui) .vm-rot { order: 1; }
 body:not(.touch-ui) .vm-msg { order: 2; position: static; transform: none; z-index: auto; font-size: 14px; padding: 6px 12px; border-radius: 8px; max-width: 340px; text-align: left; box-shadow: 0 3px 12px rgba(0,0,0,.3); }
 body:not(.touch-ui) .vm-grade { order: 3; }
 body:not(.touch-ui) .wk-keys { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); }
@@ -1062,8 +1037,6 @@ body.touch-ui .walk-ui #room-flow button { min-width: 84px; min-height: 34px; fo
 body.touch-ui #room-flow #room-ready-list { max-width: 30vw; font-size: 11px; }
 
 /* 12-07 使用者：隊友小地圖做好了，輪轉表就不用了；電腦版比賽訊息、評分排到小地圖下面 */
-/* 12-08 使用者：死球、重播時小地圖收起來，舊的輪轉表會跑出來 → 輪轉表整個不顯示 */
-.vm-rot { display: none !important; }
 body.tmap-on:not(.touch-ui) .vm-hud { top: var(--tmap-bottom, 108px); }
 
 /* 12-07 使用者：☰ →「房間玩家」：看房間裡所有玩家，點一下看個人檔案、加好友（js/player-menu.js） */

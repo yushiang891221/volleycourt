@@ -560,17 +560,6 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 .vm-cd { position: fixed; left: 50%; top: 140px; transform: translateX(-50%); z-index: 12; font-size: 17px; padding: 7px 16px; }
 .vm-cd[data-k="go"] { background: #3E63DD; } .vm-cd[data-k="hurry"] { background: #E5484D; }
 .vm-grade[data-g="A"] { background: #30A46C; } .vm-grade[data-g="B"] { background: #F2B705; color: #1B2638; } .vm-grade[data-g="C"] { background: #E5484D; }
-.vm-rot { display: flex; gap: 8px; padding: 6px 8px; border-radius: 12px; background: rgba(15,23,36,.86); color: #fff; pointer-events: auto; font-size: 10px; }
-.vm-rot[hidden] { display: none !important; }
-.vm-rot .rt { display: grid; grid-template-columns: repeat(3, 56px); gap: 2px; align-content: start; }
-.vm-rot .rt b { grid-column: 1 / -1; font-size: 11px; font-weight: 800; opacity: .9; }
-.vm-rot .rt .net { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.7); }
-.vm-rot .rt i { font-style: normal; display: flex; flex-direction: column; align-items: center; padding: 2px 0; border-radius: 6px; background: rgba(255,255,255,.08); line-height: 1.2; white-space: nowrap; overflow: hidden; }
-.vm-rot .rt i.fr { background: rgba(62,99,221,.4); }
-.vm-rot .rt i.me { outline: 2px solid #F2B705; outline-offset: -2px; }
-.vm-rot .rt i.sv u::after { content: ' 🏐'; }
-.vm-rot .rt i u { text-decoration: none; opacity: .7; font-size: 9px; }
-.vm-rot .rt i em { font-style: normal; font-weight: 700; }
 .sta-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
 .sta-row { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
 .sta-row span { flex: 1; color: #DDE3EA; }
@@ -578,7 +567,6 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 .sta-row i { font-style: normal; opacity: .6; }
 .vm6-peer { display: grid; grid-template-columns: 1fr; gap: 4px; margin: 6px 0; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.05); }
 .vm6-peer > span { font-weight: 700; font-size: 13px; }
-html.phone-walk .vm-rot { transform: scale(.85); transform-origin: left top; }
 .vm-msg[data-k="gold"] { background: #F2B705; color: #1B2638; } .vm-msg[data-k="warn"] { background: rgba(229,72,77,.92); } .vm-msg[data-k="srv"] { background: #3E63DD; }
 html.phone-walk .vm-hud { top: max(8px, env(safe-area-inset-top, 0px)); left: 8px; }
 .walk-ui.vm .wk-use, .walk-ui.vm .zcard { display: none !important; }
@@ -805,15 +793,6 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .vm-sb small#vm-tc { opacity: 1; background: var(--po-ink); color: var(--po-cream); border: 0; border-radius: 0; font-weight: 900; padding: 2px 10px; font-size: 12px; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 .vm-sb button { background: var(--pl-well); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 4px; font-weight: 900; }
 .vm-sb button:hover { background: #172E5C; border-color: var(--po-sun); }
-/* 輪轉表：前排青綠、自己球黃 */
-.vm-rot { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); }
-.vm-rot .rt b { color: var(--po-cream); font-weight: 900; opacity: 1; text-shadow: 2px 2px 0 var(--po-clay); }
-.vm-rot .rt .net { background: var(--po-cream); height: 3px; }
-.vm-rot .rt i { background: var(--pl-row); border: 1.5px solid var(--po-ink); border-radius: 4px; color: var(--pl-text); }
-.vm-rot .rt i.fr { background: var(--po-teal); border-color: var(--po-ink); }
-.vm-rot .rt i.me { outline: 0; background: var(--po-sun); color: var(--po-ink); border-color: var(--po-ink); box-shadow: 0 0 0 2px var(--po-cream); }
-.vm-rot .rt i em { font-family: var(--pl-sport); font-weight: 400; font-size: 13px; }
-.vm-rot .rt i u { opacity: .8; }
 /* 練習房按鍵面板：按鍵米白小方塊；接（V）橘紅、舉（Q／E）青綠、攔（B）寶藍，跟手機按鈕同色 */
 .wk-keys { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); }
 .wk-keys span { background: var(--pl-well); border: 1.5px solid var(--po-ink); border-bottom: 3px solid var(--po-ink); border-radius: 4px; }
@@ -1018,9 +997,6 @@ body.touch-ui .walk-ui:has(#rk-menu:not([hidden])) #wk-use { display: none !impo
   body.touch-ui .vm-sb em { min-width: 48px; font-size: 18px; }
   body.touch-ui .vm-sb small { font-size: 9px; }
   body.touch-ui .vm-sb button { padding: 3px 6px; font-size: 10px; }
-  body.touch-ui .vm-rot { gap: 5px; padding: 4px 5px; max-width: calc(100vw - 16px); }
-  body.touch-ui .vm-rot .rt { grid-template-columns: repeat(3, clamp(30px, 4.4vh, 42px)); }
-  body.touch-ui .vm-rot .rt i em { font-size: 10px; }
   body.touch-ui .vm-msg { top: 56px; max-width: 84vw; padding: 6px 12px; font-size: clamp(13px, 3.5vh, 16px); }
   body.touch-ui .vm-cd { top: 98px; padding: 5px 10px; font-size: 14px; }
 
@@ -1120,7 +1096,6 @@ body:not(.touch-ui) .vm-sb em#vm-sc b { font-size: 13px; padding: 0 6px; }
 body:not(.touch-ui) .vm-sb em#vm-sc b small { font-size: 9px; }
 body:not(.touch-ui) .vm-sb small#vm-tc { font-size: 10px; padding: 1px 8px; }
 body:not(.touch-ui) .vm-sb button { font-size: 11px; padding: 2px 8px; }
-body:not(.touch-ui) .vm-rot { order: 1; }
 body:not(.touch-ui) .vm-msg { order: 2; position: static; transform: none; z-index: auto; font-size: 14px; padding: 6px 12px; border-radius: 8px; max-width: 340px; text-align: left; box-shadow: 0 3px 12px rgba(0,0,0,.3); }
 body:not(.touch-ui) .vm-grade { order: 3; }
 body:not(.touch-ui) .wk-keys { left: auto; right: max(12px, env(safe-area-inset-right, 0px)); }
@@ -1168,8 +1143,6 @@ body.touch-ui .walk-ui #room-flow button { min-width: 84px; min-height: 34px; fo
 body.touch-ui #room-flow #room-ready-list { max-width: 30vw; font-size: 11px; }
 
 /* 12-07 使用者：隊友小地圖做好了，輪轉表就不用了；電腦版比賽訊息、評分排到小地圖下面 */
-/* 12-08 使用者：死球、重播時小地圖收起來，舊的輪轉表會跑出來 → 輪轉表整個不顯示 */
-.vm-rot { display: none !important; }
 body.tmap-on:not(.touch-ui) .vm-hud { top: var(--tmap-bottom, 108px); }
 
 /* 12-07 使用者：☰ →「房間玩家」：看房間裡所有玩家，點一下看個人檔案、加好友（js/player-menu.js） */
@@ -1581,7 +1554,7 @@ body.touch-ui #fun-items.phone .fi-slot.sm { width: 12.6vh; height: 12.6vh; bord
       <div class="vb-keycue" id="vb-keycue" hidden></div>
       <div class="sta" id="sta" hidden><b>體力</b><i></i></div>
       <div class="vb-ring" id="vb-ring" hidden></div>
-      <div class="vm-hud" id="vm-hud" hidden><div class="vm-sb"><b id="vm-title">🏖️ 2 對 2</b><span id="vm-a">你們</span><em id="vm-sc">0：0</em><span id="vm-b">AI 隊</span><small id="vm-tc">先到 7 分</small><div class="vm-msg" id="vm-msg" hidden></div><button type="button" id="vm-x">離開</button></div><div class="vm-grade" id="vm-grade" hidden></div><div class="vm-cd" id="vm-cd" hidden></div><div class="vm-rot" id="vm-rot" hidden></div></div>
+      <div class="vm-hud" id="vm-hud" hidden><div class="vm-sb"><b id="vm-title">🏖️ 2 對 2</b><span id="vm-a">你們</span><em id="vm-sc">0：0</em><span id="vm-b">AI 隊</span><small id="vm-tc">先到 7 分</small><div class="vm-msg" id="vm-msg" hidden></div><button type="button" id="vm-x">離開</button></div><div class="vm-grade" id="vm-grade" hidden></div><div class="vm-cd" id="vm-cd" hidden></div></div>
       <div class="rk-hud" id="rk-hud" hidden><div class="rk-top"><span id="rk-a"></span><b id="rk-sc">0：0</b><span id="rk-b"></span><button type="button" id="rk-rec">● 錄影</button><button type="button" id="rk-play" disabled>▶ 回放</button><button type="button" id="rk-x">離開對戰</button></div><div class="rk-msg" id="rk-msg" hidden></div><p class="rk-tip" id="rk-tip"></p></div>
       <div class="rk-pad" id="rk-pad" hidden><button type="button" class="soft" data-rk="soft">軟</button><button type="button" class="lob" data-rk="lob">挑</button><button type="button" class="main" data-rk="drive">抽</button><button type="button" class="jump" data-rk="jump">跳<small>空白</small></button></div>
       <div class="rk-menu" id="rk-menu" hidden></div>
@@ -15710,7 +15683,6 @@ function vmStop(silent) {
   if (VM.host && NET.on && !silent) NET.tx.publish('vm', { e: 'end' });
   for (const a of VM.ai.values()) { if (typeof fxDrop === 'function') fxDrop(a.av.g); else scene.remove(a.av.g); a.tag.element.remove(); }
   VM.ai.clear(); VM.on = false; VM.host = false; VM.phase = 'idle'; VM.six = false; peerTagsAll();
-  $('vm-rot').hidden = true; $('vm-rot').dataset.k = '';
   $('vm-hud').hidden = true; $('walk-ui').classList.remove('vm');
   if (!$('rk-menu').hidden && $('rk-menu').querySelector('[data-vm]')) $('rk-menu').hidden = true;
 }
@@ -16335,18 +16307,6 @@ function vm6Apply(d) {
   vm6SyncRotationRoles();
   const now = vm6Idx(vmMe()); if (before >= 0 && now !== before) vm6RotToast();
 }
-// 輪轉表（左上角）：我方、對方各一張；上面是網子，前排（藍）4 3 2、後排 5 6 1；金框＝你、🏐＝發球的人
-function vm6Chart() {
-  if (vmSmallCount()) { vmSmallChart(); return; } // WEB003B
-
-  const el = $('vm-rot'); if (!VM.six || !VM.rot) { if (!el.hidden) el.hidden = true; return; }
-  const srv = VM.host ? (VM.phase === 'serve' || VM.phase === 'rally' ? vmServer() : null) : VM.srvId, my = Math.max(0, vmTeamOf(vmMe()));
-  const key = JSON.stringify([VM.rot, srv, my, VM.rotN]); if (el.dataset.k === key) return; el.dataset.k = key; el.hidden = false;
-  const nm = (id) => id === vmMe() ? '你' : VM.ai.has(id) ? 'AI' : vmName(id);
-  const cell = (t, k) => { const id = VM.rot[t][k], r = VM.role[id]; return `<i class="${k >= 1 && k <= 3 ? 'fr' : ''}${id === vmMe() ? ' me' : ''}${id === srv ? ' sv' : ''}" title="${esc(vmName(id))}・${V6_NAME[r]}"><u>${k + 1}</u><em>${V6_TAG[r]}・${esc(nm(id).slice(0, 6))}</em></i>`; };
-  const team = (t) => `<div class="rt"><b>${t === my ? '我方' : '對方'}・第 ${(VM.rotN || [1, 1])[t]} 輪</b><span class="net"></span>${[3, 2, 1].map((k) => cell(t, k)).join('')}${[4, 5, 0].map((k) => cell(t, k)).join('')}</div>`;
-  el.innerHTML = team(my) + team(1 - my);
-}
 // ---- 每一格
 function vmUpdate(dt) {
   if (!VM.on) return;
@@ -16641,7 +16601,6 @@ function vmHud() {
   const tc = VM.host ? (VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc;
   const tct = VM.phase === 'rally' && !tc ? '觸球 0/3（接發球）' : tc ? `${vmTeamLabel(tc[0])}觸球 ${tc[1]}/3` : vmMulti() && VM.sets ? `第 ${VM.setNo} 局・局數 ${VM.sets[0]}：${VM.sets[1]}` : `先到 ${VM.to || 7} 分`; if ($('vm-tc').textContent !== tct) $('vm-tc').textContent = tct;
   const ttl = vmSmallCount() ? `🏐 ${vmSmallCount()} 對 ${vmSmallCount()}` : VM.six ? '🏐 6 對 6' : '🏖️ 2 對 2'; if ($('vm-title').textContent !== ttl) $('vm-title').textContent = ttl;
-  vm6Chart();
   const na = vmTeamLabel(0), nb = vmTeamLabel(1); if ($('vm-a').textContent !== na) $('vm-a').textContent = na; if ($('vm-b').textContent !== nb) $('vm-b').textContent = nb;
 }
 $('vm-x').addEventListener('click', () => { vmStop(); toast('離開 2 對 2 了'); });
@@ -17524,12 +17483,6 @@ function vmAiYieldRoute(...a) { return aiEngine().vmAiYieldRoute(...a); }   /* B
 function vmAiSetAttack(...a) { return aiEngine().vmAiSetAttack(...a); }   /* B3：AI 在 engine/ai.js */
 function vmSmallChooseSet(...a) { return aiEngine().vmSmallChooseSet(...a); }   /* B3：AI 在 engine/ai.js */
 function vmSoloBrain(...a) { return aiEngine().vmSoloBrain(...a); }   /* B3：AI 在 engine/ai.js */
-function vmSmallChart() {
-  const el=$('vm-rot'),n=vmSmallCount(),zones=CourtFormations.get(n),my=Math.max(0,vmTeamOf(vmMe()));
-  const srv=VM.host?vmServer():VM.srvId;
-  const key=JSON.stringify([VM.rot,srv,my,VM.rotN]);if(el.dataset.k===key)return;el.dataset.k=key;el.hidden=false;
-  el.innerHTML=[my,1-my].map(t=>`<div class="rt" style="grid-template-columns:repeat(${Math.min(n,3)},1fr)"><b>${t===my?'我方':'對方'} · ${n} 人</b><span class="net"></span>${zones.map((z,k)=>({z,k})).sort((a,b)=>Number(b.z.front)-Number(a.z.front)||b.z.L-a.z.L).map(({z,k})=>{const id=VM.rot[t][k];return `<i class="${z.front?'fr':''}${id===vmMe()?' me':''}${id===srv?' sv':''}" title="${esc(vmName(id))}"><u>${k+1}</u><em>${z.name} · ${esc(id===vmMe()?'你':VM.ai.has(id)?'AI':vmName(id))}</em></i>`;}).join('')}</div>`).join('');
-}
 
 const SITE_ID = 'bs-shenjing';
 const VENUE_ID = SITE_ID ? null : new URLSearchParams(location.search).get('venue');

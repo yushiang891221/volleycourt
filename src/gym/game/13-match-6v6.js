@@ -185,18 +185,6 @@ function vm6Apply(d) {
   vm6SyncRotationRoles();
   const now = vm6Idx(vmMe()); if (before >= 0 && now !== before) vm6RotToast();
 }
-// 輪轉表（左上角）：我方、對方各一張；上面是網子，前排（藍）4 3 2、後排 5 6 1；金框＝你、🏐＝發球的人
-function vm6Chart() {
-  if (vmSmallCount()) { vmSmallChart(); return; } // WEB003B
-
-  const el = $('vm-rot'); if (!VM.six || !VM.rot) { if (!el.hidden) el.hidden = true; return; }
-  const srv = VM.host ? (VM.phase === 'serve' || VM.phase === 'rally' ? vmServer() : null) : VM.srvId, my = Math.max(0, vmTeamOf(vmMe()));
-  const key = JSON.stringify([VM.rot, srv, my, VM.rotN]); if (el.dataset.k === key) return; el.dataset.k = key; el.hidden = false;
-  const nm = (id) => id === vmMe() ? '你' : VM.ai.has(id) ? 'AI' : vmName(id);
-  const cell = (t, k) => { const id = VM.rot[t][k], r = VM.role[id]; return `<i class="${k >= 1 && k <= 3 ? 'fr' : ''}${id === vmMe() ? ' me' : ''}${id === srv ? ' sv' : ''}" title="${esc(vmName(id))}・${V6_NAME[r]}"><u>${k + 1}</u><em>${V6_TAG[r]}・${esc(nm(id).slice(0, 6))}</em></i>`; };
-  const team = (t) => `<div class="rt"><b>${t === my ? '我方' : '對方'}・第 ${(VM.rotN || [1, 1])[t]} 輪</b><span class="net"></span>${[3, 2, 1].map((k) => cell(t, k)).join('')}${[4, 5, 0].map((k) => cell(t, k)).join('')}</div>`;
-  el.innerHTML = team(my) + team(1 - my);
-}
 // ---- 每一格
 function vmUpdate(dt) {
   if (!VM.on) return;
@@ -491,7 +479,6 @@ function vmHud() {
   const tc = VM.host ? (VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc;
   const tct = VM.phase === 'rally' && !tc ? '觸球 0/3（接發球）' : tc ? `${vmTeamLabel(tc[0])}觸球 ${tc[1]}/3` : vmMulti() && VM.sets ? `第 ${VM.setNo} 局・局數 ${VM.sets[0]}：${VM.sets[1]}` : `先到 ${VM.to || 7} 分`; if ($('vm-tc').textContent !== tct) $('vm-tc').textContent = tct;
   const ttl = vmSmallCount() ? `🏐 ${vmSmallCount()} 對 ${vmSmallCount()}` : VM.six ? '🏐 6 對 6' : '🏖️ 2 對 2'; if ($('vm-title').textContent !== ttl) $('vm-title').textContent = ttl;
-  vm6Chart();
   const na = vmTeamLabel(0), nb = vmTeamLabel(1); if ($('vm-a').textContent !== na) $('vm-a').textContent = na; if ($('vm-b').textContent !== nb) $('vm-b').textContent = nb;
 }
 $('vm-x').addEventListener('click', () => { vmStop(); toast('離開 2 對 2 了'); });
