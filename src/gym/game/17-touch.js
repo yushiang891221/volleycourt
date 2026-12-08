@@ -83,7 +83,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   });
 
   // 搖桿（浮動，使用者 2026-11-17 要求）：螢幕左半邊任何地方按下去，搖桿就出現在手指底下；輕推＝走、手指拖出圈外＝跑（12-06 改）；
-  //   放開就停、搖桿回到左下角（變淡，當作提示）。右半邊空白處照舊是拖曳轉視角
+  //   放開就停、搖桿消失（12-08 使用者：平常不顯示）。右半邊空白處照舊是拖曳轉視角
   const zone = document.createElement('div'); zone.className = 'joy-zone'; zone.id = 'joy-zone'; joy.parentElement.prepend(zone);   // 放最前面：其他按鈕、面板都疊在它上面
   let jid = null, jc = null;
   const joySet = (e) => {
@@ -233,8 +233,10 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     let ed = null; const editing = () => document.body.classList.contains('tb-edit');
     pad.addEventListener('pointerdown', (e) => {   // 調整中：按鈕只拖、不出招（capture：比按鈕自己的監聽先收到）
       if (!editing()) return; const b = e.target.closest('button[data-act]'); if (!b) return;
-      e.preventDefault(); e.stopImmediatePropagation(); const cs = getComputedStyle(b); pick(b);
-      ed = { b, id: e.pointerId, x: e.clientX, y: e.clientY, dx: parseFloat(cs.getPropertyValue('--dx')) || 0, dy: parseFloat(cs.getPropertyValue('--dy')) || 0 };
+      e.preventDefault(); e.stopImmediatePropagation(); pick(b);
+      // 12-08 使用者：拖的時候按鍵跟手指對不上（差一大段）——手機預設位置是 calc(...) 公式，以前用 parseFloat 讀 --dx 讀到 0，一按就跳到扣球那邊；改成照畫面上實際的位置算
+      const r = b.getBoundingClientRect(), pr = pad.getBoundingClientRect();
+      ed = { b, id: e.pointerId, x: e.clientX, y: e.clientY, dx: r.left + r.width / 2 - (pr.left + pr.width / 2), dy: r.top + r.height / 2 - (pr.top + pr.height / 2) };
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
     }, true);
     pad.addEventListener('pointermove', (e) => {

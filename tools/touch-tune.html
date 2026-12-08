@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>手機按鍵調整（本機）</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1220; color: #e7edf6; font: 14px/1.4 'Noto Sans TC', sans-serif; overflow: hidden; }
+  header { display: flex; gap: 10px; align-items: center; padding: 6px 12px; flex-wrap: wrap; font-size: 12px; }
+  header b { color: #FFB81C; }
+  header button { padding: 6px 12px; border: 1.5px solid #FFF4DF; border-radius: 6px; background: #1b2a44; color: #fff; font: inherit; cursor: pointer; }
+  #stage { position: relative; margin: 0 auto; transform-origin: top left; }
+  #phone { position: absolute; left: 0; top: 0; border-radius: 46px; overflow: hidden; box-shadow: 0 0 0 10px #222, 0 0 0 12px #555; }
+  #phone iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .unsafe { position: absolute; pointer-events: none; background: repeating-linear-gradient(45deg, rgba(255,60,60,.16) 0 8px, transparent 8px 16px); }
+  .island { position: absolute; pointer-events: none; width: 37px; height: 126px; border-radius: 19px; background: #000; top: 50%; transform: translateY(-50%); }
+  .home { position: absolute; pointer-events: none; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: rgba(255,255,255,.75); }
+</style>
+</head>
+<body>
+<header>
+  <span>拖曳按鍵＝移位置；點一顆再拉「大小」；調好按畫面裡的 <b>完成</b>，再跟 Claude 說「調好了」</span>
+  <span>紅色斜線＝動態島／圓角會擋到的地方，按鍵別放進去</span>
+  <button id="flip">動態島換邊</button>
+  <button id="reset">全部回預設</button>
+</header>
+<div id="stage">
+  <div id="phone">
+    <iframe id="game" src="../gym.html?pwa=skip&dev&practice&touchsim" title="手機畫面"></iframe>
+    <div class="unsafe" id="uL" style="left:0;top:0;bottom:0;width:59px"></div>
+    <div class="unsafe" id="uR" style="right:0;top:0;bottom:0;width:59px"></div>
+    <div class="unsafe" style="left:0;right:0;bottom:0;height:21px"></div>
+    <div class="island" id="isl" style="left:11px"></div>
+    <div class="home"></div>
+  </div>
+</div>
+<script>
+  // iPhone 15 Pro 橫拿：852×393；左右各 59px、下面 21px 是安全區外（動態島那一側＋圓角）
+  const W = 852, H = 393, stage = document.getElementById('stage'), phone = document.getElementById('phone'), game = document.getElementById('game');
+  phone.style.width = W + 'px'; phone.style.height = H + 'px';
+  const fit = () => { const top = document.querySelector('header').offsetHeight + 16, k = Math.min((innerWidth - 40) / W, (innerHeight - top - 20) / H, 1.6); stage.style.width = W + 'px'; stage.style.height = H + 'px'; stage.style.transform = `translateX(${(innerWidth - W * k) / 2}px) scale(${k})`; stage.style.margin = '12px 0 0'; };
+  addEventListener('resize', fit); fit();
+  let side = 'left';
+  document.getElementById('flip').onclick = () => { side = side === 'left' ? 'right' : 'left'; const i = document.getElementById('isl'); i.style.left = side === 'left' ? '11px' : ''; i.style.right = side === 'right' ? '11px' : ''; };
+  document.getElementById('reset').onclick = () => { try { localStorage.removeItem('vb.touchLayout2'); } catch (e) {} game.contentWindow.vbTouchLayoutApply?.(); };
+  // 自動進自由練習、打開「調整按鍵」
+  let t0 = 0, edited = false;
+  const auto = () => {
+    const w = game.contentWindow, d = game.contentDocument;
+    if (w && d && d.body) {
+      const go = [...d.querySelectorAll('button')].find((b) => b.textContent.includes('開始自由練習') && b.offsetParent);
+      if (go) go.click();
+      else if (!edited && typeof w.vbTouchLayoutEdit === 'function' && d.body.classList.contains('touch-ui') && Date.now() - t0 > 4000) { w.vbTouchLayoutEdit(); edited = true; }
+    }
+    if (Date.now() - t0 < 90000) setTimeout(auto, 800);   // 練習選單晚跳出來也會自動關掉
+  };
+  game.addEventListener('load', () => { t0 = Date.now(); edited = false; setTimeout(auto, 1500); });
+</script>
+</body>
+</html>
