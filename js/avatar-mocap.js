@@ -181,18 +181,18 @@ function actFill(S, t, acc, hp) {
   return g;
 }
 // driveReal 最後呼叫（動捕移動之後）；low()＝全身最低點的高度（avatar-real.js 的貼地用的同一套）
-export function actStep(av, R, dt, low) {
+export function actStep(av, R, dt, low, bump) {
   const V = MOCAP.view, fa = V ? 1 : Math.min(1, av._fa || 0), T = R.T, B = R.B, root = R.root, g = av.g;
   if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || !ACT.seq))) return 0;
   const ds = R.ds || 1, acc = R.actAcc || (R.actAcc = new Float32Array(ACT.bones.length * 4));
-  let yaw = 0, gw = 0, dd = 0;
+  let yaw = 0, gw = 0, dd = 0, rw = 0, aim = null, sg = 1;
   if (V) { const c = ACT.clips[V.k]; sampleAt(c, V.f, acc, HP); yaw = V.yaw || 0; gw = V.g || 0; }
   else {
     const d = av._fd || 0, sn = Math.sin(d), side = av._ff === true ? false : av._ff === false ? true : Math.abs(sn) > 0.6 || Math.cos(d) < -0.3;
     const S = side ? ACT.seq[sn >= 0 ? 'sideL' : 'sideR'] : ACT.seq.fwd, t = av._ft || 0;
     if (!S) return 0;
     yaw = side ? Math.max(-1, Math.min(1, Math.atan2(Math.sin(d - (sn >= 0 ? 1 : -1) * Math.PI / 2), Math.cos(d - (sn >= 0 ? 1 : -1) * Math.PI / 2)))) : d;
-    gw = actFill(S, t, acc, HP); dd = keyAt(S.d, t);
+    gw = actFill(S, t, acc, HP); dd = keyAt(S.d, t); rw = keyAt(S.rw, t) * Math.min(1, fa * 3);   /* 撲救剛開始整體還在淡入（0.1 秒才一半），手型不跟著打折，不然手指半握像爪子 */ aim = S.aim; sg = side && sn < 0 ? -1 : 1;
   }
   const gp = g.getWorldPosition(V1).clone(), gq = g.getWorldQuaternion(Q4), gY = Q3.copy(gq).multiply(QY.setFromAxisAngle(YAX, yaw));
   const bones = ACT.bones, cur = R.actCur || (R.actCur = bones.map(() => new THREE.Quaternion())), nw = R.actNw || (R.actNw = bones.map(() => new THREE.Quaternion()));
@@ -206,6 +206,8 @@ export function actStep(av, R, dt, low) {
     if (fa >= 0.999) W.copy(Q2); else W.copy(cur[b]).slerp(Q2, fa);
     B[n].quaternion.copy(par[b] < 0 ? pw : nw[par[b]]).invert().multiply(W);
   }
+  // 接球：撲出去到落地前套墊球手型（S.rw＝[[遊戲秒, 比重]...]；S.aim＝平台方向 [往前, 往撲的那側, 往上]，魚躍的「前」＝撲的方向）
+  if (bump && rw > 0.01 && aim) { root.updateMatrixWorld(true); bump(rw, new THREE.Vector3(aim[1] * sg, aim[2], aim[0]).normalize().applyQuaternion(gY)); }
   // 位置：髖放在撲的方向上 dd 的地方、高度照動作（我們的人比較高 → 照站直的髖高換算）；再照貼地權重把最低點放到地上（不穿地）
   root.updateMatrixWorld(true);
   const hip = B.thigh_l.getWorldPosition(new THREE.Vector3()).add(B.thigh_r.getWorldPosition(V2)).multiplyScalar(0.5), hip0 = hip.clone();

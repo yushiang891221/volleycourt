@@ -169,6 +169,30 @@ function poseHand(B, s, P) {
 // 公仔關節 → 新角色骨頭（世界方向照公仔轉，再乘站姿校正）
 const MAP = [['legs', 0, 'thigh_r'], ['knees', 0, 'calf_r'], ['feet', 0, 'foot_r'], ['legs', 1, 'thigh_l'], ['knees', 1, 'calf_l'], ['feet', 1, 'foot_l'],
   ['arms', 0, 'upperarm_r'], ['elbows', 0, 'lowerarm_r'], ['hands', 0, 'hand_r'], ['arms', 1, 'upperarm_l'], ['elbows', 1, 'lowerarm_l'], ['hands', 1, 'hand_l']];
+// 撲救中接球（12-09 使用者「魚躍出去到落地中間少了接球的動作」「側坐也沒有接球」）：撲救時遊戲不給碰球種類（公仔靠撲救姿勢伸手），
+//   動捕的手是超人飛、手撐地 → 在動捕的上身上套定案墊球手型（並拳），整組平台先繞兩肩連線轉、再用胸口左右轉，對準 D（世界方向）；w＝比重
+const UPV = new THREE.Vector3(0, 1, 0);
+function diveBump(R, root, w, D) {
+  const bp = BUMP_POSE[R.T.s], B = R.B; if (!bp || w < 0.01) return;
+  const names = [...Object.keys(bp), 'spine_03'], q0 = names.map(n => B[n].quaternion.clone());
+  for (const n in bp) B[n].quaternion.copy(bp[n]);
+  root.updateMatrixWorld(true);
+  const mid = () => { const SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r); return [SL.clone().sub(SR).normalize(), SL.add(SR).multiplyScalar(0.5)]; };
+  const plat = (S) => wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).sub(S);
+  const pitch = () => {   // 手臂繞兩肩連線轉（兩手相對位置不變）
+    const [ax, S] = mid(), C = plat(S), T = D.clone(); C.addScaledVector(ax, -C.dot(ax)); T.addScaledVector(ax, -T.dot(ax));
+    if (C.lengthSq() < 1e-6 || T.lengthSq() < 1e-6) return; C.normalize(); T.normalize();
+    let a = Math.acos(Math.max(-1, Math.min(1, C.dot(T)))); if (new THREE.Vector3().crossVectors(C, T).dot(ax) < 0) a = -a;
+    a = Math.max(-2.6, Math.min(2.6, a)); rotWorld(B.upperarm_l, ax, a); rotWorld(B.upperarm_r, ax, a); root.updateMatrixWorld(true);
+  };
+  pitch();
+  { const [, S] = mid(), C = plat(S).setY(0), T = D.clone().setY(0);   // 左右還差多少：上身繞垂直軸轉（最多約 50 度）
+    if (C.lengthSq() > 1e-4 && T.lengthSq() > 1e-4) { C.normalize(); T.normalize(); let a = Math.atan2(C.x * T.z - C.z * T.x, C.dot(T)); a = -Math.max(-0.9, Math.min(0.9, a));
+      rotWorld(B.spine_03, UPV, a); root.updateMatrixWorld(true); pitch(); } }
+  const qb = names.map(n => B[n].quaternion.clone());
+  names.forEach((n, j) => B[n].quaternion.slerpQuaternions(q0[j], qb[j], Math.min(1, w)));
+  root.updateMatrixWorld(true);
+}
 // 全身最低點的高度（世界座標）：身體各部位照粗細、頭、鞋底
 function lowest(R, ds) {
   const B = R.B, T = R.T; let low = Infinity;
@@ -1361,7 +1385,7 @@ export function driveReal(av, dt) {
   if (OBST) netPush(R, g, ds);
   footStep(av, R, dt, gs);   // 腳步：踩地的腳釘住、照移動方向跨步（貼地、網子推開之後才放腳）
   mocapStep(av, R, dt);   // 一般姿勢移動時改用真人動捕（2026-12-09）
-  actStep(av, R, dt, () => { root.updateMatrixWorld(true); return lowest(R, ds); });   // 撲救改用真人動捕（12-09）
+  actStep(av, R, dt, () => { root.updateMatrixWorld(true); return lowest(R, ds); }, (w, D) => diveBump(R, root, w, D));   // 撲救改用真人動捕（12-09）
   halfHips(B);
   // 6. 衣服下擺、項鍊的慣性
   clothStep(R, dt); neckStep(R, dt);
