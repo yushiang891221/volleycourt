@@ -4,6 +4,18 @@ const { makeDb } = require('./supabase-db.cjs');
 (async () => {
   const db = await makeDb();
   if (!db) { console.log('SKIP login-week-db（沒有 PGlite）'); return; }
+  // 12-08 管理平台可以改正式的任務表（supabase/041 之後），測試固定用 038 那一版、活動還沒結束，才不會跟著變
+  await db.exec(`create or replace function public.week_plan() returns jsonb
+language sql immutable set search_path = '' as $$ select '[
+  {"gift":{"coins":50},   "tasks":[["login",1],["play",1],["kill",3],["ace",1],["win",1]]},
+  {"gift":{"spray":"ace"}, "tasks":[["login",1],["play",2],["kill",5],["block",1],["assist",3]]},
+  {"gift":{"ball":"tricolor"}, "tasks":[["login",1],["play",3],["win",2],["kill",8],["perfect",5]]},
+  {"gift":{"spray":"block"}, "tasks":[["login",1],["play",3],["block",3],["ace",3],["assist",8]]},
+  {"gift":{"ball":"molten"}, "tasks":[["login",1],["play",4],["win",2],["kill",12],["mvp",1]]},
+  {"gift":{"spray":"veg"}, "tasks":[["login",1],["play",4],["perfect",15],["block",4],["ace",4]]},
+  {"gift":{"coins":200},  "tasks":[["login",1],["play",5],["win",3],["kill",20],["mvp",2]]}
+]'::jsonb $$;
+    create or replace function public.week_end() returns date language sql immutable set search_path = '' as $$ select date '2999-12-31' $$;`);
   const me = await db.player('小明', { coins: 10 });
   const week = async () => (await db.as(me, 'select public.login_week() as r'))[0].r;   // 不帶參數＝正式（會寫入）
   const claim = (d) => db.as(me, 'select public.claim_week_day($1) as r', [d]).then((x) => x[0].r);

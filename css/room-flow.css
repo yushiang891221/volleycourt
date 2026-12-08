@@ -1,3 +1,4 @@
+@import url('room-options.css');
 #room-flow{position:absolute;right:14px;top:110px;z-index:21;max-width:400px;background:#111c2df5;border:1px solid #516078;border-radius:10px;padding:12px;color:#e7edf6;pointer-events:auto;font-size:12px}
 #room-flow p{margin:5px 0}#room-flow button{padding:8px 14px;border:1px solid #64cbbb;border-radius:6px;background:#193d40;color:#fff;cursor:pointer}#room-flow #room-start{background:#e99a63;color:#111c2d;border-color:#e99a63}#room-flow button:disabled{opacity:.5;cursor:default}
 .room-size{display:grid;gap:10px;margin-top:16px}.room-size output{font-size:24px;color:#f6b17c}.room-size input{width:260px;accent-color:#ed9458}
@@ -23,6 +24,20 @@ body:has(#room-panel:not([hidden])) #room-flow{display:none}
 #room-panel{top:74px;font-size:15px;max-height:calc(100% - 88px);box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;z-index:22}   /* 設定項目多、畫面矮（手機橫放）時在面板裡捲動，下面的「比賽視角」和「完成」才按得到 */
 /* 操作說明欄排在準備框下面，不被蓋住 */
 .walk-help{top:74px!important}   /* 12-07 準備框搬到下方中間，說明欄改固定在右上 ☰ 下面 */
+
+/* 12-07 房主設定面板改版：畫面正中間（不會太大、手機不超出畫面），上面娛樂模式封底圖卡、下面每項一排按鈕（共用樣式在 room-options.css） */
+html #room-panel{position:fixed;left:50%;top:50%;right:auto;transform:translate(-50%,-50%);width:min(600px,94vw);max-height:min(88vh,88dvh);padding:0 0 14px;background:var(--po-dots),rgba(11,27,58,.97);border:2px solid var(--po-ink);border-radius:6px;box-shadow:5px 5px 0 rgba(16,23,35,.55),0 0 0 100vmax rgba(3,7,12,.55);color:var(--pl-text);font-size:14px;z-index:40;scrollbar-width:thin}
+#room-panel .rp-title{position:sticky;top:0;z-index:1;margin:0 0 12px;padding:11px 16px;background:var(--po-band);font:900 18px/1 'Noto Sans TC',sans-serif;letter-spacing:.14em;color:var(--po-cream);text-shadow:2px 2px 0 var(--po-clay-d)}
+#room-panel>*:not(.rp-title){margin-left:16px;margin-right:16px}
+#room-panel [hidden]{display:none!important}
+#room-panel #room-close{display:block;width:calc(100% - 32px);margin-top:14px;padding:10px;background:var(--po-sun);color:var(--po-ink);border:2px solid var(--po-ink);border-radius:0;font:900 16px 'Noto Sans TC',sans-serif;letter-spacing:.3em;clip-path:var(--po-cut);cursor:pointer}
+#room-panel #room-close:hover{filter:brightness(1.08)}
+#room-panel.rp-practice #room-fun,#room-panel.rp-practice .ro-row:not([data-for="room-speed"]){display:none!important}
+/* 手機：寬一點、四張圖卡排一排（橫拿畫面矮），高度一定在畫面內，多的在面板裡捲 */
+html body.touch-ui #room-panel{top:50%;right:auto;width:min(640px,94vw);max-height:calc(100dvh - 16px);padding:0 0 10px;font-size:12px}
+body.touch-ui #room-panel .rp-title{padding:8px 12px;font-size:14px;margin-bottom:8px}
+body.touch-ui #room-panel>*:not(.rp-title){margin-left:10px;margin-right:10px}
+body.touch-ui #room-panel #room-close{width:calc(100% - 20px);padding:7px;font-size:14px;margin-top:8px}
 
 /* 12-07 使用者：手機的選位面板太大、整個畫面都被蓋住 → 手機改成中間一塊小卡、底色變淡看得到後面球場，說明文字收起來 */
 html body.touch-ui #room-pick{width:min(440px,56vw);max-height:86dvh;padding:8px 10px 10px;overflow:hidden}

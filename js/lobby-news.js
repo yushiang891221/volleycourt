@@ -1,7 +1,7 @@
 // 12-07 使用者：大廳公告分則，像信箱一樣——左邊是一則一則的標題（沒看過的有紅點），右邊看內容
 //   內容照舊寫在 index.html 的 #lobby-news（每則＝一個 h3 加下面的段落），這裡把它拆開、照順序排，再加上活動公告
 //   順序：最新的在上面（七天活動、網址更新、維護公告、作者想說的話；七天活動到 1/1，之後自動不顯示）；其他沒排到的放最後
-import { WEEK_ON, TEST_SITE } from './ball-look.js';
+import { WEEK_ON, TEST_SITE, WEEK_END, WEEK_END_TEXT } from './ball-look.js';
 
 // 12-07 使用者：不用編號、最新的在最上面（七天活動 → 網址更新 → 維護公告 → 作者的話）；封底跟著那一則走，不跟位置
 const ORDER = ['七天', '網址', '維護', '作者'], COVER_OF = ['作者', '維護', '網址', '七天'];
@@ -32,7 +32,6 @@ function cover(i) {
   return coverCache[i];
 }
 const READ_KEY = 'vb.news.read';
-const WEEK_END = '2027-01-01';
 const taipeiToday = () => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date()); } catch { return new Date().toISOString().slice(0, 10); } };
 const mk = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const readList = () => { try { const v = JSON.parse(localStorage.getItem(READ_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -44,7 +43,7 @@ function weekItem() {
   const h = mk('h3', '', '<span aria-hidden="true">🎁</span> 七天登入禮物活動');
   const body = [
     mk('p', '', '為了感謝大家遊玩 Play One，我們準備了七天登入禮物，送給每一位來打球的你！'),
-    mk('p', '', '<b>限量活動，到 1/1 結束。</b>'),
+    mk('p', '', `<b>限量活動，到 ${WEEK_END_TEXT} 結束。</b>`),
     mk('p', '', '謝謝大家願意給這個排球遊戲一個機會，希望大家玩得開心！'),
   ];
   return { h, body };

@@ -74,7 +74,7 @@ if(require.main===module)(async()=>{
   walk.focus={kind:'item'};press('interact');assert.deepEqual(calls,['interact']);walk.focus=null;press('e');press('q');press('interact');press('v');assert.deepEqual(calls,['interact']);
  });
  await check('late match snapshot requests are host-only; UI and six modes compile',()=>{
-  new vm.Script(read('js/room-flow-ui.js'));for(let k=1;k<=6;k++)assert(read('index.html').includes(`<option${k===2?' selected':''}>${k}v${k}</option>`));
+  new vm.Script(read('js/room-flow-ui.js'));assert(read('index.html').includes('<input type="hidden" id="mode" value="2v2">')&&read('index.html').includes('js/room-options.js'));assert(/\[1, 2, 3, 4, 5, 6\]\.map\(\(n\) => \[n, `\$\{n\}v\$\{n\}`\]\)/.test(read('js/room-options.js')));   /* 12-07 開房人數改成 1v1～6v6 按鈕（js/room-options.js 寫回隱藏的 #mode） */
   assert(gym.includes("t === 'room-match-sync'"));assert(gym.includes('from !== ROOM.host'));assert(read('js/room-flow-ui.js').includes('panel.showModal()'));
  });
  if(process.argv.includes('--ws'))await live();

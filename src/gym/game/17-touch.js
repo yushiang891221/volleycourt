@@ -236,7 +236,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   //   12-05：可調大小（點一顆鈕再拉「大小」，或按「全部」一起調）；預設位置改過，換新的存檔名，舊的位置不會蓋掉新預設
   //   存的格式：{ 按鍵: [x 位移, y 位移, 大小倍數] }，位移 null＝照預設位置
   {
-    const KEY = 'vb.touchLayout2', load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (er) { return {}; } };
+    const TOUCH_DEF = {};   // 12-08 管理平台「手機按鍵」存的全體預設（在 852×393 畫面量的位移，格式同下）；{}＝照 style.css。玩家自己調過的那顆按鍵以玩家的為準
+    const KEY = 'vb.touchLayout2', load = () => { let L = {}; try { L = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (er) { L = {}; } return Object.assign(JSON.parse(JSON.stringify(TOUCH_DEF)), L); };
     const save = (L) => { try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (er) { /* ignore */ } };
     const apply = () => { const L = load(); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act] || []; if (v[0] != null) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } if (v[2] && v[2] !== 1) b.style.setProperty('--k', v[2]); else b.style.removeProperty('--k'); } };
     apply(); window.vbTouchLayoutApply = apply;   /* 設定 → 控制（手機）用 */

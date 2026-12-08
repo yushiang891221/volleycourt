@@ -505,8 +505,9 @@ function vbBlockOutcome(off, low, pow, skill) {
 // 照結果改球：plane＝攔網那一側的網面（球場座標 lx）、sd＝攔網那一隊在哪一側、hz＝雙手中心（lz）、e＝沿著網子的方向、n＝網子的法線；回傳那一下叫什麼
 // 碰手後球還剩多少力道（使用者 2026-11-04：touch out 彈太遠救不到 → 縮小；扣得越大力（pow 越大）保留越多，大力或打點好還是常救不到，但偶爾救得到）
 const TOUCH_OUT = { outKeep: 0.09, outKeepPow: 0.08, outPast: [0.15, 0.7], outLatMax: [2.6, 1.2], topKeep: 0.14, topKeepPow: 0.14, topVy: [2.0, 1.4], powVy: 1.6 };   // powVy：扣得越大力，碰手後彈得越高（比較有時間跑去救）   // 2026-11-04 第二次調小
-function vbBlockApply(b, kind, lx, lz, hz, plane, sd, ex, ez, nx, nz, pow) {
+function vbBlockApply(b, kind, lx, lz, hz, plane, sd, ex, ez, nx, nz, pow, pan) {
   if (typeof touchEvent === 'function') touchEvent(b.m, 'block');   // A1：攔網碰到球，告訴動畫
+  if (pan && kind !== 'stuff') return vbPanBounce(b, kind, lx, lz, hz, plane, sd, ex, ez, nx, nz, pow);
   const p = b.m.position, vl = b.v.x * nx + b.v.z * nz;
   if (kind === 'stuff') { b.v.x -= 1.5 * vl * nx; b.v.z -= 1.5 * vl * nz; b.v.multiplyScalar(0.55); b.v.y = -Math.abs(b.v.y) * 0.3 - 2; const back = plane - sd * (BALL_R + 0.03) - lx; p.x += nx * back; p.z += nz * back; return '被攔死了！'; }
   if (kind === 'out') {   // 打手出界：球擦到外側那隻手，力道被吃掉大半，往旁邊輕輕彈起、偏出邊線外 0.6～1.8 m
@@ -522,7 +523,18 @@ function vbBlockApply(b, kind, lx, lz, hz, plane, sd, ex, ez, nx, nz, pow) {
   if (kind === 'through') { b.v.multiplyScalar(0.82); b.v.y -= 0.8; return '打穿攔網！'; }
   b.v.multiplyScalar(0.25); b.v.y = 3 + gameRandom() * 1.5; return '撐起來了';
 }
-const BLK_FX = { stuff: 'stuff', soft: 'soft', through: 'through', out: 'out', top: 'touch' };
+// 道具模式平底鍋是實心的（2026-12-08 使用者：球打在鍋子上會穿過去）：攔死照舊；其他結果（撐起來、打穿、擦過彈高）球都從鍋面彈回對面，打手出界＝往旁邊彈出去
+const PAN_WORD = '鏘！彈回去了';
+function vbPanBounce(b, kind, lx, lz, hz, plane, sd, ex, ez, nx, nz, pow) {
+  const p = b.m.position, back = plane - sd * (BALL_R + 0.03) - lx; p.x += nx * back; p.z += nz * back;   // 球放回鍋面前（跟攔死一樣）
+  const vl = Math.abs(b.v.x * nx + b.v.z * nz), vt = b.v.x * ex + b.v.z * ez, out = kind === 'out', side = Math.sign(lz - hz) || (gameRandom() < 0.5 ? 1 : -1);
+  const vn = -sd * Math.max(2.5, vl * (out ? 0.2 : 0.3 + 0.2 * pow)), ve = out ? side * (2.5 + gameRandom() * 1.5 + 1.5 * pow) : vt * 0.5, vy = (out ? 1.2 : 2.2) + gameRandom() * 1.4 + pow;
+  b.v.set(nx * vn + ex * ve, vy, nz * vn + ez * ve);
+  if (!out) return PAN_WORD;
+  const t = (vy + Math.sqrt(vy * vy + 19.6 * Math.max(0.1, p.y - BALL_R))) / 9.8;
+  return Math.abs(lz + ve * t) > 4.5 + BALL_R ? '打手出界！' : '碰手了！';
+}
+const BLK_FX = { stuff: 'stuff', soft: 'soft', through: 'through', out: 'out', top: 'touch', pan: 'soft' };
 // AI 攔網：球穿過 AI 雙手的位置才算；手頂＝站著 2.7 m＋跳起來的高度（最高點約 3.65 m，比完美助跑、在最高點扣的擊球點低一點：攻擊手跳得好就能打過手）
 function vmBlockTest(b, h) {
   if (!VM.on || !VM.host || VM.phase !== 'rally' || b !== VM.ball || b.blkDone) return;
@@ -534,13 +546,13 @@ function vmBlockTest(b, h) {
     const hw = 0.45 * (a.panT > VM.t ? 2.2 : 1);   // 道具模式平底鍋（a.panT）：攔網跟玩家一樣變寬 2.2 倍
     if (off > hw + BALL_R || p.y > top + BALL_R || p.y < netH - 0.05) continue;   /* 從手上面過去＝打過手；從旁邊過去＝繞過攔網。手寬跟玩家一樣 0.45（2026-11-24 使用者：扣球飛到一半沒人碰卻折一下＝以前 AI 手寬 0.75，球離手很遠也算碰到） */
     const L = vmLv(a), pow = clamp((b.v.length() - 8) / 18, 0, 1), low = clamp((top - p.y) / Math.max(0.3, top - netH), 0, 1);
-    const rr = (VM.c.rot * Math.PI) / 180, kind = vbBlockOutcome(off * 0.75 / hw, low, pow, L.blockSkill);
-    const word = vbBlockApply(b, kind, lx, lz, a.z + (a.bs || 0), plane, sd, Math.sin(rr), Math.cos(rr), Math.cos(rr), -Math.sin(rr), pow);
+    const rr = (VM.c.rot * Math.PI) / 180, pan = a.panT > VM.t; let kind = vbBlockOutcome(off * 0.75 / hw, low, pow, L.blockSkill);
+    const word = vbBlockApply(b, kind, lx, lz, a.z + (a.bs || 0), plane, sd, Math.sin(rr), Math.cos(rr), Math.cos(rr), -Math.sin(rr), pow, pan); if (word === PAN_WORD) kind = 'pan';
     b.blkDone = true;
     vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); netFxHit(VM.c, lz, sd, 0.4, true); vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind]);
     vmOnTouch(b, a.id, 'block');
     if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
-    const mine = a.team !== 0; vmSay(word, kind === 'soft' ? '' : (mine ? kind !== 'stuff' : kind === 'stuff') ? 'gold' : 'warn', 1400);
+    const mine = a.team !== 0; vmSay(word, kind === 'soft' || kind === 'pan' ? '' : (mine ? kind !== 'stuff' : kind === 'stuff') ? 'gold' : 'warn', 1400);
     recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'block' });
     return;
   }

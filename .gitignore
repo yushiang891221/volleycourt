@@ -9,3 +9,9 @@ server/**/.wrangler-config/
 
 # Codex 執行紀錄（很大、只在本機看）
 docs/codex工作單/*.log
+
+# Cloudflare Pages 靜態部署輸出與本機設定
+/dist-cloudflare/
+/.wrangler/
+/.dev.vars
+/.dev.vars.*

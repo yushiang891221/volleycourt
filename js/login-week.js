@@ -3,7 +3,7 @@
 // 任務只算伺服器記的連線比賽，所以這裡只顯示和送「領取」；換球在裝備面板（js/character-panel.js 的排球分頁），數字都由資料庫算
 import { weekApi } from './progress.js';
 import { SPRAYS, drawSpray, setOwnedSprays, addOwnedSpray, setMySpray } from './spray.js';
-import { BALLS, TEST_SITE, WEEK_ON, WEEK_GOT_KEY, myBall, setMyBall } from './ball-look.js';
+import { BALLS, TEST_SITE, WEEK_ON, WEEK_GOT_KEY, WEEK_END, WEEK_END_TEXT as END_TEXT, myBall, setMyBall } from './ball-look.js';
 import { readEquip, saveEquip, readTee, wearTee, TEE_KEY } from './appearance.js';
 import { LIMITED_TEES } from './jersey-limited.js';
 
@@ -14,13 +14,12 @@ const TASK = {
 // 12-07 第 1 天多送耳罩式耳機（6 色）、第 7 天多送限量黑 T（4 款字）：領過的天數記在本機，裝備面板照這個決定要不要出現（js/ball-look.js 的 weekGot）
 const EXTRA = { 1: { name: '耳罩式耳機', icon: '🎧' }, 7: { name: '限量 T 恤', icon: '👕' } };
 const giftText = (g, day) => (EXTRA[day] ? `${EXTRA[day].name}＋` : '') + giftOnly(g);
-const giftOnly = (g) => g?.ball ? BALLS[g.ball]?.name || '新球' : g?.spray ? `噴漆「${SPRAYS[g.spray]?.name || '新噴漆'}」` : `${g?.coins || 0} 金幣`;
+const giftOnly = (g) => [g?.ball && (BALLS[g.ball]?.name || '新球'), g?.spray && `噴漆「${SPRAYS[g.spray]?.name || '新噴漆'}」`, (g?.coins || !(g?.ball || g?.spray)) && `${g?.coins || 0} 金幣`].filter(Boolean).join('＋');   // 12-08 管理平台可以一天送好幾樣
 const sprayImg = {}, sprayUrl = (k) => (sprayImg[k] ||= drawSpray(k, 128).toDataURL());
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 let state = null, pick = 0, btn, dlg, busy = false;
 // 12-07 使用者：七天任務是限量活動，只到 1/1（台北時間 1/1 當天還能領，1/2 起不顯示；資料庫也擋，supabase/040_week_end.sql）。測試站不擋，方便看流程
-const WEEK_END = '2027-01-01', END_TEXT = '1/1';
 const taipeiToday = () => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date()); } catch { return new Date().toISOString().slice(0, 10); } };
 const eventOver = () => !TEST_SITE && (state?.today || taipeiToday()) > WEEK_END;
 // 測試站：跟正式站同一個資料庫、同一個帳號 → 只用只讀模式，領獎只記在這台電腦（不加金幣、不寫進正式帳號）
@@ -82,7 +81,7 @@ function render() {
   }
   box.append(ul);
   // 測試站（使用者 12-07）：任務沒做完、還沒開放也能直接領，方便看整個領取流程
-  const claim = mk('button', 'orange lw7-claim', d.claimed ? '已領取' : d.done ? `領取 ${giftText(d.gift, d.day)}` : TEST_SITE ? `（測試站）直接領 ${giftText(d.gift, d.day)}` : '完成 5 個任務就能領');
+  const claim = mk('button', 'orange lw7-claim', d.claimed ? '已領取' : d.done ? `領取 ${giftText(d.gift, d.day)}` : TEST_SITE ? `（測試站）直接領 ${giftText(d.gift, d.day)}` : `完成 ${d.tasks.length} 個任務就能領`);
   claim.type = 'button'; claim.disabled = TEST_SITE ? d.claimed || busy : !d.open || !d.done || d.claimed || busy || eventOver();
   claim.onclick = async () => {
     busy = true; claim.disabled = true;

@@ -1,0 +1,8 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="../">
+<!-- 12-07 大廳「開啟房間」視窗示意（本機看樣子用）；?touch 看手機 -->
+<link rel="stylesheet" href="css/lobby.css"><link rel="stylesheet" href="css/theme-playone.css"><link rel="stylesheet" href="css/theme-playone-dialogs.css"><link rel="stylesheet" href="css/lobby-mobile.css"><link rel="stylesheet" href="css/room-options.css">
+<body style="background:#22314a">
+<dialog id="room-dialog" aria-labelledby="room-dialog-title"><form id="room-form"><span class="eyebrow">CREATE A ROOM</span><h2 id="room-dialog-title">開啟房間</h2><div class="rd-names"><label>房間名稱<input id="room-name" maxlength="30" required placeholder="例如：週末友誼練球"></label><label>密碼（選填）<input id="password" type="password" maxlength="30" autocomplete="new-password"></label></div><input type="hidden" id="mode" value="2v2"><div id="room-opts"></div><div class="buttons"><button type="button" id="cancel">取消</button><button class="orange">建立並進入 →</button></div></form></dialog>
+<script>if(location.search.includes('touch'))document.documentElement.classList.add('m-touch');</script>
+<script src="js/room-options.js"></script>
+<script>document.getElementById('room-dialog').showModal();if(location.search.includes('six'))document.querySelector('[data-k=count][data-v="6"]').click();</script>

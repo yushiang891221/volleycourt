@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head><meta charset="utf-8"><title>娛樂模式封底產生器</title><base href="../">
+<!-- 12-07 自訂房間「娛樂模式」四張封底：用遊戲裡真的球（js/ball-look.js 同一份貼圖）＋海報風背景＋可愛道具，輸出 assets/img/room-fun/*.webp
+     用法：本機開 http 伺服器 → 打開這頁 → 頁面最下面 <pre id="out"> 會放四張圖的 dataURL（tools 腳本存檔），畫面上也看得到 -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>body{margin:0;background:#333;display:flex;flex-wrap:wrap;gap:8px;padding:8px}canvas.cover{width:480px;height:270px}#out{display:none}</style></head>
+<body><pre id="out"></pre>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
+
+const W = 640, H = 360;
+const PO = { CLAY: '#D8583A', CLAY2: '#C24A2F', TEAL: '#1E9489', TEAL2: '#178276', SUN: '#FFB81C', SUN2: '#F5A300', NAVY: '#0B1B3A', NAVY2: '#16305E', CREAM: '#FFF4DF', INK: '#101723' };
+
+// ---- 真的球（三維算繪，透明底）
+const R = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+R.setSize(512, 512); R.toneMapping = THREE.AgXToneMapping; R.setClearColor(0x000000, 0);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 50); cam.position.set(0, 0, 4.2);
+scene.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
+const hemi = new THREE.HemisphereLight(0xffffff, 0x445566, 1.3), sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(-3, 4, 5); scene.add(hemi, sun);
+const tex = loadBallTextures('classic');
+const ball = new THREE.Mesh(new THREE.SphereGeometry(0.8, 96, 64), makeBallMaterial(tex)); ball.rotation.set(0.35, 0.6, 0.1); scene.add(ball);
+await new Promise((ok) => { const t0 = performance.now(); const wait = () => (tex.map.image && tex.map.image.complete && tex.normalMap.image && tex.normalMap.image.complete) || performance.now() - t0 > 8000 ? setTimeout(ok, 300) : setTimeout(wait, 50); wait(); });
+function shot(glow) {
+  const m = ball.material;
+  if (glow) { m.emissive = new THREE.Color('#C8FF2E'); m.emissiveMap = tex.map; m.emissiveIntensity = 2.2; hemi.intensity = 0.05; sun.intensity = 0.1; m.envMapIntensity = 0.02; }
+  else { m.emissive = new THREE.Color('#000000'); m.emissiveMap = null; m.emissiveIntensity = 0; hemi.intensity = 1.3; sun.intensity = 2.4; m.envMapIntensity = 0.3; }
+  m.needsUpdate = true; R.render(scene, cam);
+  const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(R.domElement, 0, 0); return c;
+}
+const BALL = shot(false), GLOW = shot(true);
+// 球在圖上：(x, y) 中心、r 半徑（球在 512 圖裡半徑約 0.8/(tan(12°)*4.2)*256 ≈ 230）
+const BR = 0.8 / (Math.tan(12 * Math.PI / 180) * 4.2) * 256;
+const putBall = (g, img, x, y, r, rot = 0) => { const k = r / BR; g.save(); g.translate(x, y); g.rotate(rot); g.drawImage(img, -256 * k, -256 * k, 512 * k, 512 * k); g.restore(); };
+
+// ---- SVG 小圖
+const svgImg = (s) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); });
+const INK = PO.INK, SW = 'stroke="#101723" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"';
+const face = (x, y, s = 1, mouth = 'smile') => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="-14" cy="0" rx="5" ry="6.5" fill="${INK}"/><ellipse cx="14" cy="0" rx="5" ry="6.5" fill="${INK}"/><circle cx="-12.5" cy="-2.5" r="2" fill="#fff"/><circle cx="15.5" cy="-2.5" r="2" fill="#fff"/><ellipse cx="-25" cy="9" rx="7" ry="4.5" fill="#FF8FA3" opacity=".85"/><ellipse cx="25" cy="9" rx="7" ry="4.5" fill="#FF8FA3" opacity=".85"/>${mouth === 'o' ? `<ellipse cx="0" cy="11" rx="4.5" ry="5.5" fill="${INK}"/>` : `<path d="M-7 8 Q0 16 7 8" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>`}</g>`;
+const BANANA = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 190" width="520" height="380">
+  <path d="M40 36 L28 12 L46 6 L60 30" fill="#8A5E2A" ${SW}/>
+  <path d="M44 34 C52 140 190 176 240 78 C246 66 236 60 228 70 C182 124 92 108 70 30 C66 18 42 20 44 34 Z" fill="#FFD93B" ${SW}/>
+  <path d="M70 58 C92 118 170 136 214 98" fill="none" stroke="#FFF3A6" stroke-width="9" stroke-linecap="round"/>
+  <path d="M60 70 C86 136 180 150 226 96" fill="none" stroke="#E9B417" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+  <circle cx="234" cy="74" r="7" fill="#5A3A12"/>
+  ${face(140, 112, 1.05)}
+</svg>`;
+const PAN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150" width="480" height="300">
+  <rect x="124" y="62" width="104" height="26" rx="13" fill="#8A5E2A" ${SW}/>
+  <circle cx="218" cy="75" r="5" fill="${INK}"/>
+  <ellipse cx="72" cy="75" rx="64" ry="62" fill="#2B3448" ${SW}/>
+  <ellipse cx="72" cy="73" rx="48" ry="46" fill="#46556F"/>
+  <path d="M42 50 Q56 36 76 34" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".55"/>
+  ${face(72, 80, .95, 'o')}
+</svg>`;
+const BALLOON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 180" width="300" height="360">
+  <path d="M75 150 Q68 162 76 170 Q84 178 74 176" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round"/>
+  <path d="M75 14 C122 14 140 60 132 94 C124 130 98 148 75 150 C52 148 26 130 18 94 C10 60 28 14 75 14 Z" fill="#53B8FF" ${SW}/>
+  <path d="M66 150 L84 150 L80 160 L70 160 Z" fill="#3A9BE6" ${SW}/>
+  <ellipse cx="46" cy="58" rx="11" ry="20" fill="#fff" opacity=".65" transform="rotate(20 46 58)"/>
+  ${face(78, 92, .9)}
+</svg>`;
+const SHIELD = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 170" width="300" height="340">
+  <path d="M75 12 L136 34 C138 96 116 136 75 158 C34 136 12 96 14 34 Z" fill="#2FB3A4" ${SW}/>
+  <path d="M75 30 L120 46 C120 94 104 124 75 140 C46 124 30 94 30 46 Z" fill="#1E9489"/>
+  <path d="M75 52 L83 72 L104 73 L88 86 L94 107 L75 95 L56 107 L62 86 L46 73 L67 72 Z" fill="${PO.CREAM}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+</svg>`;
+const SPARK = (c) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="80" height="80"><path d="M20 2 Q23 17 38 20 Q23 23 20 38 Q17 23 2 20 Q17 17 20 2 Z" fill="${c}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
+const [banana, pan, balloon, shield, sparkY, sparkC] = await Promise.all([BANANA, PAN, BALLOON, SHIELD, SPARK(PO.SUN), SPARK(PO.CREAM)].map(svgImg));
+
+// ---- 共用：網點、透視球場
+function dots(g, col, ax, ay, step = 18, reach = 1.1) { g.fillStyle = col; for (let y = -step; y < H + step; y += step) for (let x = -step; x < W + step; x += step) { const px = x + ((Math.round(y / step) & 1) ? step / 2 : 0), d = Math.hypot((px / W - ax) * 1.2, y / H - ay) / reach, r = step * 0.5 * (1 - d); if (r < 1) continue; g.beginPath(); g.arc(px, y, r, 0, 7); g.fill(); } }
+// 透視球場：近邊 y0 寬 w0、遠邊 y1 寬 w1，中心 cx；回傳 (u: -1..1 橫, v: 0 近..1 遠) → 畫面座標
+function persp(cx, y0, w0, y1, w1) { return (u, v) => { const y = y0 + (y1 - y0) * v, w = w0 + (w1 - w0) * v; return [cx + u * w / 2, y]; }; }
+function courtPath(g, P, lines = true) {
+  const q = (pts) => { g.beginPath(); pts.forEach(([u, v], i) => { const [x, y] = P(u, v); i ? g.lineTo(x, y) : g.moveTo(x, y); }); };
+  q([[-1, 0], [1, 0], [1, 1], [-1, 1]]); g.closePath();
+  return lines ? () => { g.stroke(); for (const v of [1 / 3, 0.5, 2 / 3]) { q([[-1, v], [1, v]]); g.stroke(); } } : null;
+}
+function band(g, dark) { g.fillStyle = dark ? PO.INK : PO.CREAM; g.globalAlpha = 0.9; g.beginPath(); g.moveTo(0, H - 22); g.lineTo(W * 0.46, H - 22); g.lineTo(W * 0.46 - 12, H); g.lineTo(0, H); g.fill(); g.globalAlpha = 1; }
+const shadow = (g, x, y, rx, ry, a = 0.28) => { g.fillStyle = `rgba(16,23,35,${a})`; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); };
+const img = (g, im, x, y, w, rot = 0) => { const h = w * im.height / im.width; g.save(); g.translate(x, y); g.rotate(rot); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore(); };
+
+const covers = {
+  none(g) {
+    g.fillStyle = PO.TEAL; g.fillRect(0, 0, W, H); dots(g, PO.TEAL2, 0.05, 0.1);
+    g.fillStyle = PO.SUN; g.beginPath(); g.arc(W * 1.02, H * 0.08, 150, 0, 7); g.fill();
+    const P = persp(W * 0.55, H + 40, 760, 190, 330);
+    g.fillStyle = PO.CLAY; courtPath(g, P, false); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 5; courtPath(g, P)();
+    // 網子（遠一點那條線上）
+    const [nx0, ny] = P(-1.08, 0.5), [nx1] = P(1.08, 0.5);
+    g.fillStyle = 'rgba(16,23,35,.55)'; g.fillRect(nx0, ny - 46, nx1 - nx0, 34); g.fillStyle = PO.CREAM; g.fillRect(nx0, ny - 50, nx1 - nx0, 7);
+    g.fillStyle = '#9AA6BD'; g.fillRect(nx0 - 6, ny - 54, 8, 54); g.fillRect(nx1 - 2, ny - 54, 8, 54);
+    // 速度線＋球
+    g.strokeStyle = 'rgba(255,244,223,.85)'; g.lineCap = 'round'; for (const [x, y, l, w] of [[88, 92, 120, 9], [70, 124, 150, 9], [104, 156, 96, 9]]) { g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y); g.stroke(); }
+    shadow(g, 330, 298, 64, 14, 0.25);
+    putBall(g, BALL, 318, 122, 78);
+    band(g, false);
+  },
+  dark(g) {
+    g.fillStyle = '#02040A'; g.fillRect(0, 0, W, H); dots(g, '#0B1424', 0.9, 0.05, 18, 1.2);
+    const P = persp(W * 0.5, H + 30, 820, 170, 300);
+    g.save(); g.shadowColor = '#8FF3FF'; g.shadowBlur = 16; g.strokeStyle = 'rgba(207,244,255,.85)'; g.lineWidth = 4; courtPath(g, P)(); g.restore();
+    // 球的光照在地上
+    const fl = g.createRadialGradient(330, 292, 4, 330, 292, 150); fl.addColorStop(0, 'rgba(200,255,46,.42)'); fl.addColorStop(1, 'rgba(200,255,46,0)'); g.fillStyle = fl; g.beginPath(); g.ellipse(330, 292, 160, 44, 0, 0, 7); g.fill();
+    const gl = g.createRadialGradient(330, 140, 30, 330, 140, 210); gl.addColorStop(0, 'rgba(214,255,112,.55)'); gl.addColorStop(0.35, 'rgba(200,255,46,.18)'); gl.addColorStop(1, 'rgba(200,255,46,0)'); g.fillStyle = gl; g.fillRect(0, 0, W, H);
+    // 光尾巴
+    g.strokeStyle = 'rgba(214,255,112,.5)'; g.lineWidth = 5; g.lineCap = 'round'; g.setLineDash([3, 16]); g.beginPath(); g.moveTo(40, 260); g.quadraticCurveTo(150, 30, 262, 118); g.stroke(); g.setLineDash([]);
+    g.save(); g.shadowColor = '#D6FF70'; g.shadowBlur = 40; putBall(g, GLOW, 330, 140, 70); g.restore(); putBall(g, GLOW, 330, 140, 70);
+    band(g, false);
+  },
+  cloth(g) {
+    g.fillStyle = PO.NAVY; g.fillRect(0, 0, W, H); dots(g, PO.NAVY2, 0.5, 0, 18, 1);
+    g.fillStyle = PO.CLAY; g.fillRect(0, 300, W, 60); g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(0, 300, W, 5);
+    // 網柱、網子
+    g.fillStyle = '#9AA6BD'; g.fillRect(26, 92, 12, 210); g.fillRect(W - 38, 92, 12, 210);
+    g.strokeStyle = 'rgba(255,244,223,.35)'; g.lineWidth = 1.5; g.beginPath(); for (let x = 38; x < W - 38; x += 14) { g.moveTo(x, 112); g.lineTo(x, 194); } for (let y = 112; y <= 194; y += 14) { g.moveTo(38, y); g.lineTo(W - 38, y); } g.stroke();
+    g.fillStyle = PO.CREAM; g.fillRect(38, 104, W - 76, 10);
+    // 黑布：兩根標誌桿之間，蓋到快到地板，有布的皺褶
+    const bx = 140, bw = W - 280, top = 106, bot = 262;
+    g.fillStyle = '#060608'; g.beginPath(); g.moveTo(bx, top); g.lineTo(bx + bw, top); g.lineTo(bx + bw, bot); for (let x = bx + bw; x >= bx; x -= 30) g.quadraticCurveTo(x - 15, bot + 9, x - 30, bot); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 10; g.beginPath(); for (let x = bx + 28; x < bx + bw; x += 46) { g.moveTo(x, top + 8); g.quadraticCurveTo(x + 9, 190, x - 3, bot - 4); } g.stroke();
+    // 標誌桿
+    for (const x of [bx - 6, bx + bw - 2]) for (let y = 48; y < 200; y += 16) { g.fillStyle = ((y - 48) / 16) & 1 ? '#FFFFFF' : '#E5322D'; g.fillRect(x, y, 8, 16); }
+    // 縫底下對面的腳（可愛的鞋）
+    for (const [x, f] of [[278, 1], [356, -1]]) { g.fillStyle = "#E8B48A"; g.strokeStyle = PO.INK; g.lineWidth = 3; g.fillRect(x - 7, 258, 14, 30); g.strokeRect(x - 7, 258, 14, 30); g.fillStyle = PO.CREAM; g.strokeStyle = PO.INK; g.lineWidth = 4; g.beginPath(); g.ellipse(x + f * 8, 292, 22, 10, 0, 0, 7); g.fill(); g.stroke(); }
+    // 問號
+    g.font = '900 64px "Arial Black", sans-serif'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = PO.INK; g.fillStyle = PO.SUN; g.strokeText('?', 470, 220); g.fillText('?', 470, 220);
+    // 球從布上面飛過來
+    g.strokeStyle = 'rgba(255,244,223,.6)'; g.lineWidth = 4; g.setLineDash([10, 12]); g.beginPath(); g.moveTo(520, 250); g.quadraticCurveTo(470, 0, 360, 60); g.stroke(); g.setLineDash([]);
+    putBall(g, BALL, 330, 66, 36);
+    band(g, false);
+  },
+  items(g) {
+    g.fillStyle = PO.CLAY; g.fillRect(0, 0, W, H); dots(g, PO.CLAY2, 0.9, 0.15, 18, 1.1);
+    g.fillStyle = PO.SUN; g.beginPath(); g.arc(-20, H + 10, 150, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,244,223,.95)'; g.beginPath(); g.arc(330, 178, 136, 0, 7); g.fill();
+    img(g, balloon, 92, 92, 108, -0.18);
+    img(g, shield, 548, 250, 104, 0.15);
+    img(g, pan, 132, 268, 190, 0.32);
+    img(g, banana, 336, 182, 300, -0.12);
+    img(g, sparkY, 520, 66, 44); img(g, sparkC, 250, 52, 30); img(g, sparkY, 470, 300, 26); img(g, sparkC, 200, 160, 24);
+    band(g, true);
+  },
+};
+const out = {};
+for (const [k, f] of Object.entries(covers)) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H; c.className = 'cover'; const g = c.getContext('2d'); f(g); document.body.append(c);
+  out[k] = c.toDataURL('image/webp', 0.86);
+}
+document.getElementById('out').textContent = JSON.stringify(out);
+document.title = 'done';
+</script></body></html>

@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- 12-07 房主設定面板示意（本機看樣子用，不上線） -->
+<base href="../"><link rel="stylesheet" href="css/theme-playone-dialogs.css"><link rel="stylesheet" href="css/room-flow.css">
+<style>body{margin:0;height:100vh;background:#3a4a5e;font-family:'Noto Sans TC',sans-serif}</style>
+<div id="room-flow"><button id="room-ready">準備</button><button id="room-start" hidden>開始</button><p id="room-flow-note"></p><p id="room-ready-list"></p></div>
+<div id="room-panel"><label>全房間球速 <select id="room-speed"><option value="0.55">很慢（55%）</option><option value="0.7">慢（70%）</option><option value="1" selected>正常（100%）</option></select></label><p>人跑、跳的速度不變</p><label class="room-size">每隊人數 <output id="room-size-value">2 對 2</output><input id="room-size" type="range" min="1" max="6" step="1" value="2"><span id="room-size-note"></span></label><button id="room-close" type="button">完成</button></div>
+<script src="js/room-flow-ui.js"></script>
+<script>
+if(location.hash.includes("touch"))document.body.classList.add("touch-ui");
+const s={host:'me',isHost:!location.hash.includes('guest'),speed:1,count:2,tactics:'roles',lv:3,to:25,bestOf:1,view:'free',fun:'dark',order:['me'],flow:{phase:'waiting',ready:[],picks:[]}};
+const room={get snapshot(){return s},setFun(v){s.fun=v},setCount(n){s.count=n},setTactics(){},setLevel(v){s.lv=v},setPoints(v){s.to=v},setBestOf(v){s.bestOf=v},setView(v){s.view=v}};
+window.CourtFormations={get:()=>null};
+const ui=createRoomFlowUI({getRoom:()=>room,me:()=>'me',name:()=>'我',release(){},ready(){},start(){}});
+setInterval(()=>ui.render?.(),300);document.getElementById('room-panel').addEventListener('click',()=>setTimeout(()=>ui.render?.(),0));
+</script>

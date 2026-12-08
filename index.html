@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <!-- iPhone 主畫面 App：狀態列透明、畫面延伸到瀏海。要寫在 HTML 裡（JS 事後補的 iPhone 可能讀不到，轉橫拿後上方會留一條空白） -->
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <script>/* 本機調整手機按鍵用（tools/touch-tune.html、管理平台介面調整）：只有 localhost＋?touchsim 才假裝是觸控手機 */if(/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)&&/[?&]touchsim/.test(location.search)){const mm=matchMedia.bind(window),no=()=>{};window.matchMedia=q=>/pointer:[ ]*coarse/.test(q)?{matches:true,media:q,onchange:null,addEventListener:no,removeEventListener:no,addListener:no,removeListener:no}:mm(q);}</script>
   <script src="js/mobile-gate.js" data-fit="820" data-fit-h="360"></script>
   <link rel="stylesheet" href="css/lobby-mobile.css">
   <script src="js/lobby-mobile.js" defer></script>
@@ -31,8 +32,12 @@
   <script type="module" src="js/account-line.js"></script>
   <script type="module">import { mountServerBadge } from './js/servers.js'; mountServerBadge(document.getElementById('server-pick'));</script>
   <script src="js/lobby.js" defer></script>
+  <link rel="stylesheet" href="css/room-options.css">
+  <script src="js/room-options.js" defer></script>
   <script src="js/lobby-guide.js" defer></script>
   <script src="js/bgm.js" defer></script>
+  <link rel="stylesheet" href="css/ui-tune.css"><!-- 12-08 管理平台「介面調整」產生的（電腦／手機各元件大小位置），要放最後 -->
+  <script src="js/ui-tune-items.js" defer></script><!-- 12-08 管理平台「介面調整」新增的文字／圖片 -->
 </head>
 <body class="intro-active">
 <dialog id="intro" aria-labelledby="intro-title" aria-describedby="intro-subtitle">
@@ -104,7 +109,7 @@
     <button id="about-open" aria-haspopup="dialog" aria-controls="about-game"><span data-icon="info"></span>關於遊戲</button>
   </nav><span class="muted">一起上場，打好每一球。</span></footer>
 <dialog id="nickname" aria-labelledby="nickname-title"><form id="name-form"><span class="eyebrow">WELCOME TO THE COURT</span><h2 id="nickname-title">準備上場</h2><p>先取一個暱稱，讓球友認識你。</p><label>你的暱稱<input id="name" maxlength="8" required autocomplete="nickname" placeholder="最多 8 個字" autofocus></label><div class="buttons"><button class="orange">進入大廳 →</button></div></form></dialog>
-<dialog id="room-dialog" aria-labelledby="room-dialog-title"><form id="room-form"><span class="eyebrow">CREATE A ROOM</span><h2 id="room-dialog-title">開啟房間</h2><p>房間會出現在大廳清單，邀請球友一起打球。</p><label>房間名稱<input id="room-name" maxlength="30" required placeholder="例如：週末友誼練球"></label><label>比賽模式<select id="mode"><option>1v1</option><option selected>2v2</option><option>3v3</option><option>4v4</option><option>5v5</option><option>6v6</option></select></label><label>密碼（選填）<input id="password" type="password" maxlength="30" autocomplete="new-password"></label><p class="form-note">密碼房需輸入密碼；房主分享邀請連結的人可以直接進房。</p><div class="buttons"><button type="button" id="cancel">取消</button><button class="orange">建立並進入 →</button></div></form></dialog>
+<dialog id="room-dialog" aria-labelledby="room-dialog-title"><form id="room-form"><span class="eyebrow">CREATE A ROOM</span><h2 id="room-dialog-title">開啟房間</h2><div class="rd-names"><label>房間名稱<input id="room-name" maxlength="30" required placeholder="例如：週末友誼練球"></label><label>密碼（選填）<input id="password" type="password" maxlength="30" autocomplete="new-password"></label></div><input type="hidden" id="mode" value="2v2"><div id="room-opts"></div><div class="buttons"><button type="button" id="cancel">取消</button><button class="orange">建立並進入 →</button></div></form></dialog>
 <dialog id="password-dialog"><form id="password-form"><h2>輸入房間密碼</h2><label>密碼<input id="join-password" type="password" maxlength="30" autocomplete="current-password" required></label><div class="buttons"><button type="button" id="password-cancel">取消</button><button class="orange">加入房間</button></div></form></dialog>
 <dialog id="party-invite"><h2>邀請隊友</h2><p>只能邀請目前在大廳在線的球友。</p><div id="party-invite-list"></div><button type="button" id="party-link">複製邀請連結（傳給不在線上的朋友）</button><form method="dialog"><button>關閉</button></form></dialog>
 <dialog id="party-incoming" aria-labelledby="party-incoming-title"><form method="dialog"><h2 id="party-incoming-title"></h2><p id="party-countdown" role="status"></p><div class="buttons"><button type="button" id="party-accept" class="orange">接受</button><button type="button" id="party-decline">拒絕</button></div></form></dialog>

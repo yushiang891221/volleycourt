@@ -1,0 +1,9 @@
+/* 介面調整：Play One 管理平台產生的，不要手改（改了下次存檔會被蓋掉）。
+   電腦版＝html 沒有 m-touch、手機版＝html 有 m-touch（js/mobile-gate.js 加的）。用 scale／translate 屬性，會疊在元件原本的 transform 上 */
+/* @@UI-TUNE-DATA
+{
+ "desktop": {},
+ "mobile": {}
+}
+@@ */
+

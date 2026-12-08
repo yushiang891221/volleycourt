@@ -22,7 +22,7 @@ new_sqlite_classes = ["Lobby"]
 
 # 只讓這些網站連進來（逗號分隔）；本機 localhost 一律可以
 [vars]
-ALLOWED_ORIGINS = "https://volleycourts.vercel.app"
+ALLOWED_ORIGINS = "https://volleycourts.vercel.app,https://playone.fyi,https://www.playone.fyi"
 
 [[ratelimits]]
 name = "CONNECT_LIMIT"
