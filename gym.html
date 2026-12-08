@@ -11657,6 +11657,9 @@ function funDark(on) {
     ballHot.emissive.set('#E6FF8A'); ballHot.emissiveMap = BALL_TEX.map; ballHot.emissiveIntensity = DARK.glow * 1.35; ballHot.needsUpdate = true;
     if (!FUN.light) FUN.light = new THREE.PointLight('#D6FF70', DARK.light, 9, 1.6);
     scene.add(FUN.light);
+    if (!NETGLOW.light) NETGLOW.light = new THREE.PointLight('#5CEBFF', 0, 7, 1.6);   /* 撞網閃光：模式一開就掛著（亮度 0），撞網才亮；中途加燈會讓全部材質重編、卡一下 */
+    scene.add(NETGLOW.light);
+    funFloorBlack(true);
     funCourtLines(true);
   } else {
     const s = FUN.save; if (!s) return;
@@ -11664,7 +11667,8 @@ function funDark(on) {
     ballMat.emissive.setHex(s.ball.e); ballMat.emissiveMap = s.ball.map; ballMat.emissiveIntensity = s.ball.i; ballMat.needsUpdate = true;
     ballHot.emissive.setHex(s.hot.e); ballHot.emissiveMap = s.hot.map; ballHot.emissiveIntensity = s.hot.i; ballHot.needsUpdate = true;
     if (FUN.light) scene.remove(FUN.light);
-    funCourtLines(false); funRippleClear();
+    if (NETGLOW.light) scene.remove(NETGLOW.light);
+    funCourtLines(false); funFloorBlack(false); funHideCols(false); funRippleClear(); funNetGlowClear(); funStepsClear(); if (SB.mesh) SB.mesh.visible = false;
     FUN.save = null;
   }
 }
@@ -11796,6 +11800,237 @@ function funServeCd() {
     m.material.uniforms.col.value.set(hot ? '#FF3B30' : '#C8FF2E').multiplyScalar(RIPPLE.gain * 0.36 * k);
   });
 }
+// 球打到網子，網子亮起來（2026-12-08 使用者：「關燈模式想要做的酷一點，如果球打在網子上網子會亮起來」）：
+//   在網面上疊一層「只畫網線」的發光層（跟網子共用同一份形狀，網子被打到鼓起來、晃的時候一起晃）：
+//   打到的那一點先白光爆亮，接著一圈電光沿著網線往兩邊衝到標誌桿外，整張網閃一下再暗掉；白帶也亮、網子旁邊的人被照亮一下
+//   從 sfx('net'/'tape') 呼叫 → 自己打的、連線別人打的、伺服器裁判、重播都會亮
+const NETGLOW = { set: new Set(), last: { t: 0, x: 0, z: 0 }, light: null, col: new THREE.Color('#38E8FF'), hot: new THREE.Color('#F2FFFF'), gain: 70 };
+const NETGLOW_VS = 'varying vec2 vUv; varying vec2 vP; void main(){ vUv = uv; vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+const NETGLOW_FS = 'uniform sampler2D map; uniform mat3 uvT; uniform vec2 hit; uniform float t, amp; uniform vec3 col, hot; varying vec2 vUv; varying vec2 vP;' +
+  ' void main(){ float a = texture2D(map, (uvT * vec3(vUv, 1.0)).xy).a; if (a < 0.01) discard; float d = distance(vP, hit), r = t * 12.0;' +
+  ' float ring = exp(-pow((d - r) / (0.3 + 0.6 * t), 2.0)) * exp(-t * 1.5) * 1.3;' +   // 電光沿網線往外衝
+  ' float ring2 = exp(-pow((d - r * 0.6) / 0.28, 2.0)) * exp(-t * 2.6) * 0.7;' +      // 後面跟一圈小的
+  ' float core = exp(-d * d / 0.3) * exp(-t * 4.0) * 2.6;' +                           // 打到的那一點爆亮
+  ' float wash = 0.12 * exp(-t * 2.2) * (0.8 + 0.2 * sin(t * 95.0));' +                // 整張網閃一下（帶一點電流閃爍）
+  ' float s = (ring + ring2 + core + wash) * amp; vec3 c = mix(col, hot, clamp(core * 0.5 + ring * 0.25, 0.0, 1.0));' +
+  ' gl_FragColor = vec4(c * s * a, 1.0); }';
+function funNetFind(p) {   // 離打到的點最近的那張網（打到的點換成網面座標：x＝沿網子、y＝高、z＝離網面）
+  let best = null; const lp = new THREE.Vector3();
+  for (const g of itemsGroup.children) for (const o of g.children) {
+    if (!o.userData.netMesh) continue;
+    o.updateWorldMatrix(true, false); lp.copy(p); o.worldToLocal(lp);
+    const D = o.userData.netMesh, dz = Math.abs(lp.z);
+    if (dz < 1.2 && Math.abs(lp.x) < D.span / 2 + 0.6 && (!best || dz < best.dz)) best = { o, g, dz, x: lp.x, y: lp.y };
+  }
+  return best;
+}
+function funNetGlow(p, q, tape) {
+  if (FUN.mode !== 'dark' || !p) return;
+  const now = performance.now(), L = NETGLOW.last;
+  if (now - L.t < 150 && Math.hypot(p.x - L.x, p.z - L.z) < 1) return;   /* 同一下撞網（本機＋連線回報）只亮一次 */
+  L.t = now; L.x = p.x; L.z = p.z;
+  const f = funNetFind(p); if (!f) return;
+  const m = f.o, tex = m.material.map; if (!tex) return;
+  tex.updateMatrix();
+  let ov = m.userData.funGlow;
+  if (!ov) {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: tex }, uvT: { value: new THREE.Matrix3() }, hit: { value: new THREE.Vector2() }, t: { value: 0 }, amp: { value: 0 }, col: { value: new THREE.Color() }, hot: { value: new THREE.Color() } },
+      vertexShader: NETGLOW_VS, fragmentShader: NETGLOW_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
+    ov = new THREE.Mesh(m.geometry, mat); ov.renderOrder = 4; m.add(ov);   // 共用網子的形狀：網子晃，發光層跟著晃
+    const tp = f.g.children.find((q2) => q2.userData.netTape);
+    if (tp) { const tm = new THREE.Mesh(tp.geometry, new THREE.MeshBasicMaterial({ color: 0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); tm.scale.setScalar(1.06); tp.add(tm); ov.userData.tape = tm; }
+    m.userData.funGlow = ov; NETGLOW.set.add(ov);
+  }
+  ov.visible = true; if (ov.userData.tape) ov.userData.tape.visible = true;
+  const U = ov.material.uniforms, k = clamp(q || 0.6, 0.3, 1.3);
+  U.map.value = tex; U.uvT.value.copy(tex.matrix); U.hit.value.set(f.x, f.y); U.amp.value = NETGLOW.gain * (0.6 + 0.5 * k);
+  U.col.value.copy(NETGLOW.col); U.hot.value.copy(NETGLOW.hot);
+  if (NETGLOW.light) NETGLOW.light.position.set(p.x, p.y, p.z);
+  const life = 1400, t0 = now, id = (ov.userData.id = (ov.userData.id || 0) + 1);
+  if (window.wakeRender) window.wakeRender(life + 100);
+  (function anim() {
+    if (ov.userData.id !== id) return;   // 又撞了一次：交給新的那次
+    const t = (performance.now() - t0) / 1000;
+    if (t * 1000 >= life || FUN.mode !== 'dark') {
+      ov.visible = false; if (ov.userData.tape) ov.userData.tape.visible = false; if (NETGLOW.light) NETGLOW.light.intensity = 0; return;
+    }
+    U.t.value = t;
+    if (ov.userData.tape) ov.userData.tape.material.color.copy(NETGLOW.col).lerp(NETGLOW.hot, 0.5).multiplyScalar(NETGLOW.gain * 0.45 * k * (tape ? 1.6 : 0.8) * Math.exp(-t * 2.4));
+    if (NETGLOW.light) NETGLOW.light.intensity = DARK.light * 0.9 * k * Math.exp(-t * 4.5);
+    requestAnimationFrame(anim);
+  })();
+}
+function funNetGlowClear() {
+  for (const ov of NETGLOW.set) { ov.userData.id = (ov.userData.id || 0) + 1; ov.visible = false; if (ov.userData.tape) ov.userData.tape.visible = false; }
+  if (NETGLOW.light) NETGLOW.light.intensity = 0;
+}
+// 牆上的大電子記分板（2026-12-08 使用者：「因為關燈不是都很暗嗎，旁邊牆壁上想要變成有一個大大的電子記分板」）：
+//   關燈模式比賽中，比賽球場旁邊（邊線那側）的牆上掛一面 LED 點陣看板，面向球場：兩隊名字、大比分、局數、發球方的小球；
+//   得分那一隊的數字閃三下。看板左右＝從球場看過去的左右（左邊是球場左半場那隊）
+const SB = { mesh: null, cv: null, tex: null, key: '', c: null, place: '', sc: null, flash: [-1e9, -1e9], drawT: 0, W: 14, H: 5.6, gain: 46 };
+let SB_DOTS = null;
+function funBoardDots(cx, P) {   // LED 點的遮罩：亮的點照內容顏色、沒亮的點很暗的灰
+  if (!SB_DOTS) {
+    const on = document.createElement('canvas'), off = document.createElement('canvas'); on.width = on.height = off.width = off.height = P;
+    const a = on.getContext('2d'); a.fillStyle = '#fff'; a.beginPath(); a.arc(P / 2, P / 2, P * 0.4, 0, Math.PI * 2); a.fill();
+    const b = off.getContext('2d'); b.fillStyle = '#1C1C1C'; b.beginPath(); b.arc(P / 2, P / 2, P * 0.4, 0, Math.PI * 2); b.fill();
+    SB_DOTS = { on: cx.createPattern(on, 'repeat'), off: cx.createPattern(off, 'repeat') };
+  }
+  return SB_DOTS;
+}
+function funBoardDraw(d, now) {
+  if (!SB.cv) { SB.cv = document.createElement('canvas'); SB.cv.width = 1280; SB.cv.height = 512; SB.tex = new THREE.CanvasTexture(SB.cv); SB.tex.colorSpace = THREE.SRGBColorSpace; SB.tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); }
+  const W = 1280, H = 512, c = SB.cv.getContext('2d'), FONT = (w, px) => `${w} ${px}px "Arial Black", "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+  c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle';
+  const COL = ['#FF5A36', '#1EE0B8'];
+  d.cols.forEach((t, i) => {   // i＝0 左、1 右
+    const cx = i ? 1020 : 260, blink = now - SB.flash[t] < 1500 && Math.floor((now - SB.flash[t]) / 250) % 2 === 1;
+    c.fillStyle = '#FFFFFF'; c.font = FONT(900, 76); let name = d.names[t]; while (c.measureText(name).width > 430 && name.length > 1) name = name.slice(0, -1);
+    c.fillText(name, cx, 64);
+    if (d.srv === t) { c.fillStyle = '#C8FF2E'; c.beginPath(); c.arc(cx - Math.min(430, c.measureText(name).width) / 2 - 46, 64, 24, 0, Math.PI * 2); c.fill(); }   // 發球方：名字旁一顆螢光球
+    if (!blink) { const txt = String(d.sc[t]); c.font = FONT(900, 330); const fw = c.measureText(txt).width; if (fw > 400) c.font = FONT(900, Math.floor(330 * 400 / fw)); c.fillStyle = COL[t]; c.fillText(txt, cx, 320); }   // 兩位數縮小一點，不擠到中間
+  });
+  c.fillStyle = '#FFD23F'; c.font = FONT(900, 64); c.fillText(d.multi ? `第 ${d.setNo} 局` : `先到 ${d.to} 分`, W / 2, 180);
+  if (d.multi && d.sets) { c.font = FONT(900, 130); c.fillStyle = '#FFFFFF'; c.fillText(String(d.sets[d.cols[0]]), W / 2 - 72, 320); c.fillText(String(d.sets[d.cols[1]]), W / 2 + 72, 320); c.fillRect(W / 2 - 18, 312, 36, 16); c.font = FONT(900, 52); c.fillStyle = '#9FB4C8'; c.fillText('局數', W / 2, 440); }
+  else { c.fillStyle = '#FFFFFF'; c.font = FONT(900, 160); c.fillText(':', W / 2, 300); }
+  const D = funBoardDots(c, 8);
+  c.globalCompositeOperation = 'destination-in'; c.fillStyle = D.on; c.fillRect(0, 0, W, H);      // 內容只留在 LED 點上
+  c.globalCompositeOperation = 'destination-over'; c.fillStyle = D.off; c.fillRect(0, 0, W, H);   // 沒亮的點
+  c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
+  SB.tex.needsUpdate = true;
+}
+function funBoardPlace() {   // 掛在球場邊線那側、比較近的那面牆上；牆太遠就掛在邊線外 12 m 的空中
+  const C = VM.c, r = (C.rot * Math.PI) / 180, b = state.building, poly = b.poly;
+  const xs = poly ? poly.map((q) => q[0]) : [-b.L / 2, b.L / 2], zs = poly ? poly.map((q) => q[1]) : [-b.W / 2, b.W / 2];
+  const X0 = Math.min(...xs), X1 = Math.max(...xs), Z0 = Math.min(...zs), Z1 = Math.max(...zs);
+  let best = null;
+  for (const s of [-1, 1]) {
+    const dx = s * Math.sin(r), dz = s * Math.cos(r);   // 球場局部 ±z（邊線外）在世界的方向
+    const tx = Math.abs(dx) > 1e-6 ? ((dx > 0 ? X1 : X0) - C.x) / dx : Infinity, tz = Math.abs(dz) > 1e-6 ? ((dz > 0 ? Z1 : Z0) - C.z) / dz : Infinity, t = Math.min(tx, tz);
+    if (t > 4.5 && (!best || t < best.t)) best = { t, dx, dz, s };
+  }
+  if (!best) return false;
+  const t = Math.min(best.t, 4.5 + 12) - 0.12, y = Math.max(SB.H / 2 + 2.2, Math.min((b.H || 8) - SB.H / 2 - 0.6, 5.2));
+  SB.mesh.position.set(C.x + best.dx * t, y, C.z + best.dz * t);
+  SB.mesh.rotation.set(0, Math.atan2(-best.dx, -best.dz), 0);   // 正面朝球場
+  SB.side = best.s;   // 看板的左邊＝從球場看過去的左邊：面向 +s 那面牆時，左手邊是局部 s 號的 x
+  return true;
+}
+// 關燈時把整個場館沿牆的鋼構柱藏起來（2026-12-08 使用者：「柱子擋到電子計分板了」「把整個場館的柱子拿掉」）：
+//   整組柱子（cols）設不顯示；第三人稱擋鏡頭的隱藏（hideOccluders）只動柱子裡的零件，平面圖的結構開關可能中途又打開 → 每格檢查；關燈結束照原本還原
+const COLS_SAVE = new Map();
+function funHideCols(on) {
+  if (!on) { for (const [c, v] of COLS_SAVE) c.visible = v; COLS_SAVE.clear(); return; }
+  for (const c of cols) { if (!COLS_SAVE.has(c)) COLS_SAVE.set(c, c.visible); if (c.visible) c.visible = false; }
+}
+function funBoard() {
+  if (FUN.mode === 'dark') funHideCols(true);
+  if (FUN.mode !== 'dark' || !VM.on || !VM.c) { if (SB.mesh) SB.mesh.visible = false; return; }
+  if (SB.f === frameNo) return; SB.f = frameNo;   /* 一格會畫好幾次（後製），只算一次 */
+  if (!SB.mesh) {
+    funBoardDraw({ cols: [0, 1], names: ['', ''], sc: [0, 0], srv: -1, multi: false, to: 7 }, 0);
+    SB.mesh = new THREE.Mesh(new THREE.PlaneGeometry(SB.W, SB.H), new THREE.MeshBasicMaterial({ map: SB.tex, color: new THREE.Color(SB.gain, SB.gain, SB.gain) }));
+    SB.mesh.renderOrder = 1; scene.add(SB.mesh);
+  }
+  const b = state.building, pk = [VM.c.id, VM.c.x, VM.c.z, VM.c.rot, b.L, b.W, b.H].join('|');
+  if (SB.place !== pk) { SB.place = pk; SB.ok = funBoardPlace(); }
+  SB.mesh.visible = !!SB.ok; if (!SB.ok) return;
+  const now = performance.now(), sc = VM.sc || [0, 0];
+  if (SB.sc && SB.sc[2] === VM.setNo) for (const t of [0, 1]) if (sc[t] > SB.sc[t]) { SB.flash[t] = now; if (window.wakeRender) window.wakeRender(1600); }
+  SB.sc = [sc[0], sc[1], VM.setNo];
+  let srv = -1; try { const id = VM.host ? (VM.phase === 'serve' || VM.phase === 'rally' ? vmServer() : null) : VM.srvId; srv = id ? vmTeamOf(id) : -1; } catch (e) { /* 還沒分隊 */ }
+  const leftT = vmSide(0) === SB.side ? 0 : 1, multi = typeof vmMulti === 'function' && vmMulti();
+  const d = { cols: [leftT, 1 - leftT], names: [vmTeamLabel(0), vmTeamLabel(1)], sc: [sc[0], sc[1]], srv, multi, setNo: VM.setNo, sets: VM.sets, to: VM.to || 7 };
+  const flashing = now - Math.max(...SB.flash) < 1600, key = JSON.stringify(d) + (flashing ? Math.floor(now / 250) : '');
+  if (key !== SB.key) { SB.key = key; funBoardDraw(d, now); }
+}
+// 地板整個變成黑色的電子看板（2026-12-08 使用者：「地板就整個改成黑色的電子看板，不要說燈照到還看得到原本地板的顏色」）：
+//   關燈時把球場那片運動地板（PU 地，含外圍綠色）改成純黑、拿掉花紋貼圖，球的燈照到也只剩一點反光；
+//   地板上亮的只有球場線、波紋、禁止通行、倒數、腳印這些「看板內容」。關燈結束照原本的還原（材質可能共用，所以記材質不記網格）
+//   （12-08 曾試過整個館全黑，使用者選回只黑運動地板）
+//   球的燈照到人和網子還看得到
+const FUN_FLOORS = new Map();
+function funFloorBlack(on) {
+  if (!on) {
+    for (const [m, v] of FUN_FLOORS) { m.color.setHex(v.c); m.map = v.map; if (v.e != null) { m.emissive.setHex(v.e); m.emissiveMap = v.em; } m.needsUpdate = true; }
+    FUN_FLOORS.clear(); return;
+  }
+  const bb = new THREE.Box3(), sz = new THREE.Vector3();
+  const flat = (o) => { bb.setFromObject(o); bb.getSize(sz); return sz.y < 0.03 && bb.max.y < 0.08 && sz.x * sz.z > 4; };   // 平貼地面、4 m² 以上＝地板
+  const black = (m, glow) => {
+    if (!m || !m.color || m.isShaderMaterial || FUN_FLOORS.has(m)) return;
+    const keepE = glow && m.emissive;
+    FUN_FLOORS.set(m, { c: m.color.getHex(), map: m.map, e: keepE ? m.emissive.getHex() : null, em: keepE ? m.emissiveMap : null });
+    m.color.set('#000000'); m.map = null; if (keepE) { m.emissive.set('#000000'); m.emissiveMap = null; } m.needsUpdate = true;
+  };
+  const mats = (o) => (Array.isArray(o.material) ? o.material : [o.material]);
+  /* 2026-12-08 使用者選：只有運動地板（球場那片 PU 地，含外圍綠色）全黑；牆、木頭地板、窗戶照原本關燈，很暗但隱約看得到 */
+  itemsGroup.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.userData.courtFloor && flat(o)) for (const m of mats(o)) black(m, false); });   // 自發光留給球場線
+}
+// 腳印（2026-12-08 使用者：「人走過去的腳印會印在地板上」「會消比較快，然後就很淡、很不亮的白色」）：
+//   關燈模式，場上每個人（自己、電腦、連線的人）在地上走一步就在腳下亮一個淡白色的點陣腳印，左右腳交替，約 1.2 秒淡掉；跳起來在空中不印
+//   全部腳印共用一個 InstancedMesh（最多 STEPS.N 個，輪流用），每格只更新顏色（加法混色：顏色變黑＝看不見）
+const STEPS = { N: 240, mesh: null, born: null, i: 0, track: new Map(), life: 1200, stride: 0.62, gain: 5.5, col: new THREE.Color('#E8F1FF'), m4: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), s: new THREE.Vector3(0.13, 0.3, 1), c: new THREE.Color() };
+function funStepTex() {   // 鞋底：前掌橢圓＋腳跟，做成 LED 點陣
+  const W = 9, H = 21, C = 8, s = document.createElement('canvas'); s.width = W; s.height = H; const a = s.getContext('2d');
+  a.fillStyle = '#fff'; a.beginPath(); a.ellipse(4.6, 6.2, 3.9, 5.6, 0.12, 0, Math.PI * 2); a.fill(); a.beginPath(); a.ellipse(4.3, 16.6, 3.0, 3.8, 0, 0, Math.PI * 2); a.fill();
+  const px = a.getImageData(0, 0, W, H).data, c = document.createElement('canvas'); c.width = W * C; c.height = H * C; const x = c.getContext('2d'); x.fillStyle = '#fff';
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (px[(j * W + i) * 4 + 3] < 100) continue; x.beginPath(); x.arc(i * C + C / 2, j * C + C / 2, C * 0.36, 0, Math.PI * 2); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function funStepMesh() {
+  if (STEPS.mesh) return STEPS.mesh;
+  const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);   // 平放：長邊（腳尖方向）＝局部 -z
+  const mat = new THREE.MeshBasicMaterial({ map: funStepTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...FLOOR_PO });
+  const m = new THREE.InstancedMesh(geo, mat, STEPS.N); m.frustumCulled = false; m.renderOrder = 2;
+  STEPS.born = new Float64Array(STEPS.N).fill(-1e9);
+  for (let i = 0; i < STEPS.N; i++) { m.setMatrixAt(i, STEPS.m4.makeScale(0, 0, 0)); m.setColorAt(i, STEPS.c.setRGB(0, 0, 0)); }
+  scene.add(m); return (STEPS.mesh = m);
+}
+function funStepAt(x, z, yaw, foot) {
+  const m = funStepMesh(), i = STEPS.i++ % STEPS.N, ox = Math.cos(yaw) * 0.12 * foot, oz = -Math.sin(yaw) * 0.12 * foot;   // 左右腳往兩邊錯開
+  STEPS.q.setFromAxisAngle(STEPS.v.set(0, 1, 0), yaw);
+  m.setMatrixAt(i, STEPS.m4.compose(STEPS.v.set(x + ox, 0.019, z + oz), STEPS.q, STEPS.s.set(0.13, 1, 0.3)));
+  m.instanceMatrix.needsUpdate = true; STEPS.born[i] = performance.now();
+}
+function funStepTrack(key, x, z, ground, now) {
+  let t = STEPS.track.get(key);
+  if (!t) { STEPS.track.set(key, (t = { x, z, foot: 1, seen: now })); return; }
+  t.seen = now; const dx = x - t.x, dz = z - t.z, d = Math.hypot(dx, dz);
+  if (d > 3) { t.x = x; t.z = z; return; }   // 瞬移（換位、重設）不印
+  if (!ground) { t.x = x; t.z = z; return; }
+  if (d < STEPS.stride) return;
+  funStepAt(x, z, Math.atan2(-dx, -dz), t.foot); t.foot = -t.foot; t.x = x; t.z = z;
+}
+function funSteps() {
+  if (FUN.mode !== 'dark') return;
+  if (STEPS.f === frameNo) return; STEPS.f = frameNo;
+  const now = performance.now(), W = new THREE.Vector3();
+  let me = walk.x != null;
+  for (const av of LIVE_AVS) {
+    if (now - av._drv > 200 || !av.g || !av.g.parent || !av.g.visible) continue;
+    av.g.getWorldPosition(W);
+    if (me && Math.hypot(W.x - walk.x, W.z - walk.z) < 0.3) me = false;   // 自己的人物也在清單裡：不要重複印
+    funStepTrack(av, W.x, W.z, W.y < 0.12 && !av.fall, now);
+  }
+  if (me && VM.on) funStepTrack('me', walk.x, walk.z, !walk.air && !walk.dive, now);
+  for (const [k, t] of STEPS.track) if (now - t.seen > 2000) STEPS.track.delete(k);
+  if (!STEPS.mesh) return;
+  let any = false;
+  for (let i = 0; i < STEPS.N; i++) {
+    const e = (now - STEPS.born[i]) / STEPS.life;
+    if (e >= 1) { if (STEPS.born[i] > 0) { STEPS.mesh.setColorAt(i, STEPS.c.setRGB(0, 0, 0)); STEPS.born[i] = -1e9; any = true; } continue; }
+    STEPS.mesh.setColorAt(i, STEPS.c.copy(STEPS.col).multiplyScalar(STEPS.gain * (1 - e) * (1 - e))); any = true;   // 一印下去最亮，很快淡掉
+  }
+  if (any) STEPS.mesh.instanceColor.needsUpdate = true;
+}
+function funStepsClear() {
+  STEPS.track.clear(); if (!STEPS.mesh) return;
+  for (let i = 0; i < STEPS.N; i++) { STEPS.born[i] = -1e9; STEPS.mesh.setColorAt(i, STEPS.c.setRGB(0, 0, 0)); }
+  STEPS.mesh.instanceColor.needsUpdate = true;
+}
 // 點光源跟著比賽球（沒有比賽球就跟手上的球、最後一顆丟出去的球；都沒有就停在原地）
 function funDarkFollow() {
   if (FUN.mode !== 'dark' || !FUN.light) return;
@@ -11848,7 +12083,7 @@ function funClothTick() {
     }
   }
 }
-{ const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { if (prev) prev.apply(this, a); funDarkFollow(); funClothTick(); funServeCd(); }; }
+{ const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { if (prev) prev.apply(this, a); funDarkFollow(); funClothTick(); funServeCd(); funBoard(); funSteps(); }; }
 // ---- 噴漆（12-07 使用者：像瓦羅蘭局內噴漆）
 //   T 輪盤選噴漆（12-07 起跟動作共用 4 格，Z 鍵和手機 🎨 拿掉）：在看著的地板（場內也可以）或牆上噴一張圖，大家都看得到
 //   比賽中只有死球、得分後、局間能噴（跟炫技動作同一個判斷）；噴上去留 15 秒再慢慢淡掉，開始打了還在也沒關係
@@ -14097,6 +14332,7 @@ function netBallSound(ball, kind, quality, position) {
 function sfx(kind, q = 1, pos) {
   hlSound(kind, q, pos);   /* 得分精華要照當時的聲音放 */
   if (SFX_TOUCH.has(kind)) ambTouch(kind, q);   /* 觀眾反應：算回合長度、救起扣球（11-z-ambience.js） */
+  if ((kind === 'net' || kind === 'tape') && typeof funNetGlow === 'function') funNetGlow(pos, q, kind === 'tape');   /* 關燈模式：撞網網子亮起來（07-z-fun-mode.js）；自己、連線、伺服器、重播的撞網聲都走這裡 */
   if (!SFX.on) return;
   try {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -18203,7 +18439,7 @@ function start(hot) {
 if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, get room() { return ROOM; }, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
 if (window.__gym) Object.assign(window.__gym, { batchOn, batchOff, BATCH, rpPool: RP_POOL, avDrive, avPoseOf, AVP, newBallMesh, get RP() { return RP; } });   /* 偵錯：量手和球的距離 */
 if (window.__gym) Object.assign(window.__gym, { vbDive: () => vbDive(), get pose() { return pose; }, get hands() { return hands; }, get TP() { return TP; } });   /* 偵錯：撲救後手有沒有收回 */
-if (window.__gym) Object.assign(window.__gym, { funModeChanged, funRipple, funNoEntry, funServeCd, get FUN() { return FUN; } });   /* 偵錯：娛樂模式、關燈地板波紋（07-z-fun-mode.js） */
+if (window.__gym) Object.assign(window.__gym, { funModeChanged, funRipple, funNoEntry, funServeCd, funNetGlow, funBoard, get SB() { return SB; }, get STEPS() { return STEPS; }, get FUN() { return FUN; } });   /* 偵錯：娛樂模式、關燈地板波紋（07-z-fun-mode.js） */
 if (window.__gym) Object.assign(window.__gym, { AMB, vbAudioEvent, ambScoreState, ambWant, ambPlay, ambMusic, sfx, get SFX() { return SFX; } });   /* 偵錯：氣氛音效（11-z-ambience.js） */
 // ---------------------------------------------------------------- existing Hsinchu venues (assets/data/venues.json): a reference model you can walk through
 // 自由規劃：大家共用一份放在網路上；網路上比較新就換上，這台比較新就傳上去

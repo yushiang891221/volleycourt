@@ -360,6 +360,7 @@ function netBallSound(ball, kind, quality, position) {
 function sfx(kind, q = 1, pos) {
   hlSound(kind, q, pos);   /* 得分精華要照當時的聲音放 */
   if (SFX_TOUCH.has(kind)) ambTouch(kind, q);   /* 觀眾反應：算回合長度、救起扣球（11-z-ambience.js） */
+  if ((kind === 'net' || kind === 'tape') && typeof funNetGlow === 'function') funNetGlow(pos, q, kind === 'tape');   /* 關燈模式：撞網網子亮起來（07-z-fun-mode.js）；自己、連線、伺服器、重播的撞網聲都走這裡 */
   if (!SFX.on) return;
   try {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
