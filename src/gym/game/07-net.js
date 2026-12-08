@@ -889,12 +889,17 @@ function avDrive(av, P, k, sp = 0, air = false) {
   let dry = av.g.rotation.y - (av._ry ?? av.g.rotation.y); dry = Math.atan2(Math.sin(dry), Math.cos(dry)); av._ry = av.g.rotation.y; av._turn = (av._turn || 0) + (dry / dt - (av._turn || 0)) * Math.min(1, dt * 6);
   const w = clamp((v - 1.6) / 2.4, 0, 1), on = clamp(v / 0.8, 0, 1), stride = 1.25 + 1.4 * w;   // w：0＝走、1＝跑；stride＝一個完整步伐（左右各一步）走多遠
   av.gp = ((av.gp || 0) + (dt * Math.PI * 2 * v) / stride) % (Math.PI * 200);
-  const g2 = B.gait, A = on * (0.36 + 0.36 * w) * g2, armA = on * (0.28 + 0.6 * w) * B.arm, ext = [0, 0];
+  // 12-08 新角色的腳步改由 avatar-real.js footStep 決定（踩地的腳釘住、照移動方向跨步）：交給它時這裡的公仔不擺腿（擺了真人模型的腳會在地上滑）；
+  //   手臂、骨盆扭轉照它的步伐相位擺（右腳落地＝gp π/2），側併步手少擺、往後退身體不前傾
+  const stp = av.real && av.real.step, stW = stp ? stp.W : 0, mvF = stW > 0.01 ? (av._mvF ?? 1) : 1;
+  av._step = !!av.real && !air && !F && fa < 0.2 && !av._emo && av.realSeat == null && B.gait > 0.15;
+  if (stW > 0.01 && stp.mov) av.gp = Math.PI / 2 + Math.PI * 2 * stp.ph;
+  const g2 = B.gait, A = on * (0.36 + 0.36 * w) * g2 * (1 - stW), armA = on * (0.28 + 0.6 * w) * B.arm * (1 - stW * 0.65 * (1 - Math.abs(mvF))), ext = [0, 0];
   const dipA = air || fa > 0.01 || !av._br ? 0 : Math.acos(clamp(1 - av._br.dip / (av.g.scale.y || 1) / ((av.L1 || 0.44) + (av.L2 || 0.46)), 0.3, 1));   // A2：低球要蹲低多少 → 髖、膝多彎（大腿往前 a、膝蓋 2a，腳底不動、身體降低）
   for (let i = 0; i < 2; i++) {
     const sx = i === 0 ? -1 : 1, ph = av.gp + i * Math.PI, s = Math.sin(ph), c = Math.cos(ph);
     const hipG = A * s + dipA;   // 往前擺為正
-    const knG = on * g2 * ((0.3 + 1.15 * w) * Math.pow(Math.max(0, Math.cos(ph + 0.45)), 1.6) + (0.06 + 0.22 * w) * Math.max(0, -c));   // 擺盪期收腿、支撐期緩衝
+    const knG = on * g2 * (1 - stW) * ((0.3 + 1.15 * w) * Math.pow(Math.max(0, Math.cos(ph + 0.45)), 1.6) + (0.06 + 0.22 * w) * Math.max(0, -c));   // 擺盪期收腿、支撐期緩衝
     const a = av.arms[i], e = av.elbows[i], h = av.legs[i], kn = av.knees[i], armG = armA * Math.sin(ph + Math.PI);
     if (a.userData.y0 == null) a.userData.y0 = a.position.y; a.position.y = a.userData.y0 + B.shy[i];
     a.rotation.y = 0; a.rotation.x = B.sh[i][0] - armG;   /* rotation.y 歸零：avTouch 會把手臂整個轉向球 */ a.rotation.z = sx * (B.sh[i][1] + on * 0.06 * w + (1 - on) * 0.012 * Math.sin(now / 900 + i));
@@ -903,11 +908,11 @@ function avDrive(av, P, k, sp = 0, air = false) {
     h.rotation.x = -(B.hip[i] + hipG); h.rotation.y = 0; /* 歸零：撲救貼地（avLimbUp）會把整條腿轉過去 */ kn.rotation.x = B.kn[i] + knG + 2 * dipA; h.rotation.z = sx * B.hab[i];
     const hh = -h.rotation.x, kk = kn.rotation.x; ext[i] = ((av.L1 || 0.44) * Math.cos(hh) + (av.L2 || 0.46) * Math.cos(hh - kk)) * Math.cos(B.hab[i]);
     if (av.feet) av.feet[i].rotation.z = -h.rotation.z;
-    if (av.feet) av.feet[i].rotation.x = air ? 0.45 : -(h.rotation.x + kn.rotation.x) * 0.9 + on * (0.2 + 0.4 * w) * Math.max(0, -s) * (c > 0 ? 1 : 0.35);   // 腳掌貼地；後腳離地前踮腳尖；空中腳尖朝下
+    if (av.feet) av.feet[i].rotation.x = air ? 0.45 : -(h.rotation.x + kn.rotation.x) * 0.9 + on * (1 - stW) * (0.2 + 0.4 * w) * Math.max(0, -s) * (c > 0 ? 1 : 0.35);   // 腳掌貼地；後腳離地前踮腳尖；空中腳尖朝下
   }
   if (av.feet) for (let i = 0; i < 2; i++) av.feet[i].rotation.x += B.ankle[i];
   // 身體：加速前傾、轉彎內倒（以腳底為軸）、骨盆扭轉；上身反向扭、往前傾；頭保持看前方
-  const R = av.root, lean = air ? 0 : clamp(av._acc * 0.035, -0.12, 0.2) + 0.08 * w * on, bank = air ? 0 : clamp(-av._turn * v * 0.03, -0.2, 0.2), idle = 1 - on;
+  const R = av.root, lean = air ? 0 : clamp(av._acc * 0.035 * mvF, -0.12, 0.2) + 0.08 * w * on * mvF, bank = air ? 0 : clamp(-av._turn * v * 0.03, -0.2, 0.2), idle = 1 - on;
   av._lean = (av._lean || 0) + (lean - (av._lean || 0)) * Math.min(1, dt * 8); av._bank = (av._bank || 0) + (bank + idle * 0.012 * Math.sin(now / 1400) - (av._bank || 0)) * Math.min(1, dt * 8);
   // 撲救的身體：照關鍵格擺好髖的位置和身體的角度（魚躍往前倒、滾翻往球那側整圈翻過去），腳底不再當軸；起來時慢慢撐起
   let rx = av._lean, rz = av._bank;

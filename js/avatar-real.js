@@ -960,6 +960,113 @@ function armClear(B, root, s, spQ, ds) {
   fix('lowerarm', 'hand', () => [P('hand'), P('lowerarm').lerp(P('hand'), 0.5)]);
   root.updateMatrixWorld(true);
 }
+// ---------- 腳步（2026-12-08 使用者：腳在地上滑、往旁邊／往後還是往前跑的腳步、原地轉身腳不動） ----------
+//   公仔骨架只給姿勢（站多開、蹲多低＝每隻腳的「站位」），腳踩在哪裡由這裡決定：
+//   踩地的腳釘在地板上不動；另一腳照「移動的方向」跨出去（往前＝跑步、往旁邊＝側併步不交叉、往後＝後退步）；
+//   站著轉身、被推、停下來，腳離站位太遠或轉太多就踏一步回去（剛踏完一步，另一腳差不多也會跟著收）。
+//   腿用兩節 IK（跟手臂 ikArm 一樣）、膝蓋朝前；踩著的腳維持踩下去時的方向；步子太大搆不到就把髖沉一點。只動畫面，判定不變。
+//   av._step＝avDrive 每格設（在地上、沒撲救、沒坐、不是炫技、姿勢不是自己帶腳步的，才踏步）；量測時看 av.real.step
+const STEP_FT = ['r', 'l'];   // 跟公仔一樣：0＝右腳（legs[0]）、1＝左腳（legs[1]）
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+function ikLeg(B, s, target, pole) {
+  const th = B['thigh_' + s], ca = B['calf_' + s], fo = B['foot_' + s];
+  const S = wpos(th), E = wpos(ca), A = wpos(fo), a = S.distanceTo(E), b = E.distanceTo(A);
+  const d = target.clone().sub(S), Ld = Math.max(Math.abs(a - b) + 0.01, Math.min(d.length(), (a + b) * 0.999)); d.normalize();
+  const cosA = Math.max(-1, Math.min(1, (a * a + Ld * Ld - b * b) / (2 * a * Ld))), sinA = Math.sqrt(1 - cosA * cosA);
+  const pp = pole.clone().sub(S); pp.addScaledVector(d, -pp.dot(d)); if (pp.lengthSq() < 1e-8) return; pp.normalize();
+  const knee = S.clone().addScaledVector(d, cosA * a).addScaledVector(pp, sinA * a);
+  aimBone(B, 'thigh_' + s, 'calf_' + s, knee.sub(S));
+  aimBone(B, 'calf_' + s, 'foot_' + s, S.clone().addScaledVector(d, Ld).sub(wpos(ca)));
+}
+function footStep(av, R, dt, gs) {
+  const B = R.B, ds = R.ds || 1, root = R.root;
+  const st = R.step || (R.step = { ph: 0, v: new THREE.Vector3(), W: 0, mov: false, last: null, drop: 0, fwd: 1, idleT: 9, f: [{}, {}] });
+  const gp = wpos(av.g), F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0);
+  if (F.lengthSq() < 1e-6) F.set(0, 0, 1); F.normalize();
+  const yaw = Math.atan2(F.x, F.z), side = V(-F.z, 0, F.x);   // side＝人物的右手邊
+  // 移動速度：畫面上的位置差（自己、別人、電腦、重播都一樣）；一格移超過 0.8 m＝瞬移（換位置、重新開球）→ 重新站好
+  let tele = false;
+  if (st.last && dt > 0) { const dx = gp.x - st.last.x, dz = gp.z - st.last.z; if (dx * dx + dz * dz > 0.64) tele = true; else { const k = Math.min(1, dt * 10); st.v.x += (dx / dt - st.v.x) * k; st.v.z += (dz / dt - st.v.z) * k; } }
+  st.last = (st.last || new THREE.Vector3()).copy(gp);
+  if (tele) { st.v.set(0, 0, 0); st.mov = false; for (const f of st.f) { f.p = null; f.sw = null; f.tv = null; } }
+  const want = av._step ? 1 : 0; st.W += (want - st.W) * Math.min(1, dt * (want ? 8 : 14));
+  if (st.W < 0.01) { st.W = 0; st.mov = false; st.drop = 0; for (const f of st.f) { f.p = null; f.sw = null; f.tv = null; } return; }
+  if (dt <= 0) return;
+  const H = STEP_FT.map((s) => wpos(B['foot_' + s])), hips = STEP_FT.map((s) => wpos(B['thigh_' + s]));   // H＝姿勢本來的腳（站位）
+  const Lg = hips[0].distanceTo(wpos(B.calf_r)) + wpos(B.calf_r).distanceTo(H[0]);
+  const mid = H[0].clone().add(H[1]).multiplyScalar(0.5), sg = H.map((h) => (h.clone().sub(mid).dot(side) >= 0 ? 1 : -1));
+  if (sg[0] === sg[1]) { sg[0] = 1; sg[1] = -1; }
+  const v = Math.hypot(st.v.x, st.v.z), dirF = v > 0.05 ? (st.v.x * F.x + st.v.z * F.z) / v : 1, lat = 1 - Math.abs(dirF), latS = Math.sqrt(Math.max(0, 1 - dirF * dirF));   // dirF：1＝往前、−1＝往後；lat：1＝正側面（步頻用）；latS＝側向分量（斜 45 度＝0.71，站開、範圍用）
+  st.fwd += (dirF - st.fwd) * Math.min(1, dt * 8); av._mvF = st.fwd;
+  // 側併步兩腳站開一點、重心壓低（真人也是）：不然一腳踩著被身體帶過去，另一腳沒地方踩、會交叉
+  st.wide = (st.wide || 0) + (ds * 0.1 * latS * Math.min(1, v / 1.5) - (st.wide || 0)) * Math.min(1, dt * 6);
+  if (st.wide > 1e-3) for (const j of [0, 1]) H[j].addScaledVector(side, sg[j] * st.wide);
+  // 步伐節奏：步頻（每秒幾步）照速度、側併步和後退步比較碎；一腳踩地的時間不超過腳搆得到的範圍（跑越快髖可以沉越多：6～13 cm）
+  const hipY = (hips[0].y + hips[1].y - H[0].y - H[1].y) / 2;
+  const reach = Math.sqrt(Math.max(0.01 * ds * ds, (0.97 * Lg) ** 2 - (hipY - ds * (0.06 + 0.07 * Math.min(1, v / 4.9))) ** 2));
+  let Tc = 2 / ((1.8 + 0.36 * v) * (1 + 0.6 * lat + 0.25 * Math.max(0, -dirF))), duty = v <= 1.6 ? 0.6 : Math.max(0.34, 0.6 - (v - 1.6) * 0.2);
+  if (lat > 0.5) duty = Math.max(duty, 0.5);   // 側併步：一直有一腳在地上
+  let Ts = duty * Tc; const travel = 1.8 * Math.max(0.12 * ds, reach - latS * (st.wide + 0.08 * ds));   // 往旁邊：腳本來就在髖外側（又站開），能前後移的範圍比較小 → 步子碎一點
+  if (v * Ts > travel) { Ts = travel / v; if (Ts / Tc < 0.28) Tc = Ts / 0.28; }
+  duty = Ts / Tc; st.Tc = Tc; st.Ts = Ts; st.reach = reach;   // 量測用
+  const was = st.mov; st.mov = st.mov ? v > 0.22 : v > 0.4;
+  for (const [j, f] of st.f.entries()) if (!f.p) { f.p = H[j].clone(); f.yaw = yaw; }
+  const lift = (f, T, h) => { f.sw = { a: f.p.clone(), t: 0, T, h, y0: Math.max(-0.6, Math.min(0.6, wrapA(f.yaw - yaw))) }; };
+  const drift = (j) => Math.hypot(st.f[j].p.x - H[j].x, st.f[j].p.z - H[j].z);
+  if (st.mov && !was) {   // 開始移動：離前進方向最後面的那一腳先跨
+    let lead = 0, best = -Infinity;
+    for (const [j, f] of st.f.entries()) { const b = -((f.p.x - gp.x) * st.v.x + (f.p.z - gp.z) * st.v.z); if (b > best) { best = b; lead = j; } }
+    st.ph = (((duty - 0.5 * lead - 1e-3) % 1) + 1) % 1; for (const [j, f] of st.f.entries()) f.wasSw = j !== lead;
+  }
+  const liftH = ds * (0.05 + 0.06 * Math.min(1, v / 4.9)) * (1 - 0.4 * lat);
+  if (st.mov) {
+    st.ph = (st.ph + dt / Tc) % 1;
+    for (const [j, f] of st.f.entries()) { const inSw = (st.ph + 0.5 * j) % 1 >= duty; if (inSw && !f.wasSw && !f.sw) lift(f, Tc - Ts, liftH); f.wasSw = inSw; }
+  } else if (!st.f.some((f) => f.sw)) {   // 站著：腳離站位太遠（約 15 cm）或轉超過約 35 度就踏一步；剛踏完一步 0.6 秒內門檻減半（另一腳跟著收）
+    st.idleT += dt; let j0 = -1, worst = st.idleT < 0.6 ? 0.45 : 1;
+    for (const [j, f] of st.f.entries()) { const s = Math.max(drift(j) / (0.15 * ds), Math.abs(wrapA(yaw - f.yaw)) / 0.6); if (s > worst) { worst = s; j0 = j; } }
+    if (j0 >= 0) lift(st.f[j0], 0.24, 0.05 * ds);
+  }
+  for (const [j, f] of st.f.entries()) if (!f.sw && !st.f[1 - j].sw && drift(j) > travel * 0.5 + 0.3 * ds) { lift(f, 0.16, liftH); st.nf = (st.nf || 0) + 1; }   // 卡住（被撞開、速度突然變大）：馬上跨一步（nf＝次數，量測用）
+  // 腳現在在哪：踩著的在踩下去的地方；抬起來的照擺線從起點走到落點（落點＝站位＋這段時間會移動的距離，不跨過另一腳），中間抬高
+  const gap = 0.1 * ds;
+  for (const [j, f] of st.f.entries()) {
+    const s = f.sw;
+    if (!s) { f.cur = f.p.clone().setY(H[j].y); continue; }
+    s.t += dt; const u = Math.min(1, s.t / s.T), rem = Math.max(0, s.T - s.t), ahead = rem + (st.mov ? Ts / 2 : 0);
+    const T = H[j].clone(); T.x += st.v.x * ahead; T.z += st.v.z * ahead;
+    const op = st.f[1 - j].p, pr = ((T.x - op.x) * side.x + (T.z - op.z) * side.z) * sg[j]; if (pr < gap) T.addScaledVector(side, sg[j] * (gap - pr));
+    const k = u - Math.sin(2 * Math.PI * u) / (2 * Math.PI);
+    f.cur = s.a.clone().lerp(T, k); f.cur.y = H[j].y + s.h * Math.sin(Math.PI * u); s.u = u;
+    if (u >= 1) { f.p.copy(T).setY(H[j].y); f.sw = null; f.yaw = yaw; st.idleT = 0; }
+  }
+  // 步子大、腳搆不到：髖沉下去（馬上沉、慢慢回來，最多 15 cm）
+  let need = 0;
+  for (const [j, f] of st.f.entries()) { const hz = Math.hypot(f.cur.x - hips[j].x, f.cur.z - hips[j].z), L = 0.985 * Lg; need = Math.max(need, hips[j].y - f.cur.y - Math.sqrt(Math.max(0, L * L - hz * hz))); }
+  st.drop = Math.max(Math.min(need, 0.15 * ds), st.drop - dt * 0.5 * ds);
+  if (st.drop > 1e-4) { root.position.y -= (st.drop * st.W) / gs; root.updateMatrixWorld(true); }
+  // 兩節 IK 把腳放上去；腳掌方向照原本的，踩著的腳維持踩下去時的方向（最多 ±35 度，再多就會踏一步）
+  //   往前跑：踩著的腳到了髖後面就踮腳跟（以腳尖為支點、腳踝跟著抬高），離地後腳尖慢慢放平
+  const up = V(0, 1, 0), vd = v > 0.05 ? V(st.v.x / v, 0, st.v.z / v) : F, toeK = Math.max(0, Math.min(1, dirF * 2)) * Math.min(1, v / 2) * (st.mov ? 1 : 0);
+  for (const [j, f] of st.f.entries()) {
+    const s = STEP_FT[j], fo = B['foot_' + s], hq = fo.getWorldQuaternion(new THREE.Quaternion());
+    const yo = f.sw ? f.sw.y0 * (1 - (f.sw.u || 0)) : Math.max(-0.6, Math.min(0.6, wrapA(f.yaw - yaw)));
+    const yq = new THREE.Quaternion().setFromAxisAngle(up, yo * st.W), tvP = wpos(B['ball_' + s]).sub(wpos(fo)).applyQuaternion(yq);   // 腳踝到腳尖（腳掌平放時）
+    if (!f.sw && !f.tv) f.tv = tvP.clone();   // 踩下去那一刻記住腳掌方向，踩著的時候整個腳掌鎖在地上
+    const tv = f.sw ? tvP : f.tv;
+    let th = 0;
+    if (!f.sw) { const b = (hips[j].x - f.cur.x) * vd.x + (hips[j].z - f.cur.z) * vd.z; th = 0.6 * toeK * Math.max(0, Math.min(1, (b - 0.1 * ds) / (0.25 * ds))); f.th = th; }
+    else { th = (f.th || 0) * Math.max(0, 1 - 2.5 * (f.sw.u || 0)) + 0.12 * toeK * Math.sin(Math.PI * (f.sw.u || 0)); f.tv = null; }
+    th *= st.W;
+    const ax = V(tv.z, 0, -tv.x); if (ax.lengthSq() < 1e-8) ax.copy(side); ax.normalize();   // 腳掌的橫軸（往這個軸正轉＝腳尖往下）
+    const tv2 = tv.clone().applyAxisAngle(ax, th);
+    const ank = H[j].clone().lerp(f.cur, st.W); if (!f.sw && th > 1e-4) ank.add(tv).sub(tv2);   // 踩著的腳以腳尖為支點：腳踝抬起來
+    else if (f.sw && th > 1e-4) ank.y += Math.hypot(tv.x, tv.z) * Math.sin(th);   // 剛離地腳尖還朝下：腳踝多抬一點，腳尖不擦地
+    ikLeg(B, s, ank, wpos(B['calf_' + s]).addScaledVector(F, 0.3 * ds));
+    setWorldQ(fo, yq.multiply(hq));
+    if (!f.sw || th > 1e-4) aimBone(B, 'foot_' + s, 'ball_' + s, tv2);
+  }
+}
 const TOUCH_HAND = { bump: 'bump', set: 'set', spike: 'spike', block: 'block' };
 export function driveReal(av, dt) {
   const R = av.real; if (!R || R.dead) return;
@@ -1103,8 +1210,9 @@ export function driveReal(av, dt) {
   }
   // 5. 貼地（舉球在 3a 之前就做過了）
   if (tk !== 'set') groundStep();
-  halfHips(B);
   if (OBST) netPush(R, g, ds);
+  footStep(av, R, dt, gs);   // 腳步：踩地的腳釘住、照移動方向跨步（貼地、網子推開之後才放腳）
+  halfHips(B);
   // 6. 衣服下擺、項鍊的慣性
   clothStep(R, dt); neckStep(R, dt);
 }
