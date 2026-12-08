@@ -1159,10 +1159,14 @@ body.touch-ui #tab-board td:not(.tb-n), body.touch-ui #tab-board th:not(.tb-n) {
 #tab-board thead th { background: #081430; color: rgba(255,244,223,.72); padding-top: 6px; padding-bottom: 6px; box-shadow: inset 0 -2px 0 #FFB81C; }
 body.touch-ui #tab-board thead th { padding-top: 3px; padding-bottom: 3px; }
 /* 12-08 手機按鍵的動作圖示（17-touch.js 畫的火柴人） */
-body.touch-ui .vpad button.ticon { display: grid; place-items: center; }
-body.touch-ui .vpad button.ticon svg { width: 74%; height: 74%; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-body.touch-ui .vpad button.ticon .ib { fill: currentColor; stroke: none; }
-body.touch-ui .vpad button.ticon .id { stroke-dasharray: 3 4; stroke-width: 2.6; }
+body.touch-ui .vpad button.ticon .tic { position: absolute; inset: 5%; background: center / contain no-repeat; pointer-events: none; }
+body.touch-ui .vpad button.tb-spike.ticon .tic { background-image: url(assets/img/touch/spike.webp); }
+body.touch-ui .vpad button.tb-set.ticon .tic { background-image: url(assets/img/touch/set.webp); }
+body.touch-ui .vpad button.tb-bump.ticon .tic { background-image: url(assets/img/touch/bump.webp); }
+body.touch-ui .vpad button.tb-block.ticon .tic { background-image: url(assets/img/touch/block.webp); }
+body.touch-ui .vpad button.tb-jump.ticon .tic { background-image: url(assets/img/touch/jump.webp); }
+/* 12-08 使用者：手機不用「傳」，上手接球就是按舉球鍵 */
+body.touch-ui .vpad button.tb-pass { display: none !important; }
 /* 12-08 使用者：左手搖桿平常不顯示，左邊區域按下去才在手指底下出現、放開就消失 */
 body.touch-ui .joy:not(.live) { opacity: 0; pointer-events: none; }
 /* 12-08 使用者在調整頁（tools/touch-tune.html，iPhone 852×393）自己拖好的位置當手機預設：

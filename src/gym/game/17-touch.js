@@ -227,22 +227,10 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     b.addEventListener('lostpointercapture', (e) => { if (p && e.pointerId === p.id) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); });   // 手指追蹤被搶走（畫面跳出東西等）＝當放開
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   }
-  // 12-08 使用者：手機按鍵的字改成動作圖示（火柴人）：扣＝空中揮臂、舉＝頭上托球、接＝蹲低併臂、攔＝雙手過網、跳＝縮腿往上、傳＝拋給隊友
-  {
-    const P = (d) => `<path d="${d}"/>`, H = (x, y) => `<circle class="ib" cx="${x}" cy="${y}" r="4.4"/>`, BALL = (x, y) => `<circle class="ib" cx="${x}" cy="${y}" r="4.6"/>`;
-    const ICON = {
-      spike: H(17, 13) + P('M17 17.5 15 30 M15 30 10 37 M15 30 21 36.5 M16.5 21 9 16 M16.5 20 28 9') + BALL(34, 7) + P('M37 14l4 3 M33 16l2 4'),
-      set: H(24, 23.5) + P('M24 28v9 M24 37l-5 8 M24 37l5 8 M24 29.5l-9-7 4-9.5 M24 29.5l9-7-4-9.5') + BALL(24, 6),
-      bump: H(13, 15) + P('M14 19.5l5 10 M19 29.5l-7 6 2 7 M19 29.5l7 5-1 8 M15.5 22l15 6') + BALL(35, 24),
-      block: P('M5 26h38 M5 32h38 M11 26v6 M18 26v6 M25 26v6 M32 26v6 M39 26v6') + H(24, 16) + P('M22.5 12.5 19 3 M25.5 12.5 29 3 M24 20.5v4'),
-      jump: H(24, 7) + P('M24 11.5v10 M24 14l-7-5 M24 14l7-5 M24 21.5l-6 3 2 5 M24 21.5l6 3-2 5 M24 46V35 M19 40l5-5 5 5'),
-      pass: H(10, 17) + P('M10 21.5v12 M10 33.5l-4 9 M10 33.5l4 9 M10 25l7-7') + '<path class="id" d="M19 15Q29 2 39 16"/>' + BALL(40, 21),
-    };
-    for (const b of pad.querySelectorAll('button[data-act]')) {
-      const s = ICON[b.dataset.act]; if (!s) continue;
-      b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon');
-      b.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${s}</svg>`;
-    }
+  // 12-08 使用者：手機按鍵的字改成動作圖示：用遊戲角色剪影＋真的排球（assets/img/touch/*.webp，圖由 CSS 背景放）
+  for (const b of pad.querySelectorAll('button[data-act]')) {
+    if (!/^(spike|set|bump|block|jump)$/.test(b.dataset.act)) continue;
+    b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<i class="tic" aria-hidden="true"></i>';
   }
   // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage）
   //   12-05：可調大小（點一顆鈕再拉「大小」，或按「全部」一起調）；預設位置改過，換新的存檔名，舊的位置不會蓋掉新預設
