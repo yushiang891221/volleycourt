@@ -22,6 +22,8 @@
   <span>紅色斜線＝動態島／圓角會擋到的地方，按鍵別放進去</span>
   <button id="flip">動態島換邊</button>
   <button id="reset">全部回預設</button>
+  <button id="copy" style="background:#FFB81C;color:#101723;font-weight:900">複製給 Claude</button>
+  <span id="copied"></span>
 </header>
 <div id="stage">
   <div id="phone">
@@ -42,6 +44,13 @@
   let side = 'left';
   document.getElementById('flip').onclick = () => { side = side === 'left' ? 'right' : 'left'; const i = document.getElementById('isl'); i.style.left = side === 'left' ? '11px' : ''; i.style.right = side === 'right' ? '11px' : ''; };
   document.getElementById('reset').onclick = () => { try { localStorage.removeItem('vb.touchLayout2'); } catch (e) {} game.contentWindow.vbTouchLayoutApply?.(); };
+  // 複製：每顆按鍵在 852×393 畫面裡的中心位置、直徑（貼給 Claude 換算成手機預設）
+  document.getElementById('copy').onclick = async () => {
+    const d = game.contentDocument, out = { w: W, h: H, raw: localStorage.getItem('vb.touchLayout2'), btn: {} };
+    for (const b of d.querySelectorAll('#vpad button[data-act]')) { if (getComputedStyle(b).display === 'none') continue; const r = b.getBoundingClientRect(); out.btn[b.dataset.act] = [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2), Math.round(r.width)]; }
+    const text = 'TOUCH-LAYOUT ' + JSON.stringify(out);
+    try { await navigator.clipboard.writeText(text); document.getElementById('copied').textContent = '已複製，貼到聊天室給 Claude'; } catch (e) { prompt('複製這段，貼給 Claude', text); }
+  };
   // 自動進自由練習、打開「調整按鍵」
   let t0 = 0, edited = false;
   const auto = () => {

@@ -1162,3 +1162,16 @@ body.touch-ui #tab-board thead th { padding-top: 3px; padding-bottom: 3px; }
 body.touch-ui .vpad button.tb-jump { display: none !important; }
 /* 12-08 使用者：左手搖桿平常不顯示，左邊區域按下去才在手指底下出現、放開就消失 */
 body.touch-ui .joy:not(.live) { opacity: 0; pointer-events: none; }
+/* 12-08 使用者在調整頁（tools/touch-tune.html，iPhone 852×393）自己拖好的位置當手機預設：
+   扣：中心離右邊 107px、離下面 81px、直徑 116px；舉、接、攔直徑 68px，相對扣的位置照使用者擺的（用 vh 換算，其他手機等比例） */
+@media (orientation: landscape) {
+  body.touch-ui .vpad {
+    --pad-u: clamp(54px, 17.3vh, 84px); right: 12.6vh; bottom: 5.8vh;
+    width: calc(var(--pad-u) * 1.7); height: calc(var(--pad-u) * 1.7);
+  }
+  body.touch-ui .vpad button.tb-spike { --s: calc(var(--pad-u) * 1.7); }
+  body.touch-ui .vpad button.tb-bump { --dx: calc(var(--pad-u) * -2.13); --dy: calc(var(--pad-u) * .15); }
+  body.touch-ui .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.34); --dy: calc(var(--pad-u) * -1.22); }
+  body.touch-ui .vpad button.tb-block { --dx: calc(var(--pad-u) * .19); --dy: calc(var(--pad-u) * -1.82); }
+  body.touch-ui .vpad button.tb-pass { --dx: calc(var(--pad-u) * -3.2); --dy: calc(var(--pad-u) * .15); }
+}
