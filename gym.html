@@ -1289,8 +1289,12 @@ body.touch-ui .joy:not(.live) { opacity: 0; pointer-events: none; }
   body.touch-ui .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.34); --dy: calc(var(--pad-u) * -1.22); }
   body.touch-ui .vpad button.tb-block { --dx: calc(var(--pad-u) * .19); --dy: calc(var(--pad-u) * -1.82); }
   body.touch-ui .vpad button.tb-pass { --dx: calc(var(--pad-u) * -3.2); --dy: calc(var(--pad-u) * .15); }
-  body.touch-ui .vpad button.tb-jump { --dx: calc(var(--pad-u) * -.99); --dy: calc(var(--pad-u) * -3.32); --s: calc(var(--pad-u) * .82); }   /* 12-08 使用者：「跳」要留著，放扣的上方偏左 */
+  body.touch-ui .vpad button.tb-jump { --dx: calc(var(--pad-u) * -1.02); --dy: calc(var(--pad-u) * -2.46); --s: calc(var(--pad-u) * .82); }   /* 12-08 使用者：「跳」要留著，放扣的上方偏左 */
 }
+/* 12-08 使用者在調整頁擺的道具鍵（852×393 畫面：中心 684,43、直徑 70）：跟右邊按鍵一樣用畫面高度算，靠右對齊 */
+body.touch-ui #fun-items.phone { left: calc(100vw - 51.65vh); top: 2vh; }
+body.touch-ui #fun-items.phone .fi-slot { width: 17.8vh; height: 17.8vh; border-radius: 4.5vh; font-size: 10.4vh; }
+body.touch-ui #fun-items.phone .fi-slot.sm { width: 12.6vh; height: 12.6vh; border-radius: 3.2vh; font-size: 7.4vh; }
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 </head><body>
