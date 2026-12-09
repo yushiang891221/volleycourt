@@ -408,3 +408,22 @@ dialog { max-height: calc((100dvh - 36px) / var(--z, 1)); }
 .me-stage i { font-style: normal; flex: none; width: 18px; text-align: center; }
 .me-stage .me-r span.off { opacity: .45; }
 .me-stage .me-drag { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font-size: 10px; color: rgba(238,242,247,.55); pointer-events: none; white-space: nowrap; }
+
+/* 12-09 使用者：有人開自訂房間 → 右上小卡（10 秒收起）＋聊天一行，都有「加入」（js/lobby.js roomOpened） */
+.room-alert { position: fixed; right: 28px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 0; background: #0B1B3A; border: 2px solid #FFB81C; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.45); color: #FFF4DF; animation: raIn .35s cubic-bezier(.2,1.4,.4,1); }
+@keyframes raIn { from { transform: translateX(40px); opacity: 0; } }
+.room-alert .ra-mode { align-self: stretch; display: grid; place-items: center; margin: -8px 0; padding: 0 10px; background: #D8583A; border-radius: 4px 0 0 4px; font: 400 18px Anton, sans-serif; letter-spacing: 1px; }
+.room-alert .ra-t { display: grid; line-height: 1.25; max-width: 220px; }
+.room-alert .ra-t b { font-size: 14px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-alert .ra-t small { font-size: 11px; color: rgba(255,244,223,.7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-alert .ra-go, .chat-line.room-open button { background: #FFB81C; color: #0B1B3A; border: 0; border-radius: 4px; font-weight: 900; cursor: pointer; }
+.room-alert .ra-go { font-size: 14px; padding: 7px 14px; }
+.room-alert .ra-x { background: none; border: 0; color: rgba(255,244,223,.5); font-size: 14px; padding: 2px 4px; cursor: pointer; }
+.chat-line.room-open { color: #FFB81C; }
+.chat-line.room-open button { margin-left: 8px; font-size: 12px; padding: 1px 10px; }
+html.m-touch .room-alert { right: 14px; gap: 8px; padding: 6px 6px 6px 0; }
+html.m-touch .room-alert .ra-mode { margin: -6px 0; padding: 0 8px; font-size: 15px; }
+html.m-touch .room-alert .ra-t { max-width: 160px; }
+html.m-touch .room-alert .ra-t b { font-size: 12px; }
+html.m-touch .room-alert .ra-t small { font-size: 10px; }
+html.m-touch .room-alert .ra-go { font-size: 13px; padding: 6px 12px; }

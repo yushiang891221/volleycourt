@@ -172,10 +172,33 @@ function renderRooms(){
 function appendChat(c,play=false){
  const p=document.createElement('p');p.className='chat-line';p.textContent=`[大廳] ${c.name}：${c.text}`;$('messages').append(p);
  const lines=$('messages').querySelectorAll('.chat-line');if(lines.length>50)lines[0].remove();$('messages').scrollTop=$('messages').scrollHeight;
- if(play&&sound&&!VBSettings.values.mute&&VBSettings.values.volume>0)try{
+ if(play)ding();
+}
+function ding(){
+ if(sound&&!VBSettings.values.mute&&VBSettings.values.volume>0)try{
   audioContext||=new AudioContext();audioContext.resume();const osc=audioContext.createOscillator(),gain=audioContext.createGain();
   gain.gain.setValueAtTime(.035*VBSettings.values.volume/100,audioContext.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+.12);osc.frequency.value=640;osc.connect(gain).connect(audioContext.destination);osc.start();osc.stop(audioContext.currentTime+.12);
  }catch(_){}
+}
+// 12-09 使用者：有人開自訂房間 → 在大廳的每個人右上跳小卡＋聊天一行，按「加入」直接進房（密碼房不通知；只比對大廳本來就會收到的房間清單，不多送訊息）
+let seenRooms=null,roomCardT=0;
+function joinRoom(no){const r=rooms.find(x=>x.no===no);if(!r)return notify('房間已經關了');if(r.count>=r.max)return notify('房間已滿');send({k:'join',no});}
+function trackRooms(list,fresh){if(fresh||!seenRooms){seenRooms=new Set(list.map(r=>r.no));return;}for(const r of list)if(!seenRooms.has(r.no)){seenRooms.add(r.no);roomOpened(r);}}
+function roomOpened(r){
+ if(r.locked||r.hostName===nickname||!globalThis.VBIntro?.entered)return;
+ const host=r.hostName||'球友',mode=String(r.mode||'').replace(/v/i,'對');
+ const go=cls=>{const b=document.createElement('button');b.type='button';if(cls)b.className=cls;b.textContent='加入';b.onclick=()=>{$('room-alert')?.remove();joinRoom(r.no);};return b;};
+ const p=document.createElement('p');p.className='chat-line room-open';p.textContent=`[開房] ${host} 開了「${r.name}」${mode}`;p.append(go());$('messages').append(p);
+ const lines=$('messages').querySelectorAll('.chat-line');if(lines.length>50)lines[0].remove();$('messages').scrollTop=$('messages').scrollHeight;
+ $('room-alert')?.remove();clearTimeout(roomCardT);
+ const c=document.createElement('div');c.id='room-alert';c.className='room-alert';c.setAttribute('role','status');
+ c.innerHTML='<span class="ra-mode"></span><span class="ra-t"><b></b><small></small></span>';
+ c.querySelector('.ra-mode').textContent=mode;c.querySelector('b').textContent=`${host} 開房了`;c.querySelector('small').textContent=`${r.name} · ${r.count} / ${r.max}`;
+ const x=document.createElement('button');x.type='button';x.className='ra-x';x.textContent='✕';x.setAttribute('aria-label','關閉');x.onclick=()=>c.remove();
+ c.append(go('ra-go'),x);
+ c.style.top=`${(document.querySelector('header.top')?.getBoundingClientRect().bottom||60)+(document.documentElement.classList.contains('m-touch')?8:40)}px`;
+ const hide=()=>{clearTimeout(roomCardT);roomCardT=setTimeout(()=>c.remove(),10000);};c.onmouseenter=()=>clearTimeout(roomCardT);c.onmouseleave=hide;
+ document.body.append(c);hide();ding();
 }
 function enter(m){const q=new URLSearchParams({site:'bs-shenjing',room:m.code,mode:m.mode});if(m.host)q.set('host','1');VBLobby.carry(q);location.href=`gym.html?${q}`;}
 // 真的進到大廳（登入、取好暱稱之後）才連上大廳名單：被別處登入踢回首頁的分頁、還沒登入的人不會掛在在線名單上
@@ -199,8 +222,8 @@ function connectLobby(){if(client)return;startAccountList();client=VBLobby.conne
  }
  if(m.k==='party')window.VBPartyBridge.party=m;
  if(m.k==='party'||m.k.startsWith('party-'))dispatchEvent(new CustomEvent('vb-party-message',{detail:m}));
- if(m.k==='state'){rooms=m.rooms;players=m.players;$('messages').querySelectorAll('.chat-line').forEach(p=>p.remove());m.chats.forEach(c=>appendChat(c));renderRooms();renderPlayers();}
- if(m.k==='rooms'){rooms=m.rooms;renderRooms();}if(m.k==='players'){players=m.players;renderPlayers();}
+ if(m.k==='state'){rooms=m.rooms;trackRooms(rooms,true);players=m.players;$('messages').querySelectorAll('.chat-line').forEach(p=>p.remove());m.chats.forEach(c=>appendChat(c));renderRooms();renderPlayers();}
+ if(m.k==='rooms'){rooms=m.rooms;trackRooms(rooms);renderRooms();}if(m.k==='players'){players=m.players;renderPlayers();}
  if(m.k==='chat')appendChat(m.chat,true);if(m.k==='error')notify(m.reason);if(m.k==='joined')enter(m);
 }});}
 if(globalThis.VBIntro?.entered)connectLobby();else addEventListener('vb-lobby-enter',connectLobby,{once:true});
