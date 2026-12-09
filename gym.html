@@ -18109,15 +18109,9 @@ function tutAimArrow(c) {
   el.hidden = false;
   el.style.transform = `translate(-50%,-50%) translate(${(Math.cos(a) * r * 1.4).toFixed(0)}px,${(-Math.sin(a) * r).toFixed(0)}px) rotate(${(-a * 180 / Math.PI).toFixed(0)}deg)`;
 }
-// 2026-12-09 使用者：教學要有示範＋按鍵亮起來 → 每一步開始時玩家前方出現半透明示範員做一次（球也飛），
-//   要按的那一刻手機按鍵閃亮＋手指；本地座標 [往前, 高度, 往右]（以示範員腳下為原點、面向跟玩家一樣）
-const TUT_DEMOS = {
-  bump: { at: [2.8, 0.8], dur: 2.7, poses: [[0, 'ready'], [0.95, 'bump'], [1.3, 'bumpHit'], [1.75, 'ready']], ball: [[0, 1.3, [5, 3.2, 0], [0.5, 0.8, 0], 1.2], [1.3, 2.5, [0.5, 0.8, 0], [1.6, 1.4, 0], 2.6]], press: [[0.7, 1.3, 'bump']] },
-  set: { at: [0.9, 1.3], dur: 2.8, poses: [[0, 'setReady'], [1.2, 'setPush'], [1.8, 'idle']], ball: [[0, 1.2, [-3, 3.4, 1], [0.3, 2.25, 0], 1.0], [1.2, 2.6, [0.3, 2.25, 0], [0.6, 2.8, -4], 2.2]], press: [[0.5, 1.2, 'set']] },
-  atk: { at: [0.5, -1.4], dur: 3.0, move: 1.6, moveT: 0.85, jump: [1.0, 1.85, 1.0], poses: [[0, 'approach'], [0.85, 'takeoff'], [1.05, 'airUp'], [1.5, 'spikeHit'], [1.85, 'ready']], ball: [[0.2, 1.5, [-0.5, 2.6, 2], [2.1, 3.0, 0], 1.6], [1.5, 1.9, [2.1, 3.0, 0], [6.5, 0.11, 0], 0]], press: [[0, 0.85, 'spike'], [1.15, 1.5, 'spike']] },
-  serve: { at: [2.8, 0.8], dur: 2.8, poses: [[0, 'hold'], [0.45, 'serveToss'], [1.45, 'spikeHit'], [1.9, 'idle']], ball: [[0, 0.45, [0.45, 1.0, 0], [0.45, 1.1, 0], 0], [0.45, 1.45, [0.45, 1.1, 0], [0.6, 2.6, 0], 1.8], [1.45, 2.2, [0.6, 2.6, 0], [9, 1.5, 0], 1.0]], press: [[0, 0.45, 'spike'], [1.05, 1.45, 'spike']] },
-  block: { at: [1.7, 1.25], mirror: true, dur: 2.4, jump: [0.9, 1.55, 0.75], poses: [[0, 'blockReady'], [0.9, 'block'], [1.6, 'blockReady']], ball: [], press: [[0.75, 0.9, 'block']] }
-};
+// 2026-12-09 使用者：教學要有示範＋按鍵亮起來 → 每一步開始時出現發光示範員做一次（球也飛），要按的那一刻手機按鍵閃亮＋手指
+// 2026-12-10 使用者：示範員站的位置都錯、球路不能參考 → 改成照球場座標（TUT_COACH.demoPlan）：站在這一步真正該站的位置，
+//   球照真的物理飛（教練實際餵的球、正確回球、舉球黃線），時間照遊戲速度 VB.ts
 const TUT_ATK_START = 3.2;   // 攻擊教學起點：三米線後一點
 const TUT_DEMO_OF = { recv: { 1: 'bump', 2: 'bump' }, set: { 0: 'set', 1: 'set', 2: 'set', 3: 'set' }, atk: { 0: 'atk', 1: 'atk', 2: 'atk', 3: 'atk' }, serve: { 0: 'serve', 2: 'serve' }, block: { 0: 'block', 1: 'block' } };
 // 示範員＝發光的青色殘影（一眼看出不是教練）
@@ -18172,6 +18166,7 @@ const TUT_COACH = {
     return new THREE.Vector3(wx, y, wz);
   },
   place(x, z) {
+    this.home = [x, z];   // 示範完回到這裡
     const p = this.world(x, z), net = this.world(0, z);
     walk.x = p.x; walk.z = p.z; walk.vel = [0, 0]; walk.target = null;
     walk.yaw = Math.atan2(p.x - net.x, p.z - net.z); walk.pitch = 0;
@@ -18206,7 +18201,7 @@ const TUT_COACH = {
   // 舉球教學（2026-12-02 使用者：空中放一個圈圈、先有示範）：攻擊點畫黃色直立圈＋從舉球位置過去的示範虛線
   route(r){
     if(this.guide){for(const o of this.guide)tutGlowDrop(o);this.objects=this.objects.filter(o=>!this.guide.includes(o));}
-    this.guide=null;this.aim=null;
+    this.guide=null;this.aim=null;this.routeR=r;
     if(!r||!this.court)return;
     const me=this.world(1.45,this.setZ||0),[flx,flz]=toLocalOf(this.court,me.x,me.z),sp=vbSpot({c:this.court,lx:this.sg},r[0],flx,flz,r[1]);
     const [tx,tz]=toWorldOf(this.court,sp.lx,sp.lz),fy=2.6,T=sp.T;
@@ -18266,7 +18261,7 @@ const TUT_COACH = {
   throwFrame(now) {
     const T = this.thrower; if (!T) return;
     const s = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, k = T.t0 ? (now - T.t0) / this.TOSS_MS : 0, r = now - T.rel;
-    const hold = this.next < Infinity && now >= this.next - 1500 || T.t0;
+    const hold = !this.demoS && this.next < Infinity && now >= this.next - 1500 || T.t0;   /* 示範時不拿球（示範的球從教練手上出去） */
     const spike = !T.t0 && this.id === 'recv' && (this.toss || now < this.hitUntil);   // 站在箱子上扣球的教練：出手後換成拉弓、扣球（在 frame 裡）
     if (!spike) avDrive(T.av, hold ? (k < 0.5 ? avMix(this.TP_HOLD, this.TP_DIP, s(k / 0.5)) : avMix(this.TP_DIP, this.TP_UP, 0.6 * s((k - 0.5) / 0.5)))   /* 手到胸口～臉的高度就放球，手再順勢往上 */
       : r < 350 ? this.TP_UP : AVP.ready, T.t0 ? 0.6 : r < 350 ? 0.4 : 0.2);
@@ -18396,43 +18391,124 @@ const TUT_COACH = {
     this.drill.awaitingSet = false;
     this.drill.strike = false; this.settled = true; this.next = now + this.drill.delay;
   },
-  // 示範（TUT_DEMOS）：開始時鬼影示範員放在玩家前方 2.8 m、右邊 0.8 m，面向跟玩家一樣；示範完才開始餵球
+  // 示範的劇本（時間都是真實秒數）：at＝示範員腳下、face＝面向、path＝[[秒, 位置]] 移動、jump＝[起跳, 落地, 高度]、
+  //   poses＝[[秒, AVP 姿勢]]、segs＝球（拋物線，跟遊戲同一個重力、沒有空氣阻力）、press＝手機要按的鍵
+  demoPlan(key, index) {
+    const sg = this.sg, W = (x, z, y = 0) => this.world(x, z, y), ts = VB.ts || 1, V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    const P = { segs: [], poses: [], press: [], path: null, jump: null, at: null, face: 0, dur: 3 };
+    const arcTo = (t0, p0, v, T) => { P.segs.push({ t0, t1: t0 + T / ts, p0: p0.clone(), v: v && v.clone() }); return t0 + T / ts; };   // v＝null：球拿在手上不動
+    const at = (p0, v, T) => p0.clone().addScaledVector(v, T).add(V3(0, -4.9 * T * T, 0));
+    const aim = (p0, p1, T) => V3((p1.x - p0.x) / T, (p1.y - p0.y) / T + 4.9 * T, (p1.z - p0.z) / T);
+    const down = (p0, v, y) => (v.y + Math.sqrt(Math.max(0, v.y * v.y + 19.6 * (p0.y - y)))) / 9.8;   // 往下掉到高度 y 要幾秒（遊戲時間）
+    const faceTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z), dirOf = (a) => V3(Math.sin(a), 0, Math.cos(a));
+    const flat = (v) => { v.y = 0; return v; };
+    const toNet = faceTo(W(3, 0), W(0, 0)), fwdNet = dirOf(toNet);
+    let t = 0.5;
+    if (key === 'bump') {   // 接球：教練的球（第 2 步站箱子上自己拋、扣）→ 平台在 0.78 m 高碰到 → 送進藍色舉球區
+      const tgt = this.recvTarget(index); tgt.y = BALL_R;
+      let p0, v;
+      if (index >= 2) { const b = W(-1.25, 0, 2.35), up = V3(0, Math.sqrt(19.6 * (3.55 - 2.35)), 0), Tt = down(b, up, 3.25); t = arcTo(t, b, up, Tt); p0 = at(b, up, Tt); v = aim(p0, tgt, 0.32); }
+      else { p0 = W(-4, 0, 1.6); v = solveShot(p0, tgt.x, tgt.z, this.court, -sg, 1.65); }
+      const Tc = down(p0, v, 0.78), C = at(p0, v, Tc), tc = arcTo(t, p0, v, Tc), Z = W(1.8, -1.2 * sg, 1.7);
+      P.face = faceTo(C, Z); P.at = flat(C.clone().addScaledVector(dirOf(P.face), -0.42));
+      arcTo(tc, C, aim(C, Z, 1.35), 1.35);
+      P.poses = [[0, index >= 2 ? 'crouch' : 'ready'], [tc - 0.4, 'bump'], [tc, 'bumpHit'], [tc + 0.55, 'ready']];
+      P.press = [[tc - 0.4, tc, 'bump']]; P.dur = tc + 1.35 / ts + 0.3;
+    } else if (key === 'set') {   // 舉球：教練傳到舉球位置 2.6 m 高 → 照黃色虛線舉到黃圈（背舉＝背對目標）
+      const r = this.routeR || [1, 'high'], me = W(1.45, this.setZ || 0, 2.6), [flx, flz] = toLocalOf(this.court, me.x, me.z);
+      const sp = vbSpot({ c: this.court, lx: sg }, r[0], flx, flz, r[1]), [tx, tz] = toWorldOf(this.court, sp.lx, sp.lz), Q = V3(tx, sp.y, tz), back = r[0] === 3;
+      P.face = faceTo(me, Q) + (back ? Math.PI : 0); P.at = flat(me.clone().addScaledVector(dirOf(P.face), -0.25));
+      const c0 = W(5.2, 0.6 * sg, 1.55), tc = arcTo(t, c0, aim(c0, me, 1.25), 1.25);
+      arcTo(tc, me, aim(me, Q, sp.T), sp.T);
+      P.jump = [tc - 0.3, tc + 0.3, 0.35];   // 球在 2.6 m（跟黃線起點一樣）：站著手搆不到，輕跳舉
+      P.poses = [[0, 'ready'], [tc - 0.65, 'setReady'], [tc - 0.1, back ? 'setBack' : 'setPush'], [tc + 0.5, 'idle']];
+      P.press = [[tc - 0.65, tc, 'set']]; P.dur = tc + sp.T / ts + 0.4;
+    } else if (key === 'atk') {   // 攻擊：教練舉到網前 1.45 m、3.05 m（跟實際餵的一樣）；從三米線助跑、起跳、在最高點扣進藍區（第 4 步輕吊）
+      const f0 = W(0.9, -1.5 * sg, 1.6), S = W(1.45, 0, 3.05), tc = arcTo(t + 0.3, f0, aim(f0, S, 1.1), 1.1);
+      P.face = toNet; const hit = flat(S.clone().addScaledVector(fwdNet, -0.35)), take = hit.clone().addScaledVector(fwdNet, -0.3), st0 = W(TUT_ATK_START, 0);
+      const tTake = tc - 0.42, tRun = tTake - 0.8;
+      P.path = [[0, st0], [tRun, st0], [tTake, take], [tc, hit], [tc + 0.42, hit.clone().addScaledVector(fwdNet, 0.15)]]; P.jump = [tTake, tc + 0.42, 1.15];   /* 跳到最高點時手掌剛好在 3.05 m 的球上 */
+      const tip = index === 3, zone = tip ? W(-2, -2.4 * sg, BALL_R) : W(-6, index ? -2.4 * sg : 0, BALL_R), T = tip ? 0.9 : 0.5;
+      arcTo(tc, S, aim(S, zone, T), T);
+      P.poses = [[0, 'ready'], [tRun, 'approach'], [tTake - 0.06, 'takeoff'], [tTake + 0.14, 'airUp'], [tc - 0.2, 'spikeHit'], [tc + 0.3, 'spikeFollow'], [tc + 0.6, 'ready']];   /* 提早揮：手要先舉到最高 */
+      P.press = [[tRun, tTake, 'spike'], [tTake + 0.2, tc, 'spike']]; P.dur = tc + T / ts + 0.5;
+    } else if (key === 'serve') {   // 發球：端線後；站發拋到 3.3 m 落到頭上前方擊球，跳發往前高拋、助跑起跳在空中打；球過網落進藍區
+      const zone = W(-6, -2.4 * sg, BALL_R), jump = index === 2, st0 = W(jump ? 11.3 : 10, 0); P.face = toNet; P.at = st0;
+      const h0 = st0.clone().addScaledVector(fwdNet, 0.42); h0.y = jump ? 1.3 : 1.55;
+      arcTo(0, h0, null, t + 0.3);
+      let C, tc;
+      if (!jump) { const up = V3(0, Math.sqrt(19.6 * (3.0 - h0.y)), 0), Tt = down(h0, up, 2.35);   /* 拋到 3 m、落到手舉直的高度打 */ C = at(h0, up, Tt); tc = arcTo(t + 0.3, h0, up, Tt); }
+      else {
+        C = W(9.35, 0, 3.1); tc = arcTo(t + 0.3, h0, aim(h0, C, 1.25), 1.25);
+        const hit = flat(C.clone().addScaledVector(fwdNet, -0.35)), take = hit.clone().addScaledVector(fwdNet, -0.3), tTake = tc - 0.42, tRun = tTake - 0.7;
+        P.path = [[0, st0], [tRun, st0], [tTake, take], [tc, hit], [tc + 0.42, hit.clone().addScaledVector(fwdNet, 0.25)]]; P.jump = [tTake, tc + 0.42, 1.15];
+        P.poses = [[0, 'jsPrep'], [t + 0.3, 'jsToss'], [t + 0.6, 'jsWatch'], [tRun, 'approach'], [tTake - 0.06, 'takeoff'], [tTake + 0.14, 'airUp'], [tc - 0.2, 'spikeHit'], [tc + 0.3, 'spikeFollow'], [tc + 0.6, 'ready']];
+      }
+      if (!jump) P.poses = [[0, 'hold'], [t + 0.15, 'serveToss'], [tc - 0.07, 'spikeHit'], [tc + 0.4, 'idle']];
+      const v = solveShot(C, zone.x, zone.z, this.court, -sg, jump ? 0.85 : 1.05), T = down(C, v, BALL_R);
+      arcTo(tc, C, v, T);
+      P.press = [[0, t + 0.3, 'spike'], [tc - 0.4, tc, 'spike']]; P.dur = tc + T / ts + 0.4;
+    } else if (key === 'block') {   // 攔網：教練拋給箱子上的攻擊手、在 3.25 m 扣；示範員在網前起跳，雙手擋在扣球路線上、球彈回對面（第 2 步扣斜線：先往那邊移）
+      const c0 = W(-3, 1.4 * sg, 1.55), cp = W(-1.25, 0, 3.25), tc = arcTo(t, c0, aim(c0, cp, 1.18), 1.18);
+      const tg = W(6, index === 1 ? -0.7 : 0, BALL_R), vs = aim(cp, tg, 0.55);
+      const [clx] = toLocalOf(this.court, cp.x, cp.z), [tlx] = toLocalOf(this.court, tg.x, tg.z), th = 0.55 * (clx - 0.1 * sg) / (clx - tlx), H = at(cp, vs, th), [, hlz] = toLocalOf(this.court, H.x, H.z);
+      const tHit = arcTo(tc, cp, vs, th);
+      arcTo(tHit, H, aim(H, W(-2.4, hlz * 1.4, BALL_R), 0.5), 0.5);
+      P.face = faceTo(W(0.7, 0), W(-1, 0)); const G0 = W(0.6, 0), G1 = W(0.6, hlz);
+      P.path = [[0, G0], [tc - 0.5, G0], [tHit - 0.4, G1]]; P.jump = [tHit - 0.36, tHit + 0.36, 0.7];
+      P.poses = [[0, 'blockReady'], [tHit - 0.34, 'block'], [tHit + 0.45, 'blockReady']];
+      P.press = [[tHit - 0.5, tHit - 0.36, 'block']]; P.dur = tHit + 0.5 / ts + 0.4;
+    } else return null;
+    if (!P.at) P.at = P.path[0][1];
+    return P;
+  },
+  // 示範：照 demoPlan 做一次；示範時玩家先退到示範員的後方旁邊看（第一人稱才看得到），示範完回練習位置
   demo(id, index) {
     this.demoEnd();
-    const key = TUT_DEMO_OF[id]?.[index], D = key && TUT_DEMOS[key]; if (!D || !walk.on) return 0;
-    const [fx, fz] = vbFwd(), fl = Math.hypot(fx, fz) || 1, f = [fx / fl, fz / fl], r = [-f[1], f[0]];
-    const [af, ar] = D.at || [2.8, 0.8], o = { x: walk.x + f[0] * af + r[0] * ar, z: walk.z + f[1] * af + r[1] * ar };
+    const key = TUT_DEMO_OF[id]?.[index], P = key && this.court && walk.on ? this.demoPlan(key, index) : null; if (!P) return 0;
     const av = makeAvatar('#5FD8FF', practiceLook(7, myChar()));
     tutGhost(av);
-    av.g.position.set(o.x, 0, o.z); av.g.rotation.y = D.mirror ? Math.atan2(-f[0], -f[1]) : Math.atan2(f[0], f[1]); scene.add(av.g);
+    av.g.position.copy(P.at); av.g.rotation.y = P.face; scene.add(av.g);
     const tag = document.createElement('div'); tag.textContent = '示範'; tag.style.cssText = 'font:900 20px/1 sans-serif;color:#0B1B3A;background:#7FE8FF;padding:4px 10px;border-radius:6px;border:2px solid #fff;box-shadow:0 0 12px #7FE8FF;pointer-events:none';
     const lab = new CSS2DObject(tag); lab.position.set(0, 2.15, 0); av.g.add(lab);
     const ball = newBallMesh(); scene.add(ball); ball.visible = false;
-    this.demoS = { D, av, ball, o, f, r, t0: performance.now() };
-    this.next = Math.max(this.next === Infinity ? 0 : this.next, performance.now() + D.dur * 1000 + 300);
-    return D.dur;
+    if (this.held) { this.held.removeFromParent(); if (walk.hold === this.held) walk.hold = null; this.held = null; hands.visible = false; }   // 發球：示範時手上先不拿球（會擋住畫面），示範完才給（frame 的 give）
+    // 看示範的位置：示範員起點往後 2.6 m、往場中間 1.4 m，看向示範員前方 2 m
+    let [alx, alz] = toLocalOf(this.court, P.at.x, P.at.z); alx *= this.sg;
+    let wx = alx + 2.6, wz = alz + (alz > 0 ? -1.4 : 1.4); if (wx > 12.6) { wx = 12.6; wz = alz + (alz > 0 ? -2.4 : 2.4); }
+    const w = this.world(wx, wz), look = P.at.clone().addScaledVector(new THREE.Vector3(Math.sin(P.face), 0, Math.cos(P.face)), 2);
+    walk.x = w.x; walk.z = w.z; walk.vel = [0, 0]; walk.target = null; walk.turn = null; walk.yaw = Math.atan2(w.x - look.x, w.z - look.z); walk.pitch = -0.08;
+    camera.position.set(w.x, EYE, w.z); camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ');
+    this.demoS = { P, av, ball, t0: performance.now() };
+    this.next = Math.max(this.next === Infinity ? 0 : this.next, performance.now() + P.dur * 1000 + 900);
+    return P.dur;
   },
   demoFrame() {
     const S = this.demoS; if (!S) return;
-    const t = (performance.now() - S.t0) / 1000, D = S.D;
-    if (t > D.dur || !walk.on) { this.demoEnd(); return; }
-    const L = (p) => [S.o.x + S.f[0] * p[0] + S.r[0] * p[2], p[1], S.o.z + S.f[1] * p[0] + S.r[1] * p[2]];
-    const mv = D.move ? D.move * clamp(t / D.moveT, 0, 1) : 0;
+    const t = (performance.now() - S.t0) / 1000, P = S.P, ts = VB.ts || 1;
+    if (t > P.dur || !walk.on) { this.demoEnd(true); return; }
     tutGhost(S.av);   // 外觀貼圖晚到會換掉材質：每格補回發光殘影
-    S.av.g.position.set(S.o.x + S.f[0] * mv, 0, S.o.z + S.f[1] * mv);
+    let sp = 0;
+    if (P.path) {   // 照關鍵點直線移動；跑的速度給腳步動畫
+      const k = P.path.findIndex(([pt]) => pt > t), [ta, a] = P.path[k < 0 ? P.path.length - 1 : Math.max(0, k - 1)], [tb, b] = P.path[k < 0 ? P.path.length - 1 : k];
+      const u = tb > ta ? clamp((t - ta) / (tb - ta), 0, 1) : 1; S.av.g.position.set(a.x + (b.x - a.x) * u, 0, a.z + (b.z - a.z) * u);
+      sp = tb > ta ? Math.hypot(b.x - a.x, b.z - a.z) / (tb - ta) : 0;
+    }
+    S.av.g.rotation.y = P.face;
     let air = false;
-    if (D.jump) { const [a, b, h] = D.jump; if (t > a && t < b) { const k = (t - a) / (b - a); S.av.g.position.y = h * Math.sin(Math.PI * k); air = true; } }
-    let pose = D.poses[0][1]; for (const [pt, p] of D.poses) if (t >= pt) pose = p;
-    avDrive(S.av, AVP[pose] || AVP.idle, 0.35, t < (D.moveT || 0) ? 3 : 0, air);
-    const seg = D.ball.find(([a, b]) => t >= a && t <= b);
+    if (P.jump) { const [a, b, h] = P.jump; if (t > a && t < b) { S.av.g.position.y = h * Math.sin(Math.PI * (t - a) / (b - a)); air = true; sp = 0; } else S.av.g.position.y = 0; }
+    let pn = P.poses[0][1]; for (const [pt, p] of P.poses) if (t >= pt) pn = p;
+    avDrive(S.av, AVP[pn] || AVP.idle, 0.35, sp, air);
+    const seg = P.segs.find((g) => t >= g.t0 && t <= g.t1);
     S.ball.visible = !!seg;
-    if (seg) { const [a, b, p, q, h] = seg, k = (t - a) / (b - a), P = L(p), Q = L(q); S.ball.position.set(P[0] + (Q[0] - P[0]) * k, P[1] + (Q[1] - P[1]) * k + h * 4 * k * (1 - k), P[2] + (Q[2] - P[2]) * k); S.ball.rotation.x += 0.15; }
-    const pr = document.body.classList.contains('touch-ui') ? D.press.find(([a, b]) => t >= a && t <= b) : null;
+    if (seg) { const T = (t - seg.t0) * ts; S.ball.position.copy(seg.p0); if (seg.v) { S.ball.position.addScaledVector(seg.v, T); S.ball.position.y -= 4.9 * T * T; S.ball.rotation.x += 0.15; } }
+    const pr = document.body.classList.contains('touch-ui') ? P.press.find(([a, b]) => t >= a && t <= b) : null;
     tutPressBtn(pr ? pr[2] : '');
   },
-  demoEnd() {
+  demoEnd(back) {
     const S = this.demoS; if (!S) return; this.demoS = null;
     S.av.g.traverse((o) => { if (o.isCSS2DObject) o.element.remove(); }); S.av.g.removeFromParent(); S.ball.removeFromParent(); tutPressBtn('');
+    if (back && this.home && this.court) this.place(...this.home);   // 示範完回練習位置
   },
   clearStep() {
     this.demoEnd();
