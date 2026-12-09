@@ -104,13 +104,18 @@ function startAccountList(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(refreshAccounts.at||0)>10*60*1000)refreshAccounts(true);});
  setInterval(renderPlayers,60*1000);
 }
-let playersPerPage=8;
+let playersPerPage=8,playerRowH=0,playerListH=0;
 function fitPlayerPage(){
- const list=$('players'), row=list.querySelector('.player');
- if(!row || !row.offsetHeight || !list.clientHeight)return;
+ const list=$('players'), rows=list.querySelectorAll('.player');
+ if(!rows.length || !list.clientHeight)return;
+ /* 12-09 使用者：名單換頁卡在第 1 頁。以前照「這頁第一列」的高度算一頁幾人，有的列比較高（在房間裡多一行 NO.、名字換行）→
+    換到第 2 頁變成多放一人、頁碼照比例算回第 1 頁、又變回少一人，永遠換不過去。改成照看過最高的那列算，名單框大小變了才重算 */
+ if(list.clientHeight!==playerListH){playerListH=list.clientHeight;playerRowH=0;}
+ for(const r of rows)playerRowH=Math.max(playerRowH,r.offsetHeight);
+ if(!playerRowH)return;
  const css=getComputedStyle(list), gap=parseFloat(css.rowGap)||0;
  const height=list.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom);
- const size=Math.max(1,Math.floor((height+gap)/(row.offsetHeight+gap)));
+ const size=Math.max(1,Math.floor((height+gap)/(playerRowH+gap)));
  if(size===playersPerPage)return;
  playerPage=Math.floor(playerPage*playersPerPage/size);
  playersPerPage=size;
