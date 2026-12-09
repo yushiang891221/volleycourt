@@ -92,6 +92,38 @@ for (const p of gzList) {
 }
 console.log(`模型 .gz：${gzList.length} 個，${(gzBefore / 1048576).toFixed(1)}MB → ${(gzAfter / 1048576).toFixed(1)}MB`);
 
+// 12-09 資安：網頁裡直接寫的程式（<script>…</script>）只准跑「建置當下」這幾段 → 每段算指紋（sha256）寫進該頁的 CSP meta。
+// 就算哪天名字、聊天之類的地方又有漏洞被塞進程式，瀏覽器也不會執行，偷不到玩家的登入狀態。
+// 標頭的 CSP 還留著 'unsafe-inline'（給沒有 meta 的頁面），兩份規則瀏覽器會「都要符合」，所以有 meta 的頁面以 meta 為準。
+// 注意：之後在 JS 用 innerHTML 寫 onclick="…" 這種寫法會被擋，要改成 addEventListener。
+const crypto = require('node:crypto');
+const SCRIPT_HOSTS = "'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://static.cloudflareinsights.com";
+let cspPages = 0, cspScripts = 0;
+for (const name of fs.readdirSync(output)) {
+  if (!name.endsWith('.html')) continue;
+  const file = path.join(output, name);
+  let html = fs.readFileSync(file, 'utf8');
+  const hashes = new Set();
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    if (/\bsrc\s*=/i.test(m[1])) continue;
+    const type = (/\btype\s*=\s*["']?([^"'\s>]+)/i.exec(m[1]) || [])[1] || '';
+    if (type && !/^(module|importmap|text\/javascript)$/i.test(type)) continue;   // application/json 這種是資料，不會執行
+    // 瀏覽器讀 HTML 時會把 CRLF 變 LF 再算指紋
+    hashes.add(`'sha256-${crypto.createHash('sha256').update(m[2].replace(/\r\n?/g, '\n'), 'utf8').digest('base64')}'`);
+  }
+  const meta = `<meta http-equiv="Content-Security-Policy" content="script-src ${SCRIPT_HOSTS} ${[...hashes].join(' ')}; script-src-attr 'none'">`;
+  // 放在 <meta charset> 後面（charset 要留在檔案最前面）；沒有就放 <head> 後面
+  const firstScript = html.search(/<script/i), cs = /<meta\s+charset[^>]*>/i.exec(html), hd = /<head[^>]*>/i.exec(html);
+  const anchor = cs && (firstScript < 0 || cs.index < firstScript) ? cs : hd;   // gym.html 的 charset 在程式後面 → 放 <head> 後
+  if (!anchor) throw new Error(`${name}：找不到 <head>，CSP 放不進去`);
+  const end = anchor.index + anchor[0].length;
+  if (html.slice(0, end).search(/<script/i) >= 0) throw new Error(`${name}：<head> 前面就有程式`);
+  html = html.slice(0, end) + '\n' + meta + html.slice(end);
+  fs.writeFileSync(file, html);
+  cspPages++; cspScripts += hashes.size;
+}
+console.log(`CSP 指紋：${cspPages} 頁、${cspScripts} 段程式`);
+
 // 12-05：安全標頭（原本在 vercel.json，搬到 Cloudflare 時漏了）＋快取設定。
 // assets：一天內直接用快取、之後背景更新；網址帶 ?v= 的檔案改版時換數字就會馬上抓新的。
 // js/vendor：路徑本身帶版本號，永久快取。assets/data 每次都確認（資料常改）。
