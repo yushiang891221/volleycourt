@@ -88,7 +88,8 @@ async function submit(event) {
   try {
     const service=await getAccountService();
     const response=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${await service.accessToken()}`},body:JSON.stringify({rating,device,modes,screens,body}),signal:AbortSignal.timeout(30000)});
-    const result=await response.json();
+    const raw=await response.text();let result={};try{result=raw?JSON.parse(raw):{};}catch{}
+    if(!raw && !response.ok)throw new Error(`伺服器沒有回應內容（${response.status}），請重新開啟面板確認本週是否已送出。重試不會重複發獎。`);
     if(!response.ok)throw new Error(result.error || '送出失敗，請稍後再試。');
     if(!result.submitted && !result.alreadySubmitted)throw new Error('無法確認結果，請重新開啟面板查詢。');
     accepted=true;
