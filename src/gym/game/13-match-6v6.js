@@ -561,13 +561,17 @@ function tutAimArrow(c) {
 // 2026-12-09 使用者：教學要有示範＋按鍵亮起來 → 每一步開始時玩家前方出現半透明示範員做一次（球也飛），
 //   要按的那一刻手機按鍵閃亮＋手指；本地座標 [往前, 高度, 往右]（以示範員腳下為原點、面向跟玩家一樣）
 const TUT_DEMOS = {
-  bump: { dur: 2.7, poses: [[0, 'ready'], [0.95, 'bump'], [1.3, 'bumpHit'], [1.75, 'ready']], ball: [[0, 1.3, [5, 3.2, 0], [0.5, 0.8, 0], 1.2], [1.3, 2.5, [0.5, 0.8, 0], [1.6, 1.4, 0], 2.6]], press: [[0.7, 1.3, 'bump']] },
-  set: { dur: 2.8, poses: [[0, 'setReady'], [1.2, 'setPush'], [1.8, 'idle']], ball: [[0, 1.2, [4.5, 3.6, 0], [0.3, 2.25, 0], 1.0], [1.2, 2.6, [0.3, 2.25, 0], [3.8, 2.8, 0], 2.2]], press: [[0.5, 1.2, 'set']] },
-  atk: { dur: 3.0, move: 1.6, moveT: 0.85, jump: [1.0, 1.85, 1.0], poses: [[0, 'approach'], [0.85, 'takeoff'], [1.05, 'airUp'], [1.5, 'spikeHit'], [1.85, 'ready']], ball: [[0.2, 1.5, [-0.5, 2.6, 2], [2.1, 3.0, 0], 1.6], [1.5, 1.9, [2.1, 3.0, 0], [6.5, 0.11, 0], 0]], press: [[0, 0.85, 'spike'], [1.15, 1.5, 'spike']] },
-  serve: { dur: 2.8, poses: [[0, 'hold'], [0.45, 'serveToss'], [1.45, 'spikeHit'], [1.9, 'idle']], ball: [[0, 0.45, [0.45, 1.0, 0], [0.45, 1.1, 0], 0], [0.45, 1.45, [0.45, 1.1, 0], [0.6, 2.6, 0], 1.8], [1.45, 2.2, [0.6, 2.6, 0], [9, 1.5, 0], 1.0]], press: [[0, 0.45, 'spike'], [1.05, 1.45, 'spike']] },
-  block: { dur: 2.4, jump: [0.9, 1.55, 0.75], poses: [[0, 'blockReady'], [0.9, 'block'], [1.6, 'blockReady']], ball: [[0.55, 1.25, [4, 3.2, 0], [0.35, 2.75, 0], 0.3], [1.25, 1.9, [0.35, 2.75, 0], [4, 0.11, 0], 0]], press: [[0.75, 0.9, 'block']] }
+  bump: { at: [2.8, 0.8], dur: 2.7, poses: [[0, 'ready'], [0.95, 'bump'], [1.3, 'bumpHit'], [1.75, 'ready']], ball: [[0, 1.3, [5, 3.2, 0], [0.5, 0.8, 0], 1.2], [1.3, 2.5, [0.5, 0.8, 0], [1.6, 1.4, 0], 2.6]], press: [[0.7, 1.3, 'bump']] },
+  set: { at: [0.9, 1.3], dur: 2.8, poses: [[0, 'setReady'], [1.2, 'setPush'], [1.8, 'idle']], ball: [[0, 1.2, [-3, 3.4, 1], [0.3, 2.25, 0], 1.0], [1.2, 2.6, [0.3, 2.25, 0], [0.6, 2.8, -4], 2.2]], press: [[0.5, 1.2, 'set']] },
+  atk: { at: [0.5, -1.4], dur: 3.0, move: 1.6, moveT: 0.85, jump: [1.0, 1.85, 1.0], poses: [[0, 'approach'], [0.85, 'takeoff'], [1.05, 'airUp'], [1.5, 'spikeHit'], [1.85, 'ready']], ball: [[0.2, 1.5, [-0.5, 2.6, 2], [2.1, 3.0, 0], 1.6], [1.5, 1.9, [2.1, 3.0, 0], [6.5, 0.11, 0], 0]], press: [[0, 0.85, 'spike'], [1.15, 1.5, 'spike']] },
+  serve: { at: [2.8, 0.8], dur: 2.8, poses: [[0, 'hold'], [0.45, 'serveToss'], [1.45, 'spikeHit'], [1.9, 'idle']], ball: [[0, 0.45, [0.45, 1.0, 0], [0.45, 1.1, 0], 0], [0.45, 1.45, [0.45, 1.1, 0], [0.6, 2.6, 0], 1.8], [1.45, 2.2, [0.6, 2.6, 0], [9, 1.5, 0], 1.0]], press: [[0, 0.45, 'spike'], [1.05, 1.45, 'spike']] },
+  block: { at: [1.7, 1.25], mirror: true, dur: 2.4, jump: [0.9, 1.55, 0.75], poses: [[0, 'blockReady'], [0.9, 'block'], [1.6, 'blockReady']], ball: [], press: [[0.75, 0.9, 'block']] }
 };
+const TUT_ATK_START = 3.2;   // 攻擊教學起點：三米線後一點
 const TUT_DEMO_OF = { recv: { 1: 'bump', 2: 'bump' }, set: { 0: 'set', 1: 'set', 2: 'set', 3: 'set' }, atk: { 0: 'atk', 1: 'atk', 2: 'atk', 3: 'atk' }, serve: { 0: 'serve', 2: 'serve' }, block: { 0: 'block', 1: 'block' } };
+// 示範員＝發光的青色殘影（一眼看出不是教練）
+const TUT_GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0x7FE8FF, transparent: true, opacity: 0.45, depthWrite: false });
+function tutGhost(av) { av.g.traverse((m) => { if (m.isMesh && m.material !== TUT_GHOST_MAT) { m.material = TUT_GHOST_MAT; m.castShadow = false; } }); }
 function tutPressBtn(act) {
   for (const b of document.querySelectorAll('.vpad button.tut-press')) if (b.dataset.act !== act) b.classList.remove('tut-press');
   if (act) document.querySelector('.vpad button[data-act="' + act + '"]')?.classList.add('tut-press');
@@ -665,6 +669,7 @@ const TUT_COACH = {
   roundComplete(){if(this.id!=='move'){this.settled=true;this.next=performance.now()+1800;}},
   repeat(id,index,rep){
     this.rep=rep;
+    if(id==='atk')this.place(TUT_ATK_START,0);   // 每一顆都從三米線助跑
     if(id==='move'){if(index===4){STA.v=1;STA.lock=false;STA.useT=performance.now();}const p=this.moveTarget(index,rep);if(this.ring)this.ring.position.set(p.x,.035,p.z);return {x:p.x,z:p.z};}
     this.updateZone();this.next=Math.max(this.next===Infinity?0:this.next,performance.now()+900);return null;
   },
@@ -845,10 +850,12 @@ const TUT_COACH = {
     this.demoEnd();
     const key = TUT_DEMO_OF[id]?.[index], D = key && TUT_DEMOS[key]; if (!D || !walk.on) return 0;
     const [fx, fz] = vbFwd(), fl = Math.hypot(fx, fz) || 1, f = [fx / fl, fz / fl], r = [-f[1], f[0]];
-    const o = { x: walk.x + f[0] * 2.8 + r[0] * 0.8, z: walk.z + f[1] * 2.8 + r[1] * 0.8 };
+    const [af, ar] = D.at || [2.8, 0.8], o = { x: walk.x + f[0] * af + r[0] * ar, z: walk.z + f[1] * af + r[1] * ar };
     const av = makeAvatar('#5FD8FF', practiceLook(7, myChar()));
-    av.g.traverse((m) => { if (!m.material) return; m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone(); for (const x of [].concat(m.material)) { x.transparent = true; x.opacity = 0.55; x.depthWrite = false; } m.castShadow = false; });
-    av.g.position.set(o.x, 0, o.z); av.g.rotation.y = Math.atan2(f[0], f[1]); scene.add(av.g);
+    tutGhost(av);
+    av.g.position.set(o.x, 0, o.z); av.g.rotation.y = D.mirror ? Math.atan2(-f[0], -f[1]) : Math.atan2(f[0], f[1]); scene.add(av.g);
+    const tag = document.createElement('div'); tag.textContent = '示範'; tag.style.cssText = 'font:900 20px/1 sans-serif;color:#0B1B3A;background:#7FE8FF;padding:4px 10px;border-radius:6px;border:2px solid #fff;box-shadow:0 0 12px #7FE8FF;pointer-events:none';
+    const lab = new CSS2DObject(tag); lab.position.set(0, 2.15, 0); av.g.add(lab);
     const ball = newBallMesh(); scene.add(ball); ball.visible = false;
     this.demoS = { D, av, ball, o, f, r, t0: performance.now() };
     this.next = Math.max(this.next === Infinity ? 0 : this.next, performance.now() + D.dur * 1000 + 300);
@@ -860,6 +867,7 @@ const TUT_COACH = {
     if (t > D.dur || !walk.on) { this.demoEnd(); return; }
     const L = (p) => [S.o.x + S.f[0] * p[0] + S.r[0] * p[2], p[1], S.o.z + S.f[1] * p[0] + S.r[1] * p[2]];
     const mv = D.move ? D.move * clamp(t / D.moveT, 0, 1) : 0;
+    tutGhost(S.av);   // 外觀貼圖晚到會換掉材質：每格補回發光殘影
     S.av.g.position.set(S.o.x + S.f[0] * mv, 0, S.o.z + S.f[1] * mv);
     let air = false;
     if (D.jump) { const [a, b, h] = D.jump; if (t > a && t < b) { const k = (t - a) / (b - a); S.av.g.position.y = h * Math.sin(Math.PI * k); air = true; } }
@@ -873,7 +881,7 @@ const TUT_COACH = {
   },
   demoEnd() {
     const S = this.demoS; if (!S) return; this.demoS = null;
-    S.av.g.removeFromParent(); S.ball.removeFromParent(); tutPressBtn('');
+    S.av.g.traverse((o) => { if (o.isCSS2DObject) o.element.remove(); }); S.av.g.removeFromParent(); S.ball.removeFromParent(); tutPressBtn('');
   },
   clearStep() {
     this.demoEnd();
@@ -910,7 +918,7 @@ const TUT_COACH = {
     if (VB.npc) vbNpcToggle();
     if (walk.hold) { walk.hold.removeFromParent(); walk.hold = null; }
     skill.mode = null; walk.sit = null; walk.spike = null; walk.keys.clear();
-    this.place(id === 'move' ? 12 : id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : 1.8, 0);
+    this.place(id === 'move' ? 12 : id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : 1.8, 0);   // 12-09 使用者：攻擊教學站三米線，教助跑
     return true;
   },
   step(id, index) {
@@ -921,7 +929,7 @@ const TUT_COACH = {
       const p=this.moveTarget(index);if(index!==4)this.ring=this.circle(p);this.progress(0);return {x:p.x,z:p.z};
     }
     const setZ = this.setZ = id === 'set' && index < 4 ? -1.2 * this.sg : 0;   // 舉球四步：跟比賽的舉球員站同一個位置（站正中間離 3 號位太近，舉不了高球），教練在後面傳過來
-    this.place(id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : 1.8, setZ);
+    this.place(id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : 1.8, setZ);
     this.updateZone();
     if (id === 'serve') {
       this.next = Math.max(performance.now(), this.lastServe + 1500);
