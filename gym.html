@@ -15234,7 +15234,7 @@ function vbHardDefl(vin, q, absorb, vzIn, skill = 1, crouch = null) {
   return { kind: 'high', dx: m * 0.7, dz: rkGauss() * 0.6, dy: 1.2 + gameRandom() * 0.8, dT: 0.35 };
 }
 const DEFL_NOTE = { long: '球太重，墊得太衝', side: '球太重，從手臂旁邊噴出去', high: '球太重，彈得又高又後面' };
-function vbReceiveTarget({b, p, fx, fz, q, note, dive = false, vin, onLine, run, overhead = false, overheadResult = null, armDeg = null, late = 0}) {
+function vbReceiveTarget({b, p, fx, fz, q, note, dive = false, vin, onLine, run, overhead = false, overheadResult = null, armDeg = null, late = 0, aim = 0}) {
   // 目標：自己這邊網前 1.1 m、偏右 1.2 m 的舉球區。要面向舉球區接：手臂平台斜一點（30 度內）沒關係，越斜越差（見下面）
   let ct = vbCourt(); if (ct && VM.ext && vbExtMine()) ct = { ...ct, lx: vmSide(VM.ext.team) };   // 救球時人站在對面：自己的半場還是原來那邊（方向照面向，要自己對準標誌桿外側）
   const pep = vbPep(), second = !pep && vmSecond(); let tx, tz, ty = 2.4, T = 1.25, tilt = 0;   // second＝隊上第二球：下手舉高球（修正球）到 4 號位
@@ -15270,7 +15270,10 @@ function vbReceiveTarget({b, p, fx, fz, q, note, dive = false, vin, onLine, run,
       // 12-10 使用者「撲的時機不對（球已經過頭了才撲到）應該往後接噴」：球在手後面越多（late，m）就越往「撲的方向＋後面」噴、又低又遠；差一點點（12 cm 內）不算，不會太嚴格
       lateK = clamp((late - 0.12) / 0.4, 0, 1) * (0.7 + Math.random() * 0.3);
       if (lateK > 0.05) { let bx = mx - fx * (0.6 + 1.2 * lateK), bz = mz - fz * (0.6 + 1.2 * lateK); const bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl;
-        const w = Math.min(1, lateK * 1.6), L2 = 2.6 + Math.random() + 3 * lateK; tx = walk.x + (ux * (1 - w) + bx * w) * L2; tz = walk.z + (uz * (1 - w) + bz * w) * L2; ty = 1.4 - 0.5 * lateK; T = 1.65 - 0.45 * lateK; q *= 1 - 0.4 * lateK; if (lateK > 0.3) note = '撲得太晚，球往後噴'; } }
+        const w = Math.min(1, lateK * 1.6), L2 = 2.6 + Math.random() + 3 * lateK; tx = walk.x + (ux * (1 - w) + bx * w) * L2; tz = walk.z + (uz * (1 - w) + bz * w) * L2; ty = 1.4 - 0.5 * lateK; T = 1.65 - 0.45 * lateK; q *= 1 - 0.4 * lateK; if (lateK > 0.3) note = '撲得太晚，球往後噴'; }
+      // 12-10 使用者「時機很準的撲救也要能往前送到『接近』舉球區，但要真的很準」：球打在手的正中間（aim：離手 10 cm 內＝1、25 cm 外＝0）才往舉球區送，落在舉球區旁邊 0.8～1.6 m、比較高
+      else if (aim > 0) { const [sx, sz] = toWorldOf(ct.c, sg * 1.8, -sg * 1.2), a = Math.random() * Math.PI * 2, r = 0.8 + Math.random() * 0.8, w = aim;
+        tx = tx * (1 - w) + (sx + Math.cos(a) * r) * w; tz = tz * (1 - w) + (sz + Math.sin(a) * r) * w; ty = 1.4 + 0.8 * w; if (w > 0.5) note = '撲得很準，救到舉球區附近'; } }
     else if (!overhead) {
       const [, z0] = toLocalOf(ct.c, p.x, p.z), [, z1] = toLocalOf(ct.c, p.x + b.v.x, p.z + b.v.z);
       defl = vbHardDefl(vin, q, onLine && run < 0.8, z1 - z0, 1, vin > 13 ? (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) : null);
@@ -15326,7 +15329,8 @@ function vbDoReceive(o, dive, armDeg = null) {
   // 球彈出去的方向：右肩高、手在右邊（接右邊的球）→ 平台面朝左前方，球往左前方彈回場中間，反之亦然
   const ay = walk.yaw + tilt * 0.55, afx = -Math.sin(ay), afz = -Math.cos(ay);
   const late = dive && o.pcx != null ? -((p.x - o.pcx) * fx + (p.z - o.pcz) * fz) : 0;   /* 撲救：球在手（身體前方）後面多少 m＝撲太晚 */
-  const target = vbReceiveTarget({b, p, fx: afx, fz: afz, q, note, dive, vin, onLine, run, armDeg, late});
+  const aim = dive && o.pcx != null ? clamp(1 - (Math.hypot(p.x - o.pcx, p.z - o.pcz) - 0.1) / 0.15, 0, 1) : 0;   /* 撲救：球打在手正中間多準 */
+  const target = vbReceiveTarget({b, p, fx: afx, fz: afz, q, note, dive, vin, onLine, run, armDeg, late, aim});
   ({q, note} = target);
   const {ct, second, tx, tz, ty, T, back, defl} = target;
   const pk = tilt / 0.8, pf = dive ? 0.95 : 0.42 - 0.1 * Math.abs(pk), ps = pk * 0.36;   // 球貼到手臂平台實際的位置（有往旁邊擺就在旁邊）
