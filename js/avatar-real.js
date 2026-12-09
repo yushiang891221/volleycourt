@@ -185,7 +185,9 @@ function diveBump(R, root, w, D, av, fy, bf = 1, F0 = null, sgn = 0) {
   for (const n in bp) B[n].quaternion.copy(bp[n]);
   root.updateMatrixWorld(true);
   let [ax, S] = mid();
-  const bw = av._db ? Math.min(1, av._dbw || 0) * bf : 0, A = D.clone().normalize();
+  let bw = av._db ? Math.min(1, av._dbw || 0) * bf : 0; const A = D.clone().normalize();
+  // 魚躍飛得高又遠（12-09）：人飛過碰球點之後，球在胸口後下方 → 不再對準（不然手臂直直往下、往後指），平台回到往前伸
+  if (bw > 0.01 && !sgn && F0) { const tb = av._db.clone().sub(S), fw = F0.clone().setY(0); if (tb.lengthSq() > 1e-4 && fw.lengthSq() > 1e-4) { const k = Math.max(0, Math.min(1, (tb.normalize().dot(fw.normalize()) + 0.1) / 0.5)); bw *= k * k * (3 - 2 * k); } }
   if (bw > 0.01) { const tb = av._db.clone().sub(S); if (tb.lengthSq() > 1e-4) A.lerp(tb.normalize(), bw).normalize(); }
   if (A.y > 0.2) { const h = Math.hypot(A.x, A.z); if (h > 1e-4) { const k = Math.sqrt(1 - 0.04) / h; A.set(A.x * k, 0.2, A.z * k); } }   // 墊球平台不會舉到肩膀以上（球比肩膀高就平伸過去）
   { const L = plat(S).length();   // 不穿地：手伸到的地方不低於地板上 6 cm

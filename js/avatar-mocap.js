@@ -145,7 +145,7 @@ export function mocapStep(av, R, dt) {
 //     d＝[[遊戲秒, 髖往撲的方向離 av.g 多遠 m]...]（跟公仔的撲救一樣，遊戲的位置是手、球那一端）
 let ACT = null, ACT_LOADING = null;
 export function loadAct() {
-  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=6'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
+  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=7'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.H = Float32Array.from(c.h, v => v / 1000); delete c.q; delete c.h; delete c.lo; }
     ACT = j; return j;
   }).catch(e => { console.warn('[mocap] 撲救動作載入失敗，維持公仔撲救', e); return null; });
@@ -230,7 +230,7 @@ export function actStep(av, R, dt, low, bump) {
   const V = MOCAP.view, f0 = Math.min(1, av._fa || 0), fa = V ? 1 : av._fOn ? 1 - (1 - f0) ** 2.5 : f0, T = R.T, B = R.B, root = R.root, g = av.g;   /* 撲出去時淡入快一點（弓箭步才看得到），結束時照原本速度淡出 */
   if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || !ACT.seq))) return 0;
   const ds = R.ds || 1, acc = R.actAcc || (R.actAcc = new Float32Array(ACT.bones.length * 4));
-  let yaw = 0, gw = 0, dd = 0, rw = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0, sd = 0, yw = 0, tl = 0;
+  let yaw = 0, gw = 0, dd = 0, rw = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0, sd = 0, yw = 0, tl = 0, kb = null;
   if (V) { const c = ACT.clips[V.k]; sampleAt(c, V.f, acc, HP); yaw = V.yaw || 0; gw = V.g || 0; }
   else {
     const d = av._fd || 0, sn = Math.sin(d), side = av._ff === true ? false : av._ff === false ? true : Math.abs(sn) > 0.6 || Math.cos(d) < -0.3;
@@ -239,11 +239,12 @@ export function actStep(av, R, dt, low, bump) {
     yaw = side ? Math.max(-1, Math.min(1, Math.atan2(Math.sin(d - (sn >= 0 ? 1 : -1) * Math.PI / 2), Math.cos(d - (sn >= 0 ? 1 : -1) * Math.PI / 2)))) : d;
     if (S.yw) { yw = keyAt(S.yw, t); yaw += yw; }   /* yw＝整個人額外轉向（弧度）：魚躍起身的動捕身體會往一邊轉約 50 度 → 轉回來正對撲的方向，頭才不用往旁邊撇 */
     // 撲的速度（遊戲位置每秒移動多少，撲出去前 0.2 秒裡最快的）：魚躍的 d（髖落後、飛出去追上）照速度比例放大縮小，慢的撲救弓箭步不會往後退
-    { if (t < (R.actLt ?? 9) - 0.2) { R.actSpd = 0; R.actUp = null; R.actGp = null; } R.actLt = t; const pv = R.actGp;
+    { if (t < (R.actLt ?? 9) - 0.2) { R.actSpd = 0; R.actUp = null; R.actGp = null; R.actPx = null; } R.actLt = t; const pv = R.actGp;
       if (pv && t < 0.2 && dt > 0) { const sp = Math.hypot(g.position.x - pv.x, g.position.z - pv.z) / dt; if (sp < 12) R.actSpd = Math.max(R.actSpd || 0, sp); }
       (R.actGp || (R.actGp = new THREE.Vector3())).copy(g.position); }
     gw = actFill(S, t, acc, HP); dd = keyAt(S.d, t) * (side ? 1 : Math.max(0.6, Math.min(1.4, (R.actSpd || 5) / 5))); rw = keyAt(S.rw, t) * Math.min(1, fa * 3);   /* 撲救剛開始整體還在淡入，手型不跟著打折，不然手指半握像爪子 */ aim = S.aim; sg = side && sn < 0 ? -1 : 1; sd = side ? sg : 0;
     lo = keyAt(S.lo, t) * ds; ln = keyAt(S.ln, t); hf = keyAt(S.hf, t); cl = keyAt(S.cl, t); pt = keyAt(S.pt, t); bf = S.bf ? keyAt(S.bf, t) : 1; hy = keyAt(S.hy, t); hw = keyAt(S.hw, t); pf = keyAt(S.pf, t); tl = S.tl ? keyAt(S.tl, t) : 0;
+    if (S.kb) kb = ['l', 'r'].map(x => keyAt(S.kb, t - (x === (R.actPx || 'r') ? S.kd || 0 : 0)));   /* 蹬地那隻腳（最後離地）晚一點才勾 */
   }
   const gp = g.getWorldPosition(V1).clone(), gq = g.getWorldQuaternion(Q4), gY = Q3.copy(gq).multiply(QY.setFromAxisAngle(YAX, yaw));
   const bones = ACT.bones, cur = R.actCur || (R.actCur = bones.map(() => new THREE.Quaternion())), nw = R.actNw || (R.actNw = bones.map(() => new THREE.Quaternion()));
@@ -275,9 +276,11 @@ export function actStep(av, R, dt, low, bump) {
   // 身體彎的形狀：ln＝上身往前彎（正＝胸口往下：弓箭步胸口貼大腿、飛出去身體往上拱；負＝往後仰）、cl＝兩腿往後抬（正＝落地時腳翹起來、身體往下凹；負＝飛的時候腳放低）
   if (Math.abs(ln) > 0.005) for (const [n, k] of [['spine_01', 0.3], ['spine_02', 0.35], ['spine_03', 0.35]]) rotW(B[n], lat, ln * k * fa);
   if (Math.abs(cl) > 0.005) for (const x of ['l', 'r']) rotW(B['thigh_' + x], lat, cl * fa);
+  // 勾腳 kb（12-09 使用者：魚躍飛出去兩隻腳不會同步，一隻先勾起來、另一隻再勾）：小腿往後彎（膝蓋彎、腳跟往屁股）
+  if (kb) ['l', 'r'].forEach((x, i) => { if (kb[i] > 0.005) rotW(B['calf_' + x], lat, kb[i] * fa); });
   // 蹬地（pf）：弓箭步往前飛出去時，前腳（往撲的方向最前面那隻）釘在原地，身體往前、腿伸直了腳才離地（不會一換姿勢就單腳站直把人撐高）
   if (pf > 0.01) {
-    if (!R.actPl) { const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(gY2), ps = ['l', 'r'].map(x => B['foot_' + x].getWorldPosition(new THREE.Vector3())), i = ps[0].dot(fw) >= ps[1].dot(fw) ? 0 : 1; R.actPl = { x: i ? 'r' : 'l', p: ps[i] }; }
+    if (!R.actPl) { const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(gY2), ps = ['l', 'r'].map(x => B['foot_' + x].getWorldPosition(new THREE.Vector3())), i = ps[0].dot(fw) >= ps[1].dot(fw) ? 0 : 1; R.actPl = { x: i ? 'r' : 'l', p: ps[i] }; R.actPx = R.actPl.x; }
     const x = R.actPl.x; legIK(B['thigh_' + x], B['calf_' + x], B['foot_' + x], B['foot_' + x].getWorldPosition(new THREE.Vector3()).lerp(R.actPl.p, Math.min(1, pf)), lat);
   } else R.actPl = null;
   // 側弓箭步（12-09 使用者：往右側接時左腳往左邊伸直、右腳蹲下去）：後腳（往右撲＝左腳）照現在的方向往外伸直、腳踩地（動捕的後腳膝蓋往下彎快跪地）
