@@ -9046,6 +9046,22 @@ function avBlockPose(s) { if (!s) return AVP.block; const k = s * 1.1; return { 
 // 套用姿勢：姿勢本身（接球、舉球…）每個關節平滑靠過去；走路／跑步的步伐另外疊上去（不會被平滑吃掉，步伐才有力）
 //   步伐：照速度在走路和跑步之間漸變——擺腿幅度、膝蓋在擺盪期收起來、支撐腳微彎緩衝、腳掌貼地／後腳蹬地踮腳尖
 //   手跟對側的腳一起擺（跑步手肘彎 90 度）；骨盆和肩膀反向扭轉；加速時整個人前傾、轉彎時往內倒；站著時呼吸、重心左右微移
+// 撲救中接球對準真正的球（12-09 使用者「平台要對準真正的球」）：新角色（js/avatar-real.js diveBump）照這個把墊球平台伸向球、平台面向球飛來的方向
+//   av._db＝要碰球的點（球正飛過來＝預測 0.5 秒內最靠近胸口的那一點；碰到之後＝擊球點，平台停在那裡）、av._dbv＝球飛來的速度、av._dbw＝比重（球越遠越小）
+const DB_C = new THREE.Vector3(), DB_B = new THREE.Vector3(), DB_F = new THREE.Vector3();
+function avDiveBall(av, dt) {
+  (av.spine || av.g).getWorldPosition(DB_C);
+  let best = null, bd = 4.5;
+  for (const m of LIVE_BALLS) { if (!m.parent || !ballShown(m)) continue; m.updateWorldMatrix(true, false); DB_F.setFromMatrixPosition(m.matrixWorld); const d = DB_F.distanceTo(DB_C); if (d < bd) { bd = d; best = m; DB_B.copy(DB_F); } }
+  const LK = best && best.userData.lock, hv = best && best.userData.hv;
+  if (LK && LK.av === av) { (av._db || (av._db = new THREE.Vector3())).copy(LK.C); av._dbw = 1; return; }
+  if (hv && hv.lengthSq() > 1 && hv.dot(DB_F.copy(DB_C).sub(DB_B)) > 0) {
+    let dc = bd; DB_F.copy(DB_B);   // 球路上第一個進到手搆得到（胸口 0.95 m 內）的點＝會碰到球的地方；一直搆不到就取最靠近的點
+    for (let t = 0.02; t <= 0.5 && dc > 0.95; t += 0.02) { const x = DB_B.x + hv.x * t, y = Math.max(BALL_R, DB_B.y + hv.y * t - 4.9 * t * t), z = DB_B.z + hv.z * t, d = Math.hypot(x - DB_C.x, y - DB_C.y, z - DB_C.z); if (d < dc) { dc = d; DB_F.set(x, y, z); } }
+    (av._db || (av._db = new THREE.Vector3())).copy(DB_F); (av._dbv || (av._dbv = new THREE.Vector3())).copy(hv); av._dbw = clamp((3.5 - dc) / 1.5, 0, 1); return;
+  }
+  if (av._db) av._dbw = Math.max(0, (av._dbw || 0) - dt * 2.5);   // 球飛走、停在地上：平台留在剛剛的方向慢慢放掉，不會突然甩開
+}
 const DIVE_HV = new THREE.Vector3(), GP_V = new THREE.Vector3();
 // 檢查會不會碰到地板的點：鞋底四角、膝蓋（護膝前後）、手、手肘、肩、頭（前後左右和頂）、胸口、屁股
 function avGroundPts(av) {
@@ -9075,6 +9091,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
   if (F) { av._fd = F.d; av._ff = F.fish; av._ft = F.t != null ? F.t : (av._ft || 0) + dt; }
   const fa = av._fa, fd = av._fd || 0, ft = av._ft || 0;
   const DK = fa > 0.01 ? avDiveKey(fd, ft, av._ff) : null;
+  if (DK) avDiveBall(av, dt); else if (av._db) { av._db = null; av._dbw = 0; }
   if (DK) {
     const P0 = P; P = fa > 0.995 ? DK.pose : avMix(P0, DK.pose, fa); k = Math.max(k, 0.35);
     // 起身（撲救結束、fa 往 0 退）：腿先收回身體下面，不要上身都起來了腿還照撲出去的樣子往後伸直拖在地上（2026-11-24 使用者：撲救站起來腳被拉成很斜）

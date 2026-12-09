@@ -8,7 +8,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { REAL_HEADS, REAL_FACES, REAL_HAIRS, REAL_EYES, REAL_BROWS, headRef, realRenderLook } from './real-look.js';
 import { VROID_MORPHS } from './vroid-morphs.js';
 import { loadGlb } from './glb-fetch.js';
-import { loadMocap, mocapStep, loadAct, actStep } from './avatar-mocap.js';
+import { loadMocap, mocapStep, loadAct, actStep, headLook } from './avatar-mocap.js';
 import { buildTail } from './hair-tail.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
@@ -170,38 +170,59 @@ function poseHand(B, s, P) {
 const MAP = [['legs', 0, 'thigh_r'], ['knees', 0, 'calf_r'], ['feet', 0, 'foot_r'], ['legs', 1, 'thigh_l'], ['knees', 1, 'calf_l'], ['feet', 1, 'foot_l'],
   ['arms', 0, 'upperarm_r'], ['elbows', 0, 'lowerarm_r'], ['hands', 0, 'hand_r'], ['arms', 1, 'upperarm_l'], ['elbows', 1, 'lowerarm_l'], ['hands', 1, 'hand_l']];
 // 撲救中接球（12-09 使用者「魚躍出去到落地中間少了接球的動作」「側坐也沒有接球」）：撲救時遊戲不給碰球種類（公仔靠撲救姿勢伸手），
-//   動捕的手是超人飛、手撐地 → 在動捕的上身上套定案墊球手型（並拳），整組平台先繞兩肩連線轉、再用胸口左右轉，對準 D（世界方向）；w＝比重
+//   動捕的手是超人飛、手撐地 → 在動捕的上身上套定案墊球手型（並拳）。
+//   12-09 使用者「平台要對準真正的球」「側坐接球平台要面對球，用之前接球手改變角度的方式」：
+//   A＝平台伸過去的方向（有球就對準 av._db＝07-net.js avDiveBall 預測要碰球的點；沒有就照動作預設方向 D）；
+//   平台的面朝球飛來的方向（往上偏一點）＝跟接球手轉角度一樣：上身轉、球那側的肩膀壓低（spine_01～03 分攤，最多約 63 度），再把手臂繞兩肩連線轉到 A；頭看球。w＝比重、fy＝地板高度
 const UPV = new THREE.Vector3(0, 1, 0);
-function diveBump(R, root, w, D) {
+function diveBump(R, root, w, D, av, fy, bf = 1) {
   const bp = BUMP_POSE[R.T.s], B = R.B; if (!bp || w < 0.01) return;
-  const names = [...Object.keys(bp), 'spine_03'], q0 = names.map(n => B[n].quaternion.clone());
+  const names = [...Object.keys(bp), 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head'], q0 = names.map(n => B[n].quaternion.clone());
   for (const n in bp) B[n].quaternion.copy(bp[n]);
   root.updateMatrixWorld(true);
   const mid = () => { const SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r); return [SL.clone().sub(SR).normalize(), SL.add(SR).multiplyScalar(0.5)]; };
   const plat = (S) => wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).sub(S);
-  const pitch = () => {   // 手臂繞兩肩連線轉（兩手相對位置不變）
-    const [ax, S] = mid(), C = plat(S), T = D.clone(); C.addScaledVector(ax, -C.dot(ax)); T.addScaledVector(ax, -T.dot(ax));
-    if (C.lengthSq() < 1e-6 || T.lengthSq() < 1e-6) return; C.normalize(); T.normalize();
-    let a = Math.acos(Math.max(-1, Math.min(1, C.dot(T)))); if (new THREE.Vector3().crossVectors(C, T).dot(ax) < 0) a = -a;
-    a = Math.max(-2.6, Math.min(2.6, a)); rotWorld(B.upperarm_l, ax, a); rotWorld(B.upperarm_r, ax, a); root.updateMatrixWorld(true);
-  };
-  pitch();
-  { const [, S] = mid(), C = plat(S).setY(0), T = D.clone().setY(0);   // 左右還差多少：上身繞垂直軸轉（最多約 50 度）
-    if (C.lengthSq() > 1e-4 && T.lengthSq() > 1e-4) { C.normalize(); T.normalize(); let a = Math.atan2(C.x * T.z - C.z * T.x, C.dot(T)); a = -Math.max(-0.9, Math.min(0.9, a));
-      rotWorld(B.spine_03, UPV, a); root.updateMatrixWorld(true); pitch(); } }
+  let [ax, S] = mid();
+  const bw = av._db ? Math.min(1, av._dbw || 0) * bf : 0, A = D.clone().normalize();
+  if (bw > 0.01) { const tb = av._db.clone().sub(S); if (tb.lengthSq() > 1e-4) A.lerp(tb.normalize(), bw).normalize(); }
+  if (A.y > 0.2) { const h = Math.hypot(A.x, A.z); if (h > 1e-4) { const k = Math.sqrt(1 - 0.04) / h; A.set(A.x * k, 0.2, A.z * k); } }   // 墊球平台不會舉到肩膀以上（球比肩膀高就平伸過去）
+  { const L = plat(S).length();   // 不穿地：手伸到的地方不低於地板上 6 cm
+    if (fy != null && L > 0.05 && S.y + A.y * L < fy + 0.06) { const yy = Math.max(-1, Math.min(1, (fy + 0.06 - S.y) / L)), h = Math.hypot(A.x, A.z), k = h > 1e-4 ? Math.sqrt(Math.max(0, 1 - yy * yy)) / h : 0; A.set(A.x * k, yy, A.z * k).normalize(); } }
+  // 兩肩連線要跟 A 垂直；有球：平台的面（＝A × 兩肩連線）朝球飛來的方向 → 兩肩連線＝N × A
+  let ax2 = ax.clone().addScaledVector(A, -ax.dot(A));
+  if (bw > 0.01 && av._dbv && av._dbv.lengthSq() > 1) {
+    const N = av._dbv.clone().normalize().negate().addScaledVector(UPV, 0.6); N.addScaledVector(A, -N.dot(A));
+    if (N.lengthSq() > 1e-3) { const a2 = N.normalize().cross(A).normalize(); if (a2.dot(ax) > 0.1) ax2.lerp(a2.multiplyScalar(ax2.length()), bw); }
+  }
+  if (ax2.lengthSq() > 1e-6) {
+    ax2.normalize(); const q = new THREE.Quaternion().setFromUnitVectors(ax, ax2), sw = Math.sqrt(Math.max(0, 1 - q.w * q.w));
+    let ang = 2 * Math.atan2(sw, Math.abs(q.w)); if (ang > 1e-3 && sw > 1e-6) { const axis = new THREE.Vector3(q.x, q.y, q.z).multiplyScalar((q.w < 0 ? -1 : 1) / sw); ang = Math.min(ang, 1.1);
+      for (const [n, k] of [['spine_01', 0.25], ['spine_02', 0.35], ['spine_03', 0.4]]) rotWorld(B[n], axis, ang * k); root.updateMatrixWorld(true); }
+  }
+  // 手臂繞兩肩連線轉到 A（兩手相對位置不變）
+  { const [ax3, S3] = mid(), C = plat(S3), T = A.clone(); C.addScaledVector(ax3, -C.dot(ax3)); T.addScaledVector(ax3, -T.dot(ax3));
+    if (C.lengthSq() > 1e-6 && T.lengthSq() > 1e-6) { C.normalize(); T.normalize(); let a = Math.acos(Math.max(-1, Math.min(1, C.dot(T)))); if (new THREE.Vector3().crossVectors(C, T).dot(ax3) < 0) a = -a;
+      a = Math.max(-2.6, Math.min(2.6, a)); rotWorld(B.upperarm_l, ax3, a); rotWorld(B.upperarm_r, ax3, a); root.updateMatrixWorld(true); } }
+  headLook(R, bw > 0.01 ? av._db.clone().sub(wpos(B.head)) : A, 1, 0.9);   // 頭看球
   const qb = names.map(n => B[n].quaternion.clone());
   names.forEach((n, j) => B[n].quaternion.slerpQuaternions(q0[j], qb[j], Math.min(1, w)));
   root.updateMatrixWorld(true);
+  // 手不穿地板：平台和動捕手型中間換的時候手臂會掃到地板下 → 那隻手臂繞肩膀往上抬到剛好貼地
+  if (fy != null) for (const x of ['l', 'r']) {
+    const sh = wpos(B['upperarm_' + x]), hd = wpos(B['hand_' + x]), el = wpos(B['lowerarm_' + x]), lo = hd.y - 0.03 < el.y - 0.04 ? hd : el, p = fy + 0.01 - (lo.y - (lo === hd ? 0.03 : 0.04));
+    if (p > 0.005) { const v = lo.clone().sub(sh), k = v.clone().cross(UPV); if (k.lengthSq() > 1e-6) { rotWorld(B['upperarm_' + x], k.normalize(), Math.asin(Math.min(1, p / v.length()))); root.updateMatrixWorld(true); } }
+  }
 }
 // 全身最低點的高度（世界座標）：身體各部位照粗細、頭、鞋底
-function lowest(R, ds) {
+function lowest(R, ds, noArms = false) {   // noArms：手臂等一下會被換掉（撲救墊球平台），不算
   const B = R.B, T = R.T; let low = Infinity;
-  for (const [n, r] of FLOOR) low = Math.min(low, wpos(B[n], V2).y - r * ds);
+  for (const [n, r] of FLOOR) if (!noArms || !ARM_FLOOR.has(n)) low = Math.min(low, wpos(B[n], V2).y - r * ds);
   // 日系頭比原本的頭大：頭的中心在頭骨頭往頭頂方向約 11 cm、半徑約 14 cm（側滾翻倒過來時頭頂才不會穿進地板）
   { const hp = wpos(B.head, V1), up = V2.copy(hp).sub(wpos(B.neck_01, new THREE.Vector3())).normalize(); low = Math.min(low, hp.y + up.y * 0.11 * ds - 0.14 * ds); }
   for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) low = Math.min(low, wpos(B[n], V2).y - T.footR[n] * ds);
   return low;
 }
+const ARM_FLOOR = new Set(['hand_l', 'hand_r', 'lowerarm_l', 'lowerarm_r', 'upperarm_l', 'upperarm_r']);
 const FLOOR = [['clavicle_l', 0.08], ['clavicle_r', 0.08], ['thigh_l', 0.09], ['thigh_r', 0.09], ['spine_01', 0.12], ['pelvis', 0.12], ['spine_02', 0.12], ['spine_03', 0.13], ['head', 0.12], ['neck_01', 0.08], ['hand_l', 0.03], ['hand_r', 0.03], ['lowerarm_l', 0.04], ['lowerarm_r', 0.04], ['upperarm_l', 0.06], ['upperarm_r', 0.06], ['calf_l', 0.06], ['calf_r', 0.06]];
 
 async function loadTpl(s) {
@@ -1385,7 +1406,7 @@ export function driveReal(av, dt) {
   if (OBST) netPush(R, g, ds);
   footStep(av, R, dt, gs);   // 腳步：踩地的腳釘住、照移動方向跨步（貼地、網子推開之後才放腳）
   mocapStep(av, R, dt);   // 一般姿勢移動時改用真人動捕（2026-12-09）
-  actStep(av, R, dt, () => { root.updateMatrixWorld(true); return lowest(R, ds); }, (w, D) => diveBump(R, root, w, D));   // 撲救改用真人動捕（12-09）
+  actStep(av, R, dt, (na) => { root.updateMatrixWorld(true); return lowest(R, ds, na); }, (w, D, fy, bf) => diveBump(R, root, w, D, av, fy, bf));   // 撲救改用真人動捕（12-09）
   halfHips(B);
   // 6. 衣服下擺、項鍊的慣性
   clothStep(R, dt); neckStep(R, dt);

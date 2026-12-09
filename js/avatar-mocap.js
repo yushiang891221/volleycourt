@@ -181,18 +181,45 @@ function actFill(S, t, acc, hp) {
   return g;
 }
 // driveReal 最後呼叫（動捕移動之後）；low()＝全身最低點的高度（avatar-real.js 的貼地用的同一套）
+// 兩節腿 IK（弓箭步壓低重心用）：小腿照原本彎的方向多彎／伸直、大腿轉到讓腳踝到 T；腳掌的世界方向不變。lat＝人物的左手方向（腿伸直時膝蓋往前彎）
+const IKQ = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()], IKV = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+function rotW(b, axis, ang) { const w = b.getWorldQuaternion(IKQ[0]).invert(); b.quaternion.multiply(IKQ[1].setFromAxisAngle(IKV[3].copy(axis).applyQuaternion(w).normalize(), ang)); b.updateMatrixWorld(true); }
+function legIK(th, ca, ft, T, lat) {
+  const H = th.getWorldPosition(IKV[0]), K = ca.getWorldPosition(IKV[1]), A = ft.getWorldPosition(IKV[2]), fq = ft.getWorldQuaternion(new THREE.Quaternion());
+  const a = K.distanceTo(H), b = A.distanceTo(K), cur = A.distanceTo(H), d = Math.min(a + b - 1e-3, Math.max(Math.abs(a - b) + 1e-3, T.distanceTo(H)));
+  const ang = (x) => Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - x * x) / (2 * a * b))));
+  const n = new THREE.Vector3().crossVectors(K.clone().sub(H), A.clone().sub(K)); if (n.lengthSq() < 1e-8 || n.dot(lat) < 0) n.copy(lat); n.normalize();
+  rotW(ca, n, ang(cur) - ang(d));   // 繞膝蓋轉軸：正＝多彎
+  const A2 = ft.getWorldPosition(new THREE.Vector3()).sub(th.getWorldPosition(IKV[0])), q = new THREE.Quaternion().setFromUnitVectors(A2.normalize(), T.clone().sub(IKV[0]).normalize());
+  const pw = th.parent.getWorldQuaternion(IKQ[2]).invert(); th.quaternion.copy(pw.multiply(q.multiply(th.getWorldQuaternion(IKQ[0])))); th.updateMatrixWorld(true);
+  ft.quaternion.copy(ca.getWorldQuaternion(IKQ[0]).invert().multiply(fq)); ft.updateMatrixWorld(true);
+}
+// 頭轉向 F（世界方向）：脖子 45%、頭 55%；最多轉 maxA 弧度，再把頭擺正（不歪頭）。撲救接球看球、魚躍趴地後看前面
+const HQ = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()], HV = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+export function headLook(R, F, w, maxA = 1.3) {
+  const B = R.B, C = R.T.C; if (!C || !C.head || !B.neck_01 || w < 0.01 || F.lengthSq() < 1e-8) return;
+  const face = () => { const q = B.head.getWorldQuaternion(HQ[0]).multiply(HQ[1].copy(C.head).invert()); return [HV[0].set(0, 0, 1).applyQuaternion(q), HV[1].set(0, 1, 0).applyQuaternion(q)]; };
+  const turn = (axis, a) => { for (const [n, k] of [['neck_01', 0.45], ['head', 0.55]]) rotW(B[n], axis, a * k); };
+  const t = HV[2].copy(F).normalize(), [f] = face(); let a = f.angleTo(t);
+  if (a > 1e-3) { const ax = new THREE.Vector3().crossVectors(f, t); if (ax.lengthSq() > 1e-10) turn(ax.normalize(), Math.min(a, maxA) * w); }
+  const [f2, u] = face(), up = new THREE.Vector3(0, 1, 0).addScaledVector(f2, -f2.y); if (up.lengthSq() < 1e-4) return; up.normalize();   // 擺正：頭頂朝上
+  const u2 = u.clone().addScaledVector(f2, -u.dot(f2)); if (u2.lengthSq() < 1e-4) return; u2.normalize();
+  let r = Math.acos(Math.max(-1, Math.min(1, u2.dot(up)))); if (new THREE.Vector3().crossVectors(u2, up).dot(f2) < 0) r = -r;
+  turn(f2.clone(), Math.max(-0.8, Math.min(0.8, r)) * w);
+}
 export function actStep(av, R, dt, low, bump) {
-  const V = MOCAP.view, fa = V ? 1 : Math.min(1, av._fa || 0), T = R.T, B = R.B, root = R.root, g = av.g;
+  const V = MOCAP.view, f0 = Math.min(1, av._fa || 0), fa = V ? 1 : av._fOn ? 1 - (1 - f0) ** 2.5 : f0, T = R.T, B = R.B, root = R.root, g = av.g;   /* 撲出去時淡入快一點（弓箭步才看得到），結束時照原本速度淡出 */
   if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || !ACT.seq))) return 0;
   const ds = R.ds || 1, acc = R.actAcc || (R.actAcc = new Float32Array(ACT.bones.length * 4));
-  let yaw = 0, gw = 0, dd = 0, rw = 0, aim = null, sg = 1;
+  let yaw = 0, gw = 0, dd = 0, rw = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0;
   if (V) { const c = ACT.clips[V.k]; sampleAt(c, V.f, acc, HP); yaw = V.yaw || 0; gw = V.g || 0; }
   else {
     const d = av._fd || 0, sn = Math.sin(d), side = av._ff === true ? false : av._ff === false ? true : Math.abs(sn) > 0.6 || Math.cos(d) < -0.3;
     const S = side ? ACT.seq[sn >= 0 ? 'sideL' : 'sideR'] : ACT.seq.fwd, t = av._ft || 0;
     if (!S) return 0;
     yaw = side ? Math.max(-1, Math.min(1, Math.atan2(Math.sin(d - (sn >= 0 ? 1 : -1) * Math.PI / 2), Math.cos(d - (sn >= 0 ? 1 : -1) * Math.PI / 2)))) : d;
-    gw = actFill(S, t, acc, HP); dd = keyAt(S.d, t); rw = keyAt(S.rw, t) * Math.min(1, fa * 3);   /* 撲救剛開始整體還在淡入（0.1 秒才一半），手型不跟著打折，不然手指半握像爪子 */ aim = S.aim; sg = side && sn < 0 ? -1 : 1;
+    gw = actFill(S, t, acc, HP); dd = keyAt(S.d, t); rw = keyAt(S.rw, t) * Math.min(1, fa * 3);   /* 撲救剛開始整體還在淡入，手型不跟著打折，不然手指半握像爪子 */ aim = S.aim; sg = side && sn < 0 ? -1 : 1;
+    lo = keyAt(S.lo, t) * ds; ln = keyAt(S.ln, t); hf = keyAt(S.hf, t); cl = keyAt(S.cl, t); pt = keyAt(S.pt, t); bf = S.bf ? keyAt(S.bf, t) : 1; hy = keyAt(S.hy, t); hw = keyAt(S.hw, t); pf = keyAt(S.pf, t);
   }
   const gp = g.getWorldPosition(V1).clone(), gq = g.getWorldQuaternion(Q4), gY = Q3.copy(gq).multiply(QY.setFromAxisAngle(YAX, yaw));
   const bones = ACT.bones, cur = R.actCur || (R.actCur = bones.map(() => new THREE.Quaternion())), nw = R.actNw || (R.actNw = bones.map(() => new THREE.Quaternion()));
@@ -206,16 +233,40 @@ export function actStep(av, R, dt, low, bump) {
     if (fa >= 0.999) W.copy(Q2); else W.copy(cur[b]).slerp(Q2, fa);
     B[n].quaternion.copy(par[b] < 0 ? pw : nw[par[b]]).invert().multiply(W);
   }
-  // 接球：撲出去到落地前套墊球手型（S.rw＝[[遊戲秒, 比重]...]；S.aim＝平台方向 [往前, 往撲的那側, 往上]，魚躍的「前」＝撲的方向）
-  if (bump && rw > 0.01 && aim) { root.updateMatrixWorld(true); bump(rw, new THREE.Vector3(aim[1] * sg, aim[2], aim[0]).normalize().applyQuaternion(gY)); }
-  // 位置：髖放在撲的方向上 dd 的地方、高度照動作（我們的人比較高 → 照站直的髖高換算）；再照貼地權重把最低點放到地上（不穿地）
+  const gY2 = gY.clone(), lat = new THREE.Vector3(1, 0, 0).applyQuaternion(gY2);
+  if (Math.abs(pt) > 0.005) rotW(B[bones[0]], lat, pt * fa);   // 整個人往前傾（正＝頭朝下）：魚躍落地胸口先貼地，再慢慢放平讓腹部、髖、大腿、膝蓋、腳依序著地
+  // 位置：髖放在撲的方向上 dd 的地方、高度照動作（我們的人比較高 → 照站直的髖高換算）
   root.updateMatrixWorld(true);
   const hip = B.thigh_l.getWorldPosition(new THREE.Vector3()).add(B.thigh_r.getWorldPosition(V2)).multiplyScalar(0.5), hip0 = hip.clone();
-  const off = V2.set(0, 0, dd * ds).applyQuaternion(gY);
-  const want = new THREE.Vector3(gp.x + off.x, gp.y + 0.022 + HP[1] / (DATA.rest.Hips || 1.04) * T.hip0 * ds, gp.z + off.z);
+  const off = V2.set(0, 0, dd * ds).applyQuaternion(gY2);
+  let wy = gp.y + 0.022 + HP[1] / (DATA.rest.Hips || 1.04) * T.hip0 * ds;
+  if (hw > 0.001) wy += (gp.y + 0.022 + hy * T.hip0 * ds - wy) * Math.min(1, hw);   // hy＝直接指定髖高（站直髖高的幾倍）：魚躍從弓箭步飛出去髖只往下、不再抬高
+  const want = new THREE.Vector3(gp.x + off.x, wy, gp.z + off.z);
   root.position.add(g.worldToLocal(want.clone()).sub(g.worldToLocal(hip.clone()))); root.updateMatrixWorld(true);
-  const need = gp.y + 0.022 - low();
+  // 弓箭步（12-09 使用者：撲之前重心壓低、一腳跨出去、胸口貼近大腿）：跨步落地後整個人往下壓 lo 公尺，兩隻腳用 IK 留在原本踩的地方（前膝彎深、後腳往後伸）
+  if (lo > 0.005) {
+    const tg = ['l', 'r'].map(x => B['foot_' + x].getWorldPosition(new THREE.Vector3()));
+    root.position.y -= lo * fa / (g.scale.y || 1); root.updateMatrixWorld(true); ['l', 'r'].forEach((x, i) => legIK(B['thigh_' + x], B['calf_' + x], B['foot_' + x], tg[i], lat));
+  }
+  // 身體彎的形狀：ln＝上身往前彎（正＝胸口往下：弓箭步胸口貼大腿、飛出去身體往上拱；負＝往後仰）、cl＝兩腿往後抬（正＝落地時腳翹起來、身體往下凹；負＝飛的時候腳放低）
+  if (Math.abs(ln) > 0.005) for (const [n, k] of [['spine_01', 0.3], ['spine_02', 0.35], ['spine_03', 0.35]]) rotW(B[n], lat, ln * k * fa);
+  if (Math.abs(cl) > 0.005) for (const x of ['l', 'r']) rotW(B['thigh_' + x], lat, cl * fa);
+  // 蹬地（pf）：弓箭步往前飛出去時，前腳（往撲的方向最前面那隻）釘在原地，身體往前、腿伸直了腳才離地（不會一換姿勢就單腳站直把人撐高）
+  if (pf > 0.01) {
+    if (!R.actPl) { const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(gY2), ps = ['l', 'r'].map(x => B['foot_' + x].getWorldPosition(new THREE.Vector3())), i = ps[0].dot(fw) >= ps[1].dot(fw) ? 0 : 1; R.actPl = { x: i ? 'r' : 'l', p: ps[i] }; }
+    const x = R.actPl.x; legIK(B['thigh_' + x], B['calf_' + x], B['foot_' + x], B['foot_' + x].getWorldPosition(new THREE.Vector3()).lerp(R.actPl.p, Math.min(1, pf)), lat);
+  } else R.actPl = null;
+  // 貼地：照貼地權重把最低點放到地上（不穿地）
+  const need = gp.y + 0.022 - low(rw > 0.5);   /* 兩手要換成墊球平台時，動捕手伸到地上的位置不算（不然弓箭步壓不低） */
   root.position.y += (gw * need + (1 - gw) * Math.max(0, need)) / (g.scale.y || 1); root.updateMatrixWorld(true);
   if (fa < 0.999) { const now = B.thigh_l.getWorldPosition(new THREE.Vector3()).add(B.thigh_r.getWorldPosition(V2)).multiplyScalar(0.5), mix = now.clone().sub(hip0).multiplyScalar(fa).add(hip0); root.position.add(g.worldToLocal(mix.clone()).sub(g.worldToLocal(now.clone()))); root.updateMatrixWorld(true); }
+  // 接球：撲出去到落地前套墊球手型（S.rw＝[[遊戲秒, 比重]...]；S.aim＝沒有球時平台的方向 [往前, 往撲的那側, 往上]，魚躍的「前」＝撲的方向）；人放好位置、貼地之後才對準球（手臂碰到地板 diveBump 自己往上抬，不會把人撐高）
+  if (bump && rw > 0.01 && aim) bump(rw, new THREE.Vector3(aim[1] * sg, aim[2], aim[0]).normalize().applyQuaternion(gY2), gp.y + 0.022, bf);   /* bf＝跟著球的比重（魚躍落地後不再對準球，兩手往前貼地） */
+  // 頭（12-09 使用者：頭一直看前面、盯著球）：整個撲救都朝撲的方向看（稍微往下），球在前面就盯著球；不要像動捕一樣臉轉到側邊
+  if (hf > 0.01) {
+    const F = new THREE.Vector3(0, -0.3, 0.95).applyQuaternion(gY2).normalize();
+    if (av._db && (av._dbw || 0) > 0.01) { const hb = av._db.clone().sub(B.head.getWorldPosition(new THREE.Vector3())); if (hb.lengthSq() > 1e-4 && hb.normalize().dot(F) > 0.3) F.lerp(hb, Math.min(1, av._dbw)).normalize(); }
+    headLook(R, F, hf * fa); root.updateMatrixWorld(true);
+  }
   return fa;
 }
