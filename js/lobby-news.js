@@ -4,7 +4,7 @@
 import { WEEK_ON, TEST_SITE, WEEK_END, WEEK_END_TEXT } from './ball-look.js';
 
 // 12-07 使用者：不用編號、最新的在最上面（七天活動 → 網址更新 → 維護公告 → 作者的話）；封底跟著那一則走，不跟位置
-const ORDER = ['七天', '網址', '維護', '作者'], COVER_OF = ['作者', '維護', '網址', '七天'];
+const ORDER = ['娛樂', '七天', '網址', '維護', '作者']   /* 12-09 娛樂模式公告放最上面 */, COVER_OF = ['作者', '維護', '網址', '七天'];
 // 12-07 使用者：左邊每封信底下有封底圖＋標題，用宣傳片的海報風背景（橘紅、青綠、球黃、深藍、米白＋網點、球場線、大圓弧）
 //   用程式畫（不用另外下載圖檔），一則一種：作者＝橘紅＋米白圓弧、維護＝深藍＋黃圓弧、網址＝青綠＋球場、七天＝球黃＋球場線
 const PO = { CLAY: '#D8583A', CLAY2: '#B9432A', TEAL: '#1E9489', TEAL2: '#14736B', SUN: '#FFB81C', SUN2: '#F29A00', NAVY: '#0B1B3A', NAVY2: '#1B3366', CREAM: '#FFF4DF', INK: '#101723' };
@@ -72,8 +72,9 @@ function build() {
     const id = it.h.textContent.trim();
     const b = mk('button', 'news-row' + (read.includes(id) ? '' : ' unread')); b.type = 'button'; b.setAttribute('role', 'tab');
     const ci = COVER_OF.findIndex((k) => it.h.textContent.includes(k)), cv = COVERS[(ci < 0 ? i : ci) % COVERS.length], url = cover(ci < 0 ? i : ci);
-    if (url) b.style.backgroundImage = `url(${url})`;
-    if (cv.dark) b.classList.add('dark');
+    const img = it.h.dataset?.cover;   /* 12-09：h3 上寫 data-cover＝用那張圖當封底（不用程式畫的） */
+    if (img) b.style.backgroundImage = `url(${img})`; else if (url) b.style.backgroundImage = `url(${url})`;
+    if (cv.dark && !img) b.classList.add('dark');
     const tt = mk('span', 'news-tt'); tt.textContent = [...it.h.childNodes].filter((n) => !(n.nodeType === 1 && n.getAttribute('aria-hidden') === 'true')).map((n) => n.textContent).join('').trim();   // 封底上的標題只放字（不放表情符號）
     b.append(tt, mk('i', 'news-dot'));
     const page = mk('article', 'news-page'); page.hidden = true; page.append(it.h, ...it.body);
