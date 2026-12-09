@@ -3,7 +3,8 @@
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // d：伺服器送出的結算（vm / e:'result'）；roomId：玩家在房間裡的 id。回傳 record_match_for 要的參數，不該記就回 null
-export function recordFor(d, roomId) {
+// ctx（12-09 七天任務）：{ fun: 房間的娛樂模式, ai: AI 的 id 清單 }——記進 perf.fun（娛樂模式）、perf.vh（對面隊伍有真人）
+export function recordFor(d, roomId, ctx = null) {
   if (!d || typeof d.id !== 'string' || !Array.isArray(d.team)) return null;
   const team = d.team.findIndex((t) => Array.isArray(t) && t.includes(roomId)); if (team < 0) return null;   // 觀眾不記
   const multi = (d.six || d.bo > 1) && Array.isArray(d.sets), A = multi ? d.sets : d.sc;
@@ -12,6 +13,8 @@ export function recordFor(d, roomId) {
   const hp = (d.perf && d.perf[roomId]) || {}, my = (d.rate && d.rate[roomId]) || null, mvp = d.mvp === roomId;
   const perf = { rt: my ? clamp(my.rt | 0, 0, 100) : undefined, mvp, k: hp.k | 0, kc: hp.kc | 0, b: hp.b | 0, a: hp.a | 0, e: hp.e | 0, kl: hp.kl | 0, ks: hp.ks | 0, fs: hp.fs | 0, md: hp.md | 0, qk: hp.qk | 0, ss: hp.ss | 0, as: hp.as | 0, wall: !!hp.wall, cb: Array.isArray(d.cb) ? d.cb[team] | 0 : 0 };
   if (perf.rt === undefined) delete perf.rt;
+  if (ctx && ['dark', 'cloth', 'items'].includes(ctx.fun)) perf.fun = ctx.fun;
+  if (ctx && Array.isArray(ctx.ai)) { const opp = d.team[1 - team]; if (Array.isArray(opp) && opp.some((id) => typeof id === 'string' && id !== roomId && !ctx.ai.includes(id))) perf.vh = true; }
   if (d.six && d.team.every((ids) => ids.length === 6) && ['OH', 'S', 'MB', 'OPP'].includes(d.roles?.[roomId])) perf.role = d.roles[roomId];
   return { p_match: d.id, p_level: [3, 4, 5].includes(d.lv) ? d.lv : 3, p_human: !!d.human, p_won: won, p_sets: sets, p_points: [15, 20, 25].includes(d.pts) ? d.pts : 25, p_seconds: clamp(d.sec | 0, 60, 4 * 3600), p_perf: perf };
 }

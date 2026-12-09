@@ -207,7 +207,7 @@ PAGES.content = {
   async week(data) {
     const body = $('#c-body'), r = data || await api('content/week').catch((er) => ({ error: er.message }));
     if (r.error) { body.innerHTML = errBox(r.error); return; }
-    const TT = { login: '進入大廳', play: '打完幾場比賽', win: '贏幾場', kill: '扣球得分', block: '攔網得分', ace: '發球得分', assist: '助攻', perfect: '完美接球', mvp: '拿 MVP' };
+    const TT = { login: '進入大廳', play: '打完幾場比賽', win: '贏幾場', kill: '扣球得分', block: '攔網得分', ace: '發球得分', assist: '助攻', perfect: '完美接球', mvp: '拿 MVP', fun: '玩娛樂模式', pvp: '跟真人對戰' };
     const canon = (v) => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, canon(v[x])])) : v;
     const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
     const draft = JSON.parse(JSON.stringify(r.plan || [])); let end = r.end || r.webEnd || '';

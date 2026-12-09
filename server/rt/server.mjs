@@ -114,7 +114,7 @@ function roomJoin(ws, name, id, player, b = false) {
           rk.started = Date.now();
         }
         hosts.get(name)?.stop();   // 每次開賽都用全新的一份比賽，不沿用上一場（或上一次失敗）的殘留
-        const h = new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: 'score-limit', sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id) })); rankedResult(name, rk, d, set); } }, (...a) => console.log('[比賽]', name, ...a)); hosts.set(name, h);
+        const h = new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set, { fun: h.fun, ai: [...(h.g?.VM?.ai?.keys?.() || [])] }); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: 'score-limit', sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id) })); rankedResult(name, rk, d, set); } }, (...a) => console.log('[比賽]', name, ...a)); hosts.set(name, h);
         h.owner = me.id;   // 開賽的房主（道具模式的電腦滑倒只收他送的）
         try { h.start({ ...m.d, requireFrameAck: !!rk && m.d?.frameAck === 1 }); } catch (e) {
           console.warn('[比賽] 開賽失敗', name, e && e.stack || e); h.stop(); hosts.delete(name);
@@ -163,12 +163,12 @@ function leftMidMatch(name, set, me) {
 // 12-05 資安：伺服器裁判打完，由伺服器替房間裡每位真人記戰績（經驗、金幣），結果只私下傳給本人（網頁收到 rec:'srv' 就不自己記）
 const recorded = new Map();   // 比賽 id → 時間：同一場重播結算時不要再記一次
 setInterval(() => { const t = Date.now(); for (const [k, at] of recorded) if (t - at > 3600000) recorded.delete(k); }, 600000).unref();
-function serverRecord(name, d, set) {
+function serverRecord(name, d, set, ctx = null) {
   if (recorded.has(d.id)) { for (const ws of set) if (ws.readyState === 1) ws.send(JSON.stringify({ k: 'm', t: 'match-reward', d: { id: d.id, ok: true, r: { dup: true } }, f: HOST_ID })); return; }   /* 重播結算：告訴網頁這場已經記過 */
   recorded.set(d.id, Date.now());
   for (const ws of set) {
     const me = ws.meta; if (!me || me.replaced || !/^[0-9a-f-]{36}$/i.test(me.player || '')) continue;
-    const args = recordFor(d, me.id); if (!args) continue;
+    const args = recordFor(d, me.id, ctx); if (!args) continue;
     recordMatchFor(me.player, args)
       .then(r => { if (ws.readyState === 1) ws.send(JSON.stringify({ k: 'm', t: 'match-reward', d: { id: d.id, ok: true, r }, f: HOST_ID })); })
       .catch(e => { console.warn('[戰績] 記錄失敗', name, e.message); if (ws.readyState === 1) ws.send(JSON.stringify({ k: 'm', t: 'match-reward', d: { id: d.id, ok: false, why: /daily/.test(e.message) ? 'daily' : 'fail' }, f: HOST_ID })); });

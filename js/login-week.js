@@ -10,6 +10,7 @@ import { LIMITED_TEES } from './jersey-limited.js';
 const TASK = {
   login: () => '進入大廳', play: (n) => `打完 ${n} 場比賽`, win: (n) => `贏 ${n} 場比賽`, kill: (n) => `扣球得 ${n} 分`,
   block: (n) => `攔網得 ${n} 分`, ace: (n) => `發球得 ${n} 分`, assist: (n) => `助攻 ${n} 次`, perfect: (n) => `完美接球 ${n} 次`, mvp: (n) => `拿到 ${n} 次 MVP`,
+  fun: (n) => `玩 ${n} 場娛樂模式`, pvp: (n) => `跟真人玩家對戰 ${n} 場`,   // 12-09 第 4～7 天（supabase/041）
 };
 // 12-07 第 1 天多送耳罩式耳機（6 色）、第 7 天多送限量黑 T（4 款字）：領過的天數記在本機，裝備面板照這個決定要不要出現（js/ball-look.js 的 weekGot）
 const EXTRA = { 1: { name: '耳罩式耳機', icon: '🎧' }, 7: { name: '限量 T 恤', icon: '👕' } };

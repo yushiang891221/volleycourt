@@ -10,7 +10,7 @@ import { REPO, ADMIN, DATA, readText, readJson, writeJson, backup, touch, patchF
 import { othersGet } from './content-misc.mjs';
 
 const SQL_DIR = path.join(REPO, 'supabase'), STATE = path.join(DATA, '七天任務.json');
-export const TASK_TYPES = ['login', 'play', 'win', 'kill', 'block', 'ace', 'assist', 'perfect', 'mvp'];
+export const TASK_TYPES = ['login', 'play', 'win', 'kill', 'block', 'ace', 'assist', 'perfect', 'mvp', 'fun', 'pvp'];   // 12-09 fun 娛樂模式、pvp 跟真人對戰（supabase/041）
 const canon = (v) => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v;
 const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 const sqlFiles = () => fs.readdirSync(SQL_DIR).filter((f) => /^\d+_.*\.sql$/.test(f)).sort();
