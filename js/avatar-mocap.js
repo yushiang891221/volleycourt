@@ -145,7 +145,7 @@ export function mocapStep(av, R, dt) {
 //     d＝[[遊戲秒, 髖往撲的方向離 av.g 多遠 m]...]（跟公仔的撲救一樣，遊戲的位置是手、球那一端）
 let ACT = null, ACT_LOADING = null;
 export function loadAct() {
-  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=1')).then(r => r.json()).then(j => {
+  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=5'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.H = Float32Array.from(c.h, v => v / 1000); delete c.q; delete c.h; delete c.lo; }
     ACT = j; return j;
   }).catch(e => { console.warn('[mocap] 撲救動作載入失敗，維持公仔撲救', e); return null; });
@@ -206,18 +206,38 @@ export function headLook(R, F, w, maxA = 1.3) {
   const u2 = u.clone().addScaledVector(f2, -u.dot(f2)); if (u2.lengthSq() < 1e-4) return; u2.normalize();
   let r = Math.acos(Math.max(-1, Math.min(1, u2.dot(up)))); if (new THREE.Vector3().crossVectors(u2, up).dot(f2) < 0) r = -r;
   turn(f2.clone(), Math.max(-0.8, Math.min(0.8, r)) * w);
+  neckClamp(R, Math.min(1, w * 3));
+}
+// 脖子活動範圍（12-09 使用者：側坐頭怪怪的扭曲）：頭相對胸口 左右轉 ≤55 度、抬頭 ≤80 度、低頭 ≤50 度、往肩膀歪 ≤25 度
+//   上面「看某個方向＋頭頂朝上」在身體側倒、彎很低時會要求脖子轉到人做不到的角度（側坐倒地時頭歪快 90 度、魚躍弓箭步頭往後仰 120 度）→ 超過就拉回範圍內
+const NECK = { yaw: 0.96, up: 1.4, down: 0.87, roll: 0.44 }, NQ = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
+function neckClamp(R, k) {
+  const B = R.B, C = R.T.C; if (!C.spine_03 || !B.spine_03 || k < 0.01) return;
+  const qc = B.spine_03.getWorldQuaternion(NQ[0]).multiply(NQ[1].copy(C.spine_03).invert()).clone(), qh = B.head.getWorldQuaternion(NQ[2]).multiply(NQ[3].copy(C.head).invert()).clone();
+  const r = qc.clone().invert().multiply(qh), f = new THREE.Vector3(0, 0, 1).applyQuaternion(r);
+  //   先抬頭低頭（在身體前後那個平面量，超過 90 度也量得準：胸口彎很低時頭往後仰）再左右轉
+  const yaw = Math.asin(Math.max(-1, Math.min(1, f.x))), pit = Math.atan2(f.y, f.z), y2 = Math.max(-NECK.yaw, Math.min(NECK.yaw, yaw)), p2 = Math.max(-NECK.down, Math.min(NECK.up, pit));
+  const qn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-p2, y2, 0, 'XYZ'));   // 只抬頭低頭、左右轉（不歪）的樣子
+  const ul = new THREE.Vector3(0, 1, 0).applyQuaternion(r).applyQuaternion(qn.clone().invert()), roll = Math.atan2(-ul.x, ul.y), r2 = Math.max(-NECK.roll, Math.min(NECK.roll, roll));
+  if (Math.abs(y2 - yaw) < 1e-3 && Math.abs(p2 - pit) < 1e-3 && Math.abs(r2 - roll) < 1e-3) return;
+  const want = qc.clone().multiply(qn.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), r2))), d = want.multiply(qh.invert());
+  if (d.w < 0) { d.x = -d.x; d.y = -d.y; d.z = -d.z; d.w = -d.w; }
+  const sw = Math.sqrt(Math.max(0, 1 - d.w * d.w)); if (sw < 1e-6) return;
+  const ax = new THREE.Vector3(d.x / sw, d.y / sw, d.z / sw), a = 2 * Math.atan2(sw, d.w) * k;
+  rotW(B.neck_01, ax, a * 0.45); rotW(B.head, ax, a * 0.55);
 }
 export function actStep(av, R, dt, low, bump) {
   const V = MOCAP.view, f0 = Math.min(1, av._fa || 0), fa = V ? 1 : av._fOn ? 1 - (1 - f0) ** 2.5 : f0, T = R.T, B = R.B, root = R.root, g = av.g;   /* 撲出去時淡入快一點（弓箭步才看得到），結束時照原本速度淡出 */
   if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || !ACT.seq))) return 0;
   const ds = R.ds || 1, acc = R.actAcc || (R.actAcc = new Float32Array(ACT.bones.length * 4));
-  let yaw = 0, gw = 0, dd = 0, rw = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0, sd = 0;
+  let yaw = 0, gw = 0, dd = 0, rw = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0, sd = 0, yw = 0;
   if (V) { const c = ACT.clips[V.k]; sampleAt(c, V.f, acc, HP); yaw = V.yaw || 0; gw = V.g || 0; }
   else {
     const d = av._fd || 0, sn = Math.sin(d), side = av._ff === true ? false : av._ff === false ? true : Math.abs(sn) > 0.6 || Math.cos(d) < -0.3;
     const S = side ? ACT.seq[sn >= 0 ? 'sideL' : 'sideR'] : ACT.seq.fwd, t = av._ft || 0;
     if (!S) return 0;
     yaw = side ? Math.max(-1, Math.min(1, Math.atan2(Math.sin(d - (sn >= 0 ? 1 : -1) * Math.PI / 2), Math.cos(d - (sn >= 0 ? 1 : -1) * Math.PI / 2)))) : d;
+    if (S.yw) { yw = keyAt(S.yw, t); yaw += yw; }   /* yw＝整個人額外轉向（弧度）：魚躍起身的動捕身體會往一邊轉約 50 度 → 轉回來正對撲的方向，頭才不用往旁邊撇 */
     gw = actFill(S, t, acc, HP); dd = keyAt(S.d, t); rw = keyAt(S.rw, t) * Math.min(1, fa * 3);   /* 撲救剛開始整體還在淡入，手型不跟著打折，不然手指半握像爪子 */ aim = S.aim; sg = side && sn < 0 ? -1 : 1; sd = side ? sg : 0;
     lo = keyAt(S.lo, t) * ds; ln = keyAt(S.ln, t); hf = keyAt(S.hf, t); cl = keyAt(S.cl, t); pt = keyAt(S.pt, t); bf = S.bf ? keyAt(S.bf, t) : 1; hy = keyAt(S.hy, t); hw = keyAt(S.hw, t); pf = keyAt(S.pf, t);
   }
@@ -258,7 +278,7 @@ export function actStep(av, R, dt, low, bump) {
   } else R.actPl = null;
   // 頭先轉向前面再算貼地（動捕的頭趴下時朝地板，等一下才會轉成看前面 → 先轉好，不然會被當成頭插進地板把整個人抬高，空中頓一下）
   const headF = () => {
-    const F = new THREE.Vector3(0, -0.3, 0.95).applyQuaternion(gY2).normalize();
+    const F = new THREE.Vector3(0, -0.3, 0.95).applyQuaternion(gY2).applyAxisAngle(YAX, -yw).normalize();   /* 看撲的方向（不跟著 yw 轉） */
     if (av._db && (av._dbw || 0) > 0.01) { const hb = av._db.clone().sub(B.head.getWorldPosition(new THREE.Vector3())); if (hb.lengthSq() > 1e-4 && hb.normalize().dot(F) > 0.3) F.lerp(hb, Math.min(1, av._dbw)).normalize(); }
     return F;
   };

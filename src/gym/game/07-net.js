@@ -851,7 +851,7 @@ function avDiveBall(av, dt) {
   let best = null, bd = 4.5;
   for (const m of LIVE_BALLS) { if (!m.parent || !ballShown(m)) continue; m.updateWorldMatrix(true, false); DB_F.setFromMatrixPosition(m.matrixWorld); const d = DB_F.distanceTo(DB_C); if (d < bd) { bd = d; best = m; DB_B.copy(DB_F); } }
   const LK = best && best.userData.lock, hv = best && best.userData.hv;
-  if (LK && LK.av === av) { (av._db || (av._db = new THREE.Vector3())).copy(LK.C); av._dbw = 1; return; }
+  if (LK && LK.av === av) { (av._db || (av._db = new THREE.Vector3())).copy(LK.C); av._dbw = clamp(1 - ((performance.now() - LK.t0) / 1000 - 0.2) / 0.25, 0, 1); return; }   // 碰到球之後只盯擊球點一下（約 0.2 秒後慢慢放掉）：碰球記錄會留約 1 秒，一直盯著，人滑過去之後頭就轉回去看後面地上（12-09 使用者：頭往右撇）
   if (hv && hv.lengthSq() > 1 && hv.dot(DB_F.copy(DB_C).sub(DB_B)) > 0) {
     let dc = bd; DB_F.copy(DB_B);   // 球路上第一個進到手搆得到（胸口 0.95 m 內）的點＝會碰到球的地方；一直搆不到就取最靠近的點
     for (let t = 0.02; t <= 0.5 && dc > 0.95; t += 0.02) { const x = DB_B.x + hv.x * t, y = Math.max(BALL_R, DB_B.y + hv.y * t - 4.9 * t * t), z = DB_B.z + hv.z * t, d = Math.hypot(x - DB_C.x, y - DB_C.y, z - DB_C.z); if (d < dc) { dc = d; DB_F.set(x, y, z); } }
