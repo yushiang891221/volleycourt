@@ -114,7 +114,7 @@ function roomJoin(ws, name, id, player, b = false) {
           rk.started = Date.now();
         }
         hosts.get(name)?.stop();   // 每次開賽都用全新的一份比賽，不沿用上一場（或上一次失敗）的殘留
-        const h = new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set, { fun: h.fun, ai: [...(h.g?.VM?.ai?.keys?.() || [])] }); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: 'score-limit', sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id) })); rankedResult(name, rk, d, set); } }, (...a) => console.log('[比賽]', name, ...a)); hosts.set(name, h);
+        const h = new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set, { fun: h.fun, ai: [...(h.g?.VM?.ai?.keys?.() || [])], late: h.lateLeft }); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: 'score-limit', sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id), late: [...(h.lateLeft?.keys() || [])] })); rankedResult(name, rk, d, set, h.lateLeft); } }, (...a) => console.log('[比賽]', name, ...a)); hosts.set(name, h);
         h.owner = me.id;   // 開賽的房主（道具模式的電腦滑倒只收他送的）
         try { h.start({ ...m.d, requireFrameAck: !!rk && m.d?.frameAck === 1 }); } catch (e) {
           console.warn('[比賽] 開賽失敗', name, e && e.stack || e); h.stop(); hosts.delete(name);
@@ -154,10 +154,20 @@ function leftMidMatch(name, set, me) {
   if ([...set].some(o => o.meta.id === me.id)) return;   /* 同一個人還有別的連線在房間裡 */
   const g = h.g, M = g.MREC;
   if (!M || !M.id || g.VM.phase === 'over' || !g.VM.team?.some(t => t.includes(me.id))) return;
+  // 2026-12-09 使用者：最後一分打完、結算還沒送出（等 3 秒多、播精華）就離開的人沒有結算 → 比賽已經分出勝負就不算中離，送結算時照樣替他記（serverRecord／rankedResult 的 late）
+  if (matchDecided(g.VM)) { (h.lateLeft ||= new Map()).set(me.id, me.player); console.log('[戰績] 分出勝負後離開，結算照記', name, me.id); return; }
   const perf = M.pf[me.id]; if (!perf) return;
   h.leftDone = h.leftDone || new Set(); if (h.leftDone.has(me.id)) return; h.leftDone.add(me.id);
   recordPartial(me.player, (M.id + ':left').slice(-64), Math.round((Date.now() - M.t0) / 1000), { ...perf })
     .then(r => { if (r) console.log('[成就] 中途離開照算', name, JSON.stringify(r)); }).catch(e => console.warn('[成就] 中途離開記錄失敗', e.message));
+}
+
+// 比賽是不是已經分出勝負（最後一分打完、還沒送結算的那幾秒）：照 engine/rules.js scorePoint 判斷結束的規則
+function matchDecided(VM) {
+  if (!VM || VM.phase === 'rally' || !Array.isArray(VM.sc)) return false;
+  if (VM.six || VM.bestOf > 1) return Array.isArray(VM.sets) && Math.max(...VM.sets) >= Math.ceil((VM.bestOf || 1) / 2);
+  const [a, b] = VM.sc, hi = Math.max(a, b), to = VM.to || 25;
+  return (hi >= to && Math.abs(a - b) >= 2) || hi >= to + 2;
 }
 
 // 12-05 資安：伺服器裁判打完，由伺服器替房間裡每位真人記戰績（經驗、金幣），結果只私下傳給本人（網頁收到 rec:'srv' 就不自己記）
@@ -172,6 +182,13 @@ function serverRecord(name, d, set, ctx = null) {
     recordMatchFor(me.player, args)
       .then(r => { if (ws.readyState === 1) ws.send(JSON.stringify({ k: 'm', t: 'match-reward', d: { id: d.id, ok: true, r }, f: HOST_ID })); })
       .catch(e => { console.warn('[戰績] 記錄失敗', name, e.message); if (ws.readyState === 1) ws.send(JSON.stringify({ k: 'm', t: 'match-reward', d: { id: d.id, ok: false, why: /daily/.test(e.message) ? 'daily' : 'fail' }, f: HOST_ID })); });
+  }
+  // 分出勝負後、結算送出前離開的人（leftMidMatch 記下的）：人不在也照記，下次進遊戲看得到經驗、金幣、勝場
+  const here = new Set([...set].map(ws => ws.meta?.player).filter(Boolean));
+  for (const [id, player] of ctx?.late || []) {
+    if (here.has(player) || !/^[0-9a-f-]{36}$/i.test(player || '')) continue; here.add(player);
+    const args = recordFor(d, id, ctx); if (!args) continue;
+    recordMatchFor(player, args).then(() => console.log('[戰績] 先離開的玩家已記', name, id)).catch(e => console.warn('[戰績] 先離開的玩家記錄失敗', name, e.message));
   }
 }
 
@@ -368,10 +385,10 @@ for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { L.writeNow(); p
 const ratingOf = (player, mode) => { const ws = L.sockets().find(o => o.meta.player === player && o.meta.ratings); return ws ? rankView(ws.meta.ratings[mode]) : null; };
 const parties = createParties({ send: (ws, obj) => L.send(ws, obj), sockets: () => L.sockets(), ratingOf });
 // WEB-030 積分賽打完（伺服器裁判送出結果那一刻）：算加減分、寫進 Supabase、告訴房間裡每個人。一間積分賽房間只算一次
-async function rankedResult(code, rk, d, set) {
+async function rankedResult(code, rk, d, set, late = null) {
   if (rk.reported) return; rk.reported = true;
   try {
-    const present = new Set([...set].filter(ws => ws.readyState === 1).map(ws => ws.meta.id));
+    const present = new Set([...set].filter(ws => ws.readyState === 1).map(ws => ws.meta.id).concat([...(late?.keys() || [])]));   // 分出勝負後才離開的不算中離
     const r = await settleRanked({ code, rk, d, present, ratingsOf, reportMatch, botRating: id => { const t = +String(id).charAt(2); return rk.botR && Number.isFinite(rk.botR[t]) ? rk.botR[t] : (() => { const b = ladder.bots.get(rk.aiBots?.get(id)); return b ? ladder.ratingOf(b, `${rk.plan.count}v${rk.plan.count}`) : null; })(); } });   /* 2026-12-06：電腦照它實際打出來的強度算分（那一隊配對時的目標積分），不是 AI 帳號自己天梯上的分數 */ if (!r) return;
     if (r.botChanges?.length) ladder.apply(r.mode, r.botChanges).catch(() => {});   // AI 帳號也加減分
     cast(set, null, { k: 'm', t: 'ranked-result', d: { mode: r.mode, saved: r.saved, list: r.list }, f: HOST_ID });
