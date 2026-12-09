@@ -129,8 +129,9 @@ export function mocapStep(av, R, dt) {
   const hip = B.thigh_l.getWorldPosition(new THREE.Vector3()).add(B.thigh_r.getWorldPosition(V2)).multiplyScalar(0.5);
   const sw = new THREE.Vector3(ex[0], 0, ex[1]).multiplyScalar(kL * ds).applyQuaternion(gq);
   let low = Infinity; for (const n of LOW) low = Math.min(low, B[n].getWorldPosition(V2).y - T.footR[n] * ds);
-  const want3 = new THREE.Vector3(gp.x + sw.x, hip.y + (gp.y + 0.022 + ex[2] * kL * ds - low), gp.z + sw.z);
+  const dyG = gp.y + 0.022 + ex[2] * kL * ds - low, want3 = new THREE.Vector3(gp.x + sw.x, hip.y + dyG, gp.z + sw.z);
   want3.sub(hip).multiplyScalar(st.w).add(hip);
+  { const dg = gp.y + 0.022 - low; if (dg > 0) want3.y = Math.max(want3.y, hip.y + dg); }   /* 12-10 使用者「移動時腳穿進地板」：蹲低起步／停下（動捕腿和程式蹲姿還在換）時只墊回 st.w 比例 → 鞋子陷 8～15 cm；腳在地板下就一律整個墊回來 */
   root.position.add(g.worldToLocal(want3.clone()).sub(g.worldToLocal(hip.clone()))); root.updateMatrixWorld(true);
   return st.w;
 }
@@ -142,7 +143,7 @@ export function mocapStep(av, R, dt) {
 //     d＝[[遊戲秒, 髖往撲的方向離 av.g 多遠 m]...]（跟公仔的撲救一樣，遊戲的位置是手、球那一端）
 let ACT = null, ACT_LOADING = null;
 export function loadAct() {
-  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=20'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
+  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=21'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.H = Float32Array.from(c.h, v => v / 1000); delete c.q; delete c.h; delete c.lo; }
     ACT = j; return j;
   }).catch(e => { console.warn('[mocap] 撲救動作載入失敗，維持公仔撲救', e); return null; });
@@ -159,9 +160,20 @@ function sampleAt(c, f, acc, hp) {
   }
   for (let j = 0; j < 3; j++) hp[j] = c.H[i0 * 3 + j] * (1 - a) + c.H[i1 * 3 + j] * a;
 }
+// 12-10 使用者「魚躍連續」：以前每兩個關鍵格之間各自 smoothstep → 每經過一個關鍵格速度都掉到 0（頓一下）。
+//   改成單調三次曲線（Fritsch–Carlson）：中間的關鍵格照前後斜率繼續動、只有真的轉折（最高、最低、持平）才停；不會衝過頭；頭尾一樣慢慢開始、慢慢停（兩格的曲線跟以前一模一樣）
 function keyAt(K, t) {
-  if (!K || !K.length) return 0; let i = 0; while (i < K.length - 2 && t >= K[i + 1][0]) i++;
-  const a = K[i], b = K[i + 1] || a; return a[1] + (b[1] - a[1]) * smooth((t - a[0]) / ((b[0] - a[0]) || 1));
+  if (!K || !K.length) return 0; const n = K.length; if (n === 1 || t <= K[0][0]) return K[0][1]; if (t >= K[n - 1][0]) return K[n - 1][1];
+  let i = 0; while (i < n - 2 && t >= K[i + 1][0]) i++;
+  const x0 = K[i][0], x1 = K[i + 1][0], y0 = K[i][1], y1 = K[i + 1][1], h = (x1 - x0) || 1e-6, d = (y1 - y0) / h;
+  const tan = (k) => {   /* 第 k 個關鍵格的斜率 */
+    if (k <= 0 || k >= n - 1) return 0;
+    const h0 = (K[k][0] - K[k - 1][0]) || 1e-6, h1 = (K[k + 1][0] - K[k][0]) || 1e-6, d0 = (K[k][1] - K[k - 1][1]) / h0, d1 = (K[k + 1][1] - K[k][1]) / h1;
+    if (d0 * d1 <= 0) return 0; const w1 = 2 * h1 + h0, w2 = h1 + 2 * h0; return (w1 + w2) / (w1 / d0 + w2 / d1);
+  };
+  const m0 = tan(i), m1 = tan(i + 1), u = (t - x0) / h, u2 = u * u, u3 = u2 * u;
+  if (d === 0) return y0;
+  return (2 * u3 - 3 * u2 + 1) * y0 + (u3 - 2 * u2 + u) * h * m0 + (-2 * u3 + 3 * u2) * y1 + (u3 - u2) * h * m1;
 }
 // 這個時間的姿勢 → acc；回傳貼地權重
 function actFill(S, t, acc, hp) {
@@ -380,7 +392,8 @@ export function actStep(av, R, dt, low, bump) {
   let up = (1 - gw) * Math.max(0, need); if (!V && R.actUp != null && up > R.actUp + 0.025) up = R.actUp + 0.025; R.actUp = up;
   root.position.y += (gw * need + up) / (g.scale.y || 1); root.updateMatrixWorld(true);
   if (Sf) R.actFy = Math.min(...['l', 'r'].map(x => B['ball_' + x].getWorldPosition(new THREE.Vector3()).y - (T.footR['ball_' + x] || 0) * ds)) - gp.y - 0.022;   /* 魚躍：腳尖離地多高（下一格判斷腳落地了沒、滑行停住） */
-  if (fa < 0.999) { const now = B.thigh_l.getWorldPosition(new THREE.Vector3()).add(B.thigh_r.getWorldPosition(V2)).multiplyScalar(0.5), mix = now.clone().sub(hip0).multiplyScalar(fa).add(hip0); root.position.add(g.worldToLocal(mix.clone()).sub(g.worldToLocal(now.clone()))); root.updateMatrixWorld(true); }
+  if (fa < 0.999) { const now = B.thigh_l.getWorldPosition(new THREE.Vector3()).add(B.thigh_r.getWorldPosition(V2)).multiplyScalar(0.5), mix = now.clone().sub(hip0).multiplyScalar(fa).add(hip0); root.position.add(g.worldToLocal(mix.clone()).sub(g.worldToLocal(now.clone()))); root.updateMatrixWorld(true);
+    const n2 = gp.y + 0.022 - low(false); if (n2 > 0) { root.position.y += n2 / (g.scale.y || 1); root.updateMatrixWorld(true); } }   /* 12-10 使用者「魚躍站起來之後腳陷進地板」：淡出時身體在動捕和蹲姿之間、位置往原本的髖拉回 → 腳插進地板 6～11 cm；低於地板就墊回來 */
   // 接球：撲出去到落地前套墊球手型（S.rw＝[[遊戲秒, 比重]...]；S.aim＝沒有球時平台的方向 [往前, 往撲的那側, 往上]，魚躍的「前」＝撲的方向）；人放好位置、貼地之後才對準球（手臂碰到地板 diveBump 自己往上抬，不會把人撐高）
   if (bump && rw > 0.01 && aim) bump(rw, new THREE.Vector3(aim[1] * sg, aim[2], aim[0]).normalize().applyQuaternion(gY2), gp.y + 0.022, bf, new THREE.Vector3(0, 0, 1).applyQuaternion(gY2), sd);   /* 最後一個＝沒有球時當作球從正前方飛來 */   /* bf＝跟著球的比重（魚躍落地後不再對準球，兩手往前貼地） */
   // 頭（12-09 使用者：頭一直看前面、盯著球）：整個撲救都朝撲的方向看（稍微往下），球在前面就盯著球；不要像動捕一樣臉轉到側邊
