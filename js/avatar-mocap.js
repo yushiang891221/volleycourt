@@ -145,7 +145,7 @@ export function mocapStep(av, R, dt) {
 //     d＝[[遊戲秒, 髖往撲的方向離 av.g 多遠 m]...]（跟公仔的撲救一樣，遊戲的位置是手、球那一端）
 let ACT = null, ACT_LOADING = null;
 export function loadAct() {
-  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=7'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
+  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=8'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.H = Float32Array.from(c.h, v => v / 1000); delete c.q; delete c.h; delete c.lo; }
     ACT = j; return j;
   }).catch(e => { console.warn('[mocap] 撲救動作載入失敗，維持公仔撲救', e); return null; });
@@ -244,7 +244,7 @@ export function actStep(av, R, dt, low, bump) {
       (R.actGp || (R.actGp = new THREE.Vector3())).copy(g.position); }
     gw = actFill(S, t, acc, HP); dsc = side ? 1 : Math.max(0.6, Math.min(1.4, (R.actSpd || 5) / 5)); dd = keyAt(S.d, t) * dsc; if (!side) { Sf = S; tf = t; } rw = keyAt(S.rw, t) * Math.min(1, fa * 3);   /* 撲救剛開始整體還在淡入，手型不跟著打折，不然手指半握像爪子 */ aim = S.aim; sg = side && sn < 0 ? -1 : 1; sd = side ? sg : 0;
     lo = keyAt(S.lo, t) * ds; ln = keyAt(S.ln, t); hf = keyAt(S.hf, t); cl = keyAt(S.cl, t); pt = keyAt(S.pt, t); bf = S.bf ? keyAt(S.bf, t) : 1; hy = keyAt(S.hy, t); hw = keyAt(S.hw, t); pf = keyAt(S.pf, t); tl = S.tl ? keyAt(S.tl, t) : 0;
-    if (S.kb) kb = ['l', 'r'].map(x => keyAt(S.kb, t - (x === (R.actPx || 'r') ? S.kd || 0 : 0)));   /* 蹬地那隻腳（最後離地）晚一點才勾 */
+    if (S.kb) kb = ['l', 'r'].map(x => x === (R.actPx || 'r') ? (S.kb2 ? keyAt(S.kb2, t) : keyAt(S.kb, t - (S.kd || 0))) : keyAt(S.kb, t));   /* 先離地的後腳照 kb 勾、蹬地那隻（最後離地）照 kb2（兩隻輪流勾，不同步） */
   }
   const gp = g.getWorldPosition(V1).clone(), gq = g.getWorldQuaternion(Q4), gY = Q3.copy(gq).multiply(QY.setFromAxisAngle(YAX, yaw));
   const bones = ACT.bones, cur = R.actCur || (R.actCur = bones.map(() => new THREE.Quaternion())), nw = R.actNw || (R.actNw = bones.map(() => new THREE.Quaternion()));
@@ -279,7 +279,7 @@ export function actStep(av, R, dt, low, bump) {
     };
     let cT = 0, hT = 0;
     if (av._db && av._dbL && (av._dbw || 0) > 0.01) { if (C.lk < 0) { C.lk = tf; [C.cl, C.hl] = tgt(0, av._db.x, av._db.y, av._db.z); } }
-    if (C.lk >= 0) { const f = Math.max(0, Math.min(1, (tf - C.lk - 0.08) / 0.35)), e = 1 - f * f * (3 - 2 * f); cT = C.cl * e; hT = C.hl * e; }
+    if (C.lk >= 0) { const f = Math.max(0, Math.min(1, (tf - C.lk - 0.03) / 0.25)), e = 1 - f * f * (3 - 2 * f); cT = C.cl * e; hT = C.hl * e; }   /* 碰到之後接著往前飛、落地滑行時放完 */
     else if (av._dbB && av._dbv && (av._dbw || 0) > 0.3) {
       const B0 = av._dbB, v = av._dbv; let best = null, prev = Infinity;
       for (let u = 0; u <= 0.45 - tf + 1e-6; u += 0.01) {   /* 撲救結束（0.45 秒）就碰不到了 */
@@ -292,7 +292,7 @@ export function actStep(av, R, dt, low, bump) {
       if (best) [cT, hT] = tgt(...best);
     }
     //   每秒最多改 1.5 m（預測忽然出現、消失時身體不會被拉著往後退再往前衝）
-    const k = 1 - Math.exp(-dt * (C.lk >= 0 ? 14 : 10)), mx = 1.5 * Math.max(dt, 0.001); C.c += Math.max(-mx, Math.min(mx, (cT - C.c) * k)); C.h += Math.max(-mx, Math.min(mx, (hT - C.h) * k));
+    const k = 1 - Math.exp(-dt * (C.lk >= 0 ? 20 : 10)), mx = (C.lk >= 0 ? 3 : 1.5) * Math.max(dt, 0.001); C.c += Math.max(-mx, Math.min(mx, (cT - C.c) * k)); C.h += Math.max(-mx, Math.min(mx, (hT - C.h) * k));
     const wc = Math.max(0, Math.min(1, (tf - 0.12) / 0.12)), wh = Math.max(0, Math.min(1, (tf - 0.21) / 0.07)) * (1 - Math.max(0, Math.min(1, (tf - 0.42) / 0.06)));
     dd += C.c * wc / ds; hy += C.h * wh;
   }
@@ -300,6 +300,24 @@ export function actStep(av, R, dt, low, bump) {
   let wy = gp.y + 0.022 + HP[1] / (DATA.rest.Hips || 1.04) * T.hip0 * ds;
   if (hw > 0.001) wy += (gp.y + 0.022 + hy * T.hip0 * ds - wy) * Math.min(1, hw);   // hy＝直接指定髖高（站直髖高的幾倍）：魚躍從弓箭步飛出去髖只往下、不再抬高
   const want = new THREE.Vector3(gp.x + off.x, wy, gp.z + off.z);
+  // 落地滑行（12-09 使用者：落地之後還是要滑一下）：魚躍胸口著地（0.46 秒）後髖往前的速度不會一下停住，像在地板上滑一段才停
+  //   （空中只慢慢變慢、著地後照著地速度慢慢停，最多補 0.3 m），起身時（0.70 秒起）再慢慢回到遊戲位置；只在需要時往前補（M.E），本來就夠快不動
+  if (Sf) {
+    const M = R.actMo || (R.actMo = { E: 0, p: null, v: 0, k: 0, lt: 9, E0: 0 });
+    if (tf < M.lt - 0.2) { M.E = 0; M.p = null; M.v = 0; M.k = 0; M.E0 = 0; } M.lt = tf;
+    const fw0 = new THREE.Vector3(0, 0, 1).applyQuaternion(gY2).applyAxisAngle(YAX, -yw).setY(0).normalize(), hk = want.x * fw0.x + want.z * fw0.z;
+    if (M.p != null && dt > 0) {
+      let v = (hk + M.E - M.p) / dt;
+      if (tf >= 0.26 && tf < 0.70) {   /* 蹬出去以後：空中只會慢慢變慢（每秒最多慢 2 m/s）、著地後照著地速度滑約 0.35 m */
+        const land = tf >= 0.46; if (land && !M.k) M.k = Math.max(6, M.v / (0.35 * ds));
+        const vmin = land ? M.v * Math.exp(-M.k * dt) : M.v - 2 * dt;
+        if (v < vmin) { M.E = Math.min(0.3 * ds, M.E + (vmin - v) * dt); v = (hk + M.E - M.p) / dt; }
+        M.E0 = M.E;
+      } else if (tf >= 0.70) { const f = Math.max(0, Math.min(1, (tf - 0.70) / 0.45)); M.E = M.E0 * (1 - f * f * (3 - 2 * f)); }
+      M.v = v;
+    }
+    M.p = hk + M.E; want.addScaledVector(fw0, M.E);
+  }
   root.position.add(g.worldToLocal(want.clone()).sub(g.worldToLocal(hip.clone()))); root.updateMatrixWorld(true);
   // 弓箭步（12-09 使用者：撲之前重心壓低、一腳跨出去、胸口貼近大腿）：跨步落地後整個人往下壓 lo 公尺，兩隻腳用 IK 留在原本踩的地方（前膝彎深、後腳往後伸）
   if (lo > 0.005) {
