@@ -669,6 +669,7 @@ export function createGameCore(S = {}) {
         const [nx,nz] = toWorldOf(c,0,sd*left); walk.yaw = Math.atan2(walk.x-nx,walk.z-nz);
       }
     }
+    if (rules.isHost && roomLaunched !== f.round && VM.on && VM.hostId === 'srv') { roomLaunched = f.round; return; }   /* 12-09：原房主斷線、我接房主時比賽已經在伺服器打了，不要再叫它開一場 */
     if (rules.isHost && roomLaunched !== f.round && typeof SRV_MODE !== 'undefined' && SRV_MODE && NET.srvDown !== f.round && NET.tx && /^cf/.test(NET.tx.kind || '')) {   /* B5：請伺服器開賽 */
       roomLaunched = f.round; NET.srvFailed = false; const round = f.round;
       setTimeout(function waitForJudge() {   /* 積分賽持續等伺服器；一般房間才允許本機接手 */
@@ -1926,8 +1927,8 @@ export function createGameCore(S = {}) {
     const p2 = NET.peers.get(srv), busy = srv === vmMe() ? !!(walk.serve || walk.jserve || (walk.tossChg && walk.hold)) : !!(p2 && p2.tossing);   // 已經拋球了（自己、或連線的人正在拋）
     /* 12-09 使用者：輪到 CYRUS 發球卻沒拿到球、被判 8 秒 →「沒確定拿到球就不開始讀秒」＋「沒拿到球要補發」
        連線的真人：他回報手上有球（st.b）或剛拋過球，才開始算 8 秒；還沒有就把期限往後推、每 2 秒重送一次「換你發球」；等 30 秒都沒有才判 */
-    if (srv !== vmMe() && p2) {
-      const has = !!(busy || p2.hasBall || now - (p2.tossAt || -1e9) < 3000);
+    if (srv !== vmMe()) {   /* 12-10：斷線中（p2 不在）也等：紀錄裡重新連線 61/76 次發生在發球階段，伺服器以前不會補送「換你發球」 */
+      const has = !!(busy || p2?.hasBall || now - (p2?.tossAt || -1e9) < 3000);
       if (has) VM.srvWait = null;
       else {
         if (VM.srvWait == null) VM.srvWait = now;
