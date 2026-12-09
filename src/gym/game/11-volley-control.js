@@ -924,7 +924,8 @@ function vbRecvStep() {
   // 撲救：手伸出去的位置（身體前方 0.55 m）0.85 m 內、撲出去 0.12 秒後（身體已經伸直）才碰得到
   // 按住 V：碰球的地方是手臂平台（身體前方 0.42 m，滑鼠左右轉平台時跟著往那一側移），範圍很小——球在兩側沒移動、沒轉平台就碰不到
   const [fx0, fz0] = vbFwd(), dv = walk.dive, rk = r.dive ? 0 : (walk.recvTilt || 0) / 0.8, side = rk * 0.36, fwd = r.dive ? 0.55 : 0.42 - 0.1 * Math.abs(rk);   // 滑鼠往右＝右肩高、左肩低 → 手被帶到右邊（接右邊的球）
-  const cx = walk.x + fx0 * fwd - fz0 * side, cz = walk.z + fz0 * fwd + fx0 * side;
+  const ex = r.dive && dv && dv.ex ? dv.ex : [0, 0];   // 12-09 魚躍後段減速變少、位置多跑一點：碰球的手照以前的位置算（接得到的範圍不變）
+  const cx = walk.x - ex[0] + fx0 * fwd - fz0 * side, cz = walk.z - ex[1] + fz0 * fwd + fx0 * side;
   if (r.dive && (!dv || dv.t < 0.12)) { if (!dv) { tutEv('recvMiss', {}); walk.recv = null; if (!walk.hold && !(walk.flash > 0)) { hands.visible = false; pose = 'hold'; } } return; }   // 12-07：撲完沒碰到球也要把手收回（以前一直擺著）
   const R = r.dive ? 0.68 : 0.5 * (VB.assist ? 1.2 : 1), top = r.dive ? 1.0 : 1.45 + (walk.air ? walk.air.y : 0), low = r.dive ? 0.06 : 0.2, hy = r.dive ? 0.35 : (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) ? 0.6 : 0.8; let best = null;
   const costOf = (q) => { const dh = Math.hypot(q.x - cx, q.z - cz); return dh > R || q.y < low || q.y > top ? null : dh + Math.abs(q.y - hy) * 0.6; };
@@ -2293,7 +2294,7 @@ function tpBegin(dt) {
   const av = TP.av, k = 1 - Math.exp(-dt * 14), E = camera.position.clone(), air = walk.air ? walk.air.y : 0;
   // 我的人形：位置、朝向、跑步擺腿、手臂姿勢（跟別人看到的一樣）
   av.g.visible = true; av.g.position.set(walk.sit ? walk.sit.x : walk.x, 0, walk.sit ? walk.sit.z : walk.z);   /* 坐著：畫在座位上（裁判椅、沙發），不是站起來前的位置 */
-  av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = (walk.bodyYaw ?? walk.yaw) + Math.PI; /* 撲救倒地時身體方向鎖住 */ av.g.rotation.x = 0; av.fall = (walk.dive && walk.dive.t > 0.06) || walk.down > 0 ? { a: 1, d: walk.diveDir || 0, fish: walk.diveFish === 'slip' ? 'slip' : !!walk.diveFish, t: walk.diveFish === 'slip' ? (performance.now() - (walk.slipT0 || 0)) / 1000 : walk.dive ? walk.dive.t : 0.45 + (0.75 - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
+  av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = (walk.bodyYaw ?? walk.yaw) + Math.PI; /* 撲救倒地時身體方向鎖住 */ av.g.rotation.x = 0; av.fall = (walk.dive && walk.dive.t > 0.06) || walk.down > 0 ? { a: 1, d: walk.diveDir || 0, fish: walk.diveFish === 'slip' ? 'slip' : !!walk.diveFish, t: walk.diveFish === 'slip' ? (performance.now() - (walk.slipT0 || 0)) / 1000 : walk.dive ? walk.dive.t : 0.45 + ((walk.down0 || 0.75) - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
   const v = walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
   avDrive(av, ...myAvPose(), sp, air > 0.05);
   // 手上的球：第一人稱掛在鏡頭上，第三人稱改畫在人的手上

@@ -145,7 +145,7 @@ export function mocapStep(av, R, dt) {
 //     d＝[[遊戲秒, 髖往撲的方向離 av.g 多遠 m]...]（跟公仔的撲救一樣，遊戲的位置是手、球那一端）
 let ACT = null, ACT_LOADING = null;
 export function loadAct() {
-  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=10'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
+  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=12'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.H = Float32Array.from(c.h, v => v / 1000); delete c.q; delete c.h; delete c.lo; }
     ACT = j; return j;
   }).catch(e => { console.warn('[mocap] 撲救動作載入失敗，維持公仔撲救', e); return null; });
@@ -272,9 +272,10 @@ export function actStep(av, R, dt, low, bump) {
     const C = R.actCr || (R.actCr = { c: 0, h: 0, lk: -1, lt: 9, cl: 0, hl: 0 });
     if (tf < C.lt - 0.2) { C.c = 0; C.h = 0; C.lk = -1; } C.lt = tf;
     const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(gY2).setY(0).normalize(), spd = R.actSpd || 5;
-    const run = (u0, u1) => { let s = 0; for (let u = u0; u < u1 - 1e-6; u += 0.01) s += Math.min(0.01, u1 - u) * (u < 0.27 ? 1 : u < 0.45 ? 1 - 0.85 * (u - 0.27) / 0.18 : 0); return s * spd; };   /* 遊戲位置在 u0～u1 秒往前走多少（撲救全速到 0.27 秒、0.45 秒停） */
+    const run = (u0, u1, c) => { let s = 0; for (let u = u0; u < u1 - 1e-6; u += 0.01) s += Math.min(0.01, u1 - u) * (u < 0.27 ? 1 : u < 0.45 ? 1 - (c ? 0.85 : 0.4) * (u - 0.27) / 0.18 : 0); return s * spd; };   /* 遊戲位置在 u0～u1 秒往前走多少（撲救全速到 0.27 秒、之後減速到 6 成，05-walk.js 12-09）；c＝碰球判定用的位置（照以前減速到 1.5 成，多跑的 ex 不算） */
+    const exN = tf > 0.27 ? run(0.27, Math.min(tf, 0.45)) - run(0.27, Math.min(tf, 0.45), 1) : 0;   /* 現在遊戲位置比碰球判定用的位置多跑多少（＝05-walk.js dv.ex） */
     const tgt = (tau, bx, by, bz) => {   /* 碰球那一刻（tau 秒後、球在 b）要補多少：[往前後 m, 髖高（站直髖高的倍數）] */
-      const ahead = (bx - gp.x) * fw.x + (bz - gp.z) * fw.z - run(tf, tf + tau);   /* 碰球那刻球在遊戲位置前面多遠 */
+      const ahead = (bx - gp.x) * fw.x + (bz - gp.z) * fw.z - run(tf, tf + tau);   /* 碰球那刻球在遊戲位置前面多遠（身體跟著真的遊戲位置） */
       return [Math.max(-0.6 * ds, Math.min(0.25 * ds, ahead - 0.82 * ds - keyAt(Sf.d, tf + tau) * dsc * ds)),
         Math.max(-0.35, Math.min(0.08, (by - gp.y + 0.3 * ds) / (T.hip0 * ds || 1) - keyAt(Sf.hy, tf + tau)))];
     };
@@ -285,7 +286,7 @@ export function actStep(av, R, dt, low, bump) {
       const B0 = av._dbB, v = av._dbv; let best = null, prev = Infinity;
       for (let u = 0; u <= 0.45 - tf + 1e-6; u += 0.01) {   /* 撲救結束（0.45 秒）就碰不到了 */
         const y = B0.y + v.y * u - 4.9 * u * u; if (y < 0.06) break;
-        const g0 = run(tf, tf + u), hx = gp.x + fw.x * (g0 + 0.55), hz = gp.z + fw.z * (g0 + 0.55), bx = B0.x + v.x * u, bz = B0.z + v.z * u, dh = Math.hypot(bx - hx, bz - hz);
+        const g0 = run(tf, tf + u, 1) - exN, hx = gp.x + fw.x * (g0 + 0.55), hz = gp.z + fw.z * (g0 + 0.55), bx = B0.x + v.x * u, bz = B0.z + v.z * u, dh = Math.hypot(bx - hx, bz - hz);
         const cost = dh <= 0.68 && y <= 1.0 && tf + u >= 0.12 ? dh + Math.abs(y - 0.35) * 0.6 : Infinity;
         if (cost < Infinity && cost >= prev - 1e-4) break;   /* 越來越遠＝上一格就是碰到的那刻 */
         if (cost < Infinity) best = [u, bx, y, bz]; prev = cost;
@@ -315,6 +316,7 @@ export function actStep(av, R, dt, low, bump) {
         if (land && M.v0 == null) M.v0 = M.v;
         const vmin = !land ? M.v - 2 * dt : M.st ? M.v * Math.exp(-30 * dt) : M.v0 * (1 - Math.min(1, (tf - 0.46) / 0.18) ** 1.5);   /* 滑行：著地速度慢慢變慢（前段還滑得快）、剛好在腳放下來（0.64）時停 */
         if (v < vmin) { M.E = Math.min(0.8 * ds, M.E + (vmin - v) * dt); v = (hk + M.E - M.p) / dt; }
+        else if (land && v > vmin && M.E > 0) { M.E = Math.max(0, M.E - (v - vmin) * dt); v = (hk + M.E - M.p) / dt; }   /* 遊戲位置自己也在滑（05-walk.js 12-09）：比要的快就少補一點，髖照原本的滑行速度、停住時不被推著走 */
         M.E0 = M.E;
       } else if (tf >= 0.74) { const f = Math.max(0, Math.min(1, (tf - 0.74) / 0.42)); M.E = M.E0 * (1 - f * f * (3 - 2 * f)); }
       M.v = v;
@@ -383,5 +385,17 @@ export function actStep(av, R, dt, low, bump) {
   if (bump && rw > 0.01 && aim) bump(rw, new THREE.Vector3(aim[1] * sg, aim[2], aim[0]).normalize().applyQuaternion(gY2), gp.y + 0.022, bf, new THREE.Vector3(0, 0, 1).applyQuaternion(gY2), sd);   /* 最後一個＝沒有球時當作球從正前方飛來 */   /* bf＝跟著球的比重（魚躍落地後不再對準球，兩手往前貼地） */
   // 頭（12-09 使用者：頭一直看前面、盯著球）：整個撲救都朝撲的方向看（稍微往下），球在前面就盯著球；不要像動捕一樣臉轉到側邊
   if (hf > 0.01) { headLook(R, headF(), hf * fa); root.updateMatrixWorld(true); }
+  // 撐地的手（12-09 使用者「魚躍後段好像有一點穿地板，不確定是撐地還是爬起來」）：量到撐起來時（0.72～0.98 秒）指尖插進地板約 12 cm
+  //   （動捕手腕往下折、指尖朝地，貼地只看手腕不看手指）→ 手腕離地 20 cm 內、指尖低於地板就以手腕為軸把手掌往上翻，指尖剛好碰地
+  if (!V) for (const x of ['l', 'r']) {
+    const hb = B['hand_' + x], tp = B['middle_03_' + x]; if (!hb || !tp) continue;
+    const W = hb.getWorldPosition(new THREE.Vector3()), fy = gp.y + 0.022 + 0.015 * ds; if (W.y > fy + 0.2 * ds) continue;
+    for (let it = 0; it < 2; it++) {
+      const v = tp.getWorldPosition(new THREE.Vector3()).sub(W), L = v.length(); if (L < 1e-4 || W.y + v.y >= fy - 0.003) break;
+      const ax = new THREE.Vector3().crossVectors(v, YAX); if (ax.lengthSq() < 1e-8) break; ax.normalize();
+      const phi = Math.asin(Math.max(-1, Math.min(1, v.y / L))), tgt = Math.asin(Math.max(-1, Math.min(1, (fy - W.y) / L)));
+      if (tgt <= phi) break; rotW(hb, ax, (tgt - phi) * Math.min(1, fa * 1.5));
+    }
+  }
   return fa;
 }

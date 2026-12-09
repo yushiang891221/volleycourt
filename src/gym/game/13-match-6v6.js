@@ -834,7 +834,7 @@ const TUT_COACH = {
     }
     walk.serve = null; walk.jserve = null; walk.recv = null; walk.jumpPrep = null; walk.ohQ = null; walk.setQ = null; if (walk.setAim) vbManualSetCancel();
     walk.swing = null; walk.charge = null; walk.chargeArm = null; walk.chargeArmGround = false;
-    vbClearAir(); walk.dive = null; walk.down = 0; walk.blkAim = 0; walk.blkShift = 0;
+    vbClearAir(); walk.dive = null; walk.down = 0; walk.slideV = null; walk.blkAim = 0; walk.blkShift = 0;
     setMenuClose(false); pose = 'hold'; hands.visible = !!walk.hold;
   },
   start(id) {
