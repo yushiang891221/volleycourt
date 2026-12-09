@@ -414,6 +414,7 @@ function vmOnNet(d, from) {
     toast(d.team[0].includes(NET.me) ? `${host} 開了 ${mode}，你們一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : d.team[1].includes(NET.me) ? `${host} 開了 ${mode}，你在對面那一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : `旁邊開打 ${mode} 了（你在旁邊看）`, 3000);
     return;
   }
+  if (VM.on && VM.host && d.e === 'noBall') { if (from === d.id && VM.phase === 'serve') console.log('[發球沒球]', from, JSON.stringify({ sc: VM.sc, round: d.round, srv: vmServer(), info: d.info })); return; }   /* 12-10 查「輪到發球沒球」的原因 */
   if (VM.on && VM.host && d.e === 'srvMiss') {   // 加入的人跳發拋了沒打到
     if (VM.phase === 'serve' && from === vmServer()) { const team = vmTeamOf(from); VM.phase = 'rally'; VM.touch = { team, n: 3, last: from, serve: true }; vmPoint(1 - team, `發球失誤（${vmName(from)}拋了沒打到）`); }
     return;
@@ -443,6 +444,7 @@ function vmOnNet(d, from) {
   } else if (d.e === 'serve' && d.id === NET.me) {
     /* 12-09：裁判補發（again）＝它還沒看到你手上有球。已經拿著、正在蓄力或拋了、或發出去等確認中：不理（不能把人拉回去重來） */
     if (d.again && (walk.hold || walk.jserve || walk.serve || walk.tossChg || VM.wire?.pending || balls.some((q) => q.serve && q.m.parent))) return;
+    VM.srvGot = d.seq; VM.srvSide = d.s;   /* 沒球自己拿（vmNoBallWatch）用：有沒有收到過這一球的通知 */
     vmPrepServe(d.s);
     if (d.again) { const now = performance.now(); VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }   // 補發一定在吹哨之後：拿到球就從現在開始算 8 秒（不再等哨音）
   }

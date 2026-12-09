@@ -1810,6 +1810,7 @@ function vmWireReceive(d, from) {
   NET.hitN = d.seq; NET.hitBy = from; NET.ownBall = false;
   if (w.pending && (d.round !== w.pending.request.round || d.seq > w.pending.request.base)) w.pending = null;
   if (d.round !== previousRound) w.mySrv = null;
+  vmNoBallWatch(w, d, now);
   if (!d.ball) { if (!w.pending) { const lost = !!w.mySrv && balls.includes(w.mySrv); w.mySrv = null; vmClearBalls(); VM.ball = null; if (lost) vmSrvLost(d); } return; }
   w.mySrv = null;   /* 伺服器那邊有球了＝發球算數 */
   const b = vmWireGetBall(), hadFrame = !!b.wireFrame;
@@ -1836,6 +1837,20 @@ function vmWireReceive(d, from) {
 }
 // 12-09 玩家回報「發球時球不見」：打出去的發球沒被裁判確認（網路卡、比賽暫停），伺服器那邊還在等發球、場上沒球 → 本機的球被清掉。
 //   以前什麼都沒說、手上也沒球（只能等 8 秒判失誤）；現在把球還給發球的人再發一次
+/* 12-10 使用者：2對2 正常在打、沒斷線，輪到自己發球卻沒有球（原因還沒抓到）→ 伺服器說輪到我發、我手上沒球也沒在發，1.5 秒就自己拿球
+   （不用等伺服器更新）；同時回報當下狀況給裁判寫進紀錄，下次知道是哪一種 */
+function vmNoBallWatch(w, d, now) {
+  if (d.phase !== 'serve' || d.server !== NET.me || d.ball || VM.netPaused) { w.noBallAt = null; return; }
+  if (walk.hold || walk.jserve || walk.serve || walk.tossChg || w.pending || balls.length) { w.noBallAt = null; return; }
+  if (w.noBallAt == null) { w.noBallAt = now; return; }
+  if (now - w.noBallAt < 1500) return;
+  w.noBallAt = null;
+  const info = { got: VM.srvGot === d.round ? 1 : 0, drop: VM.dropAt ? Math.round((now - VM.dropAt) / 100) / 10 : -1, rp: typeof RP !== 'undefined' && RP.on ? 1 : 0, hl: typeof RP !== 'undefined' && RP.hl ? 1 : 0, pz: walk.paused ? 1 : 0, emo: walk.emote?.k || '', sit: walk.sit ? 1 : 0, dv: walk.dive || walk.down > 0 ? 1 : 0, hid: typeof document !== 'undefined' && document.hidden ? 1 : 0, tc: typeof coarse === 'function' && coarse() ? 1 : 0, sk: skill.mode || '' };
+  try { NET.tx?.publish('vm', { e: 'noBall', id: NET.me, round: d.round, info }); } catch (e) { /* 回報失敗不影響拿球 */ }
+  const heard = Number.isFinite(VM.whT) && VM.whT <= now;   // 已經聽到哨音：從現在開始顯示 8 秒；還沒吹哨就等哨音
+  vmPrepServe(VM.srvSide ?? VM.sg);
+  if (heard) { VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }
+}
 function vmSrvLost(d) {
   if (walk.jserve?.hit) walk.jserve = null; if (walk.serve?.hit) walk.serve = null;   /* 已經打出去那一下的收尾動作不用等了 */
   if (d.phase === 'serve' && d.server === NET.me && !walk.hold && !walk.jserve && !walk.serve) { VM.grabOK = true; grabBall(); VM.grabOK = false; toast('發球沒傳到裁判，再發一次', 2200); }

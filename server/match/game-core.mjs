@@ -1078,6 +1078,7 @@ export function createGameCore(S = {}) {
     NET.hitN = d.seq; NET.hitBy = from; NET.ownBall = false;
     if (w.pending && (d.round !== w.pending.request.round || d.seq > w.pending.request.base)) w.pending = null;
     if (d.round !== previousRound) w.mySrv = null;
+    vmNoBallWatch(w, d, now);
     if (!d.ball) { if (!w.pending) { const lost = !!w.mySrv && balls.includes(w.mySrv); w.mySrv = null; vmClearBalls(); VM.ball = null; if (lost) vmSrvLost(d); } return; }
     w.mySrv = null;   /* 伺服器那邊有球了＝發球算數 */
     const b = vmWireGetBall(), hadFrame = !!b.wireFrame;
@@ -1101,6 +1102,18 @@ export function createGameCore(S = {}) {
         if (typeof vbFxTrack === 'function' && Array.isArray(event.p)) vbFxTrack(b, event.kind, event.p[0], event.p[2]);   /* 別人／電腦碰球也記位置：關燈模式攔回去才亮禁止通行（自己碰的在 vbImpact 已經記了） */
       }
     }
+  }
+  function vmNoBallWatch(w, d, now) {
+    if (d.phase !== 'serve' || d.server !== NET.me || d.ball || VM.netPaused) { w.noBallAt = null; return; }
+    if (walk.hold || walk.jserve || walk.serve || walk.tossChg || w.pending || balls.length) { w.noBallAt = null; return; }
+    if (w.noBallAt == null) { w.noBallAt = now; return; }
+    if (now - w.noBallAt < 1500) return;
+    w.noBallAt = null;
+    const info = { got: VM.srvGot === d.round ? 1 : 0, drop: VM.dropAt ? Math.round((now - VM.dropAt) / 100) / 10 : -1, rp: typeof RP !== 'undefined' && RP.on ? 1 : 0, hl: typeof RP !== 'undefined' && RP.hl ? 1 : 0, pz: walk.paused ? 1 : 0, emo: walk.emote?.k || '', sit: walk.sit ? 1 : 0, dv: walk.dive || walk.down > 0 ? 1 : 0, hid: typeof document !== 'undefined' && document.hidden ? 1 : 0, tc: typeof coarse === 'function' && coarse() ? 1 : 0, sk: skill.mode || '' };
+    try { NET.tx?.publish('vm', { e: 'noBall', id: NET.me, round: d.round, info }); } catch (e) { /* 回報失敗不影響拿球 */ }
+    const heard = Number.isFinite(VM.whT) && VM.whT <= now;   // 已經聽到哨音：從現在開始顯示 8 秒；還沒吹哨就等哨音
+    vmPrepServe(VM.srvSide ?? VM.sg);
+    if (heard) { VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }
   }
   function vmSrvLost(d) {
     if (walk.jserve?.hit) walk.jserve = null; if (walk.serve?.hit) walk.serve = null;   /* 已經打出去那一下的收尾動作不用等了 */
@@ -1918,7 +1931,7 @@ export function createGameCore(S = {}) {
     else if (!VM.ai.has(srv) && NET.on) NET.tx.publish('vm', { e: 'serve', id: srv, seq: VM.srvSeq, s });
     vmBroadcast(true);
   }
-  function vmDropHeld() { if (walk.hold) { camera.remove(walk.hold); walk.hold = null; } for (const s of [walk.jserve, walk.serve]) if (s && s.ball && !s.hit) { ballsGroup.remove(s.ball); hands.visible = false; pose = 'hold'; }   /* 12-09：拋到一半換局，拋起來的球一起收掉（以前會卡在半空中） */ walk.jserve = null; walk.serve = null; walk.tossChg = null;   /* 蓄力條每一格自己會收（vbAimRing）；這裡別呼叫畫面的東西，伺服器版也會跑這段 */ if (skill.mode) { skill.mode = null; $('wk-combo').hidden = true; } }
+  function vmDropHeld() { if (walk.hold) { camera.remove(walk.hold); walk.hold = null; VM.dropAt = performance.now(); } for (const s of [walk.jserve, walk.serve]) if (s && s.ball && !s.hit) { ballsGroup.remove(s.ball); hands.visible = false; pose = 'hold'; }   /* 12-09：拋到一半換局，拋起來的球一起收掉（以前會卡在半空中） */ walk.jserve = null; walk.serve = null; walk.tossChg = null;   /* 蓄力條每一格自己會收（vbAimRing）；這裡別呼叫畫面的東西，伺服器版也會跑這段 */ if (skill.mode) { skill.mode = null; $('wk-combo').hidden = true; } }
   function vmClearBalls() { for (const b of balls) ballsGroup.remove(b.m); balls.length = 0; VB.setSpot = null; VB.target = null; }
   function vmServeClock() {
     const now = performance.now(), srv = vmServer();
@@ -2401,6 +2414,7 @@ export function createGameCore(S = {}) {
       toast(d.team[0].includes(NET.me) ? `${host} 開了 ${mode}，你們一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : d.team[1].includes(NET.me) ? `${host} 開了 ${mode}，你在對面那一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : `旁邊開打 ${mode} 了（你在旁邊看）`, 3000);
       return;
     }
+    if (VM.on && VM.host && d.e === 'noBall') { if (from === d.id && VM.phase === 'serve') console.log('[發球沒球]', from, JSON.stringify({ sc: VM.sc, round: d.round, srv: vmServer(), info: d.info })); return; }   /* 12-10 查「輪到發球沒球」的原因 */
     if (VM.on && VM.host && d.e === 'srvMiss') {   // 加入的人跳發拋了沒打到
       if (VM.phase === 'serve' && from === vmServer()) { const team = vmTeamOf(from); VM.phase = 'rally'; VM.touch = { team, n: 3, last: from, serve: true }; vmPoint(1 - team, `發球失誤（${vmName(from)}拋了沒打到）`); }
       return;
@@ -2430,6 +2444,7 @@ export function createGameCore(S = {}) {
     } else if (d.e === 'serve' && d.id === NET.me) {
       /* 12-09：裁判補發（again）＝它還沒看到你手上有球。已經拿著、正在蓄力或拋了、或發出去等確認中：不理（不能把人拉回去重來） */
       if (d.again && (walk.hold || walk.jserve || walk.serve || walk.tossChg || VM.wire?.pending || balls.some((q) => q.serve && q.m.parent))) return;
+      VM.srvGot = d.seq; VM.srvSide = d.s;   /* 沒球自己拿（vmNoBallWatch）用：有沒有收到過這一球的通知 */
       vmPrepServe(d.s);
       if (d.again) { const now = performance.now(); VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }   // 補發一定在吹哨之後：拿到球就從現在開始算 8 秒（不再等哨音）
     }
