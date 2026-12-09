@@ -1194,7 +1194,7 @@ export function createGameCore(S = {}) {
       if ((d.tt || '') !== (p2.tt || '')) { p2.tt = String(d.tt || '').slice(0, 12); setTagText(p2.tag.element, peerTag(p2)); }   // WEB-010 稱號
       if (d.n && p2.n !== netNick(d.n)) { p2.n = netNick(d.n); setTagText(p2.tag.element, peerTag(p2)); renderMpList(); }
       p2.pose = d.p; p2.rk = d.rk || null; rkPeerAi(p2, d.ai); p2.sta = d.sta ?? null;
-      p2.tossing = !!d.ts; p2.bs = d.bs || 0; p2.rt = d.rt || 0;   /* 接球平台的角度 */   // 攔網雙手往哪邊移
+      p2.tossing = !!d.ts; if (p2.tossing) p2.tossAt = performance.now(); p2.hasBall = !!d.b;   /* 手上有球／正在拋（裁判拿到球才開始算 8 秒，vmServeClock） */ p2.bs = d.bs || 0; p2.rt = d.rt || 0;   /* 接球平台的角度 */   // 攔網雙手往哪邊移
       if (d.b) { if (!p2.ball) { p2.ball = newBallMesh(); scene.add(p2.ball); } if (d.ts && !p2.ball.visible) p2.ball.position.set(...d.b); p2.ballT = d.b; p2.ball.visible = true; }
       else if (p2.ball) p2.ball.visible = false;
     } else if (t === 'ball') {
@@ -1897,7 +1897,7 @@ export function createGameCore(S = {}) {
     VM.phase = 'serve'; VM.ball = null; VM.ext = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++;
     if (VM.wire) { VM.wire.order.reset(VM.srvSeq); VM.wire.history = []; VM.wire.event = null; VM.wire.dirty = true; }
     const whistleDelay = VM.firstServePending ? 10500 : 2500; VM.firstServePending = false;
-    vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + whistleDelay; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null;   // 第一球等 10.5 秒，之後每球照一般發球節奏
+    vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + whistleDelay; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null; VM.srvWait = null; VM.srvResend = performance.now();   // 第一球等 10.5 秒，之後每球照一般發球節奏
     const srv = vmServer(), s = vmSide(VM.srvTeam);
     VM.serveAt = VM.t + whistleDelay / 1000 + 0.5 + gameRandom() * 1.6;   // AI：吹哨後 0.5～2 秒發
     // AI 先站位：發球的人在底線後，其他人在自己半場
@@ -1924,6 +1924,19 @@ export function createGameCore(S = {}) {
     if (!VM.whDone && now >= VM.whT) { VM.whDone = true; vmWhistle(); if (NET.on) NET.tx.publish('vm', { e: 'whistle', seq: VM.srvSeq }); }
     if (!VM.whDone || VM.ai.has(srv)) return;
     const p2 = NET.peers.get(srv), busy = srv === vmMe() ? !!(walk.serve || walk.jserve || (walk.tossChg && walk.hold)) : !!(p2 && p2.tossing);   // 已經拋球了（自己、或連線的人正在拋）
+    /* 12-09 使用者：輪到 CYRUS 發球卻沒拿到球、被判 8 秒 →「沒確定拿到球就不開始讀秒」＋「沒拿到球要補發」
+       連線的真人：他回報手上有球（st.b）或剛拋過球，才開始算 8 秒；還沒有就把期限往後推、每 2 秒重送一次「換你發球」；等 30 秒都沒有才判 */
+    if (srv !== vmMe() && p2) {
+      const has = !!(busy || p2.hasBall || now - (p2.tossAt || -1e9) < 3000);
+      if (has) VM.srvWait = null;
+      else {
+        if (VM.srvWait == null) VM.srvWait = now;
+        if (now - VM.srvWait < 30000) {
+          VM.srvDl = Math.max(VM.srvDl, now + 8000);
+          if (NET.on && now - (VM.srvResend || 0) > 2000) { VM.srvResend = now; NET.tx.publish('vm', { e: 'serve', id: srv, seq: VM.srvSeq, s: vmSide(VM.srvTeam), again: 1 }); }
+        }
+      }
+    }
     if (!busy && now > VM.srvDl + (srv === vmMe() ? 0 : 1500)) { const team = vmTeamOf(srv); VM.phase = 'rally'; VM.touch = { team, n: 3, last: srv, serve: true }; vmDropHeld(); vmPoint(1 - team, `發球超過 8 秒（${vmName(srv)}）`); }
   }
   function vmWhistle() {
@@ -2413,7 +2426,12 @@ export function createGameCore(S = {}) {
       if (d.pt) { vmSay(vmPointMsg(d.pt.win, d.pt.why), VM.team[d.pt.win].includes(vmMe()) ? 'gold' : 'warn', 3000); vbAudioEvent('point', d.pt.win, d.pt.why, 'by' in d.pt ? d.pt.by : undefined, d.pt.k); if (typeof hlOnPoint === 'function') hlOnPoint(d.pt.win, d.pt.why, 'by' in d.pt ? d.pt.by : undefined, d.pt.k); }
       else if (d.msg) { vmSay(d.msg, /你們得分/.test(d.msg) ? 'gold' : 'warn', 3000); sfx('whistle', 1); }
       if (d.ph === 'over') vmOver();
-    } else if (d.e === 'serve' && d.id === NET.me) vmPrepServe(d.s);
+    } else if (d.e === 'serve' && d.id === NET.me) {
+      /* 12-09：裁判補發（again）＝它還沒看到你手上有球。已經拿著、正在蓄力或拋了、或發出去等確認中：不理（不能把人拉回去重來） */
+      if (d.again && (walk.hold || walk.jserve || walk.serve || walk.tossChg || VM.wire?.pending || balls.some((q) => q.serve && q.m.parent))) return;
+      vmPrepServe(d.s);
+      if (d.again) { const now = performance.now(); VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }   // 補發一定在吹哨之後：拿到球就從現在開始算 8 秒（不再等哨音）
+    }
     else if (d.e === 'whistle') vmWhistle();
     else if (d.e === 'form') vm6GoSpot(d.spots && d.spots[NET.me]);
     else if (d.e === 'ts') { /* Legacy field retained; room-settings is authoritative. */ }

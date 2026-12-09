@@ -683,6 +683,7 @@ function releaseBall(v) {
 function throwBall() {
   if (walk.emote?.keyframes) return;
   if (!walk.hold || skill.mode) return;
+  if (VM.on) return;   /* 12-09 使用者：比賽中點一下畫面會把發球的球丟掉（裁判不算、球被清掉、等 8 秒判失誤）→ 比賽中手上的球只能拿來發球 */
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
   releaseBall(fwd.multiplyScalar(9.5).add(new THREE.Vector3(0, 2.2, 0)));
 }

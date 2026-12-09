@@ -135,7 +135,7 @@ function vmSetupServe() {
   VM.phase = 'serve'; VM.ball = null; VM.ext = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++;
   if (VM.wire) { VM.wire.order.reset(VM.srvSeq); VM.wire.history = []; VM.wire.event = null; VM.wire.dirty = true; }
   const whistleDelay = VM.firstServePending ? 10500 : 2500; VM.firstServePending = false;
-  vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + whistleDelay; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null;   // 第一球等 10.5 秒，之後每球照一般發球節奏
+  vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + whistleDelay; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null; VM.srvWait = null; VM.srvResend = performance.now();   // 第一球等 10.5 秒，之後每球照一般發球節奏
   const srv = vmServer(), s = vmSide(VM.srvTeam);
   VM.serveAt = VM.t + whistleDelay / 1000 + 0.5 + gameRandom() * 1.6;   // AI：吹哨後 0.5～2 秒發
   // AI 先站位：發球的人在底線後，其他人在自己半場
@@ -165,6 +165,19 @@ function vmServeClock() {
   if (!VM.whDone && now >= VM.whT) { VM.whDone = true; vmWhistle(); if (NET.on) NET.tx.publish('vm', { e: 'whistle', seq: VM.srvSeq }); }
   if (!VM.whDone || VM.ai.has(srv)) return;
   const p2 = NET.peers.get(srv), busy = srv === vmMe() ? !!(walk.serve || walk.jserve || (walk.tossChg && walk.hold)) : !!(p2 && p2.tossing);   // 已經拋球了（自己、或連線的人正在拋）
+  /* 12-09 使用者：輪到 CYRUS 發球卻沒拿到球、被判 8 秒 →「沒確定拿到球就不開始讀秒」＋「沒拿到球要補發」
+     連線的真人：他回報手上有球（st.b）或剛拋過球，才開始算 8 秒；還沒有就把期限往後推、每 2 秒重送一次「換你發球」；等 30 秒都沒有才判 */
+  if (srv !== vmMe() && p2) {
+    const has = !!(busy || p2.hasBall || now - (p2.tossAt || -1e9) < 3000);
+    if (has) VM.srvWait = null;
+    else {
+      if (VM.srvWait == null) VM.srvWait = now;
+      if (now - VM.srvWait < 30000) {
+        VM.srvDl = Math.max(VM.srvDl, now + 8000);
+        if (NET.on && now - (VM.srvResend || 0) > 2000) { VM.srvResend = now; NET.tx.publish('vm', { e: 'serve', id: srv, seq: VM.srvSeq, s: vmSide(VM.srvTeam), again: 1 }); }
+      }
+    }
+  }
   if (!busy && now > VM.srvDl + (srv === vmMe() ? 0 : 1500)) { const team = vmTeamOf(srv); VM.phase = 'rally'; VM.touch = { team, n: 3, last: srv, serve: true }; vmDropHeld(); vmPoint(1 - team, `發球超過 8 秒（${vmName(srv)}）`); }
 }
 function vmWhistle() {
