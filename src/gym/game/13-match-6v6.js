@@ -544,6 +544,20 @@ function tutSnapshot() {
     nearNet: ct ? Math.abs(ct.lx) : null, onCourt: !!ct && Math.abs(ct.lx) <= 9 && Math.abs(ct.lz) <= 4.5,
     incoming: TUT_COACH.incoming() };
 }
+// 2026-12-09 使用者：舉球教學沒對準舉球點時，畫面邊緣出現箭頭指「視角要轉去哪」，看到黃圈就收起來
+function tutAimArrow(c) {
+  let el = document.getElementById('tut-aim');
+  const on = c.id === 'set' && c.aim && !c.paused && !c.drill && walk.on;
+  if (!on) { if (el) el.hidden = true; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'tut-aim'; el.textContent = '➜'; el.style.cssText = 'position:fixed;left:50%;top:50%;z-index:160;pointer-events:none;font:900 15vh/1 sans-serif;color:#ffd34e;text-shadow:0 0 1.5vh #000,0 0 .4vh #000'; document.body.append(el); }
+  const v = c.aim.clone().project(camera), behind = v.z > 1;
+  let x = behind ? -v.x : v.x, y = behind ? -v.y : v.y;
+  if (!behind && Math.abs(x) < 0.35 && Math.abs(y) < 0.5) { el.hidden = true; return; }
+  if (Math.hypot(x, y) < 0.01) x = 1;
+  const a = Math.atan2(y, x), r = Math.min(innerWidth, innerHeight) * 0.36;
+  el.hidden = false;
+  el.style.transform = `translate(-50%,-50%) translate(${(Math.cos(a) * r * 1.4).toFixed(0)}px,${(-Math.sin(a) * r).toFixed(0)}px) rotate(${(-a * 180 / Math.PI).toFixed(0)}deg)`;
+}
 const TUT_COACH = {
   id: null, index: 0, court: null, sg: 1, ball: null, owned: new Set(), objects: [],
   next: 0, lastServe: -Infinity, paused: false, settled: false, failed: false, mate: null, ring: null, held: null,
@@ -623,7 +637,7 @@ const TUT_COACH = {
   // 舉球教學（2026-12-02 使用者：空中放一個圈圈、先有示範）：攻擊點畫黃色直立圈＋從舉球位置過去的示範虛線
   route(r){
     if(this.guide){for(const o of this.guide)tutGlowDrop(o);this.objects=this.objects.filter(o=>!this.guide.includes(o));}
-    this.guide=null;
+    this.guide=null;this.aim=null;
     if(!r||!this.court)return;
     const me=this.world(1.45,this.setZ||0),[flx,flz]=toLocalOf(this.court,me.x,me.z),sp=vbSpot({c:this.court,lx:this.sg},r[0],flx,flz,r[1]);
     const [tx,tz]=toWorldOf(this.court,sp.lx,sp.lz),fy=2.6,T=sp.T;
@@ -631,7 +645,7 @@ const TUT_COACH = {
     ring.position.set(tx,sp.y,tz);ring.rotation.y=Math.atan2(me.x-tx,me.z-tz);ring.userData.noPick=true;scene.add(ring);
     const pts=[];for(let i=0;i<=40;i++){const k=i/40,t=T*k;pts.push(new THREE.Vector3(me.x+(tx-me.x)*k,fy+((sp.y-fy)/T+4.9*T)*t-4.9*t*t,me.z+(tz-me.z)*k));}
     const line=tutGlowPath(pts,'#FFD34E');scene.add(line);
-    this.guide=[ring,line];this.objects.push(ring,line);
+    this.guide=[ring,line];this.objects.push(ring,line);this.aim=new THREE.Vector3(tx,sp.y,tz);
   },
   deferSuccess(done){if(this.ball && !this.ball.floorHit && !this.settled){this.afterLanding=done;return true;}return false;},
   roundComplete(){if(this.id!=='move'){this.settled=true;this.next=performance.now()+1800;}},
@@ -961,6 +975,7 @@ const TUT_COACH = {
     return true;
   },
   frame() {
+    tutAimArrow(this);
     if (this.paused || !this.id) return;
     const now = performance.now();
     if (this.drill) { this.drillFrame(now); return; }

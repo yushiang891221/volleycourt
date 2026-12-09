@@ -40,12 +40,26 @@
     // 每種球路怎麼舉（Q／E）：正面的點用 Q；在身後的點可以背對它用 E
     // 手機（2026-12-02 使用者）：操作跟電腦不一樣的步驟用手機的說法；手機做不到的（鎖滑鼠、蹲下、撲球、飄球）直接跳過
     const touch=()=>!!root.document?.body?.classList.contains('touch-ui');
-    const touchSkip=()=>touch() && ({move:[0,5],recv:[3],serve:[1,3]}[section?.id]||[]).includes(step);
+    const touchSkip=()=>touch() && ({move:[0,5],recv:[3],set:[4],serve:[1,3]}[section?.id]||[]).includes(step);
     const TOUCH_KEY={sf:'舉',oh:'舉',v:'接',b:'攔',' ':'跳',p:'視角',shift:'搖桿推出圈外'};
     // 2026-12-05 使用者：看板廢話太多 → 只寫要做什麼
     const routeHow=()=>{const w=route()||[],hold=touch()?'按住「舉」拖曳瞄準，':'按住 '+key('sf')+'（背對用 '+key('oh')+'），',name=String(w[2]||'').replace(/(高球|快球)$/,'');
       return (w[1]==='wheelQuick'?hold+'看中間網前、稍抬頭。':w[1]==='flat'?hold+'看'+name+'、稍微抬頭看著球（別抬太高）。':w[0]===3?'面向 4 號位按住 '+key('oh')+' 背舉、抬頭。':w[1]==='line3'?hold+'看'+w[2]+'。':hold+'看'+name+'、抬頭。')+'力道到亮色區，球到手上放開。';};
     // 次數（2026-12-02 使用者：簡單的一次就好，容易失敗的才多做）：舉球每個球路一顆、接球兩顆，其餘一次
+    // 2026-12-09 使用者：手機教學字太小 → 每一步開始時畫面中間大字＋按鍵圖示（2.6 秒），練習時收起來不擋畫面；💡 可以再看一次
+    const CUE={move:{1:['','走進黃圈|各站 1 秒'],2:['','右半邊滑動|轉一圈'],3:['','看向黃圈|走進去'],4:['','搖桿推到底|衝刺'],6:['','點「視角」|切換']},
+      recv:{0:['','走到球的|落點圈'],1:['bump','低球按「接」|高球按「舉」'],2:['bump','按住「接」|接扣球']},
+      atk:{0:['spike','按住「扣」|助跑起跳'],1:['spike','空中按住「扣」|放開＝扣球'],2:['spike','蓄力到金色|放開「扣」'],3:['spike','空中輕點「扣」|吊球']},
+      serve:{0:['spike','按住「扣」拋球|空中再按扣'],2:['spike','蓄過一半＝高拋|自動跳發']},
+      block:{0:['block','對面扣球時|按「攔」'],1:['block','起跳後|左右拖曳封線']}};
+    const cueOf=()=>section?.id==='set'&&step<4?['set','按住「舉」瞄準|'+String(route()?.[2]||'')]:CUE[section?.id]?.[step]||['',String(instruction()).replace(/<[^>]+>/g,'')];
+    let cue=null,cueKey='',cueTimer=0;
+    function showCue(text,ic,ms=2600,ok=false){
+      if(!cue)return; clearTimeout(cueTimer);
+      cue.className='vb-tut-cue on'+(ok?' ok':'');
+      cue.innerHTML=(ic?'<i style="background-image:url(assets/img/touch/'+ic+'.webp)"></i>':'')+'<b>'+escape(text).split('|').join('<br>')+'</b>';
+      cueTimer=setTimeout(()=>{cue.className='vb-tut-cue';},ms);
+    }
     const route=()=>routes[step]?.[Math.min(routes[step].length-1,reps)];
     const required=()=>section?.id==='move' ? (step===1?3:1) : section?.id==='set' && step<4 ? routes[step].length : section?.id==='recv' && [1,2].includes(step) ? 2 : 1;
     const drills = { atk: '攻擊', set: '舉球', block: '攔網', defense: '防守' };
@@ -128,6 +142,12 @@
       if(panel)panel.ownerDocument.body.classList.toggle('vb-tut-stamina',section?.id==='move' && step===4 && phase==='running');
       if(dots){dots.hidden=!['running','success'].includes(phase);dots.innerHTML=Array.from({length:required()},(_,i)=>'<i class="'+(i<reps?'done':'')+'"></i>').join('')+'<span class="vb-tut-count">'+reps+' / '+required()+(fraction>0 && phase==='running'?' · '+Math.round(fraction*100)+'%':'')+'</span>';}
       if (!panel) return;
+      if(cue&&touch()){
+        const k=['running','success'].includes(phase)&&section?section.id+':'+step+':'+(section.id==='set'?reps:'')+':'+phase:'';
+        if(k&&k!==cueKey){ if(phase==='running'){const [ic,t]=cueOf();showCue(t,ic);} else if(!skipped)showCue('做到了！','',1300,true); }
+        cueKey=k; if(!k&&cue.classList.contains('on')){clearTimeout(cueTimer);cue.className='vb-tut-cue';}
+      }
+      panel.classList.toggle('vb-tut-mini',touch()&&['running','success'].includes(phase));
       menu.hidden = !['menu','lessons','setup'].includes(phase);
       panel.hidden = !['running', 'success', 'complete', 'drill'].includes(phase);
       if (phase === 'setup') {
@@ -167,7 +187,7 @@
         ? full && next?.enabled
           ? `<p>這段完成！馬上進入下一段：${next.name}</p><button data-action="next">現在就開始</button> <button data-action="stop">離開教學</button>`
           : `<p>這段完成！${view().allDone ? '恭喜！六段教學全部完成。' : ''}</p>${!full && next?.enabled ? `<button data-start="${next.id}">下一段</button>` : ''} <button data-action="open">回選單</button> <button data-action="stop">自由練習</button>`
-        : `<p>${highlight(instruction())}</p><p role="status">${phase === 'success' ? skipped ? '已略過這步' : '做到了！' + (section?.id === 'block' ? hint : '') : hint}</p><button data-action="skip">略過這步</button> <button data-action="stop">離開教學</button>`;
+        : `<p>${highlight(instruction())}</p><p role="status">${phase === 'success' ? skipped ? '已略過這步' : '做到了！' + (section?.id === 'block' ? hint : '') : hint}</p>${touch()?'<button data-action="cue">💡 提示</button> ':''}<button data-action="skip">略過這步</button> <button data-action="stop">離開教學</button>`;
       const head = full && section ? `新手教學 第 ${sections.indexOf(section) + 1}／${sections.length} 段・` : '';
       const markup = `<strong>${head}${section?.name || ''} ${step + 1}／${section?.count || 0}</strong>${body}`;
       panel.dataset.phase = phase;
@@ -250,7 +270,7 @@
         const wanted=route();
         // 2026-12-02 使用者：中間快攻舉進去了沒算——快攻只看號位（2 號、不是 3 號位高球），球種代號不一定是 wheelQuick
         const hl=v=>v==='high'||v==='flat';   // 手機（12-05）：高球、平球不分（抬頭角度很難用手指拖準），號位對就算
-        const hit=w=>w && data.n===w[0] && (data.v===w[1] || w[1]==='wheelQuick' && data.v!=='high3' || touch() && hl(w[1]) && hl(data.v));
+        const hit=w=>w && data.n===w[0] && (data.v===w[1] || w[1]==='wheelQuick' && data.v!=='high3' || hl(w[1]) && hl(data.v));   /* 12-09 使用者：舉進圈了但抬頭角度不同（平／高）就不算 → 電腦也只看號位 */
         if(hit(wanted))succeed();
         else hint='這顆要練「'+(wanted?.[2]||'第二球側吊')+'」，請照提示再試一次。';
       }
@@ -344,6 +364,15 @@
       menu = document.createElement('section'); menu.className = 'vb-tut-menu'; menu.setAttribute('aria-label', '新手教學選單');
       panel = document.createElement('section'); panel.className = 'vb-tut-panel'; panel.setAttribute('aria-label', '教學步驟');
       button = document.createElement('button'); button.type = 'button'; button.className = 'vb-tut-entry'; button.textContent = '練習模式'; button.dataset.ic = '◎'; button.onclick = open;
+      cue=document.createElement('div');cue.className='vb-tut-cue';cue.setAttribute('aria-live','polite');document.body.append(cue);
+      style.textContent+='.vb-tut-cue{position:fixed;left:50%;top:40%;z-index:152;transform:translate(-50%,-50%) scale(.9);display:flex;align-items:center;gap:3vh;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;white-space:nowrap}'
+        +'.vb-tut-cue.on{opacity:1;transform:translate(-50%,-50%) scale(1)}'
+        +'.vb-tut-cue i{flex:none;width:20vh;height:20vh;border-radius:50%;background:#172431 center/contain no-repeat;border:.6vh solid #fff;box-shadow:0 1vh 3vh #0008}'
+        +'.vb-tut-cue b{font:900 8vh/1.15 sans-serif;color:#fff;text-shadow:0 0 1.2vh #000,0 .5vh 0 #000,.4vh .4vh 0 #000,-.4vh .4vh 0 #000}'
+        +'.vb-tut-cue.ok b{color:#ffd44b;font-size:11vh}'
+        +'body.touch-ui .vb-tut-panel.vb-tut-mini{width:auto;max-height:none;padding:4px 6px}'
+        +'body.touch-ui .vb-tut-panel.vb-tut-mini>strong,body.touch-ui .vb-tut-panel.vb-tut-mini p{display:none}'
+        +'body.touch-ui .vb-tut-panel.vb-tut-mini button{font-size:12px;padding:4px 9px}';
       dots=document.createElement('div');dots.className='vb-tut-progress';dots.setAttribute('aria-label','本項練習完成次數');
       document.body.append(menu, panel, dots);
       const toolbar = document.querySelector('.walk-top');
@@ -371,7 +400,7 @@
         phase = 'drill'; render();
       };
       const lessons = () => { phase = 'lessons'; render(); };
-      const actions = { open, lessons, setup, beginDrill, stop: quit, free: quit, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true) };
+      const actions = { open, lessons, setup, beginDrill, stop: quit, free: quit, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true), cue: () => { const [ic,t]=cueOf(); showCue(t,ic,3200); } };
       const click = event => {
         event.stopPropagation();
         const b = event.target.closest('button');
