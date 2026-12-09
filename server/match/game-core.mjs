@@ -1348,7 +1348,7 @@ export function createGameCore(S = {}) {
   }
   const IT = { slip: new Map(), aiLast: new Map(), have: [], touch: 0, setKey: null, hold: null, shield: 0, pan: 0, wetT: 0, seq: 0, f: -1, t: 0, sig: '', el: null,
     last: new Map(), ai: new Map(), fly: new Map(), bananas: new Map(), shields: new Map(), pans: new Map(), vis: new Map(), fx: [] };
-  function funPanK() { return FUN.mode === 'items' && IT.pan > performance.now() ? 2.2 : 1; }
+  function funPanK() { return FUN.mode === 'items' && IT.pan > performance.now() ? 3.2 : 1; }
   const FUN = { mode: 'none', save: null, light: null, at: new THREE.Vector3(0, 2, 0) };
   const RIPPLE = { set: new Set(), last: [], geo: new THREE.PlaneGeometry(2, 2), col: new THREE.Color('#C8FF2E'), gain: 34 };
   let NOENTRY_TEX = null;
@@ -1610,8 +1610,8 @@ export function createGameCore(S = {}) {
     const BLOCK_HALF = 0.45 * funPanK();   /* 道具模式平底鍋：攔網變寬 */   // 攔網雙手中心往左右各算多寬（2026-11-19 使用者：寬一點點，0.62 → 0.72）
     if (b.langzi && VM.on) return; /* WEB-022 裝飾球不觸發攔網。 */
     if (!walk.air || !walk.air.block || (b.mine && performance.now() - b.mineT < 300)) return;
-    const ct = vbCourt(); if (!ct || Math.abs(ct.lx) > 1.3) return;
-    const sg = Math.sign(ct.lx) || 1, p = b.m.position, [lx, lz] = toLocalOf(ct.c, p.x, p.z), [l0] = toLocalOf(ct.c, p.x - b.v.x * h, p.z - b.v.z * h), plane = sg * 0.12;
+    const ct = vbCourt(); if (!ct || Math.abs(ct.lx) > (funPanK() > 1 ? 2 : 1.3)) return;   /* 平底鍋：離網 2 m 內都擋得到（12-10 使用者：遮的面積不夠大） */
+    const sg = Math.sign(ct.lx) || 1, p = b.m.position, [lx, lz] = toLocalOf(ct.c, p.x, p.z), [l0] = toLocalOf(ct.c, p.x - b.v.x * h, p.z - b.v.z * h), plane = sg * (funPanK() > 1 ? Math.max(0.12, Math.abs(ct.lx) - 0.45) : 0.12);   /* 平底鍋離網遠：在鍋子的位置（人前面 0.45 m）擋，球不會在網子那邊憑空彈回 */
     if (!((l0 - plane) * (lx - plane) <= 0 && (lx - l0) * sg > 0)) return;
     const sh = walk.blkShift || 0, [, hz] = toLocalOf(ct.c, walk.x + Math.cos(walk.yaw) * sh, walk.z - Math.sin(walk.yaw) * sh), off = Math.abs(lz - hz), cy = camera.position.y;   // 雙手的中心：跟著滑鼠往左右移
     const top = cy + 0.95, netH = NETS[state.net].h;

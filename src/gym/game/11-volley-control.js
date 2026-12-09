@@ -781,6 +781,7 @@ function vbHitAttack(b, d, tip, chg = null) {
     } else { v = arc(4 + Math.random() * 2, (Math.random() - 0.5) * 3, netH + 1.0, 1.5); dumpNote = '沒跳起來：只能送高高的過網球'; }
   }
   if (C && C.err > 0.3) v.y += rkGauss() * (C.err - 0.3) * 1.2;   // 用力過猛：出手角度也亂掉（打太高出界、太低掛網）
+  if (air && !tip && ct && typeof itSmallSpike === 'function') v = itSmallSpike(p, v, ct) || v;   /* 道具模式被縮小：扣球大多掛網 */
   vbMine(b);
   b.spike = ct ? { c: ct.c, sg: Math.sign(ct.lx) || 1 } : null;
   vbLaunch(b, p, v, tip ? 'tip' : air ? 'spike' : 'hit', q);
@@ -1696,8 +1697,8 @@ function vbBlockTest(b, h) {
   const BLOCK_HALF = 0.45 * funPanK();   /* 道具模式平底鍋：攔網變寬 */   // 攔網雙手中心往左右各算多寬（2026-11-19 使用者：寬一點點，0.62 → 0.72）
   if (b.langzi && VM.on) return; /* WEB-022 裝飾球不觸發攔網。 */
   if (!walk.air || !walk.air.block || (b.mine && performance.now() - b.mineT < 300)) return;
-  const ct = vbCourt(); if (!ct || Math.abs(ct.lx) > 1.3) return;
-  const sg = Math.sign(ct.lx) || 1, p = b.m.position, [lx, lz] = toLocalOf(ct.c, p.x, p.z), [l0] = toLocalOf(ct.c, p.x - b.v.x * h, p.z - b.v.z * h), plane = sg * 0.12;
+  const ct = vbCourt(); if (!ct || Math.abs(ct.lx) > (funPanK() > 1 ? 2 : 1.3)) return;   /* 平底鍋：離網 2 m 內都擋得到（12-10 使用者：遮的面積不夠大） */
+  const sg = Math.sign(ct.lx) || 1, p = b.m.position, [lx, lz] = toLocalOf(ct.c, p.x, p.z), [l0] = toLocalOf(ct.c, p.x - b.v.x * h, p.z - b.v.z * h), plane = sg * (funPanK() > 1 ? Math.max(0.12, Math.abs(ct.lx) - 0.45) : 0.12);   /* 平底鍋離網遠：在鍋子的位置（人前面 0.45 m）擋，球不會在網子那邊憑空彈回 */
   if (!((l0 - plane) * (lx - plane) <= 0 && (lx - l0) * sg > 0)) return;
   const sh = walk.blkShift || 0, [, hz] = toLocalOf(ct.c, walk.x + Math.cos(walk.yaw) * sh, walk.z - Math.sin(walk.yaw) * sh), off = Math.abs(lz - hz), cy = camera.position.y;   // 雙手的中心：跟著滑鼠往左右移
   const top = cy + 0.95, netH = NETS[state.net].h;

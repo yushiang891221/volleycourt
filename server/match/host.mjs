@@ -148,8 +148,10 @@ export class MatchHost {
       // 電腦用衝刺鞋／彈簧鞋／平底鍋（2026-12-08 使用者：電腦要會用全部道具）：房主那台決定、伺服器照著設在電腦身上（engine/ai.js a.dashT／a.springN、game-core vmBlockTest a.panT）
       if (this.fun === 'items' && d && ['dash', 'spring', 'pan'].includes(d.k) && !d.off && typeof d.by === 'string' && (!this.owner || from === this.owner)) {
         const a = this.g.VM.ai.get(d.by), t = this.g.VM.t; if (!a) return;
-        if (d.k === 'dash') a.dashT = t + 8; else if (d.k === 'spring') a.springN = 1; else a.panT = t + 8; return;
+        if (d.k === 'dash') a.dashT = t + 8; else if (d.k === 'spring') a.springN = 1; else { a.panT = t + 8; a.panSeq = this.g.VM.srvSeq; } return;   // panSeq：只在這一球算（engine/ai.js aiPanBusy）
       }
+      // 電腦收起平底鍋（2026-12-10：拿著鍋子不能碰球，房主那台在球過網到它那邊時替它收）
+      if (this.fun === 'items' && d && d.k === 'pan' && d.off && typeof d.by === 'string' && (!this.owner || from === this.owner)) { const a = this.g.VM.ai.get(d.by); if (a) a.panT = 0; return; }
       if (this.fun !== 'items' || !d || d.k !== 'slip' || typeof d.by !== 'string' || (this.owner && from !== this.owner)) return;
       const a = this.g.VM.ai.get(d.by), now = performance.now(); if (!a || a.down > 0 || (a.slipAt != null && now - a.slipAt < 3500)) return;   // 2026-12-08 使用者：踩到香蕉還能扣球 → 房主畫面上踩到時伺服器這邊常常已經起跳（畫面慢一點），以前在空中就不算；現在一律倒（空中＝摔下來，扣不到）
       a.slipAt = now; a.down = 2.8; a.downPose = [10, 11, 12, 24].includes(d.pose) ? d.pose : 10; return;

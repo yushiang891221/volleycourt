@@ -10354,10 +10354,16 @@ const IT = { slip: new Map(), aiLast: new Map(), have: [], touch: 0, setKey: nul
   last: new Map(), ai: new Map(), fly: new Map(), bananas: new Map(), shields: new Map(), pans: new Map(), vis: new Map(), fx: [] };
 const IT_V = new THREE.Vector3(), IT_V2 = new THREE.Vector3(), IT_V3 = new THREE.Vector3(), IT_V4 = new THREE.Vector3();
 const itR2 = (n) => Math.round(n * 100) / 100, itV3 = (v) => [itR2(v.x), itR2(v.y), itR2(v.z)], itOkV = (a) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
-function funPanK() { return FUN.mode === 'items' && IT.pan > performance.now() ? 2.2 : 1; }   // 11-volley-control vbBlockTest 的攔網寬度倍數
+function funPanK() { return FUN.mode === 'items' && IT.pan > performance.now() ? 3.2 : 1; }   // 11-volley-control vbBlockTest 的攔網寬度倍數（12-10 使用者：遮的面積不夠大 → 2.2 改 3.2，約 2.9 m 寬；離網 2 m 內都擋得到）
 const itOn = () => FUN.mode === 'items' && VM.on && !!VM.c;
 const itMyTeam = () => (VM.on && VM.c ? vmTeamOf(vmMe()) : -1);
 const itAiOwner = () => !NET.on || (ROOM ? !!ROOM.isHost : !!VM.host);   // 誰替 AI 拿道具、丟道具、判斷 AI 有沒有被打到
+// 現在球是哪一隊碰的：自己算比賽＝VM.touch；伺服器裁判、加入者＝同步來的 VM.tc（2026-12-08 使用者：電腦都不會丟道具 → 以前只看 VM.touch，伺服器裁判時永遠是開局的值；磁鐵也因此不能用）
+function itTouch() {
+  if (VM.host) return VM.touch;
+  const tc = VM.phase === 'rally' ? VM.tc : null, ev = VM.wire && VM.wire.latest && VM.wire.latest.event;
+  return tc ? { team: tc[0], n: tc[1], last: ev ? ev.actor : null, blk: tc[1] === 0 } : { team: -1, n: 0, last: null, serve: true };
+}
 function itSend(d) { d.by = d.by || vmMe(); if (NET.on && NET.tx) NET.tx.publish('fun-item', d); itRecv(d, vmMe()); }
 // 某人頭的位置（世界座標）
 function itHead(id, out) {
@@ -10640,12 +10646,12 @@ function itPanVis(m, id, self, fp, now, h, rot) {
     else { itFpGrip(IT_V2); IT_X.set(0, blk ? -1 : -0.3, blk ? -0.15 : 1).normalize().transformDirection(camera.matrixWorld); }
     if (blk) IT_Y.set(0, 0, 1); else IT_Y.set(0, 1, 0.5);   // 攔網：鍋底朝網子（12-07 使用者：用鍋底攔）；拿著：鍋口朝上偏前（看得到鍋裡）
     IT_Y.transformDirection(camera.matrixWorld); IT_V2.addScaledVector(IT_X, 0.05); itPanAxes(m, IT_V2, 1.1);
-    if (u >= 1) itPanNetFix(m, id, IT_V2);
     if (u < 1) { camera.localToWorld(IT_V5.set(0.7, 0.55, 0.15)); m.position.lerpVectors(IT_V5, m.position, e); m.rotateZ((1 - e) * 2.2); }   // 從右肩後面甩到前面
+    itPanNetFix(m, id, IT_V2);   // 掏出來甩的那一下也不能穿網（12-08）
     return;
   }
   const av = itAv(id);
-  if (!av) { m.scale.setScalar(IT_PAN_K); m.position.set(h.x, h.y + 0.8, h.z); m.rotation.set(0, rot, -Math.PI / 2); return; }
+  if (!av) { m.scale.setScalar(IT_PAN_K); m.position.set(h.x, h.y + 0.8, h.z); m.rotation.set(0, rot, -Math.PI / 2); itPanNetFix(m, id, IT_V2.set(h.x, h.y + 0.8, h.z)); return; }
   av.g.getWorldDirection(IT_V4); IT_V4.y = 0; IT_V4.normalize();
   const blk = self ? !!(walk.air && walk.air.block) : itPeerBlock(id), R0 = IT_V6.set(-IT_V4.z, 0, IT_V4.x);
   //   自己（第三人稱）：兩手握拳（IT_POSE.panHold／panBlock 兩手一前一後疊著），鍋柄穿過兩個拳頭；別人、AI 照舊放在兩手中間
@@ -10657,7 +10663,6 @@ function itPanVis(m, id, self, fp, now, h, rot) {
   if (blk) IT_Y.copy(IT_V4).negate(); else IT_Y.set(0, 1, 0).addScaledVector(IT_V4, 0.6);   // 攔網：鍋底朝網子；拿著：鍋口朝上
   if (fist) IT_V2.addScaledVector(IT_X, 0.06);   // 鍋柄尾端留一點在右手後面
   itPanAxes(m, IT_V2, IT_PAN_K);
-  if (u >= 1) itPanNetFix(m, id, IT_V2);
   if (u < 1) {   // 掏出來：鍋子一開始背在背上（鍋柄從右肩後面翹出來），沿著右肩上方甩到前面
     IT_Q.copy(m.quaternion); IT_V5.copy(m.position);
     const R = IT_V3.set(-IT_V4.z, 0, IT_V4.x);   // 右邊
@@ -10665,21 +10670,23 @@ function itPanVis(m, id, self, fp, now, h, rot) {
     const g = av.g.position; itPanAxes(m, IT_V2, IT_PAN_K); m.position.set(g.x, g.y + 1.25, g.z).addScaledVector(IT_V4, -0.32).addScaledVector(R, 0.12);   // 鍋子中心在背後
     m.position.lerp(IT_V5, e).y += Math.sin(Math.PI * e) * 0.45; m.quaternion.slerp(IT_Q, e);
   }
+  itPanNetFix(m, id, IT_V2);   // 掏出來甩的那一下也不能穿網（12-08 使用者：隊友在前排拿著鍋子穿過網子）
 }
 // 平底鍋不能穿過網子（12-07 使用者：攔網時鍋子穿過網子 → 要往上）：鍋子有一點跑到網子另一邊、又比網子上緣低
 //   → 以握的地方為軸把鍋子往上翹（每次 6 度，最多 84 度），直到整支都在自己這邊或越過網子上緣
+const IT_PN_GAP = 0.1;   // 鍋子離網子至少多遠（12-10 使用者：自己拿、隊友拿都看到穿網 → 0.03 加大，網子晃動、鍋緣厚度都蓋得住）
 const IT_PN = { pts: null, V: new THREE.Vector3(), A: new THREE.Vector3(), Q: new THREE.Quaternion(), G: new THREE.Vector3(), C: new THREE.Vector3() };
 function itPanNetPts(m) {   // 鍋子的取樣點（鍋子自己的座標，只算一次）
   if (IT_PN.pts) return IT_PN.pts; const P = []; m.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(m.matrixWorld).invert();
-  m.traverse((o) => { const g = o.isMesh && o.geometry && o.geometry.attributes.position; if (!g) return; const st = Math.max(1, Math.floor(g.count / 40)); for (let i = 0; i < g.count; i += st) P.push(new THREE.Vector3().fromBufferAttribute(g, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv)); });
+  m.traverse((o) => { const g = o.isMesh && o.geometry && o.geometry.attributes.position; if (!g) return; const st = Math.max(1, Math.floor(g.count / 200));   /* 12-10 使用者：還是穿網 → 取樣點加密（以前每塊 40 點，鍋緣會漏掉） */ for (let i = 0; i < g.count; i += st) P.push(new THREE.Vector3().fromBufferAttribute(g, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv)); });
   return (IT_PN.pts = P);
 }
 function itPanNetBad(m, sd, top) {   // 有沒有一部分在網子另一邊又低於網子上緣
-  m.updateMatrixWorld(true); for (const q of itPanNetPts(m)) { const w = IT_PN.V.copy(q).applyMatrix4(m.matrixWorld), [lx] = vmL(w.x, w.z); if (lx * sd < 0.03 && w.y < top) return true; } return false;
+  m.updateMatrixWorld(true); for (const q of itPanNetPts(m)) { const w = IT_PN.V.copy(q).applyMatrix4(m.matrixWorld), [lx] = vmL(w.x, w.z); if (lx * sd < IT_PN_GAP && w.y < top) return true; } return false;
 }
 function itPanNetFix(m, id, grip) {
   if (!VM.c) return; const team = vmTeamOf(id); if (team < 0) return;
-  const sd = vmSide(team), top = (NETS[state.net] ? NETS[state.net].h : 2.43) + 0.04;
+  const sd = vmSide(team), top = (NETS[state.net] ? NETS[state.net].h : 2.43) + 0.1;   // 12-10：網子上緣的白帶也算，離網至少 IT_PN_GAP
   if (!itPanNetBad(m, sd, top)) return;
   const [ax, az] = vmW(0, -1), [bx, bz] = vmW(0, 1); IT_PN.A.set(bx - ax, 0, bz - az).normalize();   // 跟網子平行的軸
   IT_PN.G.copy(grip); IT_PN.C.copy(m.position).sub(IT_PN.G); const c0 = IT_PN.C.clone();
@@ -10689,6 +10696,9 @@ function itPanNetFix(m, id, grip) {
     IT_PN.Q.setFromAxisAngle(IT_PN.A, sign * i * 0.105); m.quaternion.copy(q0).premultiply(IT_PN.Q); m.position.copy(IT_PN.G).add(IT_PN.C.copy(c0).applyQuaternion(IT_PN.Q));
     if (!itPanNetBad(m, sd, top)) return;
   }
+  //   2026-12-08 使用者：隊友在前排拿著鍋子還是穿過網子 → 翻到底還不行，整支往自己這邊推（推到最過網的那一點回到網子這邊）
+  let pen = 0; m.updateMatrixWorld(true); for (const q of itPanNetPts(m)) { const w = IT_PN.V.copy(q).applyMatrix4(m.matrixWorld), [lx] = vmL(w.x, w.z); if (w.y < top) pen = Math.max(pen, IT_PN_GAP - lx * sd); }
+  if (pen > 0) { const [ox, oz] = vmW(0, 0), [px, pz] = vmW(sd, 0); m.position.x += (px - ox) * (pen + 0.02); m.position.z += (pz - oz) * (pen + 0.02); }
 }
 function itPeerBlock(id) {   // 別人／AI 是不是正在攔網（看姿勢）
   const a = VM.ai.get(id), p = NET.peers.get(id); return (a && a.pose === 9) || (p && p.pose === 9) || false;   // 9＝攔網姿勢（07-net avPoseOf）
@@ -10701,8 +10711,11 @@ function itPanBlock() {   // 拿著平底鍋按 B：不跳，站著把鍋子舉�
 }
 { const prev = vbJump; vbJump = function (kind) { if (kind === 'block' && FUN.mode === 'items' && IT.pan > performance.now() && itOn()) { itPanBlock(); return; } return prev.apply(this, arguments); }; }   /* 電腦 B 鍵、手機攔網鈕都走 vbJump */
 { const prev = vbBlockTest; vbBlockTest = function (b, h) {   // 站著舉鍋：攔網高度照「鍋子頂端」算（手再往上約 0.9 m）
-  const t0 = b.blkT, pan = !!(walk.air && walk.air.pan), y0 = camera.position.y; if (pan) camera.position.y += 0.9;
-  try { return prev.call(this, b, h); } finally { camera.position.y = y0; if (b.blkT !== t0 && IT.pan > performance.now() && FUN.mode === 'items') itSfx('bonk', b.m ? b.m.position : null); }   // 平底鍋擋到球：「哐」
+  const t0 = b.blkT, pan = !!(walk.air && walk.air.pan), y0 = camera.position.y; if (pan) camera.position.y += 1.0;
+  try { return prev.call(this, b, h); } finally {
+    camera.position.y = y0;
+    if (b.blkT !== t0 && IT.pan > performance.now() && FUN.mode === 'items') { itSfx('bonk', b.m ? b.m.position : null); IT.panHit = IT.panT0; if (IT.pblk) IT.pblk = Math.min(IT.pblk, performance.now() + 350); }   // 平底鍋擋到球：「哐」；擋到了這支鍋子才算用掉（舉著的話 0.35 秒後放下收掉）
+  }
 }; }
 function itPanAxes(m, grip, k) {   // IT_X＝鍋柄方向（鍋→手）、IT_Y＝鍋面朝向；手握在鍋柄尾端
   IT_Y.addScaledVector(IT_X, -IT_Y.dot(IT_X)).normalize(); IT_Z.crossVectors(IT_X, IT_Y);
@@ -11021,10 +11034,10 @@ function itAiTick(now) {
       for (const f of IT.fly.values()) if (f.team !== team && (VM.team[team] || []).some((m) => { const h = m && itHead(m, IT_V3); return h && Math.hypot(f.T.x - h.x, f.T.z - h.z) < SPLASH_R + 0.6; })) { s.have.shift(); s.shield = now + SHIELD_MS; itSend({ k: 'shield', on: 1, by: id }); break; }
       continue;
     }
-    if (!P || P.t < 0.7 || P.t > 2.6 || tt[team] > now || !VM.touch || VM.touch.serve || VM.touch.team !== team) continue;   // 發球那一下不丟（看起來像開局就丟）；自己這隊把球打過去才丟
+    if (!P || P.t < 0.7 || P.t > 2.6 || tt[team] > now || itTouch().serve) continue;   // 發球那一下不丟（看起來像開局就丟）；12-10 使用者：電腦丟道具太少 → 對面自己在傳球（球落在對面）也丟，不再只有自己這隊打過去才丟
     const [blx] = vmL(P.x, P.z); if (blx * sd > -0.5) continue;   // 球要落在對面
     if (bm.position.y < 4 && Math.hypot(bm.position.x - p.x, bm.position.z - p.z) < 2.5) continue;   // 自己正要打球
-    if (Math.random() > 0.45) continue;
+    if (Math.random() > 0.6) continue;
     let tgt = null, td = 1e9;
     for (const oid of VM.team[1 - team] || []) { const h = itHead(oid, new THREE.Vector3()); if (!h) continue; const d = Math.hypot(h.x - P.x, h.z - P.z); if (d < td) { td = d; tgt = h; } }
     if (!tgt) continue;
@@ -11033,7 +11046,7 @@ function itAiTick(now) {
     const so = vmSide(1 - team); let [lx, lz] = vmL(T.x, T.z); lx = so * clamp(lx * so, 0.8, 9.3); lz = clamp(lz, -4.3, 4.3); [T.x, T.z] = vmW(lx, lz);
     const S = itHandR(a.av, new THREE.Vector3()) || new THREE.Vector3(p.x, p.y + 1.95, p.z), { h: hh, dur } = itArc(S, T);
     if (kind === 'water' && dur > P.t + 0.4) continue;   // 來不及在他接球前砸到
-    s.have.shift(); tt[team] = now + 1500;
+    s.have.shift(); tt[team] = now + 900;
     itSend({ k: 'throw', by: id, id: id + ':' + ++IT.seq, it: kind, s: itV3(S), t: itV3(T), h: itR2(hh), dur: itR2(dur) });
   }
 }
@@ -11097,7 +11110,7 @@ function itTick() {
   }
   for (const b of [...IT.bananas.values()]) if (itOn()) itBananaCheck(b);   /* 12-07 使用者：香蕉要到死球才消失（itNewRally 清） */
   if (IT.hold) itAimTick();
-  if (IT.pblk && now > IT.pblk) { IT.pblk = 0; const a = walk.air; if (a && a.pan) { a.g = JUMP_G; a.vy = -1; } if (IT.pan > now && IT.pblkT0 === IT.panT0) itSend({ k: 'pan', off: 1 }); }   /* 只收掉舉鍋那時手上那一支（中途換新鍋不會被吃掉） */   // 舉鍋結束：交給落地那段收手；平底鍋用一次就沒了（12-07 使用者：道具觸發一次就會消失）
+  if (IT.pblk && now > IT.pblk) { IT.pblk = 0; const a = walk.air; if (a && a.pan) { a.g = JUMP_G; a.vy = -1; } if (IT.pan > now && IT.pblkT0 === IT.panT0 && IT.panHit === IT.panT0) itSend({ k: 'pan', off: 1 }); }   /* 12-10 使用者：沒被打到就消失 → 沒擋到球就繼續拿著，到時間前可以一直按 B 舉 */   /* 只收掉舉鍋那時手上那一支（中途換新鍋不會被吃掉） */   // 舉鍋結束：交給落地那段收手；平底鍋用一次就沒了（12-07 使用者：道具觸發一次就會消失）
   if (itFP()) {   /* 第一人稱拿道具要看得到手：平底鍋＝兩手握拳握柄（panHold）、水球香蕉＝拿在右手（hold） */
     const free = itOn() && !walk.air && !walk.hold && !skill.mode, mine = pose === 'hold' || pose === 'panHold';
     if (free && mine && IT.pan > now && !IT.hold) { pose = 'panHold'; hands.visible = true; IT.panHands = 1; }
@@ -11409,6 +11422,13 @@ function it2Scale() {
   }
 }
 function it2Unscale() { for (const [g, s] of IT2.scaled) { g.scale.copy(s); g.updateMatrixWorld(true); } IT2.scaled.length = 0; }
+// 自己被縮小時扣球（2026-12-08 使用者：縮小了還能扣過網，應該通常會掛網）：七成五改成打進網子
+function itSmallSpike(p, v, ct) {
+  if (!(IT2.me.small > performance.now() && itOn()) || Math.random() >= 0.75) return null;
+  const sg = Math.sign(ct.lx) || 1, [, lz] = toLocalOf(ct.c, p.x + v.x * 0.3, p.z + v.z * 0.3), [tx, tz] = toWorldOf(ct.c, -sg * 0.3, clamp(lz, -4.2, 4.2));   // 瞄網面中間（網子上緣往下 0.7 m）：太陡會從網子底下穿過去
+  const ty = NETS[state.net].h - 0.7, T = Math.max(0.04, Math.hypot(tx - p.x, tz - p.z) / (v.length() * 0.85));
+  return new THREE.Vector3((tx - p.x) / T, (ty - p.y) / T + 4.9 * T, (tz - p.z) / T);
+}
 function itSmallMe(now, dt) {
   const on = IT2.me.small > now && itOn();
   if (on && !IT2.reach0) { IT2.reach0 = { ...VB_REACH }; for (const k of Object.keys(VB_REACH)) VB_REACH[k] *= SHRINK_K; }
@@ -11432,7 +11452,7 @@ function itSmallMe(now, dt) {
 //   連線：先送 fun-item mag（伺服器記下「這個人剛用磁鐵」），再送擊球請求，請求帶 mag＝球原本的位置，裁判照那個位置對球路、人離球放寬到 MAG_R
 function itMagOk() {
   if (!itOn() || VM.phase !== 'rally' || walk.hold || walk.dive || walk.down > 0) return null;
-  const b = VM.ball, team = itMyTeam(), me = vmMe(), T = VM.touch; if (!b || !b.m || !b.v || b.rest > 0.3 || !T || T.serve || T.team !== team) return null;
+  const b = VM.ball, team = itMyTeam(), me = vmMe(), T = itTouch(); if (!b || !b.m || !b.v || b.rest > 0.3 || !T || T.serve || T.team !== team) return null;
   if (!((T.n === 1 && T.last !== me) || (T.blk && T.n === 0))) return null;
   const p = b.m.position, [blx] = vmL(p.x, p.z); if (blx * vmSide(team) < 0.3 || p.y < 0.25 || p.y > 7 || Math.hypot(p.x - walk.x, p.z - walk.z) > MAG_R) return null;
   camera.getWorldPosition(IT2_V); camera.getWorldDirection(IT2_V2); const d = IT2_V.subVectors(p, IT2_V).normalize(); if (d.dot(IT2_V2) < Math.cos(MAG_ANG)) return null;
@@ -11573,20 +11593,20 @@ function itMagAi(id) {
       IT2.aiNext = now + 250; const bl = VM.ball, bm = bl && bl.m, P = VM.phase === 'rally' && bm && bl.v ? vbPredict(bm.position, bl.v, 1.0) : null;
       for (const [s] of hide) {
         const id = [...IT.ai].find(([, v]) => v === s)[0], a = VM.ai.get(id), team = vmTeamOf(id), kind = s.have[0];
-        if (!a || !a.av || team < 0 || !VM.touch || VM.touch.serve) continue;
+        const TT = itTouch(); if (!a || !a.av || team < 0 || TT.serve) continue;
         if (['pan', 'dash', 'spring', 'magnet'].includes(kind)) { itAiUse2(id, a, s, team, kind, P, now); continue; }
-        if (!P || VM.touch.team !== team) continue;
+        if (!P) continue;   // 12-10：對面在傳球時也可以射縮小、丟煙（以前只有自己這隊碰過才用）
         //   12-08 看電腦 6 打 6：同一隊好幾個人同時丟煙、三個人一起射同一個人 → 同一隊 1.5 秒內只用一個；每個時機只擲一次骰（以前每 0.25 秒擲 30%，幾乎一定丟）
-        const tt = IT2.aiTeamT || (IT2.aiTeamT = [0, 0]), key = `${id}|${kind}|${VM.touch.team}|${VM.touch.n}|${VM.sc}`;
+        const tt = IT2.aiTeamT || (IT2.aiTeamT = [0, 0]), key = `${id}|${kind}|${TT.team}|${TT.n}|${VM.sc}`;
         if (!IT2.aiTried) IT2.aiTried = new Set(); if (now < tt[team] || IT2.aiTried.has(key)) continue;
         const [blx] = vmL(P.x, P.z), sd = vmSide(team);
         if (kind === 'smoke' && blx * sd > 0.5 && !IT2.smoke) {   // 自己這隊接到對面送來的球、要組織進攻：煙丟到對面網前（場上已經有煙就不丟）
-          IT2.aiTried.add(key); if (Math.random() > 0.45) continue;
-          s.have.shift(); tt[team] = now + 1500; itSmokeThrow(id, team, itHandR(a.av, new THREE.Vector3()) || a.av.g.position.clone().setY(1.95));
+          IT2.aiTried.add(key); if (Math.random() > 0.7) continue;
+          s.have.shift(); tt[team] = now + 900; itSmokeThrow(id, team, itHandR(a.av, new THREE.Vector3()) || a.av.g.position.clone().setY(1.95));
         } else if (kind === 'shrink' && blx * sd < -0.5 && P.t > 0.5 && P.t < 2.6) {   // 球飛往對面：射要接球的人（已經被縮小的不射）
           let tgt = null, td = 1e9; for (const oid of VM.team[1 - team] || []) { if ((IT2.small.get(oid) || 0) > now) continue; const h = itHead(oid, IT2_V); if (!h) continue; const d = Math.hypot(h.x - P.x, h.z - P.z); if (d < td) { td = d; tgt = oid; } }
-          IT2.aiTried.add(key); if (!tgt || Math.random() > 0.45) continue;
-          s.have.shift(); tt[team] = now + 1500; itSend({ k: 'zap', by: id, tgt });
+          IT2.aiTried.add(key); if (!tgt || Math.random() > 0.7) continue;
+          s.have.shift(); tt[team] = now + 900; itSend({ k: 'zap', by: id, tgt });
         }
       }
     }
@@ -11600,11 +11620,11 @@ const IT2_AI_SELF = ['shrink', 'smoke', 'pan', 'dash', 'spring', 'magnet'];   //
 //   彈簧鞋：自己這隊碰了 2 下（舉球了）、球往自己這邊來、自己在前排 → 穿上去扣
 //   磁鐵：隊友第一下接噴（或攔網碰手）球要飛出場、離自己 MAG_R 內 → 吸過來打高
 function itAiUse2(id, a, s, team, kind, P, now) {
-  const T = VM.touch, tt = IT2.aiTeamT || (IT2.aiTeamT = [0, 0]), key = `${id}|${kind}|${T.team}|${T.n}|${VM.sc}`; if (!IT2.aiTried) IT2.aiTried = new Set();
+  const T = itTouch(), tt = IT2.aiTeamT || (IT2.aiTeamT = [0, 0]), key = `${id}|${kind}|${T.team}|${T.n}|${VM.sc}`; if (!IT2.aiTried) IT2.aiTried = new Set();
   if (now < tt[team] || IT2.aiTried.has(key)) return;
-  const sd = vmSide(team), pos = a.av.g.position, [ax] = vmL(pos.x, pos.z); let go = false, rate = 0.55;
-  if (kind === 'pan') go = T.team === 1 - team && T.n >= 1 && Math.abs(ax) < 2.6 && !(IT.pans.get(id) > now);
-  else if (kind === 'dash') { if (P && P.t > 0.3 && P.t < 2.2) { const [blx] = vmL(P.x, P.z); if (blx * sd > 0) { let best = null, bd = 1e9; for (const m of VM.team[team] || []) { const h = itHead(m, IT2_V); if (!h) continue; const dd = Math.hypot(h.x - P.x, h.z - P.z); if (dd < bd) { bd = dd; best = m; } } go = best === id && bd > 1.4; rate = 0.75; } } }
+  const sd = vmSide(team), pos = a.av.g.position, [ax] = vmL(pos.x, pos.z); let go = false, rate = 0.8;   /* 12-10 使用者：電腦丟道具太少 → 機率 0.55→0.8、同隊間隔 1.5→0.9 秒 */
+  if (kind === 'pan') go = T.team === 1 - team && T.n >= 1 && Math.abs(ax) < 3 && !(IT.pans.get(id) > now);
+  else if (kind === 'dash') { if (P && P.t > 0.3 && P.t < 2.2) { const [blx] = vmL(P.x, P.z); if (blx * sd > 0) { let best = null, bd = 1e9; for (const m of VM.team[team] || []) { const h = itHead(m, IT2_V); if (!h) continue; const dd = Math.hypot(h.x - P.x, h.z - P.z); if (dd < bd) { bd = dd; best = m; } } go = best === id && bd > 1.0; rate = 0.75; } } }
   else if (kind === 'spring') { if (T.team === team && T.n === 2 && Math.abs(ax) < 3.5 && P) { go = Math.hypot(P.x - pos.x, P.z - pos.z) < 3; rate = 0.75; } }
   else if (kind === 'magnet') {
     const bm = VM.ball && VM.ball.m; if (!itAiOwner() || !bm || !P) return;
@@ -11617,8 +11637,8 @@ function itAiUse2(id, a, s, team, kind, P, now) {
     rate = 0.8;
   }
   if (!go) return; IT2.aiTried.add(key); if (Math.random() > rate) return;
-  if (kind === 'magnet') { if (!itMagAi(id)) return; s.have.shift(); tt[team] = now + 1500; return; }
-  s.have.shift(); tt[team] = now + 1500; itSend({ k: kind, by: id });
+  if (kind === 'magnet') { if (!itMagAi(id)) return; s.have.shift(); tt[team] = now + 900; return; }
+  s.have.shift(); tt[team] = now + 900; itSend({ k: kind, by: id });
   if (kind === 'spring') (IT2.aiSpringT || (IT2.aiSpringT = new Map())).set(id, now + 4000);
 }
 // ---- 水球（12-08 使用者）：被噴到＝整個螢幕都糊，然後慢慢變清楚（不再只糊幾塊）
@@ -11880,6 +11900,100 @@ function it3RpSmokeMats() { return IT3_RP.smoke || (IT3_RP.smoke = [new THREE.Me
   } catch (e) { /* 不影響重播 */ }
   return r;
 }; }
+// =====================================================================
+// 道具模式（四）：同一球再抽一次＋電腦版道具欄放大
+//   2026-12-09 使用者：同一球用完道具後，再碰球 5 次就可以再抽一次道具（真人重新轉拉霸、電腦直接拿）
+//   2026-12-09 使用者：電腦版的道具欄太小、放在不顯眼的地方 → 電腦版放大、移到畫面下方體力條右邊（手機不動）
+// =====================================================================
+const IT_RE_N = 5;
+const IT4 = { n: 0, ai: new Map(), ds: null, pc: '' };   // n＝自己用完道具後碰了幾下；ai＝每個電腦各自的次數；ds＝道具欄點點畫到哪
+// 自己手上的用完了（沒有道具、沒在瞄準、沒在轉拉霸、也不是死球後等著轉）
+function it4MeIdle() { return itOn() && itMyTeam() >= 0 && !IT.have.length && !IT.hold && !IT2.roll && !IT2.q; }
+function it4Touch(id) {
+  if (FUN.mode !== 'items' || !itOn() || RP.on || !id) return;
+  if (id === vmMe() && it4MeIdle()) { if (++IT4.n >= IT_RE_N) { IT4.n = 0; itRollStart(); } IT.sig = ''; }
+  if (VM.ai.has(id) && itAiOwner()) {
+    const s = itAi(id); if (s.have.length) { IT4.ai.delete(id); return; }
+    const n = (IT4.ai.get(id) || 0) + 1; if (n >= IT_RE_N) { IT4.ai.delete(id); itAiGive(id); } else IT4.ai.set(id, n);
+  }
+}
+// 碰球：房主自己算（vmOnTouch）、加入者／伺服器裁判收到碰球事件（07-net）都會呼叫 hlTouch，一下只算一次
+{ const prev = hlTouch; hlTouch = function (id) { const r = prev.apply(this, arguments); try { it4Touch(id); } catch (e) { if (IT.dbg) console.error(e); } return r; }; }
+{ const prev = itNewRally; itNewRally = function () { IT4.n = 0; IT4.ai.clear(); IT4.ds = null; IT4.shTried = new Set(); return prev.apply(this, arguments); }; }
+{ const prev = funItems; funItems = function () { IT4.n = 0; IT4.ai.clear(); IT4.ds = null; return prev.apply(this, arguments); }; }
+// 電腦版道具欄：大一號、白框加粗
+{ const st = document.createElement('style'); st.textContent = '#fun-items.pc{gap:10px}#fun-items.pc .fi-slot{width:72px;height:72px;border-radius:16px;font-size:44px;background:rgba(10,18,30,.72);box-shadow:0 0 0 3px #fff,0 4px 14px rgba(0,0,0,.45)}#fun-items.pc .fi-slot.sm{width:50px;height:50px;font-size:30px}#fun-items.pc .fi-slot.on{box-shadow:0 0 0 4px #FFE14D,0 0 22px #FFE14D}#fun-items.pc .fi-slot b{right:-8px;bottom:-8px;font-size:15px;padding:3px 6px}#fun-items.pc .fi-slot.q{font-size:46px;box-shadow:0 0 0 3px #FFF6D0,0 0 18px rgba(255,160,40,.85)}#fun-items.pc .fi-slot.roll{box-shadow:0 0 0 4px #FFB020,0 0 26px #FFB020}#fun-items.pc .fi-act{font-size:32px}#fun-items.pc .fi-dots{gap:5px}#fun-items.pc .fi-dots i{width:10px;height:10px}'; document.head.append(st); }
+{ const prev = itHud; itHud = function (now) {
+  prev.apply(this, arguments); const el = IT.el; if (!el || el.hidden) return;
+  // 用完道具：道具格旁邊 5 個點＝再碰幾下球可以再抽
+  const idle = it4MeIdle(), sig = idle ? String(IT4.n) : '';
+  let d = el.querySelector('.fi-dots'); if (!d && idle) IT4.ds = null;
+  if (sig !== IT4.ds) {
+    IT4.ds = sig; if (d) d.remove(); d = null;
+    if (idle) { d = document.createElement('span'); d.className = 'fi-dots'; d.innerHTML = Array.from({ length: IT_RE_N }, (_, i) => `<i${i < IT4.n ? ' class="on"' : ''}></i>`).join(''); const s = el.querySelector('.fi-slot'); if (s) s.after(d); else el.prepend(d); }
+  }
+  if (PHONE_VIEW) return;
+  if (!el.classList.contains('pc')) el.classList.add('pc');
+  if (frameNo % 30 === 0 || IT4.pc !== el.style.top) {   // 放在體力條右邊、底部對齊（舊的放在小地圖下面太不顯眼）
+    const sta = document.getElementById('sta'), r = sta && sta.offsetParent ? sta.getBoundingClientRect() : null, ur = el.offsetParent ? el.offsetParent.getBoundingClientRect() : { top: 0, left: 0 };
+    const H = el.offsetHeight || 72;
+    if (r && r.width) { el.style.left = Math.round(r.right - ur.left + 18) + 'px'; el.style.top = Math.round(r.bottom - ur.top - H) + 'px'; }
+    else { el.style.left = Math.round(innerWidth / 2 + 200 - ur.left) + 'px'; el.style.top = Math.round(innerHeight - 40 - H - ur.top) + 'px'; }
+    IT4.pc = el.style.top;
+  }
+}; }
+// ---- 手上拿著道具就不能碰球（2026-12-10 使用者：拿道具就不能接球，除非把道具收回）
+//   佔住手的：水球、香蕉、冰凍彈、磁鐵（按 R 拿出來瞄準＝IT.hold）、平底鍋（兩手拿著＝IT.pan）；其他道具按了就生效，不佔手
+//   R 收回：水球、香蕉、冰凍彈、磁鐵收回去道具還在；平底鍋收掉就沒了（不然可以一直拿出來收回去）
+//   平底鍋按 B 舉鍋擋球照舊（那就是它的用處）；磁鐵吸球不走這裡（itMagUse 自己發球）
+function itHandsBusy() { return FUN.mode === 'items' && itOn() && (!!IT.hold || IT.pan > performance.now()); }
+let it4HintT = 0;
+function it4Blocked() {
+  if (!itHandsBusy()) return false;
+  const now = performance.now(); if (now - it4HintT > 1500) { it4HintT = now; toast(PHONE_VIEW ? '先收起道具才能打球' : '先按 R 收起道具才能打球', 1100); }
+  return true;
+}
+// 自己碰到球的地方（接球、上手接、舉球、Q／E 舉球、攻擊、推球）：手被佔住就碰不到，球直接過去
+{ const prev = vbDoReceive; vbDoReceive = function () { if (it4Blocked()) return; return prev.apply(this, arguments); }; }
+{ const prev = vbDoOverheadReceive; vbDoOverheadReceive = function () { if (it4Blocked()) return; return prev.apply(this, arguments); }; }
+{ const prev = vbDoSet; vbDoSet = function () { if (it4Blocked()) return; return prev.apply(this, arguments); }; }
+{ const prev = vbDoManualSet; vbDoManualSet = function () { if (it4Blocked()) return; return prev.apply(this, arguments); }; }
+{ const prev = vbHitAttack; vbHitAttack = function () { if (it4Blocked()) return; return prev.apply(this, arguments); }; }
+{ const prev = hitWorldBall; hitWorldBall = function () { if (it4Blocked()) return; return prev.apply(this, arguments); }; }
+{ const prev = vmFreeBall; vmFreeBall = function () { if (it4Blocked()) return; return prev.apply(this, arguments); }; }
+{ const prev = vbBlockTest; vbBlockTest = function () { if (FUN.mode === 'items' && itOn() && IT.hold) return; return prev.apply(this, arguments); }; }   // 拿著水球等攔網：手不算（平底鍋舉鍋照舊）
+{ const prev = itUse; itUse = function () {   // 拿著平底鍋按 R＝收掉（鍋子沒了）
+  if (!IT.hold && IT.pan > performance.now() && FUN.mode === 'items' && itOn()) { if (IT.pblk) return; itSend({ k: 'pan', off: 1 }); IT.pan = 0; return; }
+  return prev.apply(this, arguments);
+}; }
+// ---- 電腦也照這個規則（2026-12-10 使用者）：電腦只有平底鍋會拿在手上（其他道具電腦直接用掉）
+//   拿著鍋子碰不到球（engine/ai.js aiPanBusy）→ 房主那台在球過網到它那邊、輪到它們這隊打時替它收掉（像真人按 R），伺服器裁判時伺服器照著收（host.mjs）
+{ const prev = itRecv; itRecv = function (d, from) {
+  const r = prev.apply(this, arguments);
+  if (d && d.k === 'pan' && FUN.mode === 'items' && VM.host && typeof d.by === 'string' && VM.ai.has(d.by)) { const a = VM.ai.get(d.by); if (d.off) a.panT = 0; else a.panSeq = VM.srvSeq; }
+  return r;
+}; }
+{ const prev = itAiTick; itAiTick = function (now) {
+  try { if (itOn() && itAiOwner() && VM.phase === 'rally') it4AiTick(now); } catch (e) { if (IT.dbg) console.error(e); }
+  return prev.apply(this, arguments);
+}; }
+function it4AiTick(now) {
+  const bm = VM.ball && VM.ball.m;
+  if (bm) for (const [id, t] of IT.pans) {   // 球到自己這邊了：收鍋子
+    if (!(t > now) || !VM.ai.has(id)) continue; const team = vmTeamOf(id); if (team < 0) continue;
+    const [blx] = vmL(bm.position.x, bm.position.z); if (blx * vmSide(team) > 0.4) itSend({ k: 'pan', off: 1, by: id });
+  }
+  // 護盾（12-10 使用者：電腦丟道具太少）：以前只在對面道具快打到才開；現在對面每碰一下球都有機會先開
+  if (now < (IT4.shT || 0)) return; IT4.shT = now + 250;
+  const T = itTouch(); if (T.serve || T.team < 0) return;
+  for (const [id, s] of IT.ai) {
+    if (s.have[0] !== 'shield') continue; const team = vmTeamOf(id); if (team < 0 || T.team === team || itTeamShield(team, now)) continue;
+    const key = `${id}|${T.team}|${T.n}|${VM.sc}`; if (IT4.shTried === undefined) IT4.shTried = new Set(); if (IT4.shTried.has(key)) continue; IT4.shTried.add(key);
+    if (Math.random() > 0.35) continue;
+    s.have.shift(); s.shield = now + SHIELD_MS; itSend({ k: 'shield', on: 1, by: id }); break;
+  }
+}
+if (window.__funIT) Object.assign(window.__funIT, { IT4, busy: () => itHandsBusy(), touch4: (id) => it4Touch(id), blockTest: (b, h) => vbBlockTest(b, h), court: () => vbCourt() });   /* 本機測試用 */
 // ---- 娛樂模式（2026-12-07 使用者）：自訂房間房主選一個，比賽開始才生效、回到等待就恢復；積分賽一律一般
 //   dark 關燈：全場暗到只剩人影，球變成螢光黃綠色會發光，球旁邊一顆點光源照亮附近的人和地板
 //   cloth 黑布：照實際「黑布排球」，黑布從離地 CLOTH_LOW 一路蓋到網子上緣（下面留空，要彎腰蹲低才看得到對面的腳）；對面的名條被黑布擋住時也藏起來
@@ -15074,6 +15188,7 @@ function vbHitAttack(b, d, tip, chg = null) {
     } else { v = arc(4 + Math.random() * 2, (Math.random() - 0.5) * 3, netH + 1.0, 1.5); dumpNote = '沒跳起來：只能送高高的過網球'; }
   }
   if (C && C.err > 0.3) v.y += rkGauss() * (C.err - 0.3) * 1.2;   // 用力過猛：出手角度也亂掉（打太高出界、太低掛網）
+  if (air && !tip && ct && typeof itSmallSpike === 'function') v = itSmallSpike(p, v, ct) || v;   /* 道具模式被縮小：扣球大多掛網 */
   vbMine(b);
   b.spike = ct ? { c: ct.c, sg: Math.sign(ct.lx) || 1 } : null;
   vbLaunch(b, p, v, tip ? 'tip' : air ? 'spike' : 'hit', q);
@@ -15989,8 +16104,8 @@ function vbBlockTest(b, h) {
   const BLOCK_HALF = 0.45 * funPanK();   /* 道具模式平底鍋：攔網變寬 */   // 攔網雙手中心往左右各算多寬（2026-11-19 使用者：寬一點點，0.62 → 0.72）
   if (b.langzi && VM.on) return; /* WEB-022 裝飾球不觸發攔網。 */
   if (!walk.air || !walk.air.block || (b.mine && performance.now() - b.mineT < 300)) return;
-  const ct = vbCourt(); if (!ct || Math.abs(ct.lx) > 1.3) return;
-  const sg = Math.sign(ct.lx) || 1, p = b.m.position, [lx, lz] = toLocalOf(ct.c, p.x, p.z), [l0] = toLocalOf(ct.c, p.x - b.v.x * h, p.z - b.v.z * h), plane = sg * 0.12;
+  const ct = vbCourt(); if (!ct || Math.abs(ct.lx) > (funPanK() > 1 ? 2 : 1.3)) return;   /* 平底鍋：離網 2 m 內都擋得到（12-10 使用者：遮的面積不夠大） */
+  const sg = Math.sign(ct.lx) || 1, p = b.m.position, [lx, lz] = toLocalOf(ct.c, p.x, p.z), [l0] = toLocalOf(ct.c, p.x - b.v.x * h, p.z - b.v.z * h), plane = sg * (funPanK() > 1 ? Math.max(0.12, Math.abs(ct.lx) - 0.45) : 0.12);   /* 平底鍋離網遠：在鍋子的位置（人前面 0.45 m）擋，球不會在網子那邊憑空彈回 */
   if (!((l0 - plane) * (lx - plane) <= 0 && (lx - l0) * sg > 0)) return;
   const sh = walk.blkShift || 0, [, hz] = toLocalOf(ct.c, walk.x + Math.cos(walk.yaw) * sh, walk.z - Math.sin(walk.yaw) * sh), off = Math.abs(lz - hz), cy = camera.position.y;   // 雙手的中心：跟著滑鼠往左右移
   const top = cy + 0.95, netH = NETS[state.net].h;

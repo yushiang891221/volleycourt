@@ -285,6 +285,13 @@ function it2Scale() {
   }
 }
 function it2Unscale() { for (const [g, s] of IT2.scaled) { g.scale.copy(s); g.updateMatrixWorld(true); } IT2.scaled.length = 0; }
+// 自己被縮小時扣球（2026-12-08 使用者：縮小了還能扣過網，應該通常會掛網）：七成五改成打進網子
+function itSmallSpike(p, v, ct) {
+  if (!(IT2.me.small > performance.now() && itOn()) || Math.random() >= 0.75) return null;
+  const sg = Math.sign(ct.lx) || 1, [, lz] = toLocalOf(ct.c, p.x + v.x * 0.3, p.z + v.z * 0.3), [tx, tz] = toWorldOf(ct.c, -sg * 0.3, clamp(lz, -4.2, 4.2));   // 瞄網面中間（網子上緣往下 0.7 m）：太陡會從網子底下穿過去
+  const ty = NETS[state.net].h - 0.7, T = Math.max(0.04, Math.hypot(tx - p.x, tz - p.z) / (v.length() * 0.85));
+  return new THREE.Vector3((tx - p.x) / T, (ty - p.y) / T + 4.9 * T, (tz - p.z) / T);
+}
 function itSmallMe(now, dt) {
   const on = IT2.me.small > now && itOn();
   if (on && !IT2.reach0) { IT2.reach0 = { ...VB_REACH }; for (const k of Object.keys(VB_REACH)) VB_REACH[k] *= SHRINK_K; }
@@ -308,7 +315,7 @@ function itSmallMe(now, dt) {
 //   連線：先送 fun-item mag（伺服器記下「這個人剛用磁鐵」），再送擊球請求，請求帶 mag＝球原本的位置，裁判照那個位置對球路、人離球放寬到 MAG_R
 function itMagOk() {
   if (!itOn() || VM.phase !== 'rally' || walk.hold || walk.dive || walk.down > 0) return null;
-  const b = VM.ball, team = itMyTeam(), me = vmMe(), T = VM.touch; if (!b || !b.m || !b.v || b.rest > 0.3 || !T || T.serve || T.team !== team) return null;
+  const b = VM.ball, team = itMyTeam(), me = vmMe(), T = itTouch(); if (!b || !b.m || !b.v || b.rest > 0.3 || !T || T.serve || T.team !== team) return null;
   if (!((T.n === 1 && T.last !== me) || (T.blk && T.n === 0))) return null;
   const p = b.m.position, [blx] = vmL(p.x, p.z); if (blx * vmSide(team) < 0.3 || p.y < 0.25 || p.y > 7 || Math.hypot(p.x - walk.x, p.z - walk.z) > MAG_R) return null;
   camera.getWorldPosition(IT2_V); camera.getWorldDirection(IT2_V2); const d = IT2_V.subVectors(p, IT2_V).normalize(); if (d.dot(IT2_V2) < Math.cos(MAG_ANG)) return null;
@@ -449,20 +456,20 @@ function itMagAi(id) {
       IT2.aiNext = now + 250; const bl = VM.ball, bm = bl && bl.m, P = VM.phase === 'rally' && bm && bl.v ? vbPredict(bm.position, bl.v, 1.0) : null;
       for (const [s] of hide) {
         const id = [...IT.ai].find(([, v]) => v === s)[0], a = VM.ai.get(id), team = vmTeamOf(id), kind = s.have[0];
-        if (!a || !a.av || team < 0 || !VM.touch || VM.touch.serve) continue;
+        const TT = itTouch(); if (!a || !a.av || team < 0 || TT.serve) continue;
         if (['pan', 'dash', 'spring', 'magnet'].includes(kind)) { itAiUse2(id, a, s, team, kind, P, now); continue; }
-        if (!P || VM.touch.team !== team) continue;
+        if (!P) continue;   // 12-10：對面在傳球時也可以射縮小、丟煙（以前只有自己這隊碰過才用）
         //   12-08 看電腦 6 打 6：同一隊好幾個人同時丟煙、三個人一起射同一個人 → 同一隊 1.5 秒內只用一個；每個時機只擲一次骰（以前每 0.25 秒擲 30%，幾乎一定丟）
-        const tt = IT2.aiTeamT || (IT2.aiTeamT = [0, 0]), key = `${id}|${kind}|${VM.touch.team}|${VM.touch.n}|${VM.sc}`;
+        const tt = IT2.aiTeamT || (IT2.aiTeamT = [0, 0]), key = `${id}|${kind}|${TT.team}|${TT.n}|${VM.sc}`;
         if (!IT2.aiTried) IT2.aiTried = new Set(); if (now < tt[team] || IT2.aiTried.has(key)) continue;
         const [blx] = vmL(P.x, P.z), sd = vmSide(team);
         if (kind === 'smoke' && blx * sd > 0.5 && !IT2.smoke) {   // 自己這隊接到對面送來的球、要組織進攻：煙丟到對面網前（場上已經有煙就不丟）
-          IT2.aiTried.add(key); if (Math.random() > 0.45) continue;
-          s.have.shift(); tt[team] = now + 1500; itSmokeThrow(id, team, itHandR(a.av, new THREE.Vector3()) || a.av.g.position.clone().setY(1.95));
+          IT2.aiTried.add(key); if (Math.random() > 0.7) continue;
+          s.have.shift(); tt[team] = now + 900; itSmokeThrow(id, team, itHandR(a.av, new THREE.Vector3()) || a.av.g.position.clone().setY(1.95));
         } else if (kind === 'shrink' && blx * sd < -0.5 && P.t > 0.5 && P.t < 2.6) {   // 球飛往對面：射要接球的人（已經被縮小的不射）
           let tgt = null, td = 1e9; for (const oid of VM.team[1 - team] || []) { if ((IT2.small.get(oid) || 0) > now) continue; const h = itHead(oid, IT2_V); if (!h) continue; const d = Math.hypot(h.x - P.x, h.z - P.z); if (d < td) { td = d; tgt = oid; } }
-          IT2.aiTried.add(key); if (!tgt || Math.random() > 0.45) continue;
-          s.have.shift(); tt[team] = now + 1500; itSend({ k: 'zap', by: id, tgt });
+          IT2.aiTried.add(key); if (!tgt || Math.random() > 0.7) continue;
+          s.have.shift(); tt[team] = now + 900; itSend({ k: 'zap', by: id, tgt });
         }
       }
     }
@@ -476,11 +483,11 @@ const IT2_AI_SELF = ['shrink', 'smoke', 'pan', 'dash', 'spring', 'magnet'];   //
 //   彈簧鞋：自己這隊碰了 2 下（舉球了）、球往自己這邊來、自己在前排 → 穿上去扣
 //   磁鐵：隊友第一下接噴（或攔網碰手）球要飛出場、離自己 MAG_R 內 → 吸過來打高
 function itAiUse2(id, a, s, team, kind, P, now) {
-  const T = VM.touch, tt = IT2.aiTeamT || (IT2.aiTeamT = [0, 0]), key = `${id}|${kind}|${T.team}|${T.n}|${VM.sc}`; if (!IT2.aiTried) IT2.aiTried = new Set();
+  const T = itTouch(), tt = IT2.aiTeamT || (IT2.aiTeamT = [0, 0]), key = `${id}|${kind}|${T.team}|${T.n}|${VM.sc}`; if (!IT2.aiTried) IT2.aiTried = new Set();
   if (now < tt[team] || IT2.aiTried.has(key)) return;
-  const sd = vmSide(team), pos = a.av.g.position, [ax] = vmL(pos.x, pos.z); let go = false, rate = 0.55;
-  if (kind === 'pan') go = T.team === 1 - team && T.n >= 1 && Math.abs(ax) < 2.6 && !(IT.pans.get(id) > now);
-  else if (kind === 'dash') { if (P && P.t > 0.3 && P.t < 2.2) { const [blx] = vmL(P.x, P.z); if (blx * sd > 0) { let best = null, bd = 1e9; for (const m of VM.team[team] || []) { const h = itHead(m, IT2_V); if (!h) continue; const dd = Math.hypot(h.x - P.x, h.z - P.z); if (dd < bd) { bd = dd; best = m; } } go = best === id && bd > 1.4; rate = 0.75; } } }
+  const sd = vmSide(team), pos = a.av.g.position, [ax] = vmL(pos.x, pos.z); let go = false, rate = 0.8;   /* 12-10 使用者：電腦丟道具太少 → 機率 0.55→0.8、同隊間隔 1.5→0.9 秒 */
+  if (kind === 'pan') go = T.team === 1 - team && T.n >= 1 && Math.abs(ax) < 3 && !(IT.pans.get(id) > now);
+  else if (kind === 'dash') { if (P && P.t > 0.3 && P.t < 2.2) { const [blx] = vmL(P.x, P.z); if (blx * sd > 0) { let best = null, bd = 1e9; for (const m of VM.team[team] || []) { const h = itHead(m, IT2_V); if (!h) continue; const dd = Math.hypot(h.x - P.x, h.z - P.z); if (dd < bd) { bd = dd; best = m; } } go = best === id && bd > 1.0; rate = 0.75; } } }
   else if (kind === 'spring') { if (T.team === team && T.n === 2 && Math.abs(ax) < 3.5 && P) { go = Math.hypot(P.x - pos.x, P.z - pos.z) < 3; rate = 0.75; } }
   else if (kind === 'magnet') {
     const bm = VM.ball && VM.ball.m; if (!itAiOwner() || !bm || !P) return;
@@ -493,8 +500,8 @@ function itAiUse2(id, a, s, team, kind, P, now) {
     rate = 0.8;
   }
   if (!go) return; IT2.aiTried.add(key); if (Math.random() > rate) return;
-  if (kind === 'magnet') { if (!itMagAi(id)) return; s.have.shift(); tt[team] = now + 1500; return; }
-  s.have.shift(); tt[team] = now + 1500; itSend({ k: kind, by: id });
+  if (kind === 'magnet') { if (!itMagAi(id)) return; s.have.shift(); tt[team] = now + 900; return; }
+  s.have.shift(); tt[team] = now + 900; itSend({ k: kind, by: id });
   if (kind === 'spring') (IT2.aiSpringT || (IT2.aiSpringT = new Map())).set(id, now + 4000);
 }
 // ---- 水球（12-08 使用者）：被噴到＝整個螢幕都糊，然後慢慢變清楚（不再只糊幾塊）

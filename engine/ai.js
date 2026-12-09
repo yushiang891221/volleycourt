@@ -459,8 +459,11 @@ export function createAi(G) {
   // 舉球弧線拉高（2026-11-19 使用者：舉出去都太矮；落點、目標高度不變，只拉長飛行時間）：快攻 ×1.25、平快 ×1.2、高球 ×1.3；網頁玩家舉球的 vbSpot 用同一組數字
   // 2026-11-20 使用者：高球太高（矮一點點點）、修正舉超高超難打 → 高球 ×1.3 改 ×1.22；本來就很長的修正舉（1.4 秒以上）只 ×1.05；平球、快攻不變
   const setArcT = (T) => T * (T < 0.45 ? 1.25 : T < 0.98 ? 1.2 : T < 1.4 ? 1.22 : 1.05);
+  // 道具模式平底鍋（2026-12-10 使用者：電腦也照「手上拿著道具就不能碰球」）：兩手拿著鍋子（a.panT，同一球才算）就碰不到球，這一下鍋子放掉
+  //   房主那台會在球過網到自己這邊時先替電腦收掉鍋子（07-z-fun-items4），這裡是來不及收時的保險
+  function aiPanBusy(a) { if (!(a.panT > G.VM.t) || (a.panSeq != null && a.panSeq !== G.VM.srvSeq)) return false; a.panT = 0; return true; }
   function vmAiTouch(a, tlx, tlz, ty, T, err, kind, pose, free = false, backSet = false) {
-    if (!vmAiOwnSide(a)) return;
+    if (!vmAiOwnSide(a) || aiPanBusy(a)) return;
     if (aiSmall(a)) err = err * 1.7 + 0.25;   // 縮小了：碰球歪掉比較多
     if (kind === 'set') T = setArcT(T);
     if (!free && (kind === 'set' || (kind === 'bump' && ty > 1)) && tlx * G.vmSide(a.team) < 0.7) tlx = G.vmSide(a.team) * 0.7;   // 傳、舉都留在自己這邊（free＝接過頭撞網那種）
@@ -484,7 +487,7 @@ export function createAi(G) {
     return best;
   }
   function vmAiSpike(a, sd) {
-    if (!vmAiOwnSide(a)) return;
+    if (!vmAiOwnSide(a) || aiPanBusy(a)) return;
     const b = G.VM.ball, r = G.gameRandom(), L = aiLv(a), [ax0, az0] = G.vmW(a.x - sd * 0.25, a.z), p = b.m.position.clone().lerp(new G.THREE.Vector3(ax0, a.y + 2.45, az0), 0.7);
     { const p0 = b.m.position; if (p.distanceTo(p0) > 0.06) p.copy(p0.clone().add(p.clone().sub(p0).setLength(0.06))); }   /* 出手點跟 G.vbLaunch 一樣（球最多被拉 6 cm）：以前用手的位置算過網高度，比實際高了快 10 cm，以為過得去其實掛網 */
     const BR = aiBrain(a), gap = vmPickGap(a, sd, BR.spkMinX, 8.3, 3.9), netGuard = G.vmOppPos(a.team).some((q) => Math.abs(q.x) < 2.5);
@@ -538,6 +541,11 @@ export function createAi(G) {
       if (r > Lo + Lt + Ln || (netGuard && r >= Lo && r < Lo + Lt)) { let sp2 = spd; for (let i = 0; i < 12 && netY(v) < G.NETS[G.state.net].h + G.BALL_R + 0.08; i++) { if (i < 6 && Math.abs(tx) < 8.4) tx -= sd * 0.6; else sp2 *= 0.92; const w2 = G.vmW(tx, tz); v = G.vbShotVel(p, w2[0], w2[1], sp2); }
         /* 2026-12-06：球太低（離網近、只比網高一點）硬扣一定掛網（6 對 6 每 100 分有 45 分是這樣丟的）→ 跟真人一樣改輕打：往上帶過網、落到後場空檔 */
         if (netY(v) < G.NETS[G.state.net].h + G.BALL_R + 0.06) { rolled = true; const g3 = vmPickGap(a, sd, 4.5, 8.2, 3.6), w3 = G.vmW(g3.tx, g3.tz), T = 0.95 + 0.25 * G.gameRandom(); v = new G.THREE.Vector3((w3[0] - p.x) / T, (G.BALL_R - p.y) / T + 4.9 * T, (w3[1] - p.z) / T); } }
+    }
+    // 被縮小光線打到（2026-12-08 使用者：縮小了還能扣過網，應該通常會掛網）：手搆得低，硬扣七成五打進網子
+    if (!tip && !lob && aiSmall(a) && G.gameRandom() < 0.75) {   // 瞄網面中間（網子上緣往下 0.7 m、網後 0.3 m）：太陡會從網子底下穿過去
+      const [, lz] = G.vmL(p.x + v.x * 0.3, p.z + v.z * 0.3), w4 = G.vmW(-sd * 0.3, G.clamp(lz, -4.2, 4.2)), ty = G.NETS[G.state.net].h - 0.7, T = Math.max(0.04, Math.hypot(w4[0] - p.x, w4[1] - p.z) / (spd * 0.85));
+      v = new G.THREE.Vector3((w4[0] - p.x) / T, (ty - p.y) / T + 4.9 * T, (w4[1] - p.z) / T); rolled = false;
     }
     b.mine = false; a.pose = 4; a.swingT = 0.35; aiPay(a, tip ? 'tip' : 'spike');
     G.vbLaunch(b, p, v, tip ? 'tip' : 'spike', 0.85);
