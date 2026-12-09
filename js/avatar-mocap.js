@@ -142,7 +142,7 @@ export function mocapStep(av, R, dt) {
 //     d＝[[遊戲秒, 髖往撲的方向離 av.g 多遠 m]...]（跟公仔的撲救一樣，遊戲的位置是手、球那一端）
 let ACT = null, ACT_LOADING = null;
 export function loadAct() {
-  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=16'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
+  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=18'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.H = Float32Array.from(c.h, v => v / 1000); delete c.q; delete c.h; delete c.lo; }
     ACT = j; return j;
   }).catch(e => { console.warn('[mocap] 撲救動作載入失敗，維持公仔撲救', e); return null; });
@@ -241,7 +241,7 @@ export function actStep(av, R, dt, low, bump) {
       if (pv && t < 0.2 && dt > 0) { const sp = Math.hypot(g.position.x - pv.x, g.position.z - pv.z) / dt; if (sp < 12) R.actSpd = Math.max(R.actSpd || 0, sp); }
       (R.actGp || (R.actGp = new THREE.Vector3())).copy(g.position); }
     gw = actFill(S, t, acc, HP); dsc = side ? 1 : Math.max(0.6, Math.min(1.4, (R.actSpd || 5) / 5)); dd = keyAt(S.d, t) * dsc; if (!side) { Sf = S; tf = t; } rw = keyAt(S.rw, t) * Math.min(1, fa * 3);   /* 撲救剛開始整體還在淡入，手型不跟著打折，不然手指半握像爪子 */ aim = S.aim; sg = side && sn < 0 ? -1 : 1; sd = side ? sg : 0;
-    if (S.rl) rl = keyAt(S.rl, t);   /* 側接後滾一圈：整個姿勢繞前方的軸轉（弧度） */
+    if (S.rl) { if (S.rle) { const K = S.rl, u = clamp01((t - K[0][0]) / ((K[1][0] - K[0][0]) || 1)); rl = K[0][1] + (K[1][1] - K[0][1]) * (0.6 * (1 - (1 - u) ** 2) + 0.4 * smooth(u)); } else rl = keyAt(S.rl, t); }   /* rle：12-10 翻滾一開始就帶著撲過去的速度轉（不從停住慢慢加速） */   /* 側接後滾一圈：整個姿勢繞前方的軸轉（弧度） */
     lo = keyAt(S.lo, t) * ds; ln = keyAt(S.ln, t); hf = keyAt(S.hf, t); cl = keyAt(S.cl, t); pt = keyAt(S.pt, t); bf = S.bf ? keyAt(S.bf, t) : 1; hy = keyAt(S.hy, t); hw = keyAt(S.hw, t); pf = keyAt(S.pf, t); tl = S.tl ? keyAt(S.tl, t) : 0;
     if (S.c1) cb = ['l', 'r'].map(x => keyAt(x === (R.actPx || 'r') ? S.c2 || S.c1 : S.c1, t));   /* 後腳／蹬地腳大腿各自往後抬 */
     if (S.kb) kb = ['l', 'r'].map(x => x === (R.actPx || 'r') ? (S.kb2 ? keyAt(S.kb2, t) : keyAt(S.kb, t - (S.kd || 0))) : keyAt(S.kb, t));   /* 先離地的後腳照 kb 勾、蹬地那隻（最後離地）照 kb2（兩隻輪流勾，不同步） */
