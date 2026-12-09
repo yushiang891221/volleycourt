@@ -1,7 +1,7 @@
 import { getAccountService } from './auth.js';
 import { loadProgress } from './progress.js';
-import { DEVICES, MODES, SCREENS, MAX_TEXT as MAX } from './feedback-options.js';
-// 12-10 使用者：建議信箱上面先選 1 遊玩裝置（必填）2 遊玩模式（可複選、可不選）3 哪個介面有問題（可複選、可不選）→ 4 描述
+import { DEVICES, MODES, SCREENS, STARS, MAX_TEXT as MAX } from './feedback-options.js';
+// 12-10 使用者：最上面點星星給遊戲評分 1～5（必選）；再選 1 遊玩裝置（必填）2 遊玩模式（可複選、可不選）3 哪個介面有問題（可複選、可不選）→ 4 描述
 //   樣式照開房面板（css/room-options.css 的 .ro-row／.seg：深藍按鈕、選到變黃）
 let dialog, busy = false;
 const ROWS = [['device', '遊玩裝置', DEVICES, 'radio', '必選'], ['mode', '遊玩模式', MODES, 'checkbox', '可複選'], ['screen', '介面有問題', SCREENS, 'checkbox', '可複選']];
@@ -17,6 +17,11 @@ export async function openFeedback() {
       #feedback-panel>form>p{margin:0 0 8px}
       #feedback-panel .ro-row>b small{display:block;font-weight:400;font-size:11px;color:#9bafc0}
       #feedback-panel .seg{min-width:0}
+      #feedback-panel .fb-stars{display:flex;gap:2px}
+      #feedback-panel .fb-stars button{padding:0 3px;background:none;border:0;color:rgba(255,244,223,.25);font:32px/1 sans-serif;cursor:pointer;transition:transform .1s,color .1s}
+      #feedback-panel .fb-stars button.on{color:#FFB81C;text-shadow:0 0 10px rgba(255,184,28,.45)}
+      #feedback-panel .fb-stars button:hover:not(:disabled){transform:scale(1.15)}
+      #feedback-panel .fb-stars button:disabled{cursor:default}
       #feedback-panel .seg button{flex:0 1 auto;padding:7px 10px}
       #feedback-panel .fb-text{display:block;margin:10px 0 0;font:700 13px 'Noto Sans TC',sans-serif;color:#EADFC8}
       #feedback-panel .fb-text small{font-weight:400;font-size:11px;color:#9bafc0;margin-left:6px}
@@ -31,7 +36,7 @@ export async function openFeedback() {
       <span class="eyebrow">YOUR VOICE MATTERS</span>
       <h2 id="feedback-title">匿名建議信箱</h2>
       <p><b>成功送出 +500 金幣，每週一次</b>（台灣時間週一 00:00 重置）</p>
-      <div class="ro-rows">${ROWS.map(row).join('')}</div>
+      <div class="ro-rows"><div class="ro-row" data-for="rating"><b>遊戲評分<small>必選</small></b><div class="fb-stars" role="radiogroup" aria-label="遊戲評分">${Array.from({length:STARS},(_,i)=>`<button type="button" role="radio" aria-checked="false" aria-label="${i+1} 顆星" data-star="${i+1}">★</button>`).join('')}</div></div>${ROWS.map(row).join('')}</div>
       <label class="fb-text" for="feedback-body">描述<small>10～${MAX} 字</small></label>
       <textarea id="feedback-body" rows="4" maxlength="4000" required placeholder="發生了什麼事？或想改善什麼？"></textarea>
       <p data-count class="muted">0 / ${MAX}</p>
@@ -42,6 +47,8 @@ export async function openFeedback() {
     const input = dialog.querySelector('textarea');
     input.addEventListener('input',()=>{input.setCustomValidity('');dialog.querySelector('[data-count]').textContent=`${[...input.value.trim()].length} / ${MAX}`;});
     dialog.querySelector('.ro-rows').addEventListener('click',e=>{
+      const star=e.target.closest('[data-star]');
+      if(star && !star.disabled){const n=Number(star.dataset.star);dialog.querySelectorAll('[data-star]').forEach(x=>{const k=Number(x.dataset.star);x.classList.toggle('on',k<=n);x.setAttribute('aria-checked',String(k===n));});return;}
       const b=e.target.closest('[data-k]'); if(!b || b.disabled) return;
       if(b.getAttribute('role')==='radio') dialog.querySelectorAll(`[data-k="${b.dataset.k}"]`).forEach(x=>x.setAttribute('aria-checked',String(x===b)));
       else b.setAttribute('aria-checked',String(b.getAttribute('aria-checked')!=='true'));
@@ -62,7 +69,7 @@ export async function openFeedback() {
 }
 function setLocked(on) {
   dialog.querySelector('[data-submit]').disabled=on;
-  dialog.querySelectorAll('textarea, .seg button').forEach(el=>{el.disabled=on;});
+  dialog.querySelectorAll('textarea, .seg button, [data-star]').forEach(el=>{el.disabled=on;});
 }
 const picked = k => [...dialog.querySelectorAll(`[data-k="${k}"][aria-checked="true"]`)].map(el=>el.dataset.v);
 async function submit(event) {
@@ -70,7 +77,9 @@ async function submit(event) {
   if(busy)return;
   const input=dialog.querySelector('textarea'), status=dialog.querySelector('[data-status]');
   const button=dialog.querySelector('[data-submit]'), close=dialog.querySelector('[data-close]');
+  const rating=Number(dialog.querySelector('[data-star][aria-checked="true"]')?.dataset.star || 0);
   const device=picked('device')[0], modes=picked('mode'), screens=picked('screen');
+  if(!rating){status.textContent='請點星星給遊戲評分（1～5 顆）。';return;}
   if(!device){status.textContent='請選擇遊玩裝置（電腦或手機）。';dialog.querySelector('[data-for="device"]').scrollIntoView({block:'nearest'});return;}
   const body=input.value.trim(), length=[...body].length;
   if(length<10 || length>MAX){input.setCustomValidity(`請填寫 10～${MAX} 字的描述。`);input.reportValidity();return;}
@@ -78,14 +87,14 @@ async function submit(event) {
   let accepted=false;
   try {
     const service=await getAccountService();
-    const response=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${await service.accessToken()}`},body:JSON.stringify({device,modes,screens,body}),signal:AbortSignal.timeout(30000)});
+    const response=await fetch('/api/feedback',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${await service.accessToken()}`},body:JSON.stringify({rating,device,modes,screens,body}),signal:AbortSignal.timeout(30000)});
     const result=await response.json();
     if(!response.ok)throw new Error(result.error || '送出失敗，請稍後再試。');
     if(!result.submitted && !result.alreadySubmitted)throw new Error('無法確認結果，請重新開啟面板查詢。');
     accepted=true;
     status.textContent=result.alreadySubmitted ? '本週已送出並領取過獎勵，不會重複扣除資格或發獎。' : '謝謝你的建議！已成功收件，500 金幣已入帳。';
     if (result.mailQueued) status.textContent+=' 通知信暫時待寄，建議已保存，不必重新送出。';
-    input.value='';dialog.querySelectorAll('.seg button').forEach(el=>el.setAttribute('aria-checked','false'));
+    input.value='';dialog.querySelectorAll('.seg button, [data-star]').forEach(el=>{el.setAttribute('aria-checked','false');el.classList.remove('on');});
     dialog.querySelector('[data-count]').textContent=`0 / ${MAX}`;
     await loadProgress();
   } catch(error) { status.textContent=error.name==='TimeoutError' ? '連線逾時，請重新開啟面板確認本週是否已送出。重試不會重複發獎。' : error.message; }
