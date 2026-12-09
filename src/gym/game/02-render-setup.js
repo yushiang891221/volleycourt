@@ -174,8 +174,10 @@ function applyGameLite() {
   if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
   resize();
 }
+// 2026-12-10 使用者：「畫質不要自動調低，這是有人反應的」、「但是手機版沒辦法，一定要調低不然會發燙」→ 電腦版不再因為卡自動降（照玩家設定），手機版照舊會降
 function watchPerf(dt) {
   syncGameFast();
+  if (!PHONE_VIEW) return;
   if (document.hidden || dt <= 0) return;
   dt = Math.min(dt, 0.25);   /* 切分頁回來、斷點這種超長的一格不要整個算進去 */
   if (gameFast) {
