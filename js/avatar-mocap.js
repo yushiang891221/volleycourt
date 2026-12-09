@@ -30,6 +30,7 @@ export function loadMocap() {
 
 const ARM = new Set(['clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r']);
 const HEAD = new Set(['neck_01', 'head']);
+const HAND = new Set(['hand_l', 'hand_r']);
 const SPINE = new Set(['spine_01', 'spine_02', 'spine_03']);
 const LOW = ['foot_l', 'foot_r', 'ball_l', 'ball_r'];
 // 12-09 使用者「走路跑步肩膀跟手晃太大」：上身扭轉、肩膀、手臂的擺動往平均方向收（數字＝收掉幾成）
@@ -85,7 +86,7 @@ export function mocapStep(av, R, dt) {
   st.on = st.on ? spd > 0.3 : spd > 0.55;
   const want = st.on ? legs : 0;
   st.w += (want - st.w) * Math.min(1, dt * (want > st.w ? 7 : 9));
-  if (st.w < 0.005) { st.w = 0; st.armI = false; return 0; }
+  if (st.w < 0.005) { st.w = 0; return 0; }
   // 三層速度：走、慢跑、跑（照每層往前那個動作的原始速度）
   const CL = DATA.clips, sW = CL[set.W.find(x => x[0] === 0)[1]].sp, sJ = CL[set.J.find(x => x[0] === 0)[1]].sp, sR = CL[set.R.find(x => x[0] === 0)[1]].sp;
   let wW = 0, wJ = 0, wR = 0;
@@ -114,19 +115,15 @@ export function mocapStep(av, R, dt) {
     const n = bones[b], k = b * 4, wb = HEAD.has(n) ? 0 : ARM.has(n) ? st.w * st.aw : SPINE.has(n) ? st.w * st.hs : st.w, W = nw[b];
     Q1.set(acc[k], acc[k + 1], acc[k + 2], acc[k + 3]).normalize();
     const dm = DAMP[n]; if (dm) Q1.copy(Q4.set(accM[k], accM[k + 1], accM[k + 2], accM[k + 3]).normalize().slerp(Q1, 1 - dm));
-    if (ARM.has(n)) {   // 12-09 使用者「擺手太刻意、太快」：手慢半拍跟上（像放鬆的手），換方向時也不會瞬間甩過去
-      const A = st.arm || (st.arm = bones.map(() => new THREE.Quaternion()));
-      if (!st.armI) A[b].copy(Q1); else A[b].slerp(Q1, 1 - Math.exp(-dt * 9));
-      Q1.copy(A[b]);
-    }
-    if (wb < 1e-3) W.copy(cur[b]);
+    // 12-09 使用者「改回手臂自然擺就好、手不要甩」：拿掉手臂慢半拍（跟腳差半拍、像被甩出去）；手腕不套動捕，照原本程式的手腕跟著前臂走（跟舊走路一樣不另外甩）
+    if (HAND.has(n)) W.copy(nw[par[b]]).multiply(B[n].quaternion);
+    else if (wb < 1e-3) W.copy(cur[b]);
     else {
       Q2.copy(gq).multiply(Q1).multiply(T.C[n]);
       if (wb >= 0.999) W.copy(Q2); else W.copy(cur[b]).slerp(Q2, wb);
     }
     B[n].quaternion.copy(par[b] < 0 ? pw : nw[par[b]]).invert().multiply(W);
   }
-  st.armI = true;
   // 位置：髖在 av.g 原點＋動作的晃動；最低的腳離地跟動作一樣
   root.updateMatrixWorld(true);
   const hip = B.thigh_l.getWorldPosition(new THREE.Vector3()).add(B.thigh_r.getWorldPosition(V2)).multiplyScalar(0.5);
