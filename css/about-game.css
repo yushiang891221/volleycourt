@@ -32,3 +32,5 @@ html.m-touch #about-game.m-full .ag-list, html.m-touch #about-game.m-full .ag-de
 /* 外部連結按鈕（宣傳影片等，新分頁開） */
 html #about-game .ag-link { display: inline-block; margin-top: 4px; padding: 10px 18px; border: 2px solid var(--po-ink); border-radius: 10px; color: var(--po-ink); background: var(--po-sun); font-weight: 900; text-decoration: none; box-shadow: 3px 3px 0 var(--po-ink); }
 html #about-game .ag-link:hover, html #about-game .ag-link:focus-visible { filter: brightness(1.08); }
+html #about-game .ag-link + .ag-link { margin-left: 10px; }
+@media (max-width: 600px) { html #about-game .ag-link { display: block; text-align: center; } html #about-game .ag-link + .ag-link { margin: 10px 0 0; } }
