@@ -467,7 +467,9 @@ function openRankedRoom(match) {
   for (let t = 0; t < 2; t++) { let j = 0; for (let k = 0; k < match.n; k++) { const slot = t * match.n + k; if (plan.picks[slot]) continue; const b = bots[t][j++], mode = match.mode, rating = ladder.ratingOf(b, mode), placed = b.r[mode]?.games || 0; plan.roster[slot] = { name: b.name, title: `電腦球員・${STYLES[cardFor(b.id).style].name}`, rating, placed, tier: placed >= PLACEMENT_GAMES ? tierOf(rating) : null, bot: true }; } }
   console.log('[配對] AI 名單', match.mode, JSON.stringify(bots.map(team => team.map(b => ({ id: b.id, name: b.name })))));
   const hum = match.teams.flat(), hAll = hum.length ? hum.reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 500), 0) / hum.length : 500;
-  rankedRooms.set(code, { speed: rankedSpeed(hAll), bots, botLv: tg.map(aiLevelFor), botRk: tg.map(rookieFor), botR: tg.map(Math.round), plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0 });
+  // 2026-12-10 使用者：低分玩家嫌電腦隊友太笨 → 有真人的那一隊、平均 1000 分以下，電腦隊友照「真人分數＋300（最多 1000）」的強度打；對手照舊。算分也照這個強度（隊友強，贏了加得少）
+  const tgAi = tg.map((r, t) => match.teams[t].length && r < 1000 ? Math.min(1000, r + 300) : r);
+  rankedRooms.set(code, { speed: rankedSpeed(hAll), bots, botLv: tgAi.map(aiLevelFor), botRk: tgAi.map(rookieFor), botR: tgAi.map(Math.round), plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0 });
   L.data.rooms.push({ no: L.data.next++, name: `積分賽 ${match.mode}`, mode: match.mode, code, salt: '', passwordHash: '', count: match.teams.flat().length, status: 'waiting', host: '', hostToken: '', hostPlayer: '', hostName: '', latency: null, lastBeat: now, hidden: true, ranked: true, members: [] });
   L.save();
   console.log('[配對]', match.mode, code, JSON.stringify({ humans: match.teams.map(t => t.length), lv: match.lv }));
