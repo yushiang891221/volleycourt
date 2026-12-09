@@ -39,3 +39,10 @@ html #about-game .ag-thumb i { position: absolute; left: 50%; top: 50%; width: 6
 html #about-game .ag-thumb i::after { content: ""; position: absolute; left: 26px; top: 12px; border: 10px solid transparent; border-left: 16px solid var(--po-sun); border-right: 0; }
 html #about-game .ag-video:hover img, html #about-game .ag-video:focus-visible img { transform: scale(1.04); }
 html #about-game .ag-video:hover .ag-thumb i, html #about-game .ag-video:focus-visible .ag-thumb i { background: var(--po-clay, #E0582F); }
+
+/* 12-10 右邊內容太長捲不動（格線那一列跟著內容長高、被對話框切掉）：版面給固定高度、內容那格自己捲 */
+html #about-game .ag-layout { height: min(520px, calc(100dvh - 120px)); grid-template-rows: minmax(0, 1fr); }
+html #about-game .ag-layout > * { min-height: 0; }
+html #about-game .ag-detail { overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 600px) { html #about-game .ag-layout { height: min(72dvh, 540px); grid-template-rows: auto minmax(0, 1fr); } }
+html.m-touch #about-game.m-full .ag-layout { height: auto !important; grid-template-rows: minmax(0, 1fr) !important; }
