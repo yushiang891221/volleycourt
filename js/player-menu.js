@@ -25,7 +25,9 @@ export async function bindFriendAction(button, nickname, after = () => {}) {
 let menu = null, generation = 0;
 function closeMenu() { generation++; menu?.remove(); menu = null; }
 export async function openPlayerMenu(event, nickname) {
-  if (!nickname || nickname === globalThis.VBSettings?.values.nickname) return;
+  if (!nickname) return;
+  // 12-09 使用者：大廳點自己 → 直接開自己的個人檔案（不用選單、不能加自己好友）
+  if (nickname === globalThis.VBSettings?.values.nickname) { event.preventDefault(); closeMenu(); await (await import('./public-profile.js')).openPublicProfile(nickname); return; }
   event.preventDefault(); closeMenu();
   const current = generation;
   const box = document.createElement('div'); box.className = 'player-menu'; box.setAttribute('role', 'menu');
