@@ -17,11 +17,14 @@ const PAGES = [
   { id: 'support', icon: '🤝', title: '贊助資訊', kicker: 'PLAY ONE · 贊助', body: [], hidden: true },
 ].filter((p) => !p.hidden);
 let dialog;
+// 樣式也帶版本號（index.html 裡的 about-game.css 會被瀏覽器存 4 小時，改版後舊樣式蓋不掉）
+const CSS_VER = '1210b';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 function ensureDialog() {
   if (dialog) return dialog;
+  if (!document.querySelector(`link[href$="about-game.css?v=${CSS_VER}"]`)) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `css/about-game.css?v=${CSS_VER}` }));
   dialog = document.createElement('dialog');
   dialog.id = 'about-game';
   dialog.setAttribute('aria-labelledby', 'about-game-title');
