@@ -558,6 +558,20 @@ function tutAimArrow(c) {
   el.hidden = false;
   el.style.transform = `translate(-50%,-50%) translate(${(Math.cos(a) * r * 1.4).toFixed(0)}px,${(-Math.sin(a) * r).toFixed(0)}px) rotate(${(-a * 180 / Math.PI).toFixed(0)}deg)`;
 }
+// 2026-12-09 使用者：教學要有示範＋按鍵亮起來 → 每一步開始時玩家前方出現半透明示範員做一次（球也飛），
+//   要按的那一刻手機按鍵閃亮＋手指；本地座標 [往前, 高度, 往右]（以示範員腳下為原點、面向跟玩家一樣）
+const TUT_DEMOS = {
+  bump: { dur: 2.7, poses: [[0, 'ready'], [0.95, 'bump'], [1.3, 'bumpHit'], [1.75, 'ready']], ball: [[0, 1.3, [5, 3.2, 0], [0.5, 0.8, 0], 1.2], [1.3, 2.5, [0.5, 0.8, 0], [1.6, 1.4, 0], 2.6]], press: [[0.7, 1.3, 'bump']] },
+  set: { dur: 2.8, poses: [[0, 'setReady'], [1.2, 'setPush'], [1.8, 'idle']], ball: [[0, 1.2, [4.5, 3.6, 0], [0.3, 2.25, 0], 1.0], [1.2, 2.6, [0.3, 2.25, 0], [3.8, 2.8, 0], 2.2]], press: [[0.5, 1.2, 'set']] },
+  atk: { dur: 3.0, move: 1.6, moveT: 0.85, jump: [1.0, 1.85, 1.0], poses: [[0, 'approach'], [0.85, 'takeoff'], [1.05, 'airUp'], [1.5, 'spikeHit'], [1.85, 'ready']], ball: [[0.2, 1.5, [-0.5, 2.6, 2], [2.1, 3.0, 0], 1.6], [1.5, 1.9, [2.1, 3.0, 0], [6.5, 0.11, 0], 0]], press: [[0, 0.85, 'spike'], [1.15, 1.5, 'spike']] },
+  serve: { dur: 2.8, poses: [[0, 'hold'], [0.45, 'serveToss'], [1.45, 'spikeHit'], [1.9, 'idle']], ball: [[0, 0.45, [0.45, 1.0, 0], [0.45, 1.1, 0], 0], [0.45, 1.45, [0.45, 1.1, 0], [0.6, 2.6, 0], 1.8], [1.45, 2.2, [0.6, 2.6, 0], [9, 1.5, 0], 1.0]], press: [[0, 0.45, 'spike'], [1.05, 1.45, 'spike']] },
+  block: { dur: 2.4, jump: [0.9, 1.55, 0.75], poses: [[0, 'blockReady'], [0.9, 'block'], [1.6, 'blockReady']], ball: [[0.55, 1.25, [4, 3.2, 0], [0.35, 2.75, 0], 0.3], [1.25, 1.9, [0.35, 2.75, 0], [4, 0.11, 0], 0]], press: [[0.75, 0.9, 'block']] }
+};
+const TUT_DEMO_OF = { recv: { 1: 'bump', 2: 'bump' }, set: { 0: 'set', 1: 'set', 2: 'set', 3: 'set' }, atk: { 0: 'atk', 1: 'atk', 2: 'atk', 3: 'atk' }, serve: { 0: 'serve', 2: 'serve' }, block: { 0: 'block', 1: 'block' } };
+function tutPressBtn(act) {
+  for (const b of document.querySelectorAll('.vpad button.tut-press')) if (b.dataset.act !== act) b.classList.remove('tut-press');
+  if (act) document.querySelector('.vpad button[data-act="' + act + '"]')?.classList.add('tut-press');
+}
 const TUT_COACH = {
   id: null, index: 0, court: null, sg: 1, ball: null, owned: new Set(), objects: [],
   next: 0, lastServe: -Infinity, paused: false, settled: false, failed: false, mate: null, ring: null, held: null,
@@ -826,7 +840,43 @@ const TUT_COACH = {
     this.drill.awaitingSet = false;
     this.drill.strike = false; this.settled = true; this.next = now + this.drill.delay;
   },
+  // 示範（TUT_DEMOS）：開始時鬼影示範員放在玩家前方 2.8 m、右邊 0.8 m，面向跟玩家一樣；示範完才開始餵球
+  demo(id, index) {
+    this.demoEnd();
+    const key = TUT_DEMO_OF[id]?.[index], D = key && TUT_DEMOS[key]; if (!D || !walk.on) return 0;
+    const [fx, fz] = vbFwd(), fl = Math.hypot(fx, fz) || 1, f = [fx / fl, fz / fl], r = [-f[1], f[0]];
+    const o = { x: walk.x + f[0] * 2.8 + r[0] * 0.8, z: walk.z + f[1] * 2.8 + r[1] * 0.8 };
+    const av = makeAvatar('#5FD8FF', practiceLook(7, myChar()));
+    av.g.traverse((m) => { if (!m.material) return; m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone(); for (const x of [].concat(m.material)) { x.transparent = true; x.opacity = 0.55; x.depthWrite = false; } m.castShadow = false; });
+    av.g.position.set(o.x, 0, o.z); av.g.rotation.y = Math.atan2(f[0], f[1]); scene.add(av.g);
+    const ball = newBallMesh(); scene.add(ball); ball.visible = false;
+    this.demoS = { D, av, ball, o, f, r, t0: performance.now() };
+    this.next = Math.max(this.next === Infinity ? 0 : this.next, performance.now() + D.dur * 1000 + 300);
+    return D.dur;
+  },
+  demoFrame() {
+    const S = this.demoS; if (!S) return;
+    const t = (performance.now() - S.t0) / 1000, D = S.D;
+    if (t > D.dur || !walk.on) { this.demoEnd(); return; }
+    const L = (p) => [S.o.x + S.f[0] * p[0] + S.r[0] * p[2], p[1], S.o.z + S.f[1] * p[0] + S.r[1] * p[2]];
+    const mv = D.move ? D.move * clamp(t / D.moveT, 0, 1) : 0;
+    S.av.g.position.set(S.o.x + S.f[0] * mv, 0, S.o.z + S.f[1] * mv);
+    let air = false;
+    if (D.jump) { const [a, b, h] = D.jump; if (t > a && t < b) { const k = (t - a) / (b - a); S.av.g.position.y = h * Math.sin(Math.PI * k); air = true; } }
+    let pose = D.poses[0][1]; for (const [pt, p] of D.poses) if (t >= pt) pose = p;
+    avDrive(S.av, AVP[pose] || AVP.idle, 0.35, t < (D.moveT || 0) ? 3 : 0, air);
+    const seg = D.ball.find(([a, b]) => t >= a && t <= b);
+    S.ball.visible = !!seg;
+    if (seg) { const [a, b, p, q, h] = seg, k = (t - a) / (b - a), P = L(p), Q = L(q); S.ball.position.set(P[0] + (Q[0] - P[0]) * k, P[1] + (Q[1] - P[1]) * k + h * 4 * k * (1 - k), P[2] + (Q[2] - P[2]) * k); S.ball.rotation.x += 0.15; }
+    const pr = document.body.classList.contains('touch-ui') ? D.press.find(([a, b]) => t >= a && t <= b) : null;
+    tutPressBtn(pr ? pr[2] : '');
+  },
+  demoEnd() {
+    const S = this.demoS; if (!S) return; this.demoS = null;
+    S.av.g.removeFromParent(); S.ball.removeFromParent(); tutPressBtn('');
+  },
   clearStep() {
+    this.demoEnd();
     if (this.held?.userData.ball) this.owned.add(this.held.userData.ball);
     for (const ball of this.owned) {
       const i = balls.indexOf(ball); if (i >= 0) balls.splice(i, 1);
@@ -975,7 +1025,7 @@ const TUT_COACH = {
     return true;
   },
   frame() {
-    tutAimArrow(this);
+    tutAimArrow(this); this.demoFrame();
     if (this.paused || !this.id) return;
     const now = performance.now();
     if (this.drill) { this.drillFrame(now); return; }

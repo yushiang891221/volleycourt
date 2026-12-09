@@ -147,6 +147,7 @@
         if(k&&k!==cueKey){ if(phase==='running'){const [ic,t]=cueOf();showCue(t,ic);} else if(!skipped)showCue('做到了！','',1300,true); }
         cueKey=k; if(!k&&cue.classList.contains('on')){clearTimeout(cueTimer);cue.className='vb-tut-cue';}
       }
+      { const act=touch()&&phase==='running'&&section?cueOf()[0]:''; for(const b of panel.ownerDocument.querySelectorAll('.vpad button[data-act]'))b.classList.toggle('tut-glow',!!act&&b.dataset.act===act); }
       panel.classList.toggle('vb-tut-mini',touch()&&['running','success'].includes(phase));
       menu.hidden = !['menu','lessons','setup'].includes(phase);
       panel.hidden = !['running', 'success', 'complete', 'drill'].includes(phase);
@@ -200,6 +201,7 @@
       if (touchSkip()) { advance(); return; }
       target = coach.step?.(section.id, step, snapshot) || null;
       if (section.id === 'set') coach.route?.(route());   // 空中黃圈＋示範球路
+      coach.demo?.(section.id, step);   // 12-09：示範員先做一次
       saved.at[section.id] = step; persist(); render();
     }
     function start(id) {
@@ -372,7 +374,11 @@
         +'.vb-tut-cue.ok b{color:#ffd44b;font-size:11vh}'
         +'body.touch-ui .vb-tut-panel.vb-tut-mini{width:auto;max-height:none;padding:4px 6px}'
         +'body.touch-ui .vb-tut-panel.vb-tut-mini>strong,body.touch-ui .vb-tut-panel.vb-tut-mini p{display:none}'
-        +'body.touch-ui .vb-tut-panel.vb-tut-mini button{font-size:12px;padding:4px 9px}';
+        +'body.touch-ui .vb-tut-panel.vb-tut-mini button{font-size:12px;padding:4px 9px}'
+        +'body.touch-ui .vpad button.tut-glow{box-shadow:0 0 0 .6vh #ffd34e,0 0 3vh 1vh #ffd34ecc!important;animation:vbTutGlow 1s ease-in-out infinite}'
+        +'@keyframes vbTutGlow{50%{box-shadow:0 0 0 .3vh #ffd34e,0 0 1.2vh .3vh #ffd34e66}}'
+        +'body.touch-ui .vpad button.tut-press{filter:brightness(1.6);box-shadow:0 0 0 .8vh #fff,0 0 4vh 1.5vh #fff!important;animation:none}'
+        +'body.touch-ui .vpad button.tut-press::after{content:"👆";position:absolute;right:-1.5vh;bottom:-3.5vh;font-size:7vh;line-height:1;pointer-events:none;filter:drop-shadow(0 0 .6vh #000)}';
       dots=document.createElement('div');dots.className='vb-tut-progress';dots.setAttribute('aria-label','本項練習完成次數');
       document.body.append(menu, panel, dots);
       const toolbar = document.querySelector('.walk-top');
@@ -400,7 +406,7 @@
         phase = 'drill'; render();
       };
       const lessons = () => { phase = 'lessons'; render(); };
-      const actions = { open, lessons, setup, beginDrill, stop: quit, free: quit, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true), cue: () => { const [ic,t]=cueOf(); showCue(t,ic,3200); } };
+      const actions = { open, lessons, setup, beginDrill, stop: quit, free: quit, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true), cue: () => { const [ic,t]=cueOf(); showCue(t,ic,3200); if(phase==='running')coach.demo?.(section.id, step); } };
       const click = event => {
         event.stopPropagation();
         const b = event.target.closest('button');
