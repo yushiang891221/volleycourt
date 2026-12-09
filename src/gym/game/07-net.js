@@ -70,6 +70,7 @@ function roomRulesChanged(rules) {
       const [nx,nz] = toWorldOf(c,0,sd*left); walk.yaw = Math.atan2(walk.x-nx,walk.z-nz);
     }
   }
+  if (rules.isHost && roomLaunched !== f.round && VM.on && VM.hostId === 'srv') { roomLaunched = f.round; return; }   /* 12-09：原房主斷線、我接房主時比賽已經在伺服器打了，不要再叫它開一場 */
   if (rules.isHost && roomLaunched !== f.round && typeof SRV_MODE !== 'undefined' && SRV_MODE && NET.srvDown !== f.round && NET.tx && /^cf/.test(NET.tx.kind || '')) {   /* B5：請伺服器開賽 */
     roomLaunched = f.round; NET.srvFailed = false; const round = f.round;
     setTimeout(function waitForJudge() {   /* 積分賽持續等伺服器；一般房間才允許本機接手 */
@@ -332,7 +333,7 @@ async function netJoin(room) {
   if (others.length >= NET_MAX) { tx.close(); NET.on = false; NET.tx = null; netStatus(`房間 ${room} 已經滿了（最多 ${NET_MAX} 人）`, 'warn'); return; }
   const used = new Set(others.map((m) => m.c)), color = NET_COLORS.find((c) => !used.has(c)) || NET_COLORS[0];
   NET.color = color;
-  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, sideOf: roomSideOf, send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
+  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, sideOf: roomSideOf, keepPlaying: () => netRanked() || VM.on && VM.hostId === 'srv', send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
   await tx.enter({ n: NET.name, c: color });
   for (const m of others) netPeer(m.id, m);
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');

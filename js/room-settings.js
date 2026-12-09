@@ -1,7 +1,7 @@
 /* Additional room-settings message only; existing game/presence payloads stay unchanged. */
 (() => {
   'use strict';
-  window.createRoomSettings = ({id, creator=false, preferredHost='', send, changed, speed=.7, count=2, courtOf=()=>null, sideOf=()=>null}) => {   /* sideOf(id)：站在哪個半場（0＝左隊、1＝右隊、不在場上＝null） */
+  window.createRoomSettings = ({id, creator=false, preferredHost='', send, changed, speed=.7, count=2, courtOf=()=>null, sideOf=()=>null, keepPlaying=()=>false}) => {   /* keepPlaying()：比賽由伺服器裁判時回 true（房主斷線不結束比賽） */   /* sideOf(id)：站在哪個半場（0＝左隊、1＝右隊、不在場上＝null） */
     let order=[], settled=false, revision=0, timer, retry, beat=0, tactics='roles', lv=3, to=25, bestOf=1, view='free', fun='none';   // lv＝AI 強度（隊友和對手一樣）、to＝每局分數、bestOf＝局數、view＝比賽中的視角（free 自由、first 只能第一人稱、third 只能第三人稱）
     count = Number.isInteger(count) && count>=1 && count<=6 ? count : 2;
     let flow={phase:'waiting',ready:[],picks:[],court:null,deadline:0,round:0};
@@ -86,8 +86,11 @@
     function join(peer){departed.delete(peer);if(settled && host()===id){if(!members.has(peer))members.set(peer,{at:Date.now(),creator:false});if(!order.includes(peer)){order.push(peer);revision++;}state();notify();}}
     function leave(peer){
       departed.add(peer);members.delete(peer);const wasHost=host()===peer;order=order.filter(x=>x!==peer);
-      flow.ready=flow.ready.filter(x=>x!==peer);flow.picks=flow.picks.map(x=>x===peer?null:x);
-      if(flow.phase==='pick' && !flow.ready.length || flow.phase==='playing' && wasHost)waiting();
+      /* 2026-12-09 使用者：6v6 選好位置後房主斷線 2 秒又回來，大家的房間退回「準備 (3/3)」、AI 全部不見，伺服器那場卻還在等 →
+         伺服器裁判的比賽：房主斷線只換下一位當房主，比賽照打、座位保留（斷線的人 60 秒沒回來由伺服器的電腦接手） */
+      const keep=flow.phase==='playing' && keepPlaying();
+      if(!keep){flow.ready=flow.ready.filter(x=>x!==peer);flow.picks=flow.picks.map(x=>x===peer?null:x);}
+      if(flow.phase==='pick' && !flow.ready.length || flow.phase==='playing' && wasHost && !keep)waiting();
       if(wasHost)elect();else{if(host()===id){revision++;state();}notify();}
       if(host()===id && flow.phase==='pick' && flow.ready.every(x=>flow.picks.includes(x)))finishPick();
     }

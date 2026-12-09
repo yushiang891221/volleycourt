@@ -159,18 +159,40 @@ function syncGameFast() {
   if (want === gameFast) return;
   gameFast = want;
   perf.n = 0; perf.sum = 0;
-  if (want) { gtao.enabled = false; renderer.setPixelRatio(gameLowRes ? 1 : prFor(quality)); resize(); }
+  perf.skip = want ? 180 : 0;   /* 剛進比賽前 3 秒在載角色、編譯材質，不算 */
+  if (want) { gtao.enabled = false; applyGameLite(); }
   else applyQuality(false);
+}
+// 2026-12-09 使用者：3 真人 6v6 整個畫面一頓一頓 → 比賽中卡就一階一階降（這次登入的比賽都有效，比賽外照設定）：
+//   1＝1 倍解析度、2＝陰影隔一張才重算（14-loop）＋陰影圖 1024、3＝0.8 倍解析度
+//   以前 dt 被限在 0.05 秒、平均要超過 0.045 才降，幾乎不會觸發；現在用沒限制的每格時間，平均 24 ms 以上（約 42 FPS 以下）或 90 格裡有 6 格超過 50 ms 就降
+let gameLite = 0;
+function applyGameLite() {
+  const pr = gameLite >= 3 ? 0.8 : gameLowRes || gameLite >= 1 ? Math.min(1, prFor(quality)) : prFor(quality);
+  renderer.setPixelRatio(pr);
+  const sz = gameLite >= 2 ? 1024 : quality === 'high' ? 2048 : 1024;
+  if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
+  resize();
 }
 function watchPerf(dt) {
   syncGameFast();
   if (document.hidden || dt <= 0) return;
-  if (gameFast) {   // 比賽中太卡：這次登入的比賽都改回 1 倍解析度
-    if (gameLowRes || renderer.getPixelRatio() <= 1) return;
-    perf.n++; perf.sum += dt;
-    if (perf.n >= 90) { const avg = perf.sum / perf.n; perf.n = 0; perf.sum = 0; if (avg > 0.045) { gameLowRes = true; renderer.setPixelRatio(1); resize(); toast('畫面有點卡，比賽中先降低解析度', 2400); } }
+  dt = Math.min(dt, 0.25);   /* 切分頁回來、斷點這種超長的一格不要整個算進去 */
+  if (gameFast) {
+    if (gameLite >= 3) return;
+    if (perf.skip > 0) { perf.skip--; return; }
+    perf.n++; perf.sum += dt; if (dt > 0.05) perf.hitch = (perf.hitch || 0) + 1;
+    if (perf.n >= 90) {
+      const avg = perf.sum / perf.n, hitch = perf.hitch || 0; perf.n = 0; perf.sum = 0; perf.hitch = 0;
+      if (avg > 0.024 || hitch >= 6) {
+        gameLite++; if (gameLite === 1 && renderer.getPixelRatio() <= 1) gameLite = 2;   /* 本來就 1 倍：直接到陰影那一階 */
+        applyGameLite(); perf.skip = 60;   /* 換完解析度、陰影圖的那幾格不算 */
+        if (!perf.told) { perf.told = true; toast('畫面有點卡，比賽中先降低畫質', 2400); }
+      }
+    }
     return;
   }
+  dt = Math.min(dt, 0.05);   /* 比賽外照舊（會存進設定、整個改省電，保守一點） */
   if (quality !== 'high') return;
   perf.n++; perf.sum += dt;
   if (perf.n >= 90) { const avg = perf.sum / perf.n; perf.n = 0; perf.sum = 0; if (avg > 0.045) { quality = 'low'; applyQuality(false); VBSettings.update({ quality }); toast('畫面有點卡，已自動切到省電畫質（可在設定切回來）'); } }
