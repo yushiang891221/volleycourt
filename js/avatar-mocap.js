@@ -142,13 +142,13 @@ export function mocapStep(av, R, dt) {
 //     d＝[[遊戲秒, 髖往撲的方向離 av.g 多遠 m]...]（跟公仔的撲救一樣，遊戲的位置是手、球那一端）
 let ACT = null, ACT_LOADING = null;
 export function loadAct() {
-  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=12'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
+  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=13'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.H = Float32Array.from(c.h, v => v / 1000); delete c.q; delete c.h; delete c.lo; }
     ACT = j; return j;
   }).catch(e => { console.warn('[mocap] 撲救動作載入失敗，維持公仔撲救', e); return null; });
   return ACT_LOADING;
 }
-const QY = new THREE.Quaternion(), YAX = new THREE.Vector3(0, 1, 0), HP = [0, 0, 0], HP2 = [0, 0, 0];
+const QY = new THREE.Quaternion(), YAX = new THREE.Vector3(0, 1, 0), ZAX = new THREE.Vector3(0, 0, 1), HP = [0, 0, 0], HP2 = [0, 0, 0];
 const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
 function sampleAt(c, f, acc, hp) {
   const nb = ACT.bones.length, ff = Math.max(0, Math.min(c.n - 1, f)), i0 = Math.floor(ff), i1 = Math.min(c.n - 1, i0 + 1), a = ff - i0, Q = c.Q;
@@ -227,7 +227,7 @@ export function actStep(av, R, dt, low, bump) {
   const V = MOCAP.view, f0 = Math.min(1, av._fa || 0), fa = V ? 1 : av._fOn ? 1 - (1 - f0) ** 2.5 : f0, T = R.T, B = R.B, root = R.root, g = av.g;   /* 撲出去時淡入快一點（弓箭步才看得到），結束時照原本速度淡出 */
   if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || !ACT.seq))) return 0;
   const ds = R.ds || 1, acc = R.actAcc || (R.actAcc = new Float32Array(ACT.bones.length * 4));
-  let yaw = 0, gw = 0, dd = 0, rw = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0, sd = 0, yw = 0, tl = 0, kb = null, cb = null, Sf = null, tf = 0, dsc = 1;
+  let yaw = 0, gw = 0, dd = 0, rw = 0, rl = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0, sd = 0, yw = 0, tl = 0, kb = null, cb = null, Sf = null, tf = 0, dsc = 1;
   if (V) { const c = ACT.clips[V.k]; sampleAt(c, V.f, acc, HP); yaw = V.yaw || 0; gw = V.g || 0; }
   else {
     const d = av._fd || 0, sn = Math.sin(d), side = av._ff === true ? false : av._ff === false ? true : Math.abs(sn) > 0.6 || Math.cos(d) < -0.3;
@@ -240,11 +240,13 @@ export function actStep(av, R, dt, low, bump) {
       if (pv && t < 0.2 && dt > 0) { const sp = Math.hypot(g.position.x - pv.x, g.position.z - pv.z) / dt; if (sp < 12) R.actSpd = Math.max(R.actSpd || 0, sp); }
       (R.actGp || (R.actGp = new THREE.Vector3())).copy(g.position); }
     gw = actFill(S, t, acc, HP); dsc = side ? 1 : Math.max(0.6, Math.min(1.4, (R.actSpd || 5) / 5)); dd = keyAt(S.d, t) * dsc; if (!side) { Sf = S; tf = t; } rw = keyAt(S.rw, t) * Math.min(1, fa * 3);   /* 撲救剛開始整體還在淡入，手型不跟著打折，不然手指半握像爪子 */ aim = S.aim; sg = side && sn < 0 ? -1 : 1; sd = side ? sg : 0;
+    if (S.rl) rl = keyAt(S.rl, t);   /* 側接後滾一圈：整個姿勢繞前方的軸轉（弧度） */
     lo = keyAt(S.lo, t) * ds; ln = keyAt(S.ln, t); hf = keyAt(S.hf, t); cl = keyAt(S.cl, t); pt = keyAt(S.pt, t); bf = S.bf ? keyAt(S.bf, t) : 1; hy = keyAt(S.hy, t); hw = keyAt(S.hw, t); pf = keyAt(S.pf, t); tl = S.tl ? keyAt(S.tl, t) : 0;
     if (S.c1) cb = ['l', 'r'].map(x => keyAt(x === (R.actPx || 'r') ? S.c2 || S.c1 : S.c1, t));   /* 後腳／蹬地腳大腿各自往後抬 */
     if (S.kb) kb = ['l', 'r'].map(x => x === (R.actPx || 'r') ? (S.kb2 ? keyAt(S.kb2, t) : keyAt(S.kb, t - (S.kd || 0))) : keyAt(S.kb, t));   /* 先離地的後腳照 kb 勾、蹬地那隻（最後離地）照 kb2（兩隻輪流勾，不同步） */
   }
   const gp = g.getWorldPosition(V1).clone(), gq = g.getWorldQuaternion(Q4), gY = Q3.copy(gq).multiply(QY.setFromAxisAngle(YAX, yaw));
+  const gR = rl ? gY.clone().multiply(QY.setFromAxisAngle(ZAX, rl)) : gY;   /* 滾翻：骨頭的方向多繞前方的軸轉 rl（位置、看的方向照 gY） */
   const bones = ACT.bones, cur = R.actCur || (R.actCur = bones.map(() => new THREE.Quaternion())), nw = R.actNw || (R.actNw = bones.map(() => new THREE.Quaternion()));
   const par = R.mocPar || (R.mocPar = bones.map(n => bones.indexOf(B[n].parent && B[n].parent.name)));
   const pw = B[bones[0]].parent.getWorldQuaternion(new THREE.Quaternion());
@@ -252,7 +254,7 @@ export function actStep(av, R, dt, low, bump) {
   for (let b = 0; b < bones.length; b++) {
     const n = bones[b], k = b * 4, W = nw[b];
     Q1.set(acc[k], acc[k + 1], acc[k + 2], acc[k + 3]).normalize();
-    Q2.copy(gY).multiply(Q1).multiply(T.C[n]);
+    Q2.copy(gR).multiply(Q1).multiply(T.C[n]);
     if (fa >= 0.999) W.copy(Q2); else W.copy(cur[b]).slerp(Q2, fa);
     B[n].quaternion.copy(par[b] < 0 ? pw : nw[par[b]]).invert().multiply(W);
   }
