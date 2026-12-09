@@ -78,7 +78,7 @@ body { min-width: 0; }
 #lobby-shell .chat { min-width:0; }
 #lobby-shell .chat.is-collapsed { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; padding:5px 10px; gap:10px; }
 #lobby-shell .chat.is-collapsed .chat-heading h2 { display:none; }
-#chat-toggle { padding:3px 10px; font-size:11px; }
+#chat-toggle { padding:4px 12px; font-size:13px; }
 #lobby-shell .chat.is-collapsed #chat { display:none; }
 #lobby-shell .chat.is-collapsed .messages { padding:0; border:0; background:none; overflow:hidden; }
 #lobby-shell .chat.is-collapsed .messages > :not(:last-child) { display:none; }
@@ -151,9 +151,15 @@ html #party-invite .pi-foot #party-link:hover { border-color:var(--po-sun); }
 }
 
 /* 留言板展開：往上長高、半透明疊在大廳上面；佔的格子高度跟收合時一樣，中間的人物不會被擠小 */
-html:not(.m-touch) #lobby-shell .chat.is-collapsed { height:40px; box-sizing:border-box; }
-html:not(.m-touch) #lobby-shell .chat:not(.is-collapsed) { position:relative; z-index:20; box-sizing:border-box; height:min(62vh, 560px); margin-top:calc(40px - min(62vh, 560px)); display:flex; flex-direction:column; background:rgba(11,27,58,.55); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px); }
+html:not(.m-touch) #lobby-shell .chat.is-collapsed { height:50px; box-sizing:border-box; }
+html:not(.m-touch) #lobby-shell .chat:not(.is-collapsed) { position:relative; z-index:20; box-sizing:border-box; height:min(66vh, 600px); margin-top:calc(50px - min(66vh, 600px)); display:flex; flex-direction:column; background:rgba(11,27,58,.55); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px); }
 html:not(.m-touch) #lobby-shell .chat:not(.is-collapsed) .messages { flex:1; min-height:0; max-height:none; overflow:auto; background:rgba(8,18,41,.35); }
+/* 12-09 使用者：留言板字太小、不明顯 → 留言、輸入框、標題都放大 */
+#lobby-shell .chat .messages p { font-size:14px; line-height:1.55; }
+#lobby-shell .chat .messages .icon { width:15px; height:15px; }
+#lobby-shell .chat .chat-heading h2 { font-size:14px; }
+#lobby-shell .chat form > * { padding:8px 11px; font-size:14px; }
+#lobby-shell .chat-line.room-open button { font-size:13px; }
 
 /* WEB-031 天梯排行榜。12-09 改版（使用者：做得更好看、不要超出畫面）：海報風標題列（模式切換放裡面）、
    前三名頒獎台、第 4 名起橫條；整個面板限高，只有中間名單捲動，自己那條固定在最下面 */
