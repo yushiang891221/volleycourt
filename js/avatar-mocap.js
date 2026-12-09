@@ -142,7 +142,7 @@ export function mocapStep(av, R, dt) {
 //     d＝[[遊戲秒, 髖往撲的方向離 av.g 多遠 m]...]（跟公仔的撲救一樣，遊戲的位置是手、球那一端）
 let ACT = null, ACT_LOADING = null;
 export function loadAct() {
-  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=14'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
+  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=16'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.H = Float32Array.from(c.h, v => v / 1000); delete c.q; delete c.h; delete c.lo; }
     ACT = j; return j;
   }).catch(e => { console.warn('[mocap] 撲救動作載入失敗，維持公仔撲救', e); return null; });
@@ -170,7 +170,8 @@ function actFill(S, t, acc, hp) {
   sampleAt(c, (a + (b - a) * u) * c.fps, acc, hp); hp[1] *= hk;   // hk：髖高倍數（Run To Dive 飛太高 → 壓低）
   if (i > 0 && bl > 0 && t - t0 < bl) {   // 換片段：從上一段最後一格慢慢接過來
     const P = G[i - 1], cp = ACT.clips[P[2]], A2 = actFill.A2 || (actFill.A2 = new Float32Array(acc.length)), k2 = smooth((t - t0) / bl);
-    sampleAt(cp, P[4] * cp.fps, A2, HP2); HP2[1] *= P[7] ?? 1;
+    const pf = G[i][8] ? P[4] + (P[4] - P[3]) / ((P[1] - P[0]) || 1) * (t - t0) : P[4];   /* 第 9 欄＝1：上一段繼續照原速播（12-10 側接每段接得順），不是凍在最後一格 */
+    sampleAt(cp, pf * cp.fps, A2, HP2); HP2[1] *= P[7] ?? 1;
     for (let j = 0; j < acc.length; j += 4) { const s = A2[j] * acc[j] + A2[j + 1] * acc[j + 1] + A2[j + 2] * acc[j + 2] + A2[j + 3] * acc[j + 3] < 0 ? -1 : 1; for (let m = 0; m < 4; m++) acc[j + m] = A2[j + m] * (1 - k2) + acc[j + m] * k2 * s; }
     for (let j = 0; j < 3; j++) hp[j] = HP2[j] * (1 - k2) + hp[j] * k2;
     return P[5] * (1 - k2) + g * k2;
