@@ -342,7 +342,18 @@ export function createAi(G) {
         }
         if (fast && !onLine) {   // 沒對到球路：撲過去撈，球高高的落在自己附近（往場中間一點），讓隊友修正
           const dz = (B.z - a.z) * sd;
-          vmAiTouch(a, sd * G.clamp(Math.abs(a.x) - 0.5, 2.2, 7), a.z * 0.6, 1.0, 1.5, 0.8 + L.passErr, 'bump', Math.abs(dz) < 0.35 ? 10 : dz > 0 ? 11 : 12); a.swingT = 1.25; return;
+          // 2026-12-10 使用者「電腦撲救也照玩家的規則」（11-volley-control.js vbReceiveTarget）：撈起來往撲的方向（往球那邊）偏 2.6～3.6 m、1.4 m 高；
+          //   球已經過頭（比人離網更遠＝撲太晚）→ 往「撲的方向＋後面」噴、又低又遠；偶爾撲得很準（程度越好越常，約 3～7%）→ 送到舉球區旁邊 0.8～1.6 m
+          const pose = Math.abs(dz) < 0.35 ? 10 : dz > 0 ? 11 : 12, ml = Math.hypot(B.x - a.x, B.z - a.z) || 1, mx = (B.x - a.x) / ml, mz = (B.z - a.z) / ml;
+          const lateK = G.clamp(((B.x - a.x) * sd - 0.12) / 0.4, 0, 1) * (0.7 + G.gameRandom() * 0.3);
+          let tlx, tlz, ty = 1.4, T = 1.65 + G.gameRandom() * 0.2, err = 0.4 + L.passErr;
+          if (lateK > 0.05) { let bx = mx + sd * (0.6 + 1.2 * lateK), bz = mz; const bl = Math.hypot(bx, bz) || 1, w = Math.min(1, lateK * 1.6), L2 = 2.6 + G.gameRandom() + 3 * lateK;
+            tlx = a.x + (mx * (1 - w) + bx / bl * w) * L2; tlz = a.z + (mz * (1 - w) + bz / bl * w) * L2; ty = 1.4 - 0.5 * lateK; T = 1.65 - 0.45 * lateK; err += 0.5 * lateK;
+            vmAiTouch(a, tlx, tlz, ty, T, err, 'bump', pose, true); a.swingT = 1.25; return; }   /* 往後噴：可以噴出場、不硬拉回自己場上 */
+          if (G.gameRandom() < 0.03 + 0.04 * (1 - G.clamp(L.passErr, 0, 1))) { const an = G.gameRandom() * Math.PI * 2, r = 0.8 + G.gameRandom() * 0.8;
+            tlx = sd * 1.8 + Math.cos(an) * r; tlz = (G.VM.six ? -sd * 0.9 : 0) + Math.sin(an) * r; ty = 2.2; err = L.passErr; }
+          else { const L1 = 2.6 + G.gameRandom(); tlx = a.x + mx * L1; tlz = G.clamp(a.z + mz * L1, -4.2, 4.2); }
+          vmAiTouch(a, tlx, tlz, ty, T, err, 'bump', pose); a.swingT = 1.25; return;
         }
         let tlx = sd * 1.8, tlz = G.VM.six ? -sd * 0.9 + (G.gameRandom() - 0.5) * 1.2 : (G.gameRandom() - 0.5) * 2, ty = 2.4, T = 1.35;   // 6 對 6 傳到舉球點（網前偏右）
         const flt = G.VM.ball && G.VM.ball.float ? 1 + G.VM.ball.float.a / 8 : 1;   // 飄球：越飄越難接
