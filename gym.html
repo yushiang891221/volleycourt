@@ -15260,10 +15260,10 @@ function vbReceiveTarget({b, p, fx, fz, q, note, dive = false, vin, onLine, run,
   let defl = null, back = false;
   if (ct && !pep && !second && q >= 0.32) {
     const sg = Math.sign(ct.lx) || 1;
-    if (dive) {   // 12-09 撲救：還是撈高，但落點往撲出去的方向偏 2～3 m（往左撲就略往左），不再只在原地直直往上
+    if (dive) {   // 12-09 撲救：還是撈起來（12-09 晚調矮一點），落點往撲出去的方向偏 2.6～3.6 m（往左撲就略往左），不再只在原地直直往上
       const dv = walk.dive, dl = dv ? Math.hypot(dv.vx, dv.vz) : 0, mx = dl > 0.5 ? dv.vx / dl : fx, mz = dl > 0.5 ? dv.vz / dl : fz;
-      let ux = fx * 0.15 + mx * 0.85, uz = fz * 0.15 + mz * 0.85; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
-      const L = 2 + Math.random(); tx = walk.x + ux * L; tz = walk.z + uz * L; ty = 1.7; T = 1.95 + Math.random() * 0.2; note = '撲救'; }
+      let ux = fx * 0.1 + mx * 0.9, uz = fz * 0.1 + mz * 0.9; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+      const L = 2.6 + Math.random(); tx = walk.x + ux * L; tz = walk.z + uz * L; ty = 1.4; T = 1.65 + Math.random() * 0.2; note = '撲救'; }
     else if (!overhead) {
       const [, z0] = toLocalOf(ct.c, p.x, p.z), [, z1] = toLocalOf(ct.c, p.x + b.v.x, p.z + b.v.z);
       defl = vbHardDefl(vin, q, onLine && run < 0.8, z1 - z0, 1, vin > 13 ? (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) : null);
@@ -15297,7 +15297,7 @@ function vbReceiveTarget({b, p, fx, fz, q, note, dive = false, vin, onLine, run,
   // 接球的落點留在自己這邊（離網至少 0.9 m）：偏掉也是偏在自己場上，不會平平的從網子下面飄過去
   if (ct && !pep && !back && !intoNet) { const sg = Math.sign(ct.lx) || 1, [lx, lz] = toLocalOf(ct.c, tx, tz); if (lx * sg < 0.9 && lx * sg > 0) {   /* 落點太靠網才往後推；面向對面接過網的就讓它過去 */ [tx, tz] = toWorldOf(ct.c, sg * (0.9 + Math.random() * 0.8), lz); if (ty < 1.5) { ty = 1.8; T = 1.1; } } }
   // Keep the rescue arc after quality/noise adjustments.
-  if(dive){T=Math.max(T,1.95);ty=Math.max(ty,1.7);}   /* 撲救一樣撈高（至少 1.95 秒） */
+  if(dive){T=Math.max(T,1.65);ty=Math.max(ty,1.4);}   /* 撲救一樣撈起來（至少 1.65 秒） */
   if(b.tutorialHeavy && !overhead && !dive && !(!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui'))){tx=walk.x+fx*10;tz=walk.z+fz*10;ty=.4;T=.8;note='重扣需要蹲低卸力';}
   return {q, note, ct, second, tx, tz, ty, T, back, defl};
 }
