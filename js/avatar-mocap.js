@@ -211,14 +211,14 @@ export function actStep(av, R, dt, low, bump) {
   const V = MOCAP.view, f0 = Math.min(1, av._fa || 0), fa = V ? 1 : av._fOn ? 1 - (1 - f0) ** 2.5 : f0, T = R.T, B = R.B, root = R.root, g = av.g;   /* 撲出去時淡入快一點（弓箭步才看得到），結束時照原本速度淡出 */
   if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || !ACT.seq))) return 0;
   const ds = R.ds || 1, acc = R.actAcc || (R.actAcc = new Float32Array(ACT.bones.length * 4));
-  let yaw = 0, gw = 0, dd = 0, rw = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0;
+  let yaw = 0, gw = 0, dd = 0, rw = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0, sd = 0;
   if (V) { const c = ACT.clips[V.k]; sampleAt(c, V.f, acc, HP); yaw = V.yaw || 0; gw = V.g || 0; }
   else {
     const d = av._fd || 0, sn = Math.sin(d), side = av._ff === true ? false : av._ff === false ? true : Math.abs(sn) > 0.6 || Math.cos(d) < -0.3;
     const S = side ? ACT.seq[sn >= 0 ? 'sideL' : 'sideR'] : ACT.seq.fwd, t = av._ft || 0;
     if (!S) return 0;
     yaw = side ? Math.max(-1, Math.min(1, Math.atan2(Math.sin(d - (sn >= 0 ? 1 : -1) * Math.PI / 2), Math.cos(d - (sn >= 0 ? 1 : -1) * Math.PI / 2)))) : d;
-    gw = actFill(S, t, acc, HP); dd = keyAt(S.d, t); rw = keyAt(S.rw, t) * Math.min(1, fa * 3);   /* 撲救剛開始整體還在淡入，手型不跟著打折，不然手指半握像爪子 */ aim = S.aim; sg = side && sn < 0 ? -1 : 1;
+    gw = actFill(S, t, acc, HP); dd = keyAt(S.d, t); rw = keyAt(S.rw, t) * Math.min(1, fa * 3);   /* 撲救剛開始整體還在淡入，手型不跟著打折，不然手指半握像爪子 */ aim = S.aim; sg = side && sn < 0 ? -1 : 1; sd = side ? sg : 0;
     lo = keyAt(S.lo, t) * ds; ln = keyAt(S.ln, t); hf = keyAt(S.hf, t); cl = keyAt(S.cl, t); pt = keyAt(S.pt, t); bf = S.bf ? keyAt(S.bf, t) : 1; hy = keyAt(S.hy, t); hw = keyAt(S.hw, t); pf = keyAt(S.pf, t);
   }
   const gp = g.getWorldPosition(V1).clone(), gq = g.getWorldQuaternion(Q4), gY = Q3.copy(gq).multiply(QY.setFromAxisAngle(YAX, yaw));
@@ -256,17 +256,20 @@ export function actStep(av, R, dt, low, bump) {
     if (!R.actPl) { const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(gY2), ps = ['l', 'r'].map(x => B['foot_' + x].getWorldPosition(new THREE.Vector3())), i = ps[0].dot(fw) >= ps[1].dot(fw) ? 0 : 1; R.actPl = { x: i ? 'r' : 'l', p: ps[i] }; }
     const x = R.actPl.x; legIK(B['thigh_' + x], B['calf_' + x], B['foot_' + x], B['foot_' + x].getWorldPosition(new THREE.Vector3()).lerp(R.actPl.p, Math.min(1, pf)), lat);
   } else R.actPl = null;
+  // 頭先轉向前面再算貼地（動捕的頭趴下時朝地板，等一下才會轉成看前面 → 先轉好，不然會被當成頭插進地板把整個人抬高，空中頓一下）
+  const headF = () => {
+    const F = new THREE.Vector3(0, -0.3, 0.95).applyQuaternion(gY2).normalize();
+    if (av._db && (av._dbw || 0) > 0.01) { const hb = av._db.clone().sub(B.head.getWorldPosition(new THREE.Vector3())); if (hb.lengthSq() > 1e-4 && hb.normalize().dot(F) > 0.3) F.lerp(hb, Math.min(1, av._dbw)).normalize(); }
+    return F;
+  };
+  if (hf > 0.01) { root.updateMatrixWorld(true); headLook(R, headF(), hf * fa); root.updateMatrixWorld(true); }
   // 貼地：照貼地權重把最低點放到地上（不穿地）
-  const need = gp.y + 0.022 - low(rw > 0.5);   /* 兩手要換成墊球平台時，動捕手伸到地上的位置不算（不然弓箭步壓不低） */
+  const lw = rw > 0.01 ? Math.min(1, rw) : 0, need = gp.y + 0.022 - (lw > 0.99 ? low(true) : lw < 0.01 ? low(false) : low(false) * (1 - lw) + low(true) * lw);   /* 兩手要換成墊球平台時，動捕手伸到地上的位置不算（不然弓箭步壓不低）；照比重慢慢混，不會突然跳 */
   root.position.y += (gw * need + (1 - gw) * Math.max(0, need)) / (g.scale.y || 1); root.updateMatrixWorld(true);
   if (fa < 0.999) { const now = B.thigh_l.getWorldPosition(new THREE.Vector3()).add(B.thigh_r.getWorldPosition(V2)).multiplyScalar(0.5), mix = now.clone().sub(hip0).multiplyScalar(fa).add(hip0); root.position.add(g.worldToLocal(mix.clone()).sub(g.worldToLocal(now.clone()))); root.updateMatrixWorld(true); }
   // 接球：撲出去到落地前套墊球手型（S.rw＝[[遊戲秒, 比重]...]；S.aim＝沒有球時平台的方向 [往前, 往撲的那側, 往上]，魚躍的「前」＝撲的方向）；人放好位置、貼地之後才對準球（手臂碰到地板 diveBump 自己往上抬，不會把人撐高）
-  if (bump && rw > 0.01 && aim) bump(rw, new THREE.Vector3(aim[1] * sg, aim[2], aim[0]).normalize().applyQuaternion(gY2), gp.y + 0.022, bf);   /* bf＝跟著球的比重（魚躍落地後不再對準球，兩手往前貼地） */
+  if (bump && rw > 0.01 && aim) bump(rw, new THREE.Vector3(aim[1] * sg, aim[2], aim[0]).normalize().applyQuaternion(gY2), gp.y + 0.022, bf, new THREE.Vector3(0, 0, 1).applyQuaternion(gY2), sd);   /* 最後一個＝沒有球時當作球從正前方飛來 */   /* bf＝跟著球的比重（魚躍落地後不再對準球，兩手往前貼地） */
   // 頭（12-09 使用者：頭一直看前面、盯著球）：整個撲救都朝撲的方向看（稍微往下），球在前面就盯著球；不要像動捕一樣臉轉到側邊
-  if (hf > 0.01) {
-    const F = new THREE.Vector3(0, -0.3, 0.95).applyQuaternion(gY2).normalize();
-    if (av._db && (av._dbw || 0) > 0.01) { const hb = av._db.clone().sub(B.head.getWorldPosition(new THREE.Vector3())); if (hb.lengthSq() > 1e-4 && hb.normalize().dot(F) > 0.3) F.lerp(hb, Math.min(1, av._dbw)).normalize(); }
-    headLook(R, F, hf * fa); root.updateMatrixWorld(true);
-  }
+  if (hf > 0.01) { headLook(R, headF(), hf * fa); root.updateMatrixWorld(true); }
   return fa;
 }
