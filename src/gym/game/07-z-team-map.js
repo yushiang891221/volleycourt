@@ -43,7 +43,7 @@ function tmapTick() {
   if (el.hidden !== !show) { el.hidden = !show; TMAP.trail.length = 0; document.body.classList.toggle('tmap-on', show); } if (!show) return;   /* tmap-on：有小地圖就不顯示輪轉表（12-07 使用者） */
   if (frameNo % 2) return;   // 隔一格畫一次就夠
   // 放在左上角房間資訊下面（留一行提示訊息的空間）
-  if (!TMAP.phone && (frameNo % 30 === 0 || TMAP.top < 0)) { const info = document.querySelector('#walk-ui .room-info'), r = info && info.offsetParent ? info.getBoundingClientRect() : null, t = r ? Math.round(r.bottom + 12) : 120; if (t !== TMAP.top) { TMAP.top = t; el.style.top = t + 'px'; document.body.style.setProperty('--tmap-bottom', (t + TMAP.h + 10) + 'px'); } }   /* 手機固定在左上角（避開動態島）；電腦版比賽訊息排在小地圖下面 */
+  if (!TMAP.phone && (frameNo % 30 === 0 || TMAP.top < 0)) { const info = document.querySelector('#walk-ui .room-info'), r = info && info.offsetParent ? info.getBoundingClientRect() : null, t = r ? Math.round(r.bottom + 12) : 16;   /* 12-09 左上房間資訊拿掉了 → 小地圖貼齊上面 */ if (t !== TMAP.top) { TMAP.top = t; el.style.top = t + 'px'; document.body.style.setProperty('--tmap-bottom', (t + TMAP.h + 10) + 'px'); } }   /* 手機固定在左上角（避開動態島）；電腦版比賽訊息排在小地圖下面 */
   const c = TMAP.cv.getContext('2d'), { w, h, pr } = TMAP, s = vmSide(team), k = w / (TMAP_R.z * 2), rot = (VM.c.rot * Math.PI) / 180;
   // 球場座標 → 小地圖：往下＝離網越遠（往自己底線）、往右＝面向網子時的右手邊
   const X = (lz) => (-s * lz + TMAP_R.z) * k, Y = (lx) => (s * lx - TMAP_R.x0) * k;

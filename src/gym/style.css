@@ -1020,6 +1020,8 @@ body.touch-ui.touch-more .walk-ui .walk-top { top: calc(max(8px, env(safe-area-i
 body.touch-ui .walk-ui .walk-top button { padding: 10px 14px; font-size: 14px; }
 /* 左上房間資訊只留房名；名單改成 ☰ →「房間玩家」頁面（05-z-hud-menu.js） */
 .room-info details { display: none !important; }
+/* 12-09 使用者：左上房間資訊（房號、你是房主）整個不顯示 */
+.walk-ui .room-info, body.touch-ui.touch-more .walk-ui .room-info { display: none !important; }
 body:not(.touch-ui) .room-info { padding: 7px 12px; }
 
 /* 準備框：從右上搬到下方中間（體力條上面）做成一條；比賽打起來、自己在場上時收起來（js/room-flow-ui.js 加 rf-off） */

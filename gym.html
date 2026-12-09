@@ -1126,6 +1126,8 @@ body.touch-ui.touch-more .walk-ui .walk-top { top: calc(max(8px, env(safe-area-i
 body.touch-ui .walk-ui .walk-top button { padding: 10px 14px; font-size: 14px; }
 /* 左上房間資訊只留房名；名單改成 ☰ →「房間玩家」頁面（05-z-hud-menu.js） */
 .room-info details { display: none !important; }
+/* 12-09 使用者：左上房間資訊（房號、你是房主）整個不顯示 */
+.walk-ui .room-info, body.touch-ui.touch-more .walk-ui .room-info { display: none !important; }
 body:not(.touch-ui) .room-info { padding: 7px 12px; }
 
 /* 準備框：從右上搬到下方中間（體力條上面）做成一條；比賽打起來、自己在場上時收起來（js/room-flow-ui.js 加 rf-off） */
@@ -12509,7 +12511,7 @@ function tmapTick() {
   if (el.hidden !== !show) { el.hidden = !show; TMAP.trail.length = 0; document.body.classList.toggle('tmap-on', show); } if (!show) return;   /* tmap-on：有小地圖就不顯示輪轉表（12-07 使用者） */
   if (frameNo % 2) return;   // 隔一格畫一次就夠
   // 放在左上角房間資訊下面（留一行提示訊息的空間）
-  if (!TMAP.phone && (frameNo % 30 === 0 || TMAP.top < 0)) { const info = document.querySelector('#walk-ui .room-info'), r = info && info.offsetParent ? info.getBoundingClientRect() : null, t = r ? Math.round(r.bottom + 12) : 120; if (t !== TMAP.top) { TMAP.top = t; el.style.top = t + 'px'; document.body.style.setProperty('--tmap-bottom', (t + TMAP.h + 10) + 'px'); } }   /* 手機固定在左上角（避開動態島）；電腦版比賽訊息排在小地圖下面 */
+  if (!TMAP.phone && (frameNo % 30 === 0 || TMAP.top < 0)) { const info = document.querySelector('#walk-ui .room-info'), r = info && info.offsetParent ? info.getBoundingClientRect() : null, t = r ? Math.round(r.bottom + 12) : 16;   /* 12-09 左上房間資訊拿掉了 → 小地圖貼齊上面 */ if (t !== TMAP.top) { TMAP.top = t; el.style.top = t + 'px'; document.body.style.setProperty('--tmap-bottom', (t + TMAP.h + 10) + 'px'); } }   /* 手機固定在左上角（避開動態島）；電腦版比賽訊息排在小地圖下面 */
   const c = TMAP.cv.getContext('2d'), { w, h, pr } = TMAP, s = vmSide(team), k = w / (TMAP_R.z * 2), rot = (VM.c.rot * Math.PI) / 180;
   // 球場座標 → 小地圖：往下＝離網越遠（往自己底線）、往右＝面向網子時的右手邊
   const X = (lz) => (-s * lz + TMAP_R.z) * k, Y = (lx) => (s * lx - TMAP_R.x0) * k;
@@ -13446,7 +13448,8 @@ function renderUseBar(c) {
   const comp = c && c.mode !== 'lines' && c.extra && c.extra.length, racket = !!rc, vbc = c && c.mode !== 'lines' && use === 'vb';
   // 2026-12-05 使用者：跟電腦對打／對碰／陪練這排只在自由練習出現；專項、新手教學（含選單）都不顯示
   const tutBusy = window.VBTutorial && window.VBTutorial.view().phase !== 'closed';
-  if (VM.on || netRanked() || tutBusy || (!comp && !racket && !vbc)) { bar.hidden = true; bar.dataset.id = ''; return; }
+  // 12-09 使用者：陪練只在練習模式出現（自訂房間、天梯都不顯示）
+  if (VM.on || netRanked() || !vmIsPractice() || tutBusy || (!comp && !racket && !vbc)) { bar.hidden = true; bar.dataset.id = ''; return; }
   bar.dataset.id = c ? c.id : '';
   // 第一次站上羽球場／匹克球場：提示入口在哪
   if (rc && !walk.rkHint) walk.rkHint = new Set();
