@@ -16,9 +16,9 @@ async function rpc(fn, args, key) {
   return res.json();
 }
 
-// 回傳 Map(帳號 → { rating, games, shields, floor })；查不到（例如 SQL 還沒執行）就全部當 1000、0 場（037 沒執行時沒有盾牌）
+// 回傳 Map(帳號 → { rating, games, shields, floor })；查不到（例如 SQL 還沒執行）就全部當 500、0 場（037 沒執行時沒有盾牌）
 export async function ratingsOf(players, mode) {
-  const out = new Map(players.map(p => [p, { rating: 1000, games: 0 }]));
+  const out = new Map(players.map(p => [p, { rating: 500, games: 0 }]));
   const ids = players.filter(p => /^[0-9a-f-]{36}$/i.test(p));
   if (!ids.length) return out;
   try {

@@ -83,7 +83,7 @@ async function load(d) {
     list.innerHTML = rest.map(r => row(r, false)).join('') || (rows.length ? '' : `<li class="rb-empty">${scope === 'team' ? '加入球隊後，這裡會列出隊友的排名' : '還沒有人上榜：打滿 10 場積分賽就會出現在這裡'}</li>`);
     d.querySelectorAll('.rb-body [data-name]').forEach(el => { if (rows.find(r => r.name === el.dataset.name)?.rank === mine.rank && mine.rank) el.classList.add('me'); });
     me.innerHTML = mine.rank ? `<ul>${row({ rank: mine.rank, name: '你', rating: mine.rating, look: myLookCode() }, true)}</ul>`
-      : `<ul>${row({ rank: '—', name: '你', rating: mine.rating ?? 1000, look: myLookCode() }, true).replace('</strong>', `</strong><i class="rb-need">${mine.need > 0 ? `再 ${mine.need} 場上榜` : '打一場回榜'}</i>`)}</ul>`;
+      : `<ul>${row({ rank: '—', name: '你', rating: mine.rating ?? 500, look: myLookCode() }, true).replace('</strong>', `</strong><i class="rb-need">${mine.need > 0 ? `再 ${mine.need} 場上榜` : '打一場回榜'}</i>`)}</ul>`;
     avatars(d.querySelector('.rb-body'));
     avatars(me);
   } catch (e) {

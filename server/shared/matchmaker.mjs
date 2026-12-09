@@ -16,11 +16,11 @@ function interp(x, a, b) {
   for (let i = 1; i < C.length; i++) if (x <= C[i][a]) { const [p, q] = [C[i - 1], C[i]], k = (x - p[a]) / (q[a] - p[a]); return p[b] + (q[b] - p[b]) * k; }
   return C[C.length - 1][b];
 }
-export function aiLevelFor(rating) { return Math.max(1, Math.round(interp(Number.isFinite(rating) ? rating : 1000, 0, 1) * 20) / 20); }   // 遊戲的強度（最低 1＝新手；0.05 級一格）
-export function rookieFor(rating) { const e = interp(Number.isFinite(rating) ? rating : 1000, 0, 1); return Math.round(Math.max(0, Math.min(1, (1 - e) / 2)) * 100) / 100; }   // 新手再往下弱多少（0～1，engine/ai-brain.js 的 applyRookie）
+export function aiLevelFor(rating) { return Math.max(1, Math.round(interp(Number.isFinite(rating) ? rating : 500, 0, 1) * 20) / 20); }   // 遊戲的強度（最低 1＝新手；0.05 級一格）
+export function rookieFor(rating) { const e = interp(Number.isFinite(rating) ? rating : 500, 0, 1); return Math.round(Math.max(0, Math.min(1, (1 - e) / 2)) * 100) / 100; }   // 新手再往下弱多少（0～1，engine/ai-brain.js 的 applyRookie）
 export function aiRatingFor(lv) { return Math.round(interp(Number.isFinite(lv) ? lv : 1, 1, 0)); }   // 電腦算積分時當作幾分（只有強度、沒有對應積分時才用）
 const windowFor = s => s < 5 ? 500 : s < 10 ? 1000 : s < 15 ? 2000 : Infinity;   // 分數範圍隨等待時間放寬
-const avg = ps => ps.reduce((n, p) => n + (Number.isFinite(p.rating) ? p.rating : 1000), 0) / Math.max(1, ps.length);
+const avg = ps => ps.reduce((n, p) => n + (Number.isFinite(p.rating) ? p.rating : 500), 0) / Math.max(1, ps.length);
 
 // entry：{ key, mode, players: [{ player, name, rating }], since, aiNow }
 export function createMatchmaker({ now = Date.now } = {}) {
@@ -106,7 +106,7 @@ export function createRanked({ send, sockets, parties, openRoom, now = Date.now,
       if (players.some(x => !names.has(x))) return fail('有隊友不在大廳，等他回來再開始');
       for (const x of players) { const k = keyOf(x); if (k) cancel(k); }
       const key = party ? 'party:' + party.id : 'solo:' + p.player;
-      const rv = players.map(x => ratingOf(x, m.mode) || { rating: 1000, placed: 0, tier: null });
+      const rv = players.map(x => ratingOf(x, m.mode) || { rating: 500, placed: 0, tier: null });
       const rs = rv.map(r => r.rating);
       if (Math.max(...rs) - Math.min(...rs) > 2000) return fail('隊員分數差超過 2000，不能一起排積分賽（可以去自訂房間一起打）');
       mm.add({ key, mode: m.mode, players: players.map((x, i) => ({ player: x, name: names.get(x), title: profiles.get(x)?.title || '', rating: rs[i], placed: rv[i].placed || 0, tier: rv[i].tier || null })) });

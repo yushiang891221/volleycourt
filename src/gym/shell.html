@@ -156,7 +156,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
   function playerCard(slot, i, n, plan) {
     const id = plan.picks?.[slot], info = plan.roster?.[slot] || null, name = info?.name || (id && plan.names?.[id]) || `AI 球員 ${slot % n + 1}`;
     const bot = !!info?.bot || !id, rating = Number(info?.rating ?? (bot && Number.isFinite(Number(plan.lv)) ? Number(plan.lv) * 2000 : NaN)), placed = Number(info?.placed) || 0;
-    const tier = info?.tier || (bot || placed >= 10 ? rankFor(rating) : `定級中 ${placed}/10`);
+    const tier = info?.tier || (bot || placed >= 10 ? rankFor(rating) : `開啟天梯模式 ${placed}/10`);
     const slotEl = document.createElement('div'); slotEl.className = `rl-slot${n === 6 ? ' rl-six-slot' : ''}`; slotEl.dataset.rosterSlot = String(slot);
     const card = document.createElement('div'); card.className = 'rl-player';
     const avatar = document.createElement('img'); avatar.className = 'rl-avatar'; avatar.alt = ''; avatar.decoding = 'async';
@@ -457,7 +457,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
         const rating = Number(info.rating ?? (bot && Number.isFinite(Number(plan.lv)) ? Number(plan.lv) * 2000 : NaN)), placed = Number(info.placed) || 0;
         const look = id === me ? myLook : bot ? A.aiLook(id ? `loading-${id}` : `ai${tt}${k}`) : null;
         if (!look) wait.push([t, k, id]);
-        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: info.tier || (bot || placed >= 10 ? rankFor(rating) : `定級中 ${placed}/10`), rating: Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
+        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: info.tier || (bot || placed >= 10 ? rankFor(rating) : `開啟天梯模式 ${placed}/10`), rating: Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
       }));
       opts = { teams };
     } else {

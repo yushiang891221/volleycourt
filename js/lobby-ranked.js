@@ -67,7 +67,7 @@ function setMode(value) {
   renderParty();
 }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { if (canLead() && match.state !== 'searching') api.onMode(b.dataset.mode); });
-function rankText(m) { return Number(m.placed) >= 10 || (m.placed === true) ? `${m.rating ?? 1000} 分 · ${m.tier || '未定段位'}${m.shields > 0 ? ` · 🛡×${m.shields}` : ''}` : `定級中 ${Math.max(0, Math.min(9, Number(m.placed) || 0))}/10`; }
+function rankText(m) { return Number(m.placed) >= 10 || (m.placed === true) ? `${m.rating ?? 500} 分 · ${m.tier || '未定段位'}${m.shields > 0 ? ` · 🛡×${m.shields}` : ''}` : `開啟天梯模式 ${Math.max(0, Math.min(9, Number(m.placed) || 0))}/10`; }
 function updateControls() {
   const leader = canLead();
   document.querySelectorAll('[data-mode]').forEach(b => { b.disabled = !leader || match.state === 'searching'; });
@@ -90,7 +90,7 @@ function renderParty() {
     if (m) {
       const label = document.createElement('div'); label.className = 'party-label';
       const name = document.createElement('b'); name.textContent = `${m.isLeader ? '♛ 隊長 · ' : ''}${m.ai ? '🤖 ' : ''}${m.name || '球友'}${i === 0 ? '（你）' : ''}`;
-      const rank = document.createElement('small'); rank.textContent = m.rating === null ? '定級中' : i === 0 ? rankText(m) : m.rating != null ? `${m.rating} 分 · ${m.tier || '定級中'}` : '定級中 0/10';
+      const rank = document.createElement('small'); rank.textContent = m.rating === null ? '開啟天梯模式' : i === 0 ? rankText(m) : m.rating != null ? `${m.rating} 分 · ${m.tier || '開啟天梯模式'}` : '開啟天梯模式 0/10';
       label.append(name, rank);
       if (m.online === false) { const status = document.createElement('small'); status.textContent = '斷線中'; label.append(status); }
       if (partyId && !m.ai && (i === 0 || canLead())) {
@@ -178,7 +178,7 @@ function aiMate(k) {
   const r = aiReal && aiReal.seed === aiSeed ? aiReal.list[k] : null;
   if (r) return { id: `ai-${aiSeed}-${k}`, ai: true, name: r.name, look: aiLook(r.bid), rating: r.rating, tier: Number(r.placed) >= 10 ? tierOf(r.rating) : null, placed: r.placed };
   const id = `ai-${aiSeed}-${k}`, jitter = ((aiSeed * 9301 + k * 49297) % 233280) / 233280;
-  const value = Math.max(0, Math.round((Number(rating?.rating) || 1000) + (jitter - 0.5) * 600));
+  const value = Math.max(0, Math.round((Number(rating?.rating) || 500) + (jitter - 0.5) * 600));
   return { id, ai: true, name: BOT_NAMES[(aiSeed + k * 7) % BOT_NAMES.length], look: aiLook(id), rating: value, tier: tierOf(value), placed: 10 };
 }
 function aiJoin(sec) {

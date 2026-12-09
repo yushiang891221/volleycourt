@@ -12,14 +12,14 @@ export async function settleRanked({ code, rk, d, present, ratingsOf, reportMatc
   const teamOf = id => { const t = Array.isArray(d.team) ? d.team.findIndex(x => Array.isArray(x) && x.includes(id)) : -1; return t >= 0 ? t : (pl.picks.indexOf(id) < n ? 0 : 1); };
   const ratings = await ratingsOf(ids.map(id => rk.byId.get(id)), mode);
   const teams = [[], []];
-  for (const id of ids) { const player = rk.byId.get(id); teams[teamOf(id)].push({ player, rating: ratings.get(player)?.rating ?? 1000, id }); }
+  for (const id of ids) { const player = rk.byId.get(id); teams[teamOf(id)].push({ player, rating: ratings.get(player)?.rating ?? 500, id }); }
   const left = ids.filter(id => !present.has(id)).map(id => rk.byId.get(id));
   // AI 帳號（2026-12-02）：AI 座位用它自己的分數算隊伍平均；AI 帳號自己也照 Elo 加減分（回傳 botChanges，由伺服器寫進 AI 天梯）
   const aiIds = Array.isArray(d.team) ? d.team.map(t => (Array.isArray(t) ? t : []).filter(id => /^ai/.test(id))) : [[], []];
   const aiR = aiIds.map(t => t.map(id => botRating(id)).filter(Number.isFinite));
   const changes = rankedChanges({ teams, n, lv: pl.lv, winner, left, sets: multi ? A : null, sc: multi ? null : A, aiRatings: aiR })
     .map(c => applyShields(c, ratings.get(c.player), left.includes(c.player)));   // 2026-12-07 保段盾牌
-  const tAvg = t => { const rs = teams[t].map(p => p.rating).concat(aiR[t]); return rs.length ? rs.reduce((s, v) => s + v, 0) / rs.length : 1000; };
+  const tAvg = t => { const rs = teams[t].map(p => p.rating).concat(aiR[t]); return rs.length ? rs.reduce((s, v) => s + v, 0) / rs.length : 500; };
   const botChanges = [];
   for (const t of [0, 1]) { const E = 1 / (1 + 10 ** ((tAvg(1 - t) - tAvg(t)) / SCALE)), won = winner === t; for (const id of aiIds[t]) { if (!rk.aiBots?.has(id)) continue; botChanges.push({ bot: rk.aiBots.get(id), won, delta: won ? Math.max(1, Math.round(K * (1 - E))) : -Math.max(1, Math.round(K * E)) }); } }
   const res = await reportMatch(code, mode, changes, { humans: teams.map(t => t.length), lv: pl.lv, sc: d.sc, sets: d.sets || null, left: left.length });

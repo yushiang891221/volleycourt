@@ -1,4 +1,4 @@
-// 積分段位（使用者 2026-11-18 定）：網頁和台北伺服器共用這一份。前 10 場是定級賽，先不顯示段位。
+// 積分段位（使用者 2026-11-18 定）：網頁和台北伺服器共用這一份。前 10 場是「開啟天梯模式」（2026-12-10 使用者：原本叫定級；新玩家從 500 分開始，才會先遇到比較弱的電腦），先不顯示段位。
 export const PLACEMENT_GAMES = 10;
 export const TIERS = [
   { name: '菜雞', min: 0, icon: '🐣' },
@@ -39,7 +39,7 @@ export function applyShields(c, prev, left = false) {
 
 // 給畫面用：{ rating, tier（定級中是 null）, placed（已打場數）, shields（保段盾牌，定級中／菜雞是 0）}
 export function rankView(r) {
-  const rating = Number.isFinite(r?.rating) ? r.rating : 1000, games = Number.isFinite(r?.games) ? r.games : 0, placed = games >= PLACEMENT_GAMES;
+  const rating = Number.isFinite(r?.rating) ? r.rating : 500, games = Number.isFinite(r?.games) ? r.games : 0, placed = games >= PLACEMENT_GAMES;
   const shields = placed && Number.isFinite(r?.shields) && r.floor === tierFloor(rating) && rating >= TIERS[1].min ? r.shields : 0;
   return { rating, placed: games, tier: placed ? tierOf(rating) : null, shields };
 }
