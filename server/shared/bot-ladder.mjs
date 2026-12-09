@@ -70,10 +70,12 @@ export function createBotLadder({ busy = () => false, log = (...a) => console.lo
   }
 
   // 積分賽補位：每一隊缺幾個 AI，就挑分數接近那一隊真人平均的 AI 帳號；回傳 [[bot…],[bot…]]（沒有 AI 帳號時回傳空的，照舊用一般 AI）
-  function fill(mode, need, targets) {
+  //   prefer＝[[帳號 id…],[…]]：排隊畫面上已經給玩家看過的電腦隊友，有空就先用他們（2026-12-09）
+  function fill(mode, need, targets, prefer = [[], []]) {
     if (!bots.size) return [[], []];
     const used = new Set();
-    return [0, 1].map(t => pick(mode, targets[t], need[t], used));
+    const first = [0, 1].map(t => { const out = []; for (const id of prefer[t] || []) { const b = bots.get(id); if (b && !used.has(id) && out.length < need[t]) { out.push(b); used.add(id); } } return out; });
+    return [0, 1].map(t => [...first[t], ...pick(mode, targets[t], need[t] - first[t].length, used)]);
   }
 
   function stop() { if (worker) { worker.terminate(); worker = null; log('有人開始打積分賽／房間，背景這場先停'); } }

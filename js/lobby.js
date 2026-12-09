@@ -216,7 +216,7 @@ function connectLobby(){if(client)return;startAccountList();client=VBLobby.conne
  if(connected)queueMicrotask(()=>{if(client?.send({k:'party-sync'})){window.VBPartyBridge.ready=true;dispatchEvent(new Event('vb-party-ready'));}});$('connection-status').textContent=({online:'已連線',connecting:'連線中…',offline:'連不上 · 自動重試中'})[state];$('connection-dot').dataset.state=state;renderRooms();renderPlayers();
 },onmessage:m=>{
  if(m.k==='mm-status'){window.PlayOneLobby?.setMatchState(m);{const st=m.state==='searching'?'匹配中':'大廳中';if(st!==window.__mmShown){window.__mmShown=st;if(typeof client!=='undefined')client?.send({k:'hello',...lobbyHello(st)});}}   /* 配對中：在線名單顯示「匹配中」 */if(m.reason)notify(m.reason);}
- if(m.k==='mm-error')notify(m.reason);
+ if(m.k==='mm-error')notify(m.reason);if(m.k==='mm-mates')window.PlayOneLobby?.setMates?.(m);
  if(m.k==='rating')window.PlayOneLobby?.setRatings(m.ratings);   /* WEB-030：自己的積分與段位 */
  if(m.k==='mm-found'){
   try { sessionStorage.setItem('vb.ranked',JSON.stringify({room:m.room,mode:m.mode,me:m.me,plan:m.plan})); }

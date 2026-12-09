@@ -21,7 +21,7 @@ let mode = demo === '6' ? '6v6' : demo === '2' ? '2v2' : read('po.lobby.mode', '
 if (!['2v2', '6v6'].includes(mode)) mode = '2v2';
 let partyId = null;
 const canLead = () => !partyId || !!members[0]?.isLeader;
-let aiCount = 0, aiSeed = 0, aiOn = false, aiReady = -1, stances = []; const stanceOf = new Map();   // 電腦隊友、每個人的等待姿勢
+let aiCount = 0, aiSeed = 0, aiOn = false, aiReady = -1, aiAsk = -1, aiReal = null, stances = []; const stanceOf = new Map();   // 電腦隊友、每個人的等待姿勢
 let members = [], rating = { placed: 0 }, match = { state: 'idle' }, preview, avatarModelsEnabled = false;
 const nick = () => window.VBSettings?.values.nickname || '球友';
 const notice = text => { $('match-note').textContent = text; };
@@ -37,6 +37,7 @@ const api = window.PlayOneLobby = {
   getMode: () => mode,
   canLead,
   onMode: value => setMode(value),
+  setMates(m) { if (!m || !Array.isArray(m.mates) || m.mode !== mode || !aiOn) return; aiReal = { seed: aiSeed, list: m.mates.slice(0, 5) }; if (aiCount) renderParty(); },
   setMyRating(value) { rating = { ...rating, ...value }; renderParty(); },
   setRatings(map) { ratings = map && typeof map === 'object' ? map : null; if (ratings?.[mode]) api.setMyRating(ratings[mode]); },   // WEB-030：伺服器給的兩個模式分數，切模式時換顯示
   setMatchState(value) {
@@ -80,7 +81,7 @@ function renderParty() {
   updateControls();
   const count = mode === '6v6' ? 6 : 2;
   const me = { id: 'self', name: nick(), look: myLookCode(), isLeader: !members.length, ...rating, ...members[0] };
-  const party = [me, ...members.slice(1, count)];
+  const party = [me, ...members.slice(1, count)];   // 電腦隊友名字前面加 🤖（2026-12-09 使用者：要顯示是電腦）
   for (let k = 0; k < aiCount && party.length < count; k++) party.push(aiMate(k));
   stances = assignStances(party.map((m, i) => (i ? m.id : 'self')), stanceOf, mode);
   const slots = $('party-slots'); slots.replaceChildren(); slots.dataset.mode = mode; slots.classList.toggle('mobile-party', mobile.matches);
@@ -88,7 +89,7 @@ function renderParty() {
     const m = party[i], el = document.createElement('div'); el.className = `party-slot slot-${i}${i === 0 ? ' is-self' : ''}`;
     if (m) {
       const label = document.createElement('div'); label.className = 'party-label';
-      const name = document.createElement('b'); name.textContent = `${m.isLeader ? '♛ 隊長 · ' : ''}${m.name || '球友'}${i === 0 ? '（你）' : ''}`;
+      const name = document.createElement('b'); name.textContent = `${m.isLeader ? '♛ 隊長 · ' : ''}${m.ai ? '🤖 ' : ''}${m.name || '球友'}${i === 0 ? '（你）' : ''}`;
       const rank = document.createElement('small'); rank.textContent = m.rating === null ? '定級中' : i === 0 ? rankText(m) : m.rating != null ? `${m.rating} 分 · ${m.tier || '定級中'}` : '定級中 0/10';
       label.append(name, rank);
       if (m.online === false) { const status = document.createElement('small'); status.textContent = '斷線中'; label.append(status); }
@@ -172,7 +173,10 @@ function levelLabels(stage, slots, spots) {
 //   只是等待時的畫面：真正跟誰打以伺服器配到的為準，畫面上標明是電腦隊友
 // 2026-12-06 使用者：等待時的電腦隊友用 AI 帳號的名字（supabase/031、032 的 ranked_bots），分數、段位在自己附近，名牌跟真人一樣
 const BOT_NAMES = ['椅子', '小柚子', '排球菜鳥', '羅解', '晴天', '小胖', '摳PP', '米粒', '來一克', '咖啡', 'Jolin', '潔西卡', '布丁', 'Andy', '你多惠', '小雨', '熊大', '牛奶糖', '札克', 'Joe曼', '跳跳', '小魚', '來陰的', 'Thomas', '清水盧廣仲', '超派', '王妃天崩開局穿越來', '傑哥', '8菲特', '黃CEO'];
+// 2026-12-09 使用者：排隊看到的電腦隊友進場卻不是他 → 改成跟伺服器要（mm-mates，伺服器記住、配到時同一隊先用他們）；外觀照 AI 帳號，跟進場後一樣（gym vmMkAi）
 function aiMate(k) {
+  const r = aiReal && aiReal.seed === aiSeed ? aiReal.list[k] : null;
+  if (r) return { id: `ai-${aiSeed}-${k}`, ai: true, name: r.name, look: aiLook(r.bid), rating: r.rating, tier: Number(r.placed) >= 10 ? tierOf(r.rating) : null, placed: r.placed };
   const id = `ai-${aiSeed}-${k}`, jitter = ((aiSeed * 9301 + k * 49297) % 233280) / 233280;
   const value = Math.max(0, Math.round((Number(rating?.rating) || 1000) + (jitter - 0.5) * 600));
   return { id, ai: true, name: BOT_NAMES[(aiSeed + k * 7) % BOT_NAMES.length], look: aiLook(id), rating: value, tier: tierOf(value), placed: 10 };
@@ -181,6 +185,7 @@ function aiJoin(sec) {
   const on = match.state === 'searching';
   if (on && !aiOn) { aiOn = true; aiSeed = Math.floor(Math.random() * 1e6); }
   const room = (mode === '6v6' ? 6 : 2) - Math.max(1, members.length), n = on && sec >= 10 ? Math.min(room, sec - 9) : 0;
+  if (on && sec >= 5 && aiAsk !== aiSeed && room > 0) { aiAsk = aiSeed; window.VBPartyBridge?.send?.({ k: 'mm-mates', mode, n: room }); }
   if (on && sec >= 6 && aiReady !== aiSeed && !gymMode && !mobile.matches) { aiReady = aiSeed; for (let k = 0; k < room; k++) preloadHeadsFor(decodeLook(aiMate(k).look), 'orange'); }   // 先下載好，進場時不用等
   if (!on) aiOn = false;
   if (n !== aiCount) { aiCount = n; renderParty(); }
