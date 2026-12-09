@@ -738,7 +738,7 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .trotate[hidden] { display: none; }
 /* 遊戲中只留必要的：設定、回大廳、房間資訊、聊天、說明都收進 ☰ */
 body.touch-ui:not(.touch-more) .walk-ui .walk-top, body.touch-ui:not(.touch-more) .walk-ui .room-info, body.touch-ui:not(.touch-more) .walk-ui #room-panel,
-body.touch-ui:not(.touch-more) .walk-ui .walk-help, body.touch-ui:not(.touch-more) .walk-ui .camview, body.touch-ui:not(.touch-more) .room-chat,
+body.touch-ui:not(.touch-more) .walk-ui .walk-help, body.touch-ui:not(.touch-more) .walk-ui .camview,   /* 12-10 聊天改成左上 💬 點開（css/room-chat.css），不再藏起來 */
 body.touch-ui .walk-ui .wk-keys, body.touch-ui .walk-ui .vb-keycue, body.touch-ui .walk-ui .wk-lock { display: none !important; }
 body.touch-ui.touch-more .walk-ui .walk-top { right: 62px; }
 body.touch-ui .vpad button.tb { border-radius: 50% !important; }

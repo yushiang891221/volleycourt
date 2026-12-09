@@ -1578,7 +1578,10 @@ function chatBubbleStep() {
 }
 RoomChat.configure({
   online: () => NET.on,
-  available: () => walk.on && !coarse() && !walk.paused && !VBSettings.isOpen,
+  enabled: () => !LOBBY_MODE,   // 大廳背景的球館不放聊天
+  available: () => walk.on && !walk.paused && !VBSettings.isOpen,
+  inMatch: () => VM.on || !!(window.VBTutorial && window.VBTutorial.view().phase !== 'closed'),   /* 12-10 使用者：比賽中完全不顯示（教學中也不顯示） */
+  team: (op, arg) => teamApi(op, arg),
   mount: () => $('walk-ui'),
   identity: () => ({ id: NET.me, n: NET.name }),
   publish: data => NET.tx.publish('chat', data),

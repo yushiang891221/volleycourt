@@ -7,16 +7,16 @@
 <script>/* 本機調整手機按鍵用（tools/touch-tune.html）：只有 localhost＋?touchsim 才假裝是觸控手機 */if(/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)&&/[?&]touchsim/.test(location.search)){const mm=matchMedia.bind(window),no=()=>{};window.matchMedia=q=>/pointer:[ ]*coarse/.test(q)?{matches:true,media:q,onchange:null,addEventListener:no,removeEventListener:no,addListener:no,removeListener:no}:mm(q);}</script>
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
-<script src="js/room-chat.js"></script>
+<script src="js/room-chat.js?v=1210"></script>
 <script src="js/match-sync.js"></script>
-<link rel="stylesheet" href="css/room-chat.css">
+<link rel="stylesheet" href="css/room-chat.css?v=1210">
 <script src="js/settings.js"></script>
 <script src="js/room-settings.js"></script>
 <script src="js/court-formations.js"></script>
 <script src="js/room-flow-ui.js"></script>
 <link rel="stylesheet" href="css/room-flow.css">
 <script src="js/lobby-client.js"></script>
-<script src="js/game-lobby.js"></script>
+<script src="js/game-lobby.js?v=1210"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="js/mobile-gate.js"></script>
@@ -844,7 +844,7 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .trotate[hidden] { display: none; }
 /* 遊戲中只留必要的：設定、回大廳、房間資訊、聊天、說明都收進 ☰ */
 body.touch-ui:not(.touch-more) .walk-ui .walk-top, body.touch-ui:not(.touch-more) .walk-ui .room-info, body.touch-ui:not(.touch-more) .walk-ui #room-panel,
-body.touch-ui:not(.touch-more) .walk-ui .walk-help, body.touch-ui:not(.touch-more) .walk-ui .camview, body.touch-ui:not(.touch-more) .room-chat,
+body.touch-ui:not(.touch-more) .walk-ui .walk-help, body.touch-ui:not(.touch-more) .walk-ui .camview,   /* 12-10 聊天改成左上 💬 點開（css/room-chat.css），不再藏起來 */
 body.touch-ui .walk-ui .wk-keys, body.touch-ui .walk-ui .vb-keycue, body.touch-ui .walk-ui .wk-lock { display: none !important; }
 body.touch-ui.touch-more .walk-ui .walk-top { right: 62px; }
 body.touch-ui .vpad button.tb { border-radius: 50% !important; }
@@ -1650,7 +1650,7 @@ import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
 import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07）
 import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪一台   // 個人球衣 J4：別人送來的球衣代碼
-import { myTitle, myWheel, EMOTES, loadProgress, wheelInfo, sprayOfWheel } from './js/progress.js';   // WEB-010：稱號、T 輪盤
+import { myTitle, myWheel, EMOTES, loadProgress, wheelInfo, sprayOfWheel, teamApi } from './js/progress.js';   // WEB-010：稱號、T 輪盤
 import { getAccountService } from './js/auth.js';
 import { ballSubstep, ballSubsteps } from './engine/ball.js';   // B1：球的物理（伺服器共用）
 import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding } from './engine/rules.js';   // B2：排球規則（伺服器共用）
@@ -9815,7 +9815,10 @@ function chatBubbleStep() {
 }
 RoomChat.configure({
   online: () => NET.on,
-  available: () => walk.on && !coarse() && !walk.paused && !VBSettings.isOpen,
+  enabled: () => !LOBBY_MODE,   // 大廳背景的球館不放聊天
+  available: () => walk.on && !walk.paused && !VBSettings.isOpen,
+  inMatch: () => VM.on || !!(window.VBTutorial && window.VBTutorial.view().phase !== 'closed'),   /* 12-10 使用者：比賽中完全不顯示（教學中也不顯示） */
+  team: (op, arg) => teamApi(op, arg),
   mount: () => $('walk-ui'),
   identity: () => ({ id: NET.me, n: NET.name }),
   publish: data => NET.tx.publish('chat', data),

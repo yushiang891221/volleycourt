@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   let socket,timer,read,no=null,last='',lastBeat=0,closed=false,wasHost=false;
+  let chatHook=null,chats=[],chatAt=0;   /* 12-10 遊戲裡的聊天「大廳」分頁（js/room-chat.js）：用這條原本就連著的大廳連線，不另開 */
   function snapshot(){try{return read?.();}catch(_){return null;}}
   function sync(force=false){
     const s=snapshot();if(!s || closed)return;
@@ -21,9 +22,15 @@
       if(m.k==='players' || m.k==='state') {
         const me=m.players.find(p=>p.id===VBLobby.id);no=me?.no||null;
       }
+      if(m.k==='state' && Array.isArray(m.chats)){chats=m.chats.slice(-50);chatHook?.({k:'history',list:chats});}
+      else if(m.k==='chat' && m.chat){chats=[...chats,m.chat].slice(-50);chatHook?.({k:'chat',chat:m.chat});}
+      else if(m.k==='error' && chatAt && Date.now()-chatAt<3000){chatAt=0;chatHook?.({k:'error',reason:m.reason});}
       // Lobby failures intentionally do not call any game API.
     }});
     timer=setInterval(()=>sync(),1000);
+  },chat:{
+    on(fn){chatHook=fn;fn({k:'history',list:chats});},
+    send(text){if(closed || !socket)return false;const ok=socket.send({k:'chat',text});if(ok)chatAt=Date.now();return ok;}
   },leave(){
     if(closed)return;closed=true;clearInterval(timer);
     const s=snapshot();if(no && (s?.isHost || wasHost))socket?.send({k:'room-close',no});
