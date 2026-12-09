@@ -145,7 +145,7 @@ export function mocapStep(av, R, dt) {
 //     d＝[[遊戲秒, 髖往撲的方向離 av.g 多遠 m]...]（跟公仔的撲救一樣，遊戲的位置是手、球那一端）
 let ACT = null, ACT_LOADING = null;
 export function loadAct() {
-  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=5'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
+  if (!ACT_LOADING) ACT_LOADING = fetch(asset(MOCAP.actUrl || 'assets/anim/act.json?v=6'))   /* ⚠ 改 act.json 一定要把 v 加 1：sw.js 會把帶 ?v= 的素材永久存在玩家裝置，不加就一直用舊動作（12-09 測試站看到舊魚躍就是這樣） */.then(r => r.json()).then(j => {
     for (const c of Object.values(j.clips)) { c.Q = Float32Array.from(c.q, v => v / 10000); c.H = Float32Array.from(c.h, v => v / 1000); delete c.q; delete c.h; delete c.lo; }
     ACT = j; return j;
   }).catch(e => { console.warn('[mocap] 撲救動作載入失敗，維持公仔撲救', e); return null; });
@@ -230,7 +230,7 @@ export function actStep(av, R, dt, low, bump) {
   const V = MOCAP.view, f0 = Math.min(1, av._fa || 0), fa = V ? 1 : av._fOn ? 1 - (1 - f0) ** 2.5 : f0, T = R.T, B = R.B, root = R.root, g = av.g;   /* 撲出去時淡入快一點（弓箭步才看得到），結束時照原本速度淡出 */
   if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || !ACT.seq))) return 0;
   const ds = R.ds || 1, acc = R.actAcc || (R.actAcc = new Float32Array(ACT.bones.length * 4));
-  let yaw = 0, gw = 0, dd = 0, rw = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0, sd = 0, yw = 0;
+  let yaw = 0, gw = 0, dd = 0, rw = 0, aim = null, sg = 1, lo = 0, ln = 0, hf = 0, cl = 0, bf = 1, pt = 0, hy = 0, hw = 0, pf = 0, sd = 0, yw = 0, tl = 0;
   if (V) { const c = ACT.clips[V.k]; sampleAt(c, V.f, acc, HP); yaw = V.yaw || 0; gw = V.g || 0; }
   else {
     const d = av._fd || 0, sn = Math.sin(d), side = av._ff === true ? false : av._ff === false ? true : Math.abs(sn) > 0.6 || Math.cos(d) < -0.3;
@@ -238,8 +238,12 @@ export function actStep(av, R, dt, low, bump) {
     if (!S) return 0;
     yaw = side ? Math.max(-1, Math.min(1, Math.atan2(Math.sin(d - (sn >= 0 ? 1 : -1) * Math.PI / 2), Math.cos(d - (sn >= 0 ? 1 : -1) * Math.PI / 2)))) : d;
     if (S.yw) { yw = keyAt(S.yw, t); yaw += yw; }   /* yw＝整個人額外轉向（弧度）：魚躍起身的動捕身體會往一邊轉約 50 度 → 轉回來正對撲的方向，頭才不用往旁邊撇 */
-    gw = actFill(S, t, acc, HP); dd = keyAt(S.d, t); rw = keyAt(S.rw, t) * Math.min(1, fa * 3);   /* 撲救剛開始整體還在淡入，手型不跟著打折，不然手指半握像爪子 */ aim = S.aim; sg = side && sn < 0 ? -1 : 1; sd = side ? sg : 0;
-    lo = keyAt(S.lo, t) * ds; ln = keyAt(S.ln, t); hf = keyAt(S.hf, t); cl = keyAt(S.cl, t); pt = keyAt(S.pt, t); bf = S.bf ? keyAt(S.bf, t) : 1; hy = keyAt(S.hy, t); hw = keyAt(S.hw, t); pf = keyAt(S.pf, t);
+    // 撲的速度（遊戲位置每秒移動多少，撲出去前 0.2 秒裡最快的）：魚躍的 d（髖落後、飛出去追上）照速度比例放大縮小，慢的撲救弓箭步不會往後退
+    { if (t < (R.actLt ?? 9) - 0.2) { R.actSpd = 0; R.actUp = null; R.actGp = null; } R.actLt = t; const pv = R.actGp;
+      if (pv && t < 0.2 && dt > 0) { const sp = Math.hypot(g.position.x - pv.x, g.position.z - pv.z) / dt; if (sp < 12) R.actSpd = Math.max(R.actSpd || 0, sp); }
+      (R.actGp || (R.actGp = new THREE.Vector3())).copy(g.position); }
+    gw = actFill(S, t, acc, HP); dd = keyAt(S.d, t) * (side ? 1 : Math.max(0.6, Math.min(1.4, (R.actSpd || 5) / 5))); rw = keyAt(S.rw, t) * Math.min(1, fa * 3);   /* 撲救剛開始整體還在淡入，手型不跟著打折，不然手指半握像爪子 */ aim = S.aim; sg = side && sn < 0 ? -1 : 1; sd = side ? sg : 0;
+    lo = keyAt(S.lo, t) * ds; ln = keyAt(S.ln, t); hf = keyAt(S.hf, t); cl = keyAt(S.cl, t); pt = keyAt(S.pt, t); bf = S.bf ? keyAt(S.bf, t) : 1; hy = keyAt(S.hy, t); hw = keyAt(S.hw, t); pf = keyAt(S.pf, t); tl = S.tl ? keyAt(S.tl, t) : 0;
   }
   const gp = g.getWorldPosition(V1).clone(), gq = g.getWorldQuaternion(Q4), gY = Q3.copy(gq).multiply(QY.setFromAxisAngle(YAX, yaw));
   const bones = ACT.bones, cur = R.actCur || (R.actCur = bones.map(() => new THREE.Quaternion())), nw = R.actNw || (R.actNw = bones.map(() => new THREE.Quaternion()));
@@ -276,6 +280,33 @@ export function actStep(av, R, dt, low, bump) {
     if (!R.actPl) { const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(gY2), ps = ['l', 'r'].map(x => B['foot_' + x].getWorldPosition(new THREE.Vector3())), i = ps[0].dot(fw) >= ps[1].dot(fw) ? 0 : 1; R.actPl = { x: i ? 'r' : 'l', p: ps[i] }; }
     const x = R.actPl.x; legIK(B['thigh_' + x], B['calf_' + x], B['foot_' + x], B['foot_' + x].getWorldPosition(new THREE.Vector3()).lerp(R.actPl.p, Math.min(1, pf)), lat);
   } else R.actPl = null;
+  // 側弓箭步（12-09 使用者：往右側接時左腳往左邊伸直、右腳蹲下去）：後腳（往右撲＝左腳）照現在的方向往外伸直、腳踩地（動捕的後腳膝蓋往下彎快跪地）
+  if (tl > 0.01) {
+    const x = sg < 0 ? 'l' : 'r', th = B['thigh_' + x], ca = B['calf_' + x], ft = B['foot_' + x];
+    const H = th.getWorldPosition(new THREE.Vector3()), K = ca.getWorldPosition(new THREE.Vector3()), A = ft.getWorldPosition(new THREE.Vector3());
+    const L = (K.distanceTo(H) + A.distanceTo(K)) * 0.985, fy0 = gp.y + 0.022, hz = A.clone().sub(H); hz.y = 0;
+    let ay = fy0 + (T.footR['foot_' + x] || 0) * ds;
+    //   伸直後腳尖可能插進地板（會被貼地把整個人頂高、蹲不下去）→ 量插進去多少、腳踝抬高再算一次
+    for (let it = 0; it < 2 && hz.lengthSq() > 1e-4; it++) {
+      const dy = H.y - ay; if (dy <= 0 || dy >= L) break;
+      hz.setLength(Math.sqrt(L * L - dy * dy)); legIK(th, ca, ft, A.clone().lerp(new THREE.Vector3(H.x + hz.x, ay, H.z + hz.z), Math.min(1, tl)), lat); root.updateMatrixWorld(true);
+      const fp = ft.getWorldPosition(new THREE.Vector3()).y - (T.footR['foot_' + x] || 0) * ds, bp = B['ball_' + x].getWorldPosition(new THREE.Vector3()).y - (T.footR['ball_' + x] || 0) * ds, pen = fy0 - Math.min(fp, bp);
+      if (pen < 0.005) break; ay += pen;
+    }
+    //   前腳（往右撲＝右腳）蹲下去要踩在地上（弓箭步壓低時前腳停在動捕還在半空的位置，後腳伸直貼地後前腳會懸空幾公分）
+    const y = x === 'l' ? 'r' : 'l', gap = Math.min(B['foot_' + y].getWorldPosition(new THREE.Vector3()).y - (T.footR['foot_' + y] || 0) * ds, B['ball_' + y].getWorldPosition(new THREE.Vector3()).y - (T.footR['ball_' + y] || 0) * ds) - fy0;
+    if (gap > 0.005) { legIK(B['thigh_' + y], B['calf_' + y], B['foot_' + y], B['foot_' + y].getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, -gap * Math.min(1, tl), 0)), lat); root.updateMatrixWorld(true); }
+  }
+  // 髖直接指定高度（hw）時腿還是動捕站直的樣子 → 腳會插進地板、被貼地整個頂高（12-09 魚躍蹬出去那一格髖跳高 20 cm）→ 改成膝蓋彎、腳剛好在地上
+  if (hw > 0.01) {
+    const fy0 = gp.y + 0.022;
+    for (const x of ['l', 'r']) {
+      const fp = B['foot_' + x].getWorldPosition(new THREE.Vector3()), bp = B['ball_' + x].getWorldPosition(new THREE.Vector3());
+      const pen = Math.max(fy0 - (fp.y - (T.footR['foot_' + x] || 0) * ds), fy0 - (bp.y - (T.footR['ball_' + x] || 0) * ds));
+      if (pen > 0.002) legIK(B['thigh_' + x], B['calf_' + x], B['foot_' + x], fp.add(new THREE.Vector3(0, pen * Math.min(1, hw), 0)), lat);
+    }
+    root.updateMatrixWorld(true);
+  }
   // 頭先轉向前面再算貼地（動捕的頭趴下時朝地板，等一下才會轉成看前面 → 先轉好，不然會被當成頭插進地板把整個人抬高，空中頓一下）
   const headF = () => {
     const F = new THREE.Vector3(0, -0.3, 0.95).applyQuaternion(gY2).applyAxisAngle(YAX, -yw).normalize();   /* 看撲的方向（不跟著 yw 轉） */
@@ -285,7 +316,9 @@ export function actStep(av, R, dt, low, bump) {
   if (hf > 0.01) { root.updateMatrixWorld(true); headLook(R, headF(), hf * fa); root.updateMatrixWorld(true); }
   // 貼地：照貼地權重把最低點放到地上（不穿地）
   const lw = rw > 0.01 ? Math.min(1, rw) : 0, need = gp.y + 0.022 - (lw > 0.99 ? low(true) : lw < 0.01 ? low(false) : low(false) * (1 - lw) + low(true) * lw);   /* 兩手要換成墊球平台時，動捕手伸到地上的位置不算（不然弓箭步壓不低）；照比重慢慢混，不會突然跳 */
-  root.position.y += (gw * need + (1 - gw) * Math.max(0, need)) / (g.scale.y || 1); root.updateMatrixWorld(true);
+  // 只防穿地的那部分（1 − gw）每格最多多頂 2.5 cm：蹬地時腳尖還踩著、身體往前上方移，不會一格就把人頂高 10 公分（12-09 魚躍蹬出去頓一下）
+  let up = (1 - gw) * Math.max(0, need); if (!V && R.actUp != null && up > R.actUp + 0.025) up = R.actUp + 0.025; R.actUp = up;
+  root.position.y += (gw * need + up) / (g.scale.y || 1); root.updateMatrixWorld(true);
   if (fa < 0.999) { const now = B.thigh_l.getWorldPosition(new THREE.Vector3()).add(B.thigh_r.getWorldPosition(V2)).multiplyScalar(0.5), mix = now.clone().sub(hip0).multiplyScalar(fa).add(hip0); root.position.add(g.worldToLocal(mix.clone()).sub(g.worldToLocal(now.clone()))); root.updateMatrixWorld(true); }
   // 接球：撲出去到落地前套墊球手型（S.rw＝[[遊戲秒, 比重]...]；S.aim＝沒有球時平台的方向 [往前, 往撲的那側, 往上]，魚躍的「前」＝撲的方向）；人放好位置、貼地之後才對準球（手臂碰到地板 diveBump 自己往上抬，不會把人撐高）
   if (bump && rw > 0.01 && aim) bump(rw, new THREE.Vector3(aim[1] * sg, aim[2], aim[0]).normalize().applyQuaternion(gY2), gp.y + 0.022, bf, new THREE.Vector3(0, 0, 1).applyQuaternion(gY2), sd);   /* 最後一個＝沒有球時當作球從正前方飛來 */   /* bf＝跟著球的比重（魚躍落地後不再對準球，兩手往前貼地） */
