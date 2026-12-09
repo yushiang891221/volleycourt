@@ -1824,7 +1824,10 @@ function vmWireReceive(d, from) {
     w.eventSeen = eventKey; b.lk = event.kind; b.mine = event.actor === NET.me;
     if (event.kind === 'set') vbMarkSet(b);
     if (typeof hlTouch === 'function') hlTouch(event.actor, event.kind, d.ball && Array.isArray(d.ball.v) ? Math.hypot(...d.ball.v) : 0);   /* 加入者也記碰球（精華剪輯用） */
-    if (event.actor !== NET.me) sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
+    if (event.actor !== NET.me) {
+      sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
+      if (typeof vbFxTrack === 'function' && Array.isArray(event.p)) vbFxTrack(b, event.kind, event.p[0], event.p[2]);   /* 別人／電腦碰球也記位置：關燈模式攔回去才亮禁止通行（自己碰的在 vbImpact 已經記了） */
+    }
   }
 }
 // 12-09 玩家回報「發球時球不見」：打出去的發球沒被裁判確認（網路卡、比賽暫停），伺服器那邊還在等發球、場上沒球 → 本機的球被清掉。

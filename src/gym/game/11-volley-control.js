@@ -91,9 +91,14 @@ function vbSpinFor(b, v, kind, q) {
 // 碰網的隨機結果：連線時用擊球序號算（每台電腦一樣），自己玩就真的亂數
 function vbNetRoll(k) { if (!NET.on) return gameRandom(); const x = Math.sin(NET.hitN * 12.9898 + k * 78.233 + (NET.hitBy || '').length * 3.7) * 43758.5453; return x - Math.floor(x); }
 // 碰到的那一刻：粒子、球壓扁一下、擊球聲；扣球、攔網鏡頭震一下
+/* 記前兩下碰球的位置：判斷攔網攔回去（關燈模式地板亮禁止通行）。
+   2026-12-09 使用者：「攔網攔到但沒有出現禁止通行」＝伺服器當裁判時，別人／電腦碰球只放聲音不走 vbImpact，位置沒記到 → 07-net 伺服器碰球事件也呼叫這個 */
+function vbFxTrack(b, kind, x, z) {
+  b.fxPrev = b.fxCur; b.fxCur = { k: kind, x, z };
+  if (kind === 'block' && b.fxPrev && typeof funNoEntry === 'function') { const ix = b.fxCur.x - b.fxPrev.x, iz = b.fxCur.z - b.fxPrev.z; if (ix * b.v.x + iz * b.v.z < 0) funNoEntry(b.fxCur, ix, iz); }
+}
 function vbImpact(b, kind, q = 1) {
-  b.fxPrev = b.fxCur; b.fxCur = { k: kind, x: b.m.position.x, z: b.m.position.z };   /* 記前兩下碰球的位置：判斷攔網攔回去 */
-  if (kind === 'block' && b.fxPrev && typeof funNoEntry === 'function') { const ix = b.fxCur.x - b.fxPrev.x, iz = b.fxCur.z - b.fxPrev.z; if (ix * b.v.x + iz * b.v.z < 0) funNoEntry(b.fxCur, ix, iz); }   /* 關燈模式：球被攔回扣球那邊＝攔網那一點下方的地板亮禁止通行（07-z-fun-mode.js） */
+  vbFxTrack(b, kind, b.m.position.x, b.m.position.z);   /* 關燈模式：球被攔回扣球那邊＝攔網那一點下方的地板亮禁止通行（07-z-fun-mode.js） */
   vbTrailStart(b, q);
   vbBurst(b.m.position, q >= 0.88 ? '#F2B705' : '#FFFFFF', kind === 'spike' ? 22 : 13, kind === 'spike' ? 3.4 : 2);
   b.squash = 0.12; sfx(kind, q, b.m.position);
