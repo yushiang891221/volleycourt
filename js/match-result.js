@@ -39,6 +39,8 @@ function css() {
 .mr-rank div.row.me { background: rgba(242,183,5,.16); } .mr-rank .g { width: 20px; font-weight: 900; } .mr-rank .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mr-rank .s { font-variant-numeric: tabular-nums; }
 .mr-ranked { margin-top: 12px; padding: 8px 12px; border-radius: 8px; background: #0b362b; color: #f1ead9; font-size: 15px; } .mr-ranked .up { color: #7be495; font-weight: 800; } .mr-ranked .down { color: #ff8a80; font-weight: 800; } .mr-ranked strong { color: #E5B869; }
 .mr-btns { display: flex; justify-content: flex-end; margin-top: 14px; } .mr-btns button { min-height: 0; padding: 8px 22px; background: #F2B705; color: #1B2638; border: 0; border-radius: 8px; font-weight: 800; cursor: pointer; }
+.mr-btns { flex-wrap: wrap; align-items: center; gap: 8px; } .mr-btns button.mr-leave { background: transparent; color: #DDE3EC; border: 1px solid rgba(255,255,255,.35); } .mr-btns button:disabled { opacity: .6; cursor: default; }
+.mr-again-note { margin-right: auto; color: #B8C2D0; font-size: 13px; }
 `;
   document.head.append(s);
 }
@@ -135,6 +137,43 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', my, i
   const btn = d.querySelector('[data-close]');
   if (ranked) btn.textContent = '回大廳';
   btn.onclick = () => { d.hidden = true; if (ranked) home(); };
+  // 12-09 使用者：積分賽打完可以跟上一場的隊友繼續配對、或離開隊伍（同隊有真人隊友才出現；伺服器等同隊都選好或 30 秒）
+  if (again) clearTimeout(again.timer); again = null;
+  const mates = ranked ? (teams[myTeam] || []).filter((id) => id && id !== me && !/^ai/.test(id)) : [];
+  if (mates.length && typeof window.VBTeamAgain === 'function') {
+    const wrap = d.querySelector('.mr-btns'), mk = (cls, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; return b; };
+    const note = document.createElement('span'); note.className = 'mr-again-note';
+    const go = mk('mr-go', '跟隊友繼續配對'), leave = mk('mr-leave', '離開隊伍');
+    btn.hidden = true; wrap.prepend(note, go, leave);
+    again = { mates, nameOf, votes: {}, home, picked: null, note, go, leave };
+    go.onclick = () => {
+      if (again.picked != null) return;
+      if (!window.VBTeamAgain(true)) { home(); return; }
+      again.picked = true; go.disabled = leave.disabled = true; go.textContent = '等隊友選擇…'; drawAgain();
+      again.timer = setTimeout(home, 40000);   // 伺服器 30 秒一定會決定；保險
+    };
+    leave.onclick = () => { if (again.picked != null) return; again.picked = false; window.VBTeamAgain(false); go.disabled = leave.disabled = true; setTimeout(home, 300); };
+    drawAgain();
+  }
+}
+let again = null;
+function drawAgain() {
+  if (!again) return;
+  const label = (v) => (v === true ? '✓ 繼續' : v === false ? '離開' : '選擇中');
+  again.note.textContent = again.mates.map((id) => `${again.nameOf ? again.nameOf(id) : '隊友'} ${label(again.votes[id])}`).join('　');
+}
+// 伺服器送來誰選了什麼
+export function setAgainVotes(votes) {
+  if (!again || !votes || typeof votes !== 'object') return;
+  again.votes = Object.fromEntries(Object.entries(votes).map(([k, v]) => [k, !!v])); drawAgain();
+}
+// 伺服器決定了：組成隊伍就記下來，回大廳後隊長那邊自動開始配對（js/lobby-party.js）
+export function againGo(d) {
+  if (!again || again.picked !== true || !d) return;
+  clearTimeout(again.timer);
+  if (d.party) { try { sessionStorage.setItem('po.again', JSON.stringify({ mode: d.mode === '6v6' ? '6v6' : '2v2', leader: !!d.leader, at: Date.now() })); } catch (_) {} again.note.textContent = '隊伍組好了，回大廳繼續配對'; }
+  else again.note.textContent = '隊友沒有要繼續，回大廳';
+  setTimeout(again.home, 900);
 }
 
 // 經驗、金幣、等級條（record_match 回來後）

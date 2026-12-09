@@ -24,11 +24,11 @@ export function createGameCore(S = {}) {
   const requestAnimationFrame = () => 0, addEventListener = () => {}, setTimeout = env.setTimeout || globalThis.setTimeout, clearTimeout = env.clearTimeout || globalThis.clearTimeout;
   const loadBallTextures = S.loadBallTextures || (() => null);
   const makeBallMaterial = S.makeBallMaterial || (() => null);
+  const CSS2DObject = S.CSS2DObject || class extends THREE.Object3D { constructor(el) { super(); this.element = el; } };
   const normalizeLook = S.normalizeLook || (() => null);
   const myLookCode = S.myLookCode || (() => null);
   const readLook = S.readLook || (() => null);
   const practiceLook = S.practiceLook || (() => null);
-  const CSS2DObject = S.CSS2DObject || class extends THREE.Object3D { constructor(el) { super(); this.element = el; } };
   const aiLook = S.aiLook || (() => null);
   const readWornJersey = S.readWornJersey || (() => null);
   const myTitle = S.myTitle || (() => null);
@@ -930,6 +930,11 @@ export function createGameCore(S = {}) {
     } else { p2.n = netNick(d.n, p2.n); setTagText(p2.tag.element, peerTag(p2)); }
     return p2;
   }
+  function netDropPeer(id) {
+    const p2 = NET.peers.get(id); if (!p2) return;
+    scene.remove(p2.av.g); p2.tag.element.remove(); if (p2.ball) scene.remove(p2.ball); rkPeerAi(p2, null);
+    NET.peers.delete(id); if (ROOM) ROOM.leave(id); toast(`${p2.n} 離開了`);
+  }
   function langziReceive(...a) { return S.langziReceive ? S.langziReceive(...a) : undefined; }
   function emoOnNet(...a) { return S.emoOnNet ? S.emoOnNet(...a) : undefined; }
   function myPoseCode(...a) { return S.myPoseCode ? S.myPoseCode(...a) : 0; }
@@ -1090,7 +1095,10 @@ export function createGameCore(S = {}) {
       w.eventSeen = eventKey; b.lk = event.kind; b.mine = event.actor === NET.me;
       if (event.kind === 'set') vbMarkSet(b);
       if (typeof hlTouch === 'function') hlTouch(event.actor, event.kind, d.ball && Array.isArray(d.ball.v) ? Math.hypot(...d.ball.v) : 0);   /* 加入者也記碰球（精華剪輯用） */
-      if (event.actor !== NET.me) sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
+      if (event.actor !== NET.me) {
+        sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
+        if (typeof vbFxTrack === 'function' && Array.isArray(event.p)) vbFxTrack(b, event.kind, event.p[0], event.p[2]);   /* 別人／電腦碰球也記位置：關燈模式攔回去才亮禁止通行（自己碰的在 vbImpact 已經記了） */
+      }
     }
   }
   function vmSrvLost(d) {
@@ -1159,6 +1167,7 @@ export function createGameCore(S = {}) {
     if (t === 'chat') { RoomChat.receive(d, from); return; }
     if (t === 'room-settings') { if (ROOM) ROOM.receive(d, from); return; }
     if (t === 'ranked-result') { if (from === 'srv' && d && d.list) import('./js/match-result.js').then(mr => mr.setRankedResult?.(d.list[NET.me], d)).catch(() => {}); return; }   /* WEB-030 積分賽加減分 */
+    if (t === 'team-again' || t === 'team-again-go') { if (from === 'srv' && d) import('./js/match-result.js').then(mr => t === 'team-again' ? mr.setAgainVotes?.(d.votes) : mr.againGo?.(d)).catch(() => {}); return; }   /* 12-09 積分賽打完：跟隊友繼續／離開隊伍 */
     if (t === 'match-reward') { if (from === 'srv') srvRewardGot(d); return; }   /* 12-05：伺服器替我記好的戰績 */
     if (t === 'srv-fail') { if (from === 'srv') srvJudgeFailed(d?.why || '伺服器裁判出錯'); return; }   /* B5：伺服器開賽失敗／比賽途中出錯 */
     if (t === 'room-match-sync') { if (ROOM?.isHost && VM.on && VM.host && VM.startData) { NET.tx.publish('vm', VM.startData); vmBroadcast(true); } return; }
@@ -1327,6 +1336,39 @@ export function createGameCore(S = {}) {
     last: new Map(), ai: new Map(), fly: new Map(), bananas: new Map(), shields: new Map(), pans: new Map(), vis: new Map(), fx: [] };
   function funPanK() { return FUN.mode === 'items' && IT.pan > performance.now() ? 2.2 : 1; }
   const FUN = { mode: 'none', save: null, light: null, at: new THREE.Vector3(0, 2, 0) };
+  const RIPPLE = { set: new Set(), last: [], geo: new THREE.PlaneGeometry(2, 2), col: new THREE.Color('#C8FF2E'), gain: 34 };
+  let NOENTRY_TEX = null;
+  function funNoEntryTex() {
+    if (NOENTRY_TEX) return NOENTRY_TEX;
+    const N = 26, C = 10, src = document.createElement('canvas'); src.width = src.height = N; const s = src.getContext('2d');
+    s.fillStyle = '#FF2B2B'; s.beginPath(); s.arc(N / 2, N / 2, N / 2 - 0.6, 0, Math.PI * 2); s.fill();
+    s.fillStyle = '#FFFFFF'; s.fillRect(4, 10.5, N - 8, 5);
+    const px = s.getImageData(0, 0, N, N).data, c = document.createElement('canvas'); c.width = c.height = N * C; const x = c.getContext('2d');
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = (j * N + i) * 4; if (px[k + 3] < 90) continue;
+      x.fillStyle = `rgb(${px[k]},${px[k + 1]},${px[k + 2]})`; x.beginPath(); x.arc(i * C + C / 2, j * C + C / 2, C * 0.38, 0, Math.PI * 2); x.fill();
+    }
+    NOENTRY_TEX = new THREE.CanvasTexture(c); NOENTRY_TEX.colorSpace = THREE.SRGBColorSpace; return NOENTRY_TEX;
+  }
+  function funNoEntry(p, dx, dz) {
+    if (FUN.mode !== 'dark') return;
+    const life = 2000, D = 2.2, n = Math.hypot(dx, dz) || 1, back = 1.25;   // 往攔網這邊退 1.25 m：整個圖案在攔網的人腳下這半場，不壓到網子另一邊
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: funNoEntryTex() }, a: { value: 0 }, rev: { value: 0 }, g: { value: RIPPLE.gain * 0.42 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D map; uniform float a, rev, g; varying vec2 vUv; void main(){ if (length(vUv - 0.5) * 2.0 > rev) discard; vec4 t = texture2D(map, vUv); gl_FragColor = vec4(t.rgb * t.a * a * g, 1.0); }',
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...FLOOR_PO,
+    });
+    const m = new THREE.Mesh(RIPPLE.geo, mat); m.rotation.order = 'YXZ'; m.rotation.set(-Math.PI / 2, Math.atan2(dx, dz), 0); m.scale.set(D / 2, D / 2, 1);
+    m.position.set(p.x + dx / n * back, 0.018, p.z + dz / n * back); m.renderOrder = 3; scene.add(m); RIPPLE.set.add(m); if (window.wakeRender) window.wakeRender(life + 100);
+    const t0 = performance.now();
+    (function anim() {
+      const t = performance.now() - t0, e = t / life;
+      if (e >= 1 || !m.parent) { if (m.parent) m.parent.remove(m); mat.dispose(); RIPPLE.set.delete(m); return; }
+      const blink = t > 220 && t < 560 && Math.floor((t - 220) / 85) % 2 === 0 ? 0.25 : 1;   // 亮完閃兩下
+      mat.uniforms.rev.value = Math.min(1.01, t / 200); mat.uniforms.a.value = blink * (e > 0.72 ? 1 - (e - 0.72) / 0.28 : 1); requestAnimationFrame(anim);
+    })();
+  }
   const SPRAY = { list: new Map(), tex: new Map(), geo: null, last: 0, rx: new Map(), ray: new THREE.Raycaster(),
     LIFE: 15000, FADE: 1500, CD: 8000, RANGE: 9, MAX: 14, FLOOR: 1.1, WALL: 0.9 };
   const _spV = new THREE.Vector3(), _spN = new THREE.Vector3();
@@ -1426,6 +1468,7 @@ export function createGameCore(S = {}) {
     el.hidden = false; el.style.setProperty('--v', STA.v.toFixed(3)); const k = STA.lock ? 'lock' : STA.v < 0.3 ? 'low' : ''; if (el.dataset.k !== k) el.dataset.k = k;
   }
   const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };
+  const vbFwd = () => [-Math.sin(walk.yaw), -Math.cos(walk.yaw)];
   function vbCourt() { const ct = courtAt(walk.x, walk.z, true); return ct && !ct.c.use ? ct : null; }
   function vbPredict(p, v, y) {
     const a = -4.9, b = v.y, c = p.y - y, d = b * b - 4 * a * c; if (d < 0) return null;
@@ -1460,6 +1503,10 @@ export function createGameCore(S = {}) {
     return top.multiplyScalar(12 + 6 * (1 - q)).add(rnd().multiplyScalar(4 + 6 * (1 - q)));   /* 接球、墊球：每秒約 2～3 圈，接得越差越亂 */
   }
   function vbNetRoll(k) { if (!NET.on) return gameRandom(); const x = Math.sin(NET.hitN * 12.9898 + k * 78.233 + (NET.hitBy || '').length * 3.7) * 43758.5453; return x - Math.floor(x); }
+  function vbFxTrack(b, kind, x, z) {
+    b.fxPrev = b.fxCur; b.fxCur = { k: kind, x, z };
+    if (kind === 'block' && b.fxPrev && typeof funNoEntry === 'function') { const ix = b.fxCur.x - b.fxPrev.x, iz = b.fxCur.z - b.fxPrev.z; if (ix * b.v.x + iz * b.v.z < 0) funNoEntry(b.fxCur, ix, iz); }
+  }
   function vbImpact(...a) { return S.vbImpact ? S.vbImpact(...a) : undefined; }
   const TRAIL = { list: [], max: 160, step: 0.12, tex: null, halo: null, haloR: BALL_R * BALL_VIS * 1.45 };
   function vbTrailDrop(T) {
@@ -1837,8 +1884,8 @@ export function createGameCore(S = {}) {
   }
   function vmMkAi(id, team, name, color, ch) {
     const bot = vmIsPractice() ? null : VM_BOTS[id]; if (bot && typeof bot.name === 'string') name = bot.name.slice(0, 16);
-    ch = aiLook(id); VM.chars[id] = ch;
-    const av = makeAvatar(color, ch, team), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, name);
+    ch = aiLook(bot && typeof bot.bid === 'string' ? bot.bid : id); VM.chars[id] = ch;   // 積分賽：外觀照 AI 帳號（跟排隊畫面一樣）
+    const av = makeAvatar(color, ch, team), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, `🤖 ${name}`);   // 2026-12-09 使用者：要看得出是電腦
     const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag); scene.add(av.g);
     const side = vmSide(team), a = { id, team, name, color, ch, av, tag, x: side * 6, z: id === 'ai2' ? -2 : 2, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: side * 6, tz: 0 };
     if (bot && Number.isFinite(bot.lv)) a.lv = Math.max(0.6, Math.min(5, bot.lv));
@@ -2334,6 +2381,7 @@ export function createGameCore(S = {}) {
       // Ball speed is owned by room-settings, independent of the match simulation host.
       const colors = { aiT: '#30A46C', ai1: '#E5484D', ai2: '#F76B15', ...(d.six ? d.six.colors : {}) };
       for (const id of [...d.team[0], ...d.team[1]]) if (/^ai/.test(id)) { const a = vmMkAi(id, d.team[0].includes(id) ? 0 : 1, d.names[id] || id, colors[id] || '#E5484D', d.chars && d.chars[id]); a.wx = null; }
+      if (d.subs && typeof d.subs === 'object') for (const [id, nm] of Object.entries(d.subs)) vmSubAi(id, nm, false);   /* 12-09：途中重新進來，已經由電腦接手的人也換成電腦 */
       $('vm-hud').hidden = false; $('walk-ui').classList.add('vm'); vmClearBalls(); vmDropHeld(); peerTagsAll();
       const mode = `${d.team[0].length} 對 ${d.team[0].length}`, host = (NET.peers.get(from) || {}).n || '房主';
       toast(d.team[0].includes(NET.me) ? `${host} 開了 ${mode}，你們一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : d.team[1].includes(NET.me) ? `${host} 開了 ${mode}，你在對面那一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : `旁邊開打 ${mode} 了（你在旁邊看）`, 3000);
@@ -2370,9 +2418,51 @@ export function createGameCore(S = {}) {
     else if (d.e === 'form') vm6GoSpot(d.spots && d.spots[NET.me]);
     else if (d.e === 'ts') { /* Legacy field retained; room-settings is authoritative. */ }
     else if (d.e === 'end') { vmStop(true); toast('比賽結束了'); }
+    else if (d.e === 'sub') vmSubAi(d.id, d.name, true);
+  }
+  function vmSubAi(id, name, say) {
+    if (typeof id !== 'string' || !VM.on || VM.ai.has(id)) return;
+    const t = VM.team[0].includes(id) ? 0 : VM.team[1].includes(id) ? 1 : -1; if (t < 0) return;
+    name = typeof name === 'string' && name ? name.slice(0, 24) : `${vmName(id)}（電腦）`;
+    if (id === vmMe()) {
+      if (VM.subMe) return; VM.subMe = true; toast('你斷線太久，這場由電腦接手（算中途離開）', 6000);
+      if (netRanked()) setTimeout(() => { try { sessionStorage.removeItem('vb.ranked'); } catch (_) { /* 不能存 */ } window.__leavingOk = true; location.href = window.VBLobby?.home?.() || 'index.html#lobby'; }, 4000);
+      return;
+    }
+    if (NET.peers.has(id)) netDropPeer(id);
+    const a = vmMkAi(id, t, name, '#8B8D98', null); a.wx = null; VM.names[id] = name; peerTagsAll();
+    if (say) vmSay(`${name.replace(/（電腦）$/, '')} 斷線太久，由電腦接手`, 'warn', 3000);
   }
   function vmSay(...a) { return S.vmSay ? S.vmSay(...a) : undefined; }
   function tutEv(...a) { return S.tutEv ? S.tutEv(...a) : undefined; }
+  function tutAimArrow(c) {
+    let el = document.getElementById('tut-aim');
+    const on = c.id === 'set' && c.aim && !c.paused && !c.drill && walk.on;
+    if (!on) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'tut-aim'; el.textContent = '➜'; el.style.cssText = 'position:fixed;left:50%;top:50%;z-index:160;pointer-events:none;font:900 15vh/1 sans-serif;color:#ffd34e;text-shadow:0 0 1.5vh #000,0 0 .4vh #000'; document.body.append(el); }
+    const v = c.aim.clone().project(camera), behind = v.z > 1;
+    let x = behind ? -v.x : v.x, y = behind ? -v.y : v.y;
+    if (!behind && Math.abs(x) < 0.35 && Math.abs(y) < 0.5) { el.hidden = true; return; }
+    if (Math.hypot(x, y) < 0.01) x = 1;
+    const a = Math.atan2(y, x), r = Math.min(innerWidth, innerHeight) * 0.36;
+    el.hidden = false;
+    el.style.transform = `translate(-50%,-50%) translate(${(Math.cos(a) * r * 1.4).toFixed(0)}px,${(-Math.sin(a) * r).toFixed(0)}px) rotate(${(-a * 180 / Math.PI).toFixed(0)}deg)`;
+  }
+  const TUT_DEMOS = {
+    bump: { at: [2.8, 0.8], dur: 2.7, poses: [[0, 'ready'], [0.95, 'bump'], [1.3, 'bumpHit'], [1.75, 'ready']], ball: [[0, 1.3, [5, 3.2, 0], [0.5, 0.8, 0], 1.2], [1.3, 2.5, [0.5, 0.8, 0], [1.6, 1.4, 0], 2.6]], press: [[0.7, 1.3, 'bump']] },
+    set: { at: [0.9, 1.3], dur: 2.8, poses: [[0, 'setReady'], [1.2, 'setPush'], [1.8, 'idle']], ball: [[0, 1.2, [-3, 3.4, 1], [0.3, 2.25, 0], 1.0], [1.2, 2.6, [0.3, 2.25, 0], [0.6, 2.8, -4], 2.2]], press: [[0.5, 1.2, 'set']] },
+    atk: { at: [0.5, -1.4], dur: 3.0, move: 1.6, moveT: 0.85, jump: [1.0, 1.85, 1.0], poses: [[0, 'approach'], [0.85, 'takeoff'], [1.05, 'airUp'], [1.5, 'spikeHit'], [1.85, 'ready']], ball: [[0.2, 1.5, [-0.5, 2.6, 2], [2.1, 3.0, 0], 1.6], [1.5, 1.9, [2.1, 3.0, 0], [6.5, 0.11, 0], 0]], press: [[0, 0.85, 'spike'], [1.15, 1.5, 'spike']] },
+    serve: { at: [2.8, 0.8], dur: 2.8, poses: [[0, 'hold'], [0.45, 'serveToss'], [1.45, 'spikeHit'], [1.9, 'idle']], ball: [[0, 0.45, [0.45, 1.0, 0], [0.45, 1.1, 0], 0], [0.45, 1.45, [0.45, 1.1, 0], [0.6, 2.6, 0], 1.8], [1.45, 2.2, [0.6, 2.6, 0], [9, 1.5, 0], 1.0]], press: [[0, 0.45, 'spike'], [1.05, 1.45, 'spike']] },
+    block: { at: [1.7, 1.25], mirror: true, dur: 2.4, jump: [0.9, 1.55, 0.75], poses: [[0, 'blockReady'], [0.9, 'block'], [1.6, 'blockReady']], ball: [], press: [[0.75, 0.9, 'block']] }
+  };
+  const TUT_ATK_START = 3.2;
+  const TUT_DEMO_OF = { recv: { 1: 'bump', 2: 'bump' }, set: { 0: 'set', 1: 'set', 2: 'set', 3: 'set' }, atk: { 0: 'atk', 1: 'atk', 2: 'atk', 3: 'atk' }, serve: { 0: 'serve', 2: 'serve' }, block: { 0: 'block', 1: 'block' } };
+  const TUT_GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0x7FE8FF, transparent: true, opacity: 0.45, depthWrite: false });
+  function tutGhost(av) { av.g.traverse((m) => { if (m.isMesh && m.material !== TUT_GHOST_MAT) { m.material = TUT_GHOST_MAT; m.castShadow = false; } }); }
+  function tutPressBtn(act) {
+    for (const b of document.querySelectorAll('.vpad button.tut-press')) if (b.dataset.act !== act) b.classList.remove('tut-press');
+    if (act) document.querySelector('.vpad button[data-act="' + act + '"]')?.classList.add('tut-press');
+  }
   const TUT_COACH = {
     id: null, index: 0, court: null, sg: 1, ball: null, owned: new Set(), objects: [],
     next: 0, lastServe: -Infinity, paused: false, settled: false, failed: false, mate: null, ring: null, held: null,
@@ -2452,7 +2542,7 @@ export function createGameCore(S = {}) {
     // 舉球教學（2026-12-02 使用者：空中放一個圈圈、先有示範）：攻擊點畫黃色直立圈＋從舉球位置過去的示範虛線
     route(r){
       if(this.guide){for(const o of this.guide)tutGlowDrop(o);this.objects=this.objects.filter(o=>!this.guide.includes(o));}
-      this.guide=null;
+      this.guide=null;this.aim=null;
       if(!r||!this.court)return;
       const me=this.world(1.45,this.setZ||0),[flx,flz]=toLocalOf(this.court,me.x,me.z),sp=vbSpot({c:this.court,lx:this.sg},r[0],flx,flz,r[1]);
       const [tx,tz]=toWorldOf(this.court,sp.lx,sp.lz),fy=2.6,T=sp.T;
@@ -2460,12 +2550,13 @@ export function createGameCore(S = {}) {
       ring.position.set(tx,sp.y,tz);ring.rotation.y=Math.atan2(me.x-tx,me.z-tz);ring.userData.noPick=true;scene.add(ring);
       const pts=[];for(let i=0;i<=40;i++){const k=i/40,t=T*k;pts.push(new THREE.Vector3(me.x+(tx-me.x)*k,fy+((sp.y-fy)/T+4.9*T)*t-4.9*t*t,me.z+(tz-me.z)*k));}
       const line=tutGlowPath(pts,'#FFD34E');scene.add(line);
-      this.guide=[ring,line];this.objects.push(ring,line);
+      this.guide=[ring,line];this.objects.push(ring,line);this.aim=new THREE.Vector3(tx,sp.y,tz);
     },
     deferSuccess(done){if(this.ball && !this.ball.floorHit && !this.settled){this.afterLanding=done;return true;}return false;},
     roundComplete(){if(this.id!=='move'){this.settled=true;this.next=performance.now()+1800;}},
     repeat(id,index,rep){
       this.rep=rep;
+      if(id==='atk')this.place(TUT_ATK_START,0);   // 每一顆都從三米線助跑
       if(id==='move'){if(index===4){STA.v=1;STA.lock=false;STA.useT=performance.now();}const p=this.moveTarget(index,rep);if(this.ring)this.ring.position.set(p.x,.035,p.z);return {x:p.x,z:p.z};}
       this.updateZone();this.next=Math.max(this.next===Infinity?0:this.next,performance.now()+900);return null;
     },
@@ -2641,7 +2732,46 @@ export function createGameCore(S = {}) {
       this.drill.awaitingSet = false;
       this.drill.strike = false; this.settled = true; this.next = now + this.drill.delay;
     },
+    // 示範（TUT_DEMOS）：開始時鬼影示範員放在玩家前方 2.8 m、右邊 0.8 m，面向跟玩家一樣；示範完才開始餵球
+    demo(id, index) {
+      this.demoEnd();
+      const key = TUT_DEMO_OF[id]?.[index], D = key && TUT_DEMOS[key]; if (!D || !walk.on) return 0;
+      const [fx, fz] = vbFwd(), fl = Math.hypot(fx, fz) || 1, f = [fx / fl, fz / fl], r = [-f[1], f[0]];
+      const [af, ar] = D.at || [2.8, 0.8], o = { x: walk.x + f[0] * af + r[0] * ar, z: walk.z + f[1] * af + r[1] * ar };
+      const av = makeAvatar('#5FD8FF', practiceLook(7, myChar()));
+      tutGhost(av);
+      av.g.position.set(o.x, 0, o.z); av.g.rotation.y = D.mirror ? Math.atan2(-f[0], -f[1]) : Math.atan2(f[0], f[1]); scene.add(av.g);
+      const tag = document.createElement('div'); tag.textContent = '示範'; tag.style.cssText = 'font:900 20px/1 sans-serif;color:#0B1B3A;background:#7FE8FF;padding:4px 10px;border-radius:6px;border:2px solid #fff;box-shadow:0 0 12px #7FE8FF;pointer-events:none';
+      const lab = new CSS2DObject(tag); lab.position.set(0, 2.15, 0); av.g.add(lab);
+      const ball = newBallMesh(); scene.add(ball); ball.visible = false;
+      this.demoS = { D, av, ball, o, f, r, t0: performance.now() };
+      this.next = Math.max(this.next === Infinity ? 0 : this.next, performance.now() + D.dur * 1000 + 300);
+      return D.dur;
+    },
+    demoFrame() {
+      const S = this.demoS; if (!S) return;
+      const t = (performance.now() - S.t0) / 1000, D = S.D;
+      if (t > D.dur || !walk.on) { this.demoEnd(); return; }
+      const L = (p) => [S.o.x + S.f[0] * p[0] + S.r[0] * p[2], p[1], S.o.z + S.f[1] * p[0] + S.r[1] * p[2]];
+      const mv = D.move ? D.move * clamp(t / D.moveT, 0, 1) : 0;
+      tutGhost(S.av);   // 外觀貼圖晚到會換掉材質：每格補回發光殘影
+      S.av.g.position.set(S.o.x + S.f[0] * mv, 0, S.o.z + S.f[1] * mv);
+      let air = false;
+      if (D.jump) { const [a, b, h] = D.jump; if (t > a && t < b) { const k = (t - a) / (b - a); S.av.g.position.y = h * Math.sin(Math.PI * k); air = true; } }
+      let pose = D.poses[0][1]; for (const [pt, p] of D.poses) if (t >= pt) pose = p;
+      avDrive(S.av, AVP[pose] || AVP.idle, 0.35, t < (D.moveT || 0) ? 3 : 0, air);
+      const seg = D.ball.find(([a, b]) => t >= a && t <= b);
+      S.ball.visible = !!seg;
+      if (seg) { const [a, b, p, q, h] = seg, k = (t - a) / (b - a), P = L(p), Q = L(q); S.ball.position.set(P[0] + (Q[0] - P[0]) * k, P[1] + (Q[1] - P[1]) * k + h * 4 * k * (1 - k), P[2] + (Q[2] - P[2]) * k); S.ball.rotation.x += 0.15; }
+      const pr = document.body.classList.contains('touch-ui') ? D.press.find(([a, b]) => t >= a && t <= b) : null;
+      tutPressBtn(pr ? pr[2] : '');
+    },
+    demoEnd() {
+      const S = this.demoS; if (!S) return; this.demoS = null;
+      S.av.g.traverse((o) => { if (o.isCSS2DObject) o.element.remove(); }); S.av.g.removeFromParent(); S.ball.removeFromParent(); tutPressBtn('');
+    },
     clearStep() {
+      this.demoEnd();
       if (this.held?.userData.ball) this.owned.add(this.held.userData.ball);
       for (const ball of this.owned) {
         const i = balls.indexOf(ball); if (i >= 0) balls.splice(i, 1);
@@ -2663,7 +2793,7 @@ export function createGameCore(S = {}) {
       }
       walk.serve = null; walk.jserve = null; walk.recv = null; walk.jumpPrep = null; walk.ohQ = null; walk.setQ = null; if (walk.setAim) vbManualSetCancel();
       walk.swing = null; walk.charge = null; walk.chargeArm = null; walk.chargeArmGround = false;
-      vbClearAir(); walk.dive = null; walk.down = 0; walk.blkAim = 0; walk.blkShift = 0;
+      vbClearAir(); walk.dive = null; walk.down = 0; walk.slideV = null; walk.blkAim = 0; walk.blkShift = 0;
       setMenuClose(false); pose = 'hold'; hands.visible = !!walk.hold;
     },
     start(id) {
@@ -2675,7 +2805,7 @@ export function createGameCore(S = {}) {
       if (VB.npc) vbNpcToggle();
       if (walk.hold) { walk.hold.removeFromParent(); walk.hold = null; }
       skill.mode = null; walk.sit = null; walk.spike = null; walk.keys.clear();
-      this.place(id === 'move' ? 12 : id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : 1.8, 0);
+      this.place(id === 'move' ? 12 : id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : 1.8, 0);   // 12-09 使用者：攻擊教學站三米線，教助跑
       return true;
     },
     step(id, index) {
@@ -2686,7 +2816,7 @@ export function createGameCore(S = {}) {
         const p=this.moveTarget(index);if(index!==4)this.ring=this.circle(p);this.progress(0);return {x:p.x,z:p.z};
       }
       const setZ = this.setZ = id === 'set' && index < 4 ? -1.2 * this.sg : 0;   // 舉球四步：跟比賽的舉球員站同一個位置（站正中間離 3 號位太近，舉不了高球），教練在後面傳過來
-      this.place(id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : 1.8, setZ);
+      this.place(id === 'recv' ? 5 : id === 'serve' ? 10 : id === 'block' ? 0.7 : id === 'atk' ? TUT_ATK_START : 1.8, setZ);
       this.updateZone();
       if (id === 'serve') {
         this.next = Math.max(performance.now(), this.lastServe + 1500);
@@ -2790,6 +2920,7 @@ export function createGameCore(S = {}) {
       return true;
     },
     frame() {
+      tutAimArrow(this); this.demoFrame();
       if (this.paused || !this.id) return;
       const now = performance.now();
       if (this.drill) { this.drillFrame(now); return; }

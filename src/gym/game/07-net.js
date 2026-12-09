@@ -1190,6 +1190,8 @@ function netPeer(id, d) {
   } else { p2.n = netNick(d.n, p2.n); setTagText(p2.tag.element, peerTag(p2)); }
   return p2;
 }
+// 12-09 積分賽結算面板（js/match-result.js）：「跟隊友繼續」go＝1、「離開隊伍」go＝0，送給伺服器
+window.VBTeamAgain = (go) => { if (!NET.on || !NET.tx) return false; NET.tx.publish('team-again', { go: go ? 1 : 0 }); return true; };
 function netDropPeer(id) {
   const p2 = NET.peers.get(id); if (!p2) return;
   scene.remove(p2.av.g); p2.tag.element.remove(); if (p2.ball) scene.remove(p2.ball); rkPeerAi(p2, null);
@@ -1905,6 +1907,7 @@ function netOnMessage(t, d, from) {
   if (t === 'chat') { RoomChat.receive(d, from); return; }
   if (t === 'room-settings') { if (ROOM) ROOM.receive(d, from); return; }
   if (t === 'ranked-result') { if (from === 'srv' && d && d.list) import('./js/match-result.js').then(mr => mr.setRankedResult?.(d.list[NET.me], d)).catch(() => {}); return; }   /* WEB-030 積分賽加減分 */
+  if (t === 'team-again' || t === 'team-again-go') { if (from === 'srv' && d) import('./js/match-result.js').then(mr => t === 'team-again' ? mr.setAgainVotes?.(d.votes) : mr.againGo?.(d)).catch(() => {}); return; }   /* 12-09 積分賽打完：跟隊友繼續／離開隊伍 */
   if (t === 'match-reward') { if (from === 'srv') srvRewardGot(d); return; }   /* 12-05：伺服器替我記好的戰績 */
   if (t === 'srv-fail') { if (from === 'srv') srvJudgeFailed(d?.why || '伺服器裁判出錯'); return; }   /* B5：伺服器開賽失敗／比賽途中出錯 */
   if (t === 'room-match-sync') { if (ROOM?.isHost && VM.on && VM.host && VM.startData) { NET.tx.publish('vm', VM.startData); vmBroadcast(true); } return; }

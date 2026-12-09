@@ -50,7 +50,7 @@ function refs(node) { const s = new Set(); walk.ancestor(node, { Identifier(n, a
 const aiDeps = JSON.parse(fs.readFileSync(path.join(root, 'engine/ai.js'), 'utf8').match(/export const AI_DEPS = (\[.*?\]);/)[1]);
 const seen = new Set(), queue = [...ENTRY, ...aiDeps];
 while (queue.length) {
-  const n = queue.pop(); if (seen.has(n) || !top.has(n)) continue; seen.add(n);
+  const n = queue.pop(); if (n === 'S' || seen.has(n) || !top.has(n)) continue; seen.add(n);   // S＝createGameCore 的參數：函式裡同名的區域變數（例：教學示範 const S = this.demoS）不能把頂層的 const S = 40 拉進來（2026-12-09 撞名，伺服器開不起來）
   const t = top.get(n); if (STUB.includes(n) || n in REPLACE || t.kind === 'import') continue;
   for (const r of refs(t.decl || t.stmt)) queue.push(r);
 }

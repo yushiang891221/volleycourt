@@ -155,6 +155,7 @@ export function installParty(api, { myLookCode, setMode }) {
       if (!await copyLink() && !$('party-copy').open) { $('party-copy').showModal(); $('party-copy-url').select(); }
     } else if (m.k === 'party-pose') api.setRemoteYaw?.(m.id, m.yaw);
     else if (m.k === 'party-emote') api.playRemoteEmote?.(m.id, m.e);
+    else if (m.k === 'party-back') backs.add(m.id);
     else if (m.k === 'party-error') notify(m.reason);
     else if (m.k === 'party-sent') notify(`已邀請 ${m.name}`);
     else if (m.k === 'party-declined') notify(`${m.name} 拒絕了邀請`);
@@ -165,6 +166,24 @@ export function installParty(api, { myLookCode, setMode }) {
       url.searchParams.delete('party'); history.replaceState(history.state, '', url.href);
     }
     loadLists();
+  }
+  // 12-09 使用者：積分賽打完選「跟隊友繼續配對」（js/match-result.js 存 po.again）→ 回到大廳後，隊長等隊友都回到大廳（最多 60 秒）就自動開始配對
+  let again = null; const backs = new Set();   // 已經回到大廳的隊友（party-back）
+  try { again = JSON.parse(sessionStorage.getItem('po.again')); sessionStorage.removeItem('po.again'); } catch { again = null; }
+  if (again && !(Date.now() - (Number(again.at) || 0) < 120000)) again = null;
+  if (again) {
+    const t0 = Date.now(), note = text => { const el = $('match-note'); if (el) el.textContent = text; };
+    note('跟隊友繼續：等隊友回到大廳…');
+    const wait = setInterval(() => {
+      const stop = text => { again = null; clearInterval(wait); note(text); };
+      if (/^配對中/.test($('start-match')?.textContent || '')) return stop('');   // 已經在配對了
+      if (Date.now() - t0 > 60000) return stop('隊友還沒到齊：人到齊後由隊長按開始配對');
+      if (!party || party.members.length < 2) return;
+      const me = party.members.find(p => p.self); if (!me) return;
+      if (!me.leader) { if (bridge()?.ready && (Date.now() - t0) % 3000 < 1000) bridge().send({ k:'party-back' }); return note('跟隊友繼續：等隊長開始配對'); }   // 隊友：每 3 秒告訴隊長「我回來了」
+      if (!party.members.every(m => m.self || (m.online && backs.has(m.id)))) return;
+      stop(''); api.onStartMatch(party.mode);
+    }, 1000);
   }
   addEventListener('vb-party-message', e => { receive(e.detail).catch(() => notify('組隊畫面更新失敗，請重新整理')); });
   addEventListener('vb-party-ready', ready);

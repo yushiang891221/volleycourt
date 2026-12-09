@@ -408,6 +408,7 @@ function vmOnNet(d, from) {
     // Ball speed is owned by room-settings, independent of the match simulation host.
     const colors = { aiT: '#30A46C', ai1: '#E5484D', ai2: '#F76B15', ...(d.six ? d.six.colors : {}) };
     for (const id of [...d.team[0], ...d.team[1]]) if (/^ai/.test(id)) { const a = vmMkAi(id, d.team[0].includes(id) ? 0 : 1, d.names[id] || id, colors[id] || '#E5484D', d.chars && d.chars[id]); a.wx = null; }
+    if (d.subs && typeof d.subs === 'object') for (const [id, nm] of Object.entries(d.subs)) vmSubAi(id, nm, false);   /* 12-09：途中重新進來，已經由電腦接手的人也換成電腦 */
     $('vm-hud').hidden = false; $('walk-ui').classList.add('vm'); vmClearBalls(); vmDropHeld(); peerTagsAll();
     const mode = `${d.team[0].length} 對 ${d.team[0].length}`, host = (NET.peers.get(from) || {}).n || '房主';
     toast(d.team[0].includes(NET.me) ? `${host} 開了 ${mode}，你們一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : d.team[1].includes(NET.me) ? `${host} 開了 ${mode}，你在對面那一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : `旁邊開打 ${mode} 了（你在旁邊看）`, 3000);
@@ -444,6 +445,21 @@ function vmOnNet(d, from) {
   else if (d.e === 'form') vm6GoSpot(d.spots && d.spots[NET.me]);
   else if (d.e === 'ts') { /* Legacy field retained; room-settings is authoritative. */ }
   else if (d.e === 'end') { vmStop(true); toast('比賽結束了'); }
+  else if (d.e === 'sub') vmSubAi(d.id, d.name, true);
+}
+// 12-09 使用者：積分賽有人斷線 60 秒，伺服器的電腦用同一個代號接手打完 → 畫面上把他換成電腦；是自己的話這場就結束了（算中途離開）
+function vmSubAi(id, name, say) {
+  if (typeof id !== 'string' || !VM.on || VM.ai.has(id)) return;
+  const t = VM.team[0].includes(id) ? 0 : VM.team[1].includes(id) ? 1 : -1; if (t < 0) return;
+  name = typeof name === 'string' && name ? name.slice(0, 24) : `${vmName(id)}（電腦）`;
+  if (id === vmMe()) {
+    if (VM.subMe) return; VM.subMe = true; toast('你斷線太久，這場由電腦接手（算中途離開）', 6000);
+    if (netRanked()) setTimeout(() => { try { sessionStorage.removeItem('vb.ranked'); } catch (_) { /* 不能存 */ } window.__leavingOk = true; location.href = window.VBLobby?.home?.() || 'index.html#lobby'; }, 4000);
+    return;
+  }
+  if (NET.peers.has(id)) netDropPeer(id);
+  const a = vmMkAi(id, t, name, '#8B8D98', null); a.wx = null; VM.names[id] = name; peerTagsAll();
+  if (say) vmSay(`${name.replace(/（電腦）$/, '')} 斷線太久，由電腦接手`, 'warn', 3000);
 }
 // ---- 計分板（左上角）
 // 12-07 使用者：裁判結果、狀態要顯示但要好看、不要多餘說明 → 大字＝結果（誰得分／第幾局），小字＝原因；括號裡的解釋、重複的比分都拿掉

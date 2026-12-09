@@ -2,10 +2,12 @@
 // 用跟網頁房主一模一樣的訊息（vm 開賽／事件、st 狀態快照、match-frame 比賽畫格、match-ack）跟大家溝通；
 // 所有真人都當加入者：照伺服器的結果顯示，自己擊球時先預測、再送 match-claim 給伺服器確認。
 import fs from 'node:fs';
+import * as THREE from 'three';
 import { createGameCore } from './game-core.mjs';
 const VENUE = fs.readFileSync(new URL('./venue-bs-shenjing.json', import.meta.url), 'utf8');
 export const HOST_ID = 'srv';
 const TICK = 1000 / 60;
+const SUB_MS = 60000;   // 2026-12-09 使用者：積分賽有人斷線（沒回比賽畫格）等 60 秒，還沒回來就由電腦接手打完
 // 道具模式統計（2026-12-08 使用者：記錄每種道具用了幾次、有沒有真的影響得分，累積幾天真人資料再調強弱）：每場一行 JSON
 const FUN_LOG = new URL('../../logs/fun-items.jsonl', import.meta.url);
 const FUN_KINDS = ['water', 'banana', 'ice', 'smoke', 'shrink', 'shield', 'pan', 'dash', 'spring', 'magnet'];
@@ -60,7 +62,7 @@ export class MatchHost {
     if (d.rules) { if (Number.isFinite(d.rules.speed)) g.VB.ts = d.rules.speed; if (d.rules.fun === 'items') g.VB.ts = 0.55;   /* 道具模式一律最慢，跟網頁 IT_TS 一樣 */ if (g.vmApplyRoomRules) g.vmApplyRoomRules(d.rules); }
     const seats = d.seats.map(t => t.map(id => (typeof id === 'string' && id ? id : null)));
     this.frameAcks = d.requireFrameAck ? new Map(seats.flat().filter(Boolean).map(id => [id, performance.now()])) : null;
-    this.frameTimes.clear(); this.paused = false;
+    this.frameTimes.clear(); this.paused = false; this.missAt = new Map(); this.subbed = new Set();
     this.itStat = this.fun === 'items' ? { at: Date.now(), six: !!d.six, k: {}, pend: [], last: null, done: false } : null;
     if (d.six) g.vm6Start(c, d.sg === 1 ? 1 : -1, {}, seats); else g.vmStart(c, d.sg === 1 ? 1 : -1, null, [], seats);
     // 2026-12-06：AI 帳號的能力卡（伺服器配對時給的；每項限制在 ±0.45，網頁送來的也不能超過）
@@ -69,6 +71,7 @@ export class MatchHost {
       const s = {}; for (const [k, v] of Object.entries(p.s)) if (Number.isFinite(v)) s[k] = Math.max(-0.45, Math.min(0.45, v));
       a.prof = { style: Number.isInteger(p.style) ? p.style : 0, s }; }
     const rkT = d.rules && Array.isArray(d.rules.rk) ? d.rules.rk : null;   // 菜鳥程度（積分很低時電腦更弱，0～1）
+    this.rkT = rkT;
     if (rkT) for (const a of g.VM.ai.values()) { const v = +rkT[a.team]; if (v > 0) a.rk = Math.min(1, v); }
     // 真人暱稱（房主開賽時給的）：播報（例如「發球超過 8 秒（小明）」）、結算才不會寫「球友」
     const names = d.names && typeof d.names === 'object' ? d.names : {};
@@ -81,7 +84,11 @@ export class MatchHost {
     const now = performance.now(); let dt = (now - this.last) / 1000; this.last = now;
     dt = Math.min(0.05, Math.max(0, dt));
     if (this.frameAcks && this.g.VM.on && this.g.VM.phase !== 'over') {
-      const missing = [...this.frameAcks].filter(([, at]) => now - at > 3000).map(([id]) => id);
+      let missing = [...this.frameAcks].filter(([, at]) => now - at > 3000).map(([id]) => id);
+      for (const id of this.missAt.keys()) if (!missing.includes(id)) this.missAt.delete(id);   // 回來了：重新計時
+      for (const id of missing) if (!this.missAt.has(id)) this.missAt.set(id, now - 3000);
+      const late = missing.filter(id => now - this.missAt.get(id) >= SUB_MS);
+      if (late.length) { for (const id of late) this.subAi(id); missing = missing.filter(id => !late.includes(id)); }
       if (missing.length) {
         if (!this.paused) { this.paused = true; this.pauseAt = now; this.log('match paused', JSON.stringify({ missing, sc: this.g.VM.sc })); }
         // 暫停物理、AI 和比賽時間，但持續送畫格以確認玩家恢復接收。
@@ -108,7 +115,7 @@ export class MatchHost {
   }
   // 房裡的人送來的訊息（擊球請求、位置、量延遲…）
   receive(t, d, from) {
-    if (from === HOST_ID) return;
+    if (from === HOST_ID || this.subbed?.has(from)) return;   // 已經由電腦接手的人：他送來的擊球、位置都不算
     if (t === 'match-frame-ack') {
       const sent = this.frameTimes.get(d?.frame), now = performance.now();
       if (this.frameAcks?.has(from) && d?.session === this.g.VM.wire?.session && sent != null && now - sent < 2500) this.frameAcks.set(from, now);
@@ -144,7 +151,7 @@ export class MatchHost {
         if (d.k === 'dash') a.dashT = t + 8; else if (d.k === 'spring') a.springN = 1; else a.panT = t + 8; return;
       }
       if (this.fun !== 'items' || !d || d.k !== 'slip' || typeof d.by !== 'string' || (this.owner && from !== this.owner)) return;
-      const a = this.g.VM.ai.get(d.by), now = performance.now(); if (!a || a.down > 0 || a.y > 0.05 || (a.slipAt != null && now - a.slipAt < 4000)) return;
+      const a = this.g.VM.ai.get(d.by), now = performance.now(); if (!a || a.down > 0 || (a.slipAt != null && now - a.slipAt < 3500)) return;   // 2026-12-08 使用者：踩到香蕉還能扣球 → 房主畫面上踩到時伺服器這邊常常已經起跳（畫面慢一點），以前在空中就不算；現在一律倒（空中＝摔下來，扣不到）
       a.slipAt = now; a.down = 2.8; a.downPose = [10, 11, 12, 24].includes(d.pose) ? d.pose : 10; return;
     }
     if (t === 'match-claim' && process.env.DEBUG_CLAIM === '1') this.debugClaim(d, from);
@@ -160,6 +167,22 @@ export class MatchHost {
     const hist = w ? w.history.filter(h => h.seq === d.base && Math.abs(h.at - at) < 150 && !h.floor) : [];
     const near = hist.length ? Math.min(...hist.map(h => Math.hypot(...h.p.map((n, i) => n - d.ball.p[i])))) : null;
     this.log('claim', JSON.stringify({ from, kind: d.kind, phase: g.VM.phase, session: d.session === w?.session, round: [d.round, w?.order.round], base: [d.base, w?.order.seq], atAge: Math.round(now - d.at), hist: hist.length, near, peer: peer ? Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]).toFixed(2) : null, team: g.VM.team[0].includes(from) ? 0 : g.VM.team[1].includes(from) ? 1 : -1 }));
+  }
+  // 斷線太久的真人改由電腦接手（同一個代號、同一個位置，比賽繼續；他本人算中途離開）。網頁收到 vm／e:'sub' 就把他換成電腦
+  subAi(id) {
+    const g = this.g, VM = g.VM; this.frameAcks?.delete(id); this.missAt.delete(id);
+    const team = VM.team?.[0]?.includes(id) ? 0 : VM.team?.[1]?.includes(id) ? 1 : -1; if (team < 0 || VM.ai.has(id)) return;
+    const p = g.NET.peers.get(id), [x, z] = p && Number.isFinite(p.x) && Number.isFinite(p.z) ? g.vmL(p.x, p.z) : [g.vmSide(team) * 6, 0];
+    const name = `${String(VM.names[id] || '球友').slice(0, 12)}（電腦）`;
+    const av = { g: new THREE.Group(), body: new THREE.Group(), hands: [new THREE.Group(), new THREE.Group()], phase: 0, fall: null };
+    const a = { id, team, name, color: '#8B8D98', ch: VM.chars?.[id] || null, av, tag: { position: { set() {} }, element: {} }, x, z, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: x, tz: z };
+    const rk = this.rkT ? +this.rkT[team] : 0; if (rk > 0) a.rk = Math.min(1, rk);
+    VM.ai.set(id, a); VM.names[id] = name; g.NET.peers.delete(id); this.subbed.add(id);
+    if (VM.startData) VM.startData.subs = { ...(VM.startData.subs || {}), [id]: name };   // 重新整理、晚進來的人也知道他是電腦
+    if (VM.wire) VM.wire.dirty = true; g.NET.forceSt = true;
+    this.publish('vm', { e: 'sub', id, name, team });
+    this.log('ai takeover', JSON.stringify({ id, sc: VM.sc, sets: VM.sets }));
+    try { this.onSub?.(id); } catch (e) { this.log('onSub error', e && e.message); }
   }
   get running() { return !!this.timer; }
   stop() { clearInterval(this.timer); this.timer = null; this.itFlush(); }

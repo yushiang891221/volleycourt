@@ -15,7 +15,7 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
   const byPlayer = new Map();   // 帳號 → 隊伍 id
   const invites = new Map();    // `${隊伍}|${被邀帳號}` → { party, to, from, at }
   const cooldown = new Map();   // `${邀請人}>${被邀人}` → 時間
-  const poseAt = new Map(), emoteAt = new Map(), walkAt = new Map();   // 大廳轉角色、炫技、在大廳球館走動的節流
+  const poseAt = new Map(), emoteAt = new Map(), walkAt = new Map(), backAt = new Map();   // 大廳轉角色、炫技、在大廳球館走動的節流
 
   const live = player => sockets().filter(ws => ws.meta && ws.meta.player === player && ws.meta.name);
   const toPlayer = (player, obj) => { for (const ws of live(player)) send(ws, obj); };
@@ -96,6 +96,12 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
         for (const m of party.members) if (m.player !== p.player) toPlayer(m.player, { k: 'party-emote', id: p.id, e: msg.e });
         return true;
       }
+      case 'party-back': {   // 2026-12-09：積分賽打完「跟隊友繼續」的人回到大廳了 → 告訴其他隊友（隊長等大家都回來就開始配對）；每人每秒最多一則
+        if (!party) return true;
+        const t = now(); if (t - (backAt.get(p.player) || 0) < 1000) return true; backAt.set(p.player, t);
+        for (const m of party.members) if (m.player !== p.player) toPlayer(m.player, { k: 'party-back', id: p.id });
+        return true;
+      }
       case 'party-look': {
         const m = party && party.members.find(x => x.player === p.player); if (!m) return true;
         const look = lookOf(msg.look); if (look !== m.look) { m.look = look; publish(party); }
@@ -164,6 +170,28 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
     }
   }
 
+  // 2026-12-09 使用者：積分賽打完「跟隊友繼續配對」→ 選繼續的同隊真人組成一隊（已經是同一隊就沿用，不在名單裡的人移出）
+  //   list：[{ player, id, name }]，第一個是隊長（原本的隊伍沿用原本的隊長）
+  function formTeam(list, mode) {
+    list = (list || []).filter(x => x && x.player); if (list.length < 2) return null;
+    const players = list.map(x => x.player), cur = partyOf(players[0]);
+    if (cur && players.every(p => byPlayer.get(p) === cur.id)) {
+      for (const m of cur.members.slice()) if (!players.includes(m.player)) remove(cur, m.player);
+      if (PARTY_MAX[mode] && cur.members.length <= PARTY_MAX[mode] && cur.mode !== mode) { cur.mode = mode; publish(cur); }
+      return cur;
+    }
+    for (const p of players) { const old = partyOf(p); if (old) remove(old, p); }
+    const party = { id: newId(), leader: players[0], mode: PARTY_MAX[mode] ? mode : '2v2', members: [], code: '', codeAt: 0 };
+    list.slice(0, PARTY_MAX[party.mode]).forEach((x, i) => {
+      const ws = live(x.player)[0];
+      party.members.push({ player: x.player, id: ws ? ws.meta.id : x.id, name: ws ? ws.meta.name : clean(x.name) || '球友', look: '', at: now() + i, gone: ws ? 0 : now() });
+      byPlayer.set(x.player, party.id);
+    });
+    parties.set(party.id, party); publish(party);
+    return party;
+  }
+  function drop(player) { const x = partyOf(player); if (x) remove(x, player); }
+
   // 連線關掉：同一個帳號已經沒有其他連線，就開始 60 秒倒數
   function bye(ws) {
     const p = ws.meta; if (!p || !p.player) return;
@@ -180,5 +208,5 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
   }
   const timer = setInterval(tick, 1000); if (timer.unref) timer.unref();
 
-  return { handle, bye, tick, refresh: player => { const x = partyOf(player); if (x) publish(x); }, stop: () => clearInterval(timer), partyOf: player => { const x = partyOf(player); return x ? { id: x.id, mode: x.mode, leader: x.leader, players: x.members.map(m => m.player) } : null; } };
+  return { handle, bye, tick, formTeam, drop, refresh: player => { const x = partyOf(player); if (x) publish(x); }, stop: () => clearInterval(timer), partyOf: player => { const x = partyOf(player); return x ? { id: x.id, mode: x.mode, leader: x.leader, players: x.members.map(m => m.player) } : null; } };
 }
