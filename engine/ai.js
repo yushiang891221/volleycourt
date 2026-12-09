@@ -288,7 +288,9 @@ export function createAi(G) {
       if (G.VM.ai.has(id)) { const q = G.VM.ai.get(id), P = G.VM.poss[opp]; if (P && P.attacker === id && P.stage === 2 && Math.abs(q.x) < 5) return { x: q.x, z: q.z, air: q.y > 0.05, id, fake: !!q.tdFake }; continue; }
       const pos = G.vmPos(id); if (!pos || Math.abs(pos.x) > 4.5) continue;
       /* 2026-12-02 使用者：AI 都不攔網、站網前發呆——伺服器當裁判時真人都是「別人」，以前只看得到自己跳，別人一律當沒跳 → AI 永遠不起跳；改看連線玩家的跳躍 */
-      const peer = id === G.vmMe() ? null : G.NET?.peers?.get(id), air = id === G.vmMe() ? !!(G.walk.air && !G.walk.air.block) : !!(peer && peer.jump), ballNear = Math.hypot(B.x - pos.x, B.z - pos.z) < 3 && B.y > 1.8;
+      const peer = id === G.vmMe() ? null : G.NET?.peers?.get(id), air = id === G.vmMe() ? !!(G.walk.air && !G.walk.air.block) : !!peer && (peer.y || 0) > 0.15, ballNear = Math.hypot(B.x - pos.x, B.z - pos.z) < 3 && B.y > 1.8;
+      /* 2026-12-10 使用者：電腦還是會不攔網、在奇怪的地方一直亂跳——伺服器上真人的起跳記錄（peer.jump）落地不會清掉（清的程式只在網頁播放），
+         跳過一次就永遠當他在空中 → 他一靠近網、他們隊拿球，電腦就一直跳，也會盯錯人；改看他實際離地多高 */
       const sp = air && G.vmPredL(B, 2.9), reach = !air || Math.hypot(B.x - pos.x, B.z - pos.z) < 3.5 || (sp && Math.hypot(sp.x - pos.x, sp.z - pos.z) < 2.5);   // 2026-12-09：真人跳起來但球離他很遠（不是要打）＝不算攻擊
       if ((air && reach) || (ballNear && Math.abs(pos.x) < 4)) return { x: pos.x, z: pos.z, air, id };
     }
