@@ -17694,7 +17694,7 @@ function vmAiPlayback(a, dt, now, ox, oz) {
     const prev = buf[buf.length - 2], span = Math.max(0.05, (l.t - prev.t) / 1000), age = clamp((time - l.t) / 1000, 0, 0.2);
     x += clamp((l.x - prev.x) / span, -8, 8) * age; z += clamp((l.z - prev.z) / span, -8, 8) * age;
   }
-  if (a.netJump && a.netJump.x != null) { x = a.netJump.x; z = a.netJump.z; }   // 起跳中：跳的弧線照現在時間播，人也直接靠到起跳點（不然會在助跑途中先跳）
+  if (a.netJump && a.netJump.x != null) { const j = a.netJump, ft = Math.min(j.age, j.vy / j.g * (1 + 1 / Math.sqrt(j.down || 1))); x = j.x + (j.vx || 0) * ft; z = j.z + (j.vz || 0) * ft; }   // 起跳中：跳的弧線照現在時間播，人從起跳點照空中水平速度飄（2026-12-09：以前釘在起跳點、落地才拉回＝看起來瞬移）
   const err = Math.hypot(x - ox, z - oz), k = err > 3 ? 1 : Math.min(1 - Math.exp(-dt * 18), 8 * dt / Math.max(err, 0.001));
   x = ox + (x - ox) * k; z = oz + (z - oz) * k;
   const lp = buf[buf.length - 1];   // 動作用最新一筆：跟球（照現在時間）對得上，不會球飛走了才揮手

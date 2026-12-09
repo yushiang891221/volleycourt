@@ -289,7 +289,8 @@ export function createAi(G) {
       const pos = G.vmPos(id); if (!pos || Math.abs(pos.x) > 4.5) continue;
       /* 2026-12-02 使用者：AI 都不攔網、站網前發呆——伺服器當裁判時真人都是「別人」，以前只看得到自己跳，別人一律當沒跳 → AI 永遠不起跳；改看連線玩家的跳躍 */
       const peer = id === G.vmMe() ? null : G.NET?.peers?.get(id), air = id === G.vmMe() ? !!(G.walk.air && !G.walk.air.block) : !!(peer && peer.jump), ballNear = Math.hypot(B.x - pos.x, B.z - pos.z) < 3 && B.y > 1.8;
-      if (air || (ballNear && Math.abs(pos.x) < 4)) return { x: pos.x, z: pos.z, air, id };
+      const sp = air && G.vmPredL(B, 2.9), reach = !air || Math.hypot(B.x - pos.x, B.z - pos.z) < 3.5 || (sp && Math.hypot(sp.x - pos.x, sp.z - pos.z) < 2.5);   // 2026-12-09：真人跳起來但球離他很遠（不是要打）＝不算攻擊
+      if ((air && reach) || (ballNear && Math.abs(pos.x) < 4)) return { x: pos.x, z: pos.z, air, id };
     }
     return null;
   }
@@ -320,7 +321,10 @@ export function createAi(G) {
     if (a.blk.bsZ == null) { const cross = -Math.sign(th.z || (G.gameRandom() < 0.5 ? 1 : -1)); a.blk.bsZ = (G.gameRandom() < aiBrain(a).blkCross ? cross : -cross) * (0.15 + G.gameRandom() * 0.3); }   // 雙手要往哪邊（球場座標的左右）：多半封往場中間的斜線
     // 攻擊手起跳後，過反應時間就跟著跳
     const bite = !th.fake || (a.blk.bite ??= G.gameRandom() < 1.15 - L.blockSkill);   // 時間差的假跳：程度越高越不會被騙
-    if (th.air && bite && a.y <= 0 && a.vy <= 0 && !a.blk.jumped) { a.blk.jumpAt = a.blk.jumpAt || G.VM.t + Math.max(0, L.react * 0.6 + G.rkGauss() * (0.16 - 0.12 * L.blockSkill)); if (G.VM.t >= a.blk.jumpAt) { a.vy = aiJump(a, 4.0, 'block'); a.pose = 9; a.swingT = 0.9; a.blk.jumped = true; a.blk.until = G.VM.t + 1.2; } }   // 起跳時機有誤差：程度低的常常跳早或跳晚
+    /* 2026-12-09 使用者：電腦在標誌桿外、或旁邊根本沒人攻擊的地方跳攔網——以前看到攻擊手起跳就跳，人還在半路（離攔網點好幾公尺）也照跳；
+       改成要跑到攔網點附近（1.2 m 內）才跳，來不及就不跳（下去防守）；攻擊手在標誌桿外（打不過來）也不跳 */
+    const atSpot = Math.abs(a.z - a.tz) < 1.2 && Math.abs(a.x) < 1.6, inAnt = Math.abs(th.z) < 4.7;
+    if (th.air && bite && atSpot && inAnt && a.y <= 0 && a.vy <= 0 && !a.blk.jumped) { a.blk.jumpAt = a.blk.jumpAt || G.VM.t + Math.max(0, L.react * 0.6 + G.rkGauss() * (0.16 - 0.12 * L.blockSkill)); if (G.VM.t >= a.blk.jumpAt) { a.vy = aiJump(a, 4.0, 'block', 0.1); a.pose = 9; a.swingT = 0.9; a.blk.jumped = true; a.blk.until = G.VM.t + 1.2; } }   // 起跳時機有誤差：程度低的常常跳早或跳晚
     if (!th.air) a.blk.jumpAt = 0;
     return true;
   }
@@ -406,7 +410,7 @@ export function createAi(G) {
         const dT = Math.hypot(a.x - tx, a.z - tz), tUp = ATK.vy / G.JUMP_G, wait = p.t - tUp - dT / 4.8;   // 起跳到最高點的時間（約 0.5 秒）；助跑約每秒 4.8 m
         if (!a.run && wait > 0.04) { a.tx = sx; a.tz = sz; a.appr = false; }
         else { a.run = true; a.tx = tx; a.tz = tz; a.appr = true; }
-        if (a.run && (dT < 0.45 || p.t < tUp)) { a.vy = aiJump(a, ATK.vy, 'jump'); a.pose = 5; a.appr = false; a.run = false; a.vx *= 0.25; a.vz *= 0.25; }   // 踩到起跳點就跳：衝的速度大多變成高度，空中只往前飄一點
+        if (a.run && (dT < 0.45 || p.t < tUp)) { a.vy = aiJump(a, ATK.vy, 'jump', 0.25); a.pose = 5; a.appr = false; a.run = false; }   // 踩到起跳點就跳：衝的速度大多變成高度，空中只往前飄一點
       }
       const H = hand();
       if (b2d(H) < 1.0 && B.y > 2.0 && B.y <= H.y + ATK.above) vmAiSpike(a, sd);
@@ -428,13 +432,15 @@ export function createAi(G) {
     return L.some((p) => p.key === k && t >= p.t0 && t < p.t1 && Math.hypot(a.x - p.x, a.z - p.z) < p.r);
   }
   const aiSmall = (a) => a.smallT > G.VM.t;   // 被縮小光線打到（a.smallT＝縮到什麼時候）：跳得低、碰球比較不準
-  function aiJump(a, vy, kind) {
+  function aiJump(a, vy, kind, keep = 1) {
     let v = vy * (0.4 + 0.6 * aiPay(a, kind));
+    if (v > 0 && keep < 1) { a.vx *= keep; a.vz *= keep; }   // 起跳：跑的速度大多變成高度，空中只飄一點（攔網幾乎原地跳）
     if (kind === 'jump' && a.springN && v > 0) { v *= 1.3; a.springN = 0; }   // 道具模式彈簧鞋：下一次扣球起跳特別高
     if (aiSmall(a) && v > 0) v *= 0.8;
     if (G.VM.host && a.y <= 0 && a.vy <= 0 && v > 0) {
       const [jx, jz] = G.vmW(a.x, a.z);
-      a.jp = { s: (a.jp?.s || 0) + 1, vy: v, g: G.JUMP_G, down: G.VM.six && G.VM.role[a.id] === 'MB' && G.vmPro(a) ? 0.6 : 1, t: G.VM.t, x: +jx.toFixed(2), z: +jz.toFixed(2) };
+      const [jx1, jz1] = G.vmW(a.x + a.vx, a.z + a.vz);   /* 2026-12-09 使用者：電腦跳攔網時、落地後左右瞬移——網頁以前把人釘在起跳點，空中還在飄的距離落地才一次拉回；改成帶空中水平速度，網頁照著播 */
+      a.jp = { s: (a.jp?.s || 0) + 1, vy: v, g: G.JUMP_G, down: G.VM.six && G.VM.role[a.id] === 'MB' && G.vmPro(a) ? 0.6 : 1, t: G.VM.t, x: +jx.toFixed(2), z: +jz.toFixed(2), vx: +(jx1 - jx).toFixed(2), vz: +(jz1 - jz).toFixed(2) };
       if (G.NET.on) G.NET.forceSt = true;
     }
     return v;
@@ -744,7 +750,7 @@ export function createAi(G) {
     const hum = !G.VM.ai.has(P.setter);
     if (!a.run && pr.t - tJ > D / (hum ? 3.6 : 4.5) + (hum ? 0.2 : 0.05)) { a.tx = tx + sd * (hum ? 1.4 : 2.0); a.tz = tz; a.appr = false; }
     else { a.run = true; a.tx = tx; a.tz = tz; a.appr = true; if (hum && D < 0.3) { a.vx *= 0.6; a.vz *= 0.6; a.tx = a.x; a.tz = a.z; } }
-    if (a.run && pr.t < tJ) { a.vy = aiJump(a, 4.2, 'jump'); a.pose = 5; a.run = false; a.appr = false; a.vx *= 0.25; a.vz *= 0.25; P.qkJ = true; }
+    if (a.run && pr.t < tJ) { a.vy = aiJump(a, 4.2, 'jump', 0.25); a.pose = 5; a.run = false; a.appr = false; P.qkJ = true; }
     return true;
   }
   function vm6CoverPlan(team, attId) {
