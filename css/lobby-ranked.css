@@ -155,28 +155,71 @@ html:not(.m-touch) #lobby-shell .chat.is-collapsed { height:40px; box-sizing:bor
 html:not(.m-touch) #lobby-shell .chat:not(.is-collapsed) { position:relative; z-index:20; box-sizing:border-box; height:min(62vh, 560px); margin-top:calc(40px - min(62vh, 560px)); display:flex; flex-direction:column; background:rgba(11,27,58,.55); backdrop-filter:blur(2px); -webkit-backdrop-filter:blur(2px); }
 html:not(.m-touch) #lobby-shell .chat:not(.is-collapsed) .messages { flex:1; min-height:0; max-height:none; overflow:auto; background:rgba(8,18,41,.35); }
 
-/* WEB-031 天梯排行榜（橫條卡片：大名次、頭像、名稱＋段位、右邊分數；只參考手遊排行榜的排法，顏色照 Play One） */
-#rank-board { width:min(560px, 94vw); max-height:88vh; padding:0; border:1px solid #FFB81C55; border-radius:14px; background:#101723; color:#FFF4DF; display:none; }
+/* WEB-031 天梯排行榜。12-09 改版（使用者：做得更好看、不要超出畫面）：海報風標題列（模式切換放裡面）、
+   前三名頒獎台、第 4 名起橫條；整個面板限高，只有中間名單捲動，自己那條固定在最下面 */
+#rank-board { width:min(600px, calc(100vw - 32px)); max-width:none; height:min(720px, calc(100dvh - 40px)); max-height:none; padding:0; overflow:hidden;
+  border:2px solid var(--po-ink, #101723); border-radius:8px; color:#FFF4DF; display:none;
+  background:var(--po-dots, none), linear-gradient(160deg, #12264D, #0B1B3A);
+  box-shadow:0 0 0 3px var(--po-cream, #FFF4DF), 10px 10px 0 3px rgba(16,23,35,.6); }
 #rank-board[open] { display:flex; flex-direction:column; }
-#rank-board header { display:flex; justify-content:space-between; align-items:center; padding:14px 18px 6px; }
-#rank-board h2 { margin:0; color:#FFB81C; font-family:Anton, 'Noto Sans TC', sans-serif; letter-spacing:.08em; }
-#rank-board nav { display:flex; gap:6px; padding:4px 18px; }
-#rank-board nav button { flex:1; min-height:36px; background:#12264D; color:#EADFC8; border:1px solid #FFB81C33; border-radius:8px; font-weight:700; }
-#rank-board nav button[aria-pressed="true"] { background:#FFB81C; color:#101723; border-color:#FFB81C; }
-.rb-hint { margin:4px 18px 0; font-size:11px; color:#A9B6D1; }
-.rb-list, .rb-me ul { list-style:none; margin:0; padding:8px 14px; display:flex; flex-direction:column; gap:6px; }
-.rb-list { overflow:auto; flex:1; min-height:120px; }
-.rb-row { display:grid; grid-template-columns:52px 62px minmax(0,1fr) auto; align-items:center; gap:10px; padding:6px 14px 6px 8px; background:linear-gradient(90deg, #172E5C, #0b2c24); border:1px solid #FFB81C26; clip-path:polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); cursor:context-menu; user-select:none; -webkit-touch-callout:none; }
-.rb-row.me { border-color:#FFB81C; background:linear-gradient(90deg, #3a3315, #172E5C); }
-.rb-rank { font:700 28px Anton, sans-serif; text-align:center; color:#EADFC8; font-style:italic; }
-.rb-rank.top1 { color:#FFB81C; } .rb-rank.top2 { color:#d6dde2; } .rb-rank.top3 { color:#d08a4e; }
-.rb-avatar { width:58px; height:58px; object-fit:cover; object-position:50% 50%; border-radius:50%; background:#12264D; border:1px solid #FFB81C66; }
+#rank-board::backdrop { background:radial-gradient(rgba(16,23,35,.35) 1.6px, transparent 2px) 0 0 / 12px 12px, rgba(11,27,58,.78); backdrop-filter:blur(3px); }
+#rank-board > header { flex:none; display:flex; align-items:center; gap:12px; padding:10px 12px 10px 18px; background:var(--po-band, #D8583A); border-bottom:2px solid var(--po-ink, #101723); }
+#rank-board h2 { flex:1; margin:0; color:#FFF4DF; font:400 26px/1 Anton, 'Noto Sans TC', sans-serif; letter-spacing:.06em; text-shadow:3px 3px 0 #101723; white-space:nowrap; }
+#rank-board > header form { margin:0; }
+#rank-board > header form button { width:36px; height:36px; padding:0; border:2px solid #101723; border-radius:6px; background:#0B1B3A; color:#FFF4DF; font-size:18px; cursor:pointer; }
+#rank-board nav { display:flex; gap:0; }
+#rank-board nav button { cursor:pointer; font:inherit; font-weight:800; }
+/* 2 對 2／6 對 6：標題列裡的斜切膠囊 */
+#rank-board .rb-modes { border:2px solid #101723; border-radius:6px; overflow:hidden; background:#0B1B3A; }
+#rank-board .rb-modes button { min-height:32px; padding:0 14px; border:0; background:transparent; color:#EADFC8; font-size:14px; }
+#rank-board .rb-modes button[aria-pressed="true"] { background:#FFB81C; color:#101723; }
+/* 全服／好友／球隊：底線分頁 */
+#rank-board .rb-scopes { flex:none; padding:0 14px; gap:4px; border-bottom:2px solid rgba(255,244,223,.12); }
+#rank-board .rb-scopes button { flex:1; min-height:40px; border:0; border-bottom:3px solid transparent; margin-bottom:-2px; background:transparent; color:#A9B6D1; font-size:15px; }
+#rank-board .rb-scopes button[aria-pressed="true"] { color:#FFB81C; border-bottom-color:#FFB81C; }
+#rank-board .rb-body { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:24px 14px 10px; scrollbar-width:thin; scrollbar-color:#FFB81C55 transparent; }
+.rb-podium, .rb-list, .rb-me ul { list-style:none; margin:0; padding:0; }
+.rb-list { display:flex; flex-direction:column; gap:6px; }
+
+/* 頒獎台：2、1、3，冠軍最高 */
+.rb-podium { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); align-items:end; gap:10px; margin-bottom:12px; }
+.rb-podium:empty { display:none; }
+.rb-pod { --c:#FFB81C; position:relative; display:flex; flex-direction:column; align-items:center; min-width:0; padding:26px 8px 10px; text-align:center; cursor:context-menu; user-select:none; -webkit-touch-callout:none;
+  background:linear-gradient(180deg, color-mix(in srgb, var(--c) 26%, #172E5C), #0E2147 70%); border:2px solid #101723; border-top:4px solid var(--c); border-radius:6px; box-shadow:4px 4px 0 rgba(16,23,35,.55); }
+.rb-pod.p1 { order:2; padding-top:34px; min-height:178px; }
+.rb-pod.p2 { --c:#D6DDE2; order:1; min-height:152px; }
+.rb-pod.p3 { --c:#D08A4E; order:3; min-height:140px; }
+.rb-pod.me { box-shadow:0 0 0 2px #FFB81C, 4px 4px 0 rgba(16,23,35,.55); }
+.rb-medal { position:absolute; top:-2px; left:50%; transform:translate(-50%,-50%); display:grid; place-items:center; width:34px; height:34px; border-radius:50%;
+  background:var(--c); color:#101723; border:2px solid #101723; font:400 20px/1 Anton, sans-serif; box-shadow:2px 2px 0 #101723; }
+.rb-pod.p1 .rb-medal { width:40px; height:40px; font-size:24px; }
+.rb-pod .rb-av { width:64px; height:64px; border:3px solid var(--c); }
+.rb-pod.p1 .rb-av { width:78px; height:78px; }
+.rb-pod strong { max-width:100%; margin-top:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15px; }
+.rb-pod small { color:#FFB81C; font-size:12px; white-space:nowrap; }
+.rb-pod .rb-score { margin-top:2px; color:var(--c); font-size:26px; }
+.rb-pod.p1 .rb-score { font-size:32px; }
+
+/* 第 4 名起：斜切橫條 */
+.rb-row { display:grid; grid-template-columns:44px 46px minmax(0,1fr) auto; align-items:center; gap:10px; min-height:58px; padding:5px 18px 5px 8px; cursor:context-menu; user-select:none; -webkit-touch-callout:none;
+  background:linear-gradient(100deg, #172E5C, #0E2147); clip-path:polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.rb-list .rb-row:nth-child(even) { background:linear-gradient(100deg, #14285A, #0C1D40); }
+.rb-row.me { background:linear-gradient(100deg, #FFB81C 0 6px, #3a3315 6px, #172E5C) !important; }
+.rb-row.top1 .rb-rank { color:#FFB81C; } .rb-row.top2 .rb-rank { color:#D6DDE2; } .rb-row.top3 .rb-rank { color:#D08A4E; }
+.rb-rank { font:400 24px/1 Anton, sans-serif; text-align:center; color:#EADFC8; font-style:italic; }
+.rb-av { position:relative; display:block; width:46px; height:46px; border-radius:50%; overflow:hidden; background:#0B1B3A; border:2px solid rgba(255,184,28,.45); }
+.rb-av::before { content:attr(data-i); position:absolute; inset:0; display:grid; place-items:center; color:#A9B6D1; font-weight:800; font-size:18px; }
+.rb-pod .rb-av::before { font-size:26px; }
+.rb-avatar { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.rb-avatar:not([src]) { visibility:hidden; }
 .rb-who { display:flex; flex-direction:column; min-width:0; }
 .rb-who strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15px; }
-.rb-who small { color:#FFB81C; font-size:12px; }
-.rb-score { font:700 22px Anton, sans-serif; font-style:normal; color:#FFF4DF; }
-.rb-empty { padding:24px 8px; text-align:center; color:#A9B6D1; list-style:none; }
-.rb-me { border-top:1px solid #FFB81C33; } .rb-me p { margin:10px 18px 14px; color:#EADFC8; font-size:13px; }
+.rb-who small { color:#FFB81C; font-size:12px; white-space:nowrap; }
+.rb-need { font-style:normal; color:#A9B6D1; font-size:12px; }
+.rb-score { font:400 22px/1 Anton, sans-serif; font-style:normal; color:#FFF4DF; }
+.rb-empty { padding:40px 8px; text-align:center; color:#A9B6D1; list-style:none; }
+.rb-me { flex:none; padding:8px 14px 10px; background:rgba(8,18,41,.75); border-top:2px solid #FFB81C; }
+.rb-me .rb-row { min-height:52px; }
 
 /* 大廳炫技按鈕（角色下方）＋頭上冒出的動作名稱 */
 /* 按住 T 的炫技輪盤（跟遊戲 .emo-menu 同樣的排法：左、右、上、下），出現在自己頭上 */

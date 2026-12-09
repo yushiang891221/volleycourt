@@ -56,7 +56,7 @@ function selectPage(page) {
 }
 document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => selectPage(b.dataset.page));
 $('tab-team').onclick = () => $('team-open').click();
-$('rank-open').onclick = () => import('./leaderboard.js').then(m => m.openLeaderboard(mode)).catch(() => notice('排行榜載入失敗，請重新整理'));   // WEB-031   // 球隊放上方分頁；底下的球隊鈕藏起來，沿用它的開啟程式
+$('rank-open').onclick = () => import('./leaderboard.js?v=1209e').then(m => m.openLeaderboard(mode)).catch(() => notice('排行榜載入失敗，請重新整理'));   // WEB-031   // 球隊放上方分頁；底下的球隊鈕藏起來，沿用它的開啟程式
 $('start-match').onclick = () => match.state === 'searching' ? api.onCancelMatch(mode) : canLead() && api.onStartMatch(mode);
 $('match-ai').onclick = () => canLead() && api.onStartAI(mode);
 let ratings = null;

@@ -132,18 +132,18 @@ html.m-touch .players .player { padding: 2px 6px !important; }
    要用 html.m-touch 開頭：主題檔（theme-playone-dialogs.css）用 html 開頭，這樣才蓋得過 */
 html.m-touch .vb-settings header small, html.m-touch .jd-top small { display: none !important; }
 html.m-touch .vb-settings header, html.m-touch #equip-panel .eqx-top, html.m-touch #friends-panel .fr-top, html.m-touch #ach-panel .ach-top, html.m-touch #team-hub .th-top, html.m-touch #jersey-designer .jd-top,
-html.m-touch #system-mail .sm-top, html.m-touch #rank-board header {
+html.m-touch #system-mail .sm-top {
   min-height: 0 !important; padding-top: 4px !important; padding-bottom: 4px !important; gap: 8px; }
 html.m-touch .vb-settings h2, html.m-touch #equip-panel .eqx-top h2, html.m-touch #friends-panel .fr-top h2, html.m-touch #ach-panel .ach-top h2, html.m-touch #team-hub .th-top h2, html.m-touch #jersey-designer .jd-top h2,
-html.m-touch #system-mail .sm-top h2, html.m-touch #rank-board h2, html.m-touch #lobby-news h2 {
+html.m-touch #system-mail .sm-top h2, html.m-touch #lobby-news h2 {
   margin: 0 !important; font-size: 17px !important; line-height: 1.2; text-shadow: 2px 2px 0 var(--po-ink, #101723); }
 html.m-touch .vb-settings header button, html.m-touch #equip-panel .eqx-top button, html.m-touch #friends-panel .fr-top button, html.m-touch #ach-panel .ach-top button, html.m-touch #team-hub .th-top button, html.m-touch #jersey-designer .jd-top button,
-html.m-touch #system-mail .sm-close, html.m-touch #rank-board header button {
+html.m-touch #system-mail .sm-close {
   width: 32px !important; height: 32px !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; font-size: 16px !important; line-height: 1 !important; }
 html.m-touch #system-mail .sm-top > span { font-size: 16px; }
 /* 標題列下面的分頁 */
-html.m-touch .vb-settings nav, html.m-touch #team-hub .th-tabs, html.m-touch #jersey-designer .jd-tabs, html.m-touch #rank-board nav, html.m-touch #system-mail .sm-tabs { padding-top: 5px !important; padding-bottom: 5px !important; gap: 5px !important; }
-html.m-touch .vb-settings nav button, html.m-touch #team-hub .th-tabs button, html.m-touch #jersey-designer .jd-tabs button, html.m-touch #rank-board nav button, html.m-touch #system-mail .sm-tabs button,
+html.m-touch .vb-settings nav, html.m-touch #team-hub .th-tabs, html.m-touch #jersey-designer .jd-tabs, html.m-touch #system-mail .sm-tabs { padding-top: 5px !important; padding-bottom: 5px !important; gap: 5px !important; }
+html.m-touch .vb-settings nav button, html.m-touch #team-hub .th-tabs button, html.m-touch #jersey-designer .jd-tabs button, html.m-touch #system-mail .sm-tabs button,
 html.m-touch #equip-panel .eqx-tabs button, html.m-touch #ach-panel .ach-cats button { min-height: 30px !important; padding: 3px 12px !important; font-size: 13px !important; }
 html.m-touch .vb-settings .settings-pages { padding: 4px 16px 10px !important; }
 html.m-touch .vb-settings .settings-row { min-height: 38px !important; padding-top: 4px !important; padding-bottom: 4px !important; font-size: 13px; }
@@ -248,18 +248,31 @@ html.m-touch #system-mail.m-full .sm-tabs { display: none !important; }
 html.m-touch #system-mail.m-full .sm-layout { flex: 1 1 auto; min-height: 0 !important; max-height: none !important; grid-template-columns: 240px minmax(0, 1fr) !important; }
 html.m-touch #system-mail.m-full .sm-list, html.m-touch #system-mail.m-full .sm-detail { min-height: 0; overflow-y: auto; }
 
-/* 天梯排行榜：滿版，2 對 2／6 對 6、全服／好友／球隊放左邊，右邊排行 */
-html.m-touch #rank-board.m-full[open] { display: grid !important; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
-html.m-touch #rank-board.m-full > header { grid-column: 1 / -1; grid-row: 1; }
-html.m-touch #rank-board.m-full > .rb-modes { grid-column: 1; grid-row: 2; }
-html.m-touch #rank-board.m-full > .rb-scopes { grid-column: 1; grid-row: 3; align-self: start; }
-html.m-touch #rank-board.m-full > .rb-modes, html.m-touch #rank-board.m-full > .rb-scopes { flex-direction: column; gap: 4px; padding: 6px !important; border-right: 2px solid var(--pl-line, rgba(255,244,223,.18)); }
-html.m-touch #rank-board.m-full > .rb-modes button, html.m-touch #rank-board.m-full > .rb-scopes button { flex: none; width: 100%; min-height: 34px !important; font-size: 14px; }
-html.m-touch #rank-board.m-full > .rb-hint { grid-column: 2; grid-row: 2; margin: 6px 12px 0; }
-html.m-touch #rank-board.m-full > .rb-list { grid-column: 2; grid-row: 3; min-height: 0; overflow-y: auto; }
-html.m-touch #rank-board.m-full > .rb-me { grid-column: 1 / -1; grid-row: 4; }
-html.m-touch #rank-board.m-full > .rb-scopes { grid-row: 3; }
-html.m-touch #rank-board.m-full { background: #101723 !important; }
+/* 天梯排行榜：滿版。12-09 改版：模式在標題列、全服／好友／球隊放左邊直排，右邊頒獎台＋名單一起捲，自己那條固定在右下 */
+html.m-touch #rank-board.m-full[open] { display:grid !important; grid-template-columns:96px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; box-shadow:none !important; }
+html.m-touch #rank-board.m-full > header { grid-column:1 / -1; grid-row:1; padding:5px 8px 5px 14px !important; }
+html.m-touch #rank-board.m-full h2 { font-size:20px !important; text-shadow:2px 2px 0 #101723; }
+html.m-touch #rank-board.m-full .rb-modes button { min-height:28px !important; padding:0 10px !important; font-size:13px !important; }
+html.m-touch #rank-board.m-full > header form button { width:30px; height:30px; font-size:15px; }
+html.m-touch #rank-board.m-full > .rb-scopes { grid-column:1; grid-row:2 / span 2; flex-direction:column; justify-content:flex-start; gap:4px !important; padding:8px 6px !important; border-bottom:0; border-right:2px solid rgba(255,244,223,.12); }
+html.m-touch #rank-board.m-full > .rb-scopes button { flex:none; width:100%; min-height:36px !important; margin:0; border:0; border-left:3px solid transparent; border-radius:0 4px 4px 0; font-size:14px; }
+html.m-touch #rank-board.m-full > .rb-scopes button[aria-pressed="true"] { border-left-color:#FFB81C; background:rgba(255,184,28,.12); }
+html.m-touch #rank-board.m-full > .rb-body { grid-column:2; grid-row:2; padding:16px 10px 6px; }
+html.m-touch #rank-board.m-full > .rb-me { grid-column:2; grid-row:3; padding:5px 10px 6px; }
+html.m-touch #rank-board.m-full .rb-podium { gap:8px; margin-bottom:8px; }
+html.m-touch #rank-board.m-full .rb-pod { padding:18px 6px 6px; }
+html.m-touch #rank-board.m-full .rb-pod.p1 { padding-top:22px; min-height:128px; } html.m-touch #rank-board.m-full .rb-pod.p2 { min-height:112px; } html.m-touch #rank-board.m-full .rb-pod.p3 { min-height:104px; }
+html.m-touch #rank-board.m-full .rb-pod .rb-av { width:44px; height:44px; } html.m-touch #rank-board.m-full .rb-pod.p1 .rb-av { width:54px; height:54px; }
+html.m-touch #rank-board.m-full .rb-pod strong { margin-top:4px; font-size:13px; }
+html.m-touch #rank-board.m-full .rb-pod small { font-size:11px; }
+html.m-touch #rank-board.m-full .rb-pod .rb-score { font-size:20px; } html.m-touch #rank-board.m-full .rb-pod.p1 .rb-score { font-size:24px; }
+html.m-touch #rank-board.m-full .rb-medal { width:26px; height:26px; font-size:15px; } html.m-touch #rank-board.m-full .rb-pod.p1 .rb-medal { width:30px; height:30px; font-size:18px; }
+html.m-touch #rank-board.m-full .rb-row { grid-template-columns:34px 36px minmax(0,1fr) auto; gap:8px; min-height:44px; padding:3px 14px 3px 6px; }
+html.m-touch #rank-board.m-full .rb-list { gap:4px; }
+html.m-touch #rank-board.m-full .rb-row .rb-av { width:36px; height:36px; }
+html.m-touch #rank-board.m-full .rb-rank { font-size:19px; } html.m-touch #rank-board.m-full .rb-row .rb-score { font-size:18px; }
+html.m-touch #rank-board.m-full .rb-who strong { font-size:13px; } html.m-touch #rank-board.m-full .rb-who small { font-size:11px; }
+html.m-touch #rank-board.m-full .rb-me .rb-row { min-height:40px; }
 
 /* 好友：滿版，左邊名單、右邊私訊 */
 html.m-touch #friends-panel.m-full .fr-cols { flex: 1 1 auto; min-height: 0; grid-template-columns: 260px minmax(0, 1fr) !important; }
@@ -273,7 +286,6 @@ html.m-touch #lobby-news.m-full::backdrop { background: rgba(0,0,0,.55); }
 html.m-touch #lobby-news.m-full h2 { font-size: 20px !important; }
 html.m-touch #lobby-news.m-full h3 { font-size: 17px !important; margin: 14px 0 4px !important; }
 html.m-touch #lobby-news.m-full p { font-size: 15px !important; }
-html.m-touch #rank-board.m-full > header { background: var(--po-band); border-bottom: 2px solid var(--po-ink, #101723); padding-left: 14px !important; padding-right: 10px !important; } html.m-touch #rank-board.m-full h2 { color: var(--po-cream, #FFF4DF) !important; }
 /* 球隊：滿版，分頁放左邊（還沒有分頁時內容佔滿） */
 html.m-touch #team-hub.m-full > form:only-child { display: grid !important; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
 html.m-touch #team-hub.m-full .th-top { grid-column: 1 / -1; grid-row: 1; }
