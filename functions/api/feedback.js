@@ -6,6 +6,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../../js/auth-config.js';
 import { verifiedPlayer } from '../../server/shared/verify-player.mjs';
 import mail from '../../server/shared/feedback-mail.cjs';
+import { DEVICES, MODES, SCREENS, MAX_TEXT, composeFeedback } from '../../js/feedback-options.js';
 
 const reply = (status, body) => new Response(JSON.stringify(body), {
   status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
@@ -23,7 +24,15 @@ export async function onRequest({ request, env }) {
     if (!await verifiedPlayer(token)) return reply(401, { error: '請重新登入後再送出。' });
     let body = null;
     try { body = await request.json(); } catch {}
-    const text = typeof body?.body === 'string' ? body.body.trim() : '';
+    let text = typeof body?.body === 'string' ? body.body.trim() : '';
+    // 12-10 新版面板會帶裝置（必填）、模式、介面；舊版網頁（還沒重新整理）只送 body，照舊收
+    if (body?.device !== undefined) {
+      const list = (v, ok) => Array.isArray(v) && v.length <= ok.length && v.every(x => ok.includes(x)) ? [...new Set(v)] : null;
+      const modes = list(body.modes ?? [], MODES), screens = list(body.screens ?? [], SCREENS);
+      if (!DEVICES.includes(body.device) || !modes || !screens) return reply(400, { error: '請選擇遊玩裝置。' });
+      if ([...text].length < 10 || [...text].length > MAX_TEXT) return reply(400, { error: `描述請填寫 10～${MAX_TEXT} 字。` });
+      text = composeFeedback({ device: body.device, modes, screens, body: text });
+    }
     if ([...text].length < 10 || [...text].length > 2000) return reply(400, { error: '建議內容請填寫 10～2000 字。' });
     if (!mail.configured(env)) return reply(503, { error: '匿名建議信箱尚未開通，請稍後再試。' });
     const result = await fetch(`${SUPABASE_URL}/rest/v1/rpc/submit_feedback`, {

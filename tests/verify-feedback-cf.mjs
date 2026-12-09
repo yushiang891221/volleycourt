@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { onRequest } from '../functions/api/feedback.js';
 const env = { RESEND_API_KEY: 'test-mail', FEEDBACK_FROM: 'Play One <test@example.com>', FEEDBACK_TO: 'owner@example.com', SUPABASE_SERVICE_ROLE_KEY: 'test-service', CRON_SECRET: 'test-cron' };
 const ok = v => ({ ok: true, json: async () => v });
-let awarded = 0, mails = [], mailFail = true, patched = 0;
+let awarded = 0, mails = [], mailFail = true, patched = 0, lastBody = '';
 globalThis.fetch = async (url, init = {}) => {
   url = String(url);
   if (url.endsWith('/auth/v1/user')) return init.headers.Authorization === 'Bearer a.b.c' ? ok({ id: 'player', identities: [{ provider: 'google' }] }) : { ok: false };
-  if (url.endsWith('/rpc/submit_feedback')) return ok(awarded++ ? { submitted: false, alreadySubmitted: true, reward: 0 } : { submitted: true, id: 'r3', reward: 500 });
+  if (url.endsWith('/rpc/submit_feedback')) return lastBody = JSON.parse(init.body).p_body, ok(awarded++ ? { submitted: false, alreadySubmitted: true, reward: 0 } : { submitted: true, id: 'r3', reward: 500 });
   if (url.includes('/emails')) { mails.push(JSON.parse(init.body)); return mailFail ? { ok: false, status: 500, json: async () => ({}) } : ok({ id: 'm1' }); }
   if (url.includes('/anonymous_feedback?') && init.method === 'PATCH') { patched++; return ok(null); }
   if (url.includes('/anonymous_feedback?')) return ok(patched ? [] : [{ id: 'r3', body: '希望改善接球教學的提示方式', created_at: 'now' }]);
@@ -30,6 +30,15 @@ assert.equal(first.code, 200); assert.equal(first.data.reward, 500); assert.equa
 assert.deepEqual(mails[0].to, ['owner@example.com']);
 const again = await call('POST', 'Bearer a.b.c', { body: '希望改善接球教學的提示方式' });
 assert.equal(again.data.alreadySubmitted, true); assert.equal(again.data.reward, 0); assert.equal(mails.length, 1, '已送過不再寄');
+// 新版面板：裝置必填、模式／介面只收清單裡的，選項放在內容最上面
+assert.equal((await call('POST', 'Bearer a.b.c', { device: '平板', body: '希望改善接球教學的提示方式' })).code, 400);
+assert.equal((await call('POST', 'Bearer a.b.c', { device: '手機', modes: ['亂寫'], body: '希望改善接球教學的提示方式' })).code, 400);
+assert.equal((await call('POST', 'Bearer a.b.c', { device: '手機', screens: '大廳', body: '希望改善接球教學的提示方式' })).code, 400);
+assert.equal((await call('POST', 'Bearer a.b.c', { device: '手機', body: 'x'.repeat(1801) })).code, 400);
+assert.equal((await call('POST', 'Bearer a.b.c', { device: '手機', modes: ['積分賽 2v2', '練習模式'], screens: ['大廳'], body: '按跳的時候角色沒有跳起來' })).code, 200);
+assert.equal(lastBody, '裝置：手機\n模式：積分賽 2v2、練習模式\n有問題的介面：大廳\n\n按跳的時候角色沒有跳起來');
+await call('POST', 'Bearer a.b.c', { device: '電腦', body: '按跳的時候角色沒有跳起來' });
+assert.equal(lastBody, '裝置：電腦\n\n按跳的時候角色沒有跳起來');
 mailFail = false;
 const cron = await call('GET', 'Bearer test-cron');
 assert.equal(cron.code, 200); assert.equal(cron.data.sent, 1); assert.equal(patched, 1);
