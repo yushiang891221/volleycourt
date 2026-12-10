@@ -41,7 +41,18 @@ export function createAi(G) {
     if (err < L.out * 0.8 * outK) { if (G.gameRandom() < 0.5) tx = -sd * (9.6 + G.gameRandom() * 1.5); else tz = Math.sign(tz || 1) * (4.9 + G.gameRandom()); }
     else if (err < (L.out * 0.8 + L.net) * outK) net = true;   // 太平，掛網
     const jumpH = type === 'jump' || type === 'jfloat';
-    if (jumpH) { a.vy = aiJump(a, 4.2, 'jserve'); }   // 跳發／跳飄：跳起來在空中打
+    // 12-10 使用者「看隊友拋球都沒看到球從手上離開到發出去」：以前打的那一刻才在空中生出球。改成先拋球（AI_TOSS 秒、pose 25／跳發 26，畫面照這個畫拋起來的球），
+    //   跳發在打之前 0.45 秒起跳（跳到最高點打），時間到才真的發出去；發球的球路、失誤率照舊
+    a.srvPlan = { type, sweet, tx, tz, net, t0: G.VM.t, jumped: false }; a.pose = jumpH ? 26 : 25; a.swingT = AI_TOSS[jumpH ? 1 : 0] + 0.2;
+  }
+  const AI_TOSS = [0.95, 1.05];   // 拋球到打的時間（一般、跳發）；13-match-6v6.js vmTossBall 用同一組
+  function vmAiServeStep(a) {
+    const P = a.srvPlan; if (!P) return;
+    if (G.VM.phase !== 'serve' || G.vmServer() !== a.id) { a.srvPlan = null; a.pose = 0; a.swingT = 0; return; }
+    const { type, sweet, tx: tx0, tz: tz0, net } = P, jumpH = type === 'jump' || type === 'jfloat', e = G.VM.t - P.t0, T = AI_TOSS[jumpH ? 1 : 0];
+    if (jumpH && !P.jumped && e >= T - 0.45 && a.y <= 0) { P.jumped = true; a.vy = aiJump(a, 4.2, 'jserve'); }   // 跳發／跳飄：跳起來在空中打
+    if (e < T) return;
+    a.srvPlan = null; const sd = G.vmSide(a.team), L = aiLv(a); let tx = tx0, tz = tz0;
     const p = new G.THREE.Vector3(...(() => { const [x, z] = G.vmW(a.x - sd * (jumpH ? 0.6 : 0.3), a.z); return [x, jumpH ? 3.25 : 2.6, z]; })()), [wx, wz] = G.vmW(tx, tz);
     const m = G.newBallMesh(); m.position.copy(p); G.ballsGroup.add(m);
     const spd = type === 'jump' ? (sweet ? 28 + G.gameRandom() * 3 : 20 + G.gameRandom() * 5) : type === 'jfloat' ? 15 + G.gameRandom() * 2 : type === 'float' ? 12.5 : 13, g = type === 'jump' ? 14.3 : 9.8;
@@ -76,6 +87,7 @@ export function createAi(G) {
     a.swingT = Math.max(0, a.swingT - dt);
     // 道具模式踩到香蕉滑倒（2026-12-07 使用者）：a.down 秒內躺在地上——不能移動、不能碰球、不能攔網；姿勢 a.downPose（10 魚躍／11、12 側倒）
     const downNow = a.down > 0; if (downNow) { a.down = Math.max(0, a.down - dt); a.kt = Math.max(a.kt || 0, 0.05); a.appr = false; a.tx = a.x; a.tz = a.z; if (a.down > 0) { a.pose = a.downPose || 10; a.swingT = Math.max(a.swingT, 0.02); } else { a.pose = 0; a.swingT = 0; } }
+    if (a.srvPlan) vmAiServeStep(a);   // 拋球中：時間到才發
     if (!downNow && G.VM.phase === 'serve' && G.vmServer() === a.id && G.VM.t > G.VM.serveAt && Math.hypot(a.x - a.tx, a.z - a.tz) < 0.4) { vmAiServe(a); G.VM.serveAt = 1e9; }
     a.extGo = false;
     if (downNow) { /* 滑倒躺在地上：什麼都不做 */ }

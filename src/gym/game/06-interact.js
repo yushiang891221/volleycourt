@@ -1148,7 +1148,7 @@ function updateJumpServe(dt) {
 function jumpServeHit(type, chg = null) {
   const s = walk.jserve; if (!s || s.hit || s.swung || (!walk.air && !s.free) || s.t < JS_REL) return;
   const H = vbHand(), d = s.ball.position.distanceTo(H);
-  walk.swing = { t: 0, tip: false, done: true, doneT: 0, prev: null }; pose = 'swing';   // 揮臂動作
+  walk.swing = { t: 0, tip: false, done: true, doneT: 0, prev: null }; pose = 'swing'; hands.visible = true;   // 揮臂動作（12-10：站著打時手原本藏著，第一人稱揮臂看不到手）
   if (d > 1.1) { if (!s.pend) s.pend = { type, t: s.t, chg }; return; }   // 按早了：先不算揮空，0.5 秒內球掉到手邊就自動打
   const q = clamp(1 - (Math.max(0, d - 0.3) / 0.8) * 0.65, 0.3, 1);
   s.hit = true; s.hitT = s.t; s.ball.material = ballMat;

@@ -283,6 +283,17 @@ function vmAiPlayback(a, dt, now, ox, oz) {
   a.y = y;
   return [x, z];
 }
+// 12-10 使用者「看隊友拋球都沒看到球從手上離開到發出去」：電腦發球先拋球（engine/ai.js srvPlan，pose 25／跳發 26），
+//   這裡畫拋起來的那顆球：從手上（身前 0.25 m、1.25 m 高）拋起，AI_TOSS_T 秒後剛好掉到擊球點（跟 engine/ai.js 發球出手的位置一樣），真的球就從那裡出去
+const AI_TOSS_T = [0.95, 1.05];   // 跟 engine/ai.js AI_TOSS 同一組
+function vmTossBall(a, av, jump, e) {
+  const T = AI_TOSS_T[jump ? 1 : 0];
+  if (e < 0 || e > T + 0.02) { if (a._toss) { if (a._toss.visible) a._tossEnd = performance.now(); a._toss.visible = false; } a._tossP0 = null; return; }
+  if (!a._toss) { a._toss = newBallMesh(); a._toss.userData.held = true; scene.add(a._toss); }
+  if (!a._tossP0 || e < 0.05) { const sd = vmSide(a.team), [x0, z0] = vmW(0, 0), [x1, z1] = vmW(-sd, 0); a._tossP0 = { x: av.g.position.x, z: av.g.position.z, dx: x1 - x0, dz: z1 - z0 }; }
+  const P = a._tossP0, f0 = 0.25, f1 = jump ? 0.6 : 0.3, y0 = 1.25, y1 = jump ? 3.25 : 2.6, u = e / T, vy0 = (y1 - y0 + 4.9 * T * T) / T, f = f0 + (f1 - f0) * u;
+  a._toss.position.set(P.x + P.dx * f, y0 + vy0 * e - 4.9 * e * e, P.z + P.dz * f); a._toss.visible = true;
+}
 function vmRenderAi(dt) {
   const k = 1 - Math.exp(-dt * 12);
   for (const a of VM.ai.values()) {
@@ -315,6 +326,12 @@ function vmRenderAi(dt) {
     }
     if (P2 === 9 && a.bs) { const [ox, oz] = vmW(0, a.bs), [cx, cz] = vmW(0, 0), r = av.g.rotation.y; pz = avBlockPose((ox - cx) * -Math.cos(r) + (oz - cz) * Math.sin(r)); }   // 攔網雙手往左右移（換算成人物的右手邊）
     if (P2 === 4 && a.y <= 0.05 && a.swingT > 0.3) pz = avMix(AVP.serveToss, AVP.spikeHit, 0.6);
+    av._srvBall = null;
+    if ((P2 === 25 || P2 === 26) && VM.phase === 'serve') { const jp = P2 === 26, Tt = AI_TOSS_T[jp ? 1 : 0], e = VM.host ? Tt + 0.2 - a.swingT : a.poseT; vmTossBall(a, av, jp, e);
+      if (jp && a.y > 0.05) pz = AVP.airUp;
+      if (a._toss?.visible && e > Tt - 0.35) { pz = avMix(pz, AVP.spikeHit, clamp((e - Tt + 0.35) / 0.25, 0, 1)); av._srvBall = a._toss; }   // 打之前 0.35 秒：揮臂手舉到球那邊（js/avatar-real.js spikeOnBall）
+    } else if (a._toss) { if (a._toss.visible) a._tossEnd = performance.now(); a._toss.visible = false; }
+    if (P2 === 4 && performance.now() - (a._tossEnd || -1e9) < 200 && VM.ball && balls.includes(VM.ball)) av._srvBall = VM.ball.m;   // 剛發出去那一下：手還貼著球
     av.fall = P2 >= 10 && P2 <= 12 ? { a: 1, d: DIVE_D[P2 - 10], t: VM.host ? 1.25 - a.swingT : a.poseT } : P2 === 24 ? { a: 1, d: 0, fish: 'slip', t: VM.host ? 1.25 - a.swingT : a.poseT } : null;   // 撲救：整個人往撲的方向倒
     avDrive(av, pz, kk, sp, a.y > 0.05);
   }
