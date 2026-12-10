@@ -546,6 +546,7 @@ export function createAi(G) {
     const b = G.VM.ball, [wx, wz] = G.vmW(targetX, targetZ), [ax0, az0] = G.vmW(a.x, a.z);
     const p = kind === 'bump' ? b.m.position.clone() : b.m.position.clone().lerp(new G.THREE.Vector3(ax0, a.y + (kind === 'set' ? 2.35 : 0.75), az0).lerp(b.m.position, 0.25), 0.65);   /* 12-10：下手接球（含撲救）碰球點已經是前臂上 → 球從碰到的地方出發（以前往身體拉 65%，現在會看到球瞬間跳向胸口） */
     b.mine = false; b.setT = kind === 'set' ? performance.now() : 0; aiPay(a, kind === 'set' ? 'set' : 'bump');
+    if (kind === 'bump' && (pose === 3 || pose === 19) && b.m.position.y - a.y > 1.95) pose = 2;   // 12-10 使用者「電腦也要用正確部位碰球」：頭頂以上的球用下手墊，前臂（腰的高度）碰不到、手離球 30～55 cm → 畫成上手傳（姿勢 2）；球路、品質照舊
     a.pose = pose; a.swingT = 0.4; a.reactAt = G.VM.t + 0.25;
     G.vbLaunch(b, p, new G.THREE.Vector3((wx - p.x) / T, (ty - p.y) / T + 4.9 * T, (wz - p.z) / T), kind, 0.85, false, a.id);   // a.id：誰碰的（隊友同時碰到會接噴）
     if (kind === 'set') G.vbMarkSet(b);

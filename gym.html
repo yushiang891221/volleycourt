@@ -8992,6 +8992,25 @@ addEventListener('resize', () => { if (rankedPreview) window.renderRankedLoading
 setRealObstacles(() => state ? state.items.filter((it) => { const def = CAT[it.type]; return def && def.court && (it.mode === 'lines' ? def.court : it.use || def.court) === 'vb' && !STOW.has(it.id); }).map((it) => [...toWorldOf(it, 0, -5.5), ...toWorldOf(it, 0, 5.5), 2.43]) : []);
 // 墊球時身邊最近的球（畫面上的球心，0.95 m 內才算；兩肩中間量）
 const RB_S = new THREE.Vector3(), RB_P = new THREE.Vector3();
+// 12-10 使用者「電腦也要用正確部位碰球」：電腦接球、攔網、舉球常在球離身體 0.9～1.1 m 時碰（判定照舊），手臂搆不到 →
+//   觸球動作中（av._tk，扣球除外：spikeOnBall 自己補）照球路預測 0.3 秒內最靠近兩肩中間的那一點；剛碰完 0.15 秒用碰球那一點（js/avatar-real.js 身體往那邊跨）
+const ST_P = new THREE.Vector3(), ST_F = new THREE.Vector3();
+function realStepBall(av) {
+  av._stepW = 0; if (!av.arms || !av._tk || av._tk === 'spike') return null;
+  av.arms[0].getWorldPosition(RB_S).add(av.arms[1].getWorldPosition(RB_P)).multiplyScalar(0.5);
+  const now = performance.now(); let best = null;
+  for (const m of LIVE_BALLS) {
+    const U = m.userData; if (!m.parent || !ballShown(m) || U.held) continue;
+    if (U.lock && U.lock.av === av && now - U.lock.t0 < 150) { best = (av._stb || (av._stb = new THREE.Vector3())).copy(U.lock.C); av._stepW = 1; break; }
+    const hv = U.hv; if (!hv || hv.lengthSq() < 1) continue; m.updateWorldMatrix(true, false); ST_F.setFromMatrixPosition(m.matrixWorld);
+    let dc = ST_F.distanceTo(RB_S), tc = -1;
+    for (let t = 0.02; t <= 0.3; t += 0.02) { ST_P.set(ST_F.x + hv.x * t, ST_F.y + hv.y * t - 4.9 * t * t, ST_F.z + hv.z * t); const d = ST_P.distanceTo(RB_S); if (d < dc) { dc = d; tc = t; } }
+    if (tc < 0 || dc > 1.8) continue;   // 正在飛走、或不會靠近
+    let w = 1 - tc / 0.3; w = w * w * (3 - 2 * w); if (w <= av._stepW) continue;
+    av._stepW = w; best = (av._stb || (av._stb = new THREE.Vector3())).set(ST_F.x + hv.x * tc, ST_F.y + hv.y * tc - 4.9 * tc * tc, ST_F.z + hv.z * tc);
+  }
+  return best;
+}
 // 12-10 扣球：離揮臂那邊肩膀 1.3 m 內最近的球（只動畫面：手伸到球上）
 function realSpikeBall(av) {
   if (!av.arms) return null; av.arms[0].getWorldPosition(RB_S);
@@ -9022,6 +9041,7 @@ function realSync() {
     if (!vis) continue;
     const dt = Math.min(0.1, (now - (av._rt || now)) / 1000); av._rt = now;
     av._sball = av.real ? (av._srvBall ? av._srvBall.position : av._tk === 'spike' ? realSpikeBall(av) : null) : null;   /* 12-10 發球：拋起來的球（av._srvBall，13-match-6v6.js vmTossBall、自己發球 06-interact.js） */   /* 扣球：揮臂手找球（js/avatar-real.js spikeOnBall） */
+    av._stepB = av.real ? realStepBall(av) : null;
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
     try { driveReal(av, dt); } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
     if (av._held && av._held.visible) { avHeldBall(av, av._held.position); av._held.userData.held = true; }   // 手上的球：模型擺好姿勢後放到手掌中間（影子才會在手上）

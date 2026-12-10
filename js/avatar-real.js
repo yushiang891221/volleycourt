@@ -1347,13 +1347,14 @@ export function driveReal(av, dt) {
   // 3a. 舉球：兩手直接包住真正的球。公仔比較矮、手比較低，照公仔的手會把手拉到臉旁邊、碰完球像舉雙手投降（2026-12-01 實拍發現）
   //   球離肩膀超過手臂長度就照姿勢等球，進到手臂範圍才慢慢貼上去
   const setB = tk === 'set' && av._reachB ? av._reachB : null;
-  // 12-10 使用者「四個動作都要用正確部位接觸」：電腦舉球在球最靠近手的那一格碰，球常在肩膀前 0.8～0.9 m（手臂約 0.55 m），手指離球 9～14 cm
-  //   → 球在手臂外時身體往球那邊挪（水平最多 0.3 m、往上最多 0.15 m，像跨一步、墊腳），兩手才包得到球；舉完慢慢回來。只動畫面，判定、球路不變
-  { const sh = V(0, 0, 0);
-    if (setB && w > 0.02) {
+  // 12-10 使用者「四個動作都要用正確部位接觸」「電腦也修好」：電腦舉球、接球、攔網常在球離肩膀 0.8～1.1 m 時碰（手臂約 0.55 m），手離球 9～130 cm
+  //   → 球在手臂外時身體往球那邊挪（水平最多 0.5 m、往上最多 0.15 m／空中 0.3 m，像跨一步、墊腳），手才碰得到球；碰完慢慢回來。只動畫面，判定、球路不變
+  //   舉球對準真正的球（setB），其他動作對準 07-net.js realStepBall 預測的碰球點（av._stepB）；扣球由 spikeOnBall 自己補
+  { const sh = V(0, 0, 0), tgt = setB && w > 0.02 ? setB : av._stepB, tw = setB && w > 0.02 ? Math.min(1, w * 1.5) : (av._stepW || 0);
+    if (tgt && tw > 0.01) {
       const mid = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5), arm = wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l));
-      const D = setB.clone().sub(mid), dl = D.length() - arm - 0.02 * ds;
-      if (dl > 0) { sh.copy(D).setLength(dl); sh.y = Math.max(0, Math.min(0.15, sh.y)); const hl = Math.hypot(sh.x, sh.z); if (hl > 0.3) { sh.x *= 0.3 / hl; sh.z *= 0.3 / hl; } sh.multiplyScalar(Math.min(1, w * 1.5)); }
+      const D = tgt.clone().sub(mid), dl = D.length() - arm - 0.02 * ds, air = Math.max(0, av.body ? av.body.position.y : 0) > 0.05;
+      if (dl > 0) { sh.copy(D).setLength(dl); sh.y = Math.max(0, Math.min(air ? 0.3 : 0.15, sh.y)); const hl = Math.hypot(sh.x, sh.z); if (hl > 0.5) { sh.x *= 0.5 / hl; sh.z *= 0.5 / hl; } sh.multiplyScalar(tw); }
     }
     const sv = R.stV || (R.stV = V(0, 0, 0)); sv.lerp(sh, Math.min(1, dt * (sh.lengthSq() > sv.lengthSq() ? 25 : 6)));
     if (sv.lengthSq() > 4e-6) { const pw = R.root.getWorldPosition(new THREE.Vector3()).add(sv); R.root.position.copy(R.root.parent.worldToLocal(pw)); R.root.updateMatrixWorld(true); } }
@@ -1380,6 +1381,19 @@ export function driveReal(av, dt) {
     ikArm(B, sd, av.hands[i].getWorldPosition(new THREE.Vector3()), av.elbows[i].getWorldPosition(new THREE.Vector3()));
     B['upperarm_' + sd].quaternion.slerpQuaternions(q0[0], B['upperarm_' + sd].quaternion.clone(), w); B['lowerarm_' + sd].quaternion.slerpQuaternions(q0[1], B['lowerarm_' + sd].quaternion.clone(), w);
     B['upperarm_' + sd].updateMatrixWorld(true); setWorldQ(B['hand_' + sd], hq);
+  }
+  // 3b. 12-10 使用者「電腦也要用正確部位碰球」：攔網兩手照姿勢舉高，球從手旁邊 0.4～1 m 過也算攔到（判定照舊），手離球 25～70 cm
+  //   → 攔網時球靠近（07-net.js realStepBall 的預測碰球點），兩手往球朝自己那一面伸（掌心貼球、兩手分開一個手掌寬）
+  if (tk === 'block' && av._stepB && (av._stepW || 0) > 0.01) {
+    const P0 = av._stepB, SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r), side = SL.clone().sub(SR).setY(0).normalize(), mid = SL.clone().add(SR).multiplyScalar(0.5);
+    const toMe = mid.clone().sub(P0).setY(0); if (toMe.lengthSq() < 1e-6) toMe.copy(side).cross(V(0, 1, 0)); toMe.normalize();
+    for (const sd of ['r', 'l']) {
+      const sx = sd === 'l' ? 1 : -1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = sx > 0 ? SL : SR;
+      const tgt = P0.clone().addScaledVector(toMe, (0.105 + 0.05) * ds).addScaledVector(side, sx * 0.1 * ds).add(V(0, -0.06 * ds, 0)), pole = S.clone().addScaledVector(side, sx * 0.4).add(V(0, -0.3, 0));
+      const q0 = [up.quaternion.clone(), lo.quaternion.clone()], hq = ha.getWorldQuaternion(new THREE.Quaternion());
+      ikArm(B, sd, tgt, pole); const q1 = [up.quaternion.clone(), lo.quaternion.clone()], k = Math.min(1, av._stepW);
+      up.quaternion.slerpQuaternions(q0[0], q1[0], k); lo.quaternion.slerpQuaternions(q0[1], q1[1], k); up.updateMatrixWorld(true); setWorldQ(ha, hq);
+    }
   }
   // 4. 手指
   const hk = TOUCH_HAND[tk] || 'natural';
