@@ -7358,7 +7358,7 @@ function fpRealArms() {
   }
   if (!FP_REAL.R) return;
   const of = (arm) => ({ S: arm.sh, E: arm.cur.e, W: arm.cur.w, F: arm.cur.f, N: arm.cur.n });
-  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt, { lead: !!(walk.swing && !walk.swing.done), stop: FP_HIT.stop > 0, kick: FP_HIT, track: FP_CUP.w, bumpLift: fpBumpLift(), bball: fpBumpBall(), grip: FP_CUP.w > 0.01 && FP_CUP.ball && (pose === 'set' && FP_CUP.c.copy(fpCupAt(FP_CUP.ball)), FP_CUP),   /* 推出去之後：手停在碰球那一刻包球的位置慢慢張開，球自己飛走（跟著球往上，手臂會被拉進畫面） */ snap: gap > 0.15 });   /* FP_HIT＝被球撞到的反彈（11-volley-control） */
+  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt, { lead: !!(walk.swing && !walk.swing.done), stop: FP_HIT.stop > 0, kick: FP_HIT, track: FP_CUP.w, bumpLift: fpBumpLift(), bball: fpBumpBall(), sball: fpSpikeBall(), grip: FP_CUP.w > 0.01 && FP_CUP.ball && (pose === 'set' && FP_CUP.c.copy(fpCupAt(FP_CUP.ball)), FP_CUP),   /* 推出去之後：手停在碰球那一刻包球的位置慢慢張開，球自己飛走（跟著球往上，手臂會被拉進畫面） */ snap: gap > 0.15 });   /* FP_HIT＝被球撞到的反彈（11-volley-control） */
 }
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 // 姿勢（鏡頭座標：x 右、y 上、z 往後；鏡頭看 -z）。e 手肘、w 手腕、f 手指方向、n 掌心方向、c 手指彎曲
@@ -7443,7 +7443,7 @@ function fpSetCup() {
   // 手型直接包在球現在的位置（畫面上的球，碰球時往手上挪的那一點也算）：球往下掉，手就跟著往額頭靠，不會讓球穿過手指
   //   球心要在畫畫面前、球移動完之後才算（fpCupAt）：這裡算的時候球還沒動，手會晚球一格（球一格掉 7 公分）
   //   球還在手臂搆不到的地方：手先不包（不然整條手臂被拉過去，肩膀、袖子跑進畫面）
-  const dReach = fpCupAt(b).distanceTo(_cupS.set(0, -0.27, 0.06)), wr = w * sm(0.76, 0.66, dReach); if (wr < 0.01) return null;
+  const dReach = fpCupAt(b).distanceTo(_cupS.set(0, -0.07, 0.16))   /* 12-10：包球時肩膀往上藏到鏡頭旁邊（js/fp-arms.js），以前從眼睛下方 27 cm 算，額頭上方的球常常只有一隻手碰到 */, wr = w * sm(0.76, 0.66, dReach); if (wr < 0.01) return null;
   FP_CUP.ballT = performance.now(); FP_CUP.w0 = wr;
   return { w: wr, ball: b, b: _cupB, open: 1 - sm(0.035, -0.01, t) };   // open：球進手裡之前手指張開一點
 }
@@ -7454,6 +7454,13 @@ function cupPose(tgt, cup, side) {   // 手腕在球的後下方兩側、手指�
 // 接球手臂的角度（2026-12-06 使用者）：照 vbRecvArmDeg（按 V 後 0.6 秒從往前下 43 度抬到平），手在畫面上跟著抬
 // 第一人稱接球：身邊 1.1 m 內最近的球（畫面上的球心、半徑、往上還往下）→ fp-arms.js fpBumpOnBall 把手平台貼過去
 const FPB = { p: new THREE.Vector3(), r: 0, vy: 0 };
+// 12-10 第一人稱扣球：揮臂時離鏡頭 1.6 m 內最近的球（js/fp-arms.js 讓手掌貼到球後面）
+const FPSB = { p: new THREE.Vector3(), r: 0 };
+function fpSpikeBall() {
+  if (!(pose === 'swing' || pose === 'cock') || !walk.swing) return null;
+  let best = null, bd = 1.6; for (const b of balls) { if (b.rest > 0.3 || !b.m.parent) continue; const d = b.m.position.distanceTo(camera.position); if (d < bd) { bd = d; best = b; } }
+  if (!best) return null; best.m.updateWorldMatrix(true, false); FPSB.p.setFromMatrixPosition(best.m.matrixWorld); FPSB.r = BALL_R * BALL_VIS; return FPSB;
+}
 function fpBumpBall() {
   if (!(pose === 'bump' || pose === 'bumpHit') || !walk.recv) return null;   // 撲救也算（12-10）
   let best = null, bd = 1.6; for (const b of balls) { if (b.rest > 0.3 || !b.m.parent) continue; const d = b.m.position.distanceTo(camera.position); if (d < bd) { bd = d; best = b; } }

@@ -1462,11 +1462,19 @@ function spikeOnBall(av, R, dt, ds, gs, jy) {
   const sv = R.skV || (R.skV = new THREE.Vector3()); sv.lerp(sh, Math.min(1, dt * (sh.lengthSq() > sv.lengthSq() ? 30 : 6))); R.skUp = sv.length();
   if (R.skUp > 0.002) { const pw = R.root.getWorldPosition(new THREE.Vector3()).add(sv); R.root.position.copy(R.root.parent.worldToLocal(pw)); R.root.updateMatrixWorld(true); }
   if (!bb || R.skW < 0.01) return;
-  const S2 = wpos(B.upperarm_r), Rv = (av._bballR || 0.105) + 0.07 * ds, Wt = bb.clone().sub(bb.clone().sub(S2).normalize().multiplyScalar(Rv));
+  //   掌心貼在球的後上方、朝球要飛的方向（身體前方往下），手指順著手臂；以前用揮臂姿勢原本的手腕方向，碰到球的是彎著的手背（12-10 實拍）
+  const S2 = wpos(B.upperarm_r), Rb = av._bballR || 0.105, fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
+  const hit = fwd.clone().add(new THREE.Vector3(0, -0.45, 0)).normalize(), Pc = bb.clone().addScaledVector(hit, -(Rb + 0.015 * ds));
+  const f = Pc.clone().sub(S2).normalize(), Wt = Pc.clone().addScaledVector(f, -0.085 * ds);
   const up0 = B.upperarm_r, lo0 = B.lowerarm_r, hq = B.hand_r.getWorldQuaternion(new THREE.Quaternion()), q0 = [up0.quaternion.clone(), lo0.quaternion.clone()];
   ikArm(B, 'r', Wt, wpos(B.lowerarm_r).add(new THREE.Vector3(0, -0.15, 0)));
   up0.quaternion.slerpQuaternions(q0[0], up0.quaternion.clone(), R.skW); lo0.quaternion.slerpQuaternions(q0[1], lo0.quaternion.clone(), R.skW);
-  up0.updateMatrixWorld(true); setWorldQ(B.hand_r, hq);
+  up0.updateMatrixWorld(true);
+  const Rr = R.T.handRest && R.T.handRest.r; if (!Rr) { setWorldQ(B.hand_r, hq); return; }
+  const fa = wpos(B.hand_r).sub(wpos(B.lowerarm_r)).normalize().lerp(f, 0.5).normalize(), nt = hit.clone().addScaledVector(fa, -hit.dot(fa)).normalize();
+  const mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(fa, nt, new THREE.Vector3().crossVectors(fa, nt));
+  const want = new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose()));
+  setWorldQ(B.hand_r, hq.slerp(want, R.skW));
 }
 function bumpOnBall(av, R, dt) {
   const bb = av._bball, bw = Math.max(R.bumpW || 0, av._db ? Math.min(1, av._dbw || 0) : 0), B = R.B;   // 撲救（diveBump 把手指向球心）也一起修：av._dbw＝撲救平台對球的程度
