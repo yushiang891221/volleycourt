@@ -1367,6 +1367,7 @@ export function driveReal(av, dt) {
     B['upperarm_' + sd].quaternion.slerpQuaternions(q0[0], B['upperarm_' + sd].quaternion.clone(), w); B['lowerarm_' + sd].quaternion.slerpQuaternions(q0[1], B['lowerarm_' + sd].quaternion.clone(), w);
     B['upperarm_' + sd].updateMatrixWorld(true); setWorldQ(B['hand_' + sd], hq);
   }
+  spikeOnBall(av, R, dt, ds, gs, jy);
   // 4. 手指
   const hk = TOUCH_HAND[tk] || 'natural';
   for (const sd of ['l', 'r']) { const qs = T.hands[hk][sd]; FINGER_BONES(sd).forEach((n, j) => B[n].quaternion.copy(qs[j])); }
@@ -1446,6 +1447,27 @@ export function driveReal(av, dt) {
 // 12-10 使用者「接球要確實打在前臂平台上、不穿模」（撲救也是）：墊球／撲救手型擺好之後，身邊有球（av._bball＝07-net.js realSync 找的、畫面上的球心；av._bballR＝畫面上的球半徑）
 //   就把兩隻手（整個平台）繞兩肩連線轉，讓球的表皮剛好貼在前臂上面（球心在前臂中心線上方「球半徑＋前臂半徑」）。球越近越貼（0.95 m 外不管）。只動畫面
 const BUMP_ARM_R = 0.035;
+// 12-10 使用者「扣球手有沒有真的碰到球」：揮臂動作照時間播，碰球那一格手常常還在頭後面（實測手離球 25～80 cm）。
+//   扣球時球進到揮臂那邊肩膀 1.3 m 內：手腕直接伸到球的表皮（掌心貼球）；手臂伸直還差的高度，人在空中往上補（最多 0.35 m）。只動畫面，判定、球路不變
+function spikeOnBall(av, R, dt, ds, gs, jy) {
+  const bb = av._sball, B = R.B, S = wpos(B.upperarm_r);
+  let k = 0; if (bb && av._tk === 'spike') k = Math.max(0, Math.min(1, (1.3 - bb.distanceTo(S)) / 0.35));
+  R.skW = (R.skW || 0) + (k - (R.skW || 0)) * Math.min(1, dt * (k > (R.skW || 0) ? 30 : 8));
+  const sh = new THREE.Vector3();   // 手臂伸直還差的部分：人在空中往球那邊補（往上最多 0.45 m、水平最多 0.35 m）
+  if (bb && R.skW > 0.01 && jy > 0.05) {
+    const Lr = (S.distanceTo(wpos(B.lowerarm_r)) + wpos(B.lowerarm_r).distanceTo(wpos(B.hand_r))) * 0.99, Rv = (av._bballR || 0.105) + 0.07 * ds;
+    const D = bb.clone().sub(S), dl = D.length() - Rv - Lr;
+    if (dl > 0) { sh.copy(D).setLength(dl); sh.y = Math.max(0, Math.min(0.45, sh.y)); const hl = Math.hypot(sh.x, sh.z); if (hl > 0.35) { sh.x *= 0.35 / hl; sh.z *= 0.35 / hl; } sh.multiplyScalar(Math.min(1, R.skW * 1.5)); }
+  }
+  const sv = R.skV || (R.skV = new THREE.Vector3()); sv.lerp(sh, Math.min(1, dt * (sh.lengthSq() > sv.lengthSq() ? 30 : 6))); R.skUp = sv.length();
+  if (R.skUp > 0.002) { const pw = R.root.getWorldPosition(new THREE.Vector3()).add(sv); R.root.position.copy(R.root.parent.worldToLocal(pw)); R.root.updateMatrixWorld(true); }
+  if (!bb || R.skW < 0.01) return;
+  const S2 = wpos(B.upperarm_r), Rv = (av._bballR || 0.105) + 0.07 * ds, Wt = bb.clone().sub(bb.clone().sub(S2).normalize().multiplyScalar(Rv));
+  const up0 = B.upperarm_r, lo0 = B.lowerarm_r, hq = B.hand_r.getWorldQuaternion(new THREE.Quaternion()), q0 = [up0.quaternion.clone(), lo0.quaternion.clone()];
+  ikArm(B, 'r', Wt, wpos(B.lowerarm_r).add(new THREE.Vector3(0, -0.15, 0)));
+  up0.quaternion.slerpQuaternions(q0[0], up0.quaternion.clone(), R.skW); lo0.quaternion.slerpQuaternions(q0[1], lo0.quaternion.clone(), R.skW);
+  up0.updateMatrixWorld(true); setWorldQ(B.hand_r, hq);
+}
 function bumpOnBall(av, R, dt) {
   const bb = av._bball, bw = Math.max(R.bumpW || 0, av._db ? Math.min(1, av._dbw || 0) : 0), B = R.B;   // 撲救（diveBump 把手指向球心）也一起修：av._dbw＝撲救平台對球的程度
   //   球碰完往上飛就不再追：手停在碰到那一刻的角度、0.3 秒放開（不然手一直跟著球，看起來像球沿著手臂滾上去）

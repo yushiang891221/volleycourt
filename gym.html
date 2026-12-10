@@ -8946,6 +8946,13 @@ addEventListener('resize', () => { if (rankedPreview) window.renderRankedLoading
 setRealObstacles(() => state ? state.items.filter((it) => { const def = CAT[it.type]; return def && def.court && (it.mode === 'lines' ? def.court : it.use || def.court) === 'vb' && !STOW.has(it.id); }).map((it) => [...toWorldOf(it, 0, -5.5), ...toWorldOf(it, 0, 5.5), 2.43]) : []);
 // 墊球時身邊最近的球（畫面上的球心，0.95 m 內才算；兩肩中間量）
 const RB_S = new THREE.Vector3(), RB_P = new THREE.Vector3();
+// 12-10 扣球：離揮臂那邊肩膀 1.3 m 內最近的球（只動畫面：手伸到球上）
+function realSpikeBall(av) {
+  if (!av.arms) return null; av.arms[0].getWorldPosition(RB_S);
+  let best = null, bd = 1.3;
+  for (const m of LIVE_BALLS) { if (!m.parent || !ballShown(m) || m.userData.held) continue; m.updateWorldMatrix(true, false); RB_P.setFromMatrixPosition(m.matrixWorld); const d = RB_P.distanceTo(RB_S); if (d < bd) { bd = d; best = (av._sbv || (av._sbv = new THREE.Vector3())).copy(RB_P); } }
+  return best;
+}
 function realBumpBall(av) {
   if (!av.arms) return null; av.arms[0].getWorldPosition(RB_S).add(av.arms[1].getWorldPosition(RB_P)).multiplyScalar(0.5);
   let best = null, bd = 0.95;
@@ -8968,6 +8975,7 @@ function realSync() {
     if (!o) { if (av._rgone == null) av._rgone = now; else if (now - av._rgone > 10000) REAL_AVS.delete(av); continue; } av._rgone = null;
     if (!vis) continue;
     const dt = Math.min(0.1, (now - (av._rt || now)) / 1000); av._rt = now;
+    av._sball = av._tk === 'spike' && av.real ? realSpikeBall(av) : null;   /* 扣球：揮臂手找球（js/avatar-real.js spikeOnBall） */
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
     try { driveReal(av, dt); } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
     if (av._held && av._held.visible) { avHeldBall(av, av._held.position); av._held.userData.held = true; }   // 手上的球：模型擺好姿勢後放到手掌中間（影子才會在手上）

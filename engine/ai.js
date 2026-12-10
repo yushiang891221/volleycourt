@@ -339,6 +339,23 @@ export function createAi(G) {
     { const pr = G.vmPredL(B, 0.5) || { x: B.x, z: B.z }; let dx = pr.x - a.x, dz = pr.z - a.z; const d0 = Math.hypot(dx, dz) || 1; dx /= d0; dz /= d0;
       const d = Math.max(0, d0 - 0.55), sp = G.clamp(d / 0.4, 3.5, 7.5); a.vx = dx * sp; a.vz = dz * sp; a.kt = Math.max(a.kt || 0, 0.45); a.tx = pr.x - dx * 0.55; a.tz = pr.z - dz * 0.55; }
     AI_RCV.set(a, { go: () => { const st = a.swingT; go(); a.swingT = Math.max(0.4, st); a.pose = pose; }, dive: true, t0: G.VM.t, dq: null, b: G.VM.touch.n + ':' + G.VM.touch.team }); }
+  // 12-10 使用者「舉球、扣球手有沒有真的碰到球」：電腦以前球一掉到 2.6 m 就舉，真人模型兩手在額頭前上方約 2.15 m（球高了 40 多 cm、手搆不到）。
+  //   改成等球到手（身體往球的方向 0.25 m、離腳 2.15 m）：下一格會變遠＝現在最近就舉；球掉太低、等太久也直接舉。只改什麼時候碰，舉出去的球路照舊算
+  const AI_SET = new WeakMap();
+  function aiSetReady(a, B) {
+    const key = G.VM.touch.n + ':' + G.VM.touch.team; let w = AI_SET.get(a); if (!w || w.b !== key || G.VM.t - w.tl > 0.1) { w = { b: key, t0: G.VM.t }; AI_SET.set(a, w); } w.tl = G.VM.t;   // 中間斷掉（別球、換回合）就重新計時
+    const dx = B.x - a.x, dz = B.z - a.z, dh = Math.hypot(dx, dz) || 1, hx = a.x + dx / dh * Math.min(0.25, dh), hz = a.z + dz / dh * Math.min(0.25, dh), hy = a.y + 2.15, h = 1 / 60;
+    const f = (x, y, z) => Math.hypot(x - hx, y - hy, z - hz), dq = f(B.x, B.y, B.z), dn = f(B.x + B.vx * h, B.y + B.vy * h, B.z + B.vz * h);
+    return dq < 0.1 || dn > dq || B.y < hy - 0.2 || G.VM.t - w.t0 > 0.6;
+  }
+  //   扣球也一樣：以前球在水平 1 m 內、掉到手的高度就扣，實測球還在肩膀前 95 cm（手臂才 64 cm）。改成等球到手前面（往球 0.35 m、離腳 2.35 m）最近那一格才扣
+  const AI_SPK = new WeakMap();
+  function aiSpkReady(a, B) {
+    const key = G.VM.touch.n + ':' + G.VM.touch.team; let w = AI_SPK.get(a); if (!w || w.b !== key || G.VM.t - w.tl > 0.1) { w = { b: key, t0: G.VM.t }; AI_SPK.set(a, w); } w.tl = G.VM.t;
+    const dx = B.x - a.x, dz = B.z - a.z, dh = Math.hypot(dx, dz) || 1, hx = a.x + dx / dh * Math.min(0.35, dh), hz = a.z + dz / dh * Math.min(0.35, dh), hy = a.y + 2.35, h = 1 / 60;
+    const f = (x, y, z) => Math.hypot(x - hx, y - hy, z - hz), dq = f(B.x, B.y, B.z), dn = f(B.x + B.vx * h, B.y + (B.vy - 9.8 * h) * h, B.z + B.vz * h);
+    return dq < 0.12 || dn > dq || B.y < 2.1 || G.VM.t - w.t0 > 0.3;
+  }
   function vmAiRole(a, P, B, sd) {
     const st = P.stage;
     if (G.VM.touch.team === a.team && G.VM.touch.last === a.id && G.VM.touch.n > 0) { if (G.VM.six) { const f = vm6Spot(a.team, a.id, 'attack'); a.tx = f.x; a.tz = f.z; } else if (st === 1 && P.setter !== a.id) { a.tx = G.vmSide(a.team) * 4.0; a.tz = G.clamp(a.z, -3.5, 3.5); } return; }   // 接完球退到網後 4 m 準備助跑
@@ -413,6 +430,7 @@ export function createAi(G) {
           vmAiTouch(a, -sd * 3, (G.gameRandom() - 0.5) * 0.6, G.BALL_R, T, 0.05, 'tip', 2, true); return;
         }
       }
+      if (((early && (B.y < 2.6 || a.y > 0.2)) || (dh < 1.25 && B.y < 2.6 && B.y > 1.5 && B.vy < 1.5)) && !aiSetReady(a, B)) { a.pose = 20; a.swingT = Math.max(a.swingT, 0.15); return; }   // 12-10：先擺好手等球掉到額頭前上方的手
       if ((early && (B.y < 2.6 || a.y > 0.2)) || (dh < 1.25 && B.y < 2.6 && B.y > 1.5 && B.vy < 1.5))   /* 2026-11-19 使用者：舉球在額頭前上方（2.6 m 以下）碰球，以前 3.1 m 一掉下來就舉，畫面上的人摸不到 */ {
         let ap = G.vmPos(P.attacker) || { z: 0 }, call = a.team === 0 && G.VM.call && G.VM.t - G.VM.call.t < 8 ? G.VM.call.n : 0, pick = null;
         const callV = call ? G.VM.call.v : null, mb3 = callV === 'high3' && G.VM.six ? G.VM.team[a.team].find((id) => id !== a.id && G.VM.role[id] === 'MB' && G.vm6Front(id)) : null;   // 喊平球／3 號位高球
@@ -465,7 +483,7 @@ export function createAi(G) {
       }
       const H = hand();
       const netH = G.NETS[G.state.net].h;
-      if (b2d(H) < 1.0 && B.y > 2.0 && B.y <= H.y + ATK.above) {
+      if (b2d(H) < 1.0 && B.y > 2.0 && B.y <= H.y + ATK.above && aiSpkReady(a, B)) {
         if (!a.atkLow || B.y > netH + 0.35) vmAiSpike(a, sd);
         else { const g = vmPickGap(a, sd, 3.5, 7.5, 3.6); vmAiTouch(a, Math.abs(g.tx) * -sd, g.tz, G.BALL_R, 1.0, aiLv(a).setErr, 'tip', 2); }   // 低球：推到對面空位（比送過去的球快）
       }
