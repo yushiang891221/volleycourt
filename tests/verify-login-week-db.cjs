@@ -71,8 +71,15 @@ language sql immutable set search_path = '' as $$ select '[
   await match({ fun: 'items', vh: true }); await match({ fun: 'dark' }); await match({ fun: 'none', vh: false });
   const met1 = (await db.query(`select public.week_metrics($1, current_date - 30) as r`, [me])).rows[0].r;
   assert.equal(met1.fun - met0.fun, 2, '娛樂模式算 2 場（none 不算）'); assert.equal(met1.pvp - met0.pvp, 1, '跟真人對戰算 1 場');
+  // 044：限量 T 恤四款只能選一款——要領過第 7 天、選了就不能換
+  const tee = (n) => db.as(me, 'select public.pick_week_tee($1) as r', [n]).then((x) => x[0].r);
+  assert.equal(await tee(null), -1, '還沒選');
+  await assert.rejects(() => tee(1), /not yet/, '沒領第 7 天不能選');
+  await db.query(`update public.player_progress set week_claimed = array_append(week_claimed, 7) where user_id = $1`, [me]);
+  await assert.rejects(() => tee(9), /bad tee/);
+  assert.equal(await tee(1), 1); assert.equal(await tee(2), 1, '選過就不能換'); assert.equal(await tee(null), 1);
   // 040：活動到 1/1（week_end）結束，之後不能領
   await db.query(`create or replace function public.week_end() returns date language sql immutable set search_path = '' as $$ select date '2000-01-01' $$`);
   await assert.rejects(() => claim(4), /event over/);
-  console.log('PASS login-week-db: 只讀模式不寫入、七天任務照天打開、照比賽算、完成才能領、第 3 天拿到紅白藍球、第 2 天拿到噴漆、打開後一直累積、噴漆可放輪盤、娛樂模式和真人對戰有算、1/1 後不能領');
+  console.log('PASS login-week-db: 只讀模式不寫入、七天任務照天打開、照比賽算、完成才能領、第 3 天拿到紅白藍球、第 2 天拿到噴漆、打開後一直累積、噴漆可放輪盤、娛樂模式和真人對戰有算、T 恤只能選一款、1/1 後不能領');
 })().catch((e) => { console.error(e); process.exit(1); });

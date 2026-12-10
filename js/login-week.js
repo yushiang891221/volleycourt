@@ -4,7 +4,7 @@
 import { weekApi } from './progress.js';
 import { SPRAYS, drawSpray, setOwnedSprays, addOwnedSpray, setMySpray } from './spray.js';
 import { BALLS, TEST_SITE, WEEK_ON, WEEK_GOT_KEY, WEEK_END, WEEK_END_TEXT as END_TEXT, myBall, setMyBall } from './ball-look.js';
-import { readEquip, saveEquip, readTee, wearTee, TEE_KEY } from './appearance.js';
+import { readEquip, saveEquip, readTee, wearTee, TEE_KEY, readOwnTee, setOwnTee } from './appearance.js';
 import { LIMITED_TEES } from './jersey-limited.js';
 
 const TASK = {
@@ -47,6 +47,7 @@ async function load() {
   else { try { localStorage.setItem(WEEK_GOT_KEY, JSON.stringify(state.days.filter((d) => d.claimed).map((d) => d.day))); } catch {} }   // 裝備面板看這個決定耳機、限量 T 恤要不要出現
   if (!TEST_SITE && Array.isArray(state.sprays)) setOwnedSprays(state.sprays);   // 噴漆：照帳號裡有的
   if (!TEST_SITE && state.ball && state.ball !== myBall()) setMyBall(state.ball);   // 換電腦時照帳號裡的球（測試站以本機選的為準）
+  if (!TEST_SITE && state.days[6]?.claimed) syncTee();
   if (pick === 0) { const first = state.days.findIndex((d) => d.open && !d.claimed); pick = first >= 0 ? first : state.days.filter((d) => d.open).length - 1; }
   refreshButton(); if (dlg?.open) render();
 }
@@ -104,7 +105,7 @@ function render() {
   box.append(claim);
   if (TEST_SITE && testClaimed().length) {   // 測試站：清掉領取紀錄（連耳機、限量 T 恤一起脫掉），可以重看一次流程
     const reset = mk('button', 'lw7-reset', '（測試站）重置領取紀錄'); reset.type = 'button';
-    reset.onclick = () => { try { localStorage.removeItem(TEST_KEY); } catch {} const eq = readEquip(); if (eq.phones) { eq.phones = 0; saveEquip(eq); } if (readTee() >= 0) { try { localStorage.removeItem(TEE_KEY); dispatchEvent(new Event('vb-look-change')); } catch {} } pick = 0; toast('已重置，可以從第 1 天重新領'); load(); };
+    reset.onclick = () => { try { localStorage.removeItem(TEST_KEY); } catch {} const eq = readEquip(); if (eq.phones) { eq.phones = 0; saveEquip(eq); } if (readTee() >= 0) { try { localStorage.removeItem(TEE_KEY); dispatchEvent(new Event('vb-look-change')); } catch {} } setOwnTee(-1); pick = 0; toast('已重置，可以從第 1 天重新領'); load(); };
     box.append(reset);
   }
   body.append(box);
@@ -113,24 +114,45 @@ function render() {
 // 領到耳機就先戴上霧白（音樂跟著換）；T 恤四款讓玩家自己挑
 function extraTip(day) {
   if (day === 1) { const eq = readEquip(); if (!eq.phones) { eq.phones = 1; saveEquip(eq); } return '。耳機已經戴上'; }
-  if (day === 7) return '。到「球衣與裝備 → 球衣」挑一款限量 T 恤穿上';
+  if (day === 7) return '。挑一款限量 T 恤';
   return '';
 }
-// 第 7 天領完：跳出「選一款限量 T 恤」，四款都用自己的角色穿上給你看（正面＋背面），點了就穿上
-async function pickTee() {
+// 12-11 四款只能選一款：帳號裡記的那款（supabase/044）。以前四款都能穿的人：照現在穿的那款定下來
+async function syncTee() {
+  try {
+    let t = await weekApi('tee', null);
+    if (typeof t !== 'number') return;
+    if (t < 0 && readTee() >= 0) t = await weekApi('tee', readTee());
+    if (t >= 0 && t !== readOwnTee()) { setOwnTee(t); dispatchEvent(new Event('vb-look-change')); }
+  } catch {}
+}
+// 第 7 天領完：跳出「選一款限量 T 恤」，四款都用自己的角色穿上給你看（正面＋背面），按下面的鍵才定下來（選了就不能換）
+export async function pickTee(pre = -1) {
+  if (readOwnTee() >= 0) return;
   const p = mk('dialog', 'lw7-dialog lw7-pick'); p.setAttribute('aria-label', '選一款限量 T 恤');
   const top = mk('div', 'lw7-top'), x = mk('button', 'lw7-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', '關閉'); x.onclick = () => p.close();
-  top.append(mk('span', 'eyebrow', 'DAY 7 · LIMITED 2026'), mk('h2', '', '選一款限量 T 恤'), mk('p', 'lw7-sub', '四款字選一款穿上。'), x);
-  const grid = mk('div', 'lw7-tees'), done = mk('button', 'orange lw7-claim', '先選一款'); done.type = 'button'; done.disabled = true; done.onclick = () => p.close();
+  top.append(mk('span', 'eyebrow', 'DAY 7 · LIMITED 2026'), mk('h2', '', '選一款限量 T 恤'), mk('p', 'lw7-sub', '四款選一款，選了就不能換。'), x);
+  const grid = mk('div', 'lw7-tees'), done = mk('button', 'orange lw7-claim', '先選一款'); done.type = 'button'; done.disabled = true;
+  let sel = -1;
+  done.onclick = async () => {
+    if (sel < 0) return; done.disabled = true;
+    try {
+      const t = TEST_SITE ? sel : await weekApi('tee', sel);   // 測試站：只記在這台電腦
+      if (typeof t !== 'number' || t < 0) throw new Error();
+      setOwnTee(t); wearTee(t); p.close();
+      if (t !== sel) toast(`你之前已經選了「${LIMITED_TEES[t].text}」`);
+    } catch { done.disabled = false; done.textContent = '沒選成功，再按一次'; }
+  };
   const cards = LIMITED_TEES.map((t, n) => {
     const c = mk('button', 'lw7-tee'); c.type = 'button';
     const pics = mk('span', 'lw7-tee-pics'), f = mk('img'), b = mk('img'); f.alt = `${t.text} 正面`; b.alt = `${t.text} 背面`; pics.append(f, b);
     c.append(pics, mk('b', '', t.text), mk('small', '', t.role));
-    c.onclick = () => { wearTee(n); for (const o of cards) o.classList.toggle('on', o === c); done.disabled = false; done.textContent = `穿上「${t.text}」，完成`; };
+    c.onclick = () => { sel = n; for (const o of cards) o.classList.toggle('on', o === c); done.disabled = false; done.textContent = `就選「${t.text}」`; };
     grid.append(c); return Object.assign(c, { _imgs: [f, b] });
   });
   const body = mk('div', 'lw7-body'); body.append(grid, done); p.append(top, body);
   p.addEventListener('close', () => p.remove()); document.body.append(p); p.showModal();
+  if (pre >= 0) cards[pre]?.click();
   try { const { teeShots } = await import('./character-panel.js'); for (let n = 0; n < cards.length; n++) { const [f, b] = await teeShots(n); if (!p.isConnected) return; cards[n]._imgs[0].src = f; cards[n]._imgs[1].src = b; } } catch (e) { console.warn('[限量 T 恤] 縮圖畫不出來', e); }
 }
 function toast(text) {

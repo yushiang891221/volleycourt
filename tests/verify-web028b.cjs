@@ -36,7 +36,7 @@ class Element {
     localStorage:{getItem:k=>{if(storageFails)throw Error();return saved.get(k);},setItem:(k,v)=>{if(storageFails)throw Error();saved.set(k,v);}},
     Date:{now:()=>now},setInterval:fn=>{interval=fn;return 1;},clearInterval:()=>{interval=null;},
     addEventListener:(k,fn)=>{events[k]=fn;},MutationObserver:class{observe(){}},
-    friendList:async()=>[{state:'friend',nickname:'好友'}],teamApi:async()=>({members:[{nickname:'好友'}]})};
+    friendList:async()=>[{state:'friend',nickname:'好友'}],teamApi:async()=>({members:[{nickname:'好友'}]}),wornForNet:()=>({tee:1})};
   vm.createContext(context);
   vm.runInContext(source.replace(/^import .*;\r?\n/gm,'').replace('export function installParty','function installParty'),context);
   context.installParty(api,{myLookCode:()=> 'LOOK',setMode:value=>{mode=value;}});
@@ -56,7 +56,7 @@ class Element {
   members[1].leader=true;members[0].leader=false;storageFails=true;
   await emit({k:'party',id:'P',mode:'6v6',members});api.onMode('2v2');assert.equal(sent.at(-1).k,'party-mode');assert.equal(mode,'6v6');
   api.kickMember('third');assert.equal(sent.at(-1).id,'third');
-  events['vb-look-change']();assert.equal(sent.at(-1).k,'party-look');
+  events['vb-look-change']();assert.equal(sent.at(-1).k,'party-look');assert.deepEqual(sent.at(-1).tj,{tee:1});
   await emit({k:'party-invited',partyId:'X',from:'球友',mode:'2v2',expiresIn:30000});
   assert(get('party-incoming').open);assert(get('party-incoming-title').textContent.includes('球友 邀請你一起打 2 對 2'));
   get('party-accept').onclick();assert.equal(sent.at(-1).k,'party-accept');assert.equal(sent.at(-1).look,'LOOK');assert(!get('party-incoming').open);

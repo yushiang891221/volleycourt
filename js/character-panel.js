@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeToyAvatar, decodeLook, preloadAvatars, EQUIP, OPTIONS } from './avatar-toy.js';
 import { openCreator } from './creator.js';
 import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal } from './avatar-real.js';   // 2026-11-24 起畫面上都是新角色（看不見的公仔骨架＋新角色跟著它）
-import { readLook, saveLook, readSexLooks, keepSexLook, myLookCode, readEquip, saveEquip, readTeamJersey, saveTeamJersey, readWornJersey, BASIC_JERSEYS, wearBasicJersey, readTeamWear, wearTeamJersey, readTee, wearTee } from './appearance.js';
+import { readLook, saveLook, readSexLooks, keepSexLook, myLookCode, readEquip, saveEquip, readTeamJersey, saveTeamJersey, readWornJersey, BASIC_JERSEYS, wearBasicJersey, readTeamWear, wearTeamJersey, readTee, wearTee, readOwnTee } from './appearance.js';
 import { decodeJersey, PALETTE, CUTS } from './jersey.js';
 import { BALLS, TEST_SITE, WEEK_ON, myBall, setMyBall, weekGot } from './ball-look.js';
 import { LIMITED_TEES } from './jersey-limited.js';
@@ -195,7 +195,7 @@ export async function openEquipPanel() {
       // 0～3 基本球衣（短袖、長袖、短版、無袖）、10＋n 目前球隊的第 n 件（可以穿）、100＋k 紀念球衣（待過的球隊，不能穿）
       // 200＋n 限量 T 恤（七天任務第 7 天，領過才出現）
       const worn = readTeamWear(), top = decodeLook(readLook()).top, tee = worn ? -1 : readTee();
-      const tees = weekGot(7) ? LIMITED_TEES.map((t, n) => ({ i: 200 + n, shot: { at: 'torso', tee: n }, name: `限量 T 恤・${t.text}`, icon: '👕', tint: '#121212', on: tee === n })) : [];
+      const own = readOwnTee(), tees = weekGot(7) ? LIMITED_TEES.map((t, n) => ({ i: 200 + n, shot: { at: 'torso', tee: n }, name: `限量 T 恤・${t.text}`, icon: '👕', tint: '#121212', on: tee === n })).filter((t, n) => own < 0 || n === own) : [];   // 12-11 四款只能選一款：選過就只剩那款
       const basic = BASIC_JERSEYS.map((b, n) => ({ i: n, name: b.name, icon: SLEEVE_ICON[n], tint: '#F07C24', on: !worn && tee < 0 && top === b.top, shot: { at: 'torso', top: b.top } }));
       const mine = ((team && team.jerseys) || []).map((c, n) => { const dd = decodeJersey(c); return dd && { i: 10 + n, shot: { at: 'torso', design: c }, name: `${team.name}・球衣 ${n + 1}（${CUTS[dd.cut]}）`, icon: SLEEVE_ICON[dd.cut], tint: PALETTE[dd.body], on: !!worn && worn.idx === n && worn.code === c }; }).filter(Boolean);
       const keep = [];
@@ -255,7 +255,8 @@ export async function openEquipPanel() {
       const k = b.dataset.k, i = +b.dataset.i; setErr('');
       if (k === 'jersey') {
         if (i < BASIC_JERSEYS.length) { wearBasicJersey(i); if (team) P.teamApi('wear', -1).catch(() => {}); }
-        else if (i >= 200 && i < 200 + LIMITED_TEES.length && weekGot(7)) { wearTee(i - 200); if (team) P.teamApi('wear', -1).catch(() => {}); }
+        else if (i >= 200 && i < 200 + LIMITED_TEES.length && weekGot(7) && readOwnTee() < 0) { import('./login-week.js').then((W) => W.pickTee(i - 200)).catch(() => {}); return; }
+        else if (i >= 200 && i < 200 + LIMITED_TEES.length && weekGot(7) && readOwnTee() === i - 200) { wearTee(i - 200); if (team) P.teamApi('wear', -1).catch(() => {}); }
         else if (i >= 10 && i < 100 && team) { const n = i - 10; try { await P.teamApi('wear', n); wearTeamJersey(n, team.jerseys[n]); } catch (x) { setErr((x && x.message) || '換球衣失敗'); } }
         syncLook();   // 袖型存在外觀裡，同步到帳號
       }

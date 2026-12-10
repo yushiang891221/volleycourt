@@ -9,6 +9,8 @@ const CODE_MS = 10 * 60000;     // 邀請連結代碼 10 分鐘有效
 const GONE_MS = 60000;          // 隊員斷線 60 秒沒回來就移出隊伍
 const clean = s => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩]/g, '').trim() : '';
 const lookOf = s => { const v = clean(s); return v.length <= 160 ? v : ''; };
+// 2026-12-11 隊員穿的球衣（大廳站上球場給隊友看）：個人／球隊球衣代碼字串、限量 T 恤 { tee: 0～3 }，其他當沒穿
+const tjOf = j => { if (typeof j === 'string') { const v = clean(j); return v && v.length <= 240 ? v : 0; } return j && typeof j === 'object' && Number.isInteger(j.tee) && j.tee >= 0 && j.tee < 4 ? { tee: j.tee } : 0; };
 export const STANCES = ['stand', 'ball', 'cross', 'hug', 'wide', 'arm'];   // 2026-12-11 大廳待機姿勢（js/lobby-ranked.js 換姿勢鍵）：隊員自己選的，轉給隊友
 
 export function createParties({ send, sockets, now = Date.now, ratingOf = () => null }) {
@@ -27,7 +29,7 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
   function view(party, player) {
     return {
       k: 'party', id: party.id, mode: party.mode, max: PARTY_MAX[party.mode],
-      members: party.members.map(m => ({ id: m.id, name: m.name, look: m.look, stance: m.stance || '', ...(ratingOf(m.player, party.mode) || { rating: null }), leader: m.player === party.leader, self: m.player === player, online: !m.gone })),
+      members: party.members.map(m => ({ id: m.id, name: m.name, look: m.look, tj: m.tj || 0, stance: m.stance || '', ...(ratingOf(m.player, party.mode) || { rating: null }), leader: m.player === party.leader, self: m.player === player, online: !m.gone })),
     };
   }
   function publish(party) { for (const m of party.members) toPlayer(m.player, view(party, m.player)); }
@@ -112,7 +114,8 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
       }
       case 'party-look': {
         const m = party && party.members.find(x => x.player === p.player); if (!m) return true;
-        const look = lookOf(msg.look); if (look !== m.look) { m.look = look; publish(party); }
+        const look = lookOf(msg.look), tj = msg.tj === undefined ? m.tj || 0 : tjOf(msg.tj);
+        if (look !== m.look || JSON.stringify(tj) !== JSON.stringify(m.tj || 0)) { m.look = look; m.tj = tj; publish(party); }
         return true;
       }
       case 'party-invite': {

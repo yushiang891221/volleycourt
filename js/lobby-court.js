@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { decodeLook } from './avatar-toy.js';
 import { makePlayer, syncReal, realReadyOf, preloadReal, halfHips } from './avatar-real.js';
-import { myLookCode, readWornJersey } from './appearance.js';
+import { myLookCode, readWornJersey, wornFromNet } from './appearance.js';
 import { AVP, EMO_KEYS, avMix, emoKeyDuration, emoKeySample, emoPose } from './emote-keys.js';
 import { SHOT, SIT_TYPES, coverView } from './lobby-spots.js';
 import { loadBallTextures, makeBallMaterial } from './ball-look.js';
@@ -268,7 +268,7 @@ export function lobbyCourt(old) {
         if (dead || seq !== gen) return;
         // 同一個人、外觀和球衣都沒變就沿用（有人加入時其他人不會重新載入、動作也不會斷）
         const pool = new Map(keys.map((k, i) => [k, party[i]])), want = members.map((m, i) => {
-          const look = m.look || myLookCode(), kit = i === 0 ? readWornJersey() || 'orange' : 'orange';
+          const look = m.look || myLookCode(), kit = i === 0 ? readWornJersey() || 'orange' : wornFromNet(m.tj) || 'orange';   // 12-11 使用者：隊友也要看到你穿的球衣（以前隊友一律畫橘色）
           return { look, kit, key: `${m.id || i}|${look}|${JSON.stringify(kit)}` };
         });
         const next = want.map(w => pool.get(w.key) || makePlayer(decodeLook(w.look), w.kit, 1));   // 1＝實際身高

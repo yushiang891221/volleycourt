@@ -102,9 +102,20 @@ export function readWornJersey() {
   const t = readTee();
   return t >= 0 ? { tee: t } : null;
 }
+// 12-11 送給別人看的球衣（大廳隊友）：個人／球隊球衣送代碼字串、限量 T 恤送 { tee }、沒穿送 0
+export function wornForNet() { const w = readWornJersey(); return w ? (w.design || w) : 0; }
+// 別人送來的球衣：照對方穿的畫（不管自己有沒有那件），格式不對才當沒穿
+export function wornFromNet(j) {
+  if (typeof j === 'string') return decodeJersey(j) ? { design: j } : null;
+  return j && typeof j === 'object' && Number.isInteger(j.tee) && j.tee >= 0 && j.tee < 4 ? { tee: j.tee } : null;
+}
 // 12-07 七天任務第 7 天的限量黑 T（0～3＝一接懸命、神隼狂舉、禁止通行、一鎚定音）：存在這台電腦，跟球隊球衣二選一，比賽中照兩隊隊服
 export const TEE_KEY = 'vb.limitedTee';
-export function readTee() { try { const n = +(localStorage.getItem(TEE_KEY) ?? -1); return Number.isInteger(n) && n >= 0 && n < 4 ? n : -1; } catch { return -1; } }
+export function readTee() { try { const n = +(localStorage.getItem(TEE_KEY) ?? -1), o = readOwnTee(); return Number.isInteger(n) && n >= 0 && n < 4 && (o < 0 || o === n) ? n : -1; } catch { return -1; } }
+// 12-11 四款只能選一款（supabase/044 記在帳號）：這裡記這台電腦知道的那一款，-1＝還沒選／還不知道
+export const OWN_TEE_KEY = 'vb.limitedTee.own';
+export function readOwnTee() { try { const n = +(localStorage.getItem(OWN_TEE_KEY) ?? -1); return Number.isInteger(n) && n >= 0 && n < 4 ? n : -1; } catch { return -1; } }
+export function setOwnTee(n) { try { if (n >= 0) localStorage.setItem(OWN_TEE_KEY, String(n)); else localStorage.removeItem(OWN_TEE_KEY); } catch {} }
 function takeOffTee() { try { localStorage.removeItem(TEE_KEY); } catch {} }
 export function wearTee(n) {
   try { localStorage.removeItem(TEAM_WEAR_KEY); localStorage.setItem(TEE_KEY, String(n)); } catch {}
