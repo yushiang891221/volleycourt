@@ -15481,7 +15481,7 @@ function vbDoReceive(o, dive, armDeg = null) {
   const tilt = dive ? 0 : walk.recvTilt || 0;
   if (Math.abs(tilt) > 0.15) { q *= 1 - 0.15 * Math.abs(tilt) / 0.8; }   // 斜著接：比正面接難控制一點
   // 球彈出去的方向：右肩高、手在右邊（接右邊的球）→ 平台面朝左前方，球往左前方彈回場中間，反之亦然
-  const ay = walk.yaw + tilt * 0.55, afx = -Math.sin(ay), afz = -Math.cos(ay);
+  const ay = walk.yaw + tilt * 0.87, afx = -Math.sin(ay), afz = -Math.cos(ay);   /* 12-10 使用者「擺平台方向沒有很影響接出去的方向」「53 度太多，大概 40」：以前 0.55 倍（轉到底球只偏 25 度）→ 0.87 倍，轉到底約 40 度 */
   const late = dive && o.pcx != null ? -((p.x - o.pcx) * fx + (p.z - o.pcz) * fz) : 0;   /* 撲救：球在手（身體前方）後面多少 m＝撲太晚 */
   const aim = dive && o.pcx != null ? clamp(1 - (Math.hypot(p.x - o.pcx, p.z - o.pcz) - 0.1) / 0.15, 0, 1) : 0;   /* 撲救：球打在手正中間多準 */
   const target = vbReceiveTarget({b, p, fx: afx, fz: afz, q, note, dive, vin, onLine, run, armDeg, late, aim});
