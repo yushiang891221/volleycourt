@@ -816,7 +816,10 @@ function vbHitAttack(b, d, tip, chg = null) {
 const DIVE_PULL = 0.3;   // 撲救打在手正中間時，落點最多往舉球區拉幾成（其他照撲的方向）
 // ---- 接球（按住 V）：手臂平台擺著，球碰到平台（範圍很小）就接；滑鼠左右轉平台；看球在不在身體正前方、高度、來球速度、有沒有面向舉球區
 /* 純函式：dt > 0 表示晚按；時機以實際秒計，軌跡另依 VB.ts 換算。 */
-function vbOverheadTiming(dt, speed, roll = 1) {
+// 12-11 使用者「上手接扣球高機率會往後接，除非時機超級好；接發球可以用上手；球已經掉下來就沒辦法上手（會漏接）」
+//   atk＝接的是扣球（不是發球、球速快或剛被扣）：時機差超過 OH_ATK_PERFECT 秒＝球往後噴（又高又往後 3～5 m）
+function vbOverheadTiming(dt, speed, roll = 1, atk = false) {
+  if (atk && dt >= -0.25 && Math.abs(dt) > OH_ATK_PERFECT) return {hit:true, q:0.3, kind:'slip', back:3 + 2 * roll, rise:1.2, note:'上手接扣球，球往後噴'};
   const heavy = speed > 16, perfect = heavy ? 0.03 : 0.06;
   if (dt < -0.25) return {hit:false, q:0, kind:'early', back:0, rise:0, note:'上手太早了'};
   if (dt > 0.2) return {hit:true, q:0.2, kind:'spray', back:2 + 3 * Math.min(1, (dt - 0.2) / 0.3), rise:1.5, note:'太晚了，球從手上滑走'};
@@ -827,6 +830,8 @@ function vbOverheadTiming(dt, speed, roll = 1) {
   if (roll < slipChance) loss = Math.max(loss, .15);
   return {hit:true, q:1 - loss * 0.65, kind:slip?'slip':'perfect', back:slip?3 * loss:0, rise:slip?1.5 * loss:0, note:slip?(dt < 0 ? '重球沒接穩，球溜手' : '上手晚了，球溜手'):''};
 }
+const OH_ATK_PERFECT = 0.03;
+function vbOverheadIsAttack(b) { const srv = b.serve || b.lk === 'serve' || (VM.on && VM.touch && VM.touch.serve); return !srv && (!!b.spike || b.lk === 'spike' || b.v.length() > 14); }
 /* 與 vbNext 相同的重力軌跡；負時間回推剛錯過的球，不追蹤舊回合。 */
 function vbOverheadClosest(p, v, H) {
   let t = 0, d2 = Infinity;
@@ -847,8 +852,9 @@ function vbOverheadReceive() {
     if (near.dmin <= .4 && (!best || distance < best.distance)) best = {b,...near,t:near.t/VB.ts,distance};
   }
   if (!best) { toast('球太遠，上手接不到',1300); return; }
-  const {b,t,dmin} = best, dt = -t, result = vbOverheadTiming(dt,b.v.length(),gameRandom());
+  const {b,t,dmin} = best, dt = -t, result = vbOverheadTiming(dt,b.v.length(),gameRandom(),vbOverheadIsAttack(b));
   if (b.m.position.y < H.y-.7) { toast('球太低，用 V 接',1300); return; }
+  if (t < 0 && b.v.y < 0 && b.m.position.y < H.y - 0.2) { toast('球已經掉下來了，上手接不到',1300); return; }   /* 球已經掉過手的高度：不碰球（漏接） */
   if (!result.hit) { toast(result.note,1300); return; }
   walk.recv = null;
   pose = 'set'; hands.visible = true;   /* 第一人稱手的姿勢表（POSE）只有 set；setReady 是全身姿勢表的名字，用了會當掉（2026-11-19 使用者按 E 出錯） */
@@ -1419,6 +1425,7 @@ function vbManualSetRelease() {
   if (near.t > 0.3) miss = `太早了（早 ${near.t.toFixed(2)} 秒）：球到手上再放開`;
   else if (near.dmin > R) miss = `手碰不到球（差 ${Math.round((near.dmin - R) * 100)} 公分）：再靠近一點`;
   else if (near.t < 0 && near.dist > R) miss = `太晚了（晚 ${(-near.t).toFixed(2)} 秒）：球已經掉下去了`;
+  else if (near.t < 0 && vbManualSetIsRecv(near.b) && near.b.v.y < 0 && near.b.m.position.y < vbManualSetHand().y - 0.2) miss = '球已經掉下來了，上手接不到';   /* 12-11 使用者：接球時球已經掉過手的高度就不能上手（漏接） */
   if (miss) { vbManualSetMiss(a.back, miss); return true; }
   manual.err = -near.t; a.shot = true;
   walk.setQ = { n: a.back ? 3 : 1, v: 'manual', manual, t0: performance.now(), b: near.b, vel: near.b.v.clone() };
@@ -1470,12 +1477,14 @@ function vbDoManualSet(b, shot) {
   const right = -ox * fz + oz * fx, fore = ox * fx + oz * fz, vin = b.v.length(), err = shot.err || 0, hot = vbManualSetIsRecv(b), ct = vbCourt(), kind = vbManualSetPhase(b), recv = kind === 'recv', over = kind === 'over' && !!ct;
   // 站位只看前後左右：高低是時機造成的，已經算在時機裡
   let q = vbManualSetQuality(Math.hypot(right, fore), err, vin, shot.back, hot);
-  const slip = hot && kind !== 'set' ? vbOverheadTiming(err, vin, gameRandom()) : null; if (slip && slip.hit) q = Math.min(q, slip.q);
+  const atk = hot && kind !== 'set' && vbOverheadIsAttack(b), slip = hot && kind !== 'set' ? vbOverheadTiming(err, vin, gameRandom(), atk) : null; if (slip && slip.hit) q = Math.min(q, slip.q);
+  const atkBack = atk && slip && slip.hit && slip.kind === 'slip' && Math.abs(err) > OH_ATK_PERFECT;   // 上手接扣球時機不是超級好：球往後噴
   const fix = over ? { yaw: shot.yaw, speed: shot.speed, spot: null, hit: false } : vbManualSetAssist(cp, shot, recv), deg = Math.PI / 180;
   const velocity = over ? vbManualSetOver(cp, ct, shot.yaw, 1 - q) : vbManualSetVel(fix.yaw + rkGauss() * (1 - q) * 4 * deg, shot.angle, fix.speed * (1 + rkGauss() * (1 - q) * 0.06));
   // 球沒在兩手中間：偏哪邊就往哪邊跑（超過 12 公分才開始偏）
   const push = (d, k) => Math.sign(d) * Math.max(0, Math.abs(d) - 0.12) * k, sr = push(right, 3), sf = push(fore, 1.8) - (slip && slip.hit ? slip.back : 0);
   velocity.x += -fz * sr + fx * sf; velocity.z += fx * sr + fz * sf; velocity.y += slip && slip.hit ? slip.rise : 0;
+  if (atkBack) { const sp = 2.2 + gameRandom() * 1.8, side = (gameRandom() - 0.5) * 2; velocity.set(-fx * sp - fz * side, 5 + gameRandom() * 1.5, -fz * sp + fx * side); }   // 往後（偏左右一點）又高地噴走
   vbMine(b); walk.turn = null; pose = shot.back ? 'setBackOut' : 'setPush'; hands.visible = true; walk.flash = shot.back ? 0.85 : 0.5; walk.backLook = shot.back && VBSettings.values.cameraAssist !== false ? { t: 0, b, off: 0 } : null; skill.dip = 0.05; staPay(kind === 'set' ? 'set' : 'overhead');
   const pf = clamp((0.62 - q) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1), fault = kind === 'set' && gameRandom() < pf ? (err > 0.06 ? 'held' : 'double') : null;
   b.spike = null; b.setFault = fault; b.setTo = kind === 'set' && fix.spot && fix.spot.id ? fix.spot.id : null;   /* setTo＝快攻瞄的是誰。這兩個都要在 vbLaunch 之前記：擊球資料就是在裡面送給裁判的 */
