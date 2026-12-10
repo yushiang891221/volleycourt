@@ -1,0 +1,111 @@
+// 12-10 手機監控頁（ops.html）的資料：台北伺服器人數、今天比賽、錯誤紀錄、正式站版本、最近部署。
+// 只給 Cloudflare Access 登入過的人（Access 只允許使用者自己的信箱）：沒有有效的 Access 憑證一律 403，
+// 所以 Access 還沒設定好之前，這支什麼都不會給。只讀不寫。
+// 可選的環境變數（在 Cloudflare Pages 設定）：OPS_AUD（Access 應用程式的 AUD，多一層檢查）、
+//   CF_API_TOKEN＋CF_ACCOUNT_ID（唯讀 Pages 權限，顯示正式站／測試站最近部署；沒設就不顯示）。
+import { SUPABASE_URL } from '../../js/auth-config.js';
+
+const TEAM = 'https://volleycourt-static-pages.cloudflareaccess.com';
+const TAIPEI = 'https://130-94-37-34.sslip.io/status';
+let certs = null, certsAt = 0;
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
+});
+const b64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), (c) => c.charCodeAt(0));
+const part = (s) => JSON.parse(new TextDecoder().decode(b64u(s)));
+
+async function accessOk(request, env) {
+  const cookie = (request.headers.get('Cookie') || '').match(/(?:^|;\s*)CF_Authorization=([^;]+)/);
+  const token = request.headers.get('Cf-Access-Jwt-Assertion') || (cookie && cookie[1]);
+  if (!token) return false;
+  const [h, p, s] = token.split('.');
+  if (!h || !p || !s) return false;
+  try {
+    const head = part(h), body = part(p);
+    if (head.alg !== 'RS256' || body.iss !== TEAM || !(body.exp * 1000 > Date.now())) return false;
+    if (env.OPS_AUD && ![].concat(body.aud).includes(env.OPS_AUD)) return false;
+    if (!certs || Date.now() - certsAt > 3600e3) {
+      certs = (await (await fetch(`${TEAM}/cdn-cgi/access/certs`, { signal: AbortSignal.timeout(5000) })).json()).keys || [];
+      certsAt = Date.now();
+    }
+    const jwk = certs.find((k) => k.kid === head.kid);
+    if (!jwk) return false;
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(s), new TextEncoder().encode(`${h}.${p}`));
+  } catch { return false; }
+}
+
+const safe = (p) => p.catch((e) => ({ error: String(e && e.message || e).slice(0, 120) }));
+
+async function taipei() {
+  const t0 = Date.now();
+  const r = await fetch(TAIPEI, { signal: AbortSignal.timeout(5000), cf: { cacheTtl: 0 } });
+  const d = await r.json();
+  return { ok: !!d.ok, players: d.players ?? null, rooms: d.rooms ?? null, ms: Date.now() - t0 };
+}
+
+async function prodVer(origin) {
+  const r = await fetch(`${origin}/js/err-report.js`, { signal: AbortSignal.timeout(5000), cf: { cacheTtl: 0 } });
+  const m = (await r.text()).match(/let VER = '([^']*)'/);
+  return { ver: m ? m[1] : null };
+}
+
+function sb(env) {
+  const k = env.SUPABASE_SERVICE_ROLE_KEY;
+  return { apikey: k, Authorization: `Bearer ${k}` };
+}
+async function count(env, table, filter) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*&limit=1&${filter}`, {
+    headers: { ...sb(env), Prefer: 'count=exact', Range: '0-0' }, signal: AbortSignal.timeout(6000)
+  });
+  if (!r.ok && r.status !== 206) throw new Error(`${table} ${r.status}`);
+  const n = (r.headers.get('content-range') || '').split('/')[1];
+  return n && n !== '*' ? +n : null;
+}
+
+async function today(env) {
+  // 台灣時間今天 00:00
+  const now = Date.now(), tw = new Date(now + 8 * 3600e3);
+  const start = new Date(Date.UTC(tw.getUTCFullYear(), tw.getUTCMonth(), tw.getUTCDate()) - 8 * 3600e3).toISOString();
+  const day = new Date(now - 24 * 3600e3).toISOString();
+  const [ranked, records, active, fresh] = await Promise.all([
+    safe(count(env, 'ranked_matches', `created_at=gte.${start}`)),
+    safe(count(env, 'match_records', `created_at=gte.${start}`)),
+    safe(count(env, 'profiles', `last_seen_at=gte.${day}`)),
+    safe(count(env, 'profiles', `created_at=gte.${start}`))
+  ]);
+  return { ranked, records, active24h: active, newToday: fresh };
+}
+
+async function errors(env) {
+  const p = new URLSearchParams({ select: 'fp,src,kind,msg,last_at,hits,users,status,last_ver', order: 'last_at.desc', limit: '12', status: 'neq.ignored' });
+  const [list, fresh] = await Promise.all([
+    fetch(`${SUPABASE_URL}/rest/v1/error_groups?${p}`, { headers: sb(env), signal: AbortSignal.timeout(6000) }).then((r) => r.ok ? r.json() : Promise.reject(new Error(`error_groups ${r.status}`))),
+    safe(count(env, 'error_groups', 'status=eq.new'))
+  ]);
+  return { fresh, list: list.map((g) => ({ src: g.src, kind: g.kind, msg: String(g.msg || '').slice(0, 160), last: g.last_at, hits: g.hits, users: g.users, status: g.status, ver: g.last_ver })) };
+}
+
+async function deploys(env) {
+  if (!env.CF_API_TOKEN || !env.CF_ACCOUNT_ID) return { off: true };
+  const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/pages/projects/volleycourt-static/deployments?per_page=12`, {
+    headers: { Authorization: `Bearer ${env.CF_API_TOKEN}` }, signal: AbortSignal.timeout(6000)
+  });
+  const d = await r.json();
+  if (!d.success) throw new Error('Cloudflare API');
+  return { list: d.result.map((x) => ({ id: x.short_id, env: x.environment, branch: x.deployment_trigger?.metadata?.branch, commit: (x.deployment_trigger?.metadata?.commit_hash || '').slice(0, 7), msg: String(x.deployment_trigger?.metadata?.commit_message || '').slice(0, 80), at: x.created_on })) };
+}
+
+export async function onRequestGet({ request, env }) {
+  if (!(await accessOk(request, env))) return json({ error: 'forbidden' }, 403);
+  const origin = new URL(request.url).origin;
+  const hasKey = !!env.SUPABASE_SERVICE_ROLE_KEY;
+  const [tp, prod, day, err, dep] = await Promise.all([
+    safe(taipei()), safe(prodVer(origin)),
+    hasKey ? safe(today(env)) : { error: '沒有 Supabase 金鑰' },
+    hasKey ? safe(errors(env)) : { error: '沒有 Supabase 金鑰' },
+    safe(deploys(env))
+  ]);
+  return json({ at: new Date().toISOString(), taipei: tp, prod, today: day, errors: err, deploys: dep });
+}

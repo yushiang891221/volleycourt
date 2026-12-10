@@ -16,6 +16,7 @@ const publicFiles = [
   'gym.html',
   'index.html',
   'manifest.webmanifest',
+  'ops.html',   // 12-10 手機監控頁（資料 /api/ops 只給 Cloudflare Access 登入的使用者）
   'privacy.html',
   'sw.js'
 ];
