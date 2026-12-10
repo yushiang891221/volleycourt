@@ -66,6 +66,7 @@
     if (!e.message || /^Script error\.?$/i.test(e.message)) return;   // 別的網站的程式，看不到內容
     if (e.filename && !e.filename.startsWith(location.origin)) return;   // 瀏覽器外掛之類的
     if (/ResizeObserver loop/.test(e.message)) return;   // 瀏覽器自己的警告，不影響畫面
+    if (/webkit\.messageHandlers|sendDataToNative/.test(e.message + ' ' + ((e.error && e.error.stack) || ''))) return;   // Threads／IG 內建瀏覽器塞進頁面的程式出錯，不是遊戲的
     add('js', e.message, (e.error && e.error.stack) || (e.filename ? 'at ' + e.filename.replace(location.origin, '') + ':' + e.lineno + ':' + e.colno : ''));
   }, true);
   addEventListener('unhandledrejection', (e) => {
