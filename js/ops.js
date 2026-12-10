@@ -1,4 +1,4 @@
-// 12-10 手機監控頁（ops.html）：每 30 秒讀 /api/ops（只給 Cloudflare Access 登入的使用者），只看不改。
+// 12-10 手機監控頁（ops.html）：每 60 秒讀 /api/ops（只給 Cloudflare Access 登入的使用者），只看不改。
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -54,7 +54,7 @@
     else html += `<ul class="list">${dep.list.map((x) => `<li><div class="msg"><span class="tag ${x.env === 'production' ? 'main' : ''}">${x.env === 'production' ? '正式' : x.branch === 'private-test' ? '測試' : esc(x.branch || '')}</span>${esc(x.commit)} ${esc(x.msg)}</div>
       <div class="meta">${clock(x.at)}・${esc(x.id)}</div></li>`).join('')}</ul>`;
     put('c-ver', html);
-    $('#stamp').textContent = `更新：${clock(d.at)}（每 30 秒自動更新）`;
+    $('#stamp').textContent = `更新：${clock(d.at)}（每 60 秒自動更新）`;
   }
 
   let busy = false;
@@ -69,6 +69,6 @@
   }
   $('#refresh').addEventListener('click', load);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
-  setInterval(() => { if (!document.hidden) load(); }, 30000);
+  setInterval(() => { if (!document.hidden) load(); }, 60000);
   load();
 })();
