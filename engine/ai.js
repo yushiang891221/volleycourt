@@ -710,6 +710,15 @@ export function createAi(G) {
     if (n === 7) return ids.find((id) => G.vm6Idx(id) === 4) || null;   // 後排 5 號位
     return null;
   }
+  // 12-10 使用者：電腦比較常舉給真人打 → 75%（以前 55%、而且有好幾個真人時永遠給同一個），幾個真人照權重抽
+  const HUMAN_SET = 0.75;
+  function vmPickHuman(opt) {
+    const human = opt.filter((q) => !G.VM.ai.has(q[1]));
+    if (!human.length || G.gameRandom() >= HUMAN_SET) return null;
+    let r = G.gameRandom() * human.reduce((sum, q) => sum + q[2], 0);
+    for (const q of human) { r -= q[2]; if (r <= 0) return { n: q[0], id: q[1] }; }
+    return { n: human[0][0], id: human[0][1] };
+  }
   function vm6ChooseSet(a, B) {
     if (G.vmSmallCount()) return vmSmallChooseSet(a,B); // WEB003B
   
@@ -729,8 +738,7 @@ export function createAi(G) {
     if (!opt.length) return { n: 1, id: ids.find((id) => G.vm6Front(id)) || ids[0] };
     const call = a.team === G.vmTeamOf(G.vmMe()) && G.VM.call && G.VM.t - G.VM.call.t < 8 ? G.VM.call : null;
     if (call) { G.VM.call = null; const o = opt.find((q) => q[0] === call.n); if (o) return { n: o[0], id: o[1] }; }   // 喊的那球沒辦法舉（例如喊快攻但沒跳起來）就照平常選
-    const human = opt.filter((q) => !G.VM.ai.has(q[1]));
-    if (human.length && G.gameRandom() < 0.55) return { n: human[0][0], id: human[0][1] };
+    { const h = vmPickHuman(opt); if (h) return h; }
     let r = G.gameRandom() * opt.reduce((sum, q) => sum + q[2], 0);
     for (const q of opt) { r -= q[2]; if (r <= 0) return { n: q[0], id: q[1] }; }
     return { n: opt[0][0], id: opt[0][1] };
@@ -935,7 +943,7 @@ export function createAi(G) {
     if(!opt.length)return {id:a.id,n:4};
     const call=a.team===G.vmTeamOf(G.vmMe())&&G.VM.call&&G.VM.t-G.VM.call.t<8?G.VM.call:null;
     if(call){G.VM.call=null;const o=opt.find(q=>q[0]===call.n);if(o)return {n:o[0],id:o[1]};}
-    const human=opt.filter(q=>!G.VM.ai.has(q[1]));if(human.length&&G.gameRandom()<0.55)return {n:human[0][0],id:human[0][1]};
+    {const h=vmPickHuman(opt);if(h)return h;}
     let r=G.gameRandom()*opt.reduce((s,q)=>s+q[2],0);for(const q of opt){r-=q[2];if(r<=0)return {n:q[0],id:q[1]};}
     return {n:opt[0][0],id:opt[0][1]};
   }
