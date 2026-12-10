@@ -97,7 +97,7 @@
       $('room-ready-list').textContent=`${f.ready.length} 人準備／需要 ${2*n} 人`+(f.ready.length?'：'+f.ready.map(name).join('、'):'');
       if(f.phase!=='pick'||!mine){if(panel.open)panel.close();return;}
       if(!panel.open){const cover=document.getElementById('game-loading');if(cover&&!cover.hidden)return;release();panel.showModal();}   /* 2026-12-06 使用者：進場動畫還在播就跳出選位面板——等載入畫面收掉才打開 */
-      $('pick-clock').textContent=`${Math.max(0,Math.ceil((f.deadline-Date.now())/1000))} 秒`;
+      $('pick-clock').textContent=f.deadline?`${Math.max(0,Math.ceil((f.deadline-Date.now())/1000))} 秒`:`等 ${f.ready.filter(x=>!f.picks.includes(x)).length} 人`;   /* 12-11 自訂房間：還有人沒選＝等幾個人；都選好＝倒數 5 秒 */
       // 12-07 使用者：自訂房間橫的、兩隊都能選；天梯（有分好隊）直的、像小地圖：對手在上面、看不到他們怎麼選，我們在下面；格子不寫幾號位
       const myTeam=f.lock&&f.lock[me()]!=null?f.lock[me()]:null, vert=myTeam!=null;
       panel.classList.toggle('pick-vert',vert);

@@ -1,4 +1,5 @@
-// 2026-12-07：自訂房間 4 人開賽——選位一開始先照站的半場排好；沒點位置的人也照半場補（以前一律塞到人少的那隊＝被亂分隊）
+// 自訂房間選位（2026-12-11 使用者）：每場都要自己重新選、不先幫忙排；還有真人沒選就不開始；真人都選好倒數 5 秒才開始（倒數中還能換）
+//   （12-07 版是「開始選位先照站的半場排好」——等於大家都算選好，有人一點或 15 秒到就直接開打，已改掉）
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 let timers = [], now = 1000;
 const FakeDate = { now: () => now };
@@ -11,28 +12,44 @@ function room(side) {
   for (const id of ['h', 'a', 'b', 'c']) id === 'h' ? R.toggleReady() : R.receive({ e: 'ready' }, id);
   return R;
 }
-const team = (R, id) => Math.floor(R.snapshot.flow.picks.indexOf(id) / 2);
-// 1. 房主和 b 站右邊、a 和 c 站左邊：開始選位就已經排好，時間到也不變
+const flow = R => R.snapshot.flow, team = (R, id) => Math.floor(flow(R).picks.indexOf(id) / 2);
+const pick = (R, id, slot) => (id === 'h' ? R.pick(slot) : R.receive({ e: 'pick', slot }, id));
+
+// 1. 開始選位：位置全空、沒有時間限制；過很久、有人點了也不會開始
 let R = room({ h: 1, a: 0, b: 1, c: 0 });
 assert.ok(R.begin());
-assert.strictEqual(R.snapshot.flow.phase, 'pick');
-assert.deepStrictEqual(['h', 'a', 'b', 'c'].map(id => team(R, id)), [1, 0, 1, 0], '選位開始時照半場排好');
-now += 16000; R.receive({ e: 'pick', slot: 0 }, 'a');   // 時間到 → finishPick
-assert.strictEqual(R.snapshot.flow.phase, 'playing');
-assert.deepStrictEqual(['h', 'a', 'b', 'c'].map(id => team(R, id)), [1, 0, 1, 0], '時間到後還是同一隊');
-console.log('PASS 4 人照站的半場分隊（右：房主＋b，左：a＋c）');
-// 2. 自己換位置仍然可以：a 換到右邊空位要先有空位 → 三個人站右邊時第三個人補到左邊
-now = 1000; R = room({ h: 1, a: 1, b: 1, c: 0 });
-R.begin();
-const t = ['h', 'a', 'b', 'c'].map(id => R.snapshot.flow.picks.includes(id) ? team(R, id) : null);
-assert.deepStrictEqual(t, [1, 1, null, 0], '右邊滿了，第三個人先不排');
-now += 16000; R.receive({ e: 'pick', slot: 1 }, 'c');
-assert.strictEqual(team(R, 'b'), 0, '右邊滿 → 補到左邊');
-console.log('PASS 一邊站太多人：多的人補到另一隊');
-// 3. 沒給 sideOf（舊呼叫）照舊：人少的那隊
-now = 1000;
-const R2 = ctx.window.createRoomSettings({ id: 'h', creator: true, count: 2, courtOf: () => 'c1', send() {}, changed() {} });
-timers = []; R2.start(); timers.forEach(f => f()); R2.join('a'); R2.toggleReady(); R2.receive({ e: 'ready' }, 'a'); R2.begin();
-now += 16000; R2.receive({ e: 'pick', slot: 0 }, 'a');
-assert.strictEqual(R2.snapshot.flow.phase, 'playing');
-console.log('PASS 沒有半場資訊時照舊分配');
+assert.strictEqual(flow(R).phase, 'pick');
+assert.deepStrictEqual(flow(R).picks, [null, null, null, null], '不先幫忙排位置');
+assert.strictEqual(flow(R).deadline, 0, '還沒全部選好＝不倒數');
+now += 60000; pick(R, 'a', 0); pick(R, 'h', 2); pick(R, 'b', 3);
+assert.strictEqual(flow(R).phase, 'pick', '還有人沒選 → 不開始');
+assert.strictEqual(flow(R).deadline, 0);
+console.log('PASS 每場重新選、還有人沒選就不開始');
+
+// 2. 最後一個人選好 → 倒數 5 秒；倒數中還能換位置；時間到照大家選的開始
+pick(R, 'c', 1);
+assert.strictEqual(flow(R).phase, 'pick', '選好不是馬上開始');
+assert.strictEqual(flow(R).deadline, now + 5000, '全部選好 → 5 秒後開始');
+now += 2000; pick(R, 'a', 1) === false; pick(R, 'c', 0);   // c 先換到 0（a 在 0 → 換不了）
+assert.strictEqual(team(R, 'c'), 0);
+now += 3500; pick(R, 'c', 1);   // 時間到之後的點擊 → 直接開始，不再換
+assert.strictEqual(flow(R).phase, 'playing');
+assert.deepStrictEqual(['h', 'a', 'b', 'c'].map(id => team(R, id)), [1, 0, 1, 0], '照大家自己選的隊');
+console.log('PASS 都選好倒數 5 秒才開始，倒數中可以換');
+
+// 3. 打完回到等待、再開一場：上一場的位置不會留著
+R.end(); assert.strictEqual(flow(R).phase, 'waiting');
+for (const id of ['h', 'a', 'b', 'c']) id === 'h' ? R.toggleReady() : R.receive({ e: 'ready' }, id);
+assert.ok(R.begin());
+assert.deepStrictEqual(flow(R).picks, [null, null, null, null], '下一場重新選');
+assert.strictEqual(flow(R).deadline, 0);
+console.log('PASS 同一間房下一場要重新選');
+
+// 4. 還沒選的人離開、剩下的都選好 → 開始倒數
+now = 1000; R = room({});
+R.begin(); pick(R, 'h', 0); pick(R, 'a', 1); pick(R, 'b', 2);
+assert.strictEqual(flow(R).deadline, 0);
+R.leave('c');
+assert.strictEqual(flow(R).phase, 'pick');
+assert.strictEqual(flow(R).deadline, now + 5000, '沒選的人走了 → 倒數');
+console.log('PASS 沒選的人離開後剩下的人開始倒數');

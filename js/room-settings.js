@@ -41,11 +41,11 @@
         else {const c=courtOf(from);if(!c || flow.ready.length>=count*2 || (flow.ready.length && c!==flow.court))return false;flow.court=c;flow.ready.push(from);}
         if(!flow.ready.length)flow.court=null;
       } else if(d.e==='pick' && flow.phase==='pick' && flow.ready.includes(from)){
-        if(Date.now()>=flow.deadline){finishPick();return false;}
+        if(flow.deadline && Date.now()>=flow.deadline){finishPick();return false;}
         const k=d.slot;if(!Number.isInteger(k)||k<0||k>=count*2||(flow.picks[k] && flow.picks[k]!==from))return false;
         if(flow.lock&&flow.lock[from]!=null&&Math.floor(k/count)!==flow.lock[from])return false;   /* 積分賽：只能選自己隊上的位置 */
         flow.picks=flow.picks.map(x=>x===from?null:x);flow.picks[k]=from;
-        if(flow.ready.every(x=>flow.picks.includes(x))){finishPick();return true;}
+        if(flow.ready.every(x=>flow.picks.includes(x))){if(flow.lock){finishPick();return true;}if(!flow.deadline)flow.deadline=Date.now()+5000;}   /* 12-11 使用者：自訂房間真人都自己選好才倒數 5 秒開始（倒數中還能換）；積分賽照舊選完直接開 */
       } else return false;
       commit();return true;
     }
@@ -92,9 +92,9 @@
       if(!keep){flow.ready=flow.ready.filter(x=>x!==peer);flow.picks=flow.picks.map(x=>x===peer?null:x);}
       if(flow.phase==='pick' && !flow.ready.length || flow.phase==='playing' && wasHost && !keep)waiting();
       if(wasHost)elect();else{if(host()===id){revision++;state();}notify();}
-      if(host()===id && flow.phase==='pick' && flow.ready.every(x=>flow.picks.includes(x)))finishPick();
+      if(host()===id && flow.phase==='pick' && flow.ready.every(x=>flow.picks.includes(x))){if(flow.lock)finishPick();else if(!flow.deadline){flow.deadline=Date.now()+5000;commit();}}   /* 還沒選的人走了、剩下的都選好 → 自訂房間開始倒數 */
     }
-    function start(){send({e:'hello',...members.get(id),request:true});timer=setTimeout(()=>{if(!settled && (!preferredHost || preferredHost===id))elect();},1200);retry=setInterval(()=>{if(settled && host()===id && flow.phase==='pick' && Date.now()>=flow.deadline)finishPick();if(Date.now()-beat>=5000){beat=Date.now();if(settled && host()===id)state();else if(!settled)send({e:'hello',...members.get(id),request:true});}},250);}
+    function start(){send({e:'hello',...members.get(id),request:true});timer=setTimeout(()=>{if(!settled && (!preferredHost || preferredHost===id))elect();},1200);retry=setInterval(()=>{if(settled && host()===id && flow.phase==='pick' && flow.deadline && Date.now()>=flow.deadline)finishPick();if(Date.now()-beat>=5000){beat=Date.now();if(settled && host()===id)state();else if(!settled)send({e:'hello',...members.get(id),request:true});}},250);}
     return {start,receive,join,leave,get host(){return host();},get isHost(){return settled && host()===id;},get speed(){return speed;},
       get snapshot(){return snapshot();},get count(){return count;},
       setCount(n){if(!settled||host()!==id||flow.phase!=='waiting'||!Number.isInteger(n)||n<1||n>6)return false;count=n;flow.ready=flow.ready.slice(0,2*n);commit();return true;},
@@ -129,9 +129,10 @@
         if(!settled||host()!==id||flow.phase!=='waiting')return false;
         flow.ready=flow.ready.filter(x=>courtOf(x)===flow.court);
         if(!flow.ready.length){flow.court=null;commit();return false;}
-        flow.phase='pick';flow.picks=Array(count*2).fill(null);
-        for(const who of flow.ready){const t=sideOf(who),k=t===0||t===1?flow.picks.findIndex((x,j)=>!x && Math.floor(j/count)===t):-1;if(k>=0)flow.picks[k]=who;}   /* 選位一開始先照站的半場排好（還是可以自己換位置） */
-        flow.deadline=Date.now()+15000;flow.round++;commit();return true;
+        flow.phase='pick';flow.picks=Array(count*2).fill(null);delete flow.lock;
+        /* 12-11 使用者：每場都要重新選、不要先幫忙排（以前照站的半場先排好＝大家都算選好，有人一點或 15 秒到就直接開打）；
+           deadline＝0：還有真人沒選就一直等，全部選好才設成 5 秒後開始 */
+        flow.deadline=0;flow.round++;commit();return true;
       },
       end(){if(host()!==id)return false;waiting();commit();return true;},
       setSpeed(n){if(!settled||host()!==id||!validSpeed(n))return false;speed=n;commit();return true;},

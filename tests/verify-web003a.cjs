@@ -41,16 +41,16 @@ if(require.main===module)(async()=>{
   const n=network(),a=n.add('a',true);n.tick(1300);const b=n.add('b');n.tick(300);a.toggleReady();b.toggleReady();n.flush();a.begin();n.flush();
   a.pick(0);b.pick(0);n.flush();assert.equal(a.snapshot.flow.picks[0],'a');assert.equal(a.snapshot.flow.picks.filter(Boolean).length,1);
   a.pick(3);n.flush();assert.equal(b.snapshot.flow.picks[0],null);assert.equal(b.snapshot.flow.picks[3],'a');
-  assert(!a.pick(99));assert(!a.pick(-1));n.tick(15250);const f=a.snapshot.flow;assert.equal(f.phase,'playing');assert.equal(new Set(f.picks.filter(Boolean)).size,2);assert.equal(f.picks[3],'a');assert.equal(b.snapshot.flow.phase,'playing');assert(!a.setCount(6));
+  assert(!a.pick(99));assert(!a.pick(-1));n.tick(15250);assert.equal(a.snapshot.flow.phase,'pick');/* 12-11：還有人沒選就一直等 */b.pick(1);n.flush();assert.equal(a.snapshot.flow.phase,'pick');n.tick(5250);const f=a.snapshot.flow;assert.equal(f.phase,'playing');assert.equal(new Set(f.picks.filter(Boolean)).size,2);assert.equal(f.picks[3],'a');assert.equal(b.snapshot.flow.phase,'playing');assert(!a.setCount(6));
   a.end();n.flush();assert.equal(b.snapshot.flow.phase,'waiting');assert.equal(b.snapshot.flow.ready.length,0);assert(a.setCount(6));
  });
  await check('one ready player can choose any of 12 slots and start early; spectator host is not added',()=>{
-  const n=network(),a=n.add('host',true,6);n.tick(1300);const b=n.add('guest');n.tick(300);b.toggleReady();n.flush();a.begin();n.flush();b.pick(10);n.flush();assert.equal(a.snapshot.flow.phase,'playing');assert.equal(a.snapshot.flow.picks[10],'guest');assert.equal(a.snapshot.flow.picks.filter(Boolean).length,1);
+  const n=network(),a=n.add('host',true,6);n.tick(1300);const b=n.add('guest');n.tick(300);b.toggleReady();n.flush();a.begin();n.flush();b.pick(10);n.flush();assert.equal(a.snapshot.flow.phase,'pick');n.tick(5250);/* 12-11：選好倒數 5 秒 */assert.equal(a.snapshot.flow.phase,'playing');assert.equal(a.snapshot.flow.picks[10],'guest');assert.equal(a.snapshot.flow.picks.filter(Boolean).length,1);
   const e=engine();e.c.vm6Start({id:'court',x:0,z:0,rot:0},-1,{},[a.snapshot.flow.picks.slice(0,6),a.snapshot.flow.picks.slice(6)]);
   assert.equal(e.VM.ai.size,11);assert.equal(e.VM.rot[1][4],'guest');assert(!e.VM.team.flat().includes('host'));assert.equal(e.serves,1);
  });
  await check('pick-stage host departure preserves selections/deadline and new host completes; empty pick resets',()=>{
-  const n=network(),a=n.add('a',true);n.tick(1300);const b=n.add('b'),c=n.add('c');n.tick(300);a.toggleReady();b.toggleReady();c.toggleReady();n.flush();a.begin();n.flush();b.pick(2);n.flush();const deadline=b.snapshot.flow.deadline;n.leave('a');assert(b.isHost);assert.equal(b.snapshot.flow.deadline,deadline);assert.equal(b.snapshot.flow.picks[2],'b');n.tick(15250);assert.equal(c.snapshot.flow.phase,'playing');
+  const n=network(),a=n.add('a',true);n.tick(1300);const b=n.add('b'),c=n.add('c');n.tick(300);a.toggleReady();b.toggleReady();c.toggleReady();n.flush();a.begin();n.flush();b.pick(2);n.flush();const deadline=b.snapshot.flow.deadline;n.leave('a');assert(b.isHost);assert.equal(b.snapshot.flow.deadline,deadline);assert.equal(b.snapshot.flow.picks[2],'b');n.tick(15250);assert.equal(c.snapshot.flow.phase,'pick');c.pick(0);n.flush();n.tick(5250);assert.equal(c.snapshot.flow.phase,'playing');
   b.end();b.toggleReady();b.begin();n.flush();n.leave('b');assert.equal(c.snapshot.flow.phase,'waiting');
  });
  await check('actual 2v2 startup respects both teams and exact slots, fills AI, including spectator host',()=>{
