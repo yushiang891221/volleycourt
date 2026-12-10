@@ -5,6 +5,29 @@
 //   3. 頁面固定大小、不能捲動、不能縮放；大廳（data-fit＝設計寬度）整個等比縮進手機畫面
 //   本機測試：網址加 ?pwa=skip（只在 localhost 有效）跳過第 1 關
 (() => {
+  // 12-10 錯誤紀錄：iOS 15 進大廳全壞。舊瀏覽器沒有 importmap（Safari 16.4／Chrome 89 才有）＝three.js 和大廳模組全部載不起來 → 直接請他更新，不讓他看到壞掉的大廳
+  //   Chrome 89～95 有 importmap 但沒有 HTMLScriptElement.supports，看版本號放行
+  const okMap = (() => {
+    const S = window.HTMLScriptElement;
+    if (S && typeof S.supports === 'function') return S.supports('importmap');
+    const cr = /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent);
+    return !!cr && +cr[1] >= 89 && !/iPhone|iPad|iPod/.test(navigator.userAgent);
+  })();
+  if (!okMap) {
+    const old = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+      ? '請把 iPhone 更新到 iOS 16.4 以上' : '瀏覽器太舊，請更新後再開';
+    const show = () => {
+      const d = document.createElement('div');
+      d.setAttribute('style', 'position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:#111B2B;color:#EEF2F7;font:700 20px/1.5 system-ui,sans-serif;text-align:center');
+      d.innerHTML = '<b style="font:900 30px/1 system-ui,sans-serif;letter-spacing:.06em">PLAY <i style="font-style:normal;color:#E2B865">ONE</i></b>';
+      const p = document.createElement('div'); p.textContent = old; d.appendChild(p);
+      document.body.replaceChildren(d);   // 整頁換掉：開場畫面是 showModal 的 dialog（最上層），z-index 蓋不過，拿掉才不會讓他按「開始遊戲」進壞掉的大廳
+    };
+    if (document.readyState !== 'loading') show(); else document.addEventListener('DOMContentLoaded', show);
+    return;
+  }
+  // 12-10 AbortSignal.timeout（Safari 16／Chrome 103 才有）：servers.js、lobby-client.js、auth.js 都有用，舊一點的有 importmap 瀏覽器補上
+  if (window.AbortSignal && typeof AbortSignal.timeout !== 'function') AbortSignal.timeout = (ms) => { const c = new AbortController(); setTimeout(() => { try { c.abort(new DOMException('signal timed out', 'TimeoutError')); } catch (e) { c.abort(); } }, ms); return c.signal; };
   // 12-07 省流量：電腦也要註冊（sw.js 把模型、貼圖、音樂存在玩家裝置，關掉網頁再開不用重新下載）
   if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
   if (!matchMedia('(pointer: coarse)').matches) return;
