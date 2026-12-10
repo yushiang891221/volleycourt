@@ -10010,6 +10010,10 @@ function netSmoothBall(b, dt, courts) {
 }
 function netPeerSnapshot(p2, d, now) {
   const stamp = Number.isFinite(d.tm) ? d.tm * 1000 : null;
+  /* 12-11 使用者：手機閃退連回來，接球一直被判失誤 → 紀錄：伺服器記的他離球 6～9 m（他畫面上球在手上）。
+     tm 是對方網頁開了幾秒：重新整理會從 0 算、手機切背景時鐘會停 → 新位置全被當成「比上一筆舊」丟掉，位置一直卡在斷線前。
+     晚超過 3 秒＝對方換了一頁或時鐘停過：重新對時，不是封包順序亂 */
+  if (stamp != null && p2.netStamp != null && p2.netOffset != null && now - (stamp + p2.netOffset) > 3000) { p2.netStamp = null; p2.netOffset = null; p2.netJit = 0; p2.keyStateAfter = null; p2.buf = []; }
   if (p2.keyStateAfter != null && (stamp == null ? now : stamp + (p2.netOffset ?? now - stamp)) < p2.keyStateAfter) return false;
   p2.keyStateAfter = null;
   if (stamp != null && p2.netStamp != null && stamp <= p2.netStamp) return false;
@@ -10087,7 +10091,7 @@ function netPeerPlayback(p2, dt, now) {
 // Match protocol 2: only the host advances the accepted touch sequence.
 function vmWireInit(host, data = VM.startData) {
   const session = host ? `${NET.me}:${Date.now()}:${gameRandom().toString(36).slice(2)}` : data.session;
-  VM.wire = { session, order: host ? new VBMatchSync.Authority(session) : new VBMatchSync.Receiver(session), frame: 0, sent: -Infinity, dirty: true, history: [], seen: new Map(), offset: null, pending: null, event: null, eventSeen: '', serial: 0 };
+  VM.wire = { session, order: host ? new VBMatchSync.Authority(session) : new VBMatchSync.Receiver(session), frame: 0, sent: -Infinity, dirty: true, history: [], seen: new Map(), offset: null, pending: null, event: null, eventSeen: '', serial: Math.floor(Math.random() * 1e6) * 1000 /* 12-11：閃退重開的網頁從 1 重算會撞到伺服器記著的舊編號（拿到舊的結果、新的擊球沒算）→ 每頁從隨機大數開始 */ };
   if (host) Object.assign(data, { wire: 2, session });
   NET.ownBall = host; NET.hitBy = host ? NET.me : VM.hostId;
 }
@@ -10177,7 +10181,7 @@ function vmWireReceive(d, from) {
   if (VM.hostId === 'srv' && NET.srvStalled) { NET.srvStalled = false; netStatus(VM.netPaused ? '比賽已暫停：等待玩家恢復連線' : '已恢復連線：比賽由伺服器裁判', VM.netPaused ? 'warn' : 'ok'); }
   if (d.round !== previousRound && d.server !== NET.me) vmDropHeld();
   const now = performance.now();
-  if (w.offset == null) w.offset = d.at + netLat(from) * 1000 - now;
+  { const o = d.at + netLat(from) * 1000 - now; if (w.offset == null || Math.abs(o - w.offset) > 600) w.offset = o; }   /* 12-11：手機切背景回來時鐘會差好幾秒（擊球時間 atAge 10 秒被拒）→ 差太多就重新對時 */
   if (Number.isFinite(d.time)) for (const row of d.ai || []) {
     const ai = VM.ai.get(row[0]); if (!ai) continue;
     ai.netOffset = d.at - d.time * 1000 - w.offset;

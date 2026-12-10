@@ -971,6 +971,10 @@ export function createGameCore(S = {}) {
   }
   function netPeerSnapshot(p2, d, now) {
     const stamp = Number.isFinite(d.tm) ? d.tm * 1000 : null;
+    /* 12-11 使用者：手機閃退連回來，接球一直被判失誤 → 紀錄：伺服器記的他離球 6～9 m（他畫面上球在手上）。
+       tm 是對方網頁開了幾秒：重新整理會從 0 算、手機切背景時鐘會停 → 新位置全被當成「比上一筆舊」丟掉，位置一直卡在斷線前。
+       晚超過 3 秒＝對方換了一頁或時鐘停過：重新對時，不是封包順序亂 */
+    if (stamp != null && p2.netStamp != null && p2.netOffset != null && now - (stamp + p2.netOffset) > 3000) { p2.netStamp = null; p2.netOffset = null; p2.netJit = 0; p2.keyStateAfter = null; p2.buf = []; }
     if (p2.keyStateAfter != null && (stamp == null ? now : stamp + (p2.netOffset ?? now - stamp)) < p2.keyStateAfter) return false;
     p2.keyStateAfter = null;
     if (stamp != null && p2.netStamp != null && stamp <= p2.netStamp) return false;
@@ -1009,7 +1013,7 @@ export function createGameCore(S = {}) {
   function netPeerPlayback(...a) { return S.netPeerPlayback ? S.netPeerPlayback(...a) : (a[0] && a[0].last ? [a[0].last.x, a[0].last.z, a[0].last.yaw, a[0].last.y || 0] : [0, 0, 0, 0]); }
   function vmWireInit(host, data = VM.startData) {
     const session = host ? `${NET.me}:${Date.now()}:${gameRandom().toString(36).slice(2)}` : data.session;
-    VM.wire = { session, order: host ? new VBMatchSync.Authority(session) : new VBMatchSync.Receiver(session), frame: 0, sent: -Infinity, dirty: true, history: [], seen: new Map(), offset: null, pending: null, event: null, eventSeen: '', serial: 0 };
+    VM.wire = { session, order: host ? new VBMatchSync.Authority(session) : new VBMatchSync.Receiver(session), frame: 0, sent: -Infinity, dirty: true, history: [], seen: new Map(), offset: null, pending: null, event: null, eventSeen: '', serial: Math.floor(Math.random() * 1e6) * 1000 /* 12-11：閃退重開的網頁從 1 重算會撞到伺服器記著的舊編號（拿到舊的結果、新的擊球沒算）→ 每頁從隨機大數開始 */ };
     if (host) Object.assign(data, { wire: 2, session });
     NET.ownBall = host; NET.hitBy = host ? NET.me : VM.hostId;
   }
@@ -1077,7 +1081,7 @@ export function createGameCore(S = {}) {
     if (VM.hostId === 'srv' && NET.srvStalled) { NET.srvStalled = false; netStatus(VM.netPaused ? '比賽已暫停：等待玩家恢復連線' : '已恢復連線：比賽由伺服器裁判', VM.netPaused ? 'warn' : 'ok'); }
     if (d.round !== previousRound && d.server !== NET.me) vmDropHeld();
     const now = performance.now();
-    if (w.offset == null) w.offset = d.at + netLat(from) * 1000 - now;
+    { const o = d.at + netLat(from) * 1000 - now; if (w.offset == null || Math.abs(o - w.offset) > 600) w.offset = o; }   /* 12-11：手機切背景回來時鐘會差好幾秒（擊球時間 atAge 10 秒被拒）→ 差太多就重新對時 */
     if (Number.isFinite(d.time)) for (const row of d.ai || []) {
       const ai = VM.ai.get(row[0]); if (!ai) continue;
       ai.netOffset = d.at - d.time * 1000 - w.offset;
@@ -1108,7 +1112,7 @@ export function createGameCore(S = {}) {
       if (typeof hlTouch === 'function') hlTouch(event.actor, event.kind, d.ball && Array.isArray(d.ball.v) ? Math.hypot(...d.ball.v) : 0);   /* 加入者也記碰球（精華剪輯用） */
       if (event.actor !== NET.me) {
         sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
-        if (typeof vbFxTrack === 'function' && Array.isArray(event.p)) vbFxTrack(b, event.kind, event.p[0], event.p[2]);   /* 別人／電腦碰球也記位置：關燈模式攔回去才亮禁止通行（自己碰的在 vbImpact 已經記了） */
+        if (typeof vbFxTrack === 'function' && Array.isArray(event.p)) vbFxTrack(b, event.kind, event.p[0], event.p[2], event.p[1]);   /* 別人／電腦碰球也記位置：關燈模式攔回去才亮禁止通行（自己碰的在 vbImpact 已經記了） */
       }
     }
   }
@@ -1146,7 +1150,7 @@ export function createGameCore(S = {}) {
     if (ball.floor && !prediction) {   /* 落地後：直接用房主回報的位置和速度（已經彈起來了），交給本機物理接著彈跳滾動，不再釘在落點 */
       b.m.position.set(ball.p[0], Math.max(BALL_R, ball.p[1]), ball.p[2]); b.v.set(...ball.v); b.acc = null; b.float = null;
       const fk = ball.floor.join(',');   /* 主機會重送同一個落地：同一個落地只放一次落地效果（以前每收到一次就再閃一次） */
-      if (!b.wireLocal && b.fxFloorK !== fk && typeof vbFloorImpact === 'function') { b.fxFloorK = fk; vbFloorImpact(b, b.m.position, Math.abs(b.v.y) / 0.62); } b.floorHit = ball.floor.slice(); b.floorReport = true; b.waitFloor = null; b.wireLocal = true; b.wireCatchup = age; b.wireVisualError = null;
+      if (!b.wireLocal && b.fxFloorK !== fk && typeof vbFloorImpact === 'function') { b.fxFloorK = fk; vbFloorImpact(b, ball.floor.length >= 2 ? new THREE.Vector3(ball.floor[0], BALL_R, ball.floor[1]) : b.m.position, Math.abs(b.v.y) / 0.62); }   /* 落地效果放在真正的落點（ball.floor＝[x, z]）：收到時球已經彈起來往前跑了，以前用現在位置＝波紋偏掉（2026-12-11 使用者：波紋位置錯） */ b.floorHit = ball.floor.slice(); b.floorReport = true; b.waitFloor = null; b.wireLocal = true; b.wireCatchup = age; b.wireVisualError = null;
     }
     if (!VM.netPaused && !prediction && !ball.floor && vmTeamOf(vmMe()) >= 0) vbBlockTest(b, dt * VB.ts);
   }
@@ -1398,6 +1402,63 @@ export function createGameCore(S = {}) {
       mat.uniforms.rev.value = Math.min(1.01, t / 200); mat.uniforms.a.value = blink * (e > 0.72 ? 1 - (e - 0.72) / 0.28 : 1); requestAnimationFrame(anim);
     })();
   }
+  function funTouchFx(b, kind, prev, cur, y) {
+    if (FUN.mode !== 'dark') return;
+    if (kind === 'set') funSetPath(b); else funSetPathEnd();
+    if ((kind === 'bump' || kind === 'overhead') && prev && SHIELD.atk.has(prev.k)) funShield(cur, prev);
+    if (kind === 'spike') funHammer(b, cur.x, cur.z);
+  }
+  const SETP = { mesh: null, cur: null, w: 0.5 };
+  function funSetPath(b) { SETP.cur = { b, wait: 2, pts: null, t0: 0, k: 0, end: 0 }; }
+  function funSetPathEnd(now) {
+    const S = SETP.cur; if (!S) return;
+    if (now === true || !S.pts) { SETP.cur = null; if (SETP.mesh) SETP.mesh.visible = false; return; }   // 關掉模式／還沒畫出來：直接收
+    if (!S.end) S.end = performance.now();
+  }
+  const SHIELD = { set: new Set(), atk: new Set(['spike', 'hit', 'tip', 'block']), tex: {}, geo: null, pend: [] };
+  const ICON_FS = 'uniform sampler2D map; uniform float e; uniform vec3 col; varying vec2 vUv;' +
+    'void main(){ float a = texture2D(map, vUv).a, flash = max(0.0, 1.0 - e * 6.0);' +
+    ' gl_FragColor = vec4(col * a * (pow(1.0 - e, 1.5) + flash * 1.3), 1.0); }';
+  function funLedTex(W, H, draw) {   // 小畫布畫形狀 → 每一格放一顆 LED 點
+    const C = 8, s = document.createElement('canvas'); s.width = W; s.height = H; const a = s.getContext('2d'); a.fillStyle = '#fff'; a.strokeStyle = '#fff'; draw(a);
+    const px = a.getImageData(0, 0, W, H).data, c = document.createElement('canvas'); c.width = W * C; c.height = H * C; const x = c.getContext('2d'); x.fillStyle = '#fff';
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (px[(j * W + i) * 4 + 3] < 110) continue; x.beginPath(); x.arc(i * C + C / 2, j * C + C / 2, C * 0.36, 0, Math.PI * 2); x.fill(); }
+    return new THREE.CanvasTexture(c);
+  }
+  function funIconTex(k) {
+    if (SHIELD.tex[k]) return SHIELD.tex[k];
+    const shield = (a, i) => { a.beginPath(); a.moveTo(1 + i, 1 + i); a.lineTo(21 - i, 1 + i); a.lineTo(21 - i, 11); a.quadraticCurveTo(21 - i, 20 - i * 0.4, 11, 25.5 - i * 1.1); a.quadraticCurveTo(1 + i, 20 - i * 0.4, 1 + i, 11); a.closePath(); a.fill(); };
+    return (SHIELD.tex[k] = k === 'shield' ? funLedTex(22, 27, (a) => {   // 盾牌：外框＋中間實心，十字分成四格（頭在上＝朝攻過來的那邊）
+      shield(a, 0); a.globalCompositeOperation = 'destination-out'; shield(a, 2.2); a.globalCompositeOperation = 'source-over'; shield(a, 3.6);
+      a.globalCompositeOperation = 'destination-out'; a.fillRect(10, 3, 2, 22); a.fillRect(3, 10, 16, 2);
+    }) : funLedTex(22, 34, (a) => {   // 槌子：上面槌頭、下面握把（頭在上＝扣出去的方向）
+      a.fillRect(1, 2, 20, 8); a.fillRect(2, 1, 18, 10); a.fillRect(9, 10, 4, 23); a.fillRect(7.5, 28, 7, 5);
+      a.globalCompositeOperation = 'destination-out'; a.fillRect(4, 4, 14, 1.2);   // 槌頭上一條反光縫
+    }));
+  }
+  function funFloorIcon(k, x, z, hx, hz, w, l, col, gain, life, slam) {
+    const L = Math.hypot(hx, hz); if (L < 1e-3) return;
+    if (!SHIELD.geo) { SHIELD.geo = new THREE.PlaneGeometry(1, 1); SHIELD.geo.rotateX(-Math.PI / 2); }   // 平放：貼圖上方＝局部 -z
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: funIconTex(k) }, e: { value: 0 }, col: { value: new THREE.Color(col).multiplyScalar(gain) } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: ICON_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, ...FLOOR_PO,
+    });
+    const m = new THREE.Mesh(SHIELD.geo, mat); m.rotation.y = Math.atan2(-hx / L, -hz / L); m.position.set(x, 0.022, z); m.scale.set(w, 1, l); m.renderOrder = 2;
+    scene.add(m); SHIELD.set.add(m); if (window.wakeRender) window.wakeRender(life + 100);
+    const t0 = performance.now();
+    (function anim() {
+      const e = (performance.now() - t0) / life;
+      if (e >= 1 || !m.parent) { if (m.parent) m.parent.remove(m); mat.dispose(); SHIELD.set.delete(m); return; }
+      const s = slam ? 1 + 0.45 * Math.max(0, 1 - (e * life) / 100) : 0.8 + 0.2 * Math.min(1, (e * life) / 120);   // 槌子：大→砸下去；盾牌：小→撐開
+      mat.uniforms.e.value = e; m.scale.set(w * s, 1, l * s); requestAnimationFrame(anim);
+    })();
+  }
+  function funShield(cur, prev) {
+    let dx = prev.x - cur.x, dz = prev.z - cur.z; const L = Math.hypot(dx, dz); if (L < 0.3) return; dx /= L; dz /= L;   // (dx, dz)＝朝攻過來的那邊
+    funFloorIcon('shield', cur.x + dx * 0.7, cur.z + dz * 0.7, dx, dz, 1.5, 1.8, '#4FB4FF', 16, 1100, false);
+  }
+  function funHammer(b, x, z) { SHIELD.pend.push({ b, x, z, wait: 2 }); }
   const SPRAY = { list: new Map(), tex: new Map(), geo: null, last: 0, rx: new Map(), ray: new THREE.Raycaster(),
     LIFE: 15000, FADE: 1500, CD: 8000, RANGE: 9, MAX: 14, FLOOR: 1.1, WALL: 0.9 };
   const _spV = new THREE.Vector3(), _spN = new THREE.Vector3();
@@ -1531,8 +1592,9 @@ export function createGameCore(S = {}) {
     return top.multiplyScalar(12 + 6 * (1 - q)).add(rnd().multiplyScalar(4 + 6 * (1 - q)));   /* 接球、墊球：每秒約 2～3 圈，接得越差越亂 */
   }
   function vbNetRoll(k) { if (!NET.on) return gameRandom(); const x = Math.sin(NET.hitN * 12.9898 + k * 78.233 + (NET.hitBy || '').length * 3.7) * 43758.5453; return x - Math.floor(x); }
-  function vbFxTrack(b, kind, x, z) {
+  function vbFxTrack(b, kind, x, z, y) {
     b.fxPrev = b.fxCur; b.fxCur = { k: kind, x, z };
+    if (typeof funTouchFx === 'function') funTouchFx(b, kind, b.fxPrev, b.fxCur, y);   /* 關燈模式：舉球路線點陣、防守護盾（07-z-fun-mode.js） */
     if (kind === 'block' && b.fxPrev && typeof funNoEntry === 'function') { const ix = b.fxCur.x - b.fxPrev.x, iz = b.fxCur.z - b.fxPrev.z; if (ix * b.v.x + iz * b.v.z < 0) funNoEntry(b.fxCur, ix, iz); }
   }
   function vbImpact(...a) { return S.vbImpact ? S.vbImpact(...a) : undefined; }
