@@ -22,6 +22,16 @@ if (!['2v2', '6v6'].includes(mode)) mode = '2v2';
 let partyId = null;
 const canLead = () => !partyId || !!members[0]?.isLeader;
 let aiCount = 0, aiSeed = 0, aiOn = false, aiReady = -1, aiAsk = -1, aiReal = null, stances = []; const stanceOf = new Map();   // 電腦隊友、每個人的等待姿勢
+// 2026-12-11 使用者「新增一個按鍵可以換位置」（選了換待機姿勢）：按一下換下一個，記在這台裝置；只有自己看得到（隊友那邊照他們自己抽的）
+const STANCES = ['stand', 'ball', 'cross', 'hug', 'wide', 'arm'];
+let myStance = read('po.lobby.stance', ''); if (!STANCES.includes(myStance)) myStance = '';
+if (myStance) stanceOf.set('self', myStance);
+function nextStance() {
+  const alone = mobile.matches || (shown?.length || 1) < 2;   /* 搭肩要旁邊有人 */
+  let i = STANCES.indexOf(myStance || stances[0]?.type);
+  do i = (i + 1) % STANCES.length; while (alone && STANCES[i] === 'arm');
+  myStance = STANCES[i]; stanceOf.set('self', myStance); save('po.lobby.stance', myStance); renderParty();
+}
 let members = [], rating = { placed: 0 }, match = { state: 'idle' }, preview, avatarModelsEnabled = false;
 const nick = () => window.VBSettings?.values.nickname || '球友';
 const notice = text => { $('match-note').textContent = text; };
@@ -85,6 +95,7 @@ function renderParty() {
   for (let k = 0; k < aiCount && party.length < count; k++) party.push(aiMate(k));
   if (location.hostname === 'localhost' && globalThis.__vbStance) stanceOf.set('self', globalThis.__vbStance);   // 本機測試用：指定自己的等待姿勢
   stances = assignStances(party.map((m, i) => (i ? m.id : 'self')), stanceOf, mode);
+  if (myStance && myStance !== 'arm' && stances[0]?.mate != null) { stances[stances[0].mate] = { type: 'ball' }; stances[0] = { type: myStance }; }   // 自己選了別的姿勢：隊友抽到搭肩也不拉著自己
   const slots = $('party-slots'); slots.replaceChildren(); slots.dataset.mode = mode; slots.classList.toggle('mobile-party', mobile.matches);
   for (let i = 0; i < count; i++) {
     const m = party[i], el = document.createElement('div'); el.className = `party-slot slot-${i}${i === 0 ? ' is-self' : ''}`;
@@ -288,7 +299,13 @@ function summary(prog = P.cachedProgress() || {}) {
 if (demo === '2' || demo === '6') members = Array.from({ length: Number(demo) }, (_, i) => ({ id: `demo-${i}`, name: i ? ['小晴', '阿哲', '小宇', '可可', '阿凱'][i - 1] : nick(), rating: 1000 + i * 650, tier: ['新手', '新手', '野場小白', '野場小白', '野場NPC', '野場NPC'][i], isLeader: i === 0, look: myLookCode() }));
 setMode(mode); selectPage(location.hash === '#lobby' ? 'home' : read('po.lobby.page', 'home')); summary();
 if (gymMode) { document.body.classList.add('lobby-gym'); const mountGym = () => mountLobbyGym(document.body); if (globalThis.VBIntro?.entered) mountGym(); else addEventListener('vb-lobby-enter', mountGym, { once: true });   /* 登入進大廳後才載球館 */ const h = $('party-stage').querySelector('.stage-hint'); if (h) h.textContent = '點一下球館就能走動：WASD 移動 · 滑鼠拖曳轉視角 · 走到沙發、飲水機按 F 互動 · 按住 T 炫技'; renderParty(); }
-else try { preview = lobbyCourt($('party-stage').querySelector('canvas')); preview.onSelfYaw = (yaw, final) => api.onSelfPose?.(yaw, final); renderParty(); } catch { notice('角色預覽載入失敗，請重新整理'); }
+else try {
+  preview = lobbyCourt($('party-stage').querySelector('canvas')); preview.onSelfYaw = (yaw, final) => api.onSelfPose?.(yaw, final);
+  const b = document.createElement('button'); b.type = 'button'; b.id = 'stance-next'; b.title = '換姿勢'; b.setAttribute('aria-label', '換姿勢');
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.2" r="2"/><path d="M12 9.6v4.6M9.2 11.6h5.6M10.2 18.6l1.8-4.4 1.8 4.4"/><path d="M4.6 9.4A8 8 0 0 1 17.6 5.6M19.4 14.6a8 8 0 0 1-13 3.8"/><path d="M17.9 2.6v3.2h-3.2M6.1 21.4v-3.2h3.2"/></svg><span>換姿勢</span>';
+  b.onclick = nextStance; $('party-stage').append(b);
+  renderParty();
+} catch { notice('角色預覽載入失敗，請重新整理'); }
 const loadLobbyAvatars = () => { avatarModelsEnabled = true; renderParty(); };
 if (globalThis.VBIntro?.entered) loadLobbyAvatars();
 else addEventListener('vb-lobby-enter', loadLobbyAvatars, { once: true });
