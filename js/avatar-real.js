@@ -1296,8 +1296,9 @@ function footStep(av, R, dt, gs) {
   }
 }
 const TOUCH_HAND = { bump: 'bump', set: 'set', spike: 'spike', block: 'block' };
-const BLK_LIFT = 0.04, BLK_HAND = 0.05, BLK_GAP = 0.28;   // 12-11 使用者「攔網反而太高，低一點點」：空中抬高 8 → 4 cm、手往上 10 → 5 cm
-// 攔網兩手腕距離（公尺）：手掌各寬約 9 cm，中間剩約 19 cm，排球 21 cm 穿不過去
+const BLK_LIFT = 0.04, BLK_HAND = 0.05, BLK_GAP = 0.31;   // 12-11 使用者「兩隻手再開一點，但不會被從中打穿」：28 → 31 cm（33 實測開口跟球一樣大）
+// 12-11 使用者「攔網反而太高，低一點點」：空中抬高 8 → 4 cm、手往上 10 → 5 cm
+// BLK_GAP＝攔網兩手腕距離（公尺）：手指張開，兩手最近處要比排球 21 cm 小（實測見提交說明）
 export function driveReal(av, dt) {
   const R = av.real; if (!R || R.dead) return;
   const T = R.T, B = R.B, root = R.root, g = av.g, gs = g.scale.x || 1;
