@@ -221,7 +221,7 @@ function connectLobby(){if(client)return;startAccountList();client=VBLobby.conne
  if(m.k==='rk-active'){   /* 2026-12-10 使用者：積分賽還沒打完、關掉網頁又回來 → 直接帶回那場（電腦正在代打，回去就換回自己） */
   try { sessionStorage.setItem('vb.ranked',JSON.stringify({room:m.room,mode:m.mode,me:m.me,plan:m.plan})); } catch (_) { return; }
   notify('你的積分賽還在進行，帶你回到比賽…');
-  const q=new URLSearchParams({site:'bs-shenjing',room:m.room,mode:m.mode,ranked:'1',me:m.me});
+  const q=new URLSearchParams({site:'bs-shenjing',room:m.room,mode:m.mode,ranked:'1',me:m.me,back:'1'});
   VBLobby.carry(q);setTimeout(()=>{location.href=`gym.html?${q}`;},1200);
  }
  if(m.k==='mm-found'){

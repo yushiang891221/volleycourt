@@ -130,7 +130,7 @@ export class MatchHost {
         this.log('client stalled', JSON.stringify({ from, running: this.running, sc: this.g.VM.sc, phase: this.g.VM.phase, serverFrame: w?.frame, sameSession: d.session === w?.session, clientFrame: d.frame, received: d.received, rejected: d.rejected, rxAge: d.rxAge }));
       }
       if (this.result) { this.publish('vm', this.result); return; }
-      if (this.g.VM.on && this.g.VM.startData) { this.publish('vm', this.g.VM.startData); this.g.NET.forceSt = true; if (this.g.VM.wire) this.g.VM.wire.dirty = true; }
+      if (this.g.VM.on && this.g.VM.startData) { this.publish('vm', this.g.VM.startData); this.g.NET.forceSt = true; if (this.g.VM.wire) this.g.VM.wire.dirty = true; this.serveAgain(from); }
       return;
     }
     if (this.paused && !['st', 'ping', 'pong'].includes(t)) return;
@@ -207,6 +207,18 @@ export class MatchHost {
     this.log('ai handback', JSON.stringify({ id, sec: info ? Math.round((Date.now() - info.at) / 1000) : null, sc: VM.sc, sets: VM.sets }));
     try { this.onUnsub?.(id); } catch (e) { this.log('onUnsub error', e && e.message); }
     return true;
+  }
+  // 12-10 錯誤紀錄：iPhone 重新載入頁面連回比賽，剛好輪到他發球 →「換你發球」早就送過了、他沒收到，畫面上沒球（網頁 1.5 秒後才自己補）。
+  //   重送開賽資料後，輪到他發球就馬上補送一次（again：手上已經有球的網頁不理）；發球期限從現在重新算
+  serveAgain(id) {
+    const g = this.g, VM = g.VM, t = VM.srvTeam;
+    if (!VM.on || VM.phase !== 'serve' || VM.ai.has(id) || !(t === 0 || t === 1)) return;
+    const srv = VM.six ? VM.rot?.[t]?.[0] : VM.team?.[t]?.[(VM.srvIdx?.[t] || 0) % 2];
+    if (srv !== id) return;
+    const p = g.NET.peers.get(id); if (p) Object.assign(p, { hasBall: false, tossing: false, tossAt: -1e9 });   // 換回來的人沿用舊的連線資料：別當成他手上還有球
+    const now = performance.now();
+    VM.srvWait = null; VM.srvResend = now; if (Number.isFinite(VM.srvDl)) VM.srvDl = Math.max(VM.srvDl, now + 8000);
+    this.publish('vm', { e: 'serve', id, seq: VM.srvSeq, s: g.vmSide(t), again: 1 });
   }
   // 2026-12-10 使用者：積分賽有人主動按「回大廳」＝棄權：他那隊直接輸、馬上結算（他扣分；隊友不算輸贏，由 server.mjs 處理）。
   //   伺服器的比賽核心沒有「提早結束」：照比賽結果的格式自己組一份（比分補成對手贏；沒有評分，網頁不開評分面板）

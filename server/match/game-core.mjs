@@ -646,6 +646,7 @@ export function createGameCore(S = {}) {
   function roomRulesChanged(rules) {
     VB.ts = rules.speed; renderRoomRules(); ROOM_UI?.render(); peerTagsAll();
     const f = rules.flow;
+    if (f.phase === 'waiting' && netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over') return;   /* 12-10：積分賽連回比賽時房間只剩自己（狀態是等待）：伺服器那場還在打，不要停 */
     if (f.phase === 'waiting') { if (rules.isHost && roomLaunched >= 0 && NET.tx) NET.tx.publish('srv-stop', {}); if (VM.on) vmStop(true); roomLaunched = -1; roomPlaced = -1; rankedPlacedOnCourt = false; return; }   /* 結束比賽：也叫伺服器停掉那一場（不然它還在送資料，大家又自動跟上） */
     if (netRanked() && f.phase === 'pick') {
       const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb');
@@ -730,13 +731,21 @@ export function createGameCore(S = {}) {
     return NET.worn.v;
   }
   function makeAvatar(...a) { return S.makeAvatar ? S.makeAvatar(...a) : ({ g: new THREE.Group(), body: new THREE.Group(), hands: [new THREE.Group(), new THREE.Group()], phase: 0, fall: null }); }
+  const RB_P = new THREE.Vector3();
+  function realBumpSlide(av, p) {
+    const B = av.real && av.real.B, out = new THREE.Vector3(); if (!B || !B.lowerarm_l) return out;
+    const E = B.lowerarm_l.getWorldPosition(new THREE.Vector3()).add(B.lowerarm_r.getWorldPosition(RB_P)).multiplyScalar(0.5), H = B.hand_l.getWorldPosition(new THREE.Vector3()).add(B.hand_r.getWorldPosition(RB_P)).multiplyScalar(0.5);
+    const u = H.sub(E), len = u.length(); if (len < 0.05) return out; u.divideScalar(len);
+    const t = p.clone().sub(E).dot(u) / len, tt = clamp(t, 0.45, 0.85); if (Math.abs(tt - t) < 0.01) return out;
+    return out.copy(u).multiplyScalar(clamp((tt - t) * len, -0.16, 0.16));
+  }
   function refreshPeerAppearance(...a) { return S.refreshPeerAppearance ? S.refreshPeerAppearance(...a) : undefined; }
   const AVP = {
     idle: { sh: [[-0.08, 0.1], [-0.08, 0.1]], el: [0.3, 0.3], hip: [0.02, 0.02], kn: [0.06, 0.06], sp: 0.04, tw: 0 },
     ready: { sh: [[-0.62, 0.22], [-0.62, 0.22]], el: [0.95, 0.95], hip: [0.85, 0.85], kn: [1.3, 1.3], hab: [0.2, 0.2], sp: 0.58, tw: 0, arm: 0.15, gait: 0.6 },
     crouch: { sh: [[-0.75, 0.2], [-0.75, 0.2]], el: [0.7, 0.7], hip: [1.25, 1.25], kn: [1.95, 1.95], hab: [0.28, 0.28], sp: 0.72, tw: 0, arm: 0.1, gait: 0.45 },   // 按住 Ctrl 蹲低：膝蓋彎更多、重心更低   // 接球準備：腳比肩寬、膝蓋彎、重心往前、雙手在腰前
-    bump: { sh: [[-0.98, -0.14], [-0.98, -0.14]], el: [0.02, 0.02], hip: [0.92, 0.92], kn: [1.42, 1.42], hab: [0.2, 0.2], sp: 0.55, tw: 0, arm: 0, gait: 0.5 },   // 墊球：手臂打直併攏成平台、壓低
-    bumpStand: { sh: [[-0.98, -0.14], [-0.98, -0.14]], el: [0.02, 0.02], hip: [0.38, 0.38], kn: [0.52, 0.52], hab: [0.18, 0.18], sp: 0.32, tw: 0, arm: 0, gait: 0.5 },   // 站著墊球（沒按 Ctrl）：膝蓋微彎，重心比蹲接高
+    bump: { sh: [[-0.98, -0.14], [-0.98, -0.14]], el: [0.02, 0.02], hip: [1.35, 1.35], kn: [2.08, 2.08], hab: [0.2, 0.2], sp: 0.65,   /* 12-10 使用者「蹲接應該更低」：髖 82→56 cm（比蹲低 62 還低） */ tw: 0, arm: 0, gait: 0.5 },   // 墊球：手臂打直併攏成平台、壓低
+    bumpStand: { sh: [[-0.98, -0.14], [-0.98, -0.14]], el: [0.02, 0.02], hip: [0.75, 0.75], kn: [1.1, 1.1], hab: [0.18, 0.18], sp: 0.45,   /* 12-10 使用者「單純按 V 高一點點」：髖 104→91 cm（站著 109） */ tw: 0, arm: 0, gait: 0.5 },   // 站著墊球（沒按 Ctrl）：膝蓋微彎，重心比蹲接高
     bumpHit: { sh: [[-1.12, -0.14], [-1.12, -0.14]], el: [0, 0], hip: [0.55, 0.55], kn: [0.8, 0.8], hab: [0.16, 0.16], sp: 0.36, tw: 0, arm: 0, gait: 0.4 },   // 墊到球：腿往上送、平台抬到胸前（手不甩）
     setReady: { sh: [[-2.6, 0.7], [-2.6, 0.7]], el: [1.5, 1.5], shr: [1.5, 1.5], /* 2026-12-01：量新角色的骨頭調的，兩手腕隔約 34 公分（以前 60 公分，像舉雙手投降）、手肘往外 */ hip: [0.38, 0.3], kn: [0.68, 0.55], hab: [0.08, 0.08], sp: -0.04, tw: 0, arm: 0, gait: 0.6 },   // 舉球準備：雙手在額頭前上方（手肘張開成窗戶）
     setPush: { sh: [[-2.98, 0.16], [-2.98, 0.16]], el: [0.18, 0.18], hip: [0.1, 0.06], kn: [0.14, 0.1], hab: [0.06, 0.06], sp: -0.14, tw: 0, arm: 0, gait: 0.4 },   // 舉出去：腿、手一起伸直往上推
@@ -903,7 +912,7 @@ export function createGameCore(S = {}) {
       const sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
       if (u < 1) avReachTo(L.av, kd, L.C, 1 - sm(((now - L.t0) / 1000 / 0.1 - 0.55) / 0.45));   // 手只在擊球點停 0.1 秒（跟以前一樣），之後交給跟隨動作（avKick）
       // 球心：先在「剛好貼著手」的位置（擊球點＋手還差的距離），再照球的時間等速接回真正的位置
-      if (!L.off) { L.off = TCH.V.copy(L.C).add(TCH.P).sub(p).clone(); if (L.off.length() > 0.08) L.off.setLength(0.08); }   // 2026-11-23：畫面上最多把球挪 8 cm 貼到手上，不會看到球被硬拉過去
+      if (!L.off) { L.off = kd === 'bump' && L.av.real ? realBumpSlide(L.av, p) : TCH.V.copy(L.C).add(TCH.P).sub(p).clone(); if (L.off.length() > 0.08 && !(kd === 'bump' && L.av.real)) L.off.setLength(0.08); }   /* 12-10：真人模型墊球是手平台去貼球（bumpOnBall），球只沿著前臂挪到中段（快球一格飛 20 cm，碰到時可能已經滑到手肘） */   // 2026-11-23：畫面上最多把球挪 8 cm 貼到手上，不會看到球被硬拉過去
       const hold = TCH.V.copy(L.off).multiplyScalar(Math.max(0, 1 - ub)); U.pull = { x: hold.x, y: hold.y, z: hold.z, w: 1, t: now };
     }
   }
@@ -2392,7 +2401,7 @@ export function createGameCore(S = {}) {
     if (d.e === 'result' && d.id && VM.resultId === d.id) return;
     if (d.e === 'result' && from === 'srv' && Array.isArray(d.sc) && d.sc.length === 2) { VM.phase = 'over'; VM.resultId = d.id; VM.sc = vmNums2(d.sc) || VM.sc; if (vmNums2(d.sets)) VM.sets = vmNums2(d.sets); try { drawScore(); } catch (_) { /* 計分板還沒建好 */ } }   // 結算以伺服器的比分為準，左上角計分板也改成一樣（2026-11-20 使用者：畫面 5:5、結算卻判輸）
     if (d.e === 'result') { if (from === 'srv') VM.srvDone = true; /* 伺服器打完了：不要再當成伺服器斷線而改由房主接手開新的一場 */ if (!ROOM || from === ROOM.host || from === 'srv') vmGotResult(d); return; }   // WEB-010 戰績（B5：伺服器裁判的也收）   // WEB-010 戰績
-    if (from === 'srv' && ROOM && ROOM.snapshot?.flow?.phase !== 'playing' && d.e !== 'result') return;   /* 房間已經結束比賽：伺服器晚到的開賽、狀態都不收 */
+    if (from === 'srv' && ROOM && ROOM.snapshot?.flow?.phase !== 'playing' && d.e !== 'result' && !netRanked()) return;   /* 積分賽一律收伺服器的（連回比賽時房間可能只剩自己＝等待；伺服器打完才不會再送） */   /* 房間已經結束比賽：伺服器晚到的開賽、狀態都不收 */
     if (ROOM && (d.e === 'start' || d.e === 'end') && from !== ROOM.host && from !== 'srv') return;   /* B5：伺服器（srv）開的比賽也收 */
     if (d.e === 'start') {
       if (VM.on) return;
@@ -2408,6 +2417,7 @@ export function createGameCore(S = {}) {
       // Ball speed is owned by room-settings, independent of the match simulation host.
       const colors = { aiT: '#30A46C', ai1: '#E5484D', ai2: '#F76B15', ...(d.six ? d.six.colors : {}) };
       for (const id of [...d.team[0], ...d.team[1]]) if (/^ai/.test(id)) { const a = vmMkAi(id, d.team[0].includes(id) ? 0 : 1, d.names[id] || id, colors[id] || '#E5484D', d.chars && d.chars[id]); a.wx = null; }
+      if (netRanked() && !window.__rankedPlacementReady) { rankedPlacedOnCourt = true; window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }   /* 12-10：連回比賽收到開賽資料＝進場完成（不用等房間選位） */
       VM.subMe = false; clearTimeout(VM.backT);   // 重新開始（被代打後換回來）：自己不再是電腦
       if (d.subs && typeof d.subs === 'object') for (const [id, nm] of Object.entries(d.subs)) vmSubAi(id, nm, false);   /* 12-09：途中重新進來，已經由電腦接手的人也換成電腦 */
       $('vm-hud').hidden = false; $('walk-ui').classList.add('vm'); vmClearBalls(); vmDropHeld(); peerTagsAll();
