@@ -236,7 +236,7 @@ function send(m){if(!client||!client.send(m))notify('大廳尚未連線，請稍
 // WEB-011 好友：底下按鈕開好友面板（在大廳的好友會亮綠點）、在線玩家清單上可以直接加好友
 $('friends-open').addEventListener('click', () => import('./friends.js').then(({ openFriendsPanel }) => openFriendsPanel(() => players.map(p => p.name))).catch(() => notify('好友載入失敗，請稍後重試')));
 addEventListener('vb-lobby-enter', () => import('./friends.js').then(({ startBadge }) => startBadge()).catch(() => {}), { once: true });
-$('ach-open').addEventListener('click', () => import('./character-panel.js').then(({ openAchievementPanel }) => openAchievementPanel()).catch(() => notify('成就載入失敗，請稍後重試')));
+/* 12-10 使用者：底下「成就系統」鈕拿掉（成就系統在「個人檔案」的分頁裡） */
 $('team-open').addEventListener('click', () => import('./character-panel.js').then(({ openTeamPanel }) => openTeamPanel()).catch(() => notify('球隊載入失敗，請稍後重試')));
 $('equip-open').addEventListener('click', () => import('./character-panel.js').then(({ openEquipPanel }) => openEquipPanel()).catch(() => notify('裝備載入失敗，請稍後重試')));
 $('news-open').addEventListener('click', () => $('lobby-news').showModal());

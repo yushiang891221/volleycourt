@@ -5,7 +5,7 @@ import { bindFriendAction } from './player-menu.js';
 // 12-10 使用者：個人檔案分四個分頁（主頁＋套用稱號／對戰紀錄／能力分級表／成就系統）；樣式在 css/profile-panel.css
 //   底下「個人檔案」鈕（js/lobby-more.js）、大廳點自己名字、「成就系統」鈕（直接開成就分頁）都開這個視窗
 //   對戰紀錄只有自己看得到（match_records 只能讀自己的）→ 看別人的檔案沒有這個分頁
-const pfCss = document.createElement('link'); pfCss.rel = 'stylesheet'; pfCss.href = new URL('../css/profile-panel.css?v=1210', import.meta.url).href; document.head.append(pfCss);
+const pfCss = document.createElement('link'); pfCss.rel = 'stylesheet'; pfCss.href = new URL('../css/profile-panel.css?v=1210b', import.meta.url).href; document.head.append(pfCss);
 const TABS = [['home', '主頁'], ['matches', '對戰紀錄'], ['mastery', '能力分級表'], ['ach', '成就系統']];
 const FUN = { dark: '關燈', cloth: '黑布', items: '道具' };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -163,8 +163,11 @@ function matchesPage(fake, service) {
   const page = el('div', 'pf-matches'), sum = el('div', 'pf-m-sum'), list = el('div', 'pf-m-list'), note = el('p', 'pf-empty', '載入中…');
   page.append(sum, list, note);
   (async () => {
-    const rows = fake ? (fake.matches || []) : await service.myMatches();
-    if (!rows.length) { note.textContent = '還沒有對戰紀錄'; return; }
+    const all = fake ? (fake.matches || []) : await service.myMatches();
+    // 12-10 使用者：伺服器開始記比分（perf.sc，台北更新後）之前的舊紀錄不完整 → 先顯示「待開放」，有新紀錄後才列出（只列第一筆新紀錄之後的場次）
+    const first = all.filter((r) => Array.isArray(r.payload?.perf?.sc)).map((r) => Date.parse(r.created_at)).sort((a, b) => a - b)[0];
+    const rows = first ? all.filter((r) => Date.parse(r.created_at) >= first) : [];
+    if (!rows.length) { note.className = 'pf-soon'; note.replaceChildren(el('b', '', '待開放')); return; }
     note.remove();
     const full = rows.filter((r) => !r.payload?.partial), w = full.filter((r) => r.payload?.won).length, mvp = full.filter((r) => r.payload?.perf?.mvp).length;
     const rts = full.map((r) => r.payload?.perf?.rt).filter(Number.isFinite);

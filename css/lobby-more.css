@@ -16,7 +16,7 @@
 /* 手機：底部列整個在「更多」裡 → 選單鈕藏起來、四個按鈕直接平鋪 */
 html.m-touch #more-open { display: none !important; }
 html.m-touch .foot-more, html.m-touch .more-menu, html.m-touch .foot-more.open .more-menu { display: contents !important; }
-/* 手機「更多」格子照原本順序（公告、成就、球衣、好友、排行榜、建議、郵件、關於），個人檔案放公告後面 */
-html.m-touch #news-open { order: 1; } html.m-touch #profile-open { order: 2; } html.m-touch #ach-open { order: 3; } html.m-touch #equip-open { order: 4; }
+/* 手機「更多」格子照原本順序（公告、球衣、好友、排行榜、建議、郵件、關於），個人檔案放公告後面 */
+html.m-touch #news-open { order: 1; } html.m-touch #profile-open { order: 2; } html.m-touch #equip-open { order: 4; }
 html.m-touch #friends-open { order: 5; } html.m-touch #team-open { order: 6; } html.m-touch #rank-open { order: 7; } html.m-touch #feedback-open { order: 8; }
 html.m-touch #mail-open { order: 9; } html.m-touch #about-open { order: 10; }
