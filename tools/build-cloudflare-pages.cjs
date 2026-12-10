@@ -58,6 +58,20 @@ for (const file of publicFiles) {
   fs.copyFileSync(path.join(root, file), path.join(output, file));
 }
 
+// 12-10 錯誤紀錄（js/err-report.js）回報的版本：建置時間（台灣）＋提交編號（git archive 匯出的資料夾沒有 git，就只有時間；
+//   可以用環境變數 BUILD_COMMIT 指定）。管理平台錯誤紀錄用它對照部署紀錄。
+{
+  const f = path.join(output, 'js', 'err-report.js');
+  let commit = process.env.BUILD_COMMIT || '';
+  if (!commit) { try { if (fs.existsSync(path.join(root, '.git'))) commit = require('node:child_process').execFileSync('git', ['-C', root, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* 沒有 git */ } }
+  const tw = new Date(Date.now() + 8 * 3600e3).toISOString(), stamp = tw.slice(5, 7) + tw.slice(8, 10) + '-' + tw.slice(11, 13) + tw.slice(14, 16);
+  const ver = (stamp + (/^[0-9a-f]{7,12}$/.test(commit) ? '-' + commit : '')).slice(0, 40);
+  const src = fs.readFileSync(f, 'utf8');
+  if (!src.includes("'@@BUILD_VER@@'")) throw new Error('js/err-report.js 找不到 @@BUILD_VER@@');
+  fs.writeFileSync(f, src.replace("'@@BUILD_VER@@'", JSON.stringify(ver).replace(/"/g, "'")));
+  console.log('錯誤紀錄版本：' + ver);
+}
+
 // Only API requests invoke Pages Functions. HTML, scripts, models and video
 // stay on Cloudflare's static asset path and do not use the Workers quota.
 fs.writeFileSync(

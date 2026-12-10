@@ -112,7 +112,7 @@ function srvJudgeFailed(why) {
     if (/超過 3 秒/.test(why)) { srvJudgeStalled(why); return; }
     NET.srvFailed = true;
     if (VM.on && !VM.host && VM.hostId === 'srv') vmStop(true);
-    netStatus('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 'warn'); toast('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 6000); console.warn('[伺服器裁判]', why); return;
+    netStatus('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 'warn'); toast('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 6000); console.warn('[伺服器裁判]', why); globalThis.errReport?.note('game', '伺服器裁判出錯，積分賽不計分', { why: String(why).slice(0, 200) }); return;
   }
   if (VM.on && !VM.host && VM.hostId === 'srv') vmStop(true);
   const f = ROOM?.snapshot?.flow;
@@ -150,6 +150,8 @@ addEventListener('pagehide', () => netLeave(true));
 const SRV_ID = 'srv';
 const SRV_MODE = new URLSearchParams(location.search).get('srv') !== '0';   /* 預設由台北伺服器裁判；網址加 &srv=0 才改回房主電腦裁判（除錯用） */
 const NET = { on: false, room: '', me: '', name: '', tx: null, peers: new Map(), lastSt: 0, lastBall: 0, hitN: 0, hitBy: '', ownBall: false, lastSent: null, lat: new Map(), pingT: 0 };
+// 12-10 錯誤紀錄（js/err-report.js）每筆附上當下比賽狀態
+if (globalThis.errReport) globalThis.errReport.ctx = () => ({ room: NET.on ? 1 : 0, tx: NET.tx?.kind || (NET.tx ? 'ably' : ''), n: NET.peers.size, vm: VM.on ? (VM.host ? 'host' : VM.hostId === SRV_ID ? 'srv' : 'peer') : 0, ph: VM.on ? VM.phase : undefined, sc: VM.on ? VM.sc.join(':') : undefined });
 // 某個人傳過來的訊息大概晚了幾秒到（量出來的一半來回時間＋一格畫面；還沒量到先當 0.1 秒）
 const netLat = (id) => clamp(((NET.lat.get(id) ?? 100) + 16) / 1000, 0.02, 0.35);
 const NET_MAX = 20;
@@ -247,14 +249,14 @@ async function cfTransport(room, cid, base) {
         if (mainNet) { NET.srvFailed = true; if (VM.on) vmStop(true); netStatus('已在其他分頁連線，這個分頁已停止重連；請使用最新開啟的遊戲分頁', 'warn'); }
       }
       if (!done) { done = true; clearTimeout(to); bad(new Error('closed')); return; }
-      if (w === ws && !closed) reconnect();
+      if (w === ws && !closed) { if (mainNet) globalThis.errReport?.note('net', '比賽連線斷了 ' + e.code, { reason: String(e.reason || '').slice(0, 60), vm: VM.on ? 1 : 0, ago: Math.round((Date.now() - lastMessage) / 1000) }); reconnect(); }   /* 12-10 錯誤紀錄：意外斷線（自己關的、被別的分頁頂掉的不算） */
     };
   });
   };
   const reconnect = async () => {
     clearInterval(ping);
     if (closed) return;
-    if (tries >= 8) { if (mainNet) netStatus('連線中斷了，請重新進入房間', 'warn'); return; }
+    if (tries >= 8) { if (mainNet) { netStatus('連線中斷了，請重新進入房間', 'warn'); globalThis.errReport?.note('net', '重連 8 次都失敗，放棄連線', { vm: VM.on ? 1 : 0 }); } return; }
     tries++; if (mainNet) netStatus('連線中斷，重新連線中…', 'busy');
     await new Promise((r) => setTimeout(r, Math.min(5000, 600 * tries)));
     if (closed) return;
@@ -266,7 +268,7 @@ async function cfTransport(room, cid, base) {
       if (!ws || closed) return;
       if (Date.now() - lastMessage > 12000) {
         // TCP 可能仍顯示 OPEN，資料卻卡在重傳；不能只等瀏覽器的 close 事件。
-        const stale = ws; ws = null; stale.close(4000, 'heartbeat timeout'); reconnect(); return;
+        const stale = ws; ws = null; stale.close(4000, 'heartbeat timeout'); if (mainNet) globalThis.errReport?.note('net', '比賽連線 12 秒沒有回應（心跳逾時）', { vm: VM.on ? 1 : 0 }); reconnect(); return;
       }
       if (ws.readyState === 1) ws.send('ping');
     }, 4000);
@@ -1850,6 +1852,7 @@ function vmNoBallWatch(w, d, now) {
   w.noBallAt = null;
   const info = { got: VM.srvGot === d.round ? 1 : 0, drop: VM.dropAt ? Math.round((now - VM.dropAt) / 100) / 10 : -1, rp: typeof RP !== 'undefined' && RP.on ? 1 : 0, hl: typeof RP !== 'undefined' && RP.hl ? 1 : 0, pz: walk.paused ? 1 : 0, emo: walk.emote?.k || '', sit: walk.sit ? 1 : 0, dv: walk.dive || walk.down > 0 ? 1 : 0, hid: typeof document !== 'undefined' && document.hidden ? 1 : 0, tc: typeof coarse === 'function' && coarse() ? 1 : 0, sk: skill.mode || '' };
   try { NET.tx?.publish('vm', { e: 'noBall', id: NET.me, round: d.round, info }); } catch (e) { /* 回報失敗不影響拿球 */ }
+  globalThis.errReport?.note('game', '輪到自己發球卻沒有球（已自動補球）', { ...info, sc: VM.sc.join(':') });
   const heard = Number.isFinite(VM.whT) && VM.whT <= now;   // 已經聽到哨音：從現在開始顯示 8 秒；還沒吹哨就等哨音
   vmPrepServe(VM.srvSide ?? VM.sg);
   if (heard) { VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }

@@ -1,6 +1,7 @@
 // 台北伺服器（LightNode）：多人連線的房間＋大廳。協定跟 rt-worker/（Cloudflare 版）完全一樣，網頁不用分兩套。
 // 跑在 127.0.0.1:8787，外面由 Caddy 加上 https（wss://130-94-37-34.sslip.io）轉進來。
 // 跟 Cloudflare 版的差別：不按則數收費，所以每條連線每秒上限放寬到 80 則（遊戲在這條線上會送得比較密，畫面比較順）。
+import '../shared/err-log.mjs';   // 12-10 錯誤紀錄：要第一個載入（之後的 console.warn／當機都會回報到管理平台）
 import http from 'node:http';
 import fs from 'node:fs';
 import crypto from 'node:crypto';

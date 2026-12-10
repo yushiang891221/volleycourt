@@ -19,6 +19,7 @@ import * as hair from './modules/content-hair.mjs';
 import * as misc from './modules/content-misc.mjs';
 import * as week from './modules/content-week.mjs';
 import * as publish from './modules/publish.mjs';
+import * as errs from './modules/errors.mjs';
 
 const PORT = +process.env.ADMIN_PORT || 5300;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -73,6 +74,9 @@ const GET = {
   'content/week': () => week.weekGet(),
   'publish': () => publish.pendingGet(),
   'publish/job': () => publish.jobGet(),
+  'errors': (q) => errs.errorsList(q),
+  'errors/count': () => errs.errorsCount(),
+  'errors/detail': (q) => errs.errorsDetail(q.get('fp') || ''),
   'settings': () => { const s = secrets(); return { keys: Object.fromEntries(SECRET_KEYS.map((k) => [k, mask(s[k])])), limits: limits() }; },
 };
 const POST = {
@@ -89,6 +93,7 @@ const POST = {
   'publish/check': () => publish.startCheck(),
   'publish/deploy': (b) => publish.startDeploy(b),
   'publish/drop': (b) => publish.pendingDrop(b),
+  'errors/set': (b) => errs.errorsSet(b),
   'content/hair/rename': (b) => hair.hairRename(b),
   'content/hair/retire': (b) => hair.hairRetire(b),
   'content/hair/remove-new': (b) => hair.hairRemoveNew(b),
