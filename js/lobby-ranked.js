@@ -1,6 +1,6 @@
 ﻿// WEB-027 畫面與 WEB-028B 組隊；配對保留後續工作單的回呼。
 import { lobbyCourt } from './lobby-court.js';
-import { spotLayout, assignStances, ZOOM, SPOTS, coverView, project } from './lobby-spots.js';
+import { spotLayout, assignStances, ZOOM, SPOTS, coverView, project, SIT_TYPES } from './lobby-spots.js';
 import { preloadAvatars, hasAvatarAsset, decodeLook } from './avatar-toy.js';
 import { preloadHeadsFor } from './avatar-real.js';
 import { myLookCode, aiLook } from './appearance.js';
@@ -83,6 +83,7 @@ function renderParty() {
   const me = { id: 'self', name: nick(), look: myLookCode(), isLeader: !members.length, ...rating, ...members[0] };
   const party = [me, ...members.slice(1, count)];   // 電腦隊友名字前面加 🤖（2026-12-09 使用者：要顯示是電腦）
   for (let k = 0; k < aiCount && party.length < count; k++) party.push(aiMate(k));
+  if (location.hostname === 'localhost' && globalThis.__vbStance) stanceOf.set('self', globalThis.__vbStance);   // 本機測試用：指定自己的等待姿勢
   stances = assignStances(party.map((m, i) => (i ? m.id : 'self')), stanceOf, mode);
   const slots = $('party-slots'); slots.replaceChildren(); slots.dataset.mode = mode; slots.classList.toggle('mobile-party', mobile.matches);
   for (let i = 0; i < count; i++) {
@@ -138,19 +139,21 @@ function zoomGoal(n, W) {
   const S = sp.length ? sp.map(p => [p.x, p.z]) : SPOTS[mode] || SPOTS['2v2'];
   // 2026-12-10 修正：矮又寬的視窗（筆電、瀏覽器放大）照片是照寬度鋪滿，人本來就比較大，再放大 2.7 倍頭會被切到上面去
   //   → 放大倍數最多到「頭頂還在上方資料列＋名牌下面」
+  // 2026-12-11 使用者截圖：自己抽到坐地上時鏡頭還對準站著的胸口 → 頭掉到畫面最下面 → 坐著的人對準坐著的高度
+  const sit = (i) => SIT_TYPES.includes(stances[i]?.type), low = n <= 1 ? sit(0) : sit(0) && sit(1), top0 = low ? 1.2 : 1.92;   /* 頭髮頂：坐著約 1.2 m、站著 1.92 m */
   const cap = (fx, fy, fz, sy, z) => {
     if (!W || !H) return z;
-    const keep = { ...ZOOM }; ZOOM.z = 1; const d = project(fx, fy, fz, W, H).y - project(fx, 1.92, fz, W, H).y; Object.assign(ZOOM, keep);   /* 1.92＝頭髮頂 */
+    const keep = { ...ZOOM }; ZOOM.z = 1; const d = project(fx, fy, fz, W, H).y - project(fx, top0, fz, W, H).y; Object.assign(ZOOM, keep);
     const sr = $('party-stage').getBoundingClientRect(), bar = Math.max(0, ...['my-summary', 'po-ticker'].map(id => document.getElementById(id)).filter(e => e && e.offsetParent).map(e => e.getBoundingClientRect().bottom - sr.top));
     const top = bar + (document.querySelector('#party-slots .party-label')?.offsetHeight || 34) + 4;
     return d > 0 ? Math.max(1, Math.min(z, (sy * H - top) / d)) : z;
   };
-  if (n <= 1) return { z: cap(S[0][0], 1.3, S[0][1], 0.5, 2.7), fx: S[0][0], fy: 1.3, fz: S[0][1], sx: mid, sy: 0.5 };   /* 膝蓋以上的特寫 */
-  if (n === 2) { const fx = (S[0][0] + S[1][0]) / 2, fz = (S[0][1] + S[1][1]) / 2; return { z: cap(fx, 1.05, fz, 0.53, 1.75), fx, fy: 1.05, fz, sx: mid, sy: 0.53 }; }
+  if (n <= 1) { const fy = low ? 0.62 : 1.3; return { z: cap(S[0][0], fy, S[0][1], 0.5, 2.7), fx: S[0][0], fy, fz: S[0][1], sx: mid, sy: 0.5 }; }   /* 膝蓋以上的特寫（坐著＝整個人） */
+  if (n === 2) { const fx = (S[0][0] + S[1][0]) / 2, fz = (S[0][1] + S[1][1]) / 2, fy = low ? 0.62 : 1.05; return { z: cap(fx, fy, fz, 0.53, 1.75), fx, fy, fz, sx: mid, sy: 0.53 }; }
   return { z: 1 };
 }
 function zoomFor(n, now = false) {
-  const W = $('party-stage').clientWidth, key = `${n}|${mode}|${mobile.matches}`; if (key === zoomKey && !now) return;
+  const W = $('party-stage').clientWidth, key = `${n}|${mode}|${mobile.matches}|${stances.slice(0, 2).map(t => t?.type).join()}`; if (key === zoomKey && !now) return;
   const goal = zoomGoal(n, W), from = { ...ZOOM }; zoomKey = key; zoomGoalZ = goal.z; cancelAnimationFrame(zoomRaf);
   if (goal.z === 1) Object.assign(goal, { fx: ZOOM.fx, fy: ZOOM.fy, fz: ZOOM.fz, sx: ZOOM.sx, sy: ZOOM.sy });
   if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) { Object.assign(ZOOM, goal); return; }
