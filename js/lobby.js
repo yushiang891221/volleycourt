@@ -218,6 +218,12 @@ function connectLobby(){if(client)return;startAccountList();client=VBLobby.conne
  if(m.k==='mm-status'){window.PlayOneLobby?.setMatchState(m);{const st=m.state==='searching'?'匹配中':'大廳中';if(st!==window.__mmShown){window.__mmShown=st;if(typeof client!=='undefined')client?.send({k:'hello',...lobbyHello(st)});}}   /* 配對中：在線名單顯示「匹配中」 */if(m.reason)notify(m.reason);}
  if(m.k==='mm-error')notify(m.reason);if(m.k==='mm-mates')window.PlayOneLobby?.setMates?.(m);
  if(m.k==='rating')window.PlayOneLobby?.setRatings(m.ratings);   /* WEB-030：自己的積分與段位 */
+ if(m.k==='rk-active'){   /* 2026-12-10 使用者：積分賽還沒打完、關掉網頁又回來 → 直接帶回那場（電腦正在代打，回去就換回自己） */
+  try { sessionStorage.setItem('vb.ranked',JSON.stringify({room:m.room,mode:m.mode,me:m.me,plan:m.plan})); } catch (_) { return; }
+  notify('你的積分賽還在進行，帶你回到比賽…');
+  const q=new URLSearchParams({site:'bs-shenjing',room:m.room,mode:m.mode,ranked:'1',me:m.me});
+  VBLobby.carry(q);setTimeout(()=>{location.href=`gym.html?${q}`;},1200);
+ }
  if(m.k==='mm-found'){
   try { sessionStorage.setItem('vb.ranked',JSON.stringify({room:m.room,mode:m.mode,me:m.me,plan:m.plan})); }
   catch (_) { notify('無法保存配對資料，請允許此網站使用工作階段儲存空間'); return; }

@@ -3,7 +3,7 @@
 import { rankedChanges, K, SCALE } from './elo.mjs';
 import { rankView, applyShields } from '../../js/ranks.js';
 
-export async function settleRanked({ code, rk, d, present, ratingsOf, reportMatch, botRating = () => null }) {
+export async function settleRanked({ code, rk, d, present, skip = null, ratingsOf, reportMatch, botRating = () => null }) {
   const pl = rk.plan, n = pl.count, mode = `${n}v${n}`;
   const multi = (d.six || d.bo > 1) && Array.isArray(d.sets), A = multi ? d.sets : d.sc;
   if (!Array.isArray(A) || A.length !== 2 || A[0] === A[1]) return null;
@@ -18,7 +18,8 @@ export async function settleRanked({ code, rk, d, present, ratingsOf, reportMatc
   const aiIds = Array.isArray(d.team) ? d.team.map(t => (Array.isArray(t) ? t : []).filter(id => /^ai/.test(id))) : [[], []];
   const aiR = aiIds.map(t => t.map(id => botRating(id)).filter(Number.isFinite));
   const changes = rankedChanges({ teams, n, lv: pl.lv, winner, left, sets: multi ? A : null, sc: multi ? null : A, aiRatings: aiR })
-    .map(c => applyShields(c, ratings.get(c.player), left.includes(c.player)));   // 2026-12-07 保段盾牌
+    .map(c => applyShields(c, ratings.get(c.player), left.includes(c.player)))   // 2026-12-07 保段盾牌
+    .filter(c => !skip?.has(c.player));   // 2026-12-10：隊友棄權的人不算這場（積分、場數都不動）
   const tAvg = t => { const rs = teams[t].map(p => p.rating).concat(aiR[t]); return rs.length ? rs.reduce((s, v) => s + v, 0) / rs.length : 500; };
   const botChanges = [];
   for (const t of [0, 1]) { const E = 1 / (1 + 10 ** ((tAvg(1 - t) - tAvg(t)) / SCALE)), won = winner === t; for (const id of aiIds[t]) { if (!rk.aiBots?.has(id)) continue; botChanges.push({ bot: rk.aiBots.get(id), won, delta: won ? Math.max(1, Math.round(K * (1 - E))) : -Math.max(1, Math.round(K * E)) }); } }

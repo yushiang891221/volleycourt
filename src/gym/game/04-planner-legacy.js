@@ -2618,6 +2618,16 @@ $('m-plan').addEventListener('click', () => setMode('plan'));
 $('m-3d').addEventListener('click', () => setMode('3d'));
 $('m-walk').addEventListener('click', () => setMode('walk'));
 $('w-exit').textContent = '回大廳';
-$('w-exit').addEventListener('click', () => { netLeave(true); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; });
+$('w-exit').addEventListener('click', () => {
+  // 2026-12-10 使用者：積分賽打到一半主動回大廳＝棄權：你們這隊直接判輸、馬上結算；你扣分，隊友不扣（伺服器 rk-quit）。關掉網頁、斷線不算，回來可以接著打
+  if (netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx) {
+    if (!confirm('現在離開算棄權：你們這隊直接判輸、你會扣積分（隊友不扣）。確定離開？')) return;
+    NET.tx.publish('rk-quit', {});
+    try { sessionStorage.removeItem('vb.ranked'); } catch (_) { /* 不能存 */ }
+    window.__leavingOk = true; setTimeout(() => { netLeave(true); location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 400);   // 等棄權訊息送出去再斷線
+    return;
+  }
+  netLeave(true); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby';
+});
 
 

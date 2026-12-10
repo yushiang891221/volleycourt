@@ -7,7 +7,8 @@ import { createGameCore } from './game-core.mjs';
 const VENUE = fs.readFileSync(new URL('./venue-bs-shenjing.json', import.meta.url), 'utf8');
 export const HOST_ID = 'srv';
 const TICK = 1000 / 60;
-const SUB_MS = 60000;   // 2026-12-09 使用者：積分賽有人斷線（沒回比賽畫格）等 60 秒，還沒回來就由電腦接手打完
+const SUB_MS = 5000;   // 2026-12-10 使用者：積分賽有人斷線（沒回比賽畫格）5 秒就由電腦代打（以前 60 秒）；他連回來（重新整理、關掉網頁再從大廳回來）就換回自己打
+const BACK_GRACE = 5000;   // 換回來後多給 5 秒載入（網頁還沒開好、還沒回畫格不會馬上又被電腦接手）
 // 道具模式統計（2026-12-08 使用者：記錄每種道具用了幾次、有沒有真的影響得分，累積幾天真人資料再調強弱）：每場一行 JSON
 const FUN_LOG = new URL('../../logs/fun-items.jsonl', import.meta.url);
 const FUN_KINDS = ['water', 'banana', 'ice', 'smoke', 'shrink', 'shield', 'pan', 'dash', 'spring', 'magnet'];
@@ -62,7 +63,7 @@ export class MatchHost {
     if (d.rules) { if (Number.isFinite(d.rules.speed)) g.VB.ts = d.rules.speed; if (d.rules.fun === 'items') g.VB.ts = 0.55;   /* 道具模式一律最慢，跟網頁 IT_TS 一樣 */ if (g.vmApplyRoomRules) g.vmApplyRoomRules(d.rules); }
     const seats = d.seats.map(t => t.map(id => (typeof id === 'string' && id ? id : null)));
     this.frameAcks = d.requireFrameAck ? new Map(seats.flat().filter(Boolean).map(id => [id, performance.now()])) : null;
-    this.frameTimes.clear(); this.paused = false; this.missAt = new Map(); this.subbed = new Set();
+    this.frameTimes.clear(); this.paused = false; this.missAt = new Map(); this.subbed = new Set(); this.subInfo = new Map(); this.forfeitBy = null;
     this.itStat = this.fun === 'items' ? { at: Date.now(), six: !!d.six, k: {}, pend: [], last: null, done: false } : null;
     if (d.six) g.vm6Start(c, d.sg === 1 ? 1 : -1, {}, seats); else g.vmStart(c, d.sg === 1 ? 1 : -1, null, [], seats);
     // 2026-12-06：AI 帳號的能力卡（伺服器配對時給的；每項限制在 ±0.45，網頁送來的也不能超過）
@@ -115,7 +116,8 @@ export class MatchHost {
   }
   // 房裡的人送來的訊息（擊球請求、位置、量延遲…）
   receive(t, d, from) {
-    if (from === HOST_ID || this.subbed?.has(from)) return;   // 已經由電腦接手的人：他送來的擊球、位置都不算
+    if (from === HOST_ID) return;
+    if (this.subbed?.has(from)) { if (t === 'room-match-sync' && !this.unsubAi(from)) return; if (t !== 'room-match-sync') return; }   // 電腦代打中：他送來的擊球、位置都不算；他要比賽資料＝連回來了 → 換回他打
     if (t === 'match-frame-ack') {
       const sent = this.frameTimes.get(d?.frame), now = performance.now();
       if (this.frameAcks?.has(from) && d?.session === this.g.VM.wire?.session && sent != null && now - sent < 2500) this.frameAcks.set(from, now);
@@ -175,7 +177,8 @@ export class MatchHost {
     const g = this.g, VM = g.VM; this.frameAcks?.delete(id); this.missAt.delete(id);
     const team = VM.team?.[0]?.includes(id) ? 0 : VM.team?.[1]?.includes(id) ? 1 : -1; if (team < 0 || VM.ai.has(id)) return;
     const p = g.NET.peers.get(id), [x, z] = p && Number.isFinite(p.x) && Number.isFinite(p.z) ? g.vmL(p.x, p.z) : [g.vmSide(team) * 6, 0];
-    const name = `${String(VM.names[id] || '球友').slice(0, 12)}（電腦）`;
+    const orig = String(VM.names[id] || '球友'), name = `${orig.slice(0, 12)}（電腦）`;
+    this.subInfo.set(id, { name: orig, peer: g.NET.peers.get(id) || null, at: Date.now() });
     const av = { g: new THREE.Group(), body: new THREE.Group(), hands: [new THREE.Group(), new THREE.Group()], phase: 0, fall: null };
     const a = { id, team, name, color: '#8B8D98', ch: VM.chars?.[id] || null, av, tag: { position: { set() {} }, element: {} }, x, z, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: x, tz: z };
     const rk = this.rkT ? +this.rkT[team] : 0; if (rk > 0) a.rk = Math.min(1, rk);
@@ -185,6 +188,44 @@ export class MatchHost {
     this.publish('vm', { e: 'sub', id, name, team });
     this.log('ai takeover', JSON.stringify({ id, sc: VM.sc, sets: VM.sets }));
     try { this.onSub?.(id); } catch (e) { this.log('onSub error', e && e.message); }
+  }
+  // 2026-12-10 使用者：斷線被電腦代打的人連回來可以拿回自己的位置（這場照常算）。電腦拿掉、真人放回同一個位置，網頁收到 vm／e:'unsub' 把電腦換回真人
+  unsubAi(id) {
+    const g = this.g, VM = g.VM, a = VM.ai.get(id), info = this.subInfo.get(id);
+    if (!this.subbed.has(id) || !a || !VM.on || VM.phase === 'over' || this.forfeitBy) return false;
+    // 網頁開著但一直回不了畫格（卡住）：換回去又被接手會一直來回、大家每次停 2 秒 → 第 2 次起要被代打夠久才換回（5、10、20、最多 30 秒）
+    const n = (this.backs ||= new Map()).get(id) || 0, wait = n ? Math.min(30000, 5000 * 2 ** (n - 1)) : 0;
+    if (info && Date.now() - info.at < wait) return false;
+    this.backs.set(id, n + 1);
+    VM.ai.delete(id); this.subbed.delete(id); this.subInfo.delete(id);
+    const name = info?.name || String(VM.names[id] || '球友').replace(/（電腦）$/, ''); VM.names[id] = name;
+    if (info?.peer) { const [x, z] = g.vmW ? g.vmW(a.x, a.z) : [info.peer.x, info.peer.z]; Object.assign(info.peer, { x, z, vx: 0, vz: 0, buf: [] }); g.NET.peers.set(id, info.peer); }
+    if (VM.startData?.subs) { delete VM.startData.subs[id]; if (!Object.keys(VM.startData.subs).length) delete VM.startData.subs; }
+    this.frameAcks?.set(id, performance.now() + BACK_GRACE); this.missAt.delete(id);
+    if (VM.wire) VM.wire.dirty = true; g.NET.forceSt = true;
+    this.publish('vm', { e: 'unsub', id, name });
+    this.log('ai handback', JSON.stringify({ id, sec: info ? Math.round((Date.now() - info.at) / 1000) : null, sc: VM.sc, sets: VM.sets }));
+    try { this.onUnsub?.(id); } catch (e) { this.log('onUnsub error', e && e.message); }
+    return true;
+  }
+  // 2026-12-10 使用者：積分賽有人主動按「回大廳」＝棄權：他那隊直接輸、馬上結算（他扣分；隊友不算輸贏，由 server.mjs 處理）。
+  //   伺服器的比賽核心沒有「提早結束」：照比賽結果的格式自己組一份（比分補成對手贏；沒有評分，網頁不開評分面板）
+  forfeit(by) {
+    const g = this.g, VM = g.VM, M = g.MREC;
+    if (!this.running || !VM.on || VM.phase === 'over' || this.forfeitBy) return null;
+    const lose = VM.team?.[0]?.includes(by) ? 0 : VM.team?.[1]?.includes(by) ? 1 : -1; if (lose < 0) return null;
+    const win = 1 - lose, multi = !!VM.six || (VM.bestOf || 1) > 1;
+    this.forfeitBy = { id: by, team: lose };
+    if (multi && Array.isArray(VM.sets)) { VM.sets = [...VM.sets]; VM.sets[win] = Math.max(VM.sets[win], Math.ceil((VM.bestOf || 3) / 2), VM.sets[lose] + 1); }
+    else { VM.sc = [...VM.sc]; if (VM.sc[win] <= VM.sc[lose]) VM.sc[win] = VM.sc[lose] + 1; }
+    const d = { e: 'result', forfeit: { id: by, team: lose, name: String(VM.names[by] || '').slice(0, 24) }, roles: {}, rate: {}, mvp: null, bestLoser: null, id: M?.id || '', six: !!VM.six, bo: VM.bestOf || 1,
+      sets: VM.sets ? [...VM.sets] : null, setLog: Array.isArray(VM.setLog) ? VM.setLog.map(x => [...x]) : null, sc: [...VM.sc], team: VM.team, perf: M?.pf || {}, cb: [...(M?.cb || [])], human: VM.ai.size === 0, pts: VM.to, sec: M?.t0 ? Math.round((Date.now() - M.t0) / 1000) : 0 };
+    VM.phase = 'over'; if (M) M.id = '';
+    this.log('forfeit', JSON.stringify({ by, lose, sc: VM.sc, sets: VM.sets }));
+    this.publish('vm', d);
+    try { g.NET.forceSt = true; if (VM.wire) VM.wire.dirty = true; g.netTick(0, performance.now()); if (g.vmWireTick) g.vmWireTick(); } catch (e) { this.log('final state error', e && e.message); }
+    this.stop();
+    return d;
   }
   get running() { return !!this.timer; }
   stop() { clearInterval(this.timer); this.timer = null; this.itFlush(); }

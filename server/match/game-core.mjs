@@ -2407,6 +2407,7 @@ export function createGameCore(S = {}) {
       // Ball speed is owned by room-settings, independent of the match simulation host.
       const colors = { aiT: '#30A46C', ai1: '#E5484D', ai2: '#F76B15', ...(d.six ? d.six.colors : {}) };
       for (const id of [...d.team[0], ...d.team[1]]) if (/^ai/.test(id)) { const a = vmMkAi(id, d.team[0].includes(id) ? 0 : 1, d.names[id] || id, colors[id] || '#E5484D', d.chars && d.chars[id]); a.wx = null; }
+      VM.subMe = false; clearTimeout(VM.backT);   // 重新開始（被代打後換回來）：自己不再是電腦
       if (d.subs && typeof d.subs === 'object') for (const [id, nm] of Object.entries(d.subs)) vmSubAi(id, nm, false);   /* 12-09：途中重新進來，已經由電腦接手的人也換成電腦 */
       $('vm-hud').hidden = false; $('walk-ui').classList.add('vm'); vmClearBalls(); vmDropHeld(); peerTagsAll();
       const mode = `${d.team[0].length} 對 ${d.team[0].length}`, host = (NET.peers.get(from) || {}).n || '房主';
@@ -2452,19 +2453,35 @@ export function createGameCore(S = {}) {
     else if (d.e === 'ts') { /* Legacy field retained; room-settings is authoritative. */ }
     else if (d.e === 'end') { vmStop(true); toast('比賽結束了'); }
     else if (d.e === 'sub') vmSubAi(d.id, d.name, true);
+    else if (d.e === 'unsub') vmUnsubAi(d.id, d.name);
   }
   function vmSubAi(id, name, say) {
     if (typeof id !== 'string' || !VM.on || VM.ai.has(id)) return;
     const t = VM.team[0].includes(id) ? 0 : VM.team[1].includes(id) ? 1 : -1; if (t < 0) return;
     name = typeof name === 'string' && name ? name.slice(0, 24) : `${vmName(id)}（電腦）`;
-    if (id === vmMe()) {
-      if (VM.subMe) return; VM.subMe = true; toast('你斷線太久，這場由電腦接手（算中途離開）', 6000);
-      if (netRanked()) setTimeout(() => { try { sessionStorage.removeItem('vb.ranked'); } catch (_) { /* 不能存 */ } window.__leavingOk = true; location.href = window.VBLobby?.home?.() || 'index.html#lobby'; }, 4000);
+    if (id === vmMe()) {   // 12-10 使用者：自己被電腦代打（網頁卡住、切到背景太久）→ 不再送回大廳：先停掉這場，跟伺服器要比賽資料，伺服器換回自己打再重新開始
+      VM.subMe = true; toast('連線中斷：電腦先幫你打，連回來會自動換回你', 5000);
+      vmStop(true); vmAskBack();
       return;
     }
     if (NET.peers.has(id)) netDropPeer(id);
     const a = vmMkAi(id, t, name, '#8B8D98', null); a.wx = null; VM.names[id] = name; peerTagsAll();
-    if (say) vmSay(`${name.replace(/（電腦）$/, '')} 斷線太久，由電腦接手`, 'warn', 3000);
+    if (say) vmSay(`${name.replace(/（電腦）$/, '')} 斷線，電腦先代打`, 'warn', 3000);
+  }
+  function vmAskBack() {
+    if (!VM.subMe || !NET.on || !NET.tx) return;
+    if (document.visibilityState !== 'visible') { addEventListener('visibilitychange', vmAskBack, { once: true }); return; }
+    const now = performance.now(); if (now - (VM.backAsk || 0) < 3000) { clearTimeout(VM.backT); VM.backT = setTimeout(vmAskBack, 3000); return; }
+    VM.backAsk = now; NET.tx.publish('room-match-sync', {});
+    clearTimeout(VM.backT); VM.backT = setTimeout(vmAskBack, 4000);   // 伺服器還不肯換回（剛換回又斷，要等久一點）：一直問到換回來（重新開賽會把 subMe 清掉）
+  }
+  function vmUnsubAi(id, name) {
+    if (typeof id !== 'string') return;
+    if (id === vmMe()) { VM.subMe = false; clearTimeout(VM.backT); return; }
+    const a = VM.ai.get(id); if (!a) return;
+    if (typeof fxDrop === 'function') fxDrop(a.av.g); else scene.remove(a.av.g); a.tag.element?.remove?.(); VM.ai.delete(id);
+    if (typeof name === 'string' && name) VM.names[id] = name.slice(0, 24);
+    peerTagsAll(); vmSay(`${VM.names[id] || '球友'} 回來了`, '', 2500);
   }
   function vmSay(...a) { return S.vmSay ? S.vmSay(...a) : undefined; }
   function tutEv(...a) { return S.tutEv ? S.tutEv(...a) : undefined; }
