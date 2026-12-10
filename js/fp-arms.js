@@ -432,8 +432,8 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {   // eslint-di
   let SPK = null;
   { const sb = swinging && opt.sball ? opt.sball : null; let kw = 0;
     if (sb) { const Sr = toW(V(0.19, -0.27, 0.06)), hd = dirW(V(0, -0.45, -1)).normalize(), Pc = sb.p.clone().addScaledVector(hd, -(sb.r + 0.015)), fd = Pc.clone().sub(Sr).normalize();
-      SPK = { W: Pc.clone().addScaledVector(fd, -0.085), f: fd, n: hd }; kw = Math.max(0, Math.min(1, (1.6 - sb.p.distanceTo(Sr)) / 0.3)); }
-    R.spW = (R.spW || 0) + (kw - (R.spW || 0)) * Math.min(1, dt * (kw > (R.spW || 0) ? 30 : 10)); if (SPK) SPK.k = R.spW; }
+      SPK = { W: Pc.clone().addScaledVector(fd, -0.085), f: fd, n: hd }; kw = Math.max(0, Math.min(1, Math.max(1.6 - sb.p.distanceTo(Sr), 1.75 - sb.p.distanceTo(toW(V(0.2, 0.12, 0.2)))) / 0.3)); }   // 12-10：球在頭上方（比手高）也算近：從抬起來的肩膀量
+    R.spW = opt.srvNow && kw > (R.spW || 0) ? kw : (R.spW || 0) + (kw - (R.spW || 0)) * Math.min(1, dt * (kw > (R.spW || 0) ? 30 : 10)); if (SPK) SPK.k = R.spW; }   // 12-10 發球：揮臂跟碰球是同一格開始，手直接到球上（以前只有指尖碰到、手掌差 16～27 cm）
   for (const sd of ['l', 'r']) {
     const sx = sd === 'l' ? -1 : 1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd];
     // 目標：扣球照時間表，其他照姿勢表；平滑靠過去（甩的時候幾乎不平滑，才有速度）
@@ -445,6 +445,7 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {   // eslint-di
     if (SPK && sd === 'r' && SPK.k > 0.01) { W.lerp(SPK.W, SPK.k); S.lerp(toW(V(0.2, 0.12, 0.2)), SPK.k); }   /* 扣球碰球前後：肩膀往上、往後藏在鏡頭旁邊（往前會連袖子一起進畫面），手才伸得到球後面 */
     const ln = R['len_' + sd] || (R['len_' + sd] = [wpos(up).distanceTo(wpos(lo)), wpos(lo).distanceTo(wpos(ha))]), L1 = ln[0], L2 = ln[1];
     if (R.sd && R.st > 0.001) S.lerp(W.clone().addScaledVector(dirW(V(-sx * R.sd[0], R.sd[1], R.sd[2])).normalize(), -(L1 + L2) * 0.984), R.st * (gr ? 1 - gr.w : 1));   /* 手還包著球往上送：肩膀先不拉直（不然肩膀、袖子跟著上來跑進畫面） */
+    if (SPK && sd === 'r' && SPK.k > 0.01) { const ex = W.distanceTo(S) - (L1 + L2) * 0.97; if (ex > 0) S.addScaledVector(W.clone().sub(S).normalize(), Math.min(0.45, ex) * SPK.k); }   /* 12-10 使用者「四個動作都要用正確部位接觸」：球比手高 20 cm 以上時（判定照舊收），肩膀再往球那邊（上方、鏡頭後面，看不到）送最多 45 cm，手掌才搆得到球 */
     const d = W.clone().sub(S); let len = d.length(); d.normalize();
     const max = (L1 + L2) * 0.985; if (len > max) { const push = Math.min(len - max, 0.06 + (SPK && sd === 'r' ? 0.15 * SPK.k : 0)); S.addScaledVector(d, push); len = Math.min(len - push, max); }   // 搆不到：肩膀最多往前送 6 公分，再遠手就停在伸直的地方（以前整個肩膀推到畫面裡，袖子佔半個畫面）
     len = Math.max(len, Math.abs(L1 - L2) + 0.02);

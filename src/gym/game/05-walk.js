@@ -312,10 +312,20 @@ function updateWalk(dt) {
     walk.fdP = (walk.fdP || 0) + (tp - (walk.fdP || 0)) * kd; walk.fdF = (walk.fdF || 0) + (tf - (walk.fdF || 0)) * kd;
     if (dv && fish) { const vn = Math.hypot(dv.vx, dv.vz); if (vn > 0.1) { walk.fdX = dv.vx / vn; walk.fdZ = dv.vz / vn; } }
     if (walk.fdF > 0.001 && walk.fdX != null) { camera.position.x += walk.fdX * walk.fdF; camera.position.z += walk.fdZ * walk.fdF; } }
+  // 12-10 使用者「第一人稱、第三人稱四個動作都要用正確部位接觸」：接球判定的球常在身體前 0.7～0.9 m，第一人稱的手（跟著鏡頭）只伸到約 0.6 m，
+  //   球在拳頭前面就彈走 → 球掉過來時身體（鏡頭）往球那邊前傾、略低（最多 0.35 m），前臂平台才貼得到球（fp-arms.js fpBumpOnBall 再細調；快球進到 1.6 m 只剩 0.1 秒，前傾要快）；碰完慢慢回正。只動畫面
+  //   舉球也一樣：球在額頭前 0.4 m 以上（第一人稱兩手包球只搆到約 0.35 m，手指離球 8 cm）→ 往前傾（不降低）
+  { const bb = walk.recv && !walk.recv.dive ? fpBumpBall() : null; let tl = 0;
+    if (bb && bb.vy <= 0.5) { const dx = bb.p.x - walk.x, dz = bb.p.z - walk.z, hd = Math.hypot(dx, dz); if (hd > 0.01) { tl = clamp(hd - 0.62, 0, 0.35); walk.blX = dx / hd; walk.blZ = dz / hd; walk.blY = 0.5; } }
+    else if (pose === 'set' && (walk.setAim || walk.setQ)) { const sb = walk.setQ && walk.setQ.b ? walk.setQ.b : (vbManualSetBall() || {}).b;
+      if (sb && sb.v.y <= 0.5 && sb.m.position.distanceTo(camera.position) < 1.4) { const dx = sb.m.position.x - walk.x, dz = sb.m.position.z - walk.z, hd = Math.hypot(dx, dz); if (hd > 0.01) { tl = clamp(hd - 0.35, 0, 0.25); walk.blX = dx / hd; walk.blZ = dz / hd; walk.blY = 0; } } }
+    walk.blL = (walk.blL || 0) + (tl - (walk.blL || 0)) * Math.min(1, dt * (tl > (walk.blL || 0) ? 30 : 4)); }   // 鏡頭在判定（vbUpdate）之後才挪，判定照舊用沒前傾的位置
   const bl = vbBackLook(dt);
   camera.rotation.order = 'YXZ'; camera.rotation.set(walk.pitch + FP_HIT.pitch + (bl ? bl.pitch : 0) + (walk.fdP || 0), walk.yaw, FP_HIT.roll + (bl ? bl.roll : 0));   /* FP_HIT＝自己碰到球時鏡頭頓一下、bl＝背舉出手後仰頭看球（瞄準照 walk.pitch，不受影響） */
   if (performance.now() - walk.lastZ > 180) { walk.lastZ = performance.now(); updateZoneCard(); }
   if (performance.now() - walk.lastF > 90) { walk.lastF = performance.now(); updateFocus(); }
-  updateSkill(dt); if (!roomSpectator()) vbUpdate(dt); else vbParts(dt); /* 觀戰時也要清掉擊球粒子：以前只有自己上場才清，觀戰越久留在場上的粒子越多、越來越卡 */ applyPose(dt); placeHeld();
+  updateSkill(dt); if (!roomSpectator()) vbUpdate(dt); else vbParts(dt); /* 觀戰時也要清掉擊球粒子：以前只有自己上場才清，觀戰越久留在場上的粒子越多、越來越卡 */
+  if (walk.blL > 0.001 && walk.blX != null && !tpActive()) { walk.blApp = new THREE.Vector3(walk.blX * walk.blL, -walk.blL * (walk.blY || 0), walk.blZ * walk.blL); camera.position.add(walk.blApp); }   // 接球、舉球前傾（只畫面：畫完那一格就移回來，按鍵判定照舊，見 02-render-setup.js renderScene）
+  applyPose(dt); placeHeld();
   if (window.VBTutorial?.active) window.VBTutorial.frame(tutSnapshot());
 }

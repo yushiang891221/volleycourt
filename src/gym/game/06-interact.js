@@ -492,7 +492,7 @@ function fpRealArms() {
   }
   if (!FP_REAL.R) return;
   const of = (arm) => ({ S: arm.sh, E: arm.cur.e, W: arm.cur.w, F: arm.cur.f, N: arm.cur.n });
-  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt, { lead: !!(walk.swing && !walk.swing.done), stop: FP_HIT.stop > 0, kick: FP_HIT, track: FP_CUP.w, bumpLift: fpBumpLift(), bball: fpBumpBall(), sball: fpSpikeBall(), grip: FP_CUP.w > 0.01 && FP_CUP.ball && (pose === 'set' && FP_CUP.c.copy(fpCupAt(FP_CUP.ball)), FP_CUP),   /* 推出去之後：手停在碰球那一刻包球的位置慢慢張開，球自己飛走（跟著球往上，手臂會被拉進畫面） */ snap: gap > 0.15 });   /* FP_HIT＝被球撞到的反彈（11-volley-control） */
+  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt, { lead: !!(walk.swing && !walk.swing.done), stop: FP_HIT.stop > 0, kick: FP_HIT, track: FP_CUP.w, bumpLift: fpBumpLift(), bball: fpBumpBall(), sball: fpSpikeBall(), srvNow: !!walk.jserve, grip: FP_CUP.w > 0.01 && FP_CUP.ball && (pose === 'set' && FP_CUP.c.copy(fpCupAt(FP_CUP.ball)), FP_CUP),   /* 推出去之後：手停在碰球那一刻包球的位置慢慢張開，球自己飛走（跟著球往上，手臂會被拉進畫面） */ snap: gap > 0.15 });   /* FP_HIT＝被球撞到的反彈（11-volley-control） */
 }
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 // 姿勢（鏡頭座標：x 右、y 上、z 往後；鏡頭看 -z）。e 手肘、w 手腕、f 手指方向、n 掌心方向、c 手指彎曲
@@ -1146,8 +1146,9 @@ function updateJumpServe(dt) {
 }
 // 空中擊球：手離球越近越好（0.3 m 內＝完美）；太遠就揮空（只能揮一次）
 // 12-10 使用者選「改擊球點」：站著打發球以前球在 2.6～2.85 m 就打到（人手伸直只到約 2.3 m，畫面上碰不到）→ 站著打要等球掉到手的高度（約 2.4 m）才碰；
-//   按早了照樣先記著，球掉下來自動打（站著等比較久，給 0.9 秒）；跳起來打不變
-function srvGndHigh(ball, H) { return !walk.air && ball.position.y > H.y + 0.05; }
+//   按早了照樣先記著，球掉下來自動打（站著等比較久，給 0.9 秒）
+//   12-10 使用者「四個動作都要用正確部位接觸」：跳發也一樣（以前球在手上方 30～40 cm 就打到，第三人稱跳發跳得比扣球低、手搆不到）→ 空中也等球掉到手的高度
+function srvGndHigh(ball, H) { return ball.position.y > H.y + 0.05; }
 function jumpServeHit(type, chg = null) {
   const s = walk.jserve; if (!s || s.hit || s.swung || (!walk.air && !s.free) || s.t < JS_REL) return;
   const H = vbHand(), d = s.ball.position.distanceTo(H);

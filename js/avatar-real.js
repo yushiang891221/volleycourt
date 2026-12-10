@@ -1347,6 +1347,16 @@ export function driveReal(av, dt) {
   // 3a. 舉球：兩手直接包住真正的球。公仔比較矮、手比較低，照公仔的手會把手拉到臉旁邊、碰完球像舉雙手投降（2026-12-01 實拍發現）
   //   球離肩膀超過手臂長度就照姿勢等球，進到手臂範圍才慢慢貼上去
   const setB = tk === 'set' && av._reachB ? av._reachB : null;
+  // 12-10 使用者「四個動作都要用正確部位接觸」：電腦舉球在球最靠近手的那一格碰，球常在肩膀前 0.8～0.9 m（手臂約 0.55 m），手指離球 9～14 cm
+  //   → 球在手臂外時身體往球那邊挪（水平最多 0.3 m、往上最多 0.15 m，像跨一步、墊腳），兩手才包得到球；舉完慢慢回來。只動畫面，判定、球路不變
+  { const sh = V(0, 0, 0);
+    if (setB && w > 0.02) {
+      const mid = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5), arm = wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l));
+      const D = setB.clone().sub(mid), dl = D.length() - arm - 0.02 * ds;
+      if (dl > 0) { sh.copy(D).setLength(dl); sh.y = Math.max(0, Math.min(0.15, sh.y)); const hl = Math.hypot(sh.x, sh.z); if (hl > 0.3) { sh.x *= 0.3 / hl; sh.z *= 0.3 / hl; } sh.multiplyScalar(Math.min(1, w * 1.5)); }
+    }
+    const sv = R.stV || (R.stV = V(0, 0, 0)); sv.lerp(sh, Math.min(1, dt * (sh.lengthSq() > sv.lengthSq() ? 25 : 6)));
+    if (sv.lengthSq() > 4e-6) { const pw = R.root.getWorldPosition(new THREE.Vector3()).add(sv); R.root.position.copy(R.root.parent.worldToLocal(pw)); R.root.updateMatrixWorld(true); } }
   if (setB) {
     if (w > 0.02) {
       const SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r), side = SL.clone().sub(SR).setY(0).normalize(), mid = SL.clone().add(SR).multiplyScalar(0.5);
