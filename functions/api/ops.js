@@ -87,6 +87,25 @@ async function errors(env) {
   return { fresh, list: list.map((g) => ({ src: g.src, kind: g.kind, msg: String(g.msg || '').slice(0, 160), last: g.last_at, hits: g.hits, users: g.users, status: g.status, ver: g.last_ver })) };
 }
 
+// 12-10 使用者「想要在手機上看遊玩玩家有誰」：登入的人在大廳、練習、比賽時每 60 秒 online_ping（supabase/037）
+//   → player_progress.online_at 在 150 秒內＝現在在線；暱稱另外從 profiles 查（兩張表沒有直接關聯，分兩次查）
+async function online(env) {
+  const since = new Date(Date.now() - 150e3).toISOString();
+  const p = new URLSearchParams({ select: 'user_id,online_at,online_seconds,exp', online_at: `gte.${since}`, order: 'online_at.desc', limit: '400' });
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/player_progress?${p}`, { headers: sb(env), signal: AbortSignal.timeout(6000) });
+  if (!r.ok) throw new Error(`player_progress ${r.status}`);
+  const rows = await r.json();
+  const names = new Map();
+  for (let i = 0; i < rows.length; i += 100) {
+    const ids = rows.slice(i, i + 100).map((x) => x.user_id).join(',');
+    const q = await fetch(`${SUPABASE_URL}/rest/v1/profiles?select=id,nickname&id=in.(${ids})`, { headers: sb(env), signal: AbortSignal.timeout(6000) });
+    if (q.ok) for (const x of await q.json()) names.set(x.id, x.nickname);
+  }
+  const list = rows.map((x) => ({ name: names.get(x.user_id) || '（還沒取名）', lv: Math.floor((x.exp || 0) / 500) + 1, hours: Math.round((x.online_seconds || 0) / 360) / 10 }))
+    .sort((a, b) => b.lv - a.lv || a.name.localeCompare(b.name, 'zh-Hant'));
+  return { count: list.length, list };
+}
+
 async function deploys(env) {
   if (!env.CF_API_TOKEN || !env.CF_ACCOUNT_ID) return { off: true };
   const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/pages/projects/volleycourt-static/deployments?per_page=12`, {
@@ -101,11 +120,13 @@ export async function onRequestGet({ request, env }) {
   if (!(await accessOk(request, env))) return json({ error: 'forbidden' }, 403);
   const origin = new URL(request.url).origin;
   const hasKey = !!env.SUPABASE_SERVICE_ROLE_KEY;
-  const [tp, prod, day, err, dep] = await Promise.all([
+  const noKey = { error: '沒有 Supabase 金鑰' };
+  const [tp, prod, day, err, dep, on] = await Promise.all([
     safe(taipei()), safe(prodVer(origin)),
-    hasKey ? safe(today(env)) : { error: '沒有 Supabase 金鑰' },
-    hasKey ? safe(errors(env)) : { error: '沒有 Supabase 金鑰' },
-    safe(deploys(env))
+    hasKey ? safe(today(env)) : noKey,
+    hasKey ? safe(errors(env)) : noKey,
+    safe(deploys(env)),
+    hasKey ? safe(online(env)) : noKey
   ]);
-  return json({ at: new Date().toISOString(), taipei: tp, prod, today: day, errors: err, deploys: dep });
+  return json({ at: new Date().toISOString(), taipei: tp, prod, today: day, errors: err, deploys: dep, online: on });
 }

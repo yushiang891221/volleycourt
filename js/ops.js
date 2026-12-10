@@ -24,6 +24,12 @@
       put('c-taipei', `<div class="state ${cls}"><i></i>${t.ok ? '正常' : '異常'}　<span class="mute">回應 ${t.ms} ms</span></div>
         <div class="tiles">${tile(num(t.players), '線上人數')}${tile(num(t.rooms), '比賽中房間')}</div>`);
     }
+    const o = d.online;
+    if (!o) put('c-online', '<p class="mute">—</p>');
+    else if (o.error) put('c-online', fail(o));
+    else put('c-online', `<div class="state ok"><i></i>${num(o.count)} 人登入中　<span class="mute">（大廳、練習、比賽都算）</span></div>
+      <div class="chips">${o.list.map((p) => `<span class="chip"><b>${esc(p.name)}</b><small>Lv${p.lv}・${p.hours} 小時</small></span>`).join('') || '<span class="mute">沒有人</span>'}</div>`);
+
     const y = d.today;
     if (y.error) put('c-today', fail(y));
     else put('c-today', `<div class="tiles">${tile(num(y.ranked), '積分賽場數')}${tile(num(y.records), '比賽紀錄（人次）')}${tile(num(y.active24h), '24 小時內上線')}${tile(num(y.newToday), '今天新帳號')}</div>`);

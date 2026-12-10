@@ -30,3 +30,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 syst
 .mute { color: var(--mute); font-size: 13px; }
 .row { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; }
 .row b { font-variant-numeric: tabular-nums; text-align: right; word-break: break-all; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 360px; overflow-y: auto; }
+.chip { display: inline-flex; flex-direction: column; background: #0f1c33; border: 1px solid var(--line); border-radius: 10px; padding: 5px 9px; }
+.chip b { font-size: 14px; font-weight: 700; }
+.chip small { color: var(--mute); font-size: 11px; }
