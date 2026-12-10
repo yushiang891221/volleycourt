@@ -16,7 +16,7 @@
   try { who = localStorage.getItem('vb.eid') || ''; if (!/^[\w-]{6,40}$/.test(who)) { who = Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4); localStorage.setItem('vb.eid', who); } } catch (e) { who = ''; }
   const ua = (() => {
     const u = navigator.userAgent, os = (u.match(/iPhone OS (\d+)/) && 'iOS ' + RegExp.$1) || (u.match(/Android (\d+)/) && 'Android ' + RegExp.$1) || (/Windows/.test(u) && 'Windows') || (/Mac OS X/.test(u) && (navigator.maxTouchPoints > 1 ? 'iPadOS' : 'Mac')) || 'other';
-    const br = (u.match(/\bLine\//) && 'LINE') || (u.match(/FBAN|FBAV|Instagram/) && 'FB/IG') || (u.match(/Edg\w*\/(\d+)/) && 'Edge ' + RegExp.$1) || (u.match(/CriOS\/(\d+)/) && 'Chrome ' + RegExp.$1) || (u.match(/Chrome\/(\d+)/) && 'Chrome ' + RegExp.$1) || (u.match(/Firefox\/(\d+)/) && 'Firefox ' + RegExp.$1) || (u.match(/Version\/(\d+).*Safari/) && 'Safari ' + RegExp.$1) || 'other';
+    const br = (u.match(/\bLine\//) && 'LINE') || (u.match(/Barcelona/) && 'Threads') || (u.match(/Instagram/) && 'IG') || (u.match(/FBAN|FBAV/) && 'FB') || (u.match(/Edg\w*\/(\d+)/) && 'Edge ' + RegExp.$1) || (u.match(/CriOS\/(\d+)/) && 'Chrome ' + RegExp.$1) || (u.match(/Chrome\/(\d+)/) && 'Chrome ' + RegExp.$1) || (u.match(/Firefox\/(\d+)/) && 'Firefox ' + RegExp.$1) || (u.match(/Version\/(\d+).*Safari/) && 'Safari ' + RegExp.$1) || 'other';
     return os + ' / ' + br;
   })();
   const q = new URLSearchParams(location.search);
@@ -60,11 +60,12 @@
     const el = e.target;
     if (el && el !== window && el.tagName) {   // 圖片、程式、樣式載不到（這種事件不會往上傳，要在捕獲階段抓）
       const url = el.currentSrc || el.src || el.href || '';
-      if (/^https?:/.test(url)) { let u = url.replace(location.origin, '').replace(/[?#].*$/, ''); try { u = decodeURI(u); } catch (er) { /* 保留原樣 */ } add('res', '載不到 ' + u, '', { tag: el.tagName.toLowerCase() }); }
+      if (url.startsWith(location.origin + '/')) {   /* 只管自己網站的檔案：FB／IG／Threads 內建瀏覽器偷塞的追蹤程式、廣告阻擋器擋掉的統計程式不算（12-10 一上線就 18 人） */ let u = url.replace(location.origin, '').replace(/[?#].*$/, ''); try { u = decodeURI(u); } catch (er) { /* 保留原樣 */ } add('res', '載不到 ' + u, '', { tag: el.tagName.toLowerCase() }); }
       return;
     }
     if (!e.message || /^Script error\.?$/i.test(e.message)) return;   // 別的網站的程式，看不到內容
     if (e.filename && !e.filename.startsWith(location.origin)) return;   // 瀏覽器外掛之類的
+    if (/ResizeObserver loop/.test(e.message)) return;   // 瀏覽器自己的警告，不影響畫面
     add('js', e.message, (e.error && e.error.stack) || (e.filename ? 'at ' + e.filename.replace(location.origin, '') + ':' + e.lineno + ':' + e.colno : ''));
   }, true);
   addEventListener('unhandledrejection', (e) => {
