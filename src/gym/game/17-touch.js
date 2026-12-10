@@ -94,6 +94,9 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     knob.style.transform = `translate(${x * R * 0.55}px, ${y * R * 0.55}px)`;
   };
   const joyStart = (e) => {
+    /* 12-10 手機回報「按鍵當掉」：多指同時按時手機會漏掉搖桿的「放開」，jid 一直留著、之後搖桿再也推不動。
+       搖桿只會有一根手指：又被按下＝上一根早就放開了，先收尾再重新開始（按鍵 12-05 已經這樣修過） */
+    if (jid != null && e.pointerId !== jid) joyEnd({ pointerId: jid });
     if (jid != null || !walk.on || walk.paused) return;
     e.preventDefault(); e.stopPropagation(); jid = e.pointerId; try { e.currentTarget.setPointerCapture(jid); } catch (er) { /* ignore */ }
     const box = joy.offsetParent ? joy.offsetParent.getBoundingClientRect() : { left: 0, top: 0 }, R = joy.offsetWidth / 2;
@@ -105,7 +108,10 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     if (e.pointerId !== jid) return; jid = null; jc = null; walk.joy = { x: 0, y: 0 }; walk.joyRun = false;
     joy.classList.remove('run', 'lock', 'live'); knob.style.transform = ''; tag.textContent = '左半邊按住＝移動'; joy.style.left = joy.style.top = joy.style.bottom = '';
   };
-  for (const el of [zone, joy]) { el.addEventListener('pointerdown', joyStart); el.addEventListener('pointermove', joyMove); el.addEventListener('pointerup', joyEnd); el.addEventListener('pointercancel', joyEnd); }
+  for (const el of [zone, joy]) { el.addEventListener('pointerdown', joyStart); el.addEventListener('pointermove', joyMove); el.addEventListener('pointerup', joyEnd); el.addEventListener('pointercancel', joyEnd); el.addEventListener('lostpointercapture', joyEnd); }
+  const RELEASE = [() => { if (jid != null) joyEnd({ pointerId: jid }); }];   /* 切到背景、來電、通知蓋住：手指放開收不到 → 全部當放開（下面按鍵也加進來） */
+  const releaseAll = () => { for (const f of RELEASE) { try { f(); } catch (er) { /* ignore */ } } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); }); addEventListener('pagehide', releaseAll); addEventListener('blur', releaseAll);
   tag.textContent = '左半邊按住＝移動';
 
   // 輪到電腦隊友舉球、球不會到我手邊：「舉」＝喊球輪盤
@@ -226,6 +232,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
     b.addEventListener('lostpointercapture', (e) => { if (p && e.pointerId === p.id) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); });   // 手指追蹤被搶走（畫面跳出東西等）＝當放開
     b.addEventListener('contextmenu', (e) => e.preventDefault());
+    RELEASE.push(() => { if (p) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); });
   }
   // 12-08 使用者：手機按鍵的字改成動作圖示：用遊戲角色剪影＋真的排球（assets/img/touch/*.webp，圖由 CSS 背景放）
   for (const b of pad.querySelectorAll('button[data-act]')) {

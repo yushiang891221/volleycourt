@@ -386,6 +386,6 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     // 連線玩家的外觀晚一點才知道：補上後重拍一次
     async setLook(t, k, look) { const p = people.find((q) => q.t === t && q.k === k); if (!p || !look || p.look === look || dead) return; await dress(p, look); if (!dead) layout(); },
     stage(label) { if (label) $('.ml-stage').textContent = label; },
-    destroy() { dead = true; stopFx(); removeEventListener('resize', onResize); for (const p of live()) sc.remove(p.av.g); gl.dispose(); el.remove(); },
+    destroy() { dead = true; stopFx(); removeEventListener('resize', onResize); for (const p of live()) sc.remove(p.av.g); gl.dispose(); try { gl.forceContextLoss(); } catch (e) { /* ignore */ } el.remove(); },   /* 12-10 手機 6v6 閃退：載入畫面的 WebGL 馬上還給手機，不要等回收（比賽中多佔一份顯示記憶體） */
   };
 }
