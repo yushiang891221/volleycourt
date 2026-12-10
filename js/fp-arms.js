@@ -352,7 +352,7 @@ const IN_FRONT = new Set(['block', 'cock', 'swing', 'jumpUp', 'jumpBack', 'panBl
 // arms＝{ l, r }：S 肩膀、E 手肘往哪邊彎的提示、W 手腕、F 手指方向、N 掌心方向（都是 root 上一層＝鏡頭座標）
 // kind＝姿勢名稱；tilt＝接球時轉平台的角度；opt：lead＝按下揮臂還沒碰到球、stop＝手停在球上的那一瞬間、kick＝{ p 位移, r 手腕往後折 }（被球撞到）、snap＝手剛出現
 // 12-10 使用者「第一人稱接球，球在拳頭前面、不是前臂」：手是照鏡頭擺的固定位置，沒對球 → 身邊有球往下掉過來時（opt.bball＝{ p 球心（世界座標）, r 畫面上的半徑, vy }），
-//   整組接球手繞兩肩中間轉、往球那邊挪（第一人稱的手為了看得到，擺得比真的身體高、近，差最多約 0.6 m），讓球的表皮剛好貼在前臂中段上面；球往上飛走（碰完）就停在那一格、0.3 秒慢慢放開。只動畫面
+//   整組接球手繞兩肩中間轉、肩膀往下放（第一人稱的手為了看得到，擺得比真的身體高、近，差最多約 0.6 m），讓球的表皮剛好貼在前臂中段上面；球往上飛走（碰完）就停在那一格、0.3 秒慢慢放開。只動畫面
 function fpBumpOnBall(R, BP, bb, dt) {
   const M = BP.l.p.clone().add(BP.r.p).multiplyScalar(0.5);
   let q = null, sh = null;
@@ -361,8 +361,11 @@ function fpBumpOnBall(R, BP, bb, dt) {
     const ax = BP.l.p.clone().sub(BP.r.p).normalize(), n = V(0, 0, 0).crossVectors(u, ax).normalize(); if (n.y < 0) n.negate();
     const Pd = bb.p.clone().addScaledVector(n, -(bb.r + 0.035)), a0 = F.clone().sub(M), a1 = Pd.clone().sub(M), dist = a1.length();
     const k = Math.max(0, Math.min(1, (1.45 - dist) / 0.3)); if (k > 0.01) {
-      q = Q().setFromUnitVectors(a0.clone().normalize(), a1.clone().normalize()); const ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))); if (ang > 0.9) q = Q().slerp(q, 0.9 / ang); q = Q().slerp(q, k);
-      sh = a1.clone().normalize().multiplyScalar(Math.max(-0.15, Math.min(0.6, dist - a0.length())) * k);
+      //   肩膀不往前推（推太多肩膀、袖子跑進畫面，前臂看起來縮成一團）：往前最多 15 cm，其餘往下放（肩膀在鏡頭下方看不到），手臂伸直從下面搆到球
+      const fw = a1.clone().setY(0), L0 = a0.length(); if (fw.lengthSq() > 1e-6) fw.normalize();
+      let best = null; for (let f = 0; f <= 0.151; f += 0.05) for (let dy = 0; dy <= 0.601; dy += 0.03) { const Mp = M.clone().addScaledVector(fw, f); Mp.y -= dy; const e = Math.abs(Pd.distanceTo(Mp) - L0) + dy * 0.05 + f * 0.1; if (!best || e < best.e) best = { e, s: Mp.sub(M) }; }
+      sh = best.s.multiplyScalar(k); const a2 = Pd.clone().sub(M).sub(sh);
+      q = Q().setFromUnitVectors(a0.clone().normalize(), a2.normalize()); const ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))); if (ang > 1.2) q = Q().slerp(q, 1.2 / ang); q = Q().slerp(q, k);
       R.bbQ = q.clone(); R.bbS = sh.clone(); R.bbT = 0;
     }
   }

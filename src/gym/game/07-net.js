@@ -700,7 +700,7 @@ function realSync() {
     if (!o) { if (av._rgone == null) av._rgone = now; else if (now - av._rgone > 10000) REAL_AVS.delete(av); continue; } av._rgone = null;
     if (!vis) continue;
     const dt = Math.min(0.1, (now - (av._rt || now)) / 1000); av._rt = now;
-    av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
+    av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
     try { driveReal(av, dt); } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
     if (av._held && av._held.visible) { avHeldBall(av, av._held.position); av._held.userData.held = true; }   // 手上的球：模型擺好姿勢後放到手掌中間（影子才會在手上）
   }

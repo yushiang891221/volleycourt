@@ -589,7 +589,7 @@ function cupPose(tgt, cup, side) {   // 手腕在球的後下方兩側、手指�
 // 第一人稱接球：身邊 1.1 m 內最近的球（畫面上的球心、半徑、往上還往下）→ fp-arms.js fpBumpOnBall 把手平台貼過去
 const FPB = { p: new THREE.Vector3(), r: 0, vy: 0 };
 function fpBumpBall() {
-  if (!(pose === 'bump' || pose === 'bumpHit') || !walk.recv || walk.recv.dive) return null;
+  if (!(pose === 'bump' || pose === 'bumpHit') || !walk.recv) return null;   // 撲救也算（12-10）
   let best = null, bd = 1.6; for (const b of balls) { if (b.rest > 0.3 || !b.m.parent) continue; const d = b.m.position.distanceTo(camera.position); if (d < bd) { bd = d; best = b; } }
   if (!best) return null; best.m.updateWorldMatrix(true, false); FPB.p.setFromMatrixPosition(best.m.matrixWorld); FPB.r = BALL_R * BALL_VIS; FPB.vy = best.v.y; return FPB;
 }

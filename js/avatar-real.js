@@ -1443,11 +1443,11 @@ export function driveReal(av, dt) {
   // 6. 衣服下擺、項鍊的慣性
   clothStep(R, dt); neckStep(R, dt);
 }
-// 12-10 使用者「接球要確實打在前臂平台上、不穿模」：墊球手型擺好之後，身邊有球（av._bball＝07-net.js realSync 找的、畫面上的球心；av._bballR＝畫面上的球半徑）
+// 12-10 使用者「接球要確實打在前臂平台上、不穿模」（撲救也是）：墊球／撲救手型擺好之後，身邊有球（av._bball＝07-net.js realSync 找的、畫面上的球心；av._bballR＝畫面上的球半徑）
 //   就把兩隻手（整個平台）繞兩肩連線轉，讓球的表皮剛好貼在前臂上面（球心在前臂中心線上方「球半徑＋前臂半徑」）。球越近越貼（0.95 m 外不管）。只動畫面
 const BUMP_ARM_R = 0.035;
 function bumpOnBall(av, R, dt) {
-  const bb = av._bball, bw = R.bumpW || 0, B = R.B;
+  const bb = av._bball, bw = Math.max(R.bumpW || 0, av._db ? Math.min(1, av._dbw || 0) : 0), B = R.B;   // 撲救（diveBump 把手指向球心）也一起修：av._dbw＝撲救平台對球的程度
   //   球碰完往上飛就不再追：手停在碰到那一刻的角度、0.3 秒放開（不然手一直跟著球，看起來像球沿著手臂滾上去）
   //   停住＝手臂在世界裡的方向停在碰球那一格（不是照基本姿勢加同樣角度：碰完基本姿勢會變，以前手會一下子掉下去）
   const hold = () => { R.bbHold = (R.bbHold || 0) + dt; const k2 = (R.bbK || 0) * Math.max(0, 1 - R.bbHold / 0.3); if (k2 < 0.01 || !B.upperarm_l || !R.bbDir) { R.bbK = 0; return; }
@@ -1462,7 +1462,7 @@ function bumpOnBall(av, R, dt) {
   const r = Math.hypot(P2[0], P2[1]); if (r < 0.05 || P2[0] < 0) return;
   R.bbUp = R.bbPrevR != null && bb.y > R.bbPrevR + 0.002 ? (R.bbUp || 0) + 1 : 0; R.bbPrevR = bb.y; const leaving = R.bbUp >= 2;   // 碰到那一格還貼著，往上飛第二格才放   // 墊出去的球是往上飛（來球都是往下掉）
   if (leaving) { if (R.bbK) hold(); return; }
-  const k = bw * Math.max(0, Math.min(1, (0.95 - r) / 0.3)); R.bbK = 0; if (k < 0.01) return;
+  const k = bw * Math.max(0, Math.min(1, (0.95 - r) / 0.15)); R.bbK = 0; if (k < 0.01) return;
   let ux = H2[0] - E2[0], uy = H2[1] - E2[1]; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
   let nx = -uy, ny = ux; if (b1.y * nx + b2.y * ny < 0) { nx = -nx; ny = -ny; }   // 前臂「上面」那一側（朝天花板）
   const d0 = nx * E2[0] + ny * E2[1], c = (d0 + (av._bballR || 0.118) + BUMP_ARM_R) / r; if (Math.abs(c) > 1) return;
@@ -1470,7 +1470,7 @@ function bumpOnBall(av, R, dt) {
   const ua = Math.atan2(uy, ux), along = (t) => r * Math.cos(al - ua - t);   // 轉完之後球在手臂方向上的位置（正的＝在手那一側）
   const t1 = wrap(al - be - ac), t2 = wrap(al - be + ac), ok1 = along(t1) > 0, ok2 = along(t2) > 0;
   const th = ok1 && ok2 ? (Math.abs(t1) < Math.abs(t2) ? t1 : t2) : ok1 ? t1 : ok2 ? t2 : null; if (th == null) return;   // 只要球在前臂外側那一解（另一解是手臂往身體倒、球貼在手臂前面）
-  const ang = Math.max(-1.0, Math.min(1.0, th)) * k; if (Math.abs(ang) < 1e-4) return;
+  const ang = Math.max(-1.5, Math.min(1.5, th)) * k; if (Math.abs(ang) < 1e-4) return;
   rotWorld(B.upperarm_l, axis, ang); rotWorld(B.upperarm_r, axis, ang); R.root.updateMatrixWorld(true);
   R.bbK = k; R.bbHold = 0; R.bbDir = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).sub(S);
 }
