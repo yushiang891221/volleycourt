@@ -6813,8 +6813,14 @@ function updateWalk(dt) {
   const bob = !keyMoving && (mag > 0.01 || walk.target) ? Math.sin(performance.now() / 160) * 0.015 : 0;
   camera.position.set(walk.x, EYE + bob - (skill.dip || 0) - (walk.low || 0) - (walk.shrink || 0) + jumpY(dt), walk.z);
   if (VB.shake > 0) { VB.shake = Math.max(0, VB.shake - dt); const a = VB.shakeA ? VB.shakeA * 2 * Math.pow(VB.shake / (VB.shakeT || 1), 1.5) : VB.shake * 0.3; camera.position.x += (fxRandom() - 0.5) * a; camera.position.y += (fxRandom() - 0.5) * a; camera.position.z += (fxRandom() - 0.5) * a; }
+  // 12-10 使用者「第一人稱魚躍鏡頭要像身體倒下去」：往前撲那一下頭跟著身體往前栽（低頭、頭往撲的方向前伸），趴到地上再抬頭看前面；起身回正（側撲要翻一圈，不做）
+  { const dv = walk.dive, fish = walk.diveFish === true && (!!dv || walk.down > 0.2), t = dv ? dv.t : 1;
+    const tp = fish ? (t < 0.2 ? -0.5 * Math.min(1, t / 0.12) : -0.1) : 0, tf = fish ? (t < 0.2 ? 0.25 + t : 0.45) : 0, kd = Math.min(1, dt * (fish ? 14 : 5));
+    walk.fdP = (walk.fdP || 0) + (tp - (walk.fdP || 0)) * kd; walk.fdF = (walk.fdF || 0) + (tf - (walk.fdF || 0)) * kd;
+    if (dv && fish) { const vn = Math.hypot(dv.vx, dv.vz); if (vn > 0.1) { walk.fdX = dv.vx / vn; walk.fdZ = dv.vz / vn; } }
+    if (walk.fdF > 0.001 && walk.fdX != null) { camera.position.x += walk.fdX * walk.fdF; camera.position.z += walk.fdZ * walk.fdF; } }
   const bl = vbBackLook(dt);
-  camera.rotation.order = 'YXZ'; camera.rotation.set(walk.pitch + FP_HIT.pitch + (bl ? bl.pitch : 0), walk.yaw, FP_HIT.roll + (bl ? bl.roll : 0));   /* FP_HIT＝自己碰到球時鏡頭頓一下、bl＝背舉出手後仰頭看球（瞄準照 walk.pitch，不受影響） */
+  camera.rotation.order = 'YXZ'; camera.rotation.set(walk.pitch + FP_HIT.pitch + (bl ? bl.pitch : 0) + (walk.fdP || 0), walk.yaw, FP_HIT.roll + (bl ? bl.roll : 0));   /* FP_HIT＝自己碰到球時鏡頭頓一下、bl＝背舉出手後仰頭看球（瞄準照 walk.pitch，不受影響） */
   if (performance.now() - walk.lastZ > 180) { walk.lastZ = performance.now(); updateZoneCard(); }
   if (performance.now() - walk.lastF > 90) { walk.lastF = performance.now(); updateFocus(); }
   updateSkill(dt); if (!roomSpectator()) vbUpdate(dt); else vbParts(dt); /* 觀戰時也要清掉擊球粒子：以前只有自己上場才清，觀戰越久留在場上的粒子越多、越來越卡 */ applyPose(dt); placeHeld();
