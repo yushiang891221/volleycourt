@@ -37,7 +37,7 @@ const LOW = ['foot_l', 'foot_r', 'ball_l', 'ball_r'];
 //   量過（慢跑 2.6／衝刺 4.9 m/s）：肩膀看到的轉動 31°／51°、手前後 0.6 m，真人約 20～30°
 const DAMP = { spine_01: 0.3, spine_02: 0.3, spine_03: 0.3, clavicle_l: 0.35, clavicle_r: 0.35, upperarm_l: 0.25, upperarm_r: 0.25, lowerarm_l: 0.2, lowerarm_r: 0.2 };
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
-const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), Q4 = new THREE.Quaternion(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3();
+const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), Q4 = new THREE.Quaternion(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3();
 
 // 一層裡照方向（度，0＝前、90＝左）挑相鄰兩個動作
 function dirPick(list, ang, w, out) {
@@ -110,6 +110,7 @@ export function mocapStep(av, R, dt) {
   const bones = DATA.bones, cur = st.cur, nw = st.nw || (st.nw = bones.map(() => new THREE.Quaternion()));
   const par = R.mocPar || (R.mocPar = bones.map(n => bones.indexOf(B[n].parent && B[n].parent.name)));
   const pw = B[bones[0]].parent.getWorldQuaternion(Q3);
+  const procH = (B.thigh_l.getWorldPosition(V2).y + B.thigh_r.getWorldPosition(V3).y) * 0.5 - gp.y;   /* 套動捕之前（程式蹲姿）髖離地多高 */
   for (let b = 0; b < bones.length; b++) (cur[b] || (cur[b] = new THREE.Quaternion())).copy(par[b] < 0 ? pw : cur[par[b]]).multiply(B[bones[b]].quaternion);
   for (let b = 0; b < bones.length; b++) {
     const n = bones[b], k = b * 4, wb = HEAD.has(n) ? 0 : ARM.has(n) ? st.w * st.aw : SPINE.has(n) ? st.w * st.hs : st.w, W = nw[b];
@@ -133,6 +134,16 @@ export function mocapStep(av, R, dt) {
   want3.sub(hip).multiplyScalar(st.w).add(hip);
   { const dg = gp.y + 0.022 - low; if (dg > 0) want3.y = Math.max(want3.y, hip.y + dg); }   /* 12-10 使用者「移動時腳穿進地板」：蹲低起步／停下（動捕腿和程式蹲姿還在換）時只墊回 st.w 比例 → 鞋子陷 8～15 cm；腳在地板下就一律整個墊回來 */
   root.position.add(g.worldToLocal(want3.clone()).sub(g.worldToLocal(hip.clone()))); root.updateMatrixWorld(true);
+  // 12-10 使用者「蹲低移動」：動捕只有站著走／跑 → 接球預備、蹲低時一移動髖就從 62 cm 彈到 93～110 cm（人站起來跑）。
+  //   照程式蹲姿的髖高把整個人壓下去，兩隻腳用 IK 留在動捕踩的位置（膝蓋彎下去、步伐和腳步時機照動捕）；動捕本身的上下晃保留
+  { const mH = (B.thigh_l.getWorldPosition(V2).y + B.thigh_r.getWorldPosition(V3).y) * 0.5 - gp.y, kk = Math.min(1, dt * 6);
+    st.mh = st.mh == null ? mH : st.mh + (mH - st.mh) * kk; st.ph0 = st.ph0 == null ? procH : st.ph0 + (procH - st.ph0) * kk;
+    const drop = (1 - st.hs) * Math.max(0, mH - (st.ph0 + Math.max(-0.03, Math.min(0.04, 0.5 * st.w * (mH - st.mh)))));   /* 髖壓到蹲姿高度＋動捕上下晃的一半；直接照這一格的髖高算（起步、停下動捕腿還在換時也不會先彈起來） */
+    if (drop > 0.005) {
+      const tg = ['l', 'r'].map(x => B['foot_' + x].getWorldPosition(new THREE.Vector3())), lat = new THREE.Vector3(1, 0, 0).applyQuaternion(gq);
+      root.position.y -= drop / (g.scale.y || 1); root.updateMatrixWorld(true);
+      ['l', 'r'].forEach((x, i) => legIK(B['thigh_' + x], B['calf_' + x], B['foot_' + x], tg[i], lat));
+    } }
   return st.w;
 }
 
