@@ -1272,6 +1272,9 @@ body.touch-ui .joy:not(.live) { opacity: 0; pointer-events: none; }
 body.touch-ui #fun-items.phone { left: calc(100vw - 51.65vh); top: 2vh; }
 body.touch-ui #fun-items.phone .fi-slot { width: 17.8vh; height: 17.8vh; border-radius: 4.5vh; font-size: 10.4vh; }
 body.touch-ui #fun-items.phone .fi-slot.sm { width: 12.6vh; height: 12.6vh; border-radius: 3.2vh; font-size: 7.4vh; }
+/* 12-11 使用者：記分板拉大一點，看得到裁判判了什麼（比分、隊名、判決一起放大）；手機打球中照樣收起來 */
+body:not(.touch-ui) .vm-hud .vm-sb { transform: translateX(-50%) scale(1.3); transform-origin: 50% 0; }
+body.touch-ui .vm-hud .vm-sb { zoom: 1.15; }
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 <link rel="stylesheet" href="css/ui-tune.css"><!-- 12-08 管理平台「介面調整」產生的（電腦／手機各元件大小位置），要放最後 -->
@@ -9948,7 +9951,7 @@ RoomChat.configure({
   online: () => NET.on,
   enabled: () => !LOBBY_MODE,   // 大廳背景的球館不放聊天
   available: () => walk.on && !walk.paused && !VBSettings.isOpen,
-  inMatch: () => VM.on || !!(window.VBTutorial && window.VBTutorial.view().phase !== 'closed'),   /* 12-10 使用者：比賽中完全不顯示（教學中也不顯示） */
+  inMatch: () => VM.on || !!(window.VBTutorial && ['running', 'success', 'complete'].includes(window.VBTutorial.view().phase)),   /* 12-10 使用者：比賽中完全不顯示（教學中也不顯示）；12-11 練習模式的選單、拋球練習（menu／setup／drill／lessons）不算教學，可以聊天 */
   team: (op, arg) => teamApi(op, arg),
   mount: () => $('walk-ui'),
   identity: () => ({ id: NET.me, n: NET.name }),
@@ -12775,7 +12778,7 @@ function tmapEl() {
   if (TMAP.el) return TMAP.el;
   const ui = $('walk-ui'); if (!ui) return null;
   const el = document.createElement('div'); el.id = 'team-map'; el.hidden = true;
-  const phone = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW, w = phone ? 62 : 160, h = Math.round(w * (TMAP_R.x1 - TMAP_R.x0) / (TMAP_R.z * 2));
+  const phone = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW, w = phone ? 74 : 200,   /* 12-11 使用者：小地圖拉大一點（以前 62／160） */ h = Math.round(w * (TMAP_R.x1 - TMAP_R.x0) / (TMAP_R.z * 2));
   el.style.cssText = `position:absolute;left:max(12px, calc(env(safe-area-inset-left, 0px) + 8px));top:${phone ? 'calc(max(8px, env(safe-area-inset-top, 0px)) + 4px)' : '120px'};width:${w}px;height:${h}px;pointer-events:none;z-index:10;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 6px 16px rgba(0,0,0,.35)`;
   const cv = document.createElement('canvas'), pr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(w * pr); cv.height = Math.round(h * pr); cv.style.cssText = 'width:100%;height:100%;display:block';
   el.append(cv); ui.append(el); Object.assign(TMAP, { el, cv, w, h, pr, phone });

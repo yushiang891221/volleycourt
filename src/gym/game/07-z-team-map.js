@@ -8,7 +8,7 @@ function tmapEl() {
   if (TMAP.el) return TMAP.el;
   const ui = $('walk-ui'); if (!ui) return null;
   const el = document.createElement('div'); el.id = 'team-map'; el.hidden = true;
-  const phone = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW, w = phone ? 62 : 160, h = Math.round(w * (TMAP_R.x1 - TMAP_R.x0) / (TMAP_R.z * 2));
+  const phone = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW, w = phone ? 74 : 200,   /* 12-11 使用者：小地圖拉大一點（以前 62／160） */ h = Math.round(w * (TMAP_R.x1 - TMAP_R.x0) / (TMAP_R.z * 2));
   el.style.cssText = `position:absolute;left:max(12px, calc(env(safe-area-inset-left, 0px) + 8px));top:${phone ? 'calc(max(8px, env(safe-area-inset-top, 0px)) + 4px)' : '120px'};width:${w}px;height:${h}px;pointer-events:none;z-index:10;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 6px 16px rgba(0,0,0,.35)`;
   const cv = document.createElement('canvas'), pr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(w * pr); cv.height = Math.round(h * pr); cv.style.cssText = 'width:100%;height:100%;display:block';
   el.append(cv); ui.append(el); Object.assign(TMAP, { el, cv, w, h, pr, phone });

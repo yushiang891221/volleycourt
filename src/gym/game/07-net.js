@@ -1640,7 +1640,7 @@ RoomChat.configure({
   online: () => NET.on,
   enabled: () => !LOBBY_MODE,   // 大廳背景的球館不放聊天
   available: () => walk.on && !walk.paused && !VBSettings.isOpen,
-  inMatch: () => VM.on || !!(window.VBTutorial && window.VBTutorial.view().phase !== 'closed'),   /* 12-10 使用者：比賽中完全不顯示（教學中也不顯示） */
+  inMatch: () => VM.on || !!(window.VBTutorial && ['running', 'success', 'complete'].includes(window.VBTutorial.view().phase)),   /* 12-10 使用者：比賽中完全不顯示（教學中也不顯示）；12-11 練習模式的選單、拋球練習（menu／setup／drill／lessons）不算教學，可以聊天 */
   team: (op, arg) => teamApi(op, arg),
   mount: () => $('walk-ui'),
   identity: () => ({ id: NET.me, n: NET.name }),
