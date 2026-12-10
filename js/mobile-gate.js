@@ -16,7 +16,8 @@
   const embedded = (() => { try { return window.top !== window && window.top.location.origin === location.origin; } catch (e) { return false; } })();   // 大廳背景的球館（同網站的框框）：外面的大廳已經過關了
   const app = embedded || navigator.standalone === true || ['fullscreen', 'standalone', 'minimal-ui'].some((m) => matchMedia(`(display-mode: ${m})`).matches);
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  const line = /\bLine\//i.test(ua), inApp = line || /FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|Messenger|Threads/i.test(ua);
+  // 12-10 玩家回報：Threads（Android）裡打開看不到「安裝應用程式」→ Threads 的 UA 寫的是 Barcelona（開發代號），沒被認出是 App 內建瀏覽器；Android 其他 App 的內建瀏覽器 UA 有「; wv)」
+  const android = /Android/i.test(ua), line = /\bLine\//i.test(ua), inApp = line || /FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|Messenger|Threads|Barcelona/i.test(ua) || (android && /; wv\)/.test(ua));
   if (line && !app && !q.has('openExternalBrowser')) { q.set('openExternalBrowser', '1'); location.replace(location.pathname + '?' + q + location.hash); return; }
 
   // 安裝成 App 需要的檔案
@@ -131,7 +132,7 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
     // 還在瀏覽器裡：整頁換成加入主畫面教學（底下的網頁不載入畫面、不能玩）
     let steps;
     if (inApp) steps = [
-      `點右上角的 <strong>${dotsSvg}⋯</strong>，選<strong>「用瀏覽器開啟」</strong>（iPhone 選 Safari，Android 選 Chrome）`,
+      `點右上角的 <strong>⋯</strong>，選<strong>「用外部瀏覽器開啟」</strong>或<strong>「用瀏覽器開啟」</strong>（iPhone 選 Safari，Android 選 Chrome）`,
       '在瀏覽器打開後，這一頁會教你把 Play One 加到主畫面'];
     else if (ios) steps = [
       `點 Safari 下方的<strong>分享按鈕 ${shareSvg}</strong>（新版 iOS 要先點網址列旁的 <strong>⋯</strong>，再點<strong>「分享」</strong>）`,
@@ -145,7 +146,7 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
     const g = make('m-gate');
     g.innerHTML = `<div class="m-in"><div class="m-logo"><img src="/assets/img/brand/apple-touch-180.png" alt=""><b>PLAY <i>ONE</i></b></div>
 <h1>先把 Play One 加到主畫面</h1>
-<button type="button" class="m-btn" id="m-install" hidden>一鍵安裝 Play One</button>
+<button type="button" class="m-btn" id="m-install" hidden>一鍵安裝 Play One</button>${inApp && android ? `<a class="m-btn" id="m-chrome" href="intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end" style="text-align:center;text-decoration:none">用 Chrome 開啟</a>` : ''}
 <ol>${steps.map((s, i) => `<li><span class="n">${i + 1}</span><span>${s}</span></li>`).join('')}</ol>
 <div class="m-ok" id="m-ok" hidden>安裝好了！回到手機主畫面，點 Play One 圖示開始玩。</div>
 <p class="m-why">${ios && !/Safari/.test(ua.replace(/CriOS|FxiOS|EdgiOS/, 'X')) && !inApp ? '找不到「加入主畫面」：請改用 Safari 打開這個網址。' : '已經加過了？直接到主畫面點 Play One 圖示。'}</p></div>`;
