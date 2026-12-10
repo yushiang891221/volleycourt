@@ -1113,7 +1113,7 @@ function avTouch(av, kind, noBody = false) {
   const ex = bd - reach - Rv, band = TCH_CFG[kind].band;
   // A2 身體去找球：肩膀到球比手臂長多少，就用上身往球那邊傾（以腳底為軸）、蹲低或往上跳去補（avBodyReach 套用）；球越近補越多
   //   照球的飛行路線預測 0.5 秒內最靠近肩膀的那一點（＝會在哪裡碰到），觸球前 0.35 秒開始動、到觸球那一刻剛好補滿
-  if (!noBody) {
+  if (!noBody && kind !== 'block') {   /* 12-11 使用者「攔網動作感覺會刻意去找那顆球」：攔網上身不往球傾（手先擺好封網，js/avatar-real.js 3b 只順著球挪一點） */
     let tc = 0, dc = bd; TCH.Bb.copy(TCH.B);
     for (let t = 0.02; t <= 0.5; t += 0.02) { TCH.F.set(TCH.B.x + hv.x * t, TCH.B.y + hv.y * t - 4.9 * t * t, TCH.B.z + hv.z * t); const d = TCH.F.distanceTo(TCH.M); if (d < dc) { dc = d; tc = t; TCH.Bb.copy(TCH.F); } }
     let wt = clamp(1 - tc / 0.35, 0, 1), wd = clamp(1 - ex / (band + 1.2), 0, 1); wt = wt * wt * (3 - 2 * wt); wd = wd * wd * (3 - 2 * wd);   // wt＝照預測時間、wd＝照現在距離（對手比預測早出手時靠這個）

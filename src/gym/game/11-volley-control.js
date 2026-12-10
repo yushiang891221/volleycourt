@@ -813,6 +813,7 @@ function vbHitAttack(b, d, tip, chg = null) {
   const zt = C ? { super: vbMyRole() === 'OH' ? '大砲重砲！超強重扣' : '舉對重扣！', sweet: '完美蓄力！', over: '用力過猛，球失控了', late: '蓄過頭一點', light: '輕扣', mid: '' }[C.zone] : '';
   toast(dump ? dumpNote : tip ? '吊球！' : C && C.zone === 'over' ? zt : note ? `${note}，球偏了一點` : q >= 0.9 ? (air ? (C && C.zone === 'sweet' ? '完美蓄力！重扣' : zt ? `${zt}・漂亮` : '完美扣殺！') : '漂亮的下手攻擊') : zt || (air ? '扣！' : '攻擊'), 1200);
 }
+const DIVE_PULL = 0.3;   // 撲救打在手正中間時，落點最多往舉球區拉幾成（其他照撲的方向）
 // ---- 接球（按住 V）：手臂平台擺著，球碰到平台（範圍很小）就接；滑鼠左右轉平台；看球在不在身體正前方、高度、來球速度、有沒有面向舉球區
 /* 純函式：dt > 0 表示晚按；時機以實際秒計，軌跡另依 VB.ts 換算。 */
 function vbOverheadTiming(dt, speed, roll = 1) {
@@ -1017,8 +1018,9 @@ function vbReceiveTarget({b, p, fx, fz, q, note, dive = false, vin, onLine, run,
       if (lateK > 0.05) { let bx = mx - fx * (0.6 + 1.2 * lateK), bz = mz - fz * (0.6 + 1.2 * lateK); const bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl;
         const w = Math.min(1, lateK * 1.6), L2 = 2.6 + Math.random() + 3 * lateK; tx = walk.x + (ux * (1 - w) + bx * w) * L2; tz = walk.z + (uz * (1 - w) + bz * w) * L2; ty = 1.4 - 0.5 * lateK; T = 1.65 - 0.45 * lateK; q *= 1 - 0.4 * lateK; if (lateK > 0.3) note = '撲得太晚，球往後噴'; }
       // 12-10 使用者「時機很準的撲救也要能往前送到『接近』舉球區，但要真的很準」：球打在手的正中間（aim：離手 10 cm 內＝1、25 cm 外＝0）才往舉球區送，落在舉球區旁邊 0.8～1.6 m、比較高
-      else if (aim > 0) { const [sx, sz] = toWorldOf(ct.c, sg * 1.8, -sg * 1.2), a = Math.random() * Math.PI * 2, r = 0.8 + Math.random() * 0.8, w = aim;
-        tx = tx * (1 - w) + (sx + Math.cos(a) * r) * w; tz = tz * (1 - w) + (sz + Math.sin(a) * r) * w; ty = 1.4 + 0.8 * w; if (w > 0.5) note = '撲得很準，救到舉球區附近'; } }
+      //   12-11 使用者「時機對怎麼樣都會往舉球區去，應該魚躍方向優先，時機很好只往回補一點點」→ 最多只往舉球區拉 30%（以前拉滿）
+      else if (aim > 0) { const [sx, sz] = toWorldOf(ct.c, sg * 1.8, -sg * 1.2), w = aim * DIVE_PULL;
+        tx = tx * (1 - w) + sx * w; tz = tz * (1 - w) + sz * w; ty = 1.4 + 0.8 * aim; if (aim > 0.5) note = '撲得很準，往回補了一點'; } }
     else if (!overhead) {
       const [, z0] = toLocalOf(ct.c, p.x, p.z), [, z1] = toLocalOf(ct.c, p.x + b.v.x, p.z + b.v.z);
       defl = vbHardDefl(vin, q, onLine && run < 0.8, z1 - z0, 1, vin > 13 ? (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) : null);

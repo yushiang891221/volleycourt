@@ -7435,7 +7435,7 @@ POSE.toss2 = { ...pair({ e: [-0.2, -0.36, -0.2], w: [-0.1, 0.12, -0.44], f: [0.0
 POSE.toss = { L: { e: [-0.16, -0.3, -0.22], w: [-0.07, 0.22, -0.42], f: [0.05, 0.55, -0.83], n: [0.12, 0.83, 0.55], c: 0.12 }, R: mir({ e: [-0.26, -0.42, 0.02], w: [-0.24, -0.62, 0.1], f: [0, -0.6, 0.8], n: [1, 0, 0], c: 0.3 }), ball: [0, 0.3, -0.5] };
 POSE.jumpUp = pair({ e: [-0.36, -0.65, -0.35], w: [-0.2, -0.06, -0.3], f: [0.02, 0.97, -0.25], n: [0.6, -0.1, -0.8], c: 0.15 });
 // 攔網：兩手往上往前伸、手掌朝前（手在畫面上緣看得到）
-POSE.block = pair({ e: [-1.0, -0.25, 0.1], w: [-0.14, 0.07, -0.3], f: [0.07, 0.92, -0.38], n: [0.04, -0.38, -0.92], c: 0.05 });   // 2026-12-02 使用者：手再高一點、離眼睛遠一點，兩手中間球過不去；手臂打直（js/fp-arms.js STRAIGHT），大拇指往斜上方。只改畫面，攔網判定不看這裡；12-11 使用者：再高一點、兩手稍微開（手腕距 27→28 cm、高 3→7 cm），中間還是比球小
+POSE.block = pair({ e: [-1.0, -0.25, 0.1], w: [-0.14, 0.05, -0.3], f: [0.07, 0.92, -0.38], n: [0.04, -0.38, -0.92], c: 0.05 });   // 2026-12-02 使用者：手再高一點、離眼睛遠一點，兩手中間球過不去；手臂打直（js/fp-arms.js STRAIGHT），大拇指往斜上方。只改畫面，攔網判定不看這裡；12-11 使用者：再高一點、兩手稍微開（手腕距 27→28 cm、高 3→7 cm；同天又說太高 → 5 cm），中間還是比球小
 let pose = 'hold';
 const FP_CUP = { w: 0, c: new THREE.Vector3(), open: 0, ball: null, ballT: 0, w0: 0 };   // 舉球迎球的程度（給 js/fp-arms.js：手直接跟著球、不平滑）
 const _w1 = new THREE.Vector3(), _w2 = new THREE.Vector3(), _w0 = new THREE.Vector3();
@@ -9421,7 +9421,7 @@ function avTouch(av, kind, noBody = false) {
   const ex = bd - reach - Rv, band = TCH_CFG[kind].band;
   // A2 身體去找球：肩膀到球比手臂長多少，就用上身往球那邊傾（以腳底為軸）、蹲低或往上跳去補（avBodyReach 套用）；球越近補越多
   //   照球的飛行路線預測 0.5 秒內最靠近肩膀的那一點（＝會在哪裡碰到），觸球前 0.35 秒開始動、到觸球那一刻剛好補滿
-  if (!noBody) {
+  if (!noBody && kind !== 'block') {   /* 12-11 使用者「攔網動作感覺會刻意去找那顆球」：攔網上身不往球傾（手先擺好封網，js/avatar-real.js 3b 只順著球挪一點） */
     let tc = 0, dc = bd; TCH.Bb.copy(TCH.B);
     for (let t = 0.02; t <= 0.5; t += 0.02) { TCH.F.set(TCH.B.x + hv.x * t, TCH.B.y + hv.y * t - 4.9 * t * t, TCH.B.z + hv.z * t); const d = TCH.F.distanceTo(TCH.M); if (d < dc) { dc = d; tc = t; TCH.Bb.copy(TCH.F); } }
     let wt = clamp(1 - tc / 0.35, 0, 1), wd = clamp(1 - ex / (band + 1.2), 0, 1); wt = wt * wt * (3 - 2 * wt); wd = wd * wd * (3 - 2 * wd);   // wt＝照預測時間、wd＝照現在距離（對手比預測早出手時靠這個）
@@ -15358,6 +15358,7 @@ function vbHitAttack(b, d, tip, chg = null) {
   const zt = C ? { super: vbMyRole() === 'OH' ? '大砲重砲！超強重扣' : '舉對重扣！', sweet: '完美蓄力！', over: '用力過猛，球失控了', late: '蓄過頭一點', light: '輕扣', mid: '' }[C.zone] : '';
   toast(dump ? dumpNote : tip ? '吊球！' : C && C.zone === 'over' ? zt : note ? `${note}，球偏了一點` : q >= 0.9 ? (air ? (C && C.zone === 'sweet' ? '完美蓄力！重扣' : zt ? `${zt}・漂亮` : '完美扣殺！') : '漂亮的下手攻擊') : zt || (air ? '扣！' : '攻擊'), 1200);
 }
+const DIVE_PULL = 0.3;   // 撲救打在手正中間時，落點最多往舉球區拉幾成（其他照撲的方向）
 // ---- 接球（按住 V）：手臂平台擺著，球碰到平台（範圍很小）就接；滑鼠左右轉平台；看球在不在身體正前方、高度、來球速度、有沒有面向舉球區
 /* 純函式：dt > 0 表示晚按；時機以實際秒計，軌跡另依 VB.ts 換算。 */
 function vbOverheadTiming(dt, speed, roll = 1) {
@@ -15562,8 +15563,9 @@ function vbReceiveTarget({b, p, fx, fz, q, note, dive = false, vin, onLine, run,
       if (lateK > 0.05) { let bx = mx - fx * (0.6 + 1.2 * lateK), bz = mz - fz * (0.6 + 1.2 * lateK); const bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl;
         const w = Math.min(1, lateK * 1.6), L2 = 2.6 + Math.random() + 3 * lateK; tx = walk.x + (ux * (1 - w) + bx * w) * L2; tz = walk.z + (uz * (1 - w) + bz * w) * L2; ty = 1.4 - 0.5 * lateK; T = 1.65 - 0.45 * lateK; q *= 1 - 0.4 * lateK; if (lateK > 0.3) note = '撲得太晚，球往後噴'; }
       // 12-10 使用者「時機很準的撲救也要能往前送到『接近』舉球區，但要真的很準」：球打在手的正中間（aim：離手 10 cm 內＝1、25 cm 外＝0）才往舉球區送，落在舉球區旁邊 0.8～1.6 m、比較高
-      else if (aim > 0) { const [sx, sz] = toWorldOf(ct.c, sg * 1.8, -sg * 1.2), a = Math.random() * Math.PI * 2, r = 0.8 + Math.random() * 0.8, w = aim;
-        tx = tx * (1 - w) + (sx + Math.cos(a) * r) * w; tz = tz * (1 - w) + (sz + Math.sin(a) * r) * w; ty = 1.4 + 0.8 * w; if (w > 0.5) note = '撲得很準，救到舉球區附近'; } }
+      //   12-11 使用者「時機對怎麼樣都會往舉球區去，應該魚躍方向優先，時機很好只往回補一點點」→ 最多只往舉球區拉 30%（以前拉滿）
+      else if (aim > 0) { const [sx, sz] = toWorldOf(ct.c, sg * 1.8, -sg * 1.2), w = aim * DIVE_PULL;
+        tx = tx * (1 - w) + sx * w; tz = tz * (1 - w) + sz * w; ty = 1.4 + 0.8 * aim; if (aim > 0.5) note = '撲得很準，往回補了一點'; } }
     else if (!overhead) {
       const [, z0] = toLocalOf(ct.c, p.x, p.z), [, z1] = toLocalOf(ct.c, p.x + b.v.x, p.z + b.v.z);
       defl = vbHardDefl(vin, q, onLine && run < 0.8, z1 - z0, 1, vin > 13 ? (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) : null);

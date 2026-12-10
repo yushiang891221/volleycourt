@@ -1296,7 +1296,8 @@ function footStep(av, R, dt, gs) {
   }
 }
 const TOUCH_HAND = { bump: 'bump', set: 'set', spike: 'spike', block: 'block' };
-const BLK_LIFT = 0.08, BLK_GAP = 0.28;   // 攔網兩手腕距離（公尺）：手掌各寬約 9 cm，中間剩約 19 cm，排球 21 cm 穿不過去
+const BLK_LIFT = 0.04, BLK_HAND = 0.05, BLK_GAP = 0.28;   // 12-11 使用者「攔網反而太高，低一點點」：空中抬高 8 → 4 cm、手往上 10 → 5 cm
+// 攔網兩手腕距離（公尺）：手掌各寬約 9 cm，中間剩約 19 cm，排球 21 cm 穿不過去
 export function driveReal(av, dt) {
   const R = av.real; if (!R || R.dead) return;
   const T = R.T, B = R.B, root = R.root, g = av.g, gs = g.scale.x || 1;
@@ -1351,7 +1352,7 @@ export function driveReal(av, dt) {
   // 12-10 使用者「四個動作都要用正確部位接觸」「電腦也修好」：電腦舉球、接球、攔網常在球離肩膀 0.8～1.1 m 時碰（手臂約 0.55 m），手離球 9～130 cm
   //   → 球在手臂外時身體往球那邊挪（水平最多 0.5 m、往上最多 0.15 m／空中 0.3 m，像跨一步、墊腳），手才碰得到球；碰完慢慢回來。只動畫面，判定、球路不變
   //   舉球對準真正的球（setB），其他動作對準 07-net.js realStepBall 預測的碰球點（av._stepB）；扣球由 spikeOnBall 自己補
-  { const sh = V(0, 0, 0), tgt = setB && w > 0.02 ? setB : av._stepB, tw = setB && w > 0.02 ? Math.min(1, w * 1.5) : (av._stepW || 0);
+  { const sh = V(0, 0, 0), tgt = setB && w > 0.02 ? setB : tk === 'block' ? null : av._stepB,   /* 攔網不跨（12-11 使用者：像刻意去找球） */ tw = setB && w > 0.02 ? Math.min(1, w * 1.5) : (av._stepW || 0);
     if (tgt && tw > 0.01) {
       const mid = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5), arm = wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l));
       const D = tgt.clone().sub(mid), dl = D.length() - arm - 0.02 * ds, air = Math.max(0, av.body ? av.body.position.y : 0) > 0.05;
@@ -1377,7 +1378,7 @@ export function driveReal(av, dt) {
         setWorldQ(ha, hq);
       }
     }
-  } else if (w > 0.02) for (const [i, sd] of [[0, 'r'], [1, 'l']]) {
+  } else if (w > 0.02 && tk !== 'block') for (const [i, sd] of [[0, 'r'], [1, 'l']]) {   /* 攔網不照公仔伸向球的手（下面 3b 自己擺） */
     const q0 = [B['upperarm_' + sd].quaternion.clone(), B['lowerarm_' + sd].quaternion.clone()], hq = B['hand_' + sd].getWorldQuaternion(new THREE.Quaternion());
     ikArm(B, sd, av.hands[i].getWorldPosition(new THREE.Vector3()), av.elbows[i].getWorldPosition(new THREE.Vector3()));
     B['upperarm_' + sd].quaternion.slerpQuaternions(q0[0], B['upperarm_' + sd].quaternion.clone(), w); B['lowerarm_' + sd].quaternion.slerpQuaternions(q0[1], B['lowerarm_' + sd].quaternion.clone(), w);
@@ -1389,18 +1390,20 @@ export function driveReal(av, dt) {
   //   只動畫面，攔網判定不變
   { const bw = R.bkW = (R.bkW || 0) + ((tk === 'block' ? 1 : 0) - (R.bkW || 0)) * Math.min(1, dt * 12);
     if (bw > 0.01) {
-      const lift = bw * BLK_LIFT * ds * sstep(0.1, 0.6, jy);   // 手臂本來就快打直了，只抬手高不了多少 → 空中整個人再往上 8 cm（像跳得比較高），落地前降回來
+      const lift = bw * BLK_LIFT * ds * sstep(0.1, 0.6, jy);   // 手臂本來就快打直了，只抬手高不了多少 → 空中整個人再往上一點（BLK_LIFT），落地前降回來
       if (lift > 1e-4) { root.position.y += lift / gs; root.updateMatrixWorld(true); }
       for (const sd of ['l', 'r']) {   // 聳肩：鎖骨往上轉，肩膀抬高約 4 cm
         const cl = B['clavicle_' + sd]; if (!cl) continue; const y0 = wpos(B['upperarm_' + sd]).y, fw = V(0, 0, 1).applyQuaternion(spQ).setY(0).normalize(), q0 = cl.quaternion.clone();
         rotWorld(cl, fw, 0.22 * bw); cl.updateMatrixWorld(true); if (wpos(B['upperarm_' + sd]).y < y0) { cl.quaternion.copy(q0); rotWorld(cl, fw, -0.22 * bw); cl.updateMatrixWorld(true); }
       }
       const SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r), side = SL.clone().sub(SR).setY(0).normalize();
-      const C = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).add(V(0, 0.1 * ds, 0)), sw = tk === 'block' && av._stepB ? Math.min(1, av._stepW || 0) : 0;
+      const C = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).add(V(0, BLK_HAND * ds, 0)), sw = tk === 'block' && av._stepB ? Math.min(1, av._stepW || 0) : 0;
       if (sw > 0.01) {
         const mid = SL.clone().add(SR).multiplyScalar(0.5), toMe = mid.clone().sub(av._stepB).setY(0); if (toMe.lengthSq() < 1e-6) toMe.copy(side).cross(V(0, 1, 0)); toMe.normalize();
-        C.lerp(av._stepB.clone().addScaledVector(toMe, (0.105 + 0.05) * ds).add(V(0, -0.06 * ds, 0)), sw);
-        C.y = Math.max(C.y, wpos(B.head).y + 0.15 * ds);   // 球比較低也不把手放到頭的高度以下（攔網手要高）
+        // 12-11 使用者「攔網動作感覺會刻意去找那顆球」：以前整組手（還有身體）跟著球跑 → 手先擺好封網，球快到才順著球的方向挪一點（左右最多 15 cm、上下 8 cm），不往球伸過去
+        const D = av._stepB.clone().addScaledVector(toMe, (0.105 + 0.05) * ds).add(V(0, -0.06 * ds, 0)).sub(C), lat = D.dot(side), dy = D.y;
+        const k = sw * sw * (3 - 2 * sw);
+        C.addScaledVector(side, Math.max(-0.15, Math.min(0.15, lat)) * ds * k); C.y += Math.max(-0.08, Math.min(0.08, dy)) * ds * k;
       }
       for (const sd of ['r', 'l']) {
         const sx = sd === 'l' ? 1 : -1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = sx > 0 ? SL : SR;

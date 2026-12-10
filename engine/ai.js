@@ -403,9 +403,9 @@ export function createAi(G) {
           if (lateK > 0.05) { let bx = mx + sd * (0.6 + 1.2 * lateK), bz = mz; const bl = Math.hypot(bx, bz) || 1, w = Math.min(1, lateK * 1.6), L2 = 2.6 + G.gameRandom() + 3 * lateK;
             tlx = a.x + (mx * (1 - w) + bx / bl * w) * L2; tlz = a.z + (mz * (1 - w) + bz / bl * w) * L2; ty = 1.4 - 0.5 * lateK; T = 1.65 - 0.45 * lateK; err += 0.5 * lateK;
             aiDiveWait(a, B, () => vmAiTouch(a, tlx, tlz, ty, T, err, 'bump', pose, true), pose); return; }   /* 往後噴：可以噴出場、不硬拉回自己場上 */
-          if (G.gameRandom() < 0.03 + 0.04 * (1 - G.clamp(L.passErr, 0, 1))) { const an = G.gameRandom() * Math.PI * 2, r = 0.8 + G.gameRandom() * 0.8;
-            tlx = sd * 1.8 + Math.cos(an) * r; tlz = (G.VM.six ? -sd * 0.9 : 0) + Math.sin(an) * r; ty = 2.2; err = L.passErr; }
-          else { const L1 = 2.6 + G.gameRandom(); tlx = a.x + mx * L1; tlz = G.clamp(a.z + mz * L1, -4.2, 4.2); }
+          const L1 = 2.6 + G.gameRandom(); tlx = a.x + mx * L1; tlz = G.clamp(a.z + mz * L1, -4.2, 4.2);
+          if (G.gameRandom() < 0.03 + 0.04 * (1 - G.clamp(L.passErr, 0, 1))) { const w = 0.3;   /* 12-11 使用者「魚躍方向優先，時機很好只往回補一點點」：撲得準只往舉球區拉 30%（以前直接送到舉球區旁） */
+            tlx = tlx * (1 - w) + sd * 1.8 * w; tlz = tlz * (1 - w) + (G.VM.six ? -sd * 0.9 : 0) * w; ty = 2.2; err = L.passErr; }
           aiDiveWait(a, B, () => vmAiTouch(a, tlx, tlz, ty, T, err, 'bump', pose), pose); return;
         }
         const L0 = L, flt0 = G.VM.ball && G.VM.ball.float ? 1 + G.VM.ball.float.a / 8 : 1;
