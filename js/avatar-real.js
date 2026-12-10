@@ -1296,6 +1296,7 @@ function footStep(av, R, dt, gs) {
   }
 }
 const TOUCH_HAND = { bump: 'bump', set: 'set', spike: 'spike', block: 'block' };
+const BLK_LIFT = 0.08, BLK_GAP = 0.28;   // 攔網兩手腕距離（公尺）：手掌各寬約 9 cm，中間剩約 19 cm，排球 21 cm 穿不過去
 export function driveReal(av, dt) {
   const R = av.real; if (!R || R.dead) return;
   const T = R.T, B = R.B, root = R.root, g = av.g, gs = g.scale.x || 1;
@@ -1382,17 +1383,32 @@ export function driveReal(av, dt) {
     B['upperarm_' + sd].quaternion.slerpQuaternions(q0[0], B['upperarm_' + sd].quaternion.clone(), w); B['lowerarm_' + sd].quaternion.slerpQuaternions(q0[1], B['lowerarm_' + sd].quaternion.clone(), w);
     B['upperarm_' + sd].updateMatrixWorld(true); setWorldQ(B['hand_' + sd], hq);
   }
-  // 3b. 12-10 使用者「電腦也要用正確部位碰球」：攔網兩手照姿勢舉高，球從手旁邊 0.4～1 m 過也算攔到（判定照舊），手離球 25～70 cm
-  //   → 攔網時球靠近（07-net.js realStepBall 的預測碰球點），兩手往球朝自己那一面伸（掌心貼球、兩手分開一個手掌寬）
-  if (tk === 'block' && av._stepB && (av._stepW || 0) > 0.01) {
-    const P0 = av._stepB, SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r), side = SL.clone().sub(SR).setY(0).normalize(), mid = SL.clone().add(SR).multiplyScalar(0.5);
-    const toMe = mid.clone().sub(P0).setY(0); if (toMe.lengthSq() < 1e-6) toMe.copy(side).cross(V(0, 1, 0)); toMe.normalize();
-    for (const sd of ['r', 'l']) {
-      const sx = sd === 'l' ? 1 : -1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = sx > 0 ? SL : SR;
-      const tgt = P0.clone().addScaledVector(toMe, (0.105 + 0.05) * ds).addScaledVector(side, sx * 0.1 * ds).add(V(0, -0.06 * ds, 0)), pole = S.clone().addScaledVector(side, sx * 0.4).add(V(0, -0.3, 0));
-      const q0 = [up.quaternion.clone(), lo.quaternion.clone()], hq = ha.getWorldQuaternion(new THREE.Quaternion());
-      ikArm(B, sd, tgt, pole); const q1 = [up.quaternion.clone(), lo.quaternion.clone()], k = Math.min(1, av._stepW);
-      up.quaternion.slerpQuaternions(q0[0], q1[0], k); lo.quaternion.slerpQuaternions(q0[1], q1[1], k); up.updateMatrixWorld(true); setWorldQ(ha, hq);
+  // 3b. 攔網的手（12-10 使用者「電腦也要用正確部位碰球」→ 球靠近時兩手伸向球；12-11 使用者「攔網高一點、兩手稍微開一點，但攻擊球不能從兩手中間穿過去」）
+  //   以前：照姿勢舉的時候兩手腕距 38～62 cm（球 21 cm 穿得過去）、伸向球時只剩 20 cm（指尖幾乎碰在一起）
+  //   → 整個攔網過程：聳肩＋兩手往上 10 cm，兩手腕固定距 BLK_GAP（掌心內緣約 18 cm，比球小）；球靠近時整組手移到球朝自己那一面（07-net.js realStepBall 預測的碰球點）
+  //   只動畫面，攔網判定不變
+  { const bw = R.bkW = (R.bkW || 0) + ((tk === 'block' ? 1 : 0) - (R.bkW || 0)) * Math.min(1, dt * 12);
+    if (bw > 0.01) {
+      const lift = bw * BLK_LIFT * ds * sstep(0.1, 0.6, jy);   // 手臂本來就快打直了，只抬手高不了多少 → 空中整個人再往上 8 cm（像跳得比較高），落地前降回來
+      if (lift > 1e-4) { root.position.y += lift / gs; root.updateMatrixWorld(true); }
+      for (const sd of ['l', 'r']) {   // 聳肩：鎖骨往上轉，肩膀抬高約 4 cm
+        const cl = B['clavicle_' + sd]; if (!cl) continue; const y0 = wpos(B['upperarm_' + sd]).y, fw = V(0, 0, 1).applyQuaternion(spQ).setY(0).normalize(), q0 = cl.quaternion.clone();
+        rotWorld(cl, fw, 0.22 * bw); cl.updateMatrixWorld(true); if (wpos(B['upperarm_' + sd]).y < y0) { cl.quaternion.copy(q0); rotWorld(cl, fw, -0.22 * bw); cl.updateMatrixWorld(true); }
+      }
+      const SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r), side = SL.clone().sub(SR).setY(0).normalize();
+      const C = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).add(V(0, 0.1 * ds, 0)), sw = tk === 'block' && av._stepB ? Math.min(1, av._stepW || 0) : 0;
+      if (sw > 0.01) {
+        const mid = SL.clone().add(SR).multiplyScalar(0.5), toMe = mid.clone().sub(av._stepB).setY(0); if (toMe.lengthSq() < 1e-6) toMe.copy(side).cross(V(0, 1, 0)); toMe.normalize();
+        C.lerp(av._stepB.clone().addScaledVector(toMe, (0.105 + 0.05) * ds).add(V(0, -0.06 * ds, 0)), sw);
+        C.y = Math.max(C.y, wpos(B.head).y + 0.15 * ds);   // 球比較低也不把手放到頭的高度以下（攔網手要高）
+      }
+      for (const sd of ['r', 'l']) {
+        const sx = sd === 'l' ? 1 : -1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = sx > 0 ? SL : SR;
+        const tgt = C.clone().addScaledVector(side, sx * BLK_GAP / 2 * ds), pole = S.clone().addScaledVector(side, sx * 0.4).add(V(0, -0.3, 0));
+        const q0 = [up.quaternion.clone(), lo.quaternion.clone()], hq = ha.getWorldQuaternion(new THREE.Quaternion());
+        ikArm(B, sd, tgt, pole); const q1 = [up.quaternion.clone(), lo.quaternion.clone()];
+        up.quaternion.slerpQuaternions(q0[0], q1[0], bw); lo.quaternion.slerpQuaternions(q0[1], q1[1], bw); up.updateMatrixWorld(true); setWorldQ(ha, hq);
+      }
     }
   }
   // 4. 手指
