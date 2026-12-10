@@ -33,7 +33,7 @@
     return c;
   }
   function add(kind, msg, stack, extra) {
-    msg = String(msg == null ? '' : msg).trim(); stack = String(stack || '');
+    msg = String(msg == null ? '' : msg).trim().replace(/^Uncaught /, ''); stack = String(stack || '');   // Chrome 多加的 Uncaught 拿掉，跟 Safari 的同一個錯誤才會合併
     if (!msg) return;
     const key = kind + '|' + msg.slice(0, 200) + '|' + (stack.split('\n').find((l) => /\d+:\d+/.test(l)) || '');
     const old = seen.get(key);
@@ -60,7 +60,7 @@
     const el = e.target;
     if (el && el !== window && el.tagName) {   // 圖片、程式、樣式載不到（這種事件不會往上傳，要在捕獲階段抓）
       const url = el.currentSrc || el.src || el.href || '';
-      if (/^https?:/.test(url)) add('res', '載不到 ' + url.replace(location.origin, '').replace(/[?#].*$/, ''), '', { tag: el.tagName.toLowerCase() });
+      if (/^https?:/.test(url)) { let u = url.replace(location.origin, '').replace(/[?#].*$/, ''); try { u = decodeURI(u); } catch (er) { /* 保留原樣 */ } add('res', '載不到 ' + u, '', { tag: el.tagName.toLowerCase() }); }
       return;
     }
     if (!e.message || /^Script error\.?$/i.test(e.message)) return;   // 別的網站的程式，看不到內容
