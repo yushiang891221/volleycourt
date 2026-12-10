@@ -1412,7 +1412,7 @@ export function driveReal(av, dt) {
   }
   // 4b. 墊球：套使用者確認的定案手型（2026-12-01 使用者改成「並拳式」：兩手各握拳、左右對稱併在一起，兩根大拇指在最上面往前伸直併排；肩膀往前收、手肘往內夾，前臂從手腕到手肘貼在一起（男生手肘相隔約 11 公分、女生約 10 公分，再近兩隻手臂會互相穿過去）；存在 assets/models/bump_pose.json。以前是雙手掌心朝上並排、手指交疊、大拇指抬起、手腕靠攏）
   //   手型相對上身固定；整個平台繞兩肩連線轉到公仔手的方向（球的高度），兩隻手的相對位置完全不變
-  { const bp = BUMP_POSE[T.s], bw = R.bumpW = (R.bumpW || 0) + ((tk === 'bump' && bp ? 1 : 0) - (R.bumpW || 0)) * Math.min(1, dt * 12);
+  { const bp = BUMP_POSE[T.s], bon = tk === 'bump' && bp; R.bumpL = Math.max(0, Math.min(1, (R.bumpL || 0) + (bon ? dt / 0.24 : -dt / 0.35))); const bw = R.bumpW = R.bumpL * R.bumpL * (3 - 2 * R.bumpL);   /* 12-10 使用者「修接球」：以前每秒追 12 倍（第一格就最快、手併過去像甩的）→ 0.24 秒併好、0.35 秒放開，頭尾慢中間快 */
     if (bw > 0.01 && bp) {
       const names = Object.keys(bp), q0 = names.map(n => B[n].quaternion.clone());
       names.forEach((n, j) => B[n].quaternion.copy(bp[n]));
