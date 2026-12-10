@@ -676,6 +676,22 @@ window.renderRankedLoadingCharacters = () => {
 addEventListener('resize', () => { if (rankedPreview) window.renderRankedLoadingCharacters(); });
 // 新角色不要伸進排球網（只動畫面）：每面排球場的網子（場地中線、左右各 5.5 m、上緣 2.43 m）
 setRealObstacles(() => state ? state.items.filter((it) => { const def = CAT[it.type]; return def && def.court && (it.mode === 'lines' ? def.court : it.use || def.court) === 'vb' && !STOW.has(it.id); }).map((it) => [...toWorldOf(it, 0, -5.5), ...toWorldOf(it, 0, 5.5), 2.43]) : []);
+// 墊球時身邊最近的球（畫面上的球心，0.95 m 內才算；兩肩中間量）
+const RB_S = new THREE.Vector3(), RB_P = new THREE.Vector3();
+function realBumpBall(av) {
+  if (!av.arms) return null; av.arms[0].getWorldPosition(RB_S).add(av.arms[1].getWorldPosition(RB_P)).multiplyScalar(0.5);
+  let best = null, bd = 0.95;
+  for (const m of LIVE_BALLS) { if (!m.parent || !ballShown(m) || m.userData.held) continue; m.updateWorldMatrix(true, false); RB_P.setFromMatrixPosition(m.matrixWorld); const d = RB_P.distanceTo(RB_S); if (d < bd) { bd = d; best = (av._bbv || (av._bbv = new THREE.Vector3())).copy(RB_P); } }
+  return best;
+}
+// 墊球碰到那一下：球貼在前臂上，但碰在手肘那端或超過手腕 → 沿著前臂挪到中段（前臂 45%～85% 之間，最多 16 cm；只動畫面）
+function realBumpSlide(av, p) {
+  const B = av.real && av.real.B, out = new THREE.Vector3(); if (!B || !B.lowerarm_l) return out;
+  const E = B.lowerarm_l.getWorldPosition(new THREE.Vector3()).add(B.lowerarm_r.getWorldPosition(RB_P)).multiplyScalar(0.5), H = B.hand_l.getWorldPosition(new THREE.Vector3()).add(B.hand_r.getWorldPosition(RB_P)).multiplyScalar(0.5);
+  const u = H.sub(E), len = u.length(); if (len < 0.05) return out; u.divideScalar(len);
+  const t = p.clone().sub(E).dot(u) / len, tt = clamp(t, 0.45, 0.85); if (Math.abs(tt - t) < 0.01) return out;
+  return out.copy(u).multiplyScalar(clamp((tt - t) * len, -0.16, 0.16));
+}
 // 畫面要畫之前：場上看得到的新角色都跟著自己的公仔擺好
 function realSync() {
   if (!REAL_ON) return; const now = performance.now();
@@ -684,6 +700,7 @@ function realSync() {
     if (!o) { if (av._rgone == null) av._rgone = now; else if (now - av._rgone > 10000) REAL_AVS.delete(av); continue; } av._rgone = null;
     if (!vis) continue;
     const dt = Math.min(0.1, (now - (av._rt || now)) / 1000); av._rt = now;
+    av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
     try { driveReal(av, dt); } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
     if (av._held && av._held.visible) { avHeldBall(av, av._held.position); av._held.userData.held = true; }   // 手上的球：模型擺好姿勢後放到手掌中間（影子才會在手上）
   }
@@ -1141,7 +1158,7 @@ function touchPass() {
     const sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
     if (u < 1) avReachTo(L.av, kd, L.C, 1 - sm(((now - L.t0) / 1000 / 0.1 - 0.55) / 0.45));   // 手只在擊球點停 0.1 秒（跟以前一樣），之後交給跟隨動作（avKick）
     // 球心：先在「剛好貼著手」的位置（擊球點＋手還差的距離），再照球的時間等速接回真正的位置
-    if (!L.off) { L.off = TCH.V.copy(L.C).add(TCH.P).sub(p).clone(); if (L.off.length() > 0.08) L.off.setLength(0.08); }   // 2026-11-23：畫面上最多把球挪 8 cm 貼到手上，不會看到球被硬拉過去
+    if (!L.off) { L.off = kd === 'bump' && L.av.real ? realBumpSlide(L.av, p) : TCH.V.copy(L.C).add(TCH.P).sub(p).clone(); if (L.off.length() > 0.08 && !(kd === 'bump' && L.av.real)) L.off.setLength(0.08); }   /* 12-10：真人模型墊球是手平台去貼球（bumpOnBall），球只沿著前臂挪到中段（快球一格飛 20 cm，碰到時可能已經滑到手肘） */   // 2026-11-23：畫面上最多把球挪 8 cm 貼到手上，不會看到球被硬拉過去
     const hold = TCH.V.copy(L.off).multiplyScalar(Math.max(0, 1 - ub)); U.pull = { x: hold.x, y: hold.y, z: hold.z, w: 1, t: now };
   }
 }

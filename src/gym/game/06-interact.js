@@ -492,7 +492,7 @@ function fpRealArms() {
   }
   if (!FP_REAL.R) return;
   const of = (arm) => ({ S: arm.sh, E: arm.cur.e, W: arm.cur.w, F: arm.cur.f, N: arm.cur.n });
-  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt, { lead: !!(walk.swing && !walk.swing.done), stop: FP_HIT.stop > 0, kick: FP_HIT, track: FP_CUP.w, bumpLift: fpBumpLift(), grip: FP_CUP.w > 0.01 && FP_CUP.ball && (pose === 'set' && FP_CUP.c.copy(fpCupAt(FP_CUP.ball)), FP_CUP),   /* 推出去之後：手停在碰球那一刻包球的位置慢慢張開，球自己飛走（跟著球往上，手臂會被拉進畫面） */ snap: gap > 0.15 });   /* FP_HIT＝被球撞到的反彈（11-volley-control） */
+  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt, { lead: !!(walk.swing && !walk.swing.done), stop: FP_HIT.stop > 0, kick: FP_HIT, track: FP_CUP.w, bumpLift: fpBumpLift(), bball: fpBumpBall(), grip: FP_CUP.w > 0.01 && FP_CUP.ball && (pose === 'set' && FP_CUP.c.copy(fpCupAt(FP_CUP.ball)), FP_CUP),   /* 推出去之後：手停在碰球那一刻包球的位置慢慢張開，球自己飛走（跟著球往上，手臂會被拉進畫面） */ snap: gap > 0.15 });   /* FP_HIT＝被球撞到的反彈（11-volley-control） */
 }
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 // 姿勢（鏡頭座標：x 右、y 上、z 往後；鏡頭看 -z）。e 手肘、w 手腕、f 手指方向、n 掌心方向、c 手指彎曲
@@ -586,6 +586,13 @@ function cupPose(tgt, cup, side) {   // 手腕在球的後下方兩側、手指�
   return { ...tgt, w: m(tgt.w, Wr), f: m(tgt.f, [-side * 0.38, 0.78, -0.5]), n: m(tgt.n, to), e: m(tgt.e, [side * 0.75, -0.62, -0.15]), c: tgt.c + (0.48 - tgt.c) * cup.w };
 }
 // 接球手臂的角度（2026-12-06 使用者）：照 vbRecvArmDeg（按 V 後 0.6 秒從往前下 43 度抬到平），手在畫面上跟著抬
+// 第一人稱接球：身邊 1.1 m 內最近的球（畫面上的球心、半徑、往上還往下）→ fp-arms.js fpBumpOnBall 把手平台貼過去
+const FPB = { p: new THREE.Vector3(), r: 0, vy: 0 };
+function fpBumpBall() {
+  if (!(pose === 'bump' || pose === 'bumpHit') || !walk.recv || walk.recv.dive) return null;
+  let best = null, bd = 1.6; for (const b of balls) { if (b.rest > 0.3 || !b.m.parent) continue; const d = b.m.position.distanceTo(camera.position); if (d < bd) { bd = d; best = b; } }
+  if (!best) return null; best.m.updateWorldMatrix(true, false); FPB.p.setFromMatrixPosition(best.m.matrixWorld); FPB.r = BALL_R * BALL_VIS; FPB.vy = best.v.y; return FPB;
+}
 function fpBumpLift() {
   if (!walk.recv || walk.recv.dive) return 0.04;
   // 畫面上照真的角度會整個在畫面外（43 度看不到手）→ 對應到使用者看過的三個高度：剛按（43 度）＝-0.16（之前嫌太低那版）、最準（20 度）＝+0.04（使用者滿意那版）、抬平（0 度）＝+0.15（最早嫌太高那版）

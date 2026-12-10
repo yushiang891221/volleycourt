@@ -351,6 +351,25 @@ const TWIST = { set: 0.85, setPush: 0.85, block: 0.85 };   // 掌心轉向的量
 const IN_FRONT = new Set(['block', 'cock', 'swing', 'jumpUp', 'jumpBack', 'panBlock']);
 // arms＝{ l, r }：S 肩膀、E 手肘往哪邊彎的提示、W 手腕、F 手指方向、N 掌心方向（都是 root 上一層＝鏡頭座標）
 // kind＝姿勢名稱；tilt＝接球時轉平台的角度；opt：lead＝按下揮臂還沒碰到球、stop＝手停在球上的那一瞬間、kick＝{ p 位移, r 手腕往後折 }（被球撞到）、snap＝手剛出現
+// 12-10 使用者「第一人稱接球，球在拳頭前面、不是前臂」：手是照鏡頭擺的固定位置，沒對球 → 身邊有球往下掉過來時（opt.bball＝{ p 球心（世界座標）, r 畫面上的半徑, vy }），
+//   整組接球手繞兩肩中間轉、往球那邊挪（第一人稱的手為了看得到，擺得比真的身體高、近，差最多約 0.6 m），讓球的表皮剛好貼在前臂中段上面；球往上飛走（碰完）就停在那一格、0.3 秒慢慢放開。只動畫面
+function fpBumpOnBall(R, BP, bb, dt) {
+  const M = BP.l.p.clone().add(BP.r.p).multiplyScalar(0.5);
+  let q = null, sh = null;
+  if (bb && bb.vy <= 0.5) {
+    const E = BP.l.E.clone().add(BP.r.E).multiplyScalar(0.5), W = BP.l.W.clone().add(BP.r.W).multiplyScalar(0.5), F = E.clone().lerp(W, 0.6), u = W.clone().sub(E).normalize();
+    const ax = BP.l.p.clone().sub(BP.r.p).normalize(), n = V(0, 0, 0).crossVectors(u, ax).normalize(); if (n.y < 0) n.negate();
+    const Pd = bb.p.clone().addScaledVector(n, -(bb.r + 0.035)), a0 = F.clone().sub(M), a1 = Pd.clone().sub(M), dist = a1.length();
+    const k = Math.max(0, Math.min(1, (1.45 - dist) / 0.3)); if (k > 0.01) {
+      q = Q().setFromUnitVectors(a0.clone().normalize(), a1.clone().normalize()); const ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))); if (ang > 0.9) q = Q().slerp(q, 0.9 / ang); q = Q().slerp(q, k);
+      sh = a1.clone().normalize().multiplyScalar(Math.max(-0.15, Math.min(0.6, dist - a0.length())) * k);
+      R.bbQ = q.clone(); R.bbS = sh.clone(); R.bbT = 0;
+    }
+  }
+  if (!q && R.bbQ) { R.bbT = (R.bbT || 0) + dt; const f = Math.max(0, 1 - R.bbT / 0.3); if (f <= 0) { R.bbQ = null; return; } q = Q().slerp(R.bbQ, f); sh = R.bbS.clone().multiplyScalar(f); }
+  if (!q) return;
+  for (const sd of ['l', 'r']) { const t = BP[sd]; t.p = M.clone().add(t.p.clone().sub(M).applyQuaternion(q)).add(sh); t.qu = q.clone().multiply(t.qu); t.ql = q.clone().multiply(t.ql); t.qh = q.clone().multiply(t.qh); }
+}
 export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {   // eslint-disable-line no-param-reassign
   const { T, B } = R, P = R.root.parent; if (!P) return;
   const { wpos, setWorldQ, rotWorld, FINGER_BONES, BUMP_POSE } = K, kick = opt.kick || { p: V(0, 0, 0), r: 0 };
@@ -397,9 +416,10 @@ export function poseRealArms(R, arms, kind, tilt, dt, opt = {}) {   // eslint-di
       const c = Math.max(-1, Math.min(1, (L1 * L1 + len * len - L2 * L2) / (2 * L1 * len))), bent = Math.min(1, Math.max(0, (max - len) / 0.05)), pole = dirW(V(sx * (bent * 1.6 - (1 - bent) * (1 - 0.95 * open)), -0.35 - 0.4 * open, 0.15)); pole.addScaledVector(d, -pole.dot(d)).normalize();   // 手臂打直時手肘往內夾（兩隻前臂貼在一起）；往旁邊擺、彎起來的那隻才往外彎，不會撞到另一隻
       const u = d.clone().multiplyScalar(c).addScaledVector(pole, Math.sqrt(1 - c * c)), l = W.clone().sub(S).addScaledVector(u, -L1).normalize();
       const u0 = g.E.clone().sub(g.S).normalize().applyQuaternion(rot), l0 = g.W.clone().sub(g.E).normalize().applyQuaternion(rot);
-      BP[sd] = { p: S, qu: twist(rot.clone().multiply(g.qu), u0, u), ql: twist(rot.clone().multiply(g.ql), l0, l), qh: Q().setFromAxisAngle(axis, BUMP_WRIST).multiply(rot.clone().multiply(g.qh)) };   // 2026-12-06 使用者：手掌看起來往上翹（超過 180 度）→ 手腕往下壓一點
+      BP[sd] = { E: S.clone().addScaledVector(u, L1), W: W.clone(), p: S, qu: twist(rot.clone().multiply(g.qu), u0, u), ql: twist(rot.clone().multiply(g.ql), l0, l), qh: Q().setFromAxisAngle(axis, BUMP_WRIST).multiply(rot.clone().multiply(g.qh)) };   // 2026-12-06 使用者：手掌看起來往上翹（超過 180 度）→ 手腕往下壓一點
     }
     for (const n of Object.keys(bp)) B[n].quaternion.copy(B[n].userData.rest); R.root.updateMatrixWorld(true);
+    fpBumpOnBall(R, BP, opt.bball, dt);
   }
 
   if (STRAIGHT[kind]) R.sd = STRAIGHT[kind];

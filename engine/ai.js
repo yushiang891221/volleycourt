@@ -330,24 +330,36 @@ export function createAi(G) {
     if (!th.air) a.blk.jumpAt = 0;
     return true;
   }
+  const AI_RCV = new WeakMap();   // 電腦球員「等球到前臂再接」（12-10）
   function vmAiRole(a, P, B, sd) {
     const st = P.stage;
     if (G.VM.touch.team === a.team && G.VM.touch.last === a.id && G.VM.touch.n > 0) { if (G.VM.six) { const f = vm6Spot(a.team, a.id, 'attack'); a.tx = f.x; a.tz = f.z; } else if (st === 1 && P.setter !== a.id) { a.tx = G.vmSide(a.team) * 4.0; a.tz = G.clamp(a.z, -3.5, 3.5); } return; }   // 接完球退到網後 4 m 準備助跑
     const hand = () => { const [x, z] = G.vmW(a.x, a.z); return new G.THREE.Vector3(x, a.y + 2.4, z); };
-    if (st === 0 && P.passer === a.id) {           // 接球：跑到球落到 0.85 m 的地方後面
-      const p = G.vmPredL(B, 0.85); if (p) { a.tx = p.x + sd * 0.4; a.tz = p.z; }
-      const dh = Math.hypot(B.x - a.x, B.z - a.z);
+    if (st === 0 && P.passer === a.id) {           // 接球：跑到球落到 1 m 高的時候、球在自己前方 0.8 m（伸直的前臂上）的地方
+      /* 2026-12-10 使用者「電腦接球也要確實打在前臂平台上」：以前站在球後面 0.4 m、球一進身邊 1.05 m 就算碰到（球常在胸口前或還離很遠）→
+         人往後站 0.4 m（球對到前臂），接不接得到、接噴、撲救的判斷全部照以前（距離改從「以前會站的位置」＝身體往前 0.4 m 量，強度不變），
+         只是一般接球等球真的來到前臂那一點（離前臂點最近、或掉到 0.45 m）才碰 */
+      const p = G.vmPredL(B, 1.0); if (p) { a.tx = p.x + sd * 0.8; a.tz = p.z; }
+      const ox = a.x - sd * 0.4, dh = Math.hypot(B.x - ox, B.z - a.z);
+      let rc = AI_RCV.get(a); if (rc && (rc.b !== G.VM.touch.n + ':' + G.VM.touch.team || G.VM.t - rc.t0 > 1 || dh > 1.8)) { AI_RCV.delete(a); rc = null; }   // 別顆球（換觸球）、放太久、球跑掉了就重來
+      if (rc) {   // 已經判定要好好接：等球到前臂
+        const dq = Math.hypot(B.x - (a.x - sd * 0.8), B.z - a.z) + Math.abs(B.y - 1.0) * 0.6, r = rc;
+        if (dq < 0.12 || (r.dq != null && dq > r.dq + 0.002) || B.y < 0.45 || G.VM.t - r.t0 > 0.6) { AI_RCV.delete(a); r.go(); return; }
+        r.dq = dq; return;
+      }
       if (dh < (G.VM.six && G.VM.touch.blk && G.VM.touch.team !== a.team ? 1.4 : 1.05) && B.y < 1.5 && B.y > 0.3) {   // 被攔回來的球：蹲在旁邊 cover 的人撲得比較遠
         const vin = Math.hypot(B.vx, B.vy, B.vz), fast = vin > 15, L = aiLv(a), onLine = dh < 0.55 - 0.25 * G.clamp((vin - 10) / 15, 0, 1);   // 有沒有站在球路上（越重容許偏差越小）
         if (fast && G.gameRandom() < L.miss * (onLine ? 0.7 : 1.3)) {   /* 接噴（2026-12-06 使用者：AI 不接球）：以前擲到就原地僵住 1.2 秒；改成有去接、手也碰到，只是球彈飛 */
-          const dz = (B.z - a.z) * sd; vmAiTouch(a, sd * (2 + G.gameRandom() * 8.5), a.z + G.rkGauss() * 3.5, 0.4 + G.gameRandom() * 2.6, 0.8 + G.gameRandom() * 0.7, 1.2, 'bump', Math.abs(dz) < 0.35 ? 10 : dz > 0 ? 11 : 12, true); a.swingT = 1.25; return;
+          const dz = (B.z - a.z) * sd, m1 = G.gameRandom(), m2 = G.rkGauss(), m3 = G.gameRandom(), m4 = G.gameRandom(), pose = Math.abs(dz) < 0.35 ? 10 : dz > 0 ? 11 : 12;
+          const go = () => { vmAiTouch(a, sd * (2 + m1 * 8.5), a.z + m2 * 3.5, 0.4 + m3 * 2.6, 0.8 + m4 * 0.7, 1.2, 'bump', pose, true); a.swingT = 1.25; };   // 12-10：也等球到前臂才碰（看起來是打在手上噴掉）
+          AI_RCV.set(a, { go, t0: G.VM.t, dq: null, b: G.VM.touch.n + ':' + G.VM.touch.team }); return;
         }
         if (fast && !onLine) {   // 沒對到球路：撲過去撈，球高高的落在自己附近（往場中間一點），讓隊友修正
           const dz = (B.z - a.z) * sd;
           // 2026-12-10 使用者「電腦撲救也照玩家的規則」（11-volley-control.js vbReceiveTarget）：撈起來往撲的方向（往球那邊）偏 2.6～3.6 m、1.4 m 高；
           //   球已經過頭（比人離網更遠＝撲太晚）→ 往「撲的方向＋後面」噴、又低又遠；偶爾撲得很準（程度越好越常，約 3～7%）→ 送到舉球區旁邊 0.8～1.6 m
           const pose = Math.abs(dz) < 0.35 ? 10 : dz > 0 ? 11 : 12, ml = Math.hypot(B.x - a.x, B.z - a.z) || 1, mx = (B.x - a.x) / ml, mz = (B.z - a.z) / ml;
-          const lateK = G.clamp(((B.x - a.x) * sd - 0.12) / 0.4, 0, 1) * (0.7 + G.gameRandom() * 0.3);
+          const lateK = G.clamp(((B.x - ox) * sd - 0.12) / 0.4, 0, 1) * (0.7 + G.gameRandom() * 0.3);
           let tlx, tlz, ty = 1.4, T = 1.65 + G.gameRandom() * 0.2, err = 0.4 + L.passErr;
           if (lateK > 0.05) { let bx = mx + sd * (0.6 + 1.2 * lateK), bz = mz; const bl = Math.hypot(bx, bz) || 1, w = Math.min(1, lateK * 1.6), L2 = 2.6 + G.gameRandom() + 3 * lateK;
             tlx = a.x + (mx * (1 - w) + bx / bl * w) * L2; tlz = a.z + (mz * (1 - w) + bz / bl * w) * L2; ty = 1.4 - 0.5 * lateK; T = 1.65 - 0.45 * lateK; err += 0.5 * lateK;
@@ -357,13 +369,20 @@ export function createAi(G) {
           else { const L1 = 2.6 + G.gameRandom(); tlx = a.x + mx * L1; tlz = G.clamp(a.z + mz * L1, -4.2, 4.2); }
           vmAiTouch(a, tlx, tlz, ty, T, err, 'bump', pose); a.swingT = 1.25; return;
         }
-        let tlx = sd * 1.8, tlz = G.VM.six ? -sd * 0.9 + (G.gameRandom() - 0.5) * 1.2 : (G.gameRandom() - 0.5) * 2, ty = 2.4, T = 1.35;   // 6 對 6 傳到舉球點（網前偏右）
-        const flt = G.VM.ball && G.VM.ball.float ? 1 + G.VM.ball.float.a / 8 : 1;   // 飄球：越飄越難接
-        const d = G.vbHardDefl(vin, 1 - L.passErr * 0.5, onLine, B.vz, 0.6 + 0.6 * L.passErr);   // 重球被推走（站到位也會，程度越高越會卸力）
-        if (G.gameRandom() < 0.012 + 0.05 * L.passErr) { vmAiTouch(a, sd * 0.05, a.z * 0.5 + G.rkGauss() * 0.6, 1.8, 0.8, 0.2, 'bump', 3, true); return; }   // 接過頭：撞到網子
-        if (d && 1.8 + d.dx < 0.3) { vmAiTouch(a, -sd * (2 + G.gameRandom() * 4), (G.gameRandom() - 0.5) * 5, G.BALL_R, 1.5, 0.5, 'bump', 3); return; }   // 太衝：直接回對面
+        const L0 = L, flt0 = G.VM.ball && G.VM.ball.float ? 1 + G.VM.ball.float.a / 8 : 1;
+        const r0 = G.gameRandom(), r1 = G.gameRandom(), r2 = G.gameRandom(), r3 = G.gameRandom(), r4 = G.gameRandom(), gz = G.rkGauss();   // 亂數先抽好（跟以前同一個時間點抽，等球到前臂才用）
+        const go = () => {
+        const L = L0, flt = flt0, gr = [r0, r1, r2, r3, r4]; let gi = 0; const rnd = () => gr[gi++] ?? G.gameRandom();
+        let tlx = sd * 1.8, tlz = G.VM.six ? -sd * 0.9 + (rnd() - 0.5) * 1.2 : (rnd() - 0.5) * 2, ty = 2.4, T = 1.35;   // 6 對 6 傳到舉球點（網前偏右）
+        //   飄球：越飄越難接（flt）
+        const d = dv;   // 重球被推走（站到位也會，程度越高越會卸力）
+        if (rnd() < 0.012 + 0.05 * L.passErr) { vmAiTouch(a, sd * 0.05, a.z * 0.5 + gz * 0.6, 1.8, 0.8, 0.2, 'bump', 3, true); return; }   // 接過頭：撞到網子
+        if (d && 1.8 + d.dx < 0.3) { vmAiTouch(a, -sd * (2 + rnd() * 4), (rnd() - 0.5) * 5, G.BALL_R, 1.5, 0.5, 'bump', 3); return; }   // 太衝：直接回對面
         if (d) { tlx = sd * (1.8 + d.dx); tlz += d.dz; ty += d.dy; T += d.dT; }
         vmAiTouch(a, tlx, tlz, ty, T, L.passErr * (fast ? 1.3 : 1) * flt, 'bump', 3);
+        };
+        const dv = G.vbHardDefl(vin, 1 - L.passErr * 0.5, onLine, B.vz, 0.6 + 0.6 * L.passErr);   // 球路判斷（重球被推走）照以前在進身邊那一刻算
+        AI_RCV.set(a, { go, t0: G.VM.t, dq: null, b: G.VM.touch.n + ':' + G.VM.touch.team });   // 放在旁邊的表（不放進電腦球員資料：那份會被傳到網路上）
       }
     } else if (P.setter === a.id && st <= 1) {      // 舉球：先到網前，球傳過來就跑到它下面
       if (st === 0) { a.tx = sd * (G.VM.six ? 1.1 : 1.4); a.tz = G.VM.six ? -sd * 1.0 : 0; return; }
