@@ -1367,7 +1367,6 @@ export function driveReal(av, dt) {
     B['upperarm_' + sd].quaternion.slerpQuaternions(q0[0], B['upperarm_' + sd].quaternion.clone(), w); B['lowerarm_' + sd].quaternion.slerpQuaternions(q0[1], B['lowerarm_' + sd].quaternion.clone(), w);
     B['upperarm_' + sd].updateMatrixWorld(true); setWorldQ(B['hand_' + sd], hq);
   }
-  spikeOnBall(av, R, dt, ds, gs, jy);
   // 4. 手指
   const hk = TOUCH_HAND[tk] || 'natural';
   for (const sd of ['l', 'r']) { const qs = T.hands[hk][sd]; FINGER_BONES(sd).forEach((n, j) => B[n].quaternion.copy(qs[j])); }
@@ -1439,6 +1438,7 @@ export function driveReal(av, dt) {
   footStep(av, R, dt, gs);   // 腳步：踩地的腳釘住、照移動方向跨步（貼地、網子推開之後才放腳）
   mocapStep(av, R, dt);   // 一般姿勢移動時改用真人動捕（2026-12-09）
   actStep(av, R, dt, (na) => { root.updateMatrixWorld(true); return lowest(R, ds, na); }, (w, D, fy, bf, F0, sgn) => diveBump(R, root, w, D, av, fy, bf, F0, sgn));   // 撲救改用真人動捕（12-09）
+  spikeOnBall(av, R, dt, ds, gs, jy);   // 貼地、網子推開之後才伸手（之前伸好手，貼地把人往下移，手就離開球）
   bumpOnBall(av, R, dt);
   halfHips(B);
   // 6. 衣服下擺、項鍊的慣性

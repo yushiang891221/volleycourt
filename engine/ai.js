@@ -483,7 +483,7 @@ export function createAi(G) {
       }
       const H = hand();
       const netH = G.NETS[G.state.net].h;
-      if (b2d(H) < 1.0 && B.y > 2.0 && B.y <= H.y + ATK.above && aiSpkReady(a, B)) {
+      if (b2d(H) < 0.6 && B.y > 2.0 && B.y <= H.y + ATK.above && aiSpkReady(a, B)) {   /* 12-10 使用者同意改規則：水平 1 m → 0.6 m（遠的手臂伸直也碰不到球） */
         if (!a.atkLow || B.y > netH + 0.35) vmAiSpike(a, sd);
         else { const g = vmPickGap(a, sd, 3.5, 7.5, 3.6); vmAiTouch(a, Math.abs(g.tx) * -sd, g.tz, G.BALL_R, 1.0, aiLv(a).setErr, 'tip', 2); }   // 低球：推到對面空位（比送過去的球快）
       }
