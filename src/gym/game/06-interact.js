@@ -1134,8 +1134,8 @@ function updateJumpServe(dt) {
     if (s.free) { if (!walk.charge && !walk.swing && !walk.air && !walk.jumpPrep) { if (t < JS_REL + 0.3) pose = s.spin ? 'toss' : 'toss2'; else { pose = 'hold'; hands.visible = false; } } }   // 拋完手放下，自己跑；起跳後擺臂、拉弓照平常
     else if (!walk.charge && !walk.swing) pose = walk.air ? (walk.air.t < 0.2 ? 'jumpUp' : 'cock') : t < JS_REL + 0.3 ? 'toss' : 'jumpBack';
     // 時機提示：球進到手邊就發亮
-    const near = (walk.air || s.free) && tf > 0 && b.position.distanceTo(vbHand()) < 0.7; b.material = near ? ballHot : ballMat;
-    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(vbHand()) <= 1.0) { const tp = s.pend.type, pc = s.pend.chg; s.pend = null; jumpServeHit(tp, pc); return; } if (s.t - s.pend.t > 0.5) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
+    const near = (walk.air || s.free) && tf > 0 && b.position.distanceTo(vbHand()) < 0.7 && !srvGndHigh(b, vbHand()); b.material = near ? ballHot : ballMat;
+    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(vbHand()) <= 1.0 && !srvGndHigh(b, vbHand())) { const tp = s.pend.type, pc = s.pend.chg; s.pend = null; jumpServeHit(tp, pc); return; } if (s.t - s.pend.t > (walk.air ? 0.5 : 0.9)) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
     if (tf > 0 && b.position.y < 1.0) {   // 拋了沒打到：球掉下去，發球失誤
       b.material = ballMat; const ob = { m: b, v: new THREE.Vector3(s.v0.x, s.v0.y - 9.8 * tf, s.v0.z), rest: 0 }; b.userData.ball = ob; balls.push(ob);
       walk.jserve = null; hands.visible = false; pose = 'hold'; toast('拋了沒打到：發球失誤', 1600);
@@ -1145,11 +1145,14 @@ function updateJumpServe(dt) {
   } else if (t > s.hitT + 0.5 && !walk.air) { walk.jserve = null; hands.visible = false; pose = 'hold'; }
 }
 // 空中擊球：手離球越近越好（0.3 m 內＝完美）；太遠就揮空（只能揮一次）
+// 12-10 使用者選「改擊球點」：站著打發球以前球在 2.6～2.85 m 就打到（人手伸直只到約 2.3 m，畫面上碰不到）→ 站著打要等球掉到手的高度（約 2.4 m）才碰；
+//   按早了照樣先記著，球掉下來自動打（站著等比較久，給 0.9 秒）；跳起來打不變
+function srvGndHigh(ball, H) { return !walk.air && ball.position.y > H.y + 0.05; }
 function jumpServeHit(type, chg = null) {
   const s = walk.jserve; if (!s || s.hit || s.swung || (!walk.air && !s.free) || s.t < JS_REL) return;
   const H = vbHand(), d = s.ball.position.distanceTo(H);
   walk.swing = { t: 0, tip: false, done: true, doneT: 0, prev: null }; pose = 'swing'; hands.visible = true;   // 揮臂動作（12-10：站著打時手原本藏著，第一人稱揮臂看不到手）
-  if (d > 1.1) { if (!s.pend) s.pend = { type, t: s.t, chg }; return; }   // 按早了：先不算揮空，0.5 秒內球掉到手邊就自動打
+  if (d > 1.1 || srvGndHigh(s.ball, H)) { if (!s.pend) s.pend = { type, t: s.t, chg }; return; }   // 按早了：先不算揮空，0.5 秒內球掉到手邊就自動打（站著打等球掉到手的高度，見 srvGndHigh）
   const q = clamp(1 - (Math.max(0, d - 0.3) / 0.8) * 0.65, 0.3, 1);
   s.hit = true; s.hitT = s.t; s.ball.material = ballMat;
   const kind = s.free ? (walk.air ? (s.spin ? 'jump' : 'jfloat') : s.spin ? 'std' : 'float') : type === 'float' ? 'jfloat' : 'jump';   // 拋起來會轉＝打出去也轉；不轉＝飄

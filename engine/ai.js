@@ -53,7 +53,7 @@ export function createAi(G) {
     if (jumpH && !P.jumped && e >= T - 0.45 && a.y <= 0) { P.jumped = true; a.vy = aiJump(a, 4.2, 'jserve'); }   // 跳發／跳飄：跳起來在空中打
     if (e < T) return;
     a.srvPlan = null; const sd = G.vmSide(a.team), L = aiLv(a); let tx = tx0, tz = tz0;
-    const p = new G.THREE.Vector3(...(() => { const [x, z] = G.vmW(a.x - sd * (jumpH ? 0.6 : 0.3), a.z); return [x, jumpH ? 3.25 : 2.6, z]; })()), [wx, wz] = G.vmW(tx, tz);
+    const p = new G.THREE.Vector3(...(() => { const [x, z] = G.vmW(a.x - sd * (jumpH ? 0.6 : 0.3), a.z); return [x, jumpH ? 3.25 : 2.4, z]; })()), [wx, wz] = G.vmW(tx, tz);   // 12-10 使用者選「改擊球點」：站發 2.6 → 2.4 m（手伸直搆得到；serveVel 照新高度算球路、照樣留過網餘裕）
     const m = G.newBallMesh(); m.position.copy(p); G.ballsGroup.add(m);
     const spd = type === 'jump' ? (sweet ? 28 + G.gameRandom() * 3 : 20 + G.gameRandom() * 5) : type === 'jfloat' ? 15 + G.gameRandom() * 2 : type === 'float' ? 12.5 : 13, g = type === 'jump' ? 14.3 : 9.8;
     let v = G.serveVel(p, wx, wz, spd, g, G.VM.c, 0, type === 'float' || type === 'jfloat' ? 0.45 : 0.22); if (net) v.y -= 1.6;   // 過網留餘裕：飄球會晃，留多一點

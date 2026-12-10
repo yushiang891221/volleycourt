@@ -291,7 +291,7 @@ function vmTossBall(a, av, jump, e) {
   if (e < 0 || e > T + 0.02) { if (a._toss) { if (a._toss.visible) a._tossEnd = performance.now(); a._toss.visible = false; } a._tossP0 = null; return; }
   if (!a._toss) { a._toss = newBallMesh(); a._toss.userData.held = true; scene.add(a._toss); }
   if (!a._tossP0 || e < 0.05) { const sd = vmSide(a.team), [x0, z0] = vmW(0, 0), [x1, z1] = vmW(-sd, 0); a._tossP0 = { x: av.g.position.x, z: av.g.position.z, dx: x1 - x0, dz: z1 - z0 }; }
-  const P = a._tossP0, f0 = 0.25, f1 = jump ? 0.6 : 0.3, y0 = 1.25, y1 = jump ? 3.25 : 2.6, u = e / T, vy0 = (y1 - y0 + 4.9 * T * T) / T, f = f0 + (f1 - f0) * u;
+  const P = a._tossP0, f0 = 0.25, f1 = jump ? 0.6 : 0.3, y0 = 1.25, y1 = jump ? 3.25 : 2.4, u = e / T, vy0 = (y1 - y0 + 4.9 * T * T) / T, f = f0 + (f1 - f0) * u;
   a._toss.position.set(P.x + P.dx * f, y0 + vy0 * e - 4.9 * e * e, P.z + P.dz * f); a._toss.visible = true;
 }
 function vmRenderAi(dt) {
