@@ -937,4 +937,79 @@ PAGES.publish = {
 };
 pubBadge(); setInterval(pubBadge, 30000);
 
+// ===== 錯誤紀錄：玩家畫面、台北伺服器出錯時自動送來（同一種合併成一筆） =====
+const ERR_KIND = { js: ['💥', '程式錯誤'], promise: ['💥', '程式錯誤'], res: ['📦', '檔案載不到'], load: ['⏳', '進場失敗'], net: ['📡', '斷線'], game: ['🏐', '遊戲異常'], gl: ['🖥️', '畫面掉了'], server: ['🗄️', '台北伺服器'], crash: ['🔥', '伺服器當機'] };
+const ERR_ST = { new: ['test', '新的'], seen: ['wait', '看過了'], fixed: ['live', '已修好'], ignored: ['', '忽略'] };
+const DEV = { phone: '手機', pad: '平板', pc: '電腦', server: '伺服器', '?': '不明' };
+const SITE = { prod: '正式站', test: '測試站', '?': '不明' };
+const countList = (o, names) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(names?.[k] || k)} ${N(v)}`).join('、');
+async function errBadge() {
+  try { const r = await api('errors/count'), b = $('#err-badge'); b.hidden = !r.n; b.textContent = r.n >= 100 ? '99+' : r.n; } catch { /* */ }
+}
+PAGES.errors = {
+  f: { status: 'open', src: '', env: '' },
+  async render() {
+    const f = this.f, q = new URLSearchParams(f);
+    const r = await api('errors?' + q);
+    errBadge();
+    const seg = (key, opts) => `<span class="seg">${opts.map(([v, l]) => `<button data-f="${key}" data-v="${v}" class="${f[key] === v ? 'on' : ''}">${l}</button>`).join('')}</span>`;
+    let body;
+    if (r.need) body = needBox('Supabase 伺服器金鑰');
+    else if (r.needSql) body = `<div class="need">資料表還沒建好：到 Supabase 的 SQL Editor 貼上 <code>volleycourt\\supabase\\043_error_log.sql</code> 整份執行一次。</div>`;
+    else if (r.error) body = errBox(r.error);
+    else if (!r.rows.length) body = `<p class="muted">${f.status === 'open' ? '目前沒有待處理的錯誤 🎉' : '沒有符合的錯誤'}</p>`;
+    else body = `<table><tr><th>狀態</th><th>種類</th><th>錯誤</th><th class="num">次數</th><th class="num">人數</th><th>最後出現</th><th>裝置</th><th>版本</th></tr>${r.rows.map((g) => {
+      const [ic, kl] = ERR_KIND[g.kind] || ['❔', g.kind], [sc, sl] = ERR_ST[g.status] || ['', g.status];
+      const hot = new Date(g.hour_at).getTime() > Date.now() - 3600e3 && g.hour_hits >= 10;
+      return `<tr class="err-row" data-fp="${g.fp}" style="cursor:pointer"><td><span class="chip ${sc}">${sl}</span>${g.reopened ? ' <span class="chip test">復發</span>' : ''}</td>
+        <td style="white-space:nowrap">${ic} ${esc(kl)}</td><td style="word-break:break-all">${esc(g.msg.slice(0, 140))}${g.note ? `<br><span class="faint">📝 ${esc(g.note)}</span>` : ''}</td>
+        <td class="num">${N(g.hits)}${hot ? `<br><span class="chip test" title="這一小時">🔥 ${N(g.hour_hits)}</span>` : ''}</td><td class="num">${g.src === 'server' ? '—' : N(g.users)}</td>
+        <td class="faint" style="white-space:nowrap" title="${esc(when(g.last_at))}">${ago(g.last_at)}<br>第一次 ${esc(when(g.first_at))}</td>
+        <td class="faint">${countList(g.devs, DEV)}<br>${countList(g.envs, SITE)}</td><td class="faint"><code>${esc(g.last_ver || '')}</code></td></tr>`;
+    }).join('')}</table>`;
+    main.innerHTML = `<h1>錯誤紀錄</h1><p class="sub">玩家畫面和台北伺服器出錯時會自動送來，同一種錯誤合併成一筆。點一筆看詳細內容；修好、上線後按「已修好」，之後新版本又出現會自動變回「新的」並寄信。</p>
+      <div class="row" style="margin-bottom:14px">${seg('status', [['open', '待處理'], ['new', '新的'], ['fixed', '已修好'], ['ignored', '忽略'], ['all', '全部']])}
+        ${seg('src', [['', '全部來源'], ['web', '玩家畫面'], ['server', '台北伺服器']])}${seg('env', [['', '兩個站'], ['prod', '正式站'], ['test', '測試站']])}
+        <button class="sm" id="err-reload">重新整理</button></div>
+      <div class="card wide">${body}</div>`;
+    main.onclick = (e) => {
+      const b = e.target.closest('[data-f]'); if (b) { this.f[b.dataset.f] = b.dataset.v; this.render(); return; }
+      if (e.target.id === 'err-reload') { this.render(); return; }
+      const row = e.target.closest('.err-row'); if (row) this.open(row.dataset.fp);
+    };
+    const want = location.hash.split('/')[1]; if (want && /^[0-9a-f]{16}$/.test(want)) { history.replaceState(null, '', '#errors'); this.open(want); }
+  },
+  async open(fp) {
+    const wrap = document.createElement('div'); wrap.className = 'modal'; wrap.innerHTML = '<div style="white-space:normal"><p class="muted">讀取中…</p></div>'; document.body.appendChild(wrap);
+    const box = wrap.firstChild, close = () => wrap.remove();
+    wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
+    let d; try { d = await api('errors/detail?fp=' + fp); } catch (er) { box.innerHTML = errBox(er.message); return; }
+    const g = d.group, [ic, kl] = ERR_KIND[g.kind] || ['❔', g.kind], [sc, sl] = ERR_ST[g.status] || ['', g.status];
+    const ctxText = (c) => (c ? Object.entries(c).map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join('  ') : '');
+    box.innerHTML = `<h2>${ic} ${esc(kl)} <span class="chip ${sc}">${sl}</span>${g.reopened ? ' <span class="chip test">復發</span>' : ''} <span class="faint">編號 ${g.fp}</span></h2>
+      <p style="word-break:break-all;font-weight:700">${esc(g.msg)}</p>
+      <p class="faint">共 ${N(g.hits)} 次${g.src === 'server' ? '' : `、${N(g.users)} 個人`}｜第一次 ${esc(when(g.first_at))}｜最後 ${esc(when(g.last_at))}（${ago(g.last_at)}）<br>
+        版本：${countList(g.vers)}<br>裝置：${countList(g.devs, DEV)}｜${countList(g.envs, SITE)}</p>
+      ${g.stack ? `<details open><summary>出錯位置</summary><pre style="white-space:pre-wrap;word-break:break-all;font-size:12px;background:#0d1830;padding:8px;border-radius:8px">${esc(g.stack)}</pre></details>` : ''}
+      <details ${g.stack ? '' : 'open'}><summary>最近 ${d.events.length} 次的狀況</summary><table style="font-size:12px"><tr><th>時間</th><th>版本</th><th>裝置</th><th>頁面</th><th>當時狀況</th></tr>${d.events.map((e) => `<tr><td style="white-space:nowrap">${esc(when(e.at))}</td><td><code>${esc(e.ver)}</code></td><td>${esc(DEV[e.dev] || e.dev)}${e.env === 'test' ? '（測試站）' : ''}</td><td>${esc(e.page || '')}</td><td style="word-break:break-all">${esc(ctxText(e.ctx))}</td></tr>`).join('')}</table></details>
+      <p style="margin:12px 0 4px">備註</p><textarea id="err-note" rows="2" style="width:100%">${esc(g.note || '')}</textarea>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="err-copy" title="複製錯誤內容，貼給 Claude 請他修">📋 複製給 Claude</button>
+        <button data-st="seen">看過了</button><button class="ok" data-st="fixed">已修好（已上線）</button><button data-st="ignored">忽略（不再寄信）</button>${g.status !== 'new' ? '<button data-st="new">改回新的</button>' : ''}
+        <button id="err-close" style="margin-left:auto">關閉</button></div>`;
+    box.onclick = async (e) => {
+      if (e.target.id === 'err-close') return close();
+      if (e.target.id === 'err-copy') {
+        const text = `錯誤紀錄 ${g.fp}（${kl}，${g.src === 'server' ? '台北伺服器' : '玩家畫面'}）\n${g.msg}\n共 ${g.hits} 次、${g.users} 人；第一次 ${when(g.first_at)}、最後 ${when(g.last_at)}\n版本：${countList(g.vers)}\n裝置：${countList(g.devs, DEV)}｜${countList(g.envs, SITE)}\n`
+          + (g.stack ? `\n出錯位置：\n${g.stack}\n` : '') + `\n最近幾次的狀況：\n${d.events.slice(0, 8).map((x) => `- ${when(x.at)} ${x.ver} ${DEV[x.dev] || x.dev} ${x.page || ''} ${ctxText(x.ctx)}`).join('\n')}\n`;
+        try { await navigator.clipboard.writeText(text); toast('複製好了，貼給 Claude 就可以'); } catch { toast('複製失敗', true); }
+        return;
+      }
+      const st = e.target.dataset.st; if (!st) return;
+      try { await api('errors/set', { fp: g.fp, status: st, note: $('#err-note', box).value }); toast('改好了'); close(); this.render(); } catch (er) { toast(er.message, true); }
+    };
+  },
+};
+errBadge(); setInterval(errBadge, 60000);
+
 show();

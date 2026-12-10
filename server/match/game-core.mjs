@@ -707,7 +707,7 @@ export function createGameCore(S = {}) {
       if (/超過 3 秒/.test(why)) { srvJudgeStalled(why); return; }
       NET.srvFailed = true;
       if (VM.on && !VM.host && VM.hostId === 'srv') vmStop(true);
-      netStatus('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 'warn'); toast('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 6000); console.warn('[伺服器裁判]', why); return;
+      netStatus('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 'warn'); toast('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 6000); console.warn('[伺服器裁判]', why); globalThis.errReport?.note('game', '伺服器裁判出錯，積分賽不計分', { why: String(why).slice(0, 200) }); return;
     }
     if (VM.on && !VM.host && VM.hostId === 'srv') vmStop(true);
     const f = ROOM?.snapshot?.flow;
@@ -1111,6 +1111,7 @@ export function createGameCore(S = {}) {
     w.noBallAt = null;
     const info = { got: VM.srvGot === d.round ? 1 : 0, drop: VM.dropAt ? Math.round((now - VM.dropAt) / 100) / 10 : -1, rp: typeof RP !== 'undefined' && RP.on ? 1 : 0, hl: typeof RP !== 'undefined' && RP.hl ? 1 : 0, pz: walk.paused ? 1 : 0, emo: walk.emote?.k || '', sit: walk.sit ? 1 : 0, dv: walk.dive || walk.down > 0 ? 1 : 0, hid: typeof document !== 'undefined' && document.hidden ? 1 : 0, tc: typeof coarse === 'function' && coarse() ? 1 : 0, sk: skill.mode || '' };
     try { NET.tx?.publish('vm', { e: 'noBall', id: NET.me, round: d.round, info }); } catch (e) { /* 回報失敗不影響拿球 */ }
+    globalThis.errReport?.note('game', '輪到自己發球卻沒有球（已自動補球）', { ...info, sc: VM.sc.join(':') });
     const heard = Number.isFinite(VM.whT) && VM.whT <= now;   // 已經聽到哨音：從現在開始顯示 8 秒；還沒吹哨就等哨音
     vmPrepServe(VM.srvSide ?? VM.sg);
     if (heard) { VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }

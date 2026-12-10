@@ -1,0 +1,77 @@
+// 12-10 錯誤紀錄：玩家畫面出錯時，背景自動送到 /api/log（functions/api/log.js），管理平台「錯誤紀錄」分頁看得到
+//   抓：程式錯誤、Promise 沒接住、檔案載不到；遊戲裡用 errReport.note(種類, 說明, 補充) 回報載入失敗、斷線、發球沒球等
+//   省流量：同一種錯誤一頁只送一次（3 秒內的合成一包），之後重複的只數次數、離開頁面時一起送；一頁最多 20 種
+//   不送帳號、Email；「幾個人遇到」用這台裝置自己產生的隨機代號（vb.eid）
+//   本機（localhost）不送；網址加 ?errlog 才送（測試用）
+(() => {
+  if (window.errReport) return;
+  let VER = '@@BUILD_VER@@';   // tools/build-cloudflare-pages.cjs 換成建置時間＋提交編號
+  if (VER.startsWith('@@')) VER = 'dev';
+  const host = location.hostname;
+  const env = /(^|\.)playone\.fyi$/.test(host) ? 'prod' : /\.pages\.dev$/.test(host) ? 'test' : 'dev';
+  const on = env !== 'dev' || /[?&]errlog\b/.test(location.search);
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const dev = !coarse ? 'pc' : Math.min(screen.width, screen.height) >= 700 ? 'pad' : 'phone';
+  let who = '';
+  try { who = localStorage.getItem('vb.eid') || ''; if (!/^[\w-]{6,40}$/.test(who)) { who = Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4); localStorage.setItem('vb.eid', who); } } catch (e) { who = ''; }
+  const ua = (() => {
+    const u = navigator.userAgent, os = (u.match(/iPhone OS (\d+)/) && 'iOS ' + RegExp.$1) || (u.match(/Android (\d+)/) && 'Android ' + RegExp.$1) || (/Windows/.test(u) && 'Windows') || (/Mac OS X/.test(u) && (navigator.maxTouchPoints > 1 ? 'iPadOS' : 'Mac')) || 'other';
+    const br = (u.match(/\bLine\//) && 'LINE') || (u.match(/FBAN|FBAV|Instagram/) && 'FB/IG') || (u.match(/Edg\w*\/(\d+)/) && 'Edge ' + RegExp.$1) || (u.match(/CriOS\/(\d+)/) && 'Chrome ' + RegExp.$1) || (u.match(/Chrome\/(\d+)/) && 'Chrome ' + RegExp.$1) || (u.match(/Firefox\/(\d+)/) && 'Firefox ' + RegExp.$1) || (u.match(/Version\/(\d+).*Safari/) && 'Safari ' + RegExp.$1) || 'other';
+    return os + ' / ' + br;
+  })();
+  const q = new URLSearchParams(location.search);
+  const page = /gym\.html$/.test(location.pathname) ? 'gym' + (q.get('ranked') === '1' ? '-ranked' : q.has('room') ? '-room' : q.get('practice') === '1' ? '-practice' : q.has('tutorial') ? '-tutorial' : '') : (location.pathname.replace(/^\/|\.html$/g, '') || 'index');
+  const t0 = Date.now(), seen = new Map(), MAX = 20;
+  let queue = [], timer = 0;
+  const api = window.errReport = { ctx: null, note: (kind, msg, extra) => add(kind, msg, '', extra), flush: () => flush(false) };
+
+  function ctxNow(extra) {
+    const c = { t: Math.round((Date.now() - t0) / 1000), ua, vis: document.visibilityState, online: navigator.onLine ? 1 : 0, w: innerWidth, h: innerHeight };
+    if (navigator.deviceMemory) c.mem = navigator.deviceMemory;
+    try { const g = api.ctx && api.ctx(); if (g && typeof g === 'object') Object.assign(c, g); } catch (e) { /* 補充資料本身壞掉就算了 */ }
+    if (extra && typeof extra === 'object') Object.assign(c, extra);
+    return c;
+  }
+  function add(kind, msg, stack, extra) {
+    msg = String(msg == null ? '' : msg).trim(); stack = String(stack || '');
+    if (!msg) return;
+    const key = kind + '|' + msg.slice(0, 200) + '|' + (stack.split('\n').find((l) => /\d+:\d+/.test(l)) || '');
+    const old = seen.get(key);
+    if (old) { old.more++; return; }
+    if (seen.size >= MAX) return;
+    const item = { kind, msg: msg.slice(0, 500), stack: stack.slice(0, 1500), page, n: 1, ctx: ctxNow(extra) };
+    seen.set(key, { item, more: 0 });
+    queue.push(item);
+    if (!timer) timer = setTimeout(() => flush(false), 3000);
+  }
+  function flush(leaving) {
+    clearTimeout(timer); timer = 0;
+    if (leaving) for (const s of seen.values()) if (s.more) { queue.push({ kind: s.item.kind, msg: s.item.msg, stack: s.item.stack, page, n: s.more, ctx: { again: 1, t: Math.round((Date.now() - t0) / 1000) } }); s.more = 0; }
+    if (!on) { queue = []; return; }
+    while (queue.length) {
+      const body = JSON.stringify({ ver: VER, dev, env, who, items: queue.splice(0, 8) });
+      try {
+        if (leaving && navigator.sendBeacon) navigator.sendBeacon('/api/log', new Blob([body], { type: 'text/plain' }));
+        else fetch('/api/log', { method: 'POST', body, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {});
+      } catch (e) { /* 送不出去就算了，不能影響遊戲 */ }
+    }
+  }
+  addEventListener('error', (e) => {
+    const el = e.target;
+    if (el && el !== window && el.tagName) {   // 圖片、程式、樣式載不到（這種事件不會往上傳，要在捕獲階段抓）
+      const url = el.currentSrc || el.src || el.href || '';
+      if (/^https?:/.test(url)) add('res', '載不到 ' + url.replace(location.origin, '').replace(/[?#].*$/, ''), '', { tag: el.tagName.toLowerCase() });
+      return;
+    }
+    if (!e.message || /^Script error\.?$/i.test(e.message)) return;   // 別的網站的程式，看不到內容
+    if (e.filename && !e.filename.startsWith(location.origin)) return;   // 瀏覽器外掛之類的
+    add('js', e.message, (e.error && e.error.stack) || (e.filename ? 'at ' + e.filename.replace(location.origin, '') + ':' + e.lineno + ':' + e.colno : ''));
+  }, true);
+  addEventListener('unhandledrejection', (e) => {
+    const r = e.reason;
+    if (r && r.name === 'AbortError') return;   // 自己取消的請求
+    add('promise', (r && (r.message || r.name)) || String(r), r && r.stack);
+  });
+  addEventListener('pagehide', () => flush(true));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(true); });   // 手機切走常常不會觸發 pagehide
+})();

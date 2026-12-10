@@ -27,6 +27,7 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
   let lost = false;
   renderer.domElement.addEventListener('webglcontextlost', () => {
     lost = true; let seen = 0;
+    globalThis.errReport?.note('gl', '畫面 WebGL 被瀏覽器收回（顯示記憶體不足）');
     // 流量：一直被收回的手機不能變成每幾秒重新載入一次（每次都重抓模型）→ 3 分鐘內最多自動重新載入一次
     const reload = () => { let t = 0; try { t = +sessionStorage.getItem('vb.glReloadAt') || 0; sessionStorage.setItem('vb.glReloadAt', String(Date.now())); } catch (e) { /* ignore */ } if (Date.now() - t > 180000) location.reload(); else toast('畫面載入失敗：手機記憶體不足，請關掉其他 App 後重新整理'); };
     const check = () => { if (!lost) return; if (!document.hidden) seen++; if (seen >= 4) { reload(); return; } setTimeout(check, 1000); };
