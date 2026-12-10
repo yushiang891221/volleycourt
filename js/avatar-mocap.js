@@ -138,7 +138,9 @@ export function mocapStep(av, R, dt) {
   //   照程式蹲姿的髖高把整個人壓下去，兩隻腳用 IK 留在動捕踩的位置（膝蓋彎下去、步伐和腳步時機照動捕）；動捕本身的上下晃保留
   { const mH = (B.thigh_l.getWorldPosition(V2).y + B.thigh_r.getWorldPosition(V3).y) * 0.5 - gp.y, kk = Math.min(1, dt * 6);
     st.mh = st.mh == null ? mH : st.mh + (mH - st.mh) * kk; st.ph0 = st.ph0 == null ? procH : st.ph0 + (procH - st.ph0) * kk;
-    const drop = (1 - st.hs) * Math.max(0, mH - (st.ph0 + Math.max(-0.03, Math.min(0.04, 0.5 * st.w * (mH - st.mh)))));   /* 髖壓到蹲姿高度＋動捕上下晃的一半；直接照這一格的髖高算（起步、停下動捕腿還在換時也不會先彈起來） */
+    /* 12-10 使用者「蹲低移動不會跟蹲下去接球一樣低，完全蹲下去沒辦法移動」→ 移動時髖抬回站姿高度的 35%（跑快到 50%），停下來再蹲回去 */
+    const rise = st.w * Math.max(0, st.mh - st.ph0) * (0.35 + 0.15 * clamp01((spd - 1) / 2.5));
+    const drop = (1 - st.hs) * Math.max(0, mH - (st.ph0 + rise + Math.max(-0.03, Math.min(0.04, 0.5 * st.w * (mH - st.mh)))));   /* 髖壓到蹲姿高度＋動捕上下晃的一半；直接照這一格的髖高算（起步、停下動捕腿還在換時也不會先彈起來） */
     if (drop > 0.005) {
       const tg = ['l', 'r'].map(x => B['foot_' + x].getWorldPosition(new THREE.Vector3())), lat = new THREE.Vector3(1, 0, 0).applyQuaternion(gq);
       root.position.y -= drop / (g.scale.y || 1); root.updateMatrixWorld(true);
