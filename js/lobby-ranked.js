@@ -1,6 +1,6 @@
 ﻿// WEB-027 畫面與 WEB-028B 組隊；配對保留後續工作單的回呼。
 import { lobbyCourt } from './lobby-court.js';
-import { spotLayout, assignStances, ZOOM, SPOTS, coverView } from './lobby-spots.js';
+import { spotLayout, assignStances, ZOOM, SPOTS, coverView, project } from './lobby-spots.js';
 import { preloadAvatars, hasAvatarAsset, decodeLook } from './avatar-toy.js';
 import { preloadHeadsFor } from './avatar-real.js';
 import { myLookCode, aiLook } from './appearance.js';
@@ -136,8 +136,17 @@ function zoomGoal(n, W) {
   // 實際站位（搭肩時隊友會走到旁邊）用沒放大時算：對準的是兩個人真正的中間
   const keep = { ...ZOOM }; ZOOM.z = 1; const sp = W && H ? spotLayout(mode, W, H, { right, stances, noBack: n <= 2 }) : []; Object.assign(ZOOM, keep);
   const S = sp.length ? sp.map(p => [p.x, p.z]) : SPOTS[mode] || SPOTS['2v2'];
-  if (n <= 1) return { z: 2.7, fx: S[0][0], fy: 1.3, fz: S[0][1], sx: mid, sy: 0.5 };   /* 膝蓋以上的特寫 */
-  if (n === 2) return { z: 1.75, fx: (S[0][0] + S[1][0]) / 2, fy: 1.05, fz: (S[0][1] + S[1][1]) / 2, sx: mid, sy: 0.53 };
+  // 2026-12-10 修正：矮又寬的視窗（筆電、瀏覽器放大）照片是照寬度鋪滿，人本來就比較大，再放大 2.7 倍頭會被切到上面去
+  //   → 放大倍數最多到「頭頂還在上方資料列＋名牌下面」
+  const cap = (fx, fy, fz, sy, z) => {
+    if (!W || !H) return z;
+    const keep = { ...ZOOM }; ZOOM.z = 1; const d = project(fx, fy, fz, W, H).y - project(fx, 1.92, fz, W, H).y; Object.assign(ZOOM, keep);   /* 1.92＝頭髮頂 */
+    const sr = $('party-stage').getBoundingClientRect(), bar = Math.max(0, ...['my-summary', 'po-ticker'].map(id => document.getElementById(id)).filter(e => e && e.offsetParent).map(e => e.getBoundingClientRect().bottom - sr.top));
+    const top = bar + (document.querySelector('#party-slots .party-label')?.offsetHeight || 34) + 4;
+    return d > 0 ? Math.max(1, Math.min(z, (sy * H - top) / d)) : z;
+  };
+  if (n <= 1) return { z: cap(S[0][0], 1.3, S[0][1], 0.5, 2.7), fx: S[0][0], fy: 1.3, fz: S[0][1], sx: mid, sy: 0.5 };   /* 膝蓋以上的特寫 */
+  if (n === 2) { const fx = (S[0][0] + S[1][0]) / 2, fz = (S[0][1] + S[1][1]) / 2; return { z: cap(fx, 1.05, fz, 0.53, 1.75), fx, fy: 1.05, fz, sx: mid, sy: 0.53 }; }
   return { z: 1 };
 }
 function zoomFor(n, now = false) {
@@ -280,7 +289,7 @@ else try { preview = lobbyCourt($('party-stage').querySelector('canvas')); previ
 const loadLobbyAvatars = () => { avatarModelsEnabled = true; renderParty(); };
 if (globalThis.VBIntro?.entered) loadLobbyAvatars();
 else addEventListener('vb-lobby-enter', loadLobbyAvatars, { once: true });
-new ResizeObserver(() => { if (ZOOM.z > 1) zoomFor(shown?.length || 1, true); placeParty(); preview?.redraw(); }).observe($('party-stage'));
+new ResizeObserver(() => { const zn = shown?.length || 1; if (ZOOM.z > 1 || (zoomKey && zn <= 2)) zoomFor(zn, true);   /* 視窗變大：被限制的特寫也要重算 */ placeParty(); preview?.redraw(); }).observe($('party-stage'));
 mobile.addEventListener('change', renderParty);
 addEventListener('vb-look-change', renderParty);
 addEventListener('vb-settings-change', () => { summary(); renderParty(); });
