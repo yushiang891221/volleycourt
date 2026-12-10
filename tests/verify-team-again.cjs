@@ -49,4 +49,13 @@ function setup() {
   f.againResolve('R', set, rk, 0);
   assert.equal(log.form.length, 0, '乙被電腦接手（中離）不算'); assert.deepEqual(log.sent, [['a', { party: false, leader: false, mode: '6v6' }]]);
 }
+{ // 12-11：重送的票回他目前大家的選擇；已經決定了才選繼續 → 馬上回他（不讓他一直等）
+  const { f, log, rk, set, of } = setup();
+  f.againVote('R', set, of('a'), { go: 1 }); log.sent.length = 0;
+  f.againVote('R', set, of('a'), { go: 1 });
+  assert.deepEqual(log.sent, [['a', { votes: { a: true } }]], '重送：只回他一個人大家的選擇');
+  rk.result = { sc: [25, 20] }; f.againResolve('R', set, rk, 0); log.sent.length = 0;
+  f.againVote('R', set, of('b'), { go: 1 });
+  assert.deepEqual(log.sent, [['b', { party: false, leader: false, late: true, mode: '6v6' }]], '太晚選繼續：馬上通知回大廳');
+}
 console.log('PASS team-again：等同隊都選好、按離開移出、單人不組隊、關掉的不用等、時間到照當下決定');

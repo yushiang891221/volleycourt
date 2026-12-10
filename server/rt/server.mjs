@@ -193,7 +193,8 @@ function againVote(name, set, ws, d) {
   const rk = rankedRooms.get(name), id = ws.meta?.id; if (!rk || !id) return;
   const t = againTeam(rk, id); if (t < 0) return;
   const A = rk.again ||= { votes: new Map(), done: [false, false] };
-  if (A.done[t] || A.votes.has(id)) return;
+  if (A.done[t]) { if (d && d.go && !A.votes.has(id)) ws.send(JSON.stringify({ k: 'm', t: 'team-again-go', d: { party: false, leader: false, late: true, mode: rk.plan.count === 2 ? '2v2' : '6v6' }, f: HOST_ID })); return; }   // 12-11：已經決定了才選（或重送）→ 馬上回他，不讓他一直等
+  if (A.votes.has(id)) { ws.send(JSON.stringify({ k: 'm', t: 'team-again', d: { votes: Object.fromEntries(A.votes) }, f: HOST_ID })); return; }   // 重送的：再告訴他一次大家的選擇（他那邊沒收到）
   A.votes.set(id, !!(d && d.go));
   cast(set, null, { k: 'm', t: 'team-again', d: { votes: Object.fromEntries(A.votes) }, f: HOST_ID });
   againCheck(name, set, rk, t);

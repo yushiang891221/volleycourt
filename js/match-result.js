@@ -138,19 +138,22 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', my, i
   if (ranked) btn.textContent = '回大廳';
   btn.onclick = () => { d.hidden = true; if (ranked) home(); };
   // 12-09 使用者：積分賽打完可以跟上一場的隊友繼續配對、或離開隊伍（同隊有真人隊友才出現；伺服器等同隊都選好或 30 秒）
-  if (again) clearTimeout(again.timer); again = null;
+  if (again) { clearTimeout(again.timer); clearInterval(again.resend); } again = null;
   const mates = ranked ? (teams[myTeam] || []).filter((id) => id && id !== me && !/^ai/.test(id)) : [];
   if (mates.length && typeof window.VBTeamAgain === 'function') {
     const wrap = d.querySelector('.mr-btns'), mk = (cls, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; return b; };
     const note = document.createElement('span'); note.className = 'mr-again-note';
     const go = mk('mr-go', '跟隊友繼續配對'), leave = mk('mr-leave', '離開隊伍');
     btn.hidden = true; wrap.prepend(note, go, leave);
-    again = { mates, nameOf, votes: {}, home, picked: null, note, go, leave };
+    again = { mates, me, nameOf, votes: {}, home, picked: null, note, go, leave };
     go.onclick = () => {
       if (again.picked != null) return;
       if (!window.VBTeamAgain(true)) { home(); return; }
       again.picked = true; go.disabled = leave.disabled = true; go.textContent = '等隊友選擇…'; drawAgain();
-      again.timer = setTimeout(home, 40000);   // 伺服器 30 秒一定會決定；保險
+      again.timer = setTimeout(home, 35000);   // 伺服器 30 秒一定會決定；保險
+      // 12-11 使用者回報「隊友按了繼續、換我按繼續就卡住」：台北紀錄只收到隊友那一票 → 伺服器回報的名單裡沒有我就重送（伺服器重複的不算）
+      const t0 = Date.now(), a = again;
+      a.resend = setInterval(() => { if (again !== a || a.votes[me] != null || Date.now() - t0 > 28000) { clearInterval(a.resend); return; } window.VBTeamAgain(true); }, 2500);
     };
     leave.onclick = () => { if (again.picked != null) return; again.picked = false; window.VBTeamAgain(false); go.disabled = leave.disabled = true; setTimeout(home, 300); };
     drawAgain();
@@ -166,13 +169,17 @@ function drawAgain() {
 export function setAgainVotes(votes) {
   if (!again || !votes || typeof votes !== 'object') return;
   again.votes = Object.fromEntries(Object.entries(votes).map(([k, v]) => [k, !!v])); drawAgain();
+  // 大家都選好了，伺服器卻沒通知結果（訊息掉了）：5 秒後自己回大廳，不要一直卡在「等隊友選擇」
+  const a = again;
+  if (a.picked === true && [a.me, ...a.mates].every((id) => a.votes[id] != null)) { clearTimeout(a.timer); a.timer = setTimeout(a.home, 5000); }
 }
 // 伺服器決定了：組成隊伍就記下來，回大廳後隊長那邊自動開始配對（js/lobby-party.js）
 export function againGo(d) {
   if (!again || again.picked !== true || !d) return;
   clearTimeout(again.timer);
   if (d.party) { try { sessionStorage.setItem('po.again', JSON.stringify({ mode: d.mode === '6v6' ? '6v6' : '2v2', leader: !!d.leader, at: Date.now() })); } catch (_) {} again.note.textContent = '隊伍組好了，回大廳繼續配對'; }
-  else again.note.textContent = '隊友沒有要繼續，回大廳';
+  else again.note.textContent = d.late ? '選擇時間已經過了，回大廳' : '隊友沒有要繼續，回大廳';
+  clearInterval(again.resend);
   setTimeout(again.home, 900);
 }
 
