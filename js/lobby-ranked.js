@@ -1,6 +1,6 @@
 ﻿// WEB-027 畫面與 WEB-028B 組隊；配對保留後續工作單的回呼。
 import { lobbyCourt } from './lobby-court.js';
-import { spotLayout, assignStances } from './lobby-spots.js';
+import { spotLayout, assignStances, ZOOM, SPOTS, coverView } from './lobby-spots.js';
 import { preloadAvatars, hasAvatarAsset, decodeLook } from './avatar-toy.js';
 import { preloadHeadsFor } from './avatar-real.js';
 import { myLookCode, aiLook } from './appearance.js';
@@ -106,6 +106,7 @@ function renderParty() {
     slots.append(el);
   }
   syncMobileInvite(slots);
+  zoomFor(party.length);
   placeParty();
   preview?.setParty(mobile.matches ? party.slice(0, 1) : party);
   shown = party;
@@ -126,10 +127,37 @@ function syncMobileInvite(slots) {
   b.hidden = !empty; b.disabled = !canLead(); b.textContent = '＋ 邀請隊友';
   b.title = canLead() ? '' : '只有隊長可以邀請';
 }
+// 2026-12-10 使用者：大廳改成自己很大的特寫，有隊友就把鏡頭拉遠（團體照）：1 人特寫、2 人並排、3 人以上原本的 V 字隊形
+//   放大的是照片＋3D 一起（js/lobby-spots.js 的 ZOOM），換人數時 0.65 秒慢慢拉近拉遠；手機先不改
+let zoomKey = '', zoomRaf = 0, zoomGoalZ = 1;
+function zoomGoal(n, W) {
+  if (mobile.matches || gymMode) return { z: 1 };
+  const right = document.querySelector('.match-card')?.offsetWidth || 0, mid = W ? (W - right) / 2 / W : 0.5, H = $('party-stage').clientHeight;
+  // 實際站位（搭肩時隊友會走到旁邊）用沒放大時算：對準的是兩個人真正的中間
+  const keep = { ...ZOOM }; ZOOM.z = 1; const sp = W && H ? spotLayout(mode, W, H, { right, stances, noBack: n <= 2 }) : []; Object.assign(ZOOM, keep);
+  const S = sp.length ? sp.map(p => [p.x, p.z]) : SPOTS[mode] || SPOTS['2v2'];
+  if (n <= 1) return { z: 2.7, fx: S[0][0], fy: 1.3, fz: S[0][1], sx: mid, sy: 0.5 };   /* 膝蓋以上的特寫 */
+  if (n === 2) return { z: 1.75, fx: (S[0][0] + S[1][0]) / 2, fy: 1.05, fz: (S[0][1] + S[1][1]) / 2, sx: mid, sy: 0.53 };
+  return { z: 1 };
+}
+function zoomFor(n, now = false) {
+  const W = $('party-stage').clientWidth, key = `${n}|${mode}|${mobile.matches}`; if (key === zoomKey && !now) return;
+  const goal = zoomGoal(n, W), from = { ...ZOOM }; zoomKey = key; zoomGoalZ = goal.z; cancelAnimationFrame(zoomRaf);
+  if (goal.z === 1) Object.assign(goal, { fx: ZOOM.fx, fy: ZOOM.fy, fz: ZOOM.fz, sx: ZOOM.sx, sy: ZOOM.sy });
+  if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) { Object.assign(ZOOM, goal); return; }
+  const t0 = performance.now(), step = () => {
+    const k = Math.min(1, (performance.now() - t0) / 650), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+    for (const q of Object.keys(goal)) ZOOM[q] = from[q] + (goal[q] - from[q]) * e;
+    placeParty(); preview?.redraw(); if (k < 1) zoomRaf = requestAnimationFrame(step);
+  };
+  zoomRaf = requestAnimationFrame(step);
+}
 // 把名牌放到每個人頭上、「＋」放到空位上，3D 的人站在同一組位置（js/lobby-spots.js）
 function placeParty() {
   if (gymMode) return;
   const stage = $('party-stage'), slots = $('party-slots'), W = stage.clientWidth, H = stage.clientHeight; if (!W || !H) return;
+  { const v = coverView(W, H), home = $('home-page').style;   /* 背景照片跟著放大；放越大越糊一點（像景深），人才跳出來 */
+    home.setProperty('--bg-size', `${v.pw.toFixed(1)}px ${v.ph.toFixed(1)}px`); home.setProperty('--bg-pos', `${(-v.x).toFixed(1)}px ${(-v.y).toFixed(1)}px`); home.setProperty('--bg-blur', `${Math.max(0, (ZOOM.z - 1) * 3).toFixed(2)}px`); }
   const card = document.querySelector('.match-card'), right = card?.offsetWidth || 0, cards = [...slots.querySelectorAll('.party-slot:not(.slot-0)')].filter(c => c.offsetParent);   /* 藏起來的空位（手機）不算 */
   // 2026-12-05 手機（css/lobby-mobile.css）：開始配對在左下、隊友卡片在右邊 → 自己站兩者中間
   const touchUI = document.documentElement.classList.contains('m-touch');
@@ -137,7 +165,7 @@ function placeParty() {
   const sideR = touchUI ? (cards.length ? Math.max(0, W - Math.min(...cards.map(c => c.offsetLeft))) : 0) : right;
   const spots = spotLayout(mode, W, H, mobile.matches
     ? { count: 1, center: true, right: sideR, left: sideL, bottom: 18, stances: stances.slice(0, 1).map(s => (s.mate != null ? { type: 'ball' } : s)) }
-    : { right, stances });
+    : { right, stances, noBack: zoomGoalZ > 1.3 });
   [...slots.children].forEach((el, i) => {
     const p = spots[i]; if (!p) { el.style.left = el.style.top = ''; return; }
     const empty = el.classList.contains('empty-slot');
@@ -145,6 +173,14 @@ function placeParty() {
   });
   // 2026-12-06 使用者：名牌高高低低、搭肩那個被往上疊到上方資料列後面 → 全部排在同一個高度（最高的頭頂上），靠太近就左右推開；不會高過上方的資料列
   if (!mobile.matches) levelLabels(stage, slots, spots);
+  // 2026-12-10 特寫（鏡頭拉近）時空位不在畫面裡：「＋」改成名牌右邊一排小鈕（邀請隊友）
+  const near = !mobile.matches && ZOOM.z > 1.2;
+  slots.classList.toggle('zoomed', near);
+  if (near) {
+    const tags = [...slots.children].filter(el => !el.classList.contains('empty-slot') && el.style.left), last = tags.sort((a, b) => parseFloat(b.style.left) - parseFloat(a.style.left))[0];
+    const lab = last?.querySelector('.party-label'), x0 = last ? parseFloat(last.style.left) + (lab?.offsetWidth || 120) / 2 + 26 : W / 2, y0 = last ? parseFloat(last.style.top) - (lab?.offsetHeight || 34) / 2 : 40;
+    [...slots.querySelectorAll('.empty-slot')].forEach((el, k) => { el.style.left = `${Math.round(x0 + k * 40)}px`; el.style.top = `${Math.round(y0)}px`; });
+  }
   if (spots[0]) stage.style.setProperty('--self-x', `${Math.round(spots[0].px)}px`);
   preview?.setSpots(spots, mobile.matches ? stances.slice(0, 1).map(s => (s.mate != null ? { type: 'ball' } : s)) : stances);   // 手機只畫自己：沒有隊友可以搭肩就拿球
 }
@@ -167,6 +203,8 @@ function levelLabels(stage, slots, spots) {
   for (let pass = 0; pass < 6; pass++) for (let k = 1; k < box.length; k++) {   /* 重疊就左右推開，兩邊各讓一半 */
     const a = box[k - 1], b = box[k], d = (a.x + a.w / 2 + 4) - (b.x - b.w / 2); if (d > 0) { a.x -= d / 2; b.x += d / 2; }
   }
+  { const W = stage.clientWidth, lo = box[0].x - box[0].w / 2 - 6, hi = box[box.length - 1].x + box[box.length - 1].w / 2 + 6 - W;   /* 2026-12-10 最左／最右的名牌超出畫面：整排往內移 */
+    const dx = lo < 0 ? -lo : hi > 0 ? -hi : 0; if (dx) for (const b of box) b.x += dx; }
   for (const b of box) { b.o.el.style.top = `${Math.round(top)}px`; b.o.el.style.left = `${Math.round(b.x)}px`; }
 }
 // 2026-11-30 使用者：配對滿 10 秒，電腦隊友一個一個進場（每秒一個，各自隨機搭肩、盤腿坐、拿球）；取消配對就離開
@@ -242,7 +280,7 @@ else try { preview = lobbyCourt($('party-stage').querySelector('canvas')); previ
 const loadLobbyAvatars = () => { avatarModelsEnabled = true; renderParty(); };
 if (globalThis.VBIntro?.entered) loadLobbyAvatars();
 else addEventListener('vb-lobby-enter', loadLobbyAvatars, { once: true });
-new ResizeObserver(() => { placeParty(); preview?.redraw(); }).observe($('party-stage'));
+new ResizeObserver(() => { if (ZOOM.z > 1) zoomFor(shown?.length || 1, true); placeParty(); preview?.redraw(); }).observe($('party-stage'));
 mobile.addEventListener('change', renderParty);
 addEventListener('vb-look-change', renderParty);
 addEventListener('vb-settings-change', () => { summary(); renderParty(); });

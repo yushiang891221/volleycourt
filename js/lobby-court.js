@@ -166,6 +166,8 @@ export function lobbyCourt(old) {
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;
   Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
   fill.position.set(-40, 30, -30); scene.add(sun, sun.target, fill);
+  // 2026-12-10 大廳特寫：人背後（球網那邊）打一道暖色亮邊，把人從背景切出來
+  const rim = new THREE.DirectionalLight(0xffcf94, 1.6); rim.position.set(-2.5, 4.5, 2.2); rim.target.position.set(-7.4, 1.1, 0); scene.add(rim, rim.target);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.ShadowMaterial({ opacity: 0.34 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(-6, 0.002, 0); floor.receiveShadow = true; scene.add(floor);
   const flat = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.visible = false; scene.add(m); return m; };

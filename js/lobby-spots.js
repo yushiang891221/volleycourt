@@ -32,33 +32,45 @@ const SIT_LABEL_Y = 1.12, PAIR_GAP = 0.56;   // 坐著時名牌的高度、搭�
 
 const DEG = Math.PI / 180, pitch = Math.atan2(SHOT.ty - SHOT.y, SHOT.tx - SHOT.x), tan = Math.tan((SHOT.fov / 2) * DEG);
 
-// 照片用 background-size: cover 鋪滿 W×H 時，整張照片多大、左上角被裁掉多少
-export function coverView(W, H) {
+// 2026-12-10 使用者：大廳改成自己很大的特寫（像手遊大廳），人越多鏡頭越遠。
+//   做法＝把照片連同 3D 一起放大（等於換長鏡頭），透視不變、腳還是踩在照片的地板上。
+//   z＝放大倍數；(fx, fy, fz)＝要對準的球場位置（公尺）；(sx, sy)＝它要出現在畫面哪裡（0～1）。z＝1 就是原本的樣子
+export const ZOOM = { z: 1, fx: -7.5, fy: 1, fz: 0, sx: 0.5, sy: 0.5 };
+function baseView(W, H) {
   const ph = Math.max(H, W / SHOT.aspect), pw = ph * SHOT.aspect;
   return { pw, ph, x: (pw - W) / 2, y: (ph - H) * SHOT.posY };
 }
+// 照片用 background-size: cover 鋪滿 W×H 時（再照 ZOOM 放大），整張照片多大、左上角被裁掉多少
+export function coverView(W, H) {
+  const v0 = baseView(W, H), Z = ZOOM.z; if (!(Z > 1.001)) return v0;
+  const f = projWith(v0, ZOOM.fx, ZOOM.fy, ZOOM.fz), px = f.x + v0.x, py = f.y + v0.y, pw = v0.pw * Z, ph = v0.ph * Z;
+  const k = Math.min(1, (Z - 1) / 0.3);   /* 剛開始放大時從畫面中間放大，慢慢改成對準目標：拉近拉遠的動畫才連續 */
+  const x = ((v0.x + W / 2) * Z - W / 2) * (1 - k) + (px * Z - ZOOM.sx * W) * k, y = ((v0.y + H * SHOT.posY) * Z - H * SHOT.posY) * (1 - k) + (py * Z - ZOOM.sy * H) * k;
+  return { pw, ph, x: Math.max(0, Math.min(pw - W, x)), y: Math.max(0, Math.min(ph - H, y)) };
+}
 // 球場上的一點（公尺）→ 畫面上的位置（px，左上角是 0,0）
-export function project(x, y, z, W, H) {
-  const v = coverView(W, H), dx = x - SHOT.x, dy = y - SHOT.y;
+export function project(x, y, z, W, H) { return projWith(coverView(W, H), x, y, z); }
+function projWith(v, x, y, z) {
+  const dx = x - SHOT.x, dy = y - SHOT.y;
   const depth = dx * Math.cos(pitch) + dy * Math.sin(pitch), up = -dx * Math.sin(pitch) + dy * Math.cos(pitch);
   return { x: (0.5 + z / depth / (2 * tan * SHOT.aspect)) * v.pw - v.x, y: (0.5 - up / depth / (2 * tan)) * v.ph - v.y, scale: v.ph / (2 * tan * depth) };   // scale＝那個距離 1 公尺是幾 px
 }
 
 // 每個站位的球場座標＋畫面位置。視窗太窄時把兩側的人往中間收、下面被擋住時整隊往球網退，所有人都完整看得到。
 //   inset：left／right＝左右被隊友卡片（手機）、積分賽卡片擋住的寬度、bottom＝下面被擋住的高度、center＝只有一個人時站到沒被擋住的區域中間（手機）
-export function spotLayout(mode, W, H, { count = Infinity, left = 0, right = 0, bottom = 0, center = false, stances = [] } = {}) {
+export function spotLayout(mode, W, H, { count = Infinity, left = 0, right = 0, bottom = 0, center = false, stances = [], noBack = false } = {}) {
   const base = (SPOTS[mode] || SPOTS['2v2']).slice(0, count);
   if (!(W > 0 && H > 0) || !base.length) return [];
   let back = 0;
   const nearest = Math.min(...base.map((p, i) => p[0] - (REACH[stances[i]?.type] || 0.15)));   // 最靠近鏡頭的腳
-  while (back < 5 && project(nearest + back, 0, 0, W, H).y > H - bottom - 12) back += 0.05;
+  while (!noBack && back < 5 && project(nearest + back, 0, 0, W, H).y > H - bottom - 12) back += 0.05;   /* noBack＝特寫：腳可以切掉，不用整隊往後退 */
   const at = base.map(([x, z]) => [x + back, z]), half = 0.36;   // 一個人的半寬（公尺）
   if (center && at.length === 1) {
     const s = project(at[0][0], 0, 0, W, H); at[0][1] = ((left + W - right) / 2 - s.x) / s.scale;
   } else {
     let kl = 1, kr = 1;
-    for (const [x, z] of at) {
-      const c = project(x, 0, 0, W, H), need = (Math.abs(z) + half) * c.scale;
+    for (const [i, [x, z]] of at.entries()) {
+      const c = project(x, 0, 0, W, H), need = (Math.abs(z) + half + (SIT_TYPES.includes(stances[i]?.type) ? 0.55 : 0)) * c.scale;   /* 坐著的人腿往旁邊伸：多留一點 */
       if (z < 0) kl = Math.min(kl, Math.max(0.2, (c.x - 8) / need)); else if (z > 0) kr = Math.min(kr, Math.max(0.2, (W - right - 8 - c.x) / need));
     }
     for (const p of at) p[1] *= p[1] < 0 ? kl : kr;
