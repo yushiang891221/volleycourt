@@ -710,8 +710,8 @@ export function createAi(G) {
     if (n === 7) return ids.find((id) => G.vm6Idx(id) === 4) || null;   // 後排 5 號位
     return null;
   }
-  // 12-10 使用者：電腦比較常舉給真人打 → 75%（以前 55%、而且有好幾個真人時永遠給同一個），幾個真人照權重抽
-  const HUMAN_SET = 0.75;
+  // 12-10 使用者：電腦比較常舉給真人打 → 80%（以前 55%、而且有好幾個真人時永遠給同一個），幾個真人照權重抽
+  const HUMAN_SET = 0.8;
   function vmPickHuman(opt) {
     const human = opt.filter((q) => !G.VM.ai.has(q[1]));
     if (!human.length || G.gameRandom() >= HUMAN_SET) return null;
