@@ -2014,7 +2014,10 @@ const fmt1 = (n) => (Math.round(n * 10) / 10).toLocaleString('zh-TW');
 const host = $('canvas-host');
 // 2026-12-07 手機發燙：畫面都經過後製（composer）畫在暗處再貼上來，螢幕這層的反鋸齒（antialias）沒有作用、只多耗電 → 關掉；鋸齒由最後的 SMAA 處理
 const renderer = new THREE.WebGLRenderer({ antialias: false });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+// 12-11 錯誤紀錄：「WebGL 被收回（顯示記憶體不足）」96119e1 之後幾乎都是 iPad（1180 寬）——平板也算手機（pointer coarse），螢幕大、畫的點數約手機 2.6 倍 →
+//   大螢幕觸控（平板）解析度最多 1 倍、不開角落陰影（GTAO 要三張全畫面暫存圖），手機、電腦不變
+const BIG_TOUCH = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) >= 700;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -2177,10 +2180,10 @@ function renderScene() {
 }
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
-const prFor = (q) => Math.min(window.devicePixelRatio || 1, q === 'high' ? 1.5 : PHONE_VIEW ? 1.25 : 1);
+const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : q === 'high' ? 1.5 : PHONE_VIEW ? 1.25 : 1);
 let gameLowRes = false;
 function applyQuality(save) {
-  gtao.enabled = quality === 'high';
+  gtao.enabled = quality === 'high' && !BIG_TOUCH;
   renderer.setPixelRatio(prFor(quality));
   const ss = quality === 'high' && !PHONE_VIEW ? 2048 : 1024;   /* 12-10 手機、平板常被收回 WebGL（顯示記憶體不足）：陰影圖最多 1024（2048 要多 12 MB 以上） */
   sun.shadow.mapSize.set(ss, ss);
@@ -19201,7 +19204,11 @@ function fpsTick(now) {
   FPS.el.hidden = false; if (FPS.last) FPS.worst = Math.max(FPS.worst, now - FPS.last); FPS.last = now; FPS.n++;
   if (!FPS.t0) FPS.t0 = now; else if (now - FPS.t0 >= 500) { FPS.el.textContent = `FPS ${Math.round(FPS.n * 1000 / (now - FPS.t0))}・最慢一格 ${Math.round(FPS.worst)} ms` + netStatLine(now - FPS.t0); FPS.n = 0; FPS.t0 = now; FPS.worst = 0; }
 }
-import('./js/friends.js').then(({ startBadge }) => startBadge(() => ROOM?.snapshot.flow.phase === 'playing'));
+/* 12-11 錯誤紀錄：iPhone 進場 1～3 秒偶爾「Importing a module script failed」（同時 player-social.css 載不到＝好友模組這條）以前沒接住 →
+   接住、3 秒後換網址再試一次；還是不行就記下是好友模組（好友紅點不影響打球） */
+const startFriends = (n) => import(n ? './js/friends.js?r=' + n : './js/friends.js').catch((e) => { if (!n) setTimeout(() => startFriends(1), 3000); else globalThis.errReport?.note('load', '好友模組載不到（friends.js）', { err: String((e && e.message) || e) }); return null; })
+  .then((m) => m?.startBadge(() => ROOM?.snapshot.flow.phase === 'playing'));
+startFriends(0);
 // 2026-12-07 手機發燙：90／120Hz 螢幕的手機以前每秒畫 90～120 張 → 手機最多 60 張（電腦不限）；陰影隔一張才重算；面板（dialog）蓋住球場時每秒只畫 8 張
 const PHONE_PACE = { next: 0, paint: 0, shadow: 0 };
 const panelCovers = () => { try { return !!document.querySelector('dialog:modal'); } catch (e) { return !!document.querySelector('dialog[open]'); } };

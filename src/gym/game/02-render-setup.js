@@ -2,7 +2,10 @@
 const host = $('canvas-host');
 // 2026-12-07 手機發燙：畫面都經過後製（composer）畫在暗處再貼上來，螢幕這層的反鋸齒（antialias）沒有作用、只多耗電 → 關掉；鋸齒由最後的 SMAA 處理
 const renderer = new THREE.WebGLRenderer({ antialias: false });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+// 12-11 錯誤紀錄：「WebGL 被收回（顯示記憶體不足）」96119e1 之後幾乎都是 iPad（1180 寬）——平板也算手機（pointer coarse），螢幕大、畫的點數約手機 2.6 倍 →
+//   大螢幕觸控（平板）解析度最多 1 倍、不開角落陰影（GTAO 要三張全畫面暫存圖），手機、電腦不變
+const BIG_TOUCH = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) >= 700;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -165,10 +168,10 @@ function renderScene() {
 }
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
-const prFor = (q) => Math.min(window.devicePixelRatio || 1, q === 'high' ? 1.5 : PHONE_VIEW ? 1.25 : 1);
+const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : q === 'high' ? 1.5 : PHONE_VIEW ? 1.25 : 1);
 let gameLowRes = false;
 function applyQuality(save) {
-  gtao.enabled = quality === 'high';
+  gtao.enabled = quality === 'high' && !BIG_TOUCH;
   renderer.setPixelRatio(prFor(quality));
   const ss = quality === 'high' && !PHONE_VIEW ? 2048 : 1024;   /* 12-10 手機、平板常被收回 WebGL（顯示記憶體不足）：陰影圖最多 1024（2048 要多 12 MB 以上） */
   sun.shadow.mapSize.set(ss, ss);

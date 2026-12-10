@@ -56,7 +56,11 @@ function fpsTick(now) {
   FPS.el.hidden = false; if (FPS.last) FPS.worst = Math.max(FPS.worst, now - FPS.last); FPS.last = now; FPS.n++;
   if (!FPS.t0) FPS.t0 = now; else if (now - FPS.t0 >= 500) { FPS.el.textContent = `FPS ${Math.round(FPS.n * 1000 / (now - FPS.t0))}・最慢一格 ${Math.round(FPS.worst)} ms` + netStatLine(now - FPS.t0); FPS.n = 0; FPS.t0 = now; FPS.worst = 0; }
 }
-import('./js/friends.js').then(({ startBadge }) => startBadge(() => ROOM?.snapshot.flow.phase === 'playing'));
+/* 12-11 錯誤紀錄：iPhone 進場 1～3 秒偶爾「Importing a module script failed」（同時 player-social.css 載不到＝好友模組這條）以前沒接住 →
+   接住、3 秒後換網址再試一次；還是不行就記下是好友模組（好友紅點不影響打球） */
+const startFriends = (n) => import(n ? './js/friends.js?r=' + n : './js/friends.js').catch((e) => { if (!n) setTimeout(() => startFriends(1), 3000); else globalThis.errReport?.note('load', '好友模組載不到（friends.js）', { err: String((e && e.message) || e) }); return null; })
+  .then((m) => m?.startBadge(() => ROOM?.snapshot.flow.phase === 'playing'));
+startFriends(0);
 // 2026-12-07 手機發燙：90／120Hz 螢幕的手機以前每秒畫 90～120 張 → 手機最多 60 張（電腦不限）；陰影隔一張才重算；面板（dialog）蓋住球場時每秒只畫 8 張
 const PHONE_PACE = { next: 0, paint: 0, shadow: 0 };
 const panelCovers = () => { try { return !!document.querySelector('dialog:modal'); } catch (e) { return !!document.querySelector('dialog[open]'); } };
