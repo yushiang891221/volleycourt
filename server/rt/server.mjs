@@ -139,12 +139,13 @@ function roomJoin(ws, name, id, player, b = false) {
       if (m.t === 'st' && set.size >= ST_BATCH_MIN) relaySt(set, ws, cleanPeer(m.d));
       else if (m.t !== 'match-frame-ack') cast(set, ws, { k: 'm', t: m.t, d: m.t === 'st' ? cleanPeer(m.d) : m.d, f: me.id });
       const h = hosts.get(name); if (h && (h.running || m.t === 'room-match-sync')) h.receive(m.t, m.d, me.id);
+      if (m.t === 'room-match-sync' && m.d?.stalled && ws.bufferedAmount > 0) console.log('[比賽]', name, '收不到資料時伺服器還沒送出去的量', me.id, ws.bufferedAmount);   // 12-10 查手機下行卡住：是伺服器塞住還是路上掉包
     }
   });
   ws.on('close', (code) => {
     set.delete(ws);
     const me = ws.meta;
-    if (rankedRooms.get(name) && hosts.get(name)?.running && !me.replaced) { const g = hosts.get(name).g; console.log('[積分]', name, '比賽中斷線', me.id, code, JSON.stringify({ at: new Date().toISOString(), sc: g.VM.sc, ph: g.VM.phase })); }
+    if (rankedRooms.get(name) && hosts.get(name)?.running && !me.replaced) { const g = hosts.get(name).g; console.log('[積分]', name, '比賽中斷線', me.id, code, JSON.stringify({ at: new Date().toISOString(), sc: g.VM.sc, ph: g.VM.phase, buf: ws.bufferedAmount })); }   // buf：還卡在伺服器沒送出去的資料（查手機下行卡住）
     leftMidMatch(name, set, me);
     { const rk2 = rankedRooms.get(name); if (rk2?.result && me.id) againCheck(name, set, rk2, againTeam(rk2, me.id)); }   // 還沒選就離開：同隊其他人都選好了就不用再等
     if (me.d && !me.replaced && ![...set].some(o => o.meta.id === me.id)) cast(set, ws, { k: 'p', a: 'leave', id: me.id, d: {} });

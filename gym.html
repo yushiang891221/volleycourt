@@ -8526,15 +8526,18 @@ async function cfTransport(room, cid, base) {
     try { ws = await open(); if (closed) { ws.close(1000, 'bye'); return; } tries = 0; keepAlive(); if (mine) ws.send(JSON.stringify({ k: 'enter', d: mine })); ws.send(JSON.stringify({ k: 'm', t: 'room-match-sync', d: {} })); if (mainNet && NET.on) renderMpList(); } catch (e) { reconnect(); }
   };
   const keepAlive = () => {
-    clearInterval(ping); lastMessage = Date.now();
+    clearInterval(ping); lastMessage = Date.now(); let tick = 0;
     ping = setInterval(() => {
       if (!ws || closed) return;
-      if (Date.now() - lastMessage > 12000) {
+      /* 12-10 錯誤紀錄：iPhone 比賽中「12 秒沒有回應」——台北紀錄：手機送得上來、伺服器送下去的卡住（TCP 重傳），換一條新連線 0.1 秒就好。
+         伺服器裁判的比賽每 0.4 秒內一定有畫格：比賽中 5 秒沒收到任何東西就換新連線（分頁在背景時計時器不準，照舊 12 秒） */
+      const live = mainNet && VM.on && VM.hostId === SRV_ID && !VM.srvDone && VM.phase !== 'over' && !(typeof document !== 'undefined' && document.hidden);
+      if (Date.now() - lastMessage > (live ? 5000 : 12000)) {
         // TCP 可能仍顯示 OPEN，資料卻卡在重傳；不能只等瀏覽器的 close 事件。
-        const stale = ws; ws = null; stale.close(4000, 'heartbeat timeout'); if (mainNet) globalThis.errReport?.note('net', '比賽連線 12 秒沒有回應（心跳逾時）', { vm: VM.on ? 1 : 0 }); reconnect(); return;
+        const stale = ws; ws = null; stale.close(4000, 'heartbeat timeout'); if (mainNet) globalThis.errReport?.note('net', live ? '比賽中 5 秒沒收到伺服器資料，換新連線' : '比賽連線 12 秒沒有回應（心跳逾時）', { vm: VM.on ? 1 : 0 }); reconnect(); return;
       }
-      if (ws.readyState === 1) ws.send('ping');
-    }, 4000);
+      if (++tick % 4 === 0 && ws.readyState === 1) ws.send('ping');
+    }, 1000);
   };
   ws = await open(); keepAlive();
   return {
