@@ -116,7 +116,7 @@ function vmMkAi(id, team, name, color, ch) {
   VM.ai.set(id, a); VM.names[id] = name; return a;
 }
 function vmStop(silent) {
-  if (!silent && ROOM) { if (ROOM.isHost) ROOM.end(); return; }
+  if (!silent && ROOM) { if (ROOM.isHost && !netRanked()) ROOM.end(); return; }   /* 積分賽由伺服器打到完，不能由房主結束 */
   VM.netPaused = false;
   if (!VM.on) return;
   if (VM.watchBall) { VM.watchBall.m.removeFromParent(); const i = balls.indexOf(VM.watchBall); if (i >= 0) balls.splice(i, 1); }

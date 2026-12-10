@@ -123,6 +123,9 @@ function roomJoin(ws, name, id, player, b = false) {
         }
         return;
       }
+      // 12-10 使用者：積分賽有人按「結束比賽」整個動不了——房主的網頁把房間退回等待，伺服器那場照打（不收 srv-stop）→ 大家卡住。
+      //   還沒打完的積分賽不轉送「退回等待」（舊版網頁還有那個按鈕）；打完（rk.result）之後照常
+      if (m.t === 'room-settings' && m.d?.e === 'state' && m.d.flow?.phase === 'waiting' && rankedRooms.get(name) && !rankedRooms.get(name).result && hosts.get(name)?.running) { console.log('[積分]', name, '比賽還沒打完，不理會退回等待', me.id); return; }
       if (m.t === 'srv-stop') {
         // 2026-11-20：積分賽只認伺服器的結果——網頁以為伺服器斷線送來的停止一律不理（以前會被停掉、網頁改在自己電腦打，比分就對不上）
         if (rankedRooms.has(name)) { console.log('[積分]', name, '不理會網頁送來的 srv-stop', me.id); return; }
