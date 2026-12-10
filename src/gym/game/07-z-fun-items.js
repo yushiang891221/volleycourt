@@ -126,7 +126,7 @@ function itSfx(kind, pos) {
   if (typeof SFX === 'undefined' || !SFX.on) return;
   try {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const ac = SFX.ctx; if (ac.state === 'suspended') ac.resume();
+    const ac = SFX.ctx; sfxWake(ac);
     const bus = sfxBus(ac), v = ac.createGain(); let vol = 1, pan = 0;
     if (pos) {
       const d = pos.distanceTo(camera.position); vol = clamp(1.2 - d / 20, 0.15, 1);

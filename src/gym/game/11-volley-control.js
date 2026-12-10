@@ -331,6 +331,19 @@ function vbParts(dt) {
 //   3. 碰到的東西：前臂墊球的悶擊、手掌扣球的響亮拍擊、手指舉球幾乎沒聲音、木地板的低頻「咚」、網繩的「嗡」
 // 全部再過一個鐵皮球館的殘響（約 2 秒，越遠殘響比例越高）。真實比賽錄音裡擊球的主要能量在 150～300 Hz、後面拖著長殘響
 const SFX = { on: true, ctx: null, floorT: 0, bus: null, noise: null };
+// 12-10：iPad 有時不准開音效裝置（resume 被拒「Failed to start the audio device」）→ 接住錯誤，等玩家下一次點畫面或按鍵再試，不讓錯誤丟出來
+function sfxWake(ac) {
+  if (!ac || ac.state === 'running' || ac.state === 'closed' || SFX.waking) return;
+  SFX.waking = true;
+  let p; try { p = ac.resume(); } catch (e) { p = Promise.reject(e); }
+  Promise.resolve(p).then(() => { SFX.waking = false; if (ac.state !== 'running') sfxWakeLater(ac); }, () => { SFX.waking = false; sfxWakeLater(ac); });
+}
+function sfxWakeLater(ac) {
+  if (SFX.wakeWait) return; SFX.wakeWait = true;
+  const ev = ['pointerdown', 'touchend', 'keydown'];
+  const go = () => { SFX.wakeWait = false; for (const t of ev) removeEventListener(t, go, true); sfxWake(ac); };
+  for (const t of ev) addEventListener(t, go, true);
+}
 const SFX_TOUCH = new Set(['spike', 'serve', 'hit', 'tip', 'block', 'bump', 'set']);   // 碰到球的聲音
 SFX.on = !VBSettings.values.mute;
 function sfxNoise(ac, dur, shape = 3) { const len = Math.max(1, Math.floor(ac.sampleRate * dur)), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (fxRandom() * 2 - 1) * Math.pow(1 - i / len, shape); return buf; }
@@ -369,7 +382,7 @@ function sfx(kind, q = 1, pos) {
   if (!SFX.on) return;
   try {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const ac = SFX.ctx; if (ac.state === 'suspended') ac.resume();
+    const ac = SFX.ctx; sfxWake(ac);
     // 位置：越遠越小聲、殘響比例越高；在左邊就偏左聲道
     let vol = 1, pan = 0;
     //   碰球聲（扣、發、舉、墊、攔）在球館裡整場都聽得清楚：最小 0.6（以前一律 1.2－d/20，對面底線發球只剩 0.25、幾乎全是回音，聽起來像沒出聲）
@@ -432,7 +445,7 @@ function emoVoice(key, x, z, dur) {
   if (!EMO_VOICE[key] || !SFX.on) return;
   try {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const ac = SFX.ctx; if (ac.state === 'suspended') ac.resume();
+    const ac = SFX.ctx; sfxWake(ac);
     const vc = SFX.voice || (SFX.voice = {});
     const buf = vc[key] || (vc[key] = fetch(`assets/sfx/emote-${key}.mp3?v=3`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).catch((e) => { delete vc[key]; throw e; }));   /* 載入失敗下次再抓 */
     const t0 = performance.now();

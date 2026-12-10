@@ -339,7 +339,7 @@ function rpStream(cv, music) {
   const stream = cv.captureStream(30), parts = [];
   try {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const ac = SFX.ctx, dest = ac.createMediaStreamDestination(); if (ac.state === 'suspended') ac.resume();
+    const ac = SFX.ctx, dest = ac.createMediaStreamDestination(); sfxWake(ac);
     if (SFX.on) { const tap = ac.createGain(); tap.gain.value = 0.9; sfxBus(ac).master.connect(tap).connect(dest); parts.push(() => tap.disconnect()); }
     if (music) {
       const a = new Audio('assets/bgm/lobby-theme.mp3?v=2'); a.loop = true; a.crossOrigin = 'anonymous';
