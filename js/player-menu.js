@@ -52,8 +52,9 @@ document.addEventListener('contextmenu', event => {
   if (name) openPlayerMenu(event, name.dataset.player);
 });
 // 12-07 使用者：手機沒有右鍵 → 大廳玩家清單點一下整列就跳出選單（檢視個人檔案、加好友）
+// 12-10 使用者：電腦也改左鍵（網頁按右鍵常跳出瀏覽器自己的選單）→ 電腦、手機都是點一下整列；右鍵照舊可用
 document.addEventListener('click', event => {
-  if (!document.documentElement.classList.contains('m-touch') || menu) return;
+  if (menu) return;
   const row = event.target.closest('#players .player'), name = row?.querySelector('[data-player]');
   if (name && !event.target.closest('button, a, input')) openPlayerMenu(event, name.dataset.player);
 });

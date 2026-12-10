@@ -14,9 +14,11 @@
     ['.lobby-tabs [data-page="custom"]', '自訂房間', '自己開房間，或加入朋友的房間。', 'down'],
     ['#practice', '練習', '新手教學和專項練習。', 'down'],
     ['#tab-team', '球隊', '建立或加入球隊。', 'down'],
-    ['.players.panel .panel-head', '在線玩家', '點名字可以看資料、加好友。', 'right'],
+    ['.players.panel .panel-head', '在線玩家', '點一下玩家可以看資料、加好友。', 'right'],
     ['.m-tb-right .m-tb-btn:has([data-icon="chat"])', '聊天', '大廳聊天室。', 'down'],   // 手機版
     ['.m-tb-right .m-tb-btn:has([data-icon="users"])', '在線玩家', '點名字可以看資料、加好友。', 'down'],   // 手機版
+    ['#more-open', '選單', '系統設定、公告、系統郵件、匿名建議都在這裡。', 'up'],
+    ['#profile-open', '個人檔案', '看自己的等級、戰績和技能專精。', 'up'],
     ['#system-settings', '系統設定', '調整按鍵、畫面品質、視角和音效。', 'up'],
     ['#news-open', '公告', '看最新的公告和活動。', 'up'],
     ['#ach-open', '成就', '完成各種挑戰，領取獎勵和稱號。', 'up'],

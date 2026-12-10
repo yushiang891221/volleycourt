@@ -173,7 +173,7 @@ export async function openEquipPanel() {
         </section>
         <section class="eqx-mid"><nav class="eqx-tabs" role="tablist"></nav><div class="eqx-grid"></div><p class="eq-note eqx-hint"></p></section>
         <section class="eqx-right">
-          <div class="eqx-box"><h3>🏅 玩家稱號</h3><div class="eqx-badge"><button type="button" data-tt="-1" aria-label="上一個">‹</button><div><div class="eqx-medal">🏆</div><b data-tt-name>不顯示稱號</b><small data-tt-desc></small></div><button type="button" data-tt="1" aria-label="下一個">›</button></div><button type="button" class="eqx-apply" data-tt-apply>套用這個稱號</button></div>
+          <!-- 12-10 使用者：玩家稱號搬到「個人檔案 → 主頁」（js/public-profile.js） -->
           <div class="eqx-box"><h3>✨ 炫技輪盤（T）</h3><div class="eqx-wheel"></div></div>
         </section>
       </div></form>`;
@@ -186,7 +186,7 @@ export async function openEquipPanel() {
     d.querySelector('.eqx-mtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-mt]'); if (!b) return; d.dataset.mt = b.dataset.mt; for (const x of d.querySelectorAll('[data-mt]')) x.setAttribute('aria-selected', String(x === b)); d._live?.redraw?.(); });
   }
   let slotPick = -1;   // 12-07 輪盤：先點一格（0 左、1 右、2 上、3 下），再到「炫技」分頁點要放的動作
-  let tab = 'jersey', ang = 0, prog = P.cachedProgress() || {}, team = undefined, ttIdx = 0, history = [];
+  let tab = 'jersey', ang = 0, prog = P.cachedProgress() || {}, team = undefined, history = [];
   const setErr = (t) => { $q('.eqx-err').textContent = t || ''; };
   if (!d._live) { d._live = livePreview($q('.eqx-img'), null);   /* 12-06：透明底，後面是橘底網點＋米白大圓（css/theme-playone-dialogs.css） */ d.addEventListener('close', () => { d._live?.dispose(); d._live = null; }, { once: true }); }   // 關面板就釋放 WebGL，下次開再建（換新畫布）
   const drawStage = () => { try { d._live.rebuild(myLookCode()); } catch { setErr('角色預覽載入失敗'); } };
@@ -235,11 +235,7 @@ export async function openEquipPanel() {
     const mailDate = prog.welcome_mail_claimed_at ? new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(prog.welcome_mail_claimed_at)) : '';
     return Object.entries(P.EMOTES).filter(([k, e]) => !e.mail || P.emoteUnlocked(k, prog)).map(([k, e]) => ({ k, e, ok: P.emoteUnlocked(k, prog), title: e.mail ? `${mailDate} 領取` : e.lv ? `Lv${e.lv} 解鎖` : e.ach ? `成就「${P.ACHIEVEMENTS[e.ach].name}」解鎖` : '一開始就有' }));
   };
-  const unlockedTitles = () => [null, ...Object.keys(P.ACHIEVEMENTS).filter((k) => (prog.achievements || []).includes(k))];
   const drawRight = () => {
-    const list = unlockedTitles(); ttIdx = Math.max(0, list.indexOf(prog.title || null)); if (ttIdx < 0) ttIdx = 0;
-    const showTitle = () => { const k = list[ttIdx], a = k && P.ACHIEVEMENTS[k]; $q('[data-tt-name]').textContent = a ? a.title : '不顯示稱號'; $q('[data-tt-desc]').textContent = a ? `${a.name}：${a.desc}` : `已解鎖 ${list.length - 1} 個稱號`; $q('.eqx-medal').textContent = a ? '🏆' : '🔘'; const cur = (prog.title || null) === k; $q('[data-tt-apply]').textContent = cur ? '✓ 使用中' : '套用這個稱號'; $q('[data-tt-apply]').disabled = cur; };
-    d._showTitle = showTitle; d._titles = list; showTitle();
     const w = P.myWheel(), slots = ['左', '右', '上', '下'];
     $q('.eqx-wheel').innerHTML = `<div class="eqx-hub">T</div>${slots.map((t, i) => `<button type="button" class="eqx-slot s${i}${slotPick === i ? ' pick' : ''}" data-slot="${i}" aria-pressed="${slotPick === i}" title="點這格，再到「炫技」分頁選動作"><small>${t}</small><b>${w[i] ? P.wheelInfo(w[i]).icon : '＋'}</b><span>${w[i] ? P.wheelInfo(w[i]).name : '空'}</span></button>`).join('')}`;
   };
@@ -273,8 +269,6 @@ export async function openEquipPanel() {
       else { const eq = readEquip(); eq[k] = i; saveEquip(eq); }
       drawStage(); drawWorn(); drawMid(); return;
     }
-    if (b.dataset.tt) { const n = d._titles.length; ttIdx = (ttIdx + (+b.dataset.tt) + n) % n; d._showTitle(); return; }
-    if (b.hasAttribute('data-tt-apply')) { try { await P.setTitle(d._titles[ttIdx]); prog = P.cachedProgress() || prog; setErr(''); } catch (x) { setErr((x && x.message) || '套用稱號失敗'); } drawRight(); drawInfo(); return; }
     if (b.dataset.slot != null) {   // 先選輪盤的一格（空格一律從第一個空的開始放，輪盤不留洞）
       const w = P.myWheel(); let n = +b.dataset.slot; if (n > w.length) n = w.length;
       slotPick = slotPick === n ? -1 : n; tab = 'spray';
@@ -311,26 +305,27 @@ export async function openEquipPanel() {
 }
 
 // WEB-010 成就系統：左＝選中系列的詳情與每一階進度；右＝名字框（等級、成就點數、稱號）、分類分頁、系列清單（開房比賽才會累積）
+// 12-10 使用者：成就系統改成「個人檔案」的一個分頁（js/public-profile.js）→ 底下「成就系統」鈕直接開自己個人檔案的成就分頁
+export const ACH_COLS = '<div class="ach-cols"><section class="ach-detail"></section><section class="ach-right"><div class="ach-me"></div><nav class="ach-cats" role="tablist"></nav><div class="ach-series"></div></section></div>';
 export async function openAchievementPanel() {
   if (!document.getElementById('lobby-shell') || editing) return;
-  let d = document.getElementById('ach-panel');
-  if (!d) {
-    d = document.createElement('dialog'); d.id = 'ach-panel'; d.setAttribute('aria-labelledby', 'ach-title');
-    d.innerHTML = '<form method="dialog"><header class="ach-top"><button class="ach-back" aria-label="關閉">←</button><h2 id="ach-title">成就系統</h2></header><div class="ach-cols"><section class="ach-detail"></section><section class="ach-right"><div class="ach-me"></div><nav class="ach-cats" role="tablist"></nav><div class="ach-series"></div></section></div><p class="ach-tip">💡 新手教學成就依本機教學進度解鎖；比賽成就在開房比賽中累積。解鎖的稱號到「球衣與裝備 → 稱號」套用。</p></form>';
-    document.body.append(d);
-  }
+  const me = window.VBSettings && window.VBSettings.values.nickname; if (!me) return;
+  return (await import('./public-profile.js')).openPublicProfile(me, 'ach');
+}
+// 把成就畫面畫進 d（裡面要有 ACH_COLS）；other＝看別人的檔案（只知道解鎖了哪些，沒有進度）：{ nickname, exp, title, achievements }
+export async function mountAchievements(d, other = null) {
   const P = await import('./progress.js');
-  let cat = 'all', sel = P.ACH_SERIES[0].id, prog = P.cachedProgress() || {};
-  const tutorialDone = P.achProgress('tutorial')[0] === 6;
+  let cat = 'all', sel = P.ACH_SERIES[0].id, prog = other ? { exp: other.exp, title: other.title, achievements: other.achievements || [] } : (P.cachedProgress() || {});
+  const tutorialDone = !other && P.achProgress('tutorial')[0] === 6;
   const got = () => [...new Set([...(prog.achievements || []), ...(tutorialDone ? ['tutorial'] : [])])];
-  const tierPr = (k) => { const pr = P.achProgress(k, prog), ok = got().includes(k); return { ok, cur: pr ? Math.min(pr[0], pr[1]) : ok ? 1 : 0, need: pr ? pr[1] : 1, one: !pr }; };
+  const tierPr = (k) => { if (other) { const ok = got().includes(k); return { ok, cur: ok ? 1 : 0, need: 1, one: true }; } const pr = P.achProgress(k, prog), ok = got().includes(k); return { ok, cur: pr ? Math.min(pr[0], pr[1]) : ok ? 1 : 0, need: pr ? pr[1] : 1, one: !pr }; };
   const seriesPr = (S) => {
     const t = S.tiers.map(tierPr), done = t.filter((x) => x.ok).length, next = t[done];
     const pct = Math.round(((done + (next && !next.one ? next.cur / next.need : 0)) / t.length) * 100);
     return { done, total: t.length, pct, badge: done === t.length ? `${done} / ${t.length} 已完成` : next.one ? `${done} / ${t.length}` : `${next.cur} / ${next.need}` };
   };
   const drawMe = () => {
-    const nick = (window.VBSettings && window.VBSettings.values.nickname) || '球友', lv = P.levelOf(prog.exp), t = prog.title && P.ACHIEVEMENTS[prog.title];
+    const nick = other ? other.nickname : (window.VBSettings && window.VBSettings.values.nickname) || '球友', lv = P.levelOf(prog.exp), t = prog.title && P.ACHIEVEMENTS[prog.title];
     d.querySelector('.ach-me').innerHTML = `<div class="ach-me-ic">🏐</div><div class="ach-me-tx"><b>${esc(nick)}</b><span>Lv${lv}・總成就點數 ${P.achPoints(got())} PT・已解鎖 ${got().length} / ${Object.keys(P.ACHIEVEMENTS).length}</span></div>${t ? `<span class="ach-badge">${esc(t.title)}</span>` : '<span class="ach-badge off">未套用稱號</span>'}`;
   };
   const drawCats = () => { d.querySelector('.ach-cats').innerHTML = P.ACH_CATS.map(([k, name]) => `<button type="button" role="tab" data-cat="${k}" aria-selected="${cat === k}">${name}${k === 'all' ? `（${P.ACH_SERIES.length}）` : ''}</button>`).join(''); };
@@ -344,7 +339,7 @@ export async function openAchievementPanel() {
     const original = P.ACH_SERIES.find((x) => x.id === sel), pr = seriesPr(original), S = P.achVisible(original, pr.done > 0);
     const tiers = S.tiers.map((k, i) => {
       const t = tierPr(k), a = P.achVisible(P.ACHIEVEMENTS[k], t.ok), pct = t.ok ? 100 : Math.round((t.cur / t.need) * 100);
-      const foot = P.ACHIEVEMENTS[k].hidden && !t.ok ? '' : t.ok ? '<div class="ach-t-done">✓ 已達成</div>' : t.one ? '<div class="ach-t-one">一場比賽內達成就解鎖</div>' : `<div class="ach-t-pr"><span>進度：${t.cur} / ${t.need}</span><span>${pct}%</span></div><div class="ach-bar"><i style="width:${pct}%"></i></div>`;
+      const foot = P.ACHIEVEMENTS[k].hidden && !t.ok ? '' : t.ok ? '<div class="ach-t-done">✓ 已達成</div>' : other ? '<div class="ach-t-one">尚未達成</div>' : t.one ? '<div class="ach-t-one">一場比賽內達成就解鎖</div>' : `<div class="ach-t-pr"><span>進度：${t.cur} / ${t.need}</span><span>${pct}%</span></div><div class="ach-bar"><i style="width:${pct}%"></i></div>`;
       return `<div class="ach-t${t.ok ? ' ok' : ''}"><div class="ach-t-h"><span class="ach-t-n">${i + 1}</span><b>${esc(a.name)}</b>${a.title ? `<span class="ach-badge sm">稱號「${esc(a.title)}」</span>` : ''}</div><p>${esc(a.desc)}${k === 'tutorial' ? '' : `・${P.ACH_POINTS[k] || 0} PT`}</p>${foot}</div>`;
     }).join('');
     d.querySelector('.ach-detail').innerHTML = `<div class="ach-hero"><div class="ach-hero-ic">${S.icon}</div><h3>${esc(S.name)}</h3><p>${esc(S.desc)}</p><div class="ach-hero-pr"><span>項目總進度</span><b>${pr.pct}%</b></div><div class="ach-bar big"><i style="width:${pr.pct}%"></i></div></div><div class="ach-tiers-h"><span>階梯式成就進度（點右邊切換項目）</span><b>已達成 ${pr.done} / ${pr.total}</b></div><div class="ach-tiers">${tiers}</div>`;
@@ -356,8 +351,8 @@ export async function openAchievementPanel() {
     drawCats(); drawList(); drawDetail();
   };
   d.querySelector('.ach-series').onclick = (e) => { const b = e.target.closest('[data-s]'); if (!b) return; sel = b.dataset.s; drawList(); drawDetail(); };
-  drawAll(); d.showModal();
-  prog = (await P.loadProgress()) || prog; drawAll();
+  drawAll();
+  if (!other) { prog = (await P.loadProgress()) || prog; drawAll(); }
 }
 // WEB-010 球隊（Lv10 解鎖）：建立／用邀請碼加入、成員名單、隊長設計球衣並取名、穿上球隊球衣、離開
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

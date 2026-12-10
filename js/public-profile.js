@@ -2,6 +2,17 @@ import { authMode, getAccountService } from './auth.js';
 import { formatOnline } from './online-time.js';
 import { bindFriendAction } from './player-menu.js';
 
+// 12-10 使用者：個人檔案分四個分頁（主頁＋套用稱號／對戰紀錄／能力分級表／成就系統）；樣式在 css/profile-panel.css
+//   底下「個人檔案」鈕（js/lobby-more.js）、大廳點自己名字、「成就系統」鈕（直接開成就分頁）都開這個視窗
+//   對戰紀錄只有自己看得到（match_records 只能讀自己的）→ 看別人的檔案沒有這個分頁
+const pfCss = document.createElement('link'); pfCss.rel = 'stylesheet'; pfCss.href = new URL('../css/profile-panel.css?v=1210', import.meta.url).href; document.head.append(pfCss);
+const TABS = [['home', '主頁'], ['matches', '對戰紀錄'], ['mastery', '能力分級表'], ['ach', '成就系統']];
+const FUN = { dark: '關燈', cloth: '黑布', items: '道具' };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmtDay = (t) => { try { return new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(t)); } catch { return ''; } };
+/* 本機測試用假資料（只在 localhost 有效）：globalThis.__vbProfileFake = { data, online, matches } */
+const fakeData = () => (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && globalThis.__vbProfileFake) || null;
+
 const grades = ['E','D','C','B','B+','A','A+','S','S+'];
 // 門檻拉開（2026-11-19 使用者反映原本 0/1/10/30/100… 太快達成）；攔網本來就少，另用一組較低的門檻
 const thresholds = [0, 1, 30, 150, 400, 1000, 2500, 5000, 10000];
@@ -18,7 +29,7 @@ const SKILLS = [
 function masteryPanel(stats) {
   const section = document.createElement('section');
   section.className = 'profile-mastery';
-  section.innerHTML = '<h3>四項技能專精</h3><div class="pm-legend"><span class="pm-t-ce">C–E<small>入門</small></span><span class="pm-t-b">B<small>穩定</small></span><span class="pm-t-a">A<small>進階</small></span><span class="pm-t-s">S<small>頂尖</small></span></div><div class="pm-grid"></div>';
+  section.innerHTML = '<div class="pm-legend"><span class="pm-t-ce">C–E<small>入門</small></span><span class="pm-t-b">B<small>穩定</small></span><span class="pm-t-a">A<small>進階</small></span><span class="pm-t-s">S<small>頂尖</small></span></div><div class="pm-grid"></div>';
   const grid = section.querySelector('.pm-grid');
   for (const [name, key, metric, lines] of SKILLS) {
     const card = document.createElement('article'); card.className = 'pm-card';
@@ -43,39 +54,149 @@ function masteryPanel(stats) {
   return section;
 }
 
-export async function openPublicProfile(nickname) {
-  // 加好友按鈕放右上角、關閉鈕旁邊（2026-11-18 使用者要求；原本在最下面要捲到底才看得到）
-  const dialog = document.createElement('dialog'); dialog.className = 'public-profile';
+export async function openPublicProfile(nickname, want = 'home') {
+  document.getElementById('profile-panel')?.close();
+  // 加好友按鈕放右上角、關閉鈕旁邊（2026-11-18 使用者要求）
+  const dialog = el('dialog', 'public-profile'); dialog.id = 'profile-panel';
   dialog.setAttribute('aria-label', '個人檔案');
-  dialog.innerHTML = '<form method="dialog"><header><h2>個人檔案</h2><div class="pp-acts"><button type="button" data-action hidden></button><button aria-label="關閉">✕</button></div></header></form><p role="status">載入中…</p><div class="profile-body"></div>';
+  const form = el('form', 'pf-wrap'); form.method = 'dialog';
+  const top = el('header', 'pf-top'), tabs = el('nav', 'pf-tabs'), acts = el('div', 'pp-acts');
+  const action = el('button'); action.type = 'button'; action.hidden = true; action.dataset.action = '';
+  const x = el('button', 'pf-x', '✕'); x.setAttribute('aria-label', '關閉');
+  tabs.setAttribute('role', 'tablist'); acts.append(action, x); top.append(el('h2', '', '個人檔案'), tabs, acts);
+  const status = el('p', 'pf-status', '載入中…'); status.setAttribute('role', 'status');
+  const body = el('div', 'pf-body');
+  form.append(top, status, body); dialog.append(form);
   document.body.append(dialog); dialog.addEventListener('close', () => dialog.remove(), { once: true }); dialog.showModal();
-  const status = dialog.querySelector('[role=status]');
   try {
-    if (authMode() !== 'account') { status.textContent = '要登入才能看個人檔案'; return; }
-    const service = await getAccountService();
-    if (!service || !(await service.signedIn())) { status.textContent = '要登入才能看個人檔案'; return; }
-    /* 12-07 遊玩時數（supabase/037）：另外查，還沒執行 037 就不顯示這一行 */
-    const [data, online] = await Promise.all([service.rpc('public_profile', { p_nickname: nickname }), service.rpc('public_online_time', { p_nickname: nickname }).catch(() => null)]);
+    const fake = fakeData();
+    let data, online, service = null;
+    if (fake) ({ data, online } = fake);
+    else {
+      if (authMode() !== 'account') { status.textContent = '要登入才能看個人檔案'; return; }
+      service = await getAccountService();
+      if (!service || !(await service.signedIn())) { status.textContent = '要登入才能看個人檔案'; return; }
+      /* 12-07 遊玩時數（supabase/037）：另外查，還沒執行 037 就不顯示這一行 */
+      [data, online] = await Promise.all([service.rpc('public_profile', { p_nickname: nickname }), service.rpc('public_online_time', { p_nickname: nickname }).catch(() => null)]);
+    }
     if (!dialog.open) return;
     if (!data) { status.textContent = '找不到這個暱稱'; return; }
     const [P, character, avatars] = await Promise.all([import('./progress.js'), import('./character-panel.js'), import('./avatar-toy.js')]);
     if (!dialog.open) return;
-    const body = dialog.querySelector('.profile-body');
-    const img = document.createElement('img'); img.alt = `${data.nickname} 的角色`; img.width = 240; img.height = 300;
-    const info = document.createElement('section');
-    const unlocked = [...new Set(data.achievements || [])].filter(id => P.ACHIEVEMENTS[id]);
-    for (const text of [data.nickname, `Lv${P.levelOf(data.exp)}`, `稱號　${P.ACHIEVEMENTS[data.title]?.title || '未套用'}`, `球隊　${data.team_name || '未加入'}`, `勝場 ${data.wins || 0} ／ 敗場 ${data.losses || 0}`, ...(online == null ? [] : [`遊玩時數　${formatOnline(online)} 小時`]), `成就 ${unlocked.length} ／ ${Object.keys(P.ACHIEVEMENTS).length}`]) {
-      const line = document.createElement('p'); line.textContent = text; info.append(line);
-    }
-    const achievements = document.createElement('ul'); achievements.className = 'profile-achievements';
-    for (const id of unlocked) {
-      const item = document.createElement('li'); item.textContent = `${P.ACH_SERIES.find(series => series.tiers.includes(id))?.icon || '🏆'} ${P.ACHIEVEMENTS[id].name}`; achievements.append(item);
-    }
-    info.append(achievements); body.append(img, info, masteryPanel(data.mastery)); status.textContent = '';
-    const action = dialog.querySelector('[data-action]'); action.hidden = false;
-    if (nickname === globalThis.VBSettings?.values.nickname) action.hidden = true;
-    else await bindFriendAction(action, nickname, () => dialog.close());
-    try { await avatars.preloadAvatars(); if (dialog.open) character.preview(img, data.appearance || '', { jersey: data.team_jersey || null }); }
-    catch { status.textContent = '角色預覽載入失敗'; }
+    const self = nickname === globalThis.VBSettings?.values.nickname;
+    status.textContent = '';
+    if (self) action.hidden = true;
+    else { action.hidden = false; bindFriendAction(action, nickname, () => dialog.close()).catch((e) => { action.textContent = e.message; action.disabled = true; }); }
+    const list = TABS.filter(([k]) => self || k !== 'matches');
+    const pages = {}, make = {
+      home: () => homePage(data, online, self, P, character, avatars),
+      matches: () => matchesPage(fake, service),
+      mastery: () => { const w = el('div', 'pf-mastery'); w.append(masteryPanel(data.mastery)); return w; },
+      ach: () => {
+        const w = el('div', 'ach-embed' + (document.documentElement.classList.contains('m-touch') ? ' m-full' : '')); w.id = 'ach-panel';
+        w.innerHTML = character.ACH_COLS;   // 固定的版面，沒有玩家文字
+        character.mountAchievements(w, self ? null : { nickname: data.nickname, exp: data.exp, title: data.title, achievements: data.achievements || [] }).catch(() => { w.textContent = '成就載入失敗'; });
+        return w;
+      },
+    };
+    const show = (k) => {
+      for (const b of tabs.children) b.setAttribute('aria-selected', String(b.dataset.tab === k));
+      for (const [key, page] of Object.entries(pages)) page.hidden = key !== k;
+      if (!pages[k]) { pages[k] = make[k](); body.append(pages[k]); }
+      dialog.dataset.tab = k; body.scrollTop = 0;
+    };
+    for (const [k, name] of list) { const b = el('button', '', name); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.tab = k; b.onclick = () => show(k); tabs.append(b); }
+    show(list.some(([k]) => k === want) ? want : 'home');
   } catch (error) { status.textContent = error.message || '個人檔案載入失敗'; }
+}
+
+// 主頁：角色、等級、戰績；自己的檔案多一塊「玩家稱號」（12-10 從球衣與裝備搬過來）
+function homePage(data, online, self, P, character, avatars) {
+  const page = el('div', 'pf-home');
+  const fig = el('div', 'pf-fig'), img = el('img'); img.alt = `${data.nickname} 的角色`; img.width = 240; img.height = 300; fig.append(img);
+  const info = el('section', 'pf-info');
+  const id = el('div', 'pf-id'), lv = el('span', 'pf-lv', 'Lv'); lv.append(el('b', '', String(P.levelOf(data.exp))));
+  const badge = el('span', 'pf-badge'), setBadge = (k) => { const t = P.ACHIEVEMENTS[k]?.title; badge.textContent = t || '未套用稱號'; badge.classList.toggle('off', !t); };
+  setBadge(data.title); id.append(lv, el('b', 'pf-nick', data.nickname), badge);
+  const expv = P.expInLevel(data.exp || 0), exp = el('div', 'pf-exp'), track = el('span', 'pf-track'), fill = el('i');
+  fill.style.width = Math.min(100, expv / P.EXP_PER_LEVEL * 100) + '%'; track.append(fill); exp.append(track, el('small', '', `${expv} / ${P.EXP_PER_LEVEL}`));
+  const wins = data.wins || 0, losses = data.losses || 0, games = wins + losses;
+  const unlocked = [...new Set(data.achievements || [])].filter((k) => P.ACHIEVEMENTS[k]).length;
+  const stats = el('dl', 'pf-stats');
+  for (const [k, v] of [['勝場', wins], ['敗場', losses], ['勝率', games ? Math.round(wins / games * 100) + '%' : '—'], ['成就', `${unlocked} / ${Object.keys(P.ACHIEVEMENTS).length}`], ['球隊', data.team_name || '未加入'], ...(online == null ? [] : [['遊玩時數', `${formatOnline(online)} 小時`]])]) {
+    const box = el('div'); box.append(el('dt', '', k), el('dd', '', String(v))); stats.append(box);
+  }
+  info.append(id, exp, stats);
+  if (self) info.append(titlePicker(P, data, setBadge));
+  page.append(fig, info);
+  avatars.preloadAvatars().then(() => { if (img.isConnected) character.preview(img, data.appearance || '', { jersey: data.team_jersey || null }); }).catch(() => { fig.textContent = '角色預覽載入失敗'; });
+  return page;
+}
+
+function titlePicker(P, data, setBadge) {
+  const box = el('section', 'pf-tt'), row = el('div', 'pf-tt-row'), mid = el('div', 'pf-tt-mid');
+  const prev = el('button', 'pf-tt-arrow', '‹'), next = el('button', 'pf-tt-arrow', '›'), apply = el('button', 'pf-tt-apply'), err = el('p', 'pf-tt-err');
+  prev.type = next.type = apply.type = 'button'; prev.setAttribute('aria-label', '上一個稱號'); next.setAttribute('aria-label', '下一個稱號'); err.setAttribute('role', 'status');
+  const name = el('b'), desc = el('small');
+  mid.append(name, desc); row.append(prev, mid, next); box.append(el('h3', '', '玩家稱號'), row, apply, err);
+  const titles = () => [null, ...Object.keys(P.ACHIEVEMENTS).filter((k) => (data.achievements || []).includes(k))];
+  let list = titles(), i = Math.max(0, list.indexOf(data.title || null));
+  const draw = () => {
+    const k = list[i], a = k && P.ACHIEVEMENTS[k], cur = (data.title || null) === k;
+    name.textContent = a ? a.title : '不顯示稱號'; desc.textContent = a ? `${a.name}：${a.desc}` : `已解鎖 ${list.length - 1} 個稱號`;
+    apply.textContent = cur ? '✓ 使用中' : '套用這個稱號'; apply.disabled = cur;
+  };
+  prev.onclick = () => { i = (i - 1 + list.length) % list.length; draw(); };
+  next.onclick = () => { i = (i + 1) % list.length; draw(); };
+  apply.onclick = async () => {
+    apply.disabled = true; err.textContent = '';
+    try { await P.setTitle(list[i]); data.title = list[i]; setBadge(data.title); }
+    catch (x) { err.textContent = (x && x.message) || '套用稱號失敗'; }
+    draw();
+  };
+  draw();
+  return box;
+}
+
+// 對戰紀錄：自己最近 50 場（supabase/004 match_records；伺服器打完寫入）
+function matchesPage(fake, service) {
+  const page = el('div', 'pf-matches'), sum = el('div', 'pf-m-sum'), list = el('div', 'pf-m-list'), note = el('p', 'pf-empty', '載入中…');
+  page.append(sum, list, note);
+  (async () => {
+    const rows = fake ? (fake.matches || []) : await service.myMatches();
+    if (!rows.length) { note.textContent = '還沒有對戰紀錄'; return; }
+    note.remove();
+    const full = rows.filter((r) => !r.payload?.partial), w = full.filter((r) => r.payload?.won).length, mvp = full.filter((r) => r.payload?.perf?.mvp).length;
+    const rts = full.map((r) => r.payload?.perf?.rt).filter(Number.isFinite);
+    for (const [k, v] of [['場數', rows.length], ['勝', w], ['敗', full.length - w], ['勝率', full.length ? Math.round(w / full.length * 100) + '%' : '—'], ['MVP', mvp], ['平均評分', rts.length ? Math.round(rts.reduce((a, b) => a + b, 0) / rts.length) : '—']]) {
+      const c = el('div'); c.append(el('b', '', String(v)), el('small', '', k)); sum.append(c);
+    }
+    for (const r of rows) list.append(matchRow(r));
+  })().catch((e) => { note.textContent = e.message || '對戰紀錄載入失敗'; });
+  return page;
+}
+
+function matchRow(r) {
+  const p = r.payload || {}, f = p.perf || {}, left = !!p.partial;
+  const row = el('article', 'pf-m ' + (left ? 'left' : p.won ? 'won' : 'lost'));
+  row.append(el('span', 'pf-m-res', left ? '離開' : p.won ? '勝' : '敗'));
+  const main = el('div', 'pf-m-main'), line = el('div', 'pf-m-line');
+  const sc = Array.isArray(f.sc) && f.sc.length === 2 ? `${f.sc[0]} : ${f.sc[1]}` : '';
+  if (sc) line.append(el('b', 'pf-m-sc', sc));
+  const tags = [];
+  if (f.n) tags.push(`${f.n} 對 ${f.n}`); else if (f.role) tags.push('6 對 6');
+  if (p.sets > 1) tags.push(`${p.sets} 局`);
+  if (FUN[f.fun]) tags.push(FUN[f.fun]);
+  if (f.vh) tags.push('對真人');
+  for (const t of tags) line.append(el('span', 'pf-m-tag', t));
+  if (f.mvp) line.append(el('span', 'pf-m-tag mvp', 'MVP'));
+  main.append(line, el('small', 'pf-m-time', [fmtDay(r.created_at), p.sec ? `${Math.max(1, Math.round(p.sec / 60))} 分鐘` : ''].filter(Boolean).join('・')));
+  const stats = el('ul', 'pf-m-stats');
+  for (const [k, v] of [['扣球', f.k], ['攔網', f.b], ['發球', f.a], ['助攻', f.as], ['完美接球', p.extra?.p], ['失誤', f.e]]) {
+    const li = el('li'); li.append(el('b', '', String(v | 0)), el('small', '', k)); stats.append(li);
+  }
+  const rt = el('div', 'pf-m-rt'); rt.append(el('b', '', Number.isFinite(f.rt) ? String(f.rt) : '—'), el('small', '', '評分'));
+  const gain = el('div', 'pf-m-gain'); gain.append(el('span', '', `+${r.exp_gain | 0} 經驗`), el('span', '', `+${r.coin_gain | 0} 金幣`));
+  row.append(main, stats, rt, gain);
+  return row;
 }

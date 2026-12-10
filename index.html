@@ -33,6 +33,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/lobby.css?v=1209b">
+  <link rel="stylesheet" href="css/lobby-more.css?v=1210">
   <link rel="stylesheet" href="css/settings.css">
   <link rel="stylesheet" href="css/intro.css">
 <link rel="stylesheet" href="css/theme-playone.css">
@@ -47,7 +48,7 @@
   <script type="module" src="js/session-guard.js"></script>
   <script type="module" src="js/account-line.js"></script>
   <script type="module">import { mountServerBadge } from './js/servers.js'; mountServerBadge(document.getElementById('server-pick'));</script>
-  <script src="js/lobby.js?v=1210c" defer></script>
+  <script src="js/lobby.js?v=1210d" defer></script>
   <link rel="stylesheet" href="css/room-options.css">
   <script src="js/room-options.js" defer></script>
   <script src="js/lobby-guide.js" defer></script>
@@ -113,15 +114,19 @@
   </section>
 </main>
 <footer class="panel"><nav aria-label="系統功能">
+    <div class="foot-more" id="foot-more"><button type="button" id="more-open" aria-haspopup="true" aria-expanded="false" aria-controls="more-menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>選單<i class="more-dot" hidden></i></button>
+    <div class="more-menu" id="more-menu" aria-label="選單">
     <button id="system-settings"><span data-icon="settings"></span>系統設定</button>
     <button id="news-open" aria-haspopup="dialog" aria-controls="lobby-news"><span data-icon="megaphone"></span>公告</button>
+    <button id="mail-open" aria-haspopup="dialog" aria-controls="system-mail"><span data-icon="mail"></span>系統郵件<span id="mail-unread-badge" class="mail-unread-badge" hidden aria-label="未讀郵件數"></span></button>
+    <button id="feedback-open" aria-haspopup="dialog"><span data-icon="chat"></span>匿名建議</button>
+    </div></div>
+    <button id="profile-open" aria-haspopup="dialog"><span data-icon="user"></span>個人檔案</button>
     <button id="ach-open"><span data-icon="trophy"></span>成就系統</button>
     <button id="equip-open"><span data-icon="shirt"></span>球衣與裝備</button>
     <button id="friends-open"><span data-icon="user"></span>好友<b class="fr-badge" id="friends-badge" hidden>0</b></button>
     <button id="team-open" hidden><span data-icon="users"></span>球隊</button>
     <button id="rank-open"><span data-icon="rank"></span>天梯排行榜</button>
-    <button id="feedback-open" aria-haspopup="dialog"><span data-icon="chat"></span>匿名建議</button>
-    <button id="mail-open" aria-haspopup="dialog" aria-controls="system-mail"><span data-icon="mail"></span>系統郵件<span id="mail-unread-badge" class="mail-unread-badge" hidden aria-label="未讀郵件數"></span></button>
     <button id="about-open" aria-haspopup="dialog" aria-controls="about-game"><span data-icon="info"></span>關於遊戲</button>
   </nav><span class="muted">一起上場，打好每一球。</span></footer>
 <dialog id="nickname" aria-labelledby="nickname-title"><form id="name-form"><span class="eyebrow">WELCOME TO THE COURT</span><h2 id="nickname-title">準備上場</h2><p>先取一個暱稱，讓球友認識你。</p><label>你的暱稱<input id="name" maxlength="8" required autocomplete="nickname" placeholder="最多 8 個字" autofocus></label><div class="buttons"><button class="orange">進入大廳 →</button></div></form></dialog>
@@ -133,6 +138,7 @@
 <div id="toast" role="status" hidden></div>
 </div>
 <script type="module" src="js/player-menu.js"></script>
+<script type="module" src="js/lobby-more.js?v=1210"></script>
 <dialog id="tutorial-welcome" aria-labelledby="tutorial-welcome-title" aria-describedby="tutorial-welcome-description">
   <span class="eyebrow">WELCOME TO PLAY ONE</span>
   <h2 id="tutorial-welcome-title">第一次上場？先來新手教學！</h2>

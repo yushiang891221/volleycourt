@@ -67,7 +67,7 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   // 大廳：整個畫面等比縮進手機（設計寬度 fitW，太矮的手機也照高度縮）
   if (fitW && (app || skip)) {   // 教學頁蓋著時不用縮
     de.classList.add('m-fit');
-    const FULL = '.vb-settings, #equip-panel, #ach-panel, #team-hub, #friends-panel, #system-mail, #about-game, #rank-board, #lobby-news';
+    const FULL = '.vb-settings, #equip-panel, #ach-panel, #profile-panel, #team-hub, #friends-panel, #system-mail, #about-game, #rank-board, #lobby-news';
     const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
     const fit = () => {
       if (!probe.isConnected) de.appendChild(probe);

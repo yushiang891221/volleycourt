@@ -1,0 +1,106 @@
+/* 個人檔案（js/public-profile.js）：四個分頁＝主頁／對戰紀錄／能力分級表／成就系統；海報風（跟成就、球衣面板同一套顏色） */
+#profile-panel { width: min(1060px, calc(94vw / var(--z, 1))); height: calc(86dvh / var(--z, 1)); max-height: none; padding: 0; overflow: hidden;
+  color: var(--pl-text, #FFF4DF); background: var(--po-dots, none), linear-gradient(160deg, #12264D, #0B1B3A); border: 2px solid var(--po-ink, #101723); border-radius: 6px; box-shadow: 8px 8px 0 rgba(16,23,35,.6); font: 15px 'Noto Sans TC', system-ui, sans-serif; }
+#profile-panel::backdrop { background: radial-gradient(rgba(16,23,35,.35) 1.6px, transparent 2px) 0 0 / 12px 12px, rgba(185,67,42,.72); backdrop-filter: blur(4px); }
+#profile-panel .pf-wrap { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+#profile-panel button { margin: 0; font: inherit; color: var(--pl-text, #FFF4DF); background: var(--pl-well, #0A1733); border: 1.5px solid var(--pl-line, rgba(255,244,223,.18)); border-radius: 5px; padding: 7px 14px; cursor: pointer; }
+#profile-panel button:hover:not(:disabled) { background: var(--pl-card, #172E5C); border-color: var(--po-sun, #FFB81C); }
+#profile-panel button:disabled { opacity: .6; cursor: default; }
+
+/* 標題列＋分頁 */
+#profile-panel .pf-top { flex: none; display: flex; align-items: center; gap: 18px; padding: 10px 14px 10px 20px; background: var(--po-band, #D8583A); border-bottom: 2px solid var(--po-ink, #101723); }
+#profile-panel .pf-top h2 { margin: 0; font-size: 21px; font-weight: 900; letter-spacing: .04em; color: var(--po-cream, #FFF4DF); text-shadow: 3px 3px 0 var(--po-ink, #101723); white-space: nowrap; }
+#profile-panel .pf-tabs { display: flex; gap: 6px; flex: 1; min-width: 0; }
+#profile-panel .pf-tabs button { padding: 7px 16px; font-weight: 900; background: rgba(16,23,35,.55); border: 0; border-radius: 0; clip-path: var(--po-cut, none); white-space: nowrap; }
+#profile-panel .pf-tabs button[aria-selected="true"] { color: var(--po-ink, #101723); background: var(--po-sun, #FFB81C); }
+#profile-panel .pp-acts { display: flex; gap: 6px; }
+#profile-panel .pp-acts [data-action] { color: var(--po-ink, #101723); background: var(--po-sun, #FFB81C); border: 2px solid var(--po-ink, #101723); font-weight: 900; }
+#profile-panel .pf-x { background: var(--po-ink, #101723); border-color: var(--po-ink, #101723); font-weight: 900; }
+#profile-panel .pf-status { margin: 0; padding: 0 20px; color: var(--pl-mute, #A9B6D1); }
+#profile-panel .pf-status:empty { display: none; }
+#profile-panel .pf-status:not(:empty) { padding: 24px 20px; }
+#profile-panel .pf-body { flex: 1; min-height: 0; overflow: auto; }
+#profile-panel [hidden], #profile-panel .pf-body > [hidden] { display: none !important; }
+
+/* 主頁 */
+#profile-panel .pf-home { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; padding: 20px 24px; }
+#profile-panel .pf-fig { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 85%, rgba(255,184,28,.22), transparent 60%), var(--pl-well, #0A1733); border: 2px solid var(--po-ink, #101723); border-radius: 6px; box-shadow: var(--po-hard, 5px 5px 0 rgba(16,23,35,.55)); min-height: 320px; color: var(--pl-mute, #A9B6D1); }
+#profile-panel .pf-fig img { width: 240px; height: 300px; object-fit: contain; }
+#profile-panel .pf-info { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+#profile-panel .pf-id { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#profile-panel .pf-lv { display: inline-flex; align-items: baseline; gap: 2px; padding: 3px 12px; color: var(--po-ink, #101723); background: var(--po-sun, #FFB81C); font: 400 15px var(--pl-sport, Anton, sans-serif); clip-path: var(--po-cut, none); }
+#profile-panel .pf-lv b { font-size: 22px; font-weight: 400; }
+#profile-panel .pf-nick { font-size: 28px; font-weight: 900; text-shadow: 3px 3px 0 var(--po-clay, #D8583A); overflow-wrap: anywhere; }
+#profile-panel .pf-badge { padding: 3px 12px; font-size: 13px; font-weight: 900; color: var(--po-ink, #101723); background: var(--pl-cyan, #5FD3C5); border-radius: 3px; }
+#profile-panel .pf-badge.off { color: var(--pl-mute, #A9B6D1); background: rgba(255,244,223,.08); }
+#profile-panel .pf-exp { display: flex; align-items: center; gap: 10px; }
+#profile-panel .pf-track { flex: 1; height: 10px; background: var(--pl-well, #0A1733); border: 1.5px solid var(--po-ink, #101723); border-radius: 2px; overflow: hidden; }
+#profile-panel .pf-track i { display: block; height: 100%; background: linear-gradient(90deg, var(--po-sun, #FFB81C), #FFD36B); }
+#profile-panel .pf-exp small { font-size: 13px; color: var(--pl-mute, #A9B6D1); white-space: nowrap; }
+#profile-panel .pf-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+#profile-panel .pf-stats > div { padding: 10px 12px; background: rgba(10,23,51,.75); border: 1.5px solid var(--pl-line, rgba(255,244,223,.18)); border-radius: 5px; }
+#profile-panel .pf-stats dt { font-size: 12px; color: var(--pl-mute, #A9B6D1); }
+#profile-panel .pf-stats dd { margin: 2px 0 0; font-size: 19px; font-weight: 900; overflow-wrap: anywhere; }
+#profile-panel .pf-tt { padding: 12px 14px; background: rgba(10,23,51,.75); border: 2px solid var(--po-ink, #101723); border-radius: 6px; box-shadow: var(--po-hard, 5px 5px 0 rgba(16,23,35,.55)); }
+#profile-panel .pf-tt h3 { margin: 0 0 8px; font-size: 15px; color: var(--po-sun, #FFB81C); }
+#profile-panel .pf-tt-row { display: flex; align-items: center; gap: 10px; }
+#profile-panel .pf-tt-arrow { flex: none; width: 38px; height: 38px; padding: 0; font-size: 20px; font-weight: 900; }
+#profile-panel .pf-tt-mid { flex: 1; min-width: 0; text-align: center; }
+#profile-panel .pf-tt-mid b { display: block; font-size: 18px; font-weight: 900; }
+#profile-panel .pf-tt-mid small { display: block; margin-top: 2px; font-size: 12px; color: var(--pl-mute, #A9B6D1); }
+#profile-panel .pf-tt-apply { width: 100%; margin-top: 10px; color: var(--po-ink, #101723); background: var(--po-sun, #FFB81C); border: 2px solid var(--po-ink, #101723); font-weight: 900; }
+#profile-panel .pf-tt-apply:disabled { color: var(--pl-cyan, #5FD3C5); background: transparent; border-color: var(--pl-line, rgba(255,244,223,.18)); opacity: 1; }
+#profile-panel .pf-tt-err { margin: 6px 0 0; min-height: 0; font-size: 12px; color: #FF8A73; }
+#profile-panel .pf-tt-err:empty { display: none; }
+
+/* 對戰紀錄 */
+#profile-panel .pf-matches { padding: 16px 20px; }
+#profile-panel .pf-empty { margin: 30px 0; text-align: center; color: var(--pl-mute, #A9B6D1); }
+#profile-panel .pf-m-sum { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+#profile-panel .pf-m-sum:empty { display: none; }
+#profile-panel .pf-m-sum > div { display: flex; flex-direction: column; align-items: center; padding: 8px 4px; background: rgba(10,23,51,.75); border: 1.5px solid var(--pl-line, rgba(255,244,223,.18)); border-radius: 5px; }
+#profile-panel .pf-m-sum b { font: 400 24px var(--pl-sport, Anton, sans-serif); color: var(--po-sun, #FFB81C); }
+#profile-panel .pf-m-sum small { font-size: 12px; color: var(--pl-mute, #A9B6D1); }
+#profile-panel .pf-m-list { display: flex; flex-direction: column; gap: 6px; }
+#profile-panel .pf-m { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto 62px 92px; align-items: center; gap: 12px; padding: 8px 12px 8px 0; background: rgba(10,23,51,.75); border: 1.5px solid var(--pl-line, rgba(255,244,223,.18)); border-radius: 5px; overflow: hidden; }
+#profile-panel .pf-m-res { align-self: stretch; display: grid; place-items: center; margin: -8px 0; font-size: 20px; font-weight: 900; color: var(--po-ink, #101723); }
+#profile-panel .pf-m.won .pf-m-res { background: var(--pl-cyan, #5FD3C5); }
+#profile-panel .pf-m.lost .pf-m-res { background: var(--po-clay, #D8583A); color: var(--po-cream, #FFF4DF); }
+#profile-panel .pf-m.left .pf-m-res { background: #4A5878; color: var(--po-cream, #FFF4DF); font-size: 14px; }
+#profile-panel .pf-m-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#profile-panel .pf-m-sc { font: 400 20px var(--pl-sport, Anton, sans-serif); letter-spacing: .04em; margin-right: 4px; }
+#profile-panel .pf-m-tag { padding: 1px 8px; font-size: 12px; font-weight: 700; background: rgba(255,244,223,.1); border-radius: 3px; }
+#profile-panel .pf-m-tag.mvp { color: var(--po-ink, #101723); background: var(--po-sun, #FFB81C); font-weight: 900; }
+#profile-panel .pf-m-time { display: block; margin-top: 3px; font-size: 12px; color: var(--pl-mute, #A9B6D1); }
+#profile-panel .pf-m-stats { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+#profile-panel .pf-m-stats li { display: flex; flex-direction: column; align-items: center; min-width: 44px; }
+#profile-panel .pf-m-stats b { font-size: 16px; font-weight: 900; }
+#profile-panel .pf-m-stats small, #profile-panel .pf-m-rt small { font-size: 11px; color: var(--pl-mute, #A9B6D1); white-space: nowrap; }
+#profile-panel .pf-m-rt { display: flex; flex-direction: column; align-items: center; }
+#profile-panel .pf-m-rt b { font: 400 22px var(--pl-sport, Anton, sans-serif); color: var(--po-sun, #FFB81C); }
+#profile-panel .pf-m-gain { display: flex; flex-direction: column; font-size: 12px; color: var(--pl-text-2, #EADFC8); text-align: right; }
+
+/* 能力分級表 */
+#profile-panel .pf-mastery { padding: 16px 20px; }
+
+/* 成就系統：沿用成就面板的樣式（css/lobby.css、theme-playone-dialogs.css 的 #ach-panel），這裡只把外框拿掉、填滿分頁 */
+#profile-panel #ach-panel.ach-embed { display: flex; flex-direction: column; width: auto; height: 100%; max-height: none; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+#profile-panel #ach-panel.ach-embed .ach-cols { flex: 1; min-height: 0; }
+#profile-panel .pf-body:has(> #ach-panel:not([hidden])) { overflow: hidden; }
+
+/* 手機（html.m-touch，js/mobile-gate.js 讓這個視窗滿版） */
+html.m-touch #profile-panel .pf-top { gap: 10px; padding: 6px 8px 6px 12px; }
+html.m-touch #profile-panel .pf-top h2 { font-size: 16px; }
+html.m-touch #profile-panel .pf-tabs { overflow-x: auto; scrollbar-width: none; }
+html.m-touch #profile-panel .pf-tabs button { padding: 6px 12px; font-size: 13px; }
+html.m-touch #profile-panel .pf-home { grid-template-columns: 180px minmax(0, 1fr); gap: 12px; padding: 10px 12px; }
+html.m-touch #profile-panel .pf-fig { min-height: 0; }
+html.m-touch #profile-panel .pf-fig img { width: 170px; height: 212px; }
+html.m-touch #profile-panel .pf-nick { font-size: 20px; }
+html.m-touch #profile-panel .pf-stats dd { font-size: 15px; }
+html.m-touch #profile-panel .pf-stats > div { padding: 6px 8px; }
+html.m-touch #profile-panel .pf-info { gap: 8px; }
+html.m-touch #profile-panel .pf-matches, html.m-touch #profile-panel .pf-mastery { padding: 8px 10px; }
+html.m-touch #profile-panel .pf-m { grid-template-columns: 40px minmax(0, 1fr) auto 48px; gap: 8px; }
+html.m-touch #profile-panel .pf-m-gain { display: none; }
+html.m-touch #profile-panel .pf-m-stats li { min-width: 34px; }

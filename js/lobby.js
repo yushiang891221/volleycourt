@@ -146,7 +146,7 @@ function renderPlayers(){
  for(const p of all){
   const row=document.createElement('div');row.className='player'+(p.self?' self':'')+(p.offline?' offline':'');
   row.innerHTML=`<span class="avatar">${icon('user')}</span><div class="player-identity"><strong></strong><div class="player-level"></div></div><span class="state"></span>`;
-  const label=p.name+(p.self?'（你）':'');row.querySelector('strong').textContent=label;row.querySelector('strong').title=p.self?'按右鍵看自己的個人檔案':'按右鍵查看更多';row.querySelector('strong').dataset.player=p.name;/* 12-09 使用者：大廳點自己也能看個人檔案 */
+  const label=p.name+(p.self?'（你）':'');row.querySelector('strong').textContent=label;row.querySelector('strong').title=p.self?'點一下看自己的個人檔案':'點一下查看更多';row.querySelector('strong').dataset.player=p.name;/* 12-09 使用者：大廳點自己也能看個人檔案 */
   row.querySelector('.player-level').textContent=p.no?`NO.${p.no}`:'';
   const state=row.querySelector('.state');state.textContent=p.status;
   state.classList.toggle('busy',p.status==='比賽中');state.classList.toggle('practice',p.status==='練習中');state.classList.toggle('in-room',p.status==='房間中');state.classList.toggle('matching',p.status==='匹配中');list.append(row);

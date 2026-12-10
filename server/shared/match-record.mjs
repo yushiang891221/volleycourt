@@ -13,6 +13,8 @@ export function recordFor(d, roomId, ctx = null) {
   const hp = (d.perf && d.perf[roomId]) || {}, my = (d.rate && d.rate[roomId]) || null, mvp = d.mvp === roomId;
   const perf = { rt: my ? clamp(my.rt | 0, 0, 100) : undefined, mvp, k: hp.k | 0, kc: hp.kc | 0, b: hp.b | 0, a: hp.a | 0, e: hp.e | 0, kl: hp.kl | 0, ks: hp.ks | 0, fs: hp.fs | 0, md: hp.md | 0, qk: hp.qk | 0, ss: hp.ss | 0, as: hp.as | 0, wall: !!hp.wall, cb: Array.isArray(d.cb) ? d.cb[team] | 0 : 0 };
   if (perf.rt === undefined) delete perf.rt;
+  // 12-10 個人檔案「對戰紀錄」要顯示：sc＝[我方, 對方]（一局制是比分、多局是贏幾局）、n＝一隊幾個人（2＝2 對 2）
+  perf.sc = [A[team] | 0, A[1 - team] | 0]; const n = Array.isArray(d.team[team]) ? d.team[team].length : 0; if (n >= 1 && n <= 6) perf.n = n;
   if (ctx && ['dark', 'cloth', 'items'].includes(ctx.fun)) perf.fun = ctx.fun;
   if (ctx && Array.isArray(ctx.ai)) { const opp = d.team[1 - team]; if (Array.isArray(opp) && opp.some((id) => typeof id === 'string' && id !== roomId && !ctx.ai.includes(id))) perf.vh = true; }
   if (d.six && d.team.every((ids) => ids.length === 6) && ['OH', 'S', 'MB', 'OPP'].includes(d.roles?.[roomId])) perf.role = d.roles[roomId];

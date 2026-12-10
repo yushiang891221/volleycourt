@@ -1,0 +1,22 @@
+/* 大廳左下角「選單」（js/lobby-more.js）：系統設定、公告、系統郵件、匿名建議收在裡面 */
+.foot-more { position: relative; display: flex; }
+#more-open { position: relative; }
+#more-open .more-dot { position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: #E8462F; box-shadow: 0 0 0 2px #fff; }
+#more-open .more-dot[hidden] { display: none; }
+.foot-more.open #more-open { background: var(--pl-card, #18315f); border-color: #FFB81C; }
+.more-menu { display: none; }
+.foot-more.open .more-menu {
+  display: flex; flex-direction: column; gap: 6px; position: absolute; z-index: 80; left: -9px; bottom: calc(100% + 14px);
+  min-width: 190px; padding: 9px; border: 2px solid var(--po-ink, #101723); border-radius: 6px;
+  background: var(--po-dots, none), var(--pl-panel, #0B1B3A); box-shadow: var(--po-hard, 4px 4px 0 #101723);
+}
+.foot-more.open .more-menu button { justify-content: flex-start; width: 100%; display: flex; align-items: center; gap: 8px; }
+.foot-more.open .more-menu button:hover { transform: translateX(3px); }
+
+/* 手機：底部列整個在「更多」裡 → 選單鈕藏起來、四個按鈕直接平鋪 */
+html.m-touch #more-open { display: none !important; }
+html.m-touch .foot-more, html.m-touch .more-menu, html.m-touch .foot-more.open .more-menu { display: contents !important; }
+/* 手機「更多」格子照原本順序（公告、成就、球衣、好友、排行榜、建議、郵件、關於），個人檔案放公告後面 */
+html.m-touch #news-open { order: 1; } html.m-touch #profile-open { order: 2; } html.m-touch #ach-open { order: 3; } html.m-touch #equip-open { order: 4; }
+html.m-touch #friends-open { order: 5; } html.m-touch #team-open { order: 6; } html.m-touch #rank-open { order: 7; } html.m-touch #feedback-open { order: 8; }
+html.m-touch #mail-open { order: 9; } html.m-touch #about-open { order: 10; }

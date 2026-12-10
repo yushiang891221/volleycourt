@@ -183,6 +183,13 @@ export function createAccountService(client) {
       if (error) return null;
       return data;
     },
+    // 12-10 個人檔案「對戰紀錄」：自己最近 50 場（match_records 只能讀自己的，伺服器每人只留 50 筆）
+    async myMatches() {
+      await userId();
+      const { data, error } = await client.from('match_records').select('match_id,payload,exp_gain,coin_gain,created_at').order('created_at', { ascending: false }).limit(50);
+      if (error) throw new Error('對戰紀錄暫時連不上，請稍後重試');
+      return data || [];
+    },
     async setTitle(key) { await userId(); const { error } = await client.rpc('set_title', { p_title: key }); if (error) throw new Error(error.message.includes('locked') ? '這個稱號還沒解鎖' : '套用稱號失敗'); },
     // 個人球衣 J3（supabase/017_my_jerseys.sql）：讀／存我的球衣（最多 3 件）和穿哪一件
     async myJerseys() {
