@@ -415,8 +415,17 @@ export function createAi(G) {
       //   2026-12-01 使用者：要跟專項練習攔網的扣球（3.25 m）差不多，頂多再高一點點 → 3.5 m 再降到約 3.3 m
       //   vy＝起跳初速（最高約跳 0.87 m）、hitY＝對準球掉到這個高度時跳到最高點、above＝球最多比手高多少才打得到（以前手上方將近 1 m 也算打到）
       const ATK = { vy: 3.82, hitY: 3.2, above: 0.12 };   // 放在函式裡：檢查程式會把單一函式抽出來跑
-      const p = G.vmPredL(B, ATK.hitY) || G.vmPredL(B, 2.8);   // 舉得太低、到不了擊球高度：照 2.8 m 算
-      if (a.runFor !== P) { a.runFor = P; a.run = false; }
+      if (a.runFor !== P) { a.runFor = P; a.run = false; a.atkLow = false; }
+      /* 2026-12-10 使用者：電腦前排不扣球、送一堆分——舉球頂點不到約 3.6 m（真人常舉這麼低）就完全不扣：3.0 m 一半掉地、2.7 m 以下全部掉地沒人碰。
+         改成：高的照舊助跑起跳；頂點不到 3.1 m → 直接衝到球那邊站著打，高過網就扣、不夠高就推到對面空位；連這個都到不了就去把球救過去 */
+      const hiP = G.vmPredL(B, ATK.hitY) || G.vmPredL(B, 2.8), sdx = (q) => q.x + sd * 0.55;
+      if (!a.run && !a.atkLow && a.y === 0 && (!hiP || B.y + Math.max(0, B.vy) ** 2 / 19.6 < 3.1)) a.atkLow = true;   // 球頂點不到 3.1 m：跳起來的打法接不到（實測 3.0 m 一半掉地）
+      const loP = a.atkLow ? G.vmPredL(B, 2.25) : null;   // 站著打（手頂約 2.5 m）
+      if (a.atkLow && a.y === 0) {
+        if (loP) { a.tx = sdx(loP); a.tz = loP.z; a.appr = true; }
+        else { const q = G.vmPredL(B, 1.0); if (q) { a.tx = q.x + sd * 0.4; a.tz = q.z; } }   // 低到打不了：跑去救
+      }
+      const p = a.atkLow ? null : hiP;
       if (p && a.y === 0) {
         let tx = p.x + sd * 0.55; if (G.VM.six && !G.vm6Front(a.id)) tx = sd * Math.max(3.25, tx * sd);   // 後排攻擊（6 對 6）：在 3 公尺線後起跳
         const tz = p.z, uz = G.clamp((a.z - tz) * 0.35, -0.6, 0.6), un = Math.hypot(1, uz), sx = tx + (sd / un) * 2.8, sz = tz + (uz / un) * 2.8;   // 助跑起點：起跳點往後（斜斜的從場內）2.8 m＝三步
@@ -426,8 +435,12 @@ export function createAi(G) {
         if (a.run && (dT < 0.45 || p.t < tUp)) { a.vy = aiJump(a, ATK.vy, 'jump', 0.25); a.pose = 5; a.appr = false; a.run = false; }   // 踩到起跳點就跳：衝的速度大多變成高度，空中只往前飄一點
       }
       const H = hand();
-      if (b2d(H) < 1.0 && B.y > 2.0 && B.y <= H.y + ATK.above) vmAiSpike(a, sd);
-      else if (!p && B.y < 1.6 && Math.hypot(B.x - a.x, B.z - a.z) < 1.1) vmAiFree(a, sd);   // 舉得太低：推過去
+      const netH = G.NETS[G.state.net].h;
+      if (b2d(H) < 1.0 && B.y > 2.0 && B.y <= H.y + ATK.above) {
+        if (!a.atkLow || B.y > netH + 0.35) vmAiSpike(a, sd);
+        else { const g = vmPickGap(a, sd, 3.5, 7.5, 3.6); vmAiTouch(a, Math.abs(g.tx) * -sd, g.tz, G.BALL_R, 1.0, aiLv(a).setErr, 'tip', 2); }   // 低球：推到對面空位（比送過去的球快）
+      }
+      else if (a.atkLow && B.y < 1.6 && B.y > 0.3 && Math.hypot(B.x - a.x, B.z - a.z) < 1.2) vmAiFree(a, sd);   // 舉得太低：推過去
     } else if (st >= 1 && st < 3 && G.VM.touch.last !== a.id && (!G.VM.six || (st === 2 && !P.attacker))) {   // 其他情況（例如隊友沒接好）：不是剛碰過球的人去救（同一人不能連碰兩下）
       const p = G.vmPredL(B, 1.0); if (p) { a.tx = p.x + sd * 0.4; a.tz = p.z; }
       if (Math.hypot(B.x - a.x, B.z - a.z) < 1.0 && B.y < 1.3 && B.y > 0.3 && B.vy < 0) vmAiFree(a, sd);
