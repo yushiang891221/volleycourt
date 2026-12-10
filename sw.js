@@ -6,22 +6,27 @@
 //    - assets/data/（設定資料）不存，照舊每次問
 //    - 本機開發（localhost、127.0.0.1）不存，改素材馬上看得到
 //    - 音樂、影片播放器會分段要（Range）：從存著的整個檔切一段給它
+//    - 12-11 比賽頁（/gym，約 600 KB）：以前每進一場都整個重抓 → 先問很小的 gym-ver.txt（打包時寫的版本），版本一樣就用存著的；改版才抓新的
 const ASSET_CACHE = 'po-assets-1';
+const PAGE_CACHE = 'po-pages-1';
+const offline = () => new Response(
+  '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;height:100vh;display:grid;place-items:center;background:#111B2B;color:#fff;font:700 20px sans-serif">沒有網路：連上網路後再打開 Play One</body>',
+  { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 const RECHECK_MS = 24 * 3600 * 1000;
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(self.location.hostname) && !new URL(self.location.href).searchParams.has('cache');   // 本機要測快取：register('/sw.js?cache=1')
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith('po-assets-') && k !== ASSET_CACHE) await caches.delete(k);
+  for (const k of await caches.keys()) if ((k.startsWith('po-assets-') && k !== ASSET_CACHE) || (k.startsWith('po-pages-') && k !== PAGE_CACHE)) await caches.delete(k);
   await self.clients.claim();
 })()));
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).catch(() => new Response(
-      '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;height:100vh;display:grid;place-items:center;background:#111B2B;color:#fff;font:700 20px sans-serif">沒有網路：連上網路後再打開 Play One</body>',
-      { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
+    const u = new URL(req.url);
+    if (!DEV && u.origin === self.location.origin && u.pathname === '/gym') e.respondWith(gymPage(req).catch(() => fetch(req)).catch(offline));
+    else e.respondWith(fetch(req).catch(offline));
     return;
   }
   if (DEV || req.method !== 'GET') return;
@@ -37,6 +42,25 @@ self.addEventListener('fetch', (e) => {
   url.hash = '';
   e.respondWith(asset(e, req, url.href).catch(() => fetch(req)));
 });
+
+// 比賽頁：版本對得上才用存著的。只存「頁面裡寫的版本＝gym-ver.txt」的那份（部署到一半拿到不一致的就不存）；問不到版本就照舊整個抓
+async function gymPage(req) {
+  const vr = await fetch('/gym-ver.txt', { cache: 'no-store', redirect: 'error' });
+  const ver = vr.ok && vr.type === 'basic' ? (await vr.text()).trim() : '';
+  if (!/^[0-9a-f]{24}$/.test(ver)) return fetch(req);   // 沒有這個檔（舊版網站會回首頁）→ 照舊
+  const cache = await caches.open(PAGE_CACHE), key = '/gym?ver=' + ver;
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const r = await fetch(req);
+  if (r.status === 200 && r.type === 'basic' && !r.redirected && /^text\/html/.test(r.headers.get('content-type') || '')) {
+    const html = await r.clone().text();
+    if (html.includes(`<meta name="po-page-ver" content="${ver}">`)) {
+      for (const k of await cache.keys()) await cache.delete(k);   // 舊版刪掉
+      await cache.put(key, r.clone());
+    }
+  }
+  return r;
+}
 
 const loading = new Map();
 const versioned = (href) => new URL(href).searchParams.has('v');

@@ -139,6 +139,18 @@ for (const name of fs.readdirSync(output)) {
 }
 console.log(`CSP 指紋：${cspPages} 頁、${cspScripts} 段程式`);
 
+// 12-11 比賽頁版本：sw.js 先問 gym-ver.txt，版本一樣就用玩家裝置上存著的比賽頁（每場省約 600 KB）。
+//   版本＝最後的 gym.html 內容指紋（要放在所有改 gym.html 的步驟後面）；頁面裡也寫一份，sw.js 確認對得上才存
+{
+  const f = path.join(output, 'gym.html'), html = fs.readFileSync(f, 'utf8');
+  const ver = require('node:crypto').createHash('sha256').update(html).digest('hex').slice(0, 24);
+  const out = html.replace(/<head[^>]*>/i, (m) => `${m}<meta name="po-page-ver" content="${ver}">`);
+  if (out === html) throw new Error('gym.html 找不到 <head>，比賽頁版本放不進去');
+  fs.writeFileSync(f, out);
+  fs.writeFileSync(path.join(output, 'gym-ver.txt'), ver + '\n');
+  console.log('比賽頁版本：' + ver);
+}
+
 // 12-05：安全標頭（原本在 vercel.json，搬到 Cloudflare 時漏了）＋快取設定。
 // assets：一天內直接用快取、之後背景更新；網址帶 ?v= 的檔案改版時換數字就會馬上抓新的。
 // js/vendor：路徑本身帶版本號，永久快取。assets/data 每次都確認（資料常改）。
