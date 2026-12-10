@@ -60,7 +60,7 @@
     const el = e.target;
     if (el && el !== window && el.tagName) {   // 圖片、程式、樣式載不到（這種事件不會往上傳，要在捕獲階段抓）
       const url = el.currentSrc || el.src || el.href || '';
-      if (url.startsWith(location.origin + '/')) {   /* 只管自己網站的檔案：FB／IG／Threads 內建瀏覽器偷塞的追蹤程式、廣告阻擋器擋掉的統計程式不算（12-10 一上線就 18 人） */ let u = url.replace(location.origin, '').replace(/[?#].*$/, ''); try { u = decodeURI(u); } catch (er) { /* 保留原樣 */ } add('res', '載不到 ' + u, '', { tag: el.tagName.toLowerCase() }); }
+      if (url.startsWith(location.origin + '/')) {   /* 只管自己網站的檔案：FB／IG／Threads 內建瀏覽器偷塞的追蹤程式、廣告阻擋器擋掉的統計程式不算（12-10 一上線就 18 人） */ let u = url.replace(location.origin, '').replace(/[?#].*$/, ''); try { u = decodeURI(u); } catch (er) { /* 保留原樣 */ } const at = Date.now(), tag = el.tagName.toLowerCase(); if (document.visibilityState !== 'hidden') setTimeout(() => { if (leftAt < at - 300 && document.visibilityState !== 'hidden') add('res', '載不到 ' + u, '', { tag }); }, 1500); }   /* 12-10：切走、離開頁面時載到一半被瀏覽器中斷的不算（等 1.5 秒，這段時間有離開就丟掉） */
       return;
     }
     if (!e.message || /^Script error\.?$/i.test(e.message)) return;   // 別的網站的程式，看不到內容
@@ -74,6 +74,8 @@
     if (r && r.name === 'AbortError') return;   // 自己取消的請求
     add('promise', (r && (r.message || r.name)) || String(r), r && r.stack);
   });
-  addEventListener('pagehide', () => flush(true));
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(true); });   // 手機切走常常不會觸發 pagehide
+  let leftAt = 0;   // 最後一次離開頁面／切走的時間
+  addEventListener('beforeunload', () => { leftAt = Date.now(); });
+  addEventListener('pagehide', () => { leftAt = Date.now(); flush(true); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { leftAt = Date.now(); flush(true); } });   // 手機切走常常不會觸發 pagehide
 })();
