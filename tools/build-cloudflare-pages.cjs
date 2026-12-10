@@ -126,7 +126,7 @@ for (const name of fs.readdirSync(output)) {
     // 瀏覽器讀 HTML 時會把 CRLF 變 LF 再算指紋
     hashes.add(`'sha256-${crypto.createHash('sha256').update(m[2].replace(/\r\n?/g, '\n'), 'utf8').digest('base64')}'`);
   }
-  const meta = `<meta http-equiv="Content-Security-Policy" content="script-src ${SCRIPT_HOSTS} ${[...hashes].join(' ')}; script-src-attr 'none'">`;
+  const meta = `<meta http-equiv="Content-Security-Policy" content="script-src ${SCRIPT_HOSTS} ${[...hashes].join(' ')}; script-src-attr 'none'; worker-src 'self' blob:">`;   /* 12-11 沒寫 worker-src 會沿用 script-src、擋掉 blob: 背景程式 → 素材庫模型（Draco 解壓）解不開，球車、記分板等變成程式組的簡易版 */
   // 放在 <meta charset> 後面（charset 要留在檔案最前面）；沒有就放 <head> 後面
   const firstScript = html.search(/<script/i), cs = /<meta\s+charset[^>]*>/i.exec(html), hd = /<head[^>]*>/i.exec(html);
   const anchor = cs && (firstScript < 0 || cs.index < firstScript) ? cs : hd;   // gym.html 的 charset 在程式後面 → 放 <head> 後
