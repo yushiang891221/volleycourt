@@ -23,11 +23,13 @@ function lensLabels() {
     o.element.style.transform = `translate(${-100 * o.center.x}%,${-100 * o.center.y}%)translate(${_lensV.x * w + w}px,${-_lensV.y * h + h}px)`;
   });
 }
+const GLC = renderer.getContext();
 function resize() {
   const w = CREATOR_SHOT ? innerWidth : host.clientWidth || 1, h = CREATOR_SHOT ? innerHeight : host.clientHeight || 1;
   renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
   labelRenderer.setSize(w, h);
   composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
+  if (!gtao.enabled) gtao.setSize(1, 1);   /* 12-10 手機常被收回 WebGL：角落陰影（GTAO）關著時它的三張全畫面暫存圖也放掉（開回來 applyQuality 會再 resize） */
   camera.aspect = w / h; camera.updateProjectionMatrix();
   window.wakeRender && window.wakeRender();
 }
@@ -90,7 +92,7 @@ function drawFrame(force) {
   if (walk.on) { fpHitStep(dt); vbChgPlace(); xhairPlace(); if (hands.visible) { fpArmLook(); fpRealArms(); } }   /* 第一人稱的手照自己的角色（只在畫面端做，伺服器不需要） */
   batchSync();   /* 場館零件合併（03-z） */
   hideOccluders(window.__rkOn && RK.P[RK.my] && RK.P[RK.my].av ? RK.P[RK.my].av.g.position : tp && TP.av ? TP.av.g.position : null);
-  const paint = !PHONE_VIEW || force || RP.on || now - PHONE_PACE.paint >= 120 || !panelCovers();   /* 精華重播（錄影）時照常畫 */
+  const paint = !GLC.isContextLost() && (!PHONE_VIEW || force || RP.on || now - PHONE_PACE.paint >= 120 || !panelCovers());   /* 精華重播（錄影）時照常畫；12-10 WebGL 被收回時不畫（畫了 three.js 會讀不到編譯結果而丟錯），還回來再畫 */   /* 精華重播（錄影）時照常畫 */
   if (paint) {
     PHONE_PACE.paint = now;
     if (PHONE_VIEW || gameFast && gameLite >= 2) { renderer.shadowMap.autoUpdate = false; if (PHONE_PACE.shadow++ % 2 === 0) renderer.shadowMap.needsUpdate = true; } else renderer.shadowMap.autoUpdate = true;   /* 電腦比賽中自動降畫質第 2 階也隔一張（02-render-setup watchPerf） */

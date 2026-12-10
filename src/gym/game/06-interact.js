@@ -349,7 +349,7 @@ function openCamView(camIt) {
 }
 function closeCamView() { camView.it = null; $('camview').hidden = true; }
 function renderCamView(now) {
-  if (!camView.it || now - camView.last < 160) return;
+  if (!camView.it || now - camView.last < 160 || renderer.getContext().isContextLost()) return;
   camView.last = now;
   const camG = itemObjs.get(camView.it.id), vis = camG ? camG.visible : true; if (camG) camG.visible = false;
   avatar.position.set(walk.x, walk.sit ? walk.sit.eye - 1.6 : 0, walk.z); avatar.rotation.y = walk.yaw + Math.PI; avatar.visible = true;

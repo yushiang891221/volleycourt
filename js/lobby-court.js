@@ -222,8 +222,10 @@ export function lobbyCourt(old) {
     B.middle_01_l.getWorldPosition(HL); B.middle_01_r.getWorldPosition(HR); a._ball.position.copy(HL).add(HR).multiplyScalar(0.5);
   }
   const HL = new THREE.Vector3(), HR = new THREE.Vector3(), now_ = () => performance.now();
+  // 12-10 錯誤紀錄：手機在大廳也會被收回 WebGL（顯示記憶體不足）→ 手機最多 1.5 倍（3 倍螢幕的 iPhone 以前畫 2 倍，畫面多 78%）
+  const PR_MAX = matchMedia('(pointer: coarse)').matches ? 1.5 : 2, GLC = renderer.getContext();
   function size() {
-    const W = canvas.clientWidth, H = canvas.clientHeight, pr = Math.min(2, (devicePixelRatio || 1) * Math.max(1, canvas.getBoundingClientRect().width / (W || 1)));   // 大視窗時大廳整頁放大（CSS zoom）：解析度跟著加，人才不會糊
+    const W = canvas.clientWidth, H = canvas.clientHeight, pr = Math.min(PR_MAX, (devicePixelRatio || 1) * Math.max(1, canvas.getBoundingClientRect().width / (W || 1)));   // 大視窗時大廳整頁放大（CSS zoom）：解析度跟著加，人才不會糊
     if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
     const v = coverView(W, H); renderer.setSize(W, H, false);
     camera.setViewOffset(v.pw, v.ph, v.x, v.y, W, H);   // 跟背景照片 cover 的裁切完全一樣
@@ -242,7 +244,7 @@ export function lobbyCourt(old) {
   // 每秒最多 30 張；看不到（別的分頁、別的頁面、開著視窗）就不畫
   function loop(now) {
     raf = requestAnimationFrame(loop);
-    if (document.hidden || !canvas.clientWidth || !canvas.clientHeight) { dirty = true; last = now; return; }
+    if (document.hidden || !canvas.clientWidth || !canvas.clientHeight || GLC.isContextLost()) { dirty = true; last = now; return; }   /* 被收回時不畫（畫了 three.js 讀不到編譯結果會丟錯），還回來再畫 */
     const moving = acts.some(Boolean) || (!still.matches && !document.querySelector('dialog[open]'));
     if (!dirty && ((!moving && now > settle) || now - last < 32)) return;
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; draw(now, dt);

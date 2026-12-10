@@ -59,7 +59,10 @@ function grayDetail(tex) {
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   GRAY.set(tex, t); return t;
 }
+// 2026-12-10 錯誤紀錄：手機、平板常被瀏覽器收回 WebGL（顯示記憶體不足）→ 手機上每個人的球衣／球褲畫布減半（6v6 十二個人約省 30 MB，手機上字還是清楚）
+const SMALL_GPU = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 function canvasTex(w, h) {
+  if (SMALL_GPU) { w >>= 1; h >>= 1; }
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping;
   return { c, g: c.getContext('2d'), t };
@@ -261,6 +264,7 @@ async function loadTpl(s) {
   const root = gl.scene, parts = {}; let skel = null;
   root.traverse(o => { if (o.isMesh) { parts[o.name] = o; if (o.skeleton) skel = o.skeleton; } });
   for (const [n, o] of Object.entries(parts)) if (!['Human', 'jersey', 'shorts', 'shoes'].includes(n)) { o.parent.remove(o); o.geometry.dispose(); delete parts[n]; }   // 寫實頭髮、眼睛、眉毛、臉片：遊戲用 VRoid 頭，不需要
+  { const bm = parts.Human.material; if (bm && bm.map) { try { bm.map.image?.close?.(); } catch (e) { /* ignore */ } bm.map.dispose(); bm.map = null; } }   /* 12-10 身體原本的 2048 皮膚貼圖用不到（身體材質換成膚色，見 makeReal）→ 放掉，每個性別省 16 MB */
   const extra = {}; if (cg) cg.scene.traverse(o => { if (o.isSkinnedMesh) extra[o.name] = o; });
   if (extra.under && extra.jerseyLong) mergeUnder(parts.Human, extra.under);
   root.updateMatrixWorld(true);

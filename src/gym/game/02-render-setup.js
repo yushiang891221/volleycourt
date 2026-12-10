@@ -27,7 +27,8 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
   let lost = false;
   renderer.domElement.addEventListener('webglcontextlost', () => {
     lost = true; let seen = 0;
-    globalThis.errReport?.note('gl', '畫面 WebGL 被瀏覽器收回（顯示記憶體不足）');
+    /* 12-10 錯誤紀錄：一半以上是切到背景時被收回（手機正常行為、回來會自己還）→ 分開記，才看得出真的記憶體不足有幾次 */
+    globalThis.errReport?.note('gl', document.hidden ? '畫面 WebGL 被瀏覽器收回（切到背景）' : '畫面 WebGL 被瀏覽器收回（顯示記憶體不足）');
     // 流量：一直被收回的手機不能變成每幾秒重新載入一次（每次都重抓模型）→ 3 分鐘內最多自動重新載入一次
     const reload = () => { let t = 0; try { t = +sessionStorage.getItem('vb.glReloadAt') || 0; sessionStorage.setItem('vb.glReloadAt', String(Date.now())); } catch (e) { /* ignore */ } if (Date.now() - t > 180000) location.reload(); else toast('畫面載入失敗：手機記憶體不足，請關掉其他 App 後重新整理'); };
     const check = () => { if (!lost) return; if (!document.hidden) seen++; if (seen >= 4) { reload(); return; } setTimeout(check, 1000); };
@@ -40,6 +41,28 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
     gameLowRes = true; renderer.setPixelRatio(1); if (typeof resize === 'function') resize();
     if (window.wakeRender) window.wakeRender(1500);
   });
+}
+// 2026-12-10 錯誤紀錄：手機進場 131 秒「checkMaterialsReady 讀不到 isReady」→ 進場失敗。three.js 的 compileAsync 每 10 毫秒檢查材質編譯好了沒，
+//   檢查前那個材質被換掉／丟掉、或 WebGL 被收回又還回來，就讀不到它的程式而丟錯；錯丟在計時器裡，等它的地方永遠等不到，載入畫面上的錯誤又會直接判進場失敗。
+//   改成自己的版本：被收回就不編譯直接過、找不到程式的材質當作好了、最多等 8 秒
+{
+  const props = renderer.properties, glc = renderer.getContext();
+  renderer.compileAsync = function (sc, cam, target = null) {
+    if (glc.isContextLost()) return Promise.resolve(sc);
+    let mats; try { mats = this.compile(sc, cam, target); } catch (e) { console.warn('[畫面] 預先編譯失敗', e); return Promise.resolve(sc); }
+    const t0 = performance.now(), par = this.extensions.get('KHR_parallel_shader_compile') !== null;
+    return new Promise((resolve) => {
+      const check = () => {
+        try {
+          if (glc.isContextLost()) { resolve(sc); return; }
+          mats.forEach((m) => { const p = props.get(m).currentProgram; if (!p || p.isReady()) mats.delete(m); });
+        } catch (e) { resolve(sc); return; }
+        if (!mats.size || performance.now() - t0 > 8000) { resolve(sc); return; }
+        setTimeout(check, 10);
+      };
+      if (par) check(); else setTimeout(check, 10);
+    });
+  };
 }
 const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 600);
 // 地板上的圈圈（落點、教學目標、進度圈、影子）：深度往前推。第一人稱視線貼著地板，球場色塊本身也往前推過，
@@ -135,6 +158,7 @@ function pinPrograms() {
 }
 /* 12-07：精華重播（含轉場拍的那一格）不畫第一人稱的手和拿在手上的球（重播中下一球已擺好發球位置） */
 function renderScene() {
+  if (renderer.getContext().isContextLost()) return;   /* 12-10 被收回時不畫（重播錄影、拍照也走這裡） */
   const rp = RP.on, hv = hands.visible, held = walk.hold && walk.hold.parent === camera ? walk.hold : null, bv = held && held.visible;
   if (rp) { hands.visible = false; if (held) held.visible = false; }
   try { realSync(); composer.render(); pinPrograms(); } finally { if (rp) { hands.visible = hv; if (held) held.visible = bv; } }
@@ -146,7 +170,8 @@ let gameLowRes = false;
 function applyQuality(save) {
   gtao.enabled = quality === 'high';
   renderer.setPixelRatio(prFor(quality));
-  sun.shadow.mapSize.set(quality === 'high' ? 2048 : 1024, quality === 'high' ? 2048 : 1024);
+  const ss = quality === 'high' && !PHONE_VIEW ? 2048 : 1024;   /* 12-10 手機、平板常被收回 WebGL（顯示記憶體不足）：陰影圖最多 1024（2048 要多 12 MB 以上） */
+  sun.shadow.mapSize.set(ss, ss);
   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   renderer.shadowMap.needsUpdate = true;   /* 手機陰影隔一張才重算（14-loop）：換了大小馬上重畫一次 */
   for (const id of ['t-quality', 'w-quality']) { const b = document.getElementById(id); if (b) { b.textContent = quality === 'high' ? '畫質：高' : '畫質：省電'; b.setAttribute('aria-pressed', String(quality === 'high')); } }
@@ -171,7 +196,7 @@ let gameLite = 0;
 function applyGameLite() {
   const pr = gameLite >= 3 ? 0.8 : gameLowRes || gameLite >= 1 ? Math.min(1, prFor(quality)) : prFor(quality);
   renderer.setPixelRatio(pr);
-  const sz = gameLite >= 2 ? 1024 : quality === 'high' ? 2048 : 1024;
+  const sz = gameLite >= 2 || PHONE_VIEW ? 1024 : quality === 'high' ? 2048 : 1024;
   if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
   resize();
 }
