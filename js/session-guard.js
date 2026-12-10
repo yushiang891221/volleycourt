@@ -26,18 +26,23 @@ export async function claim() {
   } catch { /* 資料表還沒建或連不上：不啟用單一登入 */ }
 }
 
+export const hasClaim = () => !!ls.get(KEY);   // 這個分頁登記過了（回大廳不用重新登記）
+
 export async function watch() {
   if (!on() || timer || kickedPage()) return;
   mine = mine || ls.get(KEY);
   if (!mine) return;   // 這個瀏覽器還沒經過登入閘門：不檢查（也不自己登記，免得只是開頁面就把別人踢掉）
   try { svc = svc || await getAccountService(); if (!(await svc.signedIn())) return; } catch { return; }
+  // 12-11 省資料庫流量：30 秒 → 2 分鐘；換頁（大廳↔比賽）時 1 分鐘內查過就不再查（時間記在這個分頁）
   const check = async () => {
-    if (busy || document.hidden) return; busy = true;
+    if (busy || document.hidden) return;
+    const last = +ls.get(KEY + '.at') || 0; if (Date.now() - last < 60000) return;
+    busy = true; ls.set(KEY + '.at', String(Date.now()));
     try { const cur = await svc.activeSession(); if (cur && cur !== mine) kicked(); }
     catch { /* 網路暫時不通：下次再查 */ }
     busy = false;
   };
-  timer = setInterval(check, 30000);   // 30 秒查一次（省流量）；切回分頁時也會馬上查
+  timer = setInterval(check, 120000);   // 2 分鐘查一次（省流量）；切回分頁時也會查（1 分鐘內查過就跳過）
   addEventListener('visibilitychange', check);
   check();
 }

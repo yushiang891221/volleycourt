@@ -25,7 +25,7 @@ try { if (!DEV_LOCAL) await gameAccount.accessToken(); } catch {
   location.replace('index.html#lobby');
   throw new Error('請先登入。');
 }
-try { await loadProgress(); } catch { /* 解鎖動作在本機載入失敗時維持鎖定；免費預設動作照常可用。 */ }
+try { await loadProgress({ fresh: 10 * 60e3 }); } catch {   /* 12-11 省資料庫流量：大廳 10 分鐘內讀過就用那份 */ /* 解鎖動作在本機載入失敗時維持鎖定；免費預設動作照常可用。 */ }
 await preloadAvatars(); // 首次建立玩家／AI 之前等待；失敗由模型模組回退。
 // 新角色：預設就用（2026-11-24 起全部換新角色）；網址 ?real=0 是開發用的退路（舊公仔）。載入失敗也退回公仔
 const REAL_ON = new URLSearchParams(location.search).get('real') !== '0' && await preloadReal();

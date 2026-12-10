@@ -160,7 +160,7 @@ export function cacheProgress(p) {
   const owner = typeof p?.user_id === 'string' ? p.user_id : currentProgressOwner;
   if (owner) {
     currentProgressOwner = owner;
-    try { localStorage.setItem(`${KEY}.${owner}`, JSON.stringify({ ...p, user_id: owner })); } catch {}
+    try { localStorage.setItem(`${KEY}.${owner}`, JSON.stringify({ ...p, user_id: owner, _at: Date.now() })); } catch {}   /* _at：什麼時候從資料庫讀的（loadProgress fresh 用） */
   }
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {}
   try { dispatchEvent(new Event('vb-progress-change')); } catch {}
@@ -183,10 +183,12 @@ export function myTitle() { const t = cachedProgress()?.title; return t && ACHIE
 
 // 帳號服務（沒登入、或資料表還沒建時回 null，不丟錯）
 async function svc() { try { const { getAccountService, authMode } = await import('./auth.js'); if (authMode() !== 'account') return null; const s = await getAccountService(); return s && (await s.signedIn()) ? s : null; } catch { return null; } }
-export async function loadProgress() {
+// fresh＝毫秒：這台裝置在這段時間內讀過就直接用存著的（12-11 省資料庫流量：大廳剛讀過、馬上進比賽頁不用再讀一次）
+export async function loadProgress({ fresh = 0 } = {}) {
   const s = await svc(); if (!s) { currentProgressOwner = null; return null; }
   const owner = await s.signedIn(); if (!owner) { currentProgressOwner = null; return null; }
   currentProgressOwner = owner;
+  if (fresh > 0) { const c = cachedProgress(); if (c && c.user_id === owner && Date.now() - (c._at || 0) < fresh) return c; }
   try { const p = await s.progress(); if (p) cacheProgress({ ...p, user_id: p.user_id || owner }); return p || cachedProgress(); } catch { return cachedProgress(); }
 }
 export async function recordMatch(m) { const s = await svc(); if (!s) return null; const r = await s.recordMatch(m); await loadProgress(); return r; }

@@ -77,6 +77,7 @@ function loadAccountPage(offset,force=false){
    accountChunks.delete(offset);accountChunks.set(offset,{rows:pageRows,loadedAt:Date.now()});
    while(accountChunks.size>30)accountChunks.delete(accountChunks.keys().next().value);
    accountFailures.delete(offset);accountUnavailable=false;
+   try{const c=JSON.parse(sessionStorage.getItem(ACCOUNT_CACHE)||'{}');c[offset]={rows:pageRows,at:Date.now()};c.total=accountTotal;sessionStorage.setItem(ACCOUNT_CACHE,JSON.stringify(c));}catch{}   /* 12-11 存在這個分頁：打完比賽回大廳 5 分鐘內不重讀 */
    if(accountTotal!==null)playerPage=Math.min(playerPage,Math.max(0,Math.ceil((accountTotal+players.length)/playersPerPage)-1));
   }catch{
    accountFailures.set(offset,Date.now());accountUnavailable=true;
@@ -95,11 +96,22 @@ function refreshAccounts(auto){
  for(let i=first;i<end;){const offset=Math.floor(i/ACCOUNT_PAGE_SIZE)*ACCOUNT_PAGE_SIZE;offsets.add(offset);i=offset+ACCOUNT_PAGE_SIZE;}
  return Promise.all([...offsets].map(offset=>loadAccountPage(offset,true)));
 }
+/* 12-11 省資料庫流量：名單（一次 100 人）每回大廳都重讀 → 這個分頁 5 分鐘內讀過就先用存著的，之後照常每 10 分鐘更新 */
+const ACCOUNT_CACHE='vb.lobby.accounts';
+function restoreAccounts(){
+ try{
+  const c=JSON.parse(sessionStorage.getItem(ACCOUNT_CACHE)||'null'),first=c&&c[0];
+  if(!first||!Array.isArray(first.rows)||Date.now()-first.at>5*60*1000)return false;
+  for(const [k,v] of Object.entries(c))if(/^\d+$/.test(k)&&Array.isArray(v?.rows)&&Date.now()-v.at<5*60*1000)accountChunks.set(+k,{rows:v.rows,loadedAt:v.at});
+  if(Number.isFinite(c.total))accountTotal=c.total;
+  refreshAccounts.at=first.at;renderPlayers();return true;
+ }catch{return false;}
+}
 function startAccountList(){
  if(accountListStarted)return;
  accountListStarted=true;
  import('./last-seen.js').then(({startLastSeen})=>startLastSeen()).catch(()=>{});
- refreshAccounts();
+ if(!restoreAccounts())refreshAccounts();
  accountTimer=setInterval(()=>refreshAccounts(true),10*60*1000);   /* 12-07 使用者：名單更新再放慢，10 分鐘一次（按重新整理照樣馬上更新） */
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(refreshAccounts.at||0)>10*60*1000)refreshAccounts(true);});
  setInterval(renderPlayers,60*1000);

@@ -85,6 +85,13 @@ export async function accountGate() {
       const uid = await service.signedIn();
       if (!uid || !await service.accessToken().catch(() => null)) { await loginScreen(); continue; }
       const owner = store.get(OWNER_KEY);
+      // 12-11 省資料庫流量：這個分頁 30 分鐘內完整同步過（打完比賽回大廳）→ 不再重讀帳號、男女外觀、球隊球衣；同帳號檢查照常
+      const quick = recentSync(uid);
+      if (quick && owner === uid) {
+        profile = quick; cacheNickname(profile.nickname); watchNickname();
+        try { const g = await import('./session-guard.js'); if (g.hasClaim()) g.watch(); else await g.claim(); } catch {}
+        return 'account';
+      }
       const local = { owner: owner || uid, nickname: window.VBSettings && window.VBSettings.values.nickname, appearance: readLook() };
       const r = await service.migrate(local); profile = r.profile;
       store.set(OWNER_KEY, uid);
@@ -98,6 +105,7 @@ export async function accountGate() {
       await loadSexLooks();
       await syncTeamWear();   // 球隊球衣 T3：照帳號裡「穿球隊第幾件」更新這台電腦（個人設計的球衣已經拿掉，不再同步）
       try { const g = await import('./session-guard.js'); await g.claim(); } catch {}   // WEB-007：登記「現在是這台裝置」，別處登入的會被踢掉
+      rememberSync(uid);
       return 'account';
     } catch (e) {
       await errorScreen((e && e.message) || '帳號服務暫時無法連線，請確認網路後重試。');
@@ -105,11 +113,21 @@ export async function accountGate() {
   }
 }
 
+// 這個分頁最近一次完整同步（sessionStorage：關掉分頁就沒了，換裝置、開新分頁一定完整同步）
+const SYNC_KEY = 'vb.account.synced', SYNC_MS = 30 * 60e3;
+function recentSync(uid) {
+  try { const s = JSON.parse(sessionStorage.getItem(SYNC_KEY) || 'null'); return s && s.uid === uid && Date.now() - s.at < SYNC_MS && s.profile?.nickname && s.profile.id === uid ? s.profile : null; } catch { return null; }
+}
+function rememberSync(uid = profile?.id) {
+  try { if (uid && profile?.nickname) sessionStorage.setItem(SYNC_KEY, JSON.stringify({ uid, at: Date.now(), profile: { id: profile.id, nickname: profile.nickname, appearance: profile.appearance } })); } catch {}
+}
+addEventListener('vb-team-change', () => { try { sessionStorage.removeItem(SYNC_KEY); } catch {} });   // 球隊有變：下次回大廳完整同步
+
 // 捏臉／調整外觀存檔後呼叫：同步到帳號（失敗丟錯，讓畫面提示）
 export async function syncAppearance() {
   if (!accountEnabled() || !service) return;
   const code = normalizeLook(readLook());
-  profile = await service.save({ appearance: code });
+  profile = await service.save({ appearance: code }); rememberSync();
   await uploadSexLooks();
 }
 
@@ -170,7 +188,7 @@ function watchNickname() {   // 設定裡改暱稱 → 同步到帳號
   addEventListener('vb-settings-change', async () => {
     const name = window.VBSettings && window.VBSettings.values.nickname;
     if (syncing || !service || !profile || !name || name === profile.nickname) return;
-    try { profile = await service.save({ nickname: name }); }
+    try { profile = await service.save({ nickname: name }); rememberSync(); }
     catch (e) { cacheNickname(profile.nickname); alert((e && e.message) || '暱稱儲存失敗'); }
   });
 }
