@@ -555,8 +555,8 @@ function vmBlockTest(b, h) {
     if (!a.blk || !a.blk.jumped || a.y < 0.05 || VM.touch.last === a.id) continue;
     const sd = vmSide(a.team), p = b.m.position, [lx, lz] = vmL(p.x, p.z), [l0] = vmL(p.x - b.v.x * h, p.z - b.v.z * h), plane = sd * 0.1;
     if (!((l0 - plane) * (lx - plane) <= 0 && (lx - l0) * sd > 0)) continue;
-    const off = Math.abs(lz - (a.z + (a.bs || 0))), top = a.y + 2.7, netH = NETS[state.net].h;   // 雙手的中心跟著左右移
-    const hw = 0.45 * (a.panT > VM.t ? 2.2 : 1);   // 道具模式平底鍋（a.panT）：攔網跟玩家一樣變寬 2.2 倍
+    const off = Math.abs(lz - (a.z + (a.bs || 0))), top = a.y + 2.7 + BLK_UP, netH = NETS[state.net].h;   // 雙手的中心跟著左右移
+    const hw = a.panT > VM.t ? 0.45 * 2.2 : BLK_HW;   // 道具模式平底鍋（a.panT）：攔網跟玩家一樣變寬 2.2 倍
     if (off > hw + BALL_R || p.y > top + BALL_R || p.y < netH - 0.05) continue;   /* 從手上面過去＝打過手；從旁邊過去＝繞過攔網。手寬跟玩家一樣 0.45（2026-11-24 使用者：扣球飛到一半沒人碰卻折一下＝以前 AI 手寬 0.75，球離手很遠也算碰到） */
     const L = vmLv(a), pow = clamp((b.v.length() - 8) / 18, 0, 1), low = clamp((top - p.y) / Math.max(0.3, top - netH), 0, 1);
     const rr = (VM.c.rot * Math.PI) / 180, pan = a.panT > VM.t; let kind = vbBlockOutcome(off * 0.75 / hw, low, pow, L.blockSkill);

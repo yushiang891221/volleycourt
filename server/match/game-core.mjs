@@ -1221,6 +1221,11 @@ export function createGameCore(S = {}) {
       p2.tossing = !!d.ts; if (p2.tossing) p2.tossAt = performance.now(); p2.hasBall = !!d.b;   /* 手上有球／正在拋（裁判拿到球才開始算 8 秒，vmServeClock） */ p2.bs = d.bs || 0; p2.rt = d.rt || 0;   /* 接球平台的角度 */   // 攔網雙手往哪邊移
       if (d.b) { if (!p2.ball) { p2.ball = newBallMesh(); scene.add(p2.ball); } if (d.ts && !p2.ball.visible) p2.ball.position.set(...d.b); p2.ballT = d.b; p2.ball.visible = true; }
       else if (p2.ball) p2.ball.visible = false;
+      // 12-10 使用者「看隊友拋球沒看到完整從手上離開到發出去」：拋球的位置約 0.07 秒才收到一次，以前慢慢靠過去（拖在後面、飄）。
+      //   收到兩個位置就照拋物線算出球速（不多傳東西），中間每一格照重力往前推（畫在 2142 行附近 peerTossPos）
+      if (d.b && d.ts) { const now = performance.now(), q = new THREE.Vector3(...d.b), S = p2.tsS; let v = null;
+        if (S && now - S.t < 300 && now - S.t > 15) { const h = (now - S.t) / 1000; v = q.clone().sub(S.p).divideScalar(h); v.y -= 4.9 * h; if (S.v) v.lerp(S.v.clone().setY(S.v.y - 9.8 * h), 0.4); }
+        p2.tsS = { p: q, v, t: now }; } else p2.tsS = null;
     } else if (t === 'ball') {
       if (d.w === 'kick') { langziReceive(d, from); return; }
       if (d.w !== 'serve' && balls.some(q => q.langzi && q.kickSource?.room && q.kickSource.h === d.h && q.kickSource.by === d.by)) return;
@@ -1352,7 +1357,7 @@ export function createGameCore(S = {}) {
       if (p2.pose !== p2.poseC) { p2.poseC = p2.pose; p2.poseT = 0; } p2.poseT = (p2.poseT || 0) + dt;
       av.fall = p2.pose >= 10 && p2.pose <= 12 ? { a: 1, d: DIVE_D[p2.pose - 10], t: p2.poseT } : p2.pose === 24 ? { a: 1, d: 0, fish: 'slip', t: p2.poseT } : null;   // 撲救：整個人往撲的方向倒
       avDrive(av, p2.keyPose || (p2.pose === 9 ? avBlockPose(p2.bs) : p2.rt && [3, 18, 19, 21].includes(p2.pose) ? avRecvPose(avPoseOf(p2.pose, p2.poseT / 0.45), p2.rt) : avPoseOf(p2.pose, p2.poseT / 0.45)), p2.keyPose ? 1 : Math.min(1, k * 1.3), p2.keyPose ? 0 : sp, y > 0.08);   /* 攔網偏移與關鍵影格姿勢 */
-      av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { if (av._held) avHeldBall(av, p2.ball.position); else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
+      av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { const S = p2.tsS; if (av._held) avHeldBall(av, p2.ball.position); else if (p2.tossing && S && S.v) { const h = Math.min(0.25, (performance.now() - S.t) / 1000); p2.ball.position.lerp(S.p.clone().addScaledVector(S.v, h).add(new THREE.Vector3(0, -4.9 * h * h, 0)), 0.6); } else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
       if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
     }
   }
@@ -1616,15 +1621,16 @@ export function createGameCore(S = {}) {
     toast(b.thirdReturn ? '第三下：自動送回對面' : `${who}${['', '舉到 4 號位', '快攻（中間）', '舉到 2 號位', '舉到後排中間', '老3（右邊後排）', '3 號位高球', '後排 5 號位（左邊後排）'][n] || ''}：跑到黃圈、起跳、按左鍵`, 1800);
   }
   function vbMarkSet(b) { b.setT = performance.now(); const pr = vbPredict(b.m.position, b.v, 2.9); if (pr) VB.setSpot = { x: pr.x, z: pr.z, until: performance.now() + pr.t * 1000 + 1500, b }; }
+  const BLK_HW = 0.55, BLK_UP = 0.1;
   function vbBlockTest(b, h) {
-    const BLOCK_HALF = 0.45 * funPanK();   /* 道具模式平底鍋：攔網變寬 */   // 攔網雙手中心往左右各算多寬（2026-11-19 使用者：寬一點點，0.62 → 0.72）
+    const BLOCK_HALF = funPanK() > 1 ? 0.45 * funPanK() : BLK_HW;   /* 道具模式平底鍋：攔網變寬 */   // 攔網雙手中心往左右各算多寬（2026-11-19 使用者：寬一點點，0.62 → 0.72）
     if (b.langzi && VM.on) return; /* WEB-022 裝飾球不觸發攔網。 */
     if (!walk.air || !walk.air.block || (b.mine && performance.now() - b.mineT < 300)) return;
     const ct = vbCourt(); if (!ct || Math.abs(ct.lx) > (funPanK() > 1 ? 2 : 1.3)) return;   /* 平底鍋：離網 2 m 內都擋得到（12-10 使用者：遮的面積不夠大） */
     const sg = Math.sign(ct.lx) || 1, p = b.m.position, [lx, lz] = toLocalOf(ct.c, p.x, p.z), [l0] = toLocalOf(ct.c, p.x - b.v.x * h, p.z - b.v.z * h), plane = sg * (funPanK() > 1 ? Math.max(0.12, Math.abs(ct.lx) - 0.45) : 0.12);   /* 平底鍋離網遠：在鍋子的位置（人前面 0.45 m）擋，球不會在網子那邊憑空彈回 */
     if (!((l0 - plane) * (lx - plane) <= 0 && (lx - l0) * sg > 0)) return;
     const sh = walk.blkShift || 0, [, hz] = toLocalOf(ct.c, walk.x + Math.cos(walk.yaw) * sh, walk.z - Math.sin(walk.yaw) * sh), off = Math.abs(lz - hz), cy = camera.position.y;   // 雙手的中心：跟著滑鼠往左右移
-    const top = cy + 0.95, netH = NETS[state.net].h;
+    const top = cy + 0.95 + BLK_UP, netH = NETS[state.net].h;
     if (off > BLOCK_HALF + BALL_R || p.y > top + BALL_R || p.y < Math.min(cy + 0.2, netH - 0.05)) return;   // 從手上面過去＝被打過手（攻擊手跳得比你高、或你跳早跳晚了）；2026-12-01：以前低於眼睛上方 20 cm（跳最高時約 2.85 m）就不算，AI 的扣球多半在 2.7～2.9 m 過網，會直接穿過手臂 → 跟 AI 攔網一樣，網子上緣以上碰到手臂就算
     const r = (ct.c.rot * Math.PI) / 180, pow = clamp((b.v.length() - 8) / 18, 0, 1), low = clamp((top - p.y) / Math.max(0.3, top - netH), 0, 1);
     let kind = vbBlockOutcome(off * 0.75 / BLOCK_HALF, low, pow, 0.8);   // 你的手寬 BLOCK_HALF：換算成 0.75 m 的比例
@@ -2181,8 +2187,8 @@ export function createGameCore(S = {}) {
       if (!a.blk || !a.blk.jumped || a.y < 0.05 || VM.touch.last === a.id) continue;
       const sd = vmSide(a.team), p = b.m.position, [lx, lz] = vmL(p.x, p.z), [l0] = vmL(p.x - b.v.x * h, p.z - b.v.z * h), plane = sd * 0.1;
       if (!((l0 - plane) * (lx - plane) <= 0 && (lx - l0) * sd > 0)) continue;
-      const off = Math.abs(lz - (a.z + (a.bs || 0))), top = a.y + 2.7, netH = NETS[state.net].h;   // 雙手的中心跟著左右移
-      const hw = 0.45 * (a.panT > VM.t ? 2.2 : 1);   // 道具模式平底鍋（a.panT）：攔網跟玩家一樣變寬 2.2 倍
+      const off = Math.abs(lz - (a.z + (a.bs || 0))), top = a.y + 2.7 + BLK_UP, netH = NETS[state.net].h;   // 雙手的中心跟著左右移
+      const hw = a.panT > VM.t ? 0.45 * 2.2 : BLK_HW;   // 道具模式平底鍋（a.panT）：攔網跟玩家一樣變寬 2.2 倍
       if (off > hw + BALL_R || p.y > top + BALL_R || p.y < netH - 0.05) continue;   /* 從手上面過去＝打過手；從旁邊過去＝繞過攔網。手寬跟玩家一樣 0.45（2026-11-24 使用者：扣球飛到一半沒人碰卻折一下＝以前 AI 手寬 0.75，球離手很遠也算碰到） */
       const L = vmLv(a), pow = clamp((b.v.length() - 8) / 18, 0, 1), low = clamp((top - p.y) / Math.max(0.3, top - netH), 0, 1);
       const rr = (VM.c.rot * Math.PI) / 180, pan = a.panT > VM.t; let kind = vbBlockOutcome(off * 0.75 / hw, low, pow, L.blockSkill);
