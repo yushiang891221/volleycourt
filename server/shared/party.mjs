@@ -9,13 +9,14 @@ const CODE_MS = 10 * 60000;     // 邀請連結代碼 10 分鐘有效
 const GONE_MS = 60000;          // 隊員斷線 60 秒沒回來就移出隊伍
 const clean = s => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩]/g, '').trim() : '';
 const lookOf = s => { const v = clean(s); return v.length <= 160 ? v : ''; };
+export const STANCES = ['stand', 'ball', 'cross', 'hug', 'wide', 'arm'];   // 2026-12-11 大廳待機姿勢（js/lobby-ranked.js 換姿勢鍵）：隊員自己選的，轉給隊友
 
 export function createParties({ send, sockets, now = Date.now, ratingOf = () => null }) {
   const parties = new Map();    // 隊伍 id → { id, leader（帳號）, mode, members: [{ player, id, name, look, at, gone }], code, codeAt }
   const byPlayer = new Map();   // 帳號 → 隊伍 id
   const invites = new Map();    // `${隊伍}|${被邀帳號}` → { party, to, from, at }
   const cooldown = new Map();   // `${邀請人}>${被邀人}` → 時間
-  const poseAt = new Map(), emoteAt = new Map(), walkAt = new Map(), backAt = new Map();   // 大廳轉角色、炫技、在大廳球館走動的節流
+  const poseAt = new Map(), emoteAt = new Map(), walkAt = new Map(), backAt = new Map(), stanceAt = new Map();   // 大廳轉角色、炫技、在大廳球館走動、換姿勢的節流
 
   const live = player => sockets().filter(ws => ws.meta && ws.meta.player === player && ws.meta.name);
   const toPlayer = (player, obj) => { for (const ws of live(player)) send(ws, obj); };
@@ -26,7 +27,7 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
   function view(party, player) {
     return {
       k: 'party', id: party.id, mode: party.mode, max: PARTY_MAX[party.mode],
-      members: party.members.map(m => ({ id: m.id, name: m.name, look: m.look, ...(ratingOf(m.player, party.mode) || { rating: null }), leader: m.player === party.leader, self: m.player === player, online: !m.gone })),
+      members: party.members.map(m => ({ id: m.id, name: m.name, look: m.look, stance: m.stance || '', ...(ratingOf(m.player, party.mode) || { rating: null }), leader: m.player === party.leader, self: m.player === player, online: !m.gone })),
     };
   }
   function publish(party) { for (const m of party.members) toPlayer(m.player, view(party, m.player)); }
@@ -94,6 +95,13 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
         if (!party || typeof msg.e !== 'string' || !/^[a-z0-9]{1,12}$/.test(msg.e)) return true;
         const t = now(); if (t - (emoteAt.get(p.player) || 0) < 800) return true; emoteAt.set(p.player, t);
         for (const m of party.members) if (m.player !== p.player) toPlayer(m.player, { k: 'party-emote', id: p.id, e: msg.e });
+        return true;
+      }
+      case 'party-stance': {   // 2026-12-11 大廳換姿勢：記在隊員身上、整隊重新發（後來加入的人也看得到）；每人每 0.2 秒最多一次（網頁停手 0.4 秒才送）
+        const m = party && party.members.find(x => x.player === p.player); if (!m) return true;
+        const st = STANCES.includes(msg.s) ? msg.s : '';
+        const t = now(); if (t - (stanceAt.get(p.player) || 0) < 200) return true; stanceAt.set(p.player, t);
+        if (st !== (m.stance || '')) { m.stance = st; publish(party); }
         return true;
       }
       case 'party-back': {   // 2026-12-09：積分賽打完「跟隊友繼續」的人回到大廳了 → 告訴其他隊友（隊長等大家都回來就開始配對）；每人每秒最多一則

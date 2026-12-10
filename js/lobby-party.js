@@ -110,6 +110,10 @@ export function installParty(api, { myLookCode, setMode }) {
     if (final || Date.now() - poseT >= 200) go(); else poseLater = setTimeout(go, 200 - (Date.now() - poseT));
   };
   api.onSelfEmote = e => { if (party?.id) send({ k:'party-emote', e }); };
+  // 2026-12-11 換姿勢：停手 0.4 秒才送最後選的（伺服器記在隊員身上、整隊重發）；舊伺服器的隊員資料沒有 stance 欄位 → 不送（會跳「不支援的組隊訊息」）
+  let stanceLater = 0;
+  const stanceOK = () => !!party?.id && party.members.some(p => 'stance' in p);
+  api.onSelfStance = s => { clearTimeout(stanceLater); if (stanceOK()) stanceLater = setTimeout(() => { stanceLater = 0; if (stanceOK()) send({ k:'party-stance', s }); }, 400); };
   api.leaveParty = () => send({ k:'party-leave' });
   api.kickMember = id => { if (api.canLead()) send({ k:'party-kick', id }); };
   api.onMode = mode => { if (!api.canLead()) return; if (party?.id) send({ k:'party-mode', mode }); else setMode(mode); };
@@ -136,6 +140,8 @@ export function installParty(api, { myLookCode, setMode }) {
       party = m.id ? m : null;
       const members = party ? [...m.members.filter(p => p.self), ...m.members.filter(p => !p.self)].map(p => ({ ...p, isLeader:p.leader })) : [];
       api.setPartyInfo(m); window.PlayOneLobby.setParty(members);
+      { const mine = window.PlayOneLobby.getStance?.() || '', self = m.members.find(p => p.self);   /* 剛組隊、重新連上：伺服器還不知道自己選的姿勢就補送 */
+        if (party && mine && self && 'stance' in self && self.stance !== mine && !stanceLater) api.onSelfStance(mine); }
       if (party) {
         remember(m.members);
         // 用連結建立隊伍或重新整理後，也補齊自己目前的外觀。

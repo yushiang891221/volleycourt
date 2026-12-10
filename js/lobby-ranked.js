@@ -22,7 +22,7 @@ if (!['2v2', '6v6'].includes(mode)) mode = '2v2';
 let partyId = null;
 const canLead = () => !partyId || !!members[0]?.isLeader;
 let aiCount = 0, aiSeed = 0, aiOn = false, aiReady = -1, aiAsk = -1, aiReal = null, stances = []; const stanceOf = new Map();   // 電腦隊友、每個人的等待姿勢
-// 2026-12-11 使用者「新增一個按鍵可以換位置」（選了換待機姿勢）：按一下換下一個，記在這台裝置；只有自己看得到（隊友那邊照他們自己抽的）
+// 2026-12-11 使用者「新增一個按鍵可以換位置」（選了換待機姿勢）：按一下換下一個，記在這台裝置；組隊時經台北伺服器轉給隊友（js/lobby-party.js、server/shared/party.mjs）
 const STANCES = ['stand', 'ball', 'cross', 'hug', 'wide', 'arm'];
 let myStance = read('po.lobby.stance', ''); if (!STANCES.includes(myStance)) myStance = '';
 if (myStance) stanceOf.set('self', myStance);
@@ -30,13 +30,14 @@ function nextStance() {
   const alone = mobile.matches || (shown?.length || 1) < 2;   /* 搭肩要旁邊有人 */
   let i = STANCES.indexOf(myStance || stances[0]?.type);
   do i = (i + 1) % STANCES.length; while (alone && STANCES[i] === 'arm');
-  myStance = STANCES[i]; stanceOf.set('self', myStance); save('po.lobby.stance', myStance); renderParty();
+  myStance = STANCES[i]; stanceOf.set('self', myStance); save('po.lobby.stance', myStance); renderParty(); api.onSelfStance?.(myStance);
 }
 let members = [], rating = { placed: 0 }, match = { state: 'idle' }, preview, avatarModelsEnabled = false;
 const nick = () => window.VBSettings?.values.nickname || '球友';
 const notice = text => { $('match-note').textContent = text; };
 // setParty 的第一筆是自己，其餘依序放入隊友位置；空陣列回復單人。
 const api = window.PlayOneLobby = {
+  getStance: () => myStance,
   getTitle: () => { const prog = P.cachedProgress() || {}; return P.ACHIEVEMENTS[prog.title]?.title || ''; },
   onStartMatch: () => notice('配對功能即將開放'),
   onCancelMatch: () => notice('配對功能即將開放'),
@@ -94,8 +95,11 @@ function renderParty() {
   const party = [me, ...members.slice(1, count)];   // 電腦隊友名字前面加 🤖（2026-12-09 使用者：要顯示是電腦）
   for (let k = 0; k < aiCount && party.length < count; k++) party.push(aiMate(k));
   if (location.hostname === 'localhost' && globalThis.__vbStance) stanceOf.set('self', globalThis.__vbStance);   // 本機測試用：指定自己的等待姿勢
+  // 自己選的姿勢（隊友的由伺服器轉來）優先；選了別的姿勢的人，旁邊的人抽到搭肩也不拉著他（另一個改拿球）
+  const picks = party.map((m, i) => (i ? (STANCES.includes(m.stance) ? m.stance : '') : myStance));
+  picks.forEach((s, i) => { if (s && i) stanceOf.set(party[i].id, s); });
   stances = assignStances(party.map((m, i) => (i ? m.id : 'self')), stanceOf, mode);
-  if (myStance && myStance !== 'arm' && stances[0]?.mate != null) { stances[stances[0].mate] = { type: 'ball' }; stances[0] = { type: myStance }; }   // 自己選了別的姿勢：隊友抽到搭肩也不拉著自己
+  stances = stances.map((s, i) => { const j = s.mate; if (j == null || !((picks[i] && picks[i] !== 'arm') || (picks[j] && picks[j] !== 'arm'))) return s; return { type: picks[i] && picks[i] !== 'arm' ? picks[i] : 'ball' }; });
   const slots = $('party-slots'); slots.replaceChildren(); slots.dataset.mode = mode; slots.classList.toggle('mobile-party', mobile.matches);
   for (let i = 0; i < count; i++) {
     const m = party[i], el = document.createElement('div'); el.className = `party-slot slot-${i}${i === 0 ? ' is-self' : ''}`;
