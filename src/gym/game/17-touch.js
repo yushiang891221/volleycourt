@@ -21,7 +21,15 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   document.body.classList.add('touch-ui');
   const pad = $('vpad'), joy = $('joy'), knob = joy.querySelector('i'), tag = $('joy-run'), menu = $('tmenu'), rot = $('trotate');
   const ok = () => walk.on && !walk.paused && !window.__rkOn && !RP.on && !(VM.on && roomSpectator());
-  const buzz = () => { if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) { /* ignore */ } };
+  /* 12-10 使用者選：iPhone 沒有 navigator.vibrate → 按鍵那一下用 iOS 18 的「開關」觸感（點一個藏起來的 <input switch> 的 label，系統會輕震一下）。
+     只能在手指按下的當下觸發，碰到球那一瞬間不行（不是使用者動作）；iOS 17 以下點了沒反應也不會壞 */
+  const iosTap = (() => {
+    if (navigator.vibrate || !/iPhone|iPad|iPod/.test(navigator.userAgent) && !(/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return null;
+    const lb = document.createElement('label'), ip = document.createElement('input');
+    lb.setAttribute('aria-hidden', 'true'); lb.style.display = 'none'; ip.type = 'checkbox'; ip.setAttribute('switch', ''); lb.appendChild(ip); document.head.appendChild(lb);
+    return () => { try { lb.click(); } catch (er) { /* ignore */ } };
+  })();
+  const buzz = () => { if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) { /* ignore */ } else if (iosTap) iosTap(); };
 
   // 陀螺儀：只在按住「扣」時把手機的轉動加到視角上（平常不動，避免拿著手機晃來晃去畫面亂轉）
   //   rotationRate（每秒幾度）依螢幕方向換成「左右轉」和「上下傾」：橫拿（90／270 度）時手機的長邊是左右
