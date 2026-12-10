@@ -519,6 +519,7 @@ async function loadRatings(ws) {
 }
 
 // ---- HTTP／WebSocket 入口
+const OPS_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ? crypto.createHash('sha256').update('ops:' + process.env.SUPABASE_SERVICE_ROLE_KEY).digest('hex') : '';
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); res.end('ok ' + rooms.size + ' rooms'); return; }
   // 選伺服器頁面用：目前人數（大廳＋房間裡的帳號，同一個人只算一次）、房間數；網頁從別的網域來問，所以開放跨網域讀取（只有數字）
@@ -528,6 +529,19 @@ const server = http.createServer((req, res) => {
     for (const set of rooms.values()) for (const ws of set) if (ws.readyState === 1 && ws.meta && ws.meta.player) who.add(ws.meta.player);
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' });
     res.end(JSON.stringify({ ok: true, players: who.size, rooms: rooms.size, t: Date.now() })); return;
+  }
+  // 12-10 手機監控頁（functions/api/ops.js）：誰在線上、在做什麼、房間、大廳留言。只讀；
+  //   要帶 X-Ops-Key＝sha256("ops:" + SUPABASE_SERVICE_ROLE_KEY)（網站函式和這台都有服務金鑰，不用另外設；金鑰本身不會被送出去）
+  if (req.url === '/ops') {
+    const want = OPS_KEY && Buffer.from(OPS_KEY), got = Buffer.from(String(req.headers['x-ops-key'] || ''));
+    if (!want || got.length !== want.length || !crypto.timingSafeEqual(got, want)) { res.writeHead(403, { 'content-type': 'text/plain' }); res.end('forbidden'); return; }
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({
+      players: L.players().map(({ name, status }) => ({ name, status })),
+      rooms: L.publicRooms().map(({ no, name, mode, count }) => ({ no, name, mode, count })),
+      matches: rooms.size,
+      chats: (L.data.chats || []).slice(-50).map(({ name, text, at }) => ({ name, text, at }))
+    })); return;
   }
   res.writeHead(404, { 'content-type': 'text/plain' }); res.end('volleycourt rt');
 });

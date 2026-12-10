@@ -106,6 +106,17 @@ async function online(env) {
   return { count: list.length, list };
 }
 
+// 12-10 使用者「也要可以看到大廳留言」：台北伺服器 /ops（誰在做什麼、房間、大廳留言），用服務金鑰的雜湊當通關碼
+async function taipeiOps(env) {
+  const raw = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ops:' + env.SUPABASE_SERVICE_ROLE_KEY)));
+  const key = [...raw].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const r = await fetch(TAIPEI.replace(/\/status$/, '/ops'), { headers: { 'X-Ops-Key': key }, signal: AbortSignal.timeout(5000), cf: { cacheTtl: 0 } });
+  if (r.status === 404) return { error: '台北伺服器還沒更新（下次重開後就有）' };
+  if (!r.ok) throw new Error(`台北 ${r.status}`);
+  const d = await r.json();
+  return { players: d.players || [], rooms: d.rooms || [], matches: d.matches ?? null, chats: (d.chats || []).slice(-50).reverse() };
+}
+
 async function deploys(env) {
   if (!env.CF_API_TOKEN || !env.CF_ACCOUNT_ID) return { off: true };
   const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/pages/projects/volleycourt-static/deployments?per_page=12`, {
@@ -121,12 +132,13 @@ export async function onRequestGet({ request, env }) {
   const origin = new URL(request.url).origin;
   const hasKey = !!env.SUPABASE_SERVICE_ROLE_KEY;
   const noKey = { error: '沒有 Supabase 金鑰' };
-  const [tp, prod, day, err, dep, on] = await Promise.all([
+  const [tp, prod, day, err, dep, on, lobby] = await Promise.all([
     safe(taipei()), safe(prodVer(origin)),
     hasKey ? safe(today(env)) : noKey,
     hasKey ? safe(errors(env)) : noKey,
     safe(deploys(env)),
-    hasKey ? safe(online(env)) : noKey
+    hasKey ? safe(online(env)) : noKey,
+    hasKey ? safe(taipeiOps(env)) : noKey
   ]);
-  return json({ at: new Date().toISOString(), taipei: tp, prod, today: day, errors: err, deploys: dep, online: on });
+  return json({ at: new Date().toISOString(), taipei: tp, prod, today: day, errors: err, deploys: dep, online: on, lobby });
 }

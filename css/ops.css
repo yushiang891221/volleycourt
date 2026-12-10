@@ -34,3 +34,4 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 syst
 .chip { display: inline-flex; flex-direction: column; background: #0f1c33; border: 1px solid var(--line); border-radius: 10px; padding: 5px 9px; }
 .chip b { font-size: 14px; font-weight: 700; }
 .chip small { color: var(--mute); font-size: 11px; }
+#c-chat .list { max-height: 420px; overflow-y: auto; }
