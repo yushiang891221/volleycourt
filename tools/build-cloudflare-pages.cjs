@@ -155,7 +155,16 @@ fs.writeFileSync(path.join(output, '_headers'), [
   '/assets/data/*',
   '  ! Cache-Control',
   '  Cache-Control: public, max-age=0, must-revalidate',
+  // 12-10 錯誤紀錄：Android 拿到 12-06 以前的 ball-look.js 配新程式（找不到 BALLS）→ 沒寫規則的 js／css／sw.js 會被給 4 小時快取，
+  //   程式和樣式改成每次都問伺服器有沒有改（沒改只回很小的 304），跟 assets/data 一樣
+  '/js/*',
+  '  Cache-Control: public, max-age=0, must-revalidate',
+  '/css/*',
+  '  Cache-Control: public, max-age=0, must-revalidate',
+  '/sw.js',
+  '  Cache-Control: public, max-age=0, must-revalidate',
   '/js/vendor/*',
+  '  ! Cache-Control',
   '  Cache-Control: public, max-age=31536000, immutable',
   ''
 ].join('\n'));
