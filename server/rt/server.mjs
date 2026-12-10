@@ -486,7 +486,7 @@ async function rankedResult(code, rk, d, set, late = null, subbed = null, forfei
     const r = await settleRanked({ code, rk, d, present, skip, ratingsOf, reportMatch, botRating: id => { const t = +String(id).charAt(2); return rk.botR && Number.isFinite(rk.botR[t]) ? rk.botR[t] : (() => { const b = ladder.bots.get(rk.aiBots?.get(id)); return b ? ladder.ratingOf(b, `${rk.plan.count}v${rk.plan.count}`) : null; })(); } });   /* 2026-12-06：電腦照它實際打出來的強度算分（那一隊配對時的目標積分），不是 AI 帳號自己天梯上的分數 */ if (!r) return;
     if (r.botChanges?.length) ladder.apply(r.mode, r.botChanges).catch(() => {});   // AI 帳號也加減分
     cast(set, null, { k: 'm', t: 'ranked-result', d: { mode: r.mode, saved: r.saved, list: r.list, forfeit: forfeit ? { id: forfeit.id, team: forfeit.team } : undefined }, f: HOST_ID });
-    console.log('[積分]', code, r.saved ? '已記錄' : '未寫入', JSON.stringify(r.changes.map(c => [c.before, c.delta])));
+    console.log('[積分]', code, r.saved ? '已記錄' : '未寫入', JSON.stringify(r.changes.map(c => [c.before, c.delta])), r.zero?.length ? `斷線但隊伍贏＝0 分 ${r.zero.length} 人` : '');
     for (const c of r.changes) for (const ws of L.sockets()) if (ws.meta.player === c.player && ws.meta.ratings) ws.meta.ratings[r.mode] = { rating: c.after, games: r.games(c.player), shields: c.shields, floor: c.floor };
   } catch (e) { console.warn('[積分] 結算失敗', code, e && e.message); }
 }

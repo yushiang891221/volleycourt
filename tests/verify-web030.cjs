@@ -74,9 +74,18 @@ const { pathToFileURL } = require('node:url');
   assert.equal(sent.code, 'ROOMX'); assert.equal(sent.mode, '2v2');
   assert.equal(r.list.qc.won, true); assert.ok(r.list.qc.delta > 0); assert.equal(r.list.qa.won, false); assert.ok(r.list.qa.delta < 0);
   assert.equal(r.list.qa.tier, '新手', '已打滿 10 場顯示段位'); assert.equal(r.list.qc.tier, null, '定級中'); assert.equal(r.saved, true);
-  // 中途離開（打完時不在房間）：隊伍贏了也算輸
+  // 中途離開（打完時不在房間）：2026-12-10 使用者規則 A——隊伍贏了＝0 分（不加不扣、不寫進資料庫、場數不變）；隊伍輸了照中離扣
   r = await settleRanked({ code: 'ROOMY', rk, d: { sc: [25, 20], team: [['qa', 'qb'], ['qc', 'ai1']] }, present: new Set(['qa', 'qc']), ratingsOf, reportMatch });
-  assert.equal(r.list.qa.won, true); assert.equal(r.list.qb.won, false);
+  assert.equal(r.list.qa.won, true); assert.equal(r.list.qb.delta, 0, '斷線但隊伍贏：0 分'); assert.equal(r.list.qb.after, 1500); assert.equal(r.list.qb.placed, 0, '場數不加');
+  assert.ok(!sent.ch.some(x => x.player === 'B'), '0 分的人不寫進資料庫'); assert.equal(r.changes.length, 2);
+  r = await settleRanked({ code: 'ROOMY2', rk, d: { sc: [20, 25], team: [['qa', 'qb'], ['qc', 'ai1']] }, present: new Set(['qa', 'qc']), ratingsOf, reportMatch });
+  const fullLoss = r.list.qb.delta;
+  r = await settleRanked({ code: 'ROOMY3', rk, d: { sc: [20, 25], team: [['qa', 'qb'], ['qc', 'ai1']] }, present: new Set(['qa', 'qb', 'qc']), ratingsOf, reportMatch });
+  assert.ok(fullLoss < 0 && fullLoss < r.list.qb.delta, '斷線而且隊伍輸：照中離扣（不因比分接近少扣）');
+  // 只有一個真人、斷線、電腦幫他打贏：沒有要寫的，不叫資料庫（以前空清單會被資料庫拒絕）
+  sent = null;
+  r = await settleRanked({ code: 'ROOMU', rk: { plan: { count: 2, lv: 3, picks: ['qa', null, null, null] }, byId: new Map([['qa', 'A']]) }, d: { sc: [15, 9], team: [['qa', 'ai01'], ['ai10', 'ai11']] }, present: new Set(), ratingsOf, reportMatch });
+  assert.equal(sent, null); assert.equal(r.saved, true); assert.equal(r.list.qa.delta, 0);
   // 6 對 6／多局看局數；平手不算
   r = await settleRanked({ code: 'ROOMZ', rk, d: { sc: [10, 25], sets: [2, 1], six: true, team: [['qa', 'qb'], ['qc']] }, present: new Set(['qa', 'qb', 'qc']), ratingsOf, reportMatch });
   assert.equal(r.list.qa.won, true);
