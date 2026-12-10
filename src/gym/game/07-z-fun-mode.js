@@ -45,7 +45,7 @@ function funDark(on) {
     ballHot.emissive.setHex(s.hot.e); ballHot.emissiveMap = s.hot.map; ballHot.emissiveIntensity = s.hot.i; ballHot.needsUpdate = true;
     if (FUN.light) scene.remove(FUN.light);
     if (NETGLOW.light) scene.remove(NETGLOW.light);
-    funCourtLines(false); funFloorBlack(false); funHideCols(false); funRippleClear(); funNetGlowClear(); funStepsClear(); if (SB.mesh) SB.mesh.visible = false;
+    funCourtLines(false); funFloorBlack(false); funHideCols(false); funRippleClear(); funNetGlowClear(); funStepsClear(); funFishClear(); funSetPathEnd(true); funShieldClear(); if (SB.mesh) SB.mesh.visible = false;
     FUN.save = null;
   }
 }
@@ -349,7 +349,9 @@ function funFloorBlack(on) {
 // 腳印（2026-12-08 使用者：「人走過去的腳印會印在地板上」「會消比較快，然後就很淡、很不亮的白色」）：
 //   關燈模式，場上每個人（自己、電腦、連線的人）在地上走一步就在腳下亮一個淡白色的點陣腳印，左右腳交替，約 1.2 秒淡掉；跳起來在空中不印
 //   全部腳印共用一個 InstancedMesh（最多 STEPS.N 個，輪流用），每格只更新顏色（加法混色：顏色變黑＝看不見）
-const STEPS = { N: 240, mesh: null, born: null, i: 0, track: new Map(), life: 1200, stride: 0.62, gain: 5.5, col: new THREE.Color('#E8F1FF'), m4: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), s: new THREE.Vector3(0.13, 0.3, 1), c: new THREE.Color() };
+//   2026-12-11 使用者：「腳印沒有對到實際的腳步」→ 有骨頭的人物照真的腳：每隻腳抬起來再踩下去的那一刻，在那隻腳底下印（方向＝腳踝→前腳掌，右腳鏡像）；
+//   沒有骨頭（第一人稱看不到自己的身體）才照舊每走 0.62 m 左右交替印
+const STEPS = { N: 240, mesh: null, born: null, i: 0, track: new Map(), life: 1200, stride: 0.62, gain: 5.5, col: new THREE.Color('#E8F1FF'), m4: new THREE.Matrix4(), q: new THREE.Quaternion(), v: new THREE.Vector3(), s: new THREE.Vector3(0.13, 0.3, 1), c: new THREE.Color(), a: new THREE.Vector3(), b: new THREE.Vector3() };
 function funStepTex() {   // 鞋底：前掌橢圓＋腳跟，做成 LED 點陣
   const W = 9, H = 21, C = 8, s = document.createElement('canvas'); s.width = W; s.height = H; const a = s.getContext('2d');
   a.fillStyle = '#fff'; a.beginPath(); a.ellipse(4.6, 6.2, 3.9, 5.6, 0.12, 0, Math.PI * 2); a.fill(); a.beginPath(); a.ellipse(4.3, 16.6, 3.0, 3.8, 0, 0, Math.PI * 2); a.fill();
@@ -360,17 +362,219 @@ function funStepTex() {   // 鞋底：前掌橢圓＋腳跟，做成 LED 點陣
 function funStepMesh() {
   if (STEPS.mesh) return STEPS.mesh;
   const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);   // 平放：長邊（腳尖方向）＝局部 -z
-  const mat = new THREE.MeshBasicMaterial({ map: funStepTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...FLOOR_PO });
+  const mat = new THREE.MeshBasicMaterial({ map: funStepTex(), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, ...FLOOR_PO });   // 雙面：右腳用負的寬度鏡像
   const m = new THREE.InstancedMesh(geo, mat, STEPS.N); m.frustumCulled = false; m.renderOrder = 2;
   STEPS.born = new Float64Array(STEPS.N).fill(-1e9);
   for (let i = 0; i < STEPS.N; i++) { m.setMatrixAt(i, STEPS.m4.makeScale(0, 0, 0)); m.setColorAt(i, STEPS.c.setRGB(0, 0, 0)); }
   scene.add(m); return (STEPS.mesh = m);
 }
-function funStepAt(x, z, yaw, foot) {
-  const m = funStepMesh(), i = STEPS.i++ % STEPS.N, ox = Math.cos(yaw) * 0.12 * foot, oz = -Math.sin(yaw) * 0.12 * foot;   // 左右腳往兩邊錯開
+function funStepAt(x, z, yaw, foot, exact) {   // exact：(x, z) 就是腳底中心（照骨頭算的），不再往兩邊錯開；foot 1＝右腳（鏡像）
+  const m = funStepMesh(), i = STEPS.i++ % STEPS.N, ox = exact ? 0 : Math.cos(yaw) * 0.12 * foot, oz = exact ? 0 : -Math.sin(yaw) * 0.12 * foot;   // 左右腳往兩邊錯開
   STEPS.q.setFromAxisAngle(STEPS.v.set(0, 1, 0), yaw);
-  m.setMatrixAt(i, STEPS.m4.compose(STEPS.v.set(x + ox, 0.019, z + oz), STEPS.q, STEPS.s.set(0.13, 1, 0.3)));
+  m.setMatrixAt(i, STEPS.m4.compose(STEPS.v.set(x + ox, 0.019, z + oz), STEPS.q, STEPS.s.set(exact && foot > 0 ? -0.11 : exact ? 0.11 : 0.13, 1, exact ? 0.27 : 0.3)));
   m.instanceMatrix.needsUpdate = true; STEPS.born[i] = performance.now();
+}
+// 照骨頭找真正踩下去的腳：腳（腳踝、前腳掌取低的那個）抬離最低點 4.5 cm 以上算抬腳；再降回 2 cm 內＝踩下去 → 印在腳踝到前腳掌之間偏前（腳底中心）
+//   最低點會慢慢往上忘（每秒 3 cm），跳起來落地、蹲低也跟得上；離上一個腳印不到 18 cm（原地踏、轉身）不重印；倒地（撲救）不印
+function funFootTrack(av, now) {
+  const B = av.real && av.real.B; if (!B || !B.foot_l || !B.foot_r || !B.ball_l || !B.ball_r) return false;
+  let t = STEPS.track.get(av); if (!t || !t.f) STEPS.track.set(av, (t = { seen: now, f: [{}, {}] }));
+  t.seen = now;
+  for (let k = 0; k < 2; k++) {
+    const s = k ? '_r' : '_l', f = t.f[k], A = B['foot' + s].getWorldPosition(STEPS.a), C = B['ball' + s].getWorldPosition(STEPS.b), y = Math.min(A.y, C.y), dt = f.t ? Math.min(0.1, (now - f.t) / 1000) : 0;
+    if (f.x == null || Math.hypot(A.x - f.x, A.z - f.z) > 1) { Object.assign(f, { x: A.x, z: A.z, t: now, lo: y, up: false, px: A.x, pz: A.z }); continue; }   // 第一次、瞬移：只記位置
+    f.x = A.x; f.z = A.z; f.t = now; f.lo = Math.min(y, f.lo + 0.03 * dt);
+    if (av.fall) { f.up = false; f.px = A.x; f.pz = A.z; continue; }
+    if (!f.up) { if (y > f.lo + 0.045) f.up = true; continue; }
+    if (y > f.lo + 0.02) continue;
+    f.up = false;
+    if (Math.hypot(A.x - f.px, A.z - f.pz) < 0.18) continue;
+    f.px = A.x; f.pz = A.z;
+    const dx = C.x - A.x, dz = C.z - A.z; if (Math.hypot(dx, dz) < 0.03) continue;   // 腳尖朝正下方（踮腳、倒著）就不印
+    funStepAt(A.x + dx * 0.55, A.z + dz * 0.55, Math.atan2(-dx, -dz), k ? 1 : -1, true);
+  }
+  return true;
+}
+// 魚躍的魚（2026-12-11 使用者：「魚躍的時候地上出現魚的圖形」）：
+//   關燈模式，有人往前魚躍（側撲、踩香蕉不算）身體貼到地板那一刻，身體底下亮一條 LED 點陣的魚（頭朝撲出去的方向、約 2.3 m，比人大一圈才看得到），從尾巴往頭掃亮再慢慢淡掉（1.8 秒）
+const FISH = { set: new Set(), tex: null, geo: null, col: new THREE.Color('#8FEAFF'), gain: 14, life: 1800, track: new Map(), c: new THREE.Vector3(), h: new THREE.Vector3() };
+const FISH_FS = 'uniform sampler2D map; uniform float e; uniform vec3 col; varying vec2 vUv;' +
+  'void main(){ float a = texture2D(map, vUv).a; float f = e / 0.2;' +
+  ' float rev = smoothstep(vUv.y - 0.08, vUv.y, f * 1.08), edge = exp(-pow((vUv.y - f) / 0.05, 2.0)) * step(e, 0.24);' +
+  ' gl_FragColor = vec4(col * a * (rev * pow(1.0 - e, 1.6) + edge * 1.4), 1.0); }';
+function funFishTex() {   // 直的魚：頭在上（貼圖上方＝撲出去的方向）、尾巴在下，LED 點陣
+  const W = 17, H = 38, C = 8, s = document.createElement('canvas'); s.width = W; s.height = H; const a = s.getContext('2d');
+  a.fillStyle = '#fff';
+  a.beginPath(); a.ellipse(8.5, 14.5, 6.6, 13, 0, 0, Math.PI * 2); a.fill();   // 身體
+  a.beginPath(); a.moveTo(8.5, 25); a.lineTo(1.5, 37); a.lineTo(8.5, 33); a.lineTo(15.5, 37); a.closePath(); a.fill();   // 尾巴（中間凹）
+  a.beginPath(); a.moveTo(2.4, 17); a.lineTo(0.2, 22); a.lineTo(3.6, 20.5); a.closePath(); a.fill(); a.beginPath(); a.moveTo(14.6, 17); a.lineTo(16.8, 22); a.lineTo(13.4, 20.5); a.closePath(); a.fill();   // 兩邊的鰭
+  a.globalCompositeOperation = 'destination-out';
+  a.beginPath(); a.arc(5.6, 6.4, 1.3, 0, Math.PI * 2); a.fill(); a.beginPath(); a.arc(11.4, 6.4, 1.3, 0, Math.PI * 2); a.fill();   // 眼睛（挖空）
+  a.lineWidth = 0.9; a.beginPath(); a.arc(8.5, 6.5, 5.4, 0.35 * Math.PI, 0.65 * Math.PI); a.stroke();   // 鰓
+  const px = a.getImageData(0, 0, W, H).data, c = document.createElement('canvas'); c.width = W * C; c.height = H * C; const x = c.getContext('2d'); x.fillStyle = '#fff';
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (px[(j * W + i) * 4 + 3] < 110) continue; x.beginPath(); x.arc(i * C + C / 2, j * C + C / 2, C * 0.36, 0, Math.PI * 2); x.fill(); }
+  return new THREE.CanvasTexture(c);
+}
+function funFish(c, hx, hz) {   // c＝魚的中心（地板），(hx, hz)＝頭朝的方向
+  if (FUN.mode !== 'dark') return;
+  const L = Math.hypot(hx, hz); if (L < 1e-3) return;
+  if (!FISH.tex) { FISH.tex = funFishTex(); FISH.geo = new THREE.PlaneGeometry(1, 1); FISH.geo.rotateX(-Math.PI / 2); }   // 平放：貼圖上方＝局部 -z
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: FISH.tex }, e: { value: 0 }, col: { value: FISH.col.clone().multiplyScalar(FISH.gain) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: FISH_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, ...FLOOR_PO,
+  });
+  const m = new THREE.Mesh(FISH.geo, mat); m.rotation.y = Math.atan2(-hx / L, -hz / L); m.scale.set(1.05, 1, 2.35); m.position.set(c.x, 0.021, c.z); m.renderOrder = 2;
+  scene.add(m); FISH.set.add(m); if (window.wakeRender) window.wakeRender(FISH.life + 100);
+  const t0 = performance.now();
+  (function anim() {
+    const e = (performance.now() - t0) / FISH.life;
+    if (e >= 1 || !m.parent) { if (m.parent) m.parent.remove(m); mat.dispose(); FISH.set.delete(m); return; }
+    mat.uniforms.e.value = e; requestAnimationFrame(anim);
+  })();
+}
+function funFishClear() { for (const m of FISH.set) if (m.parent) m.parent.remove(m); FISH.track.clear(); }
+// 碰球特效分派（11 vbFxTrack 每一下碰球都會叫：自己碰的、伺服器傳來別人／電腦碰的）
+function funTouchFx(b, kind, prev, cur, y) {
+  if (FUN.mode !== 'dark') return;
+  if (kind === 'set') funSetPath(b); else funSetPathEnd();
+  if ((kind === 'bump' || kind === 'overhead') && prev && SHIELD.atk.has(prev.k)) funShield(cur, prev);
+  if (kind === 'spike') funHammer(b, cur.x, cur.z);
+}
+// 舉球路線（2026-12-11 使用者：「舉球的路線也會點陣圖可以嗎，在地板上」→「舉球路線改流星」）：
+//   舉球那一下，照球的速度＋重力算出整條球路，投影到地板上做成一條平放的光帶：
+//   一顆流星（白黃亮頭＋金色尾巴）0.55 秒從舉球的人沿著球路衝到底，衝過的地方留一條淡金色的線＝球會飛過的路線；
+//   之後球正下方一團亮光、後面拖一條金色尾巴跟著球跑（地板上的流星），更後面變暗；球往下掉到 2.6 m（扣球打點）那裡一閃一閃；打點之後到落地那段更淡
+//   下一個人碰球、球落地或 4 秒後 0.4 秒淡掉
+const SETP = { mesh: null, cur: null, w: 0.5 };
+const SETP_VS = 'attribute float s; varying float vS; varying float vV; void main(){ vS = s; vV = uv.y * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+const SETP_FS = 'uniform float head, ball, atk, fade, L, t; uniform vec3 gold, hot; varying float vS; varying float vV;' +
+  'void main(){ float d = (head - vS) * L; if (d < -0.3) discard; float ah = step(0.0, d);' +   // d＝離流星頭幾公尺（頭前面 30 cm 只畫頭的光暈，圓頭不切平）
+  ' float hg = exp(-d * d / 0.03) * step(head, 0.999), tail = exp(-max(d, 0.0) / 1.6) * ah * (1.0 - step(0.999, head)), bd = (vS - ball) * L, bg = exp(-bd * bd / 0.05), ad = (vS - atk) * L, ag = atk > 0.0 ? exp(-ad * ad / 0.04) * (0.7 + 0.3 * sin(t * 14.0)) : 0.0;' +
+  ' float bt = vS < ball ? exp(-(ball - vS) * L / 1.1) : 0.0, line = vS < ball ? 0.08 + 0.9 * bt : (atk > 0.0 && vS > atk ? 0.18 : 0.38);' +   // 球下方拖一條尾巴（像流星跟著球跑）、更後面的暗；還沒飛到的亮、打點之後淡
+  ' float sg = 0.07 + 0.22 * hg + 0.16 * max(bg, ag) + 0.04 * bt, core = exp(-vV * vV * 0.0625 / (sg * sg));' +   // 橫切面：中心亮、往兩邊柔掉；流星頭、球下方、打點比較寬
+  ' float I = core * ((line + bg * 1.6 + ag * 1.8) * ah + tail * 1.3 + hg * 3.5) * fade;' +
+  ' gl_FragColor = vec4(mix(gold, hot, clamp(hg + 0.4 * bg, 0.0, 1.0)) * I, 1.0); }';
+function funSetPath(b) { SETP.cur = { b, wait: 2, pts: null, t0: 0, k: 0, end: 0 }; }   // 等兩格：球的速度換成舉出去的速度（連線時伺服器的球路晚一點才套上）
+function funSetPathEnd(now) {
+  const S = SETP.cur; if (!S) return;
+  if (now === true || !S.pts) { SETP.cur = null; if (SETP.mesh) SETP.mesh.visible = false; return; }   // 關掉模式／還沒畫出來：直接收
+  if (!S.end) S.end = performance.now();
+}
+function funSetPathBuild(pts, atk) {   // 平放的光帶：每一點左右各一個頂點，s＝走到全長的幾成
+  const n = pts.length, pos = new Float32Array(n * 6), uv = new Float32Array(n * 4), s = new Float32Array(n * 2), idx = [], cum = [0];
+  for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+  const L = cum[n - 1] || 1;
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], c = pts[Math.min(n - 1, i + 1)]; let tx = c.x - a.x, tz = c.z - a.z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+    const nx = -tz * SETP.w / 2, nz = tx * SETP.w / 2;
+    pos.set([pts[i].x + nx, 0.02, pts[i].z + nz, pts[i].x - nx, 0.02, pts[i].z - nz], i * 6); uv.set([0, 0, 0, 1], i * 4); s.set([cum[i] / L, cum[i] / L], i * 2);
+    if (i < n - 1) { const j = i * 2; idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('s', new THREE.BufferAttribute(s, 1)); g.setIndex(idx);
+  let m = SETP.mesh;
+  if (!m) {
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { head: { value: 0 }, ball: { value: 0 }, atk: { value: -1 }, fade: { value: 1 }, L: { value: 1 }, t: { value: 0 }, gold: { value: new THREE.Color('#FFB627').multiplyScalar(16) }, hot: { value: new THREE.Color('#FFF6D8').multiplyScalar(24) } },
+      vertexShader: SETP_VS, fragmentShader: SETP_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, ...FLOOR_PO,
+    });
+    m = SETP.mesh = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 2; scene.add(m);
+  } else { m.geometry.dispose(); m.geometry = g; }
+  const U = m.material.uniforms; U.L.value = L; U.atk.value = atk >= 0 ? cum[atk] / L : -1; m.visible = true;
+  return cum.map((c) => c / L);
+}
+function funSetPathTick(now) {
+  const S = SETP.cur; if (!S) return;
+  const b = S.b;
+  if (!S.pts) {
+    if (--S.wait > 0) return;
+    const p = b.m.position, v = b.v, pts = []; let lx = p.x, lz = p.z, run = 0, peak = false, atk = -1;
+    if (v.y < 0.5) { SETP.cur = null; return; }   // 不是往上舉的（被打斷、資料怪）就不畫
+    for (let t = 0; t < 4 && pts.length < 200; t += 1 / 120) {
+      const x = p.x + v.x * t, z = p.z + v.z * t, y = p.y + v.y * t - 4.9 * t * t; if (y < BALL_R) break;
+      if (v.y - 9.8 * t < 0) peak = true;
+      run += Math.hypot(x - lx, z - lz); lx = x; lz = z;
+      if (atk < 0 && peak && y <= 2.6) { atk = pts.length; pts.push({ x, z }); run = 0; continue; }
+      if (!pts.length || run >= 0.08) { pts.push({ x, z }); run = 0; }
+    }
+    if (pts.length < 4 || Math.hypot(pts[pts.length - 1].x - pts[0].x, pts[pts.length - 1].z - pts[0].z) < 0.4) { SETP.cur = null; return; }   // 幾乎垂直往上的舉球：地板上沒有路線可畫
+    Object.assign(S, { pts, ss: funSetPathBuild(pts, atk), t0: now }); if (window.wakeRender) window.wakeRender(4500);
+  }
+  const m = SETP.mesh, U = m.material.uniforms, P = S.pts, bp = b.m.position;
+  if (!S.end && (now - S.t0 > 4000 || !balls.includes(b) || bp.y < 0.3)) S.end = now;
+  for (let i = S.k, best = Infinity; i < P.length; i++) { const d = Math.hypot(P[i].x - bp.x, P[i].z - bp.z); if (d < best) { best = d; S.k = i; } else if (d > best + 0.6) break; }   // 球正下方走到第幾點（只往前找）
+  const fade = S.end ? 1 - (now - S.end) / 400 : 1;
+  if (fade <= 0) { SETP.cur = null; m.visible = false; return; }
+  const u = Math.min(1, (now - S.t0) / 550);
+  U.head.value = u >= 1 ? 1 : 1 - (1 - u) * (1 - u); U.ball.value = S.ss[S.k]; U.fade.value = fade; U.t.value = now / 1000;
+}
+// 地板圖示（2026-12-11 使用者：「我說的要顯示都是在地板上」）：防守護盾、攻擊槌子都像 LED 看板亮在地板上（跟魚一樣的點陣）
+//   防守（「防守可以出現一個護盾」）：接起攻擊球（前一下是扣、打、吊、攔網，這一下是接球／上手接）→ 接球的人前面地板亮藍色盾牌，盾牌上緣朝攻過來的那邊
+//   攻擊（「顯示一個紅色的槌子好了」）：扣球那一下 → 扣球的人腳下亮紅色槌子，槌頭朝球扣出去的方向（握把往後、槌頭只超出打點 30 cm，網前扣也不會畫到對面）；一出現比較大、0.1 秒砸到原本大小再閃一下
+//   都是一下子最亮、慢慢淡掉（護盾 1.1 秒、槌子 1.2 秒）；加法混色、亮度乘大才不被關燈壓暗
+const SHIELD = { set: new Set(), atk: new Set(['spike', 'hit', 'tip', 'block']), tex: {}, geo: null, pend: [] };
+const ICON_FS = 'uniform sampler2D map; uniform float e; uniform vec3 col; varying vec2 vUv;' +
+  'void main(){ float a = texture2D(map, vUv).a, flash = max(0.0, 1.0 - e * 6.0);' +
+  ' gl_FragColor = vec4(col * a * (pow(1.0 - e, 1.5) + flash * 1.3), 1.0); }';
+function funLedTex(W, H, draw) {   // 小畫布畫形狀 → 每一格放一顆 LED 點
+  const C = 8, s = document.createElement('canvas'); s.width = W; s.height = H; const a = s.getContext('2d'); a.fillStyle = '#fff'; a.strokeStyle = '#fff'; draw(a);
+  const px = a.getImageData(0, 0, W, H).data, c = document.createElement('canvas'); c.width = W * C; c.height = H * C; const x = c.getContext('2d'); x.fillStyle = '#fff';
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { if (px[(j * W + i) * 4 + 3] < 110) continue; x.beginPath(); x.arc(i * C + C / 2, j * C + C / 2, C * 0.36, 0, Math.PI * 2); x.fill(); }
+  return new THREE.CanvasTexture(c);
+}
+function funIconTex(k) {
+  if (SHIELD.tex[k]) return SHIELD.tex[k];
+  const shield = (a, i) => { a.beginPath(); a.moveTo(1 + i, 1 + i); a.lineTo(21 - i, 1 + i); a.lineTo(21 - i, 11); a.quadraticCurveTo(21 - i, 20 - i * 0.4, 11, 25.5 - i * 1.1); a.quadraticCurveTo(1 + i, 20 - i * 0.4, 1 + i, 11); a.closePath(); a.fill(); };
+  return (SHIELD.tex[k] = k === 'shield' ? funLedTex(22, 27, (a) => {   // 盾牌：外框＋中間實心，十字分成四格（頭在上＝朝攻過來的那邊）
+    shield(a, 0); a.globalCompositeOperation = 'destination-out'; shield(a, 2.2); a.globalCompositeOperation = 'source-over'; shield(a, 3.6);
+    a.globalCompositeOperation = 'destination-out'; a.fillRect(10, 3, 2, 22); a.fillRect(3, 10, 16, 2);
+  }) : funLedTex(22, 34, (a) => {   // 槌子：上面槌頭、下面握把（頭在上＝扣出去的方向）
+    a.fillRect(1, 2, 20, 8); a.fillRect(2, 1, 18, 10); a.fillRect(9, 10, 4, 23); a.fillRect(7.5, 28, 7, 5);
+    a.globalCompositeOperation = 'destination-out'; a.fillRect(4, 4, 14, 1.2);   // 槌頭上一條反光縫
+  }));
+}
+function funFloorIcon(k, x, z, hx, hz, w, l, col, gain, life, slam) {
+  const L = Math.hypot(hx, hz); if (L < 1e-3) return;
+  if (!SHIELD.geo) { SHIELD.geo = new THREE.PlaneGeometry(1, 1); SHIELD.geo.rotateX(-Math.PI / 2); }   // 平放：貼圖上方＝局部 -z
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: funIconTex(k) }, e: { value: 0 }, col: { value: new THREE.Color(col).multiplyScalar(gain) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: ICON_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, ...FLOOR_PO,
+  });
+  const m = new THREE.Mesh(SHIELD.geo, mat); m.rotation.y = Math.atan2(-hx / L, -hz / L); m.position.set(x, 0.022, z); m.scale.set(w, 1, l); m.renderOrder = 2;
+  scene.add(m); SHIELD.set.add(m); if (window.wakeRender) window.wakeRender(life + 100);
+  const t0 = performance.now();
+  (function anim() {
+    const e = (performance.now() - t0) / life;
+    if (e >= 1 || !m.parent) { if (m.parent) m.parent.remove(m); mat.dispose(); SHIELD.set.delete(m); return; }
+    const s = slam ? 1 + 0.45 * Math.max(0, 1 - (e * life) / 100) : 0.8 + 0.2 * Math.min(1, (e * life) / 120);   // 槌子：大→砸下去；盾牌：小→撐開
+    mat.uniforms.e.value = e; m.scale.set(w * s, 1, l * s); requestAnimationFrame(anim);
+  })();
+}
+function funShield(cur, prev) {
+  let dx = prev.x - cur.x, dz = prev.z - cur.z; const L = Math.hypot(dx, dz); if (L < 0.3) return; dx /= L; dz /= L;   // (dx, dz)＝朝攻過來的那邊
+  funFloorIcon('shield', cur.x + dx * 0.7, cur.z + dz * 0.7, dx, dz, 1.5, 1.8, '#4FB4FF', 16, 1100, false);
+}
+function funHammer(b, x, z) { SHIELD.pend.push({ b, x, z, wait: 2 }); }   // 等兩格：球的速度換成扣出去的速度，才知道槌頭朝哪
+function funIconTick() {
+  SHIELD.pend = SHIELD.pend.filter((q) => {
+    if (--q.wait > 0) return true;
+    let hx = q.b.v.x, hz = q.b.v.z; const L = Math.hypot(hx, hz); if (L < 1) return false; hx /= L; hz /= L;
+    funFloorIcon('hammer', q.x - hx * 0.6, q.z - hz * 0.6, hx, hz, 1.2, 1.85, '#FF3B30', 18, 1200, true); return false;
+  });
+}
+function funShieldClear() { for (const m of SHIELD.set) if (m.parent) m.parent.remove(m); SHIELD.pend.length = 0; }
+// 有骨頭的人物：往前魚躍（av.fall.d≈0；自己＝walk.diveFish true）時，髖降到 42 cm 以下＝身體貼地 → 魚在髖到頭之間、頭朝頭的方向；一次撲救只亮一條
+function funFishTrack(key, av, fish, now) {
+  let t = FISH.track.get(key); if (!t) FISH.track.set(key, (t = { done: false }));
+  t.seen = now; if (!fish) { t.done = false; return; }
+  if (t.done) return;
+  const B = av && av.real && av.real.B;
+  if (B && B.pelvis && B.head) {
+    const P = B.pelvis.getWorldPosition(FISH.c), H = B.head.getWorldPosition(FISH.h); if (P.y > 0.42) return;
+    t.done = true; const hx = H.x - P.x, hz = H.z - P.z; funFish(P.clone().addScaledVector(FISH.h.set(hx, 0, hz), 0.35), hx, hz); return;
+  }
+  return 'nobones';
 }
 function funStepTrack(key, x, z, ground, now) {
   let t = STEPS.track.get(key);
@@ -384,16 +588,25 @@ function funStepTrack(key, x, z, ground, now) {
 function funSteps() {
   if (FUN.mode !== 'dark') return;
   if (STEPS.f === frameNo) return; STEPS.f = frameNo;
+  funSetPathTick(performance.now()); funIconTick();
   const now = performance.now(), W = new THREE.Vector3();
   let me = walk.x != null;
   for (const av of LIVE_AVS) {
     if (now - av._drv > 200 || !av.g || !av.g.parent || !av.g.visible) continue;
     av.g.getWorldPosition(W);
-    if (me && Math.hypot(W.x - walk.x, W.z - walk.z) < 0.3) me = false;   // 自己的人物也在清單裡：不要重複印
-    funStepTrack(av, W.x, W.z, W.y < 0.12 && !av.fall, now);
+    const isMe = me && Math.hypot(W.x - walk.x, W.z - walk.z) < 0.3; if (isMe) me = false;   // 自己的人物也在清單裡：不要重複印
+    if (!funFootTrack(av, now)) funStepTrack(av, W.x, W.z, W.y < 0.12 && !av.fall, now);
+    const F = av.fall, fd = F ? Math.atan2(Math.sin(F.d || 0), Math.cos(F.d || 0)) : 9;
+    funFishTrack(av, av, isMe ? !!walk.dive && walk.diveFish === true : !!F && F.fish !== 'slip' && Math.abs(fd) < 0.8, now);
   }
-  if (me && VM.on) funStepTrack('me', walk.x, walk.z, !walk.air && !walk.dive, now);
+  if (me && VM.on) {
+    funStepTrack('me', walk.x, walk.z, !walk.air && !walk.dive, now);
+    /* 第一人稱看不到自己的身體：撲出去 0.35 秒（身體落地）就在前面 0.6 m 亮魚 */
+    const d = walk.dive, fish = !!d && walk.diveFish === true;
+    if (funFishTrack('me', null, fish && d.t > 0.35, now) === 'nobones') { FISH.track.get('me').done = true; const L = Math.hypot(d.vx, d.vz) || 1; funFish(FISH.c.set(walk.x + d.vx / L * 0.6, 0, walk.z + d.vz / L * 0.6), d.vx, d.vz); }
+  }
   for (const [k, t] of STEPS.track) if (now - t.seen > 2000) STEPS.track.delete(k);
+  for (const [k, t] of FISH.track) if (now - t.seen > 2000) FISH.track.delete(k);
   if (!STEPS.mesh) return;
   let any = false;
   for (let i = 0; i < STEPS.N; i++) {

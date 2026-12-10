@@ -65,7 +65,7 @@ function recAnalyze(frames, events) {
       const sp2 = Math.hypot(...v2);
       // 手上的球、瞬間跳很遠（換位置）的資料不拿來判斷
       if (a.held || b.held || c.held || sp2 > 45 || Math.hypot(...v1) > 45) continue;
-      if (b.y < 0.16 && v1[1] < -0.3 && v2[1] >= -0.05) bounces.push({ t: b.t, x: b.x, z: b.z, id });
+      if (b.y < 0.16 && v1[1] < -0.3 && v2[1] >= -0.05) bounces.push({ t: b.t, x: b.x, z: b.z, id, vy: -v1[1] });
       // 速度方向突然改變、而且不是在地上 → 擊球（如果事件表裡沒有）
       const dot = (v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]) / ((Math.hypot(...v1) || 1) * (sp2 || 1));
       if (b.y > 0.5 && sp2 > 3 && (dot < 0.6 || sp2 > Math.hypot(...v1) * 1.6) && !events.some((e) => e.type === 'hit' && Math.abs(e.t - b.t) < 0.15)) hits.push({ t: b.t, x: b.x, y: b.y, z: b.z, v: sp2, auto: true });
@@ -200,6 +200,8 @@ function rpSounds(A) {
   const t0 = RP.sndT, t1 = RP.t; RP.sndT = t1;
   if (t0 == null || t1 <= t0 || t1 - t0 > 0.5) return;
   // 得分精華：照比賽當時真的發出的聲音放（HL.snd）。以前從球的軌跡猜哪裡有人碰球，球被連線校正、卡一下就會多一個彎，多猜出好幾下（2026-11-30 使用者：精華影片擊球聲會重複好幾次）
+  /* 關燈模式：重播的球落地也亮波紋（照錄到的球路算出的落點；2026-12-11 使用者：回放球落點的波紋位置錯或沒顯示＝重播以前不放波紋） */
+  if (typeof funRipple === 'function') for (const b of A.bounces) if (b.t > t0 && b.t <= t1 && (b.vy || 0) > 2.5) funRipple(new THREE.Vector3(b.x, 0, b.z), clamp(((b.vy || 0) - 2.5) / 9, 0, 1));
   if (RP.hl && RP.hl.snd) { const s = hlSeg(); for (const e of RP.hl.snd) if (e.t > t0 && e.t <= t1 && (!s || e.t >= s.t0)) sfx(e.k, e.q, e.p ? new THREE.Vector3(...e.p) : null); return; }
   const seg = RP.hl ? hlSeg() : null, segHit = seg && seg.hit != null ? seg.hit : null, posAt = (x, y, z) => new THREE.Vector3(x, y, z);
   let segDone = false;
