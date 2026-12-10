@@ -131,6 +131,9 @@ export function mocapStep(av, R, dt) {
   const sw = new THREE.Vector3(ex[0], 0, ex[1]).multiplyScalar(kL * ds).applyQuaternion(gq);
   let low = Infinity; for (const n of LOW) low = Math.min(low, B[n].getWorldPosition(V2).y - T.footR[n] * ds);
   const dyG = gp.y + 0.022 + ex[2] * kL * ds - low, want3 = new THREE.Vector3(gp.x + sw.x, hip.y + dyG, gp.z + sw.z);
+  // 12-11 使用者「一邊移動一邊攔網，空中會蹲一下再往上伸」：離地後動捕還要 0.3～0.4 秒才淡出，這段時間照「腳貼地板」算髖高 → 人在空中被往地上拉 22 cm、淡完才彈回去
+  //   → 在空中只淡出動作，不再照地板算高度、也不壓蹲姿
+  const air = Math.max(0, av.body ? av.body.position.y : 0) > 0.01; if (air) want3.y = hip.y;
   want3.sub(hip).multiplyScalar(st.w).add(hip);
   { const dg = gp.y + 0.022 - low; if (dg > 0) want3.y = Math.max(want3.y, hip.y + dg); }   /* 12-10 使用者「移動時腳穿進地板」：蹲低起步／停下（動捕腿和程式蹲姿還在換）時只墊回 st.w 比例 → 鞋子陷 8～15 cm；腳在地板下就一律整個墊回來 */
   root.position.add(g.worldToLocal(want3.clone()).sub(g.worldToLocal(hip.clone()))); root.updateMatrixWorld(true);
@@ -141,7 +144,7 @@ export function mocapStep(av, R, dt) {
     /* 12-10 使用者「蹲低移動不會跟蹲下去接球一樣低，完全蹲下去沒辦法移動」→ 移動時髖抬回站姿高度的 35%（跑快到 50%），停下來再蹲回去 */
     const rise = st.w * Math.max(0, st.mh - st.ph0) * (0.35 + 0.15 * clamp01((spd - 1) / 2.5));
     const drop = (1 - st.hs) * Math.max(0, mH - (st.ph0 + rise + Math.max(-0.03, Math.min(0.04, 0.5 * st.w * (mH - st.mh)))));   /* 髖壓到蹲姿高度＋動捕上下晃的一半；直接照這一格的髖高算（起步、停下動捕腿還在換時也不會先彈起來） */
-    if (drop > 0.005) {
+    if (drop > 0.005 && !air) {
       const tg = ['l', 'r'].map(x => B['foot_' + x].getWorldPosition(new THREE.Vector3())), lat = new THREE.Vector3(1, 0, 0).applyQuaternion(gq);
       root.position.y -= drop / (g.scale.y || 1); root.updateMatrixWorld(true);
       ['l', 'r'].forEach((x, i) => legIK(B['thigh_' + x], B['calf_' + x], B['foot_' + x], tg[i], lat));
