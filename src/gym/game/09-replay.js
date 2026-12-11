@@ -476,6 +476,7 @@ function hlAddToss(clip) {
   for (let i = 0; i < clip.length; i++) for (const r of clip[i].b) {
     if (seen.has(r[0])) continue; seen.add(r[0]);
     const [id, x, y, z, held] = r; if (i === 0 || held || y < 1.8) continue;
+    if (clip.slice(Math.max(0, i - 15), i).some((f) => f.b.some((q) => q[4] === 1 && q[0] !== id && Math.hypot(q[1] - x, q[3] - z) < 3))) continue;   /* 12-11 使用者「回放電腦發球拋起來有兩顆球」：出手前 0.5 秒內已經錄到拋起來的球（電腦拋球 a._toss、自己拋的球）就不另外補一顆 */
     const t1 = clip[i].t, t0 = Math.max(clip[0].t, t1 - 1), T = t1 - t0; if (T < 0.3) continue;
     let who = null, wd = 1.6;   // 發球的人：擊球那一格離球最近的人
     for (const q of clip[i].p) { const d = Math.hypot(q[1] - x, q[2] - z); if (d < wd) { wd = d; who = q[0]; } }
