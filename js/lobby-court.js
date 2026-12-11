@@ -168,9 +168,9 @@ function groundSky(height, radius) {   // three.js GroundedSkybox 同一套算�
     vertexShader: 'varying vec3 vDir; varying vec3 vW; void main(){ vDir = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform sampler2D mapS; uniform sampler2D mapB; uniform vec3 pivot; uniform float blurK; uniform float gain; uniform float ready; varying vec3 vDir; varying vec3 vW;
       void main(){ vec3 d = normalize(vDir); vec2 uv = vec2(atan(d.x, -d.z) / 6.2831853 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.1415927 + 0.5);
-        float far = max(smoothstep(5.0, 14.0, length(vW.xz - pivot.xz)), smoothstep(0.3, 2.5, vW.y)) * 0.85;   // 人附近的地板清楚，遠處、牆、天花板糊
+        float far = smoothstep(14.0, 26.0, length(vW.xz - pivot.xz)) * 0.35;   // 12-11 使用者「為什麼背景霧霧的」→ 改清楚：只有很遠的牆糊一點點
         vec4 c = mix(texture2D(mapS, uv), texture2D(mapB, uv), far * blurK); c.rgb *= gain;
-        float l = dot(c.rgb, vec3(0.299, 0.587, 0.114)); c.rgb = mix(vec3(l), c.rgb, 1.12); c.rgb = (c.rgb - 0.5) * 1.12 + 0.5; c.rgb *= 1.0 - far * 0.28;   // 遠處暗一點、顏色飽和一點：不像起霧，人比較跳出來
+        float l = dot(c.rgb, vec3(0.299, 0.587, 0.114)); c.rgb = mix(vec3(l), c.rgb, 1.1); c.rgb = clamp((c.rgb - 0.45) * 1.15 + 0.45, 0.0, 1.0);   // 照片對比、顏色拉回來一點（拍照時的調色偏平）
         gl_FragColor = vec4(mix(vec3(0.043, 0.106, 0.227), c.rgb, ready), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -213,7 +213,7 @@ export function lobbyCourt(old) {
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; skyU.mapS.value = t; skyU.mapB.value = blurCopy(t.image, mobileTex ? 5 : 8); skyT0 = performance.now();
     canvas.closest('#home-page')?.classList.add('pano-on'); changed();
   });
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.3 }));
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.14 }));
   glow.renderOrder = -5; scene.add(glow);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.ShadowMaterial({ opacity: 0.34 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(-6, 0.002, 0); floor.receiveShadow = true; scene.add(floor);
