@@ -3,6 +3,7 @@
 // 沒球隊：建立球隊（Lv10＋1000 金幣）、輸入邀請碼、搜尋球隊並申請加入
 // openTeamHub({ api, progress }) 的 api／progress 可以換成假的（檢查用）
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+import { maskText } from './profanity.js';   // 12-11 聊天髒話打星號
 export const TEAM_CREATE_COST = 1000, TEAM_LEVEL_REQ = 10;
 export const TEAM_LEVELS = [   // 跟 019 SQL 的 team_level／team_cap 一樣
   { lv: 1, exp: 0, cap: 10, jerseys: 1, open: '公佈欄、聊天室、球衣 1 件' },
@@ -214,7 +215,7 @@ export async function openTeamHub({ api, progress } = {}) {
   const drawChat = () => {
     const box = $q('.th-chat'); if (!box) return;
     const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-    box.innerHTML = chat.length ? chat.map((c) => `<div class="th-msg${c.mine ? ' mine' : ''}"><small>${esc(c.name)}・${when(c.at)}</small>${esc(c.body)}</div>`).join('') : '<p class="th-note">還沒有人說話，打個招呼吧！</p>';
+    box.innerHTML = chat.length ? chat.map((c) => `<div class="th-msg${c.mine ? ' mine' : ''}"><small>${esc(maskText(c.name))}・${when(c.at)}</small>${esc(maskText(c.body))}</div>`).join('') : '<p class="th-note">還沒有人說話，打個招呼吧！</p>';
     if (atEnd || box.dataset.first !== '1') { box.scrollTop = box.scrollHeight; box.dataset.first = '1'; }
   };
   const pullChat = async () => {

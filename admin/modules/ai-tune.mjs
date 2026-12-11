@@ -2,7 +2,7 @@
 //   讀／改這幾個地方（改之前都有備份，進「待推清單」）：
 //   1. 五個等級的數值 VM_LEVELS：src/gym/game/12-match-2v2.js（網頁練習模式、gym.html）＋ server/match/game-core.mjs（台北伺服器的比賽，從 src/gym 抄過去的同一行）
 //   2. 積分 → 電腦強度曲線 AI_CURVE：server/shared/matchmaker.mjs
-//   3. 低分玩家的電腦隊友加強：server/rt/server.mjs（tgAi 那一行）
+//   3. 真人的電腦隊友高幾階（只限對手全是電腦）：server/shared/matchmaker.mjs 的 AI_MATE_UP（12-11 取代「1000 分以下＋300」）
 //   4. 電腦舉給真人的機率 HUMAN_SET：engine/ai.js
 //   試打：admin/ai-sim-run.mjs 用存好的數值讓電腦自己打幾場
 import path from 'node:path';
@@ -14,12 +14,13 @@ const F = {
   lvSrc: 'src/gym/game/12-match-2v2.js',
   lvCore: 'server/match/game-core.mjs',
   curve: 'server/shared/matchmaker.mjs',
-  mate: 'server/rt/server.mjs',
+  mate: 'server/shared/matchmaker.mjs',
   human: 'engine/ai.js',
 };
 const LV_RE = (n) => new RegExp(`^([ \\t]*)${n}: (\\{ name: [^\\r\\n]*?\\}),?([ \\t]*\\/\\*[^\\r\\n]*\\*\\/)?[ \\t]*$`, 'm');
 const CURVE_RE = /AI_CURVE = (\[[^\r\n;]*\]);/;
-const MATE_RE = /match\.teams\[t\]\.length && r < (\d+) \? Math\.min\(\d+, r \+ (\d+)\) : r\)/;
+const MATE_RE = /export const AI_MATE_UP = (\{[^\r\n;]*\});/;
+const mateObj = (t) => evalObj(t);
 const HUMAN_RE = /const HUMAN_SET = ([\d.]+);/;
 
 // 每一項的中文說明、範圍（畫面和存檔檢查共用）
@@ -55,7 +56,7 @@ function levelsFrom(text) {
 function readAll(get) {
   const lv = levelsFrom(get(F.lvSrc));
   const c = get(F.curve).match(CURVE_RE), m = get(F.mate).match(MATE_RE), h = get(F.human).match(HUMAN_RE);
-  return { levels: lv, curve: c ? JSON.parse(c[1]) : null, mate: m ? { under: +m[1], add: +m[2] } : null, human: h ? +h[1] : null };
+  return { levels: lv, curve: c ? JSON.parse(c[1]) : null, mate: m ? mateObj(m[1]) : null, human: h ? +h[1] : null };
 }
 
 export async function tuneGet() {
@@ -109,11 +110,10 @@ export async function tuneSave(b) {
     for (let i = 1; i < c.length; i++) if (!(c[i][0] > c[i - 1][0]) || c[i][1] < c[i - 1][1]) throw new Error('強度曲線：分數要越來越高，強度不能往下掉');
     if (patchFile(F.curve, CURVE_RE, () => `AI_CURVE = ${JSON.stringify(c).replace(/\],\[/g, '], [').replace(/,(?=[-\d])/g, ', ')};`)) what.push('積分對應強度');
   }
-  // 3. 低分玩家的電腦隊友
+  // 3. 真人的電腦隊友（對手全是電腦時）：每一階配哪一級
   if (b.mate) {
-    const under = Math.round(+b.mate.under), add = Math.round(+b.mate.add);
-    if (!(under >= 0 && under <= 5000) || !(add >= 0 && add <= 2000)) throw new Error('電腦隊友加強：分數 0～5000、加 0～2000 分');
-    if (patchFile(F.mate, MATE_RE, () => `match.teams[t].length && r < ${under} ? Math.min(${under}, r + ${add}) : r)`)) what.push('低分玩家的電腦隊友');
+    const m = {}; for (let k = 1; k <= 5; k++) { const v = Math.round(+b.mate[k]); if (!(v >= 1 && v <= 5)) throw new Error('電腦隊友：每一階要選 1～5 級'); m[k] = v; }
+    if (patchFile(F.mate, MATE_RE, () => `export const AI_MATE_UP = { ${[1, 2, 3, 4, 5].map((k) => k + ': ' + m[k]).join(', ')} };`)) what.push('電腦隊友高幾階');
   }
   // 4. 舉給真人的機率
   if (b.human != null) {

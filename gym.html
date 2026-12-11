@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
 <script src="js/room-chat.js?v=1210"></script>
+<script type="module" src="js/profanity.js"></script><!-- 12-11 髒話過濾（window.VBProfanity：聊天打星號、暱稱擋下） -->
 <script src="js/match-sync.js"></script>
 <link rel="stylesheet" href="css/room-chat.css?v=1210">
 <script src="js/settings.js"></script>
@@ -1275,6 +1276,16 @@ body.touch-ui #fun-items.phone .fi-slot.sm { width: 12.6vh; height: 12.6vh; bord
 /* 12-11 使用者：記分板拉大一點，看得到裁判判了什麼（比分、隊名、判決一起放大）；手機打球中照樣收起來 */
 body:not(.touch-ui) .vm-hud .vm-sb { transform: translateX(-50%) scale(1.3); transform-origin: 50% 0; }
 body.touch-ui .vm-hud .vm-sb { zoom: 1.15; }
+
+/* 12-11 使用者：積分賽「回大廳」以前用瀏覽器 confirm（整個遊戲停住、超過 5 秒被電腦代打）→ 遊戲裡的視窗，比賽照跑 */
+#quit-ask { width: min(380px, 90vw); box-sizing: border-box; padding: 18px 20px 16px; background: rgba(11,27,58,.97); color: #FFF4DF; border: 1px solid rgba(255,244,223,.16); border-top: 3px solid #FFB81C; border-radius: 0; box-shadow: 0 20px 60px rgba(0,0,0,.55); font-family: 'Noto Sans TC', sans-serif; }
+#quit-ask::backdrop { background: rgba(6,12,23,.45); }
+#quit-ask h2 { margin: 0 0 8px; font-size: 19px; }
+#quit-ask p { margin: 0; font-size: 14px; line-height: 1.5; color: rgba(255,244,223,.78); }
+#quit-ask div { display: flex; gap: 10px; margin-top: 16px; }
+#quit-ask button { flex: 1; min-height: 42px; padding: 8px 12px; font-size: 15px; font-weight: 700; border: 1px solid rgba(255,244,223,.3); background: transparent; color: #FFF4DF; border-radius: 0; cursor: pointer; }
+#quit-ask button.primary { background: #FFB81C; color: #0B1B3A; border-color: #FFB81C; }
+#quit-ask button[data-q="go"] { color: #FF8A7A; border-color: rgba(255,138,122,.5); }
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 <link rel="stylesheet" href="css/ui-tune.css"><!-- 12-08 管理平台「介面調整」產生的（電腦／手機各元件大小位置），要放最後 -->
@@ -7616,15 +7627,35 @@ $('m-walk').addEventListener('click', () => setMode('walk'));
 $('w-exit').textContent = '回大廳';
 $('w-exit').addEventListener('click', () => {
   // 2026-12-10 使用者：積分賽打到一半主動回大廳＝棄權：你們這隊直接判輸、馬上結算；你扣分，隊友不扣（伺服器 rk-quit）。關掉網頁、斷線不算，回來可以接著打
-  if (netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx) {
-    if (!confirm('現在離開算棄權：你們這隊直接判輸、你會扣積分（隊友不扣）。確定離開？')) return;
-    NET.tx.publish('rk-quit', {});
-    try { sessionStorage.removeItem('vb.ranked'); } catch (_) { /* 不能存 */ }
-    window.__leavingOk = true; setTimeout(() => { netLeave(true); location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 400);   // 等棄權訊息送出去再斷線
-    return;
-  }
+  if (netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx) { quitAsk(); return; }
   netLeave(true); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby';
 });
+// 12-11 使用者：「按離開又按取消就會被卡住」：以前用瀏覽器的 confirm()，開著的時候整個遊戲停住 →
+//   比賽畫格沒回，超過 5 秒伺服器就當你斷線、電腦代打（host.mjs SUB_MS）；手機按著的搖桿／按鈕也收不到放開。
+//   改成遊戲裡的視窗：開著的時候比賽照跑、連線照常，按取消就回去繼續打
+let quitDlg = null;
+function quitAsk() {
+  if (!quitDlg) {
+    quitDlg = document.createElement('dialog'); quitDlg.id = 'quit-ask'; quitDlg.setAttribute('aria-label', '離開比賽');
+    quitDlg.innerHTML = '<h2>離開比賽？</h2><p>現在離開算棄權：你們這隊直接判輸、你會扣積分（隊友不扣）</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">棄權離開</button></div>';
+    document.body.append(quitDlg);
+    quitDlg.addEventListener('click', (e) => {
+      const q = e.target.closest('button')?.dataset.q;
+      if (e.target === quitDlg || q === 'stay') quitDlg.close();
+      else if (q === 'go') { quitDlg.close(); quitGo(); }
+    });
+    for (const t of ['pointerdown', 'mousedown', 'wheel', 'contextmenu', 'keydown', 'keyup']) quitDlg.addEventListener(t, (e) => e.stopPropagation());   // 不要穿過去轉鏡頭、鎖滑鼠、走路
+  }
+  walk.keys.clear(); unlockMouse(); if (window.VBTouchRelease) window.VBTouchRelease();
+  if (!quitDlg.open) quitDlg.showModal();
+  quitDlg.querySelector('[data-q="stay"]').focus();
+}
+function quitGo() {
+  if (!(netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx)) { netLeave(true); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; return; }   // 視窗開著時比賽剛好打完／被代打：直接回大廳，不算棄權
+  NET.tx.publish('rk-quit', {});
+  try { sessionStorage.removeItem('vb.ranked'); } catch (_) { /* 不能存 */ }
+  window.__leavingOk = true; setTimeout(() => { netLeave(true); location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 400);   // 等棄權訊息送出去再斷線
+}
 
 
 // ---------------------------------------------------------------- free walk: WASD / arrows + drag to look, joystick on phones, click the floor to walk there
@@ -9756,15 +9787,21 @@ async function netJoin(room) {
     const plan = saved?.room === room && saved?.me === NET.me ? saved.plan : null;
     const q = new URLSearchParams(location.search);
     let since = 0, started = false; const joinedAt = Date.now();
-    NET.tx.publish('room-match-sync', {});   /* 12-10 錯誤紀錄「配對球員沒有完成進場」：連回還在打的比賽、房間沒別人（沒人告訴我「比賽中」）→ 直接跟伺服器要開賽資料 */
+    // 12-11 使用者：「遊戲一結束，卻直接叫玩家繼續選位置」＝打完回到等待時，負責開場的人先回大廳 → 房主換成留下來的人，
+    //   他的網頁以為「開場的人 15 秒都沒進來」就代開（fill，12-10 f809b9c）又開一次選位。這場打過（看過比賽中）就不再開選位、不再把人搬回站位；重新整理也記得（sessionStorage）
+    const doneKey = 'vb.ranked.done';
+    let played = (() => { try { return sessionStorage.getItem(doneKey) === room; } catch (_) { return false; } })();
+    NET.tx.publish('room-match-sync', { fresh: 1 });   /* 12-11 fresh＝剛打開網頁連回來（不是同一頁卡住）：伺服器不用等「換回冷卻」 */   /* 12-10 錯誤紀錄「配對球員沒有完成進場」：連回還在打的比賽、房間沒別人（沒人告訴我「比賽中」）→ 直接跟伺服器要開賽資料 */
     NET.rankedTimer = setInterval(() => {
       ROOM_UI?.render();
       // 2026-11-20 使用者：配對進場不要站在大廳門口——一進來就站到自己隊的半場（自己在配對名單上的那個位置）
       const court = state.items.find(i => i.type === 'vb');
       const flow = ROOM?.snapshot?.flow;
-      if (!rankedPlacedOnCourt && plan && flow?.phase === 'waiting') rankedPlaceOnCourt(court, plan);
+      if (!played && !rankedPlacedOnCourt && plan && flow?.phase === 'waiting') rankedPlaceOnCourt(court, plan);
       else if (flow?.phase === 'pick' && !rankedPlacedOnCourt && plan && rankedPlaceOnCourt(court, plan)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
       else if (flow?.phase === 'playing' && !rankedPlacedOnCourt && rankedPlaceOnCourt(court, { picks: flow.picks, count: ROOM?.snapshot?.count || plan?.count })) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
+      if (!played && (flow?.phase === 'playing' || VM.on)) { played = true; try { sessionStorage.setItem(doneKey, room); } catch (_) {} }
+      if (played) return;   // 這場已經開打過：結束後不再自動開選位
       const fill = !!(ROOM?.isHost && q.get('host') !== '1' && !q.has('back') && !VM.on && plan?.host && plan.host !== NET.me && !NET.peers.has(plan.host) && Date.now() - joinedAt > 15000);   /* 12-10：負責開場的人 15 秒都沒進來（以前大家等 45 秒後進場失敗）→ 我代開 */
       if (!ROOM || (q.get('host') !== '1' && !fill) || !ROOM.isHost) return;
       if (!plan || !Array.isArray(plan.picks)) { netStatus('配對資料遺失，請回大廳重新配對', 'warn'); clearInterval(NET.rankedTimer); return; }
@@ -10146,6 +10183,7 @@ function realSync() {
   }
 }
 function refreshPeerAppearance(p2) {
+  (NET.looks ||= new Map()).set(p2.id, { ch: p2.ch, tj: p2.tj || null, c: p2.c });   // 12-11：記下他最後的外觀，斷線後電腦代打用他的角色（vmSubAi）
   const kit = teamKit(VM.on ? vmTeamOf(p2.id) : -1);
   const tj = tjOk(p2.tj), tjKey = tj ? JSON.stringify(tj) : '';   // WEB-010 球隊球衣；12-07 比賽中也穿自己的球衣
   if (p2.av.gameKit === kit && p2.avCode === p2.ch && (p2.avTj || '') === tjKey) return;
@@ -18719,10 +18757,10 @@ function vmStart(c, sg, mateId, opps = [], seats = null) {
 function vmPickChar(used) {
   const code = aiLook(used.size); used.add(code); return code;
 }
-function vmMkAi(id, team, name, color, ch) {
+function vmMkAi(id, team, name, color, ch, opt) {
   const bot = vmIsPractice() ? null : VM_BOTS[id]; if (bot && typeof bot.name === 'string') name = bot.name.slice(0, 16);
-  ch = aiLook(bot && typeof bot.bid === 'string' ? bot.bid : id); VM.chars[id] = ch;   // 積分賽：外觀照 AI 帳號（跟排隊畫面一樣）
-  const av = makeAvatar(color, ch, team), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, `🤖 ${name}`);   // 2026-12-09 使用者：要看得出是電腦
+  if (!opt?.keep) ch = aiLook(bot && typeof bot.bid === 'string' ? bot.bid : id); VM.chars[id] = ch;   // 積分賽：外觀照 AI 帳號（跟排隊畫面一樣）；opt.keep＝真人斷線由電腦代打，用他自己的角色（12-11）
+  const av = makeAvatar(color, ch, team, opt?.keep ? tjOk(opt.tj) : undefined), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, `🤖 ${name}`);   // 2026-12-09 使用者：要看得出是電腦
   const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag); scene.add(av.g);
   const side = vmSide(team), a = { id, team, name, color, ch, av, tag, x: side * 6, z: id === 'ai2' ? -2 : 2, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: side * 6, tz: 0 };
   if (bot && Number.isFinite(bot.lv)) a.lv = Math.max(0.6, Math.min(5, bot.lv));
@@ -19632,8 +19670,9 @@ function vmOnNet(d, from) {
     const colors = { aiT: '#30A46C', ai1: '#E5484D', ai2: '#F76B15', ...(d.six ? d.six.colors : {}) };
     for (const id of [...d.team[0], ...d.team[1]]) if (/^ai/.test(id)) { const a = vmMkAi(id, d.team[0].includes(id) ? 0 : 1, d.names[id] || id, colors[id] || '#E5484D', d.chars && d.chars[id]); a.wx = null; }
     if (netRanked() && !window.__rankedPlacementReady) { rankedPlacedOnCourt = true; window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }   /* 12-10：連回比賽收到開賽資料＝進場完成（不用等房間選位） */
+    VM.placeMe = netRanked() && vmTeamOf(vmMe()) >= 0;   /* 12-11 玩家回報：中離後連回比賽被放在場下、上不了場 → 收到第一筆比賽狀態（換邊、輪轉都更新了）時把自己放回場上（vmPlaceMeBack） */
     VM.subMe = false; clearTimeout(VM.backT);   // 重新開始（被代打後換回來）：自己不再是電腦
-    if (d.subs && typeof d.subs === 'object') for (const [id, nm] of Object.entries(d.subs)) vmSubAi(id, nm, false);   /* 12-09：途中重新進來，已經由電腦接手的人也換成電腦 */
+    if (d.subs && typeof d.subs === 'object') for (const [id, nm] of Object.entries(d.subs)) vmSubAi(id, nm, false, d.subLooks && d.subLooks[id]);   /* 12-09：途中重新進來，已經由電腦接手的人也換成電腦 */
     $('vm-hud').hidden = false; $('walk-ui').classList.add('vm'); vmClearBalls(); vmDropHeld(); peerTagsAll();
     const mode = `${d.team[0].length} 對 ${d.team[0].length}`, host = (NET.peers.get(from) || {}).n || '房主';
     toast(d.team[0].includes(NET.me) ? `${host} 開了 ${mode}，你們一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : d.team[1].includes(NET.me) ? `${host} 開了 ${mode}，你在對面那一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : `旁邊開打 ${mode} 了（你在旁邊看）`, 3000);
@@ -19656,6 +19695,7 @@ function vmOnNet(d, from) {
     if (d.gr && (!VM.grade || VM.grade.s !== d.gr[0])) { const first = !VM.grade; VM.grade = { s: d.gr[0], team: d.gr[1], g: d.gr[2], why: d.gr[3] }; if (!first) vmGradeShow(VM.grade); }   // 到位等級（剛加入時的舊等級不顯示）
     if (d.sg) VM.sg = d.sg;
     if (d.six) vm6Apply(d.six);
+    if (VM.placeMe) { VM.placeMe = false; vmPlaceMeBack(); }
     else if (Array.isArray(d.s2) && d.s2.length === 4 && d.s2.every(Number.isFinite)) { VM.sets = [d.s2[0], d.s2[1]]; VM.setNo = d.s2[2]; VM.bestOf = d.s2[3]; }
     if (d.watch && roomSpectator() && !VM.wire) vmWatchSnapshot(d.watch);
     drawScore();
@@ -19677,11 +19717,11 @@ function vmOnNet(d, from) {
   else if (d.e === 'form') vm6GoSpot(d.spots && d.spots[NET.me]);
   else if (d.e === 'ts') { /* Legacy field retained; room-settings is authoritative. */ }
   else if (d.e === 'end') { vmStop(true); toast('比賽結束了'); }
-  else if (d.e === 'sub') vmSubAi(d.id, d.name, true);
-  else if (d.e === 'unsub') vmUnsubAi(d.id, d.name);
+  else if (d.e === 'sub') vmSubAi(d.id, d.name, true, d.look);
+  else if (d.e === 'unsub') vmUnsubAi(d.id, d.name, d.p);
 }
 // 12-09 使用者：積分賽有人斷線 60 秒，伺服器的電腦用同一個代號接手打完 → 畫面上把他換成電腦；是自己的話這場就結束了（算中途離開）
-function vmSubAi(id, name, say) {
+function vmSubAi(id, name, say, look) {
   if (typeof id !== 'string' || !VM.on || VM.ai.has(id)) return;
   const t = VM.team[0].includes(id) ? 0 : VM.team[1].includes(id) ? 1 : -1; if (t < 0) return;
   name = typeof name === 'string' && name ? name.slice(0, 24) : `${vmName(id)}（電腦）`;
@@ -19690,9 +19730,14 @@ function vmSubAi(id, name, say) {
     vmStop(true); vmAskBack();
     return;
   }
+  // 12-11 使用者：「接管應該是要接管我的角色繼續玩」→ 代打的電腦用他自己的角色（外觀、球衣、暱稱），頭上 🤖 表示現在是電腦在打
+  //   外觀先用畫面上他本人的、再用斷線前記下的（NET.looks）、最後用伺服器送來的（晚進來的人）
+  const p = NET.peers.get(id), was = NET.looks?.get(id), srv = look && typeof look === 'object' ? look : null;
+  const ch = p?.ch ?? was?.ch ?? (srv && srv.ch != null ? normalizeLook(srv.ch) : null), tj = p?.tj ?? was?.tj ?? srv?.tj ?? null, c = p?.c || was?.c || '#8B8D98';
+  const nick = name.replace(/（電腦）$/, '');
   if (NET.peers.has(id)) netDropPeer(id);
-  const a = vmMkAi(id, t, name, '#8B8D98', null); a.wx = null; VM.names[id] = name; peerTagsAll();
-  if (say) vmSay(`${name.replace(/（電腦）$/, '')} 斷線，電腦先代打`, 'warn', 3000);
+  const a = vmMkAi(id, t, nick, c, ch, { keep: ch != null, tj }); a.wx = null; peerTagsAll();
+  if (say) vmSay(`${nick} 斷線，電腦先代打`, 'warn', 3000);
 }
 // 跟伺服器說「我回來了」（room-match-sync）：伺服器把電腦換回我、重送開賽資料。切到背景時等回到畫面再要；最快 3 秒一次
 function vmAskBack() {
@@ -19703,13 +19748,31 @@ function vmAskBack() {
   clearTimeout(VM.backT); VM.backT = setTimeout(vmAskBack, 4000);   // 伺服器還不肯換回（剛換回又斷，要等久一點）：一直問到換回來（重新開賽會把 subMe 清掉）
 }
 // 12-10：斷線的人連回來，伺服器把代打的電腦換回真人（vm／e:'unsub'）→ 拿掉電腦，等他的位置訊息進來就是真人
-function vmUnsubAi(id, name) {
+function vmUnsubAi(id, name, p) {
   if (typeof id !== 'string') return;
-  if (id === vmMe()) { VM.subMe = false; clearTimeout(VM.backT); return; }
+  if (id === vmMe()) { VM.subMe = false; clearTimeout(VM.backT); VM.backSpot = Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? { p, at: performance.now() } : null; return; }   // 代打的電腦剛剛站的位置（球場座標）：重新開賽後站回那裡
   const a = VM.ai.get(id); if (!a) return;
   if (typeof fxDrop === 'function') fxDrop(a.av.g); else scene.remove(a.av.g); a.tag.element?.remove?.(); VM.ai.delete(id);
   if (typeof name === 'string' && name) VM.names[id] = name.slice(0, 24);
   peerTagsAll(); vmSay(`${VM.names[id] || '球友'} 回來了`, '', 2500);
+}
+// 12-11 玩家回報：比賽中中離、電腦代打，重新登入連回比賽後被放在場下（進場門口），上不了場。
+//   原因：連回來的網頁收到開賽資料就當成「進場完成」，沒有把人放到場上（2 對 2 一直站在外面；6 對 6 要等下一球站位才會被搬上場）。
+//   現在收到第一筆比賽狀態時：伺服器有給代打電腦剛剛的位置就站那裡；沒有的話，人不在自己的半場就放到自己號位的基本站位
+function vmPlaceMeBack() {
+  const me = vmMe(), t = vmTeamOf(me); if (t < 0 || !VM.c) return;
+  const back = VM.backSpot && performance.now() - VM.backSpot.at < 15000 ? VM.backSpot.p : null; VM.backSpot = null;
+  const s = vmSide(t); let lx, lz;
+  if (back) [lx, lz] = back;
+  else {
+    if (roomSideOf(me) === (s < 0 ? 0 : 1)) return;   // 已經在自己的半場（一般開賽、選位時站好的）：不動
+    const n = VM.team[t].length, r6 = n === 6 && Array.isArray(VM.rot?.[t]) ? VM.rot[t].indexOf(me) : -1, k = Math.max(0, r6 >= 0 ? r6 : VM.team[t].indexOf(me));
+    const [depth, left] = n === 6 ? V6_BASE[k] : n === 2 ? [6, k === 0 ? 2.1 : -2.1] : CourtFormations.home(n, k);
+    lx = s * depth; lz = s * left;
+  }
+  [walk.x, walk.z] = vmW(lx, lz); walk.vel = [0, 0]; walk.keys.clear(); if (typeof vbClearAir === 'function') vbClearAir();
+  const [nx, nz] = vmW(0, lz); walk.yaw = Math.atan2(walk.x - nx, walk.z - nz);
+  window.wakeRender?.(1000);
 }
 // ---- 計分板（左上角）
 // 12-07 使用者：裁判結果、狀態要顯示但要好看、不要多餘說明 → 大字＝結果（誰得分／第幾局），小字＝原因；括號裡的解釋、重複的比分都拿掉
@@ -20967,7 +21030,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   };
   for (const el of [zone, joy]) { el.addEventListener('pointerdown', joyStart); el.addEventListener('pointermove', joyMove); el.addEventListener('pointerup', joyEnd); el.addEventListener('pointercancel', joyEnd); el.addEventListener('lostpointercapture', joyEnd); }
   const RELEASE = [() => { if (jid != null) joyEnd({ pointerId: jid }); }];   /* 切到背景、來電、通知蓋住：手指放開收不到 → 全部當放開（下面按鍵也加進來） */
-  const releaseAll = () => { for (const f of RELEASE) { try { f(); } catch (er) { /* ignore */ } } };
+  const releaseAll = () => { for (const f of RELEASE) { try { f(); } catch (er) { /* ignore */ } } };   window.VBTouchRelease = releaseAll;   /* 12-11：遊戲裡跳出視窗（離開比賽？）時也全部當放開 */
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); }); addEventListener('pagehide', releaseAll); addEventListener('blur', releaseAll);
   tag.textContent = '左半邊按住＝移動';
 

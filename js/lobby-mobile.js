@@ -6,6 +6,10 @@
 //   聊天、在線：從右邊滑出的抽屜（原本就有）；點外面（半透明底）或 × 收起
 (() => {
   if (!document.documentElement.classList.contains('m-touch')) return;
+  // 12-11 使用者「手機版也試試看」電腦版那種大廳：上方連成一條（左橘中灰右綠）、左下三張圖卡＋大開始鍵、半透明浮在球館上、隊友站到場上
+  //   樣式在 css/lobby-mobile.css 最後一段（html.po-hud-m）；隊友 3D 在 js/lobby-ranked.js slim()
+  const hudM = window.top === window && new URLSearchParams(location.search).get('lobbygym') !== '1';
+  if (hudM) document.documentElement.classList.add('po-hud-m');
   const body = document.body, $ = (id) => document.getElementById(id);
   const STATES = ['m-show-menu', 'm-show-players', 'm-show-chat'], foot = document.querySelector('footer');
   const isOn = (c) => body.classList.contains(c);
@@ -50,6 +54,16 @@
   const badges = ['friends-badge', 'mail-unread-badge'].map($).filter(Boolean), moreDot = more.querySelector('i');
   const syncBadge = () => { moreDot.hidden = !badges.some((b) => !b.hidden); };
   for (const b of badges) new MutationObserver(syncBadge).observe(b, { attributes: true, attributeFilter: ['hidden'] }); syncBadge();
+
+  // 開始區：模式鈕換成圖卡（跟電腦版同一套圖），娛樂＝打開開房面板
+  const opts = hudM && document.querySelector('.match-card .mode-options');
+  if (opts) {
+    const PIC = { '2v2': '../assets/img/lobby/card-2v2.webp', '6v6': '../assets/img/lobby/card-6v6.webp' };   /* CSS 變數裡的網址照 css/ 的位置算 */
+    for (const b of opts.querySelectorAll('button[data-mode]')) { b.classList.add('hud-card'); b.style.setProperty('--pic', `url('${PIC[b.dataset.mode]}')`); b.innerHTML = `<b>${b.dataset.mode === '2v2' ? '2<small>對</small>2' : '6<small>對</small>6'}</b>`; }
+    const fun = opts.querySelector('button:not([data-mode])') || opts.appendChild(document.createElement('button'));
+    fun.disabled = false; fun.type = 'button'; fun.className = 'hud-card hud-fun'; fun.style.setProperty('--pic', "url('../assets/img/news/fun-modes.webp')"); fun.innerHTML = '<b>娛樂</b>'; fun.title = '娛樂模式：開房間玩';
+    fun.addEventListener('click', () => { document.querySelector('[data-page="custom"]')?.click(); $('create')?.click(); });
+  }
 
   function sync() {
     players.classList.toggle('on', isOn('m-show-players')); chat.classList.toggle('on', isOn('m-show-chat')); more.classList.toggle('on', isOn('m-show-menu'));

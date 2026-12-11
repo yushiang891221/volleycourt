@@ -4,7 +4,12 @@
      按鈕按下去有回饋（縮一下）；名牌跟手機同一塊 */
 html.po-hud { --hud-glass: rgba(10, 18, 34, .52); --hud-glass-2: rgba(10, 18, 34, .78); --hud-cut: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); --hud-blur: blur(12px) saturate(1.2); }
 html.po-hud body { padding: 0 !important; gap: 0 !important; display: block !important; overflow: hidden; background: #0B1B3A; }
-html.po-hud #lobby-shell { position: fixed; inset: 0; }
+/* 12-11 鎖 16:9：整個大廳排在 1536×864 的畫布上，js/lobby-hud.js 算縮放倍數和位置（transform）；裡面 position: fixed 的東西都以這張畫布為準 */
+html.po-hud #lobby-shell { display: block; position: fixed; inset: auto; left: 0; top: 0; width: 1536px; height: 864px; transform-origin: 0 0; }   /* intro.css 給的是 display: contents（沒有盒子就不能縮放） */
+html.po-hud #lobby-shell main, html.po-hud #home-page, html.po-hud #party-stage { overflow: visible !important; }
+/* 3D 畫布往四周伸到整個螢幕（多出來的地方只有球館），名條、站位還是照舞台 1536×864 算 */
+html.po-hud #party-stage canvas { inset: auto !important; left: calc(-1 * var(--hud-mx, 0px)) !important; top: calc(-1 * var(--hud-my, 0px)) !important; width: calc(100% + 2 * var(--hud-mx, 0px)) !important; height: calc(100% + 2 * var(--hud-my, 0px)) !important; }
+html.po-hud #home-page.pano-on::before { inset: calc(-1 * var(--hud-my, 0px)) calc(-1 * var(--hud-mx, 0px)) !important; }
 html.po-hud header.top { display: none !important; }
 html.po-hud #lobby-shell main { position: absolute; inset: 0; display: block !important; margin: 0 !important; }
 html.po-hud #lobby-shell .po-ticker, html.po-hud #lobby-shell .me-col { display: none !important; }
@@ -69,8 +74,8 @@ html.po-hud .hud-btn > i[hidden], html.po-hud .hud-btn .fr-badge[hidden] { displ
 /* ── 玩家名單：右邊滑出來的半透明抽屜（平常收起來） */
 html.po-hud #lobby-shell .players { position: fixed !important; z-index: 45; top: 92px; right: 18px; bottom: 18px; width: 340px; margin: 0 !important; padding: 14px 16px !important; box-sizing: border-box;
   background: var(--hud-glass-2) !important; backdrop-filter: var(--hud-blur); border: 0 !important; border-radius: 0 !important; box-shadow: none !important; clip-path: polygon(16px 0, 100% 0, 100% 100%, 0 100%, 0 16px);
-  transform: translateX(calc(100% + 40px)); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
-html.po-hud body.hud-players #lobby-shell .players { transform: none; }
+  transform: translateX(calc(100% + 40px)); opacity: 0; visibility: hidden; transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .25s, visibility 0s .3s; }   /* 鎖 16:9 後畫面右邊可能還有球館：收起來時連看都看不到 */
+html.po-hud body.hud-players #lobby-shell .players { transform: none; opacity: 1; visibility: visible; transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .2s, visibility 0s; }
 html.po-hud #lobby-shell .players .panel-head { padding-right: 44px; }
 html.po-hud .players .hud-x { position: absolute; top: 8px; right: 10px; width: 34px; height: 34px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 244, 223, .12); color: #FFF4DF; font-size: 22px; line-height: 34px; }
 
@@ -80,6 +85,12 @@ html.po-hud #lobby-shell .chat { position: fixed !important; z-index: 30; left: 
   background: rgba(10, 18, 34, .42) !important; backdrop-filter: var(--hud-blur); border: 0 !important; border-left: 5px solid var(--po-teal, #1E9489) !important; border-radius: 0 !important; box-shadow: none !important; cursor: text; }
 html.po-hud #lobby-shell .chat.is-collapsed { display: block !important; }
 html.po-hud #lobby-shell .chat .chat-heading { display: none !important; }
+/* 12-11 使用者：留言板收起來時字和圖形壓到框外 → 收起來固定兩行、每行 20px（框高＝8＋20＋20＋8＝56，跟左邊收縮鍵一樣高），管理員公告／開房按鈕都壓在行高裡 */
+html.po-hud #lobby-shell .chat.is-collapsed { height: 56px !important; overflow: hidden; }
+html.po-hud #lobby-shell .chat.is-collapsed .messages { height: 40px; }
+html.po-hud #lobby-shell .chat.is-collapsed .messages p { height: 20px; line-height: 20px; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border-radius: 0; }
+html.po-hud #lobby-shell .chat.is-collapsed .messages p.gm { padding: 0 6px !important; border-radius: 3px; background: #FFB81C !important; color: #0B1B3A; text-shadow: none; }
+html.po-hud #lobby-shell .chat .messages p.room-open button { height: 18px; line-height: 18px; margin: 0 0 0 6px; padding: 0 8px; font-size: 11px; vertical-align: 1px; min-height: 0; }
 html.po-hud #lobby-shell .chat.is-collapsed .messages > :not(:nth-last-child(-n+2)) { display: none !important; }
 html.po-hud #lobby-shell .chat.is-collapsed .messages > :nth-last-child(-n+2) { display: block !important; }
 html.po-hud #lobby-shell .chat .messages { max-height: none; margin: 0; padding: 0 !important; border: 0 !important; background: none !important; font-size: 13px; line-height: 1.5; color: #FFF4DF; text-shadow: 1px 1px 0 rgba(0, 0, 0, .6); overflow: hidden; }

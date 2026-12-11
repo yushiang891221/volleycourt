@@ -481,8 +481,7 @@ PAGES.aitune = {
         <p class="faint">積分賽裡，對手電腦照真人的平均積分決定強度。強度 1＝新手、2＝球友、3＝高手、4＝校隊、5＝企聯；<b>低於 1</b> 會比新手更弱（0＝弱一半、-1＝最弱）。</p>
         <table>${curve}</table></div>
       <div class="card"><h2>其他</h2>
-        <p><b>低分玩家的電腦隊友</b><br>真人積分低於 <input type="number" id="mt-u" step="100" value="${d.mate?.under ?? ''}" style="width:80px"> 分時，電腦隊友照「積分＋<input type="number" id="mt-a" step="50" value="${d.mate?.add ?? ''}" style="width:70px"> 分」的強度（最多到前面那個分數）。對手電腦不變。
-        ${on?.mate && (on.mate.under !== d.mate?.under || on.mate.add !== d.mate?.add) ? `<br><span class="faint">線上：低於 ${on.mate.under} 分＋${on.mate.add}</span>` : ''}</p>
+        <p><b>真人的電腦隊友</b>（只限對手全是電腦；對手有真人時，電腦隊友跟真人同強度）<br>${['新手以下／新手','球友','高手','校隊','企聯'].map((nm, i) => `<span style="display:inline-block;margin:3px 10px 3px 0">${nm} → <select data-mate="${i + 1}">${[1, 2, 3, 4, 5].map((v) => `<option value="${v}"${d.mate?.[i + 1] === v ? ' selected' : ''}>${['','1 新手','2 球友','3 高手','4 校隊','5 企聯'][v]}</option>`).join('')}</select>${on?.mate && on.mate[i + 1] !== d.mate?.[i + 1] ? `<span class="faint">（線上 ${['','1 新手','2 球友','3 高手','4 校隊','5 企聯'][on.mate[i + 1]] || '—'}）</span>` : ''}</span>`).join('')}</p>
         <p><b>電腦舉給真人的機率</b><br>3 打 3 以上、6 打 6：電腦舉球時先挑真人的機率 <input type="number" id="hs" step="5" value="${d.human == null ? '' : Math.round(d.human * 100)}" style="width:70px"> %（2 打 2 本來就是誰接第一球就舉給誰）。
         ${on?.human != null && on.human !== d.human ? `<br><span class="faint">線上 ${Math.round(on.human * 100)}%</span>` : ''}</p></div>
       <div class="card wide"><div class="row" style="gap:8px"><button class="primary" id="at-save">存檔</button><button id="at-undo">放棄沒存的修改</button><button id="at-online">全部填回線上版本的數字</button><span class="faint" id="at-msg"></span></div></div>
@@ -502,7 +501,7 @@ PAGES.aitune = {
     $('#at-save').onclick = async () => {
       const levels = d.levels.map((L) => { const o = { lv: L.lv }; for (const f of F) { const el = $(`input[data-lv="${L.lv}"][data-k="${f.k}"]`); const v = parseFloat(el.value); o[f.k] = f.pct ? v / 100 : v; } return o; });
       const cv = (d.curve || []).map((_, i) => [0, 1].map((j) => parseFloat($(`input[data-cv="${i}"][data-j="${j}"]`).value)));
-      const body = { levels, curve: cv, mate: { under: parseFloat($('#mt-u').value), add: parseFloat($('#mt-a').value) }, human: parseFloat($('#hs').value) / 100 };
+      const body = { levels, curve: cv, mate: Object.fromEntries([1, 2, 3, 4, 5].map((k) => [k, +$(`select[data-mate="${k}"]`).value])), human: parseFloat($('#hs').value) / 100 };
       $('#at-save').disabled = true; msg('存檔中（要重新組 gym.html，大約 10 秒）…');
       try { const r = await api('ai/tune', body); this.d = await api('ai/tune'); this.draw(); msg(r.changed.length ? '已存：' + r.changed.join('、') + '。可以試打看看；要給玩家請發布＋叫 Claude 更新台北。' : '沒有改到東西'); }
       catch (e) { msg(e.message, true); $('#at-save').disabled = false; }

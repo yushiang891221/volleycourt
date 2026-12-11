@@ -316,3 +316,57 @@ html.m-touch .m-topbar #my-summary .ms-title { display: none; }
 html.m-touch .m-topbar #my-summary .ms-exp { display: flex; align-items: center; gap: 5px; height: auto; margin-top: 3px; background: none; border-radius: 0; overflow: visible; }
 html.m-touch .m-topbar #my-summary .ms-bar { display: block; flex: 1 1 auto; min-width: 40px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.18); overflow: hidden; }
 html.m-touch .m-topbar #my-summary .ms-exp em { display: block; flex: none; font: 800 9px/1 system-ui, sans-serif; color: var(--po-cream, #FFF4DF); opacity: .85; white-space: nowrap; }
+
+/* ── 12-11 手機也換成電腦版那種大廳（html.po-hud-m，js/lobby-mobile.js 加）：東西半透明浮在 3D 球館上 ──
+   上方列不貼邊、連成一條（左橘＝名牌、中灰＝四格分頁、右綠＝圖示鈕）；左下「積分賽」三張圖卡＋大開始鍵；隊友站到場上、名牌在頭上 */
+html.po-hud-m { --m-tb: 56px; }
+html.po-hud-m .m-topbar { top: 6px; left: calc(var(--m-pl, 0px) + 8px); right: calc(var(--m-pr, 0px) + 8px); height: 44px; gap: 0; padding: 0 !important; border: 0 !important; border-radius: 6px; overflow: hidden;
+  background: rgba(52, 58, 68, .74) !important; backdrop-filter: blur(10px) saturate(1.2); box-shadow: 0 6px 18px rgba(0, 0, 0, .28); }
+html.po-hud-m .m-tb-left { flex: 0 0 auto; position: relative; isolation: isolate; padding: 0 26px 0 6px; }
+html.po-hud-m .m-tb-left::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(222, 92, 60, .94), rgba(190, 70, 44, .86)); clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%); }
+html.po-hud-m .m-topbar #my-summary { background: none !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; }
+html.po-hud-m .m-topbar #my-summary .ms-coin { background: rgba(16, 23, 35, .38); }
+html.po-hud-m .m-tb-mid { flex: 1 1 auto; margin: 0 -18px; justify-content: stretch; }
+html.po-hud-m .m-topbar .lobby-tabs { flex: 1 1 auto; gap: 0; background: none !important; border: 0 !important; box-shadow: none !important; }
+/* 12-11 使用者手機截圖：分頁中間兩段顏色怪怪的＝手機上按鈕本身的 clip-path 沒作用，長方形疊在一起變深 → 斜切的底改畫在 ::before（左右兩塊就是這樣畫，手機正常） */
+html.po-hud-m .m-topbar .lobby-tabs button { position: relative; isolation: isolate; flex: 1 1 0; min-width: 0 !important; padding: 0 10px !important; font-size: 15px !important; letter-spacing: .04em; background: none !important;
+  text-shadow: 1.5px 1.5px 0 var(--po-ink, #101723) !important; }
+html.po-hud-m .m-topbar .lobby-tabs button::before { display: block !important; content: '' !important; position: absolute; inset: 0; z-index: -1; background: rgba(255, 244, 223, .06); clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%); -webkit-clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%); }
+html.po-hud-m .m-topbar .lobby-tabs button[aria-current="page"]::before { background: var(--po-sun, #FFB81C); }
+html.po-hud-m .m-topbar .lobby-tabs button + button { margin-left: -15px; }   /* 斜邊疊 18px、留 3px 細縫 */
+html.po-hud-m .m-topbar .lobby-tabs button::after, html.po-hud-m .m-topbar .lobby-tabs button[aria-current="page"]::after { display: none !important; }   /* 12-11 使用者「大廳多一角」＝舊的選中底線（::after，選擇器比較強）還在，凸出斜切外 */
+html.po-hud-m .m-topbar .lobby-tabs button[aria-current="page"] { background: none !important; color: var(--po-ink, #101723) !important; text-shadow: none !important; }
+html.po-hud-m .m-tb-right { flex: 0 0 auto; position: relative; isolation: isolate; gap: 0; padding: 0 4px 0 22px; }
+html.po-hud-m .m-tb-right::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(30, 148, 137, .92), rgba(20, 115, 107, .86)); clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%); }
+html.po-hud-m .m-tb-btn { width: 40px; height: 44px; background: none !important; border: 0 !important; border-radius: 0 !important; }
+html.po-hud-m .m-tb-btn.on { background: rgba(16, 23, 35, .35) !important; } html.po-hud-m .m-tb-btn.on small { color: var(--po-sun, #FFB81C) !important; } html.po-hud-m .m-tb-btn.on .icon, html.po-hud-m .m-tb-btn.on .m-burger { color: var(--po-sun, #FFB81C) !important; }
+html.po-hud-m .m-tb-btn i { top: 3px; right: 3px; box-shadow: none; }
+
+/* 左下開始區：沒有底板，圖卡和開始鍵直接浮在球館上 */
+html.po-hud-m .match-card { width: 246px !important; padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
+html.po-hud-m .match-card h2 { margin: 0 0 4px !important; font: 900 17px/1 'Noto Sans TC', system-ui, sans-serif !important; letter-spacing: .1em; color: #FFF4DF !important; text-shadow: 2px 2px 0 var(--po-ink, #101723); }
+html.po-hud-m .match-card .mode-options { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 5px !important; }
+html.po-hud-m .match-card .mode-options button.hud-card { position: relative; grid-column: auto !important; width: auto !important; height: 58px; min-height: 0 !important; padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; overflow: hidden;
+  background: var(--pic) center 30% / cover, var(--po-ink, #101723) !important; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); filter: saturate(.55) brightness(.62); box-shadow: none !important; }
+html.po-hud-m .match-card .mode-options button.hud-card.hud-fun { background: var(--pic) center / cover, var(--po-teal-d, #14736B) !important; }
+html.po-hud-m .hud-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(16, 23, 35, 0) 35%, rgba(16, 23, 35, .85)); }
+html.po-hud-m .hud-card b { position: absolute; z-index: 1; left: 9px; bottom: 4px; font: 400 21px/1 Anton, 'Noto Sans TC', sans-serif; color: #FFF4DF; text-shadow: 2px 2px 0 var(--po-ink, #101723); }
+html.po-hud-m .hud-card b small { font: 900 10px/1 'Noto Sans TC', sans-serif; margin: 0 2px; vertical-align: 3px; }
+html.po-hud-m .hud-card.hud-fun b { font: 900 16px/1 'Noto Sans TC', sans-serif; letter-spacing: .08em; }
+html.po-hud-m .match-card .mode-options button.hud-card[aria-pressed="true"] { filter: none; }
+html.po-hud-m .hud-card[aria-pressed="true"]::before { content: ''; position: absolute; z-index: 2; inset: 0; border: 3px solid var(--po-sun, #FFB81C); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+html.po-hud-m #start-match { position: relative; width: 100% !important; height: 46px; min-height: 0 !important; margin: 6px 0 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; overflow: hidden;
+  background: var(--po-sun, #FFB81C) !important; color: var(--po-ink, #101723) !important; font: 900 21px/46px 'Noto Sans TC', system-ui, sans-serif !important; letter-spacing: .14em; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); box-shadow: none !important; }
+html.po-hud-m #start-match.mm-on { background: var(--po-clay, #D8583A) !important; color: #FFF4DF !important; font-size: 15px !important; letter-spacing: 0; }
+html.po-hud-m #match-note:not(:empty) { margin: 4px 0 0 !important; padding: 3px 8px; background: rgba(10, 18, 34, .78); color: #FFF4DF; font-size: 11px; }
+html.po-hud-m #m-invite { background: rgba(10, 18, 34, .62) !important; backdrop-filter: blur(6px); border: 0 !important; border-radius: 0 !important; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+
+/* 隊友站到場上：名牌在頭上（電腦版那種斜切半透明），空位「＋」不顯示（改用開始區上面的「＋ 邀請隊友」） */
+html.po-hud-m #party-slots .empty-slot { display: none !important; }
+html.po-hud-m .party-label { max-width: 150px; padding: 2px 10px !important; font-size: 11px; background: rgba(10, 18, 34, .62) !important; backdrop-filter: blur(6px); border: 0 !important; border-radius: 0 !important; color: #FFF4DF; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+html.po-hud-m .party-label small { font-size: 9px; color: #EADFC8; }
+html.po-hud-m .is-self .party-label { background: rgba(216, 88, 58, .85) !important; color: #FFF4DF !important; }
+html.po-hud-m .is-self .party-label small { color: #FFE9C7 !important; }
+/* 自訂房間：按鈕、房間列表跟大廳同一種斜切（底下不畫 3D，手機省電） */
+html.po-hud-m #custom-page .actions > * { border-radius: 0 !important; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+html.po-hud-m #custom-page .rooms { background: rgba(10, 18, 34, .82) !important; clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); }

@@ -209,8 +209,9 @@ export function lobbyCourt(old) {
   const skyU = sky.material.uniforms, mobileTex = matchMedia('(pointer: coarse)').matches;
   let skyT0 = 0;
   { const L = new THREE.TextureLoader(), tex = (url) => new Promise((ok) => L.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, () => ok(null)));
-    const usePlate = !mobileTex && renderer.capabilities.maxTextureSize >= 5120;   // 手機：顯示記憶體省一點，只用環繞照片
-    Promise.all([tex(`assets/img/lobby/pano-${LOBBY_VENUE}-m.jpg?v=1`), usePlate ? tex(`assets/img/lobby/plate-${LOBBY_VENUE}.jpg?v=1`) : null]).then(([s, p]) => {
+    // 12-11 使用者手機截圖「背景好糊」：手機只有環繞照片（整圈 2048 px）、特寫一放大就糊 → 手機也用正前方照片，縮成 2560×1440（約 15 MB 顯示記憶體，電腦版 5120）
+    const plateUrl = mobileTex ? (renderer.capabilities.maxTextureSize >= 2560 ? `assets/img/lobby/plate-${LOBBY_VENUE}-m.jpg?v=1` : null) : renderer.capabilities.maxTextureSize >= 5120 ? `assets/img/lobby/plate-${LOBBY_VENUE}.jpg?v=1` : null;
+    Promise.all([tex(`assets/img/lobby/pano-${LOBBY_VENUE}-m.jpg?v=1`), plateUrl ? tex(plateUrl) : null]).then(([s, p]) => {
       if (dead || !s) return; skyU.mapS.value = s; if (p) { skyU.mapP.value = p; skyU.hasP.value = 1; } skyT0 = performance.now();
       canvas.closest('#home-page')?.classList.add('pano-on'); changed();
     }); }
@@ -275,8 +276,10 @@ export function lobbyCourt(old) {
   function size() {
     const W = canvas.clientWidth, H = canvas.clientHeight, pr = Math.min(PR_MAX, (devicePixelRatio || 1) * Math.max(1, canvas.getBoundingClientRect().width / (W || 1)));   // 大視窗時大廳整頁放大（CSS zoom）：解析度跟著加，人才不會糊
     if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
-    const v = coverView(W, H); renderer.setSize(W, H, false);
-    camera.setViewOffset(v.pw, v.ph, v.x, v.y, W, H);   // 跟背景照片 cover 的裁切完全一樣
+    // 12-11 電腦版 16:9 安全區：畫布比舞台大（往四周伸到整個螢幕），舞台那塊照原本算，多出來的地方是同一個鏡頭看得更廣
+    const P = canvas.parentElement, W0 = P?.clientWidth || W, H0 = P?.clientHeight || H, mx = Math.max(0, -canvas.offsetLeft), my = Math.max(0, -canvas.offsetTop);
+    const v = coverView(W0, H0); renderer.setSize(W, H, false);
+    camera.setViewOffset(v.pw, v.ph, v.x - mx, v.y - my, W, H);   // 跟背景照片 cover 的裁切完全一樣
   }
   function draw(now, dt) {
     dirty = false; size();

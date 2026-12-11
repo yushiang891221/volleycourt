@@ -29,6 +29,7 @@ export function createGameCore(S = {}) {
   const myLookCode = S.myLookCode || (() => null);
   const readLook = S.readLook || (() => null);
   const practiceLook = S.practiceLook || (() => null);
+  const decodeJersey = S.decodeJersey || (() => null);
   const aiLook = S.aiLook || (() => null);
   const readWornJersey = S.readWornJersey || (() => null);
   const myTitle = S.myTitle || (() => null);
@@ -631,6 +632,10 @@ export function createGameCore(S = {}) {
   let ROOM = null;
   let ROOM_UI = null, roomLaunched = -1, roomPlaced = -1;
   let rankedPlacedOnCourt = false;
+  function roomSideOf(id) {
+    const p = id === vmMe() ? walk : NET.peers.get(id); if (!p) return null;
+    const ct = courtAt(p.x, p.z, true); return ct && Math.abs(ct.lx) >= 0.3 && Math.abs(ct.lx) <= 12 && Math.abs(ct.lz) <= 7 ? (ct.lx < 0 ? 0 : 1) : null;
+  }
   function rankedPlacementPlan() {
     try { const saved = JSON.parse(sessionStorage.getItem('vb.ranked')); return saved?.room === NET.room && saved?.me === NET.me ? saved.plan : null; }
     catch (_) { return null; }
@@ -729,6 +734,7 @@ export function createGameCore(S = {}) {
   function netStatus(msg, kind) { const el = $('room-status'); if (el) { el.textContent = msg; el.dataset.kind = kind || ''; } }
   function renderMpList(...a) { return S.renderMpList ? S.renderMpList(...a) : undefined; }
   const myChar = () => (readLook() ? myLookCode() : normalizeLook(readLook()));
+  const tjOk = (j) => (typeof j === 'string' ? (decodeJersey(j) ? { design: j } : null) : j && typeof j === 'object' && Number.isInteger(j.tee) && j.tee >= 0 && j.tee < 4 ? { tee: j.tee } /* 12-07 限量黑 T */ : j && typeof j === 'object' && /^#[0-9a-fA-F]{6}$/.test(j.body || '') ? { name: String(j.name || '').slice(0, 12), body: j.body, trim: j.trim, num: j.num } : null);
   function myWornForNet(now) {
     if (!NET.worn || now - NET.worn.at > 1000) { const w = readWornJersey(); NET.worn = { at: now, v: w ? (w.design || w) : 0 }; }
     return NET.worn.v;
@@ -1981,10 +1987,10 @@ export function createGameCore(S = {}) {
   function vmPickChar(used) {
     const code = aiLook(used.size); used.add(code); return code;
   }
-  function vmMkAi(id, team, name, color, ch) {
+  function vmMkAi(id, team, name, color, ch, opt) {
     const bot = vmIsPractice() ? null : VM_BOTS[id]; if (bot && typeof bot.name === 'string') name = bot.name.slice(0, 16);
-    ch = aiLook(bot && typeof bot.bid === 'string' ? bot.bid : id); VM.chars[id] = ch;   // 積分賽：外觀照 AI 帳號（跟排隊畫面一樣）
-    const av = makeAvatar(color, ch, team), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, `🤖 ${name}`);   // 2026-12-09 使用者：要看得出是電腦
+    if (!opt?.keep) ch = aiLook(bot && typeof bot.bid === 'string' ? bot.bid : id); VM.chars[id] = ch;   // 積分賽：外觀照 AI 帳號（跟排隊畫面一樣）；opt.keep＝真人斷線由電腦代打，用他自己的角色（12-11）
+    const av = makeAvatar(color, ch, team, opt?.keep ? tjOk(opt.tj) : undefined), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, `🤖 ${name}`);   // 2026-12-09 使用者：要看得出是電腦
     const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag); scene.add(av.g);
     const side = vmSide(team), a = { id, team, name, color, ch, av, tag, x: side * 6, z: id === 'ai2' ? -2 : 2, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: side * 6, tz: 0 };
     if (bot && Number.isFinite(bot.lv)) a.lv = Math.max(0.6, Math.min(5, bot.lv));
@@ -2495,8 +2501,9 @@ export function createGameCore(S = {}) {
       const colors = { aiT: '#30A46C', ai1: '#E5484D', ai2: '#F76B15', ...(d.six ? d.six.colors : {}) };
       for (const id of [...d.team[0], ...d.team[1]]) if (/^ai/.test(id)) { const a = vmMkAi(id, d.team[0].includes(id) ? 0 : 1, d.names[id] || id, colors[id] || '#E5484D', d.chars && d.chars[id]); a.wx = null; }
       if (netRanked() && !window.__rankedPlacementReady) { rankedPlacedOnCourt = true; window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }   /* 12-10：連回比賽收到開賽資料＝進場完成（不用等房間選位） */
+      VM.placeMe = netRanked() && vmTeamOf(vmMe()) >= 0;   /* 12-11 玩家回報：中離後連回比賽被放在場下、上不了場 → 收到第一筆比賽狀態（換邊、輪轉都更新了）時把自己放回場上（vmPlaceMeBack） */
       VM.subMe = false; clearTimeout(VM.backT);   // 重新開始（被代打後換回來）：自己不再是電腦
-      if (d.subs && typeof d.subs === 'object') for (const [id, nm] of Object.entries(d.subs)) vmSubAi(id, nm, false);   /* 12-09：途中重新進來，已經由電腦接手的人也換成電腦 */
+      if (d.subs && typeof d.subs === 'object') for (const [id, nm] of Object.entries(d.subs)) vmSubAi(id, nm, false, d.subLooks && d.subLooks[id]);   /* 12-09：途中重新進來，已經由電腦接手的人也換成電腦 */
       $('vm-hud').hidden = false; $('walk-ui').classList.add('vm'); vmClearBalls(); vmDropHeld(); peerTagsAll();
       const mode = `${d.team[0].length} 對 ${d.team[0].length}`, host = (NET.peers.get(from) || {}).n || '房主';
       toast(d.team[0].includes(NET.me) ? `${host} 開了 ${mode}，你們一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : d.team[1].includes(NET.me) ? `${host} 開了 ${mode}，你在對面那一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : `旁邊開打 ${mode} 了（你在旁邊看）`, 3000);
@@ -2519,6 +2526,7 @@ export function createGameCore(S = {}) {
       if (d.gr && (!VM.grade || VM.grade.s !== d.gr[0])) { const first = !VM.grade; VM.grade = { s: d.gr[0], team: d.gr[1], g: d.gr[2], why: d.gr[3] }; if (!first) vmGradeShow(VM.grade); }   // 到位等級（剛加入時的舊等級不顯示）
       if (d.sg) VM.sg = d.sg;
       if (d.six) vm6Apply(d.six);
+      if (VM.placeMe) { VM.placeMe = false; vmPlaceMeBack(); }
       else if (Array.isArray(d.s2) && d.s2.length === 4 && d.s2.every(Number.isFinite)) { VM.sets = [d.s2[0], d.s2[1]]; VM.setNo = d.s2[2]; VM.bestOf = d.s2[3]; }
       if (d.watch && roomSpectator() && !VM.wire) vmWatchSnapshot(d.watch);
       drawScore();
@@ -2540,10 +2548,10 @@ export function createGameCore(S = {}) {
     else if (d.e === 'form') vm6GoSpot(d.spots && d.spots[NET.me]);
     else if (d.e === 'ts') { /* Legacy field retained; room-settings is authoritative. */ }
     else if (d.e === 'end') { vmStop(true); toast('比賽結束了'); }
-    else if (d.e === 'sub') vmSubAi(d.id, d.name, true);
-    else if (d.e === 'unsub') vmUnsubAi(d.id, d.name);
+    else if (d.e === 'sub') vmSubAi(d.id, d.name, true, d.look);
+    else if (d.e === 'unsub') vmUnsubAi(d.id, d.name, d.p);
   }
-  function vmSubAi(id, name, say) {
+  function vmSubAi(id, name, say, look) {
     if (typeof id !== 'string' || !VM.on || VM.ai.has(id)) return;
     const t = VM.team[0].includes(id) ? 0 : VM.team[1].includes(id) ? 1 : -1; if (t < 0) return;
     name = typeof name === 'string' && name ? name.slice(0, 24) : `${vmName(id)}（電腦）`;
@@ -2552,9 +2560,14 @@ export function createGameCore(S = {}) {
       vmStop(true); vmAskBack();
       return;
     }
+    // 12-11 使用者：「接管應該是要接管我的角色繼續玩」→ 代打的電腦用他自己的角色（外觀、球衣、暱稱），頭上 🤖 表示現在是電腦在打
+    //   外觀先用畫面上他本人的、再用斷線前記下的（NET.looks）、最後用伺服器送來的（晚進來的人）
+    const p = NET.peers.get(id), was = NET.looks?.get(id), srv = look && typeof look === 'object' ? look : null;
+    const ch = p?.ch ?? was?.ch ?? (srv && srv.ch != null ? normalizeLook(srv.ch) : null), tj = p?.tj ?? was?.tj ?? srv?.tj ?? null, c = p?.c || was?.c || '#8B8D98';
+    const nick = name.replace(/（電腦）$/, '');
     if (NET.peers.has(id)) netDropPeer(id);
-    const a = vmMkAi(id, t, name, '#8B8D98', null); a.wx = null; VM.names[id] = name; peerTagsAll();
-    if (say) vmSay(`${name.replace(/（電腦）$/, '')} 斷線，電腦先代打`, 'warn', 3000);
+    const a = vmMkAi(id, t, nick, c, ch, { keep: ch != null, tj }); a.wx = null; peerTagsAll();
+    if (say) vmSay(`${nick} 斷線，電腦先代打`, 'warn', 3000);
   }
   function vmAskBack() {
     if (!VM.subMe || !NET.on || !NET.tx) return;
@@ -2563,13 +2576,28 @@ export function createGameCore(S = {}) {
     VM.backAsk = now; NET.tx.publish('room-match-sync', {});
     clearTimeout(VM.backT); VM.backT = setTimeout(vmAskBack, 4000);   // 伺服器還不肯換回（剛換回又斷，要等久一點）：一直問到換回來（重新開賽會把 subMe 清掉）
   }
-  function vmUnsubAi(id, name) {
+  function vmUnsubAi(id, name, p) {
     if (typeof id !== 'string') return;
-    if (id === vmMe()) { VM.subMe = false; clearTimeout(VM.backT); return; }
+    if (id === vmMe()) { VM.subMe = false; clearTimeout(VM.backT); VM.backSpot = Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? { p, at: performance.now() } : null; return; }   // 代打的電腦剛剛站的位置（球場座標）：重新開賽後站回那裡
     const a = VM.ai.get(id); if (!a) return;
     if (typeof fxDrop === 'function') fxDrop(a.av.g); else scene.remove(a.av.g); a.tag.element?.remove?.(); VM.ai.delete(id);
     if (typeof name === 'string' && name) VM.names[id] = name.slice(0, 24);
     peerTagsAll(); vmSay(`${VM.names[id] || '球友'} 回來了`, '', 2500);
+  }
+  function vmPlaceMeBack() {
+    const me = vmMe(), t = vmTeamOf(me); if (t < 0 || !VM.c) return;
+    const back = VM.backSpot && performance.now() - VM.backSpot.at < 15000 ? VM.backSpot.p : null; VM.backSpot = null;
+    const s = vmSide(t); let lx, lz;
+    if (back) [lx, lz] = back;
+    else {
+      if (roomSideOf(me) === (s < 0 ? 0 : 1)) return;   // 已經在自己的半場（一般開賽、選位時站好的）：不動
+      const n = VM.team[t].length, r6 = n === 6 && Array.isArray(VM.rot?.[t]) ? VM.rot[t].indexOf(me) : -1, k = Math.max(0, r6 >= 0 ? r6 : VM.team[t].indexOf(me));
+      const [depth, left] = n === 6 ? V6_BASE[k] : n === 2 ? [6, k === 0 ? 2.1 : -2.1] : CourtFormations.home(n, k);
+      lx = s * depth; lz = s * left;
+    }
+    [walk.x, walk.z] = vmW(lx, lz); walk.vel = [0, 0]; walk.keys.clear(); if (typeof vbClearAir === 'function') vbClearAir();
+    const [nx, nz] = vmW(0, lz); walk.yaw = Math.atan2(walk.x - nx, walk.z - nz);
+    window.wakeRender?.(1000);
   }
   function vmSay(...a) { return S.vmSay ? S.vmSay(...a) : undefined; }
   function tutEv(...a) { return S.tutEv ? S.tutEv(...a) : undefined; }

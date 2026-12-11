@@ -1,4 +1,5 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './auth-config.js';
+import { badName, NAME_MSG } from './profanity.js';
 
 export function authMode(url = SUPABASE_URL, key = SUPABASE_ANON_KEY) {
   if (!url.trim() || !key.trim()) throw new Error('登入設定不完整，請填寫專案網址與公開金鑰。');
@@ -14,6 +15,7 @@ export function cleanNickname(value, max = 12) {   // 新取暱稱的地方傳 8
   }
   const nickname = value.trim();
   if ([...nickname].length < 2 || [...nickname].length > max) throw new Error(`暱稱需要 2～${max} 字。`);
+  if (badName(nickname)) throw new Error(NAME_MSG);   // 12-11 髒話（js/profanity.js；資料庫 supabase/046 也會擋）
   return nickname;
 }
 
@@ -34,6 +36,7 @@ export function migrationPatch(profile, local = {}) {
 
 function publicError(error) {
   if (error?.code === '23505') return new Error('這個暱稱已有人使用，請換一個。');
+  if (/bad nickname/.test(error?.message || '')) return new Error(NAME_MSG);   // supabase/046 擋下的髒話暱稱
   if (error?.code === '23514') return new Error('帳號資料庫還不收新角色的外觀（請管理員執行 supabase/028_real_appearance.sql）。');
   if (error) console.warn('[帳號] 儲存失敗', error.code, error.message);
   return new Error('帳號服務暫時無法連線或儲存，請確認網路後重試。');
