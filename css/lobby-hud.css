@@ -15,21 +15,22 @@ html.po-hud body[data-lobby-page="custom"] #home-page > :not(#party-stage), html
 html.po-hud body[data-lobby-page="custom"] #party-stage canvas { filter: blur(6px) brightness(.7); transform: scale(1.03); transition: filter .4s; }
 
 /* ── 上方列：12-11 使用者「三個色塊連起來，中間灰色、左邊橘色、右邊綠色，上面不要斷掉」→ 一整條半透明，左橘、中灰、右綠，斜切接在一起 */
-html.po-hud .hud-top { position: fixed; z-index: 40; top: 0; left: 0; right: 0; height: 76px; box-sizing: border-box; display: flex; align-items: stretch; gap: 0; padding: 0;
-  background: rgba(52, 58, 68, .74); backdrop-filter: blur(8px); box-shadow: 0 3px 0 rgba(16, 23, 35, .35); }
-html.po-hud .hud-left { flex: 0 0 auto; display: flex; align-items: center; position: relative; isolation: isolate; padding: 0 44px 0 16px; }
-html.po-hud .hud-left::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(222, 92, 60, .94), rgba(190, 70, 44, .86)); clip-path: polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%); }   /* 橘紅，右邊斜切 */
-html.po-hud .hud-mid { flex: 1 1 auto; min-width: 0; display: flex; align-items: stretch; margin: 0 -34px; }   /* 左右各伸進橘、綠的斜切裡，第一格、最後一格的斜邊剛好接上 */
-html.po-hud .hud-right { flex: 0 0 auto; display: flex; align-items: center; gap: 0; position: relative; isolation: isolate; padding: 0 10px 0 40px; }
-html.po-hud .hud-right::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(30, 148, 137, .92), rgba(20, 115, 107, .86)); clip-path: polygon(34px 0, 100% 0, 100% 100%, 0 100%); }   /* 青綠，左邊斜切 */
+/*   12-11 使用者「面板小一點、不要貼邊，四周要看得到底，才有浮在上面的感覺」→ 離上左右 14px、高 64、圓角＋影子 */
+html.po-hud .hud-top { position: fixed; z-index: 40; top: 14px; left: 16px; right: 16px; height: 64px; box-sizing: border-box; display: flex; align-items: stretch; gap: 0; padding: 0; border-radius: 8px; overflow: hidden;
+  background: rgba(52, 58, 68, .74); backdrop-filter: blur(8px); box-shadow: 0 8px 22px rgba(6, 12, 24, .38), 4px 4px 0 rgba(16, 23, 35, .3); }
+html.po-hud .hud-left { flex: 0 0 auto; display: flex; align-items: center; position: relative; isolation: isolate; padding: 0 38px 0 10px; }
+html.po-hud .hud-left::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(222, 92, 60, .94), rgba(190, 70, 44, .86)); clip-path: polygon(0 0, 100% 0, calc(100% - 28px) 100%, 0 100%); }   /* 橘紅，右邊斜切 */
+html.po-hud .hud-mid { flex: 1 1 auto; min-width: 0; display: flex; align-items: stretch; margin: 0 -28px; }   /* 左右各伸進橘、綠的斜切裡，第一格、最後一格的斜邊剛好接上 */
+html.po-hud .hud-right { flex: 0 0 auto; display: flex; align-items: center; gap: 0; position: relative; isolation: isolate; padding: 0 8px 0 34px; }
+html.po-hud .hud-right::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(30, 148, 137, .92), rgba(20, 115, 107, .86)); clip-path: polygon(28px 0, 100% 0, 100% 100%, 0 100%); }   /* 青綠，左邊斜切 */
 
 /* 名牌（跟手機同一塊，放大）：黃色等級徽章＋名字＋經驗條（數字）＋金幣；底下一塊橘紅斜切色塊 */
 html.po-hud #my-summary:not(:empty) { position: relative; display: flex !important; align-items: center; gap: 12px; margin: 0; padding: 0; min-width: 0; box-sizing: border-box;
   background: none !important; border: 0 !important; color: #FFF4DF; font-size: 14px; }
 html.po-hud #my-summary::before { display: none !important; content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(216, 88, 58, .92), rgba(185, 67, 42, .78)); clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%); filter: drop-shadow(4px 4px 0 rgba(16, 23, 35, .45)); }
-html.po-hud #my-summary .ms-lv { flex: none; width: 54px; height: 54px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--po-sun, #FFB81C); color: var(--po-ink, #101723);
+html.po-hud #my-summary .ms-lv { flex: none; width: 48px; height: 48px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--po-sun, #FFB81C); color: var(--po-ink, #101723);
   border: 3px solid var(--po-ink, #101723); font: 900 10px/1 system-ui, sans-serif; letter-spacing: .5px; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .18), 3px 3px 0 rgba(16, 23, 35, .5); }
-html.po-hud #my-summary .ms-lv b { font: 400 25px/1 Anton, system-ui, sans-serif; }
+html.po-hud #my-summary .ms-lv b { font: 400 22px/1 Anton, system-ui, sans-serif; }
 html.po-hud #my-summary .ms-lv { order: 0 !important; } html.po-hud #my-summary .ms-main { order: 1 !important; } html.po-hud #my-summary .ms-coin { order: 2 !important; } html.po-hud #my-summary .ms-name, html.po-hud #my-summary .ms-exp { order: 0 !important; }
 html.po-hud #my-summary .ms-main { display: flex !important; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 auto; }
 html.po-hud #my-summary .ms-name { font-size: 21px; font-weight: 900; line-height: 1.1; color: #FFF4DF; text-shadow: 2px 2px 0 var(--po-ink, #101723); white-space: nowrap; }
@@ -47,15 +48,15 @@ html.po-hud .hud-brand { display: none; font: 400 30px/1 Anton, sans-serif; lett
 html.po-hud .hud-brand i { font-style: normal; color: var(--po-sun, #FFB81C); margin-left: 6px; }
 /* 12-11 使用者「中間四個選項大一點點，中間區域切成四格」：四格一樣寬、整條高、斜切跟兩邊一樣，格子之間留一條細縫 */
 html.po-hud .hud-mid .lobby-tabs { position: static !important; transform: none !important; flex: 1 1 auto; display: flex; gap: 0; height: auto; margin: 0; padding: 0; background: none !important; border: 0 !important; box-shadow: none !important; }
-html.po-hud .hud-mid .lobby-tabs button { flex: 1 1 0; min-width: 0 !important; height: auto; padding: 0 22px !important; border: 0 !important; border-radius: 0 !important; clip-path: polygon(34px 0, 100% 0, calc(100% - 34px) 100%, 0 100%);
-  background: rgba(255, 244, 223, .09) !important; color: #FFF4DF !important; white-space: nowrap; font: 900 23px/76px 'Noto Sans TC', system-ui, sans-serif !important; letter-spacing: .08em; text-shadow: 2px 2px 0 rgba(16, 23, 35, .6); box-shadow: none !important; }
-html.po-hud .hud-mid .lobby-tabs button + button { margin-left: -30px; }   /* 斜邊疊 34px、留 4px 細縫 */
+html.po-hud .hud-mid .lobby-tabs button { flex: 1 1 0; min-width: 0 !important; height: auto; padding: 0 16px !important; border: 0 !important; border-radius: 0 !important; clip-path: polygon(28px 0, 100% 0, calc(100% - 28px) 100%, 0 100%);
+  background: rgba(255, 244, 223, .09) !important; color: #FFF4DF !important; white-space: nowrap; font: 900 23px/64px 'Noto Sans TC', system-ui, sans-serif !important; letter-spacing: .08em; text-shadow: 2px 2px 0 rgba(16, 23, 35, .6); box-shadow: none !important; }
+html.po-hud .hud-mid .lobby-tabs button + button { margin-left: -24px; }   /* 斜邊疊 28px、留 4px 細縫 */
 html.po-hud .hud-mid .lobby-tabs button::after, html.po-hud .hud-mid .lobby-tabs button::before { display: none !important; }
 html.po-hud .hud-mid .lobby-tabs button:hover { background: rgba(255, 244, 223, .2) !important; }
 html.po-hud .hud-mid .lobby-tabs button[aria-current="page"] { background: var(--po-sun, #FFB81C) !important; color: var(--po-ink, #101723) !important; text-shadow: none; }
 
 /* 右上圖示鈕：圖示為主、字小小的 */
-html.po-hud .hud-btn { position: relative; width: 50px; height: 58px; min-height: 0 !important; padding: 3px 0 0 !important; margin: 0 !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+html.po-hud .hud-btn { position: relative; width: 50px; height: 56px; min-height: 0 !important; padding: 3px 0 0 !important; margin: 0 !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   background: transparent !important; color: #FFF4DF !important; border: 0 !important; border-radius: 6px !important; box-shadow: none !important; clip-path: none !important; font: 800 13px/1 'Noto Sans TC', system-ui, sans-serif !important; }
 html.po-hud .hud-btn .icon { width: 25px; height: 25px; color: #FFF4DF; stroke-width: 2.2; }
 html.po-hud .hud-btn small { font-size: 13px; line-height: 1; letter-spacing: .04em; }
@@ -74,7 +75,8 @@ html.po-hud #lobby-shell .players .panel-head { padding-right: 44px; }
 html.po-hud .players .hud-x { position: absolute; top: 8px; right: 10px; width: 34px; height: 34px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 244, 223, .12); color: #FFF4DF; font-size: 22px; line-height: 34px; }
 
 /* ── 聊天：左下小框（平常只顯示最近兩句，點一下或按聊天鈕展開打字） */
-html.po-hud #lobby-shell .chat { position: fixed !important; z-index: 30; left: 18px; bottom: 18px; width: 420px; max-width: calc(100vw - 520px); margin: 0 !important; padding: 8px 12px !important; box-sizing: border-box;
+/*   12-11 使用者「留言板左下角做收縮鍵，然後長一點延伸到右邊開始遊戲的旁邊」：左邊收縮鍵、右邊到開始區（380＋24）前 16px */
+html.po-hud #lobby-shell .chat { position: fixed !important; z-index: 30; left: 70px; right: 420px; bottom: 18px; width: auto; max-width: none; margin: 0 !important; padding: 8px 12px !important; box-sizing: border-box;
   background: rgba(10, 18, 34, .42) !important; backdrop-filter: var(--hud-blur); border: 0 !important; border-left: 5px solid var(--po-teal, #1E9489) !important; border-radius: 0 !important; box-shadow: none !important; cursor: text; }
 html.po-hud #lobby-shell .chat.is-collapsed { display: block !important; }
 html.po-hud #lobby-shell .chat .chat-heading { display: none !important; }
@@ -82,16 +84,23 @@ html.po-hud #lobby-shell .chat.is-collapsed .messages > :not(:nth-last-child(-n+
 html.po-hud #lobby-shell .chat.is-collapsed .messages > :nth-last-child(-n+2) { display: block !important; }
 html.po-hud #lobby-shell .chat .messages { max-height: none; margin: 0; padding: 0 !important; border: 0 !important; background: none !important; font-size: 13px; line-height: 1.5; color: #FFF4DF; text-shadow: 1px 1px 0 rgba(0, 0, 0, .6); overflow: hidden; }
 html.po-hud #lobby-shell .chat .messages p { margin: 1px 0; padding: 0; background: none !important; border: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html.po-hud #lobby-shell .chat.hud-chat-open { width: 480px; height: auto !important; max-height: 360px; margin: 0 !important; display: flex !important; flex-direction: column; background: var(--hud-glass-2) !important; cursor: default; }
+html.po-hud #lobby-shell .chat.hud-chat-open { width: auto; height: auto !important; max-height: 360px; margin: 0 !important; display: flex !important; flex-direction: column; background: var(--hud-glass-2) !important; cursor: default; }
 html.po-hud #lobby-shell .chat.hud-chat-open .messages { max-height: 230px; overflow-y: auto; }
 html.po-hud #lobby-shell .chat.hud-chat-open .messages p { white-space: normal; }
 html.po-hud #lobby-shell .chat.hud-chat-open #chat { display: flex !important; margin-top: 8px; gap: 6px; }
 html.po-hud #lobby-shell .chat #chat select { display: none; }
 
 /* 換姿勢：左下、聊天框上面 */
-html.po-hud #stance-next { position: fixed !important; left: 18px !important; bottom: 108px !important; padding: 8px 16px 8px 11px !important; border: 0 !important; border-radius: 0 !important; clip-path: var(--hud-cut);
+html.po-hud #stance-next { position: fixed !important; left: 16px !important; top: 86px !important; bottom: auto !important;   /* 12-11 使用者：換動作改到等級名牌下面 */
+  padding: 8px 16px 8px 11px !important; border: 0 !important; border-radius: 0 !important; clip-path: var(--hud-cut);
   background: var(--hud-glass-2) !important; color: var(--po-sun, #FFB81C) !important; font-weight: 900; font-size: 15px; }
-html.po-hud body.hud-chatting #stance-next { bottom: 290px !important; }
+html.po-hud body.hud-chat-folded #lobby-shell .chat { display: none !important; }
+html.po-hud .hud-chat-fold { position: fixed; z-index: 31; left: 18px; bottom: 18px; width: 46px; height: 56px; min-height: 0; padding: 0 !important; margin: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 18, 34, .55) !important; backdrop-filter: var(--hud-blur); color: #FFF4DF !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; cursor: pointer; }
+html.po-hud .hud-chat-fold svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+html.po-hud .hud-chat-fold:hover { background: var(--po-teal, #1E9489) !important; }
+html.po-hud .hud-chat-fold i { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--po-clay, #D8583A); }
+html.po-hud body[data-lobby-page="custom"] .hud-chat-fold { display: none; }
 html.po-hud #stance-next:hover { background: var(--po-sun, #FFB81C) !important; color: var(--po-ink, #101723) !important; }
 
 /* 操作說明：只有第一次（js/lobby-hud.js） */
@@ -147,15 +156,6 @@ html.po-hud footer.hud-more-panel nav button:hover { background: rgba(30, 148, 1
 html.po-hud footer.hud-more-panel nav button .icon { width: 22px; height: 22px; color: var(--po-sun, #FFB81C); }
 html.po-hud footer.hud-more-panel .status { color: #FFF4DF; font-size: 12px; }
 
-/* ── 全螢幕邀請：上面中間浮一張小卡 */
-html.po-hud .hud-fs-ask { position: fixed; z-index: 48; top: 96px; left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; animation: hud-drop .45s cubic-bezier(.2, .9, .3, 1.3); filter: drop-shadow(5px 5px 0 rgba(16, 23, 35, .5)); }
-html.po-hud .hud-fs-ask[hidden] { display: none; }
-html.po-hud .hud-fs-go { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 26px 0 22px !important; border: 0 !important; border-radius: 0 !important; background: var(--po-sun, #FFB81C) !important; color: var(--po-ink, #101723) !important;
-  font: 900 20px/1 'Noto Sans TC', system-ui, sans-serif !important; letter-spacing: .12em; clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); }
-html.po-hud .hud-fs-go .icon { width: 24px; height: 24px; stroke-width: 2.6; }
-html.po-hud .hud-fs-x { width: 44px; height: 52px; min-height: 0; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: var(--po-ink, #101723) !important; color: #FFF4DF !important; font-size: 24px; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
-@keyframes hud-drop { 0% { transform: translate(-50%, -30px); opacity: 0; } 100% { transform: translate(-50%, 0); opacity: 1; } }
-
 /* ── 自訂房間：半透明面板浮在模糊的球場上 */
 html.po-hud #custom-page:not([hidden]) { position: absolute; z-index: 20; top: 92px; left: 18px; right: 18px; bottom: 18px; display: flex !important; flex-direction: column; gap: 10px; }
 html.po-hud #custom-page .rooms { flex: 1; min-height: 0; background: var(--hud-glass) !important; backdrop-filter: var(--hud-blur); border: 0 !important; border-radius: 0 !important; box-shadow: none !important; clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%, 0 18px); }
@@ -170,5 +170,4 @@ html.po-hud #custom-page .actions button, html.po-hud #custom-page .actions sele
 html.po-hud button:not(:disabled) { transition: transform .09s ease-out, filter .15s, background-color .15s; }
 html.po-hud button:not(:disabled):hover { filter: brightness(1.08); }
 html.po-hud button:not(:disabled):active { transform: scale(.94); filter: brightness(.95); }
-html.po-hud .hud-fs-ask button:not(:disabled):active { transform: scale(.94); }
 @media (prefers-reduced-motion: reduce) { html.po-hud #start-match::after { animation: none; display: none; } }

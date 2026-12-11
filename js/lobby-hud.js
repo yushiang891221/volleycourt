@@ -44,7 +44,7 @@
 
   // ── 聊天：左下小框，平常只顯示最近兩句；點一下或按 Enter 展開打字
   const chat = document.querySelector('.chat'), msgs = $('messages'), input = $('message'), chatToggle = $('chat-toggle');
-  const chatOpen = (on) => { if (!chat) return; const was = !chat.classList.contains('is-collapsed'); if (on !== was) chatToggle?.click(); chat.classList.toggle('hud-chat-open', on); body.classList.toggle('hud-chatting', on); chatBtn.classList.toggle('on', on); if (on) { chatBtn.querySelector('i').hidden = true; setTimeout(() => input?.focus(), 30); } };
+  const chatOpen = (on) => { if (!chat) return; if (on && body.classList.contains('hud-chat-folded')) setFold(false); const was = !chat.classList.contains('is-collapsed'); if (on !== was) chatToggle?.click(); chat.classList.toggle('hud-chat-open', on); body.classList.toggle('hud-chatting', on); chatBtn.classList.toggle('on', on); if (on) { chatBtn.querySelector('i').hidden = true; setTimeout(() => input?.focus(), 30); } };
   chatBtn.addEventListener('click', () => chatOpen(!chat?.classList.contains('hud-chat-open')));
   chat?.addEventListener('click', (e) => { if (!chat.classList.contains('hud-chat-open') && !e.target.closest('button')) chatOpen(true); });
   addEventListener('keydown', (e) => {
@@ -52,7 +52,13 @@
     // 大廳按 Enter 就打開聊天打字（沒有在打字、沒有開著視窗時）
     if (e.key === 'Enter' && !e.isComposing && !chat?.classList.contains('hud-chat-open') && !document.querySelector('dialog[open]') && !e.target.closest?.('input, textarea, select, [contenteditable]')) { e.preventDefault(); chatOpen(true); }
   });
-  if (msgs) new MutationObserver(() => { if (!chat.classList.contains('hud-chat-open')) chatBtn.querySelector('i').hidden = false; msgs.scrollTop = msgs.scrollHeight; }).observe(msgs, { childList: true });
+  // 12-11 使用者「留言板左下角做收縮鍵」：收起來整個藏掉、只剩這顆（有新留言亮紅點），記住上次的選擇
+  const FOLD_IN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', FOLD_OUT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><i hidden></i>';
+  const fold = mk('button', 'hud-chat-fold'); fold.type = 'button';
+  const setFold = (on) => { body.classList.toggle('hud-chat-folded', on); fold.innerHTML = on ? FOLD_OUT : FOLD_IN; fold.title = on ? '打開留言板' : '收起留言板'; fold.setAttribute('aria-label', fold.title); if (on) chatOpen(false); try { localStorage.setItem('po.hud.chatfold', on ? '1' : '0'); } catch (e) { /* ignore */ } };
+  let folded = false; try { folded = localStorage.getItem('po.hud.chatfold') === '1'; } catch (e) { /* ignore */ }
+  if (chat) { shell.appendChild(fold); setFold(folded); fold.addEventListener('click', () => setFold(!body.classList.contains('hud-chat-folded'))); }
+  if (msgs) new MutationObserver(() => { if (!chat.classList.contains('hud-chat-open')) chatBtn.querySelector('i').hidden = false; const dot = fold.querySelector('i'); if (dot) dot.hidden = false; msgs.scrollTop = msgs.scrollHeight; }).observe(msgs, { childList: true });
 
   // 在線人數、未讀紅點跟著原本的數字
   const pc = $('player-count'), syncCount = () => { const m = (pc?.textContent || '').match(/\d+/); $('hud-pc').textContent = m ? m[0] : '0'; };
@@ -89,13 +95,8 @@
   const fsToggle = () => (fsOn() ? document.exitFullscreen() : de.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});
   if (!fsCan) full.hidden = true;
   full.addEventListener('click', fsToggle);
-  const ask = mk('div', 'hud-fs-ask', `<button type="button" class="hud-fs-go">${FS_SVG}<span>全螢幕</span></button><button type="button" class="hud-fs-x" aria-label="不用">×</button>`);
-  ask.hidden = true; shell.appendChild(ask);
-  ask.querySelector('.hud-fs-go').addEventListener('click', () => { ask.hidden = true; fsToggle(); });
-  ask.querySelector('.hud-fs-x').addEventListener('click', () => { ask.hidden = true; try { sessionStorage.setItem('po.hud.fs', 'no'); } catch (e) { /* ignore */ } });
-  const offer = () => { let no = false; try { no = sessionStorage.getItem('po.hud.fs') === 'no'; } catch (e) { /* ignore */ } if (fsCan && !fsOn() && !no) { ask.hidden = false; setTimeout(() => { ask.hidden = true; }, 12000); } };
-  if (globalThis.VBIntro?.entered || location.hash === '#lobby') setTimeout(offer, 600); else addEventListener('vb-lobby-enter', () => setTimeout(offer, 600), { once: true });
-  document.addEventListener('fullscreenchange', () => { full.classList.toggle('on', fsOn()); if (fsOn()) ask.hidden = true; });
+  // 12-11 使用者「右上角有全螢幕的小按鍵，就不用再跳出小視窗要按全螢幕了」→ 拿掉進大廳的全螢幕邀請
+  document.addEventListener('fullscreenchange', () => { full.classList.toggle('on', fsOn()); });
 
   // ── 按鈕回饋：按下去縮一下（CSS）＋很小聲的「嗒」（照設定的音量、靜音）
   let ac = null;
