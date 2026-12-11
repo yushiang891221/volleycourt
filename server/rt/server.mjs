@@ -108,6 +108,7 @@ function roomJoin(ws, name, id, player, b = false) {
           // 2026-11-20：積分賽可以選位置——網頁送來的座位，每一隊的真人都還在配對分好的那一隊、沒有重複，就照它（隊伍不能換）；不合規則才用配對時的座位
           const cs = m.d.seats, okSeats = Array.isArray(cs) && cs.length === 2 && cs.every((t, k) => Array.isArray(t) && t.length === n && t.every(x => x === null || (typeof x === 'string' && planT[k].includes(x)))) && new Set(cs.flat().filter(Boolean)).size === cs.flat().filter(Boolean).length;
           m.d = { ...m.d, six: n !== 2, count: n, seats: okSeats ? cs.map(t => t.slice()) : planT, names: { ...pl.names }, rules: { ...(m.d.rules && typeof m.d.rules === 'object' ? m.d.rules : {}), count: n, lv: pl.lv, to: pl.to, bestOf: pl.bestOf, speed: rk.speed ?? 0.7 } };   /* 2026-12-07：球速照真人平均分數，不信網頁送來的 */
+          rankedSeatAll(planT, m.d.seats);   // 12-12：配對名單上的真人一律有座位（選位時先跳出去的人以前沒座位，回來只能看、還被扣分）
           // AI 座位由配對時挑好的 AI 帳號坐（照空位順序）：名字；記下 AI 代號 → 帳號，結算時加減分
           // 2026-12-06 使用者：AI 沒照積分該有的強度——以前用帳號固定的隱藏實力（0.6～5 隨機），現在照那一隊真人的積分換算（AI_CURVE）
           const bots = {}; rk.aiBots = new Map();
@@ -120,7 +121,10 @@ function roomJoin(ws, name, id, player, b = false) {
         h.owner = me.id;   // 開賽的房主（道具模式的電腦滑倒只收他送的）
         h.onSub = id => console.log('[積分]', name, '斷線 5 秒，電腦代打', id);   // 中途離開怎麼記：打完時還是電腦代打才算（serverRecord），連回來就照常算
         h.onUnsub = id => console.log('[積分]', name, '連回來了，換回本人', id);
-        try { h.start({ ...m.d, requireFrameAck: !!rk && m.d?.frameAck === 1 }); } catch (e) {
+        try {
+          h.start({ ...m.d, requireFrameAck: !!rk && m.d?.frameAck === 1 });
+          if (rk) for (const id of m.d.seats.flat()) if (id && ![...set].some(o => o.meta.id === id)) h.subAi(id);   // 開賽時不在房間的真人：先由電腦代打（不用等 5 秒暫停），回來照常換回本人
+        } catch (e) {
           console.warn('[比賽] 開賽失敗', name, e && e.stack || e); h.stop(); hosts.delete(name);
           cast(set, null, { k: 'm', t: 'srv-fail', d: { why: String(e && e.message || e).slice(0, 200) }, f: HOST_ID });   // 叫大家這一場改回房主電腦裁判
         }
@@ -177,6 +181,18 @@ function leftMidMatch(name, set, me) {
 }
 
 // 中途離開的人只記已經做到的成就（不給經驗、金幣、勝敗）：打完時還是電腦代打的人、積分賽棄權那一隊（棄權的人和他的隊友）
+// 12-12 使用者「提前跳 game、對方繼續打、被電腦接管，回來卻不能接手只能站旁邊看，電腦輸了還被扣分」：
+//   選位時先離開房間的人，房主送來的座位沒有他 → 那格直接給電腦，伺服器不知道那是他的位置（不能換回本人），結算卻照配對名單算他輸
+//   → 配對名單（planT）上的真人沒在座位裡，就放回自己隊上（優先配對時的位置，被占就第一個空位）
+function rankedSeatAll(planT, seats) {
+  const seated = new Set(seats.flat().filter(Boolean));
+  planT.forEach((row, t) => row.forEach((id, k) => {
+    if (!id || seated.has(id)) return;
+    const j = seats[t][k] === null ? k : seats[t].indexOf(null);
+    if (j >= 0) { seats[t][j] = id; seated.add(id); }
+  }));
+  return seats;
+}
 function partialFromResult(name, d, id, player, done, why) {
   if (!player || !/^[0-9a-f-]{36}$/i.test(player) || done.has(player) || !d.id) return; done.add(player);
   const perf = d.perf?.[id]; if (!perf) return;
@@ -511,15 +527,17 @@ async function rankedResult(code, rk, d, set, late = null, subbed = null, forfei
 function openRankedRoom(match) {
   const plan = planFor(match), code = crypto.randomBytes(10).toString('hex').toUpperCase(), now = Date.now();
   const hAvg = t => match.teams[t].length ? match.teams[t].reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 500), 0) / match.teams[t].length : null;
-  const tg = [hAvg(0) ?? hAvg(1) ?? 500, hAvg(1) ?? hAvg(0) ?? 500], bots = ladder.fill(match.mode, match.ai, tg, [0, 1].map(t => { for (const pl of match.teams[t]) { const ws = L.sockets().find(o => o.meta.player === pl.player && o.meta.mates?.mode === match.mode); if (ws) return ws.meta.mates.ids; } return []; }));   /* 排隊畫面上的電腦隊友優先 */   // 補位的 AI 帳號：分數接近那一隊（全 AI 的隊伍看對面）
-  if (bots.some((team, t) => team.length !== match.ai[t])) throw new Error('AI 名單尚未完整載入，請稍後再配對');
-  for (let t = 0; t < 2; t++) { let j = 0; for (let k = 0; k < match.n; k++) { const slot = t * match.n + k; if (plan.picks[slot]) continue; const b = bots[t][j++], mode = match.mode, rating = ladder.ratingOf(b, mode), placed = b.r[mode]?.games || 0; plan.roster[slot] = { name: b.name, title: `電腦球員・${STYLES[cardFor(b.id).style].name}`, rating, placed, tier: placed >= PLACEMENT_GAMES ? tierOf(rating) : null, bot: true }; } }
-  console.log('[配對] AI 名單', match.mode, JSON.stringify(bots.map(team => team.map(b => ({ id: b.id, name: b.name })))));
-  const hum = match.teams.flat(), hAll = hum.length ? hum.reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 500), 0) / hum.length : 500;
+  const tg = [hAvg(0) ?? hAvg(1) ?? 500, hAvg(1) ?? hAvg(0) ?? 500];
   // 2026-12-11 使用者：真人的電腦隊友高一階（新手以下／新手→球友、球友→高手、高手→校隊、校隊、企聯同級；表在 matchmaker.mjs 的 AI_MATE_UP），只限對手全是電腦；
   //   對手有真人：電腦隊友跟真人同強度（公平）。取代 12-10 的「1000 分以下＋300」。算分也照隊友實際強度（隊友強，贏了加得少）
+  // 2026-12-12 使用者「隊友都 2000 多分、對手 3000 多分」：實際強度本來就對，但隊友帳號是照真人分數挑的、名單顯示帳號自己的分數 → 隊友改挑接近高一階分數的帳號，名單顯示實際強度
   const mateUp = [0, 1].map(t => match.teams[t].length > 0 && match.teams[1 - t].length === 0);
   const botLv = tg.map((r, t) => mateUp[t] ? mateLevelFor(r) : aiLevelFor(r)), botRk = tg.map((r, t) => mateUp[t] ? 0 : rookieFor(r)), botR = tg.map((r, t) => mateUp[t] ? aiRatingFor(botLv[t]) : Math.round(r));
+  const bots = ladder.fill(match.mode, match.ai, botR, [0, 1].map(t => { for (const pl of match.teams[t]) { const ws = L.sockets().find(o => o.meta.player === pl.player && o.meta.mates?.mode === match.mode); if (ws) return ws.meta.mates.ids; } return []; }));   /* 排隊畫面上的電腦隊友優先 */   // 補位的 AI 帳號：分數接近那一隊（全 AI 的隊伍看對面）
+  if (bots.some((team, t) => team.length !== match.ai[t])) throw new Error('AI 名單尚未完整載入，請稍後再配對');
+  for (let t = 0; t < 2; t++) { let j = 0; for (let k = 0; k < match.n; k++) { const slot = t * match.n + k; if (plan.picks[slot]) continue; const b = bots[t][j++], mode = match.mode, rating = mateUp[t] ? Math.max(botR[t], ladder.ratingOf(b, mode)) : ladder.ratingOf(b, mode), placed = b.r[mode]?.games || 0; plan.roster[slot] = { name: b.name, title: `電腦球員・${STYLES[cardFor(b.id).style].name}`, rating, placed, tier: placed >= PLACEMENT_GAMES ? tierOf(rating) : null, bot: true }; } }
+  console.log('[配對] AI 名單', match.mode, JSON.stringify(bots.map(team => team.map(b => ({ id: b.id, name: b.name })))));
+  const hum = match.teams.flat(), hAll = hum.length ? hum.reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 500), 0) / hum.length : 500;
   rankedRooms.set(code, { speed: rankedSpeed(hAll), bots, botLv, botRk, botR, plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0 });
   L.data.rooms.push({ no: L.data.next++, name: `積分賽 ${match.mode}`, mode: match.mode, code, salt: '', passwordHash: '', count: match.teams.flat().length, status: 'waiting', host: '', hostToken: '', hostPlayer: '', hostName: '', latency: null, lastBeat: now, hidden: true, ranked: true, members: [] });
   L.save();
