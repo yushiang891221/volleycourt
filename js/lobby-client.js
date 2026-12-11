@@ -1,6 +1,23 @@
 /* Independent lobby socket: never changes or waits on the gameplay transport. */
 (() => {
   'use strict';
+  // 12-11 管理員公告（伺服器 k:'notice'，大廳留言打「/公告 內容」）：大廳和比賽頁（練習、自訂房、積分賽）都顯示在畫面上方偏中、記分板下面，
+  //   半透明小橫幅、點不到（不擋操作），幾秒後自己淡掉；同一則公告換頁後不重複跳
+  function showNotice(n) {
+    const text = String(n?.text || '').slice(0, 120), at = String(+n?.at || 0);
+    if (!text || !document.body) return;
+    try { if (sessionStorage.getItem('vbNoticeAt') === at) return; sessionStorage.setItem('vbNoticeAt', at); } catch (_) {}
+    document.getElementById('vb-notice')?.remove();
+    const el = document.createElement('div'); el.id = 'vb-notice'; el.setAttribute('role', 'status'); el.textContent = '📢 ' + text;
+    Object.assign(el.style, { position: 'fixed', left: '50%', top: 'calc(env(safe-area-inset-top, 0px) + 17vh)', transform: 'translate(-50%,-8px)', zIndex: '2147483000',
+      maxWidth: 'min(80vw, 560px)', padding: '7px 16px', borderRadius: '999px', background: 'rgba(11,27,58,.78)', color: '#FFE7A8', border: '1px solid rgba(255,184,28,.75)',
+      font: '700 15px/1.35 system-ui, "Microsoft JhengHei", "PingFang TC", sans-serif', textAlign: 'center', pointerEvents: 'none', opacity: '0',
+      transition: 'opacity .35s, transform .35s', textShadow: '0 1px 2px rgba(0,0,0,.6)', boxShadow: '0 4px 14px rgba(0,0,0,.35)', overflowWrap: 'anywhere' });
+    document.body.append(el);
+    setTimeout(() => { el.style.opacity = '1'; el.style.transform = 'translate(-50%,0)'; }, 30);
+    setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 400); }, Math.min(12000, 5000 + text.length * 120));
+  }
+  window.VBShowNotice = showNotice;
   const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   function identity() {
     let value;
@@ -38,6 +55,7 @@
       else if(m.k==='rooms'){rl.clear();for(const x of m.rooms||[])rl.set(x.no,x);}
       else if(m.k==='pl')return {k:'players',players:apply(pl,'id',m)};
       else if(m.k==='rl')return {k:'rooms',rooms:apply(rl,'no',m)};
+      else if(m.k==='notice')showNotice(m.notice);
       return m;
     };
     const send=m=>{if(ws?.readyState!==WebSocket.OPEN)return false;ws.send(JSON.stringify(m));return true;};

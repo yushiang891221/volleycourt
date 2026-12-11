@@ -373,6 +373,7 @@ const L = {
     ws.meta = { id, token, player, pd, name: '', status: '大廳中', no: null, rateAt: 0, rateN: 0, chatAt: 0, createAt: 0 };
     this.socks.add(ws); this.expire(); this.freshWeek();
     this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats });
+    if (this.data.notice && Date.now() - this.data.notice.at < 180e3) this.send(ws, { k: 'notice', notice: this.data.notice });   // 12-11 3 分鐘內的公告補給剛連上的人
     ws.on('message', (raw, binary) => { const s = raw.toString(); if (s === 'ping') { ws.send('pong'); return; } this.message(ws, binary ? null : s); });
     ws.on('close', () => { this.socks.delete(ws); parties.bye(ws); this.bye(ws); });
   },
@@ -429,6 +430,16 @@ const L = {
     } else if (m.k === 'chat') {
       const text = clean(m.text);
       if (!text || [...text].length > 200) return fail('留言需為 1～200 字');
+      // 12-11 使用者「我可以發公告，各個模式（包含積分賽）的人畫面上都看得到、幾秒後消失」：管理員在大廳留言打「/公告 內容」
+      //   → 每個大廳連線（大廳、練習、自訂房、積分賽的比賽頁都連著）收到 notice；留言區也留一則管理員留言。3 分鐘內新連進來的人也會收到
+      const nt = text.match(/^[\/／]公告\s*([\s\S]*)$/);
+      if (nt) {
+        if (!ADMINS.has(p.player)) return fail('只有管理員可以發公告');
+        const body = nt[1].trim(); if (!body || [...body].length > 120) return fail('公告需為 1～120 字');
+        this.data.notice = { text: body, at: now };
+        const chat = { id: p.id, name: p.name, text: '【公告】' + body, at: now, gm: 1 }; this.data.chats.push(chat); this.data.chats = this.data.chats.slice(-50);
+        this.save(); this.cast({ k: 'chat', chat }); this.cast({ k: 'notice', notice: this.data.notice }); return;
+      }
       this.data.chatRates = (this.data.chatRates || []).filter(r => now - r.at < 1000);
       if (now - p.chatAt < 1000 || this.data.chatRates.some(r => r.player === p.player)) return fail('留言太頻繁，每秒最多一則');
       this.data.chatRates.push({ player: p.player, at: now });
