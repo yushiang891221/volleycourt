@@ -3,7 +3,8 @@
    手機大廳沒有那句 → 固定在右下角、不吃點擊。
    下次維護只要改 START／END；END 過了自己不顯示（可以留著不刪）。 */
 (() => {
-  const START = Date.parse('2026-12-10T16:30:00+08:00'), END = Date.parse('2026-12-10T17:00:00+08:00');
+  /* 12-11 使用者：12:00（12-12 00:00）台北伺服器更新，用這個倒數；更新約 1 分鐘，00:10 後自己不顯示 */
+  const START = Date.parse('2026-12-12T00:00:00+08:00'), END = Date.parse('2026-12-12T00:10:00+08:00');
   if (Date.now() >= END) return;
   const css = document.createElement('style');
   css.textContent = '#maint-banner{margin-left:auto;display:flex;align-items:center;gap:8px;padding:7px 16px;border-radius:999px;background:rgba(14,26,48,.94);color:#fff;'
@@ -11,7 +12,8 @@
     + '#maint-banner b{color:#f5c542;font-variant-numeric:tabular-nums;font-size:20px}'
     + 'footer>.muted.maint-hide{display:none}'
     + 'html.m-touch #maint-banner{position:fixed;z-index:40;right:calc(var(--m-pr,0px) + 8px);bottom:8px;font-size:13px;padding:5px 12px;box-shadow:0 4px 14px rgba(0,0,0,.35)}'
-    + 'html.m-touch #maint-banner b{font-size:16px}';
+    + 'html.m-touch #maint-banner b{font-size:16px}'
+    + '#maint-banner.mb-fix{position:fixed;z-index:40;right:calc(var(--m-pr,0px) + 12px);bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.35)}';
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'maint-banner'; el.setAttribute('role', 'status');
   const two = n => String(n).padStart(2, '0');
@@ -19,14 +21,14 @@
   const tick = () => {
     const now = Date.now();
     if (now >= END) { el.remove(); css.remove(); slogan?.classList.remove('maint-hide'); clearInterval(timer); return; }
-    if (now >= START) { el.innerHTML = '🔧 伺服器維護中，預計 <b>17:00</b> 恢復'; return; }
+    if (now >= START) { el.innerHTML = '🔧 伺服器更新中，斷線請 <b>重新整理</b>'; return; }
     const s = Math.ceil((START - now) / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
-    el.innerHTML = `🔧 16:30 伺服器維護　倒數 <b>${h ? h + ':' : ''}${two(m)}:${two(s % 60)}</b>`;
+    el.innerHTML = `🔧 12:00 伺服器更新　倒數 <b>${h ? h + ':' : ''}${two(m)}:${two(s % 60)}</b>`;
   };
   const mount = () => {
     slogan = document.querySelector('footer > .muted');
     /* 手機的 footer 是收起來的選單（藏起來時裡面的東西也看不到）→ 手機直接掛在 body */
-    if (slogan && !document.documentElement.classList.contains('m-touch')) { slogan.classList.add('maint-hide'); slogan.after(el); } else document.body.appendChild(el);
+    if (slogan && !document.documentElement.classList.contains('m-touch') && slogan.offsetParent) { slogan.classList.add('maint-hide'); slogan.after(el); } else { el.classList.add('mb-fix'); document.body.appendChild(el); }   /* 12-11 電腦版大廳改版後那句可能不在了 → 一樣固定右下角 */
   };
   tick(); const timer = setInterval(tick, 1000);
   document.body ? mount() : addEventListener('DOMContentLoaded', mount);
