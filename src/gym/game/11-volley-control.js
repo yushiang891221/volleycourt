@@ -326,6 +326,7 @@ function vbFloorImpact(b, p, vy) {
   const k = clamp((vy - 2.5) / 9, 0, 1); if (vy < 2.5) return;
   b.fsq = { t: 0, dur: 0.1 + 0.08 * k, amt: 0.14 + 0.3 * k };
   if (typeof funRipple === 'function') funRipple(p, k);   /* 關燈模式：地板螢光波紋往外擴散（07-z-fun-mode.js） */
+  if (MAPX.kind === 'beach') { mapSandHit(p, k); const d = camera.position.distanceTo(p); if (k > 0.25 && d < 7) vbShake(0.12 + 0.12 * k, 0.05 * k * clamp(1.2 - d / 7, 0.3, 1)); return; }   /* 沙灘地圖：噴沙＋小坑，不畫木地板的白圈（03-z-map-scene.js） */
   const g = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 + 0.35 * k, depthWrite: false, side: THREE.DoubleSide }));
   g.rotation.x = -Math.PI / 2; g.position.set(p.x, 0.012, p.z); scene.add(g);
   const t0 = performance.now(), life = 380 + 260 * k, grow = 3 + 6 * k;
@@ -527,6 +528,7 @@ function sfxRec(ac, dry, kind, gain, rate = 1, at = ac.currentTime + 0.004) {
 }
 function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
   if (!SFX.recLoading) sfxLoad();
+  if (mapSandSfx(ac, kind, q, vol, pan)) return;   /* 沙灘地圖：砸沙、踩沙的聲音取代木地板（03-z-map-scene.js） */
   const bus = sfxBus(ac), t = ac.currentTime + 0.004, J = () => 1 + (fxRandom() - 0.5) * 0.08, A = () => 0.85 + fxRandom() * 0.3;
   const dry = ac.createGain(); dry.gain.value = vol;
   let node = dry; if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = pan; dry.connect(pn); node = pn; }

@@ -376,9 +376,9 @@ function funStepAt(x, z, yaw, foot, exact) {   // exact：(x, z) 就是腳底中
 }
 // 照骨頭找真正踩下去的腳：腳（腳踝、前腳掌取低的那個）抬離最低點 4.5 cm 以上算抬腳；再降回 2 cm 內＝踩下去 → 印在腳踝到前腳掌之間偏前（腳底中心）
 //   最低點會慢慢往上忘（每秒 3 cm），跳起來落地、蹲低也跟得上；離上一個腳印不到 18 cm（原地踏、轉身）不重印；倒地（撲救）不印
-function funFootTrack(av, now) {
+function funFootTrack(av, now, at = funStepAt, track = STEPS.track) {   // at／track：沙灘地圖的腳印也用這套找腳（03-z-map-scene.js）
   const B = av.real && av.real.B; if (!B || !B.foot_l || !B.foot_r || !B.ball_l || !B.ball_r) return false;
-  let t = STEPS.track.get(av); if (!t || !t.f) STEPS.track.set(av, (t = { seen: now, f: [{}, {}] }));
+  let t = track.get(av); if (!t || !t.f) track.set(av, (t = { seen: now, f: [{}, {}] }));
   t.seen = now;
   for (let k = 0; k < 2; k++) {
     const s = k ? '_r' : '_l', f = t.f[k], A = B['foot' + s].getWorldPosition(STEPS.a), C = B['ball' + s].getWorldPosition(STEPS.b), y = Math.min(A.y, C.y), dt = f.t ? Math.min(0.1, (now - f.t) / 1000) : 0;
@@ -391,7 +391,7 @@ function funFootTrack(av, now) {
     if (Math.hypot(A.x - f.px, A.z - f.pz) < 0.18) continue;
     f.px = A.x; f.pz = A.z;
     const dx = C.x - A.x, dz = C.z - A.z; if (Math.hypot(dx, dz) < 0.03) continue;   // 腳尖朝正下方（踮腳、倒著）就不印
-    funStepAt(A.x + dx * 0.55, A.z + dz * 0.55, Math.atan2(-dx, -dz), k ? 1 : -1, true);
+    at(A.x + dx * 0.55, A.z + dz * 0.55, Math.atan2(-dx, -dz), k ? 1 : -1, true);
   }
   return true;
 }
@@ -576,14 +576,14 @@ function funFishTrack(key, av, fish, now) {
   }
   return 'nobones';
 }
-function funStepTrack(key, x, z, ground, now) {
-  let t = STEPS.track.get(key);
-  if (!t) { STEPS.track.set(key, (t = { x, z, foot: 1, seen: now })); return; }
+function funStepTrack(key, x, z, ground, now, at = funStepAt, track = STEPS.track) {
+  let t = track.get(key);
+  if (!t) { track.set(key, (t = { x, z, foot: 1, seen: now })); return; }
   t.seen = now; const dx = x - t.x, dz = z - t.z, d = Math.hypot(dx, dz);
   if (d > 3) { t.x = x; t.z = z; return; }   // 瞬移（換位、重設）不印
   if (!ground) { t.x = x; t.z = z; return; }
   if (d < STEPS.stride) return;
-  funStepAt(x, z, Math.atan2(-dx, -dz), t.foot); t.foot = -t.foot; t.x = x; t.z = z;
+  at(x, z, Math.atan2(-dx, -dz), t.foot); t.foot = -t.foot; t.x = x; t.z = z;
 }
 function funSteps() {
   if (FUN.mode !== 'dark') return;
