@@ -3817,7 +3817,8 @@ function computeChecks() {
 // 原型：網址 ?map=beach 才會開，之後再決定玩家怎麼選地圖。
 const MAPX = { kind: null, g: null, save: null, t: 0, sea: null, seaU: null, sandMat: null, marks: new Map() };
 const MAP_HIDE = new Set(['water', 'speaker', 'clock', 'plant', 'camera', 'scoreboard']);   // 室內才有的擺設；網、裁判台、板凳、球車、垃圾桶留著
-const MAP_SUN = new THREE.Vector3(-0.5, 0.44, -0.72).normalize();   // 下午偏晚的太陽（低一點，沙坑的影子才拉得出來），在海那一邊偏左（看海是逆光、波光）
+const MAP_SUN = new THREE.Vector3(-0.4, 0.24, -0.88).normalize();   // 夕陽（12-11 使用者給照片：太陽快落到海裡）：燈光仰角約 14 度（再低影子太長、沙坑全黑），在海那一邊
+const MAP_SUN_SKY = new THREE.Vector3(MAP_SUN.x, 0.045, MAP_SUN.z).normalize();   // 天空上畫的太陽：再低一點，貼著海平線
 // 用哪張地圖：網址 ?map=beach／?map=gym 直接指定（測試用）；積分賽（ranked=1）用房間代碼抽——同一場的人代碼一樣，抽到的就一樣，
 //   不用多傳任何訊息、伺服器也不用改（2026-12-11 使用者：「積分賽隨機抽」）。其他模式照舊是室內球館
 const MAP_POOL = ['', 'beach'];   // ''＝室內球館
@@ -3885,24 +3886,39 @@ function mapWaveTex() {
 // 天空：上深下淺的藍＋太陽光暈＋低空的雲（等距柱狀投影，跟 three.js 背景的對應方式一樣）
 function mapSkyTex() {
   const W = 2048, H = 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-  const top = new THREE.Color('#2F7FD8'), hor = new THREE.Color('#D7ECF6'), low = new THREE.Color('#BFD8E2'), col = new THREE.Color();
+  // 照照片：頭頂青藍 → 中間淡青 → 海平線一圈金黃，太陽那一邊整片橘金
+  const C = (h) => new THREE.Color(h), zen = C('#1588B4'), mid = C('#7CC6D6'), pale = C('#E9E2C0'), hor = C('#F6D3A2'), warm = C('#FFAE3C'), low = C('#E8B878');
+  const img = c.createImageData(W, H), D = img.data, col = new THREE.Color(), S = MAP_SUN_SKY;
   for (let y = 0; y < H; y++) {
-    const e = (0.5 - (y + 0.5) / H) * Math.PI;
-    if (e >= 0) col.copy(hor).lerp(top, Math.pow(Math.sin(e), 0.5)); else col.copy(hor).lerp(low, Math.min(1, -e * 6));
-    c.fillStyle = '#' + col.getHexString(); c.fillRect(0, y, W, 1);
-  }
-  const at = (d) => [(Math.atan2(d.z, d.x) / (2 * Math.PI) + 0.5) * W, (0.5 - Math.asin(d.y) / Math.PI) * H];
-  const r = rnd32(31);
-  for (let i = 0; i < 70; i++) {   // 雲：一團一團扁扁的
-    const u = r() * W, v = H * (0.5 - (0.02 + r() * 0.16)), n = 4 + Math.floor(r() * 6), s = 30 + r() * 70;
-    for (let j = 0; j < n; j++) {
-      const x = u + (r() - 0.5) * s * 3, y = v + (r() - 0.5) * s * 0.35, rr = s * (0.5 + r() * 0.7);
-      const g = c.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-      for (const wrap of [-W, 0, W]) { c.save(); c.translate(wrap, 0); c.translate(x, y); c.scale(1, 0.38); c.translate(-x, -y); c.fillStyle = g; c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.fill(); c.restore(); }   // 左右接縫處也畫，天空才不會有一條直線
+    const e = (0.5 - (y + 0.5) / H) * Math.PI, ce = Math.cos(e), se = Math.sin(e);
+    for (let x = 0; x < W; x++) {
+      const ph = ((x + 0.5) / W - 0.5) * 2 * Math.PI, ca = Math.cos(ph) * ce * S.x + se * S.y + Math.sin(ph) * ce * S.z;   // 跟太陽方向夾角的 cos
+      if (e >= 0) {
+        const t = e / (Math.PI / 2);
+        if (t > 0.18) col.copy(mid).lerp(zen, Math.pow((t - 0.18) / 0.82, 0.7));
+        else if (t > 0.05) col.copy(pale).lerp(mid, (t - 0.05) / 0.13);
+        else col.copy(hor).lerp(pale, t / 0.05);
+        const g = Math.pow(Math.max(0, ca * 0.5 + 0.5), 6) * Math.exp(-t * 5);   // 太陽那一邊越往下越橘
+        col.lerp(warm, Math.min(0.85, g * 1.1));
+      } else col.copy(hor).lerp(low, Math.min(1, -e * 5));
+      const k = (y * W + x) * 4; D[k] = col.r * 255; D[k + 1] = col.g * 255; D[k + 2] = col.b * 255; D[k + 3] = 255;
     }
   }
-  const [sx, sy] = at(MAP_SUN);
-  for (const [rad, a] of [[420, 0.35], [120, 0.6], [22, 1]]) { const g = c.createRadialGradient(sx, sy, 0, sx, sy, rad); g.addColorStop(0, `rgba(255,250,232,${a})`); g.addColorStop(1, 'rgba(255,250,232,0)'); c.fillStyle = g; c.fillRect(sx - rad, sy - rad, rad * 2, rad * 2); }
+  c.putImageData(img, 0, 0);
+  const at = (d) => [(Math.atan2(d.z, d.x) / (2 * Math.PI) + 0.5) * W, (0.5 - Math.asin(d.y) / Math.PI) * H];
+  const r = rnd32(31);
+  for (let i = 0; i < 55; i++) {   // 雲：細細扁扁的一絲一絲（照片那種高空卷雲）
+    const u = r() * W, v = H * (0.5 - (0.03 + r() * 0.2)), n = 3 + Math.floor(r() * 5), s = 30 + r() * 80;
+    for (let j = 0; j < n; j++) {
+      const x = u + (r() - 0.5) * s * 4, y = v + (r() - 0.5) * s * 0.25, rr = s * (0.5 + r() * 0.7);
+      const g = c.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, 'rgba(255,248,232,0.42)'); g.addColorStop(1, 'rgba(255,248,232,0)');
+      for (const wrap of [-W, 0, W]) { c.save(); c.translate(wrap, 0); c.translate(x, y); c.scale(1, 0.22); c.translate(-x, -y); c.fillStyle = g; c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.fill(); c.restore(); }   // 左右接縫處也畫，天空才不會有一條直線
+    }
+  }
+  const [sx, sy] = at(MAP_SUN_SKY);
+  c.globalCompositeOperation = 'lighter';   // 太陽的光暈疊上去：旁邊的雲也一起被照亮
+  for (const [rad, a, cl] of [[700, 0.28, '255,170,60'], [260, 0.45, '255,200,110'], [90, 0.7, '255,232,170'], [26, 1, '255,252,235']]) { const g = c.createRadialGradient(sx, sy, 0, sx, sy, rad); g.addColorStop(0, `rgba(${cl},${a})`); g.addColorStop(1, `rgba(${cl},0)`); c.fillStyle = g; c.fillRect(sx - rad, sy - rad, rad * 2, rad * 2); }
+  c.globalCompositeOperation = 'source-over'; c.fillStyle = '#FFFBEF'; c.beginPath(); c.arc(sx, sy, 11, 0, Math.PI * 2); c.fill();   // 太陽本身
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping; return t;
 }
 // 棕櫚葉：中間葉脈、兩邊一條一條的細葉（透明裁切）
@@ -4155,7 +4171,7 @@ float hAt(vec2 w, vec2 gx, vec2 gy, float tf) {
       float hC = hAt(vSW, hGx, hGy, hTf);
       { vec2 sd = normalize(uSunL.xz); float tanE = uSunL.y / length(uSunL.xz), sh = 0.0;
         if (hNear > 0.0) for (int k = 1; k <= 8; k++) { float s = float(k) * 0.006 + float(k * k) * 0.0015; sh = max(sh, smoothstep(0.0, 0.005, hAt(vSW + sd * s, hGx, hGy, hTf) - hC - s * tanE)); }
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.64, 0.76), sh * hNear) * (1.0 + clamp(hC * 3.0, -0.12, 0.04));
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.6, 0.74), sh * hNear * 0.85) * (1.0 + clamp(hC * 3.0, -0.12, 0.04));
         float ld = min(min(lnDist(vSW, uLn[0]), lnDist(vSW, uLn[1])), min(lnDist(vSW, uLn[2]), lnDist(vSW, uLn[3])));
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.66, 0.58), exp(-pow(ld / (uLnW * 1.1), 2.0))); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -4226,7 +4242,7 @@ function mapBuildSea() {
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setIndex(idx);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, -200), 1200);
-  const nm = mapWaveTex(), U = { uT: { value: 0 }, uFoam: { value: mapFoamTex() } };
+  const nm = mapWaveTex(), U = { uT: { value: 0 }, uFoam: { value: mapFoamTex() }, uSunV: { value: new THREE.Vector3() } };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, roughness: 0.06, metalness: 0, normalMap: nm, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 0.3 });   // 天空倒影太強海會變灰白
   m.customProgramCacheKey = () => 'mapSea2';
   m.onBeforeCompile = (sh) => {
@@ -4235,7 +4251,7 @@ function mapBuildSea() {
       .replace('#include <beginnormal_vertex>', `vec2 p0 = position.xz; const float e = 0.4;
       vec3 objectNormal = normalize(vec3((seaH(p0 - vec2(e, 0.0)) - seaH(p0 + vec2(e, 0.0))) / (2.0 * e), 1.0, (seaH(p0 - vec2(0.0, e)) - seaH(p0 + vec2(0.0, e))) / (2.0 * e)));`)
       .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position); transformed.y = seaH(p0); vXZ = p0;');
-    sh.fragmentShader = MAP_SEA_GLSL + '\nuniform sampler2D uFoam;\nvarying vec2 vXZ;\nfloat gFoam = 0.0;\n' + sh.fragmentShader
+    sh.fragmentShader = MAP_SEA_GLSL + '\nuniform sampler2D uFoam;\nuniform vec3 uSunV;\nvarying vec2 vXZ;\nfloat gFoam = 0.0;\n' + sh.fragmentShader
       .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN = normalize( ( texture2D( normalMap, vNormalMapUv + uT * vec2( 0.010, -0.016 ) ).xyz * 2.0 - 1.0 ) + ( texture2D( normalMap, vNormalMapUv * 1.63 + uT * vec2( -0.013, 0.007 ) ).xyz * 2.0 - 1.0 ) );\n\tmapN.xy *= 1.0 - 0.8 * gFoam;')
       .replace('#include <color_fragment>', `#include <color_fragment>
       float d = shoreD(vXZ), q = swellQ(vXZ, d), sY = seaH(vXZ), depth = sY - bedY(d), c = crest(q);
@@ -4253,20 +4269,23 @@ function mapBuildSea() {
       gFoam = clamp(fb + edge * 0.9 * (0.6 + 0.4 * fp2) + lace * smoothstep(0.0, 0.02, depth) + cap, 0.0, 1.0);
       diffuseColor.rgb = mix(wc, vec3(0.93, 0.96, 0.96), gFoam);
       diffuseColor.a = max(mix(0.22, 1.0, smoothstep(0.0, 0.75, depth)), gFoam * 0.95);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix(roughnessFactor, 0.85, gFoam);');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix(roughnessFactor, 0.85, gFoam);')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec3 rv = reflect(-normalize(vViewPosition), normal); float sd = max(dot(rv, uSunV), 0.0);   // 夕陽倒影：海面上往太陽那一條金色光帶，浪一動一閃一閃
+        totalEmissiveRadiance += (vec3(1.0, 0.72, 0.36) * pow(sd, 300.0) * 12.0 + vec3(1.0, 0.68, 0.32) * pow(sd, 50.0) * 1.6 + vec3(1.0, 0.6, 0.3) * pow(sd, 10.0) * 0.45) * (1.0 - gFoam); }`);
   };
   const mesh = new THREE.Mesh(geo, m); mesh.receiveShadow = true; mesh.raycast = () => {}; mesh.renderOrder = -1;
   MAPX.sea = nm; MAPX.seaU = U;
   return [mesh];
 }
 // 棕櫚樹：一棵彎的樹幹（一節一節）＋一圈下垂的葉子＋椰子；兩種彎法，全部用 InstancedMesh 畫
-function mapPalmGeo(lean, h) {
+function mapPalmGeo(lean, h, pw = 2) {
   const trunk = [], leaves = [], seg = 12, up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
-  const at = (t) => new THREE.Vector3(lean * t * t, h * t, 0);
+  const at = (t) => new THREE.Vector3(lean * Math.pow(t, pw), h * t, 0);
   for (let i = 0; i < seg; i++) {
     const a = at(i / seg), b = at((i + 1) / seg), len = a.distanceTo(b), mid = a.clone().add(b).multiplyScalar(0.5), dir = b.clone().sub(a).normalize();
     const r0 = 0.24 - 0.09 * (i / seg), r1 = 0.24 - 0.09 * ((i + 1) / seg);
-    const geo = new THREE.CylinderGeometry(r1 * 0.9, r0 * 1.04, len * 1.02, 9, 1, true);
+    const geo = new THREE.CylinderGeometry(r1, r0, len * 1.04, 9, 1, true);
     q.setFromUnitVectors(up, dir); trunk.push(mapCol(geo, i % 2 ? '#7E6145' : '#8E7050', new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, 1, 1))));
   }
   const T = at(1);
@@ -4300,6 +4319,11 @@ function mapBuildPalms() {
     mine.forEach(([x, z], i) => { const m = mapM4(x, mapGroundY(x, z) - 0.1, z, mapHash(i * 7 + vi, 3) * Math.PI * 2, 0, 0, 0.85 + mapHash(i, vi + 9) * 0.35); T.setMatrixAt(i, m); Lf.setMatrixAt(i, m); });
     for (const o of [T, Lf]) { o.castShadow = o === Lf; o.receiveShadow = true; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }   // 樹幹不投影：太陽低，細長樹幹的影子是一條條直線劃過球場（12-11 使用者：不要有直的那條）；葉子照投
   });
+  // 水邊幾棵往海那邊斜著長（樹幹幾乎直直斜出去，樹頂伸到沙灘上方）
+  const lean = [[-27, -10.2, 0.3], [-37, -11, -0.25], [4, -10.6, -0.2], [12, -9.4, 0.35], [-46, -11.4, 0.1]].filter(([x, z]) => mapShoreD(x, z) > 4);
+  const v = mapPalmGeo(6.2, 6.4, 1.25), T = new THREE.InstancedMesh(v.trunk, tm, lean.length), Lf = new THREE.InstancedMesh(v.leaves, lm, lean.length);
+  lean.forEach(([x, z, d], i) => { const sx = x < -10 ? -0.7 : 0.7, m = mapM4(x, mapGroundY(x, z) - 0.1, z, Math.atan2(0.72, sx) + d * 0.5, 0, 0, 0.95 + 0.15 * mapHash(i, 41)); T.setMatrixAt(i, m); Lf.setMatrixAt(i, m); });
+  for (const o of [T, Lf]) { o.castShadow = o === Lf; o.receiveShadow = true; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }
   return out;
 }
 // 看台、遮陽傘、躺椅、救生員塔、遠方小島（使用者：「不用圍起來」→ 不放圍板、擋球網）
@@ -4462,6 +4486,17 @@ function mapBuildBoats() {
     m.position.set(x, MAP_SEA_Y, z); m.rotation.y = ry; m.scale.setScalar(s); m.raycast = () => {}; m.castShadow = true;
     out.push(m); MAPX.boats.push({ m, ph: x * 0.1 });
   }
+  for (const [x, z, s, c, c2, ry] of [[-70, -62, 1, '#1D5FD6', '#1D5FD6', 0.5], [-38, -95, 0.9, '#2A6AE0', '#2A6AE0', -0.2], [-12, -58, 1.1, '#F6B526', '#F07A1A', 0.25], [22, -80, 1, '#1D5FD6', '#FFFFFF', -0.5], [48, -120, 0.9, '#F5F1E6', '#F5F1E6', 0.1], [-110, -110, 0.9, '#2A6AE0', '#2A6AE0', 0.8]]) {
+    const P = [];   // 細長船身＋兩邊竹竿浮桿，一面大三角帆（帆頂斜斜往後）
+    const hull = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); hull.scale(0.45, 0.45, 3.6); P.push(mapCol(hull, '#F2F0EA', mapM4(0, 0.35, 0)));
+    for (const sx of [-1, 1]) { const g = new THREE.CylinderGeometry(0.07, 0.07, 6.5, 6); g.rotateX(Math.PI / 2); P.push(mapCol(g, '#C9B48A', mapM4(sx * 2.6, 0.2, 0))); }
+    for (const z of [-1.4, 1.4]) mapBox(P, 5.4, 0.08, 0.1, '#B39B70', 0, 0.55, z);
+    mapCyl(P, 0.05, 0.05, 6.4, '#5B4A36', 0, 0.4, 0.3, 6);
+    mapTri(P, [[0, 7.4, -2.6], [0, 0.9, 0.3], [0, 1.0, 3.4]], c); mapTri(P, [[0, 7.4, -2.6], [0, 1.0, 3.4], [0, 0.9, 0.3]], c2);
+    const m = new THREE.Mesh(mergeGeometries(P, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide }));
+    m.position.set(x, MAP_SEA_Y, z); m.rotation.y = ry; m.scale.setScalar(s); m.raycast = () => {};
+    out.push(m); MAPX.boats.push({ m, ph: x * 0.13 + z });
+  }
   return out;
 }
 // 風箏：有人在水邊放（線從沙灘拉上去），在空中慢慢飄
@@ -4523,9 +4558,9 @@ function mapLight(on) {
     scene.background = sky;
     if (!MAPX.env) { const pm = new THREE.PMREMGenerator(renderer); MAPX.env = pm.fromEquirectangular(sky).texture; pm.dispose(); }
     scene.environment = MAPX.env;
-    scene.fog = new THREE.Fog('#CFE5F0', 220, 700);
-    hemi.color.set('#CFE6FF'); hemi.groundColor.set('#D8C29A'); hemi.intensity = 1.0;
-    sun.color.set('#FFF1DA'); sun.intensity = 2.6; sun.position.copy(MAP_SUN).multiplyScalar(70);
+    scene.fog = new THREE.Fog('#EBD3A4', 220, 700);   // 遠處帶一點金黃的霧氣
+    hemi.color.set('#BFDCE8'); hemi.groundColor.set('#E2B888'); hemi.intensity = 0.95;
+    sun.color.set('#FFC27E'); sun.intensity = 3.0;   // 夕陽的金橘色光 sun.position.copy(MAP_SUN).multiplyScalar(70);
     fill.intensity = 0.3; ground.visible = false;
   } else if (MAPX.save) {
     const s = MAPX.save; scene.background = s.bg; scene.environment = s.env; scene.fog = s.fog;
@@ -4585,7 +4620,7 @@ function mapAfterBuild() {
 function mapStep(dt) {
   if (!MAPX.g) return;
   MAPX.t += dt;
-  if (MAPX.seaU) MAPX.seaU.uT.value = MAPX.t;
+  if (MAPX.seaU) { MAPX.seaU.uT.value = MAPX.t; MAPX.seaU.uSunV.value.copy(MAP_SUN_SKY).transformDirection(camera.matrixWorldInverse); }
   mapSceneTick(dt, MAPX.t);
   if (MAPX.kind === 'beach') { const now = performance.now(); mapSandTick(now); mapSandParts(dt); mapAmbTick(now); }
 }
