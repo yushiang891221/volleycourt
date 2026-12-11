@@ -166,7 +166,7 @@ function groundSky(height, radius) {   // three.js GroundedSkybox 同一套算�
   const pos = geo.attributes.position, v = new THREE.Vector3(), y1 = -height * 1.5;
   for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); if (v.y < 0) { v.multiplyScalar(v.y < y1 ? -height / v.y : 1 - (v.y * v.y) / (3 * y1 * y1)); v.toArray(pos.array, i * 3); } }
   const mat = new THREE.ShaderMaterial({
-    uniforms: { mapS: { value: null }, mapP: { value: null }, hasP: { value: 0 }, tanP: { value: PLATE_TAN }, gain: { value: 1.04 }, ready: { value: 0 } },
+    uniforms: { mapS: { value: null }, mapP: { value: null }, hasP: { value: 0 }, tanP: { value: PLATE_TAN }, gain: { value: 1.16 }, ready: { value: 0 } },
     depthWrite: false, toneMapped: false,
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform sampler2D mapS; uniform sampler2D mapP; uniform float hasP; uniform vec2 tanP; uniform float gain; uniform float ready; varying vec3 vDir;
@@ -174,7 +174,7 @@ function groundSky(height, radius) {   // three.js GroundedSkybox 同一套算�
         vec2 p = clamp(vec2(d.z, d.y) / max(d.x, 0.05) / tanP, -1.0, 1.0);   // 正前方照片：相機往 +x 看，右邊＝+z
         float e = hasP * step(0.05, d.x) * (1.0 - smoothstep(0.9, 1.0, abs(p.x))) * (1.0 - smoothstep(0.9, 1.0, abs(p.y)));
         vec4 c = mix(texture2D(mapS, uv), texture2D(mapP, p * 0.5 + 0.5), e); c.rgb *= gain;
-        float l = dot(c.rgb, vec3(0.299, 0.587, 0.114)); c.rgb = mix(vec3(l), c.rgb, 1.1); c.rgb = clamp((c.rgb - 0.45) * 1.15 + 0.45, 0.0, 1.0);   // 照片對比、顏色拉回來一點（拍照時的調色偏平）
+        float l = dot(c.rgb, vec3(0.299, 0.587, 0.114)); c.rgb = mix(vec3(l), c.rgb, 1.1); c.rgb = pow(clamp((c.rgb - 0.45) * 1.1 + 0.45, 0.0, 1.0), vec3(0.85));   // 照片對比拉回來一點（拍照時的調色偏平）；12-11 使用者「光線有點太暗」→ 整體提亮、暗部多提一點
         gl_FragColor = vec4(mix(vec3(0.043, 0.106, 0.227), c.rgb, ready), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -190,7 +190,7 @@ function glowTexture() {   // 人背後的光：暖色、中間亮、往外淡�
 export function lobbyCourt(old) {
   const canvas = document.createElement('canvas'); canvas.className = old.className; canvas.setAttribute('aria-label', old.getAttribute('aria-label') || ''); old.replaceWith(canvas);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.22;   // 12-11 使用者「光線有點太暗」：人也亮一點（1.05→1.22）
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(SHOT.fov, SHOT.aspect, 0.1, 60);
   camera.position.set(SHOT.x, SHOT.y, 0); camera.lookAt(SHOT.tx, SHOT.ty, 0);
