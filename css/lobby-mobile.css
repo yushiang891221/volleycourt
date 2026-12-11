@@ -52,7 +52,8 @@ html.m-touch #start-match.mm-on { font-size: 14px !important; letter-spacing: 0;
 html.m-touch #match-ai { min-height: 34px !important; font-size: 13px !important; }
 /* 隊友卡片：放右邊一直列（左下讓給開始鍵） */
 html.m-touch #party-slots.mobile-party { align-items: flex-end !important; padding-right: calc(var(--m-pr, 0px) + 10px) !important; justify-content: flex-start !important; }
-html.m-touch #party-slots.mobile-party .party-slot:not(.slot-0) { width: 110px !important; min-height: 0 !important; }
+html.m-touch #party-slots.mobile-party .party-slot:not(.slot-0) { width: 134px !important; min-height: 0 !important; }   /* 12-11 隊友卡片 110→134：8 個字暱稱、「2300 分 · 野場小白」不被截 */
+html.m-touch #party-slots.mobile-party .slot-0 .party-label { max-width: 220px; }   /* 12-11 頭上名條「♛ 隊長 · 8 個字暱稱（你）」放得下，不被壓扁或變「…」 */
 html.m-touch #party-slots.mobile-party .empty-slot button { height: 32px !important; font-size: 18px; }
 html.m-touch .avatar-card .party-label { font-size: 10px !important; } html.m-touch .avatar-card .party-label small { font-size: 9px !important; }
 
@@ -297,7 +298,7 @@ html.m-touch #team-hub.m-full .th-body { grid-column: 2; grid-row: 3; min-height
 html.m-touch #team-hub.m-full .th-tabs:empty ~ .th-err, html.m-touch #team-hub.m-full .th-tabs:empty ~ .th-body { grid-column: 1 / -1; }
 
 /* 12-05 使用者：左上角色資訊跟整體風格不合 → 手遊名牌：黃色等級徽章＋名字／稱號＋經驗條，金幣小膠囊 */
-html.m-touch .m-tb-left { flex: 0 1 200px; }
+html.m-touch .m-tb-left { flex: 0 1 222px; }   /* 12-11 8 個字的暱稱放得下（以前 200px 會變「系統管理員八…」） */
 html.m-touch .m-topbar #my-summary:not(:empty) { display: flex !important; flex-wrap: nowrap; align-items: center; gap: 7px; max-height: none; -webkit-line-clamp: unset; word-break: normal;
   padding: 3px 10px 3px 4px; background: rgba(16,23,35,.72); border: 2px solid var(--po-ink, #10182A); border-left: 0; border-radius: 0 22px 22px 0; box-shadow: 0 2px 0 rgba(0,0,0,.35); overflow: hidden; }
 html.m-touch .m-topbar #my-summary .ms-main { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; gap: 1px; }

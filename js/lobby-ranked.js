@@ -220,7 +220,9 @@ function squeeze(el) {
   const w = s.offsetWidth, room = el.clientWidth; if (w <= room) { s.style.cssText = ''; return; }
   s.style.cssText = `display:inline-block;white-space:nowrap;transform:scaleX(${room / w});transform-origin:left center`; el.style.textOverflow = 'clip';
 }
-function squeezeLater(el) { requestAnimationFrame(() => squeeze(el)); }
+// 12-11 手機回報「隊長・系統管理員（…」：名條畫出來時大廳還被開場畫面蓋著（寬度 0）就不會壓，之後一直是「…」→ 大小變了（顯示出來、轉向）再壓一次
+const squeezeRO = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => es.forEach((e) => { if (e.target.isConnected) squeeze(e.target); else squeezeRO.unobserve(e.target); })) : null;
+function squeezeLater(el) { requestAnimationFrame(() => squeeze(el)); squeezeRO?.observe(el); }
 function levelLabels(stage, slots, spots) {
   const items = [...slots.children].map((el, i) => ({ el, i, label: el.querySelector('.party-label') })).filter(o => o.label && spots[o.i] && !o.el.classList.contains('empty-slot'));
   if (!items.length) return;
