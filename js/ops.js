@@ -103,9 +103,15 @@
     try {
       const r = await fetch('/api/ops', { cache: 'no-store', credentials: 'same-origin' });
       if (r.status === 403) { $('#stamp').textContent = '沒有權限：請用你的信箱登入（Cloudflare Access）後重新整理'; return; }
+      if (r.redirected || !(r.headers.get('content-type') || '').includes('json')) throw new Error('登入頁');
       draw(await r.json());
       if (Date.now() - statsAt > 600e3) loadStats();
-    } catch (err) { $('#stamp').textContent = `讀取失敗（${err.message}），稍後自動重試`; }
+    } catch (err) {
+      /* 12-12 使用者「手機管理系統 讀取失敗」：Access 登入過期時 /api/ops 被轉去登入頁（跨網域）→ fetch 失敗或拿到網頁不是 JSON。
+         這種情況重試也沒用，要整頁重新整理才會重新登入 → 顯示「點這裡重新登入」 */
+      const st = $('#stamp'); st.textContent = `讀取失敗（${err.message}）：多半是登入過期，`;
+      const a = document.createElement('a'); a.href = '/ops.html?re=' + Date.now(); a.textContent = '點這裡重新登入'; a.style.cssText = 'color:#f5c542;text-decoration:underline'; st.appendChild(a);
+    }
     finally { busy = false; $('#refresh').classList.remove('spin'); }
   }
   $('#refresh').addEventListener('click', load);
