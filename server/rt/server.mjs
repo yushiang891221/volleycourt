@@ -108,7 +108,6 @@ function roomJoin(ws, name, id, player, b = false) {
           // 2026-11-20：積分賽可以選位置——網頁送來的座位，每一隊的真人都還在配對分好的那一隊、沒有重複，就照它（隊伍不能換）；不合規則才用配對時的座位
           const cs = m.d.seats, okSeats = Array.isArray(cs) && cs.length === 2 && cs.every((t, k) => Array.isArray(t) && t.length === n && t.every(x => x === null || (typeof x === 'string' && planT[k].includes(x)))) && new Set(cs.flat().filter(Boolean)).size === cs.flat().filter(Boolean).length;
           m.d = { ...m.d, six: n !== 2, count: n, seats: okSeats ? cs.map(t => t.slice()) : planT, names: { ...pl.names }, rules: { ...(m.d.rules && typeof m.d.rules === 'object' ? m.d.rules : {}), count: n, lv: pl.lv, to: pl.to, bestOf: pl.bestOf, speed: rk.speed ?? 0.7 } };   /* 2026-12-07：球速照真人平均分數，不信網頁送來的 */
-          rankedSeatAll(planT, m.d.seats);   // 12-12：配對名單上的真人一律有座位（選位時先跳出去的人以前沒座位，回來只能看、還被扣分）
           // AI 座位由配對時挑好的 AI 帳號坐（照空位順序）：名字；記下 AI 代號 → 帳號，結算時加減分
           // 2026-12-06 使用者：AI 沒照積分該有的強度——以前用帳號固定的隱藏實力（0.6～5 隨機），現在照那一隊真人的積分換算（AI_CURVE）
           const bots = {}; rk.aiBots = new Map();
@@ -121,10 +120,7 @@ function roomJoin(ws, name, id, player, b = false) {
         h.owner = me.id;   // 開賽的房主（道具模式的電腦滑倒只收他送的）
         h.onSub = id => console.log('[積分]', name, '斷線 5 秒，電腦代打', id);   // 中途離開怎麼記：打完時還是電腦代打才算（serverRecord），連回來就照常算
         h.onUnsub = id => console.log('[積分]', name, '連回來了，換回本人', id);
-        try {
-          h.start({ ...m.d, requireFrameAck: !!rk && m.d?.frameAck === 1 });
-          if (rk) for (const id of m.d.seats.flat()) if (id && ![...set].some(o => o.meta.id === id)) h.subAi(id);   // 開賽時不在房間的真人：先由電腦代打（不用等 5 秒暫停），回來照常換回本人
-        } catch (e) {
+        try { h.start({ ...m.d, requireFrameAck: !!rk && m.d?.frameAck === 1 }); } catch (e) {
           console.warn('[比賽] 開賽失敗', name, e && e.stack || e); h.stop(); hosts.delete(name);
           cast(set, null, { k: 'm', t: 'srv-fail', d: { why: String(e && e.message || e).slice(0, 200) }, f: HOST_ID });   // 叫大家這一場改回房主電腦裁判
         }
@@ -181,18 +177,6 @@ function leftMidMatch(name, set, me) {
 }
 
 // 中途離開的人只記已經做到的成就（不給經驗、金幣、勝敗）：打完時還是電腦代打的人、積分賽棄權那一隊（棄權的人和他的隊友）
-// 12-12 使用者「提前跳 game、對方繼續打、被電腦接管，回來卻不能接手只能站旁邊看，電腦輸了還被扣分」：
-//   選位時先離開房間的人，房主送來的座位沒有他 → 那格直接給電腦，伺服器不知道那是他的位置（不能換回本人），結算卻照配對名單算他輸
-//   → 配對名單（planT）上的真人沒在座位裡，就放回自己隊上（優先配對時的位置，被占就第一個空位）
-function rankedSeatAll(planT, seats) {
-  const seated = new Set(seats.flat().filter(Boolean));
-  planT.forEach((row, t) => row.forEach((id, k) => {
-    if (!id || seated.has(id)) return;
-    const j = seats[t][k] === null ? k : seats[t].indexOf(null);
-    if (j >= 0) { seats[t][j] = id; seated.add(id); }
-  }));
-  return seats;
-}
 function partialFromResult(name, d, id, player, done, why) {
   if (!player || !/^[0-9a-f-]{36}$/i.test(player) || done.has(player) || !d.id) return; done.add(player);
   const perf = d.perf?.[id]; if (!perf) return;
