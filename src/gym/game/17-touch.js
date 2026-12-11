@@ -334,7 +334,32 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     if (!hot && walk.hold) hot = 'spike';
     else if (!hot && VB.target && !walk.recv && !walk.hold && !walk.air) hot = 'bump';
     const id = hot + (walk.hold && !VM.on ? '|p' : '');
-    if (id !== last) { last = id; for (const [a, b] of Object.entries(btn)) b.classList.toggle('hot', a === hot); btn.pass.hidden = !(walk.hold && !VM.on); }
+    const ph = touchPhase(), id2 = id + '|' + (ph ? ph.k : '');
+    if (id2 !== last) {
+      last = id2;
+      for (const [a, b] of Object.entries(btn)) {
+        b.classList.toggle('hot', a === hot);
+        if (a === 'pass') continue;
+        const gone = !!ph && ph.k === 'serve' && a !== 'spike', main = !!ph && ph.main === a, lit = !ph || main || ph.lit.includes(a) || a === hot;
+        b.classList.toggle('tgone', gone); b.classList.toggle('tmain', main && !gone); b.classList.toggle('tdim', !lit && !gone);
+      }
+      btn.pass.hidden = !(walk.hold && !VM.on);
+    }
   };
+  /* 12-12 使用者：手機按鍵一次太多、難按 → 照比賽當下亮該按的鍵，其他變暗（位置固定、暗的照樣按得到，判斷錯也不會沒鍵按）
+     自己拿球發球：只留一顆大「發」；等對方發球：接、舉；球從對面來：接、舉（站網前才亮攔）；自己隊第一下後：舉、扣；第二下後：扣、舉、接
+     只在比賽（VM）裡作用；練習、閒逛、調整按鍵時全部照舊 */
+  function touchPhase() {
+    if (!VM.on || roomSpectator() || document.body.classList.contains('tb-edit')) return null;
+    if (walk.hold) return { k: 'serve', main: 'spike', lit: [] };
+    const me = vmTeamOf(vmMe());
+    const net = () => { const ct = vbCourt(); return !!ct && Math.abs(ct.lx) < 1.6; };
+    const recv = (blk) => ({ k: blk ? 'recvN' : 'recv', main: 'bump', lit: blk ? ['set', 'block'] : ['set'] });
+    if (VM.phase !== 'rally') return recv(false);
+    const tc = VM.host ? (VM.touch && !VM.touch.serve && VM.touch.team >= 0 ? [VM.touch.team, VM.touch.n] : null) : VM.tc;
+    if (!tc) { const srv = VM.host ? vmServer() : VM.srvId; return vmTeamOf(srv) === me ? recv(net()) : recv(false); }   // 發球飛行中：對方發的不能攔
+    if (tc[0] !== me || tc[1] >= 3) return recv(net());
+    return tc[1] === 1 ? { k: 'second', main: 'set', lit: ['spike'] } : { k: 'third', main: 'spike', lit: ['set', 'bump'] };
+  }
   requestAnimationFrame(tick);
 })();
