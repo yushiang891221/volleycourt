@@ -1799,7 +1799,7 @@ function vmWireApply(b, data) {
   b.spinW = data.s ? new THREE.Vector3(...data.s) : null; b.acc = data.a ? new THREE.Vector3(...data.a) : null;
   b.float = data.f ? { t: data.f[0], w: data.f[1], ph: data.f[2], a: data.f[3] } : null;
   b.floorHit = data.floor || null; b.floorReport = !!data.floor; b.floorT = performance.now();
-  b.err = null; b.snap = null; b.waitFloor = null; b.floorEv = false; b.rest = 0; b.wireLocal = false;   /* 新的球路來了：切回照主機的球 */
+  b.err = null; b.snap = null; b.waitFloor = null; b.floorEv = false; b.rest = 0; b.wireLocal = false; if (!data.floor) { b.floorHeld = null; b.floorEase = null; }   /* 新的球路來了：切回照主機的球 */
   b.jump0 = data.j || null; b.setFault = data.sf || null; b.room = true;
 }
 function vmWireGetBall() {
@@ -1952,24 +1952,31 @@ function vmWireRemoteStep(b, dt) {
     const fk = ball.floor.join(','), now2 = performance.now();
     if (b.floorHoldK !== fk) { b.floorHoldK = fk; b.floorHoldAt = now2; }
     if (now2 - b.floorHoldAt < 800) {
-      b.m.position.set(ball.floor[0], BALL_R, ball.floor[1]); b.v.set(0, 0, 0); b.acc = null; b.float = null; b.wireVisualError = null;
-      b.floorHeld = b.m.position.clone(); return;
+      /* 12-12 使用者：「球落地都會頓一下」（四個真人，伺服器裁判幾乎每球都等 0.6 秒）→ 不再把球釘在落點不動：
+         照伺服器那顆球的彈跳往前走，但高度只畫 35%（落地後低低彈、滾），救球被收下時一樣是從地板附近撈起來；落地白圈、壓扁在落地當下就放 */
+      const P = b.m.position; P.y = BALL_R + Math.max(0, P.y - BALL_R) * 0.35; b.v.set(0, 0, 0); b.acc = null; b.float = null; b.wireVisualError = null;
+      if (b.fxFloorK !== fk && typeof vbFloorImpact === 'function') { b.fxFloorK = fk; vbFloorImpact(b, new THREE.Vector3(ball.floor[0], BALL_R, ball.floor[1]), Math.abs(ball.v[1]) / 0.62); }
+      b.floorHeld = P.clone(); return;
     }
-  }
-  if (b.floorHeld) {   /* 剛停在落點：之後接著伺服器彈出去的位置，短短滑過去、不要瞬移 */
-    const e = b.floorHeld.clone().sub(new THREE.Vector3(ball.p[0], Math.max(BALL_R, ball.p[1]), ball.p[2])); b.floorHeld = null;
-    if (ball.floor && !prediction && e.length() < 4) b.wireVisualError = e;
   }
   if (ball.floor && !prediction) {   /* 落地後：直接用房主回報的位置和速度（已經彈起來了），交給本機物理接著彈跳滾動，不再釘在落點 */
     b.m.position.set(ball.p[0], Math.max(BALL_R, ball.p[1]), ball.p[2]); b.v.set(...ball.v); b.acc = null; b.float = null;
     const fk = ball.floor.join(',');   /* 主機會重送同一個落地：同一個落地只放一次落地效果（以前每收到一次就再閃一次） */
     if (!b.wireLocal && b.fxFloorK !== fk && typeof vbFloorImpact === 'function') { b.fxFloorK = fk; vbFloorImpact(b, ball.floor.length >= 2 ? new THREE.Vector3(ball.floor[0], BALL_R, ball.floor[1]) : b.m.position, Math.abs(b.v.y) / 0.62); }   /* 落地效果放在真正的落點（ball.floor＝[x, z]）：收到時球已經彈起來往前跑了，以前用現在位置＝波紋偏掉（2026-12-11 使用者：波紋位置錯） */ b.floorHit = ball.floor.slice(); b.floorReport = true; b.waitFloor = null; b.wireLocal = true; b.wireCatchup = age; b.wireVisualError = null;
+    if (b.floorHeld) {   /* 12-12 剛結束低彈：從畫面上的位置短短滑到真正位置（0.08 秒內淡掉），不瞬移 */
+      const e = b.floorHeld.clone().sub(b.m.position); b.floorHeld = null;
+      if (e.length() < 4) b.floorEase = { e, t0: performance.now() };
+    }
   }
   if (!VM.netPaused && !prediction && !ball.floor && vmTeamOf(vmMe()) >= 0) vbBlockTest(b, dt * VB.ts);
 }
 function vmWireRender(begin) {
   const b = VM.on && VM.wire && !VM.host && VM.ball;
   if (!b) return;
+  if (begin && b.floorEase) {   /* 12-12 落地低彈接回正常彈跳：差距照時間淡掉（本機算彈跳時 wireVisualError 不會衰減，所以另外記） */
+    const k = Math.exp(-(performance.now() - b.floorEase.t0) / 80); if (k < 0.02) b.floorEase = null;
+    else { b.wireRenderPosition = b.m.position.clone(); b.m.position.addScaledVector(b.floorEase.e, k); return; }
+  }
   if (begin && b.wireVisualError) { b.wireRenderPosition = b.m.position.clone(); b.m.position.add(b.wireVisualError); }
   else if (!begin && b.wireRenderPosition) { b.m.position.copy(b.wireRenderPosition); b.wireRenderPosition = null; }
 }
