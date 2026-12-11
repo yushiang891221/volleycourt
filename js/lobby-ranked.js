@@ -15,7 +15,8 @@ const read = (key, fallback) => { try { return localStorage.getItem(key) || fall
 const save = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
 const mobile = matchMedia('(pointer: coarse), (max-width: 819px)');
 // 12-11 使用者要手機也改成電腦版那種大廳（隊友站到場上、名牌在頭上）→ 手機大廳（js/lobby-mobile.js 加 html.po-hud-m）也照電腦版畫全隊；slim()＝舊的只畫自己＋右邊隊友卡片
-const slim = () => mobile.matches && !document.documentElement.classList.contains('po-hud-m');
+//   12-11 使用者：手機 2v2 要畫隊友；6v6 不要畫（只畫自己），隊友在右邊列一排有誰就好
+const slim = () => mobile.matches && (!document.documentElement.classList.contains('po-hud-m') || mode === '6v6');
 const demo = new URLSearchParams(location.search).get('lobbydemo');
 // 2026-11-30 使用者：等待畫面改回不能走動的，角色站在球網前等配對（背景照片 assets/img/lobby-net.jpg）。可以走動的球館（js/lobby-gym.js）留著，網址 ?lobbygym=1 才開
 const gymMode = window.top === window && !matchMedia('(pointer: coarse)').matches && new URLSearchParams(location.search).get('lobbygym') === '1';   /* 手機先不用：2026-11-24 手機同時跑大廳＋整座球館會卡死（球館卡在 20%、整頁不能點），等做輕量版再開 */   /* 被放在框框裡時不要再放球館（不會一層套一層） */
