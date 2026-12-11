@@ -125,6 +125,25 @@ function shoeTex(src, base, col, flat) {
   SHOE_TEX.set(key, t); return t;
 }
 
+// 赤腳（沙灘地圖，2026-12-11 使用者：「不會穿鞋跟襪子吧」）：身體模型沒有腳（藏在鞋子裡刪掉了）→ 把鞋子的形狀改成腳（變窄、鞋底變薄、
+//   腳尖壓低、稍微短一點），整個塗膚色；不穿襪子。腳底高度不變（貼地照舊）
+let BARE = false;
+export function setRealBarefoot(on) { BARE = !!on; }
+function footGeo(T) {
+  if (T.footGeo) return T.footGeo;
+  const g = T.parts.shoes.geometry.clone(), p = g.attributes.position, sm = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
+  let y0 = Infinity; const S = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]];   // 每隻腳：腳的中線 x、腳踝那一圈的中心 x／z
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), k = S[x > 0 ? 1 : 0]; y0 = Math.min(y0, y); k[0] += x; k[1]++; if (y > 0.15) { k[2] += x; k[3] += p.getZ(i); k[4]++; } }
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = S[x > 0 ? 1 : 0], c = k[0] / k[1], f = 1 - sm(0.1, 0.17, y), toe = sm(0.06, 0.22, z);
+    let nx = c + (x - c) * (1 - 0.24 * f), ny = y0 + (y - y0) * (1 - f * (0.26 + 0.28 * toe)), nz = z - f * 0.02 * sm(0.0, 0.25, z);
+    const up = sm(0.12, 0.2, y), ax = k[2] / k[4], az = k[3] / k[4];   // 腳踝以上（原本襪子、鞋口）往內縮進小腿裡，看不到鞋口那一圈
+    nx = ax + (nx - ax) * (1 - 0.3 * up); nz = az + (nz - az) * (1 - 0.3 * up);
+    p.setXYZ(i, nx, ny, nz);
+  }
+  return (T.footGeo = g);   // 法線用原本鞋子的（形狀只改一點點；重算會整個翻面變黑）
+}
+
 // ---------- 模板（每個性別載入一次，量好、改好幾何，之後每個人物複製） ----------
 const TPL = {};
 const wpos = (b, out = new THREE.Vector3()) => b.getWorldPosition(out);
@@ -998,14 +1017,15 @@ export function makeReal(L) {
   const J = jerseyMats(R); parts.jersey.material = J.m; R.jU.uTrim.value.set(L.trim);
   parts.shorts.material = toon({ map: R.sho.t, side: THREE.DoubleSide });
   const sh = T.parts.shoes.material, src = sh.map && sh.map.image;
-  parts.shoes.material = toon({ map: src && src.width ? shoeTex(src, sh.map, L.sock ? L.sockC : L.skin, !L.sock) : sh.map });
+  if (BARE) { parts.shoes.geometry = footGeo(T); parts.shoes.material = toon({ color: L.skin }); }
+  else parts.shoes.material = toon({ map: src && src.width ? shoeTex(src, sh.map, L.sock ? L.sockC : L.skin, !L.sock) : sh.map });
   R.fonts = paintJersey(R, L); drawShorts(R.sho, L);
   for (const n of ['Human', 'shorts', 'shoes']) makeOutline(parts[n], 0.0022);
   makeOutline(parts.jersey, 0.0022, J.ol);
   // 護膝、襪子
   const H = parts.Human, gear = [];
   if (L.knee) gear.push([T.knee, L.kneeC]);
-  if (L.sock) gear.push([T.socks[L.sock - 1], L.sockC]);
+  if (L.sock && !BARE) gear.push([T.socks[L.sock - 1], L.sockC]);
   for (const [G, c] of gear) { const m = new THREE.SkinnedMesh(G.geo, clipToon(G.lo, G.hi, c)); m.bind(skel, H.bindMatrix); m.castShadow = true; m.frustumCulled = false; H.parent.add(m); }
   bodyAcc(R, L.top === 2 ? { ...L.eq, wrist: 0 } : L.eq || {});   // 長袖蓋住護腕
   // 頭（VRoid，每款約 2 MB）比身體晚載好：載好之前整個人先不顯示，不會看到沒有頭的身體（2026-11-25 使用者：每次進新地圖頭先不見）

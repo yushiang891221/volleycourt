@@ -16,6 +16,7 @@ function mapWanted() {
   if (q.get('ranked') === '1' && q.get('room')) return mapRoomPick(q.get('room')) || null;
   return null;
 }
+setRealBarefoot(mapWanted() === 'beach');   // 沙灘：大家打赤腳、不穿襪子（js/avatar-real.js）
 
 // 不會重複的平滑雜訊（地形、沙地深淺用）
 function mapHash(x, z) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
