@@ -350,7 +350,7 @@ async function netJoin(room) {
     const plan = saved?.room === room && saved?.me === NET.me ? saved.plan : null;
     const q = new URLSearchParams(location.search);
     let since = 0, started = false; const joinedAt = Date.now();
-    NET.tx.publish('room-match-sync', {});   /* 12-10 錯誤紀錄「配對球員沒有完成進場」：連回還在打的比賽、房間沒別人（沒人告訴我「比賽中」）→ 直接跟伺服器要開賽資料 */
+    NET.tx.publish('room-match-sync', { fresh: 1 });   /* 12-11 fresh＝剛打開網頁連回來（不是同一頁卡住）：伺服器不用等「換回冷卻」 */   /* 12-10 錯誤紀錄「配對球員沒有完成進場」：連回還在打的比賽、房間沒別人（沒人告訴我「比賽中」）→ 直接跟伺服器要開賽資料 */
     NET.rankedTimer = setInterval(() => {
       ROOM_UI?.render();
       // 2026-11-20 使用者：配對進場不要站在大廳門口——一進來就站到自己隊的半場（自己在配對名單上的那個位置）

@@ -8665,7 +8665,7 @@ async function netJoin(room) {
     const plan = saved?.room === room && saved?.me === NET.me ? saved.plan : null;
     const q = new URLSearchParams(location.search);
     let since = 0, started = false; const joinedAt = Date.now();
-    NET.tx.publish('room-match-sync', {});   /* 12-10 錯誤紀錄「配對球員沒有完成進場」：連回還在打的比賽、房間沒別人（沒人告訴我「比賽中」）→ 直接跟伺服器要開賽資料 */
+    NET.tx.publish('room-match-sync', { fresh: 1 });   /* 12-11 fresh＝剛打開網頁連回來（不是同一頁卡住）：伺服器不用等「換回冷卻」 */   /* 12-10 錯誤紀錄「配對球員沒有完成進場」：連回還在打的比賽、房間沒別人（沒人告訴我「比賽中」）→ 直接跟伺服器要開賽資料 */
     NET.rankedTimer = setInterval(() => {
       ROOM_UI?.render();
       // 2026-11-20 使用者：配對進場不要站在大廳門口——一進來就站到自己隊的半場（自己在配對名單上的那個位置）
@@ -18527,6 +18527,7 @@ function vmOnNet(d, from) {
     const colors = { aiT: '#30A46C', ai1: '#E5484D', ai2: '#F76B15', ...(d.six ? d.six.colors : {}) };
     for (const id of [...d.team[0], ...d.team[1]]) if (/^ai/.test(id)) { const a = vmMkAi(id, d.team[0].includes(id) ? 0 : 1, d.names[id] || id, colors[id] || '#E5484D', d.chars && d.chars[id]); a.wx = null; }
     if (netRanked() && !window.__rankedPlacementReady) { rankedPlacedOnCourt = true; window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }   /* 12-10：連回比賽收到開賽資料＝進場完成（不用等房間選位） */
+    VM.placeMe = netRanked() && vmTeamOf(vmMe()) >= 0;   /* 12-11 玩家回報：中離後連回比賽被放在場下、上不了場 → 收到第一筆比賽狀態（換邊、輪轉都更新了）時把自己放回場上（vmPlaceMeBack） */
     VM.subMe = false; clearTimeout(VM.backT);   // 重新開始（被代打後換回來）：自己不再是電腦
     if (d.subs && typeof d.subs === 'object') for (const [id, nm] of Object.entries(d.subs)) vmSubAi(id, nm, false);   /* 12-09：途中重新進來，已經由電腦接手的人也換成電腦 */
     $('vm-hud').hidden = false; $('walk-ui').classList.add('vm'); vmClearBalls(); vmDropHeld(); peerTagsAll();
@@ -18551,6 +18552,7 @@ function vmOnNet(d, from) {
     if (d.gr && (!VM.grade || VM.grade.s !== d.gr[0])) { const first = !VM.grade; VM.grade = { s: d.gr[0], team: d.gr[1], g: d.gr[2], why: d.gr[3] }; if (!first) vmGradeShow(VM.grade); }   // 到位等級（剛加入時的舊等級不顯示）
     if (d.sg) VM.sg = d.sg;
     if (d.six) vm6Apply(d.six);
+    if (VM.placeMe) { VM.placeMe = false; vmPlaceMeBack(); }
     else if (Array.isArray(d.s2) && d.s2.length === 4 && d.s2.every(Number.isFinite)) { VM.sets = [d.s2[0], d.s2[1]]; VM.setNo = d.s2[2]; VM.bestOf = d.s2[3]; }
     if (d.watch && roomSpectator() && !VM.wire) vmWatchSnapshot(d.watch);
     drawScore();
@@ -18573,7 +18575,7 @@ function vmOnNet(d, from) {
   else if (d.e === 'ts') { /* Legacy field retained; room-settings is authoritative. */ }
   else if (d.e === 'end') { vmStop(true); toast('比賽結束了'); }
   else if (d.e === 'sub') vmSubAi(d.id, d.name, true);
-  else if (d.e === 'unsub') vmUnsubAi(d.id, d.name);
+  else if (d.e === 'unsub') vmUnsubAi(d.id, d.name, d.p);
 }
 // 12-09 使用者：積分賽有人斷線 60 秒，伺服器的電腦用同一個代號接手打完 → 畫面上把他換成電腦；是自己的話這場就結束了（算中途離開）
 function vmSubAi(id, name, say) {
@@ -18598,13 +18600,31 @@ function vmAskBack() {
   clearTimeout(VM.backT); VM.backT = setTimeout(vmAskBack, 4000);   // 伺服器還不肯換回（剛換回又斷，要等久一點）：一直問到換回來（重新開賽會把 subMe 清掉）
 }
 // 12-10：斷線的人連回來，伺服器把代打的電腦換回真人（vm／e:'unsub'）→ 拿掉電腦，等他的位置訊息進來就是真人
-function vmUnsubAi(id, name) {
+function vmUnsubAi(id, name, p) {
   if (typeof id !== 'string') return;
-  if (id === vmMe()) { VM.subMe = false; clearTimeout(VM.backT); return; }
+  if (id === vmMe()) { VM.subMe = false; clearTimeout(VM.backT); VM.backSpot = Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? { p, at: performance.now() } : null; return; }   // 代打的電腦剛剛站的位置（球場座標）：重新開賽後站回那裡
   const a = VM.ai.get(id); if (!a) return;
   if (typeof fxDrop === 'function') fxDrop(a.av.g); else scene.remove(a.av.g); a.tag.element?.remove?.(); VM.ai.delete(id);
   if (typeof name === 'string' && name) VM.names[id] = name.slice(0, 24);
   peerTagsAll(); vmSay(`${VM.names[id] || '球友'} 回來了`, '', 2500);
+}
+// 12-11 玩家回報：比賽中中離、電腦代打，重新登入連回比賽後被放在場下（進場門口），上不了場。
+//   原因：連回來的網頁收到開賽資料就當成「進場完成」，沒有把人放到場上（2 對 2 一直站在外面；6 對 6 要等下一球站位才會被搬上場）。
+//   現在收到第一筆比賽狀態時：伺服器有給代打電腦剛剛的位置就站那裡；沒有的話，人不在自己的半場就放到自己號位的基本站位
+function vmPlaceMeBack() {
+  const me = vmMe(), t = vmTeamOf(me); if (t < 0 || !VM.c) return;
+  const back = VM.backSpot && performance.now() - VM.backSpot.at < 15000 ? VM.backSpot.p : null; VM.backSpot = null;
+  const s = vmSide(t); let lx, lz;
+  if (back) [lx, lz] = back;
+  else {
+    if (roomSideOf(me) === (s < 0 ? 0 : 1)) return;   // 已經在自己的半場（一般開賽、選位時站好的）：不動
+    const n = VM.team[t].length, r6 = n === 6 && Array.isArray(VM.rot?.[t]) ? VM.rot[t].indexOf(me) : -1, k = Math.max(0, r6 >= 0 ? r6 : VM.team[t].indexOf(me));
+    const [depth, left] = n === 6 ? V6_BASE[k] : n === 2 ? [6, k === 0 ? 2.1 : -2.1] : CourtFormations.home(n, k);
+    lx = s * depth; lz = s * left;
+  }
+  [walk.x, walk.z] = vmW(lx, lz); walk.vel = [0, 0]; walk.keys.clear(); if (typeof vbClearAir === 'function') vbClearAir();
+  const [nx, nz] = vmW(0, lz); walk.yaw = Math.atan2(walk.x - nx, walk.z - nz);
+  window.wakeRender?.(1000);
 }
 // ---- 計分板（左上角）
 // 12-07 使用者：裁判結果、狀態要顯示但要好看、不要多餘說明 → 大字＝結果（誰得分／第幾局），小字＝原因；括號裡的解釋、重複的比分都拿掉

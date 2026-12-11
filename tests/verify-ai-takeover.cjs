@@ -54,6 +54,22 @@ const root = path.resolve(__dirname, '..');
   assert(!B.h.running && gb.VM.phase === 'over', '比賽停掉');
   assert.equal(B.h.forfeit('p2'), null, '結束後不能再棄權');
   assert.equal(B.h.unsubAi('p2'), false, '結束後不換人');
+  // 四、12-11 玩家回報「中離、電腦代打，重新登入回比賽卻上不了場」：換回時帶代打電腦的位置（網頁站回那裡）；
+  //   換回冷卻中：同一頁要求 → 不換回、再送一次 e:'sub'（漏掉的網頁才會停下來一直問）；剛打開的網頁（fresh）→ 不用等冷卻
+  const C = make(), gc = C.h.g; let p2ack = true;
+  const runUntil = (ok, max = 60 * 60) => { for (let i = 0; i < max && !ok(); i++) { T += step; C.h.frameAcks?.set('p1', T); if (p2ack) C.h.frameAcks?.set('p2', T); C.h.tick(); } };
+  p2ack = false; runUntil(() => C.subs.length === 1);
+  let n = C.out.length; C.h.receive('room-match-sync', { fresh: 1 }, 'p2');
+  const un = C.out.slice(n).find(([t, x]) => t === 'vm' && x.e === 'unsub');
+  assert(un && Array.isArray(un[1].p) && un[1].p.length === 2 && un[1].p.every(Number.isFinite), '換回時帶代打電腦的位置：' + JSON.stringify(un && un[1]));
+  runUntil(() => C.subs.length === 2, 60 * 30);   // p2 又沒回畫格 → 第二次代打
+  assert.equal(C.subs.length, 2, '第二次代打');
+  n = C.out.length; C.h.receive('room-match-sync', {}, 'p2');
+  assert(C.h.subbed.has('p2') && C.out.slice(n).some(([t, x]) => t === 'vm' && x.e === 'sub' && x.id === 'p2'), '冷卻中同一頁要求：不換回、再送一次 sub');
+  assert(!C.out.slice(n).some(([t, x]) => t === 'vm' && x.e === 'start'), '冷卻中不送開賽資料');
+  n = C.out.length; C.h.receive('room-match-sync', { fresh: 1 }, 'p2');
+  assert(!C.h.subbed.has('p2') && !gc.VM.ai.has('p2') && C.out.slice(n).some(([t, x]) => t === 'vm' && x.e === 'start' && !x.subs), '剛打開網頁連回來：冷卻中也馬上換回、送開賽資料');
+  C.h.stop();
   console.log(`PASS ai-takeover：3 秒暫停、5 秒電腦代打、連回來換回本人、打完 ${result[1].sc}（代打跑了 ${Math.round(moved)} m）；棄權直接判輸 ${d.sc}（${Math.round((T - t1) / 1000)} 秒）`);
   process.exit(0);
 })().catch(e => { console.error('FAIL ai-takeover', e); process.exit(1); });

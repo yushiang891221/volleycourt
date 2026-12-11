@@ -117,7 +117,15 @@ export class MatchHost {
   // 房裡的人送來的訊息（擊球請求、位置、量延遲…）
   receive(t, d, from) {
     if (from === HOST_ID) return;
-    if (this.subbed?.has(from)) { if (t === 'room-match-sync' && !this.unsubAi(from)) return; if (t !== 'room-match-sync') return; }   // 電腦代打中：他送來的擊球、位置都不算；他要比賽資料＝連回來了 → 換回他打
+    if (this.subbed?.has(from)) {   // 電腦代打中：他送來的擊球、位置都不算；他要比賽資料＝連回來了 → 換回他打
+      if (t !== 'room-match-sync') return;
+      if (!this.unsubAi(from, !!d?.fresh)) {
+        // 12-11：還不能換回（剛換回又斷，要等久一點）→ 再告訴他一次「你現在是電腦代打」：網頁斷線時漏掉 e:'sub' 會以為自己還在打（擊球都不算），
+        //   收到才會停下來、每 4 秒問一次（vmAskBack）。別人的網頁已經把他當電腦，收到不會怎樣
+        const VM = this.g.VM; if (VM.on && VM.phase !== 'over' && VM.ai.has(from)) this.publish('vm', { e: 'sub', id: from, name: VM.names[from], team: VM.team?.[0]?.includes(from) ? 0 : 1 });
+        return;
+      }
+    }
     if (t === 'match-frame-ack') {
       const sent = this.frameTimes.get(d?.frame), now = performance.now();
       if (this.frameAcks?.has(from) && d?.session === this.g.VM.wire?.session && sent != null && now - sent < 2500) this.frameAcks.set(from, now);
@@ -190,12 +198,12 @@ export class MatchHost {
     try { this.onSub?.(id); } catch (e) { this.log('onSub error', e && e.message); }
   }
   // 2026-12-10 使用者：斷線被電腦代打的人連回來可以拿回自己的位置（這場照常算）。電腦拿掉、真人放回同一個位置，網頁收到 vm／e:'unsub' 把電腦換回真人
-  unsubAi(id) {
+  unsubAi(id, fresh = false) {   // fresh：剛打開網頁連回來（12-11 玩家回報重新登入回比賽卻上不了場），不用等換回冷卻
     const g = this.g, VM = g.VM, a = VM.ai.get(id), info = this.subInfo.get(id);
     if (!this.subbed.has(id) || !a || !VM.on || VM.phase === 'over' || this.forfeitBy) return false;
     // 網頁開著但一直回不了畫格（卡住）：換回去又被接手會一直來回、大家每次停 2 秒 → 第 2 次起要被代打夠久才換回（5、10、20、最多 30 秒）
     const n = (this.backs ||= new Map()).get(id) || 0, wait = n ? Math.min(30000, 5000 * 2 ** (n - 1)) : 0;
-    if (info && Date.now() - info.at < wait) return false;
+    if (!fresh && info && Date.now() - info.at < wait) return false;
     this.backs.set(id, n + 1);
     VM.ai.delete(id); this.subbed.delete(id); this.subInfo.delete(id);
     const name = info?.name || String(VM.names[id] || '球友').replace(/（電腦）$/, ''); VM.names[id] = name;
@@ -203,7 +211,7 @@ export class MatchHost {
     if (VM.startData?.subs) { delete VM.startData.subs[id]; if (!Object.keys(VM.startData.subs).length) delete VM.startData.subs; }
     this.frameAcks?.set(id, performance.now() + BACK_GRACE); this.missAt.delete(id);
     if (VM.wire) VM.wire.dirty = true; g.NET.forceSt = true;
-    this.publish('vm', { e: 'unsub', id, name });
+    this.publish('vm', { e: 'unsub', id, name, p: [+a.x.toFixed(2), +a.z.toFixed(2)] });   // p：代打的電腦剛剛站的位置（球場座標），他的網頁重新開賽後站回那裡（12-11：以前沒放回場上）
     this.log('ai handback', JSON.stringify({ id, sec: info ? Math.round((Date.now() - info.at) / 1000) : null, sc: VM.sc, sets: VM.sets }));
     try { this.onUnsub?.(id); } catch (e) { this.log('onUnsub error', e && e.message); }
     return true;
