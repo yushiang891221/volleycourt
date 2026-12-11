@@ -370,7 +370,7 @@ export function createAi(G) {
   }
   function vmAiRole(a, P, B, sd) {
     const st = P.stage;
-    if (G.VM.touch.team === a.team && G.VM.touch.last === a.id && G.VM.touch.n > 0) { if (G.VM.six) { const f = vm6Spot(a.team, a.id, 'attack'); a.tx = f.x; a.tz = f.z; } else if (st === 1 && P.setter !== a.id) { a.tx = G.vmSide(a.team) * 4.0; a.tz = G.clamp(a.z, -3.5, 3.5); } return; }   // 接完球退到網後 4 m 準備助跑
+    if (G.VM.touch.team === a.team && G.VM.touch.last === a.id && G.VM.touch.n > 0 && G.vmSmallCount() !== 1) { if (G.VM.six) { const f = vm6Spot(a.team, a.id, 'attack'); a.tx = f.x; a.tz = f.z; } else if (st === 1 && P.setter !== a.id) { a.tx = G.vmSide(a.team) * 4.0; a.tz = G.clamp(a.z, -3.5, 3.5); } return; }   // 接完球退到網後 4 m 準備助跑
     const hand = () => { const [x, z] = G.vmW(a.x, a.z); return new G.THREE.Vector3(x, a.y + 2.4, z); };
     if (st === 0 && P.passer === a.id) {           // 接球：跑到球落到 1 m 高的時候、球在自己前方 0.8 m（伸直的前臂上）的地方
       /* 2026-12-10 使用者「電腦接球也要確實打在前臂平台上」：以前站在球後面 0.4 m、球一進身邊 1.05 m 就算碰到（球常在胸口前或還離很遠）→
@@ -988,13 +988,27 @@ export function createAi(G) {
     let r=G.gameRandom()*opt.reduce((s,q)=>s+q[2],0);for(const q of opt){r-=q[2];if(r<=0)return {n:q[0],id:q[1]};}
     return {n:opt[0][0],id:opt[0][1]};
   }
+  // 1 打 1（2026-12-11 使用者「一個人不是只能碰 1 球」→ 規則改成自己可以連碰最多 3 下）：電腦自己接 → 舉給自己 → 助跑扣
+  //   以前只能碰一下，電腦都直接救過去；第一下、第三下照 2 打 2 的接球、攻擊，第二下舉高一點、離網遠一點，留時間退後助跑
+  const SOLO = new WeakMap();   // 這一下的分工（放旁邊的表：電腦球員資料會被傳到網路上）
   function vmSoloBrain(a,sd,b,live) {
     if(!live)return;
-    const B=G.vmBallL(b),land=G.vmPredL(B,G.BALL_R);
-    const coming=G.VM.touch.team!==a.team&&(Math.sign(B.x)===sd||(Math.sign(B.vx)===sd&&land&&Math.sign(land.x)===sd))&&!vmLetGo(a.team,b);
-    if(!coming){const f=vm6Spot(a.team,a.id,'defense');a.tx=f.x;a.tz=f.z;a.reactAt=G.VM.t+aiLv(a).react;return;}
-    // With no teammate, reuse the existing rescue/free-ball action for a one-touch return.
-    if(G.VM.t>=a.reactAt)vmAiRole(a,{stage:2,passer:a.id,setter:null,attacker:null},B,sd);
+    const B=G.vmBallL(b),land=G.vmPredL(B,G.BALL_R),T=G.VM.touch;
+    const sent=T.team===a.team&&(T.n>=3||['spike','tip','hit'].includes(b.lk)||(Math.sign(B.vx)===-sd&&land&&Math.sign(land.x)===-sd));   // 自己已經打過去了
+    const coming=T.team===a.team?!T.serve&&T.n<3&&!sent:(Math.sign(B.x)===sd||(Math.sign(B.vx)===sd&&land&&Math.sign(land.x)===sd))&&!vmLetGo(a.team,b);
+    if(!coming){SOLO.delete(a);const f=vm6Spot(a.team,a.id,'defense');a.tx=f.x;a.tz=f.z;a.reactAt=G.VM.t+aiLv(a).react;return;}
+    const st=T.team===a.team?T.n:0,key=aiRallyKey()+'|'+T.team+'|'+T.n;
+    let s=SOLO.get(a);if(!s||s.key!==key){s={key,P:{stage:st,passer:a.id,setter:a.id,attacker:a.id}};SOLO.set(a,s);}
+    if(st===0){if(G.VM.t>=a.reactAt)vmAiRole(a,s.P,B,sd);return;}
+    if(st===2){vmAiRole(a,s.P,B,sd);return;}
+    // 第二下：舉給自己
+    const pHi=G.vmPredL(B,2.2),p=pHi||G.vmPredL(B,1.0);if(p){a.tx=p.x+sd*0.25;a.tz=p.z;}
+    const dh=Math.hypot(B.x-a.x,B.z-a.z),z=G.clamp(a.z,-3,3),e=aiLv(a).setErr;
+    if(!pHi&&dh<1.2&&B.y<1.5&&B.y>0.35&&B.vy<0){vmAiTouch(a,sd*1.8,z,3.0,1.6,e*1.5,'set',3);return;}   // 接得太低：低手墊給自己
+    if(dh<1.25&&B.y<2.6&&B.y>1.5&&B.vy<1.5){
+      if(!aiSetReady(a,B)){a.pose=20;a.swingT=Math.max(a.swingT,0.15);return;}   // 先擺好手等球掉到額頭前上方
+      vmAiTouch(a,sd*1.8,z,3.0,1.7,e,'set',2);
+    }
   }
   return { vmProSetter, vmAiServe, vmFixSetter, vmPossession, vmAiStep, vmExtPlan, vmExtShot, vmAiExt, vmExtNav, vmExtClamp, vmThreat, vmAiBlock, vmAiRole, vmAiOwnSide, aiEff, aiPay, aiJump, vmAiTouch, vmPickGap, vmAiSpike, vmLetGo, vmBlockerFacing, vmAiFree, vm6Spot, vm6RecvForm, vm6GoSpot, vm6Possession, vm6SetterFor, vm6AttackerFor, vm6AttackerByCall, vm6ChooseSet, vm6BlockPick, vm6Nearest, vm6Brain, vm6OffBlock, vm6AirMB, vm6Quick, vm6CoverPlan, vm6CoverSpot, vmSmallPossession, vmBlockLane, vmSmallBlockers, vmAttackLane, vmLaneProject, vmLaneClearPoint, vmLanePathHits, vmAiYieldRoute, vmAiSetAttack, vmSmallChooseSet, vmSoloBrain };
 }

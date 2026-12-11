@@ -56,7 +56,8 @@ export function judgeTouch(M, t) {
   const sim = !block && t.with != null && t.with !== id, n0 = sim ? 2 : 1, last = sim ? t.with : id;
   if (team === M.touch.team) {
     if (block) { M.touch.last = id; M.touch.blk = true; return { ok: true, block: true, sameTeamBlock: true }; }
-    if (M.touch.last === id && !M.touch.blk) return { fault: FAULT.DOUBLE, loser: team };
+    // 2026-12-11 使用者：1 打 1（隊上只有一個人）可以自己連續碰，接→舉給自己→扣；一樣最多 3 下
+    if (M.touch.last === id && !M.touch.blk && !(M.team && M.team[team] && M.team[team].length === 1)) return { fault: FAULT.DOUBLE, loser: team };
     M.touch.n += n0; M.touch.last = last; M.touch.blk = false;
     if (M.touch.n > 3) return { fault: FAULT.FOUR, loser: team };
   } else {
