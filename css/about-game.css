@@ -63,4 +63,14 @@ html #about-game .ag-dots i { width: 8px; height: 8px; border-radius: 50%; backg
 html #about-game .ag-dots i.on { width: 20px; border-radius: 4px; background: var(--po-sun); }
 html #about-game .ag-count { min-width: 44px; text-align: right; color: var(--pl-mute); font-size: 12px; }
 html.m-touch #about-game .ag-slide figcaption { font-size: 14px; line-height: 1.6; }
+/* 12-12 使用者「把關於遊戲整個頁面拉大」：視窗寬到 1180、高到 860；電腦版大廳 body 有 zoom（例：1.12），--agz＝那個倍率（js/about-game.js 開啟時設），不除的話會超出螢幕；左邊清單窄一點，內容區大 */
+html #about-game { width: min(1180px, calc(100vw / var(--agz, 1) - 32px)); max-height: min(860px, calc(100dvh / var(--agz, 1) - 24px)); }
+html #about-game .ag-layout { grid-template-columns: 220px 1fr; height: min(760px, calc(100dvh / var(--agz, 1) - 100px)); max-height: none; }
+html #about-game .ag-detail { padding: 20px 26px; }
+/* 故事圖：大視窗時圖不要高到把字擠出去 → 圖最多佔內容區高度扣掉字和按鈕的空間，比例不對就留黑邊 */
+html #about-game .ag-slide img { max-height: calc(min(760px, 100dvh / var(--agz, 1) - 100px) - 250px); object-fit: contain; }
+html #about-game .ag-slide figcaption { font-size: 16px; }
+/* 「影片也可變成左右放」：兩支並排，窄螢幕才上下 */
+html #about-game .ag-videos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+@media (max-width: 600px) { html #about-game .ag-layout { grid-template-columns: 1fr; height: min(80dvh, 640px); } html #about-game .ag-videos { grid-template-columns: 1fr; } html #about-game .ag-detail { padding: 14px 16px; } }
 @media (max-height: 520px) { html #about-game .ag-slide img { aspect-ratio: auto; height: 30vh; } html #about-game .ag-detail h3 { margin-bottom: 6px; } }
