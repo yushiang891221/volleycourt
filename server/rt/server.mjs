@@ -15,6 +15,7 @@ import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite } from 
 import { recordFor } from '../shared/match-record.mjs';
 import { pruneChats, nextChatWeek } from '../shared/chat-week.mjs';
 import { rankView, tierOf, PLACEMENT_GAMES, rankedSpeed } from '../../js/ranks.js';
+import { maskText } from '../../js/profanity.js';   // 12-11 髒話過濾：大廳留言、房名打星號（網頁收到也會再過一次）
 import { createBotLadder } from '../shared/bot-ladder.mjs';
 import { cardFor, STYLES } from '../../engine/ai-brain.js';
 
@@ -444,7 +445,7 @@ const L = {
       if (now - p.chatAt < 1000 || this.data.chatRates.some(r => r.player === p.player)) return fail('留言太頻繁，每秒最多一則');
       this.data.chatRates.push({ player: p.player, at: now });
       p.chatAt = now; this.freshWeek(now);
-      const chat = { id: p.id, name: p.name, text, at: now, ...(ADMINS.has(p.player) ? { gm: 1 } : {}) }; this.data.chats.push(chat); this.data.chats = this.data.chats.slice(-50);
+      const chat = { id: p.id, name: p.name, text: maskText(text), at: now, ...(ADMINS.has(p.player) ? { gm: 1 } : {}) }; this.data.chats.push(chat); this.data.chats = this.data.chats.slice(-50);
       this.save(); this.cast({ k: 'chat', chat }); return;
     } else if (m.k === 'create') {
       if (this.data.rooms.some(r => r.hostPlayer === p.player && !r.hidden) || now - p.createAt < 3000) return fail('開房太頻繁，請稍後再試');
@@ -454,7 +455,7 @@ const L = {
       if (m.password != null && (typeof m.password !== 'string' || [...m.password].length > 30)) return fail('密碼最多 30 字');
       p.createAt = now;
       const salt = random(), passwordHash = m.password ? hash(salt, m.password) : '';
-      const r = { no: this.data.next++, name, mode: m.mode, code: random(), salt, passwordHash, count: 1, status: 'waiting', host: p.id, hostToken: p.token, hostPlayer: p.player, hostName: p.name, latency: null, lastBeat: now, hidden: false, members: [] };
+      const r = { no: this.data.next++, name: maskText(name), mode: m.mode, code: random(), salt, passwordHash, count: 1, status: 'waiting', host: p.id, hostToken: p.token, hostPlayer: p.player, hostName: p.name, latency: null, lastBeat: now, hidden: false, members: [] };
       this.data.rooms.push(r); this.admit(ws, p, r, true);
     } else if (m.k === 'join' || m.k === 'quick') {
       const r = m.k === 'quick' ? this.data.rooms.filter(r => !r.hidden && r.status === 'waiting' && !r.passwordHash && Math.max(r.count, r.members.length) < 20 && (!m.mode || m.mode === 'all' || r.mode === m.mode)).sort((a, b) => b.count - a.count || a.no - b.no)[0] : room();
