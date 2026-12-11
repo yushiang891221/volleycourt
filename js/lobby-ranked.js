@@ -165,7 +165,7 @@ function zoomGoal(n, W) {
     return d > 0 ? Math.max(1, Math.min(z, (sy * H - top) / d)) : z;
   };
   if (n <= 1) { const fy = low ? 0.62 : 1.3; return { z: cap(S[0][0], fy, S[0][1], 0.5, 2.7), fx: S[0][0], fy, fz: S[0][1], sx: mid, sy: 0.5 }; }   /* 膝蓋以上的特寫（坐著＝整個人） */
-  if (n === 2) { const fx = (S[0][0] + S[1][0]) / 2, fz = (S[0][1] + S[1][1]) / 2, fy = low ? 0.62 : 1.05; return { z: cap(fx, fy, fz, 0.53, 1.75), fx, fy, fz, sx: mid, sy: 0.53 }; }
+  if (n === 2) { const one = !low && (sit(0) || sit(1)), fx = (S[0][0] + S[1][0]) / 2, fz = (S[0][1] + S[1][1]) / 2, fy = low ? 0.62 : one ? 0.85 : 1.05; return { z: cap(fx, fy, fz, 0.53, one ? 1.45 : 1.75), fx, fy, fz, sx: mid, sy: 0.53 }; }   /* 12-11 一站一坐：對準兩人中間的高度、少放大一點，坐著的人才不會掉到畫面最下面 */
   return { z: 1 };
 }
 function zoomFor(n, now = false) {
@@ -302,6 +302,14 @@ function summary(prog = P.cachedProgress() || {}) {
   const track = mk('span', 'ms-bar'); track.append(fill); bar.append(track, mk('em', '', `經驗 ${exp} / ${P.EXP_PER_LEVEL}`));
   main.append(mk('span', 'ms-name', nick()), mk('span', 'ms-title', title), bar);
   el.replaceChildren(lv, main, mk('span', 'ms-coin', `🪙 ${prog.coins || 0}`));
+  // 12-11 使用者：經驗、金幣增加時數字跳上去（從上一次的數字數上來，經驗條也慢慢長）
+  const was = summary.last; summary.last = { exp, coins: prog.coins || 0, lv: P.levelOf(prog.exp || 0) };
+  if (was && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const count = (node, from, to, fmt) => { if (!(to > from)) return; const t0 = performance.now(), D = 900; node.classList.add('hud-pop');
+      const step = (t) => { const k = Math.min(1, (t - t0) / D), e = 1 - (1 - k) ** 3; node.textContent = fmt(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(step); else node.classList.remove('hud-pop'); }; requestAnimationFrame(step); };
+    if (was.lv === summary.last.lv) { count(bar.querySelector('em'), was.exp, exp, (v) => `經驗 ${v} / ${P.EXP_PER_LEVEL}`); if (exp > was.exp) { fill.style.width = Math.min(100, was.exp / P.EXP_PER_LEVEL * 100) + '%'; requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = Math.min(100, exp / P.EXP_PER_LEVEL * 100) + '%'; })); } }
+    count(el.querySelector('.ms-coin'), was.coins, summary.last.coins, (v) => `🪙 ${v}`);
+  }
 }
 if (demo === '2' || demo === '6') members = Array.from({ length: Number(demo) }, (_, i) => ({ id: `demo-${i}`, name: i ? ['小晴', '阿哲', '小宇', '可可', '阿凱'][i - 1] : nick(), rating: 1000 + i * 650, tier: ['新手', '新手', '野場小白', '野場小白', '野場NPC', '野場NPC'][i], isLeader: i === 0, look: myLookCode() }));
 setMode(mode); selectPage(location.hash === '#lobby' ? 'home' : read('po.lobby.page', 'home')); summary();

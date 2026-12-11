@@ -29,6 +29,8 @@ body { min-width: 0; }
 /* 2026-12-10 照片放到 ::before：js/lobby-ranked.js 照鏡頭拉近的倍數設 --bg-size／--bg-pos（跟 3D 同一個裁切），放大時稍微糊一點 */
 #home-page::before { content:''; position:absolute; inset:-12px; z-index:-1; pointer-events:none; filter:blur(var(--bg-blur, 0px)); background:linear-gradient(180deg, rgba(11,27,58,.3), rgba(11,27,58,.05) 45%, rgba(11,27,58,.25)), url('../assets/img/lobby-net.jpg?v=2') no-repeat; background-size:auto, var(--bg-size, cover); background-position:0 0, var(--bg-pos, center 85%); background-origin:content-box; padding:12px; }
 body.lobby-gym #home-page::before { display:none; }
+/* 2026-12-11 背景改 3D 環繞（js/lobby-court.js）：載好之後照片拿掉，只留一層很淡的上下暗角讓字看得清楚 */
+#home-page.pano-on::before { background:linear-gradient(180deg, rgba(8,14,28,.45), rgba(8,14,28,0) 22%, rgba(8,14,28,0) 70%, rgba(8,14,28,.5)); filter:none; z-index:2; inset:0; }
 #party-stage canvas, #party-slots { position:absolute; width:100%; height:100%; inset:0; }
 #party-stage canvas { z-index:1; }
 #party-slots { pointer-events:none; }

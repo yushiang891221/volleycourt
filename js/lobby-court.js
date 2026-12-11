@@ -152,6 +152,42 @@ function ballMesh() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(BALL_VIS_R, 40, 26), makeBallMaterial(loadBallTextures())); m.castShadow = true; return m;
 }
 
+// ---- 2026-12-11 大廳背景改 3D（使用者：畫面鋪滿、背景模糊、鏡頭慢慢繞人；之後還有沙灘、田裡的場地 → 背景跟著場地換）
+//   遠的：場地的環繞照片（從遊戲裡拍的，拍照點＝大廳鏡頭 SHOT），貼在「地面投影」的天球上：照片裡的地板攤平在 y＝0，人的腳、影子都踩得準
+//   近的清楚、遠的模糊（同一張照片先做一張糊的，照距離混）；整個背景繞著人慢慢左右轉，看起來像鏡頭在繞
+//   換場地＝換照片：assets/img/lobby/pano-<場地>.jpg（電腦 4096×2048、手機 -m 2048×1024）
+export const LOBBY_VENUE = 'gym';
+const PIVOT = new THREE.Vector3(-7.5, 0, 0);   // 繞這一點轉（自己站的位置附近）
+function groundSky(height, radius) {   // three.js GroundedSkybox 同一套算法：下半球照拍照高度攤平成地板
+  const geo = new THREE.SphereGeometry(radius, 128, 64); geo.scale(1, 1, -1);
+  const pos = geo.attributes.position, v = new THREE.Vector3(), y1 = -height * 1.5;
+  for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); if (v.y < 0) { v.multiplyScalar(v.y < y1 ? -height / v.y : 1 - (v.y * v.y) / (3 * y1 * y1)); v.toArray(pos.array, i * 3); } }
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { mapS: { value: null }, mapB: { value: null }, pivot: { value: PIVOT.clone() }, blurK: { value: 1 }, gain: { value: 1.04 }, ready: { value: 0 } },
+    depthWrite: false, toneMapped: false,
+    vertexShader: 'varying vec3 vDir; varying vec3 vW; void main(){ vDir = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform sampler2D mapS; uniform sampler2D mapB; uniform vec3 pivot; uniform float blurK; uniform float gain; uniform float ready; varying vec3 vDir; varying vec3 vW;
+      void main(){ vec3 d = normalize(vDir); vec2 uv = vec2(atan(d.x, -d.z) / 6.2831853 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.1415927 + 0.5);
+        float far = max(smoothstep(5.0, 14.0, length(vW.xz - pivot.xz)), smoothstep(0.3, 2.5, vW.y)) * 0.85;   // 人附近的地板清楚，遠處、牆、天花板糊
+        vec4 c = mix(texture2D(mapS, uv), texture2D(mapB, uv), far * blurK); c.rgb *= gain;
+        float l = dot(c.rgb, vec3(0.299, 0.587, 0.114)); c.rgb = mix(vec3(l), c.rgb, 1.12); c.rgb = (c.rgb - 0.5) * 1.12 + 0.5; c.rgb *= 1.0 - far * 0.28;   // 遠處暗一點、顏色飽和一點：不像起霧，人比較跳出來
+        gl_FragColor = vec4(mix(vec3(0.043, 0.106, 0.227), c.rgb, ready), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const m = new THREE.Mesh(geo, mat); m.renderOrder = -10; m.frustumCulled = false; return m;
+}
+function blurCopy(img, px) {   // 糊的那一張：縮小再模糊（比照片小 4 倍就夠）
+  const c = document.createElement('canvas'); c.width = Math.max(256, img.width >> 2); c.height = c.width >> 1;
+  const g = c.getContext('2d'); g.filter = `blur(${px}px)`; g.drawImage(img, -px * 2, -px * 2, c.width + px * 4, c.height + px * 4);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function glowTexture() {   // 人背後的光：暖色、中間亮、往外淡掉
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');   // 正方形畫圓、平面拉長成橢圓：邊緣一定是 0，不會看到方框
+  const r = g.createRadialGradient(128, 128, 2, 128, 128, 128); r.addColorStop(0, 'rgba(255,220,160,.85)'); r.addColorStop(0.3, 'rgba(255,184,28,.4)'); r.addColorStop(0.7, 'rgba(255,120,40,.08)'); r.addColorStop(1, 'rgba(255,120,40,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
 export function lobbyCourt(old) {
   const canvas = document.createElement('canvas'); canvas.className = old.className; canvas.setAttribute('aria-label', old.getAttribute('aria-label') || ''); old.replaceWith(canvas);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -168,6 +204,17 @@ export function lobbyCourt(old) {
   fill.position.set(-40, 30, -30); scene.add(sun, sun.target, fill);
   // 2026-12-10 大廳特寫：人背後（球網那邊）打一道暖色亮邊，把人從背景切出來
   const rim = new THREE.DirectionalLight(0xffcf94, 1.6); rim.position.set(-2.5, 4.5, 2.2); rim.target.position.set(-7.4, 1.1, 0); scene.add(rim, rim.target);
+  // 3D 背景（照片載好前是深藍，載好淡入）
+  const env = new THREE.Group(); env.position.copy(PIVOT); scene.add(env);
+  const sky = groundSky(SHOT.y, 30); sky.position.set(SHOT.x - PIVOT.x, SHOT.y, -PIVOT.z); env.add(sky);
+  const skyU = sky.material.uniforms, mobileTex = matchMedia('(pointer: coarse)').matches;
+  let skyT0 = 0;
+  new THREE.TextureLoader().load(`assets/img/lobby/pano-${LOBBY_VENUE}${mobileTex ? '-m' : ''}.jpg?v=1`, (t) => {
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; skyU.mapS.value = t; skyU.mapB.value = blurCopy(t.image, mobileTex ? 5 : 8); skyT0 = performance.now();
+    canvas.closest('#home-page')?.classList.add('pano-on'); changed();
+  });
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.3 }));
+  glow.renderOrder = -5; scene.add(glow);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.ShadowMaterial({ opacity: 0.34 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(-6, 0.002, 0); floor.receiveShadow = true; scene.add(floor);
   const flat = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.visible = false; scene.add(m); return m; };
@@ -238,6 +285,13 @@ export function lobbyCourt(old) {
       if (s) { const at = party[i]?._at || s; b.position.set(at.x, 0.004, at.z); r.position.set(s.x, 0.005, s.z); }
     }
     selfRing.visible = !!(spots[0] && party[0]); if (spots[0]) selfRing.position.set(spots[0].x, 0.006, spots[0].z);
+    // 背景：照片淡入、慢慢左右擺（約 26 秒一趟、±9 度），像鏡頭繞著人；減少動態效果時不擺
+    if (skyU.mapS.value) skyU.ready.value = Math.min(1, (now - skyT0) / 600);
+    env.rotation.y = still.matches ? 0 : 0.16 * Math.sin((now / 1000) * (Math.PI * 2 / 26));
+    // 人背後的光：照在場上的人中間，寬度跟著人數
+    const on = spots.filter((s, i) => s && party[i]); glow.visible = on.length > 0;
+    if (on.length) { const xs = on.map(s => s.x), zs = on.map(s => s.z), w = Math.max(2.6, Math.max(...zs) - Math.min(...zs) + 2.2);
+      glow.position.set(Math.max(...xs) + 1.6, 1.45, (Math.max(...zs) + Math.min(...zs)) / 2); glow.scale.set(w, 3.6, 1); glow.lookAt(camera.position.x, 1.45, camera.position.z); }
     party.forEach((a, i) => { a.g.visible = !!spots[i]; if (a._ball) a._ball.visible = false; if (spots[i]) { if (!a._mode) for (let n = 0; n < 4; n++) { pose(i, now, dt); syncReal(a, dt); seatPelvis(a, a._seatType, a._seat || 0); }   /* 手的位置照身體上一次的位置算：第一次出現先算幾次，不會閃一下沒擺好的樣子 */ pose(i, now, dt); syncReal(a, dt); seatPelvis(a, a._seatType, a._seat || 0); aimHands(a, a._handW || 0); holdBall(a); } });
     renderer.render(scene, camera);
   }
@@ -246,7 +300,7 @@ export function lobbyCourt(old) {
     raf = requestAnimationFrame(loop);
     if (document.hidden || !canvas.clientWidth || !canvas.clientHeight || GLC.isContextLost()) { dirty = true; last = now; return; }   /* 被收回時不畫（畫了 three.js 讀不到編譯結果會丟錯），還回來再畫 */
     const moving = acts.some(Boolean) || (!still.matches && !document.querySelector('dialog[open]'));
-    if (!dirty && ((!moving && now > settle) || now - last < 32)) return;
+    if (!dirty && ((!moving && now > settle && skyU.ready.value >= 1) || now - last < 32)) return;
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; draw(now, dt);
   }
   raf = requestAnimationFrame(loop);
@@ -284,7 +338,8 @@ export function lobbyCourt(old) {
     redraw() { dirty = true; },
     dispose() {
       dead = true; cancelAnimationFrame(raf);
-      for (const g of [floor.geometry, blobGeo, selfRing.geometry, spotGeo]) g.dispose();
+      for (const g of [floor.geometry, blobGeo, selfRing.geometry, spotGeo, sky.geometry, glow.geometry]) g.dispose();
+      skyU.mapS.value?.dispose(); skyU.mapB.value?.dispose(); sky.material.dispose(); glow.material.map.dispose(); glow.material.dispose();
       for (const m of [floor.material, blobMat, selfRing.material, spotMat]) m.dispose();
       ballSrc.geometry.dispose(); ballSrc.material.map.dispose(); ballSrc.material.normalMap.dispose(); ballSrc.material.roughnessMap.dispose(); ballSrc.material.dispose(); blobMat.map.dispose(); renderer.dispose(); renderer.forceContextLoss();
     },

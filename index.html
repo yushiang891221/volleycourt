@@ -10,6 +10,7 @@
   <script src="js/mobile-gate.js" data-fit="820" data-fit-h="360"></script>
   <link rel="stylesheet" href="css/lobby-mobile.css?v=1211d">
   <script src="js/lobby-mobile.js" defer></script>
+  <script src="js/lobby-hud.js?v=1211a" defer></script><!-- 12-11 電腦版大廳：3D 鋪滿、東西半透明浮在上面（css/lobby-hud.css） -->
   <title>Play One｜遊戲大廳</title>
   <!-- 12-09 貼網址時的預覽（LINE、Discord、FB、IG 等）：圖要 1200×630、網址要完整 https -->
   <meta name="description" content="開網頁就能玩，和朋友一起打排球。">
@@ -40,9 +41,9 @@
 <link rel="stylesheet" href="css/theme-playone.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
 <link rel="stylesheet" href="css/about-game.css">
-<link rel="stylesheet" href="css/lobby-ranked.css?v=1211b">
+<link rel="stylesheet" href="css/lobby-ranked.css?v=1211e">
   <script type="importmap">{"imports":{"three":"/js/vendor/three-0.160.0/build/three.module.js","three/addons/":"/js/vendor/three-0.160.0/examples/jsm/"}}</script>
-  <script type="module" src="js/lobby-ranked.js?v=1211d"></script>   <!-- 要在 importmap 後面：Safari 遇到 importmap 前已經開始載的模組，整張對照表都不認（2026-11-24 手機「three」載不到） -->
+  <script type="module" src="js/lobby-ranked.js?v=1211e"></script>   <!-- 要在 importmap 後面：Safari 遇到 importmap 前已經開始載的模組，整張對照表都不認（2026-11-24 手機「three」載不到） -->
   <script src="js/settings.js" defer></script>
   <script src="js/lobby-client.js" defer></script>
   <script src="js/intro.js" defer></script>
@@ -54,6 +55,7 @@
   <script src="js/room-options.js" defer></script>
   <script src="js/lobby-guide.js" defer></script>
   <script src="js/bgm.js" defer></script>
+  <link rel="stylesheet" href="css/lobby-hud.css?v=1211a">
   <link rel="stylesheet" href="css/ui-tune.css"><!-- 12-08 管理平台「介面調整」產生的（電腦／手機各元件大小位置），要放最後 -->
   <script src="js/ui-tune-items.js" defer></script><!-- 12-08 管理平台「介面調整」新增的文字／圖片 -->
   <script src="js/maint-banner.js?v=1210" defer></script><!-- 12-10 維護倒數（過了時間自己不顯示） -->
