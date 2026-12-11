@@ -334,7 +334,7 @@ html.po-hud-m .m-topbar .lobby-tabs button { position: relative; isolation: isol
 html.po-hud-m .m-topbar .lobby-tabs button::before { display: block !important; content: '' !important; position: absolute; inset: 0; z-index: -1; background: rgba(255, 244, 223, .06); clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%); -webkit-clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%); }
 html.po-hud-m .m-topbar .lobby-tabs button[aria-current="page"]::before { background: var(--po-sun, #FFB81C); }
 html.po-hud-m .m-topbar .lobby-tabs button + button { margin-left: -15px; }   /* 斜邊疊 18px、留 3px 細縫 */
-html.po-hud-m .m-topbar .lobby-tabs button::after { display: none !important; }
+html.po-hud-m .m-topbar .lobby-tabs button::after, html.po-hud-m .m-topbar .lobby-tabs button[aria-current="page"]::after { display: none !important; }   /* 12-11 使用者「大廳多一角」＝舊的選中底線（::after，選擇器比較強）還在，凸出斜切外 */
 html.po-hud-m .m-topbar .lobby-tabs button[aria-current="page"] { background: none !important; color: var(--po-ink, #101723) !important; text-shadow: none !important; }
 html.po-hud-m .m-tb-right { flex: 0 0 auto; position: relative; isolation: isolate; gap: 0; padding: 0 4px 0 22px; }
 html.po-hud-m .m-tb-right::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(30, 148, 137, .92), rgba(20, 115, 107, .86)); clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%); }
