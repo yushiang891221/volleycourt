@@ -130,7 +130,7 @@ export function createAi(G) {
     { const v0 = Math.hypot(a.vx, a.vz); const c = G.staCfg(); if (v0 > 3.6 && a.y <= 0 && !(a.dashT > G.VM.t)) a.sta = Math.max(0, (a.sta ?? 1) - G.staCost('sprint', a.id) * 0.6 * dt); else a.sta = Math.min(1, (a.sta ?? 1) + ((G.VM.phase === 'rally' ? (v0 < 0.5 ? c.regStill : c.regMove) : c.regDead) / 100) * dt); }   // AI 體力：全速跑會耗、停下來慢慢回
     const dashK = a.dashT > G.VM.t ? 1.35 : 1;   // 道具模式衝刺鞋（a.dashT＝穿到什麼時候，07-z-fun-items2／server host.mjs 設）：跑快 35%、不耗體力
     const spMax = aiLv(a).speed * dashK * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1));   // 累了跑比較慢
-    const nav = vmExtNav(a, sd, vmAiYieldRoute(a)), x0 = a.x * sd;
+    const nav = vmAvoidBodies(a, vmExtNav(a, sd, vmAiYieldRoute(a))), x0 = a.x * sd;
     const dx = nav.x - a.x, dz = nav.z - a.z, d = Math.hypot(dx, dz), sp = d > 0.05 ? (a.run ? Math.max(spMax, 4.8 * dashK * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1))) : Math.min(spMax, d * 5)) : 0, kk = 1 - Math.exp(-dt * (a.run ? 12 : 9));   // 助跑：不減速一路衝到起跳點
     if (a.kt > 0) { a.kt -= dt; if (a.y <= 0) { const fr = Math.exp(-dt * 4); a.vx *= fr; a.vz *= fr; } }   // 被撞開：站不穩的這一下不能控制，慢慢停住
     else if (a.y <= 0) {   /* 2026-12-06 起步要時間：以前 0.1 秒就到全速（像瞬間移動，重扣幾乎都救得到）；改成加速度上限，快的人起步也比較快（助跑不限） */
@@ -935,6 +935,21 @@ export function createAi(G) {
     const path = { a, b }, side = (p, q, r) => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
     const crosses = side(a, b, lane.a) * side(a, b, lane.b) < 0 && side(lane.a, lane.b, a) * side(lane.a, lane.b, b) < 0;
     return crosses || Math.min(vmLaneProject(a, lane).d, vmLaneProject(b, lane).d, vmLaneProject(lane.a, path).d, vmLaneProject(lane.b, path).d) < lane.r;
+  }
+  // 12-11 使用者：真人接噴，電腦隊友連跑都不跑——真人站在電腦和球中間，電腦直直撞上去被「人撞人」彈開（站不穩 0.3 秒），一直撞一直彈，看起來像沒在跑
+  //   跑的路上（前方 2.2 m 內、左右 0.75 m 內）有真人 → 先繞到那個人旁邊 0.9 m，過了再直直跑向目標；助跑、空中不繞
+  function vmAvoidBodies(a, nav) {
+    const d0 = Math.hypot(nav.x - a.x, nav.z - a.z); if (d0 < 0.6 || a.run || a.y > 0.05) return nav;
+    const ux = (nav.x - a.x) / d0, uz = (nav.z - a.z) / d0; let best = null;
+    for (const id of [...G.VM.team[0], ...G.VM.team[1]]) {
+      if (id === a.id || G.VM.ai.has(id)) continue; const q = G.vmPos(id); if (!q) continue;   // 只繞真人（電腦之間照以前：全電腦 6 打 6 試過連電腦一起繞，人擠的時候繞路反而來不及接）
+      const rx = q.x - a.x, rz = q.z - a.z, along = rx * ux + rz * uz, lat = -rx * uz + rz * ux;   // along＝往目標方向多遠、lat＝偏左右多少
+      if (along < 0.15 || along > Math.min(d0 - 0.3, 2.2) || Math.abs(lat) > 0.75) continue;
+      if (!best || along < best.along) best = { q, along, lat };
+    }
+    if (!best) return nav;
+    const s = best.lat >= 0 ? -1 : 1;   // 繞到人的另一邊（人偏左就從右邊過）
+    return { x: best.q.x - uz * s * 0.9 + ux * 0.3, z: best.q.z + ux * s * 0.9 + uz * 0.3 };
   }
   function vmAiYieldRoute(a) {
     const goal = { x: a.tx, z: a.tz }, P = G.VM.poss[a.team];
