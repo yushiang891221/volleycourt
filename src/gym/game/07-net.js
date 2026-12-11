@@ -740,6 +740,7 @@ function realSync() {
   }
 }
 function refreshPeerAppearance(p2) {
+  (NET.looks ||= new Map()).set(p2.id, { ch: p2.ch, tj: p2.tj || null, c: p2.c });   // 12-11：記下他最後的外觀，斷線後電腦代打用他的角色（vmSubAi）
   const kit = teamKit(VM.on ? vmTeamOf(p2.id) : -1);
   const tj = tjOk(p2.tj), tjKey = tj ? JSON.stringify(tj) : '';   // WEB-010 球隊球衣；12-07 比賽中也穿自己的球衣
   if (p2.av.gameKit === kit && p2.avCode === p2.ch && (p2.avTj || '') === tjKey) return;

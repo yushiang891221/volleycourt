@@ -122,10 +122,11 @@ export class MatchHost {
       if (!this.unsubAi(from, !!d?.fresh)) {
         // 12-11：還不能換回（剛換回又斷，要等久一點）→ 再告訴他一次「你現在是電腦代打」：網頁斷線時漏掉 e:'sub' 會以為自己還在打（擊球都不算），
         //   收到才會停下來、每 4 秒問一次（vmAskBack）。別人的網頁已經把他當電腦，收到不會怎樣
-        const VM = this.g.VM; if (VM.on && VM.phase !== 'over' && VM.ai.has(from)) this.publish('vm', { e: 'sub', id: from, name: VM.names[from], team: VM.team?.[0]?.includes(from) ? 0 : 1 });
+        const VM = this.g.VM; if (VM.on && VM.phase !== 'over' && VM.ai.has(from)) this.publish('vm', { e: 'sub', id: from, name: VM.names[from], team: VM.team?.[0]?.includes(from) ? 0 : 1, look: this.looks?.get(from) || null });
         return;
       }
     }
+    if (t === 'st' && d && typeof d === 'object') this.noteLook(from, d);
     if (t === 'match-frame-ack') {
       const sent = this.frameTimes.get(d?.frame), now = performance.now();
       if (this.frameAcks?.has(from) && d?.session === this.g.VM.wire?.session && sent != null && now - sent < 2500) this.frameAcks.set(from, now);
@@ -180,6 +181,13 @@ export class MatchHost {
     const near = hist.length ? Math.min(...hist.map(h => Math.hypot(...h.p.map((n, i) => n - d.ball.p[i])))) : null;
     this.log('claim', JSON.stringify({ from, kind: d.kind, phase: g.VM.phase, session: d.session === w?.session, round: [d.round, w?.order.round], base: [d.base, w?.order.seq], atAge: Math.round(now - d.at), hist: hist.length, near, peer: peer ? Math.hypot(peer.x - d.ball.p[0], peer.z - d.ball.p[2]).toFixed(2) : null, team: g.VM.team[0].includes(from) ? 0 : g.VM.team[1].includes(from) ? 1 : -1 }));
   }
+  // 12-11 使用者：「接管應該是要接管我的角色繼續玩」→ 記下每個真人最後的外觀（角色代碼、球衣），電腦代打時大家的畫面用他自己的角色
+  noteLook(id, d) {
+    const L = (this.looks ||= new Map()), o = L.get(id) || {};
+    if (d.ch != null && JSON.stringify(d.ch).length < 600) o.ch = d.ch;
+    if ('tj' in d && (d.tj == null || JSON.stringify(d.tj).length < 1500)) o.tj = d.tj || null;
+    L.set(id, o);
+  }
   // 斷線太久的真人改由電腦接手（同一個代號、同一個位置，比賽繼續；他本人算中途離開）。網頁收到 vm／e:'sub' 就把他換成電腦
   subAi(id) {
     const g = this.g, VM = g.VM; this.frameAcks?.delete(id); this.missAt.delete(id);
@@ -191,9 +199,10 @@ export class MatchHost {
     const a = { id, team, name, color: '#8B8D98', ch: VM.chars?.[id] || null, av, tag: { position: { set() {} }, element: {} }, x, z, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: x, tz: z };
     const rk = this.rkT ? +this.rkT[team] : 0; if (rk > 0) a.rk = Math.min(1, rk);
     VM.ai.set(id, a); VM.names[id] = name; g.NET.peers.delete(id); this.subbed.add(id);
-    if (VM.startData) VM.startData.subs = { ...(VM.startData.subs || {}), [id]: name };   // 重新整理、晚進來的人也知道他是電腦
+    const look = this.looks?.get(id) || null;
+    if (VM.startData) { VM.startData.subs = { ...(VM.startData.subs || {}), [id]: name }; if (look) VM.startData.subLooks = { ...(VM.startData.subLooks || {}), [id]: look }; }   // 重新整理、晚進來的人也知道他是電腦（用他的角色）
     if (VM.wire) VM.wire.dirty = true; g.NET.forceSt = true;
-    this.publish('vm', { e: 'sub', id, name, team });
+    this.publish('vm', { e: 'sub', id, name, team, look });
     this.log('ai takeover', JSON.stringify({ id, sc: VM.sc, sets: VM.sets }));
     try { this.onSub?.(id); } catch (e) { this.log('onSub error', e && e.message); }
   }
@@ -209,6 +218,7 @@ export class MatchHost {
     const name = info?.name || String(VM.names[id] || '球友').replace(/（電腦）$/, ''); VM.names[id] = name;
     if (info?.peer) { const [x, z] = g.vmW ? g.vmW(a.x, a.z) : [info.peer.x, info.peer.z]; Object.assign(info.peer, { x, z, vx: 0, vz: 0, buf: [] }); g.NET.peers.set(id, info.peer); }
     if (VM.startData?.subs) { delete VM.startData.subs[id]; if (!Object.keys(VM.startData.subs).length) delete VM.startData.subs; }
+    if (VM.startData?.subLooks) { delete VM.startData.subLooks[id]; if (!Object.keys(VM.startData.subLooks).length) delete VM.startData.subLooks; }
     this.frameAcks?.set(id, performance.now() + BACK_GRACE); this.missAt.delete(id);
     if (VM.wire) VM.wire.dirty = true; g.NET.forceSt = true;
     this.publish('vm', { e: 'unsub', id, name, p: [+a.x.toFixed(2), +a.z.toFixed(2)] });   // p：代打的電腦剛剛站的位置（球場座標），他的網頁重新開賽後站回那裡（12-11：以前沒放回場上）
