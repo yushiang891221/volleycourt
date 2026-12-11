@@ -7,6 +7,7 @@ import { decodeJersey, PALETTE, CUTS } from './jersey.js';
 import { BALLS, TEST_SITE, WEEK_ON, myBall, setMyBall, weekGot } from './ball-look.js';
 import { LIMITED_TEES } from './jersey-limited.js';
 import { SPRAYS, drawSpray, mySpray, setMySpray, ownedSprays } from './spray.js';
+import { safeRenderer, idleRenderer } from './gl-safe.js';
 
 let editing = false;
 export function editAppearance(mode = 'edit') {
@@ -35,23 +36,27 @@ export function editAppearance(mode = 'edit') {
   });
 }
 
-let previewQ = Promise.resolve(), previewR = null;
+let previewQ = Promise.resolve();
 export function preview(img, code = myLookCode(), opt = {}) {   // opt：ang＝轉幾度（弧度）、w／h＝圖片大小
   previewQ = previewQ.then(() => previewNow(img, code, opt)).catch((e) => console.warn('[角色預覽]', e));
   return previewQ;
 }
 // 預覽畫面的燈：跟建角色畫面一樣（AgX＋柔和燈）。新角色材質本身有補亮（REAL_LIGHT，給較暗的球館用），用原本的強燈會過曝成一片白
 const toneOf = (r) => { r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.05; };
+// 12-11 iPad 顯示記憶體：畫小圖的 renderer 用到才建、閒置 8 秒釋放；建失敗不會在畫面還回來時丟錯（js/gl-safe.js）
+const smallR = (size) => idleRenderer(() => { const r = safeRenderer(THREE, { antialias: true, preserveDrawingBuffer: true }); if (size) r.setSize(size, size); r.outputColorSpace = THREE.SRGBColorSpace; toneOf(r); return r; });
+const PREVIEW_R = smallR(0), SHOT_R = smallR(200);
 function previewLights(scene) {
   scene.add(new THREE.HemisphereLight('#FFF6EA', '#A98458', 1.5));
   const sun = new THREE.DirectionalLight('#FFFFFF', 2.3); sun.position.set(2.5, 6, 4); scene.add(sun);
   const fill = new THREE.DirectionalLight('#FFE6CC', 0.8); fill.position.set(-3, 2, 3); scene.add(fill);
 }
-async function previewNow(img, code, opt) {
+const previewNow = (img, code, opt) => PREVIEW_R.use((getR) => previewDraw(img, code, opt, getR));
+async function previewDraw(img, code, opt, getR) {
   if (!img.isConnected && !opt.offscreen) return;
   await Promise.all([preloadAvatars(), preloadReal()]).catch(() => {});
   const W = opt.w || 240, H = opt.h || 300;
-  if (!previewR) { previewR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); previewR.outputColorSpace = THREE.SRGBColorSpace; toneOf(previewR); }
+  const previewR = getR();
   previewR.setSize(W, H);
   const scene = new THREE.Scene(); scene.background = new THREE.Color(opt.bg || '#0B362B');   /* Play One 風格：深綠底 */
   previewLights(scene);
@@ -74,14 +79,15 @@ const SHOT_CAM = {   // [相機位置, 看的點]（角色站在原點、面向 
   torso: [[0.25, 1.05, 1.7], [0, 0.98, 0]], torsoBack: [[-0.25, 1.05, -1.7], [0, 0.98, 0]], hat: [[0.3, 1.62, 1.15], [0, 1.5, 0]], phones: [[0.55, 1.56, 0.85], [0, 1.5, 0]], glasses: [[0.15, 1.46, 0.75], [0, 1.44, 0]],
   neck: [[0.2, 1.35, 0.9], [0, 1.27, 0]], wrist: [[0.85, 0.72, 0.95], [0.3, 0.6, 0]], knee: [[0.3, 0.45, 1.2], [0, 0.38, 0]],
 };
-const SHOT_CACHE = new Map(); let shotR = null;
-async function renderShot(shot) {
+const SHOT_CACHE = new Map();
+const renderShot = (shot) => SHOT_R.use((getR) => shotDraw(shot, getR));
+async function shotDraw(shot, getR) {
   const look = decodeLook(myLookCode()); let kit = readWornJersey() || 'orange';
   if (shot.at === 'torso' || shot.at === 'torsoBack') { if (shot.tee != null) kit = { tee: shot.tee }; else if (shot.design) kit = { design: shot.design }; else { kit = 'orange'; look.top = shot.top; } }
   else if (shot.item === 'knee') look.knee = shot.value;
   else look.eq = { ...(look.eq || {}), [shot.item]: shot.value };
   const key = JSON.stringify([shot, look, kit]); if (SHOT_CACHE.has(key)) return SHOT_CACHE.get(key);
-  if (!shotR) { shotR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); shotR.setSize(200, 200); shotR.outputColorSpace = THREE.SRGBColorSpace; toneOf(shotR); }
+  const shotR = getR();
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#0B2E25');
   previewLights(scene);
   const av = makePlayer(look, kit); scene.add(av.g); syncReal(av); await realReadyOf(av); await realFontsOf(av); syncReal(av);

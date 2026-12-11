@@ -10,6 +10,7 @@ import { teamKit, readWornJersey } from './appearance.js';
 import { AVP } from './emote-keys.js';
 import { emoteDrive } from './lobby-court.js';
 import { loadBallTextures, makeBallMaterial } from './ball-look.js';
+import { safeRenderer } from './gl-safe.js';
 
 const CSS = `
 .ml{position:absolute;inset:0;overflow:hidden;background:#101723;color:#FFF4DF;font-family:'Noto Sans TC','Microsoft JhengHei',sans-serif;user-select:none}
@@ -219,7 +220,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
 
   const stopFx = startFx($('.ml-fx'), t0, six);
   // 3D：跟宣傳片一樣的燈光（AgX、室內環境光、主光從左上）
-  const gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+  const gl = safeRenderer(THREE, { antialias: true, alpha: true, powerPreference: 'low-power' });   /* 12-11：iPad 記憶體不夠建不起來時，畫面還回來不丟錯（js/gl-safe.js） */
   gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.AgXToneMapping; gl.toneMappingExposure = 1.2; gl.setClearColor(0, 0);
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 60);
   const pm = new THREE.PMREMGenerator(gl); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
