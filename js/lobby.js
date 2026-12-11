@@ -187,6 +187,7 @@ function renderRooms(){
  }
 }
 function appendChat(c,play=false){
+ const bad=globalThis.VBProfanity;if(bad)c={...c,name:bad.maskText(c.name),text:bad.maskText(c.text)};   /* 12-11 髒話打星號（js/profanity.js） */
  const p=document.createElement('p');p.className='chat-line'+(c.gm?' gm':'');p.textContent=c.gm?`📢 管理員 ${c.name}：${c.text}`:`[大廳] ${c.name}：${c.text}`;$('messages').append(p);   /* 12-11 gm＝伺服器認出的管理員帳號（server.mjs VOLLEY_ADMINS），顯眼樣式 */
  const lines=$('messages').querySelectorAll('.chat-line');if(lines.length>50)lines[0].remove();$('messages').scrollTop=$('messages').scrollHeight;
  if(play)ding();

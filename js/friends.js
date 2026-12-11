@@ -1,5 +1,6 @@
 import { configureNotifications, reconcileInvites, queueInvites, flushInvites } from './friend-notifications.js';
 import './player-menu.js';
+import { maskText } from './profanity.js';   // 12-11 私訊髒話打星號
 // WEB-011 好友系統：加好友（暱稱）、接受／拒絕邀請、好友清單（大廳在線的會亮）、私訊、未讀數
 // 資料在 Supabase（server/supabase/005_friends.sql）；沒登入或還沒建資料表時，按鈕會提示、不會壞掉
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -89,7 +90,7 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
     if (!sel) { $q('.fr-chat').innerHTML = '<div class="fr-empty">選一個好友開始私訊</div>'; return; }
     let msgs = []; try { msgs = await call('dm_history', { p_with: sel.id }); } catch (x) { msg(x.message); }
     const keep = $q('.fr-chat input')?.value || '';
-    $q('.fr-chat').innerHTML = `<div class="fr-chat-h"><b>${esc(sel.nickname)}</b><button type="button" data-op="remove">刪除好友</button></div><div class="fr-msgs">${msgs.map((m) => `<div class="fr-m${m.mine ? ' mine' : ''}"><span>${esc(m.body)}</span><small>${new Date(m.at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></div>`).join('') || '<p class="eq-note">還沒有訊息，打個招呼吧！</p>'}</div><div class="fr-send"><input maxlength="300" placeholder="輸入訊息（Enter 送出）"><button type="button" data-op="send" class="orange">送出</button></div>`;
+    $q('.fr-chat').innerHTML = `<div class="fr-chat-h"><b>${esc(sel.nickname)}</b><button type="button" data-op="remove">刪除好友</button></div><div class="fr-msgs">${msgs.map((m) => `<div class="fr-m${m.mine ? ' mine' : ''}"><span>${esc(maskText(m.body))}</span><small>${new Date(m.at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></div>`).join('') || '<p class="eq-note">還沒有訊息，打個招呼吧！</p>'}</div><div class="fr-send"><input maxlength="300" placeholder="輸入訊息（Enter 送出）"><button type="button" data-op="send" class="orange">送出</button></div>`;
     const inp = $q('.fr-chat input'); inp.value = keep; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } };
     const box = $q('.fr-msgs'); box.scrollTop = box.scrollHeight;
     const f = list.find((x) => x.id === sel.id); if (f && f.unread) { f.unread = 0; drawList(); refreshBadge(); }

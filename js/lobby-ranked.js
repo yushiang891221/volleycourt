@@ -1,4 +1,5 @@
 ﻿// WEB-027 畫面與 WEB-028B 組隊；配對保留後續工作單的回呼。
+import './profanity.js';   // 12-11 髒話過濾：要比 lobby.js、settings.js 先載（掛在 window.VBProfanity）
 import { lobbyCourt } from './lobby-court.js';
 import { spotLayout, assignStances, ZOOM, SPOTS, coverView, project, SIT_TYPES } from './lobby-spots.js';
 import { preloadAvatars, hasAvatarAsset, decodeLook } from './avatar-toy.js';

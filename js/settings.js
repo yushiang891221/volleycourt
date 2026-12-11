@@ -63,7 +63,7 @@
     return v;
   }
   function validCode(c) { return typeof c==='string' && /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Shift|Control|Space|Bracket(Left|Right)|Backquote|Minus|Equal|Backslash|Semicolon|Quote|Comma|Period|Slash|Tab|Enter|Backspace|Delete|Home|End|PageUp|PageDown|Numpad[0-9])$/.test(c); }
-  function nicknameError(n, max=8) {   /* 2026-12-06 使用者：新取、改名最多 8 字；以前取的 9～12 字照用（讀取時放寬到 12） */ return /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(n) ? '暱稱不能包含控制字元' : [...n.trim()].length<2 || [...n.trim()].length>max ? `暱稱需要 2～${max} 字` : ''; }
+  function nicknameError(n, max=8) {   /* 2026-12-06 使用者：新取、改名最多 8 字；以前取的 9～12 字照用（讀取時放寬到 12） */ return /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(n) ? '暱稱不能包含控制字元' : [...n.trim()].length<2 || [...n.trim()].length>max ? `暱稱需要 2～${max} 字` : max<=8 && window.VBProfanity?.badName(n.trim()) ? window.VBProfanity.NAME_MSG : ''; }   /* 12-11 髒話暱稱擋下（讀舊名字傳 12，不擋） */
   let raw; try { raw=JSON.parse(read('vb.settings')); } catch (_) {}
   if (!raw || typeof raw!=='object' || Array.isArray(raw)) raw={ quality:read('vb.quality'), fov:Number(read('vb.fov'))||80, mute:read('vb.sfx')==='0' };
   raw.nickname=read('vb.mp.name') || raw.nickname;

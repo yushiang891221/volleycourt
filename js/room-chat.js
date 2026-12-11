@@ -10,6 +10,7 @@
   const NAMES = { lobby: '大廳', room: '房間', team: '球隊' }, MAX = { lobby: 100, room: 60, team: 100 };
   const box = { lobby: [], room: [], team: [] }, unread = { lobby: 0, room: 0, team: 0 };
   const team = { on: false, checked: false, last: 0, busy: false, at: 0 };
+  const bad = s => (window.VBProfanity ? window.VBProfanity.maskText(s) : s);   // 12-11 髒話打星號（js/profanity.js）：收到的都過一次，改自己網頁也繞不過別人的畫面
   const clean = (value, n = 60) => typeof value === 'string' ? [...value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, '').trim()].slice(0, n).join('') : '';
   const has = c => c === 'lobby' ? !!window.VBGameLobby?.chat : c === 'room' ? !!api?.online() : team.on;
   const chans = () => ['lobby', 'room', 'team'].filter(has);
@@ -91,7 +92,7 @@
   }
   function receive(data, from) {
     if (!api?.online() || !data || typeof from !== 'string') return;
-    const text = clean(data.t), name = clean(data.n, 12) || '玩家';
+    const text = bad(clean(data.t)), name = bad(clean(data.n, 12)) || '玩家';
     if (!text) return;
     if (!panel) build();
     add('room', { name, text, mine: from === api.identity().id });
@@ -115,7 +116,7 @@
   // 大廳：js/game-lobby.js 轉過來（history＝剛連上的最近 50 則、chat＝新的一則）
   function lobbyHook(e) {
     if (!panel && api) build();
-    const me = window.VBLobby?.id, conv = c => ({ name: clean(c.name, 12) || '球友', text: clean(c.text, 200), mine: c.id === me, gm: !!c.gm });   // 12-11 gm＝管理員留言（伺服器標的）
+    const me = window.VBLobby?.id, conv = c => ({ name: bad(clean(c.name, 12)) || '球友', text: bad(clean(c.text, 200)), mine: c.id === me, gm: !!c.gm });   // 12-11 gm＝管理員留言（伺服器標的）
     if (e.k === 'history') { box.lobby = (e.list || []).map(conv).filter(m => m.text).slice(-50); if (opened && ch === 'lobby') drawLog(); }
     else if (e.k === 'chat' && e.chat) { const m = conv(e.chat); if (m.text) add('lobby', m); }
     else if (e.k === 'error' && e.reason) api?.notice(e.reason);
@@ -128,7 +129,7 @@
       const more = await api.team('chat', team.last);
       if (Array.isArray(more) && more.length) {
         const first = !team.last; team.last = more[more.length - 1].id;
-        for (const c of more) add('team', { name: clean(c.name, 12) || '球友', text: clean(c.body, 200), mine: !!c.mine }, !first);
+        for (const c of more) add('team', { name: bad(clean(c.name, 12)) || '球友', text: bad(clean(c.body, 200)), mine: !!c.mine }, !first);
       }
     } catch (_) { /* 連不上就等下一次 */ } finally { team.busy = false; }
   }

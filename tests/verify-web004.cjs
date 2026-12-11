@@ -36,7 +36,8 @@ function fake(profile = { id: 'A', nickname: null, appearance: null }) {
   } };
 }
 (async () => {
-  const auth = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+  const src = source.replace("from './profanity.js'", `from '${require('node:url').pathToFileURL(path.join(root, 'js/profanity.js')).href}'`);   // 12-11 auth.js 會 import 髒話字庫；data: 網址讀不到相對路徑
+  const auth = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
   assert.throws(() => auth.authMode('', ''));
   await assert.rejects(auth.getAccountService());
   assert.equal(auth.authMode('https://example.supabase.co', 'public-key'), 'account');
