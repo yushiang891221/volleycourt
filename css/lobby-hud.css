@@ -19,7 +19,7 @@ html.po-hud .hud-top { position: fixed; z-index: 40; top: 0; left: 0; right: 0; 
   background: rgba(52, 58, 68, .74); backdrop-filter: blur(8px); box-shadow: 0 3px 0 rgba(16, 23, 35, .35); }
 html.po-hud .hud-left { flex: 0 0 auto; display: flex; align-items: center; position: relative; isolation: isolate; padding: 0 44px 0 16px; }
 html.po-hud .hud-left::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(222, 92, 60, .94), rgba(190, 70, 44, .86)); clip-path: polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%); }   /* 橘紅，右邊斜切 */
-html.po-hud .hud-mid { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 18px; }
+html.po-hud .hud-mid { flex: 1 1 auto; min-width: 0; display: flex; align-items: stretch; margin: 0 -34px; }   /* 左右各伸進橘、綠的斜切裡，第一格、最後一格的斜邊剛好接上 */
 html.po-hud .hud-right { flex: 0 0 auto; display: flex; align-items: center; gap: 0; position: relative; isolation: isolate; padding: 0 10px 0 40px; }
 html.po-hud .hud-right::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(30, 148, 137, .92), rgba(20, 115, 107, .86)); clip-path: polygon(34px 0, 100% 0, 100% 100%, 0 100%); }   /* 青綠，左邊斜切 */
 
@@ -45,11 +45,13 @@ html.po-hud #my-summary .hud-pop { display: inline-block; animation: hud-pop .5s
 /* 中間：PLAY ONE 字標＋分頁（斜切色塊） */
 html.po-hud .hud-brand { display: none; font: 400 30px/1 Anton, sans-serif; letter-spacing: .04em; color: #FFF4DF; text-shadow: 3px 3px 0 var(--po-ink, #101723); white-space: nowrap; }
 html.po-hud .hud-brand i { font-style: normal; color: var(--po-sun, #FFB81C); margin-left: 6px; }
-html.po-hud .hud-mid .lobby-tabs { position: static !important; transform: none !important; display: flex; gap: 4px; height: 48px; margin: 0; padding: 0; background: none !important; border: 0 !important; box-shadow: none !important; }
-html.po-hud .hud-mid .lobby-tabs button { min-width: 0 !important; height: 48px; padding: 0 12px !important; border: 0 !important; border-radius: 0 !important; clip-path: var(--hud-cut);
-  background: transparent !important; color: #FFF4DF !important; font: 900 21px/48px 'Noto Sans TC', system-ui, sans-serif !important; letter-spacing: .08em; text-shadow: 2px 2px 0 rgba(16, 23, 35, .6); box-shadow: none !important; }
+/* 12-11 使用者「中間四個選項大一點點，中間區域切成四格」：四格一樣寬、整條高、斜切跟兩邊一樣，格子之間留一條細縫 */
+html.po-hud .hud-mid .lobby-tabs { position: static !important; transform: none !important; flex: 1 1 auto; display: flex; gap: 0; height: auto; margin: 0; padding: 0; background: none !important; border: 0 !important; box-shadow: none !important; }
+html.po-hud .hud-mid .lobby-tabs button { flex: 1 1 0; min-width: 0 !important; height: auto; padding: 0 22px !important; border: 0 !important; border-radius: 0 !important; clip-path: polygon(34px 0, 100% 0, calc(100% - 34px) 100%, 0 100%);
+  background: rgba(255, 244, 223, .09) !important; color: #FFF4DF !important; white-space: nowrap; font: 900 23px/76px 'Noto Sans TC', system-ui, sans-serif !important; letter-spacing: .08em; text-shadow: 2px 2px 0 rgba(16, 23, 35, .6); box-shadow: none !important; }
+html.po-hud .hud-mid .lobby-tabs button + button { margin-left: -30px; }   /* 斜邊疊 34px、留 4px 細縫 */
 html.po-hud .hud-mid .lobby-tabs button::after, html.po-hud .hud-mid .lobby-tabs button::before { display: none !important; }
-html.po-hud .hud-mid .lobby-tabs button:hover { background: rgba(255, 244, 223, .14) !important; }
+html.po-hud .hud-mid .lobby-tabs button:hover { background: rgba(255, 244, 223, .2) !important; }
 html.po-hud .hud-mid .lobby-tabs button[aria-current="page"] { background: var(--po-sun, #FFB81C) !important; color: var(--po-ink, #101723) !important; text-shadow: none; }
 
 /* 右上圖示鈕：圖示為主、字小小的 */
