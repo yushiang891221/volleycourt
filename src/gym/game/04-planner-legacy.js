@@ -2620,14 +2620,34 @@ $('m-walk').addEventListener('click', () => setMode('walk'));
 $('w-exit').textContent = '回大廳';
 $('w-exit').addEventListener('click', () => {
   // 2026-12-10 使用者：積分賽打到一半主動回大廳＝棄權：你們這隊直接判輸、馬上結算；你扣分，隊友不扣（伺服器 rk-quit）。關掉網頁、斷線不算，回來可以接著打
-  if (netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx) {
-    if (!confirm('現在離開算棄權：你們這隊直接判輸、你會扣積分（隊友不扣）。確定離開？')) return;
-    NET.tx.publish('rk-quit', {});
-    try { sessionStorage.removeItem('vb.ranked'); } catch (_) { /* 不能存 */ }
-    window.__leavingOk = true; setTimeout(() => { netLeave(true); location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 400);   // 等棄權訊息送出去再斷線
-    return;
-  }
+  if (netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx) { quitAsk(); return; }
   netLeave(true); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby';
 });
+// 12-11 使用者：「按離開又按取消就會被卡住」：以前用瀏覽器的 confirm()，開著的時候整個遊戲停住 →
+//   比賽畫格沒回，超過 5 秒伺服器就當你斷線、電腦代打（host.mjs SUB_MS）；手機按著的搖桿／按鈕也收不到放開。
+//   改成遊戲裡的視窗：開著的時候比賽照跑、連線照常，按取消就回去繼續打
+let quitDlg = null;
+function quitAsk() {
+  if (!quitDlg) {
+    quitDlg = document.createElement('dialog'); quitDlg.id = 'quit-ask'; quitDlg.setAttribute('aria-label', '離開比賽');
+    quitDlg.innerHTML = '<h2>離開比賽？</h2><p>現在離開算棄權：你們這隊直接判輸、你會扣積分（隊友不扣）</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">棄權離開</button></div>';
+    document.body.append(quitDlg);
+    quitDlg.addEventListener('click', (e) => {
+      const q = e.target.closest('button')?.dataset.q;
+      if (e.target === quitDlg || q === 'stay') quitDlg.close();
+      else if (q === 'go') { quitDlg.close(); quitGo(); }
+    });
+    for (const t of ['pointerdown', 'mousedown', 'wheel', 'contextmenu', 'keydown', 'keyup']) quitDlg.addEventListener(t, (e) => e.stopPropagation());   // 不要穿過去轉鏡頭、鎖滑鼠、走路
+  }
+  walk.keys.clear(); unlockMouse(); if (window.VBTouchRelease) window.VBTouchRelease();
+  if (!quitDlg.open) quitDlg.showModal();
+  quitDlg.querySelector('[data-q="stay"]').focus();
+}
+function quitGo() {
+  if (!(netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx)) { netLeave(true); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; return; }   // 視窗開著時比賽剛好打完／被代打：直接回大廳，不算棄權
+  NET.tx.publish('rk-quit', {});
+  try { sessionStorage.removeItem('vb.ranked'); } catch (_) { /* 不能存 */ }
+  window.__leavingOk = true; setTimeout(() => { netLeave(true); location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 400);   // 等棄權訊息送出去再斷線
+}
 
 

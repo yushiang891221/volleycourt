@@ -1276,6 +1276,16 @@ body.touch-ui #fun-items.phone .fi-slot.sm { width: 12.6vh; height: 12.6vh; bord
 /* 12-11 使用者：記分板拉大一點，看得到裁判判了什麼（比分、隊名、判決一起放大）；手機打球中照樣收起來 */
 body:not(.touch-ui) .vm-hud .vm-sb { transform: translateX(-50%) scale(1.3); transform-origin: 50% 0; }
 body.touch-ui .vm-hud .vm-sb { zoom: 1.15; }
+
+/* 12-11 使用者：積分賽「回大廳」以前用瀏覽器 confirm（整個遊戲停住、超過 5 秒被電腦代打）→ 遊戲裡的視窗，比賽照跑 */
+#quit-ask { width: min(380px, 90vw); box-sizing: border-box; padding: 18px 20px 16px; background: rgba(11,27,58,.97); color: #FFF4DF; border: 1px solid rgba(255,244,223,.16); border-top: 3px solid #FFB81C; border-radius: 0; box-shadow: 0 20px 60px rgba(0,0,0,.55); font-family: 'Noto Sans TC', sans-serif; }
+#quit-ask::backdrop { background: rgba(6,12,23,.45); }
+#quit-ask h2 { margin: 0 0 8px; font-size: 19px; }
+#quit-ask p { margin: 0; font-size: 14px; line-height: 1.5; color: rgba(255,244,223,.78); }
+#quit-ask div { display: flex; gap: 10px; margin-top: 16px; }
+#quit-ask button { flex: 1; min-height: 42px; padding: 8px 12px; font-size: 15px; font-weight: 700; border: 1px solid rgba(255,244,223,.3); background: transparent; color: #FFF4DF; border-radius: 0; cursor: pointer; }
+#quit-ask button.primary { background: #FFB81C; color: #0B1B3A; border-color: #FFB81C; }
+#quit-ask button[data-q="go"] { color: #FF8A7A; border-color: rgba(255,138,122,.5); }
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 <link rel="stylesheet" href="css/ui-tune.css"><!-- 12-08 管理平台「介面調整」產生的（電腦／手機各元件大小位置），要放最後 -->
@@ -6526,15 +6536,35 @@ $('m-walk').addEventListener('click', () => setMode('walk'));
 $('w-exit').textContent = '回大廳';
 $('w-exit').addEventListener('click', () => {
   // 2026-12-10 使用者：積分賽打到一半主動回大廳＝棄權：你們這隊直接判輸、馬上結算；你扣分，隊友不扣（伺服器 rk-quit）。關掉網頁、斷線不算，回來可以接著打
-  if (netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx) {
-    if (!confirm('現在離開算棄權：你們這隊直接判輸、你會扣積分（隊友不扣）。確定離開？')) return;
-    NET.tx.publish('rk-quit', {});
-    try { sessionStorage.removeItem('vb.ranked'); } catch (_) { /* 不能存 */ }
-    window.__leavingOk = true; setTimeout(() => { netLeave(true); location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 400);   // 等棄權訊息送出去再斷線
-    return;
-  }
+  if (netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx) { quitAsk(); return; }
   netLeave(true); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby';
 });
+// 12-11 使用者：「按離開又按取消就會被卡住」：以前用瀏覽器的 confirm()，開著的時候整個遊戲停住 →
+//   比賽畫格沒回，超過 5 秒伺服器就當你斷線、電腦代打（host.mjs SUB_MS）；手機按著的搖桿／按鈕也收不到放開。
+//   改成遊戲裡的視窗：開著的時候比賽照跑、連線照常，按取消就回去繼續打
+let quitDlg = null;
+function quitAsk() {
+  if (!quitDlg) {
+    quitDlg = document.createElement('dialog'); quitDlg.id = 'quit-ask'; quitDlg.setAttribute('aria-label', '離開比賽');
+    quitDlg.innerHTML = '<h2>離開比賽？</h2><p>現在離開算棄權：你們這隊直接判輸、你會扣積分（隊友不扣）</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">棄權離開</button></div>';
+    document.body.append(quitDlg);
+    quitDlg.addEventListener('click', (e) => {
+      const q = e.target.closest('button')?.dataset.q;
+      if (e.target === quitDlg || q === 'stay') quitDlg.close();
+      else if (q === 'go') { quitDlg.close(); quitGo(); }
+    });
+    for (const t of ['pointerdown', 'mousedown', 'wheel', 'contextmenu', 'keydown', 'keyup']) quitDlg.addEventListener(t, (e) => e.stopPropagation());   // 不要穿過去轉鏡頭、鎖滑鼠、走路
+  }
+  walk.keys.clear(); unlockMouse(); if (window.VBTouchRelease) window.VBTouchRelease();
+  if (!quitDlg.open) quitDlg.showModal();
+  quitDlg.querySelector('[data-q="stay"]').focus();
+}
+function quitGo() {
+  if (!(netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx)) { netLeave(true); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; return; }   // 視窗開著時比賽剛好打完／被代打：直接回大廳，不算棄權
+  NET.tx.publish('rk-quit', {});
+  try { sessionStorage.removeItem('vb.ranked'); } catch (_) { /* 不能存 */ }
+  window.__leavingOk = true; setTimeout(() => { netLeave(true); location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 400);   // 等棄權訊息送出去再斷線
+}
 
 
 // ---------------------------------------------------------------- free walk: WASD / arrows + drag to look, joystick on phones, click the floor to walk there
@@ -19894,7 +19924,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   };
   for (const el of [zone, joy]) { el.addEventListener('pointerdown', joyStart); el.addEventListener('pointermove', joyMove); el.addEventListener('pointerup', joyEnd); el.addEventListener('pointercancel', joyEnd); el.addEventListener('lostpointercapture', joyEnd); }
   const RELEASE = [() => { if (jid != null) joyEnd({ pointerId: jid }); }];   /* 切到背景、來電、通知蓋住：手指放開收不到 → 全部當放開（下面按鍵也加進來） */
-  const releaseAll = () => { for (const f of RELEASE) { try { f(); } catch (er) { /* ignore */ } } };
+  const releaseAll = () => { for (const f of RELEASE) { try { f(); } catch (er) { /* ignore */ } } };   window.VBTouchRelease = releaseAll;   /* 12-11：遊戲裡跳出視窗（離開比賽？）時也全部當放開 */
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); }); addEventListener('pagehide', releaseAll); addEventListener('blur', releaseAll);
   tag.textContent = '左半邊按住＝移動';
 
