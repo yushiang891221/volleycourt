@@ -4,6 +4,14 @@
 const TMAP = { el: null, cv: null, f: -1, top: -1, trail: [] };
 const TMAP_R = { x0: -5, x1: 13, z: 6.2 };   // 離網距離：對面 5 m ～ 自己底線後 4 m（發球區）、左右 ±6.2 m
 const TMAP_COL = { free: '#1F6F6B', court: '#D3643A', far: 'rgba(8,14,24,.42)', line: 'rgba(255,255,255,.92)', mate: '#F2B705', me: '#FFFFFF', ball: '#FFF06A' };
+// 沙灘地圖（12-11 使用者：小地圖也要換成沙灘版）：外圍深一點的沙、場內淺沙、藍色織帶場線、三米線是挖出來的溝、網柱藍色；沙子有細細的顆粒
+const TMAP_BEACH = { free: '#C9A774', court: '#E3C994', far: 'rgba(40,28,10,.32)', line: '#2F6FD6', l3: 'rgba(92,66,32,.75)', post: '#1E62C8' };
+function tmapSand() {
+  if (TMAP.sand) return TMAP.sand;
+  const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d'), r = rnd32(5);
+  for (let i = 0; i < 260; i++) { g.fillStyle = r() < 0.5 ? 'rgba(120,88,44,.22)' : 'rgba(255,246,220,.28)'; g.fillRect(r() * 48, r() * 48, 1 + r(), 1 + r()); }
+  return (TMAP.sand = c);
+}
 function tmapEl() {
   if (TMAP.el) return TMAP.el;
   const ui = $('walk-ui'); if (!ui) return null;
@@ -50,18 +58,21 @@ function tmapTick() {
   const toL = (dx, dz) => [dx * Math.cos(rot) - dz * Math.sin(rot), dx * Math.sin(rot) + dz * Math.cos(rot)];
   c.setTransform(pr, 0, 0, pr, 0, 0);
   // 地板：外圍青綠、球場橘色；對面半場蓋一層暗色
-  c.fillStyle = TMAP_COL.free; c.fillRect(0, 0, w, h);
+  const beach = typeof MAPX !== 'undefined' && MAPX.kind === 'beach', C = beach ? TMAP_BEACH : TMAP_COL;
+  c.fillStyle = C.free; c.fillRect(0, 0, w, h);
   const cl = X(4.5 * s) < X(-4.5 * s) ? X(4.5 * s) : X(-4.5 * s), cw = 9 * k;
-  c.fillStyle = TMAP_COL.court; c.fillRect(cl, Y(-9 * s), cw, 18 * k);
-  c.fillStyle = TMAP_COL.far; c.fillRect(0, 0, w, Y(0));
-  // 線：外框、中線、兩條三米線
-  c.strokeStyle = TMAP_COL.line; c.lineWidth = 1.2;
+  c.fillStyle = C.court; c.fillRect(cl, Y(-9 * s), cw, 18 * k);
+  if (beach) { c.fillStyle = c.createPattern(tmapSand(), 'repeat'); c.fillRect(0, 0, w, h); }
+  c.fillStyle = C.far; c.fillRect(0, 0, w, Y(0));
+  // 線：外框、中線、兩條三米線（沙灘：藍色織帶外框；三米線是溝，畫成深色粗一點）
+  c.strokeStyle = C.line; c.lineWidth = beach ? 1.8 : 1.2;
   c.strokeRect(cl, Y(-9 * s), cw, 18 * k);
+  if (beach) { c.strokeStyle = C.l3; c.lineWidth = 2.2; }
   for (const d of [3, -3]) { c.beginPath(); c.moveTo(cl, Y(d * s)); c.lineTo(cl + cw, Y(d * s)); c.stroke(); }
   // 網子：白帶＋兩邊網柱（黑布模式畫成黑的）
   const ny = Y(0), cloth = typeof FUN !== 'undefined' && FUN.mode === 'cloth';
   c.fillStyle = '#FFFFFF'; c.fillRect(cl - 0.5 * k, ny - 1.6, cw + 1 * k, 3.2); if (cloth) { c.fillStyle = '#0B0B0D'; c.fillRect(cl, ny - 1.6, cw, 3.2); }   /* 黑布只蓋到標誌桿 */
-  c.fillStyle = '#2B3A4F'; for (const px of [cl - 1 * k, cl + cw + 1 * k]) { c.beginPath(); c.arc(px, ny, 2.6, 0, Math.PI * 2); c.fill(); }
+  c.fillStyle = beach ? C.post : '#2B3A4F'; for (const px of [cl - 1 * k, cl + cw + 1 * k]) { c.beginPath(); c.arc(px, ny, 2.6, 0, Math.PI * 2); c.fill(); }
   // 球：軌跡（最近約 0.6 秒）＋球（越高畫越大，地上留影子）
   const b = VM.ball && VM.ball.m ? VM.ball.m : null; let bl = null;
   if (b) { const [lx, lz] = toL(b.position.x - VM.c.x, b.position.z - VM.c.z); bl = { x: lx, z: lz, y: b.position.y }; if (cloth && lx * s < 0 && b.position.y < NETS[state.net].h) bl = null; }
