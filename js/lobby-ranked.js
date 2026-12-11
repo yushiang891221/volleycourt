@@ -160,7 +160,7 @@ function zoomGoal(n, W) {
   const cap = (fx, fy, fz, sy, z) => {
     if (!W || !H) return z;
     const keep = { ...ZOOM }; ZOOM.z = 1; const d = project(fx, fy, fz, W, H).y - project(fx, top0, fz, W, H).y; Object.assign(ZOOM, keep);
-    const sr = $('party-stage').getBoundingClientRect(), bar = Math.max(0, ...barIds().map(id => document.getElementById(id)).filter(e => e && (e.offsetParent || e.getClientRects().length)).map(e => e.getBoundingClientRect().bottom - sr.top));
+    const bar = barBottom($('party-stage'));
     const top = bar + (document.querySelector('#party-slots .party-label')?.offsetHeight || 34) + 4;
     return d > 0 ? Math.max(1, Math.min(z, (sy * H - top) / d)) : z;
   };
@@ -225,11 +225,16 @@ const squeezeRO = typeof ResizeObserver === 'function' ? new ResizeObserver((es)
 function squeezeLater(el) { requestAnimationFrame(() => squeeze(el)); squeezeRO?.observe(el); }
 // 頭上名牌、特寫鏡頭不能蓋到的上方東西（12-11 電腦版換姿勢鍵移到名牌下面 → 也算）
 const barIds = () => ['my-summary', 'po-ticker'].concat(document.documentElement.classList.contains('po-hud') ? ['stance-next'] : []);
+// 上面那些東西的最下緣，換成舞台自己的座標（CSS zoom、電腦版 16:9 安全區縮放時，螢幕上的 px 跟舞台的 px 不一樣大）
+function barBottom(stage) {
+  const sr = stage.getBoundingClientRect(), k = sr.height / (stage.clientHeight || sr.height || 1) || 1;
+  return Math.max(0, ...barIds().map(id => document.getElementById(id)).filter(e => e && (e.offsetParent || e.getClientRects().length)).map(e => (e.getBoundingClientRect().bottom - sr.top) / k));
+}
 function levelLabels(stage, slots, spots) {
   const items = [...slots.children].map((el, i) => ({ el, i, label: el.querySelector('.party-label') })).filter(o => o.label && spots[o.i] && !o.el.classList.contains('empty-slot'));
   if (!items.length) return;
-  const sr = stage.getBoundingClientRect(), h = Math.max(...items.map(o => o.label.offsetHeight || 34));
-  const bar = Math.max(0, ...barIds().map(id => document.getElementById(id)).filter(e => e && (e.offsetParent || e.getClientRects().length)).map(e => e.getBoundingClientRect().bottom - sr.top));
+  const h = Math.max(...items.map(o => o.label.offsetHeight || 34));
+  const bar = barBottom(stage);
   const top = Math.max(bar + h + 6, Math.min(...items.map(o => spots[o.i].headY)));
   const box = items.map(o => ({ o, x: spots[o.i].px, w: o.label.offsetWidth || 80 })).sort((a, b) => a.x - b.x);
   for (let pass = 0; pass < 6; pass++) for (let k = 1; k < box.length; k++) {   /* 重疊就左右推開，兩邊各讓一半 */

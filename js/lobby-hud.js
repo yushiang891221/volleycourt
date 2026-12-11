@@ -10,6 +10,17 @@
   const body = document.body, $ = (id) => document.getElementById(id), shell = $('lobby-shell') || body;
   const mk = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
+  // ── 12-11 使用者「鎖定比例，不管怎麼縮放都不會動到介面」：介面固定排在 1536×864（16:9）的畫布上，整張等比例縮放放在畫面中間；
+  //   比例不是 16:9 時多出來的上下／左右只露 3D 球館（畫布往四周伸，js/lobby-court.js），不會有黑邊，人和介面的相對位置每台都一樣
+  const DW = 1536, DH = 864;
+  const fit = () => {
+    const bz = parseFloat(getComputedStyle(body).zoom) || 1, VW = innerWidth / bz, VH = innerHeight / bz, s = Math.min(VW / DW, VH / DH);
+    const ox = (VW - DW * s) / 2, oy = (VH - DH * s) / 2;
+    shell.style.transform = `translate(${ox.toFixed(2)}px, ${oy.toFixed(2)}px) scale(${s.toFixed(5)})`;
+    shell.style.setProperty('--hud-mx', `${(ox / s).toFixed(2)}px`); shell.style.setProperty('--hud-my', `${(oy / s).toFixed(2)}px`);
+  };
+  fit(); addEventListener('resize', fit);
+
   // ── 上方列：左＝名牌、中＝分頁、右＝圖示鈕
   const bar = mk('div', 'hud-top'), left = mk('div', 'hud-left'), mid = mk('div', 'hud-mid'), right = mk('div', 'hud-right');
   bar.append(left, mid, right); shell.appendChild(bar);

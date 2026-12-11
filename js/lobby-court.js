@@ -275,8 +275,10 @@ export function lobbyCourt(old) {
   function size() {
     const W = canvas.clientWidth, H = canvas.clientHeight, pr = Math.min(PR_MAX, (devicePixelRatio || 1) * Math.max(1, canvas.getBoundingClientRect().width / (W || 1)));   // 大視窗時大廳整頁放大（CSS zoom）：解析度跟著加，人才不會糊
     if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
-    const v = coverView(W, H); renderer.setSize(W, H, false);
-    camera.setViewOffset(v.pw, v.ph, v.x, v.y, W, H);   // 跟背景照片 cover 的裁切完全一樣
+    // 12-11 電腦版 16:9 安全區：畫布比舞台大（往四周伸到整個螢幕），舞台那塊照原本算，多出來的地方是同一個鏡頭看得更廣
+    const P = canvas.parentElement, W0 = P?.clientWidth || W, H0 = P?.clientHeight || H, mx = Math.max(0, -canvas.offsetLeft), my = Math.max(0, -canvas.offsetTop);
+    const v = coverView(W0, H0); renderer.setSize(W, H, false);
+    camera.setViewOffset(v.pw, v.ph, v.x - mx, v.y - my, W, H);   // 跟背景照片 cover 的裁切完全一樣
   }
   function draw(now, dt) {
     dirty = false; size();
