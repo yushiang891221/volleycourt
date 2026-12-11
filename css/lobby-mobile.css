@@ -48,6 +48,7 @@ html.m-touch .mode-options button { min-height: 34px !important; font-size: 13px
 html.m-touch .mode-options button:disabled { min-height: 22px !important; font-size: 10px !important; padding: 2px !important; }
 html.m-touch #match-note:not(:empty) { margin: 4px 0 0; font-size: 11px !important; }
 html.m-touch #start-match { min-height: 44px !important; margin-top: 6px; font-size: 19px !important; font-weight: 900; letter-spacing: .06em; }
+html.m-touch #start-match.mm-on { font-size: 14px !important; letter-spacing: 0; white-space: nowrap; padding-left: 4px !important; padding-right: 4px !important; }   /* 12-11 配對中字比按鈕寬（使用者截圖） */
 html.m-touch #match-ai { min-height: 34px !important; font-size: 13px !important; }
 /* 隊友卡片：放右邊一直列（左下讓給開始鍵） */
 html.m-touch #party-slots.mobile-party { align-items: flex-end !important; padding-right: calc(var(--m-pr, 0px) + 10px) !important; justify-content: flex-start !important; }

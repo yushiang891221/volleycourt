@@ -55,6 +55,7 @@ const api = window.PlayOneLobby = {
     match = { ...value, state: value?.state === 'searching' ? 'searching' : 'idle' };
     const sec = Math.max(0, Math.floor(Number(match.seconds) || 0));
     $('start-match').textContent = match.state === 'searching' ? `配對中 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} · 取消` : '開始配對';
+    $('start-match').classList.toggle('mm-on', match.state === 'searching');   // 12-11 手機「配對中 0:05 · 取消」字比按鈕寬 → css/lobby-mobile.css 配對中縮小
     notice(match.note || match.reason || ''); $('match-ai').hidden = match.state !== 'searching' || !match.canAI;
     updateControls(); aiJoin(sec);
   }
