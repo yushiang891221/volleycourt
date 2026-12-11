@@ -20705,8 +20705,40 @@ startFriends(0);
 // 2026-12-07 手機發燙：90／120Hz 螢幕的手機以前每秒畫 90～120 張 → 手機最多 60 張（電腦不限）；陰影隔一張才重算；面板（dialog）蓋住球場時每秒只畫 8 張
 const PHONE_PACE = { next: 0, paint: 0, shadow: 0 };
 const panelCovers = () => { try { return !!document.querySelector('dialog:modal'); } catch (e) { return !!document.querySelector('dialog[open]'); } };
+// 12-12 使用者：四個真人玩「開局會卡、後面順」→ 本機重現不了：比賽開始後 15 秒記下慢的畫格（每格更新／畫圖各花多久、長工作、伺服器資料間隔），
+//   卡得明顯（最慢一格 ≥ 250 ms 或 ≥ 5 格超過 100 ms）才送一筆到錯誤紀錄（遊戲異常／開局卡頓，同一頁只送一次；切到背景就不算）
+const START_PERF = { was: false, done: false, on: false, t0: 0, last: 0, frames: 0, n50: 0, n100: 0, worst: 0, slow: [], pu: 0, pr: 0, obs: null, lt: [], rx: 0, gap: 0, off: null, offN: 0 };
+function startPerfTick(now) {
+  const S = START_PERF, live = !!(VM.on && walk.on && !RP.on);
+  if (live && !S.was && !S.done) {
+    Object.assign(S, { on: true, done: true, t0: now, last: now, frames: 0, n50: 0, n100: 0, worst: 0, slow: [], lt: [], rx: VM.wire?.rxAt || 0, gap: 0, off: VM.wire?.offset ?? null, offN: 0 });
+    try { if (PerformanceObserver.supportedEntryTypes?.includes('longtask')) { S.obs = new PerformanceObserver((l) => { for (const e of l.getEntries()) S.lt.push([Math.round(e.startTime - S.t0), Math.round(e.duration)]); }); S.obs.observe({ type: 'longtask' }); } } catch (e) { S.obs = null; }
+  }
+  S.was = live;
+  if (!S.on) return;
+  if (document.visibilityState === 'hidden') { startPerfEnd(false); return; }   /* 切到背景：畫格本來就停，不算 */
+  const dt = now - S.last; S.last = now; S.frames++;
+  if (dt > 50) S.n50++;
+  if (dt > 100) { S.n100++; S.slow.push([Math.round(now - S.t0), Math.round(dt), String(VM.phase || '').slice(0, 6), Math.round(S.pu), Math.round(S.pr)]); S.slow.sort((x, y) => y[1] - x[1]); S.slow.length = Math.min(S.slow.length, 6); }
+  S.worst = Math.max(S.worst, dt);
+  const w = VM.wire; if (w) { if (w.rxAt && w.rxAt !== S.rx) { if (S.rx) S.gap = Math.max(S.gap, w.rxAt - S.rx); S.rx = w.rxAt; } if (w.offset != null && S.off != null && Math.abs(w.offset - S.off) > 100) S.offN++; if (w.offset != null) S.off = w.offset; }
+  if (now - S.t0 >= 15000 || !live) startPerfEnd(live);
+}
+function startPerfEnd(send) {
+  const S = START_PERF; S.on = false; try { S.obs?.disconnect(); } catch (e) { /* ignore */ } S.obs = null;
+  if (!send || !(S.worst >= 250 || S.n100 >= 5)) return;
+  const lt = S.lt.slice().sort((x, y) => y[1] - x[1]), real = [...(VM.team?.[0] || []), ...(VM.team?.[1] || [])].filter((id) => !VM.ai?.has(id)).length;
+  globalThis.errReport?.note('game', '開局卡頓', {
+    worst: Math.round(S.worst), n50: S.n50, n100: S.n100, fps: Math.round(S.frames / Math.max(1, (S.last - S.t0) / 1000)),
+    slow: S.slow,   /* [開局第幾 ms, 這格幾 ms, 比賽階段, 上一格更新 ms, 上一格畫圖 ms]：更新、畫圖都小＝卡在別的地方（收資料、建角色、瀏覽器整理記憶體） */
+    lt: lt.length ? { n: lt.length, sum: lt.reduce((a, x) => a + x[1], 0), top: lt.slice(0, 5) } : null,
+    real, ai: VM.ai?.size || 0, srv: VM.hostId === 'srv' ? 1 : 0, host: VM.host ? 1 : 0, gap: Math.round(S.gap), offN: S.offN,
+    phone: PHONE_VIEW ? 1 : 0, q: typeof quality === 'string' ? quality : '', lite: typeof gameLite === 'number' ? gameLite : -1, pr: +renderer.getPixelRatio().toFixed(2)
+  });
+}
 function tick(now) {
   requestAnimationFrame(tick); now = now || performance.now();
+  try { startPerfTick(now); } catch (e) { START_PERF.on = false; }   /* 紀錄本身出錯不能影響遊戲 */
   if (PHONE_VIEW) { if (now < PHONE_PACE.next - 2) return; PHONE_PACE.next = Math.max(PHONE_PACE.next + 1000 / 60, now); }
   fpsTick(now); drawFrame(false);
 }
@@ -20737,6 +20769,7 @@ function drawFrame(force) {
   if (walk.on) { fpHitStep(dt); vbChgPlace(); xhairPlace(); if (hands.visible) { fpArmLook(); fpRealArms(); } }   /* 第一人稱的手照自己的角色（只在畫面端做，伺服器不需要） */
   batchSync();   /* 場館零件合併（03-z） */
   hideOccluders(window.__rkOn && RK.P[RK.my] && RK.P[RK.my].av ? RK.P[RK.my].av.g.position : tp && TP.av ? TP.av.g.position : null);
+  const perfA = START_PERF.on ? performance.now() : 0; if (perfA) START_PERF.pu = perfA - now;   /* 開局卡頓紀錄：這一格更新花多久 */
   const paint = !GLC.isContextLost() && (!PHONE_VIEW || force || RP.on || now - PHONE_PACE.paint >= 120 || !panelCovers());   /* 精華重播（錄影）時照常畫；12-10 WebGL 被收回時不畫（畫了 three.js 會讀不到編譯結果而丟錯），還回來再畫 */   /* 精華重播（錄影）時照常畫 */
   if (paint) {
     PHONE_PACE.paint = now;
@@ -20746,6 +20779,7 @@ function drawFrame(force) {
     renderScene();
     vmWireRender(false);
   }
+  if (perfA) START_PERF.pr = performance.now() - perfA;   /* 這一格畫圖花多久 */
   chatBubbleStep();
   labelRenderer.render(scene, camera); lensLabels();
   if (walk.on) vbDomFx();
