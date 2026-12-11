@@ -4,7 +4,7 @@
    下次維護只要改 START／END；END 過了自己不顯示（可以留著不刪）。 */
 (() => {
   /* 12-11 使用者：12:00（12-12 00:00）台北伺服器更新，用這個倒數；更新約 1 分鐘，00:10 後自己不顯示 */
-  const START = Date.parse('2026-12-12T00:00:00+08:00'), END = Date.parse('2026-12-12T00:10:00+08:00');
+  const START = Date.parse('2026-12-12T00:10:00+08:00'), END = Date.parse('2026-12-12T00:20:00+08:00');
   if (Date.now() >= END) return;
   const css = document.createElement('style');
   css.textContent = '#maint-banner{margin-left:auto;display:flex;align-items:center;gap:8px;padding:7px 16px;border-radius:999px;background:rgba(14,26,48,.94);color:#fff;'
@@ -23,7 +23,7 @@
     if (now >= END) { el.remove(); css.remove(); slogan?.classList.remove('maint-hide'); clearInterval(timer); return; }
     if (now >= START) { el.innerHTML = '🔧 伺服器更新中，斷線請 <b>重新整理</b>'; return; }
     const s = Math.ceil((START - now) / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
-    el.innerHTML = `🔧 12:00 伺服器更新　倒數 <b>${h ? h + ':' : ''}${two(m)}:${two(s % 60)}</b>`;
+    el.innerHTML = `🔧 12:10 伺服器更新　倒數 <b>${h ? h + ':' : ''}${two(m)}:${two(s % 60)}</b>`;
   };
   const mount = () => {
     slogan = document.querySelector('footer > .muted');
