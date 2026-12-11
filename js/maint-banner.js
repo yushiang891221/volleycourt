@@ -28,8 +28,10 @@
   const mount = () => {
     slogan = document.querySelector('footer > .muted');
     /* 手機的 footer 是收起來的選單（藏起來時裡面的東西也看不到）→ 手機直接掛在 body */
-    if (slogan && !document.documentElement.classList.contains('m-touch') && slogan.offsetParent) { slogan.classList.add('maint-hide'); slogan.after(el); } else { el.classList.add('mb-fix'); document.body.appendChild(el); }   /* 12-11 電腦版大廳改版後那句可能不在了 → 一樣固定右下角 */
+    el.classList.add('mb-fix'); document.body.appendChild(el); place();   /* 12-11 使用者：右下角現在不能放 → 放在右上綠色功能列（聊天／在線／設定／更多）正下方 */
   };
-  tick(); const timer = setInterval(tick, 1000);
+  const bar = () => document.querySelector('.hud-right') || [...document.querySelectorAll('button,a')].find(b => /更多/.test(b.textContent) && b.offsetParent)?.parentElement;
+  const place = () => { const b = bar(); if (!b || !b.offsetParent) return; const r = b.getBoundingClientRect(); if (!r.width) return; const w = el.offsetWidth || 260; el.style.top = Math.round(r.bottom + 6) + 'px'; el.style.bottom = 'auto'; el.style.right = 'auto'; el.style.left = Math.round(Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2))) + 'px'; };
+  tick(); const timer = setInterval(() => { tick(); place(); }, 1000);
   document.body ? mount() : addEventListener('DOMContentLoaded', mount);
 })();
