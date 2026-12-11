@@ -154,33 +154,32 @@ function ballMesh() {
 
 // ---- 2026-12-11 大廳背景改 3D（使用者：畫面鋪滿、背景模糊、鏡頭慢慢繞人；之後還有沙灘、田裡的場地 → 背景跟著場地換）
 //   遠的：場地的環繞照片（從遊戲裡拍的，拍照點＝大廳鏡頭 SHOT），貼在「地面投影」的天球上：照片裡的地板攤平在 y＝0，人的腳、影子都踩得準
-//   近的清楚、遠的模糊（同一張照片先做一張糊的，照距離混）；整個背景繞著人慢慢左右轉，看起來像鏡頭在繞
-//   換場地＝換照片：assets/img/lobby/pano-<場地>.jpg（電腦 4096×2048、手機 -m 2048×1024）
+//   整個背景繞著人慢慢左右轉，看起來像鏡頭在繞
+//   12-11 使用者「還是很糊」：環繞照片 360 度只有 4096 px → 畫面上 80 度只剩約 900 px（特寫放大更少）
+//     → 電腦版另外拍一張「正前方」高解析照片 plate-<場地>.jpg（5120×2880、水平 100 度，從同一點往 +x 拍），看得到的地方都用它；環繞照片只補邊邊
+//   換場地＝換照片：assets/img/lobby/pano-<場地>-m.jpg（環繞 2048×1024）＋plate-<場地>.jpg（電腦）
 export const LOBBY_VENUE = 'gym';
 const PIVOT = new THREE.Vector3(-7.5, 0, 0);   // 繞這一點轉（自己站的位置附近）
+const PLATE_TAN = new THREE.Vector2(Math.tan(50 * Math.PI / 180), Math.tan(50 * Math.PI / 180) * 2880 / 5120);   // 正前方照片的水平／垂直半角 tan（拍照設定，改照片要一起改）
 function groundSky(height, radius) {   // three.js GroundedSkybox 同一套算法：下半球照拍照高度攤平成地板
   const geo = new THREE.SphereGeometry(radius, 128, 64); geo.scale(1, 1, -1);
   const pos = geo.attributes.position, v = new THREE.Vector3(), y1 = -height * 1.5;
   for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); if (v.y < 0) { v.multiplyScalar(v.y < y1 ? -height / v.y : 1 - (v.y * v.y) / (3 * y1 * y1)); v.toArray(pos.array, i * 3); } }
   const mat = new THREE.ShaderMaterial({
-    uniforms: { mapS: { value: null }, mapB: { value: null }, pivot: { value: PIVOT.clone() }, blurK: { value: 1 }, gain: { value: 1.04 }, ready: { value: 0 } },
+    uniforms: { mapS: { value: null }, mapP: { value: null }, hasP: { value: 0 }, tanP: { value: PLATE_TAN }, gain: { value: 1.04 }, ready: { value: 0 } },
     depthWrite: false, toneMapped: false,
-    vertexShader: 'varying vec3 vDir; varying vec3 vW; void main(){ vDir = position; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform sampler2D mapS; uniform sampler2D mapB; uniform vec3 pivot; uniform float blurK; uniform float gain; uniform float ready; varying vec3 vDir; varying vec3 vW;
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D mapS; uniform sampler2D mapP; uniform float hasP; uniform vec2 tanP; uniform float gain; uniform float ready; varying vec3 vDir;
       void main(){ vec3 d = normalize(vDir); vec2 uv = vec2(atan(d.x, -d.z) / 6.2831853 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.1415927 + 0.5);
-        float far = smoothstep(14.0, 26.0, length(vW.xz - pivot.xz)) * 0.35;   // 12-11 使用者「為什麼背景霧霧的」→ 改清楚：只有很遠的牆糊一點點
-        vec4 c = mix(texture2D(mapS, uv), texture2D(mapB, uv), far * blurK); c.rgb *= gain;
+        vec2 p = clamp(vec2(d.z, d.y) / max(d.x, 0.05) / tanP, -1.0, 1.0);   // 正前方照片：相機往 +x 看，右邊＝+z
+        float e = hasP * step(0.05, d.x) * (1.0 - smoothstep(0.9, 1.0, abs(p.x))) * (1.0 - smoothstep(0.9, 1.0, abs(p.y)));
+        vec4 c = mix(texture2D(mapS, uv), texture2D(mapP, p * 0.5 + 0.5), e); c.rgb *= gain;
         float l = dot(c.rgb, vec3(0.299, 0.587, 0.114)); c.rgb = mix(vec3(l), c.rgb, 1.1); c.rgb = clamp((c.rgb - 0.45) * 1.15 + 0.45, 0.0, 1.0);   // 照片對比、顏色拉回來一點（拍照時的調色偏平）
         gl_FragColor = vec4(mix(vec3(0.043, 0.106, 0.227), c.rgb, ready), 1.0);
         #include <colorspace_fragment>
       }`,
   });
   const m = new THREE.Mesh(geo, mat); m.renderOrder = -10; m.frustumCulled = false; return m;
-}
-function blurCopy(img, px) {   // 糊的那一張：縮小再模糊（比照片小 4 倍就夠）
-  const c = document.createElement('canvas'); c.width = Math.max(256, img.width >> 2); c.height = c.width >> 1;
-  const g = c.getContext('2d'); g.filter = `blur(${px}px)`; g.drawImage(img, -px * 2, -px * 2, c.width + px * 4, c.height + px * 4);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function glowTexture() {   // 人背後的光：暖色、中間亮、往外淡掉
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');   // 正方形畫圓、平面拉長成橢圓：邊緣一定是 0，不會看到方框
@@ -209,10 +208,12 @@ export function lobbyCourt(old) {
   const sky = groundSky(SHOT.y, 30); sky.position.set(SHOT.x - PIVOT.x, SHOT.y, -PIVOT.z); env.add(sky);
   const skyU = sky.material.uniforms, mobileTex = matchMedia('(pointer: coarse)').matches;
   let skyT0 = 0;
-  new THREE.TextureLoader().load(`assets/img/lobby/pano-${LOBBY_VENUE}${mobileTex ? '-m' : ''}.jpg?v=1`, (t) => {
-    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; skyU.mapS.value = t; skyU.mapB.value = blurCopy(t.image, mobileTex ? 5 : 8); skyT0 = performance.now();
-    canvas.closest('#home-page')?.classList.add('pano-on'); changed();
-  });
+  { const L = new THREE.TextureLoader(), tex = (url) => new Promise((ok) => L.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, () => ok(null)));
+    const usePlate = !mobileTex && renderer.capabilities.maxTextureSize >= 5120;   // 手機：顯示記憶體省一點，只用環繞照片
+    Promise.all([tex(`assets/img/lobby/pano-${LOBBY_VENUE}-m.jpg?v=1`), usePlate ? tex(`assets/img/lobby/plate-${LOBBY_VENUE}.jpg?v=1`) : null]).then(([s, p]) => {
+      if (dead || !s) return; skyU.mapS.value = s; if (p) { skyU.mapP.value = p; skyU.hasP.value = 1; } skyT0 = performance.now();
+      canvas.closest('#home-page')?.classList.add('pano-on'); changed();
+    }); }
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.14 }));
   glow.renderOrder = -5; scene.add(glow);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.ShadowMaterial({ opacity: 0.34 }));
@@ -339,7 +340,7 @@ export function lobbyCourt(old) {
     dispose() {
       dead = true; cancelAnimationFrame(raf);
       for (const g of [floor.geometry, blobGeo, selfRing.geometry, spotGeo, sky.geometry, glow.geometry]) g.dispose();
-      skyU.mapS.value?.dispose(); skyU.mapB.value?.dispose(); sky.material.dispose(); glow.material.map.dispose(); glow.material.dispose();
+      skyU.mapS.value?.dispose(); skyU.mapP.value?.dispose(); sky.material.dispose(); glow.material.map.dispose(); glow.material.dispose();
       for (const m of [floor.material, blobMat, selfRing.material, spotMat]) m.dispose();
       ballSrc.geometry.dispose(); ballSrc.material.map.dispose(); ballSrc.material.normalMap.dispose(); ballSrc.material.roughnessMap.dispose(); ballSrc.material.dispose(); blobMat.map.dispose(); renderer.dispose(); renderer.forceContextLoss();
     },
