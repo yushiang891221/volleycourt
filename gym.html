@@ -10290,6 +10290,21 @@ function vmWireRemoteStep(b, dt) {
     if (w > 0.01 && b.m.position.y > BALL_R + 0.03) { const r = w >= 28 ? clamp(Math.hypot(...flight.v) * 0.9, 10, 26) : Math.min(w, 26); b.m.rotateOnWorldAxis(SPIN_AX.set(s0[0] / w, s0[1] / w, s0[2] / w), Math.min(r * dt, BALL_SPIN_STEP)); }
   }
   if (b.wireVisualError) b.wireVisualError.multiplyScalar(Math.exp(-dt / .08));
+  /* 12-11 使用者：「看到已經落地了，下一秒球還繼續打」→ 裁判看到球落地後，附近有真人會先等 0.6 秒（他的救球可能還在路上，12-match vmJudge），
+     以前加入者一收到落地就放落地波紋、球照彈起來，接著救球被裁判收下、球又飛起來。現在裁判還沒判分（還在 rally）時，球先停在落點、不放落地效果，
+     判分了（或等超過 0.8 秒）才照常彈跳；救球被收下＝球從地板邊被撈起來 */
+  if (ball.floor && !prediction && VM.phase === 'rally') {
+    const fk = ball.floor.join(','), now2 = performance.now();
+    if (b.floorHoldK !== fk) { b.floorHoldK = fk; b.floorHoldAt = now2; }
+    if (now2 - b.floorHoldAt < 800) {
+      b.m.position.set(ball.floor[0], BALL_R, ball.floor[1]); b.v.set(0, 0, 0); b.acc = null; b.float = null; b.wireVisualError = null;
+      b.floorHeld = b.m.position.clone(); return;
+    }
+  }
+  if (b.floorHeld) {   /* 剛停在落點：之後接著伺服器彈出去的位置，短短滑過去、不要瞬移 */
+    const e = b.floorHeld.clone().sub(new THREE.Vector3(ball.p[0], Math.max(BALL_R, ball.p[1]), ball.p[2])); b.floorHeld = null;
+    if (ball.floor && !prediction && e.length() < 4) b.wireVisualError = e;
+  }
   if (ball.floor && !prediction) {   /* 落地後：直接用房主回報的位置和速度（已經彈起來了），交給本機物理接著彈跳滾動，不再釘在落點 */
     b.m.position.set(ball.p[0], Math.max(BALL_R, ball.p[1]), ball.p[2]); b.v.set(...ball.v); b.acc = null; b.float = null;
     const fk = ball.floor.join(',');   /* 主機會重送同一個落地：同一個落地只放一次落地效果（以前每收到一次就再閃一次） */
