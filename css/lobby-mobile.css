@@ -328,11 +328,14 @@ html.po-hud-m .m-topbar #my-summary { background: none !important; border: 0 !im
 html.po-hud-m .m-topbar #my-summary .ms-coin { background: rgba(16, 23, 35, .38); }
 html.po-hud-m .m-tb-mid { flex: 1 1 auto; margin: 0 -18px; justify-content: stretch; }
 html.po-hud-m .m-topbar .lobby-tabs { flex: 1 1 auto; gap: 0; background: none !important; border: 0 !important; box-shadow: none !important; }
-html.po-hud-m .m-topbar .lobby-tabs button { flex: 1 1 0; min-width: 0 !important; padding: 0 10px !important; font-size: 15px !important; letter-spacing: .04em; background: rgba(255, 244, 223, .06) !important;
-  clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%); text-shadow: 1.5px 1.5px 0 var(--po-ink, #101723) !important; }
+/* 12-11 使用者手機截圖：分頁中間兩段顏色怪怪的＝手機上按鈕本身的 clip-path 沒作用，長方形疊在一起變深 → 斜切的底改畫在 ::before（左右兩塊就是這樣畫，手機正常） */
+html.po-hud-m .m-topbar .lobby-tabs button { position: relative; isolation: isolate; flex: 1 1 0; min-width: 0 !important; padding: 0 10px !important; font-size: 15px !important; letter-spacing: .04em; background: none !important;
+  text-shadow: 1.5px 1.5px 0 var(--po-ink, #101723) !important; }
+html.po-hud-m .m-topbar .lobby-tabs button::before { display: block !important; content: '' !important; position: absolute; inset: 0; z-index: -1; background: rgba(255, 244, 223, .06); clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%); -webkit-clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%); }
+html.po-hud-m .m-topbar .lobby-tabs button[aria-current="page"]::before { background: var(--po-sun, #FFB81C); }
 html.po-hud-m .m-topbar .lobby-tabs button + button { margin-left: -15px; }   /* 斜邊疊 18px、留 3px 細縫 */
-html.po-hud-m .m-topbar .lobby-tabs button::after, html.po-hud-m .m-topbar .lobby-tabs button::before { display: none !important; }
-html.po-hud-m .m-topbar .lobby-tabs button[aria-current="page"] { background: var(--po-sun, #FFB81C) !important; color: var(--po-ink, #101723) !important; text-shadow: none !important; }
+html.po-hud-m .m-topbar .lobby-tabs button::after { display: none !important; }
+html.po-hud-m .m-topbar .lobby-tabs button[aria-current="page"] { background: none !important; color: var(--po-ink, #101723) !important; text-shadow: none !important; }
 html.po-hud-m .m-tb-right { flex: 0 0 auto; position: relative; isolation: isolate; gap: 0; padding: 0 4px 0 22px; }
 html.po-hud-m .m-tb-right::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(30, 148, 137, .92), rgba(20, 115, 107, .86)); clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%); }
 html.po-hud-m .m-tb-btn { width: 40px; height: 44px; background: none !important; border: 0 !important; border-radius: 0 !important; }

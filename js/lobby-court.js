@@ -209,8 +209,9 @@ export function lobbyCourt(old) {
   const skyU = sky.material.uniforms, mobileTex = matchMedia('(pointer: coarse)').matches;
   let skyT0 = 0;
   { const L = new THREE.TextureLoader(), tex = (url) => new Promise((ok) => L.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, () => ok(null)));
-    const usePlate = !mobileTex && renderer.capabilities.maxTextureSize >= 5120;   // 手機：顯示記憶體省一點，只用環繞照片
-    Promise.all([tex(`assets/img/lobby/pano-${LOBBY_VENUE}-m.jpg?v=1`), usePlate ? tex(`assets/img/lobby/plate-${LOBBY_VENUE}.jpg?v=1`) : null]).then(([s, p]) => {
+    // 12-11 使用者手機截圖「背景好糊」：手機只有環繞照片（整圈 2048 px）、特寫一放大就糊 → 手機也用正前方照片，縮成 2560×1440（約 15 MB 顯示記憶體，電腦版 5120）
+    const plateUrl = mobileTex ? (renderer.capabilities.maxTextureSize >= 2560 ? `assets/img/lobby/plate-${LOBBY_VENUE}-m.jpg?v=1` : null) : renderer.capabilities.maxTextureSize >= 5120 ? `assets/img/lobby/plate-${LOBBY_VENUE}.jpg?v=1` : null;
+    Promise.all([tex(`assets/img/lobby/pano-${LOBBY_VENUE}-m.jpg?v=1`), plateUrl ? tex(plateUrl) : null]).then(([s, p]) => {
       if (dead || !s) return; skyU.mapS.value = s; if (p) { skyU.mapP.value = p; skyU.hasP.value = 1; } skyT0 = performance.now();
       canvas.closest('#home-page')?.classList.add('pano-on'); changed();
     }); }
