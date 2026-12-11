@@ -53,12 +53,15 @@ body.lobby-gym #home-page::before { display:none; }
 #party-slots.zoomed .empty-slot button { width:32px; height:32px; font-size:18px; border-radius:50%; transform:translate(0,-50%); background:#0b1b3acc; border:1px solid #FFB81C; color:#FFB81C; }
 .stage-hint { position:absolute; bottom:6px; left:12px; z-index:2; pointer-events:none; font-size:11px; color:#FFF4DF; text-shadow:0 1px 3px #000a; }
 /* 2026-12-11 換待機姿勢鍵：舞台左下、說明字上面；手機放右下（左下是開始配對） */
-#stance-next { position:absolute; z-index:3; left:12px; bottom:28px; display:flex; align-items:center; gap:5px; padding:5px 11px 5px 7px; border:1.5px solid #FFB81C; border-radius:999px; background:#0b1b3acc; color:#FFB81C; font-weight:700; font-size:12px; line-height:1; font-family:inherit; cursor:pointer; box-shadow:0 2px 8px #0006; }
-#stance-next svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-#stance-next svg circle { fill:currentColor; stroke:none; }
-#stance-next:hover { background:#FFB81C; color:#0b1b3a; }
-#stance-next:active { transform:scale(.95); }
-html.m-touch #stance-next { left:auto; right:10px; bottom:10px; }
+/* 2026-12-12 換場地鍵跟換姿勢放在一起（#stage-btns） */
+#stage-btns { position:absolute; z-index:3; left:12px; bottom:28px; display:flex; gap:8px; }
+html.m-touch #stage-btns { left:auto; right:10px; bottom:10px; flex-direction:column; align-items:flex-end; }
+#stance-next, #venue-next { display:flex; align-items:center; gap:5px; padding:5px 11px 5px 7px; border:1.5px solid #FFB81C; border-radius:999px; background:#0b1b3acc; color:#FFB81C; font-weight:700; font-size:12px; line-height:1; font-family:inherit; cursor:pointer; box-shadow:0 2px 8px #0006; }
+#stance-next svg, #venue-next svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+#stance-next svg circle, #venue-next svg circle { fill:currentColor; stroke:none; }
+#stance-next:hover, #venue-next:hover { background:#FFB81C; color:#0b1b3a; }
+#venue-next:disabled { opacity:.6; cursor:progress; }
+#stance-next:active, #venue-next:active { transform:scale(.95); }
 .match-card { position:absolute; z-index:3; bottom:0; right:0; width:190px; padding:10px 12px; box-sizing:border-box; }   /* 2026-11-19 使用者：面板小一點 */
 .match-card h2 { margin:2px 0 8px; font-size:19px; color:#FFB81C; }
 .mode-options { display:grid; grid-template-columns:1fr 1fr; gap:5px; } .mode-options button { padding:5px 4px; font-size:12px; min-height:30px; }

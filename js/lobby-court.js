@@ -159,14 +159,16 @@ function ballMesh() {
 //     → 電腦版另外拍一張「正前方」高解析照片 plate-<場地>.jpg（5120×2880、水平 100 度，從同一點往 +x 拍），看得到的地方都用它；環繞照片只補邊邊
 //   換場地＝換照片：assets/img/lobby/pano-<場地>-m.jpg（環繞 2048×1024）＋plate-<場地>.jpg（電腦）
 //   2026-12-12 使用者「讓玩家每次回大廳隨機抽一張地圖在背景顯示」：每次載入大廳（打完回來也是重新載入）抽一張；網址 ?venue=beach／gym 可指定（測試用）
-const LOBBY_VENUES = ['gym', 'beach'];
+//   2026-12-12 玩家反映「想要可以切換沙灘跟球館的大廳背景」：大廳換場地鍵（js/lobby-ranked.js）選了就記在這台裝置（po.lobby.venue），沒選過的照舊隨機
+export const LOBBY_VENUES = ['gym', 'beach'];
 const VENUE_Q = new URLSearchParams(location.search).get('venue');
-export const LOBBY_VENUE = LOBBY_VENUES.includes(VENUE_Q) ? VENUE_Q : LOBBY_VENUES[Math.floor(Math.random() * LOBBY_VENUES.length)];
+let VENUE_SAVED = ''; try { VENUE_SAVED = localStorage.getItem('po.lobby.venue') || ''; } catch {}
+export const LOBBY_VENUE = [VENUE_Q, VENUE_SAVED].find((v) => LOBBY_VENUES.includes(v)) || LOBBY_VENUES[Math.floor(Math.random() * LOBBY_VENUES.length)];
 // 燈光跟場地走：室內＝球館（src/gym/game/02-render-setup.js），沙灘＝地圖的下午太陽（03-z-map-scene.js mapLight／MAP_SUN）
-const VENUE_LIGHT = {
+const VENUE_LIGHTS = {
   gym: { hemi: [0xfffaf0, 0xb9ad9a, 1], sun: [0xfff4e2, 1], sunAt: [4.8, 12, 6.4], fill: 0.15 },
   beach: { hemi: [0xcaddf2, 0xf0d4ac, 1], sun: [0xffd9ae, 2.4], sunAt: new THREE.Vector3(-0.62, 0.3, -0.62).normalize().multiplyScalar(16).toArray(), fill: 0.3 },
-}[LOBBY_VENUE];
+};
 // 2026-12-12 使用者「會轉動的背景後面柱子會歪掉」：以前繞人（-7.5）轉＝鏡頭換位置看照片，照片下半當地板攤平，柱子下半截被拉歪；
 //   試過照深度立起來，照片只有一層、柱子後面沒拍到，邊邊一定拉出殘影 → 改成繞拍照點原地轉（只是轉頭，照片怎麼轉都不變形）
 const PIVOT = new THREE.Vector3(SHOT.x, 0, 0);
@@ -205,9 +207,9 @@ export function lobbyCourt(old) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(SHOT.fov, SHOT.aspect, 0.1, 60);
   camera.position.set(SHOT.x, SHOT.y, 0); camera.lookAt(SHOT.tx, SHOT.ty, 0);
   // 燈光跟球館一樣（src/gym/game/02-render-setup.js 的 hemi／sun／fill），人的明暗才跟照片一致
-  const L = VENUE_LIGHT; scene.add(new THREE.HemisphereLight(...L.hemi));
-  const sun = new THREE.DirectionalLight(...L.sun), fill = new THREE.DirectionalLight(0xe8eefc, L.fill);
-  sun.position.set(-6.5 + L.sunAt[0], L.sunAt[1], L.sunAt[2]); sun.target.position.set(-6.5, 0, 0); sun.castShadow = true;
+  const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), fill = new THREE.DirectionalLight(0xe8eefc); scene.add(hemi);
+  const venueLight = (v) => { const L = VENUE_LIGHTS[v]; hemi.color.setHex(L.hemi[0]); hemi.groundColor.setHex(L.hemi[1]); hemi.intensity = L.hemi[2]; sun.color.setHex(L.sun[0]); sun.intensity = L.sun[1]; sun.position.set(-6.5 + L.sunAt[0], L.sunAt[1], L.sunAt[2]); fill.intensity = L.fill; };
+  venueLight(LOBBY_VENUE); sun.target.position.set(-6.5, 0, 0); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;
   Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 40 });
   fill.position.set(-40, 30, -30); scene.add(sun, sun.target, fill);
@@ -217,14 +219,18 @@ export function lobbyCourt(old) {
   const env = new THREE.Group(); env.position.copy(PIVOT); scene.add(env);
   const sky = groundSky(SHOT.y, 30); sky.position.set(SHOT.x - PIVOT.x, SHOT.y, -PIVOT.z); env.add(sky);
   const skyU = sky.material.uniforms, mobileTex = matchMedia('(pointer: coarse)').matches;
-  let skyT0 = 0;
-  { const L = new THREE.TextureLoader(), tex = (url) => new Promise((ok) => L.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, () => ok(null)));
+  let skyT0 = 0, venue = LOBBY_VENUE, venueGen = 0;
+  const loadVenue = (v) => { const my = ++venueGen, TL = new THREE.TextureLoader(), tex = (url) => new Promise((ok) => TL.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, () => ok(null)));
     // 12-11 使用者手機截圖「背景好糊」：手機只有環繞照片（整圈 2048 px）、特寫一放大就糊 → 手機也用正前方照片，縮成 2560×1440（約 15 MB 顯示記憶體，電腦版 5120）
-    const plateUrl = mobileTex ? (renderer.capabilities.maxTextureSize >= 2560 ? `assets/img/lobby/plate-${LOBBY_VENUE}-m.jpg?v=1` : null) : renderer.capabilities.maxTextureSize >= 5120 ? `assets/img/lobby/plate-${LOBBY_VENUE}.jpg?v=1` : null;
-    Promise.all([tex(`assets/img/lobby/pano-${LOBBY_VENUE}-m.jpg?v=1`), plateUrl ? tex(plateUrl) : null]).then(([s, p]) => {
-      if (dead || !s) return; skyU.mapS.value = s; if (p) { skyU.mapP.value = p; skyU.hasP.value = 1; } skyT0 = performance.now();
-      canvas.closest('#home-page')?.classList.add('pano-on'); changed();
-    }); }
+    const plateUrl = mobileTex ? (renderer.capabilities.maxTextureSize >= 2560 ? `assets/img/lobby/plate-${v}-m.jpg?v=1` : null) : renderer.capabilities.maxTextureSize >= 5120 ? `assets/img/lobby/plate-${v}.jpg?v=1` : null;
+    return Promise.all([tex(`assets/img/lobby/pano-${v}-m.jpg?v=1`), plateUrl ? tex(plateUrl) : null]).then(([s, p]) => {
+      if (dead || my !== venueGen || !s) { s?.dispose(); p?.dispose(); return false; }   // 連按換場地：只用最後一次
+      const first = !skyU.mapS.value; skyU.mapS.value?.dispose(); skyU.mapP.value?.dispose();
+      skyU.mapS.value = s; skyU.mapP.value = p; skyU.hasP.value = p ? 1 : 0; venueLight(v); venue = v;
+      skyT0 = performance.now() - (first ? 0 : 250);   // 換場地：暗一下再亮（第一次從深藍淡入）
+      canvas.closest('#home-page')?.classList.add('pano-on'); changed(); return true;
+    }); };
+  loadVenue(LOBBY_VENUE);
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.14 }));
   glow.renderOrder = -5; scene.add(glow);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.ShadowMaterial({ opacity: 0.34 }));
@@ -350,6 +356,8 @@ export function lobbyCourt(old) {
       }).catch((e) => console.warn('[大廳] 角色載入失敗', e));
     },
     redraw() { dirty = true; },
+    getVenue() { return venue; },   /* 不能寫成 get：Object.assign 只會抄當下的值 */
+    setVenue(v) { return LOBBY_VENUES.includes(v) ? loadVenue(v) : Promise.resolve(false); },
     dispose() {
       dead = true; cancelAnimationFrame(raf);
       for (const g of [floor.geometry, blobGeo, selfRing.geometry, spotGeo, sky.geometry, glow.geometry]) g.dispose();
