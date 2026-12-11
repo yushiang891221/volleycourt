@@ -35,7 +35,7 @@
     if (!c) put('c-chat', '<p class="mute">—</p>');
     else if (c.error) put('c-chat', `<p class="mute">${esc(c.error)}</p>`);
     else put('c-chat', `${c.rooms.length ? `<p class="mute">自訂房間：${c.rooms.map((r) => `${esc(r.name || '#' + r.no)}（${r.count} 人）`).join('、')}</p>` : ''}
-      <ul class="list">${c.chats.map((m) => `<li><div class="msg"><b>${esc(m.name)}</b>：${esc(m.text)}</div><div class="meta">${clock(new Date(m.at).toISOString())}</div></li>`).join('') || '<li class="mute">這週還沒有留言</li>'}</ul>`);
+      <ul class="list">${c.chats.map((m) => `<li><div class="msg">${m.gm ? '<span class="tag main">管理員</span>' : ''}<b>${esc(m.name)}</b>：${esc(m.text)}</div><div class="meta">${clock(new Date(m.at).toISOString())}</div></li>`).join('') || '<li class="mute">這週還沒有留言</li>'}</ul>`);
 
     const y = d.today;
     if (y.error) put('c-today', fail(y));

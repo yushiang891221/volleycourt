@@ -280,6 +280,9 @@ const TTL = 30000;
 const STATES = ['大廳中', '房間中', '比賽中', '練習中', '匹配中'];   // 匹配中：2026-12-02 使用者要求，配對時名單顯示
 const clean = s => typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩]/g, '').trim() : '';
 const random = () => crypto.randomBytes(16).toString('hex').toUpperCase();
+// 12-11 使用者「我這隻帳號發的訊息要比較顯眼」：管理員帳號（Supabase 使用者編號，/etc/volleycourt/secrets.env 的 VOLLEY_ADMINS，逗號分隔）
+//   發的大廳留言帶 gm:1，網頁畫成顯眼樣式；看的是驗證過的帳號（不是暱稱），別人改一樣的暱稱也冒充不了
+const ADMINS = new Set(String(process.env.VOLLEY_ADMINS || '').split(',').map(s => s.trim()).filter(Boolean));
 const hash = (salt, password) => crypto.createHash('sha256').update(salt + ':' + password).digest('hex');
 const L = {
   data: (() => { try { return JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch (_) { return { next: 101, rooms: [], chats: [] }; } })(),
@@ -430,7 +433,7 @@ const L = {
       if (now - p.chatAt < 1000 || this.data.chatRates.some(r => r.player === p.player)) return fail('留言太頻繁，每秒最多一則');
       this.data.chatRates.push({ player: p.player, at: now });
       p.chatAt = now; this.freshWeek(now);
-      const chat = { id: p.id, name: p.name, text, at: now }; this.data.chats.push(chat); this.data.chats = this.data.chats.slice(-50);
+      const chat = { id: p.id, name: p.name, text, at: now, ...(ADMINS.has(p.player) ? { gm: 1 } : {}) }; this.data.chats.push(chat); this.data.chats = this.data.chats.slice(-50);
       this.save(); this.cast({ k: 'chat', chat }); return;
     } else if (m.k === 'create') {
       if (this.data.rooms.some(r => r.hostPlayer === p.player && !r.hidden) || now - p.createAt < 3000) return fail('開房太頻繁，請稍後再試');
@@ -541,7 +544,7 @@ const server = http.createServer((req, res) => {
       players: L.players().map(({ name, status }) => ({ name, status })),
       rooms: L.publicRooms().map(({ no, name, mode, count }) => ({ no, name, mode, count })),
       matches: rooms.size,
-      chats: (L.data.chats || []).slice(-50).map(({ name, text, at }) => ({ name, text, at }))
+      chats: (L.data.chats || []).slice(-50).map(({ name, text, at, gm }) => ({ name, text, at, gm: gm ? 1 : 0 }))
     })); return;
   }
   res.writeHead(404, { 'content-type': 'text/plain' }); res.end('volleycourt rt');

@@ -427,3 +427,5 @@ html.m-touch .room-alert .ra-t { max-width: 160px; }
 html.m-touch .room-alert .ra-t b { font-size: 12px; }
 html.m-touch .room-alert .ra-t small { font-size: 10px; }
 html.m-touch .room-alert .ra-go { font-size: 13px; padding: 6px 12px; }
+/* 12-11 管理員留言（伺服器標 gm）：顯眼 */
+.chat-line.gm, .messages p.chat-line.gm { color: #0B1B3A; background: #FFB81C; font-weight: 900; border-radius: 6px; padding: 4px 8px; margin: 4px 0; box-shadow: 0 0 0 2px rgba(255,184,28,.35); }

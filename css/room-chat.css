@@ -35,3 +35,6 @@
   .rc-tabs button { font-size:13px; padding:6px 0 4px; }
   .rc-in input { font-size:16px; padding:5px 9px; }   /* iPhone 字小於 16px 點輸入框會自動放大畫面 */
 }
+/* 12-11 管理員留言（伺服器標 gm）：顯眼 */
+.room-chat-line.gm { background:#FFB81C; color:#0B1B3A; font-weight:800; border-radius:6px; padding:3px 7px; margin:2px 0; }
+.room-chat[data-ch] .room-chat-line.gm b { color:#0B1B3A; }
