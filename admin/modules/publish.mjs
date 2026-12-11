@@ -172,6 +172,8 @@ export function startCheck() {
     if (unknown.length) warnings.push(`有 ${unknown.length} 個檔案正式站上的版本跟 GitHub 不一樣、也不是這次改的（可能有人直接部署過還沒提交的東西）。推了會換成 GitHub 上的版本。`);
     if (ahead.length) warnings.push(`GitHub 還沒有的提交有 ${ahead.length} 個（別的工作做的），這次會一起上線。`);
     const srv = [...byFile.keys()].filter((f) => /^server\//.test(f));
+    const srvMine = files.map((f) => f.rel).filter((f) => /^server\/|^engine\/ai/.test(f));   // 12-11 調整 AI 改到台北伺服器跑的程式
+    if (srvMine.length) warnings.push('平台這次改到台北伺服器的程式（' + srvMine.join('、') + '）：推網站只會更新練習模式；積分賽、開房比賽的電腦在台北伺服器上算，要另外更新台北（要等沒人比賽、會斷線幾秒），請叫 Claude 處理。');
     if (srv.length) warnings.push('這次一起上的提交裡有改到台北伺服器的程式（' + srv.slice(0, 4).join('、') + (srv.length > 4 ? '…' : '') + '）。推網站不會更新台北伺服器；台北如果還沒更新過這些，要另外更新（會讓正在打球的人斷線），請叫 Claude 處理。');
     if (diffs.some((d) => d.why === 'error')) warnings.push('有些檔案連不到正式站比對（網路？），結果可能不完整。');
     check = { t: Date.now(), tmp, head, branch, fp, finals: files, files: files.map((f) => ({ rel: f.rel, isNew: f.head == null, removed: f.final == null, whats: f.whats })), diffs, ahead, warnings, extra };

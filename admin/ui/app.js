@@ -423,7 +423,7 @@ PAGES.ai = {
     const [r, lv] = await Promise.all([api('ai'), api('ai/levels')]);
     const box = $('#ai');
     Promise.all([simP, srvP]).then(([sim, srv]) => { if ($('#ai-sim')) { $('#ai-sim').innerHTML = simCard(sim, srv, r.bots || null); hookTips($('#ai-sim')); } });
-    const lvCard = `<div class="card wide"><h2>AI 五個等級的數值</h2><p class="faint">src/gym/game/12-match-2v2.js 的 VM_LEVELS（第三期會做成可以直接在這裡改）</p>
+    const lvCard = `<div class="card wide"><h2>AI 五個等級的數值</h2><p class="faint">src/gym/game/12-match-2v2.js 的 VM_LEVELS（要改到 <a href="#aitune">🎛️ 調整 AI</a>）</p>
       <table><tr><th>等級</th><th class="num">跑速</th><th class="num">反應（秒）</th><th class="num">接球誤差</th><th class="num">舉球誤差</th><th class="num">扣球速度</th><th class="num">失誤率</th><th class="num">出界率</th><th class="num">上來攔網</th></tr>
       ${lv.levels.map((l) => `<tr><td>${l.lv} ${esc(l.name)}</td><td class="num">${l.speed}</td><td class="num">${l.react}</td><td class="num">${l.passErr}</td><td class="num">${l.setErr}</td><td class="num">${l.spike ? l.spike.join('～') : ''}</td><td class="num">${pct(l.miss, 1)}</td><td class="num">${pct(l.out, 1)}</td><td class="num">${pct(l.block, 1)}</td></tr>`).join('')}</table>
       ${lv.curve ? `<p class="faint">積分賽玩家分數 → 對手 AI 強度：${lv.curve.map(([a, b]) => `${N(a)} 分＝${b}`).join('、')}</p>` : ''}</div>`;
@@ -452,6 +452,84 @@ PAGES.ai = {
         ${rk2.map((b, i) => `<tr><td>${i + 1}</td><td>${esc(b.name)}</td><td class="num">${b.skill}</td><td class="num"><b>${N(b.m2?.rating)}</b></td><td class="num">${N(b.m2?.games)}</td><td class="num">${wr(b.m2)}</td><td class="num">${N(b.m6?.rating)}</td><td class="num">${N(b.m6?.games)}</td><td class="num">${wr(b.m6)}</td></tr>`).join('')}</table></div>
         <p class="faint">平台每小時記一次分數（開著平台才會記），之後可以看走勢：目前記了 ${r.history.length} 次。</p></div>` + lvCard;
     hookTips(box);
+  },
+};
+
+// ===== 調整 AI（12-11）=====
+//   五個等級的數值、積分 → 強度、低分玩家的電腦隊友、舉給真人的機率；存檔後可以「試打」看電腦自己打的數字
+PAGES.aitune = {
+  async render() {
+    main.innerHTML = `<h1>調整 AI</h1><p class="sub">改的是這台電腦的遊戲檔案（改之前都有備份）。存檔後按「試打」，讓電腦用新數值自己打幾場、看數字有沒有變好。<br>要給玩家：發布到正式站（練習模式），<b>積分賽和開房比賽的電腦在台北伺服器上算，要另外叫 Claude 更新台北</b>。</p>
+      <div class="grid" id="at"><div class="card wide"><p class="muted">讀取中…</p></div></div>`;
+    try { this.d = await api('ai/tune'); } catch (e) { $('#at').innerHTML = `<div class="card wide">${errBox(e.message)}</div>`; return; }
+    this.draw();
+  },
+  draw() {
+    const d = this.d, F = d.fields, on = d.online;
+    const show = (f, v) => (v == null ? '' : f.pct ? Math.round(v * 1000) / 10 : v);
+    const diff = (a, b) => on && b != null && Math.abs(a - b) > 1e-9;
+    const cell = (f, L, i) => { const o = on?.levels?.[i]?.[f.k], ch = diff(L[f.k], o);
+      return `<td class="num"><input type="number" data-lv="${L.lv}" data-k="${f.k}" step="${f.pct ? f.step * 100 : f.step}" value="${show(f, L[f.k])}" style="width:78px${ch ? ';border-color:var(--orange)' : ''}">${ch ? `<div class="faint" style="font-size:11px">線上 ${show(f, o)}</div>` : ''}</td>`; };
+    const curve = (d.curve || []).map((p, i) => `<tr><td><input type="number" data-cv="${i}" data-j="0" step="100" value="${p[0]}" style="width:90px"> 分</td><td>→ 強度 <input type="number" data-cv="${i}" data-j="1" step="0.05" value="${p[1]}" style="width:70px"></td><td class="faint">${on?.curve?.[i] && (on.curve[i][0] !== p[0] || on.curve[i][1] !== p[1]) ? `線上 ${on.curve[i][0]} 分 → ${on.curve[i][1]}` : ''}</td></tr>`).join('');
+    $('#at').innerHTML = `
+      ${d.coreSame ? '' : '<div class="card wide"><div class="err">網頁版和台北伺服器版的數值檔不一樣（可能有人改了 src/gym 還沒重新產生伺服器檔）。存檔會兩邊都改成這裡的數字。</div></div>'}
+      <div class="card wide"><h2>五個等級的數值</h2>
+        <p class="faint">積分賽的電腦強度是小數（例如 1.4＝新手和球友中間），兩級之間照比例混合。橘框＝跟線上版本不一樣。滑過項目名稱看說明。</p>
+        <div style="overflow-x:auto"><table><tr><th>項目</th>${d.levels.map((L) => `<th class="num">${L.lv} ${esc(L.name)}</th>`).join('')}</tr>
+        ${F.map((f) => `<tr><td data-tip="${esc(f.tip)}" style="white-space:nowrap;cursor:help"><b>${f.name}</b> <span class="faint">${f.pct ? '%' : f.unit}</span></td>${d.levels.map((L, i) => cell(f, L, i)).join('')}</tr>`).join('')}</table></div></div>
+      <div class="card"><h2>積分 → 電腦強度</h2>
+        <p class="faint">積分賽裡，對手電腦照真人的平均積分決定強度。強度 1＝新手、2＝球友、3＝高手、4＝校隊、5＝企聯；<b>低於 1</b> 會比新手更弱（0＝弱一半、-1＝最弱）。</p>
+        <table>${curve}</table></div>
+      <div class="card"><h2>其他</h2>
+        <p><b>低分玩家的電腦隊友</b><br>真人積分低於 <input type="number" id="mt-u" step="100" value="${d.mate?.under ?? ''}" style="width:80px"> 分時，電腦隊友照「積分＋<input type="number" id="mt-a" step="50" value="${d.mate?.add ?? ''}" style="width:70px"> 分」的強度（最多到前面那個分數）。對手電腦不變。
+        ${on?.mate && (on.mate.under !== d.mate?.under || on.mate.add !== d.mate?.add) ? `<br><span class="faint">線上：低於 ${on.mate.under} 分＋${on.mate.add}</span>` : ''}</p>
+        <p><b>電腦舉給真人的機率</b><br>3 打 3 以上、6 打 6：電腦舉球時先挑真人的機率 <input type="number" id="hs" step="5" value="${d.human == null ? '' : Math.round(d.human * 100)}" style="width:70px"> %（2 打 2 本來就是誰接第一球就舉給誰）。
+        ${on?.human != null && on.human !== d.human ? `<br><span class="faint">線上 ${Math.round(on.human * 100)}%</span>` : ''}</p></div>
+      <div class="card wide"><div class="row" style="gap:8px"><button class="primary" id="at-save">存檔</button><button id="at-undo">放棄沒存的修改</button><button id="at-online">全部填回線上版本的數字</button><span class="faint" id="at-msg"></span></div></div>
+      <div class="card wide"><h2>試打（電腦自己打，用存好的數值）</h2>
+        <div class="row" style="gap:10px;flex-wrap:wrap"><div class="seg" id="sm-mode"><button data-v="2" class="on">2 打 2</button><button data-v="6">6 打 6</button></div>
+          <label>A 隊強度 <input type="number" id="sm-a" value="3" step="0.1" min="1" max="5" style="width:64px"></label>
+          <label>B 隊強度 <input type="number" id="sm-b" value="3" step="0.1" min="1" max="5" style="width:64px"></label>
+          <label data-tip="積分 1000 分＝0.5、0 分＝1；只套在 B 隊">B 隊菜鳥程度 <input type="number" id="sm-rk" value="0" step="0.1" min="0" max="1" style="width:64px"></label>
+          <label>場數 <input type="number" id="sm-n" value="6" min="1" max="20" style="width:56px"></label>
+          <button class="ok" id="sm-go">試打</button><span class="faint" id="sm-msg"></span></div>
+        <p class="faint">一場 2 打 2 大約 1 秒、6 打 6 大約 4 秒。結果會留在下面的表，改數值前後各打一次就能比較。</p>
+        <div id="sm-res"></div></div>`;
+    hookTips($('#at'));
+    const msg = (t, bad) => { const m = $('#at-msg'); m.textContent = t; m.style.color = bad ? '#ffa58a' : ''; };
+    $('#at-undo').onclick = () => this.draw();
+    $('#at-online').onclick = () => { if (!on) return toast('讀不到線上版本', true); this.d = { ...this.d, levels: on.levels, curve: on.curve, mate: on.mate, human: on.human }; this.draw(); msg('已填回線上版本，按「存檔」才會寫進去'); };
+    $('#at-save').onclick = async () => {
+      const levels = d.levels.map((L) => { const o = { lv: L.lv }; for (const f of F) { const el = $(`input[data-lv="${L.lv}"][data-k="${f.k}"]`); const v = parseFloat(el.value); o[f.k] = f.pct ? v / 100 : v; } return o; });
+      const cv = (d.curve || []).map((_, i) => [0, 1].map((j) => parseFloat($(`input[data-cv="${i}"][data-j="${j}"]`).value)));
+      const body = { levels, curve: cv, mate: { under: parseFloat($('#mt-u').value), add: parseFloat($('#mt-a').value) }, human: parseFloat($('#hs').value) / 100 };
+      $('#at-save').disabled = true; msg('存檔中（要重新組 gym.html，大約 10 秒）…');
+      try { const r = await api('ai/tune', body); this.d = await api('ai/tune'); this.draw(); msg(r.changed.length ? '已存：' + r.changed.join('、') + '。可以試打看看；要給玩家請發布＋叫 Claude 更新台北。' : '沒有改到東西'); }
+      catch (e) { msg(e.message, true); $('#at-save').disabled = false; }
+    };
+    for (const b of $('#sm-mode').querySelectorAll('button')) b.onclick = () => { for (const x of $('#sm-mode').querySelectorAll('button')) x.classList.toggle('on', x === b); };
+    $('#sm-go').onclick = async () => {
+      const mode = $('#sm-mode .on').dataset.v, a = $('#sm-a').value, b = $('#sm-b').value, rk = $('#sm-rk').value, n = $('#sm-n').value;
+      $('#sm-go').disabled = true; $('#sm-msg').textContent = '電腦打球中…';
+      try { const r = await api('ai/tune/sim', { mode, a, b, rk, games: n }); this.sims.unshift({ t: Date.now(), mode, a, b, rk, r }); this.sims = this.sims.slice(0, 12); localStorage.setItem('po-ai-sims', JSON.stringify(this.sims)); $('#sm-msg').textContent = `打完 ${r.games} 場（${(r.ms / 1000).toFixed(0)} 秒）`; }
+      catch (e) { $('#sm-msg').textContent = e.message; }
+      $('#sm-go').disabled = false; this.simTable();
+    };
+    this.simTable();
+  },
+  sims: (() => { try { return JSON.parse(localStorage.getItem('po-ai-sims')) || []; } catch { return []; } })(),
+  simTable() {
+    const box = $('#sm-res'); if (!box) return;
+    if (!this.sims.length) { box.innerHTML = '<p class="faint">還沒有試打結果</p>'; return; }
+    const H = (t, tip) => `<th class="num" data-tip="${esc(tip)}" style="cursor:help">${t}</th>`;
+    const top = (why) => Object.entries(why || {}).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([k, v]) => `${esc(k)} ${v}`).join('、');
+    box.innerHTML = `<div class="list-scroll"><table><tr><th>時間</th><th>模式</th><th class="num">A／B 強度</th>${H('A 隊勝', 'A 隊贏幾場')}${H('平均比分', 'A:B')}${H('扣球得分', '扣球直接得分的比例')}${H('被攔', '扣球被攔網的比例')}${H('被接起', '扣球被對方接起來的比例')}${H('扣球失誤', '扣出界、掛網等失誤的比例')}${H('該攔沒攔', '對方在網前扣球、前排卻沒人起跳的比例（越低越好）')}${H('身邊沒接', '球落在離電腦 1.2 公尺內卻沒碰到的比例（越低越好）')}${H('發呆', '每 100 分有幾次該接球的電腦站著不動（越低越好）')}${H('每分碰球', '每一分平均碰幾下球（越多＝來回越長）')}<th>最常見的得分原因</th></tr>
+      ${this.sims.map((s) => { const r = s.r, g = r.games, at = r.atk || {}; return `<tr><td class="faint" style="white-space:nowrap">${when(s.t)}</td><td>${s.mode === '6' ? '6v6' : '2v2'}</td><td class="num">${s.a}／${s.b}${+s.rk ? `<span class="faint">（菜鳥 ${s.rk}）</span>` : ''}</td>
+        <td class="num">${r.winA}／${g}</td><td class="num">${(r.ptsA / g).toFixed(1)}:${(r.ptsB / g).toFixed(1)}</td><td class="num">${at.kill ?? 0}%</td><td class="num">${at.blocked ?? 0}%</td><td class="num">${at.dug ?? 0}%</td><td class="num">${at.error ?? 0}%</td>
+        <td class="num">${r.noBlockPct}%</td><td class="num">${r.standLandPct}%</td><td class="num">${r.frozenPer100}</td><td class="num">${r.touchesPerRally}</td><td class="faint">${top(r.why)}</td></tr>`; }).join('')}</table></div>
+      <button class="sm" id="sm-clear" style="margin-top:6px">清掉結果</button>`;
+    hookTips(box);
+    $('#sm-clear').onclick = () => { this.sims = []; localStorage.removeItem('po-ai-sims'); this.simTable(); };
   },
 };
 

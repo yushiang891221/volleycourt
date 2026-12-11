@@ -12,6 +12,7 @@ import * as overview from './modules/overview.mjs';
 import * as gc from './modules/game-config.mjs';
 import * as music from './modules/music.mjs';
 import * as ai from './modules/ai.mjs';
+import * as aiTune from './modules/ai-tune.mjs';
 import * as traffic from './modules/traffic.mjs';
 import * as ui from './modules/ui-tune.mjs';
 import * as billing from './modules/billing.mjs';
@@ -65,6 +66,7 @@ const GET = {
   'ai': () => ai.aiBoard(),
   'ai/levels': () => ai.aiLevels(),
   'ai/sim': () => ai.aiSim(),
+  'ai/tune': () => aiTune.tuneGet(),
   'traffic': () => traffic.trafficAll(),
   'ui': () => ui.uiGet(),
   'billing': () => billing.billingGet(),
@@ -82,6 +84,8 @@ const GET = {
 const POST = {
   'touch': (b) => gc.touchSave(b.layout),
   'flags': (b) => gc.flagsSet(b.key, b.value),
+  'ai/tune': (b) => aiTune.tuneSave(b),
+  'ai/tune/sim': (b) => aiTune.tuneSim(b),
   'music/note': (b) => music.musicNote(b.key, b.note),
   'music/restore': (b) => music.musicRestore(b.key),
   'ui': (b) => ui.uiSave(b.data),
