@@ -18,6 +18,10 @@ function interp(x, a, b) {
 }
 export function aiLevelFor(rating) { return Math.max(1, Math.round(interp(Number.isFinite(rating) ? rating : 500, 0, 1) * 20) / 20); }   // 遊戲的強度（最低 1＝新手；0.05 級一格）
 export function rookieFor(rating) { const e = interp(Number.isFinite(rating) ? rating : 500, 0, 1); return Math.round(Math.max(0, Math.min(1, (1 - e) / 2)) * 100) / 100; }   // 新手再往下弱多少（0～1，engine/ai-brain.js 的 applyRookie）
+// 2026-12-11 使用者：真人的電腦隊友高一階（只限對手全是電腦）：新手以下／新手→球友、球友→高手、高手→校隊、校隊→校隊、企聯→企聯
+//   真人強度＝aiLevelFor(積分)，取整數那一階查表；隊友強度不低於真人自己（校隊 4.5 還是 4.5）
+export const AI_MATE_UP = { 1: 2, 2: 3, 3: 4, 4: 4, 5: 5 };
+export function mateLevelFor(rating) { const lv = aiLevelFor(rating), tier = Math.max(1, Math.min(5, Math.floor(lv + 1e-9))); return Math.max(lv, AI_MATE_UP[tier] ?? lv); }
 export function aiRatingFor(lv) { return Math.round(interp(Number.isFinite(lv) ? lv : 1, 1, 0)); }   // 電腦算積分時當作幾分（只有強度、沒有對應積分時才用）
 const windowFor = s => s < 5 ? 500 : s < 10 ? 1000 : s < 15 ? 2000 : Infinity;   // 分數範圍隨等待時間放寬
 const avg = ps => ps.reduce((n, p) => n + (Number.isFinite(p.rating) ? p.rating : 500), 0) / Math.max(1, ps.length);

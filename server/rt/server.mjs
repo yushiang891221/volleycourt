@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import { verifiedPlayer } from '../shared/verify-player.mjs';
 import { MatchHost, HOST_ID } from '../match/host.mjs';
 import { createParties } from '../shared/party.mjs';
-import { createRanked, planFor, aiLevelFor, rookieFor } from '../shared/matchmaker.mjs';
+import { createRanked, planFor, aiLevelFor, rookieFor, mateLevelFor, aiRatingFor } from '../shared/matchmaker.mjs';
 import { settleRanked } from '../shared/ranked-result.mjs';
 import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite } from '../shared/ranked-db.mjs';
 import { recordFor } from '../shared/match-record.mjs';
@@ -515,9 +515,11 @@ function openRankedRoom(match) {
   for (let t = 0; t < 2; t++) { let j = 0; for (let k = 0; k < match.n; k++) { const slot = t * match.n + k; if (plan.picks[slot]) continue; const b = bots[t][j++], mode = match.mode, rating = ladder.ratingOf(b, mode), placed = b.r[mode]?.games || 0; plan.roster[slot] = { name: b.name, title: `電腦球員・${STYLES[cardFor(b.id).style].name}`, rating, placed, tier: placed >= PLACEMENT_GAMES ? tierOf(rating) : null, bot: true }; } }
   console.log('[配對] AI 名單', match.mode, JSON.stringify(bots.map(team => team.map(b => ({ id: b.id, name: b.name })))));
   const hum = match.teams.flat(), hAll = hum.length ? hum.reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 500), 0) / hum.length : 500;
-  // 2026-12-10 使用者：低分玩家嫌電腦隊友太笨 → 有真人的那一隊、平均 1000 分以下，電腦隊友照「真人分數＋300（最多 1000）」的強度打；對手照舊。算分也照這個強度（隊友強，贏了加得少）
-  const tgAi = tg.map((r, t) => match.teams[t].length && r < 1000 ? Math.min(1000, r + 300) : r);
-  rankedRooms.set(code, { speed: rankedSpeed(hAll), bots, botLv: tgAi.map(aiLevelFor), botRk: tgAi.map(rookieFor), botR: tgAi.map(Math.round), plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0 });
+  // 2026-12-11 使用者：真人的電腦隊友高一階（新手以下／新手→球友、球友→高手、高手→校隊、校隊、企聯同級；表在 matchmaker.mjs 的 AI_MATE_UP），只限對手全是電腦；
+  //   對手有真人：電腦隊友跟真人同強度（公平）。取代 12-10 的「1000 分以下＋300」。算分也照隊友實際強度（隊友強，贏了加得少）
+  const mateUp = [0, 1].map(t => match.teams[t].length > 0 && match.teams[1 - t].length === 0);
+  const botLv = tg.map((r, t) => mateUp[t] ? mateLevelFor(r) : aiLevelFor(r)), botRk = tg.map((r, t) => mateUp[t] ? 0 : rookieFor(r)), botR = tg.map((r, t) => mateUp[t] ? aiRatingFor(botLv[t]) : Math.round(r));
+  rankedRooms.set(code, { speed: rankedSpeed(hAll), bots, botLv, botRk, botR, plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0 });
   L.data.rooms.push({ no: L.data.next++, name: `積分賽 ${match.mode}`, mode: match.mode, code, salt: '', passwordHash: '', count: match.teams.flat().length, status: 'waiting', host: '', hostToken: '', hostPlayer: '', hostName: '', latency: null, lastBeat: now, hidden: true, ranked: true, members: [] });
   L.save();
   console.log('[配對]', match.mode, code, JSON.stringify({ humans: match.teams.map(t => t.length), lv: match.lv }));
