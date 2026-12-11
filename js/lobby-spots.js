@@ -71,7 +71,7 @@ export function spotLayout(mode, W, H, { count = Infinity, left = 0, right = 0, 
     let kl = 1, kr = 1;
     for (const [i, [x, z]] of at.entries()) {
       const c = project(x, 0, 0, W, H), need = (Math.abs(z) + half + (SIT_TYPES.includes(stances[i]?.type) ? 0.55 : 0)) * c.scale;   /* 坐著的人腿往旁邊伸：多留一點 */
-      if (z < 0) kl = Math.min(kl, Math.max(0.2, (c.x - 8) / need)); else if (z > 0) kr = Math.min(kr, Math.max(0.2, (W - right - 8 - c.x) / need));
+      if (z < 0) kl = Math.min(kl, Math.max(0.2, (c.x - left - 8) / need)); else if (z > 0) kr = Math.min(kr, Math.max(0.2, (W - right - 8 - c.x) / need));
     }
     for (const p of at) p[1] *= p[1] < 0 ? kl : kr;
   }

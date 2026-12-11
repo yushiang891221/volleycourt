@@ -14,6 +14,8 @@ const $ = id => document.getElementById(id);
 const read = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
 const save = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
 const mobile = matchMedia('(pointer: coarse), (max-width: 819px)');
+// 12-11 使用者要手機也改成電腦版那種大廳（隊友站到場上、名牌在頭上）→ 手機大廳（js/lobby-mobile.js 加 html.po-hud-m）也照電腦版畫全隊；slim()＝舊的只畫自己＋右邊隊友卡片
+const slim = () => mobile.matches && !document.documentElement.classList.contains('po-hud-m');
 const demo = new URLSearchParams(location.search).get('lobbydemo');
 // 2026-11-30 使用者：等待畫面改回不能走動的，角色站在球網前等配對（背景照片 assets/img/lobby-net.jpg）。可以走動的球館（js/lobby-gym.js）留著，網址 ?lobbygym=1 才開
 const gymMode = window.top === window && !matchMedia('(pointer: coarse)').matches && new URLSearchParams(location.search).get('lobbygym') === '1';   /* 手機先不用：2026-11-24 手機同時跑大廳＋整座球館會卡死（球館卡在 20%、整頁不能點），等做輕量版再開 */   /* 被放在框框裡時不要再放球館（不會一層套一層） */
@@ -27,7 +29,7 @@ const STANCES = ['stand', 'ball', 'cross', 'hug', 'wide', 'arm'];
 let myStance = read('po.lobby.stance', ''); if (!STANCES.includes(myStance)) myStance = '';
 if (myStance) stanceOf.set('self', myStance);
 function nextStance() {
-  const alone = mobile.matches || (shown?.length || 1) < 2;   /* 搭肩要旁邊有人 */
+  const alone = slim() || (shown?.length || 1) < 2;   /* 搭肩要旁邊有人 */
   let i = STANCES.indexOf(myStance || stances[0]?.type);
   do i = (i + 1) % STANCES.length; while (alone && STANCES[i] === 'arm');
   myStance = STANCES[i]; stanceOf.set('self', myStance); save('po.lobby.stance', myStance); renderParty(); api.onSelfStance?.(myStance);
@@ -101,7 +103,7 @@ function renderParty() {
   picks.forEach((s, i) => { if (s && i) stanceOf.set(party[i].id, s); });
   stances = assignStances(party.map((m, i) => (i ? m.id : 'self')), stanceOf, mode);
   stances = stances.map((s, i) => { const j = s.mate; if (j == null || !((picks[i] && picks[i] !== 'arm') || (picks[j] && picks[j] !== 'arm'))) return s; return { type: picks[i] && picks[i] !== 'arm' ? picks[i] : 'ball' }; });
-  const slots = $('party-slots'); slots.replaceChildren(); slots.dataset.mode = mode; slots.classList.toggle('mobile-party', mobile.matches);
+  const slots = $('party-slots'); slots.replaceChildren(); slots.dataset.mode = mode; slots.classList.toggle('mobile-party', slim());
   for (let i = 0; i < count; i++) {
     const m = party[i], el = document.createElement('div'); el.className = `party-slot slot-${i}${i === 0 ? ' is-self' : ''}`;
     if (m) {
@@ -116,7 +118,7 @@ function renderParty() {
         action.onclick = () => i === 0 ? api.leaveParty() : api.kickMember(m.id); label.append(action);
       }
       el.append(label); squeezeLater(name);
-      if (mobile.matches && i > 0) { el.classList.add('avatar-card'); const icon = document.createElement('span'); icon.className = 'party-avatar'; icon.textContent = (m.name || '球')[0]; el.prepend(icon); }
+      if (slim() && i > 0) { el.classList.add('avatar-card'); const icon = document.createElement('span'); icon.className = 'party-avatar'; icon.textContent = (m.name || '球')[0]; el.prepend(icon); }
     } else {
       el.classList.add('empty-slot'); const button = document.createElement('button'); button.textContent = '＋'; button.setAttribute('aria-label', `邀請隊友到位置 ${i + 1}`); button.disabled = !canLead(); button.onclick = () => api.openInvite(); el.append(button);
     }
@@ -125,10 +127,10 @@ function renderParty() {
   syncMobileInvite(slots);
   zoomFor(party.length);
   placeParty();
-  preview?.setParty(mobile.matches ? party.slice(0, 1) : party);
+  preview?.setParty(slim() ? party.slice(0, 1) : party);
   shown = party;
   if (avatarModelsEnabled) {
-    const visible = mobile.matches ? party.slice(0, 1) : party, sexes = new Set();
+    const visible = slim() ? party.slice(0, 1) : party, sexes = new Set();
     for (const m of visible) { try { sexes.add(decodeLook(m.look).sex); } catch {} }
     const missing = [...sexes].filter(sex => !hasAvatarAsset(sex));
     if (missing.length) preloadAvatars(missing).then(() => { if (missing.some(hasAvatarAsset)) renderParty(); }, () => {});
@@ -148,10 +150,11 @@ function syncMobileInvite(slots) {
 //   放大的是照片＋3D 一起（js/lobby-spots.js 的 ZOOM），換人數時 0.65 秒慢慢拉近拉遠；手機先不改
 let zoomKey = '', zoomRaf = 0, zoomGoalZ = 1;
 function zoomGoal(n, W) {
-  if (mobile.matches || gymMode) return { z: 1 };
-  const right = document.querySelector('.match-card')?.offsetWidth || 0, mid = W ? (W - right) / 2 / W : 0.5, H = $('party-stage').clientHeight;
+  if (slim() || gymMode) return { z: 1 };
+  const touch = document.documentElement.classList.contains('m-touch'), cw = document.querySelector('.match-card')?.offsetWidth || 0, right = touch ? 0 : cw, left = touch ? cw + 10 : 0;   /* 手機開始區在左下 */
+  const mid = W ? (W + left - right) / 2 / W : 0.5, H = $('party-stage').clientHeight;
   // 實際站位（搭肩時隊友會走到旁邊）用沒放大時算：對準的是兩個人真正的中間
-  const keep = { ...ZOOM }; ZOOM.z = 1; const sp = W && H ? spotLayout(mode, W, H, { right, stances, noBack: n <= 2 }) : []; Object.assign(ZOOM, keep);
+  const keep = { ...ZOOM }; ZOOM.z = 1; const sp = W && H ? spotLayout(mode, W, H, { right, left, stances, noBack: n <= 2 }) : []; Object.assign(ZOOM, keep);
   const S = sp.length ? sp.map(p => [p.x, p.z]) : SPOTS[mode] || SPOTS['2v2'];
   // 2026-12-10 修正：矮又寬的視窗（筆電、瀏覽器放大）照片是照寬度鋪滿，人本來就比較大，再放大 2.7 倍頭會被切到上面去
   //   → 放大倍數最多到「頭頂還在上方資料列＋名牌下面」
@@ -169,7 +172,7 @@ function zoomGoal(n, W) {
   return { z: 1 };
 }
 function zoomFor(n, now = false) {
-  const W = $('party-stage').clientWidth, key = `${n}|${mode}|${mobile.matches}|${stances.slice(0, 2).map(t => t?.type).join()}`; if (key === zoomKey && !now) return;
+  const W = $('party-stage').clientWidth, key = `${n}|${mode}|${slim()}|${stances.slice(0, 2).map(t => t?.type).join()}`; if (key === zoomKey && !now) return;
   const goal = zoomGoal(n, W), from = { ...ZOOM }; zoomKey = key; zoomGoalZ = goal.z; cancelAnimationFrame(zoomRaf);
   if (goal.z === 1) Object.assign(goal, { fx: ZOOM.fx, fy: ZOOM.fy, fz: ZOOM.fz, sx: ZOOM.sx, sy: ZOOM.sy });
   if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) { Object.assign(ZOOM, goal); return; }
@@ -191,18 +194,18 @@ function placeParty() {
   const touchUI = document.documentElement.classList.contains('m-touch');
   const sideL = touchUI ? (card ? card.offsetLeft + card.offsetWidth : 0) : Math.max(0, ...cards.map(c => c.offsetLeft + c.offsetWidth));
   const sideR = touchUI ? (cards.length ? Math.max(0, W - Math.min(...cards.map(c => c.offsetLeft))) : 0) : right;
-  const spots = spotLayout(mode, W, H, mobile.matches
+  const spots = spotLayout(mode, W, H, slim()
     ? { count: 1, center: true, right: sideR, left: sideL, bottom: 18, stances: stances.slice(0, 1).map(s => (s.mate != null ? { type: 'ball' } : s)) }
-    : { right, stances, noBack: zoomGoalZ > 1.3 });
+    : touchUI ? { left: sideL + 10, stances, noBack: zoomGoalZ > 1.3 } : { right, stances, noBack: zoomGoalZ > 1.3 });
   [...slots.children].forEach((el, i) => {
     const p = spots[i]; if (!p) { el.style.left = el.style.top = ''; return; }
     const empty = el.classList.contains('empty-slot');
     el.style.left = `${Math.round(empty ? p.chestX : p.px)}px`; el.style.top = `${Math.round(empty ? p.chestY : p.headY)}px`;
   });
   // 2026-12-06 使用者：名牌高高低低、搭肩那個被往上疊到上方資料列後面 → 全部排在同一個高度（最高的頭頂上），靠太近就左右推開；不會高過上方的資料列
-  if (!mobile.matches) levelLabels(stage, slots, spots);
+  if (!slim()) levelLabels(stage, slots, spots);
   // 2026-12-10 特寫（鏡頭拉近）時空位不在畫面裡：「＋」改成名牌右邊一排小鈕（邀請隊友）
-  const near = !mobile.matches && ZOOM.z > 1.2;
+  const near = !slim() && ZOOM.z > 1.2;
   slots.classList.toggle('zoomed', near);
   if (near) {
     const tags = [...slots.children].filter(el => !el.classList.contains('empty-slot') && el.style.left), last = tags.sort((a, b) => parseFloat(b.style.left) - parseFloat(a.style.left))[0];
@@ -210,7 +213,7 @@ function placeParty() {
     [...slots.querySelectorAll('.empty-slot')].forEach((el, k) => { el.style.left = `${Math.round(x0 + k * 40)}px`; el.style.top = `${Math.round(y0)}px`; });
   }
   if (spots[0]) stage.style.setProperty('--self-x', `${Math.round(spots[0].px)}px`);
-  preview?.setSpots(spots, mobile.matches ? stances.slice(0, 1).map(s => (s.mate != null ? { type: 'ball' } : s)) : stances);   // 手機只畫自己：沒有隊友可以搭肩就拿球
+  preview?.setSpots(spots, slim() ? stances.slice(0, 1).map(s => (s.mate != null ? { type: 'ball' } : s)) : stances);   // 手機只畫自己：沒有隊友可以搭肩就拿球
 }
 // 2026-12-06 使用者：名牌固定長度；放不下的（以前取的 9～12 字暱稱）把字壓窄塞進去，不截字
 function squeeze(el) {
@@ -261,13 +264,13 @@ function aiJoin(sec) {
   if (on && !aiOn) { aiOn = true; aiSeed = Math.floor(Math.random() * 1e6); }
   const room = (mode === '6v6' ? 6 : 2) - Math.max(1, members.length), n = on && sec >= 10 ? Math.min(room, sec - 9) : 0;
   if (on && sec >= 5 && aiAsk !== aiSeed && room > 0) { aiAsk = aiSeed; window.VBPartyBridge?.send?.({ k: 'mm-mates', mode, n: room }); }
-  if (on && sec >= 6 && aiReady !== aiSeed && !gymMode && !mobile.matches) { aiReady = aiSeed; for (let k = 0; k < room; k++) preloadHeadsFor(decodeLook(aiMate(k).look), 'orange'); }   // 先下載好，進場時不用等
+  if (on && sec >= 6 && aiReady !== aiSeed && !gymMode && !slim()) { aiReady = aiSeed; for (let k = 0; k < room; k++) preloadHeadsFor(decodeLook(aiMate(k).look), 'orange'); }   // 先下載好，進場時不用等
   if (!on) aiOn = false;
   if (n !== aiCount) { aiCount = n; renderParty(); }
 }
 // 電腦隊友偶爾也炫技（做完回到原本的姿勢）
 setInterval(() => {
-  if (!aiCount || document.hidden || mobile.matches) return;
+  if (!aiCount || document.hidden || slim()) return;
   const list = shown.map((m, i) => (m.ai ? i : 0)).filter(Boolean), pick = list[Math.floor(Math.random() * list.length)];
   if (pick && Math.random() < 0.6) playEmote(pick, Math.random() < 0.5 ? 'taunt' : 'hi5');
 }, 4000);
