@@ -5,7 +5,17 @@
 const MAPX = { kind: null, g: null, save: null, t: 0, sea: null, seaU: null, sandMat: null, marks: new Map() };
 const MAP_HIDE = new Set(['water', 'speaker', 'clock', 'plant', 'camera', 'scoreboard']);   // 室內才有的擺設；網、裁判台、板凳、球車、垃圾桶留著
 const MAP_SUN = new THREE.Vector3(-0.42, 0.62, -0.66).normalize();   // 下午的太陽，在海那一邊偏左（看海是逆光、波光）
-function mapWanted() { if (LOBBY_MODE) return null; const k = new URLSearchParams(location.search).get('map'); return k === 'beach' ? k : null; }
+// 用哪張地圖：網址 ?map=beach／?map=gym 直接指定（測試用）；積分賽（ranked=1）用房間代碼抽——同一場的人代碼一樣，抽到的就一樣，
+//   不用多傳任何訊息、伺服器也不用改（2026-12-11 使用者：「積分賽隨機抽」）。其他模式照舊是室內球館
+const MAP_POOL = ['', 'beach'];   // ''＝室內球館
+function mapRoomPick(room) { let h = 2166136261; for (const ch of String(room)) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return MAP_POOL[(h >>> 0) % MAP_POOL.length]; }
+function mapWanted() {
+  if (LOBBY_MODE) return null;
+  const q = new URLSearchParams(location.search), k = q.get('map');
+  if (k === 'beach' || k === 'gym') return k === 'beach' ? k : null;
+  if (q.get('ranked') === '1' && q.get('room')) return mapRoomPick(q.get('room')) || null;
+  return null;
+}
 
 // 不會重複的平滑雜訊（地形、沙地深淺用）
 function mapHash(x, z) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
