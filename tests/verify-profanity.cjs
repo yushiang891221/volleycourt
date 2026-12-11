@@ -15,6 +15,8 @@ const MASK = [
   ['ㄍㄢˋ', '**ˋ'], ['ㄍㄋㄋ', '***'], ['ㄎㄅ', '**'],
   ['fuck', '****'], ['FUCK', '****'], ['ｆｕｃｋ', '****'], ['Ｆｕｃｋ you', '**** you'], ['fuuuuck', '*******'], ['f u c k', '* * * *'], ['f.u.c.k', '*******'],
   ['f*ck', '****'], ['fvck', '****'], ['sh1t', '****'], ['sh!t', '****'], ['a$$hole', '*******'], ['wtf', '***'], ['bitch', '*****'], ['motherfucker', 'mother****er'],
+  ['nigger', '******'], ['NIGGA', '*****'], ['n1gger', '******'], ['n!gger', '******'], ['nigg3r', '******'], ['niggr', '*****'], ['ni99er', '******'], ['nigguh', '******'],
+  ['n i g g e r', '* * * * * *'], ['n.i.g.g.e.r', '***********'], ['ｎｉｇｇｅｒ', '******'], ['niiigggerrr', '***********'], ['you nigga', 'you *****'],
   ['ass', '***'], ['你是sb', '你是**'], ['SB', '**'],
   ['9487', '****'], ['你9487', '你****'],
   ['我說幹部幹你娘', '我說幹部***'], ['幹幹部', '*幹部']
@@ -24,12 +26,12 @@ const OK = [
   '幹部', '幹部開會', '你在幹嘛', '幹麼啦', '幹什麼', '你想幹啥', '能幹', '樹幹', '骨幹', '幹線道路', '幹得好', '把他幹掉', '幹細胞', '幹勁十足', '他很能幹',
   '死角', '那是死球', '去死角那邊', '三小時', '三小姐', '娘家', '體操你看', '做體操', '操場', '操作', '回去你的位置', '狗屎運', '低能見度',
   '擊敗對手', '機車', '很屌', '好屌你看', '靠近', '可靠', '雞腿', '巴士',
-  'class', 'nice assist', 'pass', 'his hit', 'push it', 'bass', 'cockpit', 'document', 'hello', 'Scunthorpe'.replace('cunt', 'xxxx'),
+  'class', 'nice assist', 'pass', 'his hit', 'push it', 'bass', 'cockpit', 'document', 'Niger', 'Nigeria', 'Nigerian', 'niger river', 'night', 'Niigata', 'gg 9', '99分', 'hello', 'Scunthorpe'.replace('cunt', 'xxxx'),
   '19487', '94870', '2026', '87分', 'gg', 'ok', '好球！', '😀👍', '', '   '
 ];
 // 暱稱
-const BAD_NAME = ['幹你娘', '幹 你 娘', '小幹', '白痴王', 'Ｆ.U.C.K', 'fuck123', 'f u c k', '靠北哥', '王八蛋', 'ㄍㄋㄋ', '9487', '機掰', '雞巴人', 'SB', '屌你老母'];
-const GOOD_NAME = ['小明', '幹部', '能幹哥', '排球少年', 'Ace王', '球場殺手', 'gg', '老司機', '死忠球迷', '幹嘛啦', 'Bass手', '阿操場'];
+const BAD_NAME = ['幹你娘', '幹 你 娘', '小幹', '白痴王', 'Ｆ.U.C.K', 'fuck123', 'f u c k', '靠北哥', '王八蛋', 'ㄍㄋㄋ', '9487', '機掰', '雞巴人', 'SB', '屌你老母', 'nigger', 'N1GGA', 'n.i.g.g.a', 'ni99er'];
+const GOOD_NAME = ['小明', '幹部', '能幹哥', '排球少年', 'Ace王', '球場殺手', 'gg', '老司機', '死忠球迷', '幹嘛啦', 'Bass手', '阿操場', 'Niger', 'Nigeria'];
 
 async function serverCheck() {
   const fs = require('node:fs'), os = require('node:os'), { spawn } = require('node:child_process');

@@ -2,9 +2,9 @@
 //   聊天：髒話那幾個字換成 *（其他字照常）→ maskText
 //   暱稱：含髒話就擋 → badName
 // 擋得到的繞過寫法：中間夾空白／符號／英文數字（中文字之間最多 3 個）、全形半形（NFKC）、大小寫、重複字（幹幹幹、fuuuck）、
-//   簡體／異體字（VARIANTS）、注音、英文 leet（sh1t、a$$）。單一個英文字母中間的空白（f u c k）也算夾字。
+//   簡體／異體字（VARIANTS）、注音、英文 leet（sh1t、a$$、ni99er）。單一個英文字母中間的空白（f u c k）也算夾字。
 // 誤殺處理：ALLOW 裡的正常詞（幹部、幹嘛、樹幹、死角、三小時…）先換成佔位字，不算髒話。
-// 寫法：BAD 每一項是一個詞；[甲乙] 代表這一格可以是甲或乙。英文詞自動套 leet（a=4@、e=3、i=1!|、o=0、s=5$、t=7、u=v）。
+// 寫法：BAD 每一項是一個詞；[甲乙] 代表這一格可以是甲或乙。英文詞自動套 leet（a=4@、e=3、g=9、i=1!|、o=0、s=5$、t=7、u=v）。
 //   EN_WORD＝只擋整個英文字（ass 不會擋到 class、assist）；NUM＝整串數字（9487 不會擋到 19487）。
 // 注意：這支檔案會被 <script type="module"> 載入、被別的模組 import、也被台北伺服器 import，所以不能用舊瀏覽器沒有的語法（例如 lookbehind）。
 
@@ -25,7 +25,7 @@ export const BAD = [
   'ㄍㄢ', 'ㄍㄋㄋ', 'ㄎㄅ', 'ㄐㄅ', 'ㄅㄔ', 'ㄑㄙ',
   // 英文（中間夾符號、重複字母也擋）
   'fuck', 'fuk', 'fuq', 'fck', 'phuck', 'fxck', 'shit', 'bitch', 'biatch', 'cunt', 'asshole', 'dickhead', 'pussy', 'whore', 'slut',
-  'bastard', 'nigger', 'nigga', 'faggot', 'retard', 'wtf', 'stfu', 'gtfo', 'nmsl', 'wcnm', 'mlgb'
+  'bastard', 'nigger', 'nigga', 'niggr', 'nigguh', 'faggot', 'retard', 'wtf', 'stfu', 'gtfo', 'nmsl', 'wcnm', 'mlgb'
 ];
 export const EN_WORD = ['ass', 'dick', 'cock', 'cum', 'tits', 'fk', 'kys', 'sb', 'jb', 'cnm', 'tmd', 'nmd'];
 export const NUM = ['9487', '7414'];
@@ -48,7 +48,7 @@ const HAN = '\\u3400-\\u4dbf\\u4e00-\\u9fff\\uf900-\\ufaff', ZY = '\\u3105-\\u31
 export const PLACE = '〇';   // 正常詞換成這個字（〇）：不算中文字、也不會被當成夾在中間的符號跳過
 const JC = `[^${HAN}${ZY}${PH}]{0,3}`;   // 中文字之間：最多跳過 3 個不是中文的字（空白、符號、英文、數字）
 const JL = `[^a-z0-9@$!|\\s${HAN}${ZY}${PH}]{0,2}`;   // 英文字母之間：最多跳過 2 個符號（不跳空白）
-const LEET = { a: 'a4@', e: 'e3', i: 'i1!|', o: 'o0', s: 's5$', t: 't7', u: 'uv' };
+const LEET = { a: 'a4@', e: 'e3', g: 'g9', i: 'i1!|', o: 'o0', s: 's5$', t: 't7', u: 'uv' };   // 12-11 g＝9（ni99er）
 const esc = c => /[\\\]\[^$.|?*+(){}-]/.test(c) ? '\\' + c : c;
 const cls = set => set.length === 1 ? esc(set) : '[' + [...set].map(c => /[\\\]\[^-]/.test(c) ? '\\' + c : c).join('') + ']';
 function cells(word) {   // 'a[bc]d' → ['a','bc','d']
