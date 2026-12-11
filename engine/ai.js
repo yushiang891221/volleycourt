@@ -77,7 +77,10 @@ export function createAi(G) {
   function vmPossession(team, B) {
     if (G.VM.poss[team]) return G.VM.poss[team];
     const p = G.vmPredL(B, 0.9); if (!p) return null;
-    const ids = G.VM.team[team], d = ids.map((id) => { const q = G.vmPos(id); return q ? Math.hypot(q.x - p.x, q.z - p.z) : 99; });
+    /* 2026-12-11 使用者：我攔網，電腦站在後面發呆不接球——以前選離落點最近的人，球落在網子附近就派給在網前攔網的真人，電腦以為自己要舉球、跑去網前；
+       改成對面打過來的球（或攔網碰到的），網前 2 m 內的真人多算 3 m（他在攔網、來不及回頭接），電腦會去接 */
+    const fromOpp = G.VM.touch.team !== team || G.VM.touch.blk;
+    const ids = G.VM.team[team], d = ids.map((id) => { const q = G.vmPos(id); return q ? Math.hypot(q.x - p.x, q.z - p.z) + (fromOpp && !G.VM.ai.has(id) && Math.abs(q.x) < 2 ? 3 : 0) : 99; });
     const passer = d[0] <= d[1] ? ids[0] : ids[1], setter = ids.find((i) => i !== passer);
     G.VM.poss[team] = { stage: 0, passer, setter, attacker: passer };
     return G.VM.poss[team];
@@ -110,7 +113,7 @@ export function createAi(G) {
         const k = G.VM.team[a.team].indexOf(a.id), mate = G.VM.team[a.team].find((id) => id !== a.id), mp = G.vmPos(mate), ma = G.VM.ai.get(mate), fid = vmFront2(a.team);
         const mateFront = (fid && fid !== a.id) || (ma && ma.blk) || (!ma && mp && Math.abs(mp.x) < 2.2), th = mateFront || fid === a.id ? vmThreat(a.team) : null;
         if (fid === a.id) {   // 我在網前：跟著對面的球左右移；對方要攻擊了、但這球我決定不跳（程度低比較常這樣）→ 退到 3 m 防吊球
-          const pull = th && a.blkRoll === vmBlkKey() && !a.blkGo, bz = b ? G.vmBallL(b).z : 0;
+          const pull = th && a.blkRoll === vmBlkKey() && !a.blkGo, B0 = b ? G.vmBallL(b) : null, setP = B0 && G.VM.touch.team !== a.team && G.VM.touch.n >= 2 ? G.vmPredL(B0, 2.9) : null, bz = setP ? setP.z / 0.6 : B0 ? B0.z : 0;   // 12-11：球舉出去了 → 先跟到球會被打的位置（下面 ×0.6 抵掉）
           a.tx = sd * (pull ? 3.0 : 1.5); a.tz = G.clamp(th ? th.z * (pull ? 0.6 : 1) : bz * 0.6, -3.2, 3.2);
         }
         else if (mateFront) { const base = { x: sd * 6.5, z: G.clamp(th ? -th.z * 0.35 : 0, -2.2, 2.2) }, f = th ? vmDefSpot(a, th, (id) => id === a.id, base) : base; a.tx = f.x; a.tz = f.z; }   // 對方要攻擊了：站到隊友攔網擋不到的空位
@@ -133,10 +136,10 @@ export function createAi(G) {
     const nav = vmAvoidBodies(a, vmExtNav(a, sd, vmAiYieldRoute(a))), x0 = a.x * sd;
     const dx = nav.x - a.x, dz = nav.z - a.z, d = Math.hypot(dx, dz), sp = d > 0.05 ? (a.run ? Math.max(spMax, 4.8 * dashK * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1))) : Math.min(spMax, d * 5)) : 0, kk = 1 - Math.exp(-dt * (a.run ? 12 : 9));   // 助跑：不減速一路衝到起跳點
     if (a.kt > 0) { a.kt -= dt; if (a.y <= 0) { const fr = Math.exp(-dt * 4); a.vx *= fr; a.vz *= fr; } }   // 被撞開：站不穩的這一下不能控制，慢慢停住
-    else if (a.y <= 0) {   /* 2026-12-06 起步要時間：以前 0.1 秒就到全速（像瞬間移動，重扣幾乎都救得到）；改成加速度上限，快的人起步也比較快（助跑不限） */
+    else if (a.y <= 0) {   /* 2026-12-06 起步要時間：以前 0.1 秒就到全速（像瞬間移動，重扣幾乎都救得到）；改成加速度上限，快的人起步也比較快（助跑不限）。12-11 使用者：回頭追接噴的球太慢 → 加速度上限放鬆約 30%（6.5＋1.6×→8.5＋2.0×，高手 0～全速約 0.6→0.45 秒） */
       const ice = aiOnIce(a), ki = Math.min(1, dt * 1.1);   // 道具模式冰凍彈：站在冰上＝速度慢慢才跟上（停不下來、轉不了彎），跟玩家 funWalkVel 一樣
       let ex = ((d > 0.05 ? dx / d : 0) * sp - a.vx) * (ice ? ki : kk), ez = ((d > 0.05 ? dz / d : 0) * sp - a.vz) * (ice ? ki : kk);
-      const am = (6.5 + 1.6 * (aiLv(a).speed - 4)) * dt, e = Math.hypot(ex, ez); if (!ice && e > am && !a.run) { ex *= am / e; ez *= am / e; }
+      const am = (8.5 + 2.0 * (aiLv(a).speed - 4)) * dt, e = Math.hypot(ex, ez); if (!ice && e > am && !a.run) { ex *= am / e; ez *= am / e; }
       a.vx += ex; a.vz += ez;
       if (ice) { const v = Math.hypot(a.vx, a.vz); if (v > 5.5) { a.vx *= 5.5 / v; a.vz *= 5.5 / v; } }
     }
@@ -299,6 +302,11 @@ export function createAi(G) {
     for (const id of G.VM.team[opp]) {
       if (G.VM.ai.has(id)) { const q = G.VM.ai.get(id), P = G.VM.poss[opp]; if (P && P.attacker === id && P.stage === 2 && Math.abs(q.x) < 5) return { x: q.x, z: q.z, air: q.y > 0.05, id, fake: !!q.tdFake }; continue; }
       const pos = G.vmPos(id); if (!pos || Math.abs(pos.x) > 4.5) continue;
+      /* 2026-12-11 使用者：電腦沒有跟著球去攔網、在錯的地方亂跳好幾次——以前對面真人只要離球近（接球、舉球）、或跳起來（跳舉）就當他要攻擊，
+         電腦跟著真人接球員、舉球員跑和跳；改成球舉出去了（對面碰第二下以後）才盯真人攻擊手，剛碰過球的人（不能連碰）不算；
+         例外：對面第一下就傳到網前、真人在網前跳起來（第二下直接攻擊／吊） */
+      if (id === G.VM.touch.last) continue;
+      if (G.VM.touch.n < 2 && !(Math.abs(B.x) < 1.6 && B.y > 2.3)) continue;
       /* 2026-12-02 使用者：AI 都不攔網、站網前發呆——伺服器當裁判時真人都是「別人」，以前只看得到自己跳，別人一律當沒跳 → AI 永遠不起跳；改看連線玩家的跳躍 */
       const peer = id === G.vmMe() ? null : G.NET?.peers?.get(id), air = id === G.vmMe() ? !!(G.walk.air && !G.walk.air.block) : !!peer && (peer.y || 0) > 0.15, ballNear = Math.hypot(B.x - pos.x, B.z - pos.z) < 3 && B.y > 1.8;
       /* 2026-12-10 使用者：電腦還是會不攔網、在奇怪的地方一直亂跳——伺服器上真人的起跳記錄（peer.jump）落地不會清掉（清的程式只在網頁播放），

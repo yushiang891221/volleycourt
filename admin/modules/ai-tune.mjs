@@ -34,7 +34,7 @@ export const FIELDS = [
   { k: 'out', name: '扣發出界率', unit: '%', pct: true, min: 0, max: 0.5, step: 0.005, tip: '扣球、發球打出界的機率。越小越少送分。' },
   { k: 'net', name: '掛網率', unit: '%', pct: true, min: 0, max: 0.5, step: 0.005, tip: '扣球、發球打太平掛網的機率。' },
   { k: 'tip', name: '吊球比例', unit: '%', pct: true, min: 0, max: 1, step: 0.01, tip: '攻擊時改成輕吊的比例。' },
-  { k: 'block', name: '上網攔網', unit: '%', pct: true, min: 0, max: 1, step: 0.01, tip: '對方在網前扣球時，前排電腦會跳起來攔網的機率。' },
+  { k: 'block', name: '後排站位', unit: '%', pct: true, min: 0, max: 1, step: 0.01, tip: '12-06 起電腦一定會攔網（等級只影響攔得準不準＝攔網判斷），這一項已經不是攔網機率：只影響 2 打 2 後排防守站多深（80% 以上站 5.5 m，以下站 6 m）。' },
   { k: 'blockSkill', name: '攔網判斷', unit: '', min: 0, max: 1, step: 0.01, tip: '攔網時機和位置準不準（1＝最準）。' },
   { k: 'judge', name: '找空位誤判', unit: '', min: 0, max: 1.5, step: 0.01, tip: '扣球時看攔網手、找空位的判斷雜訊。越小越會打空檔。' },
   { k: 'jump', name: '跳發比例', unit: '%', pct: true, min: 0, max: 1, step: 0.01, tip: '發球時用跳發（強力）的比例。' },
