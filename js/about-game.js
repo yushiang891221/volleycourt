@@ -29,7 +29,7 @@ const storyHtml = (list) => `<div class="ag-story" tabindex="0" aria-roledescrip
   <div class="ag-story-nav"><button type="button" class="ag-prev" aria-label="上一張">‹</button><span class="ag-dots">${list.map((_, i) => `<i data-i="${i}"></i>`).join('')}</span><b class="ag-count">1 / ${list.length}</b><button type="button" class="ag-next" aria-label="下一張">›</button></div>
 </div>`;
 const PAGES = [
-  { id: 'story', icon: '💡', title: '創作想法', kicker: 'PLAY ONE · 創作想法', body: [], story: STORY },
+  { id: 'story', icon: '💡', title: '創作想法', kicker: 'PLAY ONE · 創作想法', body: [], story: STORY, hidden: true },   // 12-12 使用者：「先把創作想法拿掉」（故事內容留著，要放回來拿掉 hidden 就好）
   { id: 'promo', icon: '🎬', title: '宣傳影片', kicker: 'PLAY ONE · 宣傳影片', body: [], links: PROMO_LINKS },
   { id: 'support', icon: '🤝', title: '贊助資訊', kicker: 'PLAY ONE · 贊助', body: [], hidden: true },
 ].filter((p) => !p.hidden);
