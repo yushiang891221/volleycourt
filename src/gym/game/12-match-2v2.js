@@ -272,6 +272,7 @@ function vmOnTouch(b, id, kind) {
   if (res.ignored) return;
   if (res.setFaultUsed) b.setFault = null;
   if (res.sim && typeof toast === 'function') toast(`${vmName(id)}和${vmName(simMate)}同時碰球：算兩下`, 1400);
+  if (res.sim && typeof emoBubble === 'function') { emoBubble(id, '🤝'); emoBubble(simMate, '🤝'); }   /* 12-11：兩個人頭上都跳 🤝（不分先後，下一球誰接都可以） */
   if (res.fault) { vmPoint(1 - team, FAULT_TEXT[res.fault](vmName(id))); return; }
   const block = res.block;
   if (block) { VM.poss[team] = null; if (res.sameTeamBlock) return; }
@@ -430,7 +431,7 @@ function vmSimMate(id, kind, p) {
   const team = vmTeamOf(id); if (team < 0) return null;
   const [lx, lz] = vmL(p.x, p.z); let best = null;
   for (const m of VM.team[team]) {
-    if (m === id || (VM.touch.team === team && VM.touch.last === m)) continue;   // 剛碰過球的人（例如自己接起來、球還在旁邊）是讓隊友來，不算搶
+    if (m === id || (VM.touch.team === team && (VM.touch.last === m || (VM.touch.pair && VM.touch.pair.includes(m) && VM.touch.pair.includes(id))))) continue;   // 剛碰過球的人（例如自己接起來、球還在旁邊）是讓隊友來，不算搶；12-11 剛同時碰球的那一對，其中一個再碰也不算又搶一次
     const ai = VM.ai.get(m); if (ai ? ai.y > 0.05 : m === vmMe() ? !!walk.air : false) continue;   // 跳起來的不算
     const q = vmPos(m); if (!q) continue;
     const d = Math.hypot(q.x - lx, q.z - lz); if (d < 0.75 && (!best || d < best.d)) best = { m, d };
