@@ -26,12 +26,13 @@
     // 房主設定：AI 強度（隊友和對手一樣；開房只有企聯／校隊／高手，練習模式五級都有）、每局分數、局數
     const practice=new URLSearchParams(location.search).has('practice'), LV=practice?[[1,'新手'],[2,'球友'],[3,'高手'],[4,'校隊'],[5,'企聯']]:[[5,'企聯'],[4,'校隊'],[3,'高手']];
     const rules=document.createElement('div');rules.id='room-match-rules';
-    rules.innerHTML=`<label>AI 強度 <select id="room-lv">${LV.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label><label>每局分數 <select id="room-to">${[15,20,25].map(n=>`<option value="${n}">${n} 分</option>`).join('')}</select></label><label>局數 <select id="room-best"><option value="1">一局</option><option value="3">三戰兩勝</option><option value="5">五戰三勝</option></select></label><label>比賽視角 <select id="room-view"><option value="free">自由選擇</option><option value="first">只能第一人稱</option><option value="third">只能第三人稱</option></select></label><p id="room-rules-note">AI 隊友和對手同一個強度${practice?'':'・開房只能選企聯、校隊、高手'}</p>`;
+    rules.innerHTML=`<label>AI 強度 <select id="room-lv">${LV.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label><label>每局分數 <select id="room-to">${[15,20,25].map(n=>`<option value="${n}">${n} 分</option>`).join('')}</select></label><label>局數 <select id="room-best"><option value="1">一局</option><option value="3">三戰兩勝</option><option value="5">五戰三勝</option></select></label><label>場地 <select id="room-map"><option value="">室內</option><option value="beach">沙灘</option></select></label><label>比賽視角 <select id="room-view"><option value="free">自由選擇</option><option value="first">只能第一人稱</option><option value="third">只能第三人稱</option></select></label><p id="room-rules-note">AI 隊友和對手同一個強度${practice?'':'・開房只能選企聯、校隊、高手'}</p>`;
     tactics.after(rules);
     $('room-lv').addEventListener('change',e=>{getRoom()?.setLevel(Number(e.target.value));render();});
     $('room-to').addEventListener('change',e=>{getRoom()?.setPoints(Number(e.target.value));render();});
     $('room-best').addEventListener('change',e=>{getRoom()?.setBestOf(Number(e.target.value));render();});
     $('room-view').addEventListener('change',e=>{getRoom()?.setView(e.target.value);render();});
+    $('room-map').addEventListener('change',e=>{getRoom()?.setMap(e.target.value);render();});   /* 12-12 場地：只有一般模式能選 */
     // 12-07 使用者：娛樂模式改成封底圖卡（像大廳公告封底），點圖就是選，不用下拉選單；圖在 assets/img/room-fun/
     const roomPanel=$('room-panel'), rpTitle=document.createElement('h2');rpTitle.className='rp-title';rpTitle.textContent='房主設定';
     const funBox=document.createElement('div');funBox.id='room-fun';funBox.className='fun-cards';funBox.setAttribute('role','radiogroup');funBox.setAttribute('aria-label','娛樂模式');
@@ -40,7 +41,7 @@
     funBox.addEventListener('click',e=>{const b=e.target.closest('[data-fun]');if(!b||b.disabled)return;if(getRoom()?.setFun(b.dataset.fun)===false&&getRoom()?.snapshot?.isHost)b.classList.add('soon');render();});   /* 這版還沒有的模式（例如道具還在做）：房主按了沒反應 → 標成「準備中」 */
     if(window.VB_FUN_ON===false)funBox.hidden=true;   /* 12-07：正式站還沒開放娛樂模式（js/room-settings.js FUN_ON） */
     // 12-07 使用者：房主設定不要一堆下拉選單 → 每一項換成一排按鈕，按了就是選；原本的 select／拉桿留著藏起來（按鈕改它的值再觸發 change／input，遊戲那邊照舊）
-    const ROWS=[['room-size','每隊人數'],['room-tactics','6 人模式',{roles:'跑位',rotation:'輪轉'}],['room-lv','AI 強度'],['room-to','每局分數'],['room-best','局數'],['room-view','比賽視角',{free:'自由',first:'第一人稱',third:'第三人稱'}],['room-speed','球速',{'0.55':'很慢','0.7':'慢','1':'正常'}]];
+    const ROWS=[['room-size','每隊人數'],['room-tactics','6 人模式',{roles:'跑位',rotation:'輪轉'}],['room-lv','AI 強度'],['room-to','每局分數'],['room-best','局數'],['room-map','場地',{'':'室內',beach:'沙灘'}],['room-view','比賽視角',{free:'自由',first:'第一人稱',third:'第三人稱'}],['room-speed','球速',{'0.55':'很慢','0.7':'慢','1':'正常'}]];
     const hold=document.createElement('div');hold.hidden=true;hold.className='rp-hold';
     hold.append(...[...roomPanel.children].filter(el=>el.id!=='room-close'));roomPanel.prepend(hold);   /* 先放回面板裡，下面 $(id) 才找得到 */
     const rows=document.createElement('div');rows.className='ro-rows';
@@ -61,7 +62,7 @@
     function applyInit(){
       initDone=true;let o=null;try{o=JSON.parse(sessionStorage.getItem('vb.roomInit')||'null');sessionStorage.removeItem('vb.roomInit');}catch{}
       if(!o||!(Date.now()-o.at<5*60e3))return;const r=getRoom();if(!r)return;
-      if(o.count)r.setCount(o.count);if(o.tactics)r.setTactics(o.tactics);if(o.lv)r.setLevel(o.lv);if(o.to)r.setPoints(o.to);if(o.bestOf)r.setBestOf(o.bestOf);if(o.view)r.setView(o.view);if(o.fun)r.setFun(o.fun);
+      if(o.count)r.setCount(o.count);if(o.tactics)r.setTactics(o.tactics);if(o.lv)r.setLevel(o.lv);if(o.to)r.setPoints(o.to);if(o.bestOf)r.setBestOf(o.bestOf);if(o.view)r.setView(o.view);if(o.fun)r.setFun(o.fun);if(o.map)r.setMap(o.map);
       if(o.speed){const sp=$('room-speed');sp.value=String(o.speed);if(sp.value===String(o.speed))sp.dispatchEvent(new Event('change',{bubbles:true}));}
     }
     function render(){
@@ -86,6 +87,7 @@
       for(const b of funBox.children){const on=b.dataset.fun===(s.fun||'none');b.classList.toggle('on',on);b.setAttribute('aria-checked',String(on));b.disabled=locked||!s.isHost;}
       const view=[{first:'只能用第一人稱',third:'只能用第三人稱'}[s.fun==='cloth'?'first':s.view],{dark:'關燈',cloth:'網子蓋黑布',items:'道具'}[s.fun]].filter(Boolean).join('・');   // 大家在準備、選位時就看得到，不用等開場才知道
       for(const k of ['room-lv','room-to','room-best','room-view','room-fun'])$(k).disabled=locked||!s.isHost;
+      $('room-map').disabled=locked||!s.isHost;$('room-map').value=s.map||'';$('room-map').closest('label').hidden=(s.fun||'none')!=='none';   /* 娛樂模式一律室內：不顯示場地 */
       if(s.fun==='cloth')$('room-view').disabled=true;
       syncSegs();if(!initDone&&s.isHost&&!locked)applyInit();
       $('room-tactics-note').textContent=rotation?'當輪 3 號位舉球；依號位輪轉，不判越位。後排攻擊與攔網限制保留。':'固定 S／OH／OP／MB，發球後跑到專職位置；接發球時判越位。';

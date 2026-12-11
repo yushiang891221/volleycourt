@@ -5,13 +5,14 @@
   'use strict';
   const form = document.getElementById('room-form'), mode = document.getElementById('mode'), box = document.getElementById('room-opts');
   if (!form || !mode || !box) return;
-  const v = { count: 2, fun: 'none', lv: 3, to: 25, bestOf: 1, view: 'free', speed: 1, tactics: 'roles' };
+  const v = { count: 2, fun: 'none', map: '', lv: 3, to: 25, bestOf: 1, view: 'free', speed: 1, tactics: 'roles' };
   const ROWS = [
     ['count', '每隊人數', [1, 2, 3, 4, 5, 6].map((n) => [n, `${n}v${n}`])],
     ['tactics', '6 人模式', [['roles', '跑位'], ['rotation', '輪轉']]],
     ['lv', 'AI 強度', [[5, '企聯'], [4, '校隊'], [3, '高手']]],
     ['to', '每局分數', [[15, '15 分'], [20, '20 分'], [25, '25 分']]],
     ['bestOf', '局數', [[1, '一局'], [3, '三戰兩勝'], [5, '五戰三勝']]],
+    ['map', '場地', [['', '室內'], ['beach', '沙灘']]],   // 12-12 使用者：自訂房間一般模式可以選場地（娛樂模式一律室內，不顯示）
     ['view', '比賽視角', [['free', '自由'], ['first', '第一人稱'], ['third', '第三人稱']]],
     ['speed', '球速', [[0.55, '很慢'], [0.7, '慢'], [1, '正常']]],
   ];
@@ -24,12 +25,14 @@
       b.disabled = (b.dataset.k === 'view' && v.fun === 'cloth') || (b.dataset.k === 'speed' && v.fun === 'items');   // 黑布模式一律第一人稱；道具模式球速一律最慢（12-08 使用者）
     }
     box.querySelector('[data-for="tactics"]').hidden = v.count !== 6;
+    box.querySelector('[data-for="map"]').hidden = v.fun !== 'none';
     mode.value = `${v.count}v${v.count}`;
   }
   box.addEventListener('click', (e) => {
     const b = e.target.closest('[data-k]'); if (!b || b.disabled) return;
     const k = b.dataset.k; v[k] = typeof v[k] === 'number' ? Number(b.dataset.v) : b.dataset.v;
     if (k === 'fun' && v.fun === 'cloth') v.view = 'first';
+    if (k === 'fun' && v.fun !== 'none') v.map = '';
     if (k === 'fun' && v.fun === 'items') v.speed = 0.55;   // 12-08 使用者：道具模式球速一律最慢（很慢），不然節奏太快沒機會用道具
     paint();
   });

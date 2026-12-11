@@ -158,7 +158,17 @@ function wearFeet(R) {
   o.position.copy(H.position); o.quaternion.copy(H.quaternion); o.scale.copy(H.scale); H.parent.add(o); o.bind(R.skel, H.bindMatrix);
   o.castShadow = o.receiveShadow = true; o.frustumCulled = false; R.parts.feet = o;
   for (const c of H.parent.children) if (c === R.parts.shoes || c.userData.of === R.parts.shoes) c.visible = false;
-  makeOutline(o, 0.0022); R.T = T.bareT; return true;
+  makeOutline(o, 0.0022); R.T0 = R.T; R.T = T.bareT; for (const m of R.socks || []) m.visible = false; return true;
+}
+// 已經在場上的人換赤腳／穿回鞋子（12-12 自訂房間房主換場地）：赤腳＝接上腳、藏鞋和襪；穿回＝拿掉腳、鞋和襪顯示回來
+export function realSetBare(av, on) {
+  const R = av && av.real; if (!R || R.dead) return;
+  if (on) { if (!R.parts.feet && !wearFeet(R)) BARE_LOAD?.then(() => { if (!R.dead && BARE) wearFeet(R); }); return; }
+  const f = R.parts.feet; if (!f) return;
+  const par = f.parent; for (const c of [...par.children]) if (c === f || c.userData.of === f) par.remove(c);
+  R.parts.feet = null; if (R.T0) { R.T = R.T0; R.T0 = null; }
+  for (const c of par.children) if (c === R.parts.shoes || c.userData.of === R.parts.shoes) c.visible = true;
+  for (const m of R.socks || []) m.visible = true;
 }
 function footGeo(T) {
   if (T.footGeo) return T.footGeo;
@@ -1061,8 +1071,8 @@ export function makeReal(L) {
   // 護膝、襪子
   const H = parts.Human, gear = [];
   if (L.knee) gear.push([T.knee, L.kneeC]);
-  if (L.sock && !BARE) gear.push([T.socks[L.sock - 1], L.sockC]);
-  for (const [G, c] of gear) { const m = new THREE.SkinnedMesh(G.geo, clipToon(G.lo, G.hi, c)); m.bind(skel, H.bindMatrix); m.castShadow = true; m.frustumCulled = false; H.parent.add(m); }
+  if (L.sock) gear.push([T.socks[L.sock - 1], L.sockC, 1]);   // 襪子一律做好，赤腳時藏起來（12-12 自訂房間可以中途換場地：沙灘↔室內）
+  for (const [G, c, sock] of gear) { const m = new THREE.SkinnedMesh(G.geo, clipToon(G.lo, G.hi, c)); m.bind(skel, H.bindMatrix); m.castShadow = true; m.frustumCulled = false; H.parent.add(m); if (sock) { (R.socks = R.socks || []).push(m); m.visible = !BARE; } }
   bodyAcc(R, L.top === 2 ? { ...L.eq, wrist: 0 } : L.eq || {});   // 長袖蓋住護腕
   // 頭（VRoid，每款約 2 MB）比身體晚載好：載好之前整個人先不顯示，不會看到沒有頭的身體（2026-11-25 使用者：每次進新地圖頭先不見）
   root.visible = false;

@@ -46,9 +46,10 @@ function roomReady() {
 function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人站在球場上準備'); }
 function roomRulesChanged(rules) {
   VB.ts = rules.speed; renderRoomRules(); ROOM_UI?.render(); peerTagsAll();
+  mapRoomRule(rules);   /* 12-12 自訂房間房主選的場地（室內／沙灘）：準備、選位時就換好；自己在比賽中不換（mapRoomRule 看 VM.on），比賽中才進來的觀眾也會換對 */
   const f = rules.flow;
   if (f.phase === 'waiting' && netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over') return;   /* 12-10：積分賽連回比賽時房間只剩自己（狀態是等待）：伺服器那場還在打，不要停 */
-  if (f.phase === 'waiting') { if (rules.isHost && roomLaunched >= 0 && NET.tx) NET.tx.publish('srv-stop', {}); if (VM.on) vmStop(true); roomLaunched = -1; roomPlaced = -1; rankedPlacedOnCourt = false; return; }   /* 結束比賽：也叫伺服器停掉那一場（不然它還在送資料，大家又自動跟上） */
+  if (f.phase === 'waiting') { if (rules.isHost && roomLaunched >= 0 && NET.tx) NET.tx.publish('srv-stop', {}); if (VM.on) vmStop(true); roomLaunched = -1; roomPlaced = -1; rankedPlacedOnCourt = false; mapRoomRule(rules); return; }   /* 結束比賽：也叫伺服器停掉那一場（不然它還在送資料，大家又自動跟上） */
   if (netRanked() && f.phase === 'pick') {
     const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb');
     if (rankedPlaceOnCourt(c)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
@@ -396,7 +397,7 @@ function netLeave(quiet) {
   chatBubbles.clear();
   window.VBGameLobby?.leave();
   if (!NET.on) return;
-  if (ROOM) { ROOM.close(); ROOM = null; } ROOM_VIEW.rule = 'free'; funModeChanged(null);
+  if (ROOM) { ROOM.close(); ROOM = null; } ROOM_VIEW.rule = 'free'; funModeChanged(null); if (!netRanked() && !new URLSearchParams(location.search).has('map')) mapSwitch('');
   try { NET.tx.close(); } catch (e) { /* ignore */ }
   for (const id of [...NET.peers.keys()]) netDropPeer(id);
   NET.on = false; NET.tx = null; NET.ownBall = false;

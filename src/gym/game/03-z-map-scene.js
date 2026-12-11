@@ -22,6 +22,32 @@ function mapWanted() {
   return null;
 }
 setRealBarefoot(mapWanted() === 'beach');   // 沙灘：大家打赤腳、不穿襪子（js/avatar-real.js）
+// 自訂房間的一般模式：房主選場地（12-12 使用者「自訂模式的一般模式也要可以選圖」）。房間設定 rules.map（'' 室內／'beach'），娛樂模式一律室內；
+//   積分賽照舊用房號抽（mapWanted）、網址 ?map= 指定的照網址。只在沒有比賽進行時換（比賽中進來的觀眾等這場打完才換）
+function mapRoomRule(rules) {
+  if (!rules || netRanked() || new URLSearchParams(location.search).has('map')) return;
+  const want = (rules.fun || 'none') === 'none' && rules.map === 'beach' ? 'beach' : '';
+  if (want !== (MAPX.kind ?? '') && !VM.on) mapSwitch(want);
+}
+// 中途換場地：拆掉現在的戶外場景、燈光換回室內，再照新場地重建（renderItems → mapAfterBuild）；場上的人換赤腳／穿回鞋
+function mapSwitch(kind) {
+  kind = kind === 'beach' ? 'beach' : '';
+  if ((MAPX.kind ?? '') === kind) return false;
+  if (typeof BATCH !== 'undefined' && BATCH.on) batchOff();
+  if (MAPX.g) {
+    scene.remove(MAPX.g);
+    MAPX.g.traverse((o) => { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) m.dispose?.(); });
+    MAPX.g = null; MAPX.marks.clear(); MAPX.sea = MAPX.seaU = null; SAND.parts.length = 0; SAND.steps.clear(); SAND.dives.clear();
+  }
+  if (SAND.amb) { try { SAND.amb.src.stop(); } catch (e) {} SAND.amb = null; }   // 海浪聲停掉（回沙灘會重做）
+  mapLight(false); buildingGroup.visible = true; zonesGroup.visible = true;
+  MAPX.kind = kind; MAPX.ballSand = 0;
+  for (const b of balls) { const m = b.m.userData.sandM; if (m) { b.m.remove(m); b.m.userData.sandM = null; } }
+  setRealBarefoot(kind === 'beach'); for (const av of REAL_AVS) realSetBare(av, kind === 'beach');
+  renderItems();   // 小地圖每格照 MAPX.kind 畫，不用另外通知
+  window.wakeRender?.(500);
+  return true;
+}
 
 // 不會重複的平滑雜訊（地形、沙地深淺用）
 function mapHash(x, z) { let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }

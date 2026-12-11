@@ -59,7 +59,7 @@ if(require.main===module)(async()=>{
   e.c.vmStart({id:'court'},-1,null,[],[[null,'guest'],[null,null]]);assert.equal(e.VM.ai.size,3);assert(!e.VM.team.flat().includes('host'));
  });
  await check('room adapter keeps right-side host on engine team 0 without moving selected physical side',()=>{
-  const calls=[],walk={keys:new Set()},c={VB:{},ROOM_UI:null,roomLaunched:-1,roomPlaced:-1,walk,state:{items:[{id:'court'}]},VM:{on:false},NET:{tx:{publish(){}}},renderRoomRules(){},peerTagsAll(){},vmMe:()=> 'host',vmApplyRoomRules(){},toWorldOf:(c,x,z)=>[x,z],vmStart:(...args)=>calls.push(args),vm6Start:(...args)=>calls.push(args)};
+  const calls=[],walk={keys:new Set()},c={VB:{},ROOM_UI:null,roomLaunched:-1,roomPlaced:-1,walk,state:{items:[{id:'court'}]},VM:{on:false},NET:{tx:{publish(){}}},renderRoomRules(){},peerTagsAll(){},mapRoomRule(){},vmMe:()=> 'host',vmApplyRoomRules(){},toWorldOf:(c,x,z)=>[x,z],vmStart:(...args)=>calls.push(args),vm6Start:(...args)=>calls.push(args)};
   vm.runInNewContext(block('function roomRulesChanged(','function roomSpectator('),c);
   const rules={isHost:true,speed:.7,count:2,flow:{phase:'playing',round:1,court:'court',picks:['guest',null,null,'host']}};
   c.roomRulesChanged(rules);assert.equal(calls[0][1],1);assert.equal(calls[0][4][0][1],'host');assert.equal(calls[0][4][1][0],'guest');assert(walk.x>0);c.roomRulesChanged(rules);assert.equal(calls.length,1);

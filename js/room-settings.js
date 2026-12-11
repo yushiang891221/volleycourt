@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   window.createRoomSettings = ({id, creator=false, preferredHost='', send, changed, speed=.7, count=2, courtOf=()=>null, sideOf=()=>null, keepPlaying=()=>false}) => {   /* keepPlaying()：比賽由伺服器裁判時回 true（房主斷線不結束比賽） */   /* sideOf(id)：站在哪個半場（0＝左隊、1＝右隊、不在場上＝null） */
-    let order=[], settled=false, revision=0, timer, retry, beat=0, tactics='roles', lv=3, to=25, bestOf=1, view='free', fun='none';   // lv＝AI 強度（隊友和對手一樣）、to＝每局分數、bestOf＝局數、view＝比賽中的視角（free 自由、first 只能第一人稱、third 只能第三人稱）
+    let order=[], settled=false, revision=0, timer, retry, beat=0, tactics='roles', lv=3, to=25, bestOf=1, view='free', fun='none', map='';   // lv＝AI 強度（隊友和對手一樣）、to＝每局分數、bestOf＝局數、view＝比賽中的視角（free 自由、first 只能第一人稱、third 只能第三人稱）
     count = Number.isInteger(count) && count>=1 && count<=6 ? count : 2;
     let flow={phase:'waiting',ready:[],picks:[],court:null,deadline:0,round:0};
     const copy=v=>JSON.parse(JSON.stringify(v));
@@ -15,10 +15,12 @@
     const FUN_ON = true;   /* 12-08 使用者：娛樂模式開放到正式站 */
     if (typeof window !== 'undefined') window.VB_FUN_ON = FUN_ON;
     const FUN = ['none','dark','cloth','items'], validFun = v => FUN.includes(v) && (FUN_ON || v === 'none'), funOf = v => validFun(v) ? v : 'none';
+    /* 12-12 場地（自訂房間一般模式）：'' 室內、beach 沙灘；看不懂的值當室內 */
+    const MAPS=['','beach'], validMap=v=>MAPS.includes(v), mapOf=v=>validMap(v)?v:'';
     const host=()=>order[0] || '';
-    const snapshot=()=>({host:host(),isHost:settled && host()===id,speed,count,tactics,lv,to,bestOf,view,fun,order:[...order],flow:copy(flow)});
+    const snapshot=()=>({host:host(),isHost:settled && host()===id,speed,count,tactics,lv,to,bestOf,view,fun,map,order:[...order],flow:copy(flow)});
     const notify=()=>changed(snapshot());
-    const state=()=>send({e:'state',order:[...order],speed,count,tactics,lv,to,bestOf,view,fun,flow:copy(flow),revision});
+    const state=()=>send({e:'state',order:[...order],speed,count,tactics,lv,to,bestOf,view,fun,map,flow:copy(flow),revision});
     const commit=()=>{revision++;state();notify();};
     const waiting=()=>{flow={phase:'waiting',ready:[],picks:[],court:null,deadline:0,round:flow.round};};
     function finishPick(){
@@ -80,7 +82,7 @@
           flow=copy(f);
         }
         order=[...d.order];for(const x of order)if(!members.has(x))members.set(x,{at:Infinity,creator:false});
-        speed=d.speed;count=d.count||count;tactics=d.tactics||'roles';if(d.lv!==undefined)lv=d.lv;if(d.to!==undefined)to=d.to;if(d.bestOf!==undefined)bestOf=d.bestOf;view=d.view||'free';fun=funOf(d.fun);   /* 舊版網頁的房主不會送 view＝自由 */ revision=d.revision;settled=true;clearTimeout(timer);notify();
+        speed=d.speed;count=d.count||count;tactics=d.tactics||'roles';if(d.lv!==undefined)lv=d.lv;if(d.to!==undefined)to=d.to;if(d.bestOf!==undefined)bestOf=d.bestOf;view=d.view||'free';fun=funOf(d.fun);map=fun==='none'?mapOf(d.map):'';   /* 舊版網頁的房主不會送 view＝自由 */ revision=d.revision;settled=true;clearTimeout(timer);notify();
       }
     }
     function join(peer){departed.delete(peer);if(settled && host()===id){if(!members.has(peer))members.set(peer,{at:Date.now(),creator:false});if(!order.includes(peer)){order.push(peer);revision++;}state();notify();}}
@@ -102,7 +104,8 @@
       setPoints(n){if(!settled||host()!==id||flow.phase!=='waiting'||!validTo(n))return false;to=n;commit();return true;},
       setBestOf(n){if(!settled||host()!==id||flow.phase!=='waiting'||!validBest(n))return false;bestOf=n;commit();return true;},
       setView(v){if(!settled||host()!==id||flow.phase!=='waiting'||!validView(v))return false;view=v;commit();return true;},
-      setFun(v){if(!settled||host()!==id||flow.phase!=='waiting'||!validFun(v))return false;fun=v;commit();return true;},
+      setFun(v){if(!settled||host()!==id||flow.phase!=='waiting'||!validFun(v))return false;fun=v;if(v!=='none')map='';commit();return true;},   /* 娛樂模式一律室內 */
+      setMap(v){if(!settled||host()!==id||flow.phase!=='waiting'||!validMap(v)||fun!=='none')return false;map=v;commit();return true;},
       setTactics(mode){if(!settled||host()!==id||flow.phase!=='waiting'||count!==6||!['roles','rotation'].includes(mode))return false;tactics=mode;commit();return true;},
       toggleReady(){return command({e:'ready'});},pick(slot){return command({e:'pick',slot});},
       // WEB-029 積分賽：伺服器配好的座位表，房主直接開賽（不走準備、選位）；picks 裡的真人都必須已經在房間
@@ -110,7 +113,7 @@
         if(!settled||host()!==id||flow.phase!=='waiting'||!Number.isInteger(n)||n<1||n>6||!validLv(level)||!validTo(points)||!validBest(best)||typeof court!=='string'||!court||!Array.isArray(picks)||picks.length!==n*2)return false;
         const ready=picks.filter(x=>x!==null);
         if(!ready.length||new Set(ready).size!==ready.length||!ready.every(x=>typeof x==='string'&&order.includes(x)))return false;
-        count=n;lv=level;to=points;bestOf=best;view='free';fun='none';   /* 積分賽：視角一律自由、沒有娛樂模式 */
+        count=n;lv=level;to=points;bestOf=best;view='free';fun='none';map='';   /* 積分賽：視角一律自由、沒有娛樂模式 */
         flow={phase:'playing',ready,picks:[...picks],court,deadline:0,round:flow.round+1};commit();return true;
       },
       // 2026-11-20 積分賽：進場後大家站上場、選自己隊上的位置（lock＝每個真人在哪一隊，配對時分好的）；選位中才到的隊友用 addReady 加進來
@@ -118,7 +121,7 @@
         if(!settled||host()!==id||flow.phase!=='waiting'||!Number.isInteger(n)||n<1||n>6||!validLv(level)||!validTo(points)||!validBest(best)||typeof court!=='string'||!court||!lock||typeof lock!=='object')return false;
         const ready=Object.keys(lock).filter(x=>order.includes(x)&&(lock[x]===0||lock[x]===1));
         if(!ready.length)return false;
-        count=n;lv=level;to=points;bestOf=best;view='free';fun='none';
+        count=n;lv=level;to=points;bestOf=best;view='free';fun='none';map='';
         flow={phase:'pick',ready,picks:Array(n*2).fill(null),court,deadline:Date.now()+secs*1000,round:flow.round+1,lock:{...lock}};commit();return true;
       },
       addReady(x){
