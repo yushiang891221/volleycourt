@@ -13,7 +13,6 @@
     + 'footer>.muted.maint-hide{display:none}'
     + 'html.m-touch #maint-banner{position:fixed;z-index:40;right:calc(var(--m-pr,0px) + 8px);bottom:8px;font-size:13px;padding:5px 12px;box-shadow:0 4px 14px rgba(0,0,0,.35)}'
     + 'html.m-touch #maint-banner b{font-size:16px}'
-    + '#maint-banner.mb-under{position:absolute;z-index:2147483000;top:calc(100% + 8px);left:50%;transform:translateX(-50%);margin:0;box-shadow:0 4px 14px rgba(0,0,0,.35)}'
     + '#maint-banner.mb-fix{position:fixed;z-index:2147483000;right:calc(var(--m-pr,0px) + 12px);bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.35)}';
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'maint-banner'; el.setAttribute('role', 'status');
@@ -32,8 +31,9 @@
     el.classList.add('mb-fix'); document.body.appendChild(el); place();   /* 12-11 使用者：右下角現在不能放 → 放在右上綠色功能列（聊天／在線／設定／更多）正下方 */
   };
   const bar = () => document.querySelector('.hud-right') || [...document.querySelectorAll('button,a')].find(b => /更多/.test(b.textContent) && b.offsetParent)?.parentElement;
-  /* 12-11 body 有 zoom（電腦版大廳鎖 16:9）→ 用 fixed 自己算位置會偏右跑出畫面；直接掛進功能列，絕對定位在它正下方置中 */
-  const place = () => { const b = bar(); if (!b || el.parentElement === b) return; if (getComputedStyle(b).position === 'static') b.style.position = 'relative'; el.classList.remove('mb-fix'); el.classList.add('mb-under'); b.appendChild(el); };
+  /* 12-11 body 有 zoom（電腦版大廳鎖 16:9）：位置要除以 zoom，不然偏右跑出畫面；功能列外框 overflow:hidden，掛在裡面會被切掉 → 掛 body、固定在功能列正下方置中 */
+  const place = () => { const b = bar(); if (!b || !b.offsetParent) return; const r = b.getBoundingClientRect(); if (!r.width) return; const bz = parseFloat(getComputedStyle(document.body).zoom) || 1, w = el.offsetWidth || 260;
+    el.style.top = Math.round(r.bottom / bz + 8) + 'px'; el.style.bottom = 'auto'; el.style.right = 'auto'; el.style.left = Math.round(Math.max(6, Math.min(innerWidth / bz - w - 6, (r.left + r.width / 2) / bz - w / 2))) + 'px'; };
   tick(); const timer = setInterval(() => { tick(); place(); }, 1000);
   document.body ? mount() : addEventListener('DOMContentLoaded', mount);
 })();
