@@ -1298,7 +1298,7 @@ function updateBalls(dt) {
   updateTweens(dt); updateDoors(dt); updateWind(dt); netFxStep(dt); mapStep(dt);
   ballShadowSync();
   if (!balls.length || !dt) return;
-  const H = state.building.H, segs = blockers().concat(solidSegs(true)), netCourts = vbNetCourts();
+  const H = BALL_OPEN.on ? 200 : state.building.H, segs = BALL_OPEN.on ? [] : blockers().concat(solidSegs(true)), netCourts = vbNetCourts();   /* 沙灘：沒有牆、沒有屋頂（03-z-map-scene.js BALL_OPEN） */
   for (const b of balls) {
     if (b.fsq) { const F = b.fsq; F.t += dt; const e = F.t / F.dur; if (e >= 1.6) { b.fsq = null; b.m.userData.wsq = null; } else { const s2 = e < 1 ? Math.sin(e * Math.PI) * F.amt : -Math.sin((e - 1) / 0.6 * Math.PI) * F.amt * 0.25; b.m.userData.wsq = [1 + s2 * 0.6, 1 - s2]; } }   /* 落地：先壓扁、再微微拉長彈回 */
     if (VM.on && VM.wire && b.room && !b.langzi) {

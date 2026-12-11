@@ -60,6 +60,7 @@ export class MatchHost {
     const c = st.items.find(i => i.type === 'vb' && i.id === d.c.id) || { id: String(d.c.id), type: 'vb' };
     st.items = st.items.filter(i => i.type !== 'vb').concat(c);
     Object.assign(c, { x: +d.c.x || 0, z: +d.c.z || 0, rot: +d.c.rot || 0 });   // 用網頁那邊的球場位置
+    if (g.BALL_OPEN) g.BALL_OPEN.on = d.rules?.map === 'beach';   // 沙灘地圖：沒有牆、沒有屋頂，球不會撞牆彈回來（2026-12-11）
     if (d.rules) { if (Number.isFinite(d.rules.speed)) g.VB.ts = d.rules.speed; if (d.rules.fun === 'items') g.VB.ts = 0.55;   /* 道具模式一律最慢，跟網頁 IT_TS 一樣 */ if (g.vmApplyRoomRules) g.vmApplyRoomRules(d.rules); }
     const seats = d.seats.map(t => t.map(id => (typeof id === 'string' && id ? id : null)));
     this.frameAcks = d.requireFrameAck ? new Map(seats.flat().filter(Boolean).map(id => [id, performance.now()])) : null;

@@ -81,7 +81,7 @@ function roomRulesChanged(rules) {
     }, 4000);
     const seats = [f.picks.slice(0, rules.count), f.picks.slice(rules.count)].map(t => t.map(id => id || null));
     const names = {}; for (const id of seats.flat()) if (id) names[id] = id === vmMe() ? NET.name : NET.peers.get(id)?.n || '';   /* 伺服器不知道暱稱：開賽時一起給（播報、結算才不會寫「球友」） */
-    NET.tx.publish('srv-start', { c: { id: c.id, x: c.x, z: c.z, rot: c.rot }, sg: -1, six: rules.count !== 2, count: rules.count, seats, names, frameAck: 1, rules: JSON.parse(JSON.stringify(rules)) });
+    NET.tx.publish('srv-start', { c: { id: c.id, x: c.x, z: c.z, rot: c.rot }, sg: -1, six: rules.count !== 2, count: rules.count, seats, names, frameAck: 1, rules: { ...JSON.parse(JSON.stringify(rules)), map: MAPX.kind || '' } });   /* 沙灘地圖：伺服器裁判也不算牆、天花板 */
     netStatus('比賽由台北伺服器裁判', 'ok');
     return;
   }

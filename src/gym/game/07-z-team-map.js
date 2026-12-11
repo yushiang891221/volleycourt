@@ -5,7 +5,7 @@ const TMAP = { el: null, cv: null, f: -1, top: -1, trail: [] };
 const TMAP_R = { x0: -5, x1: 13, z: 6.2 };   // 離網距離：對面 5 m ～ 自己底線後 4 m（發球區）、左右 ±6.2 m
 const TMAP_COL = { free: '#1F6F6B', court: '#D3643A', far: 'rgba(8,14,24,.42)', line: 'rgba(255,255,255,.92)', mate: '#F2B705', me: '#FFFFFF', ball: '#FFF06A' };
 // 沙灘地圖（12-11 使用者：小地圖也要換成沙灘版）：外圍深一點的沙、場內淺沙、藍色織帶場線、三米線是挖出來的溝、網柱藍色；沙子有細細的顆粒
-const TMAP_BEACH = { free: '#C9A774', court: '#E3C994', far: 'rgba(40,28,10,.32)', line: '#2F6FD6', l3: 'rgba(92,66,32,.75)', post: '#1E62C8' };
+const TMAP_BEACH = { free: '#DCCBA8', court: '#ECDDBE', far: 'rgba(40,28,10,.26)', line: '#2F6FD6', l3: 'rgba(92,66,32,.75)', post: '#1E62C8' };
 function tmapSand() {
   if (TMAP.sand) return TMAP.sand;
   const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d'), r = rnd32(5);

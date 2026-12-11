@@ -4,8 +4,10 @@
 // 原型：網址 ?map=beach 才會開，之後再決定玩家怎麼選地圖。
 const MAPX = { kind: null, g: null, save: null, t: 0, sea: null, seaU: null, sandMat: null, marks: new Map() };
 const MAP_HIDE = new Set(['water', 'speaker', 'clock', 'plant', 'camera', 'scoreboard']);   // 室內才有的擺設；網、裁判台、板凳、球車、垃圾桶留著
-const MAP_SUN = new THREE.Vector3(-0.4, 0.24, -0.88).normalize();   // 夕陽（12-11 使用者給照片：太陽快落到海裡）：燈光仰角約 14 度（再低影子太長、沙坑全黑），在海那一邊
-const MAP_SUN_SKY = new THREE.Vector3(MAP_SUN.x, 0.045, MAP_SUN.z).normalize();   // 天空上畫的太陽：再低一點，貼著海平線
+const MAP_SUN = new THREE.Vector3(-0.62, 0.3, -0.62).normalize();   // 下午偏晚的太陽（12-11 使用者：照熱帶海灘照片，但加一點點夕陽、不能太黃）：仰角約 19 度（12-11 使用者：夕陽不夠多 → 再低一點、再暖一點）
+// 沙灘沒有牆、沒有屋頂：球不撞牆、不撞天花板（06-interact.js updateBalls；伺服器裁判由開賽規則 map 帶過去）
+const BALL_OPEN = { on: false };
+const MAP_SUN_SKY = MAP_SUN;
 // 用哪張地圖：網址 ?map=beach／?map=gym 直接指定（測試用）；積分賽（ranked=1）用房間代碼抽——同一場的人代碼一樣，抽到的就一樣，
 //   不用多傳任何訊息、伺服器也不用改（2026-12-11 使用者：「積分賽隨機抽」）。其他模式照舊是室內球館
 const MAP_POOL = ['', 'beach'];   // ''＝室內球館
@@ -55,7 +57,7 @@ function mapSandTex() {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; h[i] += 0.07 * Math.sin(2 * Math.PI * (5 * x / N + 2 * y / N) + h[i] * 5); }
   const cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), img = c.createImageData(N, N), d = img.data;
   for (let i = 0; i < N * N; i++) {
-    let k = 0.9 + 0.36 * (h[i] - 0.5) + (r() - 0.5) * 0.12, cr = 232, cg = 190, cb = 128;   // 使用者：沙子太淺 → 金黃一點
+    let k = 0.9 + 0.36 * (h[i] - 0.5) + (r() - 0.5) * 0.12, cr = 247, cg = 228, cb = 188;   // 12-11 使用者給熱帶海灘照片：淺米白的細沙（之前金黃太黃）
     const s = r(); if (s < 0.012) { cr = 150; cg = 128; cb = 104; } else if (s < 0.022) { cr = 255; cg = 250; cb = 240; k = 1; }
     d[i * 4] = Math.min(255, cr * k); d[i * 4 + 1] = Math.min(255, cg * k); d[i * 4 + 2] = Math.min(255, cb * k); d[i * 4 + 3] = 255;
   }
@@ -73,39 +75,46 @@ function mapWaveTex() {
 // 天空：上深下淺的藍＋太陽光暈＋低空的雲（等距柱狀投影，跟 three.js 背景的對應方式一樣）
 function mapSkyTex() {
   const W = 2048, H = 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-  // 照照片：頭頂青藍 → 中間淡青 → 海平線一圈金黃，太陽那一邊整片橘金
-  const C = (h) => new THREE.Color(h), zen = C('#1588B4'), mid = C('#7CC6D6'), pale = C('#E9E2C0'), hor = C('#F6D3A2'), warm = C('#FFAE3C'), low = C('#E8B878');
-  const img = c.createImageData(W, H), D = img.data, col = new THREE.Color(), S = MAP_SUN_SKY;
+  // 照照片：頭頂深藍 → 中間鈷藍 → 海平線淡淡的白藍
+  const C = (h) => new THREE.Color(h), zen = C('#0F3FA8'), mid = C('#2F7FDC'), pale = C('#A9D4F0'), hor = C('#DDEFF7'), low = C('#CFE6F0'), peach = C('#FFB884'), cream = C('#F7EFCF'), cyan = C('#CDEBF2'), col = new THREE.Color(), S = MAP_SUN_SKY;
   for (let y = 0; y < H; y++) {
-    const e = (0.5 - (y + 0.5) / H) * Math.PI, ce = Math.cos(e), se = Math.sin(e);
-    for (let x = 0; x < W; x++) {
-      const ph = ((x + 0.5) / W - 0.5) * 2 * Math.PI, ca = Math.cos(ph) * ce * S.x + se * S.y + Math.sin(ph) * ce * S.z;   // 跟太陽方向夾角的 cos
-      if (e >= 0) {
-        const t = e / (Math.PI / 2);
-        if (t > 0.18) col.copy(mid).lerp(zen, Math.pow((t - 0.18) / 0.82, 0.7));
-        else if (t > 0.05) col.copy(pale).lerp(mid, (t - 0.05) / 0.13);
-        else col.copy(hor).lerp(pale, t / 0.05);
-        const g = Math.pow(Math.max(0, ca * 0.5 + 0.5), 6) * Math.exp(-t * 5);   // 太陽那一邊越往下越橘
-        col.lerp(warm, Math.min(0.85, g * 1.1));
-      } else col.copy(hor).lerp(low, Math.min(1, -e * 5));
-      const k = (y * W + x) * 4; D[k] = col.r * 255; D[k + 1] = col.g * 255; D[k + 2] = col.b * 255; D[k + 3] = 255;
+    const e = (0.5 - (y + 0.5) / H) * Math.PI, t = e / (Math.PI / 2);
+    if (e < 0) col.copy(hor).lerp(low, Math.min(1, -e * 5));
+    else if (t > 0.2) col.copy(mid).lerp(zen, Math.pow((t - 0.2) / 0.8, 0.6));
+    else if (t > 0.04) col.copy(pale).lerp(mid, (t - 0.04) / 0.16);
+    else col.copy(hor).lerp(pale, t / 0.04);
+    for (let x = 0; x < W; x += 4) {   // 一點點夕陽：太陽那一邊、靠海平線的天空帶淡淡的蜜桃色（只有那一邊，不會整片黃）
+      const ph = ((x + 2) / W - 0.5) * 2 * Math.PI, ca = Math.cos(ph) * Math.cos(e) * S.x + Math.sin(e) * S.y + Math.sin(ph) * Math.cos(e) * S.z;
+      const sd = Math.max(0, ca * 0.5 + 0.5), g0 = e < 0 ? 0 : Math.pow(sd, 3) * Math.exp(-t * 2.2) * 0.6, g1 = e < 0 ? 0 : Math.pow(sd, 3) * Math.exp(-t * 6) * 0.75, g2 = e < 0 ? 0 : Math.pow(sd, 4) * Math.exp(-t * 10) * 0.9;   // 藍 → 米白 → 貼海平線才橘粉（直接混橘會變紫）
+      c.fillStyle = '#' + col.clone().lerp(cyan, g0).lerp(cream, g1).lerp(peach, g2).getHexString(); c.fillRect(x, y, 4, 1);
     }
   }
-  c.putImageData(img, 0, 0);
   const at = (d) => [(Math.atan2(d.z, d.x) / (2 * Math.PI) + 0.5) * W, (0.5 - Math.asin(d.y) / Math.PI) * H];
-  const r = rnd32(31);
-  for (let i = 0; i < 55; i++) {   // 雲：細細扁扁的一絲一絲（照片那種高空卷雲）
-    const u = r() * W, v = H * (0.5 - (0.03 + r() * 0.2)), n = 3 + Math.floor(r() * 5), s = 30 + r() * 80;
-    for (let j = 0; j < n; j++) {
-      const x = u + (r() - 0.5) * s * 4, y = v + (r() - 0.5) * s * 0.25, rr = s * (0.5 + r() * 0.7);
-      const g = c.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, 'rgba(255,248,232,0.42)'); g.addColorStop(1, 'rgba(255,248,232,0)');
-      for (const wrap of [-W, 0, W]) { c.save(); c.translate(wrap, 0); c.translate(x, y); c.scale(1, 0.22); c.translate(-x, -y); c.fillStyle = g; c.beginPath(); c.arc(x, y, rr, 0, Math.PI * 2); c.fill(); c.restore(); }   // 左右接縫處也畫，天空才不會有一條直線
+  // 積雲：一朵一朵蓬蓬的，底部平、上面圓圓鼓起來；上面亮白、底下一點灰藍；多半貼在海平線上方
+  const r = rnd32(31), cc = document.createElement('canvas'), q = cc.getContext('2d');
+  for (let i = 0; i < 80; i++) {
+    const w = 26 + r() * r() * 120, h = w * (0.32 + r() * 0.22), pad = h * 1.2;   // 小畫布四邊留空間：以前雲邊超出畫布被切成一條直線
+    cc.width = Math.ceil(w + pad * 2); cc.height = Math.ceil(h * 2.4);
+    q.clearRect(0, 0, cc.width, cc.height); q.globalCompositeOperation = 'source-over'; q.fillStyle = '#FFFFFF';
+    const base = cc.height * 0.82, n = 10 + Math.floor(r() * 12);
+    for (let k = 0; k < n; k++) {   // 好幾團疊起來：中間高、兩邊低，上緣一顆一顆鼓起來
+      const u = r(), x = pad + w * u, rr = h * (0.18 + 0.5 * Math.pow(Math.sin(Math.PI * u), 0.8) * (0.55 + 0.6 * r()));
+      q.beginPath(); q.arc(x, base - rr * (0.55 + 0.35 * r()), rr, 0, Math.PI * 2); q.fill();
     }
+    q.clearRect(0, base, cc.width, cc.height);   // 底部切平
+    q.globalCompositeOperation = 'source-atop';
+    const g = q.createLinearGradient(0, base - h * 1.2, 0, base); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.55, 'rgba(225,232,245,0.25)'); g.addColorStop(1, 'rgba(150,170,205,0.7)'); q.fillStyle = g; q.fillRect(0, 0, cc.width, cc.height);
+    const el = r() < 0.75 ? 0.004 + r() * 0.03 : 0.035 + r() * 0.09, x = r() * W, sq = 0.7 + el * 2, dh = cc.height * sq, y = H * (0.5 - el) - base * sq;   // 多半貼著海平線
+    c.globalAlpha = 0.96;
+    for (const wrap of [-W, 0, W]) c.drawImage(cc, x + wrap, y, cc.width, dh);
+    c.globalAlpha = 1;
   }
   const [sx, sy] = at(MAP_SUN_SKY);
-  c.globalCompositeOperation = 'lighter';   // 太陽的光暈疊上去：旁邊的雲也一起被照亮
-  for (const [rad, a, cl] of [[700, 0.28, '255,170,60'], [260, 0.45, '255,200,110'], [90, 0.7, '255,232,170'], [26, 1, '255,252,235']]) { const g = c.createRadialGradient(sx, sy, 0, sx, sy, rad); g.addColorStop(0, `rgba(${cl},${a})`); g.addColorStop(1, `rgba(${cl},0)`); c.fillStyle = g; c.fillRect(sx - rad, sy - rad, rad * 2, rad * 2); }
-  c.globalCompositeOperation = 'source-over'; c.fillStyle = '#FFFBEF'; c.beginPath(); c.arc(sx, sy, 11, 0, Math.PI * 2); c.fill();   // 太陽本身
+  c.globalCompositeOperation = 'source-over';   // 蓋上去（疊加亮度會把藍天混成紫色）
+  for (const [rad, a, cl] of [[650, 0.12, '235,248,246'], [320, 0.22, '255,248,226'], [90, 0.5, '255,250,238'], [22, 1, '255,252,242']]) for (const wrap of [-W, 0, W]) {   // 左右接縫兩邊都畫（以前光暈超出貼圖左邊被切掉，天空有一條一半亮一半暗的直線）
+    const X = sx + wrap, g = c.createRadialGradient(X, sy, 0, X, sy, rad); g.addColorStop(0, `rgba(${cl},${a})`); g.addColorStop(1, `rgba(${cl},0)`); c.fillStyle = g; c.fillRect(X - rad, sy - rad, rad * 2, rad * 2);
+  }
+  c.globalCompositeOperation = 'source-over';
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping; return t;
 }
 // 棕櫚葉：中間葉脈、兩邊一條一條的細葉（透明裁切）
@@ -358,7 +367,7 @@ float hAt(vec2 w, vec2 gx, vec2 gy, float tf) {
       float hC = hAt(vSW, hGx, hGy, hTf);
       { vec2 sd = normalize(uSunL.xz); float tanE = uSunL.y / length(uSunL.xz), sh = 0.0;
         if (hNear > 0.0) for (int k = 1; k <= 8; k++) { float s = float(k) * 0.006 + float(k * k) * 0.0015; sh = max(sh, smoothstep(0.0, 0.005, hAt(vSW + sd * s, hGx, hGy, hTf) - hC - s * tanE)); }
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.6, 0.74), sh * hNear * 0.85) * (1.0 + clamp(hC * 3.0, -0.12, 0.04));
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.7, 0.84), sh * hNear * 0.8) * (1.0 + clamp(hC * 3.0, -0.12, 0.04));
         float ld = min(min(lnDist(vSW, uLn[0]), lnDist(vSW, uLn[1])), min(lnDist(vSW, uLn[2]), lnDist(vSW, uLn[3])));
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.66, 0.58), exp(-pow(ld / (uLnW * 1.1), 2.0))); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -442,8 +451,8 @@ function mapBuildSea() {
       .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN = normalize( ( texture2D( normalMap, vNormalMapUv + uT * vec2( 0.010, -0.016 ) ).xyz * 2.0 - 1.0 ) + ( texture2D( normalMap, vNormalMapUv * 1.63 + uT * vec2( -0.013, 0.007 ) ).xyz * 2.0 - 1.0 ) );\n\tmapN.xy *= 1.0 - 0.8 * gFoam;')
       .replace('#include <color_fragment>', `#include <color_fragment>
       float d = shoreD(vXZ), q = swellQ(vXZ, d), sY = seaH(vXZ), depth = sY - bedY(d), c = crest(q);
-      vec3 wc = mix(vec3(0.05, 0.46, 0.42), vec3(0.0, 0.2, 0.3), smoothstep(0.0, 1.4, depth));   // 水本身很少散射光：顏色要暗，亮的部分靠天空倒影
-      wc = mix(wc, vec3(0.0, 0.055, 0.15), smoothstep(1.8, 9.0, depth));
+      vec3 wc = mix(vec3(0.1, 0.8, 0.72), vec3(0.0, 0.58, 0.68), smoothstep(0.0, 1.6, depth));   // 照片：白沙底的淺水亮青綠、往外變藍綠、遠處深藍   // 水本身很少散射光：顏色要暗，亮的部分靠天空倒影
+      wc = mix(wc, vec3(0.0, 0.25, 0.55), smoothstep(2.5, 9.0, depth));
       float brk = smoothstep(-11.0, -6.0, d) * (1.0 - smoothstep(-1.5, 0.0, d));
       wc += vec3(0.03, 0.14, 0.11) * c * (1.0 - brk) * smoothstep(-70.0, -8.0, d);   // 浪頂薄、背光透綠
       float fp = texture2D(uFoam, vXZ * 0.16 + vec2(uT * 0.012, uT * 0.004)).r, fp2 = texture2D(uFoam, vXZ * 0.43 - vec2(uT * 0.02, 0.0)).r;
@@ -458,8 +467,8 @@ function mapBuildSea() {
       diffuseColor.a = max(mix(0.22, 1.0, smoothstep(0.0, 0.75, depth)), gFoam * 0.95);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix(roughnessFactor, 0.85, gFoam);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      { vec3 rv = reflect(-normalize(vViewPosition), normal); float sd = max(dot(rv, uSunV), 0.0);   // 夕陽倒影：海面上往太陽那一條金色光帶，浪一動一閃一閃
-        totalEmissiveRadiance += (vec3(1.0, 0.72, 0.36) * pow(sd, 300.0) * 12.0 + vec3(1.0, 0.68, 0.32) * pow(sd, 50.0) * 1.6 + vec3(1.0, 0.6, 0.3) * pow(sd, 10.0) * 0.45) * (1.0 - gFoam); }`);
+      { vec3 rv = reflect(-normalize(vViewPosition), normal); float sd = max(dot(rv, uSunV), 0.0);   // 太陽在浪上的反光，一閃一閃
+        totalEmissiveRadiance += (vec3(1.0, 0.84, 0.6) * pow(sd, 300.0) * 7.0 + vec3(1.0, 0.72, 0.45) * pow(sd, 40.0) * 0.6) * (1.0 - gFoam); }`);
   };
   const mesh = new THREE.Mesh(geo, m); mesh.receiveShadow = true; mesh.raycast = () => {}; mesh.renderOrder = -1;
   MAPX.sea = nm; MAPX.seaU = U;
@@ -546,7 +555,7 @@ function mapBuildProps(hw, hd) {
   const isle = [];
   for (const [x, z, sx, sy, sz] of [[-180, -520, 90, 13, 40], [-110, -540, 50, 8, 26], [150, -570, 120, 17, 45], [260, -530, 60, 7, 30]]) isle.push(mapCol(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), '#4F7F63', new THREE.Matrix4().compose(new THREE.Vector3(x, MAP_SEA_Y - 0.5, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz))));
   const isles = new THREE.Mesh(mergeGeometries(isle, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); isles.raycast = () => {};
-  return [props, isles, ...mapBuildGrass(), ...mapBuildBoats(), ...mapBuildBirds(), ...mapBuildKite()];
+  return [props, isles, ...mapBuildGrass(), ...mapBuildBoats(), ...mapBuildBirds(), ...mapBuildCliffs()];
 }
 // ---------------------------------------------------------------- 海邊會有的東西（2026-12-11 使用者：「至少還是要一些海邊會有的場景吧」）
 // 一片薄薄的三角形／四邊形（旗子、帆）
@@ -634,7 +643,6 @@ function mapBuildScenery(P) {
       mapTri(P, pts, rr() < 0.5 ? '#F28C28' : '#E4573A', mapM4(x, gy(x, z), z, rr() * 6));
     }
   }
-  mapCyl(P, 0.035, 0.045, 0.75, '#8A6E50', -15, gy(-15, MAP_SHORE0 + 5.4) - 0.15, MAP_SHORE0 + 5.4, 6);   // 綁風箏線的木樁
   // 救生圈（掛在救生員塔旁的柱子上）、沖腳的戶外蓮蓬頭
   { const x = -18.6, z = MAP_SHORE0 + 6.2, y = gy(x, z); mapCyl(P, 0.05, 0.05, 1.7, '#FFFFFF', x, y - 0.1, z, 8);
     for (let k = 0; k < 4; k++) { const t = new THREE.TorusGeometry(0.32, 0.075, 8, 8, Math.PI / 2); t.rotateZ(k * Math.PI / 2); P.push(mapCol(t, k % 2 ? '#FFFFFF' : '#F0532D', mapM4(x, y + 1.2, z - 0.08))); } }
@@ -662,6 +670,123 @@ function mapBuildGrass() {
   return [m];
 }
 // 海上的帆船（慢慢晃）
+// ---- 山壁＋海蝕拱門（12-11 使用者給照片：泰國那種石灰岩山壁、底下一片樹林；葡萄牙那種海上的拱門）：放在球場 +x 那一端的海上
+// 頂點顏色：岩面橘灰、一條條往下流的深色水痕；朝上的平台、山頂、山腳長樹（綠）；水面那一圈濕的、顏色深
+function mapRockPaint(geo, kind, jh = 7) {
+  if (geo.attributes.uv) geo.deleteAttribute('uv');
+  geo.computeVertexNormals();
+  const P = geo.attributes.position, N = geo.attributes.normal, n = P.count, C = new Float32Array(n * 3), c = new THREE.Color(), t = new THREE.Color();
+  const rock = kind === 'arch' ? ['#D3AD72', '#B98B52', '#E2C38C'] : ['#B9B3A8', '#B9784A', '#E0DACE'];
+  for (let i = 0; i < n; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), up = N.getY(i), a = Math.atan2(z, x);
+    const st = mapVN(x * 0.35 + z * 0.35, y * 0.04), band = 0.5 + 0.5 * Math.sin(y * 1.6 + mapVN(x * 0.1, z * 0.1) * 4);
+    c.set(rock[0]).lerp(t.set(rock[1]), kind === 'arch' ? band * 0.6 : Math.max(0, st - 0.35) * 1.1).lerp(t.set(rock[2]), Math.max(0, mapVN(x * 0.6, y * 0.6 + z * 0.3) - 0.55) * 1.5);
+    if (kind !== 'arch') { const w = mapVN(a * 14 + x * 0.05, y * 0.02); if (w > 0.6) c.lerp(t.set('#3E3831'), Math.min(0.75, (w - 0.6) * 4)); }   // 往下流的黑色水痕
+    const jungle = kind === 'arch' ? (up > 0.55 && y > 4 ? 1 : 0) : Math.max(up > 0.78 ? 1 : 0, y < jh + jh * 0.7 * mapVN(x * 0.05, z * 0.05) ? 1 : 0);
+    if (jungle) c.set(kind === 'arch' ? '#7D8A48' : '#3F7A2C').lerp(t.set(kind === 'arch' ? '#A09A5A' : '#5E9A34'), mapVN(x * 0.4, z * 0.4));
+    if (y < 0.7) c.lerp(t.set('#4A4234'), 0.6);   // 水面那一圈：濕的、有青苔
+    C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); return geo;
+}
+// 一根石灰岩柱：下面粗、往上縮、中間鼓一點、頂上圓圓的；表面用雜訊推出凹凸和直條紋
+function mapKarstGeo(H, R, seed) {
+  const NA = 96, NY = 120, pos = [], idx = [];
+  for (let j = 0; j <= NY; j++) {
+    const t = j / NY, y = -4 + (H + 4) * t;
+    const r = R * (1.05 - 0.16 * t + 0.1 * Math.sin(t * 3 + seed)) * (t > 0.93 ? Math.sqrt(Math.max(0, (1 - t) / 0.07)) : 1)   // 照片：幾乎垂直的峭壁、頂上圓圓一頂樹林
+      * (1 + 0.05 * Math.pow(Math.max(0, Math.sin(y * 0.11 + seed * 2)), 14) + 0.06 * Math.max(0, Math.min(1, (t - 0.72) / 0.1)) * Math.max(0, Math.min(1, (0.92 - t) / 0.05)));   // 偶爾一圈岩台、上面一點點往外凸
+    for (let i = 0; i < NA; i++) {
+      const a = (i / NA) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      let n = 0.36 * mapVN(ca * 1.6 + sa * 0.7 + seed * 3, y * 0.018 + seed) + 0.12 * mapVN(ca * 5 + sa * 3 + seed, y * 0.07) + 0.04 * mapVN(a * 12, y * 0.4);   // 低頻、上下拉長：一面一面直立的大岩壁
+      n -= 0.08 * Math.abs(Math.sin(a * 13 + 3 * mapVN(a * 2 + seed, y * 0.04)));   // 雨水沖出的直溝槽
+      const rr = r * (0.8 + n) * (j === NY ? 0 : 1);
+      pos.push(ca * rr * (1 + 0.25 * Math.sin(seed)), y, sa * rr);
+    }
+  }
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NA; i++) { const a = j * NA + i, b = j * NA + (i + 1) % NA, c = a + NA, d = b + NA; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+}
+// 海蝕拱門：一條 ∩ 形的粗管子壓扁成厚石板、表面推出凹凸、頂上削平長矮樹叢
+function mapArchGeo() {
+  const curve = new THREE.CatmullRomCurve3([[-10, -5, 0], [-10.5, 5, 0], [-8, 12, 0], [0, 14.5, 0], [8, 12, 0], [10.5, 5, 0], [10, -5, 0]].map((v) => new THREE.Vector3(...v)));
+  const g = new THREE.TubeGeometry(curve, 170, 4.2, 40, false), P = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i); v.z *= 1.7;
+    const k = 0.9 * mapVN(v.x * 0.25 + 3, v.y * 0.25 + v.z * 0.2) + 0.35 * mapVN(v.x * 0.9, v.y * 0.9 + v.z * 0.5);
+    const strata = 1 + 0.05 * Math.sin(v.y * 2.3 + k * 2) + 0.04 * mapVN(v.x * 1.8, v.y * 3);   // 一層一層的岩層
+    v.x *= (1 + 0.1 * (k - 0.5)) * strata; v.z *= (1 + 0.18 * (k - 0.5)) * strata; v.y += (k - 0.5) * 0.8;
+    if (v.y > 16.6) v.y = 16.6 + (v.y - 16.6) * 0.08;   // 頂上平平的
+    P.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
+const MAP_KARST = [[-278, -42, 120, 34, 1.3], [-288, 2, 150, 40, 2.9], [-272, 42, 110, 32, 4.1], [-318, -62, 95, 30, 5.7], [-322, 32, 130, 38, 7.2], [-260, -78, 72, 22, 8.4], [-342, -12, 140, 45, 9.6]];   // 沙灘盡頭（-x）一整座石灰岩大山（12-11 使用者照片：山壁要這麼大）：x、z、高、粗、亂數；離球場 250 m 以上（照片：遠遠的沙灘盡頭）
+// 岩石材質：用世界座標的立體雜訊推出細碎凹凸（打光有一點一點的陰影）、顏色深淺不均，遠看才像真的石頭
+function mapRockMat() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, envMapIntensity: 0.5 });
+  m.customProgramCacheKey = () => 'mapRock1';
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying vec3 vRW;\nvarying vec3 vRN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRW = (modelMatrix * vec4(transformed, 1.0)).xyz; vRN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = `varying vec3 vRW;
+varying vec3 vRN;
+float rkH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float rkN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(rkH(i), rkH(i + vec3(1, 0, 0)), f.x), mix(rkH(i + vec3(0, 1, 0)), rkH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(rkH(i + vec3(0, 0, 1)), rkH(i + vec3(1, 0, 1)), f.x), mix(rkH(i + vec3(0, 1, 1)), rkH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+float rkF(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * rkN(p); p = p * 2.07 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
+` + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { float green = clamp((vColor.g - vColor.r) * 6.0, 0.0, 1.0);
+        float rf = rkF(vRW * vec3(0.3, 0.09, 0.3)), rd = rkF(vRW * 1.4);
+        diffuseColor.rgb *= mix(0.7 + 0.55 * rf + 0.25 * (rd - 0.5), 0.75 + 0.5 * rd, green); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { const float e = 0.12; vec3 q = vRW * 0.8; float b0 = rkF(q);
+        vec3 gr = vec3(rkF(q + vec3(e, 0.0, 0.0)) - b0, rkF(q + vec3(0.0, e, 0.0)) - b0, rkF(q + vec3(0.0, 0.0, e)) - b0) / e;
+        vec3 wn = normalize(vRN); gr -= wn * dot(gr, wn);
+        normal = normalize(normal - mat3(viewMatrix) * gr * 0.55); }`);
+  };
+  return m;
+}
+// 樹叢、矮灌木：一顆凹凸不平的團，底下暗一點
+function mapBushGeo(det = 2) {
+  const g = new THREE.IcosahedronGeometry(1, det), P = g.attributes.position, C = new Float32Array(P.count * 3), v = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i); const k = 0.82 + 0.3 * mapVN(v.x * 2.5 + 3, v.y * 2.5 + v.z * 2.1); v.multiplyScalar(k); v.y = Math.max(v.y * 0.8, -0.35); P.setXYZ(i, v.x, v.y, v.z);
+    const sh = 0.55 + 0.45 * Math.min(1, (v.y + 0.4) / 1.2); C[i * 3] = C[i * 3 + 1] = C[i * 3 + 2] = sh;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.computeVertexNormals(); return g;
+}
+// 從岩石塗成綠色的頂點挑位置種樹叢（樹就長在山腳、岩台、山頂這些綠的地方）
+function mapBushesOn(geos, N, size, cols, seed, det = 2) {
+  const r = rnd32(seed), spots = [];
+  for (const g of geos) { const P = g.attributes.position, Nn = g.attributes.normal, C = g.attributes.color; for (let i = 0; i < P.count; i += 3) if (C.getY(i) - C.getX(i) > 0.12 && P.getY(i) > MAP_SEA_Y + 0.3) spots.push([P.getX(i) + Nn.getX(i) * 0.4, P.getY(i) + Nn.getY(i) * 0.3, P.getZ(i) + Nn.getZ(i) * 0.4]); }
+  const n = Math.min(N, spots.length), bush = new THREE.InstancedMesh(mapBushGeo(det), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, envMapIntensity: 0.4 }), n), col = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const [x, y, z] = spots[Math.floor(r() * spots.length)], sc = size[0] + r() * (size[1] - size[0]);
+    bush.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * 6, 0)), new THREE.Vector3(sc * (0.9 + r() * 0.4), sc * (0.7 + r() * 0.4), sc * (0.9 + r() * 0.4))));
+    bush.setColorAt(i, col.set(cols[Math.floor(r() * cols.length)]).multiplyScalar(0.85 + r() * 0.3));
+  }
+  bush.raycast = () => {}; bush.computeBoundingSphere(); return bush;
+}
+function mapBuildCliffs() {
+  const karst = [], archs = [];
+  for (const [x, z, H, R, sd] of MAP_KARST) { const g = mapKarstGeo(H, R, sd); g.applyMatrix4(mapM4(x, MAP_SEA_Y, z, sd)); karst.push(mapRockPaint(g, 'karst', 16)); }   // 先放到位置再上色（樹林高度照世界座標的雜訊）
+  const arch = mapRockPaint(mapArchGeo(), 'arch'); arch.applyMatrix4(mapM4(-118, MAP_SEA_Y, -50, Math.atan2(0.92, 0.4))); archs.push(arch);   // 大山山腳前的海上，開口對著球場
+  { const g = mapRockPaint(mapKarstGeo(12, 9, 8.8), 'arch'); g.scale(1.6, 1, 1); g.applyMatrix4(mapM4(-132, MAP_SEA_Y, -60, 0.9)); archs.push(g); }   // 拱門旁連著的矮岩台
+  const m = new THREE.Mesh(mergeGeometries([...karst, ...archs], false), mapRockMat()); m.receiveShadow = true; m.raycast = () => {};
+  return [m, mapBushesOn(karst, 3200, [2.2, 6.5], ['#2E6A26', '#3B7C2E', '#4B8E36', '#285A24', '#5A9A3A'], 91, 1), mapBushesOn(archs, 500, [0.35, 0.9], ['#6E7E3E', '#7F8A46', '#5E6E34', '#8F8F52'], 92)];
+}
+// 長尾船：木頭細長船身、船頭翹高綁彩色布條、篷頂（每艘顏色不同）、尾巴一根長長的引擎桿
+function mapLongtail(k) {
+  const P = [], wood = ['#7A5536', '#6B4A30', '#8A6240', '#5E4430'][k % 4];
+  const hull = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); hull.scale(0.75, 0.55, 4.6); P.push(mapCol(hull, wood, mapM4(0, 0.45, 0)));
+  { const rim = new THREE.TorusGeometry(1, 0.05, 5, 32); rim.rotateX(Math.PI / 2); rim.scale(0.75, 1, 4.6); P.push(mapCol(rim, ['#2A7FD0', '#E04A3A', '#F2F2F2', '#2BA66B'][k % 4], mapM4(0, 0.46, 0))); }
+  mapBox(P, 0.12, 1.6, 0.12, '#6E4A2E', 0, 1.0, 4.4, 0, -0.45);
+  for (let i = 0; i < 4; i++) mapBox(P, 0.1, 0.9, 0.02, ['#E8342E', '#F5C518', '#1E88E5', '#3DBA4E'][(i + k) % 4], (i - 1.5) * 0.08, 1.25, 4.75, 0, -0.2);
+  for (const [px, pz] of [[-0.45, -0.6], [0.45, -0.6], [-0.45, 1.6], [0.45, 1.6]]) mapCyl(P, 0.04, 0.04, 1.4, '#C8B08A', px, 0.45, pz, 5);
+  mapBox(P, 1.3, 0.06, 2.6, ['#3B4E86', '#B8402E', '#2E7D6B', '#C99A2E'][k % 4], 0, 1.88, 0.5); mapBox(P, 0.05, 0.05, 3.6, '#6A6A6A', 0, 0.9, -5.6, 0, 0.12);
+  const m = new THREE.Mesh(mergeGeometries(P, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide })); m.raycast = () => {}; m.castShadow = true; return m;
+}
 function mapBuildBoats() {
   const out = []; MAPX.boats = [];
   for (const [x, z, s, c, ry] of [[-150, -170, 1, '#FFFFFF', 0.4], [70, -250, 1.2, '#F0532D', -0.3], [220, -140, 0.9, '#FFFFFF', 1.2], [-40, -400, 1.4, '#15B3A3', 0.1]]) {
@@ -673,7 +798,10 @@ function mapBuildBoats() {
     m.position.set(x, MAP_SEA_Y, z); m.rotation.y = ry; m.scale.setScalar(s); m.raycast = () => {}; m.castShadow = true;
     out.push(m); MAPX.boats.push({ m, ph: x * 0.1 });
   }
-  for (const [x, z, s, c, c2, ry] of [[-70, -62, 1, '#1D5FD6', '#1D5FD6', 0.5], [-38, -95, 0.9, '#2A6AE0', '#2A6AE0', -0.2], [-12, -58, 1.1, '#F6B526', '#F07A1A', 0.25], [22, -80, 1, '#1D5FD6', '#FFFFFF', -0.5], [48, -120, 0.9, '#F5F1E6', '#F5F1E6', 0.1], [-110, -110, 0.9, '#2A6AE0', '#2A6AE0', 0.8]]) {
+  for (const [x, z, ry, k] of [[14, -21.5, 1.2, 0], [-64, -18.8, 0.1, 1], [-70.5, -18.6, -0.12, 2], [-77, -18.9, 0.18, 3], [-83, -18.7, -0.05, 0], [-90, -19, 0.1, 1], [-96.5, -18.8, -0.15, 2], [-103, -19.1, 0.06, 3]]) {   // 長尾船（照片那種）：水邊停一排，船頭朝岸
+    const m = mapLongtail(k); m.position.set(x, MAP_SEA_Y, z); m.rotation.y = ry; out.push(m); MAPX.boats.push({ m, ph: x * 0.7 });
+  }
+  for (const [x, z, s, c, c2, ry] of [[-70, -62, 1, '#BFE6F2', '#BFE6F2', 0.5], [-38, -95, 0.9, '#2A6AE0', '#2A6AE0', -0.2], [-12, -58, 1.1, '#F6F3EA', '#BFE6F2', 0.25], [22, -80, 1, '#1D5FD6', '#FFFFFF', -0.5], [48, -120, 0.9, '#F5F1E6', '#F5F1E6', 0.1], [-110, -110, 0.9, '#2A6AE0', '#2A6AE0', 0.8]]) {
     const P = [];   // 細長船身＋兩邊竹竿浮桿，一面大三角帆（帆頂斜斜往後）
     const hull = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); hull.scale(0.45, 0.45, 3.6); P.push(mapCol(hull, '#F2F0EA', mapM4(0, 0.35, 0)));
     for (const sx of [-1, 1]) { const g = new THREE.CylinderGeometry(0.07, 0.07, 6.5, 6); g.rotateX(Math.PI / 2); P.push(mapCol(g, '#C9B48A', mapM4(sx * 2.6, 0.2, 0))); }
@@ -685,17 +813,6 @@ function mapBuildBoats() {
     out.push(m); MAPX.boats.push({ m, ph: x * 0.13 + z });
   }
   return out;
-}
-// 風箏：有人在水邊放（線從沙灘拉上去），在空中慢慢飄
-function mapBuildKite() {
-  const P = [], dia = [[0, 0.7, 0], [-0.45, 0, 0], [0, -0.9, 0], [0.45, 0, 0]];
-  mapTri(P, [dia[0], dia[1], dia[2]], '#F0532D'); mapTri(P, [dia[0], dia[2], dia[3]], '#F7C23A');
-  for (let k = 0; k < 6; k++) mapTri(P, [[-0.08, -1.1 - k * 0.32, 0], [0.08, -1.1 - k * 0.32, 0], [0, -1.22 - k * 0.32, 0]], k % 2 ? '#2BA6DE' : '#FFFFFF');
-  const kite = new THREE.Mesh(mergeGeometries(P, false), new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.7 })); kite.raycast = () => {};
-  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(16 * 3), 3));
-  const line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: '#F2F2F2', transparent: true, opacity: 0.7 })); line.frustumCulled = false; line.raycast = () => {};
-  const ax = -15, az = MAP_SHORE0 + 5.4; MAPX.kite = { kite, line, a: new THREE.Vector3(ax, mapGroundY(ax, az) + 0.55, az) };   // 線綁在插進沙裡的木樁上（樁在 mapBuildScenery）
-  return [kite, line];
 }
 // 海鷗：在海邊上空繞圈、偶爾拍翅
 function mapBuildBirds() {
@@ -720,13 +837,6 @@ function mapSceneTick(dt, t) {
     const flap = Math.sin(t * 0.7 + b.fl) > 0.3 ? Math.sin(t * 9 + b.fl) * 0.55 : 0.12;   // 一陣拍翅、一陣滑翔
     b.L.rotation.z = flap; b.R.rotation.z = -flap;
   }
-  if (MAPX.kite) {
-    const K = MAPX.kite, p = K.kite.position.set(K.a.x + 6 + 2.2 * Math.sin(t * 0.23), 17 + 1.6 * Math.sin(t * 0.37), K.a.z - 14 + 1.5 * Math.sin(t * 0.19));
-    K.kite.lookAt(K.a.x, K.a.y, K.a.z); K.kite.rotateZ(0.25 * Math.sin(t * 0.8));
-    const pos = K.line.geometry.attributes.position;
-    for (let i = 0; i < 16; i++) { const u = i / 15, sag = Math.sin(Math.PI * u) * 1.6; pos.setXYZ(i, K.a.x + (p.x - K.a.x) * u, K.a.y + (p.y - K.a.y) * u - sag, K.a.z + (p.z - K.a.z) * u); }
-    pos.needsUpdate = true;
-  }
   for (const b of MAPX.boats || []) { b.m.position.y = MAP_SEA_Y + 0.12 * Math.sin(t * 0.8 + b.ph); b.m.rotation.z = 0.05 * Math.sin(t * 0.6 + b.ph); b.m.rotation.x = 0.03 * Math.sin(t * 0.7 + b.ph * 2); }
 }
 function mapBuildBeach() {
@@ -745,14 +855,15 @@ function mapLight(on) {
     scene.background = sky;
     if (!MAPX.env) { const pm = new THREE.PMREMGenerator(renderer); MAPX.env = pm.fromEquirectangular(sky).texture; pm.dispose(); }
     scene.environment = MAPX.env;
-    scene.fog = new THREE.Fog('#EBD3A4', 220, 700);   // 遠處帶一點金黃的霧氣
-    hemi.color.set('#BFDCE8'); hemi.groundColor.set('#E2B888'); hemi.intensity = 0.95;
-    sun.color.set('#FFC27E'); sun.intensity = 3.0;   // 夕陽的金橘色光 sun.position.copy(MAP_SUN).multiplyScalar(70);
+    scene.fog = new THREE.Fog('#E6E1D8', 240, 750);   // 遠處一點暖暖的霧氣
+    hemi.color.set('#CADDF2'); hemi.groundColor.set('#F0D4AC'); hemi.intensity = 1.0;
+    BALL_OPEN.on = true;
+    sun.color.set('#FFD9AE'); sun.intensity = 3.0;   // 下午偏晚：白光帶一點點暖（夕陽那版太黃） sun.position.copy(MAP_SUN).multiplyScalar(70);
     fill.intensity = 0.3; ground.visible = false;
   } else if (MAPX.save) {
     const s = MAPX.save; scene.background = s.bg; scene.environment = s.env; scene.fog = s.fog;
     hemi.color.setHex(s.hemi[0]); hemi.groundColor.setHex(s.hemi[1]); hemi.intensity = s.hemi[2];
-    sun.color.setHex(s.sun[0]); sun.intensity = s.sun[1]; sun.position.copy(s.sun[2]); fill.intensity = s.fill; ground.visible = true; MAPX.save = null;
+    sun.color.setHex(s.sun[0]); sun.intensity = s.sun[1]; sun.position.copy(s.sun[2]); fill.intensity = s.fill; ground.visible = true; MAPX.save = null; BALL_OPEN.on = false;
   }
 }
 // 場線（使用者：「沙灘上的界外線有一點違和」）：不畫在地上，改成真的藍色織帶——5 cm 寬、壓在沙上跟著起伏、一點點彎，四個角有固定釘
@@ -805,6 +916,7 @@ function mapAfterBuild() {
   if (changed) hfMarksRebuild([...MAPX.marks.values()].flatMap((m) => m.userData.hfLines || []));
 }
 function mapStep(dt) {
+  if (MAPX.kind === 'beach') mapBallSandTick();
   if (!MAPX.g) return;
   MAPX.t += dt;
   if (MAPX.seaU) { MAPX.seaU.uT.value = MAPX.t; MAPX.seaU.uSunV.value.copy(MAP_SUN_SKY).transformDirection(camera.matrixWorldInverse); }
@@ -817,9 +929,9 @@ function mapStep(dt) {
 const SAND = { steps: new Map(), dives: new Map(), parts: [], sndT: 0, w: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), amb: null, gullT: 0, dot: null };
 const MAP_SAND_SND = new Set(['floor', 'land', 'squeak', 'step', 'slide']);
 // 噴起來的沙粒：每顆有自己的速度，掉回地面就停住、整團 1 秒內淡掉
-function mapSandBurst(x, y, z, n, spd, up, dx = 0, dz = 0, push = 0) {
+function mapSandBurst(x, y, z, n, spd, up, dx = 0, dz = 0, push = 0, size = 0.07) {
   if (!SAND.dot) { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'), gr = g.createRadialGradient(8, 8, 1, 8, 8, 8); gr.addColorStop(0, '#fff'); gr.addColorStop(0.7, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 16, 16); SAND.dot = new THREE.CanvasTexture(c); }
-  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), V = new Float32Array(n * 3), cols = [[0.89, 0.78, 0.58], [0.8, 0.68, 0.47], [0.95, 0.87, 0.69]];
+  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), V = new Float32Array(n * 3), cols = [[0.82, 0.7, 0.5], [0.72, 0.6, 0.42], [0.9, 0.8, 0.62]];
   for (let i = 0; i < n; i++) {
     const a = fxRandom() * Math.PI * 2, s = spd * (0.3 + fxRandom() * 0.8), k = cols[i % 3], pu = push * (0.4 + fxRandom() * 0.9);
     P[i * 3] = x + (fxRandom() - 0.5) * 0.1; P[i * 3 + 1] = y; P[i * 3 + 2] = z + (fxRandom() - 0.5) * 0.1;
@@ -827,7 +939,7 @@ function mapSandBurst(x, y, z, n, spd, up, dx = 0, dz = 0, push = 0) {
     C.set(k, i * 3);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3));
-  const m = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.07, map: SAND.dot, vertexColors: true, transparent: true, depthWrite: false })); m.frustumCulled = false; m.raycast = () => {};
+  const m = new THREE.Points(g, new THREE.PointsMaterial({ size, map: SAND.dot, vertexColors: true, transparent: true, depthWrite: false })); m.frustumCulled = false; m.raycast = () => {};
   MAPX.g.add(m); SAND.parts.push({ m, V, t: 0 });
 }
 function mapSandParts(dt) {
@@ -847,18 +959,43 @@ function mapSandParts(dt) {
 // 球砸到沙：小坑＋沙往上噴一圈（打越用力越大）；原本木地板的白色波紋不畫
 function mapSandHit(p, k) {
   hfCrater(p.x, p.z, k);
-  mapSandBurst(p.x, 0.03, p.z, 26 + Math.round(44 * k), 0.7 + 1.6 * k, 1.4 + 2.6 * k);
+  mapSandBurst(p.x, 0.03, p.z, 70 + Math.round(130 * k), 0.9 + 2.2 * k, 1.8 + 3.4 * k, 0, 0, 0, 0.095);   // 12-11 使用者：沙子濺起來太少
+  mapSandBurst(p.x, 0.05, p.z, 30 + Math.round(40 * k), 0.4 + 0.9 * k, 0.8 + 1.4 * k, 0, 0, 0, 0.035);   // 細沙
+  mapBallSandy(0.25 + 0.3 * k);
+}
+// 球沾沙（12-11 使用者：球打一打也會沾到一點沙子）：每次落地沾多一點，球上一層沙點；被碰一下抖掉一些
+function mapBallSandy(add) { MAPX.ballSand = Math.min(0.85, (MAPX.ballSand || 0) + add); }
+function mapBallSandTick() {
+  if (!SAND.ballMat) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'), r = rnd32(77);
+    for (let i = 0; i < 2200; i++) { const y = 128 * (0.5 + Math.asin(r() * 2 - 1) / Math.PI); g.fillStyle = ['#CDB48C', '#B89C72', '#E2D2B2'][i % 3]; g.globalAlpha = 0.7 + r() * 0.3; g.beginPath(); g.arc(r() * 256, y, 0.7 + r() * 1.6, 0, Math.PI * 2); g.fill(); }
+    for (let i = 0; i < 30; i++) { const x = r() * 256, y = 20 + r() * 88; g.globalAlpha = 0.35; g.fillStyle = '#D4BE98'; for (let k = 0; k < 40; k++) { g.beginPath(); g.arc(x + (r() - 0.5) * 18, y + (r() - 0.5) * 10, 0.6 + r(), 0, Math.PI * 2); g.fill(); } }   // 一團一團
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    SAND.ballMat = new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 1, opacity: 0 }); SAND.ballGeo = null;
+  }
+  SAND.ballMat.opacity = MAPX.ballSand || 0;
+  for (const b of balls) if (!b.m.userData.sandM) {
+    if (!SAND.ballGeo) { b.m.geometry.computeBoundingSphere(); SAND.ballGeo = new THREE.SphereGeometry(b.m.geometry.boundingSphere.radius * 1.012, 32, 20); }   // 照球模型的大小（比 BALL_R 大一點，太小會整層包在球裡看不到）
+    const m = new THREE.Mesh(SAND.ballGeo, SAND.ballMat); m.raycast = () => {}; b.m.add(m); b.m.userData.sandM = m; }
+}
+// 碰到球（舉球、扣球、接球…）：沙從球上抖下來（第一人稱貼著球看得到），球上的沙少一點
+function mapBallTouch(b, kind) {
+  const s = MAPX.ballSand || 0, p = b.m.position, n = Math.round(10 + 50 * s) + (kind === 'spike' ? 12 : 0);
+  mapSandBurst(p.x, p.y - 0.05, p.z, n, 0.35, 0.5, 0, 0, 0, 0.025);
+  MAPX.ballSand = s * 0.82;
 }
 // 撲救：身體貼到沙上那一刻，往撲出去的方向噴一大片沙＋身體底下壓出一道拖痕
 function mapSandDive(x, z, dx, dz) {
   const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
   hfDrag(x, z, dx, dz);
-  mapSandBurst(x + dx * 0.5, 0.05, z + dz * 0.5, 70, 0.9, 2.2, dx, dz, 2.6);
+  mapSandBurst(x + dx * 0.5, 0.05, z + dz * 0.5, 180, 1.1, 2.8, dx, dz, 3.2);
+  mapSandBurst(x + dx * 0.4, 0.05, z + dz * 0.4, 60, 0.6, 1.2, dx, dz, 2, 0.035);
 }
 function mapSandStep(x, z, yaw, foot, exact) {
   const ox = exact ? 0 : Math.cos(yaw) * 0.12 * foot, oz = exact ? 0 : -Math.sin(yaw) * 0.12 * foot;
   hfFoot(x + ox, z + oz, yaw, foot > 0 ? -1 : 1, 0.025 + fxRandom() * 0.012, false);
   const now = performance.now(), p = SAND.a.set(x + ox, 0.05, z + oz);
+  if (SAND.parts.length < 40 && p.distanceTo(camera.position) < 9) mapSandBurst(p.x, 0.03, p.z, 7, 0.35, 0.9, 0, 0, 0, 0.045);   // 跑步踢起一點沙
   if (now - SAND.sndT > 45 && p.distanceTo(camera.position) < 14) { SAND.sndT = now; sfx('step', 0.6 + fxRandom() * 0.4, p.clone()); }   // 太遠、同時太多步就不放
 }
 function mapDiveTrack(key, av, on, now) {

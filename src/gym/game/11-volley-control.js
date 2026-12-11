@@ -103,6 +103,7 @@ function vbImpact(b, kind, q = 1) {
   vbTrailStart(b, q);
   vbBurst(b.m.position, q >= 0.88 ? '#F2B705' : '#FFFFFF', kind === 'spike' ? 22 : 13, kind === 'spike' ? 3.4 : 2);
   b.squash = 0.12; sfx(kind, q, b.m.position);
+  if (MAPX.kind === 'beach') mapBallTouch(b, kind);   /* 沙灘：沙從球上抖下來（03-z-map-scene.js） */
   const d = b.m.position.distanceTo(camera.position), S = VB_HIT_SHAKE[kind];   /* 震動：越近越大（自己打的最有感） */
   if (S && d < S[2]) vbShake(S[0], S[1] * (0.55 + 0.45 * clamp(q, 0, 1)) * clamp(1.25 - d / S[2], 0.35, 1));
   if (kind === 'spike') { vbBurst(b.m.position, '#FFFFFF', 14, 4.6, 0.09); if (d < 4) vbScreenFlash(0.22 + 0.18 * clamp(q, 0, 1)); }
