@@ -35,3 +35,18 @@ export function rankedChanges({ teams, n, lv, winner, left = [], sets = null, sc
   }
   return out;
 }
+
+// 2026-12-12 使用者「加扣分要看表現還有牌位」：牌位（分數）差上面 Elo 已經在算；這裡加「表現」——
+//   這場評分（rate[id].rt，0～100）跟自己隊上（含電腦隊友）平均比：差 5 分以內照常；高出越多贏了多加、輸了少扣，低越多反過來，到差 25 分封頂 ±30%
+//   1 打 1（隊上只有自己）沒得比，照常
+export const PERF_MAX = 0.3, PERF_SPAN = 25, PERF_DEAD = 5;
+export function perfFactor(rt, teamAvg) {
+  if (!Number.isFinite(rt) || !Number.isFinite(teamAvg)) return 0;
+  const a = Math.abs(rt - teamAvg);
+  return a <= PERF_DEAD ? 0 : Math.sign(rt - teamAvg) * Math.min(1, (a - PERF_DEAD) / (PERF_SPAN - PERF_DEAD)) * PERF_MAX;
+}
+export function perfDelta(delta, won, f) {
+  if (!f || !delta) return delta;
+  const d = won ? Math.max(1, Math.round(delta * (1 + f))) : -Math.max(1, Math.round(-delta * (1 - f)));
+  return Math.max(-100, Math.min(100, d));
+}

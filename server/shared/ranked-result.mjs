@@ -1,6 +1,6 @@
 // WEB-030 積分賽打完：從伺服器裁判送出的結果 d 算出每個人的加減分並寫進 Supabase（server/rt/server.mjs 呼叫）
 // rk：{ plan（座位表）, byId: 房間代號 → 帳號 }；present：打完時還在房間的代號（不在＝中途離開，算輸）
-import { rankedChanges, K, SCALE } from './elo.mjs';
+import { rankedChanges, K, SCALE, perfFactor, perfDelta } from './elo.mjs';
 import { rankView, applyShields } from '../../js/ranks.js';
 
 export async function settleRanked({ code, rk, d, present, skip = null, ratingsOf, reportMatch, botRating = () => null }) {
@@ -18,7 +18,10 @@ export async function settleRanked({ code, rk, d, present, skip = null, ratingsO
   // AI 帳號（2026-12-02）：AI 座位用它自己的分數算隊伍平均；AI 帳號自己也照 Elo 加減分（回傳 botChanges，由伺服器寫進 AI 天梯）
   const aiIds = Array.isArray(d.team) ? d.team.map(t => (Array.isArray(t) ? t : []).filter(id => /^ai/.test(id))) : [[], []];
   const aiR = aiIds.map(t => t.map(id => botRating(id)).filter(Number.isFinite));
+  const rtOf = id => Number(d.rate?.[id]?.rt), teamRt = t => { const v = (Array.isArray(d.team?.[t]) ? d.team[t] : []).map(rtOf).filter(Number.isFinite); return v.length > 1 ? v.reduce((s, x) => s + x, 0) / v.length : NaN; };
+  const perfOf = player => { const p = teams.flat().find(x => x.player === player); return p ? perfFactor(rtOf(p.id), teamRt(teamOf(p.id))) : 0; };
   const changes = rankedChanges({ teams, n, lv: pl.lv, winner, left, sets: multi ? A : null, sc: multi ? null : A, aiRatings: aiR })
+    .map(c => { const f = left.includes(c.player) ? 0 : perfOf(c.player); return f ? { ...c, delta: perfDelta(c.delta, c.won, f), after: Math.max(0, c.before + perfDelta(c.delta, c.won, f)), perf: f } : c; })   // 2026-12-12 表現：跟隊上平均比
     .map(c => applyShields(c, ratings.get(c.player), left.includes(c.player)))   // 2026-12-07 保段盾牌
     .filter(c => !skip?.has(c.player))   // 2026-12-10：隊友棄權的人不算這場（積分、場數都不動）
     // 2026-12-10 使用者（規則 A）：結算時不在（斷線、電腦代打到最後）但自己那隊贏了 → 這場 0 分：不加不扣、不算場數也不算輸（以前被當中離扣 43～73 分）；那隊輸了照中離扣
