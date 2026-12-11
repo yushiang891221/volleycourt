@@ -41,6 +41,7 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
     lost = false;
     const old = scene.environment, pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromScene(new RoomEnvironment(renderer), 0.04).texture; pm.dispose(); old?.dispose?.();
+    if (MAPX.save) { MAPX.env = null; mapLight(true); }   /* 比賽地圖：天空的環境光也要重算 */
     gameLowRes = true; renderer.setPixelRatio(1); if (typeof resize === 'function') resize();
     if (window.wakeRender) window.wakeRender(1500);
   });

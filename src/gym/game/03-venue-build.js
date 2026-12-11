@@ -1294,6 +1294,7 @@ function renderItems() {
   }
   applyLabelVisibility();
   updateOutline();
+  mapAfterBuild();   /* 比賽地圖（03-z-map-scene.js）：藏室內擺設、球場換場線 */
 }
 function rerenderOne(it) {
   const old = itemObjs.get(it.id);
@@ -1306,6 +1307,7 @@ function rerenderOne(it) {
   itemsGroup.add(g); itemObjs.set(it.id, g);
   applyLabelVisibility();
   if (typeof view !== 'undefined' && view === 'top' && CAT[it.type].ceiling && it.type !== 'camera') { g.visible = false; g.traverse((o) => { if (o.userData.isTag) o.visible = false; }); }
+  mapAfterBuild();
 }
 function applyLabelVisibility() {
   for (const g of itemObjs.values()) g.traverse((o) => { if (o.userData.isTag) o.visible = showLabels; });

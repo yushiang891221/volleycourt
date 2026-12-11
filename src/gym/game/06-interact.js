@@ -1295,7 +1295,7 @@ const BALL_HOOKS = {
   after(b, h) { vbBlockTest(b, h); vmBlockTest(b, h); },
 };
 function updateBalls(dt) {
-  updateTweens(dt); updateDoors(dt); updateWind(dt); netFxStep(dt);
+  updateTweens(dt); updateDoors(dt); updateWind(dt); netFxStep(dt); mapStep(dt);
   ballShadowSync();
   if (!balls.length || !dt) return;
   const H = state.building.H, segs = blockers().concat(solidSegs(true)), netCourts = vbNetCourts();

@@ -53,7 +53,7 @@ function batchOn() {
   const sharedLines = new Map(), sharedSolids = new Map(), I = new THREE.Matrix4();
   const attrKey = (g) => Object.entries(g.attributes).map(([k, a]) => `${k}${a.itemSize}${a.array.constructor.name}${a.normalized ? 'n' : ''}`).sort().join();
   const put = (map, key, v) => { if (!map.has(key)) map.set(key, []); map.get(key).push(v); };
-  for (const top of [buildingGroup, zonesGroup, itemsGroup]) for (const unit of top.children) {
+  for (const top of [buildingGroup, zonesGroup, itemsGroup].filter((t) => t.visible)) for (const unit of top.children) {   /* 整組藏起來的（比賽地圖藏掉的館）不併 */
     if (moving.has(unit) || !unit.visible) continue;
     const own = top === buildingGroup, lines = own ? new Map() : sharedLines, solids = own ? new Map() : sharedSolids;   // 建築一組一組併（牆、天花會整組切換顯示）；擺設和隔間全部一起併
     const cell = own ? '' : `${Math.floor(unit.position.x / 12)},${Math.floor(unit.position.z / 12)}|`;
