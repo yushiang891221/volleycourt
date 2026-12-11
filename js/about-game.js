@@ -14,7 +14,16 @@ const ytCard = (l) => `<a class="ag-video" href="https://youtu.be/${l.yt}" targe
 // 2026-12-12 使用者：創作想法寫成故事，一段話一張圖，往右滑看下一張
 //   STORY 一格一張：img＝圖片路徑（放 assets/img/story/，建議 16:9、webp、寬 1280 以內），text＝這一張的那段話（可用 \n 換行）
 //   清單空的＝顯示「準備中」；換圖或改字後要把 CSS_VER、js/lobby.js 的 import ?v=、index.html 的 lobby.js?v= 一起加
-const STORY = [];
+const STORY = [
+  { img: '', text: "我很愛打排球。\n每天都打，從早上打到天黑，球場就像我的第二個家。" },   // 01：圖做好放 assets/img/story/01.webp 再填 img
+  { img: '', text: "回到家還是想打。\n拿起 Switch 繼續打排球遊戲，連睡覺作夢，都在打排球。" },   // 02：圖做好放 assets/img/story/02.webp 再填 img
+  { img: '', text: "後來疫情來了，球場都關了。\n朋友發起「線上打排球」：在限時動態拍一隻手加一顆 🏐，標記下一個人接球，就這樣一來一往地互相發球。" },   // 03：圖做好放 assets/img/story/03.webp 再填 img
+  { img: '', text: "悶在家裡整整三個月沒碰到球，\n真的快要發瘋了。" },   // 04：圖做好放 assets/img/story/04.webp 再填 img
+  { img: '', text: "再後來，我們畢業了。\n大家各自忙碌，想約齊一起打球，變得越來越難。" },   // 05：圖做好放 assets/img/story/05.webp 再填 img
+  { img: '', text: "我常常在想：\n如果線下沒辦法見面一起打球，能不能在線上一起過過乾癮？" },   // 06：圖做好放 assets/img/story/06.webp 再填 img
+  { img: '', text: "我的夢想，是有一天能自己開一間球館，\n讓所有愛打排球的人，都有地方一起打球。" },   // 07：圖做好放 assets/img/story/07.webp 再填 img
+  { img: '', text: "在那之前，先有了 Play One。\n希望所有愛打排球、喜歡運動遊戲的你，都會喜歡這款遊戲。" },   // 08：圖做好放 assets/img/story/08.webp 再填 img
+];
 const storyHtml = (list) => `<div class="ag-story" tabindex="0" aria-roledescription="故事" aria-label="創作想法故事，左右滑動或按方向鍵換頁">
   <div class="ag-track">${list.map((st, i) => `<figure class="ag-slide" aria-label="第 ${i + 1} 張，共 ${list.length} 張">${st.img ? `<img src="${esc(st.img)}" alt="" loading="${i < 2 ? 'eager' : 'lazy'}" draggable="false">` : ''}<figcaption>${esc(st.text).replace(/\n/g, '<br>')}</figcaption></figure>`).join('')}</div>
   <div class="ag-story-nav"><button type="button" class="ag-prev" aria-label="上一張">‹</button><span class="ag-dots">${list.map((_, i) => `<i data-i="${i}"></i>`).join('')}</span><b class="ag-count">1 / ${list.length}</b><button type="button" class="ag-next" aria-label="下一張">›</button></div>
@@ -75,6 +84,8 @@ function select(id) {
 
 export function openAboutGame() {
   const d = ensureDialog();
+  // 電腦版大廳 body 有 zoom：把倍率給 CSS 換算視窗大小（手機 mobile-gate 會自己抵銷，不用）
+  d.style.setProperty('--agz', document.documentElement.classList.contains('m-touch') ? 1 : (parseFloat(getComputedStyle(document.body).zoom) || 1));
   select(PAGES[0].id);
   if (!d.open) d.showModal();
 }
