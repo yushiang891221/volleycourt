@@ -10,7 +10,7 @@ const HOLE = { at: 0.2, r: { m: 0.116, f: 0.1 }, down: 0.02 };   // 無袖：袖
 const TRIM = 0.012;          // 袖洞滾邊寬（公尺）
 
 // 骨頭編號照名字換成 to 的順序（兩個檔的骨架是同一套，順序萬一不同也不會錯）
-function remapSkin(g, from, to) {
+export function remapSkin(g, from, to) {
   const at = Object.fromEntries(to.bones.map((b, i) => [b.name, i])), map = from.bones.map((b) => at[b.name] ?? 0), si = g.attributes.skinIndex;
   const A = new Uint16Array(si.count * 4); for (let i = 0; i < si.count; i++) for (let k = 0; k < 4; k++) A[i * 4 + k] = map[si.getComponent(i, k)];
   g.setAttribute('skinIndex', new THREE.BufferAttribute(A, 4));

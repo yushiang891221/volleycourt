@@ -17,6 +17,7 @@ DATA = LocationService.get_user_data()
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 SEX = argv[0] if argv else "m"
+FEET = "feet" in argv   # 只輸出沙灘赤腳要用的 real_<性別>_feet.glb：鞋子蓋住而刪掉的腳（有腳趾），邊界跟身體共用同一圈點；不動 real_<性別>.glb
 CUTS = "cuts" in argv   # 只輸出袖型要用的 real_<性別>_cuts.glb：under＝被衣服蓋住而刪掉的皮膚（無袖、短版會露出來）、jerseyLong＝長袖球衣；不動 real_<性別>.glb
 M = SEX == "m"
 
@@ -115,6 +116,11 @@ def group_center(name):
     return sum(pts, Vector()) / len(pts)
 EYE_L, EYE_R, MOUTH = group_center("joint-l-eye"), group_center("joint-r-eye"), group_center("lips")
 print("EYES", EYE_L, EYE_R, "MOUTH", MOUTH)
+FEET_GROUPS = []
+if FEET:   # 鞋子的遮罩（藏掉腳）先拿掉、記下是哪個點群組，最後只輸出那雙腳
+    for m in list(body.modifiers):
+        if m.type == "MASK" and m.vertex_group.startswith("Delete."):   # 只拿掉鞋子的；「Hide helpers」（藏輔助點）要留著
+            FEET_GROUPS.append((m.vertex_group, m.invert_vertex_group)); print("FEET mask", m.name, m.vertex_group, m.invert_vertex_group); body.modifiers.remove(m)
 for o in [body, shoes, eyes, lashes] + [x for _, x in hair_objs] + [x for _, x in brow_objs]:
     bake_mesh(o)
 
@@ -526,6 +532,23 @@ bm = bmesh.new(); bm.from_mesh(body.data); bm.verts.ensure_lookup_table()
 covered = {v for v in bm.verts if v.index in cover_j or v.index in cover_s}
 for _ in range(2):
     covered = {v for v in covered if all(e.other_vert(v) in covered for e in v.link_edges)}
+if FEET:   # 被鞋子遮掉的點（任何一點在遮罩群組裡的面）＝腳；跟身體共用邊界那一圈點
+    gidx = [body.vertex_groups[g].index for g, inv in FEET_GROUPS if g in body.vertex_groups]
+    hid = {v.index for v in body.data.vertices if any(gg.group in gidx and gg.weight > 0.5 for gg in v.groups)}
+    bm.free(); bm = bmesh.new(); bm.from_mesh(body.data); bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not any(v.index in hid for v in f.verts)], context="FACES_ONLY")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context="EDGES")
+    bm.to_mesh(body.data); bm.free()
+    print("FEET verts", len(body.data.vertices), "hidden", len(hid))
+    body.name = body.data.name = "feet"; body.data.materials.clear(); body.data.uv_layers.active_index = 0
+    for x in bpy.context.selected_objects: x.select_set(False)
+    rig.select_set(True); body.select_set(True); bpy.context.view_layer.objects.active = rig
+    path = os.path.join(OUT, f"real_{SEX}_feet.glb")
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format="GLB", export_skins=True, export_morph=False,
+                              export_animations=False, export_yup=True, export_materials="NONE", export_apply=False)
+    print("EXPORTED", path, os.path.getsize(path)); print("DONE")
+    sys.stdout.flush(); os._exit(0)
 if CUTS:   # 反過來：只留被刪掉的那幾片（球衣蓋住的部分；邊界跟身體共用同一圈點，位置完全對得上）
     kj = {v for v in bm.verts if v.index in cover_j}
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if not (all(v in covered for v in f.verts) and any(v in kj for v in f.verts))], context="FACES_ONLY")

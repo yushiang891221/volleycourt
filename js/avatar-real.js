@@ -12,7 +12,7 @@ import { loadMocap, mocapStep, loadAct, actStep, headLook } from './avatar-mocap
 import { buildTail } from './hair-tail.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
-import { mergeUnder, addLong, buildCuts, TRIM_W } from './jersey-cuts.js';
+import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
 import { drawLimitedTee, LIMITED_BODY, ensureLimitedFonts, limitedFontsReady } from './jersey-limited.js';
 
 const asset = (p) => new URL('../' + p, import.meta.url).href;
@@ -125,10 +125,41 @@ function shoeTex(src, base, col, flat) {
   SHOE_TEX.set(key, t); return t;
 }
 
-// 赤腳（沙灘地圖，2026-12-11 使用者：「不會穿鞋跟襪子吧」）：身體模型沒有腳（藏在鞋子裡刪掉了）→ 把鞋子的形狀改成腳（變窄、鞋底變薄、
-//   腳尖壓低、稍微短一點），整個塗膚色；不穿襪子。腳底高度不變（貼地照舊）
-let BARE = false;
-export function setRealBarefoot(on) { BARE = !!on; }
+// 赤腳（沙灘地圖，2026-12-11 使用者：「不會穿鞋跟襪子吧」「先把腳修好」）：身體模型的腳被鞋子蓋住、匯出時刪掉了
+//   → art/mpfb/build_real.py feet 另外匯出那雙腳（real_<性別>_feet.glb，有腳趾、邊界跟小腿共用同一圈點），只有沙灘才載入、接回身體、藏掉鞋子；
+//   腳底比鞋底高 → 赤腳的人用另一份「腳骨頭離腳底多高」（bareT.footR），貼地才不會浮起來。載不到才用下面 footGeo（鞋子捏成腳的樣子）
+let BARE = false, BARE_LOAD = null;
+export function setRealBarefoot(on) {   // 角色模型在遊戲一開始就載好了，知道是沙灘才補抓腳
+  BARE = !!on;
+  if (BARE && !BARE_LOAD) BARE_LOAD = Promise.resolve(loading).then(() => Promise.all(['m', 'f'].map(async (s) => {
+    const T = TPL[s]; if (!T || T.bareGeo) return;
+    try { const fg = await loadGlb(asset(`assets/models/real_${s}_feet.glb?v=1`)); let fm = null; fg.scene.traverse(o => { if (o.isSkinnedMesh && !fm) fm = o; }); if (fm) addFeet(T, fm); }
+    catch (e) { console.warn('[real] 赤腳模型載入失敗，用鞋子捏的腳', e); }
+  })));
+  return BARE_LOAD;
+}
+// 赤腳模型接到身體上（模板做一次，之後每個人物跟著複製）；跟小腿接起來那一圈的法線照身體的，光影才接得順
+function addFeet(T, mesh) {
+  const H = T.parts.Human; remapSkin(mesh.geometry, mesh.skeleton, H.skeleton);
+  const g = mesh.geometry, P = g.attributes.position, N = g.attributes.normal, HP = H.geometry.attributes.position, HN = H.geometry.attributes.normal;
+  const key = (A, i) => `${Math.round(A.getX(i) * 2e4)},${Math.round(A.getY(i) * 2e4)},${Math.round(A.getZ(i) * 2e4)}`, m = new Map();
+  for (let i = 0; i < HP.count; i++) m.set(key(HP, i), i);
+  let seam = 0; for (let i = 0; i < P.count; i++) { const j = m.get(key(P, i)); if (j != null) { N.setXYZ(i, HN.getX(j), HN.getY(j), HN.getZ(j)); seam++; } }
+  T.bareGeo = g; T.feetSeam = seam;
+  // 腳底比鞋底高 d → 赤腳的人用另一份「腳骨頭離腳底多高」
+  const o = new THREE.SkinnedMesh(g, H.material); o.position.copy(H.position); o.quaternion.copy(H.quaternion); o.scale.copy(H.scale); H.parent.add(o); o.bind(H.skeleton, H.bindMatrix); o.updateMatrixWorld(true);
+  const d = new THREE.Box3().setFromObject(o).min.y - new THREE.Box3().setFromObject(T.parts.shoes).min.y; H.parent.remove(o);
+  T.bareT = Object.create(T); T.bareT.footR = {}; for (const n in T.footR) T.bareT.footR[n] = T.footR[n] - d; T.bareD = d;
+}
+// 這個人換成赤腳：接上腳、藏鞋子（和鞋子的描邊）
+function wearFeet(R) {
+  const T = R.T.bareGeo ? R.T : null; if (!T || R.parts.feet) return false;
+  const H = R.parts.Human, o = new THREE.SkinnedMesh(T.bareGeo, H.material); o.name = 'feet'; o.bindMode = H.bindMode;
+  o.position.copy(H.position); o.quaternion.copy(H.quaternion); o.scale.copy(H.scale); H.parent.add(o); o.bind(R.skel, H.bindMatrix);
+  o.castShadow = o.receiveShadow = true; o.frustumCulled = false; R.parts.feet = o;
+  for (const c of H.parent.children) if (c === R.parts.shoes || c.userData.of === R.parts.shoes) c.visible = false;
+  makeOutline(o, 0.0022); R.T = T.bareT; return true;
+}
 function footGeo(T) {
   if (T.footGeo) return T.footGeo;
   const g = T.parts.shoes.geometry.clone(), p = g.attributes.position, sm = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
@@ -1017,10 +1048,11 @@ export function makeReal(L) {
   const J = jerseyMats(R); parts.jersey.material = J.m; R.jU.uTrim.value.set(L.trim);
   parts.shorts.material = toon({ map: R.sho.t, side: THREE.DoubleSide });
   const sh = T.parts.shoes.material, src = sh.map && sh.map.image;
-  if (BARE) { parts.shoes.geometry = footGeo(T); parts.shoes.material = toon({ color: L.skin }); }
+  if (BARE && !T.bareGeo) { parts.shoes.geometry = footGeo(T); parts.shoes.material = toon({ color: L.skin }); }   // 腳還沒載好：先用鞋子捏的腳，載好再換
   else parts.shoes.material = toon({ map: src && src.width ? shoeTex(src, sh.map, L.sock ? L.sockC : L.skin, !L.sock) : sh.map });
   R.fonts = paintJersey(R, L); drawShorts(R.sho, L);
   for (const n of ['Human', 'shorts', 'shoes']) makeOutline(parts[n], 0.0022);
+  if (BARE) { if (!wearFeet(R)) BARE_LOAD?.then(() => { if (!R.dead && BARE) wearFeet(R); }); }
   makeOutline(parts.jersey, 0.0022, J.ol);
   // 護膝、襪子
   const H = parts.Human, gear = [];
