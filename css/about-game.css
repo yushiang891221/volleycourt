@@ -46,3 +46,21 @@ html #about-game .ag-layout > * { min-height: 0; }
 html #about-game .ag-detail { overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: 600px) { html #about-game .ag-layout { height: min(72dvh, 540px); grid-template-rows: auto minmax(0, 1fr); } }
 html.m-touch #about-game.m-full .ag-layout { height: auto !important; grid-template-rows: minmax(0, 1fr) !important; }
+
+/* 12-12 創作想法故事：一段話一張圖，左右滑（scroll-snap 一次一張），下面 ‹ 圓點 頁數 › */
+html #about-game .ag-story { display: flex; flex-direction: column; gap: 10px; outline: none; }
+html #about-game .ag-track { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; border: 2px solid var(--po-ink); border-radius: 12px; background: rgba(16,23,35,.55); box-shadow: 4px 4px 0 var(--po-ink); cursor: grab; touch-action: pan-x pan-y; }
+html #about-game .ag-track::-webkit-scrollbar { display: none; }
+html #about-game .ag-track:active { cursor: grabbing; }
+html #about-game .ag-slide { flex: 0 0 100%; margin: 0; scroll-snap-align: start; scroll-snap-stop: always; display: flex; flex-direction: column; user-select: none; }
+html #about-game .ag-slide img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #000; pointer-events: none; }
+html #about-game .ag-slide figcaption { padding: 12px 14px 14px; color: var(--po-cream); font-size: 15px; line-height: 1.75; }
+html #about-game .ag-story-nav { display: flex; align-items: center; gap: 10px; }
+html #about-game .ag-story-nav button { width: 36px; height: 36px; min-height: 0; padding: 0; border: 2px solid var(--po-ink); border-radius: 50%; color: var(--po-ink); background: var(--po-sun); font: 900 22px/1 sans-serif; cursor: pointer; box-shadow: 2px 2px 0 var(--po-ink); }
+html #about-game .ag-story-nav button:disabled { opacity: .35; cursor: default; }
+html #about-game .ag-dots { flex: 1; display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; }
+html #about-game .ag-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.3); cursor: pointer; transition: width .2s, background .2s; }
+html #about-game .ag-dots i.on { width: 20px; border-radius: 4px; background: var(--po-sun); }
+html #about-game .ag-count { min-width: 44px; text-align: right; color: var(--pl-mute); font-size: 12px; }
+html.m-touch #about-game .ag-slide figcaption { font-size: 14px; line-height: 1.6; }
+@media (max-height: 520px) { html #about-game .ag-slide img { aspect-ratio: auto; height: 30vh; } html #about-game .ag-detail h3 { margin-bottom: 6px; } }

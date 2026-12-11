@@ -11,14 +11,22 @@ const PROMO_LINKS = [
 ];
 const ytOk = (id) => /^[\w-]{11}$/.test(id);
 const ytCard = (l) => `<a class="ag-video" href="https://youtu.be/${l.yt}" target="_blank" rel="noopener noreferrer"><b>${esc(l.text)}</b><span class="ag-thumb"><img src="https://i.ytimg.com/vi/${l.yt}/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><i aria-hidden="true"></i></span></a>`;
+// 2026-12-12 使用者：創作想法寫成故事，一段話一張圖，往右滑看下一張
+//   STORY 一格一張：img＝圖片路徑（放 assets/img/story/，建議 16:9、webp、寬 1280 以內），text＝這一張的那段話（可用 \n 換行）
+//   清單空的＝顯示「準備中」；換圖或改字後要把 CSS_VER、js/lobby.js 的 import ?v=、index.html 的 lobby.js?v= 一起加
+const STORY = [];
+const storyHtml = (list) => `<div class="ag-story" tabindex="0" aria-roledescription="故事" aria-label="創作想法故事，左右滑動或按方向鍵換頁">
+  <div class="ag-track">${list.map((st, i) => `<figure class="ag-slide" aria-label="第 ${i + 1} 張，共 ${list.length} 張">${st.img ? `<img src="${esc(st.img)}" alt="" loading="${i < 2 ? 'eager' : 'lazy'}" draggable="false">` : ''}<figcaption>${esc(st.text).replace(/\n/g, '<br>')}</figcaption></figure>`).join('')}</div>
+  <div class="ag-story-nav"><button type="button" class="ag-prev" aria-label="上一張">‹</button><span class="ag-dots">${list.map((_, i) => `<i data-i="${i}"></i>`).join('')}</span><b class="ag-count">1 / ${list.length}</b><button type="button" class="ag-next" aria-label="下一張">›</button></div>
+</div>`;
 const PAGES = [
-  { id: 'story', icon: '💡', title: '創作想法', kicker: 'PLAY ONE · 創作想法', body: [] },
+  { id: 'story', icon: '💡', title: '創作想法', kicker: 'PLAY ONE · 創作想法', body: [], story: STORY },
   { id: 'promo', icon: '🎬', title: '宣傳影片', kicker: 'PLAY ONE · 宣傳影片', body: [], links: PROMO_LINKS },
   { id: 'support', icon: '🤝', title: '贊助資訊', kicker: 'PLAY ONE · 贊助', body: [], hidden: true },
 ].filter((p) => !p.hidden);
 let dialog;
 // 樣式也帶版本號（index.html 裡的 about-game.css 會被瀏覽器存 4 小時，改版後舊樣式蓋不掉）
-const CSS_VER = '1210c';
+const CSS_VER = '1212a';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -30,12 +38,33 @@ function ensureDialog() {
   dialog.setAttribute('aria-labelledby', 'about-game-title');
   dialog.innerHTML = `<header class="ag-top"><span aria-hidden="true">🏐</span><h2 id="about-game-title">關於遊戲</h2><button type="button" class="ag-close" aria-label="關閉">×</button></header>
     <div class="ag-layout"><nav class="ag-list" aria-label="關於遊戲">${PAGES.map((p) => `<button type="button" class="ag-row" data-page="${p.id}"><span class="ag-ic" aria-hidden="true">${p.icon}</span><b>${esc(p.title)}</b></button>`).join('')}</nav>
-    ${PAGES.map((p) => `<article class="ag-detail" data-page-detail="${p.id}" hidden><p class="ag-kicker">${esc(p.kicker)}</p><h3>${esc(p.title)}</h3>${p.body.map((t) => `<p>${esc(t)}</p>`).join('')}${(p.links || []).length ? `<div class="ag-videos">${p.links.filter((l) => ytOk(l.yt)).map(ytCard).join('')}</div>` : ''}${p.body.length || (p.links || []).length ? '' : '<p class="ag-soon">準備中，敬請期待</p>'}</article>`).join('')}</div>`;
+    ${PAGES.map((p) => `<article class="ag-detail" data-page-detail="${p.id}" hidden><p class="ag-kicker">${esc(p.kicker)}</p><h3>${esc(p.title)}</h3>${p.body.map((t) => `<p>${esc(t)}</p>`).join('')}${(p.links || []).length ? `<div class="ag-videos">${p.links.filter((l) => ytOk(l.yt)).map(ytCard).join('')}</div>` : ''}${(p.story || []).length ? storyHtml(p.story) : ''}${p.body.length || (p.links || []).length || (p.story || []).length ? '' : '<p class="ag-soon">準備中，敬請期待</p>'}</article>`).join('')}</div>`;
   document.body.append(dialog);
   dialog.querySelector('.ag-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
   dialog.querySelectorAll('.ag-row').forEach((row) => row.addEventListener('click', () => select(row.dataset.page)));
+  dialog.querySelectorAll('.ag-story').forEach(setupStory);
   return dialog;
+}
+
+// 故事左右滑：手機手指滑、觸控板左右滑都是瀏覽器原生捲動（scroll-snap 一次停一張）；電腦另外有左右鍵、‹ › 按鈕、點圓點、滑鼠拖曳
+function setupStory(box) {
+  const track = box.querySelector('.ag-track'), n = track.children.length, dots = [...box.querySelectorAll('.ag-dots i')], count = box.querySelector('.ag-count');
+  const prev = box.querySelector('.ag-prev'), next = box.querySelector('.ag-next');
+  const cur = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+  const go = (i) => track.scrollTo({ left: Math.max(0, Math.min(n - 1, i)) * track.clientWidth, behavior: 'smooth' });
+  const paint = () => { const i = Math.max(0, Math.min(n - 1, cur())); dots.forEach((d, k) => d.classList.toggle('on', k === i)); count.textContent = `${i + 1} / ${n}`; prev.disabled = i === 0; next.disabled = i === n - 1; };
+  prev.addEventListener('click', () => go(cur() - 1)); next.addEventListener('click', () => go(cur() + 1));
+  dots.forEach((d) => d.addEventListener('click', () => go(+d.dataset.i)));
+  box.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur() + 1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur() - 1); } });
+  track.addEventListener('scroll', paint, { passive: true });
+  // 滑鼠拖曳（觸控不走這裡，手機用原生滑動）
+  let drag = null;
+  track.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.button !== 0) return; drag = { x: e.clientX, i: cur() }; track.setPointerCapture(e.pointerId); });
+  track.addEventListener('pointerup', (e) => { if (!drag) return; const dx = e.clientX - drag.x; go(drag.i + (dx < -40 ? 1 : dx > 40 ? -1 : 0)); drag = null; });
+  track.addEventListener('pointercancel', () => { drag = null; });
+  new ResizeObserver(() => { track.scrollLeft = cur() * track.clientWidth; paint(); }).observe(track);
+  paint();
 }
 
 function select(id) {
