@@ -13,7 +13,7 @@
     + 'footer>.muted.maint-hide{display:none}'
     + 'html.m-touch #maint-banner{position:fixed;z-index:40;right:calc(var(--m-pr,0px) + 8px);bottom:8px;font-size:13px;padding:5px 12px;box-shadow:0 4px 14px rgba(0,0,0,.35)}'
     + 'html.m-touch #maint-banner b{font-size:16px}'
-    + '#maint-banner.mb-fix{position:fixed;z-index:40;right:calc(var(--m-pr,0px) + 12px);bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.35)}';
+    + '#maint-banner.mb-fix{position:fixed;z-index:2147483000;right:calc(var(--m-pr,0px) + 12px);bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.35)}';
   document.head.appendChild(css);
   const el = document.createElement('div'); el.id = 'maint-banner'; el.setAttribute('role', 'status');
   const two = n => String(n).padStart(2, '0');
