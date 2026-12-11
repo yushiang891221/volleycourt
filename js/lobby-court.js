@@ -158,8 +158,18 @@ function ballMesh() {
 //   12-11 使用者「還是很糊」：環繞照片 360 度只有 4096 px → 畫面上 80 度只剩約 900 px（特寫放大更少）
 //     → 電腦版另外拍一張「正前方」高解析照片 plate-<場地>.jpg（5120×2880、水平 100 度，從同一點往 +x 拍），看得到的地方都用它；環繞照片只補邊邊
 //   換場地＝換照片：assets/img/lobby/pano-<場地>-m.jpg（環繞 2048×1024）＋plate-<場地>.jpg（電腦）
-export const LOBBY_VENUE = 'gym';
-const PIVOT = new THREE.Vector3(-7.5, 0, 0);   // 繞這一點轉（自己站的位置附近）
+//   2026-12-12 使用者「讓玩家每次回大廳隨機抽一張地圖在背景顯示」：每次載入大廳（打完回來也是重新載入）抽一張；網址 ?venue=beach／gym 可指定（測試用）
+const LOBBY_VENUES = ['gym', 'beach'];
+const VENUE_Q = new URLSearchParams(location.search).get('venue');
+export const LOBBY_VENUE = LOBBY_VENUES.includes(VENUE_Q) ? VENUE_Q : LOBBY_VENUES[Math.floor(Math.random() * LOBBY_VENUES.length)];
+// 燈光跟場地走：室內＝球館（src/gym/game/02-render-setup.js），沙灘＝地圖的下午太陽（03-z-map-scene.js mapLight／MAP_SUN）
+const VENUE_LIGHT = {
+  gym: { hemi: [0xfffaf0, 0xb9ad9a, 1], sun: [0xfff4e2, 1], sunAt: [4.8, 12, 6.4], fill: 0.15 },
+  beach: { hemi: [0xcaddf2, 0xf0d4ac, 1], sun: [0xffd9ae, 2.4], sunAt: new THREE.Vector3(-0.62, 0.3, -0.62).normalize().multiplyScalar(16).toArray(), fill: 0.3 },
+}[LOBBY_VENUE];
+// 2026-12-12 使用者「會轉動的背景後面柱子會歪掉」：以前繞人（-7.5）轉＝鏡頭換位置看照片，照片下半當地板攤平，柱子下半截被拉歪；
+//   試過照深度立起來，照片只有一層、柱子後面沒拍到，邊邊一定拉出殘影 → 改成繞拍照點原地轉（只是轉頭，照片怎麼轉都不變形）
+const PIVOT = new THREE.Vector3(SHOT.x, 0, 0);
 const PLATE_TAN = new THREE.Vector2(Math.tan(50 * Math.PI / 180), Math.tan(50 * Math.PI / 180) * 2880 / 5120);   // 正前方照片的水平／垂直半角 tan（拍照設定，改照片要一起改）
 function groundSky(height, radius) {   // three.js GroundedSkybox 同一套算法：下半球照拍照高度攤平成地板
   const geo = new THREE.SphereGeometry(radius, 128, 64); geo.scale(1, 1, -1);
@@ -195,11 +205,11 @@ export function lobbyCourt(old) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(SHOT.fov, SHOT.aspect, 0.1, 60);
   camera.position.set(SHOT.x, SHOT.y, 0); camera.lookAt(SHOT.tx, SHOT.ty, 0);
   // 燈光跟球館一樣（src/gym/game/02-render-setup.js 的 hemi／sun／fill），人的明暗才跟照片一致
-  scene.add(new THREE.HemisphereLight(0xfffaf0, 0xb9ad9a, 1));
-  const sun = new THREE.DirectionalLight(0xfff4e2, 1), fill = new THREE.DirectionalLight(0xe8eefc, 0.15);
-  sun.position.set(-6.5 + 4.8, 12, 6.4); sun.target.position.set(-6.5, 0, 0); sun.castShadow = true;
+  const L = VENUE_LIGHT; scene.add(new THREE.HemisphereLight(...L.hemi));
+  const sun = new THREE.DirectionalLight(...L.sun), fill = new THREE.DirectionalLight(0xe8eefc, L.fill);
+  sun.position.set(-6.5 + L.sunAt[0], L.sunAt[1], L.sunAt[2]); sun.target.position.set(-6.5, 0, 0); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;
-  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
+  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 40 });
   fill.position.set(-40, 30, -30); scene.add(sun, sun.target, fill);
   // 2026-12-10 大廳特寫：人背後（球網那邊）打一道暖色亮邊，把人從背景切出來
   const rim = new THREE.DirectionalLight(0xffcf94, 1.6); rim.position.set(-2.5, 4.5, 2.2); rim.target.position.set(-7.4, 1.1, 0); scene.add(rim, rim.target);
@@ -289,7 +299,7 @@ export function lobbyCourt(old) {
       if (s) { const at = party[i]?._at || s; b.position.set(at.x, 0.004, at.z); r.position.set(s.x, 0.005, s.z); }
     }
     selfRing.visible = !!(spots[0] && party[0]); if (spots[0]) selfRing.position.set(spots[0].x, 0.006, spots[0].z);
-    // 背景：照片淡入、慢慢左右擺（約 26 秒一趟、±9 度），像鏡頭繞著人；減少動態效果時不擺
+    // 背景：照片淡入、慢慢左右擺（約 26 秒一趟、±9 度，繞拍照點轉＝鏡頭原地轉頭，照片不會變形）；減少動態效果時不擺
     if (skyU.mapS.value) skyU.ready.value = Math.min(1, (now - skyT0) / 600);
     env.rotation.y = still.matches ? 0 : 0.16 * Math.sin((now / 1000) * (Math.PI * 2 / 26));
     // 人背後的光：照在場上的人中間，寬度跟著人數
