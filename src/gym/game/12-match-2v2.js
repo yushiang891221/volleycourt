@@ -5,11 +5,11 @@ const VM = { on: false, host: false, c: null, sg: 1, to: 7, sc: [0, 0], phase: '
 // AI 程度：對手（team 1）好打一點、會失誤；AI 隊友（team 0）比較穩
 // AI 強度：跑速、反應、接／舉的誤差、扣球速度、失誤率、重扣漏接率；block＝會上來攔網的機率、blockSkill＝攔得好不好
 const VM_LEVELS = {
-  1: { name: '新手', speed: 4.2, react: 0.28, passErr: 0.6, setErr: 0.33, spike: [14, 19], out: 0.09, net: 0.05, tip: 0.25, miss: 0.2, block: 0.55, blockSkill: 0.5, judge: 0.6, serve: { jump: 0.05, jfloat: 0.05, float: 0.3 }, sweet: 0.1, flat: 0.1 },
-  2: { name: '球友', speed: 4.7, react: 0.2, passErr: 0.4, setErr: 0.21, spike: [17, 23], out: 0.055, net: 0.035, tip: 0.22, miss: 0.11, block: 0.8, blockSkill: 0.68, judge: 0.35, serve: { jump: 0.2, jfloat: 0.25, float: 0.3 }, sweet: 0.25, flat: 0.2 },
-  3: { name: '高手', speed: 5.2, react: 0.13, passErr: 0.25, setErr: 0.13, spike: [20, 26], out: 0.03, net: 0.018, tip: 0.2, miss: 0.06, block: 0.95, blockSkill: 0.85, judge: 0.18, serve: { jump: 0.35, jfloat: 0.35, float: 0.2 }, sweet: 0.45, flat: 0.35 },
-  4: { name: '校隊', speed: 5.6, react: 0.09, passErr: 0.16, setErr: 0.085, spike: [23, 28.5], out: 0.017, net: 0.009, tip: 0.18, miss: 0.03, block: 1, blockSkill: 0.95, judge: 0.09, serve: { jump: 0.45, jfloat: 0.4, float: 0.1 }, sweet: 0.65, flat: 0.45 },
-  5: { name: '企聯', pro: true, speed: 6.1, react: 0.06, passErr: 0.08, setErr: 0.045, spike: [26, 31], out: 0.006, net: 0.003, tip: 0.2, miss: 0.01, block: 1, blockSkill: 1, judge: 0.04, serve: { jump: 0.55, jfloat: 0.35, float: 0.05 }, sweet: 0.8, flat: 0.55 },   /* 寫在表裡面：伺服器版比賽核心只抄宣告，以前另外一行 VM_LEVELS[5] = … 沒被抄過去，伺服器裁判的企聯其實是球友強度 */
+  1: { name: '新手', speed: 4.2, react: 0.21, passErr: 0.45, setErr: 0.2, spike: [14, 19], out: 0.09, net: 0.05, tip: 0.2, miss: 0.2, block: 0.85, blockSkill: 0.7, judge: 0.27, serve: { jump: 0.333, jfloat: 0.333, float: 0.333 }, sweet: 0.3, flat: 0.1 },
+  2: { name: '球友', speed: 4.7, react: 0.17, passErr: 0.32, setErr: 0.15, spike: [17, 22], out: 0.055, net: 0.035, tip: 0.2, miss: 0.11, block: 0.9, blockSkill: 0.75, judge: 0.22, serve: { jump: 0.37, jfloat: 0.37, float: 0.26 }, sweet: 0.4, flat: 0.2 },
+  3: { name: '高手', speed: 5, react: 0.13, passErr: 0.25, setErr: 0.11, spike: [20, 26], out: 0.03, net: 0.018, tip: 0.2, miss: 0.06, block: 0.95, blockSkill: 0.85, judge: 0.17, serve: { jump: 0.41, jfloat: 0.41, float: 0.18 }, sweet: 0.55, flat: 0.35 },
+  4: { name: '校隊', speed: 5, react: 0.09, passErr: 0.16, setErr: 0.085, spike: [20, 26], out: 0.017, net: 0.009, tip: 0.2, miss: 0.03, block: 1, blockSkill: 0.95, judge: 0.09, serve: { jump: 0.45, jfloat: 0.45, float: 0.1 }, sweet: 0.7, flat: 0.45 },
+  5: { name: '企聯', pro: true, speed: 5.6, react: 0.06, passErr: 0.08, setErr: 0.045, spike: [25, 30], out: 0.006, net: 0.003, tip: 0.2, miss: 0.01, block: 1, blockSkill: 1, judge: 0.04, serve: { jump: 0.49, jfloat: 0.49, float: 0.02 }, sweet: 0.8, flat: 0.55 },   /* 寫在表裡面：伺服器版比賽核心只抄宣告，以前另外一行 VM_LEVELS[5] = … 沒被抄過去，伺服器裁判的企聯其實是球友強度 */
 };
 // 企聯（pro）：數值最高、幾乎不失誤；球風自由（誰離舉球點近誰舉、舉球員也會攻擊），而且會用位置技能（舉球員跳起來吊、大砲／舉對超強重扣、中間手滯空）
 // 積分賽：AI 強度照分數內插成小數（例如 1.35＝新手和球友之間），在兩級之間逐項內插、低於 1 級往下外推；企聯的位置技能要滿 5 級才有
