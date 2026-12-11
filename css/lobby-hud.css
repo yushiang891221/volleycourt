@@ -80,6 +80,12 @@ html.po-hud #lobby-shell .chat { position: fixed !important; z-index: 30; left: 
   background: rgba(10, 18, 34, .42) !important; backdrop-filter: var(--hud-blur); border: 0 !important; border-left: 5px solid var(--po-teal, #1E9489) !important; border-radius: 0 !important; box-shadow: none !important; cursor: text; }
 html.po-hud #lobby-shell .chat.is-collapsed { display: block !important; }
 html.po-hud #lobby-shell .chat .chat-heading { display: none !important; }
+/* 12-11 使用者：留言板收起來時字和圖形壓到框外 → 收起來固定兩行、每行 20px（框高＝8＋20＋20＋8＝56，跟左邊收縮鍵一樣高），管理員公告／開房按鈕都壓在行高裡 */
+html.po-hud #lobby-shell .chat.is-collapsed { height: 56px !important; overflow: hidden; }
+html.po-hud #lobby-shell .chat.is-collapsed .messages { height: 40px; }
+html.po-hud #lobby-shell .chat.is-collapsed .messages p { height: 20px; line-height: 20px; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border-radius: 0; }
+html.po-hud #lobby-shell .chat.is-collapsed .messages p.gm { padding: 0 6px !important; border-radius: 3px; background: #FFB81C !important; color: #0B1B3A; text-shadow: none; }
+html.po-hud #lobby-shell .chat .messages p.room-open button { height: 18px; line-height: 18px; margin: 0 0 0 6px; padding: 0 8px; font-size: 11px; vertical-align: 1px; min-height: 0; }
 html.po-hud #lobby-shell .chat.is-collapsed .messages > :not(:nth-last-child(-n+2)) { display: none !important; }
 html.po-hud #lobby-shell .chat.is-collapsed .messages > :nth-last-child(-n+2) { display: block !important; }
 html.po-hud #lobby-shell .chat .messages { max-height: none; margin: 0; padding: 0 !important; border: 0 !important; background: none !important; font-size: 13px; line-height: 1.5; color: #FFF4DF; text-shadow: 1px 1px 0 rgba(0, 0, 0, .6); overflow: hidden; }
