@@ -1037,6 +1037,7 @@ function serveLaunch(ball, p0, type, q, aim, chg = null) {
   if (NET.on) netBallHit(b, 'serve');
   if (VM.on) { b.spike = null; vmOnTouch(b, vmMe(), 'serve'); }
   vbImpact(b, type === 'jump' ? 'spike' : 'serve', q);
+  if ((type === 'jump' || type === 'std') && typeof vbHitStop === 'function') vbHitStop(b, type === 'jump' ? (typeof q === 'number' ? q : 0.8) : 0.4);   /* 12-11 擊中停頓：自己跳發、站發（飄球不停） */
   recHit({ x: p0.x, y: p0.y, z: p0.z, v: v.length(), kind: 'serve' });
   while (balls.length > 8) { const old = balls.shift(); ballsGroup.remove(old.m); }
   const zt = C ? { sweet: '・完美蓄力', over: '・用力過猛', late: '・蓄過頭一點', light: '・輕', mid: '' }[C.zone] : '';

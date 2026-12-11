@@ -109,6 +109,54 @@ function vbImpact(b, kind, q = 1) {
   if (navigator.vibrate && coarse() && b.m.position.distanceTo(camera.position) < 4) try { navigator.vibrate(kind === 'spike' ? 25 : 12); } catch (e) { /* ignore */ }
   if (typeof fpHit === 'function') fpHit(b, kind, d);   /* 測試只抽出這個函式時沒有 fpHit */
 }
+// ---- 12-11 擊中停頓（使用者選三段比較：關／輕 0.03 秒／中 0.06 秒）----
+// 只停「畫面」：球畫在碰到的地方停一下，再用 0.05 秒追回真正的位置（像炸出去）。物理、按鍵、移動、連線、伺服器都照跑，別人的畫面不受影響。
+// 只用在自己打、打完下一球不是自己接的：扣球、跳發／站發、攔死。接球、舉球不停（要馬上看球路）。
+// 正式站一律關；測試站預設「中」，左邊小按鈕切換（存在這台裝置），網址 ?hs=0／1／2 也可以。
+const HSTOP = { lv: 0, list: [], saved: null, ft: 0, lastT: 0, el: null };
+const HSTOP_DUR = [0, 0.03, 0.06], HSTOP_NAME = ['關', '輕', '中'];
+(function hsInit() {
+  let test = false, v = null;
+  try {
+    test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    const u = new URLSearchParams(location.search).get('hs');
+    if (u != null && /^[012]$/.test(u)) { v = +u; localStorage.setItem('vbHitStop', u); } else { const s = localStorage.getItem('vbHitStop'); if (s != null && /^[012]$/.test(s)) v = +s; }
+  } catch (e) { /* 沒有 localStorage 就用預設 */ }
+  if (!test) return;
+  HSTOP.lv = v ?? 2;
+  if (typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
+  const make = () => {
+    const el = document.createElement('button'); el.type = 'button'; HSTOP.el = el;
+    el.style.cssText = 'position:fixed;left:8px;top:42%;z-index:60;padding:5px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638cc;color:#F2B705;font:700 13px system-ui,sans-serif;cursor:pointer';
+    const show = () => { el.textContent = '停頓 ' + HSTOP_NAME[HSTOP.lv]; };
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); HSTOP.lv = (HSTOP.lv + 1) % 3; try { localStorage.setItem('vbHitStop', String(HSTOP.lv)); } catch (er) { /* ignore */ } show(); });
+    el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+    show(); document.body.appendChild(el);
+  };
+  if (document.body) make(); else addEventListener('DOMContentLoaded', make);
+})();
+function vbHitStop(b, k) {   // k＝這一下打得多好（0～1），越好停越久
+  if (!HSTOP.lv || reduceMotion || !b || !b.m || RP.on) return;
+  let dur = HSTOP_DUR[HSTOP.lv] * (0.6 + 0.4 * clamp(k, 0, 1));
+  if (HSTOP.ft > 40) return;   /* 每秒不到 25 張：本來就卡，再停會像當機 */
+  if (HSTOP.ft > 25) dur *= 0.5;   /* 每秒 25～40 張（手機常見）：停短一點 */
+  HSTOP.list = HSTOP.list.filter((h) => h.b !== b);
+  HSTOP.list.push({ b, p: b.m.position.clone(), t0: performance.now(), hold: dur * 1000, cu: 50 });
+  FP_HIT.stop = Math.max(FP_HIT.stop, dur + 0.02);   /* 第一人稱揮臂的手也一起定住 */
+}
+// renderScene 畫之前把球換到「顯示的位置」，畫完馬上換回真正位置（判定、連線永遠看真正位置）
+function hsSwap(on) {
+  if (!on) { if (HSTOP.saved) { for (const [m, p] of HSTOP.saved) { m.position.copy(p); m.updateMatrixWorld(); } HSTOP.saved = null; } return; }
+  const now = performance.now(); if (HSTOP.lastT) { const d = Math.min(100, now - HSTOP.lastT); HSTOP.ft = HSTOP.ft ? HSTOP.ft * 0.9 + d * 0.1 : d; } HSTOP.lastT = now;
+  if (!HSTOP.list.length) return;
+  const saved = [];
+  HSTOP.list = HSTOP.list.filter((h) => {
+    const u = now - h.t0; if (u >= h.hold + h.cu || !h.b.m.parent) return false;
+    const real = h.b.m.position.clone(), e = u <= h.hold ? 0 : Math.pow((u - h.hold) / h.cu, 2);
+    saved.push([h.b.m, real]); h.b.m.position.lerpVectors(h.p, real, e); h.b.m.updateMatrixWorld(); return true;
+  });
+  HSTOP.saved = saved.length ? saved : null;
+}
 // ---- 自己碰到球的撞擊感（2026-12-01 使用者：第一人稱扣球、接球、攔網碰到球都沒感覺）。只有畫面，判定和球路不看這裡 ----
 //   手：照來球速度被撞開再彈回來（彈簧）——攔網往後推、手腕往後折；接球往下壓；扣球手在球上停一瞬間再甩出去
 //   鏡頭：往受力方向頓一下；球的位置：放射狀衝擊線＋閃光。p／r 給 js/fp-arms.js 用（鏡頭座標：公尺、弧度）
@@ -229,6 +277,7 @@ function vbTrailStep(dt) {
     const b = T.b, p = b.m.position, P = T.pts;
     if (T.live) {
       if (!b.m.parent || !balls.includes(b)) vbTrailEnd(T, 6);
+      else if (HSTOP.list.some((h) => h.b === b)) { /* 擊中停頓中：光帶和光圈也停在碰到的地方 */ }
       else {
         const last = P[P.length - 1];
         const hp0 = vbTrailHead(b);
@@ -799,6 +848,7 @@ function vbHitAttack(b, d, tip, chg = null) {
   vbMine(b);
   b.spike = ct ? { c: ct.c, sg: Math.sign(ct.lx) || 1 } : null;
   vbLaunch(b, p, v, tip ? 'tip' : air ? 'spike' : 'hit', q);
+  if (air && !tip && q >= 0.35) vbHitStop(b, q);   /* 12-11 擊中停頓：自己跳起來扣，打得爛不停 */
   tutEv('atk', { tip, air, dump, chg, zone: C && C.zone, q }, b);
   if (VM.on) {
     b.spike = null; vmOnTouch(b, vmMe(), tip ? 'tip' : air ? 'spike' : 'hit');
@@ -1740,7 +1790,7 @@ function vbBlockTest(b, h) {
   let kind = vbBlockOutcome(off * 0.75 / BLOCK_HALF, low, pow, 0.8);   // 你的手寬 BLOCK_HALF：換算成 0.75 m 的比例
   const word = vbBlockApply(b, kind, lx, lz, hz, plane, sg, Math.sin(r), Math.cos(r), Math.cos(r), -Math.sin(r), pow, funPanK() > 1); if (word === PAN_WORD) kind = 'pan';   /* 平底鍋：球彈回去、不穿過鍋子 */
   tutEv('block', { kind, aim: walk.blkAim || 0, mate: TUT_COACH.together() }, b);
-  vbFx(b, kind === 'stuff' ? 1 : 0.7); vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind]);
+  vbFx(b, kind === 'stuff' ? 1 : 0.7); vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); if (kind === 'stuff') vbHitStop(b, 1);   /* 12-11 擊中停頓：自己攔死才停 */ vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind]);
   toast({ stuff: '攔網成功！🧱', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
   b.spike = null; vbMine(b); b.blkT = performance.now();
   if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
