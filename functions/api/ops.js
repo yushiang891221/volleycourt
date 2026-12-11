@@ -117,6 +117,15 @@ async function taipeiOps(env) {
   return { players: d.players || [], rooms: d.rooms || [], matches: d.matches ?? null, chats: (d.chats || []).slice(-50).reverse() };
 }
 
+// 12-11 使用者「想知道留住多少玩家、多少玩一次就不玩、手機跟電腦留下來的比例」：資料庫裡算好（supabase/045 ops_retention）
+//   只回一小包；監控頁每 10 分鐘才讀一次（?stats=1），不跟每 60 秒的一起讀
+async function retention(env) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ops_retention`, { method: 'POST', headers: { ...sb(env), 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(10000) });
+  if (r.status === 404) return { error: '還沒執行 045 SQL' };
+  if (!r.ok) throw new Error(`留存統計 ${r.status}`);
+  return r.json();
+}
+
 async function deploys(env) {
   if (!env.CF_API_TOKEN || !env.CF_ACCOUNT_ID) return { off: true };
   const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/pages/projects/volleycourt-static/deployments?per_page=12`, {
@@ -129,9 +138,10 @@ async function deploys(env) {
 
 export async function onRequestGet({ request, env }) {
   if (!(await accessOk(request, env))) return json({ error: 'forbidden' }, 403);
-  const origin = new URL(request.url).origin;
+  const url = new URL(request.url), origin = url.origin;
   const hasKey = !!env.SUPABASE_SERVICE_ROLE_KEY;
   const noKey = { error: '沒有 Supabase 金鑰' };
+  if (url.searchParams.get('stats') === '1') return json({ at: new Date().toISOString(), retention: hasKey ? await safe(retention(env)) : noKey });
   const [tp, prod, day, err, dep, on, lobby] = await Promise.all([
     safe(taipei()), safe(prodVer(origin)),
     hasKey ? safe(today(env)) : noKey,

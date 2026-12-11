@@ -57,6 +57,46 @@
     $('#stamp').textContent = `更新：${clock(d.at)}（每 60 秒自動更新）`;
   }
 
+  // 12-11 玩家留存（每 10 分鐘讀一次 /api/ops?stats=1，資料庫算好只回一小包）
+  const pct = (a, b) => (b ? Math.round(a / b * 100) : null);
+  const rate = (label, a, b, note) => { const v = pct(a, b);
+    return `<div class="rate"><div class="top2"><span>${esc(label)}</span><b>${v == null ? '—' : v + '%'}</b></div>
+      <div class="bar"><i style="width:${v || 0}%"></i></div><div class="note">${num(a)} / ${num(b)} 人${note ? '・' + esc(note) : ''}</div></div>`; };
+  const cell = (a, b) => (b ? `${pct(a, b)}%<small> ${num(a)}</small>` : '—');
+  const md = (d) => { const [, m, dd] = String(d).split('-'); return `${+m}/${+dd}`; };
+  function drawStats(r) {
+    if (!r) return put('c-keep', '<p class="mute">—</p>');
+    if (r.error) return put('c-keep', `<p class="mute">${esc(r.error)}</p>`);
+    const bk = r.buckets || [0, 0, 0, 0], bt = bk.reduce((a, b) => a + b, 0);
+    const DEV = [['mobile', '手機／平板'], ['pc', '電腦'], ['both', '兩種都用']];
+    const dv = r.devs || {};
+    put('c-keep', `<div class="tiles">${tile(num(r.total), '總共玩過（有取名的帳號）')}${tile(num(r.act7), '最近 7 天有來')}${tile(num(r.act30), '最近 30 天有來')}${tile(num(r.act1), '今天有來')}</div>
+      <div class="sub">留不留得住</div>
+      ${rate('玩一天就沒再來', r.once, r.m3, '註冊滿 3 天的人')}
+      ${rate('隔天有回來', r.d1, r.m1, '註冊滿 1 天的人')}
+      ${rate('7 天後還有來', r.stay7, r.m7, '註冊滿 7 天的人')}
+      ${rate('老玩家最近 7 天還在玩', r.loyal, r.m7, '註冊滿 7 天的人')}
+      <div class="sub">每個人來過幾天</div>
+      ${['1 天', '2～3 天', '4～7 天', '8 天以上'].map((l, i) => rate(l, bk[i], bt)).join('')}
+      <div class="sub">手機和電腦${r.rec ? `<small>（${md(r.rec)} 起才開始記）</small>` : ''}</div>
+      ${r.rec ? `<table class="tbl"><tr><th>裝置</th><th>人數</th><th>最近 7 天有來</th><th>新玩家隔天回來</th><th>新玩家有回來</th></tr>
+        ${DEV.map(([k, l]) => { const x = dv[k] || { n: 0, act7: 0, newn: 0, newd1: 0, newback: 0 };
+          return `<tr><td>${l}</td><td>${num(x.n)}</td><td>${cell(x.act7, x.n)}</td><td>${cell(x.newd1, x.newn)}</td><td>${cell(x.newback, x.newn)}</td></tr>`; }).join('')}</table>
+        <p class="mute">「新玩家」＝開始記錄後才註冊、而且註冊滿 1 天的人</p>` : '<p class="mute">還沒有裝置紀錄（新版上線後玩家進大廳就會開始記）</p>'}
+      <div class="sub">最近 14 天的新玩家</div>
+      <table class="tbl"><tr><th>註冊日</th><th>新玩家</th><th>隔天回來</th><th>有回來</th><th>最近 3 天還在</th></tr>
+        ${(r.cohorts || []).map((c) => `<tr><td>${md(c.d)}</td><td>${num(c.n)}</td><td>${c.d === r.today ? '—' : cell(c.d1, c.n)}</td><td>${cell(c.back, c.n)}</td><td>${cell(c.now, c.n)}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">沒有新玩家</td></tr>'}</table>
+      <p class="mute">另外登入了但沒取名就離開：${num(r.unnamed)} 人。以前沒有每天的上線紀錄，「來過幾天」是用註冊日、有打比賽的日子和最後上線日估的（會偏少），之後每天都會記。</p>`);
+  }
+  let statsAt = 0;
+  async function loadStats() {
+    statsAt = Date.now();
+    try {
+      const r = await fetch('/api/ops?stats=1', { cache: 'no-store', credentials: 'same-origin' });
+      if (r.ok) drawStats((await r.json()).retention);
+    } catch { statsAt = 0; }
+  }
+
   let busy = false;
   async function load() {
     if (busy) return; busy = true; $('#refresh').classList.add('spin');
@@ -64,6 +104,7 @@
       const r = await fetch('/api/ops', { cache: 'no-store', credentials: 'same-origin' });
       if (r.status === 403) { $('#stamp').textContent = '沒有權限：請用你的信箱登入（Cloudflare Access）後重新整理'; return; }
       draw(await r.json());
+      if (Date.now() - statsAt > 600e3) loadStats();
     } catch (err) { $('#stamp').textContent = `讀取失敗（${err.message}），稍後自動重試`; }
     finally { busy = false; $('#refresh').classList.remove('spin'); }
   }

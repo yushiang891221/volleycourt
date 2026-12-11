@@ -35,3 +35,16 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 syst
 .chip b { font-size: 14px; font-weight: 700; }
 .chip small { color: var(--mute); font-size: 11px; }
 #c-chat .list { max-height: 420px; overflow-y: auto; }
+/* 12-11 玩家留存 */
+.sub { margin: 14px 0 6px; font-size: 13px; color: var(--mute); font-weight: 600; }
+.rate { padding: 5px 0; }
+.rate .top2 { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.rate .top2 b { font-variant-numeric: tabular-nums; font-size: 15px; }
+.rate .bar { height: 8px; border-radius: 4px; background: #0f1c33; margin-top: 4px; overflow: hidden; }
+.rate .bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--accent); }
+.rate .note { color: var(--mute); font-size: 11px; margin-top: 2px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.tbl th { color: var(--mute); font-weight: 600; text-align: right; padding: 4px 3px; border-bottom: 1px solid var(--line); }
+.tbl td { text-align: right; padding: 5px 3px; border-top: 1px solid #1f2f4d; }
+.tbl th:first-child, .tbl td:first-child { text-align: left; }
+.tbl small { color: var(--mute); }
