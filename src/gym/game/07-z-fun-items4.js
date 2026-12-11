@@ -48,7 +48,7 @@ function itHandsBusy() { return FUN.mode === 'items' && itOn() && (!!IT.hold || 
 let it4HintT = 0;
 function it4Blocked() {
   if (!itHandsBusy()) return false;
-  const now = performance.now(); if (now - it4HintT > 1500) { it4HintT = now; toast(PHONE_VIEW ? '先收起道具才能打球' : '先按 R 收起道具才能打球', 1100); }
+  const now = performance.now(); if (now - it4HintT > 1500) { it4HintT = now; toast(PHONE_VIEW ? '先收起道具才能打球' : `先按 ${itKeyName()} 收起道具才能打球`, 1100); }
   return true;
 }
 // 自己碰到球的地方（接球、上手接、舉球、Q／E 舉球、攻擊、推球）：手被佔住就碰不到，球直接過去

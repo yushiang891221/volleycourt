@@ -461,8 +461,11 @@ function itThrow() {
   itStow(); IT.thrT = performance.now(); IT.thrK = kind;
   itSend({ k: 'throw', id: vmMe() + ':' + ++IT.seq, it: kind, s: itV3(S), t: itV3(T), h: itR2(h), dur: itR2(dur) });
 }
+// 12-12 玩家回報：道具鍵 R 不能換 → 照設定裡「道具」那顆鍵（預設 R）
+const itKeyIs = (e) => (typeof VBSettings !== 'undefined' && VBSettings.key ? VBSettings.key(e) === 'item' : e.code === 'KeyR');
+const itKeyName = () => (typeof VBSettings !== 'undefined' && VBSettings.values?.keys?.item ? VBSettings.keyName(VBSettings.values.keys.item) : 'R');
 addEventListener('keydown', (e) => {
-  if (e.code !== 'KeyR' || FUN.mode !== 'items' || !walk.on || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) return;
+  if (!itKeyIs(e) || FUN.mode !== 'items' || !walk.on || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) return;
   if ((typeof VBSettings !== 'undefined' && VBSettings.isOpen) || RP.on) return;   /* 重播中 R 照舊當「任意鍵跳過」 */
   e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) itUse();
 }, true);
@@ -669,7 +672,7 @@ function itHud(now) {
   const pan = IT.pan > now, shield = !!itTeamShield(itMyTeam(), now), sig = [IT.have.join(), IT.touch, IT.hold || '', shield, pan].join('|');
   if (sig !== IT.sig) {
     IT.sig = sig; const [a, b] = IT.have;
-    el.innerHTML = `<div class="fi-slot${a ? '' : ' empty'}${IT.hold ? ' on' : ''}">${a ? IT_ICON[a] : ''}${a && !PHONE_VIEW ? '<b>R</b>' : ''}</div>${b ? `<div class="fi-slot sm">${IT_ICON[b]}</div>` : ''}${shield ? `<span class="fi-act">${IT_ICON.shield}</span>` : ''}${pan ? `<span class="fi-act">${IT_ICON.pan}</span>` : ''}`;
+    el.innerHTML = `<div class="fi-slot${a ? '' : ' empty'}${IT.hold ? ' on' : ''}">${a ? IT_ICON[a] : ''}${a && !PHONE_VIEW ? `<b>${esc(itKeyName())}</b>` : ''}</div>${b ? `<div class="fi-slot sm">${IT_ICON[b]}</div>` : ''}${shield ? `<span class="fi-act">${IT_ICON.shield}</span>` : ''}${pan ? `<span class="fi-act">${IT_ICON.pan}</span>` : ''}`;
   }
   if (frameNo % 30 === 0 || !el.style.top) {   // 放在隊友小地圖下面
     const map = document.getElementById('team-map'), r = map && !map.hidden ? map.getBoundingClientRect() : null, ur = el.offsetParent ? el.offsetParent.getBoundingClientRect() : { top: 0, left: 0 };

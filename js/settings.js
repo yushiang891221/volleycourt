@@ -5,7 +5,7 @@
     ['w','前進','KeyW'],['s','後退','KeyS'],['a','左移','KeyA'],['d','右移','KeyD'],
     ['arrowup','前進（別名）','ArrowUp'],['arrowdown','後退（別名）','ArrowDown'],['arrowleft','左移（別名）','ArrowLeft'],['arrowright','右移（別名）','ArrowRight'],
     ['shift','衝刺／撲救修飾鍵','Shift'],['crouch','蹲下（按住；接重扣比較穩）','Control'],['v','接球','KeyV'],['sf','上手：正舉／上手接球（按住集氣，放開推出去）','KeyQ'],['oh','背舉（按住集氣，放開推出去）','KeyE'],['interact','場景互動','KeyF'],
-    [' ','跳／跳發','Space'],['b','攔網','KeyB'],['t','擊掌／嘲諷選單','KeyT'],['p','切換視角','KeyP'],['f','拋給隊友','KeyX'],
+    [' ','跳／跳發','Space'],['b','攔網','KeyB'],['t','擊掌／嘲諷選單','KeyT'],['p','切換視角','KeyP'],['f','拋給隊友','KeyX'],['item','道具（娛樂模式：拿出來／用／收回）','KeyR'],   /* 12-12 玩家：道具鍵 R 也要能自己換 */
     // 2026-12-02 使用者：1／2／3（後排直接舉）、C（舉球輪盤）、J／K／L（羽球、匹克球）都用不到了，拿掉；以前存的這幾個鍵讀進來時會自動丟掉，其他自己改過的鍵不動
     ['ready','準備／取消準備','KeyH'],['start','房主開始遊戲','KeyG']
   ];
@@ -81,7 +81,7 @@
     for(const b of dialog.querySelectorAll('[data-physical]')) {
       const c=b.dataset.physical, normalized=/^Shift/.test(c)?'Shift':/^Control/.test(c)?'Control':c;
       const binding=bindings.find(([a])=>a!=='e' && values.keys[a]===normalized);
-      const short={w:'前進',s:'後退',a:'左移',d:'右移',shift:'衝刺',crouch:'蹲下',v:'接球',sf:'正舉／上手',oh:'背舉',b:'攔網',' ':'跳躍',interact:'互動',ready:'準備',start:'開始',t:'表情',p:'切換視角',f:'拋給隊友',arrowup:'前進',arrowdown:'後退',arrowleft:'左移',arrowright:'右移','[':'縮小視野',']':'加大視野'};
+      const short={w:'前進',s:'後退',a:'左移',d:'右移',shift:'衝刺',crouch:'蹲下',v:'接球',sf:'正舉／上手',oh:'背舉',b:'攔網',' ':'跳躍',interact:'互動',ready:'準備',start:'開始',t:'表情',p:'切換視角',f:'拋給隊友',item:'道具',arrowup:'前進',arrowdown:'後退',arrowleft:'左移',arrowright:'右移','[':'縮小視野',']':'加大視野'};
       b.classList.toggle('assigned',!!binding);b.classList.toggle('capturing',!!binding && capture===binding[0]);b.querySelector('small').textContent=binding?(short[binding[0]] || binding[1].split('：')[0]):c==='Enter'?'聊天':'';
       b.title=binding?binding[1]:'';
     }
