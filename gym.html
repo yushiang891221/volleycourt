@@ -4298,7 +4298,7 @@ function mapBuildPalms() {
   vars.forEach((v, vi) => {
     const mine = spots.filter((_, i) => i % 2 === vi), T = new THREE.InstancedMesh(v.trunk, tm, mine.length), Lf = new THREE.InstancedMesh(v.leaves, lm, mine.length);
     mine.forEach(([x, z], i) => { const m = mapM4(x, mapGroundY(x, z) - 0.1, z, mapHash(i * 7 + vi, 3) * Math.PI * 2, 0, 0, 0.85 + mapHash(i, vi + 9) * 0.35); T.setMatrixAt(i, m); Lf.setMatrixAt(i, m); });
-    for (const o of [T, Lf]) { o.castShadow = true; o.receiveShadow = true; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }
+    for (const o of [T, Lf]) { o.castShadow = o === Lf; o.receiveShadow = true; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }   // 樹幹不投影：太陽低，細長樹幹的影子是一條條直線劃過球場（12-11 使用者：不要有直的那條）；葉子照投
   });
   return out;
 }
@@ -4575,6 +4575,7 @@ function mapAfterBuild() {
     if (MAP_HIDE.has(it.type)) { g.visible = false; continue; }
     if (CAT[it.type]?.court !== 'vb') continue;
     g.traverse((o) => { if (o.userData.ink || o.userData.courtFloor) o.visible = false; });   // 室內球場的地板和外圍描邊線
+    g.traverse((o) => { if (!o.isMesh || !o.castShadow) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, sx = (b.max.x - b.min.x) * o.scale.x, sy = (b.max.y - b.min.y) * o.scale.y, sz = (b.max.z - b.min.z) * o.scale.z; if (Math.max(sx, sz) < 0.06 && sy > 0.8) o.castShadow = false; });   // 標誌桿這種細長的不投影：沙灘太陽低，影子是一條長直線劃過球場
     const key = `${it.id}|${it.x}|${it.z}|${it.rot}`; keep.add(key);
     if (!MAPX.marks.has(key)) { const m = mapCourtMarks(it); MAPX.g.add(m); MAPX.marks.set(key, m); changed = true; }
   }
