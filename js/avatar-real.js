@@ -522,13 +522,17 @@ function gearPrep(T) {
   const leg = {};
   for (const sd of ['l', 'r']) { let ky = 0, kc = 0, ay = 1e9; for (let i = 0; i < n; i++) { const th = wOf(i, 'thigh_' + sd), ca = wOf(i, 'calf_' + sd), fo = wOf(i, 'foot_' + sd); if (th > 0.3 && ca > 0.3) { ky += pos[i * 3 + 1]; kc++; } if (ca + fo > 0.6) ay = Math.min(ay, pos[i * 3 + 1]); } leg[sd] = { knee: ky / kc, ankle: ay }; }
   const side = i => (pos[i * 3] > 0 ? 'l' : 'r'), legW = i => { const sd = side(i); return wOf(i, 'thigh_' + sd) + wOf(i, 'calf_' + sd) + wOf(i, 'foot_' + sd); };
+  // 往外推的方向：同一個位置的頂點（模型接縫處會拆成好幾個、法線不同）用同一個平均方向，不然推出去會裂開，護膝邊緣出現缺角、階梯（12-11 使用者：護膝有一點破圖）
+  const SN = new Float32Array(n * 3), key = i => Math.round(pos[i * 3] * 2e4) + ',' + Math.round(pos[i * 3 + 1] * 2e4) + ',' + Math.round(pos[i * 3 + 2] * 2e4), grp = new Map();
+  for (let i = 0; i < n; i++) { const k = key(i); let a = grp.get(k); if (!a) grp.set(k, a = [0, 0, 0, []]); for (let c = 0; c < 3; c++) a[c] += nor.array[i * 3 + c]; a[3].push(i); }
+  for (const [x, y, z, ids] of grp.values()) { const L = Math.hypot(x, y, z) || 1; for (const i of ids) SN.set([x / L, y / L, z / L], i * 3); }
   const shell = (lo, hi, off) => {
     const ng = new THREE.BufferGeometry(), P = new Float32Array(n * 3), GY = new Float32Array(n);
-    for (let i = 0; i < n; i++) { GY[i] = pos[i * 3 + 1]; for (let k = 0; k < 3; k++) P[i * 3 + k] = pos[i * 3 + k] + nor.array[i * 3 + k] * off; }
+    for (let i = 0; i < n; i++) { GY[i] = pos[i * 3 + 1]; for (let k = 0; k < 3; k++) P[i * 3 + k] = pos[i * 3 + k] + SN[i * 3 + k] * off; }
     ng.setAttribute('position', new THREE.BufferAttribute(P, 3)); ng.setAttribute('gy', new THREE.BufferAttribute(GY, 1)); ng.setAttribute('normal', nor); ng.setAttribute('skinIndex', si); ng.setAttribute('skinWeight', sw);
-    const mg = (hi - lo) * 0.25, ok = i => legW(i) > 0.5 && pos[i * 3 + 1] > lo - mg && pos[i * 3 + 1] < hi + mg, idx = g.index.array, out = [];
+    const mg = Math.max((hi - lo) * 0.25, 0.08), ok = i => legW(i) > 0.5 && pos[i * 3 + 1] > lo - mg && pos[i * 3 + 1] < hi + mg, idx = g.index.array, out = [];
     for (let t = 0; t < idx.length; t += 3) if (ok(idx[t]) && ok(idx[t + 1]) && ok(idx[t + 2])) out.push(idx[t], idx[t + 1], idx[t + 2]);
-    ng.setIndex(out); return { geo: ng, lo, hi };
+    ng.setIndex(out); return { geo: ng, lo, hi };   // 上面 mg 至少 8 cm：跨在上下邊緣的三角形也收進來（腿的面一片約 4 cm），邊緣交給 clipToon 照 gy 切成直線（12-11 原本 3.5 cm 會整片丟掉 → 護膝邊緣鋸齒、缺角）
   };
   const span = leg.l.knee - leg.l.ankle, K = (leg.l.knee + leg.r.knee) / 2, A = (leg.l.ankle + leg.r.ankle) / 2;
   T.knee = shell(K - span * 0.17, K + span * 0.13, span * 0.03);
