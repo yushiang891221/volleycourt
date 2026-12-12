@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
 <script src="js/room-chat.js?v=1210"></script>
+<script type="importmap" id="app-importmap">{"imports":{"three":"/js/vendor/three-0.160.0/build/three.module.js","three/addons/":"/js/vendor/three-0.160.0/examples/jsm/"}}</script><!-- 一定要在所有 module 前面：Safari 18.3 以前，importmap 前已經有模組在載就整張都不認 →「three 找不到」、進不了球館（12-11 髒話過濾插在前面，舊 iPhone／iPad 全進不來） -->
 <script type="module" src="js/profanity.js"></script><!-- 12-11 髒話過濾（window.VBProfanity：聊天打星號、暱稱擋下） -->
 <script src="js/match-sync.js"></script>
 <link rel="stylesheet" href="css/room-chat.css?v=1210">
@@ -1621,7 +1622,6 @@ body.touch-ui .vm-hud .vm-sb { zoom: 1.15; }
 <script>
 // Equipment reports are not part of the game. Existing optional callers check for this hook.
 </script>
-<script type="importmap" id="app-importmap">{"imports":{"three":"/js/vendor/three-0.160.0/build/three.module.js","three/addons/":"/js/vendor/three-0.160.0/examples/jsm/"}}</script>
 <script type="module" src="js/session-guard.js"></script>
 <script type="module">import { startLastSeen } from './js/last-seen.js'; startLastSeen();</script>
 <script type="module">
@@ -1665,7 +1665,7 @@ body.touch-ui .vm-hud .vm-sb { zoom: 1.15; }
 import * as THREE from 'three';
 import { preloadAvatars, makeToyAvatar, decodeLook, kitOf, OPTIONS as LOOK_OPTIONS } from './js/avatar-toy.js';
 import { readLook, normalizeLook, teamKit, aiLook, practiceLook, myLookCode, readTeamJersey, readWornJersey } from './js/appearance.js';
-import { preloadReal, attachReal, driveReal, setRealObstacles, preloadHeadsFor, setRealBarefoot, realSetBare } from './js/avatar-real.js';   // 新角色（寫實身體＋VRoid 日系頭）
+import { preloadReal, attachReal, attachRealSoon, warmRealLook, warmMats, setRealPace, realBreath, driveReal, setRealObstacles, preloadHeadsFor, setRealBarefoot, realSetBare } from './js/avatar-real.js';   // 新角色（寫實身體＋VRoid 日系頭）
 import { makeRealArms, poseRealArms, disposeRealArms } from './js/fp-arms.js';   // 第一人稱的手
 import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
@@ -2098,6 +2098,25 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
   };
 }
 const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 600);
+// 2026-12-12 使用者：「剛開局都很卡、要打個幾球才開始不卡」（錯誤紀錄：手機開局最慢一格中位數 0.69 秒）——要顯示的東西先在背景準備好再顯示：
+//   編譯材質（照遊戲真正的畫法：畫到後製的暫存畫面）、貼圖一張一張分開送進顯示卡，每格最多做 5 毫秒。人物（makeAvatar soon）、重播替身都走這裡
+async function realPrep(root) {
+  if (renderer.getContext().isContextLost()) return;
+  const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer);
+  let p = null; try { p = renderer.compileAsync(root, camera, scene); } finally { renderer.setRenderTarget(rt); }
+  await p;
+  const seen = new Set(); root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t && t.isTexture && t.image) seen.add(t); } });
+  await sendTextures(seen);
+}
+async function sendTextures(list) {
+  for (const t of list) {
+    if (TEX_SENT.get(t) === t.version) continue;
+    await realBreath(true); if (renderer.getContext().isContextLost()) return;
+    try { renderer.initTexture(t); TEX_SENT.set(t, t.version); } catch (e) { /* 不支援就等畫的時候再送 */ }
+  }
+}
+const TEX_SENT = new WeakMap();
+setRealPace(5, realPrep);
 // 地板上的圈圈（落點、教學目標、進度圈、影子）：深度往前推。第一人稱視線貼著地板，球場色塊本身也往前推過，
 //   圈圈只高幾公分的話 6 公尺外就開始被吃掉、10 公尺外整個不見（2026-12-05 手機回報、電腦第一人稱實測同樣）
 const FLOOR_PO = { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 };
@@ -3875,6 +3894,7 @@ function mapSwitch(kind) {
   for (const b of balls) { const m = b.m.userData.sandM; if (m) { b.m.remove(m); b.m.userData.sandM = null; } }
   setRealBarefoot(kind === 'beach'); for (const av of REAL_AVS) realSetBare(av, kind === 'beach');
   renderItems();   // 小地圖每格照 MAPX.kind 畫，不用另外通知
+  if (WARM.done) { WARM.done = false; setTimeout(() => { try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } }, 200); }   // 換了光、霧：畫法不一樣，再先準備一次（12-12 開局卡頓）
   window.wakeRender?.(500);
   return true;
 }
@@ -9519,6 +9539,7 @@ function roomRulesChanged(rules) {
   const f = rules.flow;
   if (f.phase === 'waiting' && netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over') return;   /* 12-10：積分賽連回比賽時房間只剩自己（狀態是等待）：伺服器那場還在打，不要停 */
   if (f.phase === 'waiting') { if (rules.isHost && roomLaunched >= 0 && NET.tx) NET.tx.publish('srv-stop', {}); if (VM.on) vmStop(true); roomLaunched = -1; roomPlaced = -1; rankedPlacedOnCourt = false; mapRoomRule(rules); return; }   /* 結束比賽：也叫伺服器停掉那一場（不然它還在送資料，大家又自動跟上） */
+  if (f.phase === 'pick' || f.phase === 'playing') vbWarmSeats(f.phase === 'pick' && f.ready.length >= rules.count * 2 ? f.ready : f.picks, rules.count);   // 12-12 開局卡頓：選位時就先準備電腦球員
   if (netRanked() && f.phase === 'pick') {
     const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb');
     if (rankedPlaceOnCourt(c)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
@@ -9860,6 +9881,7 @@ async function netJoin(room) {
   renderMpList();
 }
 function netLeave(quiet) {
+  vbWarmClear();
   clearInterval(NET.rankedTimer);
   RoomChat.reset();
   for (const bubble of chatBubbles.values()) { clearTimeout(bubble.timer); scene.remove(bubble.label); bubble.label.element.remove(); }
@@ -10103,14 +10125,16 @@ function myWornForNet(now) {
   if (!NET.worn || now - NET.worn.at > 1000) { const w = readWornJersey(); NET.worn = { at: now, v: w ? (w.design || w) : 0 }; }
   return NET.worn.v;
 }
-function makeAvatar(color, ch, team = -1, tj = null) {   // tj＝自己的球衣（12-07 起比賽中也穿，不受隊服規定）
+function makeAvatar(color, ch, team = -1, tj = null, soon = false) {   // tj＝自己的球衣（12-07 起比賽中也穿，不受隊服規定）；soon＝新角色排隊做（開賽一次十幾個人，12-12 開局卡頓）
   const kitArg = tj || teamKit(team), look = decodeLook(ch);
   const av = makeToyAvatar(look, kitArg);
   av.g.scale.setScalar(AV_SCALE);   // 遊戲裡整個人放大一點（維持 Q 版比例；捏臉畫面不放大）
   av.gameKit = teamKit(team);
-  if (REAL_ON && attachReal(av, look, kitArg, 1)) REAL_AVS.add(av);   // 新角色：公仔照舊在算（看不見），新角色每一格跟著它擺姿勢（js/avatar-real.js）
+  if (REAL_ON && soon) av.realSoon = attachRealSoon(av, look, kitArg, 1, () => avInScene(av), () => REAL_AVS.add(av));
+  else if (REAL_ON && attachReal(av, look, kitArg, 1)) REAL_AVS.add(av);   // 新角色：公仔照舊在算（看不見），新角色每一格跟著它擺姿勢（js/avatar-real.js）
   return av;
 }
+function avInScene(av) { let o = av.g; while (o.parent) o = o.parent; return o === scene; }
 let rankedPreview = null;
 window.rankedPeerLook = (id) => NET.peers.get(id)?.ch || null;
 window.rankedPeerTj = (id) => tjOk(NET.peers.get(id)?.tj);   // 12-07 載入畫面也穿對方自己的球衣   // 新載入畫面（js/match-loading.js）用：連線玩家的外觀
@@ -10220,7 +10244,7 @@ function refreshPeerAppearance(p2) {
   const kit = teamKit(VM.on ? vmTeamOf(p2.id) : -1);
   const tj = tjOk(p2.tj), tjKey = tj ? JSON.stringify(tj) : '';   // WEB-010 球隊球衣；12-07 比賽中也穿自己的球衣
   if (p2.av.gameKit === kit && p2.avCode === p2.ch && (p2.avTj || '') === tjKey) return;
-  const old = p2.av, av = makeAvatar(p2.c, p2.ch, VM.on ? vmTeamOf(p2.id) : -1, tj); p2.avTj = tjKey;
+  const old = p2.av, av = makeAvatar(p2.c, p2.ch, VM.on ? vmTeamOf(p2.id) : -1, tj, true); p2.avTj = tjKey;
   av.g.position.copy(old.g.position); av.g.rotation.copy(old.g.rotation);
   av.body.position.copy(old.body.position); av.phase = old.phase;
   av.g.add(p2.tag);
@@ -10718,7 +10742,7 @@ function netNick(n, fb = '球友') { const t = [...String(n ?? '').replace(/[\u0
 function netPeer(id, d) {
   let p2 = NET.peers.get(id);
   if (!p2) {
-    const av = makeAvatar(netColor(d.c));
+    const av = makeAvatar(netColor(d.c), undefined, -1, null, true);
     const el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, netNick(d.n));
     const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag);
     scene.add(av.g);
@@ -14209,6 +14233,8 @@ function tmapLook(id) {
 function tmapHead(look) {
   if (!look) return null;
   if (TMAP_HEADS.has(look)) return TMAP_HEADS.get(look);
+  // 12-12 開局卡頓：拍頭像要另開一個畫面、重新編譯（手機約 0.2 秒）→ 選位時先拍好（vbWarmMatch）；來不及的等開賽 8 秒後、沒在來回的時候才拍，先用圓點
+  if (VM.on) { const now = performance.now(); if (TMAP.vmc !== VM.c || !TMAP.vmT) { TMAP.vmc = VM.c; TMAP.vmT = now; } if (VM.phase === 'rally' || now - TMAP.vmT < 8000 || now - (TMAP.shotT || 0) < 1500) return null; TMAP.shotT = now; } else TMAP.vmT = 0;
   TMAP_HEADS.set(look, null);
   const img = new Image();
   img.onload = () => { if (img.src.startsWith('data:')) TMAP_HEADS.set(look, img); };
@@ -14530,10 +14556,10 @@ function rpLive(show) {
 const RP_POOL = { g: null, map: new Map() };
 const rpSig = (p) => `${p[6]}|${p[8] || ''}|${Number.isInteger(p[10]) ? p[10] : -1}|${p[11] ? JSON.stringify(p[11]) : ''}`;
 const rpPid = (id) => String(id).replace(/^[0-9]+:/, '');   // 重播裡電腦代號前面加了場次（1:ai00），存的時候拿掉
-function rpActor(p) {
+function rpActor(p, soon = false) {
   const id = rpPid(p[0]), sig = rpSig(p), have = RP_POOL.map.get(id);
   if (have) { RP_POOL.map.delete(id); if (have.sig === sig) { if (have.av.real) REAL_AVS.add(have.av); have.av.poseC = null; have.av._rt = null; have.av._rgone = null; return have.av; } RP_POOL.g.remove(have.av.g); rpDispose(have.av.g); }
-  const av = makeAvatar(p[6] || '#F2B705', p[8], Number.isInteger(p[10]) ? p[10] : -1, p[11] || null); av.rpSig = sig; return av;
+  const av = makeAvatar(p[6] || '#F2B705', p[8], Number.isInteger(p[10]) ? p[10] : -1, p[11] || null, soon); av.rpSig = sig; return av;
 }
 function rpPoolPut(id, av) {
   if (!RP_POOL.g) { RP_POOL.g = new THREE.Group(); RP_POOL.g.visible = false; RP_POOL.g.matrixAutoUpdate = false; RP_POOL.g.matrixWorldAutoUpdate = false; scene.add(RP_POOL.g); }
@@ -14550,19 +14576,9 @@ function rpPoolWarm(now) {
   RP_POOL.at = now;
   const p = HL.buf[HL.buf.length - 1].p.find((r) => (r[0] === 'me' ? vmTeamOf(vmMe()) : vmTeamOf(r[0])) >= 0 && RP_POOL.map.get(r[0])?.sig !== rpSig(r));
   if (!p) return;
-  const av = rpActor(p), W = RP_POOL.warm = { id: p[0], av, ready: 0 };
+  const av = rpActor(p, true), W = RP_POOL.warm = { id: p[0], av, ready: 0 };
   av.g.position.set(0, -50, 0); scene.add(av.g);
-  Promise.resolve(av.real && av.real.ready).then(() => rpWarmGpu(av.g)).catch(() => {}).then(() => { W.ready = performance.now(); });
-}
-// 預熱的角色在鏡頭外，主迴圈不會畫它：自己照主迴圈的畫法（畫到後製暫存畫面）編譯材質、把貼圖送進顯示卡（2026-12-06 使用者：前一、兩次重播會卡）
-function rpWarmGpu(root) {
-  const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer);
-  let p = null;
-  try {
-    p = renderer.compileAsync ? renderer.compileAsync(root, camera, scene) : (renderer.compile(root, camera, scene), null);
-    const seen = new Set(); root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); try { renderer.initTexture(t); } catch (e) { /* 不支援就等畫的時候再送 */ } } } });
-  } finally { renderer.setRenderTarget(rt); }
-  return p;
+  Promise.resolve(av.realSoon).then(() => av.real && av.real.ready).catch(() => {})   /* 12-12：排隊分段做、顯示前已經編譯好和送好貼圖（realPrep） */.then(() => { W.ready = performance.now(); });
 }
 // 重播用的人物、名牌、球用完要從顯示卡記憶體放掉（2026-11-18：以前每重播一球就多約 50 個模型、9 張貼圖，比賽打久了越來越卡）
 //   跟現場共用的（同一個模型、材質、貼圖、骨架）不放，避免現場的人物要重新上傳；骨架＝有骨頭的人物每個一張骨頭位置貼圖
@@ -14797,7 +14813,7 @@ function hlReset() {
 }
 function hlTick(now) {
   if (VM.on && !HL.wasOn) { HL.wasOn = true; hlReset(); }
-  else if (!VM.on && HL.wasOn) { HL.wasOn = false; HL.buf = []; if (HL.mine.length) hlButton(true); }
+  else if (!VM.on && HL.wasOn) { HL.wasOn = false; HL.buf = []; vbWarmClear(); if (HL.mine.length) hlButton(true); }
   if (!VM.on) { if (RP_POOL.map.size) rpPoolClear(); return; }
   rpPoolWarm(now);
   if (RP.on || now - HL.last < 33) return;
@@ -14995,7 +15011,7 @@ function hlWipe(swap, word = 'REPLAY') {
   try { swap(); } catch (e) { console.error(e); }
   // 重播的人、球、光帶在 swap 裡建好；先把新材質編譯好、算一次畫面，動畫時間從這之後才開始算（不然前幾格卡住，色帶會一下跳好遠）
   //   要編譯成「畫到後製暫存畫面」的版本（跟主迴圈一樣）；以前直接對螢幕編譯，編出 40 多個用不到的版本，第一次重播卡一下（2026-12-06）
-  try { if (RP.on) { updateReplay(0); const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); try { renderer.compile(scene, camera); } finally { renderer.setRenderTarget(rt); } } } catch (e) { /* 預先準備失敗就照常播 */ }
+  try { if (RP.on) { updateReplay(0); const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); try { renderer.compile({ traverse: (f) => scene.traverseVisible(f), traverseVisible() {} }, camera, scene); /* 只編譯看得到的：以前連藏起來的舊公仔也編譯，第一次重播多卡一下（12-12） */ } finally { renderer.setRenderTarget(rt); } } } catch (e) { /* 預先準備失敗就照常播 */ }
   hlWipeStep0(HL.tr, 0); requestAnimationFrame(() => { if (HL.tr) { HL.tr.t0 = performance.now(); hlWipeStep(); } });
 }
 function hlWipeStep() {
@@ -16316,15 +16332,17 @@ function vbBurst(pos, color, n, speed, size = 0.05, flat = false) {
 // 第一次拿球、第一次碰球不卡（2026-12-02 量到：第一次拿球畫面停 0.5 秒、第一次舉球停 0.22 秒；其中約 0.1 秒是第一次放擊球聲時才做殘響）：
 //   第一人稱的手、光帶、光圈、光點第一次出現時顯示卡要先把畫法準備好（編譯）。進遊戲後先在背景準備一次；
 //   準備用的東西留著（藏起來）不釋放——釋放了，準備好的畫法也會跟著丟掉，第一次用時又要重來
-const WARM = { done: false, keep: [] };
+const WARM = { done: false, keep: [], g: null, pool: new Map() };   // pool＝先做好、還沒上場的電腦球員（座位代號 → { av, key }）
 function vbWarmFx() {
   if (WARM.done || (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE)) return; WARM.done = true;
   const far = new THREE.Vector3(0, -50, 0), show = [];
   const glow = vbTrailMesh(), core = vbTrailMesh(true), halo = vbHaloSprite(new THREE.Color('#FFFFFF'));
   for (const m of [glow, core]) { m.geometry.setDrawRange(0, 6); }
   for (const m of [glow, core, halo]) { m.position.copy(far); m.visible = true; show.push(m); WARM.keep.push(m); }
+  vbRingsMake(); for (const m of [VB.ringLand, VB.ringSet, VB.ringPass]) { m.visible = true; show.push(m); }   // 地上的圈、發亮的球（以前另外同步編譯，而且編的是直接畫到螢幕的畫法，用不到）
+  { const hot = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 12, 8), ballHot); hot.position.copy(far); scene.add(hot); show.push(hot); WARM.keep.push(hot); }
   { const P = vbManualSetPathMake(); P.g.visible = true; show.push(P.g); }   // 按住 Q／E 時的舉球路線、落點圈（done 會再藏起來，之後照常由舉球開關）
-  try { if (SFX.on) { if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)(); sfxBus(SFX.ctx); } } catch (e) { /* 不支援就安靜 */ }   // 擊球聲的球館殘響：第一次碰球才算要 0.1 秒（每一種碰球的第一下都會頓）
+  try { if (SFX.on) { if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)(); sfxBus(SFX.ctx); if (!SFX.recLoading) sfxLoad(); } } catch (e) { /* 不支援就安靜 */ }   // 擊球聲的球館殘響：第一次碰球才算要 0.1 秒（每一種碰球的第一下都會頓）
   vbBurst(far, '#FFFFFF', 2, 0);   // 光點：0.38 秒後自己收掉（同一種畫法的材質之後都共用）
   // 第一人稱的手（新角色）：先擺一次姿勢把它做出來，再跟著一起準備
   const hv = hands.visible;
@@ -16337,6 +16355,53 @@ function vbWarmFx() {
     let p = null; try { p = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), null); } finally { renderer.setRenderTarget(rt); }
     if (p && p.then) p.then(done, done); else done();
   } catch (e) { done(); console.warn('[預先準備]', e); }
+  vbWarmPeople();
+}
+// 2026-12-12 使用者：「剛開局都很卡」——球員的著色程式（約 25 種）以前都等到開賽那一格才編譯，電腦卡 0.8 秒、手機更久。
+//   進遊戲後先做一男一女，放在地板下 50 公尺畫幾格（陰影的畫法只有真的畫才會編譯），畫完就收掉；程式留著（pinPrograms）。換比賽地圖（有霧）畫法不同，再做一次
+function vbWarmPeople() {
+  if (!REAL_ON || (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE)) return;
+  const bits = warmMats(); bits.position.set(0, -50, 0); scene.add(bits);
+  realPrep(bits).then(() => { renderer.shadowMap.needsUpdate = true; window.wakeRender?.(600); setTimeout(() => fxDrop(bits), 600); }).catch(() => fxDrop(bits));
+  const codes = []; for (const sx of ['m', 'f']) for (let k = 0; k < 12; k++) { const c = aiLook(`ai${k < 6 ? 0 : 1}${k % 6}`), L = decodeLook(c).real; if (L && (L.sex ? 'f' : 'm') === sx) { codes.push(c); break; } }
+  for (const c of codes) {
+    const look = decodeLook(c); look.eq = { neck: 1, wrist: 1, glasses: 1, hat: 1 };   // 配件的畫法也一起
+    const av = makeToyAvatar(look, 'orange'); av.g.scale.setScalar(AV_SCALE); av.g.position.set(0, -50, 0); scene.add(av.g);
+    attachRealSoon(av, look, 'orange', 1, () => avInScene(av)).then((R) => R && R.ready).then(() => {
+      renderer.shadowMap.needsUpdate = true; window.wakeRender?.(600);
+      setTimeout(() => fxDrop(av.g), 600);
+    }).catch((e) => { fxDrop(av.g); console.warn('[預先準備] 人物', e); });
+  }
+}
+// 這場會上場的電腦球員：外觀照座位代號固定（aiLook），選位時就先一個一個做好藏著（一樣分段做，不卡選位畫面）、小地圖的頭像拍好，開賽時直接放上場（vmMkAi → vbWarmTake）
+//   ids＝[[代號, 隊伍]…]
+async function vbWarmMatch(ids) {
+  if (!REAL_ON || VM.on) return;
+  const todo = ids.filter(([id, team]) => WARM.pool.get(id)?.key !== aiLook(id) + '|' + team); if (!todo.length) return;
+  if (!WARM.g) { const g = WARM.g = new THREE.Group(); g.visible = false; g.matrixAutoUpdate = false; g.matrixWorldAutoUpdate = false; scene.add(g); }
+  const shoot = async (code) => { if (!VM.on && code) { tmapHead(code); await new Promise((r) => setTimeout(r, 120)); } };   // 小地圖的頭像：一張一張拍，真人先拍、電腦做好一個拍一個（提早開賽也有一部分）
+  for (const code of [myChar(), ...[...NET.peers.values()].map((p) => p.ch)]) await shoot(code);
+  for (const [id, team] of todo) WARM.pool.set(id, { key: aiLook(id) + '|' + team, av: null });
+  for (const [id, team] of todo) {
+    const code = aiLook(id), W = WARM.pool.get(id); if (VM.on || !W || W.av || W.key !== code + '|' + team) continue;
+    try {
+      await warmRealLook(decodeLook(code), teamKit(team)); await realBreath(); if (VM.on || WARM.pool.get(id) !== W) continue;
+      const av = W.av = makeAvatar('#F2B705', code, team, null, true); av.g.position.set(0, -50, 0); scene.add(av.g);
+      await av.realSoon; if (av.real) await av.real.ready;
+      window.wakeRender?.(300); await new Promise((r) => setTimeout(r, 120)); if (WARM.pool.get(id) === W) { av.g.position.y = 0; WARM.g.add(av.g); }   // 在地板下 50 公尺真的畫幾格（模型才會送進顯示卡），再藏起來
+      await shoot(code);
+    } catch (e) { console.warn('[預先準備] 電腦球員', id, e); }
+  }
+}
+function vbWarmTake(id, code, team) {
+  const W = WARM.pool.get(id), av = W && W.av; if (!av || W.key !== code + '|' + team) return null;
+  WARM.pool.delete(id); av.g.parent?.remove(av.g); if (av.real) REAL_AVS.add(av); av.poseC = null; av._rt = null; av._rgone = null; return av;
+}
+function vbWarmClear() { for (const { av } of WARM.pool.values()) if (av) { REAL_AVS.delete(av); fxDrop(av.g); } WARM.pool.clear(); }   // 沒上場的丟掉
+// 選位、開賽前：沒有真人坐的位子就是電腦
+function vbWarmSeats(picks, n) {
+  const ids = []; for (let i = 0; i < n * 2; i++) if (!picks || !picks[i]) ids.push([`ai${Math.floor(i / n)}${i % n}`, Math.floor(i / n)]);
+  vbWarmMatch(ids);
 }
 function vbParts(dt) {
   VB.parts = (VB.parts || []).filter((q) => {
@@ -17961,17 +18026,14 @@ function vbNpcSet(b) {
   b.npcT = performance.now(); b.mine = false; n.up = 0.5;
   vbSendSet(b, tx, tz, o.y, o.T, o.k, '陪練', b.m.position.clone().lerp(new THREE.Vector3(n.x, 2.35, n.z), 0.7));
 }
-// 先把「平常藏著、比賽中才出現」的東西編譯好（圈圈、球發亮）：不然第一次舉球時黃圈、發亮的球才編譯光影程式，畫面會卡一下
-function vbWarmShaders() {
-  const rings = [VB.ringLand, VB.ringSet, VB.ringPass, vbManualSetPathMake().g], tmp = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 12, 8), ballHot);
-  tmp.position.copy(camera.position).add(new THREE.Vector3(0, -0.5, -2)); scene.add(tmp); rings.forEach((m) => { m.visible = true; });
-  try { renderer.compile(scene, camera); } catch { /* 編譯失敗就照舊：第一次出現時再編譯 */ }
-  rings.forEach((m) => { m.visible = false; }); scene.remove(tmp); tmp.geometry.dispose();
-}
 // ---- 地上的圈：紅／白＝球會掉在你附近（紅＝重扣），黃＝攻擊點（舉過來的球會經過那裡），藍＝你是舉球員：隊友接起來的球到舉球高度的地方
+function vbRingsMake() {
+  if (VB.ringLand) return;
+  const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
+  VB.ringLand = mk(0.28, 0.36, '#FFFFFF'); VB.ringSet = mk(0.42, 0.52, '#F2B705'); VB.ringPass = mk(0.36, 0.46, '#3E9BFF');
+}
 function vbRings() {
-  const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
-  if (!VB.ringLand) { VB.ringLand = mk(0.28, 0.36, '#FFFFFF'); VB.ringSet = mk(0.42, 0.52, '#F2B705'); VB.ringPass = mk(0.36, 0.46, '#3E9BFF'); vbWarmShaders(); }
+  if (!VB.ringLand) vbRingsMake();
   const pr0 = vmPassRing() || vbManualSetLanding();   /* 地上畫出要站過去碰球的落點 */ VB.ringPass.visible = !!pr0; if (pr0) VB.ringPass.position.set(pr0.x, 0.02, pr0.z);
   const t = VB.target; VB.ringLand.visible = !!t && VBSettings.values.landing;
   if (t) { const pr = vbPredict(vbTruePos(t.b), t.b.v, BALL_R) || t; VB.ringLand.position.set(pr.x, 0.02, pr.z); VB.ringLand.material.color.set(t.fast ? '#E5484D' : '#FFFFFF'); }
@@ -18769,6 +18831,7 @@ const vmName = (id) => (id === vmMe() ? '你' : VM.names[id] || (NET.peers.get(i
 // ---- 開局
 function vmOpenMenu(c) {
   if (ROOM) { roomReady(); return; }
+  if (VM_OPT.mode === '6') vbWarmSeats(null, 6); else vbWarmMatch([['aiT', 0], ['ai1', 1], ['ai2', 1]]);   // 開選單時先準備電腦球員（12-12 開局卡頓）
   const ct = courtAt(walk.x, walk.z, true); if (!ct || ct.c.id !== c.id) { toast('站到排球場上再開打'); return; }
   if (VM_OPT.mode === '6') { vm6Menu(c, Math.sign(ct.lx) || 1); return; }
   const sg = Math.sign(ct.lx) || 1, onSide = (s2) => [...NET.peers.values()].filter((p2) => { const [lx, lz] = toLocalOf(c, p2.x, p2.z); return Math.sign(lx) === s2 && Math.abs(lx) < 12 && Math.abs(lz) < 7; });
@@ -18818,7 +18881,7 @@ function vmPickChar(used) {
 function vmMkAi(id, team, name, color, ch, opt) {
   const bot = vmIsPractice() ? null : VM_BOTS[id]; if (bot && typeof bot.name === 'string') name = bot.name.slice(0, 16);
   if (!opt?.keep) ch = aiLook(bot && typeof bot.bid === 'string' ? bot.bid : id); VM.chars[id] = ch;   // 積分賽：外觀照 AI 帳號（跟排隊畫面一樣）；opt.keep＝真人斷線由電腦代打，用他自己的角色（12-11）
-  const av = makeAvatar(color, ch, team, opt?.keep ? tjOk(opt.tj) : undefined), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, `🤖 ${name}`);   // 2026-12-09 使用者：要看得出是電腦
+  const av = (!opt && vbWarmTake(id, ch, team)) || makeAvatar(color, ch, team, opt?.keep ? tjOk(opt.tj) : undefined, true), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, `🤖 ${name}`);   // 2026-12-09 使用者：要看得出是電腦
   const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag); scene.add(av.g);
   const side = vmSide(team), a = { id, team, name, color, ch, av, tag, x: side * 6, z: id === 'ai2' ? -2 : 2, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: side * 6, tz: 0 };
   if (bot && Number.isFinite(bot.lv)) a.lv = Math.max(0.6, Math.min(5, bot.lv));
@@ -20846,8 +20909,8 @@ function start(hot) {
 
 
 // 除錯用：網址加 ?debug 才會開放（截圖檢查鏡頭）
-if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, get room() { return ROOM; }, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
-if (window.__gym) Object.assign(window.__gym, { batchOn, batchOff, BATCH, rpPool: RP_POOL, avDrive, avPoseOf, AVP, newBallMesh, get RP() { return RP; } });   /* 偵錯：量手和球的距離 */
+if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
+if (window.__gym) Object.assign(window.__gym, { warmSeats: (...q) => vbWarmSeats(...q), batchOn, batchOff, BATCH, rpPool: RP_POOL, avDrive, avPoseOf, AVP, newBallMesh, get RP() { return RP; } });   /* 偵錯：量手和球的距離 */
 if (window.__gym) Object.assign(window.__gym, { vbDive: () => vbDive(), get pose() { return pose; }, get hands() { return hands; }, get TP() { return TP; } });   /* 偵錯：撲救後手有沒有收回 */
 if (window.__gym) Object.assign(window.__gym, { funModeChanged, funRipple, funNoEntry, funServeCd, funNetGlow, funBoard, vbFxTrack, get SB() { return SB; }, get STEPS() { return STEPS; }, get FISH() { return FISH; }, funFish, get SETP() { return SETP; }, get SHIELD() { return SHIELD; }, get LIVE_AVS() { return LIVE_AVS; }, get FUN() { return FUN; } });   /* 偵錯：娛樂模式、關燈地板波紋（07-z-fun-mode.js） */
 if (window.__gym) Object.assign(window.__gym, { AMB, vbAudioEvent, ambScoreState, ambWant, ambPlay, ambMusic, sfx, get SFX() { return SFX; } });   /* 偵錯：氣氛音效（11-z-ambience.js） */

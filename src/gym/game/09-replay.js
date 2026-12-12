@@ -136,10 +136,10 @@ function rpLive(show) {
 const RP_POOL = { g: null, map: new Map() };
 const rpSig = (p) => `${p[6]}|${p[8] || ''}|${Number.isInteger(p[10]) ? p[10] : -1}|${p[11] ? JSON.stringify(p[11]) : ''}`;
 const rpPid = (id) => String(id).replace(/^[0-9]+:/, '');   // 重播裡電腦代號前面加了場次（1:ai00），存的時候拿掉
-function rpActor(p) {
+function rpActor(p, soon = false) {
   const id = rpPid(p[0]), sig = rpSig(p), have = RP_POOL.map.get(id);
   if (have) { RP_POOL.map.delete(id); if (have.sig === sig) { if (have.av.real) REAL_AVS.add(have.av); have.av.poseC = null; have.av._rt = null; have.av._rgone = null; return have.av; } RP_POOL.g.remove(have.av.g); rpDispose(have.av.g); }
-  const av = makeAvatar(p[6] || '#F2B705', p[8], Number.isInteger(p[10]) ? p[10] : -1, p[11] || null); av.rpSig = sig; return av;
+  const av = makeAvatar(p[6] || '#F2B705', p[8], Number.isInteger(p[10]) ? p[10] : -1, p[11] || null, soon); av.rpSig = sig; return av;
 }
 function rpPoolPut(id, av) {
   if (!RP_POOL.g) { RP_POOL.g = new THREE.Group(); RP_POOL.g.visible = false; RP_POOL.g.matrixAutoUpdate = false; RP_POOL.g.matrixWorldAutoUpdate = false; scene.add(RP_POOL.g); }
@@ -156,19 +156,9 @@ function rpPoolWarm(now) {
   RP_POOL.at = now;
   const p = HL.buf[HL.buf.length - 1].p.find((r) => (r[0] === 'me' ? vmTeamOf(vmMe()) : vmTeamOf(r[0])) >= 0 && RP_POOL.map.get(r[0])?.sig !== rpSig(r));
   if (!p) return;
-  const av = rpActor(p), W = RP_POOL.warm = { id: p[0], av, ready: 0 };
+  const av = rpActor(p, true), W = RP_POOL.warm = { id: p[0], av, ready: 0 };
   av.g.position.set(0, -50, 0); scene.add(av.g);
-  Promise.resolve(av.real && av.real.ready).then(() => rpWarmGpu(av.g)).catch(() => {}).then(() => { W.ready = performance.now(); });
-}
-// 預熱的角色在鏡頭外，主迴圈不會畫它：自己照主迴圈的畫法（畫到後製暫存畫面）編譯材質、把貼圖送進顯示卡（2026-12-06 使用者：前一、兩次重播會卡）
-function rpWarmGpu(root) {
-  const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer);
-  let p = null;
-  try {
-    p = renderer.compileAsync ? renderer.compileAsync(root, camera, scene) : (renderer.compile(root, camera, scene), null);
-    const seen = new Set(); root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); try { renderer.initTexture(t); } catch (e) { /* 不支援就等畫的時候再送 */ } } } });
-  } finally { renderer.setRenderTarget(rt); }
-  return p;
+  Promise.resolve(av.realSoon).then(() => av.real && av.real.ready).catch(() => {})   /* 12-12：排隊分段做、顯示前已經編譯好和送好貼圖（realPrep） */.then(() => { W.ready = performance.now(); });
 }
 // 重播用的人物、名牌、球用完要從顯示卡記憶體放掉（2026-11-18：以前每重播一球就多約 50 個模型、9 張貼圖，比賽打久了越來越卡）
 //   跟現場共用的（同一個模型、材質、貼圖、骨架）不放，避免現場的人物要重新上傳；骨架＝有骨頭的人物每個一張骨頭位置貼圖
@@ -403,7 +393,7 @@ function hlReset() {
 }
 function hlTick(now) {
   if (VM.on && !HL.wasOn) { HL.wasOn = true; hlReset(); }
-  else if (!VM.on && HL.wasOn) { HL.wasOn = false; HL.buf = []; if (HL.mine.length) hlButton(true); }
+  else if (!VM.on && HL.wasOn) { HL.wasOn = false; HL.buf = []; vbWarmClear(); if (HL.mine.length) hlButton(true); }
   if (!VM.on) { if (RP_POOL.map.size) rpPoolClear(); return; }
   rpPoolWarm(now);
   if (RP.on || now - HL.last < 33) return;
@@ -601,7 +591,7 @@ function hlWipe(swap, word = 'REPLAY') {
   try { swap(); } catch (e) { console.error(e); }
   // 重播的人、球、光帶在 swap 裡建好；先把新材質編譯好、算一次畫面，動畫時間從這之後才開始算（不然前幾格卡住，色帶會一下跳好遠）
   //   要編譯成「畫到後製暫存畫面」的版本（跟主迴圈一樣）；以前直接對螢幕編譯，編出 40 多個用不到的版本，第一次重播卡一下（2026-12-06）
-  try { if (RP.on) { updateReplay(0); const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); try { renderer.compile(scene, camera); } finally { renderer.setRenderTarget(rt); } } } catch (e) { /* 預先準備失敗就照常播 */ }
+  try { if (RP.on) { updateReplay(0); const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); try { renderer.compile({ traverse: (f) => scene.traverseVisible(f), traverseVisible() {} }, camera, scene); /* 只編譯看得到的：以前連藏起來的舊公仔也編譯，第一次重播多卡一下（12-12） */ } finally { renderer.setRenderTarget(rt); } } } catch (e) { /* 預先準備失敗就照常播 */ }
   hlWipeStep0(HL.tr, 0); requestAnimationFrame(() => { if (HL.tr) { HL.tr.t0 = performance.now(); hlWipeStep(); } });
 }
 function hlWipeStep() {

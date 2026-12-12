@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
 <script src="js/room-chat.js?v=1210"></script>
+<script type="importmap" id="app-importmap">{"imports":{"three":"/js/vendor/three-0.160.0/build/three.module.js","three/addons/":"/js/vendor/three-0.160.0/examples/jsm/"}}</script><!-- 一定要在所有 module 前面：Safari 18.3 以前，importmap 前已經有模組在載就整張都不認 →「three 找不到」、進不了球館（12-11 髒話過濾插在前面，舊 iPhone／iPad 全進不來） -->
 <script type="module" src="js/profanity.js"></script><!-- 12-11 髒話過濾（window.VBProfanity：聊天打星號、暱稱擋下） -->
 <script src="js/match-sync.js"></script>
 <link rel="stylesheet" href="css/room-chat.css?v=1210">
@@ -436,7 +437,6 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
 <script>
 // Equipment reports are not part of the game. Existing optional callers check for this hook.
 </script>
-<script type="importmap" id="app-importmap">{"imports":{"three":"/js/vendor/three-0.160.0/build/three.module.js","three/addons/":"/js/vendor/three-0.160.0/examples/jsm/"}}</script>
 <script type="module" src="js/session-guard.js"></script>
 <script type="module">import { startLastSeen } from './js/last-seen.js'; startLastSeen();</script>
 <script type="module">

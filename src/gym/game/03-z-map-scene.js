@@ -45,6 +45,7 @@ function mapSwitch(kind) {
   for (const b of balls) { const m = b.m.userData.sandM; if (m) { b.m.remove(m); b.m.userData.sandM = null; } }
   setRealBarefoot(kind === 'beach'); for (const av of REAL_AVS) realSetBare(av, kind === 'beach');
   renderItems();   // 小地圖每格照 MAPX.kind 畫，不用另外通知
+  if (WARM.done) { WARM.done = false; setTimeout(() => { try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } }, 200); }   // 換了光、霧：畫法不一樣，再先準備一次（12-12 開局卡頓）
   window.wakeRender?.(500);
   return true;
 }

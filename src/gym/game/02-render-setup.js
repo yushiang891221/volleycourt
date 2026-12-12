@@ -69,6 +69,25 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
   };
 }
 const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 600);
+// 2026-12-12 使用者：「剛開局都很卡、要打個幾球才開始不卡」（錯誤紀錄：手機開局最慢一格中位數 0.69 秒）——要顯示的東西先在背景準備好再顯示：
+//   編譯材質（照遊戲真正的畫法：畫到後製的暫存畫面）、貼圖一張一張分開送進顯示卡，每格最多做 5 毫秒。人物（makeAvatar soon）、重播替身都走這裡
+async function realPrep(root) {
+  if (renderer.getContext().isContextLost()) return;
+  const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer);
+  let p = null; try { p = renderer.compileAsync(root, camera, scene); } finally { renderer.setRenderTarget(rt); }
+  await p;
+  const seen = new Set(); root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k in m) { const t = m[k]; if (t && t.isTexture && t.image) seen.add(t); } });
+  await sendTextures(seen);
+}
+async function sendTextures(list) {
+  for (const t of list) {
+    if (TEX_SENT.get(t) === t.version) continue;
+    await realBreath(true); if (renderer.getContext().isContextLost()) return;
+    try { renderer.initTexture(t); TEX_SENT.set(t, t.version); } catch (e) { /* 不支援就等畫的時候再送 */ }
+  }
+}
+const TEX_SENT = new WeakMap();
+setRealPace(5, realPrep);
 // 地板上的圈圈（落點、教學目標、進度圈、影子）：深度往前推。第一人稱視線貼著地板，球場色塊本身也往前推過，
 //   圈圈只高幾公分的話 6 公尺外就開始被吃掉、10 公尺外整個不見（2026-12-05 手機回報、電腦第一人稱實測同樣）
 const FLOOR_PO = { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 };

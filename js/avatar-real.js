@@ -30,12 +30,13 @@ const OUTLINE = new Map();
 function outlineMat(w, skinned) {
   const key = w + '|' + skinned; if (OUTLINE.has(key)) return OUTLINE.get(key);
   const m = new THREE.MeshBasicMaterial({ color: 0x2A1E1C, side: THREE.BackSide });
-  m.onBeforeCompile = sh => {
-    sh.vertexShader = skinned
-      ? sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n transformed += normalize(objectNormal) * ${w.toFixed(5)};`)
-      : sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed += normalize(normal) * ${w.toFixed(5)};`);
+  m.onBeforeCompile = sh => {   // 粗細用參數傳（12-12 開局卡頓）：以前每種粗細各編譯一個著色程式
+    sh.uniforms.uOl = { value: w };
+    sh.vertexShader = 'uniform float uOl;\n' + (skinned
+      ? sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n transformed += normalize(objectNormal) * uOl;')
+      : sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * uOl;'));
   };
-  m.customProgramCacheKey = () => 'ol' + key;
+  m.customProgramCacheKey = () => 'ol' + skinned;
   OUTLINE.set(key, m); return m;
 }
 function makeOutline(o, w, mat) {
@@ -45,12 +46,29 @@ function makeOutline(o, w, mat) {
   m.frustumCulled = false; o.parent.add(m); m.userData.of = o;
   return m;
 }
+// ---------- 分段做（12-12 使用者：剛開局都很卡、要打幾球才不卡） ----------
+// 開賽一次出現十幾個人，每個人的臉、頭髮、貼圖都要算一次，擠在一起畫面就停。遊戲裡改成排隊：一格最多做 PACE.ms 毫秒，剩下的下一格再做。
+//   大廳、縮圖不設（Infinity）＝照舊一次做完。prep＝人物要顯示之前先交給遊戲編譯、送貼圖（02-render-setup realPrep）
+const PACE = { ms: Infinity, prep: null, q: [], on: false };
+export function setRealPace(ms, prep) { PACE.ms = ms; if (prep) PACE.prep = prep; }
+export function realBreath(one = false) {   // one＝送貼圖：處理器很快、顯示卡很慢（十幾張擠在一起會停 0.2 秒），一格只送一張
+  if (PACE.ms === Infinity) return Promise.resolve();
+  return new Promise((r) => { r.one = one; PACE.q.push(r); if (!PACE.on) { PACE.on = true; pacePump(); } });
+}
+async function pacePump() {
+  while (PACE.q.length) {
+    await new Promise((r) => { const t = setTimeout(r, 80); requestAnimationFrame(() => { clearTimeout(t); r(); }); });   // 分頁在背景時沒有畫面更新，用計時器照樣做完
+    const t0 = performance.now();
+    for (let one = false; PACE.q.length && !one && performance.now() - t0 < PACE.ms;) { const r = PACE.q.shift(); one = r.one; r(); await null; await null; }
+  }
+  PACE.on = false;
+}
 // 貼圖變灰階細節（顏色交給材質），同一張貼圖只做一次
 const GRAY = new Map();
 function grayDetail(tex) {
   if (!tex || !tex.image) return null; if (GRAY.has(tex)) return GRAY.get(tex);
   const img = tex.image, w = img.width, h = img.height, c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);   // 要讀回來算：畫布放一般記憶體，不用等顯示卡
   const d = g.getImageData(0, 0, w, h), p = d.data; let sum = 0, n = 0;
   for (let i = 0; i < p.length; i += 4) { if (p[i + 3] < 128) continue; sum += 0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]; n++; }
   const mean = sum / Math.max(n, 1);
@@ -553,7 +571,7 @@ function clipToon(lo, hi, color) {
     sh.uniforms.uLo = { value: lo }; sh.uniforms.uHi = { value: hi };
     sh.vertexShader = 'attribute float gy;\nvarying float vGy;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGy = gy;');
     sh.fragmentShader = 'varying float vGy;\nuniform float uLo, uHi;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (vGy < uLo || vGy > uHi) discard;');
-  }; m.customProgramCacheKey = () => 'gear' + lo.toFixed(4) + hi.toFixed(4); return m;
+  }; m.customProgramCacheKey = () => 'gear'; return m;   // 上下邊界本來就是參數，護膝、襪子共用一個著色程式
 }
 
 // ---------- VRoid 頭 ----------
@@ -561,7 +579,7 @@ const VROID = {};
 function loadVroid(url) {
   if (VROID[url]) return VROID[url];
   return (VROID[url] = (async () => {
-    const g = await loadGlb(asset(url)); const s = g.scene; s.updateMatrixWorld(true);
+    const g = await loadGlb(asset(url)); await realBreath(); const s = g.scene; s.updateMatrixWorld(true);
     const face = [], groups = new Map(), caps = [], skinBox = new THREE.Box3();
     s.traverse(o => {
       if (!o.isMesh) return; const mn = o.material.name || '';
@@ -749,7 +767,7 @@ function buildFace(Df, De, Db, key, P) {
   }
   FACE_GEO.set(key, out); return out;
 }
-const VMAT = (m) => { const t = toon({ map: m.map || null, color: 0xffffff, transparent: !!m.transparent, alphaTest: m.alphaTest || 0, depthWrite: !m.transparent, side: m.side }); if (t.map) t.map.colorSpace = THREE.SRGBColorSpace; return t; };
+const VMAT = (m) => { const t = toon({ map: m.map || null, color: 0xffffff, transparent: !!m.transparent, alphaTest: m.alphaTest || 0, depthWrite: !m.transparent, side: m.side, forceSinglePass: true }); /* forceSinglePass：半透明＋雙面的薄片（眉毛、睫毛）一次畫完；預設分正反面畫兩次，每格每片都要重查兩次著色程式 */ if (t.map) t.map.colorSpace = THREE.SRGBColorSpace; return t; };
 // L.vhead 臉型（REAL_FACES）、L.vhair 髮型（REAL_HAIRS）、L.veye 眼型（REAL_EYES）、L.vbrow 眉型（REAL_BROWS）
 const faceOf = (s, i) => REAL_FACES[s][i] || REAL_FACES[s].find(Boolean);
 const hairOf = (s, i) => REAL_HAIRS[s][i] || REAL_HAIRS[s][0];
@@ -758,15 +776,45 @@ function headSet(s, L) {
   return { F, Hf, E, Bw, H, He: E.src ? headRef(E.src) : Hf, Hb: Bw.src ? headRef(Bw.src) : Hf, hairHeads: (H.a ? [H.a] : [H.f, H.b]).map(headRef) };
 }
 const headUrls = (s, L) => { const S = headSet(s, L); return [S.Hf, S.He, S.Hb, ...S.hairHeads].map(h => h.url); };
+// 做頭要用的重東西（臉的變形、頭髮分前後、灰階貼圖）：一樣一樣排隊做好、記起來，之後組裝就很快。gone()＝這個人已經不要了
+async function headParts(T, L, gone = () => false) {
+  const S = headSet(T.s, L), { F, Hf, E, Bw, H } = S, heads = S.hairHeads;
+  const D = await Promise.all([Hf, S.He, S.Hb, ...heads].map(h => loadVroid(h.url))), [Df, De, Db, ...Dhs] = D;
+  if (gone()) return null;
+  const mo = Bw.mo || {}, MI = VROID_MORPHS[S.Hb.url.replace(/^.*\/|\.glb$/g, '')] || {}, morph = Object.keys(mo).filter(k => MI[k] != null).map(k => [MI[k], mo[k]]);
+  for (const d of new Set([Df, De])) { await realBreath(); eyeRims(d); }
+  await realBreath();
+  const pieces = buildFace(Df, De, Db, [Hf.url, S.He.url, S.Hb.url, JSON.stringify([F.p, E.p, Bw.p, morph])].join('|'), { face: F.p, eye: E.p, brow: Bw.p, morph });
+  if (!H.a) for (const d of Dhs.slice(0, 2)) { if (!d.split) await realBreath(); splitHair(d); }
+  const maps = new Set(pieces.filter(p => p.f.kind === 'brow' || p.f.kind === 'iris').map(p => p.f.mat.map));
+  for (const h of H.a ? Dhs[0].hair : [...splitHair(Dhs[0]).front, ...splitHair(Dhs[1]).back]) maps.add(h.mat.map);
+  if (Hf.ears) for (const h of Df.hair) if (h.mname.includes(Hf.ears)) maps.add(h.mat.map);
+  const tex = []; for (const m of maps) if (m && m.image) { if (!GRAY.has(m)) await realBreath(); if (gone()) return null; tex.push(grayDetail(m)); }
+  for (const { f } of pieces) if (f.mat.map && f.kind !== 'brow' && f.kind !== 'iris') tex.push(f.mat.map);
+  if (H.tail) { await realBreath(); buildTail(H.tail, Dhs[Dhs.length - 1]); }
+  return { D, pieces, tex };
+}
+// 開賽前先把某個外觀的重東西做好（不做人物）；回傳要送進顯示卡的貼圖
+export async function warmRealLook(look, kitArg) {
+  const L = realLookOf(look, kitArg), T = TPL[L.sx]; if (!T) return [];
+  return (await headParts(T, L))?.tex || [];
+}
+// 頭、頭髮用得到的每一種畫法各一小塊（有些髮型才用到的，暖機時選到的人不一定有）：給遊戲先編譯用
+export function warmMats() {
+  const c = document.createElement('canvas'); c.width = c.height = 4; c.getContext('2d').fillRect(0, 0, 4, 4);
+  const map = new THREE.CanvasTexture(c), geo = new THREE.PlaneGeometry(0.1, 0.1), g = new THREE.Group(); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace;
+  for (const side of [THREE.FrontSide, THREE.DoubleSide]) for (const o of [{}, { alphaTest: 0.5 }, { transparent: true, depthWrite: false, forceSinglePass: true }, { map: null }]) g.add(new THREE.Mesh(geo, toon({ map, side, ...o })));
+  for (const m of [...g.children]) { m.castShadow = !m.material.transparent; m.frustumCulled = false; }
+  patchLit(g); return g;
+}
 async function attachHead(R, L) {
-  const T = R.T, S = headSet(T.s, L), { F, Hf, E, Bw, H } = S, heads = S.hairHeads;
-  const [Df, De, Db, ...Dhs] = await Promise.all([Hf, S.He, S.Hb, ...heads].map(h => loadVroid(h.url)));
-  if (R.dead) return;
+  const T = R.T, S = headSet(T.s, L), { F, Hf, H } = S, heads = S.hairHeads;
+  const HP = await headParts(T, L, () => R.dead); if (!HP) return;
+  const [Df, , , ...Dhs] = HP.D, pieces = HP.pieces;
+  await realBreath(); if (R.dead) return;
   const groups = new Map(), grp = (url, D) => { if (!groups.has(url)) { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(headMatrix(T, url, D)); R.B.head.add(g); groups.set(url, g); } return groups.get(url); };
   const gf = grp(Hf.url, Df);
   const skinW = new THREE.Color(L.skin), base = new THREE.Color('#F7E2CE');
-  const mo = Bw.mo || {}, MI = VROID_MORPHS[S.Hb.url.replace(/^.*\/|\.glb$/g, '')] || {}, morph = Object.keys(mo).filter(k => MI[k] != null).map(k => [MI[k], mo[k]]);
-  const pieces = buildFace(Df, De, Db, [Hf.url, S.He.url, S.Hb.url, JSON.stringify([F.p, E.p, Bw.p, morph])].join('|'), { face: F.p, eye: E.p, brow: Bw.p, morph });
   for (const { f, geo } of pieces) {
     const m = new THREE.Mesh(geo, VMAT(f.mat));
     if (f.kind === 'brow' || f.kind === 'line') { m.material.polygonOffset = true; m.material.polygonOffsetFactor = -1; m.material.polygonOffsetUnits = -2; }   // 貼著臉皮的薄片：遠遠看也不會跟臉皮閃爍
@@ -791,7 +839,7 @@ async function attachHead(R, L) {
   if (Hf.ears) addList(Df.hair.filter(h => h.mname.includes(Hf.ears)), gf, null);   // 貓耳跟著臉
   R.headF = gf; R.headH = gh;
   const hat = headAcc(L, Df, gf);
-  if (hat) for (const g of groups.values()) hairUnderHat(g, gf, hat, Hf.url);
+  if (hat) for (const g of groups.values()) { await realBreath(); hairUnderHat(g, gf, hat, Hf.url); }
   for (const g of groups.values()) patchLit(g);
   if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300);   // 遊戲只在有變化時重畫：頭比較晚載完，叫它畫一次
 }
@@ -961,10 +1009,12 @@ function addHat(g, D, color) {
   for (const geo of [HAT_CROWN, HAT_BRIM]) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.frustumCulled = false; m.userData.hat = geo === HAT_CROWN ? 'crown' : 'brim'; grp.add(m); }
   grp.position.copy(hat.c); grp.scale.copy(hat.s); g.add(grp); return hat;
 }
+// ⚠ 這裡的座標是一般陣列（[...]），不可以丟進 three.js 的 fromArray／toArray：V8 看過這種陣列後，會把全頁的矩陣（elements）都換成慢的格式，
+//   場上只要有一個人戴帽子，每格就多 7～8 毫秒（12-12 查開局卡頓時量到：12 → 20 毫秒）。自己一格一格讀寫
 // 太長的邊從中間切開（相鄰的面共用同一個切點，不會裂），收頭髮時面才會跟著帽子彎；M＝頭髮 → 帽子座標
 function splitLong(src, toHat, max) {
   const A = { position: [...src.attributes.position.array], normal: [...src.attributes.normal.array], uv: [...src.attributes.uv.array] }; let ix = [...src.index.array];
-  const v = new THREE.Vector3(), N = [], at = (k) => N[k] || (N[k] = toHat(v.fromArray(A.position, k * 3)).toArray());
+  const v = new THREE.Vector3(), N = [], at = (k) => N[k] || (N[k] = (toHat(v.set(A.position[k * 3], A.position[k * 3 + 1], A.position[k * 3 + 2])), [v.x, v.y, v.z]));
   for (let pass = 0; pass < 3; pass++) {
     const mid = new Map(), out = []; let any = false;
     const cut = (a, b) => {
@@ -992,13 +1042,13 @@ function hairUnderHat(g, gf, hat, key) {
     if (!m.has(key)) {
       const { A, ix } = splitLong(src, toHat, 0.12), P = A.position;
       for (let k = 0; k < P.length; k += 3) {
-        toHat(v.fromArray(P, k));
+        toHat(v.set(P[k], P[k + 1], P[k + 2]));
         const r = hatR(v.x, v.y, v.z), w = sstep(-0.55 - 0.9 * Math.max(0, r - 1), -0.2, v.y);   /* 越外面的（綁的馬尾）放出來得越慢，從帽緣下面自然垂下來 */
         if (w > 0 && r > 0.9) {
           const in0 = 0.9 + 0.06 * (1 - Math.exp(-(r - 0.9) / 0.06)), q = 1 + (in0 / r - 1) * w;   // 壓在 0.9～0.96 之間：在臉皮（0.89 以內）外面、帽子裡面，裡外層的順序不變
           v.x *= q; v.z *= q; if (v.y > 0) v.y *= q;
         }
-        v.multiply(hat.s).add(hat.c).applyMatrix4(Mi).toArray(P, k);
+        v.multiply(hat.s).add(hat.c).applyMatrix4(Mi); P[k] = v.x; P[k + 1] = v.y; P[k + 2] = v.z;
       }
       const ng = new THREE.BufferGeometry(); for (const [n, w] of [['position', 3], ['normal', 3], ['uv', 2]]) ng.setAttribute(n, new THREE.Float32BufferAttribute(A[n], w));
       ng.setIndex(ix); m.set(key, ng);
@@ -1010,9 +1060,13 @@ function hairUnderHat(g, gf, hat, key) {
 // 顏色跟測試頁一致：遊戲的燈比測試頁暗、色調處理（AgX）偏灰 → 角色材質自己補亮度、飽和度（只影響新角色，球館不變）
 export const REAL_LIGHT = { uBoost: { value: 1.9 }, uSat: { value: 1.25 } };
 export function setRealLight(boost, sat) { if (boost != null) REAL_LIGHT.uBoost.value = boost; if (sat != null) REAL_LIGHT.uSat.value = sat; }
+// 角色的陰影用自己的材質（有骨架、沒骨架各一個）：three.js 預設全場共用一個，畫影子時在兩種模型之間換來換去，每換一次就重新查一次著色程式，
+//   而且會用哪一種程式要看畫的順序，開賽那一格才冒出新的要編譯（12-12 開局卡頓）。有鏤空的頭髮（alphaTest）照預設
+const DEPTH = [0, 1].map(() => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
 function patchLit(root) {
   root.traverse(o => {
     if (!o.isMesh) return;
+    if (o.castShadow && !o.customDepthMaterial && !Array.isArray(o.material) && !(o.material.alphaTest > 0)) o.customDepthMaterial = DEPTH[o.isSkinnedMesh ? 1 : 0];
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (!m || m.userData.lit || !(m.isMeshToonMaterial || m.isMeshBasicMaterial) || m.side === THREE.BackSide) continue;
       m.userData.lit = 1;
@@ -1049,7 +1103,7 @@ function wearCut(T, parts, top) {
   const C = T.cuts[top] || T.cuts[1];
   for (const [n, g] of [['jersey', C.jersey], ['Human', C.human], ['shorts', C.shorts]]) if (parts[n]) parts[n].geometry = g;
 }
-export function makeReal(L) {
+export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯示前先把材質、貼圖準備好（setRealPace 給的 prep）
   const T = TPL[L.sx]; if (!T) return null;
   const root = cloneSkeleton(T.root), parts = {}; let skel = null;
   root.traverse(o => { if (o.isMesh) { parts[o.name] = o; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; if (o.skeleton) skel = o.skeleton; } });
@@ -1076,7 +1130,7 @@ export function makeReal(L) {
   bodyAcc(R, L.top === 2 ? { ...L.eq, wrist: 0 } : L.eq || {});   // 長袖蓋住護腕
   // 頭（VRoid，每款約 2 MB）比身體晚載好：載好之前整個人先不顯示，不會看到沒有頭的身體（2026-11-25 使用者：每次進新地圖頭先不見）
   root.visible = false;
-  R.ready = attachHead(R, L).catch(e => console.warn('[real] 頭載入失敗', e)).then(() => { if (!R.dead) root.visible = true; if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300); });
+  R.ready = attachHead(R, L).catch(e => console.warn('[real] 頭載入失敗', e)).then(() => (prep && PACE.prep && !R.dead ? PACE.prep(root) : null)).catch(e => console.warn('[real] 先準備畫面失敗', e)).then(() => { if (!R.dead) root.visible = true; if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300); });
   patchLit(root);
   R.handKind = null; R.cloth = null;
   if (typeof location !== 'undefined' && /[?&]debug/.test(location.search)) (window.__realList = window.__realList || []).push(R);   /* 除錯用（網址有 debug 才記） */
@@ -1681,10 +1735,17 @@ export function preloadHeadsFor(look, kitArg) {
   const L = realLookOf(look, kitArg);
   return Promise.all(headUrls(L.sx, L).map(loadVroid)).catch(() => {});
 }
-export function attachReal(av, look, kitArg, ds = 1) {
+const hideToy = (av) => av.g.traverse(o => { if (o.isMesh) o.visible = false; });   // 公仔本身藏起來（骨架照常算）
+// 排隊做（開賽一次十幾個人）：先藏公仔，輪到時才做新角色；做好之前 av.real 是空的。alive()＝還在場上才做。回傳 Promise（做好了）
+export function attachRealSoon(av, look, kitArg, ds, alive, done) {
+  if (!realReady()) return Promise.resolve(null);
+  hideToy(av);
+  return realBreath().then(() => { if (!alive()) return null; const R = attachReal(av, look, kitArg, ds, true, true); if (R && done) done(av); return R; });
+}
+export function attachReal(av, look, kitArg, ds = 1, prep = false, hidden = false) {
   if (!realReady()) return null;
-  const R = makeReal(realLookOf(look, kitArg)); if (!R) return null;
-  av.g.traverse(o => { if (o.isMesh) o.visible = false; });   // 公仔本身藏起來（骨架照常算）
+  const R = makeReal(realLookOf(look, kitArg), prep); if (!R) return null;
+  if (!hidden) hideToy(av);
   R.ds = ds; av.real = R; R.av = av; av.g.add(R.root);
   return R;
 }

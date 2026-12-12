@@ -31,6 +31,8 @@ function tmapLook(id) {
 function tmapHead(look) {
   if (!look) return null;
   if (TMAP_HEADS.has(look)) return TMAP_HEADS.get(look);
+  // 12-12 開局卡頓：拍頭像要另開一個畫面、重新編譯（手機約 0.2 秒）→ 選位時先拍好（vbWarmMatch）；來不及的等開賽 8 秒後、沒在來回的時候才拍，先用圓點
+  if (VM.on) { const now = performance.now(); if (TMAP.vmc !== VM.c || !TMAP.vmT) { TMAP.vmc = VM.c; TMAP.vmT = now; } if (VM.phase === 'rally' || now - TMAP.vmT < 8000 || now - (TMAP.shotT || 0) < 1500) return null; TMAP.shotT = now; } else TMAP.vmT = 0;
   TMAP_HEADS.set(look, null);
   const img = new Image();
   img.onload = () => { if (img.src.startsWith('data:')) TMAP_HEADS.set(look, img); };

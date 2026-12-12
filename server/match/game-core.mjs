@@ -9,7 +9,7 @@ import fs from 'node:fs';
 if (!globalThis.VBMatchSync) { const mod = { exports: {} }; new Function('module', fs.readFileSync(new URL('../../js/match-sync.js', import.meta.url), 'utf8'))(mod); globalThis.VBMatchSync = mod.exports; }
 // 3～5 人制的站位（網頁是另外載入的 js/court-formations.js，會掛在 globalThis.CourtFormations）
 if (!globalThis.CourtFormations) new Function(fs.readFileSync(new URL('../../js/court-formations.js', import.meta.url), 'utf8'))();
-export const STUBS = ["toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vmGradeShow","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble"];
+export const STUBS = ["toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vmGradeShow","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx"];
 // 伺服器上沒有網頁：DOM／畫布一律給「什麼都不做、怎麼用都不會壞」的假物件（three.js 建貼圖時也會用到 document）
 const dummy = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : k === 'then' ? undefined : dummy, apply: () => dummy, construct: () => dummy, set: () => true });
 if (!globalThis.document) globalThis.document = { createElementNS: () => dummy, createElement: () => dummy };
@@ -658,6 +658,7 @@ export function createGameCore(S = {}) {
     const f = rules.flow;
     if (f.phase === 'waiting' && netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over') return;   /* 12-10：積分賽連回比賽時房間只剩自己（狀態是等待）：伺服器那場還在打，不要停 */
     if (f.phase === 'waiting') { if (rules.isHost && roomLaunched >= 0 && NET.tx) NET.tx.publish('srv-stop', {}); if (VM.on) vmStop(true); roomLaunched = -1; roomPlaced = -1; rankedPlacedOnCourt = false; mapRoomRule(rules); return; }   /* 結束比賽：也叫伺服器停掉那一場（不然它還在送資料，大家又自動跟上） */
+    if (f.phase === 'pick' || f.phase === 'playing') vbWarmSeats(f.phase === 'pick' && f.ready.length >= rules.count * 2 ? f.ready : f.picks, rules.count);   // 12-12 開局卡頓：選位時就先準備電腦球員
     if (netRanked() && f.phase === 'pick') {
       const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb');
       if (rankedPlaceOnCourt(c)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
@@ -941,7 +942,7 @@ export function createGameCore(S = {}) {
   function netPeer(id, d) {
     let p2 = NET.peers.get(id);
     if (!p2) {
-      const av = makeAvatar(netColor(d.c));
+      const av = makeAvatar(netColor(d.c), undefined, -1, null, true);
       const el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, netNick(d.n));
       const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag);
       scene.add(av.g);
@@ -1038,7 +1039,7 @@ export function createGameCore(S = {}) {
     b.spinW = data.s ? new THREE.Vector3(...data.s) : null; b.acc = data.a ? new THREE.Vector3(...data.a) : null;
     b.float = data.f ? { t: data.f[0], w: data.f[1], ph: data.f[2], a: data.f[3] } : null;
     b.floorHit = data.floor || null; b.floorReport = !!data.floor; b.floorT = performance.now();
-    b.err = null; b.snap = null; b.waitFloor = null; b.floorEv = false; b.rest = 0; b.wireLocal = false;   /* 新的球路來了：切回照主機的球 */
+    b.err = null; b.snap = null; b.waitFloor = null; b.floorEv = false; b.rest = 0; b.wireLocal = false; if (!data.floor) { b.floorHeld = null; b.floorEase = null; }   /* 新的球路來了：切回照主機的球 */
     b.jump0 = data.j || null; b.setFault = data.sf || null; b.room = true;
   }
   function vmWireGetBall() {
@@ -1166,18 +1167,21 @@ export function createGameCore(S = {}) {
       const fk = ball.floor.join(','), now2 = performance.now();
       if (b.floorHoldK !== fk) { b.floorHoldK = fk; b.floorHoldAt = now2; }
       if (now2 - b.floorHoldAt < 800) {
-        b.m.position.set(ball.floor[0], BALL_R, ball.floor[1]); b.v.set(0, 0, 0); b.acc = null; b.float = null; b.wireVisualError = null;
-        b.floorHeld = b.m.position.clone(); return;
+        /* 12-12 使用者：「球落地都會頓一下」（四個真人，伺服器裁判幾乎每球都等 0.6 秒）→ 不再把球釘在落點不動：
+           照伺服器那顆球的彈跳往前走，但高度只畫 35%（落地後低低彈、滾），救球被收下時一樣是從地板附近撈起來；落地白圈、壓扁在落地當下就放 */
+        const P = b.m.position; P.y = BALL_R + Math.max(0, P.y - BALL_R) * 0.35; b.v.set(0, 0, 0); b.acc = null; b.float = null; b.wireVisualError = null;
+        if (b.fxFloorK !== fk && typeof vbFloorImpact === 'function') { b.fxFloorK = fk; vbFloorImpact(b, new THREE.Vector3(ball.floor[0], BALL_R, ball.floor[1]), Math.abs(ball.v[1]) / 0.62); }
+        b.floorHeld = P.clone(); return;
       }
-    }
-    if (b.floorHeld) {   /* 剛停在落點：之後接著伺服器彈出去的位置，短短滑過去、不要瞬移 */
-      const e = b.floorHeld.clone().sub(new THREE.Vector3(ball.p[0], Math.max(BALL_R, ball.p[1]), ball.p[2])); b.floorHeld = null;
-      if (ball.floor && !prediction && e.length() < 4) b.wireVisualError = e;
     }
     if (ball.floor && !prediction) {   /* 落地後：直接用房主回報的位置和速度（已經彈起來了），交給本機物理接著彈跳滾動，不再釘在落點 */
       b.m.position.set(ball.p[0], Math.max(BALL_R, ball.p[1]), ball.p[2]); b.v.set(...ball.v); b.acc = null; b.float = null;
       const fk = ball.floor.join(',');   /* 主機會重送同一個落地：同一個落地只放一次落地效果（以前每收到一次就再閃一次） */
       if (!b.wireLocal && b.fxFloorK !== fk && typeof vbFloorImpact === 'function') { b.fxFloorK = fk; vbFloorImpact(b, ball.floor.length >= 2 ? new THREE.Vector3(ball.floor[0], BALL_R, ball.floor[1]) : b.m.position, Math.abs(b.v.y) / 0.62); }   /* 落地效果放在真正的落點（ball.floor＝[x, z]）：收到時球已經彈起來往前跑了，以前用現在位置＝波紋偏掉（2026-12-11 使用者：波紋位置錯） */ b.floorHit = ball.floor.slice(); b.floorReport = true; b.waitFloor = null; b.wireLocal = true; b.wireCatchup = age; b.wireVisualError = null;
+      if (b.floorHeld) {   /* 12-12 剛結束低彈：從畫面上的位置短短滑到真正位置（0.08 秒內淡掉），不瞬移 */
+        const e = b.floorHeld.clone().sub(b.m.position); b.floorHeld = null;
+        if (e.length() < 4) b.floorEase = { e, t0: performance.now() };
+      }
     }
     if (!VM.netPaused && !prediction && !ball.floor && vmTeamOf(vmMe()) >= 0) vbBlockTest(b, dt * VB.ts);
   }
@@ -1634,6 +1638,8 @@ export function createGameCore(S = {}) {
   }
   function vbTrailClear() { while (TRAIL.list.length) vbTrailDrop(TRAIL.list[0]); }
   function vbFloorImpact(...a) { return S.vbFloorImpact ? S.vbFloorImpact(...a) : undefined; }
+  function vbWarmTake(...a) { return S.vbWarmTake ? S.vbWarmTake(...a) : undefined; }
+  function vbWarmSeats(...a) { return S.vbWarmSeats ? S.vbWarmSeats(...a) : undefined; }
   const SFX = { on: true, ctx: null, floorT: 0, bus: null, noise: null };
   function sfxIR(ac, rt) {
     const sr = ac.sampleRate, len = Math.floor(sr * rt), b = ac.createBuffer(2, len, sr);
@@ -2007,7 +2013,7 @@ export function createGameCore(S = {}) {
   function vmMkAi(id, team, name, color, ch, opt) {
     const bot = vmIsPractice() ? null : VM_BOTS[id]; if (bot && typeof bot.name === 'string') name = bot.name.slice(0, 16);
     if (!opt?.keep) ch = aiLook(bot && typeof bot.bid === 'string' ? bot.bid : id); VM.chars[id] = ch;   // 積分賽：外觀照 AI 帳號（跟排隊畫面一樣）；opt.keep＝真人斷線由電腦代打，用他自己的角色（12-11）
-    const av = makeAvatar(color, ch, team, opt?.keep ? tjOk(opt.tj) : undefined), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, `🤖 ${name}`);   // 2026-12-09 使用者：要看得出是電腦
+    const av = (!opt && vbWarmTake(id, ch, team)) || makeAvatar(color, ch, team, opt?.keep ? tjOk(opt.tj) : undefined, true), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, `🤖 ${name}`);   // 2026-12-09 使用者：要看得出是電腦
     const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag); scene.add(av.g);
     const side = vmSide(team), a = { id, team, name, color, ch, av, tag, x: side * 6, z: id === 'ai2' ? -2 : 2, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: side * 6, tz: 0 };
     if (bot && Number.isFinite(bot.lv)) a.lv = Math.max(0.6, Math.min(5, bot.lv));

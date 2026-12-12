@@ -346,15 +346,17 @@ function vbBurst(pos, color, n, speed, size = 0.05, flat = false) {
 // 第一次拿球、第一次碰球不卡（2026-12-02 量到：第一次拿球畫面停 0.5 秒、第一次舉球停 0.22 秒；其中約 0.1 秒是第一次放擊球聲時才做殘響）：
 //   第一人稱的手、光帶、光圈、光點第一次出現時顯示卡要先把畫法準備好（編譯）。進遊戲後先在背景準備一次；
 //   準備用的東西留著（藏起來）不釋放——釋放了，準備好的畫法也會跟著丟掉，第一次用時又要重來
-const WARM = { done: false, keep: [] };
+const WARM = { done: false, keep: [], g: null, pool: new Map() };   // pool＝先做好、還沒上場的電腦球員（座位代號 → { av, key }）
 function vbWarmFx() {
   if (WARM.done || (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE)) return; WARM.done = true;
   const far = new THREE.Vector3(0, -50, 0), show = [];
   const glow = vbTrailMesh(), core = vbTrailMesh(true), halo = vbHaloSprite(new THREE.Color('#FFFFFF'));
   for (const m of [glow, core]) { m.geometry.setDrawRange(0, 6); }
   for (const m of [glow, core, halo]) { m.position.copy(far); m.visible = true; show.push(m); WARM.keep.push(m); }
+  vbRingsMake(); for (const m of [VB.ringLand, VB.ringSet, VB.ringPass]) { m.visible = true; show.push(m); }   // 地上的圈、發亮的球（以前另外同步編譯，而且編的是直接畫到螢幕的畫法，用不到）
+  { const hot = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 12, 8), ballHot); hot.position.copy(far); scene.add(hot); show.push(hot); WARM.keep.push(hot); }
   { const P = vbManualSetPathMake(); P.g.visible = true; show.push(P.g); }   // 按住 Q／E 時的舉球路線、落點圈（done 會再藏起來，之後照常由舉球開關）
-  try { if (SFX.on) { if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)(); sfxBus(SFX.ctx); } } catch (e) { /* 不支援就安靜 */ }   // 擊球聲的球館殘響：第一次碰球才算要 0.1 秒（每一種碰球的第一下都會頓）
+  try { if (SFX.on) { if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)(); sfxBus(SFX.ctx); if (!SFX.recLoading) sfxLoad(); } } catch (e) { /* 不支援就安靜 */ }   // 擊球聲的球館殘響：第一次碰球才算要 0.1 秒（每一種碰球的第一下都會頓）
   vbBurst(far, '#FFFFFF', 2, 0);   // 光點：0.38 秒後自己收掉（同一種畫法的材質之後都共用）
   // 第一人稱的手（新角色）：先擺一次姿勢把它做出來，再跟著一起準備
   const hv = hands.visible;
@@ -367,6 +369,53 @@ function vbWarmFx() {
     let p = null; try { p = renderer.compileAsync ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), null); } finally { renderer.setRenderTarget(rt); }
     if (p && p.then) p.then(done, done); else done();
   } catch (e) { done(); console.warn('[預先準備]', e); }
+  vbWarmPeople();
+}
+// 2026-12-12 使用者：「剛開局都很卡」——球員的著色程式（約 25 種）以前都等到開賽那一格才編譯，電腦卡 0.8 秒、手機更久。
+//   進遊戲後先做一男一女，放在地板下 50 公尺畫幾格（陰影的畫法只有真的畫才會編譯），畫完就收掉；程式留著（pinPrograms）。換比賽地圖（有霧）畫法不同，再做一次
+function vbWarmPeople() {
+  if (!REAL_ON || (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE)) return;
+  const bits = warmMats(); bits.position.set(0, -50, 0); scene.add(bits);
+  realPrep(bits).then(() => { renderer.shadowMap.needsUpdate = true; window.wakeRender?.(600); setTimeout(() => fxDrop(bits), 600); }).catch(() => fxDrop(bits));
+  const codes = []; for (const sx of ['m', 'f']) for (let k = 0; k < 12; k++) { const c = aiLook(`ai${k < 6 ? 0 : 1}${k % 6}`), L = decodeLook(c).real; if (L && (L.sex ? 'f' : 'm') === sx) { codes.push(c); break; } }
+  for (const c of codes) {
+    const look = decodeLook(c); look.eq = { neck: 1, wrist: 1, glasses: 1, hat: 1 };   // 配件的畫法也一起
+    const av = makeToyAvatar(look, 'orange'); av.g.scale.setScalar(AV_SCALE); av.g.position.set(0, -50, 0); scene.add(av.g);
+    attachRealSoon(av, look, 'orange', 1, () => avInScene(av)).then((R) => R && R.ready).then(() => {
+      renderer.shadowMap.needsUpdate = true; window.wakeRender?.(600);
+      setTimeout(() => fxDrop(av.g), 600);
+    }).catch((e) => { fxDrop(av.g); console.warn('[預先準備] 人物', e); });
+  }
+}
+// 這場會上場的電腦球員：外觀照座位代號固定（aiLook），選位時就先一個一個做好藏著（一樣分段做，不卡選位畫面）、小地圖的頭像拍好，開賽時直接放上場（vmMkAi → vbWarmTake）
+//   ids＝[[代號, 隊伍]…]
+async function vbWarmMatch(ids) {
+  if (!REAL_ON || VM.on) return;
+  const todo = ids.filter(([id, team]) => WARM.pool.get(id)?.key !== aiLook(id) + '|' + team); if (!todo.length) return;
+  if (!WARM.g) { const g = WARM.g = new THREE.Group(); g.visible = false; g.matrixAutoUpdate = false; g.matrixWorldAutoUpdate = false; scene.add(g); }
+  const shoot = async (code) => { if (!VM.on && code) { tmapHead(code); await new Promise((r) => setTimeout(r, 120)); } };   // 小地圖的頭像：一張一張拍，真人先拍、電腦做好一個拍一個（提早開賽也有一部分）
+  for (const code of [myChar(), ...[...NET.peers.values()].map((p) => p.ch)]) await shoot(code);
+  for (const [id, team] of todo) WARM.pool.set(id, { key: aiLook(id) + '|' + team, av: null });
+  for (const [id, team] of todo) {
+    const code = aiLook(id), W = WARM.pool.get(id); if (VM.on || !W || W.av || W.key !== code + '|' + team) continue;
+    try {
+      await warmRealLook(decodeLook(code), teamKit(team)); await realBreath(); if (VM.on || WARM.pool.get(id) !== W) continue;
+      const av = W.av = makeAvatar('#F2B705', code, team, null, true); av.g.position.set(0, -50, 0); scene.add(av.g);
+      await av.realSoon; if (av.real) await av.real.ready;
+      window.wakeRender?.(300); await new Promise((r) => setTimeout(r, 120)); if (WARM.pool.get(id) === W) { av.g.position.y = 0; WARM.g.add(av.g); }   // 在地板下 50 公尺真的畫幾格（模型才會送進顯示卡），再藏起來
+      await shoot(code);
+    } catch (e) { console.warn('[預先準備] 電腦球員', id, e); }
+  }
+}
+function vbWarmTake(id, code, team) {
+  const W = WARM.pool.get(id), av = W && W.av; if (!av || W.key !== code + '|' + team) return null;
+  WARM.pool.delete(id); av.g.parent?.remove(av.g); if (av.real) REAL_AVS.add(av); av.poseC = null; av._rt = null; av._rgone = null; return av;
+}
+function vbWarmClear() { for (const { av } of WARM.pool.values()) if (av) { REAL_AVS.delete(av); fxDrop(av.g); } WARM.pool.clear(); }   // 沒上場的丟掉
+// 選位、開賽前：沒有真人坐的位子就是電腦
+function vbWarmSeats(picks, n) {
+  const ids = []; for (let i = 0; i < n * 2; i++) if (!picks || !picks[i]) ids.push([`ai${Math.floor(i / n)}${i % n}`, Math.floor(i / n)]);
+  vbWarmMatch(ids);
 }
 function vbParts(dt) {
   VB.parts = (VB.parts || []).filter((q) => {
@@ -1991,17 +2040,14 @@ function vbNpcSet(b) {
   b.npcT = performance.now(); b.mine = false; n.up = 0.5;
   vbSendSet(b, tx, tz, o.y, o.T, o.k, '陪練', b.m.position.clone().lerp(new THREE.Vector3(n.x, 2.35, n.z), 0.7));
 }
-// 先把「平常藏著、比賽中才出現」的東西編譯好（圈圈、球發亮）：不然第一次舉球時黃圈、發亮的球才編譯光影程式，畫面會卡一下
-function vbWarmShaders() {
-  const rings = [VB.ringLand, VB.ringSet, VB.ringPass, vbManualSetPathMake().g], tmp = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 12, 8), ballHot);
-  tmp.position.copy(camera.position).add(new THREE.Vector3(0, -0.5, -2)); scene.add(tmp); rings.forEach((m) => { m.visible = true; });
-  try { renderer.compile(scene, camera); } catch { /* 編譯失敗就照舊：第一次出現時再編譯 */ }
-  rings.forEach((m) => { m.visible = false; }); scene.remove(tmp); tmp.geometry.dispose();
-}
 // ---- 地上的圈：紅／白＝球會掉在你附近（紅＝重扣），黃＝攻擊點（舉過來的球會經過那裡），藍＝你是舉球員：隊友接起來的球到舉球高度的地方
+function vbRingsMake() {
+  if (VB.ringLand) return;
+  const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
+  VB.ringLand = mk(0.28, 0.36, '#FFFFFF'); VB.ringSet = mk(0.42, 0.52, '#F2B705'); VB.ringPass = mk(0.36, 0.46, '#3E9BFF');
+}
 function vbRings() {
-  const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
-  if (!VB.ringLand) { VB.ringLand = mk(0.28, 0.36, '#FFFFFF'); VB.ringSet = mk(0.42, 0.52, '#F2B705'); VB.ringPass = mk(0.36, 0.46, '#3E9BFF'); vbWarmShaders(); }
+  if (!VB.ringLand) vbRingsMake();
   const pr0 = vmPassRing() || vbManualSetLanding();   /* 地上畫出要站過去碰球的落點 */ VB.ringPass.visible = !!pr0; if (pr0) VB.ringPass.position.set(pr0.x, 0.02, pr0.z);
   const t = VB.target; VB.ringLand.visible = !!t && VBSettings.values.landing;
   if (t) { const pr = vbPredict(vbTruePos(t.b), t.b.v, BALL_R) || t; VB.ringLand.position.set(pr.x, 0.02, pr.z); VB.ringLand.material.color.set(t.fast ? '#E5484D' : '#FFFFFF'); }

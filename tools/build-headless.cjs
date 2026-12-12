@@ -18,7 +18,7 @@ const STUB = `toast sfx mapStep mapSwitch mapRoomRule vbHitStop vmSay vbImpact v
 vmRenderAi vbWallFx vmTrailPush vmMark vmOut netBallSound netFxHit netFxStep ballShadowSync updateTweens updateDoors updateWind vbBlockFx
 vmGradeShow vmShout labelSprite vmServeHint renderRoomRules vm6RotToast recHit recEvent vbFx tutEv
 makeAvatar avDrive renderUseBar setMenuClose setMenuPick vbManualSetCancel vbNpcToggle
-netPeerPlayback rkOnNet refreshPeerAppearance emoOnNet avPoseOf langziReceive renderMpList rkPeerAi makeRacket sqFromMotion myPoseCode rkAiState hlOnPoint hlReset hlPanelBtn vmResultHlBtn fpSetCup fpCupAt vbAudioEvent ambTick ambTouch emoBubble`.split(/\s+/);
+netPeerPlayback rkOnNet refreshPeerAppearance emoOnNet avPoseOf langziReceive renderMpList rkPeerAi makeRacket sqFromMotion myPoseCode rkAiState hlOnPoint hlReset hlPanelBtn vmResultHlBtn fpSetCup fpCupAt vbAudioEvent ambTick ambTouch emoBubble vbWarmSeats vbWarmTake vbWarmClear vbWarmFx`.split(/\s+/);
 // 一開始就碰到畫面的頂層變數：換成伺服器版本（S.名字 或下面的預設值）
 const REPLACE = {
   renderer: '{ domElement: {}, setSize() {}, render() {} }',
@@ -100,6 +100,7 @@ ${out.join('\n').replace(/^/gm, '  ')}
   return { GAME_RNG, BALL_OPEN, VM, MREC, balls, walk, NET, VB, vmStart, vm6Start, vmUpdate, updateBalls, vmSetupServe, vmMe, step, hostStep, netTick, vmWireTick, netOnMessage, vmApplyRoomRules, vbLaunch, vmOnTouch, vmL, vmW, vmSide, get state() { return state; }, setState(v) { state = v; } };
 }
 `;
+acorn.parse(text, { ecmaVersion: 'latest', sourceType: 'module' });   // 產生的檔語法要對才寫出（12-12：網頁的畫面程式被拉進來，帶著最外層的 await，伺服器會開不起來）
 const file = path.join(root, 'server/match/game-core.mjs');
 if (process.argv.includes('--check')) {
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) { console.error('server/match/game-core.mjs 不是最新的：改了 src/gym 之後要跑 node tools/build-headless.cjs'); process.exit(1); }

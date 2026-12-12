@@ -50,6 +50,7 @@ function roomRulesChanged(rules) {
   const f = rules.flow;
   if (f.phase === 'waiting' && netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over') return;   /* 12-10：積分賽連回比賽時房間只剩自己（狀態是等待）：伺服器那場還在打，不要停 */
   if (f.phase === 'waiting') { if (rules.isHost && roomLaunched >= 0 && NET.tx) NET.tx.publish('srv-stop', {}); if (VM.on) vmStop(true); roomLaunched = -1; roomPlaced = -1; rankedPlacedOnCourt = false; mapRoomRule(rules); return; }   /* 結束比賽：也叫伺服器停掉那一場（不然它還在送資料，大家又自動跟上） */
+  if (f.phase === 'pick' || f.phase === 'playing') vbWarmSeats(f.phase === 'pick' && f.ready.length >= rules.count * 2 ? f.ready : f.picks, rules.count);   // 12-12 開局卡頓：選位時就先準備電腦球員
   if (netRanked() && f.phase === 'pick') {
     const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb');
     if (rankedPlaceOnCourt(c)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
@@ -391,6 +392,7 @@ async function netJoin(room) {
   renderMpList();
 }
 function netLeave(quiet) {
+  vbWarmClear();
   clearInterval(NET.rankedTimer);
   RoomChat.reset();
   for (const bubble of chatBubbles.values()) { clearTimeout(bubble.timer); scene.remove(bubble.label); bubble.label.element.remove(); }
@@ -634,14 +636,16 @@ function myWornForNet(now) {
   if (!NET.worn || now - NET.worn.at > 1000) { const w = readWornJersey(); NET.worn = { at: now, v: w ? (w.design || w) : 0 }; }
   return NET.worn.v;
 }
-function makeAvatar(color, ch, team = -1, tj = null) {   // tj＝自己的球衣（12-07 起比賽中也穿，不受隊服規定）
+function makeAvatar(color, ch, team = -1, tj = null, soon = false) {   // tj＝自己的球衣（12-07 起比賽中也穿，不受隊服規定）；soon＝新角色排隊做（開賽一次十幾個人，12-12 開局卡頓）
   const kitArg = tj || teamKit(team), look = decodeLook(ch);
   const av = makeToyAvatar(look, kitArg);
   av.g.scale.setScalar(AV_SCALE);   // 遊戲裡整個人放大一點（維持 Q 版比例；捏臉畫面不放大）
   av.gameKit = teamKit(team);
-  if (REAL_ON && attachReal(av, look, kitArg, 1)) REAL_AVS.add(av);   // 新角色：公仔照舊在算（看不見），新角色每一格跟著它擺姿勢（js/avatar-real.js）
+  if (REAL_ON && soon) av.realSoon = attachRealSoon(av, look, kitArg, 1, () => avInScene(av), () => REAL_AVS.add(av));
+  else if (REAL_ON && attachReal(av, look, kitArg, 1)) REAL_AVS.add(av);   // 新角色：公仔照舊在算（看不見），新角色每一格跟著它擺姿勢（js/avatar-real.js）
   return av;
 }
+function avInScene(av) { let o = av.g; while (o.parent) o = o.parent; return o === scene; }
 let rankedPreview = null;
 window.rankedPeerLook = (id) => NET.peers.get(id)?.ch || null;
 window.rankedPeerTj = (id) => tjOk(NET.peers.get(id)?.tj);   // 12-07 載入畫面也穿對方自己的球衣   // 新載入畫面（js/match-loading.js）用：連線玩家的外觀
@@ -751,7 +755,7 @@ function refreshPeerAppearance(p2) {
   const kit = teamKit(VM.on ? vmTeamOf(p2.id) : -1);
   const tj = tjOk(p2.tj), tjKey = tj ? JSON.stringify(tj) : '';   // WEB-010 球隊球衣；12-07 比賽中也穿自己的球衣
   if (p2.av.gameKit === kit && p2.avCode === p2.ch && (p2.avTj || '') === tjKey) return;
-  const old = p2.av, av = makeAvatar(p2.c, p2.ch, VM.on ? vmTeamOf(p2.id) : -1, tj); p2.avTj = tjKey;
+  const old = p2.av, av = makeAvatar(p2.c, p2.ch, VM.on ? vmTeamOf(p2.id) : -1, tj, true); p2.avTj = tjKey;
   av.g.position.copy(old.g.position); av.g.rotation.copy(old.g.rotation);
   av.body.position.copy(old.body.position); av.phase = old.phase;
   av.g.add(p2.tag);
@@ -1249,7 +1253,7 @@ function netNick(n, fb = '球友') { const t = [...String(n ?? '').replace(/[\u0
 function netPeer(id, d) {
   let p2 = NET.peers.get(id);
   if (!p2) {
-    const av = makeAvatar(netColor(d.c));
+    const av = makeAvatar(netColor(d.c), undefined, -1, null, true);
     const el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, netNick(d.n));
     const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag);
     scene.add(av.g);

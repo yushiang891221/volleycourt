@@ -354,6 +354,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     for (const c of cv) c.style.visibility = '';
   }
   function layout() {
+    if (el.clientWidth < 8 || el.clientHeight < 8) { if (el.isConnected) setTimeout(layout, 250); return; }   // 還沒顯示（大小是 0）：畫布也會是 0，畫了會丟錯、整個進場失敗（12-12 錯誤紀錄）→ 等有大小再排
     if (six) return layoutSix();
     const Wc = el.clientWidth || 1, Hc = el.clientHeight || 1, aspect = Wc / Hc, dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const W = Math.round(Wc * dpr), H = Math.round(Hc * dpr);
