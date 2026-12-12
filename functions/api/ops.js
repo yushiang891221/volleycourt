@@ -15,9 +15,12 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
 const b64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), (c) => c.charCodeAt(0));
 const part = (s) => JSON.parse(new TextDecoder().decode(b64u(s)));
 
-async function accessOk(request, env) {
+function tokenOf(request) {
   const cookie = (request.headers.get('Cookie') || '').match(/(?:^|;\s*)CF_Authorization=([^;]+)/);
-  const token = request.headers.get('Cf-Access-Jwt-Assertion') || (cookie && cookie[1]);
+  return request.headers.get('Cf-Access-Jwt-Assertion') || (cookie && cookie[1]) || '';
+}
+async function accessOk(request, env) {
+  const token = tokenOf(request);
   if (!token) return false;
   const [h, p, s] = token.split('.');
   if (!h || !p || !s) return false;
@@ -107,11 +110,12 @@ async function online(env) {
 }
 
 // 12-10 使用者「也要可以看到大廳留言」：台北伺服器 /ops（誰在做什麼、房間、大廳留言），用服務金鑰的雜湊當通關碼
-async function taipeiOps(env) {
+// 12-12 兩邊金鑰不同一直 403 → 一起帶監控頁的登入憑證，台北自己驗簽章
+async function taipeiOps(env, token) {
   const raw = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ops:' + env.SUPABASE_SERVICE_ROLE_KEY)));
   const key = [...raw].map((b) => b.toString(16).padStart(2, '0')).join('');
-  const r = await fetch(TAIPEI.replace(/\/status$/, '/ops'), { headers: { 'X-Ops-Key': key }, signal: AbortSignal.timeout(5000), cf: { cacheTtl: 0 } });
-  if (r.status === 404) return { error: '台北伺服器還沒更新（下次重開後就有）' };
+  const r = await fetch(TAIPEI.replace(/\/status$/, '/ops'), { headers: { 'X-Ops-Key': key, 'X-Ops-Jwt': token }, signal: AbortSignal.timeout(5000), cf: { cacheTtl: 0 } });
+  if (r.status === 403 || r.status === 404) return { error: '台北伺服器還沒更新（沒人比賽時會自動換）' };
   if (!r.ok) throw new Error(`台北 ${r.status}`);
   const d = await r.json();
   return { players: d.players || [], rooms: d.rooms || [], matches: d.matches ?? null, chats: (d.chats || []).slice(-50).reverse() };
@@ -148,7 +152,7 @@ export async function onRequestGet({ request, env }) {
     hasKey ? safe(errors(env)) : noKey,
     safe(deploys(env)),
     hasKey ? safe(online(env)) : noKey,
-    hasKey ? safe(taipeiOps(env)) : noKey
+    hasKey ? safe(taipeiOps(env, tokenOf(request))) : noKey
   ]);
   return json({ at: new Date().toISOString(), taipei: tp, prod, today: day, errors: err, deploys: dep, online: on, lobby });
 }

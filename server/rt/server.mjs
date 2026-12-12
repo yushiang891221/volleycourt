@@ -17,6 +17,7 @@ import { pruneChats, nextChatWeek } from '../shared/chat-week.mjs';
 import { rankView, tierOf, PLACEMENT_GAMES, rankedSpeed } from '../../js/ranks.js';
 import { maskText } from '../../js/profanity.js';   // 12-11 髒話過濾：大廳留言、房名打星號（網頁收到也會再過一次）
 import { createBotLadder } from '../shared/bot-ladder.mjs';
+import { accessJwtOk } from '../shared/ops-auth.mjs';
 import { cardFor, STYLES } from '../../engine/ai-brain.js';
 
 const PORT = Number(process.env.PORT || 8787);
@@ -568,16 +569,22 @@ const server = http.createServer((req, res) => {
   }
   // 12-10 手機監控頁（functions/api/ops.js）：誰在線上、在做什麼、房間、大廳留言。只讀；
   //   要帶 X-Ops-Key＝sha256("ops:" + SUPABASE_SERVICE_ROLE_KEY)（網站函式和這台都有服務金鑰，不用另外設；金鑰本身不會被送出去）
+  //   12-12 網站那把金鑰跟這台不同（一直 403）→ 也收監控頁的登入憑證 X-Ops-Jwt（shared/ops-auth.mjs 驗簽章）
   if (req.url === '/ops') {
     const want = OPS_KEY && Buffer.from(OPS_KEY), got = Buffer.from(String(req.headers['x-ops-key'] || ''));
-    if (!want || got.length !== want.length || !crypto.timingSafeEqual(got, want)) { res.writeHead(403, { 'content-type': 'text/plain' }); res.end('forbidden'); return; }
-    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-    res.end(JSON.stringify({
-      players: L.players().map(({ name, status }) => ({ name, status })),
-      rooms: L.publicRooms().map(({ no, name, mode, count }) => ({ no, name, mode, count })),
-      matches: rooms.size,
-      chats: (L.data.chats || []).slice(-50).map(({ name, text, at, gm }) => ({ name, text, at, gm: gm ? 1 : 0 }))
-    })); return;
+    const keyOk = !!want && got.length === want.length && crypto.timingSafeEqual(got, want);
+    const reply = (ok) => {
+      if (!ok) { res.writeHead(403, { 'content-type': 'text/plain' }); res.end('forbidden'); return; }
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({
+        players: L.players().map(({ name, status }) => ({ name, status })),
+        rooms: L.publicRooms().map(({ no, name, mode, count }) => ({ no, name, mode, count })),
+        matches: rooms.size,
+        chats: (L.data.chats || []).slice(-50).map(({ name, text, at, gm }) => ({ name, text, at, gm: gm ? 1 : 0 }))
+      }));
+    };
+    if (keyOk) reply(true); else accessJwtOk(req.headers['x-ops-jwt']).then(reply).catch(() => res.destroy());
+    return;
   }
   res.writeHead(404, { 'content-type': 'text/plain' }); res.end('volleycourt rt');
 });
