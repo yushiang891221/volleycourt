@@ -18,6 +18,7 @@ import { rankView, tierOf, PLACEMENT_GAMES, rankedSpeed } from '../../js/ranks.j
 import { maskText } from '../../js/profanity.js';   // 12-11 髒話過濾：大廳留言、房名打星號（網頁收到也會再過一次）
 import { createBotLadder } from '../shared/bot-ladder.mjs';
 import { accessJwtOk } from '../shared/ops-auth.mjs';
+import { keepAlive } from '../shared/heartbeat.mjs';
 import { cardFor, STYLES } from '../../engine/ai-brain.js';
 
 const PORT = Number(process.env.PORT || 8787);
@@ -557,13 +558,18 @@ async function loadRatings(ws) {
 
 // ---- HTTP／WebSocket 入口
 const OPS_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ? crypto.createHash('sha256').update('ops:' + process.env.SUPABASE_SERVICE_ROLE_KEY).digest('hex') : '';
+// 現在連著的帳號 → 在做什麼（大廳＋房間，同一個人只算一次）。/status 的人數和監控頁的名單都用這一份，兩邊才會一致
+function onlineNow() {
+  const who = new Map();
+  for (const ws of L.sockets()) if (ws.meta && ws.meta.player) who.set(ws.meta.player, ws.meta.status || '大廳中');
+  for (const set of rooms.values()) for (const ws of set) if (ws.readyState === 1 && ws.meta && ws.meta.player) who.set(ws.meta.player, '比賽中');
+  return who;
+}
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); res.end('ok ' + rooms.size + ' rooms'); return; }
   // 選伺服器頁面用：目前人數（大廳＋房間裡的帳號，同一個人只算一次）、房間數；網頁從別的網域來問，所以開放跨網域讀取（只有數字）
   if (req.url === '/status') {
-    const who = new Set();
-    for (const ws of L.sockets()) if (ws.meta && ws.meta.player) who.add(ws.meta.player);
-    for (const set of rooms.values()) for (const ws of set) if (ws.readyState === 1 && ws.meta && ws.meta.player) who.add(ws.meta.player);
+    const who = onlineNow();
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' });
     res.end(JSON.stringify({ ok: true, players: who.size, rooms: rooms.size, t: Date.now() })); return;
   }
@@ -580,6 +586,7 @@ const server = http.createServer((req, res) => {
         players: L.players().map(({ name, status }) => ({ name, status })),
         rooms: L.publicRooms().map(({ no, name, mode, count }) => ({ no, name, mode, count })),
         matches: rooms.size,
+        on: [...onlineNow()].map(([id, status]) => ({ id, status })),   /* 帳號編號只給網站函式查暱稱，函式不會往外送 */
         chats: (L.data.chats || []).slice(-50).map(({ name, text, at, gm }) => ({ name, text, at, gm: gm ? 1 : 0 }))
       }));
     };
@@ -614,4 +621,5 @@ server.on('upgrade', async (req, socket, head) => {
     } else wss.handleUpgrade(req, socket, head, ws => roomJoin(ws, m[1], id, player, url.searchParams.get('b') === '1'));
   } catch (e) { console.warn('upgrade failed', e.message); reject(500, 'Internal Server Error'); }
 });
+keepAlive(wss);
 server.listen(PORT, '127.0.0.1', () => console.log('volleycourt rt listening on', PORT));

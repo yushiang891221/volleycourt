@@ -22,14 +22,13 @@
     else {
       const cls = !t.ok ? 'bad' : t.ms > 1500 ? 'warn' : 'ok';
       put('c-taipei', `<div class="state ${cls}"><i></i>${t.ok ? '正常' : '異常'}　<span class="mute">回應 ${t.ms} ms</span></div>
-        <div class="tiles">${tile(num(t.players), '線上人數')}${tile(num(t.rooms), '比賽中房間')}</div>`);
+        <div class="tiles">${tile(num(d.online && d.online.full ? d.online.count : t.players), '線上人數')}${tile(num(t.rooms), '比賽中房間')}</div>`);
     }
-    const o = d.online, lb = d.lobby && !d.lobby.error ? d.lobby : null;
-    const where = new Map((lb ? lb.players : []).map((p) => [p.name, p.status]));   // 台北伺服器知道的：大廳中／房間裡／比賽中
+    const o = d.online;
     if (!o) put('c-online', '<p class="mute">—</p>');
     else if (o.error) put('c-online', fail(o));
-    else put('c-online', `<div class="state ok"><i></i>${num(o.count)} 人登入中　<span class="mute">（大廳、練習、比賽都算）</span></div>
-      <div class="chips">${o.list.map((p) => `<span class="chip"><b>${esc(p.name)}</b><small>Lv${p.lv}・${p.hours} 小時${where.has(p.name) ? '・' + esc(where.get(p.name)) : ''}</small></span>`).join('') || '<span class="mute">沒有人</span>'}</div>`);
+    else put('c-online', `<div class="state ok"><i></i>${num(o.count)} 人在線　<span class="mute">（大廳、練習、比賽都算）</span></div>
+      <div class="chips">${o.list.map((p) => `<span class="chip"><b>${esc(p.name)}</b><small>Lv${p.lv}・${p.hours} 小時${p.st ? '・' + esc(p.st) : ''}</small></span>`).join('') || '<span class="mute">沒有人</span>'}</div>`);
 
     const c = d.lobby;
     if (!c) put('c-chat', '<p class="mute">—</p>');

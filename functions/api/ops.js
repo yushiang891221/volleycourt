@@ -92,21 +92,30 @@ async function errors(env) {
 
 // 12-10 使用者「想要在手機上看遊玩玩家有誰」：登入的人在大廳、練習、比賽時每 60 秒 online_ping（supabase/037）
 //   → player_progress.online_at 在 150 秒內＝現在在線；暱稱另外從 profiles 查（兩張表沒有直接關聯，分兩次查）
-async function online(env) {
-  const since = new Date(Date.now() - 150e3).toISOString();
-  const p = new URLSearchParams({ select: 'user_id,online_at,online_seconds,exp', online_at: `gte.${since}`, order: 'online_at.desc', limit: '400' });
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/player_progress?${p}`, { headers: sb(env), signal: AbortSignal.timeout(6000) });
-  if (!r.ok) throw new Error(`player_progress ${r.status}`);
-  const rows = await r.json();
+// 12-12 使用者「線上人數跟線上玩家人數不一致」：報到紀錄只有「畫面開著」的人，台北算的是「連著」的人 → 兩邊合成一份名單，人數就是名單的長度。
+//   on＝台北給的 [{ id, status }]（台北還沒更新時是 null，只看報到紀錄）
+async function online(env, on) {
+  const now = Date.now(), sel = 'user_id,online_at,online_seconds,exp';
+  const read = async (q) => {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/player_progress?${new URLSearchParams({ select: sel, ...q })}`, { headers: sb(env), signal: AbortSignal.timeout(6000) });
+    if (!r.ok) throw new Error(`player_progress ${r.status}`);
+    return r.json();
+  };
+  const status = new Map((on || []).filter((x) => /^[0-9a-f-]{36}$/i.test(x.id)).map((x) => [x.id, x.status]));
+  const rows = await read({ online_at: `gte.${new Date(now - 150e3).toISOString()}`, order: 'online_at.desc', limit: '400' });
+  const got = new Set(rows.map((x) => x.user_id)), more = [...status.keys()].filter((id) => !got.has(id)), extra = [];
+  for (let i = 0; i < more.length; i += 100) extra.push(...await read({ user_id: `in.(${more.slice(i, i + 100).join(',')})` }));
+  for (const x of extra) { got.add(x.user_id); rows.push({ ...x, away: true }); }
+  for (const id of more) if (!got.has(id)) rows.push({ user_id: id, away: true });   // 連著但還沒有進度資料的新帳號
   const names = new Map();
   for (let i = 0; i < rows.length; i += 100) {
     const ids = rows.slice(i, i + 100).map((x) => x.user_id).join(',');
     const q = await fetch(`${SUPABASE_URL}/rest/v1/profiles?select=id,nickname&id=in.(${ids})`, { headers: sb(env), signal: AbortSignal.timeout(6000) });
     if (q.ok) for (const x of await q.json()) names.set(x.id, x.nickname);
   }
-  const list = rows.map((x) => ({ name: names.get(x.user_id) || '（還沒取名）', lv: Math.floor((x.exp || 0) / 500) + 1, hours: Math.round((x.online_seconds || 0) / 360) / 10 }))
+  const list = rows.map((x) => ({ name: names.get(x.user_id) || '（還沒取名）', lv: Math.floor((x.exp || 0) / 500) + 1, hours: Math.round((x.online_seconds || 0) / 360) / 10, st: (status.get(x.user_id) || '') + (x.away ? '・切到背景' : '') }))
     .sort((a, b) => b.lv - a.lv || a.name.localeCompare(b.name, 'zh-Hant'));
-  return { count: list.length, list };
+  return { count: list.length, list, full: !!on };
 }
 
 // 12-10 使用者「也要可以看到大廳留言」：台北伺服器 /ops（誰在做什麼、房間、大廳留言），用服務金鑰的雜湊當通關碼
@@ -118,7 +127,7 @@ async function taipeiOps(env, token) {
   if (r.status === 403 || r.status === 404) return { error: '台北伺服器還沒更新（沒人比賽時會自動換）' };
   if (!r.ok) throw new Error(`台北 ${r.status}`);
   const d = await r.json();
-  return { players: d.players || [], rooms: d.rooms || [], matches: d.matches ?? null, chats: (d.chats || []).slice(-50).reverse() };
+  return { players: d.players || [], rooms: d.rooms || [], matches: d.matches ?? null, on: Array.isArray(d.on) ? d.on : null, chats: (d.chats || []).slice(-50).reverse() };
 }
 
 // 12-11 使用者「想知道留住多少玩家、多少玩一次就不玩、手機跟電腦留下來的比例」：資料庫裡算好（supabase/045 ops_retention）
@@ -146,13 +155,15 @@ export async function onRequestGet({ request, env }) {
   const hasKey = !!env.SUPABASE_SERVICE_ROLE_KEY;
   const noKey = { error: '沒有 Supabase 金鑰' };
   if (url.searchParams.get('stats') === '1') return json({ at: new Date().toISOString(), retention: hasKey ? await safe(retention(env)) : noKey });
+  const lobbyP = hasKey ? safe(taipeiOps(env, tokenOf(request))) : Promise.resolve(noKey);
   const [tp, prod, day, err, dep, on, lobby] = await Promise.all([
     safe(taipei()), safe(prodVer(origin)),
     hasKey ? safe(today(env)) : noKey,
     hasKey ? safe(errors(env)) : noKey,
     safe(deploys(env)),
-    hasKey ? safe(online(env)) : noKey,
-    hasKey ? safe(taipeiOps(env, tokenOf(request))) : noKey
+    hasKey ? safe(lobbyP.then((l) => online(env, l.on || null))) : noKey,
+    lobbyP
   ]);
+  if (lobby.on) delete lobby.on;   // 帳號編號不往外送
   return json({ at: new Date().toISOString(), taipei: tp, prod, today: day, errors: err, deploys: dep, online: on, lobby });
 }
