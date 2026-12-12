@@ -281,7 +281,7 @@ function updateReplay(dt) {
     }
     tr.T.pts = out;
     // 光圈：重播也畫（以前重播沒有光圈，光帶前端是平平切掉的一截，看起來不是圓的）
-    tr.halo.visible = out.length > 1; if (tr.halo.visible) { tr.halo.position.copy(out[out.length - 1].p); tr.halo.scale.setScalar(2 * TRAIL.haloR); tr.halo.material.opacity = clamp((tr.halo.position.distanceTo(camera.position) - 0.5) / 1.5, 0, 1) * 0.9; }
+    tr.halo.visible = out.length > 1; if (tr.halo.visible) { tr.halo.position.copy(out[out.length - 1].p); tr.halo.scale.setScalar(2 * TRAIL.haloR * ballFarK(tr.halo.position.distanceTo(camera.position))); tr.halo.material.opacity = clamp((tr.halo.position.distanceTo(camera.position) - 0.5) / 1.5, 0, 1) * 0.9; }
     vbTrailBuild(tr.T, tr.glow, TRAIL.haloR, 0.85, 0, RP.t * 1000, true);
     vbTrailBuild(tr.T, tr.core, TRAIL.haloR * 0.45, 0.2, 0.15, RP.t * 1000, true);
   }

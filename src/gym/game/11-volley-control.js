@@ -241,7 +241,7 @@ function vbHaloSprite(col) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: vbHaloTex(), color: col, transparent: true, depthWrite: false, toneMapped: false }));
   sp.renderOrder = 13; sp.visible = false; sp.userData.noPick = true; scene.add(sp);
   // 2026-11-19 使用者回報光圈一格一格跳、沒跟到球：連線時畫面上的球是平滑過的位置（vmWireRender），光圈以前用物理位置；改成畫光圈前直接對到這一格球畫的位置
-  sp.onBeforeRender = function () { const m = this.userData.ballMesh, P = m && m.userData.drawAt; if (P && m.userData.drawF === frameNo) { this.position.copy(P); this.updateMatrixWorld(); this.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, this.matrixWorld); } };
+  sp.onBeforeRender = function () { const m = this.userData.ballMesh, P = m && m.userData.drawAt; if (P && m.userData.drawF === frameNo) { this.position.copy(P); this.updateMatrixWorld(); const k = m.userData.drawK || 1; if (k > 1) { const e = this.matrixWorld.elements; for (const i of [0, 1, 2, 4, 5, 6, 8, 9, 10]) e[i] *= k; } /* 手機遠處的球畫大：光圈一起放大 */ this.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, this.matrixWorld); } };
   return sp;
 }
 function vbTrailMesh(add, cap) {
