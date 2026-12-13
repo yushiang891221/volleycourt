@@ -95,6 +95,8 @@ html.po-hud #lobby-shell .chat.is-collapsed .messages > :not(:nth-last-child(-n+
 html.po-hud #lobby-shell .chat.is-collapsed .messages > :nth-last-child(-n+2) { display: block !important; }
 html.po-hud #lobby-shell .chat .messages { max-height: none; margin: 0; padding: 0 !important; border: 0 !important; background: none !important; font-size: 13px; line-height: 1.5; color: #FFF4DF; text-shadow: 1px 1px 0 rgba(0, 0, 0, .6); overflow: hidden; }
 html.po-hud #lobby-shell .chat .messages p { margin: 1px 0; padding: 0; background: none !important; border: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 12-14 使用者「我的字都看不清楚了」：留言板展開時上面那行的 background:none 把管理員的黃底蓋掉，剩深藍字配深色底 */
+html.po-hud #lobby-shell .chat .messages p.gm { margin: 4px 0; padding: 2px 8px; border-radius: 3px; background: #FFB81C !important; color: #0B1B3A; text-shadow: none; box-shadow: none; }
 html.po-hud #lobby-shell .chat.hud-chat-open { width: auto; height: auto !important; max-height: 360px; margin: 0 !important; display: flex !important; flex-direction: column; background: var(--hud-glass-2) !important; cursor: default; }
 html.po-hud #lobby-shell .chat.hud-chat-open .messages { max-height: 230px; overflow-y: auto; }
 html.po-hud #lobby-shell .chat.hud-chat-open .messages p { white-space: normal; }

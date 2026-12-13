@@ -61,8 +61,8 @@
     log.replaceChildren();
     for (const m of box[ch]) {
       const row = document.createElement('p'); row.className = 'room-chat-line' + (m.mine ? ' self' : '') + (m.gm ? ' gm' : '');
-      const b = document.createElement('b'); b.textContent = (m.gm ? '📢 管理員 ' : '') + (m.mine ? '你' : m.name);
-      row.append(b, document.createTextNode(m.text)); log.append(row);
+      const b = document.createElement('b'); b.textContent = m.gm ? '📢 公告' : m.mine ? '你' : m.name;
+      row.append(b, document.createTextNode(m.gm ? m.text.slice(4) : m.text)); log.append(row);
     }
     if (!box[ch].length) { const p = document.createElement('p'); p.className = 'rc-empty'; p.textContent = '還沒有人說話'; log.append(p); }
     log.scrollTop = log.scrollHeight;
@@ -116,7 +116,7 @@
   // 大廳：js/game-lobby.js 轉過來（history＝剛連上的最近 50 則、chat＝新的一則）
   function lobbyHook(e) {
     if (!panel && api) build();
-    const me = window.VBLobby?.id, conv = c => ({ name: bad(clean(c.name, 12)) || '球友', text: bad(clean(c.text, 200)), mine: c.id === me, gm: !!c.gm });   // 12-11 gm＝管理員留言（伺服器標的）
+    const me = window.VBLobby?.id, conv = c => ({ name: bad(clean(c.name, 12)) || '球友', text: bad(clean(c.text, 200)), mine: c.id === me, gm: !!c.gm && String(c.text).startsWith('【公告】') });   // 12-11 gm＝管理員留言（伺服器標的）；12-14 使用者：只有「/公告」發的才顯眼，一般打字跟大家一樣
     if (e.k === 'history') { box.lobby = (e.list || []).map(conv).filter(m => m.text).slice(-50); if (opened && ch === 'lobby') drawLog(); }
     else if (e.k === 'chat' && e.chat) { const m = conv(e.chat); if (m.text) add('lobby', m); }
     else if (e.k === 'error' && e.reason) api?.notice(e.reason);
