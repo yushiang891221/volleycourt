@@ -1937,11 +1937,11 @@ export function createGameCore(S = {}) {
   function vbAudioEvent(...a) { return S.vbAudioEvent ? S.vbAudioEvent(...a) : undefined; }
   const VM = { on: false, host: false, c: null, sg: 1, to: 7, sc: [0, 0], phase: 'idle', srvTeam: 0, srvIdx: [0, 0], team: [[], []], ai: new Map(), ball: null, touch: { team: -1, n: 0, last: null }, poss: [null, null], t: 0, next: null, sendT: 0, srvSeq: 0, names: {} };
   const VM_LEVELS = {
-    1: { name: '新手', speed: 4.2, react: 0.21, passErr: 0.45, setErr: 0.2, spike: [14, 19], out: 0.09, net: 0.05, tip: 0.2, miss: 0.2, block: 0.85, blockSkill: 0.7, judge: 0.27, serve: { jump: 0.333, jfloat: 0.333, float: 0.333 }, sweet: 0.3, flat: 0.1 },
-    2: { name: '球友', speed: 4.7, react: 0.17, passErr: 0.32, setErr: 0.15, spike: [17, 22], out: 0.055, net: 0.035, tip: 0.2, miss: 0.11, block: 0.9, blockSkill: 0.75, judge: 0.22, serve: { jump: 0.37, jfloat: 0.37, float: 0.26 }, sweet: 0.4, flat: 0.2 },
-    3: { name: '高手', speed: 5, react: 0.13, passErr: 0.25, setErr: 0.11, spike: [20, 26], out: 0.03, net: 0.018, tip: 0.2, miss: 0.06, block: 0.95, blockSkill: 0.85, judge: 0.17, serve: { jump: 0.41, jfloat: 0.41, float: 0.18 }, sweet: 0.55, flat: 0.35 },
-    4: { name: '校隊', speed: 5, react: 0.09, passErr: 0.16, setErr: 0.085, spike: [20, 26], out: 0.017, net: 0.009, tip: 0.2, miss: 0.03, block: 1, blockSkill: 0.95, judge: 0.09, serve: { jump: 0.45, jfloat: 0.45, float: 0.1 }, sweet: 0.7, flat: 0.45 },
-    5: { name: '企聯', pro: true, speed: 5.6, react: 0.06, passErr: 0.08, setErr: 0.045, spike: [25, 30], out: 0.006, net: 0.003, tip: 0.2, miss: 0.01, block: 1, blockSkill: 1, judge: 0.04, serve: { jump: 0.49, jfloat: 0.49, float: 0.02 }, sweet: 0.8, flat: 0.55 },   /* 寫在表裡面：伺服器版比賽核心只抄宣告，以前另外一行 VM_LEVELS[5] = … 沒被抄過去，伺服器裁判的企聯其實是球友強度 */
+    1: { name: '新手', speed: 4.2, react: 0.3, passErr: 0.22, setErr: 0.11, spike: [12, 15], out: 0.03, net: 0.015, tip: 0.15, miss: 0.04, block: 0.85, blockSkill: 0.4, judge: 0.75, aim: 0, serve: { jump: 0, jfloat: 0, float: 0.3 }, sweet: 0.05, flat: 0 },
+    2: { name: '球友', speed: 4.5, react: 0.23, passErr: 0.19, setErr: 0.1, spike: [15.5, 20], out: 0.024, net: 0.012, tip: 0.17, miss: 0.035, block: 0.9, blockSkill: 0.6, judge: 0.5, aim: 0.15, serve: { jump: 0.1, jfloat: 0.2, float: 0.4 }, sweet: 0.2, flat: 0.15 },
+    3: { name: '高手', speed: 4.8, react: 0.165, passErr: 0.16, setErr: 0.085, spike: [19, 24], out: 0.02, net: 0.01, tip: 0.19, miss: 0.03, block: 0.95, blockSkill: 0.8, judge: 0.25, aim: 0.45, serve: { jump: 0.3, jfloat: 0.35, float: 0.25 }, sweet: 0.45, flat: 0.3 },
+    4: { name: '校隊', speed: 5.1, react: 0.11, passErr: 0.12, setErr: 0.065, spike: [22, 27], out: 0.013, net: 0.007, tip: 0.2, miss: 0.02, block: 1, blockSkill: 0.92, judge: 0.11, aim: 0.8, serve: { jump: 0.42, jfloat: 0.43, float: 0.13 }, sweet: 0.62, flat: 0.43 },
+    5: { name: '企聯', pro: true, speed: 5.6, react: 0.06, passErr: 0.08, setErr: 0.045, spike: [25, 30], out: 0.006, net: 0.003, tip: 0.2, miss: 0.01, block: 1, blockSkill: 1, judge: 0.04, aim: 1, serve: { jump: 0.49, jfloat: 0.49, float: 0.02 }, sweet: 0.8, flat: 0.55 },   /* 寫在表裡面：伺服器版比賽核心只抄宣告，以前另外一行 VM_LEVELS[5] = … 沒被抄過去，伺服器裁判的企聯其實是球友強度 */
   };
   function vmLevelAt(lv) {
     if (!Number.isFinite(lv) || lv < 0.5 || lv > 5) return null;

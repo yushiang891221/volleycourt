@@ -1,7 +1,10 @@
 // WEB-030 積分加減（規則見 docs/企劃-積分天梯與快速配對.md 第四節）
-// 分數放大 5 倍的 Elo：預期勝率 E = 1/(1+10^((對方−我方)/2000))，加減 K×(結果−E)，K=100（一場最多 ±100）。
+// Elo：預期勝率 E = 1/(1+10^((對方−我方)/2000))，加減 K×(結果−E)。
+// 2026-12-13 使用者「加減分只能在 15～30 之間」：K=45（同實力 ±23），比分接近、表現、打折全部算完後一律收在 15～30
+//   例外只有本來就不算分的：4500 以上打贏全電腦 0 分、斷線但隊伍贏 0 分、隊友棄權不動、保段盾牌停在底分、分數最低 0
 import { aiRatingFor } from './matchmaker.mjs';
-export const K = 100, SCALE = 2000, AI_FARM_CAP = 4500;
+export const K = 45, MIN_DELTA = 15, MAX_DELTA = 30, BOT_K = 100, SCALE = 2000, AI_FARM_CAP = 4500;   // BOT_K：電腦帳號自己的天梯（玩家看不到），不受 15～30 限制
+const inRange = d => Math.max(MIN_DELTA, Math.min(MAX_DELTA, Math.round(d)));   // d：加減多少（正數）
 
 // teams：[[{ player, rating }…], [{…}]]（只有真人）；n：每隊人數；lv：AI 等級；winner：0／1；left：中途離開的帳號（算輸）
 // 回傳 [{ player, team, before, delta, after, won }]
@@ -21,15 +24,14 @@ export function rankedChanges({ teams, n, lv, winner, left = [], sets = null, sc
       let delta;
       if (won) {
         delta = K * (1 - E);
-        if (moreHumans) delta *= 0.7;                          // 真人比較多的一隊贏了加分打 7 折
-        delta = Math.max(1, Math.round(delta));                // 贏了最少 +1
+        if (moreHumans && !oppAllAI) delta *= 0.7;             // 真人比較多的一隊贏了加分打 7 折（2026-12-13：對面全是電腦不打折，不然同實力也是贏 +35、輸 -50）
+        delta = inRange(delta);
         if (oppAllAI && p.rating >= AI_FARM_CAP) delta = 0;    // 4500 以上打贏全 AI 不加分
       } else {
         const need = Array.isArray(sets) ? Math.max(...sets) : 0, got = need > 1 && !left.includes(p.player) && winner !== t ? Math.min(sets[t], need - 1) : 0;
         const close = !Array.isArray(sets) && Array.isArray(sc) && sc[winner] > 0 && !left.includes(p.player) && winner !== t ? Math.max(0, Math.min(1, (sc[t] / sc[winner] - 0.5) / 0.5)) : 0;
-        delta = -Math.max(1, Math.round(K * E * (1 - 0.4 * got / Math.max(1, need - 1)) * (1 - 0.4 * close)));   // 輸了扣 K×E；中離的人就算隊伍贏了也算輸、也不補
+        delta = -inRange(K * E * (1 - 0.4 * got / Math.max(1, need - 1)) * (1 - 0.4 * close));   // 輸了扣 K×E；中離的人就算隊伍贏了也算輸、也不補
       }
-      delta = Math.max(-100, Math.min(100, delta));
       out.push({ player: p.player, team: t, before: p.rating, delta, after: Math.max(0, p.rating + delta), won });
     }
   }
@@ -47,6 +49,5 @@ export function perfFactor(rt, teamAvg) {
 }
 export function perfDelta(delta, won, f) {
   if (!f || !delta) return delta;
-  const d = won ? Math.max(1, Math.round(delta * (1 + f))) : -Math.max(1, Math.round(-delta * (1 - f)));
-  return Math.max(-100, Math.min(100, d));
+  return won ? inRange(delta * (1 + f)) : -inRange(-delta * (1 - f));
 }

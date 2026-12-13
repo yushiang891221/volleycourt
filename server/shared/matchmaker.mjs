@@ -8,8 +8,8 @@ export const RANKED_RULES = { to: 15, bestOf: 1 };            // 積分賽固定
 // 積分 → AI 實力（小數＝兩級之間內插）：1＝新手、2＝球友、3＝高手、4＝校隊、5＝企聯；1 以下＝比新手還弱的「菜鳥」。
 // 2026-12-06 使用者：玩家 1000 分開始幾乎全輸（新手電腦 0:15、3:15），掉到 0 分對最弱的電腦還是輸 → 整條往下調：
 //   0 分 -1（最菜）、1000 分 0（菜鳥）、2000 分 1（新手）、3000 分 1.7、5000 分 3（高手）、8000 校隊、10000 企聯。
-// 一場最多 ±100 分，所以兩邊（含電腦）的強度會跟著分數一點一點往上。
-export const AI_CURVE = [[0, 1], [1000, 2], [2000, 2.5], [3000, 3], [5000, 3.5], [8000, 4], [10000, 5]];
+// 一場 ±15～30 分，所以兩邊（含電腦）的強度會跟著分數一點一點往上。
+export const AI_CURVE = [[0, 1], [2000, 1.5], [4000, 2], [5200, 2.5], [6800, 3], [7900, 3.5], [8900, 4], [10000, 5]];   // 2026-12-13 使用者「照他分數該有的實力重調」：每半級 2 對 2 對打 60 場量出差距，照比例排到 0～10000（以前 3000 分就遇到高手、3000～8000 只差一級）
 function interp(x, a, b) {
   const C = AI_CURVE;
   if (x <= C[0][a]) return C[0][b];
@@ -21,8 +21,22 @@ export function rookieFor(rating) { const e = interp(Number.isFinite(rating) ? r
 // 2026-12-11 使用者：真人的電腦隊友高一階（只限對手全是電腦）：新手以下／新手→球友、球友→高手、高手→校隊、校隊→校隊、企聯→企聯
 //   真人強度＝aiLevelFor(積分)，取整數那一階查表；隊友強度不低於真人自己（校隊 4.5 還是 4.5）
 export const AI_MATE_UP = { 1: 2, 2: 3, 3: 4, 4: 4, 5: 5 };
-export function mateLevelFor(rating) { const lv = aiLevelFor(rating), tier = Math.max(1, Math.min(5, Math.floor(lv + 1e-9))); return Math.max(lv, AI_MATE_UP[tier] ?? lv); }
+//   2026-12-13：兩階之間照比例接起來——以前取整數，2900 分（2.95 級）的隊友只有 3 級、跟對手一樣強，等於沒加強
+export function mateLevelFor(rating) { const lv = aiLevelFor(rating), tier = Math.max(1, Math.min(5, Math.floor(lv + 1e-9))), up = k => AI_MATE_UP[k] ?? k, a = up(tier), b = up(Math.min(5, tier + 1)); return Math.max(lv, Math.round((a + (b - a) * (lv - tier)) * 20) / 20); }
 export function aiRatingFor(lv) { return Math.round(interp(Number.isFinite(lv) ? lv : 1, 1, 0)); }   // 電腦算積分時當作幾分（只有強度、沒有對應積分時才用）
+// 2026-12-13 使用者「電腦的分數跟強度沒什麼關聯」「輸一場扣超多、贏一場加超少」：電腦的三個數字一起算，開房、排隊名單、結算都用這裡的
+//   rating＝名單上顯示的分數、lv＝實際強度（就是這個分數換算的）、calc＝結算時當作幾分
+//   - 一般（對手、或對面有真人時的隊友）：以那一隊該有的分數 target 為準，照帳號在電腦天梯上的高低散開最多 ±BOT_SPREAD；三個數字一致
+//   - boost（對手全是電腦時，真人的隊友高一階）：顯示和強度是高一階的；結算當作跟真人同分——送的幫手不算進隊伍平均，
+//     以前算進去（3000 分的人配 8000 分的隊友）系統當你一定贏，贏 +4、輸 -95
+export const BOT_SPREAD = 150;
+export function botSeats(target, boost, ladder) {
+  const me = Math.round(target), base = boost ? Math.max(me, aiRatingFor(mateLevelFor(target))) : me, mean = ladder.reduce((s, v) => s + v, 0) / Math.max(1, ladder.length);
+  return ladder.map(v => {
+    const rating = Math.max(boost ? me : 0, Math.round(base + Math.max(-BOT_SPREAD, Math.min(BOT_SPREAD, v - mean))));
+    return { rating, lv: aiLevelFor(rating), calc: boost ? me : rating };
+  });
+}
 const windowFor = s => s < 5 ? 500 : s < 10 ? 1000 : s < 15 ? 2000 : Infinity;   // 分數範圍隨等待時間放寬
 const avg = ps => ps.reduce((n, p) => n + (Number.isFinite(p.rating) ? p.rating : 500), 0) / Math.max(1, ps.length);
 

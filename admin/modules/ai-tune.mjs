@@ -38,6 +38,7 @@ export const FIELDS = [
   { k: 'block', name: '後排站位', unit: '%', pct: true, min: 0, max: 1, step: 0.01, tip: '12-06 起電腦一定會攔網（等級只影響攔得準不準＝攔網判斷），這一項已經不是攔網機率：只影響 2 打 2 後排防守站多深（80% 以上站 5.5 m，以下站 6 m）。' },
   { k: 'blockSkill', name: '攔網判斷', unit: '', min: 0, max: 1, step: 0.01, tip: '攔網時機和位置準不準（1＝最準）。' },
   { k: 'judge', name: '找空位誤判', unit: '', min: 0, max: 1.5, step: 0.01, tip: '扣球時看攔網手、找空位的判斷雜訊。越小越會打空檔。' },
+  { k: 'aim', name: '找空檔能力', unit: '', min: 0, max: 1, step: 0.05, tip: '扣球、發球會不會挑對面沒人的地方打、會不會換線繞過攔網、能打多斜。0＝完全不看隨便打進場內，1＝最會找洞。' },
   { k: 'jump', name: '跳發比例', unit: '%', pct: true, min: 0, max: 1, step: 0.01, tip: '發球時用跳發（強力）的比例。' },
   { k: 'jfloat', name: '跳飄比例', unit: '%', pct: true, min: 0, max: 1, step: 0.01, tip: '發球時用跳飄的比例。' },
   { k: 'float', name: '站飄比例', unit: '%', pct: true, min: 0, max: 1, step: 0.01, tip: '發球時用站著飄球的比例。剩下的就是一般發球。' },

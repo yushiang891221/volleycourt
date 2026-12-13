@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, '..');
   const { perfFactor, perfDelta, rankedChanges } = await imp('server/shared/elo.mjs');
   const { settleRanked } = await imp('server/shared/ranked-result.mjs');
   assert.equal(perfFactor(53, 50), 0, '差 5 分內照常'); assert.equal(perfFactor(80, 50), 0.3); assert.equal(perfFactor(20, 50), -0.3); assert.equal(perfFactor(65, 50), 0.15);
-  assert.equal(perfDelta(50, true, 0.3), 65); assert.equal(perfDelta(-50, false, 0.3), -35, '表現好輸了少扣'); assert.equal(perfDelta(-50, false, -0.3), -65); assert.equal(perfDelta(50, true, -0.3), 35);
+  assert.equal(perfDelta(23, true, 0.3), 30); assert.equal(perfDelta(-23, false, 0.3), -16, '表現好輸了少扣'); assert.equal(perfDelta(-23, false, -0.3), -30); assert.equal(perfDelta(23, true, -0.3), 16);
   assert.equal(perfDelta(0, true, 0.3), 0, '4500 以上打全 AI 不加分照舊');
   const p = (player, rating) => ({ player, rating });
   const by = (c, id) => c.find(x => x.player === id).delta;

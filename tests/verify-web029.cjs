@@ -11,10 +11,25 @@ const { pathToFileURL } = require('node:url');
   const step = (mm, sec) => { const out = []; for (let i = 0; i < sec; i++) { t += 1000; out.push(...mm.tick()); } return out; };
   const humans = m => m.teams.map(x => x.length);
 
-  // AI 強度照積分內插（2026-12-06 往下調）：2000 以下都是新手（1）再加菜鳥程度（0 分 1、1000 分 0.5、2000 分 0）、3000 1.7、5000 高手、8000 校隊、10000 以上企聯；0.05 級一格
-  assert.equal(M.aiLevelFor(0), 1); assert.equal(M.aiLevelFor(1000), 1); assert.equal(M.aiLevelFor(2000), 1); assert.equal(M.aiLevelFor(3000), 1.7); assert.equal(M.aiLevelFor(9000), 4.5); assert.equal(M.aiLevelFor(20000), 5);
-  assert.equal(M.rookieFor(0), 1); assert.equal(M.rookieFor(1000), 0.5); assert.equal(M.rookieFor(2000), 0); assert.equal(M.rookieFor(5000), 0);
-  assert.equal(M.aiRatingFor(3), 5000); assert.equal(M.aiRatingFor(M.aiLevelFor(6500)), 6500);
+  // AI 強度照積分內插（曲線使用者會在管理平台調，所以照 AI_CURVE 本身檢查，不寫死數字）
+  for (const [r, lv] of M.AI_CURVE) { assert.equal(M.aiLevelFor(r), Math.max(1, lv)); assert.equal(M.aiRatingFor(lv), r); }
+  for (let r = 100, last = 0; r <= 12000; r += 100) { const lv = M.aiLevelFor(r); assert.ok(lv >= last, '分數越高電腦越強'); last = lv; }
+  // 電腦隊友高一階：不比真人弱、分數越高不會反而變弱
+  for (let r = 0, last = 0; r <= 12000; r += 100) { const lv = M.mateLevelFor(r); assert.ok(lv >= M.aiLevelFor(r) && lv >= last && lv <= 5); last = lv; }
+
+  // 2026-12-13 使用者「電腦的分數跟強度沒什麼關聯」：名單分數＝實際強度＝算分；帳號自己的天梯分數再怎麼亂，也只在目標上下 150
+  for (const target of [0, 500, 3000, 6000]) for (const x of M.botSeats(target, false, [200, 9000, 2500])) {
+    assert.ok(Math.abs(x.rating - target) <= M.BOT_SPREAD); assert.equal(x.lv, M.aiLevelFor(x.rating)); assert.equal(x.calc, x.rating);
+  }
+  assert.deepEqual(M.botSeats(3000, false, [9000]).map(x => x.rating), [3000]);
+  // 2026-12-13 使用者「輸一場扣超多、贏一場加超少」：對手全是電腦、隊友高一階時，隊友不算進隊伍平均 → 同實力贏 +23、輸 -23
+  const { rankedChanges } = await import(pathToFileURL(path.join(__dirname, '..', 'server', 'shared', 'elo.mjs')).href);
+  for (const n of [2, 6]) for (const r of [500, 1000, 2900, 3000, 4000]) {
+    const mates = M.botSeats(r, true, Array(n - 1).fill(1234)), foes = M.botSeats(r, false, Array(n).fill(7777));
+    assert.ok(mates.every(x => x.lv > foes[0].lv && x.rating > r), '隊友比對手強、分數也寫得比較高');
+    const play = (winner, sc) => rankedChanges({ teams: [[{ player: 'a', rating: r }], []], n, lv: 3, winner, sc, aiRatings: [mates.map(x => x.calc), foes.map(x => x.calc)] })[0].delta;
+    assert.equal(play(0, [15, 8]), 23); assert.equal(play(1, [7, 15]), -23); assert.equal(play(1, [13, 15]), -16);
+  }
   assert.deepEqual(M.RANKED_RULES, { to: 15, bestOf: 1 });
 
   // 單人 2v2，沒人 → 15 秒後 AI 補位

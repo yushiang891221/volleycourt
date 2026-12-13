@@ -8,25 +8,34 @@ const { pathToFileURL } = require('node:url');
   const p = (player, rating) => ({ player, rating });
   const by = (list, who) => list.find(c => c.player === who);
 
-  // 實力相當：贏 +50、輸 -50
+  // 實力相當：贏 +23、輸 -23
   let c = rankedChanges({ teams: [[p('a', 1500), p('b', 1500)], [p('c', 1500), p('d', 1500)]], n: 2, lv: 3, winner: 0 });
-  assert.equal(by(c, 'a').delta, 50); assert.equal(by(c, 'c').delta, -50); assert.equal(by(c, 'c').won, false);
+  assert.equal(by(c, 'a').delta, 23); assert.equal(by(c, 'c').delta, -23); assert.equal(by(c, 'c').won, false);
 
-  // 打贏強很多的接近 +100、打贏弱很多的最少 +1；一場不超過 100
+  // 一場只會加減 15～30（2026-12-13 使用者）：打贏強很多的 +30、打贏弱很多的 +15
   c = rankedChanges({ teams: [[p('a', 1000)], [p('c', 9000)]], n: 1, lv: 3, winner: 0 });
-  assert.ok(by(c, 'a').delta >= 99 && by(c, 'a').delta <= 100); assert.ok(by(c, 'c').delta <= -99);
+  assert.equal(by(c, 'a').delta, 30); assert.equal(by(c, 'c').delta, -30);
   c = rankedChanges({ teams: [[p('a', 9000)], [p('c', 1000)]], n: 1, lv: 3, winner: 0 });
-  assert.equal(by(c, 'a').delta, 1); assert.equal(by(c, 'c').delta, -1);
+  assert.equal(by(c, 'a').delta, 15); assert.equal(by(c, 'c').delta, -15);
+  // 分數差、人數、比分、局數、中離、表現怎麼組合，都不會跑出 15～30
+  const { perfDelta } = await import(pathToFileURL(path.join(__dirname, '..', 'server', 'shared', 'elo.mjs')).href);
+  for (const a of [0, 500, 3000, 4400, 9000]) for (const b of [0, 2500, 10000]) for (const winner of [0, 1]) for (const sc of [[15, 0], [15, 13], [0, 15], [13, 15]]) for (const foes of [[], [p('c', b)]]) for (const left of [[], ['a']]) for (const f of [-0.3, 0, 0.3]) {
+    if ((sc[0] > sc[1] ? 0 : 1) !== winner) continue;
+    for (const x of rankedChanges({ teams: [[p('a', a)], foes], n: 2, lv: 3, winner, sc, left, aiRatings: [[a], [b, b]] })) {
+      const d = perfDelta(x.delta, x.won, f); if (!d && x.before >= 4500 && !foes.length) continue;
+      assert.ok(Math.abs(d) >= 15 && Math.abs(d) <= 30 && (d > 0) === x.won, `超出 15～30：${d}`);
+    }
+  }
 
-  // 隊伍分數含 AI：AI 的分數＝它的強度對應的積分（1.25 級＝1500 分）；1000 分的人＋AI（平均 1250）對兩個 AI（1500）→ 預期勝率低、加得多；但真人比較多（1 對 0）打 7 折
+  // 隊伍分數含 AI：AI 的分數＝它的強度對應的積分（1.25 級＝1500 分）；1000 分的人＋AI（平均 1250）對兩個 AI（1500）→ 預期勝率低、加得多；對面全是電腦不打 7 折（2026-12-13）
   c = rankedChanges({ teams: [[p('a', 1000)], []], n: 2, lv: 1.25, winner: 0, aiRatings: [[1500], [1500, 1500]] });   /* 2026-12-06 AI_CURVE 改了，直接指定 AI 1500 分 */
   const E = 1 / (1 + 10 ** ((1500 - 1250) / 2000));
-  assert.equal(by(c, 'a').delta, Math.round(100 * (1 - E) * 0.7));
+  assert.equal(by(c, 'a').delta, Math.round(45 * (1 - E)));
 
   // 真人比較多的一隊贏了打 7 折
   const fair = rankedChanges({ teams: [[p('a', 1500), p('b', 1500)], [p('c', 1500), p('d', 1500)]], n: 2, lv: 3, winner: 0 });
   const more = rankedChanges({ teams: [[p('a', 1500), p('b', 1500)], [p('c', 1500)]], n: 2, lv: 1.25, winner: 0, aiRatings: [[], [1500]] });
-  assert.equal(by(more, 'a').delta, Math.round(by(fair, 'a').delta * 0.7));
+  assert.equal(by(more, 'a').delta, Math.round(45 * 0.5 * 0.7));
 
   // 4500 以上打贏全 AI 不加分；輸了照扣
   c = rankedChanges({ teams: [[p('a', 4600)], []], n: 2, lv: 5, winner: 0 });
@@ -41,14 +50,14 @@ const { pathToFileURL } = require('node:url');
   // 多局輸了但有贏局：少扣一點（三戰兩勝 1:2 少扣 40%）；0:2 照扣；中離的人不補
   const zero = rankedChanges({ teams: [[p('a', 1500)], [p('c', 1500)]], n: 1, lv: 1.25, winner: 1, sets: [0, 2] });
   const one = rankedChanges({ teams: [[p('a', 1500)], [p('c', 1500)]], n: 1, lv: 1.25, winner: 1, sets: [1, 2] });
-  assert.equal(by(zero, 'a').delta, -50); assert.equal(by(one, 'a').delta, -30); assert.equal(by(one, 'c').delta, 50);
-  assert.equal(by(rankedChanges({ teams: [[p('a', 1500)], [p('c', 1500)]], n: 1, lv: 1.25, winner: 1, sets: [1, 2], left: ['a'] }), 'a').delta, -50);
+  assert.equal(by(zero, 'a').delta, -23); assert.equal(by(one, 'a').delta, -15); assert.equal(by(one, 'c').delta, 23);
+  assert.equal(by(rankedChanges({ teams: [[p('a', 1500)], [p('c', 1500)]], n: 1, lv: 1.25, winner: 1, sets: [1, 2], left: ['a'] }), 'a').delta, -23);
 
   // 只打一局：輸得接近少扣（13:15 少扣約 29%、7:15 照扣、平分領先到 24:26 最多少扣約 34%）；贏的一方照加
   const lose = sc => by(rankedChanges({ teams: [[p('a', 1500)], [p('c', 1500)]], n: 1, lv: 1.25, winner: 1, sc }), 'a').delta;
-  assert.equal(lose([7, 15]), -50); assert.equal(lose([3, 15]), -50); assert.equal(lose([13, 15]), -35); assert.equal(lose([24, 26]), -33);
-  assert.equal(by(rankedChanges({ teams: [[p('a', 1500)], [p('c', 1500)]], n: 1, lv: 1.25, winner: 1, sc: [13, 15] }), 'c').delta, 50);
-  assert.equal(by(rankedChanges({ teams: [[p('a', 1500)], [p('c', 1500)]], n: 1, lv: 1.25, winner: 1, sc: [13, 15], left: ['a'] }), 'a').delta, -50);
+  assert.equal(lose([7, 15]), -23); assert.equal(lose([3, 15]), -23); assert.equal(lose([13, 15]), -16); assert.equal(lose([24, 26]), -15);
+  assert.equal(by(rankedChanges({ teams: [[p('a', 1500)], [p('c', 1500)]], n: 1, lv: 1.25, winner: 1, sc: [13, 15] }), 'c').delta, 23);
+  assert.equal(by(rankedChanges({ teams: [[p('a', 1500)], [p('c', 1500)]], n: 1, lv: 1.25, winner: 1, sc: [13, 15], left: ['a'] }), 'a').delta, -23);
 
   // 分數最低 0
   c = rankedChanges({ teams: [[p('a', 20)], [p('c', 20)]], n: 1, lv: 3, winner: 1 });
@@ -78,9 +87,10 @@ const { pathToFileURL } = require('node:url');
   r = await settleRanked({ code: 'ROOMY', rk, d: { sc: [25, 20], team: [['qa', 'qb'], ['qc', 'ai1']] }, present: new Set(['qa', 'qc']), ratingsOf, reportMatch });
   assert.equal(r.list.qa.won, true); assert.equal(r.list.qb.delta, 0, '斷線但隊伍贏：0 分'); assert.equal(r.list.qb.after, 1500); assert.equal(r.list.qb.placed, 0, '場數不加');
   assert.ok(!sent.ch.some(x => x.player === 'B'), '0 分的人不寫進資料庫'); assert.equal(r.changes.length, 2);
-  r = await settleRanked({ code: 'ROOMY2', rk, d: { sc: [20, 25], team: [['qa', 'qb'], ['qc', 'ai1']] }, present: new Set(['qa', 'qc']), ratingsOf, reportMatch });
+  // 電腦 1500 分、兩隊一樣強（弱隊輸給強隊本來就只扣下限 15，比不出差別）
+  r = await settleRanked({ code: 'ROOMY2', rk, botRating: () => 1500, d: { sc: [20, 25], team: [['qa', 'qb'], ['qc', 'ai1']] }, present: new Set(['qa', 'qc']), ratingsOf, reportMatch });
   const fullLoss = r.list.qb.delta;
-  r = await settleRanked({ code: 'ROOMY3', rk, d: { sc: [20, 25], team: [['qa', 'qb'], ['qc', 'ai1']] }, present: new Set(['qa', 'qb', 'qc']), ratingsOf, reportMatch });
+  r = await settleRanked({ code: 'ROOMY3', rk, botRating: () => 1500, d: { sc: [20, 25], team: [['qa', 'qb'], ['qc', 'ai1']] }, present: new Set(['qa', 'qb', 'qc']), ratingsOf, reportMatch });
   assert.ok(fullLoss < 0 && fullLoss < r.list.qb.delta, '斷線而且隊伍輸：照中離扣（不因比分接近少扣）');
   // 只有一個真人、斷線、電腦幫他打贏：沒有要寫的，不叫資料庫（以前空清單會被資料庫拒絕）
   sent = null;

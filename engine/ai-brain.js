@@ -14,10 +14,10 @@ export const STYLES = [
   { name: '全能型', s: {} },
   { name: '重砲手', s: { spike: 0.3, serve: 0.15, pass: -0.25, set: -0.2 } },
   { name: '銅牆', s: { block: 0.35, read: 0.1, speed: -0.15, serve: -0.3 } },
-  { name: '防守大師', s: { pass: 0.3, speed: 0.15, spike: -0.25, block: -0.2 } },
+  { name: '防守大師', s: { pass: 0.3, speed: 0.15, react: 0.05, spike: -0.15, block: -0.15, serve: -0.2 } },
   { name: '舉球手', s: { set: 0.35, read: 0.15, spike: -0.3, block: -0.2 } },
   { name: '發球機', s: { serve: 0.4, spike: 0.05, pass: -0.2, block: -0.25 } },
-  { name: '快腿', s: { speed: 0.25, react: 0.15, block: -0.2, spike: -0.2 } },
+  { name: '快腿', s: { speed: 0.25, react: 0.1, block: -0.2, spike: -0.15, pass: -0.1, set: 0.1 } },
   { name: '老江湖', s: { read: 0.3, react: 0.1, speed: -0.2, serve: -0.2 } },
 ];
 
@@ -50,6 +50,7 @@ export function applyCard(L, card) {
     sweet: cl((L.sweet || 0) + 0.15 * g('spike'), 0, 1),
     blockSkill: cl(L.blockSkill + 0.2 * g('block'), 0.2, 1),
     judge: L.judge * (1 - 0.6 * g('read')),
+    aim: cl((L.aim ?? 1) * (1 + 0.5 * g('read')), 0, 1),   // 找空檔：判斷好的多看幾個點（新手級 0 還是 0）
     serve: tot > 1 ? { jump: jump / tot, jfloat: jfloat / tot, float: (S.float || 0) / tot } : { jump, jfloat, float: S.float || 0 },
   };
 }
@@ -72,6 +73,7 @@ export function applyRookie(L, r) {
     tip: L.tip + 0.1 * r,
     blockSkill: L.blockSkill * (1 - 0.55 * r),
     judge: L.judge + 0.5 * r,
+    aim: (L.aim ?? 1) * (1 - r),
     sweet: (L.sweet || 0) * (1 - r),
     flat: (L.flat || 0) * (1 - r),
     serve: { jump: 0, jfloat: (L.serve?.jfloat || 0) * (1 - r), float: (L.serve?.float || 0) * (1 - r) },

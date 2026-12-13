@@ -5,7 +5,7 @@
 //   使用者在 Supabase 的 ranked_bot_board 看它們的分數
 import { Worker } from 'node:worker_threads';
 import { SUPABASE_URL } from '../../js/auth-config.js';
-import { K, SCALE } from './elo.mjs';
+import { BOT_K, SCALE } from './elo.mjs';
 
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const GAP = 3 * 60 * 1000;   // 背景兩場之間至少隔 3 分鐘
@@ -46,12 +46,12 @@ export function createBotLadder({ busy = () => false, log = (...a) => console.lo
     return out;
   }
 
-  // AI 的加減分：一般 Elo（跟真人同一個 K、SCALE）；teams＝[[{ bot, rating }…],[…]]，對面的人可能有真人（rating 帶真人的分數）
+  // AI 的加減分：一般 Elo（BOT_K、SCALE）；teams＝[[{ bot, rating }…],[…]]，對面的人可能有真人（rating 帶真人的分數）
   function changes(teams, winner) {
     const avg = t => teams[t].reduce((s, p) => s + p.rating, 0) / Math.max(1, teams[t].length), out = [];
     for (const t of [0, 1]) {
       const E = 1 / (1 + 10 ** ((avg(1 - t) - avg(t)) / SCALE)), won = winner === t;
-      for (const p of teams[t]) if (p.bot) out.push({ bot: p.bot, won, delta: won ? Math.max(1, Math.round(K * (1 - E))) : -Math.max(1, Math.round(K * E)) });
+      for (const p of teams[t]) if (p.bot) out.push({ bot: p.bot, won, delta: won ? Math.max(1, Math.round(BOT_K * (1 - E))) : -Math.max(1, Math.round(BOT_K * E)) });
     }
     return out;
   }
