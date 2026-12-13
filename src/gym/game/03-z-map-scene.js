@@ -37,7 +37,7 @@ function mapSwitch(kind) {
   if (MAPX.g) {
     scene.remove(MAPX.g);
     MAPX.g.traverse((o) => { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) m.dispose?.(); });
-    MAPX.g = null; MAPX.marks.clear(); MAPX.sea = MAPX.seaU = null; SAND.parts.length = 0; SAND.steps.clear(); SAND.dives.clear();
+    MAPX.g = null; MAPX.marks.clear(); MAPX.sea = MAPX.seaU = null; SAND.parts.length = 0; SAND.mounds?.clear(); SAND.steps.clear(); SAND.dives.clear();
   }
   if (SAND.amb) { try { SAND.amb.src.stop(); } catch (e) {} SAND.amb = null; }   // 海浪聲停掉（回沙灘會重做）
   mapLight(false); buildingGroup.visible = true; zonesGroup.visible = true;
@@ -945,7 +945,7 @@ function mapAfterBuild() {
   if (changed) hfMarksRebuild([...MAPX.marks.values()].flatMap((m) => m.userData.hfLines || []));
 }
 function mapStep(dt) {
-  if (MAPX.kind === 'beach') mapBallSandTick();
+  if (MAPX.kind === 'beach') { mapBallSandTick(); mapMoundTick(); }
   if (!MAPX.g) return;
   MAPX.t += dt;
   if (MAPX.seaU) { MAPX.seaU.uT.value = MAPX.t; MAPX.seaU.uSunV.value.copy(MAP_SUN_SKY).transformDirection(camera.matrixWorldInverse); }
@@ -995,6 +995,34 @@ function mapSandHit(p, k) {
 }
 // 球沾沙（12-11 使用者：球打一打也會沾到一點沙子）：每次落地沾多一點，球上一層沙點；被碰一下抖掉一些
 function mapBallSandy(add) { MAPX.ballSand = Math.min(0.85, (MAPX.ballSand || 0) + add); }
+// 球陷進沙裡（engine/ball.js sandSink）：球邊一圈被擠起來的沙堆，斜著打進來的前面堆得高一點；球被拿走就消失（沙坑留著）
+function mapMound(b) {
+  if (!MAPX.g || !MAPX.sandMat) return;
+  const M = SAND.mounds || (SAND.mounds = new Map()), NA = 28, rr = [0.06, 0.1, 0.125, 0.16, 0.2, 0.27], hh = [0.006, 0.017, 0.024, 0.016, 0.006, 0.001], al = [1, 1, 1, 1, 0.6, 0];
+  let m = M.get(b);
+  if (!m) {
+    const n = (NA + 1) * rr.length, g = new THREE.BufferGeometry(), ix = [];
+    for (const [k, w] of [['position', 3], ['color', 4], ['uv', 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * w), w));
+    for (let j = 0; j < rr.length - 1; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, c = a + NA + 1; ix.push(a, a + 1, c, a + 1, c + 1, c); }
+    g.setIndex(ix); const S = MAPX.sandMat;
+    m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: S.map, normalMap: S.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), vertexColors: true, transparent: true, depthWrite: false, roughness: 0.96, envMapIntensity: 0.3, ...FLOOR_PO }));
+    m.receiveShadow = true; m.raycast = () => {}; m.renderOrder = 1; M.set(b, m); MAPX.g.add(m);
+  }
+  const p = b.m.position, v = Math.hypot(b.v.x, b.v.z) > 0.3 || !b.fallD ? [b.v.x, b.v.z] : b.fallD, sp = Math.hypot(v[0], v[1]), dir = Math.atan2(v[1], v[0]), lean = Math.min(0.75, sp / 14), K = BALL_VIS / 1.125, sd = fxRandom() * 90;
+  const A = m.geometry.attributes, col = [0, 0, 0];
+  for (let j = 0, k = 0; j < rr.length; j++) for (let i = 0; i <= NA; i++, k++) {
+    const t = i / NA * Math.PI * 2, f = 1 + lean * Math.cos(t - dir), nz = mapVN(Math.cos(t) * 2.2 + sd, Math.sin(t) * 2.2 + j * 0.4), nh = mapVN(Math.cos(t) * 5 + sd, Math.sin(t) * 5 + j), r = rr[j] * K * (j < 2 ? 1 : 0.82 + 0.36 * nz), x = Math.cos(t) * r, z = Math.sin(t) * r;
+    A.position.setXYZ(k, x, hh[j] * f * (0.55 + 0.9 * nh) + 0.002, z); A.uv.setXY(k, (p.x + x) / 2.5, -(p.z + z) / 2.5); mapSandColor(p.x + x, p.z + z, col, 0); A.color.setXYZW(k, col[0], col[1], col[2], al[j]);
+  }
+  for (const k in A) A[k].needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere(); m.position.set(p.x, 0, p.z);
+}
+function mapMoundTick() {
+  if (!SAND.mounds) return;
+  for (const [b, m] of SAND.mounds) {
+    if (!balls.includes(b)) { MAPX.g?.remove(m); m.geometry.dispose(); m.material.dispose(); SAND.mounds.delete(b); continue; }
+    const q = b.m.position; m.visible = q.y < BALL_R - 0.008; if (m.visible) m.position.set(q.x, 0, q.z);
+  }
+}
 function mapBallSandTick() {
   if (MAP_LITE) return;
   if (!SAND.ballMat) {
