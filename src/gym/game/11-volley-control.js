@@ -325,9 +325,9 @@ function vbScreenFlash(o) {
 // 球重重落地：球壓扁（照落下速度）、地板衝擊圈＋揚起的灰、近的話鏡頭震一下
 function vbFloorImpact(b, p, vy) {
   const k = clamp((vy - 2.5) / 9, 0, 1); if (vy < 2.5) return;
-  b.fsq = { t: 0, dur: 0.1 + 0.08 * k, amt: 0.14 + 0.3 * k };
+  b.fsq = { t: 0, dur: 0.1 + 0.08 * k, amt: (0.14 + 0.3 * k) * (BALL_OPEN.on ? 0.35 : 1) };   /* 沙子軟，球壓扁得少 */
   if (typeof funRipple === 'function') funRipple(p, k);   /* 關燈模式：地板螢光波紋往外擴散（07-z-fun-mode.js） */
-  if (MAPX.kind === 'beach') { mapSandHit(p, k); const d = camera.position.distanceTo(p); if (k > 0.25 && d < 7) vbShake(0.12 + 0.12 * k, 0.05 * k * clamp(1.2 - d / 7, 0.3, 1)); return; }   /* 沙灘地圖：噴沙＋小坑，不畫木地板的白圈（03-z-map-scene.js） */
+  if (MAPX.kind === 'beach') { mapSandHit(p, k); mapMound(b); const d = camera.position.distanceTo(p); if (k > 0.25 && d < 7) vbShake(0.12 + 0.12 * k, 0.05 * k * clamp(1.2 - d / 7, 0.3, 1)); return; }   /* 沙灘地圖：噴沙＋小坑，不畫木地板的白圈（03-z-map-scene.js） */
   const g = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 + 0.35 * k, depthWrite: false, side: THREE.DoubleSide }));
   g.rotation.x = -Math.PI / 2; g.position.set(p.x, 0.012, p.z); scene.add(g);
   const t0 = performance.now(), life = 380 + 260 * k, grow = 3 + 6 * k;
@@ -1863,7 +1863,8 @@ function sqFromMotion(o, x, z, y, dt) {
 // WEB-023：別人負責的球在我這邊先落地 → 停在落點等他回報（收到就照回報走；0.5 秒沒回報就照我這邊的結果彈起來）。回傳 true＝這一格還在等
 function ballWaitFloor(b) {
   if (b.floorReport || !b.room || NET.ownBall || performance.now() - b.waitFloor.t > 500) {
-    if (!b.floorReport && b.room && !NET.ownBall) { const v0 = b.waitFloor.v; b.v.set(v0.x * 0.88, Math.max(0, -v0.y * 0.62), v0.z * 0.88); if (b.v.y < 0.5) b.v.y = 0; }
+    if (BALL_OPEN.on) { if (!b.sink) ballSandLand(b, Math.abs(b.waitFloor.v.y)); }
+    else if (!b.floorReport && b.room && !NET.ownBall) { const v0 = b.waitFloor.v; b.v.set(v0.x * 0.88, Math.max(0, -v0.y * 0.62), v0.z * 0.88); if (b.v.y < 0.5) b.v.y = 0; }
     b.waitFloor = null; return false;
   }
   return true;

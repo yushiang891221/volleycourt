@@ -21,7 +21,7 @@ class V3 {
 }
 let now = 0; const sounds = [];
 const ctx = vm.createContext({ Math, THREE: { Vector3: V3 }, performance: { now: () => now }, NET: { on: true, ownBall: false }, sfx: (k, q, p) => sounds.push([k, p]) });
-for (const n of ['sqFromMotion', 'ballWaitFloor', 'vbTruePos']) vm.runInContext(source(n), ctx);
+ctx.BALL_OPEN = { on: false };   /* 室內；沙灘的落地在 verify-beach-sand */ for (const n of ['sqFromMotion', 'ballWaitFloor', 'vbTruePos']) vm.runInContext(source(n), ctx);
 
 /* 1. 腳步聲：照畫面上的移動，急停會吱一聲；穩定跑、站著不動、瞬移都不吱 */
 {

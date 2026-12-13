@@ -6,7 +6,7 @@
 // ball 欄位：v 速度、acc 額外加速度（可空）、float 飄球 {t,w,ph,a}（可空）、floorHit 第一次落地點 [x,z]、
 //            floorT 落地時間、floorEv 這一步剛落地、netEv 這一步碰到網、spike 正在飛的扣球／發球（遊戲用）
 // world 欄位：R 球半徑、H 天花板高度、segs 牆 [[x1,z1,x2,z2]…]、nets 球場（有網的）、toLocal(court,x,z)→[lx,lz]、
-//             netTop 網高、netRoll(k)→0～1（連線時每台電腦要擲出一樣的數）、now()→毫秒、midpoint 是否用梯形積分
+//             netTop 網高、netRoll(k)→0～1（連線時每台電腦要擲出一樣的數）、now()→毫秒、midpoint 是否用梯形積分、sand 沙灘（落地陷進沙裡）
 export const GRAVITY = 9.8;
 export const BALL_RADIUS = 0.105;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -16,9 +16,14 @@ export function ballSubsteps(speed, seconds, maxSteps = 96) {
   return clamp(Math.ceil((speed * seconds) / 0.04), 3, maxSteps);
 }
 
+// 沙灘（W.sand）：球落地不彈，陷進沙裡停住（使用者 12-13「比較像落地然後插進沙灘裡」）。hit＝落地往下的速度；b.sink＝陷多深
+export function sandSink(b, hit) { return (b.sink = Math.max(b.sink || 0, clamp(0.012 + 0.0045 * hit, 0.015, 0.07))); }
+
 // 走一小步（h 秒）。回傳 false＝這顆球這一幀要停在這裡（hooks.floorWait 要求停住）。
 export function ballSubstep(b, p, h, W, hk = {}) {
   const v = b.v, R = W.R;
+  if (b.sink && p.y > R + 0.002) b.sink = 0;   // 離開沙坑了
+  const low = R - (b.sink || 0);
   const ox = p.x, oy = p.y, oz = p.z, ovx = v.x, ovy = v.y, ovz = v.z;
   v.y -= GRAVITY * h;
   if (b.acc) { v.x += b.acc.x * h; v.y += b.acc.y * h; v.z += b.acc.z * h; }
@@ -30,13 +35,14 @@ export function ballSubstep(b, p, h, W, hk = {}) {
   p.x += v.x * h; p.y += v.y * h; p.z += v.z * h;
   if (W.midpoint) { p.x += (ovx - v.x) * h * .5; p.y += (ovy - v.y) * h * .5; p.z += (ovz - v.z) * h * .5; }
   // 地板
-  if (p.y < R) {
+  if (p.y < low) {
     if (!b.floorHit) { b.floorHit = [p.x, p.z]; b.floorT = W.now(); b.floorEv = true; }
     if (hk.floorWait && hk.floorWait(b, p)) return false;
     b.acc = null; b.float = null;
-    p.y = R;
+    p.y = low;
     if (hk.floorLand) hk.floorLand(b, p);
-    if (v.y < 0) { v.y = -v.y * 0.62; v.x *= 0.88; v.z *= 0.88; if (v.y < 0.5) v.y = 0; }
+    if (W.sand) { if (v.y < -0.8) { sandSink(b, -v.y); v.x *= 0.08; v.z *= 0.08; } if (v.y < 0) { v.y = 0; p.y = R - (b.sink || 0); } }
+    else if (v.y < 0) { v.y = -v.y * 0.62; v.x *= 0.88; v.z *= 0.88; if (v.y < 0.5) v.y = 0; }
   }
   if (b.floorEv) { b.floorEv = false; if (hk.floorEvent) hk.floorEvent(b); }
   // 天花板
@@ -53,7 +59,7 @@ export function ballSubstep(b, p, h, W, hk = {}) {
     }
   }
   // 地面摩擦（滾動）
-  if (p.y <= R + 1e-3) { const f = Math.max(0, 1 - 1.2 * h); v.x *= f; v.z *= f; }
+  if (p.y <= R + 1e-3) { const f = Math.max(0, 1 - (W.sand ? 12 : 1.2) * h); v.x *= f; v.z *= f; }
   // 球網：每面排球場中線上 9.5 m 寬；沒過網就被網子擋回來
   for (const c of W.nets) {
     const [lx, lz0] = W.toLocal(c, p.x, p.z), [px0, pz0] = W.toLocal(c, ox, oz);

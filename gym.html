@@ -1673,7 +1673,7 @@ import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07�
 import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪一台   // 個人球衣 J4：別人送來的球衣代碼
 import { myTitle, myWheel, EMOTES, loadProgress, wheelInfo, sprayOfWheel, teamApi } from './js/progress.js';   // WEB-010：稱號、T 輪盤
 import { getAccountService } from './js/auth.js';
-import { ballSubstep, ballSubsteps } from './engine/ball.js';   // B1：球的物理（伺服器共用）
+import { ballSubstep, ballSubsteps, sandSink } from './engine/ball.js';   // B1：球的物理（伺服器共用）
 import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding } from './engine/rules.js';   // B2：排球規則（伺服器共用）
 import { createAi } from './engine/ai.js';   // B3：AI 球員（伺服器共用）
 // 純畫面／聲音效果（粒子、音高、鏡頭晃動、腳步聲、環境動畫）用自己的亂數：比賽邏輯的 Math.random 不受畫面影響，伺服器（沒有畫面）跟網頁才會算出一樣的比賽
@@ -3886,7 +3886,7 @@ function mapSwitch(kind) {
   if (MAPX.g) {
     scene.remove(MAPX.g);
     MAPX.g.traverse((o) => { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) m.dispose?.(); });
-    MAPX.g = null; MAPX.marks.clear(); MAPX.sea = MAPX.seaU = null; SAND.parts.length = 0; SAND.steps.clear(); SAND.dives.clear();
+    MAPX.g = null; MAPX.marks.clear(); MAPX.sea = MAPX.seaU = null; SAND.parts.length = 0; SAND.mounds?.clear(); SAND.steps.clear(); SAND.dives.clear();
   }
   if (SAND.amb) { try { SAND.amb.src.stop(); } catch (e) {} SAND.amb = null; }   // 海浪聲停掉（回沙灘會重做）
   mapLight(false); buildingGroup.visible = true; zonesGroup.visible = true;
@@ -4794,7 +4794,7 @@ function mapAfterBuild() {
   if (changed) hfMarksRebuild([...MAPX.marks.values()].flatMap((m) => m.userData.hfLines || []));
 }
 function mapStep(dt) {
-  if (MAPX.kind === 'beach') mapBallSandTick();
+  if (MAPX.kind === 'beach') { mapBallSandTick(); mapMoundTick(); }
   if (!MAPX.g) return;
   MAPX.t += dt;
   if (MAPX.seaU) { MAPX.seaU.uT.value = MAPX.t; MAPX.seaU.uSunV.value.copy(MAP_SUN_SKY).transformDirection(camera.matrixWorldInverse); }
@@ -4844,6 +4844,34 @@ function mapSandHit(p, k) {
 }
 // 球沾沙（12-11 使用者：球打一打也會沾到一點沙子）：每次落地沾多一點，球上一層沙點；被碰一下抖掉一些
 function mapBallSandy(add) { MAPX.ballSand = Math.min(0.85, (MAPX.ballSand || 0) + add); }
+// 球陷進沙裡（engine/ball.js sandSink）：球邊一圈被擠起來的沙堆，斜著打進來的前面堆得高一點；球被拿走就消失（沙坑留著）
+function mapMound(b) {
+  if (!MAPX.g || !MAPX.sandMat) return;
+  const M = SAND.mounds || (SAND.mounds = new Map()), NA = 28, rr = [0.06, 0.1, 0.125, 0.16, 0.2, 0.27], hh = [0.006, 0.017, 0.024, 0.016, 0.006, 0.001], al = [1, 1, 1, 1, 0.6, 0];
+  let m = M.get(b);
+  if (!m) {
+    const n = (NA + 1) * rr.length, g = new THREE.BufferGeometry(), ix = [];
+    for (const [k, w] of [['position', 3], ['color', 4], ['uv', 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * w), w));
+    for (let j = 0; j < rr.length - 1; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, c = a + NA + 1; ix.push(a, a + 1, c, a + 1, c + 1, c); }
+    g.setIndex(ix); const S = MAPX.sandMat;
+    m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: S.map, normalMap: S.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), vertexColors: true, transparent: true, depthWrite: false, roughness: 0.96, envMapIntensity: 0.3, ...FLOOR_PO }));
+    m.receiveShadow = true; m.raycast = () => {}; m.renderOrder = 1; M.set(b, m); MAPX.g.add(m);
+  }
+  const p = b.m.position, v = Math.hypot(b.v.x, b.v.z) > 0.3 || !b.fallD ? [b.v.x, b.v.z] : b.fallD, sp = Math.hypot(v[0], v[1]), dir = Math.atan2(v[1], v[0]), lean = Math.min(0.75, sp / 14), K = BALL_VIS / 1.125, sd = fxRandom() * 90;
+  const A = m.geometry.attributes, col = [0, 0, 0];
+  for (let j = 0, k = 0; j < rr.length; j++) for (let i = 0; i <= NA; i++, k++) {
+    const t = i / NA * Math.PI * 2, f = 1 + lean * Math.cos(t - dir), nz = mapVN(Math.cos(t) * 2.2 + sd, Math.sin(t) * 2.2 + j * 0.4), nh = mapVN(Math.cos(t) * 5 + sd, Math.sin(t) * 5 + j), r = rr[j] * K * (j < 2 ? 1 : 0.82 + 0.36 * nz), x = Math.cos(t) * r, z = Math.sin(t) * r;
+    A.position.setXYZ(k, x, hh[j] * f * (0.55 + 0.9 * nh) + 0.002, z); A.uv.setXY(k, (p.x + x) / 2.5, -(p.z + z) / 2.5); mapSandColor(p.x + x, p.z + z, col, 0); A.color.setXYZW(k, col[0], col[1], col[2], al[j]);
+  }
+  for (const k in A) A[k].needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere(); m.position.set(p.x, 0, p.z);
+}
+function mapMoundTick() {
+  if (!SAND.mounds) return;
+  for (const [b, m] of SAND.mounds) {
+    if (!balls.includes(b)) { MAPX.g?.remove(m); m.geometry.dispose(); m.material.dispose(); SAND.mounds.delete(b); continue; }
+    const q = b.m.position; m.visible = q.y < BALL_R - 0.008; if (m.visible) m.position.set(q.x, 0, q.z);
+  }
+}
 function mapBallSandTick() {
   if (MAP_LITE) return;
   if (!SAND.ballMat) {
@@ -8460,7 +8488,7 @@ const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.4 : 1.125; 
 // 12-12 使用者：手機上球還是看不清楚 → 手機越遠的球畫越大（離鏡頭 2.5 m 內照舊，手碰球才對得準；9 m 以上 1.7 倍）。只改畫面，物理、判定、影子都不變
 const BALL_FAR = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.7 : 1;
 function ballFarK(d) { return 1 + (BALL_FAR - 1) * clamp((d - 2.5) / 6.5, 0, 1); }
-function ballLift(y, k = 1) { return (BALL_VIS * k - 1) * BALL_R * clamp(1 - (y - BALL_R) / 0.6, 0, 1); }
+function ballLift(y, k = 1) { return (BALL_VIS * k - 1) * (BALL_R * clamp(1 - (y - BALL_R) / 0.6, 0, 1) - Math.max(0, BALL_R - y) /* 沙灘：畫得比較大的球也照比例埋進沙裡 */); }
 // 落地壓扁（userData.wsq＝[橫向倍數, 高度倍數]）：在世界座標上下壓（球自己在轉也一樣是貼著地板扁下去），底部仍貼地
 const BALL_SAVE = new Float32Array(16);
 // 手碰球（avTouch）：畫的時候把球往手那邊挪一點，球面剛好貼在手上（userData.pull＝{x,y,z,t}；只在當格有效，物理位置不動）
@@ -9322,7 +9350,7 @@ function ballShadowSync() {
     if (!m) continue;
     if (i >= balls.length) { m.visible = false; continue; }
     if (!m.parent) ballsGroup.add(m);
-    const q = balls[i].m.position; m.visible = true; m.position.set(q.x, 0.013, q.z); m.material.opacity = clamp(0.42 - q.y * 0.05, 0.08, 0.42); m.scale.setScalar(1 + q.y * 0.08);
+    const q = balls[i].m.position; m.visible = true; m.position.set(q.x, 0.013, q.z); m.material.opacity = clamp(0.42 - q.y * 0.05, 0.08, 0.42) * clamp(1 - (BALL_R - q.y) / 0.02, 0, 1) /* 沙灘：埋進沙裡就沒有底下那圈黑影 */; m.scale.setScalar(1 + q.y * 0.08);
   }
 }
 function vbNetCourts() { return state.items.filter((c) => CAT[c.type].court === 'vb' && c.mode !== 'lines' && !c.use); }
@@ -9354,7 +9382,9 @@ function vmExtSync(x) {
   if (VM.ext && !was) vmExtSay(VM.ext);
 }
 // B1：球的物理交給 engine/ball.js；下面是「遊戲這邊」要做的事（停住等回報、提示、音效、網子特效、標誌桿、攔網）
-const BALL_WORLD = { R: BALL_R, H: 9, segs: [], nets: [], toLocal: toLocalOf, netTop: 2.43, netRoll: k => vbNetRoll(k), now: () => performance.now(), midpoint: false };
+const BALL_WORLD = { R: BALL_R, H: 9, segs: [], nets: [], toLocal: toLocalOf, netTop: 2.43, netRoll: k => vbNetRoll(k), now: () => performance.now(), midpoint: false, sand: false };
+// 沙灘、連線時別人負責的球：照回報的落點直接陷進沙裡停住（木地板是照回報的速度彈起來）
+function ballSandLand(b, hit) { b.sink = 0; b.m.position.y = BALL_R - sandSink(b, hit); b.v.set(0, 0, 0); b.acc = null; b.float = null; }
 const BALL_HOOKS = {
   floorWait(b, p) {   /* WEB-023：別人負責的球先落地，停住等回報 */
     if (!(NET.on && b.room && !NET.ownBall && !b.floorReport && !b.waitFloor && b.v.y < 0)) return false;
@@ -9397,6 +9427,7 @@ function updateBalls(dt) {
     const flightDt = dt + catchup;
     const steps = ballSubsteps(b.v.length(), flightDt * VB.ts, catchup ? 512 : 96), h = (flightDt * VB.ts) / steps;
     BALL_WORLD.H = H; BALL_WORLD.segs = segs; BALL_WORLD.nets = netCourts; BALL_WORLD.netTop = NETS[state.net].h;
+    BALL_WORLD.sand = BALL_OPEN.on;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
     BALL_WORLD.midpoint = VM.on && VM.wire && b === VM.ball;
     for (let k = 0; k < steps; k++) if (!ballSubstep(b, b.m.position, h, BALL_WORLD, BALL_HOOKS)) break;   /* B1：球的物理在 engine/ball.js（伺服器共用） */
     if (b.err) netSmoothBall(b, dt, netCourts);
@@ -11436,6 +11467,19 @@ function vmWireRemoteStep(b, dt) {
   const age = VM.netPaused ? 0 : clamp((prediction ? now - prediction.at : now + (w.offset || 0) - frame.at) / 1000, 0, .35);
   const flight = VBMatchSync.sample(ball, age * VB.ts, BALL_R, age);
   b.m.position.set(...flight.p); b.v.set(...flight.v);
+  if (BALL_OPEN.on) {   /* 沙灘：落地就陷進沙裡停在落點，不彈也不滾（伺服器那邊有沒有更新都一樣）；救球被收下時新的球路來了照常飛起來 */
+    if (!ball.floor && b.v.y < -0.5) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; } else if (b.v.y > 0 && !ball.floor) b.fallV = 0;
+    if (ball.floor) b.m.position.set(ball.floor[0], BALL_R, ball.floor[1]);
+    if (ball.floor || b.m.position.y <= BALL_R + 1e-5) {
+      ballSandLand(b, b.fallV || 6); b.wireVisualError = null; b.floorHeld = null; b.floorEase = null;
+      if (ball.floor && !prediction) {
+        const fk = ball.floor.join(',');
+        if (b.fxFloorK !== fk) { b.fxFloorK = fk; vbFloorImpact(b, new THREE.Vector3(ball.floor[0], BALL_R, ball.floor[1]), b.fallV || 6); }
+        if (VM.phase !== 'rally') { b.floorHit = ball.floor.slice(); b.floorReport = true; b.waitFloor = null; b.wireLocal = true; b.wireCatchup = 0; }   /* 判分了：交給本機（有人走過去可以再踢、再撿） */
+      }
+      return;
+    }
+  }
   {   /* 旋轉：照主機給的轉速在本機轉（以前每次收到都把轉向拉回伺服器的值，扣球看起來不會轉） */
     const s0 = !ball.f && !ball.floor && ball.s, w = s0 ? Math.hypot(s0[0], s0[1], s0[2]) : 0;
     if (w > 0.01 && b.m.position.y > BALL_R + 0.03) { const r = w >= 28 ? clamp(Math.hypot(...flight.v) * 0.9, 10, 26) : Math.min(w, 26); b.m.rotateOnWorldAxis(SPIN_AX.set(s0[0] / w, s0[1] / w, s0[2] / w), Math.min(r * dt, BALL_SPIN_STEP)); }
@@ -11596,8 +11640,8 @@ function netOnMessage(t, d, from) {
     if (newer || tie) b.spinW = d.s ? new THREE.Vector3(d.s[0], d.s[1], d.s[2]) : null;
     if (d.n && sameOwner) { const [q2, w2] = at(0.05 * VB.ts); cur.copy(q2); b.v.copy(w2); b.err = null; b.floorHit = null; }   // 碰網：照負責的人那邊的結果直接對齊（不會在你這邊過網、他那邊掛網）
     if (d.g && sameOwner && Array.isArray(d.g) && d.g.length === 2 && d.g.every(Number.isFinite)) {
-      b.floorHit = d.g.slice(); b.floorReport = true; b.floorT = performance.now(); b.waitFloor = null;
-      cur.set(d.g[0], BALL_R, d.g[1]); b.v.copy(V); b.err = null; b.snap = null; b.acc = null; b.float = null;
+      const wf = b.waitFloor; b.floorHit = d.g.slice(); b.floorReport = true; b.floorT = performance.now(); b.waitFloor = null;
+      if (BALL_OPEN.on) { const hit = Math.abs(wf ? wf.v.y : b.v.y) || 6; cur.set(d.g[0], BALL_R, d.g[1]); ballSandLand(b, hit); vbFloorImpact(b, cur, hit); } else { cur.set(d.g[0], BALL_R, d.g[1]); b.v.copy(V); } b.err = null; b.snap = null; b.acc = null; b.float = null;
     }
     if (newer) { b.jump0 = d.j || null; b.setFault = d.sf || null; vmOnTouch(b, d.by, d.w); }
     for (const q of balls.filter((q2) => q2 !== b && q2.room)) { ballsGroup.remove(q.m); balls.splice(balls.indexOf(q), 1); }
@@ -14645,7 +14689,7 @@ function rpCurve(T, i, u, out) {   // T[i] → T[i+1] 這段的 u（0～1）位�
   const m1 = rpTan(T, i, _rpM1) || _rpM1.set(lx, ly, lz);
   const m2 = rpTan(T, i + 1, _rpM2) || _rpM2.set(lx, ly, lz);
   const u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
-  return out.set(h00 * a.x + h10 * h * m1.x + h01 * b.x + h11 * h * m2.x, Math.max(BALL_R, h00 * a.y + h10 * h * m1.y + h01 * b.y + h11 * h * m2.y), h00 * a.z + h10 * h * m1.z + h01 * b.z + h11 * h * m2.z);
+  return out.set(h00 * a.x + h10 * h * m1.x + h01 * b.x + h11 * h * m2.x, Math.max(BALL_OPEN.on ? 0.03 : BALL_R /* 沙灘：球陷在沙裡 */, h00 * a.y + h10 * h * m1.y + h01 * b.y + h11 * h * m2.y), h00 * a.z + h10 * h * m1.z + h01 * b.z + h11 * h * m2.z);
 }
 function rpTrackIdx(T, t) { let lo = 0, hi = T.length - 1; if (hi < 1 || t < T[0].t) return -1; if (t >= T[hi].t) return hi; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (T[md].t <= t) lo = md; else hi = md; } return lo; }
 const RP_TRAIL_CAP = 900;
@@ -16314,9 +16358,9 @@ function vbScreenFlash(o) {
 // 球重重落地：球壓扁（照落下速度）、地板衝擊圈＋揚起的灰、近的話鏡頭震一下
 function vbFloorImpact(b, p, vy) {
   const k = clamp((vy - 2.5) / 9, 0, 1); if (vy < 2.5) return;
-  b.fsq = { t: 0, dur: 0.1 + 0.08 * k, amt: 0.14 + 0.3 * k };
+  b.fsq = { t: 0, dur: 0.1 + 0.08 * k, amt: (0.14 + 0.3 * k) * (BALL_OPEN.on ? 0.35 : 1) };   /* 沙子軟，球壓扁得少 */
   if (typeof funRipple === 'function') funRipple(p, k);   /* 關燈模式：地板螢光波紋往外擴散（07-z-fun-mode.js） */
-  if (MAPX.kind === 'beach') { mapSandHit(p, k); const d = camera.position.distanceTo(p); if (k > 0.25 && d < 7) vbShake(0.12 + 0.12 * k, 0.05 * k * clamp(1.2 - d / 7, 0.3, 1)); return; }   /* 沙灘地圖：噴沙＋小坑，不畫木地板的白圈（03-z-map-scene.js） */
+  if (MAPX.kind === 'beach') { mapSandHit(p, k); mapMound(b); const d = camera.position.distanceTo(p); if (k > 0.25 && d < 7) vbShake(0.12 + 0.12 * k, 0.05 * k * clamp(1.2 - d / 7, 0.3, 1)); return; }   /* 沙灘地圖：噴沙＋小坑，不畫木地板的白圈（03-z-map-scene.js） */
   const g = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 + 0.35 * k, depthWrite: false, side: THREE.DoubleSide }));
   g.rotation.x = -Math.PI / 2; g.position.set(p.x, 0.012, p.z); scene.add(g);
   const t0 = performance.now(), life = 380 + 260 * k, grow = 3 + 6 * k;
@@ -17852,7 +17896,8 @@ function sqFromMotion(o, x, z, y, dt) {
 // WEB-023：別人負責的球在我這邊先落地 → 停在落點等他回報（收到就照回報走；0.5 秒沒回報就照我這邊的結果彈起來）。回傳 true＝這一格還在等
 function ballWaitFloor(b) {
   if (b.floorReport || !b.room || NET.ownBall || performance.now() - b.waitFloor.t > 500) {
-    if (!b.floorReport && b.room && !NET.ownBall) { const v0 = b.waitFloor.v; b.v.set(v0.x * 0.88, Math.max(0, -v0.y * 0.62), v0.z * 0.88); if (b.v.y < 0.5) b.v.y = 0; }
+    if (BALL_OPEN.on) { if (!b.sink) ballSandLand(b, Math.abs(b.waitFloor.v.y)); }
+    else if (!b.floorReport && b.room && !NET.ownBall) { const v0 = b.waitFloor.v; b.v.set(v0.x * 0.88, Math.max(0, -v0.y * 0.62), v0.z * 0.88); if (b.v.y < 0.5) b.v.y = 0; }
     b.waitFloor = null; return false;
   }
   return true;
