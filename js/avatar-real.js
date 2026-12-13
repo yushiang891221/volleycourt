@@ -13,7 +13,7 @@ import { buildTail } from './hair-tail.js';
 import { hairSwayInit, hairSwayStep, hairWarm } from './hair-sway.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
-import { drapeJersey, flatV } from './jersey-drape.js';
+import { drapeJersey, flatV, WAIST } from './jersey-drape.js';
 import { mergeUnder, addLong, buildCuts, TRIM_W, remapSkin } from './jersey-cuts.js';
 import { drawLimitedTee, LIMITED_BODY, ensureLimitedFonts, limitedFontsReady } from './jersey-limited.js';
 
@@ -366,6 +366,7 @@ async function loadTpl(s) {
   { const bm = parts.Human.material; if (bm && bm.map) { try { bm.map.image?.close?.(); } catch (e) { /* ignore */ } bm.map.dispose(); bm.map = null; } }   /* 12-10 身體原本的 2048 皮膚貼圖用不到（身體材質換成膚色，見 makeReal）→ 放掉，每個性別省 16 MB */
   const extra = {}; if (cg) cg.scene.traverse(o => { if (o.isSkinnedMesh) extra[o.name] = o; });
   if (s === 'f') for (const o of [parts.Human, parts.jersey, extra.under, extra.jerseyLong]) if (o) bustUp(o.geometry);
+  parts.jersey.userData.waist = s === 'f';   // 女生的球衣收腰（js/jersey-drape.js 的 WAIST）
   if (extra.under && extra.jerseyLong) mergeUnder(parts.Human, extra.under);
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(parts.Human).union(new THREE.Box3().setFromObject(parts.shoes)), k = TARGET_H[s] / (box.max.y - box.min.y);   // 身高要連鞋子一起量：身體模型沒有腳（藏在鞋子裡刪掉了），以前只量身體，整個人高了約 22 公分（2026-11-30 使用者：網子、設施跟身材比例不合）
@@ -507,7 +508,7 @@ function jerseyPrep(T, o) {
   cz /= Math.max(1, cn);
   // 布不貼身（12-13）；胸口上緣以下才拉平
   const my = wpos(T.B.upperarm_l).applyMatrix4(o.matrixWorld.clone().invert()).y;
-  drapeJersey(g, arm, { cz, y0, yT: y1 - 0.05 * perM, yA: my - 0.1 * perM, k: 1 / perM });
+  drapeJersey(g, arm, { cz, y0, yT: y1 - 0.05 * perM, yA: my - 0.1 * perM, k: 1 / perM, waist: T.parts.jersey.userData.waist ? WAIST : null });
   // 貼圖一圈在模型上多寬：畫布寬是高的兩倍 → 兩倍高（字的寬高比例才會跟設計的一樣）
   const vh = flatV(g, arm, y1 - 0.1 * perM, y1 - 0.03 * perM); if (o === T.parts.jersey) T.jerseyW = 2 * vh;
   const tp = new Float32Array(n * 3);
