@@ -315,7 +315,7 @@ export function createGameCore(S = {}) {
   const BALL_R = 0.105;
   const BALL_TEX = loadBallTextures();
   const ballMat = makeBallMaterial(BALL_TEX);
-  const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.4 : 1.125;
+  const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.82 : 1.125;
   const BALL_FAR = 1;
   function ballFarK(d) { return 1 + (BALL_FAR - 1) * clamp((d - 2.5) / 6.5, 0, 1); }
   function ballLift(y, k = 1) { return (BALL_VIS * k - 1) * (BALL_R * clamp(1 - (y - BALL_R) / 0.6, 0, 1) - Math.max(0, BALL_R - y) /* 沙灘：畫得比較大的球也照比例埋進沙裡 */); }

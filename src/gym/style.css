@@ -1184,3 +1184,21 @@ body.touch-ui .vm-hud .vm-sb { zoom: 1.15; }
 #quit-ask button { flex: 1; min-height: 42px; padding: 8px 12px; font-size: 15px; font-weight: 700; border: 1px solid rgba(255,244,223,.3); background: transparent; color: #FFF4DF; border-radius: 0; cursor: pointer; }
 #quit-ask button.primary { background: #FFB81C; color: #0B1B3A; border-color: #FFB81C; }
 #quit-ask button[data-q="go"] { color: #FF8A7A; border-color: rgba(255,138,122,.5); }
+/* 12-14 使用者：手機太難玩 → 簡單操作（一顆大鍵照當下自己換，真的有選擇時才多一顆小鍵）；外圈縮到貼住＝現在按。動作在 11-y-one-key.js */
+body.one-key .vpad button.tb:not(.tb-ok), body:not(.one-key) .vpad button.tb-ok { display: none !important; }
+body.one-key .vb-cue, body.one-key .set-charge, body.one-key .wk-chg, body.one-key .wk-cross, body.one-key.ok-match .wk-act { display: none !important; }
+body.touch-ui .vpad button.tb-ok .tic { position: absolute; inset: 0; border-radius: 50%; background: center / contain no-repeat; pointer-events: none; }
+body.touch-ui .vpad button.tb-ok[data-ico="spike"] .tic { background-image: url(assets/img/touch/spike.webp); }
+body.touch-ui .vpad button.tb-ok[data-ico="set"] .tic { background-image: url(assets/img/touch/set.webp); }
+body.touch-ui .vpad button.tb-ok[data-ico="bump"] .tic { background-image: url(assets/img/touch/bump.webp); }
+body.touch-ui .vpad button.tb-ok[data-ico="block"] .tic { background-image: url(assets/img/touch/block.webp); }
+body.touch-ui .vpad button.tb-ok > b { position: absolute; left: 50%; bottom: -6%; transform: translateX(-50%) skewX(-6deg); padding: 1px 9px 2px; background: var(--po-navy, #101723); color: #FFF4DF; font: 900 15px/1.25 'Noto Sans TC', sans-serif; pointer-events: none; }
+body.touch-ui .vpad button.tb-okm { --s: calc(var(--pad-u, 60px) * 2); opacity: 1; background: #FFB81C !important; border: 3px solid #FFF4DF !important; overflow: visible; }
+body.touch-ui .vpad button.tb-okm.okidle:not(.on) { opacity: .5; }
+body.touch-ui .vpad button.tb-okm.oknow { box-shadow: 0 0 0 5px #FFF4DF, 0 0 26px 6px rgba(255,184,28,.95); }
+body.touch-ui .vpad button.tb-okm[data-fb="good"] { box-shadow: 0 0 0 8px #FFD84F, 0 0 34px 10px rgba(255,216,79,.95); }
+body.touch-ui .vpad button.tb-okm[data-fb="bad"] { box-shadow: 0 0 0 6px rgba(154,164,178,.85); }
+body.touch-ui .vpad button.tb-okm > em { position: absolute; inset: -5px; border: 5px solid #FFF4DF; border-radius: 50%; opacity: 0; pointer-events: none; box-shadow: 0 0 0 2px rgba(16,23,35,.65), inset 0 0 0 2px rgba(16,23,35,.65); }
+body.touch-ui .vpad button.tb-oks { --s: calc(var(--pad-u, 60px) * 1.15); --dx: calc(var(--pad-u, 60px) * -1.75); --dy: calc(var(--pad-u, 60px) * -1.2); background: #1E9489 !important; border: 2px solid #FFF4DF !important; }
+body.touch-ui .vpad button.tb-oks.okoff { display: none !important; }
+body.one-key .walk-ui.tp .mp-tag:not(.mp-shout), body.one-key .mp-tag:not(.mp-shout) { width: 84px; font-size: 9px; padding: 1px 5px; opacity: .75; }   /* 遠鏡頭：名牌縮小，不擋到人和球 */

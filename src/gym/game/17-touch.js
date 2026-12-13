@@ -45,7 +45,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     Promise.resolve(pr).then((s) => { GYRO.perm = s === 'granted' ? 'ok' : 'no'; }, () => { GYRO.perm = 'ask'; });   // 失敗（不算使用者操作）＝下次再問
   };
   // 平常也用陀螺儀轉視角的時機：設定有開、在遊戲裡、沒暫停、沒開選單／舉球轉盤／表情選單／重播／排行榜、扣球最後那一下不轉（跟手指拖曳一樣）
-  const gyroFree = () => VBSettings.values.gyroLook !== false && walk.on && !walk.paused && !window.__rkOn && !RP.on && !SETM.m && !(typeof EMO !== 'undefined' && EMO.menu)
+  const gyroFree = () => VBSettings.values.gyroLook !== false && !okCam() && walk.on && !walk.paused && !window.__rkOn && !RP.on && !SETM.m && !(typeof EMO !== 'undefined' && EMO.menu)
     && !(walk.spike && walk.spike.t > 0.98) && !document.body.classList.contains('touch-more') && !document.querySelector('dialog[open]');
   document.addEventListener('touchend', gyroAsk, true); document.addEventListener('click', gyroAsk, true);
   const gbtn = document.createElement('button'); gbtn.type = 'button'; gbtn.className = 'tgyro'; gbtn.hidden = true; $('tmenu').after(gbtn);
@@ -59,7 +59,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'tview tspray'; sbtn.id = 'tspray'; sbtn.hidden = true; sbtn.style.display = 'none';   /* 12-07 噴漆改在 T 輪盤，這顆不再顯示 */ sbtn.textContent = '🎨'; sbtn.setAttribute('aria-label', '噴漆'); $('tmenu').after(sbtn);
   sbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   sbtn.addEventListener('click', (e) => { e.stopPropagation(); sprayDo(); });
-  const gbtnStep = (on) => {   // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）
+  const gbtnStep = (on) => {
+    if (okCam()) { gbtn.hidden = true; return; }   /* 遠鏡頭不用陀螺儀 */   // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）
     const show = on && VBSettings.values.gyroLook !== false && !document.body.classList.contains('touch-more') && (GYRO.perm === 'ask' || (GYRO.perm === 'no' && !GYRO.noHide)) && !gyroLive();
     gbtn.hidden = !show; if (show) gbtn.textContent = GYRO.perm === 'no' ? '陀螺儀被拒絕：關掉 App 重開再按允許' : '📱 開啟陀螺儀';
   };
@@ -202,12 +203,19 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       up(p) { if (p.jw) { p.rel = true; return; } TOUCH.setId = null; if (p.man) { if (walk.setAim && !walk.setAim.shot) vbManualSetRelease(); return; } if (SETM.m) setMenuClose(true); },
     },
     pass: { down() { passToFacing(); } },
+    /* 12-14 簡單操作：大鍵、小鍵（動作在 11-y-one-key.js）；拿著球發球＝照「扣」的蓄力拋球 */
+    main: {
+      down(p) { if (walk.hold) { if (!VM.on) { passToFacing(); p.no = true; return; } p.srv = true; ACT.spike.down(p); GYRO.on = false; okServeAim(0, 0); return; } okPress(OK1.ph ? OK1.ph.act : 'recv'); },
+      move(p, dx, dy) { if (p.no) return; if (p.srv) okServeAim(dx, dy); else okSwipe(dx, dy); },
+      up(p, dx, dy, dur) { if (p.no) return; if (p.srv) ACT.spike.up(p, dx, dy, dur); else { if (dur !== 999) okSwipe(dx, dy); okRelease(); } },
+    },
+    sub: { down() { okPress(OK1.ph && OK1.ph.sub || 'recv'); }, move(p, dx, dy) { okSwipe(dx, dy); }, up(p, dx, dy, dur) { if (dur !== 999) okSwipe(dx, dy); okRelease(); } },
   };
   /* 12-06 使用者：手指按著一顆鈕滑到另一顆＝換成那顆（例：按著扣球滑到攔網＝攔網）。原本的鈕當「取消」收尾（扣球不會扣出去）
      瞄準中不換：發球瞄準（拿著球按扣）、手動舉球拖曳瞄準、舉球輪盤——這時手指本來就要拖過別的鈕 */
   const PRESS = new Map(), fake = (e) => ({ type: 'pointerdown', pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, preventDefault() {}, stopPropagation() {} });
   const slideTo = (b, p, e) => {
-    if (p.hold || p.man || SETM.m || b.dataset.act === 'bump') return null;   /* 12-08 使用者：按住「接」左右拖是轉手臂，滑到「扣」不能變成扣球 */
+    if (p.hold || p.man || SETM.m || b.dataset.act === 'bump' || b.classList.contains('tb-ok')) return null;   /* 12-08 使用者：按住「接」左右拖是轉手臂，滑到「扣」不能變成扣球 */
     const hit = document.elementFromPoint(e.clientX, e.clientY), t = hit && hit.closest && hit.closest('button[data-act]');
     return t && t !== b && pad.contains(t) && !t.hidden && PRESS.has(t) ? t : null;
   };
@@ -328,7 +336,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const on = walk.on && !window.__rkOn;
     menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; const sb = $('tspray'); if (sb) sb.hidden = !on; const lb = $('tlay'); if (lb && !document.body.classList.contains('tb-edit')) lb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
     if (!on) { if (TOUCH.mark) TOUCH.mark.visible = false; return; }
-    markStep();
+    markStep(); okTick();
     const cue = $('vb-cue'), k = cue.hidden ? '' : cue.dataset.k;
     let hot = HOT[k] || '';
     if (!hot && walk.hold) hot = 'spike';
@@ -339,13 +347,28 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       last = id2;
       for (const [a, b] of Object.entries(btn)) {
         b.classList.toggle('hot', a === hot);
-        if (a === 'pass') continue;
+        if (a === 'pass' || a === 'main' || a === 'sub') continue;
         const gone = !!ph && ph.k === 'serve' && a !== 'spike', main = !!ph && ph.main === a, lit = !ph || main || ph.lit.includes(a) || a === hot;
         b.classList.toggle('tgone', gone); b.classList.toggle('tmain', main && !gone); b.classList.toggle('tdim', !lit && !gone);
       }
       btn.pass.hidden = !(walk.hold && !VM.on);
     }
   };
+  // 12-14 簡單操作：大鍵換圖示、外圈照時間縮小（縮到貼住＝按）、按完閃金色（準）或灰色（早了、晚了）
+  const OK_LOOK = { serve: ['spike', '發'], serve2: ['spike', '打'], recv: ['bump', '接'], dive: ['bump', '撲'], set: ['set', '舉'], spike: ['spike', '扣'], block: ['block', '攔'] }, okRing = btn.main.querySelector('em');
+  let okLast = '';
+  function okTick() {
+    if (RP.on && document.body.classList.contains('one-key')) return;   // 重播時按鍵維持原樣，不要閃出舊的五顆鍵
+    const on = okOn(), ed = document.body.classList.contains('tb-edit'); document.body.classList.toggle('one-key', on); document.body.classList.toggle('ok-match', on && !!VM.on); if (!on) { okLast = ''; return; }
+    const P = OK1.ph || { act: 'recv', sub: null, t: null }, act = OK1.pr ? { srv: 'serve2' }[OK1.pr.k] || OK1.pr.k : P.dive && P.t < 0.35 ? 'dive' : P.act, sub = ed ? 'recv' : OK1.pr ? null : P.sub, now = performance.now();
+    const t = OK1.pr ? null : P.t, live = act === 'serve' || (t != null && t < 1.1 && t > -0.2), fb = OK1.fb && now - OK1.fb.t < 320 ? (OK1.fb.good ? 'good' : 'bad') : '';
+    const id = [act, sub, live || !!OK1.pr, t != null && Math.abs(t) < 0.1, fb].join();
+    if (id !== okLast) {
+      okLast = id; const L = OK_LOOK[act] || OK_LOOK.recv, m = btn.main; m.dataset.ico = L[0]; m.lastElementChild.textContent = L[1]; m.classList.toggle('okidle', !live && !OK1.pr && !ed); m.classList.toggle('oknow', t != null && Math.abs(t) < 0.1); m.dataset.fb = fb;
+      btn.sub.classList.toggle('okoff', !sub); if (sub) { const S = OK_LOOK[sub]; btn.sub.dataset.ico = S[0]; btn.sub.lastElementChild.textContent = S[1]; }
+    }
+    const show = t != null && t < 0.9 && t > -0.12; okRing.style.opacity = show ? 1 : 0; if (show) okRing.style.transform = `scale(${(1 + 0.95 * Math.max(0, t) / 0.9).toFixed(3)})`;
+  }
   /* 12-12 使用者：手機按鍵一次太多、難按 → 照比賽當下亮該按的鍵，其他變暗（位置固定、暗的照樣按得到，判斷錯也不會沒鍵按）
      自己拿球發球：只留一顆大「發」；等對方發球：接、舉；球從對面來：接、舉（站網前才亮攔）；自己隊第一下後：舉、扣；第二下後：扣、舉、接
      只在比賽（VM）裡作用；練習、閒逛、調整按鍵時全部照舊 */

@@ -374,7 +374,7 @@ const BALL_R = 0.105;
 // 排球外觀（貼圖、材質）在 js/ball-look.js，跟大廳共用；貼圖由 art/ball_texture.py 產生
 const BALL_TEX = loadBallTextures();
 const ballMat = makeBallMaterial(BALL_TEX), ballHot = makeBallMaterial(BALL_TEX, true);
-const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.4 : 1.125;   // 2026-12-06 使用者：手機上球太小顆 → 手機畫 1.4 倍（判定不變）； 畫面上的球比實際碰撞大 1.125 倍，比較好看清楚（物理、判定仍用 BALL_R）；2026-11-18 使用者要求從 1.5 縮成 0.75 倍
+const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.82 : 1.125;   // 2026-12-06 使用者：手機上球太小顆 → 手機畫 1.4 倍（判定不變）；12-14 使用者：遠近統一再大 1.3 倍（1.4 → 1.82）； 畫面上的球比實際碰撞大 1.125 倍，比較好看清楚（物理、判定仍用 BALL_R）；2026-11-18 使用者要求從 1.5 縮成 0.75 倍
 // 畫面上的球變大，球心卻還在 BALL_R 高度 → 會陷進地板。畫的時候把貼近地面的球往上抬（離地 0.6 m 以上就不抬），物理位置不動。
 // 12-12 使用者：手機上球還是看不清楚 → 手機越遠的球畫越大（離鏡頭 2.5 m 內照舊，手碰球才對得準；9 m 以上 1.7 倍）。只改畫面，物理、判定、影子都不變
 const BALL_FAR = 1;   // 12-13 使用者：手機遠處的球先不要放大 → 關掉（要開回來改成 typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.7 : 1）
@@ -1211,7 +1211,7 @@ function tossServe(c) {
   const vy = Math.sqrt(2 * 9.8 * h), vh = dist / ((2 * vy) / 9.8);
   walk.jserve = { t: 0, ball, from: rel, p0: p, fwd, v0: new THREE.Vector3(fwd.x * vh, vy, fwd.z * vh), free: true, spin, hit: false, swung: false, jumped: false, aim: vbServeAim(), tA: 99 };
   staPay('serve'); hands.visible = true; pose = spin ? 'toss' : 'toss2';
-  if (coarse()) { vbTossAuto(walk.jserve); toast(spin ? '高拋（會轉）：自動助跑起跳，空中按住「扣」放開打' : '矮拋（不轉）：自動起跳，空中按住「扣」放開打＝跳飄', 1600); }
+  if (coarse()) { vbTossAuto(walk.jserve); if (!okOn()) toast(spin ? '高拋（會轉）：自動助跑起跳，空中按住「扣」放開打' : '矮拋（不轉）：自動起跳，空中按住「扣」放開打＝跳飄', 1600); }
   else toast(spin ? '高拋（會轉）：自己助跑起跳，空中按住左鍵打' : '矮拋（不轉）：站著或跳起來打＝飄球', 1600);
 }
 // 手機（2026-12-06 使用者）：拋球照電腦（按住蓄力、放開拋），助跑和起跳照以前自動——算好球掉到跳起來的手邊是什麼時候、在哪裡，
@@ -1221,7 +1221,7 @@ function vbTossAuto(s) {
   const vy = s.v0.y, D = vy * vy - 19.6 * (H - s.from.y), tf = D > 0 ? (vy + Math.sqrt(D)) / 9.8 : vy / 9.8 + 0.05;   // 球往下掉到那個高度的時間（拋太矮碰不到就用最高點）
   const tUp = Math.max(JS_REL + 0.35, JS_REL + tf - up), bx = s.from.x + s.v0.x * tf, bz = s.from.z + s.v0.z * tf, back = 0.35 + 0.55 * up;   // 手在身體前 0.35 m、空中往前飄 0.55 m/s
   const d = (bx - s.fwd.x * back - walk.x) * s.fwd.x + (bz - s.fwd.z * back - walk.z) * s.fwd.z;
-  s.auto = { vy: VY, up: tUp, go: JS_REL + 0.12, d };
+  s.auto = { vy: VY, up: tUp, go: JS_REL + 0.12, d, hit: JS_REL + tf };   /* hit＝球掉到手邊的時間（簡單操作的時機圈用） */
 }
 function updateServe(dt) {
   const s = walk.serve; s.t += dt; const t = s.t;
