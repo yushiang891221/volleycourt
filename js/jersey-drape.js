@@ -7,10 +7,12 @@ import * as THREE from 'three';
 
 const NA = 96, STEP = 0.01, GAP = 0.005;   // 一圈幾格、一格高幾公尺、裡層離外層幾公尺
 const SIDE = 0.55;                         // 兩側腰身拉平幾成（全拉平會像一個桶子，手臂也會卡進去）
+// 女生的腰身（12-14 使用者：「女生還是要有腰身」）：腰在下擺上面幾公尺、往上往下各多長慢慢收、兩側／前面／後面各收幾公尺。布照樣是平順的一片，不貼著身體
+export const WAIST = { y: 0.155, up: 0.15, dn: 0.15, side: 0.021, front: 0.01, back: 0.014 };
 const st = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // g 球衣幾何（位置會改）、arm[i] 那一點有多少是袖子、cz 身體中心的 z、y0～yT 下擺到胸口上緣、yA 腋下高度、k 模型單位換公尺
-export function drapeJersey(g, arm, { cz, y0, yT, yA, k }) {
+export function drapeJersey(g, arm, { cz, y0, yT, yA, k, waist = null }) {
   const p = g.attributes.position, n = g.attributes.normal, ix = g.index.array, h = STEP / k, NY = Math.ceil((yT - y0) / h) + 1, T2 = Math.PI * 2;
   const r0 = new Float32Array(NA * NY), at = (a, j) => ((a % NA) + NA) % NA + j * NA;
   // 現在的表面：每個方向、每個高度最外面那一層有多遠
@@ -44,6 +46,10 @@ export function drapeJersey(g, arm, { cz, y0, yT, yA, k }) {
     let m = 0; for (let j = 0; j < NY; j++) { if (j > jT) { R[at(a, j)] = r1[at(a, j)]; continue; } while (m + 1 < H.length - 1 && H[m + 1][0] < j) m++; const A = H[m], B = H[Math.min(m + 1, H.length - 1)], v = B[0] === A[0] ? A[1] : A[1] + (B[1] - A[1]) * (j - A[0]) / (B[0] - A[0]); R[at(a, j)] = r1[at(a, j)] + (v - r1[at(a, j)]) * amt; }
   }
   for (let it = 0; it < 3; it++) { const S = R.slice(); for (let j = 0; j < NY; j++) for (let a = 0; a < NA; a++) { let s = 0, w = 0; for (let dj = -1; dj <= 1; dj++) for (let da = -1; da <= 1; da++) { const jj = Math.max(0, Math.min(NY - 1, j + dj)), q = (2 - Math.abs(dj)) * (2 - Math.abs(da)); s += S[at(a + da, jj)] * q; w += q; } R[at(a, j)] = s / w; } }
+  if (waist) for (let j = 0; j < NY; j++) {
+    const d = j * STEP - waist.y, f = 1 - st(0, d > 0 ? waist.up : waist.dn, Math.abs(d)); if (f <= 0) continue;
+    for (let a = 0; a < NA; a++) { const q = a / NA * T2, s = Math.sin(q) ** 2, c = Math.cos(q); R[at(a, j)] -= f * (waist.side * s + (c > 0 ? waist.front : waist.back) * (1 - s)) / k; }
+  }
   const read = (A, q, y) => { const u = q / T2 * NA, a = Math.floor(u), f = u - a, v = Math.max(0, Math.min(NY - 1.001, (y - y0) / h)), j = Math.floor(v), e = v - j; return (A[at(a, j)] * (1 - f) + A[at(a + 1, j)] * f) * (1 - e) + (A[at(a, j + 1)] * (1 - f) + A[at(a + 1, j + 1)] * f) * e; };
   // 裡外兩層：模型是「外層的點＋同樣數量的裡層點」接在一起；不是這種排法時才看點的方向
   const half = p.count >> 1; let pair = 0; for (let i = 0; i < half; i += 7) if (n.getX(i) * n.getX(i + half) + n.getY(i) * n.getY(i + half) + n.getZ(i) * n.getZ(i + half) < -0.8) pair++;
