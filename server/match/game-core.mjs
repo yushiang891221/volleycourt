@@ -1586,8 +1586,8 @@ export function createGameCore(S = {}) {
   function rkOnNet(...a) { return S.rkOnNet ? S.rkOnNet(...a) : undefined; }
   const STA = { v: 1, lock: false, useT: 0, warnT: 0 };
   const JUMP_G = 8.4;
-  const STA_DEF = { sprint: 18.5, jump: 13.5, jserve: 13.5, block: 10, spike: 7, hit: 3.5, serve: 3.5, tip: 2.3, set: 2.3, bump: 1.8, dive: 34.5, spec: 30, regMove: 5, regStill: 8, regDead: 10 };
-  const STA_OLD = { sprint: 21, jump: 15.5, jserve: 15.5, block: 11.5, spike: 8, hit: 4, serve: 4, tip: 2.6, set: 2.6, bump: 2, dive: 39 };
+  const STA_DEF = { sprint: 21, jump: 15.5, jserve: 15.5, block: 11.5, spike: 8, hit: 4, serve: 4, tip: 2.6, set: 2.6, bump: 2, dive: 39, spec: 30, regMove: 6, regStill: 10, regDead: 12 };
+  const STA_OLD = { sprint: 21, jump: 15.5, jserve: 15.5, block: 11.5, spike: 8, hit: 4, serve: 4, tip: 2.6, set: 2.6, bump: 2, dive: 39, spec: 30, regMove: 5, regStill: 8, regDead: 10 };
   let STA_CFG = staCfgLoad();
   function staCfgLoad() {
     const c = { ...STA_DEF };

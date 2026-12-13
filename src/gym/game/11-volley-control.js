@@ -10,8 +10,8 @@ const STA = { v: 1, lock: false, useT: 0, warnT: 0 };
 const JUMP_G = 8.4;
 const AV_SCALE = 1.2, AV_JUMP_K = 1.12, AV_JUMP_BLOCK = 1.36;   /* 畫面上的跳躍高度倍數（判定不變）。2026-11-19 使用者：以 1.6（當時正式站）為 100%，攻擊 70%＝1.12、攔網 85%＝1.36 */
 // 體力設定（百分比，比賽選單「⚙️ 體力設定」可以改，存在這台電腦；連線時大家照開局的人的設定）
-const STA_DEF = { sprint: 18.5, jump: 13.5, jserve: 13.5, block: 10, spike: 7, hit: 3.5, serve: 3.5, tip: 2.3, set: 2.3, bump: 1.8, dive: 34.5, spec: 30, regMove: 5, regStill: 8, regDead: 10 };   // 12-13 玩家反應體力消耗太快 → 每個動作少耗約 12%，回復不變
-const STA_OLD = { sprint: 21, jump: 15.5, jserve: 15.5, block: 11.5, spike: 8, hit: 4, serve: 4, tip: 2.6, set: 2.6, bump: 2, dive: 39 };   // 12-13 以前的預設：舊存檔（vb.stacfg2）改一項就把整組存起來，跟舊預設一樣的＝沒改過，換成新預設
+const STA_DEF = { sprint: 21, jump: 15.5, jserve: 15.5, block: 11.5, spike: 8, hit: 4, serve: 4, tip: 2.6, set: 2.6, bump: 2, dive: 39, spec: 30, regMove: 6, regStill: 10, regDead: 12 };   // 12-13 使用者「恢復可以快一點但沒辦法短時間快速做很多事」→ 只加快回復（5／8／10 → 6／10／12），消耗和動作後 0.8 秒才開始回都不變
+const STA_OLD = { sprint: 21, jump: 15.5, jserve: 15.5, block: 11.5, spike: 8, hit: 4, serve: 4, tip: 2.6, set: 2.6, bump: 2, dive: 39, spec: 30, regMove: 5, regStill: 8, regDead: 10 };   // 12-13 以前的預設：舊存檔（vb.stacfg2）改一項就把整組存起來，跟舊預設一樣的＝沒改過，換成新預設
 const STA_LBL = { sprint: '衝刺（每秒）', jump: '起跳攻擊', jserve: '跳發', block: '攔網起跳', spike: '扣球', hit: '站著打', serve: '發球', tip: '吊球', set: '舉球', bump: '接球', dive: '撲救', spec: '專職少耗', regMove: '比賽中跑動（每秒回）', regStill: '比賽中站著（每秒回）', regDead: '死球、等發球（每秒回）' };
 let STA_CFG = staCfgLoad();
 function staCfgLoad() {
