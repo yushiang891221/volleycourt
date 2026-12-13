@@ -124,4 +124,17 @@ const html = show({ sn: 12, sg: 9, sf: 3 });
 assert(html.includes('<b>9／12</b><small>好舉球</small>') && html.includes('<b>3</b><small>救球舉球'));
 const oldHtml = show({});
 assert(!oldHtml.includes('好舉球</small>') && !oldHtml.includes('undefined'));
+// 12-14：點隊友、對手的名字看他的五項分數和數據；別人送來的數據只收數字
+{
+  const part = {}, box = { scrollTo() {} }, panel = { innerHTML: '', querySelector: (q) => q === '.mr-box' ? box : (part[q] ||= { style: {} }), querySelectorAll: () => [] };
+  ui.document.getElementById = () => panel;
+  const mate = { ...my, rt: 67, gr: 'B', c: 41, f: 83 }, click = (i) => panel.onclick({ target: { closest: () => ({ dataset: i == null ? {} : { who: String(i) } }) } });
+  const open = (perf) => ui.showMatchResult({ won: true, final: '15：8', my, isMvp: false, st, rate: { S: my, H: mate }, perf, mvp: null, teams: [['S', 'H'], []], myTeam: 0, me: 'S', nameOf: (id) => `<${id}>`, teamLabel: String });
+  open({ H: { ...st, k: 7, e: '<img src=x>' } }); click(0);
+  assert(part['.mr-head'].innerHTML.includes('<b>67</b>') && part['.mr-head'].innerHTML.includes('&lt;H&gt;'), '抬頭換成隊友的名字和分數');
+  assert(/<b>41<\/b>/.test(part['.mr-body'].innerHTML) && part['.mr-body'].innerHTML.includes('<b>7</b><small>扣球得分') && !part['.mr-body'].innerHTML.includes('<img'));
+  assert.equal(part['[data-reward]'].style.visibility, 'hidden', '看別人時不顯示自己的經驗');
+  click(null); assert(part['.mr-head'].innerHTML.includes('<b>60</b>') && part['[data-reward]'].style.visibility === '', '看我的：回到自己');
+  open(undefined); click(0); assert(part['.mr-body'].innerHTML.includes('<b>41</b>') && !part['.mr-body'].innerHTML.includes('undefined'), '沒有數據的舊版：只顯示五項分數');
+}
 console.log('PASS 結算面板');

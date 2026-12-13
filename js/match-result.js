@@ -37,6 +37,10 @@ function css() {
 .mr-rank h5 { margin: 0 0 4px; font-size: 12.5px; color: #B8C2D0; }
 .mr-rank div.row { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 6px; font-size: 13px; }
 .mr-rank div.row.me { background: rgba(242,183,5,.16); } .mr-rank .g { width: 20px; font-weight: 900; } .mr-rank .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mr-rank .s { font-variant-numeric: tabular-nums; }
+.mr-rank div.row { cursor: pointer; } .mr-rank div.row::after { content: '›'; color: #8C97A8; font-weight: 800; } .mr-rank div.row:hover { background: rgba(255,255,255,.08); } .mr-rank div.row.me:hover { background: rgba(242,183,5,.26); }
+.mr-rank div.row.on { box-shadow: inset 0 0 0 1.5px #FFD84F; } .mr-rank div.row:focus-visible { outline: 2px solid #FFD84F; outline-offset: 1px; }
+@media (pointer: coarse) { .mr-rank div.row { padding: 9px 8px; } }
+.mr-ttl h3 button { min-height: 0; margin-left: 10px; padding: 3px 10px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: transparent; color: #DDE3EC; font-size: 12.5px; font-weight: 700; cursor: pointer; vertical-align: 3px; }
 .mr-ranked { margin-top: 12px; padding: 8px 12px; border-radius: 8px; background: #0b362b; color: #f1ead9; font-size: 15px; } .mr-ranked .up { color: #7be495; font-weight: 800; } .mr-ranked .down { color: #ff8a80; font-weight: 800; } .mr-ranked strong { color: #E5B869; }
 .mr-btns { display: flex; justify-content: flex-end; margin-top: 14px; } .mr-btns button { min-height: 0; padding: 8px 22px; background: #F2B705; color: #1B2638; border: 0; border-radius: 8px; font-weight: 800; cursor: pointer; }
 .mr-btns { flex-wrap: wrap; align-items: center; gap: 8px; } .mr-btns button.mr-leave { background: transparent; color: #DDE3EC; border: 1px solid rgba(255,255,255,.35); } .mr-btns button:disabled { opacity: .6; cursor: default; }
@@ -62,7 +66,7 @@ function commentary(my, st, isMvp, won) {
   const open = { S: '幾乎完美的一場，攻守都打在高水準！', A: '表現很亮眼，是隊上的重要戰力。', B: '穩定發揮，該做的事都有做到。', C: '有做出貢獻，但還有不少進步空間。', D: '這場比較辛苦，下一場再加油！' }[my.gr] || '';
   const hx = my.hx || [0, 0, 0, 0, 0, 0], top = hx.indexOf(Math.max(...hx));
   const strong = Math.max(...hx) < 30 ? '' : [
-    `扣球拿下 ${st.k} 分（攻擊 ${st.sp} 次），進攻火力是你最大的武器。`,
+    `扣球拿下 ${st.k} 分（攻擊 ${st.sp} 次），進攻火力是最大的武器。`,
     `攔網得 ${st.b} 分、攔網碰球 ${st.bt} 次，網前很有壓迫感。`,
     `發球 ${st.sv} 次${st.a ? `、直接得 ${st.a} 分` : ''}，${st.es ? `失誤 ${st.es} 次` : '沒有失誤'}，發球很穩。`,
     `接了 ${st.rc} 球${st.eb ? `、只失誤 ${st.eb} 次` : '、沒有失誤'}${st.fs ? `，還救回 ${st.fs} 顆場外球` : ''}，防守很可靠。`,
@@ -97,28 +101,38 @@ export function setRankedResult(mine, all) { if (!mine) return; rankedPending = 
 // 12-07 資安：成績是房主（可能是別的玩家）送來的 → 放進畫面前只留合法值（等級 S～D、分數、六角圖都只收數字），塞程式碼也只會變成 C／0
 const cleanRate = (r) => r && typeof r === 'object' ? { ...r, gr: ['S', 'A', 'B', 'C', 'D'].includes(r.gr) ? r.gr : 'C', rt: Math.max(0, Math.min(100, +r.rt || 0)) | 0,
   hx: Array.isArray(r.hx) ? r.hx.slice(0, 6).map((x) => Math.max(0, Math.min(100, +x || 0))) : [0, 0, 0, 0, 0, 0] } : null;
-export function showMatchResult({ won, final, scoreLabel = '最終比分', my, isMvp, st, rate, mvp, bestLoser, teams, myTeam, me, nameOf, teamLabel }) {
+// 這場數據（扣球得分、接球…）：別人的也是房主送來的 → 只收數字
+const ST = ['k', 'b', 'a', 'as', 'rc', 'fs', 't', 'e', 'sp', 'bt', 'sv', 'es', 'eb', 'st', 'sn', 'sg', 'sf'];
+const cleanSt = (p) => p && typeof p === 'object' ? Object.fromEntries(ST.map((k) => [k, Math.max(0, +p[k] || 0) | 0])) : null;
+const barsHtml = (r) => BARS.map(([k, n, w]) => `<div class="mr-bar"><span>${n} <small>${w}%</small></span><i><span style="width:${r[k] | 0}%"></span></i><b>${r[k] | 0}</b></div>`).join('');
+const statsHtml = (st) => `<div class="mr-stats">
+          <div><b>${st.k}</b><small>扣球得分</small></div><div><b>${st.b}</b><small>攔網得分</small></div><div><b>${st.a}</b><small>發球得分</small></div><div><b>${st.as}</b><small>助攻</small></div>
+          <div><b>${st.rc}</b><small>接球</small></div><div><b>${st.fs}</b><small>救球</small></div><div><b>${st.t}</b><small>碰球</small></div><div><b>${st.e}</b><small>失誤</small></div>
+          ${st.sn ? `<div class="wide"><b>${st.sg}／${st.sn}</b><small>好舉球</small></div><div class="wide"><b>${st.sf}</b><small>救球舉球（隊友接不到位還舉好）</small></div>` : ''}
+        </div>`;
+export function showMatchResult({ won, final, scoreLabel = '最終比分', my, isMvp, st, rate, perf, mvp, bestLoser, teams, myTeam, me, nameOf, teamLabel }) {
   my = cleanRate(my) || cleanRate({}); rate = Object.fromEntries(Object.entries(rate && typeof rate === 'object' ? rate : {}).map(([k, v]) => [k, cleanRate(v)]).filter(([, v]) => v));
   css();
   let d = document.getElementById('mr-panel');
   if (!d) { d = document.createElement('div'); d.id = 'mr-panel'; document.body.append(d); }
-  const g = my.gr, col = GRADE_COL[g] || '#fff';
-  const rows = (t) => (teams[t] || []).filter((id) => rate[id]).sort((a, b) => rate[b].rt - rate[a].rt).map((id) => `<div class="row${id === me ? ' me' : ''}"><span class="g" style="color:${GRADE_COL[rate[id].gr]}">${rate[id].gr}</span><span class="n">${esc(nameOf(id))}${id === mvp ? ' ⭐' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}</span><span class="s">${rate[id].rt}</span></div>`).join('');
+  // 2026-12-14 使用者「為什麼我的隊友只有 67 分」→ 點名字看那個人的五項分數、六角圖、這場數據；點自己的名字或「看我的」回來
+  const who = [];
+  const one = (id) => { const self = id === me, t = (teams[myTeam] || []).includes(id) ? myTeam : 1 - myTeam; return { self, r: self ? my : rate[id], s: self ? st : cleanSt(perf?.[id]), win: t === myTeam ? won : !won, top: self ? isMvp : id === mvp }; };
+  const headHtml = (id) => { const { self, r, top } = one(id); return `<div class="mr-grade" style="background:${GRADE_COL[r.gr] || '#fff'}">${r.gr}</div>
+      <div class="mr-ttl"><h3 id="mr-t">${self ? (won ? '🏆 贏了！' : '比賽結束') : esc(nameOf(id))}${top ? '<span class="mr-mvp">⭐ MVP</span>' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}${self ? '' : '<button type="button" data-mine>看我的</button>'}</h3><p>${esc(scoreLabel)} <b>${esc(final)}</b>・這場主要負責：${ROLE[r.m] || '—'}</p></div>
+      <div class="mr-score"><b>${r.rt}</b><small>整場評分（滿分 100）</small></div>`; };
+  const hexHtml = (id) => `<h4>戰力六角圖</h4>${hexSvg(one(id).r.hx || [])}`;
+  const bodyHtml = (id) => { const { r, s, win, top } = one(id); return `<h4>評分組成</h4>
+        ${barsHtml(r)}
+        ${s ? `${statsHtml(s)}
+        <div class="mr-say">${commentary(r, s, top, win)}</div>` : ''}`; };
+  const rows = (t) => (teams[t] || []).filter((id) => rate[id]).sort((a, b) => rate[b].rt - rate[a].rt).map((id) => `<div class="row${id === me ? ' me on' : ''}" role="button" tabindex="0" data-who="${who.push(id) - 1}"><span class="g" style="color:${GRADE_COL[rate[id].gr]}">${rate[id].gr}</span><span class="n">${esc(nameOf(id))}${id === mvp ? ' ⭐' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}</span><span class="s">${rate[id].rt}</span></div>`).join('');
   d.innerHTML = `<div class="mr-box" role="dialog" aria-modal="true" aria-labelledby="mr-t">
-    <div class="mr-head"><div class="mr-grade" style="background:${col}">${g}</div>
-      <div class="mr-ttl"><h3 id="mr-t">${won ? '🏆 贏了！' : '比賽結束'}${isMvp ? '<span class="mr-mvp">⭐ MVP</span>' : ''}${me === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}</h3><p>${esc(scoreLabel)} <b>${esc(final)}</b>・這場主要負責：${ROLE[my.m] || '—'}</p></div>
-      <div class="mr-score"><b>${my.rt}</b><small>整場評分（滿分 100）</small></div></div>
+    <div class="mr-head">${headHtml(me)}</div>
     <div class="mr-cols">
-      <section class="mr-hex"><h4>戰力六角圖</h4>${hexSvg(my.hx || [])}</section>
+      <section class="mr-hex">${hexHtml(me)}</section>
       <section>
-        <h4>評分組成</h4>
-        ${BARS.map(([k, n, w]) => `<div class="mr-bar"><span>${n} <small>${w}%</small></span><i><span style="width:${my[k] | 0}%"></span></i><b>${my[k] | 0}</b></div>`).join('')}
-        <div class="mr-stats">
-          <div><b>${st.k}</b><small>扣球得分</small></div><div><b>${st.b}</b><small>攔網得分</small></div><div><b>${st.a}</b><small>發球得分</small></div><div><b>${st.as}</b><small>助攻</small></div>
-          <div><b>${st.rc}</b><small>接球</small></div><div><b>${st.fs}</b><small>救球</small></div><div><b>${st.t}</b><small>碰球</small></div><div><b>${st.e}</b><small>失誤</small></div>
-          ${st.sn ? `<div class="wide"><b>${st.sg}／${st.sn}</b><small>好舉球</small></div><div class="wide"><b>${st.sf}</b><small>救球舉球（隊友接不到位還舉好）</small></div>` : ''}
-        </div>
-        <div class="mr-say">${commentary(my, st, isMvp, won)}</div>
+        <div class="mr-body">${bodyHtml(me)}</div>
         <div class="mr-reward" data-reward><small>經驗值計算中…</small></div>
       </section>
     </div>
@@ -126,6 +140,15 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', my, i
     <div class="mr-btns"><button type="button" data-close>確定</button></div></div>`;
   renderRanked();
   d.hidden = false;
+  const view = (id) => {
+    if (id !== me && !rate[id]) return;
+    d.querySelector('.mr-head').innerHTML = headHtml(id); d.querySelector('.mr-hex').innerHTML = hexHtml(id); d.querySelector('.mr-body').innerHTML = bodyHtml(id);
+    d.querySelector('[data-reward]').style.visibility = id === me ? '' : 'hidden';   // 經驗、金幣是自己的：看別人時藏起來，位置留著（名單才不會跳動）
+    d.querySelectorAll('[data-who]').forEach((x) => x.classList.toggle('on', who[+x.dataset.who] === id));
+    d.querySelector('.mr-box').scrollTo({ top: 0, behavior: 'smooth' });   // 手機、矮視窗：名單在最下面，捲回上面才看得到
+  };
+  d.onclick = (e) => { const x = e.target.closest('[data-who], [data-mine]'); if (x) view(x.dataset.who == null ? me : who[+x.dataset.who]); };
+  d.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-who]')) { e.preventDefault(); view(who[+e.target.dataset.who]); } };
   const ranked = typeof location !== 'undefined' && /[?&]ranked=1(&|$)/.test(location.search || '');   /* WEB-029 積分賽：打完自動回大廳 */
   let returned = false;
   const home = () => {
