@@ -37,7 +37,7 @@ function mapSwitch(kind) {
   if (MAPX.g) {
     scene.remove(MAPX.g);
     MAPX.g.traverse((o) => { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) m.dispose?.(); });
-    MAPX.g = null; MAPX.marks.clear(); MAPX.sea = MAPX.seaU = null; SAND.parts.length = 0; SAND.mounds?.clear(); SAND.steps.clear(); SAND.dives.clear();
+    MAPX.g = null; MAPX.marks.clear(); MAPX.sea = MAPX.seaU = null; SAND.parts.length = 0; if (SAND.mounds) SAND.mounds.length = 0; SAND.steps.clear(); SAND.dives.clear();
   }
   if (SAND.amb) { try { SAND.amb.src.stop(); } catch (e) {} SAND.amb = null; }   // 海浪聲停掉（回沙灘會重做）
   mapLight(false); buildingGroup.visible = true; zonesGroup.visible = true;
@@ -245,20 +245,6 @@ function hfFoot(x, z, yaw, mir, D, soft) {
   });
 }
 // 球砸的坑：碗形＋一圈擠起來的沙＋旁邊灑開的小沙團
-function hfCrater(x, z, k, soft) {
-  const r = 0.085 + 0.06 * k, D = soft ? k : 0.03 + 0.035 * k, rr0 = soft ? k * 12 : r, h0 = hfAt(x, z), A = HF.h;
-  const R = soft ? rr0 : r;
-  hfEach(x, z, R * 2.2, (dx, dz, i) => {
-    const q = Math.hypot(dx, dz) / R;
-    if (q < 1) A[i] = Math.min(A[i], h0 - D * (1 - q * q));
-    else if (q < 2.2) { const t = (q - 1) / 1.2; A[i] += D * 0.4 * Math.sin(Math.PI * Math.sqrt(t)) ** 2 * (1 - t); }
-  });
-  if (soft) return;
-  for (let n = 8 + Math.round(14 * k); n > 0; n--) {
-    const a = fxRandom() * 6.28, d = r * (2 + fxRandom() * 3), rr = 0.012 + fxRandom() * 0.02, hh = 0.002 + fxRandom() * 0.004;
-    hfEach(x + Math.cos(a) * d, z + Math.sin(a) * d, rr * 2, (dx, dz, i) => { const q = (dx * dx + dz * dz) / (rr * rr); if (q < 4) A[i] += hh * Math.exp(-q * 1.5); });
-  }
-}
 // 撲救：骨盆在 (x,z)、往 (dx,dz) 撲。腳到頭一長條壓下去（衣服拖出一條條紋）、兩邊擠起來、前面推出一堆沙
 function hfDrag(x, z, dx, dz) {
   const h0 = hfAt(x, z), A = HF.h, D = 0.045;
@@ -945,7 +931,7 @@ function mapAfterBuild() {
   if (changed) hfMarksRebuild([...MAPX.marks.values()].flatMap((m) => m.userData.hfLines || []));
 }
 function mapStep(dt) {
-  if (MAPX.kind === 'beach') { mapBallSandTick(); mapMoundTick(); }
+  if (MAPX.kind === 'beach') { mapBallSandTick(); mapMoundTick(dt); }
   if (!MAPX.g) return;
   MAPX.t += dt;
   if (MAPX.seaU) { MAPX.seaU.uT.value = MAPX.t; MAPX.seaU.uSunV.value.copy(MAP_SUN_SKY).transformDirection(camera.matrixWorldInverse); }
@@ -987,7 +973,6 @@ function mapSandParts(dt) {
 }
 // 球砸到沙：小坑＋沙往上噴一圈（打越用力越大）；原本木地板的白色波紋不畫
 function mapSandHit(p, k) {
-  hfCrater(p.x, p.z, k);
   mapSandBurst(p.x, 0.03, p.z, Math.round((70 + 130 * k) * (MAP_LITE ? 0.35 : 1)), 0.9 + 2.2 * k, 1.8 + 3.4 * k, 0, 0, 0, 0.095);   // 12-11 使用者：沙子濺起來太少
   if (MAP_LITE) return;   // 手機：只噴一圈、不噴細沙、球不沾沙
   mapSandBurst(p.x, 0.05, p.z, 30 + Math.round(40 * k), 0.4 + 0.9 * k, 0.8 + 1.4 * k, 0, 0, 0, 0.035);   // 細沙
@@ -995,32 +980,38 @@ function mapSandHit(p, k) {
 }
 // 球沾沙（12-11 使用者：球打一打也會沾到一點沙子）：每次落地沾多一點，球上一層沙點；被碰一下抖掉一些
 function mapBallSandy(add) { MAPX.ballSand = Math.min(0.85, (MAPX.ballSand || 0) + add); }
-// 球陷進沙裡（engine/ball.js sandSink）：球邊一圈被擠起來的沙堆，斜著打進來的前面堆得高一點；球被拿走就消失（沙坑留著）
+// 球陷進沙裡（engine/ball.js sandSink）：周圍的沙被擠得隆起來圍成一圈，球坐在中間的坑裡（12-13 使用者：只有球陷下去很怪，周圍要跟著起來）
+//   砸下去那一刻往上、往外拱起來再落回一點；越重越高，斜著打進來的前面堆得高；死球後球一被拿走，沙堆 1 秒內塌平、不留坑（12-13 使用者：死球後他就會變平）
 function mapMound(b) {
   if (!MAPX.g || !MAPX.sandMat) return;
-  const M = SAND.mounds || (SAND.mounds = new Map()), NA = 28, rr = [0.06, 0.1, 0.125, 0.16, 0.2, 0.27], hh = [0.006, 0.017, 0.024, 0.016, 0.006, 0.001], al = [1, 1, 1, 1, 0.6, 0];
-  let m = M.get(b);
-  if (!m) {
-    const n = (NA + 1) * rr.length, g = new THREE.BufferGeometry(), ix = [];
-    for (const [k, w] of [['position', 3], ['color', 4], ['uv', 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * w), w));
-    for (let j = 0; j < rr.length - 1; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, c = a + NA + 1; ix.push(a, a + 1, c, a + 1, c + 1, c); }
-    g.setIndex(ix); const S = MAPX.sandMat;
-    m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: S.map, normalMap: S.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), vertexColors: true, transparent: true, depthWrite: false, roughness: 0.96, envMapIntensity: 0.3, ...FLOOR_PO }));
-    m.receiveShadow = true; m.raycast = () => {}; m.renderOrder = 1; M.set(b, m); MAPX.g.add(m);
+  const M = SAND.mounds || (SAND.mounds = []), NA = MAP_LITE ? 32 : 56, NR = MAP_LITE ? 9 : 16, S = MAPX.sandMat, old = M.find((q) => q.b === b); if (old) old.b = null;
+  while (M.length >= (MAP_LITE ? 3 : 7)) mapMoundDrop(M.shift());
+  const p = b.m.position, v = Math.hypot(b.v.x, b.v.z) > 0.3 || !b.fallD ? [b.v.x, b.v.z] : b.fallD, sp = Math.hypot(v[0], v[1]), dir = Math.atan2(v[1], v[0]), lean = Math.min(0.5, sp / 18);
+  const hit = Math.max(Math.abs(b.v.y), b.fallV || 0), k = clamp((hit - 2) / 10, 0, 1), K = BALL_VIS / 1.125, H = 0.055 + 0.03 * k, R0 = 0.085 * K, RC = (0.185 + 0.035 * k) * K, R1 = RC + 0.2 + 0.13 * k, sd = fxRandom() * 90;
+  const n = (NA + 1) * (NR + 1), P = new Float32Array(n * 3), C = new Float32Array(n * 4), U = new Float32Array(n * 2), ix = [], col = [0, 0, 0];
+  for (let j = 0, i = 0; j <= NR; j++) for (let a = 0; a <= NA; a++, i++) {
+    const t = a / NA * Math.PI * 2, ct = Math.cos(t), st = Math.sin(t), u = j / NR, wob = 0.85 + 0.3 * mapVN(ct * 1.7 + sd, st * 1.7 + 9), rc = RC * (0.93 + 0.14 * mapVN(ct * 2.6 + sd, st * 2.6)), r1 = RC + (R1 - RC) * wob * (1 + lean * 0.5 * Math.cos(t - dir));
+    const r = j === 0 ? 0 : u < 0.4 ? R0 + (rc - R0) * (u / 0.4) : rc + (r1 - rc) * ((u - 0.4) / 0.6), x = ct * r, z = st * r;
+    const q = r < rc ? Math.max(0, (r - R0) / (rc - R0)) : 1 - (r - rc) / (r1 - rc), prof = r < rc ? q * q * (3 - 2 * q) : Math.pow(q, 1.9);   // 裡面陡、外面緩緩斜下去
+    const lump = 0.62 + 0.5 * mapVN(ct * 3.2 + sd, st * 3.2 + 4) + 0.42 * (mapVN((p.x + x) * 26, (p.z + z) * 26) - 0.35) * prof;
+    P.set([x, H * prof * lump * (1 + lean * Math.cos(t - dir)) + 0.002, z], i * 3); U.set([(p.x + x) / 2.5, -(p.z + z) / 2.5], i * 2); mapSandColor(p.x + x, p.z + z, col, 0);
+    const sh = (r < rc ? 0.8 - 0.07 * q - 0.2 * Math.sin(Math.PI * q) : 1 - 0.27 * Math.sqrt(q)) * (0.94 + 0.12 * mapVN((p.x + x) * 18, (p.z + z) * 18 + 7)); C.set([col[0] * sh, col[1] * sh, col[2] * sh, u > 0.72 ? Math.max(0, (1 - u) / 0.28) : 1], i * 4);   // 坑裡暗、翻出來的沙比較濕顏色深一點；最外圈淡掉接到原本的沙面
+    if (j < NR && a < NA) { const c = i + NA + 1; ix.push(i, i + 1, c, i + 1, c + 1, c); }
   }
-  const p = b.m.position, v = Math.hypot(b.v.x, b.v.z) > 0.3 || !b.fallD ? [b.v.x, b.v.z] : b.fallD, sp = Math.hypot(v[0], v[1]), dir = Math.atan2(v[1], v[0]), lean = Math.min(0.75, sp / 14), K = BALL_VIS / 1.125, sd = fxRandom() * 90;
-  const A = m.geometry.attributes, col = [0, 0, 0];
-  for (let j = 0, k = 0; j < rr.length; j++) for (let i = 0; i <= NA; i++, k++) {
-    const t = i / NA * Math.PI * 2, f = 1 + lean * Math.cos(t - dir), nz = mapVN(Math.cos(t) * 2.2 + sd, Math.sin(t) * 2.2 + j * 0.4), nh = mapVN(Math.cos(t) * 5 + sd, Math.sin(t) * 5 + j), r = rr[j] * K * (j < 2 ? 1 : 0.82 + 0.36 * nz), x = Math.cos(t) * r, z = Math.sin(t) * r;
-    A.position.setXYZ(k, x, hh[j] * f * (0.55 + 0.9 * nh) + 0.002, z); A.uv.setXY(k, (p.x + x) / 2.5, -(p.z + z) / 2.5); mapSandColor(p.x + x, p.z + z, col, 0); A.color.setXYZW(k, col[0], col[1], col[2], al[j]);
-  }
-  for (const k in A) A[k].needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere(); m.position.set(p.x, 0, p.z);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 4)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(ix); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: S.map, normalMap: S.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), vertexColors: true, transparent: true, roughness: 0.96, envMapIntensity: 0.3, ...FLOOR_PO }));
+  m.castShadow = !MAP_LITE; m.receiveShadow = true; m.raycast = () => {}; m.renderOrder = 1; m.position.set(p.x, 0, p.z); m.scale.set(0.6, 0.02, 0.6); MAPX.g.add(m); M.push({ m, b, t: 0, gone: 0 });
 }
-function mapMoundTick() {
-  if (!SAND.mounds) return;
-  for (const [b, m] of SAND.mounds) {
-    if (!balls.includes(b)) { MAPX.g?.remove(m); m.geometry.dispose(); m.material.dispose(); SAND.mounds.delete(b); continue; }
-    const q = b.m.position; m.visible = q.y < BALL_R - 0.008; if (m.visible) m.position.set(q.x, 0, q.z);
+function mapMoundDrop(q) { MAPX.g?.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); }
+function mapMoundTick(dt) {
+  const M = SAND.mounds; if (!M) return;
+  for (let i = M.length - 1; i >= 0; i--) {
+    const q = M[i], b = q.b; q.t += dt;
+    if (b) { const p = b.m.position; if (balls.includes(b) && p.y < BALL_R - 0.008) { if (q.t < 0.6) q.m.position.set(p.x, 0, p.z); } else if (q.t > 0.1) q.b = null; }
+    if (!q.b) q.gone += dt;
+    if (q.gone > 1) { mapMoundDrop(q); M.splice(i, 1); continue; }
+    const e = Math.min(1, q.t / 0.09), w = q.t < 0.09 ? 1.3 * e * (2 - e) : 1 + 0.3 * Math.exp(-(q.t - 0.09) / 0.07), f = 1 - q.gone, flat = f * f * (3 - 2 * f);   // 拱起來→落回；球拿走後塌平
+    q.m.material.opacity = flat * flat; if (!q.b) q.m.castShadow = false; q.m.scale.set(0.6 + 0.4 * Math.min(1, q.t / 0.12), w * flat, 0.6 + 0.4 * Math.min(1, q.t / 0.12));
   }
 }
 function mapBallSandTick() {
