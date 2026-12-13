@@ -1,5 +1,5 @@
 // 球隊主頁（像公會）：企劃見 docs/企劃-球隊系統.md；資料庫見 supabase/019_team_guild.sql
-// 有球隊：上方隊名／等級／經驗條／人數／資金，分頁 主頁（公佈欄、動態、捐金幣）、成員（管理、申請審核）、球衣、商店、聊天、球隊戰（之後的段落）
+// 有球隊：上方隊名／等級／經驗條／人數／資金，分頁 主頁（公佈欄、動態、捐金幣）、成員（管理、申請審核）、球衣、商店、聊天、球隊戰、所有隊伍（只能看；預設先進自己的隊）
 // 沒球隊：分頁 搜尋（打開就看到有哪些隊伍，可以申請加入）、創立（Lv10＋1000 金幣）；12-14 使用者：拿掉邀請碼、沒球隊不顯示等級表
 // openTeamHub({ api, progress }) 的 api／progress 可以換成假的（檢查用）
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14,7 +14,7 @@ export const TEAM_LEVELS = [   // 跟 019 SQL 的 team_level／team_cap 一樣
 ];
 export const ROLE_NAME = { owner: '隊長', vice: '副隊長', member: '隊員' };
 const BADGES = ['🏐', '🔥', '⚡', '🦅', '🐯', '🌊', '⭐', '👑'];   // 跟 022 SQL 的 team_badge_ok 一樣
-const TABS = [['home', '🏠 主頁'], ['members', '👥 成員'], ['jersey', '👕 球衣'], ['shop', '🛒 商店'], ['chat', '💬 聊天'], ['war', '⚔️ 球隊戰']];
+const TABS = [['home', '🏠 主頁'], ['members', '👥 成員'], ['jersey', '👕 球衣'], ['shop', '🛒 商店'], ['chat', '💬 聊天'], ['war', '⚔️ 球隊戰'], ['teams', '🔍 所有隊伍']];
 const NO_TEAM_TABS = [['find', '🔍 搜尋'], ['create', '🛡️ 創立']];
 // 動態的說法
 export function logText(l) {
@@ -101,7 +101,7 @@ export async function openTeamHub({ api, progress } = {}) {
   dlg.innerHTML = '<form method="dialog"><header class="th-top"></header><nav class="th-tabs" role="tablist"></nav><p class="th-err" role="status"></p><div class="th-body"></div></form>';
   document.body.append(dlg);
   const $q = (s) => dlg.querySelector(s);
-  let team = null, prog = {}, tab = 'home', noTab = 'find', draft = '', apps = [], list = [], listErr = '', query = '', chat = [], chatTimer = 0, chatBusy = false, war = null, warTimer = 0;
+  let team = null, prog = {}, tab = 'home', noTab = 'find', draft = '', apps = [], list = [], listReady = false, listErr = '', query = '', chat = [], chatTimer = 0, chatBusy = false, war = null, warTimer = 0;
   const say = (t, good = false) => { const e = $q('.th-err'); e.textContent = t || ''; e.classList.toggle('th-ok', good); };
   const run = async (fn, okText) => { say(''); try { const r = await fn(); if (okText && r !== false) say(okText, true); }   /* 回傳 false＝玩家按了取消，不顯示成功訊息 */ catch (x) { say((x && x.message) || '操作失敗'); } };
   const reload = async () => {
@@ -109,10 +109,10 @@ export async function openTeamHub({ api, progress } = {}) {
     team = await call('mine');
     if (team) team.myWear = await call('myWear').catch(() => -1);
     apps = team && ['owner', 'vice'].includes(team.myRole) ? await call('applications').catch(() => []) : [];
-    if (!team) await loadList();
+    if (!team || tab === 'teams') await loadList();
     draw();
   };
-  const loadList = async () => { listErr = ''; list = (await call('list', query).catch((x) => { listErr = (x && x.message) || '請稍後再試'; return []; })) || []; };
+  const loadList = async () => { listErr = ''; list = (await call('list', query).catch((x) => { listErr = (x && x.message) || '請稍後再試'; return []; })) || []; listReady = true; };
   const isMgr = () => team && ['owner', 'vice'].includes(team.myRole), isOwner = () => team && team.myRole === 'owner';
 
   // ---------- 上方 ----------
@@ -128,13 +128,15 @@ export async function openTeamHub({ api, progress } = {}) {
   const crest = (badge, name) => `<span class="th-crest${badge ? '' : ' th-crest-txt'}" aria-hidden="true">${esc(badge || [...(name || '')][0] || '?')}</span>`;   // 有徽章用徽章，沒有就用隊名第一個字
   const teamCard = (t, lv) => {
     const why = lv < TEAM_LEVEL_REQ ? `🔒 Lv${TEAM_LEVEL_REQ}` : !t.open ? '不開放' : t.members >= t.cap ? '已滿' : '';
-    return `<article class="th-tc${t.applied ? ' on' : ''}">${crest(t.badge, t.name)}
+    const mine = team && t.id === team.id;
+    return `<article class="th-tc${t.applied || mine ? ' on' : ''}">${crest(t.badge, t.name)}
       <div class="th-tc-main"><div class="th-tc-name"><b class="${t.gold ? 'th-gold' : ''}">${esc(t.name)}</b><span class="th-badge">Lv${t.level}</span></div><small>隊長 ${esc(t.owner)}・👥 ${t.members} / ${t.cap}</small></div>
-      ${t.applied ? `<button type="button" class="th-btn" data-op="cancelApply" data-id="${esc(t.id)}">取消申請</button>` : `<button type="button" class="th-btn orange" data-op="apply" data-id="${esc(t.id)}" ${why ? 'disabled' : ''}>${why || '申請加入'}</button>`}</article>`;
+      ${team ? (mine ? '<button type="button" class="th-btn" data-tab="home">我的隊伍</button>' : '') : t.applied ? `<button type="button" class="th-btn" data-op="cancelApply" data-id="${esc(t.id)}">取消申請</button>` : `<button type="button" class="th-btn orange" data-op="apply" data-id="${esc(t.id)}" ${why ? 'disabled' : ''}>${why || '申請加入'}</button>`}</article>`;
   };
   const noPanes = {
     find: (lv) => `<div class="th-search"><input type="text" id="th-q" maxlength="12" placeholder="搜尋隊名" aria-label="搜尋隊名" value="${esc(query)}"><button type="button" class="th-btn orange" data-op="search">搜尋</button></div>
       ${list.length ? `<div class="th-list">${list.map((t) => teamCard(t, lv)).join('')}</div>`
+        : !listReady ? '<p class="th-note">載入中…</p>'
         : listErr ? `<div class="th-soon"><b>隊伍載入失敗</b>${esc(listErr)}<p><button type="button" class="th-btn" data-op="search">再試一次</button></p></div>`
         : query ? `<div class="th-soon"><b>找不到「${esc(query)}」</b><p><button type="button" class="th-btn" data-op="allTeams">看全部隊伍</button></p></div>`
         : '<div class="th-soon"><b>還沒有隊伍</b><p><button type="button" class="th-btn orange" data-tab="create">創立第一支</button></p></div>'}`,
@@ -205,6 +207,7 @@ export async function openTeamHub({ api, progress } = {}) {
     chat: () => `<div class="th-box th-chatbox"><h3>💬 球隊聊天室</h3><div class="th-chat" aria-live="polite"></div>
       <div class="th-row"><input type="text" id="th-say" maxlength="200" placeholder="說點什麼（Enter 送出，最多 200 字）"><button type="button" class="th-btn orange" data-op="say">送出</button></div>
       <p class="th-note">只有隊員看得到；留最近 100 則。</p></div>`,
+    teams: () => noPanes.find(TEAM_LEVEL_REQ),   // 已經有隊的人：只能看，卡片上沒有申請按鈕
     war: () => {
       const st = war;
       if (!st) return '<div class="th-soon"><b>⚔️ 球隊戰</b>載入中…</div>';
@@ -262,7 +265,7 @@ export async function openTeamHub({ api, progress } = {}) {
   dlg.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.classList.contains('th-back')) { e.preventDefault(); close(); return; }
-    if (b.dataset.tab) { e.preventDefault(); if (team) tab = b.dataset.tab; else noTab = b.dataset.tab; say(''); draw(); if (tab === 'chat') $q('#th-say')?.focus(); return; }
+    if (b.dataset.tab) { e.preventDefault(); if (team) tab = b.dataset.tab; else noTab = b.dataset.tab; say(''); draw(); if (tab === 'chat') $q('#th-say')?.focus(); if (team && tab === 'teams') loadList().then(() => { if (tab === 'teams' && openNow) draw(); }); return; }
     const op = b.dataset.op; if (!op) return; e.preventDefault();
     const id = b.dataset.id, name = b.dataset.name, v = (sel) => ($q(sel) || {}).value || '';
     const act = {
