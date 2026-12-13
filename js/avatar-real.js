@@ -340,7 +340,7 @@ const ARM_FLOOR = new Set(['hand_l', 'hand_r', 'lowerarm_l', 'lowerarm_r', 'uppe
 const FLOOR = [['clavicle_l', 0.08], ['clavicle_r', 0.08], ['thigh_l', 0.09], ['thigh_r', 0.09], ['spine_01', 0.12], ['pelvis', 0.12], ['spine_02', 0.12], ['spine_03', 0.13], ['head', 0.12], ['neck_01', 0.08], ['hand_l', 0.03], ['hand_r', 0.03], ['lowerarm_l', 0.04], ['lowerarm_r', 0.04], ['upperarm_l', 0.06], ['upperarm_r', 0.06], ['calf_l', 0.06], ['calf_r', 0.06]];
 
 // 女生胸部往上移（2026-12-13 使用者：「位置要再高一點點，現在太下面了」）：身體和球衣的胸前一起往上，往肩膀、肚子慢慢收掉；背後、手臂不動
-const BUST = { up: 0.034, y: [1.33, 1.47, 1.56, 1.71], z: [0.01, 0.085], x: [0.16, 0.21] };   // 模型單位（1＝0.825 公尺）
+const BUST = { up: 0.034, y: [1.33, 1.47, 1.56, 1.71], z: [0.01, 0.085], x: [0.16, 0.21], less: 0.26, from: 0.13 };   // 模型單位（1＝0.825 公尺）
 function bustUp(g) {
   const p = g.attributes.position, n = g.attributes.normal, st = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, Y = BUST.y;
   const f = (x, y, z) => BUST.up * st(Y[0], Y[1], y) * (1 - st(Y[2], Y[3], y)) * st(BUST.z[0], BUST.z[1], z) * (1 - st(BUST.x[0], BUST.x[1], Math.abs(x))), e = 1e-3;
@@ -348,6 +348,13 @@ function bustUp(g) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = f(x, y, z); if (!d) continue;
     const ny = n.getY(i) / (1 + (f(x, y + e, z) - f(x, y - e, z)) / (2 * e)), nx = n.getX(i) - ny * (f(x + e, y, z) - f(x - e, y, z)) / (2 * e), nz = n.getZ(i) - ny * (f(x, y, z + e) - f(x, y, z - e)) / (2 * e), L = Math.hypot(nx, ny, nz) || 1;
     p.setY(i, y + d); n.setXYZ(i, nx / L, ny / L, nz / L);
+  }
+  // 12-14 使用者「有一點太大，調小一點點」：超出胸口 from 的厚度收掉 less 成（最凸的地方約 1.5 公分），高度不變
+  const u = BUST.up, gz = (x, y, z) => { const d = z - BUST.from; return d <= 0 ? 0 : -BUST.less * d * d / (d + 0.02) * st(Y[0] + u, Y[0] + u + 0.1, y) * (1 - st(Y[2] + u, Y[3], y)) * (1 - st(BUST.x[0], BUST.x[1], Math.abs(x))); };
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = gz(x, y, z); if (!d) continue;
+    const nz = n.getZ(i) / (1 + (gz(x, y, z + e) - gz(x, y, z - e)) / (2 * e)), nx = n.getX(i) - nz * (gz(x + e, y, z) - gz(x - e, y, z)) / (2 * e), ny = n.getY(i) - nz * (gz(x, y + e, z) - gz(x, y - e, z)) / (2 * e), L = Math.hypot(nx, ny, nz) || 1;
+    p.setZ(i, z + d); n.setXYZ(i, nx / L, ny / L, nz / L);
   }
   p.needsUpdate = n.needsUpdate = true;
 }
