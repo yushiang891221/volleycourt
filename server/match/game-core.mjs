@@ -9,7 +9,7 @@ import fs from 'node:fs';
 if (!globalThis.VBMatchSync) { const mod = { exports: {} }; new Function('module', fs.readFileSync(new URL('../../js/match-sync.js', import.meta.url), 'utf8'))(mod); globalThis.VBMatchSync = mod.exports; }
 // 3～5 人制的站位（網頁是另外載入的 js/court-formations.js，會掛在 globalThis.CourtFormations）
 if (!globalThis.CourtFormations) new Function(fs.readFileSync(new URL('../../js/court-formations.js', import.meta.url), 'utf8'))();
-export const STUBS = ["toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vmGradeShow","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx"];
+export const STUBS = ["toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vmGradeShow","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","netJumpAnchor","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx"];
 // 伺服器上沒有網頁：DOM／畫布一律給「什麼都不做、怎麼用都不會壞」的假物件（three.js 建貼圖時也會用到 document）
 const dummy = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : k === 'then' ? undefined : dummy, apply: () => dummy, construct: () => dummy, set: () => true });
 if (!globalThis.document) globalThis.document = { createElementNS: () => dummy, createElement: () => dummy };
@@ -1009,33 +1009,34 @@ export function createGameCore(S = {}) {
     if (stamp != null && p2.netOffset == null) p2.netOffset = now - stamp;
     /* 12-06 使用者：看朋友會瞬移、朋友看我不會＝對方上傳忽快忽慢（無線網路、手機），偶爾晚到 100 ms 以上，緩衝見底只能停住再追。
        量每筆比預期晚多少（jit，慢慢回落），播放緩衝至少留這麼多；比預期早到就把基準往前移 */
+    let late = 0;
     if (stamp != null) {
-      let late = now - (stamp + p2.netOffset);
+      late = now - (stamp + p2.netOffset);
       if (late < 0) { p2.netOffset += late; late = 0; }
       p2.netJit = Math.max(late, (p2.netJit || 0) - Math.max(0, now - (p2.netJitAt || now)) * 0.015); p2.netJitAt = now;
     }
     const t = Math.max((buf[buf.length - 1]?.t ?? -Infinity) + 0.001, stamp == null ? now : stamp + p2.netOffset);
     if (stamp != null) p2.netStamp = stamp;
     const row = { t, x: d.x, z: d.z, y: d.y || 0, yaw: d.yaw, vx: d.vx || 0, vz: d.vz || 0 };
-    buf.push(row);
+    buf.push(p2.netLanded && p2.land && row.y > 0 ? { ...row, x: p2.land[0], z: p2.land[1], vx: 0, vz: 0 } : row);   /* 畫面上已經落地，才收到他還在空中時送的位置：比較舊，不要把人往後拉 */
     while (buf.length > 2 && (buf[1].t < t - 1000 || buf.length > 30)) buf.shift();
     p2.last = { ...row, t: now };
     if (d.jp && d.jp.s !== p2.jpS && d.jp.y0 != null && p2.jump && p2.jump.vy != null) {   // 對方放開空白鍵提早落下：從他現在的高度接著算
-      p2.jpS = d.jp.s; const L = netLat(p2.id), g = d.jp.g || JUMP_G;
+      p2.jpS = d.jp.s; const L = Math.min(0.35, netLat(p2.id) + late / 1000), g = d.jp.g || JUMP_G;
       Object.assign(p2.jump, { g, vy: d.jp.vy - g * L, y: d.jp.y0 + d.jp.vy * L - 0.5 * g * L * L });
     }
     if (d.jp && d.jp.s !== p2.jpS) {
       const first = p2.jpS == null; p2.jpS = d.jp.s;
       if (!first || hadState || row.y > 0) {
-        const L = netLat(p2.id), g = d.jp.g || JUMP_G;
+        const L = Math.min(0.35, netLat(p2.id) + late / 1000), g = d.jp.g || JUMP_G;   /* 這筆晚到多少也要算：不然畫面上比本人晚落地 */
         p2.jump = d.jp.vy ? { g, vy: d.jp.vy - g * L, y: d.jp.vy * L - 0.5 * g * L * L } : { h: d.jp.h, T: d.jp.T, t: L };
-        p2.jump.x = d.x; p2.jump.z = d.z; p2.netLanded = false;
-        p2.x = d.x; p2.z = d.z;
+        p2.netLanded = false; netJumpAnchor(p2, row, late, true);
       }
-    }
+    } else if (p2.jump) netJumpAnchor(p2, row, late, false);
     if (!p2.jump && row.y === 0) p2.netLanded = false;
     return true;
   }
+  function netJumpAnchor(...a) { return S.netJumpAnchor ? S.netJumpAnchor(...a) : undefined; }
   function netPeerPlayback(...a) { return S.netPeerPlayback ? S.netPeerPlayback(...a) : (a[0] && a[0].last ? [a[0].last.x, a[0].last.z, a[0].last.yaw, a[0].last.y || 0] : [0, 0, 0, 0]); }
   function vmWireInit(host, data = VM.startData) {
     const session = host ? `${NET.me}:${Date.now()}:${gameRandom().toString(36).slice(2)}` : data.session;

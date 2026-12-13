@@ -87,7 +87,7 @@ for (const legacy of [false, true]) {
   const p = peer();
   ctx.netPeerSnapshot(p, { x: 0, z: 0, yaw: 0, tm: 0 }, 0);
   ctx.netPeerSnapshot(p, { x: 1, z: 0, yaw: 0, tm: 0.15, jp: { s: 1, vy: 4.7, g: 8.4 } }, 150);
-  assert(p.jump); assert.equal(p.x, 1);
+  assert(p.jump); assert.equal(p.x, 0);   /* 12-14：起跳不瞬間拉到起跳點（會瞬移），差距在空中淡掉 */
   const late = peer();
   ctx.netPeerSnapshot(late, { x: 0, z: 0, yaw: 0, tm: 1, jp: { s: 1, vy: 4.7, g: 8.4 } }, 1000);
   assert(!late.jump);
@@ -96,7 +96,7 @@ for (const jump of [{ s: 1, vy: 4.7, g: 8.4 }, { s: 1, h: 1.2, T: 1 }]) {
   const p = peer(); ctx.NET.peers.set('other', p);
   now = 0; ctx.netOnMessage('st', { x: 0, z: 0, yaw: 0, tm: 0, jp: { s: 0 }, p: 0 }, 'other');
   now = 150; ctx.netOnMessage('st', { x: 1.2, z: 0.4, yaw: 0, tm: 0.15, jp: jump, p: 9, bs: 0.7 }, 'other');
-  assert.equal(p.pose, 9); assert.equal(p.bs, 0.7); assert.equal(p.x, 1.2);
+  assert.equal(p.pose, 9); assert.equal(p.bs, 0.7); assert.equal(p.x, 0);
   const originalJump = p.jump;
   let previousY = jump.vy ? jump.vy * 0.12 - 0.5 * jump.g * 0.12 ** 2 : jump.h * Math.sin(Math.PI * 0.12 / jump.T);
   let peak = 0;
@@ -104,7 +104,7 @@ for (const jump of [{ s: 1, vy: 4.7, g: 8.4 }, { s: 1, h: 1.2, T: 1 }]) {
     const time = 150 + frame * 1000 / 60;
     const active = !!p.jump;
     play(p, time);
-    if (active) { assert.equal(p.x, 1.2); assert.equal(p.z, 0.4); }
+    if (active && frame >= 25) { assert(Math.abs(p.x - 1.2) < 0.03); assert(Math.abs(p.z - 0.4) < 0.03); }
     assert(Math.abs(p.y - previousY) < 0.09); previousY = p.y; peak = Math.max(peak, p.y);
     if (frame === 10) {
       ctx.netPeerSnapshot(p, { x: 1.2, z: 0.4, y: 0.5, yaw: 0, tm: 0.3, jp: jump }, time);

@@ -1721,32 +1721,47 @@ function netPeerSnapshot(p2, d, now) {
   if (stamp != null && p2.netOffset == null) p2.netOffset = now - stamp;
   /* 12-06 使用者：看朋友會瞬移、朋友看我不會＝對方上傳忽快忽慢（無線網路、手機），偶爾晚到 100 ms 以上，緩衝見底只能停住再追。
      量每筆比預期晚多少（jit，慢慢回落），播放緩衝至少留這麼多；比預期早到就把基準往前移 */
+  let late = 0;
   if (stamp != null) {
-    let late = now - (stamp + p2.netOffset);
+    late = now - (stamp + p2.netOffset);
     if (late < 0) { p2.netOffset += late; late = 0; }
     p2.netJit = Math.max(late, (p2.netJit || 0) - Math.max(0, now - (p2.netJitAt || now)) * 0.015); p2.netJitAt = now;
   }
   const t = Math.max((buf[buf.length - 1]?.t ?? -Infinity) + 0.001, stamp == null ? now : stamp + p2.netOffset);
   if (stamp != null) p2.netStamp = stamp;
   const row = { t, x: d.x, z: d.z, y: d.y || 0, yaw: d.yaw, vx: d.vx || 0, vz: d.vz || 0 };
-  buf.push(row);
+  buf.push(p2.netLanded && p2.land && row.y > 0 ? { ...row, x: p2.land[0], z: p2.land[1], vx: 0, vz: 0 } : row);   /* 畫面上已經落地，才收到他還在空中時送的位置：比較舊，不要把人往後拉 */
   while (buf.length > 2 && (buf[1].t < t - 1000 || buf.length > 30)) buf.shift();
   p2.last = { ...row, t: now };
   if (d.jp && d.jp.s !== p2.jpS && d.jp.y0 != null && p2.jump && p2.jump.vy != null) {   // 對方放開空白鍵提早落下：從他現在的高度接著算
-    p2.jpS = d.jp.s; const L = netLat(p2.id), g = d.jp.g || JUMP_G;
+    p2.jpS = d.jp.s; const L = Math.min(0.35, netLat(p2.id) + late / 1000), g = d.jp.g || JUMP_G;
     Object.assign(p2.jump, { g, vy: d.jp.vy - g * L, y: d.jp.y0 + d.jp.vy * L - 0.5 * g * L * L });
   }
   if (d.jp && d.jp.s !== p2.jpS) {
     const first = p2.jpS == null; p2.jpS = d.jp.s;
     if (!first || hadState || row.y > 0) {
-      const L = netLat(p2.id), g = d.jp.g || JUMP_G;
+      const L = Math.min(0.35, netLat(p2.id) + late / 1000), g = d.jp.g || JUMP_G;   /* 這筆晚到多少也要算：不然畫面上比本人晚落地 */
       p2.jump = d.jp.vy ? { g, vy: d.jp.vy - g * L, y: d.jp.vy * L - 0.5 * g * L * L } : { h: d.jp.h, T: d.jp.T, t: L };
-      p2.jump.x = d.x; p2.jump.z = d.z; p2.netLanded = false;
-      p2.x = d.x; p2.z = d.z;
+      p2.netLanded = false; netJumpAnchor(p2, row, late, true);
     }
-  }
+  } else if (p2.jump) netJumpAnchor(p2, row, late, false);
   if (!p2.jump && row.y === 0) p2.netLanded = false;
   return true;
+}
+/* 12-14 使用者：「有人反應會順移」「第三人稱看別人扣球都沒有打到球、離很遠」→ 以前真人一起跳就瞬間拉到起跳點、整段空中釘在那裡，
+     落地才拉回去；可是他本人空中還往前飛（助跑扣球每秒 1.5～3 m）→ 擊球那一刻畫面上的人離球 1～1.8 m，落地再瞬移一次。
+   現在空中照「現在時間」跟著他飛：起跳先用助跑速度的 0.35 倍估（vbJump 的空中速度），之後每收到一筆位置就照實際速度重算；
+   畫面上原本的位置和新位置的差距（e）很快淡掉，不瞬移。只改收的一方，訊息不變 */
+function netJumpAnchor(p2, row, late, start) {
+  const j = p2.jump, age = Math.min(0.35, netLat(p2.id) + late / 1000);
+  let vx = row.vx * 0.35, vz = row.vz * 0.35;
+  if (!start) {
+    const from = p2.buf.find((q) => q.t >= j.from && q.t >= row.t - 170);
+    if (from && row.t - from.t > 40) { const s = 1000 / (row.t - from.t); vx = clamp((row.x - from.x) * s, -6, 6); vz = clamp((row.z - from.z) * s, -6, 6); } else { vx = j.vx; vz = j.vz; }
+  } else j.from = row.t;
+  Object.assign(j, { x: row.x, z: row.z, vx, vz, age });
+  j.ex = (p2.x ?? row.x) - (row.x + vx * age); j.ez = (p2.z ?? row.z) - (row.z + vz * age);
+  if (p2.seen == null || Math.hypot(j.ex, j.ez) > 3) j.ex = j.ez = 0;   // 差太多（斷線回來）：直接到位
 }
 function netPeerPlayback(p2, dt, now) {
   if (p2.keyEmote) return emoKeyPeer(p2, now);
@@ -1777,12 +1792,14 @@ function netPeerPlayback(p2, dt, now) {
   let y = p2.netLanded ? 0 : p2.last.y;
   const j = p2.jump;
   if (j) {
-    x = j.x; z = j.z;
+    j.age = Math.min(j.age + dt, 0.5);   /* 沒收到新位置最多往前推 0.5 秒 */
+    const e = Math.hypot(j.ex, j.ez), kp = e > 1e-4 ? Math.max(Math.exp(-dt * 12), 1 - 9 * dt / e) : 0; j.ex *= kp; j.ez *= kp;   /* 差距約 0.2 秒淡掉，最快每秒 9 m */
+    x = j.x + j.vx * j.age + j.ex; z = j.z + j.vz * j.age + j.ez;
     if (j.vy != null) { j.y += j.vy * dt - 0.5 * j.g * dt * dt; j.vy -= j.g * dt; y = Math.max(0, j.y); }
     else { j.t += dt; y = j.h * Math.sin(Math.PI * Math.min(1, j.t / j.T)); }
     if ((j.vy != null && j.y <= 0 && j.vy < 0) || (j.vy == null && j.t >= j.T)) {
-      y = 0; p2.jump = null; p2.netLanded = true;
-      p2.netTime = Math.max(p2.netTime, latest.t); p2.buf = [latest];
+      y = 0; p2.jump = null; p2.netLanded = true; p2.land = [x, z];
+      p2.netTime = Math.max(p2.netTime, latest.t); p2.buf = [{ ...latest, x, z, vx: 0, vz: 0 }];   /* 從畫面上落地的地方接著走，不拉回 */
     }
   }
   return [x, z, yaw, y];
