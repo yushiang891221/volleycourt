@@ -46,6 +46,37 @@ function css() {
 .mr-btns { display: flex; justify-content: flex-end; margin-top: 14px; } .mr-btns button { min-height: 0; padding: 8px 22px; background: #F2B705; color: #1B2638; border: 0; border-radius: 8px; font-weight: 800; cursor: pointer; }
 .mr-btns { flex-wrap: wrap; align-items: center; gap: 8px; } .mr-btns button.mr-leave { background: transparent; color: #DDE3EC; border: 1px solid rgba(255,255,255,.35); } .mr-btns button:disabled { opacity: .6; cursor: default; }
 .mr-again-note { margin-right: auto; color: #B8C2D0; font-size: 13px; }
+/* 12-14 使用者：手機「評分面板太大整個炸掉，還需要捲動」→ 橫拿手機：六角圖｜評分＋數據｜名單 三欄一頁看完，文字解說不放 */
+@media (max-height: 560px) and (orientation: landscape) {
+  #mr-panel { padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .mr-box { width: 100%; height: 100%; max-height: 430px; padding: 8px 12px; border-radius: 12px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 27%); grid-template-rows: auto minmax(0, 1fr) auto auto; overflow: hidden; column-gap: 12px; row-gap: 6px; }
+  .mr-head { grid-column: 1 / -1; gap: 10px; padding-bottom: 6px; }
+  .mr-grade { width: 38px; height: 38px; font-size: 22px; } .mr-ttl h3 { font-size: 16px; } .mr-ttl p { margin: 1px 0 0; font-size: 11.5px; }
+  .mr-score b { font-size: 24px; } .mr-score small { display: none; }
+  .mr-cols { grid-column: 1; margin: 0; min-height: 0; grid-template-columns: minmax(120px, 32%) minmax(0, 1fr); gap: 12px; align-items: center; }
+  .mr-cols h4, .mr-say { display: none; } .mr-hex svg { max-height: 46vh; }
+  .mr-bar { grid-template-columns: 84px 1fr 24px; gap: 6px; margin: 0; font-size: 11px; line-height: 1.45; } .mr-bar small { font-size: 9.5px; } .mr-bar i { height: 7px; }
+  .mr-stats { gap: 4px; margin: 6px 0; grid-template-columns: repeat(4, minmax(0, 1fr)); } .mr-stats div { padding: 2px 3px; border-radius: 6px; } .mr-stats b { font-size: 13.5px; line-height: 1.3; } .mr-stats small { display: block; font-size: 9.5px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mr-stats em { font-size: 10px; vertical-align: 1px; } .mr-stats div:nth-child(8) small { white-space: normal; }
+  .mr-reward { margin: 0; font-size: 11.5px; gap: 8px; } .mr-reward .lv i { height: 5px; margin-top: 2px; }
+  .mr-rank { grid-column: 2; grid-row: 2; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 6px; margin: 0; padding: 0 0 0 10px; border-top: 0; border-left: 1px solid rgba(255,255,255,.12); min-height: 0; }
+  .mr-rank h5 { margin: 0 0 1px; font-size: 10.5px; } .mr-rank div.row { padding: 5px 6px; gap: 5px; font-size: 11.5px; line-height: 1.2; } .mr-rank .g { width: 14px; } .mr-best-loser { margin-left: 4px; padding: 0 4px; font-size: 9px; }
+  .mr-rank div.row:nth-last-child(n+5), .mr-rank div.row:nth-last-child(n+5) ~ div.row { padding: 2px 6px; font-size: 10.5px; }
+  .mr-ranked { grid-column: 1; grid-row: 3; margin: 0; align-self: center; padding: 4px 10px; font-size: 12px; } .mr-ranked .mr-shield { display: inline; margin-left: 8px; }
+  .mr-btns { grid-column: 2; grid-row: 3; margin: 0; flex-wrap: nowrap; } .mr-btns:has(.mr-go) { grid-column: 1 / -1; grid-row: 4; } .mr-btns button { white-space: nowrap; padding: 6px 18px; font-size: 13px; } .mr-again-note { font-size: 11px; }
+}
+@media (max-height: 365px) and (orientation: landscape) {
+  .mr-box { row-gap: 4px; padding: 5px 10px; } .mr-head { padding-bottom: 3px; } .mr-grade { width: 30px; height: 30px; font-size: 18px; } .mr-ttl h3 { font-size: 14px; } .mr-ttl p { font-size: 10px; }
+  .mr-bar { line-height: 1.25; font-size: 10.5px; } .mr-stats { margin: 4px 0; gap: 3px; } .mr-stats div { padding: 1px 2px; } .mr-stats b { font-size: 12px; line-height: 1.2; } .mr-stats small { font-size: 9px; }
+  .mr-rank { gap: 3px; } .mr-rank h5 { font-size: 9.5px; } .mr-rank div.row, .mr-rank div.row:nth-last-child(n+5), .mr-rank div.row:nth-last-child(n+5) ~ div.row { padding: 1px 5px; font-size: 10px; }
+  .mr-btns button { padding: 4px 14px; font-size: 12px; } .mr-ranked { padding: 3px 8px; font-size: 11px; }
+}
+/* 電腦：名單搬到右邊那一欄，不用捲 */
+@media (min-width: 1000px) and (min-height: 561px) {
+  .mr-box { width: min(1120px, 100%); padding: 14px 20px; display: grid; grid-template-columns: minmax(0, 1fr) 250px; column-gap: 18px; align-content: start; }
+  .mr-head, .mr-btns { grid-column: 1 / -1; } .mr-ranked { grid-column: 1; margin-top: 8px; padding: 6px 12px; font-size: 14px; } .mr-ranked .mr-shield { display: inline; margin-left: 10px; } .mr-ranked ~ .mr-btns:not(:has(.mr-go)) { grid-column: 2; align-self: end; } .mr-cols { grid-column: 1; grid-template-columns: 250px minmax(0, 1fr); margin-top: 12px; }
+  .mr-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 8px 0; } .mr-bar { margin: 5px 0; } .mr-say { padding: 6px 12px; font-size: 13px; line-height: 1.6; } .mr-reward { margin-top: 8px; }
+  .mr-rank { grid-column: 2; grid-template-columns: minmax(0, 1fr); align-content: start; margin-top: 12px; padding: 0 0 0 16px; border-top: 0; border-left: 1px solid rgba(255,255,255,.12); } .mr-btns { margin-top: 10px; }
+}
 `;
   document.head.append(s);
 }

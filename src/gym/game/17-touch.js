@@ -60,7 +60,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   sbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   sbtn.addEventListener('click', (e) => { e.stopPropagation(); sprayDo(); });
   const gbtnStep = (on) => {
-    if (okCam()) { gbtn.hidden = true; return; }   /* 遠鏡頭不用陀螺儀 */   // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）
+    // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）
     const show = on && VBSettings.values.gyroLook !== false && !document.body.classList.contains('touch-more') && (GYRO.perm === 'ask' || (GYRO.perm === 'no' && !GYRO.noHide)) && !gyroLive();
     gbtn.hidden = !show; if (show) gbtn.textContent = GYRO.perm === 'no' ? '陀螺儀被拒絕：關掉 App 重開再按允許' : '📱 開啟陀螺儀';
   };
@@ -69,14 +69,15 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const r = e.rotationRate; if (!r || r.beta == null || r.gamma == null) return;
     const now = performance.now(), dt = clamp((now - (GYRO.t || now)) / 1000, 0, 0.05); GYRO.t = now;
     if (Math.abs(r.beta) + Math.abs(r.gamma) + Math.abs(r.alpha || 0) > 0) GYRO.ok = now;
-    const free = !GYRO.on && gyroFree();
-    if (!GYRO.on && !free) { GYRO.sy = GYRO.sp = 0; return; }
+    const free = !GYRO.on && gyroFree(), oka = okAiming();
+    if (!GYRO.on && !free && !oka) { GYRO.sy = GYRO.sp = 0; return; }
     const ang = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) % 360, a = (ang + 360) % 360;
     // 規格：beta＝繞手機短邊（x 軸）、gamma＝繞手機長邊（y 軸）。iPhone／iPad 的 Safari 放錯位置：alpha＝x 軸、beta＝y 軸
     //   （2026-11-17 iPhone 實測：橫拿上下轉，遊戲裡變成左右轉）；安卓照規格
     const rx = GYRO_IOS ? r.alpha : r.beta, ry = GYRO_IOS ? r.beta : r.gamma; if (rx == null || ry == null) return;
     const yawR = a === 90 ? rx : a === 270 ? -rx : a === 180 ? -ry : ry;   // 繞螢幕直立軸：往左轉為正
     const pitR = a === 90 ? -ry : a === 270 ? ry : a === 180 ? -rx : rx;   // 繞螢幕橫軸：上緣往自己傾（往上看）為正
+    if (oka) { const z = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - 4); okAimAdd(-z(yawR) * dt * 6, -z(pitR) * dt * 6); return; }   // 簡單操作：轉手機＝移動落點圈（左右轉＝左右，上緣往後倒＝深，往前＝近）
     if (GYRO.on) {   // 按住「扣」瞄準：照原本的
       const k = (Math.PI / 180) * 1.3 * dt;   // 1.3 倍：手腕轉小一點就夠
       walk.yaw += yawR * k; walk.pitch = clamp(walk.pitch + pitR * k, -1.2, 1.1); walk.lookT = performance.now(); return;
@@ -205,9 +206,9 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     pass: { down() { passToFacing(); } },
     /* 12-14 簡單操作：大鍵、小鍵（動作在 11-y-one-key.js）；拿著球發球＝照「扣」的蓄力拋球 */
     main: {
-      down(p) { if (walk.hold) { if (!VM.on) { passToFacing(); p.no = true; return; } p.srv = true; ACT.spike.down(p); GYRO.on = false; okServeAim(0, 0); return; } okPress(OK1.ph ? OK1.ph.act : 'recv'); },
-      move(p, dx, dy) { if (p.no) return; if (p.srv) okServeAim(dx, dy); else okSwipe(dx, dy); },
-      up(p, dx, dy, dur) { if (p.no) return; if (p.srv) ACT.spike.up(p, dx, dy, dur); else { if (dur !== 999) okSwipe(dx, dy); okRelease(); } },
+      down(p) { if (walk.hold) { if (!VM.on) { passToFacing(); p.no = true; return; } p.srv = true; ACT.spike.down(p); GYRO.on = false; OK1.srv = [0, 0]; return; } okPress(OK1.ph ? OK1.ph.act : 'recv'); },
+      move(p, dx, dy) { if (p.no) return; if (p.srv) OK1.srv = [dx, dy]; else okSwipe(dx, dy); },
+      up(p, dx, dy, dur) { if (p.no) return; if (p.srv) { okAimKeep(); ACT.spike.up(p, dx, dy, dur); OK1.srv = null; } else { if (dur !== 999) okSwipe(dx, dy); okRelease(); } },
     },
     sub: { down() { okPress(OK1.ph && OK1.ph.sub || 'recv'); }, move(p, dx, dy) { okSwipe(dx, dy); }, up(p, dx, dy, dur) { if (dur !== 999) okSwipe(dx, dy); okRelease(); } },
   };
@@ -355,18 +356,19 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     }
   };
   // 12-14 簡單操作：大鍵換圖示、外圈照時間縮小（縮到貼住＝按）、按完閃金色（準）或灰色（早了、晚了）
-  const OK_LOOK = { serve: ['spike', '發'], serve2: ['spike', '打'], recv: ['bump', '接'], dive: ['bump', '撲'], set: ['set', '舉'], spike: ['spike', '扣'], block: ['block', '攔'] }, okRing = btn.main.querySelector('em');
+  const OK_LOOK = { serve: ['spike', '發'], serve2: ['spike', '打'], recv: ['bump', '接'], dive: ['bump', '撲'], set: ['set', '舉'], spike: ['spike', '扣'], block: ['block', '攔'] }, okRing = btn.main.querySelector('em'), okDot = btn.main.querySelector('.okdot');
   let okLast = '';
   function okTick() {
     if (RP.on && document.body.classList.contains('one-key')) return;   // 重播時按鍵維持原樣，不要閃出舊的五顆鍵
     const on = okOn(), ed = document.body.classList.contains('tb-edit'); document.body.classList.toggle('one-key', on); document.body.classList.toggle('ok-match', on && !!VM.on); if (!on) { okLast = ''; return; }
-    const P = OK1.ph || { act: 'recv', sub: null, t: null }, act = OK1.pr ? { srv: 'serve2' }[OK1.pr.k] || OK1.pr.k : P.dive && P.t < 0.35 ? 'dive' : P.act, sub = ed ? 'recv' : OK1.pr ? null : P.sub, now = performance.now();
+    const P = OK1.ph || { act: 'recv', sub: null, t: null }, act = OK1.pr ? { srv: 'serve2' }[OK1.pr.k] || OK1.pr.k : okDiveNow(P) ? 'dive' : P.act, sub = ed ? 'recv' : OK1.pr ? null : P.sub, now = performance.now();
     const t = OK1.pr ? null : P.t, live = act === 'serve' || (t != null && t < 1.1 && t > -0.2), fb = OK1.fb && now - OK1.fb.t < 320 ? (OK1.fb.good ? 'good' : 'bad') : '';
     const id = [act, sub, live || !!OK1.pr, t != null && Math.abs(t) < 0.1, fb].join();
     if (id !== okLast) {
       okLast = id; const L = OK_LOOK[act] || OK_LOOK.recv, m = btn.main; m.dataset.ico = L[0]; m.lastElementChild.textContent = L[1]; m.classList.toggle('okidle', !live && !OK1.pr && !ed); m.classList.toggle('oknow', t != null && Math.abs(t) < 0.1); m.dataset.fb = fb;
       btn.sub.classList.toggle('okoff', !sub); if (sub) { const S = OK_LOOK[sub]; btn.sub.dataset.ico = S[0]; btn.sub.lastElementChild.textContent = S[1]; }
     }
+    const aim = okAiming(), sw = aim ? okSw(true) : null; btn.main.classList.toggle('okaim', aim); if (aim) okDot.style.transform = `translate(-50%, -50%) translate(${(sw[0] * 0.3).toFixed(1)}px, ${(sw[1] * 0.3).toFixed(1)}px)`;   // 大鍵上的小白點＝現在瞄哪裡
     const show = t != null && t < 0.9 && t > -0.12; okRing.style.opacity = show ? 1 : 0; if (show) okRing.style.transform = `scale(${(1 + 0.95 * Math.max(0, t) / 0.9).toFixed(3)})`;
   }
   /* 12-12 使用者：手機按鍵一次太多、難按 → 照比賽當下亮該按的鍵，其他變暗（位置固定、暗的照樣按得到，判斷錯也不會沒鍵按）

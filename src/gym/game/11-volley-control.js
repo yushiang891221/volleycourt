@@ -1029,7 +1029,7 @@ function vbReceive() {
   if (walk.emote?.keyframes) return;
   if (VM.on && walk.hold) { toast('拿著球：到發球區按左鍵發球', 1400); return; }
   if (walk.hold || skill.mode) { skillPress('bump'); return; }
-  if ((walk.keys.has('shift') || walk.joyRun) && vbDive()) return;   // 衝刺中按接球＝撲救
+  if ((walk.keys.has('shift') || walk.joyRun) && !(typeof okOn === 'function' && okOn()) && vbDive()) return;   // 衝刺中按接球＝撲救（手機簡單操作：只有大鍵寫「撲」才撲）
   if (walk.dive || walk.down > 0) return;
   walk.recv = { t0: performance.now(), up: performance.now(), prev: null, hold: true }; walk.recvTilt = walk.recvAim = 0; pose = 'bump'; hands.visible = true;
 }

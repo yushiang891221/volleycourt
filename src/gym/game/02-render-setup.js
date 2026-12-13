@@ -201,7 +201,7 @@ function renderScene() {
 }
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
-const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : q === 'high' ? 1.5 : PHONE_VIEW ? 1.25 : 1);
+const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : PHONE_VIEW ? (q === 'high' ? 2 : 1.6) : q === 'high' ? 1.5 : 1);   // 12-14 使用者：手機遠鏡頭看起來好糊 → 高 2 倍、省電 1.6 倍（以前 1.5／1.25）
 let gameLowRes = false;
 function applyQuality(save) {
   gtao.enabled = quality === 'high' && !BIG_TOUCH;
@@ -230,7 +230,7 @@ function syncGameFast() {
 //   以前 dt 被限在 0.05 秒、平均要超過 0.045 才降，幾乎不會觸發；現在用沒限制的每格時間，平均 24 ms 以上（約 42 FPS 以下）或 90 格裡有 6 格超過 50 ms 就降
 let gameLite = 0;
 function applyGameLite() {
-  const pr = gameLite >= 3 ? 0.8 : gameLowRes || gameLite >= 1 ? Math.min(1, prFor(quality)) : prFor(quality);
+  const pr = PHONE_VIEW && !BIG_TOUCH && !gameLowRes ? Math.min(prFor(quality), [2, 1.5, 1.35, 1.2][gameLite]) : gameLite >= 3 ? 0.8 :   /* 12-14 手機卡的時候慢慢降，最低 1.2 倍（以前一卡就 1 倍、再卡 0.8 倍，整個糊掉） */ gameLowRes || gameLite >= 1 ? Math.min(1, prFor(quality)) : prFor(quality);
   renderer.setPixelRatio(pr);
   const sz = gameLite >= 2 || PHONE_VIEW ? 1024 : quality === 'high' ? 2048 : 1024;
   if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }

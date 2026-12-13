@@ -374,7 +374,7 @@ const BALL_R = 0.105;
 // 排球外觀（貼圖、材質）在 js/ball-look.js，跟大廳共用；貼圖由 art/ball_texture.py 產生
 const BALL_TEX = loadBallTextures();
 const ballMat = makeBallMaterial(BALL_TEX), ballHot = makeBallMaterial(BALL_TEX, true);
-const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.82 : 1.125;   // 2026-12-06 使用者：手機上球太小顆 → 手機畫 1.4 倍（判定不變）；12-14 使用者：遠近統一再大 1.3 倍（1.4 → 1.82）； 畫面上的球比實際碰撞大 1.125 倍，比較好看清楚（物理、判定仍用 BALL_R）；2026-11-18 使用者要求從 1.5 縮成 0.75 倍
+const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.4 : 1.125;   // 2026-12-06 使用者：手機上球太小顆 → 手機畫 1.4 倍（判定不變）；12-14 使用者：遠近統一再大 1.3 倍（1.4 → 1.82）； 畫面上的球比實際碰撞大 1.125 倍，比較好看清楚（物理、判定仍用 BALL_R）；2026-11-18 使用者要求從 1.5 縮成 0.75 倍
 // 畫面上的球變大，球心卻還在 BALL_R 高度 → 會陷進地板。畫的時候把貼近地面的球往上抬（離地 0.6 m 以上就不抬），物理位置不動。
 // 12-12 使用者：手機上球還是看不清楚 → 手機越遠的球畫越大（離鏡頭 2.5 m 內照舊，手碰球才對得準；9 m 以上 1.7 倍）。只改畫面，物理、判定、影子都不變
 const BALL_FAR = 1;   // 12-13 使用者：手機遠處的球先不要放大 → 關掉（要開回來改成 typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.7 : 1）
@@ -994,7 +994,7 @@ function vbAimMake() {
 function vbAimRing() {
   vbTossHud();   // 發球蓄力條（每一格更新）
   const show = !RP.on && (walk.hold || (walk.jserve && !walk.jserve.hit) || (walk.serve && !walk.serve.hit)) && (VM.on || vbCourt());
-  const a = !show ? null : walk.jserve ? walk.jserve.aim : walk.serve ? walk.serve.aim : vbServeAim();
+  const a = (typeof okMark === 'function' && okMark()) || (!show ? null : walk.jserve ? walk.jserve.aim : walk.serve ? walk.serve.aim : vbServeAim());
   // 2026-12-06 使用者：落點標誌改成遊戲的海報風（球黃 #FFB81C、米白 #FFF4DF、墨黑 #101723）；後來說不要看板、不要空中箭頭，只要地上的瞄準圈、顏色明顯一點
   //   地上＝瞄準圈（米白邊＋墨黑框＋粗球黃圈、四個刻度、球黃靶心，慢慢轉、輕輕呼吸）＋一直往外擴散的光圈；出界／標誌桿外＝灰色
   vbAimMake();
@@ -1003,7 +1003,7 @@ function vbAimRing() {
   VB.aim.position.set(a.tx, 0.025, a.tz);
   const deco = VB.aim.children.find((m) => m.userData.deco), rip = VB.aim.children.find((m) => m.userData.rip);
   if (VB.aimOk !== ok) { VB.aimOk = ok; deco.material.map = vbAimTex(ok); rip.material.map = vbAimRipple(ok); deco.material.needsUpdate = rip.material.needsUpdate = true; }
-  const now = performance.now(), k = clamp(Math.hypot(camera.position.x - a.tx, camera.position.z - a.tz) / 4.5, 1, 4), s = 1 + (k - 1) * 0.7;   // 遠的時候放大（從底線看過去很扁、很小）（從底線看過去很扁）
+  const now = performance.now(), k = clamp(Math.hypot(camera.position.x - a.tx, camera.position.z - a.tz) / 4.5, 1, 4), s = (1 + (k - 1) * 0.7) * (a.big || 1);   // 遠的時候放大（從底線看過去很扁、很小）（從底線看過去很扁）
   deco.rotation.z = now / 2600; deco.scale.setScalar(s * (1 + 0.035 * Math.sin(now / 260)));
   const ph = (now / 1100) % 1; rip.scale.setScalar(s * (0.7 + ph * 1.1)); rip.material.opacity = 0.9 * (1 - ph) * (1 - ph);   // 1.1 秒一次，從圈內往外散開變淡
 }
