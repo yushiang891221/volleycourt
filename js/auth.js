@@ -48,7 +48,7 @@ export function teamError(error) {
   const m = (error && error.message) || '', code = error && error.code;
   if (code === 'PGRST202') return '球隊功能還沒開通（要先在 Supabase 執行 019_team_guild.sql）';
   const map = [['level', '要 Lv10 才能加入或建立球隊'], ['already in team', '你已經在一個球隊裡了'], ['cooldown', '離開球隊 24 小時內不能加入或建立別的球隊'],
-    ['coins', '金幣不夠'], ['bad name', '隊名要 2～12 字，不能有不適合的字'], ['name taken', '隊名已經有人用了'], ['no team', '找不到這個球隊（邀請碼錯了嗎？）'],
+    ['coins', '金幣不夠'], ['bad name', '隊名要 2～12 字，不能有不適合的字'], ['name taken', '隊名已經有人用了'], ['no team', '找不到這個球隊（可能已經解散了）'],
     ['full', '這個球隊滿了'], ['closed', '這個球隊沒有開放申請'], ['too many applications', '同時最多申請 5 個球隊'], ['not manager', '只有隊長、副隊長可以做這件事'],
     ['not owner', '只有隊長可以做這件事'], ['no permission', '你沒有權限對這位隊員這樣做'], ['too many vice', '副隊長最多 2 個'], ['bad role', '職位只能是副隊長或隊員'], ['not member', '這個人不是隊員'],
     ['no application', '找不到這個申請（可能已經處理過了）'], ['bad notice', '公告要 1～200 字，不能有不適合的字'], ['bad amount', '捐款金額不對'], ['not in team', '你還沒有球隊'],
@@ -226,7 +226,7 @@ export function createAccountService(client) {
       await userId();
       const a = arg || {};
       const call = {
-        mine: ['my_team'], create: ['create_team', { p_name: arg }], join: ['join_team', { p_code: arg }], leave: ['leave_team'], jersey: ['set_team_jersey', { p_jersey: arg }],
+        mine: ['my_team'], create: ['create_team', { p_name: arg }], leave: ['leave_team'], jersey: ['set_team_jersey', { p_jersey: arg }],
         list: ['team_list', { p_query: arg || '' }], apply: ['apply_team', { p_team: arg }], cancelApply: ['cancel_application', { p_team: arg }],
         applications: ['team_applications'], decide: ['decide_application', { p_user: a.user, p_accept: !!a.accept }],
         kick: ['kick_member', { p_user: arg }], role: ['set_member_role', { p_user: a.user, p_role: a.role }], transfer: ['transfer_owner', { p_user: arg }],

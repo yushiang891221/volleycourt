@@ -27,7 +27,7 @@ await db.exec(`create role anon; create role authenticated; create role service_
   grant usage on schema auth to anon, authenticated; grant usage on schema public to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;`);
 for (const f of SQL) await db.exec(await (await fetch(`../supabase/${f}.sql`)).text());
 // 跟 js/auth.js 的 team(op) 一樣的對照
-const OPS = { mine: ['my_team'], create: ['create_team', 'p_name'], join: ['join_team', 'p_code'], leave: ['leave_team'], list: ['team_list', 'p_query'], apply: ['apply_team', 'p_team'],
+const OPS = { mine: ['my_team'], create: ['create_team', 'p_name'], leave: ['leave_team'], list: ['team_list', 'p_query'], apply: ['apply_team', 'p_team'],
   cancelApply: ['cancel_application', 'p_team'], applications: ['team_applications'], decide: ['decide_application', (a) => ({ p_user: a.user, p_accept: !!a.accept })],
   kick: ['kick_member', 'p_user'], role: ['set_member_role', (a) => ({ p_user: a.user, p_role: a.role })], transfer: ['transfer_owner', 'p_user'], disband: ['disband_team'],
   rename: ['set_team_name', 'p_name'], open: ['set_team_open', (a) => ({ p_open: !!a })], post: ['post_notice', (a) => ({ p_body: a.body, p_pinned: !!a.pinned })],

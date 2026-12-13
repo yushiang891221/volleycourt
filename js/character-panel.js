@@ -361,7 +361,7 @@ export async function mountAchievements(d, other = null) {
   drawAll();
   if (!other) { prog = (await P.loadProgress()) || prog; drawAll(); }
 }
-// WEB-010 球隊（Lv10 解鎖）：建立／用邀請碼加入、成員名單、隊長設計球衣並取名、穿上球隊球衣、離開
+// WEB-010 球隊（Lv10 解鎖）：創立／申請加入、成員名單、隊長設計球衣並取名、穿上球隊球衣、離開
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export async function openTeamPanel() {   // 球隊系統（T2）：新的球隊主頁在 js/team-panel.js
   if (!document.getElementById('lobby-shell') || editing) return;

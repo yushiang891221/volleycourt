@@ -1,6 +1,6 @@
 // 球隊主頁（像公會）：企劃見 docs/企劃-球隊系統.md；資料庫見 supabase/019_team_guild.sql
-// 有球隊：上方隊名／等級／經驗條／人數／資金，分頁 主頁（公佈欄、動態、捐金幣、邀請碼）、成員（管理、申請審核）、球衣、商店、聊天、球隊戰（之後的段落）
-// 沒球隊：建立球隊（Lv10＋1000 金幣）、輸入邀請碼、搜尋球隊並申請加入
+// 有球隊：上方隊名／等級／經驗條／人數／資金，分頁 主頁（公佈欄、動態、捐金幣）、成員（管理、申請審核）、球衣、商店、聊天、球隊戰（之後的段落）
+// 沒球隊：分頁 搜尋（打開就看到有哪些隊伍，可以申請加入）、創立（Lv10＋1000 金幣）；12-14 使用者：拿掉邀請碼、沒球隊不顯示等級表
 // openTeamHub({ api, progress }) 的 api／progress 可以換成假的（檢查用）
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 import { maskText } from './profanity.js';   // 12-11 聊天髒話打星號
@@ -15,6 +15,7 @@ export const TEAM_LEVELS = [   // 跟 019 SQL 的 team_level／team_cap 一樣
 export const ROLE_NAME = { owner: '隊長', vice: '副隊長', member: '隊員' };
 const BADGES = ['🏐', '🔥', '⚡', '🦅', '🐯', '🌊', '⭐', '👑'];   // 跟 022 SQL 的 team_badge_ok 一樣
 const TABS = [['home', '🏠 主頁'], ['members', '👥 成員'], ['jersey', '👕 球衣'], ['shop', '🛒 商店'], ['chat', '💬 聊天'], ['war', '⚔️ 球隊戰']];
+const NO_TEAM_TABS = [['find', '🔍 搜尋'], ['create', '🛡️ 創立']];
 // 動態的說法
 export function logText(l) {
   const a = esc(l.actor || '有人'), t = esc(l.target || '某人');
@@ -74,8 +75,20 @@ const CSS = `
 .th-item.on{border-color:#f2b705}.th-item-ic{font-size:34px;line-height:1.2}.th-item small{color:#8fa6ba;min-height:32px}.th-price{color:#f2b705;font-weight:700}
 .th-war{padding:10px 0}.th-vs{display:flex;align-items:center;justify-content:center;gap:22px;font-size:22px;margin:6px 0 12px}.th-vs span{color:#f07c24;font-weight:900}
 #team-hub button.th-btn.th-big{font-size:18px;padding:12px 28px}
-.th-teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
-.th-team{padding:12px;border-radius:10px;background:#1b2b40;border:1px solid #26384c}.th-team b{font-size:16px}.th-team small{display:block;color:#8fa6ba;margin:4px 0 8px}
+.th-search{display:flex;gap:8px;max-width:460px;margin:0 0 14px}.th-search input{flex:1;min-width:0}.th-search button{flex:none}
+.th-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:12px}
+.th-tc{display:flex;align-items:center;gap:12px;padding:12px;border-radius:6px;background:var(--pl-row,#1b2b40);border:2px solid var(--po-ink,#101723);box-shadow:4px 4px 0 rgba(16,23,35,.55)}
+.th-tc.on{border-color:var(--po-sun,#f2b705)}.th-tc>button{flex:none}
+.th-tc-main{flex:1;min-width:0}.th-tc-name{display:flex;align-items:center;gap:8px}.th-tc-name b{min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.th-tc-name .th-badge{flex:none}
+.th-tc small{display:block;margin-top:4px;color:var(--pl-mute,#8fa6ba);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th-crest{flex:none;display:grid;place-items:center;width:52px;height:58px;font-size:28px;line-height:1;background:var(--po-teal-d,#14736b);clip-path:polygon(0 0,100% 0,100% 68%,50% 100%,0 68%);padding-bottom:8px}
+.th-crest-txt{background:var(--po-clay,#d8583a);color:var(--po-cream,#fff4df);font-size:26px;font-weight:900}
+.th-create{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(380px,100%);margin:0 auto;padding:18px 0}
+.th-create .th-crest{width:92px;height:104px;font-size:48px;padding-bottom:14px}
+html.m-touch .th-create{gap:8px;padding:0}html.m-touch .th-create .th-crest{width:56px;height:62px;font-size:28px;padding-bottom:8px}
+#team-hub .th-create input{text-align:center;font-size:18px}.th-create .th-big{width:100%}
+.th-needs{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}.th-need{padding:8px;text-align:center;border-radius:6px;border:2px solid var(--po-clay,#a33);background:var(--pl-row,#1b2b40)}
+.th-need b{display:block;font-size:16px;color:var(--pl-red,#ff8a73)}.th-need small{color:var(--pl-mute,#8fa6ba)}.th-need.ok{border-color:var(--po-teal,#1e9489)}.th-need.ok b{color:var(--pl-green,#5fd3c5)}
 `;
 
 let openNow = false;
@@ -88,17 +101,18 @@ export async function openTeamHub({ api, progress } = {}) {
   dlg.innerHTML = '<form method="dialog"><header class="th-top"></header><nav class="th-tabs" role="tablist"></nav><p class="th-err" role="status"></p><div class="th-body"></div></form>';
   document.body.append(dlg);
   const $q = (s) => dlg.querySelector(s);
-  let team = null, prog = {}, tab = 'home', apps = [], list = [], query = '', chat = [], chatTimer = 0, chatBusy = false, war = null, warTimer = 0;
+  let team = null, prog = {}, tab = 'home', noTab = 'find', draft = '', apps = [], list = [], listErr = '', query = '', chat = [], chatTimer = 0, chatBusy = false, war = null, warTimer = 0;
   const say = (t, good = false) => { const e = $q('.th-err'); e.textContent = t || ''; e.classList.toggle('th-ok', good); };
-  const run = async (fn, okText) => { say(''); try { await fn(); if (okText) say(okText, true); } catch (x) { say((x && x.message) || '操作失敗'); } };
+  const run = async (fn, okText) => { say(''); try { const r = await fn(); if (okText && r !== false) say(okText, true); }   /* 回傳 false＝玩家按了取消，不顯示成功訊息 */ catch (x) { say((x && x.message) || '操作失敗'); } };
   const reload = async () => {
     try { prog = (await P.loadProgress()) || P.cachedProgress?.() || prog; } catch {}
     team = await call('mine');
     if (team) team.myWear = await call('myWear').catch(() => -1);
     apps = team && ['owner', 'vice'].includes(team.myRole) ? await call('applications').catch(() => []) : [];
-    if (!team) list = await call('list', query).catch(() => []);
+    if (!team) await loadList();
     draw();
   };
+  const loadList = async () => { listErr = ''; list = (await call('list', query).catch((x) => { listErr = (x && x.message) || '請稍後再試'; return []; })) || []; };
   const isMgr = () => team && ['owner', 'vice'].includes(team.myRole), isOwner = () => team && team.myRole === 'owner';
 
   // ---------- 上方 ----------
@@ -110,22 +124,32 @@ export async function openTeamHub({ api, progress } = {}) {
       <span class="th-stat">經驗 <b>${Number(team.exp).toLocaleString()}</b>${team.next ? ` / ${team.next.toLocaleString()}` : ''}</span>
       <span class="th-stat">👥 <b>${team.members.length}</b> / ${team.cap}</span><span class="th-stat">🪙 資金 <b>${Number(team.funds).toLocaleString()}</b></span>`;
   };
-  // ---------- 沒有球隊 ----------
+  // ---------- 沒有球隊：分頁 搜尋（有哪些隊伍）／創立 ----------
+  const crest = (badge, name) => `<span class="th-crest${badge ? '' : ' th-crest-txt'}" aria-hidden="true">${esc(badge || [...(name || '')][0] || '?')}</span>`;   // 有徽章用徽章，沒有就用隊名第一個字
+  const teamCard = (t, lv) => {
+    const why = lv < TEAM_LEVEL_REQ ? `🔒 Lv${TEAM_LEVEL_REQ}` : !t.open ? '不開放' : t.members >= t.cap ? '已滿' : '';
+    return `<article class="th-tc${t.applied ? ' on' : ''}">${crest(t.badge, t.name)}
+      <div class="th-tc-main"><div class="th-tc-name"><b class="${t.gold ? 'th-gold' : ''}">${esc(t.name)}</b><span class="th-badge">Lv${t.level}</span></div><small>隊長 ${esc(t.owner)}・👥 ${t.members} / ${t.cap}</small></div>
+      ${t.applied ? `<button type="button" class="th-btn" data-op="cancelApply" data-id="${esc(t.id)}">取消申請</button>` : `<button type="button" class="th-btn orange" data-op="apply" data-id="${esc(t.id)}" ${why ? 'disabled' : ''}>${why || '申請加入'}</button>`}</article>`;
+  };
+  const noPanes = {
+    find: (lv) => `<div class="th-search"><input type="text" id="th-q" maxlength="12" placeholder="搜尋隊名" aria-label="搜尋隊名" value="${esc(query)}"><button type="button" class="th-btn orange" data-op="search">搜尋</button></div>
+      ${list.length ? `<div class="th-list">${list.map((t) => teamCard(t, lv)).join('')}</div>`
+        : listErr ? `<div class="th-soon"><b>隊伍載入失敗</b>${esc(listErr)}<p><button type="button" class="th-btn" data-op="search">再試一次</button></p></div>`
+        : query ? `<div class="th-soon"><b>找不到「${esc(query)}」</b><p><button type="button" class="th-btn" data-op="allTeams">看全部隊伍</button></p></div>`
+        : '<div class="th-soon"><b>還沒有隊伍</b><p><button type="button" class="th-btn orange" data-tab="create">創立第一支</button></p></div>'}`,
+    create: (lv) => {
+      const coins = prog.coins | 0, okLv = lv >= TEAM_LEVEL_REQ, okCoin = coins >= TEAM_CREATE_COST;
+      const need = (ok, label, now) => `<div class="th-need${ok ? ' ok' : ''}"><b>${ok ? '✓' : '✗'} ${label}</b><small>目前 ${now}</small></div>`;
+      return `<div class="th-create">${crest('', draft || '隊')}
+        <input type="text" id="th-name" maxlength="12" placeholder="隊名（2～12 字）" aria-label="隊名" value="${esc(draft)}">
+        <div class="th-needs">${need(okLv, `Lv${TEAM_LEVEL_REQ}`, `Lv${lv}`)}${need(okCoin, `🪙 ${TEAM_CREATE_COST.toLocaleString()}`, `🪙 ${coins.toLocaleString()}`)}</div>
+        <button type="button" class="th-btn orange th-big" data-op="create" ${okLv && okCoin ? '' : 'disabled'}>創立球隊</button></div>`;
+    },
+  };
   const drawNoTeam = () => {
-    $q('.th-tabs').innerHTML = '';
-    const lv = P.levelOf ? P.levelOf(prog.exp | 0) : 1, coins = prog.coins | 0, canCreate = lv >= TEAM_LEVEL_REQ && coins >= TEAM_CREATE_COST;
-    $q('.th-body').innerHTML = `<div class="th-cols"><div>
-      <div class="th-box"><h3>🛡️ 建立球隊</h3><p class="th-note">需要 Lv${TEAM_LEVEL_REQ}、花 ${TEAM_CREATE_COST.toLocaleString()} 金幣（你現在 Lv${lv}、🪙 ${coins.toLocaleString()}）。建立後你就是隊長。</p>
-        <div class="th-row"><input type="text" id="th-name" maxlength="12" placeholder="隊名（2～12 字）"><button type="button" class="th-btn orange" data-op="create" ${canCreate ? '' : 'disabled'}>建立（${TEAM_CREATE_COST.toLocaleString()} 金幣）</button></div>
-        ${lv < TEAM_LEVEL_REQ ? `<p class="th-note">🔒 Lv${TEAM_LEVEL_REQ} 才能建立或加入球隊；開房打比賽就會累積經驗（練習不算）。</p>` : coins < TEAM_CREATE_COST ? '<p class="th-note">金幣不夠：開房打比賽會拿到金幣。</p>' : ''}</div>
-      <div class="th-box"><h3>🔑 用邀請碼加入</h3><div class="th-row"><input type="text" id="th-code" maxlength="6" placeholder="6 碼邀請碼" style="text-transform:uppercase;max-width:200px"><button type="button" class="th-btn orange" data-op="join">加入</button></div></div>
-      <div class="th-box"><h3>📈 球隊等級</h3>${levelTable(0)}</div>
-    </div><div>
-      <div class="th-box"><h3>🔍 找球隊</h3><div class="th-row"><input type="text" id="th-q" placeholder="搜尋隊名" value="${esc(query)}"><button type="button" class="th-btn" data-op="search">搜尋</button></div>
-        <p class="th-note">按「申請加入」後，等隊長或副隊長同意。同時最多申請 5 個。</p>
-        <div class="th-teams">${list.length ? list.map((t) => `<div class="th-team"><b class="${t.gold ? 'th-gold' : ''}">${t.badge ? esc(t.badge) + ' ' : ''}${esc(t.name)}</b> <span class="th-badge">Lv${t.level}</span><small>隊長 ${esc(t.owner)}・👥 ${t.members} / ${t.cap}${t.open ? '' : '・不開放申請'}</small>
-          ${t.applied ? `<button type="button" class="th-btn" data-op="cancelApply" data-id="${esc(t.id)}">取消申請</button>` : `<button type="button" class="th-btn orange" data-op="apply" data-id="${esc(t.id)}" ${t.open && t.members < t.cap && lv >= TEAM_LEVEL_REQ ? '' : 'disabled'}>申請加入</button>`}</div>`).join('') : '<p class="th-note">找不到球隊。</p>'}</div></div>
-    </div></div>`;
+    $q('.th-tabs').innerHTML = NO_TEAM_TABS.map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${noTab === k}">${n}</button>`).join('');
+    $q('.th-body').innerHTML = noPanes[noTab](P.levelOf ? P.levelOf(prog.exp | 0) : 1);
   };
   const levelTable = (now) => `<table class="th-levels">${TEAM_LEVELS.map((l) => `<tr class="${l.lv === now ? 'now' : ''}"><td>Lv${l.lv}</td><td>${l.exp.toLocaleString()} 經驗</td><td>${l.cap} 人</td><td>球衣 ${l.jerseys} 件</td><td>開放：${l.open}</td></tr>`).join('')}</table>`;
   // ---------- 有球隊：分頁 ----------
@@ -140,9 +164,6 @@ export async function openTeamHub({ api, progress } = {}) {
     </div><div>
       <div class="th-box"><h3>🪙 捐金幣給球隊</h3><p class="th-note">你有 🪙 ${(prog.coins | 0).toLocaleString()}。捐 1 金幣＝1 球隊經驗＋1 球隊資金。</p>
         <div class="th-row"><input type="number" id="th-amount" min="1" max="100000" step="1" placeholder="金額" style="max-width:140px"><button type="button" class="th-btn orange" data-op="donate">捐款</button></div></div>
-      <div class="th-box"><h3>🔑 邀請碼</h3><span class="th-code">${esc(team.code)}</span> <button type="button" class="th-btn" data-op="copy">複製</button>
-        <p class="th-note">給朋友輸入就能直接加入。</p>
-        ${isMgr() ? `<div class="th-row"><label><input type="checkbox" id="th-open" ${team.open ? 'checked' : ''}> 開放別人在「找球隊」申請加入</label></div>` : ''}</div>
     </div></div>`,
     members: () => `${isMgr() && apps.length ? `<div class="th-box"><h3>📨 申請加入（${apps.length}）</h3><table class="th-table"><tr><th>暱稱</th><th>等級</th><th>申請時間</th><th></th></tr>${apps.map((a) => `<tr><td>${esc(a.nickname)}</td><td>Lv${a.level}</td><td>${when(a.at)}</td>
         <td><button type="button" class="th-btn orange" data-op="accept" data-id="${esc(a.id)}">同意</button> <button type="button" class="th-btn" data-op="reject" data-id="${esc(a.id)}">拒絕</button></td></tr>`).join('')}</table></div>` : ''}
@@ -151,6 +172,7 @@ export async function openTeamHub({ api, progress } = {}) {
         <p class="th-note">綠點＝最近 3 分鐘在線。貢獻＝算進球隊的比賽經驗＋捐的金幣。</p></div>
       <div class="th-box"><h3>⚙️ ${isOwner() ? '隊長設定' : '我的球隊'}</h3>
         ${isOwner() ? `<div class="th-row"><input type="text" id="th-rename" maxlength="12" value="${esc(team.name)}" style="max-width:220px"><button type="button" class="th-btn" data-op="rename">改隊名</button></div>` : ''}
+        ${isMgr() ? `<div class="th-row"><label><input type="checkbox" id="th-open" ${team.open ? 'checked' : ''}> 開放申請加入</label></div>` : ''}
         <div class="th-row"><button type="button" class="th-btn red" data-op="leave">離開球隊</button>${isOwner() ? '<button type="button" class="th-btn red" data-op="disband">解散球隊</button>' : ''}</div>
         </div>`,
     jersey: () => {
@@ -240,21 +262,21 @@ export async function openTeamHub({ api, progress } = {}) {
   dlg.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.classList.contains('th-back')) { e.preventDefault(); close(); return; }
-    if (b.dataset.tab) { e.preventDefault(); tab = b.dataset.tab; say(''); draw(); if (tab === 'chat') $q('#th-say')?.focus(); return; }
+    if (b.dataset.tab) { e.preventDefault(); if (team) tab = b.dataset.tab; else noTab = b.dataset.tab; say(''); draw(); if (tab === 'chat') $q('#th-say')?.focus(); return; }
     const op = b.dataset.op; if (!op) return; e.preventDefault();
     const id = b.dataset.id, name = b.dataset.name, v = (sel) => ($q(sel) || {}).value || '';
     const act = {
-      create: () => run(async () => { const n = v('#th-name').trim(); if ([...n].length < 2) throw new Error('隊名要 2～12 字'); if (!confirm(`花 ${TEAM_CREATE_COST} 金幣建立「${n}」？`)) return; await call('create', n); tab = 'home'; await reload(); }, '✓ 球隊建立好了！'),
-      join: () => run(async () => { await call('join', v('#th-code').trim().toUpperCase()); tab = 'home'; await reload(); }, '✓ 已加入球隊'),
-      search: () => run(async () => { query = v('#th-q').trim(); list = await call('list', query); draw(); }),
+      create: () => run(async () => { const n = v('#th-name').trim(); if ([...n].length < 2) throw new Error('隊名要 2～12 字'); if (!confirm(`花 ${TEAM_CREATE_COST.toLocaleString()} 金幣創立「${n}」？`)) return false; await call('create', n); tab = 'home'; draft = ''; await reload(); }, '✓ 球隊創立好了！'),
+      search: () => run(async () => { query = v('#th-q').trim(); await loadList(); draw(); }),
+      allTeams: () => run(async () => { query = ''; await loadList(); draw(); }),
       apply: () => run(async () => { await call('apply', id); await reload(); }, '✓ 已送出申請，等隊長或副隊長同意'),
       cancelApply: () => run(async () => { await call('cancelApply', id); await reload(); }, '已取消申請'),
       post: () => run(async () => { const body = v('#th-post').trim(); if (!body) throw new Error('公告不能是空的'); await call('post', { body, pinned: $q('#th-pin').checked }); await reload(); }, '✓ 已發佈'),
       unpost: () => run(async () => { if (!confirm('刪除這則公告？')) return; await call('unpost', +id); await reload(); }),
       pin: () => run(async () => { await call('pin', { id: +id, pinned: b.dataset.pinned === 'true' }); await reload(); }),
-      donate: () => run(async () => { const n = Math.floor(+v('#th-amount')); if (!(n >= 1)) throw new Error('請輸入金額'); if (!confirm(`捐 ${n.toLocaleString()} 金幣給球隊？`)) return; await call('donate', n); await reload(); }, '✓ 謝謝你的捐款！'),
+      donate: () => run(async () => { const n = Math.floor(+v('#th-amount')); if (!(n >= 1)) throw new Error('請輸入金額'); if (!confirm(`捐 ${n.toLocaleString()} 金幣給球隊？`)) return false; await call('donate', n); await reload(); }, '✓ 謝謝你的捐款！'),
       say: () => run(async () => { const inp = $q('#th-say'), t = inp.value.trim(); if (!t) return; await call('say', t); inp.value = ''; await pullChat(); inp.focus(); }),
-      buy: () => run(async () => { if (!confirm(`用 ${(+b.dataset.price).toLocaleString()} 球隊資金購買「${name}${b.dataset.arg ? ' ' + b.dataset.arg : ''}」？`)) return; await call('buy', { item: id, arg: b.dataset.arg || null }); await reload(); }, '✓ 購買完成'),
+      buy: () => run(async () => { if (!confirm(`用 ${(+b.dataset.price).toLocaleString()} 球隊資金購買「${name}${b.dataset.arg ? ' ' + b.dataset.arg : ''}」？`)) return false; await call('buy', { item: id, arg: b.dataset.arg || null }); await reload(); }, '✓ 購買完成'),
       badge: () => run(async () => { await call('badge', b.dataset.arg || null); await reload(); }, '✓ 徽章已更換'),
       warQueue: () => run(async () => { await call('warQueue'); await pullWar(); }, '開始找對手…'),
       warLeave: () => run(async () => { await call('warLeave'); await pullWar(); }, '已取消排隊'),
@@ -262,34 +284,35 @@ export async function openTeamHub({ api, progress } = {}) {
         say(r.status === 'done' ? '✓ 結果已結算' : r.status === 'disputed' ? '兩隊回報的結果不一樣，這場記為「有爭議」，不給獎勵' : '✓ 已回報，等對方回報', r.status !== 'disputed'); }),
       warEnter: async () => { const w = war && war.war; if (!w) return; const q = new URLSearchParams({ site: 'bs-shenjing', room: w.room, mode: '6v6' });
         try { const S = await import('./servers.js'); const first = (await S.serverList())[0]; if (first) q.set('server', first.id); } catch {}   /* 球隊戰兩隊都連第一台伺服器，才會在同一個房間 */ if (w.host && isOwner()) { q.set('host', '1'); q.set('srv', '1'); } try { window.VBLobby && VBLobby.carry && VBLobby.carry(q); } catch {} location.href = `gym.html?${q}`; },
-      copy: () => { try { navigator.clipboard.writeText(team.code); say('✓ 邀請碼已複製', true); } catch { say('複製失敗，請自己記下邀請碼'); } },
       accept: () => run(async () => { await call('decide', { user: id, accept: true }); await reload(); }, '✓ 已加入球隊'),
       reject: () => run(async () => { await call('decide', { user: id, accept: false }); await reload(); }, '已拒絕'),
       promote: () => run(async () => { await call('role', { user: id, role: 'vice' }); await reload(); }, `✓ ${name} 升為副隊長`),
       demote: () => run(async () => { await call('role', { user: id, role: 'member' }); await reload(); }, `✓ ${name} 改為隊員`),
-      transfer: () => run(async () => { if (!confirm(`把隊長轉讓給 ${name}？你會變成副隊長。`)) return; await call('transfer', id); await reload(); }, `✓ ${name} 是新的隊長`),
-      kick: () => run(async () => { if (!confirm(`把 ${name} 移出球隊？`)) return; await call('kick', id); await reload(); }, `已把 ${name} 移出球隊`),
+      transfer: () => run(async () => { if (!confirm(`把隊長轉讓給 ${name}？你會變成副隊長。`)) return false; await call('transfer', id); await reload(); }, `✓ ${name} 是新的隊長`),
+      kick: () => run(async () => { if (!confirm(`把 ${name} 移出球隊？`)) return false; await call('kick', id); await reload(); }, `已把 ${name} 移出球隊`),
       rename: () => run(async () => { await call('rename', v('#th-rename').trim()); await reload(); }, '✓ 隊名已更改'),
       designJ: () => run(async () => {
         const i = +id, { openJerseyDesigner } = await import('./jersey-designer.js'), list = [...(team.jerseys || [])];
         const code = await openJerseyDesigner({ code: list[i], slot: i, title: `設計球隊球衣 ${i + 1}`, note: `「${team.name}」的球衣・隊員在球衣與裝備選穿；退隊後留下當紀念`, saveLabel: '存成球隊球衣' });
         if (!code) return; list[i] = code; await call('jerseys', list); await reload(); say('✓ 球隊球衣已存檔', true);
       }),
-      dropJ: () => run(async () => { if (!confirm(`刪除球隊球衣 ${+id + 1}？正在穿的隊員會換回基本球衣。`)) return; const list = [...team.jerseys]; list.splice(+id, 1); await call('jerseys', list); await reload(); }, '已刪除'),
+      dropJ: () => run(async () => { if (!confirm(`刪除球隊球衣 ${+id + 1}？正在穿的隊員會換回基本球衣。`)) return false; const list = [...team.jerseys]; list.splice(+id, 1); await call('jerseys', list); await reload(); }, '已刪除'),
       wearJ: () => run(async () => {
         const i = +id, off = team.myWear === i, A = await import('./appearance.js');
         await call('wear', off ? -1 : i); A.wearTeamJersey(off ? -1 : i, team.jerseys[i]); await reload();
       }, team && team.myWear === +id ? '已脫下，換回基本球衣' : '✓ 已穿上球隊球衣'),
-      leave: () => run(async () => { if (!confirm('確定要離開球隊嗎？24 小時內不能加入別的球隊。')) return; await call('leave'); await reload(); }, '已離開球隊'),
-      disband: () => run(async () => { if (prompt(`解散後無法復原。請輸入隊名「${team.name}」確認：`) !== team.name) return; await call('disband'); await reload(); }, '球隊已解散'),
+      leave: () => run(async () => { if (!confirm('確定要離開球隊嗎？24 小時內不能加入別的球隊。')) return false; await call('leave'); await reload(); }, '已離開球隊'),
+      disband: () => run(async () => { if (prompt(`解散後無法復原。請輸入隊名「${team.name}」確認：`) !== team.name) return false; await call('disband'); await reload(); }, '球隊已解散'),
     }[op];
     if (act) act();
   });
   dlg.addEventListener('change', (e) => { if (e.target.id === 'th-open') run(async () => { await call('open', e.target.checked); await reload(); }); });
   dlg.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.id === 'th-q') { e.preventDefault(); $q('[data-op=search]').click(); }
-    if (e.key === 'Enter' && e.target.id === 'th-say' && !e.isComposing) { e.preventDefault(); $q('[data-op=say]').click(); }   // 注音選字中按 Enter 不送出
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.isComposing) return;   // 注音選字中按 Enter 不送出
+    e.preventDefault();   // 不擋的話，在輸入框按 Enter 會變成按到「←」把整頁關掉
+    const op = { 'th-q': 'search', 'th-say': 'say', 'th-name': 'create' }[e.target.id]; if (op) $q(`[data-op=${op}]`)?.click();
   });
+  dlg.addEventListener('input', (e) => { if (e.target.id === 'th-name') { draft = e.target.value; $q('.th-create .th-crest').textContent = [...draft.trim()][0] || '隊'; } });   // 隊徽跟著隊名第一個字換
   const close = () => { if (!openNow) return; openNow = false; clearInterval(chatTimer); clearInterval(warTimer); dlg.close(); dlg.remove(); dispatchEvent(new Event('vb-team-change')); };
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
   $q('.th-top').innerHTML = '<button class="th-back" aria-label="關閉">←</button><h2 id="th-title">球隊</h2>'; $q('.th-body').innerHTML = '<p class="th-note">載入中…</p>';

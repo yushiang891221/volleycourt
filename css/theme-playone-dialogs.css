@@ -163,9 +163,9 @@ html #team-hub .th-badge { background: var(--po-sun); color: var(--po-ink); bord
 html #team-hub .th-bar { height: 9px; background: var(--po-ink); border: 1.5px solid var(--po-ink); border-radius: 0; } html #team-hub .th-bar i { background: linear-gradient(90deg, var(--po-sun), var(--po-clay)); border-radius: 0; }
 html #team-hub .th-stat { color: var(--pl-mute); } html #team-hub .th-stat b { color: var(--po-cream); font-family: var(--pl-sport); font-weight: 400; }
 html #team-hub .th-box { background: var(--po-dots), rgba(11,27,58,.85); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); color: var(--pl-text); }
-html #team-hub .th-notice, html #team-hub .th-team, html #team-hub .th-jersey, html #team-hub .th-item, html #team-hub .th-msg { background: var(--pl-row); color: var(--pl-text); border: 1.5px solid var(--pl-line-2); border-radius: 5px; }
+html #team-hub .th-notice, html #team-hub .th-jersey, html #team-hub .th-item, html #team-hub .th-msg { background: var(--pl-row); color: var(--pl-text); border: 1.5px solid var(--pl-line-2); border-radius: 5px; }
 html #team-hub .th-box h3 { color: var(--po-cream); font-weight: 900; text-shadow: 2px 2px 0 var(--po-clay); }
-html #team-hub .th-note, html #team-hub .th-notice small, html #team-hub .th-log small, html #team-hub .th-team small, html #team-hub .th-item small, html #team-hub .th-msg small, html #team-hub .th-table th { color: var(--pl-mute); }
+html #team-hub .th-note, html #team-hub .th-notice small, html #team-hub .th-log small, html #team-hub .th-item small, html #team-hub .th-msg small, html #team-hub .th-table th { color: var(--pl-mute); }
 html #team-hub .th-notice.pin { background: rgba(255,184,28,.12); border-color: var(--po-sun); }
 html #team-hub .th-log li, html #team-hub .th-table td, html #team-hub .th-table th, html #team-hub .th-levels td { border-color: rgba(255,244,223,.08); }
 html #team-hub .th-levels tr.now td { color: var(--po-sun); background: rgba(255,184,28,.12); }
