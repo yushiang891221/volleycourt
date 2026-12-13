@@ -192,7 +192,7 @@ function vmServeClock() {
       }
     }
   }
-  if (!busy && now > VM.srvDl + (srv === vmMe() ? 0 : 1500)) { const team = vmTeamOf(srv); VM.phase = 'rally'; VM.touch = { team, n: 3, last: srv, serve: true }; vmDropHeld(); vmPoint(1 - team, `發球超過 8 秒（${vmName(srv)}）`); }
+  if (!busy && now > VM.srvDl + (srv === vmMe() ? 0 : 1500)) { const team = vmTeamOf(srv); VM.phase = 'rally'; VM.touch = { team, n: 3, last: srv, serve: true }; vmDropHeld(); vmPoint(1 - team, `發球超過 8 秒（${vmName(srv)}）`, undefined, srv); }
 }
 function vmWhistle() {
   const now = performance.now(); VM.whT = Math.min(VM.whT ?? now, now); VM.srvDl = now + 8000; VM.cdN = null;
@@ -280,7 +280,7 @@ function vmOnTouch(b, id, kind) {
   const res = judgeTouch(VM, fact);
   if (res.serveStart) {   // 發球那一下：對方要接，自己這隊不能再碰
     VM.poss = [null, null];
-    if (VM.six) { const ov = vm6Overlap(); if (ov) vmPoint(1 - ov.team, ov.why); }
+    if (VM.six) { const ov = vm6Overlap(); if (ov) vmPoint(1 - ov.team, ov.why, undefined, null); }
     return;
   }
   if (res.ignored) return;
@@ -312,6 +312,7 @@ function vmGrade(team, b, id) {
   else { const zz = VM.six ? -0.9 : clamp(p.z / sd, -2, 2), dd = Math.hypot(Math.abs(p.x) - 1.8, p.z / sd - zz); g = dd < 1.2 ? 'A' : dd < 3 ? 'B' : 'C'; }
   const P = VM.poss[team]; if (P) { P.grade = g; P.fix = g === 'C'; }
   VM.grade = { s: (VM.grade ? VM.grade.s : 0) + 1, team, g, why };
+  if (id && g !== 'C' && (MREC.id || vmIsPractice())) mrecPf(id)[g === 'A' ? 'ra' : 'rb']++;
   vmGradeShow(VM.grade);
   if (P && g !== 'A' && p && Math.sign(p.x) === sd) vmFixSetter(team, P, p, id);
 }
@@ -327,11 +328,12 @@ function vmFixSetter(...a) { return aiEngine().vmFixSetter(...a); }   /* B3：AI
 //   所以播完後約 2～3 秒就吹哨；重播太長還沒播完時（只剩落地後的畫面），擺發球位置會直接把它收掉。伺服器裁判也用同一個數字
 // 12-07 TAB 戰績板：每人 [攻擊得分, 助攻, 失誤]，只送有數字的人（跟得分訊息一起送，伺服器裁判也用同一段）
 function tabPack() { const o = {}; for (const [id, P] of Object.entries(MREC.pf || {})) if (P.k || P.as || P.e) o[id] = [P.k | 0, P.as | 0, P.e | 0]; return o; }
-function vmPoint(win, why, how) {   // how：'land' 球落地、'cross' 球過網犯規／標誌桿；沒有＝人的犯規（戰績要分開算）
+function vmPoint(win, why, how, who) {   // who＝犯規的人（不一定是最後碰球的人）；null＝誰都不算
+  // how：'land' 球落地、'cross' 球過網犯規／標誌桿；沒有＝人的犯規（戰績要分開算）
   if (VM.phase !== 'rally') return;
   const L = VM.hlLast; VM.hlLast = null;   // 得分精華：最後碰球的是得分這一隊＝他打出這一分；對手失誤送分＝null（不重播）
   const by = L && L.team === win ? L.id : null, byK = by ? L.kind : undefined;
-  vmPerfPoint(win, how);   // WEB-010 戰績
+  vmPerfPoint(win, how, who);   // WEB-010 戰績
   const r = scorePoint(VM, win);   /* B2：比分、發球權、局數、換場判定在 engine/rules.js */
   vbAudioEvent('point', win, why, by, byK);   // 哨音（一般／局末長哨／結束）＋觀眾＋DJ（11-z-ambience.js）
   if (r.sideOut) { if (VM.six) vm6Rotate(win); else VM.srvIdx[win]++; }   // 拿回發球權：6 對 6 要輪轉

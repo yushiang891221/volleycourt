@@ -15,12 +15,12 @@ for (const file of ['gym.html', 'server/match/game-core.mjs']) {
       vmMe: () => 'S', vmSide: (t) => (t ? 1 : -1), vm6Front: () => true, vmPos: (id) => (id === 'H' ? mate : { x: -1.8, z: 0 }), vmBallL: (b) => b,
     };
     c.vmTeamOf = (id) => c.VM.team.findIndex((t) => t.includes(id));
-    vm.createContext(c); vm.runInContext([pfLine, ...['vmSetGood', 'vmPerfTouch', 'vmPerfPoint', 'vmRateMatch'].map(grab)].join('\n'), c);
+    vm.createContext(c); vm.runInContext([pfLine, s.match(/const PF_PTS = .*;/)[0], ...['vmSetGood', 'vmPerfReach', 'vmPerfPts', 'vmPerfTouch', 'vmPerfPoint', 'vmRateMatch'].map(grab)].join('\n'), c);
     if (good !== undefined) c.vmSetGood = () => good;
     // 一下觸球：先記戰績、再更新第幾下（跟 vmOnTouch → judgeTouch 的順序一樣）
-    c.hit = (id, kind, grade) => {
+    c.hit = (id, kind, grade, b) => {
       const team = c.vmTeamOf(id), T = c.VM.touch;
-      c.vmPerfTouch(id, kind, { x: 0, z: 0 });
+      c.vmPerfTouch(id, kind, b || { x: 0, z: 0 });
       if (kind === 'block') c.VM.touch = T.team === team ? { ...T, last: id, blk: true } : { team, n: 0, last: id, blk: true };
       else c.VM.touch = { team, n: T.team === team ? T.n + 1 : 1, last: id };
       if (grade) { c.VM.poss[team] = { grade }; c.VM.grade = { team, g: grade }; }
@@ -41,7 +41,42 @@ for (const file of ['gym.html', 'server/match/game-core.mjs']) {
   g = match({ good: 2 }); g.hit('H', 'bump', 'A').hit('S', 'set'); g.vmPerfPoint(1);
   assert.equal(g.pf('S').e, 1, '持球、連擊這種犯規：球路再好也算失誤');
   g = match({ good: 0 }); g.hit('H', 'bump', 'C').hit('S', 'set'); g.vmPerfPoint(1, 'land');
-  same([g.pf('S').e, g.pf('S').eh, g.pf('S').sb], [1, 1, 1], '隊友接不到位、沒救好：失誤只扣一半');
+  same([g.pf('S').e, g.pf('S').sb, g.pf('H').e, g.pf('H').eb], [0, 1, 1, 1], '隊友接噴（C）、我去救沒救成：算隊友接球失誤，不算我的');
+  g = match({ good: 0 }); g.hit('H', 'bump', 'B').hit('S', 'set'); g.vmPerfPoint(1, 'land');
+  same([g.pf('S').e, g.pf('S').eh, g.pf('S').et, g.pf('H').e], [1, 1, 1, 0], '隊友接到 B、我沒舉好：我的失誤，只扣一半');
+  g = match({ good: 0 }); g.hit('H', 'bump', 'A').hit('S', 'set').hit('H', 'bump'); g.vmPerfPoint(1, 'land');
+  same([g.pf('S').et, g.pf('H').e], [1, 0], '舉到沒人打得到、隊友硬救沒救成：算舉球的人');
+  g = match({ good: 0 }); g.hit('H', 'bump', 'A').hit('S', 'set').hit('H', 'spike'); g.vmPerfPoint(1, 'land');
+  same([g.pf('S').e, g.pf('H').ek, g.pf('H').eh], [0, 1, 1], '壞球硬扣出界：攻擊的人失誤，只扣一半');
+  // 12-14「隊友失誤算到我頭上」：接到 B、C 但隊友走得到，卻沒人碰就落地＝隊友漏接
+  const up = { x: -4, y: 1, z: 1, vx: 0.8, vy: 7.5, vz: 0.5 }, far = { x: -6, y: 1, z: 1, vx: -8, vy: 4, vz: 8 };
+  for (const gr of ['A', 'B', 'C']) {
+    g = match(); g.hit('S', 'bump', gr, up); g.vmPerfPoint(1, 'land');
+    same([g.pf('S').e, g.pf('H').e, g.pf('H').em], [0, 1, 1], `接到 ${gr}、隊友來得及卻沒碰：隊友漏接`);
+  }
+  g = match(); g.hit('S', 'bump', 'C', far); g.vmPerfPoint(1, 'land');
+  same([g.pf('S').eb, g.pf('H').e], [1, 0], '噴到隊友追不到的地方：還是接球的人失誤');
+  g = match({ good: 2 }); g.hit('H', 'bump', 'A').hit('S', 'set').hit('H', 'bump', null, up); g.vmPerfPoint(1, 'land');
+  same([g.pf('H').eb, g.pf('S').e], [1, 0], '第三下沒過網：碰的人失誤');
+  // 攔網碰到後落地＝被打手，不是攔網的人失誤；被攔死記在攻擊的人
+  g = match(); g.hit('x', 'spike').hit('S', 'block'); g.vmPerfPoint(1, 'land');
+  same([g.pf('S').e, g.pf('S').bx, g.pf('x').k], [0, 1, 1], '被打手出界：攔網的人沒有失誤');
+  g = match(); g.hit('x', 'spike').hit('S', 'block'); g.vmPerfPoint(0, 'land');
+  same([g.pf('S').b, g.pf('x').kb, g.pf('x').e], [1, 1, 0], '攔死：攔網得分、攻擊的人記被攔');
+  // 犯規算犯規的人，不算最後碰球的人
+  g = match(); g.hit('S', 'bump', 'A'); g.vmPerfPoint(1, undefined, 'H');
+  same([g.pf('S').e, g.pf('H').e, g.pf('H').ef], [0, 1, 1], '隊友越過中線：算隊友');
+  g = match(); g.hit('S', 'bump', 'A'); g.vmPerfPoint(0, undefined, 'x');
+  same([g.pf('S').k, g.pf('S').op, g.pf('x').ef], [0, 0, 1], '對手越線：我沒有白拿得分');
+  g = match(); g.hit('S', 'serve'); g.vmPerfPoint(1, undefined, null);
+  assert.equal(g.pf('S').e, 0, '站位犯規：不算發球的人');
+  g = match(); g.vmPerfPoint(1, undefined, 'S'); same([g.pf('S').e, g.pf('S').es], [1, 1], '發球超時、拋了沒打到：發球失誤');
+  // 以前沒算到的得分
+  g = match(); g.hit('S', 'bump', 'A'); g.vmPerfPoint(0, 'land'); assert.equal(g.pf('S').op, 1, '接球直接過網落地得分');
+  g = match(); g.hit('x', 'serve').hit('S', 'bump', 'C', far); g.vmPerfPoint(1, 'land'); same([g.pf('x').av, g.pf('x').a], [1, 0], '發球逼對手接飛');
+  // 每個動作都有加分或扣分
+  for (const k of ['k', 'b', 'a', 'av', 'op', 'as', 'fs', 'ra', 'rb', 'sg', 'sf', 'bt', 'sv']) assert(Object.values(g.vmPerfPts({ [k]: 2 })).reduce((x, y) => x + y, 0) > 0, `${k} 要加分`);
+  for (const k of ['ek', 'es', 'eb', 'et', 'em', 'ef', 'bx', 'kb']) assert(Object.values(g.vmPerfPts({ [k]: 2 })).reduce((x, y) => x + y, 0) < 0, `${k} 要扣分`);
   for (const [grade, eb] of [['A', 0], ['B', 1], ['C', 1]]) {
     g = match(); g.hit('H', 'bump', grade); g.vmPerfPoint(1, 'land');
     assert.equal(g.pf('H').eb, eb, `接球 ${grade} 沒人去碰`);
@@ -100,12 +135,12 @@ for (const file of ['gym.html', 'server/match/game-core.mjs']) {
   // ---- 整場評分
   const rate = (me) => {
     const r = match(); r.VM.sc = [8, 15]; r.VM.bestOf = 1; r.MREC.tp = [8, 15];
-    Object.assign(r.pf('S'), { t: 22, rc: 6, sv: 4, k: 1, st: 12 }, me); Object.assign(r.pf('H'), { t: 20, rc: 10, eb: 2, sp: 10, k: 3, e: 5 });
+    Object.assign(r.pf('S'), { t: 22, rc: 6, sv: 4, k: 1, st: 12, ra: 3 }, me); Object.assign(r.pf('H'), { t: 20, rc: 10, eb: 2, sp: 10, k: 3, e: 5 });
     Object.assign(r.pf('x'), { t: 18, k: 5, sp: 10, rc: 8, e: 2 }); Object.assign(r.pf('y'), { t: 18, k: 4, as: 2, st: 8, sp: 8, e: 2 });
     return r.vmRateMatch().rate.S;
   };
   const old = rate({ as: 3, e: 5 }), now = rate({ as: 3, e: 1, sn: 12, sg: 10 }), bad = rate({ as: 3, e: 1, sn: 12, sg: 3 }), save = rate({ as: 3, e: 1, sn: 12, sg: 10, sf: 4 });
-  assert.equal(old.rt, 39, '沒有新欄位的舊紀錄照舊算法');
+  assert(Number.isFinite(old.rt), '沒有新欄位的舊紀錄也算得出來');
   assert(now.rt >= old.rt + 10 && now.rt > bad.rt && save.rt > now.rt, '舉得好比較高、救爛球再加分');
   assert(now.hx[4] > bad.hx[4], '六角圖的舉球也看品質');
   assert.equal(now.r, Math.round(0.7 * (1000 / 12) + 0.3 * 50));
@@ -132,7 +167,7 @@ assert(!oldHtml.includes('好舉球</small>') && !oldHtml.includes('undefined'))
   const open = (perf) => ui.showMatchResult({ won: true, final: '15：8', my, isMvp: false, st, rate: { S: my, H: mate }, perf, mvp: null, teams: [['S', 'H'], []], myTeam: 0, me: 'S', nameOf: (id) => `<${id}>`, teamLabel: String });
   open({ H: { ...st, k: 7, e: '<img src=x>' } }); click(0);
   assert(part['.mr-head'].innerHTML.includes('<b>67</b>') && part['.mr-head'].innerHTML.includes('&lt;H&gt;'), '抬頭換成隊友的名字和分數');
-  assert(/<b>41<\/b>/.test(part['.mr-body'].innerHTML) && part['.mr-body'].innerHTML.includes('<b>7</b><small>扣球得分') && !part['.mr-body'].innerHTML.includes('<img'));
+  assert(/<b>41<\/b>/.test(part['.mr-body'].innerHTML) && part['.mr-body'].innerHTML.includes('<b>7</b><small>攻擊得分') && !part['.mr-body'].innerHTML.includes('<img'));
   assert.equal(part['[data-reward]'].style.visibility, 'hidden', '看別人時不顯示自己的經驗');
   click(null); assert(part['.mr-head'].innerHTML.includes('<b>60</b>') && part['[data-reward]'].style.visibility === '', '看我的：回到自己');
   open(undefined); click(0); assert(part['.mr-body'].innerHTML.includes('<b>41</b>') && !part['.mr-body'].innerHTML.includes('undefined'), '沒有數據的舊版：只顯示五項分數');

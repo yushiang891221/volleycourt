@@ -15,7 +15,7 @@ function run(source, tp = [33, 50], score = [0, 2], six = true) {
   pf.a0 = { ...blank, as: 15, fs: 1, rc: 20, eb: 5, t: 86, e: 15, st: 40 };
   const ctx = { VM: { team: teams, six, sets: score, sc: score }, MREC: { tp }, mrecPf: id => pf[id] };
   vm.createContext(ctx);
-  vm.runInContext(source.slice(source.indexOf('function vmRateMatch()'), source.indexOf('function vmSendResult()')), ctx);
+  vm.runInContext(source.slice(source.includes('const PF_PTS') ? source.indexOf('const PF_PTS') : source.indexOf('function vmRateMatch()'), source.indexOf('function vmSendResult()')), ctx);
   return ctx.vmRateMatch();
 }
 const before = run(old), loss = run(gym), win = run(gym, [50, 33], [2, 0]);
@@ -50,7 +50,7 @@ assert(teams[0].includes(run(gym, [25, 20], [25, 20], false).mvp));
 const barCtx = {}; vm.createContext(barCtx);
 vm.runInContext(panel.match(/const BARS = .*;/)[0] + ';globalThis.bars = BARS;', barCtx);
 assert.equal(barCtx.bars.reduce((sum, b) => sum + b[2], 0), 100);
-assert.equal(JSON.stringify(barCtx.bars.map(b => b[2])), '[30,20,15,20,15]');
+assert.equal(JSON.stringify(barCtx.bars.map(b => b[2])), '[40,10,15,20,15]');
 for (const r of Object.values(loss.rate)) assert.equal(r.gr, r.rt >= 90 ? 'S' : r.rt >= 75 ? 'A' : r.rt >= 60 ? 'B' : r.rt >= 40 ? 'C' : 'D');
 const element = { innerHTML: '', querySelector: () => ({}) };
 const ui = { document: { getElementById: () => element }, console };

@@ -2,7 +2,7 @@
 // gym.html 在開房比賽結束時呼叫 showMatchResult(...)；經驗算好後再呼叫 setMatchReward(...)
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const HEX = ['攻擊', '攔網', '發球', '接球', '舉球', '穩定'];
-const BARS = [['c', '得分貢獻', 30], ['f', '效率', 20], ['p', '參與度', 15], ['r', '位置表現', 20], ['w', '比賽結果', 15]];
+const BARS = [['c', '得分貢獻', 40], ['f', '效率', 10], ['p', '參與度', 15], ['r', '位置表現', 20], ['w', '比賽結果', 15]];
 const ROLE = { st: '舉球', rc: '接球', sp: '攻擊', bt: '攔網' };
 const GRADE_COL = { S: '#FFD84F', A: '#7CE0A3', B: '#6FB7FF', C: '#C9B6FF', D: '#FF8A80' };
 
@@ -28,6 +28,7 @@ function css() {
 .mr-bar b { text-align: right; }
 .mr-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 12px 0; }
 .mr-stats div { background: rgba(255,255,255,.06); border-radius: 8px; padding: 6px 4px; text-align: center; } .mr-stats .wide { grid-column: span 2; } .mr-stats b { display: block; font-size: 18px; } .mr-stats small { color: #B8C2D0; font-size: 11.5px; }
+.mr-stats em { font-style: normal; font-size: 12.5px; font-weight: 800; vertical-align: 2px; } .mr-stats .up { color: #7CE0A3; } .mr-stats .dn { color: #FF8A80; }
 .mr-say { background: rgba(242,183,5,.08); border-left: 3px solid #F2B705; border-radius: 6px; padding: 9px 12px; font-size: 13.5px; line-height: 1.75; }
 .mr-say p { margin: 0; }
 .mr-reward { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 14px; }
@@ -100,15 +101,20 @@ export function setRankedResult(mine, all) { if (!mine) return; rankedPending = 
 
 // 12-07 資安：成績是房主（可能是別的玩家）送來的 → 放進畫面前只留合法值（等級 S～D、分數、六角圖都只收數字），塞程式碼也只會變成 C／0
 const cleanRate = (r) => r && typeof r === 'object' ? { ...r, gr: ['S', 'A', 'B', 'C', 'D'].includes(r.gr) ? r.gr : 'C', rt: Math.max(0, Math.min(100, +r.rt || 0)) | 0,
+  g: Object.fromEntries(['k', 'b', 'a', 'as', 'rc', 'fs', 'sg', 'sf', 'e'].map((k) => [k, Math.max(-99, Math.min(99, +r.g?.[k] || 0))])),
   hx: Array.isArray(r.hx) ? r.hx.slice(0, 6).map((x) => Math.max(0, Math.min(100, +x || 0))) : [0, 0, 0, 0, 0, 0] } : null;
 // 這場數據（扣球得分、接球…）：別人的也是房主送來的 → 只收數字
-const ST = ['k', 'b', 'a', 'as', 'rc', 'fs', 't', 'e', 'sp', 'bt', 'sv', 'es', 'eb', 'st', 'sn', 'sg', 'sf'];
+const ST = ['k', 'b', 'a', 'as', 'rc', 'fs', 't', 'e', 'sp', 'bt', 'sv', 'es', 'eb', 'st', 'sn', 'sg', 'sf', 'av', 'op', 'kb', 'bx', 'ek', 'et', 'em', 'ef'];
 const cleanSt = (p) => p && typeof p === 'object' ? Object.fromEntries(ST.map((k) => [k, Math.max(0, +p[k] || 0) | 0])) : null;
 const barsHtml = (r) => BARS.map(([k, n, w]) => `<div class="mr-bar"><span>${n} <small>${w}%</small></span><i><span style="width:${r[k] | 0}%"></span></i><b>${r[k] | 0}</b></div>`).join('');
-const statsHtml = (st) => `<div class="mr-stats">
-          <div><b>${st.k}</b><small>扣球得分</small></div><div><b>${st.b}</b><small>攔網得分</small></div><div><b>${st.a}</b><small>發球得分</small></div><div><b>${st.as}</b><small>助攻</small></div>
-          <div><b>${st.rc}</b><small>接球</small></div><div><b>${st.fs}</b><small>救球</small></div><div><b>${st.t}</b><small>碰球</small></div><div><b>${st.e}</b><small>失誤</small></div>
-          ${st.sn ? `<div class="wide"><b>${st.sg}／${st.sn}</b><small>好舉球</small></div><div class="wide"><b>${st.sf}</b><small>救球舉球（隊友接不到位還舉好）</small></div>` : ''}
+// 12-14：每一格寫這種動作讓總分加幾分、扣幾分；失誤寫清楚是哪一種
+const pm = (v) => { v = Math.round((+v || 0) * 10) / 10; return v ? ` <em class="${v > 0 ? 'up' : 'dn'}">${v > 0 ? '+' : '−'}${Math.abs(v)}</em>` : ''; };
+const ERR = [['ek', '攻擊'], ['es', '發球'], ['eb', '接球'], ['et', '舉球'], ['em', '漏接'], ['ef', '犯規']];
+const errText = (st) => ERR.filter(([k]) => st[k]).map(([k, n]) => `${n}\u00a0${st[k] | 0}`).join('・');
+const statsHtml = (st, g = {}) => `<div class="mr-stats">
+          <div><b>${st.k + (st.op | 0)}${pm(g.k)}</b><small>攻擊得分${st.kb ? `・被攔\u00a0${st.kb | 0}` : ''}</small></div><div><b>${st.b}${pm(g.b)}</b><small>攔網得分${st.bx ? `・被打手\u00a0${st.bx | 0}` : ''}</small></div><div><b>${st.a + (st.av | 0)}${pm(g.a)}</b><small>發球得分</small></div><div><b>${st.as}${pm(g.as)}</b><small>助攻</small></div>
+          <div><b>${st.rc}${pm(g.rc)}</b><small>接球</small></div><div><b>${st.fs}${pm(g.fs)}</b><small>救球</small></div><div><b>${st.t}</b><small>碰球</small></div><div><b>${st.e}${pm(g.e)}</b><small>失誤${errText(st) ? `：${errText(st)}` : ''}</small></div>
+          ${st.sn ? `<div class="wide"><b>${st.sg}／${st.sn}${pm(g.sg)}</b><small>好舉球</small></div><div class="wide"><b>${st.sf}${pm(g.sf)}</b><small>救球舉球（隊友接不到位還舉好）</small></div>` : ''}
         </div>`;
 export function showMatchResult({ won, final, scoreLabel = '最終比分', my, isMvp, st, rate, perf, mvp, bestLoser, teams, myTeam, me, nameOf, teamLabel }) {
   my = cleanRate(my) || cleanRate({}); rate = Object.fromEntries(Object.entries(rate && typeof rate === 'object' ? rate : {}).map(([k, v]) => [k, cleanRate(v)]).filter(([, v]) => v));
@@ -124,7 +130,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', my, i
   const hexHtml = (id) => `<h4>戰力六角圖</h4>${hexSvg(one(id).r.hx || [])}`;
   const bodyHtml = (id) => { const { r, s, win, top } = one(id); return `<h4>評分組成</h4>
         ${barsHtml(r)}
-        ${s ? `${statsHtml(s)}
+        ${s ? `${statsHtml(s, r.g)}
         <div class="mr-say">${commentary(r, s, top, win)}</div>` : ''}`; };
   const rows = (t) => (teams[t] || []).filter((id) => rate[id]).sort((a, b) => rate[b].rt - rate[a].rt).map((id) => `<div class="row${id === me ? ' me on' : ''}" role="button" tabindex="0" data-who="${who.push(id) - 1}"><span class="g" style="color:${GRADE_COL[rate[id].gr]}">${rate[id].gr}</span><span class="n">${esc(nameOf(id))}${id === mvp ? ' ⭐' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}</span><span class="s">${rate[id].rt}</span></div>`).join('');
   d.innerHTML = `<div class="mr-box" role="dialog" aria-modal="true" aria-labelledby="mr-t">

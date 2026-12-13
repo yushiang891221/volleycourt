@@ -2141,7 +2141,8 @@ function mrecLongestRoles() {
   }
   return roles;
 }
-const mrecPf = (id) => MREC.pf[id] || (MREC.pf[id] = { k: 0, kc: 0, b: 0, a: 0, e: 0, kl: 0, ks: 0, fs: 0, md: 0, qk: 0, ss: 0, as: 0, t: 0, sp: 0, sv: 0, rc: 0, st: 0, bt: 0, eb: 0, es: 0, sn: 0, sg: 0, sf: 0, sb: 0, eh: 0, wall: false });   // sn＝第二下舉球（含下手）、sg＝其中的好舉球、sf＝隊友接不到位還舉好、sb＝隊友接不到位而沒舉好、eh＝這種情況下的失誤（評分只扣一半）
+const mrecPf = (id) => MREC.pf[id] || (MREC.pf[id] = { k: 0, kc: 0, b: 0, a: 0, e: 0, kl: 0, ks: 0, fs: 0, md: 0, qk: 0, ss: 0, as: 0, t: 0, sp: 0, sv: 0, rc: 0, st: 0, bt: 0, eb: 0, es: 0, sn: 0, sg: 0, sf: 0, sb: 0, eh: 0, ra: 0, rb: 0, av: 0, op: 0, bx: 0, kb: 0, ek: 0, et: 0, em: 0, ef: 0, wall: false });   // 2026-12-14 每個動作都加分或扣分：ra／rb＝接球 A／B 到位、av＝發球逼對手接飛、op＝接球舉球直接過網落地得分、bx＝被打手出界（不算失誤）、kb＝扣球被攔死；失誤分開記：ek 攻擊、et 舉球、em 漏接（隊友傳得到卻沒去碰）、ef 犯規（eb 接球、es 發球本來就有）
+// 舊欄位：   // sn＝第二下舉球（含下手）、sg＝其中的好舉球、sf＝隊友接不到位還舉好、sb＝隊友接不到位而沒舉好、eh＝這種情況下的失誤（評分只扣一半）
 // es 發球失誤、t 觸球、sp 攻擊、sv 發球、rc 接球、st 舉球、bt 攔網碰球、eb 接球失誤   // as＝舉球助攻（舉出去、攻擊手得分）   // ss＝第二下自己扣球得分   // fs＝救回場外球、md＝二次進攻吊球得分   // kl＝直線得分、ks＝扣進三米線內得分
 // 這一舉好不好：0＝打不到、1＝打得到（隊友沒打到不算舉球的人失誤）、2＝好舉球（離網距離也剛好）（球剛離手時看球路，不管最後有沒有得分）：有一段夠高（過網、扣球手搆得到）、在自己這邊、離網距離合適、在標誌桿內，而且有隊友趕得到
 //   poor＝隊友接不到位（B、C）：離網遠一點也算好；6 人制後排的人只能打 3 公尺線附近往後的球
@@ -2160,6 +2161,19 @@ function vmSetGood(team, id, b, poor) {
   }
   return best;
 }
+// 2026-12-14 使用者「常常隊友失誤算到我頭上」：球離手那一刻看哪個隊友來得及去碰（走過去＋伸手，抓得比較寬鬆）。有人來得及、球卻沒人碰就落地＝那個隊友漏接，不是最後碰球的人失誤
+function vmPerfReach(team, id, b) {
+  if (!b || !VM.c || !b.m && b.vx === undefined) return null;
+  const B = vmBallL(b), sd = vmSide(team); let best = null, slack = 0;
+  const mates = VM.team[team].filter((x) => x && x !== id).map((x) => ({ id: x, q: vmPos(x) })).filter((m) => m.q);
+  for (let t = 0.3; t < 4; t += 0.05) {
+    const y = B.y + B.vy * t - 4.9 * t * t, x = B.x + B.vx * t, z = B.z + B.vz * t;
+    if (y < 0.3 || x * sd < 0.1) break;   // 落地、過網
+    if (y > 2.4) continue;
+    for (const m of mates) { const s = 0.8 + 3.8 * Math.max(0, t / VB.ts - 0.45) - Math.hypot(m.q.x - x, m.q.z - z); if (s > slack) { slack = s; best = m.id; } }
+  }
+  return best;
+}
 function vmPerfTouch(id, kind, b) {   // 房主：每次有效觸球
   VM.hlLast = { id, kind, team: vmTeamOf(id) };   // 得分精華：誰最後碰球（練習也要記，所以放在戰績判斷前面）
   if (!MREC.id && !vmIsPractice()) return;   // 12-07 練習也記（TAB 戰績板要看）；練習不送戰績（vmSendResult 擋掉）
@@ -2170,6 +2184,7 @@ function vmPerfTouch(id, kind, b) {   // 房主：每次有效觸球
   MREC.last = { id, kind, team, role: VM.six ? VM.role?.[id] : null, t: performance.now() };
   // 對手的攻擊：攔網碰到、或第一下去接的人碰到後就死球＝打手出界、接飛，得分要算給攻擊手（vmPerfPoint 用）
   if (!['spike', 'tip', 'hit'].includes(kind) && prev) { const A = ['spike', 'tip', 'hit'].includes(prev.kind) ? prev : prev.kind === 'block' && prev.team === team ? prev.atk : null; if (A && A.team !== team) MREC.last.atk = A; }
+  if (prev && prev.kind === 'serve' && prev.team !== team) MREC.last.srv = prev;
   if (kind !== 'block' && kind !== 'serve' && VM.touch) {
     const T = VM.touch, same = T.team === team; MREC.last.n = same ? T.n + 1 : 1;   // 這隊的第幾下（這時規則還沒判這一下）
     if ((kind === 'set' || kind === 'bump') && MREC.last.n === 2 && (T.last !== id || T.blk)) {   // 第二下＝舉球（追不到用下手舉也算）
@@ -2177,6 +2192,12 @@ function vmPerfTouch(id, kind, b) {   // 房主：每次有效觸球
       P.sn++; if (good) { P.sg++; if (poor) P.sf++; } else if (poor) P.sb++;
       MREC.last.hit = q > 0; MREC.last.poor = poor;
     }
+    // 隊友前一下就壞了：第一下接到 C、或舉到沒人打得到的地方 → 後面的人硬追去救沒救成，算前面那個人的
+    if (prev && prev.team === team && prev.id !== id && same && !T.blk) {
+      if (MREC.last.n === 2 && VM.poss?.[team]?.grade === 'C' && !MREC.last.hit) MREC.last.cul = { id: prev.id, k: 'eb' };
+      else if (MREC.last.n === 3 && prev.n === 2 && prev.hit === false) MREC.last.cul = prev.cul || { id: prev.id, k: 'et' };
+    }
+    if (kind === 'bump' || kind === 'set') MREC.last.mate = vmPerfReach(team, id, b);
   }
   if (kind === 'spike' && prev && prev.kind === 'set' && prev.team === team && MREC.last.t - prev.t < 700) MREC.last.quick = true;
   if ((kind === 'spike' || kind === 'tip') && prev && prev.kind === 'set' && prev.team === team && prev.id !== id) MREC.last.setBy = prev.id;   // 這球是誰舉的（請享用吧！）   // 快攻：舉球到扣球不到 0.7 秒
@@ -2187,8 +2208,9 @@ function vmPerfTouch(id, kind, b) {   // 房主：每次有效觸球
   if (kind === 'spike') { const q = vmPos(id); MREC.last.az = q ? q.z : null; }   // 扣球時攻擊手站的左右位置（判斷直線）
   if (kind === 'block') { MREC.blkR[id] = (MREC.blkR[id] || 0) + 1; if (MREC.blkR[id] >= 10) mrecPf(id).wall = true;   /* 禁止通行：同一球內攔網碰到 10 次 */ }
 }
+//   who＝犯規的人（越中線、發球超時…）：算他的，不算最後碰球的人；null＝誰都不算（站位犯規）
 //   how：'land'＝球落地、'cross'＝球打到標誌桿／從不能過的地方過網／標誌桿外側沒救回來；沒有＝人的犯規（持球、觸網…），犯規不補得分、也不免失誤
-function vmPerfPoint(win, how) {   // 房主：得分歸給誰（最後碰球的人）；順便記絕處逢生
+function vmPerfPoint(win, how, who) {   // 房主：得分歸給誰（最後碰球的人）；順便記絕處逢生
   const L = MREC.last; MREC.blkR = {}; MREC.last = null;
   if (MREC.save) { if (win === MREC.save.team) mrecPf(MREC.save.id).fs++; MREC.save = null; }   // 救起來後直接得分也算；救起來直接失分不算
   if (MREC.id) {   // 絕處逢生：對方到局末點（例：24）、我方還在 to−5 以下（例：20），最後這局是我方拿下
@@ -2197,9 +2219,13 @@ function vmPerfPoint(win, how) {   // 房主：得分歸給誰（最後碰球的
     if (Math.max(...sc) >= to && Math.abs(sc[0] - sc[1]) >= 2) { const w = sc[0] > sc[1] ? 0 : 1; if (MREC.cbF[w]) MREC.cb[w]++; MREC.cbF = [false, false]; }
   }
   if (MREC.id) MREC.tp[win] = (MREC.tp[win] || 0) + 1;
-  if ((!MREC.id && !vmIsPractice()) || !L || L.team < 0) return;
+  if (!MREC.id && !vmIsPractice()) return;
+  if (who !== undefined) { if (who) { const P = mrecPf(who); P.e++; if (L ? L.kind === 'serve' && L.id === who : true) P.es++; else P.ef++; } return; }
+  if (!L || L.team < 0) return;
   if (L.team === win) {
     if (L.kind === 'serve') mrecPf(L.id).a++; else if (L.kind === 'block') mrecPf(L.id).b++; else if (['spike', 'tip', 'hit'].includes(L.kind)) mrecPf(L.id).k++;
+    else if (how === 'land') mrecPf(L.id).op++;   // 接球、舉球直接過網落地
+    if (L.kind === 'block' && L.atk && L.atk.team !== win) mrecPf(L.atk.id).kb++;
     if (L.kind === 'spike' && !L.quick && !L.self && L.role === 'OH') mrecPf(L.id).kc++;
     if (L.dump) mrecPf(L.id).md++;   // 二次進攻吊球得分
     if (L.quick) mrecPf(L.id).qk++;
@@ -2213,10 +2239,15 @@ function vmPerfPoint(win, how) {   // 房主：得分歸給誰（最後碰球的
   else {
     // 球舉到打得到的地方、或第一下接到位（A），球卻沒人碰就落地：不是他的失誤
     const okPass = L.n === 1 && (L.kind === 'bump' || L.kind === 'set') && VM.grade?.team === L.team && VM.grade.g === 'A';
-    if (!(how === 'land' && (L.hit || okPass))) {
-      const P = mrecPf(L.id); P.e++; if (L.kind === 'bump') P.eb++; else if (L.kind === 'serve') P.es++;
-      if (how && L.poor) P.eh++;
+    const atk = ['spike', 'tip', 'hit'].includes(L.kind), err = (id, k) => { const P = mrecPf(id); P.e++; P[k]++; return P; };
+    if (how && L.kind === 'block') mrecPf(L.id).bx++;   // 攔網碰到後落地、出界：對手打手得分，不是攔網的人失誤（以前 2 對 2 有三成的分數這樣算錯）
+    else if (how === 'land' && L.n < 3 && (L.hit || okPass || L.mate)) { if (L.mate) err(L.mate, 'em'); }   // 隊友來得及卻沒碰：隊友漏接；沒人來得及就誰都不算
+    else if (how && L.cul && !atk) err(L.cul.id, L.cul.k);
+    else {
+      const P = err(L.id, !how && L.kind !== 'serve' ? 'ef' : L.kind === 'serve' ? 'es' : atk ? 'ek' : L.n === 2 ? 'et' : 'eb');
+      if (how && (L.poor || L.cul)) P.eh++;
     }
+    const V = L.n === 1 && how && !okPass && L.srv; if (V && V.team === win) mrecPf(V.id).av++;   // 發球逼對手接飛
     // 對手接飛、打手出界：攻擊手得分、舉球手助攻（「影子排球員」、直線、三米內要直接落地，不在這裡算）
     const A = L.atk;
     if (how && A && A.team === win && !okPass) {
@@ -2228,7 +2259,14 @@ function vmPerfPoint(win, how) {   // 房主：得分歸給誰（最後碰球的
     }
   }
 }
-// 整場評分（0～100）：得分貢獻 35%＋效率 25%＋參與度 20%＋位置表現 20%；等級 S≥90、A≥75、B≥60、C≥40、D；全場最高＝MVP
+// 2026-12-14 使用者「各個動作得分都要有加分或扣分」：每個動作值幾分（扣球得分＝1）
+const PF_PTS = { k: 1, b: 1, a: 1, av: 0.8, op: 0.7, as: 0.5, fs: 0.8, ra: 0.25, rb: 0.12, sg: 0.1, sf: 0.3, bt: 0.1, sv: 0.04, ek: -0.6, es: -0.5, eb: -0.5, et: -0.5, em: -0.4, ef: -0.6, bx: -0.15, kb: -0.35 };
+function vmPerfPts(P) {   // 依結算畫面的格子分組（攻擊、攔網、發球、助攻、接球、救球、好舉球、救球舉球、失誤）
+  const v = (...ks) => ks.reduce((s, k) => s + (P[k] || 0) * PF_PTS[k], 0);
+  return { k: v('k', 'op', 'kb'), b: v('b', 'bx') + Math.max(0, (P.bt || 0) - (P.b || 0) - (P.bx || 0)) * PF_PTS.bt, a: v('a', 'av') + Math.max(0, (P.sv || 0) - (P.es || 0)) * PF_PTS.sv,
+    as: v('as'), rc: v('ra', 'rb'), fs: v('fs'), sg: v('sg'), sf: v('sf'), e: v('ek', 'es', 'eb', 'et', 'em', 'ef') + (P.eh || 0) * 0.25 };   // eh＝隊友先接壞、舉壞才失誤：少扣一半
+}
+// 整場評分（0～100）：得分貢獻 40%＋效率 10%＋參與度 15%＋位置表現 20%＋比賽結果 15%（12-14 起失誤在得分貢獻裡就扣，效率佔少一點）；等級 S≥90、A≥75、B≥60、C≥40、D；全場最高＝MVP
 function vmRateMatch() {
   const cl = (v) => Math.max(0, Math.min(100, v)), out = {};
   const score = VM.six || VM.bestOf > 1 ? VM.sets : VM.sc, total = (MREC.tp?.[0] || 0) + (MREC.tp?.[1] || 0);
@@ -2241,8 +2279,8 @@ function vmRateMatch() {
     const result = winner < 0 ? 50 : t === winner ? Math.max(65, Math.min(100, 65 + (share - 0.5) * 140)) : Math.min(60, Math.max(0, Math.min(45, 45 - (0.5 - share) * 150)) + setBonus);
     const touches = ids.reduce((sum, id) => sum + (mrecPf(id).t || 0), 0) || 1;
     for (const id of ids) {
-      const P = mrecPf(id), pts = P.k + P.b + P.a;
-      const contrib = cl(((pts + P.as * 0.5 + (P.sf || 0) * 0.3 + P.fs + Math.max(0, P.rc - P.eb) * 0.2) / average) * 50);   /* 跟全場每人平均一樣＝50，兩倍＝100 */
+      const P = mrecPf(id), pl = vmPerfPts(P), net = Object.values(pl).reduce((s, v) => s + v, 0);
+      const contrib = cl(35 + (net / average) * 24);   /* 所有動作加減完：0＝35 分，失誤多會更低 */
       const err = P.e - 0.5 * (P.eh || 0);   // 隊友接不到位、硬追去舉的失誤只扣一半
       const eff = P.t ? cl(100 * (1 - (2.5 * err) / P.t)) : 0;   /* 失誤直接送對手一分 */
       const part = cl((P.t / (touches / n)) * 50);   // 碰球次數跟隊上平均一樣＝50
@@ -2250,11 +2288,11 @@ function vmRateMatch() {
       // 舉球：品質 70%（好舉球的比例；隊友接不到位而沒舉好的只算半球）＋助攻 30%（一半變助攻＝滿分）
       const setQ = P.sn ? cl((100 * P.sg) / (P.sn - 0.5 * P.sb)) : 0, setR = !P.st ? 0 : P.sn ? 0.7 * setQ + 0.3 * cl((P.as / P.st) * 200) : cl((P.as / P.st) * 200);
       const role = !main[1] ? 50 : main[0] === 'st' ? setR : main[0] === 'rc' ? cl((1 - P.eb / P.rc) * 100) : main[0] === 'sp' ? cl((P.k / P.sp) * 160) : cl((P.b / P.bt) * 200);
-      const rt = Math.round(0.30 * contrib + 0.20 * eff + 0.15 * part + 0.20 * role + 0.15 * result);
+      const rt = Math.round(0.40 * contrib + 0.10 * eff + 0.15 * part + 0.20 * role + 0.15 * result);
       // 戰力六角圖：攻擊、攔網、發球、接球、舉球、穩定（各 0～100）
       const hx = [P.sp ? cl((P.k / P.sp) * 110 + Math.min(P.k, 12) * 3.5) : 0, cl(P.b * 22 + P.bt * 4), P.sv ? cl((1 - P.es / P.sv) * 65 + P.a * 15) : 0,
         P.rc ? cl((1 - P.eb / P.rc) * 65 + Math.min(P.rc, 20) * 1.75 + P.fs * 8) : 0, P.st ? cl((P.sn ? setR * 0.65 : (P.as / P.st) * 130) + Math.min(P.st, 25) * 1.4) : 0, P.t ? Math.round(cl(100 * (1 - (1.5 * err) / P.t))) : 0].map((v) => Math.round(v));
-      out[id] = { rt, gr: rt >= 90 ? 'S' : rt >= 75 ? 'A' : rt >= 60 ? 'B' : rt >= 40 ? 'C' : 'D', c: Math.round(contrib), f: Math.round(eff), p: Math.round(part), r: Math.round(role), w: Math.round(result), m: main[1] ? main[0] : '', hx };
+      out[id] = { rt, gr: rt >= 90 ? 'S' : rt >= 75 ? 'A' : rt >= 60 ? 'B' : rt >= 40 ? 'C' : 'D', c: Math.round(contrib), f: Math.round(eff), p: Math.round(part), r: Math.round(role), w: Math.round(result), m: main[1] ? main[0] : '', hx, g: Object.fromEntries(Object.entries(pl).map(([k, v]) => [k, Math.round((v / average * 9.6 - (k === 'e' ? (100 - eff) * 0.1 : 0)) * 10) / 10])) };   // g＝每種動作讓總分加減幾分（結算畫面用）
     }
   }
   const best = (t) => (VM.team[t] || []).filter((id) => out[id]).reduce((id, next) => !id || out[next].rt > out[id].rt ? next : id, null);
@@ -2285,7 +2323,7 @@ async function vmGotResult(d) {
   //   棄權、積分賽一律開面板（沒評分就空白），寫清楚誰離開
   const ff = d.forfeit && typeof d.forfeit === 'object' && d.forfeit.id !== me ? d.forfeit : null, ffWho = ff ? String(ff.name || vmName(ff.id) || '').slice(0, 24) : '';
   const MR = my || ff || netRanked() ? await import('./js/match-result.js').catch(() => null) : null;   // 結算面板（等級、六角圖、長條圖、解說、排名）
-  if (MR) { try { MR.showMatchResult({ won, final: multi ? `局數 ${d.sets[0]}：${d.sets[1]}${Array.isArray(d.setLog) && d.setLog.length > 1 ? `（${d.setLog.filter((x) => Array.isArray(x) && x.length === 2).map((x) => x.join(':')).join('、')}）` : ''}` : `${d.sc[0]}：${d.sc[1]}`, scoreLabel: ff ? `${ff.team === team ? '隊友' : '對手'}${ffWho}離開比賽（棄權）・比分` : netRanked() ? '最終比分（伺服器裁判）' : '最終比分', my, isMvp: mvp, rate: d.rate, perf: d.perf, mvp: d.mvp, bestLoser: d.bestLoser, teams: d.team, myTeam: team, me, nameOf: vmName, teamLabel: vmTeamLabel, st: { k: hp.k | 0, b: hp.b | 0, a: hp.a | 0, as: hp.as | 0, rc: hp.rc | 0, fs: hp.fs | 0, t: hp.t | 0, e: hp.e | 0, sp: hp.sp | 0, bt: hp.bt | 0, sv: hp.sv | 0, es: hp.es | 0, eb: hp.eb | 0, st: hp.st | 0, sn: hp.sn | 0, sg: hp.sg | 0, sf: hp.sf | 0 } }); unlockMouse(); vmResultHlBtn(); } catch (x) { console.warn('結算面板', x); } }
+  if (MR) { try { MR.showMatchResult({ won, final: multi ? `局數 ${d.sets[0]}：${d.sets[1]}${Array.isArray(d.setLog) && d.setLog.length > 1 ? `（${d.setLog.filter((x) => Array.isArray(x) && x.length === 2).map((x) => x.join(':')).join('、')}）` : ''}` : `${d.sc[0]}：${d.sc[1]}`, scoreLabel: ff ? `${ff.team === team ? '隊友' : '對手'}${ffWho}離開比賽（棄權）・比分` : netRanked() ? '最終比分（伺服器裁判）' : '最終比分', my, isMvp: mvp, rate: d.rate, perf: d.perf, mvp: d.mvp, bestLoser: d.bestLoser, teams: d.team, myTeam: team, me, nameOf: vmName, teamLabel: vmTeamLabel, st: { k: hp.k | 0, b: hp.b | 0, a: hp.a | 0, as: hp.as | 0, rc: hp.rc | 0, fs: hp.fs | 0, t: hp.t | 0, e: hp.e | 0, sp: hp.sp | 0, bt: hp.bt | 0, sv: hp.sv | 0, es: hp.es | 0, eb: hp.eb | 0, st: hp.st | 0, sn: hp.sn | 0, sg: hp.sg | 0, sf: hp.sf | 0, av: hp.av | 0, op: hp.op | 0, kb: hp.kb | 0, bx: hp.bx | 0, ek: hp.ek | 0, et: hp.et | 0, em: hp.em | 0, ef: hp.ef | 0 } }); unlockMouse(); vmResultHlBtn(); } catch (x) { console.warn('結算面板', x); } }
   try {
     const { recordMatch, recordMatchExtra, ACHIEVEMENTS, cachedProgress, EXP_PER_LEVEL } = await import('./js/progress.js');
     // 12-05 資安：伺服器裁判的比賽由伺服器記（經驗、金幣），這裡只等結果；只有自己電腦知道的完美接球、setter、浪子另外補（不給經驗金幣）
