@@ -581,7 +581,7 @@ function vmStaMenu() {
 $('rk-menu').addEventListener('change', (e) => {
   const k = e.target.dataset && e.target.dataset.stak; if (!k) return;
   const v = clamp(Number(e.target.value) || 0, 0, k === 'spec' ? 90 : 100); STA_CFG[k] = v; e.target.value = v;
-  try { localStorage.setItem('vb.stacfg2', JSON.stringify(STA_CFG)); } catch (er) { /* ignore */ }
+  staCfgSave();
 });
 $('rk-menu').addEventListener('click', (e) => {
   const t = e.target.closest('[data-vm],[data-vmto],[data-vmlv],[data-vmmate],[data-vmmode],[data-vmrole],[data-vmsets],[data-vmto6],[data-vmpt],[data-vmpr]'); if (!t) return;
@@ -595,7 +595,7 @@ $('rk-menu').addEventListener('click', (e) => {
   if (a === 'close') { $('rk-menu').hidden = true; return; }
   if (a === 'sta') { vmStaMenu(); return; }
   if (a === 'staback') { vmOpenMenu(VM.menu.c); return; }
-  if (a === 'stareset') { STA_CFG = { ...STA_DEF }; try { localStorage.removeItem('vb.stacfg2'); } catch (er) { /* ignore */ } vmStaMenu(); return; }
+  if (a === 'stareset') { STA_CFG = { ...STA_DEF }; try { localStorage.removeItem('vb.stacfg2'); localStorage.removeItem('vb.stacfg3'); } catch (er) { /* ignore */ } vmStaMenu(); return; }
   if (a === 'opt') { const k = t.dataset.vmto ? 'to' : t.dataset.vmlv ? 'lv' : 'mate'; VM_OPT[k] = +(t.dataset.vmto || t.dataset.vmlv || t.dataset.vmmate); try { localStorage.setItem('vb.vmopt', JSON.stringify(VM_OPT)); } catch (er) { /* ignore */ } vmOpenMenu(VM.menu.c); return; }
   if (a === 'quit') { $('rk-menu').hidden = true; vmStop(); return; }
   if (a === 'again' && VM.six) { $('rk-menu').hidden = true; vm6Start(VM.c, VM.sg0, VM.asg0); return; }

@@ -1586,8 +1586,17 @@ export function createGameCore(S = {}) {
   function rkOnNet(...a) { return S.rkOnNet ? S.rkOnNet(...a) : undefined; }
   const STA = { v: 1, lock: false, useT: 0, warnT: 0 };
   const JUMP_G = 8.4;
-  const STA_DEF = { sprint: 21, jump: 15.5, jserve: 15.5, block: 11.5, spike: 8, hit: 4, serve: 4, tip: 2.6, set: 2.6, bump: 2, dive: 39, spec: 30, regMove: 5, regStill: 8, regDead: 10 };
-  let STA_CFG = { ...STA_DEF };
+  const STA_DEF = { sprint: 18.5, jump: 13.5, jserve: 13.5, block: 10, spike: 7, hit: 3.5, serve: 3.5, tip: 2.3, set: 2.3, bump: 1.8, dive: 34.5, spec: 30, regMove: 5, regStill: 8, regDead: 10 };
+  const STA_OLD = { sprint: 21, jump: 15.5, jserve: 15.5, block: 11.5, spike: 8, hit: 4, serve: 4, tip: 2.6, set: 2.6, bump: 2, dive: 39 };
+  let STA_CFG = staCfgLoad();
+  function staCfgLoad() {
+    const c = { ...STA_DEF };
+    try {
+      const v3 = localStorage.getItem('vb.stacfg3'), o = JSON.parse(v3 || localStorage.getItem('vb.stacfg2') || '{}');
+      for (const k of Object.keys(STA_DEF)) if (Number.isFinite(o[k]) && (v3 || o[k] !== STA_OLD[k])) c[k] = o[k];
+    } catch (e) { /* 存檔壞掉就用預設 */ }
+    return c;
+  }
   const STA_SPEC = { S: ['set', 'tip'], OH: ['spike', 'jump', 'bump', 'dive'], OPP: ['spike', 'jump', 'block'], MB: ['block', 'jump', 'spike'] };
   function staCfg() { return VM.on && !VM.host && VM.stacfg ? VM.stacfg : STA_CFG; }
   function staCost(kind, id) { if (kind === 'overhead') kind = 'bump'; const c = staCfg(), r = VM.on && VM.six && VM.role ? VM.role[id] : null, base = (+c[kind] || 0) / 100 * (VM.on ? 0.7 : 1); return r && (STA_SPEC[r] || []).includes(kind) ? base * (1 - clamp(+c.spec || 0, 0, 90) / 100) : base; }

@@ -10,9 +10,21 @@ const STA = { v: 1, lock: false, useT: 0, warnT: 0 };
 const JUMP_G = 8.4;
 const AV_SCALE = 1.2, AV_JUMP_K = 1.12, AV_JUMP_BLOCK = 1.36;   /* 畫面上的跳躍高度倍數（判定不變）。2026-11-19 使用者：以 1.6（當時正式站）為 100%，攻擊 70%＝1.12、攔網 85%＝1.36 */
 // 體力設定（百分比，比賽選單「⚙️ 體力設定」可以改，存在這台電腦；連線時大家照開局的人的設定）
-const STA_DEF = { sprint: 21, jump: 15.5, jserve: 15.5, block: 11.5, spike: 8, hit: 4, serve: 4, tip: 2.6, set: 2.6, bump: 2, dive: 39, spec: 30, regMove: 5, regStill: 8, regDead: 10 };   // 每個動作比上一版多耗三成
+const STA_DEF = { sprint: 18.5, jump: 13.5, jserve: 13.5, block: 10, spike: 7, hit: 3.5, serve: 3.5, tip: 2.3, set: 2.3, bump: 1.8, dive: 34.5, spec: 30, regMove: 5, regStill: 8, regDead: 10 };   // 12-13 玩家反應體力消耗太快 → 每個動作少耗約 12%，回復不變
+const STA_OLD = { sprint: 21, jump: 15.5, jserve: 15.5, block: 11.5, spike: 8, hit: 4, serve: 4, tip: 2.6, set: 2.6, bump: 2, dive: 39 };   // 12-13 以前的預設：舊存檔（vb.stacfg2）改一項就把整組存起來，跟舊預設一樣的＝沒改過，換成新預設
 const STA_LBL = { sprint: '衝刺（每秒）', jump: '起跳攻擊', jserve: '跳發', block: '攔網起跳', spike: '扣球', hit: '站著打', serve: '發球', tip: '吊球', set: '舉球', bump: '接球', dive: '撲救', spec: '專職少耗', regMove: '比賽中跑動（每秒回）', regStill: '比賽中站著（每秒回）', regDead: '死球、等發球（每秒回）' };
-let STA_CFG = { ...STA_DEF }; try { Object.assign(STA_CFG, JSON.parse(localStorage.getItem('vb.stacfg2') || '{}')); } catch (e) { /* ignore */ }
+let STA_CFG = staCfgLoad();
+function staCfgLoad() {
+  const c = { ...STA_DEF };
+  try {
+    const v3 = localStorage.getItem('vb.stacfg3'), o = JSON.parse(v3 || localStorage.getItem('vb.stacfg2') || '{}');
+    for (const k of Object.keys(STA_DEF)) if (Number.isFinite(o[k]) && (v3 || o[k] !== STA_OLD[k])) c[k] = o[k];
+  } catch (e) { /* 存檔壞掉就用預設 */ }
+  return c;
+}
+function staCfgSave() {   // 只存跟預設不一樣的：以後改預設，沒動過的項目會跟著變
+  try { localStorage.setItem('vb.stacfg3', JSON.stringify(Object.fromEntries(Object.entries(STA_CFG).filter(([k, v]) => v !== STA_DEF[k])))); } catch (e) { /* ignore */ }
+}
 // 6 對 6 專職：做自己位置專長的動作少耗（spec %）——舉球：舉球、二次球吊；大砲：扣、起跳、接球、撲救；舉對：扣、起跳、攔網；攔中：攔網、起跳（快攻）、扣
 const STA_SPEC = { S: ['set', 'tip'], OH: ['spike', 'jump', 'bump', 'dive'], OPP: ['spike', 'jump', 'block'], MB: ['block', 'jump', 'spike'] };
 function staCfg() { return VM.on && !VM.host && VM.stacfg ? VM.stacfg : STA_CFG; }
