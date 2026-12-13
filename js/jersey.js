@@ -222,7 +222,7 @@ export function drawJerseyTorso(x, w, h, d, num, opt = {}) {
   const fn = opt.frontNumSize ?? 0.13, ft = opt.frontNumT ?? 0.57, bn = opt.backNumSize ?? 0.21, bt = opt.backNumT ?? 0.6, cx = w * 0.5;
   if (v.layout === 0 || !v.front) drawNum(x, f, num, cx, Y(ft - ny), w * fn, c);
   else if (v.layout === 1) { drawText(x, f, v.front, cx, Y(0.66 - ny), w * 0.07, w * 0.3, c.ink, c.inkEdge); drawNum(x, f, num, cx, Y(0.47 - ny), w * fn * 0.85, c); }
-  else { const ch = [...v.front], s = Math.min(w * 0.055, h * 0.55 / ch.length); ch.forEach((t, i) => drawText(x, f, t, cx + w * 0.11, Y(0.74 - ny) + s * (i + 0.5), s, s * 1.1, c.ink, c.inkEdge)); drawNum(x, f, num, cx - w * 0.07, Y(0.63 - ny), w * 0.08, c); }
+  else { const ch = [...v.front], s = Math.min(w * 0.055, h * 0.55 / ch.length); ch.forEach((t, i) => drawText(x, f, t, cx + w * 0.082, Y(0.74 - ny) + s * (i + 0.5), s, s * 1.1, c.ink, c.inkEdge)); drawNum(x, f, num, cx - w * 0.07, Y(0.63 - ny), w * 0.08, c); }
   for (const bx of [0, w]) {   // 背面在左右兩端各畫一次（接縫兩邊各一半）
     if (v.backIcon) drawIcon(x, bx, Y(0.88), w * 0.014, c);
     if (v.back) drawText(x, f, v.back, bx, Y(0.745), w * 0.065, w * 0.24, c.ink, c.inkEdge);   // 名字放低一點：太高會被頭髮擋住
