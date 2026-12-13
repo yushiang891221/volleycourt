@@ -141,7 +141,7 @@ export function buildTail(kind, D) {
   // ---- 髮圈 ----
   const tr = new THREE.TorusGeometry(0.0125 * S, 0.0052 * S, 10, 28); tr.scale(1.08, 1, 1.5);
   const T0 = sp.getTangent(0.03); tr.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), T0)); const c0 = sp.getPoint(0.035); tr.translate(c0.x, c0.y, c0.z);
-  return (CACHE[kind] = { sweep: sweep.geo(), tail: tail.geo(), tie: tr, map: strandMap() });
+  return (CACHE[kind] = { sweep: sweep.geo(), tail: tail.geo(), tie: tr, map: strandMap(), pivot: tieP.clone(), dir: spine[spine.length - 1].clone().sub(tieP) });   // pivot、dir：綁點和馬尾往哪裡垂（js/hair-sway.js 甩動用）
 }
 
 // ---------- 男生短髮：從頭頂的髮旋往四周蓋下來，兩側和後面剪短；前面照款式 ----------
