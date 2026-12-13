@@ -50,6 +50,18 @@ function vmTeamOf(id) { return VM.team[0].includes(id) ? 0 : VM.team[1].includes
 // 球的位置、速度換成球場座標
 function vmBallL(b) { const [lx, lz] = vmL(b.m.position.x, b.m.position.z), r = (VM.c.rot * Math.PI) / 180; return { x: lx, y: b.m.position.y, z: lz, vx: b.v.x * Math.cos(r) - b.v.z * Math.sin(r), vy: b.v.y, vz: b.v.x * Math.sin(r) + b.v.z * Math.cos(r) }; }
 function vmPredL(B, y) { const a = -4.9, d = B.vy * B.vy - 4 * a * (B.y - y); if (d < 0) return null; const t = (-B.vy - Math.sqrt(d)) / (2 * a); return t > 0 ? { t: t / VB.ts, x: B.x + B.vx * t, z: B.z + B.vz * t } : null; }
+// 電腦球員可以走的範圍（2026-12-14 使用者：外圈木板、沙灘上電腦被限制住）：整個場地都能走，吃、回都是球場座標
+//   球館：到牆邊為止，長椅、計分板、球車這些家具推出去（裁判台照以前不擋：繞標誌桿外救球要從旁邊過）；沙灘：海邊、看台、救生員塔前面為止
+function vmRoomClamp(lx, lz) {
+  let [x, z] = vmW(lx, lz);
+  for (const it of state.items) {
+    const def = CAT[it.type]; if (!def || def.court || def.wall || def.ceiling || it.type === 'referee' || it.type === 'netwall' || (BALL_OPEN.on && MAP_HIDE.has(it.type)) || (it.h || def.h || 0) < 0.35) continue;
+    const { w, d } = sizeOf(it), [u, v] = toLocalOf(it, x, z), hx = w / 2 + 0.26, hz = d / 2 + 0.26;
+    if (Math.abs(u) < hx && Math.abs(v) < hz) [x, z] = hx - Math.abs(u) < hz - Math.abs(v) ? toWorldOf(it, Math.sign(u || 1) * hx, v) : toWorldOf(it, u, Math.sign(v || 1) * hz);
+  }
+  if (BALL_OPEN.on) return vmL(clamp(x, -19, 19), clamp(z, -15.5, 13.8));
+  const B = hallBounds(); return vmL(clamp(x, B.x0 + 0.4, B.x1 - 0.4), clamp(z, B.z0 + 0.4, B.z1 - 0.4));
+}
 // 每個人在球場座標裡的位置
 function vmPos(id) {
   if (VM.ai.has(id)) { const a = VM.ai.get(id); return { x: a.x, z: a.z }; }

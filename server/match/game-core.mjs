@@ -227,8 +227,17 @@ export function createGameCore(S = {}) {
   }
   function netFxHit(...a) { return S.netFxHit ? S.netFxHit(...a) : undefined; }
   function netFxStep(...a) { return S.netFxStep ? S.netFxStep(...a) : undefined; }
+  function outlinePoly() {
+    const { L, W, poly } = state.building;
+    return poly || [[-L / 2, -W / 2], [L / 2, -W / 2], [L / 2, W / 2], [-L / 2, W / 2]];
+  }
+  function hallBounds() {
+    const P = outlinePoly(), xs = P.map((p) => p[0]), zs = P.map((p) => p[1]);
+    return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+  }
   function inside(poly) { if (state.building.poly) return poly.every(([x, z]) => pip(x, z, state.building.poly) || nearestEdge(x, z, state.building.poly).d < 0.05); const { L, W } = state.building; return poly.every(([x, z]) => Math.abs(x) <= L / 2 + 0.03 && Math.abs(z) <= W / 2 + 0.03); }
   const MAPX = { kind: null, g: null, save: null, t: 0, sea: null, seaU: null, sandMat: null, marks: new Map() };
+  const MAP_HIDE = new Set(['water', 'speaker', 'clock', 'plant', 'camera', 'scoreboard']);
   const BALL_OPEN = { on: false };
   function mapRoomRule(...a) { return S.mapRoomRule ? S.mapRoomRule(...a) : undefined; }
   function mapStep(...a) { return S.mapStep ? S.mapStep(...a) : undefined; }
@@ -1998,6 +2007,16 @@ export function createGameCore(S = {}) {
   function vmTeamOf(id) { return VM.team[0].includes(id) ? 0 : VM.team[1].includes(id) ? 1 : -1; }
   function vmBallL(b) { const [lx, lz] = vmL(b.m.position.x, b.m.position.z), r = (VM.c.rot * Math.PI) / 180; return { x: lx, y: b.m.position.y, z: lz, vx: b.v.x * Math.cos(r) - b.v.z * Math.sin(r), vy: b.v.y, vz: b.v.x * Math.sin(r) + b.v.z * Math.cos(r) }; }
   function vmPredL(B, y) { const a = -4.9, d = B.vy * B.vy - 4 * a * (B.y - y); if (d < 0) return null; const t = (-B.vy - Math.sqrt(d)) / (2 * a); return t > 0 ? { t: t / VB.ts, x: B.x + B.vx * t, z: B.z + B.vz * t } : null; }
+  function vmRoomClamp(lx, lz) {
+    let [x, z] = vmW(lx, lz);
+    for (const it of state.items) {
+      const def = CAT[it.type]; if (!def || def.court || def.wall || def.ceiling || it.type === 'referee' || it.type === 'netwall' || (BALL_OPEN.on && MAP_HIDE.has(it.type)) || (it.h || def.h || 0) < 0.35) continue;
+      const { w, d } = sizeOf(it), [u, v] = toLocalOf(it, x, z), hx = w / 2 + 0.26, hz = d / 2 + 0.26;
+      if (Math.abs(u) < hx && Math.abs(v) < hz) [x, z] = hx - Math.abs(u) < hz - Math.abs(v) ? toWorldOf(it, Math.sign(u || 1) * hx, v) : toWorldOf(it, u, Math.sign(v || 1) * hz);
+    }
+    if (BALL_OPEN.on) return vmL(clamp(x, -19, 19), clamp(z, -15.5, 13.8));
+    const B = hallBounds(); return vmL(clamp(x, B.x0 + 0.4, B.x1 - 0.4), clamp(z, B.z0 + 0.4, B.z1 - 0.4));
+  }
   function vmPos(id) {
     if (VM.ai.has(id)) { const a = VM.ai.get(id); return { x: a.x, z: a.z }; }
     if (id === vmMe()) { const [x, z] = vmL(walk.x, walk.z); return { x, z }; }
@@ -3304,6 +3323,7 @@ export function createGameCore(S = {}) {
     get vmPredL() { return vmPredL; },
     get vmPro() { return vmPro; },
     get vmProLv() { return vmProLv; },
+    get vmRoomClamp() { return vmRoomClamp; },
     get vmServer() { return vmServer; },
     get vmSide() { return vmSide; },
     get vmSmallCount() { return vmSmallCount; },

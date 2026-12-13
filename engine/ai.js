@@ -1,8 +1,8 @@
 // 比賽引擎：AI 球員的大腦（B3）。網頁和台北伺服器共用。
 // 由 tools 從 gym 搬過來：函式內容沒有改，只把用到的遊戲東西改成 G.名字（G 由使用的人提供，見 src/gym/game/13a-ai-engine.js）。
-// G 需要提供：BALL_R、JUMP_G、NET、NETS、ROLE_SUPER、THREE、V6_BASE、V6_NAME、VM、VM_LEVELS、balls、ballsGroup、clamp、netBallHit、newBallMesh、rkGauss、serveVel、sfx、staCfg、staCost、state、toast、vbClearAir、vbHardDefl、vbImpact、vbLaunch、vbMarkSet、vbShotVel、vm6Front、vm6Idx、vm6P、vmBallL、vmL、vmLv、vmMe、vmOnTouch、vmOppPos、vmPos、vmPositionSetters、vmPredL、vmPro、vmProLv、vmServer、vmSide、vmSmallCount、vmSmallLabel、vmTeamOf、vmW、walk、gameRandom（比賽專用亂數）
+// G 需要提供：BALL_R、JUMP_G、NET、NETS、ROLE_SUPER、THREE、V6_BASE、V6_NAME、VM、VM_LEVELS、balls、ballsGroup、clamp、netBallHit、newBallMesh、rkGauss、serveVel、sfx、staCfg、staCost、state、toast、vbClearAir、vbHardDefl、vbImpact、vbLaunch、vbMarkSet、vbShotVel、vm6Front、vm6Idx、vm6P、vmBallL、vmL、vmLv、vmMe、vmOnTouch、vmOppPos、vmPos、vmPositionSetters、vmPredL、vmPro、vmProLv、vmRoomClamp、vmServer、vmSide、vmSmallCount、vmSmallLabel、vmTeamOf、vmW、walk、gameRandom（比賽專用亂數）
 // 之後在伺服器上跑時，G 換成伺服器版本（沒有畫面，只有位置與規則）。
-export const AI_DEPS = ["BALL_R","JUMP_G","NET","NETS","ROLE_SUPER","THREE","V6_BASE","V6_NAME","VM","VM_LEVELS","balls","ballsGroup","clamp","gameRandom","netBallHit","newBallMesh","rkGauss","serveVel","sfx","staCfg","staCost","state","toast","vbClearAir","vbHardDefl","vbImpact","vbLaunch","vbMarkSet","vbShotVel","vm6Front","vm6Idx","vm6P","vmBallL","vmL","vmLv","vmMe","vmOnTouch","vmOppPos","vmPos","vmPositionSetters","vmPredL","vmPro","vmProLv","vmServer","vmSide","vmSmallCount","vmSmallLabel","vmTeamOf","vmW","walk"];
+export const AI_DEPS = ["BALL_R","JUMP_G","NET","NETS","ROLE_SUPER","THREE","V6_BASE","V6_NAME","VM","VM_LEVELS","balls","ballsGroup","clamp","gameRandom","netBallHit","newBallMesh","rkGauss","serveVel","sfx","staCfg","staCost","state","toast","vbClearAir","vbHardDefl","vbImpact","vbLaunch","vbMarkSet","vbShotVel","vm6Front","vm6Idx","vm6P","vmBallL","vmL","vmLv","vmMe","vmOnTouch","vmOppPos","vmPos","vmPositionSetters","vmPredL","vmPro","vmProLv","vmRoomClamp","vmServer","vmSide","vmSmallCount","vmSmallLabel","vmTeamOf","vmW","walk"];
 import { applyCard, applyRookie, brainFor, DEFAULT_BRAIN } from './ai-brain.js';
 export function createAi(G) {
   // 能力卡（a.prof＝{ style, s }，伺服器替 AI 帳號設定）套在程度上；戰術腦：訓練時 G.VM.brain[隊] 優先，再來是帳號自己的，最後是一般 AI 的
@@ -143,7 +143,7 @@ export function createAi(G) {
       a.vx += ex; a.vz += ez;
       if (ice) { const v = Math.hypot(a.vx, a.vz); if (v > 5.5) { a.vx *= 5.5 / v; a.vz *= 5.5 / v; } }
     }
-    a.x += a.vx * dt; a.z += a.vz * dt; if (a.ext) vmExtClamp(a, sd, x0); else { a.x = sd * G.clamp(a.x * sd, 0.35, 12); a.z = G.clamp(a.z, -7, 7); }
+    a.x += a.vx * dt; a.z += a.vz * dt; if (a.ext) vmExtClamp(a, sd, x0); else { vmAiInRoom(a, 12, 7); a.x = sd * Math.max(a.x * sd, 0.35); }
     {   // 人跟人不能重疊：AI 跟其他 AI、真人至少隔 0.6 m（互相撞到就被推開，不會兩個人疊著接同一顆球）
       // 2026-12-06 使用者：人撞人要被撞開 → 兩個人互相靠近的速度夠快（1.6 m/s 以上）就往反方向彈開、站不穩 0.3 秒；跳起來的人不算
       const bodies = []; for (const o of G.VM.ai.values()) if (o !== a) bodies.push([o.x, o.z, o.vx, o.vz, o.id, o.y > 0]);
@@ -224,10 +224,15 @@ export function createAi(G) {
     if (x >= 0.35) { a.ext = 0; return goal; }
     return z < 5.8 ? { x: a.x, z: o * 6.1 } : gate;
   }
+  // 2026-12-14 使用者「外圈木板、沙灘上電腦會被限制住不能走」：以前寫死離網 12 m、離中線 7 m，改成整個場地都能走（牆、家具、海邊才擋：G.vmRoomClamp）
+  //   遊戲還是舊版、沒有 G.vmRoomClamp 時照舊的框（mx、mz）
+  function vmAiInRoom(a, mx, mz) {
+    if (G.vmRoomClamp) [a.x, a.z] = G.vmRoomClamp(a.x, a.z); else { a.x = G.clamp(a.x, -mx, mx); a.z = G.clamp(a.z, -mz, mz); }
+  }
   // x0＝這一格移動前的位置（自己這邊為正）：網柱旁邊只能從 z 5.75 以外通過，對方球場裡面不能踩
   function vmExtClamp(a, sd, x0) {
-    const o = a.ext; a.z = G.clamp(a.z, -7.5, 7.5);
-    let x = G.clamp(a.x * sd, -12, 12); const z = a.z * o;
+    const o = a.ext; vmAiInRoom(a, 12, 7.5);
+    let x = a.x * sd; const z = a.z * o;
     if (z < 5.75) { if (x0 >= 0.35 || (x0 > 0 && z < 5.4)) x = Math.max(x, 0.35);   /* 12-13：貼網時被隊友擠到 0.34 m，以前會被一次搬到 5.75 m 外（瞬移） */
       else if (x0 <= -0.5) x = Math.min(x, -0.5); else a.z = o * 5.75; }
     if (z < 4.9 && x0 <= -9.3) x = Math.min(x, -9.3);

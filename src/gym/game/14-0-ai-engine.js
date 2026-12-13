@@ -43,6 +43,7 @@ const AI_GAME = {
   get vmPredL() { return vmPredL; },
   get vmPro() { return vmPro; },
   get vmProLv() { return vmProLv; },
+  get vmRoomClamp() { return vmRoomClamp; },
   get vmServer() { return vmServer; },
   get vmSide() { return vmSide; },
   get vmSmallCount() { return vmSmallCount; },
