@@ -751,6 +751,7 @@ function realSync() {
   }
 }
 function refreshPeerAppearance(p2) {
+  if (!VM.on && ROOM?.snapshot?.flow?.phase === 'pick') vbWarmHeads();   /* 12-13：選位時才收到的外觀，小地圖頭像也先拍好 */
   (NET.looks ||= new Map()).set(p2.id, { ch: p2.ch, tj: p2.tj || null, c: p2.c });   // 12-11：記下他最後的外觀，斷線後電腦代打用他的角色（vmSubAi）
   const kit = teamKit(VM.on ? vmTeamOf(p2.id) : -1);
   const tj = tjOk(p2.tj), tjKey = tj ? JSON.stringify(tj) : '';   // WEB-010 球隊球衣；12-07 比賽中也穿自己的球衣

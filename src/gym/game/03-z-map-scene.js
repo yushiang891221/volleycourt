@@ -1014,6 +1014,16 @@ function mapMoundTick(dt) {
     q.m.material.opacity = flat * flat; if (!q.b) q.m.castShadow = false; q.m.scale.set(0.6 + 0.4 * Math.min(1, q.t / 0.12), w * flat, 0.6 + 0.4 * Math.min(1, q.t / 0.12));
   }
 }
+// 12-13 開局卡頓：噴沙、沙堆、球上的沙，以前都是第一次碰地／碰球才準備畫法（手機頓 0.3 秒）→ 各做一個給 vbWarmFx 先編譯、先畫過（真的做一次再從清單拿出來，跟比賽用的一模一樣）
+function mapWarmList() {
+  if (MAPX.kind !== 'beach' || !MAPX.g || !MAPX.sandMat) return [];
+  const out = [];
+  mapSandBurst(0, 0, 0, 2, 0, 0); out.push(SAND.parts.pop().m);
+  mapMound({ m: { position: new THREE.Vector3() }, v: new THREE.Vector3(), fallV: 0 }); out.push(SAND.mounds.pop().m);
+  mapBallSandTick(); if (SAND.ballMat) out.push(new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), SAND.ballMat));
+  for (const m of out) m.removeFromParent();
+  return out;
+}
 function mapBallSandTick() {
   if (MAP_LITE) return;
   if (!SAND.ballMat) {

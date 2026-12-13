@@ -983,19 +983,21 @@ function vbAimRipple(ok) {   // 往外擴散的光圈（米白＋主色細圈）
   c.beginPath(); c.arc(C, C, 112, 0, Math.PI * 2); c.lineWidth = 7; c.strokeStyle = ok ? AIM_C.sun : AIM_C.grey; c.stroke();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return (AIM_TEX[id] = t);
 }
+function vbAimMake() {
+  if (VB.aim) return VB.aim;
+  const g = new THREE.Group(), deco = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ map: vbAimTex(true), transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO }));
+  deco.rotation.x = -Math.PI / 2; deco.renderOrder = 3; deco.userData.deco = true; g.add(deco);
+  const rip = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ map: vbAimRipple(true), transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO }));
+  rip.rotation.x = -Math.PI / 2; rip.renderOrder = 2; rip.userData.rip = true; g.add(rip);
+  g.visible = false; scene.add(g); return (VB.aim = g);
+}
 function vbAimRing() {
   vbTossHud();   // 發球蓄力條（每一格更新）
   const show = !RP.on && (walk.hold || (walk.jserve && !walk.jserve.hit) || (walk.serve && !walk.serve.hit)) && (VM.on || vbCourt());
   const a = !show ? null : walk.jserve ? walk.jserve.aim : walk.serve ? walk.serve.aim : vbServeAim();
   // 2026-12-06 使用者：落點標誌改成遊戲的海報風（球黃 #FFB81C、米白 #FFF4DF、墨黑 #101723）；後來說不要看板、不要空中箭頭，只要地上的瞄準圈、顏色明顯一點
   //   地上＝瞄準圈（米白邊＋墨黑框＋粗球黃圈、四個刻度、球黃靶心，慢慢轉、輕輕呼吸）＋一直往外擴散的光圈；出界／標誌桿外＝灰色
-  if (!VB.aim) {
-    const g = new THREE.Group(), deco = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ map: vbAimTex(true), transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, ...FLOOR_PO }));
-    deco.rotation.x = -Math.PI / 2; deco.renderOrder = 3; deco.userData.deco = true; g.add(deco);
-    const rip = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ map: vbAimRipple(true), transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, ...FLOOR_PO }));
-    rip.rotation.x = -Math.PI / 2; rip.renderOrder = 2; rip.userData.rip = true; g.add(rip);
-    scene.add(g); VB.aim = g;
-  }
+  vbAimMake();
   VB.aim.visible = !!a; if (!a) return;
   const ok = a.inside;
   VB.aim.position.set(a.tx, 0.025, a.tz);

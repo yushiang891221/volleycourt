@@ -179,12 +179,25 @@ function pinPrograms() {
   for (const p of L) if (!PINNED.has(p)) { PINNED.add(p); p.usedTimes++; }
   pinnedLast = L[L.length - 1];
 }
+// 12-13 開局卡頓：編譯好的程式第一次用時，還要等它收尾、查參數（每個約 30 毫秒），全擠在開賽那一格 → 沒在來回的時候先做掉，每格最多約 4 毫秒
+const USED_ONCE = new WeakSet(); let usedLast = null;
+function finishPrograms() {
+  const L = renderer.info.programs; if (!L || !L.length || L[L.length - 1] === usedLast || RP.on || (VM.on && VM.phase === 'rally')) return;
+  const t0 = performance.now();
+  for (const p of L) {
+    if (USED_ONCE.has(p)) continue;
+    if (p.isReady && !p.isReady()) return;   // 還在編譯：下一格再看
+    try { p.getUniforms(); p.getAttributes(); } catch (e) { /* 編譯失敗的照舊等用到時再報 */ }
+    USED_ONCE.add(p); if (performance.now() - t0 > 4) return;
+  }
+  usedLast = L[L.length - 1];
+}
 /* 12-07：精華重播（含轉場拍的那一格）不畫第一人稱的手和拿在手上的球（重播中下一球已擺好發球位置） */
 function renderScene() {
   if (renderer.getContext().isContextLost()) return;   /* 12-10 被收回時不畫（重播錄影、拍照也走這裡） */
   const rp = RP.on, hv = hands.visible, held = walk.hold && walk.hold.parent === camera ? walk.hold : null, bv = held && held.visible;
   if (rp) { hands.visible = false; if (held) held.visible = false; }
-  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); composer.render(); pinPrograms(); } finally { if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
+  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); composer.render(); pinPrograms(); finishPrograms(); } finally { if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
 }
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;

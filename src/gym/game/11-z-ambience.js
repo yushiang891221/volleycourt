@@ -21,15 +21,18 @@ function ambInit() {
 function ambRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const ambMidi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 // 離線合成一段聲音。loop：'fold'＝尾巴（殘響、餘音）疊回開頭（音樂）；'xfade'＝頭尾交叉淡化（連續的底噪、人聲）
+// 12-13 開局卡頓：以前一開賽才連續合成 8 段聲音，手機前 1.5 秒有好幾個大停頓 → 進球館（選位時）就開始做，人聲、掌聲分小段做，比賽來回中不做；殘響同一種只算一次
+const ambRest = (ms = 10) => new Promise((r) => setTimeout(r, ms)), AMB_IR = {};
+async function ambIdle() { await ambRest(VM.on ? 300 : 60); while (RP.on || (VM.on && VM.phase === 'rally')) await ambRest(250); }
 async function ambRender(def) {
   const { sec, tail = 0, ch = 2, sr = 24000, verb = 0, rt = 1.8, seed = 1, peak = 0.9, loop = '', lp = 0, noiseSec = 2 } = def;
   const L = Math.round(sr * sec), T = Math.round(sr * tail), oc = new OfflineAudioContext(ch, L + T, sr), R = ambRng(seed);
   const nb = oc.createBuffer(1, Math.round(sr * noiseSec), sr), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = R() * 2 - 1;
   let dest = oc.destination; if (lp) { const f = oc.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = 0.5; f.connect(dest); dest = f; }
   const inp = oc.createGain(); inp.connect(dest);
-  if (verb) { const cv = oc.createConvolver(), g = oc.createGain(); cv.buffer = sfxIR(oc, rt); g.gain.value = verb; inp.connect(g).connect(cv).connect(dest); }
+  if (verb) { const cv = oc.createConvolver(), g = oc.createGain(); cv.buffer = AMB_IR[rt + '|' + sr] || (AMB_IR[rt + '|' + sr] = sfxIR(oc, rt)); g.gain.value = verb; inp.connect(g).connect(cv).connect(dest); }
   const X = ambKit(oc, inp, R, nb, ch);
-  def.build(X, sec);
+  await ambRest(); await def.build(X, sec); await ambRest();
   const buf = await oc.startRendering(), out = AMB.ac.createBuffer(ch, L, sr);
   let pk = 0;
   for (let c = 0; c < ch; c++) {
@@ -58,8 +61,9 @@ function ambKit(oc, inp, R, nb, ch) {
     o.start(v.at); lfo.start(v.at); o.stop(end + 0.05); lfo.stop(end + 0.05);
   };
   // 一群人一起喊：vowel＝[F1, F2]、glide＝音高走向、spread＝大家開口的時間差
-  X.crowd = (o) => {
+  X.crowd = async (o) => {
     for (let i = 0; i < o.n; i++) {
+      if (i && i % 4 === 0) await ambRest();
       const at = (o.at || 0) + R() * o.spread, f0 = o.lo + R() * (o.hi - o.lo), dur = o.len * (0.7 + R() * 0.5);
       X.voice({ at, dur, f0, F: [o.vowel[0] * (0.88 + R() * 0.24), o.vowel[1] * (0.88 + R() * 0.24)], g: o.glide.map((x) => x * (0.97 + R() * 0.06)), amp: o.amp * (0.45 + R() * 0.55), pan: R() * 1.6 - 0.8, att: o.att, rel: o.rel });
       if (R() < 0.5) { const s = X.noise(at, at + dur + 0.1), f = oc.createBiquadFilter(), g = oc.createGain(); f.type = 'bandpass'; f.frequency.value = 1500 + R() * 1500; f.Q.value = 1; X.env(g, at, o.amp * 0.12, 0.08, Math.max(0, dur - 0.5), 0.4); s.connect(f).connect(g); X.out(g, R() * 1.4 - 0.7); }   // 喊的氣音
@@ -69,8 +73,9 @@ function ambKit(oc, inp, R, nb, ch) {
     const s = X.noise(at, at + 0.12), f = oc.createBiquadFilter(), g = oc.createGain(); f.type = 'bandpass'; f.frequency.value = 900 + R() * 1600; f.Q.value = 0.9 + R() * 0.8;
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(amp, at + 0.001); g.gain.setTargetAtTime(0, at + 0.001, 0.006 + R() * 0.01); s.connect(f).connect(g); X.out(g, p);
   };
-  X.applause = (at, len, n, amp) => {
+  X.applause = async (at, len, n, amp) => {
     for (let i = 0; i < n; i++) {
+      if (i && i % 3 === 0) await ambRest();
       const rate = 3.2 + R() * 2.2, p = R() * 1.6 - 0.8, a0 = amp * (0.4 + R() * 0.6); let t = at + R() * 0.35;
       while (t < at + len) { const k = (t - at) / len, env = k < 0.12 ? k / 0.12 : 1 - Math.pow((k - 0.12) / 0.88, 1.4); X.clap(t, a0 * Math.max(0, env), p); t += (1 / rate) * (0.85 + R() * 0.3); }
     }
@@ -119,25 +124,25 @@ const AMB_DEF = {
   monsterBlock: { file: 'assets/sfx/announce-monster-block-2.mp3' },
   // 2026-12-06 使用者：觀眾交談、球館底噪不要（太吵太假）→ 拿掉；其他先留
   // 得分歡呼：「耶～」一起喊、音高先往上
-  cheer: { sec: 2.6, tail: 1.2, ch: 2, verb: 0.9, rt: 2.0, lp: 4500, peak: 0.7, seed: 11, build(X) {
-    X.crowd({ n: 18, at: 0.02, spread: 0.25, lo: 170, hi: 380, len: 1.5, vowel: [730, 1150], glide: [0.9, 1.12, 0.95], amp: 0.06, att: 0.12, rel: 0.5 });
+  cheer: { sec: 2.6, tail: 1.2, ch: 2, verb: 0.9, rt: 2.0, lp: 4500, peak: 0.7, seed: 11, async build(X) {
+    await X.crowd({ n: 18, at: 0.02, spread: 0.25, lo: 170, hi: 380, len: 1.5, vowel: [730, 1150], glide: [0.9, 1.12, 0.95], amp: 0.06, att: 0.12, rel: 0.5 });
   } },
-  cheerBig: { sec: 3.4, tail: 1.4, ch: 2, verb: 1.0, rt: 2.2, lp: 4800, peak: 0.85, seed: 13, build(X) {
-    X.crowd({ n: 40, at: 0.02, spread: 0.2, lo: 160, hi: 420, len: 2.2, vowel: [740, 1180], glide: [0.88, 1.18, 1.0], amp: 0.05, att: 0.1, rel: 0.7 });
-    X.crowd({ n: 10, at: 0.9, spread: 0.6, lo: 220, hi: 450, len: 0.9, vowel: [600, 1700], glide: [1, 1.1, 0.9], amp: 0.04, att: 0.06, rel: 0.3 });
+  cheerBig: { sec: 3.4, tail: 1.4, ch: 2, verb: 1.0, rt: 2.2, lp: 4800, peak: 0.85, seed: 13, async build(X) {
+    await X.crowd({ n: 40, at: 0.02, spread: 0.2, lo: 160, hi: 420, len: 2.2, vowel: [740, 1180], glide: [0.88, 1.18, 1.0], amp: 0.05, att: 0.1, rel: 0.7 });
+    await X.crowd({ n: 10, at: 0.9, spread: 0.6, lo: 220, hi: 450, len: 0.9, vowel: [600, 1700], glide: [1, 1.1, 0.9], amp: 0.04, att: 0.06, rel: 0.3 });
   } },
-  applause: { sec: 3.2, tail: 1, ch: 2, verb: 0.5, rt: 1.6, peak: 0.6, seed: 17, build(X) { X.applause(0, 3.0, 28, 0.25); } },
+  applause: { sec: 3.2, tail: 1, ch: 2, verb: 0.5, rt: 1.6, peak: 0.6, seed: 17, async build(X) { await X.applause(0, 3.0, 28, 0.25); } },
   // 失誤：「唉～」音高往下掉
-  aww: { sec: 2.0, tail: 1, ch: 2, verb: 0.9, rt: 2.0, lp: 3000, peak: 0.6, seed: 19, build(X) {
-    X.crowd({ n: 24, at: 0.02, spread: 0.2, lo: 150, hi: 320, len: 1.4, vowel: [570, 860], glide: [1.08, 1.0, 0.72], amp: 0.05, att: 0.1, rel: 0.6 });
+  aww: { sec: 2.0, tail: 1, ch: 2, verb: 0.9, rt: 2.0, lp: 3000, peak: 0.6, seed: 19, async build(X) {
+    await X.crowd({ n: 24, at: 0.02, spread: 0.2, lo: 150, hi: 320, len: 1.4, vowel: [570, 860], glide: [1.08, 1.0, 0.72], amp: 0.05, att: 0.1, rel: 0.6 });
   } },
   // 長回合：「喔～」慢慢變大
-  ooh: { sec: 2.2, tail: 1, ch: 2, verb: 1.0, rt: 2.0, lp: 2500, peak: 0.5, seed: 23, build(X) {
-    X.crowd({ n: 22, at: 0.02, spread: 0.3, lo: 140, hi: 330, len: 1.8, vowel: [320, 870], glide: [0.92, 1.1, 1.05], amp: 0.05, att: 0.6, rel: 0.6 });
+  ooh: { sec: 2.2, tail: 1, ch: 2, verb: 1.0, rt: 2.0, lp: 2500, peak: 0.5, seed: 23, async build(X) {
+    await X.crowd({ n: 22, at: 0.02, spread: 0.3, lo: 140, hi: 330, len: 1.8, vowel: [320, 870], glide: [0.92, 1.1, 1.05], amp: 0.05, att: 0.6, rel: 0.6 });
   } },
   // 漂亮救球：短促的「哇！」
-  wow: { sec: 1.4, tail: 1, ch: 2, verb: 0.9, rt: 2.0, lp: 3500, peak: 0.55, seed: 29, build(X) {
-    X.crowd({ n: 20, at: 0.02, spread: 0.15, lo: 170, hi: 400, len: 0.75, vowel: [700, 1200], glide: [0.85, 1.2, 1.0], amp: 0.06, att: 0.05, rel: 0.35 });
+  wow: { sec: 1.4, tail: 1, ch: 2, verb: 0.9, rt: 2.0, lp: 3500, peak: 0.55, seed: 29, async build(X) {
+    await X.crowd({ n: 20, at: 0.02, spread: 0.15, lo: 170, hi: 400, len: 0.75, vowel: [700, 1200], glide: [0.85, 1.2, 1.0], amp: 0.06, att: 0.05, rel: 0.35 });
   } },
   // 賽末點全場一起拍的一下
   clapU: { sec: 0.35, tail: 0.6, ch: 2, verb: 0.6, rt: 1.6, peak: 0.6, seed: 31, build(X) { for (let i = 0; i < 26; i++) X.clap(0.01 + X.R() * 0.035, 0.3 * (0.5 + X.R() * 0.5), X.R() * 1.6 - 0.8); } },
@@ -193,7 +198,7 @@ function ambWant(name) {
   if (AMB.B[name]) return AMB.B[name];
   if (!AMB.P[name] && AMB_DEF[name] && AMB.ac) {
     const prev = AMB.chain || Promise.resolve(), D = AMB_DEF[name];
-    AMB.P[name] = AMB.chain = prev.then(() => D.file ? fetch(D.file).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => AMB.ac.decodeAudioData(b)) : ambRender(D)).then((b) => { AMB.B[name] = b; }).catch((e) => { console.warn('[氣氛音效] 合成失敗', name, e); });
+    AMB.P[name] = AMB.chain = prev.then(ambIdle).then(() => D.file ? fetch(D.file).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => AMB.ac.decodeAudioData(b)) : ambRender(D)).then((b) => { AMB.B[name] = b; }).catch((e) => { console.warn('[氣氛音效] 合成失敗', name, e); });
   }
   return null;
 }
@@ -217,6 +222,7 @@ function ambClapStart(delay) {
 function ambTick() {
   if (LOBBY_MODE) return;
   if (!AMB.ac) { if (!SFX.ctx || !walk.on) return; ambInit(); if (!AMB.ac) return; }
+  if (!AMB.prep && walk.on && NET.on && !vmIsPractice()) { AMB.prep = true; for (const k of AMB_CROWD) ambWant(k); }   // 還沒開賽就先做（聲音還沒解鎖也能做）
   if (AMB.ac.state !== 'running') return;
   const inGym = walk.on, match = inGym && VM.on && !vmIsPractice(), prac = inGym && vmIsPractice();
   if (match && !AMB.match) { for (const k of AMB_CROWD) ambWant(k); for (const u of ambMusicList('dj') || []) ambSong(u); }   // 一進比賽就先在背景做好觀眾的聲音、抓好 DJ 音樂（只抓一次）

@@ -2208,12 +2208,25 @@ function pinPrograms() {
   for (const p of L) if (!PINNED.has(p)) { PINNED.add(p); p.usedTimes++; }
   pinnedLast = L[L.length - 1];
 }
+// 12-13 開局卡頓：編譯好的程式第一次用時，還要等它收尾、查參數（每個約 30 毫秒），全擠在開賽那一格 → 沒在來回的時候先做掉，每格最多約 4 毫秒
+const USED_ONCE = new WeakSet(); let usedLast = null;
+function finishPrograms() {
+  const L = renderer.info.programs; if (!L || !L.length || L[L.length - 1] === usedLast || RP.on || (VM.on && VM.phase === 'rally')) return;
+  const t0 = performance.now();
+  for (const p of L) {
+    if (USED_ONCE.has(p)) continue;
+    if (p.isReady && !p.isReady()) return;   // 還在編譯：下一格再看
+    try { p.getUniforms(); p.getAttributes(); } catch (e) { /* 編譯失敗的照舊等用到時再報 */ }
+    USED_ONCE.add(p); if (performance.now() - t0 > 4) return;
+  }
+  usedLast = L[L.length - 1];
+}
 /* 12-07：精華重播（含轉場拍的那一格）不畫第一人稱的手和拿在手上的球（重播中下一球已擺好發球位置） */
 function renderScene() {
   if (renderer.getContext().isContextLost()) return;   /* 12-10 被收回時不畫（重播錄影、拍照也走這裡） */
   const rp = RP.on, hv = hands.visible, held = walk.hold && walk.hold.parent === camera ? walk.hold : null, bv = held && held.visible;
   if (rp) { hands.visible = false; if (held) held.visible = false; }
-  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); composer.render(); pinPrograms(); } finally { if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
+  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); composer.render(); pinPrograms(); finishPrograms(); } finally { if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
 }
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
@@ -4862,6 +4875,16 @@ function mapMoundTick(dt) {
     const e = Math.min(1, q.t / 0.09), w = q.t < 0.09 ? 1.3 * e * (2 - e) : 1 + 0.3 * Math.exp(-(q.t - 0.09) / 0.07), f = 1 - q.gone, flat = f * f * (3 - 2 * f);   // 拱起來→落回；球拿走後塌平
     q.m.material.opacity = flat * flat; if (!q.b) q.m.castShadow = false; q.m.scale.set(0.6 + 0.4 * Math.min(1, q.t / 0.12), w * flat, 0.6 + 0.4 * Math.min(1, q.t / 0.12));
   }
+}
+// 12-13 開局卡頓：噴沙、沙堆、球上的沙，以前都是第一次碰地／碰球才準備畫法（手機頓 0.3 秒）→ 各做一個給 vbWarmFx 先編譯、先畫過（真的做一次再從清單拿出來，跟比賽用的一模一樣）
+function mapWarmList() {
+  if (MAPX.kind !== 'beach' || !MAPX.g || !MAPX.sandMat) return [];
+  const out = [];
+  mapSandBurst(0, 0, 0, 2, 0, 0); out.push(SAND.parts.pop().m);
+  mapMound({ m: { position: new THREE.Vector3() }, v: new THREE.Vector3(), fallV: 0 }); out.push(SAND.mounds.pop().m);
+  mapBallSandTick(); if (SAND.ballMat) out.push(new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), SAND.ballMat));
+  for (const m of out) m.removeFromParent();
+  return out;
 }
 function mapBallSandTick() {
   if (MAP_LITE) return;
@@ -9083,19 +9106,21 @@ function vbAimRipple(ok) {   // 往外擴散的光圈（米白＋主色細圈）
   c.beginPath(); c.arc(C, C, 112, 0, Math.PI * 2); c.lineWidth = 7; c.strokeStyle = ok ? AIM_C.sun : AIM_C.grey; c.stroke();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return (AIM_TEX[id] = t);
 }
+function vbAimMake() {
+  if (VB.aim) return VB.aim;
+  const g = new THREE.Group(), deco = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ map: vbAimTex(true), transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO }));
+  deco.rotation.x = -Math.PI / 2; deco.renderOrder = 3; deco.userData.deco = true; g.add(deco);
+  const rip = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ map: vbAimRipple(true), transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO }));
+  rip.rotation.x = -Math.PI / 2; rip.renderOrder = 2; rip.userData.rip = true; g.add(rip);
+  g.visible = false; scene.add(g); return (VB.aim = g);
+}
 function vbAimRing() {
   vbTossHud();   // 發球蓄力條（每一格更新）
   const show = !RP.on && (walk.hold || (walk.jserve && !walk.jserve.hit) || (walk.serve && !walk.serve.hit)) && (VM.on || vbCourt());
   const a = !show ? null : walk.jserve ? walk.jserve.aim : walk.serve ? walk.serve.aim : vbServeAim();
   // 2026-12-06 使用者：落點標誌改成遊戲的海報風（球黃 #FFB81C、米白 #FFF4DF、墨黑 #101723）；後來說不要看板、不要空中箭頭，只要地上的瞄準圈、顏色明顯一點
   //   地上＝瞄準圈（米白邊＋墨黑框＋粗球黃圈、四個刻度、球黃靶心，慢慢轉、輕輕呼吸）＋一直往外擴散的光圈；出界／標誌桿外＝灰色
-  if (!VB.aim) {
-    const g = new THREE.Group(), deco = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ map: vbAimTex(true), transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, ...FLOOR_PO }));
-    deco.rotation.x = -Math.PI / 2; deco.renderOrder = 3; deco.userData.deco = true; g.add(deco);
-    const rip = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), new THREE.MeshBasicMaterial({ map: vbAimRipple(true), transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, ...FLOOR_PO }));
-    rip.rotation.x = -Math.PI / 2; rip.renderOrder = 2; rip.userData.rip = true; g.add(rip);
-    scene.add(g); VB.aim = g;
-  }
+  vbAimMake();
   VB.aim.visible = !!a; if (!a) return;
   const ok = a.inside;
   VB.aim.position.set(a.tx, 0.025, a.tz);
@@ -10265,6 +10290,7 @@ function realSync() {
   }
 }
 function refreshPeerAppearance(p2) {
+  if (!VM.on && ROOM?.snapshot?.flow?.phase === 'pick') vbWarmHeads();   /* 12-13：選位時才收到的外觀，小地圖頭像也先拍好 */
   (NET.looks ||= new Map()).set(p2.id, { ch: p2.ch, tj: p2.tj || null, c: p2.c });   // 12-11：記下他最後的外觀，斷線後電腦代打用他的角色（vmSubAi）
   const kit = teamKit(VM.on ? vmTeamOf(p2.id) : -1);
   const tj = tjOk(p2.tj), tjKey = tj ? JSON.stringify(tj) : '';   // WEB-010 球隊球衣；12-07 比賽中也穿自己的球衣
@@ -14271,8 +14297,8 @@ function tmapLook(id) {
 function tmapHead(look) {
   if (!look) return null;
   if (TMAP_HEADS.has(look)) return TMAP_HEADS.get(look);
-  // 12-12 開局卡頓：拍頭像要另開一個畫面、重新編譯（手機約 0.2 秒）→ 選位時先拍好（vbWarmMatch）；來不及的等開賽 8 秒後、沒在來回的時候才拍，先用圓點
-  if (VM.on) { const now = performance.now(); if (TMAP.vmc !== VM.c || !TMAP.vmT) { TMAP.vmc = VM.c; TMAP.vmT = now; } if (VM.phase === 'rally' || now - TMAP.vmT < 8000 || now - (TMAP.shotT || 0) < 1500) return null; TMAP.shotT = now; } else TMAP.vmT = 0;
+  // 12-12 開局卡頓：拍頭像要另開一個畫面、重新編譯（手機約 0.2 秒）→ 選位時先拍好（vbWarmMatch）；來不及的等開賽 8 秒後、死球的時候才拍（12-13：等發球時拍也看得出頓一下），先用圓點
+  if (VM.on) { const now = performance.now(); if (TMAP.vmc !== VM.c || !TMAP.vmT) { TMAP.vmc = VM.c; TMAP.vmT = now; } if (VM.phase !== 'dead' || now - TMAP.vmT < 8000 || now - (TMAP.shotT || 0) < 1500) return null; TMAP.shotT = now; } else TMAP.vmT = 0;
   TMAP_HEADS.set(look, null);
   const img = new Image();
   img.onload = () => { if (img.src.startsWith('data:')) TMAP_HEADS.set(look, img); };
@@ -16398,7 +16424,8 @@ function vbWarmFx() {
   const hv = hands.visible;
   try { if (!armL.cur) { const p0 = pose; pose = 'hold'; applyPose(0, true); pose = p0; } fpArmLook(); fpRealArms(); } catch (e) { console.warn('[預先準備] 手', e); }
   hands.visible = true;
-  const done = () => { hands.visible = hv; for (const m of show) m.visible = false; };
+  const aim = vbAimMake(), sand = mapWarmList(); aim.visible = true; show.push(aim); for (const m of sand) { m.position.copy(far); scene.add(m); show.push(m); WARM.keep.push(m); }
+  const done = () => { hands.visible = hv; for (const m of show) m.visible = false; vbWarmDraw([VB.ringLand, VB.ringSet, VB.ringPass, ...aim.children, halo, glow, core, ...sand]); };
   try {
     // 要照遊戲真正的畫法準備：場景是先畫到後製用的暫存畫面（composer），不是直接畫到螢幕，兩種的畫法不一樣
     const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer);
@@ -16409,6 +16436,13 @@ function vbWarmFx() {
 }
 // 2026-12-12 使用者：「剛開局都很卡」——球員的著色程式（約 25 種）以前都等到開賽那一格才編譯，電腦卡 0.8 秒、手機更久。
 //   進遊戲後先做一男一女，放在地板下 50 公尺畫幾格（陰影的畫法只有真的畫才會編譯），畫完就收掉；程式留著（pinPrograms）。換比賽地圖（有霧）畫法不同，再做一次
+// 12-13：編譯好還不夠，顯示卡第一次真的畫才會把它備妥（手機一個 30～60 毫秒）。平常藏著的東西（瞄準圈、舉球圈、光圈）每一格會自己關掉 →
+//   用同一個材質做小小的分身，放在地板下 50 公尺畫幾格再收掉（材質是本尊的，不丟）
+function vbWarmDraw(list) {
+  const g = new THREE.Group(); g.position.set(0, -50, 0); g.scale.setScalar(0.001);
+  for (const o of list) { const m = o.isSprite ? new THREE.Sprite(o.material) : o.isPoints ? new THREE.Points(o.geometry, o.material) : new THREE.Mesh(o.geometry, o.material); m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.frustumCulled = false; m.renderOrder = o.renderOrder; m.raycast = () => {}; g.add(m); }
+  scene.add(g); window.wakeRender?.(3000); setTimeout(() => scene.remove(g), 3000);
+}
 function vbWarmPeople() {
   if (!REAL_ON || (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE)) return;
   const bits = warmMats(); bits.position.set(0, -50, 0); scene.add(bits);
@@ -16425,12 +16459,16 @@ function vbWarmPeople() {
 }
 // 這場會上場的電腦球員：外觀照座位代號固定（aiLook），選位時就先一個一個做好藏著（一樣分段做，不卡選位畫面）、小地圖的頭像拍好，開賽時直接放上場（vmMkAi → vbWarmTake）
 //   ids＝[[代號, 隊伍]…]
+// 真人的小地圖頭像：開賽前拍好（拍一張電腦 0.3 秒、手機更久）。晚進來的人、晚到的外觀也會再叫一次，拍過的不重拍
+async function vbWarmHeads() {
+  for (const code of [myChar(), ...[...NET.peers.values()].map((p) => p.ch)]) { if (VM.on) return; if (code && !TMAP_HEADS.has(code)) { tmapHead(code); await new Promise((r) => setTimeout(r, 120)); } }
+}
 async function vbWarmMatch(ids) {
   if (!REAL_ON || VM.on) return;
+  vbWarmHeads();
   const todo = ids.filter(([id, team]) => WARM.pool.get(id)?.key !== aiLook(id) + '|' + team); if (!todo.length) return;
   if (!WARM.g) { const g = WARM.g = new THREE.Group(); g.visible = false; g.matrixAutoUpdate = false; g.matrixWorldAutoUpdate = false; scene.add(g); }
   const shoot = async (code) => { if (!VM.on && code) { tmapHead(code); await new Promise((r) => setTimeout(r, 120)); } };   // 小地圖的頭像：一張一張拍，真人先拍、電腦做好一個拍一個（提早開賽也有一部分）
-  for (const code of [myChar(), ...[...NET.peers.values()].map((p) => p.ch)]) await shoot(code);
   for (const [id, team] of todo) WARM.pool.set(id, { key: aiLook(id) + '|' + team, av: null });
   for (const [id, team] of todo) {
     const code = aiLook(id), W = WARM.pool.get(id); if (VM.on || !W || W.av || W.key !== code + '|' + team) continue;
@@ -18575,15 +18613,18 @@ function ambInit() {
 function ambRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const ambMidi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 // 離線合成一段聲音。loop：'fold'＝尾巴（殘響、餘音）疊回開頭（音樂）；'xfade'＝頭尾交叉淡化（連續的底噪、人聲）
+// 12-13 開局卡頓：以前一開賽才連續合成 8 段聲音，手機前 1.5 秒有好幾個大停頓 → 進球館（選位時）就開始做，人聲、掌聲分小段做，比賽來回中不做；殘響同一種只算一次
+const ambRest = (ms = 10) => new Promise((r) => setTimeout(r, ms)), AMB_IR = {};
+async function ambIdle() { await ambRest(VM.on ? 300 : 60); while (RP.on || (VM.on && VM.phase === 'rally')) await ambRest(250); }
 async function ambRender(def) {
   const { sec, tail = 0, ch = 2, sr = 24000, verb = 0, rt = 1.8, seed = 1, peak = 0.9, loop = '', lp = 0, noiseSec = 2 } = def;
   const L = Math.round(sr * sec), T = Math.round(sr * tail), oc = new OfflineAudioContext(ch, L + T, sr), R = ambRng(seed);
   const nb = oc.createBuffer(1, Math.round(sr * noiseSec), sr), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = R() * 2 - 1;
   let dest = oc.destination; if (lp) { const f = oc.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; f.Q.value = 0.5; f.connect(dest); dest = f; }
   const inp = oc.createGain(); inp.connect(dest);
-  if (verb) { const cv = oc.createConvolver(), g = oc.createGain(); cv.buffer = sfxIR(oc, rt); g.gain.value = verb; inp.connect(g).connect(cv).connect(dest); }
+  if (verb) { const cv = oc.createConvolver(), g = oc.createGain(); cv.buffer = AMB_IR[rt + '|' + sr] || (AMB_IR[rt + '|' + sr] = sfxIR(oc, rt)); g.gain.value = verb; inp.connect(g).connect(cv).connect(dest); }
   const X = ambKit(oc, inp, R, nb, ch);
-  def.build(X, sec);
+  await ambRest(); await def.build(X, sec); await ambRest();
   const buf = await oc.startRendering(), out = AMB.ac.createBuffer(ch, L, sr);
   let pk = 0;
   for (let c = 0; c < ch; c++) {
@@ -18612,8 +18653,9 @@ function ambKit(oc, inp, R, nb, ch) {
     o.start(v.at); lfo.start(v.at); o.stop(end + 0.05); lfo.stop(end + 0.05);
   };
   // 一群人一起喊：vowel＝[F1, F2]、glide＝音高走向、spread＝大家開口的時間差
-  X.crowd = (o) => {
+  X.crowd = async (o) => {
     for (let i = 0; i < o.n; i++) {
+      if (i && i % 4 === 0) await ambRest();
       const at = (o.at || 0) + R() * o.spread, f0 = o.lo + R() * (o.hi - o.lo), dur = o.len * (0.7 + R() * 0.5);
       X.voice({ at, dur, f0, F: [o.vowel[0] * (0.88 + R() * 0.24), o.vowel[1] * (0.88 + R() * 0.24)], g: o.glide.map((x) => x * (0.97 + R() * 0.06)), amp: o.amp * (0.45 + R() * 0.55), pan: R() * 1.6 - 0.8, att: o.att, rel: o.rel });
       if (R() < 0.5) { const s = X.noise(at, at + dur + 0.1), f = oc.createBiquadFilter(), g = oc.createGain(); f.type = 'bandpass'; f.frequency.value = 1500 + R() * 1500; f.Q.value = 1; X.env(g, at, o.amp * 0.12, 0.08, Math.max(0, dur - 0.5), 0.4); s.connect(f).connect(g); X.out(g, R() * 1.4 - 0.7); }   // 喊的氣音
@@ -18623,8 +18665,9 @@ function ambKit(oc, inp, R, nb, ch) {
     const s = X.noise(at, at + 0.12), f = oc.createBiquadFilter(), g = oc.createGain(); f.type = 'bandpass'; f.frequency.value = 900 + R() * 1600; f.Q.value = 0.9 + R() * 0.8;
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(amp, at + 0.001); g.gain.setTargetAtTime(0, at + 0.001, 0.006 + R() * 0.01); s.connect(f).connect(g); X.out(g, p);
   };
-  X.applause = (at, len, n, amp) => {
+  X.applause = async (at, len, n, amp) => {
     for (let i = 0; i < n; i++) {
+      if (i && i % 3 === 0) await ambRest();
       const rate = 3.2 + R() * 2.2, p = R() * 1.6 - 0.8, a0 = amp * (0.4 + R() * 0.6); let t = at + R() * 0.35;
       while (t < at + len) { const k = (t - at) / len, env = k < 0.12 ? k / 0.12 : 1 - Math.pow((k - 0.12) / 0.88, 1.4); X.clap(t, a0 * Math.max(0, env), p); t += (1 / rate) * (0.85 + R() * 0.3); }
     }
@@ -18673,25 +18716,25 @@ const AMB_DEF = {
   monsterBlock: { file: 'assets/sfx/announce-monster-block-2.mp3' },
   // 2026-12-06 使用者：觀眾交談、球館底噪不要（太吵太假）→ 拿掉；其他先留
   // 得分歡呼：「耶～」一起喊、音高先往上
-  cheer: { sec: 2.6, tail: 1.2, ch: 2, verb: 0.9, rt: 2.0, lp: 4500, peak: 0.7, seed: 11, build(X) {
-    X.crowd({ n: 18, at: 0.02, spread: 0.25, lo: 170, hi: 380, len: 1.5, vowel: [730, 1150], glide: [0.9, 1.12, 0.95], amp: 0.06, att: 0.12, rel: 0.5 });
+  cheer: { sec: 2.6, tail: 1.2, ch: 2, verb: 0.9, rt: 2.0, lp: 4500, peak: 0.7, seed: 11, async build(X) {
+    await X.crowd({ n: 18, at: 0.02, spread: 0.25, lo: 170, hi: 380, len: 1.5, vowel: [730, 1150], glide: [0.9, 1.12, 0.95], amp: 0.06, att: 0.12, rel: 0.5 });
   } },
-  cheerBig: { sec: 3.4, tail: 1.4, ch: 2, verb: 1.0, rt: 2.2, lp: 4800, peak: 0.85, seed: 13, build(X) {
-    X.crowd({ n: 40, at: 0.02, spread: 0.2, lo: 160, hi: 420, len: 2.2, vowel: [740, 1180], glide: [0.88, 1.18, 1.0], amp: 0.05, att: 0.1, rel: 0.7 });
-    X.crowd({ n: 10, at: 0.9, spread: 0.6, lo: 220, hi: 450, len: 0.9, vowel: [600, 1700], glide: [1, 1.1, 0.9], amp: 0.04, att: 0.06, rel: 0.3 });
+  cheerBig: { sec: 3.4, tail: 1.4, ch: 2, verb: 1.0, rt: 2.2, lp: 4800, peak: 0.85, seed: 13, async build(X) {
+    await X.crowd({ n: 40, at: 0.02, spread: 0.2, lo: 160, hi: 420, len: 2.2, vowel: [740, 1180], glide: [0.88, 1.18, 1.0], amp: 0.05, att: 0.1, rel: 0.7 });
+    await X.crowd({ n: 10, at: 0.9, spread: 0.6, lo: 220, hi: 450, len: 0.9, vowel: [600, 1700], glide: [1, 1.1, 0.9], amp: 0.04, att: 0.06, rel: 0.3 });
   } },
-  applause: { sec: 3.2, tail: 1, ch: 2, verb: 0.5, rt: 1.6, peak: 0.6, seed: 17, build(X) { X.applause(0, 3.0, 28, 0.25); } },
+  applause: { sec: 3.2, tail: 1, ch: 2, verb: 0.5, rt: 1.6, peak: 0.6, seed: 17, async build(X) { await X.applause(0, 3.0, 28, 0.25); } },
   // 失誤：「唉～」音高往下掉
-  aww: { sec: 2.0, tail: 1, ch: 2, verb: 0.9, rt: 2.0, lp: 3000, peak: 0.6, seed: 19, build(X) {
-    X.crowd({ n: 24, at: 0.02, spread: 0.2, lo: 150, hi: 320, len: 1.4, vowel: [570, 860], glide: [1.08, 1.0, 0.72], amp: 0.05, att: 0.1, rel: 0.6 });
+  aww: { sec: 2.0, tail: 1, ch: 2, verb: 0.9, rt: 2.0, lp: 3000, peak: 0.6, seed: 19, async build(X) {
+    await X.crowd({ n: 24, at: 0.02, spread: 0.2, lo: 150, hi: 320, len: 1.4, vowel: [570, 860], glide: [1.08, 1.0, 0.72], amp: 0.05, att: 0.1, rel: 0.6 });
   } },
   // 長回合：「喔～」慢慢變大
-  ooh: { sec: 2.2, tail: 1, ch: 2, verb: 1.0, rt: 2.0, lp: 2500, peak: 0.5, seed: 23, build(X) {
-    X.crowd({ n: 22, at: 0.02, spread: 0.3, lo: 140, hi: 330, len: 1.8, vowel: [320, 870], glide: [0.92, 1.1, 1.05], amp: 0.05, att: 0.6, rel: 0.6 });
+  ooh: { sec: 2.2, tail: 1, ch: 2, verb: 1.0, rt: 2.0, lp: 2500, peak: 0.5, seed: 23, async build(X) {
+    await X.crowd({ n: 22, at: 0.02, spread: 0.3, lo: 140, hi: 330, len: 1.8, vowel: [320, 870], glide: [0.92, 1.1, 1.05], amp: 0.05, att: 0.6, rel: 0.6 });
   } },
   // 漂亮救球：短促的「哇！」
-  wow: { sec: 1.4, tail: 1, ch: 2, verb: 0.9, rt: 2.0, lp: 3500, peak: 0.55, seed: 29, build(X) {
-    X.crowd({ n: 20, at: 0.02, spread: 0.15, lo: 170, hi: 400, len: 0.75, vowel: [700, 1200], glide: [0.85, 1.2, 1.0], amp: 0.06, att: 0.05, rel: 0.35 });
+  wow: { sec: 1.4, tail: 1, ch: 2, verb: 0.9, rt: 2.0, lp: 3500, peak: 0.55, seed: 29, async build(X) {
+    await X.crowd({ n: 20, at: 0.02, spread: 0.15, lo: 170, hi: 400, len: 0.75, vowel: [700, 1200], glide: [0.85, 1.2, 1.0], amp: 0.06, att: 0.05, rel: 0.35 });
   } },
   // 賽末點全場一起拍的一下
   clapU: { sec: 0.35, tail: 0.6, ch: 2, verb: 0.6, rt: 1.6, peak: 0.6, seed: 31, build(X) { for (let i = 0; i < 26; i++) X.clap(0.01 + X.R() * 0.035, 0.3 * (0.5 + X.R() * 0.5), X.R() * 1.6 - 0.8); } },
@@ -18747,7 +18790,7 @@ function ambWant(name) {
   if (AMB.B[name]) return AMB.B[name];
   if (!AMB.P[name] && AMB_DEF[name] && AMB.ac) {
     const prev = AMB.chain || Promise.resolve(), D = AMB_DEF[name];
-    AMB.P[name] = AMB.chain = prev.then(() => D.file ? fetch(D.file).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => AMB.ac.decodeAudioData(b)) : ambRender(D)).then((b) => { AMB.B[name] = b; }).catch((e) => { console.warn('[氣氛音效] 合成失敗', name, e); });
+    AMB.P[name] = AMB.chain = prev.then(ambIdle).then(() => D.file ? fetch(D.file).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => AMB.ac.decodeAudioData(b)) : ambRender(D)).then((b) => { AMB.B[name] = b; }).catch((e) => { console.warn('[氣氛音效] 合成失敗', name, e); });
   }
   return null;
 }
@@ -18771,6 +18814,7 @@ function ambClapStart(delay) {
 function ambTick() {
   if (LOBBY_MODE) return;
   if (!AMB.ac) { if (!SFX.ctx || !walk.on) return; ambInit(); if (!AMB.ac) return; }
+  if (!AMB.prep && walk.on && NET.on && !vmIsPractice()) { AMB.prep = true; for (const k of AMB_CROWD) ambWant(k); }   // 還沒開賽就先做（聲音還沒解鎖也能做）
   if (AMB.ac.state !== 'running') return;
   const inGym = walk.on, match = inGym && VM.on && !vmIsPractice(), prac = inGym && vmIsPractice();
   if (match && !AMB.match) { for (const k of AMB_CROWD) ambWant(k); for (const u of ambMusicList('dj') || []) ambSong(u); }   // 一進比賽就先在背景做好觀眾的聲音、抓好 DJ 音樂（只抓一次）
@@ -19766,7 +19810,7 @@ function vmStaRings() {
     if (!g || v == null) continue;
     let r = STA_RING.get(id);
     if (!r) {
-      r = new THREE.Group(); const M = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: !coarse(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });   // 深度往前推：遠處也不會跟地板打架
+      r = new THREE.Group(); const M = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: !coarse(), side: THREE.DoubleSide, forceSinglePass: true /* 跟其他地上的圈共用已經準備好的畫法，開賽不用再等 */, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });   // 深度往前推：遠處也不會跟地板打架
       const bg = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.64, 48), M('#1B2638', 0.55)), fg = new THREE.Mesh(staArc(40), M('#30A46C', 0.95));
       bg.rotation.x = fg.rotation.x = -Math.PI / 2; fg.position.y = 0.003; bg.renderOrder = 20; fg.renderOrder = 21; r.add(bg, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
     }
@@ -21424,7 +21468,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // 扣球落點圈：按住「扣」時在對面場上畫出來（跟扣球公式一樣的方向和深淺；過網修正不算在內，所以是大概的位置）
   const ring = () => {
     if (TOUCH.mark) return TOUCH.mark;
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.62, 36), new THREE.MeshBasicMaterial({ color: '#F2B705', transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.62, 36), new THREE.MeshBasicMaterial({ color: '#F2B705', transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true }));   /* 一次畫完：跟地上的圈共用同一個（已經準備好的）畫法 */
     m.rotation.x = -Math.PI / 2; m.renderOrder = 4; m.visible = false; scene.add(m); TOUCH.mark = m; return m;
   };
   const markStep = () => {

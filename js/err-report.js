@@ -9,7 +9,9 @@
   if (VER.startsWith('@@')) VER = 'dev';
   const host = location.hostname;
   const env = /(^|\.)playone\.fyi$/.test(host) ? 'prod' : /\.pages\.dev$/.test(host) ? 'test' : 'dev';
-  const on = env !== 'dev' || /[?&]errlog\b/.test(location.search);
+  // 12-13：搜尋引擎的爬蟲（Googlebot 會真的執行程式，新舊檔混著用就報錯）不是玩家，不回報
+  const bot = /bot\b|bot\/|crawl|spider|Google-InspectionTool|GoogleOther|Lighthouse|HeadlessChrome/i.test(navigator.userAgent);
+  const on = !bot && (env !== 'dev' || /[?&]errlog\b/.test(location.search));
   const coarse = matchMedia('(pointer: coarse)').matches;
   const dev = !coarse ? 'pc' : Math.min(screen.width, screen.height) >= 700 ? 'pad' : 'phone';
   let who = '';

@@ -374,7 +374,8 @@ function vbWarmFx() {
   const hv = hands.visible;
   try { if (!armL.cur) { const p0 = pose; pose = 'hold'; applyPose(0, true); pose = p0; } fpArmLook(); fpRealArms(); } catch (e) { console.warn('[預先準備] 手', e); }
   hands.visible = true;
-  const done = () => { hands.visible = hv; for (const m of show) m.visible = false; };
+  const aim = vbAimMake(), sand = mapWarmList(); aim.visible = true; show.push(aim); for (const m of sand) { m.position.copy(far); scene.add(m); show.push(m); WARM.keep.push(m); }
+  const done = () => { hands.visible = hv; for (const m of show) m.visible = false; vbWarmDraw([VB.ringLand, VB.ringSet, VB.ringPass, ...aim.children, halo, glow, core, ...sand]); };
   try {
     // 要照遊戲真正的畫法準備：場景是先畫到後製用的暫存畫面（composer），不是直接畫到螢幕，兩種的畫法不一樣
     const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer);
@@ -385,6 +386,13 @@ function vbWarmFx() {
 }
 // 2026-12-12 使用者：「剛開局都很卡」——球員的著色程式（約 25 種）以前都等到開賽那一格才編譯，電腦卡 0.8 秒、手機更久。
 //   進遊戲後先做一男一女，放在地板下 50 公尺畫幾格（陰影的畫法只有真的畫才會編譯），畫完就收掉；程式留著（pinPrograms）。換比賽地圖（有霧）畫法不同，再做一次
+// 12-13：編譯好還不夠，顯示卡第一次真的畫才會把它備妥（手機一個 30～60 毫秒）。平常藏著的東西（瞄準圈、舉球圈、光圈）每一格會自己關掉 →
+//   用同一個材質做小小的分身，放在地板下 50 公尺畫幾格再收掉（材質是本尊的，不丟）
+function vbWarmDraw(list) {
+  const g = new THREE.Group(); g.position.set(0, -50, 0); g.scale.setScalar(0.001);
+  for (const o of list) { const m = o.isSprite ? new THREE.Sprite(o.material) : o.isPoints ? new THREE.Points(o.geometry, o.material) : new THREE.Mesh(o.geometry, o.material); m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.frustumCulled = false; m.renderOrder = o.renderOrder; m.raycast = () => {}; g.add(m); }
+  scene.add(g); window.wakeRender?.(3000); setTimeout(() => scene.remove(g), 3000);
+}
 function vbWarmPeople() {
   if (!REAL_ON || (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE)) return;
   const bits = warmMats(); bits.position.set(0, -50, 0); scene.add(bits);
@@ -401,12 +409,16 @@ function vbWarmPeople() {
 }
 // 這場會上場的電腦球員：外觀照座位代號固定（aiLook），選位時就先一個一個做好藏著（一樣分段做，不卡選位畫面）、小地圖的頭像拍好，開賽時直接放上場（vmMkAi → vbWarmTake）
 //   ids＝[[代號, 隊伍]…]
+// 真人的小地圖頭像：開賽前拍好（拍一張電腦 0.3 秒、手機更久）。晚進來的人、晚到的外觀也會再叫一次，拍過的不重拍
+async function vbWarmHeads() {
+  for (const code of [myChar(), ...[...NET.peers.values()].map((p) => p.ch)]) { if (VM.on) return; if (code && !TMAP_HEADS.has(code)) { tmapHead(code); await new Promise((r) => setTimeout(r, 120)); } }
+}
 async function vbWarmMatch(ids) {
   if (!REAL_ON || VM.on) return;
+  vbWarmHeads();
   const todo = ids.filter(([id, team]) => WARM.pool.get(id)?.key !== aiLook(id) + '|' + team); if (!todo.length) return;
   if (!WARM.g) { const g = WARM.g = new THREE.Group(); g.visible = false; g.matrixAutoUpdate = false; g.matrixWorldAutoUpdate = false; scene.add(g); }
   const shoot = async (code) => { if (!VM.on && code) { tmapHead(code); await new Promise((r) => setTimeout(r, 120)); } };   // 小地圖的頭像：一張一張拍，真人先拍、電腦做好一個拍一個（提早開賽也有一部分）
-  for (const code of [myChar(), ...[...NET.peers.values()].map((p) => p.ch)]) await shoot(code);
   for (const [id, team] of todo) WARM.pool.set(id, { key: aiLook(id) + '|' + team, av: null });
   for (const [id, team] of todo) {
     const code = aiLook(id), W = WARM.pool.get(id); if (VM.on || !W || W.av || W.key !== code + '|' + team) continue;
