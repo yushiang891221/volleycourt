@@ -1953,13 +1953,14 @@ function vbTruePos(b) { return b.err ? b.m.position.clone().add(b.err) : b.m.pos
 function vbAssist(inputMag) {
   VB.target = null;
   if (TUT_COACH.drill || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;   // 專項要自行判讀球路與移位
-  if (walk.air || walk.hold || walk.sit) return null;
+  if (walk.hold || walk.sit) return null;
   const ct = vbCourt(); if (!ct) return null;
   const sg = Math.sign(ct.lx) || 1; let best = null;
   for (const b of balls) {
     /* 12-07 使用者：攔網 touch 過的球沒有落點提示、很難抓去哪接 → 攔網碰過的球（自己攔到的也算，攔網不算一次觸球）整個半場都提示，不自動帶身體 */
-    const blk = (b.blkT && performance.now() - b.blkT < 5000) || b.lk === 'block';
-    if (b.rest > 0.3 || (b.mine && !blk) || (b.setT && performance.now() - b.setT < 4000)) continue;
+    /* 12-14 使用者：TOUCH OUT 的球都沒有落點 → 舉球後 4 秒內不畫的規則也擋到攔網碰過的球（舉球到攔網不到 2 秒）；最後一下是攔網就照畫，攔完又舉起來的照舊不畫。自己攔完還在空中也先畫出來 */
+    const blk = b.lk === 'block' || (b.blkT && performance.now() - b.blkT < 5000 && !(b.setT > b.blkT));
+    if (b.rest > 0.3 || (!blk && (b.mine || walk.air || (b.setT && performance.now() - b.setT < 4000)))) continue;
     const bp = vbTruePos(b), keep = VB.target && VB.target.b === b, [cl] = toLocalOf(ct.c, bp.x, bp.z); if (Math.sign(cl) !== sg) b.oppT = performance.now();   /* keep：已經在提示的球，門檻放寬一點才消失（不會在邊界閃） */
     if (!blk && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) continue;
     const pr = vbPredict(bp, b.v, 0.8); if (!pr || pr.t > (blk ? 5 : keep ? 4.2 : 3.5)) continue;
@@ -1968,7 +1969,7 @@ function vbAssist(inputMag) {
     if (!best || pr.t < best.t) best = { ...pr, b, d, fast: b.v.length() > 14 };
   }
   VB.target = best;
-  if (!best || !VB.assist || best.d > 4.3) return null;   /* 遠的球只畫圈，不把人帶過去 */
+  if (!best || !VB.assist || walk.air || best.d > 4.3) return null;   /* 遠的球只畫圈，不把人帶過去 */
   const [fx, fz] = vbFwd(), pr2 = vbPredict(vbTruePos(best.b), best.b.v, vbRecvHy()) || best, sx = pr2.x - fx * RECV_PLAT.fwd, sz = pr2.z - fz * RECV_PLAT.fwd, dx = sx - walk.x, dz = sz - walk.z, d = Math.hypot(dx, dz);   /* 12-10：球到前臂平台那個高度時，落在平台上（以前球到 0.8 m 時在身體前 0.45 m＝胸口前面） */
   if (d < 0.08) return null;
   const sp = Math.min(1.3, d * 3) * (inputMag > 0.01 ? 0.5 : 1);

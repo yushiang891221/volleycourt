@@ -1489,7 +1489,7 @@ export function driveReal(av, dt) {
   // 5. 貼地：在地上時最低的部位貼地面（腳用鞋底），空中維持起跳前的高度差
   const groundStep = () => {
     root.updateMatrixWorld(true);
-    const gy = gp.y + 0.022, low = lowest(R, ds);
+    const gy = gp.y + (R.T0 ? 0.022 : 0.012), low = lowest(R, ds);
     const need = gy - low;   // 要往上（正）或往下（負）移多少，最低點才剛好貼地
     if (jy < 0.03) R.offY = R.offY == null || need > R.offY ? need : R.offY + (need - R.offY) * Math.min(1, dt * 20);   /* 穿進地板：馬上推上來；往下貼回地面才慢慢來 */
     else R.offY = Math.max(R.offY ?? 0, need);   // 空中：維持起跳前的差，但不穿進地板

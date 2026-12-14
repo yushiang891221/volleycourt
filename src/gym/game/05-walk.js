@@ -273,7 +273,7 @@ function updateWalk(dt) {
     //   12-10 使用者「撲過去動能很大、為了接球停下來、又突然快速滾＝沒有連續感」：撲出去後段只減速到 5.5 成（多跑的扣掉，接得到的範圍不變），倒地一開始就接著這個速度往撲的方向滾、0.6 秒慢慢停（約 0.7～1.1 m）
     if (walk.slideV) { const u = ((walk.down0 || 0.75) - walk.down) / 0.22; if (u >= 0 && u < 1) { const k = 0.6 * (1 - u ** 1.5); vx = walk.slideV[0] * k; vz = walk.slideV[1] * k; } else walk.slideV = null; }   // 魚躍落地滑行：接著撲救最後的速度（6 成）慢慢變慢，滑到腳放下來停
   }
-  else if (walk.air) { vx = walk.air.vx + vx * 0.12; vz = walk.air.vz + vz * 0.12; walk.target = null; }
+  else if (walk.air) { vx = walk.air.vx + vx * 0.12; vz = walk.air.vz + vz * 0.12; walk.target = null; vbAssist(0); /* 攔網碰到的球：還沒落地就看得到落點圈 */ }
   else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; }   // 舉球轉盤開著：腳站住，專心選球路
   else { walk.vel = [vx, vz]; const as0 = vbAssist(mag), as = okOn() ? okMove(mag, dt) : vbManualSetMove(vx, vz) || as0; if (as) { vx += as[0]; vz += as[1]; } }
   if (RoomChat.isOpen) { vx = vz = 0; walk.vel = [0, 0]; }
