@@ -256,7 +256,7 @@ export function makeRealArms(look, kitArg) {
   ink.customProgramCacheKey = () => 'fpInk'; fpMat(ink, R.front, false, true); R.ink = ink;
   if (!SOFT) for (const n of bare ? ['Human'] : ['Human', 'jersey']) K.makeOutline(parts[n], 0, ink);
   root.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = false; o.frustumCulled = false; } o.userData.noPick = true; });
-  K.patchLit(root);
+  K.patchLit(root, (R.sandy = { value: 0 }));
   root.position.set(0, 0, 0); root.rotation.set(0, Math.PI, 0); root.scale.setScalar(T.k);   // 角色面向 +z，鏡頭看 -z
   return R;
 }

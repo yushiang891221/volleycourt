@@ -969,9 +969,9 @@ function mapStep(dt) {
 const SAND = { steps: new Map(), dives: new Map(), parts: [], sndT: 0, w: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), amb: null, gullT: 0, dot: null };
 const MAP_SAND_SND = new Set(['floor', 'land', 'squeak', 'step', 'slide']);
 // 噴起來的沙粒：每顆有自己的速度，掉回地面就停住、整團 1 秒內淡掉
-function mapSandBurst(x, y, z, n, spd, up, dx = 0, dz = 0, push = 0, size = 0.07) {
+function mapSandBurst(x, y, z, n, spd, up, dx = 0, dz = 0, push = 0, size = 0.07, dark = 0) {
   if (!SAND.dot) { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'), gr = g.createRadialGradient(8, 8, 1, 8, 8, 8); gr.addColorStop(0, '#fff'); gr.addColorStop(0.7, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 16, 16); SAND.dot = new THREE.CanvasTexture(c); }
-  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), V = new Float32Array(n * 3), cols = [[0.82, 0.7, 0.5], [0.72, 0.6, 0.42], [0.9, 0.8, 0.62]];
+  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), V = new Float32Array(n * 3), cols = [[0.82, 0.7, 0.5], [0.72, 0.6, 0.42], [0.9, 0.8, 0.62]].map((c) => dark ? [c[0] * 0.5, c[1] * 0.4, c[2] * 0.29] : c);   /* dark＝翻上來的濕沙，跟地面分得開 */
   for (let i = 0; i < n; i++) {
     const a = fxRandom() * Math.PI * 2, s = spd * (0.3 + fxRandom() * 0.8), k = cols[i % 3], pu = push * (0.4 + fxRandom() * 0.9);
     P[i * 3] = x + (fxRandom() - 0.5) * 0.1; P[i * 3 + 1] = y; P[i * 3 + 2] = z + (fxRandom() - 0.5) * 0.1;
@@ -1083,8 +1083,14 @@ function mapBallTouch(b, kind) {
 function mapSandDive(x, z, dx, dz) {
   const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
   hfDrag(x, z, dx, dz);
-  mapSandBurst(x + dx * 0.5, 0.05, z + dz * 0.5, MAP_LITE ? 60 : 180, 1.1, 2.8, dx, dz, 3.2);
-  if (!MAP_LITE) mapSandBurst(x + dx * 0.4, 0.05, z + dz * 0.4, 60, 0.6, 1.2, dx, dz, 2, 0.035);
+  // 12-14 使用者「撲下去沙子沒有噴起來」：以前全噴在胸口正前面，從背後看被身體擋住 → 胸口往前掀一大片，再從身體兩邊往外、往上翻
+  const q = MAP_LITE ? 0.35 : 1;
+  mapSandBurst(x + dx * 0.55, 0.05, z + dz * 0.55, Math.round(190 * q), 1.2, 3.4, dx, dz, 3.2, 0.1, 1);
+  for (const s of [-1, 1]) for (const f of [0.45, 0]) mapSandBurst(x + dx * f - dz * s * 0.2, 0.05, z + dz * f + dx * s * 0.2, Math.round((f ? 110 : 70) * q), 0.7, f ? 3.1 : 2.3, (-dz * s + dx * 0.5) * 0.9, (dx * s + dz * 0.5) * 0.9, 2.6, 0.085, 1);
+  if (!MAP_LITE) mapSandBurst(x + dx * 0.4, 0.05, z + dz * 0.4, 90, 1, 2, dx, dz, 2, 0.035);
+  if (typeof mfxAdd === 'function') for (let i = 0, n = MAP_LITE ? 7 : 14; i < n; i++) {   // 一團揚起來的細沙，顏色比地面亮
+    const a = (i + fxRandom()) / n * Math.PI * 2, c = Math.cos(a), w = Math.sin(a), u = 1.1 + 1.3 * fxRandom(); mfxAdd(0, x + dx * 0.4 + c * 0.3, 0.12 + 0.1 * fxRandom(), z + dz * 0.4 + w * 0.3, { vx: c * u + dx * 1.2, vy: 0.9 + 0.9 * fxRandom(), vz: w * u + dz * 1.2, s0: 0.16, s1: 0.42 + 0.25 * fxRandom(), life: 0.55 + 0.25 * fxRandom(), col: '#EFCB92', al: 0.5, drag: 2.5 });
+  }
 }
 function mapSandStep(x, z, yaw, foot, exact) {
   const ox = exact ? 0 : Math.cos(yaw) * 0.12 * foot, oz = exact ? 0 : -Math.sin(yaw) * 0.12 * foot;
@@ -1104,19 +1110,32 @@ function mapDiveTrack(key, av, on, now) {
   }
   return 'nobones';
 }
+// 身上沾的沙（12-14 使用者：同一球內越打越多）：撲到沙上一次沾一大片，跑跳慢慢沾一點；下一球發球前 1.5 秒內拍掉。key＝'me' 或人物
+const BODY_SAND = new Map();
+function mapBodySand(key, av, now) {
+  if (MAP_LITE) return 0;
+  let q = BODY_SAND.get(key); if (!q) BODY_SAND.set(key, (q = { v: 0, done: false, t: now }));
+  const dt = Math.min(0.1, (now - q.t) / 1000), dv = SAND.dives.get(key === 'me' && av ? av : key); q.t = now;
+  if (dv && dv.done && !q.done && now - (q.at || 0) > 1200) { q.v = Math.min(0.62, q.v + 0.2); q.at = now; } q.done = !!(dv && dv.done);
+  if (VM.on && VM.phase === 'rally') q.v = Math.min(0.62, q.v + dt * 0.012); else if (VM.on && VM.phase === 'serve' && !q.done) q.v = Math.max(0, q.v - dt * 0.7);
+  if (av && av.real && av.real.sandy) av.real.sandy.value = q.v; return q.v;
+}
 function mapSandTick(now) {
-  let me = walk.on && walk.x != null; const W = SAND.w;
+  let me = walk.on && walk.x != null, mine = null; const W = SAND.w;
   for (const av of LIVE_AVS) {
-    if (now - av._drv > 200 || !av.g || !av.g.parent || !av.g.visible) continue;
+    if (now - av._drv > (av === TP.av ? 1000 : 200) || !av.g || !av.g.parent || !av.g.visible) continue;
     av.g.getWorldPosition(W);
-    const isMe = me && Math.hypot(W.x - walk.x, W.z - walk.z) < 0.3; if (isMe) me = false;
+    const isMe = me && (av === TP.av || Math.hypot(W.x - walk.x, W.z - walk.z) < 0.3); if (isMe) { me = false; mine = av; }
     if (!funFootTrack(av, now, mapSandStep, SAND.steps)) funStepTrack(av, W.x, W.z, W.y < 0.12 && !av.fall, now, mapSandStep, SAND.steps);
-    mapDiveTrack(av, av, isMe ? !!walk.dive && walk.dive.t > 0.2 : !!av.fall, now);
+    mapDiveTrack(av, av, isMe ? (walk.dive ? walk.dive.t > 0.2 : walk.down > 0) : !!av.fall, now);   /* 12-14 使用者：撲下去沙子沒有噴起來 → 撲出去只算 0.45 秒，身體貼到沙上時已經算「倒地」（walk.down），以前那時就不看了 */
+    if (!isMe) mapBodySand(av, av, now);
   }
-  if (me) {   // 第一人稱看不到自己的身體：照走的位置印、撲出去 0.3 秒噴沙
+  if (me && !tpActive()) {   // 第一人稱看不到自己的身體：照走的位置印、撲出去 0.3 秒噴沙
     funStepTrack('me', walk.x, walk.z, !walk.air && !walk.dive, now, mapSandStep, SAND.steps);
-    const d = walk.dive; if (mapDiveTrack('me', null, !!d && d.t > 0.3, now) === 'nobones') { SAND.dives.get('me').done = true; mapSandDive(walk.x + d.vx * 0.12, walk.z + d.vz * 0.12, d.vx, d.vz); }
+    const d = walk.dive; if (mapDiveTrack('me', null, d ? d.t > 0.3 : walk.down > 0, now) === 'nobones') { SAND.dives.get('me').done = true; const v = d || { vx: 0, vz: 0 }; mapSandDive(walk.x + v.vx * 0.12, walk.z + v.vz * 0.12, v.vx, v.vz); }
   }
+  if (walk.on) { const v = mapBodySand('me', mine, now); if (FP_REAL.R && FP_REAL.R.sandy) FP_REAL.R.sandy.value = v; }
+  for (const [k, q] of BODY_SAND) if (now - q.t > 4000) BODY_SAND.delete(k);
   for (const [k, t] of SAND.steps) if (now - t.seen > 2000) SAND.steps.delete(k);
   for (const [k, t] of SAND.dives) if (now - t.seen > 2000) SAND.dives.delete(k);
   hfFlush();

@@ -3,7 +3,7 @@
 //   扣球＝順著球飛的方向噴速度線＋衝擊環；接球＝手臂上一圈往外擴的環（接得差就斷斷續續、很淡）；舉球＝指尖一小圈光＋往上飄的短光；
 //   攔網＝沿著網子往左右上方散開；起跳＝腳邊一圈灰＋身體旁往上衝的線；落地＝腳邊揚灰（跳越高越大）；撲救＝身體滑過的地方拖出一道灰。
 //   每個 0.15～0.5 秒就不見；自己的最清楚、別人的淡一點。全部共用一個 InstancedMesh，每格只多畫 1 次。只有畫面，判定不變。
-const MFX = { N: 220, warm: 0, list: [], mesh: null, a: null, b: null, c: null, d: null, on: !reduceMotion, v: new THREE.Vector3(), w: new THREE.Vector3(), u: new THREE.Vector3(), col: new THREE.Color(), air: false, y: 0, dive: null, up: new THREE.Vector3(0, 1, 0) };
+const MFX = { lv: 1, shk: 1, N: 220, warm: 0, list: [], mesh: null, a: null, b: null, c: null, d: null, on: !reduceMotion, v: new THREE.Vector3(), w: new THREE.Vector3(), u: new THREE.Vector3(), col: new THREE.Color(), air: false, y: 0, dive: null, up: new THREE.Vector3(0, 1, 0) };
 function mfxMesh() {
   const geo = new THREE.InstancedBufferGeometry(), M = MFX; geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
   const at = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(M.N * 4), 4).setUsage(THREE.DynamicDrawUsage); geo.setAttribute(n, a); return a; };
@@ -14,6 +14,7 @@ function mfxMesh() {
         vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
         if (vK < 0.5) p += (r * vU.x + u * vU.y) * aS.x;                                   /* 灰：正對鏡頭 */
         else if (vK < 1.5) { d = normalize(mix(d, normalize(cameraPosition - p), aS.w)); vec3 t = normalize(abs(d.y) > 0.9 ? cross(d, vec3(1., 0., 0.)) : cross(d, vec3(0., 1., 0.))); p += (t * vU.x + cross(d, t) * vU.y) * aS.x; }   /* 環：d＝環的正面；aS.w＝轉過來面對鏡頭多少（從背後看才不會剛好是側面） */
+        else if (vK > 2.5) p += (r * vU.x + u * vU.y) * aS.x + normalize(cameraPosition - p) * 0.12;   /* 3 光、4 爆閃：正對鏡頭、往鏡頭靠一點才不會埋在手裡 */
         else { vec3 s = cross(d, cameraPosition - p); p += d * vU.y * aS.x + normalize(s + vec3(1e-5)) * vU.x * aS.y; }   /* 線：沿著 d */
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
     uniforms: { uK: { value: 1.7 } },
@@ -21,9 +22,12 @@ function mfxMesh() {
       void main(){ float a; vec3 c = vC.rgb;
         if (vK < 0.5) { float g = atan(vU.y, vU.x), r = length(vU) * (1.0 + 0.10 * sin(g * 3.0 + vH * 6.3) + 0.06 * sin(g * 5.0 - vH * 9.0)); a = 1.0 - smoothstep(0.45, 0.98, r); c *= 0.9 + 0.12 * vU.y; }
         else if (vK < 1.5) { float r = length(vU), w = vS.y; a = smoothstep(1.0 - w * 2.0, 1.0 - w, r) * (1.0 - smoothstep(1.0 - w * 0.35, 1.0, r)); if (vS.z > 0.0) { float g = fract(atan(vU.y, vU.x) / 6.2832 * 5.0 + vH); a *= smoothstep(vS.z, vS.z + 0.35, abs(g - 0.5) * 2.0); } }
+        else if (vK > 3.5) { float g = atan(vU.y, vU.x), r = length(vU), e = mix(0.14, 1.0, pow(abs(cos(g * 4.0 + vH * 6.3)), 22.0) * (0.65 + 0.35 * sin(g * 3.0 + vH * 20.0))); a = 1.0 - smoothstep(e * 0.7, e, r); c = mix(vec3(1.0), c, smoothstep(0.05, 0.45, r)); }
+        else if (vK > 2.5) { float r = length(vU); a = pow(max(0.0, 1.0 - r), 1.6); c = mix(vec3(1.0), c, smoothstep(0.0, 0.4, r)); }
         else { float y = vU.y * 0.5 + 0.5, w = y * (1.0 - smoothstep(0.62, 1.0, y)); a = (1.0 - smoothstep(w * 0.55, w + 0.02, abs(vU.x))) * smoothstep(0.0, 0.5, y); c = mix(c, vec3(1.0), 0.3 * (1.0 - abs(vU.x) / max(w, 0.05))); }
-        if (vK > 0.5) c *= uK;   /* 畫面最後會壓亮度，線和環要亮一點才不會灰灰的 */ a *= vC.a; if (a < 0.01) discard; gl_FragColor = vec4(c, a); }`,
+        if (vK > 0.5) c *= vK > 3.5 ? uK * 1.7 : uK;   /* 畫面最後會壓亮度，線和環要亮一點才不會灰灰的 */ a *= vC.a; if (a < 0.01) discard; gl_FragColor = vec4(c * a, vK > 2.5 ? a * 0.2 : a); }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,   /* 顏色先乘好透明度：灰、環、線照蓋上去，3 光和 4 爆閃用加亮的（不會變成灰煙） */
   });
   const m = new THREE.Mesh(geo, mat); geo.instanceCount = 0; m.frustumCulled = false; m.renderOrder = 19; m.raycast = () => {}; m.userData.noInk = m.userData.noPick = true; scene.add(m); return (M.mesh = m);
 }
@@ -31,8 +35,10 @@ function mfxMesh() {
 function mfxAdd(k, x, y, z, o) { if (MFX.list.length < MFX.N) MFX.list.push({ k, x, y, z, dx: 0, dy: 1, dz: 0, vx: 0, vy: 0, vz: 0, w: 0.1, gap: 0, face: 0, drag: 0, al: 1, t: 0, h: fxRandom(), delay: 0, ...o }); }
 const mfxMine = (x, z) => walk.on && !roomSpectator() && Math.hypot(x - walk.x, z - walk.z) < 1.2;
 // 碰到球：kind、q＝打得多好、p＝球的位置、v＝球出去的速度
-function moveFxHit(kind, q, p, v) {
+function moveFxHit(kind, q, p, v, b) {
   if (!MFX.on || !walk.on || LOBBY_MODE) return false;
+  if (MFX.lv === 2) return moveFxHit2(kind, q, p, v, b);   /* 第二版（07-z-move-fx2.js） */
+  MFX.shk = 1;
   const sand = MAPX.kind === 'beach', mine = mfxMine(p.x, p.z), al = mine ? 1 : 0.6, fp = mine && !tpActive(), sp = v.length(), good = clamp((q - 0.3) / 0.6, 0, 1), D = MFX.v.copy(v).normalize(), A = MFX.w.crossVectors(D, Math.abs(D.y) > 0.9 ? MFX.u.set(1, 0, 0) : MFX.up).normalize(), B = MFX.u.crossVectors(D, A), ax = A.x, ay = A.y, az = A.z, bx = B.x, by = B.y, bz = B.z, dx = D.x, dy = D.y, dz = D.z;
   const Z = fp ? 0.58 : mine ? 1.45 : 1;   /* 第三人稱看自己：鏡頭在背後 3 公尺多，畫大一點才看得到；第一人稱就在眼前，縮小才不擋球 */
   const ring = (s0, s1, life, col, a, w, o = {}) => mfxAdd(1, p.x, p.y, p.z, { dx, dy, dz, s0: s0 * Z, s1: s1 * Z, life, col, al: a * al, w, ...o });
@@ -78,7 +84,8 @@ function mfxLand(x, z, k, mine) {
 // 撲出去在地上滑：每滑 16 公分留一小團灰、幾道貼地的線（S＝這個人上一次留灰的位置）
 function mfxSlide(S, x, z, mine) {
   const d = Math.hypot(x - S.x, z - S.z); if (d > 1.5) { S.x = x; S.z = z; return; } if (d < 0.16) return;
-  const ux = (x - S.x) / d, uz = (z - S.z) / d, al = mine ? 1 : 0.6; S.x = x; S.z = z; if (MAPX.kind === 'beach' || FUN.mode === 'dark') return;   /* 沙灘本來就有噴沙和拖痕 */
+  const ux = (x - S.x) / d, uz = (z - S.z) / d, al = mine ? 1 : 0.6; S.x = x; S.z = z; if (FUN.mode === 'dark') return;
+  if (MAPX.kind === 'beach') { mapSandBurst(x, 0.04, z, MAP_LITE ? 6 : 16, 0.6, 1, ux, uz, 1.4, 0.045); return; }   /* 貼到沙上那一大片由 mapSandDive 噴，這裡是滑過去帶起來的 */
   for (let i = 0; i < 2; i++) { const o = (fxRandom() - 0.5) * 0.5, r = 0.1 + 0.07 * fxRandom(); mfxAdd(0, x - uz * o, 0.07, z + ux * o, { vx: ux * 0.8 - uz * o * 2.5, vy: 0.4, vz: uz * 0.8 + ux * o * 2.5, s0: r * 0.6, s1: r * 1.7, life: 0.5, col: '#F6EEE6', al: 0.6 * al, drag: 4 }); }
   const o = (fxRandom() - 0.5) * 0.7; mfxAdd(2, x - uz * o, 0.06, z + ux * o, { dx: ux, dy: 0, dz: uz, vx: ux * 1.5, vz: uz * 1.5, s0: 0.14, s1: 0.3, w: 0.014, life: 0.26, col: '#FFFFFF', al: 0.7 * al, drag: 3 });
 }
@@ -94,6 +101,7 @@ function moveFxAv(av, dt) {
 }
 function moveFxStep(dt) {
   const M = MFX; if (!M.mesh) { if (!M.list.length && !walk.on) return; mfxMesh(); }
+  moveFxBalls(dt);
   if (M.on && walk.on && !LOBBY_MODE && !RP.on) {
     const a = walk.air; if (a && !a.pan) { if (!M.air) { M.air = true; M.y = 0; mfxTakeoff(walk.x, walk.z, clamp((a.vy || 3) / 4.5, 0.5, 1), true); } M.y = Math.max(M.y, a.y); }
     else if (M.air) { M.air = false; if (walk.landT && performance.now() - walk.landT < 120 && M.y > 0.15) mfxLand(walk.x, walk.z, clamp(M.y / 0.8, 0.2, 1), true); }
@@ -106,8 +114,9 @@ function moveFxStep(dt) {
   if (!M.list.length) { M.mesh.visible = false; return; }
   let n = 0; M.list = M.list.filter((q) => {
     if (q.delay > 0) { q.delay -= dt; return true; } q.t += dt; const u = q.t / q.life; if (u >= 1) return false;
+    if (q.fol) { M.v.setFromMatrixPosition(q.fol.matrixWorld); if (q.to) M.v.lerp(M.w.setFromMatrixPosition(q.to.matrixWorld), q.f); q.x = M.v.x; q.y = M.v.y; q.z = M.v.z; }   /* 跟著手走 */
     const f = Math.exp(-q.drag * dt), e = 1 - (1 - u) * (1 - u), s = q.s0 + (q.s1 - q.s0) * e, c = M.col.set(q.col); q.vx *= f; q.vy *= f; q.vz *= f; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
-    const l = Math.hypot(q.dx, q.dy, q.dz) || 1; M.a.setXYZW(n, q.x, q.y, q.z, q.k); M.b.setXYZW(n, q.dx / l, q.dy / l, q.dz / l, q.h); M.c.setXYZW(n, c.r, c.g, c.b, q.al * (q.k === 0 ? (1 - u) * Math.min(1, u * 8) : 1 - u * u)); M.d.setXYZW(n, s, q.k === 1 ? q.w * (1 - 0.5 * u) : q.w, q.gap, q.face); n++; return true;
+    const l = Math.hypot(q.dx, q.dy, q.dz) || 1; q.i = n; M.a.setXYZW(n, q.x, q.y, q.z, q.k); M.b.setXYZW(n, q.dx / l, q.dy / l, q.dz / l, q.h); M.c.setXYZW(n, c.r, c.g, c.b, q.al * (q.k === 0 ? (1 - u) * Math.min(1, u * 8) : 1 - u * u)); M.d.setXYZW(n, s, q.k === 1 ? q.w * (1 - 0.5 * u) : q.w, q.gap, q.face); n++; return true;
   });
   M.mesh.material.uniforms.uK.value = MAPX.kind === 'beach' ? 2.6 : 1.7;   /* 沙灘很亮：線和環要更亮才看得到 */
   M.mesh.geometry.instanceCount = n; M.mesh.visible = n > 0; M.a.needsUpdate = M.b.needsUpdate = M.c.needsUpdate = M.d.needsUpdate = true;
