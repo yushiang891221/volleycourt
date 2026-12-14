@@ -8375,7 +8375,7 @@ function updateWalk(dt) {
     //   12-10 使用者「撲過去動能很大、為了接球停下來、又突然快速滾＝沒有連續感」：撲出去後段只減速到 5.5 成（多跑的扣掉，接得到的範圍不變），倒地一開始就接著這個速度往撲的方向滾、0.6 秒慢慢停（約 0.7～1.1 m）
     if (walk.slideV) { const u = ((walk.down0 || 0.75) - walk.down) / 0.22; if (u >= 0 && u < 1) { const k = 0.6 * (1 - u ** 1.5); vx = walk.slideV[0] * k; vz = walk.slideV[1] * k; } else walk.slideV = null; }   // 魚躍落地滑行：接著撲救最後的速度（6 成）慢慢變慢，滑到腳放下來停
   }
-  else if (walk.air) { vx = walk.air.vx + vx * 0.12; vz = walk.air.vz + vz * 0.12; walk.target = null; }
+  else if (walk.air) { vx = walk.air.vx + vx * 0.12; vz = walk.air.vz + vz * 0.12; walk.target = null; vbAssist(0); /* 攔網碰到的球：還沒落地就看得到落點圈 */ }
   else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; }   // 舉球轉盤開著：腳站住，專心選球路
   else { walk.vel = [vx, vz]; const as0 = vbAssist(mag), as = okOn() ? okMove(mag, dt) : vbManualSetMove(vx, vz) || as0; if (as) { vx += as[0]; vz += as[1]; } }
   if (RoomChat.isOpen) { vx = vz = 0; walk.vel = [0, 0]; }
@@ -10700,7 +10700,9 @@ function realSync() {
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
     try { driveReal(av, dt); } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
     if (av._held && av._held.visible) { avHeldBall(av, av._held.position); av._held.userData.held = true; }   // 手上的球：模型擺好姿勢後放到手掌中間（影子才會在手上）
+    footShAdd(av);   // 腳底貼地的暗影（07-z-foot-shadow.js）
   }
+  footShDone();
 }
 function refreshPeerAppearance(p2) {
   if (!VM.on && ROOM?.snapshot?.flow?.phase === 'pick') vbWarmHeads();   /* 12-13：選位時才收到的外觀，小地圖頭像也先拍好 */
@@ -12297,6 +12299,44 @@ function netTick(dt, now) {
     av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { const S = p2.tsS; if (av._held) avHeldBall(av, p2.ball.position); else if (peerTossDraw(p2, av, dt)) { /* 照拋物線畫好了 */ } else if (p2.tossing && S && S.v) { const h = Math.min(0.25, (performance.now() - S.t) / 1000); p2.ball.position.lerp(S.p.clone().addScaledVector(S.v, h).add(new THREE.Vector3(0, -4.9 * h * h, 0)), 0.6); } else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
     if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
   }
+}
+// ---------------------------------------------------------------- 腳底貼地的暗影
+// 2026-12-14 使用者：「為什麼感覺有點像不是真的站在球場上」→ 比賽中為了順暢會關掉角落陰影（GTAO），腳和地板交接的地方沒有變暗，人像貼上去的。
+//   每個人兩隻腳底各一塊柔邊暗影（照骨頭走，腳抬越高越淡、越糊）＋身體下面一塊很淡的大暗影；全部的人共用一個 InstancedMesh，每格只多畫 1 次。
+//   realSync（07-net.js）擺好姿勢後馬上算，不會慢一格。沙灘（沙會凹下去，影子自己出來）和關燈模式不畫。
+const FOOT_SH = { N: 96, n: 0, mesh: null, p: null, a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), s: new THREE.Vector3(), q: new THREE.Quaternion(), up: new THREE.Vector3(0, 1, 0), m4: new THREE.Matrix4() };
+function footShMesh() {
+  const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+  FOOT_SH.p = new THREE.InstancedBufferAttribute(new Float32Array(FOOT_SH.N * 4), 4).setUsage(THREE.DynamicDrawUsage); geo.setAttribute('aP', FOOT_SH.p);   // 半長、實心半徑、柔邊寬、濃度（公尺）
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: 'attribute vec4 aP; varying vec4 vP; varying vec2 vM; void main(){ vP = aP; vM = position.xz * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[2].xyz)); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec4 vP; varying vec2 vM; void main(){ float d = length(vec2(vM.x, max(0.0, abs(vM.y) - vP.x))); float k = 1.0 - clamp((d - vP.y) / vP.z, 0.0, 1.0); gl_FragColor = vec4(0.0, 0.0, 0.0, vP.w * k * k * (3.0 - 2.0 * k)); }',
+    transparent: true, depthWrite: false, ...FLOOR_PO,
+  });
+  const m = new THREE.InstancedMesh(geo, mat, FOOT_SH.N); m.frustumCulled = false; m.renderOrder = 4; m.raycast = () => {}; m.userData.noInk = m.userData.noPick = true; m.count = 0;   // 比腳下的圈圈晚畫：圈圈上也看得到影子
+  scene.add(m); return (FOOT_SH.mesh = m);
+}
+// 一塊：中心 (x, z)、朝 (dx, dz)、半長 L、實心半徑 r、柔邊 e、濃度 k
+function footShPut(x, z, dx, dz, L, r, e, k) {
+  const F = FOOT_SH; if (k < 0.01 || F.n >= F.N) return;
+  F.q.setFromAxisAngle(F.up, Math.atan2(dx, dz)); F.m4.compose(F.c.set(x, 0.0155, z), F.q, F.s.set((r + e) * 2, 1, (L + r + e) * 2));
+  F.mesh.setMatrixAt(F.n, F.m4); F.p.setXYZW(F.n, L, r, e, k); F.n++;
+}
+function footShAdd(av) {
+  const B = av.real && av.real.B; if (!B || !B.foot_l || !B.ball_l || !B.pelvis || !B.spine_03 || MAPX.kind === 'beach' || FUN.mode === 'dark') return;
+  const F = FOOT_SH, A = F.a, C = F.b; if (!F.mesh) footShMesh();
+  for (const s of ['_l', '_r']) {
+    A.setFromMatrixPosition(B['foot' + s].matrixWorld); C.setFromMatrixPosition(B['ball' + s].matrixWorld);
+    const dx = C.x - A.x, dz = C.z - A.z, n = Math.hypot(dx, dz) || 1, h = Math.max(0, Math.min(C.y - 0.046, A.y - 0.1));   // h＝鞋底離地多高
+    footShPut(A.x + dx * 0.5 + dx / n * 0.02, A.z + dz * 0.5 + dz / n * 0.02, dx, dz, Math.min(n, 0.2) * 0.5 + 0.04, 0.03, 0.055 + h * 0.5, 0.72 * Math.exp(-h * 9));
+  }
+  A.setFromMatrixPosition(B.pelvis.matrixWorld); C.setFromMatrixPosition(B.spine_03.matrixWorld);
+  const dx = C.x - A.x, dz = C.z - A.z, L = Math.hypot(dx, dz), low = clamp((0.7 - A.y) / 0.45, 0, 1);   // 趴下、倒地：身體離地近，影子變濃
+  footShPut(A.x + dx * 0.5, A.z + dz * 0.5, dx, dz, L * 0.5 + low * 0.15, 0.06, 0.5 - low * 0.2, (0.3 + low * 0.3) * clamp(1 - (A.y - 1.15) / 1.1, 0.25, 1));
+}
+function footShDone() {
+  const F = FOOT_SH; if (!F.mesh) return;
+  F.mesh.count = F.n; F.mesh.visible = F.n > 0; if (F.n) { F.mesh.instanceMatrix.needsUpdate = true; F.p.needsUpdate = true; } F.n = 0;
 }
 // ---- 道具模式（2026-12-07 使用者）：自訂房間房主選「道具」。每一球每人隨機拿 1 個（AI 也有）；死球（有人得分）就整個重來：手上、場上、飛行中的道具全部清掉再重抽
 //   道具模式球速一律「很慢」＝最慢那檔（IT_TS；12-08 使用者：不然節奏太快沒機會用道具），房主設定的球速鎖住；AI 不會一開球就丟，等對面要接球的時候才丟（itAiTick）
@@ -18545,13 +18585,14 @@ function vbTruePos(b) { return b.err ? b.m.position.clone().add(b.err) : b.m.pos
 function vbAssist(inputMag) {
   VB.target = null;
   if (TUT_COACH.drill || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;   // 專項要自行判讀球路與移位
-  if (walk.air || walk.hold || walk.sit) return null;
+  if (walk.hold || walk.sit) return null;
   const ct = vbCourt(); if (!ct) return null;
   const sg = Math.sign(ct.lx) || 1; let best = null;
   for (const b of balls) {
     /* 12-07 使用者：攔網 touch 過的球沒有落點提示、很難抓去哪接 → 攔網碰過的球（自己攔到的也算，攔網不算一次觸球）整個半場都提示，不自動帶身體 */
-    const blk = (b.blkT && performance.now() - b.blkT < 5000) || b.lk === 'block';
-    if (b.rest > 0.3 || (b.mine && !blk) || (b.setT && performance.now() - b.setT < 4000)) continue;
+    /* 12-14 使用者：TOUCH OUT 的球都沒有落點 → 舉球後 4 秒內不畫的規則也擋到攔網碰過的球（舉球到攔網不到 2 秒）；最後一下是攔網就照畫，攔完又舉起來的照舊不畫。自己攔完還在空中也先畫出來 */
+    const blk = b.lk === 'block' || (b.blkT && performance.now() - b.blkT < 5000 && !(b.setT > b.blkT));
+    if (b.rest > 0.3 || (!blk && (b.mine || walk.air || (b.setT && performance.now() - b.setT < 4000)))) continue;
     const bp = vbTruePos(b), keep = VB.target && VB.target.b === b, [cl] = toLocalOf(ct.c, bp.x, bp.z); if (Math.sign(cl) !== sg) b.oppT = performance.now();   /* keep：已經在提示的球，門檻放寬一點才消失（不會在邊界閃） */
     if (!blk && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) continue;
     const pr = vbPredict(bp, b.v, 0.8); if (!pr || pr.t > (blk ? 5 : keep ? 4.2 : 3.5)) continue;
@@ -18560,7 +18601,7 @@ function vbAssist(inputMag) {
     if (!best || pr.t < best.t) best = { ...pr, b, d, fast: b.v.length() > 14 };
   }
   VB.target = best;
-  if (!best || !VB.assist || best.d > 4.3) return null;   /* 遠的球只畫圈，不把人帶過去 */
+  if (!best || !VB.assist || walk.air || best.d > 4.3) return null;   /* 遠的球只畫圈，不把人帶過去 */
   const [fx, fz] = vbFwd(), pr2 = vbPredict(vbTruePos(best.b), best.b.v, vbRecvHy()) || best, sx = pr2.x - fx * RECV_PLAT.fwd, sz = pr2.z - fz * RECV_PLAT.fwd, dx = sx - walk.x, dz = sz - walk.z, d = Math.hypot(dx, dz);   /* 12-10：球到前臂平台那個高度時，落在平台上（以前球到 0.8 m 時在身體前 0.45 m＝胸口前面） */
   if (d < 0.08) return null;
   const sp = Math.min(1.3, d * 3) * (inputMag > 0.01 ? 0.5 : 1);
