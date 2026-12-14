@@ -82,6 +82,9 @@ const AVP = {
   rkSideBack: { sh: [[-1.2, 1.3], [-0.9, 0.2]], el: [0.9, 0.8], hip: [0.6, 0.4], kn: [1.0, 0.7], sp: 0.3, tw: 0.7, arm: 0 },
   rkSideFollow: { sh: [[-1.5, -0.6], [-0.6, 0.3]], el: [0.6, 0.9], hip: [0.5, 0.5], kn: [0.9, 0.9], sp: 0.3, tw: -0.6, arm: 0 },
 };
+// 12-14 使用者「躬身不夠久」：swUp＝手往上甩時身體就開始往後彎；airLead＝手肘往前帶時身體和腿還是弓的，碰到球才收
+AVP.swUp = { ...AVP.takeoff, hip: [-0.16, -0.08], kn: [0.6, 0.45], sp: -0.16, head: [-0.2, 0.2] };
+AVP.airLead = { ...AVP.spikeElbow, hip: [-0.55, -0.34], kn: [1.65, 1.3], sp: -0.4, tw: -0.7, head: [-0.1, 0.7] };
 AVP.gndUp = { ...AVP.airUp, hip: [-0.18, 0.12], kn: [1.3, 0.95], hab: [0, 0], sp: -0.3 };   // 站在地上拉弓（教練、沒跳就揮）：腿不往後勾，跟以前一樣
 function avMix(a, b, t) {
   t = clamp(t, 0, 1); const L = (x, y) => x + (y - x) * t, ha = a.hab || [0, 0], hb = b.hab || [0, 0];

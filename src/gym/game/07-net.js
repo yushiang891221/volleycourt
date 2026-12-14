@@ -849,17 +849,21 @@ const AVP = {
   rkSideBack: { sh: [[-1.2, 1.3], [-0.9, 0.2]], el: [0.9, 0.8], hip: [0.6, 0.4], kn: [1.0, 0.7], sp: 0.3, tw: 0.7, arm: 0 },
   rkSideFollow: { sh: [[-1.5, -0.6], [-0.6, 0.3]], el: [0.6, 0.9], hip: [0.5, 0.5], kn: [0.9, 0.9], sp: 0.3, tw: -0.6, arm: 0 },
 };
+// 12-14 使用者「躬身不夠久」：swUp＝手往上甩時身體就開始往後彎；airLead＝手肘往前帶時身體和腿還是弓的，碰到球才收
+AVP.swUp = { ...AVP.takeoff, hip: [-0.16, -0.08], kn: [0.6, 0.45], sp: -0.16, head: [-0.2, 0.2] };
+AVP.airLead = { ...AVP.spikeElbow, hip: [-0.55, -0.34], kn: [1.65, 1.3], sp: -0.4, tw: -0.7, head: [-0.1, 0.7] };
 AVP.gndUp = { ...AVP.airUp, hip: [-0.18, 0.12], kn: [1.3, 0.95], hab: [0, 0], sp: -0.3 };   // 站在地上拉弓（教練、沒跳就揮）：腿不往後勾，跟以前一樣
 // 會碰到球的姿勢：球靠近時手臂自動伸過去（avTouch）。spike＝右手、set＝雙手、bump＝雙手前臂、block＝雙手
-for (const [k, t] of Object.entries({ setReady: 'set', setPush: 'set', setBack: 'set', setBackReady: 'set', bump: 'bump', bumpStand: 'bump', bumpHit: 'bump', airUp: 'spike', gndUp: 'spike', airHang: 'spike', spikeElbow: 'spike', spikeHit: 'spike', block: 'block' })) AVP[k].touch = t;
+for (const [k, t] of Object.entries({ setReady: 'set', setPush: 'set', setBack: 'set', setBackReady: 'set', bump: 'bump', bumpStand: 'bump', bumpHit: 'bump', airUp: 'spike', gndUp: 'spike', airHang: 'spike', airLead: 'spike', spikeElbow: 'spike', spikeHit: 'spike', block: 'block' })) AVP[k].touch = t;
 // 有分慣用手的動作（2026-12-14 使用者：可以選左撇子，身體轉向也要不一樣）：表裡都是右撇子的樣子，左撇子在 avDrive 整個左右對調
-for (const k of ['approach', 'takeoff', 'swBack', 'swLow', 'bowOpen', 'airHang', 'airUp', 'gndUp', 'spikeElbow', 'spikeHit', 'spikeFollow', 'jsPrep', 'jsToss', 'jsWatch', 'jsShufR', 'jsShufL', 'jsStepL', 'jsStepR', 'tossDip', 'serveToss']) AVP[k].hd = 1;
+for (const k of ['approach', 'takeoff', 'swBack', 'swLow', 'swUp', 'airLead', 'bowOpen', 'airHang', 'airUp', 'gndUp', 'spikeElbow', 'spikeHit', 'spikeFollow', 'jsPrep', 'jsToss', 'jsWatch', 'jsShufR', 'jsShufL', 'jsStepL', 'jsStepR', 'tossDip', 'serveToss']) AVP[k].hd = 1;
 function avMix(a, b, t) {
   t = clamp(t, 0, 1); const L = (x, y) => x + (y - x) * t, ha = a.hab || [0, 0], hb = b.hab || [0, 0];
   return { sh: [0, 1].map((i) => [L(a.sh[i][0], b.sh[i][0]), L(a.sh[i][1], b.sh[i][1])]), el: [0, 1].map((i) => L(a.el[i], b.el[i])), hip: [0, 1].map((i) => L(a.hip[i], b.hip[i])), kn: [0, 1].map((i) => L(a.kn[i], b.kn[i])), hab: [0, 1].map((i) => L(ha[i], hb[i])), shr: [0, 1].map((i) => L(a.shr?.[i] || 0, b.shr?.[i] || 0)), ankle: [0, 1].map(i => L(a.ankle?.[i] || 0, b.ankle?.[i] || 0)), head: [0, 1].map(i => L(a.head?.[i] || 0, b.head?.[i] || 0)), lean: L(a.lean || 0, b.lean || 0), sp: L(a.sp, b.sp), tw: L(a.tw || 0, b.tw || 0), arm: L(a.arm ?? 1, b.arm ?? 1), gait: L(a.gait ?? 1, b.gait ?? 1), shy: [0, 1].map((i) => L((a.shy || [0, 0])[i], (b.shy || [0, 0])[i])), touch: t < 0.5 ? a.touch || b.touch : b.touch || a.touch, palm: (t < 0.5 ? a : b).palm, hd: a.hd || b.hd };
 }
-// 攻擊起跳後的空中動作：t＝離地幾秒。自己第三人稱、別人、電腦、重播都用這個。擊球最高點約 0.45 秒：0.33 秒弓拉開，之後到打之前慢慢再拉開一點（制空）
-const AIR_K = [[0, 'swBack'], [0.07, 'swLow'], [0.15, 'takeoff'], [0.23, 'bowOpen'], [0.33, 'airUp'], [0.58, 'airHang']];
+// 攻擊起跳後的空中動作：t＝離地幾秒。自己第三人稱、別人、電腦、重播都用這個。擊球最高點約 0.45 秒
+//   12-14 使用者「躬身不夠久」：弓提早在 0.2 秒就拉開（以前 0.33），之後到打之前都撐著、慢慢再拉開一點（制空）
+const AIR_K = [[0, 'swBack'], [0.045, 'swLow'], [0.1, 'swUp'], [0.145, 'bowOpen'], [0.2, 'airUp'], [0.45, 'airHang']];
 function avAirPose(t) {
   let i = 0; while (i < AIR_K.length - 2 && t >= AIR_K[i + 1][0]) i++;
   const [ta, a] = AIR_K[i], [tb, b] = AIR_K[i + 1], u = clamp((t - ta) / (tb - ta), 0, 1), P = avMix(AVP[a], AVP[b], i === 0 || i === AIR_K.length - 2 ? u * (2 - u) : u);

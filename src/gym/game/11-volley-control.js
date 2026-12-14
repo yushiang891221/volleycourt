@@ -2496,6 +2496,19 @@ function vbApproachK() {
 // 空中：雙手由後往前往上甩 → 拉弓躬身 → 制空（時間表在 07-net.js avAirPose）
 function vbAirPose() { if (walk.air && walk.air.swung && !walk.charge && !(walk.swing && !walk.swing.done)) return AVP.spikeFollow;   /* 揮完手：收手等落地；又按住蓄力或再揮一次才重新拉弓 */
   return avAirPose(walk.air ? walk.air.t : 1); }
+// 揮臂第一段（手肘先帶）做到哪 0～1。12-14 使用者「躬身不夠久」：以前一放開就收弓、0.14 秒內手肘帶完，再等球來 → 改成看球還要多久到手邊，剩 0.08 秒才開始帶，之前都撐著弓。只影響畫面，打到球的時機照舊
+const LEAD_T = 0.08;
+function vbLeadK(s) {
+  const H = vbHand(), A = walk.air || {}; let tc = null;
+  for (const b of balls) {
+    if (b.rest > 0.3 || (VM.on && (b.floorHit || !vbOwnSide(b)))) continue;
+    const d = b.m.position.clone().sub(H), k = VB.ts || 1, v = new THREE.Vector3(b.v.x * k - (A.vx || 0), b.v.y * k - (A.vy || 0), b.v.z * k - (A.vz || 0));   // 球相對於手的速度
+    if (d.length() > 2.6) continue;
+    const t = clamp(-d.dot(v) / Math.max(0.01, v.lengthSq()), 0, 0.6); if (tc == null || t < tc) tc = t;
+  }
+  const want = tc == null ? (s.t - 0.1) / 0.14 : 1 - tc / LEAD_T;   // 附近沒有球（揮空）：跟以前差不多
+  return (s.lead = Math.max(s.lead || 0, clamp(Math.max(want, (s.t - 0.5) / 0.1), 0, 1)));   // 只往前不倒退；最慢 0.6 秒一定會揮
+}
 function myAvPose() {
   if (walk.emote?.keyframes) return [emoKeySample(walk.emote.k, (performance.now() - walk.emote.t0) / 1000, walk.emote.dir).pose, 1];
   const fast = 0.55, k = 0.3, game = VM.on || VB.npc;
@@ -2505,7 +2518,7 @@ function myAvPose() {
   if (walk.air && walk.air.block) return [avBlockPose(walk.blkShift || 0), fast];   // 攔網：雙手跟著滑鼠往左右移
   if (walk.swing) {   // 揮臂：還沒碰到球＝拉弓；碰到之後 0.07 秒是擊球那一下、接著收到身體另一側
     const s2 = walk.swing; if (s2.dump) return [s2.done ? AVP.setPush : AVP.setReady, fast];   // 舉球員吊球：雙手在額頭上方準備、碰到就往外推
-    if (!s2.done) { const base = walk.air ? vbAirPose() : avMix(AVP.idle, AVP.gndUp, 0.85); return [walk.air ? avMix(base, AVP.spikeElbow, Math.min(1, s2.t / 0.14)) : base, fast]; }   /* 按下揮臂到碰到球之間：手肘先往前帶（2026-11-25 使用者：手肘先帶、再依序甩出去） */
+    if (!s2.done) { const base = walk.air ? vbAirPose() : avMix(AVP.idle, AVP.gndUp, 0.85); return [walk.air ? avMix(base, AVP.airLead, vbLeadK(s2)) : base, fast]; }   /* 按下揮臂到碰到球之間：手肘先往前帶（2026-11-25 使用者：手肘先帶、再依序甩出去） */
     const e2 = s2.t - s2.doneT; return [e2 < 0.07 ? AVP.spikeHit : avMix(AVP.spikeHit, AVP.spikeFollow, (e2 - 0.07) / 0.2), 0.6];
   }
   if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && !walk.jumpPrep && walk.jserve.t < JS_REL + 0.4) return [avTossPose(walk.jserve.t, JS_REL, !walk.jserve.spin), 0.6];   // 新發球：只有拋球這一下是固定動作，拋完自己跑
