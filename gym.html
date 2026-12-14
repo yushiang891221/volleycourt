@@ -8748,7 +8748,7 @@ let pose = 'hold';
 const FP_CUP = { w: 0, c: new THREE.Vector3(), open: 0, ball: null, ballT: 0, w0: 0 };   // 舉球迎球的程度（給 js/fp-arms.js：手直接跟著球、不平滑）
 const _w1 = new THREE.Vector3(), _w2 = new THREE.Vector3(), _w0 = new THREE.Vector3();
 const _ikD = new THREE.Vector3(), _ikP = new THREE.Vector3();
-const FP_H5D = new THREE.Vector3(0, -0.085, 0);
+const FP_H5D = new THREE.Vector3(0, -0.085, 0), FP_UP = new THREE.Vector3(0, 1, 0);
 const FP_PIV = new THREE.Vector3(0, -0.27, 0.06), _tiltQ = new THREE.Quaternion(), _tiltE = new THREE.Euler();   // 轉平台的軸心：兩肩中間
 function fpElbow(arm, c) {
   const shP = arm.sh || (arm.sh = new THREE.Vector3(FP_SH[0] * arm.side, FP_SH[1], FP_SH[2])), E = arm.el || (arm.el = new THREE.Vector3());
@@ -8832,8 +8832,8 @@ function applyPose(dt, snap) {
       tgt = two ? { ...tgt0, w: [_npO.x + sx * 0.115, _npO.y - 0.1, _npO.z + 0.07], e: [_npO.x + sx * 0.26, _npO.y - 0.46, _npO.z * 0.45], f: [-sx * 0.12, 0.3, -0.95], n: [-sx * 0.62, 0.74, -0.25], c: 0.35 }
         : { ...tgt0, w: [_npO.x - 0.02, _npO.y - 0.145, _npO.z + 0.085], e: [_npO.x - 0.16, _npO.y - 0.5, _npO.z * 0.45], f: [0.06, 0.12, -0.99], n: [0.05, 0.98, 0.15], c: 0.3 }; }
     const H5 = pose === 'hi5' && EMO.mine && EMO.mine.w > 0.01 ? EMO.mine : null, h5 = H5 && H5[arm.side < 0 ? 'l' : 'r'];
-    if (h5) { hands.worldToLocal(_npO.copy(h5.p).addScaledVector(h5.n, -(0.016 + H5.back)).add(FP_H5D)); hands.worldToLocal(_npW.copy(h5.p).add(h5.n)).sub(hands.worldToLocal(_npL.copy(h5.p))); const L5 = (a, b) => a + (b - a) * H5.w;
-      tgt = { ...tgt0, w: [L5(tgt0.w[0], _npO.x), L5(tgt0.w[1], _npO.y), L5(tgt0.w[2], _npO.z)], n: [_npW.x, _npW.y, _npW.z] }; }
+    if (h5) { hands.worldToLocal(_npO.copy(h5.p).addScaledVector(h5.n, -(0.038 + H5.back)).add(FP_H5D)); hands.worldToLocal(_w1.copy(h5.p).addScaledVector(h5.n, 0.12).add(FP_UP)).sub(hands.worldToLocal(_npL.copy(h5.p))); hands.worldToLocal(_npW.copy(h5.p).add(h5.n)).sub(hands.worldToLocal(_npL.copy(h5.p))); const L5 = (a, b) => a + (b - a) * H5.w;
+      tgt = { ...tgt0, w: [L5(tgt0.w[0], _npO.x), L5(tgt0.w[1], _npO.y), L5(tgt0.w[2], _npO.z)], f: [_w1.x, _w1.y, _w1.z], n: [_npW.x, _npW.y, _npW.z] }; }
     if (!arm.cur || snap) arm.cur = { e: V3(tgt.e), w: V3(tgt.w), f: V3(tgt.f).normalize(), n: V3(tgt.n).normalize(), c: tgt.c };
     const c = arm.cur;
     // 按住 V 轉手臂平台（照參考圖：球在哪一側就壓低那一側的肩膀）：整個上半身連肩膀一起轉（往那側轉＋那側肩膀往下），
