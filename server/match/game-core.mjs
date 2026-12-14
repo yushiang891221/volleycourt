@@ -236,7 +236,7 @@ export function createGameCore(S = {}) {
     return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
   }
   function inside(poly) { if (state.building.poly) return poly.every(([x, z]) => pip(x, z, state.building.poly) || nearestEdge(x, z, state.building.poly).d < 0.05); const { L, W } = state.building; return poly.every(([x, z]) => Math.abs(x) <= L / 2 + 0.03 && Math.abs(z) <= W / 2 + 0.03); }
-  const ARENA_X = 26, ARENA_Z = 21, ARENA_R = 5;
+  const ARENA_X = 23.5, ARENA_Z = 18.5, ARENA_R = 5;
   const ARENA_HIDE = new Set(['water', 'clock', 'plant', 'camera', 'speaker', 'bins']);
   function arenaClamp(x, z, pad = 0.45) {
     const X = ARENA_X - pad, Z = ARENA_Z - pad, r = ARENA_R - pad * 0.5; x = clamp(x, -X, X); z = clamp(z, -Z, Z);

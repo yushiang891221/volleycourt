@@ -2,7 +2,7 @@
 // 跟沙灘同一套做法（03-z-map-scene.js）：球館資料照舊，只藏起來換景；球沒有牆、沒有天花板（BALL_OPEN.on），落地照室內彈（BALL_OPEN.sand＝false）。
 // 省效能：看台、觀眾、屋頂都不吃場上的燈——亮度直接算進顏色（離球場越遠越暗），整個場景不到 20 次繪製；觀眾是一排一排的貼圖，不是一個一個的人。
 const ARENA = { mat: null, mirror: null, lampMirror: null, board: null, ribbon: null, roof: null, key: '', t: 0 };
-const ARENA_X = 26, ARENA_Z = 21, ARENA_R = 5;   // 場邊擋板的位置（半長、半寬、轉角半徑）：端線外 17 m、邊線外 16.5 m（2026-12-14 使用者：「觀眾席距離再遠一點」，原本 10 m）
+const ARENA_X = 23.5, ARENA_Z = 18.5, ARENA_R = 5;   // 場邊擋板的位置（半長、半寬、轉角半徑）：端線外 14.5 m、邊線外 14 m（2026-12-14 使用者：原本 10 m「再遠一點」→ 17 m「太遠了，回來一點點」）
 const ARENA_HIDE = new Set(['water', 'clock', 'plant', 'camera', 'speaker', 'bins']);   // 掛牆上的、走道上的擺設收起來；計分板、長椅、球車留著
 const ARENA_C = { navy: '#0E1A33', red: '#E4532B', teal: '#17B3A3', sun: '#FFC53A', cream: '#FFF4DF' };
 // 人走得到擋板前面（轉角是圓的）
@@ -124,9 +124,9 @@ function arenaMatTex() {
   t.anisotropy = Math.min(MAP_LITE ? 4 : 8, t.anisotropy); return t;
 }
 function arenaFloor() {
-  const w = ARENA_X * 2 + 1, d = ARENA_Z * 2 + 1, geo = new THREE.PlaneGeometry(w, d, 53, 43), P = geo.attributes.position, U = geo.attributes.uv, C = new Float32Array(P.count * 3);
+  const w = ARENA_X * 2 + 1, d = ARENA_Z * 2 + 1, geo = new THREE.PlaneGeometry(w, d, 48, 38), P = geo.attributes.position, U = geo.attributes.uv, C = new Float32Array(P.count * 3);
   for (let i = 0; i < P.count; i++) {
-    const x = P.getX(i), z = P.getY(i), out = Math.hypot(Math.max(0, Math.abs(x) - 12.5), Math.max(0, Math.abs(z) - 9)), k = 0.1 + 0.9 / (1 + Math.pow(out / 6.5, 2.4));
+    const x = P.getX(i), z = P.getY(i), out = Math.hypot(Math.max(0, Math.abs(x) - 12.5), Math.max(0, Math.abs(z) - 9)), k = 0.1 + 0.9 / (1 + Math.pow(out / 5.6, 2.4));
     const edge = Math.min(ARENA_X - Math.abs(x), ARENA_Z - Math.abs(z)), n = k * (edge < 0.9 ? 0.6 : 1);   // 擋板腳邊比較暗
     C[i * 3] = C[i * 3 + 1] = C[i * 3 + 2] = n; U.setXY(i, x / ARENA_MAT, z / ARENA_MAT);
   }
