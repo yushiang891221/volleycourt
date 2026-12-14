@@ -268,7 +268,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   {
     const TOUCH_DEF = {};   // 12-08 管理平台「手機按鍵」存的全體預設（在 852×393 畫面量的位移，格式同下）；{}＝照 style.css。玩家自己調過的那顆按鍵以玩家的為準
     const KEY = 'vb.touchLayout2', load = () => { let L = {}; try { L = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (er) { L = {}; } return Object.assign(JSON.parse(JSON.stringify(TOUCH_DEF)), L); };
-    // 12-14 使用者「手機接球改成最大的那個按鈕」：預設位置換了（接、扣對調）。以前自己拖過位置的人（存檔沒有 _v）照他原本的，不然沒拖過的鍵會跑到他擺的鍵上面；按「重設」＝換成新的
+    // 12-14 使用者「手機接球改成最大的那個按鈕」：預設位置換了（接最大、左攔、中扣、上舉）。以前自己拖過位置的人（存檔沒有 _v）照他原本的，不然沒拖過的鍵會跑到他擺的鍵上面；按「重設」＝換成新的
     const oldPos = () => { const L = load(); return !L._v && Object.values(L).some((v) => Array.isArray(v) && v[0] != null); };
     const save = (L) => { if (!oldPos()) L._v = 2; try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (er) { /* ignore */ } };
     const apply = () => { const L = load(); document.body.classList.toggle('bump-big', !oldPos()); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act] || []; if (v[0] != null) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } if (v[2] && v[2] !== 1) b.style.setProperty('--k', v[2]); else b.style.removeProperty('--k'); } };

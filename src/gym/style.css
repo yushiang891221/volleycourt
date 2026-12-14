@@ -1167,11 +1167,13 @@ body.touch-ui .joy:not(.live) { opacity: 0; pointer-events: none; }
   body.touch-ui .vpad button.tb-pass { --dx: calc(var(--pad-u) * -3.2); --dy: calc(var(--pad-u) * .15); }
   body.touch-ui .vpad button.tb-jump { --dx: calc(var(--pad-u) * -1.02); --dy: calc(var(--pad-u) * -2.46); --s: calc(var(--pad-u) * .82); }   /* 12-08 使用者：「跳」要留著，放扣的上方偏左 */
 }
-/* 12-14 使用者「手機接球改成最大的那個按鈕」：接和扣對調——接在右下最大顆，扣到它左邊（比舉、攔大一點）
+/* 12-14 使用者「手機接球改成最大的那個按鈕」：接在右下最大顆；繞著它一圈：左邊最遠＝攔、中間＝扣（大一點）、上面＝舉
    自己發球時（.vpad.srv）右下最大顆照舊是「發」，拋完到打出去都不換，手指不用移；自己調過按鍵位置的人（沒有 .bump-big）照他原本的 */
 @media (orientation: landscape) {
   body.touch-ui.bump-big .vpad:not(.srv) button.tb-bump { --dx: 0px; --dy: 0px; --s: calc(var(--pad-u) * 1.7); }
-  body.touch-ui.bump-big .vpad:not(.srv) button.tb-spike { --dx: calc(var(--pad-u) * -2.08); --dy: calc(var(--pad-u) * .12); --s: calc(var(--pad-u) * 1.25); }
+  body.touch-ui.bump-big .vpad:not(.srv) button.tb-spike { --dx: calc(var(--pad-u) * -1.42); --dy: calc(var(--pad-u) * -1.2); --s: calc(var(--pad-u) * 1.25); }
+  body.touch-ui.bump-big .vpad button.tb-set { --dx: calc(var(--pad-u) * .19); --dy: calc(var(--pad-u) * -1.82); }
+  body.touch-ui.bump-big .vpad button.tb-block { --dx: calc(var(--pad-u) * -2.13); --dy: calc(var(--pad-u) * .15); }
 }
 /* 12-08 使用者在調整頁擺的道具鍵（852×393 畫面：中心 684,43、直徑 70）：跟右邊按鍵一樣用畫面高度算，靠右對齊 */
 body.touch-ui #fun-items.phone { left: calc(100vw - 51.65vh); top: 2vh; }
@@ -1208,8 +1210,10 @@ body.one-key.touch-ui .vpad button.tb[data-fb="bad"] { box-shadow: 0 0 0 6px rgb
   body.one-key.touch-ui .vpad button.tb-bump { --dx: calc(var(--pad-u) * -1.95); --dy: calc(var(--pad-u) * .2); }
   body.one-key.touch-ui .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.5); --dy: calc(var(--pad-u) * -1.35); }
   body.one-key.touch-ui .vpad button.tb-block { --dx: calc(var(--pad-u) * .1); --dy: calc(var(--pad-u) * -1.8); }
-  body.one-key.touch-ui.bump-big .vpad:not(.srv) button.tb-bump { --dx: 0px; --dy: 0px; --s: calc(var(--pad-u) * 1.7); }   /* 12-14 使用者：接＝最大顆，跟扣對調 */
-  body.one-key.touch-ui.bump-big .vpad:not(.srv) button.tb-spike { --dx: calc(var(--pad-u) * -1.95); --dy: calc(var(--pad-u) * .2); --s: calc(var(--pad-u) * 1.3); }
+  body.one-key.touch-ui.bump-big .vpad:not(.srv) button.tb-bump { --dx: 0px; --dy: 0px; --s: calc(var(--pad-u) * 1.7); }   /* 12-14 使用者：接＝最大顆，左邊攔、中間扣、上面舉 */
+  body.one-key.touch-ui.bump-big .vpad:not(.srv) button.tb-spike { --dx: calc(var(--pad-u) * -1.5); --dy: calc(var(--pad-u) * -1.35); --s: calc(var(--pad-u) * 1.3); }
+  body.one-key.touch-ui.bump-big .vpad button.tb-set { --dx: calc(var(--pad-u) * .1); --dy: calc(var(--pad-u) * -1.8); }
+  body.one-key.touch-ui.bump-big .vpad button.tb-block { --dx: calc(var(--pad-u) * -1.95); --dy: calc(var(--pad-u) * .2); }
 }
 body.one-key .walk-ui.tp .mp-tag:not(.mp-shout), body.one-key .mp-tag:not(.mp-shout) { width: 84px; font-size: 9px; padding: 1px 5px; opacity: .75; }   /* 名牌縮小，不擋到人和球 */
 /* 扣、舉瞄準：四個箭頭＝可以往哪滑，小白點＝現在瞄哪裡（地上的圈跟著動） */
