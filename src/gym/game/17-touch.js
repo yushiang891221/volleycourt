@@ -268,8 +268,10 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   {
     const TOUCH_DEF = {};   // 12-08 管理平台「手機按鍵」存的全體預設（在 852×393 畫面量的位移，格式同下）；{}＝照 style.css。玩家自己調過的那顆按鍵以玩家的為準
     const KEY = 'vb.touchLayout2', load = () => { let L = {}; try { L = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (er) { L = {}; } return Object.assign(JSON.parse(JSON.stringify(TOUCH_DEF)), L); };
-    const save = (L) => { try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (er) { /* ignore */ } };
-    const apply = () => { const L = load(); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act] || []; if (v[0] != null) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } if (v[2] && v[2] !== 1) b.style.setProperty('--k', v[2]); else b.style.removeProperty('--k'); } };
+    // 12-14 使用者「手機接球改成最大的那個按鈕」：預設位置換了（接、扣對調）。以前自己拖過位置的人（存檔沒有 _v）照他原本的，不然沒拖過的鍵會跑到他擺的鍵上面；按「重設」＝換成新的
+    const oldPos = () => { const L = load(); return !L._v && Object.values(L).some((v) => Array.isArray(v) && v[0] != null); };
+    const save = (L) => { if (!oldPos()) L._v = 2; try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (er) { /* ignore */ } };
+    const apply = () => { const L = load(); document.body.classList.toggle('bump-big', !oldPos()); for (const b of pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act] || []; if (v[0] != null) { b.style.setProperty('--dx', v[0] + 'px'); b.style.setProperty('--dy', v[1] + 'px'); } else { b.style.removeProperty('--dx'); b.style.removeProperty('--dy'); } if (v[2] && v[2] !== 1) b.style.setProperty('--k', v[2]); else b.style.removeProperty('--k'); } };
     apply(); window.vbTouchLayoutApply = apply;   /* 設定 → 控制（手機）用 */
     const eb = document.createElement('button'); eb.type = 'button'; eb.className = 'tlay'; eb.id = 'tlay'; eb.hidden = true; eb.textContent = '調整按鍵'; $('tmenu').after(eb);
     const bar = document.createElement('div'); bar.className = 'tlay-bar'; bar.hidden = true; bar.innerHTML = '<span>拖曳移位置・點一顆調大小</span><label class="tlay-size"><b data-l="name">全部</b><input type="range" min="70" max="160" step="5" value="100" aria-label="按鍵大小"><output>100%</output></label><button type="button" data-l="all">全部</button><button type="button" data-l="reset">重設</button><button type="button" data-l="done">完成</button>'; $('tmenu').after(bar);
@@ -358,6 +360,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
         const gone = !!ph && ph.k === 'serve' && a !== 'spike', main = !!ph && ph.main === a, lit = !ph || main || ph.lit.includes(a) || a === hot;
         b.classList.toggle('tgone', gone); b.classList.toggle('tmain', main && !gone); b.classList.toggle('tdim', !lit && !gone);
       }
+      pad.classList.toggle('srv', !!ph && ph.k === 'serve');
       btn.pass.hidden = !(walk.hold && !VM.on);
     }
   };
@@ -378,7 +381,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
      只在比賽（VM）裡作用；練習、閒逛、調整按鍵時全部照舊 */
   function touchPhase() {
     if (!VM.on || roomSpectator() || document.body.classList.contains('tb-edit')) return null;
-    if (walk.hold) return { k: 'serve', main: 'spike', lit: [] };
+    if (walk.hold || (walk.jserve && !walk.jserve.hit)) return { k: 'serve', main: 'spike', lit: [] };   // 12-14：拋完到打出去也算發球，「發」留在原地（不然手指下面會變成「接」，球打不出去）
     const me = vmTeamOf(vmMe());
     const net = () => { const ct = vbCourt(); return !!ct && Math.abs(ct.lx) < 1.6; };
     const recv = (blk) => ({ k: blk ? 'recvN' : 'recv', main: 'bump', lit: blk ? ['set', 'block'] : ['set'] });

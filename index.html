@@ -44,7 +44,7 @@
 <link rel="stylesheet" href="css/lobby-ranked.css?v=1211e">
 <link rel="stylesheet" href="css/title-screen.css?v=1214a"><!-- 12-14 開始畫面：左球館右沙灘、第一人稱 -->
   <script type="importmap">{"imports":{"three":"/js/vendor/three-0.160.0/build/three.module.js","three/addons/":"/js/vendor/three-0.160.0/examples/jsm/"}}</script>
-  <script type="module" src="js/lobby-ranked.js?v=1211e"></script>   <!-- 要在 importmap 後面：Safari 遇到 importmap 前已經開始載的模組，整張對照表都不認（2026-11-24 手機「three」載不到） -->
+  <script type="module" src="js/lobby-ranked.js?v=1214n"></script>   <!-- 要在 importmap 後面：Safari 遇到 importmap 前已經開始載的模組，整張對照表都不認（2026-11-24 手機「three」載不到） -->
   <script src="js/settings.js" defer></script>
   <script src="js/lobby-client.js" defer></script>
   <script src="js/intro.js" defer></script>
@@ -151,6 +151,27 @@
 </dialog>
 <dialog id="lobby-news" aria-labelledby="lobby-news-title">
   <h2 id="lobby-news-title"><span aria-hidden="true">📣</span> 大廳公告</h2>
+  <h3 data-cover="assets/img/news/beach-1214.webp" data-tt="沙灘開打！|12 月更新"><span aria-hidden="true">🏖️</span> 沙灘開打！12 月更新</h3>
+  <div class="news-hot"><i aria-hidden="true"></i><div>
+    <p><b>手機：「接」變成最大顆</b></p>
+    <p>接球換到右下角最大的位置，更好按；扣球移到它左邊。自己發球時，最大顆還是「發」。</p>
+    <p><small>自己調過按鍵位置的人不會變，想換新的：設定 → 控制 → 重設。</small></p>
+  </div></div>
+  <p><b>夕陽沙灘</b>：全新場地，打赤腳上場，球會陷進沙裡。自訂房間可以自己選，積分賽隨機抽。</p>
+  <p><b>積分賽更公平</b>：優先配到分數相近的對手，人不夠時由實力相近的電腦補上。每場加減分會看對手強度和你的表現。</p>
+  <p><b>斷線接回來</b>：斷線時電腦用你的角色先代打，回來直接接手。</p>
+  <p><b>評分更準</b>：隊友失誤不再算到你頭上，每個動作加減幾分都看得到。結算時點名字，還能看每個人的五項分數。</p>
+  <p><b>大廳換新</b>：新的開始畫面，大廳可以換姿勢、換背景場地。</p>
+  <p class="news-more-t"><b>其他更新</b></p>
+  <ul class="news-more">
+    <li>1 打 1 可以自己連碰 3 下</li>
+    <li>撲救、攔網、接球動作更順，攔網範圍變大</li>
+    <li>體力恢復變快</li>
+    <li>球隊頁重做，可以看所有隊伍</li>
+    <li>道具鍵可以自己換</li>
+    <li>改善開局卡頓、看別人扣球瞬移、發球沒球</li>
+    <li>頭髮會甩動，球衣更自然</li>
+  </ul>
   <h3 data-cover="assets/img/news/fun-modes.webp"><span aria-hidden="true">🎉</span> 娛樂模式上線</h3>
   <p>開房間時，房主可以選擇娛樂模式，跟朋友打一場不一樣的排球！</p>
   <p><b>關燈</b>：球場全暗，只剩發光的球和地板燈光。</p>

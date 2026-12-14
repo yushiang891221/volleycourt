@@ -4,7 +4,7 @@
 import { WEEK_ON, TEST_SITE, WEEK_END, WEEK_END_TEXT } from './ball-look.js';
 
 // 12-07 使用者：不用編號、最新的在最上面（七天活動 → 網址更新 → 維護公告 → 作者的話）；封底跟著那一則走，不跟位置
-const ORDER = ['娛樂', '七天', '網址', '維護', '作者']   /* 12-09 娛樂模式公告放最上面 */, COVER_OF = ['作者', '維護', '網址', '七天'];
+const ORDER = ['沙灘', '娛樂', '七天', '網址', '維護', '作者']   /* 12-09 娛樂模式公告放最上面；12-14 沙灘＋12 月更新放最上面 */, COVER_OF = ['作者', '維護', '網址', '七天'];
 // 12-07 使用者：左邊每封信底下有封底圖＋標題，用宣傳片的海報風背景（橘紅、青綠、球黃、深藍、米白＋網點、球場線、大圓弧）
 //   用程式畫（不用另外下載圖檔），一則一種：作者＝橘紅＋米白圓弧、維護＝深藍＋黃圓弧、網址＝青綠＋球場、七天＝球黃＋球場線
 const PO = { CLAY: '#D8583A', CLAY2: '#B9432A', TEAL: '#1E9489', TEAL2: '#14736B', SUN: '#FFB81C', SUN2: '#F29A00', NAVY: '#0B1B3A', NAVY2: '#1B3366', CREAM: '#FFF4DF', INK: '#101723' };
@@ -64,7 +64,7 @@ function build() {
   const rank = (it) => { const t = it.h.textContent; const i = ORDER.findIndex((k) => t.includes(k)); return i < 0 ? ORDER.length : i; };
   items.sort((a, b) => rank(a) - rank(b));
   built = true;
-  if (!document.getElementById('lobby-news-css')) { const l = document.createElement('link'); l.id = 'lobby-news-css'; l.rel = 'stylesheet'; l.href = 'css/lobby-news.css?v=3'; document.head.append(l); }
+  if (!document.getElementById('lobby-news-css')) { const l = document.createElement('link'); l.id = 'lobby-news-css'; l.rel = 'stylesheet'; l.href = 'css/lobby-news.css?v=4'; document.head.append(l); }
   const inbox = mk('div', 'news-inbox'), list = mk('nav', 'news-list'), view = mk('div', 'news-view');
   list.setAttribute('role', 'tablist'); list.setAttribute('aria-label', '公告列表'); view.setAttribute('role', 'tabpanel');
   const read = readList();
@@ -76,6 +76,7 @@ function build() {
     if (img) b.style.backgroundImage = `url(${img})`; else if (url) b.style.backgroundImage = `url(${url})`;
     if (cv.dark && !img) b.classList.add('dark');
     const tt = mk('span', 'news-tt'); tt.textContent = [...it.h.childNodes].filter((n) => !(n.nodeType === 1 && n.getAttribute('aria-hidden') === 'true')).map((n) => n.textContent).join('').trim();   // 封底上的標題只放字（不放表情符號）
+    if (it.h.dataset?.tt) { tt.textContent = it.h.dataset.tt.replace('|', '\n'); tt.style.whiteSpace = 'pre'; }   /* 12-14：標題長的在封底上分兩行（h3 的 data-tt，用 | 分行） */
     b.append(tt, mk('i', 'news-dot'));
     const page = mk('article', 'news-page'); page.hidden = true; page.append(it.h, ...it.body);
     b.onclick = () => show(i);
@@ -93,7 +94,8 @@ function build() {
   inbox.append(list, view);
   title.after(inbox);
   show(0); badge();
-  new MutationObserver(seen).observe(box, { attributes: true, attributeFilter: ['open'] });
+  // 12-14：打開時從最上面看起（矮的視窗、手機會因為焦點在最下面的按鈕，一打開就捲到底）
+  new MutationObserver(() => { if (box.open) { box.scrollTop = 0; requestAnimationFrame(() => { box.scrollTop = 0; }); } seen(); }).observe(box, { attributes: true, attributeFilter: ['open'] });
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build, { once: true }); else build();
