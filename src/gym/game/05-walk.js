@@ -154,9 +154,9 @@ function solidSegs(ballOnly) {
   return out;
 }
 // 家具、設備（有高度、放在地上的）：走進外框就推出去
-function solidBoxes() { return state.items.filter((it) => { const def = CAT[it.type]; return def && !def.court && !def.wall && !def.ceiling && it.type !== 'netwall' && (it.h || def.h || 0) >= 0.35 && !walk.off.has(it.id); }); }
+function solidBoxes() { return state.items.filter((it) => { const def = CAT[it.type]; return def && !def.court && !def.wall && !def.ceiling && it.type !== 'netwall' && (it.h || def.h || 0) >= 0.35 && !walk.off.has(it.id) && !(BALL_OPEN.on && MAP_HIDE.has(it.type)); }); }   /* 沙灘：藏起來的室內擺設不擋人 */
 function collide(x, z, ignoreCart = null) {
-  const segs = blockers().concat(solidSegs(false));
+  const segs = (BALL_OPEN.on ? [] : blockers()).concat(solidSegs(false));   /* 沙灘：沒有球館的牆和門 */
   for (let it = 0; it < 3; it++) {
     for (const [x1, z1, x2, z2] of segs) {
       const dx = x2 - x1, dz = z2 - z1, l2 = dx * dx + dz * dz || 1;
@@ -171,6 +171,7 @@ function collide(x, z, ignoreCart = null) {
     const { w, d } = sizeOf(it), [lx, lz] = toLocalOf(it, x, z), hx = w / 2 + RADIUS * 0.8, hz = d / 2 + RADIUS * 0.8;
     if (Math.abs(lx) < hx && Math.abs(lz) < hz) { if (hx - Math.abs(lx) < hz - Math.abs(lz)) [x, z] = toWorldOf(it, Math.sign(lx || 1) * hx, lz); else [x, z] = toWorldOf(it, lx, Math.sign(lz || 1) * hz); }
   }
+  if (BALL_OPEN.on) return mapWalkClamp(x, z);
   const B = hallBounds();
   return [clamp(x, B.x0 - 8, B.x1 + 8), clamp(z, B.z0 - 8, B.z1 + 8)];
 }

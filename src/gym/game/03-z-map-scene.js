@@ -181,6 +181,19 @@ function mapShoreD(x, z) {   // 離海岸線多遠（正＝岸上、負＝海裡
   const qx = x - (MAP_SHORE_X - MAP_SHORE_R), qz = MAP_SHORE0 + MAP_SHORE_R - z;
   return -(Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - MAP_SHORE_R);
 }
+// 沙灘上真人走得到的範圍（2026-12-14 使用者「要，拿掉」：以前會被看不見的球館牆擋住，底線後約 8 m、邊線外約 9 m）
+//   看得到的東西才擋：海（走到水邊）、看台、救生員塔；再遠到海灘小屋前面、後面的沙丘為止。電腦走的範圍在 vmRoomClamp（12-match-2v2.js）
+const MAP_SOLID = [[0, 16.8, 11.4, 2.9], [-20.5, MAP_SHORE0 + 4.6, 1.4, 1.4]];   // 看台、救生員塔：中心 x、z，半寬、半深
+function mapWalkClamp(x, z) {
+  x = clamp(x, -26, MAP_SHORE_X - 0.5); z = clamp(z, MAP_SHORE0 + 0.5, 20);
+  const cx = MAP_SHORE_X - MAP_SHORE_R, cz = MAP_SHORE0 + MAP_SHORE_R, r = MAP_SHORE_R - 0.5, dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+  if (dx > 0 && dz < 0 && d > r) { x = cx + dx * r / d; z = cz + dz * r / d; }   // 海岸轉角是圓的
+  for (const [bx, bz, w, h] of MAP_SOLID) {
+    const u = x - bx, v = z - bz, hx = w + RADIUS * 0.8, hz = h + RADIUS * 0.8; if (Math.abs(u) >= hx || Math.abs(v) >= hz) continue;
+    if (hx - Math.abs(u) < hz - Math.abs(v)) x = bx + Math.sign(u || 1) * hx; else z = bz + Math.sign(v || 1) * hz;
+  }
+  return [x, z];
+}
 // 地形（2026-12-11 使用者：「真正沙灘排球不會整片這麼平」）：
 //   球場區（|x|<12.5、|z|<7.5）只有幾公分的起伏（人和球的物理照平地算，腳會陷進沙裡一點）；
 //   往外一堆堆被風吹、被人踢起來的沙堆越來越大（球的牆以內壓低，免得人跑過去整個陷進沙堆）；
