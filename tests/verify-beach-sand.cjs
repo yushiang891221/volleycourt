@@ -12,7 +12,8 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   };
   const hard = drop(true, 16, -8, 3), soft = drop(true, 1, 0, 1.2), wood = drop(false, 16, -8, 3);
   assert(hard.top <= R && soft.top <= R, '沙灘不彈起來'); assert(Math.abs(hard.roll) < 0.2 && Math.hypot(hard.b.v.x, hard.b.v.y) < 0.02, '沙灘很快停住：滑 ' + hard.roll.toFixed(2));
-  assert(hard.b.sink > soft.b.sink && soft.b.sink > 0.02 && hard.b.sink <= 0.07, '越重陷越深'); assert(Math.abs(hard.p.y - (R - hard.b.sink)) < 1e-6);
+  assert(hard.b.sink > soft.b.sink && soft.b.sink > 0.02 && hard.b.sink <= 0.1, '越重陷越深');
+  const lob = drop(true, 2, 0, 6.2); assert(hard.b.sink > 0.08, '重扣要釘進去（快半顆球）：' + hard.b.sink); assert(lob.b.sink > soft.b.sink && lob.b.sink < 0.055 && lob.b.v.x === 0, '高高掉下來的球只淺淺陷下去，比扣球淺：' + lob.b.sink); assert(Math.abs(hard.p.y - (R - hard.b.sink)) < 1e-6);
   assert(wood.top > 1 && !wood.b.sink, '木地板照舊會彈');
   hard.b.v.y = 5; for (let i = 0; i < 100; i++) E.ballSubstep(hard.b, hard.p, 1 / 480, hard.W); assert(hard.p.y > 0.5 && hard.b.sink === 0, '從沙裡打起來照常飛');
   console.log('PASS 球的物理：重扣陷 ' + (drop(true, 16, -8, 3).b.sink * 100).toFixed(1) + ' cm、滑 ' + hard.roll.toFixed(2) + ' m');

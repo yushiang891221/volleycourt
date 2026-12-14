@@ -16,8 +16,11 @@ export function ballSubsteps(speed, seconds, maxSteps = 96) {
   return clamp(Math.ceil((speed * seconds) / 0.04), 3, maxSteps);
 }
 
-// 沙灘（W.sand）：球落地不彈，陷進沙裡停住（使用者 12-13「比較像落地然後插進沙灘裡」）。hit＝落地往下的速度；b.sink＝陷多深
-export function sandSink(b, hit) { return (b.sink = Math.max(b.sink || 0, clamp(0.012 + 0.0045 * hit, 0.015, 0.07))); }
+// 沙灘（W.sand）：球落地不彈，插進沙裡停住（使用者 12-13「比較像落地然後插進沙灘裡」、12-14「把球釘進沙灘中」）。b.sink＝陷多深
+//   看整顆球的速度（down＝往下、side＝水平）：輕輕落下約 2 cm、高球掉下來約 4～5 cm、重扣 8～10 cm（半顆球埋進去）
+//   以前只看往下的速度，高高掉下來的球反而比扣球陷得深
+export function sandDepth(down, side = 0) { return 0.022 + 0.078 * Math.pow(clamp((Math.hypot(down, side) - 6) / 11, 0, 1), 1.4); }
+export function sandSink(b, down, side = 0) { return (b.sink = Math.max(b.sink || 0, sandDepth(down, side))); }
 
 // 走一小步（h 秒）。回傳 false＝這顆球這一幀要停在這裡（hooks.floorWait 要求停住）。
 export function ballSubstep(b, p, h, W, hk = {}) {
@@ -41,7 +44,7 @@ export function ballSubstep(b, p, h, W, hk = {}) {
     b.acc = null; b.float = null;
     p.y = low;
     if (hk.floorLand) hk.floorLand(b, p);
-    if (W.sand) { if (v.y < -0.8) { sandSink(b, -v.y); v.x *= 0.08; v.z *= 0.08; } if (v.y < 0) { v.y = 0; p.y = R - (b.sink || 0); } }
+    if (W.sand) { if (v.y < -0.8) { sandSink(b, -v.y, Math.hypot(v.x, v.z)); v.x = 0; v.z = 0; } if (v.y < 0) { v.y = 0; p.y = R - (b.sink || 0); } }
     else if (v.y < 0) { v.y = -v.y * 0.62; v.x *= 0.88; v.z *= 0.88; if (v.y < 0.5) v.y = 0; }
   }
   if (b.floorEv) { b.floorEv = false; if (hk.floorEvent) hk.floorEvent(b); }

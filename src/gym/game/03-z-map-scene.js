@@ -985,7 +985,14 @@ function mapSandParts(dt) {
   });
 }
 // 球砸到沙：小坑＋沙往上噴一圈（打越用力越大）；原本木地板的白色波紋不畫
-function mapSandHit(p, k) {
+//   12-14 使用者「把球釘進沙灘中」：n＝釘多深（0～1），重扣再往前上方掀起一片沙
+function mapNail(b) { return b.fallV ? clamp((sandDepth(b.fallV, b.fallD ? Math.hypot(b.fallD[0], b.fallD[1]) : 0) - 0.035) / 0.055, 0, 1) : 0; }
+function mapSandHit(p, k, n = 0, d = null) {
+  if (n > 0.1) {
+    const s = d ? Math.hypot(d[0], d[1]) : 0, ux = s > 1 ? d[0] / s : 0, uz = s > 1 ? d[1] / s : 0, q = MAP_LITE ? 0.35 : 1;
+    mapSandBurst(p.x + ux * 0.08, 0.04, p.z + uz * 0.08, Math.round(150 * n * q), 0.5 + 0.5 * n, 2.6 + 2.4 * n, ux, uz, 1.2 + 2.2 * n, 0.07);   // 往球飛的方向掀起來
+    mapSandBurst(p.x, 0.04, p.z, Math.round(70 * n * q), 0.35, 3 + 2 * n, 0, 0, 0, 0.055);   // 正中間往上噴的一柱
+  }
   mapSandBurst(p.x, 0.03, p.z, Math.round((70 + 130 * k) * (MAP_LITE ? 0.35 : 1)), 0.9 + 2.2 * k, 1.8 + 3.4 * k, 0, 0, 0, 0.095);   // 12-11 使用者：沙子濺起來太少
   if (MAP_LITE) return;   // 手機：只噴一圈、不噴細沙、球不沾沙
   mapSandBurst(p.x, 0.05, p.z, 30 + Math.round(40 * k), 0.4 + 0.9 * k, 0.8 + 1.4 * k, 0, 0, 0, 0.035);   // 細沙
@@ -999,28 +1006,30 @@ function mapMound(b) {
   if (!MAPX.g || !MAPX.sandMat) return;
   const M = SAND.mounds || (SAND.mounds = []), NA = MAP_LITE ? 32 : 56, NR = MAP_LITE ? 9 : 16, S = MAPX.sandMat, old = M.find((q) => q.b === b); if (old) old.b = null;
   while (M.length >= (MAP_LITE ? 3 : 7)) mapMoundDrop(M.shift());
-  const p = b.m.position, v = Math.hypot(b.v.x, b.v.z) > 0.3 || !b.fallD ? [b.v.x, b.v.z] : b.fallD, sp = Math.hypot(v[0], v[1]), dir = Math.atan2(v[1], v[0]), lean = Math.min(0.5, sp / 18);
-  const hit = Math.max(Math.abs(b.v.y), b.fallV || 0), k = clamp((hit - 2) / 10, 0, 1), K = BALL_VIS / 1.125, H = 0.055 + 0.03 * k, R0 = 0.085 * K, RC = (0.185 + 0.035 * k) * K, R1 = RC + 0.2 + 0.13 * k, sd = fxRandom() * 90;
+  const p = b.m.position, v = b.fallD || [0, 0], sp = Math.hypot(v[0], v[1]), dir = Math.atan2(v[1], v[0]), nail = mapNail(b), lean = Math.min(0.5 + 0.15 * nail, sp / 18);
+  const k = clamp(((b.fallV || 0) - 2) / 10, 0, 1), K = BALL_VIS / 1.125, H = 0.05 + 0.01 * k + 0.03 * nail, R0 = (0.085 + 0.01 * nail) * K, RC = (0.185 + 0.015 * k - 0.025 * nail) * K, R1 = RC + 0.2 + 0.05 * k + 0.16 * nail,   /* 釘得越深：沙越貼著球、拱得越高、往外翻得越遠 */
+     sd = fxRandom() * 90;
+  const gy = mapGroundY(p.x, p.z); b.m.userData.sandY = gy;   // 沙堆照沙面的起伏貼著，球也跟著抬到同一個高度（06-interact.js ballLiftBefore）
   const n = (NA + 1) * (NR + 1), P = new Float32Array(n * 3), C = new Float32Array(n * 4), U = new Float32Array(n * 2), ix = [], col = [0, 0, 0];
   for (let j = 0, i = 0; j <= NR; j++) for (let a = 0; a <= NA; a++, i++) {
-    const t = a / NA * Math.PI * 2, ct = Math.cos(t), st = Math.sin(t), u = j / NR, wob = 0.85 + 0.3 * mapVN(ct * 1.7 + sd, st * 1.7 + 9), rc = RC * (0.93 + 0.14 * mapVN(ct * 2.6 + sd, st * 2.6)), r1 = RC + (R1 - RC) * wob * (1 + lean * 0.5 * Math.cos(t - dir));
+    const t = a / NA * Math.PI * 2, ct = Math.cos(t), st = Math.sin(t), u = j / NR, wob = 0.85 + 0.3 * mapVN(ct * 1.7 + sd, st * 1.7 + 9), rc = RC * (0.93 + 0.14 * mapVN(ct * 2.6 + sd, st * 2.6)), r1 = RC + (R1 - RC) * wob * (1 + 0.5 * nail * (mapVN(ct * 5 + sd, st * 5) - 0.5)) * (1 + lean * 0.5 * Math.cos(t - dir));
     const r = j === 0 ? 0 : u < 0.4 ? R0 + (rc - R0) * (u / 0.4) : rc + (r1 - rc) * ((u - 0.4) / 0.6), x = ct * r, z = st * r;
     const q = r < rc ? Math.max(0, (r - R0) / (rc - R0)) : 1 - (r - rc) / (r1 - rc), prof = r < rc ? q * q * (3 - 2 * q) : Math.pow(q, 1.9);   // 裡面陡、外面緩緩斜下去
     const lump = 0.62 + 0.5 * mapVN(ct * 3.2 + sd, st * 3.2 + 4) + 0.42 * (mapVN((p.x + x) * 26, (p.z + z) * 26) - 0.35) * prof;
-    P.set([x, H * prof * lump * (1 + lean * Math.cos(t - dir)) + 0.002, z], i * 3); U.set([(p.x + x) / 2.5, -(p.z + z) / 2.5], i * 2); mapSandColor(p.x + x, p.z + z, col, 0);
+    P.set([x, H * prof * lump * (1 + lean * Math.cos(t - dir)) + mapGroundY(p.x + x, p.z + z) - gy + 0.005, z], i * 3); U.set([(p.x + x) / 2.5, -(p.z + z) / 2.5], i * 2); mapSandColor(p.x + x, p.z + z, col, 0);
     const sh = (r < rc ? 0.8 - 0.07 * q - 0.2 * Math.sin(Math.PI * q) : 1 - 0.27 * Math.sqrt(q)) * (0.94 + 0.12 * mapVN((p.x + x) * 18, (p.z + z) * 18 + 7)); C.set([col[0] * sh, col[1] * sh, col[2] * sh, u > 0.72 ? Math.max(0, (1 - u) / 0.28) : 1], i * 4);   // 坑裡暗、翻出來的沙比較濕顏色深一點；最外圈淡掉接到原本的沙面
     if (j < NR && a < NA) { const c = i + NA + 1; ix.push(i, i + 1, c, i + 1, c + 1, c); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 4)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(ix); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: S.map, normalMap: S.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), vertexColors: true, transparent: true, roughness: 0.96, envMapIntensity: 0.3, ...FLOOR_PO }));
-  m.castShadow = !MAP_LITE; m.receiveShadow = true; m.raycast = () => {}; m.renderOrder = 1; m.position.set(p.x, 0, p.z); m.scale.set(0.6, 0.02, 0.6); MAPX.g.add(m); M.push({ m, b, t: 0, gone: 0 });
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: S.map, normalMap: S.normalMap, normalScale: new THREE.Vector2(0.75, 0.75), vertexColors: true, transparent: true, roughness: 0.96, envMapIntensity: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));   /* 不能用 FLOOR_PO：拉太近，球後面那圈沙會蓋到球上 */
+  m.castShadow = !MAP_LITE; m.receiveShadow = true; m.raycast = () => {}; m.renderOrder = 1; m.position.set(p.x, gy, p.z); m.scale.set(0.6, 0.02, 0.6); MAPX.g.add(m); M.push({ m, b, gy, t: 0, gone: 0 });
 }
 function mapMoundDrop(q) { MAPX.g?.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); }
 function mapMoundTick(dt) {
   const M = SAND.mounds; if (!M) return;
   for (let i = M.length - 1; i >= 0; i--) {
     const q = M[i], b = q.b; q.t += dt;
-    if (b) { const p = b.m.position; if (balls.includes(b) && p.y < BALL_R - 0.008) { if (q.t < 0.6) q.m.position.set(p.x, 0, p.z); } else if (q.t > 0.1) q.b = null; }
+    if (b) { const p = b.m.position; if (balls.includes(b) && p.y < BALL_R - 0.008) { if (q.t < 0.6) q.m.position.set(p.x, q.gy, p.z); } else if (q.t > 0.1) { b.m.userData.sandY = 0; q.b = null; } }
     if (!q.b) q.gone += dt;
     if (q.gone > 1) { mapMoundDrop(q); M.splice(i, 1); continue; }
     const e = Math.min(1, q.t / 0.09), w = q.t < 0.09 ? 1.3 * e * (2 - e) : 1 + 0.3 * Math.exp(-(q.t - 0.09) / 0.07), f = 1 - q.gone, flat = f * f * (3 - 2 * f);   // 拱起來→落回；球拿走後塌平
@@ -1032,7 +1041,7 @@ function mapWarmList() {
   if (MAPX.kind !== 'beach' || !MAPX.g || !MAPX.sandMat) return [];
   const out = [];
   mapSandBurst(0, 0, 0, 2, 0, 0); out.push(SAND.parts.pop().m);
-  mapMound({ m: { position: new THREE.Vector3() }, v: new THREE.Vector3(), fallV: 0 }); out.push(SAND.mounds.pop().m);
+  mapMound({ m: { position: new THREE.Vector3(), userData: {} }, v: new THREE.Vector3(), fallV: 0 }); out.push(SAND.mounds.pop().m);
   mapBallSandTick(); if (SAND.ballMat) out.push(new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), SAND.ballMat));
   for (const m of out) m.removeFromParent();
   return out;

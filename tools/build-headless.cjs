@@ -34,7 +34,7 @@ const STUB_DEFAULT = {
 };
 const IMPORT = {
   THREE: null,   // 用真的 three（伺服器上只做數學，不畫圖）
-  ballSubstep: 'ball', ballSubsteps: 'ball', sandSink: 'ball', touchCounts: 'rules', judgeTouch: 'rules', judgeCross: 'rules', scorePoint: 'rules', judgeLanding: 'rules', createAi: 'ai',
+  ballSubstep: 'ball', ballSubsteps: 'ball', sandSink: 'ball', sandDepth: 'ball', touchCounts: 'rules', judgeTouch: 'rules', judgeCross: 'rules', scorePoint: 'rules', judgeLanding: 'rules', createAi: 'ai',
 };
 // B5：伺服器當房主——也要會收發連線訊息（收擊球請求、送比賽畫格與狀態）
 const ENTRY = ['vmApplyRoomRules', 'netOnMessage', 'netTick', 'vmWireTick', 'vmBroadcast', 'vmStatePayload', 'gameRandom', 'GAME_RNG', 'vm6Start', 'vmStart', 'vmUpdate', 'updateBalls', 'vmSetupServe', 'vmAiServe', 'staTick'];
@@ -70,7 +70,7 @@ const other = imports.filter(n => !(n in IMPORT));
 const text = `// 自動產生（node tools/build-headless.cjs）：不要直接改，改 src/gym/game 再重新產生。
 // 沒有畫面的比賽核心（B4）：遊戲本來的比賽程式，畫面／音效／提示換成空殼。每呼叫一次 createGameCore 就是一間獨立的比賽。
 import * as THREE from 'three';
-import { ballSubstep, ballSubsteps, sandSink } from '../../engine/ball.js';
+import { ballSubstep, ballSubsteps, sandSink, sandDepth } from '../../engine/ball.js';
 import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding } from '../../engine/rules.js';
 import { createAi } from '../../engine/ai.js';
 import fs from 'node:fs';
