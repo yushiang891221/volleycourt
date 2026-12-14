@@ -15000,7 +15000,7 @@ function mfxTrailAv(key, B, dt, fp) {
   if (MFX.lv !== 2 || !MFX.on || !B || !B.hand_l || !B.hand_r || !B.middle_01_l || !B.lowerarm_l || dt <= 0) return;
   const X = MFX2, T = mfxTrack(key), now = performance.now(), org = fp ? null : X.o.setFromMatrixPosition(B.pelvis.matrixWorld); T.seen = now; T.hot *= Math.exp(-dt * 7); 
   const moved = org && T.has && org.distanceTo(T.o) > 1.5;
-  for (const s of ['_l', '_r']) {
+  for (const s of [(fp ? myLeft() : key.left) ? '_l' : '_r']) {   /* 12-15 只記慣用手：只有那隻手會畫弧光 */
     const L = T.L[s], h = X.a.setFromMatrixPosition(B['hand' + s].matrixWorld), m = X.b.setFromMatrixPosition(B['middle_01' + s].matrixWorld), e = X.c.setFromMatrixPosition(B['lowerarm' + s].matrixWorld);
     m.sub(h).multiplyScalar(1.9).add(h); e.sub(h).multiplyScalar(0.3).add(h); if (fp) { m.applyMatrix4(camera.matrixWorldInverse); e.applyMatrix4(camera.matrixWorldInverse); }
     const P = { x: m.x, y: m.y, z: m.z, ex: e.x, ey: e.y, ez: e.z, rx: org ? m.x - org.x : m.x, ry: org ? m.y - org.y : m.y, rz: org ? m.z - org.z : m.z, t: now, k: 0 }, Q = L[L.length - 1];
@@ -15108,13 +15108,12 @@ function smashCam(on) {
 function smashLines(o, hot, S) {
   let el = SMASH.el, dk = SMASH.dark;
   if (!el) {
-    dk = SMASH.dark = document.createElement('div'); dk.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:38;opacity:0;background:radial-gradient(ellipse at center,rgba(6,10,22,.12) 18%,rgba(6,10,22,.92) 95%)'; document.body.appendChild(dk);
-    el = SMASH.el = document.createElement('canvas'); el.width = 640; el.height = 360; el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:39;opacity:0;mix-blend-mode:screen'; document.body.appendChild(el);
+    dk = SMASH.dark = document.createElement('div'); dk.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:38;display:none;background:radial-gradient(ellipse at center,rgba(6,10,22,.12) 18%,rgba(6,10,22,.92) 95%)'; document.body.appendChild(dk);
+    el = SMASH.el = document.createElement('canvas'); el.width = 640; el.height = 360; el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:39;display:none'; document.body.appendChild(el);
   }
   const c = el.getContext('2d'); c.clearRect(0, 0, 640, 360);
   for (let i = 0; i < 46; i++) { const a = (i + fxRandom()) / 46 * Math.PI * 2, r = 0.6 + 0.34 * fxRandom(), w = 0.007 + 0.018 * fxRandom(), P = (t, q) => [320 + Math.cos(t) * 330 * q, 180 + Math.sin(t) * 190 * q]; c.fillStyle = hot && i % 3 === 0 ? '#FFD36A' : '#FFFFFF'; c.globalAlpha = 0.4 + 0.55 * fxRandom(); c.beginPath(); c.moveTo(...P(a, r)); c.lineTo(...P(a - w, 1.5)); c.lineTo(...P(a + w, 1.5)); c.fill(); }
-  el.style.transition = dk.style.transition = 'none'; el.style.opacity = String(o); dk.style.opacity = String(0.85 * S); el.style.transform = 'scale(1)'; void el.offsetWidth;
-  el.style.transition = 'opacity .24s ease-in, transform .24s ease-out'; dk.style.transition = 'opacity .16s ease-in .07s'; el.style.opacity = dk.style.opacity = '0'; el.style.transform = 'scale(1.25)';
+  fxFade(el, o, 240, 0, 1.25); fxFade(dk, 0.85 * S, 160, 70);
 }
 // ---- 噴漆（12-07 使用者：像瓦羅蘭局內噴漆）
 //   T 輪盤選噴漆（12-07 起跟動作共用 4 格，Z 鍵和手機 🎨 拿掉）：在看著的地板（場內也可以）或牆上噴一張圖，大家都看得到
@@ -17375,10 +17374,17 @@ function vbTrailBuild(T, m, W, A, white, now, replay) {   // replay＝重播自�
 // 打擊感：鏡頭震動（秒數、最大幅度 m、多遠以內才震）
 const VB_HIT_SHAKE = { spike: [0.26, 0.085, 8], block: [0.26, 0.075, 8], bump: [0.16, 0.04, 5], dig: [0.16, 0.04, 5], set: [0.09, 0.016, 4], tip: [0.08, 0.014, 4] };
 function vbShake(t, amp) { if ((VB.shake || 0) > 0 && (VB.shakeA || 0) * VB.shake / (VB.shakeT || 1) >= amp) return; VB.shake = t; VB.shakeT = t; VB.shakeA = amp; }
+// 蓋滿畫面的一層（白光、壓暗、放射線）：亮一下再淡掉，播完真的收起來
+//   12-15：以前只是變透明、一直留著 → 顯示卡之後每一格都要多疊整個畫面（量到電腦每格多約 0.3 毫秒）；也不再為了重播強迫整頁重新排版
+function fxFade(el, o, ms, delay = 0, scale = 1, ease = 'ease-in') {
+  for (const a of el._fa || []) a.cancel(); el.style.display = 'block'; const t = { duration: ms, delay, fill: 'both' };
+  const a = el.animate([{ opacity: o }, { opacity: 0 }], { ...t, easing: ease }); el._fa = [a]; if (scale !== 1) el._fa.push(el.animate([{ transform: 'scale(1)' }, { transform: `scale(${scale})` }], { ...t, easing: 'ease-out' }));
+  a.onfinish = () => { el.style.display = 'none'; };
+}
 // 扣球：畫面邊緣白光閃一下
 function vbScreenFlash(o) {
-  let el = VB.flashEl; if (!el) { el = VB.flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 35%,rgba(255,250,225,.85) 100%)'; document.body.appendChild(el); }
-  el.style.transition = 'none'; el.style.opacity = String(o); void el.offsetWidth; el.style.transition = 'opacity .22s ease-out'; el.style.opacity = '0';
+  let el = VB.flashEl; if (!el) { el = VB.flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;display:none;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 35%,rgba(255,250,225,.85) 100%)'; document.body.appendChild(el); }
+  fxFade(el, o, 220, 0, 1, 'ease-out');
 }
 // 球重重落地：球壓扁（照落下速度）、地板衝擊圈＋揚起的灰、近的話鏡頭震一下
 function vbFloorImpact(b, p, vy) {

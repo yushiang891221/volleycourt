@@ -355,10 +355,17 @@ function vbTrailBuild(T, m, W, A, white, now, replay) {   // replay＝重播自�
 // 打擊感：鏡頭震動（秒數、最大幅度 m、多遠以內才震）
 const VB_HIT_SHAKE = { spike: [0.26, 0.085, 8], block: [0.26, 0.075, 8], bump: [0.16, 0.04, 5], dig: [0.16, 0.04, 5], set: [0.09, 0.016, 4], tip: [0.08, 0.014, 4] };
 function vbShake(t, amp) { if ((VB.shake || 0) > 0 && (VB.shakeA || 0) * VB.shake / (VB.shakeT || 1) >= amp) return; VB.shake = t; VB.shakeT = t; VB.shakeA = amp; }
+// 蓋滿畫面的一層（白光、壓暗、放射線）：亮一下再淡掉，播完真的收起來
+//   12-15：以前只是變透明、一直留著 → 顯示卡之後每一格都要多疊整個畫面（量到電腦每格多約 0.3 毫秒）；也不再為了重播強迫整頁重新排版
+function fxFade(el, o, ms, delay = 0, scale = 1, ease = 'ease-in') {
+  for (const a of el._fa || []) a.cancel(); el.style.display = 'block'; const t = { duration: ms, delay, fill: 'both' };
+  const a = el.animate([{ opacity: o }, { opacity: 0 }], { ...t, easing: ease }); el._fa = [a]; if (scale !== 1) el._fa.push(el.animate([{ transform: 'scale(1)' }, { transform: `scale(${scale})` }], { ...t, easing: 'ease-out' }));
+  a.onfinish = () => { el.style.display = 'none'; };
+}
 // 扣球：畫面邊緣白光閃一下
 function vbScreenFlash(o) {
-  let el = VB.flashEl; if (!el) { el = VB.flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 35%,rgba(255,250,225,.85) 100%)'; document.body.appendChild(el); }
-  el.style.transition = 'none'; el.style.opacity = String(o); void el.offsetWidth; el.style.transition = 'opacity .22s ease-out'; el.style.opacity = '0';
+  let el = VB.flashEl; if (!el) { el = VB.flashEl = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;display:none;background:radial-gradient(ellipse at center,rgba(255,255,255,0) 35%,rgba(255,250,225,.85) 100%)'; document.body.appendChild(el); }
+  fxFade(el, o, 220, 0, 1, 'ease-out');
 }
 // 球重重落地：球壓扁（照落下速度）、地板衝擊圈＋揚起的灰、近的話鏡頭震一下
 function vbFloorImpact(b, p, vy) {
