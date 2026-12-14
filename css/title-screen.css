@@ -2,7 +2,7 @@
    底圖 assets/img/title/split-*.webp 是 2592×1080：高度撐滿、左右置中裁切，所以 16:9、長型手機都填滿，按鈕永遠對準兩手。
    換底圖：做法在 D:\開排球場\volleygame\開始畫面\做法；同檔名換圖要把下面的 ?v= 加 1
    --u＝底圖的 1 像素；--t＝標題和按鈕的 1 像素（視窗太窄時縮小，不會超出去） */
-#intro { container-type: size; }
+#intro { container-type: size; height: max(100dvh / var(--z, 1), var(--m-vh, 0px)); }   /* --m-vh＝手機螢幕真正的高度（js/mobile-gate.js）：iPhone 剛轉橫時 dvh 可能還太矮，下方會空一塊 */
 #intro .intro-content { --u: calc(100dvh / 1080); --t: var(--u); display: block; position: absolute; inset: 0; height: auto; zoom: 1 !important; }   /* 手機 js/mobile-gate.js 會把內容縮小一點，這裡不用縮 */
 @supports (width: 1cqh) { #intro .intro-content { --u: calc(100cqh / 1080); --t: min(100cqh / 1080, 96cqw / 1010); } }
 #intro .intro-content::before { content: none; }

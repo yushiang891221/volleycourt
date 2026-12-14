@@ -93,13 +93,16 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
     de.classList.add('m-fit');
     const FULL = '.vb-settings, #equip-panel, #ach-panel, #profile-panel, #team-hub, #friends-panel, #system-mail, #about-game, #rank-board, #lobby-news';
     const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
+    // 12-14 使用者：還沒到開始畫面就把手機打橫，下方會空一塊。iPhone 從主畫面開、開到一半轉橫，瀏覽器回報的高度可能還是扣掉狀態列的舊值（比螢幕矮）→ 橫拿時至少用螢幕真正的高度
+    const iph = !embedded && navigator.standalone === true && /iPhone/.test(ua);
+    const realH = () => iph && innerWidth > innerHeight ? Math.max(innerHeight, Math.min(screen.width, screen.height)) : innerHeight;
     const fit = () => {
       if (!probe.isConnected) de.appendChild(probe);
       const ps = getComputedStyle(probe), sl = parseFloat(ps.paddingLeft) || 0, sr = parseFloat(ps.paddingRight) || 0, sb = parseFloat(ps.paddingBottom) || 0;
-      const w = innerWidth - sl - sr, h = innerHeight - sb, k = Math.max(0.4, Math.min(1, w / fitW, h / fitH));
+      const H = realH(), w = innerWidth - sl - sr, h = H - sb, k = Math.max(0.4, Math.min(1, w / fitW, h / fitH));
       // 底色鋪滿整個螢幕（不留黑邊），瀏海／動態島／底部橫條那幾邊用內距讓開
       de.style.setProperty('--m-zoom', String(k)); de.style.setProperty('--m-unzoom', String(1 / k));
-      de.style.setProperty('--m-w', (innerWidth / k).toFixed(1) + 'px'); de.style.setProperty('--m-h', (innerHeight / k).toFixed(1) + 'px');
+      de.style.setProperty('--m-w', (innerWidth / k).toFixed(1) + 'px'); de.style.setProperty('--m-vh', H > innerHeight ? H + 'px' : '0px'); de.style.setProperty('--m-h', (H / k).toFixed(1) + 'px');
       de.style.setProperty('--m-pl', ((8 + sl) / k).toFixed(1) + 'px'); de.style.setProperty('--m-pr', ((8 + sr) / k).toFixed(1) + 'px'); de.style.setProperty('--m-pb', ((8 + sb) / k).toFixed(1) + 'px');
       // 打開的視窗（開場、取暱稱、建房間…）：先量原本大小，太大就再縮到剛好放進螢幕
       for (const d of document.querySelectorAll('body dialog[open]')) {
@@ -109,7 +112,7 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
         const b = d.getBoundingClientRect();
         if (b.width >= innerWidth - 20 && b.height >= innerHeight - 20) {   // 滿版的視窗（開場畫面）：視窗本身不縮，縮裡面的內容
           const c = d.firstElementChild;   // 滿版就維持滿版（maxWidth／maxHeight 保持 none）
-          if (c) { c.style.zoom = ''; const z = Math.min(1, (innerHeight - 12) / (d.scrollHeight || 1), (w - 8) / (d.scrollWidth || 1)); c.style.zoom = String(z); }
+          if (c) { c.style.zoom = ''; const z = Math.min(1, (H - 12) / (d.scrollHeight || 1), (w - 8) / (d.scrollWidth || 1)); c.style.zoom = String(z); }
           continue;
         }
         const z = Math.min(1, (h - 8) / (Math.max(b.height, d.scrollHeight) || 1), (w - 8) / (Math.max(b.width, d.scrollWidth) || 1));
