@@ -1581,7 +1581,7 @@ export function driveReal(av, dt) {
   }
   // 4a2. 攔網、扣球的手掌朝前（2026-11-25 使用者：攔網兩手掌朝內對著彼此、揮臂手掌朝左；要朝網子／朝球）
   //   照身體面對的方向（不跟著上身轉）；手臂舉越高越照這個方向，手放下來就照姿勢本身
-  { const face = tk === 'block' ? { l: 1, r: 1 } : tk === 'spike' ? (av.left ? { l: 1 } : { r: 1 }) : null, fw = R.faceW = (R.faceW || 0) + ((face ? 1 : 0) - (R.faceW || 0)) * Math.min(1, dt * 14);
+  { const face = tk === 'block' ? { l: 1, r: 1 } : tk === 'spike' ? (av.left ? { l: 1 } : { r: 1 }) : av._palm ? { l: 1, r: 1 } /* 擊掌：舉手等的時候掌心就朝前 */ : null, fw = R.faceW = (R.faceW || 0) + ((face ? 1 : 0) - (R.faceW || 0)) * Math.min(1, dt * 14);
     if (fw > 0.01 && (face || R.faceLast)) { if (face) R.faceLast = face; const F0 = R.faceLast;
       const gq2 = av.g.getWorldQuaternion(new THREE.Quaternion());
       for (const sd of ['l', 'r']) { if (!F0[sd]) continue;
@@ -1634,6 +1634,7 @@ export function driveReal(av, dt) {
   mocapStep(av, R, dt);   // 一般姿勢移動時改用真人動捕（2026-12-09）
   actStep(av, R, dt, (na) => { root.updateMatrixWorld(true); return lowest(R, ds, na); }, (w, D, fy, bf, F0, sgn) => diveBump(R, root, w, D, av, fy, bf, F0, sgn));   // 撲救改用真人動捕（12-09）
   tossOnBall(av, R, dt, ds);
+  hi5OnHand(av, R, ds);
   spikeOnBall(av, R, dt, ds, gs, jy);   // 貼地、網子推開之後才伸手（之前伸好手，貼地把人往下移，手就離開球）
   bumpOnBall(av, R, dt);
   halfHips(B);
@@ -1687,6 +1688,22 @@ function tossOnBall(av, R, dt, ds) {
     const Rr = R.T.handRest && R.T.handRest[sd]; if (!Rr) { setWorldQ(ha, hq); continue; }
     const mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
     setWorldQ(ha, hq.slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), T0.w));
+  }
+}
+// 2026-12-14 使用者「擊掌要手掌對手掌」：兩手各自貼到跟對方約好的那一點（av._hi5＝07-net.js emoHi5Hands：p＝兩個人的手掌碰在一起的點、n＝掌心朝哪邊），手指朝上。只動畫面
+function hi5OnHand(av, R, ds) {
+  const H = av._hi5, B = R.B; if (!H || !(H.w > 0.01) || !B.hand_l || !R.T.handRest) return;
+  for (const sd of ['l', 'r']) {
+    const t = H[sd]; if (!t) continue; const n = t.n.clone().normalize(), f = V(0, 1, 0).addScaledVector(n, -n.y).normalize();
+    const up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = wpos(up), hq = ha.getWorldQuaternion(new THREE.Quaternion()), q0 = [up.quaternion.clone(), lo.quaternion.clone()];
+    const W = t.p.clone().addScaledVector(n, -(0.016 * ds + (H.back || 0))).addScaledVector(f, -0.085 * ds);   // 手腕：掌心那一面剛好在約好的點上
+    // 12-14 使用者「手掌一定在最外面、手肘不會超過前臂，手肘至少 90 度」：手肘在下面、靠身體那側；離肩膀太近就把手往外推，手肘不會折到 100 度以下
+    const a = S.distanceTo(wpos(lo)), b = wpos(lo).distanceTo(wpos(ha)), dm = Math.sqrt(a * a + b * b - 2 * a * b * Math.cos(1.75)), d = W.clone().sub(S), h = Math.hypot(d.x, d.z);
+    if (d.length() < dm) { const hh = Math.sqrt(Math.max(0, dm * dm - d.y * d.y)), o = h > 0.05 ? V(d.x / h, 0, d.z / h) : n.clone().setY(0).normalize(); W.x = S.x + o.x * hh; W.z = S.z + o.z * hh; }
+    ikArm(B, sd, W, S.clone().addScaledVector(n, -0.12).add(V(0, -0.5, 0)));
+    up.quaternion.slerpQuaternions(q0[0], up.quaternion.clone(), H.w); lo.quaternion.slerpQuaternions(q0[1], lo.quaternion.clone(), H.w); up.updateMatrixWorld(true);
+    const Rr = R.T.handRest[sd], mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
+    setWorldQ(ha, hq.slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), H.w));
   }
 }
 function bumpOnBall(av, R, dt) {

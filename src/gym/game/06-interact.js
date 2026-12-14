@@ -547,11 +547,14 @@ POSE.toss2 = { ...pair({ e: [-0.22, -0.34, -0.2], w: [-0.13, 0.2, -0.46], f: [0.
 POSE.toss = { L: { e: [-0.16, -0.3, -0.22], w: [-0.07, 0.26, -0.4], f: [0.04, 0.97, -0.2], n: [0.08, 0.2, 0.97], c: 0.3 }, R: mir({ e: [-0.26, -0.42, 0.02], w: [-0.24, -0.62, 0.1], f: [0, -0.6, 0.8], n: [1, 0, 0], c: 0.3 }), ball: [0, 0.3, -0.5] };
 POSE.jumpUp = pair({ e: [-0.36, -0.65, -0.35], w: [-0.2, -0.06, -0.3], f: [0.02, 0.97, -0.25], n: [0.6, -0.1, -0.8], c: 0.15 });
 // 攔網：兩手往上往前伸、手掌朝前（手在畫面上緣看得到）
+// 12-14 擊掌：兩手舉在面前、掌心朝前；拍的時候手腕移到跟對方約好的那一點（EMO.mine）
+POSE.hi5 = pair({ e: [-0.42, -0.42, -0.2], w: [-0.2, 0.02, -0.4], f: [0.02, 0.98, -0.18], n: [0.04, -0.17, -0.98], c: 0.05 });
 POSE.block = pair({ e: [-1.0, -0.25, 0.1], w: [-0.155, 0.05, -0.3], f: [0.07, 0.92, -0.38], n: [0.04, -0.38, -0.92], c: 0.05 });   // 2026-12-02 使用者：手再高一點、離眼睛遠一點，兩手中間球過不去；手臂打直（js/fp-arms.js STRAIGHT），大拇指往斜上方。只改畫面，攔網判定不看這裡；12-11 使用者：再高一點、兩手稍微開（手腕距 27→28 cm、高 3→7 cm；同天又說太高 → 5 cm），中間還是比球小
 let pose = 'hold';
 const FP_CUP = { w: 0, c: new THREE.Vector3(), open: 0, ball: null, ballT: 0, w0: 0 };   // 舉球迎球的程度（給 js/fp-arms.js：手直接跟著球、不平滑）
 const _w1 = new THREE.Vector3(), _w2 = new THREE.Vector3(), _w0 = new THREE.Vector3();
 const _ikD = new THREE.Vector3(), _ikP = new THREE.Vector3();
+const FP_H5D = new THREE.Vector3(0, -0.085, 0);
 const FP_PIV = new THREE.Vector3(0, -0.27, 0.06), _tiltQ = new THREE.Quaternion(), _tiltE = new THREE.Euler();   // 轉平台的軸心：兩肩中間
 function fpElbow(arm, c) {
   const shP = arm.sh || (arm.sh = new THREE.Vector3(FP_SH[0] * arm.side, FP_SH[1], FP_SH[2])), E = arm.el || (arm.el = new THREE.Vector3());
@@ -634,6 +637,9 @@ function applyPose(dt, snap) {
     if (tossT) { hands.worldToLocal(_npO.copy(walk.jserve.ball.position)); if (flip) _npO.x = -_npO.x; const sx = arm.side;
       tgt = two ? { ...tgt0, w: [_npO.x + sx * 0.115, _npO.y - 0.1, _npO.z + 0.07], e: [_npO.x + sx * 0.26, _npO.y - 0.46, _npO.z * 0.45], f: [-sx * 0.12, 0.3, -0.95], n: [-sx * 0.62, 0.74, -0.25], c: 0.35 }
         : { ...tgt0, w: [_npO.x - 0.02, _npO.y - 0.145, _npO.z + 0.085], e: [_npO.x - 0.16, _npO.y - 0.5, _npO.z * 0.45], f: [0.06, 0.12, -0.99], n: [0.05, 0.98, 0.15], c: 0.3 }; }
+    const H5 = pose === 'hi5' && EMO.mine && EMO.mine.w > 0.01 ? EMO.mine : null, h5 = H5 && H5[arm.side < 0 ? 'l' : 'r'];
+    if (h5) { hands.worldToLocal(_npO.copy(h5.p).addScaledVector(h5.n, -(0.016 + H5.back)).add(FP_H5D)); hands.worldToLocal(_npW.copy(h5.p).add(h5.n)).sub(hands.worldToLocal(_npL.copy(h5.p))); const L5 = (a, b) => a + (b - a) * H5.w;
+      tgt = { ...tgt0, w: [L5(tgt0.w[0], _npO.x), L5(tgt0.w[1], _npO.y), L5(tgt0.w[2], _npO.z)], n: [_npW.x, _npW.y, _npW.z] }; }
     if (!arm.cur || snap) arm.cur = { e: V3(tgt.e), w: V3(tgt.w), f: V3(tgt.f).normalize(), n: V3(tgt.n).normalize(), c: tgt.c };
     const c = arm.cur;
     // 按住 V 轉手臂平台（照參考圖：球在哪一側就壓低那一側的肩膀）：整個上半身連肩膀一起轉（往那側轉＋那側肩膀往下），
@@ -643,7 +649,7 @@ function applyPose(dt, snap) {
     const tl = arm.tilt; _tiltE.set(0, -tl * 0.75, tl * 0.45, 'YXZ');   /* 2026-11-30 加大：手往旁邊約 0.45 m、平台中心約 0.36 m，跟第三人稱和碰球判定一樣 */ _tiltQ.setFromEuler(_tiltE);   /* 往右轉（手到右邊）＋右肩往上 */
     const rotP = (a) => V3(a).sub(FP_PIV).applyQuaternion(_tiltQ).add(FP_PIV), rotD = (a) => V3(a).applyQuaternion(_tiltQ);
     (arm.sh || (arm.sh = new THREE.Vector3())).copy(rotP([FP_SH[0] * arm.side, FP_SH[1], FP_SH[2]]));
-    const kt = CUP ? Math.max(k, CUP.w) : tossT ? Math.max(k, clamp(walk.jserve.t / 0.12, 0, 1) ** 2) : rt || Math.abs(tl) > 0.02 ? Math.max(k, 1 - Math.exp(-dt * 45)) : k;   // 包著球：手緊跟著球（不平滑，不然會落後）   // 轉平台時手緊跟著（不要比判定慢）
+    const kt = h5 ? Math.max(k, 0.8) : CUP ? Math.max(k, CUP.w) : tossT ? Math.max(k, clamp(walk.jserve.t / 0.12, 0, 1) ** 2) : rt || Math.abs(tl) > 0.02 ? Math.max(k, 1 - Math.exp(-dt * 45)) : k;   // 包著球：手緊跟著球（不平滑，不然會落後）   // 轉平台時手緊跟著（不要比判定慢）
     c.e.lerp(rotP(tgt.e), kt); c.w.lerp(rotP(tgt.w), kt); c.f.lerp(rotD(tgt.f).normalize(), k).normalize(); c.n.lerp(rotD(tgt.n).normalize(), k).normalize(); c.c += (tgt.c - c.c) * k;
     // 網子：指尖（手腕往手指方向 17 cm）離網面至少 6 cm；手腕已經高過網子上緣＝手伸過網上方（攔網本來就可以），不擋
     if (NP) {

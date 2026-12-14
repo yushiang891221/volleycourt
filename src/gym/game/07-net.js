@@ -837,9 +837,9 @@ const AVP = {
   getKnee: { sh: [[-0.95, 0.15], [-0.95, 0.15]], el: [0.1, 0.1], hip: [1.55, 0.95], kn: [2.05, 1.6], hab: [0.14, 0.12], sp: 0.1, tw: 0, arm: 0, gait: 0, head: [-0.5, 0] },
   getLunge: { sh: [[-0.45, 0.2], [-0.45, 0.2]], el: [0.85, 0.85], hip: [1.6, 0.25], kn: [1.5, 1.5], hab: [0.12, 0.1], sp: 0.15, tw: 0, arm: 0, gait: 0, head: [-0.2, 0] },
   // 互動：擊掌（舉手等、拍下去）、嘲諷（挺胸、雙手掌心朝上比「來啊」）
-  hi5Up: { sh: [[-2.95, 0.3], [-2.95, 0.3]], el: [0.15, 0.15], hip: [0.05, 0.05], kn: [0.1, 0.1], sp: -0.06, tw: 0, arm: 0, gait: 0.6 },   // 雙手舉高等隊友
-  hi5Two: { sh: [[-2.9, 0.2], [-2.9, 0.2]], el: [0.75, 0.75], hip: [0.08, 0.08], kn: [0.18, 0.18], sp: 0.0, tw: 0, arm: 0, gait: 0.6 },   // 雙手舉到面前上方、靠過去
-  hi5Hit: { sh: [[-2.62, 0.12], [-2.62, 0.12]], el: [0.15, 0.15], hip: [0.14, 0.14], kn: [0.26, 0.26], sp: 0.16, tw: 0, arm: 0, gait: 0.6 },   // 雙手往前推、身體往前靠：掌心拍在一起
+  hi5Up: { sh: [[-2.95, 0.3], [-2.95, 0.3]], el: [0.15, 0.15], hip: [0.05, 0.05], kn: [0.1, 0.1], sp: -0.06, tw: 0, arm: 0, gait: 1, palm: 1 },   // 雙手舉高等隊友
+  hi5Two: { sh: [[-2.9, 0.2], [-2.9, 0.2]], el: [0.75, 0.75], hip: [0.08, 0.08], kn: [0.18, 0.18], sp: 0.0, tw: 0, arm: 0, gait: 1, palm: 1 },   // 雙手舉到面前上方、靠過去
+  hi5Hit: { sh: [[-2.62, 0.12], [-2.62, 0.12]], el: [0.15, 0.15], hip: [0.14, 0.14], kn: [0.26, 0.26], sp: 0.16, tw: 0, arm: 0, gait: 1, palm: 1 },   // 雙手往前推、身體往前靠：掌心拍在一起
   taunt: { sh: [[-1.25, 0.55], [-1.25, 0.55]], el: [1.3, 1.3], hip: [0.1, 0.1], kn: [0.25, 0.25], hab: [0.12, 0.12], sp: -0.22, tw: 0, arm: 0, gait: 0.5 },
   // 球拍：準備（拍頭在前上方）、上手（拉拍→擊球→收拍）、側身抽球
   rkReady: { sh: [[-1.2, 0.6], [-0.8, 0.25]], el: [1.5, 0.9], hip: [0.55, 0.55], kn: [0.95, 0.95], sp: 0.35, tw: 0, arm: 0 },
@@ -856,7 +856,7 @@ for (const [k, t] of Object.entries({ setReady: 'set', setPush: 'set', setBack: 
 for (const k of ['approach', 'takeoff', 'swBack', 'swLow', 'bowOpen', 'airHang', 'airUp', 'gndUp', 'spikeElbow', 'spikeHit', 'spikeFollow', 'jsPrep', 'jsToss', 'jsWatch', 'jsShufR', 'jsShufL', 'jsStepL', 'jsStepR', 'tossDip', 'serveToss']) AVP[k].hd = 1;
 function avMix(a, b, t) {
   t = clamp(t, 0, 1); const L = (x, y) => x + (y - x) * t, ha = a.hab || [0, 0], hb = b.hab || [0, 0];
-  return { sh: [0, 1].map((i) => [L(a.sh[i][0], b.sh[i][0]), L(a.sh[i][1], b.sh[i][1])]), el: [0, 1].map((i) => L(a.el[i], b.el[i])), hip: [0, 1].map((i) => L(a.hip[i], b.hip[i])), kn: [0, 1].map((i) => L(a.kn[i], b.kn[i])), hab: [0, 1].map((i) => L(ha[i], hb[i])), shr: [0, 1].map((i) => L(a.shr?.[i] || 0, b.shr?.[i] || 0)), ankle: [0, 1].map(i => L(a.ankle?.[i] || 0, b.ankle?.[i] || 0)), head: [0, 1].map(i => L(a.head?.[i] || 0, b.head?.[i] || 0)), lean: L(a.lean || 0, b.lean || 0), sp: L(a.sp, b.sp), tw: L(a.tw || 0, b.tw || 0), arm: L(a.arm ?? 1, b.arm ?? 1), gait: L(a.gait ?? 1, b.gait ?? 1), shy: [0, 1].map((i) => L((a.shy || [0, 0])[i], (b.shy || [0, 0])[i])), touch: t < 0.5 ? a.touch || b.touch : b.touch || a.touch, hd: a.hd || b.hd };
+  return { sh: [0, 1].map((i) => [L(a.sh[i][0], b.sh[i][0]), L(a.sh[i][1], b.sh[i][1])]), el: [0, 1].map((i) => L(a.el[i], b.el[i])), hip: [0, 1].map((i) => L(a.hip[i], b.hip[i])), kn: [0, 1].map((i) => L(a.kn[i], b.kn[i])), hab: [0, 1].map((i) => L(ha[i], hb[i])), shr: [0, 1].map((i) => L(a.shr?.[i] || 0, b.shr?.[i] || 0)), ankle: [0, 1].map(i => L(a.ankle?.[i] || 0, b.ankle?.[i] || 0)), head: [0, 1].map(i => L(a.head?.[i] || 0, b.head?.[i] || 0)), lean: L(a.lean || 0, b.lean || 0), sp: L(a.sp, b.sp), tw: L(a.tw || 0, b.tw || 0), arm: L(a.arm ?? 1, b.arm ?? 1), gait: L(a.gait ?? 1, b.gait ?? 1), shy: [0, 1].map((i) => L((a.shy || [0, 0])[i], (b.shy || [0, 0])[i])), touch: t < 0.5 ? a.touch || b.touch : b.touch || a.touch, palm: (t < 0.5 ? a : b).palm, hd: a.hd || b.hd };
 }
 // 攻擊起跳後的空中動作：t＝離地幾秒。自己第三人稱、別人、電腦、重播都用這個。擊球最高點約 0.45 秒：0.33 秒弓拉開，之後到打之前慢慢再拉開一點（制空）
 const AIR_K = [[0, 'swBack'], [0.07, 'swLow'], [0.15, 'takeoff'], [0.23, 'bowOpen'], [0.33, 'airUp'], [0.58, 'airHang']];
@@ -981,7 +981,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
   av._swg = !!P.hd && (P.arm ?? 1) < 0.5;   // 攻擊擺臂、拋球：手不跟跑步擺（avatar-mocap.js）
   if (P.kf) k = Math.max(k, 0.75);   // 已經照時間排好的動作：緊跟著，不要再慢半拍
   if (av.left && P.hd) P = avMirror(P);
-  av._emo = P.emo || null;   /* 炫技中（新角色手不穿身體） */
+  av._palm = !!P.palm; av._emo = P.emo || null;   /* 炫技中（新角色手不穿身體） */
   const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (av._t || now - 16)) / 1000)); av._t = now;
   // 撲救（av.fall＝{a 0～1, d 方向, t 撲出去幾秒}）：姿勢照時間換（avDiveAnim）；沒給 t 就自己計時
   const F = av.fall, fT = F ? clamp(F.a, 0, 1) : 0;
@@ -1311,10 +1311,10 @@ function netDropPeer(id) {
 }
 // 姿勢代碼：0 一般、1 拿球、2 舉球、3 墊球、4 攻擊／發球
 // ---- T：互動——按住 T 叫出選單（游標往左＝擊掌、往右＝嘲諷），放開 T 或點一下確定
-//   擊掌：先舉一隻手邀請（2.5 秒）；身邊 2.5 m 內的隊友這段時間也按 T 選擊掌（旁邊的 AI 隊友大多會回）
-//     → 時間到大家往中間靠、面對面（兩個人相隔不到 1 m，人多就圍一圈），雙手一起拍；太遠的人不算、旁邊沒人回就放下手
+//   擊掌：先舉手邀請（最多 2.5 秒）；身邊 3.5 m 內的隊友這段時間也按 T 選擊掌；死球時自己半場的 AI 隊友會跑過來
+//     → 大家往中間靠，手掌對手掌拍（兩個人面對面；三個人以上圍一圈，左右手各拍旁邊的人）；旁邊沒人回就放下手
 //   嘲諷：對對面挺胸比「來啊」，名條上冒表情（大家都看得到）
-const EMO = { menu: null, hi5: new Map(), WIN: 2500, R: 2.5 };
+const EMO = { menu: null, hi5: new Map(), WIN: 2500, R: 3.5, GAP: 1.02, RING: 1.2 };   // 擊掌時兩個人隔多遠（m）：GAP＝兩人面對面、RING＝圍一圈時跟隔壁的人（手臂要往外伸得出去，太近手肘會折起來）
 /* 關鍵格的 dt 是從上一格到這一格的秒數，ease 控制該段，move 為角色右方／前方公尺。 */
 const langziArmsDown = { sh: [[Math.PI / 2, Math.PI / 2], [Math.PI / 2, Math.PI / 2]], el: [Math.PI / 2, Math.PI / 2] };
 const EMO_KEYS = {
@@ -1601,8 +1601,9 @@ function emoDo(k) {
   if (Object.hasOwn(EMO_KEYS, k)) { emoKeyStart(k); return; }
   const me = vmMe(), now = performance.now();
   if (k === 'taunt') { walk.emote = { k: 'taunt', t0: now, until: now + 1600 }; toast('😜 嘲諷！', 1100); if (NET.on) NET.tx.publish('emo', { e: 'taunt', id: me }); return; }
-  if (k !== 'hi5' && EMOTES[k]) { walk.emote = { k: 'up', t0: now, until: now + 1100 }; toast(`${EMOTES[k].icon} ${EMOTES[k].name}`, 1100); if (NET.on) NET.tx.publish('emo', { e: 'em', k, id: me }); return; }   // WEB-010 解鎖的表情：頭上冒圖示
-  // 旁邊（2.5 m 內）有同隊的人正舉手等擊掌 → 回他；沒有就自己舉手邀請
+  if (k !== 'hi5' && EMOTES[k]) { walk.emote = { k: 'up', hi5: 0, t0: now, until: now + 1100 }; toast(`${EMOTES[k].icon} ${EMOTES[k].name}`, 1100); if (NET.on) NET.tx.publish('emo', { e: 'em', k, id: me }); return; }   // WEB-010 解鎖的表情：頭上冒圖示
+  if (walk.hold) { toast('手上有球，先發球或放下球才能擊掌', 1400); return; }
+  // 旁邊（3.5 m 內）有同隊的人正舉手等擊掌 → 回他；沒有就自己舉手邀請
   const mp = emoPos(me); let sid = me;
   for (const H of EMO.hi5.values()) if (H.stage === 'wait' && H.team === emoTeam(me) && H.by !== me) { const bp = emoPos(H.by); if (bp && mp && emoD(bp, mp) <= EMO.R + 0.3) { sid = H.by; break; } }
   emoHi5Join(sid, me, emoTeam(me));
@@ -1611,59 +1612,115 @@ function emoDo(k) {
 function emoHi5Join(sid, id, team) {
   const now = performance.now(); let H = EMO.hi5.get(sid);
   if (H && H.stage !== 'wait') { if (now < H.end + 600 || H.stage !== 'off') return; H = null; }
-  if (!H) { H = { sid, by: sid, team, t0: now, members: new Set(), plan: [], stage: 'wait', end: 0 }; EMO.hi5.set(sid, H); if (VM.on && VM.host) emoAiPlan(H); }
+  if (!H) { H = { sid, by: sid, team, t0: now, members: new Set(), plan: [], stage: 'wait', end: 0, last: now }; EMO.hi5.set(sid, H); if (VM.on && VM.host) emoAiPlan(H); }
   if (H.members.has(id)) return;
-  if (id !== sid) { const p = emoPos(id), q = emoPos(sid); if (!p || !q || emoD(p, q) > EMO.R + 0.6) return; }   // 離太遠的不算
-  H.members.add(id); const left = H.t0 + EMO.WIN - now;
+  if (id !== sid && !VM.ai.has(id)) { const p = emoPos(id), q = emoPos(sid); if (!p || !q || emoD(p, q) > EMO.R + 0.6) return; }   // 離太遠的不算（電腦隊友會自己跑過來）
+  if (id !== sid) { const own = EMO.hi5.get(id); if (own && own.stage === 'wait') { emoHi5Off(own, now); EMO.hi5.delete(id); } }   // 自己原本也在等人：改加入別人那一組
+  H.members.add(id); H.last = now; const left = H.t0 + EMO.WIN - now;
   if (id === vmMe()) { walk.emote = { k: 'up', t0: now, until: now + left }; toast(id === sid ? '🙌 舉手等旁邊的隊友按 T 回擊掌…' : '🙌 回擊掌！', 1400); return; }
   const a = VM.ai.get(id); if (a) { a.pose = 14; a.swingT = left / 1000 + 0.1; }
   emoBubble(id, '🙌');
   if (id === sid && !a && emoTeam(vmMe()) === team) { const mp = emoPos(vmMe()), q = emoPos(id); toast(mp && q && emoD(mp, q) <= EMO.R ? `${emoName(id)} 想擊掌：按住 T 往左回擊掌` : `${emoName(id)} 想擊掌：走到他旁邊按 T`, 1600); }
 }
-// AI 隊友：只有站在旁邊（2.5 m 內）、而且是死球（等下一球發球前）才會回擊掌
+// AI 隊友（主機、伺服器決定）：死球、或下一球還沒吹哨時，9 m 內（自己半場）的都會跑過來一起擊掌（12-14 使用者「沒有多人擊掌」：以前要剛好站在 2.5 m 內才回，場上大家隔 3 m 以上，幾乎湊不到人）
+function emoHi5Ok() { return !VM.on || VM.phase === 'dead' || VM.phase === 'over' || (VM.phase === 'serve' && performance.now() < VM.whT - 300); }
 function emoAiPlan(H) {
-  if (H.team === 'all' || VM.phase !== 'dead') return;
+  if (H.team === 'all' || !emoHi5Ok()) return;
   const c = emoPos(H.by); if (!c) return;
-  for (const id of VM.team[H.team]) { if (!VM.ai.has(id) || id === H.by) continue; const p = emoPos(id); if (p && emoD(p, c) <= EMO.R && fxRandom() < 0.85) H.plan.push({ id, at: H.t0 + 300 + fxRandom() * 900 }); }
+  for (const id of VM.team[H.team]) { if (!VM.ai.has(id) || id === H.by || (VM.phase === 'serve' && id === vmServer())) continue; const p = emoPos(id); if (p && emoD(p, c) <= 9 && fxRandom() < 0.92) H.plan.push({ id, at: H.t0 + 150 + fxRandom() * 450 }); }
 }
 function emoPos(id) {
   if (id === vmMe()) return new THREE.Vector3(walk.x, 2.1, walk.z);
   const a = VM.ai.get(id); if (a) { const [x, z] = vmW(a.x, a.z); return new THREE.Vector3(x, 2.1 + a.y, z); }
-  const p2 = NET.peers.get(id); return p2 ? new THREE.Vector3(p2.av.g.position.x, 2.1, p2.av.g.position.z) : null;
+  const p2 = NET.peers.get(id); return p2 ? Number.isFinite(p2.x) ? new THREE.Vector3(p2.x, 2.1, p2.z) : new THREE.Vector3(p2.av.g.position.x, 2.1, p2.av.g.position.z) : null;
 }
 function emoSet(id, k, sec) { const now = performance.now(); if (id === vmMe()) walk.emote = { k, t0: now, until: now + sec * 1000 }; else { const a = VM.ai.get(id); if (a) { a.pose = k === 'slap' ? 15 : 17; a.swingT = sec; } } }
-// 靠過去、轉向中間（自己和 AI；連線的人在他自己的畫面做，位置會傳過來）
-function emoMove(id, q, C) {
-  if (id === vmMe()) { walk.x += (q.x - walk.x) * 0.25; walk.z += (q.z - walk.z) * 0.25; let d = Math.atan2(-(C.x - walk.x), -(C.z - walk.z)) - walk.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); walk.yaw += d * 0.3; return; }
-  const a = VM.ai.get(id); if (!a || !VM.host) return;
-  a.faceW = { x: C.x, z: C.z }; if (VM.phase !== 'dead') return;   // 已經要發球了：不拉走（讓他回站位）
-  const [lx, lz] = vmL(q.x, q.z); a.x += (lx - a.x) * 0.25; a.z += (lz - a.z) * 0.25; a.tx = a.x; a.tz = a.z;
+// 靠過去、轉向中間（自己和 AI；連線的人在他自己的畫面做，位置會傳過來）。sec＝還有幾秒要到位
+function emoMove(id, q, C, sec) {
+  if (id === vmMe()) { const k = Math.min(1, EMO.dt / Math.max(EMO.dt, sec)); walk.x += (q.x - walk.x) * k; walk.z += (q.z - walk.z) * k; let d = Math.atan2(-(C.x - walk.x), -(C.z - walk.z)) - walk.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); walk.yaw += d * Math.min(1, EMO.dt * 14); return; }
+  const a = VM.ai.get(id); if (!a) return; a.faceW = { x: C.x, z: C.z }; if (!VM.host) return; emoAiTo(a, q);
+  if (sec < 0.4) { const k = Math.min(1, EMO.dt / Math.max(EMO.dt, sec)), g = a.hi5To; a.x += (g.x - a.x) * k; a.z += (g.z - a.z) * k; if (sec <= 0) a.vx = a.vz = 0; }   // 最後 0.4 秒對準站位，拍的時候已經站好
 }
-function emoStep() {
+function emoAiTo(a, q) { const [x, z] = vmL(q.x, q.z); a.hi5To = { x, z }; }   // engine/ai.js 照這裡走過去（用跑的，不是拉過去）
+// 還有沒有真人隊友在旁邊、還沒回（有就等滿 2.5 秒，沒有就不用乾等）
+function emoHi5Humans(H) { const c = emoPos(H.by); for (const p2 of NET.peers.values()) { if (H.members.has(p2.id) || emoTeam(p2.id) !== H.team) continue; const p = emoPos(p2.id); if (c && p && emoD(p, c) <= EMO.R + 0.6) return true; } return false; }
+// 人到齊：兩個人面對面；三個人以上圍一圈，每個人的左手拍左邊的人、右手拍右邊的人（每隻手都有對到一個手掌）
+function emoHi5Go(H, ids) {
+  const now = performance.now(), ps = ids.map((id) => [id, emoPos(id)]).filter((q) => q[1]), n = ps.length, C = new THREE.Vector3(); if (n < 2) return;
+  for (const i of ids) H.members.add(i);
+  for (const [, p] of ps) C.add(p); C.divideScalar(n);
+  const r = (n === 2 ? EMO.GAP : EMO.RING) / (2 * Math.sin(Math.PI / n)), an = ps.map(([id, p], i) => ({ id, p, t: emoD(p, C) < 1e-3 ? i : Math.atan2(p.z - C.z, p.x - C.x) })).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
+  let sx = 0, sz = 0; an.forEach((o, i) => { const t = o.t - i * 2 * Math.PI / n; sx += Math.cos(t); sz += Math.sin(t); }); const base = Math.atan2(sz, sx);   // 平均分開站，轉到大家走最少的角度
+  H.C = C; H.to = new Map(); H.ring = an.map((o) => o.id); let far = 0;
+  an.forEach((o, i) => { const t = base + i * 2 * Math.PI / n, q = { x: C.x + Math.cos(t) * r, z: C.z + Math.sin(t) * r }; H.to.set(o.id, q); far = Math.max(far, emoD(o.p, q)); });
+  H.stage = 'gather'; H.t1 = now; H.tS = now + clamp(far / 2.6 + 0.7, 0.85, 1.8) * 1000;   // 先走到定位站好再拍
+  for (const id of H.ring) emoSet(id, 'gather', (H.tS - now) / 1000 + 0.2);
+}
+function emoAvOf(id) { if (id === vmMe()) return TP.av; const a = VM.ai.get(id); return a ? a.av : NET.peers.get(id)?.av; }
+// 兩肩中間現在在哪（身體會前傾，跟腳站的位置差幾公分）→ 碰掌點取兩個人肩膀的正中間，兩邊手臂伸得一樣長
+function emoShXZ(av, B, p) {
+  let dx = 0, dz = 0; if (B && av.g.visible) { const l = B.upperarm_l.matrixWorld.elements, r = B.upperarm_r.matrixWorld.elements; dx = clamp((l[12] + r[12]) / 2 - p.x, -0.3, 0.3); dz = clamp((l[14] + r[14]) / 2 - p.z, -0.3, 0.3); }
+  if (!av) return { sx: p.x, sz: p.z }; const o = av._hi5sh || (av._hi5sh = [dx, dz]); o[0] += (dx - o[0]) * 0.35; o[1] += (dz - o[1]) * 0.35; return { sx: p.x + o[0], sz: p.z + o[1] };
+}
+// 每一格：算每一對手掌碰在一起的點。兩個人用的是同一點、掌心方向相反 → 畫面上一定貼在一起（照現在畫面上的位置算，連線慢一點也對得到）
+function emoHi5Hands(H, now) {
+  const ts = (now - H.tS) / 1000, s = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const w = s((ts + 0.4) / 0.22) * (1 - s((ts - 0.4) / 0.25)), back = ts < 0 ? 0.1 * s(-ts / 0.12) : 0.12 * s((ts - 0.28) / 0.2);   // 先收回 10 cm，0.12 秒拍上去，貼住 0.28 秒再分開
+  const P = H.ring.map((id) => { const av = emoAvOf(id), p = id === vmMe() ? { x: walk.x, z: walk.z } : av ? av.g.position : emoPos(id), B = av && av.real && av.real.B; return p && { id, av, x: p.x, z: p.z, ...emoShXZ(av, B, p), sh: H.sh?.get(id) ?? (B && av.g.visible ? (B.upperarm_l.matrixWorld.elements[13] + B.upperarm_r.matrixWorld.elements[13]) / 2 : 1.4) }; });
+  if (P.some((p) => !p)) return; if (!H.sh && ts > -0.4) H.sh = new Map(P.map((p) => [p.id, clamp(p.sh, 1.15, 1.6)]));
+  const out = P.map(() => ({ w, back }));
+  const touch = (i, hi, j, hj, dx, dz) => {   // i 的 hi 手和 j 的 hj 手碰在一起；dx、dz＝往旁邊挪多少
+    const A = P[i], D = P[j], n = new THREE.Vector3(D.x - A.x, 0, D.z - A.z), d = n.length() || 1; n.divideScalar(d);
+    // 高度取兩個人肩膀中間再高一點；身高不同時左右挪一下，兩邊手臂伸得一樣長
+    const y = (A.sh + D.sh) / 2 + 0.32, va = y - 0.085 - A.sh, vd = y - 0.085 - D.sh, g = Math.max(0.3, Math.hypot(D.sx - A.sx, D.sz - A.sz)), f = clamp((g * g + vd * vd - va * va) / (2 * g * g), 0.35, 0.65);
+    const p = new THREE.Vector3(A.sx + (D.sx - A.sx) * f + dx, y, A.sz + (D.sz - A.sz) * f + dz);
+    out[i][hi] = { p, n }; out[j][hj] = { p, n: n.clone().negate() };
+  };
+  if (P.length === 2) { const d = emoD(P[0], P[1]) || 1, lx = (P[1].z - P[0].z) / d * 0.15, lz = -(P[1].x - P[0].x) / d * 0.15; touch(0, 'l', 1, 'r', lx, lz); touch(0, 'r', 1, 'l', -lx, -lz); }
+  else P.forEach((p, i) => { const j = (i + 1) % P.length, q = P[j], mx = H.C.x - (p.x + q.x) / 2, mz = H.C.z - (p.z + q.z) / 2, m = Math.hypot(mx, mz) || 1, k = Math.min(0.08, m * 0.3) / m; touch(i, 'l', j, 'r', mx * k, mz * k); });
+  H.pts = out.map((o) => o.l.p);
+  P.forEach((p, i) => { if (p.av) p.av._hi5 = out[i]; if (p.id === vmMe()) EMO.mine = out[i]; });
+}
+function emoHi5Off(H, now) {
+  H.stage = 'off'; H.end = now;
+  for (const id of H.members) { const a = VM.ai.get(id), av = emoAvOf(id); if (a) { a.faceW = null; a.hi5To = null; } if (av) av._hi5 = av._hi5sh = null; }
+  if (H.members.has(vmMe())) { EMO.mine = null; if (walk.emote && ['up', 'gather', 'slap'].includes(walk.emote.k) && H.ring) walk.emote = null; }
+}
+function emoStep(dt) {
+  EMO.dt = dt || 1 / 60;
   const now = performance.now();
   for (const [sid, H] of EMO.hi5) {
+    const mine = H.members.has(vmMe());
+    if (H.stage !== 'off' && VM.on && (VM.phase === 'rally' || (H.stage === 'wait' && VM.phase === 'serve' && now >= VM.whT))) { if (mine && walk.emote && !walk.emote.keyframes) walk.emote = null; emoHi5Off(H, now); continue; }   // 已經開打、或吹哨了還沒湊齊：馬上放下手
     if (H.stage === 'wait') {
-      for (const p of H.plan) if (!p.done && now >= p.at) { p.done = true; emoHi5Join(sid, p.id, H.team); if (NET.on) NET.tx.publish('emo', { e: 'hi5', s: sid, id: p.id, tm: H.team }); }
-      if (now < H.t0 + EMO.WIN) continue;
-      const mine = H.members.has(vmMe());
-      if (H.members.size < 2) { H.stage = 'off'; H.end = now; if (mine) { walk.emote = null; toast('旁邊沒人回擊掌…😅（要站近一點）', 1500); } continue; }
-      // 往中間靠、面對面：兩個人各站中間點兩邊 0.38 m（相隔 0.76 m，伸手剛好碰到），人多就圍一圈
-      const ps = [...H.members].map((id) => [id, emoPos(id)]).filter((q) => q[1]), C = new THREE.Vector3();
-      for (const [, p] of ps) C.add(p); C.divideScalar(ps.length || 1);
-      const r = ps.length === 2 ? 0.38 : 0.3 + 0.1 * ps.length;
-      H.C = C; H.t1 = now; H.to = new Map(); H.stage = 'gather';
-      ps.forEach(([id, p], i) => { let dx = p.x - C.x, dz = p.z - C.z, d = Math.hypot(dx, dz); if (d < 1e-3) { dx = Math.cos(i); dz = Math.sin(i); d = 1; } H.to.set(id, { x: C.x + (dx / d) * r, z: C.z + (dz / d) * r }); });
-      for (const id of H.members) emoSet(id, 'gather', 0.95);
+      for (const p of H.plan) if (!p.done && now >= p.at) { p.done = true; if (!emoHi5Ok() || [...EMO.hi5.values()].some((q) => q !== H && q.stage !== 'off' && q.members.has(p.id))) continue; emoHi5Join(sid, p.id, H.team); if (NET.on) NET.tx.publish('emo', { e: 'hi5', s: sid, id: p.id, tm: H.team }); }
+      const c = emoPos(H.by);
+      if (c) for (const id of H.members) { const a = VM.ai.get(id), p = a && emoPos(id), d = p ? emoD(p, c) : 0; if (a && id !== H.by && d > 0.01) { a.faceW = { x: c.x, z: c.z }; if (VM.host) emoAiTo(a, d > 1.1 ? { x: c.x + (p.x - c.x) / d, z: c.z + (p.z - c.z) / d } : p); } }
+      // 舉手的那個人決定什麼時候拍（連線時通知大家同一組人一起拍）：沒有別的真人在旁邊就不用等滿；旁邊有人還沒回就等到 2.5 秒
+      const lead = H.by === vmMe(), near = () => [...H.members].every((id) => { if (!VM.ai.has(id)) return true; const p = emoPos(id); return p && c && emoD(p, c) < 1.8; });
+      if (lead && H.members.size > 1 && now - H.last > 450 && near() && !emoHi5Humans(H)) { const m = [...H.members]; if (NET.on) NET.tx.publish('emo', { e: 'hi5go', s: sid, id: sid, m }); emoHi5Go(H, m); continue; }
+      if (now < H.t0 + EMO.WIN + (lead ? 0 : 400)) continue;
+      if (H.members.size < 2) { if (mine) { walk.emote = null; toast('旁邊沒人回擊掌…😅', 1500); } emoHi5Off(H, now); continue; }
+      { const m = [...H.members]; if (lead && NET.on) NET.tx.publish('emo', { e: 'hi5go', s: sid, id: sid, m }); emoHi5Go(H, m); }
     } else if (H.stage === 'gather' || H.stage === 'slap') {
-      for (const [id, q] of H.to) emoMove(id, q, H.C);
-      if (H.stage === 'gather' && now - H.t1 > 400) {   // 雙手往中間一拍
-        H.stage = 'slap'; for (const id of H.members) emoSet(id, 'slap', 0.6);
-        const c = H.C.clone(); c.y = 1.95; vbBurst(c, '#F2B705', 26, 2.6); sfx('block', 0.8, c);
-        if (H.members.has(vmMe())) toast(`擊掌！🙌 ×${H.members.size}`, 1500);
+      for (const [id, q] of H.to) emoMove(id, q, H.C, (H.tS - 320 - now) / 1000);
+      emoHi5Hands(H, now);
+      if (H.stage === 'gather' && now >= H.tS) {   // 手掌拍在一起
+        H.stage = 'slap'; for (const id of H.ring) emoSet(id, 'slap', 0.65);
+        for (const p of H.pts || []) vbBurst(p, '#F2B705', H.ring.length > 2 ? 12 : 14, 2.4);
+        sfx('block', 0.8, new THREE.Vector3(H.C.x, 1.75, H.C.z));
+        if (H.ring.includes(vmMe())) toast(`擊掌！🙌 ×${H.ring.length}`, 1500);
       }
-      if (H.stage === 'slap' && now - H.t1 > 1000) { H.stage = 'off'; H.end = now; for (const id of H.members) { const a = VM.ai.get(id); if (a) a.faceW = null; } }
+      if (H.stage === 'slap' && now > H.tS + 680) emoHi5Off(H, now);
     } else if (now > H.end + 3000) EMO.hi5.delete(sid);
   }
+  emoHi5Fp();
+}
+// 第一人稱也看得到自己的手舉起來拍過去（06-interact.js applyPose 的 hi5）
+function emoHi5Fp() {
+  const on = walk.emote && !walk.emote.keyframes && ['up', 'gather', 'slap'].includes(walk.emote.k) && walk.emote.hi5 !== 0 && !walk.hold && !walk.air && !walk.serve && !walk.jserve && !walk.swing && !tpActive();
+  if (on) { pose = 'hi5'; hands.visible = true; EMO.fp = 1; if (EMO.mine) walk.pitch += (0.1 - walk.pitch) * Math.min(1, EMO.dt * 8); }
+  else if (EMO.fp) { EMO.fp = 0; if (pose === 'hi5') { pose = 'hold'; hands.visible = !!walk.hold; } }
 }
 /* Chat labels are independent of name tags, which can be hidden or refreshed. */
 const chatBubbles = new Map();
@@ -1710,10 +1767,21 @@ function emoBubble(id, txt) {
   let b = el.querySelector('.emo-b'); if (!b) { b = document.createElement('span'); b.className = 'emo-b'; el.prepend(b); }
   b.textContent = txt; clearTimeout(b._t); b._t = setTimeout(() => b.remove(), 2200);
 }
+// 擊掌的連線訊息：網頁和台北伺服器（電腦隊友由它控制）都要跑
+function emoHi5Net(d, from) {
+  if (from && d.id !== from && !VM.ai.has(d.id)) return;
+  if (d.e === 'hi5') {
+    emoHi5Join(d.s || d.id, d.id, d.tm);
+    const me = vmMe(), own = EMO.hi5.get(me), H2 = EMO.hi5.get(d.id);   // 兩個人幾乎同時舉手：代號小的當發起人，另一個自動加入
+    if (d.s === d.id && d.id < me && own && own.stage === 'wait' && H2 && H2.stage === 'wait' && H2.team === own.team && ![...own.members].some((id) => id !== me && !VM.ai.has(id))) { emoHi5Join(d.id, me, own.team); if (H2.members.has(me)) NET.tx.publish('emo', { e: 'hi5', s: d.id, id: me, tm: own.team }); }
+    return;
+  }
+  const H = EMO.hi5.get(d.s); if (!H || H.stage !== 'wait' || d.id !== H.by || !Array.isArray(d.m)) return;
+  emoHi5Go(H, [...new Set(d.m)].filter((id) => typeof id === 'string' && emoTeam(id) === H.team && emoPos(id)).slice(0, 12));
+}
 function emoOnNet(d, from) {
   if (d.e === 'em' && Object.hasOwn(EMO_KEYS, d.k)) { emoKeyReceive({ ...d, id: from || d.id }); return; }
   if (d.e === 'taunt') { emoBubble(d.id, '😜'); if (VM.on && emoTeam(d.id) >= 0 && emoTeam(d.id) !== emoTeam(vmMe())) toast(`${emoName(d.id)} 在嘲諷你們 😜`, 1400); }
-  else if (d.e === 'hi5') emoHi5Join(d.s || d.id, d.id, d.tm);
   else if (d.e === 'em' && EMOTES[d.k]) emoBubble(d.id, EMOTES[d.k].icon);   // WEB-010
 }
 function emoPose(k, t) {
@@ -2187,7 +2255,7 @@ function netOnMessage(t, d, from) {
     const peer = NET.peers.get(from); if (!peer || d.seq <= (peer.soundSeq || 0)) return;
     peer.soundSeq = d.seq;
     sfx(d.kind, clamp(Number(d.q) || 1, 0, 1.5), new THREE.Vector3(...d.p));
-  } else if (t === 'emo') { emoOnNet(d, from);
+  } else if (t === 'emo') { if (d.e === 'hi5' || d.e === 'hi5go') emoHi5Net(d, from); else emoOnNet(d, from);
   } else if (t === 'spray') { sprayOnNet(d, from);
   } else if (t === 'vm') { vmOnNet(d, from);
   } else if (t === 'rk') { rkOnNet(d, from);

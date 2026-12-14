@@ -26,7 +26,7 @@ function lobbyEmoVoice(key, delayMs, dur) {
 }
 function emoteDrive(av, P) {
   if (!av?.rig) return;
-  av._emo = P.emo || null;   /* 炫技中（新角色手不穿身體） */
+  av._palm = !!P.palm; av._emo = P.emo || null;   /* 炫技中（新角色手不穿身體） */
   const ext = [0, 0], hab = P.hab || [0, 0], shy = P.shy || [0, 0], ankle = P.ankle || [0, 0], head = P.head || [0, 0];
   for (let i = 0; i < 2; i++) {
     const sx = i === 0 ? -1 : 1, a = av.arms[i], h = av.legs[i], kn = av.knees[i];
