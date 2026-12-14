@@ -171,6 +171,8 @@ fs.writeFileSync(path.join(output, '_headers'), [
   //   程式和樣式改成每次都問伺服器有沒有改（沒改只回很小的 304），跟 assets/data 一樣
   '/js/*',
   '  Cache-Control: public, max-age=0, must-revalidate',
+  '/engine/*',
+  '  Cache-Control: public, max-age=0, must-revalidate',
   '/css/*',
   '  Cache-Control: public, max-age=0, must-revalidate',
   '/sw.js',

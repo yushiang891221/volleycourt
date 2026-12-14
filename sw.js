@@ -34,7 +34,8 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
   // 12-07：網域的快取設定讓瀏覽器把 js、css 存 4 小時（max-age=14400），部署後舊程式配新網頁會壞 →
   //   程式和樣式每次都問伺服器有沒有改（沒改只回很小的 304，不會重新下載）；js/vendor 路徑帶版本號，照舊用快取
-  if ((url.pathname.startsWith('/js/') && !url.pathname.startsWith('/js/vendor/')) || url.pathname.startsWith('/css/')) {
+  //   12-14：engine/（球的物理、電腦打法）漏掉了，有手機拿舊的 ball.js 配新比賽頁 → 進不了球館，一起問
+  if (url.pathname.startsWith('/engine/') || (url.pathname.startsWith('/js/') && !url.pathname.startsWith('/js/vendor/')) || url.pathname.startsWith('/css/')) {
     e.respondWith(fetch(req, { cache: 'no-cache' }).catch(() => fetch(req)));
     return;
   }

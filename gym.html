@@ -4998,21 +4998,29 @@ function mapSandSfx(ac, kind, q, vol, pan) {
   return true;
 }
 // 海浪＋海鷗：接在「觀眾與環境」的音量上（11-z-ambience.js 的 AMB.out），切到別的分頁、靜音都跟著關
-function mapAmbTick(now) {
-  if (typeof AMB === 'undefined' || !AMB.ac || !AMB.out || AMB.ac.state !== 'running') return;
-  const ac = AMB.ac;
-  if (!SAND.amb) {
-    const sr = ac.sampleRate, sec = 16, L = sec * sr, buf = ac.createBuffer(2, L, sr), r = rnd32(77);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = buf.getChannelData(ch); let b = 0, lp = 0;
-      for (let i = 0; i < L; i++) {
-        const tt = i / sr; let env = 0, crash = 0;
-        for (const w0 of [0.4, 5.6, 11.1]) { const ph = (((tt - w0 - ch * 0.25) % sec) + sec) % sec; env += ph < 2.4 ? Math.pow(ph / 2.4, 2) : Math.exp(-(ph - 2.4) / 1.7); if (ph > 2.2 && ph < 4) crash += Math.sin(Math.PI * (ph - 2.2) / 1.8); }
-        const wn = r() * 2 - 1; b = (b + 0.02 * wn) / 1.02; lp += (wn - lp) * 0.25;
-        d[i] = b * 3.2 * (0.2 + 0.8 * Math.min(1, env)) + lp * 0.22 * crash;
-      }
+// 海浪聲（16 秒、雙聲道，約 150 萬個點）。12-14 錯誤紀錄：以前在「聲音第一次解鎖」那一格一口氣算完，iPhone 的聲音多半是開賽哨音才解鎖
+//   → 開賽 0.4～0.8 秒時卡 0.2～0.4 秒。改成一進沙灘就分小段算（每段約 3 毫秒、比賽來回中不算），算好才放
+async function mapWaves(ac) {
+  const sr = ac.sampleRate, sec = 16, L = sec * sr, buf = ac.createBuffer(2, L, sr), r = rnd32(77);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch); let b = 0, lp = 0, t0 = performance.now();
+    for (let i = 0; i < L; i++) {
+      if ((i & 1023) === 0 && performance.now() - t0 > 3) { do await ambRest(); while (VM.on && VM.phase === 'rally'); t0 = performance.now(); }
+      const tt = i / sr; let env = 0, crash = 0;
+      for (const w0 of [0.4, 5.6, 11.1]) { const ph = (((tt - w0 - ch * 0.25) % sec) + sec) % sec; env += ph < 2.4 ? Math.pow(ph / 2.4, 2) : Math.exp(-(ph - 2.4) / 1.7); if (ph > 2.2 && ph < 4) crash += Math.sin(Math.PI * (ph - 2.2) / 1.8); }
+      const wn = r() * 2 - 1; b = (b + 0.02 * wn) / 1.02; lp += (wn - lp) * 0.25;
+      d[i] = b * 3.2 * (0.2 + 0.8 * Math.min(1, env)) + lp * 0.22 * crash;
     }
-    const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+  }
+  return buf;
+}
+function mapAmbTick(now) {
+  if (typeof AMB === 'undefined' || !AMB.ac || !AMB.out) return;
+  const ac = AMB.ac;
+  if (!SAND.waves) { if (!SAND.wavesOn) { SAND.wavesOn = true; mapWaves(ac).then((b) => { SAND.waves = b; }).catch((e) => console.warn('[海浪聲]', e)); } return; }
+  if (ac.state !== 'running') return;
+  if (!SAND.amb) {
+    const src = ac.createBufferSource(); src.buffer = SAND.waves; src.loop = true;
     const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600; const g = ac.createGain(); g.gain.value = 0.0001; g.gain.setTargetAtTime(0.36, ac.currentTime, 1.5);   // 12-11 使用者：海小聲一點點（0.5→0.36）
     src.connect(f).connect(g).connect(AMB.out); src.start();
     SAND.amb = { src, g }; SAND.gullT = now + 4000;
