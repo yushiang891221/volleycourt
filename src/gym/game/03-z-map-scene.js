@@ -1081,7 +1081,7 @@ function mapBallTouch(b, kind) {
 }
 // 撲救：身體貼到沙上那一刻，往撲出去的方向噴一大片沙＋身體底下壓出一道拖痕
 function mapSandDive(x, z, dx, dz) {
-  const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+  const L = Math.hypot(dx, dz); if (L < 1e-3) { dx = 0; dz = -1; } else { dx /= L; dz /= L; }   /* 方向一定要有：0 的話 hfDrag 會把整塊 2.4 m 正方形壓下去（12-14 使用者：地圖上怎麼會有一個正方形） */
   hfDrag(x, z, dx, dz);
   // 12-14 使用者「撲下去沙子沒有噴起來」：以前全噴在胸口正前面，從背後看被身體擋住 → 胸口往前掀一大片，再從身體兩邊往外、往上翻
   const q = MAP_LITE ? 0.35 : 1;
@@ -1132,7 +1132,7 @@ function mapSandTick(now) {
   }
   if (me && !tpActive()) {   // 第一人稱看不到自己的身體：照走的位置印、撲出去 0.3 秒噴沙
     funStepTrack('me', walk.x, walk.z, !walk.air && !walk.dive, now, mapSandStep, SAND.steps);
-    const d = walk.dive; if (mapDiveTrack('me', null, d ? d.t > 0.3 : walk.down > 0, now) === 'nobones') { SAND.dives.get('me').done = true; const v = d || { vx: 0, vz: 0 }; mapSandDive(walk.x + v.vx * 0.12, walk.z + v.vz * 0.12, v.vx, v.vz); }
+    const d = walk.dive; if (mapDiveTrack('me', null, d ? d.t > 0.3 : walk.down > 0, now) === 'nobones') { SAND.dives.get('me').done = true; const a = (walk.bodyYaw ?? walk.yaw) + (walk.diveDir || 0), v = d && Math.hypot(d.vx, d.vz) > 0.1 ? d : { vx: -Math.sin(a) * 2, vz: -Math.cos(a) * 2 };   /* 已經倒地才補：照撲出去的方向 */ mapSandDive(walk.x + v.vx * 0.12, walk.z + v.vz * 0.12, v.vx, v.vz); }
   }
   if (walk.on) { const v = mapBodySand('me', mine, now); if (FP_REAL.R && FP_REAL.R.sandy) FP_REAL.R.sandy.value = v; }
   for (const [k, q] of BODY_SAND) if (now - q.t > 4000) BODY_SAND.delete(k);

@@ -42,13 +42,13 @@ function moveFxHit2(kind, q, p, v, b) {
   };
   M.shk = 1; if (b) b.smash = null;
   if (kind === 'spike' || kind === 'serve' || kind === 'hit') {
-    const pw = clamp((sp - 9) / 12, 0, 1), S = good * (0.35 + 0.65 * pw) * (kind === 'spike' ? 1 : 0.75), hot = top && pw > 0.45;
+    const pw = clamp((sp - 9) / 12, 0, 1), S = kind === 'spike' ? Math.pow(good * (0.45 + 0.55 * pw), 0.6) : good * (0.35 + 0.65 * pw) * 0.75, hot = top && pw > 0.45;
     if (H) { const T = mfxTrack(H.key); T.hot = Math.max(T.hot, 0.3 + 0.7 * S); T.gold = hot; }
-    burst(Math.round(2 + 12 * S * S), 0.3 + 0.35 * S, sp * 0.5, hot ? gold : '#FFFFFF', 0.2, fp ? 0.5 : 0.1);
+    burst(Math.round(2 + 7 * S * S), 0.3 + 0.35 * S, sp * 0.5, hot ? gold : '#FFFFFF', 0.2, fp ? 0.5 : 0.1);
     if (S > 0.4) star(fp ? 0.2 + 0.22 * S : 0.3 + 0.35 * S, 0.08 + 0.05 * S, hot ? gold : '#FFF3D0');
     if (hot && !fp) mfxAdd(1, p.x, p.y, p.z, { dx, dy, dz, s0: 0.12 * Z, s1: 0.7 * Z, life: 0.24, col: '#FFFFFF', al: 0.9 * al, w: 0.06 });
     if (b && b.m) { MFX2.balls = MFX2.balls.filter((x) => x.b !== b); MFX2.balls.push({ b, t: 0, k: 0.12 + 0.42 * S }); }
-    M.shk = 0.35 + 1.25 * S; if (b && b.m) smashHit(b, S, hot, mine);
+    M.shk = 0.35 + (kind === 'spike' ? 1.75 : 1.05) * S; if (b && b.m) smashHit(b, S, hot, mine);
   } else if (kind === 'bump' || kind === 'dig') {
     const col = top ? gold : q >= 0.5 ? (sand ? '#2FE0B0' : '#8CF5D6') : '#FFFFFF';
     for (const s of ['_l', '_r']) glow(0.16 + 0.12 * good, s, 'lowerarm', 0.45, col, 0.3 + 0.6 * good, 0.2 + 0.12 * good);
@@ -121,63 +121,70 @@ function moveFxBalls(dt) {
     const s = x.t < 0.035 ? 1 - x.k * 0.6 : 1 + x.k * (1 - (x.t - 0.035) / 0.265); m.userData.vst = [x.b.v.x / l, x.b.v.y / l, x.b.v.z / l, s]; return true;
   });
 }
-// ---------------------------------------------------------------- 扣球再爽一點（12-14 使用者「扣球扣下去還不夠爽」）
-// 查到的弱點：球砸地的震動只算離鏡頭 7 公尺內，扣過去通常落在 8 公尺外＝砸地完全沒感覺；打到那一下鏡頭也幾乎不動；球飛出去跟一般的球差不多
-//   ① 打到：鏡頭往前一頂、瞬間拉近再彈開，重扣畫面邊緣衝出放射線、球多停一下再射出去 ② 球飛：沿路甩出速度線、衝破兩圈氣環
-//   ③ 砸地：不管多遠都震一下、地板炸開光和灰、圈圈往外衝、落地聲不會變小聲。全部照打得多重（S 0～1）；輕輕帶過去的球沒有
-// 只有「特效 新」有；自己的最大，別人的只有球和地板。只有畫面，球速、判定、連線都沒動
-const SMASH = { cam: null, t: 1, k: 0, p: new THREE.Vector3(), d: new THREE.Vector3(), fov: 0, el: null, on: false };
+// ---------------------------------------------------------------- 扣球再爽一點（12-14 使用者「扣球扣下去還不夠爽」→「還要更強」）
+// 查到的弱點：球砸地的震動只算離鏡頭 7 公尺內，扣過去通常落在 8 公尺外＝砸地完全沒感覺；平常扣得不錯（q 0.6～0.75）只吃到四到六成的效果
+//   ① 打到：周圍暗一瞬間、鏡頭往前一頂拉近停住再彈開、邊緣衝出放射線、球停久一點再炸出去、聲音底下多一層重擊
+//   ② 球飛：後面拖一團火光、沿路甩出速度線、衝破兩圈氣環 ③ 砸地：不管多遠都重重震一下、落地聲又大又沉（不要地板爆炸）
+// 全部照打得多重（S 0～1）；輕輕帶過去的球沒有。只有「特效 新」有；自己的最大，別人的只有球。只有畫面和聲音，球速、判定、連線都沒動
+const SMASH = { t: 1, k: 0, hold: 0, roll: 0, snd: 0, p: new THREE.Vector3(), d: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 0, el: null, dark: null, on: false };
 function smashHit(b, S, hot, mine) {
   if (S < 0.2) { b.smash = null; return; }
   const p = b.m.position; b.smash = { S, hot, mine, n: 0, go: 0, x: p.x, y: p.y, z: p.z, t: 0 };
   if (!mine) return;
-  SMASH.t = 0; SMASH.k = S; SMASH.d.copy(b.v).setY(b.v.y * 0.3).normalize(); if (S > 0.45 && !reduceMotion) smashLines(0.35 + 0.5 * S, hot);
+  SMASH.t = 0; SMASH.k = S; SMASH.hold = 0.05 + 0.06 * S; SMASH.roll = (fxRandom() < 0.5 ? -1 : 1) * 0.045 * S; SMASH.snd = S; SMASH.d.copy(b.v).setY(b.v.y * 0.3).normalize();
+  if (!reduceMotion && S > 0.35) smashLines(0.5 + 0.5 * S, hot, S);
 }
-// 每格：球飛的時候沿路留線、過 1.2 和 4 公尺各衝破一圈
+// 每格：球飛的時候沿路留線和火光、過 1.2 和 4 公尺各衝破一圈（擊中停頓時先不畫，放開那一刻一口氣炸出去）
 function smashStep(dt) {
-  SMASH.t += dt;
+  SMASH.t += dt; const now = performance.now();
   for (const b of balls) {
-    const s = b.smash; if (!s) continue; s.t += dt; const p = b.m.position, v = b.v, l = v.length(), g = Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z);
+    const s = b.smash; if (!s) continue; s.t += dt; if (HSTOP.list.some((h) => h.b === b && now - h.t0 < h.hold)) continue;
+    const p = b.m.position, v = b.v, l = v.length(), g = Math.hypot(p.x - s.x, p.y - s.y, p.z - s.z);
     if (s.t > 2.5 || !b.m.parent || (s.t > 0.1 && l < 5 && p.y > 0.6)) { b.smash = null; continue; } if (g < 0.02 || l < 5) continue;   /* 連線時落地要等裁判，球先停在地上：記號留著，裁判說落地了才炸 */
-    s.go += g; const dx = v.x / l, dy = v.y / l, dz = v.z / l, col = s.hot ? (MAPX.kind === 'beach' ? '#FF8A00' : '#FFC23A') : '#FFFFFF';
-    if (p.y > 0.35) for (let i = 0, n = Math.min(4, Math.max(1, Math.round(g / 0.22))); i < n; i++) {
-      const f = fxRandom(), a = fxRandom() * Math.PI * 2, r = 0.1 + 0.16 * fxRandom(), q = Math.cos(a) * r, w = Math.sin(a) * r, L = (0.5 + 0.8 * fxRandom()) * (0.5 + 0.5 * s.S);
-      mfxAdd(2, s.x + (p.x - s.x) * f + dz * q, s.y + (p.y - s.y) * f + w, s.z + (p.z - s.z) * f - dx * q, { dx, dy, dz, vx: v.x * 0.25, vy: v.y * 0.25, vz: v.z * 0.25, s0: L, s1: L * 0.4, w: 0.018 + 0.012 * s.S, life: 0.16 + 0.12 * fxRandom(), col, al: 0.85 * s.S + 0.1 });
+    s.go += g; const beach = MAPX.kind === 'beach', dx = v.x / l, dy = v.y / l, dz = v.z / l, col = s.hot ? (beach ? '#FF8A00' : '#FFC23A') : '#FFFFFF', fire = s.hot ? '#FF7A1A' : beach ? '#FFB84A' : '#8FD0FF', gm = Math.min(g, 4);
+    if (p.y > 0.35) {
+      for (let i = 0, n = Math.min(5, Math.round(g / 0.5 + fxRandom() - 0.5)); i < n; i++) {
+        const f = fxRandom(), a = fxRandom() * Math.PI * 2, r = 0.1 + 0.18 * fxRandom(), q = Math.cos(a) * r, w = Math.sin(a) * r, L = (0.6 + 1 * fxRandom()) * (0.5 + 0.6 * s.S);
+        mfxAdd(2, s.x + (p.x - s.x) * f + dz * q, s.y + (p.y - s.y) * f + w, s.z + (p.z - s.z) * f - dx * q, { dx, dy, dz, vx: v.x * 0.25, vy: v.y * 0.25, vz: v.z * 0.25, s0: L, s1: L * 0.4, w: 0.022 + 0.016 * s.S, life: 0.18 + 0.14 * fxRandom(), col, al: 0.85 * s.S + 0.15 });
+      }
+      if (s.S > 0.35) { const L = Math.min(g, 4), c = L / 2; mfxAdd(2, p.x - dx * c, p.y - dy * c, p.z - dz * c, { dx, dy, dz, s0: L * 1.35 + 0.35, s1: L * 1.35 + 0.1, w: 0.1 + 0.05 * s.S, life: 0.16 + 0.1 * s.S, col: fire, al: 0.3 + 0.3 * s.S }); mfxAdd(3, p.x, p.y, p.z, { s0: 0.22 + 0.14 * s.S, s1: 0.16, life: 0.07, col: fire, al: 0.4 + 0.3 * s.S }); }   /* 火光：連成一條的光尾＋球上一點亮光（一顆一顆的光會像珠子） */
     }
-    if (s.S > 0.45) for (const [k, at] of [[1, 1.2], [2, 4]]) if (s.n < k && s.go >= at) { s.n = k; mfxAdd(1, p.x, p.y, p.z, { dx, dy, dz, vx: -dx, vy: -dy, vz: -dz, s0: 0.16, s1: (k === 1 ? 0.75 : 0.55) * (0.6 + 0.5 * s.S), life: 0.3, col: '#FFFFFF', al: 0.75, w: 0.05 }); }
+    if (s.S > 0.4) for (const [k, at] of [[1, 1.2], [2, 4]]) if (s.n < k && s.go >= at) { s.n = k; const back = Math.min(gm, s.go - at); mfxAdd(1, p.x - dx * back, p.y - dy * back, p.z - dz * back, { dx, dy, dz, vx: -dx, vy: -dy, vz: -dz, s0: 0.18, s1: (k === 1 ? 1.05 : 0.8) * (0.6 + 0.5 * s.S), life: 0.34, col: '#FFFFFF', al: 0.85, w: 0.07 }); }
     s.x = p.x; s.y = p.y; s.z = p.z;
   }
+}
+// 落地波紋：兩圈往外擴（12-14 使用者：「地上的那個波紋可以，但是不要爆炸」→「落地的波紋沒有看到欸」）。每個地圖、每次落地都有，越重越大；越遠畫越大才看得到
+//   關燈模式有自己的螢光波紋（funRipple），不重複畫。回傳 true＝畫了，vbFloorImpact 就不再畫原本那圈
+function mfxRipple(b, p, k) {
+  if (MFX.lv !== 2 || !MFX.on || FUN.mode === 'dark') return false;
+  const s = b.smash, E = Math.max(0.6 * k, s ? s.S : 0), sand = MAPX.kind === 'beach', D = Math.sqrt(clamp(camera.position.distanceTo(p) / 4.5, 1, 2.4)), y = (sand ? mapGroundY(p.x, p.z) + 0.05 : 0.035), col = s && s.hot ? (sand ? '#FF8A00' : '#FFB300') : sand ? '#FFE9BE' : '#FFFFFF';
+  for (const [q, dl] of [[1, 0], [0.62, 0.09]]) mfxAdd(1, p.x, y, p.z, { s0: 0.2, s1: (0.9 + 1.4 * E) * q * D, life: 0.5 + 0.2 * E, col: q === 1 ? '#FFFFFF' : col, al: 0.95, w: 0.1, delay: dl });
+  return true;
 }
 // 砸地：vbFloorImpact 叫（自己、連線、伺服器判的落地都走那裡）
 function smashFloor(b, p) {
   const s = b.smash; b.smash = null; if (!s || MFX.lv !== 2 || !MFX.on) return;
-  const S = s.S, sand = MAPX.kind === 'beach', dark = FUN.mode === 'dark', col = s.hot ? (sand ? '#FF8A00' : '#FFB300') : sand ? '#FFE9BE' : '#FFFFFF', v = b.fallD || [0, 0], h = Math.hypot(v[0], v[1]) || 1, ux = v[0] / h, uz = v[1] / h;
-  const D = clamp(camera.position.distanceTo(p) / 4.5, 1, 2.2), R = 0.6 + 0.6 * S;   /* 扣過去多半落在 8 公尺外、隔著網子和人：越遠畫越大，光和灰往上噴高才看得到 */
-  if (!dark) {
-    mfxAdd(4, p.x, 0.35 * D, p.z, { s0: 0.6 * R * D, s1: 1.5 * R * D, life: 0.14 + 0.05 * S, col, al: 1 }); mfxAdd(3, p.x, 0.3 * D, p.z, { s0: 0.6 * D, s1: 1.4 * R * D, life: 0.26, col, al: 0.9 * S });
-    for (const [k, dl] of [[1, 0], [0.62, 0.07]]) mfxAdd(1, p.x, 0.035, p.z, { s0: 0.25, s1: 1.9 * R * k * Math.sqrt(D), life: 0.38 + 0.14 * S, col: k === 1 ? '#FFFFFF' : col, al: 0.95, w: 0.1, delay: dl });
-  }
-  const n = Math.round(10 + 18 * S);
-  for (let i = 0; i < n; i++) { const a = (i + fxRandom() * 0.8) / n * Math.PI * 2, c = Math.cos(a), w = Math.sin(a), u = (3.5 + 5 * fxRandom()) * R * D, up = 0.5 + 2.2 * fxRandom() * fxRandom() * D, l = Math.hypot(1, up), L = (0.3 + 0.45 * fxRandom()) * R * D; mfxAdd(2, p.x + c * 0.2, 0.08, p.z + w * 0.2, { dx: c / l, dy: up / l, dz: w / l, vx: c / l * u + ux, vy: up / l * u, vz: w / l * u + uz, s0: L, s1: L * 0.3, w: 0.03 * D, life: 0.24 + 0.16 * fxRandom(), col, al: 0.95, drag: 5 }); }
-  if (!sand && !dark) for (let i = 0, m = Math.round(7 + 9 * S); i < m; i++) { const a = (i + fxRandom()) / m * Math.PI * 2, c = Math.cos(a), w = Math.sin(a), u = (1.4 + 1.8 * fxRandom()) * R * Math.sqrt(D); mfxAdd(0, p.x + c * 0.2, 0.15, p.z + w * 0.2, { vx: c * u + ux * 0.8, vy: (0.7 + 1.5 * fxRandom()) * D * R, vz: w * u + uz * 0.8, s0: 0.14 * D, s1: (0.3 + 0.28 * S) * D, life: 0.5 + 0.25 * fxRandom(), col: '#EDE6DA', al: 0.5, drag: 3 }); }
-  if (s.mine) { vbShake(0.2 + 0.14 * S, 0.03 + 0.06 * S); SMASH.t = 0; SMASH.k = -0.45 * S; if (navigator.vibrate && coarse()) try { navigator.vibrate(Math.round(20 + 30 * S)); } catch (e) { /* ignore */ } }
-  else if (camera.position.distanceTo(p) < 12) vbShake(0.16, 0.035 * S);
+  const S = s.S;   /* 12-14 使用者：「地板爆炸那個不要」→ 光、灰、裂紋、光柱都拿掉，只留震動和落地聲；地板照原本的白圈／噴沙 */
+  if (s.mine) { vbShake(0.28 + 0.16 * S, 0.05 + 0.1 * S); SMASH.t = 0; SMASH.hold = 0.02; SMASH.roll = -SMASH.roll * 0.6; SMASH.k = -0.6 * S; if (navigator.vibrate && coarse()) try { navigator.vibrate(Math.round(25 + 45 * S)); } catch (e) { /* ignore */ } }
+  else if (camera.position.distanceTo(p) < 12) vbShake(0.18, 0.05 * S);
 }
-// 畫之前把鏡頭往前頂、拉近，畫完還原（瞄準、走路看到的鏡頭都不變）。k 正＝打到、負＝砸地（只拉近一下，不往前頂）
+// 畫之前把鏡頭往前頂、拉近、歪一點，停住一下再彈回來，畫完還原（瞄準、走路看到的鏡頭都不變）。k 正＝打到、負＝砸地（不往前頂）
 function smashCam(on) {
-  const M = SMASH; if (!on) { if (M.on) { M.on = false; camera.position.sub(M.p); camera.fov = M.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); } return; }
-  if (reduceMotion || M.t > 0.45 || !walk.on || RP.on || !M.k) return;
-  const k = Math.abs(M.k), e = Math.exp(-M.t * 11), z = e * Math.cos(M.t * 15) * k;
-  M.on = true; M.fov = camera.fov; M.p.set(0, 0, 0); if (M.k > 0) M.p.copy(M.d).multiplyScalar((tpActive() ? 0.34 : 0.07) * e * k);
-  camera.position.add(M.p); camera.fov = M.fov - (tpActive() ? 11 : 8) * z; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  const M = SMASH; if (!on) { if (M.on) { M.on = false; camera.position.sub(M.p); camera.quaternion.copy(M.q); camera.fov = M.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); } return; }
+  if (reduceMotion || M.t > 0.6 || !walk.on || RP.on || !M.k) return;
+  const k = Math.abs(M.k), u = Math.max(0, M.t - M.hold), e = Math.exp(-u * 10), z = e * Math.cos(u * 15) * k, tp = tpActive();
+  M.on = true; M.fov = camera.fov; M.q.copy(camera.quaternion); M.p.set(0, 0, 0); if (M.k > 0) M.p.copy(M.d).multiplyScalar((tp ? 0.55 : 0.09) * e * k);
+  camera.position.add(M.p); camera.rotateZ(M.roll * z); camera.fov = M.fov - (tp ? 16 : 12) * z; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
-// 重扣：畫面邊緣一圈往中間衝的線（中間看球的地方不擋），0.2 秒就沒了
-function smashLines(o, hot) {
-  let el = SMASH.el;
+// 重扣：周圍暗一瞬間＋一圈往中間衝的線（中間看球的地方不擋），0.25 秒就沒了
+function smashLines(o, hot, S) {
+  let el = SMASH.el, dk = SMASH.dark;
   if (!el) {
+    dk = SMASH.dark = document.createElement('div'); dk.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:38;opacity:0;background:radial-gradient(ellipse at center,rgba(6,10,22,.12) 18%,rgba(6,10,22,.92) 95%)'; document.body.appendChild(dk);
     el = SMASH.el = document.createElement('canvas'); el.width = 640; el.height = 360; el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:39;opacity:0;mix-blend-mode:screen'; document.body.appendChild(el);
   }
   const c = el.getContext('2d'); c.clearRect(0, 0, 640, 360);
-  for (let i = 0; i < 54; i++) { const a = (i + fxRandom()) / 54 * Math.PI * 2, r = 0.66 + 0.3 * fxRandom(), w = 0.006 + 0.014 * fxRandom(), P = (t, q) => [320 + Math.cos(t) * 330 * q, 180 + Math.sin(t) * 190 * q]; c.fillStyle = hot && i % 3 === 0 ? '#FFD36A' : '#FFFFFF'; c.globalAlpha = 0.35 + 0.5 * fxRandom(); c.beginPath(); c.moveTo(...P(a, r)); c.lineTo(...P(a - w, 1.5)); c.lineTo(...P(a + w, 1.5)); c.fill(); }
-  el.style.transition = 'none'; el.style.opacity = String(o); el.style.transform = 'scale(1)'; void el.offsetWidth; el.style.transition = 'opacity .2s ease-in, transform .2s ease-out'; el.style.opacity = '0'; el.style.transform = 'scale(1.18)';
+  for (let i = 0; i < 46; i++) { const a = (i + fxRandom()) / 46 * Math.PI * 2, r = 0.6 + 0.34 * fxRandom(), w = 0.007 + 0.018 * fxRandom(), P = (t, q) => [320 + Math.cos(t) * 330 * q, 180 + Math.sin(t) * 190 * q]; c.fillStyle = hot && i % 3 === 0 ? '#FFD36A' : '#FFFFFF'; c.globalAlpha = 0.4 + 0.55 * fxRandom(); c.beginPath(); c.moveTo(...P(a, r)); c.lineTo(...P(a - w, 1.5)); c.lineTo(...P(a + w, 1.5)); c.fill(); }
+  el.style.transition = dk.style.transition = 'none'; el.style.opacity = String(o); dk.style.opacity = String(0.85 * S); el.style.transform = 'scale(1)'; void el.offsetWidth;
+  el.style.transition = 'opacity .24s ease-in, transform .24s ease-out'; dk.style.transition = 'opacity .16s ease-in .07s'; el.style.opacity = dk.style.opacity = '0'; el.style.transform = 'scale(1.25)';
 }
