@@ -190,7 +190,7 @@ function mapShoreD(x, z) {   // 離海岸線多遠（正＝岸上、負＝海裡
 }
 // 沙灘上真人走得到的範圍（2026-12-14 使用者「要，拿掉」：以前會被看不見的球館牆擋住，底線後約 8 m、邊線外約 9 m）
 //   看得到的東西才擋：海（走到水邊）、看台、救生員塔；再遠到海灘小屋前面、後面的沙丘為止。電腦走的範圍在 vmRoomClamp（12-match-2v2.js）
-const MAP_SOLID = [[0, 16.8, 11.4, 2.9], [-20.5, MAP_SHORE0 + 4.6, 1.4, 1.4]];   // 看台、救生員塔：中心 x、z，半寬、半深
+const MAP_SOLID = [[0, 16.8, 11.4, 2.9], [-20.5, MAP_SHORE0 + 4.6, 1.4, 1.4], [12.4, -13, 0.55, 0.3], [-9.2, -12.9, 0.25, 0.25], [-11.5, -12.5, 0.25, 0.25], [-16.4, -13, 0.25, 0.25]];   // 看台、救生員塔、靠海那側的 5 個人：中心 x、z，半寬、半深
 function mapWalkClamp(x, z) {
   if (!BALL_OPEN.sand) return arenaClamp(x, z);
   x = clamp(x, -26, MAP_SHORE_X - 0.5); z = clamp(z, MAP_SHORE0 + 0.5, 20);
@@ -879,7 +879,7 @@ function mapBuildBeach() {
   const g = new THREE.Group(); g.userData.mapScene = true;
   hfInit();
   const { L, W } = state.building, sand = mapSandTex();
-  g.add(...mapBuildGround(sand), ...mapBuildSea(), ...mapBuildPalms(), ...mapBuildProps(L / 2, W / 2));
+  g.add(...mapBuildGround(sand), ...mapBuildSea(), ...mapBuildPalms(), ...mapBuildProps(L / 2, W / 2), ...mapBuildFans(W / 2));
   MAPX.sand = sand;
   return g;
 }
@@ -960,7 +960,7 @@ function mapStep(dt) {
   if (MAPX.kind === 'arena') { arenaTick(dt); return; }
   MAPX.t += dt;
   if (MAPX.seaU) { MAPX.seaU.uT.value = MAPX.t; MAPX.seaU.uSunV.value.copy(MAP_SUN_SKY).transformDirection(camera.matrixWorldInverse); }
-  mapSceneTick(dt, MAPX.t);
+  mapSceneTick(dt, MAPX.t); mapFansTick(dt);
   if (MAPX.kind === 'beach') { const now = performance.now(); mapSandTick(now); mapSandParts(dt); mapAmbTick(now); }
 }
 // ---------------------------------------------------------------- 沙灘才有的效果（2026-12-11 使用者選：球落地噴沙、撲救噴沙、沙地腳印、沙地腳步聲；玩法不變）
