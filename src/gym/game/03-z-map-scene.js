@@ -20,7 +20,7 @@ function mapWanted() {
   if (LOBBY_MODE) return null;
   return mapPicked() ?? null;
 }
-const mapIndoor = () => (new URLSearchParams(location.search).get('map') === 'gym' || LOBBY_MODE ? '' : 'arena');   // 室內用哪個館
+const mapIndoor = () => (new URLSearchParams(location.search).get('map') === 'gym' || LOBBY_MODE || CART_ON ? '' : 'arena');   // 室內用哪個館：比賽＝大型體育館；練習模式＝木地板練球室（原本的球館，2026-12-14 使用者「做個木地板的練球室，練習就會去那裏，格局可以用原本的地圖」）
 function mapPicked() {
   const q = new URLSearchParams(location.search), k = q.get('map');
   if (k === 'beach' || k === 'arena' || k === 'gym') return k === 'gym' ? '' : k;

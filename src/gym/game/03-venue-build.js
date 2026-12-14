@@ -139,6 +139,32 @@ function drawCourtLines(c, kind, cx, cy, r, color, PXm) {
   }
   c.restore();
 }
+// 木地板練球室（練習模式，2026-12-14 使用者）：整個館同一片楓木長條地板——一條 7 cm、長短錯開、每條深淺和木紋不同；球場只在上面畫白線、界內染深一點
+const gymWoodOn = () => CART_ON;
+let gymWoodMat = null;
+function gymWoodFloor() {
+  if (gymWoodMat) return gymWoodMat;
+  const S = 4.2, t = canvasTex(1024, 1024, (c, W, H) => {
+    const r = rnd32(21), N = 60, h = H / N, COL = [[205, 156, 100], [196, 146, 91], [212, 165, 111], [188, 137, 84], [201, 152, 101]];
+    for (let i = 0; i < N; i++) {
+      const y = i * h, cuts = []; let x = 0; while (x < W) { const L = Math.min(W - x, W * (0.2 + r() * 0.25)); cuts.push([x, L]); x += L; }
+      const off = Math.round(r() * W);
+      for (const [x00, L] of cuts) {
+        const q = COL[Math.floor(r() * COL.length)], k = 0.94 + r() * 0.11, G = []; for (let g = 0; g < 7; g++) G.push([r() * h, (r() - 0.5) * 7, r() < 0.7, 0.05 + r() * 0.1]);
+        for (const x0 of [x00 + off, x00 + off - W]) {   // 超出右邊的接回左邊：拼起來沒有接縫
+          if (x0 >= W || x0 + L <= 0) continue;
+          c.save(); c.beginPath(); c.rect(x0, y, L, h + 0.5); c.clip(); c.fillStyle = `rgb(${q.map((v) => Math.round(v * k)).join(',')})`; c.fillRect(x0, y, L, h + 1); c.lineWidth = 1;
+          for (const [dy, d, dark, a] of G) { c.strokeStyle = `rgba(${dark ? '92,58,28' : '244,214,168'},${a.toFixed(3)})`; c.beginPath(); c.moveTo(x0, y + dy); c.bezierCurveTo(x0 + L * 0.3, y + dy + d, x0 + L * 0.7, y + dy - d, x0 + L, y + dy + d * 0.4); c.stroke(); }
+          c.fillStyle = 'rgba(60,34,14,0.45)'; c.fillRect(x0, y, 1.3, h); c.restore();
+        }
+      }
+      c.fillStyle = 'rgba(60,34,14,0.36)'; c.fillRect(0, y, W, 1.1);
+    }
+  });
+  t.repeat.set(1 / S, 1 / S);
+  gymWoodMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.36 }); gymWoodMat.envMapIntensity = gymWoodMat.userData.env = 0.28;
+  return gymWoodMat;
+}
 function courtTexture(kind, fw, fd, mode, schemeKey, cc, extra, surf) {
   const key = [kind, fw, fd, mode, schemeKey, JSON.stringify(state.colors || {}), JSON.stringify(cc || {}), (extra || []).join(','), surf || ''].join('|');
   if (texCache.has(key)) return texCache.get(key);
@@ -175,6 +201,7 @@ function courtTexture(kind, fw, fd, mode, schemeKey, cc, extra, surf) {
     }
   }
   if (kind === 'vb') {
+    if (surf === 'gymwood') { c.fillStyle = 'rgba(150,66,22,0.30)'; c.fillRect(P(x0), P(y0), P(cw), P(cd)); }   // 練球室：界內的木頭染深一點，木紋透得出來
     rectLine(x0, y0, cw, cd);
     line(fw / 2, y0, fw / 2, y0 + cd);
     line(fw / 2 - 3, y0, fw / 2 - 3, y0 + cd); line(fw / 2 + 3, y0, fw / 2 + 3, y0 + cd);
@@ -366,8 +393,8 @@ function buildItem(it, courtIndex) {
   const g = new THREE.Group();
   g.userData.itemId = it.id;
   if (def.court) {
-    const tex = courtTexture(def.court, def.w, def.d, it.mode, state.floor, it.cc, it.extra, it.surf);
-    const lines = it.mode === 'lines';
+    const gw = gymWoodOn() && def.court === 'vb', lines = gw || it.mode === 'lines';
+    const tex = courtTexture(def.court, def.w, def.d, lines ? 'lines' : it.mode, state.floor, it.cc, it.extra, gw ? 'gymwood' : it.surf);
     const cm = new THREE.MeshStandardMaterial({ map: tex, transparent: lines, roughness: 0.5, normalMap: phTex('smooth_concrete_floor', 'nor', def.w / 2, def.d / 2), normalScale: new THREE.Vector2(0.25, 0.25), polygonOffset: true, polygonOffsetFactor: -1 - courtIndex, polygonOffsetUnits: -1 - courtIndex });
     cm.userData.env = cm.envMapIntensity = 0.12;
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(def.w, def.d), cm);
@@ -375,6 +402,7 @@ function buildItem(it, courtIndex) {
     plane.rotation.x = -Math.PI / 2;
     plane.position.y = (lines ? 0.014 : 0.006) + courtIndex * 0.0015;
     plane.userData.courtFloor = true;
+    if (gw) plane.userData.noInk = true;   // 練球室整片同一種木地板，場地外圍不要那圈描邊
     g.add(plane);
     const pc = '#22304A', use = it.use || def.court;
     if (use !== def.court && use !== 'none') for (const L of extraLayout(use, def.w, def.d)) netSet(g, use, L.x, L.z, L.r);
@@ -1104,7 +1132,7 @@ function buildZones() {
     const Z = ZONES[z.type], g = new THREE.Group(); g.userData.zoneId = z.id; zonesGroup.add(g);
     const lay = zoneLayout(z);
     // 地坪
-    const fm = FLOOR_MATS[zoneFloor(z)] || FLOOR_MATS.concrete;
+    const fm = gymWoodOn() ? gymWoodFloor() : FLOOR_MATS[zoneFloor(z)] || FLOOR_MATS.concrete;
     const geo = new THREE.PlaneGeometry(z.w, z.d);
     // UV 用世界公尺：區域轉了角度，地板紋路還是對齊同一個方向
     const pos = geo.attributes.position, uv = geo.attributes.uv;
