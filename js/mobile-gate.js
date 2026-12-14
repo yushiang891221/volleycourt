@@ -62,6 +62,9 @@ html.m-touch { --m-sl: env(safe-area-inset-left, 0px); --m-sr: env(safe-area-ins
 html.m-touch body { position: fixed; inset: 0; }
 html.m-touch.m-short, html.m-touch.m-short body { overflow: visible !important; }
 html.m-touch.m-short { min-height: var(--m-vh, 0px); }
+html.m-fix, html.m-fix body { background: #111B2B !important; }
+html.m-fix body *, html.m-fix dialog, html.m-fix dialog * { visibility: hidden !important; }
+html.m-fix dialog::backdrop { background: #111B2B !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html.m-touch, html.m-touch body, html.m-touch body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 html.m-touch input, html.m-touch textarea, html.m-touch [contenteditable], html.m-touch [contenteditable] * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 html.m-touch.m-fit body { left: 0; right: auto; zoom: var(--m-zoom); width: var(--m-w) !important; min-width: 0 !important; height: var(--m-h) !important; box-sizing: border-box; padding-left: var(--m-pl) !important; padding-right: var(--m-pr) !important; padding-bottom: var(--m-pb) !important; }
@@ -97,27 +100,28 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   const iph = !embedded && navigator.standalone === true && /iPhone/.test(ua);
   const lost = () => { if (!iph || innerWidth <= innerHeight) return 0; const d = Math.min(screen.width, screen.height) - innerHeight; return d > 4 && d < 90 ? d : 0; };   // 少了幾點；差太多＝鍵盤之類的，不管
   const realH = () => innerHeight + lost();
-  let reTry = 0, reBusy = false, reTimer = 0;
+  // 重新量時畫面會跟著縮放好幾下（使用者：「會閃好多次」）→ 先蓋成跟 App 開啟畫面一樣的深色，量好才一次顯示；最多蓋 3.5 秒
+  let reTry = 0, reBusy = false, reTimer = 0, reCover = 0;
+  const cover = (on) => { if (on === !!reCover) return; clearTimeout(reCover); reCover = on ? setTimeout(() => { reTry = 5; cover(false); }, 3500) : 0; de.classList.toggle('m-fix', on); };
   const remeasure = () => {
     de.classList.toggle('m-short', lost() > 0);
-    if (!vp || reBusy || reTimer || reTry >= 5 || !lost()) return;
-    reBusy = true; reTry++; const keep = vp.getAttribute('content');
-    vp.setAttribute('content', keep.replace('viewport-fit=cover', 'viewport-fit=auto'));
-    setTimeout(() => {
-      vp.setAttribute('content', keep);
-      setTimeout(() => { reBusy = false; unshift(); dispatchEvent(new Event('resize')); if (lost()) reTimer = setTimeout(() => { reTimer = 0; remeasure(); }, 300 * reTry); }, 120);
-    }, 80);
+    if (!vp || reBusy || reTimer) return;
+    if (!lost() || reTry >= 5) { cover(false); return; }
+    if (performance.now() < 8000) cover(true);   // 剛打開：馬上蓋；玩到一半轉手機：先等一下，多半自己就好了
+    reTimer = setTimeout(() => {   // 等轉動停穩再量，太早量會白量
+      reTimer = 0; if (!lost() || reTry >= 5) { dispatchEvent(new Event('resize')); return; }
+      cover(true); reBusy = true; reTry++; const keep = vp.getAttribute('content');
+      vp.setAttribute('content', keep.replace('viewport-fit=cover', 'viewport-fit=auto'));
+      setTimeout(() => {
+        vp.setAttribute('content', keep);
+        setTimeout(() => { reBusy = false; unshift(); dispatchEvent(new Event('resize')); }, 200);
+      }, 60 + 60 * reTry);
+    }, reTry ? 100 : 350);
   };
   if (iph) {
     addEventListener('resize', remeasure); addEventListener('orientationchange', () => { reTry = 0; }); addEventListener('pageshow', () => { reTry = 0; remeasure(); });
     addEventListener('scroll', () => { if (de.classList.contains('m-short')) unshift(); });
-    // 只在測試站：還是量不回來就在左下角寫出數字，使用者截圖就看得到（修好後拿掉）
-    if (/^private-test\./.test(location.hostname)) setInterval(() => {
-      let t = document.getElementById('m-short-dbg'); const on = lost() > 0 && reTry >= 5 && !reBusy; if (!on) { if (t) t.remove(); return; }
-      const host = document.querySelector('dialog[open]') || document.body; if (!t) { t = document.createElement('div'); t.id = 'm-short-dbg'; t.style.cssText = 'position:absolute;left:70px;bottom:70px;z-index:99;padding:2px 6px;background:#000;color:#fff;font:11px/1.3 monospace'; } if (t.parentNode !== host) host.appendChild(t);
-      const c = document.createElement('div'); c.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; de.appendChild(c); const q = getComputedStyle(c).padding; c.remove();
-      t.textContent = `${innerWidth}x${innerHeight} / ${screen.width}x${screen.height} / ${de.clientHeight} / ${visualViewport ? Math.round(visualViewport.height) : '-'} / ${q}`;
-    }, 1000);
+    remeasure();
   }
   // 大廳：整個畫面等比縮進手機（設計寬度 fitW，太矮的手機也照高度縮）
   if (fitW && (app || skip)) {   // 教學頁蓋著時不用縮
