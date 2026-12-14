@@ -78,7 +78,6 @@ function mfxTakeoff(x, z, k, mine) {
 }
 function mfxLand(x, z, k, mine) {
   const al = mine ? 1 : 0.6; mfxDust(x, z, k, al);
-  if (MAPX.kind !== 'beach' && FUN.mode !== 'dark') mfxAdd(1, x, 0.03, z, { s0: 0.2, s1: 0.55 + 0.55 * k, life: 0.3, col: '#FFFFFF', al: 0.55 * al, w: 0.09 });
   if (mine) vbShake(0.12, 0.012 + 0.018 * k);
 }
 // 撲出去在地上滑：每滑 16 公分留一小團灰、幾道貼地的線（S＝這個人上一次留灰的位置）

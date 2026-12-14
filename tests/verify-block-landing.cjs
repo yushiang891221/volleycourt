@@ -3,9 +3,9 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-volley-control.js'), 'utf8');
 const fn = (n) => { const i = src.indexOf('function ' + n + '('); assert(i >= 0, n); const j = src.indexOf('\n}', i), one = src.indexOf('\n', i); return src.slice(i, src.slice(i, one).trimEnd().endsWith('}') ? one : j + 2); };
-const make = new Function('T', 'S', `const performance = { now: () => T.t }, TUT_COACH = {}, VB = S.VB, walk = S.walk, balls = S.balls, RECV_PLAT = { fwd: 0.5 };
+const make = new Function('T', 'S', `const performance = { now: () => T.t }, TUT_COACH = {}, VB = S.VB, walk = S.walk, balls = S.balls, RECV_PLAT = { fwd: 0.5 }, NETS = { n: { h: 2.43 } }, state = { net: 'n' }, BALL_R = 0.105, VM = { on: false };
   const vbCourt = () => ({ c: 0, lx: walk.x, lz: walk.z }), toLocalOf = (c, x, z) => [x, z], vbFwd = () => [-1, 0], vbRecvHy = () => 0.8;
-  ${fn('vbTruePos')} ${fn('vbPredict')} ${fn('vbAssist')} return vbAssist;`);
+  ${fn('vbTruePos')} ${fn('vbPredict')} ${fn('vbNetStop')} ${fn('vbAssist')} return vbAssist;`);
 const run = (ball, walk = {}) => {
   const T = { t: 10000 }, S = { VB: { ts: 1, assist: true }, walk: { x: 1, z: 0, ...walk }, balls: [{ rest: 0, m: { position: { x: 0.3, y: 2.9, z: 2.5 } }, v: { x: 2.5, y: 2.2, z: 2.6, length: () => 4.3 }, ...ball }] };
   const pull = make(T, S)(0); return { ring: !!S.VB.target, pull };
@@ -15,6 +15,8 @@ assert(run({ setT: now - 1500, lk: 'block', mine: false }).ring, '隊友攔網�
 assert(run({ setT: now - 1500, blkT: now - 100, lk: 'spike', mine: true }).ring, '自己攔網碰出去要有落點圈');
 const air = run({ setT: now - 1500, blkT: now - 100, lk: 'spike', mine: true }, { air: {} }); assert(air.ring && !air.pull, '自己還在空中：有圈、不帶身體');
 assert(!run({ lk: 'spike', oppT: now }, { air: {} }).ring, '空中時其他的球照舊不畫');
-assert(!run({ setT: now - 300, lk: 'set', oppT: now }).ring, '剛舉起來的球不畫接球圈');
+assert(!run({ setT: now - 300, lk: 'set', oppT: now }, { x: 2.8, z: 4 }).ring, '剛舉起來的球不畫接球圈');
 assert(!run({ setT: now - 300, blkT: now - 2500, lk: 'set', oppT: now - 2600 }).ring, '攔網後又舉起來的球也不畫');
+assert(run({ setT: now - 1200, lk: 'spike', oppT: now - 100 }, { x: 2.8, z: 4 }).ring, '對面舉球後扣過來的球要有落點圈');
+assert(!run({ setT: now - 300, lk: 'spike', oppT: now - 100, mine: true }, { x: 2.8, z: 4 }).ring, '自己扣的球不畫');
 console.log('PASS 攔網碰過的球有落點圈（自己攔、隊友攔、還在空中），舉球照舊沒有');

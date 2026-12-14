@@ -65,10 +65,35 @@ const vbFwd = () => [-Math.sin(walk.yaw), -Math.cos(walk.yaw)];
 POSE.setBack = pair({ e: [-0.38, -0.6, -0.32], w: [-0.19, -0.06, -0.19], f: [0.03, 0.96, 0.25], n: [0.2, 0.3, -0.93], c: 0.1 }, [0, 0.38, -0.3], 0.5);
 // 我站的排球場（網子收起來的複合球場不算）
 function vbCourt() { const ct = courtAt(walk.x, walk.z, true); return ct && !ct.c.use ? ct : null; }
-// 只算重力：球往下掉到高度 y 的時間與位置
-function vbPredict(p, v, y) {
+// 球往下掉到高度 y 的時間與位置。給了 ball（那顆球）就把跳發的上旋（b.acc）、飄球的晃動（b.float）一起算，跟 engine/ball.js 同一套力
+//   2026-12-14 使用者：「地上落點圈會有錯誤」＝以前只算重力，跳發掉得比較快、飄球會歪，圈跟真正落地差好幾公尺
+function vbPredict(p, v, y, ball = null) {
+  if (ball && (ball.acc || ball.float)) return vbPredictFx(p, v, y, ball);
   const a = -4.9, b = v.y, c = p.y - y, d = b * b - 4 * a * c; if (d < 0) return null;
   const t = (-b - Math.sqrt(d)) / (2 * a); return t > 0 ? { t: t / VB.ts, x: p.x + v.x * t, z: p.z + v.z * t } : null;
+}
+// 飄球走一小步（跟 engine/ball.js 同一條晃動公式）；S＝{ x, y, z, vx, vy, vz, T }
+function vbFloatStep(S, b, h) {
+  const A = b.acc || { x: 0, y: 0, z: 0 }, F = b.float, T = (S.T += h), w = F.w, ph = F.ph, hv = Math.hypot(S.vx, S.vz) || 1;
+  const side = Math.sin(T * w + ph) + 0.7 * Math.sin(T * w * 2.37 + ph * 3.1) + 0.45 * Math.sin(T * w * 0.61 + ph * 5.3), up = 0.5 * Math.sin(T * w * 1.3 + ph) + 0.4 * Math.sin(T * w * 3.1 + ph * 2.2);
+  const ax = A.x + S.vz / hv * side * F.a, az = A.z - S.vx / hv * side * F.a, ay = A.y - 9.8 + up * F.a * 0.15;
+  S.x += S.vx * h + 0.5 * ax * h * h; S.y += S.vy * h + 0.5 * ay * h * h; S.z += S.vz * h + 0.5 * az * h * h; S.vx += ax * h; S.vy += ay * h; S.vz += az * h;
+}
+function vbPredictFx(p, v, y, b) {
+  if (!b.float) { const A = b.acc, a = 0.5 * (A.y - 9.8), d = v.y * v.y - 4 * a * (p.y - y); if (d < 0 || a >= 0) return null; const t = (-v.y - Math.sqrt(d)) / (2 * a); return t > 0 ? { t: t / VB.ts, x: p.x + v.x * t + 0.5 * A.x * t * t, z: p.z + v.z * t + 0.5 * A.z * t * t } : null; }
+  const S = { x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, T: b.float.t }, h = 1 / 120;
+  for (let i = 0; i < 480; i++) {
+    const x0 = S.x, y0 = S.y, z0 = S.z; vbFloatStep(S, b, h); if (S.y > y || S.y >= y0) continue;
+    if (y0 < y) return null; const k = (y0 - y) / (y0 - S.y); return { t: (i + k) * h / VB.ts, x: x0 + (S.x - x0) * k, z: z0 + (S.z - z0) * k };
+  }
+  return null;
+}
+// 這顆球飛到落點之前會不會先撞到網子（會的話落點不準，不畫圈；碰完網再照新的球路畫）
+function vbNetStop(c, p, b, pr) {
+  const [l0, z0] = toLocalOf(c, p.x, p.z), [l1, z1] = toLocalOf(c, pr.x, pr.z); if (Math.sign(l0) === Math.sign(l1)) return false;
+  const f = l0 / (l0 - l1), t = f * pr.t * VB.ts, top = NETS[state.net].h; let y = p.y + b.v.y * t + 0.5 * ((b.acc ? b.acc.y : 0) - 9.8) * t * t, z = z0 + (z1 - z0) * f;
+  if (b.float) { const S = { x: p.x, y: p.y, z: p.z, vx: b.v.x, vy: b.v.y, vz: b.v.z, T: b.float.t }; for (let i = 0; i < 480; i++) { vbFloatStep(S, b, 1 / 120); const [l, q] = toLocalOf(c, S.x, S.z); if (Math.sign(l) !== Math.sign(l0)) { y = S.y; z = q; break; } } }
+  return Math.abs(z) < 5.3 && y < top + BALL_R && y > top - 1.15;
 }
 function vbMine(b) { b.mine = true; b.mineT = performance.now(); walk.contactUntil = b.mineT + 900; walk.turn = null; }
 // 接觸位置修正後立即延續球路，避免觸球校正期間暫停物理。
@@ -1121,7 +1146,7 @@ function vbDive() {
   if (walk.emote?.keyframes) return false;
   if (walk.air || walk.sit || walk.dive || walk.down > 0 || walk.serve || walk.spike) return false;
   let tx = null, tz = null, bd = 9;
-  for (const b of balls) { if (b.rest > 0.3 || (b.mine && performance.now() - b.mineT < 400)) continue; const pr = vbPredict(b.m.position, b.v, 0.3); if (!pr) continue; const d = Math.hypot(pr.x - walk.x, pr.z - walk.z); if (d < 5 && d < bd) { bd = d; tx = pr.x; tz = pr.z; } }
+  for (const b of balls) { if (b.rest > 0.3 || (b.mine && performance.now() - b.mineT < 400)) continue; const pr = vbPredict(b.m.position, b.v, 0.3, b); if (!pr) continue; const d = Math.hypot(pr.x - walk.x, pr.z - walk.z); if (d < 5 && d < bd) { bd = d; tx = pr.x; tz = pr.z; } }
   if (!staUse(staCost('dive', vmMe()))) return false;
   const [fx, fz] = vbFwd(), dx = tx != null ? tx - walk.x : fx, dz = tx != null ? tz - walk.z : fz, d = Math.hypot(dx, dz) || 1, sp = clamp((tx != null ? d : 2) / 0.4, 3.5, 7.5);
   walk.dive = { t: 0, vx: (dx / d) * sp, vz: (dz / d) * sp }; walk.bodyYaw = walk.yaw;   // 身體方向從這一刻鎖住（diveDir 是相對這個方向算的）
@@ -1973,17 +1998,17 @@ function vbAssist(inputMag) {
     /* 12-07 使用者：攔網 touch 過的球沒有落點提示、很難抓去哪接 → 攔網碰過的球（自己攔到的也算，攔網不算一次觸球）整個半場都提示，不自動帶身體 */
     /* 12-14 使用者：TOUCH OUT 的球都沒有落點 → 舉球後 4 秒內不畫的規則也擋到攔網碰過的球（舉球到攔網不到 2 秒）；最後一下是攔網就照畫，攔完又舉起來的照舊不畫。自己攔完還在空中也先畫出來 */
     const blk = b.lk === 'block' || (b.blkT && performance.now() - b.blkT < 5000 && !(b.setT > b.blkT));
-    if (b.rest > 0.3 || (!blk && (b.mine || walk.air || (b.setT && performance.now() - b.setT < 4000)))) continue;
+    if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || (!blk && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000)))) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
     const bp = vbTruePos(b), keep = VB.target && VB.target.b === b, [cl] = toLocalOf(ct.c, bp.x, bp.z); if (Math.sign(cl) !== sg) b.oppT = performance.now();   /* keep：已經在提示的球，門檻放寬一點才消失（不會在邊界閃） */
     if (!blk && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) continue;
-    const pr = vbPredict(bp, b.v, 0.8); if (!pr || pr.t > (blk ? 5 : keep ? 4.2 : 3.5)) continue;
+    const pr = vbPredict(bp, b.v, 0.8, b); if (!pr || pr.t > (blk ? 5 : keep ? 4.2 : 3.5) || vbNetStop(ct.c, bp, b, pr)) continue;
     const [lx] = toLocalOf(ct.c, pr.x, pr.z); if (Math.sign(lx) !== sg) continue;
-    const d = Math.hypot(pr.x - walk.x, pr.z - walk.z); if (d > (blk ? 14 : keep ? 4.3 : 3.5)) continue;
+    const d = Math.hypot(pr.x - walk.x, pr.z - walk.z), fl = vbPredict(bp, b.v, BALL_R, b) || pr; if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > (blk ? 14 : keep ? 4.3 : 3.5)) continue;   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
     if (!best || pr.t < best.t) best = { ...pr, b, d, fast: b.v.length() > 14 };
   }
   VB.target = best;
   if (!best || !VB.assist || walk.air || best.d > 4.3) return null;   /* 遠的球只畫圈，不把人帶過去 */
-  const [fx, fz] = vbFwd(), pr2 = vbPredict(vbTruePos(best.b), best.b.v, vbRecvHy()) || best, sx = pr2.x - fx * RECV_PLAT.fwd, sz = pr2.z - fz * RECV_PLAT.fwd, dx = sx - walk.x, dz = sz - walk.z, d = Math.hypot(dx, dz);   /* 12-10：球到前臂平台那個高度時，落在平台上（以前球到 0.8 m 時在身體前 0.45 m＝胸口前面） */
+  const [fx, fz] = vbFwd(), pr2 = vbPredict(vbTruePos(best.b), best.b.v, vbRecvHy(), best.b) || best, sx = pr2.x - fx * RECV_PLAT.fwd, sz = pr2.z - fz * RECV_PLAT.fwd, dx = sx - walk.x, dz = sz - walk.z, d = Math.hypot(dx, dz);   /* 12-10：球到前臂平台那個高度時，落在平台上（以前球到 0.8 m 時在身體前 0.45 m＝胸口前面） */
   if (d < 0.08) return null;
   const sp = Math.min(1.3, d * 3) * (inputMag > 0.01 ? 0.5 : 1);
   return [(dx / d) * sp, (dz / d) * sp];
@@ -2140,12 +2165,13 @@ function vbRingsMake() {
   if (VB.ringLand) return;
   const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
   VB.ringLand = mk(0.28, 0.36, '#FFFFFF'); VB.ringSet = mk(0.42, 0.52, '#F2B705'); VB.ringPass = mk(0.36, 0.46, '#3E9BFF');
+  const hot = VB.ringHot = mk(0.1, 0.22, '#E5484D'); scene.remove(hot); hot.rotation.x = 0; hot.visible = true; VB.ringLand.add(hot);   // 快球：白圈中間加紅圈（12-15：整圈紅色在橘紅色球場上看不到）
 }
 function vbRings() {
   if (!VB.ringLand) vbRingsMake();
   const pr0 = vmPassRing() || vbManualSetLanding();   /* 地上畫出要站過去碰球的落點 */ VB.ringPass.visible = !!pr0; if (pr0) VB.ringPass.position.set(pr0.x, 0.02, pr0.z);
   const t = VB.target; VB.ringLand.visible = !!t && VBSettings.values.landing;
-  if (t) { const pr = vbPredict(vbTruePos(t.b), t.b.v, BALL_R) || t; VB.ringLand.position.set(pr.x, 0.02, pr.z); VB.ringLand.material.color.set(t.fast ? '#E5484D' : '#FFFFFF'); }
+  if (t) { const pr = vbPredict(vbTruePos(t.b), t.b.v, BALL_R, t.b) || t; VB.ringLand.position.set(pr.x, 0.02, pr.z); VB.ringHot.visible = t.fast; VB.ringLand.scale.setScalar(t.fast ? 1.25 : 1); }
   const s = VB.setSpot, on = !!(s && performance.now() < s.until && balls.includes(s.b));
   VB.ringSet.visible = on; if (on) { VB.ringSet.position.set(s.x, 0.02, s.z); VB.ringSet.scale.setScalar(1 + Math.sin(performance.now() / 150) * 0.07); }
   if (typeof okStand === 'function') okStand();   /* 手機簡單操作：該站的位置 */
@@ -2455,7 +2481,7 @@ function vbUpcoming() {
   const myT = VM.on ? vmTeamOf(vmMe()) : -1, P0 = VM.on && VM.host && myT >= 0 ? VM.poss[myT] : null;
   const remoteSet = VM.on && !VM.host && myT >= 0 && VM.remoteSetters?.[myT] === vmMe() && VM.tc && VM.tc[0] === myT && VM.tc[1] === 1;   /* WEB-023：加入者沒有 VM.poss，用同步來的舉球員與觸球數 */
   if (walk.setAim || walk.setQ || remoteSet || (P0 && P0.setter === vmMe() && P0.stage === 1)) for (const b of balls) { if (b.rest > 0.3 || b.mine || Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) > 6) continue; const pr = vbPredict(vbTruePos(b), b.v, cy + 0.3); if (pr) consider(b, pr.t, 'set'); }
-  if (VB.target) { const pr = vbPredict(vbTruePos(VB.target.b), VB.target.b.v, 0.8); if (pr) consider(VB.target.b, pr.t, 'recv'); }
+  if (VB.target) { const pr = vbPredict(vbTruePos(VB.target.b), VB.target.b.v, 0.8, VB.target.b); if (pr) consider(VB.target.b, pr.t, 'recv'); }
   return best;
 }
 function vbScreen(p) {
