@@ -505,10 +505,14 @@ function sfxOutGain() { const p = VBSettings.values; return p.mute ? 0 : .9 * p.
 function sfxBus(ac) {
   if (SFX.bus && SFX.bus.ac === ac) return SFX.bus;
   const master = ac.createDynamicsCompressor(); master.threshold.value = -14; master.ratio.value = 4; master.attack.value = 0.002; master.release.value = 0.15;
-  const out = ac.createGain(); out.gain.value = sfxOutGain(); master.connect(out).connect(ac.destination);
+  const out = ac.createGain(); out.gain.value = sfxOutGain();
+  // 防爆音（2026-12-14 扣球加重後會超過上限）：小聲的照原樣，只把最尖的地方磨圓。波形表涵蓋 ±4 倍，所以先除以 4；mix 接到喇叭，精華下載也從這裡錄
+  const pre = ac.createGain(), mix = ac.createWaveShaper(), curve = new Float32Array(8193), knee = 0.667, top = 1.067; pre.gain.value = 0.25;
+  for (let i = 0; i < curve.length; i++) { const v = (i / 4096 - 1) * 4, a = Math.abs(v); curve[i] = a <= knee ? v : Math.sign(v) * (knee + (top - knee) * Math.tanh((a - knee) / (top - knee))); }
+  mix.curve = curve; master.connect(pre).connect(mix).connect(out).connect(ac.destination);
   const conv = ac.createConvolver(); conv.buffer = sfxIR(ac, 2.1); const wet = ac.createGain(); wet.gain.value = 0.42; conv.connect(wet).connect(master);
   const noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = fxRandom() * 2 - 1;
-  return (SFX.bus = { ac, master, conv, noise, out });
+  return (SFX.bus = { ac, master, mix, conv, noise, out });
 }
 function netBallSound(ball, kind, quality, position) {
   if (NET.on && ball.room) {
@@ -640,7 +644,8 @@ function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
   switch (kind) {
     case 'spike': {   // 沉重、渾厚的擊球。2026-12-06 使用者要更大聲、更重、更有扣下去的感覺：錄音放大、音高壓低一點，再疊一層手掌爆擊＋往下沉的低頻「轟」
       const k = 0.6 + 0.4 * Math.min(1, p);
-      if (R('spike', 1.25 * k, 0.9)) { slap(0.55 * k * A(), Math.min(1, p)); ring(62 * J(), 0.085, 0.75 * k, 'sine', t, 1.9); ring(135 * J(), 0.035, 0.35 * k); return; }
+      // 2026-12-14 使用者選「2」：同一段錄音、同樣做法，效果加重——低頻「轟」0.75→1.6 而且拖更久、球館回音 1.8 倍，錄音和拍擊只多一點（不要多出「啪」）
+      if (R('spike', 1.55 * k, 0.9)) { send.gain.value *= 1.8; slap(0.65 * k * A(), Math.min(1, p)); ring(62 * J(), 0.14, 1.6 * k, 'sine', t, 1.9); ring(135 * J(), 0.055, 0.65 * k); return; }
       break;
     }
     case 'serve': if (R('serve', 0.9, 1)) return; break;

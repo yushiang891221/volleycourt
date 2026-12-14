@@ -1836,10 +1836,14 @@ export function createGameCore(S = {}) {
   function sfxBus(ac) {
     if (SFX.bus && SFX.bus.ac === ac) return SFX.bus;
     const master = ac.createDynamicsCompressor(); master.threshold.value = -14; master.ratio.value = 4; master.attack.value = 0.002; master.release.value = 0.15;
-    const out = ac.createGain(); out.gain.value = sfxOutGain(); master.connect(out).connect(ac.destination);
+    const out = ac.createGain(); out.gain.value = sfxOutGain();
+    // 防爆音（2026-12-14 扣球加重後會超過上限）：小聲的照原樣，只把最尖的地方磨圓。波形表涵蓋 ±4 倍，所以先除以 4；mix 接到喇叭，精華下載也從這裡錄
+    const pre = ac.createGain(), mix = ac.createWaveShaper(), curve = new Float32Array(8193), knee = 0.667, top = 1.067; pre.gain.value = 0.25;
+    for (let i = 0; i < curve.length; i++) { const v = (i / 4096 - 1) * 4, a = Math.abs(v); curve[i] = a <= knee ? v : Math.sign(v) * (knee + (top - knee) * Math.tanh((a - knee) / (top - knee))); }
+    mix.curve = curve; master.connect(pre).connect(mix).connect(out).connect(ac.destination);
     const conv = ac.createConvolver(); conv.buffer = sfxIR(ac, 2.1); const wet = ac.createGain(); wet.gain.value = 0.42; conv.connect(wet).connect(master);
     const noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = fxRandom() * 2 - 1;
-    return (SFX.bus = { ac, master, conv, noise, out });
+    return (SFX.bus = { ac, master, mix, conv, noise, out });
   }
   function netBallSound(...a) { return S.netBallSound ? S.netBallSound(...a) : undefined; }
   function sfx(...a) { return S.sfx ? S.sfx(...a) : undefined; }
