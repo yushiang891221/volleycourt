@@ -14964,7 +14964,7 @@ function moveFxHit2(kind, q, p, v, b) {
   if (kind === 'spike' || kind === 'serve' || kind === 'hit') {
     const pw = clamp((sp - 9) / 12, 0, 1), S = kind === 'spike' ? Math.pow(good * (0.45 + 0.55 * pw), 0.6) : good * (0.35 + 0.65 * pw) * 0.75, hot = top && pw > 0.45;
     if (H) { const T = mfxTrack(H.key); T.hot = Math.max(T.hot, 0.3 + 0.7 * S); T.gold = hot; }
-    burst(Math.round(2 + 12 * S * S), 0.3 + 0.35 * S, sp * 0.5, hot ? gold : '#FFFFFF', 0.2, fp ? 0.5 : 0.1);
+    burst(Math.round(2 + 7 * S * S), 0.3 + 0.35 * S, sp * 0.5, hot ? gold : '#FFFFFF', 0.2, fp ? 0.5 : 0.1);
     if (S > 0.4) star(fp ? 0.2 + 0.22 * S : 0.3 + 0.35 * S, 0.08 + 0.05 * S, hot ? gold : '#FFF3D0');
     if (hot && !fp) mfxAdd(1, p.x, p.y, p.z, { dx, dy, dz, s0: 0.12 * Z, s1: 0.7 * Z, life: 0.24, col: '#FFFFFF', al: 0.9 * al, w: 0.06 });
     if (b && b.m) { MFX2.balls = MFX2.balls.filter((x) => x.b !== b); MFX2.balls.push({ b, t: 0, k: 0.12 + 0.42 * S }); }
@@ -15063,15 +15063,23 @@ function smashStep(dt) {
     if (s.t > 2.5 || !b.m.parent || (s.t > 0.1 && l < 5 && p.y > 0.6)) { b.smash = null; continue; } if (g < 0.02 || l < 5) continue;   /* 連線時落地要等裁判，球先停在地上：記號留著，裁判說落地了才炸 */
     s.go += g; const beach = MAPX.kind === 'beach', dx = v.x / l, dy = v.y / l, dz = v.z / l, col = s.hot ? (beach ? '#FF8A00' : '#FFC23A') : '#FFFFFF', fire = s.hot ? '#FF7A1A' : beach ? '#FFB84A' : '#8FD0FF', gm = Math.min(g, 4);
     if (p.y > 0.35) {
-      for (let i = 0, n = Math.min(12, Math.max(1, Math.round(g / 0.2))); i < n; i++) {
+      for (let i = 0, n = Math.min(5, Math.round(g / 0.5 + fxRandom() - 0.5)); i < n; i++) {
         const f = fxRandom(), a = fxRandom() * Math.PI * 2, r = 0.1 + 0.18 * fxRandom(), q = Math.cos(a) * r, w = Math.sin(a) * r, L = (0.6 + 1 * fxRandom()) * (0.5 + 0.6 * s.S);
         mfxAdd(2, s.x + (p.x - s.x) * f + dz * q, s.y + (p.y - s.y) * f + w, s.z + (p.z - s.z) * f - dx * q, { dx, dy, dz, vx: v.x * 0.25, vy: v.y * 0.25, vz: v.z * 0.25, s0: L, s1: L * 0.4, w: 0.022 + 0.016 * s.S, life: 0.18 + 0.14 * fxRandom(), col, al: 0.85 * s.S + 0.15 });
       }
-      if (s.S > 0.35) for (let i = 0, n = Math.min(9, Math.max(1, Math.round(g / 0.3))); i < n; i++) { const f = 1 - (i + fxRandom() * 0.5) / n; mfxAdd(3, s.x + (p.x - s.x) * f, s.y + (p.y - s.y) * f, s.z + (p.z - s.z) * f, { s0: 0.2 + 0.2 * s.S, s1: 0.05, life: 0.2 + 0.14 * s.S, col: fire, al: 0.35 + 0.4 * s.S, vx: v.x * 0.05, vy: 0.2, vz: v.z * 0.05 }); }
+      if (s.S > 0.35) { const L = Math.min(g, 4), c = L / 2; mfxAdd(2, p.x - dx * c, p.y - dy * c, p.z - dz * c, { dx, dy, dz, s0: L * 1.35 + 0.35, s1: L * 1.35 + 0.1, w: 0.1 + 0.05 * s.S, life: 0.16 + 0.1 * s.S, col: fire, al: 0.3 + 0.3 * s.S }); mfxAdd(3, p.x, p.y, p.z, { s0: 0.22 + 0.14 * s.S, s1: 0.16, life: 0.07, col: fire, al: 0.4 + 0.3 * s.S }); }   /* 火光：連成一條的光尾＋球上一點亮光（一顆一顆的光會像珠子） */
     }
     if (s.S > 0.4) for (const [k, at] of [[1, 1.2], [2, 4]]) if (s.n < k && s.go >= at) { s.n = k; const back = Math.min(gm, s.go - at); mfxAdd(1, p.x - dx * back, p.y - dy * back, p.z - dz * back, { dx, dy, dz, vx: -dx, vy: -dy, vz: -dz, s0: 0.18, s1: (k === 1 ? 1.05 : 0.8) * (0.6 + 0.5 * s.S), life: 0.34, col: '#FFFFFF', al: 0.85, w: 0.07 }); }
     s.x = p.x; s.y = p.y; s.z = p.z;
   }
+}
+// 落地波紋：兩圈往外擴（12-14 使用者：「地上的那個波紋可以，但是不要爆炸」→「落地的波紋沒有看到欸」）。每個地圖、每次落地都有，越重越大；越遠畫越大才看得到
+//   關燈模式有自己的螢光波紋（funRipple），不重複畫。回傳 true＝畫了，vbFloorImpact 就不再畫原本那圈
+function mfxRipple(b, p, k) {
+  if (MFX.lv !== 2 || !MFX.on || FUN.mode === 'dark') return false;
+  const s = b.smash, E = Math.max(0.6 * k, s ? s.S : 0), sand = MAPX.kind === 'beach', D = Math.sqrt(clamp(camera.position.distanceTo(p) / 4.5, 1, 2.4)), y = (sand ? mapGroundY(p.x, p.z) + 0.05 : 0.035), col = s && s.hot ? (sand ? '#FF8A00' : '#FFB300') : sand ? '#FFE9BE' : '#FFFFFF';
+  for (const [q, dl] of [[1, 0], [0.62, 0.09]]) mfxAdd(1, p.x, y, p.z, { s0: 0.2, s1: (0.9 + 1.4 * E) * q * D, life: 0.5 + 0.2 * E, col: q === 1 ? '#FFFFFF' : col, al: 0.95, w: 0.1, delay: dl });
+  return true;
 }
 // 砸地：vbFloorImpact 叫（自己、連線、伺服器判的落地都走那裡）
 function smashFloor(b, p) {
@@ -15096,7 +15104,7 @@ function smashLines(o, hot, S) {
     el = SMASH.el = document.createElement('canvas'); el.width = 640; el.height = 360; el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:39;opacity:0;mix-blend-mode:screen'; document.body.appendChild(el);
   }
   const c = el.getContext('2d'); c.clearRect(0, 0, 640, 360);
-  for (let i = 0; i < 64; i++) { const a = (i + fxRandom()) / 64 * Math.PI * 2, r = 0.6 + 0.34 * fxRandom(), w = 0.007 + 0.018 * fxRandom(), P = (t, q) => [320 + Math.cos(t) * 330 * q, 180 + Math.sin(t) * 190 * q]; c.fillStyle = hot && i % 3 === 0 ? '#FFD36A' : '#FFFFFF'; c.globalAlpha = 0.4 + 0.55 * fxRandom(); c.beginPath(); c.moveTo(...P(a, r)); c.lineTo(...P(a - w, 1.5)); c.lineTo(...P(a + w, 1.5)); c.fill(); }
+  for (let i = 0; i < 46; i++) { const a = (i + fxRandom()) / 46 * Math.PI * 2, r = 0.6 + 0.34 * fxRandom(), w = 0.007 + 0.018 * fxRandom(), P = (t, q) => [320 + Math.cos(t) * 330 * q, 180 + Math.sin(t) * 190 * q]; c.fillStyle = hot && i % 3 === 0 ? '#FFD36A' : '#FFFFFF'; c.globalAlpha = 0.4 + 0.55 * fxRandom(); c.beginPath(); c.moveTo(...P(a, r)); c.lineTo(...P(a - w, 1.5)); c.lineTo(...P(a + w, 1.5)); c.fill(); }
   el.style.transition = dk.style.transition = 'none'; el.style.opacity = String(o); dk.style.opacity = String(0.85 * S); el.style.transform = 'scale(1)'; void el.offsetWidth;
   el.style.transition = 'opacity .24s ease-in, transform .24s ease-out'; dk.style.transition = 'opacity .16s ease-in .07s'; el.style.opacity = dk.style.opacity = '0'; el.style.transform = 'scale(1.25)';
 }
@@ -17343,13 +17351,14 @@ function vbScreenFlash(o) {
 function vbFloorImpact(b, p, vy) {
   const k = clamp((vy - 2.5) / 9, 0, 1); if (vy < 2.5) return;
   b.fsq = { t: 0, dur: 0.1 + 0.08 * k, amt: (0.14 + 0.3 * k) * (BALL_OPEN.sand ? 0.35 : 1) };   /* 沙子軟，球壓扁得少 */
+  const rip = typeof mfxRipple === 'function' && mfxRipple(b, p, k);   /* 新版特效的落地波紋（07-z-move-fx2.js） */
   if (b.smash && typeof smashFloor === 'function') smashFloor(b, p);   /* 扣過去的球砸地：不管多遠都有感（07-z-move-fx2.js） */
   if (typeof funRipple === 'function') funRipple(p, k);   /* 關燈模式：地板螢光波紋往外擴散（07-z-fun-mode.js） */
   if (MAPX.kind === 'beach') { const n = mapNail(b); mapSandHit(p, k, n, b.fallD); mapMound(b); const d = camera.position.distanceTo(p), q = Math.max(k * 0.8, n); if (q > 0.25 && d < 7) vbShake(0.12 + 0.12 * q, 0.06 * q * clamp(1.2 - d / 7, 0.3, 1)); return; }   /* 沙灘地圖：噴沙＋小坑，不畫木地板的白圈（03-z-map-scene.js） */
-  const g = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 + 0.35 * k, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO }));   /* FLOOR_PO：遠處才不會被地板蓋掉（12-14 使用者：地上的波紋要留著） */
+  if (!rip) { const g = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 + 0.35 * k, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO }));   /* FLOOR_PO：遠處才不會被地板蓋掉（12-14 使用者：地上的波紋要留著） */
   g.rotation.x = -Math.PI / 2; g.renderOrder = 2; g.position.set(p.x, 0.02, p.z); scene.add(g);
   const t0 = performance.now(), life = 380 + 260 * k, grow = 3 + 6 * k;
-  (function anim() { const e = (performance.now() - t0) / life; if (e >= 1 || !g.parent) { scene.remove(g); g.geometry.dispose(); g.material.dispose(); return; } const f = 1 - (1 - e) * (1 - e); g.scale.setScalar(1 + f * grow); g.material.opacity = (0.55 + 0.35 * k) * (1 - e); requestAnimationFrame(anim); })();
+  (function anim() { const e = (performance.now() - t0) / life; if (e >= 1 || !g.parent) { scene.remove(g); g.geometry.dispose(); g.material.dispose(); return; } const f = 1 - (1 - e) * (1 - e); g.scale.setScalar(1 + f * grow); g.material.opacity = (0.55 + 0.35 * k) * (1 - e); requestAnimationFrame(anim); })(); }
   const c = new THREE.Vector3(p.x, 0.05, p.z); vbBurst(c, '#E8DCC4', 8 + Math.round(14 * k), 1 + 1.6 * k, 0.06, true);
   const d = c.distanceTo(camera.position); if (k > 0.25 && d < 7) vbShake(0.12 + 0.12 * k, 0.05 * k * clamp(1.2 - d / 7, 0.3, 1));
 }

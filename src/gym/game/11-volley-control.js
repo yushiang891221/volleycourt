@@ -339,13 +339,14 @@ function vbScreenFlash(o) {
 function vbFloorImpact(b, p, vy) {
   const k = clamp((vy - 2.5) / 9, 0, 1); if (vy < 2.5) return;
   b.fsq = { t: 0, dur: 0.1 + 0.08 * k, amt: (0.14 + 0.3 * k) * (BALL_OPEN.sand ? 0.35 : 1) };   /* 沙子軟，球壓扁得少 */
+  const rip = typeof mfxRipple === 'function' && mfxRipple(b, p, k);   /* 新版特效的落地波紋（07-z-move-fx2.js） */
   if (b.smash && typeof smashFloor === 'function') smashFloor(b, p);   /* 扣過去的球砸地：不管多遠都有感（07-z-move-fx2.js） */
   if (typeof funRipple === 'function') funRipple(p, k);   /* 關燈模式：地板螢光波紋往外擴散（07-z-fun-mode.js） */
   if (MAPX.kind === 'beach') { const n = mapNail(b); mapSandHit(p, k, n, b.fallD); mapMound(b); const d = camera.position.distanceTo(p), q = Math.max(k * 0.8, n); if (q > 0.25 && d < 7) vbShake(0.12 + 0.12 * q, 0.06 * q * clamp(1.2 - d / 7, 0.3, 1)); return; }   /* 沙灘地圖：噴沙＋小坑，不畫木地板的白圈（03-z-map-scene.js） */
-  const g = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 + 0.35 * k, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO }));   /* FLOOR_PO：遠處才不會被地板蓋掉（12-14 使用者：地上的波紋要留著） */
+  if (!rip) { const g = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 + 0.35 * k, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO }));   /* FLOOR_PO：遠處才不會被地板蓋掉（12-14 使用者：地上的波紋要留著） */
   g.rotation.x = -Math.PI / 2; g.renderOrder = 2; g.position.set(p.x, 0.02, p.z); scene.add(g);
   const t0 = performance.now(), life = 380 + 260 * k, grow = 3 + 6 * k;
-  (function anim() { const e = (performance.now() - t0) / life; if (e >= 1 || !g.parent) { scene.remove(g); g.geometry.dispose(); g.material.dispose(); return; } const f = 1 - (1 - e) * (1 - e); g.scale.setScalar(1 + f * grow); g.material.opacity = (0.55 + 0.35 * k) * (1 - e); requestAnimationFrame(anim); })();
+  (function anim() { const e = (performance.now() - t0) / life; if (e >= 1 || !g.parent) { scene.remove(g); g.geometry.dispose(); g.material.dispose(); return; } const f = 1 - (1 - e) * (1 - e); g.scale.setScalar(1 + f * grow); g.material.opacity = (0.55 + 0.35 * k) * (1 - e); requestAnimationFrame(anim); })(); }
   const c = new THREE.Vector3(p.x, 0.05, p.z); vbBurst(c, '#E8DCC4', 8 + Math.round(14 * k), 1 + 1.6 * k, 0.06, true);
   const d = c.distanceTo(camera.position); if (k > 0.25 && d < 7) vbShake(0.12 + 0.12 * k, 0.05 * k * clamp(1.2 - d / 7, 0.3, 1));
 }
