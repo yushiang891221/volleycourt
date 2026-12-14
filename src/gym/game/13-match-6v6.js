@@ -360,7 +360,8 @@ function vmRenderAi(dt) {
     let dr = ry - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * Math.min(1, dt * 8);
     av.phase += dt * Math.min(12, sp * 5.5);
     // AI：碰球那一下照動作做（swingT 從 0.35～0.4 倒數＝動作進度）；攔網的人在網前雙手舉在肩前；球在場上時低重心準備
-    const P2 = !VM.host ? a.pose : a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0, pr2 = !VM.host ? a.poseT / 0.45 : P2 === 5 ? clamp(1 - (a.vy - 1.5) / 3, 0, 1) : 1 - clamp(a.swingT / (P2 === 4 ? 0.35 : 0.4), 0, 1);
+    a._airT = a.y > 0 ? (a._airT || 0) + dt : 0;   // 離地幾秒（空中動作照這個）
+    const P2 = !VM.host ? a.pose : a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0, pr2 = !VM.host ? a.poseT / 0.45 : P2 === 5 ? a._airT / 0.45 : 1 - clamp(a.swingT / (P2 === 4 ? 0.35 : 0.4), 0, 1);
     // AI：只有這一球輪到他接、球正往他那邊來才蹲
     const Pa = VM.poss[a.team], Bl = VM.ball && balls.includes(VM.ball) ? vmBallL(VM.ball) : null, expect = VM.phase === 'rally' && Pa && ((Pa.passer === a.id && Pa.stage === 0 && Bl && Math.sign(Bl.vx) === vmSide(a.team)) || (VM.six && Pa.stage === 2 && Pa.attacker && Pa.attacker !== a.id && Pa.setter !== a.id && VM.touch.team === a.team));   // 6 對 6：隊友攻擊時，cover 的人蹲低準備救球
     let pz = P2 ? avPoseOf(P2, pr2) : a.blk ? AVP.blockReady : expect ? AVP.ready : AVP.idle, kk = P2 === 4 ? 0.5 : k;
@@ -377,7 +378,7 @@ function vmRenderAi(dt) {
     if (P2 === 4 && a.y <= 0.05 && a.swingT > 0.3) pz = avMix(AVP.serveToss, AVP.spikeHit, 0.6);
     av._srvBall = null; av._toB = null;
     if ((P2 === 25 || P2 === 26) && VM.phase === 'serve') { const jp = P2 === 26, Tt = AI_TOSS_T[jp ? 1 : 0], e = VM.host ? Tt + 0.2 - a.swingT : vmTossE(a, dt), sp1 = vmTossSpin(a, jp); vmTossBall(a, av, jp, e, dt, sp1); pz = avTossPose(e, AI_TOSS_REL, !sp1); kk = 0.5; avTossHand(av, a._toss.visible ? a._toss : null, e, AI_TOSS_REL, !sp1);
-      if (jp && a.y > 0.05) pz = AVP.airUp;
+      if (jp && a.y > 0.05) pz = avAirPose(a._airT);
       if (a._toss?.visible && e > Tt - 0.35) { pz = avMix(pz, AVP.spikeHit, clamp((e - Tt + 0.35) / 0.25, 0, 1)); av._srvBall = a._toss; }   // 打之前 0.35 秒：揮臂手舉到球那邊（js/avatar-real.js spikeOnBall）
     } else if (a._toss) { if (a._toss.visible) a._tossEnd = performance.now(); a._toss.visible = false; }
     if (P2 === 4 && performance.now() - (a._tossEnd || -1e9) < 200 && VM.ball && balls.includes(VM.ball)) av._srvBall = VM.ball.m;   // 剛發出去那一下：手還貼著球
@@ -935,7 +936,7 @@ const TUT_COACH = {
     if (this.coach && this.thrower?.av !== this.coach) avDrive(this.coach, now < d.poseUntil ? AVP.setPush : AVP.ready, 0.45);
     for (const av of d.hitters) {
       const active = av === d.hitter;
-      avDrive(av, active && d.strike ? AVP.airUp : active && now < d.hitUntil ? AVP.spikeHit : AVP.ready, 0.45);
+      avDrive(av, active && d.strike ? AVP.gndUp : active && now < d.hitUntil ? AVP.spikeHit : AVP.ready, 0.45);
     }
     if (ball && !this.settled) {
       if (ball.floorHit || ball.rest > 0.3 || !balls.includes(ball)) this.drillFinish(now);
@@ -1257,8 +1258,8 @@ const TUT_COACH = {
     if (this.coach) this.face(this.coach);   // 拋球／餵球的教練一直面向玩家
     if (this.toss) this.tossStep(now);
     this.throwFrame(now);
-    if(this.id==='block'){for(const av of this.hitters)avDrive(av,this.toss?.hitter===av?AVP.airUp:av===this.activeHitter && now<this.hitUntil?AVP.spikeHit:AVP.ready,.5);}
-    if(this.coach && this.id==='recv' && this.index>=2 && !this.thrower?.t0 && (this.toss || now<this.hitUntil))avDrive(this.coach,this.toss?AVP.airUp:now<this.hitUntil?AVP.spikeHit:AVP.ready,.5,0,false);
+    if(this.id==='block'){for(const av of this.hitters)avDrive(av,this.toss?.hitter===av?AVP.gndUp:av===this.activeHitter && now<this.hitUntil?AVP.spikeHit:AVP.ready,.5);}
+    if(this.coach && this.id==='recv' && this.index>=2 && !this.thrower?.t0 && (this.toss || now<this.hitUntil))avDrive(this.coach,this.toss?AVP.gndUp:now<this.hitUntil?AVP.spikeHit:AVP.ready,.5,0,false);
     const incoming = this.incoming();
     if (this.id === 'recv' && this.ring) {
       this.ring.visible = !!incoming || this.settled;

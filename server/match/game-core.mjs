@@ -794,8 +794,13 @@ export function createGameCore(S = {}) {
     hold: { sh: [[-0.85, -0.1], [-0.85, -0.1]], el: [1.0, 1.0], hip: [0.03, 0.03], kn: [0.08, 0.08], sp: 0.04, tw: 0, arm: 0 },
     approach: { sh: [[1.7, 0.18], [1.7, 0.18]],   /* 2026-11-25 照預覽頁：手往後擺約 100° */ el: [0.12, 0.12], hip: [0.8, 0.45], kn: [1.3, 0.95], hab: [0.1, 0.1], sp: 0.62, tw: 0, arm: 0, gait: 0.8 },   // 助跑最後一步：雙手甩到後面、蹲低
     takeoff: { sh: [[-2.75, 0.22], [-2.75, 0.22]], el: [0.35, 0.35], hip: [0.12, 0.08], kn: [0.22, 0.18], sp: 0.02, tw: 0, arm: 0, gait: 0, shy: [0.07, 0.07] },   // 起跳：雙手從後面往上甩（帶著身體往上）、腿蹬直
-    airUp: { sh: [[-2.0, 0.2], [-0.8, 2.1]], el: [1.6, 0.1],   /* 2026-11-25 使用者：右手別拉到頭後面，在右耳旁稍微後方一點 */ hip: [-0.18, 0.12], kn: [1.3, 0.95], sp: -0.3, tw: -1.35, head: [-0.12, 1.2], arm: 0, gait: 0 },   /* 頭轉回來看前方的球（上身側身、臉朝網子） */   /* 2026-11-25 照預覽頁與使用者給的參考照：上身側身約 80°（右肩往後）、左手往斜上指著球、右手肘抬到肩膀高、前臂直立、手在頭後上方（不貼頭） */
-    spikeElbow: { sh: [[-2.75, 0.55], [-1.0, 0.7]], el: [2.05, 0.9], hip: [-0.18, 0.12], kn: [1.3, 0.95], sp: -0.12, tw: -0.55, head: [-0.1, 0.55], arm: 0, gait: 0 },   // 揮臂第一段：上身轉回一半、手肘先往前上帶、前臂和手還留在頭後（蓄力），碰到球才甩出去   // 空中拉弓：身體往後彎成弓、右手肘拉高到耳後、左手指球、小腿往後收
+    // 12-14 使用者「修攻擊擺臂到躬身制空」：雙手由後 → 經過身體兩側往前 → 往上甩（avAirPose 照時間接），拉弓時肚子往前頂、大腿往後、小腿勾起來，在空中慢慢拉得更開
+    swBack: { sh: [[1.15, 0.16], [1.15, 0.16]], el: [0.1, 0.1], hip: [0.5, 0.25], kn: [0.8, 0.6], hab: [0.06, 0.06], sp: 0.42, tw: 0, head: [-0.15, 0], arm: 0, gait: 0 },
+    swLow: { sh: [[-0.35, 0.1], [-0.35, 0.1]], el: [0.22, 0.22], hip: [0.14, 0.04], kn: [0.28, 0.2], hab: [0.04, 0.04], sp: 0.16, tw: 0, head: [-0.2, 0], arm: 0, gait: 0 },
+    bowOpen: { sh: [[-2.35, 0.3], [-2.0, 1.0]], el: [1.15, 0.15], hip: [-0.22, -0.1], kn: [0.85, 0.6], hab: [0.05, 0.05], sp: -0.22, tw: -0.6, head: [-0.25, 0.55], arm: 0, gait: 0 },
+    airHang: { sh: [[-2.0, 0.12], [-0.8, 2.2]], el: [1.75, 0.08], hip: [-0.62, -0.4], kn: [1.75, 1.4], hab: [0.08, 0.06], sp: -0.58, tw: -1.4, head: [-0.1, 1.22], arm: 0, gait: 0 },
+    airUp: { sh: [[-2.0, 0.2], [-0.8, 2.1]], el: [1.6, 0.1],   /* 2026-11-25 使用者：右手別拉到頭後面，在右耳旁稍微後方一點 */ hip: [-0.45, -0.26], kn: [1.4, 1.05], hab: [0.07, 0.05], sp: -0.45, tw: -1.35, head: [-0.12, 1.2], arm: 0, gait: 0 },   /* 頭轉回來看前方的球（上身側身、臉朝網子） */   /* 2026-11-25 照預覽頁與使用者給的參考照：上身側身約 80°（右肩往後）、左手往斜上指著球、右手肘抬到肩膀高、前臂直立、手在頭後上方（不貼頭） */
+    spikeElbow: { sh: [[-2.75, 0.55], [-1.0, 0.7]], el: [2.05, 0.9], hip: [-0.35, -0.15], kn: [1.4, 1.1], hab: [0.06, 0.05], sp: -0.2, tw: -0.55, head: [-0.1, 0.55], arm: 0, gait: 0 },   // 揮臂第一段：上身轉回一半、手肘先往前上帶、前臂和手還留在頭後（蓄力），碰到球才甩出去   // 空中拉弓：身體往後彎成弓、右手肘拉高到耳後、左手指球、小腿往後收
     spikeHit: { sh: [[-3.0, 0.1], [-0.85, 0.3]], el: [0.05, 1.3], hip: [0.5, 0.32], kn: [0.8, 0.6], sp: 0.34, tw: 0.25, head: [0, -0.25],   /* 上身從側身一路轉回來再過頭一點＝甩出去；頭看前方 */ arm: 0, gait: 0, shy: [0.1, 0] },   // 擊球：收腹把弓放掉，右手在最高點往前下壓、左手收到腰
     spikeFollow: { sh: [[-0.4, -0.38], [-0.3, 0.28]], el: [0.4, 1.1], hip: [0.7, 0.5], kn: [1.0, 0.8], sp: 0.55, tw: 0.5, head: [0, -0.45], arm: 0, gait: 0.3 },   /* 2026-11-25 上身繼續往前轉（右肩往前） */   // 收手：手揮到身體另一側
     // 跳發拋球（2026-11-25 照預覽頁）：左手把球帶到身體中線胸前 → 從中線往正上方伸直高拋、抬頭看球；右手放鬆垂在身側
@@ -2993,7 +2998,7 @@ export function createGameCore(S = {}) {
       if (this.coach && this.thrower?.av !== this.coach) avDrive(this.coach, now < d.poseUntil ? AVP.setPush : AVP.ready, 0.45);
       for (const av of d.hitters) {
         const active = av === d.hitter;
-        avDrive(av, active && d.strike ? AVP.airUp : active && now < d.hitUntil ? AVP.spikeHit : AVP.ready, 0.45);
+        avDrive(av, active && d.strike ? AVP.gndUp : active && now < d.hitUntil ? AVP.spikeHit : AVP.ready, 0.45);
       }
       if (ball && !this.settled) {
         if (ball.floorHit || ball.rest > 0.3 || !balls.includes(ball)) this.drillFinish(now);
@@ -3315,8 +3320,8 @@ export function createGameCore(S = {}) {
       if (this.coach) this.face(this.coach);   // 拋球／餵球的教練一直面向玩家
       if (this.toss) this.tossStep(now);
       this.throwFrame(now);
-      if(this.id==='block'){for(const av of this.hitters)avDrive(av,this.toss?.hitter===av?AVP.airUp:av===this.activeHitter && now<this.hitUntil?AVP.spikeHit:AVP.ready,.5);}
-      if(this.coach && this.id==='recv' && this.index>=2 && !this.thrower?.t0 && (this.toss || now<this.hitUntil))avDrive(this.coach,this.toss?AVP.airUp:now<this.hitUntil?AVP.spikeHit:AVP.ready,.5,0,false);
+      if(this.id==='block'){for(const av of this.hitters)avDrive(av,this.toss?.hitter===av?AVP.gndUp:av===this.activeHitter && now<this.hitUntil?AVP.spikeHit:AVP.ready,.5);}
+      if(this.coach && this.id==='recv' && this.index>=2 && !this.thrower?.t0 && (this.toss || now<this.hitUntil))avDrive(this.coach,this.toss?AVP.gndUp:now<this.hitUntil?AVP.spikeHit:AVP.ready,.5,0,false);
       const incoming = this.incoming();
       if (this.id === 'recv' && this.ring) {
         this.ring.visible = !!incoming || this.settled;

@@ -2060,7 +2060,7 @@ function vbPepStep(n, dt) {
   let dr = ry - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * Math.min(1, dt * 9);
   const ddir = n.dive ? Math.atan2(n.dive.vx, n.dive.vz) - av.g.rotation.y : 0; av.fall = n.dive && n.dive.t > 0.05 && n.dive.t < 0.8 ? { a: 1, d: ddir, t: n.dive.t } : null;
   av.phase += dt * Math.min(12, spd * 5.5); n.up = Math.max(0, n.up - dt);
-  const P = n.dive ? (n.dive.t > 0.8 ? avMix(avDivePose(ddir, true), AVP.ready, (n.dive.t - 0.8) / 0.3) : avDivePose(ddir, n.dive.t > 0.45)) : n.up > 0 && n.upPose !== 'dive' ? AVP[n.upPose] : tgt ? (tgt.act === 'set' ? AVP.setReady : tgt.act === 'hit' ? AVP.airUp : AVP.ready) : AVP.idle;
+  const P = n.dive ? (n.dive.t > 0.8 ? avMix(avDivePose(ddir, true), AVP.ready, (n.dive.t - 0.8) / 0.3) : avDivePose(ddir, n.dive.t > 0.45)) : n.up > 0 && n.upPose !== 'dive' ? AVP[n.upPose] : tgt ? (tgt.act === 'set' ? AVP.setReady : tgt.act === 'hit' ? AVP.gndUp : AVP.ready) : AVP.idle;
   avDrive(av, P, n.up > 0 || n.dive ? 0.5 : k, spd);
 }
 function vbPepHit(n, b, act, C) {
@@ -2462,9 +2462,9 @@ function vbApproachK() {
   const d = Math.hypot(sp.x - walk.x, sp.z - walk.z), v = walk.vel ? Math.hypot(walk.vel[0], walk.vel[1]) : 0;
   return d < 4 ? clamp((4.2 - d) / 2.4, 0, 1) * clamp((v - 1.0) / 1.2, 0, 1) : 0;
 }
-// 空中：起跳前 0.12 秒雙手往上甩，接著 0.18 秒內變成拉弓躬身
+// 空中：雙手由後往前往上甩 → 拉弓躬身 → 制空（時間表在 07-net.js avAirPose）
 function vbAirPose() { if (walk.air && walk.air.swung && !walk.charge && !(walk.swing && !walk.swing.done)) return AVP.spikeFollow;   /* 揮完手：收手等落地；又按住蓄力或再揮一次才重新拉弓 */
-  const t = walk.air ? walk.air.t : 1; return t < 0.12 ? AVP.takeoff : t < 0.3 ? avMix(AVP.takeoff, AVP.airUp, (t - 0.12) / 0.18) : AVP.airUp; }
+  return avAirPose(walk.air ? walk.air.t : 1); }
 function myAvPose() {
   if (walk.emote?.keyframes) return [emoKeySample(walk.emote.k, (performance.now() - walk.emote.t0) / 1000, walk.emote.dir).pose, 1];
   const fast = 0.55, k = 0.3, game = VM.on || VB.npc;
@@ -2474,7 +2474,7 @@ function myAvPose() {
   if (walk.air && walk.air.block) return [avBlockPose(walk.blkShift || 0), fast];   // 攔網：雙手跟著滑鼠往左右移
   if (walk.swing) {   // 揮臂：還沒碰到球＝拉弓；碰到之後 0.07 秒是擊球那一下、接著收到身體另一側
     const s2 = walk.swing; if (s2.dump) return [s2.done ? AVP.setPush : AVP.setReady, fast];   // 舉球員吊球：雙手在額頭上方準備、碰到就往外推
-    if (!s2.done) { const base = walk.air ? vbAirPose() : avMix(AVP.idle, AVP.airUp, 0.85); return [walk.air ? avMix(base, AVP.spikeElbow, Math.min(1, s2.t / 0.14)) : base, fast]; }   /* 按下揮臂到碰到球之間：手肘先往前帶（2026-11-25 使用者：手肘先帶、再依序甩出去） */
+    if (!s2.done) { const base = walk.air ? vbAirPose() : avMix(AVP.idle, AVP.gndUp, 0.85); return [walk.air ? avMix(base, AVP.spikeElbow, Math.min(1, s2.t / 0.14)) : base, fast]; }   /* 按下揮臂到碰到球之間：手肘先往前帶（2026-11-25 使用者：手肘先帶、再依序甩出去） */
     const e2 = s2.t - s2.doneT; return [e2 < 0.07 ? AVP.spikeHit : avMix(AVP.spikeHit, AVP.spikeFollow, (e2 - 0.07) / 0.2), 0.6];
   }
   if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && !walk.jumpPrep && walk.jserve.t < JS_REL + 0.4) return [avTossPose(walk.jserve.t, JS_REL, !walk.jserve.spin), 0.6];   // 新發球：只有拋球這一下是固定動作，拋完自己跑
