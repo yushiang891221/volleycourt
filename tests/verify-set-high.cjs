@@ -1,0 +1,28 @@
+// 12-15 使用者：「三號位高球沒辦法貼著網子面向標竿舉，一定會流出去」→ 大力＝舉得更高、落點還是 3 號位；原本打得到的球照舊
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), assert = require('node:assert/strict');
+const src = fs.readFileSync(path.join(__dirname, '..', 'src/gym/game/11-volley-control.js'), 'utf8').replace(/\r/g, '');
+const fn = (n) => { const i = src.indexOf(`\nfunction ${n}(`); assert(i >= 0, n); const line = src.slice(i + 1, src.indexOf('\n', i + 1)); return line.trimEnd().endsWith('}') && line.split('{').length === line.split('}').length ? line : src.slice(i + 1, src.indexOf('\n}\n', i) + 2); };
+const c = { Math, Set, clamp: (v, a, b) => Math.min(b, Math.max(a, v)), VM: { on: false }, walk: { yaw: 0, pitch: 0 }, vbCourt: () => ({ lx: 5, c: {} }), toWorldOf: (_, x, z) => [x, z], toLocalOf: (_, x, z) => [x, z], vbManualSetJumpers: () => [], vmRotSet: () => false };
+vm.createContext(c); for (const n of ['vbManualSetShot', 'vbManualSetNeed', 'vbManualSetSpots', 'vbManualSetSteep', 'vbManualSetAssist', 'vbManualSetAim', 'vbManualSetName', 'vbManualSetRoute']) vm.runInContext(fn(n), c);
+const deg = Math.PI / 180, H = 1.95;
+// 照修正後的角度、球速飛：掉到 2.95 m 高的地方、最高點
+function fly(p, f) { const vy = Math.sin(f.angle) * f.speed, vh = Math.cos(f.angle) * f.speed, T = (vy + Math.sqrt(vy * vy - 19.6 * (2.95 - p.y))) / 9.8; return { x: p.x - Math.sin(f.yaw) * vh * T, z: p.z - Math.cos(f.yaw) * vh * T, top: p.y + vy * vy / 19.6, T }; }
+const go = (p, yaw, pitch, sec) => c.vbManualSetAssist(p, c.vbManualSetShot(false, sec, yaw, pitch * deg));
+const along = Math.PI;   // 面向 +z＝沿著網子看 4 號位那根標竿
+for (const x of [0.5, 0.8, 1.2]) for (const z of [-1.3, -0.9, -0.4]) for (const pitch of [60, 63]) for (const sec of [0.3, 0.45, 0.6]) {
+  const p = { x, y: H, z }, f = go(p, along, pitch, sec), q = fly(p, f);
+  assert(f.hit && f.spot.name === '3 號位', `貼網 ${x},${z} 抬頭 ${pitch} 按 ${sec}：${f.spot && f.spot.name}`);
+  assert(Math.hypot(q.x - 1, q.z) < 0.03, '落在 3 號位'); assert(q.x > 0.3, '沒有飛過網'); if (sec >= 0.45) assert(q.top > 3.9, `夠高 ${q.top.toFixed(1)}`);
+}
+{ const p = { x: 0.8, y: H, z: -0.9 }, a = fly(p, go(p, along, 62, 0.35)).top, b = fly(p, go(p, along, 62, 0.6)).top; assert(b > a + 1, '越大力越高'); }
+// 抬頭 55 度以內：不管力道多大，都跟以前一模一樣（只多一句提示）
+for (const pitch of [20, 40, 52, 55]) for (const sec of [0.3, 0.4, 0.5, 0.6]) for (const z of [-2, -0.9]) { const p = { x: 0.8, y: H, z }, shot = c.vbManualSetShot(false, sec, along, pitch * deg), f = c.vbManualSetAssist(p, shot), o = c.vbManualSetAim(p, shot, false); for (const k of ['yaw', 'speed', 'hit']) assert.equal(f[k], o[k]); assert.equal(f.angle, shot.angle); }
+assert.equal(go({ x: 0.8, y: H, z: -0.9 }, along, 50, 0.6).up, '3 號位');
+// 原本打得到 4 號位的球：角度、球速跟以前完全一樣
+{ const p = { x: 1, y: H, z: -1.2 }, yaw = Math.atan2(0, -4.5), need = (a) => c.vbManualSetNeed(4.5, 1, a * deg).speed;
+  for (const a of [45, 60, 70, 75]) { const shot = { yaw, angle: a * deg, speed: need(a) * 1.05 }, f = c.vbManualSetAssist(p, shot), o = c.vbManualSetAim(p, shot, false); assert.equal(f.spot.name, '4 號位', String(a)); assert.equal(f.speed, o.speed); assert.equal(f.yaw, o.yaw); assert.equal(f.angle, shot.angle); } }
+// 抬頭 55 度以下的出手角度不變
+for (const [p, a] of [[0, 35], [20, 35], [37.5, 55], [55, 75]]) assert(Math.abs(c.vbManualSetShot(false, 0.5, 0, p * deg).angle / deg - a) < 1e-9);
+// 旁邊沒有攻擊點就不亂幫
+assert.equal(go({ x: 1, y: H, z: -1 }, -Math.PI / 2, 45, 0.6).hit, false);
+console.log('PASS 貼網面向標竿舉 3 號位高球、越大力越高、原本的舉球照舊');

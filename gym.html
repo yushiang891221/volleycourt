@@ -18624,7 +18624,7 @@ function vbManualSetPrepare(back = false) {
 //   2026-12-06 使用者：以前視線放平（0 度）才是最平的球，等球時要看很低、根本看不到球 → 整段往上挪：抬頭 20 度（看得到球掉下來）就是最平過網的高度
 function vbManualSetShot(back, seconds, yaw = walk.yaw, pitch = walk.pitch) {
   const fraction = clamp((seconds - 0.1) / 0.5, 0, 1), deg = Math.PI / 180;
-  return { back, seconds, fraction, speed: 4.5 + 6 * fraction, yaw: yaw + (back ? Math.PI : 0), angle: (35 + clamp(((pitch / deg) - 20) * 40 / 35, 0, 40)) * deg };
+  return { back, seconds, fraction, speed: 4.5 + 6 * fraction, yaw: yaw + (back ? Math.PI : 0), angle: (35 + clamp(((pitch / deg) - 20) * 40 / 35, 0, 40) + clamp(((pitch / deg) - 55) * 13 / 7, 0, 13)) * deg };   // 12-15 抬頭超過 55 度：再陡上去，62 度以上＝幾乎直上直下（88 度）
 }
 // 雙手碰球的中心：額頭前 0.3 m、高 0.3 m
 function vbManualSetHand() { const [fx, fz] = vbFwd(); return new THREE.Vector3(walk.x + fx * 0.3, camera.position.y + 0.3, walk.z + fz * 0.3); }
@@ -18667,8 +18667,33 @@ function vbManualSetSpots(recv) {
   if (vmRotSet()) return spots.filter((s) => s.kind !== 'quick');   // 輪轉模式沒有快攻點
   return J.length ? [...spots.filter((s) => s.kind !== 'quick'), ...J] : spots;
 }
-// 找最接近的球路，回傳修正後的方向和球速（角度不動）。hit＝修正後真的會經過那個點；bands＝這個方向上每個點需要的力道（畫在力道條上）
+// 2026-12-15 使用者：「三號位高球沒辦法貼著網子面向標竿舉，一定會流出去」——以前最陡 75 度，想舉高就要大力，大力就飛過頭。
+//   改成：看的方向上有攻擊點、力道比需要的大 → 力道不變、舉得更直，落點還是那個點（力道＝高度）。
+//   只有抬頭看很高（超過 55 度，出手超過 75 度）才這樣，給最近的點；抬頭 58 度以上一定給近的，55～58 度原本打得到 4 號位就照舊。平常的舉球完全沒變
+function vbManualSetSteep(p, shot, recv) {
+  const deg = Math.PI / 180, v = shot.speed; let best = null;
+  for (const s of vbManualSetSpots(recv)) {
+    if (s.kind === 'quick') continue;
+    const dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz), h = s.y - p.y, fx = -Math.sin(shot.yaw), fz = -Math.cos(shot.yaw), ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+    if (d > 2.5 || ahead < -0.25 || side > 0.6) continue;   // 只管 2.5 m 內的點；容許偏 60 公分（貼網站、瞄標竿時，3 號位的點會在旁邊一點）
+    const far = (a) => { const vy = v * Math.sin(a), q = vy * vy - 19.6 * h; return q <= 0 ? -1 : v * Math.cos(a) * (vy + Math.sqrt(q)) / 9.8; };   // 這個角度掉回攻擊點高度時飛多遠
+    let lo = Math.min(shot.angle, 75 * deg), hi = Math.PI / 2; if (far(hi) < 0 || far(lo) < d) continue;
+    for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (far(m) > d) lo = m; else hi = m; }
+    const angle = (lo + hi) / 2, gap = d; if (!best || gap < best.gap) best = { s, angle, gap, yaw: d < 0.05 ? shot.yaw : Math.atan2(-dx, -dz) };
+  }
+  return best;
+}
+// 找最接近的球路，回傳修正後的方向和球速（角度不動；抬頭看很高時舉得更直，見 vbManualSetSteep）。hit＝修正後真的會經過那個點；bands＝這個方向上每個點需要的力道（畫在力道條上）
 function vbManualSetAssist(p, shot, recv = false) {
+  const top = 75 * Math.PI / 180, high = shot.angle > top + 1e-6, S = high || (!recv && shot.angle > Math.PI / 3) ? vbManualSetSteep(p, shot, recv) : null;
+  const fix = vbManualSetAim(p, high ? { ...shot, angle: top } : shot, recv); fix.angle = shot.angle;
+  if (fix.hit && high) fix.angle = top;
+  if (S && !high && !fix.hit) fix.up = S.s.name;   // 近的點力道太大：提示再抬高一點就能舉直的
+  if (!S || !high || (fix.spot && fix.spot.id) || (fix.hit && fix.spot.name !== S.s.name && shot.angle < 80 * Math.PI / 180)) return fix;   // 隊友已經跳起來的快攻、原本就打得到的球照舊
+  const band = { name: S.s.name, speed: shot.speed, lo: (vbManualSetNeed(Math.max(0.3, Math.hypot(S.s.x - p.x, S.s.z - p.z)), S.s.y - p.y, top)?.speed || 5) * 0.95, hi: 10.5 };
+  return { yaw: S.yaw, speed: shot.speed, angle: S.angle, spot: S.s, dy: 0, dv: 0, low: false, lv: 0.15, hit: true, steep: true, bands: [band, ...fix.bands.filter((b) => b.name !== S.s.name)] };
+}
+function vbManualSetAim(p, shot, recv) {
   const deg = Math.PI / 180, bands = []; let best = null, low = false;
   // 2026-12-05 使用者：手機新手教學舉球怎麼舉都失敗 → 手機一根手指要同時按住集氣、拖曳瞄準、抓放開時機，力道很難剛好；
   //   手機在練習（不是比賽）時：方向容許 ±15°（原本 8°）、力道自動補到需要的（±60%，原本 15%）
@@ -18811,8 +18836,8 @@ function vbDoManualSet(b, shot) {
   const atk = hot && kind !== 'set' && vbOverheadIsAttack(b), slip = hot && kind !== 'set' ? vbOverheadTiming(err, vin, gameRandom(), atk) : null; if (slip && slip.hit) q = Math.min(q, slip.q);
   const atkBack = atk && slip && slip.hit && slip.kind === 'slip' && Math.abs(err) > OH_ATK_PERFECT;   // 上手接扣球時機不是超級好：球往後噴
   if (typeof okSetCap === 'function') q = okSetCap(q);
-  const fix = over ? { yaw: shot.yaw, speed: shot.speed, spot: null, hit: false } : vbManualSetAssist(cp, shot, recv), deg = Math.PI / 180;
-  const velocity = over ? vbManualSetOver(cp, ct, shot.yaw, 1 - q) : vbManualSetVel(fix.yaw + rkGauss() * (1 - q) * 4 * deg, shot.angle, fix.speed * (1 + rkGauss() * (1 - q) * 0.06));
+  const fix = over ? { yaw: shot.yaw, speed: shot.speed, angle: shot.angle, spot: null, hit: false } : vbManualSetAssist(cp, shot, recv), ang = fix.angle ?? shot.angle, deg = Math.PI / 180;
+  const velocity = over ? vbManualSetOver(cp, ct, shot.yaw, 1 - q) : vbManualSetVel(fix.yaw + rkGauss() * (1 - q) * 4 * deg, ang, fix.speed * (1 + rkGauss() * (1 - q) * 0.06));
   // 球沒在兩手中間：偏哪邊就往哪邊跑（超過 12 公分才開始偏）
   const push = (d, k) => Math.sign(d) * Math.max(0, Math.abs(d) - 0.12) * k, sr = push(right, 3), sf = push(fore, 1.8) - (slip && slip.hit ? slip.back : 0);
   velocity.x += -fz * sr + fx * sf; velocity.z += fx * sr + fz * sf; velocity.y += slip && slip.hit ? slip.rise : 0;
@@ -18823,14 +18848,14 @@ function vbDoManualSet(b, shot) {
   vbLaunch(b, cp, velocity, 'set', q); if (kind === 'set') vbMarkSet(b);
   recHit({ x: cp.x, y: cp.y, z: cp.z, v: velocity.length(), kind: 'set' });
   if (VM.on && kind === 'set') { const sn = VM.setNo || 1, stat = MREC.local.sets[sn] || (MREC.local.sets[sn] = { n: 0, f: 0 }); stat.n++; if (fault) stat.f++; }
-  const [rn, rv] = fix.hit ? vbManualSetRoute(fix.spot, shot.angle) : [0, ''];
-  tutEv(recv ? 'recv' : 'set', { manual: true, overhead: recv, back: shot.back, angle: shot.angle, fraction: shot.fraction, n: rn, v: rv, q }, b);
+  const [rn, rv] = fix.hit ? vbManualSetRoute(fix.spot, ang) : [0, ''];
+  tutEv(recv ? 'recv' : 'set', { manual: true, overhead: recv, back: shot.back, angle: ang, fraction: shot.fraction, n: rn, v: rv, q }, b);
   VB.setN = rn || (shot.back ? 3 : 1); vmOnTouch(b, vmMe(), 'set'); vbFx(b, q);
   // 告訴玩家這一下哪裡好、哪裡要改
   const time = err >= -0.12 && err <= 0.06 ? '時機剛好' : err < 0 ? `早了 ${(-err).toFixed(2)} 秒` : `晚了 ${err.toFixed(2)} 秒`;
   const side = Math.abs(right) >= Math.abs(fore), far = side ? right : fore, word = side ? (far > 0 ? '右' : '左') : far > 0 ? '前' : '後';
   const place = Math.abs(far) <= 0.15 ? '站位很準' : `球偏${word} ${Math.round(Math.abs(far) * 100)} 公分`;
-  const head = fault ? (fault === 'held' ? '持球！' : '連擊！') : slip && slip.hit && slip.note ? slip.note : fix.hit ? vbManualSetName(fix.spot, shot.angle) : over ? '第三球：往前送過網' : recv ? (fix.hit ? '傳到舉球區' : '上手接起來了') : '沒有對準攻擊點';
+  const head = fault ? (fault === 'held' ? '持球！' : '連擊！') : slip && slip.hit && slip.note ? slip.note : fix.hit ? vbManualSetName(fix.spot, ang) : over ? '第三球：往前送過網' : recv ? (fix.hit ? '傳到舉球區' : '上手接起來了') : '沒有對準攻擊點';
   if (window.VBTutorial?.active) toast(`${head}｜${time}｜${place}`, 2400); else if (fault) toast(head, 1400);   /* 12-07 使用者：判斷結果不顯示（新手教學才顯示；持球／連擊照樣講） */
 }
 // 畫面提示：力道條（亮的區塊＝這個方向需要的力道）＋球路名稱；集氣時畫出預測球路
@@ -18838,22 +18863,23 @@ function vbManualSetHud() {
   const el = $('set-charge'), a = walk.setAim; if (!el) return;
   el.hidden = !a; if (!a) return;
   const shot = walk.setQ?.manual || vbManualSetShot(a.back, (performance.now() - a.chargingAt) / 1000);
-  const near = vbManualSetBall(), kind = vbManualSetPhase(near && near.b), recv = kind === 'recv', over = kind === 'over', p = vbManualSetHand(), fix = vbManualSetAssist(p, shot, recv), charging = shot.seconds > 0.1;
+  const near = vbManualSetBall(), kind = vbManualSetPhase(near && near.b), recv = kind === 'recv', over = kind === 'over', p = vbManualSetHand(), fix = vbManualSetAssist(p, shot, recv), ang = over ? shot.angle : fix.angle ?? shot.angle, charging = shot.seconds > 0.1;
   $('set-charge-fill').style.width = `${(shot.fraction * 100).toFixed(0)}%`;
   const title = $('set-charge-title'), names = [...new Set(fix.bands.map((s) => s.name))].join('／');
-  title.textContent = over ? '第三球：往看的方向送過網' : charging && fix.hit ? vbManualSetName(fix.spot, shot.angle)
+  title.textContent = over ? '第三球：往看的方向送過網' : charging && fix.hit ? vbManualSetName(fix.spot, ang)
     : charging && fix.spot ? `${fix.spot.name}：${Math.abs(fix.dv) > fix.lv ? (fix.dv > 0 ? '再大力一點' : '太大力了') : fix.dy > 0 ? '再往左一點' : '再往右一點'}`
+    : charging && fix.up ? `${fix.up}：再抬高一點`
     : charging && fix.low && !names.includes('快攻') ? (names ? names + '（快攻：再抬高一點）' : '快攻：再抬高一點')
     : names ? names + (charging && fix.bands.every((s) => s.speed < shot.speed) ? '：太大力了' : '') : '這個方向沒有攻擊點';
   title.dataset.ok = !over && charging && fix.hit ? '1' : '';
-  $('set-charge-note').textContent = `${a.back ? (kind === 'set' ? '背舉' : '往身後') : recv ? '上手接球' : over ? '送過網' : '正舉'}・出手 ${((shot.angle * 180) / Math.PI).toFixed(0)}°・${a.shot ? '推球！' : '按越久越大力，球到手上時放開'}${TOUCH.setId != null ? `・另一指點畫面＝${a.back ? '正舉' : '背舉'}` : ''}`;
+  $('set-charge-note').textContent = `${a.back ? (kind === 'set' ? '背舉' : '往身後') : recv ? '上手接球' : over ? '送過網' : '正舉'}・出手 ${((ang * 180) / Math.PI).toFixed(0)}°・${a.shot ? '推球！' : '按越久越大力，球到手上時放開'}${TOUCH.setId != null ? `・另一指點畫面＝${a.back ? '正舉' : '背舉'}` : ''}`;
   if (over) fix.bands.length = 0;   /* 送過網不看力道 */
-  const key = fix.bands.map((s) => s.speed.toFixed(1)).join(), box = $('set-charge-bands');
+  const key = fix.bands.map((s) => (s.lo || s.speed).toFixed(1)).join(), box = $('set-charge-bands');
   if (box && box.dataset.k !== key) {
     box.dataset.k = key;
-    box.innerHTML = fix.bands.map((s) => { const l = clamp((s.speed / 1.15 - 4.5) / 6, 0, 1), r = clamp((s.speed / 0.85 - 4.5) / 6, 0, 1); return `<b style="left:${(l * 100).toFixed(1)}%;width:${((r - l) * 100).toFixed(1)}%"></b>`; }).join('');
+    box.innerHTML = fix.bands.map((s) => { const l = clamp(((s.lo || s.speed / 1.15) - 4.5) / 6, 0, 1), r = clamp(((s.hi || s.speed / 0.85) - 4.5) / 6, 0, 1); return `<b style="left:${(l * 100).toFixed(1)}%;width:${((r - l) * 100).toFixed(1)}%"></b>`; }).join('');
   }
-  if (charging && !over) vbManualSetPath(p, vbManualSetVel(fix.yaw, shot.angle, fix.speed), fix.hit, fix.spot); else if (VB.setPath) VB.setPath.on = false;
+  if (charging && !over) vbManualSetPath(p, vbManualSetVel(fix.yaw, ang, fix.speed), fix.hit, fix.spot); else if (VB.setPath) VB.setPath.on = false;
 }
 // 舉球輔助線（2026-12-01 使用者：美化、上面用連續的白色小箭頭標出會舉去的方向）：
 //   一條柔邊光帶（沒對準＝香檳金、對準＝薄荷綠，平順變色），白色箭頭沿著球路往前流動；對準時停在攻擊點、畫光圈，沒對準時在地上淡淡標出落點
