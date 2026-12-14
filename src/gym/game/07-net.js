@@ -1983,7 +1983,7 @@ function vmWireRemoteStep(b, dt) {
     if (!ball.floor && b.v.y < -0.5) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; } else if (b.v.y > 0 && !ball.floor) b.fallV = 0;
     if (ball.floor) b.m.position.set(ball.floor[0], BALL_R, ball.floor[1]);
     if (ball.floor || b.m.position.y <= BALL_R + 1e-5) {
-      ballSandLand(b, b.fallV || 6); b.wireVisualError = null; b.floorHeld = null; b.floorEase = null;
+      ballSandLand(b, b.fallV || 6, b.fallV ? b.fallD : null); b.wireVisualError = null; b.floorHeld = null; b.floorEase = null;
       if (ball.floor && !prediction) {
         const fk = ball.floor.join(',');
         if (b.fxFloorK !== fk) { b.fxFloorK = fk; vbFloorImpact(b, new THREE.Vector3(ball.floor[0], BALL_R, ball.floor[1]), b.fallV || 6); }
@@ -2154,7 +2154,7 @@ function netOnMessage(t, d, from) {
     if (d.n && sameOwner) { const [q2, w2] = at(0.05 * VB.ts); cur.copy(q2); b.v.copy(w2); b.err = null; b.floorHit = null; }   // 碰網：照負責的人那邊的結果直接對齊（不會在你這邊過網、他那邊掛網）
     if (d.g && sameOwner && Array.isArray(d.g) && d.g.length === 2 && d.g.every(Number.isFinite)) {
       const wf = b.waitFloor; b.floorHit = d.g.slice(); b.floorReport = true; b.floorT = performance.now(); b.waitFloor = null;
-      if (BALL_OPEN.on) { const hit = Math.abs(wf ? wf.v.y : b.v.y) || 6; cur.set(d.g[0], BALL_R, d.g[1]); ballSandLand(b, hit); vbFloorImpact(b, cur, hit); } else { cur.set(d.g[0], BALL_R, d.g[1]); b.v.copy(V); } b.err = null; b.snap = null; b.acc = null; b.float = null;
+      if (BALL_OPEN.on) { const fv = wf ? wf.v : b.v, hit = Math.abs(fv.y) || 6; cur.set(d.g[0], BALL_R, d.g[1]); ballSandLand(b, hit, [fv.x, fv.z]); vbFloorImpact(b, cur, hit); } else { cur.set(d.g[0], BALL_R, d.g[1]); b.v.copy(V); } b.err = null; b.snap = null; b.acc = null; b.float = null;
     }
     if (newer) { b.jump0 = d.j || null; b.setFault = d.sf || null; vmOnTouch(b, d.by, d.w); }
     for (const q of balls.filter((q2) => q2 !== b && q2.room)) { ballsGroup.remove(q.m); balls.splice(balls.indexOf(q), 1); }

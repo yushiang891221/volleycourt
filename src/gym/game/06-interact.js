@@ -389,7 +389,7 @@ function ballPullOff(m) { const p = m.userData.pd; if (p) { const e = m.matrixWo
 function ballLiftBefore(_r, _s, cam) {
   ballPullOn(this);
   const e = this.matrixWorld.elements, c = BALL_FAR > 1 && cam ? cam.matrixWorld.elements : null, k = c ? ballFarK(Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14])) : 1;
-  const d = ballLift(e[13], k), q = this.userData.wsq; this.userData.lifted = d; this.userData.drawK = k;
+  const d = ballLift(e[13], k) + (e[13] < BALL_R - 0.008 ? this.userData.sandY || 0 : 0) /* 沙灘：釘在沙裡的球照那裡的沙面高低畫（沙地有幾公分起伏，不然高的地方整顆被埋掉） */, q = this.userData.wsq; this.userData.lifted = d; this.userData.drawK = k;
   (this.userData.drawAt || (this.userData.drawAt = new THREE.Vector3())).set(e[12], e[13] + d, e[14]); this.userData.drawF = frameNo;   // 這一格球實際畫在哪（連線平滑、拉到手上、貼地抬高都算進去）：光圈跟著它
   if (q || k > 1) { const w = (q ? q[0] : 1) * k, h = (q ? q[1] : 1) * k; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) e[i] *= w; for (const i of [1, 5, 9]) e[i] *= h; for (const i of [2, 6, 10]) e[i] *= w; e[13] += d - BALL_R * BALL_VIS * (k - h); return; }
   e[13] += d;
@@ -1315,7 +1315,8 @@ function vmExtSync(x) {
 // B1：球的物理交給 engine/ball.js；下面是「遊戲這邊」要做的事（停住等回報、提示、音效、網子特效、標誌桿、攔網）
 const BALL_WORLD = { R: BALL_R, H: 9, segs: [], nets: [], toLocal: toLocalOf, netTop: 2.43, netRoll: k => vbNetRoll(k), now: () => performance.now(), midpoint: false, sand: false };
 // 沙灘、連線時別人負責的球：照回報的落點直接陷進沙裡停住（木地板是照回報的速度彈起來）
-function ballSandLand(b, hit) { b.sink = 0; b.m.position.y = BALL_R - sandSink(b, hit); b.v.set(0, 0, 0); b.acc = null; b.float = null; }
+//   hit＝往下的速度、d＝水平速度 [x, z]（落地那一刻的；越重插越深，噴沙和沙堆也照這個）
+function ballSandLand(b, hit, d) { b.fallV = hit; b.fallD = d || null; b.sink = 0; b.m.position.y = BALL_R - sandSink(b, hit, d ? Math.hypot(d[0], d[1]) : 0); b.v.set(0, 0, 0); b.acc = null; b.float = null; }
 const BALL_HOOKS = {
   floorWait(b, p) {   /* WEB-023：別人負責的球先落地，停住等回報 */
     if (!(NET.on && b.room && !NET.ownBall && !b.floorReport && !b.waitFloor && b.v.y < 0)) return false;
@@ -1324,6 +1325,7 @@ const BALL_HOOKS = {
   floorLand(b, p) {
     if (b.spike) { const [lx, lz] = toLocalOf(b.spike.c, p.x, p.z), inside = Math.sign(lx) === -b.spike.sg && Math.abs(lx) <= 9 && Math.abs(lz) <= 4.5; toast(b.serve ? (inside ? '發球進了！Ace 🏐' : '發球出界（或沒過網）') : (inside ? '漂亮！扣球得分 🏐' : '可惜，出界了')); b.spike = null; }
     if (b.v.y < -2.5 && performance.now() - SFX.floorT > 120) { SFX.floorT = performance.now(); netBallSound(b, 'floor', Math.min(1, -b.v.y / 9), p); }
+    if (b.v.y < -2.5 && BALL_OPEN.on) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; }   /* 沙灘：落地那一刻的速度，噴沙和沙堆用 */
     if (b.v.y < -2.5 && typeof vbFloorImpact === 'function') vbFloorImpact(b, p, -b.v.y);
   },
   floorEvent(b) { netFloorHit(b); },

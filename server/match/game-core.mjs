@@ -1,7 +1,7 @@
 // 自動產生（node tools/build-headless.cjs）：不要直接改，改 src/gym/game 再重新產生。
 // 沒有畫面的比賽核心（B4）：遊戲本來的比賽程式，畫面／音效／提示換成空殼。每呼叫一次 createGameCore 就是一間獨立的比賽。
 import * as THREE from 'three';
-import { ballSubstep, ballSubsteps, sandSink } from '../../engine/ball.js';
+import { ballSubstep, ballSubsteps, sandSink, sandDepth } from '../../engine/ball.js';
 import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding } from '../../engine/rules.js';
 import { createAi } from '../../engine/ai.js';
 import fs from 'node:fs';
@@ -326,7 +326,7 @@ export function createGameCore(S = {}) {
   function ballLiftBefore(_r, _s, cam) {
     ballPullOn(this);
     const e = this.matrixWorld.elements, c = BALL_FAR > 1 && cam ? cam.matrixWorld.elements : null, k = c ? ballFarK(Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14])) : 1;
-    const d = ballLift(e[13], k), q = this.userData.wsq; this.userData.lifted = d; this.userData.drawK = k;
+    const d = ballLift(e[13], k) + (e[13] < BALL_R - 0.008 ? this.userData.sandY || 0 : 0) /* 沙灘：釘在沙裡的球照那裡的沙面高低畫（沙地有幾公分起伏，不然高的地方整顆被埋掉） */, q = this.userData.wsq; this.userData.lifted = d; this.userData.drawK = k;
     (this.userData.drawAt || (this.userData.drawAt = new THREE.Vector3())).set(e[12], e[13] + d, e[14]); this.userData.drawF = frameNo;   // 這一格球實際畫在哪（連線平滑、拉到手上、貼地抬高都算進去）：光圈跟著它
     if (q || k > 1) { const w = (q ? q[0] : 1) * k, h = (q ? q[1] : 1) * k; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) e[i] *= w; for (const i of [1, 5, 9]) e[i] *= h; for (const i of [2, 6, 10]) e[i] *= w; e[13] += d - BALL_R * BALL_VIS * (k - h); return; }
     e[13] += d;
@@ -589,7 +589,7 @@ export function createGameCore(S = {}) {
     if (VM.ext && !was) vmExtSay(VM.ext);
   }
   const BALL_WORLD = { R: BALL_R, H: 9, segs: [], nets: [], toLocal: toLocalOf, netTop: 2.43, netRoll: k => vbNetRoll(k), now: () => performance.now(), midpoint: false, sand: false };
-  function ballSandLand(b, hit) { b.sink = 0; b.m.position.y = BALL_R - sandSink(b, hit); b.v.set(0, 0, 0); b.acc = null; b.float = null; }
+  function ballSandLand(b, hit, d) { b.fallV = hit; b.fallD = d || null; b.sink = 0; b.m.position.y = BALL_R - sandSink(b, hit, d ? Math.hypot(d[0], d[1]) : 0); b.v.set(0, 0, 0); b.acc = null; b.float = null; }
   const BALL_HOOKS = {
     floorWait(b, p) {   /* WEB-023：別人負責的球先落地，停住等回報 */
       if (!(NET.on && b.room && !NET.ownBall && !b.floorReport && !b.waitFloor && b.v.y < 0)) return false;
@@ -598,6 +598,7 @@ export function createGameCore(S = {}) {
     floorLand(b, p) {
       if (b.spike) { const [lx, lz] = toLocalOf(b.spike.c, p.x, p.z), inside = Math.sign(lx) === -b.spike.sg && Math.abs(lx) <= 9 && Math.abs(lz) <= 4.5; toast(b.serve ? (inside ? '發球進了！Ace 🏐' : '發球出界（或沒過網）') : (inside ? '漂亮！扣球得分 🏐' : '可惜，出界了')); b.spike = null; }
       if (b.v.y < -2.5 && performance.now() - SFX.floorT > 120) { SFX.floorT = performance.now(); netBallSound(b, 'floor', Math.min(1, -b.v.y / 9), p); }
+      if (b.v.y < -2.5 && BALL_OPEN.on) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; }   /* 沙灘：落地那一刻的速度，噴沙和沙堆用 */
       if (b.v.y < -2.5 && typeof vbFloorImpact === 'function') vbFloorImpact(b, p, -b.v.y);
     },
     floorEvent(b) { netFloorHit(b); },
@@ -1182,7 +1183,7 @@ export function createGameCore(S = {}) {
       if (!ball.floor && b.v.y < -0.5) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; } else if (b.v.y > 0 && !ball.floor) b.fallV = 0;
       if (ball.floor) b.m.position.set(ball.floor[0], BALL_R, ball.floor[1]);
       if (ball.floor || b.m.position.y <= BALL_R + 1e-5) {
-        ballSandLand(b, b.fallV || 6); b.wireVisualError = null; b.floorHeld = null; b.floorEase = null;
+        ballSandLand(b, b.fallV || 6, b.fallV ? b.fallD : null); b.wireVisualError = null; b.floorHeld = null; b.floorEase = null;
         if (ball.floor && !prediction) {
           const fk = ball.floor.join(',');
           if (b.fxFloorK !== fk) { b.fxFloorK = fk; vbFloorImpact(b, new THREE.Vector3(ball.floor[0], BALL_R, ball.floor[1]), b.fallV || 6); }
@@ -1343,7 +1344,7 @@ export function createGameCore(S = {}) {
       if (d.n && sameOwner) { const [q2, w2] = at(0.05 * VB.ts); cur.copy(q2); b.v.copy(w2); b.err = null; b.floorHit = null; }   // 碰網：照負責的人那邊的結果直接對齊（不會在你這邊過網、他那邊掛網）
       if (d.g && sameOwner && Array.isArray(d.g) && d.g.length === 2 && d.g.every(Number.isFinite)) {
         const wf = b.waitFloor; b.floorHit = d.g.slice(); b.floorReport = true; b.floorT = performance.now(); b.waitFloor = null;
-        if (BALL_OPEN.on) { const hit = Math.abs(wf ? wf.v.y : b.v.y) || 6; cur.set(d.g[0], BALL_R, d.g[1]); ballSandLand(b, hit); vbFloorImpact(b, cur, hit); } else { cur.set(d.g[0], BALL_R, d.g[1]); b.v.copy(V); } b.err = null; b.snap = null; b.acc = null; b.float = null;
+        if (BALL_OPEN.on) { const fv = wf ? wf.v : b.v, hit = Math.abs(fv.y) || 6; cur.set(d.g[0], BALL_R, d.g[1]); ballSandLand(b, hit, [fv.x, fv.z]); vbFloorImpact(b, cur, hit); } else { cur.set(d.g[0], BALL_R, d.g[1]); b.v.copy(V); } b.err = null; b.snap = null; b.acc = null; b.float = null;
       }
       if (newer) { b.jump0 = d.j || null; b.setFault = d.sf || null; vmOnTouch(b, d.by, d.w); }
       for (const q of balls.filter((q2) => q2 !== b && q2.room)) { ballsGroup.remove(q.m); balls.splice(balls.indexOf(q), 1); }
@@ -1790,7 +1791,7 @@ export function createGameCore(S = {}) {
   function sqFromMotion(...a) { return S.sqFromMotion ? S.sqFromMotion(...a) : undefined; }
   function ballWaitFloor(b) {
     if (b.floorReport || !b.room || NET.ownBall || performance.now() - b.waitFloor.t > 500) {
-      if (BALL_OPEN.on) { if (!b.sink) ballSandLand(b, Math.abs(b.waitFloor.v.y)); }
+      if (BALL_OPEN.on) { if (!b.sink) ballSandLand(b, Math.abs(b.waitFloor.v.y), [b.waitFloor.v.x, b.waitFloor.v.z]); }
       else if (!b.floorReport && b.room && !NET.ownBall) { const v0 = b.waitFloor.v; b.v.set(v0.x * 0.88, Math.max(0, -v0.y * 0.62), v0.z * 0.88); if (b.v.y < 0.5) b.v.y = 0; }
       b.waitFloor = null; return false;
     }
