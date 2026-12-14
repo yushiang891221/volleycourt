@@ -11539,7 +11539,7 @@ function emoKeyPeer(peer, now) {
     peer.keyEmote = null; peer.pose = 0;
     /* 丟掉動作前的延遲位置，下一筆狀態才恢復一般同步。 */
     const row = { ...peer.last, t: now, x, z, yaw: event.yaw, y: 0, vx: 0, vz: 0 };
-    peer.buf = [row]; peer.netTime = now; peer.netLanded = true;
+    peer.buf = [row]; peer.netTime = now; peer.netEx = peer.netEz = 0; peer.netLanded = true;
     peer.keyStateAfter = now + netLat(peer.id) * 1000;
   }
   return [x, z, event.yaw, 0];
@@ -11779,32 +11779,49 @@ function netSmoothBall(b, dt, courts) {
   }
   if (b.err && b.err.lengthSq() < 1e-5) b.err = null;
 }
+/* 12-14 使用者：「多真人還是會卡、會順移」→ tests/verify-peer-smooth.cjs 量出三個原因（網路好也有）：
+     1. 起跳那一刻要把「畫面慢半拍」的約 1 m 在 0.1 秒內補完 → 每秒衝 10 m 以上。現在分攤到跳到最高點之前（netJumpAnchor 的 left）
+     2. 站著時 0.3 秒才送一次，播放緩衝照這個間隔加長到 0.4 秒，一起跑就落後一大截。現在只看「在動的時候」真正需要多少緩衝（netNeed）
+     3. 資料晚到：人停住，到了再每秒 8 m 追 → 現在照他原本的速度繼續跑（慢慢收），新資料到了差多少就記在 ex／ez，用走路的速度慢慢修掉
+   只改收的一方，訊息不變 */
 function netPeerSnapshot(p2, d, now) {
   const stamp = Number.isFinite(d.tm) ? d.tm * 1000 : null;
   /* 12-11 使用者：手機閃退連回來，接球一直被判失誤 → 紀錄：伺服器記的他離球 6～9 m（他畫面上球在手上）。
      tm 是對方網頁開了幾秒：重新整理會從 0 算、手機切背景時鐘會停 → 新位置全被當成「比上一筆舊」丟掉，位置一直卡在斷線前。
      晚超過 3 秒＝對方換了一頁或時鐘停過：重新對時，不是封包順序亂 */
-  if (stamp != null && p2.netStamp != null && p2.netOffset != null && now - (stamp + p2.netOffset) > 3000) { p2.netStamp = null; p2.netOffset = null; p2.netJit = 0; p2.keyStateAfter = null; p2.buf = []; }
+  if (stamp != null && p2.netStamp != null && p2.netOffset != null && now - (stamp + p2.netOffset) > 3000) { p2.netStamp = null; p2.netOffset = null; p2.netNeed = null; p2.netLate = null; p2.keyStateAfter = null; p2.buf = []; }
   if (p2.keyStateAfter != null && (stamp == null ? now : stamp + (p2.netOffset ?? now - stamp)) < p2.keyStateAfter) return false;
   p2.keyStateAfter = null;
   if (stamp != null && p2.netStamp != null && stamp <= p2.netStamp) return false;
   const hadState = !!p2.last, buf = p2.buf || (p2.buf = []);
-  if (p2.last) p2.netGap = (p2.netGap || 150) * 0.85 + clamp(now - p2.last.t, 0, 500) * 0.15;
   if (stamp != null && p2.netOffset == null) p2.netOffset = now - stamp;
   /* 12-06 使用者：看朋友會瞬移、朋友看我不會＝對方上傳忽快忽慢（無線網路、手機），偶爾晚到 100 ms 以上，緩衝見底只能停住再追。
-     量每筆比預期晚多少（jit，慢慢回落），播放緩衝至少留這麼多；比預期早到就把基準往前移 */
+     比預期早到就把基準往前移 */
   let late = 0;
   if (stamp != null) {
     late = now - (stamp + p2.netOffset);
-    if (late < 0) { p2.netOffset += late; late = 0; }
-    p2.netJit = Math.max(late, (p2.netJit || 0) - Math.max(0, now - (p2.netJitAt || now)) * 0.015); p2.netJitAt = now;
+    /* 對時基準移動：已經收到的位置、播放時間一起移，畫面上的人不動（以前只移新的 → 前後幾筆擠在一起播完，人衝一下）；
+       最近 60 筆都晚到＝對方時鐘比較慢或換了路線，把基準往後移（以前打越久積越多，落後越多） */
+    const L = p2.netLate || (p2.netLate = []); let mv = late < 0 ? late : 0; L.push(late);
+    if (!mv && L.length >= 60) { const lo = Math.min(...L); if (lo > 4) mv = lo; else L.length = 0; }
+    if (mv) { late -= mv; p2.netOffset += mv; for (const q of buf) q.t += mv; if (p2.netTime != null) p2.netTime += mv; if (p2.jump && p2.jump.from != null) p2.jump.from += mv; if (p2.netNeed) p2.netNeed = p2.netNeed.map((v) => Math.max(0, v - mv)); if (mv > 0) L.length = 0; else for (let i = 0; i < L.length; i++) L[i] -= mv; }
   }
   const t = Math.max((buf[buf.length - 1]?.t ?? -Infinity) + 0.001, stamp == null ? now : stamp + p2.netOffset);
   if (stamp != null) p2.netStamp = stamp;
   const row = { t, x: d.x, z: d.z, y: d.y || 0, yaw: d.yaw, vx: d.vx || 0, vz: d.vz || 0 };
+  const prev = buf[buf.length - 1], before = p2.netTime != null && prev ? netPeerSample(buf, p2.netTime) : null;
+  if (prev && stamp != null && t - prev.t < 450 && Math.hypot(row.x - prev.x, row.z - prev.z) > 0.03) {   /* 他在動：要留多少緩衝，這筆才趕得上（晚到多少＋離上一筆多久），記最近 40 筆 */
+    const N = p2.netNeed || (p2.netNeed = []); N.push(late + t - prev.t); if (N.length > 40) N.shift();
+    if (N.length >= 4) p2.netWant = N.slice().sort((a, b) => a - b)[Math.floor((N.length - 1) * 0.9)];
+  }
   buf.push(p2.netLanded && p2.land && row.y > 0 ? { ...row, x: p2.land[0], z: p2.land[1], vx: 0, vz: 0 } : row);   /* 畫面上已經落地，才收到他還在空中時送的位置：比較舊，不要把人往後拉 */
   while (buf.length > 2 && (buf[1].t < t - 1000 || buf.length > 30)) buf.shift();
   p2.last = { ...row, t: now };
+  if (before && !p2.jump) {   /* 這筆讓「現在該畫在哪」變了多少（剛剛是推算的、或他被移到別的地方）：記成差距，慢慢修，不跳過去 */
+    const L = buf[buf.length - 1], hop = Math.hypot(L.x - prev.x, L.z - prev.z) > Math.max(0.6, (L.t - prev.t) * 0.012);   // 這一筆裡就移動了每秒 12 m 以上＝換位置，不是跑過去的
+    if (hop) buf.splice(0, buf.length, { ...L, t: Math.min(L.t - 0.001, p2.netTime), vx: 0, vz: 0 }, L);
+    const after = netPeerSample(buf, p2.netTime); p2.netEx = (p2.netEx || 0) + before.x - after.x; p2.netEz = (p2.netEz || 0) + before.z - after.z;
+  }
   if (d.jp && d.jp.s !== p2.jpS && d.jp.y0 != null && p2.jump && p2.jump.vy != null) {   // 對方放開空白鍵提早落下：從他現在的高度接著算
     p2.jpS = d.jp.s; const L = Math.min(0.35, netLat(p2.id) + late / 1000), g = d.jp.g || JUMP_G;
     Object.assign(p2.jump, { g, vy: d.jp.vy - g * L, y: d.jp.y0 + d.jp.vy * L - 0.5 * g * L * L });
@@ -11820,6 +11837,23 @@ function netPeerSnapshot(p2, d, now) {
   if (!p2.jump && row.y === 0) p2.netLanded = false;
   return true;
 }
+const NET_SM = { lo: 80, hi: 260, pad: 10, tau: 0.22, fix: 3, snap: 3 };   // 緩衝下限／上限（ms）、多留、往前推算多久收完（秒）、修差距最快每秒幾 m、差多少就直接到位
+function netPeerSample(buf, time) {   // 某個時間點他在哪；超過最新一筆就照最後的速度往前推，慢慢收住
+  let l = buf[0], r = l, i = 0;
+  for (let q = 0; q < buf.length; q++) { const row = buf[q]; if (row.t <= time) { l = row; i = q; } r = row; if (row.t >= time) break; }
+  if (r.t > l.t) {
+    const f = clamp((time - l.t) / (r.t - l.t), 0, 1);
+    return { x: l.x + (r.x - l.x) * f, z: l.z + (r.z - l.z) * f, yaw: l.yaw + Math.atan2(Math.sin(r.yaw - l.yaw), Math.cos(r.yaw - l.yaw)) * f, starve: 0 };
+  }
+  let x = l.x, z = l.z, starve = 0;
+  if (time > l.t) {
+    const p = buf[i - 1], gap = p ? l.t - p.t : 0; let vx = l.vx, vz = l.vz;
+    if (gap > 20 && gap < 200) { vx = (l.x - p.x) * 1000 / gap; vz = (l.z - p.z) * 1000 / gap; }   // 送來的速度是平滑過的（停下來還會剩一截）：有前一筆就用實際走的距離算
+    const sp = Math.hypot(vx, vz), k = Math.min(1, 7 / Math.max(sp, 0.001)) * NET_SM.tau * (1 - Math.exp(-(time - l.t) / 1000 / NET_SM.tau));
+    x += vx * k; z += vz * k; starve = sp > 0.3 ? 1 : 0;
+  }
+  return { x, z, yaw: l.yaw, starve };
+}
 /* 12-14 使用者：「有人反應會順移」「第三人稱看別人扣球都沒有打到球、離很遠」→ 以前真人一起跳就瞬間拉到起跳點、整段空中釘在那裡，
      落地才拉回去；可是他本人空中還往前飛（助跑扣球每秒 1.5～3 m）→ 擊球那一刻畫面上的人離球 1～1.8 m，落地再瞬移一次。
    現在空中照「現在時間」跟著他飛：起跳先用助跑速度的 0.35 倍估（vbJump 的空中速度），之後每收到一筆位置就照實際速度重算；
@@ -11831,47 +11865,39 @@ function netJumpAnchor(p2, row, late, start) {
     const from = p2.buf.find((q) => q.t >= j.from && q.t >= row.t - 170);
     if (from && row.t - from.t > 40) { const s = 1000 / (row.t - from.t); vx = clamp((row.x - from.x) * s, -6, 6); vz = clamp((row.z - from.z) * s, -6, 6); } else { vx = j.vx; vz = j.vz; }
   } else j.from = row.t;
+  if (start) j.left = j.vy > 0 ? clamp(j.vy / j.g * 0.85, 0.16, 0.45) : 0.2;   /* 差距在跳到最高點（擊球）之前平均補完：看起來像助跑的衝勁接著往前，不是瞬間衝過去 */
   Object.assign(j, { x: row.x, z: row.z, vx, vz, age });
   j.ex = (p2.x ?? row.x) - (row.x + vx * age); j.ez = (p2.z ?? row.z) - (row.z + vz * age);
   if (p2.seen == null || Math.hypot(j.ex, j.ez) > 3) j.ex = j.ez = 0;   // 差太多（斷線回來）：直接到位
 }
 function netPeerPlayback(p2, dt, now) {
   if (p2.keyEmote) return emoKeyPeer(p2, now);
-  const buf = p2.buf, latest = buf[buf.length - 1];
-  const delay = clamp(Math.max(1.5 * (p2.netGap || 150), (p2.netJit || 0) + 40), typeof netFast === 'function' && netFast() ? 100 : 120, 400);   /* 台北伺服器：每 66 ms 一筆；緩衝下限 100 ms；對方網路不穩（netJit）就再加長，最多 0.4 秒 */
-  p2.netDelay = (p2.netDelay ?? delay) + (delay - (p2.netDelay ?? delay)) * (1 - Math.exp(-dt * (delay > (p2.netDelay ?? delay) ? 6 : 1)));   /* 要加長時快、縮短時慢 */
-  const time = Math.max(p2.netTime ?? -Infinity, now - p2.netDelay); p2.netTime = time;
-  let l = buf[0], r = l;
-  for (const row of buf) { if (row.t <= time) l = row; r = row; if (row.t >= time) break; }
-  let x = l.x, z = l.z, yaw = l.yaw;
-  if (r.t > l.t) {
-    const f = clamp((time - l.t) / (r.t - l.t), 0, 1);
-    x += (r.x - x) * f; z += (r.z - z) * f;
-    yaw += Math.atan2(Math.sin(r.yaw - yaw), Math.cos(r.yaw - yaw)) * f;
-  } else if (time > l.t) {
-    /* Bound missing-stop overshoot to 4 cm as well as 0.2 seconds. */
-    const age = Math.min(0.2, (time - l.t) / 1000), speed = Math.hypot(l.vx, l.vz);
-    if (typeof NETSTAT === 'object' && speed > 0.3) NETSTAT.starve++;   /* 連線量測：在動的人緩衝裡沒有新資料，只能往前推算（看起來會卡）；站著不動的人本來就送得少，不算 */
-    const span = Math.min(age, 0.04 / Math.max(speed, 0.001));
-    x += l.vx * span; z += l.vz * span;
-  }
-  if (Math.hypot(latest.x - p2.x, latest.z - p2.z) > 3) { x = latest.x; z = latest.z; p2.netTime = latest.t; }
-  const err = Math.hypot(x - p2.x, z - p2.z);
-  const k = p2.seen == null || err > 3 ? 1 : Math.min(1 - Math.exp(-dt * 18), 8 * dt / Math.max(err, 0.001));
+  const buf = p2.buf, latest = buf[buf.length - 1], ms = dt * 1000, fast = typeof netFast === 'function' && netFast();
+  /* 播放時間：比現在晚一點點（netDelay），讓下一筆來得及到；要調整時放慢／加快一點點播，不停格也不跳 */
+  p2.netDelay = clamp((p2.netWant ?? (fast ? 90 : 220)) + NET_SM.pad, fast ? NET_SM.lo : 120, fast ? NET_SM.hi : 400);
+  const goal = now - p2.netDelay, run = p2.netTime == null ? goal : p2.netTime + ms;
+  const time = p2.netTime == null || Math.abs(goal - run) > 900 ? Math.max(goal, p2.netTime ?? -Infinity) : run + clamp(goal - run, -0.25 * ms, 0.2 * ms); p2.netTime = time;
+  const S = netPeerSample(buf, time); let { x, z, yaw } = S;
+  if (S.starve && typeof NETSTAT === 'object') NETSTAT.starve++;   /* 連線量測：在動的人緩衝裡沒有新資料，只能往前推算；站著不動的人本來就送得少，不算 */
+  { const e = Math.hypot(p2.netEx || 0, p2.netEz || 0);   // 差距：越大修越快，最快每秒 NET_SM.fix；真的差太多（斷線回來、換位置）直接到位
+    const k = e < 1e-4 || e > NET_SM.snap || p2.seen == null ? 0 : Math.max(Math.exp(-dt * 6), 1 - NET_SM.fix * dt / e);
+    p2.netEx = (p2.netEx || 0) * k; p2.netEz = (p2.netEz || 0) * k; x += p2.netEx; z += p2.netEz; }
+  const k = p2.seen == null || Math.hypot(x - p2.x, z - p2.z) > NET_SM.snap ? 1 : 1 - Math.exp(-dt * 30);   // 轉彎的角磨圓一點
   x = p2.x + (x - p2.x) * k; z = p2.z + (z - p2.z) * k;
-  yaw = p2.yaw + Math.atan2(Math.sin(yaw - p2.yaw), Math.cos(yaw - p2.yaw)) * k;
+  yaw = p2.yaw + Math.atan2(Math.sin(yaw - p2.yaw), Math.cos(yaw - p2.yaw)) * (k === 1 ? 1 : 1 - Math.exp(-dt * 18));
   p2.seen = true;
   let y = p2.netLanded ? 0 : p2.last.y;
   const j = p2.jump;
   if (j) {
     j.age = Math.min(j.age + dt, 0.5);   /* 沒收到新位置最多往前推 0.5 秒 */
-    const e = Math.hypot(j.ex, j.ez), kp = e > 1e-4 ? Math.max(Math.exp(-dt * 12), 1 - 9 * dt / e) : 0; j.ex *= kp; j.ez *= kp;   /* 差距約 0.2 秒淡掉，最快每秒 9 m */
+    const kp = Math.max(0, 1 - dt / Math.max(0.1, j.left)); j.left -= dt; j.ex *= kp; j.ez *= kp;   /* 差距照剩下的時間平均補 */
     x = j.x + j.vx * j.age + j.ex; z = j.z + j.vz * j.age + j.ez;
     if (j.vy != null) { j.y += j.vy * dt - 0.5 * j.g * dt * dt; j.vy -= j.g * dt; y = Math.max(0, j.y); }
     else { j.t += dt; y = j.h * Math.sin(Math.PI * Math.min(1, j.t / j.T)); }
     if ((j.vy != null && j.y <= 0 && j.vy < 0) || (j.vy == null && j.t >= j.T)) {
       y = 0; p2.jump = null; p2.netLanded = true; p2.land = [x, z];
-      p2.netTime = Math.max(p2.netTime, latest.t); p2.buf = [{ ...latest, x, z, vx: 0, vz: 0 }];   /* 從畫面上落地的地方接著走，不拉回 */
+      const at = latest.y > 0 ? [x, z] : [latest.x, latest.z]; p2.netEx = x - at[0]; p2.netEz = z - at[1];   /* 他已經落地跑開了：差的那一段慢慢修 */
+      p2.netTime = Math.max(p2.netTime, latest.t); p2.buf = [{ ...latest, x: at[0], z: at[1], vx: 0, vz: 0 }];   /* 從畫面上落地的地方接著走，不拉回 */
     }
   }
   return [x, z, yaw, y];
@@ -11992,7 +12018,7 @@ function vmWireReceive(d, from) {
     const error = before.sub(new THREE.Vector3(...flight.p));
     b.m.position.set(...flight.p); b.v.set(...flight.v);   /* 球的轉向在本機自己轉（vmWireRemoteStep），不用伺服器的：伺服器那邊球不會轉 */
     if (seen) b.srvEase = true; else if (!d.event || d.event.kind !== 'serve') b.srvEase = false;   /* 發球從拋球接過去的那一段：慢一點滑到位（0.13 秒），網路差也不要中途跳掉 */
-    b.wireVisualError = (hadFrame || seen) && error.length() < (b.srvEase ? 6 : 2) && !d.ball.floor ? error : null;
+    b.wireVisualError = (hadFrame || seen) && error.length() < (b.srvEase ? 6 : 4) && !d.ball.floor ? error : null;   /* 12-14：2→4 m，網路晚到時重扣的球差 2～3 m，用滑的、不要一格跳過去 */
   }
   b.wireFrame = d;
   const event = d.event, eventKey = `${d.round}:${event?.seq}:${event?.n || 0}`;
@@ -12274,7 +12300,7 @@ function netTick(dt, now) {
   const kv = 1 - Math.exp(-dt * 10); NET.vx = (NET.vx || 0) + (((walk.x - (NET.px ?? walk.x)) / Math.max(dt, 1e-3)) - (NET.vx || 0)) * kv; NET.vz = (NET.vz || 0) + (((walk.z - (NET.pz ?? walk.z)) / Math.max(dt, 1e-3)) - (NET.vz || 0)) * kv; NET.px = walk.x; NET.pz = walk.z;
   const toss = walk.jserve && !walk.jserve.hit ? walk.jserve.ball : walk.serve && !walk.serve.hit ? walk.serve.ball : null;   // 正在拋球發球
   let bp = null; if (walk.hold || toss) { const v = new THREE.Vector3(); (toss || walk.hold).getWorldPosition(v); bp = v.toArray().map((q) => +q.toFixed(2)); }
-  const st = { tm: +(now / 1000).toFixed(2), sta: staGame() ? +STA.v.toFixed(2) : undefined, x: +walk.x.toFixed(2), z: +walk.z.toFixed(2), y: +(window.__rkOn ? RK.P[RK.my].jy || 0 : Math.max(0, camera.position.y - EYE)).toFixed(2), yaw: +((walk.bodyYaw ?? walk.yaw) + ((walk.dive || walk.down > 0) && walk.diveFish ? walk.diveDir || 0 : 0)).toFixed(3), /* 撲救倒地時送鎖住的身體方向；斜前方魚躍＝轉向撲的方向（別人那邊魚躍一律往正前） */ p: myPoseCode(), n: NET.name, tt: myTitle() || undefined, c: NET.color, ch: myChar() || 'none', b: bp, bs: walk.air && walk.air.block && walk.blkShift ? +walk.blkShift.toFixed(2) : undefined, rt: walk.recv && walk.recv.hold && walk.recvTilt ? +walk.recvTilt.toFixed(2) : undefined, rk: window.__rkOn ? RK.k : undefined, ai: window.__rkOn ? rkAiState() : undefined, vx: +NET.vx.toFixed(2), vz: +NET.vz.toFixed(2), jp: NET.jp || undefined };
+  const st = { tm: +(now / 1000).toFixed(3), sta: staGame() ? +STA.v.toFixed(2) : undefined, x: +walk.x.toFixed(2), z: +walk.z.toFixed(2), y: +(window.__rkOn ? RK.P[RK.my].jy || 0 : Math.max(0, camera.position.y - EYE)).toFixed(2), yaw: +((walk.bodyYaw ?? walk.yaw) + ((walk.dive || walk.down > 0) && walk.diveFish ? walk.diveDir || 0 : 0)).toFixed(3), /* 撲救倒地時送鎖住的身體方向；斜前方魚躍＝轉向撲的方向（別人那邊魚躍一律往正前） */ p: myPoseCode(), n: NET.name, tt: myTitle() || undefined, c: NET.color, ch: myChar() || 'none', b: bp, bs: walk.air && walk.air.block && walk.blkShift ? +walk.blkShift.toFixed(2) : undefined, rt: walk.recv && walk.recv.hold && walk.recvTilt ? +walk.recvTilt.toFixed(2) : undefined, rk: window.__rkOn ? RK.k : undefined, ai: window.__rkOn ? rkAiState() : undefined, vx: +NET.vx.toFixed(2), vz: +NET.vz.toFixed(2), jp: NET.jp || undefined };
   // 2 對 2 的主機：比分、階段、AI 位置一起放在自己的狀態裡送（不另外送）；有事（得分、換發球、觸球數變了）馬上送
   if (VM.on && VM.host) { st.vm = vmStatePayload(); if (NET.vmPend) { Object.assign(st.vm, NET.vmPend); NET.vmPend = null; } }
   const L = NET.lastSent, poseChanged = !L || st.p !== L.p, moved = !L || JSON.stringify(st.ai) !== JSON.stringify(L.ai) || Math.hypot(st.x - L.x, st.z - L.z) > 0.05 || Math.hypot(st.vx - L.vx, st.vz - L.vz) > 0.4 || Math.abs(st.yaw - L.yaw) > 0.07 || Math.abs((st.rt || 0) - (L.rt || 0)) > 0.1 || Math.abs(st.y - L.y) > 0.05 || !!st.b !== !!L.b || (VM.on && VM.host);
@@ -20870,6 +20896,20 @@ function vmAnticRole(a, Pa, Bl) {
   for (const q of VM.ai.values()) { if (q.team !== a.team) continue; const dd = Math.hypot(q.av.g.position.x - px, q.av.g.position.z - pz); if (dd < bd) { bd = dd; best = q; } }
   return best === a ? role : null;
 }
+/* 電腦在某個時間點的位置（連線時照現在時間畫，資料還沒到的那一段往前推）。seen：只用這個時間以前收到的資料
+   推算的速度用至少 0.045 秒前那一筆算：比賽有事會馬上多送一筆，前後兩筆只隔 0.016 秒，公分四捨五入會把速度算錯 */
+function vmAiAt(buf, time, seen = Infinity) {
+  let n = buf.length; while (n > 1 && buf[n - 1].arrival > seen) n--;
+  let l = buf[0], r = l; for (let i = 0; i < n; i++) { const q = buf[i]; if (q.t <= time) l = q; r = q; if (q.t >= time) break; }
+  let x = l.x, z = l.z, y = l.y;
+  if (r.t > l.t) { const f = clamp((time - l.t) / (r.t - l.t), 0, 1); x += (r.x - x) * f; z += (r.z - z) * f; y += (r.y - y) * f; }
+  else if (time > l.t && n > 1) {
+    let p = null; for (let i = n - 2; i >= 0 && l.t - buf[i].t < 400; i--) { p = buf[i]; if (l.t - p.t >= 45) break; }
+    const span = p ? Math.max(45, l.t - p.t) / 1000 : 0, d = p ? Math.hypot(l.x - p.x, l.z - p.z) : 0;
+    if (p && d / span < 10) { const k = Math.min(1, 7 * span / Math.max(d, 1e-6)) / span * 0.22 * (1 - Math.exp(-(time - l.t) / 220)); x += (l.x - p.x) * k; z += (l.z - p.z) * k; }   // 每秒 10 m 以上＝換位置，不往前推
+  }
+  return [x, z, y];
+}
 function vmAiPlayback(a, dt, now, ox, oz) {
   if (VM.netPaused) return [ox, oz];
   const buf = a.netBuf;
@@ -20887,17 +20927,19 @@ function vmAiPlayback(a, dt, now, ox, oz) {
   const delay = VM.wire ? 0 : clamp(1.5 * (a.netGap || 150), 120, 300);
   a.netDelay = (a.netDelay ?? delay) + (delay - (a.netDelay ?? delay)) * (1 - Math.exp(-dt * 2));
   const time = Math.max(a.netTime ?? -Infinity, now - a.netDelay); a.netTime = time;
-  let l = buf[0], r = l;
-  for (const q of buf) { if (q.t <= time) l = q; r = q; if (q.t >= time) break; }
-  let x = l.x, z = l.z, y = l.y;
-  if (r.t > l.t) { const f = clamp((time - l.t) / (r.t - l.t), 0, 1); x += (r.x - x) * f; z += (r.z - z) * f; y += (r.y - y) * f; }
-  else if (time > l.t && buf.length > 1) {
-    const prev = buf[buf.length - 2], span = Math.max(0.05, (l.t - prev.t) / 1000), age = clamp((time - l.t) / 1000, 0, 0.2);
-    x += clamp((l.x - prev.x) / span, -8, 8) * age; z += clamp((l.z - prev.z) / span, -8, 8) * age;
-  }
-  if (a.netJump && a.netJump.x != null) { const j = a.netJump, ft = Math.min(j.age, j.vy / j.g * (1 + 1 / Math.sqrt(j.down || 1))); x = j.x + (j.vx || 0) * ft; z = j.z + (j.vz || 0) * ft; }   // 起跳中：跳的弧線照現在時間播，人從起跳點照空中水平速度飄（2026-12-09：以前釘在起跳點、落地才拉回＝看起來瞬移）
-  const err = Math.hypot(x - ox, z - oz), k = err > 3 ? 1 : Math.min(1 - Math.exp(-dt * 18), 8 * dt / Math.max(err, 0.001));
-  x = ox + (x - ox) * k; z = oz + (z - oz) * k;
+  /* 12-14 使用者「多真人還是會卡、會順移」：以前新資料一到就每秒 8 m 拉過去。現在新資料讓位置變了多少就記在 ex／ez，
+     照走路的速度慢慢修掉；起跳的差距分攤到跳到最高點之前 */
+  const lp0 = buf[buf.length - 1]; let [x, z, y] = vmAiAt(buf, time);
+  if (a.netSeen != null && lp0.arrival > a.netSeen && !a.netJump && !a.netJumpOn) { const [bx, bz] = vmAiAt(buf, time, a.netSeen); a.netEx = (a.netEx || 0) + bx - x; a.netEz = (a.netEz || 0) + bz - z; }
+  a.netSeen = lp0.arrival;
+  const j0 = a.netJump && a.netJump.x != null ? a.netJump : null;
+  if (j0) {   // 起跳中：跳的弧線照現在時間播，人從起跳點照空中水平速度飄（2026-12-09：以前釘在起跳點、落地才拉回＝看起來瞬移）
+    const j = j0, ft = Math.min(j.age, j.vy / j.g * (1 + 1 / Math.sqrt(j.down || 1))); x = j.x + (j.vx || 0) * ft; z = j.z + (j.vz || 0) * ft;
+    if (a.netJumpOn !== j) { a.netJumpOn = j; a.netLeft = clamp(j.vy / j.g * 0.85 - j.age, 0.15, 0.45); a.netEx = ox - x; a.netEz = oz - z; }
+  } else if (a.netJumpOn) { a.netJumpOn = null; a.netEx = ox - x; a.netEz = oz - z; }   // 落地：從落地的地方接著走
+  { const e = Math.hypot(a.netEx || 0, a.netEz || 0), k = e < 1e-4 || e > 3 ? 0 : j0 ? Math.max(0, 1 - dt / Math.max(0.1, a.netLeft)) : Math.max(Math.exp(-dt * 7), 1 - 3 * dt / e);
+    if (j0) a.netLeft -= dt; a.netEx = (a.netEx || 0) * k; a.netEz = (a.netEz || 0) * k; x += a.netEx; z += a.netEz; }
+  { const k = Math.hypot(x - ox, z - oz) > 3 ? 1 : 1 - Math.exp(-dt * 30); x = ox + (x - ox) * k; z = oz + (z - oz) * k; }
   const lp = buf[buf.length - 1];   // 動作用最新一筆：跟球（照現在時間）對得上，不會球飛走了才揮手
   if (a.poseC !== lp.pose) { a.poseC = lp.pose; a.poseT = 0; }
   a.poseT = (a.poseT || 0) + dt; a.pose = lp.pose; a.bs = lp.bs || 0; if (lp.sta != null) a.sta = lp.sta;

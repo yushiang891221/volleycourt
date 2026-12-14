@@ -27,7 +27,7 @@ class Vector {
 let now = 0;
 const ctx = {
   clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
-  netLat: () => 0.12, peerTossSync: () => {}, peerTossDraw: () => false, tossHandoff: () => null, JUMP_G: 8.4, walk: { x: 100, z: 100 }, VB: { ts: 1 },
+  myWornForNet: () => null, netLat: () => 0.12, peerTossSync: () => {}, peerTossDraw: () => false, tossHandoff: () => null, JUMP_G: 8.4, walk: { x: 100, z: 100 }, VB: { ts: 1 },
   toLocalOf: (court, x, z) => [x, z], NETS: { standard: { h: 2.43 } }, state: { net: 'standard', items: [] }, BALL_R: 0.105,
   performance: { now: () => now }, THREE: { Vector3: Vector },
   NET: { peers: new Map(), me: 'self', hitN: 0, hitBy: 'other' }, VM: { on: false },
@@ -76,8 +76,8 @@ for (const legacy of [false, true]) {
   assert.equal(ctx.netPeerSnapshot(p, { x: 99, tm: 0.14 }, 160), false);
   assert.equal(ctx.netPeerSnapshot(p, { x: 99, tm: 0.15 }, 170), false);
   for (let t = 16; t < 2000; t += 16) { play(p, t, 0.016); assert(Math.abs(p.yaw) > 3); }
-  assert(Math.abs(p.x - 0.49) < 1e-8);
-  const held = p.x; play(p, 5000); assert(Math.abs(p.x - held) < 1e-10);
+  assert(p.x > 0.5 && p.x < 0.45 + 3 * 0.22 + 0.01);   /* 12-14：資料沒到就照原本的速度繼續走、慢慢收住（以前只准多走 4 公分＝卡住），最多約 0.22 秒的路 */
+  const held = p.x; play(p, 5000); assert(Math.abs(p.x - held) < 0.01);
   ctx.netPeerSnapshot(p, { x: 0.45, z: 0, yaw: -3.1, tm: 5 }, 5000);
   play(p, 5016); assert(Math.abs(p.x - held) < 0.05);
   ctx.netPeerSnapshot(p, { x: 20, z: 10, yaw: 0, tm: 6 }, 6000);

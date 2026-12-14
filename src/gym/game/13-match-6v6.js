@@ -254,6 +254,20 @@ function vmAnticRole(a, Pa, Bl) {
   for (const q of VM.ai.values()) { if (q.team !== a.team) continue; const dd = Math.hypot(q.av.g.position.x - px, q.av.g.position.z - pz); if (dd < bd) { bd = dd; best = q; } }
   return best === a ? role : null;
 }
+/* 電腦在某個時間點的位置（連線時照現在時間畫，資料還沒到的那一段往前推）。seen：只用這個時間以前收到的資料
+   推算的速度用至少 0.045 秒前那一筆算：比賽有事會馬上多送一筆，前後兩筆只隔 0.016 秒，公分四捨五入會把速度算錯 */
+function vmAiAt(buf, time, seen = Infinity) {
+  let n = buf.length; while (n > 1 && buf[n - 1].arrival > seen) n--;
+  let l = buf[0], r = l; for (let i = 0; i < n; i++) { const q = buf[i]; if (q.t <= time) l = q; r = q; if (q.t >= time) break; }
+  let x = l.x, z = l.z, y = l.y;
+  if (r.t > l.t) { const f = clamp((time - l.t) / (r.t - l.t), 0, 1); x += (r.x - x) * f; z += (r.z - z) * f; y += (r.y - y) * f; }
+  else if (time > l.t && n > 1) {
+    let p = null; for (let i = n - 2; i >= 0 && l.t - buf[i].t < 400; i--) { p = buf[i]; if (l.t - p.t >= 45) break; }
+    const span = p ? Math.max(45, l.t - p.t) / 1000 : 0, d = p ? Math.hypot(l.x - p.x, l.z - p.z) : 0;
+    if (p && d / span < 10) { const k = Math.min(1, 7 * span / Math.max(d, 1e-6)) / span * 0.22 * (1 - Math.exp(-(time - l.t) / 220)); x += (l.x - p.x) * k; z += (l.z - p.z) * k; }   // 每秒 10 m 以上＝換位置，不往前推
+  }
+  return [x, z, y];
+}
 function vmAiPlayback(a, dt, now, ox, oz) {
   if (VM.netPaused) return [ox, oz];
   const buf = a.netBuf;
@@ -271,17 +285,19 @@ function vmAiPlayback(a, dt, now, ox, oz) {
   const delay = VM.wire ? 0 : clamp(1.5 * (a.netGap || 150), 120, 300);
   a.netDelay = (a.netDelay ?? delay) + (delay - (a.netDelay ?? delay)) * (1 - Math.exp(-dt * 2));
   const time = Math.max(a.netTime ?? -Infinity, now - a.netDelay); a.netTime = time;
-  let l = buf[0], r = l;
-  for (const q of buf) { if (q.t <= time) l = q; r = q; if (q.t >= time) break; }
-  let x = l.x, z = l.z, y = l.y;
-  if (r.t > l.t) { const f = clamp((time - l.t) / (r.t - l.t), 0, 1); x += (r.x - x) * f; z += (r.z - z) * f; y += (r.y - y) * f; }
-  else if (time > l.t && buf.length > 1) {
-    const prev = buf[buf.length - 2], span = Math.max(0.05, (l.t - prev.t) / 1000), age = clamp((time - l.t) / 1000, 0, 0.2);
-    x += clamp((l.x - prev.x) / span, -8, 8) * age; z += clamp((l.z - prev.z) / span, -8, 8) * age;
-  }
-  if (a.netJump && a.netJump.x != null) { const j = a.netJump, ft = Math.min(j.age, j.vy / j.g * (1 + 1 / Math.sqrt(j.down || 1))); x = j.x + (j.vx || 0) * ft; z = j.z + (j.vz || 0) * ft; }   // 起跳中：跳的弧線照現在時間播，人從起跳點照空中水平速度飄（2026-12-09：以前釘在起跳點、落地才拉回＝看起來瞬移）
-  const err = Math.hypot(x - ox, z - oz), k = err > 3 ? 1 : Math.min(1 - Math.exp(-dt * 18), 8 * dt / Math.max(err, 0.001));
-  x = ox + (x - ox) * k; z = oz + (z - oz) * k;
+  /* 12-14 使用者「多真人還是會卡、會順移」：以前新資料一到就每秒 8 m 拉過去。現在新資料讓位置變了多少就記在 ex／ez，
+     照走路的速度慢慢修掉；起跳的差距分攤到跳到最高點之前 */
+  const lp0 = buf[buf.length - 1]; let [x, z, y] = vmAiAt(buf, time);
+  if (a.netSeen != null && lp0.arrival > a.netSeen && !a.netJump && !a.netJumpOn) { const [bx, bz] = vmAiAt(buf, time, a.netSeen); a.netEx = (a.netEx || 0) + bx - x; a.netEz = (a.netEz || 0) + bz - z; }
+  a.netSeen = lp0.arrival;
+  const j0 = a.netJump && a.netJump.x != null ? a.netJump : null;
+  if (j0) {   // 起跳中：跳的弧線照現在時間播，人從起跳點照空中水平速度飄（2026-12-09：以前釘在起跳點、落地才拉回＝看起來瞬移）
+    const j = j0, ft = Math.min(j.age, j.vy / j.g * (1 + 1 / Math.sqrt(j.down || 1))); x = j.x + (j.vx || 0) * ft; z = j.z + (j.vz || 0) * ft;
+    if (a.netJumpOn !== j) { a.netJumpOn = j; a.netLeft = clamp(j.vy / j.g * 0.85 - j.age, 0.15, 0.45); a.netEx = ox - x; a.netEz = oz - z; }
+  } else if (a.netJumpOn) { a.netJumpOn = null; a.netEx = ox - x; a.netEz = oz - z; }   // 落地：從落地的地方接著走
+  { const e = Math.hypot(a.netEx || 0, a.netEz || 0), k = e < 1e-4 || e > 3 ? 0 : j0 ? Math.max(0, 1 - dt / Math.max(0.1, a.netLeft)) : Math.max(Math.exp(-dt * 7), 1 - 3 * dt / e);
+    if (j0) a.netLeft -= dt; a.netEx = (a.netEx || 0) * k; a.netEz = (a.netEz || 0) * k; x += a.netEx; z += a.netEz; }
+  { const k = Math.hypot(x - ox, z - oz) > 3 ? 1 : 1 - Math.exp(-dt * 30); x = ox + (x - ox) * k; z = oz + (z - oz) * k; }
   const lp = buf[buf.length - 1];   // 動作用最新一筆：跟球（照現在時間）對得上，不會球飛走了才揮手
   if (a.poseC !== lp.pose) { a.poseC = lp.pose; a.poseT = 0; }
   a.poseT = (a.poseT || 0) + dt; a.pose = lp.pose; a.bs = lp.bs || 0; if (lp.sta != null) a.sta = lp.sta;
