@@ -251,7 +251,8 @@ export function createGameCore(S = {}) {
   const MAPX = { kind: null, g: null, save: null, t: 0, sea: null, seaU: null, sandMat: null, marks: new Map() };
   const MAP_HIDE = new Set(['water', 'speaker', 'clock', 'plant', 'camera', 'scoreboard']);
   const BALL_OPEN = { on: false, sand: false };
-  const mapHidden = (type) => BALL_OPEN.on && (BALL_OPEN.sand ? MAP_HIDE : ARENA_HIDE).has(type);
+  const CART_ON = new URLSearchParams(location.search).has('practice');
+  const mapHidden = (type) => (type === 'ballcart' && !CART_ON) || (BALL_OPEN.on && (BALL_OPEN.sand ? MAP_HIDE : ARENA_HIDE).has(type));
   function mapRoomRule(...a) { return S.mapRoomRule ? S.mapRoomRule(...a) : undefined; }
   function mapStep(...a) { return S.mapStep ? S.mapStep(...a) : undefined; }
   function toast(...a) { return S.toast ? S.toast(...a) : undefined; }

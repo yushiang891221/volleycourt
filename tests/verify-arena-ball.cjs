@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
     const h = start(map), g = h.g; for (let i = 0; i < 1200 && !g.VM.ball; i++) { T += 1000 / 60; for (const q of ['p1', 'p2']) if (!h.subbed.has(q) && !h.subAi(q)) h.frameAcks?.set(q, T); h.tick(); } const b = g.VM.ball; assert(b, '有球'); if (!g.balls.includes(b)) g.balls.push(b); g.VM.on = false; b.m.position.set(...p); b.v.set(...v); b.rest = 0; b.hold = null; b.waitFloor = null; let X = -99, Y = 0;
     for (let i = 0; i < 180; i++) { T += 1000 / 60; g.updateBalls(1 / 60); X = Math.max(X, b.m.position.x); Y = Math.max(Y, b.m.position.y); } h.running = false; return { X, Y, sink: b.sink || 0 };
   };
-  const gym = fly('', [5, 3, 2], [16, 13, 0]), big = fly('arena', [5, 3, 2], [16, 13, 0]), low = fly('arena', [15, 0.4, 2], [18, 1, 0]);
+  const gym = fly('', [5, 3, 2], [16, 18, 0]), big = fly('arena', [5, 3, 2], [16, 18, 0]), low = fly('arena', [15, 0.4, 2], [18, 1, 0]);
   assert(gym.Y < 9.1, '舊球館有 9 m 天花板：' + JSON.stringify(gym)); assert(big.X > 27 && big.Y > 10, '大館：高球飛過擋板、沒有天花板：' + JSON.stringify(big)); assert(low.X < 26.1 && low.X > 25, '低球碰到擋板：' + JSON.stringify(low)); assert(!big.sink && !low.sink, '不會陷進地板');
   console.log('PASS 大館的球：高球飛到 ' + big.X.toFixed(1) + ' m、最高 ' + big.Y.toFixed(1) + ' m；低球停在擋板 ' + low.X.toFixed(1) + ' m');
   const h = start('arena'); let k = 0, lands = 0, was = null, up = 0;

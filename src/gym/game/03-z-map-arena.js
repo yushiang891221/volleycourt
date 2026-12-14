@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------- 大型體育館（2026-12-14 使用者：「把現在的室內球館改成那種大型體育館裏面，四周是暗的球場是亮的，四周有 1、2F 觀眾席」「牆壁也拿掉像沙灘一樣」）
 // 跟沙灘同一套做法（03-z-map-scene.js）：球館資料照舊，只藏起來換景；球沒有牆、沒有天花板（BALL_OPEN.on），落地照室內彈（BALL_OPEN.sand＝false）。
 // 省效能：看台、觀眾、屋頂都不吃場上的燈——亮度直接算進顏色（離球場越遠越暗），整個場景不到 20 次繪製；觀眾是一排一排的貼圖，不是一個一個的人。
-const ARENA = { board: null, ribbon: null, roof: null, key: '', t: 0 };
+const ARENA = { mirror: null, lampMirror: null, board: null, ribbon: null, roof: null, key: '', t: 0 };
 const ARENA_X = 26, ARENA_Z = 21, ARENA_R = 5;   // 場邊擋板的位置（半長、半寬、轉角半徑）：端線外 17 m、邊線外 16.5 m（2026-12-14 使用者：「觀眾席距離再遠一點」，原本 10 m）
 const ARENA_HIDE = new Set(['water', 'clock', 'plant', 'camera', 'speaker', 'bins']);   // 掛牆上的、走道上的擺設收起來；計分板、長椅、球車留著
 const ARENA_C = { navy: '#0E1A33', red: '#E4532B', teal: '#17B3A3', sun: '#FFC53A', cream: '#FFF4DF' };
@@ -104,19 +104,39 @@ function arenaLedTex(h, big) {
     c.fillStyle = 'rgba(0,0,0,0.16)'; for (let x = 0; x < W; x += 8) c.fillRect(x, 0, 1, H);   // LED 模組的細格
   });
 }
-// 場館地板：球場旁邊亮、往擋板慢慢暗下去
-function arenaFloor() {
-  const w = ARENA_X * 2 + 1, d = ARENA_Z * 2 + 1, tex = canvasTex(1024, Math.round(1024 * d / w), (c, W, H) => {
-    const im = c.createImageData(W, H), r = rnd32(5);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const px = (x / W - 0.5) * w, pz = (y / H - 0.5) * d, out = Math.hypot(Math.max(0, Math.abs(px) - 12), Math.max(0, Math.abs(pz) - 8.5)), k = (0.2 + 0.8 * Math.exp(-out * out / 14)) * (0.985 + r() * 0.03), o = (y * W + x) * 4;
-      im.data[o] = 62 * k; im.data[o + 1] = 78 * k; im.data[o + 2] = 112 * k; im.data[o + 3] = 255;
-    }
-    c.putImageData(im, 0, 0);
+// 場館地板（2026-12-14 使用者：「兩邊最外圈的場地有一點不寫實」「不要木地板，我要原本的但是真實一點」）：灰藍色運動地墊，一捲 2 m 寬、有接縫，每捲深淺差一點點，
+//   表面有細顆粒、淡淡的鞋痕和擦痕；離球場越遠越暗（算在頂點色裡）
+//   倒影：地板下面放一份上下顛倒的燈板和頂燈，看得越斜越清楚、糊糊的（塑膠地墊的微微反光）；手機不畫倒影
+const ARENA_MAT = 8;
+function arenaMatTex() {
+  const t = canvasTex(1024, 1024, (c, W, H) => {
+    const r = rnd32(21), M = W / ARENA_MAT, N = 4, rw = W / N;
+    for (let i = 0; i < N; i++) { const k = [1, 0.955, 1.03, 0.975][i]; c.fillStyle = `rgb(${[74, 90, 124].map((v) => Math.round(v * k)).join(',')})`; c.fillRect(0, i * rw, W, rw + 1); }
+    for (let i = 0; i < 26; i++) { const x = r() * W, y = r() * H, R = (0.4 + r() * 1.1) * M; for (const [ox, oy] of [[0, 0], [W, 0], [-W, 0], [0, H], [0, -H]]) { const q = c.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, R); q.addColorStop(0, i % 2 ? 'rgba(150,165,195,0.05)' : 'rgba(10,16,30,0.07)'); q.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = q; c.fillRect(x + ox - R, y + oy - R, R * 2, R * 2); } }   // 踩久了深淺不均
+    c.lineCap = 'round';
+    for (let i = 0; i < 90; i++) { const x = r() * W, y = r() * H, a = r() * 6.28, L = (0.04 + r() * 0.22) * M, b = (r() - 0.5) * L * 0.6; c.strokeStyle = r() < 0.6 ? `rgba(14,18,28,${(0.06 + r() * 0.12).toFixed(3)})` : `rgba(190,200,220,${(0.04 + r() * 0.07).toFixed(3)})`; c.lineWidth = 0.8 + r() * 2; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * L / 2 - Math.sin(a) * b, y + Math.sin(a) * L / 2 + Math.cos(a) * b, x + Math.cos(a) * L, y + Math.sin(a) * L); c.stroke(); }   // 鞋痕、拖東西的擦痕
+    for (let i = 0; i < N; i++) { const y = i * rw; c.fillStyle = 'rgba(8,12,22,0.55)'; c.fillRect(0, y, W, 1.6); c.fillStyle = 'rgba(190,205,235,0.14)'; c.fillRect(0, y + 1.6, W, 1.2); const x = (0.15 + i * 0.23) * W; c.fillStyle = 'rgba(8,12,22,0.42)'; c.fillRect(x, y, 1.5, rw); }   // 接縫
+    const im = c.getImageData(0, 0, W, H), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 11; d[i] += n; d[i + 1] += n; d[i + 2] += n; } c.putImageData(im, 0, 0);   // 顆粒
   });
-  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, envMapIntensity: 0.1 }));
-  m.rotation.x = -Math.PI / 2; m.position.y = 0.001; m.receiveShadow = true; m.raycast = () => {}; return m;
+  t.anisotropy = Math.min(MAP_LITE ? 4 : 8, t.anisotropy); return t;
+}
+function arenaFloor() {
+  const w = ARENA_X * 2 + 1, d = ARENA_Z * 2 + 1, geo = new THREE.PlaneGeometry(w, d, 53, 43), P = geo.attributes.position, U = geo.attributes.uv, C = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), z = P.getY(i), out = Math.hypot(Math.max(0, Math.abs(x) - 12.5), Math.max(0, Math.abs(z) - 8)), k = 0.07 + 0.78 / (1 + Math.pow(out / 5.2, 2.2));
+    const edge = Math.min(ARENA_X - Math.abs(x), ARENA_Z - Math.abs(z)), n = k * (edge < 0.9 ? 0.6 : 1);   // 擋板腳邊比較暗
+    C[i * 3] = C[i * 3 + 1] = C[i * 3 + 2] = n; U.setXY(i, x / ARENA_MAT, z / ARENA_MAT);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  const mat = new THREE.MeshStandardMaterial({ map: arenaMatTex(), vertexColors: true, roughness: 0.55, envMapIntensity: 0.1, normalMap: phTex('smooth_concrete_floor', 'nor', ARENA_MAT / 2, ARENA_MAT / 2), normalScale: new THREE.Vector2(0.3, 0.3), transparent: !MAP_LITE });
+  const m = new THREE.Mesh(geo, mat), g = new THREE.Group(); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; m.receiveShadow = true; m.raycast = () => {}; g.add(m);
+  if (MAP_LITE) return g;
+  mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  diffuseColor.a = 1.0 - (0.02 + 0.38 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0));'); };
+  mat.customProgramCacheKey = () => 'arenaMat'; m.renderOrder = -10;   // 透明物件裡最先畫，腳下的圈圈、影子才不會被蓋掉
+  const L = arenaBuf(), path = arenaPath(), hi = new THREE.Color('#FFFFFF');
+  for (const [y0, y1, a] of [[0, -0.5, 0.62], [-0.5, -1.02, 0.4]]) arenaBand(L, path, 0, y0, 0, y1, hi, { flat: true, tile: 24, lit: a, v0: -y0 / 1.02, v1: -y1 / 1.02 });
+  ARENA.mirror = arenaMesh(L, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); g.add(ARENA.mirror);
+  return g;
 }
 function arenaStands() {
   const path = arenaPath(), S = arenaBuf(), C = arenaBuf(), L = arenaBuf(), rb = arenaBuf(), st = arenaBuf(), K = (h) => new THREE.Color(h), con = K('#8A93A6'), conD = K('#5D6679'), white = K('#FFFFFF'), r = rnd32(9);
@@ -141,7 +161,7 @@ function arenaStands() {
   const [o2, y2] = tier(oF + 0.15, 6.6, 12, 0.85, 0.56);                                                     // 二樓 12 排（比較陡）
   arenaBand(S, path, o2, y2, o2, 20, K('#39404F')); arenaBand(S, path, o2, 20, 0, 20.5, K('#2A303C'), { lit: 0.5 });
   const V = (o = {}) => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o }), g = new THREE.Group();
-  ARENA.ribbon = arenaLedTex(80, false); const led = arenaLedTex(128, true);
+  ARENA.ribbon = arenaLedTex(80, false); const led = arenaLedTex(128, true); if (ARENA.mirror) { ARENA.mirror.material.map = canvasTex(512, 32, (c, W, H) => { c.filter = 'blur(2px)'; c.drawImage(led.image, 0, 0, W, H); }); ARENA.mirror = null; }   // 倒影糊一點，像地墊反光不像鏡子
   g.add(arenaMesh(S, V()), arenaMesh(C, V({ map: arenaCrowdTex(), alphaTest: 0.5 })), arenaMesh(L, V({ map: led })), arenaMesh(rb, V({ map: ARENA.ribbon })), arenaMesh(st, V()));
   return g;
 }
@@ -162,6 +182,7 @@ function arenaRoof() {
   const halo = canvasTex(128, 128, (c) => { const q = c.createRadialGradient(64, 64, 2, 64, 64, 64); for (let i = 0; i <= 10; i++) { const u = i / 10; q.addColorStop(u, `rgba(235,240,255,${(0.75 * Math.pow(1 - u, 3.2)).toFixed(4)})`); } c.fillStyle = q; c.fillRect(0, 0, 128, 128); });
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(glow, 3));
   const pts = new THREE.Points(pg, new THREE.PointsMaterial({ map: halo, size: 4.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 })); pts.raycast = () => {}; g.add(pts);
+  if (!MAP_LITE) { const rf = new THREE.Points(pg, new THREE.PointsMaterial({ map: halo, size: 5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 })); rf.scale.y = -1; rf.renderOrder = -11; rf.raycast = () => {}; ARENA.lampMirror = rf; }   // 地板裡的頂燈倒影（掛在地板那邊，屋頂收起來也不影響）
   // 大記分板：四面
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; ARENA.board = { cv, tex };
   const bm = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(0.85, 0.85, 0.85) }), dk = new THREE.MeshBasicMaterial({ color: '#0B0E15' }), B = new THREE.Group(); B.position.set(0, 12.6, 0);
@@ -179,7 +200,7 @@ function arenaTunnel() {
 }
 function arenaBuild() {
   const g = new THREE.Group(); g.userData.mapScene = true; ARENA.roof = arenaRoof();
-  g.add(arenaFloor(), arenaStands(), ARENA.roof, arenaTunnel()); return g;
+  g.add(arenaFloor(), arenaStands(), ARENA.roof, arenaTunnel()); if (ARENA.lampMirror) { g.add(ARENA.lampMirror); ARENA.lampMirror = null; } return g;
 }
 function arenaBoardDraw(d) {
   const { cv, tex } = ARENA.board, c = cv.getContext('2d'), F = (w, px) => `${w} ${px}px "Arial Black", "Noto Sans TC", "Microsoft JhengHei", sans-serif`;

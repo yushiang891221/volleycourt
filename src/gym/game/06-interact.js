@@ -65,7 +65,7 @@ function targetFromHits(hits, maxD) {
     if (h.object.userData.door) { if (h.distance > maxD) return null; const d = h.object.userData.door; return { kind: 'door', d, point: h.point, label: d.open ? '關門' : '開門' }; }
     const id = h.object.userData.itemId;
     if (id) {
-      const it = state.items.find((x) => x.id === id); if (!it || CAT[it.type].court) continue;
+      const it = state.items.find((x) => x.id === id); if (!it || CAT[it.type].court || mapHidden(it.type)) continue;
       // 攝影機掛很高：遠一點也能對著它按
       if (h.distance > (it.type === 'camera' ? 20 : maxD)) return null;
       return { kind: 'item', it, point: h.point, label: actionFor(it.type, it) };
@@ -1116,7 +1116,7 @@ function startServe(type = 'std') {
   if (walk.emote?.keyframes) return;
   if (walk.serve || walk.spike || walk.sit) return;
   if (walk.hold && !vmServeOK()) return;
-  if (!walk.hold) { toast('先拿一顆球（看著球車按 F）才能發球'); return; }
+  if (!walk.hold) { toast('先拿一顆球才能發球'); return; }
   if (vbServeInside()) return;
   if (skill.mode) { skill.mode = null; $('wk-combo').hidden = true; }
   const p = new THREE.Vector3(); walk.hold.getWorldPosition(p); camera.remove(walk.hold);
