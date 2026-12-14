@@ -151,7 +151,7 @@ const HSTOP_DUR = [0, 0.03, 0.06], HSTOP_NAME = ['關', '輕', '中'];
 })();
 function vbHitStop(b, k) {   // k＝這一下打得多好（0～1），越好停越久
   if (!HSTOP.lv || reduceMotion || !b || !b.m || RP.on) return;
-  let dur = HSTOP_DUR[HSTOP.lv] * (0.6 + 0.4 * clamp(k, 0, 1)) * (b.smash && b.smash.mine ? 1 + 0.5 * b.smash.S : 1);   /* 重扣多停一點，球像炸出去 */
+  let dur = HSTOP_DUR[HSTOP.lv] * (0.6 + 0.4 * clamp(k, 0, 1)) * (b.smash && b.smash.mine ? 1 + 1.1 * b.smash.S : 1);   /* 重扣多停一點，球像炸出去 */
   if (HSTOP.ft > 40) return;   /* 每秒不到 25 張：本來就卡，再停會像當機 */
   if (HSTOP.ft > 25) dur *= 0.5;   /* 每秒 25～40 張（手機常見）：停短一點 */
   HSTOP.list = HSTOP.list.filter((h) => h.b !== b);
@@ -342,8 +342,8 @@ function vbFloorImpact(b, p, vy) {
   if (b.smash && typeof smashFloor === 'function') smashFloor(b, p);   /* 扣過去的球砸地：不管多遠都有感（07-z-move-fx2.js） */
   if (typeof funRipple === 'function') funRipple(p, k);   /* 關燈模式：地板螢光波紋往外擴散（07-z-fun-mode.js） */
   if (MAPX.kind === 'beach') { const n = mapNail(b); mapSandHit(p, k, n, b.fallD); mapMound(b); const d = camera.position.distanceTo(p), q = Math.max(k * 0.8, n); if (q > 0.25 && d < 7) vbShake(0.12 + 0.12 * q, 0.06 * q * clamp(1.2 - d / 7, 0.3, 1)); return; }   /* 沙灘地圖：噴沙＋小坑，不畫木地板的白圈（03-z-map-scene.js） */
-  const g = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 + 0.35 * k, depthWrite: false, side: THREE.DoubleSide }));
-  g.rotation.x = -Math.PI / 2; g.position.set(p.x, 0.012, p.z); scene.add(g);
+  const g = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 + 0.35 * k, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO }));   /* FLOOR_PO：遠處才不會被地板蓋掉（12-14 使用者：地上的波紋要留著） */
+  g.rotation.x = -Math.PI / 2; g.renderOrder = 2; g.position.set(p.x, 0.02, p.z); scene.add(g);
   const t0 = performance.now(), life = 380 + 260 * k, grow = 3 + 6 * k;
   (function anim() { const e = (performance.now() - t0) / life; if (e >= 1 || !g.parent) { scene.remove(g); g.geometry.dispose(); g.material.dispose(); return; } const f = 1 - (1 - e) * (1 - e); g.scale.setScalar(1 + f * grow); g.material.opacity = (0.55 + 0.35 * k) * (1 - e); requestAnimationFrame(anim); })();
   const c = new THREE.Vector3(p.x, 0.05, p.z); vbBurst(c, '#E8DCC4', 8 + Math.round(14 * k), 1 + 1.6 * k, 0.06, true);
@@ -661,6 +661,10 @@ function sfxMix(ac, M, o) {
 }
 function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
   if (!SFX.recLoading) sfxLoad();
+  if (typeof SMASH !== 'undefined' && (kind === 'spike' || kind === 'floor')) {   /* 重扣、重扣砸地（只有「特效 新」）：原本的聲音底下多疊一層放慢的落地錄音，又沉又厚 */
+    const fs = kind === 'spike' ? SMASH.snd : Math.max(0, ...balls.map((b) => (b.smash && b.smash.mine ? b.smash.S : 0))); if (kind === 'spike') SMASH.snd = 0;
+    if (fs > 0.2) { const g = ac.createGain(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = kind === 'spike' ? 420 : 900; g.gain.value = vol; lp.connect(g).connect(sfxBus(ac).master); sfxRec(ac, lp, 'floor', (kind === 'spike' ? 1.5 : 1.7) * fs, kind === 'spike' ? 0.55 : 0.62); }
+  }
   if (mapSandSfx(ac, kind, q, vol, pan)) return;   /* 沙灘地圖：砸沙、踩沙的聲音取代木地板（03-z-map-scene.js） */
   const bus = sfxBus(ac), t = ac.currentTime + 0.004, J = () => 1 + (fxRandom() - 0.5) * 0.08, A = () => 0.85 + fxRandom() * 0.3;
   const dry = ac.createGain(); dry.gain.value = vol;
