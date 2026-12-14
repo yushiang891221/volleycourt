@@ -151,7 +151,7 @@ const HSTOP_DUR = [0, 0.03, 0.06], HSTOP_NAME = ['關', '輕', '中'];
 })();
 function vbHitStop(b, k) {   // k＝這一下打得多好（0～1），越好停越久
   if (!HSTOP.lv || reduceMotion || !b || !b.m || RP.on) return;
-  let dur = HSTOP_DUR[HSTOP.lv] * (0.6 + 0.4 * clamp(k, 0, 1));
+  let dur = HSTOP_DUR[HSTOP.lv] * (0.6 + 0.4 * clamp(k, 0, 1)) * (b.smash && b.smash.mine ? 1 + 0.5 * b.smash.S : 1);   /* 重扣多停一點，球像炸出去 */
   if (HSTOP.ft > 40) return;   /* 每秒不到 25 張：本來就卡，再停會像當機 */
   if (HSTOP.ft > 25) dur *= 0.5;   /* 每秒 25～40 張（手機常見）：停短一點 */
   HSTOP.list = HSTOP.list.filter((h) => h.b !== b);
@@ -339,6 +339,7 @@ function vbScreenFlash(o) {
 function vbFloorImpact(b, p, vy) {
   const k = clamp((vy - 2.5) / 9, 0, 1); if (vy < 2.5) return;
   b.fsq = { t: 0, dur: 0.1 + 0.08 * k, amt: (0.14 + 0.3 * k) * (BALL_OPEN.sand ? 0.35 : 1) };   /* 沙子軟，球壓扁得少 */
+  if (b.smash && typeof smashFloor === 'function') smashFloor(b, p);   /* 扣過去的球砸地：不管多遠都有感（07-z-move-fx2.js） */
   if (typeof funRipple === 'function') funRipple(p, k);   /* 關燈模式：地板螢光波紋往外擴散（07-z-fun-mode.js） */
   if (MAPX.kind === 'beach') { const n = mapNail(b); mapSandHit(p, k, n, b.fallD); mapMound(b); const d = camera.position.distanceTo(p), q = Math.max(k * 0.8, n); if (q > 0.25 && d < 7) vbShake(0.12 + 0.12 * q, 0.06 * q * clamp(1.2 - d / 7, 0.3, 1)); return; }   /* 沙灘地圖：噴沙＋小坑，不畫木地板的白圈（03-z-map-scene.js） */
   const g = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 + 0.35 * k, depthWrite: false, side: THREE.DoubleSide }));
@@ -535,6 +536,7 @@ function sfx(kind, q = 1, pos) {
     let vol = 1, pan = 0;
     //   碰球聲（扣、發、舉、墊、攔）在球館裡整場都聽得清楚：最小 0.6（以前一律 1.2－d/20，對面底線發球只剩 0.25、幾乎全是回音，聽起來像沒出聲）
     if (pos) { const d = pos.distanceTo(camera.position); vol = SFX_TOUCH.has(kind) ? clamp(1.1 - d / 40, 0.6, 1) : clamp(1.2 - d / 20, 0.1, 1);const rt = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), rel = pos.clone().sub(camera.position); pan = clamp(rel.dot(rt) / Math.max(1.5, d), -0.8, 0.8); }
+    if (kind === 'floor' && balls.some((b) => b.smash && b.smash.mine)) vol = Math.max(vol, 1);   /* 自己扣的球砸地：遠也聽得清楚 */
     sfxPlay(ac, kind, q, vol, pan);
   } catch (e) { /* 不支援就安靜 */ }
 }

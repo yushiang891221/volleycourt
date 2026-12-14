@@ -3,7 +3,7 @@
 //   扣球＝順著球飛的方向噴速度線＋衝擊環；接球＝手臂上一圈往外擴的環（接得差就斷斷續續、很淡）；舉球＝指尖一小圈光＋往上飄的短光；
 //   攔網＝沿著網子往左右上方散開；起跳＝腳邊一圈灰＋身體旁往上衝的線；落地＝腳邊揚灰（跳越高越大）；撲救＝身體滑過的地方拖出一道灰。
 //   每個 0.15～0.5 秒就不見；自己的最清楚、別人的淡一點。全部共用一個 InstancedMesh，每格只多畫 1 次。只有畫面，判定不變。
-const MFX = { lv: 1, shk: 1, N: 220, warm: 0, list: [], mesh: null, a: null, b: null, c: null, d: null, on: !reduceMotion, v: new THREE.Vector3(), w: new THREE.Vector3(), u: new THREE.Vector3(), col: new THREE.Color(), air: false, y: 0, dive: null, up: new THREE.Vector3(0, 1, 0) };
+const MFX = { lv: 1, shk: 1, N: 340, warm: 0, list: [], mesh: null, a: null, b: null, c: null, d: null, on: !reduceMotion, v: new THREE.Vector3(), w: new THREE.Vector3(), u: new THREE.Vector3(), col: new THREE.Color(), air: false, y: 0, dive: null, up: new THREE.Vector3(0, 1, 0) };
 function mfxMesh() {
   const geo = new THREE.InstancedBufferGeometry(), M = MFX; geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
   const at = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(M.N * 4), 4).setUsage(THREE.DynamicDrawUsage); geo.setAttribute(n, a); return a; };
