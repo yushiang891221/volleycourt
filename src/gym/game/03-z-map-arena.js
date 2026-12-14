@@ -62,7 +62,7 @@ function arenaMesh(B, mat) {
 const arenaBuf = () => ({ p: [], c: [], u: [], i: [] });
 // 觀眾貼圖：一張 4 排、每排 19 個座位（10.56 m × 1.32 m）；有人、有空位、有人舉手、有人拿加油棒
 const ARENA_TILE = 10.56, ARENA_ROWH = 1.32;
-function arenaCrowdTex() {
+function arenaCrowdTex(seat = () => ['#1B3A78', '#2450A0', '#16305F']) {   // seat＝這個座位的椅背、椅面內側、椅墊顏色（沙灘看台用自己的顏色，人一模一樣）
   const W = MAP_LITE ? 1024 : 2048, H = W / 2, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), r = rnd32(77), M = W / ARENA_TILE;
   const SKIN = ['#E9BE9A', '#D9A67E', '#C58E66', '#F0CBAA', '#8F5E40'], HAIR = ['#17120F', '#231A15', '#3A281C', '#0F0E10', '#5A3B24'];
   const SHIRT = ['#C9532F', '#C9532F', '#2C9C90', '#2C9C90', '#DEDBD3', '#B4B9C2', '#2B3550', '#15181F', '#D9AC45', '#6C7688', '#8A3C3C', '#3D5684', '#20242E', '#4A5163'];
@@ -71,7 +71,7 @@ function arenaCrowdTex() {
     c.save(); c.translate((s + 0.5) * (ARENA_TILE / 19) * M, (row + 1) * (H / 4)); c.scale(M, -M);   // 這個座位：原點＝地板中間，單位公尺、往上是正
     const rr = (x, y, w, h, q, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x - w / 2, y, w, h, q); c.fill(); };
     const el = (x, y, a, b, col, rot = 0) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, a, b, rot, 0, 7); c.fill(); };
-    rr(0, 0.4, 0.47, 0.5, 0.06, '#1B3A78'); rr(0, 0.44, 0.39, 0.4, 0.05, '#2450A0'); rr(0, 0.34, 0.46, 0.1, 0.03, '#16305F'); rr(0, 0, 0.06, 0.36, 0.01, '#11151D');
+    const sc = seat(row, s); rr(0, 0.4, 0.47, 0.5, 0.06, sc[0]); rr(0, 0.44, 0.39, 0.4, 0.05, sc[1]); rr(0, 0.34, 0.46, 0.1, 0.03, sc[2]); rr(0, 0, 0.06, 0.36, 0.01, '#11151D');
     if (r() < 0.86) {
       const k = 0.92 + r() * 0.14, sk = pick(SKIN), hr = pick(HAIR), sh = pick(SHIRT), pant = pick(['#1D2433', '#2A2E38', '#12151C', '#4A5268']), lean = (r() - 0.5) * 0.06, act = r(), fem = r() < 0.45;
       c.scale(k, k);

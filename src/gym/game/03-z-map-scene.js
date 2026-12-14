@@ -561,12 +561,12 @@ function mapBuildPalms() {
 // 看台、遮陽傘、躺椅、救生員塔、遠方小島（使用者：「不用圍起來」→ 不放圍板、擋球網）
 function mapBuildProps(hw, hd) {
   const P = [];
-  // 看台（海的對面）：六階鋁架＋彩色座椅
+  // 看台（海的對面）：六階鋁架＋彩色座椅，坐著跟體育館一樣的觀眾（mapBuildFans）
   for (let s = 0; s < 6; s++) {
     const z = hd + 1.2 + s * 0.85, y = s * 0.45;
     mapBox(P, 22, 0.08, 0.85, '#C9D0D8', 0, y + 0.42, z);
     mapBox(P, 22, 0.42, 0.06, '#9AA4AF', 0, y + 0.21, z - 0.42);
-    for (let i = 0; i < 26; i++) mapBox(P, 0.5, 0.14, 0.42, s % 2 ? (i % 2 ? '#15B3A3' : '#F7C23A') : (i % 2 ? '#F0532D' : '#FFFFFF'), -10.6 + i * 0.85, y + 0.53, z + 0.05);
+    fanSeats(P, s, y + 0.46, z);
   }
   for (const x of [-11, -5.5, 0, 5.5, 11]) mapBox(P, 0.08, 3.1, 0.08, '#7D8792', x, 1.55, hd + 1.2 + 5 * 0.85 + 0.4);
   mapBox(P, 22.2, 0.06, 0.06, '#7D8792', 0, 3.1, hd + 1.2 + 5 * 0.85 + 0.4);
@@ -582,7 +582,7 @@ function mapBuildProps(hw, hd) {
     for (const s of [-1, 1]) { const lx = x + s * 0.75, ry = (r() - 0.5) * 0.3; mapBox(P, 0.62, 0.1, 1.8, '#FFFFFF', lx, y + 0.3, z + 0.2, ry); mapBox(P, 0.62, 0.1, 0.7, '#FFFFFF', lx, y + 0.55, z + 1.25, ry, -0.9); for (const dz of [-0.75, 0.75]) mapBox(P, 0.56, 0.25, 0.05, '#B8B2A8', lx, y + 0.12, z + 0.2 + dz, ry); }
     if (i % 2 === 0) { mapBox(P, 0.9, 0.02, 1.8, ['#2BA6DE', '#F0532D', '#F7C23A', '#9B5DE5'][(i / 2) % 4], x + 2.0, mapGroundY(x + 2, z - 0.4) + 0.01, z - 0.4, 0.3 * (r() - 0.5)); mapBox(P, 0.5, 0.36, 0.34, '#2E6FD8', x - 1.9, y + 0.18, z - 0.6); mapBox(P, 0.52, 0.08, 0.36, '#FFFFFF', x - 1.9, y + 0.39, z - 0.6); }   // 浴巾、冰桶
   }
-  mapBuildScenery(P);
+  mapBuildScenery(P); fanStand(P);
   // 救生員塔
   { const x = -20.5, z = MAP_SHORE0 + 4.6, y = mapGroundY(x, z); for (const [dx, dz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) mapBox(P, 0.12, 2.4, 0.12, '#F2EDE4', x + dx, y + 1.2, z + dz); mapBox(P, 2.2, 0.12, 2.2, '#F2EDE4', x, y + 2.4, z); mapBox(P, 2.0, 1.2, 2.0, '#E4483A', x, y + 3.05, z); mapBox(P, 2.5, 0.12, 2.5, '#FFFFFF', x, y + 3.75, z); mapBox(P, 0.8, 0.08, 2.6, '#D9CFC0', x, y + 1.1, z + 2.0, 0, 0.75); }
   const props = new THREE.Mesh(mergeGeometries(P, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, envMapIntensity: 0.6, side: THREE.DoubleSide }));   // 兩面都畫（旗子、帆是薄片）
@@ -960,7 +960,7 @@ function mapStep(dt) {
   if (MAPX.kind === 'arena') { arenaTick(dt); return; }
   MAPX.t += dt;
   if (MAPX.seaU) { MAPX.seaU.uT.value = MAPX.t; MAPX.seaU.uSunV.value.copy(MAP_SUN_SKY).transformDirection(camera.matrixWorldInverse); }
-  mapSceneTick(dt, MAPX.t); mapFansTick(dt);
+  mapSceneTick(dt, MAPX.t);
   if (MAPX.kind === 'beach') { const now = performance.now(); mapSandTick(now); mapSandParts(dt); mapAmbTick(now); }
 }
 // ---------------------------------------------------------------- 沙灘才有的效果（2026-12-11 使用者選：球落地噴沙、撲救噴沙、沙地腳印、沙地腳步聲；玩法不變）
