@@ -413,10 +413,7 @@ function buildItem(it, courtIndex) {
       for (const z of [5.5, -5.5]) if (it.post === 'sleeve') sleevePost(g, 0, z, nh, z > 0 ? 1 : -1);
       else if (!kit('net_post', g, 0, 0, z, { rotY: z > 0 ? 0 : Math.PI, tint: { navy_pad: scheme().pad } })) { cyl(g, 0.045, 0.045, nh + 0.25, chrome, 0, 0, z); cyl(g, 0.13, 0.13, 1.9, padMat, 0, 0.05, z, null, 20); cyl(g, 0.3, 0.3, 0.05, darkSteel, 0, 0, z, null, 24); }
       net(g, 10.6, nh, 1.0, '#FFFFFF', 'PLAY ONE');
-      for (const z of [4.5, -4.5]) {
-        const a = cyl(g, 0.006, 0.006, 1.8, '#E23A3A', 0, nh - 1.0, z);
-        a.material = mat('#E23A3A');
-      }
+      for (const z of [4.5, -4.5]) antenna(g, nh, z);   // 標竿（03-venue-antenna.js）
     } else if (def.court === 'bd' || def.court === 'pb') {
       netSet(g, def.court, 0, 0, false);
     } else if (def.court === 'bk') {
