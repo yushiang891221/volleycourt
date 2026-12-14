@@ -1341,7 +1341,7 @@ export function createGameCore(S = {}) {
     const ball = prediction ? prediction.ball : frame.ball;
     const age = VM.netPaused ? 0 : clamp((prediction ? now - prediction.at : now + (w.offset || 0) - frame.at) / 1000, 0, .35);
     const flight = VBMatchSync.sample(ball, age * VB.ts, BALL_R, age);
-    b.m.position.set(...flight.p); b.v.set(...flight.v);
+    b.m.position.set(...flight.p); b.v.set(...flight.v); if (b.float && ball.f) b.float.t = ball.f[0] + age * VB.ts;   /* 飄球飄到哪一拍：落點圈要用 */
     if (BALL_OPEN.sand) {   /* 沙灘：落地就陷進沙裡停在落點，不彈也不滾（伺服器那邊有沒有更新都一樣）；救球被收下時新的球路來了照常飛起來 */
       if (!ball.floor && b.v.y < -0.5) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; } else if (b.v.y > 0 && !ball.floor) b.fallV = 0;
       if (ball.floor) b.m.position.set(ball.floor[0], BALL_R, ball.floor[1]);
@@ -1804,9 +1804,25 @@ export function createGameCore(S = {}) {
   }
   const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };
   function vbCourt() { const ct = courtAt(walk.x, walk.z, true); return ct && !ct.c.use ? ct : null; }
-  function vbPredict(p, v, y) {
+  function vbPredict(p, v, y, ball = null) {
+    if (ball && (ball.acc || ball.float)) return vbPredictFx(p, v, y, ball);
     const a = -4.9, b = v.y, c = p.y - y, d = b * b - 4 * a * c; if (d < 0) return null;
     const t = (-b - Math.sqrt(d)) / (2 * a); return t > 0 ? { t: t / VB.ts, x: p.x + v.x * t, z: p.z + v.z * t } : null;
+  }
+  function vbFloatStep(S, b, h) {
+    const A = b.acc || { x: 0, y: 0, z: 0 }, F = b.float, T = (S.T += h), w = F.w, ph = F.ph, hv = Math.hypot(S.vx, S.vz) || 1;
+    const side = Math.sin(T * w + ph) + 0.7 * Math.sin(T * w * 2.37 + ph * 3.1) + 0.45 * Math.sin(T * w * 0.61 + ph * 5.3), up = 0.5 * Math.sin(T * w * 1.3 + ph) + 0.4 * Math.sin(T * w * 3.1 + ph * 2.2);
+    const ax = A.x + S.vz / hv * side * F.a, az = A.z - S.vx / hv * side * F.a, ay = A.y - 9.8 + up * F.a * 0.15;
+    S.x += S.vx * h + 0.5 * ax * h * h; S.y += S.vy * h + 0.5 * ay * h * h; S.z += S.vz * h + 0.5 * az * h * h; S.vx += ax * h; S.vy += ay * h; S.vz += az * h;
+  }
+  function vbPredictFx(p, v, y, b) {
+    if (!b.float) { const A = b.acc, a = 0.5 * (A.y - 9.8), d = v.y * v.y - 4 * a * (p.y - y); if (d < 0 || a >= 0) return null; const t = (-v.y - Math.sqrt(d)) / (2 * a); return t > 0 ? { t: t / VB.ts, x: p.x + v.x * t + 0.5 * A.x * t * t, z: p.z + v.z * t + 0.5 * A.z * t * t } : null; }
+    const S = { x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, T: b.float.t }, h = 1 / 120;
+    for (let i = 0; i < 480; i++) {
+      const x0 = S.x, y0 = S.y, z0 = S.z; vbFloatStep(S, b, h); if (S.y > y || S.y >= y0) continue;
+      if (y0 < y) return null; const k = (y0 - y) / (y0 - S.y); return { t: (i + k) * h / VB.ts, x: x0 + (S.x - x0) * k, z: z0 + (S.z - z0) * k };
+    }
+    return null;
   }
   function vbMine(b) { b.mine = true; b.mineT = performance.now(); walk.contactUntil = b.mineT + 900; walk.turn = null; }
   const SPIN_AX = new THREE.Vector3();
@@ -3433,7 +3449,7 @@ export function createGameCore(S = {}) {
     incoming() {
       if (this.id !== 'recv' || !this.ball || this.settled || this.ball.floorHit) return null;
       if(this.toss?.receive)return {x:this.toss.target.x,z:this.toss.target.z,t:this.toss.flight};
-      return vbPredict(this.ball.m.position, this.ball.v, BALL_R);
+      return vbPredict(this.ball.m.position, this.ball.v, BALL_R, this.ball);
     },
     together() {
       const mate = this.mate;

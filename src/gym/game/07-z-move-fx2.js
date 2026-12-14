@@ -48,7 +48,7 @@ function moveFxHit2(kind, q, p, v, b) {
     if (S > 0.4) star(fp ? 0.2 + 0.22 * S : 0.3 + 0.35 * S, 0.08 + 0.05 * S, hot ? gold : '#FFF3D0');
     if (hot && !fp) mfxAdd(1, p.x, p.y, p.z, { dx, dy, dz, s0: 0.12 * Z, s1: 0.7 * Z, life: 0.24, col: '#FFFFFF', al: 0.9 * al, w: 0.06 });
     if (b && b.m) { MFX2.balls = MFX2.balls.filter((x) => x.b !== b); MFX2.balls.push({ b, t: 0, k: 0.12 + 0.42 * S }); }
-    M.shk = 0.35 + (kind === 'spike' ? 1.75 : 1.05) * S; if (b && b.m) smashHit(b, S, hot, mine);
+    M.shk = 0.35 + (kind === 'spike' ? 1.75 : 1.05) * S; if (b && b.m) smashHit(b, S, hot, mine, kind === 'serve');
   } else if (kind === 'bump' || kind === 'dig') {
     const col = top ? gold : q >= 0.5 ? (sand ? '#2FE0B0' : '#8CF5D6') : '#FFFFFF';
     for (const s of ['_l', '_r']) glow(0.16 + 0.12 * good, s, 'lowerarm', 0.45, col, 0.3 + 0.6 * good, 0.2 + 0.12 * good);
@@ -127,9 +127,9 @@ function moveFxBalls(dt) {
 //   ② 球飛：後面拖一團火光、沿路甩出速度線、衝破兩圈氣環 ③ 砸地：不管多遠都重重震一下、落地聲又大又沉（不要地板爆炸）
 // 全部照打得多重（S 0～1）；輕輕帶過去的球沒有。只有「特效 新」有；自己的最大，別人的只有球。只有畫面和聲音，球速、判定、連線都沒動
 const SMASH = { t: 1, k: 0, hold: 0, roll: 0, snd: 0, p: new THREE.Vector3(), d: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 0, el: null, dark: null, on: false };
-function smashHit(b, S, hot, mine) {
+function smashHit(b, S, hot, mine, srv = false) {
   if (S < 0.2) { b.smash = null; return; }
-  const p = b.m.position; b.smash = { S, hot, mine, n: 0, go: 0, x: p.x, y: p.y, z: p.z, t: 0 };
+  const p = b.m.position; b.smash = { S, hot, mine, srv, n: 0, go: 0, x: p.x, y: p.y, z: p.z, t: 0 };
   if (!mine) return;
   SMASH.t = 0; SMASH.k = S; SMASH.hold = 0.05 + 0.06 * S; SMASH.roll = (fxRandom() < 0.5 ? -1 : 1) * 0.045 * S; SMASH.snd = S; SMASH.d.copy(b.v).setY(b.v.y * 0.3).normalize();
   if (!reduceMotion && S > 0.35) smashLines(0.5 + 0.5 * S, hot, S);
@@ -153,11 +153,13 @@ function smashStep(dt) {
     s.x = p.x; s.y = p.y; s.z = p.z;
   }
 }
-// 落地波紋：兩圈往外擴（12-14 使用者：「地上的那個波紋可以，但是不要爆炸」→「落地的波紋沒有看到欸」）。每個地圖、每次落地都有，越重越大；越遠畫越大才看得到
-//   關燈模式有自己的螢光波紋（funRipple），不重複畫。回傳 true＝畫了，vbFloorImpact 就不再畫原本那圈
+// 落地波紋：兩圈往外擴（12-14 使用者：「地上的那個波紋可以，但是不要爆炸」→「落地的波紋沒有看到欸」）。越遠畫越大才看得到
+//   12-14 使用者：「為什麼會有很多個波紋，人的落地不用，除了第一次重扣落地以外就不用」→ 只有重扣第一次碰地才畫（smashFloor 會把 b.smash 收掉），其他落地什麼圈都不畫
+//   關燈模式有自己的螢光波紋（funRipple），不重複畫。回傳 true＝新版管，vbFloorImpact 就不再畫原本那圈
 function mfxRipple(b, p, k) {
   if (MFX.lv !== 2 || !MFX.on || FUN.mode === 'dark') return false;
-  const s = b.smash, E = Math.max(0.6 * k, s ? s.S : 0), sand = MAPX.kind === 'beach', D = Math.sqrt(clamp(camera.position.distanceTo(p) / 4.5, 1, 2.4)), y = (sand ? mapGroundY(p.x, p.z) + 0.05 : 0.035), col = s && s.hot ? (sand ? '#FF8A00' : '#FFB300') : sand ? '#FFE9BE' : '#FFFFFF';
+  const s = b.smash; if (!s || s.srv) return true;   /* 發球落地也不畫 */
+  const E = Math.max(0.6 * k, s.S), sand = MAPX.kind === 'beach', D = Math.sqrt(clamp(camera.position.distanceTo(p) / 4.5, 1, 2.4)), y = (sand ? mapGroundY(p.x, p.z) + 0.05 : 0.035), col = s.hot ? (sand ? '#FF8A00' : '#FFB300') : sand ? '#FFE9BE' : '#FFFFFF';
   for (const [q, dl] of [[1, 0], [0.62, 0.09]]) mfxAdd(1, p.x, y, p.z, { s0: 0.2, s1: (0.9 + 1.4 * E) * q * D, life: 0.5 + 0.2 * E, col: q === 1 ? '#FFFFFF' : col, al: 0.95, w: 0.1, delay: dl });
   return true;
 }

@@ -1231,7 +1231,7 @@ const TUT_COACH = {
   incoming() {
     if (this.id !== 'recv' || !this.ball || this.settled || this.ball.floorHit) return null;
     if(this.toss?.receive)return {x:this.toss.target.x,z:this.toss.target.z,t:this.toss.flight};
-    return vbPredict(this.ball.m.position, this.ball.v, BALL_R);
+    return vbPredict(this.ball.m.position, this.ball.v, BALL_R, this.ball);
   },
   together() {
     const mate = this.mate;

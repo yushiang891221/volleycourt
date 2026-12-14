@@ -40,7 +40,7 @@ function okSpike(b, C, back) {   // 扣球：站哪裡、還有幾秒該按（�
   return { t: pr.t - J.up - 0.1, go: [gx, gz], x: pr.x, z: pr.z };
 }
 function okRecvAt(b) {   // 接球：身體站在球後面，球落在前臂平台上
-  const p = vbTruePos(b), pr = vbPredict(p, b.v, vbRecvHy()); if (!pr) return null;
+  const p = vbTruePos(b), pr = vbPredict(p, b.v, vbRecvHy(), b); if (!pr) return null;
   const y = okRecvYaw(b), fx = -Math.sin(y), fz = -Math.cos(y);
   return { t: pr.t - (b.v.length() > 12 ? 0.1 : OK_LEAD), tc: pr.t, go: [pr.x - fx * RECV_PLAT.fwd, pr.z - fz * RECV_PLAT.fwd], x: pr.x, z: pr.z };
 }
@@ -91,7 +91,7 @@ function okWhen(act, b, C) {
 }
 function okOut(b) {   // 對面打過來、會掉在界外的球
   const C = okCourt(), T = VM.host ? (VM.touch ? VM.touch.team : -1) : VM.tc ? VM.tc[0] : -1; if (T === vmTeamOf(vmMe()) && !(VM.host && VM.touch.serve)) return false;
-  const q = vbPredict(vbTruePos(b), b.v, BALL_R); if (!q) return false; const [x, z] = toLocalOf(C.c, q.x, q.z); return Math.abs(x) > 9.15 || Math.abs(z) > 4.65;
+  const q = vbPredict(vbTruePos(b), b.v, BALL_R, b); if (!q) return false; const [x, z] = toLocalOf(C.c, q.x, q.z); return Math.abs(x) > 9.15 || Math.abs(z) > 4.65;
 }
 // ---- 舉球：沒滑＝最好打的高球；往左右滑＝左右邊、往前滑＝中間、往後滑＝後排
 function okSetSpot(C, at, sw) {
