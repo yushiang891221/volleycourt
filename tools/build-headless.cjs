@@ -18,7 +18,7 @@ const STUB = `toast sfx mapStep mapSwitch mapRoomRule vbHitStop vmSay vbImpact v
 vmRenderAi vbWallFx vmTrailPush vmMark vmOut netBallSound netFxHit netFxStep ballShadowSync updateTweens updateDoors updateWind vbBlockFx
 vmGradeShow vmShout labelSprite vmServeHint renderRoomRules vm6RotToast recHit recEvent vbFx tutEv
 makeAvatar avDrive renderUseBar setMenuClose setMenuPick vbManualSetCancel vbNpcToggle
-netPeerPlayback netJumpAnchor peerTossSync peerTossDraw avTossHand tossHandoff rkOnNet refreshPeerAppearance emoOnNet avPoseOf langziReceive renderMpList rkPeerAi makeRacket sqFromMotion myPoseCode rkAiState hlOnPoint hlReset hlPanelBtn vmResultHlBtn fpSetCup fpCupAt vbAudioEvent ambTick ambTouch emoBubble vbWarmSeats vbWarmTake vbWarmClear vbWarmFx`.split(/\s+/);
+netPeerPlayback netJumpAnchor myLeft peerTossSync peerTossDraw avTossHand tossHandoff rkOnNet refreshPeerAppearance emoOnNet avPoseOf langziReceive renderMpList rkPeerAi makeRacket sqFromMotion myPoseCode rkAiState hlOnPoint hlReset hlPanelBtn vmResultHlBtn fpSetCup fpCupAt vbAudioEvent ambTick ambTouch emoBubble vbWarmSeats vbWarmTake vbWarmClear vbWarmFx`.split(/\s+/);
 // 一開始就碰到畫面的頂層變數：換成伺服器版本（S.名字 或下面的預設值）
 const REPLACE = {
   renderer: '{ domElement: {}, setSize() {}, render() {} }',

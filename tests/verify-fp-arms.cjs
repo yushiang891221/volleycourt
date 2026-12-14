@@ -36,7 +36,7 @@ for (const k of ['fpset', 'fpblock', 'fpspike', 'fpopen']) { const h = HN[k]; as
 assert(/parts\.detail/.test(arms) && /DETAIL\.get\(o\.geometry\)/.test(arms) && /R\.parts\.detail\.material\.dispose\(\)/.test(arms), '指甲、指節：男女各算一次，換角色時清掉');
 
 // 撞擊回饋：只在畫面端，伺服器核心完全沒有；自己的扣球、接球、攔網都有
-assert(/fpHit\(b, kind, d\)/.test(html) && /fpHitStep\(dt\)/.test(html) && /kick: FP_HIT/.test(html), '撞擊回饋有接上');
+assert(/fpHit\(b, kind, d\)/.test(html) && /fpHitStep\(dt\)/.test(html) && /kick: flip \? [^:]+: FP_FK\.copy\(FP_HIT\.p\)[^}]+\} : FP_HIT,/.test(html), '撞擊回饋有接上');
 assert(!/FP_HIT|fpHit/.test(core), '伺服器核心不能有畫面特效');
 assert(/camera\.rotation\.set\(walk\.pitch \+ FP_HIT\.pitch/.test(html) && !/walk\.(pitch|yaw) \+?= [^;]*FP_HIT/.test(html), '鏡頭頓一下不能改到瞄準');
 {

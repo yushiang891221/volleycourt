@@ -729,7 +729,7 @@ function vbApproachFix(a) {
   const b = sp.b, bp = b.m.position; if (Math.hypot(bp.x - walk.x, bp.z - walk.z) > 6) return;
   const T = (2 * a.vy) / a.g, hy = camera.position.y + 0.75 + (a.vy * a.vy) / (2 * a.g) - 0.1, pr = vbPredict(bp, b.v, hy); if (!pr) return;
   const t = clamp(pr.t, 0.25, T * 0.85); if (pr.t > T + 0.3) return;
-  const [fx, fz] = vbFwd(), tx = pr.x - fx * 0.35 + fz * 0.12, tz = pr.z - fz * 0.35 - fx * 0.12;   // 身體要在的位置＝球減掉手在身體前右方的偏移（vbHand）
+  const [fx, fz] = vbFwd(), hx = vbHandX(), tx = pr.x - fx * 0.35 + fz * hx, tz = pr.z - fz * 0.35 - fx * hx;   // 身體要在的位置＝球減掉手在身體前右方的偏移（vbHand）
   if (Math.hypot(tx - walk.x, tz - walk.z) > 2.5) return;   // 差太遠＝自己沒跑到，不硬拉
   let dx = (tx - walk.x) / t - a.vx, dz = (tz - walk.z) / t - a.vz; const m = Math.hypot(dx, dz), cap = 1.6;
   if (m > cap) { dx *= cap / m; dz *= cap / m; }
@@ -789,7 +789,10 @@ function vbAirStep(dt) {
   return a.y;
 }
 // ---- 攻擊：按 V 揮臂，0.22 秒內手（頭上前方）碰到球才算；碰到的位置決定好不好
-function vbHand() { const [fx, fz] = vbFwd(); return new THREE.Vector3(walk.x + fx * 0.35 - fz * 0.12, camera.position.y + 0.75, walk.z + fz * 0.35 + fx * 0.12); }
+// 打點在身體右邊 12 cm。12-14 使用者問 4 號位、2 號位左右手時機不同會不會不公平 → 扣球左右手判定同一點（時機、角度完全一樣，左手自己伸過去貼球）；
+//   srv＝發球：球是自己拋的，左撇子拋在左邊、在左邊打
+function vbHandX(srv = false) { return srv && myLeft() ? -0.12 : 0.12; }
+function vbHand(srv = false) { const [fx, fz] = vbFwd(), hx = vbHandX(srv); return new THREE.Vector3(walk.x + fx * 0.35 - fz * hx, camera.position.y + 0.75, walk.z + fz * 0.35 + fx * hx); }
 function vbAtServeLine() {
   const ct = vbCourt(); if (!ct) return false;
   return Math.abs(ct.lx) >= 9.05 && Math.abs(ct.lx) <= 14 && Math.abs(ct.lz) <= 4.5;
@@ -868,9 +871,9 @@ function vbChgHud() {
 //   要在畫面用的鏡頭擺好之後算（第三人稱的鏡頭只在畫這一格時移過去）
 function vbChgPlace() {
   const el = $('wk-chg'); if (!el || !walk.charge) return;
-  const o = TP.saved && TP.av ? TP.av.elbows[0] : armR.hand, R = el.offsetParent ? el.offsetParent.getBoundingClientRect() : { width: innerWidth, height: innerHeight };
+  const o = TP.saved && TP.av ? TP.av.elbows[myLeft() ? 1 : 0] : armR.hand, R = el.offsetParent ? el.offsetParent.getBoundingClientRect() : { width: innerWidth, height: innerHeight };
   camera.updateMatrixWorld(true); o.getWorldPosition(CHG_V); CHG_V.project(camera); lensNdc(CHG_V);
-  const ok = CHG_V.z < 1 && Math.abs(CHG_V.x) < 1.2 && Math.abs(CHG_V.y) < 1.2, x = ok ? (CHG_V.x * 0.5 + 0.5) * R.width + 30 : R.width * 0.7, y = ok ? (-CHG_V.y * 0.5 + 0.5) * R.height - 62 : R.height * 0.56;   // 第一人稱拉弓時右手在畫面外：放在右下（右手那一側）
+  const ok = CHG_V.z < 1 && Math.abs(CHG_V.x) < 1.2 && Math.abs(CHG_V.y) < 1.2, x = ok ? (CHG_V.x * 0.5 + 0.5) * R.width + (myLeft() ? -54 : 30) : R.width * (myLeft() ? 0.3 : 0.7) - (myLeft() ? 24 : 0), y = ok ? (-CHG_V.y * 0.5 + 0.5) * R.height - 62 : R.height * 0.56;   // 第一人稱拉弓時右手在畫面外：放在右下（右手那一側）
   el.style.transform = `translate(${clamp(x, 8, R.width - 24).toFixed(0)}px, ${clamp(y, 8, R.height - 104).toFixed(0)}px)`;
 }
 function vbSwingStep(dt) {
@@ -2533,7 +2536,7 @@ function tpBegin(dt) {
   const v = walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
   avDrive(av, ...myAvPose(), sp, air > 0.05);
   { const js = walk.jserve, b = js && js.ball; av._srvBall = null;   // 12-10 發球（第三人稱）：球掉到手邊、或按下打的那一下，揮臂手伸到球後面（js/avatar-real.js spikeOnBall）；打出去後 0.15 秒手還跟著球
-    if (b && !js.hit && js.t > 0.3) { const P = b.position, S = av.arms ? av.arms[0].getWorldPosition(new THREE.Vector3()) : null; if (S && (walk.swing || (P.y < S.y + 1.9 && P.y > S.y + 0.3 && Math.hypot(P.x - S.x, P.z - S.z) < 1.0 && js.v0 && js.v0.y - 9.8 * (js.t - JS_REL) < 0))) av._srvBall = b; }
+    if (b && !js.hit && js.t > 0.3) { const P = b.position, S = av.arms ? av.arms[av.left ? 1 : 0].getWorldPosition(new THREE.Vector3()) : null; if (S && (walk.swing || (P.y < S.y + 1.9 && P.y > S.y + 0.3 && Math.hypot(P.x - S.x, P.z - S.z) < 1.0 && js.v0 && js.v0.y - 9.8 * (js.t - JS_REL) < 0))) av._srvBall = b; }
     else if (b && js.hit && js.t - js.hitT < 0.15) av._srvBall = b; }
   { const js = walk.jserve; avTossHand(av, js && js.free && !js.hit && !walk.air && !walk.swing ? js.ball : null, js ? js.t : 9, JS_REL, js && !js.spin); }   // 拋球：手掌托著球往上送
   // 手上的球：第一人稱掛在鏡頭上，第三人稱改畫在人的手上

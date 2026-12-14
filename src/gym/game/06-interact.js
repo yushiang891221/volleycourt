@@ -494,8 +494,18 @@ function fpRealArms() {
     for (const arm of [armL, armR]) for (const m of arm.meshes) m.layers.set(FP_REAL.R ? 31 : 0);   // 31＝鏡頭看不到的圖層（不動 visible：護腕、袖子會自己開關）
   }
   if (!FP_REAL.R) return;
+  const flip = fpFlip(); if (hands.scale.x !== 1) { hands.scale.x = 1; hands.updateMatrixWorld(true); }   // 左撇子：先照右手算完，最後整雙手左右翻面
   const of = (arm) => ({ S: arm.sh, E: arm.cur.e, W: arm.cur.w, F: arm.cur.f, N: arm.cur.n });
-  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt, { lead: !!(walk.swing && !walk.swing.done), stop: FP_HIT.stop > 0, kick: FP_HIT, track: FP_CUP.w, bumpLift: fpBumpLift(), bball: fpBumpBall(), sball: fpSpikeBall(), srvNow: !!walk.jserve, grip: FP_CUP.w > 0.01 && FP_CUP.ball && (pose === 'set' && FP_CUP.c.copy(fpCupAt(FP_CUP.ball)), FP_CUP),   /* 推出去之後：手停在碰球那一刻包球的位置慢慢張開，球自己飛走（跟著球往上，手臂會被拉進畫面） */ snap: gap > 0.15 });   /* FP_HIT＝被球撞到的反彈（11-volley-control） */
+  poseRealArms(FP_REAL.R, { l: of(armL), r: of(armR) }, pose === 'bumpHit' ? 'bump' : pose, _tiltQ, dt, { lead: !!(walk.swing && !walk.swing.done), stop: FP_HIT.stop > 0, kick: flip ? { p: FP_FK.copy(FP_HIT.p).setX(-FP_HIT.p.x), r: FP_HIT.r } : FP_HIT, track: FP_CUP.w, bumpLift: fpBumpLift(), bball: fpBumpBall(), sball: fpSpikeBall(flip), srvNow: !!walk.jserve, grip: FP_CUP.w > 0.01 && FP_CUP.ball && (pose === 'set' && FP_CUP.c.copy(fpCupAt(FP_CUP.ball)), FP_CUP),   /* 推出去之後：手停在碰球那一刻包球的位置慢慢張開，球自己飛走（跟著球往上，手臂會被拉進畫面） */ snap: gap > 0.15 });   /* FP_HIT＝被球撞到的反彈（11-volley-control） */
+  if (flip) hands.scale.x = -1;
+}
+// 左撇子的第一人稱（2026-12-14）：扣球、發球這幾個姿勢的計算全部照右撇子算（球的位置也先左右翻過去），畫之前整雙手左右翻面＝左手打、右手拋
+//   接球、舉球、攔網、拿東西兩手對稱或另有規則，不翻
+const FP_HD = new Set(['cock', 'swing', 'toss', 'toss2', 'jumpUp', 'jumpBack']), FP_FK = new THREE.Vector3(), FP_FR = new THREE.Vector3();
+function fpFlip() { return FP_HD.has(pose) && myLeft(); }
+function fpMirW(v, dir) {   // 世界座標左右翻（照鏡頭的左右）；dir＝方向（不是位置）
+  FP_FR.setFromMatrixColumn(camera.matrixWorld, 0).normalize(); const d = dir ? v.dot(FP_FR) : v.dot(FP_FR) - camera.position.dot(FP_FR);
+  return v.addScaledVector(FP_FR, -2 * d);
 }
 const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 // 姿勢（鏡頭座標：x 右、y 上、z 往後；鏡頭看 -z）。e 手肘、w 手腕、f 手指方向、n 掌心方向、c 手指彎曲
@@ -593,10 +603,10 @@ function cupPose(tgt, cup, side) {   // 手腕在球的後下方兩側、手指�
 const FPB = { p: new THREE.Vector3(), r: 0, vy: 0 };
 // 12-10 第一人稱扣球：揮臂時離鏡頭 1.6 m 內最近的球（js/fp-arms.js 讓手掌貼到球後面）
 const FPSB = { p: new THREE.Vector3(), r: 0 };
-function fpSpikeBall() {
+function fpSpikeBall(flip) {
   if (!(pose === 'swing' || pose === 'cock') || !walk.swing) return null;
   let best = null, bd = 1.6; for (const b of balls) { if (b.rest > 0.3 || !b.m.parent) continue; const d = b.m.position.distanceTo(camera.position); if (d < bd) { bd = d; best = b; } }
-  if (!best) return null; best.m.updateWorldMatrix(true, false); FPSB.p.setFromMatrixPosition(best.m.matrixWorld); FPSB.r = BALL_R * BALL_VIS; return FPSB;
+  if (!best) return null; best.m.updateWorldMatrix(true, false); FPSB.p.setFromMatrixPosition(best.m.matrixWorld); FPSB.r = BALL_R * BALL_VIS; if (flip) fpMirW(FPSB.p); return FPSB;
 }
 function fpBumpBall() {
   if (!(pose === 'bump' || pose === 'bumpHit') || !walk.recv) return null;   // 撲救也算（12-10）
@@ -612,14 +622,16 @@ function fpBumpLift() {
 function applyPose(dt, snap) {
   const fresh = hands.visible && !hands.userData.shown; hands.userData.shown = hands.visible;
   if (fresh && (pose === 'setPush' || pose === 'setBack')) { const p0 = pose; pose = 'set'; applyPose(0, true); pose = p0; }   // 手剛出現就是舉球：從額頭前的準備手型開始推，不要從拿球的位置慢慢飄過來
+  const flip = fpFlip(); hands.scale.x = 1;   // 左撇子：這裡也照右撇子算，最後再翻（fpRealArms 同一套）
   camera.updateMatrixWorld(true);
   const NP = fpNetPlane();
+  if (NP && flip) { _npW.set(NP.x, 0, NP.z); fpMirW(_npW); NP.x = _npW.x; NP.z = _npW.z; _npW.set(NP.nx, 0, NP.nz); fpMirW(_npW, true); NP.nx = _npW.x; NP.nz = _npW.z; }
   const P = POSE[pose] || POSE.hold, k = snap ? 1 : 1 - Math.exp(-dt * 18), CUP = fpSetCup(); FP_CUP.w = CUP ? CUP.w : 0; FP_CUP.ball = CUP ? CUP.ball : null; if (CUP) FP_CUP.open = CUP.open;
   for (const [arm, tgt0] of [[armL, P.L], [armR, P.R]]) {
     let tgt = CUP ? cupPose(tgt0, CUP, arm.side) : tgt0;
     // 拋球（2026-12-14 使用者「手沒有細節」）：飄球＝兩手從左右下方捧著球一起往上送；跳發＝左手掌心朝上托著球送。球離手後手腕往上撥（回到 POSE.toss／toss2）
     const two = pose === 'toss2', tossT = (two || (pose === 'toss' && arm.side < 0)) && walk.jserve && !walk.jserve.hit && walk.jserve.t < JS_REL + 0.02;
-    if (tossT) { hands.worldToLocal(_npO.copy(walk.jserve.ball.position)); const sx = arm.side;
+    if (tossT) { hands.worldToLocal(_npO.copy(walk.jserve.ball.position)); if (flip) _npO.x = -_npO.x; const sx = arm.side;
       tgt = two ? { ...tgt0, w: [_npO.x + sx * 0.115, _npO.y - 0.1, _npO.z + 0.07], e: [_npO.x + sx * 0.26, _npO.y - 0.46, _npO.z * 0.45], f: [-sx * 0.12, 0.3, -0.95], n: [-sx * 0.62, 0.74, -0.25], c: 0.35 }
         : { ...tgt0, w: [_npO.x - 0.02, _npO.y - 0.145, _npO.z + 0.085], e: [_npO.x - 0.16, _npO.y - 0.5, _npO.z * 0.45], f: [0.06, 0.12, -0.99], n: [0.05, 0.98, 0.15], c: 0.3 }; }
     if (!arm.cur || snap) arm.cur = { e: V3(tgt.e), w: V3(tgt.w), f: V3(tgt.f).normalize(), n: V3(tgt.n).normalize(), c: tgt.c };
@@ -663,6 +675,7 @@ function applyPose(dt, snap) {
     const tx0 = -arm.side * 0.04, tx1 = toC * 0.006, ty1 = arm.side < 0 ? 0.046 : 0.025;   // 下面那隻手（左手）的拇指要高過上面那隻手
     arm.th.position.set(tx0 + (tx1 - tx0) * tb, 0.004 + (ty1 - 0.004) * tb, 0.026 + 0.012 * tb); arm.th.rotation.set(-c.c * 0.6 * (1 - tb) + 0.1 * tb - 0.35 * c.ts, -arm.side * (0.85 + 0.75 * c.ts) * (1 - tb), 0); arm.th.userData.j.rotation.x = -c.c * 0.5 * (1 - tb) - 0.25 * c.ts;
   }
+  if (flip) { hands.scale.x = -1; hands.updateMatrixWorld(true); }
 }
 const skill = { mode: null, h: 0, v: 0, n: 0, best: 0, since: 9, kick: 0, dip: 0 };
 const SKV = { set: 4.2, bump: 5.0 };
@@ -1130,7 +1143,7 @@ function startJumpServe() {
   let appr = 1.15; const zs = VM.on ? vbServeSide() : null;
   if (zs) { const [lx0] = toLocalOf(zs.c, walk.x, walk.z), [lx1] = toLocalOf(zs.c, walk.x + fwd.x, walk.z + fwd.z), dl = (lx1 - lx0) * zs.sg; if (dl < -0.05) appr = clamp((lx0 * zs.sg - 9.12) / -dl, 0, 1.15); }
   const VY = 4.5, tA = JS_UP + VY / JUMP_G, drift = 0.55 * (VY / JUMP_G), fx = fwd.x, fz = fwd.z, ox = walk.x + fx * (appr + drift), oz = walk.z + fz * (appr + drift);
-  const hand = new THREE.Vector3(ox + fx * 0.35 - fz * 0.12, EYE + 0.75 + (VY * VY) / (2 * JUMP_G) - 0.05, oz + fz * 0.35 + fx * 0.12);
+  const hand = new THREE.Vector3(ox + fx * 0.35 - fz * vbHandX(true), EYE + 0.75 + (VY * VY) / (2 * JUMP_G) - 0.05, oz + fz * 0.35 + fx * vbHandX(true));
   // 2026-11-25 照預覽頁：左手先把球帶到身體中線、往正上方高高拋出去（JS_REL 秒出手），拋完看球才助跑
   const rel = new THREE.Vector3(walk.x + fx * 0.28, EYE + 0.5, walk.z + fz * 0.28), tF = tA - JS_REL;
   const v0 = new THREE.Vector3((hand.x - rel.x) / tF, (hand.y - rel.y + 4.9 * tF * tF) / tF, (hand.z - rel.z) / tF);
@@ -1168,15 +1181,15 @@ function updateJumpServe(dt) {
     if (seg && !walk.air && !s.free) { const sp = (s.appr / 1.15) * seg[2] / (seg[1] - seg[0]), [nx, nz] = collide(walk.x + s.fwd.x * sp * dt, walk.z + s.fwd.z * sp * dt); walk.x = nx; walk.z = nz; vbServeZone(); }   // 助跑（距離已經算好，不會超過底線）
     if (!s.free && !s.jumped && t >= JS_UP) { s.jumped = true; walk.air = { y: 0, vy: s.vy, vx: s.fwd.x * 0.55, vz: s.fwd.z * 0.55, block: false, serve: true, t: 0 }; staPay('jserve'); if (walk.chargeArm) { const k2 = walk.chargeArm; walk.chargeArm = null; vbChargeStart(k2); } }
     // 視角（2026-12-02 使用者）：球拋起來就抬頭看球；跳到快到擊球點（剩 0.32 秒）時視線拉回前方。落點在開始時已算好（s.aim），轉視角不影響
-    { const left = s.tA - t, back = s.free ? walk.air && s.v0.y - 9.8 * tf < 0 && b.position.y - vbHand().y < 1.0 : left < 0.32;
+    { const left = s.tA - t, back = s.free ? walk.air && s.v0.y - 9.8 * tf < 0 && b.position.y - vbHand(true).y < 1.0 : left < 0.32;
       const look = back ? 0.12 : Math.max(0.1, Math.min(1.05, Math.atan2(b.position.y - camera.position.y, Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z))));
       walk.pitch += (look - walk.pitch) * (1 - Math.exp(-dt * (back ? 9 : tf < 0 ? 3 : 6))); }
     // 第一人稱的手（2026-12-06 使用者）：拋球 → 手放下助跑 → 起跳前兩手往後擺 → 起跳往上甩 → 空中拉弓；蓄力、揮臂中不改
     if (s.free) { if (!walk.charge && !walk.swing && !walk.air && !walk.jumpPrep) { if (t < JS_REL + 0.3) pose = s.spin ? 'toss' : 'toss2'; else { pose = 'hold'; hands.visible = false; } } }   // 拋完手放下，自己跑；起跳後擺臂、拉弓照平常
     else if (!walk.charge && !walk.swing) pose = walk.air ? (walk.air.t < 0.2 ? 'jumpUp' : 'cock') : t < JS_REL + 0.3 ? 'toss' : 'jumpBack';
     // 時機提示：球進到手邊就發亮
-    const near = (walk.air || s.free) && tf > 0 && b.position.distanceTo(vbHand()) < 0.7 && !srvGndHigh(b, vbHand()); b.material = near ? ballHot : ballMat;
-    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(vbHand()) <= 1.0 && !srvGndHigh(b, vbHand())) { const tp = s.pend.type, pc = s.pend.chg; s.early = s.t - s.pend.t; s.pend = null; jumpServeHit(tp, pc); return; } if (s.t - s.pend.t > (walk.air ? 0.5 : 0.9)) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
+    const near = (walk.air || s.free) && tf > 0 && b.position.distanceTo(vbHand(true)) < 0.7 && !srvGndHigh(b, vbHand(true)); b.material = near ? ballHot : ballMat;
+    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(vbHand(true)) <= 1.0 && !srvGndHigh(b, vbHand(true))) { const tp = s.pend.type, pc = s.pend.chg; s.early = s.t - s.pend.t; s.pend = null; jumpServeHit(tp, pc); return; } if (s.t - s.pend.t > (walk.air ? 0.5 : 0.9)) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
     if (tf > 0 && b.position.y < 1.0) {   // 拋了沒打到：球掉下去，發球失誤
       b.material = ballMat; const ob = { m: b, v: new THREE.Vector3(s.v0.x, s.v0.y - 9.8 * tf, s.v0.z), rest: 0 }; b.userData.ball = ob; balls.push(ob);
       walk.jserve = null; hands.visible = false; pose = 'hold'; toast('拋了沒打到：發球失誤', 1600);
@@ -1192,7 +1205,7 @@ function updateJumpServe(dt) {
 function srvGndHigh(ball, H) { return ball.position.y > H.y + 0.05; }
 function jumpServeHit(type, chg = null) {
   const s = walk.jserve; if (!s || s.hit || s.swung || (!walk.air && !s.free) || s.t < JS_REL) return;
-  const H = vbHand(), d = s.ball.position.distanceTo(H);
+  const H = vbHand(true), d = s.ball.position.distanceTo(H);
   walk.swing = { t: 0, tip: false, done: true, doneT: 0, prev: null }; pose = 'swing'; hands.visible = true;   // 揮臂動作（12-10：站著打時手原本藏著，第一人稱揮臂看不到手）
   if (d > 1.1 || srvGndHigh(s.ball, H)) { if (!s.pend) s.pend = { type, t: s.t, chg }; return; }   // 按早了：先不算揮空，0.5 秒內球掉到手邊就自動打（站著打等球掉到手的高度，見 srvGndHigh）
   const q = clamp(1 - (Math.max(0, d - 0.3) / 0.8) * 0.65, 0.3, 1);

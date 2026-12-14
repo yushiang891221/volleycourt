@@ -817,13 +817,15 @@ export const PREVIEW_POSES = {
   ready: { name: '接球準備', sh: [[-0.62, 0.22], [-0.62, 0.22]], el: [0.95, 0.95], hip: [0.85, 0.85], kn: [1.3, 1.3], hab: [0.2, 0.2], sp: 0.58, tw: 0 },
   bump: { name: '低手接球', sh: [[-0.98, -0.14], [-0.98, -0.14]], el: [0.02, 0.02], hip: [0.92, 0.92], kn: [1.42, 1.42], hab: [0.2, 0.2], sp: 0.55, tw: 0 },
   setReady: { name: '舉球', sh: [[-2.55, 0.45], [-2.55, 0.45]], el: [1.75, 1.75], hip: [0.38, 0.3], kn: [0.68, 0.55], hab: [0.08, 0.08], sp: -0.04, tw: 0 },
-  airUp: { name: '扣球拉弓', sh: [[-2.6, 0.75], [-2.75, 0.12]], el: [2.15, 0.22], hip: [-0.18, 0.12], kn: [1.3, 0.95], sp: -0.42, tw: 0.45 },
-  spikeHit: { name: '扣球', sh: [[-3.0, 0.1], [-0.85, 0.3]], el: [0.05, 1.3], hip: [0.5, 0.32], kn: [0.8, 0.6], sp: 0.34, tw: -0.28, shy: [0.1, 0] },
+  airUp: { name: '扣球拉弓', hd: 1, sh: [[-2.6, 0.75], [-2.75, 0.12]], el: [2.15, 0.22], hip: [-0.18, 0.12], kn: [1.3, 0.95], sp: -0.42, tw: 0.45 },
+  spikeHit: { name: '扣球', hd: 1, sh: [[-3.0, 0.1], [-0.85, 0.3]], el: [0.05, 1.3], hip: [0.5, 0.32], kn: [0.8, 0.6], sp: 0.34, tw: -0.28, shy: [0.1, 0] },
   block: { name: '攔網', sh: [[-2.78, 0.08], [-2.78, 0.08]], el: [0.05, 0.05], hip: [0.12, 0.12], kn: [0.3, 0.3], sp: 0.08, tw: 0, shy: [0.08, 0.08] },
-  serveToss: { name: '發球', sh: [[-2.4, 0.6], [-2.9, 0.1]], el: [1.9, 0.1], hip: [0.05, 0.25], kn: [0.12, 0.3], sp: -0.12, tw: 0.35 },
+  serveToss: { name: '發球', hd: 1, sh: [[-2.4, 0.6], [-2.9, 0.1]], el: [1.9, 0.1], hip: [0.05, 0.25], kn: [0.12, 0.3], sp: -0.12, tw: 0.35 },
 };
-// 跟 avDrive 靜止時一樣的套法（只給預覽用）
-export function applyStaticPose(av, P) {
+// 跟 avDrive 靜止時一樣的套法（只給預覽用）；hd＝有分慣用手的動作，left＝左撇子：左右對調
+export function applyStaticPose(av, P0, left = 0) {
+  const sw = (a) => a && [a[1], a[0]], P = left && P0.hd ? { ...P0, sh: sw(P0.sh), el: sw(P0.el), hip: sw(P0.hip), kn: sw(P0.kn), hab: sw(P0.hab), shy: sw(P0.shy), tw: -(P0.tw || 0) } : P0;
+  av.left = !!left;
   const ext = [0, 0];
   for (let i = 0; i < 2; i++) {
     const sx = i === 0 ? -1 : 1, a = av.arms[i], h = av.legs[i], kn = av.knees[i], hab = (P.hab || [0, 0])[i];

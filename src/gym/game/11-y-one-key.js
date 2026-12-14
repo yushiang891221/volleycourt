@@ -35,7 +35,7 @@ function okSpike(b, C, back) {   // 扣球：站哪裡、還有幾秒該按（�
   const J = okJump(), p = vbTruePos(b), pr = vbPredict(p, b.v, J.hand) || vbPredict(p, b.v, 2.75); if (!pr) return null;
   const [lx] = toLocalOf(C.c, pr.x, pr.z); if (Math.sign(lx) !== C.sg || (back && Math.abs(lx) < 2.9)) return null;
   const y = okNetYaw(C), fx = -Math.sin(y), fz = -Math.cos(y);
-  let gx = pr.x - fx * 0.35 + fz * 0.12, gz = pr.z - fz * 0.35 - fx * 0.12; const [glx, glz] = toLocalOf(C.c, gx, gz);
+  const hx = vbHandX(); let gx = pr.x - fx * 0.35 + fz * hx, gz = pr.z - fz * 0.35 - fx * hx; const [glx, glz] = toLocalOf(C.c, gx, gz);
   if (Math.abs(glx) < 0.6) [gx, gz] = toWorldOf(C.c, C.sg * 0.6, glz);   // 不要貼著網子跳（觸網）
   return { t: pr.t - J.up - 0.1, go: [gx, gz], x: pr.x, z: pr.z };
 }

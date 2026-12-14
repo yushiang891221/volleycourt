@@ -416,6 +416,9 @@ function renderMpList() {
 
 // 所有玩家與 AI 統一使用內建人形；通用造型工具保留給後續外觀系統。
 const myChar = () => (readLook() ? myLookCode() : normalizeLook(readLook()));   // 外觀＋裝備
+// 我是不是左撇子（2026-12-14，捏臉頁「慣用手」）：扣球、發球、拋球的手和打點左右相反；一格會問好幾次，半秒看一次外觀就好
+const MY_HAND = { t: -1e9, v: false };
+function myLeft() { const now = performance.now(); if (now - MY_HAND.t > 500) { MY_HAND.t = now; const R = decodeLook(myChar()).real; MY_HAND.v = !!(R && R.hand); } return MY_HAND.v; }
 // 卡通著色：三階明暗（亮、中、暗）；發光的部分不受光（會被泛光帶出光暈）
 const TOON_RAMP = (() => { const t = new THREE.DataTexture(new Uint8Array([88, 165, 220, 255]), 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const toonCache = new Map();
@@ -640,7 +643,7 @@ function makeAvatar(color, ch, team = -1, tj = null, soon = false) {   // tj＝�
   const kitArg = tj || teamKit(team), look = decodeLook(ch);
   const av = makeToyAvatar(look, kitArg);
   av.g.scale.setScalar(AV_SCALE);   // 遊戲裡整個人放大一點（維持 Q 版比例；捏臉畫面不放大）
-  av.gameKit = teamKit(team);
+  av.gameKit = teamKit(team); av.left = !!(look.real && look.real.hand);   // 左撇子：有分左右手的動作整個對調（avDrive）
   if (REAL_ON && soon) av.realSoon = attachRealSoon(av, look, kitArg, 1, () => avInScene(av), () => REAL_AVS.add(av));
   else if (REAL_ON && attachReal(av, look, kitArg, 1)) REAL_AVS.add(av);   // 新角色：公仔照舊在算（看不見），新角色每一格跟著它擺姿勢（js/avatar-real.js）
   return av;
@@ -716,7 +719,7 @@ function realStepBall(av) {
 }
 // 12-10 扣球：離揮臂那邊肩膀 1.3 m 內最近的球（只動畫面：手伸到球上）
 function realSpikeBall(av) {
-  if (!av.arms) return null; av.arms[0].getWorldPosition(RB_S);
+  if (!av.arms) return null; av.arms[av.left ? 1 : 0].getWorldPosition(RB_S);
   let best = null, bd = 1.3;
   for (const m of LIVE_BALLS) { if (!m.parent || !ballShown(m) || m.userData.held) continue; m.updateWorldMatrix(true, false); RB_P.setFromMatrixPosition(m.matrixWorld); const d = RB_P.distanceTo(RB_S); if (d < bd) { bd = d; best = (av._sbv || (av._sbv = new THREE.Vector3())).copy(RB_P); } }
   return best;
@@ -843,12 +846,14 @@ const AVP = {
 };
 // 會碰到球的姿勢：球靠近時手臂自動伸過去（avTouch）。spike＝右手、set＝雙手、bump＝雙手前臂、block＝雙手
 for (const [k, t] of Object.entries({ setReady: 'set', setPush: 'set', setBack: 'set', setBackReady: 'set', bump: 'bump', bumpStand: 'bump', bumpHit: 'bump', airUp: 'spike', spikeElbow: 'spike', spikeHit: 'spike', block: 'block' })) AVP[k].touch = t;
+// 有分慣用手的動作（2026-12-14 使用者：可以選左撇子，身體轉向也要不一樣）：表裡都是右撇子的樣子，左撇子在 avDrive 整個左右對調
+for (const k of ['approach', 'takeoff', 'airUp', 'spikeElbow', 'spikeHit', 'spikeFollow', 'jsPrep', 'jsToss', 'jsWatch', 'jsShufR', 'jsShufL', 'jsStepL', 'jsStepR', 'tossDip', 'serveToss']) AVP[k].hd = 1;
 function avMix(a, b, t) {
   t = clamp(t, 0, 1); const L = (x, y) => x + (y - x) * t, ha = a.hab || [0, 0], hb = b.hab || [0, 0];
-  return { sh: [0, 1].map((i) => [L(a.sh[i][0], b.sh[i][0]), L(a.sh[i][1], b.sh[i][1])]), el: [0, 1].map((i) => L(a.el[i], b.el[i])), hip: [0, 1].map((i) => L(a.hip[i], b.hip[i])), kn: [0, 1].map((i) => L(a.kn[i], b.kn[i])), hab: [0, 1].map((i) => L(ha[i], hb[i])), shr: [0, 1].map((i) => L(a.shr?.[i] || 0, b.shr?.[i] || 0)), ankle: [0, 1].map(i => L(a.ankle?.[i] || 0, b.ankle?.[i] || 0)), head: [0, 1].map(i => L(a.head?.[i] || 0, b.head?.[i] || 0)), lean: L(a.lean || 0, b.lean || 0), sp: L(a.sp, b.sp), tw: L(a.tw || 0, b.tw || 0), arm: L(a.arm ?? 1, b.arm ?? 1), gait: L(a.gait ?? 1, b.gait ?? 1), shy: [0, 1].map((i) => L((a.shy || [0, 0])[i], (b.shy || [0, 0])[i])), touch: t < 0.5 ? a.touch || b.touch : b.touch || a.touch };
+  return { sh: [0, 1].map((i) => [L(a.sh[i][0], b.sh[i][0]), L(a.sh[i][1], b.sh[i][1])]), el: [0, 1].map((i) => L(a.el[i], b.el[i])), hip: [0, 1].map((i) => L(a.hip[i], b.hip[i])), kn: [0, 1].map((i) => L(a.kn[i], b.kn[i])), hab: [0, 1].map((i) => L(ha[i], hb[i])), shr: [0, 1].map((i) => L(a.shr?.[i] || 0, b.shr?.[i] || 0)), ankle: [0, 1].map(i => L(a.ankle?.[i] || 0, b.ankle?.[i] || 0)), head: [0, 1].map(i => L(a.head?.[i] || 0, b.head?.[i] || 0)), lean: L(a.lean || 0, b.lean || 0), sp: L(a.sp, b.sp), tw: L(a.tw || 0, b.tw || 0), arm: L(a.arm ?? 1, b.arm ?? 1), gait: L(a.gait ?? 1, b.gait ?? 1), shy: [0, 1].map((i) => L((a.shy || [0, 0])[i], (b.shy || [0, 0])[i])), touch: t < 0.5 ? a.touch || b.touch : b.touch || a.touch, hd: a.hd || b.hd };
 }
 // 左右對調的姿勢（往左撲＝往右撲的鏡像）
-const AVP_MIR = new Map();
+const AVP_MIR = new WeakMap();   // WeakMap：混出來的姿勢每一格都是新的，不能一直留著
 // 拋球整套動作：t＝開始拋了幾秒、rel＝球離手的時間、two＝雙手（飄球）。自己第三人稱、別人、電腦、重播都用這個
 function avTossPose(t, rel, two) {
   const A = two ? AVP.toss2Dip : AVP.tossDip, B = two ? AVP.toss2Up : AVP.jsToss, C = two ? AVP.idle : AVP.jsWatch, s = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -858,7 +863,7 @@ function avTossPose(t, rel, two) {
 }
 // 拋球時托球的手：球離手前手掌貼在球下面，離手後 0.12 秒放開（js/avatar-real.js tossOnBall）。b＝球的 mesh
 function avTossHand(av, b, t, rel, two) { av._toB = b && t < rel + 0.12 ? { p: b.position, two, w: t < rel ? clamp(t / 0.08, 0, 1) : 1 - (t - rel) / 0.12 } : null; }
-function avMirror(P) { if (AVP_MIR.has(P)) return AVP_MIR.get(P); const sw = (a) => (a ? [a[1], a[0]] : a), M = { ...P, sh: sw(P.sh), el: sw(P.el), hip: sw(P.hip), kn: sw(P.kn), hab: sw(P.hab), tw: -(P.tw || 0) }; AVP_MIR.set(P, M); return M; }
+function avMirror(P) { if (AVP_MIR.has(P)) return AVP_MIR.get(P); const sw = (a) => (a ? [a[1], a[0]] : a), M = { ...P, sh: sw(P.sh), el: sw(P.el), hip: sw(P.hip), kn: sw(P.kn), hab: sw(P.hab), shr: sw(P.shr), shy: sw(P.shy), ankle: sw(P.ankle), head: P.head && [P.head[0], -P.head[1]], lean: -(P.lean || 0), tw: -(P.tw || 0) }; AVP_MIR.set(P, M); return M; }
 // 撲救的姿勢：dir＝撲出去的方向（自己身體的角度：0＝正前方、−π/2＝右手邊、π/2＝左手邊）；down＝已經倒在地上
 const DIVE_D = [0, -Math.PI / 2, Math.PI / 2];
 // 撲救動作的關鍵格（照實際影片）：[秒, 髖往撲的方向移多少, 髖多高, 往前倒（弧度）, 往撲的那側倒（弧度）, 姿勢]；中間平滑接
@@ -960,6 +965,7 @@ function avGroundPts(av) {
 }
 function avDrive(av, P, k, sp = 0, air = false) {
   if (!av.rig) return;
+  if (av.left && P.hd) P = avMirror(P);
   av._emo = P.emo || null;   /* 炫技中（新角色手不穿身體） */
   const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (av._t || now - 16)) / 1000)); av._t = now;
   // 撲救（av.fall＝{a 0～1, d 方向, t 撲出去幾秒}）：姿勢照時間換（avDiveAnim）；沒給 t 就自己計時
@@ -1056,7 +1062,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
 }
 // A3 撞擊回饋（2026-11-19）：碰到球那一下身體先吃到力（立刻、0.1 秒內退掉），手鎖在球上（0.08～0.12 秒）放開後手臂接著做跟隨動作；
 //   球越快力道越大。扣球＝上身往前收、手往下甩；接球＝重球把手壓低、膝蓋緩衝，接著手往上送；舉球＝手肘先吃一下再推出去；攔網＝手和上身被往後推
-function avKick(av, kind, speed, now) { if (!av || !['spike', 'bump', 'set', 'block'].includes(kind)) return; av._kick = { kind, t0: now, amp: clamp(speed / 18, 0.35, 1), arms: (TCH_CFG[kind] && TCH_CFG[kind].arms) || [0, 1] }; }
+function avKick(av, kind, speed, now) { if (!av || !['spike', 'bump', 'set', 'block'].includes(kind)) return; av._kick = { kind, t0: now, amp: clamp(speed / 18, 0.35, 1), arms: (TCH_CFG[kind] && tchArms(av, kind)) || [0, 1] }; }
 function avKickApply(av, now) {
   const K = av._kick; if (!K) return;
   const t = (now - K.t0) / 1000; if (t > 0.5) { av._kick = null; return; }
@@ -1081,6 +1087,7 @@ function avKickApply(av, now) {
 //   只動畫面（ballPullOn），物理和判定不變
 const TCH = { S: new THREE.Vector3(), M: new THREE.Vector3(), E: new THREE.Vector3(), H: new THREE.Vector3(), F: new THREE.Vector3(), T: new THREE.Vector3(), B: new THREE.Vector3(), Bb: new THREE.Vector3(), n: new THREE.Vector3(), r: new THREE.Vector3(), g: new THREE.Vector3(), P: new THREE.Vector3(), V: new THREE.Vector3(), q: new THREE.Quaternion(), qw: new THREE.Quaternion(), qp: new THREE.Quaternion(), UP: new THREE.Vector3(0, 1, 0) };
 const TCH_CFG = { spike: { arms: [0], band: 0.45, bend: true, maxBend: 0.45 }, set: { arms: [0, 1], band: 0.7, bend: true }, bump: { arms: [0, 1], band: 0.7, bend: false }, block: { arms: [0, 1], band: 0.5, bend: false }, reach: { arms: null, band: 0.4, bend: true, maxBend: 0.6 } };
+const TCH_LEFT = [1], tchArms = (av, kind) => (kind === 'spike' && av.left ? TCH_LEFT : TCH_CFG[kind].arms);   // 左撇子用左手扣
 const HIT_LOCK = { spike: [0.22, 0], block: [0.18, 0], set: [0.2, 0], bump: [0.2, 0], reach: [0.18, 0] };   // 擊球後畫面上的球從手上接回真正飛行路線要多久（秒）、前面幾成完全貼著。2026-11-19 使用者回報球在空中折一下、舉球卡一下：以前 0.08～0.12 秒、舉球先貼一下，手和球差 0.5 m 時接回去會看到明顯轉折 → 不貼、拉長、頭尾平滑
 function ballShown(m) { for (let o = m; o; o = o.parent) { if (!o.visible) return false; if (o === scene) return true; } return false; }
 // 手臂末端（碰球的點）：手掌＝手腕再往外 5 cm；前臂＝手肘到手腕 6 成的地方（不管哪種骨架都用世界座標算）
@@ -1092,7 +1099,7 @@ function avReachTo(av, kind, B, w) {
   avShoulders(av);
   TCH.r.setFromMatrixColumn(av.g.matrixWorld, 0).normalize().negate();   // 人物的右手邊（arms[0] 在 -x 那側）
   TCH.n.copy(B).sub(TCH.M).normalize();
-  let arms = C.arms;
+  let arms = tchArms(av, kind);
   if (!arms) { av.arms[0].getWorldPosition(TCH.S); const d0 = TCH.S.distanceTo(B); av.arms[1].getWorldPosition(TCH.S); arms = [d0 <= TCH.S.distanceTo(B) ? 0 : 1]; }
   TCH.P.set(0, 0, 0);
   for (const i of arms) {

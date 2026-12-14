@@ -1581,7 +1581,7 @@ export function driveReal(av, dt) {
   }
   // 4a2. 攔網、扣球的手掌朝前（2026-11-25 使用者：攔網兩手掌朝內對著彼此、揮臂手掌朝左；要朝網子／朝球）
   //   照身體面對的方向（不跟著上身轉）；手臂舉越高越照這個方向，手放下來就照姿勢本身
-  { const face = tk === 'block' ? { l: 1, r: 1 } : tk === 'spike' ? { r: 1 } : null, fw = R.faceW = (R.faceW || 0) + ((face ? 1 : 0) - (R.faceW || 0)) * Math.min(1, dt * 14);
+  { const face = tk === 'block' ? { l: 1, r: 1 } : tk === 'spike' ? (av.left ? { l: 1 } : { r: 1 }) : null, fw = R.faceW = (R.faceW || 0) + ((face ? 1 : 0) - (R.faceW || 0)) * Math.min(1, dt * 14);
     if (fw > 0.01 && (face || R.faceLast)) { if (face) R.faceLast = face; const F0 = R.faceLast;
       const gq2 = av.g.getWorldQuaternion(new THREE.Quaternion());
       for (const sd of ['l', 'r']) { if (!F0[sd]) continue;
@@ -1646,13 +1646,13 @@ const BUMP_ARM_R = 0.035;
 // 12-10 使用者「扣球手有沒有真的碰到球」：揮臂動作照時間播，碰球那一格手常常還在頭後面（實測手離球 25～80 cm）。
 //   扣球時球進到揮臂那邊肩膀 1.3 m 內：手腕直接伸到球的表皮（掌心貼球）；手臂伸直還差的高度，人在空中往上補（最多 0.35 m）。只動畫面，判定、球路不變
 function spikeOnBall(av, R, dt, ds, gs, jy) {
-  const bb = av._sball, B = R.B, S = wpos(B.upperarm_r);
+  const bb = av._sball, B = R.B, sd = av.left ? 'l' : 'r', UP = B['upperarm_' + sd], LO = B['lowerarm_' + sd], HA = B['hand_' + sd], S = wpos(UP);   // sd＝慣用手
   const srv = !!av._srvBall;   // 12-10 發球（拋球中、打出去那一下）：手先舉到拋起來的球那邊，站著也可以墊腳往上 0.15 m
   let k = 0; if (bb && srv) k = 1; else if (bb && av._tk === 'spike') k = Math.max(0, Math.min(1, (1.3 - bb.distanceTo(S)) / 0.35));
   R.skW = (R.skW || 0) + (k - (R.skW || 0)) * Math.min(1, dt * (k > (R.skW || 0) ? 30 : 8));
   const sh = new THREE.Vector3();   // 手臂伸直還差的部分：人在空中往球那邊補（往上最多 0.45 m、水平最多 0.35 m）
   if (bb && R.skW > 0.01 && (jy > 0.05 || srv)) {
-    const Lr = (S.distanceTo(wpos(B.lowerarm_r)) + wpos(B.lowerarm_r).distanceTo(wpos(B.hand_r))) * 0.99, Rv = (av._bballR || 0.105) + 0.07 * ds;
+    const Lr = (S.distanceTo(wpos(LO)) + wpos(LO).distanceTo(wpos(HA))) * 0.99, Rv = (av._bballR || 0.105) + 0.07 * ds;
     const D = bb.clone().sub(S), dl = D.length() - Rv - Lr;
     if (dl > 0) { sh.copy(D).setLength(dl); const ground = jy <= 0.05, uM = ground ? 0.15 : 0.45, hM = ground ? 0.15 : 0.35; sh.y = Math.max(0, Math.min(uM, sh.y)); const hl = Math.hypot(sh.x, sh.z); if (hl > hM) { sh.x *= hM / hl; sh.z *= hM / hl; } sh.multiplyScalar(Math.min(1, R.skW * 1.5)); }
   }
@@ -1660,24 +1660,24 @@ function spikeOnBall(av, R, dt, ds, gs, jy) {
   if (R.skUp > 0.002) { const pw = R.root.getWorldPosition(new THREE.Vector3()).add(sv); R.root.position.copy(R.root.parent.worldToLocal(pw)); R.root.updateMatrixWorld(true); }
   if (!bb || R.skW < 0.01) return;
   //   掌心貼在球的後上方、朝球要飛的方向（身體前方往下），手指順著手臂；以前用揮臂姿勢原本的手腕方向，碰到球的是彎著的手背（12-10 實拍）
-  const S2 = wpos(B.upperarm_r), Rb = av._bballR || 0.105, fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
+  const S2 = wpos(UP), Rb = av._bballR || 0.105, fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
   const hit = fwd.clone().add(new THREE.Vector3(0, srv ? -0.1 : -0.45, 0)).normalize(), Pc = bb.clone().addScaledVector(hit, -(Rb + 0.015 * ds));
   const f = Pc.clone().sub(S2).normalize(), Wt = Pc.clone().addScaledVector(f, -0.085 * ds);
-  const up0 = B.upperarm_r, lo0 = B.lowerarm_r, hq = B.hand_r.getWorldQuaternion(new THREE.Quaternion()), q0 = [up0.quaternion.clone(), lo0.quaternion.clone()];
-  ikArm(B, 'r', Wt, wpos(B.lowerarm_r).add(new THREE.Vector3(0, -0.15, 0)));
+  const up0 = UP, lo0 = LO, hq = HA.getWorldQuaternion(new THREE.Quaternion()), q0 = [up0.quaternion.clone(), lo0.quaternion.clone()];
+  ikArm(B, sd, Wt, wpos(LO).add(new THREE.Vector3(0, -0.15, 0)));
   up0.quaternion.slerpQuaternions(q0[0], up0.quaternion.clone(), R.skW); lo0.quaternion.slerpQuaternions(q0[1], lo0.quaternion.clone(), R.skW);
   up0.updateMatrixWorld(true);
-  const Rr = R.T.handRest && R.T.handRest.r; if (!Rr) { setWorldQ(B.hand_r, hq); return; }
-  const fa = wpos(B.hand_r).sub(wpos(B.lowerarm_r)).normalize().lerp(f, 0.5).normalize(), nt = hit.clone().addScaledVector(fa, -hit.dot(fa)).normalize();
+  const Rr = R.T.handRest && R.T.handRest[sd]; if (!Rr) { setWorldQ(HA, hq); return; }
+  const fa = wpos(HA).sub(wpos(LO)).normalize().lerp(f, 0.5).normalize(), nt = hit.clone().addScaledVector(fa, -hit.dot(fa)).normalize();
   const mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(fa, nt, new THREE.Vector3().crossVectors(fa, nt));
   const want = new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose()));
-  setWorldQ(B.hand_r, hq.slerp(want, R.skW));
+  setWorldQ(HA, hq.slerp(want, R.skW));
 }
 // 2026-12-14 使用者「拋球的手沒有細節」：球離手前手掌貼在球下面跟著球走（單手＝左手掌心朝上；雙手＝兩手從左右下方捧著），離手後放開。av._toB＝07-net.js avTossHand。只動畫面
 function tossOnBall(av, R, dt, ds) {
   const T0 = av._toB, B = R.B; if (!T0 || !T0.w || !B.hand_l) return;
   const bb = T0.p, Rb = av._bballR || 0.105, gq = av.g.getWorldQuaternion(new THREE.Quaternion()), fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(gq).setY(0).normalize(), left = new THREE.Vector3(1, 0, 0).applyQuaternion(gq).setY(0).normalize();
-  for (const sd of T0.two ? ['l', 'r'] : ['l']) {
+  for (const sd of T0.two ? ['l', 'r'] : av.left ? ['r'] : ['l']) {   // 左撇子用右手拋
     const sx = sd === 'l' ? 1 : -1, n = T0.two ? new THREE.Vector3(0, 0.78, 0).addScaledVector(left, -sx * 0.6).addScaledVector(fwd, 0.18).normalize() : new THREE.Vector3(0, 1, 0).addScaledVector(fwd, 0.1).normalize();   // 掌心朝哪邊（往球心）
     const f = fwd.clone().addScaledVector(left, -sx * 0.12); f.y += 0.15; f.addScaledVector(n, -f.dot(n)).normalize();
     const Wt = bb.clone().addScaledVector(n, -(Rb + 0.02 * ds)).addScaledVector(f, -0.085 * ds), up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd];
