@@ -94,9 +94,8 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   /* 12-14 使用者：iPhone 還沒到開始畫面就打橫，下方空一條。手機實測紀錄（430×932、動態島）：轉橫那一刻 iPhone 把直拿時上面的 59 算進來，
      網頁從 430 縮成 371；0.5 秒後那 59 收回去了，高度卻沒還回來，之後一直是 371。
      → 橫拿時發現變矮，就在 viewport 直接寫死螢幕的寬高，0.1 秒內回到 430、畫面不會跳，並一直保持；轉回直的才還原。
-     （「viewport-fit 關掉再打開」也會好，但中間大小跳三次、會閃，別再用）先只在測試站，真機確認後拿掉 TALL_ON 的網址判斷 */
-  const TALL_ON = /^private-test\./.test(location.hostname) || local;
-  const iph = TALL_ON && !!vp && !embedded && navigator.standalone === true && /iPhone/.test(ua), VP0 = vp ? vp.getAttribute('content') : '';
+     （「viewport-fit 關掉再打開」也會好，但中間大小跳三次、會閃，別再用）使用者 12-14 真機確認好了 */
+  const iph = !!vp && !embedded && navigator.standalone === true && /iPhone/.test(ua), VP0 = vp ? vp.getAttribute('content') : '';
   const scrH = () => Math.min(screen.width, screen.height), typing = () => { const a = document.activeElement; return !!a && (a.matches('input, textarea') || a.isContentEditable); };
   let tall = false, tallTimer = 0;
   const tallStep = () => {
@@ -108,7 +107,6 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   };
   const tallWatch = () => { tallStep(); clearInterval(tallTimer); const t0 = performance.now(); tallTimer = setInterval(() => { tallStep(); if (performance.now() - t0 > 5000) clearInterval(tallTimer); }, 30); };
   if (iph) { tallWatch(); addEventListener('orientationchange', tallWatch); addEventListener('pageshow', tallWatch); addEventListener('resize', tallStep); }
-  if (iph && fitW && !local) document.write('<script src="js/view-probe.js"><\/script>');   // 暫時：還是不對才會在畫面上寫出紀錄
   // 大廳：整個畫面等比縮進手機（設計寬度 fitW，太矮的手機也照高度縮）
   if (fitW && (app || skip)) {   // 教學頁蓋著時不用縮
     de.classList.add('m-fit');
