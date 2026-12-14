@@ -788,9 +788,9 @@ const AVP = {
   // 12-14 使用者「修攻擊擺臂到躬身制空」：雙手由後 → 經過身體兩側往前 → 往上甩（avAirPose 照時間接），拉弓時肚子往前頂、大腿往後、小腿勾起來，在空中慢慢拉得更開
   swBack: { sh: [[0.95, 0.16], [0.95, 0.16]], el: [0.05, 0.05], hip: [0.5, 0.25], kn: [0.8, 0.6], hab: [0.06, 0.06], sp: 0.42, tw: 0, head: [-0.15, 0], arm: 0, gait: 0 },
   swLow: { sh: [[-0.35, 0.1], [-0.35, 0.1]], el: [0.1, 0.1], hip: [0.14, 0.04], kn: [0.28, 0.2], hab: [0.04, 0.04], sp: 0.16, tw: 0, head: [-0.2, 0], arm: 0, gait: 0 },
-  bowOpen: { sh: [[-2.35, 0.3], [-2.0, 1.0]], el: [0.9, 0.12], hip: [-0.22, -0.1], kn: [0.85, 0.6], hab: [0.05, 0.05], sp: -0.22, tw: -0.6, head: [-0.25, 0.55], arm: 0, gait: 0 },
-  airHang: { sh: [[-2.0, 0.12], [-0.8, 2.2]], el: [1.5, 0.08], hip: [-0.62, -0.4], kn: [1.75, 1.4], hab: [0.08, 0.06], sp: -0.58, tw: -1.4, head: [-0.1, 1.22], arm: 0, gait: 0 },
-  airUp: { sh: [[-2.0, 0.2], [-0.8, 2.1]], el: [1.45, 0.1],   /* 2026-11-25 使用者：右手別拉到頭後面，在右耳旁稍微後方一點 */ hip: [-0.45, -0.26], kn: [1.4, 1.05], hab: [0.07, 0.05], sp: -0.45, tw: -1.35, head: [-0.12, 1.2], arm: 0, gait: 0 },   /* 頭轉回來看前方的球（上身側身、臉朝網子） */   /* 2026-11-25 照預覽頁與使用者給的參考照：上身側身約 80°（右肩往後）、左手往斜上指著球、右手肘抬到肩膀高、前臂直立、手在頭後上方（不貼頭） */
+  bowOpen: { sh: [[-2.35, 0.3], [-2.0, 1.0]], el: [0.9, 0.12], hip: [-0.17, -0.17], kn: [0.75, 0.75], hab: [0.05, 0.05], sp: -0.22, tw: -0.6, head: [-0.25, 0.55], arm: 0, gait: 0 },
+  airHang: { sh: [[-2.0, 0.12], [-0.8, 2.2]], el: [1.5, 0.08], hip: [-0.52, -0.52], kn: [1.6, 1.6], hab: [0.07, 0.07], sp: -0.58, tw: -1.4, head: [-0.1, 1.22], arm: 0, gait: 0 },
+  airUp: { sh: [[-2.0, 0.2], [-0.8, 2.1]], el: [1.45, 0.1],   /* 2026-11-25 使用者：右手別拉到頭後面，在右耳旁稍微後方一點 */ hip: [-0.37, -0.37], kn: [1.25, 1.25], hab: [0.06, 0.06], sp: -0.45, tw: -1.35, head: [-0.12, 1.2], arm: 0, gait: 0 },   /* 頭轉回來看前方的球（上身側身、臉朝網子） */   /* 2026-11-25 照預覽頁與使用者給的參考照：上身側身約 80°（右肩往後）、左手往斜上指著球、右手肘抬到肩膀高、前臂直立、手在頭後上方（不貼頭） */
   spikeElbow: { sh: [[-2.75, 0.55], [-1.0, 0.7]], el: [2.05, 0.9], hip: [-0.35, -0.15], kn: [1.4, 1.1], hab: [0.06, 0.05], sp: -0.2, tw: -0.55, head: [-0.1, 0.55], arm: 0, gait: 0 },   // 揮臂第一段：上身轉回一半、手肘先往前上帶、前臂和手還留在頭後（蓄力），碰到球才甩出去   // 空中拉弓：身體往後彎成弓、右手肘拉高到耳後、左手指球、小腿往後收
   spikeHit: { sh: [[-3.0, 0.1], [-0.85, 0.3]], el: [0.05, 1.3], hip: [0.5, 0.32], kn: [0.8, 0.6], sp: 0.34, tw: 0.25, head: [0, -0.25],   /* 上身從側身一路轉回來再過頭一點＝甩出去；頭看前方 */ arm: 0, gait: 0, shy: [0.1, 0] },   // 擊球：收腹把弓放掉，右手在最高點往前下壓、左手收到腰
   spikeFollow: { sh: [[-0.4, -0.38], [-0.3, 0.28]], el: [0.4, 1.1], hip: [0.7, 0.5], kn: [1.0, 0.8], sp: 0.55, tw: 0.5, head: [0, -0.45], arm: 0, gait: 0.3 },   /* 2026-11-25 上身繼續往前轉（右肩往前） */   // 收手：手揮到身體另一側
@@ -852,13 +852,20 @@ const AVP = {
   rkSideFollow: { sh: [[-1.5, -0.6], [-0.6, 0.3]], el: [0.6, 0.9], hip: [0.5, 0.5], kn: [0.9, 0.9], sp: 0.3, tw: -0.6, arm: 0 },
 };
 // 12-14 使用者「躬身不夠久」：swUp＝手往上甩時身體就開始往後彎；airLead＝手肘往前帶時身體和腿還是弓的，碰到球才收
-AVP.swUp = { ...AVP.takeoff, hip: [-0.16, -0.08], kn: [0.6, 0.45], sp: -0.16, head: [-0.2, 0.2] };
-AVP.airLead = { ...AVP.spikeElbow, hip: [-0.55, -0.34], kn: [1.65, 1.3], sp: -0.4, tw: -0.7, head: [-0.1, 0.7] };
+AVP.swUp = { ...AVP.takeoff, hip: [-0.12, -0.12], kn: [0.52, 0.52], sp: -0.16, head: [-0.2, 0.2] };
+AVP.airLead = { ...AVP.spikeElbow, hip: [-0.46, -0.46], kn: [1.5, 1.5], hab: [0.07, 0.07], sp: -0.4, tw: -0.7, head: [-0.1, 0.7] };
+// 12-14 使用者「原地跳就是一般跳，不拉弓不躬身，可以用在跳舉；助跑跳得高才拉弓躬身」「躬身兩隻腳要一樣高」（上面 bowOpen～airHang 左右腳改成一樣）
+//   jpDip＝稍微蹲、jpUp＝雙手順勢抬到臉前、jpTop＝手停在胸前等球（隨時可以舉）；jpCock／jpLead＝原地跳起來又按攻擊：只抬手，身體和腿直的
+AVP.jpDip = { sh: [[0.4, 0.2], [0.4, 0.2]], el: [0.5, 0.5], hip: [0.55, 0.55], kn: [0.95, 0.95], hab: [0.08, 0.08], sp: 0.26, tw: 0, arm: 0, gait: 0 };
+AVP.jpUp = { sh: [[-1.35, 0.22], [-1.35, 0.22]], el: [1.0, 1.0], hip: [0.06, 0.06], kn: [0.14, 0.14], hab: [0.05, 0.05], sp: 0.02, tw: 0, arm: 0, gait: 0 };
+AVP.jpTop = { sh: [[-1.05, 0.3], [-1.05, 0.3]], el: [1.35, 1.35], hip: [0.14, 0.14], kn: [0.34, 0.34], hab: [0.06, 0.06], sp: 0.04, tw: 0, arm: 0, gait: 0 };
+AVP.jpCock = { ...AVP.airUp, hip: [0.04, 0.04], kn: [0.28, 0.28], hab: [0.06, 0.06], sp: -0.1 };
+AVP.jpLead = { ...AVP.spikeElbow, hip: [0.04, 0.04], kn: [0.28, 0.28], hab: [0.06, 0.06], sp: -0.06 };
 AVP.gndUp = { ...AVP.airUp, hip: [-0.18, 0.12], kn: [1.3, 0.95], hab: [0, 0], sp: -0.3 };   // 站在地上拉弓（教練、沒跳就揮）：腿不往後勾，跟以前一樣
 // 會碰到球的姿勢：球靠近時手臂自動伸過去（avTouch）。spike＝右手、set＝雙手、bump＝雙手前臂、block＝雙手
-for (const [k, t] of Object.entries({ setReady: 'set', setPush: 'set', setBack: 'set', setBackReady: 'set', bump: 'bump', bumpStand: 'bump', bumpHit: 'bump', airUp: 'spike', gndUp: 'spike', airHang: 'spike', airLead: 'spike', spikeElbow: 'spike', spikeHit: 'spike', block: 'block' })) AVP[k].touch = t;
+for (const [k, t] of Object.entries({ setReady: 'set', setPush: 'set', setBack: 'set', setBackReady: 'set', bump: 'bump', bumpStand: 'bump', bumpHit: 'bump', airUp: 'spike', gndUp: 'spike', airHang: 'spike', airLead: 'spike', jpCock: 'spike', jpLead: 'spike', spikeElbow: 'spike', spikeHit: 'spike', block: 'block' })) AVP[k].touch = t;
 // 有分慣用手的動作（2026-12-14 使用者：可以選左撇子，身體轉向也要不一樣）：表裡都是右撇子的樣子，左撇子在 avDrive 整個左右對調
-for (const k of ['approach', 'takeoff', 'swBack', 'swLow', 'swUp', 'airLead', 'bowOpen', 'airHang', 'airUp', 'gndUp', 'spikeElbow', 'spikeHit', 'spikeFollow', 'jsPrep', 'jsToss', 'jsWatch', 'jsShufR', 'jsShufL', 'jsStepL', 'jsStepR', 'tossDip', 'serveToss']) AVP[k].hd = 1;
+for (const k of ['approach', 'takeoff', 'swBack', 'swLow', 'swUp', 'airLead', 'jpCock', 'jpLead', 'bowOpen', 'airHang', 'airUp', 'gndUp', 'spikeElbow', 'spikeHit', 'spikeFollow', 'jsPrep', 'jsToss', 'jsWatch', 'jsShufR', 'jsShufL', 'jsStepL', 'jsStepR', 'tossDip', 'serveToss']) AVP[k].hd = 1;
 function avMix(a, b, t) {
   t = clamp(t, 0, 1); const L = (x, y) => x + (y - x) * t, ha = a.hab || [0, 0], hb = b.hab || [0, 0];
   return { sh: [0, 1].map((i) => [L(a.sh[i][0], b.sh[i][0]), L(a.sh[i][1], b.sh[i][1])]), el: [0, 1].map((i) => L(a.el[i], b.el[i])), hip: [0, 1].map((i) => L(a.hip[i], b.hip[i])), kn: [0, 1].map((i) => L(a.kn[i], b.kn[i])), hab: [0, 1].map((i) => L(ha[i], hb[i])), shr: [0, 1].map((i) => L(a.shr?.[i] || 0, b.shr?.[i] || 0)), ankle: [0, 1].map(i => L(a.ankle?.[i] || 0, b.ankle?.[i] || 0)), head: [0, 1].map(i => L(a.head?.[i] || 0, b.head?.[i] || 0)), lean: L(a.lean || 0, b.lean || 0), sp: L(a.sp, b.sp), tw: L(a.tw || 0, b.tw || 0), arm: L(a.arm ?? 1, b.arm ?? 1), gait: L(a.gait ?? 1, b.gait ?? 1), shy: [0, 1].map((i) => L((a.shy || [0, 0])[i], (b.shy || [0, 0])[i])), touch: t < 0.5 ? a.touch || b.touch : b.touch || a.touch, palm: (t < 0.5 ? a : b).palm, hd: a.hd || b.hd };
@@ -871,6 +878,8 @@ function avAirPose(t) {
   const [ta, a] = AIR_K[i], [tb, b] = AIR_K[i + 1], u = clamp((t - ta) / (tb - ta), 0, 1), P = avMix(AVP[a], AVP[b], i === 0 || i === AIR_K.length - 2 ? u * (2 - u) : u);
   P.kf = 1; return P;
 }
+// 原地跳（沒助跑）：t＝離地幾秒。自己、別人（動作代號 29）、重播都用這個
+function avJumpPose(t) { return t < 0.13 ? avMix(AVP.jpDip, AVP.jpUp, t / 0.13) : avMix(AVP.jpUp, AVP.jpTop, (t - 0.13) / 0.22); }
 // 左右對調的姿勢（往左撲＝往右撲的鏡像）
 const AVP_MIR = new WeakMap();   // WeakMap：混出來的姿勢每一格都是新的，不能一直留著
 // 拋球整套動作：t＝開始拋了幾秒、rel＝球離手的時間、two＝雙手（飄球）。自己第三人稱、別人、電腦、重播都用這個
@@ -1260,6 +1269,8 @@ function avPoseOf(code, t = 0.5, ready = false) {
     case 3: return t < 0.3 ? AVP.bumpHit : avMix(AVP.bumpHit, AVP.bump, (t - 0.3) / 0.5);
     case 4: return t < 0.05 ? avMix(AVP.spikeElbow, AVP.spikeHit, t / 0.05) : t < 0.12 ? AVP.spikeHit : avMix(AVP.spikeHit, AVP.spikeFollow, (t - 0.12) / 0.45);   /* 別人看到的你：手肘先帶一下再甩 */   // A3：t＝0 就是碰到球（以前先花 0.18 從舉手揮過來，手臂比球晚約 0.06 秒到）
     case 5: return avAirPose(t * 0.45);
+    case 29: return avJumpPose(t * 0.45);   // 原地跳（不拉弓）
+    case 30: return AVP.jpCock;   // 原地跳起來按攻擊：只抬手
     case 13: return AVP.approach;
     case 20: return AVP.setReady;   // 舉球前雙手先舉到額頭上方等球（AI 碰球前擺手，重播也照這個畫）
     case 21: return AVP.bump;       // 接球前先把前臂平台擺好
@@ -1796,7 +1807,7 @@ function emoPose(k, t) {
   if (k === 'taunt') { const w = Math.sin(t * 9); return { ...AVP.taunt, el: [1.3 + 0.45 * w, 1.3 + 0.45 * w] }; }   // 手掌朝上一勾一勾
   return AVP.hi5Up;
 }
-function myPoseCode() { if (walk.emote?.keyframes) return 0; if (walk.dive || walk.down > 0) { if (walk.diveFish === 'slip') return 24; /* 道具模式踩到香蕉：往後摔 */ const sn = Math.sin(walk.diveDir || 0); return walk.diveFish ? 10 : sn < 0 ? 11 : 12; } if (walk.emote && performance.now() < walk.emote.until) return { taunt: 16, slap: 15, gather: 17 }[walk.emote.k] || 14; if (window.__rkOn) { const P = RK.P[RK.my]; return P.swing ? (P.swing.over ? 7 : 8) : 6; } if (walk.air && walk.air.block) return 9; if (walk.spike) return walk.spike.hit ? 4 : walk.air ? 5 : 1; if (walk.serve) return walk.serve.hit ? 4 : 1; if (walk.swing) return walk.swing.done ? 4 : walk.air ? 5 : 4; if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && !walk.jumpPrep && walk.jserve.t < JS_REL + 0.4) return walk.jserve.spin ? 27 : 28; /* 拋球中：別人也看得到手勢 */   /* A3：真的碰到球才送扣球動作（以前一按就送，提早按的話別人先看到揮完的手） */ if (walk.ohQ) return 2; if (walk.air) return walk.air.swung && !walk.charge ? 4 : 5; if (walk.flash > 0 && pose === 'setBackOut') return 23; if (walk.setAim || walk.setQ?.manual) return walk.setAim?.back || walk.setQ?.manual?.back ? 22 : 20; if (walk.setQ) return 2; if (walk.recv) return walk.crouch ? 3 : 19; if (skill.mode === 'set' || pose === 'setPush') return 2; if (skill.mode === 'bump' || pose === 'bumpHit') return walk.crouch ? 3 : 19; return walk.hold ? 1 : vbApproachK() > 0.4 ? 13 : walk.crouch && !walk.air ? 18 : 0; }
+function myPoseCode() { if (walk.emote?.keyframes) return 0; if (walk.dive || walk.down > 0) { if (walk.diveFish === 'slip') return 24; /* 道具模式踩到香蕉：往後摔 */ const sn = Math.sin(walk.diveDir || 0); return walk.diveFish ? 10 : sn < 0 ? 11 : 12; } if (walk.emote && performance.now() < walk.emote.until) return { taunt: 16, slap: 15, gather: 17 }[walk.emote.k] || 14; if (window.__rkOn) { const P = RK.P[RK.my]; return P.swing ? (P.swing.over ? 7 : 8) : 6; } if (walk.air && walk.air.block) return 9; if (walk.spike) return walk.spike.hit ? 4 : walk.air ? 5 : 1; if (walk.serve) return walk.serve.hit ? 4 : 1; if (walk.swing) return walk.swing.done ? 4 : walk.air ? (walk.air.plain ? 30 : 5) : 4; if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && !walk.jumpPrep && walk.jserve.t < JS_REL + 0.4) return walk.jserve.spin ? 27 : 28; /* 拋球中：別人也看得到手勢 */   /* A3：真的碰到球才送扣球動作（以前一按就送，提早按的話別人先看到揮完的手） */ if (walk.ohQ) return 2; if (walk.air && !vbAirSet()) return walk.air.swung && !walk.charge ? 4 : walk.air.plain ? (walk.charge ? 30 : 29) : 5; /* 空中舉球（跳舉）：照舉球的手送 */ if (walk.flash > 0 && pose === 'setBackOut') return 23; if (walk.setAim || walk.setQ?.manual) return walk.setAim?.back || walk.setQ?.manual?.back ? 22 : 20; if (walk.setQ) return 2; if (walk.recv) return walk.crouch ? 3 : 19; if (skill.mode === 'set' || pose === 'setPush') return 2; if (skill.mode === 'bump' || pose === 'bumpHit') return walk.crouch ? 3 : 19; return walk.hold ? 1 : vbApproachK() > 0.4 ? 13 : walk.crouch && !walk.air ? 18 : 0; }
 // WEB-018 network correction only.
 function netSmoothBall(b, dt, courts) {
   const p = b.m.position, before = p.clone();

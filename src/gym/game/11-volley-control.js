@@ -737,6 +737,11 @@ function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
 // ---- 跳：起跳速度看助跑速度（原地約 0.52 m、全速助跑約 1 m；攔網約 0.78 m），空中保持衝勁，只能微調方向
 // 起跳速度：原地約 0.62 m，助跑越快跳越高（一般跑 2.6 m/s 約 1 m、衝刺約 1.25 m）
 function vbJumpVy(hs) { return 3.5 + 0.35 * Math.min(4.2, hs); }
+// 起跳那一刻跑多快才算助跑（m/s；比賽平常跑 2.6、衝刺 4.9）：有助跑＝跳得高，拉弓躬身；沒有＝一般跳（12-14 使用者：原地跳不拉弓，可以用在跳舉）。只影響動作，跳多高照舊
+const RUN_JUMP = 1.8;
+const vbPlainJump = () => !(walk.jserve && !walk.jserve.hit) && Math.hypot(...(walk.vel || [0, 0])) < RUN_JUMP;
+// 正在空中舉球（跳舉）：按住集氣、快速舉球、剛推出去
+function vbAirSet() { return !!(walk.air && !walk.air.block && !walk.swing && !walk.charge && (walk.setAim || walk.setQ || (walk.flash > 0 && (pose === 'setPush' || pose === 'setBack' || pose === 'setBackOut')))); }
 // ---- 位置特殊能力（比賽：六人制的位置；練習：開賽設定裡選的位置）
 //   舉球 S：舉球時右鍵＝貼網吊到對面三米線中間｜大砲 OH：蓄力條多一格紫色（超強重扣，發球沒有）
 //   中間手 MB：跳起來滯空比較久（一樣高、慢慢落）｜舉對 OPP：幫忙舉球不太會連擊，蓄力條也有紫色（力道比大砲小）
@@ -766,12 +771,12 @@ function vbApproachFix(a) {
   if (m > cap) { dx *= cap / m; dz *= cap / m; }
   a.vx += dx; a.vz += dz;
 }
-function vbJump(kind, held = false, go = false) {   // held＝用空白鍵／跳躍鈕起跳（放開會提早落下）；go＝前搖做完、真的離地
+function vbJump(kind, held = false, go = false, run = false) {   // run＝前搖開始時就在助跑（離地前放開方向鍵也算助跑跳，要拉弓）； held＝用空白鍵／跳躍鈕起跳（放開會提早落下）；go＝前搖做完、真的離地
   if (walk.emote?.keyframes) return;
   if (walk.air || walk.sit || walk.serve || walk.paused || walk.spike || (walk.jumpPrep && !go)) return;
   if (walk.dive || walk.down > 0) return;
   // 2026-11-23 使用者（參考攻擊步圖）：攻擊起跳先「重心壓低、雙手往後擺」0.1 秒再離地；攔網照舊馬上跳
-  if (kind !== 'block' && !go) { walk.jumpPrep = { t: 0, kind, held, rel: false }; if (!walk.hold && !walk.charge) { pose = 'jumpBack'; hands.visible = true; } return; }
+  if (kind !== 'block' && !go) { walk.jumpPrep = { t: 0, kind, held, rel: false, plain: vbPlainJump() }; if (!walk.hold && !walk.charge && !walk.setAim && !walk.jumpPrep.plain) { pose = 'jumpBack'; hands.visible = true; } return; }
   const hv = walk.vel || [0, 0], hs = Math.min(4.2, Math.hypot(hv[0], hv[1])), block = kind === 'block', ck = block ? 'block' : 'jump';
   let camK = staGame() ? clamp(STA.v, 0, 1) : 1;   /* 起跳前體力，上限為 1 */
   let tired = 1;   /* 體力：夠就照體力跳，不夠就只能小跳一下 */
@@ -781,14 +786,14 @@ function vbJump(kind, held = false, go = false) {   // held＝用空白鍵／跳
   // 攔網（B）起跳初速 4.3＝約 1.1 m（2026-11-18 使用者要求跳高一點點，以前 4.1＝約 1.0 m）
   const snap = block ? 1 : 1.127, lift = block ? 1 : 1.139;   /* 2026-11-23 使用者：攻擊跳要高一點、滯空久一點點 → 重力×1.127、初速×1.139：高約 +15%、滯空約 +1%（比原本 1.12 那版 +7%） */
   walk.air = { held: held && !block, g: JUMP_G * hk * snap, y: 0, vy: (block ? 4.3 : vbJumpVy(hs)) * tired * Math.sqrt(hk) * lift, vx: hv[0] * (block ? 0.2 : 0.35), vz: hv[1] * (block ? 0.2 : 0.35), block, t: 0, x0: walk.x, z0: walk.z };
-  const a = walk.air;
+  const a = walk.air; a.plain = !block && !run && vbPlainJump();
   if (!block) vbApproachFix(a);   /* 2026-12-05 玩家回報助跑很難剛好到打點：輔助開著時，起跳那一下把衝勁往球的方向修一點 */
   a.camK = !block && VBSettings.values.cameraAssist && balls.some(b => b.rest <= 0.2 && b.v.lengthSq() > 0 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) <= 4) ? camK : 0;
   a.camT = 2 * a.vy / a.g; a.camOff = 0;
   tutEv('jump', { block, speed: hs });
   if (NET.on) { NET.jp = { s: (NET.jp ? NET.jp.s : 0) + 1, vy: +walk.air.vy.toFixed(2), g: +walk.air.g.toFixed(2) }; NET.forceSt = true; }   // 起跳：只送一次，別人自己算弧線   // 助跑的速度大多變成高度，空中只往前飄約 1 m
   if (block) { pose = 'block'; hands.visible = true; }
-  else if (!walk.hold && !walk.charge && !walk.swing) { pose = 'jumpUp'; hands.visible = true; a.arms = true; }   // 第一人稱擺臂：雙手往前上方甩，接著在空中拉弓
+  else if (!walk.hold && !walk.charge && !walk.swing && !a.plain && !vbAirSet()) { pose = 'jumpUp'; hands.visible = true; a.arms = true; }   // 第一人稱擺臂：雙手往前上方甩，接著在空中拉弓
   if (SETM.m && !SETM.m.all) setMenuClose(false);   // 起跳了：舉球轉盤收掉（不會搶走攻擊的點擊）
   if (!block && VB.setSpot) VB.setSpot.jumped = true;   // 這一球已經起跳攻擊過：落地後跑動不再擺助跑的手（2026-11-25 使用者：扣完落地還在擺臂）
   if (!block && walk.chargeArm && walk.chargeArmGround) { walk.chargeArm = null; walk.chargeArmGround = false; vbChargeStart('jump'); }   // 起跳前就按住左鍵：起跳那一刻開始蓄力
@@ -805,15 +810,15 @@ function vbJumpRelease() {
 function vbAirStep(dt) {
   const jp = walk.jumpPrep;
   if (jp) {   // 前搖：鏡頭往下沉（重心壓低）、雙手往後擺，0.1 秒後離地
-    jp.t += dt; if (!walk.hold && !walk.charge) { pose = 'jumpBack'; hands.visible = true; }
-    if (jp.t >= 0.1) { walk.jumpPrep = null; vbJump(jp.kind, jp.held, true); if (jp.rel) vbJumpRelease(); return 0; }
+    jp.t += dt; if (!walk.hold && !walk.charge && !jp.plain && !walk.setAim) { pose = 'jumpBack'; hands.visible = true; }
+    if (jp.t >= 0.1) { walk.jumpPrep = null; vbJump(jp.kind, jp.held, true, !jp.plain); if (jp.rel) vbJumpRelease(); return 0; }
     return -0.13 * Math.sin((Math.PI / 2) * Math.min(1, jp.t / 0.07));
   }
   const a = walk.air; if (!a) return 0;
   a.t += dt; a.vy -= (a.g || JUMP_G) * dt; a.y += a.vy * dt;
   // 攔網貼著網子起跳：身體在剛離地這 0.25 秒往後退到離網 32 cm（真人也不會貼網攔；貼太近手只能往上收、畫面看不到手）（2026-11-24）
   if (a.block && a.t < 0.25) { const ct = vbCourt(); if (ct && Math.abs(ct.lx) < 0.32) { const r = (ct.c.rot * Math.PI) / 180, sg = Math.sign(ct.lx) || 1, m = Math.min(0.32 - Math.abs(ct.lx), 1.6 * dt); walk.x += sg * Math.cos(r) * m; walk.z -= sg * Math.sin(r) * m; } }
-  if (a.arms) { if (walk.charge || walk.swing || walk.hold) a.arms = false; else pose = a.t < 0.2 ? 'jumpUp' : 'cock'; }   // 往上甩 0.2 秒 → 空中拉弓（左手指球、右手肘往後上方拉開），等你按左鍵揮下去
+  if (a.arms) { if (walk.charge || walk.swing || walk.hold || vbAirSet()) a.arms = false; else pose = a.t < 0.2 ? 'jumpUp' : 'cock'; }   // 往上甩 0.2 秒 → 空中拉弓（左手指球、右手肘往後上方拉開），等你按左鍵揮下去
   if (a.y <= 0) { if (a.arms && !walk.swing && !walk.charge && !walk.hold) { pose = 'hold'; if (!(walk.flash > 0)) hands.visible = false; } vbClearAir(); walk.landT = performance.now(); if (staGame()) sfx('land', 0.6); if (a.block && !walk.hold && !walk.swing) { hands.visible = false; pose = 'hold'; } return 0; }
   const off = walk.swing || walk.charge || performance.now() < (walk.contactUntil || 0) ? (a.camOff || 0) : !a.block && !a.serve && a.camK && VBSettings.values.cameraAssist ? -CAM_SPIKE_MAX * a.camK * Math.sin(Math.PI * Math.min(1, a.t / a.camT)) : 0;
   vbSpikeCamOffset(a, off);
@@ -2496,6 +2501,7 @@ function vbApproachK() {
 }
 // 空中：雙手由後往前往上甩 → 拉弓躬身 → 制空（時間表在 07-net.js avAirPose）
 function vbAirPose() { if (walk.air && walk.air.swung && !walk.charge && !(walk.swing && !walk.swing.done)) return AVP.spikeFollow;   /* 揮完手：收手等落地；又按住蓄力或再揮一次才重新拉弓 */
+  if (walk.air && walk.air.plain) return walk.charge || walk.swing ? AVP.jpCock : avJumpPose(walk.air.t);   /* 原地跳：一般跳，按攻擊才抬手 */
   return avAirPose(walk.air ? walk.air.t : 1); }
 // 揮臂第一段（手肘先帶）做到哪 0～1。12-14 使用者「躬身不夠久」：以前一放開就收弓、0.14 秒內手肘帶完，再等球來 → 改成看球還要多久到手邊，剩 0.08 秒才開始帶，之前都撐著弓。只影響畫面，打到球的時機照舊
 const LEAD_T = 0.08;
@@ -2519,7 +2525,7 @@ function myAvPose() {
   if (walk.air && walk.air.block) return [avBlockPose(walk.blkShift || 0), fast];   // 攔網：雙手跟著滑鼠往左右移
   if (walk.swing) {   // 揮臂：還沒碰到球＝拉弓；碰到之後 0.07 秒是擊球那一下、接著收到身體另一側
     const s2 = walk.swing; if (s2.dump) return [s2.done ? AVP.setPush : AVP.setReady, fast];   // 舉球員吊球：雙手在額頭上方準備、碰到就往外推
-    if (!s2.done) { const base = walk.air ? vbAirPose() : avMix(AVP.idle, AVP.gndUp, 0.85); return [walk.air ? avMix(base, AVP.airLead, vbLeadK(s2)) : base, fast]; }   /* 按下揮臂到碰到球之間：手肘先往前帶（2026-11-25 使用者：手肘先帶、再依序甩出去） */
+    if (!s2.done) { const base = walk.air ? vbAirPose() : avMix(AVP.idle, AVP.gndUp, 0.85); return [walk.air ? avMix(base, walk.air.plain ? AVP.jpLead : AVP.airLead, vbLeadK(s2)) : base, fast]; }   /* 按下揮臂到碰到球之間：手肘先往前帶（2026-11-25 使用者：手肘先帶、再依序甩出去） */
     const e2 = s2.t - s2.doneT; return [e2 < 0.07 ? AVP.spikeHit : avMix(AVP.spikeHit, AVP.spikeFollow, (e2 - 0.07) / 0.2), 0.6];
   }
   if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && !walk.jumpPrep && walk.jserve.t < JS_REL + 0.4) return [avTossPose(walk.jserve.t, JS_REL, !walk.jserve.spin), 0.6];   // 新發球：只有拋球這一下是固定動作，拋完自己跑
@@ -2532,8 +2538,8 @@ function myAvPose() {
   }
 
   if (walk.serve) { const t2 = walk.serve.t; return [t2 < 0.5 ? AVP.serveToss : t2 < 0.62 ? avMix(AVP.serveToss, AVP.spikeHit, (t2 - 0.5) / 0.12) : avMix(AVP.spikeHit, avMix(AVP.spikeFollow, AVP.idle, 0.3), (t2 - 0.62) / 0.25), 0.5]; }
-  if (walk.jumpPrep) return [AVP.approach, fast];   // 第三人稱前搖：蹲低、雙手甩到後面
-  if (walk.air) return [vbAirPose(), 0.6];
+  if (walk.jumpPrep) return [walk.setAim ? { ...AVP.setReady, hip: AVP.jpDip.hip, kn: AVP.jpDip.kn } : walk.jumpPrep.plain ? AVP.jpDip : AVP.approach, fast];   // 第三人稱前搖：蹲低、雙手甩到後面
+  if (walk.air && !vbAirSet()) return [vbAirPose(), walk.air.plain ? 0.4 : 0.6];   // 空中舉球（跳舉）往下走，用舉球的手
   if (walk.landT && performance.now() - walk.landT < 220) return [AVP.land, 0.4];
   if (walk.flash > 0 && (pose === 'setPush' || pose === 'setBack' || pose === 'setBackOut')) return [pose === 'setPush' ? AVP.setPush : AVP.setBack, fast];
   if (walk.setQ || walk.setAim) return [walk.setAim?.back || walk.setQ?.manual?.back ? AVP.setBackReady : AVP.setReady, k];
