@@ -160,13 +160,17 @@ function ballMesh() {
 //   換場地＝換照片：assets/img/lobby/pano-<場地>-m.jpg（環繞 2048×1024）＋plate-<場地>.jpg（電腦）
 //   2026-12-12 使用者「讓玩家每次回大廳隨機抽一張地圖在背景顯示」：每次載入大廳（打完回來也是重新載入）抽一張；網址 ?venue=beach／gym 可指定（測試用）
 //   2026-12-12 玩家反映「想要可以切換沙灘跟球館的大廳背景」：大廳換場地鍵（js/lobby-ranked.js）選了就記在這台裝置（po.lobby.venue），沒選過的照舊隨機
-export const LOBBY_VENUES = ['gym', 'beach'];
+//   2026-12-15 使用者「大廳背景球館是錯的，沒有木地板跟體育館的背景」：比賽換成大型體育館、練習換成木地板練球室之後照片沒重拍 → arena（體育館）、wood（練球室）、beach（沙灘）
+//     ⚠ 遊戲裡的場地改了樣子，這裡的照片要跟著重拍
+export const LOBBY_VENUES = ['arena', 'wood', 'beach'];
 const VENUE_Q = new URLSearchParams(location.search).get('venue');
 let VENUE_SAVED = ''; try { VENUE_SAVED = localStorage.getItem('po.lobby.venue') || ''; } catch {}
+if (VENUE_SAVED === 'gym') VENUE_SAVED = 'arena';   // 以前選「球館」的：現在的球館是大型體育館
 export const LOBBY_VENUE = [VENUE_Q, VENUE_SAVED].find((v) => LOBBY_VENUES.includes(v)) || LOBBY_VENUES[Math.floor(Math.random() * LOBBY_VENUES.length)];
-// 燈光跟場地走：室內＝球館（src/gym/game/02-render-setup.js），沙灘＝地圖的下午太陽（03-z-map-scene.js mapLight／MAP_SUN）
+// 燈光跟場地走：練球室＝球館（src/gym/game/02-render-setup.js），沙灘＝地圖的下午太陽（03-z-map-scene.js mapLight／MAP_SUN）
 const VENUE_LIGHTS = {
-  gym: { hemi: [0xfffaf0, 0xb9ad9a, 1], sun: [0xfff4e2, 1], sunAt: [4.8, 12, 6.4], fill: 0.15 },
+  arena: { hemi: [0xdce6ff, 0x6e5a50, 0.85], sun: [0xfff8ec, 2.45], sunAt: [2.2, 14, 3.2], fill: 0.45, gain: 1, con: 1 },   // con＝1：照片對比不再拉（會把暗暗的觀眾席壓成全黑）；燈光＝03-z-map-arena.js arenaLight
+  wood: { hemi: [0xfffaf0, 0xb9ad9a, 1], sun: [0xfff4e2, 1], sunAt: [4.8, 12, 6.4], fill: 0.15 },
   beach: { hemi: [0xcaddf2, 0xf0d4ac, 1], sun: [0xffd9ae, 2.4], sunAt: new THREE.Vector3(-0.62, 0.3, -0.62).normalize().multiplyScalar(16).toArray(), fill: 0.3 },
 };
 // 2026-12-12 使用者「會轉動的背景後面柱子會歪掉」：以前繞人（-7.5）轉＝鏡頭換位置看照片，照片下半當地板攤平，柱子下半截被拉歪；
@@ -178,15 +182,15 @@ function groundSky(height, radius) {   // three.js GroundedSkybox 同一套算�
   const pos = geo.attributes.position, v = new THREE.Vector3(), y1 = -height * 1.5;
   for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); if (v.y < 0) { v.multiplyScalar(v.y < y1 ? -height / v.y : 1 - (v.y * v.y) / (3 * y1 * y1)); v.toArray(pos.array, i * 3); } }
   const mat = new THREE.ShaderMaterial({
-    uniforms: { mapS: { value: null }, mapP: { value: null }, hasP: { value: 0 }, tanP: { value: PLATE_TAN }, gain: { value: 1.16 }, ready: { value: 0 } },
+    uniforms: { mapS: { value: null }, mapP: { value: null }, hasP: { value: 0 }, tanP: { value: PLATE_TAN }, gain: { value: 1.16 }, con: { value: 1.1 }, ready: { value: 0 } },
     depthWrite: false, toneMapped: false,
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D mapS; uniform sampler2D mapP; uniform float hasP; uniform vec2 tanP; uniform float gain; uniform float ready; varying vec3 vDir;
+    fragmentShader: `uniform sampler2D mapS; uniform sampler2D mapP; uniform float hasP; uniform vec2 tanP; uniform float gain; uniform float con; uniform float ready; varying vec3 vDir;
       void main(){ vec3 d = normalize(vDir); vec2 uv = vec2(atan(d.x, -d.z) / 6.2831853 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.1415927 + 0.5);
         vec2 p = clamp(vec2(d.z, d.y) / max(d.x, 0.05) / tanP, -1.0, 1.0);   // 正前方照片：相機往 +x 看，右邊＝+z
         float e = hasP * step(0.05, d.x) * (1.0 - smoothstep(0.9, 1.0, abs(p.x))) * (1.0 - smoothstep(0.9, 1.0, abs(p.y)));
         vec4 c = mix(texture2D(mapS, uv), texture2D(mapP, p * 0.5 + 0.5), e); c.rgb *= gain;
-        float l = dot(c.rgb, vec3(0.299, 0.587, 0.114)); c.rgb = mix(vec3(l), c.rgb, 1.1); c.rgb = pow(clamp((c.rgb - 0.45) * 1.1 + 0.45, 0.0, 1.0), vec3(0.85));   // 照片對比拉回來一點（拍照時的調色偏平）；12-11 使用者「光線有點太暗」→ 整體提亮、暗部多提一點
+        float l = dot(c.rgb, vec3(0.299, 0.587, 0.114)); c.rgb = mix(vec3(l), c.rgb, 1.1); c.rgb = pow(clamp((c.rgb - 0.45) * con + 0.45, 0.0, 1.0), vec3(0.85));   // 照片對比拉回來一點（拍照時的調色偏平）；12-11 使用者「光線有點太暗」→ 整體提亮、暗部多提一點
         gl_FragColor = vec4(mix(vec3(0.043, 0.106, 0.227), c.rgb, ready), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -226,7 +230,7 @@ export function lobbyCourt(old) {
     return Promise.all([tex(`assets/img/lobby/pano-${v}-m.jpg?v=1`), plateUrl ? tex(plateUrl) : null]).then(([s, p]) => {
       if (dead || my !== venueGen || !s) { s?.dispose(); p?.dispose(); return false; }   // 連按換場地：只用最後一次
       const first = !skyU.mapS.value; skyU.mapS.value?.dispose(); skyU.mapP.value?.dispose();
-      skyU.mapS.value = s; skyU.mapP.value = p; skyU.hasP.value = p ? 1 : 0; venueLight(v); venue = v;
+      skyU.mapS.value = s; skyU.mapP.value = p; skyU.hasP.value = p ? 1 : 0; skyU.gain.value = VENUE_LIGHTS[v].gain ?? 1.16; skyU.con.value = VENUE_LIGHTS[v].con ?? 1.1; venueLight(v); venue = v;
       skyT0 = performance.now() - (first ? 0 : 250);   // 換場地：暗一下再亮（第一次從深藍淡入）
       canvas.closest('#home-page')?.classList.add('pano-on'); changed(); return true;
     }); };
