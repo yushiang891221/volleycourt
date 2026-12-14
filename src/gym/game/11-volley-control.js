@@ -358,7 +358,7 @@ function vbBurst(pos, color, n, speed, size = 0.05, flat = false) {
 // 第一次拿球、第一次碰球不卡（2026-12-02 量到：第一次拿球畫面停 0.5 秒、第一次舉球停 0.22 秒；其中約 0.1 秒是第一次放擊球聲時才做殘響）：
 //   第一人稱的手、光帶、光圈、光點第一次出現時顯示卡要先把畫法準備好（編譯）。進遊戲後先在背景準備一次；
 //   準備用的東西留著（藏起來）不釋放——釋放了，準備好的畫法也會跟著丟掉，第一次用時又要重來
-const WARM = { done: false, keep: [], g: null, pool: new Map() };   // pool＝先做好、還沒上場的電腦球員（座位代號 → { av, key }）
+const WARM = { done: false, keep: [], g: null, pool: new Map(), me: null };   // pool＝先做好、還沒上場的電腦球員（代號 → { av, key }，key＝外觀＋隊伍）；me＝自己的人（第三人稱）
 function vbWarmFx() {
   if (WARM.done || (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE)) return; WARM.done = true;
   const far = new THREE.Vector3(0, -50, 0), show = [];
@@ -408,7 +408,7 @@ function vbWarmPeople() {
   }
 }
 // 這場會上場的電腦球員：外觀照座位代號固定（aiLook），選位時就先一個一個做好藏著（一樣分段做，不卡選位畫面）、小地圖的頭像拍好，開賽時直接放上場（vmMkAi → vbWarmTake）
-//   ids＝[[代號, 隊伍]…]
+//   ids＝[[代號, 隊伍, 外觀（沒給＝照代號）]…]
 // 真人的小地圖頭像：開賽前拍好（拍一張電腦 0.3 秒、手機更久）。晚進來的人、晚到的外觀也會再叫一次，拍過的不重拍
 async function vbWarmHeads() {
   for (const code of [myChar(), ...[...NET.peers.values()].map((p) => p.ch)]) { if (VM.on) return; if (code && !TMAP_HEADS.has(code)) { tmapHead(code); await new Promise((r) => setTimeout(r, 120)); } }
@@ -416,12 +416,12 @@ async function vbWarmHeads() {
 async function vbWarmMatch(ids) {
   if (!REAL_ON || VM.on) return;
   vbWarmHeads();
-  const todo = ids.filter(([id, team]) => WARM.pool.get(id)?.key !== aiLook(id) + '|' + team); if (!todo.length) return;
+  const todo = ids.map(([id, team, code]) => [id, team, code || aiLook(id)]).filter(([id, team, code]) => WARM.pool.get(id)?.key !== code + '|' + team); if (!todo.length) return;
   if (!WARM.g) { const g = WARM.g = new THREE.Group(); g.visible = false; g.matrixAutoUpdate = false; g.matrixWorldAutoUpdate = false; scene.add(g); }
   const shoot = async (code) => { if (!VM.on && code) { tmapHead(code); await new Promise((r) => setTimeout(r, 120)); } };   // 小地圖的頭像：一張一張拍，真人先拍、電腦做好一個拍一個（提早開賽也有一部分）
-  for (const [id, team] of todo) WARM.pool.set(id, { key: aiLook(id) + '|' + team, av: null });
-  for (const [id, team] of todo) {
-    const code = aiLook(id), W = WARM.pool.get(id); if (VM.on || !W || W.av || W.key !== code + '|' + team) continue;
+  for (const [id, team, code] of todo) WARM.pool.set(id, { key: code + '|' + team, av: null });
+  for (const [id, team, code] of todo) {
+    const W = WARM.pool.get(id); if (VM.on || !W || W.av || W.key !== code + '|' + team) continue;
     try {
       await warmRealLook(decodeLook(code), teamKit(team)); await realBreath(); if (VM.on || WARM.pool.get(id) !== W) continue;
       const av = W.av = makeAvatar('#F2B705', code, team, null, true); av.g.position.set(0, -50, 0); scene.add(av.g);
@@ -431,13 +431,31 @@ async function vbWarmMatch(ids) {
     } catch (e) { console.warn('[預先準備] 電腦球員', id, e); }
   }
 }
+//   12-14：認「外觀＋隊伍」不認座位——積分賽選位可以換位子，電腦照空位順序遞補，座位代號會變
 function vbWarmTake(id, code, team) {
-  const W = WARM.pool.get(id), av = W && W.av; if (!av || W.key !== code + '|' + team) return null;
-  WARM.pool.delete(id); av.g.parent?.remove(av.g); if (av.real) REAL_AVS.add(av); av.poseC = null; av._rt = null; av._rgone = null; return av;
+  const key = code + '|' + team, hit = [...WARM.pool].find(([k, W]) => W.key === key && W.av); if (!hit) return null;
+  const av = hit[1].av; WARM.pool.delete(hit[0]); av.g.parent?.remove(av.g); if (av.real) REAL_AVS.add(av); av.poseC = null; av._rt = null; av._rgone = null; return av;
 }
-function vbWarmClear() { for (const { av } of WARM.pool.values()) if (av) { REAL_AVS.delete(av); fxDrop(av.g); } WARM.pool.clear(); }   // 沒上場的丟掉
+// 自己的人（第三人稱，tpBegin 的 TP.av）：以前開賽那一格才第一次做，球衣、頭髮的貼圖和模型全擠在同一格畫 → iPhone 開賽 0.05 秒時停 0.25～0.37 秒（12-14 錯誤紀錄）
+//   選位時先做好、在地板下 50 公尺畫過再藏起來；只看第一人稱的人用不到，不做（少吃記憶體）
+const warmMeKey = (team) => myChar() + '|' + team + '|' + JSON.stringify(readWornJersey() || 0);
+function vbWarmMe(team) {
+  if (!REAL_ON || VM.on) return;
+  const rule = ROOM_VIEW.rule; if (rule !== 'free' ? rule !== 'third' : !(TP.manual != null ? TP.manual : VBSettings.values.third)) return;   // 房主規定的視角開賽才鎖（roomViewLock），這裡直接看規則
+  const key = warmMeKey(team); if (WARM.me?.key === key) return;
+  if (WARM.me) vbWarmDropMe();
+  const av = makeAvatar(NET.color || '#F2B705', myChar(), team, readWornJersey(), true), W = WARM.me = { key, av }; av.g.position.set(0, -50, 0); scene.add(av.g);
+  (async () => { await av.realSoon; if (av.real) await av.real.ready; window.wakeRender?.(300); await new Promise((r) => setTimeout(r, 120)); if (WARM.me === W) av.g.visible = false; })().catch((e) => console.warn('[預先準備] 自己', e));
+}
+function vbWarmDropMe() { const W = WARM.me; WARM.me = null; if (W) { REAL_AVS.delete(W.av); fxDrop(W.av.g); } }
+function vbWarmTakeMe(team) { const W = WARM.me; if (!W) return null; if (W.key !== warmMeKey(team)) { vbWarmDropMe(); return null; } WARM.me = null; const av = W.av; if (av.real) REAL_AVS.add(av); av.poseC = null; av._rt = null; av._rgone = null; return av; }
+function vbWarmClear() { vbWarmDropMe(); for (const { av } of WARM.pool.values()) if (av) { REAL_AVS.delete(av); fxDrop(av.g); } WARM.pool.clear(); }   // 沒上場的丟掉
 // 選位、開賽前：沒有真人坐的位子就是電腦
+//   積分賽：配對名單（plan）上就有自己哪一隊、有哪些 AI 帳號 → 照帳號的外觀做，跟進場後一樣（12-14：以前照座位做，外觀對不上全部白做）
 function vbWarmSeats(picks, n) {
+  const P = netRanked() ? rankedPlacementPlan() : null, me = (P?.picks || picks || []).indexOf(vmMe()); if (me >= 0) vbWarmMe(Math.floor(me / n));
+  const bots = (P?.roster || []).flatMap((r, i) => (r?.bot && typeof r.bid === 'string' ? [['bot' + i, Math.floor(i / n), aiLook(r.bid)]] : []));
+  if (bots.length) { vbWarmMatch(bots); return; }
   const ids = []; for (let i = 0; i < n * 2; i++) if (!picks || !picks[i]) ids.push([`ai${Math.floor(i / n)}${i % n}`, Math.floor(i / n)]);
   vbWarmMatch(ids);
 }
@@ -2507,7 +2525,7 @@ function tpBegin(dt) {
   if (!on) { if (TP.av) { TP.av.g.visible = false; TP.ball.visible = false; } return false; }
   const kit = teamKit(VM.on ? vmTeamOf(vmMe()) : -1);
   if (TP.av && (TP.avCh !== myChar() || TP.av.gameKit !== kit)) { scene.remove(TP.av.g); TP.av = null; }   // 換了角色就重做
-  if (!TP.av) { TP.avCh = myChar(); TP.av = makeAvatar(NET.color || '#F2B705', TP.avCh, VM.on ? vmTeamOf(vmMe()) : -1, readWornJersey() /* 12-07 比賽中也穿自己的球衣 */); scene.add(TP.av.g); if (!TP.ball) { TP.ball = newBallMesh(); scene.add(TP.ball); } }
+  if (!TP.av) { TP.avCh = myChar(); TP.av = vbWarmTakeMe(VM.on ? vmTeamOf(vmMe()) : -1) || makeAvatar(NET.color || '#F2B705', TP.avCh, VM.on ? vmTeamOf(vmMe()) : -1, readWornJersey() /* 12-07 比賽中也穿自己的球衣 */, true); scene.add(TP.av.g); if (!TP.ball) { TP.ball = newBallMesh(); scene.add(TP.ball); } }
   const av = TP.av, k = 1 - Math.exp(-dt * 14), E = camera.position.clone(), air = walk.air ? walk.air.y : 0;
   // 我的人形：位置、朝向、跑步擺腿、手臂姿勢（跟別人看到的一樣）
   av.g.visible = true; av.g.position.set(walk.sit ? walk.sit.x : walk.x, 0, walk.sit ? walk.sit.z : walk.z);   /* 坐著：畫在座位上（裁判椅、沙發），不是站起來前的位置 */

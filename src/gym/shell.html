@@ -457,7 +457,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
       const teams = [home, 1 - home].map((tt, t) => Array.from({ length: n }, (_, k) => {
         const slot = tt * n + k, id = plan.picks?.[slot], info = plan.roster?.[slot] || {}, bot = !!info.bot || !id;
         const rating = Number(info.rating ?? (bot && Number.isFinite(Number(plan.lv)) ? Number(plan.lv) * 2000 : NaN)), placed = Number(info.placed) || 0;
-        const look = id === me ? myLook : bot ? A.aiLook(id ? `loading-${id}` : `ai${tt}${k}`) : null;
+        const look = id === me ? myLook : bot ? A.aiLook(info.bid || (id ? `loading-${id}` : `ai${tt}${k}`)) : null;
         if (!look) wait.push([t, k, id]);
         return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: info.tier || (bot || placed >= 10 ? rankFor(rating) : `開啟天梯模式 ${placed}/10`), rating: Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
       }));
