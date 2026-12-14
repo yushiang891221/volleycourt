@@ -100,26 +100,31 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   const iph = !embedded && navigator.standalone === true && /iPhone/.test(ua);
   const lost = () => { if (!iph || innerWidth <= innerHeight) return 0; const d = Math.min(screen.width, screen.height) - innerHeight; return d > 4 && d < 90 ? d : 0; };   // 少了幾點；差太多＝鍵盤之類的，不管
   const realH = () => innerHeight + lost();
-  // 重新量時畫面會跟著縮放好幾下（使用者：「會閃好多次」）→ 先蓋成跟 App 開啟畫面一樣的深色，量好才一次顯示；最多蓋 3.5 秒
-  let reTry = 0, reBusy = false, reTimer = 0, reCover = 0;
-  const cover = (on) => { if (on === !!reCover) return; clearTimeout(reCover); reCover = on ? setTimeout(() => { reTry = 5; cover(false); }, 3500) : 0; de.classList.toggle('m-fix', on); };
+  const lostW = () => { if (!iph || innerWidth <= innerHeight) return 0; const d = Math.max(screen.width, screen.height) - innerWidth; return d > 4 && d < 130 ? d : 0; };   // 寬度也會有一小段時間少一條（使用者錄影：高度好了之後還差 0.45 秒）
+  /* 重新量時畫面會跟著縮放好幾下（使用者：「會閃好多次」）→ 先蓋成跟 App 開啟畫面一樣的深色，高度、寬度都對而且穩定 0.25 秒才一次顯示。
+     iPhone 反應慢（錄影裡關掉再打開要將近 1 秒才生效），所以大小還在變就繼續等，1.1 秒沒動靜才重試；第一次也等 0.7 秒，手機還沒轉完就量會白量。最多 3 次、最多蓋 4.5 秒 */
+  let rmLoop = 0, rmEnd = false, rmBad = false, reBusy = false; try { rmBad = sessionStorage.getItem('vb.rm.bad') === '1'; } catch (e) { /* ignore */ }   // rmBad：這支手機量不回來 → 這次開啟不再蓋深色，免得每換一頁都等
   const remeasure = () => {
     de.classList.toggle('m-short', lost() > 0);
-    if (!vp || reBusy || reTimer) return;
-    if (!lost() || reTry >= 5) { cover(false); return; }
-    if (performance.now() < 8000) cover(true);   // 剛打開：馬上蓋；玩到一半轉手機：先等一下，多半自己就好了
-    reTimer = setTimeout(() => {   // 等轉動停穩再量，太早量會白量
-      reTimer = 0; if (!lost() || reTry >= 5) { dispatchEvent(new Event('resize')); return; }
-      cover(true); reBusy = true; reTry++; const keep = vp.getAttribute('content');
-      vp.setAttribute('content', keep.replace('viewport-fit=cover', 'viewport-fit=auto'));
-      setTimeout(() => {
-        vp.setAttribute('content', keep);
-        setTimeout(() => { reBusy = false; unshift(); dispatchEvent(new Event('resize')); }, 200);
-      }, 60 + 60 * reTry);
-    }, reTry ? 100 : 350);
+    if (!vp || rmLoop || rmEnd || rmBad || !(lost() || lostW())) return;
+    const keep = vp.getAttribute('content'), t0 = performance.now(); let tries = 0, at = t0, okAt = 0, size = '';
+    const cover = () => de.classList.add('m-fix'), done = (end) => {
+      clearInterval(rmLoop); rmLoop = 0; rmEnd = end; if (reBusy) { reBusy = false; vp.setAttribute('content', keep); }
+      unshift(); dispatchEvent(new Event('resize')); de.classList.remove('m-fix');
+    };
+    if (t0 < 8000) cover();   // 剛打開：馬上蓋；玩到一半轉手機：先等一下，多半自己就好了
+    rmLoop = setInterval(() => {
+      const now = performance.now();
+      if (innerWidth <= innerHeight) { done(false); return; }   // 又轉回直的
+      if (reBusy) { if (now - at >= 60 + 60 * tries) { reBusy = false; at = now; vp.setAttribute('content', keep); } return; }
+      const z = innerWidth + 'x' + innerHeight; if (z !== size) { size = z; at = now; okAt = 0; }   // 還在變：重新算等待時間，不要打斷它
+      if (!lost() && !lostW()) { if (!okAt) okAt = now; if (now - okAt >= 250) done(false); return; }
+      okAt = 0; if (now - t0 > 4500) { rmBad = true; try { sessionStorage.setItem('vb.rm.bad', '1'); } catch (e) { /* ignore */ } done(true); return; }
+      if (tries < 3 && now - at >= (!lost() ? 1500 : tries ? 1100 : 700)) { cover(); tries++; at = now; reBusy = true; vp.setAttribute('content', keep.replace('viewport-fit=cover', 'viewport-fit=auto')); }
+    }, 40);
   };
   if (iph) {
-    addEventListener('resize', remeasure); addEventListener('orientationchange', () => { reTry = 0; }); addEventListener('pageshow', () => { reTry = 0; remeasure(); });
+    addEventListener('resize', remeasure); for (const t of ['orientationchange', 'pageshow']) addEventListener(t, () => { rmEnd = false; remeasure(); });
     addEventListener('scroll', () => { if (de.classList.contains('m-short')) unshift(); });
     remeasure();
   }
