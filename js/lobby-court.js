@@ -162,7 +162,7 @@ function ballMesh() {
 //   2026-12-12 玩家反映「想要可以切換沙灘跟球館的大廳背景」：大廳換場地鍵（js/lobby-ranked.js）選了就記在這台裝置（po.lobby.venue），沒選過的照舊隨機
 //   2026-12-15 使用者「大廳背景球館是錯的，沒有木地板跟體育館的背景」：比賽換成大型體育館、練習換成木地板練球室之後照片沒重拍 → arena（體育館）、wood（練球室）、beach（沙灘）
 //     ⚠ 遊戲裡的場地改了樣子，這裡的照片要跟著重拍
-const PHOTO_VER = { beach: 2 };   // 同檔名換照片要加 1（玩家裝置會存舊的）；沙灘 12-15 重拍：球車改成只有練習模式才有、裁判台拿掉、看台有觀眾
+const PHOTO_VER = { beach: 3 };   // 同檔名換照片要加 1（玩家裝置會存舊的）；沙灘 12-15 重拍：球車改成只有練習模式才有、裁判台拿掉、看台觀眾跟體育館一樣
 export const LOBBY_VENUES = ['arena', 'wood', 'beach'];
 const VENUE_Q = new URLSearchParams(location.search).get('venue');
 let VENUE_SAVED = ''; try { VENUE_SAVED = localStorage.getItem('po.lobby.venue') || ''; } catch {}
