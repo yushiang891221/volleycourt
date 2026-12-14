@@ -5137,9 +5137,9 @@ function mapStep(dt) {
 const SAND = { steps: new Map(), dives: new Map(), parts: [], sndT: 0, w: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), amb: null, gullT: 0, dot: null };
 const MAP_SAND_SND = new Set(['floor', 'land', 'squeak', 'step', 'slide']);
 // 噴起來的沙粒：每顆有自己的速度，掉回地面就停住、整團 1 秒內淡掉
-function mapSandBurst(x, y, z, n, spd, up, dx = 0, dz = 0, push = 0, size = 0.07) {
+function mapSandBurst(x, y, z, n, spd, up, dx = 0, dz = 0, push = 0, size = 0.07, dark = 0) {
   if (!SAND.dot) { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'), gr = g.createRadialGradient(8, 8, 1, 8, 8, 8); gr.addColorStop(0, '#fff'); gr.addColorStop(0.7, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 16, 16); SAND.dot = new THREE.CanvasTexture(c); }
-  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), V = new Float32Array(n * 3), cols = [[0.82, 0.7, 0.5], [0.72, 0.6, 0.42], [0.9, 0.8, 0.62]];
+  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), V = new Float32Array(n * 3), cols = [[0.82, 0.7, 0.5], [0.72, 0.6, 0.42], [0.9, 0.8, 0.62]].map((c) => dark ? [c[0] * 0.5, c[1] * 0.4, c[2] * 0.29] : c);   /* dark＝翻上來的濕沙，跟地面分得開 */
   for (let i = 0; i < n; i++) {
     const a = fxRandom() * Math.PI * 2, s = spd * (0.3 + fxRandom() * 0.8), k = cols[i % 3], pu = push * (0.4 + fxRandom() * 0.9);
     P[i * 3] = x + (fxRandom() - 0.5) * 0.1; P[i * 3 + 1] = y; P[i * 3 + 2] = z + (fxRandom() - 0.5) * 0.1;
@@ -5251,8 +5251,14 @@ function mapBallTouch(b, kind) {
 function mapSandDive(x, z, dx, dz) {
   const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
   hfDrag(x, z, dx, dz);
-  mapSandBurst(x + dx * 0.5, 0.05, z + dz * 0.5, MAP_LITE ? 60 : 180, 1.1, 2.8, dx, dz, 3.2);
-  if (!MAP_LITE) mapSandBurst(x + dx * 0.4, 0.05, z + dz * 0.4, 60, 0.6, 1.2, dx, dz, 2, 0.035);
+  // 12-14 使用者「撲下去沙子沒有噴起來」：以前全噴在胸口正前面，從背後看被身體擋住 → 胸口往前掀一大片，再從身體兩邊往外、往上翻
+  const q = MAP_LITE ? 0.35 : 1;
+  mapSandBurst(x + dx * 0.55, 0.05, z + dz * 0.55, Math.round(190 * q), 1.2, 3.4, dx, dz, 3.2, 0.1, 1);
+  for (const s of [-1, 1]) for (const f of [0.45, 0]) mapSandBurst(x + dx * f - dz * s * 0.2, 0.05, z + dz * f + dx * s * 0.2, Math.round((f ? 110 : 70) * q), 0.7, f ? 3.1 : 2.3, (-dz * s + dx * 0.5) * 0.9, (dx * s + dz * 0.5) * 0.9, 2.6, 0.085, 1);
+  if (!MAP_LITE) mapSandBurst(x + dx * 0.4, 0.05, z + dz * 0.4, 90, 1, 2, dx, dz, 2, 0.035);
+  if (typeof mfxAdd === 'function') for (let i = 0, n = MAP_LITE ? 7 : 14; i < n; i++) {   // 一團揚起來的細沙，顏色比地面亮
+    const a = (i + fxRandom()) / n * Math.PI * 2, c = Math.cos(a), w = Math.sin(a), u = 1.1 + 1.3 * fxRandom(); mfxAdd(0, x + dx * 0.4 + c * 0.3, 0.12 + 0.1 * fxRandom(), z + dz * 0.4 + w * 0.3, { vx: c * u + dx * 1.2, vy: 0.9 + 0.9 * fxRandom(), vz: w * u + dz * 1.2, s0: 0.16, s1: 0.42 + 0.25 * fxRandom(), life: 0.55 + 0.25 * fxRandom(), col: '#EFCB92', al: 0.5, drag: 2.5 });
+  }
 }
 function mapSandStep(x, z, yaw, foot, exact) {
   const ox = exact ? 0 : Math.cos(yaw) * 0.12 * foot, oz = exact ? 0 : -Math.sin(yaw) * 0.12 * foot;
@@ -5272,19 +5278,32 @@ function mapDiveTrack(key, av, on, now) {
   }
   return 'nobones';
 }
+// 身上沾的沙（12-14 使用者：同一球內越打越多）：撲到沙上一次沾一大片，跑跳慢慢沾一點；下一球發球前 1.5 秒內拍掉。key＝'me' 或人物
+const BODY_SAND = new Map();
+function mapBodySand(key, av, now) {
+  if (MAP_LITE) return 0;
+  let q = BODY_SAND.get(key); if (!q) BODY_SAND.set(key, (q = { v: 0, done: false, t: now }));
+  const dt = Math.min(0.1, (now - q.t) / 1000), dv = SAND.dives.get(key === 'me' && av ? av : key); q.t = now;
+  if (dv && dv.done && !q.done && now - (q.at || 0) > 1200) { q.v = Math.min(0.62, q.v + 0.2); q.at = now; } q.done = !!(dv && dv.done);
+  if (VM.on && VM.phase === 'rally') q.v = Math.min(0.62, q.v + dt * 0.012); else if (VM.on && VM.phase === 'serve' && !q.done) q.v = Math.max(0, q.v - dt * 0.7);
+  if (av && av.real && av.real.sandy) av.real.sandy.value = q.v; return q.v;
+}
 function mapSandTick(now) {
-  let me = walk.on && walk.x != null; const W = SAND.w;
+  let me = walk.on && walk.x != null, mine = null; const W = SAND.w;
   for (const av of LIVE_AVS) {
-    if (now - av._drv > 200 || !av.g || !av.g.parent || !av.g.visible) continue;
+    if (now - av._drv > (av === TP.av ? 1000 : 200) || !av.g || !av.g.parent || !av.g.visible) continue;
     av.g.getWorldPosition(W);
-    const isMe = me && Math.hypot(W.x - walk.x, W.z - walk.z) < 0.3; if (isMe) me = false;
+    const isMe = me && (av === TP.av || Math.hypot(W.x - walk.x, W.z - walk.z) < 0.3); if (isMe) { me = false; mine = av; }
     if (!funFootTrack(av, now, mapSandStep, SAND.steps)) funStepTrack(av, W.x, W.z, W.y < 0.12 && !av.fall, now, mapSandStep, SAND.steps);
-    mapDiveTrack(av, av, isMe ? !!walk.dive && walk.dive.t > 0.2 : !!av.fall, now);
+    mapDiveTrack(av, av, isMe ? (walk.dive ? walk.dive.t > 0.2 : walk.down > 0) : !!av.fall, now);   /* 12-14 使用者：撲下去沙子沒有噴起來 → 撲出去只算 0.45 秒，身體貼到沙上時已經算「倒地」（walk.down），以前那時就不看了 */
+    if (!isMe) mapBodySand(av, av, now);
   }
-  if (me) {   // 第一人稱看不到自己的身體：照走的位置印、撲出去 0.3 秒噴沙
+  if (me && !tpActive()) {   // 第一人稱看不到自己的身體：照走的位置印、撲出去 0.3 秒噴沙
     funStepTrack('me', walk.x, walk.z, !walk.air && !walk.dive, now, mapSandStep, SAND.steps);
-    const d = walk.dive; if (mapDiveTrack('me', null, !!d && d.t > 0.3, now) === 'nobones') { SAND.dives.get('me').done = true; mapSandDive(walk.x + d.vx * 0.12, walk.z + d.vz * 0.12, d.vx, d.vz); }
+    const d = walk.dive; if (mapDiveTrack('me', null, d ? d.t > 0.3 : walk.down > 0, now) === 'nobones') { SAND.dives.get('me').done = true; const v = d || { vx: 0, vz: 0 }; mapSandDive(walk.x + v.vx * 0.12, walk.z + v.vz * 0.12, v.vx, v.vz); }
   }
+  if (walk.on) { const v = mapBodySand('me', mine, now); if (FP_REAL.R && FP_REAL.R.sandy) FP_REAL.R.sandy.value = v; }
+  for (const [k, q] of BODY_SAND) if (now - q.t > 4000) BODY_SAND.delete(k);
   for (const [k, t] of SAND.steps) if (now - t.seen > 2000) SAND.steps.delete(k);
   for (const [k, t] of SAND.dives) if (now - t.seen > 2000) SAND.dives.delete(k);
   hfFlush();
@@ -8863,8 +8882,9 @@ function ballPullOff(m) { const p = m.userData.pd; if (p) { const e = m.matrixWo
 function ballLiftBefore(_r, _s, cam) {
   ballPullOn(this);
   const e = this.matrixWorld.elements, c = BALL_FAR > 1 && cam ? cam.matrixWorld.elements : null, k = c ? ballFarK(Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14])) : 1;
-  const d = ballLift(e[13], k) + (e[13] < BALL_R - 0.008 ? this.userData.sandY || 0 : 0) /* 沙灘：釘在沙裡的球照那裡的沙面高低畫（沙地有幾公分起伏，不然高的地方整顆被埋掉） */, q = this.userData.wsq; this.userData.lifted = d; this.userData.drawK = k;
+  const d = ballLift(e[13], k) + (e[13] < BALL_R - 0.008 ? this.userData.sandY || 0 : 0) /* 沙灘：釘在沙裡的球照那裡的沙面高低畫（沙地有幾公分起伏，不然高的地方整顆被埋掉） */, q = this.userData.wsq, st = this.userData.vst; this.userData.lifted = d; this.userData.drawK = k;
   (this.userData.drawAt || (this.userData.drawAt = new THREE.Vector3())).set(e[12], e[13] + d, e[14]); this.userData.drawF = frameNo;   // 這一格球實際畫在哪（連線平滑、拉到手上、貼地抬高都算進去）：光圈跟著它
+  if (st && !q) { const s = st[3], w = k / Math.sqrt(s), h = k * s - w; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) { const o = e[i] * st[0] + e[i + 1] * st[1] + e[i + 2] * st[2]; for (let j = 0; j < 3; j++) e[i + j] = e[i + j] * w + st[j] * o * h; } e[13] += d; return; }   /* 12-14 動作特效新版：被打的球沿著飛的方向壓扁、拉長（07-z-move-fx2.js） */
   if (q || k > 1) { const w = (q ? q[0] : 1) * k, h = (q ? q[1] : 1) * k; BALL_SAVE.set(e); this.userData.saved = true; for (const i of [0, 4, 8]) e[i] *= w; for (const i of [1, 5, 9]) e[i] *= h; for (const i of [2, 6, 10]) e[i] *= w; e[13] += d - BALL_R * BALL_VIS * (k - h); return; }
   e[13] += d;
 }
@@ -10700,9 +10720,9 @@ function realSync() {
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
     try { driveReal(av, dt); } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
     if (av._held && av._held.visible) { avHeldBall(av, av._held.position); av._held.userData.held = true; }   // 手上的球：模型擺好姿勢後放到手掌中間（影子才會在手上）
-    footShAdd(av); moveFxAv(av, dt);   // 腳底貼地的暗影（07-z-foot-shadow.js）、起跳落地撲救的特效（07-z-move-fx.js）
+    footShAdd(av); moveFxAv(av, dt); mfxTrailAv(av, av.real && av.real.B, dt);   // 腳底貼地的暗影（07-z-foot-shadow.js）、起跳落地撲救的特效（07-z-move-fx.js）
   }
-  footShDone();
+  footShDone(); moveFxTrails(Math.min(0.1, (now - (MFX2.last || now)) / 1000)); MFX2.last = now;
 }
 function refreshPeerAppearance(p2) {
   if (!VM.on && ROOM?.snapshot?.flow?.phase === 'pick') vbWarmHeads();   /* 12-13：選位時才收到的外觀，小地圖頭像也先拍好 */
@@ -12002,7 +12022,7 @@ function vmWireReceive(d, from) {
     if (typeof hlTouch === 'function') hlTouch(event.actor, event.kind, d.ball && Array.isArray(d.ball.v) ? Math.hypot(...d.ball.v) : 0);   /* 加入者也記碰球（精華剪輯用） */
     if (event.actor !== NET.me) {
       sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
-      if (typeof moveFxHit === 'function') moveFxHit(event.kind, event.quality ?? 1, new THREE.Vector3(...event.p), b.v);   /* 12-14 連線時別人、電腦碰球也有自己的特效 */
+      if (typeof moveFxHit === 'function') moveFxHit(event.kind, event.quality ?? 1, new THREE.Vector3(...event.p), b.v, b);   /* 12-14 連線時別人、電腦碰球也有自己的特效 */
       if (typeof vbFxTrack === 'function' && Array.isArray(event.p)) vbFxTrack(b, event.kind, event.p[0], event.p[2], event.p[1]);   /* 別人／電腦碰球也記位置：關燈模式攔回去才亮禁止通行（自己碰的在 vbImpact 已經記了） */
     }
   }
@@ -14754,7 +14774,7 @@ function funClothTick() {
 //   扣球＝順著球飛的方向噴速度線＋衝擊環；接球＝手臂上一圈往外擴的環（接得差就斷斷續續、很淡）；舉球＝指尖一小圈光＋往上飄的短光；
 //   攔網＝沿著網子往左右上方散開；起跳＝腳邊一圈灰＋身體旁往上衝的線；落地＝腳邊揚灰（跳越高越大）；撲救＝身體滑過的地方拖出一道灰。
 //   每個 0.15～0.5 秒就不見；自己的最清楚、別人的淡一點。全部共用一個 InstancedMesh，每格只多畫 1 次。只有畫面，判定不變。
-const MFX = { N: 220, warm: 0, list: [], mesh: null, a: null, b: null, c: null, d: null, on: !reduceMotion, v: new THREE.Vector3(), w: new THREE.Vector3(), u: new THREE.Vector3(), col: new THREE.Color(), air: false, y: 0, dive: null, up: new THREE.Vector3(0, 1, 0) };
+const MFX = { lv: 1, shk: 1, N: 220, warm: 0, list: [], mesh: null, a: null, b: null, c: null, d: null, on: !reduceMotion, v: new THREE.Vector3(), w: new THREE.Vector3(), u: new THREE.Vector3(), col: new THREE.Color(), air: false, y: 0, dive: null, up: new THREE.Vector3(0, 1, 0) };
 function mfxMesh() {
   const geo = new THREE.InstancedBufferGeometry(), M = MFX; geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
   const at = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(M.N * 4), 4).setUsage(THREE.DynamicDrawUsage); geo.setAttribute(n, a); return a; };
@@ -14765,6 +14785,7 @@ function mfxMesh() {
         vec3 r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
         if (vK < 0.5) p += (r * vU.x + u * vU.y) * aS.x;                                   /* 灰：正對鏡頭 */
         else if (vK < 1.5) { d = normalize(mix(d, normalize(cameraPosition - p), aS.w)); vec3 t = normalize(abs(d.y) > 0.9 ? cross(d, vec3(1., 0., 0.)) : cross(d, vec3(0., 1., 0.))); p += (t * vU.x + cross(d, t) * vU.y) * aS.x; }   /* 環：d＝環的正面；aS.w＝轉過來面對鏡頭多少（從背後看才不會剛好是側面） */
+        else if (vK > 2.5) p += (r * vU.x + u * vU.y) * aS.x + normalize(cameraPosition - p) * 0.12;   /* 3 光、4 爆閃：正對鏡頭、往鏡頭靠一點才不會埋在手裡 */
         else { vec3 s = cross(d, cameraPosition - p); p += d * vU.y * aS.x + normalize(s + vec3(1e-5)) * vU.x * aS.y; }   /* 線：沿著 d */
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
     uniforms: { uK: { value: 1.7 } },
@@ -14772,9 +14793,12 @@ function mfxMesh() {
       void main(){ float a; vec3 c = vC.rgb;
         if (vK < 0.5) { float g = atan(vU.y, vU.x), r = length(vU) * (1.0 + 0.10 * sin(g * 3.0 + vH * 6.3) + 0.06 * sin(g * 5.0 - vH * 9.0)); a = 1.0 - smoothstep(0.45, 0.98, r); c *= 0.9 + 0.12 * vU.y; }
         else if (vK < 1.5) { float r = length(vU), w = vS.y; a = smoothstep(1.0 - w * 2.0, 1.0 - w, r) * (1.0 - smoothstep(1.0 - w * 0.35, 1.0, r)); if (vS.z > 0.0) { float g = fract(atan(vU.y, vU.x) / 6.2832 * 5.0 + vH); a *= smoothstep(vS.z, vS.z + 0.35, abs(g - 0.5) * 2.0); } }
+        else if (vK > 3.5) { float g = atan(vU.y, vU.x), r = length(vU), e = mix(0.14, 1.0, pow(abs(cos(g * 4.0 + vH * 6.3)), 22.0) * (0.65 + 0.35 * sin(g * 3.0 + vH * 20.0))); a = 1.0 - smoothstep(e * 0.7, e, r); c = mix(vec3(1.0), c, smoothstep(0.05, 0.45, r)); }
+        else if (vK > 2.5) { float r = length(vU); a = pow(max(0.0, 1.0 - r), 1.6); c = mix(vec3(1.0), c, smoothstep(0.0, 0.4, r)); }
         else { float y = vU.y * 0.5 + 0.5, w = y * (1.0 - smoothstep(0.62, 1.0, y)); a = (1.0 - smoothstep(w * 0.55, w + 0.02, abs(vU.x))) * smoothstep(0.0, 0.5, y); c = mix(c, vec3(1.0), 0.3 * (1.0 - abs(vU.x) / max(w, 0.05))); }
-        if (vK > 0.5) c *= uK;   /* 畫面最後會壓亮度，線和環要亮一點才不會灰灰的 */ a *= vC.a; if (a < 0.01) discard; gl_FragColor = vec4(c, a); }`,
+        if (vK > 0.5) c *= vK > 3.5 ? uK * 1.7 : uK;   /* 畫面最後會壓亮度，線和環要亮一點才不會灰灰的 */ a *= vC.a; if (a < 0.01) discard; gl_FragColor = vec4(c * a, vK > 2.5 ? a * 0.2 : a); }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,   /* 顏色先乘好透明度：灰、環、線照蓋上去，3 光和 4 爆閃用加亮的（不會變成灰煙） */
   });
   const m = new THREE.Mesh(geo, mat); geo.instanceCount = 0; m.frustumCulled = false; m.renderOrder = 19; m.raycast = () => {}; m.userData.noInk = m.userData.noPick = true; scene.add(m); return (M.mesh = m);
 }
@@ -14782,8 +14806,10 @@ function mfxMesh() {
 function mfxAdd(k, x, y, z, o) { if (MFX.list.length < MFX.N) MFX.list.push({ k, x, y, z, dx: 0, dy: 1, dz: 0, vx: 0, vy: 0, vz: 0, w: 0.1, gap: 0, face: 0, drag: 0, al: 1, t: 0, h: fxRandom(), delay: 0, ...o }); }
 const mfxMine = (x, z) => walk.on && !roomSpectator() && Math.hypot(x - walk.x, z - walk.z) < 1.2;
 // 碰到球：kind、q＝打得多好、p＝球的位置、v＝球出去的速度
-function moveFxHit(kind, q, p, v) {
+function moveFxHit(kind, q, p, v, b) {
   if (!MFX.on || !walk.on || LOBBY_MODE) return false;
+  if (MFX.lv === 2) return moveFxHit2(kind, q, p, v, b);   /* 第二版（07-z-move-fx2.js） */
+  MFX.shk = 1;
   const sand = MAPX.kind === 'beach', mine = mfxMine(p.x, p.z), al = mine ? 1 : 0.6, fp = mine && !tpActive(), sp = v.length(), good = clamp((q - 0.3) / 0.6, 0, 1), D = MFX.v.copy(v).normalize(), A = MFX.w.crossVectors(D, Math.abs(D.y) > 0.9 ? MFX.u.set(1, 0, 0) : MFX.up).normalize(), B = MFX.u.crossVectors(D, A), ax = A.x, ay = A.y, az = A.z, bx = B.x, by = B.y, bz = B.z, dx = D.x, dy = D.y, dz = D.z;
   const Z = fp ? 0.58 : mine ? 1.45 : 1;   /* 第三人稱看自己：鏡頭在背後 3 公尺多，畫大一點才看得到；第一人稱就在眼前，縮小才不擋球 */
   const ring = (s0, s1, life, col, a, w, o = {}) => mfxAdd(1, p.x, p.y, p.z, { dx, dy, dz, s0: s0 * Z, s1: s1 * Z, life, col, al: a * al, w, ...o });
@@ -14829,7 +14855,8 @@ function mfxLand(x, z, k, mine) {
 // 撲出去在地上滑：每滑 16 公分留一小團灰、幾道貼地的線（S＝這個人上一次留灰的位置）
 function mfxSlide(S, x, z, mine) {
   const d = Math.hypot(x - S.x, z - S.z); if (d > 1.5) { S.x = x; S.z = z; return; } if (d < 0.16) return;
-  const ux = (x - S.x) / d, uz = (z - S.z) / d, al = mine ? 1 : 0.6; S.x = x; S.z = z; if (MAPX.kind === 'beach' || FUN.mode === 'dark') return;   /* 沙灘本來就有噴沙和拖痕 */
+  const ux = (x - S.x) / d, uz = (z - S.z) / d, al = mine ? 1 : 0.6; S.x = x; S.z = z; if (FUN.mode === 'dark') return;
+  if (MAPX.kind === 'beach') { mapSandBurst(x, 0.04, z, MAP_LITE ? 6 : 16, 0.6, 1, ux, uz, 1.4, 0.045); return; }   /* 貼到沙上那一大片由 mapSandDive 噴，這裡是滑過去帶起來的 */
   for (let i = 0; i < 2; i++) { const o = (fxRandom() - 0.5) * 0.5, r = 0.1 + 0.07 * fxRandom(); mfxAdd(0, x - uz * o, 0.07, z + ux * o, { vx: ux * 0.8 - uz * o * 2.5, vy: 0.4, vz: uz * 0.8 + ux * o * 2.5, s0: r * 0.6, s1: r * 1.7, life: 0.5, col: '#F6EEE6', al: 0.6 * al, drag: 4 }); }
   const o = (fxRandom() - 0.5) * 0.7; mfxAdd(2, x - uz * o, 0.06, z + ux * o, { dx: ux, dy: 0, dz: uz, vx: ux * 1.5, vz: uz * 1.5, s0: 0.14, s1: 0.3, w: 0.014, life: 0.26, col: '#FFFFFF', al: 0.7 * al, drag: 3 });
 }
@@ -14845,6 +14872,7 @@ function moveFxAv(av, dt) {
 }
 function moveFxStep(dt) {
   const M = MFX; if (!M.mesh) { if (!M.list.length && !walk.on) return; mfxMesh(); }
+  moveFxBalls(dt);
   if (M.on && walk.on && !LOBBY_MODE && !RP.on) {
     const a = walk.air; if (a && !a.pan) { if (!M.air) { M.air = true; M.y = 0; mfxTakeoff(walk.x, walk.z, clamp((a.vy || 3) / 4.5, 0.5, 1), true); } M.y = Math.max(M.y, a.y); }
     else if (M.air) { M.air = false; if (walk.landT && performance.now() - walk.landT < 120 && M.y > 0.15) mfxLand(walk.x, walk.z, clamp(M.y / 0.8, 0.2, 1), true); }
@@ -14857,11 +14885,134 @@ function moveFxStep(dt) {
   if (!M.list.length) { M.mesh.visible = false; return; }
   let n = 0; M.list = M.list.filter((q) => {
     if (q.delay > 0) { q.delay -= dt; return true; } q.t += dt; const u = q.t / q.life; if (u >= 1) return false;
+    if (q.fol) { M.v.setFromMatrixPosition(q.fol.matrixWorld); if (q.to) M.v.lerp(M.w.setFromMatrixPosition(q.to.matrixWorld), q.f); q.x = M.v.x; q.y = M.v.y; q.z = M.v.z; }   /* 跟著手走 */
     const f = Math.exp(-q.drag * dt), e = 1 - (1 - u) * (1 - u), s = q.s0 + (q.s1 - q.s0) * e, c = M.col.set(q.col); q.vx *= f; q.vy *= f; q.vz *= f; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
-    const l = Math.hypot(q.dx, q.dy, q.dz) || 1; M.a.setXYZW(n, q.x, q.y, q.z, q.k); M.b.setXYZW(n, q.dx / l, q.dy / l, q.dz / l, q.h); M.c.setXYZW(n, c.r, c.g, c.b, q.al * (q.k === 0 ? (1 - u) * Math.min(1, u * 8) : 1 - u * u)); M.d.setXYZW(n, s, q.k === 1 ? q.w * (1 - 0.5 * u) : q.w, q.gap, q.face); n++; return true;
+    const l = Math.hypot(q.dx, q.dy, q.dz) || 1; q.i = n; M.a.setXYZW(n, q.x, q.y, q.z, q.k); M.b.setXYZW(n, q.dx / l, q.dy / l, q.dz / l, q.h); M.c.setXYZW(n, c.r, c.g, c.b, q.al * (q.k === 0 ? (1 - u) * Math.min(1, u * 8) : 1 - u * u)); M.d.setXYZW(n, s, q.k === 1 ? q.w * (1 - 0.5 * u) : q.w, q.gap, q.face); n++; return true;
   });
   M.mesh.material.uniforms.uK.value = MAPX.kind === 'beach' ? 2.6 : 1.7;   /* 沙灘很亮：線和環要更亮才看得到 */
   M.mesh.geometry.instanceCount = n; M.mesh.visible = n > 0; M.a.needsUpdate = M.b.needsUpdate = M.c.needsUpdate = M.d.needsUpdate = true;
+}
+// ---------------------------------------------------------------- 動作特效第二版（新）：長在手和球上、打得好才爆開
+// 2026-12-14 使用者：第一版「暫時還可以，有什麼更好的改法嗎」→ 圈圈像貼在旁邊、每一下都一樣大，玩久會麻木。
+//   ① 手揮得快就留下一道弧光（扣球、發球；平常很淡，扣得準又重才亮）② 球被打扁再拉長衝出去 ③ 接球、舉球、攔網是碰到球的手在亮，光跟著手走
+//   ④ 大小照打得多好（S 0～1）：普通的一下只有淡淡一點，完美才有爆閃、金線、環，鏡頭震動也跟著分輕重
+//   測試站左邊按鈕「特效 新／舊／關」切換（存在這台裝置，網址 ?fx=0／1／2 也可以）；正式站先照第一版（MFX.lv 1）。起跳、落地、撲救的灰兩版一樣
+const MFX2 = { tr: new Map(), mesh: null, pos: null, col: null, N: 8, M: 14, SUB: 4, balls: [], a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), o: new THREE.Vector3(), cl: new THREE.Color(), cw: new THREE.Color('#FFFFFF'), fpV: new THREE.Vector3(), el: null };
+(function mfxInit() {
+  let test = false, v = null;
+  try {
+    test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    const u = new URLSearchParams(location.search).get('fx') ?? localStorage.getItem('vbMoveFx'); if (/^[012]$/.test(u || '')) v = +u;
+  } catch (e) { /* 沒有 localStorage 就用預設 */ }
+  const set = (n) => { MFX.lv = n; MFX.on = n > 0 && !reduceMotion; };
+  set(1); if (!test) return; set(v ?? 2);
+  if (typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
+  const make = () => {
+    const el = document.createElement('button'); el.type = 'button'; MFX2.el = el;
+    el.style.cssText = 'position:fixed;left:8px;top:calc(42% + 38px);z-index:60;padding:5px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638cc;color:#F2B705;font:700 13px system-ui,sans-serif;cursor:pointer';
+    const show = () => { el.textContent = '特效 ' + ['關', '舊', '新'][MFX.lv]; };
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); set((MFX.lv + 2) % 3); try { localStorage.setItem('vbMoveFx', String(MFX.lv)); } catch (er) { /* ignore */ } show(); });
+    el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+    show(); document.body.appendChild(el);
+  };
+  if (document.body) make(); else addEventListener('DOMContentLoaded', make);
+})();
+// 碰到球的是誰的哪隻手：回傳 { B 骨頭, key, s 哪一側 }
+function mfxHand(p, fp) {
+  if (fp) { const R = FP_REAL.R; return R && R.B.hand_r ? { B: R.B, key: 'fp', s: mfxNear(R.B, p)[1] } : null; }
+  let best = null, bd = 1.3;
+  for (const av of REAL_AVS) { const B = av.real && av.real.B; if (!B || !B.hand_l || !av.g.visible || !av.g.parent) continue; const [d, s] = mfxNear(B, p); if (d < bd) { bd = d; best = { B, key: av, s }; } }
+  return best;
+}
+function mfxNear(B, p) { const d = (s) => MFX2.o.setFromMatrixPosition(B['hand' + s].matrixWorld).distanceTo(p), l = d('_l'), r = d('_r'); return l < r ? [l, '_l'] : [r, '_r']; }
+function moveFxHit2(kind, q, p, v, b) {
+  const M = MFX, sand = MAPX.kind === 'beach', mine = mfxMine(p.x, p.z), fp = mine && !tpActive(), al = mine ? 1 : 0.7, sp = v.length(), good = clamp((q - 0.35) / 0.6, 0, 1), top = q >= 0.88, Z = fp ? 0.55 : mine ? 1.35 : 1;
+  const H = mfxHand(p, fp), D = M.v.copy(v).normalize(), A = M.w.crossVectors(D, Math.abs(D.y) > 0.9 ? M.u.set(1, 0, 0) : M.up).normalize(), C = M.u.crossVectors(D, A), [dx, dy, dz, ax, ay, az, cx, cy, cz] = [...D, ...A, ...C];
+  const gold = sand ? '#FF8A00' : '#FFB300', star = (s, life, col) => mfxAdd(4, p.x, p.y, p.z, { s0: s * 0.55 * Z, s1: s * Z, life, col, al });
+  const glow = (s, side, to, f, col, a, life) => { if (H && H.B['hand' + side]) mfxAdd(3, p.x, p.y, p.z, { fol: H.B['hand' + side], to: H.B[to + side], f, s0: s * 0.7 * Z, s1: s * Z, life, col, al: a * al }); };
+  const burst = (n, L, u, col, r0, f = 0) => {   // 順著球衝出去的線
+    for (let i = 0; i < n; i++) { const a = (i + fxRandom() * 0.8) / n * Math.PI * 2, r = r0 * (0.6 + 0.8 * fxRandom()) * Z, c = Math.cos(a) * r, s = Math.sin(a) * r, ox = ax * c + cx * s, oy = ay * c + cy * s, oz = az * c + cz * s, l = L * (0.6 + 0.7 * fxRandom()) * Z, w = u * (0.6 + 0.5 * fxRandom());
+      mfxAdd(2, p.x + ox + dx * f, p.y + oy + dy * f, p.z + oz + dz * f, { dx, dy, dz, vx: dx * w + ox * 3, vy: dy * w + oy * 3, vz: dz * w + oz * 3, s0: l * 0.5, s1: l, w: 0.02 * Z, life: 0.16 + 0.1 * fxRandom(), col, al: 0.95 * al, drag: 4 }); }
+  };
+  M.shk = 1;
+  if (kind === 'spike' || kind === 'serve' || kind === 'hit') {
+    const pw = clamp((sp - 9) / 12, 0, 1), S = good * (0.35 + 0.65 * pw) * (kind === 'spike' ? 1 : 0.75), hot = top && pw > 0.45;
+    if (H) { const T = mfxTrack(H.key); T.hot = Math.max(T.hot, 0.3 + 0.7 * S); T.gold = hot; }
+    burst(Math.round(2 + 12 * S * S), 0.3 + 0.35 * S, sp * 0.5, hot ? gold : '#FFFFFF', 0.2, fp ? 0.5 : 0.1);
+    if (S > 0.4) star(fp ? 0.2 + 0.22 * S : 0.3 + 0.35 * S, 0.08 + 0.05 * S, hot ? gold : '#FFF3D0');
+    if (hot && !fp) mfxAdd(1, p.x, p.y, p.z, { dx, dy, dz, s0: 0.12 * Z, s1: 0.7 * Z, life: 0.24, col: '#FFFFFF', al: 0.9 * al, w: 0.06 });
+    if (b && b.m) { MFX2.balls = MFX2.balls.filter((x) => x.b !== b); MFX2.balls.push({ b, t: 0, k: 0.12 + 0.42 * S }); }
+    M.shk = 0.35 + 1.05 * S;
+  } else if (kind === 'bump' || kind === 'dig') {
+    const col = top ? gold : q >= 0.5 ? (sand ? '#2FE0B0' : '#8CF5D6') : '#FFFFFF';
+    for (const s of ['_l', '_r']) glow(0.16 + 0.12 * good, s, 'lowerarm', 0.45, col, 0.3 + 0.6 * good, 0.2 + 0.12 * good);
+    if (good > 0.5) burst(Math.round(3 + 5 * good), 0.16, 3.2, col, 0.2);
+    if (top) { star(0.36, 0.14, gold); mfxAdd(1, p.x, p.y - BALL_R * 0.7, p.z, { face: 0.5, s0: 0.14 * Z, s1: 0.62 * Z, life: 0.28, col, al: 0.9 * al, w: 0.07 }); }
+    M.shk = 0.5 + 0.6 * good;
+  } else if (kind === 'set' || kind === 'tip') {
+    const col = top ? gold : sand ? '#FFE3A0' : '#CDE8FF', k = kind === 'set' ? 1 : 0.7;
+    for (const s of kind === 'set' ? ['_l', '_r'] : [H ? H.s : '_r']) glow((0.1 + 0.07 * good) * k, s, 'middle_01', 1.5, col, 0.3 + 0.6 * good, 0.22);
+    if (kind === 'set' && top) { star(0.24, 0.13, gold); burst(5, 0.13, sp * 0.6, gold, 0.15); }
+  } else if (kind === 'block') {
+    const c0 = vbNetCourts()[0], r = ((c0 ? c0.rot : 0) * Math.PI) / 180, nx = Math.sin(r), nz = Math.cos(r), S = good, stuff = q >= 0.95, col = stuff ? gold : sand ? '#39B9FF' : '#BFE9FF', n = Math.round(3 + 11 * S * S);
+    for (const s of ['_l', '_r']) glow(0.18 + 0.14 * S, s, 'middle_01', 1, col, 0.4 + 0.5 * S, 0.2 + 0.1 * S);
+    for (let i = 0; i < n; i++) { const a = -0.25 + (Math.PI + 0.5) * (i + fxRandom() * 0.6) / n, c = Math.cos(a), s = Math.sin(a), u = 2.5 + 4.5 * S * fxRandom(), L = 0.1 + 0.2 * S * fxRandom(); mfxAdd(2, p.x + nx * c * 0.2, p.y + s * 0.2, p.z + nz * c * 0.2, { dx: nx * c, dy: s, dz: nz * c, vx: nx * c * u, vy: s * u, vz: nz * c * u, s0: L * Z, s1: L * 0.5 * Z, w: 0.022 * Z, life: 0.18 + 0.1 * fxRandom(), col, al: 0.95 * al, drag: 6 }); }
+    if (stuff) star(0.62, 0.16, gold);
+    M.shk = 0.5 + 0.7 * S;
+  } else return false;
+  return true;
+}
+// ---- 手的弧光：記手指尖和前臂中段最近 0.16 秒走過的路，照「相對身體」的速度決定要不要畫（跑步擺手不會有）
+function mfxTrack(key) { let T = MFX2.tr.get(key); if (!T) MFX2.tr.set(key, (T = { hot: 0, gold: false, seen: 0, L: { _l: [], _r: [] }, o: new THREE.Vector3(), has: false })); return T; }
+function mfxTrailAv(key, B, dt, fp) {
+  if (MFX.lv !== 2 || !MFX.on || !B || !B.hand_l || !B.hand_r || !B.middle_01_l || !B.lowerarm_l || dt <= 0) return;
+  const X = MFX2, T = mfxTrack(key), now = performance.now(), org = fp ? null : X.o.setFromMatrixPosition(B.pelvis.matrixWorld); T.seen = now; T.hot *= Math.exp(-dt * 7); 
+  const moved = org && T.has && org.distanceTo(T.o) > 1.5;
+  for (const s of ['_l', '_r']) {
+    const L = T.L[s], h = X.a.setFromMatrixPosition(B['hand' + s].matrixWorld), m = X.b.setFromMatrixPosition(B['middle_01' + s].matrixWorld), e = X.c.setFromMatrixPosition(B['lowerarm' + s].matrixWorld);
+    m.sub(h).multiplyScalar(1.9).add(h); e.sub(h).multiplyScalar(0.3).add(h); if (fp) { m.applyMatrix4(camera.matrixWorldInverse); e.applyMatrix4(camera.matrixWorldInverse); }
+    const P = { x: m.x, y: m.y, z: m.z, ex: e.x, ey: e.y, ez: e.z, rx: org ? m.x - org.x : m.x, ry: org ? m.y - org.y : m.y, rz: org ? m.z - org.z : m.z, t: now, k: 0 }, Q = L[L.length - 1];
+    if (Q) { const u = Math.hypot(P.rx - Q.rx, P.ry - Q.ry, P.rz - Q.rz) / dt; P.k = fp ? clamp((u - 3) / 6, 0, 1) : clamp((u - 4.5) / 5, 0, 1) * (org && P.y > org.y + 0.45 ? 1 : 0); if (moved || u > 60) L.length = 0; }
+    L.push(P); while (L.length > X.M || (L.length > 4 && now - L[0].t > 210)) L.shift();
+  }
+  if (org) { T.o.copy(org); T.has = true; }
+}
+function mfxTrailMesh() {
+  const X = MFX2, V = X.N * (X.M * X.SUB) * 2, g = new THREE.BufferGeometry(); X.pos = new THREE.BufferAttribute(new Float32Array(V * 3), 3).setUsage(THREE.DynamicDrawUsage); X.col = new THREE.BufferAttribute(new Float32Array(V * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('position', X.pos); g.setAttribute('aC', X.col); g.setIndex(new THREE.BufferAttribute(new Uint16Array(V * 3), 1).setUsage(THREE.DynamicDrawUsage));
+  const mat = new THREE.ShaderMaterial({ uniforms: { uK: { value: 1.7 } }, vertexShader: 'attribute vec4 aC; varying vec4 vC; void main(){ vC = aC; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float uK; varying vec4 vC; void main(){ float a = pow(vC.a, 1.25); if (a < 0.01) discard; gl_FragColor = vec4(vC.rgb * uK * a, a * 0.25); }', transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+  const m = new THREE.Mesh(g, mat); g.setDrawRange(0, 0); m.frustumCulled = false; m.renderOrder = 18; m.raycast = () => {}; m.userData.noInk = m.userData.noPick = true; scene.add(m); return (X.mesh = m);
+}
+// 每格畫之前（realSync 擺好所有人的姿勢之後）：把弧光攤成面
+function moveFxTrails(dt) {
+  const X = MFX2; for (const q of MFX.list) if (q.fol && q.t > 0 && MFX.a) { X.a.setFromMatrixPosition(q.fol.matrixWorld); if (q.to) X.a.lerp(X.b.setFromMatrixPosition(q.to.matrixWorld), q.f); MFX.a.setXYZ(q.i, X.a.x, X.a.y, X.a.z); }   /* 手上的光：姿勢擺好後再對一次，才會貼著手 */
+  if (!walk.on || LOBBY_MODE) { if (X.mesh) X.mesh.visible = false; return; } if (!X.mesh) mfxTrailMesh();
+  if (MFX.lv === 2 && MFX.on && !RP.on && hands.visible && !tpActive() && FP_REAL.R) { FP_REAL.R.root.updateWorldMatrix(true, true); mfxTrailAv('fp', FP_REAL.R.B, dt, true); }
+  const now = performance.now(), P = X.pos.array, C = X.col.array, I = X.mesh.geometry.index.array; let v = 0, n = 0, used = 0;
+  const cr = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  for (const [key, T] of X.tr) {
+    if (now - T.seen > 1500) { X.tr.delete(key); continue; } if (MFX.lv !== 2 || now - T.seen > 60) continue;
+    for (const s of ['_l', '_r']) {
+      const L = T.L[s]; if (L.length < 3 || used >= X.N || s !== ((key === 'fp' ? myLeft() : key.left) ? '_l' : '_r') /* 只畫慣用手（左撇子左手） */ || !L.some((q) => q.k > 0.05)) continue; used++;
+      const hit = T.hot, base = 0.14, A = (base + 0.86 * hit) * (key === 'fp' ? 0.7 : 1), col = X.cl.set(T.gold && hit > 0.05 ? (MAPX.kind === 'beach' ? '#FF8A00' : '#FFB300') : '#7CCBFF'), v0 = v, cnt = (L.length - 1) * X.SUB;
+      for (let i = 0; i <= cnt && v < X.pos.count - 1; i++) {
+        const j = Math.min(L.length - 2, Math.floor(i / X.SUB)), t = i / X.SUB - j, a = L[Math.max(0, j - 1)], b = L[j], c = L[j + 1], d = L[Math.min(L.length - 1, j + 2)], f = i / cnt, k = (b.k + (c.k - b.k) * t) * f * A, w = 0.35 + 0.65 * f;   // 尾巴細、靠手的地方寬
+        const tx = cr(a.x, b.x, c.x, d.x, t), ty = cr(a.y, b.y, c.y, d.y, t), tz = cr(a.z, b.z, c.z, d.z, t), ex = cr(a.ex, b.ex, c.ex, d.ex, t), ey = cr(a.ey, b.ey, c.ey, d.ey, t), ez = cr(a.ez, b.ez, c.ez, d.ez, t);
+        X.a.set(tx, ty, tz); X.b.set(tx + (ex - tx) * w, ty + (ey - ty) * w, tz + (ez - tz) * w); if (key === 'fp') { X.a.applyMatrix4(camera.matrixWorld); X.b.applyMatrix4(camera.matrixWorld); }
+        P.set([X.a.x, X.a.y, X.a.z, X.b.x, X.b.y, X.b.z], v * 3); C.set([(col.r * 2 + 1) / 3, (col.g * 2 + 1) / 3, (col.b * 2 + 1) / 3, k, col.r, col.g, col.b, 0], v * 4); v += 2;
+      }
+      for (let i = v0; i + 3 < v; i += 2) { I[n++] = i; I[n++] = i + 1; I[n++] = i + 2; I[n++] = i + 1; I[n++] = i + 3; I[n++] = i + 2; }
+    }
+  }
+  if (!n && MFX.warm < 12) { P.set([0, -50, 0, 0.01, -50, 0, 0, -50, 0.01], 0); C.fill(0.5, 0, 12); I[0] = 0; I[1] = 1; I[2] = 2; n = 3; }   /* 進場先畫幾格讓顯示卡準備好 */
+  X.mesh.visible = n > 0; X.mesh.geometry.setDrawRange(0, n); if (n) { X.mesh.material.uniforms.uK.value = MAPX.kind === 'beach' ? 2.8 : 2.2; X.pos.needsUpdate = X.col.needsUpdate = X.mesh.geometry.index.needsUpdate = true; }
+}
+// 球：被打的那一刻沿著飛的方向壓扁，再拉長衝出去，0.3 秒內回圓（userData.vst＝[方向 x,y,z, 倍數]，06-interact.js 畫的時候用；只有畫面）
+function moveFxBalls(dt) {
+  MFX2.balls = MFX2.balls.filter((x) => {
+    x.t += dt; const m = x.b.m, l = x.b.v.length(); if (x.t > 0.3 || !m.parent || l < 4 || x.b.floorHit || m.position.y < 0.3) { m.userData.vst = null; return false; }
+    const s = x.t < 0.035 ? 1 - x.k * 0.6 : 1 + x.k * (1 - (x.t - 0.035) / 0.265); m.userData.vst = [x.b.v.x / l, x.b.v.y / l, x.b.v.z / l, s]; return true;
+  });
 }
 // ---- 噴漆（12-07 使用者：像瓦羅蘭局內噴漆）
 //   T 輪盤選噴漆（12-07 起跟動作共用 4 格，Z 鍵和手機 🎨 拿掉）：在看著的地板（場內也可以）或牆上噴一張圖，大家都看得到
@@ -16875,13 +17026,13 @@ function vbFxTrack(b, kind, x, z, y) {
 function vbImpact(b, kind, q = 1) {
   vbFxTrack(b, kind, b.m.position.x, b.m.position.z, b.m.position.y);   /* 關燈模式：球被攔回扣球那邊＝攔網那一點下方的地板亮禁止通行（07-z-fun-mode.js） */
   vbTrailStart(b, q);
-  const own = typeof moveFxHit === 'function' && moveFxHit(kind, q, b.m.position, b.v);   /* 12-14 每個動作自己的特效（07-z-move-fx.js）；關掉時照舊噴小光點 */
+  const own = typeof moveFxHit === 'function' && moveFxHit(kind, q, b.m.position, b.v, b), fk = own ? MFX.shk : 1;   /* 12-14 每個動作自己的特效（07-z-move-fx.js）；關掉時照舊噴小光點 */
   if (!own) vbBurst(b.m.position, q >= 0.88 ? '#F2B705' : '#FFFFFF', kind === 'spike' ? 22 : 13, kind === 'spike' ? 3.4 : 2);
   b.squash = 0.12; sfx(kind, q, b.m.position);
   if (MAPX.kind === 'beach') mapBallTouch(b, kind);   /* 沙灘：沙從球上抖下來（03-z-map-scene.js） */
   const d = b.m.position.distanceTo(camera.position), S = VB_HIT_SHAKE[kind];   /* 震動：越近越大（自己打的最有感） */
-  if (S && d < S[2]) vbShake(S[0], S[1] * (0.55 + 0.45 * clamp(q, 0, 1)) * clamp(1.25 - d / S[2], 0.35, 1));
-  if (kind === 'spike') { if (!own) vbBurst(b.m.position, '#FFFFFF', 14, 4.6, 0.09); if (d < 4) vbScreenFlash(0.22 + 0.18 * clamp(q, 0, 1)); }
+  if (S && d < S[2]) vbShake(S[0], S[1] * fk * (0.55 + 0.45 * clamp(q, 0, 1)) * clamp(1.25 - d / S[2], 0.35, 1));
+  if (kind === 'spike') { if (!own) vbBurst(b.m.position, '#FFFFFF', 14, 4.6, 0.09); if (d < 4) vbScreenFlash((0.22 + 0.18 * clamp(q, 0, 1)) * Math.min(1.2, fk)); }
   if (navigator.vibrate && coarse() && b.m.position.distanceTo(camera.position) < 4) try { navigator.vibrate(kind === 'spike' ? 25 : 12); } catch (e) { /* ignore */ }
   if (typeof fpHit === 'function') fpHit(b, kind, d);   /* 測試只抽出這個函式時沒有 fpHit */
 }
@@ -20224,6 +20375,19 @@ function vmServeOK() {
   if (now > VM.srvDl) { toast('超過 8 秒了：發球失誤', 1200); return false; }
   return true;
 }
+// 2 對 2 每一球開始：真人也自動回到自己的位置（12-14 使用者：死球換人發球不會自動重置位置。以前只有發球的人和電腦會被排好，6 對 6 才有排真人）
+//   每個人自己的畫面自己排（單機、房間、積分賽都一樣，不用伺服器通知）；站法跟電腦同一套（vmSetupServe）：發球隊友＝網前偏左，接發球＝上次發球的站右後、另一位左後
+const VM2H = { key: '', last: [null, null] };
+function vm2Home() {
+  if (!VM.on) { VM2H.key = ''; VM2H.last = [null, null]; return; }
+  if (VM.phase !== 'serve' || VM.six || !VM.c || window.VBTutorial?.active) return;
+  const srv = VM.host ? vmServer() : VM.srvId, st = srv ? vmTeamOf(srv) : -1, key = [srv, VM.sc, VM.sets].join(); if (st < 0 || key === VM2H.key) return;
+  VM2H.key = key; VM2H.last[st] = srv;
+  const me = vmMe(), t = vmTeamOf(me); if (t < 0 || me === srv || VM.team[t].length !== 2) return;
+  const s = vmSide(t), one = VM.host ? VM.team[t][VM.srvIdx[t] % 2] === me : VM2H.last[t] ? VM2H.last[t] === me : VM.team[t][0] === me, [lx, lz] = t === st ? [s * 1.5, s * 1.2] : [s * 6.2, s * (one ? -2.1 : 2.1)];
+  vbClearAir(); walk.dive = null; walk.down = 0; walk.slideV = null; walk.rollV = null; walk.bodyYaw = null; walk.vel = [0, 0]; walk.target = null;
+  [walk.x, walk.z] = vmW(lx, lz); const [ax, az] = vmW(0, lz); walk.yaw = Math.atan2(-(ax - walk.x), -(az - walk.z)); walk.pitch = 0.05;
+}
 function vmPrepServe(s = VM.sg) {
   if (walk.emote?.k === 'langzi') walk.emote = null; /* WEB-022 換發球正常拿球。 */
   if (!VM.host) { VM.phase = 'serve'; VM.srvId = NET.me; VM.whT = Infinity; VM.srvDl = Infinity; }   // 連線：通知先到、狀態後到也沒關係（不會把等一下發出去的球當成上一球清掉）；等主機吹哨
@@ -22140,7 +22304,7 @@ function drawFrame(force) {
   if (walk.on) updateBalls(dt);
   vbTrailStep(dt);   /* 球的軌跡光帶 */
   moveFxStep(dt);   /* 每個動作自己的特效（07-z-move-fx.js） */
-  if (walk.on) vmWireTick();
+  if (walk.on) { vmWireTick(); vm2Home(); }   /* 2 對 2 每球開始回到自己的位置 */
   const tp = walk.on && tpBegin(dt);
   if (walk.on) { fpHitStep(dt); vbChgPlace(); xhairPlace(); if (hands.visible) { fpArmLook(); fpRealArms(); } }   /* 第一人稱的手照自己的角色（只在畫面端做，伺服器不需要） */
   batchSync();   /* 場館零件合併（03-z） */
@@ -22219,7 +22383,7 @@ if (window.__gym) Object.assign(window.__gym, { vbDive: () => vbDive(), get pose
 if (window.__gym) Object.assign(window.__gym, { mapSwitch, funModeChanged, funRipple, funNoEntry, funServeCd, funNetGlow, funBoard, vbFxTrack, get SB() { return SB; }, get STEPS() { return STEPS; }, get FISH() { return FISH; }, funFish, get SETP() { return SETP; }, get SHIELD() { return SHIELD; }, get LIVE_AVS() { return LIVE_AVS; }, get FUN() { return FUN; } });   /* 偵錯：娛樂模式、關燈地板波紋（07-z-fun-mode.js） */
 if (window.__gym) Object.assign(window.__gym, { AMB, vbAudioEvent, ambScoreState, ambWant, ambPlay, ambMusic, sfx, get SFX() { return SFX; } });   /* 偵錯：氣氛音效（11-z-ambience.js） */
 if (window.__gym) Object.assign(window.__gym, { get MAPX() { return MAPX; }, get SAND() { return SAND; }, get HF() { return HF; }, mapRoomPick, mapSandHit, mapSandDive, mapSandStep });   /* 偵錯：比賽地圖（03-z-map-scene.js） */
-if (window.__gym) Object.assign(window.__gym, { MFX, moveFxHit, mfxTakeoff, mfxLand, mfxSlide });   /* 偵錯：動作特效（07-z-move-fx.js） */
+if (window.__gym) Object.assign(window.__gym, { MFX, MFX2, mapSandDive, vbAttack, VM2H, BODY_SAND, FP_REAL, vmPoint, VBSettings, moveFxHit, mfxTakeoff, mfxLand, mfxSlide });   /* 偵錯：動作特效（07-z-move-fx.js） */
 // ---------------------------------------------------------------- existing Hsinchu venues (assets/data/venues.json): a reference model you can walk through
 // 自由規劃：大家共用一份放在網路上；網路上比較新就換上，這台比較新就傳上去
 async function syncFreePlan() {

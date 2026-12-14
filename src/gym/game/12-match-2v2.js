@@ -219,6 +219,19 @@ function vmServeOK() {
   if (now > VM.srvDl) { toast('超過 8 秒了：發球失誤', 1200); return false; }
   return true;
 }
+// 2 對 2 每一球開始：真人也自動回到自己的位置（12-14 使用者：死球換人發球不會自動重置位置。以前只有發球的人和電腦會被排好，6 對 6 才有排真人）
+//   每個人自己的畫面自己排（單機、房間、積分賽都一樣，不用伺服器通知）；站法跟電腦同一套（vmSetupServe）：發球隊友＝網前偏左，接發球＝上次發球的站右後、另一位左後
+const VM2H = { key: '', last: [null, null] };
+function vm2Home() {
+  if (!VM.on) { VM2H.key = ''; VM2H.last = [null, null]; return; }
+  if (VM.phase !== 'serve' || VM.six || !VM.c || window.VBTutorial?.active) return;
+  const srv = VM.host ? vmServer() : VM.srvId, st = srv ? vmTeamOf(srv) : -1, key = [srv, VM.sc, VM.sets].join(); if (st < 0 || key === VM2H.key) return;
+  VM2H.key = key; VM2H.last[st] = srv;
+  const me = vmMe(), t = vmTeamOf(me); if (t < 0 || me === srv || VM.team[t].length !== 2) return;
+  const s = vmSide(t), one = VM.host ? VM.team[t][VM.srvIdx[t] % 2] === me : VM2H.last[t] ? VM2H.last[t] === me : VM.team[t][0] === me, [lx, lz] = t === st ? [s * 1.5, s * 1.2] : [s * 6.2, s * (one ? -2.1 : 2.1)];
+  vbClearAir(); walk.dive = null; walk.down = 0; walk.slideV = null; walk.rollV = null; walk.bodyYaw = null; walk.vel = [0, 0]; walk.target = null;
+  [walk.x, walk.z] = vmW(lx, lz); const [ax, az] = vmW(0, lz); walk.yaw = Math.atan2(-(ax - walk.x), -(az - walk.z)); walk.pitch = 0.05;
+}
 function vmPrepServe(s = VM.sg) {
   if (walk.emote?.k === 'langzi') walk.emote = null; /* WEB-022 換發球正常拿球。 */
   if (!VM.host) { VM.phase = 'serve'; VM.srvId = NET.me; VM.whT = Infinity; VM.srvDl = Infinity; }   // 連線：通知先到、狀態後到也沒關係（不會把等一下發出去的球當成上一球清掉）；等主機吹哨

@@ -124,7 +124,7 @@ function drawFrame(force) {
   if (walk.on) updateBalls(dt);
   vbTrailStep(dt);   /* 球的軌跡光帶 */
   moveFxStep(dt);   /* 每個動作自己的特效（07-z-move-fx.js） */
-  if (walk.on) vmWireTick();
+  if (walk.on) { vmWireTick(); vm2Home(); }   /* 2 對 2 每球開始回到自己的位置 */
   const tp = walk.on && tpBegin(dt);
   if (walk.on) { fpHitStep(dt); vbChgPlace(); xhairPlace(); if (hands.visible) { fpArmLook(); fpRealArms(); } }   /* 第一人稱的手照自己的角色（只在畫面端做，伺服器不需要） */
   batchSync();   /* 場館零件合併（03-z） */
