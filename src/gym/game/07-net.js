@@ -674,7 +674,7 @@ window.renderRankedLoadingCharacters = () => {
         const t = order[shown];
         for (let k = 0; k < n; k++) {
           const slot = t * n + k, id = plan.picks?.[slot], peer = id === me ? null : NET.peers.get(id);
-          const look = (id ? (id === me ? myChar() : peer?.ch) : null) || aiLook(id ? `loading-${id}` : `ai${t}${k}`);
+          const look = (id ? (id === me ? myChar() : peer?.ch) : null) || aiLook(plan.roster?.[slot]?.bid || (id ? `loading-${id}` : `ai${t}${k}`));   // 12-14 使用者：載入畫面跟遊戲裡同名字的人長得不一樣 → 照帳號（bid）
           const av = makeAvatar(t ? '#22A99B' : '#F28A3D', look, t), g = av.g;
           const x = six
             ? -halfW * edge + (2 * halfW * edge) * (k + .5) / n

@@ -2093,7 +2093,7 @@ export function createGameCore(S = {}) {
         const a = VM.ai.get(id); if (a) { const sd = sg*(t===0?1:-1); a.x = sd*6; a.z = sd*(k===0?2.1:-2.1); }   /* 1 號位＝面向網子的左手邊（跟選位畫面、真人開場站位一樣；以前左隊的 AI 左右顛倒，會跑去站真人的位置） */
       }
     }
-    VM.startData = { e: 'start', ts: VB.ts, c: c.id, sg, team: VM.team, names: { ...VM.names, [vmMe()]: NET.name }, chars: VM.chars, to: VM.to, cw: [c.x, c.z, c.rot], stacfg: STA_CFG };
+    VM.startData = { e: 'start', ts: VB.ts, c: c.id, sg, team: VM.team, names: { ...VM.names, [vmMe()]: NET.name }, chars: VM.chars, bids: vmBotBids(), to: VM.to, cw: [c.x, c.z, c.rot], stacfg: STA_CFG };
     if (NET.on && globalThis.VBMatchSync) vmWireInit(true);
     if (NET.on) NET.tx.publish('vm', VM.startData);
     $('rk-menu').hidden = true; $('vm-hud').hidden = false; $('walk-ui').classList.add('vm');
@@ -2101,6 +2101,7 @@ export function createGameCore(S = {}) {
     vmSetupServe();
     /* 12-07 介面改版：開賽「先到幾分・對手」計分板上已經有，不另外跳字蓋住裁判訊息 */
   }
+  function vmBotBids() { const o = {}; for (const id of VM.ai.keys()) if (typeof VM_BOTS[id]?.bid === 'string') o[id] = VM_BOTS[id].bid; return Object.keys(o).length ? o : undefined; }
   function vmPickChar(used) {
     const code = aiLook(used.size); used.add(code); return code;
   }
@@ -2436,7 +2437,7 @@ export function createGameCore(S = {}) {
     vm6SyncRotationRoles();
     VM.srvTeam = gameRandom() < 0.5 ? 0 : 1; VM.firstSrv = VM.srvTeam;   // 擲硬幣決定誰先發球
     for (const a of VM.ai.values()) { const f = vm6Spot(a.team, a.id, 'defense'); a.x = a.tx = f.x; a.z = a.tz = f.z; }
-    VM.startData = { e: 'start', ts: VB.ts, c: c.id, sg, team: VM.team, names: { ...VM.names, [vmMe()]: NET.name }, chars: VM.chars, to: VM.to, cw: [c.x, c.z, c.rot], stacfg: STA_CFG, six: { rot: VM.rot, role: VM.role, bestOf: VM.bestOf, colors: Object.fromEntries([...VM.ai.values()].map((a) => [a.id, a.color])) } };
+    VM.startData = { e: 'start', ts: VB.ts, c: c.id, sg, team: VM.team, names: { ...VM.names, [vmMe()]: NET.name }, chars: VM.chars, bids: vmBotBids(), to: VM.to, cw: [c.x, c.z, c.rot], stacfg: STA_CFG, six: { rot: VM.rot, role: VM.role, bestOf: VM.bestOf, colors: Object.fromEntries([...VM.ai.values()].map((a) => [a.id, a.color])) } };
     mrecRoles();
     VM.startData.six.tactics = VM.tactics;
     if (NET.on && globalThis.VBMatchSync) vmWireInit(true);
@@ -2626,6 +2627,7 @@ export function createGameCore(S = {}) {
       VM.tactics = d.six?.tactics === 'rotation' ? 'rotation' : 'roles';
       vm6SyncRotationRoles();
       // Ball speed is owned by room-settings, independent of the match simulation host.
+      VM_BOTS = d.bids && typeof d.bids === 'object' ? Object.fromEntries(Object.entries(d.bids).map(([id, bid]) => [id, { bid }])) : {};   // 12-14：電腦的外觀照 AI 帳號（vmMkAi），跟大廳、載入畫面同一個人
       const colors = { aiT: '#30A46C', ai1: '#E5484D', ai2: '#F76B15', ...(d.six ? d.six.colors : {}) };
       for (const id of [...d.team[0], ...d.team[1]]) if (/^ai/.test(id)) { const a = vmMkAi(id, d.team[0].includes(id) ? 0 : 1, d.names[id] || id, colors[id] || '#E5484D', d.chars && d.chars[id]); a.wx = null; }
       if (netRanked() && !window.__rankedPlacementReady) { rankedPlacedOnCourt = true; window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }   /* 12-10：連回比賽收到開賽資料＝進場完成（不用等房間選位） */

@@ -60,6 +60,7 @@
 html.m-touch, html.m-touch body { overflow: hidden !important; overscroll-behavior: none; -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 html.m-touch { --m-sl: env(safe-area-inset-left, 0px); --m-sr: env(safe-area-inset-right, 0px); --m-sb: env(safe-area-inset-bottom, 0px); }
 html.m-touch body { position: fixed; inset: 0; }
+html.m-touch.m-tall #app .stage { height: var(--m-vh) !important; }
 html.m-touch, html.m-touch body, html.m-touch body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 html.m-touch input, html.m-touch textarea, html.m-touch [contenteditable], html.m-touch [contenteditable] * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 html.m-touch.m-fit body { left: 0; right: auto; zoom: var(--m-zoom); width: var(--m-w) !important; min-width: 0 !important; height: var(--m-h) !important; box-sizing: border-box; padding-left: var(--m-pl) !important; padding-right: var(--m-pr) !important; padding-bottom: var(--m-pb) !important; }
@@ -90,10 +91,24 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   const mine = new Set();   // 我們自己的視窗（教學頁、轉向畫面）
   // iPhone 轉向後有時整頁會停在往下捲一段的位置（上方留一條空白）：轉完捲回最上面，再叫畫面重新量大小
   const unshift = () => { if (scrollX || scrollY) scrollTo(0, 0); if (document.body && (document.body.scrollTop || document.body.scrollLeft)) document.body.scrollTop = document.body.scrollLeft = 0; };
-  /* 12-14 使用者：iPhone 還沒到開始畫面就打橫，下方空一條（螢幕 430、網頁只拿到 371，差 59＝直拿時動態島那一條）。
-     試過「把 viewport-fit 關掉再打開」：有時補滿但會閃，有時更糟 → 還沒有可靠的修法，正式站照舊。
-     只在測試站載入檢測（js/view-probe.js）：手機自己逐一試幾種方法、把結果寫在畫面上；找到方法後連檔案一起拿掉 */
-  if (fitW && !embedded && navigator.standalone === true && /iPhone/.test(ua) && /^private-test\./.test(location.hostname)) document.write('<script src="js/view-probe.js"><\/script>');
+  /* 12-14 使用者：iPhone 還沒到開始畫面就打橫，下方空一條。手機實測紀錄（430×932、動態島）：轉橫那一刻 iPhone 把直拿時上面的 59 算進來，
+     網頁從 430 縮成 371；0.5 秒後那 59 收回去了，高度卻沒還回來，之後一直是 371。
+     → 橫拿時發現變矮，就在 viewport 直接寫死螢幕的寬高，0.1 秒內回到 430、畫面不會跳，並一直保持；轉回直的才還原。
+     （「viewport-fit 關掉再打開」也會好，但中間大小跳三次、會閃，別再用）先只在測試站，真機確認後拿掉 TALL_ON 的網址判斷 */
+  const TALL_ON = /^private-test\./.test(location.hostname) || local;
+  const iph = TALL_ON && !!vp && !embedded && navigator.standalone === true && /iPhone/.test(ua), VP0 = vp ? vp.getAttribute('content') : '';
+  const scrH = () => Math.min(screen.width, screen.height), typing = () => { const a = document.activeElement; return !!a && (a.matches('input, textarea') || a.isContentEditable); };
+  let tall = false, tallTimer = 0;
+  const tallStep = () => {
+    if (Math.abs(window.orientation || 0) !== 90) { if (tall) { tall = false; vp.setAttribute('content', VP0); de.classList.remove('m-tall'); de.style.removeProperty('--m-vh'); } return; }
+    const d = scrH() - de.clientHeight; if (tall || d <= 4 || d >= 90 || de.clientWidth <= de.clientHeight || typing()) return;   // 差太多＝不是這個問題
+    tall = true; vp.setAttribute('content', VP0.replace('width=device-width', `width=${Math.max(screen.width, screen.height)},height=${scrH()}`));
+    de.style.setProperty('--m-vh', scrH() + 'px'); de.classList.add('m-tall');
+    for (const t of [0, 60, 200, 600]) setTimeout(() => dispatchEvent(new Event('resize')), t);   // iPhone 這時不會自己發 resize
+  };
+  const tallWatch = () => { tallStep(); clearInterval(tallTimer); const t0 = performance.now(); tallTimer = setInterval(() => { tallStep(); if (performance.now() - t0 > 5000) clearInterval(tallTimer); }, 30); };
+  if (iph) { tallWatch(); addEventListener('orientationchange', tallWatch); addEventListener('pageshow', tallWatch); addEventListener('resize', tallStep); }
+  if (iph && fitW && !local) document.write('<script src="js/view-probe.js"><\/script>');   // 暫時：還是不對才會在畫面上寫出紀錄
   // 大廳：整個畫面等比縮進手機（設計寬度 fitW，太矮的手機也照高度縮）
   if (fitW && (app || skip)) {   // 教學頁蓋著時不用縮
     de.classList.add('m-fit');
@@ -102,7 +117,7 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
     const fit = () => {
       if (!probe.isConnected) de.appendChild(probe);
       const ps = getComputedStyle(probe), sl = parseFloat(ps.paddingLeft) || 0, sr = parseFloat(ps.paddingRight) || 0, sb = parseFloat(ps.paddingBottom) || 0;
-      const H = innerHeight, w = innerWidth - sl - sr, h = H - sb, k = Math.max(0.4, Math.min(1, w / fitW, h / fitH));
+      const H = tall ? scrH() : innerHeight, w = innerWidth - sl - sr, h = H - sb, k = Math.max(0.4, Math.min(1, w / fitW, h / fitH));
       // 底色鋪滿整個螢幕（不留黑邊），瀏海／動態島／底部橫條那幾邊用內距讓開
       de.style.setProperty('--m-zoom', String(k)); de.style.setProperty('--m-unzoom', String(1 / k));
       de.style.setProperty('--m-w', (innerWidth / k).toFixed(1) + 'px'); de.style.setProperty('--m-h', (H / k).toFixed(1) + 'px');

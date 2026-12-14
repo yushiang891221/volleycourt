@@ -109,7 +109,7 @@ function vmStart(c, sg, mateId, opps = [], seats = null) {
       const a = VM.ai.get(id); if (a) { const sd = sg*(t===0?1:-1); a.x = sd*6; a.z = sd*(k===0?2.1:-2.1); }   /* 1 號位＝面向網子的左手邊（跟選位畫面、真人開場站位一樣；以前左隊的 AI 左右顛倒，會跑去站真人的位置） */
     }
   }
-  VM.startData = { e: 'start', ts: VB.ts, c: c.id, sg, team: VM.team, names: { ...VM.names, [vmMe()]: NET.name }, chars: VM.chars, to: VM.to, cw: [c.x, c.z, c.rot], stacfg: STA_CFG };
+  VM.startData = { e: 'start', ts: VB.ts, c: c.id, sg, team: VM.team, names: { ...VM.names, [vmMe()]: NET.name }, chars: VM.chars, bids: vmBotBids(), to: VM.to, cw: [c.x, c.z, c.rot], stacfg: STA_CFG };
   if (NET.on && globalThis.VBMatchSync) vmWireInit(true);
   if (NET.on) NET.tx.publish('vm', VM.startData);
   $('rk-menu').hidden = true; $('vm-hud').hidden = false; $('walk-ui').classList.add('vm');
@@ -117,6 +117,8 @@ function vmStart(c, sg, mateId, opps = [], seats = null) {
   vmSetupServe();
   /* 12-07 介面改版：開賽「先到幾分・對手」計分板上已經有，不另外跳字蓋住裁判訊息 */
 }
+// 12-14 使用者：同名字的電腦，大廳、載入畫面跟場上長得不一樣 → 開賽資料帶 AI 帳號（伺服器才知道），網頁照帳號做外觀
+function vmBotBids() { const o = {}; for (const id of VM.ai.keys()) if (typeof VM_BOTS[id]?.bid === 'string') o[id] = VM_BOTS[id].bid; return Object.keys(o).length ? o : undefined; }
 function vmPickChar(used) {
   const code = aiLook(used.size); used.add(code); return code;
 }
