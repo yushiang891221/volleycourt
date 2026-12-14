@@ -199,7 +199,7 @@ function phoneViewStep(dt) {
 let ballArrowEl = null; const BA_V = new THREE.Vector3();
 function ballArrowStep() {
   let best = null;
-  if (walk.on && !RP.on && !okCam()) for (const b of balls) { if (b.rest > 0.3) continue; const p = b.m.position, d = Math.hypot(p.x - walk.x, p.z - walk.z); if (d < 22 && (!best || d < best.d)) best = { b, d }; }
+  if (walk.on && !RP.on) for (const b of balls) { if (b.rest > 0.3) continue; const p = b.m.position, d = Math.hypot(p.x - walk.x, p.z - walk.z); if (d < 22 && (!best || d < best.d)) best = { b, d }; }
   let show = false, x = 0, y = 0;
   if (best) {
     BA_V.copy(best.b.m.position).project(camera); const behind = BA_V.z > 1; lensNdc(BA_V);

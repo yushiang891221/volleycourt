@@ -204,24 +204,24 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       up(p) { if (p.jw) { p.rel = true; return; } TOUCH.setId = null; if (p.man) { if (walk.setAim && !walk.setAim.shot) vbManualSetRelease(); return; } if (SETM.m) setMenuClose(true); },
     },
     pass: { down() { passToFacing(); } },
-    /* 12-14 簡單操作：大鍵、小鍵（動作在 11-y-one-key.js）；拿著球發球＝照「扣」的蓄力拋球 */
-    main: {
-      down(p) { if (walk.hold) { if (!VM.on) { passToFacing(); p.no = true; return; } p.srv = true; ACT.spike.down(p); GYRO.on = false; OK1.srv = [0, 0]; return; } okPress(OK1.ph ? OK1.ph.act : 'recv'); },
-      move(p, dx, dy) { if (p.no) return; if (p.srv) OK1.srv = [dx, dy]; else okSwipe(dx, dy); },
-      up(p, dx, dy, dur) { if (p.no) return; if (p.srv) { okAimKeep(); ACT.spike.up(p, dx, dy, dur); OK1.srv = null; } else { if (dur !== 999) okSwipe(dx, dy); okRelease(); } },
-    },
-    sub: { down() { okPress(OK1.ph && OK1.ph.sub || 'recv'); }, move(p, dx, dy) { okSwipe(dx, dy); }, up(p, dx, dy, dur) { if (dur !== 999) okSwipe(dx, dy); okRelease(); } },
   };
+  /* 12-14 簡單操作：四顆鍵位置和功能都固定，按什麼做什麼（動作在 11-y-one-key.js）；按著滑＝瞄準。隊友舉球時的「舉」照舊是喊球輪盤 */
+  const okPr = (k) => ({ down() { okPress(k); }, move(p, dx, dy) { okSwipe(dx, dy); }, up(p, dx, dy, dur) { if (dur !== 999) okSwipe(dx, dy); okRelease(); } });
+  const OKA = { bump: okPr('recv'), set: okPr('set'), block: okPr('block'), spike: {
+    down(p) { if (walk.hold) { p.srv = true; ACT.spike.down(p); GYRO.on = false; OK1.srv = [0, 0]; return; } okPress(walk.jserve && !walk.jserve.hit ? 'serve2' : 'spike'); },
+    move(p, dx, dy) { if (p.srv) OK1.srv = [dx, dy]; else okSwipe(dx, dy); },
+    up(p, dx, dy, dur) { if (p.srv) { okAimKeep(); ACT.spike.up(p, dx, dy, dur); OK1.srv = null; } else { if (dur !== 999) okSwipe(dx, dy); okRelease(); } } } };
+  const actOf = (k) => (okOn() && OKA[k] && !(k === 'set' && touchCallTime() && OK1.ph && OK1.ph.act === 'spike' && !OK1.ph.b) ? OKA[k] : ACT[k]);
   /* 12-06 使用者：手指按著一顆鈕滑到另一顆＝換成那顆（例：按著扣球滑到攔網＝攔網）。原本的鈕當「取消」收尾（扣球不會扣出去）
      瞄準中不換：發球瞄準（拿著球按扣）、手動舉球拖曳瞄準、舉球輪盤——這時手指本來就要拖過別的鈕 */
   const PRESS = new Map(), fake = (e) => ({ type: 'pointerdown', pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, preventDefault() {}, stopPropagation() {} });
   const slideTo = (b, p, e) => {
-    if (p.hold || p.man || SETM.m || b.dataset.act === 'bump' || b.classList.contains('tb-ok')) return null;   /* 12-08 使用者：按住「接」左右拖是轉手臂，滑到「扣」不能變成扣球 */
+    if (p.hold || p.man || SETM.m || b.dataset.act === 'bump' || okOn()) return null;   /* 12-08 使用者：按住「接」左右拖是轉手臂，滑到「扣」不能變成扣球 */
     const hit = document.elementFromPoint(e.clientX, e.clientY), t = hit && hit.closest && hit.closest('button[data-act]');
     return t && t !== b && pad.contains(t) && !t.hidden && PRESS.has(t) ? t : null;
   };
   for (const b of pad.querySelectorAll('button[data-act]')) {
-    const A = ACT[b.dataset.act]; let p = null;
+    let A = ACT[b.dataset.act], p = null;
     PRESS.set(b, (e) => down(e));
     const down = (e) => {
       e.preventDefault(); e.stopPropagation();
@@ -229,7 +229,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
          同一顆鈕不可能同時被兩根手指按：又被按下＝上一次早就放開了，先當取消收尾再重新開始 */
       if (p && e.pointerId !== p.id) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} });
       if (p || !ok()) return;
-      p = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; TOUCH.press = b.dataset.act;
+      A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; TOUCH.press = b.dataset.act;
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
       b.classList.add('on'); buzz(); A.down && A.down(p);
     };
@@ -251,10 +251,16 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     b.addEventListener('contextmenu', (e) => e.preventDefault());
     RELEASE.push(() => { if (p) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); });
   }
+  // 簡單操作：手指沒點準，點在按鍵旁邊（鍵半徑的 2.2 倍內）也算最近的那顆
+  addEventListener('pointerdown', (e) => {
+    if (e.target !== renderer.domElement || !okOn() || RP.on || walk.paused || SETM.m || document.body.classList.contains('tb-edit') || !ok()) return;
+    let best = null; for (const k of Object.keys(OKA)) { const b = pad.querySelector(`button[data-act="${k}"]`), q = b.getBoundingClientRect(); if (!q.width || b.classList.contains('tgone')) continue; const d = Math.hypot(e.clientX - q.left - q.width / 2, e.clientY - q.top - q.height / 2) / (q.width / 2), g = d * q.width; if (d < 2.2 && (!best || g < best.g)) best = { b, g }; }
+    if (best) PRESS.get(best.b)(e);
+  }, true);
   // 12-08 使用者：手機按鍵的字改成動作圖示：用遊戲角色剪影＋真的排球（assets/img/touch/*.webp，圖由 CSS 背景放）
   for (const b of pad.querySelectorAll('button[data-act]')) {
     if (!/^(spike|set|bump|block|jump)$/.test(b.dataset.act)) continue;
-    b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<i class="tic" aria-hidden="true"></i>';
+    b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<em></em><i class="tic" aria-hidden="true"></i><i class="okdot" aria-hidden="true"></i><b>' + b.getAttribute('aria-label') + '</b>';   /* em（時機圈）、okdot（瞄準點）、字：只有簡單操作時顯示 */
   }
   // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage）
   //   12-05：可調大小（點一顆鈕再拉「大小」，或按「全部」一起調）；預設位置改過，換新的存檔名，舊的位置不會蓋掉新預設
@@ -348,28 +354,24 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       last = id2;
       for (const [a, b] of Object.entries(btn)) {
         b.classList.toggle('hot', a === hot);
-        if (a === 'pass' || a === 'main' || a === 'sub') continue;
+        if (a === 'pass') continue;
         const gone = !!ph && ph.k === 'serve' && a !== 'spike', main = !!ph && ph.main === a, lit = !ph || main || ph.lit.includes(a) || a === hot;
         b.classList.toggle('tgone', gone); b.classList.toggle('tmain', main && !gone); b.classList.toggle('tdim', !lit && !gone);
       }
       btn.pass.hidden = !(walk.hold && !VM.on);
     }
   };
-  // 12-14 簡單操作：大鍵換圖示、外圈照時間縮小（縮到貼住＝按）、按完閃金色（準）或灰色（早了、晚了）
-  const OK_LOOK = { serve: ['spike', '發'], serve2: ['spike', '打'], recv: ['bump', '接'], dive: ['bump', '撲'], set: ['set', '舉'], spike: ['spike', '扣'], block: ['block', '攔'] }, okRing = btn.main.querySelector('em'), okDot = btn.main.querySelector('.okdot');
+  // 12-14 簡單操作：鍵不換、不移動；輪到哪顆，那顆外面的圈縮到貼住＝按；按完那顆閃金色（準）或灰色（早了、晚了）
+  const OK_BTN = { serve: 'spike', serve2: 'spike', srv: 'spike', spike: 'spike', set: 'set', recv: 'bump', block: 'block' }, okEl = Object.fromEntries(Object.keys(OKA).map((k) => [k, { b: btn[k], em: btn[k].querySelector('em'), dot: btn[k].querySelector('.okdot'), txt: btn[k].querySelector('b') }]));
   let okLast = '';
   function okTick() {
-    if (RP.on && document.body.classList.contains('one-key')) return;   // 重播時按鍵維持原樣，不要閃出舊的五顆鍵
-    const on = okOn(), ed = document.body.classList.contains('tb-edit'); document.body.classList.toggle('one-key', on); document.body.classList.toggle('ok-match', on && !!VM.on); if (!on) { okLast = ''; return; }
-    const P = OK1.ph || { act: 'recv', sub: null, t: null }, act = OK1.pr ? { srv: 'serve2' }[OK1.pr.k] || OK1.pr.k : okDiveNow(P) ? 'dive' : P.act, sub = ed ? 'recv' : OK1.pr ? null : P.sub, now = performance.now();
-    const t = OK1.pr ? null : P.t, live = act === 'serve' || (t != null && t < 1.1 && t > -0.2), fb = OK1.fb && now - OK1.fb.t < 320 ? (OK1.fb.good ? 'good' : 'bad') : '';
-    const id = [act, sub, live || !!OK1.pr, t != null && Math.abs(t) < 0.1, fb].join();
-    if (id !== okLast) {
-      okLast = id; const L = OK_LOOK[act] || OK_LOOK.recv, m = btn.main; m.dataset.ico = L[0]; m.lastElementChild.textContent = L[1]; m.classList.toggle('okidle', !live && !OK1.pr && !ed); m.classList.toggle('oknow', t != null && Math.abs(t) < 0.1); m.dataset.fb = fb;
-      btn.sub.classList.toggle('okoff', !sub); if (sub) { const S = OK_LOOK[sub]; btn.sub.dataset.ico = S[0]; btn.sub.lastElementChild.textContent = S[1]; }
-    }
-    const aim = okAiming(), sw = aim ? okSw(true) : null; btn.main.classList.toggle('okaim', aim); if (aim) okDot.style.transform = `translate(-50%, -50%) translate(${(sw[0] * 0.3).toFixed(1)}px, ${(sw[1] * 0.3).toFixed(1)}px)`;   // 大鍵上的小白點＝現在瞄哪裡
-    const show = t != null && t < 0.9 && t > -0.12; okRing.style.opacity = show ? 1 : 0; if (show) okRing.style.transform = `scale(${(1 + 0.95 * Math.max(0, t) / 0.9).toFixed(3)})`;
+    if (RP.on && document.body.classList.contains('one-key')) return;   // 重播時按鍵維持原樣
+    const on = okOn(); document.body.classList.toggle('one-key', on); document.body.classList.toggle('ok-match', on && !!VM.on); if (!on) { okLast = ''; return; }
+    const P = OK1.ph || { act: 'recv', t: null }, r = OK1.pr, now = performance.now(), cur = OK_BTN[r ? r.k : P.act], t = r ? null : P.t, show = t != null && t < 0.9 && t > -0.12, near = t != null && Math.abs(t) < 0.1;
+    if (r && !r.auto) OK1.btn = cur; const fb = OK1.fb && now - OK1.fb.t < 320 ? (OK1.fb.good ? 'good' : 'bad') : '', aim = okAiming(), sv = P.act === 'serve' || P.act === 'serve2', id = [cur, show, near, fb, aim, sv].join();
+    if (id !== okLast) { okLast = id; for (const [k, o] of Object.entries(okEl)) { o.b.classList.toggle('oknow', near && k === cur); o.b.classList.toggle('okaim', aim && k === cur && k !== 'bump'); o.b.dataset.fb = fb && k === OK1.btn ? fb : ''; o.em.style.opacity = show && k === cur ? 1 : 0; } okEl.spike.txt.textContent = sv ? '發' : '扣'; }
+    const o = okEl[cur]; if (show) o.em.style.transform = `scale(${(1 + 0.95 * Math.max(0, t) / 0.9).toFixed(3)})`;
+    if (aim) { const q = okSw(true); o.dot.style.transform = `translate(-50%, -50%) translate(${(q[0] * 0.25).toFixed(1)}px, ${(q[1] * 0.25).toFixed(1)}px)`; }
   }
   /* 12-12 使用者：手機按鍵一次太多、難按 → 照比賽當下亮該按的鍵，其他變暗（位置固定、暗的照樣按得到，判斷錯也不會沒鍵按）
      自己拿球發球：只留一顆大「發」；等對方發球：接、舉；球從對面來：接、舉（站網前才亮攔）；自己隊第一下後：舉、扣；第二下後：扣、舉、接

@@ -1293,29 +1293,30 @@ body.touch-ui .vm-hud .vm-sb { zoom: 1.15; }
 #quit-ask button { flex: 1; min-height: 42px; padding: 8px 12px; font-size: 15px; font-weight: 700; border: 1px solid rgba(255,244,223,.3); background: transparent; color: #FFF4DF; border-radius: 0; cursor: pointer; }
 #quit-ask button.primary { background: #FFB81C; color: #0B1B3A; border-color: #FFB81C; }
 #quit-ask button[data-q="go"] { color: #FF8A7A; border-color: rgba(255,138,122,.5); }
-/* 12-14 使用者：手機太難玩 → 簡單操作（一顆大鍵照當下自己換，真的有選擇時才多一顆小鍵）；外圈縮到貼住＝現在按。動作在 11-y-one-key.js */
-body.one-key .vpad button.tb:not(.tb-ok), body:not(.one-key) .vpad button.tb-ok { display: none !important; }
+/* 12-14 使用者：手機太難玩 → 簡單操作：接／舉／扣／攔四顆固定的鍵（不換功能、不移動、不縮放），排開一點；外圈縮到貼住＝現在按。動作在 11-y-one-key.js */
 body.one-key .vb-cue, body.one-key .set-charge, body.one-key .wk-chg, body.one-key .wk-cross, body.one-key.ok-match .wk-act { display: none !important; }
-body.touch-ui .vpad button.tb-ok .tic { position: absolute; inset: 0; border-radius: 50%; background: center / contain no-repeat; pointer-events: none; }
-body.touch-ui .vpad button.tb-ok[data-ico="spike"] .tic { background-image: url(assets/img/touch/spike.webp); }
-body.touch-ui .vpad button.tb-ok[data-ico="set"] .tic { background-image: url(assets/img/touch/set.webp); }
-body.touch-ui .vpad button.tb-ok[data-ico="bump"] .tic { background-image: url(assets/img/touch/bump.webp); }
-body.touch-ui .vpad button.tb-ok[data-ico="block"] .tic { background-image: url(assets/img/touch/block.webp); }
-body.touch-ui .vpad button.tb-ok > b { position: absolute; left: 50%; bottom: -6%; transform: translateX(-50%) skewX(-6deg); padding: 1px 9px 2px; background: var(--po-navy, #101723); color: #FFF4DF; font: 900 15px/1.25 'Noto Sans TC', sans-serif; pointer-events: none; }
-body.touch-ui .vpad button.tb-okm { --s: calc(var(--pad-u, 60px) * 2); opacity: 1; background: #FFB81C !important; border: 3px solid #FFF4DF !important; overflow: visible; }
-body.touch-ui .vpad button.tb-okm.okidle:not(.on) { opacity: .5; }
-body.touch-ui .vpad button.tb-okm.oknow { box-shadow: 0 0 0 5px #FFF4DF, 0 0 26px 6px rgba(255,184,28,.95); }
-body.touch-ui .vpad button.tb-okm[data-fb="good"] { box-shadow: 0 0 0 8px #FFD84F, 0 0 34px 10px rgba(255,216,79,.95); }
-body.touch-ui .vpad button.tb-okm[data-fb="bad"] { box-shadow: 0 0 0 6px rgba(154,164,178,.85); }
-body.touch-ui .vpad button.tb-okm > em { position: absolute; inset: -5px; border: 5px solid #FFF4DF; border-radius: 50%; opacity: 0; pointer-events: none; box-shadow: 0 0 0 2px rgba(16,23,35,.65), inset 0 0 0 2px rgba(16,23,35,.65); }
-body.touch-ui .vpad button.tb-oks { --s: calc(var(--pad-u, 60px) * 1.15); --dx: calc(var(--pad-u, 60px) * -1.75); --dy: calc(var(--pad-u, 60px) * -1.2); background: #1E9489 !important; border: 2px solid #FFF4DF !important; }
-body.touch-ui .vpad button.tb-oks.okoff { display: none !important; }
-body.one-key .walk-ui.tp .mp-tag:not(.mp-shout), body.one-key .mp-tag:not(.mp-shout) { width: 84px; font-size: 9px; padding: 1px 5px; opacity: .75; }   /* 遠鏡頭：名牌縮小，不擋到人和球 */
-/* 大鍵瞄準：四個箭頭＝可以往哪滑，小白點＝現在瞄哪裡（地上的圈跟著動） */
-body.touch-ui .vpad button.tb-ok { transition: none; }
-body.touch-ui .vpad button.tb-okm .okdot { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; border-radius: 50%; background: #FFF4DF; border: 4px solid #101723; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; }
-body.touch-ui .vpad button.tb-okm.okaim .okdot { opacity: 1; }
-body.touch-ui .vpad button.tb-okm.okaim::before { content: ''; position: absolute; inset: -24px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%23FFF4DF' stroke='%23101723' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M50 1l7 8H43z'/%3E%3Cpath d='M50 99l7-8H43z'/%3E%3Cpath d='M1 50l8-7v14z'/%3E%3Cpath d='M99 50l-8-7v14z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+body:not(.one-key) .vpad button.tb > em, body:not(.one-key) .vpad button.tb > .okdot, body:not(.one-key) .vpad button.tb > b { display: none; }
+body.one-key .vpad button.tb-jump { display: none !important; }   /* 「扣」自己會跳 */
+body.one-key.touch-ui .vpad button.tb { transition: none; opacity: 1; filter: none; overflow: visible; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--k, 1)) !important; }
+body.one-key.touch-ui .vpad button.tb.tdim:not(.on) { opacity: .6; filter: none; }
+body.one-key.touch-ui .vpad button.tb.on { filter: brightness(1.35); }
+body.one-key.touch-ui .vpad button.tb > b { position: absolute; left: 50%; bottom: -6%; transform: translateX(-50%) skewX(-6deg); padding: 1px 8px 2px; background: var(--po-navy, #101723); color: #FFF4DF; text-shadow: none; font: 900 14px/1.25 'Noto Sans TC', sans-serif; pointer-events: none; }
+body.one-key.touch-ui .vpad button.tb > em { position: absolute; inset: -5px; border: 5px solid #FFF4DF; border-radius: 50%; opacity: 0; pointer-events: none; box-shadow: 0 0 0 2px rgba(16,23,35,.65), inset 0 0 0 2px rgba(16,23,35,.65); }
+body.one-key.touch-ui .vpad button.tb.oknow { opacity: 1; box-shadow: 0 0 0 5px #FFF4DF, 0 0 26px 6px rgba(255,184,28,.95); }
+body.one-key.touch-ui .vpad button.tb[data-fb="good"] { box-shadow: 0 0 0 8px #FFD84F, 0 0 34px 10px rgba(255,216,79,.95); }
+body.one-key.touch-ui .vpad button.tb[data-fb="bad"] { box-shadow: 0 0 0 6px rgba(154,164,178,.85); }
+@media (orientation: landscape) {
+  body.one-key.touch-ui .vpad button.tb { --s: calc(var(--pad-u) * 1.3); }
+  body.one-key.touch-ui .vpad button.tb-spike { --s: calc(var(--pad-u) * 1.7); }
+  body.one-key.touch-ui .vpad button.tb-bump { --dx: calc(var(--pad-u) * -1.95); --dy: calc(var(--pad-u) * .2); }
+  body.one-key.touch-ui .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.5); --dy: calc(var(--pad-u) * -1.35); }
+  body.one-key.touch-ui .vpad button.tb-block { --dx: calc(var(--pad-u) * .1); --dy: calc(var(--pad-u) * -1.8); }
+}
+body.one-key .walk-ui.tp .mp-tag:not(.mp-shout), body.one-key .mp-tag:not(.mp-shout) { width: 84px; font-size: 9px; padding: 1px 5px; opacity: .75; }   /* 名牌縮小，不擋到人和球 */
+/* 扣、舉瞄準：四個箭頭＝可以往哪滑，小白點＝現在瞄哪裡（地上的圈跟著動） */
+body.one-key.touch-ui .vpad button.tb > .okdot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; border-radius: 50%; background: #FFF4DF; border: 4px solid #101723; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; }
+body.one-key.touch-ui .vpad button.tb.okaim > .okdot { opacity: 1; }
+body.one-key.touch-ui .vpad button.tb.okaim::before { content: ''; position: absolute; inset: -20px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%23FFF4DF' stroke='%23101723' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M50 1l7 8H43z'/%3E%3Cpath d='M50 99l7-8H43z'/%3E%3Cpath d='M1 50l8-7v14z'/%3E%3Cpath d='M99 50l-8-7v14z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 /* 四張圖示先載好：以前第一次換到那個動作才去下載，鍵會空白一下 */
 body.touch-ui .vpad::after { content: ''; position: absolute; width: 2px; height: 2px; opacity: .01; pointer-events: none; background: url(assets/img/touch/spike.webp), url(assets/img/touch/set.webp), url(assets/img/touch/bump.webp), url(assets/img/touch/block.webp); background-size: 2px 2px; }
 </style>
@@ -1618,8 +1619,6 @@ body.touch-ui .vpad::after { content: ''; position: absolute; width: 2px; height
         <button type="button" class="tb tb-bump" data-act="bump">接</button>
         <button type="button" class="tb tb-block" data-act="block">攔</button>
         <button type="button" class="tb tb-pass" data-act="pass" hidden>傳</button>
-        <button type="button" class="tb tb-ok tb-okm" data-act="main" data-ico="bump" aria-label="大鍵"><em></em><i class="tic" aria-hidden="true"></i><i class="okdot" aria-hidden="true"></i><b>接</b></button>
-        <button type="button" class="tb tb-ok tb-oks" data-act="sub" data-ico="bump" aria-label="小鍵"><i class="tic" aria-hidden="true"></i><b>接</b></button>
       </div>
       <button type="button" class="tmenu" id="tmenu" hidden aria-label="選單">☰</button>
       <div class="trotate" id="trotate" hidden>請把手機橫放</div>
@@ -7988,7 +7987,7 @@ function phoneViewStep(dt) {
 let ballArrowEl = null; const BA_V = new THREE.Vector3();
 function ballArrowStep() {
   let best = null;
-  if (walk.on && !RP.on && !okCam()) for (const b of balls) { if (b.rest > 0.3) continue; const p = b.m.position, d = Math.hypot(p.x - walk.x, p.z - walk.z); if (d < 22 && (!best || d < best.d)) best = { b, d }; }
+  if (walk.on && !RP.on) for (const b of balls) { if (b.rest > 0.3) continue; const p = b.m.position, d = Math.hypot(p.x - walk.x, p.z - walk.z); if (d < 22 && (!best || d < best.d)) best = { b, d }; }
   let show = false, x = 0, y = 0;
   if (best) {
     BA_V.copy(best.b.m.position).project(camera); const behind = BA_V.z > 1; lensNdc(BA_V);
@@ -18188,6 +18187,7 @@ function vbRings() {
   if (t) { const pr = vbPredict(vbTruePos(t.b), t.b.v, BALL_R) || t; VB.ringLand.position.set(pr.x, 0.02, pr.z); VB.ringLand.material.color.set(t.fast ? '#E5484D' : '#FFFFFF'); }
   const s = VB.setSpot, on = !!(s && performance.now() < s.until && balls.includes(s.b));
   VB.ringSet.visible = on; if (on) { VB.ringSet.position.set(s.x, 0.02, s.z); VB.ringSet.scale.setScalar(1 + Math.sin(performance.now() / 150) * 0.07); }
+  if (typeof okStand === 'function') okStand();   /* 手機簡單操作：該站的位置 */
 }
 function vbCue() {
   let cue = null; const touch = coarse();
@@ -18693,10 +18693,10 @@ function rkSpecStep(dt) {
 }
 
 // ---- 手機簡單操作（2026-12-14 使用者：手機太難玩，「左手管位置，右手只管時機」）：只有手機、設定「手機簡單操作」開著、在比賽時才跑；電腦完全不進來
-//   一顆大鍵照當下自己換：發／接／舉／扣／攔（真的有選擇時才多一顆小鍵）。鍵外面的圈縮到貼住＝現在按；按住往哪滑球就往哪打，沒滑＝選安全的球路
-//   按早按晚只是球比較差，不會揮空；放開搖桿＝自己慢慢跑到落點（比自己跑慢，遠的球還是要自己追），推搖桿＝完全照玩家
-//   公平：跑位是遊戲幫的 → 品質最多到「普通」（OK_CAP），不會有完美接球、甜蜜點重扣
-//   鏡頭：底線後面高高的看全場；輪到自己扣球時升到身後往下看對面
+//   12-14 第三輪（使用者：「用時機當作切換的方法，完全不能照自己想要的去操作」「視角會亂跳」「對不到球的位置」「看高球要一直動來動去」）：
+//   四顆固定的鍵（接／舉／扣／攔），按什麼就做什麼，遊戲只幫忙抓時間（按早了等球到）和補最後一小步；鍵外圈縮到貼住＝這顆現在按
+//   地上的圈＝該站的位置，縮到貼住＝球到了，變綠＝站對了，紅＝會出界；站對了忘記按，接和舉會自己碰（球比較普通）
+//   鏡頭：跟在身後，方向固定朝網子，不追球、不換位置；高球只慢慢退後一點
 var OK1 = { av: [0, 0], srv: null, ph: null, pr: null, yaw: 0, off: 0, sv: 0, cam: null, autoD: 0, key: '', fb: null };
 const OK_CAP = 0.84, OK_RUN = 2.6, OK_GOOD = 0.1, OK_LEAD = 0.28;   // 品質上限（0.88 以上才算完美）、自動跑位每秒最多幾公尺（＝自己走路；衝刺 4.9）、早晚幾秒內算準、接球舉球要比碰到球早幾秒按（留時間滑方向；重扣來得快只早 0.1 秒）
 function okOn() {
@@ -18773,6 +18773,18 @@ function okPhase() {
   }
   return none;
 }
+// 某個動作對這顆球：還有幾秒該按（t）、要站哪（go）；做不到＝null
+function okWhen(act, b, C) {
+  if (!b || !balls.includes(b)) return null;
+  if (act === 'recv') return okRecvAt(b);
+  if (act === 'spike') return okSpike(b, C, false);
+  if (act === 'set') { const pr = vbPredict(vbTruePos(b), b.v, EYE + 0.3); if (!pr) return null; const f = okSetYaw(C, pr); return { t: pr.t - OK_LEAD, go: [pr.x + Math.sin(f) * 0.3, pr.z + Math.cos(f) * 0.3], x: pr.x, z: pr.z }; }
+  return null;
+}
+function okOut(b) {   // 對面打過來、會掉在界外的球
+  const C = okCourt(), T = VM.host ? (VM.touch ? VM.touch.team : -1) : VM.tc ? VM.tc[0] : -1; if (T === vmTeamOf(vmMe()) && !(VM.host && VM.touch.serve)) return false;
+  const q = vbPredict(vbTruePos(b), b.v, BALL_R); if (!q) return false; const [x, z] = toLocalOf(C.c, q.x, q.z); return Math.abs(x) > 9.15 || Math.abs(z) > 4.65;
+}
 // ---- 舉球：沒滑＝最好打的高球；往左右滑＝左右邊、往前滑＝中間、往後滑＝後排
 function okSetSpot(C, at, sw) {
   const L = vbManualSetSpots(false).filter((s) => s.kind === 'set'); if (!L.length) return null;
@@ -18806,7 +18818,7 @@ function okServeAim(dx, dy) {
   walk.yaw = okYawTo(x, z); walk.pitch = -0.2 + ((dep - 3) / 5.6) * 0.7; walk.lookT = performance.now();
 }
 const okHelped = () => OK1.autoD > 0.6;   // 這一球主要是遊戲幫忙跑位的
-function okFlash(e) { OK1.fb = { good: Math.abs(e) <= OK_GOOD, t: performance.now() }; }   // 大鍵閃一下：金＝按得準、灰＝早了或晚了
+function okFlash(e) { if (OK1.pr && OK1.pr.auto) return; OK1.fb = { good: Math.abs(e) <= OK_GOOD, t: performance.now() }; }   // 大鍵閃一下：金＝按得準、灰＝早了或晚了
 // 接球那一下（vbDoReceive 呼叫）：按的時機 → 手臂角度；沒滑＝送到舉球區，有滑＝往滑的方向
 function okRecvArm() { const r = OK1 && OK1.pr; if (!r || r.k !== 'recv' || !okOn()) return null; const e = r.e; return Math.abs(e) <= OK_GOOD ? RECV_ARM.best : e > 0 ? RECV_ARM.best - 13 * clamp((e - OK_GOOD) / 0.5, 0, 1) : RECV_ARM.best + 12 * clamp((-e - OK_GOOD) / 0.15, 0, 1); }
 function okRecvFix(q, ay, dive, b) {
@@ -18818,10 +18830,10 @@ function okRecvFix(q, ay, dive, b) {
   else y = ay;
   if (VM.on && vmThird()) walk.yaw = n + clamp(okAng(y - n), -0.7, 0.7);   // 送過網照身體面向
   const e = Math.abs(r.e), turn = Math.abs(okAng(y - ay)); let k = 1 - 0.3 * clamp((e - OK_GOOD) / 0.4, 0, 1); q *= k;
-  if (okHelped() || (!r.sw && turn > 0.55)) q = Math.min(q, OK_CAP);
+  if (okHelped() || r.auto || (!r.sw && turn > 0.55)) q = Math.min(q, OK_CAP);
   okFlash(r.e); r.done = true; return { q, ay: y };
 }
-function okSetCap(q) { return OK1 && OK1.pr && OK1.pr.k === 'set' && okOn() && okHelped() ? Math.min(q, OK_CAP) : q; }
+function okSetCap(q) { return OK1 && OK1.pr && OK1.pr.k === 'set' && okOn() && (okHelped() || OK1.pr.auto) ? Math.min(q, OK_CAP) : q; }
 function okAtkCap(q) { return OK1 && OK1.pr && OK1.pr.k === 'spike' && okOn() && okHelped() ? Math.min(q, OK_CAP) : q; }
 // ---- 瞄準：大鍵上滑動、拖右半邊、轉手機，三種都在移動同一個落點圈（OK1.av 累積、OK1.pr.sw 是按住大鍵滑的）；還沒按就可以先瞄，換到下一球歸零
 function okAiming() {
@@ -18843,17 +18855,18 @@ function okSpots(L) {
   if (!OK1.spots) { if (!L.length) return; const g = OK1.spots = new THREE.Group(), geo = new THREE.PlaneGeometry(1, 1), mat = new THREE.MeshBasicMaterial({ map: vbAimTex(false), transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO }); for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; m.scale.setScalar(2); g.add(m); } scene.add(g); }
   OK1.spots.children.forEach((m, i) => { const q = L[i]; m.visible = !!q; if (q) m.position.set(q.x, 0.02, q.z); });
 }
-function okDiveNow(P) { return !!P.dive && P.t < 0.35; }
-// ---- 按下、滑動、放開
-function okPress(act) {
+// ---- 按下、滑動、放開：按哪顆就做哪個動作，不會換成別的
+function okPress(act, auto = false) {
   if (!okOn()) return;
-  // 按下去那一瞬間鍵剛好換了（0.3 秒內）：照手指看到的舊動作做——要扣球的不會變成接球、撲球
-  const V = OK1.was; if (V && V.P.act === 'spike' && act !== 'spike' && act !== 'block' && performance.now() - V.at < 300 && V.P.b && balls.includes(V.P.b) && !V.P.b.floorHit && !(V.P.b.mine && performance.now() - V.P.b.mineT < 600)) { OK1.ph = { ...V.P, t: (V.P.t ?? 0) - (performance.now() - V.at) / 1000 }; act = 'spike'; }
-  const P = OK1.ph || okPhase(), e = P.t == null ? null : act === P.act ? P.t : act === 'spike' && P.sp ? P.sp.t : P.t, r = { k: act, dive: OK1.dvT && performance.now() - OK1.dvT > 150 && okDiveNow(P), e: e ?? 0.6, b: P.b, sw: null, t0: performance.now(), up: false, n: 0, c: okCount() };
-  if (P.b && P.b.mine && performance.now() - P.b.mineT < 400) return;   // 自己剛碰完那一瞬間又按到：不算
+  const P = OK1.ph || okPhase(), C = okCourt(), live = VM.on && VM.phase === 'rally' && VM.ball && balls.includes(VM.ball) && !VM.ball.floorHit ? VM.ball : null;
+  const b = P.b || (act === 'set' || (act === 'spike' && P.act !== 'spike') ? live : null), w = okWhen(act, b, C), e = act === 'block' || act === 'serve2' ? P.t : w ? w.t : null;
+  const far = act === 'recv' && w && w.tc < 0.7 ? Math.hypot(w.go[0] - walk.x, w.go[1] - walk.z) : 0;
+  const r = { k: act, auto, dive: far > 0.8 + OK_RUN * Math.max(0, w ? w.tc - 0.05 : 0) && far < 4, e: auto ? -0.2 : e ?? 0.6, b, sw: null, t0: performance.now(), up: auto, n: 0, c: okCount() };
+  if (b && b.mine && performance.now() - b.mineT < 400) return;   // 自己剛碰完那一瞬間又按到：不算
+  r.now = act === 'spike' && !w && P.act !== 'spike' && (!b || Math.sign(toLocalOf(C.c, b.m.position.x, b.m.position.z)[0]) !== C.sg);   // 現在沒有球可以扣：照按的馬上跳、馬上揮
   if (act === 'serve2') { r.k = 'srv'; OK1.pr = r; return; }
   if (walk.air || walk.dive || walk.down > 0) return;
-  if (act === 'set' && !P.b) act = r.k = 'recv';
+  if (act === 'set' && !b) return;
   OK1.pr = r;
   if (act === 'recv') {
     if (walk.setAim) vbManualSetCancel();
@@ -18876,7 +18889,7 @@ function okAct() {
     return;
   }
   if (r.k === 'set') {
-    if (gone || !walk.setAim || age > 2.2 || r.c !== okCount()) { okCancel(); return; }
+    if (gone || !walk.setAim || age > 2.2 || (r.up && age > 0.6 && !(okWhen('set', r.b, C)?.t < 1)) || r.c !== okCount()) { okCancel(); return; }
     const b = r.b, H = vbManualSetHand(), near = vbOverheadClosest(b.m.position, b.v, H), R = VB_REACH.set * (VB.assist ? 1.2 : 1), t = near.t / VB.ts, d = b.m.position.distanceTo(H);
     pose = 'set'; hands.visible = true;
     if (t <= (VB.dt || 1 / 60) * 0.6 && d <= R) { if (b.mine && now - b.mineT < 400) return; okDoSet(b, r); OK1.pr = null; return; }
@@ -18884,7 +18897,7 @@ function okAct() {
     return;
   }
   if (r.k === 'block') {
-    if (!r.n) { const P = OK1.ph, t = P && P.act === 'block' ? P.t : null; if (t == null || t <= Math.min(0.1, Math.max(0, r.e) * 0.2) + 0.02) { vbJump('block'); r.n = 1; if (P && P.t != null) okFlash(r.e); } else if (age > 1.5) OK1.pr = null; return; }
+    if (!r.n) { const P = OK1.ph, t = P && P.act === 'block' ? P.t : null; if (t == null || t <= Math.min(0.1, Math.max(0, r.e) * 0.2) + 0.02) { vbJump('block'); r.n = 1; if (P && P.t != null) okFlash(r.e); } else if (age > 0.45) { vbJump('block'); r.n = 1; } return; }
     if (walk.air && walk.air.block) { if (r.sw) walk.blkAim = clamp(r.sw[0] * 0.006, -0.5, 0.5); } else if (age > 0.3) OK1.pr = null;
     return;
   }
@@ -18892,7 +18905,8 @@ function okAct() {
     if (gone && !walk.air) { okCancel(); return; }
     if (!walk.air) walk.yaw = walk.yaw + okAng(okNetYaw(C) - walk.yaw) * 0.25;
     const a = okAim(C, okSw()); a.ok = true; TOUCH.aim = a;
-    if (r.n === 0 && !r.b && VM.on) { const q = OK1.ph; if (q && q.act === 'spike' && q.b && q.t != null) r.b = q.b; else if (q && q.act === 'spike' && age < 2) return; else { okCancel(); return; } }   // 隊友還沒舉出來就先按：等他舉好再跳，不會原地白跳
+    if (r.n === 0 && r.now) { vbJump('attack'); r.n = 1; r.j = now; return; }
+    if (r.n === 0 && !r.b && VM.on) { const q = OK1.ph; if (q && q.act === 'spike' && q.b && q.t != null) r.b = q.b; else { if (!q || q.act !== 'spike' || age > 1.2) r.now = true; return; } }   // 隊友還沒舉出來就先按：等他舉好再跳，不會原地白跳
     if (r.n === 0) {   // 按早了先記著，時間到才跳；太晚、球已經低了＝站著打或下手送過網
       const k = r.b ? okSpike(r.b, C, false) : null, y = r.b ? r.b.m.position.y : 9;
       if (!r.b || (k && k.t <= Math.min(0.08, Math.max(0, r.e) * 0.15) + 0.01 && k.t > -0.32)) { vbJump('attack'); r.n = 1; r.j = now; }
@@ -18924,45 +18938,64 @@ function okHold(P) {
 function okStep(dt) {
   if (!okOn()) { if (OK1.pr) OK1.pr = null; OK1.ph = null; OK1.cam = null; return; }
   const C = okCourt(), n = okNetYaw(C), P = OK1.ph = okHold(okPhase()), key = (VM.on ? VM.phase + '|' + JSON.stringify(VM.host ? [VM.touch?.team, VM.touch?.n] : VM.tc) : '') + '|' + (P.b ? balls.indexOf(P.b) : '');
-  if (OK1.lastP && OK1.lastP.act !== P.act && OK1.lastP.b) OK1.was = { P: OK1.lastP, at: performance.now() }; OK1.lastP = P;
-  if (okDiveNow(P)) OK1.dvT = OK1.dvT || performance.now(); else OK1.dvT = 0;
   const ak = (OK1.pr ? OK1.pr.k : P.act) + (walk.hold ? 'h' : ''); if (ak !== OK1.ak) { OK1.ak = ak; if (!walk.air) OK1.av = [0, 0]; }   // 換動作：瞄準歸零
   if (walk.hold && OK1.srv) { const s = okSw(true); okServeAim(s[0], s[1]); }
   if (key !== OK1.key && !(OK1.pr && OK1.pr.k === 'recv')) { OK1.key = key; OK1.autoD = 0; }   // 換一下觸球：幫忙的距離重新算
-  if (performance.now() - (OK1.offT || 0) > 900) OK1.off *= Math.exp(-dt * 3);
+  if (performance.now() - (OK1.offT || 0) > 1500) OK1.off *= Math.exp(-dt * 1.5);
   OK1.yaw = n + OK1.off;
   const s = walk.jserve; if (s && !s.hit && s.auto && !OK1.pr && s.auto.hit - s.t < -0.03 && walk.air) jumpServeHit('float', 0.25);   // 發球沒按：輕輕打過去，不會掉在地上
+  if (!OK1.pr && !walk.air && !walk.dive && !(walk.down > 0) && !walk.hold && !s && P.b && P.go && !P.b.mine && (P.act === 'recv' || P.act === 'set') && P.t < (P.act === 'set' ? -0.1 : 0.04) && P.t > -0.3 && Math.hypot(P.go[0] - walk.x, P.go[1] - walk.z) < 0.75 && !(P.act === 'recv' && okOut(P.b))) okPress(P.act, true);   // 站對了忘記按：自己接、自己舉
   okAct();
   if (okCam() && !walk.hold && !s && !walk.dive && !(walk.down > 0) && !walk.air) {
     let want = n; const near = P.b ? Math.hypot(P.b.m.position.x - walk.x, P.b.m.position.z - walk.z) : 9;
-    if (P.act === 'recv' && P.b) want = okRecvYaw(P.b); else if (P.act === 'set') want = okSetYaw(C, P); else if (P.act === 'recv' && VM.ball && VM.on) want = n + clamp(okAng(okYawTo(VM.ball.m.position.x, VM.ball.m.position.z) - n), -0.8, 0.8);
+    const k = OK1.pr ? OK1.pr.k : P.act, kb = (OK1.pr && OK1.pr.b) || P.b;   // 照按下去的動作轉身，沒按才照現在該做的
+    if (k === 'recv' && kb) want = okRecvYaw(kb); else if (k === 'set' && (P.act === 'set' || kb)) want = okSetYaw(C, P.act === 'set' ? P : kb.m.position); else if (P.act === 'recv' && VM.ball && VM.on) want = n + clamp(okAng(okYawTo(VM.ball.m.position.x, VM.ball.m.position.z) - n), -0.8, 0.8);
     if (near > 0.5) walk.yaw += okAng(want - walk.yaw) * Math.min(1, dt * 9);
     walk.pitch += (0 - walk.pitch) * Math.min(1, dt * 6);
   }
 }
 // 自動跑位（12-14 使用者：「移動太強了，一直把玩家要動的搶走，一停一下下又搶走」）：
 //   這一球只要推過搖桿，就完全聽玩家的，直到下一個人碰到球、而且放開搖桿 1.2 秒以上；完全沒碰搖桿才慢慢幫忙走到落點。不再自己走回站位
-//   按下大鍵之後只補最後一小步（0.7 m 內），手才碰得到球
+//   按下大鍵之後只補最後一小步（1.1 m 內），手才碰得到球
+function okGoal() { const P = OK1.ph, r = OK1.pr; if (!P) return null; if (!r || !r.b) return P.go; if (r.done) return null; const w = r.k === P.act ? null : okWhen(r.k, r.b, okCourt()); return w ? w.go : P.go; }
 function okMove(mag, dt) {
-  const now = performance.now(); if (mag > 0.01) { OK1.manC = okCount(); OK1.manT = now; return null; }
-  const P = OK1.ph, g = P && P.go; if (!g || walk.recv && OK1.pr && OK1.pr.done) return null;
-  const G = OK1.pr && OK1.pr.k === 'spike' && P.sp && P.act === 'set' ? P.sp.go : g, dx = G[0] - walk.x, dz = G[1] - walk.z, d = Math.hypot(dx, dz), mine = okCount() === OK1.manC || now - (OK1.manT || 0) < 1200;
-  if (d < 0.04 || d > (mine ? (OK1.pr ? 0.7 : 0) : 6)) return null;
+  const now = performance.now(), g = okGoal(), dx = g ? g[0] - walk.x : 0, dz = g ? g[1] - walk.z : 0, d = Math.hypot(dx, dz);
+  if (mag > 0.01) {   // 推著搖桿：往圈的方向推時，最後 2 m 幫忙對準、到圈裡自動煞車；往別的方向推＝完全不管
+    OK1.manC = okCount(); OK1.manT = now; if (!g || d > 2) { OK1.inD = null; return null; }
+    const v = walk.vel, sp = Math.hypot(v[0], v[1]) || 1, ux = v[0] / sp, uz = v[1] / sp, t = OK1.ph.t;
+    if (d < 0.3 && OK1.inD && ux * OK1.inD[0] + uz * OK1.inD[1] > 0.3 && t != null && t < 0.8) return [dx * 6 - v[0], dz * 6 - v[1]];
+    const c = d < 0.05 ? 0 : (dx * ux + dz * uz) / d; if (c < 0.55) return null; OK1.inD = [ux, uz];
+    const w = clamp((c - 0.55) / 0.3, 0, 1), s2 = Math.min(sp, d * 7 + 0.3); return [((dx / d) * s2 - v[0]) * w, ((dz / d) * s2 - v[1]) * w];
+  }
+  if (!g) return null; const mine = okCount() === OK1.manC || now - (OK1.manT || 0) < 1200;
+  if (d < 0.04 || d > (mine ? (OK1.pr ? 1.1 : 0.45) : 6)) return null;
   const sp = Math.min(OK_RUN, d * 6); OK1.autoD += Math.min(d, sp * dt); return [(dx / d) * sp, (dz / d) * sp];
 }
-// ---- 鏡頭：平常在底線後面高處看全場（只跟一點點左右）；輪到我扣球（等起跳、空中）時升到身後往下看對面場地
-function okCamPlace(dt) {
-  const C = okCourt(), P = OK1.ph, air = walk.air ? walk.air.y : 0, sg = C.sg, hit = (walk.air && !walk.air.block && !walk.jserve) || (P && P.act === 'spike' && P.t != null && P.t < 1.0) || (OK1.pr && OK1.pr.k === 'spike');
-  OK1.sv += ((hit ? 1 : 0) - OK1.sv) * (1 - Math.exp(-dt * (hit ? 5 : 3))); const k = OK1.sv, mix = (a, b) => a + (b - a) * k;
-  const bl = VM.on && VM.ball && balls.includes(VM.ball) ? VM.ball.m.position : null, up = bl ? clamp((bl.y - 4) * 0.35, 0, 1.2) : 0;
-  const ax = Math.abs(C.lx), cx = sg * mix(Math.max(OK_CAM.x, ax + OK_CAM.back), ax + OK_CAM.sBack), cz = mix(C.lz * 0.55, C.lz * 0.9), cy = mix(OK_CAM.y, OK_CAM.sY);
-  const tx = sg * mix(OK_CAM.tx, -OK_CAM.sTx), tz = mix(C.lz * 0.4, C.lz * 0.45), ty = mix(OK_CAM.ty + up, 0.3 + (walk.air || !bl ? 0 : clamp((bl.y - 3) * 0.75, 0, 2.2)));   // 起跳前鏡頭跟著抬一點，球不會跑出畫面上緣；跳起來就往下看
-  const [wx, wz] = toWorldOf(C.c, cx, cz), [lx, lz] = toWorldOf(C.c, tx, tz), o = OK1.off, vx = lx - wx, vz = lz - wz, want = { x: wx, y: cy, z: wz, lx: wx + vx * Math.cos(o) + vz * Math.sin(o), ly: ty, lz: wz - vx * Math.sin(o) + vz * Math.cos(o) };
-  const c = OK1.cam, e = 1 - Math.exp(-dt * 6); if (!c || Math.hypot(c.x - want.x, c.z - want.z) > 6) OK1.cam = want; else for (const q in want) c[q] += (want[q] - c[q]) * e;
-  return OK1.cam;
+// 地上：該站的位置（外圈縮到貼住＝球到了；綠＝站對了、紅＝會出界不用接）；離太遠時腳邊有箭頭指過去
+function okStand() {
+  const on = OK1 && okOn() && !RP.on && !walk.hold && !walk.air, P = on && OK1.ph, g = P && P.b && !(OK1.pr && OK1.pr.done) ? okGoal() : null;
+  if (!OK1.st) {
+    if (!g) return; const mk = (a, b, n) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, n), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; scene.add(m); return m; };
+    OK1.st = [mk(0.42, 0.56, 40), mk(0.6, 0.66, 40), mk(0.001, 0.26, 3)];
+  }
+  const [a, o, w] = OK1.st; a.visible = o.visible = w.visible = !!g; if (!g) return;
+  const dx = g[0] - walk.x, dz = g[1] - walk.z, d = Math.hypot(dx, dz), col = P.act === 'recv' && okOut(P.b) ? '#E5484D' : d < 0.45 ? '#3DDC84' : '#FFFFFF';
+  a.position.set(g[0], 0.021, g[1]); o.position.set(g[0], 0.021, g[1]); for (const m of OK1.st) m.material.color.set(col);
+  o.scale.setScalar(1 + 1.5 * clamp((P.t ?? 1) / 1.2, 0, 1)); w.visible = d > 1.1; if (w.visible) { w.position.set(walk.x + (dx / d) * 0.85, 0.021, walk.z + (dz / d) * 0.85); w.rotation.z = Math.atan2(-dz, dx); }
+  if (VB.ringLand) VB.ringLand.visible = VB.ringSet.visible = VB.ringPass.visible = false;   // 只留一個圈，不要好幾個疊在一起
 }
-const OK_CAM = { x: 15, back: 5, y: 5.6, tx: 2, ty: 1, sBack: 6.6, sY: 6.4, sTx: 3, fov: 50, sFov: 54 };
-function okFov() { return OK_CAM.fov + (OK_CAM.sFov - OK_CAM.fov) * OK1.sv; }
+// ---- 鏡頭：跟在身後 4 公尺多，方向固定朝網子（只有自己拖才轉），不追球、扣球也不換位置；這球會飛很高就慢慢退後一點，頭上的球留在畫面裡
+function okCamPlace(dt) {
+  const C = okCourt(), b = VM.on && VM.phase === 'rally' && VM.ball && balls.includes(VM.ball) ? VM.ball : null, n = okCount(); let up = 0;
+  if (n !== OK1.apN) { OK1.apN = n; OK1.ap = 0; }
+  if (b) { const p = b.m.position; OK1.ap = Math.max(OK1.ap || 0, p.y + (b.v.y > 0 ? (b.v.y * b.v.y) / 19.6 : 0)); if (Math.hypot(p.x - walk.x, p.z - walk.z) < 8) up = clamp((OK1.ap - 4) / 3, 0, 1); }
+  OK1.sv += (up - OK1.sv) * (1 - Math.exp(-dt * (up > OK1.sv ? 2 : 0.9)));
+  const y = OK1.yaw, fx = -Math.sin(y), fz = -Math.cos(y), D = OK_CAM.back + OK_CAM.more * OK1.sv, want = { x: walk.x - fx * D - fz * OK_CAM.side, z: walk.z - fz * D + fx * OK_CAM.side, y: OK_CAM.y + 0.3 * OK1.sv + (walk.air ? walk.air.y * 0.6 : 0) };
+  const c = OK1.cam, e = 1 - Math.exp(-dt * 10); if (!c || Math.hypot(c.x - want.x, c.z - want.z) > 5) OK1.cam = want; else for (const q of ['x', 'y', 'z']) c[q] += (want[q] - c[q]) * e;
+  const k = OK1.cam; k.lx = k.x + fx * 10; k.lz = k.z + fz * 10; k.ly = k.y - 10 * Math.tan(OK_CAM.down); return k;
+}
+const OK_CAM = { back: 5.4, more: 1.2, side: 0.5, y: 3.1, down: 0.085, fov: 64 };   // 12-14 使用者：「鏡頭可以在身後然後稍微拉遠一點」
+function okFov() { return OK_CAM.fov; }
 // ---- 比賽氣氛音效（2026-12-06 使用者選 1／2／4／5）：觀眾反應、哨音種類＋記分板＋賽末點提示、死球時間 DJ 音樂、練習模式 lo-fi（音樂 12-06 改成真實曲子）
 //   全部在自己電腦用 WebAudio 合成（不下載音檔、不多傳任何連線訊息）：只靠現有的發球哨、得分事件、碰球聲觸發
 //   音量：主音量 ×「觀眾與環境」（觀眾、記分板）或 ×「音樂」（DJ、緊張鼓點、lo-fi），在設定的音效分頁調
@@ -21755,24 +21788,24 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       up(p) { if (p.jw) { p.rel = true; return; } TOUCH.setId = null; if (p.man) { if (walk.setAim && !walk.setAim.shot) vbManualSetRelease(); return; } if (SETM.m) setMenuClose(true); },
     },
     pass: { down() { passToFacing(); } },
-    /* 12-14 簡單操作：大鍵、小鍵（動作在 11-y-one-key.js）；拿著球發球＝照「扣」的蓄力拋球 */
-    main: {
-      down(p) { if (walk.hold) { if (!VM.on) { passToFacing(); p.no = true; return; } p.srv = true; ACT.spike.down(p); GYRO.on = false; OK1.srv = [0, 0]; return; } okPress(OK1.ph ? OK1.ph.act : 'recv'); },
-      move(p, dx, dy) { if (p.no) return; if (p.srv) OK1.srv = [dx, dy]; else okSwipe(dx, dy); },
-      up(p, dx, dy, dur) { if (p.no) return; if (p.srv) { okAimKeep(); ACT.spike.up(p, dx, dy, dur); OK1.srv = null; } else { if (dur !== 999) okSwipe(dx, dy); okRelease(); } },
-    },
-    sub: { down() { okPress(OK1.ph && OK1.ph.sub || 'recv'); }, move(p, dx, dy) { okSwipe(dx, dy); }, up(p, dx, dy, dur) { if (dur !== 999) okSwipe(dx, dy); okRelease(); } },
   };
+  /* 12-14 簡單操作：四顆鍵位置和功能都固定，按什麼做什麼（動作在 11-y-one-key.js）；按著滑＝瞄準。隊友舉球時的「舉」照舊是喊球輪盤 */
+  const okPr = (k) => ({ down() { okPress(k); }, move(p, dx, dy) { okSwipe(dx, dy); }, up(p, dx, dy, dur) { if (dur !== 999) okSwipe(dx, dy); okRelease(); } });
+  const OKA = { bump: okPr('recv'), set: okPr('set'), block: okPr('block'), spike: {
+    down(p) { if (walk.hold) { p.srv = true; ACT.spike.down(p); GYRO.on = false; OK1.srv = [0, 0]; return; } okPress(walk.jserve && !walk.jserve.hit ? 'serve2' : 'spike'); },
+    move(p, dx, dy) { if (p.srv) OK1.srv = [dx, dy]; else okSwipe(dx, dy); },
+    up(p, dx, dy, dur) { if (p.srv) { okAimKeep(); ACT.spike.up(p, dx, dy, dur); OK1.srv = null; } else { if (dur !== 999) okSwipe(dx, dy); okRelease(); } } } };
+  const actOf = (k) => (okOn() && OKA[k] && !(k === 'set' && touchCallTime() && OK1.ph && OK1.ph.act === 'spike' && !OK1.ph.b) ? OKA[k] : ACT[k]);
   /* 12-06 使用者：手指按著一顆鈕滑到另一顆＝換成那顆（例：按著扣球滑到攔網＝攔網）。原本的鈕當「取消」收尾（扣球不會扣出去）
      瞄準中不換：發球瞄準（拿著球按扣）、手動舉球拖曳瞄準、舉球輪盤——這時手指本來就要拖過別的鈕 */
   const PRESS = new Map(), fake = (e) => ({ type: 'pointerdown', pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, preventDefault() {}, stopPropagation() {} });
   const slideTo = (b, p, e) => {
-    if (p.hold || p.man || SETM.m || b.dataset.act === 'bump' || b.classList.contains('tb-ok')) return null;   /* 12-08 使用者：按住「接」左右拖是轉手臂，滑到「扣」不能變成扣球 */
+    if (p.hold || p.man || SETM.m || b.dataset.act === 'bump' || okOn()) return null;   /* 12-08 使用者：按住「接」左右拖是轉手臂，滑到「扣」不能變成扣球 */
     const hit = document.elementFromPoint(e.clientX, e.clientY), t = hit && hit.closest && hit.closest('button[data-act]');
     return t && t !== b && pad.contains(t) && !t.hidden && PRESS.has(t) ? t : null;
   };
   for (const b of pad.querySelectorAll('button[data-act]')) {
-    const A = ACT[b.dataset.act]; let p = null;
+    let A = ACT[b.dataset.act], p = null;
     PRESS.set(b, (e) => down(e));
     const down = (e) => {
       e.preventDefault(); e.stopPropagation();
@@ -21780,7 +21813,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
          同一顆鈕不可能同時被兩根手指按：又被按下＝上一次早就放開了，先當取消收尾再重新開始 */
       if (p && e.pointerId !== p.id) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} });
       if (p || !ok()) return;
-      p = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; TOUCH.press = b.dataset.act;
+      A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; TOUCH.press = b.dataset.act;
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
       b.classList.add('on'); buzz(); A.down && A.down(p);
     };
@@ -21802,10 +21835,16 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     b.addEventListener('contextmenu', (e) => e.preventDefault());
     RELEASE.push(() => { if (p) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); });
   }
+  // 簡單操作：手指沒點準，點在按鍵旁邊（鍵半徑的 2.2 倍內）也算最近的那顆
+  addEventListener('pointerdown', (e) => {
+    if (e.target !== renderer.domElement || !okOn() || RP.on || walk.paused || SETM.m || document.body.classList.contains('tb-edit') || !ok()) return;
+    let best = null; for (const k of Object.keys(OKA)) { const b = pad.querySelector(`button[data-act="${k}"]`), q = b.getBoundingClientRect(); if (!q.width || b.classList.contains('tgone')) continue; const d = Math.hypot(e.clientX - q.left - q.width / 2, e.clientY - q.top - q.height / 2) / (q.width / 2), g = d * q.width; if (d < 2.2 && (!best || g < best.g)) best = { b, g }; }
+    if (best) PRESS.get(best.b)(e);
+  }, true);
   // 12-08 使用者：手機按鍵的字改成動作圖示：用遊戲角色剪影＋真的排球（assets/img/touch/*.webp，圖由 CSS 背景放）
   for (const b of pad.querySelectorAll('button[data-act]')) {
     if (!/^(spike|set|bump|block|jump)$/.test(b.dataset.act)) continue;
-    b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<i class="tic" aria-hidden="true"></i>';
+    b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<em></em><i class="tic" aria-hidden="true"></i><i class="okdot" aria-hidden="true"></i><b>' + b.getAttribute('aria-label') + '</b>';   /* em（時機圈）、okdot（瞄準點）、字：只有簡單操作時顯示 */
   }
   // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage）
   //   12-05：可調大小（點一顆鈕再拉「大小」，或按「全部」一起調）；預設位置改過，換新的存檔名，舊的位置不會蓋掉新預設
@@ -21899,28 +21938,24 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       last = id2;
       for (const [a, b] of Object.entries(btn)) {
         b.classList.toggle('hot', a === hot);
-        if (a === 'pass' || a === 'main' || a === 'sub') continue;
+        if (a === 'pass') continue;
         const gone = !!ph && ph.k === 'serve' && a !== 'spike', main = !!ph && ph.main === a, lit = !ph || main || ph.lit.includes(a) || a === hot;
         b.classList.toggle('tgone', gone); b.classList.toggle('tmain', main && !gone); b.classList.toggle('tdim', !lit && !gone);
       }
       btn.pass.hidden = !(walk.hold && !VM.on);
     }
   };
-  // 12-14 簡單操作：大鍵換圖示、外圈照時間縮小（縮到貼住＝按）、按完閃金色（準）或灰色（早了、晚了）
-  const OK_LOOK = { serve: ['spike', '發'], serve2: ['spike', '打'], recv: ['bump', '接'], dive: ['bump', '撲'], set: ['set', '舉'], spike: ['spike', '扣'], block: ['block', '攔'] }, okRing = btn.main.querySelector('em'), okDot = btn.main.querySelector('.okdot');
+  // 12-14 簡單操作：鍵不換、不移動；輪到哪顆，那顆外面的圈縮到貼住＝按；按完那顆閃金色（準）或灰色（早了、晚了）
+  const OK_BTN = { serve: 'spike', serve2: 'spike', srv: 'spike', spike: 'spike', set: 'set', recv: 'bump', block: 'block' }, okEl = Object.fromEntries(Object.keys(OKA).map((k) => [k, { b: btn[k], em: btn[k].querySelector('em'), dot: btn[k].querySelector('.okdot'), txt: btn[k].querySelector('b') }]));
   let okLast = '';
   function okTick() {
-    if (RP.on && document.body.classList.contains('one-key')) return;   // 重播時按鍵維持原樣，不要閃出舊的五顆鍵
-    const on = okOn(), ed = document.body.classList.contains('tb-edit'); document.body.classList.toggle('one-key', on); document.body.classList.toggle('ok-match', on && !!VM.on); if (!on) { okLast = ''; return; }
-    const P = OK1.ph || { act: 'recv', sub: null, t: null }, act = OK1.pr ? { srv: 'serve2' }[OK1.pr.k] || OK1.pr.k : okDiveNow(P) ? 'dive' : P.act, sub = ed ? 'recv' : OK1.pr ? null : P.sub, now = performance.now();
-    const t = OK1.pr ? null : P.t, live = act === 'serve' || (t != null && t < 1.1 && t > -0.2), fb = OK1.fb && now - OK1.fb.t < 320 ? (OK1.fb.good ? 'good' : 'bad') : '';
-    const id = [act, sub, live || !!OK1.pr, t != null && Math.abs(t) < 0.1, fb].join();
-    if (id !== okLast) {
-      okLast = id; const L = OK_LOOK[act] || OK_LOOK.recv, m = btn.main; m.dataset.ico = L[0]; m.lastElementChild.textContent = L[1]; m.classList.toggle('okidle', !live && !OK1.pr && !ed); m.classList.toggle('oknow', t != null && Math.abs(t) < 0.1); m.dataset.fb = fb;
-      btn.sub.classList.toggle('okoff', !sub); if (sub) { const S = OK_LOOK[sub]; btn.sub.dataset.ico = S[0]; btn.sub.lastElementChild.textContent = S[1]; }
-    }
-    const aim = okAiming(), sw = aim ? okSw(true) : null; btn.main.classList.toggle('okaim', aim); if (aim) okDot.style.transform = `translate(-50%, -50%) translate(${(sw[0] * 0.3).toFixed(1)}px, ${(sw[1] * 0.3).toFixed(1)}px)`;   // 大鍵上的小白點＝現在瞄哪裡
-    const show = t != null && t < 0.9 && t > -0.12; okRing.style.opacity = show ? 1 : 0; if (show) okRing.style.transform = `scale(${(1 + 0.95 * Math.max(0, t) / 0.9).toFixed(3)})`;
+    if (RP.on && document.body.classList.contains('one-key')) return;   // 重播時按鍵維持原樣
+    const on = okOn(); document.body.classList.toggle('one-key', on); document.body.classList.toggle('ok-match', on && !!VM.on); if (!on) { okLast = ''; return; }
+    const P = OK1.ph || { act: 'recv', t: null }, r = OK1.pr, now = performance.now(), cur = OK_BTN[r ? r.k : P.act], t = r ? null : P.t, show = t != null && t < 0.9 && t > -0.12, near = t != null && Math.abs(t) < 0.1;
+    if (r && !r.auto) OK1.btn = cur; const fb = OK1.fb && now - OK1.fb.t < 320 ? (OK1.fb.good ? 'good' : 'bad') : '', aim = okAiming(), sv = P.act === 'serve' || P.act === 'serve2', id = [cur, show, near, fb, aim, sv].join();
+    if (id !== okLast) { okLast = id; for (const [k, o] of Object.entries(okEl)) { o.b.classList.toggle('oknow', near && k === cur); o.b.classList.toggle('okaim', aim && k === cur && k !== 'bump'); o.b.dataset.fb = fb && k === OK1.btn ? fb : ''; o.em.style.opacity = show && k === cur ? 1 : 0; } okEl.spike.txt.textContent = sv ? '發' : '扣'; }
+    const o = okEl[cur]; if (show) o.em.style.transform = `scale(${(1 + 0.95 * Math.max(0, t) / 0.9).toFixed(3)})`;
+    if (aim) { const q = okSw(true); o.dot.style.transform = `translate(-50%, -50%) translate(${(q[0] * 0.25).toFixed(1)}px, ${(q[1] * 0.25).toFixed(1)}px)`; }
   }
   /* 12-12 使用者：手機按鍵一次太多、難按 → 照比賽當下亮該按的鍵，其他變暗（位置固定、暗的照樣按得到，判斷錯也不會沒鍵按）
      自己拿球發球：只留一顆大「發」；等對方發球：接、舉；球從對面來：接、舉（站網前才亮攔）；自己隊第一下後：舉、扣；第二下後：扣、舉、接
