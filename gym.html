@@ -9378,7 +9378,7 @@ function jumpServeHit(type, chg = null) {
 //     蓄力不到一半＝雙手往上拋矮球（0.6～1.4 m）、球不轉 → 打出去是飄球（站著打＝站飄、跳起來打＝跳飄）
 //     蓄力超過一半＝左手單手高拋（2.4～4.6 m）、球往前轉、往前拋比較遠 → 打出去是上旋（站著打＝站發、跳起來打＝跳發）
 //   拋完自己走、按空白鍵起跳，空中按住左鍵蓄力、放開揮臂（跟扣球一樣）；地上按左鍵＝站著打；球掉下去沒打到＝發球失誤
-const TOSS = { full: 1.1, spin: 0.5 }, TOSS_V = new THREE.Vector3();
+const TOSS = { full: 1.1, spin: 0.5, tap: 0.2 / 1.1 }, TOSS_V = new THREE.Vector3();
 function vbTossVal() { const c = walk.tossChg; return c ? Math.min(1, (performance.now() - c.t0) / 1000 / TOSS.full) : 0; }
 function vbTossStart(src) {
   if (walk.emote?.keyframes) return false;
@@ -9414,13 +9414,15 @@ function tossServe(c) {
   const p = new THREE.Vector3(); walk.hold.getWorldPosition(p); camera.remove(walk.hold);
   if (tpActive() && TP.ball && TP.ball.visible) p.copy(TP.ball.position);   // 第三人稱：從人形兩手中間那顆球開始拋（不然球會先跳一下）
   const ball = walk.hold; walk.hold = null; ball.position.copy(p); ball.material = ballMat; ball.visible = true; delete ball.userData.noPick; ballsGroup.add(ball);
-  const fwd = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw)), spin = c >= TOSS.spin, k = spin ? (c - TOSS.spin) / (1 - TOSS.spin) : c / TOSS.spin;
-  const h = spin ? 2.4 + 2.2 * k : 1.0 + 1.0 * k,   /* 12-06 使用者：飄球再拋高、遠一點 → 矮拋 1～2 m、往前 1.1～1.8 m */ dist = spin ? 2.0 + 1.0 * k : 1.1 + 0.7 * k;   // 出手點以上拋多高、落回出手高度時往前多遠（12-06 使用者：往前拋一點才有助跑空間；高拋 2～3 m、矮拋（飄球）再前面一點 0.9～1.5 m）
-  const rf = spin ? 0.3 : 0.4, rel = new THREE.Vector3(walk.x + fwd.x * rf, EYE + (spin ? 0.5 : 0.3), walk.z + fwd.z * rf);
+  const fwd = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw)), spin = c >= TOSS.spin, k = spin ? (c - TOSS.spin) / (1 - TOSS.spin) : c / TOSS.spin,
+    tap = c <= TOSS.tap && !okOn();   // 2026-12-14 使用者「只按一下就是直上直下」：0.2 秒內放開＝原地拋，球落回手邊，站著就能打；按久一點照舊往前拋
+  const h = tap ? 1.0 : spin ? 2.4 + 2.2 * k : 1.0 + 1.0 * k,   /* 12-06 使用者：飄球再拋高、遠一點 → 矮拋 1～2 m、往前 1.1～1.8 m */ dist = tap ? 0 : spin ? 2.0 + 1.0 * k : 1.1 + 0.7 * k;   // 出手點以上拋多高、落回出手高度時往前多遠（12-06 使用者：往前拋一點才有助跑空間；高拋 2～3 m、矮拋（飄球）再前面一點 0.9～1.5 m）
+  const rf = tap ? 0.36 : spin ? 0.3 : 0.4, rel = new THREE.Vector3(walk.x + fwd.x * rf, EYE + (spin ? 0.5 : 0.3), walk.z + fwd.z * rf);
   const vy = Math.sqrt(2 * 9.8 * h), vh = dist / ((2 * vy) / 9.8);
   walk.jserve = { t: 0, ball, from: rel, p0: p, fwd, v0: new THREE.Vector3(fwd.x * vh, vy, fwd.z * vh), free: true, spin, k, hit: false, swung: false, jumped: false, aim: vbServeAim(), tA: 99 };
   staPay('serve'); hands.visible = true; pose = spin ? 'toss' : 'toss2';
-  if (coarse()) { vbTossAuto(walk.jserve); if (!okOn()) toast(spin ? '高拋（會轉）：自動助跑起跳，空中按住「扣」放開打' : '矮拋（不轉）：自動起跳，空中按住「扣」放開打＝跳飄', 1600); }
+  if (tap) toast(coarse() ? '原地拋：球發亮再按「扣」' : '原地拋：球發亮再按左鍵', 1600);
+  else if (coarse()) { vbTossAuto(walk.jserve); if (!okOn()) toast(spin ? '高拋（會轉）：自動助跑起跳，空中按住「扣」放開打' : '矮拋（不轉）：自動起跳，空中按住「扣」放開打＝跳飄', 1600); }
   else toast(spin ? '高拋（會轉）：自己助跑起跳，空中按住左鍵打' : '矮拋（不轉）：站著或跳起來打＝飄球', 1600);
 }
 // 手機（2026-12-06 使用者）：拋球照電腦（按住蓄力、放開拋），助跑和起跳照以前自動——算好球掉到跳起來的手邊是什麼時候、在哪裡，
