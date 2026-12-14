@@ -60,11 +60,6 @@
 html.m-touch, html.m-touch body { overflow: hidden !important; overscroll-behavior: none; -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 html.m-touch { --m-sl: env(safe-area-inset-left, 0px); --m-sr: env(safe-area-inset-right, 0px); --m-sb: env(safe-area-inset-bottom, 0px); }
 html.m-touch body { position: fixed; inset: 0; }
-html.m-touch.m-short, html.m-touch.m-short body { overflow: visible !important; }
-html.m-touch.m-short { min-height: var(--m-vh, 0px); }
-html.m-fix, html.m-fix body { background: #111B2B !important; }
-html.m-fix body *, html.m-fix dialog, html.m-fix dialog * { visibility: hidden !important; }
-html.m-fix dialog::backdrop { background: #111B2B !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html.m-touch, html.m-touch body, html.m-touch body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 html.m-touch input, html.m-touch textarea, html.m-touch [contenteditable], html.m-touch [contenteditable] * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 html.m-touch.m-fit body { left: 0; right: auto; zoom: var(--m-zoom); width: var(--m-w) !important; min-width: 0 !important; height: var(--m-h) !important; box-sizing: border-box; padding-left: var(--m-pl) !important; padding-right: var(--m-pr) !important; padding-bottom: var(--m-pb) !important; }
@@ -95,52 +90,22 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   const mine = new Set();   // 我們自己的視窗（教學頁、轉向畫面）
   // iPhone 轉向後有時整頁會停在往下捲一段的位置（上方留一條空白）：轉完捲回最上面，再叫畫面重新量大小
   const unshift = () => { if (scrollX || scrollY) scrollTo(0, 0); if (document.body && (document.body.scrollTop || document.body.scrollLeft)) document.body.scrollTop = document.body.scrollLeft = 0; };
-  /* 12-14 使用者：還沒到開始畫面就把手機打橫，下方空一條（截圖：螢幕 430、網頁只拿到 371，差 59＝直拿時動態島那一條）。
-     iPhone 從主畫面開、開到一半轉橫，會一直扣著直拿的那一條，畫面超出去也會被切掉 → 把 viewport-fit 關掉再打開，逼 iPhone 重新量；量好之前先照螢幕真正的高度排版 */
-  const iph = !embedded && navigator.standalone === true && /iPhone/.test(ua);
-  const lost = () => { if (!iph || innerWidth <= innerHeight) return 0; const d = Math.min(screen.width, screen.height) - innerHeight; return d > 4 && d < 90 ? d : 0; };   // 少了幾點；差太多＝鍵盤之類的，不管
-  const realH = () => innerHeight + lost();
-  const lostW = () => { if (!iph || innerWidth <= innerHeight) return 0; const d = Math.max(screen.width, screen.height) - innerWidth; return d > 4 && d < 130 ? d : 0; };   // 寬度也會有一小段時間少一條（使用者錄影：高度好了之後還差 0.45 秒）
-  /* 重新量時畫面會跟著縮放好幾下（使用者：「會閃好多次」）→ 先蓋成跟 App 開啟畫面一樣的深色，高度、寬度都對而且穩定 0.25 秒才一次顯示。
-     iPhone 反應慢（錄影裡關掉再打開要將近 1 秒才生效），所以大小還在變就繼續等，1.1 秒沒動靜才重試；第一次也等 0.7 秒，手機還沒轉完就量會白量。最多 3 次、最多蓋 4.5 秒 */
-  let rmLoop = 0, rmEnd = false, rmBad = false, reBusy = false; try { rmBad = sessionStorage.getItem('vb.rm.bad') === '1'; } catch (e) { /* ignore */ }   // rmBad：這支手機量不回來 → 這次開啟不再蓋深色，免得每換一頁都等
-  const remeasure = () => {
-    de.classList.toggle('m-short', lost() > 0);
-    if (!vp || rmLoop || rmEnd || rmBad || !(lost() || lostW())) return;
-    const keep = vp.getAttribute('content'), t0 = performance.now(); let tries = 0, at = t0, okAt = 0, size = '';
-    const cover = () => de.classList.add('m-fix'), done = (end) => {
-      clearInterval(rmLoop); rmLoop = 0; rmEnd = end; if (reBusy) { reBusy = false; vp.setAttribute('content', keep); }
-      unshift(); dispatchEvent(new Event('resize')); de.classList.remove('m-fix');
-    };
-    if (t0 < 8000) cover();   // 剛打開：馬上蓋；玩到一半轉手機：先等一下，多半自己就好了
-    rmLoop = setInterval(() => {
-      const now = performance.now();
-      if (innerWidth <= innerHeight) { done(false); return; }   // 又轉回直的
-      if (reBusy) { if (now - at >= 60 + 60 * tries) { reBusy = false; at = now; vp.setAttribute('content', keep); } return; }
-      const z = innerWidth + 'x' + innerHeight; if (z !== size) { size = z; at = now; okAt = 0; }   // 還在變：重新算等待時間，不要打斷它
-      if (!lost() && !lostW()) { if (!okAt) okAt = now; if (now - okAt >= 250) done(false); return; }
-      okAt = 0; if (now - t0 > 4500) { rmBad = true; try { sessionStorage.setItem('vb.rm.bad', '1'); } catch (e) { /* ignore */ } done(true); return; }
-      if (tries < 3 && now - at >= (!lost() ? 1500 : tries ? 1100 : 700)) { cover(); tries++; at = now; reBusy = true; vp.setAttribute('content', keep.replace('viewport-fit=cover', 'viewport-fit=auto')); }
-    }, 40);
-  };
-  if (iph) {
-    addEventListener('resize', remeasure); for (const t of ['orientationchange', 'pageshow']) addEventListener(t, () => { rmEnd = false; remeasure(); });
-    addEventListener('scroll', () => { if (de.classList.contains('m-short')) unshift(); });
-    remeasure();
-  }
+  /* 12-14 使用者：iPhone 還沒到開始畫面就打橫，下方空一條（螢幕 430、網頁只拿到 371，差 59＝直拿時動態島那一條）。
+     試過「把 viewport-fit 關掉再打開」：有時補滿但會閃，有時更糟 → 還沒有可靠的修法，正式站照舊。
+     只在測試站載入檢測（js/view-probe.js）：手機自己逐一試幾種方法、把結果寫在畫面上；找到方法後連檔案一起拿掉 */
+  if (fitW && !embedded && navigator.standalone === true && /iPhone/.test(ua) && /^private-test\./.test(location.hostname)) document.write('<script src="js/view-probe.js"><\/script>');
   // 大廳：整個畫面等比縮進手機（設計寬度 fitW，太矮的手機也照高度縮）
   if (fitW && (app || skip)) {   // 教學頁蓋著時不用縮
     de.classList.add('m-fit');
     const FULL = '.vb-settings, #equip-panel, #ach-panel, #profile-panel, #team-hub, #friends-panel, #system-mail, #about-game, #rank-board, #lobby-news';
     const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
     const fit = () => {
-      if (reBusy) return;   // 正在叫 iPhone 重新量，量完會再來一次
       if (!probe.isConnected) de.appendChild(probe);
       const ps = getComputedStyle(probe), sl = parseFloat(ps.paddingLeft) || 0, sr = parseFloat(ps.paddingRight) || 0, sb = parseFloat(ps.paddingBottom) || 0;
-      const H = realH(), w = innerWidth - sl - sr, h = H - sb, k = Math.max(0.4, Math.min(1, w / fitW, h / fitH));
+      const H = innerHeight, w = innerWidth - sl - sr, h = H - sb, k = Math.max(0.4, Math.min(1, w / fitW, h / fitH));
       // 底色鋪滿整個螢幕（不留黑邊），瀏海／動態島／底部橫條那幾邊用內距讓開
       de.style.setProperty('--m-zoom', String(k)); de.style.setProperty('--m-unzoom', String(1 / k));
-      de.style.setProperty('--m-w', (innerWidth / k).toFixed(1) + 'px'); de.style.setProperty('--m-vh', H > innerHeight ? H + 'px' : '0px'); de.style.setProperty('--m-h', (H / k).toFixed(1) + 'px');
+      de.style.setProperty('--m-w', (innerWidth / k).toFixed(1) + 'px'); de.style.setProperty('--m-h', (H / k).toFixed(1) + 'px');
       de.style.setProperty('--m-pl', ((8 + sl) / k).toFixed(1) + 'px'); de.style.setProperty('--m-pr', ((8 + sr) / k).toFixed(1) + 'px'); de.style.setProperty('--m-pb', ((8 + sb) / k).toFixed(1) + 'px');
       // 打開的視窗（開場、取暱稱、建房間…）：先量原本大小，太大就再縮到剛好放進螢幕
       for (const d of document.querySelectorAll('body dialog[open]')) {
