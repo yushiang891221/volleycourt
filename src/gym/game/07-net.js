@@ -751,7 +751,7 @@ function realSync() {
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
     try { driveReal(av, dt); } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
     if (av._held && av._held.visible) { avHeldBall(av, av._held.position); av._held.userData.held = true; }   // 手上的球：模型擺好姿勢後放到手掌中間（影子才會在手上）
-    footShAdd(av);   // 腳底貼地的暗影（07-z-foot-shadow.js）
+    footShAdd(av); moveFxAv(av, dt);   // 腳底貼地的暗影（07-z-foot-shadow.js）、起跳落地撲救的特效（07-z-move-fx.js）
   }
   footShDone();
 }
@@ -2053,6 +2053,7 @@ function vmWireReceive(d, from) {
     if (typeof hlTouch === 'function') hlTouch(event.actor, event.kind, d.ball && Array.isArray(d.ball.v) ? Math.hypot(...d.ball.v) : 0);   /* 加入者也記碰球（精華剪輯用） */
     if (event.actor !== NET.me) {
       sfx(event.kind, event.quality, new THREE.Vector3(...event.p));
+      if (typeof moveFxHit === 'function') moveFxHit(event.kind, event.quality ?? 1, new THREE.Vector3(...event.p), b.v);   /* 12-14 連線時別人、電腦碰球也有自己的特效 */
       if (typeof vbFxTrack === 'function' && Array.isArray(event.p)) vbFxTrack(b, event.kind, event.p[0], event.p[2], event.p[1]);   /* 別人／電腦碰球也記位置：關燈模式攔回去才亮禁止通行（自己碰的在 vbImpact 已經記了） */
     }
   }

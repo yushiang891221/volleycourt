@@ -123,6 +123,7 @@ function drawFrame(force) {
   if (walk.on) { roomKeepSpectatorOut(); staTick(dt); stowSync(); recTick(now); hlTick(now); if (!RP.on) renderCamView(now); netTick(dt, now); rkSpecStep(dt); vmUpdate(dt); }
   if (walk.on) updateBalls(dt);
   vbTrailStep(dt);   /* 球的軌跡光帶 */
+  moveFxStep(dt);   /* 每個動作自己的特效（07-z-move-fx.js） */
   if (walk.on) vmWireTick();
   const tp = walk.on && tpBegin(dt);
   if (walk.on) { fpHitStep(dt); vbChgPlace(); xhairPlace(); if (hands.visible) { fpArmLook(); fpRealArms(); } }   /* 第一人稱的手照自己的角色（只在畫面端做，伺服器不需要） */
