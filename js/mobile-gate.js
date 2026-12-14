@@ -60,6 +60,8 @@
 html.m-touch, html.m-touch body { overflow: hidden !important; overscroll-behavior: none; -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 html.m-touch { --m-sl: env(safe-area-inset-left, 0px); --m-sr: env(safe-area-inset-right, 0px); --m-sb: env(safe-area-inset-bottom, 0px); }
 html.m-touch body { position: fixed; inset: 0; }
+html.m-touch.m-short, html.m-touch.m-short body { overflow: visible !important; }
+html.m-touch.m-short { min-height: var(--m-vh, 0px); }
 html.m-touch, html.m-touch body, html.m-touch body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 html.m-touch input, html.m-touch textarea, html.m-touch [contenteditable], html.m-touch [contenteditable] * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 html.m-touch.m-fit body { left: 0; right: auto; zoom: var(--m-zoom); width: var(--m-w) !important; min-width: 0 !important; height: var(--m-h) !important; box-sizing: border-box; padding-left: var(--m-pl) !important; padding-right: var(--m-pr) !important; padding-bottom: var(--m-pb) !important; }
@@ -88,15 +90,42 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   const st = document.createElement('style'); st.textContent = css; head.appendChild(st);
 
   const mine = new Set();   // 我們自己的視窗（教學頁、轉向畫面）
+  // iPhone 轉向後有時整頁會停在往下捲一段的位置（上方留一條空白）：轉完捲回最上面，再叫畫面重新量大小
+  const unshift = () => { if (scrollX || scrollY) scrollTo(0, 0); if (document.body && (document.body.scrollTop || document.body.scrollLeft)) document.body.scrollTop = document.body.scrollLeft = 0; };
+  /* 12-14 使用者：還沒到開始畫面就把手機打橫，下方空一條（截圖：螢幕 430、網頁只拿到 371，差 59＝直拿時動態島那一條）。
+     iPhone 從主畫面開、開到一半轉橫，會一直扣著直拿的那一條，畫面超出去也會被切掉 → 把 viewport-fit 關掉再打開，逼 iPhone 重新量；量好之前先照螢幕真正的高度排版 */
+  const iph = !embedded && navigator.standalone === true && /iPhone/.test(ua);
+  const lost = () => { if (!iph || innerWidth <= innerHeight) return 0; const d = Math.min(screen.width, screen.height) - innerHeight; return d > 4 && d < 90 ? d : 0; };   // 少了幾點；差太多＝鍵盤之類的，不管
+  const realH = () => innerHeight + lost();
+  let reTry = 0, reBusy = false, reTimer = 0;
+  const remeasure = () => {
+    de.classList.toggle('m-short', lost() > 0);
+    if (!vp || reBusy || reTimer || reTry >= 5 || !lost()) return;
+    reBusy = true; reTry++; const keep = vp.getAttribute('content');
+    vp.setAttribute('content', keep.replace('viewport-fit=cover', 'viewport-fit=auto'));
+    setTimeout(() => {
+      vp.setAttribute('content', keep);
+      setTimeout(() => { reBusy = false; unshift(); dispatchEvent(new Event('resize')); if (lost()) reTimer = setTimeout(() => { reTimer = 0; remeasure(); }, 300 * reTry); }, 120);
+    }, 80);
+  };
+  if (iph) {
+    addEventListener('resize', remeasure); addEventListener('orientationchange', () => { reTry = 0; }); addEventListener('pageshow', () => { reTry = 0; remeasure(); });
+    addEventListener('scroll', () => { if (de.classList.contains('m-short')) unshift(); });
+    // 只在測試站：還是量不回來就在左下角寫出數字，使用者截圖就看得到（修好後拿掉）
+    if (/^private-test\./.test(location.hostname)) setInterval(() => {
+      let t = document.getElementById('m-short-dbg'); const on = lost() > 0 && reTry >= 5 && !reBusy; if (!on) { if (t) t.remove(); return; }
+      const host = document.querySelector('dialog[open]') || document.body; if (!t) { t = document.createElement('div'); t.id = 'm-short-dbg'; t.style.cssText = 'position:absolute;left:70px;bottom:70px;z-index:99;padding:2px 6px;background:#000;color:#fff;font:11px/1.3 monospace'; } if (t.parentNode !== host) host.appendChild(t);
+      const c = document.createElement('div'); c.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; de.appendChild(c); const q = getComputedStyle(c).padding; c.remove();
+      t.textContent = `${innerWidth}x${innerHeight} / ${screen.width}x${screen.height} / ${de.clientHeight} / ${visualViewport ? Math.round(visualViewport.height) : '-'} / ${q}`;
+    }, 1000);
+  }
   // 大廳：整個畫面等比縮進手機（設計寬度 fitW，太矮的手機也照高度縮）
   if (fitW && (app || skip)) {   // 教學頁蓋著時不用縮
     de.classList.add('m-fit');
     const FULL = '.vb-settings, #equip-panel, #ach-panel, #profile-panel, #team-hub, #friends-panel, #system-mail, #about-game, #rank-board, #lobby-news';
     const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
-    // 12-14 使用者：還沒到開始畫面就把手機打橫，下方會空一塊。iPhone 從主畫面開、開到一半轉橫，瀏覽器回報的高度可能還是扣掉狀態列的舊值（比螢幕矮）→ 橫拿時至少用螢幕真正的高度
-    const iph = !embedded && navigator.standalone === true && /iPhone/.test(ua);
-    const realH = () => iph && innerWidth > innerHeight ? Math.max(innerHeight, Math.min(screen.width, screen.height)) : innerHeight;
     const fit = () => {
+      if (reBusy) return;   // 正在叫 iPhone 重新量，量完會再來一次
       if (!probe.isConnected) de.appendChild(probe);
       const ps = getComputedStyle(probe), sl = parseFloat(ps.paddingLeft) || 0, sr = parseFloat(ps.paddingRight) || 0, sb = parseFloat(ps.paddingBottom) || 0;
       const H = realH(), w = innerWidth - sl - sr, h = H - sb, k = Math.max(0.4, Math.min(1, w / fitW, h / fitH));
@@ -123,8 +152,6 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
       .observe(de, { subtree: true, attributes: true, attributeFilter: ['open'] });
     fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 200));
   }
-  // iPhone 轉向後有時整頁會停在往下捲一段的位置（上方留一條空白）：轉完捲回最上面，再叫畫面重新量大小
-  const unshift = () => { if (scrollX || scrollY) scrollTo(0, 0); if (document.body && (document.body.scrollTop || document.body.scrollLeft)) document.body.scrollTop = document.body.scrollLeft = 0; };
   const reflow = () => { unshift(); for (const t of [120, 400, 900]) setTimeout(() => { unshift(); dispatchEvent(new Event('resize')); }, t); };
   addEventListener('orientationchange', reflow); addEventListener('pageshow', reflow);
   if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', reflow);
