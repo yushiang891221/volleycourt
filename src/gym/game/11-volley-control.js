@@ -2456,7 +2456,7 @@ function myAvPose() {
     if (!s2.done) { const base = walk.air ? vbAirPose() : avMix(AVP.idle, AVP.airUp, 0.85); return [walk.air ? avMix(base, AVP.spikeElbow, Math.min(1, s2.t / 0.14)) : base, fast]; }   /* 按下揮臂到碰到球之間：手肘先往前帶（2026-11-25 使用者：手肘先帶、再依序甩出去） */
     const e2 = s2.t - s2.doneT; return [e2 < 0.07 ? AVP.spikeHit : avMix(AVP.spikeHit, AVP.spikeFollow, (e2 - 0.07) / 0.2), 0.6];
   }
-  if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && walk.jserve.t < 0.5) { const t = walk.jserve.t, sp = walk.jserve.spin, a = t < 0.16 ? AVP.hold : sp ? AVP.jsPrep : AVP.hold, b = sp ? AVP.jsToss : AVP.serveToss, u = clamp(t / JS_REL, 0, 1); return [avMix(a, b, u * u * (3 - 2 * u)), 0.6]; }   // 新發球：只有拋球這一下是固定動作，拋完自己跑
+  if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && !walk.jumpPrep && walk.jserve.t < JS_REL + 0.4) return [avTossPose(walk.jserve.t, JS_REL, !walk.jserve.spin), 0.6];   // 新發球：只有拋球這一下是固定動作，拋完自己跑
   if (walk.jserve && !walk.jserve.free && !walk.jserve.hit && !walk.air) {   // 跳發：中線高拋 → 看球 → 小碎步 → 左（大）→ 右（大、雙手往後）→ 左併上（照 06-interact 的 JS_MOVE 時間）
     const t = walk.jserve.t, ap = { ...AVP.approach, head: [-0.45, 0], gait: 0 };
     const K = [[0, AVP.hold], [0.16, AVP.jsPrep], [JS_REL, AVP.jsToss], [0.5, AVP.jsWatch], [0.62, AVP.jsShufR], [0.74, AVP.jsShufL], [0.86, AVP.jsShufR], [1.12, AVP.jsStepL], [1.34, AVP.jsStepR], [1.46, ap]];
@@ -2517,6 +2517,7 @@ function tpBegin(dt) {
   { const js = walk.jserve, b = js && js.ball; av._srvBall = null;   // 12-10 發球（第三人稱）：球掉到手邊、或按下打的那一下，揮臂手伸到球後面（js/avatar-real.js spikeOnBall）；打出去後 0.15 秒手還跟著球
     if (b && !js.hit && js.t > 0.3) { const P = b.position, S = av.arms ? av.arms[0].getWorldPosition(new THREE.Vector3()) : null; if (S && (walk.swing || (P.y < S.y + 1.9 && P.y > S.y + 0.3 && Math.hypot(P.x - S.x, P.z - S.z) < 1.0 && js.v0 && js.v0.y - 9.8 * (js.t - JS_REL) < 0))) av._srvBall = b; }
     else if (b && js.hit && js.t - js.hitT < 0.15) av._srvBall = b; }
+  { const js = walk.jserve; avTossHand(av, js && js.free && !js.hit && !walk.air && !walk.swing ? js.ball : null, js ? js.t : 9, JS_REL, js && !js.spin); }   // 拋球：手掌托著球往上送
   // 手上的球：第一人稱掛在鏡頭上，第三人稱改畫在人的手上
   TP.ball.visible = !!walk.hold; av._held = walk.hold && !skill.mode && av.hands ? TP.ball : null; TP.ball.userData.held = true; if (walk.hold) { if (!av._held) walk.hold.getWorldPosition(TP.ball.position); else avHeldBall(av, TP.ball.position); }   // 拿著球：畫在人的兩手中間（不跟鏡頭上下跑）
   TP.saved = { p: E, q: camera.quaternion.clone(), hv: hands.visible };

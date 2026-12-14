@@ -48,11 +48,12 @@ export function createAi(G) {
   const AI_TOSS = [0.95, 1.05];   // 拋球到打的時間（一般、跳發）；13-match-6v6.js vmTossBall 用同一組
   function vmAiServeStep(a) {
     const P = a.srvPlan; if (!P) return;
-    if (G.VM.phase !== 'serve' || G.vmServer() !== a.id) { a.srvPlan = null; a.pose = 0; a.swingT = 0; return; }
+    if (G.VM.phase !== 'serve' || G.vmServer() !== a.id) { a.srvPlan = null; a.pose = 0; a.swingT = 0; a.bs = 0; return; }
     const { type, sweet, tx: tx0, tz: tz0, net } = P, jumpH = type === 'jump' || type === 'jfloat', e = G.VM.t - P.t0, T = AI_TOSS[jumpH ? 1 : 0];
     if (jumpH && !P.jumped && e >= T - 0.45 && a.y <= 0) { P.jumped = true; a.vy = aiJump(a, 4.2, 'jserve'); }   // 跳發／跳飄：跳起來在空中打
+    a.bs = (type === 'jump' || type === 'std' ? -1 : 1) * Math.max(0.01, e);   // 拋了幾秒（負的＝會轉的高拋）：跟著位置一起送，加入者的拋球才對得上真的發出去的時間（12-14）
     if (e < T) return;
-    a.srvPlan = null; const sd = G.vmSide(a.team), L = aiLv(a); let tx = tx0, tz = tz0;
+    a.bs = 0; a.srvPlan = null; const sd = G.vmSide(a.team), L = aiLv(a); let tx = tx0, tz = tz0;
     const p = new G.THREE.Vector3(...(() => { const [x, z] = G.vmW(a.x - sd * (jumpH ? 0.6 : 0.3), a.z); return [x, jumpH ? 3.25 : 2.4, z]; })()), [wx, wz] = G.vmW(tx, tz);   // 12-10 使用者選「改擊球點」：站發 2.6 → 2.4 m（手伸直搆得到；G.serveVel 照新高度算球路、照樣留過網餘裕）
     const m = G.newBallMesh(); m.position.copy(p); G.ballsGroup.add(m);
     const spd = type === 'jump' ? (sweet ? 28 + G.gameRandom() * 3 : 20 + G.gameRandom() * 5) : type === 'jfloat' ? 15 + G.gameRandom() * 2 : type === 'float' ? 12.5 : 13, g = type === 'jump' ? 14.3 : 9.8;

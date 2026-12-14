@@ -342,7 +342,7 @@ function unclip(R, sd, cW, rMin) {
 // open＝球還沒進手裡：手指先張開一點（球到手上才收成包球的樣子）
 const gripX = (sex, open) => GRIP[sex].x.map((v, i) => (i < 16 ? (i % 4 === 0 ? v + open * [0.06, 0, -0.06, -0.14][i / 4] : v - open * [0, 0.2, 0.24, 0.12][i % 4] * (i >= 12 ? 2 : 1)) : v - (i > 18 ? open * 0.2 : 0)));
 
-const HAND = { toss: 'fpopen', set: 'fpset', setPush: 'fpopen', setBack: 'fpblock', setBackOut: 'fpopen', hold: 'set', bump: 'bump', block: 'fpblock', cock: 'relax', swing: 'fpspike', jumpUp: 'fpopen', panHold: 'grip', panBlock: 'grip' };
+const HAND = { toss: 'fpopen', toss2: 'fpopen', set: 'fpset', setPush: 'fpopen', setBack: 'fpblock', setBackOut: 'fpopen', hold: 'set', bump: 'bump', block: 'fpblock', cock: 'relax', swing: 'fpspike', jumpUp: 'fpopen', panHold: 'grip', panBlock: 'grip' };
 const LIMIT = { swing: 1.15, set: 1.3, setPush: 1.15, setBack: 1.15, setBackOut: 1.15, block: 1.1, jumpUp: 1, panHold: 1.7, panBlock: 1.7 };   // 手腕最多折幾弧度（舉球、攔網真人也會往後折 60～70 度）
 // 攔網、舉球推出去：手臂打直，從肩膀到手腕朝這個方向（左手；右手 x 相反）。肩膀在畫面外，往後下方移到這條線上，手的位置和手臂長度不變
 //   2026-12-02 使用者：攔網的手有不自然的扭轉——以前手肘朝下、掌心朝前，差了 97 度全擠在前臂和手腕；現在手肘朝外（姿勢表的 e），前臂跟手掌成一直線

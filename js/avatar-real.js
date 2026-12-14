@@ -1633,6 +1633,7 @@ export function driveReal(av, dt) {
   footStep(av, R, dt, gs);   // 腳步：踩地的腳釘住、照移動方向跨步（貼地、網子推開之後才放腳）
   mocapStep(av, R, dt);   // 一般姿勢移動時改用真人動捕（2026-12-09）
   actStep(av, R, dt, (na) => { root.updateMatrixWorld(true); return lowest(R, ds, na); }, (w, D, fy, bf, F0, sgn) => diveBump(R, root, w, D, av, fy, bf, F0, sgn));   // 撲救改用真人動捕（12-09）
+  tossOnBall(av, R, dt, ds);
   spikeOnBall(av, R, dt, ds, gs, jy);   // 貼地、網子推開之後才伸手（之前伸好手，貼地把人往下移，手就離開球）
   bumpOnBall(av, R, dt);
   halfHips(B);
@@ -1671,6 +1672,22 @@ function spikeOnBall(av, R, dt, ds, gs, jy) {
   const mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(fa, nt, new THREE.Vector3().crossVectors(fa, nt));
   const want = new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose()));
   setWorldQ(B.hand_r, hq.slerp(want, R.skW));
+}
+// 2026-12-14 使用者「拋球的手沒有細節」：球離手前手掌貼在球下面跟著球走（單手＝左手掌心朝上；雙手＝兩手從左右下方捧著），離手後放開。av._toB＝07-net.js avTossHand。只動畫面
+function tossOnBall(av, R, dt, ds) {
+  const T0 = av._toB, B = R.B; if (!T0 || !T0.w || !B.hand_l) return;
+  const bb = T0.p, Rb = av._bballR || 0.105, gq = av.g.getWorldQuaternion(new THREE.Quaternion()), fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(gq).setY(0).normalize(), left = new THREE.Vector3(1, 0, 0).applyQuaternion(gq).setY(0).normalize();
+  for (const sd of T0.two ? ['l', 'r'] : ['l']) {
+    const sx = sd === 'l' ? 1 : -1, n = T0.two ? new THREE.Vector3(0, 0.78, 0).addScaledVector(left, -sx * 0.6).addScaledVector(fwd, 0.18).normalize() : new THREE.Vector3(0, 1, 0).addScaledVector(fwd, 0.1).normalize();   // 掌心朝哪邊（往球心）
+    const f = fwd.clone().addScaledVector(left, -sx * 0.12); f.y += 0.15; f.addScaledVector(n, -f.dot(n)).normalize();
+    const Wt = bb.clone().addScaledVector(n, -(Rb + 0.02 * ds)).addScaledVector(f, -0.085 * ds), up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd];
+    const hq = ha.getWorldQuaternion(new THREE.Quaternion()), q0 = [up.quaternion.clone(), lo.quaternion.clone()], S = wpos(up);
+    ikArm(B, sd, Wt, S.clone().add(new THREE.Vector3(0, -0.5, 0)).addScaledVector(left, sx * 0.22).addScaledVector(fwd, -0.1));
+    up.quaternion.slerpQuaternions(q0[0], up.quaternion.clone(), T0.w); lo.quaternion.slerpQuaternions(q0[1], lo.quaternion.clone(), T0.w); up.updateMatrixWorld(true);
+    const Rr = R.T.handRest && R.T.handRest[sd]; if (!Rr) { setWorldQ(ha, hq); continue; }
+    const mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
+    setWorldQ(ha, hq.slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), T0.w));
+  }
 }
 function bumpOnBall(av, R, dt) {
   const bb = av._bball, bw = Math.max(R.bumpW || 0, av._db ? Math.min(1, av._dbw || 0) : 0), B = R.B;   // 撲救（diveBump 把手指向球心）也一起修：av._dbw＝撲救平台對球的程度

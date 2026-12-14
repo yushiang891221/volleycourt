@@ -533,8 +533,8 @@ POSE.swing = { L: { e: [-0.2, -0.4, -0.1], w: [-0.15, -0.52, -0.32], f: [0, -0.6
 // 起跳擺臂（第一人稱）：先在身體後下方（畫面外），再一起往前上方甩過畫面
 POSE.jumpBack = pair({ e: [-0.26, -0.42, 0.02], w: [-0.24, -0.62, 0.1], f: [0, -0.6, 0.8], n: [1, 0, 0], c: 0.3 });
 // 跳發拋球（2026-12-06 使用者：以前一拋球就是拉弓）：左手掌心朝上把球往上送、手臂伸直跟著球（applyPose 裡讓左手跟著球），右手垂在身體旁邊（畫面外）
-POSE.toss2 = { ...pair({ e: [-0.2, -0.36, -0.2], w: [-0.1, 0.12, -0.44], f: [0.05, 0.6, -0.8], n: [0.3, 0.8, 0.5], c: 0.15 }, [0, 0.3, -0.5]) };   // 2026-12-06 矮拋（飄球）：雙手一起把球往上送
-POSE.toss = { L: { e: [-0.16, -0.3, -0.22], w: [-0.07, 0.22, -0.42], f: [0.05, 0.55, -0.83], n: [0.12, 0.83, 0.55], c: 0.12 }, R: mir({ e: [-0.26, -0.42, 0.02], w: [-0.24, -0.62, 0.1], f: [0, -0.6, 0.8], n: [1, 0, 0], c: 0.3 }), ball: [0, 0.3, -0.5] };
+POSE.toss2 = { ...pair({ e: [-0.22, -0.34, -0.2], w: [-0.13, 0.2, -0.46], f: [0.08, 0.8, -0.6], n: [0.45, 0.45, 0.75], c: 0.12 }, [0, 0.3, -0.5]) };   // 2026-12-06 矮拋（飄球）：雙手一起把球往上送
+POSE.toss = { L: { e: [-0.16, -0.3, -0.22], w: [-0.07, 0.26, -0.4], f: [0.04, 0.97, -0.2], n: [0.08, 0.2, 0.97], c: 0.3 }, R: mir({ e: [-0.26, -0.42, 0.02], w: [-0.24, -0.62, 0.1], f: [0, -0.6, 0.8], n: [1, 0, 0], c: 0.3 }), ball: [0, 0.3, -0.5] };
 POSE.jumpUp = pair({ e: [-0.36, -0.65, -0.35], w: [-0.2, -0.06, -0.3], f: [0.02, 0.97, -0.25], n: [0.6, -0.1, -0.8], c: 0.15 });
 // 攔網：兩手往上往前伸、手掌朝前（手在畫面上緣看得到）
 POSE.block = pair({ e: [-1.0, -0.25, 0.1], w: [-0.155, 0.05, -0.3], f: [0.07, 0.92, -0.38], n: [0.04, -0.38, -0.92], c: 0.05 });   // 2026-12-02 使用者：手再高一點、離眼睛遠一點，兩手中間球過不去；手臂打直（js/fp-arms.js STRAIGHT），大拇指往斜上方。只改畫面，攔網判定不看這裡；12-11 使用者：再高一點、兩手稍微開（手腕距 27→28 cm、高 3→7 cm；同天又說太高 → 5 cm），中間還是比球小
@@ -617,8 +617,11 @@ function applyPose(dt, snap) {
   const P = POSE[pose] || POSE.hold, k = snap ? 1 : 1 - Math.exp(-dt * 18), CUP = fpSetCup(); FP_CUP.w = CUP ? CUP.w : 0; FP_CUP.ball = CUP ? CUP.ball : null; if (CUP) FP_CUP.open = CUP.open;
   for (const [arm, tgt0] of [[armL, P.L], [armR, P.R]]) {
     let tgt = CUP ? cupPose(tgt0, CUP, arm.side) : tgt0;
-    const tossT = pose === 'toss' && arm.side < 0 && walk.jserve && !walk.jserve.hit && walk.jserve.t < JS_REL + 0.04;   // 跳發拋球：左手托在球下面、跟著球往上送，球出手後手留在上面
-    if (tossT) { hands.worldToLocal(_npO.copy(walk.jserve.ball.position)); tgt = { ...tgt0, w: [_npO.x - 0.03, _npO.y - 0.15, _npO.z + 0.05], e: [_npO.x - 0.14, _npO.y - 0.5, _npO.z * 0.5] }; }
+    // 拋球（2026-12-14 使用者「手沒有細節」）：飄球＝兩手從左右下方捧著球一起往上送；跳發＝左手掌心朝上托著球送。球離手後手腕往上撥（回到 POSE.toss／toss2）
+    const two = pose === 'toss2', tossT = (two || (pose === 'toss' && arm.side < 0)) && walk.jserve && !walk.jserve.hit && walk.jserve.t < JS_REL + 0.02;
+    if (tossT) { hands.worldToLocal(_npO.copy(walk.jserve.ball.position)); const sx = arm.side;
+      tgt = two ? { ...tgt0, w: [_npO.x + sx * 0.115, _npO.y - 0.1, _npO.z + 0.07], e: [_npO.x + sx * 0.26, _npO.y - 0.46, _npO.z * 0.45], f: [-sx * 0.12, 0.3, -0.95], n: [-sx * 0.62, 0.74, -0.25], c: 0.35 }
+        : { ...tgt0, w: [_npO.x - 0.02, _npO.y - 0.145, _npO.z + 0.085], e: [_npO.x - 0.16, _npO.y - 0.5, _npO.z * 0.45], f: [0.06, 0.12, -0.99], n: [0.05, 0.98, 0.15], c: 0.3 }; }
     if (!arm.cur || snap) arm.cur = { e: V3(tgt.e), w: V3(tgt.w), f: V3(tgt.f).normalize(), n: V3(tgt.n).normalize(), c: tgt.c };
     const c = arm.cur;
     // 按住 V 轉手臂平台（照參考圖：球在哪一側就壓低那一側的肩膀）：整個上半身連肩膀一起轉（往那側轉＋那側肩膀往下），
@@ -628,7 +631,7 @@ function applyPose(dt, snap) {
     const tl = arm.tilt; _tiltE.set(0, -tl * 0.75, tl * 0.45, 'YXZ');   /* 2026-11-30 加大：手往旁邊約 0.45 m、平台中心約 0.36 m，跟第三人稱和碰球判定一樣 */ _tiltQ.setFromEuler(_tiltE);   /* 往右轉（手到右邊）＋右肩往上 */
     const rotP = (a) => V3(a).sub(FP_PIV).applyQuaternion(_tiltQ).add(FP_PIV), rotD = (a) => V3(a).applyQuaternion(_tiltQ);
     (arm.sh || (arm.sh = new THREE.Vector3())).copy(rotP([FP_SH[0] * arm.side, FP_SH[1], FP_SH[2]]));
-    const kt = CUP ? Math.max(k, CUP.w) : tossT ? Math.max(k, 1 - Math.exp(-dt * 30)) : rt || Math.abs(tl) > 0.02 ? Math.max(k, 1 - Math.exp(-dt * 45)) : k;   // 包著球：手緊跟著球（不平滑，不然會落後）   // 轉平台時手緊跟著（不要比判定慢）
+    const kt = CUP ? Math.max(k, CUP.w) : tossT ? Math.max(k, clamp(walk.jserve.t / 0.12, 0, 1) ** 2) : rt || Math.abs(tl) > 0.02 ? Math.max(k, 1 - Math.exp(-dt * 45)) : k;   // 包著球：手緊跟著球（不平滑，不然會落後）   // 轉平台時手緊跟著（不要比判定慢）
     c.e.lerp(rotP(tgt.e), kt); c.w.lerp(rotP(tgt.w), kt); c.f.lerp(rotD(tgt.f).normalize(), k).normalize(); c.n.lerp(rotD(tgt.n).normalize(), k).normalize(); c.c += (tgt.c - c.c) * k;
     // 網子：指尖（手腕往手指方向 17 cm）離網面至少 6 cm；手腕已經高過網子上緣＝手伸過網上方（攔網本來就可以），不擋
     if (NP) {
@@ -1018,8 +1021,32 @@ function serveVel(p, tx, tz, spd, g, court, sg, margin = 0.12) {
   let v = V(T); for (let i = 0; i < 40 && !clear(v); i++) { T += 0.03; v = V(T); }
   return v;
 }
-// 發球打出去：瞄準點＋誤差（打得越不準誤差越大；跳發最難控、站發最穩）
-function serveLaunch(ball, p0, type, q, aim, chg = null) {
+// 2026-12-14 使用者「發出去球速感覺都差不多，拋的高度、跳的高度、打的時機、力道的準度都要有影響」
+//   以前：球速一快就會掛網，程式自動把球放慢到過得了網 → 瞄 6 m 深時不管打多好都是約 18 m/s。
+//   現在：四件事算出「打得多好」P（0～1）→ 球速 16～29.5 m/s；打得越好上旋越強（下墜越快），快球才壓得進場內
+const JSV = { lo: 16, span: 13.5, pow: 2, w: { toss: 0.15, high: 0.25, time: 0.3, chg: 0.3 }, gLo: 14.3, gHi: 26 };
+function jumpServePower(i) {   // i＝{ toss 拋多高 0～1, y 擊球點高度, early 手比球早到幾秒, q 球離手多近 0.3～1, C 蓄力 }
+  const z = i.C ? i.C.zone : 'mid', f = {
+    toss: clamp(i.toss ?? 0.5, 0, 1),
+    high: clamp((i.y - 2.7) / 1.2, 0, 1),   // 站著跳約 3.2 m、全速助跑跳約 3.9 m 以上
+    time: Math.min(clamp(1 - ((i.early || 0) - 0.12) / 0.33, 0, 1), clamp((i.q - 0.3) / 0.65, 0, 1)),
+    chg: z === 'sweet' || z === 'super' ? 1 : z === 'late' ? 0.8 : z === 'over' ? 0.7 : clamp(0.15 + 0.6 * ((i.C ? i.C.pw : 0.8) - 0.62) / 0.33, 0.15, 0.75),
+  };
+  const P = f.toss * JSV.w.toss + f.high * JSV.w.high + f.time * JSV.w.time + f.chg * JSV.w.chg;
+  return { P, f, spd: JSV.lo + JSV.span * Math.pow(P, JSV.pow), zone: z };
+}
+// 跳發的球路：先加上旋（下墜）讓快球過得了網又進得了場，加到底還是不行才放慢。
+//   使用者 12-14「為了發短球而掛網」：瞄得很短又全力打、時機沒抓準＝上旋不夠，球真的會掉在網子上（回傳 net＝少了多少高度）
+function jumpServeVel(p, tx, tz, J, court, sg) {
+  let g = JSV.gLo, v = null; const top = JSV.gLo + (JSV.gHi - JSV.gLo) * (0.35 + 0.65 * J.P);
+  for (; ; g = Math.min(top, g + 0.7)) { v = serveVel(p, tx, tz, J.spd, g, court, sg, 0.08); if (v.length() > J.spd - 0.4 || g >= top) break; }
+  const swing = JSV.lo + JSV.span * J.f.chg, lack = (swing - v.length()) / swing - (J.zone === 'over' ? 0.18 : 0.25), short = court ? clamp((5.8 - Math.abs(toLocalOf(court, tx, tz)[0])) / 0.8, 0, 1) : 0 /* 只有瞄短（離網 5.8 m 以內）才會掛 */, drop = lack > 0 ? short * Math.min(0.6, lack * 5 * (1 - J.f.time) + (J.zone === 'over' ? lack * 1.5 : 0)) : 0;
+  let net = false;
+  if (drop > 0.02) { const [l0] = toLocalOf(court, p.x, p.z), [l1] = toLocalOf(court, tx, tz); if (Math.sign(l0) !== Math.sign(l1)) { const t = Math.abs(l0 / (l0 - l1)) * Math.hypot(tx - p.x, tz - p.z) / (Math.hypot(v.x, v.z) || 1); v.y -= drop / Math.max(0.1, t); net = p.y + v.y * t - 0.5 * g * t * t < NETS[state.net].h + BALL_R; } }
+  return { v, g, drop, net };
+}
+// 發球打出去：瞄準點＋誤差（打得越不準誤差越大；跳發最難控、站發最穩）；how＝跳發的拋球高度、手早到多久
+function serveLaunch(ball, p0, type, q, aim, chg = null, how = null) {
   const a = aim !== undefined ? aim : vbServeAim(), fwd = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw));   // 沒對著對面時就往前 13 m
   let tx = a ? a.tx : walk.x + fwd.x * 13, tz = a ? a.tz : walk.z + fwd.z * 13;
   // 跳發／跳飄的蓄力（跟扣球同一條）：
@@ -1029,24 +1056,26 @@ function serveLaunch(ball, p0, type, q, aim, chg = null) {
   const C = type === 'jump' || type === 'jfloat' ? vbChargeOf(chg == null ? 0.55 : chg) : null, sweet = !!C && C.zone === 'sweet';
   if (C && C.sta > 1) staPay('jserve', C.sta - 1);   // 用力的跳發多耗體力
   const err = (1 - q) * 2.2 + { std: 0.25, float: 0.35, jump: 0.5, jfloat: 0.45 }[type] + (C ? C.err * 1.6 + (sweet ? 0 : 0.3) : 0); tx += rkGauss() * err * 0.6; tz += rkGauss() * err * 0.6;
-  const jm = !C ? 1 : sweet ? 1.2 : C.zone === 'over' ? 1.12 : 0.8 + 0.3 * clamp((C.pw - 0.62) / 0.33, 0, 1);   // 跳發球速倍數：輕 0.8、中段約 0.95、甜蜜點 1.2
-  const spd = { std: 13, float: 12.5, jump: (19 + 7 * q) * jm, jfloat: 14 + 3 * q }[type], g = type === 'jump' ? 14.3 : 9.8;
-  if (window.__gym) window.__gym.lastServe = { type, q: +q.toFixed(2), chg, zone: C && C.zone, spd: +spd.toFixed(1) };
-  const v = serveVel(p0, tx, tz, spd, g, a && a.court, a && a.sg);
+  const J = type === 'jump' ? jumpServePower({ ...(how || {}), y: p0.y, q, C }) : null, jv = J && jumpServeVel(p0, tx, tz, J, a && a.court, a && a.sg);
+  const spd = J ? J.spd : { std: 13, float: 12.5, jfloat: 14 + 3 * q }[type], g = J ? jv.g : 9.8;
+  const v = J ? jv.v : serveVel(p0, tx, tz, spd, g, a && a.court, a && a.sg);
+  if (window.__gym) window.__gym.lastServe = { type, q: +q.toFixed(2), chg, zone: C && C.zone, spd: +v.length().toFixed(1), want: +spd.toFixed(1), g: +g.toFixed(1), P: J && +J.P.toFixed(2), f: J && J.f, drop: J && +jv.drop.toFixed(2), y: +p0.y.toFixed(2) };
   const b = { m: ball, v, rest: 0, spike: a ? { c: a.court, sg: a.sg } : null, serve: true };
-  if (type === 'jump' || type === 'std') { const hv = Math.hypot(v.x, v.z) || 1, sq = typeof q === 'number' ? q : 0.8; b.spinW = new THREE.Vector3(v.z / hv, 0, -v.x / hv).multiplyScalar(type === 'jump' ? 45 + 25 * sq : 15); }   /* 跳發強上旋、一般發球輕上旋；飄球不轉 */
-  if (type === 'jump') b.acc = new THREE.Vector3(0, -4.5, 0);   // 上旋：下墜比一般快
+  if (type === 'jump' || type === 'std') { const hv = Math.hypot(v.x, v.z) || 1, sq = typeof q === 'number' ? q : 0.8; b.spinW = new THREE.Vector3(v.z / hv, 0, -v.x / hv).multiplyScalar(type === 'jump' ? 45 + 45 * J.P : 15); }   /* 跳發強上旋、一般發球輕上旋；飄球不轉 */
+  if (type === 'jump') b.acc = new THREE.Vector3(0, 9.8 - g, 0);   // 上旋：下墜比一般快（打得越好轉越快、掉越快）
   if (type === 'float' || type === 'jfloat') b.float = { t: 0, w: 4.5 + Math.random() * 3, ph: Math.random() * 6.3, a: type === 'float' ? 4.5 : !C ? 5 : sweet ? 12 : C.zone === 'over' ? 7 : C.zone === 'light' ? 3.5 : 5 };   // 飄球：沒有旋轉，空中左右上下亂晃（跳飄甜蜜點晃最兇）
   ball.userData.ball = b; balls.push(b);
   tutEv('serve', { type, zone: C && C.zone }, b);
   if (NET.on) netBallHit(b, 'serve');
   if (VM.on) { b.spike = null; vmOnTouch(b, vmMe(), 'serve'); }
-  vbImpact(b, type === 'jump' ? 'spike' : 'serve', q);
+  vbImpact(b, type === 'jump' ? 'spike' : 'serve', J ? 0.4 + 0.7 * J.P : q);
   if ((type === 'jump' || type === 'std') && typeof vbHitStop === 'function') vbHitStop(b, type === 'jump' ? (typeof q === 'number' ? q : 0.8) : 0.4);   /* 12-11 擊中停頓：自己跳發、站發（飄球不停） */
   recHit({ x: p0.x, y: p0.y, z: p0.z, v: v.length(), kind: 'serve' });
   while (balls.length > 8) { const old = balls.shift(); ballsGroup.remove(old.m); }
   const zt = C ? { sweet: '・完美蓄力', over: '・用力過猛', late: '・蓄過頭一點', light: '・輕', mid: '' }[C.zone] : '';
-  toast({ std: '發球！', float: '飄球！', jump: (q >= 0.85 ? '跳發！（擊球點完美）' : '跳發！') + zt, jfloat: (sweet ? '跳飄！飄得很兇' : '跳飄！') + (sweet ? '' : zt) }[type], 1100);
+  // 跳發：只說球速；沒打好就說最差的那一項，下一球知道改哪裡
+  const why = J && J.P < 0.85 ? Object.entries({ toss: '拋太低', high: '打點太低', time: (how && how.early > 0.2) ? '揮太早' : '沒打正', chg: J.zone === 'late' || J.zone === 'over' ? '用力過猛' : '力道太輕' }).sort((x, y) => (1 - J.f[y[0]]) * JSV.w[y[0]] - (1 - J.f[x[0]]) * JSV.w[x[0]])[0][1] : '';
+  toast({ std: '發球！', float: '飄球！', jump: J && (J.P >= 0.85 ? '完美跳發！' : '跳發 ') + Math.round(v.length() * 3.6) + ' km/h' + (jv.net ? '・太短又太大力' : why ? '・' + why : ''), jfloat: (sweet ? '跳飄！飄得很兇' : '跳飄！') + (sweet ? '' : zt) }[type], 1100);
 }
 // ---- 站發（左鍵）／站飄（右鍵）：左手把球拋到頭前上方，右手拉弓、在最高點附近揮臂
 // 發球區：底線後面、兩條邊線延長線之間。比賽中輪到你發球時走不進場內；跳發的起跳也在線後（落地可以在場內）
@@ -1087,7 +1116,7 @@ function startServe(type = 'std') {
 }
 // ---- 跳發／跳飄：拿著球按空白鍵＝拋球（往前上方拋高），自動跑兩步起跳；在空中按左鍵＝跳發（重、上旋下墜）、右鍵＝跳飄（不轉、會飄）
 //      球最好打的時候：你跳到最高點、球剛好掉到手的高度（球會發亮）；拋了沒打到＝發球失誤
-const JS_REL = 0.32, JS_GO = 0.5, JS_UP = 1.5;   // 跳發：球出手、開始走、起跳的時間（秒）（2026-11-25 使用者：拋高一點、先小碎步再左右左 → 起跳延到 1.5 秒）
+const JS_REL = 0.42, JS_GO = 0.5, JS_UP = 1.5;   // 跳發：球出手、開始走、起跳的時間（秒）（2026-11-25 使用者：拋高一點、先小碎步再左右左 → 起跳延到 1.5 秒）
 function startJumpServe() {
   if (walk.emote?.keyframes) return;
   if (walk.serve || walk.jserve || walk.air || walk.sit || !walk.hold) return;
@@ -1109,14 +1138,20 @@ function startJumpServe() {
   hands.visible = true; pose = 'toss';   // 先拋球（以前一開始就是拉弓）
   toast('拋球——跳起來在空中按住左鍵（跳發）或右鍵（跳飄）蓄力，放開就打；金色甜蜜點最強', 2200);
 }
+// 球在手上那一段（u＝0～1）：從拿球的位置先往下沉、再加速往上，離手那一刻的速度剛好接上拋出去的速度（以前是減速到停、球再突然彈出去）。自己、別人、電腦都用這個
+const TOSS_SPIN = 24;   // 高拋的轉速（每秒幾弧度，約 4 圈）
+function tossCarry(out, p0, p1, v0, u, T) {
+  u = clamp(u, 0, 1); const u2 = u * u, u3 = u2 * u, a = 2 * u3 - 3 * u2 + 1, b = 3 * u2 - 2 * u3, c = (u3 - u2) * T;
+  return out.set(p0.x * a + p1.x * b + v0.x * c, p0.y * a + p1.y * b + v0.y * c, p0.z * a + p1.z * b + v0.z * c);
+}
 function updateJumpServe(dt) {
   const s = walk.jserve; s.t += dt; const t = s.t, b = s.ball;
   if (!s.hit) {
     const tf = t - JS_REL;
-    if (tf < 0) { const u = t / JS_REL, e = u * u * (3 - 2 * u); b.position.lerpVectors(s.p0, s.from, e); }   // 還沒出手：球跟著左手從胸前帶到中線、往上送
+    if (tf < 0) tossCarry(b.position, s.p0, s.from, s.v0, t / JS_REL, JS_REL);   // 還沒出手：球在手上，先沉一下再加速往上送
     else b.position.set(s.from.x + s.v0.x * tf, s.from.y + s.v0.y * tf - 4.9 * tf * tf, s.from.z + s.v0.z * tf);
     if (!s.free) b.rotation.y += dt * 4;
-    else if (s.spin) b.rotateOnWorldAxis(TOSS_V.set(-s.fwd.z, 0, s.fwd.x), -dt * 13);   // 單手高拋：球往前轉（上旋）；矮拋不轉
+    else if (s.spin && tf > 0) b.rotateOnWorldAxis(TOSS_V.set(-s.fwd.z, 0, s.fwd.x), -dt * TOSS_SPIN);   // 單手高拋：離手那一下撥出上旋，轉得很快；矮拋（飄球）完全不轉
     if (s.free && s.auto && !s.jumped && !walk.air && !walk.jumpPrep) {   // 手機：自動助跑、準時起跳
       const A = s.auto;
       if (t >= A.go && t < A.up) { const sp = A.d / (A.up - A.go), [nx, nz] = collide(walk.x + s.fwd.x * sp * dt, walk.z + s.fwd.z * sp * dt); walk.x = nx; walk.z = nz; walk.vel = [s.fwd.x * sp, s.fwd.z * sp]; }
@@ -1141,7 +1176,7 @@ function updateJumpServe(dt) {
     else if (!walk.charge && !walk.swing) pose = walk.air ? (walk.air.t < 0.2 ? 'jumpUp' : 'cock') : t < JS_REL + 0.3 ? 'toss' : 'jumpBack';
     // 時機提示：球進到手邊就發亮
     const near = (walk.air || s.free) && tf > 0 && b.position.distanceTo(vbHand()) < 0.7 && !srvGndHigh(b, vbHand()); b.material = near ? ballHot : ballMat;
-    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(vbHand()) <= 1.0 && !srvGndHigh(b, vbHand())) { const tp = s.pend.type, pc = s.pend.chg; s.pend = null; jumpServeHit(tp, pc); return; } if (s.t - s.pend.t > (walk.air ? 0.5 : 0.9)) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
+    if (s.pend && (walk.air || s.free)) { if (b.position.distanceTo(vbHand()) <= 1.0 && !srvGndHigh(b, vbHand())) { const tp = s.pend.type, pc = s.pend.chg; s.early = s.t - s.pend.t; s.pend = null; jumpServeHit(tp, pc); return; } if (s.t - s.pend.t > (walk.air ? 0.5 : 0.9)) { s.pend = null; s.swung = true; toast('揮空了：等球發亮（掉到手邊）再按', 1500); } }
     if (tf > 0 && b.position.y < 1.0) {   // 拋了沒打到：球掉下去，發球失誤
       b.material = ballMat; const ob = { m: b, v: new THREE.Vector3(s.v0.x, s.v0.y - 9.8 * tf, s.v0.z), rest: 0 }; b.userData.ball = ob; balls.push(ob);
       walk.jserve = null; hands.visible = false; pose = 'hold'; toast('拋了沒打到：發球失誤', 1600);
@@ -1163,7 +1198,7 @@ function jumpServeHit(type, chg = null) {
   const q = clamp(1 - (Math.max(0, d - 0.3) / 0.8) * 0.65, 0.3, 1);
   s.hit = true; s.hitT = s.t; s.ball.material = ballMat;
   const kind = s.free ? (walk.air ? (s.spin ? 'jump' : 'jfloat') : s.spin ? 'std' : 'float') : type === 'float' ? 'jfloat' : 'jump';   // 拋起來會轉＝打出去也轉；不轉＝飄
-  serveLaunch(s.ball, s.ball.position.clone(), kind, q, s.aim, walk.air ? chg : null);
+  serveLaunch(s.ball, s.ball.position.clone(), kind, q, s.aim, walk.air ? chg : null, { toss: s.k, early: s.early || 0 });
 }
 // ---- 2026-12-06 使用者：發球改成「蓄力拋球 → 自己助跑、自己起跳 → 空中蓄力打」（取代站發、站飄、自動助跑的跳發）
 //   發球區拿著球按住左鍵（或空白鍵；手機按住「扣」或「跳」）蓄力，放開＝拋球：
@@ -1204,12 +1239,13 @@ function vbTossHud() {
 function tossServe(c) {
   if (skill.mode) { skill.mode = null; $('wk-combo').hidden = true; }
   const p = new THREE.Vector3(); walk.hold.getWorldPosition(p); camera.remove(walk.hold);
+  if (tpActive() && TP.ball && TP.ball.visible) p.copy(TP.ball.position);   // 第三人稱：從人形兩手中間那顆球開始拋（不然球會先跳一下）
   const ball = walk.hold; walk.hold = null; ball.position.copy(p); ball.material = ballMat; ball.visible = true; delete ball.userData.noPick; ballsGroup.add(ball);
   const fwd = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw)), spin = c >= TOSS.spin, k = spin ? (c - TOSS.spin) / (1 - TOSS.spin) : c / TOSS.spin;
   const h = spin ? 2.4 + 2.2 * k : 1.0 + 1.0 * k,   /* 12-06 使用者：飄球再拋高、遠一點 → 矮拋 1～2 m、往前 1.1～1.8 m */ dist = spin ? 2.0 + 1.0 * k : 1.1 + 0.7 * k;   // 出手點以上拋多高、落回出手高度時往前多遠（12-06 使用者：往前拋一點才有助跑空間；高拋 2～3 m、矮拋（飄球）再前面一點 0.9～1.5 m）
-  const rel = new THREE.Vector3(walk.x + fwd.x * 0.28, EYE + (spin ? 0.5 : 0.35), walk.z + fwd.z * 0.28);
+  const rf = spin ? 0.3 : 0.4, rel = new THREE.Vector3(walk.x + fwd.x * rf, EYE + (spin ? 0.5 : 0.3), walk.z + fwd.z * rf);
   const vy = Math.sqrt(2 * 9.8 * h), vh = dist / ((2 * vy) / 9.8);
-  walk.jserve = { t: 0, ball, from: rel, p0: p, fwd, v0: new THREE.Vector3(fwd.x * vh, vy, fwd.z * vh), free: true, spin, hit: false, swung: false, jumped: false, aim: vbServeAim(), tA: 99 };
+  walk.jserve = { t: 0, ball, from: rel, p0: p, fwd, v0: new THREE.Vector3(fwd.x * vh, vy, fwd.z * vh), free: true, spin, k, hit: false, swung: false, jumped: false, aim: vbServeAim(), tA: 99 };
   staPay('serve'); hands.visible = true; pose = spin ? 'toss' : 'toss2';
   if (coarse()) { vbTossAuto(walk.jserve); if (!okOn()) toast(spin ? '高拋（會轉）：自動助跑起跳，空中按住「扣」放開打' : '矮拋（不轉）：自動起跳，空中按住「扣」放開打＝跳飄', 1600); }
   else toast(spin ? '高拋（會轉）：自己助跑起跳，空中按住左鍵打' : '矮拋（不轉）：站著或跳起來打＝飄球', 1600);

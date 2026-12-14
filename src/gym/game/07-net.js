@@ -793,6 +793,10 @@ const AVP = {
   jsShufL: { sh: [[0.25, 0.15], [-0.4, 0.1]], el: [0.3, 0.45], hip: [-0.08, 0.38], kn: [0.3, 0.6], hab: [0.06, 0.06], sp: 0.16, tw: 0, head: [-0.6, 0], arm: 0, gait: 0 },
   jsStepL: { sh: [[-0.45, 0.15], [-0.45, 0.15]], el: [0.3, 0.3], hip: [-0.4, 0.75], kn: [0.4, 0.55], hab: [0.08, 0.08], sp: 0.35, tw: 0, head: [-0.5, 0], arm: 0, gait: 0 },
   jsStepR: { sh: [[1.4, 0.18], [1.4, 0.18]], el: [0.12, 0.12], hip: [0.85, -0.45], kn: [0.75, 0.45], hab: [0.1, 0.1], sp: 0.55, tw: 0, head: [-0.5, 0], arm: 0, gait: 0 },
+  // 2026-12-14 使用者「第三人稱沒有手做拋球的細節」：飄球＝雙手在腰前捧球、屈膝 → 兩手一起往上送到臉前、掌心朝上張開；跳發＝左手托球沉到腰前、右手放開往後 → 左手打直往上送（前面的 jsToss）
+  tossDip: { sh: [[0.35, 0.2], [-0.62, -0.22]], el: [0.4, 0.95], hip: [0.35, 0.5], kn: [0.6, 0.7], sp: 0.22, tw: 0.12, head: [0.1, 0], arm: 0, gait: 0 },
+  toss2Dip: { sh: [[-0.6, -0.08], [-0.6, -0.08]], el: [1.0, 1.0], hip: [0.45, 0.45], kn: [0.75, 0.75], sp: 0.24, tw: 0, head: [0.05, 0], arm: 0, gait: 0 },
+  toss2Up: { sh: [[-2.3, 0.02], [-2.3, 0.02]], el: [0.35, 0.35], hip: [0.02, 0.1], kn: [0.05, 0.12], sp: -0.08, tw: 0, head: [-0.5, 0], arm: 0, gait: 0.4, shy: [0.05, 0.05] },
   serveToss: { sh: [[-2.4, 0.6], [-2.9, 0.1]], el: [1.9, 0.1], hip: [0.05, 0.25], kn: [0.12, 0.3], sp: -0.12, tw: 0.35, arm: 0 },
   blockReady: { sh: [[-2.15, 0.28], [-2.15, 0.28]], el: [1.7, 1.7], hip: [0.35, 0.35], kn: [0.7, 0.7], sp: 0.08, tw: 0, arm: 0 },
   block: { sh: [[-2.78, 0.08], [-2.78, 0.08]], el: [0.05, 0.05], hip: [0.12, 0.12], kn: [0.3, 0.3], sp: 0.08, tw: 0, arm: 0, gait: 0, shy: [0.08, 0.08] },   // 攔網：雙手伸直往網子對面上方壓
@@ -845,6 +849,15 @@ function avMix(a, b, t) {
 }
 // 左右對調的姿勢（往左撲＝往右撲的鏡像）
 const AVP_MIR = new Map();
+// 拋球整套動作：t＝開始拋了幾秒、rel＝球離手的時間、two＝雙手（飄球）。自己第三人稱、別人、電腦、重播都用這個
+function avTossPose(t, rel, two) {
+  const A = two ? AVP.toss2Dip : AVP.tossDip, B = two ? AVP.toss2Up : AVP.jsToss, C = two ? AVP.idle : AVP.jsWatch, s = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  if (t < rel * 0.45) return avMix(AVP.hold, A, s(t / (rel * 0.45)));
+  if (t < rel + 0.14) return avMix(A, B, s((t - rel * 0.45) / (rel * 0.5)));   // 離手後手還留在上面 0.14 秒（送球的餘勢）
+  return avMix(B, C, s((t - rel - 0.14) / 0.3));
+}
+// 拋球時托球的手：球離手前手掌貼在球下面，離手後 0.12 秒放開（js/avatar-real.js tossOnBall）。b＝球的 mesh
+function avTossHand(av, b, t, rel, two) { av._toB = b && t < rel + 0.12 ? { p: b.position, two, w: t < rel ? clamp(t / 0.08, 0, 1) : 1 - (t - rel) / 0.12 } : null; }
 function avMirror(P) { if (AVP_MIR.has(P)) return AVP_MIR.get(P); const sw = (a) => (a ? [a[1], a[0]] : a), M = { ...P, sh: sw(P.sh), el: sw(P.el), hip: sw(P.hip), kn: sw(P.kn), hab: sw(P.hab), tw: -(P.tw || 0) }; AVP_MIR.set(P, M); return M; }
 // 撲救的姿勢：dir＝撲出去的方向（自己身體的角度：0＝正前方、−π/2＝右手邊、π/2＝左手邊）；down＝已經倒在地上
 const DIVE_D = [0, -Math.PI / 2, Math.PI / 2];
@@ -1231,7 +1244,9 @@ function avPoseOf(code, t = 0.5, ready = false) {
     case 9: return AVP.block;
     case 10: case 11: case 12: return avDivePose(DIVE_D[code - 10], t > 1);
     case 24: return AVP.slipBack || AVP.idle;
-    case 25: case 26: return AVP.serveToss;   // 12-10 電腦拋球發球（engine/ai.js srvPlan；跳發 26 起跳後照 avDrive 的空中姿勢）   // 踩到香蕉往後摔（07-z-fun-items2）
+    case 25: case 26: return avTossPose(t * 0.45, AI_TOSS_REL, code === 25);
+    case 27: return avTossPose(t * 0.45, JS_REL, false); case 28: return avTossPose(t * 0.45, JS_REL, true);   // 真人拋球（27 單手高拋、28 雙手矮拋）
+      // 12-10 電腦拋球發球（engine/ai.js srvPlan；跳發 26 起跳後照 avDrive 的空中姿勢）   // 踩到香蕉往後摔（07-z-fun-items2）
     case 14: return AVP.hi5Up;
     case 15: return AVP.hi5Hit;
     case 17: return AVP.hi5Two;
@@ -1684,7 +1699,7 @@ function emoPose(k, t) {
   if (k === 'taunt') { const w = Math.sin(t * 9); return { ...AVP.taunt, el: [1.3 + 0.45 * w, 1.3 + 0.45 * w] }; }   // 手掌朝上一勾一勾
   return AVP.hi5Up;
 }
-function myPoseCode() { if (walk.emote?.keyframes) return 0; if (walk.dive || walk.down > 0) { if (walk.diveFish === 'slip') return 24; /* 道具模式踩到香蕉：往後摔 */ const sn = Math.sin(walk.diveDir || 0); return walk.diveFish ? 10 : sn < 0 ? 11 : 12; } if (walk.emote && performance.now() < walk.emote.until) return { taunt: 16, slap: 15, gather: 17 }[walk.emote.k] || 14; if (window.__rkOn) { const P = RK.P[RK.my]; return P.swing ? (P.swing.over ? 7 : 8) : 6; } if (walk.air && walk.air.block) return 9; if (walk.spike) return walk.spike.hit ? 4 : walk.air ? 5 : 1; if (walk.serve) return walk.serve.hit ? 4 : 1; if (walk.swing) return walk.swing.done ? 4 : walk.air ? 5 : 4;   /* A3：真的碰到球才送扣球動作（以前一按就送，提早按的話別人先看到揮完的手） */ if (walk.ohQ) return 2; if (walk.air) return walk.air.swung && !walk.charge ? 4 : 5; if (walk.flash > 0 && pose === 'setBackOut') return 23; if (walk.setAim || walk.setQ?.manual) return walk.setAim?.back || walk.setQ?.manual?.back ? 22 : 20; if (walk.setQ) return 2; if (walk.recv) return walk.crouch ? 3 : 19; if (skill.mode === 'set' || pose === 'setPush') return 2; if (skill.mode === 'bump' || pose === 'bumpHit') return walk.crouch ? 3 : 19; return walk.hold ? 1 : vbApproachK() > 0.4 ? 13 : walk.crouch && !walk.air ? 18 : 0; }
+function myPoseCode() { if (walk.emote?.keyframes) return 0; if (walk.dive || walk.down > 0) { if (walk.diveFish === 'slip') return 24; /* 道具模式踩到香蕉：往後摔 */ const sn = Math.sin(walk.diveDir || 0); return walk.diveFish ? 10 : sn < 0 ? 11 : 12; } if (walk.emote && performance.now() < walk.emote.until) return { taunt: 16, slap: 15, gather: 17 }[walk.emote.k] || 14; if (window.__rkOn) { const P = RK.P[RK.my]; return P.swing ? (P.swing.over ? 7 : 8) : 6; } if (walk.air && walk.air.block) return 9; if (walk.spike) return walk.spike.hit ? 4 : walk.air ? 5 : 1; if (walk.serve) return walk.serve.hit ? 4 : 1; if (walk.swing) return walk.swing.done ? 4 : walk.air ? 5 : 4; if (walk.jserve && walk.jserve.free && !walk.jserve.hit && !walk.air && !walk.jumpPrep && walk.jserve.t < JS_REL + 0.4) return walk.jserve.spin ? 27 : 28; /* 拋球中：別人也看得到手勢 */   /* A3：真的碰到球才送扣球動作（以前一按就送，提早按的話別人先看到揮完的手） */ if (walk.ohQ) return 2; if (walk.air) return walk.air.swung && !walk.charge ? 4 : 5; if (walk.flash > 0 && pose === 'setBackOut') return 23; if (walk.setAim || walk.setQ?.manual) return walk.setAim?.back || walk.setQ?.manual?.back ? 22 : 20; if (walk.setQ) return 2; if (walk.recv) return walk.crouch ? 3 : 19; if (skill.mode === 'set' || pose === 'setPush') return 2; if (skill.mode === 'bump' || pose === 'bumpHit') return walk.crouch ? 3 : 19; return walk.hold ? 1 : vbApproachK() > 0.4 ? 13 : walk.crouch && !walk.air ? 18 : 0; }
 // WEB-018 network correction only.
 function netSmoothBall(b, dt, courts) {
   const p = b.m.position, before = p.clone();
@@ -1911,14 +1926,16 @@ function vmWireReceive(d, from) {
   if (!d.ball) { if (!w.pending) { const lost = !!w.mySrv && balls.includes(w.mySrv); w.mySrv = null; vmClearBalls(); VM.ball = null; if (lost) vmSrvLost(d); } return; }
   w.mySrv = null;   /* 伺服器那邊有球了＝發球算數 */
   const b = vmWireGetBall(), hadFrame = !!b.wireFrame;
-  const before = b.m.position.clone(); if (b.wireVisualError) before.add(b.wireVisualError);
+  const seen = !hadFrame && d.event && d.event.kind === 'serve' && d.event.actor !== NET.me ? tossHandoff(d.event.actor) : null;   /* 12-14：發球的第一格，從拋起來的球接過去 */
+  const before = (seen || b.m.position).clone(); if (b.wireVisualError) before.add(b.wireVisualError);
   b.wireRemote = true;
   if (!w.pending && !(d.ball.floor && b.wireLocal)) {   /* 已經落地、本機在算彈跳：同一個落地的球路不要再把球拉回落點 */
     b.wirePrediction = null; vmWireApply(b, d.ball);
     const age = VM.netPaused ? 0 : clamp((now + w.offset - d.at) / 1000, 0, .35), flight = VBMatchSync.sample(d.ball, age * VB.ts, BALL_R, age);
     const error = before.sub(new THREE.Vector3(...flight.p));
     b.m.position.set(...flight.p); b.v.set(...flight.v);   /* 球的轉向在本機自己轉（vmWireRemoteStep），不用伺服器的：伺服器那邊球不會轉 */
-    b.wireVisualError = hadFrame && !d.ball.floor && error.length() < 2 ? error : null;
+    if (seen) b.srvEase = true; else if (!d.event || d.event.kind !== 'serve') b.srvEase = false;   /* 發球從拋球接過去的那一段：慢一點滑到位（0.13 秒），網路差也不要中途跳掉 */
+    b.wireVisualError = (hadFrame || seen) && error.length() < (b.srvEase ? 6 : 2) && !d.ball.floor ? error : null;
   }
   b.wireFrame = d;
   const event = d.event, eventKey = `${d.round}:${event?.seq}:${event?.n || 0}`;
@@ -1979,7 +1996,7 @@ function vmWireRemoteStep(b, dt) {
     const s0 = !ball.f && !ball.floor && ball.s, w = s0 ? Math.hypot(s0[0], s0[1], s0[2]) : 0;
     if (w > 0.01 && b.m.position.y > BALL_R + 0.03) { const r = w >= 28 ? clamp(Math.hypot(...flight.v) * 0.9, 10, 26) : Math.min(w, 26); b.m.rotateOnWorldAxis(SPIN_AX.set(s0[0] / w, s0[1] / w, s0[2] / w), Math.min(r * dt, BALL_SPIN_STEP)); }
   }
-  if (b.wireVisualError) b.wireVisualError.multiplyScalar(Math.exp(-dt / .08));
+  if (b.wireVisualError) b.wireVisualError.multiplyScalar(Math.exp(-dt / (b.srvEase ? .13 : .08)));
   /* 12-11 使用者：「看到已經落地了，下一秒球還繼續打」→ 裁判看到球落地後，附近有真人會先等 0.6 秒（他的救球可能還在路上，12-match vmJudge），
      以前加入者一收到落地就放落地波紋、球照彈起來，接著救球被裁判收下、球又飛起來。現在裁判還沒判分（還在 rally）時，球先停在落點、不放落地效果，
      判分了（或等超過 0.8 秒）才照常彈跳；救球被收下＝球從地板邊被撈起來 */
@@ -2084,8 +2101,9 @@ function netOnMessage(t, d, from) {
     if (d.n && p2.n !== netNick(d.n)) { p2.n = netNick(d.n); setTagText(p2.tag.element, peerTag(p2)); renderMpList(); }
     p2.pose = d.p; p2.rk = d.rk || null; rkPeerAi(p2, d.ai); p2.sta = d.sta ?? null;
     p2.tossing = !!d.ts; if (p2.tossing) p2.tossAt = performance.now(); p2.hasBall = !!d.b;   /* 手上有球／正在拋（裁判拿到球才開始算 8 秒，vmServeClock） */ p2.bs = d.bs || 0; p2.rt = d.rt || 0;   /* 接球平台的角度 */   // 攔網雙手往哪邊移
-    if (d.b) { if (!p2.ball) { p2.ball = newBallMesh(); scene.add(p2.ball); } if (d.ts && !p2.ball.visible) p2.ball.position.set(...d.b); p2.ballT = d.b; p2.ball.visible = true; }
-    else if (p2.ball) p2.ball.visible = false;
+    peerTossSync(p2, d, from);
+    if (d.b) { if (!p2.ball) { p2.ball = newBallMesh(); scene.add(p2.ball); } if (d.ts && !p2.ball.visible) p2.ball.position.set(...d.b); p2.ballT = d.b; p2.ball.visible = !(d.ts && VM.on && !VM.host && VM.phase === 'rally'); /* 已經發出去了、他的狀態晚到：不要又多一顆 */ }
+    else if (p2.ball && !(p2.tossP && p2.tossP.end)) p2.ball.visible = false;   // 拋球剛結束：先留著，真的球出現才換（peerTossDraw）
     // 12-10 使用者「看隊友拋球沒看到完整從手上離開到發出去」：拋球的位置約 0.07 秒才收到一次，以前慢慢靠過去（拖在後面、飄）。
     //   收到兩個位置就照拋物線算出球速（不多傳東西），中間每一格照重力往前推（畫在 2142 行附近 peerTossPos）
     if (d.b && d.ts) { const now = performance.now(), q = new THREE.Vector3(...d.b), S = p2.tsS; let v = null;
@@ -2204,6 +2222,8 @@ function netTick(dt, now) {
   const L = NET.lastSent, poseChanged = !L || st.p !== L.p, moved = !L || JSON.stringify(st.ai) !== JSON.stringify(L.ai) || Math.hypot(st.x - L.x, st.z - L.z) > 0.05 || Math.hypot(st.vx - L.vx, st.vz - L.vz) > 0.4 || Math.abs(st.yaw - L.yaw) > 0.07 || Math.abs((st.rt || 0) - (L.rt || 0)) > 0.1 || Math.abs(st.y - L.y) > 0.05 || !!st.b !== !!L.b || (VM.on && VM.host);
   // 球衣：換了衣服、或每 4 秒才帶一次（新進來的人也拿得到），平常不帶，訊息比較小（12-07 起比賽中也帶：自己的球衣比賽也穿）
   { const wv = myWornForNet(now), wk = JSON.stringify(wv); if (wk !== NET.tjKey || now - (NET.tjAt || 0) > 4000) st.tj = wv; }
+  /* 12-14 使用者「看別人發球，球有點瞬移」：拋球一開始就把出手點、初速、已經拋了幾秒送出去（只帶前 0.5 秒），對方照同一條拋物線自己畫，不用一筆一筆追位置 */
+  { const js = walk.jserve; if (js && js.free && !js.hit && js.t < JS_REL + 0.1) st.tp = [js.from.x, js.from.y, js.from.z, js.v0.x, js.v0.y, js.v0.z, js.t, js.spin ? 1 : 0].map((q) => +q.toFixed(2)); }
   if (toss || (walk.tossChg && walk.hold)) st.ts = 1;   // 拋球中（12-09 起按住蓄力也算）：主機知道你正在發，不會在拋球途中判 8 秒（以前蓄力拖過時限，手上的球會突然被收走）
   const rally = VM.on && VM.phase === 'rally';
   const fast = netFast();
@@ -2234,7 +2254,7 @@ function netTick(dt, now) {
     if (p2.pose !== p2.poseC) { p2.poseC = p2.pose; p2.poseT = 0; } p2.poseT = (p2.poseT || 0) + dt;
     av.fall = p2.pose >= 10 && p2.pose <= 12 ? { a: 1, d: DIVE_D[p2.pose - 10], t: p2.poseT } : p2.pose === 24 ? { a: 1, d: 0, fish: 'slip', t: p2.poseT } : null;   // 撲救：整個人往撲的方向倒
     avDrive(av, p2.keyPose || (p2.pose === 9 ? avBlockPose(p2.bs) : p2.rt && [3, 18, 19, 21].includes(p2.pose) ? avRecvPose(avPoseOf(p2.pose, p2.poseT / 0.45), p2.rt) : avPoseOf(p2.pose, p2.poseT / 0.45)), p2.keyPose ? 1 : Math.min(1, k * 1.3), p2.keyPose ? 0 : sp, y > 0.08);   /* 攔網偏移與關鍵影格姿勢 */
-    av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { const S = p2.tsS; if (av._held) avHeldBall(av, p2.ball.position); else if (p2.tossing && S && S.v) { const h = Math.min(0.25, (performance.now() - S.t) / 1000); p2.ball.position.lerp(S.p.clone().addScaledVector(S.v, h).add(new THREE.Vector3(0, -4.9 * h * h, 0)), 0.6); } else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
+    av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { const S = p2.tsS; if (av._held) avHeldBall(av, p2.ball.position); else if (peerTossDraw(p2, av, dt)) { /* 照拋物線畫好了 */ } else if (p2.tossing && S && S.v) { const h = Math.min(0.25, (performance.now() - S.t) / 1000); p2.ball.position.lerp(S.p.clone().addScaledVector(S.v, h).add(new THREE.Vector3(0, -4.9 * h * h, 0)), 0.6); } else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
     if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
   }
 }

@@ -53,7 +53,7 @@ function engine() {
     camera: new Object3D(), scene: new Object3D(), ballsGroup: new Object3D(), balls: [],
     VM: { on: false }, NET: { on: false }, VB: { ts: 0.7, assist: true, dt: 1 / 60 },
     VBSettings: { values: { cameraAssist: true } },
-    EYE: 1.62, BALL_R: 0.105, JUMP_G: 8.4, JS_REL: 0.32, JS_GO: 0.5, JS_UP: 1.5, NETS: { men: { h: 2.43 } },
+    EYE: 1.62, BALL_R: 0.105, JUMP_G: 8.4, JS_REL: 0.42, JS_GO: 0.5, JS_UP: 1.5, NETS: { men: { h: 2.43 } },
     VB_REACH: { atk: 1, recv: 0.95, set: 0.9 }, SETM: {}, SET_DEF: { 1: 'high', 2: 'quick', 3: 'high' },
     CHG: { sw0: 0.72, sw1: 0.88, over: 1, max: 1.2 },
     RECV_CROUCH: { crouchDy: -0.5, crouchDT: 0.15 }, BLK_FX: {},
@@ -77,12 +77,13 @@ function engine() {
   c.vbFwd = () => [-Math.sin(walk.yaw), -Math.cos(walk.yaw)];
   vm.createContext(c);
   vm.runInContext(gym.match(/const CAM_SPIKE_MAX = [^;]+;/)[0], c);
+  vm.runInContext(gym.match(/const JSV = [^;]+;/)[0], c);
   vm.runInContext('Math.random = (() => { let s = 12345; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();', c);   /* 固定亂數：教練落點每次一樣，測試結果穩定 */
   for (const name of ['toWorldOf', 'toLocalOf', 'courtAt', 'vbCourt', 'solveShot', 'vbPredict', 'vbMine', 'vbLaunch',
     'netFloorHit', 'netBallSound', 'vbNetCourts', 'updateBalls', 'vbJumpVy', 'vbSpikeCamOffset', 'vbClearAir', 'vbJump', 'vbAirStep', 'vbHand', 'vbAttack', 'vbSwingStep', 'vbShotVel',
     'vbIsSetter', 'vbAtServeLine', 'vbChargeOf', 'vbHitAttack', 'vbReceive', 'vbDive', 'vbRecvStep', 'vbDoReceive', 'vbReceiveTarget', 'vbNext',
     'vbSet', 'vbSetStep', 'vbSpot', 'vbSendSet', 'vbDoSet', 'vbBlockTest', 'vbBlockOutcome', 'vbBlockApply',
-    'staGame', 'staPay', 'staUse', 'staTick', 'staSprint', 'serveVel', 'grabBall', 'startServe', 'updateServe', 'startJumpServe', 'updateJumpServe', 'jumpServeHit', 'serveLaunch']) {
+    'staGame', 'staPay', 'staUse', 'staTick', 'staSprint', 'serveVel', 'jumpServePower', 'jumpServeVel', 'grabBall', 'startServe', 'updateServe', 'startJumpServe', 'tossCarry', 'updateJumpServe', 'jumpServeHit', 'serveLaunch']) {
     if (name === 'updateBalls') vm.runInContext(require('./engine-for-tests.cjs').engineScript(gym), c);   /* B1：球的物理在 engine/ball.js */
     vm.runInContext(source(name), c);
   }
