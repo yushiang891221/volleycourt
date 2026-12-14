@@ -1,0 +1,43 @@
+/* 開始畫面（2026-12-14 使用者）：左球館右沙灘、自己是 6 號位第一人稱，「開始遊戲」只有字、放在兩手中間
+   底圖 assets/img/title/split-*.webp 是 2592×1080：高度撐滿、左右置中裁切，所以 16:9、長型手機都填滿，按鈕永遠對準兩手。
+   換底圖：做法在 D:\開排球場\volleygame\開始畫面\做法；同檔名換圖要把下面的 ?v= 加 1
+   --u＝底圖的 1 像素；--t＝標題和按鈕的 1 像素（視窗太窄時縮小，不會超出去） */
+#intro { container-type: size; }
+#intro .intro-content { --u: calc(100dvh / 1080); --t: var(--u); display: block; position: absolute; inset: 0; height: auto; zoom: 1 !important; }   /* 手機 js/mobile-gate.js 會把內容縮小一點，這裡不用縮 */
+@supports (width: 1cqh) { #intro .intro-content { --u: calc(100cqh / 1080); --t: min(100cqh / 1080, 96cqw / 1010); } }
+#intro .intro-content::before { content: none; }
+.ts-bg { position: absolute; inset: 0; background: url(../assets/img/title/split-1080.webp?v=1) 50% 50% / auto 100% no-repeat; }
+.ts-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 75% 75% at 50% 52%, transparent 62%, rgba(11, 18, 32, .4)); }
+@media (min-height: 1120px), (min-height: 620px) and (min-resolution: 1.5dppx) { .ts-bg { background-image: url(../assets/img/title/split-1440.webp?v=1); } }
+/* 比底圖還寬的超寬螢幕：兩側用同一張圖糊掉補滿 */
+@container (min-aspect-ratio: 12/5) {
+  .ts-bg { background: none; }
+  .ts-bg::before { content: ''; position: absolute; inset: -40px; background: url(../assets/img/title/split-1080.webp?v=1) 50% 50% / cover; filter: blur(22px) brightness(.8); }
+  .ts-bg::after { background: url(../assets/img/title/split-1440.webp?v=1) 50% 50% / auto 100% no-repeat; -webkit-mask: linear-gradient(90deg, transparent calc(50% - 120cqh), #000 calc(50% - 104cqh), #000 calc(50% + 104cqh), transparent calc(50% + 120cqh)); mask: linear-gradient(90deg, transparent calc(50% - 120cqh), #000 calc(50% - 104cqh), #000 calc(50% + 104cqh), transparent calc(50% + 120cqh)); }
+}
+
+/* 標題：PLAY＋球（當 O，會慢慢轉，點了也會開始）＋NE */
+#intro #intro-title { position: absolute; left: 0; right: 0; top: calc(52 * var(--u)); height: calc(250 * var(--t)); margin: 0; padding: 0; display: flex; justify-content: center; align-items: center; gap: 0; font: 400 calc(236 * var(--t))/calc(250 * var(--t)) var(--pl-sport); letter-spacing: .015em; color: #FFF4DF; text-shadow: none; transform: none; white-space: nowrap; }
+#intro-title .ts-w { --c: #D8583A; text-shadow: .021em .021em 0 var(--c), .038em .038em 0 var(--c), .059em .059em 0 #101723; }
+#intro-title .ts-ne { --c: #1E9489; }
+#intro #ball-start { flex: none; width: calc(204 * var(--t)); height: calc(204 * var(--t)); min-width: 0; min-height: 0; margin: 0 calc(16 * var(--t)) 0 calc(90 * var(--t)); padding: 0; display: grid; place-items: center; overflow: visible; border: 0; border-radius: 50%; background: none; box-shadow: none; clip-path: none; transform: none; translate: 0 calc(-35 * var(--t)); }
+#intro #ball { flex: none; width: calc(266 * var(--t)); height: calc(266 * var(--t)); filter: drop-shadow(calc(5 * var(--t)) calc(5 * var(--t)) 0 #101723) drop-shadow(calc(7 * var(--t)) calc(7 * var(--t)) 0 #1E9489); }
+
+/* 開始遊戲：沒有底框，白字黑邊＋橘綠底線 */
+.ts-start { position: absolute; left: 50%; top: calc(893 * var(--u)); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; }
+#intro #start { position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(12 * var(--t)); min-width: 0; min-height: 0; margin: 0; padding: 0; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; clip-path: none; color: #FFF4DF; font: 900 calc(66 * var(--t))/1.12 'Noto Sans TC', system-ui, sans-serif; letter-spacing: .04em; text-indent: .04em; white-space: nowrap; text-shadow: 0.106em 0.000em 0 #101723,0.101em 0.033em 0 #101723,0.086em 0.062em 0 #101723,0.062em 0.086em 0 #101723,0.033em 0.101em 0 #101723,0.000em 0.106em 0 #101723,-0.033em 0.101em 0 #101723,-0.062em 0.086em 0 #101723,-0.086em 0.062em 0 #101723,-0.101em 0.033em 0 #101723,-0.106em 0.000em 0 #101723,-0.101em -0.033em 0 #101723,-0.086em -0.062em 0 #101723,-0.062em -0.086em 0 #101723,-0.033em -0.101em 0 #101723,-0.000em -0.106em 0 #101723,0.033em -0.101em 0 #101723,0.062em -0.086em 0 #101723,0.086em -0.062em 0 #101723,0.101em -0.033em 0 #101723; filter: drop-shadow(calc(5 * var(--t)) calc(6 * var(--t)) 0 #101723); transform: skewX(-8deg); animation: ts-beat 1.8s ease-in-out infinite; }
+#intro #start::before { content: ''; position: absolute; inset: calc(-34 * var(--t)) calc(-40 * var(--t)); }   /* 手機上字小：看不見的可按範圍放大 */
+#intro #start::after { content: ''; width: calc(250 * var(--t)); height: calc(12 * var(--t)); transform: skewX(-22deg); background: linear-gradient(90deg, #E2552F 50%, #159A8C 50%); box-shadow: 0 0 0 calc(4 * var(--t)) #101723; }
+#intro #start:hover { color: var(--po-sun, #FFB81C); background: none; }
+#intro #start:active { animation: none; transform: skewX(-8deg) scale(.95); }
+#intro #start:disabled { opacity: 1; animation: none; }
+#intro #start:focus-visible, #intro #ball-start:focus-visible { outline: none; }
+#intro.kb #start:focus-visible, #intro.kb #ball-start:focus-visible { outline: calc(5 * var(--t)) solid var(--po-sun, #FFB81C); outline-offset: calc(14 * var(--t)); }   /* 用 Tab 鍵選的時候才畫框 */
+@keyframes ts-beat { 50% { transform: skewX(-8deg) scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { #intro #start { animation: none; } }
+/* 載入失敗：字變長要縮小，原因寫在下面（js/intro.js 加的 #start-why） */
+.ts-start:has(#start-why) #start { font-size: max(calc(34 * var(--t)), 17px); animation: none; }
+#intro #start-why { margin: 10px auto 0 !important; padding: 4px 12px; background: #101723; }
+
+#intro #intro-subtitle { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); }   /* 畫面上不寫，只給讀字軟體 */
+#intro .site-migration-notice { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: max-content; padding: 4px 12px; font-size: 12px; }   /* 只有從舊網址進來才顯示（js/intro.js） */

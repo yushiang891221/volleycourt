@@ -60,6 +60,8 @@
     if (stage === 'intro') enterLobby();
   }
 
+  if (location.hostname === 'volleycourt-static.pages.dev') $('old-host-note').hidden = false;   // 12-14 開始畫面不放說明字：從舊網址進來的人才提醒換網址
+  intro.addEventListener('keydown', e => { if (e.key === 'Tab') intro.classList.add('kb'); });   // 用鍵盤選按鈕時才畫框
   $('start').addEventListener('click', start);
   $('ball-start').addEventListener('click', start);
   for (const id of ['skip', 'skip-playing']) $(id).addEventListener('click', () => enterLobby());

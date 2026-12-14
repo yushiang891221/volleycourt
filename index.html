@@ -42,6 +42,7 @@
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
 <link rel="stylesheet" href="css/about-game.css">
 <link rel="stylesheet" href="css/lobby-ranked.css?v=1211e">
+<link rel="stylesheet" href="css/title-screen.css?v=1214a"><!-- 12-14 開始畫面：左球館右沙灘、第一人稱 -->
   <script type="importmap">{"imports":{"three":"/js/vendor/three-0.160.0/build/three.module.js","three/addons/":"/js/vendor/three-0.160.0/examples/jsm/"}}</script>
   <script type="module" src="js/lobby-ranked.js?v=1211e"></script>   <!-- 要在 importmap 後面：Safari 遇到 importmap 前已經開始載的模組，整張對照表都不認（2026-11-24 手機「three」載不到） -->
   <script src="js/settings.js" defer></script>
@@ -63,12 +64,11 @@
 <body class="intro-active">
 <dialog id="intro" aria-labelledby="intro-title" aria-describedby="intro-subtitle">
   <section class="intro-content" id="intro-content">
-    <p class="intro-kicker">VOLLEYBALL LEAGUE</p>
-    <h1 id="intro-title">PLAY <span class="po-one">ONE</span></h1>
+    <div class="ts-bg" aria-hidden="true"></div>
+    <h1 id="intro-title" aria-label="PLAY ONE"><span class="ts-w" aria-hidden="true">PLAY</span><button id="ball-start" type="button" aria-label="點排球開始遊戲"><canvas id="ball" width="600" height="600" aria-hidden="true"></canvas></button><span class="ts-w ts-ne" aria-hidden="true">NE</span></h1>
     <p id="intro-subtitle">與球友一起上場，打好每一球。</p>
-    <p class="site-migration-notice" role="note">玩家提醒：正式網址已更新為 <a href="https://playone.fyi">PLAYONE.FYI</a>，請更新書籤並從新網址進入。</p>
-    <button id="ball-start" type="button" aria-label="點排球開始遊戲"><canvas id="ball" width="600" height="600" aria-hidden="true"></canvas></button>
-    <button class="orange" id="start" type="button" autofocus>開始遊戲</button>
+    <p class="site-migration-notice" id="old-host-note" role="note" hidden>玩家提醒：正式網址已更新為 <a href="https://playone.fyi">PLAYONE.FYI</a>，請更新書籤並從新網址進入。</p>
+    <div class="ts-start"><button id="start" type="button" autofocus>開始遊戲</button></div>
     <p class="intro-account" id="intro-account" hidden></p>
     <button class="intro-skip" id="skip" type="button" hidden style="display:none">跳過動畫</button><!-- 2026-12-02 使用者：跳過動畫拿掉（intro.js 還會綁這顆，所以只藏起來） -->
   </section>
