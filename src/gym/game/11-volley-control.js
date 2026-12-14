@@ -337,7 +337,7 @@ function vbScreenFlash(o) {
 // 球重重落地：球壓扁（照落下速度）、地板衝擊圈＋揚起的灰、近的話鏡頭震一下
 function vbFloorImpact(b, p, vy) {
   const k = clamp((vy - 2.5) / 9, 0, 1); if (vy < 2.5) return;
-  b.fsq = { t: 0, dur: 0.1 + 0.08 * k, amt: (0.14 + 0.3 * k) * (BALL_OPEN.on ? 0.35 : 1) };   /* 沙子軟，球壓扁得少 */
+  b.fsq = { t: 0, dur: 0.1 + 0.08 * k, amt: (0.14 + 0.3 * k) * (BALL_OPEN.sand ? 0.35 : 1) };   /* 沙子軟，球壓扁得少 */
   if (typeof funRipple === 'function') funRipple(p, k);   /* 關燈模式：地板螢光波紋往外擴散（07-z-fun-mode.js） */
   if (MAPX.kind === 'beach') { const n = mapNail(b); mapSandHit(p, k, n, b.fallD); mapMound(b); const d = camera.position.distanceTo(p), q = Math.max(k * 0.8, n); if (q > 0.25 && d < 7) vbShake(0.12 + 0.12 * q, 0.06 * q * clamp(1.2 - d / 7, 0.3, 1)); return; }   /* 沙灘地圖：噴沙＋小坑，不畫木地板的白圈（03-z-map-scene.js） */
   const g = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 + 0.35 * k, depthWrite: false, side: THREE.DoubleSide }));
@@ -1911,7 +1911,7 @@ function sqFromMotion(o, x, z, y, dt) {
 // WEB-023：別人負責的球在我這邊先落地 → 停在落點等他回報（收到就照回報走；0.5 秒沒回報就照我這邊的結果彈起來）。回傳 true＝這一格還在等
 function ballWaitFloor(b) {
   if (b.floorReport || !b.room || NET.ownBall || performance.now() - b.waitFloor.t > 500) {
-    if (BALL_OPEN.on) { if (!b.sink) ballSandLand(b, Math.abs(b.waitFloor.v.y), [b.waitFloor.v.x, b.waitFloor.v.z]); }
+    if (BALL_OPEN.sand) { if (!b.sink) ballSandLand(b, Math.abs(b.waitFloor.v.y), [b.waitFloor.v.x, b.waitFloor.v.z]); }
     else if (!b.floorReport && b.room && !NET.ownBall) { const v0 = b.waitFloor.v; b.v.set(v0.x * 0.88, Math.max(0, -v0.y * 0.62), v0.z * 0.88); if (b.v.y < 0.5) b.v.y = 0; }
     b.waitFloor = null; return false;
   }
@@ -2557,7 +2557,7 @@ function tpBegin(dt) {
   // 鏡頭：在你右肩後上方（人不會擋住畫面中間），看你前方；不跑出建物
   const cp = Math.cos(walk.pitch), f = new THREE.Vector3(-Math.sin(walk.yaw) * cp, Math.sin(walk.pitch), -Math.cos(walk.yaw) * cp);
   const pos = E.clone().addScaledVector(f, -3.0); pos.y += 0.85; pos.x += Math.cos(walk.yaw) * 0.6; pos.z -= Math.sin(walk.yaw) * 0.6;
-  const P = outlinePoly(), xs = P.map((q) => q[0]), zs = P.map((q) => q[1]);
+  const ar = MAPX.kind === 'arena', P = ar ? [[-ARENA_X, -ARENA_Z], [ARENA_X, ARENA_Z]] : outlinePoly(), xs = P.map((q) => q[0]), zs = P.map((q) => q[1]);   /* 大型體育館：鏡頭到場邊擋板為止 */
   const inX = (x) => clamp(x, Math.min(...xs) + 0.3, Math.max(...xs) - 0.3), inZ = (z) => clamp(z, Math.min(...zs) + 0.3, Math.max(...zs) - 0.3);
   // 坐著、背後就是牆（靠牆的沙發）：鏡頭擺到前面看著自己，不然會卡在牆裡什麼都看不到（2026-11-25 使用者回報）
   if (walk.sit && Math.hypot(inX(pos.x) - pos.x, inZ(pos.z) - pos.z) > 0.4) {

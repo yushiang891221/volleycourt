@@ -154,7 +154,7 @@ function solidSegs(ballOnly) {
   return out;
 }
 // 家具、設備（有高度、放在地上的）：走進外框就推出去
-function solidBoxes() { return state.items.filter((it) => { const def = CAT[it.type]; return def && !def.court && !def.wall && !def.ceiling && it.type !== 'netwall' && (it.h || def.h || 0) >= 0.35 && !walk.off.has(it.id) && !(BALL_OPEN.on && MAP_HIDE.has(it.type)); }); }   /* 沙灘：藏起來的室內擺設不擋人 */
+function solidBoxes() { return state.items.filter((it) => { const def = CAT[it.type]; return def && !def.court && !def.wall && !def.ceiling && it.type !== 'netwall' && (it.h || def.h || 0) >= 0.35 && !walk.off.has(it.id) && !mapHidden(it.type); }); }   /* 沙灘：藏起來的室內擺設不擋人 */
 function collide(x, z, ignoreCart = null) {
   const segs = (BALL_OPEN.on ? [] : blockers()).concat(solidSegs(false));   /* 沙灘：沒有球館的牆和門 */
   for (let it = 0; it < 3; it++) {

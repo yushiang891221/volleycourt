@@ -119,7 +119,6 @@ const T_PRO = () => ({
   ],
   items: [
     { type: 'vb', x: -9, z: -2.5, rot: 90, locked: true, label: '1 號場' }, { type: 'vb', x: 9, z: -2.5, rot: 90, locked: true, label: '2 號場' },
-    { type: 'referee', x: -15.2, z: -2.5, rot: 0 }, { type: 'referee', x: 15.2, z: -2.5, rot: 0 },
     { type: 'sofa', x: -2, z: 14.2, rot: 0 }, { type: 'sofa', x: 2, z: 14.2, rot: 0 },
     { type: 'table', x: 0, z: 12.4, rot: 0 },
     { type: 'vending', x: 4.2, z: 14.4, rot: 0 },

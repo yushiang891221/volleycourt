@@ -55,11 +55,11 @@ function vmPredL(B, y) { const a = -4.9, d = B.vy * B.vy - 4 * a * (B.y - y); if
 function vmRoomClamp(lx, lz) {
   let [x, z] = vmW(lx, lz);
   for (const it of state.items) {
-    const def = CAT[it.type]; if (!def || def.court || def.wall || def.ceiling || it.type === 'referee' || it.type === 'netwall' || (BALL_OPEN.on && MAP_HIDE.has(it.type)) || (it.h || def.h || 0) < 0.35) continue;
+    const def = CAT[it.type]; if (!def || def.court || def.wall || def.ceiling || it.type === 'referee' || it.type === 'netwall' || mapHidden(it.type) || (it.h || def.h || 0) < 0.35) continue;
     const { w, d } = sizeOf(it), [u, v] = toLocalOf(it, x, z), hx = w / 2 + 0.26, hz = d / 2 + 0.26;
     if (Math.abs(u) < hx && Math.abs(v) < hz) [x, z] = hx - Math.abs(u) < hz - Math.abs(v) ? toWorldOf(it, Math.sign(u || 1) * hx, v) : toWorldOf(it, u, Math.sign(v || 1) * hz);
   }
-  if (BALL_OPEN.on) return vmL(clamp(x, -19, 19), clamp(z, -15.5, 13.8));
+  if (BALL_OPEN.on) return BALL_OPEN.sand ? vmL(clamp(x, -19, 19), clamp(z, -15.5, 13.8)) : vmL(...arenaClamp(x, z, 0.5));
   const B = hallBounds(); return vmL(clamp(x, B.x0 + 0.4, B.x1 - 0.4), clamp(z, B.z0 + 0.4, B.z1 - 0.4));
 }
 // 每個人在球場座標裡的位置

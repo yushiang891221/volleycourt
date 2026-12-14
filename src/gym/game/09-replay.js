@@ -222,7 +222,7 @@ function rpCurve(T, i, u, out) {   // T[i] → T[i+1] 這段的 u（0～1）位�
   const m1 = rpTan(T, i, _rpM1) || _rpM1.set(lx, ly, lz);
   const m2 = rpTan(T, i + 1, _rpM2) || _rpM2.set(lx, ly, lz);
   const u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
-  return out.set(h00 * a.x + h10 * h * m1.x + h01 * b.x + h11 * h * m2.x, Math.max(BALL_OPEN.on ? 0.03 : BALL_R /* 沙灘：球陷在沙裡 */, h00 * a.y + h10 * h * m1.y + h01 * b.y + h11 * h * m2.y), h00 * a.z + h10 * h * m1.z + h01 * b.z + h11 * h * m2.z);
+  return out.set(h00 * a.x + h10 * h * m1.x + h01 * b.x + h11 * h * m2.x, Math.max(BALL_OPEN.sand ? 0.03 : BALL_R /* 沙灘：球陷在沙裡 */, h00 * a.y + h10 * h * m1.y + h01 * b.y + h11 * h * m2.y), h00 * a.z + h10 * h * m1.z + h01 * b.z + h11 * h * m2.z);
 }
 function rpTrackIdx(T, t) { let lo = 0, hi = T.length - 1; if (hi < 1 || t < T[0].t) return -1; if (t >= T[hi].t) return hi; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (T[md].t <= t) lo = md; else hi = md; } return lo; }
 const RP_TRAIL_CAP = 900;

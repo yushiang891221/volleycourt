@@ -1338,7 +1338,7 @@ const BALL_HOOKS = {
   floorLand(b, p) {
     if (b.spike) { const [lx, lz] = toLocalOf(b.spike.c, p.x, p.z), inside = Math.sign(lx) === -b.spike.sg && Math.abs(lx) <= 9 && Math.abs(lz) <= 4.5; toast(b.serve ? (inside ? '發球進了！Ace 🏐' : '發球出界（或沒過網）') : (inside ? '漂亮！扣球得分 🏐' : '可惜，出界了')); b.spike = null; }
     if (b.v.y < -2.5 && performance.now() - SFX.floorT > 120) { SFX.floorT = performance.now(); netBallSound(b, 'floor', Math.min(1, -b.v.y / 9), p); }
-    if (b.v.y < -2.5 && BALL_OPEN.on) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; }   /* 沙灘：落地那一刻的速度，噴沙和沙堆用 */
+    if (b.v.y < -2.5 && BALL_OPEN.sand) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; }   /* 沙灘：落地那一刻的速度，噴沙和沙堆用 */
     if (b.v.y < -2.5 && typeof vbFloorImpact === 'function') vbFloorImpact(b, p, -b.v.y);
   },
   floorEvent(b) { netFloorHit(b); },
@@ -1372,8 +1372,8 @@ function updateBalls(dt) {
     const catchup = Math.min(b.wireCatchup || 0, .35); b.wireCatchup = 0;
     const flightDt = dt + catchup;
     const steps = ballSubsteps(b.v.length(), flightDt * VB.ts, catchup ? 512 : 96), h = (flightDt * VB.ts) / steps;
-    BALL_WORLD.H = H; BALL_WORLD.segs = segs; BALL_WORLD.nets = netCourts; BALL_WORLD.netTop = NETS[state.net].h;
-    BALL_WORLD.sand = BALL_OPEN.on;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
+    BALL_WORLD.H = H; BALL_WORLD.segs = BALL_OPEN.on && !BALL_OPEN.sand && b.m.position.y < 1.1 ? ARENA_SEGS : segs;   /* 大型體育館：場邊擋板只有 1 m 高，高的球飛進觀眾席 */ BALL_WORLD.nets = netCourts; BALL_WORLD.netTop = NETS[state.net].h;
+    BALL_WORLD.sand = BALL_OPEN.sand;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
     BALL_WORLD.midpoint = VM.on && VM.wire && b === VM.ball;
     for (let k = 0; k < steps; k++) if (!ballSubstep(b, b.m.position, h, BALL_WORLD, BALL_HOOKS)) break;   /* B1：球的物理在 engine/ball.js（伺服器共用） */
     if (b.err) netSmoothBall(b, dt, netCourts);

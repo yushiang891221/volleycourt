@@ -3,35 +3,40 @@
 // 球的物理照舊有「牆」（館的外圍 34×27 m）和 9 m 天花板；使用者：「不用圍起來」→ 牆的位置什麼都不放（球很少飛那麼遠）。
 // 原型：網址 ?map=beach 才會開，之後再決定玩家怎麼選地圖。
 const MAPX = { kind: null, g: null, save: null, t: 0, sea: null, seaU: null, sandMat: null, marks: new Map() };
-const MAP_HIDE = new Set(['water', 'speaker', 'clock', 'plant', 'camera', 'scoreboard']);   // 室內才有的擺設；網、裁判台、板凳、球車、垃圾桶留著
+const MAP_HIDE = new Set(['water', 'speaker', 'clock', 'plant', 'camera', 'scoreboard']);   // 室內才有的擺設；網、板凳、球車、垃圾桶留著
 const MAP_SUN = new THREE.Vector3(-0.62, 0.3, -0.62).normalize();   // 下午偏晚的太陽（12-11 使用者：照熱帶海灘照片，但加一點點夕陽、不能太黃）：仰角約 19 度（12-11 使用者：夕陽不夠多 → 再低一點、再暖一點）
 // 沙灘沒有牆、沒有屋頂：球不撞牆、不撞天花板（06-interact.js updateBalls；伺服器裁判由開賽規則 map 帶過去）
-const BALL_OPEN = { on: false };
+const BALL_OPEN = { on: false, sand: false };   // on＝沒有牆、沒有屋頂（沙灘、大型體育館）；sand＝地上是沙，落地陷進去不彈（只有沙灘）
+const mapHidden = (type) => BALL_OPEN.on && (BALL_OPEN.sand ? MAP_HIDE : ARENA_HIDE).has(type);   // 藏起來的室內擺設：不擋人
 // 手機省電版（12-11 使用者：手機不要求太細節，例如踩沙噴沙）：遠景面數更少、岩石不算細碎凹凸、不噴踩沙、球不沾沙、噴沙量少一半以上
 const MAP_LITE = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW;
 const MAP_SUN_SKY = MAP_SUN;
 // 用哪張地圖：網址 ?map=beach／?map=gym 直接指定（測試用）；積分賽（ranked=1）用房間代碼抽——同一場的人代碼一樣，抽到的就一樣，
 //   不用多傳任何訊息、伺服器也不用改（2026-12-11 使用者：「積分賽隨機抽」）。其他模式照舊是室內球館
-const MAP_POOL = ['', 'beach'];   // ''＝室內球館
+const MAP_POOL = ['', 'beach'];   // ''＝室內（2026-12-14 起室內＝大型體育館 'arena'，03-z-map-arena.js；網址 ?map=gym 可以叫回原本的球館）
 function mapRoomPick(room) { let h = 2166136261; for (const ch of String(room)) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return MAP_POOL[(h >>> 0) % MAP_POOL.length]; }
 function mapWanted() {
   if (LOBBY_MODE) return null;
+  return mapPicked() ?? null;
+}
+const mapIndoor = () => (new URLSearchParams(location.search).get('map') === 'gym' || LOBBY_MODE ? '' : 'arena');   // 室內用哪個館
+function mapPicked() {
   const q = new URLSearchParams(location.search), k = q.get('map');
-  if (k === 'beach' || k === 'gym') return k === 'beach' ? k : null;
-  if (q.get('ranked') === '1' && q.get('room')) return mapRoomPick(q.get('room')) || null;
-  return null;
+  if (k === 'beach' || k === 'arena' || k === 'gym') return k === 'gym' ? '' : k;
+  if (q.get('ranked') === '1' && q.get('room')) return mapRoomPick(q.get('room')) || mapIndoor();
+  return mapIndoor();
 }
 setRealBarefoot(mapWanted() === 'beach');   // 沙灘：大家打赤腳、不穿襪子（js/avatar-real.js）
 // 自訂房間的一般模式：房主選場地（12-12 使用者「自訂模式的一般模式也要可以選圖」）。房間設定 rules.map（'' 室內／'beach'），娛樂模式一律室內；
 //   積分賽照舊用房號抽（mapWanted）、網址 ?map= 指定的照網址。只在沒有比賽進行時換（比賽中進來的觀眾等這場打完才換）
 function mapRoomRule(rules) {
   if (!rules || netRanked() || new URLSearchParams(location.search).has('map')) return;
-  const want = (rules.fun || 'none') === 'none' && rules.map === 'beach' ? 'beach' : '';
+  const want = (rules.fun || 'none') === 'none' && rules.map === 'beach' ? 'beach' : mapIndoor();
   if (want !== (MAPX.kind ?? '') && !VM.on) mapSwitch(want);
 }
 // 中途換場地：拆掉現在的戶外場景、燈光換回室內，再照新場地重建（renderItems → mapAfterBuild）；場上的人換赤腳／穿回鞋
 function mapSwitch(kind) {
-  kind = kind === 'beach' ? 'beach' : '';
+  kind = kind === 'beach' ? 'beach' : mapIndoor();
   if ((MAPX.kind ?? '') === kind) return false;
   if (typeof BATCH !== 'undefined' && BATCH.on) batchOff();
   if (MAPX.g) {
@@ -39,6 +44,7 @@ function mapSwitch(kind) {
     MAPX.g.traverse((o) => { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) m.dispose?.(); });
     MAPX.g = null; MAPX.marks.clear(); MAPX.sea = MAPX.seaU = null; SAND.parts.length = 0; if (SAND.mounds) SAND.mounds.length = 0; SAND.steps.clear(); SAND.dives.clear();
   }
+  ARENA.board = ARENA.ribbon = ARENA.roof = null;
   if (SAND.amb) { try { SAND.amb.src.stop(); } catch (e) {} SAND.amb = null; }   // 海浪聲停掉（回沙灘會重做）
   mapLight(false); buildingGroup.visible = true; zonesGroup.visible = true;
   MAPX.kind = kind; MAPX.ballSand = 0;
@@ -185,6 +191,7 @@ function mapShoreD(x, z) {   // 離海岸線多遠（正＝岸上、負＝海裡
 //   看得到的東西才擋：海（走到水邊）、看台、救生員塔；再遠到海灘小屋前面、後面的沙丘為止。電腦走的範圍在 vmRoomClamp（12-match-2v2.js）
 const MAP_SOLID = [[0, 16.8, 11.4, 2.9], [-20.5, MAP_SHORE0 + 4.6, 1.4, 1.4]];   // 看台、救生員塔：中心 x、z，半寬、半深
 function mapWalkClamp(x, z) {
+  if (!BALL_OPEN.sand) return arenaClamp(x, z);
   x = clamp(x, -26, MAP_SHORE_X - 0.5); z = clamp(z, MAP_SHORE0 + 0.5, 20);
   const cx = MAP_SHORE_X - MAP_SHORE_R, cz = MAP_SHORE0 + MAP_SHORE_R, r = MAP_SHORE_R - 0.5, dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
   if (dx > 0 && dz < 0 && d > r) { x = cx + dx * r / d; z = cz + dz * r / d; }   // 海岸轉角是圓的
@@ -879,19 +886,20 @@ function mapBuildBeach() {
 function mapLight(on) {
   if (on) {
     if (!MAPX.save) MAPX.save = { bg: scene.background, env: scene.environment, fog: scene.fog, hemi: [hemi.color.getHex(), hemi.groundColor.getHex(), hemi.intensity], sun: [sun.color.getHex(), sun.intensity, sun.position.clone()], fill: fill.intensity };
+    if (MAPX.kind === 'arena') { arenaLight(); return; }
     const sky = MAPX.sky || (MAPX.sky = mapSkyTex());
     scene.background = sky;
     if (!MAPX.env) { const pm = new THREE.PMREMGenerator(renderer); MAPX.env = pm.fromEquirectangular(sky).texture; pm.dispose(); }
     scene.environment = MAPX.env;
     scene.fog = new THREE.Fog('#E6E1D8', 240, 750);   // 遠處一點暖暖的霧氣
     hemi.color.set('#CADDF2'); hemi.groundColor.set('#F0D4AC'); hemi.intensity = 1.0;
-    BALL_OPEN.on = true;
+    BALL_OPEN.on = BALL_OPEN.sand = true;
     sun.color.set('#FFD9AE'); sun.intensity = 3.0;   // 下午偏晚：白光帶一點點暖（夕陽那版太黃） sun.position.copy(MAP_SUN).multiplyScalar(70);
     fill.intensity = 0.3; ground.visible = false;
   } else if (MAPX.save) {
     const s = MAPX.save; scene.background = s.bg; scene.environment = s.env; scene.fog = s.fog;
     hemi.color.setHex(s.hemi[0]); hemi.groundColor.setHex(s.hemi[1]); hemi.intensity = s.hemi[2];
-    sun.color.setHex(s.sun[0]); sun.intensity = s.sun[1]; sun.position.copy(s.sun[2]); fill.intensity = s.fill; ground.visible = true; MAPX.save = null; BALL_OPEN.on = false;
+    sun.color.setHex(s.sun[0]); sun.intensity = s.sun[1]; sun.position.copy(s.sun[2]); fill.intensity = s.fill; ground.visible = true; MAPX.save = null; BALL_OPEN.on = BALL_OPEN.sand = false;
   }
 }
 // 場線（使用者：「沙灘上的界外線有一點違和」）：不畫在地上，改成真的藍色織帶——5 cm 寬、壓在沙上跟著起伏、一點點彎，四個角有固定釘
@@ -928,6 +936,7 @@ function mapAfterBuild() {
   const kind = MAPX.kind ?? (MAPX.kind = mapWanted() || '');
   if (!kind) return;
   if (typeof BATCH !== 'undefined' && BATCH.on) batchOff();   // 下一格會照新的顯示狀態重新合併
+  if (kind === 'arena') { arenaAfterBuild(); return; }
   if (!MAPX.g) { MAPX.g = mapBuildBeach(); scene.add(MAPX.g); mapLight(true); }
   buildingGroup.visible = false; zonesGroup.visible = false;
   const keep = new Set(); let changed = false;
@@ -946,6 +955,7 @@ function mapAfterBuild() {
 function mapStep(dt) {
   if (MAPX.kind === 'beach') { mapBallSandTick(); mapMoundTick(dt); }
   if (!MAPX.g) return;
+  if (MAPX.kind === 'arena') { arenaTick(dt); return; }
   MAPX.t += dt;
   if (MAPX.seaU) { MAPX.seaU.uT.value = MAPX.t; MAPX.seaU.uSunV.value.copy(MAP_SUN_SKY).transformDirection(camera.matrixWorldInverse); }
   mapSceneTick(dt, MAPX.t);

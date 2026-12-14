@@ -291,8 +291,8 @@ function sleevePost(g, x, z, nh, side) {
 // 排球網印字（2026-11-19 使用者：像 FOSSIL 那樣用白色網線排出 PLAY ONE，但要像 VOLLEY 那樣看得到字又不擋視線）
 //   整張網一張貼圖（不重複）：網目 6.25 cm 跟一般網子一樣；字裡面的網線換成白色、稍粗，網目還是空的，看得穿
 const NET_TEXT_TEX = new Map();
-function netTextTexture(span, depth, text, band = 4.5) {
-  const key = `${span}|${depth}|${text}|${band}`; if (NET_TEXT_TEX.has(key)) return NET_TEXT_TEX.get(key);
+function netTextTexture(span, depth, text, band = 4.5, pale = false) {   // pale＝淺色網線（大型體育館：後面是暗的觀眾席，黑網看不見；2026-12-14 使用者：「網子感覺顏色被觀眾的背景板吃掉了」）
+  const key = `${span}|${depth}|${text}|${band}|${pale}`; if (NET_TEXT_TEX.has(key)) return NET_TEXT_TEX.get(key);
   const CELL = 0.0625, PX = 12, cols = Math.round(span / CELL), rows = Math.round(depth / CELL), W = cols * PX, H = rows * PX, PPM = W / span;   // PPM＝每公尺幾像素
   // 2026-11-19 使用者給的樣子：細的無襯線字、字距拉開、整排排滿兩條側邊白帶中間；字高撐滿上下白帶之間，只留一點點空隙
   const TOP = 0.07, BOT = 0.05, SIDE = 0.05, GAP = 0.035;   // 上白帶、下白帶、側邊白帶寬（公尺）、字跟白帶的空隙
@@ -308,10 +308,10 @@ function netTextTexture(span, depth, text, band = 4.5) {
   chars.forEach((ch, i) => { if (ch !== ' ') m.fillText(ch, x, base); x += ws[i] + (i < chars.length - 1 ? gap : 0) + (ch === ' ' ? gap * 0.7 : 0); });
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
   const grid = (ctx, color, lw) => { ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath(); for (let i = 0; i <= cols; i++) { ctx.moveTo(i * PX, 0); ctx.lineTo(i * PX, H); } for (let j = 0; j <= rows; j++) { ctx.moveTo(0, j * PX); ctx.lineTo(W, j * PX); } ctx.stroke(); };
-  grid(c, 'rgba(20,20,20,0.85)', 1.8);
+  grid(c, pale ? 'rgba(226,232,240,0.62)' : 'rgba(20,20,20,0.85)', pale ? 2 : 1.8);
   // 字＝印在網線上：只有字經過的那段網線變白（網目一樣是空的，看得到對面）；字裡面的網線畫粗一點，細字也看得出形狀
   const lit = document.createElement('canvas'); lit.width = W; lit.height = H; const l = lit.getContext('2d');
-  grid(l, 'rgba(236,236,236,0.13)', 6.5);   /* 2026-11-20：再粗一點、淡一點；12-07 使用者：再淡一點（0.38→0.24）；12-07 又說太白太明顯（0.24→0.13、不要純白） */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
+  grid(l, pale ? 'rgba(255,255,255,0.2)' : 'rgba(236,236,236,0.13)', 6.5);   /* 2026-11-20：再粗一點、淡一點；12-07 使用者：再淡一點（0.38→0.24）；12-07 又說太白太明顯（0.24→0.13、不要純白） */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
   c.globalAlpha = 0.018; c.drawImage(mk, 0, 0); c.globalAlpha = 1;   /* 12-07 0.06→0.035→0.018 */   // 字裡面的網目鋪一層極淡的白（2026-11-19 使用者：太細太深 → 加粗；又說太深 → 字的網線半透明、底更淡）
   c.drawImage(lit, 0, 0);
   // 下白帶＋兩條側邊白帶（在邊線正上方、天線下面）：畫在網面上，網子被打到晃的時候一起晃

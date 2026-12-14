@@ -186,8 +186,8 @@ export function createGameCore(S = {}) {
     return netTex;
   }
   const NET_TEXT_TEX = new Map();
-  function netTextTexture(span, depth, text, band = 4.5) {
-    const key = `${span}|${depth}|${text}|${band}`; if (NET_TEXT_TEX.has(key)) return NET_TEXT_TEX.get(key);
+  function netTextTexture(span, depth, text, band = 4.5, pale = false) {   // pale＝淺色網線（大型體育館：後面是暗的觀眾席，黑網看不見；2026-12-14 使用者：「網子感覺顏色被觀眾的背景板吃掉了」）
+    const key = `${span}|${depth}|${text}|${band}|${pale}`; if (NET_TEXT_TEX.has(key)) return NET_TEXT_TEX.get(key);
     const CELL = 0.0625, PX = 12, cols = Math.round(span / CELL), rows = Math.round(depth / CELL), W = cols * PX, H = rows * PX, PPM = W / span;   // PPM＝每公尺幾像素
     // 2026-11-19 使用者給的樣子：細的無襯線字、字距拉開、整排排滿兩條側邊白帶中間；字高撐滿上下白帶之間，只留一點點空隙
     const TOP = 0.07, BOT = 0.05, SIDE = 0.05, GAP = 0.035;   // 上白帶、下白帶、側邊白帶寬（公尺）、字跟白帶的空隙
@@ -203,10 +203,10 @@ export function createGameCore(S = {}) {
     chars.forEach((ch, i) => { if (ch !== ' ') m.fillText(ch, x, base); x += ws[i] + (i < chars.length - 1 ? gap : 0) + (ch === ' ' ? gap * 0.7 : 0); });
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
     const grid = (ctx, color, lw) => { ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath(); for (let i = 0; i <= cols; i++) { ctx.moveTo(i * PX, 0); ctx.lineTo(i * PX, H); } for (let j = 0; j <= rows; j++) { ctx.moveTo(0, j * PX); ctx.lineTo(W, j * PX); } ctx.stroke(); };
-    grid(c, 'rgba(20,20,20,0.85)', 1.8);
+    grid(c, pale ? 'rgba(226,232,240,0.62)' : 'rgba(20,20,20,0.85)', pale ? 2 : 1.8);
     // 字＝印在網線上：只有字經過的那段網線變白（網目一樣是空的，看得到對面）；字裡面的網線畫粗一點，細字也看得出形狀
     const lit = document.createElement('canvas'); lit.width = W; lit.height = H; const l = lit.getContext('2d');
-    grid(l, 'rgba(236,236,236,0.13)', 6.5);   /* 2026-11-20：再粗一點、淡一點；12-07 使用者：再淡一點（0.38→0.24）；12-07 又說太白太明顯（0.24→0.13、不要純白） */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
+    grid(l, pale ? 'rgba(255,255,255,0.2)' : 'rgba(236,236,236,0.13)', 6.5);   /* 2026-11-20：再粗一點、淡一點；12-07 使用者：再淡一點（0.38→0.24）；12-07 又說太白太明顯（0.24→0.13、不要純白） */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
     c.globalAlpha = 0.018; c.drawImage(mk, 0, 0); c.globalAlpha = 1;   /* 12-07 0.06→0.035→0.018 */   // 字裡面的網目鋪一層極淡的白（2026-11-19 使用者：太細太深 → 加粗；又說太深 → 字的網線半透明、底更淡）
     c.drawImage(lit, 0, 0);
     // 下白帶＋兩條側邊白帶（在邊線正上方、天線下面）：畫在網面上，網子被打到晃的時候一起晃
@@ -236,9 +236,22 @@ export function createGameCore(S = {}) {
     return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
   }
   function inside(poly) { if (state.building.poly) return poly.every(([x, z]) => pip(x, z, state.building.poly) || nearestEdge(x, z, state.building.poly).d < 0.05); const { L, W } = state.building; return poly.every(([x, z]) => Math.abs(x) <= L / 2 + 0.03 && Math.abs(z) <= W / 2 + 0.03); }
+  const ARENA_X = 26, ARENA_Z = 21, ARENA_R = 5;
+  const ARENA_HIDE = new Set(['water', 'clock', 'plant', 'camera', 'speaker', 'bins']);
+  function arenaClamp(x, z, pad = 0.45) {
+    const X = ARENA_X - pad, Z = ARENA_Z - pad, r = ARENA_R - pad * 0.5; x = clamp(x, -X, X); z = clamp(z, -Z, Z);
+    const dx = Math.abs(x) - (X - r), dz = Math.abs(z) - (Z - r), d = Math.hypot(dx, dz);
+    if (dx > 0 && dz > 0 && d > r) { x = Math.sign(x) * (X - r + dx * r / d); z = Math.sign(z) * (Z - r + dz * r / d); }
+    return [x, z];
+  }
+  const ARENA_SEGS = (() => {
+    const X = ARENA_X, Z = ARENA_Z, c = ARENA_R, P = [[-X + c, -Z], [X - c, -Z], [X, -Z + c], [X, Z - c], [X - c, Z], [-X + c, Z], [-X, Z - c], [-X, -Z + c]];
+    return P.map((p, i) => [...p, ...P[(i + 1) % P.length]]);
+  })();
   const MAPX = { kind: null, g: null, save: null, t: 0, sea: null, seaU: null, sandMat: null, marks: new Map() };
   const MAP_HIDE = new Set(['water', 'speaker', 'clock', 'plant', 'camera', 'scoreboard']);
-  const BALL_OPEN = { on: false };
+  const BALL_OPEN = { on: false, sand: false };
+  const mapHidden = (type) => BALL_OPEN.on && (BALL_OPEN.sand ? MAP_HIDE : ARENA_HIDE).has(type);
   function mapRoomRule(...a) { return S.mapRoomRule ? S.mapRoomRule(...a) : undefined; }
   function mapStep(...a) { return S.mapStep ? S.mapStep(...a) : undefined; }
   function toast(...a) { return S.toast ? S.toast(...a) : undefined; }
@@ -266,6 +279,8 @@ export function createGameCore(S = {}) {
     return best;
   }
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const f2 = (v) => (Math.round(v * 100) / 100);
+  const X = (x) => f2(x * S);
   let mode = 'plan';
   const walk = { on: false, x: 0, z: 0, yaw: 0, pitch: -0.04, keys: new Set(), target: null, joy: { x: 0, y: 0 }, zoneKey: '', lastZ: 0, saved: null, look: null, off: new Set(), sit: null, hold: null, focus: null, lastF: 0, score: [0, 0], sets: [0, 0], drinks: 0, dark: false, open: new Set(), bags: new Map(), spike: null, paused: false, clickT: 0 };
   const EYE = 1.62;
@@ -607,7 +622,7 @@ export function createGameCore(S = {}) {
     floorLand(b, p) {
       if (b.spike) { const [lx, lz] = toLocalOf(b.spike.c, p.x, p.z), inside = Math.sign(lx) === -b.spike.sg && Math.abs(lx) <= 9 && Math.abs(lz) <= 4.5; toast(b.serve ? (inside ? '發球進了！Ace 🏐' : '發球出界（或沒過網）') : (inside ? '漂亮！扣球得分 🏐' : '可惜，出界了')); b.spike = null; }
       if (b.v.y < -2.5 && performance.now() - SFX.floorT > 120) { SFX.floorT = performance.now(); netBallSound(b, 'floor', Math.min(1, -b.v.y / 9), p); }
-      if (b.v.y < -2.5 && BALL_OPEN.on) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; }   /* 沙灘：落地那一刻的速度，噴沙和沙堆用 */
+      if (b.v.y < -2.5 && BALL_OPEN.sand) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; }   /* 沙灘：落地那一刻的速度，噴沙和沙堆用 */
       if (b.v.y < -2.5 && typeof vbFloorImpact === 'function') vbFloorImpact(b, p, -b.v.y);
     },
     floorEvent(b) { netFloorHit(b); },
@@ -641,8 +656,8 @@ export function createGameCore(S = {}) {
       const catchup = Math.min(b.wireCatchup || 0, .35); b.wireCatchup = 0;
       const flightDt = dt + catchup;
       const steps = ballSubsteps(b.v.length(), flightDt * VB.ts, catchup ? 512 : 96), h = (flightDt * VB.ts) / steps;
-      BALL_WORLD.H = H; BALL_WORLD.segs = segs; BALL_WORLD.nets = netCourts; BALL_WORLD.netTop = NETS[state.net].h;
-      BALL_WORLD.sand = BALL_OPEN.on;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
+      BALL_WORLD.H = H; BALL_WORLD.segs = BALL_OPEN.on && !BALL_OPEN.sand && b.m.position.y < 1.1 ? ARENA_SEGS : segs;   /* 大型體育館：場邊擋板只有 1 m 高，高的球飛進觀眾席 */ BALL_WORLD.nets = netCourts; BALL_WORLD.netTop = NETS[state.net].h;
+      BALL_WORLD.sand = BALL_OPEN.sand;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
       BALL_WORLD.midpoint = VM.on && VM.wire && b === VM.ball;
       for (let k = 0; k < steps; k++) if (!ballSubstep(b, b.m.position, h, BALL_WORLD, BALL_HOOKS)) break;   /* B1：球的物理在 engine/ball.js（伺服器共用） */
       if (b.err) netSmoothBall(b, dt, netCourts);
@@ -1195,7 +1210,7 @@ export function createGameCore(S = {}) {
     const age = VM.netPaused ? 0 : clamp((prediction ? now - prediction.at : now + (w.offset || 0) - frame.at) / 1000, 0, .35);
     const flight = VBMatchSync.sample(ball, age * VB.ts, BALL_R, age);
     b.m.position.set(...flight.p); b.v.set(...flight.v);
-    if (BALL_OPEN.on) {   /* 沙灘：落地就陷進沙裡停在落點，不彈也不滾（伺服器那邊有沒有更新都一樣）；救球被收下時新的球路來了照常飛起來 */
+    if (BALL_OPEN.sand) {   /* 沙灘：落地就陷進沙裡停在落點，不彈也不滾（伺服器那邊有沒有更新都一樣）；救球被收下時新的球路來了照常飛起來 */
       if (!ball.floor && b.v.y < -0.5) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; } else if (b.v.y > 0 && !ball.floor) b.fallV = 0;
       if (ball.floor) b.m.position.set(ball.floor[0], BALL_R, ball.floor[1]);
       if (ball.floor || b.m.position.y <= BALL_R + 1e-5) {
@@ -1360,7 +1375,7 @@ export function createGameCore(S = {}) {
       if (d.n && sameOwner) { const [q2, w2] = at(0.05 * VB.ts); cur.copy(q2); b.v.copy(w2); b.err = null; b.floorHit = null; }   // 碰網：照負責的人那邊的結果直接對齊（不會在你這邊過網、他那邊掛網）
       if (d.g && sameOwner && Array.isArray(d.g) && d.g.length === 2 && d.g.every(Number.isFinite)) {
         const wf = b.waitFloor; b.floorHit = d.g.slice(); b.floorReport = true; b.floorT = performance.now(); b.waitFloor = null;
-        if (BALL_OPEN.on) { const fv = wf ? wf.v : b.v, hit = Math.abs(fv.y) || 6; cur.set(d.g[0], BALL_R, d.g[1]); ballSandLand(b, hit, [fv.x, fv.z]); vbFloorImpact(b, cur, hit); } else { cur.set(d.g[0], BALL_R, d.g[1]); b.v.copy(V); } b.err = null; b.snap = null; b.acc = null; b.float = null;
+        if (BALL_OPEN.sand) { const fv = wf ? wf.v : b.v, hit = Math.abs(fv.y) || 6; cur.set(d.g[0], BALL_R, d.g[1]); ballSandLand(b, hit, [fv.x, fv.z]); vbFloorImpact(b, cur, hit); } else { cur.set(d.g[0], BALL_R, d.g[1]); b.v.copy(V); } b.err = null; b.snap = null; b.acc = null; b.float = null;
       }
       if (newer) { b.jump0 = d.j || null; b.setFault = d.sf || null; vmOnTouch(b, d.by, d.w); }
       for (const q of balls.filter((q2) => q2 !== b && q2.room)) { ballsGroup.remove(q.m); balls.splice(balls.indexOf(q), 1); }
@@ -1807,7 +1822,7 @@ export function createGameCore(S = {}) {
   function sqFromMotion(...a) { return S.sqFromMotion ? S.sqFromMotion(...a) : undefined; }
   function ballWaitFloor(b) {
     if (b.floorReport || !b.room || NET.ownBall || performance.now() - b.waitFloor.t > 500) {
-      if (BALL_OPEN.on) { if (!b.sink) ballSandLand(b, Math.abs(b.waitFloor.v.y), [b.waitFloor.v.x, b.waitFloor.v.z]); }
+      if (BALL_OPEN.sand) { if (!b.sink) ballSandLand(b, Math.abs(b.waitFloor.v.y), [b.waitFloor.v.x, b.waitFloor.v.z]); }
       else if (!b.floorReport && b.room && !NET.ownBall) { const v0 = b.waitFloor.v; b.v.set(v0.x * 0.88, Math.max(0, -v0.y * 0.62), v0.z * 0.88); if (b.v.y < 0.5) b.v.y = 0; }
       b.waitFloor = null; return false;
     }
@@ -2074,11 +2089,11 @@ export function createGameCore(S = {}) {
   function vmRoomClamp(lx, lz) {
     let [x, z] = vmW(lx, lz);
     for (const it of state.items) {
-      const def = CAT[it.type]; if (!def || def.court || def.wall || def.ceiling || it.type === 'referee' || it.type === 'netwall' || (BALL_OPEN.on && MAP_HIDE.has(it.type)) || (it.h || def.h || 0) < 0.35) continue;
+      const def = CAT[it.type]; if (!def || def.court || def.wall || def.ceiling || it.type === 'referee' || it.type === 'netwall' || mapHidden(it.type) || (it.h || def.h || 0) < 0.35) continue;
       const { w, d } = sizeOf(it), [u, v] = toLocalOf(it, x, z), hx = w / 2 + 0.26, hz = d / 2 + 0.26;
       if (Math.abs(u) < hx && Math.abs(v) < hz) [x, z] = hx - Math.abs(u) < hz - Math.abs(v) ? toWorldOf(it, Math.sign(u || 1) * hx, v) : toWorldOf(it, u, Math.sign(v || 1) * hz);
     }
-    if (BALL_OPEN.on) return vmL(clamp(x, -19, 19), clamp(z, -15.5, 13.8));
+    if (BALL_OPEN.on) return BALL_OPEN.sand ? vmL(clamp(x, -19, 19), clamp(z, -15.5, 13.8)) : vmL(...arenaClamp(x, z, 0.5));
     const B = hallBounds(); return vmL(clamp(x, B.x0 + 0.4, B.x1 - 0.4), clamp(z, B.z0 + 0.4, B.z1 - 0.4));
   }
   function vmPos(id) {

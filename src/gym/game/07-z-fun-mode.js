@@ -289,7 +289,8 @@ function funBoardPlace() {   // 掛在球場邊線那側、比較近的那面牆
     if (t > 4.5 && (!best || t < best.t)) best = { t, dx, dz, s };
   }
   if (!best) return false;
-  const t = Math.min(best.t, 4.5 + 12) - 0.12, y = Math.max(SB.H / 2 + 2.2, Math.min((b.H || 8) - SB.H / 2 - 0.6, 5.2));
+  if (MAPX.kind === 'arena') best.t = Math.abs(best.dz) > 0.5 ? ARENA_Z : ARENA_X;   /* 大型體育館：立在場邊擋板上面 */
+  const t = MAPX.kind === 'arena' ? best.t - 0.12 : Math.min(best.t, 4.5 + 12) - 0.12, y = Math.max(SB.H / 2 + 2.2, Math.min((b.H || 8) - SB.H / 2 - 0.6, 5.2));
   SB.mesh.position.set(C.x + best.dx * t, y, C.z + best.dz * t);
   SB.mesh.rotation.set(0, Math.atan2(-best.dx, -best.dz), 0);   // 正面朝球場
   SB.side = best.s;   // 看板的左邊＝從球場看過去的左邊：面向 +s 那面牆時，左手邊是局部 s 號的 x
