@@ -1097,24 +1097,41 @@ export function setRealLight(boost, sat) { if (boost != null) REAL_LIGHT.uBoost.
 // 角色的陰影用自己的材質（有骨架、沒骨架各一個）：three.js 預設全場共用一個，畫影子時在兩種模型之間換來換去，每換一次就重新查一次著色程式，
 //   而且會用哪一種程式要看畫的順序，開賽那一格才冒出新的要編譯（12-12 開局卡頓）。有鏤空的頭髮（alphaTest）照預設
 const DEPTH = [0, 1].map(() => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
-function patchLit(root) {
+// 12-14 使用者「同一球內打一打身上沙子會越來越多」：沙灘時身上沾的沙（sandy＝0～1，遊戲那邊照撲救、跑跳加；換發球拍掉）
+//   照沒擺姿勢時的位置算斑點，沙才會黏在身上跟著動；正面多、背面少，越沾越多是斑點變大、變密
+const SAND_GLSL = `uniform float uSandy; varying vec3 vSdP, vSdN;
+float sdH(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float sdV(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(sdH(i), sdH(i + vec3(1,0,0)), f.x), mix(sdH(i + vec3(0,1,0)), sdH(i + vec3(1,1,0)), f.x), f.y), mix(mix(sdH(i + vec3(0,0,1)), sdH(i + vec3(1,0,1)), f.x), mix(sdH(i + vec3(0,1,1)), sdH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+`;
+function patchLit(root, sandy) {
   root.traverse(o => {
     if (!o.isMesh) return;
     if (o.castShadow && !o.customDepthMaterial && !Array.isArray(o.material) && !(o.material.alphaTest > 0)) o.customDepthMaterial = DEPTH[o.isSkinnedMesh ? 1 : 0];
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (!m || m.userData.lit || !(m.isMeshToonMaterial || m.isMeshBasicMaterial) || m.side === THREE.BackSide) continue;
       m.userData.lit = 1;
-      const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+      const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), sd = !!sandy && o.isSkinnedMesh && !m.isMeshBasicMaterial;
       m.onBeforeCompile = (sh, r) => {
         if (prev) prev.call(m, sh, r);
         Object.assign(sh.uniforms, REAL_LIGHT);
+        if (sd) {
+          sh.uniforms.uSandy = sandy;
+          sh.vertexShader = 'varying vec3 vSdP, vSdN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSdP = position; vSdN = normal;');
+          sh.fragmentShader = SAND_GLSL + sh.fragmentShader.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+          if (uSandy > 0.01) {
+            float sB = sdV(vSdP * 9.0) * 0.5 + sdV(vSdP * 27.0) * 0.32 + sdV(vSdP * 80.0) * 0.18, sG = sdH(floor(vSdP * 260.0)), sF = 0.5 + 0.5 * smoothstep(-0.5, 0.6, normalize(vSdN).z);
+            float sT = 0.82 - 0.5 * uSandy * sF, sC = smoothstep(sT, sT + 0.12, sB) * step(0.45 - 0.4 * uSandy, sG);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.50, 0.37, 0.22), vec3(0.74, 0.60, 0.40), sdH(floor(vSdP * 260.0) + 7.0)), sC * 0.9);
+          }`);
+        }
         sh.fragmentShader = `uniform float uBoost, uSat;
 ` + sh.fragmentShader.replace('#include <opaque_fragment>',
           `outgoingLight *= ${m.isMeshBasicMaterial ? '1.0' : 'uBoost'};
           outgoingLight = max(mix(vec3(dot(outgoingLight, vec3(0.299, 0.587, 0.114))), outgoingLight, uSat), 0.0);
           #include <opaque_fragment>`);
       };
-      m.customProgramCacheKey = () => key + '+lit'; m.needsUpdate = true;
+      m.customProgramCacheKey = () => key + '+lit' + (sd ? 's' : ''); m.needsUpdate = true;
     }
   });
 }
@@ -1165,7 +1182,7 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   // 頭（VRoid，每款約 2 MB）比身體晚載好：載好之前整個人先不顯示，不會看到沒有頭的身體（2026-11-25 使用者：每次進新地圖頭先不見）
   root.visible = false;
   R.ready = attachHead(R, L).catch(e => console.warn('[real] 頭載入失敗', e)).then(() => (prep && PACE.prep && !R.dead ? PACE.prep(root) : null)).catch(e => console.warn('[real] 先準備畫面失敗', e)).then(() => { if (!R.dead) root.visible = true; if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300); });
-  patchLit(root);
+  patchLit(root, (R.sandy = { value: 0 }));
   R.handKind = null; R.cloth = null;
   if (typeof location !== 'undefined' && /[?&]debug/.test(location.search)) (window.__realList = window.__realList || []).push(R);   /* 除錯用（網址有 debug 才記） */
   return R;
