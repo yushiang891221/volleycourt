@@ -1,4 +1,4 @@
-/* 開始畫面（2026-12-14 使用者）：左球館右沙灘、自己是 6 號位第一人稱，「開始遊戲」只有字、放在兩手中間
+/* 開始畫面（2026-12-14 使用者）：左體育館（12-15 從舊球館換成現在的場地）右沙灘、自己是 6 號位第一人稱，「開始遊戲」只有字、放在兩手中間
    底圖 assets/img/title/split-*.webp 是 2592×1080：高度撐滿、左右置中裁切，所以 16:9、長型手機都填滿，按鈕永遠對準兩手。
    換底圖：做法在 D:\開排球場\volleygame\開始畫面\做法；同檔名換圖要把下面的 ?v= 加 1
    --u＝底圖的 1 像素；--t＝標題和按鈕的 1 像素（視窗太窄時縮小，不會超出去） */
@@ -6,14 +6,14 @@
 #intro .intro-content { --u: calc(100dvh / 1080); --t: var(--u); display: block; position: absolute; inset: 0; height: auto; zoom: 1 !important; }   /* 手機 js/mobile-gate.js 會把內容縮小一點，這裡不用縮 */
 @supports (width: 1cqh) { #intro .intro-content { --u: calc(100cqh / 1080); --t: min(100cqh / 1080, 96cqw / 1010); } }
 #intro .intro-content::before { content: none; }
-.ts-bg { position: absolute; inset: 0; background: url(../assets/img/title/split-1080.webp?v=1) 50% 50% / auto 100% no-repeat; }
+.ts-bg { position: absolute; inset: 0; background: url(../assets/img/title/split-1080.webp?v=2) 50% 50% / auto 100% no-repeat; }
 .ts-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 75% 75% at 50% 52%, transparent 62%, rgba(11, 18, 32, .4)); }
-@media (min-height: 1120px), (min-height: 620px) and (min-resolution: 1.5dppx) { .ts-bg { background-image: url(../assets/img/title/split-1440.webp?v=1); } }
+@media (min-height: 1120px), (min-height: 620px) and (min-resolution: 1.5dppx) { .ts-bg { background-image: url(../assets/img/title/split-1440.webp?v=2); } }
 /* 比底圖還寬的超寬螢幕：兩側用同一張圖糊掉補滿 */
 @container (min-aspect-ratio: 12/5) {
   .ts-bg { background: none; }
-  .ts-bg::before { content: ''; position: absolute; inset: -40px; background: url(../assets/img/title/split-1080.webp?v=1) 50% 50% / cover; filter: blur(22px) brightness(.8); }
-  .ts-bg::after { background: url(../assets/img/title/split-1440.webp?v=1) 50% 50% / auto 100% no-repeat; -webkit-mask: linear-gradient(90deg, transparent calc(50% - 120cqh), #000 calc(50% - 104cqh), #000 calc(50% + 104cqh), transparent calc(50% + 120cqh)); mask: linear-gradient(90deg, transparent calc(50% - 120cqh), #000 calc(50% - 104cqh), #000 calc(50% + 104cqh), transparent calc(50% + 120cqh)); }
+  .ts-bg::before { content: ''; position: absolute; inset: -40px; background: url(../assets/img/title/split-1080.webp?v=2) 50% 50% / cover; filter: blur(22px) brightness(.8); }
+  .ts-bg::after { background: url(../assets/img/title/split-1440.webp?v=2) 50% 50% / auto 100% no-repeat; -webkit-mask: linear-gradient(90deg, transparent calc(50% - 120cqh), #000 calc(50% - 104cqh), #000 calc(50% + 104cqh), transparent calc(50% + 120cqh)); mask: linear-gradient(90deg, transparent calc(50% - 120cqh), #000 calc(50% - 104cqh), #000 calc(50% + 104cqh), transparent calc(50% + 120cqh)); }
 }
 
 /* 標題：PLAY＋球（當 O，會慢慢轉，點了也會開始）＋NE */

@@ -162,6 +162,7 @@ function ballMesh() {
 //   2026-12-12 玩家反映「想要可以切換沙灘跟球館的大廳背景」：大廳換場地鍵（js/lobby-ranked.js）選了就記在這台裝置（po.lobby.venue），沒選過的照舊隨機
 //   2026-12-15 使用者「大廳背景球館是錯的，沒有木地板跟體育館的背景」：比賽換成大型體育館、練習換成木地板練球室之後照片沒重拍 → arena（體育館）、wood（練球室）、beach（沙灘）
 //     ⚠ 遊戲裡的場地改了樣子，這裡的照片要跟著重拍
+const PHOTO_VER = { beach: 2 };   // 同檔名換照片要加 1（玩家裝置會存舊的）；沙灘 12-15 重拍：球車改成只有練習模式才有、裁判台拿掉、看台有觀眾
 export const LOBBY_VENUES = ['arena', 'wood', 'beach'];
 const VENUE_Q = new URLSearchParams(location.search).get('venue');
 let VENUE_SAVED = ''; try { VENUE_SAVED = localStorage.getItem('po.lobby.venue') || ''; } catch {}
@@ -226,8 +227,8 @@ export function lobbyCourt(old) {
   let skyT0 = 0, venue = LOBBY_VENUE, venueGen = 0;
   const loadVenue = (v) => { const my = ++venueGen, TL = new THREE.TextureLoader(), tex = (url) => new Promise((ok) => TL.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t); }, undefined, () => ok(null)));
     // 12-11 使用者手機截圖「背景好糊」：手機只有環繞照片（整圈 2048 px）、特寫一放大就糊 → 手機也用正前方照片，縮成 2560×1440（約 15 MB 顯示記憶體，電腦版 5120）
-    const plateUrl = mobileTex ? (renderer.capabilities.maxTextureSize >= 2560 ? `assets/img/lobby/plate-${v}-m.jpg?v=1` : null) : renderer.capabilities.maxTextureSize >= 5120 ? `assets/img/lobby/plate-${v}.jpg?v=1` : null;
-    return Promise.all([tex(`assets/img/lobby/pano-${v}-m.jpg?v=1`), plateUrl ? tex(plateUrl) : null]).then(([s, p]) => {
+    const plateUrl = mobileTex ? (renderer.capabilities.maxTextureSize >= 2560 ? `assets/img/lobby/plate-${v}-m.jpg?v=${PHOTO_VER[v] || 1}` : null) : renderer.capabilities.maxTextureSize >= 5120 ? `assets/img/lobby/plate-${v}.jpg?v=${PHOTO_VER[v] || 1}` : null;
+    return Promise.all([tex(`assets/img/lobby/pano-${v}-m.jpg?v=${PHOTO_VER[v] || 1}`), plateUrl ? tex(plateUrl) : null]).then(([s, p]) => {
       if (dead || my !== venueGen || !s) { s?.dispose(); p?.dispose(); return false; }   // 連按換場地：只用最後一次
       const first = !skyU.mapS.value; skyU.mapS.value?.dispose(); skyU.mapP.value?.dispose();
       skyU.mapS.value = s; skyU.mapP.value = p; skyU.hasP.value = p ? 1 : 0; skyU.gain.value = VENUE_LIGHTS[v].gain ?? 1.16; skyU.con.value = VENUE_LIGHTS[v].con ?? 1.1; venueLight(v); venue = v;
