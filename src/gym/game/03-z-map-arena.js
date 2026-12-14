@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------- 大型體育館（2026-12-14 使用者：「把現在的室內球館改成那種大型體育館裏面，四周是暗的球場是亮的，四周有 1、2F 觀眾席」「牆壁也拿掉像沙灘一樣」）
 // 跟沙灘同一套做法（03-z-map-scene.js）：球館資料照舊，只藏起來換景；球沒有牆、沒有天花板（BALL_OPEN.on），落地照室內彈（BALL_OPEN.sand＝false）。
 // 省效能：看台、觀眾、屋頂都不吃場上的燈——亮度直接算進顏色（離球場越遠越暗），整個場景不到 20 次繪製；觀眾是一排一排的貼圖，不是一個一個的人。
-const ARENA = { mirror: null, lampMirror: null, board: null, ribbon: null, roof: null, key: '', t: 0 };
+const ARENA = { mat: null, mirror: null, lampMirror: null, board: null, ribbon: null, roof: null, key: '', t: 0 };
 const ARENA_X = 26, ARENA_Z = 21, ARENA_R = 5;   // 場邊擋板的位置（半長、半寬、轉角半徑）：端線外 17 m、邊線外 16.5 m（2026-12-14 使用者：「觀眾席距離再遠一點」，原本 10 m）
 const ARENA_HIDE = new Set(['water', 'clock', 'plant', 'camera', 'speaker', 'bins']);   // 掛牆上的、走道上的擺設收起來；計分板、長椅、球車留著
 const ARENA_C = { navy: '#0E1A33', red: '#E4532B', teal: '#17B3A3', sun: '#FFC53A', cream: '#FFF4DF' };
@@ -104,34 +104,37 @@ function arenaLedTex(h, big) {
     c.fillStyle = 'rgba(0,0,0,0.16)'; for (let x = 0; x < W; x += 8) c.fillRect(x, 0, 1, H);   // LED 模組的細格
   });
 }
-// 場館地板（2026-12-14 使用者：「兩邊最外圈的場地有一點不寫實」「不要木地板，我要原本的但是真實一點」）：灰藍色運動地墊，一捲 2 m 寬、有接縫，每捲深淺差一點點，
-//   表面有細顆粒、淡淡的鞋痕和擦痕；離球場越遠越暗（算在頂點色裡）
-//   倒影：地板下面放一份上下顛倒的燈板和頂燈，看得越斜越清楚、糊糊的（塑膠地墊的微微反光）；手機不畫倒影
+// 場館地板（2026-12-14 使用者：「不要木地板」「藍綠色區塊延伸到看板，不要分三塊顏色」）：跟球場周圍同一個藍綠色、同一種材質一路鋪到擋板，中間接縫看不出來；
+//   表面有很淡的顆粒和鞋痕；離球場越遠越暗（算在頂點色裡，從球場那塊的邊緣 12.5×9 m 開始，一開始幾乎不變暗）
+//   倒影：地板下面放一份上下顛倒的燈板和頂燈，看得越斜越清楚、糊糊的；越靠近球場越淡（球場那塊沒有倒影）；手機不畫倒影
 const ARENA_MAT = 8;
+function arenaMatDraw(cv, free) {
+    const c = cv.getContext('2d'), W = cv.width, H = cv.height, r = rnd32(21), M = W / ARENA_MAT; c.fillStyle = free; c.fillRect(0, 0, W, H); c.lineCap = 'round';
+    for (let i = 0; i < 60; i++) { const x = r() * W, y = r() * H, a = r() * 6.28, L = (0.04 + r() * 0.2) * M, b = (r() - 0.5) * L * 0.6; c.strokeStyle = r() < 0.6 ? `rgba(10,30,32,${(0.04 + r() * 0.07).toFixed(3)})` : `rgba(225,245,240,${(0.03 + r() * 0.05).toFixed(3)})`; c.lineWidth = 0.8 + r() * 1.8; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * L / 2 - Math.sin(a) * b, y + Math.sin(a) * L / 2 + Math.cos(a) * b, x + Math.cos(a) * L, y + Math.sin(a) * L); c.stroke(); }   // 鞋痕
+    const im = c.getImageData(0, 0, W, H), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 6; d[i] += n; d[i + 1] += n; d[i + 2] += n; } c.putImageData(im, 0, 0);   // 顆粒
+}
+// 顏色直接從球場那塊地墊的角落取（場館資料晚一點才載到、或換了配色，都會跟著重畫）
+function arenaMatSync(court) {
+  const im = court.material.map?.image; if (!im || !ARENA.mat) return;
+  const p = im.getContext('2d').getImageData(3, 3, 1, 1).data, free = `rgb(${p[0]},${p[1]},${p[2]})`; if (free === ARENA.mat.free) return;
+  ARENA.mat.free = free; arenaMatDraw(ARENA.mat.tex.image, free); ARENA.mat.tex.needsUpdate = true;
+}
 function arenaMatTex() {
-  const t = canvasTex(1024, 1024, (c, W, H) => {
-    const r = rnd32(21), M = W / ARENA_MAT, N = 4, rw = W / N;
-    for (let i = 0; i < N; i++) { const k = [1, 0.955, 1.03, 0.975][i]; c.fillStyle = `rgb(${[74, 90, 124].map((v) => Math.round(v * k)).join(',')})`; c.fillRect(0, i * rw, W, rw + 1); }
-    for (let i = 0; i < 26; i++) { const x = r() * W, y = r() * H, R = (0.4 + r() * 1.1) * M; for (const [ox, oy] of [[0, 0], [W, 0], [-W, 0], [0, H], [0, -H]]) { const q = c.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, R); q.addColorStop(0, i % 2 ? 'rgba(150,165,195,0.05)' : 'rgba(10,16,30,0.07)'); q.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = q; c.fillRect(x + ox - R, y + oy - R, R * 2, R * 2); } }   // 踩久了深淺不均
-    c.lineCap = 'round';
-    for (let i = 0; i < 90; i++) { const x = r() * W, y = r() * H, a = r() * 6.28, L = (0.04 + r() * 0.22) * M, b = (r() - 0.5) * L * 0.6; c.strokeStyle = r() < 0.6 ? `rgba(14,18,28,${(0.06 + r() * 0.12).toFixed(3)})` : `rgba(190,200,220,${(0.04 + r() * 0.07).toFixed(3)})`; c.lineWidth = 0.8 + r() * 2; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * L / 2 - Math.sin(a) * b, y + Math.sin(a) * L / 2 + Math.cos(a) * b, x + Math.cos(a) * L, y + Math.sin(a) * L); c.stroke(); }   // 鞋痕、拖東西的擦痕
-    for (let i = 0; i < N; i++) { const y = i * rw; c.fillStyle = 'rgba(8,12,22,0.55)'; c.fillRect(0, y, W, 1.6); c.fillStyle = 'rgba(190,205,235,0.14)'; c.fillRect(0, y + 1.6, W, 1.2); const x = (0.15 + i * 0.23) * W; c.fillStyle = 'rgba(8,12,22,0.42)'; c.fillRect(x, y, 1.5, rw); }   // 接縫
-    const im = c.getImageData(0, 0, W, H), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = (r() - 0.5) * 11; d[i] += n; d[i + 1] += n; d[i + 2] += n; } c.putImageData(im, 0, 0);   // 顆粒
-  });
+  const t = canvasTex(1024, 1024, () => {}); ARENA.mat = { tex: t, free: '' };
   t.anisotropy = Math.min(MAP_LITE ? 4 : 8, t.anisotropy); return t;
 }
 function arenaFloor() {
   const w = ARENA_X * 2 + 1, d = ARENA_Z * 2 + 1, geo = new THREE.PlaneGeometry(w, d, 53, 43), P = geo.attributes.position, U = geo.attributes.uv, C = new Float32Array(P.count * 3);
   for (let i = 0; i < P.count; i++) {
-    const x = P.getX(i), z = P.getY(i), out = Math.hypot(Math.max(0, Math.abs(x) - 12.5), Math.max(0, Math.abs(z) - 8)), k = 0.07 + 0.78 / (1 + Math.pow(out / 5.2, 2.2));
+    const x = P.getX(i), z = P.getY(i), out = Math.hypot(Math.max(0, Math.abs(x) - 12.5), Math.max(0, Math.abs(z) - 9)), k = 0.1 + 0.9 / (1 + Math.pow(out / 6.5, 2.4));
     const edge = Math.min(ARENA_X - Math.abs(x), ARENA_Z - Math.abs(z)), n = k * (edge < 0.9 ? 0.6 : 1);   // 擋板腳邊比較暗
     C[i * 3] = C[i * 3 + 1] = C[i * 3 + 2] = n; U.setXY(i, x / ARENA_MAT, z / ARENA_MAT);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
-  const mat = new THREE.MeshStandardMaterial({ map: arenaMatTex(), vertexColors: true, roughness: 0.55, envMapIntensity: 0.1, normalMap: phTex('smooth_concrete_floor', 'nor', ARENA_MAT / 2, ARENA_MAT / 2), normalScale: new THREE.Vector2(0.3, 0.3), transparent: !MAP_LITE });
+  const mat = new THREE.MeshStandardMaterial({ map: arenaMatTex(), vertexColors: true, roughness: 0.5, envMapIntensity: 0.12, normalMap: phTex('smooth_concrete_floor', 'nor', ARENA_MAT / 2, ARENA_MAT / 2), normalScale: new THREE.Vector2(0.25, 0.25), transparent: !MAP_LITE });
   const m = new THREE.Mesh(geo, mat), g = new THREE.Group(); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; m.receiveShadow = true; m.raycast = () => {}; g.add(m);
   if (MAP_LITE) return g;
-  mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  diffuseColor.a = 1.0 - (0.02 + 0.38 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0));'); };
+  mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  diffuseColor.a = 1.0 - (1.0 - smoothstep(0.55, 0.98, vColor.r)) * (0.02 + 0.38 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0));'); };
   mat.customProgramCacheKey = () => 'arenaMat'; m.renderOrder = -10;   // 透明物件裡最先畫，腳下的圈圈、影子才不會被蓋掉
   const L = arenaBuf(), path = arenaPath(), hi = new THREE.Color('#FFFFFF');
   for (const [y0, y1, a] of [[0, -0.5, 0.62], [-0.5, -1.02, 0.4]]) arenaBand(L, path, 0, y0, 0, y1, hi, { flat: true, tile: 24, lit: a, v0: -y0 / 1.02, v1: -y1 / 1.02 });
@@ -233,6 +236,6 @@ function arenaAfterBuild() {
   buildingGroup.visible = false; zonesGroup.visible = false;
   for (const it of state.items) { const g = itemObjs.get(it.id); if (!g) continue;
     if (ARENA_HIDE.has(it.type)) g.visible = false;
-    else if (CAT[it.type]?.court === 'vb') g.traverse((o) => { const n = o.userData.netMesh; if (n && n.span > 10) o.material.map = netTextTexture(n.span, n.depth, 'PLAY ONE', 4.5, true); });   // 暗場用淺色的網
+    else if (CAT[it.type]?.court === 'vb') g.traverse((o) => { if (o.userData.courtFloor) arenaMatSync(o); if (o.userData.ink && o.parent.userData.courtFloor) o.visible = false; const n = o.userData.netMesh; if (n && n.span > 10) o.material.map = netTextTexture(n.span, n.depth, 'PLAY ONE', 4.5, true); });   // 暗場用淺色的網
   }
 }
