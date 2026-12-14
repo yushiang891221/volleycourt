@@ -2,7 +2,7 @@
 // 2026-12-14 使用者：第一版「暫時還可以，有什麼更好的改法嗎」→ 圈圈像貼在旁邊、每一下都一樣大，玩久會麻木。
 //   ① 手揮得快就留下一道弧光（扣球、發球；平常很淡，扣得準又重才亮）② 球被打扁再拉長衝出去 ③ 接球、舉球、攔網是碰到球的手在亮，光跟著手走
 //   ④ 大小照打得多好（S 0～1）：普通的一下只有淡淡一點，完美才有爆閃、金線、環，鏡頭震動也跟著分輕重
-//   測試站左邊按鈕「特效 新／舊／關」切換（存在這台裝置，網址 ?fx=0／1／2 也可以）；正式站先照第一版（MFX.lv 1）。起跳、落地、撲救的灰兩版一樣
+//   測試站左邊按鈕「特效 新／舊／關」切換（存在這台裝置，網址 ?fx=0／1／2 也可以）；正式站固定新版（MFX.lv 2）。起跳、落地、撲救的灰兩版一樣
 const MFX2 = { tr: new Map(), mesh: null, pos: null, col: null, N: 8, M: 14, SUB: 4, balls: [], a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), o: new THREE.Vector3(), cl: new THREE.Color(), cw: new THREE.Color('#FFFFFF'), fpV: new THREE.Vector3(), el: null };
 (function mfxInit() {
   let test = false, v = null;
@@ -11,7 +11,7 @@ const MFX2 = { tr: new Map(), mesh: null, pos: null, col: null, N: 8, M: 14, SUB
     const u = new URLSearchParams(location.search).get('fx') ?? localStorage.getItem('vbMoveFx'); if (/^[012]$/.test(u || '')) v = +u;
   } catch (e) { /* 沒有 localStorage 就用預設 */ }
   const set = (n) => { MFX.lv = n; MFX.on = n > 0 && !reduceMotion; };
-  set(1); if (!test) return; set(v ?? 2);
+  set(2); if (!test) return; set(v ?? 2);   /* 12-15 使用者「全部上正式站」：正式站也用新版，只有測試站有切換鍵 */
   if (typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
   const make = () => {
     const el = document.createElement('button'); el.type = 'button'; MFX2.el = el;
