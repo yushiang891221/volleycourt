@@ -575,7 +575,7 @@ function vmUnsubAi(id, name, p) {
   if (typeof id !== 'string') return;
   if (id === vmMe()) { VM.subMe = false; clearTimeout(VM.backT); VM.backSpot = Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? { p, at: performance.now() } : null; return; }   // 代打的電腦剛剛站的位置（球場座標）：重新開賽後站回那裡
   const a = VM.ai.get(id); if (!a) return;
-  if (typeof fxDrop === 'function') fxDrop(a.av.g); else scene.remove(a.av.g); a.tag.element?.remove?.(); VM.ai.delete(id);
+  vmAiDrop(a); VM.ai.delete(id);
   if (typeof name === 'string' && name) VM.names[id] = name.slice(0, 24);
   peerTagsAll(); vmSay(`${VM.names[id] || '球友'} 回來了`, '', 2500);
 }

@@ -2255,7 +2255,7 @@ export function createGameCore(S = {}) {
     if (!opps[0]) vmMkAi('ai1', 1, 'AI 對手', '#E5484D', VM.chars.ai1); if (!opps[1]) vmMkAi('ai2', 1, 'AI 對手', '#F76B15', VM.chars.ai2);
     for (const id of [mateId, ...opps]) if (id) VM.names[id] = (NET.peers.get(id) || {}).n || '球友';
     if (seats) {
-      for (const a of VM.ai.values()) { if (typeof fxDrop === 'function') fxDrop(a.av.g); else scene.remove(a.av.g); a.tag.element.remove(); } VM.ai.clear(); VM.names = {};
+      for (const a of VM.ai.values()) { vmAiDrop(a); } VM.ai.clear(); VM.names = {};
       VM.team = seats.map((row,t) => row.map((id,k) => id || `ai${t}${k}`));
       for (const t of [0,1]) for (const [k,id] of VM.team[t].entries()) {
         if (/^ai/.test(id)) vmMkAi(id,t,'AI',t===0?'#30A46C':'#E5484D',null);
@@ -2284,6 +2284,7 @@ export function createGameCore(S = {}) {
     if (bot && Number.isFinite(bot.lv)) a.lv = Math.max(0.6, Math.min(5, bot.lv));
     VM.ai.set(id, a); VM.names[id] = name; return a;
   }
+  function vmAiDrop(a) { vmFxDrop(a.av.g); a.tag.element?.remove?.(); a._toss?.removeFromParent(); }
   function vmStop(...a) { return S.vmStop ? S.vmStop(...a) : undefined; }
   function vmServer() { const t = VM.srvTeam; return VM.six ? VM.rot[t][0] : VM.team[t][VM.srvIdx[t] % 2]; }
   function vmSetupServe() {
@@ -2510,6 +2511,7 @@ export function createGameCore(S = {}) {
     const a = gameRandom() * Math.PI * 2, h = 1.2 + gameRandom() * 5, up = 2 + gameRandom() * 5;
     return new THREE.Vector3(Math.cos(a) * h + v.x * 0.25, up, Math.sin(a) * h + v.z * 0.25);
   }
+  function vmFxDrop(g) { if (typeof fxDrop === 'function') fxDrop(g); else if (g.parent) g.parent.remove(g); }
   function vmMark(...a) { return S.vmMark ? S.vmMark(...a) : undefined; }
   function vmAiStep(...a) { return aiEngine().vmAiStep(...a); }
   function vbBlockOutcome(off, low, pow, skill) {
@@ -2880,7 +2882,7 @@ export function createGameCore(S = {}) {
     if (typeof id !== 'string') return;
     if (id === vmMe()) { VM.subMe = false; clearTimeout(VM.backT); VM.backSpot = Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? { p, at: performance.now() } : null; return; }   // 代打的電腦剛剛站的位置（球場座標）：重新開賽後站回那裡
     const a = VM.ai.get(id); if (!a) return;
-    if (typeof fxDrop === 'function') fxDrop(a.av.g); else scene.remove(a.av.g); a.tag.element?.remove?.(); VM.ai.delete(id);
+    vmAiDrop(a); VM.ai.delete(id);
     if (typeof name === 'string' && name) VM.names[id] = name.slice(0, 24);
     peerTagsAll(); vmSay(`${VM.names[id] || '球友'} 回來了`, '', 2500);
   }

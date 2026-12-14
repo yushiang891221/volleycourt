@@ -2259,11 +2259,18 @@ function finishPrograms() {
   usedLast = L[L.length - 1];
 }
 /* 12-07：精華重播（含轉場拍的那一格）不畫第一人稱的手和拿在手上的球（重播中下一球已擺好發球位置） */
+// 現場的人手上、拋起來的球（別人的、電腦的、自己第三人稱的）。重播時人都藏起來了，這些球也不能畫：
+//   12-14 使用者「球怎麼會卡在這裡」＝重播時下一球的發球員已經拿到球，他的狀態一到又把那顆球打開，畫面上多一顆停在半空中的球
+function liveHandBalls() {
+  const L = []; for (const p2 of NET.peers.values()) if (p2.ball) L.push(p2.ball);
+  for (const a of VM.ai.values()) if (a._toss) L.push(a._toss);
+  if (TP.ball) L.push(TP.ball); return L.filter((m) => m.visible);
+}
 function renderScene() {
   if (renderer.getContext().isContextLost()) return;   /* 12-10 被收回時不畫（重播錄影、拍照也走這裡） */
   const rp = RP.on, hv = hands.visible, held = walk.hold && walk.hold.parent === camera ? walk.hold : null, bv = held && held.visible;
-  if (rp) { hands.visible = false; if (held) held.visible = false; }
-  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); if (!rp && typeof smashCam === 'function') smashCam(true); composer.render(); pinPrograms(); finishPrograms(); } finally { if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
+  const lb = rp ? liveHandBalls() : null; if (rp) { hands.visible = false; if (held) held.visible = false; for (const m of lb) m.visible = false; }
+  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); if (!rp && typeof smashCam === 'function') smashCam(true); composer.render(); pinPrograms(); finishPrograms(); } finally { if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
 }
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
@@ -20351,7 +20358,7 @@ function vmStart(c, sg, mateId, opps = [], seats = null) {
   if (!opps[0]) vmMkAi('ai1', 1, 'AI 對手', '#E5484D', VM.chars.ai1); if (!opps[1]) vmMkAi('ai2', 1, 'AI 對手', '#F76B15', VM.chars.ai2);
   for (const id of [mateId, ...opps]) if (id) VM.names[id] = (NET.peers.get(id) || {}).n || '球友';
   if (seats) {
-    for (const a of VM.ai.values()) { if (typeof fxDrop === 'function') fxDrop(a.av.g); else scene.remove(a.av.g); a.tag.element.remove(); } VM.ai.clear(); VM.names = {};
+    for (const a of VM.ai.values()) { vmAiDrop(a); } VM.ai.clear(); VM.names = {};
     VM.team = seats.map((row,t) => row.map((id,k) => id || `ai${t}${k}`));
     for (const t of [0,1]) for (const [k,id] of VM.team[t].entries()) {
       if (/^ai/.test(id)) vmMkAi(id,t,'AI',t===0?'#30A46C':'#E5484D',null);
@@ -20381,6 +20388,8 @@ function vmMkAi(id, team, name, color, ch, opt) {
   if (bot && Number.isFinite(bot.lv)) a.lv = Math.max(0.6, Math.min(5, bot.lv));
   VM.ai.set(id, a); VM.names[id] = name; return a;
 }
+/* 電腦球員下場：人、名牌、他拋到一半的球一起收（以前漏了球：拋球那 1 秒剛好換回真人或重新開賽，球就永遠停在半空中） */
+function vmAiDrop(a) { vmFxDrop(a.av.g); a.tag.element?.remove?.(); a._toss?.removeFromParent(); }
 function vmStop(silent) {
   if (!silent && ROOM) { if (ROOM.isHost && !netRanked()) ROOM.end(); return; }   /* 積分賽由伺服器打到完，不能由房主結束 */
   VM.netPaused = false;
@@ -20390,7 +20399,7 @@ function vmStop(silent) {
   VM.watchFrames = null; VM.watchBall = null; VM.watchOffset = null;
   vbTrailClear();
   if (VM.host && NET.on && !silent) NET.tx.publish('vm', { e: 'end' });
-  for (const a of VM.ai.values()) { if (typeof fxDrop === 'function') fxDrop(a.av.g); else scene.remove(a.av.g); a.tag.element.remove(); }
+  for (const a of VM.ai.values()) { vmAiDrop(a); }
   VM.ai.clear(); VM.on = false; VM.host = false; VM.phase = 'idle'; VM.six = false; peerTagsAll();
   $('vm-hud').hidden = true; $('walk-ui').classList.remove('vm');
   if (!$('rk-menu').hidden && $('rk-menu').querySelector('[data-vm]')) $('rk-menu').hidden = true;
@@ -21449,7 +21458,7 @@ function vmUnsubAi(id, name, p) {
   if (typeof id !== 'string') return;
   if (id === vmMe()) { VM.subMe = false; clearTimeout(VM.backT); VM.backSpot = Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? { p, at: performance.now() } : null; return; }   // 代打的電腦剛剛站的位置（球場座標）：重新開賽後站回那裡
   const a = VM.ai.get(id); if (!a) return;
-  if (typeof fxDrop === 'function') fxDrop(a.av.g); else scene.remove(a.av.g); a.tag.element?.remove?.(); VM.ai.delete(id);
+  vmAiDrop(a); VM.ai.delete(id);
   if (typeof name === 'string' && name) VM.names[id] = name.slice(0, 24);
   peerTagsAll(); vmSay(`${VM.names[id] || '球友'} 回來了`, '', 2500);
 }

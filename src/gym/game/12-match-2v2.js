@@ -101,7 +101,7 @@ function vmStart(c, sg, mateId, opps = [], seats = null) {
   if (!opps[0]) vmMkAi('ai1', 1, 'AI 對手', '#E5484D', VM.chars.ai1); if (!opps[1]) vmMkAi('ai2', 1, 'AI 對手', '#F76B15', VM.chars.ai2);
   for (const id of [mateId, ...opps]) if (id) VM.names[id] = (NET.peers.get(id) || {}).n || '球友';
   if (seats) {
-    for (const a of VM.ai.values()) { if (typeof fxDrop === 'function') fxDrop(a.av.g); else scene.remove(a.av.g); a.tag.element.remove(); } VM.ai.clear(); VM.names = {};
+    for (const a of VM.ai.values()) { vmAiDrop(a); } VM.ai.clear(); VM.names = {};
     VM.team = seats.map((row,t) => row.map((id,k) => id || `ai${t}${k}`));
     for (const t of [0,1]) for (const [k,id] of VM.team[t].entries()) {
       if (/^ai/.test(id)) vmMkAi(id,t,'AI',t===0?'#30A46C':'#E5484D',null);
@@ -131,6 +131,8 @@ function vmMkAi(id, team, name, color, ch, opt) {
   if (bot && Number.isFinite(bot.lv)) a.lv = Math.max(0.6, Math.min(5, bot.lv));
   VM.ai.set(id, a); VM.names[id] = name; return a;
 }
+/* 電腦球員下場：人、名牌、他拋到一半的球一起收（以前漏了球：拋球那 1 秒剛好換回真人或重新開賽，球就永遠停在半空中） */
+function vmAiDrop(a) { vmFxDrop(a.av.g); a.tag.element?.remove?.(); a._toss?.removeFromParent(); }
 function vmStop(silent) {
   if (!silent && ROOM) { if (ROOM.isHost && !netRanked()) ROOM.end(); return; }   /* 積分賽由伺服器打到完，不能由房主結束 */
   VM.netPaused = false;
@@ -140,7 +142,7 @@ function vmStop(silent) {
   VM.watchFrames = null; VM.watchBall = null; VM.watchOffset = null;
   vbTrailClear();
   if (VM.host && NET.on && !silent) NET.tx.publish('vm', { e: 'end' });
-  for (const a of VM.ai.values()) { if (typeof fxDrop === 'function') fxDrop(a.av.g); else scene.remove(a.av.g); a.tag.element.remove(); }
+  for (const a of VM.ai.values()) { vmAiDrop(a); }
   VM.ai.clear(); VM.on = false; VM.host = false; VM.phase = 'idle'; VM.six = false; peerTagsAll();
   $('vm-hud').hidden = true; $('walk-ui').classList.remove('vm');
   if (!$('rk-menu').hidden && $('rk-menu').querySelector('[data-vm]')) $('rk-menu').hidden = true;
