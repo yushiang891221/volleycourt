@@ -37,7 +37,7 @@ function arenaPath() {
   return out;
 }
 // 離球場越遠、越高越暗；靠近球場的前幾排被場上的光照到
-function arenaLit(off, y) { return 0.02 + 0.1 * Math.exp(-off / 4) + 0.022 * Math.exp(-Math.max(0, y - 6) / 4); }
+function arenaLit(off, y) { return 0.006 + 0.034 * Math.exp(-off / 3) + 0.005 * Math.exp(-Math.max(0, y - 6) / 4); }   // 2026-12-14 使用者：「觀眾席不夠暗」（原本約 3 倍亮）
 // 沿著路線拉出一條帶子：(off0,y0)→(off1,y1)。收集到 B＝{p,c,u,i}
 function arenaBand(B, path, o0, y0, o1, y1, col, o = {}) {
   let s = 0, base = -1;
