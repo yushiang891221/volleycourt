@@ -21373,6 +21373,15 @@ function vmTossBall(a, av, jump, e, dt = 0, spin = jump) {
   else { const h = e - R; a._toss.position.copy(AI_TO.p1).addScaledVector(AI_TO.v, h); a._toss.position.y -= 4.9 * h * h; if (spin) a._toss.rotateOnWorldAxis(TOSS_V.set(-P.dz, 0, P.dx), -dt * TOSS_SPIN); }
   a._tossSp = spin && e > R; a._toss.visible = true;
 }
+// 2026-12-15 使用者：6 對 6 前排電腦貼網準備攔網——我方發球時、球在對面時，網前（1.35 m 內）的前排電腦面向對面、雙手舉在肩前；加入者也看得到（只看位置和球，不用多送訊息）
+function vm6NetReady(a, x, z) {
+  if (!VM.six || vmSmallCount() || a.y > 0 || (VM.phase !== 'serve' && VM.phase !== 'rally') || !vm6Front(a.id)) return false;
+  const [lx] = vmL(x, z), sd = vmSide(a.team); if (lx * sd <= 0 || lx * sd > 1.35) return false;
+  const srv = VM.host ? vmServer() : VM.srvId, ours = !!srv && vmTeamOf(srv) === a.team; if (VM.phase === 'serve') return ours;
+  const b = VM.ball && balls.includes(VM.ball) ? VM.ball : null; if (!b) return false;
+  if (VM.host ? VM.touch.serve : !VM.tc) return ours;   // 發球還在飛：只有發球那隊舉手（不能攔發球，接發球那隊的前排不舉）
+  return Math.sign(vmL(b.m.position.x, b.m.position.z)[0]) === -sd;
+}
 function vmRenderAi(dt) {
   const k = 1 - Math.exp(-dt * 12);
   for (const a of VM.ai.values()) {
@@ -21385,6 +21394,7 @@ function vmRenderAi(dt) {
     const sd = vmSide(a.team), [ax, az] = vmW(0, 0), [bx, bz] = vmW(sd, 0); let ry = Math.atan2(ax - bx, az - bz);
     const bb = VM.ball && balls.includes(VM.ball) ? VM.ball : balls.find((q) => q.room);
     if (bb) { const ddx = bb.m.position.x - x, ddz = bb.m.position.z - z, dd = Math.hypot(ddx, ddz), [blx] = vmL(bb.m.position.x, bb.m.position.z); if (dd > 0.3 && dd < 10 && Math.sign(blx) === sd) ry = Math.atan2(ddx, ddz); }
+    const netR = vm6NetReady(a, x, z); if (netR) ry = Math.atan2(ax - bx, az - bz);   // 準備攔網：面向對面，不回頭看自己隊的發球
     if (a.faceW) ry = Math.atan2(a.faceW.x - x, a.faceW.z - z);   // 擊掌：面向圍起來的中間
     if ((!VM.host || a.swingT > 0 || a.y > 0) && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ry = av.g.rotation.y;   // 12-07 撲救倒地中不轉身（以前趴著還一直轉向球＝在地上原地轉圈）
     let dr = ry - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * Math.min(1, dt * 8);
@@ -21394,7 +21404,7 @@ function vmRenderAi(dt) {
     const P2 = !VM.host ? a.pose : a.swingT > 0 || a.y > 0 ? a.pose : a.appr ? 13 : 0, pr2 = !VM.host ? a.poseT / 0.45 : P2 === 5 ? a._airT / 0.45 : 1 - clamp(a.swingT / (P2 === 4 ? 0.35 : 0.4), 0, 1);
     // AI：只有這一球輪到他接、球正往他那邊來才蹲
     const Pa = VM.poss[a.team], Bl = VM.ball && balls.includes(VM.ball) ? vmBallL(VM.ball) : null, expect = VM.phase === 'rally' && Pa && ((Pa.passer === a.id && Pa.stage === 0 && Bl && Math.sign(Bl.vx) === vmSide(a.team)) || (VM.six && Pa.stage === 2 && Pa.attacker && Pa.attacker !== a.id && Pa.setter !== a.id && VM.touch.team === a.team));   // 6 對 6：隊友攻擊時，cover 的人蹲低準備救球
-    let pz = P2 ? avPoseOf(P2, pr2) : a.blk ? AVP.blockReady : expect ? AVP.ready : AVP.idle, kk = P2 === 4 ? 0.5 : k;
+    let pz = P2 ? avPoseOf(P2, pr2) : a.blk || netR ? AVP.blockReady : expect ? AVP.ready : AVP.idle, kk = P2 === 4 ? 0.5 : k;
     // 碰球前先擺好手（2026-11-20 使用者：舉球的手還沒舉起來球就出去了）：AI 碰到球那一格才切動作，手是球走了才舉。
     //   這一球輪到他舉／接、球再 ANTIC.lead 秒就到碰球高度 → 先把手擺到位（舉球＝雙手舉到額頭上方等球、接球＝前臂平台）。只改畫面、不加連線訊息。
     a.antic = 0;

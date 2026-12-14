@@ -278,6 +278,17 @@ export function createAi(G) {
     }
     const cover = (p) => { for (const t of T) { const e = Math.hypot(t.x - p.x, t.z - p.z); if (e < R) t.w *= e / R; } };
     for (const q of fixed) cover(q);
+    // 後排舉球員先挑：只在 1 號位裡面找最好的點（離網 5.5～8 m、右邊），其他人再補剩下的空位——以前照誰近誰去，常被派去別的地方、1 號位沒人
+    const map = {}, sIdx = ais.findIndex((o) => vm6BackS(team, o.id));
+    if (sIdx >= 0) {
+      let best = null;
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) {
+        const px = sd * (5.5 + i * 0.5), pz = sd * -(1.75 + j * 0.45); let s = 0;
+        for (const t of T) { const ex = t.x - px, ez = t.z - pz, e2 = ex * ex + ez * ez; if (e2 < R * R) s += t.w * (1 - Math.sqrt(e2) / R); }
+        if (!best || s > best.s) best = { x: px, z: pz, s };
+      }
+      map[ais[sIdx].id] = { x: best.x, z: best.z }; cover(best); ais.splice(sIdx, 1);
+    }
     const picks = [];
     for (let n = 0; n < ais.length; n++) {
       let best = null;
@@ -288,7 +299,7 @@ export function createAi(G) {
       }
       picks.push(best); cover(best);
     }
-    const map = {}; let rest = ais.slice();
+    let rest = ais.slice();
     while (rest.length) {   // 每次挑人跟點最近的一組配對（不會兩個人交叉跑）
       let b = null; for (const o of rest) for (const p of picks) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (!b || d < b.d) b = { o, p, d }; }
       map[b.o.id] = { x: b.p.x, z: b.p.z }; rest = rest.filter((o) => o !== b.o); picks.splice(picks.indexOf(b.p), 1);
@@ -711,6 +722,13 @@ export function createAi(G) {
     return null;
   }
   function vmAiFree(a, sd) { const g = vmPickGap(a, sd, 5.5, 8.2, 3.6); vmAiTouch(a, Math.abs(g.tx) * -sd, g.tz, G.BALL_R, 1.45, 0.8, 'bump', 3); }
+  // 2026-12-15 使用者：「6vs6 的時候讓前排電腦一開始就會去靠網準備攔網（我方發球時）」
+  //   以前發球時站離網 2.2 m、發完還在 2 m，對面要打了才上網；改成我方發球的這一球，從站位到對面打過來為止前排電腦都貼著網（0.9 m）。
+  //   自己隊碰過球以後（接起來、攔到）照原本的站位，退出來準備進攻、顧吊球
+  const V6_NETD = 0.9;
+  function vm6SrvNet(team, id) { const V = G.VM; return team === V.srvTeam && V.srvBk !== V.srvSeq && V.ai.has(id) && G.vm6Front(id); }
+  // 2026-12-15 使用者：「電腦舉球如果在後排會守好 1 號位的防守區域」：後排的電腦舉球員（照位置站的打法才有專職舉球）
+  function vm6BackS(team, id) { const V = G.VM; return !!V.six && !G.vmSmallCount() && V.tactics !== 'rotation' && V.ai.has(id) && V.role[id] === 'S' && !G.vm6Front(id); }
   function vm6Spot(team, id, mode) {
     if (G.vmSmallCount() > 1 && mode === 'attack') { const k = Math.max(0, G.vm6Idx(id)), z = CourtFormations.get(G.vmSmallCount())[k], P = G.VM.poss[team]; if (P && P.setter === id) return G.vm6P(team, 0.9, -1.0); return z.front ? G.vm6P(team, 3.6, G.clamp(z.L, -3.4, 3.4)) : G.vm6P(team, 6.3, G.clamp(z.L, -3.2, 3.2)); }   // 小人數：舉球的人到舉球點，前排退到 3.6 m、後排退到 6.3 m 準備攻擊
     if (G.vmSmallCount()) { const k = G.vm6Idx(id); return mode === "serve" && team === G.VM.srvTeam && k === 0 ? G.vm6P(team,9.8,G.vmSmallCount() === 1 ? 0 : CourtFormations.get(G.vmSmallCount())[0].L) : G.vm6P(team,...CourtFormations.home(G.vmSmallCount(),Math.max(0,k))); } // WEB003B
@@ -718,12 +736,12 @@ export function createAi(G) {
     const k = G.vm6Idx(id), r = G.VM.role[id], front = k >= 1 && k <= 3;
     if (k < 0) return G.vm6P(team, 6, 0);
     if (G.VM.tactics === 'rotation') {
-      if (mode === 'serve') return G.vm6P(team, ...(team === G.VM.srvTeam && k === 0 ? [9.8,-2.2] : G.V6_BASE[k]));
+      if (mode === 'serve') return G.vm6P(team, ...(team === G.VM.srvTeam && k === 0 ? [9.8,-2.2] : vm6SrvNet(team, id) ? [V6_NETD, G.V6_BASE[k][1]] : G.V6_BASE[k]));
       if (mode === 'attack' && G.VM.poss[team]?.setter === id) return G.vm6P(team,.9,0);
-      return G.vm6P(team, front ? (mode === 'attack' ? 3.8 : mode === 'cover' ? 3.4 : 1.8) : 6.8, G.V6_BASE[k][1]);
+      return G.vm6P(team, front ? (mode === 'attack' ? 3.8 : mode === 'cover' ? 3.4 : vm6SrvNet(team, id) ? V6_NETD : 1.8) : 6.8, G.V6_BASE[k][1]);
     }
     if (mode === 'serve') {
-      if (team === G.VM.srvTeam) return k === 0 ? G.vm6P(team, 9.8, -2.2) : G.vm6P(team, ...G.V6_BASE[k]);
+      if (team === G.VM.srvTeam) return k === 0 ? G.vm6P(team, 9.8, -2.2) : vm6SrvNet(team, id) ? G.vm6P(team, V6_NETD, G.V6_BASE[k][1]) : G.vm6P(team, ...G.V6_BASE[k]);
       return vm6RecvForm(team)[id] || G.vm6P(team, ...G.V6_BASE[k]);
     }
     if (mode === 'attack') {   // 舉球員到舉球點；前排攻擊手退到助跑起點（主攻左、中間手在舉球員旁、舉對右）；後排主攻準備後排攻擊；其他人補位
@@ -734,7 +752,7 @@ export function createAi(G) {
       return r === 'MB' ? G.vm6P(team, 5.4, 2.4) : G.vm6P(team, 5.4, -2.4);
     }
     // 防守：前排照專長站（主攻左、中間手中、舉對或前排的舉球員右）；後排：主攻中後、中間手左後、舉球員和舉對右後
-    if (front) { const L = r === 'OH' ? 3 : r === 'MB' ? 0 : -3; return G.vm6P(team, mode === 'cover' && r !== 'MB' ? 3.4 : r === 'MB' ? 1.2 : 2.0, L); }
+    if (front) { const L = r === 'OH' ? 3 : r === 'MB' ? 0 : -3; return G.vm6P(team, mode === 'cover' && r !== 'MB' ? 3.4 : vm6SrvNet(team, id) ? V6_NETD : r === 'MB' ? 1.2 : 2.0, L); }
     return r === 'S' ? G.vm6P(team, 6.6, -2.6) : r === 'OH' ? G.vm6P(team, 7.6, 0) : r === 'MB' ? G.vm6P(team, 6.9, 2.8) : G.vm6P(team, 6.9, -2.8);
   }
   function vm6RecvForm(team) {
@@ -768,10 +786,11 @@ export function createAi(G) {
   
     if (G.VM.poss[team]) return G.VM.poss[team];
     const p = G.vmPredL(B, 0.9); if (!p) return null;
+    const sd1 = G.vmSide(team), s1 = !G.VM.touch.serve && G.VM.touch.team !== team && p.x * sd1 > 4.5 && p.z / sd1 < -1.2;   // 12-15 對面打到 1 號位的球：後排電腦舉球員要自己接（平常他盡量不接第一球），接了換舉對舉
     let best = null;
     for (const id of G.VM.team[team]) {
       const a = G.VM.ai.get(id), q = a ? { x: a.x, z: a.z } : G.vmPos(id); if (!q) continue;
-      const r = G.VM.role[id], dq = Math.hypot(q.x - p.x, q.z - p.z), cost = dq + (r === 'S' && dq > 1.3 ? 3 : 0) + (G.vm6Front(id) && (r === 'MB' || r === 'OPP') ? 1.2 : 0) + (a && (a.blk || a.y > 0.05) ? 6 : 0);
+      const r = G.VM.role[id], dq = Math.hypot(q.x - p.x, q.z - p.z), cost = dq + (r === 'S' && dq > 1.3 && !(s1 && vm6BackS(team, id)) ? 3 : 0) + (G.vm6Front(id) && (r === 'MB' || r === 'OPP') ? 1.2 : 0) + (a && (a.blk || a.y > 0.05) ? 6 : 0);
       if (!best || cost < best.cost) best = { id, cost };
     }
     if (!best) return null;
@@ -866,6 +885,7 @@ export function createAi(G) {
     if (G.vmSmallCount() === 1) { vmSoloBrain(a,sd,b,live); return; } // WEB003B
   
     if (!live) return;
+    if (G.VM.touch.team === G.VM.srvTeam && !G.VM.touch.serve) G.VM.srvBk = G.VM.srvSeq;   // 發球那隊自己碰過球了：前排不用再一直貼網（vm6SrvNet）
     if (vmAiBlock(a, sd, b)) return;
     const B = G.vmBallL(b), onMine = Math.sign(B.x) === sd, land = G.vmPredL(B, G.BALL_R);
     const sent = G.VM.touch.n >= 3 || b.lk === 'spike' || b.lk === 'tip' || b.lk === 'hit';   // 已經打過去了（第三下、攻擊）；舉球再快也還是自己的球
