@@ -1136,9 +1136,9 @@ function mapSandSfx(ac, kind, q, vol, pan) {
   const thump = (f, dur, peak) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + dur); g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.02); };
   const p = Math.min(1.3, q);
   if (kind === 'floor') { noise(0.2, 'lowpass', 1000, 0.7, 1.4 * p); noise(0.3, 'bandpass', 2600, 0.8, 0.4 * p, t + 0.01, 1100); thump(85, 0.1, 1.0 * p); }   // 悶悶的「噗」＋沙灑開的沙沙
-  else if (kind === 'land') { noise(0.16, 'lowpass', 800, 0.7, 0.9); noise(0.2, 'bandpass', 2000, 0.9, 0.25, t + 0.01, 900); thump(60, 0.09, 0.6); }
+  else if (kind === 'land') { noise(0.22, 'bandpass', 1900, 0.8, 0.8, t, 800); noise(0.14, 'lowpass', 800, 0.7, 0.5); }   // 12-14 使用者：只要沙子的聲音、大一點，不要後面那聲悶悶的
   else if (kind === 'squeak') noise(0.1, 'bandpass', 1700 + fxRandom() * 600, 1.1, 0.1 * p, t, 900);
-  else if (kind === 'step') { noise(0.11, 'bandpass', 1300 + fxRandom() * 700, 0.9, 0.3 * p, t, 650); noise(0.07, 'lowpass', 450, 0.7, 0.25 * p); }
+  else if (kind === 'step') { noise(0.13, 'bandpass', 1200 * (0.9 + fxRandom() * 0.2), 0.7, 0.5 * p, t, 520); noise(0.09, 'lowpass', 400, 0.7, 0.55 * p); }   // 12-14 使用者選 1、再大聲一點
   else if (kind === 'slide') { noise(0.5, 'bandpass', 1800, 0.8, 0.25, t, 500); noise(0.18, 'lowpass', 500, 0.7, 0.4); thump(65, 0.08, 0.3); }
   return true;
 }

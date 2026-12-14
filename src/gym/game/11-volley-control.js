@@ -622,6 +622,40 @@ function sfxRec(ac, dry, kind, gain, rate = 1, at = ac.currentTime + 0.004) {
   const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = list[Math.floor(fxRandom() * list.length)]; s.playbackRate.value = rate * (0.96 + fxRandom() * 0.08); g.gain.value = gain;
   s.connect(g).connect(dry); s.start(at); return true;
 }
+// 擊球、落地的聲音：室內（in）和室外沙灘（out）各一套，2026-12-14 使用者一個一個聽過選的。
+//   都是原本的錄音，只加重低頻；室內有球館回音，室外沒有回音、尾巴很快收掉。沙灘的踩沙、落地在 mapSandSfx（03-z-map-scene.js）
+//   r 錄音 [哪一段, 音量, 音高, 晚幾秒]、low 低頻 [頻率, 多長, 多大, 從幾倍往下滑]、cut 收尾 [撐多久, 收多快]、lp 濾掉高音、slap 拍擊、echo 回音倍數、pow 越用力越大聲
+const SFX_MIX = {
+  in: {
+    spike: { r: [['spike', 1.7, 0.9]], low: [[62, 0.18, 2.1, 1.9], [135, 0.065, 0.8]], slap: 0.7, echo: 2.4, pow: 1 },
+    hit: { r: [['spike', 1.15, 0.97]], low: [[66, 0.1, 1.0, 1.8], [140, 0.05, 0.5]], echo: 1.7 },   // 站著打：扣球的輕一點版
+    serve: { r: [['serve', 1.25, 0.94]], low: [[68, 0.13, 1.45, 1.8], [145, 0.055, 0.6]], echo: 2.2 },
+    block: { r: [['spike', 1.3, 0.9], ['bump', 0.75, 1, 0.012]], low: [[70, 0.13, 1.35, 1.7], [150, 0.055, 0.6]], echo: 2.1 },   // 兩隻手一前一後
+    bump: { r: [['bump', 1.15, 1]], low: [[80, 0.095, 0.9, 1.5], [170, 0.045, 0.55]], echo: 2.3 },
+    set: { r: [['set', 0.95, 1], ['set', 0.56, 1.06, 0.022]], low: [[105, 0.042, 0.3, 1.4], [200, 0.026, 0.28]], echo: 1.8 },   // 「啵啵」：手指碰兩下的短音
+    land: { r: [['floor', 0.4, 0.6]], lp: 1200, cut: [0.03, 0.03], low: [[85, 0.045, 0.35, 1.4]] },
+  },
+  out: {
+    spike: { r: [['spike', 1.55, 0.92]], cut: [0.05, 0.045], low: [[62, 0.085, 1.0, 1.9], [135, 0.05, 0.65]], slap: 0.65, pow: 1 },
+    hit: { r: [['spike', 1.1, 0.98]], cut: [0.04, 0.035], low: [[66, 0.06, 0.55, 1.8], [140, 0.04, 0.35]] },
+    serve: { r: [['serve', 1.12, 0.97]], cut: [0.04, 0.035], low: [[74, 0.065, 0.8, 1.6], [150, 0.035, 0.35]] },
+    block: { r: [['spike', 1.0, 0.96], ['bump', 0.5, 1, 0.012]], cut: [0.04, 0.035], low: [[78, 0.045, 0.45, 1.5]] },
+    bump: { r: [['bump', 1.05, 1]], cut: [0.035, 0.03], low: [[85, 0.05, 0.5, 1.4], [170, 0.03, 0.3]] },
+    set: { r: [['set', 1.05, 0.95], ['set', 0.62, 1, 0.024]], cut: [0.04, 0.035], low: [[102, 0.04, 0.36, 1.4], [190, 0.025, 0.3]] },
+  },
+};
+// 照表放一段；錄音還沒載好回傳 false（改用下面的合成聲）
+function sfxMix(ac, M, o) {
+  if (!SFX.rec || M.r.some(([n]) => !(SFX.rec[n] || []).length)) return false;
+  const k = M.pow ? 0.6 + 0.4 * Math.min(1, o.p) : 1; let to = o.dry;
+  if (M.lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = M.lp; f.connect(to); to = f; }
+  if (M.cut) { const g = ac.createGain(); g.gain.setValueAtTime(1, o.t); g.gain.setTargetAtTime(0, o.t + M.cut[0], M.cut[1]); g.connect(to); to = g; }
+  for (const [n, v, rate, d] of M.r) sfxRec(ac, to, n, v * k, rate, o.t + (d || 0));
+  if (M.echo) o.send.gain.value *= M.echo;
+  if (M.slap) o.slap(M.slap * k * o.A(), Math.min(1, o.p));
+  for (const [f, dec, g, glide] of M.low || []) o.ring(f * o.J(), dec, g * k, 'sine', o.t, glide || 1);
+  return true;
+}
 function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
   if (!SFX.recLoading) sfxLoad();
   if (mapSandSfx(ac, kind, q, vol, pan)) return;   /* 沙灘地圖：砸沙、踩沙的聲音取代木地板（03-z-map-scene.js） */
@@ -641,19 +675,11 @@ function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
   const p = clamp(q, 0, 1.3);
   // 照錄音校正好的合成聲；還沒做好（第一下）才用簡易版
   const R = (k, g, rate, at) => sfxRec(ac, dry, k, g, rate, at);
+  const env = MAPX.kind === 'beach' ? 'out' : 'in', M = SFX_MIX[env][kind];
+  if (env === 'out') send.gain.value *= 0.12;   // 室外：沒有球館的回音
+  if (M && sfxMix(ac, M, { dry, send, ring, slap, A, J, p, t })) return;
   switch (kind) {
-    case 'spike': {   // 沉重、渾厚的擊球。2026-12-06 使用者要更大聲、更重、更有扣下去的感覺：錄音放大、音高壓低一點，再疊一層手掌爆擊＋往下沉的低頻「轟」
-      const k = 0.6 + 0.4 * Math.min(1, p);
-      // 2026-12-14 使用者先選「2」、上線後改成最重的「3」：同一段錄音、同樣做法，效果加重——低頻「轟」0.75→2.1 而且拖更久、球館回音 2.4 倍，錄音和拍擊只多一點（不要多出「啪」）
-      if (R('spike', 1.7 * k, 0.9)) { send.gain.value *= 2.4; slap(0.7 * k * A(), Math.min(1, p)); ring(62 * J(), 0.18, 2.1 * k, 'sine', t, 1.9); ring(135 * J(), 0.065, 0.8 * k); return; }
-      break;
-    }
-    case 'serve': if (R('serve', 0.9, 1)) return; break;
-    case 'hit': if (R('spike', 0.7, 1.05)) return; break;
     case 'tip': if (R('set', 0.8, 0.95)) return; break;
-    case 'block': if (R('spike', 0.85, 0.9)) { R('bump', 0.45, 1, t + 0.012); return; } break;   // 兩隻手一前一後
-    case 'bump': if (R('bump', 0.85, 1)) return; break;
-    case 'set': if (R('set', 0.75, 1)) { R('set', 0.45, 1.06, t + 0.022); return; } break;   // 「啵啵」：手指碰兩下的短音
     case 'floor': if (R('floor', 0.3 + 0.7 * Math.min(1, p), 1)) return; break;
     case 'net': if (R('net', 0.45 + 0.55 * Math.min(1, p), 1)) return; break;
     case 'tape': if (R('net', 0.55, 1.05)) return; break;
