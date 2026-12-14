@@ -5,8 +5,10 @@
 //   鏡頭：跟在身後，方向固定朝網子，不追球、不換位置；高球只慢慢退後一點
 var OK1 = { av: [0, 0], srv: null, ph: null, pr: null, yaw: 0, off: 0, sv: 0, cam: null, autoD: 0, key: '', fb: null };
 const OK_CAP = 0.84, OK_RUN = 2.6, OK_GOOD = 0.1, OK_LEAD = 0.28;   // 品質上限（0.88 以上才算完美）、自動跑位每秒最多幾公尺（＝自己走路；衝刺 4.9）、早晚幾秒內算準、接球舉球要比碰到球早幾秒按（留時間滑方向；重扣來得快只早 0.1 秒）
+// 12-14 使用者：正式站先換回原本的五顆鍵，新操作只在測試站（和本機）試；要開放＝這裡和 js/settings.js 的 OK_OPEN 一起改成 true
+var OK_OPEN = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 function okOn() {
-  if (!PHONE_VIEW || !OK1 || VBSettings.values.oneKey === false || !walk.on || window.__rkOn || RP.on || LOBBY_MODE || window.VBTutorial?.active || TUT_COACH.drill) return false;
+  if (!OK_OPEN || !PHONE_VIEW || !OK1 || VBSettings.values.oneKey === false || !walk.on || window.__rkOn || RP.on || LOBBY_MODE || window.VBTutorial?.active || TUT_COACH.drill) return false;
   return !!VM.on && !!VM.c && !roomSpectator() && vmTeamOf(vmMe()) >= 0;   // 只在比賽裡；陪練要撿球、拋球，一顆鍵不夠，照舊五顆
 }
 function okCam() { return okOn() && tpActive() && !walk.sit; }   // 遠鏡頭：簡單操作＋第三人稱
