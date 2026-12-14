@@ -234,6 +234,7 @@ const HANDS = {
   fpspike: { fs: [0.1, 0.01, -0.07, -0.15], fc: [[-0.32, 0.0, 0.0], [-0.34, 0.0, 0.0], [-0.33, 0.01, 0.01], [-0.31, 0.02, 0.02]], thumb: [0.0, 0.02], tspread: -0.05 },
   fpopen: { fs: [0.07, 0.01, -0.05, -0.12], fc: [[-0.16, 0.08, 0.06], [-0.2, 0.1, 0.07], [-0.17, 0.12, 0.08], [-0.12, 0.14, 0.1]], thumb: [0.0, 0.08], tspread: 0.0 },
   relax: { curl: [0.34, 0.42, 0.28], spread: 0.02, thumb: [0.15, 0.2], tspread: 0.1 },
+  hi5: { flat: [0.1, 0.02, -0.06, -0.15] },   // 擊掌（12-14 使用者「手指不能彎不然會穿模」）：五根手指都打直、跟手掌同一個平面；數字＝每根往旁邊張開多少
   grip: { curl: [1.25, 1.35, 0.8], spread: -0.04, thumb: [0.3, 0.3], tspread: 0 },   // 握拳握住東西（道具模式的平底鍋柄）
 };
 const FINGER_BONES = s => [...FINGERS.flatMap(f => [1, 2, 3].map(i => `${f}_0${i}_${s}`)), ...[1, 2, 3].map(i => `thumb_0${i}_${s}`)];
@@ -241,6 +242,12 @@ function poseHand(B, s, P) {
   const h = wpos(B['hand_' + s]), fd = wpos(B['middle_01_' + s]).sub(h).normalize(), across = wpos(B['index_01_' + s]).sub(wpos(B['pinky_01_' + s])).normalize();
   const n = new THREE.Vector3().crossVectors(fd, across).normalize(); if (n.dot(wpos(B['thumb_02_' + s]).sub(h)) < 0) n.negate();
   const k = Math.sign(new THREE.Vector3().crossVectors(n, fd).dot(across)) || 1, spreadOf = { index: 1, middle: 0, ring: -0.6, pinky: -1.2 };
+  if (P.flat) {   // 每一節都對準手掌平面上的方向（不靠彎曲角度：模型原本的手指就有點彎，角度設 0 也不是直的）
+    const aim = (names, dir) => names.forEach((m, i) => { const b = B[m + '_' + s], c = B[names[Math.min(i + 1, 2)] + '_' + s]; b.updateMatrixWorld(true);
+      const q = b.getWorldQuaternion(new THREE.Quaternion()), cur = c.position.clone().normalize().applyQuaternion(q); setWorldQ(b, new THREE.Quaternion().setFromUnitVectors(cur, dir).multiply(q)); });   // 最後一節沒有下一個關節，用自己那一節的長軸
+    FINGERS.forEach((f, i) => aim([1, 2, 3].map(j => `${f}_0${j}`), fd.clone().multiplyScalar(Math.cos(P.flat[i])).addScaledVector(across, Math.sin(P.flat[i])).normalize()));
+    aim([1, 2, 3].map(j => `thumb_0${j}`), fd.clone().multiplyScalar(0.72).addScaledVector(across, 0.69).addScaledVector(n, -0.05).normalize()); return;
+  }
   for (const f of FINGERS) {
     const fi = FINGERS.indexOf(f), b1 = B[`${f}_01_${s}`]; rotWorld(b1, n, k * (P.fs ? P.fs[fi] : P.spread * spreadOf[f]));   /* fs／fc＝每根手指自己的張開、彎曲（第一人稱離得近，每根都一樣會像假手） */
     const axis = new THREE.Vector3().crossVectors(wpos(B[`${f}_02_${s}`]).sub(wpos(b1)).normalize(), n).normalize();
@@ -1581,7 +1588,7 @@ export function driveReal(av, dt) {
   }
   // 4a2. 攔網、扣球的手掌朝前（2026-11-25 使用者：攔網兩手掌朝內對著彼此、揮臂手掌朝左；要朝網子／朝球）
   //   照身體面對的方向（不跟著上身轉）；手臂舉越高越照這個方向，手放下來就照姿勢本身
-  { const face = tk === 'block' ? { l: 1, r: 1 } : tk === 'spike' ? (av.left ? { l: 1 } : { r: 1 }) : null, fw = R.faceW = (R.faceW || 0) + ((face ? 1 : 0) - (R.faceW || 0)) * Math.min(1, dt * 14);
+  { const face = tk === 'block' ? { l: 1, r: 1 } : tk === 'spike' ? (av.left ? { l: 1 } : { r: 1 }) : av._palm ? { l: 1, r: 1 } /* 擊掌：舉手等的時候掌心就朝前 */ : null, fw = R.faceW = (R.faceW || 0) + ((face ? 1 : 0) - (R.faceW || 0)) * Math.min(1, dt * 14);
     if (fw > 0.01 && (face || R.faceLast)) { if (face) R.faceLast = face; const F0 = R.faceLast;
       const gq2 = av.g.getWorldQuaternion(new THREE.Quaternion());
       for (const sd of ['l', 'r']) { if (!F0[sd]) continue;
@@ -1634,6 +1641,7 @@ export function driveReal(av, dt) {
   mocapStep(av, R, dt);   // 一般姿勢移動時改用真人動捕（2026-12-09）
   actStep(av, R, dt, (na) => { root.updateMatrixWorld(true); return lowest(R, ds, na); }, (w, D, fy, bf, F0, sgn) => diveBump(R, root, w, D, av, fy, bf, F0, sgn));   // 撲救改用真人動捕（12-09）
   tossOnBall(av, R, dt, ds);
+  hi5OnHand(av, R, ds);
   spikeOnBall(av, R, dt, ds, gs, jy);   // 貼地、網子推開之後才伸手（之前伸好手，貼地把人往下移，手就離開球）
   bumpOnBall(av, R, dt);
   halfHips(B);
@@ -1687,6 +1695,23 @@ function tossOnBall(av, R, dt, ds) {
     const Rr = R.T.handRest && R.T.handRest[sd]; if (!Rr) { setWorldQ(ha, hq); continue; }
     const mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
     setWorldQ(ha, hq.slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), T0.w));
+  }
+}
+// 2026-12-14 使用者「擊掌要手掌對手掌」：兩手各自貼到跟對方約好的那一點（av._hi5＝07-net.js emoHi5Hands：p＝兩個人的手掌碰在一起的點、n＝掌心朝哪邊），手指朝上。只動畫面
+function hi5OnHand(av, R, ds) {
+  const H = av._hi5, B = R.B; if (!H || !(H.w > 0.01) || !B.hand_l || !R.T.handRest) return;
+  for (const sd of ['l', 'r']) {
+    const t = H[sd]; if (!t) continue; const n0 = t.n.clone().normalize(), f = V(0, 1, 0).addScaledVector(n0, 0.12 - n0.y).normalize(), th = V(0, 0, 0).crossVectors(n0, f).multiplyScalar(sd === 'l' ? 1 : -1), n = n0.clone().addScaledVector(th, 0.11).addScaledVector(f, -n0.dot(f)).normalize();   // 手掌根部比手指厚 → 手指往對方斜約 7 度、小指那側再往前 6 度，整隻手才會平平貼住、不穿過去
+    const up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = wpos(up), hq = ha.getWorldQuaternion(new THREE.Quaternion()), q0 = [up.quaternion.clone(), lo.quaternion.clone()];
+    const W = t.p.clone().addScaledVector(n0, -(0.028 * ds + (H.back || 0))).addScaledVector(f, -0.085 * ds);   // 手腕：掌心那一面剛好在約好的點上
+    // 12-14 使用者「手掌一定在最外面、手肘不會超過前臂，手肘至少 90 度」：手肘在下面、靠身體那側；離肩膀太近就把手往外推，手肘不會折到 100 度以下
+    const a = S.distanceTo(wpos(lo)), b = wpos(lo).distanceTo(wpos(ha)), dm = Math.sqrt(a * a + b * b - 2 * a * b * Math.cos(1.75)), d = W.clone().sub(S), h = Math.hypot(d.x, d.z);
+    if (d.length() < dm) { const hh = Math.sqrt(Math.max(0, dm * dm - d.y * d.y)), o = h > 0.05 ? V(d.x / h, 0, d.z / h) : n.clone().setY(0).normalize(); W.x = S.x + o.x * hh; W.z = S.z + o.z * hh; }
+    ikArm(B, sd, W, S.clone().addScaledVector(n, -0.12).add(V(0, -0.5, 0)));
+    up.quaternion.slerpQuaternions(q0[0], up.quaternion.clone(), H.w); lo.quaternion.slerpQuaternions(q0[1], lo.quaternion.clone(), H.w); up.updateMatrixWorld(true);
+    const Rr = R.T.handRest[sd], mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
+    setWorldQ(ha, hq.slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), H.w));
+    const fq = R.T.hands.hi5[sd]; FINGER_BONES(sd).forEach((m, j) => B[m].quaternion.slerp(fq[j], H.w)); ha.updateMatrixWorld(true);   // 手指打直
   }
 }
 function bumpOnBall(av, R, dt) {

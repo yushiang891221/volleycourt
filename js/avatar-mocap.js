@@ -104,7 +104,7 @@ export function mocapStep(av, R, dt) {
   for (const [k, w] of parts) { const M = CL[k].M; for (let i = 0; i < M.length; i += 4) { const s2 = accM[i] * M[i] + accM[i + 1] * M[i + 1] + accM[i + 2] * M[i + 2] + accM[i + 3] * M[i + 3] < 0 ? -w : w; accM[i] += M[i] * s2; accM[i + 1] += M[i + 1] * s2; accM[i + 2] += M[i + 2] * s2; accM[i + 3] += M[i + 3] * s2; } }
   // 手臂沒在做事（一般姿勢、沒碰球）才跟著擺
   const arm = av._b ? av._b.arm : 1, aw = clamp01((arm - 0.45) / 0.45) * (av._tk ? 0 : 1);
-  st.aw += (aw - st.aw) * Math.min(1, dt * 10);
+  st.aw += (aw - st.aw) * Math.min(1, dt * (av._swg && aw < st.aw ? 45 : 10));   // 12-14 使用者「擺臂手臂折太多了」：扣球擺臂一開始就放掉跑步的手臂（以前 0.1 秒才淡掉，整個往後擺的過程手肘都還是跑步的彎度）
   // 套到骨頭：先記下目前（公仔＋腳步程式）的世界方向，再從骨盆往下一根根轉過去（沒套的也要寫回，不然被上一節帶著轉）
   // 22 根是一條條直接相連的鏈（骨盆的上一層是 Root）→ 世界方向用乘的算，不用每根都更新整副骨架（以前一人一格 0.13 ms）
   const bones = DATA.bones, cur = st.cur, nw = st.nw || (st.nw = bones.map(() => new THREE.Quaternion()));

@@ -134,7 +134,9 @@ export function createAi(G) {
     { const v0 = Math.hypot(a.vx, a.vz); const c = G.staCfg(); if (v0 > 3.6 && a.y <= 0 && !(a.dashT > G.VM.t)) a.sta = Math.max(0, (a.sta ?? 1) - G.staCost('sprint', a.id) * 0.6 * dt); else a.sta = Math.min(1, (a.sta ?? 1) + ((G.VM.phase === 'rally' ? (v0 < 0.5 ? c.regStill : c.regMove) : c.regDead) / 100) * dt); }   // AI 體力：全速跑會耗、停下來慢慢回
     const dashK = a.dashT > G.VM.t ? 1.35 : 1;   // 道具模式衝刺鞋（a.dashT＝穿到什麼時候，07-z-fun-items2／server host.mjs 設）：跑快 35%、不耗體力
     const spMax = aiLv(a).speed * dashK * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1));   // 累了跑比較慢
+    const hi = a.hi5To && !live && !downNow ? [a.tx, a.tz] : null; if (hi) { a.tx = a.hi5To.x; a.tz = a.hi5To.z; }   // 擊掌：跑到隊友旁邊（07-net.js emoAiTo）；原本要站的位置留著，擊完掌自己跑回去
     const nav = vmAvoidBodies(a, vmExtNav(a, sd, vmAiYieldRoute(a))), x0 = a.x * sd;
+    if (hi) [a.tx, a.tz] = hi;
     const dx = nav.x - a.x, dz = nav.z - a.z, d = Math.hypot(dx, dz), sp = d > 0.05 ? (a.run ? Math.max(spMax, 4.8 * dashK * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1))) : Math.min(spMax, d * 5)) : 0, kk = 1 - Math.exp(-dt * (a.run ? 12 : 9));   // 助跑：不減速一路衝到起跳點
     if (a.kt > 0) { a.kt -= dt; if (a.y <= 0) { const fr = Math.exp(-dt * 4); a.vx *= fr; a.vz *= fr; } }   // 被撞開：站不穩的這一下不能控制，慢慢停住
     else if (a.y <= 0) {   /* 2026-12-06 起步要時間：以前 0.1 秒就到全速（像瞬間移動，重扣幾乎都救得到）；改成加速度上限，快的人起步也比較快（助跑不限）。12-11 使用者：回頭追接噴的球太慢 → 加速度上限放鬆約 30%（6.5＋1.6×→8.5＋2.0×，高手 0～全速約 0.6→0.45 秒） */

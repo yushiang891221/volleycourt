@@ -39,6 +39,25 @@ const root = path.resolve(__dirname, '..');
   const src = fs.readFileSync(path.join(root, 'server/rt/server.mjs'), 'utf8');
   assert(src.includes("if (!id || id === HOST_ID) return reject(400, 'Bad Request');"), '不能用 srv 代號連進來');
   console.log('PASS 伺服器當房主：' + JSON.stringify(types));
+  {   // 擊掌（2026-12-14）：真人在死球時舉手，電腦隊友要跑過來一起拍；拍完回自己的位置、開打後馬上放下
+    const o = [], q = new MatchHost((t, d) => o.push([t, d])), seats = [Array(6).fill(null), Array(6).fill(null)]; seats[0][0] = 'p1';
+    q.start({ c: { id: 'test-court', x: 0, z: 0, rot: 0 }, sg: -1, six: true, count: 6, seats, rules: { speed: 0.7, count: 6, lv: 3, to: 15 } }); q.stop();
+    const g = q.g; g.hostStep(1 / 60); const at = g.vmW(g.vmSide(0) * 4.5, 0);
+    q.receive('st', { x: at[0], z: at[1], y: 0, yaw: 0, p: 0 }, 'p1'); g.VM.phase = 'dead'; g.VM.next = null;
+    q.receive('emo', { e: 'hi5', s: 'p1', id: 'p1', tm: 0 }, 'p1');
+    q.receive('emo', { e: 'hi5', s: 'p1', id: 'ghost', tm: 0 }, 'p1');
+    const until = Date.now() + 1100; while (Date.now() < until) { g.hostStep(1 / 60); await new Promise(r => setTimeout(r, 12)); }
+    const join = o.filter(([t, d]) => t === 'emo' && d.e === 'hi5').map(([, d]) => d.id);
+    assert(join.length >= 2 && join.every(id => g.VM.ai.has(id) && g.VM.team[0].includes(id)), '同隊的電腦要回擊掌：' + join);
+    q.receive('emo', { e: 'hi5go', s: 'p1', id: 'p1', m: ['p1', ...join, 'nobody'] }, 'p1');
+    const H = g.EMO.hi5.get('p1'); assert.deepEqual([...H.ring].sort(), ['p1', ...join].sort(), '不認得的人不算');
+    const me = H.to.get('p1'); q.receive('st', { x: me.x, z: me.z, y: 0, yaw: 0, p: 17 }, 'p1');   // 真人自己走到定位
+    while (performance.now() < H.tS + 30) { g.hostStep(1 / 60); await new Promise(r => setTimeout(r, 10)); }
+    for (const id of join) { const a = g.VM.ai.get(id), [x, z] = g.vmW(a.x, a.z), t = H.to.get(id), d = Math.hypot(x - t.x, z - t.z); assert(a.hi5To && [15, 17].includes(a.pose) && d < 0.1, '拍的時候已經站好、舉手：' + id + ' 差 ' + d); }
+    g.VM.phase = 'rally'; g.hostStep(1 / 60);
+    assert(join.every(id => !g.VM.ai.get(id).hi5To && !g.VM.ai.get(id).faceW), '開打後放下手、回去打球');
+    console.log('PASS 伺服器的電腦隊友會一起擊掌：' + join.length + ' 個');
+  }
   // 伺服器打完一場要送戰績（e: 'result'），大家才拿得到經驗、金幣；全 AI 2 對 2 打到 15 分（直接推進，不等真的時間）
   const out2 = []; const h2 = new MatchHost((t, d) => out2.push([t, d]));
   h2.start({ c: { id: 'test-court', x: 0, z: -2.5, rot: 90 }, sg: -1, six: false, seats: [[null, null], [null, null]], rules: { speed: 1, to: 15, lv: 3 } }); h2.stop();

@@ -18,7 +18,7 @@ const STUB = `toast sfx mapStep mapSwitch mapRoomRule vbHitStop vmSay vbImpact v
 vmRenderAi vbWallFx vmTrailPush vmMark vmOut netBallSound netFxHit netFxStep ballShadowSync updateTweens updateDoors updateWind vbBlockFx
 vmGradeShow vmShout labelSprite vmServeHint renderRoomRules vm6RotToast recHit recEvent vbFx tutEv
 makeAvatar avDrive renderUseBar setMenuClose setMenuPick vbManualSetCancel vbNpcToggle
-netPeerPlayback netJumpAnchor myLeft peerTossSync peerTossDraw avTossHand tossHandoff rkOnNet refreshPeerAppearance emoOnNet avPoseOf langziReceive renderMpList rkPeerAi makeRacket sqFromMotion myPoseCode rkAiState hlOnPoint hlReset hlPanelBtn vmResultHlBtn fpSetCup fpCupAt vbAudioEvent ambTick ambTouch emoBubble vbWarmSeats vbWarmTake vbWarmClear vbWarmFx`.split(/\s+/);
+netPeerPlayback netJumpAnchor myLeft peerTossSync peerTossDraw avTossHand tossHandoff rkOnNet refreshPeerAppearance emoOnNet avPoseOf langziReceive renderMpList rkPeerAi makeRacket sqFromMotion myPoseCode rkAiState hlOnPoint hlReset hlPanelBtn vmResultHlBtn fpSetCup fpCupAt vbAudioEvent ambTick ambTouch emoBubble vbWarmSeats vbWarmTake vbWarmClear vbWarmFx emoHi5Hands emoShXZ emoHi5Fp emoAvOf`.split(/\s+/);
 // 一開始就碰到畫面的頂層變數：換成伺服器版本（S.名字 或下面的預設值）
 const REPLACE = {
   renderer: '{ domElement: {}, setSize() {}, render() {} }',
@@ -37,7 +37,7 @@ const IMPORT = {
   ballSubstep: 'ball', ballSubsteps: 'ball', sandSink: 'ball', sandDepth: 'ball', touchCounts: 'rules', judgeTouch: 'rules', judgeCross: 'rules', scorePoint: 'rules', judgeLanding: 'rules', createAi: 'ai',
 };
 // B5：伺服器當房主——也要會收發連線訊息（收擊球請求、送比賽畫格與狀態）
-const ENTRY = ['vmApplyRoomRules', 'netOnMessage', 'netTick', 'vmWireTick', 'vmBroadcast', 'vmStatePayload', 'gameRandom', 'GAME_RNG', 'vm6Start', 'vmStart', 'vmUpdate', 'updateBalls', 'vmSetupServe', 'vmAiServe', 'staTick'];
+const ENTRY = ['vmApplyRoomRules', 'netOnMessage', 'netTick', 'vmWireTick', 'vmBroadcast', 'vmStatePayload', 'gameRandom', 'GAME_RNG', 'vm6Start', 'vmStart', 'vmUpdate', 'updateBalls', 'vmSetupServe', 'vmAiServe', 'staTick', 'emoStep'];
 
 const top = new Map();
 function ids(p) { if (!p) return []; if (p.type === 'Identifier') return [p.name]; if (p.type === 'ObjectPattern') return p.properties.flatMap(q => ids(q.value || q.argument)); if (p.type === 'ArrayPattern') return p.elements.flatMap(ids); if (p.type === 'AssignmentPattern') return ids(p.left); if (p.type === 'RestElement') return ids(p.argument); return []; }
@@ -96,8 +96,8 @@ ${out.join('\n').replace(/^/gm, '  ')}
   // 一格比賽：跟網頁 drawFrame 裡比賽相關的順序一樣（體力 → 比賽 → 球）
   function step(dt) { staTick(dt); vmUpdate(dt); updateBalls(dt); }
   // 伺服器當房主時的一格：跟網頁 drawFrame 的順序一樣（連線送狀態 → 比賽 → 球 → 送比賽畫格）
-  function hostStep(dt) { const now = performance.now(); staTick(dt); netTick(dt, now); vmUpdate(dt); updateBalls(dt); vmWireTick(); }
-  return { GAME_RNG, BALL_OPEN, VM, MREC, balls, walk, NET, VB, vmStart, vm6Start, vmUpdate, updateBalls, vmSetupServe, vmMe, step, hostStep, netTick, vmWireTick, netOnMessage, vmApplyRoomRules, vbLaunch, vmOnTouch, vmL, vmW, vmSide, get state() { return state; }, setState(v) { state = v; } };
+  function hostStep(dt) { const now = performance.now(); staTick(dt); netTick(dt, now); emoStep(dt); vmUpdate(dt); updateBalls(dt); vmWireTick(); }
+  return { GAME_RNG, BALL_OPEN, EMO, VM, MREC, balls, walk, NET, VB, vmStart, vm6Start, vmUpdate, updateBalls, vmSetupServe, vmMe, step, hostStep, netTick, vmWireTick, netOnMessage, vmApplyRoomRules, vbLaunch, vmOnTouch, vmL, vmW, vmSide, get state() { return state; }, setState(v) { state = v; } };
 }
 `;
 acorn.parse(text, { ecmaVersion: 'latest', sourceType: 'module' });   // 產生的檔語法要對才寫出（12-12：網頁的畫面程式被拉進來，帶著最外層的 await，伺服器會開不起來）
