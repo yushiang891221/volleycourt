@@ -30,7 +30,10 @@ export function keepSexLook(code) {
 export const needsCreator = () => !/^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}$/.test(readLook() || '');
 // 裝備（帽子、眼鏡、項鍊、護腕）：先存在這台電腦；護膝還是外觀的一部分
 export const EQUIP_KEY = 'vb.settings.equip';
-export function readEquip() { try { return decodeEquip(localStorage.getItem(EQUIP_KEY) || '') || {}; } catch { return {}; } }
+// 12-16 頭上只能戴一樣（使用者「耳機跟頭帶應該是二選一」）：帽子、頭帶、耳機；舊存檔同時戴好幾樣時照這個順序留一樣（不改存檔，換裝時才寫回）
+export const HEAD_ONE = ['phones', 'hat', 'band'];
+export function headOne(eq) { let got = false; for (const k of HEAD_ONE) if (eq[k] | 0) { if (got) eq[k] = 0; got = true; } return eq; }
+export function readEquip() { try { return headOne(decodeEquip(localStorage.getItem(EQUIP_KEY) || '') || {}); } catch { return {}; } }
 export function saveEquip(eq) {
   try { const c = encodeEquip(eq); if (c) localStorage.setItem(EQUIP_KEY, c); else localStorage.removeItem(EQUIP_KEY); } catch {}
   syncPhonesMusic(eq);
