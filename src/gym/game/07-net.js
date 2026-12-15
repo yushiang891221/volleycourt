@@ -237,7 +237,7 @@ async function cfTransport(room, cid, base) {
       lastMessage = Date.now();
       if (e.data === 'pong') return;
       let m; try { m = JSON.parse(e.data); } catch (er) { return; }
-      if (m.k === 'm') { onMsg && onMsg(m.t, m.d, m.f); return; }
+      if (m.k === 'm') { const t0 = performance.now(); onMsg && onMsg(m.t, m.d, m.f); const d = performance.now() - t0; if (d >= 30) globalThis.vbPerfJob?.('收' + m.t, d); return; }   /* 12-15 開局卡頓紀錄：哪種資料處理很久 */
       if (m.k === 'mb') { if (onMsg && Array.isArray(m.m)) for (const x of m.m) if (Array.isArray(x)) onMsg('st', x[1], x[0]); return; }   // 12-07：伺服器把同房大家的位置合成一包（6 打 6 減少訊息數）
       if (m.k === 'p') { if (m.a === 'leave') members.delete(m.id); else members.set(m.id, { id: m.id, ...(m.d || {}) }); onPres && onPres(m.a, m.id, m.d || {}); return; }
       if (m.k === 'hello') {

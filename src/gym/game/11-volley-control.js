@@ -396,6 +396,7 @@ function vbBurst(pos, color, n, speed, size = 0.05, flat = false) {
 const WARM = { done: false, keep: [], g: null, pool: new Map(), me: null };   // pool＝先做好、還沒上場的電腦球員（代號 → { av, key }，key＝外觀＋隊伍）；me＝自己的人（第三人稱）
 function vbWarmFx() {
   if (WARM.done || (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE)) return; WARM.done = true;
+  const wt0 = performance.now();   /* 12-15 開局卡頓紀錄：這次同步做了多久 */
   const far = new THREE.Vector3(0, -50, 0), show = [];
   const glow = vbTrailMesh(), core = vbTrailMesh(true), halo = vbHaloSprite(new THREE.Color('#FFFFFF'));
   for (const m of [glow, core]) { m.geometry.setDrawRange(0, 6); }
@@ -418,6 +419,7 @@ function vbWarmFx() {
     if (p && p.then) p.then(done, done); else done();
   } catch (e) { done(); console.warn('[預先準備]', e); }
   vbWarmPeople();
+  globalThis.vbPerfJob?.('準備', performance.now() - wt0);
 }
 // 2026-12-12 使用者：「剛開局都很卡」——球員的著色程式（約 25 種）以前都等到開賽那一格才編譯，電腦卡 0.8 秒、手機更久。
 //   進遊戲後先做一男一女，放在地板下 50 公尺畫幾格（陰影的畫法只有真的畫才會編譯），畫完就收掉；程式留著（pinPrograms）。換比賽地圖（有霧）畫法不同，再做一次

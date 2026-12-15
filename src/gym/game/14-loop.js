@@ -66,19 +66,29 @@ const PHONE_PACE = { next: 0, paint: 0, shadow: 0 };
 const panelCovers = () => { try { return !!document.querySelector('dialog:modal'); } catch (e) { return !!document.querySelector('dialog[open]'); } };
 // 12-12 使用者：四個真人玩「開局會卡、後面順」→ 本機重現不了：比賽開始後 15 秒記下慢的畫格（每格更新／畫圖各花多久、長工作、伺服器資料間隔），
 //   卡得明顯（最慢一格 ≥ 250 ms 或 ≥ 5 格超過 100 ms）才送一筆到錯誤紀錄（遊戲異常／開局卡頓，同一頁只送一次；切到背景就不算）
-const START_PERF = { was: false, done: false, on: false, t0: 0, last: 0, frames: 0, n50: 0, n100: 0, worst: 0, slow: [], pu: 0, pr: 0, obs: null, lt: [], rx: 0, gap: 0, off: null, offN: 0 };
+const START_PERF = { was: false, done: false, on: false, t0: 0, last: 0, frames: 0, n50: 0, n100: 0, worst: 0, slow: [], pu: 0, pr: 0, obs: null, lt: [], rx: 0, gap: 0, off: null, offN: 0, jobs: [], pg: 0, tx: 0 };
+// 12-15 開局卡頓還在（手機約 1／3 是更新、畫圖都很小卻停 0.3～2 秒）→ 記下開局 15 秒內在畫格外跑、花超過 30 毫秒的工作（做人物、合成聲音、收資料、預先準備），
+//   和每個慢格新編譯幾個畫法、多幾張貼圖，才知道卡在哪一個
+function vbPerfJob(name, ms) {
+  const S = START_PERF; if (!S.on || !(ms >= 30)) return;
+  S.jobs.push([Math.round(performance.now() - ms - S.t0), String(name).slice(0, 16), Math.round(ms)]); S.jobs.sort((x, y) => y[2] - x[2]); S.jobs.length = Math.min(S.jobs.length, 6);
+}
+globalThis.vbPerfJob = vbPerfJob;
+const perfGpu = () => { try { return [renderer.info.programs?.length || 0, renderer.info.memory?.textures || 0]; } catch (e) { return [0, 0]; } };
 function startPerfTick(now) {
   const S = START_PERF, live = !!(VM.on && walk.on && !RP.on);
   if (live && !S.was && !S.done) {
-    Object.assign(S, { on: true, done: true, t0: now, last: now, frames: 0, n50: 0, n100: 0, worst: 0, slow: [], lt: [], rx: VM.wire?.rxAt || 0, gap: 0, off: VM.wire?.offset ?? null, offN: 0 });
+    Object.assign(S, { on: true, done: true, t0: now, last: now, frames: 0, n50: 0, n100: 0, worst: 0, slow: [], lt: [], rx: VM.wire?.rxAt || 0, gap: 0, off: VM.wire?.offset ?? null, offN: 0, jobs: [] }); [S.pg, S.tx] = perfGpu();
     try { if (PerformanceObserver.supportedEntryTypes?.includes('longtask')) { S.obs = new PerformanceObserver((l) => { for (const e of l.getEntries()) S.lt.push([Math.round(e.startTime - S.t0), Math.round(e.duration)]); }); S.obs.observe({ type: 'longtask' }); } } catch (e) { S.obs = null; }
   }
   S.was = live;
   if (!S.on) return;
   if (document.visibilityState === 'hidden') { startPerfEnd(false); return; }   /* 切到背景：畫格本來就停，不算 */
   const dt = now - S.last; S.last = now; S.frames++;
+  if (dt > 5000) { startPerfEnd(false); return; }   /* 12-15：停了好幾分鐘（直拿、鎖畫面但沒切背景）＝不是卡，不算 */
+  const [pg, tx] = perfGpu(), dpg = pg - S.pg, dtx = tx - S.tx; S.pg = pg; S.tx = tx;
   if (dt > 50) S.n50++;
-  if (dt > 100) { S.n100++; S.slow.push([Math.round(now - S.t0), Math.round(dt), String(VM.phase || '').slice(0, 6), Math.round(S.pu), Math.round(S.pr)]); S.slow.sort((x, y) => y[1] - x[1]); S.slow.length = Math.min(S.slow.length, 6); }
+  if (dt > 100) { S.n100++; S.slow.push([Math.round(now - S.t0), Math.round(dt), String(VM.phase || '').slice(0, 6), Math.round(S.pu), Math.round(S.pr), dpg, dtx]); S.slow.sort((x, y) => y[1] - x[1]); S.slow.length = Math.min(S.slow.length, 6); }
   S.worst = Math.max(S.worst, dt);
   const w = VM.wire; if (w) { if (w.rxAt && w.rxAt !== S.rx) { if (S.rx) S.gap = Math.max(S.gap, w.rxAt - S.rx); S.rx = w.rxAt; } if (w.offset != null && S.off != null && Math.abs(w.offset - S.off) > 100) S.offN++; if (w.offset != null) S.off = w.offset; }
   if (now - S.t0 >= 15000 || !live) startPerfEnd(live);
@@ -89,7 +99,8 @@ function startPerfEnd(send) {
   const lt = S.lt.slice().sort((x, y) => y[1] - x[1]), real = [...(VM.team?.[0] || []), ...(VM.team?.[1] || [])].filter((id) => !VM.ai?.has(id)).length;
   globalThis.errReport?.note('game', '開局卡頓', {
     worst: Math.round(S.worst), n50: S.n50, n100: S.n100, fps: Math.round(S.frames / Math.max(1, (S.last - S.t0) / 1000)),
-    slow: S.slow,   /* [開局第幾 ms, 這格幾 ms, 比賽階段, 上一格更新 ms, 上一格畫圖 ms]：更新、畫圖都小＝卡在別的地方（收資料、建角色、瀏覽器整理記憶體） */
+    slow: S.slow,   /* [開局第幾 ms, 這格幾 ms, 比賽階段, 上一格更新 ms, 上一格畫圖 ms, 這段新編譯幾個畫法, 多幾張貼圖]：更新、畫圖都小＝卡在別的地方（收資料、建角色、瀏覽器整理記憶體） */
+    jobs: S.jobs.length ? S.jobs : null,   /* [開局第幾 ms 開始, 哪種工作, 花幾 ms] */
     lt: lt.length ? { n: lt.length, sum: lt.reduce((a, x) => a + x[1], 0), top: lt.slice(0, 5) } : null,
     real, ai: VM.ai?.size || 0, srv: VM.hostId === 'srv' ? 1 : 0, host: VM.host ? 1 : 0, gap: Math.round(S.gap), offN: S.offN,
     phone: PHONE_VIEW ? 1 : 0, q: typeof quality === 'string' ? quality : '', lite: typeof gameLite === 'number' ? gameLite : -1, pr: +renderer.getPixelRatio().toFixed(2)

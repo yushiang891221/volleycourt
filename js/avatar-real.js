@@ -1830,7 +1830,7 @@ export function attachRealSoon(av, look, kitArg, ds, alive, done) {
 }
 export function attachReal(av, look, kitArg, ds = 1, prep = false, hidden = false) {
   if (!realReady()) return null;
-  const R = makeReal(realLookOf(look, kitArg), prep); if (!R) return null;
+  const t0 = performance.now(), R = makeReal(realLookOf(look, kitArg), prep); globalThis.vbPerfJob?.('人物', performance.now() - t0); if (!R) return null;   /* 12-15 開局卡頓紀錄 */
   if (!hidden) hideToy(av);
   R.ds = ds; av.real = R; R.av = av; av.g.add(R.root);
   return R;

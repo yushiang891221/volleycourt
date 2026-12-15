@@ -22,8 +22,10 @@ function ambRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) 
 const ambMidi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 // 離線合成一段聲音。loop：'fold'＝尾巴（殘響、餘音）疊回開頭（音樂）；'xfade'＝頭尾交叉淡化（連續的底噪、人聲）
 // 12-13 開局卡頓：以前一開賽才連續合成 8 段聲音，手機前 1.5 秒有好幾個大停頓 → 進球館（選位時）就開始做，人聲、掌聲分小段做，比賽來回中不做；殘響同一種只算一次
-const ambRest = (ms = 10) => new Promise((r) => setTimeout(r, ms)), AMB_IR = {};
-async function ambIdle() { await ambRest(VM.on ? 300 : 60); while (RP.on || (VM.on && VM.phase === 'rally')) await ambRest(250); }
+/* 12-15 開局卡頓紀錄：兩次休息之間一口氣算了多久（AMB_T＝上次休息完的時間） */
+let AMB_T = 0;
+const ambRest = (ms = 10) => { if (AMB_T) globalThis.vbPerfJob?.('聲音', performance.now() - AMB_T); AMB_T = 0; return new Promise((r) => setTimeout(() => { AMB_T = performance.now(); r(); }, ms)); }, AMB_IR = {};
+async function ambIdle() { AMB_T = 0; await ambRest(VM.on ? 300 : 60); while (RP.on || (VM.on && VM.phase === 'rally')) await ambRest(250); }
 async function ambRender(def) {
   const { sec, tail = 0, ch = 2, sr = 24000, verb = 0, rt = 1.8, seed = 1, peak = 0.9, loop = '', lp = 0, noiseSec = 2 } = def;
   const L = Math.round(sr * sec), T = Math.round(sr * tail), oc = new OfflineAudioContext(ch, L + T, sr), R = ambRng(seed);
@@ -33,7 +35,7 @@ async function ambRender(def) {
   if (verb) { const cv = oc.createConvolver(), g = oc.createGain(); cv.buffer = AMB_IR[rt + '|' + sr] || (AMB_IR[rt + '|' + sr] = sfxIR(oc, rt)); g.gain.value = verb; inp.connect(g).connect(cv).connect(dest); }
   const X = ambKit(oc, inp, R, nb, ch);
   await ambRest(); await def.build(X, sec); await ambRest();
-  const buf = await oc.startRendering(), out = AMB.ac.createBuffer(ch, L, sr);
+  AMB_T = 0; const buf = await oc.startRendering(); AMB_T = performance.now(); const out = AMB.ac.createBuffer(ch, L, sr);
   let pk = 0;
   for (let c = 0; c < ch; c++) {
     const d = buf.getChannelData(c), o = out.getChannelData(c); o.set(d.subarray(0, L));
@@ -42,6 +44,7 @@ async function ambRender(def) {
     for (const x of o) pk = Math.max(pk, Math.abs(x));
   }
   const k = peak / (pk || 1); for (let c = 0; c < ch; c++) { const o = out.getChannelData(c); for (let i = 0; i < o.length; i++) o[i] *= k; }
+  globalThis.vbPerfJob?.('聲音', performance.now() - AMB_T); AMB_T = 0;
   return out;
 }
 // 合成用的小工具：人聲（鋸齒波過兩個母音共振峰）、拍手、鼓、貝斯、和弦
