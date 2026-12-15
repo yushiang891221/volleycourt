@@ -86,16 +86,26 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
       + (out.length ? `<h4>等對方接受（${out.length}）</h4>${out.map((f) => row(f, '<button type="button" data-op="cancel">取消</button>')).join('')}` : '');
   };
   const load = async () => { try { list = await friendList(true); if (selectedName) { sel = list.find(f => f.nickname === selectedName && f.state === 'friend') || null; selectedName = null; } drawList(); refreshBadge(); } catch (x) { $q('.fr-list').innerHTML = `<p class="eq-note">${esc(x.message)}</p>`; } };
-  const drawChat = async () => {
-    if (!sel) { $q('.fr-chat').innerHTML = '<div class="fr-empty">選一個好友開始私訊</div>'; return; }
-    let msgs = []; try { msgs = await call('dm_history', { p_with: sel.id }); } catch (x) { msg(x.message); }
-    const keep = $q('.fr-chat input')?.value || '';
-    $q('.fr-chat').innerHTML = `<div class="fr-chat-h"><b>${esc(sel.nickname)}</b><button type="button" data-op="remove">刪除好友</button></div><div class="fr-msgs">${msgs.map((m) => `<div class="fr-m${m.mine ? ' mine' : ''}"><span>${esc(maskText(m.body))}</span><small>${new Date(m.at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></div>`).join('') || '<p class="eq-note">還沒有訊息，打個招呼吧！</p>'}</div><div class="fr-send"><input maxlength="300" placeholder="輸入訊息（Enter 送出）"><button type="button" data-op="send" class="orange">送出</button></div>`;
-    const inp = $q('.fr-chat input'); inp.value = keep; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } };
-    const box = $q('.fr-msgs'); box.scrollTop = box.scrollHeight;
-    const f = list.find((x) => x.id === sel.id); if (f && f.unread) { f.unread = 0; drawList(); refreshBadge(); }
+  // 12-16 打字會被打斷（使用者「打字會一段時間會跳掉」）：以前每 8 秒把整個聊天區連輸入框一起重畫，焦點、注音選字都會斷
+  //   → 選好友時才畫一次框（標題＋訊息＋輸入框），之後只換訊息那一塊，內容沒變就不動；捲到上面看舊訊息時不拉回最下面
+  let chatOf = null, chatSig = '';
+  const drawChat = async (force = false) => {
+    if (!sel) { chatOf = null; $q('.fr-chat').innerHTML = '<div class="fr-empty">選一個好友開始私訊</div>'; return; }
+    const who = sel;
+    let msgs = []; try { msgs = await call('dm_history', { p_with: who.id }); } catch (x) { msg(x.message); }
+    if (sel !== who) return;   // 讀的時候換了別的好友
+    if (chatOf !== who.id || !$q('.fr-chat .fr-send')) {
+      chatOf = who.id; chatSig = '';
+      $q('.fr-chat').innerHTML = `<div class="fr-chat-h"><b>${esc(sel.nickname)}</b><button type="button" data-op="remove">刪除好友</button></div><div class="fr-msgs"></div><div class="fr-send"><input maxlength="300" placeholder="輸入訊息（Enter 送出）"><button type="button" data-op="send" class="orange">送出</button></div>`;
+      $q('.fr-chat input').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } };
+    }
+    const sig = JSON.stringify(msgs); if (sig === chatSig && !force) return; chatSig = sig;
+    const box = $q('.fr-msgs'), atEnd = !box.innerHTML || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    box.innerHTML = `${msgs.map((m) => `<div class="fr-m${m.mine ? ' mine' : ''}"><span>${esc(maskText(m.body))}</span><small>${new Date(m.at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></div>`).join('') || '<p class="eq-note">還沒有訊息，打個招呼吧！</p>'}`;
+    if (atEnd || force) box.scrollTop = box.scrollHeight;
+    const f = list.find((x) => x.id === who.id); if (f && f.unread) { f.unread = 0; drawList(); refreshBadge(); }
   };
-  const send = async () => { const inp = $q('.fr-chat input'), t = inp.value.trim(); if (!t || !sel) return; try { await call('dm_send', { p_to: sel.id, p_body: t }); inp.value = ''; msg(''); await drawChat(); } catch (x) { msg(x.message); } };
+  const send = async () => { const inp = $q('.fr-chat input'), t = inp.value.trim(); if (!t || !sel) return; try { await call('dm_send', { p_to: sel.id, p_body: t }); inp.value = ''; msg(''); await drawChat(true); } catch (x) { msg(x.message); } };
   d._selectFriend = async nickname => { selectedName = nickname; await load(); await drawChat(); };
   d.onclick = async (e) => {
     const b = e.target.closest('button[data-op]'), r = e.target.closest('.fr-row');
