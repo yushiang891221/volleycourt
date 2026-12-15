@@ -39,6 +39,8 @@ function css() {
 .mr-rank div.row { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 6px; font-size: 13px; }
 .mr-rank div.row.me { background: rgba(242,183,5,.16); } .mr-rank .g { width: 20px; font-weight: 900; } .mr-rank .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mr-rank .s { font-variant-numeric: tabular-nums; }
 .mr-rank div.row { cursor: pointer; } .mr-rank div.row::after { content: '›'; color: #8C97A8; font-weight: 800; } .mr-rank div.row:hover { background: rgba(255,255,255,.08); } .mr-rank div.row.me:hover { background: rgba(242,183,5,.26); }
+.mr-rank .mr-like { flex: none; min-width: 34px; height: 26px; padding: 0 8px; border: 1px solid rgba(255,216,79,.55); border-radius: 13px; background: rgba(255,216,79,.1); color: #FFD84F; font-family: inherit; font-weight: 800; font-size: 13px; line-height: 1; cursor: pointer; } .mr-rank .mr-like:hover { background: rgba(255,216,79,.25); } .mr-rank .mr-like.on { border-color: transparent; background: #FFD84F; color: #1B2638; cursor: default; }   /* 12-16 點讚 */
+.mr-liked { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); padding: 8px 16px; border-radius: 18px; background: #FFD84F; color: #1B2638; font-weight: 900; font-size: 15px; box-shadow: 0 6px 18px rgba(0,0,0,.35); z-index: 100000; animation: mrLiked 3.2s ease forwards; pointer-events: none; } @keyframes mrLiked { 0% { opacity: 0; transform: translate(-50%, -8px); } 10%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
 .mr-rank div.row.on { box-shadow: inset 0 0 0 1.5px #FFD84F; } .mr-rank div.row:focus-visible { outline: 2px solid #FFD84F; outline-offset: 1px; }
 @media (pointer: coarse) { .mr-rank div.row { padding: 9px 8px; } }
 .mr-ttl h3 button { min-height: 0; margin-left: 10px; padding: 3px 10px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: transparent; color: #DDE3EC; font-size: 12.5px; font-weight: 700; cursor: pointer; vertical-align: 3px; }
@@ -172,7 +174,10 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', my, i
         ${barsHtml(r)}
         ${s ? `${statsHtml(s, r.g)}
         <div class="mr-say">${commentary(r, s, top, win)}</div>` : ''}`; };
-  const rows = (t) => (teams[t] || []).filter((id) => rate[id]).sort((a, b) => rate[b].rt - rate[a].rt).map((id) => `<div class="row${id === me ? ' me on' : ''}" role="button" tabindex="0" data-who="${who.push(id) - 1}"><span class="g" style="color:${GRADE_COL[rate[id].gr]}">${rate[id].gr}</span><span class="n">${esc(nameOf(id))}${id === mvp ? ' ⭐' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}</span><span class="s">${rate[id].rt}</span></div>`).join('');
+  const canLike = typeof location !== 'undefined' && /[?&]ranked=1(&|$)/.test(location.search || '') && typeof window.VBLike === 'function';   // 12-16 點讚只有積分賽
+  likes = canLike ? { me, nameOf, sent: new Set(), d } : null;
+  const likeBtn = (id, k) => (likes && id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-like" data-like="${k}" data-lid="${esc(id)}" aria-label="幫 ${esc(nameOf(id))} 點讚" title="點讚">👍</button>` : '');
+  const rows = (t) => (teams[t] || []).filter((id) => rate[id]).sort((a, b) => rate[b].rt - rate[a].rt).map((id) => { const k = who.push(id) - 1; return `<div class="row${id === me ? ' me on' : ''}" role="button" tabindex="0" data-who="${k}"><span class="g" style="color:${GRADE_COL[rate[id].gr]}">${rate[id].gr}</span><span class="n">${esc(nameOf(id))}${id === mvp ? ' ⭐' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}</span>${likeBtn(id, k)}<span class="s">${rate[id].rt}</span></div>`; }).join('');
   d.innerHTML = `<div class="mr-box" role="dialog" aria-modal="true" aria-labelledby="mr-t">
     <div class="mr-head">${headHtml(me)}</div>
     <div class="mr-cols">
@@ -193,7 +198,10 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', my, i
     d.querySelectorAll('[data-who]').forEach((x) => x.classList.toggle('on', who[+x.dataset.who] === id));
     d.querySelector('.mr-box').scrollTo({ top: 0, behavior: 'smooth' });   // 手機、矮視窗：名單在最下面，捲回上面才看得到
   };
-  d.onclick = (e) => { const x = e.target.closest('[data-who], [data-mine]'); if (x) view(x.dataset.who == null ? me : who[+x.dataset.who]); };
+  d.onclick = (e) => {
+    const lb = e.target.closest('[data-like]');
+    if (lb && lb.dataset?.like != null) { const id = who[+lb.dataset.like]; if (likes && id && !likes.sent.has(id) && window.VBLike(id)) { likes.sent.add(id); likeMark(id); } return; }   // 12-16 點讚：不切換看那個人
+    const x = e.target.closest('[data-who], [data-mine]'); if (x) view(x.dataset.who == null ? me : who[+x.dataset.who]); };
   d.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-who]')) { e.preventDefault(); view(who[+e.target.dataset.who]); } };
   const ranked = typeof location !== 'undefined' && /[?&]ranked=1(&|$)/.test(location.search || '');   /* WEB-029 積分賽：打完自動回大廳 */
   let returned = false;
@@ -226,6 +234,21 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', my, i
     };
     leave.onclick = () => { if (again.picked != null) return; again.picked = false; window.VBTeamAgain(false); go.disabled = leave.disabled = true; setTimeout(home, 300); };
     drawAgain();
+  }
+}
+// 12-16 使用者「結束後可以幫隊友或對手點讚，累積讚數看人氣」：積分賽名單每個真人旁邊一顆 👍，一場對同一個人一次（伺服器檢查、記到帳號）
+let likes = null;
+function likeMark(id) {
+  if (!likes) return;
+  for (const b of likes.d.querySelectorAll('[data-lid]')) if (b.dataset.lid === id) { b.classList.add('on'); b.disabled = true; b.title = '已讚'; b.setAttribute('aria-label', '已讚'); }
+}
+export function setLiked(x) {
+  if (!likes || !x) return;
+  if (x.from === likes.me && x.to) { likes.sent.add(x.to); likeMark(x.to); }
+  if (x.to === likes.me && x.from && x.from !== likes.me) {   // 有人幫我點讚：面板上冒一下
+    const box = likes.d.querySelector('.mr-box'); if (!box) return;
+    const n = document.createElement('div'); n.className = 'mr-liked'; n.textContent = `👍 ${likes.nameOf(x.from)} 幫你點讚`;
+    box.append(n); setTimeout(() => n.remove(), 3200);
   }
 }
 let again = null;

@@ -1435,6 +1435,7 @@ export function createGameCore(S = {}) {
     if (t === 'chat') { RoomChat.receive(d, from); return; }
     if (t === 'room-settings') { if (ROOM) ROOM.receive(d, from); return; }
     if (t === 'ranked-result') { if (from === 'srv' && d && d.list) import('./js/match-result.js').then(mr => mr.setRankedResult?.(d.list[NET.me], d)).catch(() => {}); return; }   /* WEB-030 積分賽加減分 */
+    if (t === 'like-ok') { if (from === 'srv' && d) import('./js/match-result.js').then(mr => mr.setLiked?.(d)).catch(() => {}); return; }   /* 12-16 誰幫誰點了讚 */
     if (t === 'team-again' || t === 'team-again-go') { if (from === 'srv' && d) import('./js/match-result.js').then(mr => t === 'team-again' ? mr.setAgainVotes?.(d.votes) : mr.againGo?.(d)).catch(() => {}); return; }   /* 12-09 積分賽打完：跟隊友繼續／離開隊伍 */
     if (t === 'match-reward') { if (from === 'srv') srvRewardGot(d); return; }   /* 12-05：伺服器替我記好的戰績 */
     if (t === 'srv-fail') { if (from === 'srv') srvJudgeFailed(d?.why || '伺服器裁判出錯'); return; }   /* B5：伺服器開賽失敗／比賽途中出錯 */

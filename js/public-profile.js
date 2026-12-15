@@ -77,7 +77,9 @@ export async function openPublicProfile(nickname, want = 'home') {
       service = await getAccountService();
       if (!service || !(await service.signedIn())) { status.textContent = '要登入才能看個人檔案'; return; }
       /* 12-07 遊玩時數（supabase/037）：另外查，還沒執行 037 就不顯示這一行 */
-      [data, online] = await Promise.all([service.rpc('public_profile', { p_nickname: nickname }), service.rpc('public_online_time', { p_nickname: nickname }).catch(() => null)]);
+      let likes;   /* 12-16 積分賽點讚的總數（supabase/048）：還沒執行 048 就不顯示 */
+      [data, online, likes] = await Promise.all([service.rpc('public_profile', { p_nickname: nickname }), service.rpc('public_online_time', { p_nickname: nickname }).catch(() => null), service.rpc('public_likes', { p_nickname: nickname }).catch(() => null)]);
+      if (data && typeof data === 'object' && Number.isFinite(likes)) data = { ...data, likes };
     }
     if (!dialog.open) return;
     if (!data) { status.textContent = '找不到這個暱稱'; return; }
@@ -123,7 +125,7 @@ function homePage(data, online, self, P, character, avatars) {
   const wins = data.wins || 0, losses = data.losses || 0, games = wins + losses;
   const unlocked = [...new Set(data.achievements || [])].filter((k) => P.ACHIEVEMENTS[k]).length;
   const stats = el('dl', 'pf-stats');
-  for (const [k, v] of [['勝場', wins], ['敗場', losses], ['勝率', games ? Math.round(wins / games * 100) + '%' : '—'], ['成就', `${unlocked} / ${Object.keys(P.ACHIEVEMENTS).length}`], ['球隊', data.team_name || '未加入'], ...(online == null ? [] : [['遊玩時數', `${formatOnline(online)} 小時`]])]) {
+  for (const [k, v] of [['勝場', wins], ['敗場', losses], ['勝率', games ? Math.round(wins / games * 100) + '%' : '—'], ['成就', `${unlocked} / ${Object.keys(P.ACHIEVEMENTS).length}`], ['球隊', data.team_name || '未加入'], ...(Number.isFinite(data.likes) ? [['👍 讚', data.likes]] : []), ...(online == null ? [] : [['遊玩時數', `${formatOnline(online)} 小時`]])]) {
     const box = el('div'); box.append(el('dt', '', k), el('dd', '', String(v))); stats.append(box);
   }
   info.append(id, exp, stats);

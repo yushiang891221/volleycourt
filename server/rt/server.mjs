@@ -11,7 +11,7 @@ import { MatchHost, HOST_ID } from '../match/host.mjs';
 import { createParties } from '../shared/party.mjs';
 import { createRanked, planFor, rookieFor, mateLevelFor, aiRatingFor, botSeats } from '../shared/matchmaker.mjs';
 import { settleRanked } from '../shared/ranked-result.mjs';
-import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite } from '../shared/ranked-db.mjs';
+import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite, giveLike, likesOf } from '../shared/ranked-db.mjs';
 import { recordFor } from '../shared/match-record.mjs';
 import { pruneChats, nextChatWeek } from '../shared/chat-week.mjs';
 import { rankView, tierOf, PLACEMENT_GAMES, rankedSpeed } from '../../js/ranks.js';
@@ -143,6 +143,7 @@ function roomJoin(ws, name, id, player, b = false) {
       }
       if (m.t === 'team-again') { againVote(name, set, ws, m.d); return; }   // 積分賽打完：跟隊友繼續／離開隊伍
       if (m.t === 'rk-quit') { rankedQuit(name, me); return; }   // 積分賽主動按「回大廳」＝棄權
+      if (m.t === 'like') { rankedLike(name, set, me, m.d); return; }   // 12-16 積分賽打完點讚（只收不轉送）
       if (hosts.get(name)?.running && hosts.get(name).subbed?.has(me.id) && m.t !== 'room-match-sync') return;   /* 要比賽資料＝連回來了：交給 host.receive 換回本人 */   // 已經由電腦接手：他的位置、動作不再轉給別人（別人畫面上是電腦）
       if (m.t === 'st' && set.size >= ST_BATCH_MIN) relaySt(set, ws, cleanPeer(m.d));
       else if (m.t !== 'match-frame-ack') cast(set, ws, { k: 'm', t: m.t, d: m.t === 'st' ? cleanPeer(m.d) : m.d, f: me.id });
@@ -251,6 +252,23 @@ function rankedActiveFor(ws) {
     L.send(ws, { k: 'rk-active', room: code, mode: `${n}v${n}`, me: id, plan: pub });
     return;
   }
+}
+
+// 12-16 使用者「結束後可以幫隊友或對手點讚、累積讚數看人氣」：只有積分賽、打完以後；同一場對同一個人一次、不能點自己、電腦不能點
+//   先告訴房間裡大家（按鈕馬上變「已讚」、被點的人看到誰點他），再寫 Supabase（048）；寫好更新他在大廳的讚數（名條）
+function rankedLike(name, set, me, d) {
+  const rk = rankedRooms.get(name), to = d && typeof d.to === 'string' ? d.to.slice(0, 40) : '';
+  if (!rk || !rk.result || !to || to === me.id) return;
+  const giver = rk.byId.get(me.id), receiver = rk.byId.get(to);
+  if (!giver || !receiver || giver === receiver) return;
+  const likes = rk.likes || (rk.likes = new Set()), key = me.id + '>' + to;
+  if (likes.has(key) || likes.size >= 200) return; likes.add(key);
+  cast(set, null, { k: 'm', t: 'like-ok', d: { from: me.id, to }, f: HOST_ID });
+  giveLike(name + ':' + rk.started, giver, receiver).then(n => {
+    if (!Number.isFinite(n)) return;
+    for (const ws of L.sockets()) if (ws.meta.player === receiver) { ws.meta.likes = n; L.send(ws, { k: 'likes', likes: n }); }
+    parties.refresh(receiver);
+  }).catch(e => console.warn('[點讚] 寫入失敗', name, e && e.message));
 }
 
 // 2026-12-10 使用者：積分賽主動按「回大廳」提早離開＝棄權：他那隊直接輸、比賽馬上結束結算；他扣分（算中離），隊友不算輸贏、積分不動，對手算贏
@@ -530,7 +548,8 @@ for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { L.writeNow(); p
 
 // WEB-030 每個連線記著自己兩個模式的分數（進大廳時查一次；打完積分賽會更新）
 const ratingOf = (player, mode) => { const ws = L.sockets().find(o => o.meta.player === player && o.meta.ratings); return ws ? rankView(ws.meta.ratings[mode]) : null; };
-const parties = createParties({ send: (ws, obj) => L.send(ws, obj), sockets: () => L.sockets(), ratingOf });
+const likesNow = player => L.sockets().find(o => o.meta.player === player && Number.isFinite(o.meta.likes))?.meta.likes;   // 12-16 讚數：進大廳時查好記在連線上
+const parties = createParties({ send: (ws, obj) => L.send(ws, obj), sockets: () => L.sockets(), ratingOf: (player, mode) => { const r = ratingOf(player, mode), lk = likesNow(player); return Number.isFinite(lk) ? { ...(r || { rating: null }), likes: lk } : r; } });
 // WEB-030 積分賽打完（伺服器裁判送出結果那一刻）：算加減分、寫進 Supabase、告訴房間裡每個人。一間積分賽房間只算一次
 async function rankedResult(code, rk, d, set, late = null, subbed = null, forfeit = null) {
   if (rk.reported) return; rk.reported = true;
@@ -577,6 +596,7 @@ async function loadRatings(ws) {
   const [a, b] = await Promise.all([ratingsOf([p.player], '2v2'), ratingsOf([p.player], '6v6')]);
   p.ratings = { '2v2': a.get(p.player), '6v6': b.get(p.player) };
   L.send(ws, { k: 'rating', ratings: { '2v2': rankView(p.ratings['2v2']), '6v6': rankView(p.ratings['6v6']) } });
+  try { const lk = (await likesOf([p.player])).get(p.player); if (Number.isFinite(lk)) { p.likes = lk; L.send(ws, { k: 'likes', likes: lk }); } } catch (e) { /* 048 還沒執行：不顯示讚數 */ }   // 12-16 讚數（名條）
   parties.refresh(p.player);
 }
 

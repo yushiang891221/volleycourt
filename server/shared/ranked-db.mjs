@@ -54,3 +54,17 @@ export async function lobbyFeed(limit = 30) {
   if (!res.ok) throw new Error(`lobby_feed ${res.status}`);
   return (await res.json()).map(f => ({ id: f.id, kind: f.kind, data: f.data, at: f.created_at }));
 }
+
+// 12-16 積分賽打完點讚（supabase/048）：記一個讚，回傳收到的人現在的總讚數；查好幾個帳號的讚數（大廳名條）
+const UUID = /^[0-9a-f-]{36}$/i;
+export async function giveLike(match, giver, receiver) {
+  if (!SERVICE || !UUID.test(giver || '') || !UUID.test(receiver || '')) return null;
+  return rpc('like_give', { p_match: match, p_giver: giver, p_receiver: receiver }, SERVICE);
+}
+export async function likesOf(players) {
+  const out = new Map(), ids = players.filter(p => UUID.test(p || ''));
+  if (!SERVICE || !ids.length) return out;
+  for (const r of await rpc('likes_of', { p_players: ids }, SERVICE)) out.set(r.player, r.likes | 0);
+  for (const p of ids) if (!out.has(p)) out.set(p, 0);
+  return out;
+}
