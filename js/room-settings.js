@@ -96,7 +96,9 @@
       if(wasHost)elect();else{if(host()===id){revision++;state();}notify();}
       if(host()===id && flow.phase==='pick' && flow.ready.every(x=>flow.picks.includes(x))){if(flow.lock)finishPick();else if(!flow.deadline){flow.deadline=Date.now()+5000;commit();}}   /* 還沒選的人走了、剩下的都選好 → 自訂房間開始倒數 */
     }
-    function start(){send({e:'hello',...members.get(id),request:true});timer=setTimeout(()=>{if(!settled && (!preferredHost || preferredHost===id))elect();},1200);retry=setInterval(()=>{if(settled && host()===id && flow.phase==='pick' && flow.deadline && Date.now()>=flow.deadline)finishPick();if(Date.now()-beat>=5000){beat=Date.now();if(settled && host()===id)state();else if(!settled)send({e:'hello',...members.get(id),request:true});}},250);}
+    /* 12-16 使用者「配對到了但沒辦法打，剩兩個人在裡面」：配對指定開場的人一直沒進房（連不上），其他人照 12-02 規則不能自己選房主 → 沒人開場、大家卡在等待；
+       12-10 的「15 秒沒來就代開」也要先是房主才會動。→ 進房 15 秒還沒有房主就照平常規則選一個（開場的人晚到，他送的設定大家照樣收） */
+    function start(){const began=Date.now();send({e:'hello',...members.get(id),request:true});timer=setTimeout(()=>{if(!settled && (!preferredHost || preferredHost===id))elect();},1200);retry=setInterval(()=>{if(!settled && Date.now()-began>=15000)elect();if(settled && host()===id && flow.phase==='pick' && flow.deadline && Date.now()>=flow.deadline)finishPick();if(Date.now()-beat>=5000){beat=Date.now();if(settled && host()===id)state();else if(!settled)send({e:'hello',...members.get(id),request:true});}},250);}
     return {start,receive,join,leave,get host(){return host();},get isHost(){return settled && host()===id;},get speed(){return speed;},
       get snapshot(){return snapshot();},get count(){return count;},
       setCount(n){if(!settled||host()!==id||flow.phase!=='waiting'||!Number.isInteger(n)||n<1||n>6)return false;count=n;flow.ready=flow.ready.slice(0,2*n);commit();return true;},

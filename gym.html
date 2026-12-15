@@ -10328,7 +10328,7 @@ async function cfTransport(room, cid, base) {
         closed = true; clearInterval(ping);
         if (mainNet) { NET.srvFailed = true; if (VM.on) vmStop(true); netStatus('已在其他分頁連線，這個分頁已停止重連；請使用最新開啟的遊戲分頁', 'warn'); }
       }
-      if (!done) { done = true; clearTimeout(to); bad(new Error('closed')); return; }
+      if (!done) { done = true; clearTimeout(to); bad(new Error('closed ' + e.code)); return; }
       if (w === ws && !closed) { if (mainNet && !netQuiet()) globalThis.errReport?.note('net', '比賽連線斷了 ' + e.code, { reason: String(e.reason || '').slice(0, 60), vm: VM.on ? 1 : 0, ago: Math.round((Date.now() - lastMessage) / 1000) }); reconnect(); }   /* 12-10 錯誤紀錄：意外斷線（自己關的、被別的分頁頂掉的不算） */
     };
   });
@@ -10396,7 +10396,7 @@ async function rtTransport(room, cid) {
   if (new URLSearchParams(location.search).has('localnet')) return localTransport(room, cid);
   const { cf, prefer } = await rtConfig();
   const tryCf = async () => cfTransport(room, cid, cf);
-  if (cf && prefer === 'cf') { try { return await tryCf(); } catch (e) { console.info('[即時] 房間伺服器連不上，改用 Ably', e && e.message); } const tx = await ablyTransport(room, cid); tx.kind = 'ably-backup'; return tx; }
+  if (cf && prefer === 'cf') { try { return await tryCf(); } catch (e) { NET.cfErr = String(e && e.message || e).slice(0, 40); /* 12-16：記下房間伺服器連不上的原因，進場失敗紀錄一起送 */ console.info('[即時] 房間伺服器連不上，改用 Ably', e && e.message); } const tx = await ablyTransport(room, cid); tx.kind = 'ably-backup'; return tx; }
   try { const tx = await ablyTransport(room, cid); tx.kind = 'ably'; return tx; }
   catch (e) { if (!cf) throw e; console.info('[即時] Ably 連不上，改用房間伺服器', e && e.message); const tx = await tryCf(); tx.kind = 'cf-backup'; return tx; }
 }
@@ -10404,7 +10404,7 @@ async function rtTransport(room, cid) {
 window.rankedDiag = () => {
   let plan = null; try { plan = JSON.parse(sessionStorage.getItem('vb.ranked'))?.plan; } catch (_) { /* 沒有就算了 */ }
   const picks = Array.isArray(plan?.picks) ? plan.picks.filter(Boolean) : [], here = (id) => id === NET.me || NET.peers.has(id);
-  return { on: NET.on ? 1 : 0, kind: NET.tx?.kind || '', ph: ROOM?.snapshot?.flow?.phase || '', iHost: ROOM?.isHost ? 1 : 0, planHost: plan?.host ? (plan.host === NET.me ? 'me' : here(plan.host) ? 'in' : 'out') : '', peers: NET.peers.size, real: picks.length, realIn: picks.filter(here).length, st: String($('room-status')?.textContent || '').slice(0, 40) };
+  return { err: [NET.cfErr, NET.joinErr].filter(Boolean).join(' / '), on: NET.on ? 1 : 0, kind: NET.tx?.kind || '', ph: ROOM?.snapshot?.flow?.phase || '', iHost: ROOM?.isHost ? 1 : 0, planHost: plan?.host ? (plan.host === NET.me ? 'me' : here(plan.host) ? 'in' : 'out') : '', peers: NET.peers.size, real: picks.length, realIn: picks.filter(here).length, st: String($('room-status')?.textContent || '').slice(0, 40) };
 };
 function netStatus(msg, kind) { const el = $('room-status'); if (el) { el.textContent = msg; el.dataset.kind = kind || ''; } }
 function roomCode() { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s2 = ''; for (let i = 0; i < 5; i++) s2 += a[Math.floor(Math.random() * a.length)]; return s2; }
@@ -10426,7 +10426,10 @@ async function netJoin(room) {
   netStatus('連線中…', 'busy');
   let tx;
   try { tx = await rtTransport(room, NET.me); }
-  catch (e) { netStatus(e.message === 'noserver' ? '多人連線暫時無法使用，請稍後再試或回大廳進入練習模式' : e.message === 'denied' ? '目前無法加入這個房間，請稍後再試' : '連不上即時連線服務，請稍後再試（公司或學校網路可能擋住）', 'warn'); return; }
+  catch (e) { NET.joinErr = String(e && e.message || e).slice(0, 60); netStatus(e.message === 'noserver' ? '多人連線暫時無法使用，請稍後再試或回大廳進入練習模式' : e.message === 'denied' ? '目前無法加入這個房間，請稍後再試' : '連不上即時連線服務，請稍後再試（公司或學校網路可能擋住）', 'warn');
+    /* 12-16 錯誤紀錄：同一支 iPhone 連三場配對都連不上就停在這裡，隊友等到失敗 → 積分賽每 4 秒自動再試，最多 6 次（進場最多等 75 秒） */
+    if (new URLSearchParams(location.search).get('ranked') === '1' && (NET.joinTries = (NET.joinTries || 0) + 1) <= 6) setTimeout(() => { if (!NET.on) netJoin(room); }, 4000);
+    return; }
   NET.tx = tx; NET.room = room; NET.on = true; NET.peers.clear();
   tx.subscribe(netOnMessage);
   tx.onPresence((action, id, d) => { if (id === NET.me) return; if (action === 'leave' || action === 'absent') netDropPeer(id); else netPeer(id, d); renderMpList(); });
