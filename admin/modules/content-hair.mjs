@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { REPO, run, backup, log } from '../lib.mjs';
 
 const REL = 'js/real-look.js', FILE = path.join(REPO, REL), MAX = 36;
-const TAILS = { '': '不加', low: '低馬尾', high: '高馬尾', fringe: '自然瀏海', part: '中分', slick: '後梳油頭' };
+const TAILS = { '': '不加', low: '低馬尾', high: '高馬尾', bun: '丸子頭', braid: '麻花辮', twin: '低雙馬尾', fringe: '自然瀏海', part: '中分', slick: '後梳油頭', buzz: '寸頭', spiky: '刺蝟頭', curly: '捲髮', comma: '逗號瀏海', twoblock: '兩側推短', sidepart: '旁分短髮', wolf: '狼尾', pixie: '運動短髮' };
 const BLOCK_RE = /export const REAL_HAIRS = \{\n[\s\S]*?\n\};\n(?=export const headRef)/;
 
 async function load(text) {

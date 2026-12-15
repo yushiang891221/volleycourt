@@ -78,6 +78,7 @@ async function previewDraw(img, code, opt, getR) {
 const SHOT_CAM = {   // [相機位置, 看的點]（角色站在原點、面向 +z）
   torso: [[0.25, 1.05, 1.7], [0, 0.98, 0]], torsoBack: [[-0.25, 1.05, -1.7], [0, 0.98, 0]], hat: [[0.3, 1.62, 1.15], [0, 1.5, 0]], phones: [[0.55, 1.56, 0.85], [0, 1.5, 0]], glasses: [[0.15, 1.46, 0.75], [0, 1.44, 0]],
   neck: [[0.2, 1.35, 0.9], [0, 1.27, 0]], wrist: [[0.85, 0.72, 0.95], [0.3, 0.6, 0]], knee: [[0.3, 0.45, 1.2], [0, 0.38, 0]],
+  band: [[0.35, 1.6, 0.95], [0, 1.52, 0]], sleeve: [[-1.1, 1.0, 1.3], [-0.2, 0.92, 0]], tape: [[-0.5, 0.72, 0.6], [-0.22, 0.66, 0]], elbow: [[-1.0, 1.05, 1.0], [-0.22, 1.0, 0]], ankle: [[0.35, 0.22, 0.95], [0, 0.12, 0]],   // 12-15 新配件
 };
 const SHOT_CACHE = new Map();
 const renderShot = (shot) => SHOT_R.use((getR) => shotDraw(shot, getR));
@@ -152,11 +153,11 @@ export function livePreview(old, bg = '#0B362B') {   // bg＝null：透明底（
 }
 // 球衣與裝備（三欄）：左＝角色預覽（可轉）、目前穿戴、玩家資料（可改暱稱）、調整外觀；中＝分類＋物品格；右＝稱號、T 輪盤動作
 //   護膝存在外觀裡（會同步到帳號）；帽子、眼鏡、項鍊、護腕存在這台電腦；球隊球衣要加入球隊才有
-const EQ_TABS = [['jersey', '球衣', '👕'], ['knee', '護膝', '🦵'], ['hat', '帽子', '🧢'], ['glasses', '眼鏡', '🕶️'], ['neck', '項鍊', '📿'], ['wrist', '護腕', '🎽'], ['ball', '排球', '🏐'], ['spray', '炫技', '✨']].filter(([k]) => (k !== 'ball' && k !== 'spray') || WEEK_ON);   // 排球分頁跟著七天任務，正式站先不顯示
+const EQ_TABS = [['jersey', '球衣', '👕'], ['knee', '護膝', '🦵'], ['hat', '帽子', '🧢'], ['glasses', '眼鏡', '🕶️'], ['neck', '項鍊', '📿'], ['wrist', '護腕', '🎽'], ['band', '頭帶', '🎀'], ['sleeve', '袖套', '🦾'], ['tape', '膠帶', '🩹'], ['elbow', '護肘', '💪'], ['ankle', '護踝', '🦶'], ['ball', '排球', '🏐'], ['spray', '炫技', '✨']].filter(([k]) => (k !== 'ball' && k !== 'spray') || WEEK_ON);   // 排球分頁跟著七天任務，正式站先不顯示
 // 12-07 耳機分頁：七天任務第 1 天領過才出現（沒領過連分頁都不顯示）
 const PHONES_TAB = ['phones', '耳機', '🎧'], tabsNow = () => [...EQ_TABS, ...(weekGot(1) ? [PHONES_TAB] : [])];
-const ITEM_ICON = { phones: ['🚫', '🎧', '🎧', '🎧', '🎧', '🎧', '🎧'], knee: ['⬛', '⬜', '🚫'], hat: ['🚫', '🧢', '🧢'], glasses: ['🚫', '👓', '👓', '🕶️'], neck: ['🚫', '⚪', '🟡'], wrist: ['🚫', '⬜', '⬛'] };
-const ITEM_TINT = { phones: ['', '#DCD9D2', '#2E3D5C', '#262629', '#D8C2C4', '#8D9783', '#C3B4DA'], knee: ['#1c1c21', '#f2f2ee', ''], hat: ['', '#22252b', '#f2f2ee'], glasses: ['', '#1c1e24', '#d4af5a', '#14171c'], neck: ['', '#d9dde3', '#e8b94a'], wrist: ['', '#f4f4f0', '#22252b'] };
+const ITEM_ICON = { phones: ['🚫', '🎧', '🎧', '🎧', '🎧', '🎧', '🎧'], knee: ['⬛', '⬜', '🚫'], hat: ['🚫', '🧢', '🧢'], glasses: ['🚫', '👓', '👓', '🕶️'], neck: ['🚫', '⚪', '🟡'], wrist: ['🚫', '⬜', '⬛'], band: ['🚫', '⬜', '⬛', '🟥', '🟦'], sleeve: ['🚫', '⬜', '⬛', '⬜', '⬛'], tape: ['🚫', '⬜', '🟫'], elbow: ['🚫', '⬛', '⬜'], ankle: ['🚫', '⬛', '⬜'] };
+const ITEM_TINT = { phones: ['', '#DCD9D2', '#2E3D5C', '#262629', '#D8C2C4', '#8D9783', '#C3B4DA'], knee: ['#1c1c21', '#f2f2ee', ''], hat: ['', '#22252b', '#f2f2ee'], glasses: ['', '#1c1e24', '#d4af5a', '#14171c'], neck: ['', '#d9dde3', '#e8b94a'], wrist: ['', '#f4f4f0', '#22252b'], band: ['', '#f4f4f0', '#24262c', '#d3263a', '#2650b8'], sleeve: ['', '#f4f4f0', '#24262c', '#f4f4f0', '#24262c'], tape: ['', '#f6f6f2', '#e7c3a0'], elbow: ['', '#24262c', '#f4f4f0'], ankle: ['', '#24262c', '#f4f4f0'] };
 const dayText = (t) => { const x = new Date(t); return isNaN(x) ? '?' : x.toLocaleDateString('zh-TW'); };
 const SLEEVE_ICON = ['👕', '🥋', '🩱', '🎽'];   // 短袖、長袖、短版、無袖
 const syncLook = async () => { try { const { syncAppearance } = await import('./account-flow.js'); await syncAppearance(); } catch {} };
@@ -220,7 +221,7 @@ export async function openEquipPanel() {
     return list.map((name, i) => ({ i, name, icon: ITEM_ICON[k][i], tint: ITEM_TINT[k][i], on: cur === i, lock: k === 'knee' && L.pants === 1 ? '穿長褲時不戴護膝' : '', shot: { at: k, item: k, value: i } }));
   };
   const drawWorn = () => {
-    $q('.eqx-worn ul').innerHTML = tabsNow().filter(([k]) => k !== 'spray').map(([k, name, icon]) => { const it = itemsOf(k).find((x) => x.on); const none = !it || /不戴|不穿/.test(it.name); return `<li${none ? ' class="off"' : ''}><span class="eqx-wi" style="--t:${it?.tint || '#2a3a52'}">${it && !none ? it.icon || icon : icon}</span><span><small>${name}</small><b>${none ? '未裝備' : esc(it.name)}</b></span></li>`; }).join('');
+    $q('.eqx-worn ul').innerHTML = tabsNow().filter(([k]) => k !== 'spray').map(([k, name, icon]) => { const it = itemsOf(k).find((x) => x.on); const none = !it || /^不/.test(it.name); return `<li${none ? ' class="off"' : ''}><span class="eqx-wi" style="--t:${it?.tint || '#2a3a52'}">${it && !none ? it.icon || icon : icon}</span><span><small>${name}</small><b>${none ? '未裝備' : esc(it.name)}</b></span></li>`; }).join('');
   };
   const drawMid = () => {
     if (!tabsNow().some(([k]) => k === tab)) tab = 'jersey';
@@ -371,14 +372,14 @@ export async function openTeamPanel() {   // 球隊系統（T2）：新的球隊
 // 大廳右欄下半部的角色資訊卡（登出、刪除帳號在「系統設定 → 其他」）
 // 大廳角色看板（2026-11-18 使用者要求）：角色跟「球衣與裝備」一樣可以拖曳 360 度轉、滾輪縮放；
 //   左側疊著稱號＋目前穿戴的裝備，右側疊著 T 輪盤裡的炫技動作（4 個）；名字、等級、戰績照舊在下面
-const SLOT_ICON = { phones: '🎧', jersey: '👕', knee: '🦵', hat: '🧢', glasses: '🕶️', neck: '📿', wrist: '🎽' };
+const SLOT_ICON = { phones: '🎧', jersey: '👕', knee: '🦵', hat: '🧢', glasses: '🕶️', neck: '📿', wrist: '🎽', band: '🎀', sleeve: '🦾', tape: '🩹', elbow: '💪', ankle: '🦶' };
 function wornNow() {
   const L = decodeLook(readLook()), eq = readEquip(), out = [];
   const tw = readTeamWear(), basic = BASIC_JERSEYS.find((b) => b.top === L.top);
   const tee = tw ? -1 : readTee();
   out.push(['jersey', tw ? '球隊球衣' : tee >= 0 ? `限量 T 恤・${LIMITED_TEES[tee].text}` : basic ? basic.name.replace('基本球衣・', '') + '球衣' : '球衣']);
   if (L.pants !== 1 && OPTIONS.knee[L.knee] && !/不戴|不穿/.test(OPTIONS.knee[L.knee])) out.push(['knee', OPTIONS.knee[L.knee]]);
-  for (const k of ['hat', 'phones', 'glasses', 'neck', 'wrist']) { const n = EQUIP[k] && EQUIP[k].items[eq[k] | 0]; if (n && !/不戴|不穿/.test(n)) out.push([k, n]); }
+  for (const k of ['hat', 'band', 'phones', 'glasses', 'neck', 'wrist', 'sleeve', 'tape', 'elbow', 'ankle']) { const n = EQUIP[k] && EQUIP[k].items[eq[k] | 0]; if (n && !/^不/.test(n)) out.push([k, n]); }
   return out;
 }
 export function mountCharacterCard(card) {

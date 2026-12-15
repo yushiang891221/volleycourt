@@ -41,7 +41,7 @@ export function encodeLook(L) {
 }
 export function decodeLook(code) {
   if (typeof code === 'string' && REAL_CODE_RE.test(code)) { const n = realBaseLen(code); return lookFromReal(decodeReal(code.slice(0, n)), decodeEquip(code.slice(n + 1))); }
-  if (typeof code !== 'string' || !/^t2[0-9a-z]{9}\d{2}(~e[0-9a-z]{4,5})?$/.test(code)) return { ...DEFAULT_LOOK };
+  if (typeof code !== 'string' || !/^t2[0-9a-z]{9}\d{2}(~e[0-9a-z]{4,10})?$/.test(code)) return { ...DEFAULT_LOOK };
   const L = {}; KEYS.forEach((k, i) => (L[k] = parseInt(code[2 + i], 36))); L.num = +code.slice(11, 13);
   const o = normLook(L), eq = decodeEquip(code.slice(14)); if (eq) o.eq = eq;
   return o;
@@ -53,7 +53,13 @@ export const EQUIP = {
   glasses: { name: '眼鏡', items: ['不戴', '粗框眼鏡（黑）', '細框眼鏡（金）', '運動墨鏡'] },
   neck: { name: '項鍊', items: ['不戴', '運動項鍊（銀）', '運動項鍊（金）'] },
   wrist: { name: '護腕', items: ['不戴', '護腕（白）', '護腕（黑）'] },
+  // 12-15 加（使用者要更多配件）：頭帶、袖套、手指膠帶、護肘、護踝；接在耳機後面，舊代碼不變
   phones: { name: '耳機', items: ['不戴', '耳機（霧白）', '耳機（午夜藍）', '耳機（曜石黑）', '耳機（煙燻粉）', '耳機（鼠尾草綠）', '耳機（薰衣草紫）'] },   // 12-07 七天任務第 1 天；顏色順序跟 avatar-real.js 的 PHONE_COLORS 一樣
+  band: { name: '頭帶', items: ['不戴', '運動頭帶（白）', '運動頭帶（黑）', '運動頭帶（紅）', '運動頭帶（藍）'] },
+  sleeve: { name: '袖套', items: ['不戴', '單手袖套（白）', '單手袖套（黑）', '雙手袖套（白）', '雙手袖套（黑）'] },   // 單手＝慣用手
+  tape: { name: '手指膠帶', items: ['不貼', '白色膠帶', '膚色膠帶'] },
+  elbow: { name: '護肘', items: ['不戴', '護肘（黑）', '護肘（白）'] },
+  ankle: { name: '護踝', items: ['不戴', '護踝（黑）', '護踝（白）'] },
 };
 const EQ_KEYS = Object.keys(EQUIP);
 function equipSuffix(eq) {
@@ -63,7 +69,7 @@ function equipSuffix(eq) {
   return d.some(Boolean) ? '~e' + d.map((n) => n.toString(36)).join('') : '';
 }
 export function decodeEquip(s) {
-  if (typeof s !== 'string' || !/^e[0-9a-z]{4,5}$/.test(s)) return null;
+  if (typeof s !== 'string' || !/^e[0-9a-z]{4,10}$/.test(s)) return null;
   const eq = {}; EQ_KEYS.forEach((k, i) => { const n = s[1 + i] ? parseInt(s[1 + i], 36) : 0; eq[k] = n < EQUIP[k].items.length ? n : 0; });
   return eq;
 }

@@ -71,17 +71,20 @@ export const REAL_BROWS = [
   { n: '高挑眉', src: 'f2', p: { by: 0.004 }, mo: { BRW_Surprised: 0.4 } }, { n: '長眉', src: 'm2', p: { bl: 1.2 } },
   { n: '細彎眉', src: 'f1' }, { n: '俐落眉', src: 'f7' },
 ];
+// 12-15：男生 18～23、女生 26～29 是新加的（js/hair-tail.js）；1 短平頭改成寸頭、9 舊旁分轉到 22
 // 髮型：a＝整頂用某個頭的頭髮；f＋b＝前面瀏海用 f 那頂、後面用 b 那頂（混搭）；tail＝程式做的髮型（js/hair-tail.js：女生高低馬尾、男生三款），蓋在短平頭上。'm0'＝REAL_HEADS.m[0]
 // 編號固定不能改順序（存在玩家外觀代碼裡）
 // 2026-11-30（使用者：髮型要照男女分開，不要胡亂搭配）：to＝不再使用的款式（男生套到女生髮型那些），讀到舊代碼就換成 to 那款，選單也不顯示
 export const REAL_HAIRS = {
   m: [
-    { n: '碎瀏海', a: 'm0' }, { n: '短平頭', a: 'm1' }, { n: '層次短髮', a: 'm2' },
-    { to: 15 }, { to: 16 }, { to: 9 }, { to: 9 },
+    { n: '碎瀏海', a: 'm0' }, { n: '寸頭', a: 'm1', tail: 'buzz' }, { n: '層次短髮', a: 'm2' },   // 1：12-15 短平頭（只有頭皮）改成有一層短髮的寸頭
+    { to: 15 }, { to: 16 }, { to: 22 }, { to: 22 },   // 5、6 原本轉到 9；9 改轉 22（12-15），這裡直接指過去
     { to: 16 }, { to: 16 },
-    { n: '旁分短髮', f: 'f7', b: 'm1' }, { to: 15 }, { to: 2 }, { to: 2 },
+    { to: 22 }, { to: 15 }, { to: 2 }, { to: 2 },   // 9 旁分短髮（女生瀏海＋頭皮，太薄）→ 12-15 新做的旁分短髮
     { to: 15 }, { to: 16 },
     { n: '自然瀏海', a: 'm1', tail: 'fringe' }, { n: '中分', a: 'm1', tail: 'part' }, { n: '後梳油頭', a: 'm1', tail: 'slick' },
+    { n: '刺蝟頭', a: 'm1', tail: 'spiky' }, { n: '捲髮', a: 'm1', tail: 'curly' }, { n: '逗號瀏海', a: 'm1', tail: 'comma' }, { n: '兩側推短', a: 'm1', tail: 'twoblock' },
+    { n: '旁分短髮', a: 'm1', tail: 'sidepart' }, { n: '狼尾', a: 'm1', tail: 'wolf' },
   ],
   f: [
     { n: '鮑伯', a: 'f0' }, { n: '蓬鬆短髮', a: 'f1' }, { n: '長髮側馬尾', a: 'f2' }, { n: '齊瀏海長直髮', a: 'f3' },
@@ -93,6 +96,7 @@ export const REAL_HAIRS = {
     { n: '斜瀏海長直髮', f: 'f2', b: 'f3' }, { n: '雙馬尾瀏海鮑伯', f: 'f4', b: 'f0' }, { n: '旁分側馬尾', f: 'f7', b: 'f2' },
     { to: 10 }, { to: 1 },
     { n: '低馬尾', a: 'f5', tail: 'low' }, { n: '高馬尾', f: 'f2', b: 'f5', tail: 'high' },
+    { n: '丸子頭', f: 'f2', b: 'f5', tail: 'bun' }, { n: '麻花辮', a: 'f5', tail: 'braid' }, { n: '運動短髮', a: 'f5', tail: 'pixie' }, { n: '低雙馬尾', a: 'f5', tail: 'twin' },
   ],
 };
 export const headRef = (r) => REAL_HEADS[r[0]][+r.slice(1)];
@@ -114,7 +118,7 @@ const R2_KEYS = [...R_KEYS, 'browColor', 'eye', 'brow'];   // r2 多三碼：眉
 export const REAL_DEFAULT = { sex: 0, skin: 1, face: 0, hair: 0, hairColor: 1, eyeColor: 0, knee: 1, sock: 1, sockColor: 0, browColor: 0, eye: 1, brow: 1, num: 10, top: 1, hand: 0 };   // hand：慣用手 0 右、1 左（扣球、發球用哪隻手）；top：0 無袖、1 短袖、2 長袖、3 短版（跟 avatar-toy.js 的 OPTIONS.top 一樣）
 // 男生、女生各自的預設樣子（還沒設定過那個性別時用）
 export const REAL_DEFAULTS = [REAL_DEFAULT, { ...REAL_DEFAULT, sex: 1, hair: 0, eye: 4, brow: 4 }];
-export const REAL_CODE_RE = /^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}(~e[0-9a-z]{4,5})?$/;
+export const REAL_CODE_RE = /^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}(~e[0-9a-z]{4,10})?$/;   // 配件 12-15 起最多 10 碼
 export const REAL_BASE_RE = /^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}$/;   // 不含配件
 export const realBaseLen = (code) => (code[1] === '2' ? 16 : 13);
 // r2 → r1（拿掉眉毛顏色、眼型、眉型）：帳號資料庫還沒執行 029 SQL 時先存這個，外觀其他部分一樣
@@ -163,5 +167,5 @@ export function realRenderLook(R, kit = {}) {
   const o = normReal(R);
   return { sx: realSx(o), skin: REAL_OPTIONS.skin[o.skin], hairC: REAL_OPTIONS.hairColor[o.hairColor], browC: REAL_OPTIONS.browColor[o.browColor] || REAL_OPTIONS.hairColor[o.hairColor], eyeC: REAL_OPTIONS.eyeColor[o.eyeColor], vhead: o.face, vhair: o.hair, veye: o.eye, vbrow: o.brow, no: o.num, top: o.top,
     jersey: kit.body || '#F4F4F4', trim: kit.trim || '#1F3F8F', num: kit.num || '#1F3F8F', shorts: kit.shorts || '#1F2A44',
-    knee: o.knee > 0, kneeC: REAL_KNEE_C[o.knee], sock: o.sock, sockC: REAL_OPTIONS.sockColor[o.sockColor], eq: R.eq || {} };
+    knee: o.knee > 0, kneeC: REAL_KNEE_C[o.knee], sock: o.sock, sockC: REAL_OPTIONS.sockColor[o.sockColor], eq: R.eq || {}, hand: o.hand };
 }

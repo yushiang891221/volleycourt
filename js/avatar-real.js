@@ -595,6 +595,34 @@ function gearPrep(T) {
   const span = leg.l.knee - leg.l.ankle, K = (leg.l.knee + leg.r.knee) / 2, A = (leg.l.ankle + leg.r.ankle) / 2;
   T.knee = shell(K - span * 0.17, K + span * 0.13, span * 0.03);
   T.socks = [0.2, 0.45, 0.78].map(h => shell(A - span * 0.3, A + span * h, span * 0.022));
+  T.ankle = shell(A - span * 0.06, A + span * 0.17, span * 0.04);   // 12-15 護踝：套在襪子外面
+  // 12-15 手臂配件（袖套、護肘、手指膠帶）：手臂在模型原本的姿勢是彎的，改用「從手肘量起、沿著手臂的距離」切（往肩膀是負的、往手腕是正的）
+  const cen = (f) => { const c = V(0, 0, 0); let k = 0; for (let i = 0; i < n; i++) if (f(i)) { c.x += pos[i * 3]; c.y += pos[i * 3 + 1]; c.z += pos[i * 3 + 2]; k++; } return k ? c.multiplyScalar(1 / k) : null; };
+  const shellG = (G, okW, lo, hi, off) => {
+    const ng = new THREE.BufferGeometry(), P = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) P[i * 3 + k] = pos[i * 3 + k] + SN[i * 3 + k] * off;
+    ng.setAttribute('position', new THREE.BufferAttribute(P, 3)); ng.setAttribute('gy', new THREE.BufferAttribute(G, 1)); ng.setAttribute('normal', nor); ng.setAttribute('skinIndex', si); ng.setAttribute('skinWeight', sw);
+    const mg = (hi - lo) * 0.25 + off * 2, ok = i => okW(i) && G[i] > lo - mg && G[i] < hi + mg, idx = g.index.array, out = [];
+    for (let t = 0; t < idx.length; t += 3) if (ok(idx[t]) && ok(idx[t + 1]) && ok(idx[t + 2])) out.push(idx[t], idx[t + 1], idx[t + 2]);
+    ng.setIndex(out); return { geo: ng, lo, hi };
+  };
+  T.arm = {};
+  for (const sd of ['l', 'r']) {
+    const U = 'upperarm_' + sd, Lw = 'lowerarm_' + sd, Hd = 'hand_' + sd;
+    const E = cen(i => wOf(i, U) > 0.3 && wOf(i, Lw) > 0.3), Wr = cen(i => wOf(i, Lw) > 0.3 && wOf(i, Hd) > 0.3), Sh = cen(i => wOf(i, 'clavicle_' + sd) > 0.15 && wOf(i, U) > 0.15);
+    if (!E || !Wr || !Sh) continue;
+    const dU = E.clone().sub(Sh).normalize(), dL = Wr.clone().sub(E).normalize(), F = Wr.distanceTo(E), G = new Float32Array(n), AW = new Float32Array(n), q = V(0, 0, 0);
+    for (let i = 0; i < n; i++) {
+      const wu = wOf(i, U), wl = wOf(i, Lw) + wOf(i, Hd), w = wu + wl; AW[i] = w; if (w < 0.01) continue;
+      q.set(pos[i * 3] - E.x, pos[i * 3 + 1] - E.y, pos[i * 3 + 2] - E.z); G[i] = (wu * q.dot(dU) + wl * q.dot(dL)) / w;
+    }
+    const fing = i => wOf(i, 'middle_01_' + sd) + wOf(i, 'middle_02_' + sd) + wOf(i, 'ring_01_' + sd) + wOf(i, 'ring_02_' + sd) > 0.6;
+    T.arm[sd] = {
+      sleeve: shellG(G, i => AW[i] > 0.6, -0.72 * F, 0.97 * F, F * 0.012),
+      elbow: shellG(G, i => AW[i] > 0.6, -0.16 * F, 0.19 * F, F * 0.04),
+      tape: shellG(new Float32Array(n), fing, -1, 1, F * 0.008),
+    };
+  }
 }
 function clipToon(lo, hi, color) {
   const m = toon({ color }); m.onBeforeCompile = sh => {
@@ -856,20 +884,21 @@ async function attachHead(R, L) {
     if (f.kind === 'iris') { m.material.map = grayDetail(f.mat.map); m.material.color.set(L.eyeC).multiplyScalar(1.6); }
     gf.add(m);
   }
-  const hairMat = (mat) => { const t = VMAT(mat); t.map = grayDetail(mat.map); t.color.set(L.hairC); return t; };
-  const addList = (list, g, skipEars) => { for (const h of list) { if (skipEars && h.mname.includes(skipEars)) continue; const m = new THREE.Mesh(h.geo, hairMat(h.mat)); m.frustumCulled = false; m.castShadow = true; m.userData.hair = 1; g.add(m); makeOutline(m, 0.0016).userData.hair = 1; } };
+  const hairMat = (mat, cap) => { const t = VMAT(mat); t.map = grayDetail(mat.map); t.color.set(L.hairC); if (cap) t.depthWrite = true; return t; };   // 頭皮那層要擋住後面（12-15：短髮從背後看得到眼線透出來）
+  const addList = (list, g, skipEars) => { for (const h of list) { if (skipEars && h.mname.includes(skipEars)) continue; const m = new THREE.Mesh(h.geo, hairMat(h.mat, h.cap)); m.frustumCulled = false; m.castShadow = true; m.userData.hair = 1; if (h.cap) m.userData.cap = 1; g.add(m); makeOutline(m, 0.0016).userData.hair = 1; } };
   let gh, tailS = null;
   if (H.a) { gh = grp(heads[0].url, Dhs[0]); addList(Dhs[0].hair, gh, heads[0].ears); }   // 整頂（貓耳那片不算頭髮）
   else { addList(splitHair(Dhs[0]).front, grp(heads[0].url, Dhs[0]), heads[0].ears); gh = grp(heads[1].url, Dhs[1]); addList(splitHair(Dhs[1]).back, gh, heads[1].ears); }
   if (H.tail) {   // 程式做的髮型（馬尾、男生短髮），照短平頭那顆頭的頭皮做的
     const D = Dhs[Dhs.length - 1], Tl = buildTail(H.tail, D), hm = () => { const t = toon({ map: Tl.map, side: THREE.DoubleSide }); t.color.set(L.hairC); return t; };
-    if (Tl.pivot) tailS = { g: gh, kind: H.tail, pivot: Tl.pivot, dir: Tl.dir };
+    if (Tl.pivot) tailS = { g: gh, kind: Tl.sway || H.tail, pivot: Tl.pivot, dir: Tl.dir };   // 麻花辮照低馬尾甩
     for (const geo of [Tl.sweep, Tl.tail]) {
       if (!geo) continue; const m = new THREE.Mesh(geo, hm()); m.frustumCulled = false; m.castShadow = true; m.userData.hair = 1; gh.add(m); const ol = makeOutline(m, 0.0007); ol.userData.hair = 1; ol.userData.olw = 0.0007; m.userData.tail = ol.userData.tail = geo === Tl.tail; }
     if (Tl.tie) { const tie = new THREE.Mesh(Tl.tie, toon({ color: '#1E1C22' })); tie.frustumCulled = false; tie.userData.hair = 1; gh.add(tie); }
   }
   if (Hf.ears) { const n0 = gf.children.length; addList(Df.hair.filter(h => h.mname.includes(Hf.ears)), gf, null); for (const o of gf.children.slice(n0)) o.userData.still = 1; }   // 貓耳跟著臉（不會像頭髮一樣甩）
   R.headF = gf; R.headH = gh;
+  if (L.eq && L.eq.band && !L.eq.hat) { await realBreath(); if (R.dead) return; addBand(gf, [...groups.values()], Df, BAND_C[L.eq.band - 1]); }   // 12-15 頭帶（戴帽子就不戴）
   const hat = headAcc(L, Df, gf);
   if (hat) for (const g of groups.values()) { await realBreath(); hairUnderHat(g, gf, hat, Hf.url); }
   await realBreath(); if (R.dead) return;
@@ -879,6 +908,37 @@ async function attachHead(R, L) {
 }
 
 // ---------- 配件 ----------
+// 12-15 運動頭帶：繞額頭一圈、後面高一點（斜的）；每個角度的半徑照那一圈實際的頭髮、臉皮量（不同髮型都剛好貼住，刺蝟頭會被壓在裡面一點）
+const BAND_C = [0xF4F4F0, 0x24262C, 0xD3263A, 0x2650B8], BAND_G = new Map();
+function addBand(gf, groups, Df, color) {
+  const key = [...groups.map(g => g.children.filter(o => o.isMesh && (o.userData.hair || o.userData.kind === 'skin') && !o.userData.of).map(o => o.geometry.uuid).join(',')), gf.matrix.elements.join(',')].join('|');
+  let geo = BAND_G.get(key);
+  if (!geo) {
+    const sb = Df.skinBox, Hs = sb.max.y - sb.min.y, iris = Df.face.find(f => f.kind === 'iris'); let ey = sb.min.y + Hs * 0.42;
+    if (iris) { const p = iris.geo.attributes.position; let s = 0; for (let k = 0; k < p.count; k++) s += p.getY(k); ey = s / p.count; }
+    const yF = ey + Hs * 0.19, tilt = Hs * 0.2, hw = Hs * 0.068, NA = 72, BIN = Array.from({ length: NA }, () => []), CAP = new Float32Array(NA), inv = gf.matrix.clone().invert(), v = V(0, 0, 0), pts = [];
+    for (const g of groups) { const M = inv.clone().multiply(g.matrix); for (const o of g.children) { if (!o.isMesh || o.userData.of || o.userData.tail || !(o.userData.hair || o.userData.kind === 'skin')) continue; const p = o.geometry.attributes.position, ix = o.geometry.index; const use = new Uint8Array(p.count); if (ix) for (const k of ix.array) use[k] = 1; else use.fill(1); for (let k = 0; k < p.count; k++) if (use[k]) { v.fromBufferAttribute(p, k).applyMatrix4(M); pts.push(v.x, v.y, v.z, o.userData.cap || o.userData.kind === 'skin' ? 1 : 0); } } }
+    let z0 = 1e9, z1 = -1e9; for (let k = 0; k < pts.length; k += 4) if (Math.abs(pts[k + 1] - yF - tilt * 0.5) < tilt) { z0 = Math.min(z0, pts[k + 2]); z1 = Math.max(z1, pts[k + 2]); }
+    const cz = (z0 + z1) / 2, yAt = (a) => yF + tilt * (1 - Math.cos(a)) / 2;   // a＝0 前面（-Z）、π 後面
+    for (let k = 0; k < pts.length; k += 4) {
+      const x = pts[k], z = pts[k + 2] - cz, a = Math.atan2(x, -z), y = pts[k + 1]; if (Math.abs(y - yAt(a)) > hw * 1.4) continue;
+      const bi = ((Math.round(a / (Math.PI * 2) * NA) % NA) + NA) % NA, rr = Math.hypot(x, z); BIN[bi].push(rr); if (pts[k + 3] && rr > CAP[bi]) CAP[bi] = rr;
+    }
+    const R0 = BIN.map(b => { if (!b.length) return 0; b.sort((p, q) => p - q); return b[Math.floor(b.length * 0.95)]; }).map((r, i) => (CAP[i] ? Math.min(r, CAP[i] + Hs * 0.09) : r));   // 頭皮（或臉皮）外面最多 9%：臉旁邊垂下來的髮絲不會把頭帶撐開   // 每個角度取九成五的頭髮在裡面那個半徑：翹出來的少數幾撮不算（會蓋在頭帶外面）
+    for (let it = 0; it < 2; it++) for (let i = 0; i < NA; i++) if (!R0[i]) R0[i] = R0[(i + 1) % NA] || R0[(i + NA - 1) % NA];
+    const RS = [...R0].map((r, i) => Math.max(r, R0[(i + 1) % NA] * 0.98, R0[(i + NA - 1) % NA] * 0.98));
+    const RR = RS.map((r, i) => (RS[(i + NA - 1) % NA] + 2 * r + RS[(i + 1) % NA]) / 4 + Hs * 0.006);
+    const P = [], N = [], UV = [], IX = [], rows = [[-1, 0], [-0.55, 0.7], [0, 1], [0.55, 0.7], [1, 0]];
+    for (let i = 0; i <= NA; i++) {
+      const a = i / NA * Math.PI * 2, r = RR[i % NA], s = Math.sin(a), c = -Math.cos(a), y0 = yAt(a);
+      for (const [t, b] of rows) { const rr = r + b * Hs * 0.012; P.push(s * rr, y0 + t * hw, cz + c * rr); N.push(s, t * 0.6, c); UV.push(i / NA, (t + 1) / 2); }
+    }
+    const NR = rows.length; for (let i = 0; i < NA; i++) for (let j = 0; j < NR - 1; j++) { const a = i * NR + j, b = a + NR; IX.push(a, a + 1, b, b, a + 1, b + 1); }
+    geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); geo.setIndex(IX); geo.computeVertexNormals();
+    BAND_G.set(key, geo);
+  }
+  const m = new THREE.Mesh(geo, accM(color, { side: THREE.DoubleSide })); m.castShadow = true; m.frustumCulled = false; m.userData.still = 1; gf.add(m); makeOutline(m, 0.0012);
+}
 const ACC_M = new Map(), accM = (c, o = {}) => { const k = c + JSON.stringify(o); if (!ACC_M.has(k)) ACC_M.set(k, toon({ color: c, ...o })); return ACC_M.get(k); };
 function hangOn(bone, obj, wp, wq) { bone.updateMatrixWorld(true); const m = new THREE.Matrix4().compose(wp, wq || new THREE.Quaternion(), V(1, 1, 1)); m.premultiply(bone.matrixWorld.clone().invert()); m.decompose(obj.position, obj.quaternion, obj.scale); bone.add(obj); }
 // 項鍊、護腕的形狀在模板上量一次（站姿）；每個人物複製一份掛到自己的骨頭
@@ -1177,6 +1237,12 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   const H = parts.Human, gear = [];
   if (L.knee) gear.push([T.knee, L.kneeC]);
   if (L.sock) gear.push([T.socks[L.sock - 1], L.sockC, 1]);   // 襪子一律做好，赤腳時藏起來（12-12 自訂房間可以中途換場地：沙灘↔室內）
+  { const eq = L.eq || {}, BW = ['#F4F4F0', '#24262C'], dom = L.hand === 1 ? 'l' : 'r';   // 12-15 袖套、護肘、手指膠帶、護踝（長袖蓋住袖套、護肘）
+    if (eq.ankle) gear.push([T.ankle, BW[2 - eq.ankle]]);
+    for (const sd of ['l', 'r']) { const A2 = T.arm[sd]; if (!A2) continue;
+      if (eq.sleeve && L.top !== 2 && (eq.sleeve >= 3 || sd === dom)) gear.push([A2.sleeve, BW[(eq.sleeve - 1) % 2]]);
+      if (eq.elbow && L.top !== 2) gear.push([A2.elbow, BW[2 - eq.elbow]]);
+      if (eq.tape) gear.push([A2.tape, eq.tape === 1 ? '#F6F6F2' : '#E7C3A0']); } }
   for (const [G, c, sock] of gear) { const m = new THREE.SkinnedMesh(G.geo, clipToon(G.lo, G.hi, c)); m.bind(skel, H.bindMatrix); m.castShadow = true; m.frustumCulled = false; H.parent.add(m); if (sock) { (R.socks = R.socks || []).push(m); m.visible = !BARE; } }
   bodyAcc(R, L.top === 2 ? { ...L.eq, wrist: 0 } : L.eq || {});   // 長袖蓋住護腕
   // 頭（VRoid，每款約 2 MB）比身體晚載好：載好之前整個人先不顯示，不會看到沒有頭的身體（2026-11-25 使用者：每次進新地圖頭先不見）
