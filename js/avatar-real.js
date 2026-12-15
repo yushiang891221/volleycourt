@@ -207,6 +207,37 @@ function footGeo(T) {
   return (T.footGeo = g);   // 法線用原本鞋子的（形狀只改一點點；重算會整個翻面變黑）
 }
 
+// 排球鞋外形（2026-12-15 使用者給實拍排球鞋照片：「鞋子形狀也改成像照片那樣」）：原本的鞋子像扁扁的休閒鞋 →
+//   中底往外鼓（鞋底比鞋面寬、鞋跟更寬更往後凸）、鞋口加高加厚（有襯墊的鞋口）；鞋底高度不變（身高、踩地都不用重算）。
+//   只動位置、法線用原本的（重算會翻面變黑）；貼圖照原本鞋子的位置畫（shoe-look.js），所以上色不受影響
+export const SHOE_SHAPE = { flare: 0.2, heelOut: 0.055, collarUp: 0.06, collarPad: 0.07 };
+function shoeGeoV(T) {
+  if (T.shoeGeoV) return T.shoeGeoV;
+  const g = T.parts.shoes.geometry.clone(), p = g.attributes.position, uv = g.attributes.uv, K = SHOE_SHAPE;
+  const sm = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, sock = (i) => uv.getX(i) > 0.76 && uv.getY(i) > 0.845;
+  let z0 = Infinity, z1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < p.count; i++) { if (sock(i)) continue; z0 = Math.min(z0, p.getZ(i)); z1 = Math.max(z1, p.getZ(i)); y0 = Math.min(y0, p.getY(i)); y1 = Math.max(y1, p.getY(i)); }
+  const NB = 16, CX = [new Float64Array(NB * 2), new Float64Array(NB * 2)], bin = (z) => Math.min(NB - 1, Math.max(0, Math.floor((z - z0) / (z1 - z0) * NB)));
+  for (let i = 0; i < p.count; i++) { if (sock(i)) continue; const f = p.getX(i) > 0 ? 1 : 0, b = bin(p.getZ(i)); CX[f][b * 2] += p.getX(i); CX[f][b * 2 + 1]++; }
+  const cx = (f, z) => { let b = bin(z); while (b > 0 && !CX[f][b * 2 + 1]) b--; return CX[f][b * 2] / (CX[f][b * 2 + 1] || 1); };
+  const L = z1 - z0, Hs = y1 - y0;
+  for (let i = 0; i < p.count; i++) {
+    if (sock(i)) continue;
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const f = x > 0 ? 1 : 0, c = cx(f, z), u = (z - z0) / L, r = (y - y0) / Hs;
+    // 中底：鞋底到中底上緣往外鼓，中間最鼓；鞋跟那段更寬、往後凸
+    const mid = 0.34 - 0.14 * sm(0.4, 0.95, u), fl = sm(0.0, 0.08, r) * sm(mid + 0.05, mid - 0.06, r) + 0.6 * sm(0.08, 0.0, r) * sm(mid + 0.05, mid - 0.06, r);
+    const heel = sm(0.35, 0.05, u);
+    x = c + (x - c) * (1 + K.flare * fl * (0.8 + 0.4 * heel));
+    z -= L * K.heelOut * fl * sm(0.18, 0.0, u);
+    // 鞋口：後半圈加高、加厚
+    const col = sm(0.72, 0.95, r) * sm(0.62, 0.42, u);
+    y += Hs * K.collarUp * col; x = c + (x - c) * (1 + K.collarPad * col); z -= L * 0.02 * col * sm(0.25, 0.04, u);
+    p.setXYZ(i, x, y, z);
+  }
+  p.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere();
+  return (T.shoeGeoV = g);
+}
+
 // ---------- 模板（每個性別載入一次，量好、改好幾何，之後每個人物複製） ----------
 const TPL = {};
 const wpos = (b, out = new THREE.Vector3()) => b.getWorldPosition(out);
@@ -1230,7 +1261,7 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   parts.shorts.material = toon({ map: R.sho.t, side: THREE.DoubleSide });
   const sh = T.parts.shoes.material, src = sh.map && sh.map.image;
   if (BARE && !T.bareGeo) { parts.shoes.geometry = footGeo(T); parts.shoes.material = toon({ color: L.skin }); }   // 腳還沒載好：先用鞋子捏的腳，載好再換
-  else parts.shoes.material = toon({ map: src && src.width ? shoeTex(src, sh.map, L.sock ? L.sockC : L.skin, !L.sock, (L.eq && L.eq.shoe) | 0, T.parts.shoes.geometry) : sh.map });
+  else { parts.shoes.geometry = shoeGeoV(T); parts.shoes.material = toon({ map: src && src.width ? shoeTex(src, sh.map, L.sock ? L.sockC : L.skin, !L.sock, (L.eq && L.eq.shoe) | 0, T.parts.shoes.geometry) : sh.map }); }   // 鞋子換成排球鞋外形（shoeGeoV）
   R.fonts = paintJersey(R, L); drawShorts(R.sho, L);
   for (const n of ['Human', 'shorts', 'shoes']) makeOutline(parts[n], 0.0022);
   if (BARE) { if (!wearFeet(R)) BARE_LOAD?.then(() => { if (!R.dead && BARE) wearFeet(R); }); }
