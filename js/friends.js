@@ -56,6 +56,17 @@ export function refreshBadge() {
   })().finally(() => { badgePending = null; });
   return badgePending;
 }
+// 12-16 省流量（使用者「大量玩家互相聊天會不會導致超大用量」）：
+//   ① 只讀新的：dm_since（supabase/047）只回上次之後的訊息，平常是 []；還沒貼 047 時退回 dm_history
+//   ② 沒在看不讀：切到別的分頁就停；沒新訊息時 8 → 16 → 30 秒，大廳連線在時最慢 60 秒
+//   ③ 有新訊息才通知：傳完送 dm-ping 給台北，對方大廳連線收到 dm-new 馬上讀（js/lobby.js 轉成 vb-dm 事件）
+let noSince = false, dmAt = 0, dmT = 0, dmFrom = null;
+const pushOn = () => !!(window.VBPartyBridge?.online && window.VBPartyBridge.dm);   // 台北是新版（連上時說 dm:1）才有通知
+addEventListener('vb-dm', (e) => {   // 被別人一直戳也最多 3 秒讀一次
+  dmFrom = e.detail?.from || null; if (dmT) return;
+  const run = () => { dmT = 0; dmAt = Date.now(); const d = document.getElementById('friends-panel'); if (d?.open && d._onDm) d._onDm(dmFrom); else refreshBadge(); };
+  const w = 3000 - (Date.now() - dmAt); if (w > 0) dmT = setTimeout(run, w); else run();
+});
 export function startBadge(playing = () => false) {
   configureNotifications(playing);
   if (badgeTimer) return;
@@ -77,7 +88,7 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
     document.body.append(d);
   }
   const $q = (s) => d.querySelector(s), msg = (t) => { $q('.fr-msg').textContent = t || ''; };
-  let list = [], sel = null, poll = 0;
+  let list = [], sel = null, poll = 0, idle = 0;
   const drawList = () => {
     const online = new Set(onlineNames()), fr = list.filter((f) => f.state === 'friend').sort((a, b) => online.has(b.nickname) - online.has(a.nickname)), inc = list.filter((f) => f.state === 'incoming'), out = list.filter((f) => f.state === 'outgoing');
     const row = (f, extra) => `<div class="fr-row${sel && sel.id === f.id ? ' on' : ''}" data-id="${f.id}"><span class="fr-dot${online.has(f.nickname) ? ' online' : ''}"></span><b data-player="${esc(f.nickname)}" title="按右鍵查看更多">${esc(f.nickname)}</b>${f.unread ? `<span class="fr-unread">${f.unread}</span>` : ''}${extra || ''}</div>`;
@@ -88,24 +99,33 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
   const load = async () => { try { list = await friendList(true); if (selectedName) { sel = list.find(f => f.nickname === selectedName && f.state === 'friend') || null; selectedName = null; } drawList(); refreshBadge(); } catch (x) { $q('.fr-list').innerHTML = `<p class="eq-note">${esc(x.message)}</p>`; } };
   // 12-16 打字會被打斷（使用者「打字會一段時間會跳掉」）：以前每 8 秒把整個聊天區連輸入框一起重畫，焦點、注音選字都會斷
   //   → 選好友時才畫一次框（標題＋訊息＋輸入框），之後只換訊息那一塊，內容沒變就不動；捲到上面看舊訊息時不拉回最下面
-  let chatOf = null, chatSig = '';
-  const drawChat = async (force = false) => {
-    if (!sel) { chatOf = null; $q('.fr-chat').innerHTML = '<div class="fr-empty">選一個好友開始私訊</div>'; return; }
+  let chatOf = null, chatMsgs = [], lastId = 0, drawn = false;
+  const fetchMsgs = async (who) => {
+    if (!noSince) try { return { add: await call('dm_since', { p_with: who.id, p_after: lastId }) || [] }; } catch (x) { if (!/還沒開通/.test(x.message)) throw x; noSince = true; }
+    return { all: await call('dm_history', { p_with: who.id }) || [] };
+  };
+  const drawChat = async (force = false) => {   // 回傳有沒有新訊息
+    if (!sel) { chatOf = null; $q('.fr-chat').innerHTML = '<div class="fr-empty">選一個好友開始私訊</div>'; return false; }
     const who = sel;
-    let msgs = []; try { msgs = await call('dm_history', { p_with: who.id }); } catch (x) { msg(x.message); }
-    if (sel !== who) return;   // 讀的時候換了別的好友
     if (chatOf !== who.id || !$q('.fr-chat .fr-send')) {
-      chatOf = who.id; chatSig = '';
-      $q('.fr-chat').innerHTML = `<div class="fr-chat-h"><b>${esc(sel.nickname)}</b><button type="button" data-op="remove">刪除好友</button></div><div class="fr-msgs"></div><div class="fr-send"><input maxlength="300" placeholder="輸入訊息（Enter 送出）"><button type="button" data-op="send" class="orange">送出</button></div>`;
+      chatOf = who.id; chatMsgs = []; lastId = 0; drawn = false;
+      $q('.fr-chat').innerHTML = `<div class="fr-chat-h"><b>${esc(who.nickname)}</b><button type="button" data-op="remove">刪除好友</button></div><div class="fr-msgs"></div><div class="fr-send"><input maxlength="300" placeholder="輸入訊息（Enter 送出）"><button type="button" data-op="send" class="orange">送出</button></div>`;
       $q('.fr-chat input').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } };
     }
-    const sig = JSON.stringify(msgs); if (sig === chatSig && !force) return; chatSig = sig;
+    let got; try { got = await fetchMsgs(who); } catch (x) { msg(x.message); return false; }
+    if (sel !== who || chatOf !== who.id) return false;   // 讀的時候換了別的好友
+    let fresh;
+    if (got.all) { fresh = JSON.stringify(got.all) !== JSON.stringify(chatMsgs); chatMsgs = got.all; }
+    else { const add = got.add.filter((m) => m.id > lastId); fresh = add.length > 0; if (fresh) { chatMsgs = chatMsgs.concat(add).slice(-200); lastId = add[add.length - 1].id; } }
+    if (!fresh && !force && drawn) return false;
+    drawn = true;
     const box = $q('.fr-msgs'), atEnd = !box.innerHTML || box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-    box.innerHTML = `${msgs.map((m) => `<div class="fr-m${m.mine ? ' mine' : ''}"><span>${esc(maskText(m.body))}</span><small>${new Date(m.at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></div>`).join('') || '<p class="eq-note">還沒有訊息，打個招呼吧！</p>'}`;
+    box.innerHTML = `${chatMsgs.map((m) => `<div class="fr-m${m.mine ? ' mine' : ''}"><span>${esc(maskText(m.body))}</span><small>${new Date(m.at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></div>`).join('') || '<p class="eq-note">還沒有訊息，打個招呼吧！</p>'}`;
     if (atEnd || force) box.scrollTop = box.scrollHeight;
     const f = list.find((x) => x.id === who.id); if (f && f.unread) { f.unread = 0; drawList(); refreshBadge(); }
+    return fresh;
   };
-  const send = async () => { const inp = $q('.fr-chat input'), t = inp.value.trim(); if (!t || !sel) return; try { await call('dm_send', { p_to: sel.id, p_body: t }); inp.value = ''; msg(''); await drawChat(true); } catch (x) { msg(x.message); } };
+  const send = async () => { const inp = $q('.fr-chat input'), t = inp.value.trim(), who = sel; if (!t || !who) return; try { await call('dm_send', { p_to: who.id, p_body: t }); inp.value = ''; msg(''); if (pushOn()) window.VBPartyBridge.send({ k: 'dm-ping', to: who.id }); idle = 0; await drawChat(true); } catch (x) { msg(x.message); } };
   d._selectFriend = async nickname => { selectedName = nickname; await load(); await drawChat(); };
   d.onclick = async (e) => {
     const b = e.target.closest('button[data-op]'), r = e.target.closest('.fr-row');
@@ -120,9 +140,20 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
       } catch (x) { msg(x.message); }
       return;
     }
-    if (r) { const f = list.find((x) => x.id === r.dataset.id); if (f && f.state === 'friend') { sel = f; drawList(); await drawChat(); } }
+    if (r) { const f = list.find((x) => x.id === r.dataset.id); if (f && f.state === 'friend') { sel = f; idle = 0; drawList(); await drawChat(); } }
   };
-  d.addEventListener('close', () => clearInterval(poll), { once: true });
+  // 定時更新：有新訊息 8 秒，沒有就 16 → 30 秒（大廳連線在時台北會通知，最慢 60 秒）；分頁沒在看不讀；沒選好友時只偶爾更新名單
+  const tick = async () => {
+    clearTimeout(poll); poll = 0; if (!d.open) return;
+    const slow = pushOn() ? 60 : 30;
+    if (document.hidden) { poll = setTimeout(tick, slow * 1000); return; }
+    if (sel) idle = (await drawChat()) ? 0 : idle + 1; else { await load(); idle = 9; }
+    if (d.open && !poll) poll = setTimeout(tick, Math.min(slow, 8 * 2 ** Math.min(idle, 3)) * 1000);
+  };
+  const seen = () => { if (!document.hidden && d.open) { idle = 0; tick(); } };
+  d._onDm = (from) => { if (sel && sel.id === from) { idle = 0; tick(); } else { load(); } };
+  addEventListener('visibilitychange', seen);
+  d.addEventListener('close', () => { clearTimeout(poll); poll = 0; removeEventListener('visibilitychange', seen); d._onDm = null; }, { once: true });
   msg(''); d.showModal(); await load(); await drawChat();
-  if (d.open) poll = setInterval(async () => { if (!d.open) return clearInterval(poll); if (sel) await drawChat(); else await load(); }, 8000); /* 每 8 秒更新私訊 */
+  if (d.open) poll = setTimeout(tick, 8000);
 }

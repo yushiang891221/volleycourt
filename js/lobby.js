@@ -221,7 +221,7 @@ function roomOpened(r){
 function enter(m){const q=new URLSearchParams({site:'bs-shenjing',room:m.code,mode:m.mode});if(m.host)q.set('host','1');VBLobby.carry(q);location.href=`gym.html?${q}`;}
 // 真的進到大廳（登入、取好暱稱之後）才連上大廳名單：被別處登入踢回首頁的分頁、還沒登入的人不會掛在在線名單上
 let client=null;
-window.VBPartyBridge = { ready:false, party:null, get players(){ return connected ? players : []; }, send(m){ return !!client?.send(m); }, notify };
+window.VBPartyBridge = { ready:false, party:null, get online(){ return connected; }, get players(){ return connected ? players : []; }, send(m){ return !!client?.send(m); }, notify };
 const lobbyHello = status => ({name:nickname||'球友',status:status||'大廳中',title:window.PlayOneLobby?.getTitle?.()||''});
 function connectLobby(){if(client)return;startAccountList();client=VBLobby.connect({hello:()=>lobbyHello('大廳中'),onstate:state=>{
  connected=state==='online';window.VBPartyBridge.ready=false;
@@ -245,6 +245,8 @@ function connectLobby(){if(client)return;startAccountList();client=VBLobby.conne
   if(m.host)q.set('host','1');VBLobby.carry(q);location.href=`gym.html?${q}`;
  }
  if(m.k==='party')window.VBPartyBridge.party=m;
+ if(m.k==='state')window.VBPartyBridge.dm=!!m.dm;
+ if(m.k==='dm-new')dispatchEvent(new CustomEvent('vb-dm',{detail:m}));   // 12-16 好友傳私訊來了（台北通知，js/friends.js 收）
  if(m.k==='party'||m.k.startsWith('party-'))dispatchEvent(new CustomEvent('vb-party-message',{detail:m}));
  if(m.k==='state'){rooms=m.rooms;trackRooms(rooms,true);players=m.players;$('messages').querySelectorAll('.chat-line').forEach(p=>p.remove());m.chats.forEach(c=>appendChat(c));renderRooms();renderPlayers();}
  if(m.k==='rooms'){rooms=m.rooms;trackRooms(rooms);renderRooms();}if(m.k==='players'){players=m.players;renderPlayers();}

@@ -343,7 +343,7 @@ const L = {
   // 大廳聊天每週清空（台灣時間禮拜日 00:00）：跨週就丟掉上週留言，在線玩家重送一次 state 讓列表也清空
   freshWeek(now = Date.now()) {
     if (!pruneChats(this.data, now)) return false;
-    this.save(); this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats });
+    this.save(); this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1 });
     return true;
   },
   weekly() {
@@ -407,7 +407,7 @@ const L = {
     }
     ws.meta = { id, token, player, pd, name: '', status: '大廳中', no: null, rateAt: 0, rateN: 0, chatAt: 0, createAt: 0 };
     this.socks.add(ws); this.expire(); this.freshWeek();
-    this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats });
+    this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1 });   // dm:1＝支援好友私訊通知（dm-ping），舊版沒有、網頁就不送
     if (this.data.notice && Date.now() - this.data.notice.at < 180e3) this.send(ws, { k: 'notice', notice: this.data.notice });   // 12-11 3 分鐘內的公告補給剛連上的人
     ws.on('message', (raw, binary) => { const s = raw.toString(); if (s === 'ping') { ws.send('pong'); return; } this.message(ws, binary ? null : s); });
     ws.on('close', () => { this.socks.delete(ws); parties.bye(ws); this.bye(ws); });
@@ -438,6 +438,11 @@ const L = {
       const team = pt ? pt.players.map(x => Number(ratingOf(x, mode)?.rating)).filter(Number.isFinite) : [], mine = team.length ? team.reduce((s, v) => s + v, 0) / team.length : Number.isFinite(r) ? r : 500, info = botSeats(mine, true, list.map(b => ladder.ratingOf(b, mode)));   // 2026-12-13：排隊看到的分數跟進場一樣＝實際強度（先當對手全是電腦；對面配到真人時隊友改跟真人同強度，以進場名單為準）
       return this.send(ws, { k: 'mm-mates', mode, mates: list.map((b, i) => { const rating = info[i].rating, placed = b.r[mode]?.games || 0; return { bid: b.id, name: b.name, rating, placed, title: `電腦球員・${STYLES[cardFor(b.id).style].name}` }; }) });
     }
+    if (m.k === 'dm-ping') {   // 12-16 好友私訊：傳完由這裡通知對方「有新訊息」，對方開著聊天才去 Supabase 讀（不用一直問）；只送誰傳的，不送內容
+      if (typeof m.to !== 'string' || !/^[0-9a-f-]{36}$/i.test(m.to) || m.to === p.player || !allow('dm:' + p.player, 40)) return;
+      for (const o of this.sockets()) if (o.meta.player === m.to) this.send(o, { k: 'dm-new', from: p.player });
+      return;
+    }
     if (typeof m.k === 'string' && m.k.startsWith('mm-')) {   // WEB-029 快速配對（server/shared/matchmaker.mjs）
       if (!allow('mm:' + p.player, 60)) return this.send(ws, { k: 'mm-error', reason: '操作太頻繁，請稍後再試' });
       ranked.handle(ws, m); return;
@@ -462,7 +467,7 @@ const L = {
       p.status = m.status;
     } else if (m.k === 'refresh') {
       this.freshWeek(now);
-      this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats }); return;
+      this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1 }); return;
     } else if (m.k === 'chat') {
       const text = clean(m.text);
       if (!text || [...text].length > 200) return fail('留言需為 1～200 字');
