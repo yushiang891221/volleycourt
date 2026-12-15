@@ -21,7 +21,7 @@ export async function settleRanked({ code, rk, d, present, skip = null, ratingsO
   const rtOf = id => Number(d.rate?.[id]?.rt), teamRt = t => { const v = (Array.isArray(d.team?.[t]) ? d.team[t] : []).map(rtOf).filter(Number.isFinite); return v.length > 1 ? v.reduce((s, x) => s + x, 0) / v.length : NaN; };
   const perfOf = player => { const p = teams.flat().find(x => x.player === player); return p ? perfFactor(rtOf(p.id), teamRt(teamOf(p.id))) : 0; };
   const changes = rankedChanges({ teams, n, lv: pl.lv, winner, left, sets: multi ? A : null, sc: multi ? null : A, aiRatings: aiR })
-    .map(c => { const f = left.includes(c.player) ? 0 : perfOf(c.player); return f ? { ...c, delta: perfDelta(c.delta, c.won, f), after: Math.max(0, c.before + perfDelta(c.delta, c.won, f)), perf: f } : c; })   // 2026-12-12 表現：跟隊上平均比
+    .map(c => { const f = left.includes(c.player) ? 0 : perfOf(c.player); return f ? { ...c, base: c.delta, delta: perfDelta(c.delta, c.won, f), after: Math.max(0, c.before + perfDelta(c.delta, c.won, f)), perf: f } : { ...c, base: c.delta }; })   // 2026-12-12 表現：跟隊上平均比（base＝表現加成前，12-16 結算畫面拆開寫）
     .map(c => applyShields(c, ratings.get(c.player), left.includes(c.player)))   // 2026-12-07 保段盾牌
     .filter(c => !skip?.has(c.player))   // 2026-12-10：隊友棄權的人不算這場（積分、場數都不動）
     // 2026-12-10 使用者（規則 A）：結算時不在（斷線、電腦代打到最後）但自己那隊贏了 → 這場 0 分：不加不扣、不算場數也不算輸（以前被當中離扣 43～73 分）；那隊輸了照中離扣
@@ -35,7 +35,8 @@ export async function settleRanked({ code, rk, d, present, skip = null, ratingsO
   const idOf = new Map(teams.flat().map(p => [p.player, p.id])), games = p => (ratings.get(p)?.games || 0) + (zero.has(p) ? 0 : 1);
   const list = Object.fromEntries(changes.map(c => {
     const after = c.zero ? c.before : res?.ratings ? res.ratings[c.player] ?? c.after : c.after;
-    return [idOf.get(c.player), { before: c.before, delta: c.delta, after, won: c.won, shieldUsed: c.shieldUsed, shieldGot: c.shieldGot, ...rankView({ rating: after, games: games(c.player), shields: c.shields, floor: c.floor }) }];
+    const why = c.zero ? {} : { base: c.base, pf: Math.round((c.perf || 0) * 100) / 100, gap: c.gap, mb: c.mb || 0, left: left.includes(c.player) || undefined };   // 2026-12-16 使用者「各項加總跟積分對不上」：結算畫面拆開寫基本分×表現
+    return [idOf.get(c.player), { before: c.before, delta: c.delta, after, won: c.won, shieldUsed: c.shieldUsed, shieldGot: c.shieldGot, ...why, ...rankView({ rating: after, games: games(c.player), shields: c.shields, floor: c.floor }) }];
   }));
   return { mode, saved, list, changes: record, zero: changes.filter(c => c.zero), games, botChanges };
 }

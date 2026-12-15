@@ -7,9 +7,11 @@ const root = path.resolve(__dirname, '..');
   const imp = f => import(pathToFileURL(path.join(root, f)).href);
   const { perfFactor, perfDelta, rankedChanges } = await imp('server/shared/elo.mjs');
   const { settleRanked } = await imp('server/shared/ranked-result.mjs');
-  assert.equal(perfFactor(53, 50), 0, '差 5 分內照常'); assert.equal(perfFactor(80, 50), 0.3); assert.equal(perfFactor(20, 50), -0.3); assert.equal(perfFactor(65, 50), 0.15);
-  assert.equal(perfDelta(23, true, 0.3), 30); assert.equal(perfDelta(-23, false, 0.3), -16, '表現好輸了少扣'); assert.equal(perfDelta(-23, false, -0.3), -30); assert.equal(perfDelta(23, true, -0.3), 16);
-  assert.equal(perfDelta(0, true, 0.3), 0, '4500 以上打全 AI 不加分照舊');
+  // 12-16 使用者「一局最多 35」：表現封頂 ±30% → ±50%（同實力打得最好 +35、輸了表現最差 −35）
+  assert.equal(perfFactor(53, 50), 0, '差 5 分內照常'); assert.equal(perfFactor(80, 50), 0.5); assert.equal(perfFactor(20, 50), -0.5); assert.equal(perfFactor(65, 50), 0.25);
+  assert.equal(perfDelta(23, true, 0.5), 35); assert.equal(perfDelta(-23, false, 0.5), -15, '表現好輸了少扣'); assert.equal(perfDelta(-23, false, -0.5), -35); assert.equal(perfDelta(23, true, -0.5), 15);
+  assert.equal(perfDelta(23, true, 0.3), 30);
+  assert.equal(perfDelta(0, true, 0.5), 0, '4500 以上打全 AI 不加分照舊');
   const p = (player, rating) => ({ player, rating });
   const by = (c, id) => c.find(x => x.player === id).delta;
   const eq = rankedChanges({ teams: [[p('a', 1500)], [p('c', 1500)]], n: 1, lv: 3, winner: 0 });

@@ -42,7 +42,7 @@ function css() {
 .mr-rank div.row.on { box-shadow: inset 0 0 0 1.5px #FFD84F; } .mr-rank div.row:focus-visible { outline: 2px solid #FFD84F; outline-offset: 1px; }
 @media (pointer: coarse) { .mr-rank div.row { padding: 9px 8px; } }
 .mr-ttl h3 button { min-height: 0; margin-left: 10px; padding: 3px 10px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: transparent; color: #DDE3EC; font-size: 12.5px; font-weight: 700; cursor: pointer; vertical-align: 3px; }
-.mr-ranked { margin-top: 12px; padding: 8px 12px; border-radius: 8px; background: #0b362b; color: #f1ead9; font-size: 15px; } .mr-ranked .up { color: #7be495; font-weight: 800; } .mr-ranked .down { color: #ff8a80; font-weight: 800; } .mr-ranked strong { color: #E5B869; }
+.mr-ranked { margin-top: 12px; padding: 8px 12px; border-radius: 8px; background: #0b362b; color: #f1ead9; font-size: 15px; } .mr-ranked .up { color: #7be495; font-weight: 800; } .mr-ranked .down { color: #ff8a80; font-weight: 800; } .mr-ranked strong { color: #E5B869; } .mr-ranked .mr-why { display: block; margin-top: 2px; font-size: .78em; color: #C9D3C8; } .mr-cols h4 small { margin-left: 6px; font-size: .82em; font-weight: 400; color: #B8C2D0; letter-spacing: 0; }
 .mr-btns { display: flex; justify-content: flex-end; margin-top: 14px; } .mr-btns button { min-height: 0; padding: 8px 22px; background: #F2B705; color: #1B2638; border: 0; border-radius: 8px; font-weight: 800; cursor: pointer; }
 .mr-btns { flex-wrap: wrap; align-items: center; gap: 8px; } .mr-btns button.mr-leave { background: transparent; color: #DDE3EC; border: 1px solid rgba(255,255,255,.35); } .mr-btns button:disabled { opacity: .6; cursor: default; }
 .mr-again-note { margin-right: auto; color: #B8C2D0; font-size: 13px; }
@@ -120,12 +120,21 @@ function commentary(my, st, isMvp, won) {
 // 開面板
 // WEB-030 積分賽：伺服器結算完送來這場的加減分（可能比結算面板晚一點到）
 let rankedPending = null;
+// 2026-12-16 使用者「每一項的加減分加總跟積分對不上」：積分不是各項加總 → 拆開寫：基本（看對手強弱）× 表現（評分比隊上平均高多少）
+const sgn = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
+function whyHtml(r) {
+  if (!Number.isFinite(r.base) || !r.delta) return '';
+  const g = r.gap | 0, opp = Math.abs(g) < 50 ? '兩隊差不多強' : `對手平均比你${g < 0 ? '低' : '高'} ${Math.abs(g)} 分`;
+  const pf = +r.pf || 0, mul = pf ? (r.won ? 1 + pf : 1 - pf) : 1;
+  return `<span class="mr-why">基本 ${sgn(r.base)}（${r.left ? '中途離開' : opp}${r.mb | 0 ? `，含比分 +${r.mb | 0}` : ''}）${pf ? ` × 表現 ${mul.toFixed(2).replace(/0$/, '')}` : ''} → ${sgn(r.delta)}</span>`;
+}
 function renderRanked() {
   const d = document.getElementById('mr-panel'), r = rankedPending; if (!d || !r) return;
   let el = d.querySelector('.mr-ranked'); if (!el) { el = document.createElement('div'); el.className = 'mr-ranked'; d.querySelector('.mr-btns')?.before(el); }
   if (!r.saved) { el.textContent = '這場積分沒有記錄（伺服器暫時無法寫入）'; return; }
   const sign = r.delta > 0 ? '+' : r.delta < 0 ? '−' : '±';
   el.innerHTML = `<b>積分賽</b> <span class="${r.delta >= 0 ? 'up' : 'down'}">${sign}${Math.abs(r.delta)}</span> → <strong>${r.after}</strong> 分　${r.tier ? esc(r.tier) : `開啟天梯模式 ${Math.min(10, r.placed)}/10`}`
+    + whyHtml(r)
     + (r.shieldUsed ? `<div class="mr-shield">🛡 保段盾牌擋下掉段（剩 ${r.shields} 個）</div>` : r.shieldGot ? `<div class="mr-shield">🛡 升段！拿到 ${r.shields} 個保段盾牌</div>` : '');
 }
 export function setRankedResult(mine, all) { if (!mine) return; rankedPending = { ...mine, saved: !!all?.saved }; renderRanked(); }
@@ -159,7 +168,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', my, i
       <div class="mr-ttl"><h3 id="mr-t">${self ? (won ? '🏆 贏了！' : '比賽結束') : esc(nameOf(id))}${top ? '<span class="mr-mvp">⭐ MVP</span>' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}${self ? '' : '<button type="button" data-mine>看我的</button>'}</h3><p>${esc(scoreLabel)} <b>${esc(final)}</b>・這場主要負責：${ROLE[r.m] || '—'}</p></div>
       <div class="mr-score"><b>${r.rt}</b><small>整場評分（滿分 100）</small></div>`; };
   const hexHtml = (id) => `<h4>戰力六角圖</h4>${hexSvg(one(id).r.hx || [])}`;
-  const bodyHtml = (id) => { const { r, s, win, top } = one(id); return `<h4>評分組成</h4>
+  const bodyHtml = (id) => { const { r, s, win, top } = one(id); return `<h4>評分組成<small>格子上的＋−＝對評分的影響，不是積分</small></h4>
         ${barsHtml(r)}
         ${s ? `${statsHtml(s, r.g)}
         <div class="mr-say">${commentary(r, s, top, win)}</div>` : ''}`; };

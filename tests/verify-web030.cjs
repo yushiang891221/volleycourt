@@ -12,18 +12,24 @@ const { pathToFileURL } = require('node:url');
   let c = rankedChanges({ teams: [[p('a', 1500), p('b', 1500)], [p('c', 1500), p('d', 1500)]], n: 2, lv: 3, winner: 0 });
   assert.equal(by(c, 'a').delta, 23); assert.equal(by(c, 'c').delta, -23); assert.equal(by(c, 'c').won, false);
 
-  // 一場只會加減 15～30（2026-12-13 使用者）：打贏強很多的 +30、打贏弱很多的 +15
+  // 一場只會加減 15～35（2026-12-13 使用者 15～30；12-16 上限改 35）：打贏強很多的 +35、打贏弱很多的真人 +20（12-16 對手有真人至少 +20）
   c = rankedChanges({ teams: [[p('a', 1000)], [p('c', 9000)]], n: 1, lv: 3, winner: 0 });
-  assert.equal(by(c, 'a').delta, 30); assert.equal(by(c, 'c').delta, -30);
+  assert.equal(by(c, 'a').delta, 35); assert.equal(by(c, 'c').delta, -35);
   c = rankedChanges({ teams: [[p('a', 9000)], [p('c', 1000)]], n: 1, lv: 3, winner: 0 });
-  assert.equal(by(c, 'a').delta, 15); assert.equal(by(c, 'c').delta, -15);
-  // 分數差、人數、比分、局數、中離、表現怎麼組合，都不會跑出 15～30
+  assert.equal(by(c, 'a').delta, 20); assert.equal(by(c, 'c').delta, -15);
+  // 12-16 使用者「跟真人打 15:0 也只加了 20」：1712＋電腦隊友對兩個真人（141、397）——以前 +15（下限）；現在至少 +20，再照比分差加：15:0 +5、15:10 +2
+  const vsHum = (sc) => by(rankedChanges({ teams: [[p('a', 141), p('b', 397)], [p('me', 1712)]], n: 2, lv: 3, winner: 1, sc, aiRatings: [[], [1712]] }), 'me');
+  assert.equal(vsHum([0, 15]).delta, 25); assert.equal(vsHum([0, 15]).mb, 5); assert.equal(vsHum([10, 15]).delta, 22); assert.ok(vsHum([0, 15]).gap < -1400);
+  // 對面全是電腦：不套真人下限、不加比分差（同實力照樣 +23）
+  c = rankedChanges({ teams: [[p('me', 1712)], []], n: 2, lv: 3, winner: 0, sc: [15, 0], aiRatings: [[1712], [1712, 1712]] });
+  assert.equal(by(c, 'me').delta, 23); assert.equal(by(c, 'me').mb, 0);
+  // 分數差、人數、比分、局數、中離、表現怎麼組合，都不會跑出 15～35
   const { perfDelta } = await import(pathToFileURL(path.join(__dirname, '..', 'server', 'shared', 'elo.mjs')).href);
-  for (const a of [0, 500, 3000, 4400, 9000]) for (const b of [0, 2500, 10000]) for (const winner of [0, 1]) for (const sc of [[15, 0], [15, 13], [0, 15], [13, 15]]) for (const foes of [[], [p('c', b)]]) for (const left of [[], ['a']]) for (const f of [-0.3, 0, 0.3]) {
+  for (const a of [0, 500, 3000, 4400, 9000]) for (const b of [0, 2500, 10000]) for (const winner of [0, 1]) for (const sc of [[15, 0], [15, 13], [0, 15], [13, 15]]) for (const foes of [[], [p('c', b)]]) for (const left of [[], ['a']]) for (const f of [-0.5, 0, 0.5]) {
     if ((sc[0] > sc[1] ? 0 : 1) !== winner) continue;
     for (const x of rankedChanges({ teams: [[p('a', a)], foes], n: 2, lv: 3, winner, sc, left, aiRatings: [[a], [b, b]] })) {
       const d = perfDelta(x.delta, x.won, f); if (!d && x.before >= 4500 && !foes.length) continue;
-      assert.ok(Math.abs(d) >= 15 && Math.abs(d) <= 30 && (d > 0) === x.won, `超出 15～30：${d}`);
+      assert.ok(Math.abs(d) >= 15 && Math.abs(d) <= 35 && (d > 0) === x.won, `超出 15～35：${d}`);
     }
   }
 
@@ -35,7 +41,7 @@ const { pathToFileURL } = require('node:url');
   // 真人比較多的一隊贏了打 7 折
   const fair = rankedChanges({ teams: [[p('a', 1500), p('b', 1500)], [p('c', 1500), p('d', 1500)]], n: 2, lv: 3, winner: 0 });
   const more = rankedChanges({ teams: [[p('a', 1500), p('b', 1500)], [p('c', 1500)]], n: 2, lv: 1.25, winner: 0, aiRatings: [[], [1500]] });
-  assert.equal(by(more, 'a').delta, Math.round(45 * 0.5 * 0.7));
+  assert.equal(by(more, 'a').delta, Math.round(45 * 0.5 * 0.7));   // 12-16 真人下限 20 不套在真人比較多的一隊
 
   // 4500 以上打贏全 AI 不加分；輸了照扣
   c = rankedChanges({ teams: [[p('a', 4600)], []], n: 2, lv: 5, winner: 0 });
@@ -56,7 +62,7 @@ const { pathToFileURL } = require('node:url');
   // 只打一局：輸得接近少扣（13:15 少扣約 29%、7:15 照扣、平分領先到 24:26 最多少扣約 34%）；贏的一方照加
   const lose = sc => by(rankedChanges({ teams: [[p('a', 1500)], [p('c', 1500)]], n: 1, lv: 1.25, winner: 1, sc }), 'a').delta;
   assert.equal(lose([7, 15]), -23); assert.equal(lose([3, 15]), -23); assert.equal(lose([13, 15]), -16); assert.equal(lose([24, 26]), -15);
-  assert.equal(by(rankedChanges({ teams: [[p('a', 1500)], [p('c', 1500)]], n: 1, lv: 1.25, winner: 1, sc: [13, 15] }), 'c').delta, 23);
+  assert.equal(by(rankedChanges({ teams: [[p('a', 1500)], [p('c', 1500)]], n: 1, lv: 1.25, winner: 1, sc: [13, 15] }), 'c').delta, 24);   // 12-16：贏真人照比分差多加（15:13 +1）
   assert.equal(by(rankedChanges({ teams: [[p('a', 1500)], [p('c', 1500)]], n: 1, lv: 1.25, winner: 1, sc: [13, 15], left: ['a'] }), 'a').delta, -23);
 
   // 分數最低 0
