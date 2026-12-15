@@ -102,7 +102,7 @@ if (SITE_ID && location.search) {
     if (rankedEntry) placement = new Promise((resolve, reject) => {
       if (window.__rankedPlacementReady) { resolve(); return; }
       const done = () => { clearTimeout(timer); resolve(); };
-      const timer = setTimeout(() => { removeEventListener('vb-ranked-placement-ready', done); reject(new Error('配對球員沒有完成進場，請回大廳重新配對')); }, 45000);
+      const timer = setTimeout(() => { removeEventListener('vb-ranked-placement-ready', done); const e = new Error('配對球員沒有完成進場，請回大廳重新配對'); try { e.diag = window.rankedDiag?.(); } catch (_) { /* 診斷壞了照樣失敗 */ } reject(e); }, 75000);   /* 12-15 錯誤紀錄：失敗都在 48～52 秒＝負責開場的人自己載入＋最多等慢的隊友 30 秒，加起來會超過以前的 45 秒（比賽快開了，早到的人先被判失敗）→ 放寬到 75 秒 */
       addEventListener('vb-ranked-placement-ready', done, { once: true });
     });
     entryProgress(75, '準備 3D 球館'); setMode('walk');
@@ -115,7 +115,7 @@ if (SITE_ID && location.search) {
       entryProgress(100, '準備完成'); await new Promise(requestAnimationFrame);
       await window.entryRankedReady?.();
     }
-  }).catch((e) => { console.error(e); entryFail(e?.message); });
+  }).catch((e) => { console.error(e); entryFail(e?.message, e?.diag); });
 }
 if (VENUE_ID) loadVenue(VENUE_ID);
 

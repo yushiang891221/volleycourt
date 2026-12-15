@@ -27,6 +27,15 @@
   let queue = [], timer = 0;
   const api = window.errReport = { ctx: null, note: (kind, msg, extra) => add(kind, msg, '', extra), flush: () => flush(false) };
 
+  // 12-15 使用者「把這些問題都解決不要再發生」：大廳的 lobby-ranked.js／account-line.js 每天幾十人載不到（網路一時斷、剛部署新舊檔混到），
+  //   載不到大廳就整個不能用 → 網頁打開 1 分鐘內有程式檔沒載到：先自動重新整理一次（同一頁 3 分鐘內最多一次），不回報；重新整理後還是載不到才回報（retried:1）
+  const RETRY_KEY = 'vb.loadRetry';
+  function retried() { try { return Date.now() - (JSON.parse(sessionStorage.getItem(RETRY_KEY) || '{}')[location.pathname] || 0) < 180000 ? 1 : 0; } catch (e) { return 0; } }
+  function retryOnce() {
+    if (Date.now() - t0 > 60000 || retried() || !navigator.onLine) return false;
+    try { const o = JSON.parse(sessionStorage.getItem(RETRY_KEY) || '{}'); o[location.pathname] = Date.now(); sessionStorage.setItem(RETRY_KEY, JSON.stringify(o)); } catch (e) { return false; }   // 記不住就不重整（免得一直重整）
+    setTimeout(() => location.reload(), 200); return true;
+  }
   function ctxNow(extra) {
     const c = { t: Math.round((Date.now() - t0) / 1000), ua, vis: document.visibilityState, online: navigator.onLine ? 1 : 0, w: innerWidth, h: innerHeight };
     if (navigator.deviceMemory) c.mem = navigator.deviceMemory;
@@ -62,7 +71,7 @@
     const el = e.target;
     if (el && el !== window && el.tagName) {   // 圖片、程式、樣式載不到（這種事件不會往上傳，要在捕獲階段抓）
       const url = el.currentSrc || el.src || el.href || '';
-      if (url.startsWith(location.origin + '/')) {   /* 只管自己網站的檔案：FB／IG／Threads 內建瀏覽器偷塞的追蹤程式、廣告阻擋器擋掉的統計程式不算（12-10 一上線就 18 人） */ let u = url.replace(location.origin, '').replace(/[?#].*$/, ''); try { u = decodeURI(u); } catch (er) { /* 保留原樣 */ } const at = Date.now(), tag = el.tagName.toLowerCase(); if (document.visibilityState !== 'hidden') setTimeout(() => { if (leftAt < at - 300 && document.visibilityState !== 'hidden') add('res', '載不到 ' + u, '', { tag }); }, 1500); }   /* 12-10：切走、離開頁面時載到一半被瀏覽器中斷的不算（等 1.5 秒，這段時間有離開就丟掉） */
+      if (url.startsWith(location.origin + '/')) {   /* 只管自己網站的檔案：FB／IG／Threads 內建瀏覽器偷塞的追蹤程式、廣告阻擋器擋掉的統計程式不算（12-10 一上線就 18 人） */ let u = url.replace(location.origin, '').replace(/[?#].*$/, ''); try { u = decodeURI(u); } catch (er) { /* 保留原樣 */ } const at = Date.now(), tag = el.tagName.toLowerCase(); if (document.visibilityState !== 'hidden') setTimeout(() => { if (leftAt < at - 300 && document.visibilityState !== 'hidden' && !(tag === 'script' && retryOnce())) add('res', '載不到 ' + u, '', { tag, retried: retried() }); }, 1500); }   /* 12-10：切走、離開頁面時載到一半被瀏覽器中斷的不算（等 1.5 秒，這段時間有離開就丟掉） */
       return;
     }
     if (!e.message || /^Script error\.?$/i.test(e.message)) return;   // 別的網站的程式，看不到內容
@@ -74,6 +83,7 @@
   addEventListener('unhandledrejection', (e) => {
     const r = e.reason;
     if (r && r.name === 'AbortError') return;   // 自己取消的請求
+    if (/Importing a module script failed|dynamically imported module|error loading dynamically/i.test((r && r.message) || '') && retryOnce()) return;   // 程式檔沒載到：一樣先重新整理一次
     add('promise', (r && (r.message || r.name)) || String(r), r && r.stack);
   });
   let leftAt = 0;   // 最後一次離開頁面／切走的時間

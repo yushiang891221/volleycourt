@@ -226,10 +226,17 @@ function localTransport(room, cid = NET.me) {
     close: () => { bc.postMessage({ t: '__leave', d: {}, from: cid }); bc.close(); },
   };
 }
+// 12-15 使用者「把這些問題都解決不要再發生」：錯誤紀錄的「心跳逾時」8 成、「斷了 1006」3 成是分頁在背景（手機切到別的 App 連線本來就會停），
+//   切回來第一秒計時器一跑就算逾時。→ 在背景、剛切回來 15 秒內的斷線照樣重連，但不記成錯誤；切回來就馬上問一聲，2 秒沒回音直接換新連線（不用再等 12 秒）
+const NET_VIS = { shown: Date.now(), pokes: new Set() };
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) { NET_VIS.shown = Date.now(); for (const f of NET_VIS.pokes) try { f(); } catch (e) { /* 一條連線壞了不影響別條 */ } } });
+const netQuiet = () => typeof document !== 'undefined' && (document.hidden || Date.now() - NET_VIS.shown < 15000);
 // Cloudflare 房間伺服器（rt-worker/）：WebSocket 直接連，伺服器只轉發；斷線自動重連（最多 8 次、約 20 秒），重連後重新報到、補上這段時間進出的人
 async function cfTransport(room, cid, base) {
   const url = base + '/room/' + encodeURIComponent(room) + '?id=' + encodeURIComponent(cid) + '&b=1', members = new Map(), mainNet = cid === NET.me;
   let ws = null, onMsg = null, onPres = null, mine = null, closed = false, tries = 0, ping = 0, lastMessage = Date.now();
+  // 12-15 錯誤紀錄「比賽連線斷了 1008（rate limit）」：伺服器一秒收到超過 160 則就斷線（超過 80 則的本來就丟掉不轉）→ 一秒超過 70 則的先不送，不會被斷線；記一次是哪幾種送太快
+  const burst = { t: 0, n: 0, drop: {}, noted: false };
   const open = async () => {
     const token = typeof DEV_LOCAL !== 'undefined' && DEV_LOCAL ? 'dev.local.token' : await gameAccount.accessToken();   /* 本機開發（localhost＋&dev）用測試通行證，只有開了 ALLOW_DEV_TOKEN 的本機伺服器收 */
     return new Promise((ok, bad) => {
@@ -254,7 +261,7 @@ async function cfTransport(room, cid, base) {
         if (mainNet) { NET.srvFailed = true; if (VM.on) vmStop(true); netStatus('已在其他分頁連線，這個分頁已停止重連；請使用最新開啟的遊戲分頁', 'warn'); }
       }
       if (!done) { done = true; clearTimeout(to); bad(new Error('closed')); return; }
-      if (w === ws && !closed) { if (mainNet) globalThis.errReport?.note('net', '比賽連線斷了 ' + e.code, { reason: String(e.reason || '').slice(0, 60), vm: VM.on ? 1 : 0, ago: Math.round((Date.now() - lastMessage) / 1000) }); reconnect(); }   /* 12-10 錯誤紀錄：意外斷線（自己關的、被別的分頁頂掉的不算） */
+      if (w === ws && !closed) { if (mainNet && !netQuiet()) globalThis.errReport?.note('net', '比賽連線斷了 ' + e.code, { reason: String(e.reason || '').slice(0, 60), vm: VM.on ? 1 : 0, ago: Math.round((Date.now() - lastMessage) / 1000) }); reconnect(); }   /* 12-10 錯誤紀錄：意外斷線（自己關的、被別的分頁頂掉的不算） */
     };
   });
   };
@@ -276,20 +283,31 @@ async function cfTransport(room, cid, base) {
       const live = mainNet && VM.on && VM.hostId === SRV_ID && !VM.srvDone && VM.phase !== 'over' && !(typeof document !== 'undefined' && document.hidden);
       if (Date.now() - lastMessage > (live ? 5000 : 12000)) {
         // TCP 可能仍顯示 OPEN，資料卻卡在重傳；不能只等瀏覽器的 close 事件。
-        const stale = ws; ws = null; stale.close(4000, 'heartbeat timeout'); if (mainNet) globalThis.errReport?.note('net', live ? '比賽中 5 秒沒收到伺服器資料，換新連線' : '比賽連線 12 秒沒有回應（心跳逾時）', { vm: VM.on ? 1 : 0 }); reconnect(); return;
+        const stale = ws; ws = null; stale.close(4000, 'heartbeat timeout'); if (mainNet && !netQuiet()) globalThis.errReport?.note('net', live ? '比賽中 5 秒沒收到伺服器資料，換新連線' : '比賽連線 12 秒沒有回應（心跳逾時）', { vm: VM.on ? 1 : 0 }); reconnect(); return;
       }
       if (++tick % 4 === 0 && ws.readyState === 1) ws.send('ping');
     }, 1000);
   };
   ws = await open(); keepAlive();
+  const poke = () => {   // 切回來：馬上問一聲，2 秒內沒任何回音＝連線其實已經死了，直接換
+    if (closed || !ws || ws.readyState !== 1 || Date.now() - lastMessage < 2500) return;
+    const asked = Date.now(); try { ws.send('ping'); } catch (e) { /* 送不出去就等下面換新的 */ }
+    setTimeout(() => { if (!closed && ws && lastMessage < asked) { const stale = ws; ws = null; try { stale.close(4000, 'back from background'); } catch (e) { /* ignore */ } reconnect(); } }, 2000);
+  };
+  NET_VIS.pokes.add(poke);
   return {
     kind: 'cf',
-    publish: (t, d) => { netCount(); if (!closed && ws?.readyState === 1) ws.send(JSON.stringify({ k: 'm', t, d })); },
+    publish: (t, d) => {
+      netCount(); if (closed || ws?.readyState !== 1) return;
+      const now = Date.now(); if (now - burst.t > 1000) { burst.t = now; burst.n = 0; }
+      if (++burst.n > 70) { burst.drop[t] = (burst.drop[t] || 0) + 1; if (!burst.noted && mainNet) { burst.noted = true; setTimeout(() => globalThis.errReport?.note('net', '一秒送超過 70 則，多的先不送（以前會被伺服器斷線）', { types: JSON.stringify(burst.drop).slice(0, 150), vm: VM.on ? 1 : 0 }), 1500); } return; }
+      ws.send(JSON.stringify({ k: 'm', t, d }));
+    },
     subscribe: (fn) => { onMsg = fn; },
     enter: async (info) => { mine = info; if (!closed && ws?.readyState === 1) ws.send(JSON.stringify({ k: 'enter', d: info })); },
     members: async () => [...members.values()],
     onPresence: (fn) => { onPres = fn; },
-    close: () => { closed = true; clearInterval(ping); try { ws.close(1000, 'bye'); } catch (e) { /* ignore */ } },
+    close: () => { closed = true; clearInterval(ping); NET_VIS.pokes.delete(poke); try { ws.close(1000, 'bye'); } catch (e) { /* ignore */ } },
   };
 }
 // 連線設定：網站的 api/rt-config 回傳房間伺服器網址（Vercel 環境變數 RT_CF_URL）和先用哪一個（RT_PREFER：ably 預設／cf）
@@ -314,6 +332,12 @@ async function rtTransport(room, cid) {
   try { const tx = await ablyTransport(room, cid); tx.kind = 'ably'; return tx; }
   catch (e) { if (!cf) throw e; console.info('[即時] Ably 連不上，改用房間伺服器', e && e.message); const tx = await tryCf(); tx.kind = 'cf-backup'; return tx; }
 }
+// 12-15 積分賽進場等太久失敗時，一起記下當時的連線狀態（下次就知道是連不上、沒人開場、還是隊友沒來）
+window.rankedDiag = () => {
+  let plan = null; try { plan = JSON.parse(sessionStorage.getItem('vb.ranked'))?.plan; } catch (_) { /* 沒有就算了 */ }
+  const picks = Array.isArray(plan?.picks) ? plan.picks.filter(Boolean) : [], here = (id) => id === NET.me || NET.peers.has(id);
+  return { on: NET.on ? 1 : 0, kind: NET.tx?.kind || '', ph: ROOM?.snapshot?.flow?.phase || '', iHost: ROOM?.isHost ? 1 : 0, planHost: plan?.host ? (plan.host === NET.me ? 'me' : here(plan.host) ? 'in' : 'out') : '', peers: NET.peers.size, real: picks.length, realIn: picks.filter(here).length, st: String($('room-status')?.textContent || '').slice(0, 40) };
+};
 function netStatus(msg, kind) { const el = $('room-status'); if (el) { el.textContent = msg; el.dataset.kind = kind || ''; } }
 function roomCode() { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s2 = ''; for (let i = 0; i < 5; i++) s2 += a[Math.floor(Math.random() * a.length)]; return s2; }
 function inviteLink(room) { const u = new URL(location.href); u.searchParams.delete('debug'); u.searchParams.delete('host'); u.searchParams.set('room', room); return u.toString(); }
