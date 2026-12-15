@@ -282,7 +282,8 @@ html.m-touch #chat-toggle { display:none; }
 /* 2026-11-25 使用者：大廳畫面不在正中間——視窗比 1100 窄時整頁被撐寬、左右被切掉；球館大廳不設最小寬度，面板跟著縮 */
 body.lobby-gym { min-width:0 !important; overflow:hidden; }
 /* 12-05 使用者：「娛樂模式・即將推出」先拿掉（電腦、手機都不顯示） */
-.match-card .mode-options button:disabled { display:none !important; }
+/* 12-16 使用者「選 2VS2 配對卻顯示娛樂」：配對中 2 對 2／6 對 6 會鎖住，以前跟著被藏掉 → 只藏沒有模式的舊「即將推出」鈕 */
+.match-card .mode-options button:disabled:not([data-mode]):not(.hud-fun) { display:none !important; }
 
 /* 12-05 我的資料拆成小塊：電腦版照舊排一行（名字 Lv 經驗 金幣 稱號） */
 #my-summary .ms-main, #my-summary .ms-exp { display:contents; }

@@ -54,6 +54,7 @@ const api = window.PlayOneLobby = {
   onMode: value => setMode(value),
   setMates(m) { if (!m || !Array.isArray(m.mates) || m.mode !== mode || !aiOn) return; aiReal = { seed: aiSeed, list: m.mates.slice(0, 5) }; if (aiCount) renderParty(); },
   setMyRating(value) { rating = { ...rating, ...value }; renderParty(); },
+  setLikes(n) { myLikes = Number.isFinite(n) ? n : null; renderParty(); },   // 12-16 積分賽點讚：名條上顯示 👍
   setRatings(map) { ratings = map && typeof map === 'object' ? map : null; if (ratings?.[mode]) api.setMyRating(ratings[mode]); },   // WEB-030：伺服器給的兩個模式分數，切模式時換顯示
   setMatchState(value) {
     match = { ...value, state: value?.state === 'searching' ? 'searching' : 'idle' };
@@ -75,7 +76,7 @@ $('tab-team').onclick = () => $('team-open').click();
 $('rank-open').onclick = () => import('./leaderboard.js?v=1209e').then(m => m.openLeaderboard(mode)).catch(() => notice('排行榜載入失敗，請重新整理'));   // WEB-031   // 球隊放上方分頁；底下的球隊鈕藏起來，沿用它的開啟程式
 $('start-match').onclick = () => match.state === 'searching' ? api.onCancelMatch(mode) : canLead() && api.onStartMatch(mode);
 $('match-ai').onclick = () => canLead() && api.onStartAI(mode);
-let ratings = null;
+let ratings = null, myLikes = null;   // 12-16 自己的讚數（伺服器進大廳時送 likes）
 function setMode(value) {
   mode = value; save('po.lobby.mode', mode);
   if (ratings?.[mode]) rating = { ...rating, ...ratings[mode] };
@@ -87,6 +88,7 @@ function rankText(m) { return Number(m.placed) >= 10 || (m.placed === true) ? `$
 function updateControls() {
   const leader = canLead();
   document.querySelectorAll('[data-mode]').forEach(b => { b.disabled = !leader || match.state === 'searching'; });
+  const fun = document.querySelector('.match-card .hud-fun'); if (fun) fun.disabled = match.state === 'searching';   // 12-16 配對中不能點娛樂（會跳去開房），變暗
   $('start-match').disabled = !leader && match.state !== 'searching';
   if (!leader && match.state !== 'searching') $('start-match').textContent = '等隊長開始';
   else if (match.state !== 'searching') $('start-match').textContent = '開始配對';
@@ -112,6 +114,7 @@ function renderParty() {
       const label = document.createElement('div'); label.className = 'party-label';
       const name = document.createElement('b'); name.textContent = `${m.isLeader ? '♛ 隊長 · ' : ''}${m.ai ? '🤖 ' : ''}${m.name || '球友'}${i === 0 ? '（你）' : ''}`;
       const rank = document.createElement('small'); rank.textContent = m.rating === null ? '開啟天梯模式' : i === 0 ? rankText(m) : m.rating != null ? `${m.rating} 分 · ${m.tier || '開啟天梯模式'}` : '開啟天梯模式 0/10';
+      { const lk = i === 0 ? (myLikes ?? m.likes) : m.likes; if (!m.ai && lk > 0) rank.textContent += ` · 👍${lk}`; }   // 12-16 讚數（人氣），0 個不顯示
       label.append(name, rank);
       if (m.online === false) { const status = document.createElement('small'); status.textContent = '斷線中'; label.append(status); }
       if (partyId && !m.ai && (i === 0 || canLead())) {

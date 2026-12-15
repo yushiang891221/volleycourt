@@ -141,6 +141,8 @@ html.po-hud .match-card .mode-options button.hud-card[aria-pressed="true"] { fil
 html.po-hud .hud-card[aria-pressed="true"]::before { content: ''; position: absolute; z-index: 2; inset: 0; border: 4px solid var(--po-sun, #FFB81C); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 html.po-hud .match-card .mode-options button.hud-card.hud-fun { background: var(--pic) center / cover, var(--po-teal-d, #14736B) !important; }
 html.po-hud .hud-card:disabled { opacity: .55; }
+html.po-hud .hud-card[aria-pressed="true"]:disabled, html.po-hud-m .hud-card[aria-pressed="true"]:disabled { opacity: 1; }   /* 12-16 配對中選的那張照樣亮、其他變暗 */
+html.po-hud-m .hud-card:disabled { opacity: .45; }
 html.po-hud #match-note:not(:empty) { margin: 8px 0 0 !important; padding: 5px 10px; background: var(--hud-glass-2); color: #FFF4DF; font-size: 13px; }
 html.po-hud #start-match { position: relative; width: 100% !important; height: 76px; min-height: 0 !important; margin: 12px 0 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important;
   background: var(--po-sun, #FFB81C) !important; color: var(--po-ink, #101723) !important; font: 900 32px/76px 'Noto Sans TC', system-ui, sans-serif !important; letter-spacing: .18em; text-indent: .18em;
