@@ -60,7 +60,7 @@ export const EQUIP = {
   tape: { name: '手指膠帶', items: ['不貼', '白色膠帶', '膚色膠帶'] },
   elbow: { name: '護肘', items: ['不戴', '護肘（黑）', '護肘（白）'] },
   ankle: { name: '護踝', items: ['不戴', '護踝（黑）', '護踝（白）'] },
-  shoe: { name: '球鞋', items: ['基本款', '疾風・白藍', '烈焰・紅黑', '夜影・黑黃', '櫻花・白粉', '極光・紫綠', '純白', '閃電・藍黃', '海潮・青白', '日落・橘紫'] },   // 12-15 球鞋款式（js/shoe-look.js 畫）
+  shoe: { name: '球鞋', items: ['基本款', '經典・白黑', '白銀', '白紅・黑口', '白灰・青底', '白金', '全黑', '海軍藍・生膠底', '紅白', '螢光黃・黑', '白藍'] },   // 12-15 球鞋款式（js/shoe-look.js 畫）
 };
 const EQ_KEYS = Object.keys(EQUIP);
 function equipSuffix(eq) {
