@@ -10,7 +10,7 @@
     ['ready','準備／取消準備','KeyH'],['start','房主開始遊戲','KeyG']
   ];
   const defaultKeys = () => Object.fromEntries(bindings.map(([a,,k]) => [a,k]));
-  const OK_OPEN = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 12-14 手機簡單操作只在測試站（跟 11-y-one-key.js 的 OK_OPEN 一起改）
+  const OK_OPEN = false;   // 12-14 手機簡單操作只在測試站（跟 11-y-one-key.js 的 OK_OPEN 一起改）
   const defaults = () => ({ assist:true, cameraAssist:true, landing:true, cues:true, third:true, rings:true, showFps:false, nameTags:true, keyPanel:true, bloom:true, gyroLook:true, lens:true, setLook:true, oneKey:true,
     quality: matchMedia('(pointer: coarse)').matches || innerWidth < 900 ? 'low' : 'high', fov:85,
     sensitivity:1, swap:[false,false,false], volume:100, sfx:100, crowd:100, music:100, mute:false, nickname:'', controlVersion:5, setFast:11, setSlow:5.5, setCharge:.9, keys:defaultKeys() });
