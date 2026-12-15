@@ -198,9 +198,13 @@ export function buildTail(kind, D) {
       return [P(s * L(0.004, 0.012), L(-0.03, -0.014), L(0.03, 0.058)), P(s * L(0.016, 0.034), L(-0.034, -0.028), L(0.002, 0.016)), P(s * L(0.034, 0.062), L(-0.058, -0.07), L(-0.008, 0.008)),
         P(s * L(0.052, 0.086), L(-0.084, -0.112), L(-0.002, 0.022)), P(s * L(0.067, 0.1), L(-0.104, -0.15), L(0.01, 0.036)), P(s * L(0.079, 0.094), L(-0.116, -0.2), L(0.024, 0.036))];
     };
-    for (const s of [1, -1]) for (let i = 0; i < 6; i++) {
-      const pts = bang(s, i).map((q) => q.add(V((r() - 0.5) * 0.004, (r() - 0.5) * 0.004, 0))), w = (0.0115 - 0.001 * i) * S;
-      sweep.add(pts, (c) => c.clone().sub(V(0, C.y, C.z)).setY((c.y - ey) * 0.6), (t) => w * Math.min(1, 0.35 + t * 2.4) * (t > 0.45 ? Math.max(0.03, 1 - ((t - 0.45) / 0.55) ** 1.4) : 1), (t) => 0.0034 * S * (t > 0.7 ? Math.max(0.12, 1 - (t - 0.7) / 0.32) : 1), 20, r());
+    // 12-16 使用者「只有兩根鬚鬚的感覺、不夠像」：一邊 6 撮 → 11 撮（中間的插在縫裡、稍微往前一層），寬一點、厚一點，尾端晚一點才收、長短參差 → 看起來是一片有份量的瀏海
+    const NB = 11;
+    for (const s of [1, -1]) for (let j = 0; j < NB; j++) {
+      const i = j / (NB - 1) * 5, pts = bang(s, i).map((q) => q.add(V((r() - 0.5) * 0.004 * S, (r() - 0.5) * 0.004 * S, (j % 2 ? -0.0018 : 0) * S)));
+      const tip = (r() - 0.35) * 0.022 * S; pts[5].y -= tip; pts[4].y -= tip * 0.4;   // 髮尾長短參差
+      const w = (0.0128 - 0.0007 * i) * S * (0.9 + 0.2 * r());
+      sweep.add(pts, (c) => c.clone().sub(V(0, C.y, C.z)).setY((c.y - ey) * 0.6), (t) => w * Math.min(1, 0.4 + t * 2.4) * (t > 0.55 ? Math.max(0.05, 1 - ((t - 0.55) / 0.45) ** 1.3) : 1), (t) => 0.0042 * S * (t > 0.7 ? Math.max(0.15, 1 - (t - 0.7) / 0.32) : 1), 20, r());
     }
   }
   // ---- 耳朵前面的鬢角髮絲（兩款都有）：從鬢角貼著臉頰垂下來，尾端微微往前彎 ----
@@ -251,16 +255,19 @@ function buildShort(kind, D) {
   const lock = (path, w, h, k = 0.45, seg = 14) => { const pts = path.map(([a, b, o]) => at(a, b, o)), f = tipF(k); st.add(pts, up, (t) => w * S * f(t), (t) => h * S * Math.max(0.25, f(t)), seg, r()); };
   const frontW = (phi) => smooth(Math.cos(1.0), Math.cos(0.55), Math.cos(phi));   // 額頭那一片（0～1）
   // ---- 短髮殼：髮際線往內一整層，邊緣收到頭皮；貼圖的髮絲順著從髮旋往外 ----
-  const shell = (from, th) => {
+  const shellF = (from, off) => {
     const NR = 22, g = { p: [], uv: [], n: [], ix: [] }, cols = NP + 1;
     for (let j = 0; j < cols; j++) { const phi = j / NP * Math.PI * 2, H = hl(phi) + 0.01, a = Math.min(from, H - 0.05);
-      for (let i = 0; i <= NR; i++) { const rho = a + (H - a) * i / NR, edge = 1 - smooth(H - 0.12, H, rho), p = at(Math.min(rho, H - 0.004), phi, th * (0.35 + 0.65 * edge) + 0.0006), nn = p.clone().sub(C).normalize();
+      for (let i = 0; i <= NR; i++) { const rho = a + (H - a) * i / NR, edge = 1 - smooth(H - 0.12, H, rho), p = at(Math.min(rho, H - 0.004), phi, off(rho, phi, edge)), nn = p.clone().sub(C).normalize();
         g.p.push(p.x, p.y, p.z); g.n.push(nn.x, nn.y, nn.z); g.uv.push(j / NP * 9, 0.05 + 0.9 * i / NR); } }
     for (let j = 0; j < NP; j++) for (let i = 0; i < NR; i++) { const a = j * (NR + 1) + i, b = a + NR + 1; g.ix.push(a, b, a + 1, b, b + 1, a + 1); }
     const base = st.p.length / 3; st.p.push(...g.p); st.n.push(...g.n); st.uv.push(...g.uv); st.ix.push(...g.ix.map((i) => i + base));
   };
+  const shell = (from, th) => shellF(from, (rho, phi, edge) => th * (0.35 + 0.65 * edge) + 0.0006);
   if (Y.shell === 9) { shell(0, 0.0032); return { sweep: st.geo(), tail: null, tie: null, map: strandMap() }; }
   if (Y.shell) shell(Y.shell - 0.15, 0.0026);
+  // 12-16 內層：髮束浮在頭皮上（頭頂約 2 公分），撮跟撮的縫從低角度看得穿（使用者「中間是空心的會看到裡面」）→ 底下墊一層頭髮色的殼，高度到髮束中間（從側面貼著頭頂看也沒有縫），推短的地方收回頭皮
+  shellF(0, (rho, phi, edge) => (vol(rho, phi) - 0.0006) * (0.25 + 0.75 * edge) * (Y.shell ? 1 - smooth(Y.shell - 0.22, Y.shell - 0.05, rho) : 1) + 0.0008);
   // ---- 一圈一圈：[根離髮旋多遠, 長度, 撮數] ----
   const rings = [[0, 1.0, 11], [0.42, 0.95, 17], [0.85, 0.85, 23], [1.25, 0.8, 25]], fr = Y.front;
   rings.forEach(([r0, len, n], ri) => {
