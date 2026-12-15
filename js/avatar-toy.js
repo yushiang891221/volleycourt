@@ -41,7 +41,7 @@ export function encodeLook(L) {
 }
 export function decodeLook(code) {
   if (typeof code === 'string' && REAL_CODE_RE.test(code)) { const n = realBaseLen(code); return lookFromReal(decodeReal(code.slice(0, n)), decodeEquip(code.slice(n + 1))); }
-  if (typeof code !== 'string' || !/^t2[0-9a-z]{9}\d{2}(~e[0-9a-z]{4,10})?$/.test(code)) return { ...DEFAULT_LOOK };
+  if (typeof code !== 'string' || !/^t2[0-9a-z]{9}\d{2}(~e[0-9a-z]{4,16})?$/.test(code)) return { ...DEFAULT_LOOK };
   const L = {}; KEYS.forEach((k, i) => (L[k] = parseInt(code[2 + i], 36))); L.num = +code.slice(11, 13);
   const o = normLook(L), eq = decodeEquip(code.slice(14)); if (eq) o.eq = eq;
   return o;
@@ -60,6 +60,7 @@ export const EQUIP = {
   tape: { name: '手指膠帶', items: ['不貼', '白色膠帶', '膚色膠帶'] },
   elbow: { name: '護肘', items: ['不戴', '護肘（黑）', '護肘（白）'] },
   ankle: { name: '護踝', items: ['不戴', '護踝（黑）', '護踝（白）'] },
+  shoe: { name: '球鞋', items: ['基本款', '疾風・白藍', '烈焰・紅黑', '夜影・黑黃', '櫻花・白粉', '極光・紫綠', '純白', '閃電・藍黃', '海潮・青白', '日落・橘紫'] },   // 12-15 球鞋款式（js/shoe-look.js 畫）
 };
 const EQ_KEYS = Object.keys(EQUIP);
 function equipSuffix(eq) {
@@ -69,7 +70,7 @@ function equipSuffix(eq) {
   return d.some(Boolean) ? '~e' + d.map((n) => n.toString(36)).join('') : '';
 }
 export function decodeEquip(s) {
-  if (typeof s !== 'string' || !/^e[0-9a-z]{4,10}$/.test(s)) return null;
+  if (typeof s !== 'string' || !/^e[0-9a-z]{4,16}$/.test(s)) return null;
   const eq = {}; EQ_KEYS.forEach((k, i) => { const n = s[1 + i] ? parseInt(s[1 + i], 36) : 0; eq[k] = n < EQUIP[k].items.length ? n : 0; });
   return eq;
 }

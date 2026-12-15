@@ -10,6 +10,7 @@ import { VROID_MORPHS } from './vroid-morphs.js';
 import { loadGlb } from './glb-fetch.js';
 import { loadMocap, mocapStep, loadAct, actStep, headLook } from './avatar-mocap.js';
 import { buildTail } from './hair-tail.js';
+import { paintShoe } from './shoe-look.js';
 import { hairSwayInit, hairSwayStep, hairWarm } from './hair-sway.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
@@ -133,9 +134,10 @@ function drawShorts(S, L) {
 }
 // 鞋子貼圖右下角是鞋子附的短襪 → 換成襪子顏色（sRGB 值寫進貼圖）；不穿襪子＝膚色（隱形襪）。同一種顏色共用一張
 const SHOE_TEX = new Map();
-function shoeTex(src, base, col, flat) {
-  const key = col + flat; if (SHOE_TEX.has(key)) return SHOE_TEX.get(key);
+function shoeTex(src, base, col, flat, style = 0, geo = null) {
+  const key = col + flat + '|' + style; if (SHOE_TEX.has(key)) return SHOE_TEX.get(key);
   const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d'); x.drawImage(src, 0, 0);
+  if (style && geo) { const p = paintShoe(src, geo, style); if (p) x.drawImage(p, 0, 0); }   // 球鞋款式（js/shoe-look.js）
   const X0 = Math.floor(c.width * 0.76), Y0 = Math.floor(c.height * 0.845), d = x.getImageData(X0, Y0, c.width - X0, c.height - Y0), A = d.data;
   let mean = 0; for (let i = 0; i < A.length; i += 4) mean += A[i] + A[i + 1] + A[i + 2]; mean /= A.length / 4 * 3;
   const cc = new THREE.Color(col).getRGB({}, THREE.SRGBColorSpace);
@@ -1228,7 +1230,7 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   parts.shorts.material = toon({ map: R.sho.t, side: THREE.DoubleSide });
   const sh = T.parts.shoes.material, src = sh.map && sh.map.image;
   if (BARE && !T.bareGeo) { parts.shoes.geometry = footGeo(T); parts.shoes.material = toon({ color: L.skin }); }   // 腳還沒載好：先用鞋子捏的腳，載好再換
-  else parts.shoes.material = toon({ map: src && src.width ? shoeTex(src, sh.map, L.sock ? L.sockC : L.skin, !L.sock) : sh.map });
+  else parts.shoes.material = toon({ map: src && src.width ? shoeTex(src, sh.map, L.sock ? L.sockC : L.skin, !L.sock, (L.eq && L.eq.shoe) | 0, T.parts.shoes.geometry) : sh.map });
   R.fonts = paintJersey(R, L); drawShorts(R.sho, L);
   for (const n of ['Human', 'shorts', 'shoes']) makeOutline(parts[n], 0.0022);
   if (BARE) { if (!wearFeet(R)) BARE_LOAD?.then(() => { if (!R.dead && BARE) wearFeet(R); }); }
