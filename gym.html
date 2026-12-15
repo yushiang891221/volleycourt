@@ -18708,7 +18708,8 @@ function vbManualSetAim(p, shot, recv) {
   const deg = Math.PI / 180, bands = []; let best = null, low = false;
   // 2026-12-05 使用者：手機新手教學舉球怎麼舉都失敗 → 手機一根手指要同時按住集氣、拖曳瞄準、抓放開時機，力道很難剛好；
   //   手機在練習（不是比賽）時：方向容許 ±15°（原本 8°）、力道自動補到需要的（±60%，原本 15%）
-  const easy = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW && !VM.on;
+  //   12-15 使用者：「手機判斷範圍要大一點」「感覺沒有提升整體的寬鬆」→ 比賽裡也一樣放寬（以前只有練習）
+  const easy = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW;
   for (const s of vbManualSetSpots(recv)) {
     const dx = s.x - p.x, dz = s.z - p.z, need = vbManualSetNeed(Math.hypot(dx, dz), s.y - p.y, shot.angle), ly = s.id || easy ? 15 : 8, lv = s.id ? 0.25 : easy ? 0.6 : 0.15;   // 隊友已經跳起來：只剩 0.2 秒，輔助放寬
     if (!need && s.kind === 'quick') { let a = Math.atan2(-dx, -dz) - shot.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) <= 20 * deg) low = true; }
