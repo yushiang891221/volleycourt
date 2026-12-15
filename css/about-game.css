@@ -83,6 +83,26 @@ html #about-game .ag-track { background: #F6F1E8; }
 @media (max-height: 520px) {
   html #about-game [data-page-detail="story"] > .ag-kicker, html #about-game [data-page-detail="story"] > h3 { display: none; }
   html #about-game [data-page-detail="story"] { padding-top: 10px; padding-bottom: 10px; }
-  html #about-game .ag-slide img { aspect-ratio: auto; height: max(30vh, calc(100dvh / var(--agz, 1) - 125px)); max-height: none; }
-  html #about-game .ag-story { gap: 6px; }
+  /* 12-16 第二版：手機大廳整個畫面有縮放（mobile-gate），用螢幕高度算會不準 → 改成「這頁剩多少高度，圖就撐多高」 */
+  html #about-game [data-page-detail="story"]:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
+  html #about-game .ag-story { flex: 1 1 auto; min-height: 0; gap: 6px; }
+  html #about-game .ag-track { flex: 1 1 auto; min-height: 0; }
+  html #about-game .ag-slide { min-height: 0; }
+  html #about-game .ag-slide img { flex: 1 1 auto; min-height: 0; height: auto; max-height: none; aspect-ratio: auto; object-fit: contain; }
+  html #about-game .ag-story-nav { flex: none; }
+}
+/* 12-16 首頁：Threads 帳號卡（點了新分頁開 Threads） */
+html #about-game .ag-social { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; }
+html #about-game .ag-sns { display: flex; align-items: center; gap: 14px; min-width: min(100%, 320px); padding: 14px 18px; border: 2px solid var(--po-ink); border-radius: 12px; background: var(--po-cream, #F6F1E8); color: var(--po-ink, #101723); box-shadow: 4px 4px 0 var(--po-ink); text-decoration: none; transition: transform .15s; }
+html #about-game .ag-sns:hover, html #about-game .ag-sns:focus-visible { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--po-ink); }
+html #about-game .ag-sns-ic { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--po-ink, #101723); color: #fff; font: 900 26px/1 sans-serif; }
+html #about-game .ag-sns-txt { display: flex; flex-direction: column; }
+html #about-game .ag-sns-txt small { font-size: 12px; font-weight: 700; opacity: .65; }
+html #about-game .ag-sns-txt b { font-size: 21px; font-weight: 900; }
+html #about-game .ag-sns > i { margin-left: auto; font-style: normal; font-size: 22px; font-weight: 900; }
+/* 12-16 電腦視窗很矮時：視窗本身定高、內容區撐滿剩下高度（原本用「螢幕高度 − 100px」估標題列，估錯就把下面按鈕切掉）；手機滿版（m-touch）不走這條 */
+@media (max-height: 520px) {
+  html:not(.m-touch) #about-game[open] { display: flex; flex-direction: column; height: calc(100dvh / var(--agz, 1) - 24px); }
+  html:not(.m-touch) #about-game > header { flex: none; }
+  html:not(.m-touch) #about-game .ag-layout { flex: 1 1 auto; min-height: 0; height: auto; }
 }

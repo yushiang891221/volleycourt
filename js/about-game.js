@@ -40,14 +40,21 @@ const storyHtml = (list) => `<div class="ag-story" tabindex="0" aria-roledescrip
   <div class="ag-track">${list.map((st, i) => `<figure class="ag-slide" aria-label="第 ${i + 1} 張，共 ${list.length} 張">${st.img ? `<img src="${esc(st.img)}" alt="${st.inImg ? esc(st.text) : ''}" loading="${i < 2 ? 'eager' : 'lazy'}" draggable="false">` : ''}<figcaption>${st.inImg ? '' : esc(st.text).replace(/\n/g, '<br>')}</figcaption></figure>`).join('')}</div>
   <div class="ag-story-nav"><button type="button" class="ag-prev" aria-label="上一張">‹</button><span class="ag-dots">${list.map((_, i) => `<i data-i="${i}"></i>`).join('')}</span><b class="ag-count">1 / ${list.length}</b><button type="button" class="ag-next" aria-label="下一張">›</button></div>
 </div>`;
+// 12-16 使用者：「把脆的帳號＋連結放進關於遊戲的首頁」→ 新增「首頁」排第一個（打開關於遊戲先看到這頁）
+//   之後要加捐獻帳戶（帳號或 QR code）也放這頁 —— 使用者說「這還不要寫出來」，現在畫面上不放任何捐獻字樣
+const SOCIAL = [
+  { name: 'Threads', handle: '@playone.fyi', url: 'https://www.threads.com/@playone.fyi' },
+];
+const socialHtml = (list) => `<div class="ag-social">${list.map((s) => `<a class="ag-sns" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><span class="ag-sns-ic" aria-hidden="true">@</span><span class="ag-sns-txt"><small>${esc(s.name)}</small><b>${esc(s.handle)}</b></span><i aria-hidden="true">↗</i></a>`).join('')}</div>`;
 const PAGES = [
+  { id: 'home', icon: '🏠', title: '首頁', kicker: 'PLAY ONE', body: [], social: SOCIAL },
   { id: 'story', icon: '💡', title: '創作想法', kicker: 'PLAY ONE · 創作想法', body: [], story: STORY },   // 12-12 先藏起來；12-16 使用者給了圖和字，放回來
   { id: 'promo', icon: '🎬', title: '宣傳影片', kicker: 'PLAY ONE · 宣傳影片', body: [], links: PROMO_LINKS },
   { id: 'support', icon: '🤝', title: '贊助資訊', kicker: 'PLAY ONE · 贊助', body: [], hidden: true },
 ].filter((p) => !p.hidden);
 let dialog;
 // 樣式也帶版本號（index.html 裡的 about-game.css 會被瀏覽器存 4 小時，改版後舊樣式蓋不掉）
-const CSS_VER = '1216f';
+const CSS_VER = '1216h';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -59,7 +66,7 @@ function ensureDialog() {
   dialog.setAttribute('aria-labelledby', 'about-game-title');
   dialog.innerHTML = `<header class="ag-top"><span aria-hidden="true">🏐</span><h2 id="about-game-title">關於遊戲</h2><button type="button" class="ag-close" aria-label="關閉">×</button></header>
     <div class="ag-layout"><nav class="ag-list" aria-label="關於遊戲">${PAGES.map((p) => `<button type="button" class="ag-row" data-page="${p.id}"><span class="ag-ic" aria-hidden="true">${p.icon}</span><b>${esc(p.title)}</b></button>`).join('')}</nav>
-    ${PAGES.map((p) => `<article class="ag-detail" data-page-detail="${p.id}" hidden><p class="ag-kicker">${esc(p.kicker)}</p><h3>${esc(p.title)}</h3>${p.body.map((t) => `<p>${esc(t)}</p>`).join('')}${(p.links || []).length ? `<div class="ag-videos">${p.links.filter((l) => ytOk(l.yt)).map(ytCard).join('')}</div>` : ''}${(p.story || []).length ? storyHtml(p.story) : ''}${p.body.length || (p.links || []).length || (p.story || []).length ? '' : '<p class="ag-soon">準備中，敬請期待</p>'}</article>`).join('')}</div>`;
+    ${PAGES.map((p) => `<article class="ag-detail" data-page-detail="${p.id}" hidden><p class="ag-kicker">${esc(p.kicker)}</p><h3>${esc(p.title)}</h3>${p.body.map((t) => `<p>${esc(t)}</p>`).join('')}${p.social ? socialHtml(p.social) : ''}${(p.links || []).length ? `<div class="ag-videos">${p.links.filter((l) => ytOk(l.yt)).map(ytCard).join('')}</div>` : ''}${(p.story || []).length ? storyHtml(p.story) : ''}${p.body.length || (p.links || []).length || (p.story || []).length || (p.social || []).length ? '' : '<p class="ag-soon">準備中，敬請期待</p>'}</article>`).join('')}</div>`;
   document.body.append(dialog);
   dialog.querySelector('.ag-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => storyMusic(false));   // 按 ×、點外面、按 Esc 都會走這裡
