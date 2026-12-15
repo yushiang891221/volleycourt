@@ -861,7 +861,7 @@ function buildFace(Df, De, Db, key, P) {
 const VMAT = (m) => { const t = toon({ map: m.map || null, color: 0xffffff, transparent: !!m.transparent, alphaTest: m.alphaTest || 0, depthWrite: !m.transparent, side: m.side, forceSinglePass: true }); /* forceSinglePass：半透明＋雙面的薄片（眉毛、睫毛）一次畫完；預設分正反面畫兩次，每格每片都要重查兩次著色程式 */ if (t.map) t.map.colorSpace = THREE.SRGBColorSpace; return t; };
 // L.vhead 臉型（REAL_FACES）、L.vhair 髮型（REAL_HAIRS）、L.veye 眼型（REAL_EYES）、L.vbrow 眉型（REAL_BROWS）
 const faceOf = (s, i) => REAL_FACES[s][i] || REAL_FACES[s].find(Boolean);
-const hairOf = (s, i) => REAL_HAIRS[s][i] || REAL_HAIRS[s][0];
+const hairOf = (s, i) => { let h = REAL_HAIRS[s][i]; if (h && h.to != null) h = REAL_HAIRS[s][h.to]; return h && (h.a || h.f) ? h : REAL_HAIRS[s][0]; };   // 拿掉的髮型（to）直接換成替代那款，不會變光頭
 function headSet(s, L) {
   const F = faceOf(s, L.vhead), Hf = REAL_HEADS[s][F.head], E = REAL_EYES[L.veye | 0] || REAL_EYES[0], Bw = REAL_BROWS[L.vbrow | 0] || REAL_BROWS[0], H = hairOf(s, L.vhair);
   return { F, Hf, E, Bw, H, He: E.src ? headRef(E.src) : Hf, Hb: Bw.src ? headRef(Bw.src) : Hf, hairHeads: (H.a ? [H.a] : [H.f, H.b]).map(headRef) };

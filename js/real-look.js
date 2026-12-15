@@ -82,9 +82,9 @@ export const REAL_HAIRS = {
     { to: 16 }, { to: 16 },
     { to: 22 }, { to: 15 }, { to: 2 }, { to: 2 },   // 9 旁分短髮（女生瀏海＋頭皮，太薄）→ 12-15 新做的旁分短髮
     { to: 15 }, { to: 16 },
-    { n: '自然瀏海', a: 'm1', tail: 'fringe' }, { n: '中分', a: 'm1', tail: 'part' }, { n: '後梳油頭', a: 'm1', tail: 'slick' },
-    { n: '刺蝟頭', a: 'm1', tail: 'spiky' }, { n: '捲髮', a: 'm1', tail: 'curly' }, { n: '逗號瀏海', a: 'm1', tail: 'comma' }, { n: '兩側推短', a: 'm1', tail: 'twoblock' },
-    { n: '旁分短髮', a: 'm1', tail: 'sidepart' }, { n: '狼尾', a: 'm1', tail: 'wolf' },
+    { n: '自然瀏海', a: 'm1', tail: 'fringe' }, { n: '中分', a: 'm1', tail: 'part' }, { to: 16 },   // 17 後梳油頭：12-16 使用者「17 20 21 23 都不要」（男生髮型差不多的拿掉）→ 中分
+    { n: '刺蝟頭', a: 'm1', tail: 'spiky' }, { n: '捲髮', a: 'm1', tail: 'curly' }, { to: 22 }, { to: 15 },   // 20 逗號瀏海 → 旁分短髮；21 兩側推短 → 自然瀏海
+    { n: '旁分短髮', a: 'm1', tail: 'sidepart' }, { to: 15 },   // 23 狼尾 → 自然瀏海
   ],
   f: [
     { n: '鮑伯', a: 'f0' }, { n: '蓬鬆短髮', a: 'f1' }, { n: '長髮側馬尾', a: 'f2' }, { n: '齊瀏海長直髮', a: 'f3' },
