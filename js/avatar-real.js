@@ -1190,7 +1190,7 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
 export function disposeReal(R) { if (R) R.dead = true; }
 
 // ---------- 每格：跟著公仔骨架擺姿勢 ----------
-const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3();
+const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3N = new THREE.Vector3();
 function setWorldQ(b, q) { b.quaternion.copy(b.parent.getWorldQuaternion(Q2).invert().multiply(q)); b.updateMatrixWorld(true); }
 function ikArm(B, s, target, pole) {
   const up = B['upperarm_' + s], lo = B['lowerarm_' + s], ha = B['hand_' + s];
@@ -1661,6 +1661,7 @@ export function driveReal(av, dt) {
   hi5OnHand(av, R, ds);
   spikeOnBall(av, R, dt, ds, gs, jy);   // 貼地、網子推開之後才伸手（之前伸好手，貼地把人往下移，手就離開球）
   bumpOnBall(av, R, dt);
+  if (OBST) netPush(R, g, ds);   // 12-15：伸手、撲救、墊球把人帶回網子的話再推一次（推的是整個人，手還在網子上緣以上的不算）
   halfHips(B);
   // 6. 衣服下擺、項鍊的慣性
   clothStep(R, dt); neckStep(R, dt); hairSwayStep(R, dt);
@@ -1764,14 +1765,18 @@ function bumpOnBall(av, R, dt) {
 let OBST = null;
 export function setRealObstacles(fn) { OBST = fn; }
 const NET_PTS = [['head', 0.14], ['neck_01', 0.08], ['spine_03', 0.14], ['spine_01', 0.13], ['pelvis', 0.13], ['middle_03_l', 0.02], ['middle_03_r', 0.02], ['hand_l', 0.04], ['hand_r', 0.04], ['lowerarm_l', 0.045], ['lowerarm_r', 0.045], ['upperarm_l', 0.06], ['upperarm_r', 0.06], ['calf_l', 0.07], ['calf_r', 0.07], ['foot_l', 0.06], ['foot_r', 0.06], ['ball_l', 0.05], ['ball_r', 0.05]];
+//   12-15 使用者「舉太貼、舉到對面，電腦會穿過網子」：以前照骨盆在網子哪邊決定往哪推——身體往球跨把骨盆帶過網，就被當成對面的人、整個推到對面去。
+//   改成照站的那一點（av.g，遊戲判定的位置，不會過網）決定哪邊是自己那側；站的那一點剛好貼在網面上才看上次記住的那側、再不行才看骨盆。
+//   driveReal 最後（扣球伸手、撲救、墊球都擺好之後）再推一次：以前推完網子才伸手，又被帶過網
 function netPush(R, g, ds) {
   let segs; try { segs = OBST(); } catch (_) { return; } if (!segs || !segs.length) return;
-  const B = R.B, pel = wpos(B.pelvis);
-  for (const [x1, z1, x2, z2, top] of segs) {
+  const B = R.B, pel = wpos(B.pelvis), gp = g.getWorldPosition(V3N), side = R.netSide || (R.netSide = []);
+  for (const [i, [x1, z1, x2, z2, top]] of segs.entries()) {
     const dx = x2 - x1, dz = z2 - z1, L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
     const along = ((pel.x - x1) * dx + (pel.z - z1) * dz) / L; if (along < -0.6 || along > L + 0.6) continue;
     const sp = (pel.x - x1) * nx + (pel.z - z1) * nz; if (Math.abs(sp) > 1.8) continue;
-    const sg = Math.sign(sp) || 1; let need = 0;
+    const spG = (gp.x - x1) * nx + (gp.z - z1) * nz; if (Math.abs(spG) > 0.05) side[i] = Math.sign(spG);
+    const sg = side[i] || Math.sign(sp) || 1; let need = 0;
     for (const [n, r] of NET_PTS) { const b = B[n]; if (!b) continue; const p = wpos(b, V2); if (p.y - r * ds > top) continue; const sd = ((p.x - x1) * nx + (p.z - z1) * nz) * sg; need = Math.max(need, 0.06 + r * ds - sd); }
     if (need <= 0) continue;
     const a = g.worldToLocal(pel.clone()), b2 = g.worldToLocal(pel.clone().add(V1.set(nx * sg * need, 0, nz * sg * need)));
