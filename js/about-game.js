@@ -47,7 +47,7 @@ const PAGES = [
 ].filter((p) => !p.hidden);
 let dialog;
 // 樣式也帶版本號（index.html 裡的 about-game.css 會被瀏覽器存 4 小時，改版後舊樣式蓋不掉）
-const CSS_VER = '1216d';
+const CSS_VER = '1216e';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -90,8 +90,10 @@ function setupStory(box) {
 }
 
 // 12-16 使用者：點開創作想法，大廳音樂停掉、放這頁自己的音樂（離開這頁或關掉視窗就換回大廳音樂）
-//   先用白色耳機那首鋼琴（assets/bgm/phones-white.mp3，遊戲裡本來就有）；音量照系統設定的音樂音量（js/bgm.js 的 VBBgm.target）
-const STORY_MUSIC = 'assets/bgm/phones-white.mp3?v=1';
+//   使用者 12-16 要「抒情感人、不要太悲傷」→ 選 Pixabay〈Moments (2025 ver.)〉Tomomi_Kato（Pixabay Content License，可商用、不用標作者、沒登記 YouTube Content ID）
+//   https://pixabay.com/music/modern-classical-moments-2025-ver-333237/ ；壓成 128k、響度調成跟大廳音樂一樣（-15.5 LUFS）
+//   音量照系統設定的音樂音量（js/bgm.js 的 VBBgm.target）
+const STORY_MUSIC = 'assets/bgm/story-moments.mp3?v=1';
 let storyAudio, storyFade = 0, storyOn = false;
 // 切到別的分頁就暫停，回來還在創作想法才接著播
 document.addEventListener('visibilitychange', () => {
