@@ -18637,7 +18637,7 @@ function vbManualSetShot(back, seconds, yaw = walk.yaw, pitch = walk.pitch) {
 // 雙手碰球的中心：額頭前 0.3 m、高 0.3 m
 // 12-15 使用者：「手機判斷範圍要大一點，不能那麼嚴格，不然根本很難舉」→ 手機：手碰得到的範圍 ×1.35、早晚算準的時間放寬、提早放開也等得比較久
 const vbSetPhone = () => typeof PHONE_VIEW !== 'undefined' && !!PHONE_VIEW;
-const vbSetReach = () => VB_REACH.set * (VB.assist ? 1.2 : 1) * (vbSetPhone() ? 1.35 : 1);
+const vbSetReach = () => VB_REACH.set * (VB.assist ? 1.2 : 1) * (vbSetPhone() ? 2 : 1);   // 12-15 晚使用者錄影：手機 ×1.35 還是「手碰不到球（差 21～23 公分）」→ ×2（約 90 公分）
 function vbManualSetHand() { const [fx, fz] = vbFwd(); return new THREE.Vector3(walk.x + fx * 0.3, camera.position.y + 0.3, walk.z + fz * 0.3); }
 // 這個角度要多快，球才會剛好經過水平 d、比出手點高 h 的地方；rising＝經過時還在往上（快攻）
 function vbManualSetNeed(d, h, angle) {
@@ -18837,8 +18837,8 @@ function vbManualSetStep() {
 }
 // 這一下碰得好不好：站位（背舉要站得更準）×時機（早 0.12 秒、晚 0.06 秒內算準；球掉得快，晚 0.1 秒就到下巴了）×來球快慢
 function vbManualSetQuality(off, err, vin, back, recv) {
-  const ph = vbSetPhone();   // 手機：站偏 27 公分內、晚 0.15 秒／早 0.2 秒內都算準（電腦 15 公分、晚 0.06／早 0.12）
-  const pos = 1 - 0.6 * clamp((off - (back ? 0.1 : 0.15) - (ph ? 0.12 : 0)) / (ph ? 0.5 : 0.35), 0, 1), tim = 1 - 0.6 * clamp(err > 0 ? (err - (ph ? 0.15 : 0.06)) / (ph ? 0.12 : 0.06) : (-err - (ph ? 0.2 : 0.12)) / (ph ? 0.25 : 0.18), 0, 1);
+  const ph = vbSetPhone();   // 手機：站偏 45 公分內、晚 0.15 秒／早 0.2 秒內都算準（電腦 15 公分、晚 0.06／早 0.12）
+  const pos = 1 - 0.6 * clamp((off - (back ? 0.1 : 0.15) - (ph ? 0.3 : 0)) / (ph ? 0.6 : 0.35), 0, 1), tim = 1 - 0.6 * clamp(err > 0 ? (err - (ph ? 0.15 : 0.06)) / (ph ? 0.12 : 0.06) : (-err - (ph ? 0.2 : 0.12)) / (ph ? 0.25 : 0.18), 0, 1);
   return pos * tim * (recv ? 1 - 0.5 * clamp((vin - 9) / 14, 0, 1) : 1);
 }
 function vbDoManualSet(b, shot) {
