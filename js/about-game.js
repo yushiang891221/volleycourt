@@ -14,28 +14,38 @@ const ytCard = (l) => `<a class="ag-video" href="https://youtu.be/${l.yt}" targe
 // 2026-12-12 使用者：創作想法寫成故事，一段話一張圖，往右滑看下一張
 //   STORY 一格一張：img＝圖片路徑（放 assets/img/story/，建議 16:9、webp、寬 1280 以內），text＝這一張的那段話（可用 \n 換行）
 //   清單空的＝顯示「準備中」；換圖或改字後要把 CSS_VER、js/lobby.js 的 import ?v=、index.html 的 lobby.js?v= 一起加
-const STORY = [
-  { img: '', text: "我很愛打排球。\n每天都打，從早上打到天黑，球場就像我的第二個家。" },   // 01：圖做好放 assets/img/story/01.webp 再填 img
-  { img: '', text: "回到家還是想打。\n拿起 Switch 繼續打排球遊戲，連睡覺作夢，都在打排球。" },   // 02：圖做好放 assets/img/story/02.webp 再填 img
-  { img: '', text: "後來疫情來了，球場都關了。\n朋友發起「線上打排球」：在限時動態拍一隻手加一顆 🏐，標記下一個人接球，就這樣一來一往地互相發球。" },   // 03：圖做好放 assets/img/story/03.webp 再填 img
-  { img: '', text: "悶在家裡整整三個月沒碰到球，\n真的快要發瘋了。" },   // 04：圖做好放 assets/img/story/04.webp 再填 img
-  { img: '', text: "再後來，我們畢業了。\n大家各自忙碌，想約齊一起打球，變得越來越難。" },   // 05：圖做好放 assets/img/story/05.webp 再填 img
-  { img: '', text: "我常常在想：\n如果線下沒辦法見面一起打球，能不能在線上一起過過乾癮？" },   // 06：圖做好放 assets/img/story/06.webp 再填 img
-  { img: '', text: "我的夢想，是有一天能自己開一間球館，\n讓所有愛打排球的人，都有地方一起打球。" },   // 07：圖做好放 assets/img/story/07.webp 再填 img
-  { img: '', text: "在那之前，先有了 Play One。\n希望所有愛打排球、喜歡運動遊戲的你，都會喜歡這款遊戲。" },   // 08：圖做好放 assets/img/story/08.webp 再填 img
+const STORY = [   // 12-16 使用者給的字和順序；00＝封面（字畫在圖上），01～17＝宣傳片照片下半部插畫（註解＝原本照片編號，原檔在 D:\開排球場\創作想法圖片\插畫）
+  { img: 'assets/img/story/00.webp?v=1', text: '' },   // 封面：致 每個喜歡打排球的人 2026
+  { img: 'assets/img/story/01.webp?v=1', text: '對牆帶來了眼睛的乾、手臂的酸，卻沒有減少喜歡' },   // 照片 20
+  { img: 'assets/img/story/02.webp?v=1', text: '系隊的練球很沒意義，但是最難忘的回憶' },   // 照片 14
+  { img: 'assets/img/story/03.webp?v=1', text: '想打野場，但下雨所以只能待在司令台上' },   // 照片 4
+  { img: 'assets/img/story/04.webp?v=1', text: '疫情的錯，只能在限動上打排球' },   // 照片 3
+  { img: 'assets/img/story/05.webp?v=1', text: '很累，但目標都對' },   // 照片 5
+  { img: 'assets/img/story/06.webp?v=1', text: '永遠第四的大Ｏ盃' },   // 照片 1
+  { img: 'assets/img/story/07.webp?v=1', text: '永遠有一艘船會翻' },   // 照片 11
+  { img: 'assets/img/story/08.webp?v=1', text: '看完排球少年 趕緊練球' },   // 照片 10
+  { img: 'assets/img/story/09.webp?v=1', text: '少了銀牌，但不能重來' },   // 照片 16
+  { img: 'assets/img/story/10.webp?v=1', text: '那天的晚霞' },   // 照片 17
+  { img: 'assets/img/story/11.webp?v=1', text: '全身都是沙' },   // 照片 19
+  { img: 'assets/img/story/12.webp?v=1', text: '到處打菜市場盃' },   // 照片 9
+  { img: 'assets/img/story/13.webp?v=1', text: '沒贏 但有拚' },   // 照片 21
+  { img: 'assets/img/story/14.webp?v=1', text: '從木板打到沙灘再打到田裡' },   // 照片 18
+  { img: 'assets/img/story/15.webp?v=1', text: '汗水跟泥水' },   // 照片 13
+  { img: 'assets/img/story/16.webp?v=1', text: '縫縫補補才有的相聚時光' },   // 照片 2
+  { img: 'assets/img/story/17.webp?v=1', text: '球場下沒說的話，留在照片裡' },   // 照片 15
 ];
 const storyHtml = (list) => `<div class="ag-story" tabindex="0" aria-roledescription="故事" aria-label="創作想法故事，左右滑動或按方向鍵換頁">
   <div class="ag-track">${list.map((st, i) => `<figure class="ag-slide" aria-label="第 ${i + 1} 張，共 ${list.length} 張">${st.img ? `<img src="${esc(st.img)}" alt="" loading="${i < 2 ? 'eager' : 'lazy'}" draggable="false">` : ''}<figcaption>${esc(st.text).replace(/\n/g, '<br>')}</figcaption></figure>`).join('')}</div>
   <div class="ag-story-nav"><button type="button" class="ag-prev" aria-label="上一張">‹</button><span class="ag-dots">${list.map((_, i) => `<i data-i="${i}"></i>`).join('')}</span><b class="ag-count">1 / ${list.length}</b><button type="button" class="ag-next" aria-label="下一張">›</button></div>
 </div>`;
 const PAGES = [
-  { id: 'story', icon: '💡', title: '創作想法', kicker: 'PLAY ONE · 創作想法', body: [], story: STORY, hidden: true },   // 12-12 使用者：「先把創作想法拿掉」（故事內容留著，要放回來拿掉 hidden 就好）
+  { id: 'story', icon: '💡', title: '創作想法', kicker: 'PLAY ONE · 創作想法', body: [], story: STORY },   // 12-12 先藏起來；12-16 使用者給了圖和字，放回來
   { id: 'promo', icon: '🎬', title: '宣傳影片', kicker: 'PLAY ONE · 宣傳影片', body: [], links: PROMO_LINKS },
   { id: 'support', icon: '🤝', title: '贊助資訊', kicker: 'PLAY ONE · 贊助', body: [], hidden: true },
 ].filter((p) => !p.hidden);
 let dialog;
 // 樣式也帶版本號（index.html 裡的 about-game.css 會被瀏覽器存 4 小時，改版後舊樣式蓋不掉）
-const CSS_VER = '1212a';
+const CSS_VER = '1216a';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
