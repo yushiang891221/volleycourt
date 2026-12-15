@@ -1043,7 +1043,7 @@ const TUT_COACH = {
       P.path = [[0, st0], [tRun, st0], [tTake, take], [tc, hit], [tc + 0.42, hit.clone().addScaledVector(fwdNet, 0.15)]]; P.jump = [tTake, tc + 0.42, 1.15];   /* 跳到最高點時手掌剛好在 3.05 m 的球上 */
       const tip = index === 3, zone = tip ? W(-2, -2.4 * sg, BALL_R) : W(-6, index ? -2.4 * sg : 0, BALL_R), T = tip ? 0.9 : 0.5;
       arcTo(tc, S, aim(S, zone, T), T);
-      P.poses = [[0, 'ready'], [tRun, 'approach'], [tTake - 0.06, 'takeoff'], [tTake + 0.14, 'airUp'], [tc - 0.2, 'spikeHit'], [tc + 0.3, 'spikeFollow'], [tc + 0.6, 'ready']];   /* 提早揮：手要先舉到最高 */
+      P.poses = [[0, 'ready'], [tRun, 'approach'], [tTake - 0.06, 'swUp'], [tTake + 0.05, 'bowOpen'], [tTake + 0.14, 'airUp'], [tc - 0.2, 'spikeHit'], [tc + 0.3, 'spikeFollow'], [tc + 0.6, 'ready']];   /* 提早揮：手要先舉到最高 */
       P.press = [[tRun, tTake, 'spike'], [tTake + 0.2, tc, 'spike']]; P.dur = tc + T / ts + 0.5;
     } else if (key === 'serve') {   // 發球：端線後；站發拋到 3.3 m 落到頭上前方擊球，跳發往前高拋、助跑起跳在空中打；球過網落進藍區
       const zone = W(-6, -2.4 * sg, BALL_R), jump = index === 2, st0 = W(jump ? 11.3 : 10, 0); P.face = toNet; P.at = st0;
@@ -1055,7 +1055,7 @@ const TUT_COACH = {
         C = W(9.35, 0, 3.1); tc = arcTo(t + 0.3, h0, aim(h0, C, 1.25), 1.25);
         const hit = flat(C.clone().addScaledVector(fwdNet, -0.35)), take = hit.clone().addScaledVector(fwdNet, -0.3), tTake = tc - 0.42, tRun = tTake - 0.7;
         P.path = [[0, st0], [tRun, st0], [tTake, take], [tc, hit], [tc + 0.42, hit.clone().addScaledVector(fwdNet, 0.25)]]; P.jump = [tTake, tc + 0.42, 1.15];
-        P.poses = [[0, 'jsPrep'], [t + 0.3, 'jsToss'], [t + 0.6, 'jsWatch'], [tRun, 'approach'], [tTake - 0.06, 'takeoff'], [tTake + 0.14, 'airUp'], [tc - 0.2, 'spikeHit'], [tc + 0.3, 'spikeFollow'], [tc + 0.6, 'ready']];
+        P.poses = [[0, 'jsPrep'], [t + 0.3, 'jsToss'], [t + 0.6, 'jsWatch'], [tRun, 'approach'], [tTake - 0.06, 'swUp'], [tTake + 0.05, 'bowOpen'], [tTake + 0.14, 'airUp'], [tc - 0.2, 'spikeHit'], [tc + 0.3, 'spikeFollow'], [tc + 0.6, 'ready']];
       }
       if (!jump) P.poses = [[0, 'hold'], [t + 0.15, 'serveToss'], [tc - 0.07, 'spikeHit'], [tc + 0.4, 'idle']];
       const v = solveShot(C, zone.x, zone.z, this.court, -sg, jump ? 0.85 : 1.05), T = down(C, v, BALL_R);
