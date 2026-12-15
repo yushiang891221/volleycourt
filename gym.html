@@ -8763,7 +8763,9 @@ function useItem(it, point, noReach) {
   if (t === 'vending') { dropDrink(it); return; }
   if (['water', 'watertall', 'purifier'].includes(t)) { fillBottle(it); return; }
   if (t === 'fridge') { toggleFridge(it); return; }
-  if (t === 'scoreboard' || t === 'flipscore') { addPoint(side, t === 'flipscore'); return; }
+  // 12-16 使用者「手動按記分板分數會相反」：side 是照記分板正面（+z）看的左右；翻分板的字面朝 -z、電子記分板背面那塊也朝 -z，
+  //   從 -z 那邊看左右剛好相反 → 照「點的人站在哪一面」換回來（左半邊＝主隊、右半邊＝客隊，跟畫面上的字一致）
+  if (t === 'scoreboard' || t === 'flipscore') { const back = toLocalOf(it, walk.x, walk.z)[1] < 0; addPoint(back ? 1 - side : side, t === 'flipscore'); return; }
   if (['locker', 'cubby', 'lowcubby'].includes(t)) { toggleBag(it, point); return; }
   if (t === 'shoerack') { toast('鞋子放好了：球場只能穿室內球鞋'); return; }
   if (t === 'panel') { setDark(!walk.dark); toast(walk.dark ? '全館的燈關掉了（再按一次打開）' : '燈全部打開了'); return; }
