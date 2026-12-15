@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeToyAvatar, decodeLook, preloadAvatars, EQUIP, OPTIONS } from './avatar-toy.js';
 import { openCreator } from './creator.js';
 import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal } from './avatar-real.js';   // 2026-11-24 起畫面上都是新角色（看不見的公仔骨架＋新角色跟著它）
-import { HEAD_ONE } from './appearance.js';
+import { HEAD_ONE, LONG_ARM_OFF, wearEquip, fitEquip } from './appearance.js';
 import { readLook, saveLook, readSexLooks, keepSexLook, myLookCode, readEquip, saveEquip, readTeamJersey, saveTeamJersey, readWornJersey, BASIC_JERSEYS, wearBasicJersey, readTeamWear, wearTeamJersey, readTee, wearTee, readOwnTee } from './appearance.js';
 import { decodeJersey, PALETTE, CUTS } from './jersey.js';
 import { BALLS, TEST_SITE, WEEK_ON, myBall, setMyBall, weekGot } from './ball-look.js';
@@ -87,7 +87,7 @@ async function shotDraw(shot, getR) {
   const look = decodeLook(myLookCode()); let kit = readWornJersey() || 'orange';
   if (shot.at === 'torso' || shot.at === 'torsoBack') { if (shot.tee != null) kit = { tee: shot.tee }; else if (shot.design) kit = { design: shot.design }; else { kit = 'orange'; look.top = shot.top; } }
   else if (shot.item === 'knee') look.knee = shot.value;
-  else { look.eq = { ...(look.eq || {}), [shot.item]: shot.value }; if (HEAD_ONE.includes(shot.item) && shot.value > 0) for (const k of HEAD_ONE) if (k !== shot.item) look.eq[k] = 0; }   // 12-16 縮圖也照「頭上只能戴一樣」
+  else look.eq = wearEquip({ ...(look.eq || {}) }, shot.item, shot.value);   // 12-16 縮圖也照搭配規則（頭上只能一樣、袖套不跟護肘護腕一起）
   const key = JSON.stringify([shot, look, kit]); if (SHOT_CACHE.has(key)) return SHOT_CACHE.get(key);
   const shotR = getR();
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#0B2E25');
@@ -231,8 +231,8 @@ export async function openEquipPanel() {
       const own = prog.balls || ['classic'], cur = myBall();
       return Object.entries(BALLS).map(([key, b], i) => ({ i, key, name: b.name, img: b.img, on: cur === key, lock: TEST_SITE || own.includes(key) ? '' : b.from, owned: own.includes(key) }));
     }
-    const L = decodeLook(readLook()), eq = readEquip(), list = k === 'knee' ? OPTIONS.knee : EQUIP[k].items, cur = k === 'knee' ? L.knee : eq[k] | 0;
-    return list.map((name, i) => ({ i, name, icon: ITEM_ICON[k][i], tint: ITEM_TINT[k][i], on: cur === i, lock: k === 'knee' && L.pants === 1 ? '穿長褲時不戴護膝' : '', shot: { at: k, item: k, value: i } }));
+    const L = decodeLook(readLook()), eq = fitEquip(readEquip(), L), list = k === 'knee' ? OPTIONS.knee : EQUIP[k].items, cur = k === 'knee' ? L.knee : eq[k] | 0;
+    return list.map((name, i) => ({ i, name, icon: ITEM_ICON[k][i], tint: ITEM_TINT[k][i], on: cur === i, lock: k === 'knee' && L.pants === 1 ? '穿長褲時不戴護膝' : L.top === 2 && LONG_ARM_OFF.includes(k) && i > 0 ? '穿長袖球衣時不戴' : '', shot: { at: k, item: k, value: i } }));
   };
   const drawWorn = () => {
     $q('.eqx-worn ul').innerHTML = tabsNow().filter(([k]) => k !== 'spray').map(([k, name, icon]) => { const it = itemsOf(k).find((x) => x.on); const none = !it || /^不/.test(it.name); return `<li${none ? ' class="off"' : ''}><span class="eqx-wi" style="--t:${it?.tint || '#2a3a52'}">${it && !none ? it.icon || icon : icon}</span><span><small>${name}</small><b>${none ? '未裝備' : esc(it.name)}</b></span></li>`; }).join('');
@@ -257,7 +257,7 @@ export async function openEquipPanel() {
       const own = ownedSprays(), sprs = Object.entries(SPRAYS).map(([key, sp]) => { const wk = 'sp' + key, at = w.indexOf(wk), ok = own.includes(key); return `<button type="button" class="eqx-item eqx-emo eqx-spr${at >= 0 ? ' on' : ''}${ok ? '' : ' lock'}" data-emo="${wk}" aria-pressed="${at >= 0}"${ok ? '' : ' disabled'}><span class="eqx-ii" style="--t:#1d2a3d"><img class="eqx-ball" src="${(openEquipPanel._spr ||= {})[key] ||= drawSpray(key, 128).toDataURL()}" alt=""${ok ? '' : ' style="filter:grayscale(1);opacity:.5"'}></span><b>${esc(sp.name)}</b>${at >= 0 ? `<i class="eqx-check eqx-slotmark">${SLOT[at]}</i>` : ''}${ok ? '' : `<small>${esc(sp.from || '')}</small>`}</button>`; }).join('');
       $q('.eqx-grid').innerHTML = `<h4 class="eqx-sec">🎨 噴漆</h4>${sprs}<h4 class="eqx-sec">🏃 動作</h4>${emos}`;
     }
-    $q('.eqx-hint').innerHTML = tab === 'jersey' ? '' : tab === 'spray' ? `${TEST_SITE ? '（測試站：三款都先給你試用）' : ''}` : tab === 'knee' ? '護膝會存在帳號裡。' : tab === 'phones' ? '' : tab === 'ball' ? `換球只會改你自己畫面上的球（比賽、練習、大廳都是）。新的球從「七天任務」拿。${TEST_SITE ? '（測試站：全部的球都先給你試用）' : ''}` : '之後商店買到的配件也會出現在這裡。';
+    $q('.eqx-hint').innerHTML = tab === 'jersey' ? '' : tab === 'spray' ? `${TEST_SITE ? '（測試站：三款都先給你試用）' : ''}` : tab === 'knee' ? '護膝會存在帳號裡。' : tab === 'phones' ? '' : tab === 'arm' ? '袖套不能跟護肘、護腕一起戴。' : tab === 'ball' ? `換球只會改你自己畫面上的球（比賽、練習、大廳都是）。新的球從「七天任務」拿。${TEST_SITE ? '（測試站：全部的球都先給你試用）' : ''}` : '之後商店買到的配件也會出現在這裡。';
   };
   const emoList = () => {
     const mailDate = prog.welcome_mail_claimed_at ? new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(prog.welcome_mail_claimed_at)) : '';
@@ -296,7 +296,7 @@ export async function openEquipPanel() {
       }
       else if (k === 'knee') { const L = decodeLook(readLook()); L.knee = i; saveLook(L); try { const { syncAppearance } = await import('./account-flow.js'); await syncAppearance(); } catch (x) { setErr((x && x.message) || '護膝存到帳號失敗，稍後會再同步。'); } }
       else if (k === '@head') { const eq = readEquip(); for (const s of HEAD_ONE) eq[s] = 0; saveEquip(eq); }
-      else { const eq = readEquip(); eq[k] = i; if (HEAD_ONE.includes(k) && i > 0) for (const s of HEAD_ONE) if (s !== k) eq[s] = 0; saveEquip(eq); }   // 12-16 頭上只能戴一樣
+      else saveEquip(wearEquip(readEquip(), k, i));   // 12-16 搭配規則：衝突的自動拿掉（js/appearance.js EQ_CLASH）
       drawStage(); drawWorn(); drawMid(); return;
     }
     if (b.dataset.slot != null) {   // 先選輪盤的一格（空格一律從第一個空的開始放，輪盤不留洞）
@@ -396,7 +396,7 @@ export async function openTeamPanel() {   // 球隊系統（T2）：新的球隊
 //   左側疊著稱號＋目前穿戴的裝備，右側疊著 T 輪盤裡的炫技動作（4 個）；名字、等級、戰績照舊在下面
 const SLOT_ICON = { phones: '🎧', jersey: '👕', knee: '🦵', hat: '🧢', glasses: '🕶️', neck: '📿', wrist: '🎽', band: '🎀', sleeve: '🦾', tape: '🩹', elbow: '💪', ankle: '🦶', shoe: '👟' };
 function wornNow() {
-  const L = decodeLook(readLook()), eq = readEquip(), out = [];
+  const L = decodeLook(readLook()), eq = fitEquip(readEquip(), L), out = [];
   const tw = readTeamWear(), basic = BASIC_JERSEYS.find((b) => b.top === L.top);
   const tee = tw ? -1 : readTee();
   out.push(['jersey', tw ? '球隊球衣' : tee >= 0 ? `限量 T 恤・${LIMITED_TEES[tee].text}` : basic ? basic.name.replace('基本球衣・', '') + '球衣' : '球衣']);

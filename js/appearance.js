@@ -33,7 +33,18 @@ export const EQUIP_KEY = 'vb.settings.equip';
 // 12-16 頭上只能戴一樣（使用者「耳機跟頭帶應該是二選一」）：帽子、頭帶、耳機；舊存檔同時戴好幾樣時照這個順序留一樣（不改存檔，換裝時才寫回）
 export const HEAD_ONE = ['phones', 'hat', 'band'];
 export function headOne(eq) { let got = false; for (const k of HEAD_ONE) if (eq[k] | 0) { if (got) eq[k] = 0; got = true; } return eq; }
-export function readEquip() { try { return headOne(decodeEquip(localStorage.getItem(EQUIP_KEY) || '') || {}); } catch { return {}; } }
+// 12-16 配件搭配規則（使用者「帶袖套就不能帶下面手腕跟手肘了」「全部的配件都是」）：
+//   頭上（耳機、帽子、頭帶）只能一樣；袖套跟護肘、護腕不能一起（戴哪個就拿掉另一邊）；長袖球衣（top 2）蓋住手臂，袖套、護肘、護腕都不戴
+//   手指膠帶、眼鏡、項鍊、護膝、護踝、球鞋跟什麼都能一起戴
+export const EQ_CLASH = { phones: ['hat', 'band'], hat: ['phones', 'band'], band: ['phones', 'hat'], sleeve: ['elbow', 'wrist'], elbow: ['sleeve'], wrist: ['sleeve'] };
+export const LONG_ARM_OFF = ['sleeve', 'elbow', 'wrist'];
+export function wearEquip(eq, k, i) { eq[k] = i; if (i > 0) for (const s of EQ_CLASH[k] || []) eq[s] = 0; return eq; }   // 換上一樣：衝突的自動拿掉
+export function fitEquip(eq, L) {   // 舊存檔有衝突時：頭上照 耳機＞帽子＞頭帶 留一樣、袖套跟護肘護腕留袖套；穿長袖時手臂三樣不算
+  headOne(eq); if ((eq.sleeve | 0) && ((eq.elbow | 0) || (eq.wrist | 0))) eq.elbow = eq.wrist = 0;
+  if (L && L.top === 2) for (const s of LONG_ARM_OFF) eq[s] = 0;
+  return eq;
+}
+export function readEquip() { try { return fitEquip(decodeEquip(localStorage.getItem(EQUIP_KEY) || '') || {}); } catch { return {}; } }
 export function saveEquip(eq) {
   try { const c = encodeEquip(eq); if (c) localStorage.setItem(EQUIP_KEY, c); else localStorage.removeItem(EQUIP_KEY); } catch {}
   syncPhonesMusic(eq);
@@ -126,7 +137,7 @@ export function wearTee(n) {
   try { dispatchEvent(new Event('vb-look-change')); } catch {}
 }
 // 自己的外觀＋裝備（連線送給別人、遊戲裡的角色用這個）
-export const myLookCode = () => encodeLook({ ...decodeLook(readLook()), eq: readEquip() });
+export const myLookCode = () => { const L = decodeLook(readLook()); return encodeLook({ ...L, eq: fitEquip(readEquip(), L) }); };
 export const teamKit = team => team === 1 ? 'blue' : 'orange';
 export function aiLook(id) {
   let seed = 0;
