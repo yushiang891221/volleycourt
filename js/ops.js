@@ -114,6 +114,21 @@
     finally { busy = false; $('#refresh').classList.remove('spin'); }
   }
   $('#refresh').addEventListener('click', load);
+  // 12-15 使用者「可以讓手機監控也可以回訊息嗎」：大廳留言卡片的輸入框 → POST /api/ops → 台北用你的遊戲暱稱發到大廳
+  $('#say').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const box = $('#say-text'), btn = $('#say button'), msg = $('#say-msg'), text = box.value.trim();
+    if (!text) return;
+    const show = (t, bad) => { msg.hidden = false; msg.textContent = t; msg.className = 'say-msg' + (bad ? ' bad' : ''); };
+    btn.disabled = true;
+    try {
+      const r = await fetch('/api/ops', { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Ops-Req': '1' }, body: JSON.stringify({ text }) });
+      const d = await r.json().catch(() => ({ error: r.status === 403 ? '登入過期，請重新整理' : '送不出去' }));
+      if (!r.ok || d.error) show(d.error || '送不出去', true);
+      else { box.value = ''; show(d.notice ? '公告已發出' : '已送出'); setTimeout(() => { msg.hidden = true; }, 3000); load(); }
+    } catch { show('送不出去：多半是登入過期，請重新整理', true); }
+    finally { btn.disabled = false; }
+  });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
   setInterval(() => { if (!document.hidden) load(); }, 60000);
   load();

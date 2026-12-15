@@ -167,3 +167,25 @@ export async function onRequestGet({ request, env }) {
   if (lobby.on) delete lobby.on;   // 帳號編號不往外送
   return json({ at: new Date().toISOString(), taipei: tp, prod, today: day, errors: err, deploys: dep, online: on, lobby });
 }
+
+// 12-15 使用者「可以讓手機監控也可以回訊息嗎」：監控頁大廳留言下面的輸入框 → POST /api/ops { text }
+//   一樣只給 Access 登入的人；另外要帶 X-Ops-Req 標頭＋JSON，別的網站沒辦法借登入狀態偷送（會被瀏覽器擋在跨網域預檢）。
+//   轉給台北 /ops/chat，用管理員自己的遊戲暱稱發到大廳；開頭「/公告 」就是全模式公告
+export async function onRequestPost({ request, env }) {
+  if (request.headers.get('X-Ops-Req') !== '1' || !(request.headers.get('Content-Type') || '').includes('application/json')) return json({ error: 'bad request' }, 400);
+  if (!(await accessOk(request, env))) return json({ error: 'forbidden' }, 403);
+  let text = '';
+  try { text = String((await request.json()).text || '').trim(); } catch { return json({ error: '格式不對' }, 400); }
+  if (!text || [...text].length > 200) return json({ error: '留言需為 1～200 字' }, 400);
+  const headers = { 'Content-Type': 'application/json', 'X-Ops-Jwt': tokenOf(request) };
+  if (env.SUPABASE_SERVICE_ROLE_KEY) {
+    const raw = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ops:' + env.SUPABASE_SERVICE_ROLE_KEY)));
+    headers['X-Ops-Key'] = [...raw].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  try {
+    const r = await fetch(TAIPEI.replace(/\/status$/, '/ops/chat'), { method: 'POST', headers, body: JSON.stringify({ text }), signal: AbortSignal.timeout(6000) });
+    if (r.status === 404) return json({ error: '台北伺服器還沒更新，暫時不能回留言' }, 503);
+    const d = await r.json().catch(() => ({}));
+    return json(r.ok ? { ok: true, notice: !!d.notice } : { error: d.error || `台北 ${r.status}` }, r.ok ? 200 : r.status);
+  } catch (e) { return json({ error: '連不上台北伺服器' }, 502); }
+}

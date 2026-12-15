@@ -48,3 +48,10 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 syst
 .tbl td { text-align: right; padding: 5px 3px; border-top: 1px solid #1f2f4d; }
 .tbl th:first-child, .tbl td:first-child { text-align: left; }
 .tbl small { color: var(--mute); }
+/* 12-15 監控頁回大廳留言 */
+.say { display: flex; gap: 8px; margin: 0 0 8px; }
+.say input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: inherit; }
+.say button { font: inherit; font-weight: 700; padding: 0 16px; border-radius: 10px; border: 0; background: #f5c542; color: #0e1a30; }
+.say button:disabled { opacity: .5; }
+.say-msg { margin: 0 0 8px; font-size: 13px; }
+.say-msg.bad { color: #ff7a6b; }

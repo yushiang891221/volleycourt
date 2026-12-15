@@ -18,6 +18,7 @@ import { rankView, tierOf, PLACEMENT_GAMES, rankedSpeed } from '../../js/ranks.j
 import { maskText } from '../../js/profanity.js';   // 12-11 髒話過濾：大廳留言、房名打星號（網頁收到也會再過一次）
 import { createBotLadder } from '../shared/bot-ladder.mjs';
 import { accessJwtOk } from '../shared/ops-auth.mjs';
+import { SUPABASE_URL } from '../../js/auth-config.js';
 import { keepAlive } from '../shared/heartbeat.mjs';
 import { cardFor, STYLES } from '../../engine/ai-brain.js';
 
@@ -324,6 +325,21 @@ const L = {
       status: r.status, hostName: r.hostName, latency: r.latency,   /* 12-07：lastBeat 網頁沒用到，拿掉後房主每 10 秒回報不會讓房間列表整份重送 */
     }));
   },
+  // 12-15 手機監控頁回留言（/ops/chat）：跟管理員在遊戲裡打字一樣，一般留言照常過濾、「/公告 內容」發全模式公告；每秒最多一則
+  opsChat(text, name, now) {
+    if (!text || [...text].length > 200) return { error: '留言需為 1～200 字' };
+    if (now - (this.opsAt || 0) < 1000) return { error: '留言太頻繁，每秒最多一則' };
+    this.opsAt = now; this.freshWeek(now);
+    const nt = text.match(/^[\/／]公告\s*([\s\S]*)$/);
+    if (nt) {
+      const body = nt[1].trim(); if (!body || [...body].length > 120) return { error: '公告需為 1～120 字' };
+      this.data.notice = { text: body, at: now };
+      const chat = { id: 'ops', name, text: '【公告】' + body, at: now, gm: 1 }; this.data.chats.push(chat); this.data.chats = this.data.chats.slice(-50);
+      this.save(); this.cast({ k: 'chat', chat }); this.cast({ k: 'notice', notice: this.data.notice }); return { ok: true, notice: true };
+    }
+    const chat = { id: 'ops', name, text: maskText(text), at: now, gm: 1 }; this.data.chats.push(chat); this.data.chats = this.data.chats.slice(-50);
+    this.save(); this.cast({ k: 'chat', chat }); return { ok: true };
+  },
   // 大廳聊天每週清空（台灣時間禮拜日 00:00）：跨週就丟掉上週留言，在線玩家重送一次 state 讓列表也清空
   freshWeek(now = Date.now()) {
     if (!pruneChats(this.data, now)) return false;
@@ -568,6 +584,20 @@ function onlineNow() {
   for (const set of rooms.values()) for (const ws of set) if (ws.readyState === 1 && ws.meta && ws.meta.player) who.set(ws.meta.player, '比賽中');
   return who;
 }
+// 12-15 監控頁回留言用的名字：VOLLEY_ADMINS 第一個帳號的遊戲暱稱（每 10 分鐘重查一次），查不到就寫「管理員」
+let opsNameCache = { name: '', at: 0 };
+async function opsName() {
+  const id = [...ADMINS][0], key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (opsNameCache.name && Date.now() - opsNameCache.at < 600e3) return opsNameCache.name;
+  if (id && key && /^[0-9a-f-]{36}$/i.test(id)) {
+    try {
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/profiles?select=nickname&id=eq.${id}`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(5000) });
+      const n = r.ok ? clean(((await r.json())[0] || {}).nickname) : '';
+      if (n) { opsNameCache = { name: n, at: Date.now() }; return n; }
+    } catch (_) {}
+  }
+  return opsNameCache.name || '管理員';
+}
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); res.end('ok ' + rooms.size + ' rooms'); return; }
   // 選伺服器頁面用：目前人數（大廳＋房間裡的帳號，同一個人只算一次）、房間數；網頁從別的網域來問，所以開放跨網域讀取（只有數字）
@@ -575,6 +605,24 @@ const server = http.createServer((req, res) => {
     const who = onlineNow();
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' });
     res.end(JSON.stringify({ ok: true, players: who.size, rooms: rooms.size, t: Date.now() })); return;
+  }
+  // 12-15 使用者「可以讓手機監控也可以回訊息嗎」：監控頁送 POST /ops/chat { text }（網站函式轉過來，驗法跟 /ops 一樣）
+  //   → 用管理員自己的遊戲暱稱發到大廳留言，跟在遊戲裡打字一樣；開頭打「/公告 內容」就是全模式公告
+  if (req.url === '/ops/chat' && req.method === 'POST') {
+    const parts = []; let size = 0;
+    req.on('data', (c) => { parts.push(c); size += c.length; if (size > 4000) req.destroy(); });
+    req.on('end', async () => {
+      const out = (code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
+      try {
+        const want = OPS_KEY && Buffer.from(OPS_KEY), got = Buffer.from(String(req.headers['x-ops-key'] || ''));
+        const ok = (!!want && got.length === want.length && crypto.timingSafeEqual(got, want)) || await accessJwtOk(req.headers['x-ops-jwt']);
+        if (!ok) return out(403, { error: 'forbidden' });
+        let text = ''; try { text = JSON.parse(Buffer.concat(parts).toString('utf8')).text; } catch (_) {}
+        const r = L.opsChat(clean(text), await opsName(), Date.now());
+        out(r.error ? 400 : 200, r);
+      } catch (e) { console.warn('ops chat failed', e.message); out(500, { error: '伺服器錯誤' }); }
+    });
+    return;
   }
   // 12-10 手機監控頁（functions/api/ops.js）：誰在線上、在做什麼、房間、大廳留言。只讀；
   //   要帶 X-Ops-Key＝sha256("ops:" + SUPABASE_SERVICE_ROLE_KEY)（網站函式和這台都有服務金鑰，不用另外設；金鑰本身不會被送出去）
