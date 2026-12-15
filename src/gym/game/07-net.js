@@ -43,6 +43,8 @@ function roomReady() {
   if (!ROOM.snapshot.flow.ready.includes(vmMe()) && !roomCourtOf(vmMe())) { toast('走到球場上再按準備'); return; }
   ROOM.toggleReady();
 }
+// 12-15 手機準備鍵改成一直看得到：人還在場邊（不在球場上、也還沒準備）時按鈕寫「先走到球場上」，免得以為按了沒反應
+setInterval(() => { const b = $('room-ready'); if (!b || b.hidden) return; b.classList.toggle('rf-away', !!ROOM && !ROOM.snapshot?.flow?.ready?.includes(vmMe()) && !roomCourtOf(vmMe())); }, 300);
 function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人站在球場上準備'); }
 function roomRulesChanged(rules) {
   VB.ts = rules.speed; renderRoomRules(); ROOM_UI?.render(); peerTagsAll();

@@ -864,7 +864,7 @@ body.touch-ui #room-flow button { font-size: 13px; padding: 6px 12px; min-height
 body.touch-ui #room-flow p { margin: 3px 0; }
 body.touch-ui:not(.touch-more) #room-ready-list { display: none; }
 /* 玩的時候畫面只留搖桿和按鍵（2026-11-18 使用者要求）：準備框、場地列（1 號場／陪練）、專項說明條平常收起來，打開 ☰ 才出現（新手教學的步驟提示照樣顯示） */
-body.touch-ui:not(.touch-more) #room-flow, body.touch-ui:not(.touch-more) .vb-tut-panel[data-phase="drill"] { display: none !important; }
+body.touch-ui:not(.touch-more) .vb-tut-panel[data-phase="drill"] { display: none !important; }   /* 12-15 準備框不再藏進 ☰（使用者「不要把那個準備藏去右上角三條線的裡面」），改放上方中間，見下方 .walk-ui #room-flow */
 body.touch-ui.touch-more #room-flow { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 100px); right: max(10px, env(safe-area-inset-right, 0px)); }
 body.touch-ui .walk-ui .wk-act { font-size: 12px; padding: 4px 10px; max-width: 46vw; }
 /* 浮動搖桿：左半邊（避開上方的計分板、面板）按下去就出現；沒按時搖桿在左下角變淡 */
@@ -1149,9 +1149,14 @@ body:not(.touch-ui) .room-info { padding: 7px 12px; }
 #room-flow #room-flow-note { order: -1; font-size: 12px; color: #FFB81C; white-space: nowrap; }
 #room-flow #room-flow-note:empty, #room-flow #room-ready-list:empty { display: none; }
 .walk-ui #room-flow button { min-width: 120px; min-height: 40px; padding: 0 18px; font-size: 16px; border-radius: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
-body.touch-ui.touch-more .walk-ui #room-flow { top: auto !important; right: auto !important; bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 8px); max-width: 60vw; padding: 5px 6px 5px 10px; gap: 8px; }
+/* 12-15 手機：準備框一直顯示在上方中間（左上聊天、右上視角／☰ 中間），不用開 ☰，也不壓到右下的動作鍵；人還在場邊時按鈕寫「先走到球場上」（07-net.js 加 rf-away） */
+body.touch-ui .walk-ui #room-flow { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 2px) !important; right: auto !important; bottom: auto; max-width: min(52vw, 440px); padding: 4px 5px 4px 10px; gap: 8px; }
 body.touch-ui .walk-ui #room-flow button { min-width: 84px; min-height: 34px; font-size: 13px; padding: 0 10px; }
 body.touch-ui #room-flow #room-ready-list { max-width: 30vw; font-size: 11px; }
+#room-flow #room-ready.rf-away { font-size: 0 !important; opacity: .8; }
+#room-flow #room-ready.rf-away::after { content: '先走到球場上'; font-size: 14px; }
+body.touch-ui #room-flow #room-ready.rf-away::after { font-size: 12px; }
+html.phone-walk .app[data-mode="walk"]:has(#room-flow:not(.rf-off)) .toast { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); }
 
 /* 12-07 使用者：隊友小地圖做好了，輪轉表就不用了；電腦版比賽訊息、評分排到小地圖下面 */
 body.tmap-on:not(.touch-ui) .vm-hud { top: var(--tmap-bottom, 108px); }
@@ -10106,6 +10111,8 @@ function roomReady() {
   if (!ROOM.snapshot.flow.ready.includes(vmMe()) && !roomCourtOf(vmMe())) { toast('走到球場上再按準備'); return; }
   ROOM.toggleReady();
 }
+// 12-15 手機準備鍵改成一直看得到：人還在場邊（不在球場上、也還沒準備）時按鈕寫「先走到球場上」，免得以為按了沒反應
+setInterval(() => { const b = $('room-ready'); if (!b || b.hidden) return; b.classList.toggle('rf-away', !!ROOM && !ROOM.snapshot?.flow?.ready?.includes(vmMe()) && !roomCourtOf(vmMe())); }, 300);
 function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人站在球場上準備'); }
 function roomRulesChanged(rules) {
   VB.ts = rules.speed; renderRoomRules(); ROOM_UI?.render(); peerTagsAll();
