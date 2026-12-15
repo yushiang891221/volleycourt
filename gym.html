@@ -10915,6 +10915,7 @@ const AVP = {
 };
 // 12-14 使用者「躬身不夠久」：swUp＝手往上甩時身體就開始往後彎；airLead＝手肘往前帶時身體和腿還是弓的，碰到球才收
 // 12-15 使用者給教學影片：不要 high draw（扣球手先舉到頭頂再往下拉）→ 改拉弓式：扣球手往前甩到肩膀高就直接把手肘往後拉到耳朵旁，輔助手照樣往上指。手最高點從頭頂上 0.5 m 降到耳朵旁 0.29 m
+AVP.plantArm = { ...AVP.approach, sh: [[-0.2, 0.12], [-0.2, 0.12]], el: [0.12, 0.12], gait: 0 };   // 踩地最後一下：雙手甩到身體兩側往前、腿還蹲著
 AVP.swUp = { ...AVP.takeoff, sh: [[-1.7, 0.25], [-2.75, 0.22]], el: [0.55, 0.18], hip: [-0.12, -0.12], kn: [0.52, 0.52], sp: -0.16, head: [-0.2, 0.2] };
 AVP.airLead = { ...AVP.spikeElbow, hip: [-0.46, -0.46], kn: [1.5, 1.5], hab: [0.07, 0.07], sp: -0.4, tw: -0.7, head: [-0.1, 0.7] };
 // 12-14 使用者「原地跳就是一般跳，不拉弓不躬身，可以用在跳舉；助跑跳得高才拉弓躬身」「躬身兩隻腳要一樣高」（上面 bowOpen～airHang 左右腳改成一樣）
@@ -10928,14 +10929,18 @@ AVP.gndUp = { ...AVP.airUp, hip: [-0.18, 0.12], kn: [1.3, 0.95], hab: [0, 0], sp
 // 會碰到球的姿勢：球靠近時手臂自動伸過去（avTouch）。spike＝右手、set＝雙手、bump＝雙手前臂、block＝雙手
 for (const [k, t] of Object.entries({ setReady: 'set', setPush: 'set', setBack: 'set', setBackReady: 'set', bump: 'bump', bumpStand: 'bump', bumpHit: 'bump', airUp: 'spike', gndUp: 'spike', airHang: 'spike', airLead: 'spike', jpCock: 'spike', jpLead: 'spike', spikeElbow: 'spike', spikeHit: 'spike', block: 'block' })) AVP[k].touch = t;
 // 有分慣用手的動作（2026-12-14 使用者：可以選左撇子，身體轉向也要不一樣）：表裡都是右撇子的樣子，左撇子在 avDrive 整個左右對調
-for (const k of ['approach', 'takeoff', 'swBack', 'swLow', 'swUp', 'airLead', 'jpCock', 'jpLead', 'bowOpen', 'airHang', 'airUp', 'gndUp', 'spikeElbow', 'spikeHit', 'spikeFollow', 'jsPrep', 'jsToss', 'jsWatch', 'jsShufR', 'jsShufL', 'jsStepL', 'jsStepR', 'tossDip', 'serveToss']) AVP[k].hd = 1;
+for (const k of ['approach', 'plantArm', 'takeoff', 'swBack', 'swLow', 'swUp', 'airLead', 'jpCock', 'jpLead', 'bowOpen', 'airHang', 'airUp', 'gndUp', 'spikeElbow', 'spikeHit', 'spikeFollow', 'jsPrep', 'jsToss', 'jsWatch', 'jsShufR', 'jsShufL', 'jsStepL', 'jsStepR', 'tossDip', 'serveToss']) AVP[k].hd = 1;
 function avMix(a, b, t) {
   t = clamp(t, 0, 1); const L = (x, y) => x + (y - x) * t, ha = a.hab || [0, 0], hb = b.hab || [0, 0];
   return { sh: [0, 1].map((i) => [L(a.sh[i][0], b.sh[i][0]), L(a.sh[i][1], b.sh[i][1])]), el: [0, 1].map((i) => L(a.el[i], b.el[i])), hip: [0, 1].map((i) => L(a.hip[i], b.hip[i])), kn: [0, 1].map((i) => L(a.kn[i], b.kn[i])), hab: [0, 1].map((i) => L(ha[i], hb[i])), shr: [0, 1].map((i) => L(a.shr?.[i] || 0, b.shr?.[i] || 0)), ankle: [0, 1].map(i => L(a.ankle?.[i] || 0, b.ankle?.[i] || 0)), head: [0, 1].map(i => L(a.head?.[i] || 0, b.head?.[i] || 0)), lean: L(a.lean || 0, b.lean || 0), sp: L(a.sp, b.sp), tw: L(a.tw || 0, b.tw || 0), arm: L(a.arm ?? 1, b.arm ?? 1), gait: L(a.gait ?? 1, b.gait ?? 1), shy: [0, 1].map((i) => L((a.shy || [0, 0])[i], (b.shy || [0, 0])[i])), touch: t < 0.5 ? a.touch || b.touch : b.touch || a.touch, palm: (t < 0.5 ? a : b).palm, hd: a.hd || b.hd };
 }
 // 攻擊起跳後的空中動作：t＝離地幾秒。自己第三人稱、別人、電腦、重播都用這個。擊球最高點約 0.45 秒
 //   12-14 使用者「躬身不夠久」：弓提早在 0.2 秒就拉開（以前 0.33），之後到打之前都撐著、慢慢再拉開一點（制空）
-const AIR_K = [[0, 'swBack'], [0.045, 'swLow'], [0.1, 'swUp'], [0.145, 'bowOpen'], [0.2, 'airUp'], [0.45, 'airHang']];
+// 12-15 使用者給影片「從助跑、擺臂、起跳到拉弓打球的流暢度」：真人是踩地蹲下時雙手就從後面往下往前甩、離地那一刻手已經到前面肩膀高（手帶著身體往上）
+//   以前按下跳的 0.1 秒雙手停在後面、離地後才開始擺 → 看起來先跳才擺手、中間斷一下。現在往後甩、往下甩放在踩地（avPrepPose），空中從手在身體兩側接著往上；起跳時機、高度、打球時間都不變
+const AIR_K = [[0, 'swLow'], [0.05, 'swUp'], [0.1, 'bowOpen'], [0.17, 'airUp'], [0.45, 'airHang']];
+// 助跑起跳的踩地（按下跳到離地 0.1 秒）：t＝踩地幾秒。雙手先甩到後面、再往下甩到身體兩側，蹲低前傾
+function avPrepPose(t) { const u = clamp((t - 0.025) / 0.075, 0, 1), P = avMix(AVP.approach, AVP.plantArm, u * u * (3 - 2 * u)); P.kf = 1; return P; }
 function avAirPose(t) {
   let i = 0; while (i < AIR_K.length - 2 && t >= AIR_K[i + 1][0]) i++;
   const [ta, a] = AIR_K[i], [tb, b] = AIR_K[i + 1], u = clamp((t - ta) / (tb - ta), 0, 1), P = avMix(AVP[a], AVP[b], i === 0 || i === AIR_K.length - 2 ? u * (2 - u) : u);
@@ -19713,7 +19718,7 @@ function myAvPose() {
   }
 
   if (walk.serve) { const t2 = walk.serve.t; return [t2 < 0.5 ? AVP.serveToss : t2 < 0.62 ? avMix(AVP.serveToss, AVP.spikeHit, (t2 - 0.5) / 0.12) : avMix(AVP.spikeHit, avMix(AVP.spikeFollow, AVP.idle, 0.3), (t2 - 0.62) / 0.25), 0.5]; }
-  if (walk.jumpPrep) return [walk.setAim ? { ...AVP.setReady, hip: AVP.jpDip.hip, kn: AVP.jpDip.kn } : walk.jumpPrep.plain ? AVP.jpDip : AVP.approach, fast];   // 第三人稱前搖：蹲低、雙手甩到後面
+  if (walk.jumpPrep) return [walk.setAim ? { ...AVP.setReady, hip: AVP.jpDip.hip, kn: AVP.jpDip.kn } : walk.jumpPrep.plain ? AVP.jpDip : avPrepPose(walk.jumpPrep.t), fast];   // 第三人稱前搖：蹲低、雙手甩到後面
   if (walk.air && !vbAirSet()) return [vbAirPose(), walk.air.plain ? 0.4 : 0.6];   // 空中舉球（跳舉）往下走，用舉球的手
   if (walk.landT && performance.now() - walk.landT < 220) return [AVP.land, 0.4];
   if (walk.flash > 0 && (pose === 'setPush' || pose === 'setBack' || pose === 'setBackOut')) return [pose === 'setPush' ? AVP.setPush : AVP.setBack, fast];
