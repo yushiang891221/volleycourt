@@ -1524,6 +1524,9 @@ function vbManualSetShot(back, seconds, yaw = walk.yaw, pitch = walk.pitch) {
   return { back, seconds, fraction, speed: 4.5 + 6 * fraction, yaw: yaw + (back ? Math.PI : 0), angle: (35 + clamp(((pitch / deg) - 20) * 40 / 35, 0, 40) + clamp(((pitch / deg) - 55) * 13 / 7, 0, 13)) * deg };   // 12-15 抬頭超過 55 度：再陡上去，62 度以上＝幾乎直上直下（88 度）
 }
 // 雙手碰球的中心：額頭前 0.3 m、高 0.3 m
+// 12-15 使用者：「手機判斷範圍要大一點，不能那麼嚴格，不然根本很難舉」→ 手機：手碰得到的範圍 ×1.35、早晚算準的時間放寬、提早放開也等得比較久
+const vbSetPhone = () => typeof PHONE_VIEW !== 'undefined' && !!PHONE_VIEW;
+const vbSetReach = () => VB_REACH.set * (VB.assist ? 1.2 : 1) * (vbSetPhone() ? 1.35 : 1);
 function vbManualSetHand() { const [fx, fz] = vbFwd(); return new THREE.Vector3(walk.x + fx * 0.3, camera.position.y + 0.3, walk.z + fz * 0.3); }
 // 這個角度要多快，球才會剛好經過水平 d、比出手點高 h 的地方；rising＝經過時還在往上（快攻）
 function vbManualSetNeed(d, h, angle) {
@@ -1672,10 +1675,10 @@ function vbManualSetMove(vx, vz) {
 function vbManualSetRelease() {
   const a = walk.setAim; if (!a || a.shot) return false;
   if (walk.paused || !walk.on) { vbManualSetCancel(); return true; }
-  const manual = vbManualSetShot(a.back, (performance.now() - a.chargingAt) / 1000), R = VB_REACH.set * (VB.assist ? 1.2 : 1), near = vbManualSetBall();
+  const manual = vbManualSetShot(a.back, (performance.now() - a.chargingAt) / 1000), R = vbSetReach(), near = vbManualSetBall();
   if (!near || near.t > 1) { vbManualSetCancel(); return true; }
   let miss = '';
-  if (near.t > 0.3) miss = `太早了（早 ${near.t.toFixed(2)} 秒）：球到手上再放開`;
+  if (near.t > (vbSetPhone() ? 0.45 : 0.3)) miss = `太早了（早 ${near.t.toFixed(2)} 秒）：球到手上再放開`;
   else if (near.dmin > R) miss = `手碰不到球（差 ${Math.round((near.dmin - R) * 100)} 公分）：再靠近一點`;
   else if (near.t < 0 && near.dist > R) miss = `太晚了（晚 ${(-near.t).toFixed(2)} 秒）：球已經掉下去了`;
   else if (near.t < 0 && vbManualSetIsRecv(near.b) && near.b.v.y < 0 && near.b.m.position.y < vbManualSetHand().y - 0.2) miss = '球已經掉下來了，上手接不到';   /* 12-11 使用者：接球時球已經掉過手的高度就不能上手（漏接） */
@@ -1713,8 +1716,8 @@ function vbManualSetMiss(back, note) {
 // 推出去以後等球碰到手（最多 0.3 秒）；中途被別人碰到、走開了就碰不到
 function vbManualSetStep() {
   const s = walk.setQ; if (!s || !s.manual) return;
-  const b = s.b, shot = s.manual, R = VB_REACH.set * (VB.assist ? 1.2 : 1);
-  if (!balls.includes(b) || b.rest > 0.3 || Math.hypot(b.v.x - s.vel.x, b.v.z - s.vel.z) > 0.5 || performance.now() - s.t0 > 500) { vbManualSetMiss(shot.back, '沒碰到球'); return; }
+  const b = s.b, shot = s.manual, R = vbSetReach();
+  if (!balls.includes(b) || b.rest > 0.3 || Math.hypot(b.v.x - s.vel.x, b.v.z - s.vel.z) > 0.5 || performance.now() - s.t0 > (vbSetPhone() ? 700 : 500)) { vbManualSetMiss(shot.back, '沒碰到球'); return; }
   const H = vbManualSetHand(), near = vbOverheadClosest(b.m.position, b.v, H);
   if (near.t > (VB.dt || 1 / 60) * VB.ts * 0.5) return;   // 還沒到最靠近的那一刻
   if (b.m.position.distanceTo(H) > R) { vbManualSetMiss(shot.back, '手碰不到球：再靠近一點'); return; }
@@ -1722,7 +1725,8 @@ function vbManualSetStep() {
 }
 // 這一下碰得好不好：站位（背舉要站得更準）×時機（早 0.12 秒、晚 0.06 秒內算準；球掉得快，晚 0.1 秒就到下巴了）×來球快慢
 function vbManualSetQuality(off, err, vin, back, recv) {
-  const pos = 1 - 0.6 * clamp((off - (back ? 0.1 : 0.15)) / 0.35, 0, 1), tim = 1 - 0.6 * clamp(err > 0 ? (err - 0.06) / 0.06 : (-err - 0.12) / 0.18, 0, 1);
+  const ph = vbSetPhone();   // 手機：站偏 27 公分內、晚 0.15 秒／早 0.2 秒內都算準（電腦 15 公分、晚 0.06／早 0.12）
+  const pos = 1 - 0.6 * clamp((off - (back ? 0.1 : 0.15) - (ph ? 0.12 : 0)) / (ph ? 0.5 : 0.35), 0, 1), tim = 1 - 0.6 * clamp(err > 0 ? (err - (ph ? 0.15 : 0.06)) / (ph ? 0.12 : 0.06) : (-err - (ph ? 0.2 : 0.12)) / (ph ? 0.25 : 0.18), 0, 1);
   return pos * tim * (recv ? 1 - 0.5 * clamp((vin - 9) / 14, 0, 1) : 1);
 }
 function vbDoManualSet(b, shot) {
@@ -1874,7 +1878,21 @@ function vbSet(n, v = null, menu = false) {
   // 舉球要抓時機：按下（轉盤選定）後 0.5 秒內球要到額頭前上方才舉得出去；太早按＝落空，要再按一次
   walk.setQ = { n, v, menu, t0: performance.now(), prev: null, win: self ? 1600 : 500 }; pose = 'set'; hands.visible = true;
 }
+// 手機縮圈：球要掉到手上時，球外面一個圈慢慢縮小，縮到跟中間的小圈一樣大（變金色）就放開舉球鍵
+function vbSetTimeRing() {
+  let el = vbSetTimeRing.el;
+  if (!el) { el = vbSetTimeRing.el = document.createElement('div'); el.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:6;display:none'; el.innerHTML = '<i style="position:absolute;border-radius:50%;border:3px solid #fff;box-shadow:0 0 6px #0008"></i><i style="position:absolute;left:-17px;top:-17px;width:34px;height:34px;box-sizing:border-box;border-radius:50%;border:2px solid #fff9"></i>'; ($('stage') || document.body).append(el); }   // 放在比賽畫面裡（stage 自己一層，放 body 會被蓋住）
+  const ok = walk.on && !walk.paused && !walk.air && !walk.hold && !walk.serve && !walk.jserve && !walk.dive && !(walk.setQ && walk.setQ.manual) && !(VM.on && roomSpectator()) && (walk.setAim || !VM.on || vmSecond());
+  const near = ok ? vbManualSetBall() : null, R = vbSetReach();
+  let v = near && near.t > -0.05 && near.t < 1.1 && near.dmin < R * 1.3 ? near.b.m.position.clone().project(camera) : null;
+  if (!v || v.z > 1) { el.style.display = 'none'; return; }
+  const W = innerWidth, H = innerHeight, x = clamp((v.x + 1) / 2 * W, 30, W - 30), y = clamp((1 - v.y) / 2 * H, 30, H - 30), t = Math.max(0, near.t), now = t <= 0.18;
+  const d = 34 + 200 * clamp(t / 1.1, 0, 1), o = el.firstChild;
+  el.style.display = ''; el.style.transform = `translate(${x}px,${y}px)`;
+  o.style.cssText += `;left:${-d / 2}px;top:${-d / 2}px;width:${d}px;height:${d}px;box-sizing:border-box;border-color:${now ? '#FFC93C' : '#fff'};border-width:${now ? 5 : 3}px`;
+}
 function vbSetStep() {
+  if (vbSetPhone()) vbSetTimeRing();
   if (walk.setAim) vbManualSetHud();
   if (VB.setPath) vbManualSetPathFade();
   if (walk.setQ?.manual) { vbManualSetStep(); return; }
