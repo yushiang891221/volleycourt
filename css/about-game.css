@@ -76,3 +76,13 @@ html #about-game .ag-videos { grid-template-columns: repeat(2, minmax(0, 1fr)); 
 @media (max-height: 520px) { html #about-game .ag-slide img { aspect-ratio: auto; height: 30vh; } html #about-game .ag-detail h3 { margin-bottom: 6px; } }
 /* 12-16 封面那張字畫在圖上，沒有說明文字就不留空白條 */
 html #about-game .ag-slide figcaption:empty { display: none; }
+/* 12-16 使用者手機橫的截圖：圖被壓成一小塊、兩邊大黑邊 → 圖片底色改跟插畫一樣的米色（留邊也看不出來）；
+   矮螢幕（手機橫拿）把「PLAY ONE · 創作想法」和大標題收起來（左邊已經亮著），圖高度＝畫面扣掉上方標題列、按鈕列 */
+html #about-game .ag-slide img { background: #F6F1E8; }
+html #about-game .ag-track { background: #F6F1E8; }
+@media (max-height: 520px) {
+  html #about-game [data-page-detail="story"] > .ag-kicker, html #about-game [data-page-detail="story"] > h3 { display: none; }
+  html #about-game [data-page-detail="story"] { padding-top: 10px; padding-bottom: 10px; }
+  html #about-game .ag-slide img { aspect-ratio: auto; height: max(30vh, calc(100dvh / var(--agz, 1) - 125px)); max-height: none; }
+  html #about-game .ag-story { gap: 6px; }
+}

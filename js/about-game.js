@@ -47,7 +47,7 @@ const PAGES = [
 ].filter((p) => !p.hidden);
 let dialog;
 // 樣式也帶版本號（index.html 裡的 about-game.css 會被瀏覽器存 4 小時，改版後舊樣式蓋不掉）
-const CSS_VER = '1216e';
+const CSS_VER = '1216f';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
