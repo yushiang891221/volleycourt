@@ -14,7 +14,7 @@ const ytCard = (l) => `<a class="ag-video" href="https://youtu.be/${l.yt}" targe
 // 2026-12-12 使用者：創作想法寫成故事，一段話一張圖，往右滑看下一張
 //   STORY 一格一張：img＝圖片路徑（放 assets/img/story/，建議 16:9、webp、寬 1280 以內），text＝這一張的那段話（可用 \n 換行）
 //   清單空的＝顯示「準備中」；換圖或改字後要把 CSS_VER、js/lobby.js 的 import ?v=、index.html 的 lobby.js?v= 一起加
-const STORY = [   // 12-16 使用者給的字和順序；00＝封面（字畫在圖上），01～17＝宣傳片照片下半部插畫（註解＝原本照片編號，原檔在 D:\開排球場\創作想法圖片\插畫）
+const STORY = [   // 12-16 使用者給的字和順序；00＝封面（字畫在圖上），01～17＝宣傳片照片下半部插畫、18＝開始畫面插畫（註解＝原本照片編號，原檔在 D:\開排球場\創作想法圖片\插畫）
   { img: 'assets/img/story/00.webp?v=1', text: '' },   // 封面：致 每個喜歡打排球的人 2026
   { img: 'assets/img/story/01.webp?v=1', text: '對牆帶來了眼睛的乾、手臂的酸，卻沒有減少喜歡' },   // 照片 20
   { img: 'assets/img/story/02.webp?v=1', text: '系隊的練球很沒意義，但是最難忘的回憶' },   // 照片 14
@@ -33,6 +33,7 @@ const STORY = [   // 12-16 使用者給的字和順序；00＝封面（字畫在
   { img: 'assets/img/story/15.webp?v=1', text: '汗水跟泥水' },   // 照片 13
   { img: 'assets/img/story/16.webp?v=1', text: '縫縫補補才有的相聚時光' },   // 照片 2
   { img: 'assets/img/story/17.webp?v=1', text: '球場下沒說的話，留在照片裡' },   // 照片 15
+  { img: 'assets/img/story/18.webp?v=1', text: '球場上還能說的話，留在這裡' },   // 開始畫面下半部插畫（使用者 12-16 給的最後一頁）
 ];
 const storyHtml = (list) => `<div class="ag-story" tabindex="0" aria-roledescription="故事" aria-label="創作想法故事，左右滑動或按方向鍵換頁">
   <div class="ag-track">${list.map((st, i) => `<figure class="ag-slide" aria-label="第 ${i + 1} 張，共 ${list.length} 張">${st.img ? `<img src="${esc(st.img)}" alt="" loading="${i < 2 ? 'eager' : 'lazy'}" draggable="false">` : ''}<figcaption>${esc(st.text).replace(/\n/g, '<br>')}</figcaption></figure>`).join('')}</div>
@@ -45,7 +46,7 @@ const PAGES = [
 ].filter((p) => !p.hidden);
 let dialog;
 // 樣式也帶版本號（index.html 裡的 about-game.css 會被瀏覽器存 4 小時，改版後舊樣式蓋不掉）
-const CSS_VER = '1216a';
+const CSS_VER = '1216b';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
