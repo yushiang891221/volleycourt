@@ -131,7 +131,7 @@ function drawFrame(force) {
   for (const r of zoneRoofs) r.visible = walk.on && !RP.on;
   if (ceilingGroup && RP.on) ceilingGroup.visible = cp.y < H + 0.5;
   if (!reduceMotion) for (const s of spinners) if (!walk.off.has(s.userData.spinOf)) s.rotation.y += 0.01;
-  if (walk.on) { roomKeepSpectatorOut(); staTick(dt); stowSync(); recTick(now); hlTick(now); if (!RP.on) renderCamView(now); netTick(dt, now); rkSpecStep(dt); vmUpdate(dt); }
+  if (walk.on) { roomKeepSpectatorOut(); staTick(dt); stowSync(); recTick(now); hlTick(now); if (!RP.on) renderCamView(now); netTick(dt, now); rkSpecStep(dt); try { vmUpdate(dt); } catch (e) { if (!(now - (drawFrame.vmErrAt || -1e9) < 10000)) { drawFrame.vmErrAt = now; setTimeout(() => { throw e; }); } } }   /* 12-16 使用者「積分賽開場後沒辦法移動」：比賽更新出錯以前整格後面都跳過（畫面停住像動不了）→ 照樣往下畫，錯誤 10 秒回報一次 */
   if (walk.on) updateBalls(dt);
   vbTrailStep(dt);   /* 球的軌跡光帶 */
   moveFxStep(dt);   /* 每個動作自己的特效（07-z-move-fx.js） */
