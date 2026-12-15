@@ -1527,7 +1527,8 @@ function vbManualSetShot(back, seconds, yaw = walk.yaw, pitch = walk.pitch) {
 // 12-15 使用者：「手機判斷範圍要大一點，不能那麼嚴格，不然根本很難舉」→ 手機：手碰得到的範圍 ×1.35、早晚算準的時間放寬、提早放開也等得比較久
 const vbSetPhone = () => typeof PHONE_VIEW !== 'undefined' && !!PHONE_VIEW;
 const vbSetReach = () => VB_REACH.set * (VB.assist ? 1.2 : 1) * (vbSetPhone() ? 2 : 1);   // 12-15 晚使用者錄影：手機 ×1.35 還是「手碰不到球（差 21～23 公分）」→ ×2（約 90 公分）
-function vbManualSetHand() { const [fx, fz] = vbFwd(); return new THREE.Vector3(walk.x + fx * 0.3, camera.position.y + 0.3, walk.z + fz * 0.3); }
+// 手機：從頭正上方算（不是臉前 30 公分）。12-15 使用者「我已經離很近了還是會舉不到」：第三人稱看不出球在頭前還是頭後
+function vbManualSetHand() { const [fx, fz] = vbFwd(), f = vbSetPhone() ? 0 : 0.3; return new THREE.Vector3(walk.x + fx * f, camera.position.y + 0.3, walk.z + fz * f); }
 // 這個角度要多快，球才會剛好經過水平 d、比出手點高 h 的地方；rising＝經過時還在往上（快攻）
 function vbManualSetNeed(d, h, angle) {
   const c = Math.cos(angle), k = d * Math.tan(angle) - h;
@@ -1879,18 +1880,20 @@ function vbSet(n, v = null, menu = false) {
   // 舉球要抓時機：按下（轉盤選定）後 0.5 秒內球要到額頭前上方才舉得出去；太早按＝落空，要再按一次
   walk.setQ = { n, v, menu, t0: performance.now(), prev: null, win: self ? 1600 : 500 }; pose = 'set'; hands.visible = true;
 }
-// 手機縮圈：球要掉到手上時，球外面一個圈慢慢縮小，縮到跟中間的小圈一樣大（變金色）就放開舉球鍵
+// 手機縮圈：球要掉到手上時，球外面一個圈慢慢縮小，縮到貼著球（變金色）就放開舉球鍵。
+//   12-15 改成 3D（以前畫在網頁上，第三人稱位置會錯，看起來空中有兩個圈）；縮到最後剛好是球的光圈大小
 function vbSetTimeRing() {
-  let el = vbSetTimeRing.el;
-  if (!el) { el = vbSetTimeRing.el = document.createElement('div'); el.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:6;display:none'; el.innerHTML = '<i style="position:absolute;border-radius:50%;border:3px solid #fff;box-shadow:0 0 6px #0008"></i><i style="position:absolute;left:-17px;top:-17px;width:34px;height:34px;box-sizing:border-box;border-radius:50%;border:2px solid #fff9"></i>'; ($('stage') || document.body).append(el); }   // 放在比賽畫面裡（stage 自己一層，放 body 會被蓋住）
+  let m = vbSetTimeRing.m;
+  if (!m) {
+    m = vbSetTimeRing.m = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+    m.renderOrder = 999; m.frustumCulled = false; m.userData.noInk = true; m.raycast = () => {}; scene.add(m);
+    m.onBeforeRender = (r, sc, cam) => { m.quaternion.copy(cam.quaternion); const d = m.position.distanceTo(cam.position), px = (2 * d * Math.tan((cam.fov || 60) * Math.PI / 360)) / Math.max(1, r.domElement.clientHeight || innerHeight); m.scale.setScalar(Math.max(TRAIL.haloR * 1.15, 9 * px) + m.userData.r * px); m.updateMatrixWorld(true); };
+  }
   const ok = walk.on && !walk.paused && !walk.air && !walk.hold && !walk.serve && !walk.jserve && !walk.dive && !(walk.setQ && walk.setQ.manual) && !(VM.on && roomSpectator()) && (walk.setAim || !VM.on || vmSecond());
   const near = ok ? vbManualSetBall() : null, R = vbSetReach();
-  let v = near && near.t > -0.05 && near.t < 1.1 && near.dmin < R * 1.3 ? near.b.m.position.clone().project(camera) : null;
-  if (!v || v.z > 1) { el.style.display = 'none'; return; }
-  const W = innerWidth, H = innerHeight, x = clamp((v.x + 1) / 2 * W, 30, W - 30), y = clamp((1 - v.y) / 2 * H, 30, H - 30), t = Math.max(0, near.t), now = t <= 0.18;
-  const d = 34 + 200 * clamp(t / 1.1, 0, 1), o = el.firstChild;
-  el.style.display = ''; el.style.transform = `translate(${x}px,${y}px)`;
-  o.style.cssText += `;left:${-d / 2}px;top:${-d / 2}px;width:${d}px;height:${d}px;box-sizing:border-box;border-color:${now ? '#FFC93C' : '#fff'};border-width:${now ? 5 : 3}px`;
+  m.visible = !!(near && near.t > -0.05 && near.t < 1.1 && near.dmin < R * 1.3); if (!m.visible) return;
+  const t = Math.max(0, near.t); m.position.copy(near.b.m.position); m.userData.r = 100 * clamp(t / 1.1, 0, 1);   // 半徑：最外面多 100 px，球到手上時 0
+  m.material.color.set(t <= 0.18 ? '#FFC93C' : '#FFFFFF');
 }
 function vbSetStep() {
   if (vbSetPhone()) vbSetTimeRing();

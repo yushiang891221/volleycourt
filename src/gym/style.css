@@ -1171,8 +1171,9 @@ body.touch-ui .joy:not(.live) { opacity: 0; pointer-events: none; }
    自己發球時（.vpad.srv）右下最大顆照舊是「發」，拋完到打出去都不換，手指不用移；自己調過按鍵位置的人（沒有 .bump-big）照他原本的 */
 @media (orientation: landscape) {
   body.touch-ui.bump-big .vpad:not(.srv) button.tb-bump { --dx: 0px; --dy: 0px; --s: calc(var(--pad-u) * 1.7); }
-  body.touch-ui.bump-big .vpad:not(.srv) button.tb-spike { --dx: calc(var(--pad-u) * -1.42); --dy: calc(var(--pad-u) * -1.2); --s: calc(var(--pad-u) * 1.25); }
-  body.touch-ui.bump-big .vpad button.tb-set { --dx: calc(var(--pad-u) * .19); --dy: calc(var(--pad-u) * -1.82); }
+  /* 12-15 使用者「舉球跟打攻擊換位置」：舉＝中間大一點、扣＝上面 */
+  body.touch-ui.bump-big .vpad:not(.srv) button.tb-spike { --dx: calc(var(--pad-u) * .19); --dy: calc(var(--pad-u) * -1.82); --s: var(--pad-u); }
+  body.touch-ui.bump-big .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.42); --dy: calc(var(--pad-u) * -1.2); --s: calc(var(--pad-u) * 1.25); }
   body.touch-ui.bump-big .vpad button.tb-block { --dx: calc(var(--pad-u) * -2.13); --dy: calc(var(--pad-u) * .15); }
 }
 /* 12-08 使用者在調整頁擺的道具鍵（852×393 畫面：中心 684,43、直徑 70）：跟右邊按鍵一樣用畫面高度算，靠右對齊 */
