@@ -16,7 +16,7 @@ const ytCard = (l) => `<a class="ag-video" href="https://youtu.be/${l.yt}" targe
 //   STORY 一格一張：img＝圖片路徑（放 assets/img/story/，建議 16:9、webp、寬 1280 以內），text＝這一張的那段話（可用 \n 換行）
 //   清單空的＝顯示「準備中」；換圖或改字後要把 CSS_VER、js/lobby.js 的 import ?v=、index.html 的 lobby.js?v= 一起加
 const STORY = [   // 12-16 使用者給的字和順序；00＝封面（字畫在圖上），01～17＝宣傳片照片下半部插畫、18＝開始畫面插畫（註解＝原本照片編號，原檔在 D:\開排球場\創作想法圖片\插畫）
-  { img: 'assets/img/story/00.webp?v=1', text: '' },   // 封面：致 每個喜歡打排球的人 2026
+  { img: 'assets/img/story/00.webp?v=2', text: '' },   // 封面：致 每個喜歡打排球的人 2026
   { img: 'assets/img/story/01.webp?v=2', inImg: true, text: '對牆帶來了眼睛的乾、手臂的酸，卻沒有減少喜歡' },   // 照片 20
   { img: 'assets/img/story/02.webp?v=2', inImg: true, text: '系隊的練球很沒意義，但是最難忘的回憶' },   // 照片 14
   { img: 'assets/img/story/03.webp?v=2', inImg: true, text: '想打野場，但下雨所以只能待在司令台上' },   // 照片 4
@@ -47,7 +47,7 @@ const PAGES = [
 ].filter((p) => !p.hidden);
 let dialog;
 // 樣式也帶版本號（index.html 裡的 about-game.css 會被瀏覽器存 4 小時，改版後舊樣式蓋不掉）
-const CSS_VER = '1216c';
+const CSS_VER = '1216d';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -62,6 +62,7 @@ function ensureDialog() {
     ${PAGES.map((p) => `<article class="ag-detail" data-page-detail="${p.id}" hidden><p class="ag-kicker">${esc(p.kicker)}</p><h3>${esc(p.title)}</h3>${p.body.map((t) => `<p>${esc(t)}</p>`).join('')}${(p.links || []).length ? `<div class="ag-videos">${p.links.filter((l) => ytOk(l.yt)).map(ytCard).join('')}</div>` : ''}${(p.story || []).length ? storyHtml(p.story) : ''}${p.body.length || (p.links || []).length || (p.story || []).length ? '' : '<p class="ag-soon">準備中，敬請期待</p>'}</article>`).join('')}</div>`;
   document.body.append(dialog);
   dialog.querySelector('.ag-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => storyMusic(false));   // 按 ×、點外面、按 Esc 都會走這裡
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
   dialog.querySelectorAll('.ag-row').forEach((row) => row.addEventListener('click', () => select(row.dataset.page)));
   dialog.querySelectorAll('.ag-story').forEach(setupStory);
@@ -88,8 +89,35 @@ function setupStory(box) {
   paint();
 }
 
+// 12-16 使用者：點開創作想法，大廳音樂停掉、放這頁自己的音樂（離開這頁或關掉視窗就換回大廳音樂）
+//   先用白色耳機那首鋼琴（assets/bgm/phones-white.mp3，遊戲裡本來就有）；音量照系統設定的音樂音量（js/bgm.js 的 VBBgm.target）
+const STORY_MUSIC = 'assets/bgm/phones-white.mp3?v=1';
+let storyAudio, storyFade = 0, storyOn = false;
+// 切到別的分頁就暫停，回來還在創作想法才接著播
+document.addEventListener('visibilitychange', () => {
+  if (!storyAudio) return;
+  if (document.hidden) storyAudio.pause();
+  else if (storyOn) storyAudio.play().catch(() => {});
+});
+function storyMusic(on) {
+  globalThis.VBBgm?.duck(on);
+  clearInterval(storyFade);
+  if (on) {
+    const goal = globalThis.VBBgm?.target?.() ?? 0.1;
+    if (goal <= 0) return;
+    if (!storyAudio) { storyAudio = new Audio(STORY_MUSIC); storyAudio.loop = true; storyAudio.volume = 0; }
+    storyOn = true;   // 已經在播（重點同一頁、淡出到一半又回來）就從現在的音量接著淡入
+    storyAudio.play().catch(() => {});
+    storyFade = setInterval(() => { storyAudio.volume = Math.min(goal, storyAudio.volume + goal / 30); if (storyAudio.volume >= goal) clearInterval(storyFade); }, 50);
+  } else if (storyAudio && storyOn) {
+    storyOn = false;
+    storyFade = setInterval(() => { storyAudio.volume = Math.max(0, storyAudio.volume - 0.01); if (storyAudio.volume <= 0) { clearInterval(storyFade); storyAudio.pause(); } }, 50);
+  }
+}
+
 function select(id) {
   const d = ensureDialog();
+  storyMusic(id === 'story' && d.open);
   d.querySelectorAll('.ag-row').forEach((row) => { if (row.dataset.page === id) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current'); });
   d.querySelectorAll('[data-page-detail]').forEach((detail) => { detail.hidden = detail.dataset.pageDetail !== id; });
 }
@@ -98,6 +126,6 @@ export function openAboutGame() {
   const d = ensureDialog();
   // 電腦版大廳 body 有 zoom：把倍率給 CSS 換算視窗大小（手機 mobile-gate 會自己抵銷，不用）
   d.style.setProperty('--agz', document.documentElement.classList.contains('m-touch') ? 1 : (parseFloat(getComputedStyle(document.body).zoom) || 1));
-  select(PAGES[0].id);
   if (!d.open) d.showModal();
+  select(PAGES[0].id);   // 先打開再選頁：創作想法的音樂要看視窗有沒有開
 }

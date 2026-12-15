@@ -8,22 +8,32 @@
   music.loop = true;
   music.preload = 'none';   // 12-05 流量：以前開頁就下載整首 5MB；現在第一次真的播放才開始邊下邊播（靜音的玩家完全不用下載）
   music.volume = 0;
-  let started = false, fadeTimer = 0;
+  let started = false, fadeTimer = 0, ducked = false;   // ducked：12-16 關於遊戲「創作想法」有自己的音樂，大廳音樂先停
 
   const settings = () => globalThis.VBSettings?.values || { volume: 100, music: 100, mute: false };
   const pct = v => Math.max(0, Math.min(100, Number.isFinite(v) ? v : 100)) / 100;
-  const target = () => { const s = settings(); return s.mute ? 0 : BASE * pct(s.music) * pct(s.volume); };
+  const target = () => { const s = settings(); return s.mute || ducked ? 0 : BASE * pct(s.music) * pct(s.volume); };
 
-  function fadeTo(goal, ms = 1200) {
+  function fadeTo(goal, ms = 1200, then) {
     clearInterval(fadeTimer);
     const from = music.volume, steps = Math.max(1, Math.round(ms / 50));
     let i = 0;
     fadeTimer = setInterval(() => {
       i++;
       music.volume = Math.max(0, Math.min(1, from + (goal - from) * i / steps));
-      if (i >= steps) clearInterval(fadeTimer);
+      if (i >= steps) { clearInterval(fadeTimer); then?.(); }
     }, 50);
   }
+  // 別的畫面要放自己的音樂：duck(true) 大廳音樂淡出暫停，duck(false) 接著播
+  globalThis.VBBgm = {
+    duck(on) {
+      ducked = !!on;
+      if (!started) return;
+      if (ducked) fadeTo(0, 700, () => { if (ducked) music.pause(); });
+      else if (target() > 0 && !document.hidden) music.play().then(() => fadeTo(target(), 1200)).catch(() => {});
+    },
+    target: () => { const s = settings(); return s.mute ? 0 : BASE * pct(s.music) * pct(s.volume); },
+  };
 
   function start() {
     if (started || window.__vbGated) return;   // 手機還在「加到主畫面」教學頁：不播
