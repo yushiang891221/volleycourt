@@ -74,7 +74,8 @@
   // 在線人數、未讀紅點跟著原本的數字
   const pc = $('player-count'), syncCount = () => { const m = (pc?.textContent || '').match(/\d+/); $('hud-pc').textContent = m ? m[0] : '0'; };
   if (pc) new MutationObserver(syncCount).observe(pc, { childList: true, characterData: true, subtree: true }); syncCount();
-  const badges = ['mail-unread-badge'].map($).filter(Boolean), moreDot = more.querySelector('i'), newsDot = document.querySelector('.more-dot');
+  const aboutDot = () => { const a = document.getElementById('about-open'); if (!a) return null; let d = document.getElementById('about-dot'); if (!d) { d = document.createElement('i'); d.id = 'about-dot'; d.className = 'about-dot'; d.setAttribute('aria-label', '還沒看過創作想法'); let seen = true; try { seen = localStorage.getItem('po.seen.story') === '1'; } catch (e) { /* ignore */ } d.hidden = seen; a.append(d); } return d; };   // 12-16 使用者「關於遊戲、創作想法亮紅點，提示要看」
+  const badges = [...['mail-unread-badge'].map($), aboutDot()].filter(Boolean), moreDot = more.querySelector('i'), newsDot = document.querySelector('.more-dot');
   const syncBadge = () => { moreDot.hidden = !badges.some((b) => !b.hidden) && !(newsDot && !newsDot.hidden); };
   for (const b of [...badges, newsDot].filter(Boolean)) new MutationObserver(syncBadge).observe(b, { attributes: true, attributeFilter: ['hidden'] }); syncBadge();
   function sync() { players.classList.toggle('on', body.classList.contains('hud-players')); more.classList.toggle('on', body.classList.contains('hud-more')); }

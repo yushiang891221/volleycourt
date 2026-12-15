@@ -20,3 +20,7 @@ html.m-touch .foot-more, html.m-touch .more-menu, html.m-touch .foot-more.open .
 html.m-touch #news-open { order: 1; } html.m-touch #profile-open { order: 2; } html.m-touch #equip-open { order: 4; }
 html.m-touch #friends-open { order: 5; } html.m-touch #team-open { order: 6; } html.m-touch #rank-open { order: 7; } html.m-touch #feedback-open { order: 8; }
 html.m-touch #mail-open { order: 9; } html.m-touch #about-open { order: 10; }
+/* 12-16 使用者「關於遊戲、創作想法亮紅點，提示要看」：關於遊戲鈕右上紅點（js/lobby-hud.js、lobby-mobile.js、lobby-more.js 建立；看過創作想法就藏） */
+#about-open { position: relative; }
+#about-open .about-dot { position: absolute; top: 4px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #E8462F; box-shadow: 0 0 0 2px #fff; pointer-events: none; }
+#about-open .about-dot[hidden] { display: none; }

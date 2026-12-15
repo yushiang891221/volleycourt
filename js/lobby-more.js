@@ -10,11 +10,13 @@ if (wrap && btn) {
   $('more-menu')?.addEventListener('click', e => { if (e.target.closest('button')) set(false); });
   document.addEventListener('pointerdown', e => { if (wrap.classList.contains('open') && !wrap.contains(e.target)) set(false); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && wrap.classList.contains('open')) { e.stopPropagation(); set(false); btn.focus(); } }, true);
-  const news = $('news-open'), mail = $('mail-unread-badge');
-  const sync = () => { if (dot) dot.hidden = !(news?.classList.contains('news-has-unread') || (mail && !mail.hidden)); };
+  const aboutDot = () => { const a = document.getElementById('about-open'); if (!a) return null; let d = document.getElementById('about-dot'); if (!d) { d = document.createElement('i'); d.id = 'about-dot'; d.className = 'about-dot'; d.setAttribute('aria-label', '還沒看過創作想法'); let seen = true; try { seen = localStorage.getItem('po.seen.story') === '1'; } catch (e) { /* ignore */ } d.hidden = seen; a.append(d); } return d; };   // 12-16 使用者「關於遊戲、創作想法亮紅點，提示要看」
+  const news = $('news-open'), mail = $('mail-unread-badge'), about = aboutDot();
+  const sync = () => { if (dot) dot.hidden = !(news?.classList.contains('news-has-unread') || (mail && !mail.hidden) || (about && !about.hidden && wrap.contains(about))); };
   const watch = new MutationObserver(sync);
   if (news) watch.observe(news, { attributes: true, attributeFilter: ['class'] });
   if (mail) watch.observe(mail, { attributes: true, attributeFilter: ['hidden'] });
+  if (about) watch.observe(about, { attributes: true, attributeFilter: ['hidden'] });
   sync();
 }
 $('profile-open')?.addEventListener('click', async () => {

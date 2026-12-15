@@ -51,7 +51,8 @@
   const msgs = $('messages'), dot = chat.querySelector('i');
   if (msgs) new MutationObserver(() => { if (!isOn('m-show-chat')) dot.hidden = false; }).observe(msgs, { childList: true });
   // 「更多」裡有未讀（好友邀請、系統郵件）：更多鈕亮紅點
-  const badges = ['friends-badge', 'mail-unread-badge'].map($).filter(Boolean), moreDot = more.querySelector('i');
+  const aboutDot = () => { const a = document.getElementById('about-open'); if (!a) return null; let d = document.getElementById('about-dot'); if (!d) { d = document.createElement('i'); d.id = 'about-dot'; d.className = 'about-dot'; d.setAttribute('aria-label', '還沒看過創作想法'); let seen = true; try { seen = localStorage.getItem('po.seen.story') === '1'; } catch (e) { /* ignore */ } d.hidden = seen; a.append(d); } return d; };   // 12-16 使用者「關於遊戲、創作想法亮紅點，提示要看」
+  const badges = [...['friends-badge', 'mail-unread-badge'].map($), aboutDot()].filter(Boolean), moreDot = more.querySelector('i');
   const syncBadge = () => { moreDot.hidden = !badges.some((b) => !b.hidden); };
   for (const b of badges) new MutationObserver(syncBadge).observe(b, { attributes: true, attributeFilter: ['hidden'] }); syncBadge();
 

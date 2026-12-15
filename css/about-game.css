@@ -106,3 +106,6 @@ html #about-game .ag-sns > i { margin-left: auto; font-style: normal; font-size:
   html:not(.m-touch) #about-game > header { flex: none; }
   html:not(.m-touch) #about-game .ag-layout { flex: 1 1 auto; min-height: 0; height: auto; }
 }
+/* 12-16 創作想法還沒看過：那排右邊亮紅點 */
+html #about-game .ag-row { position: relative; }
+html #about-game .ag-row .ag-new { position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #E8462F; box-shadow: 0 0 0 2px #fff; }

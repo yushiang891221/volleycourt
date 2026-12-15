@@ -54,7 +54,8 @@ const PAGES = [
 ].filter((p) => !p.hidden);
 let dialog;
 // 樣式也帶版本號（index.html 裡的 about-game.css 會被瀏覽器存 4 小時，改版後舊樣式蓋不掉）
-const CSS_VER = '1216h';
+const CSS_VER = '1216i';
+const storySeen = () => { try { return localStorage.getItem('po.seen.story') === '1'; } catch { return true; } };   // 12-16 使用者「關於遊戲、創作想法亮紅點，提示要看」：點開創作想法才熄
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -65,7 +66,7 @@ function ensureDialog() {
   dialog.id = 'about-game';
   dialog.setAttribute('aria-labelledby', 'about-game-title');
   dialog.innerHTML = `<header class="ag-top"><span aria-hidden="true">🏐</span><h2 id="about-game-title">關於遊戲</h2><button type="button" class="ag-close" aria-label="關閉">×</button></header>
-    <div class="ag-layout"><nav class="ag-list" aria-label="關於遊戲">${PAGES.map((p) => `<button type="button" class="ag-row" data-page="${p.id}"><span class="ag-ic" aria-hidden="true">${p.icon}</span><b>${esc(p.title)}</b></button>`).join('')}</nav>
+    <div class="ag-layout"><nav class="ag-list" aria-label="關於遊戲">${PAGES.map((p) => `<button type="button" class="ag-row" data-page="${p.id}"><span class="ag-ic" aria-hidden="true">${p.icon}</span><b>${esc(p.title)}</b>${p.id === 'story' && !storySeen() ? '<i class="ag-new" aria-label="還沒看過"></i>' : ''}</button>`).join('')}</nav>
     ${PAGES.map((p) => `<article class="ag-detail" data-page-detail="${p.id}" hidden><p class="ag-kicker">${esc(p.kicker)}</p><h3>${esc(p.title)}</h3>${p.body.map((t) => `<p>${esc(t)}</p>`).join('')}${p.social ? socialHtml(p.social) : ''}${(p.links || []).length ? `<div class="ag-videos">${p.links.filter((l) => ytOk(l.yt)).map(ytCard).join('')}</div>` : ''}${(p.story || []).length ? storyHtml(p.story) : ''}${p.body.length || (p.links || []).length || (p.story || []).length || (p.social || []).length ? '' : '<p class="ag-soon">準備中，敬請期待</p>'}</article>`).join('')}</div>`;
   document.body.append(dialog);
   dialog.querySelector('.ag-close').addEventListener('click', () => dialog.close());
@@ -127,6 +128,7 @@ function storyMusic(on) {
 function select(id) {
   const d = ensureDialog();
   storyMusic(id === 'story' && d.open);
+  if (id === 'story' && d.open) { try { localStorage.setItem('po.seen.story', '1'); } catch { /* ignore */ } d.querySelector('.ag-new')?.remove(); const dot = document.getElementById('about-dot'); if (dot) dot.hidden = true; }
   d.querySelectorAll('.ag-row').forEach((row) => { if (row.dataset.page === id) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current'); });
   d.querySelectorAll('[data-page-detail]').forEach((detail) => { detail.hidden = detail.dataset.pageDetail !== id; });
 }
