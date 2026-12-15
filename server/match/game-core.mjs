@@ -22,6 +22,7 @@ export function createGameCore(S = {}) {
   const location = env.location || { search: '', hostname: 'server' };
   const matchMedia = env.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));   /* 12-06：網頁有 PHONE_VIEW＝matchMedia(...)，伺服器沒有這個函式會整個開不了賽 */
   const requestAnimationFrame = () => 0, addEventListener = () => {}, setTimeout = env.setTimeout || globalThis.setTimeout, clearTimeout = env.clearTimeout || globalThis.clearTimeout;
+  const realBreath = S.realBreath || (() => null);
   const loadBallTextures = S.loadBallTextures || (() => null);
   const makeBallMaterial = S.makeBallMaterial || (() => null);
   const CSS2DObject = S.CSS2DObject || class extends THREE.Object3D { constructor(el) { super(); this.element = el; } };
@@ -124,6 +125,14 @@ export function createGameCore(S = {}) {
   const renderer = S.renderer || { domElement: {}, setSize() {}, render() {} };
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 600);
+  async function sendTextures(list) {
+    for (const t of list) {
+      if (TEX_SENT.get(t) === t.version) continue;
+      await realBreath(true); if (renderer.getContext().isContextLost()) return;
+      try { renderer.initTexture(t); TEX_SENT.set(t, t.version); } catch (e) { /* 不支援就等畫的時候再送 */ }
+    }
+  }
+  const TEX_SENT = new WeakMap();
   const FLOOR_PO = { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 };
   var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
   const perf = { n: 0, sum: 0 };
@@ -329,7 +338,7 @@ export function createGameCore(S = {}) {
   const ballsGroup = new THREE.Group();
   const balls = [];
   const BALL_R = 0.105;
-  const BALL_TEX = loadBallTextures();
+  const BALL_TEX = loadBallTextures(undefined, (t) => { sendTextures([t]); });
   const ballMat = makeBallMaterial(BALL_TEX);
   const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.4 : 1.125;
   const BALL_FAR = 1;

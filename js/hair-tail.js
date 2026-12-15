@@ -44,11 +44,33 @@ class Strands {
 }
 
 // 頭皮：從頭中心往外看，髮層（HairBack）離中心多遠
+// 12-15 開局卡頓：一款髮型要問幾千次、每次跟頭皮每個三角形都算一遍，手機上一款要卡 0.3～0.5 秒（新髮型的電腦球員一上場就卡一下）。
+//   先記下每個三角形「從頭中心看過去」的方向範圍（中心方向＋最大夾角）：射線方向在範圍外就一定打不到，直接跳過。結果跟全部算一遍完全一樣
 function scalp(cap, C) {
   const p = cap.attributes.position, ix = cap.index.array, ray = new THREE.Ray(C.clone(), V(0, 1, 0)), a = V(0, 0, 0), b = V(0, 0, 0), c = V(0, 0, 0), hit = V(0, 0, 0);
+  const nT = ix.length / 3, cone = new Float32Array(nT * 4), m = V(0, 0, 0);
+  for (let t = 0; t < nT; t++) {
+    a.fromBufferAttribute(p, ix[t * 3]).sub(C); b.fromBufferAttribute(p, ix[t * 3 + 1]).sub(C); c.fromBufferAttribute(p, ix[t * 3 + 2]).sub(C);
+    let k = -2;   // 範圍太大（貼著頭中心、或超過 80 度）就每次都算
+    if (a.lengthSq() > 1e-12 && b.lengthSq() > 1e-12 && c.lengthSq() > 1e-12) { a.normalize(); b.normalize(); c.normalize(); m.copy(a).add(b).add(c); if (m.lengthSq() > 1e-12) { m.normalize(); const q = Math.min(m.dot(a), m.dot(b), m.dot(c)); if (q > 0.17) k = q - 1e-4; } }
+    cone[t * 4] = m.x; cone[t * 4 + 1] = m.y; cone[t * 4 + 2] = m.z; cone[t * 4 + 3] = k;
+  }
+  // 再照方向分格（緯度 NR 列 × 經度 NC 欄）：每格只記方向範圍碰得到這一格的三角形，問的時候只看那一格
+  const NR = 24, NC = 48, cells = Array.from({ length: NR * NC }, () => []), all = [], PI = Math.PI;
+  const rowOf = (th) => Math.min(NR - 1, Math.max(0, Math.floor(th / PI * NR))), colOf = (ph) => ((Math.floor((ph + PI) / (2 * PI) * NC) % NC) + NC) % NC;
+  for (let t = 0; t < nT; t++) {
+    const j = t * 4, k = cone[j + 3]; if (k < -1) { all.push(t); continue; }
+    const r = Math.acos(Math.min(1, k)) + 1e-3, th = Math.acos(Math.max(-1, Math.min(1, cone[j + 1]))), ph = Math.atan2(cone[j + 2], cone[j]);
+    const r0 = rowOf(th - r), r1 = rowOf(th + r), st = Math.sin(th), wide = th - r <= 0 || th + r >= PI || Math.sin(r) >= st;
+    const dp = wide ? PI : Math.asin(Math.sin(r) / st) + 1e-3, c0 = wide ? 0 : Math.floor((ph - dp + PI) / (2 * PI) * NC), c1 = wide ? NC - 1 : Math.floor((ph + dp + PI) / (2 * PI) * NC);
+    for (let ro = r0; ro <= r1; ro++) for (let co = c0; co <= Math.min(c1, c0 + NC - 1); co++) cells[ro * NC + ((co % NC) + NC) % NC].push(t);
+  }
+  const test = (t, d) => { const j = t * 4; if (d.x * cone[j] + d.y * cone[j + 1] + d.z * cone[j + 2] < cone[j + 3]) return 0; a.fromBufferAttribute(p, ix[t * 3]); b.fromBufferAttribute(p, ix[t * 3 + 1]); c.fromBufferAttribute(p, ix[t * 3 + 2]); return ray.intersectTriangle(a, b, c, false, hit) ? hit.distanceTo(C) : 0; };
   return (dir) => {
-    ray.direction.copy(dir).normalize(); let best = 0;
-    for (let t = 0; t < ix.length; t += 3) { a.fromBufferAttribute(p, ix[t]); b.fromBufferAttribute(p, ix[t + 1]); c.fromBufferAttribute(p, ix[t + 2]); if (ray.intersectTriangle(a, b, c, false, hit)) best = Math.max(best, hit.distanceTo(C)); }
+    ray.direction.copy(dir).normalize(); const d = ray.direction; let best = 0;
+    const list = cells[rowOf(Math.acos(Math.max(-1, Math.min(1, d.y)))) * NC + colOf(Math.atan2(d.z, d.x))];
+    for (const t of list) best = Math.max(best, test(t, d));
+    for (const t of all) best = Math.max(best, test(t, d));
     return best || null;
   };
 }

@@ -63,9 +63,20 @@ export function weekGot(day) { if (!WEEK_ON) return false; try { return JSON.par
 export function setMyBall(k) { try { localStorage.setItem(BALL_KEY, k); } catch {} }
 export function myBall() { try { const b = localStorage.getItem(BALL_KEY); return BALL_DIR[b] != null ? b : 'classic'; } catch { return 'classic'; } }
 
-export function loadBallTextures(ball = myBall()) {
+// 12-15 開局卡頓紀錄：手機開賽那一格常卡 0.3～0.9 秒＝這三張 2048×1024 貼圖同一格送進顯示卡（一般圖片送的時候才在畫面那條線上解碼）。
+//   改成先在背景解碼成 ImageBitmap（送進去快 5 倍以上），onLoad＝每張好了就通知（比賽頁拿去一格送一張）
+//   ImageBitmap 不吃 flipY（各瀏覽器不一樣）→ 一律不翻，改用貼圖座標上下翻（repeat.y＝-1）；法線的上下也跟著反過來（makeBallMaterial 的 normalScale）
+function loadBallTex(url, onLoad) {
+  const t = new THREE.Texture(); t.anisotropy = 8; t.flipY = false; t.repeat.y = -1; t.offset.y = 1; t.userData.vFlip = true;
+  const done = (img) => { t.image = img; t.needsUpdate = true; try { onLoad?.(t); } catch (e) { /* 通知失敗不影響球 */ } };
+  const plain = () => new THREE.ImageLoader().load(url, done);
+  if (typeof createImageBitmap !== 'function' || typeof fetch !== 'function') { plain(); return t; }
+  fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then((b) => createImageBitmap(b)).then(done, plain);
+  return t;
+}
+export function loadBallTextures(ball = myBall(), onLoad = null) {
   const dir = BALL_DIR[ball] ?? '';
-  const L = new THREE.TextureLoader(), load = (name) => { const t = L.load(`assets/img/ball/${dir}${name}?v=${TEX_VER}`); t.anisotropy = 8; return t; };
+  const load = (name) => loadBallTex(`assets/img/ball/${dir}${name}?v=${TEX_VER}`, onLoad);
   const map = load('ball_color.jpg'), normalMap = load(dir === 'tricolor/' ? 'ball_normal.webp' : 'ball_normal.jpg')   /* 12-07 省流量：黃藍球、旋風球的法線改 JPEG 4:4:4 q95（1.1→0.78 MB、3.2→1.6 MB，平均差約 1 度看不出來）；舊 .webp 留著給還沒更新的網頁 */, roughnessMap = load('ball_rough.jpg');
   map.colorSpace = THREE.SRGBColorSpace;
   return { map, normalMap, roughnessMap };
@@ -75,6 +86,7 @@ export function loadBallTextures(ball = myBall()) {
 export function makeBallMaterial(textures, hot = false) {
   const m = new THREE.MeshStandardMaterial({ ...textures, roughness: 0.8, envMapIntensity: 0.3, ...(hot ? { emissive: '#FFFFFF', emissiveMap: textures.map, emissiveIntensity: LIGHT.glow } : {}) });
   if (hot) m.defines.BALL_HOT = '';
+  if (textures.normalMap?.userData.vFlip) m.normalScale.set(1, -1);   // 貼圖座標上下翻了（loadBallTex）：法線的上下也反過來，凹縫才不會變凸
   m.userData.env = m.envMapIntensity; m.userData.envSet = true;   // 球車上的球也用這份材質：擺設備時（inkify）不要再改它的環境反射
   m.onBeforeCompile = ballShader;
   m.customProgramCacheKey = () => 'ball-look';
