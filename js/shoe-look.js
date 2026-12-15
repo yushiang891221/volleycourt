@@ -7,19 +7,19 @@ import * as THREE from 'three';
 // 12-15 第二版（使用者給五張實拍排球鞋參考）：大多白色鞋身、側邊一個大圖案、厚中底、深色鞋口內裡、彩色大底；
 //   側邊圖案自己設計（一道由鞋跟往前上方掃的刀鋒形＋細邊線），不用任何牌子的條紋或鳥形標誌。
 // c：up 鞋面、mesh 鞋頭網布、g 側邊圖案、gl 圖案邊線、heel 鞋跟片、col 鞋口內裡、mid 中底、plate 中底鞋跟硬片、sole 大底、lace 鞋帶、dot 小點綴色
-// g：blade 刀鋒、twin 兩道細刀鋒、wing 鞋跟大片往前收
+// g：curve 兩道平行彎條、curve1 一道粗彎條（12-15 第三版）
 export const SHOE_STYLES = [
   { n: '基本款' },
-  { n: '經典・白黑', g: 'blade', c: { up: '#F5F5F3', mesh: '#E4E5E8', g: '#2A2B30', gl: '#F5F5F3', heel: '#E9E9EC', col: '#2A2B30', mid: '#F2F2F0', plate: '#55565C', sole: '#BFC1C6', lace: '#F5F5F3', dot: '#2A2B30' } },
-  { n: '白銀', g: 'twin', c: { up: '#F7F7F6', mesh: '#E8E9EC', g: '#A9ADB5', gl: '#D5D8DE', heel: '#ECEDEF', col: '#E2E3E7', mid: '#F4F4F2', plate: '#C9CCD2', sole: '#E6E7EA', lace: '#F7F7F6', dot: '#A9ADB5' } },
-  { n: '白紅・黑口', g: 'wing', c: { up: '#F6F6F4', mesh: '#E6E7EA', g: '#1E1F24', gl: '#F6F6F4', heel: '#F0F0EE', col: '#1E1F24', mid: '#F3F3F1', plate: '#D9DADD', sole: '#C4C6CB', lace: '#F6F6F4', dot: '#E0262E' } },
-  { n: '白灰・青底', g: 'blade', c: { up: '#F6F7F6', mesh: '#E5E8E8', g: '#9DA3A8', gl: '#F6F7F6', heel: '#EEF0EF', col: '#CFE3DA', mid: '#F3F4F3', plate: '#B9DDD0', sole: '#1F5A5E', lace: '#F6F7F6', dot: '#1F5A5E' } },
-  { n: '白金', g: 'twin', c: { up: '#F7F6F2', mesh: '#ECEAE3', g: '#C9A24A', gl: '#E6D3A0', heel: '#EFEDE6', col: '#3A3428', mid: '#F5F3EE', plate: '#C9A24A', sole: '#D9D5CB', lace: '#F7F6F2', dot: '#C9A24A' } },
-  { n: '全黑', g: 'blade', c: { up: '#202125', mesh: '#2C2D33', g: '#F0F0EE', gl: '#202125', heel: '#18191C', col: '#121315', mid: '#26272C', plate: '#3C3D44', sole: '#16171A', lace: '#202125', dot: '#F0F0EE' } },
-  { n: '海軍藍・生膠底', g: 'wing', c: { up: '#1B2A55', mesh: '#243566', g: '#F3F3F0', gl: '#1B2A55', heel: '#142042', col: '#101830', mid: '#F3F3F0', plate: '#1B2A55', sole: '#B87A45', lace: '#F3F3F0', dot: '#F3F3F0' } },
-  { n: '紅白', g: 'blade', c: { up: '#D7262E', mesh: '#C92028', g: '#F6F6F4', gl: '#D7262E', heel: '#B81E25', col: '#1E1F24', mid: '#F6F6F4', plate: '#1E1F24', sole: '#1E1F24', lace: '#F6F6F4', dot: '#F6F6F4' } },
-  { n: '螢光黃・黑', g: 'twin', c: { up: '#E3F23A', mesh: '#D6E62E', g: '#1E1F24', gl: '#E3F23A', heel: '#1E1F24', col: '#1E1F24', mid: '#F3F3F1', plate: '#1E1F24', sole: '#1E1F24', lace: '#1E1F24', dot: '#1E1F24' } },
-  { n: '白藍', g: 'wing', c: { up: '#F5F6F8', mesh: '#E3E7EE', g: '#2350C8', gl: '#F5F6F8', heel: '#EDF0F5', col: '#1A2C66', mid: '#F3F4F6', plate: '#2350C8', sole: '#2350C8', lace: '#F5F6F8', dot: '#2350C8' } },
+  { n: '經典・白黑', g: 'curve', c: { up: '#F5F5F3', mesh: '#E4E5E8', g: '#2A2B30', gl: '#F5F5F3', heel: '#D3D5DA', col: '#2A2B30', mid: '#F2F2F0', plate: '#55565C', sole: '#BFC1C6', lace: '#F5F5F3', dot: '#2A2B30' } },
+  { n: '白銀', g: 'curve', c: { up: '#F7F7F6', mesh: '#E8E9EC', g: '#A9ADB5', gl: '#D5D8DE', heel: '#D6D9DF', col: '#E2E3E7', mid: '#F4F4F2', plate: '#C9CCD2', sole: '#E6E7EA', lace: '#F7F7F6', dot: '#A9ADB5' } },
+  { n: '白紅・黑口', g: 'curve1', c: { up: '#F6F6F4', mesh: '#E6E7EA', g: '#1E1F24', gl: '#F6F6F4', heel: '#DADBDF', col: '#1E1F24', mid: '#F3F3F1', plate: '#D9DADD', sole: '#C4C6CB', lace: '#F6F6F4', dot: '#E0262E' } },
+  { n: '白灰・青底', g: 'curve', c: { up: '#F6F7F6', mesh: '#E5E8E8', g: '#9DA3A8', gl: '#F6F7F6', heel: '#D3DBD8', col: '#CFE3DA', mid: '#F3F4F3', plate: '#B9DDD0', sole: '#1F5A5E', lace: '#F6F7F6', dot: '#1F5A5E' } },
+  { n: '白金', g: 'curve', c: { up: '#F7F6F2', mesh: '#ECEAE3', g: '#C9A24A', gl: '#E6D3A0', heel: '#E2DAC4', col: '#3A3428', mid: '#F5F3EE', plate: '#C9A24A', sole: '#D9D5CB', lace: '#F7F6F2', dot: '#C9A24A' } },
+  { n: '全黑', g: 'curve1', c: { up: '#202125', mesh: '#2C2D33', g: '#F0F0EE', gl: '#202125', heel: '#18191C', col: '#121315', mid: '#26272C', plate: '#3C3D44', sole: '#16171A', lace: '#202125', dot: '#F0F0EE' } },
+  { n: '海軍藍・生膠底', g: 'curve', c: { up: '#1B2A55', mesh: '#243566', g: '#F3F3F0', gl: '#1B2A55', heel: '#142042', col: '#101830', mid: '#F3F3F0', plate: '#1B2A55', sole: '#B87A45', lace: '#F3F3F0', dot: '#F3F3F0' } },
+  { n: '紅白', g: 'curve1', c: { up: '#D7262E', mesh: '#C92028', g: '#F6F6F4', gl: '#D7262E', heel: '#B81E25', col: '#1E1F24', mid: '#F6F6F4', plate: '#1E1F24', sole: '#1E1F24', lace: '#F6F6F4', dot: '#F6F6F4' } },
+  { n: '螢光黃・黑', g: 'curve', c: { up: '#E3F23A', mesh: '#D6E62E', g: '#1E1F24', gl: '#E3F23A', heel: '#1E1F24', col: '#1E1F24', mid: '#F3F3F1', plate: '#1E1F24', sole: '#1E1F24', lace: '#1E1F24', dot: '#1E1F24' } },
+  { n: '白藍', g: 'curve', c: { up: '#F5F6F8', mesh: '#E3E7EE', g: '#2350C8', gl: '#F5F6F8', heel: '#D3DBEA', col: '#1A2C66', mid: '#F3F4F6', plate: '#2350C8', sole: '#2350C8', lace: '#F5F6F8', dot: '#2350C8' } },
 ];
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -81,18 +81,21 @@ function paint(S, u, h, s, ny, r) {
   // 鞋頭網布：細點點
   const mesh = sm(0.6, 0.68, u) * (lace ? 0 : 1);
   if (mesh) { const dots = 0.5 + 0.5 * Math.sin(u * 260) * Math.sin(hu * 160); c = mix(c, mix(C.mesh, dark(C.mesh, 0.88), dots), mesh); }
-  // 鞋頭補強、鞋跟片（往前收成弧形）
-  c = mix(c, C.heel, sm(0.9, 0.95, u) * sm(0.32, 0.22, hu));
-  c = mix(c, C.heel, sm(0.3 - 0.18 * hu, 0.24 - 0.18 * hu, u) * sm(0.95, 0.85, hu));
+  // 12-15 第三版（使用者「再像 asics 一點」）：鞋面是一片一片車上去的——鞋底上緣一圈護片（鞋頭包高）、鞋跟硬片，邊緣都有車線；
+  //   側邊兩道從鞋帶孔往後下方彎到鞋跟的平行彎條（不交叉，不是任何牌子的標誌）
+  const MIDr = 0.34 - 0.14 * sm(0.4, 0.95, u), OV = mix(C.up, C.heel, 0.6), SEW = dark(C.heel, 0.7);
+  const dash = Math.sin(u * 520 + r * 260) > -0.3 ? 1 : 0, sew = (e) => band(e, 0.008, 0.014, 0.002) * dash;   // 車線：邊緣往裡面一點點的虛線
+  const e1 = MIDr + 0.07 + 0.1 * sm(0.78, 0.97, u) - r;   // 鞋底上緣護片（>0＝在護片裡）
+  if (!lace) { c = mix(c, OV, sm(-0.003, 0.003, e1) * sm(0.3, 0.4, u)); c = mix(c, SEW, sew(e1) * sm(0.32, 0.42, u)); }
+  const e2 = 0.12 + 0.14 * sm(0.88, 0.42, r) - u;   // 鞋跟硬片（後面整片、下面往前多包一點）
+  c = mix(c, C.heel, sm(-0.003, 0.003, e2)); c = mix(c, SEW, sew(e2) * sm(0.95, 0.85, h));
   if (!lace && side > 0.25) {
-    // 側邊圖案：從鞋跟下方往前上方掃到鞋帶旁，前寬後尖（刀鋒）
-    const blade = (u0, u1, y0, y1, w0, w1, lens) => {   // lens：兩頭尖、中間偏後最寬（像一片葉子）；不然就是 w0 → w1 直線變寬
-      const t = Math.min(1, Math.max(0, (u - u0) / (u1 - u0))), yc = y0 + (y1 - y0) * t, w = lens ? w0 + w1 * Math.sin(Math.PI * Math.pow(t, 0.7)) : w0 + (w1 - w0) * t;
-      return { f: band(r, yc - w, yc + w, 0.008) * sm(u0 - 0.01, u0 + 0.03, u) * sm(u1 + 0.02, u1 - 0.02, u), o: band(r, yc - w - 0.022, yc + w + 0.022, 0.006) * sm(u0 - 0.03, u0 + 0.01, u) * sm(u1 + 0.04, u1, u) };
+    const stripe = (off, w, u0) => {   // 中心線：鞋跟這邊低、往鞋帶孔那邊彎上去
+      const x = u - 0.31, yc = 0.4 + off + 0.8 * Math.sqrt(x * x + 0.004) + 0.36 * x;   // 從鞋帶孔斜斜往後下方，靠鞋跟那邊圓圓地轉彎往上翹
+      const m = sm(u0 - 0.01, u0 + 0.02, u) * sm(0.66, 0.62, u);
+      return { f: band(r, yc - w, yc + w, 0.006) * m, o: band(r, yc - w - 0.016, yc + w + 0.016, 0.005) * m };
     };
-    const parts = S.g === 'twin' ? [blade(0.12, 0.68, 0.4, 0.66, 0.004, 0.045, 1), blade(0.24, 0.64, 0.57, 0.78, 0.003, 0.026, 1)]
-      : S.g === 'wing' ? [blade(0.1, 0.6, 0.52, 0.66, 0.13, 0.025)]
-      : [blade(0.1, 0.68, 0.4, 0.7, 0.004, 0.075, 1)];
+    const parts = S.g === 'curve1' ? [stripe(0.02, 0.045, 0.15)] : [stripe(-0.01, 0.03, 0.14), stripe(0.085, 0.026, 0.18)];
     for (const q of parts) { c = mix(c, C.gl, q.o); c = mix(c, C.g, q.f); }
   }
   if (lace) {   // 鞋舌＋一條一條的鞋帶＋鞋帶孔
