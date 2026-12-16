@@ -9,7 +9,7 @@ import fs from 'node:fs';
 if (!globalThis.VBMatchSync) { const mod = { exports: {} }; new Function('module', fs.readFileSync(new URL('../../js/match-sync.js', import.meta.url), 'utf8'))(mod); globalThis.VBMatchSync = mod.exports; }
 // 3～5 人制的站位（網頁是另外載入的 js/court-formations.js，會掛在 globalThis.CourtFormations）
 if (!globalThis.CourtFormations) new Function(fs.readFileSync(new URL('../../js/court-formations.js', import.meta.url), 'utf8'))();
-export const STUBS = ["toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vmGradeShow","shareNote","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","netJumpAnchor","myLeft","peerTossSync","peerTossDraw","avTossHand","tossHandoff","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","hlSkipSeen","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx","emoHi5Hands","emoShXZ","emoHi5Fp","emoAvOf","moveFxHit"];
+export const STUBS = ["toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vmGradeShow","shareNote","bonkStep","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","netJumpAnchor","myLeft","peerTossSync","peerTossDraw","avTossHand","tossHandoff","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","hlSkipSeen","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx","emoHi5Hands","emoShXZ","emoHi5Fp","emoAvOf","moveFxHit"];
 // 伺服器上沒有網頁：DOM／畫布一律給「什麼都不做、怎麼用都不會壞」的假物件（three.js 建貼圖時也會用到 document）
 const dummy = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : k === 'then' ? undefined : dummy, apply: () => dummy, construct: () => dummy, set: () => true });
 if (!globalThis.document) globalThis.document = { createElementNS: () => dummy, createElement: () => dummy };
@@ -484,8 +484,9 @@ export function createGameCore(S = {}) {
         tgt = two ? { ...tgt0, w: [_npO.x + sx * 0.115, _npO.y - 0.1, _npO.z + 0.07], e: [_npO.x + sx * 0.26, _npO.y - 0.46, _npO.z * 0.45], f: [-sx * 0.12, 0.3, -0.95], n: [-sx * 0.62, 0.74, -0.25], c: 0.35 }
           : { ...tgt0, w: [_npO.x - 0.02, _npO.y - 0.145, _npO.z + 0.085], e: [_npO.x - 0.16, _npO.y - 0.5, _npO.z * 0.45], f: [0.06, 0.12, -0.99], n: [0.05, 0.98, 0.15], c: 0.3 }; }
       const H5 = pose === 'hi5' && EMO.mine && EMO.mine.w > 0.01 ? EMO.mine : null, h5 = H5 && H5[arm.side < 0 ? 'l' : 'r'];
-      if (h5) { hands.worldToLocal(_npO.copy(h5.p).addScaledVector(h5.n, -(0.038 + H5.back)).add(FP_H5D)); hands.worldToLocal(_w1.copy(h5.p).addScaledVector(h5.n, 0.12).add(FP_UP)).sub(hands.worldToLocal(_npL.copy(h5.p))); hands.worldToLocal(_npW.copy(h5.p).add(h5.n)).sub(hands.worldToLocal(_npL.copy(h5.p))); const L5 = (a, b) => a + (b - a) * H5.w;
+      if (h5) { const fw = h5.f; /* 12-16 巴頭：f＝手指朝哪（擊掌沒給＝手指朝上） */ hands.worldToLocal(_npO.copy(h5.p).addScaledVector(h5.n, -(0.038 + H5.back)).add(fw ? _npL.copy(fw).multiplyScalar(-0.085) : FP_H5D)); hands.worldToLocal(_w1.copy(h5.p).add(fw || _npL.copy(h5.n).multiplyScalar(0.12).add(FP_UP))).sub(hands.worldToLocal(_npL.copy(h5.p))); hands.worldToLocal(_npW.copy(h5.p).add(h5.n)).sub(hands.worldToLocal(_npL.copy(h5.p))); const L5 = (a, b) => a + (b - a) * H5.w;
         tgt = { ...tgt0, w: [L5(tgt0.w[0], _npO.x), L5(tgt0.w[1], _npO.y), L5(tgt0.w[2], _npO.z)], f: [_w1.x, _w1.y, _w1.z], n: [_npW.x, _npW.y, _npW.z] }; }
+      else if (H5 && H5.one) tgt = { ...tgt0, e: [tgt0.e[0], -0.8, -0.1], w: [tgt0.w[0], -1.0, -0.2] };   /* 12-16 巴頭只用一隻手：另一隻放下（畫面外） */
       if (!arm.cur || snap) arm.cur = { e: V3(tgt.e), w: V3(tgt.w), f: V3(tgt.f).normalize(), n: V3(tgt.n).normalize(), c: tgt.c };
       const c = arm.cur;
       // 按住 V 轉手臂平台（照參考圖：球在哪一側就壓低那一側的肩膀）：整個上半身連肩膀一起轉（往那側轉＋那側肩膀往下），
@@ -1123,7 +1124,7 @@ export function createGameCore(S = {}) {
         if (H.stage === 'slap' && now > H.tS + 680) emoHi5Off(H, now);
       } else if (now > H.end + 3000) EMO.hi5.delete(sid);
     }
-    emoHi5Fp();
+    emoHi5Fp(); bonkStep();   // bonkStep 在 emoHi5Fp 之後：第一人稱巴頭的手蓋過去
   }
   function emoHi5Fp(...a) { return S.emoHi5Fp ? S.emoHi5Fp(...a) : undefined; }
   function emoBubble(...a) { return S.emoBubble ? S.emoBubble(...a) : undefined; }
@@ -1626,6 +1627,7 @@ export function createGameCore(S = {}) {
       if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
     }
   }
+  function bonkStep(...a) { return S.bonkStep ? S.bonkStep(...a) : undefined; }
   const IT = { slip: new Map(), aiLast: new Map(), have: [], touch: 0, setKey: null, hold: null, shield: 0, pan: 0, wetT: 0, seq: 0, f: -1, t: 0, sig: '', el: null,
     last: new Map(), ai: new Map(), fly: new Map(), bananas: new Map(), shields: new Map(), pans: new Map(), vis: new Map(), fx: [] };
   function funPanK() { return FUN.mode === 'items' && IT.pan > performance.now() ? 3.2 : 1; }

@@ -126,6 +126,7 @@ export const EMOTES = {
   langzi: { name: '浪子踢球', icon: '🦶', mail: true },
   hi5: { name: '擊掌', icon: '🙌' },
   taunt: { name: '嘲諷', icon: '😜' },
+  bonk: { name: '巴頭', icon: '🤚' },   // 12-16：死球時巴旁邊隊友的頭（src/gym/game/07-z-bonk.js），只有好玩
   shanshen: { name: '閃身步', icon: '💨', mail: true },
   gouxiong: { name: '狗熊哆嗦毛', icon: '🐻', mail: true },
   yaotou: { name: '搖頭晃腦', icon: '🤪', mail: true },

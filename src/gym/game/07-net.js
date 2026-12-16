@@ -1670,6 +1670,7 @@ function emoDo(k) {
   if (Object.hasOwn(EMO_KEYS, k)) { emoKeyStart(k); return; }
   const me = vmMe(), now = performance.now();
   if (k === 'taunt') { walk.emote = { k: 'taunt', t0: now, until: now + 1600 }; toast('😜 嘲諷！', 1100); if (NET.on) NET.tx.publish('emo', { e: 'taunt', id: me }); return; }
+  if (k === 'bonk') { bonkDo(); return; }   // 12-16 巴隊友頭（07-z-bonk.js）
   if (k !== 'hi5' && EMOTES[k]) { walk.emote = { k: 'up', hi5: 0, t0: now, until: now + 1100 }; toast(`${EMOTES[k].icon} ${EMOTES[k].name}`, 1100); if (NET.on) NET.tx.publish('emo', { e: 'em', k, id: me }); return; }   // WEB-010 解鎖的表情：頭上冒圖示
   if (walk.hold) { toast('手上有球，先發球或放下球才能擊掌', 1400); return; }
   // 旁邊（3.5 m 內）有同隊的人正舉手等擊掌 → 回他；沒有就自己舉手邀請
@@ -1783,7 +1784,7 @@ function emoStep(dt) {
       if (H.stage === 'slap' && now > H.tS + 680) emoHi5Off(H, now);
     } else if (now > H.end + 3000) EMO.hi5.delete(sid);
   }
-  emoHi5Fp();
+  emoHi5Fp(); bonkStep();   // bonkStep 在 emoHi5Fp 之後：第一人稱巴頭的手蓋過去
 }
 // 第一人稱也看得到自己的手舉起來拍過去（06-interact.js applyPose 的 hi5）
 function emoHi5Fp() {
@@ -1849,6 +1850,7 @@ function emoHi5Net(d, from) {
   emoHi5Go(H, [...new Set(d.m)].filter((id) => typeof id === 'string' && emoTeam(id) === H.team && emoPos(id)).slice(0, 12));
 }
 function emoOnNet(d, from) {
+  if (d.e === 'bonk') { bonkNet(d, from); return; }   // 12-16 巴頭（07-z-bonk.js）
   if (d.e === 'em' && Object.hasOwn(EMO_KEYS, d.k)) { emoKeyReceive({ ...d, id: from || d.id }); return; }
   if (d.e === 'taunt') { emoBubble(d.id, '😜'); if (VM.on && emoTeam(d.id) >= 0 && emoTeam(d.id) !== emoTeam(vmMe())) toast(`${emoName(d.id)} 在嘲諷你們 😜`, 1400); }
   else if (d.e === 'em' && EMOTES[d.k]) emoBubble(d.id, EMOTES[d.k].icon);   // WEB-010

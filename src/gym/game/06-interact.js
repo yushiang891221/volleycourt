@@ -642,8 +642,9 @@ function applyPose(dt, snap) {
       tgt = two ? { ...tgt0, w: [_npO.x + sx * 0.115, _npO.y - 0.1, _npO.z + 0.07], e: [_npO.x + sx * 0.26, _npO.y - 0.46, _npO.z * 0.45], f: [-sx * 0.12, 0.3, -0.95], n: [-sx * 0.62, 0.74, -0.25], c: 0.35 }
         : { ...tgt0, w: [_npO.x - 0.02, _npO.y - 0.145, _npO.z + 0.085], e: [_npO.x - 0.16, _npO.y - 0.5, _npO.z * 0.45], f: [0.06, 0.12, -0.99], n: [0.05, 0.98, 0.15], c: 0.3 }; }
     const H5 = pose === 'hi5' && EMO.mine && EMO.mine.w > 0.01 ? EMO.mine : null, h5 = H5 && H5[arm.side < 0 ? 'l' : 'r'];
-    if (h5) { hands.worldToLocal(_npO.copy(h5.p).addScaledVector(h5.n, -(0.038 + H5.back)).add(FP_H5D)); hands.worldToLocal(_w1.copy(h5.p).addScaledVector(h5.n, 0.12).add(FP_UP)).sub(hands.worldToLocal(_npL.copy(h5.p))); hands.worldToLocal(_npW.copy(h5.p).add(h5.n)).sub(hands.worldToLocal(_npL.copy(h5.p))); const L5 = (a, b) => a + (b - a) * H5.w;
+    if (h5) { const fw = h5.f; /* 12-16 巴頭：f＝手指朝哪（擊掌沒給＝手指朝上） */ hands.worldToLocal(_npO.copy(h5.p).addScaledVector(h5.n, -(0.038 + H5.back)).add(fw ? _npL.copy(fw).multiplyScalar(-0.085) : FP_H5D)); hands.worldToLocal(_w1.copy(h5.p).add(fw || _npL.copy(h5.n).multiplyScalar(0.12).add(FP_UP))).sub(hands.worldToLocal(_npL.copy(h5.p))); hands.worldToLocal(_npW.copy(h5.p).add(h5.n)).sub(hands.worldToLocal(_npL.copy(h5.p))); const L5 = (a, b) => a + (b - a) * H5.w;
       tgt = { ...tgt0, w: [L5(tgt0.w[0], _npO.x), L5(tgt0.w[1], _npO.y), L5(tgt0.w[2], _npO.z)], f: [_w1.x, _w1.y, _w1.z], n: [_npW.x, _npW.y, _npW.z] }; }
+    else if (H5 && H5.one) tgt = { ...tgt0, e: [tgt0.e[0], -0.8, -0.1], w: [tgt0.w[0], -1.0, -0.2] };   /* 12-16 巴頭只用一隻手：另一隻放下（畫面外） */
     if (!arm.cur || snap) arm.cur = { e: V3(tgt.e), w: V3(tgt.w), f: V3(tgt.f).normalize(), n: V3(tgt.n).normalize(), c: tgt.c };
     const c = arm.cur;
     // 按住 V 轉手臂平台（照參考圖：球在哪一側就壓低那一側的肩膀）：整個上半身連肩膀一起轉（往那側轉＋那側肩膀往下），

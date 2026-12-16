@@ -1788,8 +1788,10 @@ export function driveReal(av, dt) {
   actStep(av, R, dt, (na) => { root.updateMatrixWorld(true); return lowest(R, ds, na); }, (w, D, fy, bf, F0, sgn) => diveBump(R, root, w, D, av, fy, bf, F0, sgn));   // 撲救改用真人動捕（12-09）
   tossOnBall(av, R, dt, ds);
   hi5OnHand(av, R, ds);
+  bonkOnHand(av, R, ds);   // 12-16 巴隊友頭（07-z-bonk.js）
   spikeOnBall(av, R, dt, ds, gs, jy);   // 貼地、網子推開之後才伸手（之前伸好手，貼地把人往下移，手就離開球）
   bumpOnBall(av, R, dt);
+  bonkedHead(av, R);   // 12-16 被巴頭：頭往下點
   if (OBST) netPush(R, g, ds);   // 12-15：伸手、撲救、墊球把人帶回網子的話再推一次（推的是整個人，手還在網子上緣以上的不算）
   halfHips(B);
   // 6. 衣服下擺、項鍊的慣性
@@ -1860,6 +1862,25 @@ function hi5OnHand(av, R, ds) {
     setWorldQ(ha, hq.slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), H.w));
     const fq = R.T.hands.hi5[sd]; FINGER_BONES(sd).forEach((m, j) => B[m].quaternion.slerp(fq[j], H.w)); ha.updateMatrixWorld(true);   // 手指打直
   }
+}
+// 12-16 使用者「死球的時候可以巴隊友頭」（07-z-bonk.js）：av._bonk＝{ w, p 頭頂那一點, f 手指朝哪, n 掌心朝哪, side }：那隻手掌心朝下拍在 p，手肘往外；只動畫面
+function bonkOnHand(av, R, ds) {
+  const K = av._bonk, B = R.B; if (!K || !(K.w > 0.01) || !B.hand_l || !R.T.handRest) return;
+  const sd = K.side, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = wpos(up), hq = ha.getWorldQuaternion(new THREE.Quaternion()), q0 = [up.quaternion.clone(), lo.quaternion.clone()];
+  const f = K.f.clone().normalize(), n = K.n.clone().addScaledVector(f, -K.n.dot(f)).normalize();
+  const W = K.p.clone().addScaledVector(n, -0.028 * ds).addScaledVector(f, -0.085 * ds);   // 手腕：掌心剛好在頭頂那一點
+  const out = S.clone().sub(wpos(B['upperarm_' + (sd === 'l' ? 'r' : 'l')])).setY(0).normalize();   // 手肘往身體外側、往下
+  ikArm(B, sd, W, S.clone().addScaledVector(out, 0.4).addScaledVector(f, -0.15).add(V(0, -0.35, 0)));
+  up.quaternion.slerpQuaternions(q0[0], up.quaternion.clone(), K.w); lo.quaternion.slerpQuaternions(q0[1], lo.quaternion.clone(), K.w); up.updateMatrixWorld(true);
+  const Rr = R.T.handRest[sd], mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
+  setWorldQ(ha, hq.slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), K.w));
+  const fq = R.T.hands.hi5[sd]; FINGER_BONES(sd).forEach((m, j) => B[m].quaternion.slerp(fq[j], K.w)); ha.updateMatrixWorld(true);
+}
+// 被巴的人：頭往前點（脖子＋頭，胸口跟一點點），av._bonkd＝0～1
+function bonkedHead(av, R) {
+  const k = av._bonkd, B = R.B; if (!(k > 0.01) || !B.head || !B.upperarm_l) return;
+  const ax = wpos(B.upperarm_l).sub(wpos(B.upperarm_r)).normalize();
+  if (B.spine_03) rotWorld(B.spine_03, ax, 0.14 * k); rotWorld(B.neck_01, ax, 0.3 * k); rotWorld(B.head, ax, 0.42 * k); R.root.updateMatrixWorld(true);
 }
 function bumpOnBall(av, R, dt) {
   const bb = av._bball, bw = Math.max(R.bumpW || 0, av._db ? Math.min(1, av._dbw || 0) : 0), B = R.B;   // 撲救（diveBump 把手指向球心）也一起修：av._dbw＝撲救平台對球的程度
