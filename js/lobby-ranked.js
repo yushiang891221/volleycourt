@@ -252,7 +252,7 @@ function levelLabels(stage, slots, spots) {
     const dx = lo < 0 ? -lo : hi > 0 ? -hi : 0; if (dx) for (const b of box) b.x += dx; }
   for (const b of box) { b.o.el.style.top = `${Math.round(top)}px`; b.o.el.style.left = `${Math.round(b.x)}px`; }
 }
-// 2026-11-30 使用者：配對滿 10 秒，電腦隊友一個一個進場（每秒一個，各自隨機搭肩、盤腿坐、拿球）；取消配對就離開
+// 2026-11-30 使用者：配對滿 10 秒（12-16 改成補 AI 前 10 秒），電腦隊友一個一個進場（每秒一個，各自隨機搭肩、盤腿坐、拿球）；取消配對就離開
 //   只是等待時的畫面：真正跟誰打以伺服器配到的為準，畫面上標明是電腦隊友
 // 2026-12-06 使用者：等待時的電腦隊友用 AI 帳號的名字（supabase/031、032 的 ranked_bots），分數、段位在自己附近，名牌跟真人一樣
 const BOT_NAMES = ['椅子', '小柚子', '排球菜鳥', '羅解', '晴天', '小胖', '摳PP', '米粒', '來一克', '咖啡', 'Jolin', '潔西卡', '布丁', 'Andy', '你多惠', '小雨', '熊大', '牛奶糖', '札克', 'Joe曼', '跳跳', '小魚', '來陰的', 'Thomas', '清水盧廣仲', '超派', '王妃天崩開局穿越來', '傑哥', '8菲特', '黃CEO'];
@@ -267,9 +267,11 @@ function aiMate(k) {
 function aiJoin(sec) {
   const on = match.state === 'searching';
   if (on && !aiOn) { aiOn = true; aiSeed = Math.floor(Math.random() * 1e6); }
-  const room = (mode === '6v6' ? 6 : 2) - Math.max(1, members.length), n = on && sec >= 10 ? Math.min(room, sec - 9) : 0;
-  if (on && sec >= 5 && aiAsk !== aiSeed && room > 0) { aiAsk = aiSeed; window.VBPartyBridge?.send?.({ k: 'mm-mates', mode, n: room }); }
-  if (on && sec >= 6 && aiReady !== aiSeed && !gymMode && !slim()) { aiReady = aiSeed; for (let k = 0; k < room; k++) preloadHeadsFor(decodeLook(aiMate(k).look), 'orange'); }   // 先下載好，進場時不用等
+  // 2026-12-16 配對改成等 60 秒（6 對 6 有 4 個真人以上 90 秒）才補 AI（server/shared/matchmaker.mjs AI_AFTER）：電腦隊友改成補 AI 前 10 秒才進場，以前 10 秒就進場
+  const go = (mode === '6v6' && members.length >= 4 ? 90 : 60) - 10;
+  const room = (mode === '6v6' ? 6 : 2) - Math.max(1, members.length), n = on && sec >= go ? Math.min(room, sec - go + 1) : 0;
+  if (on && sec >= go - 5 && aiAsk !== aiSeed && room > 0) { aiAsk = aiSeed; window.VBPartyBridge?.send?.({ k: 'mm-mates', mode, n: room }); }
+  if (on && sec >= go - 4 && aiReady !== aiSeed && !gymMode && !slim()) { aiReady = aiSeed; for (let k = 0; k < room; k++) preloadHeadsFor(decodeLook(aiMate(k).look), 'orange'); }   // 先下載好，進場時不用等
   if (!on) aiOn = false;
   if (n !== aiCount) { aiCount = n; renderParty(); }
 }
