@@ -59,9 +59,12 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'tview tspray'; sbtn.id = 'tspray'; sbtn.hidden = true; sbtn.style.display = 'none';   /* 12-07 噴漆改在 T 輪盤，這顆不再顯示 */ sbtn.textContent = '🎨'; sbtn.setAttribute('aria-label', '噴漆'); $('tmenu').after(sbtn);
   sbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   sbtn.addEventListener('click', (e) => { e.stopPropagation(); sprayDo(); });
-  // 12-16 使用者「手機還沒有可以用炫技的地方」：左上對話鍵下面一顆 🕺＝電腦按住 T 的輪盤；點一下打開、點選項就做，點別的地方關掉
-  const ebtn = document.createElement('button'); ebtn.type = 'button'; ebtn.className = 'tview temo'; ebtn.id = 'temo'; ebtn.hidden = true; ebtn.textContent = '🕺'; ebtn.setAttribute('aria-label', '炫技動作'); $('tmenu').after(ebtn);
+  // 12-16 使用者「手機還沒有可以用炫技的地方」：左上對話鍵下面一顆「炫技」＝電腦按住 T 的輪盤；點一下打開、點選項就做，點別的地方關掉
+  const ebtn = document.createElement('button'); ebtn.type = 'button'; ebtn.className = 'tview temo'; ebtn.id = 'temo'; ebtn.hidden = true; ebtn.textContent = '炫技'; ebtn.setAttribute('aria-label', '炫技動作'); $('tmenu').after(ebtn);
   ebtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  // 12-16 使用者「左上角 icon 會導致小地圖被擋住，放在地圖的右邊、不要用圖、寫炫技」：有隊友小地圖時貼在地圖右邊、跟地圖上緣對齊
+  setInterval(() => { if (ebtn.hidden) return; const m = document.getElementById('team-map'), r = m && !m.hidden && m.offsetParent ? m.getBoundingClientRect() : null;
+    const l = r ? Math.round(r.right + 8) + 'px' : '', tp = r ? Math.round(r.top) + 'px' : ''; if (ebtn.style.left !== l) ebtn.style.left = l; if (ebtn.style.top !== tp) ebtn.style.top = tp; }, 400);
   ebtn.addEventListener('click', (e) => { e.stopPropagation(); if (EMO.menu) { emoMenuClose(false); return; } emoMenuOpen(); if (!EMO.menu) toast('現在不能炫技', 1200); });
   document.addEventListener('pointerdown', (e) => {
     if (!EMO.menu || !document.body.classList.contains('touch-ui') || (e.target.closest && e.target.closest('#temo'))) return;

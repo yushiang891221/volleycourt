@@ -846,7 +846,7 @@ body.touch-ui .vpad button.tb.tgone:not(.on) { opacity: 0; pointer-events: none;
 .tmenu { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 12px; font-size: 22px; line-height: 1; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; }
 .tmenu[hidden] { display: none; }
 .tview { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 52px); height: 44px; min-height: 0; padding: 0 12px; border-radius: 12px; font-size: 15px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; } .tview[hidden] { display: none; } body.lobby-mode .tview { display: none !important; }
-.tview.temo { right: auto; left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px)); top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px); width: 42px; height: 42px; padding: 0; border-radius: 50%; background: rgba(11,27,58,.85); border: 2px solid #FFF4DF; font-size: 20px; line-height: 1; } body.lobby-mode .temo { display: none !important; }   /* 12-16 手機炫技鍵：左上對話鍵正下方，同樣圓鈕 */
+.tview.temo { right: auto; left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px)); top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px); width: 42px; height: 42px; padding: 0; border-radius: 50%; background: rgba(11,27,58,.85); border: 2px solid #FFF4DF; font-size: 13px; font-weight: 800; line-height: 1; } body.lobby-mode .temo { display: none !important; }   /* 12-16 手機炫技鍵：左上對話鍵正下方，同樣圓鈕 */
 body.touch-ui .emo-menu { top: 50%; } body.touch-ui .emo-menu i { display: none; }   /* 手機：輪盤往下放（上面那格不被「準備」蓋住），不畫游標點 */
 .tspray { right: calc(max(10px, env(safe-area-inset-right, 0px)) + 120px); font-size: 20px; padding: 0 10px; } body.lobby-mode .tspray { display: none !important; }
 .tgyro { position: absolute; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 74px); right: max(10px, env(safe-area-inset-right, 0px)); height: 36px; min-height: 0; padding: 0 14px; border-radius: 12px; font-size: 14px; font-weight: 800; background: rgba(242,183,5,.92); color: #1B2638; border: 0; z-index: 30; }
@@ -15975,7 +15975,7 @@ function updateReplay(dt) {
     RP.hud.material.map.needsUpdate = true;
   }
   const aspect = renderer.domElement.width / renderer.domElement.height, dist = 1, hh = Math.tan(((camera.fov / 2) * Math.PI) / 180) * dist;
-  if (RP.hud) { RP.hud.position.set(-hh * aspect + 0.36, hh - 0.13, -dist); RP.hud.scale.set(0.64, RP.hl ? 0.15 : 0.2, 1); }
+  if (RP.hud) { if (RP.hl) { RP.hud.position.set(-hh * aspect + 0.25, hh - 0.09, -dist); RP.hud.scale.set(0.44, 0.103, 1); } else { RP.hud.position.set(-hh * aspect + 0.36, hh - 0.13, -dist); RP.hud.scale.set(0.64, 0.2, 1); } }   /* 12-16 使用者「Replay 面板縮小」：得分精華的角落標籤縮到 2/3 */
 }
 // 錄影片用的畫面＋聲音（2026-11-18 使用者要求下載的精華也要有擊球、落地聲）：遊戲音效的總線另外接一條到錄影，
 //   跟喇叭音量無關（關靜音也錄得到）；music＝另外配背景音樂（只進影片、喇叭聽不到；只有下載的個人精華用）。done() 錄完拔掉
@@ -15992,7 +15992,7 @@ function rpStream(cv, music) {
     }
     if (parts.length) for (const t of dest.stream.getAudioTracks()) stream.addTrack(t);
   } catch (e) { /* 不支援就只錄畫面 */ }
-  const want = stream.getAudioTracks().length ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'] : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  const v9 = !PHONE_VIEW, want = stream.getAudioTracks().length ? (v9 ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'] : ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm']) : (v9 ? ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'] : ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm']);   /* 12-16 使用者「精華影片 FPS 有點低」：手機壓 VP9 很吃 CPU、畫面掉格 → 手機先用 VP8 */
   return { stream, type: want.find((t2) => MediaRecorder.isTypeSupported(t2)) || 'video/webm', done() { for (const f of parts) try { f(); } catch (e) { /* ignore */ } } };
 }
 // 下載影片：從頭用 1 倍速播一次，同時錄下畫面（WebM）
@@ -16296,7 +16296,7 @@ function hlTagShow() {
   /* 12-16 使用者手機截圖：做精華時大框擋在畫面中間、寫 Esc（手機沒有）→ 手機改成下方小條，點 ✕ 取消 */
   if (!HL.tag.dataset.tap) { HL.tag.dataset.tap = '1'; HL.tag.addEventListener('pointerdown', (e) => { if (!RP.hl || !RP.hl.rec || !e.target.closest('.hl-x')) return; e.preventDefault(); e.stopPropagation(); hlSkip(true); }); }
   HL.tag.classList.toggle('rec', !!H.rec);
-  HL.tag.innerHTML = H.rec ? `<b>REPLAY</b>🎬 正在做你的得分精華（第 ${H.segs.indexOf(s) + 1}／${H.segs.length} 球）<small>Esc 取消</small><i class="hl-x">✕</i>` : `<b>REPLAY</b>${esc(s.title)}<small>任意鍵跳過</small>`;
+  HL.tag.innerHTML = H.rec ? `<b>REPLAY</b>🎬 第 ${H.segs.indexOf(s) + 1}／${H.segs.length} 球<small>Esc 取消</small><i class="hl-x">✕</i>` : `<b>REPLAY</b>${esc(s.title)}<small>任意鍵跳過</small>`;
   HL.tag.hidden = false;
 }
 // ---- 鏡頭（第三人稱、照球場方向擺）：擊球前在得分者身後斜上方；擊球前後（慢動作）切到網子側邊、跟他同高近看；擊球後拉回後方跟球到落地
@@ -23494,9 +23494,12 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'tview tspray'; sbtn.id = 'tspray'; sbtn.hidden = true; sbtn.style.display = 'none';   /* 12-07 噴漆改在 T 輪盤，這顆不再顯示 */ sbtn.textContent = '🎨'; sbtn.setAttribute('aria-label', '噴漆'); $('tmenu').after(sbtn);
   sbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   sbtn.addEventListener('click', (e) => { e.stopPropagation(); sprayDo(); });
-  // 12-16 使用者「手機還沒有可以用炫技的地方」：左上對話鍵下面一顆 🕺＝電腦按住 T 的輪盤；點一下打開、點選項就做，點別的地方關掉
-  const ebtn = document.createElement('button'); ebtn.type = 'button'; ebtn.className = 'tview temo'; ebtn.id = 'temo'; ebtn.hidden = true; ebtn.textContent = '🕺'; ebtn.setAttribute('aria-label', '炫技動作'); $('tmenu').after(ebtn);
+  // 12-16 使用者「手機還沒有可以用炫技的地方」：左上對話鍵下面一顆「炫技」＝電腦按住 T 的輪盤；點一下打開、點選項就做，點別的地方關掉
+  const ebtn = document.createElement('button'); ebtn.type = 'button'; ebtn.className = 'tview temo'; ebtn.id = 'temo'; ebtn.hidden = true; ebtn.textContent = '炫技'; ebtn.setAttribute('aria-label', '炫技動作'); $('tmenu').after(ebtn);
   ebtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  // 12-16 使用者「左上角 icon 會導致小地圖被擋住，放在地圖的右邊、不要用圖、寫炫技」：有隊友小地圖時貼在地圖右邊、跟地圖上緣對齊
+  setInterval(() => { if (ebtn.hidden) return; const m = document.getElementById('team-map'), r = m && !m.hidden && m.offsetParent ? m.getBoundingClientRect() : null;
+    const l = r ? Math.round(r.right + 8) + 'px' : '', tp = r ? Math.round(r.top) + 'px' : ''; if (ebtn.style.left !== l) ebtn.style.left = l; if (ebtn.style.top !== tp) ebtn.style.top = tp; }, 400);
   ebtn.addEventListener('click', (e) => { e.stopPropagation(); if (EMO.menu) { emoMenuClose(false); return; } emoMenuOpen(); if (!EMO.menu) toast('現在不能炫技', 1200); });
   document.addEventListener('pointerdown', (e) => {
     if (!EMO.menu || !document.body.classList.contains('touch-ui') || (e.target.closest && e.target.closest('#temo'))) return;

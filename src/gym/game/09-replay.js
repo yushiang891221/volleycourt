@@ -329,7 +329,7 @@ function updateReplay(dt) {
     RP.hud.material.map.needsUpdate = true;
   }
   const aspect = renderer.domElement.width / renderer.domElement.height, dist = 1, hh = Math.tan(((camera.fov / 2) * Math.PI) / 180) * dist;
-  if (RP.hud) { RP.hud.position.set(-hh * aspect + 0.36, hh - 0.13, -dist); RP.hud.scale.set(0.64, RP.hl ? 0.15 : 0.2, 1); }
+  if (RP.hud) { if (RP.hl) { RP.hud.position.set(-hh * aspect + 0.25, hh - 0.09, -dist); RP.hud.scale.set(0.44, 0.103, 1); } else { RP.hud.position.set(-hh * aspect + 0.36, hh - 0.13, -dist); RP.hud.scale.set(0.64, 0.2, 1); } }   /* 12-16 使用者「Replay 面板縮小」：得分精華的角落標籤縮到 2/3 */
 }
 // 錄影片用的畫面＋聲音（2026-11-18 使用者要求下載的精華也要有擊球、落地聲）：遊戲音效的總線另外接一條到錄影，
 //   跟喇叭音量無關（關靜音也錄得到）；music＝另外配背景音樂（只進影片、喇叭聽不到；只有下載的個人精華用）。done() 錄完拔掉
@@ -346,7 +346,7 @@ function rpStream(cv, music) {
     }
     if (parts.length) for (const t of dest.stream.getAudioTracks()) stream.addTrack(t);
   } catch (e) { /* 不支援就只錄畫面 */ }
-  const want = stream.getAudioTracks().length ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'] : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  const v9 = !PHONE_VIEW, want = stream.getAudioTracks().length ? (v9 ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'] : ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm']) : (v9 ? ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'] : ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm']);   /* 12-16 使用者「精華影片 FPS 有點低」：手機壓 VP9 很吃 CPU、畫面掉格 → 手機先用 VP8 */
   return { stream, type: want.find((t2) => MediaRecorder.isTypeSupported(t2)) || 'video/webm', done() { for (const f of parts) try { f(); } catch (e) { /* ignore */ } } };
 }
 // 下載影片：從頭用 1 倍速播一次，同時錄下畫面（WebM）
@@ -650,7 +650,7 @@ function hlTagShow() {
   /* 12-16 使用者手機截圖：做精華時大框擋在畫面中間、寫 Esc（手機沒有）→ 手機改成下方小條，點 ✕ 取消 */
   if (!HL.tag.dataset.tap) { HL.tag.dataset.tap = '1'; HL.tag.addEventListener('pointerdown', (e) => { if (!RP.hl || !RP.hl.rec || !e.target.closest('.hl-x')) return; e.preventDefault(); e.stopPropagation(); hlSkip(true); }); }
   HL.tag.classList.toggle('rec', !!H.rec);
-  HL.tag.innerHTML = H.rec ? `<b>REPLAY</b>🎬 正在做你的得分精華（第 ${H.segs.indexOf(s) + 1}／${H.segs.length} 球）<small>Esc 取消</small><i class="hl-x">✕</i>` : `<b>REPLAY</b>${esc(s.title)}<small>任意鍵跳過</small>`;
+  HL.tag.innerHTML = H.rec ? `<b>REPLAY</b>🎬 第 ${H.segs.indexOf(s) + 1}／${H.segs.length} 球<small>Esc 取消</small><i class="hl-x">✕</i>` : `<b>REPLAY</b>${esc(s.title)}<small>任意鍵跳過</small>`;
   HL.tag.hidden = false;
 }
 // ---- 鏡頭（第三人稱、照球場方向擺）：擊球前在得分者身後斜上方；擊球前後（慢動作）切到網子側邊、跟他同高近看；擊球後拉回後方跟球到落地
