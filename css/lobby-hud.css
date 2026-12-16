@@ -102,7 +102,8 @@ html.po-hud #lobby-shell .chat.hud-chat-open .messages { max-height: 230px; over
 html.po-hud #lobby-shell .chat.hud-chat-open .messages p { white-space: normal; }
 html.po-hud #lobby-shell .chat.hud-chat-open #chat { display: flex !important; margin-top: 8px; gap: 6px; }
 html.po-hud #lobby-shell .chat #chat select { display: none; }
-html.po-hud #lobby-shell .chat #chat.party-on select { display: block; flex: none; min-width: 6.5em; padding: 0 8px; border: 2px solid #101723; border-radius: 6px; background: #1E9489; color: #FFF4DF; font: inherit; font-weight: 800; cursor: pointer; }   /* 12-17 組隊時要能切「隊伍頻道」 */
+/* 12-17 組隊時「大廳／隊伍」分頁（js/lobby.js partyChat.tabs）：沒展開聊天框時不顯示 */
+html.po-hud #lobby-shell .chat:not(.hud-chat-open) #chat-tabs { display: none !important; }
 
 /* 換姿勢＋換場地：名牌下面 */
 html.po-hud #stage-btns { position: fixed; left: 16px; top: 86px; bottom: auto; }   /* 12-11 使用者：換動作改到等級名牌下面；12-12 換場地鍵排在右邊 */
@@ -193,3 +194,13 @@ html.po-hud button:not(:disabled):active { transform: scale(.94); filter: bright
 @keyframes po-unread-ring { 0% { box-shadow: 0 0 0 2px #10203a, 0 0 0 2px rgba(242, 84, 91, .7); } 100% { box-shadow: 0 0 0 2px #10203a, 0 0 0 9px rgba(242, 84, 91, 0); } }
 html.po-hud .hud-btn > i, html.m-touch .m-tb-btn i, #more-open .more-dot, #about-open .about-dot { animation: po-unread 1.2s ease-in-out infinite, po-unread-ring 1.2s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { html.po-hud .hud-btn > i, html.m-touch .m-tb-btn i, #more-open .more-dot, #about-open .about-dot { animation: none; } }
+
+/* 12-17 使用者「感覺是要隊伍大廳分TAB」：組隊時聊天框「大廳／隊伍」兩個分頁，各看各的訊息 */
+#chat-tabs { display: flex; gap: 4px; margin: 0 0 6px; }
+#chat-tabs[hidden] { display: none !important; }
+#chat-tabs button { position: relative; flex: none; min-width: 72px; padding: 5px 14px; border: 2px solid #101723; border-radius: 6px; background: rgba(16,23,35,.72); color: #FFF4DF; font: 900 14px/1.2 'Noto Sans TC', sans-serif; cursor: pointer; }
+#chat-tabs button.on { background: #FFB81C; color: #101723; }
+#chat-tabs button[data-ch="party"].on { background: #1E9489; color: #FFF4DF; }
+#chat-tabs button.new::after { content: ''; position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: #E5483C; border: 2px solid #101723; }
+html #lobby-shell #messages.tab-party > p:not(.party) { display: none !important; }   /* 要蓋過 lobby-ranked.css 手機聊天框「全部顯示」那條（html.m-touch #lobby-shell .chat.is-collapsed .messages > *） */
+html #lobby-shell #messages.tab-lobby > p.party { display: none !important; }

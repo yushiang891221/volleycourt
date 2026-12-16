@@ -194,14 +194,17 @@ const partyChat=(()=>{let pid=null,log=[],last=0;const sel=()=>$('chat').querySe
  const nameOf=id=>{const p=window.VBPartyBridge?.party;return (p?.members||[]).find(x=>x.id===id)?.name||'隊友';};
  const line=m=>{const p=document.createElement('p');p.className='chat-line party'+(m.mine?' self':'');p.textContent=`[隊伍] ${m.mine?'你':m.n}：${m.t}`;return p;};
  const trim=()=>{const lines=$('messages').querySelectorAll('.chat-line');if(lines.length>50)lines[0].remove();$('messages').scrollTop=$('messages').scrollHeight;};
- const opt=()=>{const s=sel();if(!s)return;let o=s.querySelector('option[value=party]');if(on()&&!o){s.querySelector('option:not([value])')?.setAttribute('value','lobby');o=document.createElement('option');o.value='party';o.textContent='隊伍頻道';s.append(o);s.value='party';}else if(!on()&&o){o.remove();s.value='lobby';}$('chat').classList.toggle('party-on',on());};   /* 12-17 使用者截圖「這裡沒有可以在房間打字的地方」：電腦 HUD、手機都把頻道選單藏起來了 → 組隊時才顯示 */
+ const opt=()=>{const s=sel();if(!s)return;let o=s.querySelector('option[value=party]');if(on()&&!o){s.querySelector('option:not([value])')?.setAttribute('value','lobby');o=document.createElement('option');o.value='party';o.textContent='隊伍頻道';s.append(o);s.value='party';}else if(!on()&&o){o.remove();s.value='lobby';}$('chat').classList.toggle('party-on',on());tabs();};
+ /* 12-17 使用者「感覺是要隊伍大廳分TAB」：組隊時訊息框上面兩個分頁「大廳／隊伍」，各看各的、在哪頁打字就送哪個頻道；隊伍有新訊息而你在大廳頁 → 隊伍分頁亮點 */
+ const tab=v=>{const s=sel();if(s&&on())s.value=v;const bar=$('chat-tabs');bar?.querySelectorAll('button').forEach(b=>{const me=b.dataset.ch===v;b.classList.toggle('on',me);b.setAttribute('aria-selected',me);if(me)b.classList.remove('new');});$('messages').classList.toggle('tab-party',on()&&v==='party');$('messages').classList.toggle('tab-lobby',on()&&v!=='party');$('messages').scrollTop=$('messages').scrollHeight;};
+ const tabs=()=>{let bar=$('chat-tabs');if(!bar){bar=document.createElement('div');bar.id='chat-tabs';bar.setAttribute('role','tablist');bar.innerHTML='<button type="button" role="tab" data-ch="lobby">大廳</button><button type="button" role="tab" data-ch="party">隊伍</button>';bar.addEventListener('click',e=>{const b=e.target.closest('button[data-ch]');if(b){e.stopPropagation();tab(b.dataset.ch);$('message')?.focus();}});$('messages').before(bar);}bar.hidden=!on();tab(on()?(sel()?.value==='party'?'party':'lobby'):'lobby');};   /* 12-17 使用者截圖「這裡沒有可以在房間打字的地方」：電腦 HUD、手機都把頻道選單藏起來了 → 組隊時才顯示 */
  const clear=()=>{log=[];$('messages').querySelectorAll('.chat-line.party').forEach(p=>p.remove());};
  const add=m=>{log.push(m);if(log.length>50)log.shift();$('messages').append(line(m));trim();};
  return{on,
   send(t){const now=Date.now();if(now-last<1000){notify('每秒最多發送一則');return false;}t=[...t].slice(0,120).join('');if(!window.VBPartyBridge.send({k:'party-walk',t:'pchat',d:{t}}))return notify('還沒連上，請稍後再試'),false;last=now;add({n:'你',t,mine:true});return true;},
   recv(m){if(m.k==='party'){const id=m.id||null;if(id!==pid){pid=id;clear();}opt();return;}
    if(m.t!=='pchat'||!on()||typeof m.d?.t!=='string')return;const t=[...m.d.t.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g,'').trim()].slice(0,120).join('');if(!t)return;
-   const mask=window.VBProfanity?.maskText||(s=>s);add({n:mask(nameOf(m.id)),t:mask(t)});if(sound)ding();},
+   const mask=window.VBProfanity?.maskText||(s=>s);add({n:mask(nameOf(m.id)),t:mask(t)});if(sel()?.value!=='party')$('chat-tabs')?.querySelector('[data-ch=party]')?.classList.add('new');if(sound)ding();},
   redraw(){log.forEach(m=>$('messages').append(line(m)));trim();}};})();
 function appendChat(c,play=false){
  const bad=globalThis.VBProfanity;if(bad)c={...c,name:bad.maskText(c.name),text:bad.maskText(c.text)};   /* 12-11 髒話打星號（js/profanity.js） */
