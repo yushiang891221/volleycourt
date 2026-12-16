@@ -68,17 +68,26 @@ async function shareShot(c, W = 720, H = 1280) {
       for (const { av } of made) av._rt = performance.now() - dt * 1000;
       realSync();
     }
+    // 碰球那一刻的姿勢（12-16 使用者：扣球球點太後面、接球手沒做接球姿勢）：錄影記的是「動作代碼＋開始多久」，碰球那一格常常還在拉弓、跑步，
+    //   拍照這一格直接擺成這個動作真正碰到球的樣子：攻擊、發球＝揮臂打到球（手臂往前上方伸直）；接球＝前臂併好的平台（撲救就照撲救）；舉球＝兩手在額頭上方包球
+    { const M = made.find((m) => m.p[0] === 'me'), r = M && at.p.find((q) => q[0] === 'me');
+      if (M && r) { const pc = r[5], air = (r[3] || 0) > 0.08;
+        const hit = c === 'atk' || c === 'srv' ? [4, 0.07] : c === 'rcv' ? (pc >= 10 && pc <= 12 ? null : [21, 0]) : c === 'set' ? (pc === 22 || pc === 23 ? [22, 0] : [20, 0]) : null;
+        if (c === 'rcv') { const G = M.av.g.position, yaw = M.av.g.rotation.y - Math.PI, P = new THREE.Vector3(G.x - Math.sin(yaw) * 0.5, 0.8, G.z - Math.cos(yaw) * 0.5); let nb = null, nd = 3; for (const m of balls0.values()) if (m.visible) { const d = m.position.distanceTo(P); if (d < nd) { nd = d; nb = m; } } if (nb) nb.position.copy(P); }   // 接球：球先擺到腰前，手的平台才會去貼它
+        if (hit) for (let i = 0; i < 10; i++) { const av = M.av; av.poseC = hit[0]; av.poseT = hit[1]; av.fall = null; avDrive(av, c === 'rcv' ? avMix(AVP.bumpHit, AVP.bump, 0.4) : avPoseOf(hit[0], 0.08), 1, 0, air); av._step = null;   /* 接球：碰球那下的平台（手往前伸、膝蓋半蹲），21 號是等球的深蹲、手垂到膝蓋 */ if (c === 'rcv') av._tk = 'bump'; for (const { av: a2 } of made) a2._rt = performance.now() - 1000 / 30; realSync(); } } }
     // 碰球那一刻球一定在手上（12-16 使用者「這些都不是要接觸到球的那一刻」）：擺好姿勢後，把球放到這個動作碰球的部位——
     //   攻擊、發球＝揮臂手掌；舉球＝兩手中間上方；攔網＝兩手中間前方；接球＝兩前臂併起來的平台。離太遠（錄錯格）就不動
     { const M = made.find((m) => m.p[0] === 'me'), Bn = M && M.av.real && M.av.real.B;
       if (Bn && Bn.hand_l && Bn.hand_r) {
         const W = (b) => b.getWorldPosition(new THREE.Vector3()), hl = W(Bn.hand_l), hr = W(Bn.hand_r), mid = hl.clone().add(hr).multiplyScalar(0.5), R = BALL_R * BALL_VIS;
         const yaw = M.av.g.rotation.y - Math.PI, fw = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        // 球心放在碰球那一面外面「半徑＋手（前臂）厚度」的地方，球表面剛好貼著、不會穿進手裡（12-16 使用者：球穿模了）
+        const up = new THREE.Vector3(0, 1, 0), out = (p, dir, gap) => p.clone().addScaledVector(dir.normalize(), R + gap);
         let tgt;
-        if (c === 'atk' || c === 'srv') { const h = M.av.left ? hl : hr; tgt = h.clone().addScaledVector(fw, R * 0.9).add(new THREE.Vector3(0, R * 0.5, 0)); }
-        else if (c === 'set') tgt = mid.clone().add(new THREE.Vector3(0, R * 1.1, 0)).addScaledVector(fw, 0.03);
-        else if (c === 'blk') tgt = mid.clone().addScaledVector(fw, R * 1.2);
-        else { const e = W(Bn.lowerarm_l).add(W(Bn.lowerarm_r)).multiplyScalar(0.5); tgt = e.lerp(mid, 0.6).addScaledVector(fw, R * 0.6).add(new THREE.Vector3(0, -R * 0.7, 0)); }
+        if (c === 'atk' || c === 'srv') { const h = M.av.left ? hl : hr; tgt = out(h, fw.clone().multiplyScalar(0.75).addScaledVector(up, 0.65), 0.05); }   // 掌心朝前上方
+        else if (c === 'set') tgt = out(mid, up.clone().addScaledVector(fw, 0.25), 0.02);   // 兩手包在球下面
+        else if (c === 'blk') tgt = out(mid, fw.clone().addScaledVector(up, 0.15), 0.05);   // 手掌前面
+        else { const e = W(Bn.lowerarm_l).add(W(Bn.lowerarm_r)).multiplyScalar(0.5); tgt = out(e.lerp(mid, 0.55), fw.clone().addScaledVector(up, 0.9), 0.045); }   // 前臂平台上方偏前
         let nb = null, nd = 1.5; for (const m of balls0.values()) if (m.visible) { const d = m.position.distanceTo(tgt); if (d < nd) { nd = d; nb = m; } }
         if (nb) nb.position.copy(tgt);
       } }
@@ -89,7 +98,7 @@ async function shareShot(c, W = 720, H = 1280) {
     hide(ballsGroup); hide(TP.av && TP.av.g); hide(TP.ball); hide(hands); hide(typeof FOOT_SH !== 'undefined' && FOOT_SH.mesh);
     for (const a of VM.ai.values()) { hide(a.av && a.av.g); hide(a._toss); }
     for (const p2 of NET.peers.values()) { hide(p2.av && p2.av.g); hide(p2.ball); }
-    const isFx = (o) => o.isSprite || o.isLine || o.isPoints || o.renderOrder > 0 || (o.isMesh && o.material && (Array.isArray(o.material) ? o.material.some((m) => m.transparent) : o.material.transparent));
+    const isFx = (o) => o.isSprite || o.isLine || o.isPoints || o.renderOrder > 0 || (o.isMesh && o.material && [].concat(o.material).some((m) => m.transparent && (m.depthWrite === false || m.blending !== THREE.NormalBlending)));   // 透明但會寫深度的（記分板螢幕）不算特效，藏了會變一塊黑框
     const big = (o) => { let n = 0; o.traverse(() => n++); return n > 300; };
     for (const top of scene.children) { if (!top.visible || top.isLight || top === camera || (top.isGroup && big(top))) continue; let sk = false; top.traverse((q) => { if (q.isSkinnedMesh) sk = true; }); if (sk) { hide(top); continue; } top.traverse((o) => { if (o.visible && !o.isLight && isFx(o)) hide(o); }); }
     scene.add(tmp);
@@ -114,6 +123,8 @@ async function shareShot(c, W = 720, H = 1280) {
       cam.position.copy(pos); cam.lookAt(ctr); cam.updateMatrixWorld(true);
       const pin = (v) => { const q = v.clone().project(cam); return q.z < 1 && Math.abs(q.x) < 0.9 && Math.abs(q.y) < 0.95 ? 1 : -3; };
       let sc = pin(mePos.clone().setY(bot)) + pin(mePos.clone().setY(1.75 + meY)) + (ball ? pin(ball) * 1.5 : 0) - pos.distanceTo(want) * 0.6;   // 被牆擋住拉近的扣一點
+      { const C = VM.c || { x: 0, z: 0, rot: 0 }, [a1, z1] = toLocalOf(C, pos.x, pos.z), [b1] = toLocalOf(C, ctr.x, ctr.z); if (Math.sign(a1) !== Math.sign(b1) && Math.abs(a1) > 0.05) sc -= 2.5; if (Math.abs(a1) < 1.2 && Math.abs(z1) < 6.5) sc -= 2; }   // 隔著網子、在網子正下方（網子擋住人）
+      for (const o of others) if (Math.hypot(o.x - pos.x, o.z - pos.z) < 1.1) sc -= 3;   // 鏡頭擺在別人身上（拍到一整片衣服）
       for (const o of others) { const u = ctr.clone().sub(pos), L = u.length(); u.divideScalar(L); const t = o.clone().sub(pos).dot(u); if (t > 0.3 && t < L - 0.4 && o.clone().sub(pos).addScaledVector(u, -t).length() < 0.55) sc -= 1.2; }   // 有人擋在前面
       if (c === 'blk') { if (nm === 'back') sc += 0.5; } else if (nm === 'side') sc += 0.5;   // 攔網從背後看對面；其他從側面（接球、舉球從背後看，球常被身體擋住）
       if (sc > bs) { bs = sc; best = pos; }
@@ -196,4 +207,11 @@ async function shareOpen(info) {
   E.hidden = false;
 }
 window.VBShareCard = { has: () => SHARE_HX.some((c) => SHARE.best[c]), open: shareOpen };
-if (/[?&]debug(&|$)/.test(location.search)) window.__share = { SHARE, HL, shareShot, shareCard, shareOpen };   // 測試用（只有 ?debug）
+if (/[?&]debug(&|$)/.test(location.search)) window.__share = { SHARE, HL, shareShot, shareCard, shareOpen, async poseShot(code, tk, n = 10) {   // 測試：單獨擺一個姿勢拍側面
+  const av = makeAvatar('#F2B705', null, 0); await (av.real && av.real.ready); const tmp = new THREE.Group(); scene.add(tmp); tmp.add(av.g); av.g.position.set(0, 0, 8); av.g.rotation.y = Math.PI; REAL_AVS.add(av);
+  const B0 = newBallMesh(); B0.position.set(0, 0.8, 7.5); tmp.add(B0);
+  for (let i = 0; i < n; i++) { av.poseC = code; av.poseT = 0.1; avDrive(av, typeof code === 'number' ? avPoseOf(code, 0.08) : avMix(AVP.bumpHit, AVP.bump, +code), 1, 0, false); if (tk) av._tk = tk; av._rt = performance.now() - 33; realSync(); }
+  const Bn = av.real.B, W = (b) => b.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)), info = { pel: W(Bn.pelvis), kn: W(Bn.calf_l), hl: W(Bn.hand_l), hr: W(Bn.hand_r), bumpW: av.real.bumpW, tk: av._tk };
+  const cam = new THREE.PerspectiveCamera(40, 0.75, 0.05, 100); cam.position.set(3, 1, 8); cam.lookAt(0, 0.9, 8); renderer.render(scene, cam); const out = renderer.domElement.toDataURL('image/jpeg', 0.85);
+  REAL_AVS.delete(av); scene.remove(tmp); return { info, out };
+} };   // 測試用（只有 ?debug）

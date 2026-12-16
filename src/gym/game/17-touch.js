@@ -294,11 +294,17 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const eb = document.createElement('button'); eb.type = 'button'; eb.className = 'tlay'; eb.id = 'tlay'; eb.hidden = true; eb.textContent = '調整按鍵'; $('tmenu').after(eb);
     const bar = document.createElement('div'); bar.className = 'tlay-bar'; bar.hidden = true; bar.innerHTML = '<span>拖曳移位置・點一顆調大小</span><label class="tlay-size"><b data-l="name">全部</b><input type="range" min="70" max="160" step="5" value="100" aria-label="按鍵大小"><output>100%</output></label><button type="button" data-l="all">全部</button><button type="button" data-l="reset">重設</button><button type="button" data-l="done">完成</button>'; $('tmenu').after(bar);
     let sel = null;   // 正在調大小的按鍵（null＝全部）
+    // 12-16 使用者「玩家自訂面板時也要確保按鍵不會互相打架，要防呆」：兩顆按鍵（圓）之間至少留 6 像素，
+    //   拖過去疊到別顆：放開時先往外推開找最近的空位，推不開就回到原本的位置；調大小疊到：退回上一個不會疊的大小
+    const circ = (b) => { const q = b.getBoundingClientRect(); return { b, x: q.left + q.width / 2, y: q.top + q.height / 2, r: Math.min(q.width, q.height) / 2 }; };
+    const keys = () => [...pad.querySelectorAll('button[data-act]')].filter((b) => !b.hidden && !b.classList.contains('tgone') && b.getBoundingClientRect().width);
+    const hitOf = (b) => { const A = circ(b); for (const o of keys()) { if (o === b) continue; const B = circ(o), d = Math.hypot(A.x - B.x, A.y - B.y); if (d < A.r + B.r + 6) return { B, d, need: A.r + B.r + 6 - d, A }; } return null; };
+    const anyHit = () => keys().some((b) => hitOf(b));
     const slider = bar.querySelector('input'), out = bar.querySelector('output'), nameEl = bar.querySelector('[data-l="name"]');
     const pick = (b) => { sel = b; for (const x of pad.querySelectorAll('button[data-act]')) x.classList.toggle('tsel', x === b); const L = load(), k = b ? (L[b.dataset.act]?.[2] || 1) : (L.spike?.[2] || 1); nameEl.textContent = b ? (b.getAttribute('aria-label') || b.textContent.trim().slice(0, 1)) : '全部'; slider.value = Math.round(k * 100); out.textContent = slider.value + '%'; };
-    slider.addEventListener('input', () => { const k = +slider.value / 100, L = load(); out.textContent = slider.value + '%'; for (const b of sel ? [sel] : pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act] || [null, null, 1]; v[2] = k; L[b.dataset.act] = v; } save(L); apply(); });
+    slider.addEventListener('input', () => { const k = +slider.value / 100, L = load(); out.textContent = slider.value + '%'; for (const b of sel ? [sel] : pad.querySelectorAll('button[data-act]')) { const v = L[b.dataset.act] || [null, null, 1]; v[2] = k; L[b.dataset.act] = v; } const old = load(); save(L); apply(); if (anyHit() && !slider._bad0) { save(old); apply(); const v0 = (sel ? old[sel.dataset.act]?.[2] : old.spike?.[2]) || 1; slider.value = Math.round(v0 * 100); out.textContent = slider.value + '%'; bar.classList.add('tlay-bad'); clearTimeout(slider._t); slider._t = setTimeout(() => bar.classList.remove('tlay-bad'), 900); } });   /* 會疊到別顆就退回（本來就疊著的舊存檔不擋，_bad0） */
     for (const ev of ['pointerdown', 'pointermove', 'pointerup']) slider.addEventListener(ev, (e) => e.stopPropagation());
-    const mode = (on) => { document.body.classList.toggle('tb-edit', on); bar.hidden = !on; eb.hidden = on || menu.hidden; if (on) pick(null); else for (const x of pad.querySelectorAll('button.tsel')) x.classList.remove('tsel'); };
+    const mode = (on) => { document.body.classList.toggle('tb-edit', on); bar.hidden = !on; eb.hidden = on || menu.hidden; if (on) { pick(null); slider._bad0 = anyHit(); } else for (const x of pad.querySelectorAll('button.tsel')) x.classList.remove('tsel'); };
     for (const el of [eb, bar]) el.addEventListener('pointerdown', (e) => e.stopPropagation());
     eb.addEventListener('click', (e) => { e.stopPropagation(); mode(true); }); window.vbTouchLayoutEdit = () => mode(true);
     bar.addEventListener('click', (e) => { e.stopPropagation(); const l = e.target.closest('button')?.dataset.l; if (l === 'reset') { try { localStorage.removeItem(KEY); } catch (er) { /* ignore */ } apply(); pick(null); } else if (l === 'all') pick(null); else if (l === 'done') mode(false); });
@@ -314,10 +320,13 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     pad.addEventListener('pointermove', (e) => {
       if (!ed || e.pointerId !== ed.id) return; e.stopImmediatePropagation();
       ed.nx = clamp(ed.dx + e.clientX - ed.x, -innerWidth + 70, 30); ed.ny = clamp(ed.dy + e.clientY - ed.y, -innerHeight + 70, 30);
-      ed.b.style.setProperty('--dx', ed.nx + 'px'); ed.b.style.setProperty('--dy', ed.ny + 'px');
+      ed.b.style.setProperty('--dx', ed.nx + 'px'); ed.b.style.setProperty('--dy', ed.ny + 'px'); ed.b.classList.toggle('tbad', !!hitOf(ed.b));   // 疊到別顆：紅框
     }, true);
     const end = (e) => {
       if (!ed || e.pointerId !== ed.id) return; e.stopImmediatePropagation();
+      if (ed.nx != null) { const set = (x, y) => { ed.nx = x; ed.ny = y; ed.b.style.setProperty('--dx', x + 'px'); ed.b.style.setProperty('--dy', y + 'px'); };
+        for (let i = 0; i < 24; i++) { const h = hitOf(ed.b); if (!h) break; const ux = h.d > 1 ? (h.A.x - h.B.x) / h.d : 1, uy = h.d > 1 ? (h.A.y - h.B.y) / h.d : 0; set(clamp(ed.nx + ux * (h.need + 1), -innerWidth + 70, 30), clamp(ed.ny + uy * (h.need + 1), -innerHeight + 70, 30)); }   // 往外推開
+        ed.b.classList.remove('tbad'); if (hitOf(ed.b)) { set(ed.dx, ed.dy); if (hitOf(ed.b)) ed.nx = null; } }   // 推不開：回原位（原位本來就疊著＝不存）
       if (ed.nx != null) { const L = load(), v = L[ed.b.dataset.act] || [null, null, 1]; v[0] = Math.round(ed.nx); v[1] = Math.round(ed.ny); L[ed.b.dataset.act] = v; save(L); }
       ed = null;
     };
