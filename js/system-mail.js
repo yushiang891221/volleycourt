@@ -1,5 +1,6 @@
 import { authMode, getAccountService } from './auth.js';
 import { claimWelcomeMail, loadProgress } from './progress.js';
+import { THREADS_URL, FOLLOW_SPRAY, goFollow, followBack, onFollowBack, followClaimed, claimFollowSpray } from './follow-gift.js';
 
 const REWARDS = [
   ['gouxiong', '狗熊哆嗦毛'],
@@ -8,7 +9,7 @@ const REWARDS = [
   ['langzi', '浪子踢球'],
 ];
 const READ_KEY = 'vb.system-mail.read.v1.';
-const MAIL_IDS = ['maintenance-2026-12-03', 'welcome'];
+const MAIL_IDS = ['follow-qmark', 'maintenance-2026-12-03', 'welcome'];   // 12-16 加「送你一個噴漆」（js/follow-gift.js）
 let readOwner = null, readIds = new Set(), welcomeReadChecked = new Set(), storageBound = false;
 let dialog;
 
@@ -25,18 +26,25 @@ function ensureDialog() {
   dialog.innerHTML = `<header class="sm-top"><span aria-hidden="true">✉️</span><h2 id="system-mail-title">系統郵件</h2><button type="button" class="sm-close" aria-label="關閉">×</button></header>
     <div class="sm-tabs" role="tablist" aria-label="郵件分類"><button type="button" role="tab" aria-selected="true">系統郵件</button></div>
     <div class="sm-layout"><nav class="sm-list" aria-label="郵件列表">
+      <button type="button" class="sm-row" data-mail="follow-qmark"><span class="sm-envelope" aria-hidden="true">🎁</span><span><b>送你一個噴漆</b><small>系統郵件</small></span><span class="sm-unread-tag" data-unread-for="follow-qmark" hidden>未讀</span><span class="sm-read-tag" data-read-for="follow-qmark" hidden>已讀</span><time>12/16</time></button>
       <button type="button" class="sm-row" data-mail="maintenance-2026-12-03" aria-current="true"><span class="sm-envelope" aria-hidden="true">📢</span><span><b>伺服器維護公告</b><small>系統通知</small></span><span class="sm-unread-tag" data-unread-for="maintenance-2026-12-03" hidden>未讀</span><span class="sm-read-tag" data-read-for="maintenance-2026-12-03" hidden>已讀</span><time>12/03</time></button>
       <button type="button" class="sm-row" data-mail="welcome"><span class="sm-envelope" aria-hidden="true">✉</span><span><b>歡迎加入 Play One</b><small>系統郵件</small></span><span class="sm-unread-tag" data-unread-for="welcome" hidden>未讀</span><span class="sm-read-tag" data-read-for="welcome" hidden>已讀</span><time>今天</time></button>
     </nav>
       <article class="sm-detail" data-mail-detail="maintenance-2026-12-03"><p class="sm-kicker">PLAY ONE · 系統通知</p><h3>伺服器維護公告</h3><p>近期遊玩人數增加，為提升服務穩定度與遊戲體驗，遊戲將於今天（12/3）19:00 起暫停服務並進行部分功能維護與伺服器效能提升。維護期間將無法登入或遊玩，恢復時間另行公告。造成大家不便，真的很抱歉。</p></article>
       <article class="sm-detail" data-mail-detail="welcome" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>歡迎加入 Play One！</h3><p>感謝你註冊並加入球館，送你四個炫技。</p>
         <ul class="sm-rewards">${REWARDS.map(([key, name]) => `<li><span>${({ gouxiong: '🐻', yaotou: '🤪', shanshen: '💨', langzi: '🦶' })[key]}</span>${name}</li>`).join('')}</ul>
-        <p class="sm-status" role="status" aria-live="polite"></p><footer class="sm-actions"><button type="button" class="sm-claim">領取炫技</button></footer></article></div>`;
+        <p class="sm-status" role="status" aria-live="polite"></p><footer class="sm-actions"><button type="button" class="sm-claim">領取炫技</button></footer></article>
+      <article class="sm-detail" data-mail-detail="follow-qmark" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>送你一個噴漆</h3><p>追蹤 Play One 的脆，送你「問號」噴漆。隊友沒打好的時候，噴一個給他。</p>
+        <div class="sm-fq-img" style="display:flex;justify-content:center;margin:6px 0"></div>
+        <p class="sm-status" role="status" aria-live="polite"></p><footer class="sm-actions" style="gap:10px"><a class="sm-claim sm-fq-go" href="${THREADS_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;background:var(--po-cream,#F6F1E8)">前往脆追蹤 ↗</a><button type="button" class="sm-claim sm-fq-claim" disabled>領取噴漆</button></footer></article></div>`;
   document.body.append(dialog);
   dialog.querySelector('.sm-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   dialog.querySelectorAll('.sm-row[data-mail]').forEach(row => row.addEventListener('click', () => { selectMail(row.dataset.mail); }));
-  dialog.querySelector('.sm-claim').addEventListener('click', claim);
+  dialog.querySelector('.sm-claim').addEventListener('click', claim);   // 第一個 .sm-claim＝歡迎信（噴漆信排在它後面）
+  dialog.querySelector('.sm-fq-go').addEventListener('click', () => goFollow());
+  dialog.querySelector('.sm-fq-claim').addEventListener('click', claimFollow);
+  onFollowBack(() => { if (dialog.open) refreshFollowMail(); });
   return dialog;
 }
 
@@ -44,7 +52,7 @@ export async function openSystemMail() {
   const d = ensureDialog();
   await initMailNotifications();
   if (!d.open) d.showModal();
-  await selectMail('maintenance-2026-12-03');
+  await selectMail('follow-qmark');
 }
 
 async function mailOwner() {
@@ -131,6 +139,7 @@ async function selectMail(which) {
     renderMailNotifications();
   }
   if (which === 'welcome') refreshWelcomeMail();
+  if (which === 'follow-qmark') refreshFollowMail();
 }
 
 async function refreshWelcomeMail() {
@@ -179,4 +188,26 @@ async function claim() {
     status.textContent = error.message || '領取失敗，請稍後再試。';
     button.disabled = false;
   }
+}
+
+// 12-16「送你一個噴漆」：還沒點「前往脆追蹤」、或點了還沒回到遊戲，領取鈕都是灰的（js/follow-gift.js）
+const fqBox = () => dialog.querySelector('[data-mail-detail="follow-qmark"]');
+async function refreshFollowMail() {
+  const box = fqBox(), status = box.querySelector('.sm-status'), button = box.querySelector('.sm-fq-claim'), img = box.querySelector('.sm-fq-img');
+  if (!img.firstChild) import('./spray.js').then(({ drawSpray }) => { if (img.firstChild) return; const c = drawSpray(FOLLOW_SPRAY, 192); c.style.cssText = 'width:96px;height:96px'; img.append(c); }).catch(() => {});
+  button.disabled = true;
+  if (await mailOwner() === 'guest') { status.textContent = '請先使用 Google 登入，再領取系統郵件。'; button.textContent = '需要登入'; return; }
+  if (await followClaimed()) { status.textContent = '已領取。到 裝備 → 炫技 放進輪盤。'; button.textContent = '已領取'; return; }
+  button.textContent = '領取噴漆';
+  if (followBack()) { status.textContent = ''; button.disabled = false; }
+  else status.textContent = '追蹤後回到遊戲即可領取。';
+}
+async function claimFollow() {
+  const box = fqBox(), status = box.querySelector('.sm-status'), button = box.querySelector('.sm-fq-claim');
+  button.disabled = true; status.textContent = '正在領取…';
+  try {
+    const r = await claimFollowSpray();
+    if (!r) { status.textContent = '請先使用 Google 登入，再領取系統郵件。'; button.textContent = '需要登入'; return; }
+    status.textContent = '領到了！到 裝備 → 炫技 放進輪盤。'; button.textContent = '已領取';
+  } catch (_) { status.textContent = '領取失敗，請稍後再試。'; button.disabled = false; }
 }

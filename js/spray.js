@@ -96,8 +96,9 @@ const DRAW = {
   },
   qmark(g) {   // 12-16 使用者「我要送一個問號的噴漆」「隊友沒打好可以去噴問號」：點脆（關於遊戲首頁）就送，supabase/049_follow_spray.sql
     const q = (x, y, px, rot, fill) => { g.save(); g.translate(x, y); g.rotate(rot); g.font = `900 ${px}px "Arial Black", "Segoe UI Black", Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-      g.lineWidth = px * 0.14; g.strokeStyle = C.navy; g.strokeText('?', 0, 0); g.fillStyle = fill; g.fillText('?', 0, 0); g.restore(); };
-    q(128, 128, 236, -0.06, C.yellow);   // 使用者：「不要兩邊的問號，一個大問號就好」
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const m = g.measureText('?'), x0 = (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, y0 = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;   // 照字實際的框置中（使用者：問號沒置中）
+      g.lineWidth = px * 0.14; g.strokeStyle = C.navy; g.strokeText('?', x0, y0); g.fillStyle = fill; g.fillText('?', x0, y0); g.restore(); };
+    q(128, 128, 220, 0, C.yellow);   // 使用者：「不要兩邊的問號，一個大問號就好」
   },
   fire(g) {   // 火焰 NICE
     const flame = (s, col) => { g.save(); g.translate(128, 196); g.scale(s, s); g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-90, 0, -96, -80, -50, -120); g.bezierCurveTo(-46, -80, -20, -76, -18, -96); g.bezierCurveTo(-24, -140, 0, -170, 26, -186); g.bezierCurveTo(16, -140, 70, -120, 70, -80); g.bezierCurveTo(80, -100, 74, -116, 70, -124); g.bezierCurveTo(110, -80, 96, 0, 0, 0); g.closePath(); g.fillStyle = col; g.fill(); g.lineWidth = 9 / s; g.strokeStyle = C.navy; g.stroke(); g.restore(); };

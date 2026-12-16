@@ -45,27 +45,14 @@ const storyHtml = (list) => `<div class="ag-story" tabindex="0" aria-roledescrip
 const SOCIAL = [
   { name: 'Threads', handle: '@playone.fyi', url: 'https://www.threads.com/@playone.fyi' },
 ];
-const socialHtml = (list) => `<div class="ag-social">${list.map((s) => `<a class="ag-sns" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><span class="ag-sns-ic" aria-hidden="true">@</span><span class="ag-sns-txt"><small>${esc(s.name)}</small><b>${esc(s.handle)}</b></span><i aria-hidden="true">↗</i></a>`).join('')}</div><p class="ag-gift"><span class="ag-gift-img" aria-hidden="true"></span><span class="ag-gift-txt">追蹤送「問號」噴漆</span></p>`;
-// 12-16 使用者：「點進去脆追蹤就送新噴漆」「我要送一個問號的噴漆」「隊友沒打好可以去噴問號」
-//   脆沒有給外部查「有沒有追蹤」的方法，所以是點脆的連結就送（supabase/049_follow_spray.sql，一個帳號只加一次）
-//   沒登入：連結照開，提示登入後再點；測試站不寫正式帳號（噴漆本來就全部能用），只顯示拿到
+const socialHtml = (list) => `<div class="ag-social">${list.map((s) => `<a class="ag-sns" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><span class="ag-sns-ic" aria-hidden="true">@</span><span class="ag-sns-txt"><small>${esc(s.name)}</small><b>${esc(s.handle)}</b></span><i aria-hidden="true">↗</i></a>`).join('')}</div><p class="ag-gift"><span class="ag-gift-img" aria-hidden="true"></span><span class="ag-gift-txt">追蹤送「問號」噴漆，到系統郵件領</span></p>`;
+// 12-16 使用者：點脆追蹤送「問號」噴漆，改成寄系統郵件領（js/follow-gift.js）：這裡點脆也算去過脆，回到遊戲後信裡就能領
 const FOLLOW_SPRAY = 'qmark';
 async function paintGift(box) {
-  const { drawSpray, ownedSprays, SPRAY_TEST_SITE } = await import('./spray.js');
+  const { drawSpray } = await import('./spray.js');
   const im = box.querySelector('.ag-gift-img'); if (im && !im.firstChild) { const c = drawSpray(FOLLOW_SPRAY, 96); c.style.cssText = 'width:44px;height:44px'; im.append(c); }
-  if (!SPRAY_TEST_SITE && ownedSprays().includes(FOLLOW_SPRAY)) box.querySelector('.ag-gift-txt').textContent = '已拿到「問號」噴漆';
-}
-async function followGift(box) {
-  const txt = box.querySelector('.ag-gift-txt'); if (!txt || box.dataset.busy) return;
-  box.dataset.busy = '1';
-  try {
-    const { addOwnedSpray, SPRAY_TEST_SITE } = await import('./spray.js');
-    const r = SPRAY_TEST_SITE ? { new: true } : await (await import('./progress.js')).weekApi('follow');
-    if (!r) { txt.textContent = '登入後再點一次脆，就能拿到「問號」噴漆'; return; }
-    addOwnedSpray(FOLLOW_SPRAY); box.classList.add('got');
-    txt.textContent = r.new ? '拿到「問號」噴漆！到 裝備 → 炫技 放進輪盤' : '已拿到「問號」噴漆';
-  } catch (_) { txt.textContent = '噴漆暫時送不出去，等一下再點一次脆'; }
-  finally { delete box.dataset.busy; }
+  const { followClaimed } = await import('./follow-gift.js');
+  if (await followClaimed()) { box.classList.add('got'); box.querySelector('.ag-gift-txt').textContent = '已拿到「問號」噴漆'; }
 }
 const PAGES = [
   { id: 'home', icon: '🏠', title: '首頁', kicker: 'PLAY ONE', body: [], social: SOCIAL },
@@ -75,7 +62,7 @@ const PAGES = [
 ].filter((p) => !p.hidden);
 let dialog;
 // 樣式也帶版本號（index.html 裡的 about-game.css 會被瀏覽器存 4 小時，改版後舊樣式蓋不掉）
-const CSS_VER = '1216j';
+const CSS_VER = '1216k';
 const storySeen = () => { try { return localStorage.getItem('po.seen.story') === '1'; } catch { return true; } };   // 12-16 使用者「關於遊戲、創作想法亮紅點，提示要看」：點開創作想法才熄
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -95,7 +82,7 @@ function ensureDialog() {
   dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
   dialog.querySelectorAll('.ag-row').forEach((row) => row.addEventListener('click', () => select(row.dataset.page)));
   dialog.querySelectorAll('.ag-story').forEach(setupStory);
-  dialog.querySelectorAll('.ag-gift').forEach((box) => { paintGift(box).catch(() => {}); box.parentElement.querySelectorAll('.ag-sns').forEach((a) => a.addEventListener('click', () => followGift(box))); });   // 點脆送噴漆（連結照常開新分頁）
+  dialog.querySelectorAll('.ag-gift').forEach((box) => { paintGift(box).catch(() => {}); box.parentElement.querySelectorAll('.ag-sns').forEach((a) => a.addEventListener('click', () => import('./follow-gift.js').then((m) => m.goFollow()).catch(() => {}))); });   // 點脆＝去過脆（連結照常開新分頁）
   return dialog;
 }
 
