@@ -37,7 +37,7 @@ function ensureDialog() {
         <ul class="sm-rewards">${REWARDS.map(([key, name]) => `<li><span>${({ gouxiong: '🐻', yaotou: '🤪', shanshen: '💨', langzi: '🦶' })[key]}</span>${name}</li>`).join('')}</ul>
         <p class="sm-status" role="status" aria-live="polite"></p><div class="sm-actions"><button type="button" class="sm-claim">領取炫技</button></div></article>
       <article class="sm-detail" data-mail-detail="invite-mybad" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>邀請好友送噴漆</h3>
-        <div class="sm-fq-row"><p>好友用你的連結加入<br>玩完新手教學，送你「我的我的」</p><span class="sm-fq-img" aria-hidden="true"></span></div>
+        <div class="sm-fq-row"><p>邀請 1 位好友用你的連結加入<br>玩完新手教學，送你「我的我的」</p><span class="sm-fq-img" aria-hidden="true"></span></div>
         <p class="sm-iv-by" hidden></p><ul class="sm-iv-list" hidden></ul>
         <p class="sm-status" role="status" aria-live="polite"></p><div class="sm-actions sm-fq-actions"><button type="button" class="sm-claim sm-iv-copy" disabled>複製邀請連結</button></div></article>
       <article class="sm-detail" data-mail-detail="follow-qmark" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>PLAY ONE 社群帳號上線啦！</h3>
@@ -266,13 +266,14 @@ async function refreshInviteMail() {
   try {
     const r = await inviteInfo();
     if (!r) { status.textContent = '請先使用 Google 登入，再領取系統郵件。'; button.textContent = '需要登入'; return; }
-    ivUrl = r.url; button.disabled = false;
+    ivUrl = r.url; button.disabled = r.joined > 0;   // 12-17 使用者「只能邀1位」（supabase/057）：有人用了連結就不能再複製
+    if (r.joined > 0) button.textContent = '已邀請 1 位';
     const by = box.querySelector('.sm-iv-by'), list = box.querySelector('.sm-iv-list');   // 12-17 使用者「都要」：誰邀我來的、我邀了誰（supabase/056）
     by.hidden = r.by == null; by.textContent = r.by == null ? '' : `你是 ${r.by || '一位玩家'} 邀請來的`;
     list.replaceChildren(...r.friends.map((f) => { const li = document.createElement('li'), b = document.createElement('span'), s = document.createElement('small');
       li.className = f.done ? 'done' : ''; b.textContent = f.name || '新玩家'; s.textContent = f.done ? '已完成教學' : '已加入'; li.append(b, s); return li; }));
     list.hidden = !r.friends.length;
-    status.textContent = r.got ? '已拿到！到 裝備 → 炫技 放進輪盤。' : r.joined && !r.friends.length ? `${r.joined} 位好友已加入，等他玩完新手教學` : '';
+    status.textContent = r.got ? '已拿到！到 裝備 → 炫技 放進輪盤。' : r.joined && !r.friends.length ? '好友已加入，等他玩完新手教學' : r.friends.length ? '等他玩完新手教學' : '';
   } catch (e) { status.textContent = e.notReady ? '邀請功能還沒開通，請稍後再試。' : '讀取失敗，請稍後再試。'; }
 }
 async function copyInvite() {
