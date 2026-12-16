@@ -1570,7 +1570,8 @@ function vbManualSetSnap(back = false) {   // back＝換背舉：找身後最近
     if (back && Math.abs(d) > Math.PI / 2) continue;   // 背舉只轉身後那半邊的點，不會整個轉回去
     if (best == null || Math.abs(d) < Math.abs(best)) best = d;   // 不限角度：背對網子等球也轉得回來（實測背對網時前排在 100～125 度）
   }
-  return best || 0;
+  // 12-16 使用者「舉球帶球路拉得太用力（要背舉後排時視角被拉超多）」→ 只轉 55%、最多 35 度，剩下的交給方向容許（±25°）或自己拖
+  return best ? Math.sign(best) * Math.min(Math.abs(best) * 0.55, 35 * Math.PI / 180) : 0;
 }
 // 力道：前 0.1 秒只抬手，之後 0.5 秒集滿（2026-12-01 使用者：集氣要快一點；再按就停在最大力），球速 4.5～10.5 m/s；角度：抬頭 20～55 度 → 出手 35～75 度
 //   2026-12-06 使用者：以前視線放平（0 度）才是最平的球，等球時要看很低、根本看不到球 → 整段往上挪：抬頭 20 度（看得到球掉下來）就是最平過網的高度
@@ -1956,7 +1957,7 @@ function vbSetTimeRing() {
 }
 function vbSetStep() {
   if (vbSetPhone()) vbSetTimeRing();
-  const sa = walk.setAim; if (sa && sa.snap && !sa.shot) { const d = sa.snap * Math.min(1, (VB.dt || 1 / 60) * 14); walk.yaw += d; sa.snap = Math.abs(sa.snap - d) < 1e-3 ? 0 : sa.snap - d; }   // 手機按舉：慢慢轉向攻擊點（見 vbManualSetSnap）
+  const sa = walk.setAim; if (sa && sa.snap && !sa.shot) { const d = sa.snap * Math.min(1, (VB.dt || 1 / 60) * 8);   /* 12-16：轉慢一點（14→8），比較不像被拉走 */ walk.yaw += d; sa.snap = Math.abs(sa.snap - d) < 1e-3 ? 0 : sa.snap - d; }   // 手機按舉：慢慢轉向攻擊點（見 vbManualSetSnap）
   if (walk.setAim) vbManualSetHud();
   if (VB.setPath) vbManualSetPathFade();
   if (walk.setQ?.manual) { vbManualSetStep(); return; }
