@@ -1470,7 +1470,7 @@ body.tb-edit #vpad button { transition: none !important; }   /* 拖曳時位置�
     return entryFinishPromise;
   };
   window.entryFail = (reason, extra) => { const message = reason || '球館載入失敗，請重新整理或回大廳重試'; window.errReport?.note('load', '進場失敗：' + message, extra);   /* extra＝12-15 積分賽進場等不到時的連線狀態 */ $('entry-stage').textContent = message; if (ranked) $('rl-stage').textContent = message; window.__ml?.stage(message); };
-  addEventListener('error', () => { if (!$('game-loading').hidden) window.entryFail(); });
+  addEventListener('error', () => { if (!$('game-loading').hidden && !window.__glTrouble?.()) window.entryFail(); });   /* 12-16 iPhone 載入失敗：載入中被收回 WebGL，three.js 畫圖丟的錯不算（02-render-setup 會等它還回來、4 秒沒還就重新載入） */
 })();
 </script>
 <header class="sitebar"><a id="goback" href="index.html#lobby">回大廳</a></header>
@@ -2087,7 +2087,9 @@ const renderer = new THREE.WebGLRenderer({ antialias: false });
 // 12-11 錯誤紀錄：「WebGL 被收回（顯示記憶體不足）」96119e1 之後幾乎都是 iPad（1180 寬）——平板也算手機（pointer coarse），螢幕大、畫的點數約手機 2.6 倍 →
 //   大螢幕觸控（平板）解析度最多 1 倍、不開角落陰影（GTAO 要三張全畫面暫存圖），手機、電腦不變
 const BIG_TOUCH = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) >= 700;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : 1.5));
+// 12-16 使用者「iPhone 載入失敗也一起修」：這個分頁被收回過 WebGL（顯示記憶體不足）→ 重新載入後一開始就用 1 倍解析度，不要再一樣被收回
+const GL_LOW = (() => { try { return sessionStorage.getItem('vb.glLow') === '1'; } catch (e) { return false; } })();
+renderer.setPixelRatio(GL_LOW ? 1 : Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -2109,18 +2111,20 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture
 //   還回來後上面那張環境光貼圖是空的 → 全場變暗（本機用 WEBGL_lose_context 重現過）；一直沒還回來 → 只剩 HTML 名條。
 //   還回來：重算環境光、這次改 1 倍解析度（少吃記憶體、不容易再被收）；畫面開著 4 秒還沒還回來：重新載入（房間網址都在，會回同一間）
 {
-  let lost = false;
+  let lost = false, lostAt = 0;
+  window.__glTrouble = () => lost || Date.now() - lostAt < 10000;   /* 12-16：收回中、剛收回／剛還回來 10 秒內畫圖丟的錯（three.js 讀不到程式）不算進場失敗（shell.html） */
   renderer.domElement.addEventListener('webglcontextlost', () => {
-    lost = true; let seen = 0;
+    lost = true; lostAt = Date.now(); let seen = 0;
+    if (!document.hidden) { try { sessionStorage.setItem('vb.glLow', '1'); } catch (e) { /* ignore */ } }
     /* 12-10 錯誤紀錄：一半以上是切到背景時被收回（手機正常行為、回來會自己還）→ 分開記，才看得出真的記憶體不足有幾次 */
     globalThis.errReport?.note('gl', document.hidden ? '畫面 WebGL 被瀏覽器收回（切到背景）' : '畫面 WebGL 被瀏覽器收回（顯示記憶體不足）');
     // 流量：一直被收回的手機不能變成每幾秒重新載入一次（每次都重抓模型）→ 3 分鐘內最多自動重新載入一次
-    const reload = () => { let t = 0; try { t = +sessionStorage.getItem('vb.glReloadAt') || 0; sessionStorage.setItem('vb.glReloadAt', String(Date.now())); } catch (e) { /* ignore */ } if (Date.now() - t > 180000) location.reload(); else toast('畫面載入失敗：手機記憶體不足，請關掉其他 App 後重新整理'); };
+    const reload = () => { let t = 0; try { t = +sessionStorage.getItem('vb.glReloadAt') || 0; sessionStorage.setItem('vb.glReloadAt', String(Date.now())); } catch (e) { /* ignore */ } if (Date.now() - t > 180000) location.reload(); else { toast('畫面載入失敗：手機記憶體不足，請關掉其他 App 後重新整理'); if (!$('game-loading')?.hidden) window.entryFail?.('手機記憶體不足，畫面載入失敗：請關掉其他 App 後重新整理'); } };
     const check = () => { if (!lost) return; if (!document.hidden) seen++; if (seen >= 4) { reload(); return; } setTimeout(check, 1000); };
     setTimeout(check, 1000);
   });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
-    lost = false;
+    lost = false; lostAt = Date.now();
     const old = scene.environment, pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromScene(new RoomEnvironment(renderer), 0.04).texture; pm.dispose(); old?.dispose?.();
     if (MAPX.save) { MAPX.env = null; mapLight(true); }   /* 比賽地圖：天空的環境光也要重算 */
@@ -2291,10 +2295,10 @@ function renderScene() {
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
 const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : PHONE_VIEW ? (q === 'high' ? 2 : 1.6) : q === 'high' ? 1.5 : 1);   // 12-14 使用者：手機遠鏡頭看起來好糊 → 高 2 倍、省電 1.6 倍（以前 1.5／1.25）
-let gameLowRes = false;
+let gameLowRes = GL_LOW;   // 12-16：被收回過的分頁整頁都用 1 倍
 function applyQuality(save) {
   gtao.enabled = quality === 'high' && !BIG_TOUCH;
-  renderer.setPixelRatio(prFor(quality));
+  renderer.setPixelRatio(gameLowRes ? Math.min(1, prFor(quality)) : prFor(quality));
   const ss = quality === 'high' && !PHONE_VIEW ? 2048 : 1024;   /* 12-10 手機、平板常被收回 WebGL（顯示記憶體不足）：陰影圖最多 1024（2048 要多 12 MB 以上） */
   sun.shadow.mapSize.set(ss, ss);
   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
