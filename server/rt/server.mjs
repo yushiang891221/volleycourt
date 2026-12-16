@@ -89,6 +89,7 @@ function roomJoin(ws, name, id, player, b = false) {
   if (others.length >= MAX_PEOPLE || others.filter(o => o.meta.player === player).length >= 2) return ws.close(4029, 'room full');
   if (duplicate) { duplicate.meta.replaced = true; set.delete(duplicate); duplicate.close(4001, 'replaced'); }
   ws.meta = { id, player, b, d: null, t: 0, n: 0 }; set.add(ws);
+  if (rk) (rk.came || (rk.came = new Set())).add(id);   // 12-16：進過這場（補送進場通知 rankedNudge 就不再送給他）
   if (rk && hosts.get(name)?.running) { const g = hosts.get(name).g; console.log('[積分]', name, '比賽中重新連線', id, JSON.stringify({ at: new Date().toISOString(), sc: g.VM.sc, ph: g.VM.phase })); }
   ws.send(JSON.stringify({ k: 'hello', members: others.map(o => o.meta).filter(a => a.d).map(a => ({ id: a.id, ...a.d })) }));
   ws.on('message', (raw, binary) => {
@@ -278,6 +279,27 @@ function rankedActiveFor(ws) {
     return;
   }
 }
+
+// 12-16 使用者「有人最後五分才進到遊戲裡面」「是配對畫面」：配對成功 mm-found 只送一次，那一刻大廳連線不穩就漏收，畫面一直停在配對中、電腦一直代打；
+//   rk-active 也只在連上大廳時問一次、而且要已經開打 → 每 3 秒補送：還沒打完的積分賽、配到了卻從來沒進過房間的真人、人在大廳
+//   （還沒開打送 mm-found、開打了送 rk-active）。配到後 6 秒才開始（正常換頁的時間）、15 分鐘內；進過場又自己離開的不硬拉，照舊連上大廳時問一次
+const NUDGE_WAIT = 6000, NUDGE_MAX = 15 * 60e3;
+function rankedNudge(t = Date.now()) {
+  for (const [code, rk] of rankedRooms) {
+    if (rk.result || t - rk.at < NUDGE_WAIT || t - rk.at > NUDGE_MAX) continue;
+    const h = hosts.get(code), run = !!(h?.running && h.g?.VM?.on);
+    if (h?.forfeitBy || (run && h.g.VM.phase === 'over')) continue;
+    const { ids, ...pub } = rk.plan, n = pub.count, mode = `${n}v${n}`;
+    for (const [id, pl] of rk.byId) {
+      if (rk.came?.has(id)) continue;
+      const lob = L.sockets().filter(ws => ws.meta.player === pl && ws.meta.name); if (!lob.length) continue;
+      const nd = rk.nudge || (rk.nudge = new Map()), c = (nd.get(id) || 0) + 1; nd.set(id, c);
+      if (c === 1 || c % 20 === 0) console.log('[積分]', code, '補送進場通知', id, run ? '開打中' : '還沒開打', c);
+      for (const ws of lob) L.send(ws, run ? { k: 'rk-active', room: code, mode, me: id, plan: pub } : { k: 'mm-found', room: code, mode, me: id, host: id === rk.plan.host, plan: pub });
+    }
+  }
+}
+setInterval(() => { try { rankedNudge(); } catch (e) { console.warn('[積分] 補送進場通知失敗', e && e.message); } }, 3000).unref();
 
 // 12-16 使用者「結束後可以幫隊友或對手點讚、累積讚數看人氣」：只有積分賽、打完以後；同一場對同一個人一次、不能點自己、電腦不能點
 //   先告訴房間裡大家（按鈕馬上變「已讚」、被點的人看到誰點他），再寫 Supabase（048）；寫好更新他在大廳的讚數（名條）
