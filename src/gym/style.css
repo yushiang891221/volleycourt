@@ -1231,4 +1231,4 @@ body.touch-ui .vpad::after { content: ''; position: absolute; width: 2px; height
 /* 12-16 使用者：按住「舉」時上方出現小字卡「背舉」＋點擊圈（17-touch.js 的 #tflip），另一指點空白處＝換背舉。不擋點擊（點擊由 17-touch.js 收） */
 .tflip { position: absolute; top: 6px; bottom: 6px; left: 58%; right: 6px; pointer-events: none; background: rgba(170,210,255,.14); border: 1.5px solid rgba(255,244,223,.28); border-radius: 36px; }   /* 12-16 使用者圈的：右邊按鍵那一塊＝背舉區，很淡（17-touch.js 也只收這塊的點擊） */
 .tflip[hidden] { display: none; }
-.tflip > b { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); color: #FFF4DF; font: 400 24px/1 Huninn, 'Noto Sans TC', sans-serif; letter-spacing: .15em; text-indent: .15em; text-shadow: 0 2px 8px rgba(0,0,0,.6); white-space: nowrap; }   /* 12-16 使用者：不要框、不要圖示；字型選粉圓（Huninn，shell.html 只載這兩字） */
+.tflip > b { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); color: #FFB81C; font: 900 24px/1 'Noto Sans TC', sans-serif; letter-spacing: .08em; text-indent: .08em; -webkit-text-stroke: 3px #0B1B3A; paint-order: stroke fill; text-shadow: 0 2px 6px rgba(0,0,0,.45); white-space: nowrap; }   /* 12-16 使用者：不要框、不要圖示；字型選 D（粗黃字＋深藍描邊，跟按鍵海報風一樣），不要斜體 */
