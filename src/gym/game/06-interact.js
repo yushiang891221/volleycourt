@@ -66,6 +66,7 @@ function targetFromHits(hits, maxD) {
     const id = h.object.userData.itemId;
     if (id) {
       const it = state.items.find((x) => x.id === id); if (!it || CAT[it.type].court || mapHidden(it.type)) continue;
+      if (it.type === 'camera' && (coarse() || document.body.classList.contains('touch-ui'))) continue;   // 12-16 使用者：手機拿掉智慧球場攝影機互動（走到附近不跳提示、點了不開小視窗）
       // 攝影機掛很高：遠一點也能對著它按
       if (h.distance > (it.type === 'camera' ? 20 : maxD)) return null;
       return { kind: 'item', it, point: h.point, label: actionFor(it.type, it) };
