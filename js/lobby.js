@@ -27,7 +27,7 @@ const paths = {
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.user}</svg>`;
 document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
 ﻿let nickname=VBSettings.values.nickname, rooms=[], players=[], roomPage=0, playerPage=0, connected=false, selectedRoom=null;
-const ACCOUNT_PAGE_SIZE=100;
+const ACCOUNT_PAGE_SIZE=24;   /* 12-16 省 Supabase 流量：一次 100 人（約 9 KB，6 小時 1200 多次＝資料量最大的一項）→ 24 人（一頁只顯示 8 人，在線的又排前面，大多用不到後面）；往後翻才讀下一批 */
 let accountChunks=new Map(), accountTotal=null, accountFailures=new Map(), accountRequests=new Map(), accountUnavailable=false, accountListStarted=false, accountTimer=null;
 let sound=false, audioContext;
 const demo=new URLSearchParams(location.search).get('demo')==='1';
@@ -97,7 +97,7 @@ function refreshAccounts(auto){
  return Promise.all([...offsets].map(offset=>loadAccountPage(offset,true)));
 }
 /* 12-11 省資料庫流量：名單（一次 100 人）每回大廳都重讀 → 這個分頁 5 分鐘內讀過就先用存著的，之後照常每 10 分鐘更新 */
-const ACCOUNT_CACHE='vb.lobby.accounts';
+const ACCOUNT_CACHE='vb.lobby.accounts2';   /* 12-16 一批人數改了：換新名字，不拿舊的 100 人那份 */
 function restoreAccounts(){
  try{
   const c=JSON.parse(sessionStorage.getItem(ACCOUNT_CACHE)||'null'),first=c&&c[0];

@@ -98,7 +98,7 @@ function render() {
       else if (r?.gift?.coins) toast(`領到 ${giftText(r.gift, d.day)}${extraTip(d.day)}`);
       if (d.day === 7) setTimeout(pickTee, 0);
       if (EXTRA[d.day]) { try { localStorage.setItem(WEEK_GOT_KEY, JSON.stringify([...new Set([...JSON.parse(localStorage.getItem(WEEK_GOT_KEY) || '[]'), d.day])])); } catch {} }
-      import('./progress.js').then((P) => P.loadProgress()).catch(() => {});
+      import('./progress.js').then((P) => P.loadProgress({ force: true })).catch(() => {});   // 剛領完：一定重讀
     } catch (e) { toast(e.message || '領取失敗'); }
     busy = false; await load();
   };

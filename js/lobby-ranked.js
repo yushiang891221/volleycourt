@@ -355,7 +355,7 @@ addEventListener('vb-progress-change', () => summary());
 addEventListener('visibilitychange', () => preview?.redraw());
 addEventListener('pagehide', () => preview?.dispose(), { once: true });
 document.addEventListener('close', e => { if (e.target.id === 'equip-panel') { summary(); renderParty(); } }, true);
-function entered() { P.loadProgress().then(p => summary(p || undefined), () => {}); }
+function entered() { P.loadProgress({ fresh: 5 * 60e3 }).then(p => summary(p || undefined), () => {}); }   /* 12-16 省 Supabase 流量：打完比賽回大廳，比賽頁記完戰績已經讀過最新的，5 分鐘內用那份 */
 if (globalThis.VBIntro?.entered) entered(); else addEventListener('vb-lobby-enter', entered, { once: true });
 installParty(api, { myLookCode, setMode });
 

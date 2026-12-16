@@ -19,7 +19,7 @@ export async function verifiedPlayer(token) {
   const exp = expOf(token);
   if (id && exp > now) {
     if (seen.size > 5000) for (const [k, v] of seen) if (v.until <= now || seen.size > 4000) seen.delete(k);
-    seen.set(token, { id, until: Math.min(exp, now + 600000) });
+    seen.set(token, { id, until: Math.min(exp, now + 3600000) });   // 12-16 省 Supabase 流量：10 分鐘 → 通行證到期（最多 1 小時；通行證本身就是 1 小時有效）
   }
   return id;
 }

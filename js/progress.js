@@ -184,17 +184,22 @@ export function myTitle() { const t = cachedProgress()?.title; return t && ACHIE
 // 帳號服務（沒登入、或資料表還沒建時回 null，不丟錯）
 async function svc() { try { const { getAccountService, authMode } = await import('./auth.js'); if (authMode() !== 'account') return null; const s = await getAccountService(); return s && (await s.signedIn()) ? s : null; } catch { return null; } }
 // fresh＝毫秒：這台裝置在這段時間內讀過就直接用存著的（12-11 省資料庫流量：大廳剛讀過、馬上進比賽頁不用再讀一次）
-export async function loadProgress({ fresh = 0 } = {}) {
+// 12-16 省 Supabase 流量：一進大廳好幾個地方同時讀（排位面板、角色卡、信箱…，6 小時 3000 多次）→ 同時的合成一次、20 秒內讀過就用那份；
+//   剛改過資料（記完比賽、領獎勵、套稱號、球隊捐款）傳 force 一定重讀
+let progressInflight = null;
+export async function loadProgress({ fresh = 0, force = false } = {}) {
   const s = await svc(); if (!s) { currentProgressOwner = null; return null; }
   const owner = await s.signedIn(); if (!owner) { currentProgressOwner = null; return null; }
   currentProgressOwner = owner;
-  if (fresh > 0) { const c = cachedProgress(); if (c && c.user_id === owner && Date.now() - (c._at || 0) < fresh) return c; }
-  try { const p = await s.progress(); if (p) cacheProgress({ ...p, user_id: p.user_id || owner }); return p || cachedProgress(); } catch { return cachedProgress(); }
+  if (!force) { const c = cachedProgress(); if (c && c.user_id === owner && Date.now() - (c._at || 0) < Math.max(fresh, 20000)) return c; if (progressInflight) return progressInflight; }
+  const run = (async () => { try { const p = await s.progress(); if (p) cacheProgress({ ...p, user_id: p.user_id || owner }); return p || cachedProgress(); } catch { return cachedProgress(); } })();
+  progressInflight = run; run.finally(() => { if (progressInflight === run) progressInflight = null; });
+  return run;
 }
-export async function recordMatch(m) { const s = await svc(); if (!s) return null; const r = await s.recordMatch(m); await loadProgress(); return r; }
+export async function recordMatch(m) { const s = await svc(); if (!s) return null; const r = await s.recordMatch(m); await loadProgress({ force: true }); return r; }
 // 12-05：伺服器記好的比賽，補上只有自己電腦知道的完美接球、setter、浪子（supabase/035）
-export async function recordMatchExtra(id, perf) { const s = await svc(); if (!s || !s.recordMatchExtra) return null; const r = await s.recordMatchExtra(id, perf); await loadProgress(); return r; }
-export async function setTitle(key) { const s = await svc(); if (!s) throw new Error('要登入才能套用稱號'); await s.setTitle(key); await loadProgress(); }
+export async function recordMatchExtra(id, perf) { const s = await svc(); if (!s || !s.recordMatchExtra) return null; const r = await s.recordMatchExtra(id, perf); await loadProgress({ force: true }); return r; }
+export async function setTitle(key) { const s = await svc(); if (!s) throw new Error('要登入才能套用稱號'); await s.setTitle(key); await loadProgress({ force: true }); }
 export async function setWheel(w) {
   const s = await svc();
   if (s) currentProgressOwner = await s.signedIn() || null;
@@ -208,7 +213,7 @@ export async function setWheel(w) {
 export async function claimWelcomeMail() {
   const s = await svc(); if (!s) throw new Error('請先使用 Google 登入，才能領取系統郵件。');
   const result = await s.claimWelcomeMail();
-  await loadProgress();
+  await loadProgress({ force: true });
   return result;
 }
 // 七天任務（js/login-week.js）；開發預覽可用 globalThis.__vbWeekApi 換成假的

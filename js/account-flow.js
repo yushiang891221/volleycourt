@@ -114,7 +114,7 @@ export async function accountGate() {
 }
 
 // 這個分頁最近一次完整同步（sessionStorage：關掉分頁就沒了，換裝置、開新分頁一定完整同步）
-const SYNC_KEY = 'vb.account.synced', SYNC_MS = 30 * 60e3;
+const SYNC_KEY = 'vb.account.synced', SYNC_MS = 3 * 3600e3;   // 12-16 省 Supabase 流量：30 分鐘 → 3 小時（同一個帳號只能在一處登入，被別處登入踢掉時 session-guard 會清掉這個紀錄，回來一定完整同步）
 function recentSync(uid) {
   try { const s = JSON.parse(sessionStorage.getItem(SYNC_KEY) || 'null'); return s && s.uid === uid && Date.now() - s.at < SYNC_MS && s.profile?.nickname && s.profile.id === uid ? s.profile : null; } catch { return null; }
 }

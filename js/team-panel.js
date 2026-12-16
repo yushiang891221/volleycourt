@@ -105,7 +105,7 @@ export async function openTeamHub({ api, progress } = {}) {
   const say = (t, good = false) => { const e = $q('.th-err'); e.textContent = t || ''; e.classList.toggle('th-ok', good); };
   const run = async (fn, okText) => { say(''); try { const r = await fn(); if (okText && r !== false) say(okText, true); }   /* 回傳 false＝玩家按了取消，不顯示成功訊息 */ catch (x) { say((x && x.message) || '操作失敗'); } };
   const reload = async () => {
-    try { prog = (await P.loadProgress()) || P.cachedProgress?.() || prog; } catch {}
+    try { prog = (await P.loadProgress({ force: true })) || P.cachedProgress?.() || prog; } catch {}   // 球隊操作（捐款等）後重讀：一定要最新
     team = await call('mine', 'fresh');   // 12-16 球隊頁打開一定重讀（換頁用的 5 分鐘暫存不算）
     if (team) team.myWear = await call('myWear', 'fresh').catch(() => -1);
     apps = team && ['owner', 'vice'].includes(team.myRole) ? await call('applications').catch(() => []) : [];

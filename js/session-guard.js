@@ -50,7 +50,7 @@ export async function watch() {
 }
 
 function kicked() {
-  clearInterval(timer); ls.del(KEY);
+  clearInterval(timer); ls.del(KEY); ls.del('vb.account.synced');   // 12-16：別處可能改過外觀、球隊 → 回來要完整同步（account-flow 的 3 小時快速同步不算）
   location.replace('index.html?kicked=1');   // 換頁＝離開房間、斷開連線
 }
 
