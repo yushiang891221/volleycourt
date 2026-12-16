@@ -8,7 +8,10 @@ import { myLookCode } from './appearance.js';
 
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SCOPES = [['all', '全服'], ['friends', '好友'], ['team', '球隊']];
-const TABS = [['ladder', '🏆', '天梯'], ['week', '⚡', '本週'], ['career', '📜', '生涯']];
+// 12-16 使用者「照草圖做」：左邊直排選榜（天梯／本週／生涯，選到的那個底下展開項目）、右上切全服／好友／球隊；圖示用線條（不用 emoji）
+const SVG = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const ICON = { ladder: SVG('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"/>'), week: SVG('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3"/>'), career: SVG('<circle cx="12" cy="15" r="5"/><path d="M8.5 11.5 6 3h4l2 5 2-5h4l-2.5 8.5"/>'), clock: SVG('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>') };
+const TABS = [['ladder', '天梯'], ['week', '本週'], ['career', '生涯']];
 const KINDS = { ladder: [['2v2', '2 對 2'], ['6v6', '6 對 6']], week: [['km', '扣球'], ['hh', '打點'], ['ace', 'ACE']], career: [['wins', '勝場'], ['streak', '連勝'], ['level', '等級']] };
 // 本週／生涯的數字怎麼寫（v＝資料庫的值；打點存公分）
 const FMT = { km: (v) => [v, 'km/h'], hh: (v) => [(v / 100).toFixed(2), 'm'], ace: (v) => [v, 'ACE'], wins: (v) => [v, '勝'], streak: (v) => [v, '連勝'], level: (v) => ['Lv' + v, ''] };
@@ -57,10 +60,10 @@ export async function openLeaderboard(mode = '2v2') {
   let d = document.getElementById('rank-board');
   if (!d) {
     d = document.createElement('dialog'); d.id = 'rank-board'; d.setAttribute('aria-label', '排行榜');
-    d.innerHTML = `<header><nav class="rb-tabs">${TABS.map(([k, i, t]) => `<button type="button" data-tab="${k}"><i aria-hidden="true">${i}</i>${t}</button>`).join('')}</nav><nav class="rb-modes"></nav>
+    d.innerHTML = `<header><h2>排行榜</h2><nav class="rb-scopes">${SCOPES.map(([k, t]) => `<button type="button" data-scope="${k}">${t}</button>`).join('')}</nav>
       <form method="dialog"><button aria-label="關閉">✕</button></form></header>
-      <nav class="rb-scopes">${SCOPES.map(([k, t]) => `<button type="button" data-scope="${k}">${t}</button>`).join('')}</nav>
-      <div class="rb-body"><p class="rb-reset" hidden></p><ol class="rb-podium"></ol><ol class="rb-list" aria-live="polite"></ol></div><div class="rb-me"></div>`;
+      <nav class="rb-side"></nav>
+      <div class="rb-body"><ol class="rb-podium"></ol><ol class="rb-list" aria-live="polite"></ol></div><div class="rb-me"></div>`;
     document.body.append(d);
     profileOn(d.querySelector('.rb-body')); profileOn(d.querySelector('.rb-me'));
     d.addEventListener('click', e => {
@@ -83,11 +86,11 @@ function resetLeft() {
 }
 
 async function load(d) {
-  const tab = d.dataset.tab, kind = d.dataset.kind, scope = d.dataset.scope, list = d.querySelector('.rb-list'), pod = d.querySelector('.rb-podium'), me = d.querySelector('.rb-me'), reset = d.querySelector('.rb-reset');
-  d.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
-  d.querySelector('.rb-modes').innerHTML = KINDS[tab].map(([k, t]) => `<button type="button" data-kind="${k}" aria-pressed="${k === kind}">${t}</button>`).join('');
+  const tab = d.dataset.tab, kind = d.dataset.kind, scope = d.dataset.scope, list = d.querySelector('.rb-list'), pod = d.querySelector('.rb-podium'), me = d.querySelector('.rb-me');
+  d.querySelector('.rb-side').innerHTML = TABS.map(([k, t]) => `<button type="button" class="rb-tab" data-tab="${k}" aria-pressed="${k === tab}">${ICON[k]}<span>${t}</span></button>`
+    + (k === tab ? `<div class="rb-kinds">${KINDS[k].map(([kk, tt]) => `<button type="button" data-kind="${kk}" aria-pressed="${kk === kind}">${tt}</button>`).join('')}</div>` : '')).join('')
+    + (tab === 'week' ? `<p class="rb-reset">${ICON.clock}<span>${resetLeft()}後歸零</span></p>` : '');
   d.querySelectorAll('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === scope)));
-  reset.hidden = tab !== 'week'; if (tab === 'week') reset.textContent = `⏳ ${resetLeft()}後歸零`;
   list.innerHTML = '<li class="rb-empty">載入中…</li>'; pod.innerHTML = ''; me.innerHTML = ''; d.querySelector('.rb-body').scrollTop = 0;
   const key = tab + kind + scope; d.dataset.loading = key;
   try {

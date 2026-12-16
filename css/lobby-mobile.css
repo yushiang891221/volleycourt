@@ -257,14 +257,10 @@ html.m-touch #system-mail.m-full .sm-layout { flex: 1 1 auto; min-height: 0 !imp
 html.m-touch #system-mail.m-full .sm-list, html.m-touch #system-mail.m-full .sm-detail { min-height: 0; overflow-y: auto; }
 
 /* 天梯排行榜：滿版。12-09 改版：模式在標題列、全服／好友／球隊放左邊直排，右邊頒獎台＋名單一起捲，自己那條固定在右下 */
-html.m-touch #rank-board.m-full[open] { display:grid !important; grid-template-columns:96px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; box-shadow:none !important; }
+html.m-touch #rank-board.m-full[open] { display:grid !important; grid-template-columns:104px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto; box-shadow:none !important; }
 html.m-touch #rank-board.m-full > header { grid-column:1 / -1; grid-row:1; padding:5px 8px 5px 14px !important; }
 html.m-touch #rank-board.m-full h2 { font-size:20px !important; text-shadow:2px 2px 0 #101723; }
-html.m-touch #rank-board.m-full .rb-modes button { min-height:28px !important; padding:0 10px !important; font-size:13px !important; }
 html.m-touch #rank-board.m-full > header form button { width:30px; height:30px; font-size:15px; }
-html.m-touch #rank-board.m-full > .rb-scopes { grid-column:1; grid-row:2 / span 2; flex-direction:column; justify-content:flex-start; gap:4px !important; padding:8px 6px !important; border-bottom:0; border-right:2px solid rgba(255,244,223,.12); }
-html.m-touch #rank-board.m-full > .rb-scopes button { flex:none; width:100%; min-height:36px !important; margin:0; border:0; border-left:3px solid transparent; border-radius:0 4px 4px 0; font-size:14px; }
-html.m-touch #rank-board.m-full > .rb-scopes button[aria-pressed="true"] { border-left-color:#FFB81C; background:rgba(255,184,28,.12); }
 html.m-touch #rank-board.m-full > .rb-body { grid-column:2; grid-row:2; padding:16px 10px 6px; }
 html.m-touch #rank-board.m-full > .rb-me { grid-column:2; grid-row:3; padding:5px 10px 6px; }
 html.m-touch #rank-board.m-full .rb-podium { gap:8px; margin-bottom:8px; }
@@ -379,7 +375,11 @@ html.po-hud-m #custom-page .rooms { background: rgba(10, 18, 34, .82) !important
 /* 12-16 郵件搬到上方列：未讀數字貼在圖示右上（原本 #mail-open 的徽章樣式是 id 選擇器，這裡也要用 id 才蓋得過） */
 html.m-touch #mail-open.m-tb-btn { order: 0; }   /* css/lobby-more.css 給更多格子排序用的 order: 9 不要套到上方列 */
 html.m-touch #mail-open.m-tb-btn .mail-unread-badge { position: absolute; top: -4px; right: -4px; min-width: 15px; height: 15px; margin: 0; padding: 0 3px; font-size: 9px; }
-/* 12-16 排行榜三分頁：手機標題列縮小 */
-html.m-touch #rank-board.m-full .rb-tabs { gap:4px; }
-html.m-touch #rank-board.m-full .rb-tabs button { min-height:30px; padding:0 8px; font-size:13px; }
-html.m-touch #rank-board.m-full .rb-reset { margin:-10px 0 6px; }
+/* 12-16 排行榜照草圖：左邊選榜縮窄、全服／好友／球隊在標題列 */
+html.m-touch #rank-board.m-full .rb-side { padding:6px 4px; }
+html.m-touch #rank-board.m-full .rb-tab { min-height:34px; padding:0 6px; gap:6px; font-size:14px; }
+html.m-touch #rank-board.m-full .rb-tab svg { width:17px; height:17px; }
+html.m-touch #rank-board.m-full .rb-kinds { padding:0 0 4px 12px; }
+html.m-touch #rank-board.m-full .rb-kinds button { min-height:28px; padding:0 8px; font-size:13px; }
+html.m-touch #rank-board.m-full .rb-scopes button { min-height:28px !important; padding:0 10px !important; font-size:13px !important; }
+html.m-touch #rank-board.m-full .rb-reset { padding:6px 6px 0; font-size:11px; }
