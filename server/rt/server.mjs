@@ -301,6 +301,29 @@ function rankedNudge(t = Date.now()) {
 }
 setInterval(() => { try { rankedNudge(); } catch (e) { console.warn('[積分] 補送進場通知失敗', e && e.message); } }, 3000).unref();
 
+// 12-16 使用者「要，加自動寄信通知」（21:42～21:59 正式站比賽頁壞掉，積分賽配到了全部卡 0%、17 分鐘沒人發現）：
+//   最近 10 分鐘配到、已經超過 2 分鐘的積分賽，至少 2 場沒開打、而且沒開打的比開打的多 → console.error 一則警報
+//   → err-log.mjs 送到 /api/log → 新的一種錯誤會寄信給管理員。訊息帶「幾時」，同一小時算同一種（不會每 30 秒一封），換小時再壞會再寄
+const STUCK_AFTER = 120e3, STUCK_WINDOW = 10 * 60e3, STUCK_GAP = 30 * 60e3;
+let stuckAlertAt = 0;
+function rankedStuckCheck(t = Date.now(), alert = (msg, info) => console.error(msg, info)) {
+  if (t - stuckAlertAt < STUCK_GAP) return null;
+  const stuck = [], ok = [];
+  for (const [code, rk] of rankedRooms) {
+    const age = t - rk.at;
+    if (age < STUCK_AFTER || age > STUCK_WINDOW || rk.result) continue;
+    const h = hosts.get(code);
+    (h?.running || h?.forfeitBy ? ok : stuck).push(code);
+  }
+  if (stuck.length < 2 || stuck.length <= ok.length) return null;
+  stuckAlertAt = t;
+  const hr = new Date(t + 8 * 3600e3).getUTCHours();
+  const info = { stuck: stuck.length, started: ok.length, rooms: stuck.slice(0, 6) };
+  alert(`[警報] 積分賽配到了卻沒開打（${hr} 時）`, JSON.stringify(info));
+  return info;
+}
+setInterval(() => { try { rankedStuckCheck(); } catch (e) { console.warn('[積分] 沒開打檢查失敗', e && e.message); } }, 30e3).unref();
+
 // 12-16 使用者「結束後可以幫隊友或對手點讚、累積讚數看人氣」：只有積分賽、打完以後；同一場對同一個人一次、不能點自己、電腦不能點
 //   先告訴房間裡大家（按鈕馬上變「已讚」、被點的人看到誰點他），再寫 Supabase（048）；寫好更新他在大廳的讚數（名條）
 function rankedLike(name, set, me, d) {
