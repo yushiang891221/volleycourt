@@ -4,7 +4,7 @@
 (() => {
   // 設定裡「音樂音量」顯示 100% 時，實際只播 10%（背景音樂要比音效小聲）
   const BASE = 0.10;
-  const music = new Audio('assets/bgm/lobby-theme.mp3?v=2')   /* 12-05 重新壓縮（128kbps）：換數字瀏覽器才會抓新的 */;
+  const music = new Audio('assets/bgm/lobby-theme.mp3?v=3')   /* 12-16 從原檔重壓 96kbps（使用者選）：3.3 → 2.6 MB；換數字瀏覽器才會抓新的 */;
   music.loop = true;
   music.preload = 'none';   // 12-05 流量：以前開頁就下載整首 5MB；現在第一次真的播放才開始邊下邊播（靜音的玩家完全不用下載）
   music.volume = 0;
