@@ -846,6 +846,8 @@ body.touch-ui .vpad button.tb.tgone:not(.on) { opacity: 0; pointer-events: none;
 .tmenu { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 12px; font-size: 22px; line-height: 1; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; }
 .tmenu[hidden] { display: none; }
 .tview { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 52px); height: 44px; min-height: 0; padding: 0 12px; border-radius: 12px; font-size: 15px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; } .tview[hidden] { display: none; } body.lobby-mode .tview { display: none !important; }
+.tview.temo { right: auto; left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px)); top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px); width: 42px; height: 42px; padding: 0; border-radius: 50%; background: rgba(11,27,58,.85); border: 2px solid #FFF4DF; font-size: 20px; line-height: 1; } body.lobby-mode .temo { display: none !important; }   /* 12-16 手機炫技鍵：左上對話鍵正下方，同樣圓鈕 */
+body.touch-ui .emo-menu { top: 50%; } body.touch-ui .emo-menu i { display: none; }   /* 手機：輪盤往下放（上面那格不被「準備」蓋住），不畫游標點 */
 .tspray { right: calc(max(10px, env(safe-area-inset-right, 0px)) + 120px); font-size: 20px; padding: 0 10px; } body.lobby-mode .tspray { display: none !important; }
 .tgyro { position: absolute; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 74px); right: max(10px, env(safe-area-inset-right, 0px)); height: 36px; min-height: 0; padding: 0 14px; border-radius: 12px; font-size: 14px; font-weight: 800; background: rgba(242,183,5,.92); color: #1B2638; border: 0; z-index: 30; }
 .tgyro[hidden] { display: none; }
@@ -23484,6 +23486,15 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'tview tspray'; sbtn.id = 'tspray'; sbtn.hidden = true; sbtn.style.display = 'none';   /* 12-07 噴漆改在 T 輪盤，這顆不再顯示 */ sbtn.textContent = '🎨'; sbtn.setAttribute('aria-label', '噴漆'); $('tmenu').after(sbtn);
   sbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   sbtn.addEventListener('click', (e) => { e.stopPropagation(); sprayDo(); });
+  // 12-16 使用者「手機還沒有可以用炫技的地方」：左上對話鍵下面一顆 🕺＝電腦按住 T 的輪盤；點一下打開、點選項就做，點別的地方關掉
+  const ebtn = document.createElement('button'); ebtn.type = 'button'; ebtn.className = 'tview temo'; ebtn.id = 'temo'; ebtn.hidden = true; ebtn.textContent = '🕺'; ebtn.setAttribute('aria-label', '炫技動作'); $('tmenu').after(ebtn);
+  ebtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  ebtn.addEventListener('click', (e) => { e.stopPropagation(); if (EMO.menu) { emoMenuClose(false); return; } emoMenuOpen(); if (!EMO.menu) toast('現在不能炫技', 1200); });
+  document.addEventListener('pointerdown', (e) => {
+    if (!EMO.menu || !document.body.classList.contains('touch-ui') || (e.target.closest && e.target.closest('#temo'))) return;
+    const op = e.target.closest && e.target.closest('#emo-menu [data-emo]');   // 選單按鈕每次打開重做，綁不到事件：這裡統一接
+    e.stopPropagation(); e.preventDefault(); if (op) EMO.menu.pick = op.dataset.emo; emoMenuClose(!!op);
+  }, true);
   const gbtnStep = (on) => {
     // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）
     const show = on && VBSettings.values.gyroLook !== false && !document.body.classList.contains('touch-more') && (GYRO.perm === 'ask' || (GYRO.perm === 'no' && !GYRO.noHide)) && !gyroLive();
@@ -23794,7 +23805,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const tick = () => {
     requestAnimationFrame(tick);
     const on = walk.on && !window.__rkOn;
-    menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; const sb = $('tspray'); if (sb) sb.hidden = !on; const lb = $('tlay'); if (lb && !document.body.classList.contains('tb-edit')) lb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
+    menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; const sb = $('tspray'); if (sb) sb.hidden = !on; const em = $('temo'); if (em) { em.hidden = !on; if (!on) emoMenuClose(false); } const lb = $('tlay'); if (lb && !document.body.classList.contains('tb-edit')) lb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
     if (!on) { if (TOUCH.mark) TOUCH.mark.visible = false; return; }
     markStep(); okTick();
     { const sa = walk.setAim, f = TOUCH.setId != null && sa && !sa.shot && !sa.back && !document.body.classList.contains('one-key') ? 'b' : '';   // 背舉區：按住舉、還沒換背舉才出現（12-16 使用者：只要背舉、正舉不用點）
