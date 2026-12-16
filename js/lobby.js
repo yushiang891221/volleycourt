@@ -189,9 +189,35 @@ function renderRooms(){
 }
 function appendChat(c,play=false){
  const bad=globalThis.VBProfanity;if(bad)c={...c,name:bad.maskText(c.name),text:bad.maskText(c.text)};   /* 12-11 髒話打星號（js/profanity.js） */
+ if(c.lfg)return lfgLine(c,play);
  const ann=!!c.gm&&c.text.startsWith('【公告】'),p=document.createElement('p');p.className='chat-line'+(ann?' gm':'');p.textContent=ann?`📢 公告：${c.text.slice(4)}`:`[大廳] ${c.name}：${c.text}`;$('messages').append(p);   /* 12-11 gm＝伺服器認出的管理員帳號（server.mjs VOLLEY_ADMINS），顯眼樣式；12-14 使用者：只有「/公告」發的才顯眼，管理員一般打字跟大家一樣 */
  const lines=$('messages').querySelectorAll('.chat-line');if(lines.length>50)lines[0].remove();$('messages').scrollTop=$('messages').scrollHeight;
  if(play)ding();
+}
+// 12-16 使用者「常常有玩家在頻道問有沒有人要一起玩，但都找不到人」：留言板「🙋 揪團」鈕 → 伺服器開隊伍（server.mjs lfg），大家看到可以直接按「加入」的卡（跟開房小卡同一套樣子）
+//   卡片 10 分鐘內有效（隊伍代碼的期限）；自己的卡不顯示加入；舊伺服器（state 沒有 lfg:1）不顯示揪團鈕
+const LFG_MS=10*60e3;
+function lfgButton(on){
+ let b=$('lfg-post');if(!on){b?.remove();return;}if(b)return;
+ b=document.createElement('button');b.type='button';b.id='lfg-post';b.className='lfg-post';b.textContent='🙋 揪團';b.title='找人一起組隊：留言板會出現一張大家可以直接按「加入」的卡';
+ b.onclick=()=>{if(!window.VBLfg)return notify('組隊還沒準備好，請稍後再試');window.VBLfg.post();};
+ $('chat').querySelector('button.orange')?.before(b);
+}
+function lfgLine(c,play){
+ const mode=c.lfg.mode==='6v6'?'6 對 6':'2 對 2',mine=c.name===nickname,fresh=Date.now()-(c.at||0)<LFG_MS;
+ const go=cls=>{const b=document.createElement('button');b.type='button';if(cls)b.className=cls;b.textContent='加入';b.onclick=()=>{$('room-alert')?.remove();if(Date.now()-(c.at||0)>=LFG_MS)return notify('這個揪團已經過期了');window.VBLfg?.join(c.lfg.code);};return b;};
+ const p=document.createElement('p');p.className='chat-line room-open lfg';p.textContent=`[揪團] ${c.name} 找人打 ${mode}，還缺 ${c.lfg.need} 人`;if(!mine&&fresh)p.append(go());$('messages').append(p);
+ const lines=$('messages').querySelectorAll('.chat-line');if(lines.length>50)lines[0].remove();$('messages').scrollTop=$('messages').scrollHeight;
+ if(!play||mine||!globalThis.VBIntro?.entered)return;
+ $('room-alert')?.remove();clearTimeout(roomCardT);   // 右上小卡（跟有人開房一樣）
+ const k=document.createElement('div');k.id='room-alert';k.className='room-alert';k.setAttribute('role','status');
+ k.innerHTML='<span class="ra-mode"></span><span class="ra-t"><b></b><small></small></span>';
+ k.querySelector('.ra-mode').textContent=mode.replace(/ /g,'');k.querySelector('b').textContent=`${c.name} 在揪團`;k.querySelector('small').textContent=`還缺 ${c.lfg.need} 人・按加入直接組隊`;
+ const x=document.createElement('button');x.type='button';x.className='ra-x';x.textContent='✕';x.setAttribute('aria-label','關閉');x.onclick=()=>k.remove();
+ k.append(go('ra-go'),x);
+ k.style.top=`${(document.querySelector('header.top')?.getBoundingClientRect().bottom||60)+(document.documentElement.classList.contains('m-touch')?8:40)}px`;
+ const hide=()=>{clearTimeout(roomCardT);roomCardT=setTimeout(()=>k.remove(),12000);};k.onmouseenter=()=>clearTimeout(roomCardT);k.onmouseleave=hide;
+ document.body.append(k);hide();ding();
 }
 function ding(){
  if(sound&&!VBSettings.values.mute&&VBSettings.values.volume>0)try{
@@ -247,7 +273,7 @@ function connectLobby(){if(client)return;startAccountList();client=VBLobby.conne
   if(m.host)q.set('host','1');VBLobby.carry(q);location.href=`gym.html?${q}`;
  }
  if(m.k==='party')window.VBPartyBridge.party=m;
- if(m.k==='state')window.VBPartyBridge.dm=!!m.dm;
+ if(m.k==='state'){window.VBPartyBridge.dm=!!m.dm;lfgButton(!!m.lfg);}
  if(m.k==='dm-new')dispatchEvent(new CustomEvent('vb-dm',{detail:m}));   // 12-16 好友傳私訊來了（台北通知，js/friends.js 收）
  if(m.k==='party'||m.k.startsWith('party-'))dispatchEvent(new CustomEvent('vb-party-message',{detail:m}));
  if(m.k==='state'){rooms=m.rooms;trackRooms(rooms,true);players=m.players;$('messages').querySelectorAll('.chat-line').forEach(p=>p.remove());m.chats.forEach(c=>appendChat(c));renderRooms();renderPlayers();}

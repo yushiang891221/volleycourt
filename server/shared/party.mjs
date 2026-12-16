@@ -66,6 +66,18 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
     return party;
   }
 
+  // 12-16 揪團（server.mjs 的 lfg 訊息）：沒隊伍就開一隊、隊伍代碼延長 10 分鐘，回傳留言板卡片要的資料
+  function lfg(ws, mode) {
+    const p = ws.meta; let party = partyOf(p.player);
+    if (party && party.leader !== p.player) return { error: '只有隊長可以揪團' };
+    if (!party) party = create(ws, mode);
+    const need = PARTY_MAX[party.mode] - party.members.length;
+    if (need <= 0) return { error: '隊伍已經滿了' };
+    if (!party.code || now() - party.codeAt > CODE_MS) party.code = newCode();
+    party.codeAt = now(); publish(party);
+    return { code: party.code, mode: party.mode, need };
+  }
+
   function handle(ws, msg) {
     if (!msg || typeof msg.k !== 'string' || !msg.k.startsWith('party-')) return false;
     const p = ws.meta, fail = reason => { send(ws, { k: 'party-error', reason }); return true; };
@@ -219,5 +231,5 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
   }
   const timer = setInterval(tick, 1000); if (timer.unref) timer.unref();
 
-  return { handle, bye, tick, formTeam, drop, refresh: player => { const x = partyOf(player); if (x) publish(x); }, stop: () => clearInterval(timer), partyOf: player => { const x = partyOf(player); return x ? { id: x.id, mode: x.mode, leader: x.leader, players: x.members.map(m => m.player) } : null; } };
+  return { handle, bye, tick, formTeam, drop, lfg, refresh: player => { const x = partyOf(player); if (x) publish(x); }, stop: () => clearInterval(timer), partyOf: player => { const x = partyOf(player); return x ? { id: x.id, mode: x.mode, leader: x.leader, players: x.members.map(m => m.player) } : null; } };
 }

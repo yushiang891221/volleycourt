@@ -118,6 +118,11 @@ export function installParty(api, { myLookCode, setMode }) {
   api.leaveParty = () => send({ k:'party-leave' });
   api.kickMember = id => { if (api.canLead()) send({ k:'party-kick', id }); };
   api.onMode = mode => { if (!api.canLead()) return; if (party?.id) send({ k:'party-mode', mode }); else setMode(mode); };
+  // 12-16 揪團卡（js/lobby.js 留言板）：隊長按「揪團」→ 伺服器開隊伍、留言板出現卡片；別人按卡片「加入」＝用隊伍代碼加入
+  window.VBLfg = {
+    post: () => { if (!api.canLead()) return notify('只有隊長可以揪團'); send({ k:'lfg', mode:api.getMode() }); },
+    join: code => { if (party?.id && party.members.length > 1) return notify('你已經在隊伍裡，先離開隊伍才能加入別人'); send({ k:'party-join-code', code, look:myLookCode() }); },
+  };
   $('party-link').onclick = () => { if (api.canLead()) send({ k:'party-link', mode:api.getMode() }); };
   function clearIncoming() {
     clearInterval(timer); timer = null; incoming = null;

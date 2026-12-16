@@ -41,6 +41,7 @@ function css() {
 .mr-rank div.row.me { background: rgba(242,183,5,.16); } .mr-rank .g { width: 20px; font-weight: 900; } .mr-rank .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mr-rank .s { font-variant-numeric: tabular-nums; }
 .mr-rank div.row { cursor: pointer; } .mr-rank div.row::after { content: '›'; color: #8C97A8; font-weight: 800; } .mr-rank div.row:hover { background: rgba(255,255,255,.08); } .mr-rank div.row.me:hover { background: rgba(242,183,5,.26); }
 .mr-rank .mr-like { flex: none; min-width: 34px; height: 26px; padding: 0 8px; border: 1px solid rgba(255,216,79,.55); border-radius: 13px; background: rgba(255,216,79,.1); color: #FFD84F; font-family: inherit; font-weight: 800; font-size: 13px; line-height: 1; cursor: pointer; } .mr-rank .mr-like:hover { background: rgba(255,216,79,.25); } .mr-rank .mr-like.on { border-color: transparent; background: #FFD84F; color: #1B2638; cursor: default; }   /* 12-16 點讚 */
+.mr-rank .mr-friend { flex: none; height: 26px; margin-left: 4px; padding: 0 8px; border: 1px solid rgba(94,224,200,.55); border-radius: 13px; background: rgba(94,224,200,.1); color: #5EE0C8; font-family: inherit; font-weight: 800; font-size: 12px; line-height: 1; cursor: pointer; white-space: nowrap; } .mr-rank .mr-friend:hover { background: rgba(94,224,200,.25); } .mr-rank .mr-friend:disabled { opacity: .7; cursor: default; }   /* 12-16 加好友 */
 .mr-liked { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); padding: 8px 16px; border-radius: 18px; background: #FFD84F; color: #1B2638; font-weight: 900; font-size: 15px; box-shadow: 0 6px 18px rgba(0,0,0,.35); z-index: 100000; animation: mrLiked 3.2s ease forwards; pointer-events: none; } @keyframes mrLiked { 0% { opacity: 0; transform: translate(-50%, -8px); } 10%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
 .mr-rank div.row.on { box-shadow: inset 0 0 0 1.5px #FFD84F; } .mr-rank div.row:focus-visible { outline: 2px solid #FFD84F; outline-offset: 1px; }
 @media (pointer: coarse) { .mr-rank div.row { padding: 9px 8px; } }
@@ -182,7 +183,9 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
   const canLike = typeof location !== 'undefined' && /[?&]ranked=1(&|$)/.test(location.search || '') && typeof window.VBLike === 'function';   // 12-16 點讚只有積分賽
   likes = canLike ? { me, nameOf, sent: new Set(), d } : null;
   const likeBtn = (id, k) => (likes && id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-like" data-like="${k}" data-lid="${esc(id)}" aria-label="幫 ${esc(nameOf(id))} 點讚" title="點讚">👍</button>` : '');
-  const rows = (t) => (teams[t] || []).filter((id) => rate[id]).sort((a, b) => rate[b].rt - rate[a].rt).map((id) => { const k = who.push(id) - 1; return `<div class="row${id === me ? ' me on' : ''}" role="button" tabindex="0" data-who="${k}"><span class="g" style="color:${GRADE_COL[rate[id].gr]}">${rate[id].gr}</span><span class="n">${esc(nameOf(id))}${id === mvp ? ' ⭐' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}</span>${likeBtn(id, k)}<span class="s">${rate[id].rt}</span></div>`; }).join('');
+  // 12-16 使用者「打完跟真人的比賽，加『再一起打一場』『加好友』」：每個真人旁邊一顆「＋好友」（積分賽、自訂房都有；按了才讀好友資料，不多花流量）
+  const friendBtn = (id, k) => (id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-friend" data-friend="${k}" aria-label="加 ${esc(nameOf(id))} 好友" title="加好友">＋好友</button>` : '');
+  const rows = (t) => (teams[t] || []).filter((id) => rate[id]).sort((a, b) => rate[b].rt - rate[a].rt).map((id) => { const k = who.push(id) - 1; return `<div class="row${id === me ? ' me on' : ''}" role="button" tabindex="0" data-who="${k}"><span class="g" style="color:${GRADE_COL[rate[id].gr]}">${rate[id].gr}</span><span class="n">${esc(nameOf(id))}${id === mvp ? ' ⭐' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}</span>${likeBtn(id, k)}${friendBtn(id, k)}<span class="s">${rate[id].rt}</span></div>`; }).join('');
   d.innerHTML = `<div class="mr-box" role="dialog" aria-modal="true" aria-labelledby="mr-t">
     <div class="mr-head">${headHtml(me)}</div>
     <div class="mr-cols">
@@ -205,6 +208,9 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
   };
   d.onclick = (e) => {
     const lb = e.target.closest('[data-like]');
+    const fb = e.target.closest('[data-friend]');
+    if (fb) { const id = who[+fb.dataset.friend], nm = id && nameOf(id); if (!nm || fb.disabled) return; fb.disabled = true; fb.textContent = '送出中…';
+      import('./friends.js').then((m) => m.addFriend(nm)).then((msg) => { fb.textContent = '✓'; toast(msg); }).catch((err) => { fb.disabled = false; fb.textContent = '＋好友'; toast(err?.message || '加好友失敗，請稍後再試'); }); return; }
     if (lb && lb.dataset?.like != null) { const id = who[+lb.dataset.like]; if (likes && id && !likes.sent.has(id) && window.VBLike(id)) { likes.sent.add(id); likeMark(id); } return; }   // 12-16 點讚：不切換看那個人
     const x = e.target.closest('[data-who], [data-mine]'); if (x) view(x.dataset.who == null ? me : who[+x.dataset.who]); };
   d.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-who]')) { e.preventDefault(); view(who[+e.target.dataset.who]); } };
@@ -228,16 +234,18 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
   // 12-09 使用者：積分賽打完可以跟上一場的隊友繼續配對、或離開隊伍（同隊有真人隊友才出現；伺服器等同隊都選好或 30 秒）
   if (again) { clearTimeout(again.timer); clearInterval(again.resend); } again = null;
   const mates = ranked ? (teams[myTeam] || []).filter((id) => id && id !== me && !/^ai/.test(id)) : [];
-  if (mates.length && typeof window.VBTeamAgain === 'function') {
+  // 12-16「再一起打一場」：對面也有真人 → 兩邊都有人按就直接開新的一場、原班人馬（server.mjs againFinish）；只有隊友 → 照舊「跟隊友繼續配對」
+  const foes = ranked ? (teams[1 - myTeam] || []).filter((id) => id && !/^ai/.test(id)) : [];
+  if ((mates.length || foes.length) && typeof window.VBTeamAgain === 'function') {
     const wrap = d.querySelector('.mr-btns'), mk = (cls, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; return b; };
     const note = document.createElement('span'); note.className = 'mr-again-note';
-    const go = mk('mr-go', '跟隊友繼續配對'), leave = mk('mr-leave', '離開隊伍');
+    const go = mk('mr-go', foes.length ? '再一起打一場' : '跟隊友繼續配對'), leave = mk('mr-leave', mates.length ? '離開隊伍' : '回大廳');
     btn.hidden = true; wrap.prepend(note, go, leave);
-    again = { mates, me, nameOf, votes: {}, home, picked: null, note, go, leave };
+    again = { mates: [...mates, ...foes], foes: foes.length > 0, me, nameOf, votes: {}, home, picked: null, note, go, leave };
     go.onclick = () => {
       if (again.picked != null) return;
       if (!window.VBTeamAgain(true)) { home(); return; }
-      again.picked = true; go.disabled = leave.disabled = true; go.textContent = '等隊友選擇…'; drawAgain();
+      again.picked = true; go.disabled = leave.disabled = true; go.textContent = again.foes ? '等大家選擇…' : '等隊友選擇…'; drawAgain();
       again.timer = setTimeout(home, 35000);   // 伺服器 30 秒一定會決定；保險
       // 12-11 使用者回報「隊友按了繼續、換我按繼續就卡住」：台北紀錄只收到隊友那一票 → 伺服器回報的名單裡沒有我就重送（伺服器重複的不算）
       const t0 = Date.now(), a = again;
@@ -249,6 +257,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
 }
 // 12-16 使用者「結束後可以幫隊友或對手點讚，累積讚數看人氣」：積分賽名單每個真人旁邊一顆 👍，一場對同一個人一次（伺服器檢查、記到帳號）
 let likes = null;
+function toast(text) { const n = document.createElement('div'); n.className = 'mr-liked'; n.textContent = text; document.body.append(n); setTimeout(() => n.remove(), 3200); }
 function likeMark(id) {
   if (!likes) return;
   for (const b of likes.d.querySelectorAll('[data-lid]')) if (b.dataset.lid === id) { b.classList.add('on'); b.disabled = true; b.title = '已讚'; b.setAttribute('aria-label', '已讚'); }
@@ -265,7 +274,7 @@ export function setLiked(x) {
 let again = null;
 function drawAgain() {
   if (!again) return;
-  const label = (v) => (v === true ? '✓ 繼續' : v === false ? '離開' : '選擇中');
+  const label = (v) => (v === true ? (again.foes ? '✓ 再打' : '✓ 繼續') : v === false ? '離開' : '選擇中');
   again.note.textContent = again.mates.map((id) => `${again.nameOf ? again.nameOf(id) : '隊友'} ${label(again.votes[id])}`).join('　');
 }
 // 伺服器送來誰選了什麼
@@ -280,8 +289,14 @@ export function setAgainVotes(votes) {
 export function againGo(d) {
   if (!again || again.picked !== true || !d) return;
   clearTimeout(again.timer);
+  if (d.rematch && d.rematch.room) {   // 12-16 再一起打一場：伺服器已經開好新的一場，直接進去（跟大廳 mm-found 一樣）
+    const m = d.rematch; clearInterval(again.resend); again.note.textContent = '大家都要再打！進入下一場…';
+    try { sessionStorage.setItem('vb.ranked', JSON.stringify({ room: m.room, mode: m.mode, me: m.me, plan: m.plan })); } catch (_) { setTimeout(again.home, 900); return; }
+    const q = new URLSearchParams({ site: 'bs-shenjing', room: m.room, mode: m.mode, ranked: '1', me: m.me }); if (m.host) q.set('host', '1'); window.VBLobby?.carry?.(q);
+    setTimeout(() => { location.href = `gym.html?${q}`; }, 900); return;
+  }
   if (d.party) { try { sessionStorage.setItem('po.again', JSON.stringify({ mode: d.mode === '6v6' ? '6v6' : '2v2', leader: !!d.leader, at: Date.now() })); } catch (_) {} again.note.textContent = '隊伍組好了，回大廳繼續配對'; }
-  else again.note.textContent = d.late ? '選擇時間已經過了，回大廳' : '隊友沒有要繼續，回大廳';
+  else again.note.textContent = d.late ? '選擇時間已經過了，回大廳' : d.fail ? '開不了新的一場，回大廳' : again.foes ? '對面沒有要再打，回大廳' : '隊友沒有要繼續，回大廳';
   clearInterval(again.resend);
   setTimeout(again.home, 900);
 }

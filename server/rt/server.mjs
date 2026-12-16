@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import { verifiedPlayer } from '../shared/verify-player.mjs';
 import { MatchHost, HOST_ID } from '../match/host.mjs';
 import { createParties } from '../shared/party.mjs';
-import { createRanked, planFor, rookieFor, mateLevelFor, aiRatingFor, botSeats } from '../shared/matchmaker.mjs';
+import { createRanked, planFor, rookieFor, mateLevelFor, aiRatingFor, aiLevelFor, botSeats } from '../shared/matchmaker.mjs';
 import { settleRanked } from '../shared/ranked-result.mjs';
 import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite, giveLike, likesOf } from '../shared/ranked-db.mjs';
 import { recordFor } from '../shared/match-record.mjs';
@@ -225,7 +225,31 @@ function againCheck(name, set, rk, t) {
   if (t < 0 || !rk.result) return;
   const A = rk.again ||= { votes: new Map(), done: [false, false] }; if (A.done[t]) return;
   const subbed = hosts.get(name)?.subbed, here = id => !subbed?.has(id) && [...set].some(o => o.readyState === 1 && o.meta.id === id);
+  if (againBoth(rk)) { if ([0, 1].every(k => againHumans(rk, k).filter(here).every(id => A.votes.has(id)))) againFinish(name, set, rk); return; }   // 兩邊都有真人：等全部真人都選好
   if (againHumans(rk, t).filter(here).every(id => A.votes.has(id))) againResolve(name, set, rk, t);
+}
+// 2026-12-16 使用者「常有人問有沒有人要一起玩卻找不到人」→ 跟真人打完可以「再一起打一場」：
+//   兩邊都有真人時，按鈕改成「再一起打一場」，兩邊都有人按 → 直接開一場新的積分賽、原班人馬原本那邊（沒按的位置補電腦），不用重新排隊；
+//   只有一邊有人按 → 跟以前一樣「跟隊友繼續配對」（2 人以上組隊回大廳排隊）
+const againBoth = rk => againHumans(rk, 0).length > 0 && againHumans(rk, 1).length > 0;
+function againFinish(name, set, rk) {
+  if (!againBoth(rk)) { for (const t of [0, 1]) againResolve(name, set, rk, t); return; }
+  const A = rk.again ||= { votes: new Map(), done: [false, false] }; if (A.done[0] && A.done[1]) return;
+  const subbed = hosts.get(name)?.subbed, wsOf = id => [...set].find(o => o.readyState === 1 && o.meta.id === id);
+  const yes = [0, 1].map(t => againHumans(rk, t).filter(id => A.votes.get(id) && !subbed?.has(id) && wsOf(id)));
+  if (!yes[0].length || !yes[1].length || A.done[0] || A.done[1]) { for (const t of [0, 1]) againResolve(name, set, rk, t); return; }
+  A.done = [true, true];
+  const n = rk.plan.count, mode = n === 2 ? '2v2' : '6v6';
+  for (const t of [0, 1]) for (const id of againHumans(rk, t)) if (A.votes.get(id) === false) { const pl = rk.byId.get(id); if (pl) parties.drop(pl); }
+  const teams = yes.map(ids => ids.map(id => {
+    const player = rk.byId.get(id), ws = wsOf(id), was = rk.plan.roster?.[rk.plan.picks.indexOf(id)] || {}, rv = ratingOf(player, mode) || was;   // 積分用這場打完的（大廳連線記著）
+    return { player, name: rk.plan.names?.[id] || ws?.meta.name || '球友', title: was.title || '', rating: Number.isFinite(rv.rating) ? rv.rating : 500, placed: rv.placed || 0, tier: rv.tier || null };
+  }));
+  const all = teams.flat(), avg = all.reduce((v, p) => v + p.rating, 0) / all.length;
+  let room = null;
+  try { room = openRankedRoom({ mode, n, teams, keys: [], lv: aiLevelFor(avg), ai: [n - teams[0].length, n - teams[1].length] }); } catch (e) { console.warn('[積分] 再一起打開房失敗', name, e && e.message); }
+  console.log('[積分]', name, '再一起打一場', JSON.stringify({ yes: yes.map(x => x.length), ok: !!room }));
+  for (const [t, ids] of yes.entries()) ids.forEach((id, i) => { const ws = wsOf(id), player = teams[t][i].player; if (ws) ws.send(JSON.stringify({ k: 'm', t: 'team-again-go', d: room ? { mode, rematch: room.forPlayer(player) } : { party: false, leader: false, mode, fail: 1 }, f: HOST_ID })); });
 }
 function againResolve(name, set, rk, t) {
   const A = rk.again ||= { votes: new Map(), done: [false, false] }; if (A.done[t]) return; A.done[t] = true;
@@ -362,7 +386,7 @@ const L = {
   // 大廳聊天每週清空（台灣時間禮拜日 00:00）：跨週就丟掉上週留言，在線玩家重送一次 state 讓列表也清空
   freshWeek(now = Date.now()) {
     if (!pruneChats(this.data, now)) return false;
-    this.save(); this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1 });
+    this.save(); this.cast({ k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1 });
     return true;
   },
   weekly() {
@@ -426,7 +450,7 @@ const L = {
     }
     ws.meta = { id, token, player, pd, name: '', status: '大廳中', no: null, rateAt: 0, rateN: 0, chatAt: 0, createAt: 0 };
     this.socks.add(ws); this.expire(); this.freshWeek();
-    this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1 });   // dm:1＝支援好友私訊通知（dm-ping），舊版沒有、網頁就不送
+    this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1 });   // dm:1＝支援好友私訊通知（dm-ping），舊版沒有、網頁就不送
     if (this.data.notice && Date.now() - this.data.notice.at < 180e3) this.send(ws, { k: 'notice', notice: this.data.notice });   // 12-11 3 分鐘內的公告補給剛連上的人
     ws.on('message', (raw, binary) => { const s = raw.toString(); if (s === 'ping') { ws.send('pong'); return; } this.message(ws, binary ? null : s); });
     ws.on('close', () => { this.socks.delete(ws); parties.bye(ws); this.bye(ws); });
@@ -486,7 +510,7 @@ const L = {
       p.status = m.status;
     } else if (m.k === 'refresh') {
       this.freshWeek(now);
-      this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1 }); return;
+      this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1 }); return;
     } else if (m.k === 'chat') {
       const text = clean(m.text);
       if (!text || [...text].length > 200) return fail('留言需為 1～200 字');
@@ -505,6 +529,13 @@ const L = {
       this.data.chatRates.push({ player: p.player, at: now });
       p.chatAt = now; this.freshWeek(now);
       const chat = { id: p.id, name: p.name, text: maskText(text), at: now, ...(ADMINS.has(p.player) ? { gm: 1 } : {}) }; this.data.chats.push(chat); this.data.chats = this.data.chats.slice(-50);
+      this.save(); this.cast({ k: 'chat', chat }); return;
+    } else if (m.k === 'lfg') {   // 12-16 使用者「常有人在頻道問有沒有人要一起玩，但都找不到人」：留言板「揪團」→ 沒隊伍就開一隊，留言板出現可以直接按「加入」的卡（加入走 party-join-code）
+      if (!p.player) return fail('登入後才能揪團');
+      if (now - (p.lfgAt || 0) < 30000) return fail('剛揪過團，30 秒後再試');
+      const r = parties.lfg(ws, m.mode); if (r.error) return fail(r.error);
+      p.lfgAt = now; this.freshWeek(now);
+      const chat = { id: p.id, name: p.name, text: `揪團：${r.mode === '6v6' ? '6 對 6' : '2 對 2'} 還缺 ${r.need} 人`, at: now, lfg: { code: r.code, mode: r.mode, need: r.need } }; this.data.chats.push(chat); this.data.chats = this.data.chats.slice(-50);
       this.save(); this.cast({ k: 'chat', chat }); return;
     } else if (m.k === 'create') {
       if (this.data.rooms.some(r => r.hostPlayer === p.player && !r.hidden) || now - p.createAt < 3000) return fail('開房太頻繁，請稍後再試');
@@ -554,7 +585,7 @@ const parties = createParties({ send: (ws, obj) => L.send(ws, obj), sockets: () 
 // WEB-030 積分賽打完（伺服器裁判送出結果那一刻）：算加減分、寫進 Supabase、告訴房間裡每個人。一間積分賽房間只算一次
 async function rankedResult(code, rk, d, set, late = null, subbed = null, forfeit = null) {
   if (rk.reported) return; rk.reported = true;
-  rk.result = d; setTimeout(() => { for (const t of [0, 1]) againResolve(code, set, rk, t); }, AGAIN_MS).unref();   // 跟隊友繼續：最多等 30 秒
+  rk.result = d; setTimeout(() => againFinish(code, set, rk), AGAIN_MS).unref();   // 跟隊友繼續／再一起打：最多等 30 秒
   for (const t of [0, 1]) againCheck(code, set, rk, t);
   try {
     const present = new Set([...set].filter(ws => ws.readyState === 1 && !subbed?.has(ws.meta.id) && ws.meta.id !== forfeit?.id).map(ws => ws.meta.id).concat([...(late?.keys() || [])]));   // 棄權的人算中離（輸、不減輕、不能用盾牌）
