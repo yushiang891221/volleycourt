@@ -260,6 +260,21 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     let best = null; for (const k of Object.keys(OKA)) { const b = pad.querySelector(`button[data-act="${k}"]`), q = b.getBoundingClientRect(); if (!q.width || b.classList.contains('tgone')) continue; const d = Math.hypot(e.clientX - q.left - q.width / 2, e.clientY - q.top - q.height / 2) / (q.width / 2), g = d * q.width; if (d < 2.2 && (!best || g < best.g)) best = { b, g }; }
     if (best) PRESS.get(best.b)(e);
   }, true);
+  // 12-16 使用者「實際按到的範圍可以比按鍵在畫面上大一點，手指沒按準有容錯；但兩顆按鍵不能有交界，不然不知道按到哪顆」：
+  //   每顆鍵外面多一圈看不見的範圍：最多多半徑的 35%（至少 10、最多 26 像素），而且只能用到跟最近那顆鍵中間空隙的一半（留 4 像素不算任何一顆）→ 兩顆的範圍永遠碰不到
+  //   按著舉（另一指點背舉區）、舉球輪盤、調整按鍵、精華、暫停時不算
+  addEventListener('pointerdown', (e) => {
+    if (okOn() || RP.on || walk.paused || SETM.m || walk.setAim || TOUCH.setId != null || document.body.classList.contains('tb-edit') || !ok()) return;
+    const tg = e.target; if (!tg || (tg.closest && tg.closest('button, a, input, select, #joy, .joy-zone, #tmenu, #tflip')) || (tg !== renderer.domElement && !pad.contains(tg))) return;
+    const L = []; for (const b of pad.querySelectorAll('button[data-act]')) { if (b.hidden || b.classList.contains('tgone') || !PRESS.has(b)) continue; const q = b.getBoundingClientRect(); if (!q.width || getComputedStyle(b).visibility === 'hidden') continue; L.push({ b, x: q.left + q.width / 2, y: q.top + q.height / 2, r: Math.min(q.width, q.height) / 2 }); }
+    let best = null;
+    for (const k of L) {
+      let gap = 1e9; for (const o of L) if (o !== k) gap = Math.min(gap, Math.hypot(o.x - k.x, o.y - k.y) - o.r - k.r);
+      const ext = Math.max(0, Math.min(clamp(k.r * 0.35, 10, 26), gap / 2 - 2)), d = Math.hypot(e.clientX - k.x, e.clientY - k.y) - k.r;
+      if (d > 0 && d <= ext && (!best || d < best.d)) best = { b: k.b, d };
+    }
+    if (best) PRESS.get(best.b)(e);
+  }, true);
   // 12-08 使用者：手機按鍵的字改成動作圖示：用遊戲角色剪影＋真的排球（assets/img/touch/*.webp，圖由 CSS 背景放）
   for (const b of pad.querySelectorAll('button[data-act]')) {
     if (!/^(spike|set|bump|block|jump)$/.test(b.dataset.act)) continue;

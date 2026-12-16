@@ -594,6 +594,9 @@ function hlCss() {
 .hl-tag{position:fixed;left:50%;bottom:128px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:8px 18px 8px 8px;border-radius:6px;background:radial-gradient(rgba(255,244,223,.09) 1.3px,transparent 1.7px) 0 0/11px 11px,rgba(11,27,58,.92);border:2px solid #101723;color:#FFF4DF;font:900 19px/1.3 'Noto Sans TC','Segoe UI',sans-serif;pointer-events:none;box-shadow:0 0 0 2px rgba(255,244,223,.8),5px 5px 0 2px rgba(16,23,35,.55)}
 .hl-tag b{background:#D8583A;color:#FFF4DF;font:400 17px/1 Anton,'Arial Black',sans-serif;letter-spacing:.12em;padding:7px 14px;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
 .hl-tag small{font-weight:500;font-size:13px;opacity:.7;margin-left:6px}
+body.touch-ui .hl-tag{left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));bottom:auto;transform:none;gap:6px;padding:3px 10px 3px 3px;font-size:12px;border-width:1px;box-shadow:none;opacity:.9}
+body.touch-ui .hl-tag b{font-size:11px;padding:4px 8px}body.touch-ui .hl-tag small{display:none}
+body.touch-ui .hl-skip{font-size:15px}
 .hl-skip{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:61;font:400 22px/1 Anton,'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#FFF4DF;text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none}`;
   document.head.appendChild(st);
 }
