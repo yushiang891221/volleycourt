@@ -839,7 +839,7 @@ const TUT_COACH = {
     const recv=this.id==='recv',z=recv?-1.2*this.sg:[-2.4,0,2.4][(this.rep||0)%3]*this.sg;
     this.zone={p:this.world(recv?1.8:this.id==='atk' && this.index===3?-2:-6,z),r:recv?1.8:2};
     // 12-16 發球教學每一步目標不一樣（以前一律離網 6 m＝預設落點，不用調就過）：①瞄準先近後遠 ②站發深角 ③跳發另一邊 ④跳飄網前
-    if(this.id==='serve'){const T=this.index===0?((this.rep||0)?[-7.9,-2.4,1.1]:[-3.5,2.4,1.1]):[null,[-7,2.2,2],[-6.8,-2.2,2],[-3.8,0,2]][this.index];this.zone={p:this.world(T[0],T[1]*this.sg),r:T[2]};}
+    if(this.id==='serve'){const T=this.index===0?((this.rep||0)?[-7.9,-2.4,1.1]:[-3.5,2.4,1.1]):[null,[-7,2.2,2],[-6.8,-2.2,2],[-3.8,0,3]][this.index];this.zone={p:this.world(T[0],T[1]*this.sg),r:T[2]};}   /* 12-16 使用者：跳飄那步藍圈加大（飄球會亂飄，半徑 2 m 時約一半失手） */
     if(!this.zoneMesh)this.zoneMesh=this.circle(this.zone.p,0x65dfff);
     this.zoneMesh.scale.set(this.zone.r/.8, this.zone.r/.8,1);
     this.zoneMesh.position.set(this.zone.p.x,.045,this.zone.p.z);
