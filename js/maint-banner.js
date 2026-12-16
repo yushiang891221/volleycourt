@@ -32,7 +32,9 @@
   };
   const bar = () => document.querySelector('.hud-right') || [...document.querySelectorAll('button,a')].find(b => /更多/.test(b.textContent) && b.offsetParent)?.parentElement;
   /* 12-11 body 有 zoom（電腦版大廳鎖 16:9）：位置要除以 zoom，不然偏右跑出畫面；功能列外框 overflow:hidden，掛在裡面會被切掉 → 掛 body、固定在功能列正下方置中 */
-  const place = () => { const b = bar(); if (!b || !b.offsetParent) return; const r = b.getBoundingClientRect(); if (!r.width) return; const bz = parseFloat(getComputedStyle(document.body).zoom) || 1, w = el.offsetWidth || 260;
+  /* 12-16 使用者截圖：手機掛在功能列下面會蓋到「隊長・開啟天梯模式」和房間列表的篩選 → 手機改放畫面最下面正中間（大廳、自訂房間那裡都是空的），縮小一點 */
+  const phone = () => document.documentElement.classList.contains('m-touch');
+  const place = () => { if (phone()) { Object.assign(el.style, { top: 'auto', right: 'auto', left: '50%', bottom: '4px', transform: 'translateX(-50%)', fontSize: '12px', padding: '3px 12px' }); return; } el.style.transform = ''; const b = bar(); if (!b || !b.offsetParent) return; const r = b.getBoundingClientRect(); if (!r.width) return; const bz = parseFloat(getComputedStyle(document.body).zoom) || 1, w = el.offsetWidth || 260;
     el.style.top = Math.round(r.bottom / bz + 8) + 'px'; el.style.bottom = 'auto'; el.style.right = 'auto'; el.style.left = Math.round(Math.max(6, Math.min(innerWidth / bz - w - 6, (r.left + r.width / 2) / bz - w / 2))) + 'px'; };
   tick(); const timer = setInterval(() => { tick(); place(); }, 1000);
   document.body ? mount() : addEventListener('DOMContentLoaded', mount);
