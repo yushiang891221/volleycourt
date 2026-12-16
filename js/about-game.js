@@ -134,7 +134,9 @@ function storyMusic(on) {
     storyFade = setInterval(() => { storyAudio.volume = Math.min(goal, storyAudio.volume + goal / 30); if (storyAudio.volume >= goal) clearInterval(storyFade); }, 50);
   } else if (storyAudio && storyOn) {
     storyOn = false;
-    storyFade = setInterval(() => { storyAudio.volume = Math.max(0, storyAudio.volume - 0.01); if (storyAudio.volume <= 0) { clearInterval(storyFade); storyAudio.pause(); } }, 50);
+    // 12-16 使用者「手機大廳音樂跟創作故事的音樂同時放」：iPhone 不能用程式調音量（volume 一直是 1），以前等音量變 0 才停＝永遠不停 → 改成數步數，約 0.8 秒一定暫停
+    const from = storyAudio.volume; let i = 0;
+    storyFade = setInterval(() => { i++; storyAudio.volume = Math.max(0, from * (1 - i / 16)); if (i >= 16) { clearInterval(storyFade); storyAudio.pause(); } }, 50);
   }
 }
 

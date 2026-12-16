@@ -24,13 +24,16 @@
       if (i >= steps) { clearInterval(fadeTimer); then?.(); }
     }, 50);
   }
+  // 12-16 使用者「手機大廳音樂跟創作故事的音樂同時放」：play() 晚一點才成功，這時可能已經要安靜（剛點進創作想法、靜音）→ 直接暫停。
+  //   iPhone 不能用程式調音量（volume 設 0 沒用），所以不能靠淡到 0 當安靜
+  function resume(ms = 1200) { return music.play().then(() => { if (target() <= 0) { clearInterval(fadeTimer); music.pause(); return; } fadeTo(target(), ms); }); }
   // 別的畫面要放自己的音樂：duck(true) 大廳音樂淡出暫停，duck(false) 接著播
   globalThis.VBBgm = {
     duck(on) {
       ducked = !!on;
       if (!started) return;
       if (ducked) fadeTo(0, 700, () => { if (ducked) music.pause(); });
-      else if (target() > 0 && !document.hidden) music.play().then(() => fadeTo(target(), 1200)).catch(() => {});
+      else if (target() > 0 && !document.hidden) resume(1200).catch(() => {});
     },
     target: () => { const s = settings(); return s.mute ? 0 : BASE * pct(s.music) * pct(s.volume); },
   };
@@ -41,7 +44,7 @@
     removeEventListener('pointerdown', start, true);
     removeEventListener('keydown', start, true);
     if (target() <= 0) return;   // 12-05：靜音或音樂音量 0：先不播（也就不用下載），打開音量時再播
-    music.play().then(() => fadeTo(target())).catch(() => { started = false; listen(); });
+    resume().catch(() => { started = false; listen(); });
   }
   function listen() {
     addEventListener('pointerdown', start, true);
@@ -51,18 +54,19 @@
 
   addEventListener('vb-settings-change', () => {
     if (!started) return;
-    if (music.paused && target() > 0 && !document.hidden) music.play().then(() => fadeTo(target(), 200)).catch(() => {});
+    if (music.paused && target() > 0 && !document.hidden) resume(200).catch(() => {});
+    else if (target() <= 0) fadeTo(0, 200, () => { if (target() <= 0) music.pause(); });   /* 關靜音：iPhone 音量調不動，淡完要真的暫停 */
     else fadeTo(target(), 200);
   });
   // 切到別的分頁就暫停，回來再接著播
   document.addEventListener('visibilitychange', () => {
     if (!started) return;
     if (document.hidden) music.pause();
-    else if (target() > 0) music.play().then(() => fadeTo(target(), 600)).catch(() => {});
+    else if (target() > 0) resume(600).catch(() => {});
   });
   // 一按進房間、練習模式（開始載入下一頁）就淡出，不要等新頁面載完
   addEventListener('beforeunload', () => { if (started) fadeTo(0, 400); });
   addEventListener('pagehide', () => { clearInterval(fadeTimer); music.pause(); });
   // 從房間按「上一頁」回到大廳時（瀏覽器直接拿舊頁面出來），音樂接著播
-  addEventListener('pageshow', e => { if (e.persisted && started && !document.hidden && target() > 0) music.play().then(() => fadeTo(target(), 600)).catch(() => {}); });
+  addEventListener('pageshow', e => { if (e.persisted && started && !document.hidden && target() > 0) resume(600).catch(() => {}); });
 })();
