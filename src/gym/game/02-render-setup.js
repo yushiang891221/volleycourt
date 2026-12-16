@@ -228,7 +228,7 @@ function syncGameFast() {
   if (want === gameFast) return;
   gameFast = want;
   perf.n = 0; perf.sum = 0;
-  perf.skip = want ? 180 : 0;   /* 剛進比賽前 3 秒在載角色、編譯材質，不算 */
+  perf.hitch = 0; perf.skipUntil = want ? performance.now() + 3000 : 0;   /* 剛進比賽前 3 秒在載角色、編譯材質，不算（12-16 改用秒數：以前 180 格，手機每秒 6 格要等 30 秒） */
   if (want) { gtao.enabled = false; applyGameLite(); }
   else applyQuality(false);
 }
@@ -251,13 +251,15 @@ function watchPerf(dt) {
   dt = Math.min(dt, 0.25);   /* 切分頁回來、斷點這種超長的一格不要整個算進去 */
   if (gameFast) {
     if (gameLite >= 3) return;
-    if (perf.skip > 0) { perf.skip--; return; }
+    if (performance.now() < (perf.skipUntil || 0)) return;
     perf.n++; perf.sum += dt; if (dt > 0.05) perf.hitch = (perf.hitch || 0) + 1;
-    if (perf.n >= 90) {
+    /* 12-16 錯誤紀錄：4 GB 手機開局每秒 4～13 格，以前要數滿 90 格（約 15 秒）才判斷一次，前 45 秒都沒降 → 90 格或滿 2 秒（至少 12 格）就判斷 */
+    if (perf.n >= 90 || perf.sum >= 2 && perf.n >= 12) {
       const avg = perf.sum / perf.n, hitch = perf.hitch || 0; perf.n = 0; perf.sum = 0; perf.hitch = 0;
       if (avg > 0.024 || hitch >= 6) {
         gameLite++; if (gameLite === 1 && renderer.getPixelRatio() <= 1) gameLite = 2;   /* 本來就 1 倍：直接到陰影那一階 */
-        applyGameLite(); perf.skip = 60;   /* 換完解析度、陰影圖的那幾格不算 */
+        if (avg > 0.066 && gameLite < 3) gameLite++;   /* 12-16 每秒不到 15 格：一次降兩階 */
+        applyGameLite(); perf.skipUntil = performance.now() + 1000;   /* 換完解析度、陰影圖的那 1 秒不算（以前 60 格） */
         if (!perf.told) { perf.told = true; toast('畫面有點卡，比賽中先降低畫質', 2400); }
       }
     }
