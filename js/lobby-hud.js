@@ -31,21 +31,22 @@
   const toggle = (cls) => { const on = !body.classList.contains(cls); for (const c of STATES) body.classList.remove(c); if (on) body.classList.add(cls); sync(); };
   const icon = (key, label, svg) => { const b = mk('button', 'hud-btn', `${svg || `<span data-icon="${key}"></span>`}<small>${label}</small>`); b.type = 'button'; b.title = label; return b; };
   // 原本在下方功能列的按鈕直接搬上來（id、功能不變）
-  const take = (id, label) => { const b = $(id); if (!b) return null; b.classList.add('hud-btn'); const ic = b.querySelector('[data-icon]')?.outerHTML || ''; const badge = b.querySelector('.fr-badge'); b.innerHTML = `${ic}<small>${label}</small>`; if (badge) b.appendChild(badge); b.title = label; return b; };
+  const take = (id, label) => { const b = $(id); if (!b) return null; b.classList.add('hud-btn'); const ic = b.querySelector('[data-icon]')?.outerHTML || ''; const badge = b.querySelector('.fr-badge, .mail-unread-badge'); if (badge) badge.classList.add('fr-badge'); b.innerHTML = `${ic}<small>${label}</small>`; if (badge) b.appendChild(badge); b.title = label; return b; };
   const friends = take('friends-open', '好友'), equip = take('equip-open', '球衣'), rank = take('rank-open', '排行');
   const chatBtn = icon('chat', '聊天'); chatBtn.insertAdjacentHTML('beforeend', '<i hidden></i>');
   const players = icon('users', '在線'); players.insertAdjacentHTML('beforeend', '<b id="hud-pc">0</b>');
-  const settings = $('system-settings'); if (settings) { settings.classList.add('hud-btn'); settings.innerHTML = '<span data-icon="settings"></span><small>設定</small>'; settings.title = '設定'; }
+  // 12-16 使用者「把設定放進更多」：上方換成郵件（有未讀直接在圖示上顯示數字），設定留在「更多」裡
+  const mail = take('mail-open', '郵件');
   const FS_SVG = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
   const full = icon('', '全螢幕', FS_SVG);
   const more = icon('', '更多', '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'); more.insertAdjacentHTML('beforeend', '<i hidden></i>');
-  right.append(...[friends, equip, rank, chatBtn, players, settings, full, more].filter(Boolean));
+  right.append(...[friends, equip, rank, chatBtn, players, mail, full, more].filter(Boolean));
   players.addEventListener('click', () => toggle('hud-players'));
   more.addEventListener('click', () => toggle('hud-more'));
 
   // 「更多」：下方功能列整個變成右上角掉下來的小面板（公告、郵件、建議、個人檔案、關於、連線）
   const foot = document.querySelector('footer'), menu = $('more-menu');
-  if (foot) { foot.classList.add('hud-more-panel'); const nav = foot.querySelector('nav'); if (menu && nav) { nav.prepend(...[...menu.children].filter((b) => b.id !== 'system-settings')); }
+  if (foot) { foot.classList.add('hud-more-panel'); const nav = foot.querySelector('nav'); if (menu && nav) { nav.prepend(...menu.children); }
     const status = document.querySelector('header.top .status'); if (status) foot.prepend(status);
     foot.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.id !== 'server-pick') setTimeout(() => { body.classList.remove('hud-more'); sync(); }, 0); }); }
   // 點外面收起名單、更多
@@ -75,7 +76,8 @@
   const pc = $('player-count'), syncCount = () => { const m = (pc?.textContent || '').match(/\d+/); $('hud-pc').textContent = m ? m[0] : '0'; };
   if (pc) new MutationObserver(syncCount).observe(pc, { childList: true, characterData: true, subtree: true }); syncCount();
   const aboutDot = () => { const a = document.getElementById('about-open'); if (!a) return null; let d = document.getElementById('about-dot'); if (!d) { d = document.createElement('i'); d.id = 'about-dot'; d.className = 'about-dot'; d.setAttribute('aria-label', '還沒看過創作想法'); let seen = true; try { seen = localStorage.getItem('po.seen.story') === '1'; } catch (e) { /* ignore */ } d.hidden = seen; a.append(d); } return d; };   // 12-16 使用者「關於遊戲、創作想法亮紅點，提示要看」
-  const badges = [...['mail-unread-badge'].map($), aboutDot()].filter(Boolean), moreDot = more.querySelector('i'), newsDot = document.querySelector('.more-dot');
+  const badges = [aboutDot()].filter(Boolean),   // 郵件已經在上方，不算進「更多」的紅點
+    moreDot = more.querySelector('i'), newsDot = document.querySelector('.more-dot');
   const syncBadge = () => { moreDot.hidden = !badges.some((b) => !b.hidden) && !(newsDot && !newsDot.hidden); };
   for (const b of [...badges, newsDot].filter(Boolean)) new MutationObserver(syncBadge).observe(b, { attributes: true, attributeFilter: ['hidden'] }); syncBadge();
   function sync() { players.classList.toggle('on', body.classList.contains('hud-players')); more.classList.toggle('on', body.classList.contains('hud-more')); }

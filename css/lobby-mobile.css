@@ -376,3 +376,6 @@ html.po-hud-m .is-self .party-label small { color: #FFE9C7 !important; }
 /* 自訂房間：按鈕、房間列表跟大廳同一種斜切（底下不畫 3D，手機省電） */
 html.po-hud-m #custom-page .actions > * { border-radius: 0 !important; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
 html.po-hud-m #custom-page .rooms { background: rgba(10, 18, 34, .82) !important; clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); }
+/* 12-16 郵件搬到上方列：未讀數字貼在圖示右上（原本 #mail-open 的徽章樣式是 id 選擇器，這裡也要用 id 才蓋得過） */
+html.m-touch #mail-open.m-tb-btn { order: 0; }   /* css/lobby-more.css 給更多格子排序用的 order: 9 不要套到上方列 */
+html.m-touch #mail-open.m-tb-btn .mail-unread-badge { position: absolute; top: -4px; right: -4px; min-width: 15px; height: 15px; margin: 0; padding: 0 3px; font-size: 9px; }

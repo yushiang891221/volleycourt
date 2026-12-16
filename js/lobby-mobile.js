@@ -30,8 +30,9 @@
   const icon = (name, label, html) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'm-tb-btn'; b.innerHTML = (name ? `<span data-icon="${name}"></span>` : '<span class="m-burger">☰</span>') + `<small>${label}</small>${html || ''}`; right.appendChild(b); return b; };
   const chat = icon('chat', '聊天', '<i hidden></i>');
   const players = icon('users', '在線', '<b id="m-pc">0</b>');
-  const settings = $('system-settings');
-  if (settings) { settings.classList.add('m-tb-btn'); settings.innerHTML = '<span data-icon="settings"></span><small>設定</small>'; right.appendChild(settings); }
+  // 12-16 使用者「把設定放進更多」：上方換成郵件（未讀數字在圖示上），設定留在「更多」格子裡
+  const mail = $('mail-open');
+  if (mail) { const ic = mail.querySelector('[data-icon]'), badge = $('mail-unread-badge'); mail.classList.add('m-tb-btn'); mail.innerHTML = ''; mail.append(...[ic, Object.assign(document.createElement('small'), { textContent: '郵件' }), badge].filter(Boolean)); mail.title = '系統郵件'; right.appendChild(mail); }
   const more = icon('', '更多', '<i hidden></i>');   // 圖示由 js/lobby.js 晚一步畫上（data-icon），☰ 不用圖示
   chat.addEventListener('click', () => open('m-show-chat'));
   players.addEventListener('click', () => open('m-show-players'));
@@ -52,7 +53,7 @@
   if (msgs) new MutationObserver(() => { if (!isOn('m-show-chat')) dot.hidden = false; }).observe(msgs, { childList: true });
   // 「更多」裡有未讀（好友邀請、系統郵件）：更多鈕亮紅點
   const aboutDot = () => { const a = document.getElementById('about-open'); if (!a) return null; let d = document.getElementById('about-dot'); if (!d) { d = document.createElement('i'); d.id = 'about-dot'; d.className = 'about-dot'; d.setAttribute('aria-label', '還沒看過創作想法'); let seen = true; try { seen = localStorage.getItem('po.seen.story') === '1'; } catch (e) { /* ignore */ } d.hidden = seen; a.append(d); } return d; };   // 12-16 使用者「關於遊戲、創作想法亮紅點，提示要看」
-  const badges = [...['friends-badge', 'mail-unread-badge'].map($), aboutDot()].filter(Boolean), moreDot = more.querySelector('i');
+  const badges = [...['friends-badge'].map($), aboutDot()].filter(Boolean), moreDot = more.querySelector('i');   // 郵件已經在上方，不算進「更多」
   const syncBadge = () => { moreDot.hidden = !badges.some((b) => !b.hidden); };
   for (const b of badges) new MutationObserver(syncBadge).observe(b, { attributes: true, attributeFilter: ['hidden'] }); syncBadge();
 
