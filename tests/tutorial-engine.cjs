@@ -12,6 +12,47 @@ function source(name) {
   }
   throw Error(name);
 }
+// 一行 const 定義（例如 const BLK_HW = 0.55, BLK_UP = 0.1;）：照遊戲原本的寫法抽出來，不要自己抄數字
+function constSource(name) {
+  const start = gym.indexOf('\nconst ' + name + ' = ');
+  assert(start >= 0, name);
+  const lines = gym.slice(start + 1).split('\n');
+  for (let count = 1; count < lines.length; count++) {
+    const body = lines.slice(0, count).join('\n');
+    try { new vm.Script(body); return body; } catch (_) { /* 定義尚未完整。 */ }
+  }
+  throw Error(name);
+}
+// 12-16：TAB 戰績板（src/gym/game/13-z-tab-board.js）打包後夾在教學程式和 AI_GAME 中間，整塊 { ... } 只建畫面（document.createElement）
+//   → 測試沒有 document，抽程式時把這一塊拿掉，前後的遊戲程式照舊
+function withoutTabBoard(code) {
+  const at = code.indexOf("el.id = 'tab-board'");
+  if (at < 0) return code;
+  const start = code.lastIndexOf('\n{\n', at) + 1;
+  assert(start > 0, 'tab-board 區塊開頭');
+  const lines = code.slice(start).split('\n');
+  for (let count = 1; count < lines.length; count++) {
+    const body = lines.slice(0, count).join('\n');
+    try { new vm.Script(body); return code.slice(0, start) + code.slice(start + body.length); } catch (_) { /* 區塊尚未完整。 */ }
+  }
+  throw Error('tab-board 區塊結尾');
+}
+// 12-16：教學程式裡的瞄準箭頭、示範字卡、按鍵發光會碰 document → 給一個什麼都不畫的假 document（只記住掛上去的元素，讓 getElementById 找得到）
+function fakeDocument() {
+  const byId = new Map();
+  const element = (tag) => {
+    const el = { tagName: String(tag).toUpperCase(), id: '', style: {}, dataset: {}, children: [], hidden: false, textContent: '', innerHTML: '',
+      classList: { set: new Set(), add(...a) { a.forEach((x) => this.set.add(x)); }, remove(...a) { a.forEach((x) => this.set.delete(x)); }, contains(x) { return this.set.has(x); }, toggle(x, on) { (on ?? !this.set.has(x)) ? this.set.add(x) : this.set.delete(x); } },
+      setAttribute(k, v) { this[k] = v; }, removeAttribute(k) { delete this[k]; }, addEventListener() {}, removeEventListener() {},
+      append(...kids) { for (const k of kids) { if (typeof k !== 'object') continue; this.children.push(k); k.parentNode = this; if (k.id) byId.set(k.id, k); } },
+      appendChild(k) { this.append(k); return k; },
+      remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((x) => x !== this); this.parentNode = null; if (byId.get(this.id) === this) byId.delete(this.id); },
+      querySelector: () => null, querySelectorAll: () => [], closest: () => null, getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) };
+    return el;
+  };
+  const body = element('body');
+  return { body, createElement: element, getElementById: (id) => byId.get(id) || null, querySelector: () => null, querySelectorAll: () => [] };
+}
 class Vector {
   constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); }
   set(x, y, z) { Object.assign(this, { x, y, z }); return this; }
@@ -26,6 +67,7 @@ class Vector {
   lengthSq() { return this.length() ** 2; }
   distanceTo(p) { return Math.hypot(this.x - p.x, this.y - p.y, this.z - p.z); }
   setLength(n) { return this.multiplyScalar(n / (this.length() || 1)); }
+  clampLength(lo, hi) { const n = this.length(); return n ? this.multiplyScalar(Math.max(lo, Math.min(hi, n)) / n) : this; }
   lerp(p, n) { return this.lerpVectors(this.clone(), p, n); }
   lerpVectors(a, b, n) { return this.copy(a).multiplyScalar(1 - n).addScaledVector(b, n); }
 }
@@ -40,6 +82,7 @@ class Object3D {
   remove(child) { this.children = this.children.filter(x => x !== child); child.parent = null; }
   removeFromParent() { this.parent?.remove(this); }
   rotateOnWorldAxis() {}
+  traverse(fn) { fn(this); for (const child of this.children) child.traverse(fn); }
   computeLineDistances(){}
   getWorldPosition(p) { return p.copy(this.position).add(this.parent?.position || new Vector()); }
 }
@@ -72,22 +115,37 @@ function engine() {
     vbNetRoll: () => 0.5, vbAntenna: noop, $: id => id==='sta'?null:({ hidden: false }),
     applyPose: noop, placeHeld: noop, vmServeOK: () => true, vbServeInside: () => false,
     vbServeZone: noop, collide: (x, z) => [x, z], ballMat: {}, ballHot: {},
-    vbServeAim: () => null, serveVel: () => new Vector(-10, 8, 0)
+    vbServeAim: () => null, serveVel: () => new Vector(-10, 8, 0),
+    // 12-16 補：這幾個檢查壞掉期間遊戲新加的東西（地圖動畫、地板材質設定、手機舉球判斷）；這裡一律當電腦版、沒有地圖動畫
+    mapStep: noop, FLOOR_PO: {}, vbSetPhone: () => false, BALL_OPEN: { on: false, sand: false }, vmRotSet: () => false,
+    funPanK: () => 1,   // 不是道具模式：攔網寬度不放大
+    document: fakeDocument(),
+    CSS2DObject: class extends Object3D { constructor(element) { super(); this.element = element; this.isCSS2DObject = true; } },   // 示範員頭上的「示範」字卡
+    tutGlowPath: () => new Object3D(), tutGlowDrop: (o) => o.removeFromParent(),   // 教學球路光帶：只畫面，不畫
+    vbHitStop: noop,   // 擊中停頓（只有測試站能開的畫面效果）
+    coarse: () => false,   // 電腦（不是觸控螢幕）
+    myLeft: () => false,   // 右撇子
+    vbSpikeShow: noop   // 扣球時速字卡（只畫面）
   };
   c.vbFwd = () => [-Math.sin(walk.yaw), -Math.cos(walk.yaw)];
   vm.createContext(c);
   vm.runInContext(gym.match(/const CAM_SPIKE_MAX = [^;]+;/)[0], c);
   vm.runInContext(gym.match(/const JSV = [^;]+;/)[0], c);
+  for (const name of ['BLK_HW', 'PAN_WORD', 'RUN_JUMP', 'vbPlainJump', 'SPK_KMH', 'RECV_PLAT', 'vbSetReach']) vm.runInContext(constSource(name), c);   /* 攔網寬度、舉球碰得到的距離：用遊戲裡的定義 */
   vm.runInContext('Math.random = (() => { let s = 12345; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();', c);   /* 固定亂數：教練落點每次一樣，測試結果穩定 */
   for (const name of ['toWorldOf', 'toLocalOf', 'courtAt', 'vbCourt', 'solveShot', 'vbPredict', 'vbFloatStep', 'vbPredictFx', 'vbMine', 'vbLaunch',
-    'netFloorHit', 'netBallSound', 'vbNetCourts', 'updateBalls', 'vbJumpVy', 'vbSpikeCamOffset', 'vbClearAir', 'vbJump', 'vbAirStep', 'vbHand', 'vbAttack', 'vbSwingStep', 'vbShotVel',
-    'vbIsSetter', 'vbAtServeLine', 'vbChargeOf', 'vbHitAttack', 'vbReceive', 'vbDive', 'vbRecvStep', 'vbDoReceive', 'vbReceiveTarget', 'vbNext',
+    'vbTiltToCam', 'netFloorHit', 'netBallSound', 'vbNetCourts', 'updateBalls', 'vbJumpVy', 'vbSpikeCamOffset', 'vbClearAir', 'vbApproachFix', 'vbAirSet', 'vbHandX', 'vbJump', 'vbAirStep', 'vbHand', 'vbAttack', 'vbSwingStep', 'vbShotVel',
+    'vbIsSetter', 'vbAtServeLine', 'vbChargeOf', 'vbSpikeScore', 'vbHitAttack', 'vbReceive', 'vbDive', 'vbRecvStep', 'vbRecvHy', 'vbDoReceive', 'vbReceiveTarget', 'vbNext',
     'vbSet', 'vbSetStep', 'vbSpot', 'vbSendSet', 'vbDoSet', 'vbBlockTest', 'vbBlockOutcome', 'vbBlockApply',
-    'staGame', 'staPay', 'staUse', 'staTick', 'staSprint', 'serveVel', 'jumpServePower', 'jumpServeVel', 'grabBall', 'startServe', 'updateServe', 'startJumpServe', 'tossCarry', 'updateJumpServe', 'jumpServeHit', 'serveLaunch']) {
+    'staGame', 'staPay', 'staUse', 'staTick', 'staSprint', 'serveVel', 'jumpServePower', 'jumpServeVel', 'grabBall', 'startServe', 'updateServe', 'startJumpServe', 'tossCarry', 'srvGndHigh', 'updateJumpServe', 'jumpServeHit', 'serveLaunch']) {
     if (name === 'updateBalls') vm.runInContext(require('./engine-for-tests.cjs').engineScript(gym), c);   /* B1：球的物理在 engine/ball.js */
     vm.runInContext(source(name), c);
   }
-  vm.runInContext(gym.slice(gym.indexOf('function tutEv('), gym.indexOf('// ---------------------------------------------------------------- loop', gym.indexOf('function tutEv('))) + '\nthis.coach = TUT_COACH;', c);
+  vm.runInContext(withoutTabBoard(gym.slice(gym.indexOf('function tutEv('), gym.indexOf('// ---------------------------------------------------------------- loop', gym.indexOf('function tutEv(')))) + '\nthis.coach = TUT_COACH;', c);
+  /* 12-09 起每一步先播示範員：照時間播的動畫、跟物理無關 → 播出來就馬上收掉（tests/tut-lowfps.js 也是直接 demoEnd），
+     下一球也不用等示範的時間（示範會把 next 往後延） */
+  const realDemo = c.coach.demo;
+  c.coach.demo = function (...args) { const before = this.next, d = realDemo.apply(this, args); if (this.demoS) { this.demoEnd(true); this.next = before; } return d; };
   c.window.VBTutorial = create({ now: () => time, storage: null, coach: c.coach });
   const api = c.window.VBTutorial;
   function tick(dt = 1 / 60, input = noop) {
@@ -113,4 +171,4 @@ function engine() {
 }
 
 
-module.exports={engine,Vector,source,Object3D};
+module.exports={engine,Vector,source,constSource,Object3D};

@@ -2,7 +2,8 @@
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), assert = require('node:assert/strict');
 const src = fs.readFileSync(path.join(__dirname, '..', 'src/gym/game/11-volley-control.js'), 'utf8').replace(/\r/g, '');
 const fn = (n) => { const i = src.indexOf(`\nfunction ${n}(`); assert(i >= 0, n); const line = src.slice(i + 1, src.indexOf('\n', i + 1)); return line.trimEnd().endsWith('}') && line.split('{').length === line.split('}').length ? line : src.slice(i + 1, src.indexOf('\n}\n', i) + 2); };
-const c = { Math, Set, clamp: (v, a, b) => Math.min(b, Math.max(a, v)), VM: { on: false }, walk: { yaw: 0, pitch: 0 }, vbCourt: () => ({ lx: 5, c: {} }), toWorldOf: (_, x, z) => [x, z], toLocalOf: (_, x, z) => [x, z], vbManualSetJumpers: () => [], vmRotSet: () => false };
+const c = { Math, Set, clamp: (v, a, b) => Math.min(b, Math.max(a, v)), VM: { on: false }, walk: { yaw: 0, pitch: 0 }, vbCourt: () => ({ lx: 5, c: {} }), toWorldOf: (_, x, z) => [x, z], toLocalOf: (_, x, z) => [x, z], vbManualSetJumpers: () => [], vmRotSet: () => false,
+  vbSetPhone: () => false };   // 12-16 手機抬頭角度另外換算（vbSetPhone 是一行 const，fn() 抽不到）：這裡測電腦版
 vm.createContext(c); for (const n of ['vbManualSetShot', 'vbManualSetNeed', 'vbManualSetSpots', 'vbManualSetSteep', 'vbManualSetAssist', 'vbManualSetAim', 'vbManualSetName', 'vbManualSetRoute']) vm.runInContext(fn(n), c);
 const deg = Math.PI / 180, H = 1.95;
 // 照修正後的角度、球速飛：掉到 2.95 m 高的地方、最高點

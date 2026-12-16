@@ -2,7 +2,7 @@ require('./engine-for-tests.cjs').installAi(require('node:vm'));   /* B3：AI �
 const assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
 const path = require('node:path'), root = path.join(__dirname, '..');
 const gym = fs.readFileSync(path.join(root, 'gym.html'), 'utf8');
-const { engine, Vector, source } = require('./tutorial-engine.cjs');
+const { engine, Vector, source, constSource } = require('./tutorial-engine.cjs');
 function preferences(raw) {
   const store = new Map(raw ? [['vb.settings',JSON.stringify(raw)]] : []);
   const c = { window:{},innerWidth:1280,matchMedia:()=>({matches:false}),localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},dispatchEvent(){},CustomEvent:class{} };
@@ -30,6 +30,8 @@ function preferences(raw) {
   assert(!p.bindings.some(([,label])=>label.includes('打短')));
   console.log('PASS keyboard preset, migration, no R/ready conflict, remapping and set-speed persistence');
 }
+// 12-07 使用者：舉球判斷結果（時機、站位）平常不顯示，只有新手教學才跳提示 → 要看提示的測試先假裝在教學中
+const inTutorial=c=>{const t=c.window.VBTutorial;c.window.VBTutorial=Object.create(t,{active:{value:true},view:{value:()=>({...t.view(),section:'set'})}});};   // 舉球那一課
 function fixture() {
   const f=engine(),c=f.c,elements=new Map(),events=[];
   c.$=id=>{if(!elements.has(id))elements.set(id,{hidden:true,style:{},dataset:{},textContent:'',classList:{add(){},remove(){}},querySelector:()=>({hidden:true,style:{}})});return elements.get(id);};
@@ -39,7 +41,8 @@ function fixture() {
   c.tutEv=(type,data)=>events.push({type,data});c.NET.on=false;
   c.walk.x=0;c.walk.z=0;c.walk.yaw=0;c.walk.pitch=.5;c.camera.position.set(0,1.62,0);
   c.coarse=()=>false;c.LOBBY_MODE=false;c.TOUCH={setId:null};c.vbTruePos=b=>b.m.position;c.vbOwnSide=()=>true;c.vmTeamOf=()=>0;c.vmW=(x,z)=>[x,z];c.vm6Front=()=>true;c.NET.peers=new Map();c.VM.team=[['me'],[]];c.VM.ai=new Map();c.thirdTouch=false;c.secondTouch=true;c.vmThird=()=>c.thirdTouch;c.vmSecond=()=>c.secondTouch;c.gameRandom=()=>.99;c.VB_REACH={atk:.5,recv:.95,set:.45};c.VB.setPath=null;c.toastLog=[];c.toast=t=>c.toastLog.push(t);
-  for(const name of ['vbManualSetOn','vbManualSetPhase','vbManualSetJumpers','vbManualSetRoute','vbManualSetOver','vbFacingOverVel','vbManualSetCancel','vbManualSetPrepare','vbManualSetShot','vbManualSetHand','vbManualSetNeed','vbManualSetSpots','vbManualSetAssist','vbManualSetAim','vbManualSetSteep','vbManualSetName','vbManualSetVel','vbManualSetIsRecv','vbManualSetBall','vbManualSetLanding','vbManualSetMove','vbBackLook','vbManualSetRelease','vbManualSetMiss','vbManualSetStep','vbManualSetQuality','vbManualSetHud','vbDoManualSet','vbOverheadTiming','vbOverheadClosest','vbMarkSet','vbPrimaryDown','vbHeldAttack','vbAttack'])vm.runInContext(source(name),c);
+  for(const name of ['vbManualSetOn','vbManualSetPhase','vbManualSetJumpers','vbManualSetRoute','vbManualSetOver','vbFacingOverVel','vbManualSetCancel','vbManualSetPrepare','vbManualSetShot','vbManualSetHand','vbManualSetNeed','vbManualSetSpots','vbManualSetAssist','vbManualSetAim','vbManualSetSteep','vbManualSetName','vbManualSetVel','vbManualSetIsRecv','vbManualSetBall','vbManualSetLanding','vbManualSetMove','vbBackLook','vbManualSetRelease','vbManualSetMiss','vbManualSetStep','vbManualSetQuality','vbManualSetHud','vbDoManualSet','vbOverheadTiming','vbOverheadIsAttack','vbOverheadClosest','vbMarkSet','vbPrimaryDown','vbHeldAttack','vbAttack'])vm.runInContext(source(name),c);
+  vm.runInContext(constSource('OH_ATK_PERFECT'),c);   // 上手接扣球「超級準」的時間（遊戲裡的定義）
   c.vbManualSetPath=()=>{};
   c.sprayDo=()=>{};   // 噴漆（Z）：這裡只測舉球鍵，不畫噴漆
   const listeners={};c.addEventListener=(name,fn)=>(listeners[name]??=[]).push(fn);
@@ -83,7 +86,8 @@ function ballAt(c,dx=0,dy=0,dz=0,vy=-4) {   // 放在手中心旁邊的球
   // 力道越久越大（前 0.1 秒只抬手、0.6 秒到頂就停）、抬頭 20～55 度＝35～75 度（12-06 整段往上挪，看得到球）
   const {c}=fixture(),sp=t=>c.vbManualSetShot(false,t,0,0).speed,an=p=>c.vbManualSetShot(false,0,0,p*deg).angle/deg;
   assert(Math.abs(sp(0)-4.5)<1e-9);assert.equal(sp(.1),sp(0),'hands rise first');assert(Math.abs(sp(.35)-7.5)<1e-9);assert(Math.abs(sp(.6)-10.5)<1e-9);assert.equal(sp(3),sp(.6));
-  for(const [p,a] of [[-20,35],[0,35],[20,35],[37.5,55],[55,75],[63,75]])assert(Math.abs(an(p)-a)<1e-9);
+  // 12-15 a1e2e14（貼網舉 3 號位高球）：抬頭超過 55 度再往上陡，62 度以上＝88 度幾乎直上
+  for(const [p,a] of [[-20,35],[0,35],[20,35],[37.5,55],[55,75],[58.5,81.5],[62,88],[70,88]])assert(Math.abs(an(p)-a)<1e-9,p+' 度');
   assert(Math.abs(c.vbManualSetShot(true,0,1,0).yaw-1-Math.PI)<1e-9);
   // 離 5 公尺、高 0.95 公尺：跟給使用者看的表一樣
   for(const [a,v] of [[40,8],[55,7.8],[70,9.1]])assert(Math.abs(c.vbManualSetNeed(5,.95,a*deg).speed-v)<.07);
@@ -106,17 +110,18 @@ function ballAt(c,dx=0,dy=0,dz=0,vy=-4) {   // 放在手中心旁邊的球
   console.log('PASS bounded assist, untouched angle, rising quick, setter target for overhead receive');
 }
 for(const back of [false,true]) {
-  const f=fixture(),{c}=f;c.vbCourt=()=>null;c.vbManualSetPrepare(back);assert(!c.$('set-charge').hidden);
+  const f=fixture(),{c}=f;c.vbCourt=()=>null;if(back)inTutorial(c);c.vbManualSetPrepare(back);assert(!c.$('set-charge').hidden);
   f.setTime(1350);const b=ballAt(c);c.vbPrimaryDown();assert(c.walk.setAim,'left click does nothing while hands are up');
   assert(c.vbManualSetRelease());c.vbSetStep();assert.equal(c.walk.setAim,null);assert.equal(c.walk.setQ,null);assert.equal(c.$('set-charge').hidden,true);
   assert.equal(Math.sign(b.v.z),back?1:-1,'Q front / E back');assert(Math.abs(b.v.length()-7.5)<1e-6);assert.equal(b.setFault,null);
   assert.equal(f.events.filter(e=>e.type==='set').length,1);c.vbSetStep();assert.equal(f.events.filter(e=>e.type==='set').length,1,'one release produces one contact');
-  assert(c.toastLog.at(-1).includes('時機剛好'));assert(c.toastLog.at(-1).includes('站位很準'));
+  if(back){assert(c.toastLog.at(-1).includes('時機剛好'));assert(c.toastLog.at(-1).includes('站位很準'));}
+  else assert.equal(c.toastLog.length,0,'不在教學中：舉得好不跳提示');
 }
 console.log('PASS actual contact: front/back, power, single touch and feedback');
 {
   // 提早 0.2 秒放開：等球到手才碰；提早太多＝空推；太遠、太晚＝碰不到
-  const run=(setup,after)=>{const f=fixture(),{c}=f;c.vbCourt=()=>null;c.vbManualSetPrepare(false);f.setTime(1600);const b=setup(c);c.vbManualSetRelease();return after(f,c,b);};
+  const run=(setup,after)=>{const f=fixture(),{c}=f;c.vbCourt=()=>null;inTutorial(c);c.vbManualSetPrepare(false);f.setTime(1600);const b=setup(c);c.vbManualSetRelease();return after(f,c,b);};
   run(c=>ballAt(c,0,4*.14+4.9*.14*.14,0,-4),(f,c,b)=>{
     assert(c.walk.setQ);assert(Math.abs(c.walk.setQ.manual.err+.2)<.01);c.vbSetStep();assert.equal(f.events.length,0,'waits for the ball');
     for(let i=0;i<20 && c.walk.setQ;i++){const h=c.VB.ts/60;b.m.position.y+=b.v.y*h-4.9*h*h;b.v.y-=9.8*h;f.setTime(1600+i*16);c.vbSetStep();}
