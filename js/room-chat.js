@@ -16,6 +16,7 @@
   const has = c => c === 'lobby' ? !!window.VBGameLobby?.chat : c === 'room' ? !!api?.online() : team.on;
   const matchOK = () => !!api?.inMatch() && !!api.matchChat?.();
   const chans = () => api?.inMatch() ? (matchOK() && has('room') ? ['room'] : []) : ['lobby', 'room', 'team'].filter(has);
+  const fixCh = () => { const l = chans(); if (l.length && !l.includes(ch)) { ch = l[0]; if (panel) panel.dataset.ch = ch; } };   // 12-17 使用者「雖然看到是隊伍頻道但打字還是送到大廳」：比賽中只剩「隊伍」分頁，但 ch 還停在預設的大廳 → 一律換成畫面上有的分頁
   const coarse = () => matchMedia('(pointer: coarse)').matches;
   const canShow = () => !!api && api.enabled() && api.available() && (!api.inMatch() || matchOK()) && chans().length > 0;
 
@@ -45,6 +46,7 @@
   }
   function drawTabs() {
     if (!tabsEl) return;
+    fixCh();
     const btns = chans().map(c => {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.ch = c; b.className = c === ch ? 'on' : ''; b.textContent = c === 'room' && api.teamOnly?.() ? '隊伍' : NAMES[c];
       if (unread[c]) { const i = document.createElement('i'); i.textContent = unread[c] > 99 ? '99+' : String(unread[c]); b.append(i); }
@@ -79,7 +81,7 @@
     if (!canShow()) return false;
     if (!panel) build();
     opened = true; api.hold(); panel.hidden = false; if (peek) peek.hidden = true; panel.classList.add('typing');
-    pick(has(ch) ? ch : (chans().find(c => unread[c]) || chans()[0]));
+    pick(chans().includes(ch) ? ch : (chans().find(c => unread[c]) || chans()[0]));   // 12-17：比賽中大廳連線還在（has 為真），但分頁只有隊伍 → 看畫面上的分頁
     input.focus(); return true;
   }
   function close() {
@@ -108,6 +110,7 @@
     peek.hidden = false; clearTimeout(peekT); peekT = setTimeout(() => { peek.hidden = true; }, 6000);
   }
   function send() {
+    fixCh();
     const text = clean(input.value, MAX[ch]), now = performance.now();
     if (!text || now - lastSent < 1000) return;
     if (ch === 'room') {
