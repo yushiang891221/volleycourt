@@ -2241,6 +2241,7 @@ function netOnMessage(t, d, from) {
     }
     if (t === 'ball' && d.w !== 'kick') return;
   }
+  if (t === 'hl-skip') { if (VM.on && VM.host) vmHlSkip(from); hlSkipSeen(from); return; }   /* 12-16 精華跳過（09-replay.js、12-match-2v2.js） */
   if (t === 'chat') { RoomChat.receive(d, from); return; }
   if (t === 'room-settings') { if (ROOM) ROOM.receive(d, from); return; }
   if (t === 'ranked-result') { if (from === 'srv' && d && d.list) import('./js/match-result.js').then(mr => mr.setRankedResult?.(d.list[NET.me], d)).catch(() => {}); return; }   /* WEB-030 積分賽加減分 */

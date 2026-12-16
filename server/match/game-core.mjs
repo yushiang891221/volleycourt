@@ -9,7 +9,7 @@ import fs from 'node:fs';
 if (!globalThis.VBMatchSync) { const mod = { exports: {} }; new Function('module', fs.readFileSync(new URL('../../js/match-sync.js', import.meta.url), 'utf8'))(mod); globalThis.VBMatchSync = mod.exports; }
 // 3～5 人制的站位（網頁是另外載入的 js/court-formations.js，會掛在 globalThis.CourtFormations）
 if (!globalThis.CourtFormations) new Function(fs.readFileSync(new URL('../../js/court-formations.js', import.meta.url), 'utf8'))();
-export const STUBS = ["toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vmGradeShow","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","netJumpAnchor","myLeft","peerTossSync","peerTossDraw","avTossHand","tossHandoff","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx","emoHi5Hands","emoShXZ","emoHi5Fp","emoAvOf","moveFxHit"];
+export const STUBS = ["toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vmGradeShow","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","netJumpAnchor","myLeft","peerTossSync","peerTossDraw","avTossHand","tossHandoff","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","hlSkipSeen","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx","emoHi5Hands","emoShXZ","emoHi5Fp","emoAvOf","moveFxHit"];
 // 伺服器上沒有網頁：DOM／畫布一律給「什麼都不做、怎麼用都不會壞」的假物件（three.js 建貼圖時也會用到 document）
 const dummy = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : k === 'then' ? undefined : dummy, apply: () => dummy, construct: () => dummy, set: () => true });
 if (!globalThis.document) globalThis.document = { createElementNS: () => dummy, createElement: () => dummy };
@@ -1432,6 +1432,7 @@ export function createGameCore(S = {}) {
       }
       if (t === 'ball' && d.w !== 'kick') return;
     }
+    if (t === 'hl-skip') { if (VM.on && VM.host) vmHlSkip(from); hlSkipSeen(from); return; }   /* 12-16 精華跳過（09-replay.js、12-match-2v2.js） */
     if (t === 'chat') { RoomChat.receive(d, from); return; }
     if (t === 'room-settings') { if (ROOM) ROOM.receive(d, from); return; }
     if (t === 'ranked-result') { if (from === 'srv' && d && d.list) import('./js/match-result.js').then(mr => mr.setRankedResult?.(d.list[NET.me], d)).catch(() => {}); return; }   /* WEB-030 積分賽加減分 */
@@ -1773,6 +1774,7 @@ export function createGameCore(S = {}) {
   }
   function hlReset(...a) { return S.hlReset ? S.hlReset(...a) : undefined; }
   function hlOnPoint(...a) { return S.hlOnPoint ? S.hlOnPoint(...a) : undefined; }
+  function hlSkipSeen(...a) { return S.hlSkipSeen ? S.hlSkipSeen(...a) : undefined; }
   function hlPanelBtn(...a) { return S.hlPanelBtn ? S.hlPanelBtn(...a) : undefined; }
   const zoneDoors = [], mainDoors = [];
   const coarse = () => matchMedia('(pointer: coarse)').matches;
@@ -2476,10 +2478,17 @@ export function createGameCore(S = {}) {
     else if (r.next === 'nextSet') fn = VM.six ? vm6NextSet : vm2NextSet;
     else if (r.next === 'swap') fn = () => { vm6Swap(); vmSetupServe(); vmSay('決勝局 8 分換場', 'srv', 2200); };
     vmSay(vmPointMsg(win, why), VM.team[win].includes(vmMe()) ? 'gold' : 'warn', 3000);
-    VM.next = { at: VM.t + 3.2, fn };   // 長等待只給第一球；每一分後恢復一般發球節奏
+    VM.next = { at: VM.t + (by ? 9 : 3.2), fn };   // 長等待只給第一球；每一分後恢復一般發球節奏
+    /* 12-16 使用者：有精華的球多等（播到球落地＋第一人稱，約 9 秒），所有真人都按跳過就直接發（vmHlSkip） */
+    VM.hlWait = by ? { next: VM.next, s: new Set() } : null;
     const land = VM.land; VM.land = null;
     vmBroadcast(true, null, { win, why, by, k: byK, sb: tabPack(), ...(land ? { fl: land } : {}) });   // by／k／sb（TAB 戰績板）跟著原本的得分訊息走，不多送訊息
     if (typeof hlOnPoint === 'function') hlOnPoint(win, why, by, byK);
+  }
+  function vmHlSkip(id) {
+    const W = VM.hlWait; if (!VM.on || !VM.host || !W || VM.next !== W.next || !id) return;
+    W.s.add(id); const hum = VM.team.flat().filter((x) => x && !VM.ai.has(x));
+    if (hum.length && hum.every((x) => W.s.has(x))) { W.next.at = Math.min(W.next.at, VM.t + 0.3); VM.hlWait = null; }
   }
   function vm2NextSet() {
     VM.setNo++; VM.sc = [0, 0];

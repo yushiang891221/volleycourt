@@ -360,10 +360,18 @@ function vmPoint(win, why, how, who) {   // who＝犯規的人（不一定是最
   else if (r.next === 'nextSet') fn = VM.six ? vm6NextSet : vm2NextSet;
   else if (r.next === 'swap') fn = () => { vm6Swap(); vmSetupServe(); vmSay('決勝局 8 分換場', 'srv', 2200); };
   vmSay(vmPointMsg(win, why), VM.team[win].includes(vmMe()) ? 'gold' : 'warn', 3000);
-  VM.next = { at: VM.t + 3.2, fn };   // 長等待只給第一球；每一分後恢復一般發球節奏
+  VM.next = { at: VM.t + (by ? 9 : 3.2), fn };   // 長等待只給第一球；每一分後恢復一般發球節奏
+  /* 12-16 使用者：有精華的球多等（播到球落地＋第一人稱，約 9 秒），所有真人都按跳過就直接發（vmHlSkip） */
+  VM.hlWait = by ? { next: VM.next, s: new Set() } : null;
   const land = VM.land; VM.land = null;
   vmBroadcast(true, null, { win, why, by, k: byK, sb: tabPack(), ...(land ? { fl: land } : {}) });   // by／k／sb（TAB 戰績板）跟著原本的得分訊息走，不多送訊息
   if (typeof hlOnPoint === 'function') hlOnPoint(win, why, by, byK);
+}
+// 12-16 精華跳過：主機（伺服器或開房的人）收到「跳過」，所有真人都跳過了就 0.3 秒後擺發球位置
+function vmHlSkip(id) {
+  const W = VM.hlWait; if (!VM.on || !VM.host || !W || VM.next !== W.next || !id) return;
+  W.s.add(id); const hum = VM.team.flat().filter((x) => x && !VM.ai.has(x));
+  if (hum.length && hum.every((x) => W.s.has(x))) { W.next.at = Math.min(W.next.at, VM.t + 0.3); VM.hlWait = null; }
 }
 // 2 對 2 多局：比分歸零，上一局先發球的另一隊先發（決勝局抽籤）；不換場（換場要把真人搬到另一邊，先不做）
 function vm2NextSet() {
