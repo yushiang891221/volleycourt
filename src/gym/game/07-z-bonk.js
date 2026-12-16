@@ -1,5 +1,5 @@
 // 12-16 使用者「死球的時候可以巴隊友頭」：T 輪盤「巴頭 🤚」。只有好玩、不影響比賽（使用者選的：被巴的人照常能動、能接球、不扣體力）
-//   自己走到最近的隊友旁邊（2.5 m 內）→ 一隻手舉起來、往他頭頂拍下去 → 他頭往下點一下、頭上冒 😵、啪一聲；被巴的是自己：畫面晃一下＋提示
+//   自己走到最近的隊友旁邊（2.5 m 內）→ 一隻手舉起來、往他頭頂拍下去 → 他頭往下點一下、頭上冒 😵、啪一聲；被巴的是自己：畫面晃一下（不跳字）
 //   連線：送 emo { e: 'bonk', id: 巴的人, t: 被巴的人 }，每台照自己畫面上兩個人現在的位置畫（跟擊掌一樣），伺服器只轉送
 //   畫面：巴的人 av._bonk＝{ w, p 頭頂那一點, f 手指朝哪, n 掌心朝哪, side 哪隻手 }、被巴的人 av._bonkd＝頭往下點的程度 0～1（js/avatar-real.js bonkOnHand／bonkedHead）
 const BONK = { on: new Map(), R: 2.5, UP: 380, HIT: 470, END: 1250, GAP: 0.47 };   // GAP＝自己兩肩中間離他頭多遠
@@ -59,8 +59,7 @@ function bonkStep() {
     if (!K.hit && ts >= BONK.HIT) {
       K.hit = true;
       emoBubble(K.t, '😵'); sfx('tip', 0.9, hp); vbBurst(hp.clone().add(new THREE.Vector3(0, 0.08, 0)), '#FFD84D', 7, 1.4);
-      if (K.t === me) { vbShake(0.22, 0.05); toast(`${emoName(by)} 巴了你的頭 🤚`, 1500); }
-      else if (by === me) toast(`🤚 巴了 ${emoName(K.t)} 的頭`, 1100);
+      if (K.t === me) vbShake(0.22, 0.05);   // 12-16 使用者「不用跳這個字」：巴到／被巴不跳提示字
     }
     // 被巴的人：0.07 秒點下去、0.6 秒慢慢抬回來
     const hk = ts < BONK.HIT ? 0 : ts < BONK.HIT + 70 ? s((ts - BONK.HIT) / 70) : 1 - s((ts - BONK.HIT - 70) / 600);
