@@ -4,7 +4,7 @@
   const sections = [
     { id: 'move', name: '移動與視角', count: 7, enabled: true },
     { id: 'recv', name: '接球', count: 4, enabled: true },
-    { id: 'set', name: '舉球', count: 5, enabled: true },
+    { id: 'set', name: '舉球', count: 3, enabled: true },
     { id: 'atk', name: '攻擊', count: 4, enabled: true },
     { id: 'serve', name: '發球', count: 4, enabled: true },
     { id: 'block', name: '攔網', count: 2, enabled: true }
@@ -36,11 +36,12 @@
     let seen = new Set(), failures = 0, dived = false, hint = '', skipped = false;
     let menu, panel, button, dots, lastMarkup = '';
     let reps=0, fraction=0, holdTime=0, turnMin=0, turnMax=0, looked=false, sprintSeen=false, repeatAt=0, landedSinceRep=true;
-    const routes=[[[1,'high','4 號位高球']],[[2,'high3','3 號位高球'],[2,'wheelQuick','中間快攻'],[3,'high','2 號位高球']],[[7,'line3','後排 5 號位'],[4,'line3','後排 6 號位'],[5,'line3','後排 1 號位']],[[1,'flat','4 號位快球'],[3,'flat','2 號位快球']]];
+    // 12-16 使用者「把新手教學舉後排的教學拿掉 然後前排就是234位置各舉一個成功這樣就好 後面就讓大家自己摸索了」：只剩 4、3、2 號位各一顆（快攻、後排、快球、第二球吊球都拿掉）
+    const routes=[[[1,'high','4 號位']],[[2,'high3','3 號位']],[[3,'high','2 號位']]];
     // 每種球路怎麼舉（Q／E）：正面的點用 Q；在身後的點可以背對它用 E
     // 手機（2026-12-02 使用者）：操作跟電腦不一樣的步驟用手機的說法；手機做不到的（鎖滑鼠、蹲下、撲球、飄球）直接跳過
     const touch=()=>!!root.document?.body?.classList.contains('touch-ui');
-    const touchSkip=()=>touch() && ({move:[0,5],recv:[3],set:[4]}[section?.id]||[]).includes(step);   // 12-16 手機矮拋就能打飄球：發球四步都要做
+    const touchSkip=()=>touch() && ({move:[0,5],recv:[3]}[section?.id]||[]).includes(step);   // 12-16 手機矮拋就能打飄球：發球四步都要做
     const TOUCH_KEY={sf:'舉',oh:'舉',v:'接',b:'攔',' ':'跳',p:'視角',shift:'搖桿推出圈外'};
     // 2026-12-05 使用者：看板廢話太多 → 只寫要做什麼
     const routeHow=()=>{const w=route()||[],hold=touch()?'按住「舉」拖曳瞄準，':'按住 '+key('sf')+'（背對用 '+key('oh')+'），',name=String(w[2]||'').replace(/(高球|快球)$/,'');
@@ -56,12 +57,11 @@
     const kn=a=>String(key(a)).replace(/<[^>]+>/g,'');
     const PC_CUE=()=>({move:{0:'點畫面|鎖定滑鼠',1:'走進黃圈|各站 1 秒',2:'移動滑鼠|轉一圈',3:'看向黃圈|走進去',4:'按住 '+kn('shift')+'|衝刺跑光體力',5:'黃圈裡|按住 '+kn('crouch')+' 蹲',6:'按 '+kn('p')+'|切換視角'},
       recv:{0:'走到球的|落點圈',1:'低球 '+kn('v')+'|高球 '+kn('sf'),2:'按住 '+kn('crouch')+'＋'+kn('v')+'|接扣球',3:kn('shift')+'＋'+kn('v')+'|撲救'},
-      set:{4:'跳起來按右鍵|吊過網'},
       atk:{0:kn('shift')+' 助跑|'+kn(' ')+' 起跳',1:'空中按住左鍵|放開＝扣球',2:'蓄力條變金色|放開左鍵',3:'空中按右鍵|吊球'},
       serve:{0:'滾輪＝遠近|落點圈移進藍圈',1:'點一下左鍵原地拋|發亮再按左鍵',2:'按住過一半＝高拋|起跳空中打',3:'按住不到一半＝矮拋|起跳空中打'},
       block:{0:'對面扣球時|按 '+kn('b'),1:'起跳後|左右移滑鼠封線'}})[section?.id]?.[step];
-    const cueOf=()=>{ if(!touch()){const c=section?.id==='set'&&step<4?'按住 '+kn('sf')+' 瞄準|'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
-      return section?.id==='set'&&step<4?['set','按住「舉」瞄準|'+String(route()?.[2]||'')]:CUE[section?.id]?.[step]||['',String(instruction()).replace(/<[^>]+>/g,'')]; };
+    const cueOf=()=>{ if(!touch()){const c=section?.id==='set'&&!!routes[step]?'按住 '+kn('sf')+' 瞄準|'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
+      return section?.id==='set'&&!!routes[step]?['set','按住「舉」瞄準|'+String(route()?.[2]||'')]:CUE[section?.id]?.[step]||['',String(instruction()).replace(/<[^>]+>/g,'')]; };
     let cue=null,cueKey='',cueTimer=0;
     function showCue(text,ic,ms=2600,ok=false){
       if(!cue)return; clearTimeout(cueTimer);
@@ -70,7 +70,7 @@
       cueTimer=setTimeout(()=>{cue.className='vb-tut-cue';},ms);
     }
     const route=()=>routes[step]?.[Math.min(routes[step].length-1,reps)];
-    const required=()=>section?.id==='serve' && step===0 ? 2 : section?.id==='move' ? (step===1?3:1) : section?.id==='set' && step<4 ? routes[step].length : section?.id==='recv' && [1,2].includes(step) ? 2 : 1;
+    const required=()=>section?.id==='serve' && step===0 ? 2 : section?.id==='move' ? (step===1?3:1) : section?.id==='set' && routes[step] ? routes[step].length : section?.id==='recv' && [1,2].includes(step) ? 2 : 1;
     const drills = { atk: '攻擊', set: '舉球', block: '攔網', defense: '防守' };
     const drillHints = { atk: '後中 AI 先拋球給舉球手，再舉出指定球種。看一傳到位的時機助跑、起跳扣球。', set: '移動到球下方再舉球。約七成會到舉球區，其餘需要跑動修正。', block: '看對面舉球員把球送給誰，沿網移動，在攻擊手出手時起跳攔網。', defense: '看誰拋球，再看他的身體朝向，移動到直線或斜線上蹲低接球。' };
     const drillHint = () => drillHints[drill] + (drill === 'set' ? ` 按住 ${key('sf')} 正舉（上手接球同一鍵）或 ${key('oh')} 背舉，左右看選方向、抬頭越高球越高；按越久越大力，力道到亮色區塊、球到手上時放開就推出去。拿著球時先按一下拋球，再按住集氣。` : '');
@@ -137,7 +137,7 @@
         block: { 1: '起跳後左右拖曳移手，封直線或斜線。' }
       };
       const goal = ['atk','serve'].includes(section.id) && !(section.id==='atk' && step===0) && !(section.id==='serve' && step===0) ? ' 打進對面藍區。' : section.id==='recv' && [1,2].includes(step) ? ' 傳進藍區。' : '';
-      if(section.id==='set')return step===4 ? '<strong class="vb-tut-route">本球：舉球員第二球側吊</strong>跳起來'+(touch()?'空中輕點「扣」':'按右鍵')+'，把第二球吊過網。' : '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?'（'+(reps+1)+'／'+required()+'）':'')+'</strong>'+routeHow();
+      if(section.id==='set')return '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?'（'+(reps+1)+'／'+required()+'）':'')+'</strong>'+routeHow();
       if (touch() && touchTexts[section.id]?.[step]) return touchTexts[section.id][step] + goal;
       return (texts[section.id]?.[step] || '') + goal;
     }
@@ -280,12 +280,10 @@
       if (section.id === 'set' && name === 'set') {
         const wanted=route();
         // 2026-12-02 使用者：中間快攻舉進去了沒算——快攻只看號位（2 號、不是 3 號位高球），球種代號不一定是 wheelQuick
-        const hl=v=>v==='high'||v==='flat';   // 手機（12-05）：高球、平球不分（抬頭角度很難用手指拖準），號位對就算
-        const hit=w=>w && data.n===w[0] && (data.v===w[1] || w[1]==='wheelQuick' && data.v!=='high3' || hl(w[1]) && hl(data.v));   /* 12-09 使用者：舉進圈了但抬頭角度不同（平／高）就不算 → 電腦也只看號位 */
+        const hit=w=>w && data.n===w[0];   /* 12-16 只剩前排三個號位：舉到那個號位就算（高球、平球、快攻都算） */   /* 12-09 使用者：舉進圈了但抬頭角度不同（平／高）就不算 → 電腦也只看號位 */
         if(hit(wanted))succeed();
-        else hint='這顆要練「'+(wanted?.[2]||'第二球側吊')+'」，請照提示再試一次。';
+        else hint='這顆要舉到「'+(wanted?.[2]||'')+'」，請照提示再試一次。';
       }
-      if(section.id==='set' && step===4 && name==='atk' && data.dump && data.air)succeed();
       if (section.id === 'atk') {
         if (name === 'whiff') hint = '等球發亮、掉到身前上方再放開左鍵，太早揮會打不到。';
         if (step === 0 && name === 'jump' && data.block === false && data.speed >= 2) succeed();

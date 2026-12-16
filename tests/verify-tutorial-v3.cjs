@@ -59,22 +59,15 @@ for(const id of ['atk','serve','block']){
  }
  assert(f.api.progress().done[id]);assert.equal(c.balls.length,0);assert.equal(c.coach.objects.length,0);
 }
-{
- const f=lesson('set',4),c=f.c;let contacts=0;
- c.tutEv=(name,data,b)=>{if(name==='atk'){assert(data.dump&&data.air);contacts++;}if(c.coach.event(name,data,b))f.api.emit(name,data);};
- f.until(()=>f.api.view().phase==='success',()=>{
-  const b=c.coach.ball;if(!b||c.coach.pending||c.coach.settled)return;
-  if(b.v.y<0&&b.m.position.y<4&&!c.walk.air)c.vbJump('attack');
-  if(c.walk.air&&!c.walk.swing&&b.m.position.distanceTo(c.vbHand())<1)c.vbAttack(true,.5);
- },2200);assert.equal(contacts,1);   /* 2026-12-02：側吊一顆 */assert(c.coach.ball.floorHit);f.api.stop();
-}
+// 12-16 舉球教學只剩 4／3／2 號位三步，第二球吊球那步拿掉了
+assert.equal(require('node:fs').readFileSync(require('node:path').join(__dirname,'../js/tutorial.js'),'utf8').match(/id: 'set', name: '舉球', count: (\d+)/)?.[1],'3');
 // Shared action and sprint costs retain 70%, including role discounts.
 {
  const c={VM:{on:false},staCfg:()=>({sprint:21,dive:39,spec:30}),STA_SPEC:{S:['dive']},clamp:(v,a,b)=>Math.max(a,Math.min(b,v))};vm.createContext(c);vm.runInContext(source('staCost'),c);
  assert.equal(c.staCost('sprint','me'),.21);c.VM.on=true;assert(Math.abs(c.staCost('sprint','me')-.147)<1e-9);
  assert(Math.abs(c.staCost('dive','me')-.273)<1e-9);c.VM.six=true;c.VM.role={me:'S'};assert(Math.abs(c.staCost('dive','me')-.1911)<1e-9);
 }
-console.log('PASS tutorial v3: start position, stamina stage, landing-gated targets and misses, all attack/serve/block stages, five combined blocks, setter dump, 30% lower match costs');
+console.log('PASS tutorial v3: start position, stamina stage, landing-gated targets and misses, all attack/serve/block stages, five combined blocks, set lesson 3 steps, 30% lower match costs');
 {
  const f=lesson('recv',2),c=f.c;c.coach.feed();const b=c.coach.ball;
  const goal=c.coach.zone.p;c.walk.yaw=Math.atan2(-(goal.x-c.walk.x),-(goal.z-c.walk.z));
