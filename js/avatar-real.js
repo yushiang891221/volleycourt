@@ -46,8 +46,23 @@ function makeOutline(o, w, mat) {
   const m = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mat || outlineMat(w, true)) : new THREE.Mesh(o.geometry, mat || outlineMat(w, false));
   if (o.isSkinnedMesh) m.bind(o.skeleton, o.bindMatrix);
   m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale);
-  m.frustumCulled = false; o.parent.add(m); m.userData.of = o;
+  m.frustumCulled = false; o.parent.add(m); m.userData.of = o; OL_ALL.add(m);
   return m;
+}
+// 12-16 效能（使用者「更即時更順暢」）：描邊是把整個身體、頭髮、球衣再畫一次（每個人的畫圖量變兩倍）。
+//   實測 2560×1440：3.3 公尺的人描邊佔 3774 個像素，5.7 公尺以外 0 個像素 → 照畫面高度和視角算，描邊比一個像素還細的人就不畫
+//   （門檻用 260 ＝實測「看不到」那一點以下，留餘裕）；本來就藏起來的（例如沒穿鞋）照舊藏
+const OL_ALL = new Set(), OL_P = new THREE.Vector3(); let olN = 0;
+export function olCull(cam, h) {
+  if (!cam || !(h > 0)) return;
+  if (++olN % 600 === 0) for (const m of OL_ALL) { let r = m; while (r.parent) r = r.parent; if (!r.isScene) { m.visible = !!m.userData.of?.visible; OL_ALL.delete(m); } }   // 已經拿掉的人（還原成看得到，之後再放回場上也正常）（離開、換外觀）不再追蹤
+  const lim = h / (260 * Math.tan((cam.fov || 60) * Math.PI / 360));   // 超過這個距離就看不到描邊
+  const cx = cam.matrixWorld.elements[12], cy = cam.matrixWorld.elements[13], cz = cam.matrixWorld.elements[14];
+  for (const m of OL_ALL) {
+    const par = m.parent; if (!par) { OL_ALL.delete(m); continue; }
+    const e = par.matrixWorld.elements; OL_P.set(e[12] - cx, e[13] - cy, e[14] - cz);
+    m.visible = !!m.userData.of?.visible && OL_P.length() < lim;
+  }
 }
 // ---------- 分段做（12-12 使用者：剛開局都很卡、要打幾球才不卡） ----------
 // 開賽一次出現十幾個人，每個人的臉、頭髮、貼圖都要算一次，擠在一起畫面就停。遊戲裡改成排隊：一格最多做 PACE.ms 毫秒，剩下的下一格再做。

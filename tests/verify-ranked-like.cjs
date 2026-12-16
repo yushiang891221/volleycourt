@@ -11,7 +11,8 @@ assert(body.includes('function rankedLike') && src.includes("if (m.t === 'like')
   const L = { sockets: () => [lobbyWs], send: (ws, m) => lobbySent.push([ws.meta.player, m]) };
   const parties = { refresh: (p) => refreshed.push(p) };
   const giveLike = async (m, g, r) => { gave.push([m, g, r]); return 7; };
-  const f = new Function('rankedRooms', 'cast', 'HOST_ID', 'giveLike', 'L', 'parties', body + '; return rankedLike;')(rankedRooms, (set, ws, m) => cast.push(m.d), HOST_ID, giveLike, L, parties);
+  const cached = [], likeCacheSet = (p, n) => cached.push([p, n]);   // 12-16 讚數記 30 分鐘：有人點讚時伺服器直接更新那份
+  const f = new Function('rankedRooms', 'cast', 'HOST_ID', 'giveLike', 'L', 'parties', 'likeCacheSet', body + '; return rankedLike;')(rankedRooms, (set, ws, m) => cast.push(m.d), HOST_ID, giveLike, L, parties, likeCacheSet);
   const rk = { byId: new Map([['a', 'Pa'], ['b', 'Pb'], ['x', 'Px']]), started: 123 };
   rankedRooms.set('R', rk);
   const me = (id) => ({ id });
@@ -22,6 +23,7 @@ assert(body.includes('function rankedLike') && src.includes("if (m.t === 'like')
   assert.deepEqual(cast, [{ from: 'a', to: 'b' }], '告訴房間裡大家誰讚了誰');
   assert.deepEqual(gave, [['R:123', 'Pa', 'Pb']], '用帳號寫進資料庫（場次＝房號＋開賽時間）');
   assert.deepEqual(lobbySent, [['Pb', { k: 'likes', likes: 7 }]], '被讚的人如果在大廳：名條讚數更新');
+  assert.deepEqual(cached, [['Pb', 7]], '讚數快取跟著更新（不用等 30 分鐘）');
   assert.deepEqual(refreshed, ['Pb'], '他的隊友看到的名條也更新');
   f('R', new Set(), me('a'), { to: 'b' }); assert.equal(cast.length, 1, '同一場同一個人只能一次');
   f('R', new Set(), me('a'), { to: 'a' }); assert.equal(cast.length, 1, '不能讚自己');
