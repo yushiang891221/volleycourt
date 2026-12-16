@@ -55,12 +55,11 @@ function rankedStartGuard(court, plan) {
 }
 function roomReady() {
   if (!ROOM) { toast('正在確認房間連線'); return; }
-  if (!ROOM.snapshot.flow.ready.includes(vmMe()) && !roomCourtOf(vmMe())) { toast('走到球場上再按準備'); return; }
   ROOM.toggleReady();
 }
-// 12-15 手機準備鍵改成一直看得到：人還在場邊（不在球場上、也還沒準備）時按鈕寫「先走到球場上」，免得以為按了沒反應
-setInterval(() => { const b = $('room-ready'); if (!b || b.hidden) return; b.classList.toggle('rf-away', !!ROOM && !ROOM.snapshot?.flow?.ready?.includes(vmMe()) && !roomCourtOf(vmMe())); }, 300);
-function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人站在球場上準備'); }
+// 12-17 使用者「不用走上場就可以準備」：拿掉「先走到球場上」（12-15 加的 rf-away）；房間的球場＝館裡第一面排球場
+function roomMainCourt() { const c = state.items.find(i => CAT[i.type].court === 'vb' && i.mode !== 'lines'); return c ? c.id : null; }
+function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人準備'); }
 function roomRulesChanged(rules) {
   VB.ts = 0.7; renderRoomRules();   /* 12-16 全部模式統一 70%（12-16 晚使用者「固定都70%就好」）（房主不能再選球速） */ ROOM_UI?.render(); peerTagsAll();
   mapRoomRule(rules);   /* 12-12 自訂房間房主選的場地（室內／沙灘）：準備、選位時就換好；自己在比賽中不換（mapRoomRule 看 VM.on），比賽中才進來的觀眾也會換對 */
@@ -385,7 +384,7 @@ async function netJoin(room) {
   if (others.length >= NET_MAX) { tx.close(); NET.on = false; NET.tx = null; netStatus(`房間 ${room} 已經滿了（最多 ${NET_MAX} 人）`, 'warn'); return; }
   const used = new Set(others.map((m) => m.c)), color = NET_COLORS.find((c) => !used.has(c)) || NET_COLORS[0];
   NET.color = color;
-  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, sideOf: roomSideOf, keepPlaying: () => netRanked() || VM.on && VM.hostId === 'srv', send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
+  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, mainCourt: roomMainCourt, sideOf: roomSideOf, keepPlaying: () => netRanked() || VM.on && VM.hostId === 'srv', send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
   await tx.enter({ n: NET.name, c: color });
   for (const m of others) netPeer(m.id, m);
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');

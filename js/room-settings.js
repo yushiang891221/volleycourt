@@ -1,7 +1,7 @@
 /* Additional room-settings message only; existing game/presence payloads stay unchanged. */
 (() => {
   'use strict';
-  window.createRoomSettings = ({id, creator=false, preferredHost='', send, changed, speed=.7, count=2, courtOf=()=>null, sideOf=()=>null, keepPlaying=()=>false}) => {   /* keepPlaying()：比賽由伺服器裁判時回 true（房主斷線不結束比賽） */   /* sideOf(id)：站在哪個半場（0＝左隊、1＝右隊、不在場上＝null） */
+  window.createRoomSettings = ({id, creator=false, preferredHost='', send, changed, speed=.7, count=2, courtOf=()=>null, mainCourt=()=>null, sideOf=()=>null, keepPlaying=()=>false}) => {   /* keepPlaying()：比賽由伺服器裁判時回 true（房主斷線不結束比賽） */   /* sideOf(id)：站在哪個半場（0＝左隊、1＝右隊、不在場上＝null） */
     let order=[], settled=false, revision=0, timer, retry, beat=0, tactics='roles', lv=3, to=25, bestOf=1, view='free', fun='none', map='';   // lv＝AI 強度（隊友和對手一樣）、to＝每局分數、bestOf＝局數、view＝比賽中的視角（free 自由、first 只能第一人稱、third 只能第三人稱）
     count = Number.isInteger(count) && count>=1 && count<=6 ? count : 2;
     let flow={phase:'waiting',ready:[],picks:[],court:null,deadline:0,round:0};
@@ -40,7 +40,8 @@
       if(!settled||host()!==id||!order.includes(from))return false;
       if(d.e==='ready' && flow.phase==='waiting'){
         if(flow.ready.includes(from))flow.ready=flow.ready.filter(x=>x!==from);
-        else {const c=courtOf(from);if(!c || flow.ready.length>=count*2 || (flow.ready.length && c!==flow.court))return false;flow.court=c;flow.ready.push(from);}
+        /* 12-17 使用者「準備了然後走下場，結果被踢掉比賽……要改成不用走上場就可以準備」：不在球場上也能準備（用正在準備的那面、或館裡的球場） */
+        else {const c=courtOf(from)||flow.court||mainCourt();if(!c || flow.ready.length>=count*2 || (flow.ready.length && c!==flow.court))return false;flow.court=c;flow.ready.push(from);}
         if(!flow.ready.length)flow.court=null;
       } else if(d.e==='pick' && flow.phase==='pick' && flow.ready.includes(from)){
         if(flow.deadline && Date.now()>=flow.deadline){finishPick();return false;}
@@ -132,7 +133,7 @@
       },
       begin(){
         if(!settled||host()!==id||flow.phase!=='waiting')return false;
-        flow.ready=flow.ready.filter(x=>courtOf(x)===flow.court);
+        flow.ready=flow.ready.filter(x=>order.includes(x));   /* 12-17：準備後走下場也不踢掉（以前只留站在球場上的人）；開賽會把大家移到自己選的位置 */
         if(!flow.ready.length){flow.court=null;commit();return false;}
         flow.phase='pick';flow.picks=Array(count*2).fill(null);delete flow.lock;
         /* 12-11 使用者：每場都要重新選、不要先幫忙排（以前照站的半場先排好＝大家都算選好，有人一點或 15 秒到就直接開打）；

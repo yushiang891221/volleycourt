@@ -1158,9 +1158,6 @@ body:not(.touch-ui) .room-info { padding: 7px 12px; }
 body.touch-ui .walk-ui #room-flow { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 2px) !important; right: auto !important; bottom: auto; max-width: min(52vw, 440px); padding: 4px 5px 4px 10px; gap: 8px; }
 body.touch-ui .walk-ui #room-flow button { min-width: 84px; min-height: 34px; font-size: 13px; padding: 0 10px; }
 body.touch-ui #room-flow #room-ready-list { max-width: 30vw; font-size: 11px; }
-#room-flow #room-ready.rf-away { font-size: 0 !important; opacity: .8; }
-#room-flow #room-ready.rf-away::after { content: '先走到球場上'; font-size: 14px; }
-body.touch-ui #room-flow #room-ready.rf-away::after { font-size: 12px; }
 html.phone-walk .app[data-mode="walk"]:has(#room-flow:not(.rf-off)) .toast { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); }
 
 /* 12-07 使用者：隊友小地圖做好了，輪轉表就不用了；電腦版比賽訊息、評分排到小地圖下面 */
@@ -1611,7 +1608,7 @@ body.tb-edit #vpad button { transition: none !important; }   /* 拖曳時位置�
       <button type="button" class="w-menu" id="w-menu" aria-label="選單" aria-expanded="false"><b></b></button><div class="walk-top" id="walk-top"><button type="button" id="w-host" data-ic="♛" hidden>房主設定</button><button type="button" id="w-list" data-ic="≡">房間玩家<small id="w-list-n"></small></button><button type="button" id="w-settings" data-ic="⚙︎">設定</button><button type="button" id="w-exit" data-ic="⏏︎">回大廳</button></div>
       <div class="room-info"><strong id="room-title">練習模式</strong><p id="room-status">單人練習 · 你是房主</p><details><summary id="room-count">1 / 20 人 · 名單</summary><ul id="room-list"></ul></details></div>
       <div id="room-panel" hidden><label class="room-size">每隊人數 <output id="room-size-value">2 對 2</output><input id="room-size" type="range" min="1" max="6" step="1" value="2"><span id="room-size-note"></span></label><button id="room-close" type="button">完成</button></div>
-      <div id="room-flow"><button id="room-ready" type="button">準備</button> <button id="room-start" type="button" hidden>開始遊戲</button><p id="room-flow-note">走到球場上按準備</p><p id="room-ready-list"></p></div>
+      <div id="room-flow"><button id="room-ready" type="button">準備</button> <button id="room-start" type="button" hidden>開始遊戲</button><p id="room-flow-note">按準備</p><p id="room-ready-list"></p></div>
       <div class="wk-keys" id="wk-keys" aria-label="鍵盤操作配置"><div><span><kbd data-key="sf">Q</kbd><small>上手／正舉</small></span><span><kbd data-key="w">W</kbd><small>前進</small></span><span><kbd data-key="oh">E</kbd><small>背舉</small></span><span><kbd data-key="b">B</kbd><small>攔網</small></span></div><div><span><kbd data-key="a">A</kbd><small>左移</small></span><span><kbd data-key="s">S</kbd><small>後退</small></span><span><kbd data-key="d">D</kbd><small>右移</small></span><span><kbd data-key="interact">F</kbd><small>互動</small></span></div><div><span><kbd data-key="shift">Shift</kbd><small>衝刺</small></span><span><kbd data-key="crouch">Ctrl</kbd><small>蹲下</small></span><span><kbd data-key="v">V</kbd><small>接球</small></span><span><kbd data-key=" ">空白</kbd><small>跳躍</small></span></div><p>左鍵：拿球／扣球／發球區發球<br>舉球：按住 <kbd data-key="sf">Q</kbd>／<kbd data-key="oh">E</kbd>，越久越大力，球到手上放開</p></div>
       <p class="walk-help" id="walk-help"><kbd data-key="w">W</kbd><kbd data-key="a">A</kbd><kbd data-key="s">S</kbd><kbd data-key="d">D</kbd> 移動 · <kbd data-key="shift">Shift</kbd> 衝刺 · <kbd data-key="crouch">Ctrl</kbd> 蹲下<br><kbd data-key="v">V</kbd> 接球 · <kbd data-key="b">B</kbd> 攔網 · <kbd data-key=" ">空白</kbd> 跳躍<br>按住 <kbd data-key="sf">Q</kbd> 正舉／上手接球、<kbd data-key="oh">E</kbd> 背舉：按越久越大力，球到手上時放開<br>左鍵：空手拿球（練習）／攻擊來球；持球扣出；站在底線後的發球區才發球<br>右鍵：吊球／發球區飄球 · <kbd data-key="interact">F</kbd> 場景互動 · <kbd data-key="f">X</kbd> 拋給隊友<br><kbd data-key="p">P</kbd> 切換視角 · <kbd data-key="ready">H</kbd> 準備 · Enter 聊天<br>Esc 放開滑鼠；右上角 ⚙ 可查看與調整鍵位</p>
       <div class="wk-cross" id="wk-cross" aria-hidden="true"></div>
@@ -10213,12 +10210,11 @@ function rankedStartGuard(court, plan) {
 }
 function roomReady() {
   if (!ROOM) { toast('正在確認房間連線'); return; }
-  if (!ROOM.snapshot.flow.ready.includes(vmMe()) && !roomCourtOf(vmMe())) { toast('走到球場上再按準備'); return; }
   ROOM.toggleReady();
 }
-// 12-15 手機準備鍵改成一直看得到：人還在場邊（不在球場上、也還沒準備）時按鈕寫「先走到球場上」，免得以為按了沒反應
-setInterval(() => { const b = $('room-ready'); if (!b || b.hidden) return; b.classList.toggle('rf-away', !!ROOM && !ROOM.snapshot?.flow?.ready?.includes(vmMe()) && !roomCourtOf(vmMe())); }, 300);
-function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人站在球場上準備'); }
+// 12-17 使用者「不用走上場就可以準備」：拿掉「先走到球場上」（12-15 加的 rf-away）；房間的球場＝館裡第一面排球場
+function roomMainCourt() { const c = state.items.find(i => CAT[i.type].court === 'vb' && i.mode !== 'lines'); return c ? c.id : null; }
+function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人準備'); }
 function roomRulesChanged(rules) {
   VB.ts = 0.7; renderRoomRules();   /* 12-16 全部模式統一 70%（12-16 晚使用者「固定都70%就好」）（房主不能再選球速） */ ROOM_UI?.render(); peerTagsAll();
   mapRoomRule(rules);   /* 12-12 自訂房間房主選的場地（室內／沙灘）：準備、選位時就換好；自己在比賽中不換（mapRoomRule 看 VM.on），比賽中才進來的觀眾也會換對 */
@@ -10543,7 +10539,7 @@ async function netJoin(room) {
   if (others.length >= NET_MAX) { tx.close(); NET.on = false; NET.tx = null; netStatus(`房間 ${room} 已經滿了（最多 ${NET_MAX} 人）`, 'warn'); return; }
   const used = new Set(others.map((m) => m.c)), color = NET_COLORS.find((c) => !used.has(c)) || NET_COLORS[0];
   NET.color = color;
-  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, sideOf: roomSideOf, keepPlaying: () => netRanked() || VM.on && VM.hostId === 'srv', send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
+  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, mainCourt: roomMainCourt, sideOf: roomSideOf, keepPlaying: () => netRanked() || VM.on && VM.hostId === 'srv', send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
   await tx.enter({ n: NET.name, c: color });
   for (const m of others) netPeer(m.id, m);
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
@@ -23196,7 +23192,7 @@ function aiEngine() { return AI_ENGINE || (AI_ENGINE = createAi(AI_GAME)); }
 // ---------------------------------------------------------------- loop
 ROOM_UI = createRoomFlowUI({getRoom:()=>ROOM,me:vmMe,name:id=>id===vmMe()?(NET.name || VBSettings.values.nickname || '你'):NET.peers.get(id)?.n || '球友',release:()=>{unlockMouse();walk.keys.clear();},ready:roomReady,start:roomStart});
 if (new URLSearchParams(location.search).has('practice')) {
-  ROOM = createRoomSettings({id:'me',creator:true,count:roomDefaultCount(),courtOf:roomCourtOf,sideOf:roomSideOf,send:()=>{},changed:r=>{roomViewChanged(r);roomRulesChanged(r);}}); ROOM.start();
+  ROOM = createRoomSettings({id:'me',creator:true,count:roomDefaultCount(),courtOf:roomCourtOf,mainCourt:roomMainCourt,sideOf:roomSideOf,send:()=>{},changed:r=>{roomViewChanged(r);roomRulesChanged(r);}}); ROOM.start();
   const tutorialScript = document.createElement('script');
   tutorialScript.src = 'js/tutorial.js';
   tutorialScript.onload = () => {

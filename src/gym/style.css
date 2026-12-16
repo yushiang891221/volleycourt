@@ -1049,9 +1049,6 @@ body:not(.touch-ui) .room-info { padding: 7px 12px; }
 body.touch-ui .walk-ui #room-flow { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 2px) !important; right: auto !important; bottom: auto; max-width: min(52vw, 440px); padding: 4px 5px 4px 10px; gap: 8px; }
 body.touch-ui .walk-ui #room-flow button { min-width: 84px; min-height: 34px; font-size: 13px; padding: 0 10px; }
 body.touch-ui #room-flow #room-ready-list { max-width: 30vw; font-size: 11px; }
-#room-flow #room-ready.rf-away { font-size: 0 !important; opacity: .8; }
-#room-flow #room-ready.rf-away::after { content: '先走到球場上'; font-size: 14px; }
-body.touch-ui #room-flow #room-ready.rf-away::after { font-size: 12px; }
 html.phone-walk .app[data-mode="walk"]:has(#room-flow:not(.rf-off)) .toast { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); }
 
 /* 12-07 使用者：隊友小地圖做好了，輪轉表就不用了；電腦版比賽訊息、評分排到小地圖下面 */
