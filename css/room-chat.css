@@ -23,7 +23,7 @@
 .rc-in input { flex:1; min-width:0; margin:0; padding:7px 10px; border:1.5px solid #5FD3C5; border-radius:6px; background:#081229; color:#fff; font:inherit; }
 .walk-ui .rc-in button { min-height:0; padding:0 14px; border:2px solid #101723 !important; border-radius:6px; background:#FFB81C !important; color:#101723 !important; font:900 13px 'Noto Sans TC', sans-serif; cursor:pointer; }
 .room-chat-bubble { max-width:240px; padding:6px 10px; border-radius:12px; background:rgba(248,251,255,.94); color:#142236; font-size:14px; white-space:normal; overflow-wrap:anywhere; text-align:center; }
-/* 手機：左上 💬（比賽中藏起來）；打開時聊天框佔左邊、上下拉滿 */
+/* 手機：左上 💬（積分賽比賽中藏起來；自訂房比賽中有隊友小地圖時貼在地圖右邊，見 17-touch.js）；打開時聊天框佔左邊、上下拉滿 */
 .walk-ui > .rc-fab { position:absolute; left:max(12px, calc(env(safe-area-inset-left, 0px) + 8px)); top:max(10px, env(safe-area-inset-top, 0px)); z-index:30; display:grid; place-items:center;
   width:42px; height:42px; min-height:0; padding:0; border-radius:50%; background:rgba(11,27,58,.85); border:2px solid #FFF4DF; font-size:19px; line-height:1; pointer-events:auto; }
 .walk-ui > .rc-fab[hidden] { display:none; }
@@ -38,3 +38,9 @@
 /* 12-11 管理員留言（伺服器標 gm）：顯眼 */
 .room-chat-line.gm { background:#FFB81C; color:#0B1B3A; font-weight:800; border-radius:6px; padding:3px 7px; margin:2px 0; }
 .room-chat[data-ch] .room-chat-line.gm b { color:#0B1B3A; }
+/* 12-16 自訂房比賽中：聊天框沒開時，新訊息在左下顯示 6 秒（js/room-chat.js peekShow），不擋點擊 */
+.walk-ui > .rc-peek { position:absolute; left:16px; bottom:96px; max-width:min(380px, 42vw); z-index:29; pointer-events:none; display:flex; flex-direction:column; gap:3px; font:13px/1.45 'Noto Sans TC', sans-serif; color:#FFF4DF; }
+.walk-ui > .rc-peek[hidden] { display:none; }
+.rc-peek p { margin:0; padding:3px 9px; border-radius:6px; background:rgba(11,27,58,.72); overflow-wrap:anywhere; align-self:flex-start; }
+.rc-peek b { margin-right:6px; color:#FFB81C; font-weight:800; }
+@media (pointer:coarse) { .walk-ui > .rc-peek { left:50%; bottom:auto; top:max(54px, calc(env(safe-area-inset-top, 0px) + 50px)); transform:translateX(-50%); max-width:52vw; font-size:12px; align-items:center; } .rc-peek p { align-self:center; } }

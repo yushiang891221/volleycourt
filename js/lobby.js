@@ -187,6 +187,22 @@ function renderRooms(){
   card.addEventListener('click',()=>{if(demo&&!connected)return notify('這是示範房間');if(r.locked){selectedRoom=r.no;$('join-password').value='';$('password-dialog').showModal();}else send({k:'join',no:r.no});});target.append(card);
  }
 }
+// 12-16 使用者「組隊的話會有組隊訊息框可以講，結束隊伍就是對話清空」：留言板頻道多一個「隊伍頻道」（有隊友才出現），
+//   用組隊連線的 party-walk 轉給隊友（伺服器原本就會轉，台北不用換）；只存在這個分頁，換隊伍／離開隊伍就清空
+const partyChat=(()=>{let pid=null,log=[],last=0;const sel=()=>$('chat').querySelector('select');
+ const on=()=>{const p=window.VBPartyBridge?.party;return !!(p&&p.id&&(p.members||[]).length>1);};
+ const nameOf=id=>{const p=window.VBPartyBridge?.party;return (p?.members||[]).find(x=>x.id===id)?.name||'隊友';};
+ const line=m=>{const p=document.createElement('p');p.className='chat-line party'+(m.mine?' self':'');p.textContent=`[隊伍] ${m.mine?'你':m.n}：${m.t}`;return p;};
+ const trim=()=>{const lines=$('messages').querySelectorAll('.chat-line');if(lines.length>50)lines[0].remove();$('messages').scrollTop=$('messages').scrollHeight;};
+ const opt=()=>{const s=sel();if(!s)return;let o=s.querySelector('option[value=party]');if(on()&&!o){s.querySelector('option:not([value])')?.setAttribute('value','lobby');o=document.createElement('option');o.value='party';o.textContent='隊伍頻道';s.append(o);s.value='party';}else if(!on()&&o){o.remove();s.value='lobby';}};
+ const clear=()=>{log=[];$('messages').querySelectorAll('.chat-line.party').forEach(p=>p.remove());};
+ const add=m=>{log.push(m);if(log.length>50)log.shift();$('messages').append(line(m));trim();};
+ return{on,
+  send(t){const now=Date.now();if(now-last<1000){notify('每秒最多發送一則');return false;}t=[...t].slice(0,120).join('');if(!window.VBPartyBridge.send({k:'party-walk',t:'pchat',d:{t}}))return notify('還沒連上，請稍後再試'),false;last=now;add({n:'你',t,mine:true});return true;},
+  recv(m){if(m.k==='party'){const id=m.id||null;if(id!==pid){pid=id;clear();}opt();return;}
+   if(m.t!=='pchat'||!on()||typeof m.d?.t!=='string')return;const t=[...m.d.t.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g,'').trim()].slice(0,120).join('');if(!t)return;
+   const mask=window.VBProfanity?.maskText||(s=>s);add({n:mask(nameOf(m.id)),t:mask(t)});if(sound)ding();},
+  redraw(){log.forEach(m=>$('messages').append(line(m)));trim();}};})();
 function appendChat(c,play=false){
  const bad=globalThis.VBProfanity;if(bad)c={...c,name:bad.maskText(c.name),text:bad.maskText(c.text)};   /* 12-11 髒話打星號（js/profanity.js） */
  if(c.lfg)return lfgLine(c,play);
@@ -275,8 +291,9 @@ function connectLobby(){if(client)return;startAccountList();client=VBLobby.conne
  if(m.k==='party')window.VBPartyBridge.party=m;
  if(m.k==='state'){window.VBPartyBridge.dm=!!m.dm;lfgButton(!!m.lfg);}
  if(m.k==='dm-new')dispatchEvent(new CustomEvent('vb-dm',{detail:m}));   // 12-16 好友傳私訊來了（台北通知，js/friends.js 收）
+ if(m.k==='party'||m.k==='party-walk')partyChat.recv(m);
  if(m.k==='party'||m.k.startsWith('party-'))dispatchEvent(new CustomEvent('vb-party-message',{detail:m}));
- if(m.k==='state'){rooms=m.rooms;trackRooms(rooms,true);players=m.players;$('messages').querySelectorAll('.chat-line').forEach(p=>p.remove());m.chats.forEach(c=>appendChat(c));renderRooms();renderPlayers();}
+ if(m.k==='state'){rooms=m.rooms;trackRooms(rooms,true);players=m.players;$('messages').querySelectorAll('.chat-line').forEach(p=>p.remove());m.chats.forEach(c=>appendChat(c));partyChat.redraw();renderRooms();renderPlayers();}
  if(m.k==='rooms'){rooms=m.rooms;trackRooms(rooms);renderRooms();}if(m.k==='players'){players=m.players;renderPlayers();}
  if(m.k==='chat')appendChat(m.chat,true);if(m.k==='error')notify(m.reason);if(m.k==='joined')enter(m);
 }});}
@@ -346,7 +363,7 @@ $('practice').addEventListener('click',()=>enterPractice());
 $('quick').addEventListener('click',()=>send({k:'quick',mode:$('filter').value}));
 document.querySelectorAll('[data-soon]').forEach(b=>b.addEventListener('click',()=>notify(`${b.textContent.trim()}：即將開放`)));
 $('sound').addEventListener('click',()=>{sound=!sound;const b=$('sound');b.setAttribute('aria-pressed',String(sound));b.innerHTML=icon(sound?'sound':'mute');b.title=sound?'關閉留言音效':'開啟留言音效';b.setAttribute('aria-label',b.title);});
-$('chat').addEventListener('submit',e=>{e.preventDefault();const text=$('message').value.trim();if(text&&client&&client.send({k:'chat',text}))$('message').value='';else if(text)notify('大廳尚未連線，請稍後再試');});
+$('chat').addEventListener('submit',e=>{e.preventDefault();const text=$('message').value.trim();if(text&&partyChat.on()&&$('chat').querySelector('select').value==='party'){if(partyChat.send(text))$('message').value='';return;}if(text&&client&&client.send({k:'chat',text}))$('message').value='';else if(text)notify('大廳尚未連線，請稍後再試');});
 addEventListener('pagehide',()=>client?.close());renderRooms();renderPlayers();
 
 // WEB-027B：收合時由 CSS 顯示最新一則，保留原訊息及表單。

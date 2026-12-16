@@ -64,7 +64,9 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   ebtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   // 12-16 使用者「左上角 icon 會導致小地圖被擋住，放在地圖的右邊、不要用圖、寫炫技」：有隊友小地圖時貼在地圖右邊、跟地圖上緣對齊
   setInterval(() => { if (ebtn.hidden) return; const m = document.getElementById('team-map'), r = m && !m.hidden && m.offsetParent ? m.getBoundingClientRect() : null;
-    const l = r ? Math.round(r.right + 8) + 'px' : '', tp = r ? Math.round(r.top) + 'px' : ''; if (ebtn.style.left !== l) ebtn.style.left = l; if (ebtn.style.top !== tp) ebtn.style.top = tp; }, 400);
+    const fab = document.querySelector('.walk-ui > .rc-fab'), fo = !!(fab && !fab.hidden);   /* 12-16 自訂房比賽中 💬 也會出現：有地圖時 💬 貼地圖右邊、炫技在它下面 */
+    const l = r ? Math.round(r.right + 8) + 'px' : '', tp = r ? Math.round(r.top + (fo ? 52 : 0)) + 'px' : ''; if (ebtn.style.left !== l) ebtn.style.left = l; if (ebtn.style.top !== tp) ebtn.style.top = tp;
+    if (fab) { const fl = r ? l : '', ft = r ? Math.round(r.top) + 'px' : ''; if (fab.style.left !== fl) fab.style.left = fl; if (fab.style.top !== ft) fab.style.top = ft; } }, 400);
   ebtn.addEventListener('click', (e) => { e.stopPropagation(); if (EMO.menu) { emoMenuClose(false); return; } emoMenuOpen(); if (!EMO.menu) toast('現在不能炫技', 1200); });
   document.addEventListener('pointerdown', (e) => {
     if (!EMO.menu || !document.body.classList.contains('touch-ui') || (e.target.closest && e.target.closest('#temo'))) return;

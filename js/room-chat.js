@@ -2,10 +2,11 @@
 // 遊戲裡的聊天：大廳／房間／球隊三個頻道（12-10 使用者）
 //   電腦：平常完全不顯示，按 Enter 才跳出來（Tab 換頻道、Enter 送出、Esc 收起）；手機：左上 💬 鈕點開
 //   比賽中（VM.on）整個不顯示；房間的人說話照樣頭上冒泡泡
+//   12-16 使用者「自訂的時候比賽中也可以打字，但是不會顯示泡泡框，就是顯示在房間那裡」：自訂房比賽中（api.matchChat）只開房間頻道、不冒泡泡；聊天框沒開時新訊息在角落顯示 6 秒（.rc-peek）
 //   大廳＝js/game-lobby.js 原本就連著的大廳連線；房間＝房間連線；球隊＝Supabase team_chat（打開球隊分頁 3 秒抓一次，平常 60 秒看有沒有新的）
 (() => {
   'use strict';
-  let api, panel, tabsEl, log, input, fab, opened = false, lastSent = -Infinity, ch = 'lobby', tick = 0;
+  let api, panel, tabsEl, log, input, fab, peek, peekT = 0, opened = false, lastSent = -Infinity, ch = 'lobby', tick = 0;
   const swallowed = new Set();
   const NAMES = { lobby: '大廳', room: '房間', team: '球隊' }, MAX = { lobby: 100, room: 60, team: 100 };
   const box = { lobby: [], room: [], team: [] }, unread = { lobby: 0, room: 0, team: 0 };
@@ -13,9 +14,10 @@
   const bad = s => (window.VBProfanity ? window.VBProfanity.maskText(s) : s);   // 12-11 髒話打星號（js/profanity.js）：收到的都過一次，改自己網頁也繞不過別人的畫面
   const clean = (value, n = 60) => typeof value === 'string' ? [...value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, '').trim()].slice(0, n).join('') : '';
   const has = c => c === 'lobby' ? !!window.VBGameLobby?.chat : c === 'room' ? !!api?.online() : team.on;
-  const chans = () => ['lobby', 'room', 'team'].filter(has);
+  const matchOK = () => !!api?.inMatch() && !!api.matchChat?.();
+  const chans = () => api?.inMatch() ? (matchOK() && has('room') ? ['room'] : []) : ['lobby', 'room', 'team'].filter(has);
   const coarse = () => matchMedia('(pointer: coarse)').matches;
-  const canShow = () => !!api && api.enabled() && api.available() && !api.inMatch() && chans().length > 0;
+  const canShow = () => !!api && api.enabled() && api.available() && (!api.inMatch() || matchOK()) && chans().length > 0;
 
   function build() {
     panel = document.createElement('section'); panel.className = 'room-chat'; panel.hidden = true;
@@ -38,7 +40,8 @@
     fab.setAttribute('aria-label', '聊天'); fab.textContent = '💬';
     const dot = document.createElement('i'); dot.hidden = true; fab.append(dot);
     fab.addEventListener('click', () => open());
-    api.mount().append(panel, fab);
+    peek = document.createElement('div'); peek.className = 'rc-peek'; peek.hidden = true; peek.setAttribute('aria-hidden', 'true');
+    api.mount().append(panel, fab, peek);
   }
   function drawTabs() {
     if (!tabsEl) return;
@@ -75,7 +78,7 @@
   function open() {
     if (!canShow()) return false;
     if (!panel) build();
-    opened = true; api.hold(); panel.hidden = false; panel.classList.add('typing');
+    opened = true; api.hold(); panel.hidden = false; if (peek) peek.hidden = true; panel.classList.add('typing');
     pick(has(ch) ? ch : (chans().find(c => unread[c]) || chans()[0]));
     input.focus(); return true;
   }
@@ -96,7 +99,12 @@
     if (!text) return;
     if (!panel) build();
     add('room', { name, text, mine: from === api.identity().id });
-    api.bubble(from, text);
+    if (!api.inMatch()) api.bubble(from, text); else if (!opened) peekShow();
+  }
+  function peekShow() {   // 比賽中聊天框沒開：最近 3 則在角落顯示 6 秒，不擋點擊
+    if (!peek) return;
+    peek.replaceChildren(...box.room.slice(-3).map(m => { const p = document.createElement('p'); const b = document.createElement('b'); b.textContent = m.mine ? '你' : m.name; p.append(b, document.createTextNode(m.text)); return p; }));
+    peek.hidden = false; clearTimeout(peekT); peekT = setTimeout(() => { peek.hidden = true; }, 6000);
   }
   function send() {
     const text = clean(input.value, MAX[ch]), now = performance.now();
@@ -179,7 +187,7 @@
       setTimeout(checkTeam, 4000);   // 進場先讓畫面載完再問球隊
     },
     receive, close,
-    reset() { close(); box.room = []; unread.room = 0; if (!has(ch)) ch = 'lobby'; drawTabs(); drawFab(); },
+    reset() { close(); if (peek) peek.hidden = true; box.room = []; unread.room = 0; if (!has(ch)) ch = 'lobby'; drawTabs(); drawFab(); },
     get isOpen() { return opened; }
   };
 })();

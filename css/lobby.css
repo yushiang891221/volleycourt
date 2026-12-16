@@ -434,3 +434,4 @@ html.m-touch .room-alert .ra-go { font-size: 13px; padding: 6px 12px; }
 .chat form .lfg-post { flex: none; background: #17B3A3; color: #FFF8EC; border: 0; border-radius: 6px; font-weight: 900; white-space: nowrap; cursor: pointer; }
 .chat form .lfg-post:hover { filter: brightness(1.08); }
 .chat-line.room-open.lfg { color: #5EE0C8; }
+.chat-line.party { color: #8FD3FF; }   /* 12-16 隊伍頻道（js/lobby.js partyChat） */
