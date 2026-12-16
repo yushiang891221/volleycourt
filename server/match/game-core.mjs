@@ -1061,15 +1061,17 @@ export function createGameCore(S = {}) {
   }
   function emoHi5Ok() { return !VM.on || VM.phase === 'dead' || VM.phase === 'over' || (VM.phase === 'serve' && performance.now() < VM.whT - 300); }
   function emoHold(key) {
-    let busy = false; for (const H of EMO.hi5.values()) if (H.stage !== 'off' && H.team !== 'all' && H.members.size) { busy = true; break; }
+    let busy = false; for (const H of EMO.hi5.values()) if (H.stage !== 'off' && (H.team === 0 || H.team === 1) && H.members.size) { busy = true; break; }
     if (!busy) return false;
     const now = performance.now(); if (EMO.holdK !== key) { EMO.holdK = key; EMO.hold0 = now; }
     return now - EMO.hold0 < 6000;
   }
   function emoAiPlan(H) {
     if (H.team === 'all' || !emoHi5Ok()) return;
+    /* 12-17 正式站錯誤紀錄「VM.team[H.team] is not iterable」（自訂房 4v4）：不在場上的人（隊伍 -1）或舊版沒帶隊伍的擊掌 → 沒有電腦隊友要過來，直接略過 */
+    const T = VM.team[H.team]; if (!Array.isArray(T)) return;
     const c = emoPos(H.by); if (!c) return;
-    for (const id of VM.team[H.team]) { if (!VM.ai.has(id) || id === H.by || (VM.phase === 'serve' && id === vmServer())) continue; const p = emoPos(id); if (p && emoD(p, c) <= 9 && fxRandom() < 0.92) H.plan.push({ id, at: H.t0 + 150 + fxRandom() * 450 }); }
+    for (const id of T) { if (!VM.ai.has(id) || id === H.by || (VM.phase === 'serve' && id === vmServer())) continue; const p = emoPos(id); if (p && emoD(p, c) <= 9 && fxRandom() < 0.92) H.plan.push({ id, at: H.t0 + 150 + fxRandom() * 450 }); }
   }
   function emoPos(id) {
     if (id === vmMe()) return new THREE.Vector3(walk.x, 2.1, walk.z);
