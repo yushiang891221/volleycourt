@@ -1647,7 +1647,10 @@ function vbManualSetAssist(p, shot, recv = false) {
   const fix = vbManualSetAim(p, high ? { ...shot, angle: top } : shot, recv); fix.angle = shot.angle;
   if (fix.hit && high) fix.angle = top;
   if (S && !high && !fix.hit) fix.up = S.s.name;   // 近的點力道太大：提示再抬高一點就能舉直的
-  if (!S || !high || (fix.spot && fix.spot.id) || (fix.hit && fix.spot.name !== S.s.name && shot.angle < 80 * Math.PI / 180)) return fix;   // 隊友已經跳起來的快攻、原本就打得到的球照舊
+  // 12-16 使用者（電腦）「現在舉球很難舉到前排」：電腦上看著頭上的球按舉常常抬頭超過 58 度，以前一律改成直直舉給近的點 → 4 號位舉不出去。
+  //   改成：舉得到別的攻擊點就照舊（75 度出手往那裡送）；這個方向別的點力道差不多（±30% 內，只是沒抓準）也照以前舉過去；離每個點的力道都差很多才舉直給近的點
+  const over = fix.bands.every((b) => b.name === S?.s.name || Math.abs(shot.speed / b.speed - 1) > 0.3);
+  if (!S || !high || (fix.spot && fix.spot.id) || (fix.hit && fix.spot.name !== S.s.name) || !over) return fix;   // 隊友已經跳起來的快攻、原本就打得到的球照舊
   const band = { name: S.s.name, speed: shot.speed, lo: (vbManualSetNeed(Math.max(0.3, Math.hypot(S.s.x - p.x, S.s.z - p.z)), S.s.y - p.y, top)?.speed || 5) * 0.95, hi: 10.5 };
   return { yaw: S.yaw, speed: shot.speed, angle: S.angle, spot: S.s, dy: 0, dv: 0, low: false, lv: 0.15, hit: true, steep: true, bands: [band, ...fix.bands.filter((b) => b.name !== S.s.name)] };
 }
