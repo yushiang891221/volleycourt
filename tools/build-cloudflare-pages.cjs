@@ -151,6 +151,24 @@ console.log(`CSP 指紋：${cspPages} 頁、${cspScripts} 段程式`);
   console.log('比賽頁版本：' + ver);
 }
 
+// 12-16 程式清單：sw.js 打開頁面時只抓這一個檔，對照每個 js／css／engine 檔的指紋，一樣就用玩家裝置上存著的
+//   （以前每個檔都問一次「有沒有改」，大廳約 100 次、球館約 56 次，網路偶爾停 2～3 秒就整頁跟著等）。
+//   要放在所有改 js 的步驟（錯誤紀錄版本號等）後面；js/vendor 路徑帶版本號、本來就永久快取，不列
+{
+  const files = {};
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name), rel = '/' + path.relative(output, p).split(path.sep).join('/');
+      if (e.isDirectory()) { if (rel !== '/js/vendor') walk(p); }
+      else if (/\.(m?js|css)$/.test(e.name)) files[rel] = crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex').slice(0, 16);
+    }
+  };
+  for (const d of ['js', 'css', 'engine']) walk(path.join(output, d));
+  for (const d of ['js', 'css', 'engine']) if (!Object.keys(files).some((k) => k.startsWith('/' + d + '/'))) throw new Error('程式清單沒有 ' + d + ' 的檔案');
+  fs.writeFileSync(path.join(output, 'code-ver.json'), JSON.stringify({ files }));
+  console.log('程式清單：' + Object.keys(files).length + ' 個檔');
+}
+
 // 12-05：安全標頭（原本在 vercel.json，搬到 Cloudflare 時漏了）＋快取設定。
 // assets：一天內直接用快取、之後背景更新；網址帶 ?v= 的檔案改版時換數字就會馬上抓新的。
 // js/vendor：路徑本身帶版本號，永久快取。assets/data 每次都確認（資料常改）。
@@ -176,6 +194,8 @@ fs.writeFileSync(path.join(output, '_headers'), [
   '/css/*',
   '  Cache-Control: public, max-age=0, must-revalidate',
   '/sw.js',
+  '  Cache-Control: public, max-age=0, must-revalidate',
+  '/code-ver.json',
   '  Cache-Control: public, max-age=0, must-revalidate',
   '/js/vendor/*',
   '  ! Cache-Control',

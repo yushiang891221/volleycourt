@@ -7,8 +7,12 @@
 //    - 本機開發（localhost、127.0.0.1）不存，改素材馬上看得到
 //    - 音樂、影片播放器會分段要（Range）：從存著的整個檔切一段給它
 //    - 12-11 比賽頁（/gym，約 600 KB）：以前每進一場都整個重抓 → 先問很小的 gym-ver.txt（打包時寫的版本），版本一樣就用存著的；改版才抓新的
+// 3. 12-16 程式和樣式（js、css、engine）：以前每個檔都問一次「有沒有改」（大廳約 100 次、球館約 56 次），
+//    網路偶爾停 2～3 秒就整頁跟著等 → 打開頁面時只抓一次 code-ver.json（打包時算的每個檔指紋），
+//    指紋一樣就用存著的；不一樣才抓新的，而且抓回來算過指紋對得上才存（部署到一半拿到舊檔不會存錯）
 const ASSET_CACHE = 'po-assets-1';
 const PAGE_CACHE = 'po-pages-1';
+const CODE_CACHE = 'po-code-1';
 const offline = () => new Response(
   '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;height:100vh;display:grid;place-items:center;background:#111B2B;color:#fff;font:700 20px sans-serif">沒有網路：連上網路後再打開 Play One</body>',
   { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
@@ -17,7 +21,7 @@ const DEV = /^(localhost|127\.0\.0\.1)$/.test(self.location.hostname) && !new UR
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if ((k.startsWith('po-assets-') && k !== ASSET_CACHE) || (k.startsWith('po-pages-') && k !== PAGE_CACHE)) await caches.delete(k);
+  for (const k of await caches.keys()) if ((k.startsWith('po-assets-') && k !== ASSET_CACHE) || (k.startsWith('po-pages-') && k !== PAGE_CACHE) || (k.startsWith('po-code-') && k !== CODE_CACHE)) await caches.delete(k);
   await self.clients.claim();
 })()));
 
@@ -25,6 +29,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.mode === 'navigate') {
     const u = new URL(req.url);
+    if (!DEV && u.origin === self.location.origin) codeList(true);   // 打開頁面：順便抓一次程式清單（不用等）
     if (!DEV && u.origin === self.location.origin && u.pathname === '/gym') e.respondWith(gymPage(req).catch(() => fetch(req)).catch(offline));
     else e.respondWith(fetch(req).catch(offline));
     return;
@@ -36,7 +41,7 @@ self.addEventListener('fetch', (e) => {
   //   程式和樣式每次都問伺服器有沒有改（沒改只回很小的 304，不會重新下載）；js/vendor 路徑帶版本號，照舊用快取
   //   12-14：engine/（球的物理、電腦打法）漏掉了，有手機拿舊的 ball.js 配新比賽頁 → 進不了球館，一起問
   if (url.pathname.startsWith('/engine/') || (url.pathname.startsWith('/js/') && !url.pathname.startsWith('/js/vendor/')) || url.pathname.startsWith('/css/')) {
-    e.respondWith(fetch(req, { cache: 'no-cache' }).catch(() => fetch(req)));
+    e.respondWith(code(e, req, url).catch(() => fetch(req, { cache: 'no-cache' })).catch(() => fetch(req)));
     return;
   }
   if (!url.pathname.startsWith('/assets/') || url.pathname.startsWith('/assets/data/')) return;
@@ -59,6 +64,40 @@ async function gymPage(req) {
       for (const k of await cache.keys()) await cache.delete(k);   // 舊版刪掉
       await cache.put(key, r.clone());
     }
+  }
+  return r;
+}
+
+// 程式清單 { files: { '/js/lobby.js': '指紋16碼', … } }：打開頁面時重抓；Service Worker 被系統收掉再叫起來（記憶體清空）也會重抓
+let codeP = null, codeAt = 0;
+function codeList(fresh) {
+  if (fresh || !codeP || Date.now() - codeAt > 5 * 60e3) {
+    codeAt = Date.now();
+    codeP = fetch('/code-ver.json', { cache: 'no-store', redirect: 'error' })
+      .then((r) => (r.ok && r.type === 'basic' ? r.json() : null))
+      .then((j) => (j && j.files && typeof j.files === 'object' ? j.files : null))
+      .catch(() => null);   // 舊版網站沒有這個檔（回 404 頁）→ 照舊每個檔都問
+  }
+  return codeP;
+}
+const hex16 = async (buf) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
+
+async function code(e, req, url) {
+  // 清單最多等 4 秒（網路卡住就照舊直接問那個檔）
+  const files = await Promise.race([codeList(false), new Promise((r) => setTimeout(() => r(null), 4000))]);
+  const want = files && files[url.pathname];
+  if (!/^[0-9a-f]{16}$/.test(want || '')) return fetch(req, { cache: 'no-cache' });
+  const cache = await caches.open(CODE_CACHE);
+  const key = url.origin + url.pathname + url.search + (url.search ? '&' : '?') + 'po-h=' + want;
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const r = await fetch(req, { cache: 'no-cache' });
+  if (r.status === 200 && r.type === 'basic' && !r.redirected) {
+    const keep = r.clone(), body = await r.clone().arrayBuffer();
+    if (await hex16(body) === want) e.waitUntil((async () => {
+      await cache.put(key, keep);
+      for (const k of await cache.keys()) { const ku = new URL(k.url); if (ku.pathname === url.pathname && k.url !== key) await cache.delete(k); }   // 同一個檔的舊版刪掉
+    })().catch(() => {}));
   }
   return r;
 }

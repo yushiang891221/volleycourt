@@ -1,0 +1,105 @@
+// 12-16 檢查 sw.js 的程式快取：打開頁面只抓一次 code-ver.json，指紋一樣就用存著的 js／css，改版只重抓改到的檔
+//   用假的網路、假的 Cache Storage 在 Node 跑 sw.js（瀏覽器預覽窗不跑 Service Worker）
+//   node tests/verify-sw-code-cache.cjs
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), crypto = require('node:crypto');
+const src = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+const ORIGIN = 'https://playone.fyi';
+const h16 = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
+
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) pass++; else fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
+
+function setup() {
+  const files = {};        // 伺服器上的檔
+  let manifest = null;     // null＝沒有 code-ver.json（回 404）；'hang'＝一直沒回
+  const net = [];          // 網路請求紀錄
+  const store = new Map(); // 假 Cache Storage（只有 po-code-1 會用到）
+  const keyOf = (k) => { const u = new URL(typeof k === 'string' ? k : k.url, ORIGIN); u.hash = ''; return u.href; };
+  const cache = {
+    async match(k) { const r = store.get(keyOf(k)); return r ? r.clone() : undefined; },
+    async put(k, r) { store.set(keyOf(k), r.clone()); },
+    async keys() { return [...store.keys()].map((url) => ({ url })); },
+    async delete(k) { return store.delete(keyOf(k)); },
+  };
+  const basic = (r) => { Object.defineProperty(r, 'type', { value: 'basic' }); return r; };
+  const fetch = async (input) => {
+    const u = new URL(typeof input === 'string' ? input : input.url, ORIGIN);
+    if (u.pathname !== '/') net.push(u.pathname);   // 頁面本身不算
+    if (u.pathname === '/code-ver.json') {
+      if (manifest === 'hang') return new Promise(() => {});
+      if (!manifest) return basic(new Response('<!doctype html>404', { status: 404, headers: { 'content-type': 'text/html' } }));
+      return basic(new Response(JSON.stringify({ files: manifest }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    }
+    const body = files[u.pathname];
+    if (body == null) return basic(new Response('404', { status: 404 }));
+    return basic(new Response(body, { status: 200, headers: { 'content-type': 'text/javascript' } }));
+  };
+  const handlers = {};
+  const self = { location: new URL(ORIGIN + '/sw.js'), addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting() {}, clients: { claim() {} } };
+  const ctx = vm.createContext({ self, caches: { open: async () => cache, keys: async () => [], delete: async () => true }, fetch, crypto: globalThis.crypto,
+    Response, Headers, Request, URL, Promise, setTimeout, clearTimeout, console, Date, Map, Set, JSON, Uint8Array, Object, String, Math });
+  vm.runInContext(src, ctx);
+  const ev = (url, mode) => {
+    const waits = []; let resp = null;
+    const e = { request: { url: ORIGIN + url, mode: mode || 'no-cors', method: 'GET', headers: new Headers() }, respondWith(p) { resp = p; }, waitUntil(p) { waits.push(p); } };
+    handlers.fetch(e);
+    return { resp, waits };
+  };
+  // 打開一次頁面：先 navigate，再要這些檔；回傳每個檔拿到的內容
+  const load = async (list) => {
+    ev('/', 'navigate');
+    const out = {};
+    const rs = list.map((p) => ev(p));
+    for (let i = 0; i < list.length; i++) { const r = rs[i]; out[list[i]] = r.resp ? await (await r.resp).text() : null; await Promise.all(r.waits); }
+    return out;
+  };
+  return { files, setManifest: (m) => { manifest = m; }, net, store, ev, load };
+}
+const mf = (files) => Object.fromEntries(Object.entries(files).map(([k, v]) => [k, h16(v)]));
+
+(async () => {
+  const LIST = ['/js/a.js', '/js/b.js?v=1212a', '/css/c.css', '/engine/d.js'];
+  {
+    const t = setup();
+    Object.assign(t.files, { '/js/a.js': 'A1', '/js/b.js': 'B1', '/css/c.css': 'C1', '/engine/d.js': 'D1' });
+    t.setManifest(mf(t.files));
+    let got = await t.load(LIST);
+    ok(got['/js/a.js'] === 'A1' && got['/css/c.css'] === 'C1', '第一次：拿到正確內容');
+    ok(t.net.filter((p) => p !== '/code-ver.json').length === 4 && t.store.size === 4, '第一次：4 個檔都抓、都存起來');
+    t.net.length = 0;
+    got = await t.load(LIST);
+    ok(t.net.join(',') === '/code-ver.json' && got['/engine/d.js'] === 'D1' && got['/js/b.js?v=1212a'] === 'B1', '第二次：只問一次清單，4 個檔都用存著的');
+    // 部署：只改 a.js
+    t.files['/js/a.js'] = 'A2'; t.setManifest(mf(t.files)); t.net.length = 0;
+    got = await t.load(LIST);
+    ok(got['/js/a.js'] === 'A2' && got['/js/b.js?v=1212a'] === 'B1', '改版：a.js 拿到新的、其他照舊');
+    ok(t.net.filter((p) => p !== '/code-ver.json').join(',') === '/js/a.js', '改版：只重抓改到的 a.js');
+    ok(t.store.size === 4, '改版：a.js 舊版從裝置刪掉（還是 4 個）');
+    // 部署到一半：清單是新的，檔案還是舊的 → 給玩家拿到的內容，但不存
+    t.setManifest({ ...mf(t.files), '/css/c.css': h16('C3') }); t.net.length = 0;
+    got = await t.load(LIST);
+    ok(got['/css/c.css'] === 'C1', '對不上：照樣給網路拿到的內容');
+    t.net.length = 0; await t.load(LIST);
+    ok(t.net.includes('/css/c.css'), '對不上：沒有存錯，下次還會再抓');
+    // 清單沒列的檔：每次都問
+    t.files['/js/new.js'] = 'N'; t.net.length = 0;
+    await t.load(['/js/new.js']); await t.load(['/js/new.js']);
+    ok(t.net.filter((p) => p === '/js/new.js').length === 2, '清單沒列的檔：每次照舊問伺服器');
+    // js/vendor 不歸這裡管
+    ok(t.ev('/js/vendor/three.module.js').resp === null, 'js/vendor：不經過程式快取（照舊永久快取）');
+  }
+  {
+    const t = setup();
+    Object.assign(t.files, { '/js/a.js': 'A1' }); t.setManifest(null);
+    await t.load(['/js/a.js']); await t.load(['/js/a.js']);
+    ok(t.net.filter((p) => p === '/js/a.js').length === 2 && t.store.size === 0, '沒有 code-ver.json（舊網站）：照舊每次問、不存');
+  }
+  {
+    const t = setup();
+    Object.assign(t.files, { '/js/a.js': 'A1' }); t.setManifest('hang');
+    const t0 = Date.now(); const got = await t.load(['/js/a.js']);
+    ok(got['/js/a.js'] === 'A1' && Date.now() - t0 < 5000, '清單一直沒回：最多等 4 秒就直接抓檔（' + (Date.now() - t0) + ' ms）');
+  }
+  console.log(`\n${pass} 過、${fail} 沒過`);
+  process.exit(fail ? 1 : 0);
+})();
