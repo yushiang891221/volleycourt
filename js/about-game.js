@@ -122,21 +122,23 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) storyAudio.pause();
   else if (storyOn) storyAudio.play().catch(() => {});
 });
+let storyVol = null;
+const storyGet = () => (storyVol ? storyVol.v : storyAudio.volume), storySet = (x) => { if (storyVol) storyVol.v = x; else storyAudio.volume = x; };
 function storyMusic(on) {
   globalThis.VBBgm?.duck(on);
   clearInterval(storyFade);
   if (on) {
     const goal = globalThis.VBBgm?.target?.() ?? 0.1;
     if (goal <= 0) return;
-    if (!storyAudio) { storyAudio = new Audio(STORY_MUSIC); storyAudio.loop = true; storyAudio.volume = 0; }
+    if (!storyAudio) { storyAudio = new Audio(STORY_MUSIC); storyAudio.loop = true; storyAudio.volume = 0; storyVol = globalThis.VBVol?.wrap(storyAudio) || null; }   /* 12-17：iPhone 調不動 .volume → 走 VBVol（js/bgm.js） */
     storyOn = true;   // 已經在播（重點同一頁、淡出到一半又回來）就從現在的音量接著淡入
     storyAudio.play().catch(() => {});
-    storyFade = setInterval(() => { storyAudio.volume = Math.min(goal, storyAudio.volume + goal / 30); if (storyAudio.volume >= goal) clearInterval(storyFade); }, 50);
+    storyFade = setInterval(() => { storySet(Math.min(goal, storyGet() + goal / 30)); if (storyGet() >= goal) clearInterval(storyFade); }, 50);
   } else if (storyAudio && storyOn) {
     storyOn = false;
     // 12-16 使用者「手機大廳音樂跟創作故事的音樂同時放」：iPhone 不能用程式調音量（volume 一直是 1），以前等音量變 0 才停＝永遠不停 → 改成數步數，約 0.8 秒一定暫停
-    const from = storyAudio.volume; let i = 0;
-    storyFade = setInterval(() => { i++; storyAudio.volume = Math.max(0, from * (1 - i / 16)); if (i >= 16) { clearInterval(storyFade); storyAudio.pause(); } }, 50);
+    const from = storyGet(); let i = 0;
+    storyFade = setInterval(() => { i++; storySet(Math.max(0, from * (1 - i / 16))); if (i >= 16) { clearInterval(storyFade); storyAudio.pause(); } }, 50);
   }
 }
 

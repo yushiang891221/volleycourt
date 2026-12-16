@@ -17,10 +17,10 @@ function lobbyEmoVoice(key, delayMs, dur) {
   const S = globalThis.VBSettings?.values || {}; if (!EMO_VOICE.has(key) || S.mute) return;
   const pct = (v) => Math.max(0, Math.min(100, Number.isFinite(v) ? v : 100)) / 100, vol = 0.9 * pct(S.volume);
   if (vol <= 0) return;
-  const a = new Audio(`assets/sfx/emote-${key}.mp3?v=3`); a.volume = vol;
+  const a = new Audio(`assets/sfx/emote-${key}.mp3?v=3`), gv = globalThis.VBVol?.wrap(a), setv = (x) => { if (gv) gv.v = x; else a.volume = x; }; setv(vol);   /* 12-17：iPhone 調不動 .volume → 走 VBVol（js/bgm.js） */
   setTimeout(() => {
     a.play().catch(() => {});
-    const t0 = performance.now(), fade = () => { const k = (performance.now() - t0) / 1000 - (dur - 0.3); if (k >= 0.3 || a.ended) { a.pause(); return; } if (k > 0) a.volume = vol * (1 - k / 0.3); requestAnimationFrame(fade); };   /* 12-07：動作結束時聲音剛好停（最後 0.3 秒淡出） */
+    const t0 = performance.now(), fade = () => { const k = (performance.now() - t0) / 1000 - (dur - 0.3); if (k >= 0.3 || a.ended) { a.pause(); return; } if (k > 0) setv(vol * (1 - k / 0.3)); requestAnimationFrame(fade); };   /* 12-07：動作結束時聲音剛好停（最後 0.3 秒淡出） */
     requestAnimationFrame(fade);
   }, Math.max(0, delayMs));
 }

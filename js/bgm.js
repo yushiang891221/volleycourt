@@ -8,7 +8,17 @@
   music.loop = true;
   music.preload = 'none';   // 12-05 流量：以前開頁就下載整首 5MB；現在第一次真的播放才開始邊下邊播（靜音的玩家完全不用下載）
   music.volume = 0;
-  let started = false, fadeTimer = 0, ducked = false;   // ducked：12-16 關於遊戲「創作想法」有自己的音樂，大廳音樂先停
+  let started = false, fadeTimer = 0, ducked = false, gv = null;
+  /* 12-17 使用者「手機音效設定好像是沒有作用的」「確保任何裝置 IOS ANDROID 都可以適用」：iPhone 的 <audio>.volume 一直是 1、程式調不動
+     → 聲音接到 Web Audio 的音量鈕（GainNode）上，iPhone、安卓、電腦都調得動；不支援 Web Audio 才退回 .volume。別的檔也用（VBVol.wrap） */
+  let AC = null;
+  const ctx = () => { if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) try { AC = new C(); } catch (_) {} } if (AC && AC.state !== 'running') AC.resume().catch(() => {}); return AC; };
+  function wrap(el) {
+    try { const c = ctx(); if (!c) throw 0; const src = c.createMediaElementSource(el), g = c.createGain(); g.gain.value = el.volume; src.connect(g).connect(c.destination); el.volume = 1; return { get v() { return g.gain.value; }, set v(x) { g.gain.value = Math.max(0, x); } }; }
+    catch (_) { return { get v() { return el.volume; }, set v(x) { el.volume = Math.max(0, Math.min(1, x)); } }; }
+  }
+  globalThis.VBVol = { wrap, ctx };
+  const getV = () => (gv ? gv.v : music.volume), setV = (x) => { if (gv) gv.v = x; else music.volume = Math.max(0, Math.min(1, x)); };   // ducked：12-16 關於遊戲「創作想法」有自己的音樂，大廳音樂先停
 
   const settings = () => globalThis.VBSettings?.values || { volume: 100, music: 100, mute: false };
   const pct = v => Math.max(0, Math.min(100, Number.isFinite(v) ? v : 100)) / 100;
@@ -16,17 +26,17 @@
 
   function fadeTo(goal, ms = 1200, then) {
     clearInterval(fadeTimer);
-    const from = music.volume, steps = Math.max(1, Math.round(ms / 50));
+    const from = getV(), steps = Math.max(1, Math.round(ms / 50));
     let i = 0;
     fadeTimer = setInterval(() => {
       i++;
-      music.volume = Math.max(0, Math.min(1, from + (goal - from) * i / steps));
+      setV(from + (goal - from) * i / steps);
       if (i >= steps) { clearInterval(fadeTimer); then?.(); }
     }, 50);
   }
   // 12-16 使用者「手機大廳音樂跟創作故事的音樂同時放」：play() 晚一點才成功，這時可能已經要安靜（剛點進創作想法、靜音）→ 直接暫停。
   //   iPhone 不能用程式調音量（volume 設 0 沒用），所以不能靠淡到 0 當安靜
-  function resume(ms = 1200) { return music.play().then(() => { if (target() <= 0) { clearInterval(fadeTimer); music.pause(); return; } fadeTo(target(), ms); }); }
+  function resume(ms = 1200) { gv = gv || wrap(music); ctx(); return music.play().then(() => { if (target() <= 0) { clearInterval(fadeTimer); music.pause(); return; } fadeTo(target(), ms); }); }
   // 別的畫面要放自己的音樂：duck(true) 大廳音樂淡出暫停，duck(false) 接著播
   globalThis.VBBgm = {
     duck(on) {
@@ -36,6 +46,7 @@
       else if (target() > 0 && !document.hidden) resume(1200).catch(() => {});
     },
     target: () => { const s = settings(); return s.mute ? 0 : BASE * pct(s.music) * pct(s.volume); },
+    level: () => (music.paused ? 0 : getV()),   // 現在實際的音量（檢查用）
   };
 
   function start() {
@@ -51,6 +62,7 @@
     addEventListener('keydown', start, true);
   }
   listen();
+  addEventListener('pointerdown', () => { if (AC && AC.state !== 'running') AC.resume().catch(() => {}); }, true);   // 12-17：iPhone 切回來 Web Audio 會停住，點一下就恢復
 
   addEventListener('vb-settings-change', () => {
     if (!started) return;
