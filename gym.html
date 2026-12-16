@@ -1340,10 +1340,7 @@ body.touch-ui .vpad::after { content: ''; position: absolute; width: 2px; height
 /* 12-16 使用者：按住「舉」時上方出現小字卡「背舉」＋點擊圈（17-touch.js 的 #tflip），另一指點空白處＝換背舉。不擋點擊（點擊由 17-touch.js 收） */
 .tflip { position: absolute; top: 6px; bottom: 6px; left: 58%; right: 6px; pointer-events: none; background: rgba(170,210,255,.14); border: 1.5px solid rgba(255,244,223,.28); border-radius: 36px; }   /* 12-16 使用者圈的：右邊按鍵那一塊＝背舉區，很淡（17-touch.js 也只收這塊的點擊） */
 .tflip[hidden] { display: none; }
-.tflip > b { position: absolute; left: 34%; top: 12%; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; padding: 3px 11px 4px 8px; background: rgba(11,27,58,.72); border: 1.5px solid #FFF4DF; color: #FFF4DF; font: 900 15px/1.2 'Noto Sans TC', sans-serif; letter-spacing: .06em; }
-.tflip > b i { position: relative; width: 12px; height: 12px; border-radius: 50%; background: #FFF4DF; }   /* 點擊提醒：一個點＋一直往外擴的圈 */
-.tflip > b i::after { content: ''; position: absolute; inset: -2px; border: 2px solid #FFF4DF; border-radius: 50%; animation: tflipTap 1s ease-out infinite; }
-@keyframes tflipTap { from { transform: scale(.6); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
+.tflip > b { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); color: #FFF4DF; font: 400 22px/1 'Noto Sans TC', sans-serif; letter-spacing: .4em; text-indent: .4em; text-shadow: 0 1px 6px rgba(0,0,0,.55); white-space: nowrap; }   /* 12-16 使用者：不要框、不要圖示，字細一點 */
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 <link rel="stylesheet" href="css/ui-tune.css"><!-- 12-08 管理平台「介面調整」產生的（電腦／手機各元件大小位置），要放最後 -->
@@ -23010,7 +23007,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   //   放開就停、搖桿消失（12-08 使用者：平常不顯示）。右半邊空白處照舊是拖曳轉視角
   const zone = document.createElement('div'); zone.className = 'joy-zone'; zone.id = 'joy-zone'; joy.parentElement.prepend(zone);   // 放最前面：其他按鈕、面板都疊在它上面
   // 12-16 使用者：按住「舉」時右邊 42%（按鍵那一塊）變成很淡的背舉區＋小字卡「背舉」＋點擊圈，另一指點那裡＝換背舉（換了就收起來；正舉不用點）。只畫面，點擊照舊由下面的 pointerdown 處理
-  const flip = document.createElement('div'); flip.className = 'tflip'; flip.id = 'tflip'; flip.hidden = true; flip.innerHTML = '<b><i></i>背舉</b>'; joy.parentElement.prepend(flip);
+  const flip = document.createElement('div'); flip.className = 'tflip'; flip.id = 'tflip'; flip.hidden = true; flip.innerHTML = '<b>背舉</b>'; joy.parentElement.prepend(flip);
   let jid = null, jc = null;
   const joySet = (e) => {
     const R = joy.getBoundingClientRect().width / 2;
