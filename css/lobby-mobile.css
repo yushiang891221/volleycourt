@@ -61,6 +61,10 @@ html.m-touch .avatar-card .party-label { font-size: 10px !important; } html.m-to
 html.m-touch #custom-page { height: 100%; padding-bottom: calc(var(--m-pb, 0px) + 6px); }
 html.m-touch #custom-page .rooms { display: flex; flex-direction: column; min-height: 0; }
 html.m-touch #custom-page .room-grid { flex: 1 1 auto; min-height: 0; overflow: auto; }
+/* 12-16 使用者截圖：手機卡片被壓到 64px 高，房間名稱下半截被切掉 → 卡片內上下留白、行距縮小，名字整行放得下；黃色卡片上的「[室內球場]」改深色才看得到 */
+html.m-touch #custom-page .room-card { padding: 5px 12px; row-gap: 2px; }
+html.m-touch #custom-page .room-card .room-name { line-height: 1.25; padding: 0 0 2px; }
+.room-card:nth-child(4n+4) .muted { color: rgba(16,23,35,.7); }
 html.m-touch #custom-page .actions { gap: 8px; flex-wrap: nowrap; }
 html.m-touch #custom-page .actions > * { min-height: 38px; font-size: 14px; }
 html.m-touch #custom-page .actions #create, html.m-touch #custom-page .actions #quick { flex: 1 1 0; justify-content: center; font-weight: 900; }
