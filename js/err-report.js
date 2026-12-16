@@ -5,8 +5,12 @@
 //   本機（localhost）不送；網址加 ?errlog 才送（測試用）
 (() => {
   if (window.errReport) return;
+  // 12-16 使用者：版本號用 1.0.0 寫法，開始畫面＋設定頁看得到。要換版本只改這一行（小修正加最後一位、新功能加中間、大改版加第一位）
+  const APP_VER = '1.0.0';
+  window.PLAYONE_VER = APP_VER;
   let VER = '@@BUILD_VER@@';   // tools/build-cloudflare-pages.cjs 換成建置時間＋提交編號
   if (VER.startsWith('@@')) VER = 'dev';
+  VER = APP_VER + '-' + VER;   // 錯誤紀錄看得出是哪一版
   const host = location.hostname;
   const env = /(^|\.)playone\.fyi$/.test(host) ? 'prod' : /\.pages\.dev$/.test(host) ? 'test' : 'dev';
   // 12-13：搜尋引擎的爬蟲（Googlebot 會真的執行程式，新舊檔混著用就報錯）不是玩家，不回報

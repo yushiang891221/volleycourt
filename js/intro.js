@@ -78,6 +78,8 @@
     else if (stage === 'loading' || stage === 'playing') enterLobby(true);
   });
   if (location.hash === '#lobby' || /[?&](code|error)=/.test(location.search)) { enterLobby(true); return; }   // 從 Google 登入回來就直接接著走
+  // 12-16 開始畫面右下角版本號（版本號在 js/err-report.js 的 APP_VER）
+  if (window.PLAYONE_VER && !$('ts-ver')) { const v = document.createElement('div'); v.id = 'ts-ver'; v.textContent = 'v' + window.PLAYONE_VER; v.style.cssText = 'position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:5;font:600 13px/1 system-ui,sans-serif;letter-spacing:.06em;color:#FFF4DF;background:rgba(16,23,35,.55);padding:4px 8px;border-radius:4px;pointer-events:none'; intro.append(v); }
   if (!intro.open) intro.showModal();
   $('start').focus({ preventScroll: true });
 
