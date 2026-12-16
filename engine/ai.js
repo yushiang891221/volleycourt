@@ -413,7 +413,8 @@ export function createAi(G) {
     const bsp = Math.hypot(B.vx, B.vy, B.vz), reach = bsp > 12 ? 1.8 : 2.6;   // 重球撲得到的範圍小
     const hard = n === 1 && G.VM.touch.team !== a.team && bsp > 13;   // 對面扣過來的重球：照原本的接重球規則（偏一點會撲），這裡不再多撲
     if (!hard && land && land.t < 0.45 && dl > 1.0 && dl < reach && dl - 1.05 > (L.speed || 5) * land.t * 1.1) {   // 撲球：照球多久落地、跑多快算——跑過去站著接不到才撲（撲得到 1～2.6 m，重球 1.8 m）
-      const dz = (B.z - a.z) * sd, pose = Math.abs(dz) < 0.35 ? 10 : dz > 0 ? 11 : 12, r1 = G.gameRandom(), r2 = G.gameRandom();
+      // 12-16 使用者「弓箭步那隻腳＝球在那邊、手往那側伸」：dz > 0＝球在電腦的左手邊 → 12（往左撲，跟玩家 myPoseCode 一樣 sin>0＝12）；以前寫反，弓箭步和手都在球的另一邊、手穿過身體去碰球
+      const dz = (B.z - a.z) * sd, pose = Math.abs(dz) < 0.35 ? 10 : dz > 0 ? 12 : 11, r1 = G.gameRandom(), r2 = G.gameRandom();
       let go;
       if (third && !back) go = () => vmAiTouch(a, -sd * (1 + r1 * 3.5), a.z + (r2 - 0.5) * 4, G.BALL_R, 1.3, L.passErr * 2 + 0.5, 'bump', pose, true);   // 第三球、面向網：撲著撈過網（又弱又歪）
       else go = () => vmAiTouch(a, third ? a.x + sd * (r1 - 0.5) : sd * G.clamp(a.x * sd * 0.6, 1.5, 6), third ? a.z + (r2 - 0.5) : a.z * 0.6 + (r2 - 0.5), third ? 2.0 : 2.3, 1.2, L.passErr * 2.5 + 0.6, 'bump', pose, true);   // 往上彈，給隊友修（第三球就只是救起來）
@@ -448,7 +449,7 @@ export function createAi(G) {
       if (dh < (G.VM.six && G.VM.touch.blk && G.VM.touch.team !== a.team ? 1.4 : 1.05) && B.y < 1.5 && B.y > 0.3) {   // 被攔回來的球：蹲在旁邊 cover 的人撲得比較遠
         const vin = Math.hypot(B.vx, B.vy, B.vz), fast = vin > 15, L = aiLv(a), onLine = dh < 0.55 - 0.25 * G.clamp((vin - 10) / 15, 0, 1);   // 有沒有站在球路上（越重容許偏差越小）
         if (fast && G.gameRandom() < L.miss * (onLine ? 0.7 : 1.3)) {   /* 接噴（2026-12-06 使用者：AI 不接球）：以前擲到就原地僵住 1.2 秒；改成有去接、手也碰到，只是球彈飛 */
-          const dz = (B.z - a.z) * sd, m1 = G.gameRandom(), m2 = G.rkGauss(), m3 = G.gameRandom(), m4 = G.gameRandom(), pose = Math.abs(dz) < 0.35 ? 10 : dz > 0 ? 11 : 12;
+          const dz = (B.z - a.z) * sd, m1 = G.gameRandom(), m2 = G.rkGauss(), m3 = G.gameRandom(), m4 = G.gameRandom(), pose = Math.abs(dz) < 0.35 ? 10 : dz > 0 ? 12 : 11;
           const go = () => { vmAiTouch(a, sd * (2 + m1 * 8.5), a.z + m2 * 3.5, 0.4 + m3 * 2.6, 0.8 + m4 * 0.7, 1.2, 'bump', pose, true); a.swingT = 1.25; };   // 12-10：也等球到前臂才碰（看起來是打在手上噴掉）
           a.pose = 21; a.swingT = 0.7; AI_RCV.set(a, { go, t0: G.VM.t, dq: null, b: G.VM.touch.n + ':' + G.VM.touch.team }); return;
         }
@@ -456,7 +457,7 @@ export function createAi(G) {
           const dz = (B.z - a.z) * sd;
           // 2026-12-10 使用者「電腦撲救也照玩家的規則」（11-volley-control.js vbReceiveTarget）：撈起來往撲的方向（往球那邊）偏 2.6～3.6 m、1.4 m 高；
           //   球已經過頭（比人離網更遠＝撲太晚）→ 往「撲的方向＋後面」噴、又低又遠；偶爾撲得很準（程度越好越常，約 3～7%）→ 送到舉球區旁邊 0.8～1.6 m
-          const pose = Math.abs(dz) < 0.35 ? 10 : dz > 0 ? 11 : 12, ml = Math.hypot(B.x - a.x, B.z - a.z) || 1, mx = (B.x - a.x) / ml, mz = (B.z - a.z) / ml;
+          const pose = Math.abs(dz) < 0.35 ? 10 : dz > 0 ? 12 : 11, ml = Math.hypot(B.x - a.x, B.z - a.z) || 1, mx = (B.x - a.x) / ml, mz = (B.z - a.z) / ml;
           const lateK = G.clamp(((B.x - ox) * sd - 0.12) / 0.4, 0, 1) * (0.7 + G.gameRandom() * 0.3);
           let tlx, tlz, ty = 1.4, T = 1.65 + G.gameRandom() * 0.2, err = 0.4 + L.passErr;
           if (lateK > 0.05) { let bx = mx + sd * (0.6 + 1.2 * lateK), bz = mz; const bl = Math.hypot(bx, bz) || 1, w = Math.min(1, lateK * 1.6), L2 = 2.6 + G.gameRandom() + 3 * lateK;
