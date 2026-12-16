@@ -41,7 +41,7 @@
     funBox.addEventListener('click',e=>{const b=e.target.closest('[data-fun]');if(!b||b.disabled)return;if(getRoom()?.setFun(b.dataset.fun)===false&&getRoom()?.snapshot?.isHost)b.classList.add('soon');render();});   /* 這版還沒有的模式（例如道具還在做）：房主按了沒反應 → 標成「準備中」 */
     if(window.VB_FUN_ON===false)funBox.hidden=true;   /* 12-07：正式站還沒開放娛樂模式（js/room-settings.js FUN_ON） */
     // 12-07 使用者：房主設定不要一堆下拉選單 → 每一項換成一排按鈕，按了就是選；原本的 select／拉桿留著藏起來（按鈕改它的值再觸發 change／input，遊戲那邊照舊）
-    const ROWS=[['room-size','每隊人數'],['room-tactics','6 人模式',{roles:'跑位',rotation:'輪轉'}],['room-lv','AI 強度'],['room-to','每局分數'],['room-best','局數'],['room-map','場地',{'':'室內',beach:'沙灘'}],['room-view','比賽視角',{free:'自由',first:'第一人稱',third:'第三人稱'}]];   /* 12-16 球速統一 80%，拿掉球速這排 */
+    const ROWS=[['room-size','每隊人數'],['room-tactics','6 人模式',{roles:'跑位',rotation:'輪轉'}],['room-lv','AI 強度'],['room-to','每局分數'],['room-best','局數'],['room-map','場地',{'':'室內',beach:'沙灘'}],['room-view','比賽視角',{free:'自由',first:'第一人稱',third:'第三人稱'}]];   /* 12-16 球速統一 70%，拿掉球速這排 */
     const hold=document.createElement('div');hold.hidden=true;hold.className='rp-hold';
     hold.append(...[...roomPanel.children].filter(el=>el.id!=='room-close'));roomPanel.prepend(hold);   /* 先放回面板裡，下面 $(id) 才找得到 */
     const rows=document.createElement('div');rows.className='ro-rows';
@@ -63,7 +63,7 @@
       initDone=true;let o=null;try{o=JSON.parse(sessionStorage.getItem('vb.roomInit')||'null');sessionStorage.removeItem('vb.roomInit');}catch{}
       if(!o||!(Date.now()-o.at<5*60e3))return;const r=getRoom();if(!r)return;
       if(o.count)r.setCount(o.count);if(o.tactics)r.setTactics(o.tactics);if(o.lv)r.setLevel(o.lv);if(o.to)r.setPoints(o.to);if(o.bestOf)r.setBestOf(o.bestOf);if(o.view)r.setView(o.view);if(o.fun)r.setFun(o.fun);if(o.map)r.setMap(o.map);
-      /* 12-16 球速統一 80%：沒有 room-speed 了 */
+      /* 12-16 球速統一 70%：沒有 room-speed 了 */
     }
     function render(){
       const s=getRoom()?.snapshot;if(!s)return;

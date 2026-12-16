@@ -61,7 +61,7 @@ export class MatchHost {
     st.items = st.items.filter(i => i.type !== 'vb').concat(c);
     Object.assign(c, { x: +d.c.x || 0, z: +d.c.z || 0, rot: +d.c.rot || 0 });   // 用網頁那邊的球場位置
     if (g.BALL_OPEN) { g.BALL_OPEN.sand = d.rules?.map === 'beach'; g.BALL_OPEN.on = g.BALL_OPEN.sand || d.rules?.map === 'arena'; }   // 沙灘、大型體育館：沒有牆、沒有屋頂，球不會撞牆彈回來（2026-12-11）
-    if (d.rules) { g.VB.ts = 0.8;   /* 12-16 全部模式（含道具）統一 80%，跟網頁一樣 */ if (g.vmApplyRoomRules) g.vmApplyRoomRules(d.rules); }
+    if (d.rules) { g.VB.ts = 0.7;   /* 12-16 全部模式（含道具）統一 70%（12-16 晚使用者「固定都70%就好」），跟網頁一樣 */ if (g.vmApplyRoomRules) g.vmApplyRoomRules(d.rules); }
     const seats = d.seats.map(t => t.map(id => (typeof id === 'string' && id ? id : null)));
     this.frameAcks = d.requireFrameAck ? new Map(seats.flat().filter(Boolean).map(id => [id, performance.now()])) : null;
     this.frameTimes.clear(); this.paused = false; this.missAt = new Map(); this.subbed = new Set(); this.subInfo = new Map(); this.forfeitBy = null;

@@ -5,7 +5,7 @@
   'use strict';
   const form = document.getElementById('room-form'), mode = document.getElementById('mode'), box = document.getElementById('room-opts');
   if (!form || !mode || !box) return;
-  const v = { count: 2, fun: 'none', map: '', lv: 3, to: 25, bestOf: 1, view: 'free', speed: 0.8, tactics: 'roles' };
+  const v = { count: 2, fun: 'none', map: '', lv: 3, to: 25, bestOf: 1, view: 'free', speed: 0.7, tactics: 'roles' };
   const ROWS = [
     ['count', '每隊人數', [1, 2, 3, 4, 5, 6].map((n) => [n, `${n}v${n}`])],
     ['tactics', '6 人模式', [['roles', '跑位'], ['rotation', '輪轉']]],
@@ -21,7 +21,7 @@
   function paint() {
     for (const b of box.querySelectorAll('[data-k]')) {
       const on = String(v[b.dataset.k]) === b.dataset.v; b.setAttribute('aria-checked', String(on)); if (b.dataset.k === 'fun') b.classList.toggle('on', on);
-      b.disabled = (b.dataset.k === 'view' && v.fun === 'cloth');   // 黑布模式一律第一人稱（12-16 球速統一 80%，沒有球速選項了）
+      b.disabled = (b.dataset.k === 'view' && v.fun === 'cloth');   // 黑布模式一律第一人稱（12-16 球速統一 70%，沒有球速選項了）
     }
     box.querySelector('[data-for="tactics"]').hidden = v.count !== 6;
     box.querySelector('[data-for="map"]').hidden = v.fun !== 'none';

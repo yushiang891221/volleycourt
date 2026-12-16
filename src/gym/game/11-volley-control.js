@@ -55,7 +55,7 @@ function staTick(dt) {
   const staminaLabel=el.querySelector('b');if(staminaLabel)staminaLabel.textContent='體力 '+Math.round(STA.v*100)+'%';
   el.hidden = false; el.style.setProperty('--v', STA.v.toFixed(3)); const k = STA.lock ? 'lock' : STA.v < 0.3 ? 'low' : ''; if (el.dataset.k !== k) el.dataset.k = k;
 }
-const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.8 };   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
+const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };   /* 12-16 晚使用者「固定都70%就好」：80→70 */   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
 // 球速（球的時間倍率）：很慢 0.55、慢 0.7（預設）、正常 1；預測出來的時間都換算成真實時間，提示、輔助、AI 才會對得上
 const VB_SPEEDS = [[0.55, '很慢'], [0.7, '慢'], [1, '正常']];
 // Room ball speed starts at the original default, never from personal storage.
@@ -982,7 +982,7 @@ function vbShotVel(p, tx, tz, spd) {
   return V(hi);
 }
 // ---- 12-16 扣球時速（使用者「不會全部人都可以很輕易地打在那個139……要真的很好的操作才能」）
-//   五項各 0～1 相乘＝P，時速＝60＋79×P²（km/h，比賽世界的速度；整場 80% 播放，眼睛看到的是八成）
+//   五項各 0～1 相乘＝P，時速＝60＋79×P²（km/h，比賽世界的速度；整場 70% 播放，眼睛看到的是七成）
 //   ①時機：揮臂（放開）到碰球等了多久、或球已經過了最好的那一下才打：差 1/60 秒以內＝1，差 0.15 秒＝0
 //   ②打在手的哪裡：碰球時球離手掌中心 15 cm 內＝1，55 cm＝0
 //   ③最高點：碰球那一刻跳到最高點的幾成：93% 以上＝1，一半＝0（往上衝或往下掉都扣）

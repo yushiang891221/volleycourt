@@ -8269,7 +8269,7 @@ function openPersonalSettings() { VBSettings.open(); }
 $('w-settings').addEventListener('click', openPersonalSettings);
 $('w-host').addEventListener('click', () => { if (isRoomHost()) { unlockMouse(); $('room-panel').hidden = !$('room-panel').hidden; walk.keys.clear(); } });
 $('room-close').addEventListener('click', () => { $('room-panel').hidden = true; });
-/* 12-16 統一球速 80%：拿掉房主選球速 */
+/* 12-16 統一球速 70%：拿掉房主選球速 */
 let settingsPause = false;
 addEventListener('vb-settings-open', () => { settingsPause = walk.paused; walk.paused = true; walk.keys.clear(); walk.target = null; vbManualSetCancel(); setMenuClose(false); emoMenuClose(false); unlockMouse(); });
 addEventListener('vb-settings-close', () => { walk.paused = settingsPause; updateLockHint(); });
@@ -10202,7 +10202,7 @@ function roomReady() {
 setInterval(() => { const b = $('room-ready'); if (!b || b.hidden) return; b.classList.toggle('rf-away', !!ROOM && !ROOM.snapshot?.flow?.ready?.includes(vmMe()) && !roomCourtOf(vmMe())); }, 300);
 function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人站在球場上準備'); }
 function roomRulesChanged(rules) {
-  VB.ts = 0.8; renderRoomRules();   /* 12-16 全部模式統一 80%（房主不能再選球速） */ ROOM_UI?.render(); peerTagsAll();
+  VB.ts = 0.7; renderRoomRules();   /* 12-16 全部模式統一 70%（12-16 晚使用者「固定都70%就好」）（房主不能再選球速） */ ROOM_UI?.render(); peerTagsAll();
   mapRoomRule(rules);   /* 12-12 自訂房間房主選的場地（室內／沙灘）：準備、選位時就換好；自己在比賽中不換（mapRoomRule 看 VM.on），比賽中才進來的觀眾也會換對 */
   const f = rules.flow;
   if (f.phase === 'waiting' && netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over') return;   /* 12-10：積分賽連回比賽時房間只剩自己（狀態是等待）：伺服器那場還在打，不要停 */
@@ -10298,7 +10298,7 @@ function roomViewLock() { return ROOM_VIEW.rule !== 'free' && VM.on && vmTeamOf(
 const roomViewName = () => (ROOM_VIEW.rule === 'third' ? '第三人稱' : '第一人稱');
 function isRoomHost() { return new URLSearchParams(location.search).has('practice') || !!(ROOM && ROOM.isHost); }
 function renderRoomRules() {
-  const host = isRoomHost(); $('w-host').hidden = !host || new URLSearchParams(location.search).has('practice');   /* 12-16 練習模式的房主設定本來只剩球速，球速統一 80% 後整個藏起來 */
+  const host = isRoomHost(); $('w-host').hidden = !host || new URLSearchParams(location.search).has('practice');   /* 12-16 練習模式的房主設定本來只剩球速，球速統一 70% 後整個藏起來 */
   if (new URLSearchParams(location.search).get('ranked') === '1') { $('w-host').hidden = true; $('room-panel').hidden = true; return; }
   if (!host) $('room-panel').hidden = true;
   if (!NET.on) { $('room-list').textContent = (VBSettings.values.nickname || '球友') + '（你・房主）'; }
@@ -12714,7 +12714,7 @@ function footShDone() {
 const IT_KINDS = ['water', 'shield', 'banana', 'pan'], IT_AI_KINDS = ['water', 'shield', 'banana'];
 const IT_ICON = { water: '💧', shield: '🛡️', banana: '🍌', pan: '🍳' };
 const IT_PAN_K = 1.7, IT_GRIP_R = 0.015;   // 平底鍋放大倍數（12-07 使用者：不夠大）
-const IT_MAX = 1, IT_TS = 0.8, IT_CLEAR = 0.7, BANANA_MS = 20000, PAN_MS = 8000, WET_MS = 6000, SLIP_MS = 2800, SHIELD_MS = 10000, SPLASH_R = 1.6;   /* 12-07 使用者：水球落地炸開，小範圍內的人都噴到 */   /* 12-07 使用者：隊友一直被泡泡包著 → 護盾只撐 10 秒 */
+const IT_MAX = 1, IT_TS = 0.7, IT_CLEAR = 0.7, BANANA_MS = 20000, PAN_MS = 8000, WET_MS = 6000, SLIP_MS = 2800, SHIELD_MS = 10000, SPLASH_R = 1.6;   /* 12-07 使用者：水球落地炸開，小範圍內的人都噴到 */   /* 12-07 使用者：隊友一直被泡泡包著 → 護盾只撐 10 秒 */
 const IT = { slip: new Map(), aiLast: new Map(), have: [], touch: 0, setKey: null, hold: null, shield: 0, pan: 0, wetT: 0, seq: 0, f: -1, t: 0, sig: '', el: null,
   last: new Map(), ai: new Map(), fly: new Map(), bananas: new Map(), shields: new Map(), pans: new Map(), vis: new Map(), fx: [] };
 const IT_V = new THREE.Vector3(), IT_V2 = new THREE.Vector3(), IT_V3 = new THREE.Vector3(), IT_V4 = new THREE.Vector3();
@@ -13455,7 +13455,7 @@ function itRpLive(show) {   // 重播時藏現場的道具
   return r;
 }; }
 // ---- 房主設定的球速：道具模式鎖在「慢」
-/* 12-16 統一球速 80%：房主不能選球速了，道具模式也一樣（IT_TS＝0.8） */
+/* 12-16 統一球速 70%：房主不能選球速了，道具模式也一樣（IT_TS＝0.7）（12-16 晚使用者「固定都70%就好」） */
 // ---- 每格
 function itTick() {
   if (IT.f === frameNo) return; IT.f = frameNo;
@@ -17732,7 +17732,7 @@ function staTick(dt) {
   const staminaLabel=el.querySelector('b');if(staminaLabel)staminaLabel.textContent='體力 '+Math.round(STA.v*100)+'%';
   el.hidden = false; el.style.setProperty('--v', STA.v.toFixed(3)); const k = STA.lock ? 'lock' : STA.v < 0.3 ? 'low' : ''; if (el.dataset.k !== k) el.dataset.k = k;
 }
-const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.8 };   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
+const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };   /* 12-16 晚使用者「固定都70%就好」：80→70 */   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
 // 球速（球的時間倍率）：很慢 0.55、慢 0.7（預設）、正常 1；預測出來的時間都換算成真實時間，提示、輔助、AI 才會對得上
 const VB_SPEEDS = [[0.55, '很慢'], [0.7, '慢'], [1, '正常']];
 // Room ball speed starts at the original default, never from personal storage.
@@ -18659,7 +18659,7 @@ function vbShotVel(p, tx, tz, spd) {
   return V(hi);
 }
 // ---- 12-16 扣球時速（使用者「不會全部人都可以很輕易地打在那個139……要真的很好的操作才能」）
-//   五項各 0～1 相乘＝P，時速＝60＋79×P²（km/h，比賽世界的速度；整場 80% 播放，眼睛看到的是八成）
+//   五項各 0～1 相乘＝P，時速＝60＋79×P²（km/h，比賽世界的速度；整場 70% 播放，眼睛看到的是七成）
 //   ①時機：揮臂（放開）到碰球等了多久、或球已經過了最好的那一下才打：差 1/60 秒以內＝1，差 0.15 秒＝0
 //   ②打在手的哪裡：碰球時球離手掌中心 15 cm 內＝1，55 cm＝0
 //   ③最高點：碰球那一刻跳到最高點的幾成：93% 以上＝1，一半＝0（往上衝或往下掉都扣）

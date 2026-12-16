@@ -21,7 +21,7 @@ function openPersonalSettings() { VBSettings.open(); }
 $('w-settings').addEventListener('click', openPersonalSettings);
 $('w-host').addEventListener('click', () => { if (isRoomHost()) { unlockMouse(); $('room-panel').hidden = !$('room-panel').hidden; walk.keys.clear(); } });
 $('room-close').addEventListener('click', () => { $('room-panel').hidden = true; });
-/* 12-16 統一球速 80%：拿掉房主選球速 */
+/* 12-16 統一球速 70%：拿掉房主選球速 */
 let settingsPause = false;
 addEventListener('vb-settings-open', () => { settingsPause = walk.paused; walk.paused = true; walk.keys.clear(); walk.target = null; vbManualSetCancel(); setMenuClose(false); emoMenuClose(false); unlockMouse(); });
 addEventListener('vb-settings-close', () => { walk.paused = settingsPause; updateLockHint(); });

@@ -7,7 +7,7 @@
 const IT_KINDS = ['water', 'shield', 'banana', 'pan'], IT_AI_KINDS = ['water', 'shield', 'banana'];
 const IT_ICON = { water: '💧', shield: '🛡️', banana: '🍌', pan: '🍳' };
 const IT_PAN_K = 1.7, IT_GRIP_R = 0.015;   // 平底鍋放大倍數（12-07 使用者：不夠大）
-const IT_MAX = 1, IT_TS = 0.8, IT_CLEAR = 0.7, BANANA_MS = 20000, PAN_MS = 8000, WET_MS = 6000, SLIP_MS = 2800, SHIELD_MS = 10000, SPLASH_R = 1.6;   /* 12-07 使用者：水球落地炸開，小範圍內的人都噴到 */   /* 12-07 使用者：隊友一直被泡泡包著 → 護盾只撐 10 秒 */
+const IT_MAX = 1, IT_TS = 0.7, IT_CLEAR = 0.7, BANANA_MS = 20000, PAN_MS = 8000, WET_MS = 6000, SLIP_MS = 2800, SHIELD_MS = 10000, SPLASH_R = 1.6;   /* 12-07 使用者：水球落地炸開，小範圍內的人都噴到 */   /* 12-07 使用者：隊友一直被泡泡包著 → 護盾只撐 10 秒 */
 const IT = { slip: new Map(), aiLast: new Map(), have: [], touch: 0, setKey: null, hold: null, shield: 0, pan: 0, wetT: 0, seq: 0, f: -1, t: 0, sig: '', el: null,
   last: new Map(), ai: new Map(), fly: new Map(), bananas: new Map(), shields: new Map(), pans: new Map(), vis: new Map(), fx: [] };
 const IT_V = new THREE.Vector3(), IT_V2 = new THREE.Vector3(), IT_V3 = new THREE.Vector3(), IT_V4 = new THREE.Vector3();
@@ -748,7 +748,7 @@ function itRpLive(show) {   // 重播時藏現場的道具
   return r;
 }; }
 // ---- 房主設定的球速：道具模式鎖在「慢」
-/* 12-16 統一球速 80%：房主不能選球速了，道具模式也一樣（IT_TS＝0.8） */
+/* 12-16 統一球速 70%：房主不能選球速了，道具模式也一樣（IT_TS＝0.7）（12-16 晚使用者「固定都70%就好」） */
 // ---- 每格
 function itTick() {
   if (IT.f === frameNo) return; IT.f = frameNo;
