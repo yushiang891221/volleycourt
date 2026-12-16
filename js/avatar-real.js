@@ -53,6 +53,22 @@ function makeOutline(o, w, mat) {
 //   實測 2560×1440：3.3 公尺的人描邊佔 3774 個像素，5.7 公尺以外 0 個像素 → 照畫面高度和視角算，描邊比一個像素還細的人就不畫
 //   （門檻用 260 ＝實測「看不到」那一點以下，留餘裕）；本來就藏起來的（例如沒穿鞋）照舊藏
 const OL_ALL = new Set(), OL_P = new THREE.Vector3(); let olN = 0;
+// 12-17 使用者「手機更不燙、像電腦一樣順暢」：人物的零件都關了自動略過（動作會把身體帶離原本的範圍，three.js 算的範圍不準），
+//   所以畫面外（鏡頭後面、兩側）的人每張照樣整個算骨架、畫一遍 → 畫之前整個人（腳下往上 1 m 為中心、半徑 3 m，撲救、跳扣都包得住）不在畫面裡就這一張不畫，畫完馬上放回。
+//   只在沒有即時陰影時用（手機、平板）：電腦畫面外的人影子還會照進畫面
+const RC_ALL = new Map(), RC_HID = [], RC_S = new THREE.Sphere(), RC_F = new THREE.Frustum(), RC_M = new THREE.Matrix4(); let rcN = 0;
+export function realCull(cam) {
+  RC_HID.length = 0; if (!cam) return;
+  if (++rcN % 600 === 0) for (const [r, at] of RC_ALL) { let t = r; while (t.parent) t = t.parent; if (!t.isScene && (at < 0 || rcN - at > 3000)) RC_ALL.delete(r); }
+  cam.updateMatrixWorld(); RC_M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); RC_F.setFromProjectionMatrix(RC_M);
+  for (const [r, at] of RC_ALL) {
+    if (!r.visible || !r.parent) continue;
+    if (at >= 0) RC_ALL.set(r, -1);   // 上場過（之後被拿掉就可以清掉）
+    const e = r.matrixWorld.elements; RC_S.center.set(e[12], e[13] + 1, e[14]); RC_S.radius = 3;
+    if (!RC_F.intersectsSphere(RC_S)) { r.visible = false; RC_HID.push(r); }
+  }
+}
+export function realUncull() { for (const r of RC_HID) r.visible = true; RC_HID.length = 0; }
 export function olCull(cam, h) {
   if (!cam || !(h > 0)) return;
   if (++olN % 600 === 0) for (const m of OL_ALL) { let r = m; while (r.parent) r = r.parent; if (!r.isScene) { m.visible = !!m.userData.of?.visible; OL_ALL.delete(m); } }   // 已經拿掉的人（還原成看得到，之後再放回場上也正常）（離開、換外觀）不再追蹤
@@ -1296,7 +1312,7 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   const T = TPL[L.sx]; if (!T) return null;
   const root = cloneSkeleton(T.root), parts = {}; let skel = null;
   root.traverse(o => { if (o.isMesh) { parts[o.name] = o; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; if (o.skeleton) skel = o.skeleton; } });
-  const R = { T, root, parts, skel, B: boneMap(skel), look: L };
+  const R = { T, root, parts, skel, B: boneMap(skel), look: L }; RC_ALL.set(root, rcN);
   for (const b of skel.bones) b.userData.rest = T.B[b.name].userData.rest.clone();   // 複製時 userData 走 JSON，四元數會壞掉 → 從模板重拿
   wearCut(T, parts, L.top);
   // 材質
