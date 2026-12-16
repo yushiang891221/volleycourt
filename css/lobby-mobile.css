@@ -379,3 +379,7 @@ html.po-hud-m #custom-page .rooms { background: rgba(10, 18, 34, .82) !important
 /* 12-16 郵件搬到上方列：未讀數字貼在圖示右上（原本 #mail-open 的徽章樣式是 id 選擇器，這裡也要用 id 才蓋得過） */
 html.m-touch #mail-open.m-tb-btn { order: 0; }   /* css/lobby-more.css 給更多格子排序用的 order: 9 不要套到上方列 */
 html.m-touch #mail-open.m-tb-btn .mail-unread-badge { position: absolute; top: -4px; right: -4px; min-width: 15px; height: 15px; margin: 0; padding: 0 3px; font-size: 9px; }
+/* 12-16 排行榜三分頁：手機標題列縮小 */
+html.m-touch #rank-board.m-full .rb-tabs { gap:4px; }
+html.m-touch #rank-board.m-full .rb-tabs button { min-height:30px; padding:0 8px; font-size:13px; }
+html.m-touch #rank-board.m-full .rb-reset { margin:-10px 0 6px; }

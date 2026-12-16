@@ -1,4 +1,6 @@
 // WEB-031 天梯排行榜：大廳底下「天梯排行榜」按鈕打開。2 對 2、6 對 6 兩個榜，各分全服／好友／球隊。
+// 12-16 使用者「排行榜照草案做」：三個分頁——天梯（2v2／6v6 分數）、本週紀錄（最快扣球、最高打點、ACE，週一 00:00 歸零）、生涯（勝場、最長連勝、等級）
+//   本週／生涯走 supabase/051 的 leaderboard_board；本週只算伺服器記的比賽（防作弊）
 // 每列只顯示：名次、頭像、名稱、段位、分數（使用者 2026-11-18 定）；右鍵（手機長按）打開個人檔案。
 import { tierOf, tierIcon } from './ranks.js';
 import { getAccountService, authMode } from './auth.js';
@@ -6,23 +8,33 @@ import { myLookCode } from './appearance.js';
 
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SCOPES = [['all', '全服'], ['friends', '好友'], ['team', '球隊']];
+const TABS = [['ladder', '🏆', '天梯'], ['week', '⚡', '本週'], ['career', '📜', '生涯']];
+const KINDS = { ladder: [['2v2', '2 對 2'], ['6v6', '6 對 6']], week: [['km', '扣球'], ['hh', '打點'], ['ace', 'ACE']], career: [['wins', '勝場'], ['streak', '連勝'], ['level', '等級']] };
+// 本週／生涯的數字怎麼寫（v＝資料庫的值；打點存公分）
+const FMT = { km: (v) => [v, 'km/h'], hh: (v) => [(v / 100).toFixed(2), 'm'], ace: (v) => [v, 'ACE'], wins: (v) => [v, '勝'], streak: (v) => [v, '連勝'], level: (v) => ['Lv' + v, ''] };
+const stat = (kind, v) => { const x = Number(v) || 0, [n, u] = (FMT[kind] || ((y) => [y, '']))(x); return { n: x > 0 ? n : '—', u }; };   // 還沒紀錄寫 —，不寫 0.00
 let avatarQueue = Promise.resolve();
 
-function row(r, me) {
-  const tier = tierOf(r.rating), top = r.rank <= 3 ? ` top${r.rank}` : '';
+// 每列要顯示的：天梯＝段位＋分數；其他＝單位＋數字
+function cells(r, kind) {
+  if (!FMT[kind]) { const tier = tierOf(r.rating); return { sub: `${tierIcon(tier)} ${esc(tier)}`, score: r.rating ?? '—' }; }
+  const s = stat(kind, r.v); return { sub: esc(s.u), score: esc(s.n) };
+}
+function row(r, me, kind) {
+  const c = cells(r, kind), top = r.rank <= 3 ? ` top${r.rank}` : '';
   return `<li class="rb-row${me ? ' me' : ''}${top}" data-name="${esc(r.name)}" tabindex="0" title="右鍵看個人檔案">
     <b class="rb-rank">${r.rank ?? '—'}</b>
     ${av(r)}
-    <span class="rb-who"><strong>${esc(r.name || '球友')}</strong><small>${tierIcon(tier)} ${esc(tier)}</small></span>
-    <em class="rb-score">${r.rating ?? '—'}</em></li>`;
+    <span class="rb-who"><strong>${esc(r.name || '球友')}</strong><small>${c.sub}</small></span>
+    <em class="rb-score">${c.score}</em></li>`;
 }
 // 12-09 使用者：排行榜做得更好看 → 前三名放頒獎台（2、1、3），第 4 名起照列
 const av = r => `<span class="rb-av" data-i="${esc([...String(r.name || '球')][0])}"><img class="rb-avatar" alt="" data-look="${esc(r.look || '')}"></span>`;
-function podium(r) {
-  const tier = tierOf(r.rating);
+function podium(r, kind) {
+  const c = cells(r, kind);
   return `<li class="rb-pod p${r.rank}" data-name="${esc(r.name)}" tabindex="0" title="右鍵看個人檔案">
     <b class="rb-medal">${r.rank}</b>${av(r)}
-    <strong>${esc(r.name || '球友')}</strong><small>${tierIcon(tier)} ${esc(tier)}</small><em class="rb-score">${r.rating}</em></li>`;
+    <strong>${esc(r.name || '球友')}</strong><small>${c.sub}</small><em class="rb-score">${c.score}</em></li>`;
 }
 
 function avatars(box) {
@@ -44,50 +56,68 @@ function profileOn(list) {
 export async function openLeaderboard(mode = '2v2') {
   let d = document.getElementById('rank-board');
   if (!d) {
-    d = document.createElement('dialog'); d.id = 'rank-board'; d.setAttribute('aria-label', '天梯排行榜');
-    d.innerHTML = `<header><h2>天梯排行榜</h2><nav class="rb-modes"><button type="button" data-mode="2v2">2 對 2</button><button type="button" data-mode="6v6">6 對 6</button></nav>
+    d = document.createElement('dialog'); d.id = 'rank-board'; d.setAttribute('aria-label', '排行榜');
+    d.innerHTML = `<header><nav class="rb-tabs">${TABS.map(([k, i, t]) => `<button type="button" data-tab="${k}"><i aria-hidden="true">${i}</i>${t}</button>`).join('')}</nav><nav class="rb-modes"></nav>
       <form method="dialog"><button aria-label="關閉">✕</button></form></header>
       <nav class="rb-scopes">${SCOPES.map(([k, t]) => `<button type="button" data-scope="${k}">${t}</button>`).join('')}</nav>
-      <div class="rb-body"><ol class="rb-podium"></ol><ol class="rb-list" aria-live="polite"></ol></div><div class="rb-me"></div>`;
+      <div class="rb-body"><p class="rb-reset" hidden></p><ol class="rb-podium"></ol><ol class="rb-list" aria-live="polite"></ol></div><div class="rb-me"></div>`;
     document.body.append(d);
     profileOn(d.querySelector('.rb-body')); profileOn(d.querySelector('.rb-me'));
     d.addEventListener('click', e => {
-      const m = e.target.closest('button[data-mode]'), s = e.target.closest('button[data-scope]');   /* 面板本身也有 data-mode：只認按鈕，不然點哪裡都當成切模式（全服／好友／球隊切不過去） */
-      if (m) { d.dataset.mode = m.dataset.mode; load(d); } else if (s) { d.dataset.scope = s.dataset.scope; load(d); }
+      const tb = e.target.closest('button[data-tab]'), m = e.target.closest('button[data-kind]'), s = e.target.closest('button[data-scope]');   /* 只認按鈕 */
+      if (tb) { d.dataset.tab = tb.dataset.tab; d.dataset.kind = (d.dataset['k' + tb.dataset.tab]) || KINDS[tb.dataset.tab][0][0]; load(d); }
+      else if (m) { d.dataset.kind = m.dataset.kind; d.dataset['k' + d.dataset.tab] = m.dataset.kind; load(d); }
+      else if (s) { d.dataset.scope = s.dataset.scope; load(d); }
     });
   }
-  d.dataset.mode = ['2v2', '6v6'].includes(mode) ? mode : '2v2'; d.dataset.scope = d.dataset.scope || 'all';
+  d.dataset.tab = 'ladder'; d.dataset.kind = ['2v2', '6v6'].includes(mode) ? mode : '2v2'; d.dataset.kladder = d.dataset.kind; d.dataset.scope = d.dataset.scope || 'all';
   if (!d.open) d.showModal();
   load(d);
 }
 
+// 本週紀錄：離週一 00:00（台灣時間）還有幾天
+function resetLeft() {
+  const tw = new Date(Date.now() + 8 * 3600e3), dow = (tw.getUTCDay() + 6) % 7;   // 0＝週一
+  const next = Date.UTC(tw.getUTCFullYear(), tw.getUTCMonth(), tw.getUTCDate() + 7 - dow) - 8 * 3600e3, ms = next - Date.now();
+  return ms > 86400e3 ? `${Math.ceil(ms / 86400e3)} 天` : `${Math.max(1, Math.ceil(ms / 3600e3))} 小時`;
+}
+
 async function load(d) {
-  const mode = d.dataset.mode, scope = d.dataset.scope, list = d.querySelector('.rb-list'), pod = d.querySelector('.rb-podium'), me = d.querySelector('.rb-me');
-  d.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  const tab = d.dataset.tab, kind = d.dataset.kind, scope = d.dataset.scope, list = d.querySelector('.rb-list'), pod = d.querySelector('.rb-podium'), me = d.querySelector('.rb-me'), reset = d.querySelector('.rb-reset');
+  d.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+  d.querySelector('.rb-modes').innerHTML = KINDS[tab].map(([k, t]) => `<button type="button" data-kind="${k}" aria-pressed="${k === kind}">${t}</button>`).join('');
   d.querySelectorAll('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === scope)));
+  reset.hidden = tab !== 'week'; if (tab === 'week') reset.textContent = `⏳ ${resetLeft()}後歸零`;
   list.innerHTML = '<li class="rb-empty">載入中…</li>'; pod.innerHTML = ''; me.innerHTML = ''; d.querySelector('.rb-body').scrollTop = 0;
-  const key = mode + scope; d.dataset.loading = key;
+  const key = tab + kind + scope; d.dataset.loading = key;
   try {
     let data;
-    if (globalThis.__vbLeaderboardData) data = await globalThis.__vbLeaderboardData(mode, scope);   /* 開發預覽用的假資料（跟 __vbTeamApi 一樣） */
+    if (globalThis.__vbLeaderboardData) data = await globalThis.__vbLeaderboardData(tab === 'ladder' ? kind : `${tab}:${kind}`, scope);   /* 開發預覽用的假資料（跟 __vbTeamApi 一樣） */
     else {
       if (authMode() !== 'account') throw new Error('要登入才能看排行榜');
       const service = await getAccountService();
       if (!service || !(await service.signedIn())) throw new Error('要登入才能看排行榜');
-      data = await service.rpc('ranked_leaderboard', { p_mode: mode, p_scope: scope });
+      data = tab === 'ladder' ? await service.rpc('ranked_leaderboard', { p_mode: kind, p_scope: scope })
+        : await service.rpc('leaderboard_board', { p_tab: tab, p_kind: kind, p_scope: scope });
     }
     if (d.dataset.loading !== key) return;
     const rows = data?.rows || [], mine = data?.me || {};
     const top = rows.filter(r => r.rank <= 3).slice(0, 3), rest = rows.filter(r => !top.includes(r));
-    pod.innerHTML = top.map(podium).join('');
-    list.innerHTML = rest.map(r => row(r, false)).join('') || (rows.length ? '' : `<li class="rb-empty">${scope === 'team' ? '加入球隊後，這裡會列出隊友的排名' : '還沒有人上榜：打滿 10 場積分賽就會出現在這裡'}</li>`);
+    pod.innerHTML = top.map(r => podium(r, kind)).join('');
+    const empty = scope === 'team' ? '加入球隊後，這裡會列出隊友的排名'
+      : tab === 'ladder' ? '還沒有人上榜：打滿 10 場積分賽就會出現在這裡'
+      : (kind === 'km' || kind === 'hh') ? '準備中' : tab === 'week' ? '這週還沒有紀錄' : '還沒有人上榜';
+    list.innerHTML = rest.map(r => row(r, false, kind)).join('') || (rows.length ? '' : `<li class="rb-empty">${empty}</li>`);
     d.querySelectorAll('.rb-body [data-name]').forEach(el => { if (rows.find(r => r.name === el.dataset.name)?.rank === mine.rank && mine.rank) el.classList.add('me'); });
-    me.innerHTML = mine.rank ? `<ul>${row({ rank: mine.rank, name: '你', rating: mine.rating, look: myLookCode() }, true)}</ul>`
-      : `<ul>${row({ rank: '—', name: '你', rating: mine.rating ?? 500, look: myLookCode() }, true).replace('</strong>', `</strong><i class="rb-need">${mine.need > 0 ? `再 ${mine.need} 場上榜` : '打一場回榜'}</i>`)}</ul>`;
+    if (tab === 'ladder') {
+      me.innerHTML = mine.rank ? `<ul>${row({ rank: mine.rank, name: '你', rating: mine.rating, look: myLookCode() }, true, kind)}</ul>`
+        : `<ul>${row({ rank: '—', name: '你', rating: mine.rating ?? 500, look: myLookCode() }, true, kind).replace('</strong>', `</strong><i class="rb-need">${mine.need > 0 ? `再 ${mine.need} 場上榜` : '打一場回榜'}</i>`)}</ul>`;
+    } else me.innerHTML = `<ul>${row({ rank: mine.rank ?? '—', name: '你', v: mine.v ?? 0, look: myLookCode() }, true, kind)}</ul>`;
     avatars(d.querySelector('.rb-body'));
     avatars(me);
   } catch (e) {
     if (d.dataset.loading !== key) return;
-    pod.innerHTML = ''; list.innerHTML = `<li class="rb-empty">${esc(String(e.message || '').includes('PGRST202') || String(e.message || '').includes('ranked_leaderboard') ? '排行榜還沒開通' : e.message || '讀取排行榜失敗')}</li>`;
+    const msg = String(e.message || '');
+    pod.innerHTML = ''; list.innerHTML = `<li class="rb-empty">${esc(/PGRST202|ranked_leaderboard|leaderboard_board/.test(msg) ? '排行榜還沒開通' : msg || '讀取排行榜失敗')}</li>`;
   }
 }
