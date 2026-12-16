@@ -311,7 +311,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // 按住「舉」時，另一隻手指點畫面＝換背舉（集氣不重來）；輪盤開著時＝換前排／後排
   addEventListener('pointerdown', (e) => {
     if (TOUCH.setId != null && e.pointerId !== TOUCH.setId && walk.setAim && !walk.setAim.shot && !walk.setAim.back && e.clientX >= innerWidth * 0.58 && !e.target?.closest?.('#vpad, #joy, .joy-zone, button')) {   // 12-16 使用者圈的：右邊 42%（按鍵那一塊）才是背舉區   // 12-16 使用者：正舉不用點 → 只能換成背舉、不再換回來
-      e.preventDefault(); e.stopPropagation(); walk.setAim.back = true; buzz(); vbManualSetHud(); return;
+      e.preventDefault(); e.stopPropagation(); walk.setAim.back = true; walk.setAim.snap = vbManualSetSnap(true); buzz(); vbManualSetHud(); return;
     }
     if (TOUCH.setId == null || e.pointerId === TOUCH.setId || !SETM.m || !SETM.m.all) return;
     e.preventDefault(); e.stopPropagation(); setWheelOpen(1 - SETM.page);

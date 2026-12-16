@@ -47,7 +47,7 @@ function css() {
 .mr-ttl h3 button { min-height: 0; margin-left: 10px; padding: 3px 10px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; background: transparent; color: #DDE3EC; font-size: 12.5px; font-weight: 700; cursor: pointer; vertical-align: 3px; }
 .mr-ranked { margin-top: 12px; padding: 8px 12px; border-radius: 8px; background: #0b362b; color: #f1ead9; font-size: 15px; } .mr-ranked .up { color: #7be495; font-weight: 800; } .mr-ranked .down { color: #ff8a80; font-weight: 800; } .mr-ranked strong { color: #E5B869; } .mr-ranked .mr-why { display: block; margin-top: 2px; font-size: .78em; color: #C9D3C8; } .mr-cols h4 small { margin-left: 6px; font-size: .82em; font-weight: 400; color: #B8C2D0; letter-spacing: 0; }
 .mr-btns { display: flex; justify-content: flex-end; margin-top: 14px; } .mr-btns button { min-height: 0; padding: 8px 22px; background: #F2B705; color: #1B2638; border: 0; border-radius: 8px; font-weight: 800; cursor: pointer; }
-.mr-btns { flex-wrap: wrap; align-items: center; gap: 8px; } .mr-btns button.mr-leave { background: transparent; color: #DDE3EC; border: 1px solid rgba(255,255,255,.35); } .mr-btns button:disabled { opacity: .6; cursor: default; }
+.mr-btns { flex-wrap: wrap; align-items: center; gap: 8px; } .mr-btns button.mr-share { background: #1E9489; color: #FFF4DF; } .mr-btns button.mr-leave { background: transparent; color: #DDE3EC; border: 1px solid rgba(255,255,255,.35); } .mr-btns button:disabled { opacity: .6; cursor: default; }
 .mr-again-note { margin-right: auto; color: #B8C2D0; font-size: 13px; }
 /* 12-14 使用者：手機「評分面板太大整個炸掉，還需要捲動」→ 橫拿手機：六角圖｜評分＋數據｜名單 三欄一頁看完，文字解說不放 */
 @media (max-height: 560px) and (orientation: landscape) {
@@ -219,6 +219,12 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
   const btn = d.querySelector('[data-close]');
   if (ranked) btn.textContent = '回大廳';
   btn.onclick = () => { d.hidden = true; if (ranked) home(); };
+  // 12-16 分享成績圖：照這場最好的項目，從自己那個動作最好看的一瞬間拍一張（gym 09-z-share.js）
+  if (window.VBShareCard && window.VBShareCard.has()) {
+    const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'mr-share'; sb.textContent = '分享成績圖';
+    sb.onclick = () => window.VBShareCard.open({ won, score: String(final || '').replace(/^局數\s*/, '').replace(/（.*$/, ''), name: nameOf(me), hx: my.hx, st, spk });
+    d.querySelector('.mr-btns').prepend(sb);
+  }
   // 12-09 使用者：積分賽打完可以跟上一場的隊友繼續配對、或離開隊伍（同隊有真人隊友才出現；伺服器等同隊都選好或 30 秒）
   if (again) { clearTimeout(again.timer); clearInterval(again.resend); } again = null;
   const mates = ranked ? (teams[myTeam] || []).filter((id) => id && id !== me && !/^ai/.test(id)) : [];

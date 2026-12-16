@@ -383,6 +383,7 @@ function hlTouch(id, k, spd) {
   if (!VM.on || RP.on || !id) return;
   const L = HL.touch || (HL.touch = []); L.push({ t: performance.now() / 1000, id, k, team: vmTeamOf(id), spd: +spd || 0 });
   if (L.length > 60) L.splice(0, L.length - 60);
+  if (typeof shareNote === 'function') shareNote(id, k, spd);   /* 12-16 分享成績圖：自己碰球的那一瞬間（09-z-share.js） */
 }
 function hlSound(k, q, pos) {
   if (!VM.on || RP.on || !HL_SND.has(k)) return;
@@ -392,6 +393,7 @@ function hlSound(k, q, pos) {
   while (L.length && L[0].t < t - 12) L.shift();
 }
 function hlReset() {
+  if (typeof shareReset === 'function') shareReset();
   HL.snd = []; rpPoolClear(); HL.buf = []; clearTimeout(HL.pendT); hlButton(false); HL.matchNo = (HL.matchNo || 0) + 1;
   const keep = HL.mine.filter((c) => !c.saved).slice(-30);
   if (keep.length && performance.now() - (HL.keepT ?? -1e9) > 5000) HL.keepT = performance.now();   // 晚一點說：不然被「比賽開始」的提示蓋掉
@@ -921,7 +923,7 @@ addEventListener('contextmenu', () => { if (walk.on) { walk.keys.clear(); walk.c
 // 手機用手指拖。往右移就往右看、往上移就往上看。
 const LOOK_SENS = 0.0022;
 // 第一人稱的視野（垂直角度）：預設 80 度比較廣、看得到旁邊的隊友和來球；[ 變窄、] 變廣，記在這台電腦
-function walkFov() { if (okCam()) return okFov(); return (typeof tpActive === 'function' && tpActive() ? (walk.crouch ? 100 : 85) : VBSettings.values.lens !== false ? (walk.crouch ? 118 : 112) : walk.crouch ? 102 : 95) - (PHONE_VIEW ? PHONE_NARROW * (1 - phoneWide) : 0); }   // 2026-11-23 使用者：攔網／接球／舉球／攻擊畫面都要更廣角 → 廣角鏡頭開著時畫 112 度、再收邊（中間看起來還是 95 度）   // 2026-11-20 使用者：第一人稱廣角一點（90～100）→ 95；第三人稱照舊 85
+function walkFov() { if (okCam()) return okFov(); return (typeof tpActive === 'function' && tpActive() ? (walk.crouch ? 100 : 85) : VBSettings.values.lens !== false ? (walk.crouch ? 118 : 112) : walk.crouch ? 102 : 95) - (PHONE_VIEW ? PHONE_NARROW * (1 - phoneWide) - phoneBallX : 0); }   /* 12-16 手機：球快跑出畫面就自動放寬（phoneBallX，05-walk.js） */   // 2026-11-23 使用者：攔網／接球／舉球／攻擊畫面都要更廣角 → 廣角鏡頭開著時畫 112 度、再收邊（中間看起來還是 95 度）   // 2026-11-20 使用者：第一人稱廣角一點（90～100）→ 95；第三人稱照舊 85
 const coarse = () => matchMedia('(pointer: coarse)').matches;
 const locked = () => document.pointerLockElement === renderer.domElement;
 // Ctrl＋W 在瀏覽器是「關分頁」：全螢幕時把整個鍵盤交給遊戲（蹲下＝Ctrl、前進＝W 才不會關掉網頁）

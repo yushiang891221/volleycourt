@@ -189,11 +189,26 @@ function phoneWideWant() {
   }
   return 0;
 }
+// 12-16 使用者「手機視角要保證一直看得到球，照球在畫面的位置和自己的位置改鏡頭」：
+//   第一人稱時，算場上的球離畫面中間幾度：快出畫面（留 8 度邊）就把視角放寬到剛好包住，最多多 35 度；球回到中間再慢慢收回。球在身後（放寬也看不到）照舊用邊緣箭頭
+var phoneBallX = 0; const PB_V = new THREE.Vector3();
+function phoneBallWant() {
+  if (!walk.on || RP.on || (typeof tpActive === 'function' && tpActive())) return 0;
+  const base = camera.fov - phoneBallX, tv = Math.tan((base * Math.PI) / 360), a = camera.aspect || 1; let need = 0;
+  camera.updateMatrixWorld(); const inv = camera.matrixWorldInverse;
+  for (const b of balls) {
+    if (b.rest > 0.3) continue; const v = PB_V.copy(b.m.position).applyMatrix4(inv); if (v.z > -0.3 || v.length() > 18) continue;
+    const half = Math.max(Math.atan(Math.abs(v.y) / -v.z), Math.atan(Math.abs(v.x) / (-v.z * a))) + 8 * Math.PI / 180;   // 這顆球要的半個視角（左右換算成上下）
+    if (Math.tan(half) > tv) need = Math.max(need, (half * 360) / Math.PI - base);
+  }
+  return clamp(need, 0, 35);
+}
 function phoneViewStep(dt) {
   if (!PHONE_VIEW) return;
   const want = walk.on && !RP.on ? phoneWideWant() : 1;
   phoneWide += (want - phoneWide) * (1 - Math.exp(-(want > phoneWide ? 12 : 2.5) * dt));
   LENS.base = 95 - PHONE_NARROW * (1 - phoneWide);   // 廣角鏡頭：中間看起來的角度跟著縮
+  { const w = phoneBallWant(); phoneBallX += (w - phoneBallX) * (1 - Math.exp(-(w > phoneBallX ? 10 : 1.5) * dt)); }   // 放寬要快、收回慢慢來（不會一直忽大忽小）
   ballArrowStep();
 }
 // 手機：球跑出畫面時，畫面邊緣出現指向球的小箭頭

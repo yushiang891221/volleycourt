@@ -1555,13 +1555,14 @@ function vbManualSetPrepare(back = false) {
 }
 // 12-16 使用者「手機舉球沒那麼好舉，蠻困難的」：量到等球時鏡頭對著傳來的球（朝後場），4 號位常偏 40～60 度，手機要按著舉往左拖一大段。
 //   手機按下「舉」：轉向最近的前排攻擊點（上手接球＝舉球區），0.2 秒轉過去（像真人舉球前先把身體轉正）；之後手指拖一樣可以改。送過網不轉。電腦不變
-function vbManualSetSnap() {
+function vbManualSetSnap(back = false) {   // back＝換背舉：找身後最近的前排攻擊點（12-16 使用者：面向 4 號位換背舉，球跑去 1 號位，本來要 2 號位）
   const near = vbManualSetBall(), kind = vbManualSetPhase(near && near.b); if (kind === 'over') return 0;
   const p = vbManualSetHand(); let best = null;
   for (const s of vbManualSetSpots(kind === 'recv')) {
     if ((s.kind === 'quick' && !s.id) || s.name.startsWith('後排')) continue;   // 只轉向前排：快攻點要有隊友起跳才算；後排不自動轉（等球時鏡頭朝後場，後排常在正前方，會一直被轉去後排），要後排自己拖
     const dx = s.x - p.x, dz = s.z - p.z; if (Math.hypot(dx, dz) < 0.5) continue;
-    let d = Math.atan2(-dx, -dz) - walk.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    let d = Math.atan2(-dx, -dz) - walk.yaw - (back ? Math.PI : 0); d = Math.atan2(Math.sin(d), Math.cos(d));
+    if (back && Math.abs(d) > Math.PI / 2) continue;   // 背舉只轉身後那半邊的點，不會整個轉回去
     if (best == null || Math.abs(d) < Math.abs(best)) best = d;   // 不限角度：背對網子等球也轉得回來（實測背對網時前排在 100～125 度）
   }
   return best || 0;
@@ -1570,6 +1571,7 @@ function vbManualSetSnap() {
 //   2026-12-06 使用者：以前視線放平（0 度）才是最平的球，等球時要看很低、根本看不到球 → 整段往上挪：抬頭 20 度（看得到球掉下來）就是最平過網的高度
 function vbManualSetShot(back, seconds, yaw = walk.yaw, pitch = walk.pitch) {
   const fraction = clamp((seconds - 0.1) / 0.5, 0, 1), deg = Math.PI / 180;
+  if (vbSetPhone()) pitch = (20 + (pitch / deg - 10) * 1.4) * deg;   // 12-16 使用者：手機不用抬那麼多 → 抬 10 度＝電腦 20 度（最平）、35 度＝55 度、40 度＝62 度（直上）
   return { back, seconds, fraction, speed: 4.5 + 6 * fraction, yaw: yaw + (back ? Math.PI : 0), angle: (35 + clamp(((pitch / deg) - 20) * 40 / 35, 0, 40) + clamp(((pitch / deg) - 55) * 13 / 7, 0, 13)) * deg };   // 12-15 抬頭超過 55 度：再陡上去，62 度以上＝幾乎直上直下（88 度）
 }
 // 雙手碰球的中心：額頭前 0.3 m、高 0.3 m
