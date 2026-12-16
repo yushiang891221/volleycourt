@@ -40,6 +40,11 @@ test('v5 遷移、重載、E 衝突、拿掉的鍵與自訂鍵保留',()=>{
   assert.equal(other.values.keys.interact,'KeyE');assert.notEqual(other.values.keys.oh,'KeyE');
   assert.equal(other.values.keys.v,'KeyZ');assert.equal(other.values.keys.w,'KeyW');assert(!Object.hasOwn(other.values.keys,'1'));
   const assigned=Object.values(other.values.keys).filter(Boolean);assert.equal(new Set(assigned).size,assigned.length);
+  // 12-17：舊存檔只存了部分鍵（E 被互動占走）→ 背舉找空鍵，其他動作照樣拿自己的預設鍵，不會一路往後挪
+  const part=settings({controlVersion:4,keys:{1:'KeyY',2:'KeyU',3:'KeyR',interact:'KeyE'}}),pk=part.values.keys;
+  for(const [a,c] of [['w','KeyW'],['s','KeyS'],['a','KeyA'],['d','KeyD'],['shift','Shift'],['crouch','Control'],['v','KeyV'],['sf','KeyQ'],[' ','Space'],['b','KeyB'],['item','KeyR']])assert.equal(pk[a],c,a);
+  assert.equal(pk.interact,'KeyE');assert(pk.oh && pk.oh!=='KeyE');
+  const pa=Object.values(pk).filter(Boolean);assert.equal(new Set(pa).size,pa.length);
   assert.equal(p.bind('1','KeyW'),false);
   assert(p.bind('sf','KeyW'));assert.equal(p.values.keys.sf,'KeyW');assert.equal(p.values.keys.w,'KeyQ');
 });

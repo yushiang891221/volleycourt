@@ -35,8 +35,7 @@
     if(raw.keys && raw.controlVersion!==5) {
       const keys={...raw.keys}; delete keys.e;
       for(const [a,c] of [['1','KeyQ'],['2','KeyE'],['3','KeyR']]) if(keys[a]===c) keys[a]='';
-      delete keys.oh;
-      keys.oh=['KeyE',...bindings.map(x=>x[2]),'KeyZ','KeyX','KeyC','KeyG','KeyH','KeyU','KeyI','KeyO'].find(c=>c && !Object.values(keys).includes(c));
+      delete keys.oh;   // 背舉鍵交給下面「補沒存到的鍵」統一處理：E 沒被占就拿 E，被占了才找空鍵（12-17：以前在這裡先挑，會搶走別的動作的預設鍵，後面的鍵一路往後挪）
       raw={...raw,keys};
     }
     for (const k of ['assist','cameraAssist','landing','cues','third','rings','mute','showFps','nameTags','keyPanel','bloom','gyroLook','lens','setLook','oneKey']) if (typeof raw[k]==='boolean') v[k]=raw[k];
@@ -49,7 +48,8 @@
       const known=bindings.filter(([a])=>Object.hasOwn(raw.keys,a));
       if(known.every(([a])=>(validCode(raw.keys[a]) || raw.keys[a]==='')) && new Set(known.map(([a])=>raw.keys[a]).filter(Boolean)).size===known.filter(([a])=>raw.keys[a]).length){
         const keys=Object.fromEntries(known.map(([a])=>[a,raw.keys[a]]));
-        for(const [a,,fallback] of bindings)if(!Object.hasOwn(keys,a))keys[a]=fallback===''?'':[fallback,...bindings.map(x=>x[2]),'KeyZ','KeyX','KeyC','KeyG','KeyH','KeyU','KeyI','KeyO'].find(k=>k && !Object.values(keys).includes(k));
+        for(const [a,,fallback] of bindings)if(!Object.hasOwn(keys,a) && (fallback==='' || !Object.values(keys).includes(fallback)))keys[a]=fallback;   // 沒存到的動作先拿回自己的預設鍵
+        for(const [a] of bindings)if(!Object.hasOwn(keys,a))keys[a]=[...bindings.map(x=>x[2]),'KeyZ','KeyX','KeyC','KeyG','KeyH','KeyU','KeyI','KeyO'].find(k=>k && !Object.values(keys).includes(k))||'';   // 預設鍵被占了才找空鍵；不會搶走別的動作的預設鍵
         v.keys=keys;
       }
     }
