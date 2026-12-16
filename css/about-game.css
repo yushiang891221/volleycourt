@@ -113,3 +113,9 @@ html #about-game .ag-row .ag-new { position: absolute; top: 8px; right: 8px; wid
 html #about-game .ag-gift { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; font-size: 16px; font-weight: 800; color: var(--po-cream, #F6F1E8); }
 html #about-game .ag-gift-img { flex: none; width: 44px; height: 44px; }
 html #about-game .ag-gift.got .ag-gift-txt { color: var(--po-yellow, #FFC93C); }
+
+/* 更新紀錄（js/changelog.js）：一天一塊，日期黃色斜底、底下白話條列 */
+html #about-game .ag-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+html #about-game .ag-log > li > b { display: inline-block; padding: 2px 12px; color: var(--po-ink, #101723); background: var(--po-sun, #FFB81C); font: 400 18px/1.3 Anton, 'Noto Sans TC', sans-serif; letter-spacing: .04em; transform: skewX(-8deg); }
+html #about-game .ag-log ul { margin: 8px 0 0; padding-left: 18px; color: var(--pl-text, #FFF4DF); line-height: 1.65; font-size: 14px; }
+html #about-game .ag-log ul li::marker { color: var(--po-clay, #D8583A); }
