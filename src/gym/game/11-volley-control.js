@@ -1550,8 +1550,21 @@ function vbManualSetPrepare(back = false) {
     const up = Math.sqrt(Math.max(1, 19.6 * (H.y + 1.2 - from.y))), T = (up + Math.sqrt(Math.max(0, up * up - 19.6 * (H.y - from.y)))) / 9.8;
     releaseBall(new THREE.Vector3((H.x - from.x) / T, up, (H.z - from.z) / T)); if (balls.length) balls[balls.length - 1].selfToss = true; toast('拋起來了：再按住 Q 或 E 集氣，球到手上時放開', 1600); return;
   }
-  walk.setAim = { back, chargingAt: performance.now(), shot: false }; pose = 'set'; hands.visible = true;
+  walk.setAim = { back, chargingAt: performance.now(), shot: false, snap: vbSetPhone() ? vbManualSetSnap() : 0 }; pose = 'set'; hands.visible = true;
   vbChgHud(); vbManualSetHud();
+}
+// 12-16 使用者「手機舉球沒那麼好舉，蠻困難的」：量到等球時鏡頭對著傳來的球（朝後場），4 號位常偏 40～60 度，手機要按著舉往左拖一大段。
+//   手機按下「舉」：轉向最近的前排攻擊點（上手接球＝舉球區），0.2 秒轉過去（像真人舉球前先把身體轉正）；之後手指拖一樣可以改。送過網不轉。電腦不變
+function vbManualSetSnap() {
+  const near = vbManualSetBall(), kind = vbManualSetPhase(near && near.b); if (kind === 'over') return 0;
+  const p = vbManualSetHand(); let best = null;
+  for (const s of vbManualSetSpots(kind === 'recv')) {
+    if ((s.kind === 'quick' && !s.id) || s.name.startsWith('後排')) continue;   // 只轉向前排：快攻點要有隊友起跳才算；後排不自動轉（等球時鏡頭朝後場，後排常在正前方，會一直被轉去後排），要後排自己拖
+    const dx = s.x - p.x, dz = s.z - p.z; if (Math.hypot(dx, dz) < 0.5) continue;
+    let d = Math.atan2(-dx, -dz) - walk.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    if (best == null || Math.abs(d) < Math.abs(best)) best = d;   // 不限角度：背對網子等球也轉得回來（實測背對網時前排在 100～125 度）
+  }
+  return best || 0;
 }
 // 力道：前 0.1 秒只抬手，之後 0.5 秒集滿（2026-12-01 使用者：集氣要快一點；再按就停在最大力），球速 4.5～10.5 m/s；角度：抬頭 20～55 度 → 出手 35～75 度
 //   2026-12-06 使用者：以前視線放平（0 度）才是最平的球，等球時要看很低、根本看不到球 → 整段往上挪：抬頭 20 度（看得到球掉下來）就是最平過網的高度
@@ -1635,14 +1648,15 @@ function vbManualSetAim(p, shot, recv) {
   // 2026-12-05 使用者：手機新手教學舉球怎麼舉都失敗 → 手機一根手指要同時按住集氣、拖曳瞄準、抓放開時機，力道很難剛好；
   //   手機在練習（不是比賽）時：方向容許 ±15°（原本 8°）、力道自動補到需要的（±60%，原本 15%）
   //   12-15 使用者：「手機判斷範圍要大一點」「感覺沒有提升整體的寬鬆」→ 比賽裡也一樣放寬（以前只有練習）
+  //   12-16 使用者「手機舉球蠻困難的」→ 手機方向容許再放寬到 ±25°
   const easy = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW;
   for (const s of vbManualSetSpots(recv)) {
-    const dx = s.x - p.x, dz = s.z - p.z, need = vbManualSetNeed(Math.hypot(dx, dz), s.y - p.y, shot.angle), ly = s.id || easy ? 15 : 8, lv = s.id ? 0.25 : easy ? 0.6 : 0.15;   // 隊友已經跳起來：只剩 0.2 秒，輔助放寬
+    const dx = s.x - p.x, dz = s.z - p.z, need = vbManualSetNeed(Math.hypot(dx, dz), s.y - p.y, shot.angle), ly = easy ? 25 : s.id ? 15 : 8, lv = s.id ? 0.25 : easy ? 0.6 : 0.15;   // 隊友已經跳起來：只剩 0.2 秒，輔助放寬
     if (!need && s.kind === 'quick') { let a = Math.atan2(-dx, -dz) - shot.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) <= 20 * deg) low = true; }
     if (!need || (s.kind === 'quick') !== need.rising || (s.kind === 'quick' && need.T > 0.5)) continue;   // 快攻＝往上升時就送到手上；其他都是掉下來時打
     let dy = Math.atan2(-dx, -dz) - shot.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     const dv = need.speed / shot.speed - 1;
-    if (Math.abs(dy) <= 12 * deg && need.speed >= 4.1 && need.speed <= 11.5) bands.push({ name: s.name, speed: need.speed });
+    if (Math.abs(dy) <= Math.max(12, ly) * deg && need.speed >= 4.1 && need.speed <= 11.5) bands.push({ name: s.name, speed: need.speed });
     if (Math.abs(dy) > (ly + 12) * deg || Math.abs(dv) > lv + 0.2) continue;
     const score = (Math.abs(dy) / (ly * deg) + Math.abs(dv) / lv) * (s.id ? 0.6 : 1);   // 兩個點差不多近：先給已經跳起來的人
     if (!best || score < best.score) best = { s, dy, dv, score, ly: ly * deg, lv };
@@ -1713,6 +1727,7 @@ function vbManualSetMove(vx, vz) {
 function vbManualSetRelease() {
   const a = walk.setAim; if (!a || a.shot) return false;
   if (walk.paused || !walk.on) { vbManualSetCancel(); return true; }
+  if (a.snap) { walk.yaw += a.snap; a.snap = 0; }   // 手機按一下就放開：還沒轉完的直接轉到
   const manual = vbManualSetShot(a.back, (performance.now() - a.chargingAt) / 1000), R = vbSetReach(), near = vbManualSetBall();
   if (!near || near.t > 1) { vbManualSetCancel(); return true; }
   let miss = '';
@@ -1933,6 +1948,7 @@ function vbSetTimeRing() {
 }
 function vbSetStep() {
   if (vbSetPhone()) vbSetTimeRing();
+  const sa = walk.setAim; if (sa && sa.snap && !sa.shot) { const d = sa.snap * Math.min(1, (VB.dt || 1 / 60) * 14); walk.yaw += d; sa.snap = Math.abs(sa.snap - d) < 1e-3 ? 0 : sa.snap - d; }   // 手機按舉：慢慢轉向攻擊點（見 vbManualSetSnap）
   if (walk.setAim) vbManualSetHud();
   if (VB.setPath) vbManualSetPathFade();
   if (walk.setQ?.manual) { vbManualSetStep(); return; }

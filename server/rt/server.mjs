@@ -129,6 +129,7 @@ function roomJoin(ws, name, id, player, b = false) {
           if (rk) for (const id of m.d.seats.flat()) if (id && ![...set].some(o => o.meta.id === id)) h.subAi(id);   // 開賽時不在房間的真人：先由電腦代打（不用等 5 秒暫停），回來照常換回本人
         } catch (e) {
           console.warn('[比賽] 開賽失敗', name, e && e.stack || e); h.stop(); hosts.delete(name);
+          if (rk) rk.started = 0;   // 12-16：積分賽開賽失敗要能再開（以前標記留著，之後再請開賽都當成「已經開了」，比賽永遠不開）
           cast(set, null, { k: 'm', t: 'srv-fail', d: { why: String(e && e.message || e).slice(0, 200) }, f: HOST_ID });   // 叫大家這一場改回房主電腦裁判
         }
         return;

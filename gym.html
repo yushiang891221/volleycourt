@@ -10139,6 +10139,21 @@ function rankedPlaceOnCourt(court, plan = rankedPlacementPlan()) {
   const [nx, nz] = toWorldOf(court, 0, sd * left); walk.yaw = Math.atan2(walk.x - nx, walk.z - nz);
   rankedPlacedOnCourt = true; window.wakeRender?.(1000); return true;
 }
+// 12-16 使用者「比賽沒開成是很大的問題，一定要確保比賽能開成」：積分賽以前只靠負責開場那個人的網頁一步步開（選位 → 請伺服器開賽），
+//   他卡住、斷線、找不到球場，大家就等到「進場失敗」。保險：任何一個進場的真人，同一個階段等太久都直接請伺服器照配對名單開賽
+//   （伺服器一場只開一次，已經開了就只回開賽資料；大家收到開賽資料就進場，13-match-6v6 的 vmOnNet 不看房間階段）
+//   等待 40 秒（正常最多等隊友 30 秒就開選位）、選位 45 秒（21 秒＋晚到加時）、比賽中卻沒開賽 12 秒（正常 1～4 秒）；每 8 秒最多問一次
+function rankedStartGuard(court, plan) {
+  if (VM.on || !court || !plan || !Array.isArray(plan.picks) || !NET.tx || !/^cf/.test(NET.tx.kind || '')) return;
+  const ph = ROOM?.snapshot?.flow?.phase || 'waiting', st = NET.rkStuck || (NET.rkStuck = { ph, at: Date.now() }), now = Date.now();
+  if (st.ph !== ph) { st.ph = ph; st.at = now; }
+  if (now - st.at < (ph === 'playing' ? 12000 : ph === 'pick' ? 45000 : 40000) || now - (NET.rkAskAt || 0) < 8000) return;
+  NET.rkAskAt = now; NET.rkAsk = (NET.rkAsk || 0) + 1;
+  const n = plan.count, seats = [plan.picks.slice(0, n), plan.picks.slice(n)].map(t => t.map(id => id || null));
+  const names = { ...(plan.names || {}) }; names[vmMe()] = NET.name;
+  NET.tx.publish('srv-start', { c: { id: court.id, x: court.x, z: court.z, rot: court.rot }, sg: -1, six: n !== 2, count: n, seats, names, frameAck: 1, rules: { ...JSON.parse(JSON.stringify(ROOM?.snapshot || {})), count: n, lv: plan.lv, to: plan.to, bestOf: plan.bestOf, map: MAPX.kind || '' } });   /* 伺服器只照配對名單：座位、強度、分數都不信網頁送的 */
+  console.warn('[積分] 等太久沒開賽，直接請伺服器開', ph, NET.rkAsk);
+}
 function roomReady() {
   if (!ROOM) { toast('正在確認房間連線'); return; }
   if (!ROOM.snapshot.flow.ready.includes(vmMe()) && !roomCourtOf(vmMe())) { toast('走到球場上再按準備'); return; }
@@ -10161,7 +10176,7 @@ function roomRulesChanged(rules) {
   }
   if (f.phase !== 'playing') return;
   if (!rules.isHost && !VM.on && NET.tx) NET.tx.publish('room-match-sync', {});
-  const c = state.items.find(i => i.id === f.court); if (!c) return;
+  const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb'); if (!c) return;   /* 12-16 錯誤紀錄：球場代號每支手機載入時各自產生，選位是別人開的（代開、或我晚到接房主）就找不到 → 以前直接停在這裡，不上場也不請伺服器開賽＝比賽永遠不開 */
   // Place each participant once, before the engine distributes service positions.
   const slot = f.picks.indexOf(vmMe());
   if (slot >= 0 && roomPlaced !== f.round) {
@@ -10437,7 +10452,7 @@ async function rtTransport(room, cid) {
 window.rankedDiag = () => {
   let plan = null; try { plan = JSON.parse(sessionStorage.getItem('vb.ranked'))?.plan; } catch (_) { /* 沒有就算了 */ }
   const picks = Array.isArray(plan?.picks) ? plan.picks.filter(Boolean) : [], here = (id) => id === NET.me || NET.peers.has(id);
-  return { err: [NET.cfErr, NET.joinErr].filter(Boolean).join(' / '), on: NET.on ? 1 : 0, kind: NET.tx?.kind || '', ph: ROOM?.snapshot?.flow?.phase || '', iHost: ROOM?.isHost ? 1 : 0, planHost: plan?.host ? (plan.host === NET.me ? 'me' : here(plan.host) ? 'in' : 'out') : '', peers: NET.peers.size, real: picks.length, realIn: picks.filter(here).length, st: String($('room-status')?.textContent || '').slice(0, 40) };
+  return { err: [NET.cfErr, NET.joinErr].filter(Boolean).join(' / '), on: NET.on ? 1 : 0, kind: NET.tx?.kind || '', ph: ROOM?.snapshot?.flow?.phase || '', iHost: ROOM?.isHost ? 1 : 0, planHost: plan?.host ? (plan.host === NET.me ? 'me' : here(plan.host) ? 'in' : 'out') : '', ask: NET.rkAsk || 0,   /* 12-16 保險：直接請伺服器開了幾次 */ peers: NET.peers.size, real: picks.length, realIn: picks.filter(here).length, st: String($('room-status')?.textContent || '').slice(0, 40) };
 };
 function netStatus(msg, kind) { const el = $('room-status'); if (el) { el.textContent = msg; el.dataset.kind = kind || ''; } }
 function roomCode() { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s2 = ''; for (let i = 0; i < 5; i++) s2 += a[Math.floor(Math.random() * a.length)]; return s2; }
@@ -10495,8 +10510,9 @@ async function netJoin(room) {
       if (!played && !rankedPlacedOnCourt && plan && flow?.phase === 'waiting') rankedPlaceOnCourt(court, plan);
       else if (flow?.phase === 'pick' && !rankedPlacedOnCourt && plan && rankedPlaceOnCourt(court, plan)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
       else if (flow?.phase === 'playing' && !rankedPlacedOnCourt && rankedPlaceOnCourt(court, { picks: flow.picks, count: ROOM?.snapshot?.count || plan?.count })) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
-      if (!played && (flow?.phase === 'playing' || VM.on)) { played = true; try { sessionStorage.setItem(doneKey, room); } catch (_) {} }
+      if (!played && VM.on) {   /* 12-16：以前房間一到「比賽中」就算打過，但伺服器沒開成（VM 沒開）時保險也跟著停 → 改成真的開打了才算 */ played = true; try { sessionStorage.setItem(doneKey, room); } catch (_) {} }
       if (played) return;   // 這場已經開打過：結束後不再自動開選位
+      rankedStartGuard(court, plan);   // 12-16 等太久沒開賽：直接請伺服器開
       const fill = !!(ROOM?.isHost && q.get('host') !== '1' && !q.has('back') && !VM.on && plan?.host && plan.host !== NET.me && !NET.peers.has(plan.host) && Date.now() - joinedAt > 15000);   /* 12-10：負責開場的人 15 秒都沒進來（以前大家等 45 秒後進場失敗）→ 我代開 */
       if (!ROOM || (q.get('host') !== '1' && !fill) || !ROOM.isHost) return;
       if (!plan || !Array.isArray(plan.picks)) { netStatus('配對資料遺失，請回大廳重新配對', 'warn'); clearInterval(NET.rankedTimer); return; }
@@ -18818,8 +18834,21 @@ function vbManualSetPrepare(back = false) {
     const up = Math.sqrt(Math.max(1, 19.6 * (H.y + 1.2 - from.y))), T = (up + Math.sqrt(Math.max(0, up * up - 19.6 * (H.y - from.y)))) / 9.8;
     releaseBall(new THREE.Vector3((H.x - from.x) / T, up, (H.z - from.z) / T)); if (balls.length) balls[balls.length - 1].selfToss = true; toast('拋起來了：再按住 Q 或 E 集氣，球到手上時放開', 1600); return;
   }
-  walk.setAim = { back, chargingAt: performance.now(), shot: false }; pose = 'set'; hands.visible = true;
+  walk.setAim = { back, chargingAt: performance.now(), shot: false, snap: vbSetPhone() ? vbManualSetSnap() : 0 }; pose = 'set'; hands.visible = true;
   vbChgHud(); vbManualSetHud();
+}
+// 12-16 使用者「手機舉球沒那麼好舉，蠻困難的」：量到等球時鏡頭對著傳來的球（朝後場），4 號位常偏 40～60 度，手機要按著舉往左拖一大段。
+//   手機按下「舉」：轉向最近的前排攻擊點（上手接球＝舉球區），0.2 秒轉過去（像真人舉球前先把身體轉正）；之後手指拖一樣可以改。送過網不轉。電腦不變
+function vbManualSetSnap() {
+  const near = vbManualSetBall(), kind = vbManualSetPhase(near && near.b); if (kind === 'over') return 0;
+  const p = vbManualSetHand(); let best = null;
+  for (const s of vbManualSetSpots(kind === 'recv')) {
+    if ((s.kind === 'quick' && !s.id) || s.name.startsWith('後排')) continue;   // 只轉向前排：快攻點要有隊友起跳才算；後排不自動轉（等球時鏡頭朝後場，後排常在正前方，會一直被轉去後排），要後排自己拖
+    const dx = s.x - p.x, dz = s.z - p.z; if (Math.hypot(dx, dz) < 0.5) continue;
+    let d = Math.atan2(-dx, -dz) - walk.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    if (best == null || Math.abs(d) < Math.abs(best)) best = d;   // 不限角度：背對網子等球也轉得回來（實測背對網時前排在 100～125 度）
+  }
+  return best || 0;
 }
 // 力道：前 0.1 秒只抬手，之後 0.5 秒集滿（2026-12-01 使用者：集氣要快一點；再按就停在最大力），球速 4.5～10.5 m/s；角度：抬頭 20～55 度 → 出手 35～75 度
 //   2026-12-06 使用者：以前視線放平（0 度）才是最平的球，等球時要看很低、根本看不到球 → 整段往上挪：抬頭 20 度（看得到球掉下來）就是最平過網的高度
@@ -18903,14 +18932,15 @@ function vbManualSetAim(p, shot, recv) {
   // 2026-12-05 使用者：手機新手教學舉球怎麼舉都失敗 → 手機一根手指要同時按住集氣、拖曳瞄準、抓放開時機，力道很難剛好；
   //   手機在練習（不是比賽）時：方向容許 ±15°（原本 8°）、力道自動補到需要的（±60%，原本 15%）
   //   12-15 使用者：「手機判斷範圍要大一點」「感覺沒有提升整體的寬鬆」→ 比賽裡也一樣放寬（以前只有練習）
+  //   12-16 使用者「手機舉球蠻困難的」→ 手機方向容許再放寬到 ±25°
   const easy = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW;
   for (const s of vbManualSetSpots(recv)) {
-    const dx = s.x - p.x, dz = s.z - p.z, need = vbManualSetNeed(Math.hypot(dx, dz), s.y - p.y, shot.angle), ly = s.id || easy ? 15 : 8, lv = s.id ? 0.25 : easy ? 0.6 : 0.15;   // 隊友已經跳起來：只剩 0.2 秒，輔助放寬
+    const dx = s.x - p.x, dz = s.z - p.z, need = vbManualSetNeed(Math.hypot(dx, dz), s.y - p.y, shot.angle), ly = easy ? 25 : s.id ? 15 : 8, lv = s.id ? 0.25 : easy ? 0.6 : 0.15;   // 隊友已經跳起來：只剩 0.2 秒，輔助放寬
     if (!need && s.kind === 'quick') { let a = Math.atan2(-dx, -dz) - shot.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) <= 20 * deg) low = true; }
     if (!need || (s.kind === 'quick') !== need.rising || (s.kind === 'quick' && need.T > 0.5)) continue;   // 快攻＝往上升時就送到手上；其他都是掉下來時打
     let dy = Math.atan2(-dx, -dz) - shot.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     const dv = need.speed / shot.speed - 1;
-    if (Math.abs(dy) <= 12 * deg && need.speed >= 4.1 && need.speed <= 11.5) bands.push({ name: s.name, speed: need.speed });
+    if (Math.abs(dy) <= Math.max(12, ly) * deg && need.speed >= 4.1 && need.speed <= 11.5) bands.push({ name: s.name, speed: need.speed });
     if (Math.abs(dy) > (ly + 12) * deg || Math.abs(dv) > lv + 0.2) continue;
     const score = (Math.abs(dy) / (ly * deg) + Math.abs(dv) / lv) * (s.id ? 0.6 : 1);   // 兩個點差不多近：先給已經跳起來的人
     if (!best || score < best.score) best = { s, dy, dv, score, ly: ly * deg, lv };
@@ -18981,6 +19011,7 @@ function vbManualSetMove(vx, vz) {
 function vbManualSetRelease() {
   const a = walk.setAim; if (!a || a.shot) return false;
   if (walk.paused || !walk.on) { vbManualSetCancel(); return true; }
+  if (a.snap) { walk.yaw += a.snap; a.snap = 0; }   // 手機按一下就放開：還沒轉完的直接轉到
   const manual = vbManualSetShot(a.back, (performance.now() - a.chargingAt) / 1000), R = vbSetReach(), near = vbManualSetBall();
   if (!near || near.t > 1) { vbManualSetCancel(); return true; }
   let miss = '';
@@ -19201,6 +19232,7 @@ function vbSetTimeRing() {
 }
 function vbSetStep() {
   if (vbSetPhone()) vbSetTimeRing();
+  const sa = walk.setAim; if (sa && sa.snap && !sa.shot) { const d = sa.snap * Math.min(1, (VB.dt || 1 / 60) * 14); walk.yaw += d; sa.snap = Math.abs(sa.snap - d) < 1e-3 ? 0 : sa.snap - d; }   // 手機按舉：慢慢轉向攻擊點（見 vbManualSetSnap）
   if (walk.setAim) vbManualSetHud();
   if (VB.setPath) vbManualSetPathFade();
   if (walk.setQ?.manual) { vbManualSetStep(); return; }
