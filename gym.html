@@ -1470,7 +1470,8 @@ body.tb-edit #vpad button { transition: none !important; }   /* 拖曳時位置�
     return entryFinishPromise;
   };
   window.entryFail = (reason, extra) => { const message = reason || '球館載入失敗，請重新整理或回大廳重試'; window.errReport?.note('load', '進場失敗：' + message, extra);   /* extra＝12-15 積分賽進場等不到時的連線狀態 */ $('entry-stage').textContent = message; if (ranked) $('rl-stage').textContent = message; window.__ml?.stage(message); };
-  addEventListener('error', () => { if (!$('game-loading').hidden && !window.__glTrouble?.()) window.entryFail(); });   /* 12-16 iPhone 載入失敗：載入中被收回 WebGL，three.js 畫圖丟的錯不算（02-render-setup 會等它還回來、4 秒沒還就重新載入） */
+  addEventListener('error', (e) => { if (/Importing module .* is not found/.test(e && e.message || '')) try { sessionStorage.setItem('vb.noML', '1'); } catch (er) { /* 記不住就算了 */ }   /* 12-17：模組同時載入出錯，重試時不用新載入畫面（見下面 match-loading） */
+    if (!$('game-loading').hidden && !window.__glTrouble?.()) window.entryFail(); });   /* 12-16 iPhone 載入失敗：載入中被收回 WebGL，three.js 畫圖丟的錯不算（02-render-setup 會等它還回來、4 秒沒還就重新載入） */
 })();
 </script>
 <header class="sitebar"><a id="goback" href="index.html#lobby">回大廳</a></header>
@@ -1684,6 +1685,10 @@ body.tb-edit #vpad button { transition: none !important; }   /* 拖曳時位置�
   if (!document.documentElement.classList.contains('ml-entry')) return;
   const params = new URLSearchParams(location.search), ranked = params.get('ranked') === '1';
   const giveUp = (e) => { console.warn('[新載入畫面]', e); document.documentElement.classList.remove('ml-entry'); };
+  /* 12-17 正式站錯誤紀錄：iOS 16（Safari 16）同時載兩組共用的 3D 模組（這個載入畫面＋遊戲本體）會「Importing module 'three/addons/…' is not found」，
+     遊戲本體跟著載不起來 → 每次都「球館載入失敗」。舊 Safari（16 以前）不用新載入畫面；其他瀏覽器出過一次這種錯，這個分頁之後也不用 */
+  let noMl = false; try { noMl = sessionStorage.getItem('vb.noML') === '1'; } catch (e) { /* 讀不到就照常 */ }
+  if (noMl || /(?:iPhone|iPad|iPod).* OS 1[0-6]_\d|Version\/1[0-6][.\d]* (?:Mobile\/\w+ )?Safari/.test(navigator.userAgent)) { giveUp('舊 Safari'); return; }
   (async () => {
     const [{ mountMatchLoading }, A] = await Promise.all([import('./js/match-loading.js'), import('./js/appearance.js')]);
     const myLook = A.readLook() ? A.myLookCode() : A.normalizeLook(A.readLook());
