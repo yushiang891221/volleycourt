@@ -182,6 +182,7 @@ function vmClearBalls() { for (const b of balls) ballsGroup.remove(b.m); balls.l
 // 發球的哨音和 8 秒：主機吹哨（大家都聽得到）；真人發球員 8 秒（連線多給 1.5 秒傳送時間）還沒把球發出去＝發球失誤
 function vmServeClock() {
   const now = performance.now(), srv = vmServer();
+  if (!VM.whDone && now + 400 >= VM.whT && emoHold('w' + VM.srvSeq)) { const d = now + 400 - VM.whT; VM.whT += d; VM.srvDl += d; VM.serveAt += d / 1000; }   /* 12-16 正在擊掌：哨音往後等（留 0.4 秒，電腦隊友還加得進來） */
   if (!VM.whDone && now >= VM.whT) { VM.whDone = true; vmWhistle(); if (NET.on) NET.tx.publish('vm', { e: 'whistle', seq: VM.srvSeq }); }
   if (!VM.whDone || VM.ai.has(srv)) return;
   const p2 = NET.peers.get(srv), busy = srv === vmMe() ? !!(walk.serve || walk.jserve || (walk.tossChg && walk.hold)) : !!(p2 && p2.tossing);   // 已經拋球了（自己、或連線的人正在拋）

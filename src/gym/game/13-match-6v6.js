@@ -191,7 +191,7 @@ function vmUpdate(dt) {
   VM.t += dt;
   if (VM.host) {
     if (!state.items.some((i) => i.id === VM.c.id)) { vmStop(); toast('球場被改掉了，比賽結束'); return; }
-    if (VM.next && VM.t >= VM.next.at) { const f = VM.next.fn; VM.next = null; f(); }
+    if (VM.next && VM.t >= VM.next.at && !emoHold(VM.next)) { const f = VM.next.fn; VM.next = null; f(); }   /* 12-16 正在擊掌就先等（07-net.js emoHold） */
     if (VM.phase === 'serve') vmServeClock();
     if (VM.phase === 'rally') vmJudgePenetration();
     if (VM.phase === 'rally') vmJudge();

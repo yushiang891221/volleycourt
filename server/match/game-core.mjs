@@ -1060,6 +1060,12 @@ export function createGameCore(S = {}) {
     if (id === sid && !a && emoTeam(vmMe()) === team) { const mp = emoPos(vmMe()), q = emoPos(id); toast(mp && q && emoD(mp, q) <= EMO.R ? `${emoName(id)} 想擊掌：按住 T 往左回擊掌` : `${emoName(id)} 想擊掌：走到他旁邊按 T`, 1600); }
   }
   function emoHi5Ok() { return !VM.on || VM.phase === 'dead' || VM.phase === 'over' || (VM.phase === 'serve' && performance.now() < VM.whT - 300); }
+  function emoHold(key) {
+    let busy = false; for (const H of EMO.hi5.values()) if (H.stage !== 'off' && H.team !== 'all' && H.members.size) { busy = true; break; }
+    if (!busy) return false;
+    const now = performance.now(); if (EMO.holdK !== key) { EMO.holdK = key; EMO.hold0 = now; }
+    return now - EMO.hold0 < 6000;
+  }
   function emoAiPlan(H) {
     if (H.team === 'all' || !emoHi5Ok()) return;
     const c = emoPos(H.by); if (!c) return;
@@ -2366,6 +2372,7 @@ export function createGameCore(S = {}) {
   function vmClearBalls() { for (const b of balls) ballsGroup.remove(b.m); balls.length = 0; VB.setSpot = null; VB.target = null; }
   function vmServeClock() {
     const now = performance.now(), srv = vmServer();
+    if (!VM.whDone && now + 400 >= VM.whT && emoHold('w' + VM.srvSeq)) { const d = now + 400 - VM.whT; VM.whT += d; VM.srvDl += d; VM.serveAt += d / 1000; }   /* 12-16 正在擊掌：哨音往後等（留 0.4 秒，電腦隊友還加得進來） */
     if (!VM.whDone && now >= VM.whT) { VM.whDone = true; vmWhistle(); if (NET.on) NET.tx.publish('vm', { e: 'whistle', seq: VM.srvSeq }); }
     if (!VM.whDone || VM.ai.has(srv)) return;
     const p2 = NET.peers.get(srv), busy = srv === vmMe() ? !!(walk.serve || walk.jserve || (walk.tossChg && walk.hold)) : !!(p2 && p2.tossing);   // 已經拋球了（自己、或連線的人正在拋）
@@ -2759,7 +2766,7 @@ export function createGameCore(S = {}) {
     VM.t += dt;
     if (VM.host) {
       if (!state.items.some((i) => i.id === VM.c.id)) { vmStop(); toast('球場被改掉了，比賽結束'); return; }
-      if (VM.next && VM.t >= VM.next.at) { const f = VM.next.fn; VM.next = null; f(); }
+      if (VM.next && VM.t >= VM.next.at && !emoHold(VM.next)) { const f = VM.next.fn; VM.next = null; f(); }   /* 12-16 正在擊掌就先等（07-net.js emoHold） */
       if (VM.phase === 'serve') vmServeClock();
       if (VM.phase === 'rally') vmJudgePenetration();
       if (VM.phase === 'rally') vmJudge();

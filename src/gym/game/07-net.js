@@ -1694,6 +1694,13 @@ function emoHi5Join(sid, id, team) {
 }
 // AI 隊友（主機、伺服器決定）：死球、或下一球還沒吹哨時，9 m 內（自己半場）的都會跑過來一起擊掌（12-14 使用者「沒有多人擊掌」：以前要剛好站在 2.5 m 內才回，場上大家隔 3 m 以上，幾乎湊不到人）
 function emoHi5Ok() { return !VM.on || VM.phase === 'dead' || VM.phase === 'over' || (VM.phase === 'serve' && performance.now() < VM.whT - 300); }
+// 12-16 使用者「落地之後完全沒時間擊掌」：有人正在擊掌（舉手等人、走過去、拍）→ 主機先不擺發球位置、不吹哨，拍完再繼續；同一段最多多等 6 秒（免得一直按來拖時間）
+function emoHold(key) {
+  let busy = false; for (const H of EMO.hi5.values()) if (H.stage !== 'off' && H.team !== 'all' && H.members.size) { busy = true; break; }
+  if (!busy) return false;
+  const now = performance.now(); if (EMO.holdK !== key) { EMO.holdK = key; EMO.hold0 = now; }
+  return now - EMO.hold0 < 6000;
+}
 function emoAiPlan(H) {
   if (H.team === 'all' || !emoHi5Ok()) return;
   const c = emoPos(H.by); if (!c) return;

@@ -556,6 +556,7 @@ function hlEnd() {
   const H = RP.hl;
   closeReplay();
   walk.paused = H.paused; RP.hl = null; RP.F = null;
+  if (HL.hi5) { HL.hi5 = false; if (VM.on && !walk.paused && myWheel().includes('hi5')) emoDo('hi5'); }
   if (HL.tag) HL.tag.hidden = true;
   if (!H.rec) hlFree(HL_TR);   // 收尾轉場（1.2 秒）跑完、回到現場才開始算
 }
@@ -895,7 +896,7 @@ addEventListener('keydown', (e) => {
   const k = VBSettings.key(e);
   if (e.ctrlKey && /^Key[A-Z]$/.test(e.code) && !/^Key[RWTN]$/.test(e.code)) e.preventDefault();   /* 蹲下（Ctrl）時按字母鍵不要觸發瀏覽器快捷鍵（Ctrl＋D 加書籤會搶走畫面，放開按鍵收不到＝一直走） */
   if (walk.crouch && walk.crouchCtrl && !e.ctrlKey && k !== 'crouch') walk.crouch = false;
-  if (RP.hl && !e.repeat) { e.preventDefault(); hlSkip(e.key === 'Escape'); return; }   // 得分精華：任意鍵跳過（做影片時只有 Esc 能取消）
+  if (RP.hl && !e.repeat) { e.preventDefault(); if (k === 't' && RP.hl && !RP.hl.rec && performance.now() - RP.hl.at >= 300) HL.hi5 = true; hlSkip(e.key === 'Escape'); return; }   /* 12-16：按 T 跳過重播，回到現場直接舉手擊掌（hlEnd） */   // 得分精華：任意鍵跳過（做影片時只有 Esc 能取消）
   if (e.code === 'KeyG' && !e.repeat && !walk.paused && !$('wk-cart').hidden) { e.preventDefault(); togglePracticeCart(); return; }
   if (k === 'crouch') { e.preventDefault(); if (!walk.paused) { walk.crouch = true; walk.crouchCtrl = e.key === 'Control'; } return; }   // 蹲下（按住）：接重扣比較穩
   if ((k === 'ready' || k === 'start') && !e.repeat && !walk.paused) { e.preventDefault(); if (k === 'ready') roomReady(); else roomStart(); return; }
