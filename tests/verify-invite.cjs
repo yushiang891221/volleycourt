@@ -30,6 +30,9 @@ async function dbPart() {
   assert.deepEqual((await sprays(A)).filter((s) => s === 'mybad'), ['mybad'], '邀請人拿到噴漆');
   assert.equal((await fin(B)).why, 'done', '只能完成一次');
   const after = await mine(A, 'deviceaaaa'); assert.equal(after.done, 1); assert.equal(after.got, true);
+  assert.deepEqual(after.friends, [{ name: '新朋友', done: true }], '056：列出朋友名字和完成了沒');
+  assert.equal(after.by, null, '邀請人自己沒被邀');
+  assert.equal((await mine(B, 'devicebbbb')).by, '邀請人', '056：朋友看得到誰邀的');
   // 第二個朋友完成：噴漆不重複
   const E = await db.player('朋友二');
   assert.equal((await set(E, code(A), 'deviceeeee')).ok, true);
@@ -38,8 +41,9 @@ async function dbPart() {
   const F = await db.player('朋友三');
   assert.equal((await set(F, code(A), 'deviceffff')).ok, true); assert.equal((await fin(F)).ok, true);
   assert.equal((await sprays(A)).filter((s) => s === 'mybad').length, 1, '噴漆只加一次');
+  assert.deepEqual((await mine(A, 'deviceaaaa')).friends.map((f) => f.name + (f.done ? '✓' : '')), ['新朋友✓', '朋友二', '朋友三✓'], '先加入的排前面');
   await assert.rejects(db.as(null, "select public.my_invite('deviceaaaa')"), '沒登入不能叫');
-  console.log('PASS 資料庫：只算新帳號、自己不算、同裝置不算、只記一次、完成才送、只送一次');
+  console.log('PASS 資料庫：只算新帳號、自己不算、同裝置不算、只記一次、完成才送、只送一次、列名字、看得到誰邀的');
 }
 
 async function webPart() {

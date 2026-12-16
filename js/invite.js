@@ -63,11 +63,11 @@ export async function syncInvite() {
   }
 }
 
-// 邀請信要顯示的：{ url, joined, done, got }；沒登入＝null
+// 邀請信要顯示的：{ url, joined, done, got, friends:[{name, done}], by }；沒登入＝null（friends、by＝supabase/056，沒貼之前是空的）
 export async function inviteInfo() {
   const a = await account(); if (!a) return null;
   const r = await a.s.invite('mine', deviceId());
   if (r?.got) import('./spray.js').then((m) => m.addOwnedSpray(INVITE_SPRAY)).catch(() => {});
   const u = new URL('index.html', location.href); u.searchParams.set('ref', r?.code || codeOf(a.uid));
-  return { url: u.href, joined: +r?.joined || 0, done: +r?.done || 0, got: !!r?.got };
+  return { url: u.href, joined: +r?.joined || 0, done: +r?.done || 0, got: !!r?.got, friends: Array.isArray(r?.friends) ? r.friends : [], by: typeof r?.by === 'string' ? r.by : null };
 }

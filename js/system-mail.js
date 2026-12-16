@@ -38,6 +38,7 @@ function ensureDialog() {
         <p class="sm-status" role="status" aria-live="polite"></p><div class="sm-actions"><button type="button" class="sm-claim">領取炫技</button></div></article>
       <article class="sm-detail" data-mail-detail="invite-mybad" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>邀請好友送噴漆</h3>
         <div class="sm-fq-row"><p>好友用你的連結加入<br>玩完新手教學，送你「我的我的」</p><span class="sm-fq-img" aria-hidden="true"></span></div>
+        <p class="sm-iv-by" hidden></p><ul class="sm-iv-list" hidden></ul>
         <p class="sm-status" role="status" aria-live="polite"></p><div class="sm-actions sm-fq-actions"><button type="button" class="sm-claim sm-iv-copy" disabled>複製邀請連結</button></div></article>
       <article class="sm-detail" data-mail-detail="follow-qmark" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>PLAY ONE 社群帳號上線啦！</h3>
         <div class="sm-fq-row"><a class="sm-fq-acct" href="${THREADS_URL}" target="_blank" rel="noopener noreferrer"><img src="assets/img/social/threads-avatar.webp?v=1" alt="PLAY ONE 的脆頭貼" width="64" height="64"><span><small>Threads</small><b>@playone.fyi</b></span></a><span class="sm-fq-img" aria-hidden="true"></span></div>
@@ -51,6 +52,11 @@ function ensureDialog() {
     html #system-mail .sm-layout { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
     html #system-mail .sm-detail { min-height: 0; }
     html #system-mail .sm-status { overflow-wrap: anywhere; }
+    html #system-mail .sm-iv-by { margin: 4px 0; color: #5EE0C8; }
+    html #system-mail .sm-iv-list { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+    html #system-mail .sm-iv-list li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 10px; border-radius: 8px; background: rgba(255,255,255,.06); }
+    html #system-mail .sm-iv-list li small { opacity: .75; white-space: nowrap; }
+    html #system-mail .sm-iv-list li.done small { opacity: 1; color: #FFC93C; }
     html #system-mail .sm-fq-row { display: flex; align-items: center; gap: 12px; margin: 6px 0; }
     html #system-mail .sm-fq-acct { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
     html #system-mail .sm-fq-acct img { flex: none; width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--po-cream, #F6F1E8); }
@@ -261,7 +267,12 @@ async function refreshInviteMail() {
     const r = await inviteInfo();
     if (!r) { status.textContent = '請先使用 Google 登入，再領取系統郵件。'; button.textContent = '需要登入'; return; }
     ivUrl = r.url; button.disabled = false;
-    status.textContent = r.got ? '已拿到！到 裝備 → 炫技 放進輪盤。' : r.joined ? `${r.joined} 位好友已加入，等他玩完新手教學` : '';
+    const by = box.querySelector('.sm-iv-by'), list = box.querySelector('.sm-iv-list');   // 12-17 使用者「都要」：誰邀我來的、我邀了誰（supabase/056）
+    by.hidden = r.by == null; by.textContent = r.by == null ? '' : `你是 ${r.by || '一位玩家'} 邀請來的`;
+    list.replaceChildren(...r.friends.map((f) => { const li = document.createElement('li'), b = document.createElement('span'), s = document.createElement('small');
+      li.className = f.done ? 'done' : ''; b.textContent = f.name || '新玩家'; s.textContent = f.done ? '已完成教學' : '已加入'; li.append(b, s); return li; }));
+    list.hidden = !r.friends.length;
+    status.textContent = r.got ? '已拿到！到 裝備 → 炫技 放進輪盤。' : r.joined && !r.friends.length ? `${r.joined} 位好友已加入，等他玩完新手教學` : '';
   } catch (e) { status.textContent = e.notReady ? '邀請功能還沒開通，請稍後再試。' : '讀取失敗，請稍後再試。'; }
 }
 async function copyInvite() {
