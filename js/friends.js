@@ -30,12 +30,18 @@ const AFF_T = [10, 30, 60, 100, 150, 210, 280, 360, 450];
 export const affLevel = (v) => 1 + AFF_T.filter((t) => (v | 0) >= t).length;   // Lv1～Lv10
 
 // 大廳底下「好友」按鈕的未讀／邀請數字
-let cachedList = null, cachedAt = 0, listPending = null;
+// 12-16 省 Supabase 流量（使用者「回大廳不重讀」）：好友名單存在這個分頁 10 分鐘（換頁不重讀；在線狀態是大廳連線給的，不在這份）。
+//   加好友、接受、打開好友頁、有新邀請都會傳 force 重讀
+let cachedList = null, cachedAt = 0, listPending = null, cachedOwner = null;
+try { const c = JSON.parse(sessionStorage.getItem('vb.c.friends') || 'null'); if (c && Array.isArray(c.v) && c.u) { cachedList = c.v; cachedAt = c.at; cachedOwner = c.u; } } catch { /* 沒存：照讀 */ }
+const ownerNow = async () => { if (globalThis.__vbFriendApi) return 'dev'; try { return (await (await svc()).signedIn()) || null; } catch { return null; } };
 export async function friendList(force = false) {
-  if (!force && cachedList && Date.now() - cachedAt < 60000) return cachedList;
+  if (!force && cachedList && Date.now() - cachedAt < 600000 && cachedOwner && cachedOwner === await ownerNow()) return cachedList;   // 換帳號：不用上一個人的
   if (force && listPending) await listPending;
-  if (!listPending) listPending = call('friend_list').then(list => {
-    cachedList = list || []; cachedAt = Date.now(); reconcileInvites(cachedList); return cachedList;
+  if (!listPending) listPending = Promise.all([call('friend_list'), ownerNow()]).then(([list, owner]) => {
+    cachedList = list || []; cachedAt = Date.now(); cachedOwner = owner; reconcileInvites(cachedList);
+    try { sessionStorage.setItem('vb.c.friends', JSON.stringify({ u: owner, at: cachedAt, v: cachedList })); } catch { /* 存不下就算了 */ }
+    return cachedList;
   }).finally(() => { listPending = null; });
   return listPending;
 }

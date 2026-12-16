@@ -192,6 +192,7 @@ export async function loadProgress({ fresh = 0, force = false } = {}) {
   const s = await svc(); if (!s) { currentProgressOwner = null; return null; }
   const owner = await s.signedIn(); if (!owner) { currentProgressOwner = null; return null; }
   currentProgressOwner = owner;
+  if (force) markDirty();   // 剛改過資料（記完比賽、領獎勵…）：七天任務那份也要重讀
   if (!force) { const c = cachedProgress(); if (c && c.user_id === owner && Date.now() - (c._at || 0) < Math.max(fresh, 20000)) return c; if (progressInflight) return progressInflight; }
   const run = (async () => { try { const p = await s.progress(); if (p) cacheProgress({ ...p, user_id: p.user_id || owner }); return p || cachedProgress(); } catch { return cachedProgress(); } })();
   progressInflight = run; run.finally(() => { if (progressInflight === run) progressInflight = null; });
@@ -218,7 +219,21 @@ export async function claimWelcomeMail() {
   return result;
 }
 // 七天任務（js/login-week.js）；開發預覽可用 globalThis.__vbWeekApi 換成假的
+// 12-16 省 Supabase 流量（使用者「回大廳不重讀」）：七天任務面板每次進大廳都讀（2 小時 1144 次）→ 同一天、同一個帳號、
+//   之後沒記過比賽／領過東西、30 分鐘內讀過，就用這個分頁存著的那份；領獎、換球、記完比賽都會重讀
+const WEEK_KEY = 'vb.c.week', DIRTY_KEY = 'vb.c.dirtyAt';
+const twDay = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+function markDirty() { try { localStorage.setItem(DIRTY_KEY, String(Date.now())); sessionStorage.removeItem(WEEK_KEY); } catch { /* 不能存：每次照讀 */ } }
 export async function weekApi(op, arg) { if (globalThis.__vbWeekApi) return globalThis.__vbWeekApi(op, arg);
-  const s = await svc(); if (!s || !s.week) return null; return s.week(op, arg); }
+  const s = await svc(); if (!s || !s.week) return null;
+  if (op !== 'week') { markDirty(); return s.week(op, arg); }
+  const owner = await s.signedIn();
+  try {
+    const c = JSON.parse(sessionStorage.getItem(WEEK_KEY) || 'null'), dirty = +localStorage.getItem(DIRTY_KEY) || 0;
+    if (c && c.owner === owner && c.day === twDay() && c.dry === !!arg && c.at > dirty && Date.now() - c.at < 30 * 60e3) return c.v;
+  } catch { /* 壞掉：重讀 */ }
+  const v = await s.week(op, arg);
+  try { if (v) sessionStorage.setItem(WEEK_KEY, JSON.stringify({ owner, day: twDay(), dry: !!arg, at: Date.now(), v })); } catch { /* 存不下就算了 */ }
+  return v; }
 export async function teamApi(op, arg) { if (globalThis.__vbTeamApi) return globalThis.__vbTeamApi(op, arg);   /* 開發預覽頁（tools/team-preview.html）換成假的；資料庫照樣會檢查權限 */
   const s = await svc(); if (!s) throw new Error('要登入才能使用球隊'); return s.team(op, arg); }

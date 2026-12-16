@@ -106,9 +106,38 @@ function startPerfEnd(send) {
     phone: PHONE_VIEW ? 1 : 0, q: typeof quality === 'string' ? quality : '', lite: typeof gameLite === 'number' ? gameLite : -1, pr: +renderer.getPixelRatio().toFixed(2)
   });
 }
+// 12-16 使用者「看整個遊戲怎麼更即時更順暢」：以前只有開局 15 秒的紀錄，比賽中途卡不卡、伺服器資料斷斷續續、載入幾秒都看不到 →
+//   整場記下來，打完送一筆（遊戲異常／比賽順暢度）。明顯不順（平均 < 40 格、卡 ≥ 0.25 秒兩次、資料停 ≥ 0.6 秒三次、載入 > 25 秒）一定送，順的只抽 1／10（省流量）
+const MATCH_PERF = { on: false, t0: 0, last: 0, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: 0, gapN: 0, gapMax: 0, load: 0 };
+function matchPerfTick(now) {
+  const M = MATCH_PERF, over = !VM.on || VM.phase === 'over', live = !over && !!(walk.on && !RP.on) && document.visibilityState !== 'hidden';
+  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now) }); return; }
+  if (over) { matchPerfEnd(); return; }
+  const dt = now - M.last; M.last = now;
+  if (!live || dt > 1000) { M.rx = VM.wire?.rxAt || 0; return; }   /* 看精華、切背景、鎖畫面：不算 */
+  M.frames++; M.ms += dt; M.worst = Math.max(M.worst, dt);
+  M.b[dt <= 20 ? 0 : dt <= 40 ? 1 : dt <= 70 ? 2 : dt <= 150 ? 3 : 4]++;
+  if (dt > 100) M.n100++; if (dt > 250) M.n250++;
+  const w = VM.wire; if (w && !VM.host && w.rxAt && w.rxAt !== M.rx) { if (M.rx) { const g = w.rxAt - M.rx; M.gapMax = Math.max(M.gapMax, g); if (g > 600) M.gapN++; } M.rx = w.rxAt; }
+}
+function matchPerfEnd() {
+  const M = MATCH_PERF; M.on = false;
+  if (M.ms < 30000) return;   /* 不到 30 秒（馬上離開、練習一下）不算 */
+  const fps = M.frames / (M.ms / 1000), bad = fps < 40 || M.n250 >= 2 || M.gapN >= 3 || M.load > 25000;
+  if (!bad && Math.random() >= 0.1) return;
+  const real = [...(VM.team?.[0] || []), ...(VM.team?.[1] || [])].filter((id) => !VM.ai?.has(id)).length;
+  globalThis.errReport?.note('game', '比賽順暢度', {
+    bad: bad ? 1 : 0, min: +(M.ms / 60000).toFixed(1), fps: Math.round(fps), n100: M.n100, n250: M.n250, worst: Math.round(M.worst),
+    b: M.b,   /* 每格花幾 ms 的格數：≤20、≤40、≤70、≤150、更久 */
+    gapN: M.gapN, gapMax: Math.round(M.gapMax), load: Math.round(M.load / 100) / 10,   /* 伺服器資料停超過 0.6 秒幾次、最久；開頁到開打幾秒 */
+    real, ai: VM.ai?.size || 0, six: VM.six ? 1 : 0, srv: VM.hostId === 'srv' ? 1 : 0, host: VM.host ? 1 : 0, rk: netRanked() ? 1 : 0,
+    phone: PHONE_VIEW ? 1 : 0, q: typeof quality === 'string' ? quality : '', lite: typeof gameLite === 'number' ? gameLite : -1, pr: +renderer.getPixelRatio().toFixed(2)
+  });
+}
 function tick(now) {
   requestAnimationFrame(tick); now = now || performance.now();
   try { startPerfTick(now); } catch (e) { START_PERF.on = false; }   /* 紀錄本身出錯不能影響遊戲 */
+  try { matchPerfTick(now); } catch (e) { MATCH_PERF.on = false; }
   if (PHONE_VIEW) { if (now < PHONE_PACE.next - 2) return; PHONE_PACE.next = Math.max(PHONE_PACE.next + 1000 / 60, now); }
   fpsTick(now); drawFrame(false);
 }

@@ -345,6 +345,7 @@ function rankedLike(name, set, me, d) {
   cast(set, null, { k: 'm', t: 'like-ok', d: { from: me.id, to }, f: HOST_ID });
   giveLike(name + ':' + rk.started, giver, receiver).then(n => {
     if (!Number.isFinite(n)) return;
+    likeCacheSet(receiver, n);
     for (const ws of L.sockets()) if (ws.meta.player === receiver) { ws.meta.likes = n; L.send(ws, { k: 'likes', likes: n }); }
     parties.refresh(receiver);
   }).catch(e => console.warn('[點讚] 寫入失敗', name, e && e.message));
@@ -680,6 +681,8 @@ const ranked = createRanked({ send: (ws, obj) => L.send(ws, obj), sockets: () =>
 // 12-16 使用者「Supabase 有辦法減少用量嗎」：每次連上大廳（打完一場回大廳、換頁）都讀兩次積分，是 Supabase 最多的一種查詢（6 小時 6000 多次）
 //   → 記在記憶裡 30 分鐘；打完積分賽（rankedResult）同步改記憶裡的；伺服器重開就清空
 const RATING_CACHE = new Map(), RATING_TTL = 30 * 60e3;
+const LIKE_CACHE = new Map(), LIKE_TTL = 30 * 60e3;   // 12-16 讚數記 30 分鐘（帳號 → { at, n }）
+const likeCacheSet = (player, n) => { if (LIKE_CACHE.size > 5000) { const old = Date.now() - LIKE_TTL; for (const [k, v] of LIKE_CACHE) if (v.at < old) LIKE_CACHE.delete(k); } LIKE_CACHE.set(player, { at: Date.now(), n }); };
 async function loadRatings(ws) {
   const p = ws.meta; if (!p || !p.player || p.ratingsAt) return; p.ratingsAt = Date.now();
   const hit = RATING_CACHE.get(p.player);
@@ -691,7 +694,12 @@ async function loadRatings(ws) {
     if (!a.failed && !b.failed) RATING_CACHE.set(p.player, { at: Date.now(), ratings: { '2v2': p.ratings['2v2'] && { ...p.ratings['2v2'] }, '6v6': p.ratings['6v6'] && { ...p.ratings['6v6'] } } });
   }
   L.send(ws, { k: 'rating', ratings: { '2v2': rankView(p.ratings['2v2']), '6v6': rankView(p.ratings['6v6']) } });
-  try { const lk = (await likesOf([p.player])).get(p.player); if (Number.isFinite(lk)) { p.likes = lk; L.send(ws, { k: 'likes', likes: lk }); } } catch (e) { /* 048 還沒執行：不顯示讚數 */ }   // 12-16 讚數（名條）
+  // 12-16 讚數（名條）：記 30 分鐘（以前每次連大廳都查一次，2 小時 1781 次＝Supabase 第二多）；積分賽有人點讚時伺服器直接更新這份
+  try {
+    const hk = LIKE_CACHE.get(p.player);
+    const lk = hk && Date.now() - hk.at < LIKE_TTL ? hk.n : (await likesOf([p.player])).get(p.player);
+    if (Number.isFinite(lk)) { if (!hk || hk.n !== lk || Date.now() - hk.at >= LIKE_TTL) likeCacheSet(p.player, lk); p.likes = lk; L.send(ws, { k: 'likes', likes: lk }); }
+  } catch (e) { /* 048 還沒執行：不顯示讚數 */ }
   parties.refresh(p.player);
 }
 
