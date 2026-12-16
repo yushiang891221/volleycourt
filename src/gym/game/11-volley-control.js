@@ -451,6 +451,7 @@ async function vbWarmHeads() {
   for (const code of [myChar(), ...[...NET.peers.values()].map((p) => p.ch)]) { if (VM.on) return; if (code && !TMAP_HEADS.has(code)) { tmapHead(code); await new Promise((r) => setTimeout(r, 120)); } }
 }
 async function vbWarmMatch(ids) {
+  if (!VM.on && !WARM.done) { try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } }   // 12-16 開局卡頓：積分賽常在進球館 2.5 秒內就開賽，開機排的預先準備（約 40 個畫法，iPhone 停 0.2～0.6 秒）落在開賽後 1 秒左右 → 選位、開選單時就先做
   if (!REAL_ON || VM.on) return;
   vbWarmHeads();
   const todo = ids.map(([id, team, code]) => [id, team, code || aiLook(id)]).filter(([id, team, code]) => WARM.pool.get(id)?.key !== code + '|' + team); if (!todo.length) return;
