@@ -18483,7 +18483,7 @@ function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
 }
 // ---- 跳：起跳速度看助跑速度（原地約 0.52 m、全速助跑約 1 m；攔網約 0.78 m），空中保持衝勁，只能微調方向
 // 起跳速度：原地約 0.62 m，助跑越快跳越高（一般跑 2.6 m/s 約 1 m、衝刺約 1.25 m）
-function vbJumpVy(hs) { return 3.5 + 0.35 * Math.min(4.2, hs); }
+function vbJumpVy(hs) { return 3.33 + 0.174 * Math.min(4.2, hs); }   /* 2026-12-17 使用者選「降到職業選手水準、攔網比較能碰到」：打點 原地 3.13／一般助跑（2.6 m/s）3.35／全速衝刺 3.5 m（以前 3.2／3.7／4.06，比電腦攔網手頂 3.65 還高）。以前是 3.5 + 0.35·hs */
 // 起跳那一刻跑多快才算助跑（m/s；比賽平常跑 2.6、衝刺 4.9）：有助跑＝跳得高，拉弓躬身；沒有＝一般跳（12-14 使用者：原地跳不拉弓，可以用在跳舉）。只影響動作，跳多高照舊
 const RUN_JUMP = 1.8;
 const vbPlainJump = () => !(walk.jserve && !walk.jserve.hit) && Math.hypot(...(walk.vel || [0, 0])) < RUN_JUMP;
