@@ -4,24 +4,28 @@
 //   系統郵件（js/system-mail.js）和關於遊戲首頁（js/about-game.js）的脆連結都走這裡；領取＝supabase/049_follow_spray.sql
 export const THREADS_URL = 'https://www.threads.com/@playone.fyi';
 export const FOLLOW_SPRAY = 'qmark';
-const BACK_KEY = 'vb.follow.back', GOT_KEY = 'vb.follow.got';
+const BACK_KEY = 'vb.follow.back2', GOT_KEY = 'vb.follow.got2';   // 12-16 改停 5 秒時換名字：之前測試記下的「去過、領過」作廢，可以重試
 const subs = new Set();
-let pending = false, left = false;
+let pending = false, left = false, leftAt = 0;
+// 12-16 使用者「還沒按追蹤就可以領」→ 要在脆至少停 5 秒才算（先說 8 秒、又改 5 秒）；太快回來不解鎖、也不說原因，再去一次停久一點就好
+const STAY_MS = 5000;
 
 export const followBack = () => { try { return localStorage.getItem(BACK_KEY) === '1'; } catch { return false; } };
 export const onFollowBack = (fn) => { subs.add(fn); return () => subs.delete(fn); };
 
 // 點了連結（連結本身照常開脆），離開遊戲再回來才算
 export function goFollow() { pending = true; left = false; }
+function leave() { if (pending && !left) { left = true; leftAt = Date.now(); } }
 function back() {
   if (!pending || !left) return;
+  if (Date.now() - leftAt < STAY_MS) { left = false; return; }   // 太快回來：還要再去一次
   pending = false;
   try { localStorage.setItem(BACK_KEY, '1'); } catch { /* ignore */ }
   subs.forEach((fn) => { try { fn(); } catch { /* ignore */ } });
 }
 if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (pending) left = true; } else back(); });
-  addEventListener('blur', () => { if (pending) left = true; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); else back(); });
+  addEventListener('blur', leave);
   addEventListener('focus', () => setTimeout(back, 300));
 }
 
