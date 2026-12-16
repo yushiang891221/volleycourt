@@ -16243,6 +16243,8 @@ function hlCss() {
 body.touch-ui .hl-tag{left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));bottom:auto;transform:none;gap:6px;padding:3px 10px 3px 3px;font-size:12px;border-width:1px;box-shadow:none;opacity:.9}
 body.touch-ui .hl-tag b{font-size:11px;padding:4px 8px}body.touch-ui .hl-tag small{display:none}
 body.touch-ui .hl-skip{font-size:15px}
+.hl-tag .hl-x{display:none;font-style:normal}body.touch-ui .hl-tag.rec{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:38%;transform:translateX(-50%);pointer-events:auto}body.touch-ui .hl-tag.rec .hl-x{display:grid;place-items:center;width:26px;height:26px;margin-left:4px;border-radius:50%;background:rgba(255,244,223,.18);font-size:14px}
+body:has(.hl-tag:not([hidden])) .temo{display:none!important}
 .hl-skip{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:61;font:400 22px/1 Anton,'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#FFF4DF;text-shadow:0 2px 6px rgba(0,0,0,.6);pointer-events:none}`;
   document.head.appendChild(st);
 }
@@ -16291,7 +16293,10 @@ function hlTagShow() {
   hlCss();
   if (!HL.tag) { HL.tag = document.createElement('div'); HL.tag.className = 'hl-tag'; document.body.appendChild(HL.tag); }
   const H = RP.hl, s = hlSeg(); if (!H || !s) return;
-  HL.tag.innerHTML = H.rec ? `<b>REPLAY</b>🎬 正在做你的得分精華（第 ${H.segs.indexOf(s) + 1}／${H.segs.length} 球）<small>Esc 取消</small>` : `<b>REPLAY</b>${esc(s.title)}<small>任意鍵跳過</small>`;
+  /* 12-16 使用者手機截圖：做精華時大框擋在畫面中間、寫 Esc（手機沒有）→ 手機改成下方小條，點 ✕ 取消 */
+  if (!HL.tag.dataset.tap) { HL.tag.dataset.tap = '1'; HL.tag.addEventListener('pointerdown', (e) => { if (!RP.hl || !RP.hl.rec || !e.target.closest('.hl-x')) return; e.preventDefault(); e.stopPropagation(); hlSkip(true); }); }
+  HL.tag.classList.toggle('rec', !!H.rec);
+  HL.tag.innerHTML = H.rec ? `<b>REPLAY</b>🎬 正在做你的得分精華（第 ${H.segs.indexOf(s) + 1}／${H.segs.length} 球）<small>Esc 取消</small><i class="hl-x">✕</i>` : `<b>REPLAY</b>${esc(s.title)}<small>任意鍵跳過</small>`;
   HL.tag.hidden = false;
 }
 // ---- 鏡頭（第三人稱、照球場方向擺）：擊球前在得分者身後斜上方；擊球前後（慢動作）切到網子側邊、跟他同高近看；擊球後拉回後方跟球到落地
