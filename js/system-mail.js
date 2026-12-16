@@ -26,7 +26,7 @@ function ensureDialog() {
   dialog.innerHTML = `<header class="sm-top"><span aria-hidden="true">✉️</span><h2 id="system-mail-title">系統郵件</h2><button type="button" class="sm-close" aria-label="關閉">×</button></header>
     <div class="sm-tabs" role="tablist" aria-label="郵件分類"><button type="button" role="tab" aria-selected="true">系統郵件</button></div>
     <div class="sm-layout"><nav class="sm-list" aria-label="郵件列表">
-      <button type="button" class="sm-row" data-mail="follow-qmark"><span class="sm-envelope" aria-hidden="true">🎁</span><span><b>送你一個噴漆</b><small>系統郵件</small></span><span class="sm-unread-tag" data-unread-for="follow-qmark" hidden>未讀</span><span class="sm-read-tag" data-read-for="follow-qmark" hidden>已讀</span><time>12/16</time></button>
+      <button type="button" class="sm-row" data-mail="follow-qmark"><span class="sm-envelope" aria-hidden="true">📣</span><span><b>社群帳號上線啦！</b><small>PLAY ONE</small></span><span class="sm-unread-tag" data-unread-for="follow-qmark" hidden>未讀</span><span class="sm-read-tag" data-read-for="follow-qmark" hidden>已讀</span><time>12/16</time></button>
       <button type="button" class="sm-row" data-mail="maintenance-2026-12-03" aria-current="true"><span class="sm-envelope" aria-hidden="true">📢</span><span><b>伺服器維護公告</b><small>系統通知</small></span><span class="sm-unread-tag" data-unread-for="maintenance-2026-12-03" hidden>未讀</span><span class="sm-read-tag" data-read-for="maintenance-2026-12-03" hidden>已讀</span><time>12/03</time></button>
       <button type="button" class="sm-row" data-mail="welcome"><span class="sm-envelope" aria-hidden="true">✉</span><span><b>歡迎加入 Play One</b><small>系統郵件</small></span><span class="sm-unread-tag" data-unread-for="welcome" hidden>未讀</span><span class="sm-read-tag" data-read-for="welcome" hidden>已讀</span><time>今天</time></button>
     </nav>
@@ -34,7 +34,9 @@ function ensureDialog() {
       <article class="sm-detail" data-mail-detail="welcome" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>歡迎加入 Play One！</h3><p>感謝你註冊並加入球館，送你四個炫技。</p>
         <ul class="sm-rewards">${REWARDS.map(([key, name]) => `<li><span>${({ gouxiong: '🐻', yaotou: '🤪', shanshen: '💨', langzi: '🦶' })[key]}</span>${name}</li>`).join('')}</ul>
         <p class="sm-status" role="status" aria-live="polite"></p><footer class="sm-actions"><button type="button" class="sm-claim">領取炫技</button></footer></article>
-      <article class="sm-detail" data-mail-detail="follow-qmark" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>送你一個噴漆</h3><p>追蹤 Play One 的脆，送你「問號」噴漆。隊友沒打好的時候，噴一個給他。</p>
+      <article class="sm-detail" data-mail-detail="follow-qmark" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>PLAY ONE 社群帳號上線啦！</h3>
+        <a class="sm-fq-acct" href="${THREADS_URL}" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;gap:12px;margin:8px 0;color:inherit;text-decoration:none"><img src="assets/img/social/threads-avatar.webp?v=1" alt="PLAY ONE 的脆頭貼" width="64" height="64" style="flex:none;width:64px;height:64px;border-radius:50%;border:2px solid var(--po-cream,#F6F1E8)"><span style="display:flex;flex-direction:column"><small style="opacity:.7">Threads</small><b style="font-size:18px">@playone.fyi</b></span></a>
+        <p>追蹤 Threads 領取噴漆<br>一起問號隊友吧？？？</p>
         <div class="sm-fq-img" style="display:flex;justify-content:center;margin:6px 0"></div>
         <p class="sm-status" role="status" aria-live="polite"></p><footer class="sm-actions" style="gap:10px"><a class="sm-claim sm-fq-go" href="${THREADS_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;background:var(--po-cream,#F6F1E8)">前往脆追蹤 ↗</a><button type="button" class="sm-claim sm-fq-claim" disabled>領取噴漆</button></footer></article></div>`;
   document.body.append(dialog);
@@ -42,7 +44,7 @@ function ensureDialog() {
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   dialog.querySelectorAll('.sm-row[data-mail]').forEach(row => row.addEventListener('click', () => { selectMail(row.dataset.mail); }));
   dialog.querySelector('.sm-claim').addEventListener('click', claim);   // 第一個 .sm-claim＝歡迎信（噴漆信排在它後面）
-  dialog.querySelector('.sm-fq-go').addEventListener('click', () => goFollow());
+  dialog.querySelectorAll('.sm-fq-go, .sm-fq-acct').forEach((a) => a.addEventListener('click', () => goFollow()));   // 點頭貼或按鈕都算去過脆
   dialog.querySelector('.sm-fq-claim').addEventListener('click', claimFollow);
   onFollowBack(() => { if (dialog.open) refreshFollowMail(); });
   return dialog;
