@@ -109,3 +109,7 @@ html #about-game .ag-sns > i { margin-left: auto; font-style: normal; font-size:
 /* 12-16 創作想法還沒看過：那排右邊亮紅點 */
 html #about-game .ag-row { position: relative; }
 html #about-game .ag-row .ag-new { position: absolute; top: 8px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #E8462F; box-shadow: 0 0 0 2px #fff; }
+/* 12-16 點脆送「問號」噴漆：卡片下面一行小提示 */
+html #about-game .ag-gift { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; font-size: 16px; font-weight: 800; color: var(--po-cream, #F6F1E8); }
+html #about-game .ag-gift-img { flex: none; width: 44px; height: 44px; }
+html #about-game .ag-gift.got .ag-gift-txt { color: var(--po-yellow, #FFC93C); }

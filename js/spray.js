@@ -94,6 +94,11 @@ const DRAW = {
     leaf(-0.42, 196, 48, 0.12, 0.5); leaf(0.4, 204, 48, 0.1, 2.1); leaf(-0.15, 222, 52, 0.05, 1.3); leaf(0.16, 214, 50, 0, 3.4);
     g.beginPath(); g.ellipse(128, 242, 22, 5, 0, 0, Math.PI * 2); g.fillStyle = '#E9EFD9'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#8FA57A'; g.stroke();   // 切口
   },
+  qmark(g) {   // 12-16 使用者「我要送一個問號的噴漆」「隊友沒打好可以去噴問號」：點脆（關於遊戲首頁）就送，supabase/049_follow_spray.sql
+    const q = (x, y, px, rot, fill) => { g.save(); g.translate(x, y); g.rotate(rot); g.font = `900 ${px}px "Arial Black", "Segoe UI Black", Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+      g.lineWidth = px * 0.14; g.strokeStyle = C.navy; g.strokeText('?', 0, 0); g.fillStyle = fill; g.fillText('?', 0, 0); g.restore(); };
+    q(128, 128, 236, -0.06, C.yellow);   // 使用者：「不要兩邊的問號，一個大問號就好」
+  },
   fire(g) {   // 火焰 NICE
     const flame = (s, col) => { g.save(); g.translate(128, 196); g.scale(s, s); g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-90, 0, -96, -80, -50, -120); g.bezierCurveTo(-46, -80, -20, -76, -18, -96); g.bezierCurveTo(-24, -140, 0, -170, 26, -186); g.bezierCurveTo(16, -140, 70, -120, 70, -80); g.bezierCurveTo(80, -100, 74, -116, 70, -124); g.bezierCurveTo(110, -80, 96, 0, 0, 0); g.closePath(); g.fillStyle = col; g.fill(); g.lineWidth = 9 / s; g.strokeStyle = C.navy; g.stroke(); g.restore(); };
     flame(1, C.red); flame(0.6, C.yellow);
@@ -104,6 +109,7 @@ const DRAW = {
 //   其他畫好的（ball、boom、gg、wink、crown、fire）先收起來，DRAW 裡留著，之後要開放再加回這裡
 export const SPRAYS = {
   ace: { name: 'ACE', from: '七天任務第 2 天' }, block: { name: '禁止通行', from: '七天任務第 4 天' }, veg: { name: '對面好菜', from: '七天任務第 6 天' },
+  qmark: { name: '問號', from: '關於遊戲首頁點脆' },
 };
 export const SPRAY_IDS = Object.keys(SPRAYS);
 
@@ -136,9 +142,9 @@ export function drawSpray(id, size = 256) {
 
 // 擁有哪些：帳號裡的（七天任務面板讀到時存一份在 vb.sprays）；測試站全部都能用（跟 js/ball-look.js 的 TEST_SITE 同一條規則）
 const OWN_KEY = 'vb.sprays';
-const TEST = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+export const SPRAY_TEST_SITE = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 export function ownedSprays() {
-  if (TEST) return SPRAY_IDS.slice();
+  if (SPRAY_TEST_SITE) return SPRAY_IDS.slice();
   try { const v = JSON.parse(localStorage.getItem(OWN_KEY) || '[]'); return Array.isArray(v) ? v.filter((k) => SPRAYS[k]) : []; } catch (_) { return []; }
 }
 export function setOwnedSprays(list) { try { localStorage.setItem(OWN_KEY, JSON.stringify((list || []).filter((k) => SPRAYS[k]))); } catch (_) { /* ignore */ } }
