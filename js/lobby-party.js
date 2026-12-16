@@ -164,6 +164,7 @@ export function installParty(api, { myLookCode, setMode }) {
       timer = setInterval(tick, 250); tick();
     } else if (m.k === 'party-link') {
       const url = new URL('index.html', location.href); url.searchParams.set('party', m.code);
+      try { const c = await (await import('./invite.js')).myCode(); if (c) url.searchParams.set('ref', c); } catch { /* 沒帶也能組隊 */ }   // 12-17 組隊連結也算邀請（新朋友點進來玩完教學，隊長拿噴漆）
       $('party-copy-url').value = url.href;
       if (!await copyLink() && !$('party-copy').open) { $('party-copy').showModal(); $('party-copy-url').select(); }
     } else if (m.k === 'party-pose') api.setRemoteYaw?.(m.id, m.yaw);

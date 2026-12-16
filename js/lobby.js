@@ -312,6 +312,10 @@ $('mail-open').addEventListener('click',()=>import('./system-mail.js').then(m=>m
 $('about-open').addEventListener('click',()=>import('./about-game.js?v=1216k').then(m=>m.openAboutGame()).catch(()=>notify('暫時無法開啟，請稍後再試')));
 const initMailBadge=()=>import('./system-mail.js').then(m=>m.initMailNotifications()).catch(()=>{});
 if(globalThis.VBIntro?.entered)initMailBadge();else addEventListener('vb-lobby-enter',initMailBadge,{once:true});
+/* 12-17 邀請好友送噴漆（js/invite.js）：點 ?ref= 連結進來先記下；進大廳時記邀請人、玩完新手教學就回報 */
+import('./invite.js').then(m=>m.catchRef()).catch(()=>{});
+const initInvite=()=>import('./invite.js').then(m=>m.syncInvite()).catch(()=>{});
+if(globalThis.VBIntro?.entered)initInvite();else addEventListener('vb-lobby-enter',initInvite,{once:true});
 addEventListener('vb-settings-change',()=>{nickname=VBSettings.values.nickname;send({k:'hello',name:nickname,status:'大廳中'});longNameHint();});
 // 2026-12-06 使用者：暱稱改成最多 8 個字；以前取超過 8 個字的照用（名條上的字壓窄塞進去），進大廳提示一次建議改名
 function longNameHint(){if([...(nickname||'')].length<=8||!globalThis.VBIntro?.entered)return;try{if(sessionStorage.getItem('vb.longNameHint'))return;sessionStorage.setItem('vb.longNameHint','1');}catch{}setTimeout(()=>notify(`暱稱「${nickname}」超過 8 個字，名條上的字會被壓窄；建議到「球衣與裝備」改成 8 個字以內`),2500);}

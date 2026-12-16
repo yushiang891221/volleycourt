@@ -1,6 +1,7 @@
 import { authMode, getAccountService } from './auth.js';
 import { claimWelcomeMail, loadProgress } from './progress.js';
 import { THREADS_URL, FOLLOW_SPRAY, goFollow, followBack, onFollowBack, followClaimed, claimFollowSpray } from './follow-gift.js';
+import { INVITE_SPRAY, inviteInfo } from './invite.js';
 
 const REWARDS = [
   ['gouxiong', '狗熊哆嗦毛'],
@@ -9,7 +10,7 @@ const REWARDS = [
   ['langzi', '浪子踢球'],
 ];
 const READ_KEY = 'vb.system-mail.read.v1.';
-const MAIL_IDS = ['follow-qmark', 'maintenance-2026-12-03', 'welcome'];   // 12-16 加「送你一個噴漆」（js/follow-gift.js）
+const MAIL_IDS = ['invite-mybad', 'follow-qmark', 'maintenance-2026-12-03', 'welcome'];   // 12-16 加「送你一個噴漆」（js/follow-gift.js）
 let readOwner = null, readIds = new Set(), welcomeReadChecked = new Set(), storageBound = false;
 let dialog;
 
@@ -26,6 +27,7 @@ function ensureDialog() {
   dialog.innerHTML = `<header class="sm-top"><span aria-hidden="true">✉️</span><h2 id="system-mail-title">系統郵件</h2><button type="button" class="sm-close" aria-label="關閉">×</button></header>
     <div class="sm-tabs" role="tablist" aria-label="郵件分類"><button type="button" role="tab" aria-selected="true">系統郵件</button></div>
     <div class="sm-layout"><nav class="sm-list" aria-label="郵件列表">
+      <button type="button" class="sm-row" data-mail="invite-mybad"><span class="sm-envelope" aria-hidden="true">✉</span><span><b>邀請好友送噴漆</b><small>PLAY ONE</small></span><span class="sm-unread-tag" data-unread-for="invite-mybad" hidden>未讀</span><span class="sm-read-tag" data-read-for="invite-mybad" hidden>已讀</span><time>12/17</time></button>
       <button type="button" class="sm-row" data-mail="follow-qmark"><span class="sm-envelope" aria-hidden="true">📣</span><span><b>社群帳號上線啦！</b><small>PLAY ONE</small></span><span class="sm-unread-tag" data-unread-for="follow-qmark" hidden>未讀</span><span class="sm-read-tag" data-read-for="follow-qmark" hidden>已讀</span><time>12/16</time></button>
       <button type="button" class="sm-row" data-mail="maintenance-2026-12-03" aria-current="true"><span class="sm-envelope" aria-hidden="true">📢</span><span><b>伺服器維護公告</b><small>系統通知</small></span><span class="sm-unread-tag" data-unread-for="maintenance-2026-12-03" hidden>未讀</span><span class="sm-read-tag" data-read-for="maintenance-2026-12-03" hidden>已讀</span><time>12/03</time></button>
       <button type="button" class="sm-row" data-mail="welcome"><span class="sm-envelope" aria-hidden="true">✉</span><span><b>歡迎加入 Play One</b><small>系統郵件</small></span><span class="sm-unread-tag" data-unread-for="welcome" hidden>未讀</span><span class="sm-read-tag" data-read-for="welcome" hidden>已讀</span><time>今天</time></button>
@@ -34,6 +36,9 @@ function ensureDialog() {
       <article class="sm-detail" data-mail-detail="welcome" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>歡迎加入 Play One！</h3><p>感謝你註冊並加入球館，送你四個炫技。</p>
         <ul class="sm-rewards">${REWARDS.map(([key, name]) => `<li><span>${({ gouxiong: '🐻', yaotou: '🤪', shanshen: '💨', langzi: '🦶' })[key]}</span>${name}</li>`).join('')}</ul>
         <p class="sm-status" role="status" aria-live="polite"></p><div class="sm-actions"><button type="button" class="sm-claim">領取炫技</button></div></article>
+      <article class="sm-detail" data-mail-detail="invite-mybad" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>邀請好友送噴漆</h3>
+        <div class="sm-fq-row"><p>好友用你的連結加入<br>玩完新手教學，送你「我的我的」</p><span class="sm-fq-img" aria-hidden="true"></span></div>
+        <p class="sm-status" role="status" aria-live="polite"></p><div class="sm-actions sm-fq-actions"><button type="button" class="sm-claim sm-iv-copy" disabled>複製邀請連結</button></div></article>
       <article class="sm-detail" data-mail-detail="follow-qmark" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>PLAY ONE 社群帳號上線啦！</h3>
         <div class="sm-fq-row"><a class="sm-fq-acct" href="${THREADS_URL}" target="_blank" rel="noopener noreferrer"><img src="assets/img/social/threads-avatar.webp?v=1" alt="PLAY ONE 的脆頭貼" width="64" height="64"><span><small>Threads</small><b>@playone.fyi</b></span></a><span class="sm-fq-img" aria-hidden="true"></span></div>
         <p>追蹤 Threads 領取噴漆<br>一起問號隊友吧？？？</p>
@@ -45,6 +50,7 @@ function ensureDialog() {
     html #system-mail[open] { display: flex; flex-direction: column; }
     html #system-mail .sm-layout { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
     html #system-mail .sm-detail { min-height: 0; }
+    html #system-mail .sm-status { overflow-wrap: anywhere; }
     html #system-mail .sm-fq-row { display: flex; align-items: center; gap: 12px; margin: 6px 0; }
     html #system-mail .sm-fq-acct { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
     html #system-mail .sm-fq-acct img { flex: none; width: 64px; height: 64px; border-radius: 50%; border: 2px solid var(--po-cream, #F6F1E8); }
@@ -71,6 +77,7 @@ function ensureDialog() {
   dialog.querySelector('.sm-claim').addEventListener('click', claim);   // 第一個 .sm-claim＝歡迎信（噴漆信排在它後面）
   dialog.querySelectorAll('.sm-fq-go, .sm-fq-acct').forEach((a) => a.addEventListener('click', () => goFollow()));   // 點頭貼或按鈕都算去過脆
   dialog.querySelector('.sm-fq-claim').addEventListener('click', claimFollow);
+  dialog.querySelector('.sm-iv-copy').addEventListener('click', copyInvite);
   onFollowBack(() => { if (dialog.open) refreshFollowMail(); });
   return dialog;
 }
@@ -79,7 +86,7 @@ export async function openSystemMail() {
   const d = ensureDialog();
   await initMailNotifications();
   if (!d.open) d.showModal();
-  await selectMail('follow-qmark');
+  await selectMail('invite-mybad');
 }
 
 async function mailOwner() {
@@ -167,6 +174,7 @@ async function selectMail(which) {
   }
   if (which === 'welcome') refreshWelcomeMail();
   if (which === 'follow-qmark') refreshFollowMail();
+  if (which === 'invite-mybad') refreshInviteMail();
 }
 
 async function refreshWelcomeMail() {
@@ -238,4 +246,27 @@ async function claimFollow() {
     if (!r) { status.textContent = '請先使用 Google 登入，再領取系統郵件。'; button.textContent = '需要登入'; return; }
     status.textContent = r.new === false ? '這個帳號已經領過了。到 裝備 → 炫技 放進輪盤。' : '領到了！到 裝備 → 炫技 放進輪盤。';   // 換手機、清過資料：帳號裡已經有就說領過了（資料庫只會加一次） button.textContent = '已領取';
   } catch (_) { status.textContent = '領取失敗，請稍後再試。'; button.disabled = false; }
+}
+
+// 12-17「邀請好友送噴漆」（js/invite.js、supabase/055）：開信才讀自己的邀請連結和進度
+const ivBox = () => dialog.querySelector('[data-mail-detail="invite-mybad"]');
+let ivUrl = '';
+async function refreshInviteMail() {
+  const box = ivBox(), status = box.querySelector('.sm-status'), button = box.querySelector('.sm-iv-copy'), img = box.querySelector('.sm-fq-img');
+  if (!img.firstChild) import('./spray.js').then(({ drawSpray }) => { if (!img.firstChild) img.append(drawSpray(INVITE_SPRAY, 160)); }).catch(() => {});
+  button.disabled = true;
+  if (await mailOwner() === 'guest') { status.textContent = '請先使用 Google 登入，再領取系統郵件。'; button.textContent = '需要登入'; return; }
+  button.textContent = '複製邀請連結'; status.textContent = '正在讀取…';
+  try {
+    const r = await inviteInfo();
+    if (!r) { status.textContent = '請先使用 Google 登入，再領取系統郵件。'; button.textContent = '需要登入'; return; }
+    ivUrl = r.url; button.disabled = false;
+    status.textContent = r.got ? '已拿到！到 裝備 → 炫技 放進輪盤。' : r.joined ? `${r.joined} 位好友已加入，等他玩完新手教學` : '';
+  } catch (e) { status.textContent = e.notReady ? '邀請功能還沒開通，請稍後再試。' : '讀取失敗，請稍後再試。'; }
+}
+async function copyInvite() {
+  const status = ivBox().querySelector('.sm-status');
+  if (!ivUrl) return;
+  try { await navigator.clipboard.writeText(ivUrl); status.textContent = '已複製邀請連結'; }
+  catch { status.textContent = ivUrl; }   // 不能自動複製：把連結秀出來給玩家自己複製
 }

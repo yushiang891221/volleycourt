@@ -100,6 +100,21 @@ const DRAW = {
       g.lineWidth = px * 0.14; g.strokeStyle = C.navy; g.strokeText('?', x0, y0); g.fillStyle = fill; g.fillText('?', x0, y0); g.restore(); };
     q(128, 128, 220, 0, C.yellow);   // 使用者：「不要兩邊的問號，一個大問號就好」
   },
+  mybad(g) {   // 12-17「我的我的」（失誤認錯：排球人只會說我的我的）：半身大頭抓頭＋汗滴；邀請好友完成新手教學才送，supabase/055_invite_spray.sql；草稿 volleygame\噴漆草稿
+    const line = (pts, w) => { g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = w; g.strokeStyle = C.navy; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+    g.fillStyle = C.navy;
+    g.beginPath(); g.moveTo(10, 256); g.bezierCurveTo(12, 210, 42, 194, 98, 192); g.bezierCurveTo(154, 194, 184, 210, 186, 256); g.closePath(); g.fill();   // 肩膀
+    line([[92, 186], [98, 166]], 36);   // 脖子
+    g.beginPath(); g.arc(98, 134, 54, 0, Math.PI * 2); g.fill();   // 大頭
+    line([[150, 214], [212, 134]], 34); line([[212, 134], [162, 102]], 28);   // 手肘抬高抓頭（使用者：不要白邊、不要手指）
+    g.save(); g.translate(146, 96); g.rotate(-0.35); g.beginPath(); g.ellipse(0, 0, 24, 19, 0, 0, Math.PI * 2); g.fillStyle = C.navy; g.fill(); g.restore();   // 手掌
+    g.fillStyle = C.teal; g.strokeStyle = C.navy; g.lineWidth = 4;   // 汗滴
+    for (const [x, y, r] of [[28, 112, 11], [20, 152, 8], [196, 84, 9]]) { g.beginPath(); g.moveTo(x, y - r * 2); g.quadraticCurveTo(x + r * 1.3, y, x, y + r); g.quadraticCurveTo(x - r * 1.3, y, x, y - r * 2); g.fill(); g.stroke(); }
+    g.save(); g.translate(96, 38); g.rotate(-0.05);   // 對話框「我的我的」
+    g.beginPath(); g.roundRect(-72, -28, 144, 56, 22); g.moveTo(12, 20); g.lineTo(-10, 50); g.lineTo(-24, 20);
+    g.lineWidth = 16; g.strokeStyle = C.navy; g.lineJoin = 'round'; g.stroke(); g.fillStyle = C.yellow; g.fill();
+    outlineText(g, '我的我的', 0, 2, 34, C.red, C.navy, 6); g.restore();
+  },
   fire(g) {   // 火焰 NICE
     const flame = (s, col) => { g.save(); g.translate(128, 196); g.scale(s, s); g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-90, 0, -96, -80, -50, -120); g.bezierCurveTo(-46, -80, -20, -76, -18, -96); g.bezierCurveTo(-24, -140, 0, -170, 26, -186); g.bezierCurveTo(16, -140, 70, -120, 70, -80); g.bezierCurveTo(80, -100, 74, -116, 70, -124); g.bezierCurveTo(110, -80, 96, 0, 0, 0); g.closePath(); g.fillStyle = col; g.fill(); g.lineWidth = 9 / s; g.strokeStyle = C.navy; g.stroke(); g.restore(); };
     flame(1, C.red); flame(0.6, C.yellow);
@@ -111,6 +126,7 @@ const DRAW = {
 export const SPRAYS = {
   ace: { name: 'ACE', from: '七天任務第 2 天' }, block: { name: '禁止通行', from: '七天任務第 4 天' }, veg: { name: '對面好菜', from: '七天任務第 6 天' },
   qmark: { name: '問號', from: '關於遊戲首頁點脆' },
+  mybad: { name: '我的我的', from: '邀請好友完成新手教學' },   // 12-17 系統郵件「邀請好友送噴漆」（js/invite.js）
 };
 export const SPRAY_IDS = Object.keys(SPRAYS);
 
