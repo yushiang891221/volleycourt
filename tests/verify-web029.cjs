@@ -72,8 +72,14 @@ const { pathToFileURL } = require('node:url');
   const four = (rs) => { t = 0; const m = mk(); rs.forEach((r, i) => m.add({ key: 'k' + i, mode: '2v2', players: ppl('r' + i, 1, r) })); return m; };
   mm = four([1000, 1000, 1000, 1400]); assert.equal(step(mm, 1).length, 1, '差 400 馬上配');
   mm = four([1000, 1000, 1000, 1800]); assert.equal(step(mm, 29).length, 0); assert.equal(step(mm, 1).length, 1, '差 800 等 30 秒');
+  t = 0; mm = mk(); mm.add({ key: 'lo', mode: '2v2', players: ppl('l', 1, 1500) }); mm.add({ key: 'hi', mode: '2v2', players: ppl('h', 1, 2900) });
+  assert.equal(step(mm, 59).length, 0); got = step(mm, 1); assert.equal(got.length, 1); assert.deepEqual(humans(got[0]), [1, 1], '新手 vs 野場小白差 1400 等 60 秒才一起打');
+  // 段位差兩階（菜雞 1000 vs 野場小白 2500）：分數雖在 2000 內也不同房，各自補 AI
   t = 0; mm = mk(); mm.add({ key: 'lo', mode: '2v2', players: ppl('l', 1, 1000) }); mm.add({ key: 'hi', mode: '2v2', players: ppl('h', 1, 2500) });
-  assert.equal(step(mm, 59).length, 0); got = step(mm, 1); assert.equal(got.length, 1); assert.deepEqual(humans(got[0]), [1, 1], '差 1500 等 60 秒才一起打');
+  got = step(mm, 60); assert.equal(got.length, 2); assert.ok(got.every(m => m.teams.flat().length === 1), '段位差兩階各自打電腦');
+  // 三人：中間的人不會把差兩階的兩邊拉進同一場
+  t = 0; mm = mk(); mm.add({ key: 'a', mode: '2v2', players: ppl('a', 1, 900) }); mm.add({ key: 'b', mode: '2v2', players: ppl('b', 1, 1500) }); mm.add({ key: 'c', mode: '2v2', players: ppl('c', 1, 2100) });
+  got = step(mm, 60); assert.ok(got.every(m => { const ts = m.teams.flat().map(p => M.tierIdx(p.rating)); return Math.max(...ts) - Math.min(...ts) <= 1; }));
   t = 0; mm = mk(); mm.add({ key: 'lo', mode: '2v2', players: ppl('l', 1, 1000) }); mm.add({ key: 'hi', mode: '2v2', players: ppl('h', 1, 3500) });
   got = step(mm, 60); assert.equal(got.length, 2, '差 2500 各自打電腦');
 

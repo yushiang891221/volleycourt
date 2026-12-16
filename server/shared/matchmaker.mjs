@@ -2,6 +2,7 @@
 // createMatchmaker 只管「誰跟誰一場」（純邏輯，方便測試）；createRanked 接大廳連線：排隊訊息、每秒狀態、配到後開隱藏房間。
 // 規則見 docs/企劃-積分天梯與快速配對.md 第三節。
 import crypto from 'node:crypto';
+import { TIERS } from '../../js/ranks.js';
 
 export const TEAM_SIZE = { '2v2': 2, '6v6': 6 };
 export const RANKED_RULES = { to: 15, bestOf: 1 };            // 積分賽固定規則：一局、15 分（使用者 2026-11-19 定）
@@ -39,10 +40,12 @@ export function botSeats(target, boost, ladder) {
 }
 // 2026-12-16 使用者「真人變多了，時間拉長：盡量遇到真人，真的等不到才配 AI；盡量遇到同牌位分數接近的人」：
 //   前 30 秒只找差 500 內（約同一個牌位，一階約 1000 分）、30 秒後差 1000 內；兩段都只開「全部真人」的場
-//   等滿 AI_AFTER（60 秒）才一次決定：有別的真人（差 2000 內）就兩邊分、空位補 AI；一個都沒有才全 AI。不再先補電腦隊友再補電腦對手
+//   等滿 AI_AFTER（60 秒）才一次決定：有別的真人（差 2000 內、段位最多差一階）就兩邊分、空位補 AI；一個都沒有才全 AI。不再先補電腦隊友再補電腦對手
 //   以前：5／10／15 秒放寬到 1000／2000／不限，10 秒起可以真人不一樣多，15 秒就全 AI
 export const AI_AFTER = 60, AI_BUTTON = 30;
 const windowFor = s => s < 30 ? 500 : s < AI_AFTER ? 1000 : 2000;   // 分數範圍隨等待時間放寬
+// 2026-12-16 使用者「等配對的玩家分差兩個段位的話就不要同房，補 AI」：同一場的隊伍（照隊伍平均分）段位最多差一階，不管等多久
+export const tierIdx = r => { let k = 0; TIERS.forEach((t, i) => { if (r >= t.min) k = i; }); return k; };
 const avg = ps => ps.reduce((n, p) => n + (Number.isFinite(p.rating) ? p.rating : 500), 0) / Math.max(1, ps.length);
 
 // entry：{ key, mode, players: [{ player, name, rating }], since, aiNow }
@@ -58,9 +61,10 @@ export function createMatchmaker({ now = Date.now } = {}) {
     const cands = others.slice(0, 9); let best = null;
     const total = 3 ** cands.length;
     for (let code = 0; code < total; code++) {
-      let hA = anchor.players.length, hB = 0, x = code, age = 0; const A = [anchor], B = [];
-      for (const c of cands) { const k = x % 3; x = (x - k) / 3; if (k === 1) { A.push(c); hA += c.players.length; age += c.since; } else if (k === 2) { B.push(c); hB += c.players.length; age += c.since; } }
-      if (!hB || hA > n || hB > n || Math.abs(hA - hB) > allowed || (full && hA + hB < 2 * n)) continue;
+      let hA = anchor.players.length, hB = 0, x = code, age = 0, lo = tierIdx(avg(anchor.players)), hi = lo; const A = [anchor], B = [];
+      for (const c of cands) { const k = x % 3; x = (x - k) / 3; if (k) { const t = tierIdx(avg(c.players)); lo = Math.min(lo, t); hi = Math.max(hi, t); }
+        if (k === 1) { A.push(c); hA += c.players.length; age += c.since; } else if (k === 2) { B.push(c); hB += c.players.length; age += c.since; } }
+      if (!hB || hi - lo > 1 || hA > n || hB > n || Math.abs(hA - hB) > allowed || (full && hA + hB < 2 * n)) continue;
       const score = [Math.abs(hA - hB), -(hA + hB), age];
       if (!best || score[0] < best.score[0] || (score[0] === best.score[0] && (score[1] < best.score[1] || (score[1] === best.score[1] && score[2] < best.score[2])))) best = { A, B, hA, hB, score };
     }
@@ -89,7 +93,7 @@ export function createMatchmaker({ now = Date.now } = {}) {
       for (const anchor of [...queue.values()].sort((a, b) => a.since - b.since)) {
         if (!queue.has(anchor.key)) continue;
         const s = waited(anchor), win = windowFor(s), n = TEAM_SIZE[anchor.mode], r = avg(anchor.players);
-        const others = [...queue.values()].filter(e => e !== anchor && e.mode === anchor.mode && Math.abs(avg(e.players) - r) <= win).sort((a, b) => a.since - b.since);
+        const others = [...queue.values()].filter(e => e !== anchor && e.mode === anchor.mode && Math.abs(avg(e.players) - r) <= win && Math.abs(tierIdx(avg(e.players)) - tierIdx(r)) <= 1).sort((a, b) => a.since - b.since);
         const split = bestSplit(anchor, others);
         if (split) { matches.push(make(anchor.mode, split.A, split.B)); continue; }   // 等夠之前 bestSplit 只會給全真人的場
         if (late(anchor)) matches.push(make(anchor.mode, [anchor], []));   // 真的沒有別的真人才全 AI
