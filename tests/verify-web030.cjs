@@ -77,7 +77,7 @@ const { pathToFileURL } = require('node:url');
   assert.deepEqual(R.rankView({ rating: 1200, games: 10, shields: 2, floor: 1001 }).shields, 2, '保段盾牌');
   assert.equal(R.applyShields({ before: 1010, delta: -40, after: 970 }, { games: 20, shields: 2, floor: 1001 }).after, 1001, '盾牌擋下掉段');
   assert.equal(R.applyShields({ before: 1001, delta: -40, after: 961 }, { games: 20, shields: 0, floor: 1001 }).after, 961, '沒盾牌掉段');
-  assert.equal(R.rankedSpeed(5001), 1); assert.equal(R.rankedSpeed(4999), 0.7);
+  assert.equal(R.rankedSpeed(5001), 0.8); assert.equal(R.rankedSpeed(4999), 0.8);   // 12-16 全部模式統一 80%
   // 打完結算（server/shared/ranked-result.mjs）：照伺服器裁判送的結果算每個人、寫進資料庫、回傳給畫面
   const { settleRanked } = await import(pathToFileURL(path.join(__dirname, '..', 'server', 'shared', 'ranked-result.mjs')).href);
   const rk = { plan: { count: 2, lv: 3, picks: ['qa', 'qb', 'qc', null] }, byId: new Map([['qa', 'A'], ['qb', 'B'], ['qc', 'C']]) };

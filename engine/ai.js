@@ -639,9 +639,9 @@ export function createAi(G) {
     const fixB = !!(G.VM.poss[a.team] && G.VM.poss[a.team].fix), Lo = L.out * (fixB ? 1.6 : 1), Lt = L.tip * BR.tipK + (fixB ? 0.08 : 0), Ln = L.net * (fixB ? 1.6 : 1);   // 修正球：打不重、出界掛網多、常常吊
     let laneOk = false, rolled = false, lob = false, overTip = false, tx = gap.tx, tz = gap.tz, spd = (L.spike[0] + G.gameRandom() * (L.spike[1] - L.spike[0])) * (0.6 + 0.4 * aiEff(a)) * (fixB ? 0.85 : 1), tip = false;
     const mix = G.gameRandom();
-    const sup = L.pro && !fixB && G.VM.six && G.ROLE_SUPER[G.VM.role[a.id]] && G.gameRandom() < 0.25 ? G.ROLE_SUPER[G.VM.role[a.id]] : null;   // 企聯技能：大砲／舉對打到紫色區
-    if (sup) { spd = L.spike[1] * sup.pw * (0.6 + 0.4 * aiEff(a)); const g2 = vmPickGap(a, sd, 2.5, 6.5, 3.9); tx = g2.tx; tz = g2.tz; }
-    else if (!fixB && mix < L.sweet * 0.6) { spd = L.spike[1] * 1.1 * (0.6 + 0.4 * aiEff(a)); const g2 = vmPickGap(a, sd, 2.5, 6, 3.9); tx = g2.tx; tz = g2.tz; }   // 蓄到甜蜜點的重扣：又重又釘
+    const sup = L.pro && !fixB && G.VM.six && G.ROLE_SUPER[G.VM.role[a.id]] && G.gameRandom() < 0.12 ?   /* 12-16 偶爾才打出 135 以上（以前 25%） */ G.ROLE_SUPER[G.VM.role[a.id]] : null;   // 企聯技能：大砲／舉對打到紫色區
+    if (sup) { spd = L.spike[1] * 1.12 * (0.6 + 0.4 * aiEff(a));   /* 12-16 大砲／舉對紫色區＝最快那一檔（約 139 km/h），不再×1.3 */ const g2 = vmPickGap(a, sd, 2.5, 6.5, 3.9); tx = g2.tx; tz = g2.tz; }
+    else if (!fixB && mix < L.sweet * 0.6) { spd = L.spike[1] * 1.08 * (0.6 + 0.4 * aiEff(a)); const g2 = vmPickGap(a, sd, 2.5, 6, 3.9); tx = g2.tx; tz = g2.tz; }   // 蓄到甜蜜點的重扣：又重又釘
     else if (mix > 0.9) { spd = 12 + G.gameRandom() * 2.5; const g2 = vmPickGap(a, sd, 6.5, 8.2, 3.9); tx = g2.tx; tz = g2.tz; }   // 輕打：吊到後場深角
     // 2026-12-13 使用者「低等 AI 都能打完全避開攔網的超斜線，太誇張」：斜線角度照找空檔能力限制——新手約 31 度、企聯約 56 度（以前沒限制，斜到 70 度）
     const aim = G.clamp(L.aim ?? 1, 0, 1), maxSlope = 0.6 + 0.9 * aim, capZ = (x0, z0) => { const w = maxSlope * (Math.abs(a.x) + Math.abs(x0)); return G.clamp(z0, a.z - w, a.z + w); };
@@ -679,6 +679,7 @@ export function createAi(G) {
         else if (rc < (0.1 + 0.7 * aim) * BR.tool) tz = capZ(tx, G.clamp(a.z + (bl.z - side * 1.0 - a.z) / f, -4.2, 4.2));   // 繞手：打攔網沒封到的裡面那邊
       }
     }
+    spd = Math.min(spd, 139 / 3.6);   // 12-16 電腦扣球最快 139 km/h（跟真人一樣）
     const [wx, wz] = G.vmW(tx, tz);
     let v;
     if (tip || lob) { const T = lob ? 1.45 : overTip ? 1.2 : 0.85; v = new G.THREE.Vector3((wx - p.x) / T, (G.BALL_R - p.y) / T + 4.9 * T, (wz - p.z) / T); }   // 吊過攔網、輕打越過手：弧線拉高

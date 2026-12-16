@@ -47,7 +47,7 @@ function roomReady() {
 setInterval(() => { const b = $('room-ready'); if (!b || b.hidden) return; b.classList.toggle('rf-away', !!ROOM && !ROOM.snapshot?.flow?.ready?.includes(vmMe()) && !roomCourtOf(vmMe())); }, 300);
 function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人站在球場上準備'); }
 function roomRulesChanged(rules) {
-  VB.ts = rules.speed; renderRoomRules(); ROOM_UI?.render(); peerTagsAll();
+  VB.ts = 0.8; renderRoomRules();   /* 12-16 全部模式統一 80%（房主不能再選球速） */ ROOM_UI?.render(); peerTagsAll();
   mapRoomRule(rules);   /* 12-12 自訂房間房主選的場地（室內／沙灘）：準備、選位時就換好；自己在比賽中不換（mapRoomRule 看 VM.on），比賽中才進來的觀眾也會換對 */
   const f = rules.flow;
   if (f.phase === 'waiting' && netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over') return;   /* 12-10：積分賽連回比賽時房間只剩自己（狀態是等待）：伺服器那場還在打，不要停 */
@@ -143,7 +143,7 @@ function roomViewLock() { return ROOM_VIEW.rule !== 'free' && VM.on && vmTeamOf(
 const roomViewName = () => (ROOM_VIEW.rule === 'third' ? '第三人稱' : '第一人稱');
 function isRoomHost() { return new URLSearchParams(location.search).has('practice') || !!(ROOM && ROOM.isHost); }
 function renderRoomRules() {
-  const host = isRoomHost(); $('w-host').hidden = !host; $('room-speed').value = String(VB.ts); $('room-speed').disabled = !host;
+  const host = isRoomHost(); $('w-host').hidden = !host || new URLSearchParams(location.search).has('practice');   /* 12-16 練習模式的房主設定本來只剩球速，球速統一 80% 後整個藏起來 */
   if (new URLSearchParams(location.search).get('ranked') === '1') { $('w-host').hidden = true; $('room-panel').hidden = true; return; }
   if (!host) $('room-panel').hidden = true;
   if (!NET.on) { $('room-list').textContent = (VBSettings.values.nickname || '球友') + '（你・房主）'; }

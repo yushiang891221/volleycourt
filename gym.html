@@ -1601,7 +1601,7 @@ body.touch-ui .vpad::after { content: ''; position: absolute; width: 2px; height
     <div class="walk-ui" id="walk-ui" hidden>
       <button type="button" class="w-menu" id="w-menu" aria-label="選單" aria-expanded="false"><b></b></button><div class="walk-top" id="walk-top"><button type="button" id="w-host" data-ic="♛" hidden>房主設定</button><button type="button" id="w-list" data-ic="≡">房間玩家<small id="w-list-n"></small></button><button type="button" id="w-settings" data-ic="⚙︎">設定</button><button type="button" id="w-exit" data-ic="⏏︎">回大廳</button></div>
       <div class="room-info"><strong id="room-title">練習模式</strong><p id="room-status">單人練習 · 你是房主</p><details><summary id="room-count">1 / 20 人 · 名單</summary><ul id="room-list"></ul></details></div>
-      <div id="room-panel" hidden><label>全房間球速 <select id="room-speed"><option value="0.55">很慢（55%）</option><option value="0.7">慢（70%）</option><option value="1">正常（100%）</option></select></label><p>人跑、跳的速度不變</p><label class="room-size">每隊人數 <output id="room-size-value">2 對 2</output><input id="room-size" type="range" min="1" max="6" step="1" value="2"><span id="room-size-note"></span></label><button id="room-close" type="button">完成</button></div>
+      <div id="room-panel" hidden><label class="room-size">每隊人數 <output id="room-size-value">2 對 2</output><input id="room-size" type="range" min="1" max="6" step="1" value="2"><span id="room-size-note"></span></label><button id="room-close" type="button">完成</button></div>
       <div id="room-flow"><button id="room-ready" type="button">準備</button> <button id="room-start" type="button" hidden>開始遊戲</button><p id="room-flow-note">走到球場上按準備</p><p id="room-ready-list"></p></div>
       <div class="wk-keys" id="wk-keys" aria-label="鍵盤操作配置"><div><span><kbd data-key="sf">Q</kbd><small>上手／正舉</small></span><span><kbd data-key="w">W</kbd><small>前進</small></span><span><kbd data-key="oh">E</kbd><small>背舉</small></span><span><kbd data-key="b">B</kbd><small>攔網</small></span></div><div><span><kbd data-key="a">A</kbd><small>左移</small></span><span><kbd data-key="s">S</kbd><small>後退</small></span><span><kbd data-key="d">D</kbd><small>右移</small></span><span><kbd data-key="interact">F</kbd><small>互動</small></span></div><div><span><kbd data-key="shift">Shift</kbd><small>衝刺</small></span><span><kbd data-key="crouch">Ctrl</kbd><small>蹲下</small></span><span><kbd data-key="v">V</kbd><small>接球</small></span><span><kbd data-key=" ">空白</kbd><small>跳躍</small></span></div><p>左鍵：拿球／扣球／發球區發球<br>舉球：按住 <kbd data-key="sf">Q</kbd>／<kbd data-key="oh">E</kbd>，越久越大力，球到手上放開</p></div>
       <p class="walk-help" id="walk-help"><kbd data-key="w">W</kbd><kbd data-key="a">A</kbd><kbd data-key="s">S</kbd><kbd data-key="d">D</kbd> 移動 · <kbd data-key="shift">Shift</kbd> 衝刺 · <kbd data-key="crouch">Ctrl</kbd> 蹲下<br><kbd data-key="v">V</kbd> 接球 · <kbd data-key="b">B</kbd> 攔網 · <kbd data-key=" ">空白</kbd> 跳躍<br>按住 <kbd data-key="sf">Q</kbd> 正舉／上手接球、<kbd data-key="oh">E</kbd> 背舉：按越久越大力，球到手上時放開<br>左鍵：空手拿球（練習）／攻擊來球；持球扣出；站在底線後的發球區才發球<br>右鍵：吊球／發球區飄球 · <kbd data-key="interact">F</kbd> 場景互動 · <kbd data-key="f">X</kbd> 拋給隊友<br><kbd data-key="p">P</kbd> 切換視角 · <kbd data-key="ready">H</kbd> 準備 · Enter 聊天<br>Esc 放開滑鼠；右上角 ⚙ 可查看與調整鍵位</p>
@@ -8245,7 +8245,7 @@ function openPersonalSettings() { VBSettings.open(); }
 $('w-settings').addEventListener('click', openPersonalSettings);
 $('w-host').addEventListener('click', () => { if (isRoomHost()) { unlockMouse(); $('room-panel').hidden = !$('room-panel').hidden; walk.keys.clear(); } });
 $('room-close').addEventListener('click', () => { $('room-panel').hidden = true; });
-$('room-speed').addEventListener('change', () => { const speed = Number($('room-speed').value); if (isRoomHost()) { if (ROOM) ROOM.setSpeed(speed); else { VB.ts = speed; renderRoomRules(); } } });
+/* 12-16 統一球速 80%：拿掉房主選球速 */
 let settingsPause = false;
 addEventListener('vb-settings-open', () => { settingsPause = walk.paused; walk.paused = true; walk.keys.clear(); walk.target = null; vbManualSetCancel(); setMenuClose(false); emoMenuClose(false); unlockMouse(); });
 addEventListener('vb-settings-close', () => { walk.paused = settingsPause; updateLockHint(); });
@@ -10121,7 +10121,7 @@ function roomReady() {
 setInterval(() => { const b = $('room-ready'); if (!b || b.hidden) return; b.classList.toggle('rf-away', !!ROOM && !ROOM.snapshot?.flow?.ready?.includes(vmMe()) && !roomCourtOf(vmMe())); }, 300);
 function roomStart() { if (!ROOM?.begin()) toast('由房主開始；至少一人站在球場上準備'); }
 function roomRulesChanged(rules) {
-  VB.ts = rules.speed; renderRoomRules(); ROOM_UI?.render(); peerTagsAll();
+  VB.ts = 0.8; renderRoomRules();   /* 12-16 全部模式統一 80%（房主不能再選球速） */ ROOM_UI?.render(); peerTagsAll();
   mapRoomRule(rules);   /* 12-12 自訂房間房主選的場地（室內／沙灘）：準備、選位時就換好；自己在比賽中不換（mapRoomRule 看 VM.on），比賽中才進來的觀眾也會換對 */
   const f = rules.flow;
   if (f.phase === 'waiting' && netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over') return;   /* 12-10：積分賽連回比賽時房間只剩自己（狀態是等待）：伺服器那場還在打，不要停 */
@@ -10217,7 +10217,7 @@ function roomViewLock() { return ROOM_VIEW.rule !== 'free' && VM.on && vmTeamOf(
 const roomViewName = () => (ROOM_VIEW.rule === 'third' ? '第三人稱' : '第一人稱');
 function isRoomHost() { return new URLSearchParams(location.search).has('practice') || !!(ROOM && ROOM.isHost); }
 function renderRoomRules() {
-  const host = isRoomHost(); $('w-host').hidden = !host; $('room-speed').value = String(VB.ts); $('room-speed').disabled = !host;
+  const host = isRoomHost(); $('w-host').hidden = !host || new URLSearchParams(location.search).has('practice');   /* 12-16 練習模式的房主設定本來只剩球速，球速統一 80% 後整個藏起來 */
   if (new URLSearchParams(location.search).get('ranked') === '1') { $('w-host').hidden = true; $('room-panel').hidden = true; return; }
   if (!host) $('room-panel').hidden = true;
   if (!NET.on) { $('room-list').textContent = (VBSettings.values.nickname || '球友') + '（你・房主）'; }
@@ -12552,7 +12552,7 @@ function footShDone() {
 const IT_KINDS = ['water', 'shield', 'banana', 'pan'], IT_AI_KINDS = ['water', 'shield', 'banana'];
 const IT_ICON = { water: '💧', shield: '🛡️', banana: '🍌', pan: '🍳' };
 const IT_PAN_K = 1.7, IT_GRIP_R = 0.015;   // 平底鍋放大倍數（12-07 使用者：不夠大）
-const IT_MAX = 1, IT_TS = 0.55, IT_CLEAR = 0.7, BANANA_MS = 20000, PAN_MS = 8000, WET_MS = 6000, SLIP_MS = 2800, SHIELD_MS = 10000, SPLASH_R = 1.6;   /* 12-07 使用者：水球落地炸開，小範圍內的人都噴到 */   /* 12-07 使用者：隊友一直被泡泡包著 → 護盾只撐 10 秒 */
+const IT_MAX = 1, IT_TS = 0.8, IT_CLEAR = 0.7, BANANA_MS = 20000, PAN_MS = 8000, WET_MS = 6000, SLIP_MS = 2800, SHIELD_MS = 10000, SPLASH_R = 1.6;   /* 12-07 使用者：水球落地炸開，小範圍內的人都噴到 */   /* 12-07 使用者：隊友一直被泡泡包著 → 護盾只撐 10 秒 */
 const IT = { slip: new Map(), aiLast: new Map(), have: [], touch: 0, setKey: null, hold: null, shield: 0, pan: 0, wetT: 0, seq: 0, f: -1, t: 0, sig: '', el: null,
   last: new Map(), ai: new Map(), fly: new Map(), bananas: new Map(), shields: new Map(), pans: new Map(), vis: new Map(), fx: [] };
 const IT_V = new THREE.Vector3(), IT_V2 = new THREE.Vector3(), IT_V3 = new THREE.Vector3(), IT_V4 = new THREE.Vector3();
@@ -13293,7 +13293,7 @@ function itRpLive(show) {   // 重播時藏現場的道具
   return r;
 }; }
 // ---- 房主設定的球速：道具模式鎖在「慢」
-{ const prev = renderRoomRules; renderRoomRules = function () { const r = prev.apply(this, arguments); try { if (ROOM && ROOM.snapshot && ROOM.snapshot.fun === 'items') { const el = $('room-speed'); el.value = String(IT_TS); el.disabled = true; } } catch (_) { /* 介面出錯不影響比賽 */ } return r; }; }
+/* 12-16 統一球速 80%：房主不能選球速了，道具模式也一樣（IT_TS＝0.8） */
 // ---- 每格
 function itTick() {
   if (IT.f === frameNo) return; IT.f = frameNo;
@@ -17295,7 +17295,7 @@ function staTick(dt) {
   const staminaLabel=el.querySelector('b');if(staminaLabel)staminaLabel.textContent='體力 '+Math.round(STA.v*100)+'%';
   el.hidden = false; el.style.setProperty('--v', STA.v.toFixed(3)); const k = STA.lock ? 'lock' : STA.v < 0.3 ? 'low' : ''; if (el.dataset.k !== k) el.dataset.k = k;
 }
-const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };
+const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.8 };   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
 // 球速（球的時間倍率）：很慢 0.55、慢 0.7（預設）、正常 1；預測出來的時間都換算成真實時間，提示、輔助、AI 才會對得上
 const VB_SPEEDS = [[0.55, '很慢'], [0.7, '慢'], [1, '正常']];
 // Room ball speed starts at the original default, never from personal storage.
@@ -18068,7 +18068,7 @@ function vbJump(kind, held = false, go = false, run = false) {   // run＝前搖
   // 攔網（B）起跳初速 4.3＝約 1.1 m（2026-11-18 使用者要求跳高一點點，以前 4.1＝約 1.0 m）
   const snap = block ? 1 : 1.127, lift = block ? 1 : 1.139;   /* 2026-11-23 使用者：攻擊跳要高一點、滯空久一點點 → 重力×1.127、初速×1.139：高約 +15%、滯空約 +1%（比原本 1.12 那版 +7%） */
   walk.air = { held: held && !block, g: JUMP_G * hk * snap, y: 0, vy: (block ? 4.3 : vbJumpVy(hs)) * tired * Math.sqrt(hk) * lift, vx: hv[0] * (block ? 0.2 : 0.35), vz: hv[1] * (block ? 0.2 : 0.35), block, t: 0, x0: walk.x, z0: walk.z };
-  const a = walk.air; a.plain = !block && !run && vbPlainJump();
+  const a = walk.air; a.plain = !block && !run && vbPlainJump(); a.hs = hs;   /* 12-16 扣球時速的「助跑」那一項 */
   if (!block) vbApproachFix(a);   /* 2026-12-05 玩家回報助跑很難剛好到打點：輔助開著時，起跳那一下把衝勁往球的方向修一點 */
   a.camK = !block && VBSettings.values.cameraAssist && balls.some(b => b.rest <= 0.2 && b.v.lengthSq() > 0 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) <= 4) ? camK : 0;
   a.camT = 2 * a.vy / a.g; a.camOff = 0;
@@ -18216,6 +18216,39 @@ function vbShotVel(p, tx, tz, spd) {
   let lo = 0.08, hi = Tmin; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (V(m).length() > spd) lo = m; else hi = m; }
   return V(hi);
 }
+// ---- 12-16 扣球時速（使用者「不會全部人都可以很輕易地打在那個139……要真的很好的操作才能」）
+//   五項各 0～1 相乘＝P，時速＝60＋79×P²（km/h，比賽世界的速度；整場 80% 播放，眼睛看到的是八成）
+//   ①時機：揮臂（放開）到碰球等了多久、或球已經過了最好的那一下才打：差 1/60 秒以內＝1，差 0.15 秒＝0
+//   ②打在手的哪裡：碰球時球離手掌中心 15 cm 內＝1，55 cm＝0
+//   ③最高點：碰球那一刻跳到最高點的幾成：93% 以上＝1，一半＝0（往上衝或往下掉都扣）
+//   ④助跑：起跳水平速度 3.9 m/s 以上（完整助跑）＝1，原地跳最多 0.7
+//   ⑤蓄力：金色甜蜜點、紫色區＝1，偏輕、蓄過頭、用力過猛照程度扣
+const SPK_KMH = { lo: 60, span: 79, max: 139 };
+function vbSpikeScore(b, H, C, chg, d) {
+  const a = walk.air || { vy: 0, g: JUMP_G, vx: 0, vz: 0, y: 0, camT: 0 }, ts = VB.ts || 1, p = b.m.position, v = b.v;
+  let best = 1e9, bt = 0;   // 球（球的時間）和手（真實時間、跟著身體上下）最靠近是哪一刻：負的＝已經過了
+  for (let i = -72; i <= 72; i++) {
+    const s = i / 240, sb = s * ts, hy = H.y + a.vy * s - 0.5 * (a.g || JUMP_G) * s * s;
+    const dx = p.x + v.x * sb - (H.x + (a.vx || 0) * s), dy = p.y + v.y * sb - 4.9 * sb * sb - hy, dz = p.z + v.z * sb - (H.z + (a.vz || 0) * s), q = dx * dx + dy * dy + dz * dz;
+    if (q < best) { best = q; bt = s; }
+  }
+  const wait = walk.swing ? Math.max(0, walk.swing.t - 0.05) : 0, off = wait + Math.max(0, -bt);
+  const timing = clamp(1 - (off - 1 / 60) / (0.15 - 1 / 60), 0, 1);
+  const palm = clamp(1 - (d - 0.15) / 0.4, 0, 1);
+  const vy0 = (a.camT || 0) * (a.g || JUMP_G) / 2, top = (vy0 * vy0) / (2 * (a.g || JUMP_G)), apex = top > 0.05 ? clamp((a.y / top - 0.5) / 0.43, 0, 1) : 0;
+  const approach = Math.min(a.plain ? 0.7 : 1, 0.55 + 0.45 * clamp((a.hs || 0) / 3.9, 0, 1));
+  const charge = chg == null || !C ? 0.8 : C.zone === 'sweet' || C.zone === 'super' ? 1 : C.zone === 'late' ? 0.9 : C.zone === 'over' ? 0.6 : clamp(0.5 + 0.45 * chg / CHG.sw0, 0, 0.95);
+  const P = timing * palm * apex * approach * charge;
+  return { P, kmh: SPK_KMH.lo + SPK_KMH.span * P * P, f: [timing, palm, apex, approach, charge].map((x) => +x.toFixed(2)), off: +off.toFixed(3) };
+}
+// 擊球後畫面角落淡淡出現「112 km/h・3.21 m」1.5 秒（使用者：不能成為很主要的資訊）；整場最快、最高記在 MREC.spk（結算畫面用）
+function vbSpikeShow(kmh, h, S) {
+  if (window.__gym) window.__gym.lastSpk = { ...S, P: +S.P.toFixed(3), kmh, h: +h.toFixed(2) };
+  const m = MREC.spk || (MREC.spk = { k: 0, h: 0 }); m.k = Math.max(m.k, kmh); m.h = Math.max(m.h, +h.toFixed(2));
+  let el = $('spk-kmh');
+  if (!el) { el = document.createElement('div'); el.id = 'spk-kmh'; el.style.cssText = 'position:fixed;right:max(18px,env(safe-area-inset-right));top:34%;z-index:31;pointer-events:none;font:800 17px/1.2 Anton,"Noto Sans TC",sans-serif;letter-spacing:.04em;color:#FFF4DF;text-shadow:1px 1px 0 #101723,0 0 6px #101723;opacity:0;transition:opacity .35s'; document.body.appendChild(el); }
+  el.textContent = `${kmh} km/h・${h.toFixed(2)} m`; el.style.opacity = '0.82'; clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = '0'; }, 1500);
+}
 function vbHitAttack(b, d, tip, chg = null) {
   const pb = b.m.position.clone(), H = vbHand(), dy = pb.y - H.y, air = !!walk.air, ct = vbCourt(), p = pb.clone();   // 從球現在的位置打出去（不再把球移到手上）   // 球貼在手掌前面出去
   let q = 1 - (Math.max(0, d - 0.3) / (VB_REACH.atk - 0.3)) * 0.5, note = '';   // 手離球 0.3 m 以內都算打正
@@ -18238,6 +18271,8 @@ function vbHitAttack(b, d, tip, chg = null) {
   if (C && C.err) dist = Math.max(1, dist + rkGauss() * C.err * 1.3);   // 越用力落點越飄（深淺）
   const staF = staPay(tip ? 'tip' : air ? 'spike' : 'hit', C ? C.sta : 1);
   let spd = (tip ? 6 : air ? 16 + 12 * q : 11 + 6 * q) * (tip ? 1 : 0.6 + 0.4 * staF) * (C ? C.pw : 1);   // 累了扣得比較慢（最低約九成）；輕扣約六成五的力道
+  const SPK = air && !tip && !dump ? vbSpikeScore(b, H, C, chg, d) : null;
+  if (SPK) spd = (SPK.kmh / 3.6) * (0.6 + 0.4 * staF);   // 12-16 起跳扣球的力道照五項公式（累了一樣變慢）
   if (low && ct) { spd = Math.min(spd, 9); note = note || '球比網子低，只能推過去'; q = Math.min(q, 0.7); }
   const pep = vbPep(), pd = pep ? Math.hypot(pep.x - p.x, pep.z - p.z) : 0;
   if (pep && !dump && ((pep.x - p.x) * fx + (pep.z - p.z) * fz) / (pd || 1) > 0.85) { dist = pd + 0.5; spd = Math.min(spd, 15); }   // 對碰：大致對著陪練打，球就打向他（他接得到的力道）
@@ -18261,6 +18296,7 @@ function vbHitAttack(b, d, tip, chg = null) {
   }
   if (C && C.err > 0.3) v.y += rkGauss() * (C.err - 0.3) * 1.2;   // 用力過猛：出手角度也亂掉（打太高出界、太低掛網）
   if (air && !tip && ct && typeof itSmallSpike === 'function') v = itSmallSpike(p, v, ct) || v;   /* 道具模式被縮小：扣球大多掛網 */
+  if (SPK) vbSpikeShow(Math.min(SPK_KMH.max, Math.round(v.length() * 3.6)), H.y, SPK);
   vbMine(b);
   b.spike = ct ? { c: ct.c, sg: Math.sign(ct.lx) || 1 } : null;
   vbLaunch(b, p, v, tip ? 'tip' : air ? 'spike' : 'hit', q);
@@ -19511,7 +19547,7 @@ function vbCue() {
 // ---- WEB-010 比賽紀錄：開房比賽（練習不算）結束時，每個真人把自己的結果記進帳號
 //   房主統計每個人的扣球／攔網／發球得分、失誤、一球內攔網次數；自己的完美接球、舉球次數和連擊持球在自己的遊戲裡算
 const MREC = { id: '', t0: 0, pf: {}, blkR: {}, last: null, cbF: [false, false], cb: [0, 0], local: { p: 0, sets: {} } };   // cbF／cb＝絕處逢生：這局有沒有落後到對方局末點、我方 to−5 以下；逆轉拿下幾局
-function mrecReset(id) { Object.assign(MREC, { id: id || '', t0: Date.now(), pf: {}, roleTime: {}, roleSnapshot: {}, roleAt: null, tp: [0, 0], blkR: {}, last: null, save: null, cbF: [false, false], cb: [0, 0], local: { p: 0, sets: {} } }); if (typeof hlReset === 'function') hlReset(); }   // 新比賽：上一場的得分精華清掉
+function mrecReset(id) { Object.assign(MREC, { id: id || '', t0: Date.now(), pf: {}, roleTime: {}, roleSnapshot: {}, roleAt: null, tp: [0, 0], blkR: {}, last: null, save: null, cbF: [false, false], cb: [0, 0], local: { p: 0, sets: {} }, spk: { k: 0, h: 0 } }); if (typeof hlReset === 'function') hlReset(); }   // 新比賽：上一場的得分精華清掉
 // WEB-014：房主累計各位置時間，平手保留先擔任的位置。
 function mrecRoles() {
   if (!MREC.id || !VM.host || !VM.six || VM.team?.[0]?.length !== 6) return;
@@ -19709,11 +19745,12 @@ async function vmGotResult(d) {
   if (MREC.local.lk > 0) perf.lk = MREC.local.lk;
   if (d.six && d.team.every(ids => ids.length === 6) && ['OH', 'S', 'MB', 'OPP'].includes(d.roles?.[me])) perf.role = d.roles[me];
   MREC.local = { p: 0, sets: {} };
+  const spk = MREC.spk && MREC.spk.k > 0 ? { ...MREC.spk } : null; MREC.spk = { k: 0, h: 0 };   // 12-16 這場自己最快的扣球、最高打點（結算畫面）
   // 12-11 使用者「隊友突然不見、沒任何提示、卡在場上」：有人按回大廳＝棄權，伺服器送的結果沒有評分（rate 空的）→ 以前不開結算面板、積分賽也不會自動回大廳
   //   棄權、積分賽一律開面板（沒評分就空白），寫清楚誰離開
   const ff = d.forfeit && typeof d.forfeit === 'object' && d.forfeit.id !== me ? d.forfeit : null, ffWho = ff ? String(ff.name || vmName(ff.id) || '').slice(0, 24) : '';
   const MR = my || ff || netRanked() ? await import('./js/match-result.js').catch(() => null) : null;   // 結算面板（等級、六角圖、長條圖、解說、排名）
-  if (MR) { try { MR.showMatchResult({ won, final: multi ? `局數 ${d.sets[0]}：${d.sets[1]}${Array.isArray(d.setLog) && d.setLog.length > 1 ? `（${d.setLog.filter((x) => Array.isArray(x) && x.length === 2).map((x) => x.join(':')).join('、')}）` : ''}` : `${d.sc[0]}：${d.sc[1]}`, scoreLabel: ff ? `${ff.team === team ? '隊友' : '對手'}${ffWho}離開比賽（棄權）・比分` : netRanked() ? '最終比分（伺服器裁判）' : '最終比分', my, isMvp: mvp, rate: d.rate, perf: d.perf, mvp: d.mvp, bestLoser: d.bestLoser, teams: d.team, myTeam: team, me, nameOf: vmName, teamLabel: vmTeamLabel, st: { k: hp.k | 0, b: hp.b | 0, a: hp.a | 0, as: hp.as | 0, rc: hp.rc | 0, fs: hp.fs | 0, t: hp.t | 0, e: hp.e | 0, sp: hp.sp | 0, bt: hp.bt | 0, sv: hp.sv | 0, es: hp.es | 0, eb: hp.eb | 0, st: hp.st | 0, sn: hp.sn | 0, sg: hp.sg | 0, sf: hp.sf | 0, av: hp.av | 0, op: hp.op | 0, kb: hp.kb | 0, bx: hp.bx | 0, ek: hp.ek | 0, et: hp.et | 0, em: hp.em | 0, ef: hp.ef | 0 } }); unlockMouse(); vmResultHlBtn(); } catch (x) { console.warn('結算面板', x); } }
+  if (MR) { try { MR.showMatchResult({ won, final: multi ? `局數 ${d.sets[0]}：${d.sets[1]}${Array.isArray(d.setLog) && d.setLog.length > 1 ? `（${d.setLog.filter((x) => Array.isArray(x) && x.length === 2).map((x) => x.join(':')).join('、')}）` : ''}` : `${d.sc[0]}：${d.sc[1]}`, scoreLabel: ff ? `${ff.team === team ? '隊友' : '對手'}${ffWho}離開比賽（棄權）・比分` : netRanked() ? '最終比分（伺服器裁判）' : '最終比分', my, isMvp: mvp, rate: d.rate, perf: d.perf, mvp: d.mvp, bestLoser: d.bestLoser, teams: d.team, myTeam: team, me, nameOf: vmName, teamLabel: vmTeamLabel, spk, st: { k: hp.k | 0, b: hp.b | 0, a: hp.a | 0, as: hp.as | 0, rc: hp.rc | 0, fs: hp.fs | 0, t: hp.t | 0, e: hp.e | 0, sp: hp.sp | 0, bt: hp.bt | 0, sv: hp.sv | 0, es: hp.es | 0, eb: hp.eb | 0, st: hp.st | 0, sn: hp.sn | 0, sg: hp.sg | 0, sf: hp.sf | 0, av: hp.av | 0, op: hp.op | 0, kb: hp.kb | 0, bx: hp.bx | 0, ek: hp.ek | 0, et: hp.et | 0, em: hp.em | 0, ef: hp.ef | 0 } }); unlockMouse(); vmResultHlBtn(); } catch (x) { console.warn('結算面板', x); } }
   try {
     const { recordMatch, recordMatchExtra, ACHIEVEMENTS, cachedProgress, EXP_PER_LEVEL } = await import('./js/progress.js');
     // 12-05 資安：伺服器裁判的比賽由伺服器記（經驗、金幣），這裡只等結果；只有自己電腦知道的完美接球、setter、浪子另外補（不給經驗金幣）
@@ -20581,12 +20618,14 @@ const VM = { on: false, host: false, c: null, sg: 1, to: 7, sc: [0, 0], phase: '
 // AI 程度：對手（team 1）好打一點、會失誤；AI 隊友（team 0）比較穩
 // 2026-12-13 使用者「新玩家都覺得 AI 太爛、一直擺爛一直失誤」「低等 AI 找洞、避開攔網不能那麼厲害」：低等級改成好好打、少失誤，弱在球慢、發球好接、跑得慢、反應慢、不會找空檔（aim 0～1）
 // AI 強度：跑速、反應、接／舉的誤差、扣球速度、失誤率、重扣漏接率；block＝會上來攔網的機率、blockSkill＝攔得好不好
+// 12-16 扣球時速（m/s×3.6＝比賽世界 km/h）：使用者「一般強度最快約 90～110；5000 分以上的強電腦平常 115～130、偶爾 135 以上，不要每球 139」
+//   高手 72～92、校隊 86～104（甜蜜點約 115）、企聯 108～124（甜蜜點約 134、大砲紫色區偶爾 139）；最快一律 139（AI_SPK_MAX）
 const VM_LEVELS = {
   1: { name: '新手', speed: 4.2, react: 0.3, passErr: 0.22, setErr: 0.11, spike: [12, 15], out: 0.03, net: 0.015, tip: 0.15, miss: 0.04, block: 0.85, blockSkill: 0.4, judge: 0.75, aim: 0, serve: { jump: 0, jfloat: 0, float: 0.3 }, sweet: 0.05, flat: 0 },
   2: { name: '球友', speed: 4.5, react: 0.23, passErr: 0.19, setErr: 0.1, spike: [15.5, 20], out: 0.024, net: 0.012, tip: 0.17, miss: 0.035, block: 0.9, blockSkill: 0.6, judge: 0.5, aim: 0.15, serve: { jump: 0.1, jfloat: 0.2, float: 0.4 }, sweet: 0.2, flat: 0.15 },
-  3: { name: '高手', speed: 4.8, react: 0.165, passErr: 0.16, setErr: 0.085, spike: [19, 24], out: 0.02, net: 0.01, tip: 0.19, miss: 0.03, block: 0.95, blockSkill: 0.8, judge: 0.25, aim: 0.45, serve: { jump: 0.3, jfloat: 0.35, float: 0.25 }, sweet: 0.45, flat: 0.3 },
-  4: { name: '校隊', speed: 5.1, react: 0.11, passErr: 0.12, setErr: 0.065, spike: [22, 27], out: 0.013, net: 0.007, tip: 0.2, miss: 0.02, block: 1, blockSkill: 0.92, judge: 0.11, aim: 0.8, serve: { jump: 0.42, jfloat: 0.43, float: 0.13 }, sweet: 0.62, flat: 0.43 },
-  5: { name: '企聯', pro: true, speed: 5.6, react: 0.06, passErr: 0.08, setErr: 0.045, spike: [25, 30], out: 0.006, net: 0.003, tip: 0.2, miss: 0.01, block: 1, blockSkill: 1, judge: 0.04, aim: 1, serve: { jump: 0.49, jfloat: 0.49, float: 0.02 }, sweet: 0.8, flat: 0.55 },   /* 寫在表裡面：伺服器版比賽核心只抄宣告，以前另外一行 VM_LEVELS[5] = … 沒被抄過去，伺服器裁判的企聯其實是球友強度 */
+  3: { name: '高手', speed: 4.8, react: 0.165, passErr: 0.16, setErr: 0.085, spike: [20, 25.5], out: 0.02, net: 0.01, tip: 0.19, miss: 0.03, block: 0.95, blockSkill: 0.8, judge: 0.25, aim: 0.45, serve: { jump: 0.3, jfloat: 0.35, float: 0.25 }, sweet: 0.45, flat: 0.3 },
+  4: { name: '校隊', speed: 5.1, react: 0.11, passErr: 0.12, setErr: 0.065, spike: [24, 29], out: 0.013, net: 0.007, tip: 0.2, miss: 0.02, block: 1, blockSkill: 0.92, judge: 0.11, aim: 0.8, serve: { jump: 0.42, jfloat: 0.43, float: 0.13 }, sweet: 0.62, flat: 0.43 },
+  5: { name: '企聯', pro: true, speed: 5.6, react: 0.06, passErr: 0.08, setErr: 0.045, spike: [30, 34.5], out: 0.006, net: 0.003, tip: 0.2, miss: 0.01, block: 1, blockSkill: 1, judge: 0.04, aim: 1, serve: { jump: 0.49, jfloat: 0.49, float: 0.02 }, sweet: 0.8, flat: 0.55 },   /* 寫在表裡面：伺服器版比賽核心只抄宣告，以前另外一行 VM_LEVELS[5] = … 沒被抄過去，伺服器裁判的企聯其實是球友強度 */
 };
 // 企聯（pro）：數值最高、幾乎不失誤；球風自由（誰離舉球點近誰舉、舉球員也會攻擊），而且會用位置技能（舉球員跳起來吊、大砲／舉對超強重扣、中間手滯空）
 // 積分賽：AI 強度照分數內插成小數（例如 1.35＝新手和球友之間），在兩級之間逐項內插、低於 1 級往下外推；企聯的位置技能要滿 5 級才有

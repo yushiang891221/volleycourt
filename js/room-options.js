@@ -5,7 +5,7 @@
   'use strict';
   const form = document.getElementById('room-form'), mode = document.getElementById('mode'), box = document.getElementById('room-opts');
   if (!form || !mode || !box) return;
-  const v = { count: 2, fun: 'none', map: '', lv: 3, to: 25, bestOf: 1, view: 'free', speed: 1, tactics: 'roles' };
+  const v = { count: 2, fun: 'none', map: '', lv: 3, to: 25, bestOf: 1, view: 'free', speed: 0.8, tactics: 'roles' };
   const ROWS = [
     ['count', '每隊人數', [1, 2, 3, 4, 5, 6].map((n) => [n, `${n}v${n}`])],
     ['tactics', '6 人模式', [['roles', '跑位'], ['rotation', '輪轉']]],
@@ -14,7 +14,6 @@
     ['bestOf', '局數', [[1, '一局'], [3, '三戰兩勝'], [5, '五戰三勝']]],
     ['map', '場地', [['', '室內'], ['beach', '沙灘']]],   // 12-12 使用者：自訂房間一般模式可以選場地（娛樂模式一律室內，不顯示）
     ['view', '比賽視角', [['free', '自由'], ['first', '第一人稱'], ['third', '第三人稱']]],
-    ['speed', '球速', [[0.55, '很慢'], [0.7, '慢'], [1, '正常']]],
   ];
   const FUN = [['none', '一般'], ['dark', '關燈'], ['cloth', '黑布'], ['items', '道具']];
   box.innerHTML = `<div class="fun-cards" role="radiogroup" aria-label="娛樂模式">${FUN.map(([k, t]) => `<button type="button" role="radio" data-k="fun" data-v="${k}" style="background-image:url(assets/img/room-fun/${k}.webp)"><span>${t}</span></button>`).join('')}</div>`
@@ -22,7 +21,7 @@
   function paint() {
     for (const b of box.querySelectorAll('[data-k]')) {
       const on = String(v[b.dataset.k]) === b.dataset.v; b.setAttribute('aria-checked', String(on)); if (b.dataset.k === 'fun') b.classList.toggle('on', on);
-      b.disabled = (b.dataset.k === 'view' && v.fun === 'cloth') || (b.dataset.k === 'speed' && v.fun === 'items');   // 黑布模式一律第一人稱；道具模式球速一律最慢（12-08 使用者）
+      b.disabled = (b.dataset.k === 'view' && v.fun === 'cloth');   // 黑布模式一律第一人稱（12-16 球速統一 80%，沒有球速選項了）
     }
     box.querySelector('[data-for="tactics"]').hidden = v.count !== 6;
     box.querySelector('[data-for="map"]').hidden = v.fun !== 'none';
@@ -33,7 +32,6 @@
     const k = b.dataset.k; v[k] = typeof v[k] === 'number' ? Number(b.dataset.v) : b.dataset.v;
     if (k === 'fun' && v.fun === 'cloth') v.view = 'first';
     if (k === 'fun' && v.fun !== 'none') v.map = '';
-    if (k === 'fun' && v.fun === 'items') v.speed = 0.55;   // 12-08 使用者：道具模式球速一律最慢（很慢），不然節奏太快沒機會用道具
     paint();
   });
   form.addEventListener('submit', () => { try { sessionStorage.setItem('vb.roomInit', JSON.stringify({ ...v, at: Date.now() })); } catch {} });

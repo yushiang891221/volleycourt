@@ -18,9 +18,9 @@ export function tierOf(rating) {
 }
 export const tierFloor = rating => { let m = 0; for (const x of TIERS) if (rating >= x.min) m = x.min; return m; };
 
-// 天梯球速（2026-12-07 使用者）：兩隊真人的平均分數到「系隊支柱」以上打 100%，以下打 70%；一場所有人一樣。只有自訂房間和練習能自己選
+// 天梯球速：12-07 起照分數分 70%／100%；12-16 使用者改成全部模式統一 80%（RANKED_FAST 留著給舊程式參考）
 export const RANKED_FAST = 5001;
-export const rankedSpeed = avg => (Number.isFinite(avg) && avg >= RANKED_FAST ? 1 : 0.7);
+export const rankedSpeed = () => 0.8;   // 12-16 使用者「統一80%的速度」：天梯不再照分數分 70%／100%
 
 // 保段盾牌（2026-12-07 使用者）：新手以上每升到一個新段位（含定級完成）拿 2 個；在段位底分再輸、會掉段時用掉 1 個、分數停在底分；
 //   分數後來往上不會補；盾牌用完再掉到底分以下就掉段（盾牌歸零）。中途離開的人不擋

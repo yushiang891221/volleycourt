@@ -17,6 +17,7 @@ function css() {
 .mr-grade { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; font-size: 40px; font-weight: 900; color: #1B2638; flex: none; }
 .mr-ttl h3 { margin: 0; font-size: 21px; } .mr-ttl p { margin: 4px 0 0; color: #B8C2D0; font-size: 13.5px; }
 .mr-score { margin-left: auto; text-align: right; } .mr-score b { font-size: 34px; line-height: 1; } .mr-score small { display: block; color: #B8C2D0; font-size: 12px; margin-top: 2px; }
+.mr-spk { margin-left: auto; text-align: right; line-height: 1.25; } .mr-spk + .mr-score { margin-left: 18px; } .mr-spk b { font-size: 22px; color: #FFB81C; } .mr-spk span { font-size: 12.5px; color: #FFF4DF; } .mr-spk small { display: block; color: #B8C2D0; font-size: 12px; }
 .mr-mvp { display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 999px; background: #F2B705; color: #1B2638; font-size: 13px; font-weight: 900; vertical-align: 3px; }
 .mr-best-loser { display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: 999px; background: #6FB7FF; color: #1B2638; font-size: 12px; font-weight: 800; }
 .mr-cols { display: grid; grid-template-columns: 300px 1fr; gap: 20px; margin-top: 14px; }
@@ -54,7 +55,7 @@ function css() {
   .mr-box { width: 100%; height: 100%; max-height: 430px; padding: 8px 12px; border-radius: 12px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 27%); grid-template-rows: auto minmax(0, 1fr) auto auto; overflow: hidden; column-gap: 12px; row-gap: 6px; }
   .mr-head { grid-column: 1 / -1; gap: 10px; padding-bottom: 6px; }
   .mr-grade { width: 38px; height: 38px; font-size: 22px; } .mr-ttl h3 { font-size: 16px; } .mr-ttl p { margin: 1px 0 0; font-size: 11.5px; }
-  .mr-score b { font-size: 24px; } .mr-score small { display: none; }
+  .mr-score b { font-size: 24px; } .mr-score small { display: none; } .mr-spk b { font-size: 16px; } .mr-spk span, .mr-spk small { font-size: 10.5px; }
   .mr-cols { grid-column: 1; margin: 0; min-height: 0; grid-template-columns: minmax(120px, 32%) minmax(0, 1fr); gap: 12px; align-items: center; }
   .mr-cols h4, .mr-say { display: none; } .mr-hex svg { max-height: 46vh; }
   .mr-bar { grid-template-columns: 84px 1fr 24px; gap: 6px; margin: 0; font-size: 11px; line-height: 1.45; } .mr-bar small { font-size: 9.5px; } .mr-bar i { height: 7px; }
@@ -158,7 +159,11 @@ const statsHtml = (st, g = {}) => `<div class="mr-stats">
           <div><b>${st.rc}${pm(g.rc)}</b><small>接球</small></div><div><b>${st.fs}${pm(g.fs)}</b><small>救球</small></div><div><b>${st.t}</b><small>碰球</small></div><div><b>${st.e}${pm(g.e)}</b><small>失誤${errText(st) ? `：${errText(st)}` : ''}</small></div>
           ${st.sn ? `<div class="wide"><b>${st.sg}／${st.sn}${pm(g.sg)}</b><small>好舉球</small></div><div class="wide"><b>${st.sf}${pm(g.sf)}</b><small>救球舉球（隊友接不到位還舉好）</small></div>` : ''}
         </div>`;
-export function showMatchResult({ won, final, scoreLabel = '最終比分', my, isMvp, st, rate, perf, mvp, bestLoser, teams, myTeam, me, nameOf, teamLabel }) {
+// 12-16 使用者：結算放這場最快的扣球、最高打點，下面一句等級對照（只寫等級，不寫真實球員名字；「105以上寫大專公開組等級」）
+const SPK_TIER = [[135, '跟世界紀錄等級的重扣一樣快！'], [128, '國際賽頂尖主攻等級'], [118, '職業聯賽主攻等級'], [105, '大專公開組等級'], [90, '高中校隊等級'], [0, '練下去就會變快！']];
+const spkHtml = (k) => { const km = Math.round(Number(k?.k) || 0), h = Number(k?.h) || 0; if (!(km > 0 && km < 200)) return '';
+  return `<div class="mr-spk"><b>${km}</b><span> km/h 最快扣球${h > 1 && h < 5 ? `・最高打點 ${h.toFixed(2)} m` : ''}</span><small>${SPK_TIER.find(([v]) => km >= v)[1]}</small></div>`; };
+export function showMatchResult({ won, final, scoreLabel = '最終比分', spk = null, my, isMvp, st, rate, perf, mvp, bestLoser, teams, myTeam, me, nameOf, teamLabel }) {
   my = cleanRate(my) || cleanRate({}); rate = Object.fromEntries(Object.entries(rate && typeof rate === 'object' ? rate : {}).map(([k, v]) => [k, cleanRate(v)]).filter(([, v]) => v));
   css();
   let d = document.getElementById('mr-panel');
@@ -168,7 +173,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', my, i
   const one = (id) => { const self = id === me, t = (teams[myTeam] || []).includes(id) ? myTeam : 1 - myTeam; return { self, r: self ? my : rate[id], s: self ? st : cleanSt(perf?.[id]), win: t === myTeam ? won : !won, top: self ? isMvp : id === mvp }; };
   const headHtml = (id) => { const { self, r, top } = one(id); return `<div class="mr-grade" style="background:${GRADE_COL[r.gr] || '#fff'}">${r.gr}</div>
       <div class="mr-ttl"><h3 id="mr-t">${self ? (won ? '🏆 贏了！' : '比賽結束') : esc(nameOf(id))}${top ? '<span class="mr-mvp">⭐ MVP</span>' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}${self ? '' : '<button type="button" data-mine>看我的</button>'}</h3><p>${esc(scoreLabel)} <b>${esc(final)}</b>・這場主要負責：${ROLE[r.m] || '—'}</p></div>
-      <div class="mr-score"><b>${r.rt}</b><small>整場評分（滿分 100）</small></div>`; };
+      ${self ? spkHtml(spk) : ''}<div class="mr-score"><b>${r.rt}</b><small>整場評分（滿分 100）</small></div>`; };
   const hexHtml = (id) => `<h4>戰力六角圖</h4>${hexSvg(one(id).r.hx || [])}`;
   const bodyHtml = (id) => { const { r, s, win, top } = one(id); return `<h4>評分組成<small>格子上的＋−＝對評分的影響，不是積分</small></h4>
         ${barsHtml(r)}
