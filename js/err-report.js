@@ -25,6 +25,8 @@
     const br = (u.match(/\bLine\//) && 'LINE') || (u.match(/Barcelona/) && 'Threads') || (u.match(/Instagram/) && 'IG') || (u.match(/FBAN|FBAV/) && 'FB') || (u.match(/Edg\w*\/(\d+)/) && 'Edge ' + RegExp.$1) || (u.match(/CriOS\/(\d+)/) && 'Chrome ' + RegExp.$1) || (u.match(/Chrome\/(\d+)/) && 'Chrome ' + RegExp.$1) || (u.match(/Firefox\/(\d+)/) && 'Firefox ' + RegExp.$1) || (u.match(/Version\/(\d+).*Safari/) && 'Safari ' + RegExp.$1) || 'other';
     return os + ' / ' + br;
   })();
+  const IOS_OLD = (() => { const m = /(?:iPhone|iPad|iPod).* OS (1[0-6])_(\d+)/.exec(navigator.userAgent); return m ? m[1] + '.' + m[2] : ''; })();
+  const IM_OK = (() => { try { const S = window.HTMLScriptElement; return !S || typeof S.supports !== 'function' || S.supports('importmap'); } catch (e) { return true; } })();
   const q = new URLSearchParams(location.search);
   const page = /gym\.html$/.test(location.pathname) ? 'gym' + (q.get('ranked') === '1' ? '-ranked' : q.has('room') ? '-room' : q.get('practice') === '1' ? '-practice' : q.has('tutorial') ? '-tutorial' : '') : (location.pathname.replace(/^\/|\.html$/g, '') || 'index');
   const t0 = Date.now(), seen = new Map(), MAX = 20;
@@ -43,6 +45,8 @@
   function ctxNow(extra) {
     const c = { t: Math.round((Date.now() - t0) / 1000), ua, vis: document.visibilityState, online: navigator.onLine ? 1 : 0, w: innerWidth, h: innerHeight };
     if (navigator.deviceMemory) c.mem = navigator.deviceMemory;
+    if (IOS_OLD) c.osv = IOS_OLD;   // 12-17：iOS 16 進不了球館要分得出是 16.4 以前（不支援 importmap）還是之後
+    if (!IM_OK) c.im = 0;
     try { const g = api.ctx && api.ctx(); if (g && typeof g === 'object') Object.assign(c, g); } catch (e) { /* 補充資料本身壞掉就算了 */ }
     if (extra && typeof extra === 'object') Object.assign(c, extra);
     return c;

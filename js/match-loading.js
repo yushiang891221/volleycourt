@@ -273,7 +273,8 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     const x = Math.max(0, Math.floor((rect.left - box.left - pad) * k)), y = Math.max(0, Math.floor((rect.top - box.top - pad) * k));
     const w = Math.min(cv[0].width - x, Math.ceil((rect.width + pad * 2) * k)), h = Math.min(cv[0].height - y, Math.ceil((rect.height + pad * 2) * k));
     if (w <= 0 || h <= 0) return false;
-    for (const c of cv) { const d = c.getContext('2d').getImageData(x, y, w, h).data; for (let i = 3; i < d.length; i += 16) if (d[i] > 10) return true; }
+    for (const c of cv) { let d; try { d = c.getContext('2d').getImageData(x, y, w, h).data; } catch (e) { return false; }   /* 12-17 錯誤紀錄：iPad 畫布還沒準備好會丟 InvalidStateError，當作沒擋到 */
+      for (let i = 3; i < d.length; i += 16) if (d[i] > 10) return true; }
     return false;
   }
   function shoot(D, aspect) {

@@ -2092,6 +2092,9 @@ const host = $('canvas-host');
    後製每張要多寫一張半精度暫存畫面＋轉色＋SMAA 三次，共約 4 次全畫面；手機顯示卡的多重取樣反鋸齒（antialias）幾乎不花力氣，邊一樣平順、不會糊 */
 const PHONE_DIRECT = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
 const renderer = new THREE.WebGLRenderer({ antialias: PHONE_DIRECT });
+/* 12-17 錯誤紀錄「null is not an object (evaluating 'gl.getShaderInfoLog(…).trim')」：畫面被收回（顯示記憶體不足）後 three.js 檢查著色器拿到 null 就丟錯 →
+   畫面還在才檢查（平常照樣印著色器錯誤），被收回時跳過（02-render-setup 會等它還回來或重新載入） */
+{ const gl0 = renderer.getContext(); Object.defineProperty(renderer.debug, 'checkShaderErrors', { get: () => !gl0.isContextLost(), set: () => {}, configurable: true }); }
 // 12-11 錯誤紀錄：「WebGL 被收回（顯示記憶體不足）」96119e1 之後幾乎都是 iPad（1180 寬）——平板也算手機（pointer coarse），螢幕大、畫的點數約手機 2.6 倍 →
 //   大螢幕觸控（平板）解析度最多 1 倍、不開角落陰影（GTAO 要三張全畫面暫存圖），手機、電腦不變
 const BIG_TOUCH = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) >= 700;
