@@ -722,7 +722,7 @@ export function createGameCore(S = {}) {
     }
     if (f.phase !== 'playing') return;
     if (!rules.isHost && !VM.on && NET.tx) NET.tx.publish('room-match-sync', {});
-    const c = state.items.find(i => i.id === f.court); if (!c) return;
+    const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb'); if (!c) return;   /* 12-16 錯誤紀錄：球場代號每支手機載入時各自產生，選位是別人開的（代開、或我晚到接房主）就找不到 → 以前直接停在這裡，不上場也不請伺服器開賽＝比賽永遠不開 */
     // Place each participant once, before the engine distributes service positions.
     const slot = f.picks.indexOf(vmMe());
     if (slot >= 0 && roomPlaced !== f.round) {

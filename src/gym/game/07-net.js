@@ -38,6 +38,21 @@ function rankedPlaceOnCourt(court, plan = rankedPlacementPlan()) {
   const [nx, nz] = toWorldOf(court, 0, sd * left); walk.yaw = Math.atan2(walk.x - nx, walk.z - nz);
   rankedPlacedOnCourt = true; window.wakeRender?.(1000); return true;
 }
+// 12-16 使用者「比賽沒開成是很大的問題，一定要確保比賽能開成」：積分賽以前只靠負責開場那個人的網頁一步步開（選位 → 請伺服器開賽），
+//   他卡住、斷線、找不到球場，大家就等到「進場失敗」。保險：任何一個進場的真人，同一個階段等太久都直接請伺服器照配對名單開賽
+//   （伺服器一場只開一次，已經開了就只回開賽資料；大家收到開賽資料就進場，13-match-6v6 的 vmOnNet 不看房間階段）
+//   等待 40 秒（正常最多等隊友 30 秒就開選位）、選位 45 秒（21 秒＋晚到加時）、比賽中卻沒開賽 12 秒（正常 1～4 秒）；每 8 秒最多問一次
+function rankedStartGuard(court, plan) {
+  if (VM.on || !court || !plan || !Array.isArray(plan.picks) || !NET.tx || !/^cf/.test(NET.tx.kind || '')) return;
+  const ph = ROOM?.snapshot?.flow?.phase || 'waiting', st = NET.rkStuck || (NET.rkStuck = { ph, at: Date.now() }), now = Date.now();
+  if (st.ph !== ph) { st.ph = ph; st.at = now; }
+  if (now - st.at < (ph === 'playing' ? 12000 : ph === 'pick' ? 45000 : 40000) || now - (NET.rkAskAt || 0) < 8000) return;
+  NET.rkAskAt = now; NET.rkAsk = (NET.rkAsk || 0) + 1;
+  const n = plan.count, seats = [plan.picks.slice(0, n), plan.picks.slice(n)].map(t => t.map(id => id || null));
+  const names = { ...(plan.names || {}) }; names[vmMe()] = NET.name;
+  NET.tx.publish('srv-start', { c: { id: court.id, x: court.x, z: court.z, rot: court.rot }, sg: -1, six: n !== 2, count: n, seats, names, frameAck: 1, rules: { ...JSON.parse(JSON.stringify(ROOM?.snapshot || {})), count: n, lv: plan.lv, to: plan.to, bestOf: plan.bestOf, map: MAPX.kind || '' } });   /* 伺服器只照配對名單：座位、強度、分數都不信網頁送的 */
+  console.warn('[積分] 等太久沒開賽，直接請伺服器開', ph, NET.rkAsk);
+}
 function roomReady() {
   if (!ROOM) { toast('正在確認房間連線'); return; }
   if (!ROOM.snapshot.flow.ready.includes(vmMe()) && !roomCourtOf(vmMe())) { toast('走到球場上再按準備'); return; }
@@ -60,7 +75,7 @@ function roomRulesChanged(rules) {
   }
   if (f.phase !== 'playing') return;
   if (!rules.isHost && !VM.on && NET.tx) NET.tx.publish('room-match-sync', {});
-  const c = state.items.find(i => i.id === f.court); if (!c) return;
+  const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb'); if (!c) return;   /* 12-16 錯誤紀錄：球場代號每支手機載入時各自產生，選位是別人開的（代開、或我晚到接房主）就找不到 → 以前直接停在這裡，不上場也不請伺服器開賽＝比賽永遠不開 */
   // Place each participant once, before the engine distributes service positions.
   const slot = f.picks.indexOf(vmMe());
   if (slot >= 0 && roomPlaced !== f.round) {
@@ -336,7 +351,7 @@ async function rtTransport(room, cid) {
 window.rankedDiag = () => {
   let plan = null; try { plan = JSON.parse(sessionStorage.getItem('vb.ranked'))?.plan; } catch (_) { /* 沒有就算了 */ }
   const picks = Array.isArray(plan?.picks) ? plan.picks.filter(Boolean) : [], here = (id) => id === NET.me || NET.peers.has(id);
-  return { err: [NET.cfErr, NET.joinErr].filter(Boolean).join(' / '), on: NET.on ? 1 : 0, kind: NET.tx?.kind || '', ph: ROOM?.snapshot?.flow?.phase || '', iHost: ROOM?.isHost ? 1 : 0, planHost: plan?.host ? (plan.host === NET.me ? 'me' : here(plan.host) ? 'in' : 'out') : '', peers: NET.peers.size, real: picks.length, realIn: picks.filter(here).length, st: String($('room-status')?.textContent || '').slice(0, 40) };
+  return { err: [NET.cfErr, NET.joinErr].filter(Boolean).join(' / '), on: NET.on ? 1 : 0, kind: NET.tx?.kind || '', ph: ROOM?.snapshot?.flow?.phase || '', iHost: ROOM?.isHost ? 1 : 0, planHost: plan?.host ? (plan.host === NET.me ? 'me' : here(plan.host) ? 'in' : 'out') : '', ask: NET.rkAsk || 0,   /* 12-16 保險：直接請伺服器開了幾次 */ peers: NET.peers.size, real: picks.length, realIn: picks.filter(here).length, st: String($('room-status')?.textContent || '').slice(0, 40) };
 };
 function netStatus(msg, kind) { const el = $('room-status'); if (el) { el.textContent = msg; el.dataset.kind = kind || ''; } }
 function roomCode() { const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s2 = ''; for (let i = 0; i < 5; i++) s2 += a[Math.floor(Math.random() * a.length)]; return s2; }
@@ -394,8 +409,9 @@ async function netJoin(room) {
       if (!played && !rankedPlacedOnCourt && plan && flow?.phase === 'waiting') rankedPlaceOnCourt(court, plan);
       else if (flow?.phase === 'pick' && !rankedPlacedOnCourt && plan && rankedPlaceOnCourt(court, plan)) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
       else if (flow?.phase === 'playing' && !rankedPlacedOnCourt && rankedPlaceOnCourt(court, { picks: flow.picks, count: ROOM?.snapshot?.count || plan?.count })) { window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready')); }
-      if (!played && (flow?.phase === 'playing' || VM.on)) { played = true; try { sessionStorage.setItem(doneKey, room); } catch (_) {} }
+      if (!played && VM.on) {   /* 12-16：以前房間一到「比賽中」就算打過，但伺服器沒開成（VM 沒開）時保險也跟著停 → 改成真的開打了才算 */ played = true; try { sessionStorage.setItem(doneKey, room); } catch (_) {} }
       if (played) return;   // 這場已經開打過：結束後不再自動開選位
+      rankedStartGuard(court, plan);   // 12-16 等太久沒開賽：直接請伺服器開
       const fill = !!(ROOM?.isHost && q.get('host') !== '1' && !q.has('back') && !VM.on && plan?.host && plan.host !== NET.me && !NET.peers.has(plan.host) && Date.now() - joinedAt > 15000);   /* 12-10：負責開場的人 15 秒都沒進來（以前大家等 45 秒後進場失敗）→ 我代開 */
       if (!ROOM || (q.get('host') !== '1' && !fill) || !ROOM.isHost) return;
       if (!plan || !Array.isArray(plan.picks)) { netStatus('配對資料遺失，請回大廳重新配對', 'warn'); clearInterval(NET.rankedTimer); return; }
