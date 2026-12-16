@@ -53,6 +53,14 @@ function cleanPeer(d) {
   if ('tt' in d) d.tt = typeof d.tt === 'string' ? [...d.tt.replace(CTRL, '')].slice(0, 12).join('') : '';
   return d;
 }
+// 12-16 使用者「匹配模式隊友之間可以打字 但沒辦法全頻」：積分賽房間的聊天只轉給同隊的人（隊伍照配對時的座位：picks 前 n 個＝A 隊）
+function rankedTeamChat(name, set, from, me, d) {
+  const plan = rankedRooms.get(name)?.plan; if (!plan || !d) return;
+  const side = id => { const i = plan.picks.indexOf(id); return i < 0 ? -1 : Math.floor(i / plan.count); }, mine = side(me.id);
+  if (mine < 0) return;
+  const s = JSON.stringify({ k: 'm', t: 'chat', d: { ...d, tm: 1 }, f: me.id });
+  for (const ws of set) if (ws !== from && ws.readyState === 1 && side(ws.meta?.id) === mine) { try { ws.send(s); } catch (_) { /* ignore */ } }
+}
 function cast(set, from, obj) {
   const s = JSON.stringify(obj);
   for (const ws of set) if (ws !== from && ws.readyState === 1) { try { ws.send(s); } catch (_) { /* ignore */ } }
@@ -145,7 +153,8 @@ function roomJoin(ws, name, id, player, b = false) {
       }
       if (m.t === 'team-again') { againVote(name, set, ws, m.d); return; }   // 積分賽打完：跟隊友繼續／離開隊伍
       if (m.t === 'rk-quit') { rankedQuit(name, me); return; }   // 積分賽主動按「回大廳」＝棄權
-      if (m.t === 'like') { rankedLike(name, set, me, m.d); return; }   // 12-16 積分賽打完點讚（只收不轉送）
+      if (m.t === 'like') { rankedLike(name, set, me, m.d); return; }
+      if (m.t === 'chat' && rankedRooms.has(name)) { rankedTeamChat(name, set, ws, me, m.d); return; }   // 12-16 積分賽聊天只給隊友   // 12-16 積分賽打完點讚（只收不轉送）
       if (hosts.get(name)?.running && hosts.get(name).subbed?.has(me.id) && m.t !== 'room-match-sync') return;   /* 要比賽資料＝連回來了：交給 host.receive 換回本人 */   // 已經由電腦接手：他的位置、動作不再轉給別人（別人畫面上是電腦）
       if (m.t === 'st' && set.size >= ST_BATCH_MIN) relaySt(set, ws, cleanPeer(m.d));
       else if (m.t !== 'match-frame-ack') cast(set, ws, { k: 'm', t: m.t, d: m.t === 'st' ? cleanPeer(m.d) : m.d, f: me.id });

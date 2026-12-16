@@ -46,7 +46,7 @@
   function drawTabs() {
     if (!tabsEl) return;
     const btns = chans().map(c => {
-      const b = document.createElement('button'); b.type = 'button'; b.dataset.ch = c; b.className = c === ch ? 'on' : ''; b.textContent = NAMES[c];
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.ch = c; b.className = c === ch ? 'on' : ''; b.textContent = c === 'room' && api.teamOnly?.() ? '隊伍' : NAMES[c];
       if (unread[c]) { const i = document.createElement('i'); i.textContent = unread[c] > 99 ? '99+' : String(unread[c]); b.append(i); }
       return b;
     });
@@ -95,6 +95,7 @@
   }
   function receive(data, from) {
     if (!api?.online() || !data || typeof from !== 'string') return;
+    if (api.teamOnly?.() && from !== api.identity().id && (!data.tm || (api.mate && !api.mate(from)))) return;   // 積分賽：只收隊友的（伺服器有標 tm）
     const text = bad(clean(data.t)), name = bad(clean(data.n, 12)) || '玩家';
     if (!text) return;
     if (!panel) build();
