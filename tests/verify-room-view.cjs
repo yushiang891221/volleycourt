@@ -115,6 +115,6 @@ console.log('PASS 房主規定視角：同步、權限、換房主、舊版相�
   assert(it.includes('const IT_MAX = 1,') && it.includes('IT_CLEAR = 0.7') && it.includes('NETS[state.net].h + IT_CLEAR'), '每球 1 個、只能用一次、拋物線一定高過網子');
   assert(it2.includes('function itTossed()') && it2.includes('IT2.q = itOn() && itMyTeam() >= 0') && !it2.includes('itBoxSpawn'), '死球變問號箱、拋球才拉霸轉（不用跑去拿箱子）');
   assert(it.includes('function itTeamShield(team') && it.includes('if (itTeamShield(itMyTeam())) {'), '護盾保護全隊');
-  assert(read('src/gym/game/11-volley-control.js').includes('const BLOCK_HALF = 0.45 * funPanK();'), '平底鍋攔網變寬');
+  assert(read('src/gym/game/11-volley-control.js').includes('const BLOCK_HALF = funPanK() > 1 ? 0.45 * funPanK() : BLK_HW;'), '平底鍋攔網變寬');   // 12-10 平常改用 BLK_HW，有平底鍋才乘 funPanK
 }
 console.log('verify-room-view fun-mode ok');

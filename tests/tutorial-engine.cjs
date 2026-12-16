@@ -68,6 +68,7 @@ class Vector {
   distanceTo(p) { return Math.hypot(this.x - p.x, this.y - p.y, this.z - p.z); }
   setLength(n) { return this.multiplyScalar(n / (this.length() || 1)); }
   clampLength(lo, hi) { const n = this.length(); return n ? this.multiplyScalar(Math.max(lo, Math.min(hi, n)) / n) : this; }
+  project() { return this.set(0, 0, 0); }   /* 投影到畫面只拿來畫教學箭頭（畫面效果）：一律當成在正中間 */
   lerp(p, n) { return this.lerpVectors(this.clone(), p, n); }
   lerpVectors(a, b, n) { return this.copy(a).multiplyScalar(1 - n).addScaledVector(b, n); }
 }
@@ -131,11 +132,11 @@ function engine() {
   vm.createContext(c);
   vm.runInContext(gym.match(/const CAM_SPIKE_MAX = [^;]+;/)[0], c);
   vm.runInContext(gym.match(/const JSV = [^;]+;/)[0], c);
-  for (const name of ['BLK_HW', 'PAN_WORD', 'RUN_JUMP', 'vbPlainJump', 'SPK_KMH', 'RECV_PLAT', 'vbSetReach']) vm.runInContext(constSource(name), c);   /* 攔網寬度、舉球碰得到的距離：用遊戲裡的定義 */
+  for (const name of ['BLK_HW', 'PAN_WORD', 'RUN_JUMP', 'vbPlainJump', 'SPK_KMH', 'RECV_PLAT', 'RECV_ARM', 'DIVE_PULL', 'vbSetReach']) vm.runInContext(constSource(name), c);   /* 攔網寬度、舉球碰得到的距離：用遊戲裡的定義 */
   vm.runInContext('Math.random = (() => { let s = 12345; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();', c);   /* 固定亂數：教練落點每次一樣，測試結果穩定 */
   for (const name of ['toWorldOf', 'toLocalOf', 'courtAt', 'vbCourt', 'solveShot', 'vbPredict', 'vbFloatStep', 'vbPredictFx', 'vbMine', 'vbLaunch',
     'vbTiltToCam', 'netFloorHit', 'netBallSound', 'vbNetCourts', 'updateBalls', 'vbJumpVy', 'vbSpikeCamOffset', 'vbClearAir', 'vbApproachFix', 'vbAirSet', 'vbHandX', 'vbJump', 'vbAirStep', 'vbHand', 'vbAttack', 'vbSwingStep', 'vbShotVel',
-    'vbIsSetter', 'vbAtServeLine', 'vbChargeOf', 'vbSpikeScore', 'vbHitAttack', 'vbReceive', 'vbDive', 'vbRecvStep', 'vbRecvHy', 'vbDoReceive', 'vbReceiveTarget', 'vbNext',
+    'vbIsSetter', 'vbAtServeLine', 'vbChargeOf', 'vbSpikeScore', 'vbHitAttack', 'vbReceive', 'vbDive', 'vbRecvStep', 'vbRecvHy', 'vbRecvArmDeg', 'vbReceiveEnd', 'vbDoReceive', 'vbReceiveTarget', 'vbNext',
     'vbSet', 'vbSetStep', 'vbSpot', 'vbSendSet', 'vbDoSet', 'vbBlockTest', 'vbBlockOutcome', 'vbBlockApply',
     'staGame', 'staPay', 'staUse', 'staTick', 'staSprint', 'serveVel', 'jumpServePower', 'jumpServeVel', 'grabBall', 'startServe', 'updateServe', 'startJumpServe', 'tossCarry', 'srvGndHigh', 'updateJumpServe', 'jumpServeHit', 'serveLaunch']) {
     if (name === 'updateBalls') vm.runInContext(require('./engine-for-tests.cjs').engineScript(gym), c);   /* B1：球的物理在 engine/ball.js */

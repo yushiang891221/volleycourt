@@ -27,18 +27,21 @@ function settings(raw){
   const c={window:{},matchMedia:()=>({matches:false}),innerWidth:1200,localStorage:{getItem:k=>k==='vb.settings'?JSON.stringify(raw):null,setItem(){}},dispatchEvent(){},CustomEvent:class{}};
   vm.runInNewContext(fs.readFileSync(new URL('../js/settings.js',import.meta.url),'utf8'),c);return c.window.VBSettings;
 }
-test('v5 遷移、重載、E 衝突、未綁定與自訂鍵保留',()=>{
+test('v5 遷移、重載、E 衝突、拿掉的鍵與自訂鍵保留',()=>{
+  // 2026-12-02 起 1／2／3（後排直接舉）等鍵整個拿掉：舊存檔讀進來會丟掉；Q＝正舉、E＝背舉
   const p=settings({controlVersion:4,volume:37,keys:{1:'KeyQ',2:'KeyE',3:'KeyR',6:'Digit1',4:'Digit2',5:'Digit3'}});
   assert.equal(p.values.controlVersion,5);assert.equal(p.values.volume,37);
-  assert.deepEqual([p.values.keys[1],p.values.keys[2],p.values.keys[3]],['','','']);
-  assert.equal(p.values.keys.oh,'KeyE');assert.equal(p.key({code:'KeyQ',key:'q'}),'');
-  assert.equal(p.key({code:'KeyE',key:'e'}),'oh');
-  assert.equal(settings(p.values).values.keys[1],'');
-  const other=settings({controlVersion:4,keys:{1:'KeyY',2:'KeyU',3:'KeyR',interact:'KeyE'}});
-  assert.equal(other.values.keys[1],'KeyY');assert.equal(other.values.keys[2],'KeyU');
+  for(const a of ['1','2','3','4','5','6'])assert(!Object.hasOwn(p.values.keys,a),`removed key ${a}`);
+  assert.equal(p.values.keys.oh,'KeyE');assert.equal(p.values.keys.sf,'KeyQ');
+  assert.equal(p.key({code:'KeyQ',key:'q'}),'sf');assert.equal(p.key({code:'KeyE',key:'e'}),'oh');assert.equal(p.key({code:'Digit1',key:'1'}),'');
+  const sorted=k=>JSON.stringify(Object.entries(k).sort());assert.equal(sorted(settings(p.values).values.keys),sorted(p.values.keys));
+  const saved={...p.values.keys};delete saved.oh;
+  const other=settings({controlVersion:4,keys:{...saved,1:'KeyY',interact:'KeyE',v:'KeyZ'}});
   assert.equal(other.values.keys.interact,'KeyE');assert.notEqual(other.values.keys.oh,'KeyE');
+  assert.equal(other.values.keys.v,'KeyZ');assert.equal(other.values.keys.w,'KeyW');assert(!Object.hasOwn(other.values.keys,'1'));
   const assigned=Object.values(other.values.keys).filter(Boolean);assert.equal(new Set(assigned).size,assigned.length);
-  assert(p.bind('1','KeyW'));assert.equal(p.values.keys[1],'KeyW');assert.equal(p.values.keys.w,'');
+  assert.equal(p.bind('1','KeyW'),false);
+  assert(p.bind('sf','KeyW'));assert.equal(p.values.keys.sf,'KeyW');assert.equal(p.values.keys.w,'KeyQ');
 });
 class V {
   constructor(x=0,y=0,z=0){Object.assign(this,{x,y,z});}
