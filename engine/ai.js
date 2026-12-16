@@ -76,7 +76,16 @@ export function createAi(G) {
     if (best && best.e < e0) { P.setter = best.id; P.fix = true; }
   }
   function vmPossession(team, B) {
-    if (G.VM.poss[team]) return G.VM.poss[team];
+    const P0 = G.VM.poss[team];
+    if (P0) {
+      /* 12-16 使用者「很短的跳發 AI都會接不到，一個人跑位一個人要接，結果跑位的人比較接近，另一個人就判斷不接」：
+         接發球、還沒有人碰到時，每一格看落點（一般來回球換人反而變差，只用在接發球）：要去跑位（舉球）的電腦比該接的電腦近 1 m 以上＝兩個人換工作（只換一次，免得兩個人來回換；有真人就不換） */
+      if (P0.stage === 0 && !P0.sw && G.VM.touch.serve && G.VM.touch.team !== team && G.VM.ai.has(P0.passer) && G.VM.ai.has(P0.setter)) {
+        const p = G.vmPredL(B, 0.9), q1 = G.vmPos(P0.passer), q2 = G.vmPos(P0.setter);
+        if (p && q1 && q2 && Math.hypot(q2.x - p.x, q2.z - p.z) + 1 < Math.hypot(q1.x - p.x, q1.z - p.z)) { const s = P0.setter; P0.setter = P0.passer; P0.passer = s; P0.attacker = s; P0.sw = true; }
+      }
+      return P0;
+    }
     const p = G.vmPredL(B, 0.9); if (!p) return null;
     /* 2026-12-11 使用者：我攔網，電腦站在後面發呆不接球——以前選離落點最近的人，球落在網子附近就派給在網前攔網的真人，電腦以為自己要舉球、跑去網前；
        改成對面打過來的球（或攔網碰到的），網前 2 m 內的真人多算 3 m（他在攔網、來不及回頭接），電腦會去接 */
