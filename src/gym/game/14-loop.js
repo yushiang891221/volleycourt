@@ -175,7 +175,7 @@ function drawFrame(force) {
     PHONE_PACE.paint = now;
     /* 12-17 使用者「手機人物會一直閃、衣服微微亮一下暗一下」：手機一開始就陰影隔一張才重算 → 人在動時影子每一張都跳一下（實測移動 5 cm，沒重算那張差 391 個像素、亮暗整個反過來）
        → 改成跟降畫質階梯一樣：比賽中真的卡、降到第 2 階才隔一張（手機、電腦都是） */
-    if (gameFast && gameLite >= 2) { renderer.shadowMap.autoUpdate = false; if (PHONE_PACE.shadow++ % 2 === 0) renderer.shadowMap.needsUpdate = true; } else renderer.shadowMap.autoUpdate = true;   /* 電腦比賽中自動降畫質第 2 階也隔一張（02-render-setup watchPerf） */
+    if (PHONE_VIEW) { /* 12-17 手機不算陰影（02-render-setup） */ } else if (gameFast && gameLite >= 2) { renderer.shadowMap.autoUpdate = false; if (PHONE_PACE.shadow++ % 2 === 0) renderer.shadowMap.needsUpdate = true; } else renderer.shadowMap.autoUpdate = true;   /* 電腦比賽中自動降畫質第 2 階也隔一張（02-render-setup watchPerf） */
     vmWireRender(true);
     lensUpdate();
     renderScene();

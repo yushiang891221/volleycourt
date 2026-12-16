@@ -212,6 +212,9 @@ function renderScene() {
 }
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
+/* 12-17 使用者「手機人物會一直閃、衣服微微亮一下暗一下」「手機不要算光影陰影可能會好很多」→ 手機、平板不算即時陰影（太陽不投影）：
+   沒有陰影圖就不會閃，也省一次整個場景的重畫。腳底暗影（07-z-foot-shadow，手機在沙灘也畫）和球的影子（ballShadowSync）照樣有，人不會飄 */
+if (PHONE_VIEW) { sun.castShadow = false; renderer.shadowMap.enabled = false; }
 const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : PHONE_VIEW ? (q === 'high' ? 2 : 1.6) : q === 'high' ? 1.5 : 1);   // 12-14 使用者：手機遠鏡頭看起來好糊 → 高 2 倍、省電 1.6 倍（以前 1.5／1.25）
 let gameLowRes = GL_LOW;   // 12-16：被收回過的分頁整頁都用 1 倍
 function applyQuality(save) {
