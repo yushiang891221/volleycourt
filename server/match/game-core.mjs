@@ -603,6 +603,10 @@ export function createGameCore(S = {}) {
     const kz = (0 - lx) / (-sg * depth - lx), netZ = lz + (tlz - lz) * kz, ant = Math.abs(netZ) > 4.5 - BALL_R;
     return { court, sg, tx, tz, depth, tlz, ant, inside: depth <= 9 && Math.abs(tlz) <= 4.5 && !ant };
   }
+  function vbTiltToCam(o, x, z, r, y0, flat = 0) {
+    const dx = camera.position.x - x, dz = camera.position.z - z, a = Math.max(0, 0.35 - Math.atan2(camera.position.y - y0, Math.hypot(dx, dz)));
+    o.rotation.order = 'YXZ'; o.rotation.set(flat + a, Math.atan2(dx, dz), 0); o.position.y = y0 + r * Math.sin(a);
+  }
   function serveVel(p, tx, tz, spd, g, court, sg, margin = 0.12) {
     const V = (T) => new THREE.Vector3((tx - p.x) / T, (BALL_R - p.y) / T + 0.5 * g * T, (tz - p.z) / T);
     // 球速最慢的那條拋物線（Tmin）；要求的球速比它快，就在 Tmin 左邊（比較平、比較快）找剛好的
@@ -3564,6 +3568,7 @@ export function createGameCore(S = {}) {
         else if(pending && inside)window.VBTutorial.emit(pending.name,pending.data);
         else if(!this.failed){this.failed=true;window.VBTutorial.emit('feedMiss',pending && this.zone?{reason:this.id==='recv'?'球沒有進入藍色舉球區。面向目標、站穩再接；重扣要蹲低卸力。':this.id==='serve'?'落點沒進藍圈：發之前先把落點圈對準藍圈（轉頭＝方向，'+(coarse()?'右半邊上下拖':'滾輪')+'＝遠近）。':'落點未進入藍色區域，調整方向再試一次。'}:{});}
       }
+      if (this.id === 'serve' && this.zoneMesh && this.zone) vbTiltToCam(this.zoneMesh, this.zone.p.x, this.zone.p.z, this.zone.r, 0.045, -Math.PI / 2);   // 12-16 藍圈跟落點圈一樣微微立起，從底線才看得到
       if (this.id === 'serve' && this.index === 0 && this.zone) {   // 12-16 瞄準：拿著球，把落點圈移進藍圈停 0.5 秒（不用發）
         const a = walk.hold ? vbServeAim() : null, ok = !!a && Math.hypot(a.tx - this.zone.p.x, a.tz - this.zone.p.z) <= this.zone.r * 0.8;
         this.aimT = ok ? (this.aimT || 0) + Math.min(0.1, (now - (this.aimF || now)) / 1000) : 0; this.aimF = now;
