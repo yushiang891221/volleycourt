@@ -171,10 +171,11 @@ if(typeof ResizeObserver!=='undefined')new ResizeObserver(fitPlayerPage).observe
 function renderRooms(){
  const target=$('rooms');target.replaceChildren();
  const all=(demo&&!connected?samples:rooms).filter(r=>$('filter').value==='all'||r.mode===$('filter').value);
- roomPage=page('rooms',roomPage,all.length,6);$('room-count').textContent=`（${all.length} / —）`;
+ const per=document.documentElement.classList.contains('m-touch')?4:6;   /* 12-16 使用者：手機版好擠、房間名稱被壓 → 手機一頁 4 間（2×2），卡片高一點 */
+ roomPage=page('rooms',roomPage,all.length,per);$('room-count').textContent=`（${all.length} / —）`;
  $('list-note').textContent=demo&&!connected?'開發示範 · 非真實房間':connected?'公開房間 · 每房最多 20 人':'尚未連線，房間清單可能已過期';
  if(!all.length){target.innerHTML=`<div class="empty">${icon('ball')}<strong>球場準備好了，等你開局</strong><span>開啟房間，邀請球友一起打球。</span></div>`;return;}
- for(const r of all.slice(roomPage*6,roomPage*6+6)){
+ for(const r of all.slice(roomPage*per,roomPage*per+per)){
   const busy=r.status==='playing',full=r.count>=r.max;
   const card=document.createElement('button');card.className=`room-card${busy?' busy':''}${full?' full':''}`;card.disabled=full;
   // Only fixed template markup; every field received from the server uses textContent.
