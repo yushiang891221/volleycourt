@@ -625,7 +625,7 @@ function hlWipe(swap, word = 'REPLAY') {
   try { swap(); } catch (e) { console.error(e); }
   // 重播的人、球、光帶在 swap 裡建好；先把新材質編譯好、算一次畫面，動畫時間從這之後才開始算（不然前幾格卡住，色帶會一下跳好遠）
   //   要編譯成「畫到後製暫存畫面」的版本（跟主迴圈一樣）；以前直接對螢幕編譯，編出 40 多個用不到的版本，第一次重播卡一下（2026-12-06）
-  try { if (RP.on) { updateReplay(0); const rt = renderer.getRenderTarget(); renderer.setRenderTarget(composer.readBuffer); try { renderer.compile({ traverse: (f) => scene.traverseVisible(f), traverseVisible() {} }, camera, scene); /* 只編譯看得到的：以前連藏起來的舊公仔也編譯，第一次重播多卡一下（12-12） */ } finally { renderer.setRenderTarget(rt); } } } catch (e) { /* 預先準備失敗就照常播 */ }
+  try { if (RP.on) { updateReplay(0); const rt = renderer.getRenderTarget(); renderer.setRenderTarget(vbWarmRT()); try { renderer.compile({ traverse: (f) => scene.traverseVisible(f), traverseVisible() {} }, camera, scene); /* 只編譯看得到的：以前連藏起來的舊公仔也編譯，第一次重播多卡一下（12-12） */ } finally { renderer.setRenderTarget(rt); } } } catch (e) { /* 預先準備失敗就照常播 */ }
   hlWipeStep0(HL.tr, 0); requestAnimationFrame(() => { if (HL.tr) { HL.tr.t0 = performance.now(); hlWipeStep(); } });
 }
 function hlWipeStep() {
