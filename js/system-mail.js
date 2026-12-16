@@ -235,6 +235,6 @@ async function claimFollow() {
   try {
     const r = await claimFollowSpray();
     if (!r) { status.textContent = '請先使用 Google 登入，再領取系統郵件。'; button.textContent = '需要登入'; return; }
-    status.textContent = '領到了！到 裝備 → 炫技 放進輪盤。'; button.textContent = '已領取';
+    status.textContent = r.new === false ? '這個帳號已經領過了。到 裝備 → 炫技 放進輪盤。' : '領到了！到 裝備 → 炫技 放進輪盤。';   // 換手機、清過資料：帳號裡已經有就說領過了（資料庫只會加一次） button.textContent = '已領取';
   } catch (_) { status.textContent = '領取失敗，請稍後再試。'; button.disabled = false; }
 }
