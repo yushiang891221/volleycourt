@@ -857,7 +857,7 @@ function vbAirStep(dt) {
     return -0.13 * Math.sin((Math.PI / 2) * Math.min(1, jp.t / 0.07));
   }
   const a = walk.air; if (!a) return 0;
-  a.t += dt; a.vy -= (a.g || JUMP_G) * dt; a.y += a.vy * dt;
+  a.t += dt; { const n = Math.ceil(dt * 60 - 1e-6), h = dt / (n || 1); for (let i = 0; i < n; i++) { a.vy -= (a.g || JUMP_G) * h; a.y += a.vy * h; } }   /* 12-16 電腦卡（低幀率）也跳一樣高：照 1/60 秒切小步算（60 FPS 跟以前完全一樣；以前 20 FPS 最高點矮 6 cm） */
   // 攔網貼著網子起跳：身體在剛離地這 0.25 秒往後退到離網 32 cm（真人也不會貼網攔；貼太近手只能往上收、畫面看不到手）（2026-11-24）
   if (a.block && a.t < 0.25) { const ct = vbCourt(); if (ct && Math.abs(ct.lx) < 0.32) { const r = (ct.c.rot * Math.PI) / 180, sg = Math.sign(ct.lx) || 1, m = Math.min(0.32 - Math.abs(ct.lx), 1.6 * dt); walk.x += sg * Math.cos(r) * m; walk.z -= sg * Math.sin(r) * m; } }
   if (a.arms) { if (walk.charge || walk.swing || walk.hold || vbAirSet()) a.arms = false; else pose = a.t < 0.2 ? 'jumpUp' : 'cock'; }   // 往上甩 0.2 秒 → 空中拉弓（左手指球、右手肘往後上方拉開），等你按左鍵揮下去
@@ -934,7 +934,11 @@ function vbChargeRelease() {
 function vbChargeStep(dt) {
   const c = walk.charge; if (!c) return;
   if (!walk.air || !walk.on || walk.paused) { walk.charge = null; if (!walk.swing) { pose = 'hold'; hands.visible = !!walk.hold; } if (walk.on && !walk.paused) toast('蓄太久了：已經落地，沒打到', 1300); }
-  else c.t += dt;
+  else {   /* 12-16 電腦卡（低幀率）：20 FPS 一格 0.05 秒，紫色只有 0.034 秒寬，約 3 成的球整段跳過（大砲怎麼按都打不到紫色）→ 這一格會從前面直接跳過去時，停在那一段中間（至少亮一格）；金色 0.067 秒、60 FPS 都跳不過去，跟以前一樣 */
+    const sup = !walk.jserve && c.kind === 'jump' ? ROLE_SUPER[vbMyRole()] : null, t1 = c.t + dt;
+    let to = t1; for (const z of sup ? [sup, { lo: CHG.sw0, hi: CHG.sw1 }] : [{ lo: CHG.sw0, hi: CHG.sw1 }]) { const a = z.lo * CHG.full, b = z.hi * CHG.full; if (c.t < a && t1 > b) { to = (a + b) / 2; break; } }
+    c.t = to;
+  }
   vbChgHud();
 }
 const CHG_V = new THREE.Vector3();
@@ -1775,7 +1779,8 @@ function vbManualSetStep() {
   if (!balls.includes(b) || b.rest > 0.3 || Math.hypot(b.v.x - s.vel.x, b.v.z - s.vel.z) > 0.5 || performance.now() - s.t0 > (vbSetPhone() ? 700 : 500)) { vbManualSetMiss(shot.back, '沒碰到球'); return; }
   const H = vbManualSetHand(), near = vbOverheadClosest(b.m.position, b.v, H);
   if (near.t > (VB.dt || 1 / 60) * VB.ts * 0.5) return;   // 還沒到最靠近的那一刻
-  if (b.m.position.distanceTo(H) > R) { vbManualSetMiss(shot.back, '手碰不到球：再靠近一點'); return; }
+  if (Math.min(b.m.position.distanceTo(H), near.t > -(VB.dt || 1 / 60) * VB.ts ? near.dmin : Infinity) > R) { vbManualSetMiss(shot.back, '手碰不到球：再靠近一點'); return; }   /* 12-16 低幀率：一格球走比較遠，用兩格之間最靠近的距離（以前 20 FPS 手的範圍少約 10 cm） */
+  if (near.t > -(VB.dt || 1 / 60) * VB.ts && Math.abs(near.t) > 1e-4) { const s = near.t, p = b.m.position; p.set(p.x + b.v.x * s, p.y + b.v.y * s - 4.9 * s * s, p.z + b.v.z * s); b.v.y -= 9.8 * s; }   /* 12-16 低幀率：在兩格之間最靠近手的那一點碰球（以前用這一格的位置，20 FPS 差到 25 cm：畫面說對準了、快攻卻判成沒對準） */
   vbManualSetCancel(); vbDoManualSet(b, shot);
 }
 // 這一下碰得好不好：站位（背舉要站得更準）×時機（早 0.12 秒、晚 0.06 秒內算準；球掉得快，晚 0.1 秒就到下巴了）×來球快慢
