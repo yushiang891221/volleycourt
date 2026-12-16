@@ -2351,7 +2351,7 @@ function mrecLongestRoles() {
   }
   return roles;
 }
-const mrecPf = (id) => MREC.pf[id] || (MREC.pf[id] = { k: 0, kc: 0, b: 0, a: 0, e: 0, kl: 0, ks: 0, fs: 0, md: 0, qk: 0, ss: 0, as: 0, t: 0, sp: 0, sv: 0, rc: 0, st: 0, bt: 0, eb: 0, es: 0, sn: 0, sg: 0, sf: 0, sb: 0, eh: 0, ra: 0, rb: 0, av: 0, op: 0, bx: 0, kb: 0, ek: 0, et: 0, em: 0, ef: 0, wall: false });   // 2026-12-14 每個動作都加分或扣分：ra／rb＝接球 A／B 到位、av＝發球逼對手接飛、op＝接球舉球直接過網落地得分、bx＝被打手出界（不算失誤）、kb＝扣球被攔死；失誤分開記：ek 攻擊、et 舉球、em 漏接（隊友傳得到卻沒去碰）、ef 犯規（eb 接球、es 發球本來就有）
+const mrecPf = (id) => MREC.pf[id] || (MREC.pf[id] = { k: 0, kc: 0, b: 0, a: 0, e: 0, kl: 0, ks: 0, fs: 0, md: 0, qk: 0, ss: 0, as: 0, t: 0, sp: 0, sv: 0, rc: 0, st: 0, bt: 0, eb: 0, es: 0, sn: 0, sg: 0, sf: 0, sb: 0, eh: 0, ra: 0, rb: 0, av: 0, op: 0, bx: 0, kb: 0, ek: 0, et: 0, em: 0, ef: 0, km: 0, hh: 0, wall: false });   // 2026-12-14 每個動作都加分或扣分：ra／rb＝接球 A／B 到位、av＝發球逼對手接飛、op＝接球舉球直接過網落地得分、bx＝被打手出界（不算失誤）、kb＝扣球被攔死；失誤分開記：ek 攻擊、et 舉球、em 漏接（隊友傳得到卻沒去碰）、ef 犯規（eb 接球、es 發球本來就有）
 // 舊欄位：   // sn＝第二下舉球（含下手）、sg＝其中的好舉球、sf＝隊友接不到位還舉好、sb＝隊友接不到位而沒舉好、eh＝這種情況下的失誤（評分只扣一半）
 // es 發球失誤、t 觸球、sp 攻擊、sv 發球、rc 接球、st 舉球、bt 攔網碰球、eb 接球失誤   // as＝舉球助攻（舉出去、攻擊手得分）   // ss＝第二下自己扣球得分   // fs＝救回場外球、md＝二次進攻吊球得分   // kl＝直線得分、ks＝扣進三米線內得分
 // 這一舉好不好：0＝打不到、1＝打得到（隊友沒打到不算舉球的人失誤）、2＝好舉球（離網距離也剛好）（球剛離手時看球路，不管最後有沒有得分）：有一段夠高（過網、扣球手搆得到）、在自己這邊、離網距離合適、在標誌桿內，而且有隊友趕得到
@@ -2416,6 +2416,7 @@ function vmPerfTouch(id, kind, b) {   // 房主：每次有效觸球
   // 救回場外球：球在場外 2 m 以外，而且是被打飛出去的（前一下是自己隊碰的，或攔網碰出來的 touch out）
   if (b && VM.c && ['bump', 'set', 'hit'].includes(kind) && prev && (prev.team === team || prev.kind === 'block')) { const B = vmBallL(b); if (Math.abs(B.x) > 11 || Math.abs(B.z) > 6.5) MREC.save = { id, team }; }
   if (kind === 'spike') { const q = vmPos(id); MREC.last.az = q ? q.z : null; }   // 扣球時攻擊手站的左右位置（判斷直線）
+  if (kind === 'spike' && b && b.v && b.m) { P.km = Math.max(P.km | 0, Math.min(SPK_KMH.max, Math.round(b.v.length() * 3.6))); const hh = Math.round(b.m.position.y * 100); if (hh <= 450) P.hh = Math.max(P.hh | 0, hh); }   /* 12-16 週榜：這場最快扣球（km/h，上限 139）、最高打點（球心高度 cm）；伺服器照收下的擊球算，結算 d.perf 帶出去 */
   if (kind === 'block') { MREC.blkR[id] = (MREC.blkR[id] || 0) + 1; if (MREC.blkR[id] >= 10) mrecPf(id).wall = true;   /* 禁止通行：同一球內攔網碰到 10 次 */ }
 }
 //   who＝犯規的人（越中線、發球超時…）：算他的，不算最後碰球的人；null＝誰都不算（站位犯規）

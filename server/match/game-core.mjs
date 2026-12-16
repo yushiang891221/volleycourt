@@ -1943,6 +1943,7 @@ export function createGameCore(S = {}) {
     let lo = 0.08, hi = Tmin; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (V(m).length() > spd) lo = m; else hi = m; }
     return V(hi);
   }
+  const SPK_KMH = { lo: 60, span: 79, max: 139 };
   const RECV_CROUCH = { stand: 1.45, crouch: 0.3, crouchMag: 0.5, crouchDy: -0.5, crouchDT: 0.15 };
   function vbHardDefl(vin, q, absorb, vzIn, skill = 1, crouch = null) {
     const ex = clamp((vin - 13) / 14, 0, 1), cm = crouch === true ? RECV_CROUCH.crouch : crouch === false ? RECV_CROUCH.stand : 1;
@@ -2034,7 +2035,7 @@ export function createGameCore(S = {}) {
     }
     return roles;
   }
-  const mrecPf = (id) => MREC.pf[id] || (MREC.pf[id] = { k: 0, kc: 0, b: 0, a: 0, e: 0, kl: 0, ks: 0, fs: 0, md: 0, qk: 0, ss: 0, as: 0, t: 0, sp: 0, sv: 0, rc: 0, st: 0, bt: 0, eb: 0, es: 0, sn: 0, sg: 0, sf: 0, sb: 0, eh: 0, ra: 0, rb: 0, av: 0, op: 0, bx: 0, kb: 0, ek: 0, et: 0, em: 0, ef: 0, wall: false });
+  const mrecPf = (id) => MREC.pf[id] || (MREC.pf[id] = { k: 0, kc: 0, b: 0, a: 0, e: 0, kl: 0, ks: 0, fs: 0, md: 0, qk: 0, ss: 0, as: 0, t: 0, sp: 0, sv: 0, rc: 0, st: 0, bt: 0, eb: 0, es: 0, sn: 0, sg: 0, sf: 0, sb: 0, eh: 0, ra: 0, rb: 0, av: 0, op: 0, bx: 0, kb: 0, ek: 0, et: 0, em: 0, ef: 0, km: 0, hh: 0, wall: false });
   function vmSetGood(team, id, b, poor) {
     if (!b || !VM.c || b.setFault) return 0;
     let best = 0;
@@ -2094,6 +2095,7 @@ export function createGameCore(S = {}) {
     // 救回場外球：球在場外 2 m 以外，而且是被打飛出去的（前一下是自己隊碰的，或攔網碰出來的 touch out）
     if (b && VM.c && ['bump', 'set', 'hit'].includes(kind) && prev && (prev.team === team || prev.kind === 'block')) { const B = vmBallL(b); if (Math.abs(B.x) > 11 || Math.abs(B.z) > 6.5) MREC.save = { id, team }; }
     if (kind === 'spike') { const q = vmPos(id); MREC.last.az = q ? q.z : null; }   // 扣球時攻擊手站的左右位置（判斷直線）
+    if (kind === 'spike' && b && b.v && b.m) { P.km = Math.max(P.km | 0, Math.min(SPK_KMH.max, Math.round(b.v.length() * 3.6))); const hh = Math.round(b.m.position.y * 100); if (hh <= 450) P.hh = Math.max(P.hh | 0, hh); }   /* 12-16 週榜：這場最快扣球（km/h，上限 139）、最高打點（球心高度 cm）；伺服器照收下的擊球算，結算 d.perf 帶出去 */
     if (kind === 'block') { MREC.blkR[id] = (MREC.blkR[id] || 0) + 1; if (MREC.blkR[id] >= 10) mrecPf(id).wall = true;   /* 禁止通行：同一球內攔網碰到 10 次 */ }
   }
   function vmPerfPoint(win, how, who) {   // 房主：得分歸給誰（最後碰球的人）；順便記絕處逢生
