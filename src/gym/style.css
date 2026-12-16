@@ -1229,9 +1229,9 @@ body.one-key.touch-ui .vpad button.tb.okaim::before { content: ''; position: abs
 /* 四張圖示先載好：以前第一次換到那個動作才去下載，鍵會空白一下 */
 body.touch-ui .vpad::after { content: ''; position: absolute; width: 2px; height: 2px; opacity: .01; pointer-events: none; background: url(assets/img/touch/spike.webp), url(assets/img/touch/set.webp), url(assets/img/touch/bump.webp), url(assets/img/touch/block.webp); background-size: 2px 2px; }
 /* 12-16 使用者：按住「舉」時上方出現小字卡「背舉」＋點擊圈（17-touch.js 的 #tflip），另一指點空白處＝換背舉。不擋點擊（點擊由 17-touch.js 收） */
-.tflip { position: absolute; inset: 0; pointer-events: none; }   /* 12-16 使用者：色塊擋視野不要 → 只留上方小字卡 */
+.tflip { position: absolute; top: 6px; bottom: 6px; left: 58%; right: 6px; pointer-events: none; background: rgba(170,210,255,.14); border: 1.5px solid rgba(255,244,223,.28); border-radius: 36px; }   /* 12-16 使用者圈的：右邊按鍵那一塊＝背舉區，很淡（17-touch.js 也只收這塊的點擊） */
 .tflip[hidden] { display: none; }
-.tflip > b { position: absolute; left: 50%; top: 12%; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; padding: 3px 11px 4px 8px; background: rgba(11,27,58,.72); border: 1.5px solid #FFF4DF; color: #FFF4DF; font: 900 15px/1.2 'Noto Sans TC', sans-serif; letter-spacing: .06em; }
+.tflip > b { position: absolute; left: 34%; top: 12%; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; padding: 3px 11px 4px 8px; background: rgba(11,27,58,.72); border: 1.5px solid #FFF4DF; color: #FFF4DF; font: 900 15px/1.2 'Noto Sans TC', sans-serif; letter-spacing: .06em; }
 .tflip > b i { position: relative; width: 12px; height: 12px; border-radius: 50%; background: #FFF4DF; }   /* 點擊提醒：一個點＋一直往外擴的圈 */
 .tflip > b i::after { content: ''; position: absolute; inset: -2px; border: 2px solid #FFF4DF; border-radius: 50%; animation: tflipTap 1s ease-out infinite; }
 @keyframes tflipTap { from { transform: scale(.6); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }

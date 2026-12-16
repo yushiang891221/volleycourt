@@ -95,7 +95,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // 搖桿（浮動，使用者 2026-11-17 要求）：螢幕左半邊任何地方按下去，搖桿就出現在手指底下；輕推＝走、手指拖出圈外＝跑（12-06 改）；
   //   放開就停、搖桿消失（12-08 使用者：平常不顯示）。右半邊空白處照舊是拖曳轉視角
   const zone = document.createElement('div'); zone.className = 'joy-zone'; zone.id = 'joy-zone'; joy.parentElement.prepend(zone);   // 放最前面：其他按鈕、面板都疊在它上面
-  // 12-16 使用者：按住「舉」時上方出現小字卡「背舉」＋點擊圈，提醒另一指點空白處＝換背舉（換了就收起來；正舉不用點、色塊擋視野不要）。只畫面，點擊照舊由下面的 pointerdown 處理
+  // 12-16 使用者：按住「舉」時右邊 42%（按鍵那一塊）變成很淡的背舉區＋小字卡「背舉」＋點擊圈，另一指點那裡＝換背舉（換了就收起來；正舉不用點）。只畫面，點擊照舊由下面的 pointerdown 處理
   const flip = document.createElement('div'); flip.className = 'tflip'; flip.id = 'tflip'; flip.hidden = true; flip.innerHTML = '<b><i></i>背舉</b>'; joy.parentElement.prepend(flip);
   let jid = null, jc = null;
   const joySet = (e) => {
@@ -309,7 +309,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   }
   // 按住「舉」時，另一隻手指點畫面＝換背舉（集氣不重來）；輪盤開著時＝換前排／後排
   addEventListener('pointerdown', (e) => {
-    if (TOUCH.setId != null && e.pointerId !== TOUCH.setId && walk.setAim && !walk.setAim.shot && !walk.setAim.back && !e.target?.closest?.('#vpad, #joy, .joy-zone, button')) {   // 12-16 使用者：正舉不用點 → 只能換成背舉、不再換回來
+    if (TOUCH.setId != null && e.pointerId !== TOUCH.setId && walk.setAim && !walk.setAim.shot && !walk.setAim.back && e.clientX >= innerWidth * 0.58 && !e.target?.closest?.('#vpad, #joy, .joy-zone, button')) {   // 12-16 使用者圈的：右邊 42%（按鍵那一塊）才是背舉區   // 12-16 使用者：正舉不用點 → 只能換成背舉、不再換回來
       e.preventDefault(); e.stopPropagation(); walk.setAim.back = true; buzz(); vbManualSetHud(); return;
     }
     if (TOUCH.setId == null || e.pointerId === TOUCH.setId || !SETM.m || !SETM.m.all) return;
