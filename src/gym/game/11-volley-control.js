@@ -1775,7 +1775,7 @@ function vbManualSetHud() {
     : charging && fix.low && !names.includes('快攻') ? (names ? names + '（快攻：再抬高一點）' : '快攻：再抬高一點')
     : names ? names + (charging && fix.bands.every((s) => s.speed < shot.speed) ? '：太大力了' : '') : '這個方向沒有攻擊點';
   title.dataset.ok = !over && charging && fix.hit ? '1' : '';
-  $('set-charge-note').textContent = `${a.back ? (kind === 'set' ? '背舉' : '往身後') : recv ? '上手接球' : over ? '送過網' : '正舉'}・出手 ${((ang * 180) / Math.PI).toFixed(0)}°・${a.shot ? '推球！' : '按越久越大力，球到手上時放開'}${TOUCH.setId != null ? `・另一指點畫面＝${a.back ? '正舉' : '背舉'}` : ''}`;
+  $('set-charge-note').textContent = `${a.back ? (kind === 'set' ? '背舉' : '往身後') : recv ? '上手接球' : over ? '送過網' : '正舉'}・出手 ${((ang * 180) / Math.PI).toFixed(0)}°・${a.shot ? '推球！' : '按越久越大力，球到手上時放開'}`;
   if (over) fix.bands.length = 0;   /* 送過網不看力道 */
   const key = fix.bands.map((s) => (s.lo || s.speed).toFixed(1)).join(), box = $('set-charge-bands');
   if (box && box.dataset.k !== key) {
