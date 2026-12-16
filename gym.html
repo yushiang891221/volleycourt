@@ -1337,16 +1337,13 @@ body.one-key.touch-ui .vpad button.tb.okaim > .okdot { opacity: 1; }
 body.one-key.touch-ui .vpad button.tb.okaim::before { content: ''; position: absolute; inset: -20px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%23FFF4DF' stroke='%23101723' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M50 1l7 8H43z'/%3E%3Cpath d='M50 99l7-8H43z'/%3E%3Cpath d='M1 50l8-7v14z'/%3E%3Cpath d='M99 50l-8-7v14z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 /* 四張圖示先載好：以前第一次換到那個動作才去下載，鍵會空白一下 */
 body.touch-ui .vpad::after { content: ''; position: absolute; width: 2px; height: 2px; opacity: .01; pointer-events: none; background: url(assets/img/touch/spike.webp), url(assets/img/touch/set.webp), url(assets/img/touch/bump.webp), url(assets/img/touch/block.webp); background-size: 2px 2px; }
-/* 12-16 使用者：按住「舉」時空白處＝背舉區（17-touch.js 的 #tflip）：搖桿區以外整塊淡藍底＋虛線框＋大字，點了換背舉／正舉。不擋點擊（點擊由 17-touch.js 收） */
-.tflip { position: absolute; inset: 0; pointer-events: none; background: rgba(28,70,150,.16); clip-path: polygon(0 0, 100% 0, 100% 100%, 45% 100%, 45% 22%, 0 22%); }
+/* 12-16 使用者：按住「舉」時上方出現小字卡「背舉」＋點擊圈（17-touch.js 的 #tflip），另一指點空白處＝換背舉。不擋點擊（點擊由 17-touch.js 收） */
+.tflip { position: absolute; inset: 0; pointer-events: none; }   /* 12-16 使用者：色塊擋視野不要 → 只留上方小字卡 */
 .tflip[hidden] { display: none; }
-.tflip::before { content: ''; position: absolute; inset: 8px; border: 2px dashed rgba(255,244,223,.5); clip-path: polygon(0 0, 100% 0, 100% 100%, calc(45% - 8px) 100%, calc(45% - 8px) calc(22% - 8px), 0 calc(22% - 8px)); }
-.tflip > b { position: absolute; left: 50%; top: 14%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 18px 7px; background: rgba(11,27,58,.72); border: 2px solid #FFF4DF; color: #FFF4DF; font: 900 26px/1.1 'Noto Sans TC', sans-serif; letter-spacing: .08em; }
-.tflip > b small { font-size: 11px; font-weight: 700; letter-spacing: 0; opacity: .8; }
-.tflip.back { background: rgba(255,120,40,.14); }
-.tflip.back > b { background: rgba(120,40,10,.72); }
-.tflip.pop > b { animation: tflipPop .22s ease-out; }
-@keyframes tflipPop { from { transform: translate(-50%, -50%) scale(1.25); } to { transform: translate(-50%, -50%) scale(1); } }
+.tflip > b { position: absolute; left: 50%; top: 12%; transform: translateX(-50%); display: flex; align-items: center; gap: 7px; padding: 3px 11px 4px 8px; background: rgba(11,27,58,.72); border: 1.5px solid #FFF4DF; color: #FFF4DF; font: 900 15px/1.2 'Noto Sans TC', sans-serif; letter-spacing: .06em; }
+.tflip > b i { position: relative; width: 12px; height: 12px; border-radius: 50%; background: #FFF4DF; }   /* 點擊提醒：一個點＋一直往外擴的圈 */
+.tflip > b i::after { content: ''; position: absolute; inset: -2px; border: 2px solid #FFF4DF; border-radius: 50%; animation: tflipTap 1s ease-out infinite; }
+@keyframes tflipTap { from { transform: scale(.6); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 <link rel="stylesheet" href="css/ui-tune.css"><!-- 12-08 管理平台「介面調整」產生的（電腦／手機各元件大小位置），要放最後 -->
@@ -23012,8 +23009,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // 搖桿（浮動，使用者 2026-11-17 要求）：螢幕左半邊任何地方按下去，搖桿就出現在手指底下；輕推＝走、手指拖出圈外＝跑（12-06 改）；
   //   放開就停、搖桿消失（12-08 使用者：平常不顯示）。右半邊空白處照舊是拖曳轉視角
   const zone = document.createElement('div'); zone.className = 'joy-zone'; zone.id = 'joy-zone'; joy.parentElement.prepend(zone);   // 放最前面：其他按鈕、面板都疊在它上面
-  // 12-16 使用者：按住「舉」時，另一指能點的空白處（搖桿區以外）整塊變成淡淡的背景＋大字「背舉」，點了就換（已是背舉就寫「正舉」）。只畫面，點擊照舊由下面的 pointerdown 處理
-  const flip = document.createElement('div'); flip.className = 'tflip'; flip.id = 'tflip'; flip.hidden = true; flip.innerHTML = '<b><strong></strong><small>點空白處</small></b>'; joy.parentElement.prepend(flip);
+  // 12-16 使用者：按住「舉」時上方出現小字卡「背舉」＋點擊圈，提醒另一指點空白處＝換背舉（換了就收起來；正舉不用點、色塊擋視野不要）。只畫面，點擊照舊由下面的 pointerdown 處理
+  const flip = document.createElement('div'); flip.className = 'tflip'; flip.id = 'tflip'; flip.hidden = true; flip.innerHTML = '<b><i></i>背舉</b>'; joy.parentElement.prepend(flip);
   let jid = null, jc = null;
   const joySet = (e) => {
     const R = joy.getBoundingClientRect().width / 2;
@@ -23224,10 +23221,10 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     };
     pad.addEventListener('pointerup', end, true); pad.addEventListener('pointercancel', end, true);
   }
-  // 按住「舉」時，另一隻手指點畫面＝換正舉／背舉（集氣不重來）；輪盤開著時＝換前排／後排
+  // 按住「舉」時，另一隻手指點畫面＝換背舉（集氣不重來）；輪盤開著時＝換前排／後排
   addEventListener('pointerdown', (e) => {
-    if (TOUCH.setId != null && e.pointerId !== TOUCH.setId && walk.setAim && !walk.setAim.shot && !e.target?.closest?.('#vpad, #joy, .joy-zone, button')) {
-      e.preventDefault(); e.stopPropagation(); walk.setAim.back = !walk.setAim.back; buzz(); vbManualSetHud(); return;
+    if (TOUCH.setId != null && e.pointerId !== TOUCH.setId && walk.setAim && !walk.setAim.shot && !walk.setAim.back && !e.target?.closest?.('#vpad, #joy, .joy-zone, button')) {   // 12-16 使用者：正舉不用點 → 只能換成背舉、不再換回來
+      e.preventDefault(); e.stopPropagation(); walk.setAim.back = true; buzz(); vbManualSetHud(); return;
     }
     if (TOUCH.setId == null || e.pointerId === TOUCH.setId || !SETM.m || !SETM.m.all) return;
     e.preventDefault(); e.stopPropagation(); setWheelOpen(1 - SETM.page);
@@ -23265,8 +23262,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; const sb = $('tspray'); if (sb) sb.hidden = !on; const lb = $('tlay'); if (lb && !document.body.classList.contains('tb-edit')) lb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
     if (!on) { if (TOUCH.mark) TOUCH.mark.visible = false; return; }
     markStep(); okTick();
-    { const sa = walk.setAim, f = TOUCH.setId != null && sa && !sa.shot && !document.body.classList.contains('one-key') ? (sa.back ? 'f' : 'b') : '';   // 背舉區：按住舉才出現
-      if (flip.dataset.k !== f) { const was = flip.dataset.k; flip.dataset.k = f; flip.hidden = !f; if (f) { flip.querySelector('strong').textContent = f === 'b' ? '背舉' : '正舉'; flip.classList.toggle('back', f === 'f'); if (was) { flip.classList.remove('pop'); void flip.offsetWidth; flip.classList.add('pop'); } } } }
+    { const sa = walk.setAim, f = TOUCH.setId != null && sa && !sa.shot && !sa.back && !document.body.classList.contains('one-key') ? 'b' : '';   // 背舉區：按住舉、還沒換背舉才出現（12-16 使用者：只要背舉、正舉不用點）
+      if (flip.dataset.k !== f) { flip.dataset.k = f; flip.hidden = !f; } }
     const cue = $('vb-cue'), k = cue.hidden ? '' : cue.dataset.k;
     let hot = HOT[k] || '';
     if (!hot && walk.hold) hot = 'spike';

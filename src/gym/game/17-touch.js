@@ -95,8 +95,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // 搖桿（浮動，使用者 2026-11-17 要求）：螢幕左半邊任何地方按下去，搖桿就出現在手指底下；輕推＝走、手指拖出圈外＝跑（12-06 改）；
   //   放開就停、搖桿消失（12-08 使用者：平常不顯示）。右半邊空白處照舊是拖曳轉視角
   const zone = document.createElement('div'); zone.className = 'joy-zone'; zone.id = 'joy-zone'; joy.parentElement.prepend(zone);   // 放最前面：其他按鈕、面板都疊在它上面
-  // 12-16 使用者：按住「舉」時，另一指能點的空白處（搖桿區以外）整塊變成淡淡的背景＋大字「背舉」，點了就換（已是背舉就寫「正舉」）。只畫面，點擊照舊由下面的 pointerdown 處理
-  const flip = document.createElement('div'); flip.className = 'tflip'; flip.id = 'tflip'; flip.hidden = true; flip.innerHTML = '<b><strong></strong><small>點空白處</small></b>'; joy.parentElement.prepend(flip);
+  // 12-16 使用者：按住「舉」時上方出現小字卡「背舉」＋點擊圈，提醒另一指點空白處＝換背舉（換了就收起來；正舉不用點、色塊擋視野不要）。只畫面，點擊照舊由下面的 pointerdown 處理
+  const flip = document.createElement('div'); flip.className = 'tflip'; flip.id = 'tflip'; flip.hidden = true; flip.innerHTML = '<b><i></i>背舉</b>'; joy.parentElement.prepend(flip);
   let jid = null, jc = null;
   const joySet = (e) => {
     const R = joy.getBoundingClientRect().width / 2;
@@ -307,10 +307,10 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     };
     pad.addEventListener('pointerup', end, true); pad.addEventListener('pointercancel', end, true);
   }
-  // 按住「舉」時，另一隻手指點畫面＝換正舉／背舉（集氣不重來）；輪盤開著時＝換前排／後排
+  // 按住「舉」時，另一隻手指點畫面＝換背舉（集氣不重來）；輪盤開著時＝換前排／後排
   addEventListener('pointerdown', (e) => {
-    if (TOUCH.setId != null && e.pointerId !== TOUCH.setId && walk.setAim && !walk.setAim.shot && !e.target?.closest?.('#vpad, #joy, .joy-zone, button')) {
-      e.preventDefault(); e.stopPropagation(); walk.setAim.back = !walk.setAim.back; buzz(); vbManualSetHud(); return;
+    if (TOUCH.setId != null && e.pointerId !== TOUCH.setId && walk.setAim && !walk.setAim.shot && !walk.setAim.back && !e.target?.closest?.('#vpad, #joy, .joy-zone, button')) {   // 12-16 使用者：正舉不用點 → 只能換成背舉、不再換回來
+      e.preventDefault(); e.stopPropagation(); walk.setAim.back = true; buzz(); vbManualSetHud(); return;
     }
     if (TOUCH.setId == null || e.pointerId === TOUCH.setId || !SETM.m || !SETM.m.all) return;
     e.preventDefault(); e.stopPropagation(); setWheelOpen(1 - SETM.page);
@@ -348,8 +348,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     menu.hidden = !on; { const vb = $('tview'); if (vb) vb.hidden = !on; const sb = $('tspray'); if (sb) sb.hidden = !on; const lb = $('tlay'); if (lb && !document.body.classList.contains('tb-edit')) lb.hidden = !on; } rot.hidden = true; gbtnStep(on);   /* 直拿改由 js/mobile-gate.js 的「請將手機轉過來」黑畫面處理（全站共用） */
     if (!on) { if (TOUCH.mark) TOUCH.mark.visible = false; return; }
     markStep(); okTick();
-    { const sa = walk.setAim, f = TOUCH.setId != null && sa && !sa.shot && !document.body.classList.contains('one-key') ? (sa.back ? 'f' : 'b') : '';   // 背舉區：按住舉才出現
-      if (flip.dataset.k !== f) { const was = flip.dataset.k; flip.dataset.k = f; flip.hidden = !f; if (f) { flip.querySelector('strong').textContent = f === 'b' ? '背舉' : '正舉'; flip.classList.toggle('back', f === 'f'); if (was) { flip.classList.remove('pop'); void flip.offsetWidth; flip.classList.add('pop'); } } } }
+    { const sa = walk.setAim, f = TOUCH.setId != null && sa && !sa.shot && !sa.back && !document.body.classList.contains('one-key') ? 'b' : '';   // 背舉區：按住舉、還沒換背舉才出現（12-16 使用者：只要背舉、正舉不用點）
+      if (flip.dataset.k !== f) { flip.dataset.k = f; flip.hidden = !f; } }
     const cue = $('vb-cue'), k = cue.hidden ? '' : cue.dataset.k;
     let hot = HOT[k] || '';
     if (!hot && walk.hold) hot = 'spike';
