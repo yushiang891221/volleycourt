@@ -957,7 +957,19 @@ const HALL_KEY = (id) => 'vb.hall.' + id;
 function loadHall(id) { if (GAME_ONLY) return null; try { const v = JSON.parse(localStorage.getItem(HALL_KEY(id)) || 'null'); return v && v.data && Array.isArray(v.data.items) ? v : null; } catch (e) { return null; } }
 function saveHall(id) { if (GAME_ONLY) return; try { localStorage.setItem(HALL_KEY(id), JSON.stringify({ data: designData(), savedAt: new Date().toISOString(), name: state.name, courts: state.items.filter((i) => CAT[i.type].court === 'vb').length, total: (typeof costReport === 'function' ? costReport().total : null) })); } catch (e) { /* storage full or blocked */ }
   if (!window.__applyingShared && typeof queueShared === 'function') queueShared(id); }
+// 12-16 使用者「加載失敗…一進去場地整個大混亂、網子是橫切的、沙灘上有冷氣」：遊戲進場要先下載候選場地清單（sites.json，今天自動更新後 108 KB、每次不存快取）
+//   再下載固定球館（4 秒逾時）；人多、手機網路慢時任一個失敗，就改用場地資料「自動生成」的規劃館（另一個尺寸、球場轉向、牆上掛冷氣、消防設備）＝場地大亂。
+//   遊戲的球館是固定的 → 直接用內建的一份，不下載、不會失敗（規劃館的自動生成只留給規劃工具）
+const HALL_FIXED = {"name":"Play One 球館","building":{"L":34,"W":27,"H":9,"wall":"plaster","entry":[-7,13.5]},"floor":"fivb","colors":{},"net":"men","zones":[{"id":"imvwktg2k6","type":"floor","x":0,"z":0,"w":34,"d":27,"floor":"vinyl"}],"walls":[],"items":[{"type":"vb","x":0,"z":0,"rot":180,"label":"1 號場","locked":true,"surf":"pvc","post":"sleeve","cc":{"court":"#C4553A"}},{"type":"camera","x":0,"z":-13.1,"rot":-90,"label":"攝影機 1","locked":true,"wallYaw":-1.5707963267948966},{"type":"camera","x":0,"z":13.1,"rot":90,"locked":true,"wallYaw":1.5707963267948966},{"type":"camera","x":16.6,"z":0,"rot":-179,"locked":true,"wallYaw":-3.141592653589793},{"type":"camera","x":-16.6,"z":0,"rot":0,"locked":true,"wallYaw":0},{"type":"scoreboard","x":0,"z":-12.4,"rot":180,"locked":true},{"type":"bench","x":-4.5,"z":-12.3,"rot":0,"locked":true},{"type":"bench","x":4.5,"z":-12.3,"rot":0,"locked":true},{"type":"water","x":-7,"z":-13.15,"rot":180,"locked":true},{"type":"water","x":7,"z":-13.15,"rot":180,"locked":true},{"type":"ballcart","x":16.5,"z":-6,"rot":90,"locked":true},{"type":"ballcart","x":-16.5,"z":6,"rot":90,"locked":true},{"type":"speaker","x":-16.3,"z":12.8,"rot":315,"locked":true},{"type":"speaker","x":-16.3,"z":-12.8,"rot":225,"locked":true},{"type":"speaker","x":16.3,"z":-12.8,"rot":135,"locked":true},{"type":"speaker","x":16.3,"z":12.8,"rot":45,"locked":true},{"type":"clock","x":0,"z":13.415,"rot":180,"locked":true},{"type":"bins","x":6,"z":13.2,"rot":0,"locked":true},{"type":"plant","x":-9.5,"z":13,"rot":0,"locked":true}]};   // assets/data/hall-bs-shenjing.json 的 data（tests/verify-hall-fixed.cjs 比對兩邊一樣；改球館兩邊一起改）
 async function generateFromSite(id, opts = {}) {
+  if (GAME_ONLY) {
+    await new Promise((r) => setTimeout(r, 0));   // 跟以前一樣在下一輪才換（start() 先跑完）
+    window.__site = { id, name: 'Play One' }; $('gym-title').textContent = 'Play One';
+    state = sanitize({ ...JSON.parse(JSON.stringify(HALL_FIXED)), id: null });
+    selectedId = null; selZoneId = null; window.__generating = false; share.mode = 'on';
+    fullRefresh(); frameView('bird');
+    return;
+  }
   const gen = $('gen'), steps = $('gen-steps'), bar = $('gen-bar');
   let site = null;
   try { const d = await fetch('assets/data/sites.json', { cache: 'no-store' }).then((r) => r.json()); site = d.sites.find((s) => s.id === id); } catch (e) { /* ignore */ }
