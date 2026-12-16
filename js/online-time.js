@@ -1,15 +1,33 @@
 // 12-07 遊玩時數：上線就算（大廳、練習、比賽都算）。登入後每 60 秒呼叫一次 online_ping（supabase/037），
 // 秒數由資料庫用「距離上次回報多久」算；分頁在背景時不回報（隔太久資料庫會把那段空檔當成下線，不算）。
 const EVERY = 120000;   // 12-07 省資料庫流量：60 → 120 秒（資料庫隔 150 秒內都算連續上線，時數不會少）
-let timer = null, busy = false;
+let timer = null, busy = false, lastAt = 0;
+// 12-16 省 Supabase 流量（使用者「三招都做」）：合併心跳 heartbeat（supabase/050）一次做完遊玩時數、最後上線＋今天裝置、同帳號檢查、好友紅點，
+//   以前這四件事各自每 2～5 分鐘打一次。結果用事件發出去：vb-online-time（時數）、vb-beat（{ s: 現在登記的裝置代碼, b: 好友紅點 }）；
+//   session-guard、friends、last-seen 看到 beatOn() 就不自己查。還沒執行 050：記 '0'，這個分頁都用舊的 online_ping，其他照舊各自查。
+const BEAT = 'vb.beat';
+export const beatOn = () => { try { return sessionStorage.getItem(BEAT) === '1'; } catch { return false; } };
+const setBeat = (v) => { try { sessionStorage.setItem(BEAT, v); } catch { /* 不能存：每次都先試 */ } };
+const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const DEV = !coarse ? 'pc' : Math.min(screen.width, screen.height) >= 700 ? 'pad' : 'phone';   // 跟 last-seen.js 同一種分法
 async function ping() {
-  if (busy || document.visibilityState !== 'visible') return;
+  if (busy || document.visibilityState !== 'visible' || Date.now() - lastAt < 20000) return;   // 一直切分頁：20 秒內不重複
   busy = true;
   try {
     const { getAccountService, authMode } = await import('./auth.js');
     if (authMode() !== 'account') return;
     const s = await getAccountService(); if (!s || !(await s.signedIn()) || !s.onlinePing) return;
-    const total = await s.onlinePing();
+    let mode = null; try { mode = sessionStorage.getItem(BEAT); } catch { /* 沒有就試 */ }
+    if (mode !== '0' && s.rpc) {
+      try {
+        const r = await s.rpc('heartbeat', { p_dev: DEV }); lastAt = Date.now(); setBeat('1');
+        if (Number.isFinite(Number(r?.t))) dispatchEvent(new CustomEvent('vb-online-time', { detail: Number(r.t) }));
+        try { if (r?.b) sessionStorage.setItem('vb.c.badge', JSON.stringify(r.b)); } catch { /* 不能存就算了 */ }   // 好友紅點：換頁後 friends.js 先拿這個顯示（事件可能比它早到）
+        dispatchEvent(new CustomEvent('vb-beat', { detail: { s: r?.s || null, b: r?.b || null } }));
+        return;
+      } catch (e) { if (/還沒開通/.test(e?.message || '')) setBeat('0'); else return; }   // 找不到函式（050 還沒執行）才換舊的；網路斷了等下一次
+    }
+    const total = await s.onlinePing(); lastAt = Date.now();
     if (Number.isFinite(Number(total))) dispatchEvent(new CustomEvent('vb-online-time', { detail: Number(total) }));
   } catch { /* 沒登入、離線、還沒執行 037：都不影響遊戲 */ } finally { busy = false; }
 }

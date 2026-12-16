@@ -24,6 +24,9 @@ export const validAppearance = code => typeof code === 'string' && /^(r1[0-9a-z]
 export const profileStep = profile => !profile?.nickname ? 'nickname' : !validAppearance(profile.appearance) ? 'creator' : 'lobby';
 
 // 只補空欄位；已存在的雲端資料永遠優先。快取屬於另一帳號時不可帶入。
+// 12-16 球隊暫存（team('mine')／team('myWear')）：球隊有任何變動就清掉
+export function clearTeamCache() { try { for (let i = sessionStorage.length - 1; i >= 0; i--) { const k = sessionStorage.key(i); if (k && k.startsWith('vb.c.team.')) sessionStorage.removeItem(k); } } catch { /* 不能用就算了 */ } }
+if (typeof addEventListener === 'function') addEventListener('vb-team-change', clearTeamCache);
 export function migrationPatch(profile, local = {}) {
   if (local.owner && local.owner !== profile.id) return {};
   const patch = {};
@@ -223,7 +226,12 @@ export function createAccountService(client) {
     async setWheel(w) { await userId(); const { error } = await client.rpc('set_wheel', { p_wheel: w }); if (error) throw new Error('T 輪盤儲存失敗'); },
     // 球隊（004 + 019_team_guild.sql）：op 對到資料庫函式，錯誤轉成中文
     async team(op, arg) {
-      await userId();
+      const me = await userId();
+      // 12-16 省 Supabase 流量：「我的球隊」「穿第幾件」換頁（大廳↔比賽）5 分鐘內用這個分頁存的；arg＝'fresh' 一定重讀（球隊頁打開時）；其他球隊操作都清掉
+      const ck = `vb.c.team.${op}.${me}`, cacheable = op === 'mine' || op === 'myWear';
+      if (cacheable && arg !== 'fresh') { try { const c = JSON.parse(sessionStorage.getItem(ck) || 'null'); if (c && Date.now() - c.at < 300000) return c.v; } catch { /* 沒存或壞掉：重讀 */ } }
+      if (!cacheable && !['list', 'applications', 'history', 'chat', 'warStatus'].includes(op)) clearTeamCache();   // 只讀的不用清
+      if (cacheable) arg = undefined;
       const a = arg || {};
       const call = {
         mine: ['my_team'], create: ['create_team', { p_name: arg }], leave: ['leave_team'], jersey: ['set_team_jersey', { p_jersey: arg }],
@@ -241,6 +249,7 @@ export function createAccountService(client) {
       if (!call) throw new Error('不認得的球隊操作：' + op);
       const { data, error } = await client.rpc(...call);
       if (error) throw new Error(teamError(error));
+      if (cacheable) { try { sessionStorage.setItem(ck, JSON.stringify({ at: Date.now(), v: data ?? null })); } catch { /* 存不下就算了 */ } }
       return data;
     },
     // WEB-011 好友、私訊（server/supabase/005_friends.sql）：通用呼叫，錯誤轉成中文

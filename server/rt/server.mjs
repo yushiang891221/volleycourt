@@ -563,7 +563,7 @@ async function rankedResult(code, rk, d, set, late = null, subbed = null, forfei
     if (r.botChanges?.length) ladder.apply(r.mode, r.botChanges).catch(() => {});   // AI 帳號也加減分
     cast(set, null, { k: 'm', t: 'ranked-result', d: { mode: r.mode, saved: r.saved, list: r.list, forfeit: forfeit ? { id: forfeit.id, team: forfeit.team } : undefined }, f: HOST_ID });
     console.log('[積分]', code, r.saved ? '已記錄' : '未寫入', JSON.stringify(r.changes.map(c => [c.before, c.delta])), r.zero?.length ? `斷線但隊伍贏＝0 分 ${r.zero.length} 人` : '');
-    for (const c of r.changes) for (const ws of L.sockets()) if (ws.meta.player === c.player && ws.meta.ratings) ws.meta.ratings[r.mode] = { rating: c.after, games: r.games(c.player), shields: c.shields, floor: c.floor };
+    for (const c of r.changes) { const v = { rating: c.after, games: r.games(c.player), shields: c.shields, floor: c.floor }; for (const ws of L.sockets()) if (ws.meta.player === c.player && ws.meta.ratings) ws.meta.ratings[r.mode] = { ...v }; const hc = RATING_CACHE.get(c.player); if (hc) hc.ratings[r.mode] = { ...v }; }   // 12-16：記憶裡的積分也跟著更新
   } catch (e) { console.warn('[積分] 結算失敗', code, e && e.message); }
 }
 
@@ -592,10 +592,19 @@ function openRankedRoom(match) {
   return { forPlayer: player => ({ room: code, mode: match.mode, me: ids.get(player), host: ids.get(player) === plan.host, plan: pub }) };
 }
 const ranked = createRanked({ send: (ws, obj) => L.send(ws, obj), sockets: () => L.sockets(), parties, openRoom: openRankedRoom, ratingOf });
+// 12-16 使用者「Supabase 有辦法減少用量嗎」：每次連上大廳（打完一場回大廳、換頁）都讀兩次積分，是 Supabase 最多的一種查詢（6 小時 6000 多次）
+//   → 記在記憶裡 30 分鐘；打完積分賽（rankedResult）同步改記憶裡的；伺服器重開就清空
+const RATING_CACHE = new Map(), RATING_TTL = 30 * 60e3;
 async function loadRatings(ws) {
   const p = ws.meta; if (!p || !p.player || p.ratingsAt) return; p.ratingsAt = Date.now();
-  const [a, b] = await Promise.all([ratingsOf([p.player], '2v2'), ratingsOf([p.player], '6v6')]);
-  p.ratings = { '2v2': a.get(p.player), '6v6': b.get(p.player) };
+  const hit = RATING_CACHE.get(p.player);
+  if (hit && Date.now() - hit.at < RATING_TTL) p.ratings = { '2v2': hit.ratings['2v2'] && { ...hit.ratings['2v2'] }, '6v6': hit.ratings['6v6'] && { ...hit.ratings['6v6'] } };
+  else {
+    const [a, b] = await Promise.all([ratingsOf([p.player], '2v2'), ratingsOf([p.player], '6v6')]);
+    p.ratings = { '2v2': a.get(p.player), '6v6': b.get(p.player) };
+    if (RATING_CACHE.size > 5000) { const old = Date.now() - RATING_TTL; for (const [k, v] of RATING_CACHE) if (v.at < old) RATING_CACHE.delete(k); }
+    if (!a.failed && !b.failed) RATING_CACHE.set(p.player, { at: Date.now(), ratings: { '2v2': p.ratings['2v2'] && { ...p.ratings['2v2'] }, '6v6': p.ratings['6v6'] && { ...p.ratings['6v6'] } } });
+  }
   L.send(ws, { k: 'rating', ratings: { '2v2': rankView(p.ratings['2v2']), '6v6': rankView(p.ratings['6v6']) } });
   try { const lk = (await likesOf([p.player])).get(p.player); if (Number.isFinite(lk)) { p.likes = lk; L.send(ws, { k: 'likes', likes: lk }); } } catch (e) { /* 048 還沒執行：不顯示讚數 */ }   // 12-16 讚數（名條）
   parties.refresh(p.player);

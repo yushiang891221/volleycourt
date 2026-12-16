@@ -23,7 +23,7 @@ export async function ratingsOf(players, mode) {
   if (!ids.length) return out;
   try {
     for (const r of await rpc('ranked_ratings_of', { p_players: ids, p_mode: mode }, SERVICE || SUPABASE_ANON_KEY)) out.set(r.player, { rating: r.rating, games: r.games, shields: r.shields ?? 0, floor: r.shield_floor ?? 0 });
-  } catch (e) { console.warn('[積分] 查分數失敗', e.message); }
+  } catch (e) { console.warn('[積分] 查分數失敗', e.message); out.failed = true; }   // 12-16：失敗的（暫當 500 分）server.mjs 不記進記憶
   return out;
 }
 

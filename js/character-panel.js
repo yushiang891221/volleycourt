@@ -174,7 +174,9 @@ const ITEM_ICON = { phones: ['🚫', '🎧', '🎧', '🎧', '🎧', '🎧', '�
 const ITEM_TINT = { phones: ['', '#DCD9D2', '#2E3D5C', '#262629', '#D8C2C4', '#8D9783', '#C3B4DA'], knee: ['#1c1c21', '#f2f2ee', ''], hat: ['', '#22252b', '#f2f2ee'], glasses: ['', '#1c1e24', '#d4af5a', '#14171c'], neck: ['', '#d9dde3', '#e8b94a'], wrist: ['', '#f4f4f0', '#22252b'], band: ['', '#f4f4f0', '#24262c', '#d3263a', '#2650b8'], sleeve: ['', '#f4f4f0', '#24262c', '#f4f4f0', '#24262c'], tape: ['', '#f6f6f2', '#e7c3a0'], elbow: ['', '#24262c', '#f4f4f0'], ankle: ['', '#24262c', '#f4f4f0'], shoe: ['#d8d6d0', '#2A2B30', '#A9ADB5', '#E0262E', '#1F5A5E', '#C9A24A', '#202125', '#1B2A55', '#D7262E', '#E3F23A', '#2350C8'] };
 const dayText = (t) => { const x = new Date(t); return isNaN(x) ? '?' : x.toLocaleDateString('zh-TW'); };
 const SLEEVE_ICON = ['👕', '🥋', '🩱', '🎽'];   // 短袖、長袖、短版、無袖
-const syncLook = async () => { try { const { syncAppearance } = await import('./account-flow.js'); await syncAppearance(); } catch {} };
+// 12-16 省 Supabase 流量：換球衣、護膝一直點，以前每點一下就存一次帳號（profiles＋男女外觀兩次）→ 停手 1 秒才存最後那次
+let syncT = 0;
+const syncLook = (onErr) => { clearTimeout(syncT); syncT = setTimeout(async () => { try { const { syncAppearance } = await import('./account-flow.js'); await syncAppearance(); } catch (x) { onErr?.(x); } }, 1000); };
 const ROLE_NAME = { S: '舉球', OPP: '舉對', OH: '大砲（主攻）', MB: '中間手' };
 export async function openEquipPanel() {
   if (!document.getElementById('lobby-shell') || editing) return;
@@ -294,7 +296,7 @@ export async function openEquipPanel() {
         if (!TEST_SITE && it.owned) { try { await P.weekApi('ball', it.key); } catch (x) { setErr((x && x.message) || '換球失敗'); return; } }   /* 測試站：只換本機，不寫進正式帳號 */
         setMyBall(it.key); setErr('✓ 已換球，下一場比賽就會用這顆');
       }
-      else if (k === 'knee') { const L = decodeLook(readLook()); L.knee = i; saveLook(L); try { const { syncAppearance } = await import('./account-flow.js'); await syncAppearance(); } catch (x) { setErr((x && x.message) || '護膝存到帳號失敗，稍後會再同步。'); } }
+      else if (k === 'knee') { const L = decodeLook(readLook()); L.knee = i; saveLook(L); syncLook((x) => setErr((x && x.message) || '護膝存到帳號失敗，稍後會再同步。')); }
       else if (k === '@head') { const eq = readEquip(); for (const s of HEAD_ONE) eq[s] = 0; saveEquip(eq); }
       else saveEquip(wearEquip(readEquip(), k, i));   // 12-16 搭配規則：衝突的自動拿掉（js/appearance.js EQ_CLASH）
       drawStage(); drawWorn(); drawMid(); return;

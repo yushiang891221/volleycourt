@@ -1,6 +1,7 @@
 import { configureNotifications, reconcileInvites, queueInvites, flushInvites } from './friend-notifications.js';
 import './player-menu.js';
-import { maskText } from './profanity.js';   // 12-11 私訊髒話打星號
+import { maskText } from './profanity.js';
+const beatOn = () => { try { return sessionStorage.getItem('vb.beat') === '1'; } catch { return false; } };   // 12-16 合併心跳（js/online-time.js、supabase/050）可用：記號在這個分頁；不 import 那個檔，免得開著的舊分頁新舊程式對不上   // 12-11 私訊髒話打星號
 // WEB-011 好友系統：加好友（暱稱）、接受／拒絕邀請、好友清單（大廳在線的會亮）、私訊、未讀數
 // 資料在 Supabase（server/supabase/005_friends.sql）；沒登入或還沒建資料表時，按鈕會提示、不會壞掉
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,7 +35,9 @@ export async function respondFriend(friend, accept) {
   await call('friend_respond', { p_user: friend.id, p_accept: accept });
   await friendList(true); await refreshBadge();
 }
-let badgeTimer = 0, badgePending = null, lastIncoming = -1, detailedBadge = true;
+let badgeTimer = 0, badgePending = null, detailedBadge = true;
+// 12-16 省 Supabase 流量：上次看到幾個好友邀請記在這個分頁（以前每次換頁都當成新的，有邀請就整份好友名單重讀一次）
+let lastIncoming = (() => { try { const v = sessionStorage.getItem('vb.c.incoming'); return v == null ? -1 : +v; } catch { return -1; } })();
 export function refreshBadge() {
   if (badgePending) return badgePending;
   badgePending = (async () => {
@@ -49,9 +52,7 @@ export function refreshBadge() {
         list = await friendList(true);
         counts = { incoming: list.filter(f => f.state === 'incoming').length, total: list.reduce((n, f) => n + (f.unread | 0) + Number(f.state === 'incoming'), 0) };
       }
-      if (badge) { badge.textContent = counts.total > 99 ? '99+' : String(counts.total); badge.hidden = !counts.total; }
-      if (counts.incoming > lastIncoming && counts.incoming > 0) queueInvites(list || await friendList(true));
-      lastIncoming = counts.incoming;
+      await showCounts(counts, list);
     } catch { if (badge) badge.hidden = true; }
   })().finally(() => { badgePending = null; });
   return badgePending;
@@ -67,12 +68,20 @@ addEventListener('vb-dm', (e) => {   // 被別人一直戳也最多 3 秒讀一�
   const run = () => { dmT = 0; dmAt = Date.now(); const d = document.getElementById('friends-panel'); if (d?.open && d._onDm) d._onDm(dmFrom); else refreshBadge(); };
   const w = 3000 - (Date.now() - dmAt); if (w > 0) dmT = setTimeout(run, w); else run();
 });
+async function showCounts(counts, list) {
+  const badge = document.getElementById('friends-badge');
+  if (badge) { badge.textContent = counts.total > 99 ? '99+' : String(counts.total); badge.hidden = !counts.total; }
+  if (counts.incoming > lastIncoming && counts.incoming > 0) queueInvites(list || await friendList(true));
+  lastIncoming = counts.incoming; try { sessionStorage.setItem('vb.c.incoming', String(lastIncoming)); } catch { /* 不能存就算了 */ }
+}
+addEventListener('vb-beat', (e) => { const c = e.detail?.b; if (badgeTimer && c && Number.isFinite(+c.total)) showCounts({ incoming: +c.incoming || 0, total: +c.total }).catch(() => {}); });
 export function startBadge(playing = () => false) {
   configureNotifications(playing);
   if (badgeTimer) return;
-  refreshBadge(); badgeTimer = setInterval(() => { if (!document.hidden) refreshBadge(); }, 120000);   // 12-07 省資料庫流量：60 → 120 秒（好友邀請紅點最多晚 2 分鐘；組隊邀請走大廳連線，不受影響）
+  if (!beatOn()) refreshBadge(); else { try { const c = JSON.parse(sessionStorage.getItem('vb.c.badge') || 'null'); if (c && Number.isFinite(+c.total)) showCounts({ incoming: +c.incoming || 0, total: +c.total }).catch(() => {}); } catch { /* 沒存：等下一次心跳 */ } }   // 12-16 合併心跳：換頁先用上次心跳帶回的紅點
+  badgeTimer = setInterval(() => { if (!document.hidden && !beatOn()) refreshBadge(); }, 120000);   // 12-07 省資料庫流量：60 → 120 秒（好友邀請紅點最多晚 2 分鐘；組隊邀請走大廳連線，不受影響）
   setInterval(flushInvites, 500);
-  addEventListener('visibilitychange', () => { if (!document.hidden) refreshBadge(); });
+  addEventListener('visibilitychange', () => { if (!document.hidden && !beatOn()) refreshBadge(); });
 }
 
 
