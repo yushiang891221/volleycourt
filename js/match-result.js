@@ -41,7 +41,7 @@ function css() {
 .mr-rank div.row.me { background: rgba(242,183,5,.16); } .mr-rank .g { width: 20px; font-weight: 900; } .mr-rank .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mr-rank .s { font-variant-numeric: tabular-nums; }
 .mr-rank div.row { cursor: pointer; } .mr-rank div.row::after { content: '›'; color: #8C97A8; font-weight: 800; } .mr-rank div.row:hover { background: rgba(255,255,255,.08); } .mr-rank div.row.me:hover { background: rgba(242,183,5,.26); }
 .mr-rank .mr-like { flex: none; min-width: 34px; height: 26px; padding: 0 8px; border: 1px solid rgba(255,216,79,.55); border-radius: 13px; background: rgba(255,216,79,.1); color: #FFD84F; font-family: inherit; font-weight: 800; font-size: 13px; line-height: 1; cursor: pointer; } .mr-rank .mr-like:hover { background: rgba(255,216,79,.25); } .mr-rank .mr-like.on { border-color: transparent; background: #FFD84F; color: #1B2638; cursor: default; }   /* 12-16 點讚 */
-.mr-rank .mr-friend { flex: none; height: 26px; margin-left: 4px; padding: 0 8px; border: 1px solid rgba(94,224,200,.55); border-radius: 13px; background: rgba(94,224,200,.1); color: #5EE0C8; font-family: inherit; font-weight: 800; font-size: 12px; line-height: 1; cursor: pointer; white-space: nowrap; } .mr-rank .mr-friend:hover { background: rgba(94,224,200,.25); } .mr-rank .mr-friend:disabled { opacity: .7; cursor: default; }   /* 12-16 加好友 */
+.mr-rank .mr-friend { flex: none; height: 26px; margin-left: 4px; padding: 0 8px; border: 1px solid rgba(94,224,200,.55); border-radius: 13px; background: rgba(94,224,200,.1); color: #5EE0C8; font-family: inherit; font-weight: 800; font-size: 12px; line-height: 1; cursor: pointer; white-space: nowrap; } .mr-rank .mr-friend:hover { background: rgba(94,224,200,.25); } .mr-rank .mr-friend:disabled { opacity: .7; cursor: default; } .mr-rank .mr-friend[hidden] { display: none; } .mr-rank .mr-aff { flex: none; margin-left: 4px; padding: 0 8px; height: 22px; line-height: 22px; border-radius: 11px; background: rgba(255,184,28,.14); color: #FFB81C; font-weight: 800; font-size: 12px; white-space: nowrap; }   /* 12-16 加好友 */
 .mr-liked { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); padding: 8px 16px; border-radius: 18px; background: #FFD84F; color: #1B2638; font-weight: 900; font-size: 15px; box-shadow: 0 6px 18px rgba(0,0,0,.35); z-index: 100000; animation: mrLiked 3.2s ease forwards; pointer-events: none; } @keyframes mrLiked { 0% { opacity: 0; transform: translate(-50%, -8px); } 10%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
 .mr-rank div.row.on { box-shadow: inset 0 0 0 1.5px #FFD84F; } .mr-rank div.row:focus-visible { outline: 2px solid #FFD84F; outline-offset: 1px; }
 @media (pointer: coarse) { .mr-rank div.row { padding: 9px 8px; } }
@@ -184,7 +184,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
   likes = canLike ? { me, nameOf, sent: new Set(), d } : null;
   const likeBtn = (id, k) => (likes && id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-like" data-like="${k}" data-lid="${esc(id)}" aria-label="幫 ${esc(nameOf(id))} 點讚" title="點讚">👍</button>` : '');
   // 12-16 使用者「打完跟真人的比賽，加『再一起打一場』『加好友』」：每個真人旁邊一顆「＋好友」（積分賽、自訂房都有；按了才讀好友資料，不多花流量）
-  const friendBtn = (id, k) => (id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-friend" data-friend="${k}" aria-label="加 ${esc(nameOf(id))} 好友" title="加好友">＋好友</button>` : '');
+  const friendBtn = (id, k) => (id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-friend" data-friend="${k}" hidden aria-label="加 ${esc(nameOf(id))} 好友" title="加好友">＋好友</button>` : '');
   const rows = (t) => (teams[t] || []).filter((id) => rate[id]).sort((a, b) => rate[b].rt - rate[a].rt).map((id) => { const k = who.push(id) - 1; return `<div class="row${id === me ? ' me on' : ''}" role="button" tabindex="0" data-who="${k}"><span class="g" style="color:${GRADE_COL[rate[id].gr]}">${rate[id].gr}</span><span class="n">${esc(nameOf(id))}${id === mvp ? ' ⭐' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}</span>${likeBtn(id, k)}${friendBtn(id, k)}<span class="s">${rate[id].rt}</span></div>`; }).join('');
   d.innerHTML = `<div class="mr-box" role="dialog" aria-modal="true" aria-labelledby="mr-t">
     <div class="mr-head">${headHtml(me)}</div>
@@ -199,6 +199,10 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
     <div class="mr-btns"><button type="button" data-close>確定</button></div></div>`;
   renderRanked();
   d.hidden = false;
+  // 12-16 使用者「已經是好友就不要再顯示加好友」「好友默契值，一起玩就累積」：先藏＋好友，讀到好友名單後：好友換成「默契 +3／+1」（同隊 3、對手 1，見 supabase/052），不是好友才露出＋好友；沒登入就都不露
+  (window.__mrFriends ? Promise.resolve(window.__mrFriends) : import('./friends.js').then((m) => m.friendNames())).then((fr) => {   /* __mrFriends：只給測試塞假好友名單 */ if (!d.isConnected) return; const F = new Map(fr.map((x) => [x.n, x.aff]));
+    d.querySelectorAll('[data-friend]').forEach((b) => { const id = who[+b.dataset.friend], nm = id && nameOf(id); if (!F.has(nm)) { b.hidden = false; return; }
+      const s = document.createElement('span'); s.className = 'mr-aff'; s.textContent = '默契 +' + ((teams[myTeam] || []).includes(id) ? 3 : 1); s.title = '好友默契值（一起打就會累積）'; b.replaceWith(s); }); }).catch(() => {});
   const view = (id) => {
     if (id !== me && !rate[id]) return;
     d.querySelector('.mr-head').innerHTML = headHtml(id); d.querySelector('.mr-hex').innerHTML = hexHtml(id); d.querySelector('.mr-body').innerHTML = bodyHtml(id);

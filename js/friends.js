@@ -21,6 +21,13 @@ export async function addFriend(nickname) {
   return { sent: `已送出好友邀請給「${nickname}」`, pending: `已經邀請過「${nickname}」了，等對方接受`, already: `「${nickname}」已經是你的好友`, accepted: `你和「${nickname}」成為好友了！` }[r] || '已送出好友邀請';
 }
 
+// 12-16 好友默契值（supabase/052）：成績面板只要好友暱稱＋默契值（不帶外觀）；還沒貼 052 的話退回整份好友名單
+export async function friendNames() {
+  try { return (await call('friend_names')) || []; } catch (x) { if (/要登入/.test(x.message)) throw x; return (await friendList()).filter((f) => f.state === 'friend').map((f) => ({ n: f.nickname, aff: f.aff | 0 })); }
+}
+const AFF_T = [10, 30, 60, 100, 150, 210, 280, 360, 450];
+export const affLevel = (v) => 1 + AFF_T.filter((t) => (v | 0) >= t).length;   // Lv1～Lv10
+
 // 大廳底下「好友」按鈕的未讀／邀請數字
 let cachedList = null, cachedAt = 0, listPending = null;
 export async function friendList(force = false) {
@@ -100,7 +107,7 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
   let list = [], sel = null, poll = 0, idle = 0;
   const drawList = () => {
     const online = new Set(onlineNames()), fr = list.filter((f) => f.state === 'friend').sort((a, b) => online.has(b.nickname) - online.has(a.nickname)), inc = list.filter((f) => f.state === 'incoming'), out = list.filter((f) => f.state === 'outgoing');
-    const row = (f, extra) => `<div class="fr-row${sel && sel.id === f.id ? ' on' : ''}" data-id="${f.id}"><span class="fr-dot${online.has(f.nickname) ? ' online' : ''}"></span><b data-player="${esc(f.nickname)}" title="按右鍵查看更多">${esc(f.nickname)}</b>${f.unread ? `<span class="fr-unread">${f.unread}</span>` : ''}${extra || ''}</div>`;
+    const row = (f, extra) => `<div class="fr-row${sel && sel.id === f.id ? ' on' : ''}" data-id="${f.id}"><span class="fr-dot${online.has(f.nickname) ? ' online' : ''}"></span><b data-player="${esc(f.nickname)}" title="按右鍵查看更多">${esc(f.nickname)}</b>${f.state === 'friend' && f.aff != null ? `<small class="fr-aff" title="默契值 ${f.aff | 0}（一起打就會累積）">默契 Lv${affLevel(f.aff)}</small>` : ''}${f.unread ? `<span class="fr-unread">${f.unread}</span>` : ''}${extra || ''}</div>`;
     $q('.fr-list').innerHTML = (inc.length ? `<h4>好友邀請（${inc.length}）</h4>${inc.map((f) => row(f, `<button type="button" data-op="accept" class="orange">接受</button><button type="button" data-op="reject">拒絕</button>`)).join('')}` : '')
       + `<h4>好友（${fr.length}）・綠點＝在大廳</h4>${fr.length ? fr.map((f) => row(f)).join('') : '<p class="eq-note">還沒有好友：在大廳點玩家名字，或在上面輸入暱稱。</p>'}`
       + (out.length ? `<h4>等對方接受（${out.length}）</h4>${out.map((f) => row(f, '<button type="button" data-op="cancel">取消</button>')).join('')}` : '');
