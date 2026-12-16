@@ -194,12 +194,12 @@ function appendChat(c,play=false){
  const lines=$('messages').querySelectorAll('.chat-line');if(lines.length>50)lines[0].remove();$('messages').scrollTop=$('messages').scrollHeight;
  if(play)ding();
 }
-// 12-16 使用者「常常有玩家在頻道問有沒有人要一起玩，但都找不到人」：留言板「🙋 揪團」鈕 → 伺服器開隊伍（server.mjs lfg），大家看到可以直接按「加入」的卡（跟開房小卡同一套樣子）
+// 12-16 使用者「常常有玩家在頻道問有沒有人要一起玩，但都找不到人」：留言板「揪團」鈕 → 伺服器開隊伍（server.mjs lfg），大家看到可以直接按「加入」的卡（跟開房小卡同一套樣子）
 //   卡片 10 分鐘內有效（隊伍代碼的期限）；自己的卡不顯示加入；舊伺服器（state 沒有 lfg:1）不顯示揪團鈕
 const LFG_MS=10*60e3;
 function lfgButton(on){
  let b=$('lfg-post');if(!on){b?.remove();return;}if(b)return;
- b=document.createElement('button');b.type='button';b.id='lfg-post';b.className='lfg-post';b.textContent='🙋 揪團';b.title='找人一起組隊：留言板會出現一張大家可以直接按「加入」的卡';
+ b=document.createElement('button');b.type='button';b.id='lfg-post';b.className='lfg-post';b.textContent='揪團';b.title='找人一起組隊：留言板會出現一張大家可以直接按「加入」的卡';
  b.onclick=()=>{if(!window.VBLfg)return notify('組隊還沒準備好，請稍後再試');window.VBLfg.post();};
  $('chat').querySelector('button.orange')?.before(b);
 }
