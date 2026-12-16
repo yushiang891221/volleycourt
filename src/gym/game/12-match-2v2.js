@@ -282,7 +282,7 @@ function vmOnTouch(b, id, kind) {
   VM.ball = b; b.spike = null; b.floorHit = null; if (kind !== 'block') b.blkDone = false;
   // 引擎要的事實：後排與否、擊球點高過網沒、起跳點、球離中線多遠（位置都在遊戲這邊算）
   const fact = { team, id, kind, setFault: b.setFault || null };
-  const simMate = VM.phase === 'rally' && typeof vmSimMate === 'function' ? vmSimMate(id, kind, b.m.position) : null; if (simMate) fact.with = simMate;   // 隊友同時碰到：算兩下
+  const simMate = VM.phase === 'rally' && typeof vmSimMate === 'function' ? vmSimMate(id, kind, b.m.position) : null; if (simMate) fact.with = simMate;   // 隊友同時碰到：算一下（12-17 使用者「算一顆」），球照樣噴
   if (VM.ext) fact.ownSide = vmL(b.m.position.x, b.m.position.z)[0] * vmSide(team) > 0;
   if (VM.phase === 'rally') {
     const attack = kind === 'spike' || kind === 'tip' || kind === 'hit';
@@ -306,7 +306,7 @@ function vmOnTouch(b, id, kind) {
   }
   if (res.ignored) return;
   if (res.setFaultUsed) b.setFault = null;
-  if (res.sim && typeof toast === 'function') toast(`${vmName(id)}和${vmName(simMate)}同時碰球：算兩下`, 1400);
+  if (res.sim && typeof toast === 'function') toast(`${vmName(id)}和${vmName(simMate)}同時碰球`, 1400);
   if (res.sim && typeof emoBubble === 'function') { emoBubble(id, '🤝'); emoBubble(simMate, '🤝'); }   /* 12-11：兩個人頭上都跳 🤝（不分先後，下一球誰接都可以） */
   if (res.fault) { vmPoint(1 - team, FAULT_TEXT[res.fault](vmName(id))); return; }
   const block = res.block;
@@ -317,7 +317,7 @@ function vmOnTouch(b, id, kind) {
     P.stage = VM.touch.n;
   } else if (!block) {
     const mate = VM.team[team].find((x) => x !== id); let P = VM.poss[team]; if (!P) P = VM.poss[team] = { stage: 0, passer: id, setter: mate, attacker: id };
-    if (VM.touch.n === 1) { P.passer = id; P.setter = mate; P.attacker = id; } else if (VM.touch.n === 2) { if (res.sim) { P.passer = id; P.setter = mate; P.attacker = id; } else { P.setter = id; P.attacker = mate; } }   // 兩人同時碰（算兩下）：最後算到隊友，第三下要先碰的人打
+    if (VM.touch.n === 1) { P.passer = id; P.setter = mate; P.attacker = id; } else if (VM.touch.n === 2) { P.setter = id; P.attacker = mate; }   // 兩人同時碰只算一下（12-17），照一般順序
     P.stage = VM.touch.n;
   }
   if (!block && VM.touch.team === team && VM.touch.n === 1 && kind !== 'spike' && kind !== 'tip' && kind !== 'hit') vmGrade(team, b, id);

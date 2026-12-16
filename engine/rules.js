@@ -52,11 +52,11 @@ export function judgeTouch(M, t) {
   }
   // 連擊、四次擊球；攔網不算一次，攔網的人也可以再碰下一球
   const block = kind === 'block';
-  // 2026-12-06 使用者：隊友同時碰球算兩下（攔網除外）
+  // 2026-12-06 使用者：隊友同時碰球算兩下（攔網除外）→ 2026-12-17 使用者「算一顆」：改成只算一下（球照樣噴，在 11-volley-control）
   // 2026-12-11 使用者：以前偷偷排先後（id 算前一下、t.with 算後一下、t.with 不能接下一球），畫面看不出誰先誰後 → 不分先後：
   //   兩個人都不算「上一個碰的」（last＝null），下一球誰接都可以；同一對人接著再碰（另一個還在旁邊）只算一下，不會又變同時碰球
   const pairAgain = M.touch.team === team && Array.isArray(M.touch.pair) && M.touch.pair.includes(id) && M.touch.pair.includes(t.with);
-  const sim = !block && t.with != null && t.with !== id && !pairAgain, n0 = sim ? 2 : 1, last = sim ? null : id, pair = sim ? [id, t.with] : null;
+  const sim = !block && t.with != null && t.with !== id && !pairAgain, n0 = 1, last = sim ? null : id, pair = sim ? [id, t.with] : null;
   if (team === M.touch.team) {
     if (block) { M.touch.last = id; M.touch.blk = true; return { ok: true, block: true, sameTeamBlock: true }; }
     // 2026-12-11 使用者：1 打 1（隊上只有一個人）可以自己連續碰，接→舉給自己→扣；一樣最多 3 下

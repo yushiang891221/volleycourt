@@ -107,7 +107,8 @@ function vbLaunch(b, cp, v, kind, q = 1, localReturn = false, touchBy = null) {
   if (typeof vmSimMate === 'function' && typeof VM !== 'undefined' && VM.on && VM.phase === 'rally' && (kind === 'bump' || kind === 'set')) {   /* 測試只抽出這個函式時沒有 vmSimMate */   // 隊友同時碰到（vmSimMate）：接噴；碰球的人＝自己，或（房主／伺服器跑的 AI）離球最近的人
     let by = touchBy || (localReturn ? vmMe() : null);
     if (!by) { const [lx, lz] = vmL(cp.x, cp.z); let bd = 1.6; for (const id of [...VM.team[0], ...VM.team[1]]) { if (!VM.ai.has(id) && id !== vmMe()) continue; const q2 = vmPos(id);   /* 這台電腦會打出去的：自己（Q／E 手動舉球沒標 localReturn）、房主跑的 AI */ const d = q2 ? Math.hypot(q2.x - lx, q2.z - lz) : 9; if (d < bd) { bd = d; by = id; } } }
-    if (by && vmSimMate(by, kind, cp)) { v = vbShankVel(v); q = Math.min(q, 0.2); b.thirdReturn = false; }
+    const tcx = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc, third = b.thirdReturn || (by && tcx && tcx[0] === vmTeamOf(by) && tcx[1] >= 2);   /* 2026-12-17 使用者「第三顆只要有碰到一定可以撈回場上對面」：第三下兩人同時碰也不噴 */
+    if (by && !third && vmSimMate(by, kind, cp)) { v = vbShankVel(v); q = Math.min(q, 0.2); b.thirdReturn = false; }
   }
   b.m.position.copy(cp); b.v.copy(v); b.rest = 0; b.serve = false; b.err = null; b.lk = kind; b.lkNpc = false;
   if (kind !== 'set') { b.setFault = null; b.setTo = null; }
@@ -1387,8 +1388,8 @@ function vmThird() { if (!VM.on || VM.phase !== 'rally') return false; const tc 
 // 過網那一刻的高度＝起點和終點連線的高度＋4.9·T²·f(1−f)（f＝走到網子的比例），照這個反推夠高的飛行時間
 function vbThirdOverVel(cp, ct, q) {
   const sg = vmSide(vmTeamOf(vmMe())), [lx] = toLocalOf(ct.c, cp.x, cp.z), poor = q < 0.32;
-  const dep = clamp(6.5 + rkGauss() * (1 - q), 4, 8.6);
-  const z = clamp((gameRandom() - 0.5) * 5 + rkGauss() * (1 - q) * (poor ? 3 : 1), poor ? -6 : -4.1, poor ? 6 : 4.1);
+  const dep = clamp(6.5 + rkGauss() * (1 - q), 4, 8.4);
+  const z = clamp((gameRandom() - 0.5) * 5 + rkGauss() * (1 - q) * (poor ? 3 : 1), -4.1, 4.1);   /* 2026-12-17 使用者「第三顆只要有碰到一定可以撈回場上對面」：沒接好也落在對面場內（以前沒接好可能出邊線） */
   const [tx, tz] = toWorldOf(ct.c, -sg * dep, z);
   const f = Math.abs(lx) / Math.max(0.001, Math.abs(lx) + dep), clear = NETS[state.net].h + BALL_R + 0.6;
   const T = Math.max(1.55, Math.sqrt(Math.max(0, (clear - cp.y - (BALL_R - cp.y) * f) / Math.max(0.0001, 4.9 * f * (1 - f)))));

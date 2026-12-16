@@ -1878,7 +1878,8 @@ export function createGameCore(S = {}) {
     if (typeof vmSimMate === 'function' && typeof VM !== 'undefined' && VM.on && VM.phase === 'rally' && (kind === 'bump' || kind === 'set')) {   /* 測試只抽出這個函式時沒有 vmSimMate */   // 隊友同時碰到（vmSimMate）：接噴；碰球的人＝自己，或（房主／伺服器跑的 AI）離球最近的人
       let by = touchBy || (localReturn ? vmMe() : null);
       if (!by) { const [lx, lz] = vmL(cp.x, cp.z); let bd = 1.6; for (const id of [...VM.team[0], ...VM.team[1]]) { if (!VM.ai.has(id) && id !== vmMe()) continue; const q2 = vmPos(id);   /* 這台電腦會打出去的：自己（Q／E 手動舉球沒標 localReturn）、房主跑的 AI */ const d = q2 ? Math.hypot(q2.x - lx, q2.z - lz) : 9; if (d < bd) { bd = d; by = id; } } }
-      if (by && vmSimMate(by, kind, cp)) { v = vbShankVel(v); q = Math.min(q, 0.2); b.thirdReturn = false; }
+      const tcx = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc, third = b.thirdReturn || (by && tcx && tcx[0] === vmTeamOf(by) && tcx[1] >= 2);   /* 2026-12-17 使用者「第三顆只要有碰到一定可以撈回場上對面」：第三下兩人同時碰也不噴 */
+      if (by && !third && vmSimMate(by, kind, cp)) { v = vbShankVel(v); q = Math.min(q, 0.2); b.thirdReturn = false; }
     }
     b.m.position.copy(cp); b.v.copy(v); b.rest = 0; b.serve = false; b.err = null; b.lk = kind; b.lkNpc = false;
     if (kind !== 'set') { b.setFault = null; b.setTo = null; }
@@ -1970,8 +1971,8 @@ export function createGameCore(S = {}) {
   function vmThird() { if (!VM.on || VM.phase !== 'rally') return false; const tc = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc; return !!tc && tc[0] === vmTeamOf(vmMe()) && tc[1] >= 2; }
   function vbThirdOverVel(cp, ct, q) {
     const sg = vmSide(vmTeamOf(vmMe())), [lx] = toLocalOf(ct.c, cp.x, cp.z), poor = q < 0.32;
-    const dep = clamp(6.5 + rkGauss() * (1 - q), 4, 8.6);
-    const z = clamp((gameRandom() - 0.5) * 5 + rkGauss() * (1 - q) * (poor ? 3 : 1), poor ? -6 : -4.1, poor ? 6 : 4.1);
+    const dep = clamp(6.5 + rkGauss() * (1 - q), 4, 8.4);
+    const z = clamp((gameRandom() - 0.5) * 5 + rkGauss() * (1 - q) * (poor ? 3 : 1), -4.1, 4.1);   /* 2026-12-17 使用者「第三顆只要有碰到一定可以撈回場上對面」：沒接好也落在對面場內（以前沒接好可能出邊線） */
     const [tx, tz] = toWorldOf(ct.c, -sg * dep, z);
     const f = Math.abs(lx) / Math.max(0.001, Math.abs(lx) + dep), clear = NETS[state.net].h + BALL_R + 0.6;
     const T = Math.max(1.55, Math.sqrt(Math.max(0, (clear - cp.y - (BALL_R - cp.y) * f) / Math.max(0.0001, 4.9 * f * (1 - f)))));
@@ -2442,7 +2443,7 @@ export function createGameCore(S = {}) {
     VM.ball = b; b.spike = null; b.floorHit = null; if (kind !== 'block') b.blkDone = false;
     // 引擎要的事實：後排與否、擊球點高過網沒、起跳點、球離中線多遠（位置都在遊戲這邊算）
     const fact = { team, id, kind, setFault: b.setFault || null };
-    const simMate = VM.phase === 'rally' && typeof vmSimMate === 'function' ? vmSimMate(id, kind, b.m.position) : null; if (simMate) fact.with = simMate;   // 隊友同時碰到：算兩下
+    const simMate = VM.phase === 'rally' && typeof vmSimMate === 'function' ? vmSimMate(id, kind, b.m.position) : null; if (simMate) fact.with = simMate;   // 隊友同時碰到：算一下（12-17 使用者「算一顆」），球照樣噴
     if (VM.ext) fact.ownSide = vmL(b.m.position.x, b.m.position.z)[0] * vmSide(team) > 0;
     if (VM.phase === 'rally') {
       const attack = kind === 'spike' || kind === 'tip' || kind === 'hit';
@@ -2466,7 +2467,7 @@ export function createGameCore(S = {}) {
     }
     if (res.ignored) return;
     if (res.setFaultUsed) b.setFault = null;
-    if (res.sim && typeof toast === 'function') toast(`${vmName(id)}和${vmName(simMate)}同時碰球：算兩下`, 1400);
+    if (res.sim && typeof toast === 'function') toast(`${vmName(id)}和${vmName(simMate)}同時碰球`, 1400);
     if (res.sim && typeof emoBubble === 'function') { emoBubble(id, '🤝'); emoBubble(simMate, '🤝'); }   /* 12-11：兩個人頭上都跳 🤝（不分先後，下一球誰接都可以） */
     if (res.fault) { vmPoint(1 - team, FAULT_TEXT[res.fault](vmName(id))); return; }
     const block = res.block;
@@ -2477,7 +2478,7 @@ export function createGameCore(S = {}) {
       P.stage = VM.touch.n;
     } else if (!block) {
       const mate = VM.team[team].find((x) => x !== id); let P = VM.poss[team]; if (!P) P = VM.poss[team] = { stage: 0, passer: id, setter: mate, attacker: id };
-      if (VM.touch.n === 1) { P.passer = id; P.setter = mate; P.attacker = id; } else if (VM.touch.n === 2) { if (res.sim) { P.passer = id; P.setter = mate; P.attacker = id; } else { P.setter = id; P.attacker = mate; } }   // 兩人同時碰（算兩下）：最後算到隊友，第三下要先碰的人打
+      if (VM.touch.n === 1) { P.passer = id; P.setter = mate; P.attacker = id; } else if (VM.touch.n === 2) { P.setter = id; P.attacker = mate; }   // 兩人同時碰只算一下（12-17），照一般順序
       P.stage = VM.touch.n;
     }
     if (!block && VM.touch.team === team && VM.touch.n === 1 && kind !== 'spike' && kind !== 'tip' && kind !== 'hit') vmGrade(team, b, id);
