@@ -1708,9 +1708,9 @@ function vbManualSetLanding() {
   for (const b of balls) {
     const toss = !!b.selfToss && !b.lk;
     if (b.rest > 0.3 || b.floorHit || (b.mine && !toss) || (VM.on ? b !== VM.ball : !held && !toss && b.lk !== 'bump')) continue;
-    const pr = vbPredict(vbTruePos(b), b.v, y); if (!pr || pr.t > 2.2) continue;
+    const pr = vbPredict(vbTruePos(b), b.v, y); if (!pr || pr.t > 3) continue;   // 12-16：2.2 → 3 秒（專項舉球傳歪的球飛 1.7 秒÷0.8 倍速＝2.1 秒，剛出手時圈常常出不來）
     const [lx] = toLocalOf(ct.c, pr.x, pr.z); if (lx * ct.lx <= 0) continue;   // 只管自己這半場
-    const d = Math.hypot(pr.x - H.x, pr.z - H.z); if (d > 4) continue;
+    const d = Math.hypot(pr.x - H.x, pr.z - H.z); if (d > 9) continue;   // 12-16 使用者「練習舉球的時候偶爾沒出現落點圈（藍色站位圈）」：專項舉球三成故意傳歪、落在 4 m 外，以前超過 4 m 不畫 → 自己半場都畫（帶過去的輔助照舊只管 2.5 m 內，vbManualSetMove）
     if (!best || pr.t < best.t) best = { ...pr, b, d };
   }
   return best;
