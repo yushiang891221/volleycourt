@@ -23437,17 +23437,16 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const show = on && VBSettings.values.gyroLook !== false && !document.body.classList.contains('touch-more') && (GYRO.perm === 'ask' || (GYRO.perm === 'no' && !GYRO.noHide)) && !gyroLive();
     gbtn.hidden = !show; if (show) gbtn.textContent = GYRO.perm === 'no' ? '陀螺儀被拒絕：關掉 App 重開再按允許' : '📱 開啟陀螺儀';
   };
-  const GYRO_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   addEventListener('devicemotion', (e) => {
-    const r = e.rotationRate; if (!r || r.beta == null || r.gamma == null) return;
+    const r = e.rotationRate; if (!r || r.alpha == null || r.beta == null) return;
     const now = performance.now(), dt = clamp((now - (GYRO.t || now)) / 1000, 0, 0.05); GYRO.t = now;
     if (Math.abs(r.beta) + Math.abs(r.gamma) + Math.abs(r.alpha || 0) > 0) GYRO.ok = now;
     const free = !GYRO.on && gyroFree(), oka = okAiming();
     if (!GYRO.on && !free && !oka) { GYRO.sy = GYRO.sp = 0; return; }
     const ang = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) % 360, a = (ang + 360) % 360;
-    // 規格：beta＝繞手機短邊（x 軸）、gamma＝繞手機長邊（y 軸）。iPhone／iPad 的 Safari 放錯位置：alpha＝x 軸、beta＝y 軸
-    //   （2026-11-17 iPhone 實測：橫拿上下轉，遊戲裡變成左右轉）；安卓照規格
-    const rx = GYRO_IOS ? r.alpha : r.beta, ry = GYRO_IOS ? r.beta : r.gamma; if (rx == null || ry == null) return;
+    // 規格說 beta＝繞手機短邊（x 軸）、gamma＝繞手機長邊（y 軸），但實際上瀏覽器都放成 alpha＝x 軸、beta＝y 軸：
+    //   2026-11-17 iPhone 實測（橫拿上下轉變左右轉）先改 iPhone；12-16 使用者：安卓也一樣「左右變上下」→ 安卓（Chrome）也照這個讀
+    const rx = r.alpha, ry = r.beta; if (rx == null || ry == null) return;
     const yawR = a === 90 ? rx : a === 270 ? -rx : a === 180 ? -ry : ry;   // 繞螢幕直立軸：往左轉為正
     const pitR = a === 90 ? -ry : a === 270 ? ry : a === 180 ? -rx : rx;   // 繞螢幕橫軸：上緣往自己傾（往上看）為正
     if (oka) { const z = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - 4); okAimAdd(-z(yawR) * dt * 6, -z(pitR) * dt * 6); return; }   // 簡單操作：轉手機＝移動落點圈（左右轉＝左右，上緣往後倒＝深，往前＝近）
