@@ -2516,7 +2516,7 @@ export function createGameCore(S = {}) {
     vmBroadcast(true, null, { win, why, by, k: byK, sb: tabPack(), ...(land ? { fl: land } : {}) });   // by／k／sb（TAB 戰績板）跟著原本的得分訊息走，不多送訊息
     if (typeof hlOnPoint === 'function') hlOnPoint(win, why, by, byK);
   }
-  const HL_GAP = 3;
+  const HL_GAP = 1.5;
   function vmHlSkip(id) {
     const W = VM.hlWait; if (!VM.on || !VM.host || !W || VM.next !== W.next || !id) return;
     W.s.add(id); const hum = VM.team.flat().filter((x) => x && !VM.ai.has(x));

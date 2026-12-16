@@ -373,7 +373,7 @@ function vmPoint(win, why, how, who) {   // who＝犯規的人（不一定是最
   if (typeof hlOnPoint === 'function') hlOnPoint(win, why, by, byK);
 }
 // 12-16 精華跳過：主機（伺服器或開房的人）收到「跳過」，所有真人都跳過了：收尾轉場 1.2 秒＋回到現場 HL_GAP 秒後擺發球位置
-const HL_GAP = 3;
+const HL_GAP = 1.5;   /* 12-16 使用者（管理平台）「精華播完改成等 1.5 秒」：以前 3 */
 function vmHlSkip(id) {
   const W = VM.hlWait; if (!VM.on || !VM.host || !W || VM.next !== W.next || !id) return;
   W.s.add(id); const hum = VM.team.flat().filter((x) => x && !VM.ai.has(x));
