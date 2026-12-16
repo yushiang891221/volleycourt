@@ -52,7 +52,8 @@ async function paintGift(box) {
   const { drawSpray } = await import('./spray.js');
   const im = box.querySelector('.ag-gift-img'); if (im && !im.firstChild) { const c = drawSpray(FOLLOW_SPRAY, 96); c.style.cssText = 'width:44px;height:44px'; im.append(c); }
   const { followClaimed } = await import('./follow-gift.js');
-  if (await followClaimed()) { box.classList.add('got'); box.querySelector('.ag-gift-txt').textContent = '已拿到「問號」噴漆'; }
+  let owner = 'guest'; try { const { authMode, getAccountService } = await import('./auth.js'); if (authMode() === 'account') owner = (await (await getAccountService()).signedIn()) || 'guest'; } catch { /* ignore */ }
+  if (await followClaimed(owner)) { box.classList.add('got'); box.querySelector('.ag-gift-txt').textContent = '已拿到「問號」噴漆'; }
 }
 const PAGES = [
   { id: 'home', icon: '🏠', title: '首頁', kicker: 'PLAY ONE', body: [], social: SOCIAL },

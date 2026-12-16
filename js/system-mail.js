@@ -223,17 +223,18 @@ async function refreshFollowMail() {
   const box = fqBox(), status = box.querySelector('.sm-status'), button = box.querySelector('.sm-fq-claim'), img = box.querySelector('.sm-fq-img');
   if (!img.firstChild) import('./spray.js').then(({ drawSpray }) => { if (img.firstChild) return; const c = drawSpray(FOLLOW_SPRAY, 160); img.append(c); }).catch(() => {});
   button.disabled = true;
-  if (await mailOwner() === 'guest') { status.textContent = '請先使用 Google 登入，再領取系統郵件。'; button.textContent = '需要登入'; return; }
-  if (await followClaimed()) { status.textContent = '已領取。到 裝備 → 炫技 放進輪盤。'; button.textContent = '已領取'; return; }
+  const owner = await mailOwner();
+  if (owner === 'guest') { status.textContent = '請先使用 Google 登入，再領取系統郵件。'; button.textContent = '需要登入'; return; }
+  if (await followClaimed(owner)) { status.textContent = '已領取。到 裝備 → 炫技 放進輪盤。'; button.textContent = '已領取'; return; }
   button.textContent = '領取噴漆';
-  if (followBack()) { status.textContent = ''; button.disabled = false; }
+  if (followBack(owner)) { status.textContent = ''; button.disabled = false; }
   else status.textContent = '追蹤後回到遊戲即可領取。';
 }
 async function claimFollow() {
   const box = fqBox(), status = box.querySelector('.sm-status'), button = box.querySelector('.sm-fq-claim');
   button.disabled = true; status.textContent = '正在領取…';
   try {
-    const r = await claimFollowSpray();
+    const r = await claimFollowSpray(await mailOwner());
     if (!r) { status.textContent = '請先使用 Google 登入，再領取系統郵件。'; button.textContent = '需要登入'; return; }
     status.textContent = r.new === false ? '這個帳號已經領過了。到 裝備 → 炫技 放進輪盤。' : '領到了！到 裝備 → 炫技 放進輪盤。';   // 換手機、清過資料：帳號裡已經有就說領過了（資料庫只會加一次） button.textContent = '已領取';
   } catch (_) { status.textContent = '領取失敗，請稍後再試。'; button.disabled = false; }
