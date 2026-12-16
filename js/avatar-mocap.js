@@ -11,7 +11,7 @@ import * as THREE from 'three';
 
 const asset = (p) => new URL('../' + p, import.meta.url).href;
 let DATA = null, LOADING = null;
-export const MOCAP = { on: true };   // 量測、比較用：MOCAP.on = false 回到舊腳步
+export const MOCAP = { on: true };   // 量測、比較用：MOCAP.on = false 回到舊腳步；MOCAP.oldBlend = true 撲救淡入淡出回到舊的手臂混法
 
 export function loadMocap() {
   if (!LOADING) LOADING = fetch(asset('assets/anim/loco.json?v=3')).then(r => r.json()).then(j => {
@@ -252,6 +252,25 @@ function neckClamp(R, k) {
   const ax = new THREE.Vector3(d.x / sw, d.y / sw, d.z / sw), a = 2 * Math.atan2(sw, d.w) * k;
   rotW(B.neck_01, ax, a * 0.45); rotW(B.head, ax, a * 0.55);
 }
+// 12-16 使用者「電腦接球（撲救剛起步）兩手往上甩開、姿勢很怪」：撲救淡入／淡出時每根骨頭的世界方向直接 slerp，
+//   手臂（程式姿勢 → 動捕）連自轉一起差很多時，最短的旋轉會讓手臂繞一大圈：量到手從 1.54／1.18 m 兩端中途甩到 1.84 m（比頭高 40 cm）
+//   → 手臂三節改成「骨頭指的方向走最短的弧、自轉另外照比例轉」，手只會在兩個姿勢之間移動，不會甩過頭
+const ARM_KID = { clavicle_l: 'upperarm_l', upperarm_l: 'lowerarm_l', lowerarm_l: 'hand_l', clavicle_r: 'upperarm_r', upperarm_r: 'lowerarm_r', lowerarm_r: 'hand_r' };
+const AB = { a: new THREE.Vector3(), d0: new THREE.Vector3(), d1: new THREE.Vector3(), d: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Quaternion(), r: new THREE.Quaternion() };
+function armBlend(B, n, q0, q1, t, out) {
+  const k = ARM_KID[n]; if (!k || !B[k]) return false;
+  const a = AB.a.copy(B[k].position); if (a.lengthSq() < 1e-10) return false; a.normalize();
+  const d0 = AB.d0.copy(a).applyQuaternion(q0), d1 = AB.d1.copy(a).applyQuaternion(q1), c = Math.max(-1, Math.min(1, d0.dot(d1)));
+  if (c < -0.985) return false;   // 幾乎反方向：哪條弧都一樣遠，照舊
+  const w = Math.acos(c), d = AB.d;
+  if (w < 1e-4) d.copy(d1); else { const s = Math.sin(w); d.copy(d0).multiplyScalar(Math.sin((1 - t) * w) / s).addScaledVector(d1, Math.sin(t * w) / s).normalize(); }
+  // 自轉：先把 q0 整個擺到 d1 的方向，剩下差的只有繞 d1 的自轉角
+  const r = AB.r.setFromUnitVectors(d0, d1).multiply(q0).invert().premultiply(q1);
+  if (r.w < 0) { r.x = -r.x; r.y = -r.y; r.z = -r.z; r.w = -r.w; }
+  const tw = 2 * Math.atan2(r.x * d1.x + r.y * d1.y + r.z * d1.z, r.w);
+  out.copy(AB.s.setFromUnitVectors(d0, d).multiply(q0)).premultiply(AB.q.setFromAxisAngle(d, tw * t));
+  return true;
+}
 export function actStep(av, R, dt, low, bump) {
   const V = MOCAP.view, f0 = Math.min(1, av._fa || 0), fa = V ? 1 : av._fOn ? 1 - (1 - f0) ** 2.5 : f0, T = R.T, B = R.B, root = R.root, g = av.g;   /* 撲出去時淡入快一點（弓箭步才看得到），結束時照原本速度淡出 */
   if (!ACT || !DATA || !T.C.ball_l || fa < 0.01 || (!V && (av._ff === 'slip' || !ACT.seq))) return 0;
@@ -284,7 +303,7 @@ export function actStep(av, R, dt, low, bump) {
     const n = bones[b], k = b * 4, W = nw[b];
     Q1.set(acc[k], acc[k + 1], acc[k + 2], acc[k + 3]).normalize();
     Q2.copy(gR).multiply(Q1).multiply(T.C[n]);
-    if (fa >= 0.999) W.copy(Q2); else W.copy(cur[b]).slerp(Q2, fa);
+    if (fa >= 0.999) W.copy(Q2); else if (MOCAP.oldBlend || !armBlend(B, n, cur[b], Q2, fa, W)) W.copy(cur[b]).slerp(Q2, fa);
     B[n].quaternion.copy(par[b] < 0 ? pw : nw[par[b]]).invert().multiply(W);
   }
   const gY2 = gY.clone(), lat = new THREE.Vector3(1, 0, 0).applyQuaternion(gY2);
