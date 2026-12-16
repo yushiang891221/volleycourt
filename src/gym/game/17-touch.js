@@ -114,7 +114,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const joySet = (e) => {
     const R = joy.getBoundingClientRect().width / 2;
     let x = (e.clientX - jc[0]) / R, y = (e.clientY - jc[1]) / R; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
-    const run = m >= 1.35;   /* 2026-12-06 使用者：手機體力耗比較快 → 原本推到八成五就衝刺（等於一直按著 Shift），改成手指拖出圈外才衝刺 */ walk.joy = { x, y }; walk.joyRun = run; walk.autoRun = false;
+    const run = m >= (walk.joyRun ? 1.75 : 2);   /* 2026-12-06 使用者：手機體力耗比較快 → 原本推到八成五就衝刺，改成拖出圈外（1.35 倍）才衝刺；12-16 使用者「只有多拉一點點就算跑步了」→ 要拖到兩倍半徑（外面那圈虛線）才跑，跑起來退到 1.75 倍以內才變回走（手指晃一下不會跑走跑走） */ walk.joy = { x, y }; walk.joyRun = run; walk.autoRun = false;
     joy.classList.toggle('run', run); tag.textContent = run ? '跑' : '走';
     knob.style.transform = `translate(${x * R * 0.55}px, ${y * R * 0.55}px)`;
   };
