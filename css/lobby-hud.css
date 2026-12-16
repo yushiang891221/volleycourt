@@ -102,6 +102,7 @@ html.po-hud #lobby-shell .chat.hud-chat-open .messages { max-height: 230px; over
 html.po-hud #lobby-shell .chat.hud-chat-open .messages p { white-space: normal; }
 html.po-hud #lobby-shell .chat.hud-chat-open #chat { display: flex !important; margin-top: 8px; gap: 6px; }
 html.po-hud #lobby-shell .chat #chat select { display: none; }
+html.po-hud #lobby-shell .chat #chat.party-on select { display: block; flex: none; min-width: 6.5em; padding: 0 8px; border: 2px solid #101723; border-radius: 6px; background: #1E9489; color: #FFF4DF; font: inherit; font-weight: 800; cursor: pointer; }   /* 12-17 組隊時要能切「隊伍頻道」 */
 
 /* 換姿勢＋換場地：名牌下面 */
 html.po-hud #stage-btns { position: fixed; left: 16px; top: 86px; bottom: auto; }   /* 12-11 使用者：換動作改到等級名牌下面；12-12 換場地鍵排在右邊 */

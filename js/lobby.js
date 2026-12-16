@@ -194,7 +194,7 @@ const partyChat=(()=>{let pid=null,log=[],last=0;const sel=()=>$('chat').querySe
  const nameOf=id=>{const p=window.VBPartyBridge?.party;return (p?.members||[]).find(x=>x.id===id)?.name||'隊友';};
  const line=m=>{const p=document.createElement('p');p.className='chat-line party'+(m.mine?' self':'');p.textContent=`[隊伍] ${m.mine?'你':m.n}：${m.t}`;return p;};
  const trim=()=>{const lines=$('messages').querySelectorAll('.chat-line');if(lines.length>50)lines[0].remove();$('messages').scrollTop=$('messages').scrollHeight;};
- const opt=()=>{const s=sel();if(!s)return;let o=s.querySelector('option[value=party]');if(on()&&!o){s.querySelector('option:not([value])')?.setAttribute('value','lobby');o=document.createElement('option');o.value='party';o.textContent='隊伍頻道';s.append(o);s.value='party';}else if(!on()&&o){o.remove();s.value='lobby';}};
+ const opt=()=>{const s=sel();if(!s)return;let o=s.querySelector('option[value=party]');if(on()&&!o){s.querySelector('option:not([value])')?.setAttribute('value','lobby');o=document.createElement('option');o.value='party';o.textContent='隊伍頻道';s.append(o);s.value='party';}else if(!on()&&o){o.remove();s.value='lobby';}$('chat').classList.toggle('party-on',on());};   /* 12-17 使用者截圖「這裡沒有可以在房間打字的地方」：電腦 HUD、手機都把頻道選單藏起來了 → 組隊時才顯示 */
  const clear=()=>{log=[];$('messages').querySelectorAll('.chat-line.party').forEach(p=>p.remove());};
  const add=m=>{log.push(m);if(log.length>50)log.shift();$('messages').append(line(m));trim();};
  return{on,

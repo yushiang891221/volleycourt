@@ -101,6 +101,7 @@ html.m-touch .chat .messages { flex: 1; min-height: 0; overflow: auto; font-size
 html.m-touch #lobby-shell .chat > * { align-self: stretch; max-width: 100%; box-sizing: border-box; }
 html.m-touch #chat { display: flex; gap: 6px; min-width: 0; width: 100%; margin: 0; }
 html.m-touch #chat select { display: none; }   /* 只有一個頻道，手機省位置 */
+html.m-touch #chat.party-on select { display: block; flex: none; max-width: 5.5em; border-radius: 6px; background: #1E9489; color: #FFF4DF; font-weight: 800; }   /* 12-17 組隊時顯示頻道選單（隊伍頻道） */
 html.m-touch #chat input { flex: 1 1 auto; min-width: 0; }
 html.m-touch #chat input, html.m-touch #chat button { min-height: 36px; font-size: 13px; }
 html.m-touch #chat button { flex: none; }
