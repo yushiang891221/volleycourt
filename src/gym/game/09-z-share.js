@@ -12,10 +12,10 @@ function shareNote(id, k, spd) {
   if (!VM.on || RP.on || !id || (id !== vmMe() && !(window.__share && window.__share.any))) return;   /* 測試（?debug）：電腦對打時把電腦當成自己 */
   const c = SHARE_CAT[k]; if (!c) return;
   const t = performance.now() / 1000;
-  setTimeout(() => { try { shareKeep(c, k, +spd || 0, t, id); } catch (e) { console.warn('[分享圖]', e); } }, 200);   // 等碰球後那幾格也錄進來
+  setTimeout(() => { try { shareKeep(c, k, +spd || 0, t, id); } catch (e) { console.warn('[分享圖]', e); } }, c === 'blk' ? 1700 : 200);   // 等碰球後那幾格也錄進來（攔網多等 1.5 秒：球落在對面地板那張要用）
 }
 function shareKeep(c, k, spd, t, id) {
-  let fr = HL.buf.filter((f) => f.t >= t - 1.3 && f.t <= t + 0.17); if (fr.length < 6) return;
+  let fr = HL.buf.filter((f) => f.t >= t - 1.3 && f.t <= t + (c === 'blk' ? 1.6 : 0.17)); if (fr.length < 6) return;
   if (id !== vmMe()) fr = fr.map((f) => ({ ...f, p: f.p.map((r) => (r[0] === id ? ['me', ...r.slice(1)] : r[0] === 'me' ? ['spect', ...r.slice(1)] : r)) }));   // 測試：那個電腦當成自己
   const at = fr.reduce((a, f) => (Math.abs(f.t - t) < Math.abs(a.t - t) ? f : a)), me = at.p.find((r) => r[0] === 'me'); if (!me) return;
   const pose = me[5], y = +me[3] || 0;
@@ -23,13 +23,16 @@ function shareKeep(c, k, spd, t, id) {
   if (c === 'atk') sc += k === 'spike' ? 40 : 0;
   else if (c === 'blk' || c === 'srv') sc += y * 30;
   else if (c === 'rcv') sc = (pose >= 10 && pose <= 12 ? 50 : 0) + Math.min(spd, 20);
-  else sc = 10 + Math.random();
+  else sc = 10 + y * 30 + Math.random();   // 舉球：跳起來舉（快攻）的優先
+  if (window.__share) { const A = (SHARE.all = SHARE.all || {}); (A[c] = A[c] || []).push({ sc, k, t, fr }); if (A[c].length > 40) A[c].shift(); }   // 測試：每一下都留
   const b = SHARE.best[c]; if (b && b.sc >= sc) return;
   SHARE.best[c] = { sc, k, t, fr };
 }
 // ---- 重建那一瞬間拍照：暫時藏掉場上真的人、球、特效和軌跡，用錄下來的那幾格擺出每個人的姿勢和球，拍完全部收回
 //   新角色的頭、頭髮要等載入完才顯示（avatar-real.js R.ready），所以先做好人、等最多 4 秒，再一口氣擺好拍照（拍照那一下不會跨過任何一格畫面）
-async function shareShot(c, W = 720, H = 1280) {
+// mode（12-16 使用者要的其他角度）：std＝側面／背後看對面；front＝攻擊正面看躬身；floor＝攔網攔住、球落在對面地板（從攔網的人背後看）；
+//   jumpset＝跳起來舉快攻、球在空中（低角度往上看）；dive＝魚躍撲出去在空中碰到球（低角度側面）。這個瞬間不適合這種角度就回 null
+async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0：回傳最多 n 張不同角度（陣列）
   const B = SHARE.best[c]; if (!B) return null;
   // 碰球那一刻：錄影每 0.033 秒一格，快的扣球一格就飛 80 公分，最近的那格常常球已經離手 → 自己補一格「剛好碰球的時間」：
   //   人照前後兩格內插、球照碰之前那兩格的速度往前推到碰球時間（碰之前的球路，球就會剛好在手上）
@@ -37,7 +40,16 @@ async function shareShot(c, W = 720, H = 1280) {
   const f0 = B.fr[ib], f1 = B.fr[ib + 1] || f0, fp = B.fr[ib - 1] || f0, k = f1.t > f0.t ? clamp((B.t - f0.t) / (f1.t - f0.t), 0, 1) : 0, dtb = f0.t - fp.t;
   const fx = { t: B.t, p: f0.p.map((r) => { const q = f1.p.find((r2) => r2[0] === r[0]) || r; return [r[0], r[1] + (q[1] - r[1]) * k, r[2] + (q[2] - r[2]) * k, r[3] + (q[3] - r[3]) * k, r[4], ...r.slice(5)]; }),
     b: f0.b.map((r) => { const q = fp.b.find((r2) => r2[0] === r[0]); const u = q && dtb > 0.005 ? (B.t - f0.t) / dtb : 0; return [r[0], r[1] + (r[1] - (q ? q[1] : r[1])) * u, r[2] + (r[2] - (q ? q[2] : r[2])) * u, r[3] + (r[3] - (q ? q[3] : r[3])) * u, ...r.slice(4)]; }) };
-  const fr = B.fr.slice(0, ib + 1).concat([fx]), at = fx, ia = fr.length - 1;
+  let fr = B.fr.slice(0, ib + 1).concat([fx]), at = fx, floorId = null;
+  { const me0 = fx.p.find((r) => r[0] === 'me'); if (!me0) return null;
+    if (mode === 'dive' && !(me0[5] >= 10 && me0[5] <= 12)) return null;
+    if (mode === 'jumpset' && !((me0[3] || 0) > 0.15)) return null;
+    if (mode === 'floor') {   // 攔網碰到的那顆球，之後第一次掉到地板附近（對面）的那一格
+      let bd0 = 9; for (const r of fx.b) { const d = Math.hypot(r[1] - me0[1], r[3] - me0[2]); if (d < bd0) { bd0 = d; floorId = r[0]; } }
+      const C = VM.c || { x: 0, z: 0, rot: 0 }, [mx] = toLocalOf(C, me0[1], me0[2]); let j = -1;
+      for (let i = ib + 1; i < B.fr.length; i++) { const r = B.fr[i].b.find((q) => q[0] === floorId); if (r && r[2] < 0.35) { const [bx] = toLocalOf(C, r[1], r[3]); if (Math.sign(bx) !== Math.sign(mx)) j = i; break; } }
+      if (j < 0) return null; fr = B.fr.slice(0, j + 1); at = B.fr[j]; } }
+  const ia = fr.length - 1;
   const tmp = new THREE.Group(), made = [], hid = [];
   const people = at.p.filter((p) => p[0] === 'me' || Math.hypot(p[1] - (at.p.find((q) => q[0] === 'me') || p)[1], p[2] - (at.p.find((q) => q[0] === 'me') || p)[2]) < 9);   // 太遠的人拍不到，不用做
   for (const p of people) { const av = makeAvatar(p[6] || '#F2B705', p[8], Number.isInteger(p[10]) ? p[10] : -1, p[11] || null); REAL_AVS.delete(av); made.push({ g: av.g, av, p }); }
@@ -57,7 +69,7 @@ async function shareShot(c, W = 720, H = 1280) {
         const [id, x, z, y, yaw, poseC, , , , bs] = r;
         av.g.position.set(x, 0, z); av.g.rotation.y = yaw + Math.PI; av.body.position.y = y || 0;
         if (av.poseC !== poseC) { av.poseC = poseC; av.poseT = 0; } av.poseT = (av.poseT || 0) + dt;
-        av.fall = poseC >= 10 && poseC <= 12 ? { a: 1, d: DIVE_D[poseC - 10] } : poseC === 24 ? { a: 1, d: 0, fish: 'slip' } : null;
+        av.fall = poseC >= 10 && poseC <= 12 ? { a: 1, d: DIVE_D[poseC - 10], t: id === 'me' && mode === 'dive' && fi === ia ? Math.max(av.poseT, 0.32) : av.poseT } : poseC === 24 ? { a: 1, d: 0, fish: 'slip', t: av.poseT } : null;   // 撲出去幾秒（不給的話姿勢一直停在剛起步）；魚躍那張至少 0.32 秒＝人已經飛在空中
         avDrive(av, poseC === 9 ? avBlockPose(bs || 0) : avPoseOf(poseC, av.poseT / 0.45), fi === ia ? 0.7 : 0.4, 0, (y || 0) > 0.08);
         if (poseC >= 25 && poseC <= 28) { let tb = null, td = 0.9; for (const b of f.b) { const d = b[4] === 1 ? Math.hypot(b[1] - x, b[3] - z) : 9; if (d < td) { td = d; tb = balls0.get(b[0]); } } avTossHand(av, tb, av.poseT, poseC < 27 ? AI_TOSS_REL : JS_REL, poseC === 25 || poseC === 28); } else av._toB = null;
         if (fi === ia) { if (id === 'me') { mePos = new THREE.Vector3(x, 0, z); meFwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); meY = y || 0; } else others.push(new THREE.Vector3(x, 1.2 + (y || 0), z)); }
@@ -71,14 +83,14 @@ async function shareShot(c, W = 720, H = 1280) {
     // 碰球那一刻的姿勢（12-16 使用者：扣球球點太後面、接球手沒做接球姿勢）：錄影記的是「動作代碼＋開始多久」，碰球那一格常常還在拉弓、跑步，
     //   拍照這一格直接擺成這個動作真正碰到球的樣子：攻擊、發球＝揮臂打到球（手臂往前上方伸直）；接球＝前臂併好的平台（撲救就照撲救）；舉球＝兩手在額頭上方包球
     { const M = made.find((m) => m.p[0] === 'me'), r = M && at.p.find((q) => q[0] === 'me');
-      if (M && r) { const pc = r[5], air = (r[3] || 0) > 0.08;
+      if (M && r && mode !== 'floor') { const pc = r[5], air = (r[3] || 0) > 0.08;
         const hit = c === 'atk' || c === 'srv' ? [4, 0.07] : c === 'rcv' ? (pc >= 10 && pc <= 12 ? null : [21, 0]) : c === 'set' ? (pc === 22 || pc === 23 ? [22, 0] : [20, 0]) : null;
         if (c === 'rcv') { const G = M.av.g.position, yaw = M.av.g.rotation.y - Math.PI, P = new THREE.Vector3(G.x - Math.sin(yaw) * 0.5, 0.8, G.z - Math.cos(yaw) * 0.5); let nb = null, nd = 3; for (const m of balls0.values()) if (m.visible) { const d = m.position.distanceTo(P); if (d < nd) { nd = d; nb = m; } } if (nb) nb.position.copy(P); }   // 接球：球先擺到腰前，手的平台才會去貼它
         if (hit) for (let i = 0; i < 10; i++) { const av = M.av; av.poseC = hit[0]; av.poseT = hit[1]; av.fall = null; avDrive(av, c === 'rcv' ? avMix(AVP.bumpHit, AVP.bump, 0.4) : avPoseOf(hit[0], 0.08), 1, 0, air); av._step = null;   /* 接球：碰球那下的平台（手往前伸、膝蓋半蹲），21 號是等球的深蹲、手垂到膝蓋 */ if (c === 'rcv') av._tk = 'bump'; for (const { av: a2 } of made) a2._rt = performance.now() - 1000 / 30; realSync(); } } }
     // 碰球那一刻球一定在手上（12-16 使用者「這些都不是要接觸到球的那一刻」）：擺好姿勢後，把球放到這個動作碰球的部位——
     //   攻擊、發球＝揮臂手掌；舉球＝兩手中間上方；攔網＝兩手中間前方；接球＝兩前臂併起來的平台。離太遠（錄錯格）就不動
     { const M = made.find((m) => m.p[0] === 'me'), Bn = M && M.av.real && M.av.real.B;
-      if (Bn && Bn.hand_l && Bn.hand_r) {
+      if (Bn && Bn.hand_l && Bn.hand_r && mode !== 'floor') {
         const W = (b) => b.getWorldPosition(new THREE.Vector3()), hl = W(Bn.hand_l), hr = W(Bn.hand_r), mid = hl.clone().add(hr).multiplyScalar(0.5), R = BALL_R * BALL_VIS;
         const yaw = M.av.g.rotation.y - Math.PI, fw = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
         // 球心放在碰球那一面外面「半徑＋手（前臂）厚度」的地方，球表面剛好貼著、不會穿進手裡（12-16 使用者：球穿模了）
@@ -107,29 +119,48 @@ async function shareShot(c, W = 720, H = 1280) {
     const hand = mePos.clone().setY(c === 'rcv' ? 0.85 + meY : 2.3 + meY);
     for (const m of balls0.values()) if (m.visible) { const d = m.position.distanceTo(hand); if (d < bd) { bd = d; ball = m.position.clone(); } }
     if (bd > 2.5) ball = null;
+    if (mode === 'floor') { const m = balls0.get(floorId); ball = m ? m.position.clone() : null; if (!ball) return null; }
     // 鏡頭：側面（左右兩邊）、背後看對面。人＋球整個放進畫面上半部（下半部要放字），算距離讓整個人＋球約占畫面一半高
     const top = Math.max(1.9 + meY, ball ? ball.y + 0.3 : 0), bot = c === 'rcv' ? 0 : Math.max(0, meY - 0.1), mid = (top + bot) / 2, ext = top - bot + 0.5;
-    const ctr = ball ? mePos.clone().lerp(ball, 0.35).setY(mid) : mePos.clone().setY(mid);
+    const ctr = mode === 'floor' ? mePos.clone().setY(1.4 + meY).lerp(ball, 0.55) : ball ? mePos.clone().lerp(ball, 0.35).setY(mid) : mePos.clone().setY(mid);
     const ar = MAPX.kind === 'arena', P = ar ? [[-ARENA_X, -ARENA_Z], [ARENA_X, ARENA_Z]] : outlinePoly(), xs = P.map((q) => q[0]), zs = P.map((q) => q[1]);
     const inX = (v) => clamp(v, Math.min(...xs) + 0.3, Math.max(...xs) - 0.3), inZ = (v) => clamp(v, Math.min(...zs) + 0.3, Math.max(...zs) - 0.3);
     const FW = 46, TW = Math.tan((FW * Math.PI) / 360), K = 1.5, UP = 0.33;   // 畫面高的 1.5 倍來算，只取上面那一段：人在畫面 33% 高的地方
     const cam = new THREE.PerspectiveCamera((Math.atan(TW * K) * 360) / Math.PI, W / (H * K), 0.05, 400);
     cam.setViewOffset(W, H * K, 0, H * (K / 2 - UP), W, H);
-    const dist = clamp(ext / 0.55 / (2 * TW), 2.6, 8);
-    let best = null, bs = -1e9;
-    for (const [nm, a0] of [['side', 90], ['side', -90], ['back', 180]]) {
-      const r = (a0 * Math.PI) / 180, cx = meFwd.x * Math.cos(r) - meFwd.z * Math.sin(r), cz = meFwd.x * Math.sin(r) + meFwd.z * Math.cos(r);
-      const want = new THREE.Vector3(ctr.x + cx * dist, mid + (nm === 'back' ? 0.35 : 0), ctr.z + cz * dist), pos = new THREE.Vector3(inX(want.x), want.y, inZ(want.z));
+    const distF = clamp(ext / 0.5 / (2 * TW), 3.2, 7), dist = mode === 'floor' ? clamp(3 + Math.hypot(ball.x - mePos.x, ball.z - mePos.z) * 0.45, 3.5, 8) : mode === 'front' ? clamp(ext / 0.5 / (2 * TW), 3.2, 7) : clamp(ext / 0.55 / (2 * TW), 2.6, 8);
+    // 往網子的方向（正面那張要從網子那邊斜斜拍回來，不能照身體朝向：扣球瞬間身體常常是側的）
+    const C0 = VM.c || { x: 0, z: 0, rot: 0 }, sA = Math.sign(toLocalOf(C0, mePos.x, mePos.z)[0]) || 1, gA = (dx, dz) => toLocalOf(C0, mePos.x + dx, mePos.z + dz)[0] - toLocalOf(C0, mePos.x, mePos.z)[0];
+    const netDir = new THREE.Vector3(-sA * gA(1, 0), 0, -sA * gA(0, 1)).normalize();
+    const air = meY > 0.15;
+    // auto（實際分享用）：不管這一下是什麼，都從側面、背後、斜前方、低角度幾個方向試，選人和球都拍得清楚的；分數接近的隨機挑一個，每次不一樣
+    const AUTO = [['side', 90, 0], ['side', -90, 0], ['back', 180, 0.35]].concat(c === 'atk' || c === 'blk' ? [['f', 45, 0.1], ['f', -45, 0.1], ['f', 60, 0.1], ['f', -60, 0.1]] : [], air || c === 'atk' || c === 'blk' ? [['u', 70, -1.1], ['u', -70, -1.1], ['u', 110, -1.1], ['u', -110, -1.1]] : []);
+    let best = null, bs = -1e9; const cands = [];
+    const VIEWS = { front: [['f', 45, 0.1], ['f', -45, 0.1], ['f', 60, 0.1], ['f', -60, 0.1]], floor: [['b', 180, 1.3], ['b', 160, 1.3], ['b', -160, 1.3]], jumpset: [['u', 70, -1.1], ['u', -70, -1.1], ['u', 110, -1.1], ['u', -110, -1.1]], dive: [['d', 90, -0.45], ['d', -90, -0.45], ['d', 50, -0.4], ['d', -50, -0.4]], auto: AUTO }[mode] || [['side', 90, 0], ['side', -90, 0], ['back', 180, 0.35]];
+    for (const [nm, a0, hO] of VIEWS) {
+      const r = (a0 * Math.PI) / 180, F0 = nm === 'f' ? netDir : meFwd, cx = F0.x * Math.cos(r) - F0.z * Math.sin(r), cz = F0.x * Math.sin(r) + F0.z * Math.cos(r), dd = nm === 'f' ? distF : dist;
+      const want = new THREE.Vector3(ctr.x + cx * dd, Math.max(0.25, (mode === 'floor' ? 1.4 + meY : mid) + hO), ctr.z + cz * dd), pos = new THREE.Vector3(inX(want.x), want.y, inZ(want.z));
       cam.position.copy(pos); cam.lookAt(ctr); cam.updateMatrixWorld(true);
       const pin = (v) => { const q = v.clone().project(cam); return q.z < 1 && Math.abs(q.x) < 0.9 && Math.abs(q.y) < 0.95 ? 1 : -3; };
       let sc = pin(mePos.clone().setY(bot)) + pin(mePos.clone().setY(1.75 + meY)) + (ball ? pin(ball) * 1.5 : 0) - pos.distanceTo(want) * 0.6;   // 被牆擋住拉近的扣一點
-      { const C = VM.c || { x: 0, z: 0, rot: 0 }, [a1, z1] = toLocalOf(C, pos.x, pos.z), [b1] = toLocalOf(C, ctr.x, ctr.z); if (Math.sign(a1) !== Math.sign(b1) && Math.abs(a1) > 0.05) sc -= 2.5; if (Math.abs(a1) < 1.2 && Math.abs(z1) < 6.5) sc -= 2; }   // 隔著網子、在網子正下方（網子擋住人）
-      for (const o of others) if (Math.hypot(o.x - pos.x, o.z - pos.z) < 1.1) sc -= 3;   // 鏡頭擺在別人身上（拍到一整片衣服）
-      for (const o of others) { const u = ctr.clone().sub(pos), L = u.length(); u.divideScalar(L); const t = o.clone().sub(pos).dot(u); if (t > 0.3 && t < L - 0.4 && o.clone().sub(pos).addScaledVector(u, -t).length() < 0.55) sc -= 1.2; }   // 有人擋在前面
-      if (c === 'blk') { if (nm === 'back') sc += 0.5; } else if (nm === 'side') sc += 0.5;   // 攔網從背後看對面；其他從側面（接球、舉球從背後看，球常被身體擋住）
-      if (sc > bs) { bs = sc; best = pos; }
+      { const C = VM.c || { x: 0, z: 0, rot: 0 }, [a1, z1] = toLocalOf(C, pos.x, pos.z), [b1] = toLocalOf(C, ctr.x, ctr.z); if (Math.sign(a1) !== Math.sign(b1) && Math.abs(a1) > 0.05 && nm !== 'f' && mode !== 'floor') sc -= 2.5; if (Math.abs(a1) < (mode === 'auto' ? 2 : 1.2) && Math.abs(z1) < 6.5) sc -= 2; }   // 隔著網子、在網子正下方（網子擋住人）
+      for (const o of others) if (Math.hypot(o.x - pos.x, o.z - pos.z) < (mode === 'auto' ? 1.8 : 1.1)) sc -= 3;   // 鏡頭擺在別人身上（拍到一整片衣服）
+      for (const o of others) { const u = ctr.clone().sub(pos), L = u.length(); u.divideScalar(L); const t = o.clone().sub(pos).dot(u); if (t > 0.3 && t < L - 0.4 && o.clone().sub(pos).addScaledVector(u, -t).length() < (mode === 'auto' ? 0.75 : 0.55)) sc -= 1.2; }   // 有人擋在前面
+      if (mode === 'auto') sc += (n ? 0 : Math.random() * 0.8) + (nm === 'f' && (c === 'atk' || c === 'blk') ? 0.3 : 0) + (nm === 'u' && air ? 0.3 : 0);
+      else if (c === 'blk') { if (nm === 'back') sc += 0.5; } else if (nm === 'side') sc += 0.5;   // 攔網從背後看對面；其他從側面（接球、舉球從背後看，球常被身體擋住）
+      cands.push({ sc, pos, nm }); if (sc > bs) { bs = sc; best = pos; }
     }
+    // 要幾張：分數高到低，跟已經選的位置差 1.5 m 以上才算另一個角度
+    const picks = [best]; if (n > 1) { cands.sort((a, b) => b.sc - a.sc); for (const q of cands) { if (picks.length >= n) break; if (picks.every((p) => p.distanceTo(q.pos) > 1.5)) picks.push(q.pos); } }
+    const outs = [];
+    for (const best of picks) {
+    for (const m of made) if (m.p[0] !== 'me') m.g.visible = true;
     cam.position.copy(best); cam.lookAt(ctr); cam.updateMatrixWorld(true);
+    // 擋在前面的人先藏起來（12-16：6 對 6 前景常常一整排隊友蓋住主角）：比主角離鏡頭近、在畫面上跟主角或球疊到的；或明顯在前景（比主角近四分之一以上）還在畫面裡的
+    { const dMe = best.distanceTo(mePos), sub = [mePos.clone().setY(0.9 + meY), mePos.clone().setY(1.7 + meY)].concat(ball ? [ball] : []).map((v) => v.clone().project(cam));
+      for (const m of made) { if (m.p[0] === 'me' || !m.g.visible) continue; const G = m.g.position, d = best.distanceTo(G); if (d > dMe - 0.4) continue;
+        const q = [0.3, 1, 1.7].map((h) => new THREE.Vector3(G.x, G.y + h, G.z).project(cam)), w = 0.45 / Math.max(0.5, d);
+        if (d < 1.8 || (d < dMe * 0.75 && q.some((a) => a.z < 1 && Math.abs(a.x) < 1.05 && Math.abs(a.y) < 1.2)) || q.some((a) => a.z < 1 && Math.abs(a.x) < 1.1 && sub.some((b) => Math.abs(a.x - b.x) < w + 0.12))) m.g.visible = false; } }
     if (window.__share) SHARE.dbg = { me: mePos.toArray(), meY, ball: ball && ball.toArray(), cam: best.toArray(), dist };
     // 用遊戲的畫布直接畫一張（顏色跟遊戲裡一樣），畫完馬上讀出來再把大小換回去
     const sz = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio();
@@ -137,7 +168,9 @@ async function shareShot(c, W = 720, H = 1280) {
     scene.updateMatrixWorld(true); renderer.render(scene, cam);
     const out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(renderer.domElement, 0, 0, W, H);
     renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false);
-    return out;
+    outs.push(out);
+    }
+    return n ? outs : outs[0];
   } finally {
     for (const o of hid) o.visible = true;
     scene.remove(tmp); for (const m of made) { if (m.g.parent) m.g.parent.remove(m.g); if (typeof rpDispose === 'function') rpDispose(m.g); if (m.av && m.av.real) m.av.real.dead = true; }
@@ -148,7 +181,14 @@ async function shareShot(c, W = 720, H = 1280) {
 async function shareCard(info) {
   const has = SHARE_HX.map((c, i) => [c, +(info.hx || [])[i] || 0]).filter(([c]) => SHARE.best[c]).sort((a, b) => b[1] - a[1]);
   if (!has.length) return null;
-  const c = has[0][0], photo = await shareShot(c); if (!photo) return null;
+  const c = has[0][0];
+  // 照這一下真的發生的事挑角度（12-16 使用者：實際打也要有這些圖）：攔死球落到對面→球落地那張；跳起來舉→低角度往上；魚躍→空中碰球；
+  //   扣球→正面斜前方；條件不合（shareShot 回 null）就退回側面／背後那張
+  //   12-16 使用者「出五張讓玩家可以換著選」：特別的那張（有發生才有）放第一張，其他照分數挑不同角度補到五張
+  const SPECIAL = { blk: ['floor'], rcv: ['dive'] }[c] || [];
+  const photos = []; for (const m of SPECIAL) { const p1 = await shareShot(c, 720, 1280, m); if (p1) photos.push(p1); }
+  photos.push(...((await shareShot(c, 720, 1280, 'auto', 5 - photos.length)) || []));
+  if (!photos.length) { const p1 = await shareShot(c); if (p1) photos.push(p1); } if (!photos.length) return null;
   try { await Promise.all(['400 60px Anton', '900 40px "Noto Sans TC"', '500 40px "Noto Sans TC"'].map((f) => document.fonts.load(f))); } catch (_) {}
   const s = info.st || {}, spk = info.spk || {}, n = (v) => String(Math.max(0, v | 0));
   const km = Math.round(+spk.k || 0), hgt = +spk.h || 0;
@@ -159,6 +199,7 @@ async function shareCard(info) {
     rcv: [n(s.rc), '', '接球', [[n(s.fs), '救球'], [n(s.t), '碰球'], [n(s.eb), '接球失誤']]],
     set: [n(s.as), '', '助攻', [[n(s.st), '舉球'], [s.sn ? `${s.sg | 0}/${s.sn | 0}` : n(s.sg), '好舉球'], [n(s.t), '碰球']]],
   }[c];
+  return photos.map((photo) => {
   const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1920; const g = cv.getContext('2d');
   g.fillStyle = '#0B1B3A'; g.fillRect(0, 0, 1080, 1920);
   const k = Math.max(1080 / photo.width, 1920 / photo.height) * 1.04, pw = photo.width * k, ph = photo.height * k;
@@ -182,32 +223,37 @@ async function shareCard(info) {
   let x = 64; for (const [v, l] of row) { g.font = '400 96px Anton'; g.fillStyle = '#FFF4DF'; g.fillText(v, x, 1770); const w1 = g.measureText(v).width; g.font = '500 34px "Noto Sans TC"'; g.fillStyle = 'rgba(255,244,223,.85)'; g.fillText(l, x, 1816); x += Math.max(w1, g.measureText(l).width) + 56; }
   g.font = '400 40px Anton'; g.fillStyle = '#1E9489'; g.textAlign = 'right'; g.fillText('PLAYONE.FYI', 1016, 1876); g.textAlign = 'left';
   return cv;
+  });
 }
 // ---- 預覽＋分享／下載（手機用系統分享，可以直接丟 IG 限動；電腦下載）
 async function shareOpen(info) {
-  let cv = null; try { cv = await shareCard(info); } catch (e) { console.error('[分享圖]', e); }
-  if (!cv) { toast('這場沒有可以分享的畫面'); return; }
-  const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.9)); if (!blob) return;
-  const file = new File([blob], 'playone.jpg', { type: 'image/jpeg' }), url = URL.createObjectURL(blob);
+  let cvs = null; try { cvs = await shareCard(info); } catch (e) { console.error('[分享圖]', e); }
+  if (!cvs || !cvs.length) { toast('這場沒有可以分享的畫面'); return; }
+  const blobs = (await Promise.all(cvs.map((cv) => new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.9))))).filter(Boolean); if (!blobs.length) return;
   if (!SHARE.el) {
     const st = document.createElement('style'); st.textContent = `.sh-wrap{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;gap:18px;background:rgba(8,14,26,.86);padding:12px}
-.sh-wrap[hidden]{display:none}.sh-wrap img{max-height:calc(100% - 24px);max-width:56vw;border:2px solid #FFF4DF;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.sh-wrap[hidden]{display:none}.sh-main{max-height:calc(100% - 24px);max-width:46vw;border:2px solid #FFF4DF;border-radius:6px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.sh-pick{display:flex;flex-direction:column;gap:6px;max-height:calc(100% - 24px);overflow-y:auto}.sh-pick img{width:min(calc((100vh - 90px) / 5 / 1.78),84px);border:3px solid transparent;border-radius:5px;cursor:pointer;opacity:.6}.sh-pick img.on{border-color:#FFB81C;opacity:1}
 .sh-btns{display:flex;flex-direction:column;gap:10px}.sh-btns button,.sh-btns a{font:900 18px 'Noto Sans TC',sans-serif;padding:12px 22px;border:2px solid #101723;border-radius:6px;cursor:pointer;text-align:center;text-decoration:none;color:#101723;background:#FFF4DF}
 .sh-btns .go{background:#FFB81C}`;
     document.head.appendChild(st);
-    SHARE.el = document.createElement('div'); SHARE.el.className = 'sh-wrap'; SHARE.el.innerHTML = '<img alt="分享成績圖"><div class="sh-btns"><button type="button" class="go" data-sh="share">分享</button><a data-sh="dl" download="playone.jpg">下載</a><button type="button" data-sh="x">關閉</button></div>';
+    SHARE.el = document.createElement('div'); SHARE.el.className = 'sh-wrap'; SHARE.el.innerHTML = '<div class="sh-pick"></div><img class="sh-main" alt="分享成績圖"><div class="sh-btns"><button type="button" class="go" data-sh="share">分享</button><a data-sh="dl" download="playone.jpg">下載</a><button type="button" data-sh="x">關閉</button></div>';
     document.body.appendChild(SHARE.el);
   }
-  const E = SHARE.el, sb = E.querySelector('[data-sh="share"]'), dl = E.querySelector('[data-sh="dl"]');
-  if (SHARE.url) URL.revokeObjectURL(SHARE.url); SHARE.url = url;
-  E.querySelector('img').src = url; dl.href = url;
-  const can = !!(navigator.canShare && navigator.canShare({ files: [file] })); sb.hidden = !can;
-  sb.onclick = () => { navigator.share({ files: [file], text: 'playone.fyi' }).catch(() => {}); };
+  const E = SHARE.el, sb = E.querySelector('[data-sh="share"]'), dl = E.querySelector('[data-sh="dl"]'), main = E.querySelector('.sh-main'), pick = E.querySelector('.sh-pick');
+  (SHARE.urls || []).forEach((u) => URL.revokeObjectURL(u)); SHARE.urls = blobs.map((b) => URL.createObjectURL(b));
+  let cur = 0; const show = (i) => { cur = i; main.src = dl.href = SHARE.urls[i]; pick.querySelectorAll('img').forEach((im, k) => im.classList.toggle('on', k === i)); };
+  // 左邊一排小圖：點了換大圖，分享／下載的就是現在選的那張（12-16 使用者：出五張讓玩家換著選）
+  pick.innerHTML = ''; SHARE.urls.forEach((u, i) => { const im = document.createElement('img'); im.src = u; im.alt = ''; im.onclick = () => show(i); pick.appendChild(im); }); pick.hidden = SHARE.urls.length < 2;
+  show(0);
+  const fileOf = (i) => new File([blobs[i]], 'playone.jpg', { type: 'image/jpeg' });
+  sb.hidden = !(navigator.canShare && navigator.canShare({ files: [fileOf(0)] }));
+  sb.onclick = () => { navigator.share({ files: [fileOf(cur)], text: 'playone.fyi' }).catch(() => {}); };
   E.querySelector('[data-sh="x"]').onclick = () => { E.hidden = true; };
   E.hidden = false;
 }
 window.VBShareCard = { has: () => SHARE_HX.some((c) => SHARE.best[c]), open: shareOpen };
-if (/[?&]debug(&|$)/.test(location.search)) window.__share = { SHARE, HL, shareShot, shareCard, shareOpen, async poseShot(code, tk, n = 10) {   // 測試：單獨擺一個姿勢拍側面
+if (/[?&]debug(&|$)/.test(location.search)) window.__share = { SHARE, HL, shareShot, shareCard, shareOpen, fp: () => { TP.manual = false; }, pbx: () => [phoneBallX, typeof tpActive === 'function' && tpActive(), PHONE_VIEW, walkFov()], async poseShot(code, tk, n = 10) {   // 測試：單獨擺一個姿勢拍側面
   const av = makeAvatar('#F2B705', null, 0); await (av.real && av.real.ready); const tmp = new THREE.Group(); scene.add(tmp); tmp.add(av.g); av.g.position.set(0, 0, 8); av.g.rotation.y = Math.PI; REAL_AVS.add(av);
   const B0 = newBallMesh(); B0.position.set(0, 0.8, 7.5); tmp.add(B0);
   for (let i = 0; i < n; i++) { av.poseC = code; av.poseT = 0.1; avDrive(av, typeof code === 'number' ? avPoseOf(code, 0.08) : avMix(AVP.bumpHit, AVP.bump, +code), 1, 0, false); if (tk) av._tk = tk; av._rt = performance.now() - 33; realSync(); }
