@@ -337,9 +337,10 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
       for (let i = 0; i < 8; i++) { pose(av, p.pose, side); av.g.updateMatrixWorld(true); syncReal(av, 1 / 30); }
       if (p.ball) { const B = av.real.B, h = wpos(B.middle_01_l).add(wpos(B.middle_01_r)).multiplyScalar(0.5); p.ball.position.copy(h).add(v3(0, 0.04, 0).add(v3(0, 0, 0.1).applyQuaternion(av.g.quaternion))); p.ball.rotation.set(0.4, 0.6 + p.k, 0); p.ball.visible = true; }
       gl.render(sc, cam); sticker(one, w); av.g.visible = false; if (p.ball) p.ball.visible = false;
-      const dx = sxAt(S, S.y0 + rh * 0.5) - bw / 2, c = ctx[p.t]; c.save(); stripPath(c, S); c.clip(); c.drawImage(one, dx, S.y0); c.restore();
+      const RB = av.real?.B, mid = RB?.pelvis && RB?.head ? (wpos(RB.pelvis).project(cam).x + wpos(RB.head).project(cam).x) / 2 : 0;   /* 12-17 使用者截圖「有些腳色都被遮住了」：比肌肉、揮手這些姿勢身體會偏一邊，被格子邊緣切掉 → 照身體中心（屁股＋頭）擺到格子正中間 */
+      const dx = sxAt(S, S.y0 + rh * 0.5) - bw / 2 - mid * bw / 2, c = ctx[p.t]; c.save(); stripPath(c, S); c.clip(); c.drawImage(one, dx, S.y0); c.restore();
       // 名條：膝蓋往上一點
-      const B = av.real?.B; if (B) { const at = wpos(B.calf_l).add(wpos(B.calf_r)).multiplyScalar(0.5).lerp(wpos(B.thigh_l).add(wpos(B.thigh_r)).multiplyScalar(0.5), 0.35); at.x = 0; at.z = 0; const v = at.project(cam), px = dx + (v.x + 1) / 2 * bw, py = S.y0 + (1 - v.y) / 2 * rh; p.plate = [px / W * 100, Math.min(py, S.y1 - rh * 0.08) / H * 100]; }
+      const B = av.real?.B; if (B) { const at = wpos(B.calf_l).add(wpos(B.calf_r)).multiplyScalar(0.5).lerp(wpos(B.thigh_l).add(wpos(B.thigh_r)).multiplyScalar(0.5), 0.35); at.x = 0; at.z = 0; const v = at.project(cam), px = dx + (v.x + 1 + mid) / 2 * bw, py = S.y0 + (1 - v.y) / 2 * rh; p.plate = [px / W * 100, Math.min(py, S.y1 - rh * 0.08) / H * 100]; }
     }
     for (const p of live()) p.av.g.visible = true;
   }
