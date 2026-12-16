@@ -970,15 +970,15 @@ function updateWind(dt) {
     a.needsUpdate = true;
   }
 }
-// ---- 發球瞄準：轉頭左右＝方向、往上看＝打深（到底線前）、往下看＝打短（網前約 3 m）；拿著球時對面場上畫一個圈（黃＝場內、紅＝出界）
+// ---- 發球瞄準：轉頭左右＝方向；遠近＝電腦滾輪、手機上下拖（12-16 起手機也不再用抬頭：抬頭越高圈越往下沉，被手上的球擋住）；拿著球時對面場上畫一個圈（黃＝場內、灰＝出界）
 function vbServeAim() {
   let court = null, sg = 1, lx = 0, lz = 0;
   for (const c of vbNetCourts()) { const [x, z] = toLocalOf(c, walk.x, walk.z); if (Math.abs(x) > 14 || Math.abs(z) > 7) continue; court = c; sg = Math.sign(x) || 1; lx = x; lz = z; break; }
   if (!court) return null;
   const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), [ax, az] = toLocalOf(court, walk.x + fx, walk.z + fz), dlx = ax - lx, dlz = az - lz;
   if (dlx * -sg < 0.05) return null;   // 沒有面向對面
-  // 深淺：電腦用滑鼠滾輪微調（每格 25 cm，離網 2.5～9.6 m）；手機沒有滾輪，照舊用抬頭低頭
-  const depth = coarse() ? clamp(3 + ((walk.pitch + 0.2) / 0.7) * 5.6, 2.5, 9.6) : (VB.aimDepth ?? 6), k = (-sg * depth - lx) / dlx, tlz = lz + dlz * k, [tx, tz] = toWorldOf(court, -sg * depth, tlz);
+  // 深淺：電腦用滑鼠滾輪（每格 25 cm）、手機按住「扣」上下拖，離網 2.5～9.6 m
+  const depth = VB.aimDepth ?? 6, k = (-sg * depth - lx) / dlx, tlz = lz + dlz * k, [tx, tz] = toWorldOf(court, -sg * depth, tlz);
   // 球要從兩根標誌桿中間過網：直線路徑在網子那裡的位置超過 ±4.5 m＝從標誌桿外過網（犯規）
   const kz = (0 - lx) / (-sg * depth - lx), netZ = lz + (tlz - lz) * kz, ant = Math.abs(netZ) > 4.5 - BALL_R;
   return { court, sg, tx, tz, depth, tlz, ant, inside: depth <= 9 && Math.abs(tlz) <= 4.5 && !ant };
@@ -1016,20 +1016,43 @@ function vbAimMake() {
   rip.rotation.x = -Math.PI / 2; rip.renderOrder = 2; rip.userData.rip = true; g.add(rip);
   g.visible = false; scene.add(g); return (VB.aim = g);
 }
+// 拿著球在發球區：鏡頭自己轉到看得到落點圈的高度（圈在畫面中間偏上、手上的球上面——以前圈在正中間，剛好被球頂擋住），自己轉視角 0.7 秒內不搶
+function vbServeView(a) {
+  if (!a || !walk.hold || walk.air || performance.now() - (walk.lookT || 0) < 700) return;
+  const d = Math.hypot(a.tx - camera.position.x, a.tz - camera.position.z), want = -Math.atan2(camera.position.y, d) - 0.12;
+  walk.pitch += (want - walk.pitch) * 0.12;
+}
+// 12-16 從底線看過去，地上的圈幾乎平躺（畫面上只剩 1～2 像素高、遠一點就看不到）：視線太斜時把圈往玩家那邊微微立起（最多立到 20 度視角），
+//   靠玩家那一邊還貼著地板；使用者不要看板、空中箭頭，所以只是斜一點，從發球的人看起來還是地上的圈。o＝平放的圈（子物件或自己轉 -90 度）
+function vbTiltToCam(o, x, z, r, y0, flat = 0) {
+  const dx = camera.position.x - x, dz = camera.position.z - z, a = Math.max(0, 0.35 - Math.atan2(camera.position.y - y0, Math.hypot(dx, dz)));
+  o.rotation.order = 'YXZ'; o.rotation.set(flat + a, Math.atan2(dx, dz), 0); o.position.y = y0 + r * Math.sin(a);
+}
+// 拿到球的前 2 秒，落點圈旁邊閃一句怎麼調遠近（一頁最多 3 次）
+function vbAimHint(a) {
+  let el = $('aim-hint'); const now = performance.now();
+  if (a && walk.hold && VB.aimHintBall !== walk.hold && (VB.aimHintN || 0) < 3) { VB.aimHintBall = walk.hold; VB.aimHintN = (VB.aimHintN || 0) + 1; VB.aimHintT = now; }
+  const on = a && walk.hold && now - (VB.aimHintT || 0) < 2000, s = on ? vbScreen(new THREE.Vector3(a.tx, 0.3, a.tz)) : null;
+  if (!s) { if (el) el.style.opacity = '0'; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'aim-hint'; el.style.cssText = 'position:absolute;z-index:31;pointer-events:none;transform:translate(-50%,-150%);font:900 15px/1.2 "Noto Sans TC",sans-serif;color:#FFB81C;text-shadow:2px 2px 0 #101723;white-space:nowrap;transition:opacity .3s'; $('walk-ui').appendChild(el); }
+  el.textContent = coarse() || document.body.classList.contains('touch-ui') ? '上下拖：遠／近' : '滾輪：遠／近'; el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; el.style.opacity = '1';
+}
 function vbAimRing() {
   vbTossHud();   // 發球蓄力條（每一格更新）
   const show = !RP.on && (walk.hold || (walk.jserve && !walk.jserve.hit) || (walk.serve && !walk.serve.hit)) && (VM.on || vbCourt());
   const a = (typeof okMark === 'function' && okMark()) || (!show ? null : walk.jserve ? walk.jserve.aim : walk.serve ? walk.serve.aim : vbServeAim());
   // 2026-12-06 使用者：落點標誌改成遊戲的海報風（球黃 #FFB81C、米白 #FFF4DF、墨黑 #101723）；後來說不要看板、不要空中箭頭，只要地上的瞄準圈、顏色明顯一點
   //   地上＝瞄準圈（米白邊＋墨黑框＋粗球黃圈、四個刻度、球黃靶心，慢慢轉、輕輕呼吸）＋一直往外擴散的光圈；出界／標誌桿外＝灰色
-  vbAimMake();
+  vbAimMake(); vbAimHint(show && a);
   VB.aim.visible = !!a; if (!a) return;
+  if (show && walk.hold) vbServeView(a);
   const ok = a.inside;
   VB.aim.position.set(a.tx, 0.025, a.tz);
   const deco = VB.aim.children.find((m) => m.userData.deco), rip = VB.aim.children.find((m) => m.userData.rip);
   if (VB.aimOk !== ok) { VB.aimOk = ok; deco.material.map = vbAimTex(ok); rip.material.map = vbAimRipple(ok); deco.material.needsUpdate = rip.material.needsUpdate = true; }
   const now = performance.now(), k = clamp(Math.hypot(camera.position.x - a.tx, camera.position.z - a.tz) / 4.5, 1, 4), s = (1 + (k - 1) * 0.7) * (a.big || 1);   // 遠的時候放大（從底線看過去很扁、很小）（從底線看過去很扁）
   deco.rotation.z = now / 2600; deco.scale.setScalar(s * (1 + 0.035 * Math.sin(now / 260)));
+  vbTiltToCam(VB.aim, a.tx, a.tz, 0.55 * s, 0.025);   // 12-16 視線太斜時微微立起，不然從底線看不到
   const ph = (now / 1100) % 1; rip.scale.setScalar(s * (0.7 + ph * 1.1)); rip.material.opacity = 0.9 * (1 - ph) * (1 - ph);   // 1.1 秒一次，從圈內往外散開變淡
 }
 // 給落點、球速、重力（上旋球下墜快＝重力大）：找出手速度剛好是 spd 的拋物線；過不了網就放慢拉高
@@ -1252,7 +1275,9 @@ function vbTossHud() {
     el.style.cssText = 'position:absolute;left:calc(50% + 70px);top:50%;transform:translateY(-50%) skewX(-6deg);width:26px;height:170px;background:#101723;border:3px solid #FFF4DF;box-shadow:5px 5px 0 #101723;z-index:30;pointer-events:none';
     el.innerHTML = '<b style="position:absolute;left:0;right:0;bottom:0;height:0;background:#1E9489"></b><i style="position:absolute;left:-6px;right:-6px;top:50%;height:3px;background:#FFF4DF"></i>'
       + '<span style="position:absolute;left:34px;top:4px;font:900 15px/1 \'Noto Sans TC\',sans-serif;color:#FFB81C;text-shadow:2px 2px 0 #101723;white-space:nowrap">高拋・旋</span>'
-      + '<span style="position:absolute;left:34px;bottom:4px;font:900 15px/1 \'Noto Sans TC\',sans-serif;color:#7FE0D4;text-shadow:2px 2px 0 #101723;white-space:nowrap">矮拋・飄</span>';
+      + '<span style="position:absolute;left:34px;bottom:30%;font:900 15px/1 \'Noto Sans TC\',sans-serif;color:#7FE0D4;text-shadow:2px 2px 0 #101723;white-space:nowrap">矮拋・飄</span>'
+      + '<i style="position:absolute;left:-6px;right:-6px;bottom:18%;height:2px;background:#FFF4DF99"></i><span style="position:absolute;left:34px;bottom:2px;font:900 13px/1 \'Noto Sans TC\',sans-serif;color:#FFF4DF;text-shadow:2px 2px 0 #101723;white-space:nowrap">點一下＝原地拋</span>'
+      + '<span style="position:absolute;left:50%;top:-24px;transform:translateX(-50%) skewX(6deg);font:900 14px/1 \'Noto Sans TC\',sans-serif;color:#FFF4DF;text-shadow:2px 2px 0 #101723;white-space:nowrap">拋法</span>';   /* 12-16：跟空中的力道條分開——這條只決定怎麼拋 */
     ($('wk-chg')?.parentElement || document.body).appendChild(el);
   }
   el.hidden = !walk.tossChg; if (!walk.tossChg) return;

@@ -145,7 +145,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const ACT = {
     spike: {
       down(p) {
-        p.hold = !!walk.hold; p.yaw = walk.yaw; p.pitch = walk.pitch; walk.touchAim = null;
+        p.hold = !!walk.hold; p.yaw = walk.yaw; p.pitch = walk.pitch; p.depth = VB.aimDepth ?? 6; walk.touchAim = null;
         p.gyro = gyroLive(); GYRO.on = p.gyro;   // 有陀螺儀：轉手機瞄準；沒有：拖曳瞄準
         if (p.hold) { if (vbAtServeLine()) vbTossStart('touch'); return; }   // 拿著球：按住蓄力拋球（可以同時拖曳瞄準），放開才拋
         TOUCH.aim = p.gyro ? { view: true } : touchAimOf(0, 0);
@@ -154,8 +154,9 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
         if (ground && walk.chargeArmGround) vbJump('attack');
       },
       move(p, dx, dy) {
+        // 發球（12-16 玩家回報：抬頭瞄遠，落點圈反而沉到畫面下面、被手上的球擋住）：左右拖＝方向、上下拖＝遠近，鏡頭不跟著抬頭（vbServeView 固定角度）
+        if (p.hold) { if (!p.gyro) walk.yaw = p.yaw - dx * 0.005; VB.aimDepth = clamp(p.depth - dy * 0.02, 2.5, 9.6); return; }
         if (p.gyro) return;   // 轉手機瞄準時，手指不小心滑動不算
-        if (p.hold) { walk.yaw = p.yaw - dx * 0.005; walk.pitch = clamp(p.pitch - dy * 0.004, -1.2, 1.1); return; }   // 發球：落點圈跟著動
         TOUCH.aim = touchAimOf(dx, dy);
       },
       up(p, dx, dy, dur) {

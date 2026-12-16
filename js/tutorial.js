@@ -40,7 +40,7 @@
     // 每種球路怎麼舉（Q／E）：正面的點用 Q；在身後的點可以背對它用 E
     // 手機（2026-12-02 使用者）：操作跟電腦不一樣的步驟用手機的說法；手機做不到的（鎖滑鼠、蹲下、撲球、飄球）直接跳過
     const touch=()=>!!root.document?.body?.classList.contains('touch-ui');
-    const touchSkip=()=>touch() && ({move:[0,5],recv:[3],set:[4],serve:[1,3]}[section?.id]||[]).includes(step);
+    const touchSkip=()=>touch() && ({move:[0,5],recv:[3],set:[4]}[section?.id]||[]).includes(step);   // 12-16 手機矮拋就能打飄球：發球四步都要做
     const TOUCH_KEY={sf:'舉',oh:'舉',v:'接',b:'攔',' ':'跳',p:'視角',shift:'搖桿推出圈外'};
     // 2026-12-05 使用者：看板廢話太多 → 只寫要做什麼
     const routeHow=()=>{const w=route()||[],hold=touch()?'按住「舉」拖曳瞄準，':'按住 '+key('sf')+'（背對用 '+key('oh')+'），',name=String(w[2]||'').replace(/(高球|快球)$/,'');
@@ -50,9 +50,18 @@
     const CUE={move:{1:['','走進黃圈|各站 1 秒'],2:['','右半邊滑動|轉一圈'],3:['','看向黃圈|走進去'],4:['','搖桿推到底|衝刺'],6:['','點「視角」|切換']},
       recv:{0:['','走到球的|落點圈'],1:['bump','低球按「接」|高球按「舉」'],2:['bump','按住「接」|接扣球']},
       atk:{0:['spike','按住「扣」|助跑起跳'],1:['spike','空中按住「扣」|放開＝扣球'],2:['spike','蓄力到金色|放開「扣」'],3:['spike','空中輕點「扣」|吊球']},
-      serve:{0:['spike','按住「扣」拋球|空中再按扣'],2:['spike','蓄過一半＝高拋|自動跳發']},
+      serve:{0:['','右半邊上下拖＝遠近|落點圈移進藍圈'],1:['spike','點一下「扣」原地拋|發亮再按「扣」'],2:['spike','按住過一半＝高拋|自動跳發'],3:['spike','按住不到一半＝矮拋|自動跳飄']},
       block:{0:['block','對面扣球時|按「攔」'],1:['block','起跳後|左右拖曳封線']}};
-    const cueOf=()=>section?.id==='set'&&step<4?['set','按住「舉」瞄準|'+String(route()?.[2]||'')]:CUE[section?.id]?.[step]||['',String(instruction()).replace(/<[^>]+>/g,'')];
+    // 12-16 電腦版也在每一步開始時閃大字（以前只有手機）；按鍵照玩家設定
+    const kn=a=>String(key(a)).replace(/<[^>]+>/g,'');
+    const PC_CUE=()=>({move:{0:'點畫面|鎖定滑鼠',1:'走進黃圈|各站 1 秒',2:'移動滑鼠|轉一圈',3:'看向黃圈|走進去',4:'按住 '+kn('shift')+'|衝刺跑光體力',5:'黃圈裡|按住 '+kn('crouch')+' 蹲',6:'按 '+kn('p')+'|切換視角'},
+      recv:{0:'走到球的|落點圈',1:'低球 '+kn('v')+'|高球 '+kn('sf'),2:'按住 '+kn('crouch')+'＋'+kn('v')+'|接扣球',3:kn('shift')+'＋'+kn('v')+'|撲救'},
+      set:{4:'跳起來按右鍵|吊過網'},
+      atk:{0:kn('shift')+' 助跑|'+kn(' ')+' 起跳',1:'空中按住左鍵|放開＝扣球',2:'蓄力條變金色|放開左鍵',3:'空中按右鍵|吊球'},
+      serve:{0:'滾輪＝遠近|落點圈移進藍圈',1:'點一下左鍵原地拋|發亮再按左鍵',2:'按住過一半＝高拋|起跳空中打',3:'按住不到一半＝矮拋|起跳空中打'},
+      block:{0:'對面扣球時|按 '+kn('b'),1:'起跳後|左右移滑鼠封線'}})[section?.id]?.[step];
+    const cueOf=()=>{ if(!touch()){const c=section?.id==='set'&&step<4?'按住 '+kn('sf')+' 瞄準|'+String(route()?.[2]||''):PC_CUE();return ['',c||String(instruction()).replace(/<[^>]+>/g,'')];}
+      return section?.id==='set'&&step<4?['set','按住「舉」瞄準|'+String(route()?.[2]||'')]:CUE[section?.id]?.[step]||['',String(instruction()).replace(/<[^>]+>/g,'')]; };
     let cue=null,cueKey='',cueTimer=0;
     function showCue(text,ic,ms=2600,ok=false){
       if(!cue)return; clearTimeout(cueTimer);
@@ -61,7 +70,7 @@
       cueTimer=setTimeout(()=>{cue.className='vb-tut-cue';},ms);
     }
     const route=()=>routes[step]?.[Math.min(routes[step].length-1,reps)];
-    const required=()=>section?.id==='move' ? (step===1?3:1) : section?.id==='set' && step<4 ? routes[step].length : section?.id==='recv' && [1,2].includes(step) ? 2 : 1;
+    const required=()=>section?.id==='serve' && step===0 ? 2 : section?.id==='move' ? (step===1?3:1) : section?.id==='set' && step<4 ? routes[step].length : section?.id==='recv' && [1,2].includes(step) ? 2 : 1;
     const drills = { atk: '攻擊', set: '舉球', block: '攔網', defense: '防守' };
     const drillHints = { atk: '後中 AI 先拋球給舉球手，再舉出指定球種。看一傳到位的時機助跑、起跳扣球。', set: '移動到球下方再舉球。約七成會到舉球區，其餘需要跑動修正。', block: '看對面舉球員把球送給誰，沿網移動，在攻擊手出手時起跳攔網。', defense: '看誰拋球，再看他的身體朝向，移動到直線或斜線上蹲低接球。' };
     const drillHint = () => drillHints[drill] + (drill === 'set' ? ` 按住 ${key('sf')} 正舉（上手接球同一鍵）或 ${key('oh')} 背舉，左右看選方向、抬頭越高球越高；按越久越大力，力道到亮色區塊、球到手上時放開就推出去。拿著球時先按一下拋球，再按住集氣。` : '');
@@ -109,11 +118,11 @@
           '蓄力條到金色時放開左鍵。',
           '起跳後空中按右鍵吊球。'
         ],
-        serve: [
-          '站在底線後拿著球，按住左鍵蓄力超過一半再放開＝單手高拋（球會轉），球掉下來按左鍵站著打（轉頭調方向、滾輪調深淺）。',
-          '點一下左鍵＝雙手原地拋（不轉），球發亮再點一下＝站著打飄球。',
-          `高拋之後自己助跑，按 ${key(' ')} 起跳，空中按住左鍵再放開＝跳發。`,
-          `按住左鍵蓄力不到一半就放開＝矮拋，按 ${key(' ')} 起跳，空中按住左鍵再放開＝跳飄。`
+        serve: [   // 12-16 玩家回報教學沒教發球距離 → 第一步先教瞄準（轉頭＝方向、滾輪＝遠近），之後每一步藍圈換位置
+          '拿著球，把落點圈移進藍圈：轉頭＝方向，滾輪＝遠近（先近、再遠）。',
+          '點一下左鍵＝原地拋，球發亮再按左鍵站著打。',
+          `按住左鍵過一半放開＝高拋，自己助跑按 ${key(' ')} 起跳，空中按住左鍵、放開＝跳發。`,
+          `按住左鍵不到一半放開＝矮拋，按 ${key(' ')} 起跳，空中按住左鍵、放開＝跳飄。`
         ],
         block: [
           `站進網前黃圈，攻擊手扣球時按 ${key('b')} 起跳。`,
@@ -124,10 +133,10 @@
         move: { 1: '用搖桿走進黃圈：發球線 → 六米 → 三米線，各站 1 秒。', 2: '右半邊拖曳手指，轉一圈 360°。', 4: '手指拖出搖桿圈外衝刺，把體力跑光。', 6: '按右上「視角」切換。' },
         recv: { 1: '接 2 顆球：低球按住「接」，高球按住「舉」，球到時放開。', 2: '教練扣球：按住「接」，接起 2 顆。' },
         atk: { 0: '搖桿推出圈外助跑到網前，按住「扣」就會起跳。', 1: '球到身前上方時，空中按住「扣」、放開扣球。', 2: '蓄力條到金色時放開「扣」。', 3: '起跳後空中輕點「扣」吊球。' },
-        serve: { 0: '站在底線後，按住「扣」蓄力、放開拋球（拖曳調方向），會自動起跳，空中按住「扣」再放開。', 2: '按住「扣」蓄過一半高拋，會自動助跑起跳，空中按住「扣」再放開。' },
+        serve: { 0: '拿著球，右半邊左右拖＝方向、上下拖＝遠近，把落點圈移進藍圈（先近、再遠）。', 1: '點一下「扣」＝原地拋，球發亮再按「扣」站著打。', 2: '按住「扣」過一半放開＝高拋，會自動助跑起跳，空中按住「扣」、放開＝跳發。', 3: '按住「扣」不到一半放開＝矮拋，會自動起跳，空中按住「扣」、放開＝跳飄。' },
         block: { 1: '起跳後左右拖曳移手，封直線或斜線。' }
       };
-      const goal = ['atk','serve'].includes(section.id) && !(section.id==='atk' && step===0) ? ' 打進對面藍區。' : section.id==='recv' && [1,2].includes(step) ? ' 傳進藍區。' : '';
+      const goal = ['atk','serve'].includes(section.id) && !(section.id==='atk' && step===0) && !(section.id==='serve' && step===0) ? ' 打進對面藍區。' : section.id==='recv' && [1,2].includes(step) ? ' 傳進藍區。' : '';
       if(section.id==='set')return step===4 ? '<strong class="vb-tut-route">本球：舉球員第二球側吊</strong>跳起來'+(touch()?'空中輕點「扣」':'按右鍵')+'，把第二球吊過網。' : '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?'（'+(reps+1)+'／'+required()+'）':'')+'</strong>'+routeHow();
       if (touch() && touchTexts[section.id]?.[step]) return touchTexts[section.id][step] + goal;
       return (texts[section.id]?.[step] || '') + goal;
@@ -142,7 +151,7 @@
       if(panel)panel.ownerDocument.body.classList.toggle('vb-tut-stamina',section?.id==='move' && step===4 && phase==='running');
       if(dots){dots.hidden=!['running','success'].includes(phase);dots.innerHTML=Array.from({length:required()},(_,i)=>'<i class="'+(i<reps?'done':'')+'"></i>').join('')+'<span class="vb-tut-count">'+reps+' / '+required()+(fraction>0 && phase==='running'?' · '+Math.round(fraction*100)+'%':'')+'</span>';}
       if (!panel) return;
-      if(cue&&touch()){
+      if(cue){   // 12-16 電腦版也閃大字
         const k=['running','success'].includes(phase)&&section?section.id+':'+step+':'+(section.id==='set'?reps:'')+':'+phase:'';
         if(k&&k!==cueKey){ if(phase==='running'){const [ic,t]=cueOf();showCue(t,ic);} else if(!skipped)showCue('做到了！','',1300,true); }
         cueKey=k; if(!k&&cue.classList.contains('on')){clearTimeout(cueTimer);cue.className='vb-tut-cue';}
@@ -284,7 +293,7 @@
         if (name === 'atk' && (step === 1 && data.air && Number.isFinite(data.chg) || step === 2 && gold || step === 3 && data.tip)) succeed();
         else if (name === 'atk' && step === 2 && !data.tip) hint = '這球放開時是' + ({ light: '白色（太早）', mid: '白色（再晚一點）', late: '橘色（蓄過頭一點，橘色在金色上面）', over: '紅色（蓄太久）' }[data.zone] || '不是金色') + '，要在蓄力條變金色時放開。';   // 2026-12-02：橘色跟金色很像，以前放在橘色沒有任何提示，看起來像沒算
       }
-      if (section.id === 'serve' && name === 'serve' && (data.type === ['std', 'float', 'jump', 'jfloat'][step] || touch() && (step === 0 ? ['std', 'float', 'jump', 'jfloat'] : ['jump', 'jfloat']).includes(data.type))) succeed();
+      if (section.id === 'serve' && (step === 0 ? name === 'aim' : name === 'serve' && [null, ['std', 'float'], ['jump'], ['jfloat']][step].includes(data.type))) succeed();   // 12-16：①瞄準 ②站著打（原地拋或高拋都算）③跳發 ④跳飄
       if (section.id === 'block') {
         if(step===1 && name==='jump' && data.block)landedSinceRep=true;
         if (name === 'block' && (step<=2 && (step!==1 || Math.abs(data.aim)>=.2) || step === 3 && data.mate === true)) {

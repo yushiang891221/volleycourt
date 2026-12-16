@@ -591,6 +591,18 @@ export function createGameCore(S = {}) {
     reachState = { t: 0, fn, fired: false, opt };
   }
   function updateWind(...a) { return S.updateWind ? S.updateWind(...a) : undefined; }
+  function vbServeAim() {
+    let court = null, sg = 1, lx = 0, lz = 0;
+    for (const c of vbNetCourts()) { const [x, z] = toLocalOf(c, walk.x, walk.z); if (Math.abs(x) > 14 || Math.abs(z) > 7) continue; court = c; sg = Math.sign(x) || 1; lx = x; lz = z; break; }
+    if (!court) return null;
+    const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), [ax, az] = toLocalOf(court, walk.x + fx, walk.z + fz), dlx = ax - lx, dlz = az - lz;
+    if (dlx * -sg < 0.05) return null;   // 沒有面向對面
+    // 深淺：電腦用滑鼠滾輪（每格 25 cm）、手機按住「扣」上下拖，離網 2.5～9.6 m
+    const depth = VB.aimDepth ?? 6, k = (-sg * depth - lx) / dlx, tlz = lz + dlz * k, [tx, tz] = toWorldOf(court, -sg * depth, tlz);
+    // 球要從兩根標誌桿中間過網：直線路徑在網子那裡的位置超過 ±4.5 m＝從標誌桿外過網（犯規）
+    const kz = (0 - lx) / (-sg * depth - lx), netZ = lz + (tlz - lz) * kz, ant = Math.abs(netZ) > 4.5 - BALL_R;
+    return { court, sg, tx, tz, depth, tlz, ant, inside: depth <= 9 && Math.abs(tlz) <= 4.5 && !ant };
+  }
   function serveVel(p, tx, tz, spd, g, court, sg, margin = 0.12) {
     const V = (T) => new THREE.Vector3((tx - p.x) / T, (BALL_R - p.y) / T + 0.5 * g * T, (tz - p.z) / T);
     // 球速最慢的那條拋物線（Tmin）；要求的球速比它快，就在 Tmin 左邊（比較平、比較快）找剛好的
@@ -2953,7 +2965,8 @@ export function createGameCore(S = {}) {
     el.style.transform = `translate(-50%,-50%) translate(${(Math.cos(a) * r * 1.4).toFixed(0)}px,${(-Math.sin(a) * r).toFixed(0)}px) rotate(${(-a * 180 / Math.PI).toFixed(0)}deg)`;
   }
   const TUT_ATK_START = 3.2;
-  const TUT_DEMO_OF = { recv: { 1: 'bump', 2: 'bump' }, set: { 0: 'set', 1: 'set', 2: 'set', 3: 'set' }, atk: { 0: 'atk', 1: 'atk', 2: 'atk', 3: 'atk' }, serve: { 0: 'serve', 2: 'serve' }, block: { 0: 'block', 1: 'block' } };
+  const TUT_DEMO_OF = { recv: { 1: 'bump', 2: 'bump', 3: 'dive' }, set: { 0: 'set', 1: 'set', 2: 'set', 3: 'set', 4: 'dump' },   // 12-16 補撲救、第二球吊過網的示範
+    atk: { 0: 'atk', 1: 'atk', 2: 'atk', 3: 'atk' }, serve: { 1: 'serve', 2: 'serve', 3: 'serve' }, block: { 0: 'block', 1: 'block' } };
   const TUT_GHOST_MAT = new THREE.MeshBasicMaterial({ color: 0x7FE8FF, transparent: true, opacity: 0.45, depthWrite: false });
   function tutGhost(av) { av.g.traverse((m) => { if (m.isMesh && m.material !== TUT_GHOST_MAT) { m.material = TUT_GHOST_MAT; m.castShadow = false; } }); }
   function tutPressBtn(act) {
@@ -3063,7 +3076,10 @@ export function createGameCore(S = {}) {
       if(!needed)return;
       const recv=this.id==='recv',z=recv?-1.2*this.sg:[-2.4,0,2.4][(this.rep||0)%3]*this.sg;
       this.zone={p:this.world(recv?1.8:this.id==='atk' && this.index===3?-2:-6,z),r:recv?1.8:2};
-      if(!this.zoneMesh){this.zoneMesh=this.circle(this.zone.p,0x65dfff);this.zoneMesh.scale.set(this.zone.r/.8, this.zone.r/.8,1);}
+      // 12-16 發球教學每一步目標不一樣（以前一律離網 6 m＝預設落點，不用調就過）：①瞄準先近後遠 ②站發深角 ③跳發另一邊 ④跳飄網前
+      if(this.id==='serve'){const T=this.index===0?((this.rep||0)?[-7.9,-2.4,1.1]:[-3.5,2.4,1.1]):[null,[-7,2.2,2],[-6.8,-2.2,2],[-3.8,0,2]][this.index];this.zone={p:this.world(T[0],T[1]*this.sg),r:T[2]};}
+      if(!this.zoneMesh)this.zoneMesh=this.circle(this.zone.p,0x65dfff);
+      this.zoneMesh.scale.set(this.zone.r/.8, this.zone.r/.8,1);
       this.zoneMesh.position.set(this.zone.p.x,.045,this.zone.p.z);
     },
     avatar(p) {
@@ -3253,6 +3269,20 @@ export function createGameCore(S = {}) {
         arcTo(tc, C, aim(C, Z, 1.35), 1.35);
         P.poses = [[0, index >= 2 ? 'crouch' : 'ready'], [tc - 0.4, 'bump'], [tc, 'bumpHit'], [tc + 0.55, 'ready']];
         P.press = [[tc - 0.4, tc, 'bump']]; P.dur = tc + 1.35 / ts + 0.3;
+      } else if (key === 'dive') {   // 12-16 撲救：教練打到身旁約 3 m 的低球 → 示範員蹲低起步、衝過去魚躍，手在地板上把球托起來送到舉球區
+        const st = W(5, 0), C = W(5.3, 2.9 * sg, 0.3), p0 = W(-4, 0, 1.6), tc = arcTo(t, p0, aim(p0, C, 1.25), 1.25), Z = W(1.8, -1.2 * sg, 1.7);
+        arcTo(tc, C, aim(C, Z, 1.5), 1.5);
+        P.face = faceTo(st, C); P.at = st; const dir = dirOf(P.face), end = flat(C.clone()).addScaledVector(dir, -0.75), mid = st.clone().lerp(end, 0.45);
+        P.path = [[0, st], [tc - 0.7, st], [tc - 0.3, mid], [tc, end], [tc + 1.1, end]];
+        P.poses = [[0, 'ready'], [tc - 0.7, 'crouch'], [tc - 0.3, 'dive'], [tc + 0.45, 'down'], [tc + 1.1, 'ready']];
+        P.press = [[tc - 0.35, tc, 'bump']]; P.dur = tc + 1.5 / ts + 0.4;
+      } else if (key === 'dump') {   // 12-16 舉球員第二球吊：教練傳到舉球位置 2.6 m → 示範員輕跳、雙手一推，球擦網過去落在對面三米線附近
+        const me = W(1.45, this.setZ || 0, 2.6), c0 = W(5.2, 0.6 * sg, 1.55), tc = arcTo(t, c0, aim(c0, me, 1.25), 1.25), D = W(-3, (this.setZ || 0) - 1.5 * sg, BALL_R);
+        arcTo(tc, me, aim(me, D, 0.9), 0.9);
+        P.face = toNet; P.at = flat(me.clone().addScaledVector(fwdNet, -0.25));
+        P.jump = [tc - 0.3, tc + 0.35, 0.45];
+        P.poses = [[0, 'ready'], [tc - 0.6, 'setReady'], [tc - 0.3, 'airUp'], [tc - 0.05, 'setPush'], [tc + 0.5, 'idle']];
+        P.press = [[tc - 0.3, tc, 'spike']]; P.dur = tc + 0.9 / ts + 0.4;
       } else if (key === 'set') {   // 舉球：教練傳到舉球位置 2.6 m 高 → 照黃色虛線舉到黃圈（背舉＝背對目標）
         const r = this.routeR || [1, 'high'], me = W(1.45, this.setZ || 0, 2.6), [flx, flz] = toLocalOf(this.court, me.x, me.z);
         const sp = vbSpot({ c: this.court, lx: sg }, r[0], flx, flz, r[1]), [tx, tz] = toWorldOf(this.court, sp.lx, sp.lz), Q = V3(tx, sp.y, tz), back = r[0] === 3;
@@ -3272,7 +3302,7 @@ export function createGameCore(S = {}) {
         P.poses = [[0, 'ready'], [tRun, 'approach'], [tTake - 0.06, 'swUp'], [tTake + 0.05, 'bowOpen'], [tTake + 0.14, 'airUp'], [tc - 0.2, 'spikeHit'], [tc + 0.3, 'spikeFollow'], [tc + 0.6, 'ready']];   /* 提早揮：手要先舉到最高 */
         P.press = [[tRun, tTake, 'spike'], [tTake + 0.2, tc, 'spike']]; P.dur = tc + T / ts + 0.5;
       } else if (key === 'serve') {   // 發球：端線後；站發拋到 3.3 m 落到頭上前方擊球，跳發往前高拋、助跑起跳在空中打；球過網落進藍區
-        const zone = W(-6, -2.4 * sg, BALL_R), jump = index === 2, st0 = W(jump ? 11.3 : 10, 0); P.face = toNet; P.at = st0;
+        const zone = this.zone ? V3(this.zone.p.x, BALL_R, this.zone.p.z) : W(-6, -2.4 * sg, BALL_R), jump = index >= 2,   /* 12-16：打進這一步的藍圈；跳飄也示範跳起來打 */ st0 = W(jump ? 11.3 : 10, 0); P.face = toNet; P.at = st0;
         const h0 = st0.clone().addScaledVector(fwdNet, 0.42); h0.y = jump ? 1.3 : 1.55;
         arcTo(0, h0, null, t + 0.3);
         let C, tc;
@@ -3308,7 +3338,8 @@ export function createGameCore(S = {}) {
       const av = makeAvatar('#5FD8FF', practiceLook(7, myChar()));
       tutGhost(av);
       av.g.position.copy(P.at); av.g.rotation.y = P.face; scene.add(av.g);
-      const tag = document.createElement('div'); tag.textContent = '示範'; tag.style.cssText = 'font:900 20px/1 sans-serif;color:#0B1B3A;background:#7FE8FF;padding:4px 10px;border-radius:6px;border:2px solid #fff;box-shadow:0 0 12px #7FE8FF;pointer-events:none';
+      const seen = this.demoSeen || (this.demoSeen = new Set()), slow = !seen.has(id + index) ? 0.5 : 1; seen.add(id + index);   // 12-16 第一次看用半速（再按 💡 是正常速度）
+      const tag = document.createElement('div'); tag.textContent = slow < 1 ? '示範・慢動作' : '示範'; tag.style.cssText = 'font:900 20px/1 sans-serif;color:#0B1B3A;background:#7FE8FF;padding:4px 10px;border-radius:6px;border:2px solid #fff;box-shadow:0 0 12px #7FE8FF;pointer-events:none';
       const lab = new CSS2DObject(tag); lab.position.set(0, 2.15, 0); av.g.add(lab);
       const ball = newBallMesh(); scene.add(ball); ball.visible = false;
       if (this.held) { this.held.removeFromParent(); if (walk.hold === this.held) walk.hold = null; this.held = null; hands.visible = false; }   // 發球：示範時手上先不拿球（會擋住畫面），示範完才給（frame 的 give）
@@ -3318,13 +3349,13 @@ export function createGameCore(S = {}) {
       const w = this.world(wx, wz), look = P.at.clone().addScaledVector(new THREE.Vector3(Math.sin(P.face), 0, Math.cos(P.face)), 2);
       walk.x = w.x; walk.z = w.z; walk.vel = [0, 0]; walk.target = null; walk.turn = null; walk.yaw = Math.atan2(w.x - look.x, w.z - look.z); walk.pitch = -0.08;
       camera.position.set(w.x, EYE, w.z); camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ');
-      this.demoS = { P, av, ball, t0: performance.now() };
-      this.next = Math.max(this.next === Infinity ? 0 : this.next, performance.now() + P.dur * 1000 + 900);
-      return P.dur;
+      this.demoS = { P, av, ball, t0: performance.now(), k: slow };
+      this.next = Math.max(this.next === Infinity ? 0 : this.next, performance.now() + (P.dur / slow) * 1000 + 900);
+      return P.dur / slow;
     },
     demoFrame() {
       const S = this.demoS; if (!S) return;
-      const t = (performance.now() - S.t0) / 1000, P = S.P, ts = VB.ts || 1;
+      const t = ((performance.now() - S.t0) / 1000) * (S.k || 1), P = S.P, ts = VB.ts || 1;
       if (t > P.dur || !walk.on) { this.demoEnd(true); return; }
       tutGhost(S.av);   // 外觀貼圖晚到會換掉材質：每格補回發光殘影
       let sp = 0;
@@ -3531,7 +3562,12 @@ export function createGameCore(S = {}) {
         const inside=!this.zone || (this.id==='recv'?pending?.zoneReached:floor && Math.hypot(floor[0]-this.zone.p.x,floor[1]-this.zone.p.z)<=this.zone.r);
         if(this.afterLanding){const finish=this.afterLanding;this.afterLanding=null;finish();}
         else if(pending && inside)window.VBTutorial.emit(pending.name,pending.data);
-        else if(!this.failed){this.failed=true;window.VBTutorial.emit('feedMiss',pending && this.zone?{reason:this.id==='recv'?'球沒有進入藍色舉球區。面向目標、站穩再接；重扣要蹲低卸力。':'落點未進入藍色區域，調整方向再試一次。'}:{});}
+        else if(!this.failed){this.failed=true;window.VBTutorial.emit('feedMiss',pending && this.zone?{reason:this.id==='recv'?'球沒有進入藍色舉球區。面向目標、站穩再接；重扣要蹲低卸力。':this.id==='serve'?'落點沒進藍圈：發之前先把落點圈對準藍圈（轉頭＝方向，'+(coarse()?'右半邊上下拖':'滾輪')+'＝遠近）。':'落點未進入藍色區域，調整方向再試一次。'}:{});}
+      }
+      if (this.id === 'serve' && this.index === 0 && this.zone) {   // 12-16 瞄準：拿著球，把落點圈移進藍圈停 0.5 秒（不用發）
+        const a = walk.hold ? vbServeAim() : null, ok = !!a && Math.hypot(a.tx - this.zone.p.x, a.tz - this.zone.p.z) <= this.zone.r * 0.8;
+        this.aimT = ok ? (this.aimT || 0) + Math.min(0.1, (now - (this.aimF || now)) / 1000) : 0; this.aimF = now;
+        if (this.aimT >= 0.5) { this.aimT = 0; window.VBTutorial.emit('aim'); }
       }
       if (this.id === 'serve') {
         if (!this.pending && !walk.hold && !walk.serve && !walk.jserve && this.next === Infinity) this.next = now + 1500;
