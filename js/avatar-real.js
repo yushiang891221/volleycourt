@@ -366,6 +366,39 @@ function diveBump(R, root, w, D, av, fy, bf = 1, F0 = null, sgn = 0) {
       if (wpos(lo === hd ? B['hand_' + x] : B['lowerarm_' + x]).y < lo.y) { ua.quaternion.copy(q0); rotWorld(ua, ax, -a); root.updateMatrixWorld(true); }
     }
   }
+  diveArmClear(R, root, R.ds || 1, fy, w);
+}
+// 12-16 使用者「電腦撲救很多格手穿過身體」：量到側撲弓箭步胸口壓在大腿上、碰球點離肩膀只有 30 cm（球在頭上、身體旁邊）時，
+//   平台對準球 → 兩手臂被轉進胸口／大腿裡（正面看整個人沒有手）。→ 手肘、前臂、手插進身體（髖到脖子）或大腿：兩手一起繞兩肩連線轉出來，
+//   前後各試，挑轉最少就不穿的那邊（都不行就挑穿最少的），也不讓手穿進地板；最多轉約 70 度
+const SG_A = new THREE.Vector3(), SG_B = new THREE.Vector3();
+const segDist = (p, a, b) => { const ab = SG_A.copy(b).sub(a), l2 = ab.lengthSq(), t = l2 > 1e-8 ? Math.max(0, Math.min(1, SG_B.copy(p).sub(a).dot(ab) / l2)) : 0; return p.distanceTo(SG_B.copy(a).addScaledVector(ab, t)); };
+function armPen(B, ds, fy) {
+  const pel = wpos(B.thigh_l).add(wpos(B.thigh_r)).multiplyScalar(0.5), nk = wpos(B.neck_01), th = ['l', 'r'].map(x => [wpos(B['thigh_' + x]), wpos(B['calf_' + x])]);
+  let s = 0;
+  for (const x of ['l', 'r']) {
+    const e = wpos(B['lowerarm_' + x]), h = wpos(B['hand_' + x]);
+    for (const p of [e, e.clone().lerp(h, 0.5), h]) {
+      s += Math.max(0, 0.13 * ds - segDist(p, pel, nk));
+      for (const [a, b] of th) s += Math.max(0, 0.085 * ds - segDist(p, a, b));
+      if (fy != null) s += Math.max(0, fy + 0.02 - p.y);
+    }
+  }
+  return s;
+}
+export const DIVE_CLEAR = { on: true };   // 量測、比較用：false＝不擋（舊的）
+function diveArmClear(R, root, ds, fy, w) {
+  const B = R.B; if (w < 0.05 || !DIVE_CLEAR.on) return;
+  const p0 = armPen(B, ds, fy); if (p0 < 0.01 * ds) return;
+  const ax = wpos(B.upperarm_l).sub(wpos(B.upperarm_r)).normalize(), ql = B.upperarm_l.quaternion.clone(), qr = B.upperarm_r.quaternion.clone();
+  const tryA = (a) => { B.upperarm_l.quaternion.copy(ql); B.upperarm_r.quaternion.copy(qr); if (a) { rotWorld(B.upperarm_l, ax, a); rotWorld(B.upperarm_r, ax, a); } root.updateMatrixWorld(true); return armPen(B, ds, fy); };
+  let best = 0, bp = p0;
+  for (let i = 1; i <= 12; i++) {
+    let hit = false;
+    for (const sg of [1, -1]) { const a = sg * i * 0.1, p = tryA(a); if (p < bp - 1e-4) { bp = p; best = a; } if (p < 0.004 * ds) hit = true; }
+    if (hit) break;
+  }
+  tryA(best * Math.min(1, w));
 }
 // 全身最低點的高度（世界座標）：身體各部位照粗細、頭、鞋底
 function lowest(R, ds, noArms = false) {   // noArms：手臂等一下會被換掉（撲救墊球平台），不算
@@ -1760,6 +1793,7 @@ export function driveReal(av, dt) {
   hi5OnHand(av, R, ds);
   spikeOnBall(av, R, dt, ds, gs, jy);   // 貼地、網子推開之後才伸手（之前伸好手，貼地把人往下移，手就離開球）
   bumpOnBall(av, R, dt);
+  if (av._db && (av._fa || 0) > 0.01) diveArmClear(R, root, ds, wpos(g).y + 0.022, 1);   // 12-16 撲救：墊球對準球（bumpOnBall）會把手臂再轉回胸口／大腿裡 → 最後再擋一次
   if (OBST) netPush(R, g, ds);   // 12-15：伸手、撲救、墊球把人帶回網子的話再推一次（推的是整個人，手還在網子上緣以上的不算）
   halfHips(B);
   // 6. 衣服下擺、項鍊的慣性
