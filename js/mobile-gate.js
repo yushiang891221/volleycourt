@@ -31,6 +31,30 @@
   // 12-07 省流量：電腦也要註冊（sw.js 把模型、貼圖、音樂存在玩家裝置，關掉網頁再開不用重新下載）
   if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
   if (!matchMedia('(pointer: coarse)').matches) return;
+  /* 12-18 使用者「其他所有操作介面的觸覺 feedback」（比賽動作鍵 3db84a5 那種）：大廳、遊戲裡所有按鈕按下去都震一下＋縮一點、變亮、白框。
+     安卓 navigator.vibrate；iPhone 沒有 → 點一個藏起來的 iOS 18「開關」（系統會輕震一下，iOS 17 以下沒反應也不會壞）。
+     比賽動作鍵（#vpad）、羽球鍵（data-rk）自己已經有，不重複；拉桿（range）不算 */
+  {
+    const ios = !navigator.vibrate && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+    let lb = null;
+    const buzz = () => {
+      if (navigator.vibrate) { try { navigator.vibrate(10); } catch (e) { /* ignore */ } return; }
+      if (!ios) return;
+      if (!lb) { lb = document.createElement('label'); const ip = document.createElement('input'); lb.setAttribute('aria-hidden', 'true'); lb.style.display = 'none'; ip.type = 'checkbox'; ip.setAttribute('switch', ''); lb.appendChild(ip); document.head.appendChild(lb); }
+      try { lb.click(); } catch (e) { /* ignore */ }
+    };
+    const st = document.createElement('style');
+    st.textContent = '.tap-on{scale:.93;filter:brightness(1.22);outline:3px solid rgba(255,255,255,.92)!important;outline-offset:2px;transition-duration:0s!important}';
+    document.head.appendChild(st);
+    const SEL = 'button, [role=button], a[href], summary, select, label, input[type=checkbox], input[type=radio]';
+    addEventListener('pointerdown', (e) => {
+      const b = e.target && e.target.closest ? e.target.closest(SEL) : null;
+      if (!b || b.disabled || b === lb || b.closest('#vpad, [data-rk]')) return;
+      buzz(); b.classList.add('tap-on');
+      const off = () => { b.classList.remove('tap-on'); removeEventListener('pointerup', off, true); removeEventListener('pointercancel', off, true); };
+      addEventListener('pointerup', off, true); addEventListener('pointercancel', off, true);
+    }, { capture: true, passive: true });
+  }
   const de = document.documentElement, me = document.currentScript, fitW = +(me && me.dataset.fit) || 0, fitH = +(me && me.dataset.fitH) || 560;
   de.classList.add('m-touch');
   const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), q = new URLSearchParams(location.search);
