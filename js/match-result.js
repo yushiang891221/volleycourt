@@ -230,7 +230,14 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
   const home = () => {
     if (returned) return; returned = true;
     try { localStorage.setItem('po.lobby.page', 'home'); sessionStorage.removeItem('vb.ranked'); } catch (_) {}
+    /* 12-18 使用者：「我先按離開按取消 或是按繼續 然後按取消 阿人都走光了我也沒辦法出去」：比賽頁離開前會跳瀏覽器「確定離開？」（09-replay.js beforeunload），
+       這裡是自己按的回大廳、比賽已經打完，不用再問；以前按了取消就停在這頁、按鈕都鎖住出不去 */
+    window.__leavingOk = true;
     location.href = window.VBLobby.home();
+    setTimeout(() => {   // 保險：萬一還是沒離開（瀏覽器擋下），一秒半後把「回大廳」叫回來，還能再按
+      if (document.visibilityState === 'hidden') return;
+      returned = false; const b = d.querySelector('[data-close]'); if (b) { b.hidden = false; b.textContent = '回大廳'; }
+    }, 1500);
   };
   // 積分賽：按鈕寫「回大廳」，按了才回（2026-11-20 使用者：打完跳出面板 → 可以先下載精華影片 → 自己按離開才回大廳；不自動倒數，不然影片還沒下載就被帶走）
   const btn = d.querySelector('[data-close]');
