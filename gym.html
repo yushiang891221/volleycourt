@@ -11110,11 +11110,16 @@ function realBumpSlide(av, p) {
 //   正在碰球、拿球、發球、撲救的人照樣每格算（手要對到球）；看精華重播照舊每格算。只影響畫面，比賽判定不看這些模型
 // 12-17 第二輪（使用者「不影響遊玩、玩家沒感覺的拿掉或降低」）：隔一格只在這支手機每秒超過 40 張時才做（遠處的人動作至少 30 張／秒，不會看起來一頓一頓）；
 //   手機已經因為卡降過畫質（gameLite ≥ 1），中距離（8 m 以上）也隔一格
-const RS_F = new THREE.Frustum(), RS_M = new THREE.Matrix4(), RS_S = new THREE.Sphere(); let rsN = 0, rsLast = 0, rsDt = 16;
+const RS_F = new THREE.Frustum(), RS_M = new THREE.Matrix4(), RS_S = new THREE.Sphere(); let rsN = 0, rsLast = 0, rsDt = 16, rsSlowPc = false;
 function realSync() {
   if (!REAL_ON) return; const now = performance.now();
-  const lod = PHONE_VIEW && !RP.on; let k = 0; rsN++; rsDt = rsDt * 0.9 + Math.min(100, now - (rsLast || now)) * 0.1; rsLast = now;   /* 最近每格大約幾 ms（平滑過） */
-  const far = 8, half = rsDt < 25;   /* 12-17 使用者「降熱度又提升 FPS」選「遠處球員動作隔格算」：手機一律 8 m 外隔一格（以前沒降畫質時 11 m）；人的位置每格照樣更新，只有手腳姿勢隔格 */
+  let k = 0; rsN++; rsDt = rsDt * 0.9 + Math.min(100, now - (rsLast || now)) * 0.1; rsLast = now;   /* 最近每格大約幾 ms（平滑過） */
+  /* 12-17 使用者問「電腦可以到多少 fps」→ 正式站電腦約四分之一只有 27～34 張，卡在處理器（每格遊戲自己算 20～29 ms）；
+     本機量：每格約一半花在這裡（12 個人的手腳，每格約 3 萬次矩陣運算，比畫整個畫面還多）→ 電腦慢的時候（平均一格超過 18 ms＝不到約 55 張）
+     也用手機那套：畫面外、8 m 外的人手腳隔格算（位置每格照樣更新）；回到 14 ms 以內就關掉。快的電腦完全不變 */
+  if (!PHONE_VIEW) { if (rsDt > 18) rsSlowPc = true; else if (rsDt < 14) rsSlowPc = false; }
+  const lod = (PHONE_VIEW || rsSlowPc) && !RP.on;
+  const far = 8, half = rsDt < (PHONE_VIEW ? 25 : 40);   /* 電腦 40：每秒 25 張以上才隔格（再慢的話遠處的人動作會太跳） */   /* 12-17 使用者「降熱度又提升 FPS」選「遠處球員動作隔格算」：手機一律 8 m 外隔一格（以前沒降畫質時 11 m）；人的位置每格照樣更新，只有手腳姿勢隔格 */
   if (lod) { camera.updateMatrixWorld(); RS_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); RS_F.setFromProjectionMatrix(RS_M); }
   for (const av of REAL_AVS) {
     let vis = true, o = av.g; for (; o; o = o.parent) { if (!o.visible) { vis = false; break; } if (o === scene) break; }
@@ -11123,7 +11128,7 @@ function realSync() {
     const fdt = Math.min(0.1, (now - (av._ft || now)) / 1000); av._ft = now; k++;
     if (lod && av.real && av._rt && !(av._tk || av._srvBall || av.real.bumpW > 0.05 || (av._db && av._dbw > 0.05) || (av._held && av._held.visible))) {
       const e = av.g.matrixWorld.elements; RS_S.center.set(e[12], e[13] + 1, e[14]); RS_S.radius = 3;
-      const step = !RS_F.intersectsSphere(RS_S) ? 6 : half && RS_S.center.distanceTo(camera.position) > far ? 2 : 1;
+      const step = !RS_F.intersectsSphere(RS_S) ? (renderer.shadowMap.enabled ? 2 : 6) /* 電腦有影子：畫面外的人影子可能在畫面裡，不能太久才動一次 */ : half && RS_S.center.distanceTo(camera.position) > far ? 2 : 1;
       if (step > 1 && (rsN + k) % step !== 0) { footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
     }
     const dt = Math.min(0.1, (now - (av._rt || now)) / 1000); av._rt = now;
