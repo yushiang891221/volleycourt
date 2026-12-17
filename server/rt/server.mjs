@@ -117,6 +117,12 @@ function roomJoin(ws, name, id, player, b = false) {
       if (m.t === 'srv-start') {   // B5：房主請伺服器開賽（伺服器當房主）
         const rk = rankedRooms.get(name);
         if (rk && rk.started) { hosts.get(name)?.receive('room-match-sync', {}, me.id); return; }
+        if (rk && rk.cancelled) return;
+        // 12-18 使用者「人都走光了…我就會被帶進一個2 VS 2全都是AI的賽局裡」（選「取消這場回大廳」）：再一起打一場，有一邊按了再打的人一個都沒進來
+        //   → 開打後他們由電腦代打，剩下的人變成自己打全電腦、還照算分（12-15～12-18 140 場有 11 場）→ 這場取消、不計分，進來的人回大廳
+        if (rk && rk.rematch) { const here = id => [...set].some(o => o.readyState === 1 && o.meta.id === id), n = rk.plan.count, side = [0, 1].map(t => rk.plan.picks.slice(t * n, (t + 1) * n).filter(Boolean));
+          if (side.some(ids => ids.length && !ids.some(here))) { rk.cancelled = true; rk.started = Date.now(); console.log('[積分]', name, '再一起打取消：有一邊沒人進來', JSON.stringify(side.map(ids => ids.filter(here).length + '/' + ids.length)));
+            cast(set, null, { k: 'm', t: 'rk-cancel', d: { why: '對面沒有進來，這場取消（不計分）' }, f: HOST_ID }); return; } }
         if (rk && m.d && typeof m.d === 'object') {   // 積分賽：座位、人數、AI 強度、規則一律用伺服器配好的，不信網頁送來的
           const pl = rk.plan, n = pl.count, planT = [pl.picks.slice(0, n), pl.picks.slice(n)];
           // 2026-11-20：積分賽可以選位置——網頁送來的座位，每一隊的真人都還在配對分好的那一隊、沒有重複，就照它（隊伍不能換）；不合規則才用配對時的座位
@@ -260,7 +266,7 @@ function againFinish(name, set, rk) {
   }));
   const all = teams.flat(), avg = all.reduce((v, p) => v + p.rating, 0) / all.length;
   let room = null;
-  try { room = openRankedRoom({ mode, n, teams, keys: [], lv: aiLevelFor(avg), ai: [n - teams[0].length, n - teams[1].length] }); } catch (e) { console.warn('[積分] 再一起打開房失敗', name, e && e.message); }
+  try { room = openRankedRoom({ mode, n, teams, keys: [], lv: aiLevelFor(avg), ai: [n - teams[0].length, n - teams[1].length], rematch: true }); } catch (e) { console.warn('[積分] 再一起打開房失敗', name, e && e.message); }
   console.log('[積分]', name, '再一起打一場', JSON.stringify({ yes: yes.map(x => x.length), ok: !!room }));
   for (const [t, ids] of yes.entries()) ids.forEach((id, i) => { const ws = wsOf(id), player = teams[t][i].player; if (ws) ws.send(JSON.stringify({ k: 'm', t: 'team-again-go', d: room ? { mode, rematch: room.forPlayer(player) } : { party: false, leader: false, mode, fail: 1 }, f: HOST_ID })); });
 }
@@ -299,7 +305,7 @@ function rankedActiveFor(ws) {
 const NUDGE_WAIT = 6000, NUDGE_MAX = 15 * 60e3;
 function rankedNudge(t = Date.now()) {
   for (const [code, rk] of rankedRooms) {
-    if (rk.result || t - rk.at < NUDGE_WAIT || t - rk.at > NUDGE_MAX) continue;
+    if (rk.result || rk.cancelled || t - rk.at < NUDGE_WAIT || t - rk.at > NUDGE_MAX) continue;   // cancelled：12-18 再一起打取消的不再拉人進去
     const h = hosts.get(code), run = !!(h?.running && h.g?.VM?.on);
     if (h?.forfeitBy || (run && h.g.VM.phase === 'over')) continue;
     const { ids, ...pub } = rk.plan, n = pub.count, mode = `${n}v${n}`;
@@ -685,7 +691,7 @@ function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ 
   for (let t = 0; t < 2; t++) { let j = 0; for (let k = 0; k < match.n; k++) { const slot = t * match.n + k; if (plan.picks[slot]) continue; const b = bots[t][j++], mode = match.mode, rating = botInfo.get(b.id).rating, placed = b.r[mode]?.games || 0; plan.roster[slot] = { bid: b.id, /* 12-14：載入畫面、選位時先做好的電腦球員，外觀照帳號（跟進場後一樣） */ name: b.name, title: `電腦球員・${STYLES[cardFor(b.id).style].name}`, rating, placed, tier: placed >= PLACEMENT_GAMES ? tierOf(rating) : null, bot: true }; } }
   console.log('[配對] AI 名單', match.mode, JSON.stringify(bots.map(team => team.map(b => ({ id: b.id, name: b.name })))));
   const hum = match.teams.flat(), hAll = hum.length ? hum.reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 500), 0) / hum.length : 500;
-  rankedRooms.set(code, { ...(extra?.cup ? { cup: extra.cup } : {}), speed: rankedSpeed(hAll), bots, botInfo, botRk, plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0 });
+  rankedRooms.set(code, { ...(extra?.cup ? { cup: extra.cup } : {}), speed: rankedSpeed(hAll), bots, botInfo, botRk, plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0, ...(match.rematch ? { rematch: true } : {}) });
   L.data.rooms.push({ no: L.data.next++, name: `積分賽 ${match.mode}`, mode: match.mode, code, salt: '', passwordHash: '', count: match.teams.flat().length, status: 'waiting', host: '', hostToken: '', hostPlayer: '', hostName: '', latency: null, lastBeat: now, hidden: true, ranked: true, members: [] });
   L.save();
   console.log('[配對]', match.mode, code, JSON.stringify({ humans: match.teams.map(t => t.length), lv: match.lv }));
