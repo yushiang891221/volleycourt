@@ -31,6 +31,9 @@ await preloadAvatars(); // 首次建立玩家／AI 之前等待；失敗由模�
 const REAL_ON = new URLSearchParams(location.search).get('real') !== '0' && await preloadReal();
 if (REAL_ON) { try { await preloadHeadsFor(decodeLook(myLookCode())); } catch {} }   // 自己的頭在載入畫面就下載好，進場不會先看到沒有頭的身體
 const REAL_AVS = new Set();
+/* 12-17 使用者「讓手機不燙、fps 穩定 50～60」：比賽中每一格有十幾個提示（接球圈、按鍵提示、倒數、轉螢幕、找球箭頭…）把 hidden 設成一樣的值，
+   瀏覽器每次都要重算這些元素的樣式 → 值一樣就不寫（畫面完全不變） */
+try { const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden'); if (d && d.get && d.set) Object.defineProperty(HTMLElement.prototype, 'hidden', { configurable: true, enumerable: d.enumerable, get: d.get, set(v) { if (typeof v === 'boolean' && d.get.call(this) === v) return; d.set.call(this, v); } }); } catch (e) { /* 舊瀏覽器：照原本 */ }
 const LOBBY_MODE = new URLSearchParams(location.search).get('lobby') === '1';   // 大廳背景的球館（18-lobby-mode.js）
 const GAME_ONLY = true; // Fixed venue; editor code remains isolated from gameplay.
 const CREATOR_SHOT = new URLSearchParams(location.search).get('shot') === 'creator';

@@ -1754,6 +1754,9 @@ await preloadAvatars(); // 首次建立玩家／AI 之前等待；失敗由模�
 const REAL_ON = new URLSearchParams(location.search).get('real') !== '0' && await preloadReal();
 if (REAL_ON) { try { await preloadHeadsFor(decodeLook(myLookCode())); } catch {} }   // 自己的頭在載入畫面就下載好，進場不會先看到沒有頭的身體
 const REAL_AVS = new Set();
+/* 12-17 使用者「讓手機不燙、fps 穩定 50～60」：比賽中每一格有十幾個提示（接球圈、按鍵提示、倒數、轉螢幕、找球箭頭…）把 hidden 設成一樣的值，
+   瀏覽器每次都要重算這些元素的樣式 → 值一樣就不寫（畫面完全不變） */
+try { const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden'); if (d && d.get && d.set) Object.defineProperty(HTMLElement.prototype, 'hidden', { configurable: true, enumerable: d.enumerable, get: d.get, set(v) { if (typeof v === 'boolean' && d.get.call(this) === v) return; d.set.call(this, v); } }); } catch (e) { /* 舊瀏覽器：照原本 */ }
 const LOBBY_MODE = new URLSearchParams(location.search).get('lobby') === '1';   // 大廳背景的球館（18-lobby-mode.js）
 const GAME_ONLY = true; // Fixed venue; editor code remains isolated from gameplay.
 const CREATOR_SHOT = new URLSearchParams(location.search).get('shot') === 'creator';
@@ -8826,7 +8829,7 @@ function updateFocus() {
   const btn = $('wk-act'); btn.hidden = !t; if (t) $('wk-act-t').textContent = t;
   const cartButton = $('wk-cart');
   cartButton.hidden = !freeCartMode() || (!draggedCart && (walk.focus?.it?.type !== 'ballcart' || walk.hold));
-  cartButton.textContent = draggedCart ? '放下球車（G）' : '拖動球車（G）';
+  { const t = draggedCart ? '放下球車（G）' : '拖動球車（G）'; if (cartButton.textContent !== t) cartButton.textContent = t; }   /* 12-17 一樣就不重寫 */
   $('wk-cross').classList.toggle('on', !!walk.focus);
 }
 function doInteract(tg) {
@@ -17829,7 +17832,7 @@ function staTick(dt) {
   }
   if (STA.lock && STA.v >= 0.25) STA.lock = false;
   if (!el) return;
-  const staminaLabel=el.querySelector('b');if(staminaLabel)staminaLabel.textContent='體力 '+Math.round(STA.v*100)+'%';
+  const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==st)staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
   el.hidden = false; el.style.setProperty('--v', STA.v.toFixed(3)); const k = STA.lock ? 'lock' : STA.v < 0.3 ? 'low' : ''; if (el.dataset.k !== k) el.dataset.k = k;
 }
 const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };   /* 12-16 晚使用者「固定都70%就好」：80→70 */   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
@@ -20364,7 +20367,7 @@ function vbKeyCue(cue, touch) {
     else if (k === 'set') { if (!rows.length) rows.push([kn('sf'), vmThird() ? '按住送過網' : '按住正舉'], ...(vmThird() ? [] : [[kn('oh'), '按住背舉']])); if (net) rows.push(['Right', '吊球']); }
     else if (k === 'block') rows.push([kn('b'), '攔網']);
   }
-  if (!rows.length) { el.hidden = true; el.dataset.k = ''; return null; }
+  if (!rows.length) { el.hidden = true; if (el.dataset.k) el.dataset.k = ''; return null; }   /* 12-17 一樣就不寫 */
   const id = rows.map((r) => r.join('|')).join(',');
   if (el.dataset.k !== id) {   // 換成別的提示才重畫（順便重播彈出動畫）
     el.dataset.k = id;
