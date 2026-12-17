@@ -4,7 +4,7 @@
   const box = document.querySelector('#c-cup .body'); if (!box) return;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const when = (iso) => new Date(iso).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
-  const ST = { open: '報名中', teams: '已分隊', playing: '比賽中', done: '結束', cancelled: '已取消' };
+  const ST = { draft: '籌備中', open: '報名中', drawn: '已抽籤', playing: '比賽中', done: '結束', cancelled: '已取消' };
   const post = async (body) => {
     const r = await fetch('/api/ops', { method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Ops-Req': '1' }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({ error: r.status === 403 ? '登入過期，請重新整理' : '送不出去' }));
@@ -19,17 +19,16 @@
     <div class="cup-row"><label>每局<select name="score_to"><option>25</option><option>21</option><option>15</option></select></label>
       <label>局數<select name="best_of"><option value="3">三局兩勝</option><option value="1">一局</option><option value="5">五局三勝</option></select></label></div>
     <div class="cup-row"><label>等級下限<input name="min_lv" type="number" min="1" max="100" value="5"></label>
-      <label>名額<input name="max_entries" type="number" min="2" max="64" value="16"></label></div>
-    <div class="cup-row"><label>最少報到<input name="min_humans" type="number" min="2" max="12" value="4"></label>
+      <label>最多幾隊<select name="max_teams"><option>8</option><option>4</option><option>16</option></select></label></div>
+    <div class="cup-row"><label>每隊至少報到<input name="min_humans" type="number" min="1" max="6" value="3"></label>
       <label>提前報到（分）<input name="checkin_min" type="number" min="10" max="180" value="30"></label></div>
     <label>冠軍稱號<input name="title" maxlength="12" placeholder="不填＝名稱＋冠軍"></label>
     <button type="submit">開比賽</button><p class="say-msg" hidden></p>
-    <p class="mute">報到截止＝開賽前 5 分鐘；報到不到「最少報到」人數會自動取消。報到超過 12 人，照報名先後取前 12 人，其他是候補。缺的位置電腦補。</p></form>`;
+    <p class="mute">玩家點 A、B、C… 隊加入，一隊最多 6 人。報到截止＝開賽前 5 分鐘：報到人數不到「每隊至少報到」的隊棄權，其他隊抽籤排賽程（單淘汰），不到 2 隊自動取消。缺的位置電腦補。</p></form>`;
   function draw(list) {
     const rows = (list || []).map((c) => `<li><div class="msg"><span class="tag ${c.status === 'open' || c.status === 'playing' ? 'main' : ''}">${ST[c.status] || esc(c.status)}</span><b>${esc(c.name)}</b>　${when(c.starts_at)}</div>
-      <div class="meta">報名 ${c.n}/${c.max_entries}・報到 ${c.checked}・${c.score_to} 分 ${c.best_of} 局・Lv${c.min_lv}・稱號「${esc(c.title)}」${c.why ? '・' + esc(c.why) : ''}${c.result ? `・${c.result.win === 0 ? '橘隊' : '白隊'}贏` : ''}</div>
-      ${c.list?.length ? `<div class="meta">${c.list.map((x) => esc(x.name) + (x.side === 0 ? '（橘）' : x.side === 1 ? '（白）' : x.checked ? '（已報到）' : '')).join('、')}</div>` : ''}
-      ${['open', 'teams'].includes(c.status) ? `<button type="button" class="cup-cancel" data-id="${c.id}">取消這場</button>` : ''}</li>`).join('');
+      <div class="meta">${c.nteams}/${c.max_teams} 隊・${c.n} 人・${c.score_to} 分 ${c.best_of} 局・Lv${c.min_lv}・每隊至少 ${c.min_humans} 人・報名費 ${c.fee || 0}・稱號「${esc(c.title)}」${c.hosts?.length ? '・主辦 ' + c.hosts.map((h) => esc(h.name) + (h.ok ? '' : '（待同意）')).join('、') : '・官方'}${c.why ? '・' + esc(c.why) : ''}</div>
+      ${['draft', 'open', 'drawn'].includes(c.status) ? `<button type="button" class="cup-cancel" data-id="${c.id}">取消這場</button>` : ''}</li>`).join('');
     box.innerHTML = `<ul class="list">${rows || '<li class="mute">還沒有比賽</li>'}</ul><details${rows ? '' : ' open'}><summary>開新比賽</summary>${form}</details>`;
   }
   let busy = false;
@@ -51,7 +50,7 @@
     if (!(at > Date.now() + 10 * 60e3)) return show('開賽時間要在 10 分鐘以後', true);
     btn.disabled = true;
     try {
-      await post({ cup: { name: v.name, title: v.title, starts_at: at.toISOString(), score_to: +v.score_to, best_of: +v.best_of, min_lv: +v.min_lv, max_entries: +v.max_entries, min_humans: +v.min_humans, checkin_min: +v.checkin_min } });
+      await post({ cup: { name: v.name, title: v.title, starts_at: at.toISOString(), score_to: +v.score_to, best_of: +v.best_of, min_lv: +v.min_lv, max_teams: +v.max_teams, min_humans: +v.min_humans, checkin_min: +v.checkin_min } });
       show('比賽開好了：大廳上方會出現「比賽」'); setTimeout(load, 800);
     } catch (e) { show(e.message, true); } finally { btn.disabled = false; }
   });

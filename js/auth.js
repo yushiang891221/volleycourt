@@ -175,14 +175,21 @@ export function createAccountService(client) {
       if (error) { const m = error.message || ''; throw Object.assign(new Error(error.code === 'PGRST202' ? '七天任務還沒開通' : m.includes('not yet') ? '這一天的任務還沒全部完成' : m.includes('locked') ? '你還沒有這顆球' : '讀取七天任務失敗，請稍後再試'), { notReady: error.code === 'PGRST202' }); }
       return data;
     },
-    async cup(op, id) {   // 12-17 辦比賽（supabase/058）：list 大廳比賽卡、join 報名、leave 退出、checkin 報到
+    async cup(op, id, arg) {   // 12-17 辦比賽（supabase/058）：list 比賽清單、get 一場、join 加入／換隊（arg＝隊伍）、leave 退出、checkin 報到、
+      //   host 發起辦比賽（arg＝表單）、yes／no 被邀請的主辦同意／拒絕、quit 主辦退出（整場取消、全退）
       await userId();
-      const fn = { join: 'cup_join', leave: 'cup_leave', checkin: 'cup_checkin' }[op] || 'cup_list';
-      const { data, error } = await client.rpc(fn, fn === 'cup_list' ? {} : { p_id: id });
+      const R = { get: ['cup_get', { p_id: id, p_ver: arg ?? null }], join: ['cup_join', { p_id: id, p_team: arg }], leave: ['cup_leave', { p_id: id }], checkin: ['cup_checkin', { p_id: id }],
+        host: ['cup_host', { p: arg }], yes: ['cup_host_answer', { p_id: id, p_yes: true }], no: ['cup_host_answer', { p_id: id, p_yes: false }], quit: ['cup_host_quit', { p_id: id }] }[op] || ['cup_list', {}];
+      const { data, error } = await client.rpc(R[0], R[1]);
       if (error) {
-        const m = error.message || '';
-        throw Object.assign(new Error(error.code === 'PGRST202' ? '比賽功能還沒開通' : m.includes('level too low') ? '等級不夠' : m.includes('cup full') ? '名額已滿' : m.includes('signup over') ? '報名已截止'
-          : m.includes('checkin not open') ? '還沒到報到時間' : m.includes('checkin over') ? '報到已截止' : m.includes('not joined') ? '你沒有報名' : m.includes('cup closed') || m.includes('cup locked') ? '已經不能報名或退出' : '比賽暫時連不上，請稍後再試'), { notReady: error.code === 'PGRST202' });
+        const m = error.message || '', who = (m.match(/: (.+)$/) || [])[1] || '';
+        const say = error.code === 'PGRST202' ? '比賽功能還沒開通' : m.includes('host level too low') ? '10 等以上才能辦比賽' : m.includes('co-host level too low') ? `${who} 還沒 10 等`
+          : m.includes('co-host not found') ? `找不到「${who}」` : m.includes('need two co-hosts') ? '要再找兩位一起主辦' : m.includes('already hosting') ? '你已經在辦一場比賽了'
+          : m.includes('bad words') ? '名稱不能用' : m.includes('bad name') ? '比賽名稱 1～20 字、稱號最多 12 字' : m.includes('bad start') ? '開賽時間要在 15 分鐘後到 7 天內'
+          : m.includes('too fast') ? '太快了，等幾秒再試' : m.includes('too many changes') ? '這場報名、換隊、退出的次數用完了' : m.includes('not enough coins') ? '金幣不夠' : m.includes('level too low') ? '5 等以上才能參加' : m.includes('team full') ? '這隊已經 6 人了' : m.includes('signup over') ? '報名已截止'
+          : m.includes('checkin not open') ? '還沒到報到時間' : m.includes('checkin over') ? '報到已截止' : m.includes('not joined') ? '你沒有報名'
+          : m.includes('cup closed') || m.includes('cup locked') ? '現在不能這樣做' : m.includes('no cup') ? '找不到這場比賽' : '比賽暫時連不上，請稍後再試';
+        throw Object.assign(new Error(say), { notReady: error.code === 'PGRST202' });
       }
       return data;
     },

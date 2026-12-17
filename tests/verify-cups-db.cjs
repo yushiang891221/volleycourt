@@ -1,4 +1,4 @@
-// 12-17 辦比賽（supabase/058）：管理員開盃賽、玩家報名／退出／報到、伺服器分隊／記結果、冠軍拿稱號＋獎盃；玩家不能自己寫
+// 12-17 辦比賽（supabase/058）：管理員開盃賽、玩家加入 A/B/C… 隊／換隊／退出／報到、伺服器寫賽程表／記結果、冠軍隊拿稱號＋獎盃；玩家不能自己寫
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { makeDb } = require('./supabase-db.cjs');
 (async () => {
   const db = await makeDb(); if (!db) { console.log('SKIP 沒有 PGlite（cd server && npm install）'); return; }
@@ -8,55 +8,78 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
   for (let i = 0; i < 14; i++) P.push(await db.player('球員' + i, { exp: 3000 }));
   const low = await db.player('新手', { exp: 0 });
   const inMin = (m) => new Date(Date.now() + m * 60e3).toISOString();
+  const wait3 = () => db.query("update public.cup_moves set last_at = now() - interval '1 minute'");   // 測試裡不用真的等 3 秒
+  const join = async (u, id, t) => { await wait3(); return db.as(u, 'select public.cup_join($1, $2) as v', [id, t]); };
 
-  // 管理員開比賽：開賽前 40 分鐘，報到 30 分鐘前開放
-  const id = Number((await srv('select public.cup_save($1::jsonb) as id', [JSON.stringify({ name: '試辦盃', starts_at: inMin(40), title: '試辦盃冠軍', min_lv: 5, max_entries: 13 })]))[0].id);
+  // 管理員開比賽：開賽前 40 分鐘，報到 30 分鐘前開放，最多 3 隊
+  const id = Number((await srv('select public.cup_save($1::jsonb) as id', [JSON.stringify({ name: '試辦盃', starts_at: inMin(40), title: '試辦盃冠軍', min_lv: 5, max_teams: 3 })]))[0].id);
   assert.ok(id > 0, '開好比賽');
   await assert.rejects(db.as(P[0], 'select public.cup_save($1::jsonb)', ['{}']), /permission denied/, '玩家不能開比賽');
   await assert.rejects(srv('select public.cup_save($1::jsonb)', [JSON.stringify({ name: 'x', starts_at: inMin(-5), title: 'x' })]), /bad start/, '不能開過去的比賽');
 
   const list = async (u) => (await db.as(u, 'select public.cup_list() as l'))[0].l;
+  const get = async (u, cid = id) => (await db.as(u, 'select public.cup_get($1) as v', [cid]))[0].v;
   let L = await list(P[0]);
   assert.equal(L.length, 1); assert.equal(L[0].name, '試辦盃'); assert.equal(L[0].me, null, '還沒報名');
-  assert.equal(L[0].score_to, 25); assert.equal(L[0].best_of, 3);
+  assert.equal(L[0].score_to, 25); assert.equal(L[0].best_of, 3); assert.equal(L[0].max_teams, 3); assert.equal(L[0].min_humans, 3);
+  assert.equal(L[0].teams, undefined, '清單不帶名單（省流量）');
 
-  // 報名
-  await assert.rejects(db.as(low, 'select public.cup_join($1)', [id]), /level too low/, 'Lv1 不能報 Lv5 的比賽');
-  for (let i = 0; i < 13; i++) await db.as(P[i], 'select public.cup_join($1)', [id]);
-  await db.as(P[0], 'select public.cup_join($1)', [id]);   // 重複報名不出錯
-  await assert.rejects(db.as(P[13], 'select public.cup_join($1)', [id]), /cup full/, '滿 13 人就不能報');
-  L = await list(P[0]); assert.equal(L[0].n, 13); assert.equal(L[0].me.checked, false, '報名不等於報到');
-  await db.as(P[12], 'select public.cup_leave($1)', [id]);
+  // 加入隊伍：A 隊 6 人、B 隊 5 人、C 隊 2 人
+  await assert.rejects(join(low, id, 0), /level too low/, 'Lv1 不能報 Lv5 的比賽');
+  await assert.rejects(join(P[0], id, 3), /bad team/, '只有 A～C 隊');
+  for (let i = 0; i < 6; i++) await join(P[i], id, 0);
+  await join(P[0], id, 0);   // 重複加入同一隊不出錯
+  await assert.rejects(join(P[6], id, 0), /team full/, '一隊最多 6 人');
+  for (let i = 6; i < 11; i++) await join(P[i], id, 1);
+  await join(P[11], id, 2); await join(P[12], id, 2);
+  L = await list(P[0]); assert.equal(L[0].n, 13); assert.equal(L[0].nteams, 3); assert.deepEqual(L[0].me, { team: 0, checked: false }, '報名不等於報到');
+  let V = await get(P[0]);
+  assert.deepEqual(V.teams.map((t) => [t.t, t.names.length]), [[0, 6], [1, 5], [2, 2]], '每隊的人');
+  assert.equal(V.teams[0].names[0].me, true); assert.equal(V.teams[0].names[0].name, '球員0');
+  // 換隊：A 隊的球員5 換到 C 隊，A 隊空出位子
+  await join(P[5], id, 2);
+  V = await get(P[0]); assert.deepEqual(V.teams.map((t) => t.names.length), [5, 5, 3], '換隊');
+  await join(P[5], id, 0);
+  await wait3(); await db.as(P[12], 'select public.cup_leave($1)', [id]);
   assert.equal((await list(P[0]))[0].n, 12, '退出後少一人');
   await assert.rejects(db.as(P[0], 'select public.cup_checkin($1)', [id]), /checkin not open/, '報到時間還沒到');
-  await assert.rejects(db.as(P[0], "insert into public.cup_entries(cup_id, user_id, checked_at) values ($1, $2, now())", [id, P[13]]), /permission denied/, '玩家不能直接寫報名表');
+  await assert.rejects(db.as(P[0], "insert into public.cup_entries(cup_id, user_id, team, checked_at) values ($1, $2, 0, now())", [id, P[13]]), /permission denied/, '玩家不能直接寫報名表');
+  await assert.rejects(srv('select public.cup_save($1::jsonb)', [JSON.stringify({ id, name: '試辦盃', starts_at: inMin(40), max_teams: 2 })]), /teams in use/, 'C 隊有人就不能改成最多 2 隊');
 
   // 時間快轉到報到時間（開賽前 20 分鐘）
   await db.query("update public.cups set starts_at = now() + interval '20 minutes', signup_until = now() + interval '15 minutes' where id = $1", [id]);
   for (let i = 0; i < 11; i++) await db.as(P[i], 'select public.cup_checkin($1)', [id]);
   await assert.rejects(db.as(P[13], 'select public.cup_checkin($1)', [id]), /not joined/, '沒報名不能報到');
-  await db.as(P[13], 'select public.cup_join($1)', [id]);
-  assert.equal((await list(P[13]))[0].me.checked, true, '報到時間內報名直接算報到');
-  L = await list(P[0]); assert.equal(L[0].checked, 12);
+  await join(P[13], id, 2);
+  assert.equal((await list(P[13]))[0].me.checked, true, '報到時間內加入直接算報到');
+  await join(P[13], id, 1); assert.equal((await list(P[13]))[0].me.checked, true, '換隊保留報到');
 
-  // 伺服器讀名單、分隊
+  // 伺服器讀名單、寫賽程表
   const S = (await srv('select public.cup_server_list() as s'))[0].s;
-  assert.equal(S.length, 1); assert.equal(S[0].entries.length, 13); assert.equal(S[0].entries.filter((e) => e.checked).length, 12);
+  assert.equal(S.length, 1); assert.equal(S[0].entries, undefined, '清單不帶名單（省流量）');
+  const E = (await srv('select public.cup_server_entries($1) as e', [id]))[0].e;
+  assert.equal(E.length, 13); assert.equal(E.filter((e) => e.checked).length, 12); assert.equal(E.find((e) => e.u === P[13]).team, 1);
+  // 版本號：沒變就不重傳
+  const v0 = (await get(P[0])).ver;
+  assert.deepEqual(Object.keys((await db.as(P[0], 'select public.cup_get($1, $2) as v', [id, v0]))[0].v).sort(), ['id', 'now', 'same', 'ver'], '版本一樣只回一行');
+  await db.as(P[11], 'select public.cup_checkin($1)', [id]); await db.query('update public.cup_entries set checked_at = null where cup_id = $1 and user_id = $2', [id, P[11]]);
+  assert.ok((await get(P[0])).ver > v0, '有人報到版本就變');
   await assert.rejects(db.as(P[0], 'select public.cup_server_list()'), /permission denied/, '玩家不能讀伺服器名單');
-  const A = P.slice(0, 6), B = [...P.slice(6, 11), P[13]];
-  assert.equal((await srv('select public.cup_set_teams($1, $2::uuid[], $3::uuid[]) as ok', [id, A, B]))[0].ok, true);
-  assert.equal((await srv('select public.cup_set_teams($1, $2::uuid[], $3::uuid[]) as ok', [id, A, B]))[0].ok, false, '分過就不再分');
-  await assert.rejects(db.as(P[0], 'select public.cup_leave($1)', [id]), /cup locked/, '分隊後不能退出');
-  L = await list(P[0]); assert.equal(L[0].status, 'teams'); assert.equal(L[0].me.side, 0);
-  assert.equal(L[0].list.filter((x) => x.side === 1).length, 6, '名單看得到兩隊');
-  assert.equal((await list(P[11]))[0].me.side, null, '沒報到的人沒分到隊');
+  const br = { size: 2, out: [2], rounds: [[{ a: 0, b: 1, st: 'wait' }]] };
+  assert.equal((await srv('select public.cup_set_bracket($1, $2, $3::jsonb) as ok', [id, 'drawn', JSON.stringify(br)]))[0].ok, true);
+  await assert.rejects(db.as(P[0], 'select public.cup_leave($1)', [id]), /cup locked/, '抽籤後不能退出');
+  await assert.rejects(join(P[0], id, 1), /cup closed/, '抽籤後不能換隊');
+  V = await get(P[0]); assert.equal(V.status, 'drawn'); assert.deepEqual(V.bracket.out, [2], '看得到賽程表');
+  br.rounds[0][0].st = 'play';
+  assert.equal((await srv('select public.cup_set_bracket($1, $2, $3::jsonb) as ok', [id, 'playing', JSON.stringify(br)]))[0].ok, true);
+  assert.equal((await srv('select public.cup_set_bracket($1, $2, $3::jsonb) as ok', [id, 'drawn', JSON.stringify(br)]))[0].ok, false, '開打後不會退回抽籤');
 
-  assert.equal((await srv('select public.cup_set_playing($1, $2) as ok', [id, 'ROOMX']))[0].ok, true);
-  // 打完：白隊（b）贏，A 隊的球員5 沒上場
-  const played = [...A.slice(0, 5), ...B];
-  assert.equal((await srv('select public.cup_finish($1, 1::smallint, $2::jsonb, $3::uuid[]) as n', [id, '{"sets":[1,2]}', played]))[0].n, 11);
-  assert.equal((await srv('select public.cup_finish($1, 1::smallint, $2::jsonb, $3::uuid[]) as n', [id, '{}', played]))[0].n, 0, '同一場只記一次');
-  L = await list(P[0]); assert.equal(L[0].status, 'done'); assert.equal(L[0].result.win, 1);
+  // 決賽打完：B 隊贏；A 隊的球員5 沒上場
+  br.rounds[0][0] = { a: 0, b: 1, w: 1, st: 'done', sets: [1, 2] };
+  const first = [...P.slice(6, 11), P[13]], second = P.slice(0, 5);
+  assert.equal((await srv('select public.cup_finish($1, $2::jsonb, $3::uuid[], $4::uuid[]) as n', [id, JSON.stringify(br), first, second]))[0].n, 11);
+  assert.equal((await srv('select public.cup_finish($1, $2::jsonb, $3::uuid[], $4::uuid[]) as n', [id, JSON.stringify(br), first, second]))[0].n, 0, '同一場只記一次');
+  V = await get(P[0]); assert.equal(V.status, 'done'); assert.equal(V.bracket.rounds[0][0].w, 1);
   const ach = async (u) => (await db.query('select achievements from public.player_progress where user_id = $1', [u])).rows[0].achievements;
   assert.ok((await ach(P[13])).includes('cup' + id), '冠軍拿到稱號');
   assert.ok(!(await ach(P[0])).includes('cup' + id), '亞軍沒有稱號');
@@ -67,16 +90,95 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
   assert.deepEqual((await tro('球員13')).map((x) => [x.name, x.place]), [['試辦盃', 1]], '冠軍獎盃');
   assert.deepEqual((await tro('球員0')).map((x) => x.place), [2], '亞軍獎盃');
   assert.deepEqual(await tro('球員5'), [], '沒上場沒有獎盃');
-  assert.deepEqual(await tro('球員11'), [], '沒報到沒有獎盃');
+  assert.deepEqual(await tro('球員11'), [], '棄權的隊沒有獎盃');
 
   // 取消
   const id2 = Number((await srv('select public.cup_save($1::jsonb) as id', [JSON.stringify({ name: '第二場', starts_at: inMin(90) })]))[0].id);
-  await srv('select public.cup_cancel($1, $2)', [id2, '報到人數不夠']);
-  const c2 = (await list(P[0])).find((c) => c.id === id2); assert.equal(c2.status, 'cancelled'); assert.equal(c2.why, '報到人數不夠');
-  assert.equal((await list(P[0])).find((c) => c.id === id2).title, '第二場冠軍', '沒填稱號就用「盃名＋冠軍」');
+  await srv('select public.cup_cancel($1, $2)', [id2, '報到隊伍不夠']);
+  const c2 = (await list(P[0])).find((c) => c.id === id2); assert.equal(c2.status, 'cancelled'); assert.equal(c2.why, '報到隊伍不夠');
+  assert.equal(c2.title, '第二場冠軍', '沒填稱號就用「盃名＋冠軍」'); assert.equal(c2.max_teams, 8, '預設最多 8 隊');
   const adm = (await srv('select public.cup_admin_list() as l'))[0].l; assert.equal(adm.length, 2);
+
+  // ---------- 玩家辦比賽：三位主辦、開辦費、報名費 ----------
+  const coins = async (u) => (await db.query('select coins from public.player_progress where user_id = $1', [u])).rows[0].coins;
+  const H = [await db.player('主辦甲', { exp: 4500, coins: 2000 }), await db.player('主辦乙', { exp: 4500, coins: 500 }), await db.player('主辦丙', { exp: 4500, coins: 500 })];
+  const mid = await db.player('九等', { exp: 4000, coins: 5000 });
+  const Q = []; for (let i = 0; i < 8; i++) Q.push(await db.player('玩家' + i, { exp: 2000, coins: 300 }));
+  const host = (u, over = {}) => db.as(u, 'select public.cup_host($1::jsonb) as v', [JSON.stringify({ name: '朋友盃', starts_at: inMin(60), fee: 200, max_teams: 2, min_humans: 2, co: ['主辦乙', '主辦丙'], ...over })]);
+  await assert.rejects(host(mid, { co: ['主辦乙', '主辦丙'] }), /host level too low/, '9 等不能辦');
+  await assert.rejects(host(H[0], { co: ['主辦乙', '九等'] }), /co-host level too low/, '一起主辦的也要 10 等');
+  await assert.rejects(host(H[0], { co: ['主辦乙', '沒這人'] }), /co-host not found/);
+  await assert.rejects(host(H[0], { co: ['主辦乙', '主辦乙'] }), /co-host not found/, '不能同一人兩次');
+  await assert.rejects(host(H[0], { name: '幹你娘盃' }), /bad words/, '名字不能有髒話');
+  await assert.rejects(host(H[0], { starts_at: inMin(5) }), /bad start/, '至少 15 分鐘後');
+  let hv = (await host(H[0]))[0].v; const hid = hv.id;
+  assert.equal(hv.status, 'draft'); assert.equal(hv.host, 'lead'); assert.equal(await coins(H[0]), 2000 - 334, '發起人付 334');
+  assert.deepEqual(hv.hosts[0], { name: '主辦甲', ok: true, lead: true }, '發起人排第一'); assert.deepEqual(hv.hosts.slice(1).map((h) => h.name).sort(), ['主辦丙', '主辦乙'].sort()); assert.ok(hv.hosts.slice(1).every((h) => !h.ok));
+  await assert.rejects(host(H[0]), /already hosting/, '同時只能辦一場');
+  assert.ok(!(await list(Q[0])).some((c) => c.id === hid), '籌備中別人看不到');
+  assert.equal((await list(H[1])).find((c) => c.id === hid).host, 'ask', '被邀請的人看得到');
+  await assert.rejects(join(Q[0], hid, 0), /cup closed/, '籌備中不能報名');
+  await db.as(H[1], 'select public.cup_host_answer($1, true)', [hid]);
+  assert.equal(await coins(H[1]), 500 - 333); assert.equal((await get(H[0], hid)).status, 'draft', '還差一位');
+  hv = (await db.as(H[2], 'select public.cup_host_answer($1, true) as v', [hid]))[0].v;
+  assert.equal(hv.status, 'open', '三位都同意就公開'); assert.equal(hv.fee, 200);
+  // 報名費
+  await join(Q[0], hid, 0); assert.equal(await coins(Q[0]), 100, '加入付 200');
+  await join(Q[0], hid, 1); assert.equal(await coins(Q[0]), 100, '換隊不用再付');
+  await wait3(); await db.as(Q[0], 'select public.cup_leave($1)', [hid]); assert.equal(await coins(Q[0]), 300, '退出全退');
+  await db.query('update public.player_progress set coins = 100 where user_id = $1', [Q[7]]);
+  await assert.rejects(join(Q[7], hid, 0), /not enough coins/, '金幣不夠不能報');
+  for (let i = 0; i < 6; i++) await join(Q[i], hid, i < 3 ? 0 : 1);
+  // 主辦退出：整場取消、全部退
+  await db.as(H[1], 'select public.cup_host_quit($1)', [hid]);
+  assert.equal((await get(H[0], hid)).status, 'cancelled'); assert.equal((await get(H[0], hid)).why, '有主辦退出');
+  assert.deepEqual([await coins(H[0]), await coins(H[1]), await coins(H[2]), await coins(Q[0])], [2000, 500, 500, 300], '開辦費、報名費全退');
+  // 有人拒絕：取消、全退
+  const h2 = (await host(H[0], { name: '第二次' }))[0].v.id;
+  await db.as(H[2], 'select public.cup_host_answer($1, false)', [h2]);
+  assert.equal((await get(H[0], h2)).why, '有主辦拒絕'); assert.equal(await coins(H[0]), 2000);
+  // 辦成：抽籤時棄權隊有報到的退費、沒報到的不退；打完主辦平分（最多 3000）
+  const h3 = (await host(H[0], { name: '第三次' }))[0].v.id;
+  await db.as(H[1], 'select public.cup_host_answer($1, true)', [h3]); await db.as(H[2], 'select public.cup_host_answer($1, true)', [h3]);
+  for (let i = 0; i < 7; i++) await join(Q[i], h3, i < 3 ? 0 : i < 6 ? 1 : 1);
+  await db.query("update public.cups set starts_at = now() + interval '20 minutes', signup_until = now() + interval '15 minutes', max_teams = 3 where id = $1", [h3]);
+  await db.query('update public.cup_entries set team = 2 where cup_id = $1 and user_id = $2', [h3, Q[6]]);
+  for (let i = 0; i < 7; i++) if (i !== 5) await db.as(Q[i], 'select public.cup_checkin($1)', [h3]);
+  // C 隊（只有玩家6，報到了）棄權 → 退 200；B 隊的玩家5 沒報到 → 不退
+  await srv('select public.cup_set_bracket($1, $2, $3::jsonb)', [h3, 'drawn', JSON.stringify({ size: 2, out: [2], rounds: [[{ a: 0, b: 1, st: 'wait' }]] })]);
+  assert.equal(await coins(Q[6]), 300, '棄權隊有報到的人退費'); assert.equal(await coins(Q[5]), 100, '沒報到的不退');
+  const before = await Promise.all(H.map(coins));
+  await srv('select public.cup_finish($1, $2::jsonb, $3::uuid[], $4::uuid[])', [h3, JSON.stringify({ size: 2, out: [2], rounds: [[{ a: 0, b: 1, w: 0, st: 'done' }]] }), Q.slice(0, 3), Q.slice(3, 5)]);
+  const after = await Promise.all(H.map(coins));
+  assert.deepEqual(after.map((v, i) => v - before[i]), [400, 400, 400], '報名費 6×200＝1200 三位主辦平分');
+  assert.equal(await coins(Q[0]), 100, '冠軍沒拿到報名費（沒超過 3000）');
+  { // 報名費超過 3000：超過的給冠軍隊
+    await db.query('update public.player_progress set coins = 0 where user_id = any($1)', [H]);
+    const h4 = (await host(H[0], { name: '大獎盃' }).catch(() => null));
+    assert.equal(h4, null, '開辦費不夠');
+    await db.query('update public.player_progress set coins = 1000 where user_id = any($1)', [H]);
+    const id4 = (await host(H[0], { name: '大獎盃', fee: 500 }))[0].v.id;
+    await db.as(H[1], 'select public.cup_host_answer($1, true)', [id4]); await db.as(H[2], 'select public.cup_host_answer($1, true)', [id4]);
+    await db.query('update public.player_progress set coins = 1000 where user_id = any($1)', [Q]);
+    for (let i = 0; i < 8; i++) await join(Q[i], id4, i < 4 ? 0 : 1);   // 8×500＝4000
+    await db.query('update public.cups set status = $2 where id = $1', [id4, 'playing']);
+    const hb = await Promise.all(H.map(coins)), qb = await coins(Q[0]);
+    await srv('select public.cup_finish($1, $2::jsonb, $3::uuid[], $4::uuid[])', [id4, '{}', Q.slice(0, 4), Q.slice(4, 8)]);
+    assert.deepEqual((await Promise.all(H.map(coins))).map((v, i) => v - hb[i]), [1000, 1000, 1000], '主辦最多合計 3000');
+    assert.equal(await coins(Q[0]) - qb, 250, '超過的 1000 分給冠軍 4 人');
+  }
+
+  { // 防反覆報名：3 秒內不能再動、每場最多 12 次
+    const id5 = Number((await srv('select public.cup_save($1::jsonb) as id', [JSON.stringify({ name: '洗版盃', starts_at: inMin(90) })]))[0].id);
+    const u = Q[0];
+    await db.query('update public.player_progress set coins = 1000 where user_id = $1', [u]);
+    await db.as(u, 'select public.cup_join($1, 0)', [id5]);
+    await assert.rejects(db.as(u, 'select public.cup_join($1, 1)', [id5]), /too fast/, '3 秒內不能換隊');
+    for (let k = 1; k < 12; k++) { await wait3(); await db.as(u, k % 2 ? 'select public.cup_leave($1)' : 'select public.cup_join($1, 0)', [id5]); }
+    await wait3(); await assert.rejects(db.as(u, 'select public.cup_join($1, 1)', [id5]), /too many changes/, '一場最多 12 次');
+  }
 
   await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/058_cups.sql'), 'utf8'));
   assert.equal((await tro('球員13')).length, 1, '重跑 058 不會洗掉資料');
-  console.log('PASS 辦比賽資料表：開賽、報名限制、報到時間、分隊、結果只記一次、冠軍稱號＋獎盃、只有伺服器能寫');
+  console.log('PASS 辦比賽資料表：開賽、加入／換隊／一隊 6 人、報到時間、賽程表、結果只記一次、冠軍稱號＋獎盃、只有伺服器能寫、三位主辦、開辦費、報名費、退費、分錢');
 })().catch((e) => { console.error(e); process.exit(1); });

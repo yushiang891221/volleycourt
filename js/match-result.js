@@ -135,8 +135,10 @@ function whyHtml(r) {
 function renderRanked() {
   const d = document.getElementById('mr-panel'), r = rankedPending; if (!d || !r) return;
   let el = d.querySelector('.mr-ranked'); if (!el) { el = document.createElement('div'); el.className = 'mr-ranked'; d.querySelector('.mr-btns')?.before(el); }
-  if (r.cup) {   // 12-17 盃賽：不算積分，顯示冠軍（稱號）／亞軍
-    el.innerHTML = `<b>${esc(r.name || '盃賽')}</b> ${r.place === 1 ? `<span class="up">冠軍</span>${r.title ? `　獲得稱號「${esc(r.title)}」` : ''}` : '<strong>亞軍</strong>'}`
+  if (r.cup) {   // 12-17 盃賽：不算積分。決賽顯示冠軍（稱號）／亞軍；其他場顯示這輪贏輸、下一場是哪一輪
+    const tail = r.place === 1 ? `<span class="up">冠軍</span>${r.title ? `　獲得稱號「${esc(r.title)}」` : ''}` : r.place === 2 ? '<strong>亞軍</strong>'
+      : r.won ? `<span class="up">晉級</span>${r.next ? `　下一場${esc(r.next)}，回大廳等開打` : ''}` : '<strong>止步</strong>';
+    el.innerHTML = `<b>${esc(r.name || '盃賽')}</b> ${r.round ? esc(r.round) + ' ' : ''}${tail}`
       + (r.saved ? '' : '<span class="mr-why">結果稍後補記</span>');
     return;
   }

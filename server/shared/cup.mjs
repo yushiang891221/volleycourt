@@ -1,102 +1,198 @@
 // 12-17 辦比賽（盃賽）：台北伺服器這邊。資料在 Supabase（supabase/058_cups.sql），這裡只照時間推進：
-//   報到開放 → 提醒在線上、報了名還沒報到的人；開賽前 10 分鐘再提醒一次
-//   報到截止（開賽前 5 分鐘）→ 報到的人照報名先後取前 12 人、照 6 對 6 積分蛇形分成兩隊（其他是候補）；報到人數不到下限就取消
-//   開賽 → 伺服器自己開房（跟積分賽同一套：只有名單上的人進得去、伺服器當裁判、缺人電腦補、回來接回），把線上的人帶進場
-//   打完 → 記結果（冠軍稱號＋獎盃、亞軍獎盃），不算天梯積分
-// 伺服器重開也接得下去：狀態都在 Supabase，開賽中的盃賽房間不在記憶裡就重開一間（重開本來就只在沒人比賽時做）
-export const CLOSE_MIN = 5, REMIND_MIN = 10, MAX_PLAY = 12;
+//   籌備中（玩家辦、三位主辦還沒都同意）到了報到時間 → 取消
+//   報到開放 → 提醒在線上、加入了隊伍還沒報到的人；開賽前 10 分鐘再提醒一次
+//   報到截止（開賽前 5 分鐘）→ 每隊報到人數少於下限的棄權；其他隊抽籤排單淘汰賽程表（像春高：隊數不是 2 的次方，前面的籤輪空）
+//   開賽 → 第一輪每場各開一間房（跟積分賽同一套：只有名單上的人進得去、伺服器當裁判、缺人電腦補、回來接回），把線上的人帶進場
+//   一場打完 → 贏的隊進下一格；下一場兩隊都到了，等 1 分鐘（讓大家回大廳）就開 → 決賽打完：冠軍隊稱號＋獎盃、亞軍隊獎盃；不算天梯積分
+// 省流量（12-17 使用者「這感覺會是一個很大的資料量 要盡量壓低」）：平常只讀盃賽清單（不含名單）；附近沒有比賽 5 分鐘讀一次；
+//   名單只在提醒報到、抽籤、開房時讀（cup_server_entries），抽完籤名單就不會變，記在記憶裡
+// 伺服器重開也接得下去：賽程表存在 Supabase，比賽中的房間不在記憶裡就重開那一場（重開本來就只在沒人比賽時做）
+export const CLOSE_MIN = 5, REMIND_MIN = 10, NEXT_GAP = 60e3, LOST_MAX = 90 * 60e3, NO_SHOW = 10 * 60e3;
+export const letter = i => String.fromCharCode(65 + i);   // 0 → A
 
-// 蛇形分隊：分數高到低 A B B A A B B A…，兩隊實力最接近
-export function snakeTeams(list) {
-  const s = list.slice().sort((a, b) => (b.rating ?? 500) - (a.rating ?? 500)), T = [[], []];
-  s.forEach((p, i) => T[[0, 1, 1, 0][i % 4]].push(p));
-  return T;
+// 春高那種籤位：第 1 籤跟最後一籤同一區、前面的籤輪空時剛好分散在整張表（8 籤：1 8 4 5 2 7 3 6）
+export function seedOrder(size) {
+  let s = [1];
+  while (s.length < size) { const n = s.length * 2; s = s.flatMap(x => [x, n + 1 - x]); }
+  return s;
 }
 
-// 報到截止時：報到的人照報名先後取前 12 個上場，其他是候補
-export function pickPlayers(entries) {
-  const ok = entries.filter(e => e.checked).sort((a, b) => String(a.at).localeCompare(String(b.at)));
-  return { play: ok.slice(0, MAX_PLAY), bench: ok.slice(MAX_PLAY) };
+// 第幾輪叫什麼（r 從 0 算、共 R 輪）：最後一輪決賽、倒數第二準決賽、第一輪預賽、中間的複賽（最多 16 隊＝4 輪，複賽只有一輪）
+export function roundName(r, R) {
+  const k = R - 1 - r;
+  return k === 0 ? '決賽' : k === 1 ? '準決賽' : r === 0 ? '預賽' : '複賽';
 }
 
-// deps：rpc(函式, 參數) → 結果、ratingsOf(帳號[], '6v6') → Map、openRoom(cup, teams) → { code, forPlayer }、
-//   push(帳號, 訊息) 送給在線上的那個人、hasRoom(房號) 這台伺服器還有沒有那間、now()、log
+// 抽籤：teams＝能比賽的隊伍代號（0＝A）；rand 給測試換掉。輪空的那場直接算那隊贏
+export function drawBracket(teams, out = [], rand = Math.random) {
+  const T = teams.slice();
+  for (let i = T.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [T[i], T[j]] = [T[j], T[i]]; }
+  let size = 2; while (size < T.length) size *= 2;
+  const slot = seedOrder(size).map(seed => (seed <= T.length ? T[seed - 1] : null));
+  const rounds = [];
+  for (let n = size / 2, r = 0; n >= 1; n /= 2, r++) rounds.push(Array.from({ length: n }, (_, i) => (r ? { a: -1, b: -1, st: 'wait' } : { a: slot[i * 2], b: slot[i * 2 + 1], st: 'wait' })));
+  for (const m of rounds[0]) if (m.a == null || m.b == null) { m.w = m.a ?? m.b; m.st = 'bye'; }
+  advance({ rounds });
+  return { size, out: out.slice().sort((a, b) => a - b), rounds };
+}
+
+// 贏的隊往下一格送
+export function advance(br) {
+  for (let r = 0; r < br.rounds.length - 1; r++) br.rounds[r].forEach((m, i) => { if (m.w != null && m.w >= 0) br.rounds[r + 1][i >> 1][i & 1 ? 'b' : 'a'] = m.w; });
+  return br;
+}
+
+// 報到截止：每隊報到的人；夠人數的隊抽籤、不夠的棄權
+export function closeSignup(c, rand, entries = c.entries || []) {
+  const by = new Map();
+  for (const e of entries) { if (!by.has(e.team)) by.set(e.team, []); if (e.checked) by.get(e.team).push(e); }
+  const ok = [], out = [];
+  for (const [t, list] of [...by].sort((a, b) => a[0] - b[0])) (list.length >= (c.min_humans || 1) ? ok : out).push(t);
+  return { ok, out, bracket: ok.length >= 2 ? drawBracket(ok, out, rand) : null };
+}
+
+// deps：rpc(函式, 參數) → 結果、ratingsOf(帳號[], '6v6') → Map、openRoom(cup, teams, 第幾場) → { code, forPlayer }、
+//   push(帳號, 訊息) 送給在線上的那個人、hasRoom(房號) 這台伺服器還有沒有那間、
+//   roomIdle(房號) → 兩隊都沒人進過、也還沒開打（沒人來比賽不會自己開）、now()、rand()、log
 export function createCups(deps) {
   const now = deps.now || (() => Date.now()), log = deps.log || ((...a) => console.log('[盃賽]', ...a));
-  const done = new Set(), live = new Map(), retry = new Map();   // retry：記結果失敗的（盃賽編號 → 參數），下次讀盃賽時再記   // done：已經提醒過的（盃賽編號:哪一次）；live：房號 → 盃賽
+  const done = new Set();          // 已經提醒過的（盃賽編號:哪一次）
+  const brk = new Map();           // 盃賽編號 → 賽程表（這台伺服器是唯一會改賽程表的，記憶裡的最新；重開才從 Supabase 讀回來）
+  const dirty = new Map();         // 盃賽編號 → 還沒存成功的狀態（drawn／playing／done 的參數），下次讀盃賽時再存
+  const came = new Map();          // 盃賽編號 → Map(隊伍 → Set(帳號))：真的有上場的人（拿獎盃用；伺服器重開後只剩決賽那場的）
+  const cups = new Map();          // 盃賽編號 → 最近讀到的盃賽（名單、規則）
   let list = [], busy = false, lastAt = 0;
   const at = c => Date.parse(c.starts_at), mins = m => m * 60e3;
-  const once = (key) => { if (done.has(key)) return false; done.add(key); return true; };
   const info = c => ({ id: c.id, name: c.name, starts_at: c.starts_at });
   const pushAll = (users, msg) => { for (const u of users) deps.push(u, msg); };
+  const ents = new Map();          // 盃賽編號 → 名單（抽籤後固定；之前每次要用才重讀）
+  const entries = async (c, fresh) => {
+    if (!fresh && ents.has(c.id)) return ents.get(c.id);
+    const e = (await deps.rpc('cup_server_entries', { p_id: c.id })) || []; ents.set(c.id, e); return e;
+  };
+  const members = (c, t) => (ents.get(c.id) || []).filter(e => e.team === t && e.checked);
+
+  async function save(c, status) {
+    const args = status === 'done' ? finishArgs(c) : { p_id: c.id, p_status: status, p_bracket: brk.get(c.id) };
+    try { await deps.rpc(status === 'done' ? 'cup_finish' : 'cup_set_bracket', args); dirty.delete(c.id); if (status === 'done') { brk.delete(c.id); came.delete(c.id); ents.delete(c.id); } return true; }
+    catch (e) { dirty.set(c.id, status); console.warn('[盃賽]', c.id, '存賽程表失敗，下次再存', e && e.message); return false; }
+  }
+  function finishArgs(c) {
+    const br = brk.get(c.id), f = br.rounds[br.rounds.length - 1][0], lose = f.w === f.a ? f.b : f.a, cm = came.get(c.id) || new Map();
+    const who = t => [...(cm.get(t) || [])];
+    return { p_id: c.id, p_bracket: br, p_first: who(f.w), p_second: who(lose) };
+  }
+
+  async function openMatch(c, br, r, i, again) {
+    const m = br.rounds[r][i], teams = [m.a, m.b].map(t => members(c, t));
+    const rt = await deps.ratingsOf(teams.flat().map(e => e.u), '6v6');
+    const room = deps.openRoom(c, teams.map(tm => tm.map(e => ({ player: e.u, name: e.name, rating: rt.get(e.u)?.rating ?? 500 }))),
+      { r, i, round: roundName(r, br.rounds.length), teams: [m.a, m.b] });
+    Object.assign(m, { st: 'play', room: room.code, at: now() });
+    log(c.id, again ? '比賽房間不見了（伺服器重開），重開' : '開打', roundName(r, br.rounds.length), letter(m.a) + ' 對 ' + letter(m.b), room.code);
+    for (const e of teams.flat()) deps.push(e.u, { k: 'mm-found', ...room.forPlayer(e.u) });
+  }
 
   async function step(c) {
-    const t = now(), start = at(c), entries = c.entries || [];
-    if (c.status === 'open') {
-      const notYet = entries.filter(e => !e.checked).map(e => e.u);
-      if (t >= start - mins(c.checkin_min) && t < start - mins(CLOSE_MIN) && once(c.id + ':open')) pushAll(notYet, { k: 'cup', e: 'checkin', cup: info(c) });
-      if (t >= start - mins(REMIND_MIN) && t < start - mins(CLOSE_MIN) && once(c.id + ':ten')) pushAll(notYet, { k: 'cup', e: 'checkin', cup: info(c), last: 1 });
-      if (t < start - mins(CLOSE_MIN)) return;
-      const { play } = pickPlayers(entries);
-      if (play.length < (c.min_humans || 2)) {
-        await deps.rpc('cup_cancel', { p_id: c.id, p_why: '報到人數不夠' });
-        log(c.id, '取消：報到人數不夠', play.length);
-        pushAll(entries.map(e => e.u), { k: 'cup', e: 'update', cup: info(c) });
-        return;
-      }
-      const r = await deps.ratingsOf(play.map(e => e.u), '6v6');
-      const T = snakeTeams(play.map(e => ({ ...e, rating: r.get(e.u)?.rating ?? 500 })));
-      const ok = await deps.rpc('cup_set_teams', { p_id: c.id, p_a: T[0].map(e => e.u), p_b: T[1].map(e => e.u) });
-      log(c.id, '分隊', JSON.stringify({ ok, a: T[0].map(e => e.name), b: T[1].map(e => e.name) }));
-      pushAll(entries.map(e => e.u), { k: 'cup', e: 'update', cup: info(c) });
+    const t = now(), start = at(c);
+    cups.set(c.id, c);
+    if (dirty.has(c.id)) { if (!(await save(c, dirty.get(c.id)))) return; if (dirty.get(c.id) === 'done') return; }
+    // 籌備中（玩家辦的、三位主辦還沒都同意）：到了報到時間還沒湊齊就取消（資料庫那邊會把開辦費退回去）
+    if (c.status === 'draft') {
+      if (t >= start - mins(c.checkin_min)) { await deps.rpc('cup_cancel', { p_id: c.id, p_why: '主辦沒湊齊三人' }); log(c.id, '取消：主辦沒湊齊三人'); }
       return;
     }
-    if (c.status === 'playing' && retry.has(c.id)) { await deps.rpc('cup_finish', retry.get(c.id)); retry.delete(c.id); log(c.id, '補記結果成功'); return; }
-    // 開賽中的房間不在這台的記憶裡（伺服器重開）：開賽 1 小時內重開一間；超過就取消（不會打到一半又重來好幾次）
-    if (c.status === 'playing' && !deps.hasRoom(c.room) && t > start + mins(60)) { await deps.rpc('cup_cancel', { p_id: c.id, p_why: '比賽中斷' }); log(c.id, '取消：比賽中斷'); return; }
-    if (c.status === 'teams' || (c.status === 'playing' && !deps.hasRoom(c.room))) {
-      if (t < start) return;
-      const ids = c.teams || {}, byU = new Map(entries.map(e => [e.u, e]));
-      const teams = ['a', 'b'].map(k => (ids[k] || []).map(u => byU.get(u)).filter(Boolean));
-      if (!teams[0].length && !teams[1].length) { await deps.rpc('cup_cancel', { p_id: c.id, p_why: '沒有上場名單' }); return; }
-      const r = await deps.ratingsOf(teams.flat().map(e => e.u), '6v6');
-      const room = deps.openRoom(c, teams.map(tm => tm.map(e => ({ player: e.u, name: e.name, rating: r.get(e.u)?.rating ?? 500 }))));
-      live.set(room.code, c);
-      await deps.rpc('cup_set_playing', { p_id: c.id, p_room: room.code });
-      log(c.id, c.status === 'playing' ? '比賽房間不見了（伺服器重開），重開一間' : '開賽', room.code);
-      for (const e of teams.flat()) deps.push(e.u, { k: 'mm-found', ...room.forPlayer(e.u) });
+    if (c.status === 'open' && !brk.has(c.id)) {
+      const remind = t < start - mins(CLOSE_MIN) && [[c.checkin_min, ':open'], [REMIND_MIN, ':ten']].filter(([m, k]) => t >= start - mins(m) && !done.has(c.id + k));
+      if (remind && remind.length) {
+        const notYet = (await entries(c, true)).filter(e => !e.checked).map(e => e.u);
+        for (const [m, k] of remind) { done.add(c.id + k); pushAll(notYet, { k: 'cup', e: 'checkin', cup: info(c), ...(m === REMIND_MIN ? { last: 1 } : {}) }); }
+      }
+      if (t < start - mins(CLOSE_MIN)) return;
+      const list = await entries(c, true);
+      const { ok, out, bracket } = closeSignup(c, deps.rand, list);
+      if (!bracket) {
+        await deps.rpc('cup_cancel', { p_id: c.id, p_why: '報到隊伍不夠' });
+        log(c.id, '取消：報到隊伍不夠', ok.length);
+        pushAll(list.map(e => e.u), { k: 'cup', e: 'update', cup: info(c) });
+        return;
+      }
+      brk.set(c.id, bracket);
+      log(c.id, '抽籤', ok.map(letter).join(''), '棄權', out.map(letter).join('') || '無');
+      await save(c, 'drawn');
+      pushAll(list.map(e => e.u), { k: 'cup', e: 'update', cup: info(c) });
+      return;
     }
+    if (!['open', 'drawn', 'playing'].includes(c.status)) return;
+    if (!brk.has(c.id)) { if (!c.bracket?.rounds) return; brk.set(c.id, c.bracket); }
+    const br = brk.get(c.id);
+    if (t < start) return;
+    if (!ents.has(c.id)) await entries(c, true);   // 伺服器重開：抽好的名單讀回來一次
+    let changed = c.status !== 'playing';
+    for (let r = 0; r < br.rounds.length; r++) {
+      for (let i = 0; i < br.rounds[r].length; i++) {
+        const m = br.rounds[r][i];
+        if (m.st === 'play' && !deps.hasRoom(m.room)) {
+          if (t - (m.at || 0) > LOST_MAX) { await deps.rpc('cup_cancel', { p_id: c.id, p_why: '比賽中斷' }); brk.delete(c.id); log(c.id, '取消：比賽中斷'); return; }
+          await openMatch(c, br, r, i, true); changed = true; continue;
+        }
+        // 開房 10 分鐘兩隊都沒有人進場：這場不打，籤位前面的那隊晉級（ff＝不戰），賽程表才不會卡住；有一隊有人來，積分賽那套就會開打
+        if (m.st === 'play' && t - (m.at || 0) > NO_SHOW && deps.roomIdle?.(m.room)) {
+          Object.assign(m, { w: m.a, st: 'done', ff: 1, end: t }); advance(br); changed = true;
+          log(c.id, '兩隊都沒人來，不打', letter(m.a), '晉級');
+          if (r === br.rounds.length - 1) { await save(c, 'done'); return; }
+          continue;
+        }
+        if (m.st !== 'wait' || m.a < 0 || m.b < 0) continue;
+        const feed = r ? [br.rounds[r - 1][i * 2], br.rounds[r - 1][i * 2 + 1]].map(x => x.end || 0) : [0];
+        if (t < Math.max(start, Math.max(...feed) + (r ? NEXT_GAP : 0))) continue;
+        await openMatch(c, br, r, i, false); changed = true;
+      }
+    }
+    if (changed) await save(c, 'playing');
   }
 
   async function tick(force = false) {
     if (busy) return; const t = now();
-    // 平常每分鐘讀一次；有盃賽快到關鍵時間（報到開放、提醒、截止、開賽）的前後就每 15 秒
-    const near = list.some(c => [c.checkin_min, REMIND_MIN, CLOSE_MIN, 0].some(m => Math.abs(at(c) - mins(m) - t) < 90e3));
-    if (!force && t - lastAt < (near ? 15e3 : 60e3)) return;
+    // 有盃賽快到關鍵時間（報到開放、提醒、截止、開賽）的前後、或有比賽在等下一場：每 15 秒；
+    //   有比賽在打、或 45 分鐘內要開放報到：每分鐘；都沒有：5 分鐘（玩家辦的比賽最快 15 分鐘後開賽、報到前 30 分鐘開放，5 分鐘來得及）
+    const near = list.some(c => [c.checkin_min, REMIND_MIN, CLOSE_MIN, 0].some(m => Math.abs(at(c) - mins(m) - t) < 90e3))
+      || [...brk.values()].some(br => br.rounds.some(rd => rd.some(m => m.st === 'wait' && m.a >= 0 && m.b >= 0)));
+    const soon = brk.size > 0 || list.some(c => (c.status !== 'open' && c.status !== 'draft') || at(c) - mins(c.checkin_min) - t < mins(45));
+    if (!force && t - lastAt < (near ? 15e3 : soon ? 60e3 : 300e3)) return;
     busy = true; lastAt = t;
     try {
       list = await deps.rpc('cup_server_list', {}) || [];
+      for (const id of ents.keys()) if (!list.some(c => c.id === id)) ents.delete(id);   // 取消、打完的不再記
       for (const c of list) { try { await step(c); } catch (e) { console.warn('[盃賽]', c.id, '處理失敗', e && e.message); } }
     } catch (e) { console.warn('[盃賽] 讀盃賽失敗', e && e.message); }
     finally { busy = false; }
   }
 
-  // 比賽打完（server.mjs 的 rankedResult 遇到盃賽房間時叫）：誰贏、哪些真人有上場（進過房間的）→ 記結果；回傳給房間看的每人結果
+  // 一場打完（server.mjs 的 rankedResult 遇到盃賽房間時叫）：rk.cup＝{ id, name, title, m:{ r, i } }
+  //   贏的隊進下一格；決賽就記冠亞軍。回傳給房間看的每人結果（第幾輪、贏輸、下一場、冠亞軍）
   async function finish(code, rk, d) {
-    const c = rk.cup; if (!c) return null;
+    const cu = rk.cup, br = cu && brk.get(cu.id), c = cu && cups.get(cu.id); if (!br || !c) return null;
+    const m = br.rounds[cu.m.r]?.[cu.m.i]; if (!m || m.room !== code || m.st !== 'play') return null;
     const multi = (d.six || d.bo > 1) && Array.isArray(d.sets), A = multi ? d.sets : d.sc;
     if (!Array.isArray(A) || A.length !== 2 || A[0] === A[1]) return null;
-    const win = A[0] > A[1] ? 0 : 1, n = rk.plan.count, side = id => rk.plan.picks.indexOf(id) < n ? 0 : 1;
-    const played = [...(rk.came || [])].map(id => rk.byId.get(id)).filter(Boolean);
-    let saved = false; const args = { p_id: c.id, p_win: win, p_result: { sets: d.sets, sc: d.sc }, p_played: played };
-    try { await deps.rpc('cup_finish', args); saved = true; }
-    catch (e) { retry.set(c.id, args); console.warn('[盃賽]', c.id, '記結果失敗，下次再記', e && e.message); }
-    live.delete(code);
-    log(c.id, '打完', JSON.stringify({ win, A, played: played.length, saved }));
-    const list = {};
-    for (const [id, pl] of rk.byId) if (played.includes(pl)) list[id] = { cup: 1, place: side(id) === win ? 1 : 2, name: c.name, title: side(id) === win ? c.title : '' };
-    return { list, saved, cup: { id: c.id, name: c.name } };
+    const win = A[0] > A[1] ? 0 : 1, n = rk.plan.count, side = id => (rk.plan.picks.indexOf(id) < n ? 0 : 1);
+    Object.assign(m, { w: win ? m.b : m.a, st: 'done', end: now(), sets: Array.isArray(d.sets) ? d.sets : undefined, sc: Array.isArray(d.sc) ? d.sc : undefined });
+    advance(br);
+    if (!came.has(cu.id)) came.set(cu.id, new Map());
+    const cm = came.get(cu.id);
+    for (const id of rk.came || []) { const pl = rk.byId.get(id); if (!pl) continue; const tm = side(id) ? m.b : m.a; if (!cm.has(tm)) cm.set(tm, new Set()); cm.get(tm).add(pl); }
+    const R = br.rounds.length, final = cu.m.r === R - 1;
+    const saved = await save(c, final ? 'done' : 'playing');
+    log(cu.id, '打完', roundName(cu.m.r, R), letter(m.a) + ' 對 ' + letter(m.b), '贏', letter(m.w), JSON.stringify(A));
+    pushAll((ents.get(cu.id) || []).map(e => e.u), { k: 'cup', e: 'update', cup: info(c) });
+    const res = {};
+    for (const [id] of rk.byId) {
+      const won = side(id) === win;
+      res[id] = { cup: 1, name: cu.name, round: roundName(cu.m.r, R), won, ...(final ? { place: won ? 1 : 2, title: won ? cu.title : '' } : won ? { next: roundName(cu.m.r + 1, R) } : {}) };
+    }
+    return { list: res, saved, cup: { id: cu.id, name: cu.name } };
   }
 
-  return { tick, finish, get list() { return list; }, live };
+  return { tick, finish, get list() { return list; }, bracketOf: id => brk.get(id) };
 }

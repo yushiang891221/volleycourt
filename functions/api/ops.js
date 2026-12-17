@@ -155,7 +155,7 @@ async function cupRpc(env, fn, args) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { ...sb(env), 'Content-Type': 'application/json' }, body: JSON.stringify(args), signal: AbortSignal.timeout(8000) });
   if (r.status === 404) throw new Error('還沒執行 058 SQL');
   const t = await r.text();
-  if (!r.ok) throw new Error(/bad start/.test(t) ? '開賽時間要在現在之後' : /cup locked/.test(t) ? '已經分隊，不能改' : /check/.test(t) ? '填的數字超出範圍' : `比賽 ${r.status}`);
+  if (!r.ok) throw new Error(/bad start/.test(t) ? '開賽時間要在現在之後' : /cup locked/.test(t) ? '已經抽籤，不能改' : /check/.test(t) ? '填的數字超出範圍' : `比賽 ${r.status}`);
   return t ? JSON.parse(t) : null;
 }
 
@@ -194,7 +194,7 @@ export async function onRequestPost({ request, env }) {
       const c = body.cup, name = String(c.name || '').trim(), title = String(c.title || '').trim();
       if (!name || [...name].length > 20) return json({ error: '比賽名稱 1～20 字' }, 400);
       if ([...title].length > 12) return json({ error: '冠軍稱號最多 12 字' }, 400);
-      const id = await cupRpc(env, 'cup_save', { p: { name, title, starts_at: c.starts_at, checkin_min: c.checkin_min, score_to: c.score_to, best_of: c.best_of, min_lv: c.min_lv, max_entries: c.max_entries, min_humans: c.min_humans } });
+      const id = await cupRpc(env, 'cup_save', { p: { name, title, starts_at: c.starts_at, checkin_min: c.checkin_min, score_to: c.score_to, best_of: c.best_of, min_lv: c.min_lv, max_teams: c.max_teams, min_humans: c.min_humans } });
       return json({ ok: true, id });
     } catch (e) { return json({ error: e.message || '比賽存不進去' }, 400); }
   }

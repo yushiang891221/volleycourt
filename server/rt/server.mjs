@@ -686,14 +686,17 @@ function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ 
   const { ids, ...pub } = plan;
   return { code, forPlayer: player => ({ room: code, mode: match.mode, me: ids.get(player), host: ids.get(player) === plan.host, plan: pub }) };
 }
-// 12-17 辦比賽（server/shared/cup.mjs）：時間到伺服器自己開 6 對 6 房間，名單是報到分好的兩隊，缺人電腦補（跟積分賽同一套進場、選位、代打）
-function openCupRoom(cup, teams) {
+// 12-17 辦比賽（server/shared/cup.mjs）：賽程表上每一場由伺服器自己開 6 對 6 房間，名單是兩隊報到的人，缺人電腦補（跟積分賽同一套進場、選位、代打）
+//   m＝{ r, i, round: '預賽'…, teams: [隊伍代號, 隊伍代號] }：比賽頁顯示「盃名・輪名」，打完照 r、i 把贏的隊送進下一格
+function openCupRoom(cup, teams, m) {
   const all = teams.flat(), avg = all.length ? all.reduce((v, p) => v + p.rating, 0) / all.length : 500;
   return openRankedRoom({ mode: '6v6', n: 6, teams, keys: [], lv: aiLevelFor(avg), ai: [6 - teams[0].length, 6 - teams[1].length] },
-    { plan: { to: cup.score_to, bestOf: cup.best_of, cup: { id: cup.id, name: cup.name } }, cup: { id: cup.id, name: cup.name, title: cup.title } });
+    { plan: { to: cup.score_to, bestOf: cup.best_of, cup: { id: cup.id, name: cup.name, round: m.round, teams: m.teams } },
+      cup: { id: cup.id, name: cup.name, title: cup.title, m: { r: m.r, i: m.i } } });
 }
 const cups = createCups({
   rpc: cupRpc, ratingsOf, openRoom: openCupRoom, hasRoom: code => !!code && rankedRooms.has(code),
+  roomIdle: code => { const rk = rankedRooms.get(code); return !!rk && !rk.started && !rk.came?.size && !hosts.get(code)?.running; },
   push: (player, msg) => { for (const ws of L.sockets()) if (ws.meta.player === player) L.send(ws, msg); },
 });
 if (canWrite()) setInterval(() => cups.tick(), 15e3).unref();
