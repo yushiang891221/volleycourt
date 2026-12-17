@@ -786,10 +786,13 @@ function realBumpSlide(av, p) {
 // 12-17 使用者「每張地圖能盡量減少運算的就減少」：本機量 6 對 6，12 個人的動作（骨架、姿勢）每格約 2.3 ms，是手機最花時間的一塊 →
 //   手機上：網子對面、離鏡頭 11 m 以上的人動作隔一格才算一次（30 張／秒，遠處看不出來）；畫面外的人 6 格算一次（轉回來時不會停在很久以前的姿勢）；
 //   正在碰球、拿球、發球、撲救的人照樣每格算（手要對到球）；看精華重播照舊每格算。只影響畫面，比賽判定不看這些模型
-const RS_F = new THREE.Frustum(), RS_M = new THREE.Matrix4(), RS_S = new THREE.Sphere(); let rsN = 0;
+// 12-17 第二輪（使用者「不影響遊玩、玩家沒感覺的拿掉或降低」）：隔一格只在這支手機每秒超過 40 張時才做（遠處的人動作至少 30 張／秒，不會看起來一頓一頓）；
+//   手機已經因為卡降過畫質（gameLite ≥ 1），中距離（8 m 以上）也隔一格
+const RS_F = new THREE.Frustum(), RS_M = new THREE.Matrix4(), RS_S = new THREE.Sphere(); let rsN = 0, rsLast = 0, rsDt = 16;
 function realSync() {
   if (!REAL_ON) return; const now = performance.now();
-  const lod = PHONE_VIEW && !RP.on; let k = 0; rsN++;
+  const lod = PHONE_VIEW && !RP.on; let k = 0; rsN++; rsDt = rsDt * 0.9 + Math.min(100, now - (rsLast || now)) * 0.1; rsLast = now;   /* 最近每格大約幾 ms（平滑過） */
+  const far = gameLite >= 1 ? 8 : 11, half = rsDt < 25;
   if (lod) { camera.updateMatrixWorld(); RS_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); RS_F.setFromProjectionMatrix(RS_M); }
   for (const av of REAL_AVS) {
     let vis = true, o = av.g; for (; o; o = o.parent) { if (!o.visible) { vis = false; break; } if (o === scene) break; }
@@ -798,7 +801,7 @@ function realSync() {
     const fdt = Math.min(0.1, (now - (av._ft || now)) / 1000); av._ft = now; k++;
     if (lod && av.real && av._rt && !(av._tk || av._srvBall || av.real.bumpW > 0.05 || (av._db && av._dbw > 0.05) || (av._held && av._held.visible))) {
       const e = av.g.matrixWorld.elements; RS_S.center.set(e[12], e[13] + 1, e[14]); RS_S.radius = 3;
-      const step = !RS_F.intersectsSphere(RS_S) ? 6 : RS_S.center.distanceTo(camera.position) > 11 ? 2 : 1;
+      const step = !RS_F.intersectsSphere(RS_S) ? 6 : half && RS_S.center.distanceTo(camera.position) > far ? 2 : 1;
       if (step > 1 && (rsN + k) % step !== 0) { footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
     }
     const dt = Math.min(0.1, (now - (av._rt || now)) / 1000); av._rt = now;

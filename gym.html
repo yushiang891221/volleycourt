@@ -2310,7 +2310,7 @@ function renderScene() {
   if (renderer.getContext().isContextLost()) return;   /* 12-10 被收回時不畫（重播錄影、拍照也走這裡） */
   const rp = RP.on, hv = hands.visible, held = walk.hold && walk.hold.parent === camera ? walk.hold : null, bv = held && held.visible;
   const lb = rp ? liveHandBalls() : null; if (rp) { hands.visible = false; if (held) held.visible = false; for (const m of lb) m.visible = false; }
-  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); try { olCull(camera, renderer.domElement.height); if (!renderer.shadowMap.enabled) realCull(camera); } catch (e) { /* 描邊、畫面外的人省略出錯不能影響畫面 */ } if (!rp && typeof smashCam === 'function') smashCam(true); vbDraw(); pinPrograms(); finishPrograms(); } finally { realUncull(); if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
+  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); try { olCull(camera, renderer.domElement.height); if (!renderer.shadowMap.enabled) realCull(camera, renderer.domElement.height); } catch (e) { /* 描邊、畫面外的人省略出錯不能影響畫面 */ } if (!rp && typeof smashCam === 'function') smashCam(true); vbDraw(); pinPrograms(); finishPrograms(); } finally { realUncull(); if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
 }
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
@@ -2337,7 +2337,7 @@ function syncGameFast() {
   if (want === gameFast) return;
   gameFast = want;
   perf.n = 0; perf.sum = 0;
-  perf.hitch = 0; perf.skipUntil = want ? performance.now() + 3000 : 0;   /* 剛進比賽前 3 秒在載角色、編譯材質，不算（12-16 改用秒數：以前 180 格，手機每秒 6 格要等 30 秒） */
+  perf.hitch = 0; perf.try = null; perf.skipUntil = want ? performance.now() + 3000 : 0;   /* 剛進比賽前 3 秒在載角色、編譯材質，不算（12-16 改用秒數：以前 180 格，手機每秒 6 格要等 30 秒） */
   if (want) { gtao.enabled = false; applyGameLite(); }
   else applyQuality(false);
 }
@@ -2359,13 +2359,21 @@ function watchPerf(dt) {
   if (document.hidden || dt <= 0) return;
   dt = Math.min(dt, 0.25);   /* 切分頁回來、斷點這種超長的一格不要整個算進去 */
   if (gameFast) {
-    if (gameLite >= 3) return;
+    if (gameLite >= 3 && !perf.try) return;   /* 最低那一階也要再看一段：沒用就退回 */
     if (performance.now() < (perf.skipUntil || 0)) return;
     perf.n++; perf.sum += dt; if (dt > 0.05) perf.hitch = (perf.hitch || 0) + 1;
     /* 12-16 錯誤紀錄：4 GB 手機開局每秒 4～13 格，以前要數滿 90 格（約 15 秒）才判斷一次，前 45 秒都沒降 → 90 格或滿 2 秒（至少 12 格）就判斷 */
     if (perf.n >= 90 || perf.sum >= 2 && perf.n >= 12) {
       const avg = perf.sum / perf.n, hitch = perf.hitch || 0; perf.n = 0; perf.sum = 0; perf.hitch = 0;
+      /* 12-17 使用者「流暢又不要太模糊」：正式站卡到最低畫質的 iPhone 剛好都是每秒 30 張＝多半是手機自己鎖 30（低電量模式、太燙），降解析度沒用、只會變糊 →
+           降了一階之後，下一段還是一樣慢（快不到 1 成）就退回原本的畫質，而且先不再降；之後明顯更慢（多 25%）才再試 */
+      if (perf.try) {
+        const T = perf.try; perf.try = null;
+        if (T.why === 'avg' && avg > T.avg * 0.9) { gameLite = T.from; perf.stuck = T.avg; perf.undo = (perf.undo || 0) + 1; applyGameLite(); perf.skipUntil = performance.now() + 1000; return; }
+      }
+      if (perf.stuck && avg <= perf.stuck * 1.25 && hitch < 6) return;
       if (avg > 0.024 || hitch >= 6) {
+        perf.try = { from: gameLite, avg, why: avg > 0.024 ? 'avg' : 'hitch' }; perf.stuck = 0;
         gameLite++; if (gameLite === 1 && renderer.getPixelRatio() <= 1) gameLite = 2;   /* 本來就 1 倍：直接到陰影那一階 */
         if (avg > 0.066 && gameLite < 3) gameLite++;   /* 12-16 每秒不到 15 格：一次降兩階 */
         applyGameLite(); perf.skipUntil = performance.now() + 1000;   /* 換完解析度、陰影圖的那 1 秒不算（以前 60 格） */
@@ -10965,10 +10973,13 @@ function realBumpSlide(av, p) {
 // 12-17 使用者「每張地圖能盡量減少運算的就減少」：本機量 6 對 6，12 個人的動作（骨架、姿勢）每格約 2.3 ms，是手機最花時間的一塊 →
 //   手機上：網子對面、離鏡頭 11 m 以上的人動作隔一格才算一次（30 張／秒，遠處看不出來）；畫面外的人 6 格算一次（轉回來時不會停在很久以前的姿勢）；
 //   正在碰球、拿球、發球、撲救的人照樣每格算（手要對到球）；看精華重播照舊每格算。只影響畫面，比賽判定不看這些模型
-const RS_F = new THREE.Frustum(), RS_M = new THREE.Matrix4(), RS_S = new THREE.Sphere(); let rsN = 0;
+// 12-17 第二輪（使用者「不影響遊玩、玩家沒感覺的拿掉或降低」）：隔一格只在這支手機每秒超過 40 張時才做（遠處的人動作至少 30 張／秒，不會看起來一頓一頓）；
+//   手機已經因為卡降過畫質（gameLite ≥ 1），中距離（8 m 以上）也隔一格
+const RS_F = new THREE.Frustum(), RS_M = new THREE.Matrix4(), RS_S = new THREE.Sphere(); let rsN = 0, rsLast = 0, rsDt = 16;
 function realSync() {
   if (!REAL_ON) return; const now = performance.now();
-  const lod = PHONE_VIEW && !RP.on; let k = 0; rsN++;
+  const lod = PHONE_VIEW && !RP.on; let k = 0; rsN++; rsDt = rsDt * 0.9 + Math.min(100, now - (rsLast || now)) * 0.1; rsLast = now;   /* 最近每格大約幾 ms（平滑過） */
+  const far = gameLite >= 1 ? 8 : 11, half = rsDt < 25;
   if (lod) { camera.updateMatrixWorld(); RS_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); RS_F.setFromProjectionMatrix(RS_M); }
   for (const av of REAL_AVS) {
     let vis = true, o = av.g; for (; o; o = o.parent) { if (!o.visible) { vis = false; break; } if (o === scene) break; }
@@ -10977,7 +10988,7 @@ function realSync() {
     const fdt = Math.min(0.1, (now - (av._ft || now)) / 1000); av._ft = now; k++;
     if (lod && av.real && av._rt && !(av._tk || av._srvBall || av.real.bumpW > 0.05 || (av._db && av._dbw > 0.05) || (av._held && av._held.visible))) {
       const e = av.g.matrixWorld.elements; RS_S.center.set(e[12], e[13] + 1, e[14]); RS_S.radius = 3;
-      const step = !RS_F.intersectsSphere(RS_S) ? 6 : RS_S.center.distanceTo(camera.position) > 11 ? 2 : 1;
+      const step = !RS_F.intersectsSphere(RS_S) ? 6 : half && RS_S.center.distanceTo(camera.position) > far ? 2 : 1;
       if (step > 1 && (rsN + k) % step !== 0) { footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
     }
     const dt = Math.min(0.1, (now - (av._rt || now)) / 1000); av._rt = now;
@@ -23341,16 +23352,17 @@ function startPerfEnd(send) {
 }
 // 12-16 使用者「看整個遊戲怎麼更即時更順暢」：以前只有開局 15 秒的紀錄，比賽中途卡不卡、伺服器資料斷斷續續、載入幾秒都看不到 →
 //   整場記下來，打完送一筆（遊戲異常／比賽順暢度）。明顯不順（平均 < 40 格、卡 ≥ 0.25 秒兩次、資料停 ≥ 0.6 秒三次、載入 > 25 秒）一定送，順的只抽 1／10（省流量）
-const MATCH_PERF = { on: false, t0: 0, last: 0, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: 0, gapN: 0, gapMax: 0, load: 0 };
+let PERF_WK = 0;   // 12-17：上一格遊戲自己花幾 ms（更新＋畫圖指令；不含等顯示卡、瀏覽器）
+const MATCH_PERF = { on: false, wk: 0, wn: 0, m33: 0, t0: 0, last: 0, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: 0, gapN: 0, gapMax: 0, load: 0 };
 function matchPerfTick(now) {
   const M = MATCH_PERF, over = !VM.on || VM.phase === 'over', live = !over && !!(walk.on && !RP.on) && document.visibilityState !== 'hidden';
-  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now) }); return; }
+  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), wk: 0, wn: 0, m33: 0 }); return; }
   if (over) { matchPerfEnd(); return; }
   const dt = now - M.last; M.last = now;
   if (!live || dt > 1000) { M.rx = VM.wire?.rxAt || 0; return; }   /* 看精華、切背景、鎖畫面：不算 */
   M.frames++; M.ms += dt; M.worst = Math.max(M.worst, dt);
   M.b[dt <= 20 ? 0 : dt <= 40 ? 1 : dt <= 70 ? 2 : dt <= 150 ? 3 : 4]++;
-  if (dt > 100) M.n100++; if (dt > 250) M.n250++;
+  if (dt > 100) M.n100++; if (dt > 250) M.n250++; if (dt > 31 && dt < 36) M.m33++;
   const w = VM.wire; if (w && !VM.host && w.rxAt && w.rxAt !== M.rx) { if (M.rx) { const g = w.rxAt - M.rx; M.gapMax = Math.max(M.gapMax, g); if (g > 600) M.gapN++; } M.rx = w.rxAt; }
 }
 function matchPerfEnd() {
@@ -23362,6 +23374,7 @@ function matchPerfEnd() {
   globalThis.errReport?.note('game', '比賽順暢度', {
     bad: bad ? 1 : 0, min: +(M.ms / 60000).toFixed(1), fps: Math.round(fps), n100: M.n100, n250: M.n250, worst: Math.round(M.worst),
     b: M.b,   /* 每格花幾 ms 的格數：≤20、≤40、≤70、≤150、更久 */
+    wk: M.wn ? +(M.wk / M.wn).toFixed(1) : null, m33: Math.round(100 * M.m33 / Math.max(1, M.frames)), undo: perf.undo || 0,   /* 12-17：遊戲自己每格幾 ms；剛好 33 ms 的格占幾 %（高＋wk 小＝手機自己鎖 30）；降畫質沒用退回幾次 */
     gapN: M.gapN, gapMax: Math.round(M.gapMax), load: Math.round(M.load / 100) / 10,   /* 伺服器資料停超過 0.6 秒幾次、最久；開頁到開打幾秒 */
     real, ai: VM.ai?.size || 0, six: VM.six ? 1 : 0, srv: VM.hostId === 'srv' ? 1 : 0, host: VM.host ? 1 : 0, rk: netRanked() ? 1 : 0,
     phone: PHONE_VIEW ? 1 : 0, q: typeof quality === 'string' ? quality : '', lite: typeof gameLite === 'number' ? gameLite : -1, pr: +renderer.getPixelRatio().toFixed(2)
@@ -23372,7 +23385,8 @@ function tick(now) {
   try { startPerfTick(now); } catch (e) { START_PERF.on = false; }   /* 紀錄本身出錯不能影響遊戲 */
   try { matchPerfTick(now); } catch (e) { MATCH_PERF.on = false; }
   if (PHONE_VIEW) { if (now < PHONE_PACE.next - 2) return; PHONE_PACE.next = Math.max(PHONE_PACE.next + 1000 / 60, now); }
-  fpsTick(now); drawFrame(false);
+  const w0 = performance.now(); fpsTick(now); drawFrame(false); PERF_WK = performance.now() - w0;
+  if (MATCH_PERF.on) { MATCH_PERF.wk += PERF_WK; MATCH_PERF.wn++; }
 }
 function drawFrame(force) {
   if (CREATOR_SHOT) return; // 拍照模式由 prepareCreatorShot 單次繪製，不進遊戲更新。

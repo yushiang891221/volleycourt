@@ -57,15 +57,26 @@ const OL_ALL = new Set(), OL_P = new THREE.Vector3(); let olN = 0;
 //   所以畫面外（鏡頭後面、兩側）的人每張照樣整個算骨架、畫一遍 → 畫之前整個人（腳下往上 1 m 為中心、半徑 3 m，撲救、跳扣都包得住）不在畫面裡就這一張不畫，畫完馬上放回。
 //   只在沒有即時陰影時用（手機、平板）：電腦畫面外的人影子還會照進畫面
 const RC_ALL = new Map(), RC_HID = [], RC_S = new THREE.Sphere(), RC_F = new THREE.Frustum(), RC_M = new THREE.Matrix4(); let rcN = 0;
-export function realCull(cam) {
+// 12-17 使用者「不影響遊玩、玩家沒感覺的拿掉或降低」：每個人臉上的眼白、眼珠、眼睛反光、睫毛線各自一次畫圖指令（12 人 × 5 個）→
+//   遠到這些小東西（約 2 公分）在手機畫面上不到 1 個像素時，這一張先不畫（本來就看不到），畫完馬上放回；臉皮、眉毛、頭髮照畫
+const FACE_TINY = new Set(['white', 'iris', 'hl', 'line']), RC_FACE = new WeakMap();
+function faceBits(r) {
+  let c = RC_FACE.get(r); if (c && rcN - c.n < 300) return c.list;
+  const list = []; r.traverse((o) => { if (o.isMesh && FACE_TINY.has(o.userData.kind)) list.push(o); });
+  RC_FACE.set(r, { n: rcN, list }); return list;
+}
+export function realCull(cam, h = 0) {
   RC_HID.length = 0; if (!cam) return;
+  const fd = h > 0 ? 0.02 * h / (2 * Math.tan((cam.fov || 60) * Math.PI / 360)) : Infinity;   // 超過這個距離，2 公分不到 1 個像素
+  const cx = cam.matrixWorld.elements[12], cy = cam.matrixWorld.elements[13], cz = cam.matrixWorld.elements[14];
   if (++rcN % 600 === 0) for (const [r, at] of RC_ALL) { let t = r; while (t.parent) t = t.parent; if (!t.isScene && (at < 0 || rcN - at > 3000)) RC_ALL.delete(r); }
   cam.updateMatrixWorld(); RC_M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); RC_F.setFromProjectionMatrix(RC_M);
   for (const [r, at] of RC_ALL) {
     if (!r.visible || !r.parent) continue;
     if (at >= 0) RC_ALL.set(r, -1);   // 上場過（之後被拿掉就可以清掉）
     const e = r.matrixWorld.elements; RC_S.center.set(e[12], e[13] + 1, e[14]); RC_S.radius = 3;
-    if (!RC_F.intersectsSphere(RC_S)) { r.visible = false; RC_HID.push(r); }
+    if (!RC_F.intersectsSphere(RC_S)) { r.visible = false; RC_HID.push(r); continue; }
+    if (Math.hypot(e[12] - cx, e[13] + 1.6 - cy, e[14] - cz) > fd) for (const m of faceBits(r)) if (m.visible) { m.visible = false; RC_HID.push(m); }
   }
 }
 export function realUncull() { for (const r of RC_HID) r.visible = true; RC_HID.length = 0; }
