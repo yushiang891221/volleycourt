@@ -1702,27 +1702,57 @@ const TOUCH_HAND = { bump: 'bump', set: 'set', spike: 'spike', block: 'block' };
 const BLK_LIFT = 0.04, BLK_HAND = 0.05, BLK_GAP = 0.31;   // 12-11 使用者「兩隻手再開一點，但不會被從中打穿」：28 → 31 cm（33 實測開口跟球一樣大）
 // 12-11 使用者「攔網反而太高，低一點點」：空中抬高 8 → 4 cm、手往上 10 → 5 cm
 // BLK_GAP＝攔網兩手腕距離（公尺）：手指張開，兩手最近處要比排球 21 cm 小（實測見提交說明）
+// 12-17 效能（使用者「電腦可以到多少fps」，效能線轉交）：driveReal 每格每人約 2200 次矩陣乘法，其中一半是「讀世界位置／方向」——
+//   three.js 的 getWorldPosition／getWorldQuaternion 每讀一次都把那根骨頭往上整串祖先重算（約 10 層），但這裡每次改骨頭之後都已經
+//   updateMatrixWorld 過，算出來跟存著的 matrixWorld 一模一樣 → driveReal 執行期間改成直接讀存著的（結果逐位元相同，只是不重算）。
+//   ?realslow＝照舊（比對用）；?realchk＝每次讀都另外從頭算真值比對，記下有沒有讀到舊的（window.__realRF.chk）
+const RF_Q = (globalThis.location && globalThis.location.search) || '';
+export const RF = { on: !/[?&]realslow\b/.test(RF_Q), chk: /[?&]realchk\b/.test(RF_Q) ? { n: 0, bad: 0, max: 0, at: {} } : null };
+if (RF.chk || /[?&]realslow\b/.test(RF_Q)) globalThis.__realRF = RF;
+const O3P = THREE.Object3D.prototype, GWP0 = O3P.getWorldPosition, GWQ0 = O3P.getWorldQuaternion, RF_V = new THREE.Vector3(), RF_S = new THREE.Vector3();
+function rfPure(o) {   // 偵錯：不靠存著的矩陣、從最上層一路乘下來的真值
+  const m = o.matrixAutoUpdate ? new THREE.Matrix4().compose(o.position, o.quaternion, o.scale) : o.matrix.clone();
+  return o.parent ? rfPure(o.parent).multiply(m) : m;
+}
+function rfChk(o) {
+  const C = RF.chk, a = rfPure(o).elements, b = o.matrixWorld.elements; let d = 0; for (let i = 0; i < 16; i++) d = Math.max(d, Math.abs(a[i] - b[i]));
+  C.n++; if (d > 1e-5) { C.bad++; C.max = Math.max(C.max, d); const s = new Error().stack.split('\n').slice(3, 7).map(x => x.trim().replace(/\(http[^)]*\/js\//, '(').replace(/^at /, '')).join(' < ') + ' [' + o.name + ']'; C.at[s] = Math.max(C.at[s] || 0, d); }
+}
+//   自己那一節照舊重算（骨頭剛轉回原位還沒 update 就讀，例如攔網聳肩轉回來），只是不往上重算祖先
+function rfGWP(t) { this.updateWorldMatrix(false, false); if (RF.chk) rfChk(this); return t.setFromMatrixPosition(this.matrixWorld); }
+function rfGWQ(t) { this.updateWorldMatrix(false, false); if (RF.chk) rfChk(this); this.matrixWorld.decompose(RF_V, t, RF_S); return t; }
 export function driveReal(av, dt) {
+  if (!RF.on) return driveReal0(av, dt);
+  O3P.getWorldPosition = rfGWP; O3P.getWorldQuaternion = rfGWQ;
+  try { driveReal0(av, dt); } finally { O3P.getWorldPosition = GWP0; O3P.getWorldQuaternion = GWQ0; }
+}
+function driveReal0(av, dt) {
   const R = av.real; if (!R || R.dead) return;
   const T = R.T, B = R.B, root = R.root, g = av.g, gs = g.scale.x || 1;
   // root：掛在 av.g 底下，抵掉 av.g 的放大
   const ds = R.ds || 1;   // 顯示縮放（大廳、建角色畫面把人縮成跟原本公仔差不多高，鏡頭不用改）
   root.scale.setScalar(T.k * ds / gs);
-  g.updateMatrixWorld(true);
+  // 12-17 效能：真人骨架（root）等一下整個重設、重擺，這裡只更新 av.g 自己和公仔骨架；第 1 步每根骨頭只算自己那一節（S1），
+  //   擺完第 2 步 root 一定整個重新 update → 最後每根骨頭的矩陣跟以前逐位元相同。RF.on＝false（?realslow）照舊
+  const S1 = RF.on && root.parent === g ? new Set([root]) : null;   // root 不是直接掛在 av.g 底下（不會發生）就照舊
+  if (S1) { g.updateWorldMatrix(false, false); for (const c of g.children) if (c !== root) c.updateMatrixWorld(true); root.updateMatrix(); root.matrixWorld.multiplyMatrices(g.matrixWorld, root.matrix); }
+  else g.updateMatrixWorld(true);
   const gq = g.getWorldQuaternion(new THREE.Quaternion()), gp = g.getWorldPosition(new THREE.Vector3()), up = V(0, 1, 0);
   // 1. 骨頭方向：公仔關節的世界方向 × 校正
   for (const b of R.skel.bones) b.quaternion.copy(b.userData.rest);
-  root.updateMatrixWorld(true);
+  if (!S1) root.updateMatrixWorld(true);
+  const s1Up = (o) => { if (S1.has(o)) return; s1Up(o.parent); o.updateMatrix(); o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); S1.add(o); };   // 上一節到 root 之間還沒算的先算（例如鎖骨：上身轉了、它自己沒擺）
+  const setWQ = S1 ? (b, q) => { s1Up(b.parent); b.quaternion.copy(b.parent.getWorldQuaternion(Q2).invert().multiply(q)); b.updateMatrix(); b.matrixWorld.multiplyMatrices(b.parent.matrixWorld, b.matrix); S1.add(b); } : setWorldQ;
   const rootQ = av.root.getWorldQuaternion(new THREE.Quaternion()), spQ = av.spine.getWorldQuaternion(new THREE.Quaternion()), hdQ = av.head.getWorldQuaternion(new THREE.Quaternion());
   // 骨盆＝公仔 root、上身三節從 root 漸漸轉到公仔 spine、脖子在 spine 和頭中間
   // 腳步開髖（footStep 上一格的 st.gy）：骨盆跟著腿轉、腰漸漸轉回來，胸口以上照樣面向前；橫移微蹲時上身往前傾一點（st.lean）
   //   （12-08 使用者：斜走、橫走只有腳在轉，看起來很不協調）
   const SP = R.step, spW = SP && SP.W > 0.01 ? SP.W : 0, twA = spW * (SP ? SP.gy || 0 : 0), lnA = spW * (SP ? SP.lean || 0 : 0);
   const twQ = (k, l) => { const q = new THREE.Quaternion(); if (Math.abs(twA) > 1e-4) q.setFromAxisAngle(up, twA * k); if (lnA > 1e-4) q.multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0).applyQuaternion(gq), lnA * l)); return q; };
-  const mix = (a, b, f, n, k = 0, l = 0) => setWorldQ(B[n], twQ(k, l).multiply(a.clone().slerp(b, f)).multiply(T.C[n]));
+  const mix = (a, b, f, n, k = 0, l = 0) => setWQ(B[n], twQ(k, l).multiply(a.clone().slerp(b, f)).multiply(T.C[n]));
   R.twP = 0.8 * twA; mix(rootQ, spQ, 0.12, 'pelvis', 0.8, 0); mix(rootQ, spQ, 0.42, 'spine_01', 0.5, 0.35); mix(rootQ, spQ, 0.72, 'spine_02', 0.2, 0.7); mix(rootQ, spQ, 1, 'spine_03', 0, 1);   /* 骨盆也跟著上身轉一點點（2026-11-25 使用者：側身時髖不可能完全正對前面） */
   mix(spQ, hdQ, 0.5, 'neck_01'); mix(spQ, hdQ, 1, 'head');
-  for (const [k, i, n] of MAP) setWorldQ(B[n], av[k][i].getWorldQuaternion(new THREE.Quaternion()).multiply(T.C[n]));
+  for (const [k, i, n] of MAP) setWQ(B[n], av[k][i].getWorldQuaternion(new THREE.Quaternion()).multiply(T.C[n]));
   if (av._emo) { root.updateMatrixWorld(true); for (const sd of ['l', 'r']) armClear(B, root, sd, spQ, ds); }   /* 炫技：手不穿進身體（2026-12-06 使用者：閃身步、搖頭晃腦手穿身體） */
   // 2. 髖的位置：公仔髖（扣掉跳躍）離 av.g 原點的位移照比例放大，再加真的跳躍高度
   const rigHip = av.legs[0].getWorldPosition(new THREE.Vector3()).add(av.legs[1].getWorldPosition(V1)).multiplyScalar(0.5);
@@ -1820,7 +1850,7 @@ export function driveReal(av, dt) {
   }
   // 4. 手指
   const hk = TOUCH_HAND[tk] || 'natural';
-  for (const sd of ['l', 'r']) { const qs = T.hands[hk][sd]; FINGER_BONES(sd).forEach((n, j) => B[n].quaternion.copy(qs[j])); }
+  for (const sd of ['l', 'r']) { const qs = T.hands[hk][sd]; FINGER_BONES(sd).forEach((n, j) => B[n].quaternion.copy(qs[j])); if (tk === 'set') B['hand_' + sd].updateMatrixWorld(true); }   /* 舉球：貼地（groundStep）已經在前面做過，後面不會再整個更新 → 手指這裡就要更新（12-17 讀世界座標不再往上重算，netPush 會讀指尖） */
   // 4a. 舉球：球推出去（手臂快伸直）時手腕往外翻，跟預覽頁 avatar-real.html 的舉球最後一格一樣（手指朝外上、掌心朝前外）
   { const sw = R.setW = (R.setW || 0) + ((tk === 'set' ? 1 : 0) - (R.setW || 0)) * Math.min(1, dt * 12);
     if (sw > 0.01) for (const [i, sd] of [[0, 'r'], [1, 'l']]) {
