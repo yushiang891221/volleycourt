@@ -975,6 +975,9 @@ export function createAi(G) {
     if (P.qk === undefined) P.qk = G.gameRandom() < (G.VM.ai.has(P.setter) ? 0.5 : 0.75) ? a.id : null;   // 真人舉球時攔中比較常先跳，讓你有快攻可以舉
     if (P.qk !== a.id) return false;
     const pr = G.vmPredL(B, G.VM.ai.has(P.setter) ? 2.3 : 2.0); if (!pr || Math.abs(pr.x) > 2.6) { P.qk = null; return false; }   // 真人舉球員在額頭前碰球（比較低）   // 傳得不到位：不打快攻
+    /* 12-18 玩家 Yolin「他很常跑到大砲位跳快攻」（大砲位＝4 號位）：快攻點＝舉球點往 4 號位那邊 0.9 m，第一球傳偏到左邊（真人接發常這樣）中間手就跟著跑到 4 號位起跳
+       → 舉球點左右超出 -2.8～0.8 m（快攻點會超過 1.7 m）就不打快攻，照平常當誘敵、準備 */
+    { const pL = pr.z / sd; if (pL > 0.8 || pL < -2.8) { if (a.y <= 0) { P.qk = null; return false; } } }
     if (a.y > 0) return true;
     if (P.qkJ) return false;   // 跳過了、落地了（舉球員沒舉給他）：照平常當誘敵、準備
     const tx = sd * Math.max(0.95, Math.abs(pr.x) - 0.1), tz = G.clamp(pr.z + sd * 0.9, -4, 4), D = Math.hypot(a.x - tx, a.z - tz);
@@ -983,6 +986,7 @@ export function createAi(G) {
     const hum = !G.VM.ai.has(P.setter);
     if (!a.run && pr.t - tJ > D / (hum ? 3.6 : 4.5) + (hum ? 0.2 : 0.05)) { a.tx = tx + sd * (hum ? 1.4 : 2.0); a.tz = tz; a.appr = false; }
     else { a.run = true; a.tx = tx; a.tz = tz; a.appr = true; if (hum && D < 0.3) { a.vx *= 0.6; a.vz *= 0.6; a.tx = a.x; a.tz = a.z; } }
+    if (a.run && pr.t < tJ && D > 1.6) { P.qk = null; a.run = false; a.appr = false; return false; }   // 12-18：時間到了還離快攻點 1.6 m 以上（跑不到）就不跳，以前在半路原地起跳（實測約一成的快攻離快攻點 2～2.6 m）；1～1.5 m 是正常助跑最後一步，照跳
     if (a.run && pr.t < tJ) { a.vy = aiJump(a, 4.2, 'jump', 0.25); a.pose = 5; a.run = false; a.appr = false; P.qkJ = true; }
     return true;
   }
