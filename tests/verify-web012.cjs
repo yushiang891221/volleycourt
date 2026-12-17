@@ -32,9 +32,9 @@ function fixture(storage = new Map()) {
   };
   vm.createContext(context);
   vm.runInContext(strip(read('js/friend-notifications.js')), context);
-  const friends = strip(read('js/friends.js')).replace(/async function svc\(\) \{[\s\S]*?\n\}/, 'async function svc() { return { rpc }; }');
+  const friends = strip(read('js/friends.js')).replace(/async function svc\(\) \{[\s\S]*?\n\}/, 'async function svc() { return { rpc, signedIn: async () => authMode() === \'account\' ? \'me\' : null }; }');
   vm.runInContext(friends, context);
-  vm.runInContext(strip(read('js/player-menu.js')).replace('import.meta.url', "'https://example.test/player-menu.js'"), context);
+  vm.runInContext(strip(read('js/player-menu.js')).replace('import.meta.url', "'https://example.test/player-menu.js'").replace(/await import\('\.\/public-profile\.js'\)/g, '({ openPublicProfile: n => (globalThis.profiles ||= []).push(n) })'), context);   /* 個人檔案頁另外載入，這裡只記錄有沒有打開 */
   return { context, state, calls, document, storage, cards: () => document.getElementById('friend-notices')?.children || [] };
 }
 async function main() {
@@ -62,8 +62,8 @@ async function main() {
     assert.equal(box.style.left, '576px'); assert.equal(box.style.top, '496px');
   }
   assert.equal(menu.calls.filter(n => n === 'friend_list').length, 1);
-  menu.state.time += 60001; await menu.context.openPlayerMenu(event, '朋友'); assert.equal(menu.calls.filter(n => n === 'friend_list').length, 2);
-  const self = fixture(); await self.context.openPlayerMenu(event, '自己'); assert.equal(self.document.body.children.length, 1);
+  menu.state.time += 600001;   /* 12-16 省流量：好友名單存 10 分鐘 */ await menu.context.openPlayerMenu(event, '朋友'); assert.equal(menu.calls.filter(n => n === 'friend_list').length, 2);
+  const self = fixture(); await self.context.openPlayerMenu(event, '自己'); assert.equal(self.document.body.children.length, 1); assert.deepEqual([...self.context.profiles], ['自己']);   /* 12-09 點自己直接開自己的個人檔案 */
   self.state.signedIn = false; await self.context.openPlayerMenu(event, '訪客朋友');
   const disabled = self.document.body.children.at(-1).children[1]; assert.equal(disabled.textContent, '登入後才能加好友'); assert.equal(disabled.disabled, true);
   const brokenStorage = new Map(); brokenStorage.get = brokenStorage.set = () => { throw new Error('denied'); };
@@ -78,7 +78,7 @@ async function main() {
   const visible = bindings; assert(!visible.some(([, title]) => /羽球|匹克球/.test(title)));
   assert(read('js/settings.js').includes('bindings.map(([a,t])=>`<div class="settings-row">') && !/data-swap="\$\{i\}"/.test(read('js/settings.js')));
   assert(read('js/public-profile.js').includes('P.levelOf(data.exp)'));
-  assert(read('js/public-profile.js').includes('P.ACH_SERIES.find'));
+  assert(read('js/public-profile.js').includes("['ach', '成就系統']") && read('js/public-profile.js').includes('character.mountAchievements('));   /* 12-10 個人檔案四分頁（a8909ea）：成就改在「成就系統」分頁顯示 */
   assert(read('js/auth.js').includes('個人檔案功能還沒開通'));
   console.log('PASS WEB-012 通知、去重、比賽延後、快取、選單、訪客、SQL 權限與舊設定');
 }

@@ -4,10 +4,13 @@ const root=path.resolve(__dirname,'..'),gym=fs.readFileSync(path.join(root,'gym.
 const css=gym.match(/<style id="app-style">([\s\S]*?)<\/style>/)[1];
 const keyboard=gym.split('\n').find(s=>s.includes('id="wk-keys"'));
 const wheel=gym.slice(gym.indexOf('const SET_OPT ='),gym.indexOf('// Q/E choose the side'));
+const glow=gym.slice(gym.indexOf('let TUT_GLOW_TEX = null;'),gym.indexOf('\n',gym.indexOf('function tutGlowDrop(')));   /* 教學軌跡的發光管線（真的遊戲程式） */
 const coach=gym.slice(gym.indexOf('const TUT_COACH ='),gym.indexOf('// ---------------------------------------------------------------- loop',gym.indexOf('const TUT_COACH =')));
 const fixture=`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><link rel="stylesheet" href="css/settings.css"><style>${css}\nbody{margin:0;background:#284347!important;color:#fff}#test-court{position:fixed;inset:25% 10%;border:2px solid #eee;background:#a7654e}#test-court:after{content:'';position:absolute;left:50%;top:0;bottom:0;border-left:2px solid white}</style><div id="test-court"></div><div class="sta" id="sta" style="--v:.55"><b>體力 55%</b><i></i></div>${keyboard}<div class="set-wheel" id="set-menu" hidden><i id="set-cur"></i></div><script src="js/settings.js"></script><script src="js/tutorial.js"></script><script>const walk={on:true},VM={on:false},$=id=>document.getElementById(id);const vbManualSetCancel=()=>{},roomSpectator=()=>false,vbSet=(...args)=>window.lastSet=args;${wheel};window.lesson=VBTutorialFactory.create({now:()=>window.lessonClock||0});lesson.mount(document);lesson.start('move');</script><script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const scene=new THREE.Scene(),BALL_R=.105,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+${gym.match(/const FLOOR_PO = [^;]+;/)[0]}
+${glow}
 const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);camera.position.set(6,8,10);camera.lookAt(0,0,0);
 const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.domElement.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:1';document.body.prepend(renderer.domElement);
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(12,9),new THREE.MeshBasicMaterial({color:0xa7654e}));floor.rotation.x=-Math.PI/2;scene.add(floor);
@@ -36,8 +39,8 @@ let browser,ws,server;
   for(let i=0;i<30;i++){if(await evaluate('!!window.lesson'))break;await new Promise(r=>setTimeout(r,100));}
   const box=await evaluate(`(()=>{const p=document.querySelector('.vb-tut-panel'),r=p.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,font:getComputedStyle(p).fontSize,overflow:p.scrollWidth>p.clientWidth}})()`);
   assert.equal(box.w,440);assert(box.x<=20&&box.y>=100);assert.equal(box.font,'19px');assert(!box.overflow);
-  const keysBox=await evaluate("(()=>{const k=document.querySelector('.wk-keys'),r=k.getBoundingClientRect();return {x:r.x,width:r.width,display:getComputedStyle(k.firstElementChild).display}})()");
-  assert.equal(keysBox.x,12);assert.equal(keysBox.width,270);assert.equal(keysBox.display,'grid');
+  const keysBox=await evaluate("(()=>{const k=document.querySelector('.wk-keys'),r=k.getBoundingClientRect();return {x:r.x,right:innerWidth-r.right,width:r.width,display:getComputedStyle(k.firstElementChild).display}})()");
+  assert.equal(keysBox.right,12);   /* 按鍵說明面板改放右下（海報風改版） */assert.equal(keysBox.width,270);assert.equal(keysBox.display,'grid');
   const output=path.resolve(root,'..','tools');fs.mkdirSync(output,{recursive:true});
   fs.writeFileSync(path.join(output,'controls-tutorial-preview.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
   await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW',key:'w'}))");
