@@ -1279,7 +1279,7 @@ body.touch-ui .joy:not(.live) { opacity: 0; pointer-events: none; }
    扣：中心離右邊 107px、離下面 81px、直徑 116px；舉、接、攔直徑 68px，相對扣的位置照使用者擺的（用 vh 換算，其他手機等比例） */
 @media (orientation: landscape) {
   body.touch-ui .vpad {
-    --pad-u: clamp(54px, 17.3vh, 84px); right: 15.5vh; bottom: 5.8vh;
+    --pad-u: clamp(54px, 17.3vh, 84px); right: 20vh; bottom: 5.8vh;   /* 12-17 使用者「這四顆鍵都再往左邊一點」：整組 15.5vh→20vh */
     width: calc(var(--pad-u) * 1.7); height: calc(var(--pad-u) * 1.7);
   }
   body.touch-ui .vpad button.tb-spike { --s: calc(var(--pad-u) * 1.7); }
@@ -1292,11 +1292,11 @@ body.touch-ui .joy:not(.live) { opacity: 0; pointer-events: none; }
 /* 12-14 使用者「手機接球改成最大的那個按鈕」：接在右下最大顆；繞著它一圈：左邊最遠＝攔、中間＝扣（大一點）、上面＝舉
    自己發球時（.vpad.srv）右下最大顆照舊是「發」，拋完到打出去都不換，手指不用移；自己調過按鍵位置的人（沒有 .bump-big）照他原本的 */
 @media (orientation: landscape) {
-  body.touch-ui.bump-big .vpad:not(.srv) button.tb-bump { --dx: 0px; --dy: 0px; --s: calc(var(--pad-u) * 1.7); }
+  body.touch-ui.bump-big .vpad:not(.srv) button.tb-bump { --dx: 0px; --dy: 0px; --s: calc(var(--pad-u) * 1.6); }   /* 12-17 使用者「接球小一點點點」1.7→1.6 */
   /* 12-15 使用者「舉球跟打攻擊換位置」：舉＝中間大一點、扣＝上面 */
-  body.touch-ui.bump-big .vpad:not(.srv) button.tb-spike { --dx: calc(var(--pad-u) * .19); --dy: calc(var(--pad-u) * -1.82); --s: var(--pad-u); }
+  body.touch-ui.bump-big .vpad:not(.srv) button.tb-spike { --dx: calc(var(--pad-u) * .19); --dy: calc(var(--pad-u) * -1.82); --s: calc(var(--pad-u) * 1.25); }   /* 12-17 使用者「扣球跟攔網要大一點」1→1.25 */
   body.touch-ui.bump-big .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.42); --dy: calc(var(--pad-u) * -1.2); --s: calc(var(--pad-u) * 1.25); }
-  body.touch-ui.bump-big .vpad button.tb-block { --dx: calc(var(--pad-u) * -2.13); --dy: calc(var(--pad-u) * .15); }
+  body.touch-ui.bump-big .vpad button.tb-block { --dx: calc(var(--pad-u) * -2.13); --dy: calc(var(--pad-u) * .15); --s: calc(var(--pad-u) * 1.25); }
 }
 /* 12-08 使用者在調整頁擺的道具鍵（852×393 畫面：中心 684,43、直徑 70）：跟右邊按鍵一樣用畫面高度算，靠右對齊 */
 body.touch-ui #fun-items.phone { left: calc(100vw - 51.65vh); top: 2vh; }
