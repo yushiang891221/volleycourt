@@ -24,6 +24,12 @@ const context = {
   blockers: () => Number.isFinite(wall) ? [[wall, -10, wall, 10]] : [],
   solidSegs: () => [], solidBoxes: () => [], RADIUS: 0.25,
   hallBounds: () => ({ x0: -100, x1: 100, z0: -100, z1: 100 }),
+  // 12-17 修檢查：collide～updateWalk 之間後來多了手機看球視角（提交 6678433）會 new THREE.Vector3()，沙盒補上
+  THREE: { Vector3: class { copy() { return this; } } },
+  // 12-17 修檢查：炫技後來要放在自己的 T 輪盤才能用（提交 bc3f7b7 Polish match loading and reward access）、輪盤也放噴漆（12-07），沙盒假裝輪盤有這招
+  myWheel: () => ['langzi'], sprayOfWheel: () => null,
+  emoVoice: () => {},   // 12-17 修檢查：炫技開始會喊招式名稱（提交 47fe403），沙盒不放聲音
+  BALL_OPEN: { on: false },   // 12-17 修檢查：collide 後來看是不是沙灘（提交 b0aa51c／21546dd），這裡測室內有牆
 };
 vm.createContext(context);
 vm.runInContext(block('const AVP =', 'function avMix(') + block('function avMix(', '// 左右對調的姿勢') + block('function collide(', 'function updateWalk(') + block('const EMO =', 'const emoTeam =') + block('function netPeerSnapshot(', 'function netOnMessage(') + block('function emoDo(', 'function emoHi5Join(') + block('function emoOnNet(', 'function emoPose('), context);
@@ -59,6 +65,8 @@ class Vector {
 let practice = false;
 Object.assign(context, { THREE: { Vector3: Vector }, BALL_R: .105, MREC: { id: 'test-match', local: {} }, vmIsPractice: () => practice, newBallMesh: () => ({ position: new Vector(), userData: {} }), ballsGroup: { add() {}, remove() {} }, VB: {} });
 Object.assign(context.NET, { me: 'self', hitN: 7, hitBy: 'self' });
+// 12-17 修檢查：vbBlockTest 後來讀道具平底鍋倍數 funPanK（娛樂模式道具）和攔網寬度 BLK_HW／BLK_UP（提交 066f4f0），沙盒補上：不是道具模式、寬度照遊戲
+context.funPanK = () => 1; vm.runInContext(gym.match(/^const BLK_HW = .*$/m)[0], context);
 for (const name of ['netBallHit', 'netBallMsg', 'netOnMessage', 'vmOnTouch', 'vmClearBalls', 'vmPrepServe', 'vbBlockTest', 'vmJudge', 'vmStatePayload', 'vbOwnSide', 'hitWorldBall']) vm.runInContext(source(name), context);
 vm.runInContext(require('./engine-for-tests.cjs').rulesScript(gym), context);   /* B2 */
 const frames = run('EMO_KEYS.langzi'), kicks = frames.filter(f => f.kick != null);
@@ -155,14 +163,18 @@ setup(true); context.VM.phase='rally'; assert(!context.langziCanKick()); context
   setup(true); context.vmW=(x,z)=>[x,z]; context.vbClearAir=()=>{}; context.grabBall=()=>{context.walk.hold={};};
   context.camera={remove(){}}; context.vmPrepServe(1); assert(context.walk.hold); assert.equal(context.walk.emote,null);
 }
-vm.runInContext(progress.slice(0, progress.indexOf('export function myTitle')).replaceAll('export ', ''), context);
-assert(run("emoteUnlocked('langzi', {})")); assert(/^[a-z0-9]{1,12}$/.test('langzi'));
+// 12-17 修檢查：progress.js 開頭後來 import 噴漆（提交 98583f8），沙盒拿掉 import、給空的噴漆表
+context.SPRAYS = {}; context.ownedSprays = () => [];
+vm.runInContext(progress.slice(0, progress.indexOf('export function myTitle')).replace(/^import .*$/gm, '').replaceAll('export ', ''), context);
+// 12-17 修檢查：浪子踢球改成領系統郵件就送（提交 c7101b8 Add one-time system mail emote gift）
+assert(!run("emoteUnlocked('langzi', {})")); assert(run("emoteUnlocked('langzi', { welcome_mail_claimed_at: '2026-12-02' })")); assert(/^[a-z0-9]{1,12}$/.test('langzi'));
 assert.equal(run("achVisible(ACHIEVEMENTS.langzi, false).name"),'???');
 assert.equal(run("achVisible(ACHIEVEMENTS.langzi, false).desc"),'隱藏成就');
 assert.equal(run("achVisible(ACHIEVEMENTS.langzi, true).name"),'花鼓燈浪子');
 assert.equal(run("ACH_SERIES.find(s=>s.id==='langzi').cat"),'special');
 const panel=fs.readFileSync(path.join(root,'js/character-panel.js'),'utf8'); assert(panel.includes('P.achVisible(P.ACHIEVEMENTS[k], t.ok)'));
-const profile=fs.readFileSync(path.join(root,'js/public-profile.js'),'utf8'); assert(profile.includes('P.ACHIEVEMENTS[id].name')); assert(profile.includes('data.achievements || []'));
+const profile=fs.readFileSync(path.join(root,'js/public-profile.js'),'utf8'); // 12-17 修檢查：別人的個人檔案改成用成就分頁 mountAchievements 顯示（提交 a8909ea 個人檔案四分頁），名稱一樣經過上面那行 achVisible
+assert(/character\.mountAchievements\(w, self \? null : \{[^}]*achievements: data\.achievements \|\| \[\] \}\)/.test(profile)); assert(panel.includes("other.achievements || []"));
 const baseSql=fs.readFileSync(path.join(root,'supabase/012_role_wins.sql'),'utf8');
 const sql=fs.readFileSync(path.join(root,'supabase/014_langzi.sql'),'utf8');
 const line="  if (p_perf->>'lk')::int >= 1 and not 'langzi' = any(ach) then got := array_append(got, 'langzi'); end if;\n";

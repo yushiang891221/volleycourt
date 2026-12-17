@@ -1,6 +1,9 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const {create,sections}=require('../js/tutorial.js');
-const {engine,Vector,source}=require('./tutorial-engine.cjs');
+const {engine:baseEngine,Vector,source}=require('./tutorial-engine.cjs');
+// 12-17 修檢查：接球判定後來改看接球平台那一圈（vbRecvZone，提交 7d740ba「自己的手跟球互動更即時」），vbRecvStep 會用到，
+//   共用的教學環境沒抽這個函式 → 這裡照遊戲原樣補抽進去
+function engine(){const f=baseEngine();require('node:vm').runInContext(source('vbRecvZone'),f.c);return f;}
 function whenAt(b,y){const p=b.m.position,v=b.v,a=4.9,disc=v.y*v.y+4*a*(p.y-y);if(disc<0)return null;const t=(v.y+Math.sqrt(disc))/(2*a);return {t,x:p.x+v.x*t,z:p.z+v.z*t};}
 function fixture(id,step=0){
  let time=1000;const memory=new Map();let rounds=0;const progress=[];

@@ -29,10 +29,9 @@ for (const [won, role, expected] of [[true, 'OH', 1], [false, 'OH', 0], [true, u
   record(state, won, role);
   assert.equal(state.role_wins.OH || 0, expected);
 }
-const progress = {};
-vm.createContext(progress);
-vm.runInContext(read('js/progress.js').replace(/export /g, '') + '\nthis.defs = { ACHIEVEMENTS, ACH_SERIES, ACH_CATS, achProgress };', progress);
-const P = progress.defs;
+// 12-17 修檢查：js/progress.js 12-07 起 import './spray.js'（噴漆放進 T 輪盤），不能再拿掉 export 丟進 vm，改用 import() 載入真的模組
+(async () => {
+const P = await import(require('node:url').pathToFileURL(path.join(__dirname, '..', 'js/progress.js')).href);
 for (const [role, name] of [['OH', '攻擊手'], ['S', '舉球員'], ['MB', '中間手'], ['OPP', '對角球員']]) {
   for (const [i, n] of [10, 100, 500, 1000].entries()) {
     const id = role.toLowerCase() + n;
@@ -99,6 +98,10 @@ for (const tactics of ['specialized', 'rotation']) {
 assert(gym.slice(gym.indexOf('function vm6SyncRotationRoles()'), gym.indexOf('function vmSmallLabel')).includes('mrecRoles();'));
 assert(read('js/character-panel.js').includes('P.achProgress(k, prog)'));
 assert(read('js/character-panel.js').includes('P.ACH_CATS.map'));
-assert(read('js/public-profile.js').includes('P.ACH_SERIES.find(series => series.tiers.includes(id))?.icon'));
-assert(read('js/public-profile.js').includes('P.ACHIEVEMENTS[id].name'));
+// 12-17 修檢查：12-10 個人檔案改四分頁（提交 a8909ea），別人的成就改用共用面板 character.mountAchievements 顯示（系列圖示＋成就名稱都在共用面板裡）
+assert(read('js/public-profile.js').includes('character.mountAchievements(w, self ? null : { nickname: data.nickname, exp: data.exp, title: data.title, achievements: data.achievements || [] })'));
+assert(read('js/character-panel.js').includes('<span class="ach-s-ic">${S.icon}</span>'));
+assert(read('js/character-panel.js').includes('P.achVisible(P.ACHIEVEMENTS[k], t.ok)'));
+assert(read('js/public-profile.js').includes('P.ACHIEVEMENTS[k]?.title'));
 console.log('PASS WEB-014 位置時間、勝場門檻、重複解鎖、傳送條件、共用面板與 SQL 逐字差異');
+})().catch(e => { console.error(e); process.exit(1); });

@@ -1,7 +1,9 @@
 require('./engine-for-tests.cjs').installAi(require('node:vm'));   /* B3：AI 引擎 */
 const assert=require('node:assert/strict'),vm=require('node:vm');
 const {network,block}=require('./verify-web003a.cjs');
-const {setup}=require('./verify-3v3-back-sets.cjs');
+const {setup:setupBase}=require('./verify-3v3-back-sets.cjs');
+// 12-17 修檢查：輪轉改名牌會呼叫名條固定長度的 setTagText（提交 e3ec4a5），這裡不畫名條
+const setup=(...a)=>{const r=setupBase(...a);r.c.setTagText??=()=>{};return r;};
 let checks=0;
 function test(name,fn){fn();checks++;console.log('PASS '+name);}
 test('host-only 6v6 tactics synchronize, survive host transfer, reject invalid changes and lock during picks/play',()=>{
@@ -11,7 +13,9 @@ test('host-only 6v6 tactics synchronize, survive host transfer, reject invalid c
  const late=n.add('late');n.tick(300);assert.equal(late.snapshot.tactics,'rotation');
  guest.receive({e:'state',order:['host','guest','late'],speed:.7,count:6,tactics:'invalid',revision:999},'host');assert.equal(guest.snapshot.tactics,'rotation');
  host.toggleReady();guest.toggleReady();n.flush();assert(host.begin());assert(!host.setTactics('roles'));
- host.pick(0);guest.pick(8);n.flush();assert.equal(host.snapshot.flow.phase,'playing');assert(!host.setTactics('roles'));
+ // 12-17 修檢查：自訂房間真人都選好後倒數 5 秒才開打（提交 d4fc179）→ 倒數中、開打後都不能改戰術
+ host.pick(0);guest.pick(8);n.flush();assert.equal(host.snapshot.flow.phase,'pick');assert(!host.setTactics('roles'));
+ n.tick(5250);assert.equal(host.snapshot.flow.phase,'playing');assert(!host.setTactics('roles'));
  host.end();n.flush();n.leave('host');assert(guest.isHost);assert.equal(guest.snapshot.tactics,'rotation');
  assert(guest.setTactics('roles'));n.flush();assert.equal(late.snapshot.tactics,'roles');
  guest.setCount(4);assert(!guest.setTactics('rotation'));
@@ -47,6 +51,7 @@ test('rotation starts with 3 setting, updates roles/spacing for both halves, res
  }
  c.vmSay=()=>{};c.vm6Rotate(0);c.vm6NextSet();assert.deepEqual(VM.rot,VM.rot0);assert.equal(VM.role[VM.rot[0][2]],'S');
  vm.runInContext(block('function vmStatePayload()','// 比賽有事'),c);c.vmServer=()=>VM.rot[0][0];
+ c.balls??=[];   // 12-17 修檢查：vmStatePayload 現在會帶觀戰用的球位置（讀 balls），這裡場上沒有球
  const payload=c.vmStatePayload();assert.equal(payload.six.tactics,'rotation');
  const peer=setup(0,0,'normal',0,6);peer.c.vm6Apply(structuredClone(payload.six));
  assert.equal(peer.VM.tactics,'rotation');assert.equal(peer.VM.role[peer.VM.rot[0][2]],'S');

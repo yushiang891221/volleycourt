@@ -17,12 +17,15 @@ function client(ranked) {
     ROOM: { isHost: true, host: 'p', snapshot: rules }, ROOM_UI: null, VB: {}, SRV_MODE: true,
     roomLaunched: -1, roomPlaced: -1, state: { items: [{ id: 'c' }] },
     renderRoomRules() {}, peerTagsAll() {}, vmMe: () => 'p', netStatus() {}, vmSay() {}, toast() {},
+    mapRoomRule() {},   // 12-17 修檢查：房間規則變了會順便換場地（室內／沙灘，提交 560b4c9），只是換 3D 場景、跟裁判無關
+    vbWarmSeats() {},   //   選位時先準備電腦球員模型（開局卡頓，提交 d57c134），只是畫面預熱
+    MAPX: { kind: '' },   //   請伺服器開賽時一起送現在的地圖（提交 b0aa51c）；這裡照室內
     setTimeout: fn => timers.push(fn), vmApplyRoomRules() {}, vmStart() { c.localStarts++; },
     localStarts: 0, vmStop() { c.stops++; }, stops: 0, drawScore() { c.draws++; }, draws: 0,
     vmGotResult() { c.results++; }, results: 0 };
   vm.createContext(c);
   vm.runInContext(functions('src/gym/game/07-net.js', ['roomRulesChanged', 'netRanked', 'srvJudgeStalled', 'srvJudgeFailed']), c);
-  vm.runInContext(functions('src/gym/game/13-match-6v6.js', ['vmOnNet']), c);
+  vm.runInContext(functions('src/gym/game/13-match-6v6.js', ['vmOnNet', 'vmNums2']), c);   // 12-17 修檢查：結算比分先過 vmNums2 清理（資安，提交 d4f5b1e）
   return { c, rules, sent, timers };
 }
 {
@@ -65,10 +68,13 @@ console.log('PASS ranked startup timeout, stalled referee, authoritative score, 
       send(s) { if (s !== 'ping') sent.push(JSON.parse(s)); }
       close() {}
     }
-    const c = { NET: { me: 'p', on: true }, VM: { on: true }, DEV_LOCAL: true, WebSocket: Socket,
+    const c = { NET: { me: 'p', on: true }, VM: { on: true }, DEV_LOCAL: true, WebSocket: Socket, SRV_ID: 'srv',   /* 12-17 修檢查：心跳看是不是伺服器裁判的比賽（SRV_ID，07-net.js 的常數；提交 2c60235） */
       setTimeout: (fn, ms) => { if (ms !== 6000) timers.push(fn); return 1; }, clearTimeout() {},
       Date: { now: () => now }, setInterval: fn => { heartbeat = fn; return 1; }, clearInterval() {}, netStatus() {}, vmStop() { c.VM.on = false; }, renderMpList() {}, netCount() {} };
-    vm.createContext(c); vm.runInContext(functions('src/gym/game/07-net.js', ['cfTransport']), c);
+    vm.createContext(c);
+    // 12-17 修檢查：連線改成記住分頁什麼時候切回來（NET_VIS／netQuiet，背景斷線不算錯，提交 36b0e51），照原樣抽出來（這裡沒有 document）
+    { const net = fs.readFileSync(path.join(root, 'src/gym/game/07-net.js'), 'utf8'); vm.runInContext(net.slice(net.indexOf('const NET_VIS ='), net.indexOf('async function cfTransport(')), c); }
+    vm.runInContext(functions('src/gym/game/07-net.js', ['cfTransport']), c);
     const tx = await c.cfTransport('room', 'p', 'ws://test');
     if (code === 'silent') { now = 4000; heartbeat(); assert.equal(timers.length, 0); now = 16000; heartbeat(); tx.publish('st', {}); }
     else sockets[0].onclose({ code });

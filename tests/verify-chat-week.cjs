@@ -44,11 +44,14 @@ const tw = (y, mo, d, h = 0, mi = 0, s = 0) => Date.UTC(y, mo - 1, d, h, mi, s) 
     p.kill(); await new Promise(r => p.once('exit', r));
     return JSON.parse(fs.readFileSync(file, 'utf8')).chats.map(c => c.at);
   };
+  // 12-17 修檢查：12-07 起大廳存檔改成延後 2 秒寫（提交 1e9ff4a，server.mjs save()→writeNow），收到 SIGTERM 才馬上寫。
+  //   Windows 的 kill 是直接結束、不會跑 SIGTERM，等 0.3 秒就關掉會讀到還沒寫的舊檔 → 等到延後存檔寫完再關（Linux／Windows 都一樣）
+  const SAVE = 2000 + 400;
   try {
-    assert.deepEqual(await run(tw(2026, 12, 12, 23, 59), 300), [tw(2026, 12, 6), tw(2026, 12, 12, 23, 58)], '禮拜六 23:59 重開：上週丟掉、本週留著');
-    assert.deepEqual(await run(sun0, 300), [], '禮拜日 00:00 重開：全部清空');
-    assert.deepEqual(await run(tw(2026, 12, 13, 18), 300), [], '禮拜日晚上重開：上週的不能留');
-    assert.deepEqual(await run(tw(2026, 12, 12, 23, 59, 59) + 200, 2000), [], '開著跨過禮拜日 00:00 會自動清空');
+    assert.deepEqual(await run(tw(2026, 12, 12, 23, 59), SAVE), [tw(2026, 12, 6), tw(2026, 12, 12, 23, 58)], '禮拜六 23:59 重開：上週丟掉、本週留著');
+    assert.deepEqual(await run(sun0, SAVE), [], '禮拜日 00:00 重開：全部清空');
+    assert.deepEqual(await run(tw(2026, 12, 13, 18), SAVE), [], '禮拜日晚上重開：上週的不能留');
+    assert.deepEqual(await run(tw(2026, 12, 12, 23, 59, 59) + 200, 800 + SAVE), [], '開著跨過禮拜日 00:00 會自動清空');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 
   // 跨週時重送 state 給在線玩家（網頁收到 state 會把聊天列表整個換掉）

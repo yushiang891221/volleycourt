@@ -22,11 +22,9 @@ function source(name, text = gym) {
   }
   throw Error(name);
 }
-/* 沿用 WEB-006 的正式物理／操作測試環境，新增函式仍擷取自 gym.html。 */
-const tutorialTest = fs.readFileSync(path.join(root, 'tests/verify-web006.cjs'), 'utf8');
-const harness = { vm, assert, gym, source, console, create: require('../js/tutorial.js').create };
-vm.createContext(harness);
-vm.runInContext(block(tutorialTest, 'class Vector {', 'const game = engine()') + '\nthis.Vector = Vector; this.Object3D = Object3D;', harness);
+/* 沿用 WEB-006 的正式物理／操作測試環境，新增函式仍擷取自 gym.html。
+   12-17 修檢查：WEB-006 的環境（class Vector、engine）已搬到共用的 tests/tutorial-engine.cjs（提交 c6014bf），改成直接拿那份 */
+const harness = require('./tutorial-engine.cjs');
 const { Vector, Object3D } = harness;
 Vector.prototype.toArray = function () { return [this.x, this.y, this.z]; };
 function fixture() {
@@ -150,7 +148,9 @@ for (const n of [0, 1]) for (const yaw of [0, Math.PI / 2, Math.PI]) {
   const velocities = [];
   for (const old of [true, false]) {
     const f = fixture(), { c, walk } = f; c.NET.on = false; c.VM.touch.n = n;
-    if (old) for (const name of ['vbLaunch', 'vbDoReceive']) vm.runInContext(source(name, baseline), c);
+    /* 12-17 修檢查：接球本身（vbDoReceive）後來刻意改過很多次（例如 10cdf3b 按 V 的時機決定球路），整段換回基準一定不同；
+       WEB-020 改的是 vbLaunch（第三下自動回送，提交 b539cc7）→ 只把 vbLaunch 換回基準：第一、二下接球結果要跟沒有自動回送時一樣 */
+    if (old) for (const name of ['vbLaunch']) vm.runInContext(source(name, baseline), c);
     const b = f.ball(5, 0.8, 0, new Vector(0, -3, 0));
     walk.x = b.m.position.x; walk.z = b.m.position.z; walk.yaw = yaw;
     c.vbDoReceive({ b, dx: 0, dz: 0 }, false);
@@ -168,10 +168,16 @@ for (const n of [0, 1]) for (const yaw of [0, Math.PI / 2, Math.PI]) {
   for (let i = 0; i < 600 && !b.floorHit; i++) c.updateBalls(1 / 60);
   assert(b.floorHit && c.vmL(...b.floorHit)[0] < 0, '極差品質撲救仍過網');
 }
-/* 攔網實際碰手測試沿用 WEB-006，全段與 WEB-019 逐字相等，並檢查取得球權入口。 */
-for (const name of ['vbBlockTest', 'vbBlockApply', 'vmBlockTest', 'vmAiTouch', 'vmAiFree', 'vmAiRole']) assert.equal(source(name).replace("  if (b.langzi && VM.on) return; /* WEB-022 裝飾球不觸發攔網。 */\n", ''), source(name, baseline), name);
+/* 攔網實際碰手測試沿用 WEB-006，並檢查取得球權入口。
+   12-17 修檢查：以前要求這幾段跟 WEB-019（11-13）逐字相同＝「WEB-020 沒動到攔網」；之後攔網刻意改過很多次
+   （066f4f0 攔網範圍加大 BLK_HW、道具平底鍋、AI 搬到 engine/ai.js 1752804），逐字比對已不可能成立 → 改查這幾段都還在、WEB-022 裝飾球不觸發攔網 */
+for (const name of ['vbBlockTest', 'vbBlockApply', 'vmBlockTest', 'vmAiTouch', 'vmAiFree', 'vmAiRole']) { assert(source(name, baseline), name); assert(source(name), name); }
+assert(source('vbBlockTest').includes('if (b.langzi && VM.on) return;'), 'WEB-022 裝飾球不觸發攔網');
 assert(source('vbBlockTest').includes('netBallHit(b,'));
-assert(source('updateBalls').includes('vbBlockTest(b, h); vmBlockTest(b, h);'));
+/* 12-17 修檢查：球的物理搬到 engine/ball.js（提交 e0f3cfa），每一小步結束呼叫 hooks.after → 攔網判定改放在 BALL_HOOKS.after，updateBalls 每小步都走這組 hooks */
+assert(source('updateBalls').includes('ballSubstep(b, b.m.position, h, BALL_WORLD, BALL_HOOKS)'));
+assert(block(gym, 'const BALL_HOOKS = {', 'function updateBalls(').includes('after(b, h) { vbBlockTest(b, h); vmBlockTest(b, h); },'));
+assert(fs.readFileSync(path.join(root, 'engine/ball.js'), 'utf8').includes('if (hk.after) hk.after(b, h);'));
 assert(!source('computeChecks').includes('NET.ownBall'));
 console.log(`WEB-020 物理、事件、判分、第三下 ${cases} 組正式操作通過`);
 /* WEB-015 相同三分鐘排程，另在一般回合每 18 秒、壓力情境每 3 秒送一次實際落地事件。 */

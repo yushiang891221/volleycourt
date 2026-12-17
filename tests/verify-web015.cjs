@@ -4,7 +4,10 @@ const path = require('node:path'), root = path.resolve(__dirname, '..');
 const gym = fs.readFileSync(path.join(root, 'gym.html'), 'utf8');
 const baseline = cp.execFileSync('git', ['-c', `safe.directory=${root.replaceAll('\\','/')}`, 'show', '72bf138:gym.html'], { cwd: root, encoding: 'utf8', maxBuffer: 8e6 });
 const block = (s, a, b) => s.slice(s.indexOf(a), s.indexOf(b, s.indexOf(a)));
-const c = { clamp: (v,l,h) => Math.max(l,Math.min(h,v)), netLat: () => 0.1, VM: { hostId:'host' } };
+const c = { clamp: (v,l,h) => Math.max(l,Math.min(h,v)), netLat: () => 0.1, VM: { hostId:'host' },
+  // 12-17 修檢查：加入者畫面上電腦往網子跳不能飄過網（提交 7df2631，只動畫面）會先問這人在哪一隊；
+  //   這裡檢查的是緩衝播放順不順，人不在任何一隊（-1）＝不做那個網子限制，其餘照舊
+  vmTeamOf: () => -1, vmSide: t => t ? 1 : -1, vmL: (x, z) => [x, z], vmW: (x, z) => [x, z] };
 vm.createContext(c); vm.runInContext(block(gym,'function vmAiSnapshot(', 'function vmRenderAi('), c);
 let a = {}, x = 0, z = 0, next = 0, n = 0, maxStep = 0;
 for (let now = 0; now < 20000; now += 1000/60) {
@@ -89,7 +92,9 @@ function traffic(source, host, scenario) {
   let now=0;const counts=[0,0,0],types={}, q={ts:[],slow:1,warned:false,sent:0};
   const ctx={ performance:{now:()=>now},console:{info(){}}, NETQ:q, VM:{on:true,host,phase:'rally'}, NET:{on:true,peers:new Map([['other',{}]]),pingT:0,lastSt:0,lastBall:0,ownBall:true,name:'test'},
     walk:{x:0,z:0,yaw:0}, window:{}, document:{hidden:false}, staGame:()=>false, camera:{position:{y:1.7}}, EYE:1.7, myPoseCode:()=>0, myTitle:()=>'',myChar:()=>null,readTeamJersey:()=>null,
-    vmStatePayload:()=>({ai:[['ai1',0,0,0],['ai2',0,0,0]]}),balls:[{room:true,rest:0}],netBallMsg:()=>({})};
+    vmStatePayload:()=>({ai:[['ai1',0,0,0],['ai2',0,0,0]]}),balls:[{room:true,rest:0}],netBallMsg:()=>({}),
+    // 12-17 修檢查：新版狀態多帶跳多高（walkUpY，提交 8c77317）、自己的球衣（myWornForNet，提交 13dbe94），只是欄位內容、不影響送幾則；這裡照站在地上、沒穿球衣
+    walkUpY:()=>0,myWornForNet:()=>0};
   ctx.NET.tx={publish(t){ctx.netCount();counts[Math.min(2,Math.floor(now/60000))]++;types[t]=(types[t]||0)+1;}};
   vm.createContext(ctx);vm.runInContext(block(source,'function netCount()', 'async function ablyTransport'),ctx);
   const tick=block(source,'function netTick(', '  // 對方的人形');vm.runInContext(tick+'\n}',ctx);

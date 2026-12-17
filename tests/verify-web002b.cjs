@@ -1,127 +1,138 @@
 require('./engine-for-tests.cjs').installAi(require('node:vm'));   /* B3：AI 引擎 */
 // Node state tests, not a substitute for browser layout/WebGL/focus verification.
-// Run: node --experimental-vm-modules tools/verify-web002b.cjs
+// Run: node tests/verify-web002b.cjs
+// 開始畫面 → 大廳：鎖住大廳直到淡出完成、只進一次、Esc／跳過、減少動態、失敗可重試、#lobby 直接進、暱稱等進大廳後才問。
+// 12-17 修檢查：開場 3D 扣球動畫 11-09 已拿掉（提交 158600b：「開始遊戲」直接走捏臉／進大廳；spike3d.js 7daba8f 刪掉），
+//   之後加了登入關卡 accountGate（c01a827）、新帳號先捏臉、選伺服器（9f3a038）；大廳要進到大廳後才連線（b831734）。
+//   原本檢查動畫載入、WebGL 失敗、晚到的載入不播放那幾項，對應的程式已經不在了 → 拿掉；其他照現在的流程檢查同樣的事。
+//   dynamic import 改成換成假的 __import（不用 --experimental-vm-modules 也能跑）。
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const flush = () => new Promise(resolve => setImmediate(resolve));
+const flush = async () => { for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve)); };
 let passed = 0;
 async function check(name, test) { await test(); console.log('PASS ' + name); passed++; }
 
-function setup({ hash = '', reduced = false, nickname = '', failure = '', delayed = false } = {}) {
-  const timers = new Map(), frames = new Map(), events = new Map();
-  let serial = 0, imports = 0, plays = 0, stops = 0, connections = 0, complete, fail, release;
-  const pending = delayed ? new Promise(resolve => { release = resolve; }) : Promise.resolve();
+function setup({ hash = '', search = '', reduced = false, nickname = '', failure = '', newAccount = false, savedServer = 'tw', servers = [{ id: 'tw' }], newsSeen = false } = {}) {
+  const timers = new Map(), events = new Map(), imports = [], edits = [], store = new Map(newsSeen ? [['vb-lobby-news-seen', '1']] : []), local = new Map();
+  let serial = 0, connections = 0, gates = 0, selects = 0, enters = 0, replaced = null;
   class Element {
-    constructor() { this.parts = {}; this.children = []; this.listeners = {}; this.value = ''; this.dataset = {}; this.classList = {add(){},remove(){},toggle(){}}; }
+    constructor() { this.parts = {}; this.children = []; this.listeners = {}; this.value = ''; this.dataset = {}; this.style = {}; this.cls = new Set();
+      const cls = this.cls; this.classList = { add: c => cls.add(c), remove: c => cls.delete(c), toggle() {}, contains: c => cls.has(c) }; }
     set innerHTML(value) { this.html = value; this.children = []; }
     get innerHTML() { return this.html || ''; }
-    addEventListener(type, fn) { this.listeners[type] = fn; }
-    fire(type) { return this.listeners[type]?.({preventDefault(){}}); }
+    addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); }
+    fire(type) { let r; for (const fn of this.listeners[type] || []) r = fn({ type, preventDefault() {} }); return r; }
     querySelector(s) { return this.parts[s] ||= new Element(); }
     querySelectorAll() { return []; }
     append(child) { this.children.push(child); }
+    after() {} before() {} remove() {}
     replaceChildren() { this.children = []; }
     setAttribute() {}
     getContext() { return null; }
     focus() { context.document.activeElement = this; }
     showModal() { this.open = true; }
-    close() { this.open = false; }
+    close() { if (!this.open) return; this.open = false; this.fire('close'); }
   }
   const els = Object.fromEntries([...read('index.html').matchAll(/\bid="([^"]+)"/g)].map(m => [m[1], new Element()]));
   els['lobby-shell'].inert = true; els.filter.value = 'all';
-  const motion = {matches: reduced, addEventListener(type, fn) { this.change = fn; }};
+  const motion = { matches: reduced, addEventListener(type, fn) { this.change = fn; } };
+  const modules = {
+    './account-flow.js': () => ({ accountGate: async () => { gates++; if (failure === 'gate') throw new Error('儲存失敗'); } }),
+    './appearance.js': () => ({ needsCreator: () => newAccount }),
+    './character-panel.js': () => ({ editAppearance: async mode => { edits.push(mode); } }),
+    './servers.js': () => ({ savedServerId: () => savedServer, serverList: async () => servers, openServerSelect: async () => { selects++; } }),
+  };
   const context = vm.createContext({
-    document: {getElementById: id => els[id], querySelectorAll: () => [], createElement: () => new Element(), body: new Element()},
-    location: {hash, search: ''}, matchMedia: () => motion, Event, URLSearchParams,
+    document: { getElementById: id => els[id] || null, querySelectorAll: () => [], createElement: () => new Element(), body: new Element(),
+      addEventListener() {}, hidden: false, documentElement: new Element() },
+    location: { hash, search, pathname: '/', hostname: 'playone.fyi', href: '' }, matchMedia: () => motion, Event, URLSearchParams,
+    history: { replaceState: (s, t, url) => { replaced = url; } },
+    localStorage: { getItem: k => local.get(k) ?? null, setItem: (k, v) => local.set(k, String(v)), removeItem: k => local.delete(k) },
+    sessionStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
+    console: { ...console, error() {}, warn() {} },
     addEventListener(type, fn) { if (!events.has(type)) events.set(type, []); events.get(type).push(fn); },
-    dispatchEvent(e) { for (const fn of events.get(e.type) || []) fn(e); },
-    setTimeout(fn, ms) { timers.set(++serial, {fn, ms}); return serial; }, clearTimeout(id) { timers.delete(id); },
-    requestAnimationFrame(fn) { frames.set(++serial, fn); return serial; }, cancelAnimationFrame(id) { frames.delete(id); },
+    dispatchEvent(e) { if (e.type === 'vb-lobby-enter') enters++; for (const fn of events.get(e.type) || []) fn(e); },
+    setTimeout(fn, ms) { timers.set(++serial, { fn, ms }); return serial; }, clearTimeout(id) { timers.delete(id); },
+    setInterval() { return 0; }, clearInterval() {},
+    requestAnimationFrame() { return ++serial; }, cancelAnimationFrame() {},
     Image: class { constructor() { this.complete = false; this.naturalWidth = 0; } },
-    VBSettings: {values: {nickname}, open(){}, nicknameError: () => '', update: () => true},
-    VBLobby: {id: 'self', carry(){}, connect() { connections++; return {send: () => true, close(){}}; }}
+    VBSettings: { values: { nickname }, open() {}, nicknameError: () => '', update: () => true },
+    VBLobby: { id: 'self', carry() {}, connect() { connections++; return { send: () => true, close() {} }; } },
+    __import: async spec => { imports.push(spec); if (failure === 'import' && spec === './account-flow.js') throw new Error('Failed to load module'); if (!modules[spec]) throw new Error('沒有假模組 ' + spec); return modules[spec](); },
   });
-  context.window = context;
-  const script = new vm.Script(read('js/intro.js'), {filename: 'js/intro.js', importModuleDynamically: async specifier => {
-    assert.equal(specifier, './spike3d.js'); imports++;
-    await pending;
-    if (failure === 'import') throw new Error('Failed to load module');
-    const module = new vm.SyntheticModule(['playSpike3D'], function() {
-      this.setExport('playSpike3D', (canvas, phase, done, opts) => {
-        if (failure === 'renderer') throw new Error('No WebGL');
-        plays++; complete = done; fail = opts.onError; phase('扣球', 2, 4);
-        return () => { stops++; };
-      });
-    }, {context});
-    await module.link(() => {}); await module.evaluate(); return module;
-  }});
-  script.runInContext(context);
+  context.window = context; context.globalThis = context;
+  vm.runInContext(read('js/intro.js').replace(/\bimport\(/g, '__import('), context, { filename: 'js/intro.js' });
   vm.runInContext(read('js/lobby.js'), context);
-  return {els, context, motion, frames, release: () => release?.(), complete: () => complete(), fail: () => fail(new Error('lost')),
-    counts: () => ({imports, plays, stops, connections}),
+  return { els, context, motion, imports, edits, local, store, replaced: () => replaced,
+    counts: () => ({ connections, gates, selects, enters }),
     tick(ms) { for (const [id, t] of [...timers]) if (t.ms === ms) { timers.delete(id); t.fn(); } },
     entered() { assert(context.VBIntro.entered); assert(!els.intro.open); assert(!els['lobby-shell'].inert); }
   };
 }
 
 (async () => {
-  await check('fresh entry connects in background; nickname waits until skip and fade complete', async () => {
+  await check('fresh entry keeps lobby locked; lobby connects and nickname asks only after login and fade complete', async () => {
     const h = setup(); assert(h.els.intro.open); assert(h.els['lobby-shell'].inert); assert(!h.els.nickname.open);
-    assert.equal(h.counts().connections, 1); h.els.skip.fire('click'); assert(!h.context.VBIntro.entered);
-    h.tick(420); h.entered(); assert(h.els.nickname.open); assert.equal(h.counts().imports, 0);
+    assert.equal(h.context.document.activeElement, h.els.start);
+    assert.equal(h.counts().connections, 0, '還沒進大廳不連線（b831734）');
+    h.els.skip.fire('click'); await flush(); assert(!h.context.VBIntro.entered); assert(h.els['lobby-shell'].inert, '淡出還沒完成前大廳保持鎖住');
+    assert.equal(h.counts().gates, 1);
+    h.tick(420); h.entered(); assert.equal(h.counts().connections, 1); assert.equal(h.counts().enters, 1);
+    assert(h.els['lobby-news'].open && !h.els.nickname.open, '先看公告'); h.els['lobby-news'].close(); assert(h.els.nickname.open, '看完公告才問暱稱');
   });
-  await check('start and ball both play; completion enters lobby once and restores focus', async () => {
+  await check('start and ball both enter lobby once and move focus to create', async () => {
     for (const id of ['start', 'ball-start']) {
-      const h = setup({nickname: '球友'}); const first = h.els[id].fire('click'); h.els[id].fire('click'); await first;
-      assert.equal(h.counts().plays, 1); assert.equal(h.els.phase.querySelector('span').textContent, '扣球');
-      assert(h.els['lobby-shell'].inert); h.complete(); h.complete(); h.tick(420); h.entered();
-      assert.equal(h.counts().stops, 1); assert(!h.els.nickname.open); assert.equal(h.context.document.activeElement, h.els.create);
+      const h = setup({ nickname: '球友', newsSeen: true }); h.els[id].fire('click'); h.els[id].fire('click'); h.els.start.fire('click'); await flush();
+      assert.equal(h.counts().gates, 1, '連點只走一次登入'); assert(h.els['lobby-shell'].inert);
+      h.tick(420); h.tick(420); h.entered(); assert.equal(h.counts().enters, 1);
+      assert(!h.els.nickname.open); assert.equal(h.context.document.activeElement, h.els.create);
+      assert(h.els.intro.cls.has('leaving') && h.context.document.body.cls.has('intro-skip') && !h.context.document.body.cls.has('intro-active'));
     }
   });
-  await check('Escape and playback skip stop animation and enter lobby', async () => {
+  await check('Escape and skip-playing enter lobby', async () => {
     for (const action of ['cancel', 'skip-playing']) {
-      const h = setup(); await h.els.start.fire('click');
-      if (action === 'cancel') h.els.intro.fire('cancel'); else h.els[action].fire('click');
-      h.tick(420); h.entered(); assert.equal(h.counts().stops, 1);
+      const h = setup(); if (action === 'cancel') h.els.intro.fire('cancel'); else h.els[action].fire('click');
+      await flush(); h.tick(420); h.entered();
     }
   });
-  await check('reduced motion avoids module load; preference change stops a running scene', async () => {
-    const h = setup({reduced: true}); await h.els.start.fire('click'); h.entered(); assert.equal(h.counts().imports, 0);
-    const p = setup(); await p.els.start.fire('click'); p.motion.matches = true; p.motion.change(); p.entered(); assert.equal(p.counts().stops, 1);
+  await check('reduced motion enters without waiting for the fade', async () => {
+    const h = setup({ reduced: true }); h.els.start.fire('click'); await flush(); h.entered();
   });
-  await check('module, renderer and runtime failures all unlock lobby', async () => {
-    for (const failure of ['import', 'renderer', 'runtime']) {
-      const h = setup({failure}); await h.els.start.fire('click'); if (failure === 'runtime') h.fail();
-      h.tick(420); h.entered(); assert(h.els.nickname.open);
+  await check('login, module and save failures keep lobby locked and let the player retry', async () => {
+    for (const failure of ['import', 'gate']) {
+      const h = setup({ failure }); h.els.start.fire('click'); await flush(); h.tick(420);
+      assert(!h.context.VBIntro.entered); assert(h.els['lobby-shell'].inert); assert(h.els.intro.open); assert(!h.els.intro.hidden);
+      assert.equal(h.els.start.textContent, '載入或儲存失敗，按此重試'); assert(!h.els.start.disabled);
+      assert.equal(h.counts().connections, 0);
     }
   });
-  await check('late imports after skip or load timeout never start playback', async () => {
-    for (const action of ['skip', 'timeout']) {
-      const h = setup({delayed: true}); const loading = h.els.start.fire('click'); await flush();
-      if (action === 'skip') h.els.skip.fire('click'); else h.tick(10000);
-      h.tick(420); h.entered(); h.release(); await loading; assert.equal(h.counts().plays, 0);
-    }
-    const h = setup(); await h.els.start.fire('click'); h.tick(20000); h.tick(420); h.entered(); assert.equal(h.counts().stops, 1);
+  await check('new account makes a character first; server list only when not chosen or from the title screen', async () => {
+    const n = setup({ newAccount: true }); n.els.start.fire('click'); await flush(); n.tick(420); n.entered();
+    assert.deepEqual(n.edits, ['create']); assert.equal(n.local.get('po.guide.must'), '1'); assert.equal(n.counts().selects, 1, '從開始畫面進來都問伺服器');
+    const old = setup(); old.els.start.fire('click'); await flush(); old.tick(420); old.entered(); assert.deepEqual(old.edits, []);
+    const none = setup({ servers: [] }); none.els.start.fire('click'); await flush(); none.tick(420); none.entered(); assert.equal(none.counts().selects, 0, '沒有伺服器清單就不問');
   });
-  await check('#lobby bypasses intro, preserves first-visit nickname; plain URL always shows intro', () => {
+  await check('#lobby and login return bypass the intro, preserve first-visit nickname; plain URL always shows intro', async () => {
     for (const nickname of ['', '球友']) {
-      const h = setup({hash: '#lobby', nickname}); h.entered(); assert.equal(!!h.els.nickname.open, !nickname);
-      assert.equal(h.counts().imports, 0);
-      const fresh = setup({nickname}); assert(fresh.els.intro.open); assert(!fresh.els.nickname.open);
+      const h = setup({ hash: '#lobby', nickname, newsSeen: true }); await flush(); h.entered(); assert.equal(!!h.els.nickname.open, !nickname);
+      assert.equal(h.counts().selects, 0, '從比賽回大廳、選過伺服器就不再問');
+      const fresh = setup({ nickname }); assert(fresh.els.intro.open); assert(!fresh.els.nickname.open); assert(!fresh.context.VBIntro.entered);
     }
+    const g = setup({ search: '?code=abc' }); await flush(); g.entered(); assert.equal(g.replaced(), '/', '登入回來把 ?code= 從網址拿掉');
+    const unsaved = setup({ hash: '#lobby', savedServer: null }); await flush(); unsaved.entered(); assert.equal(unsaved.counts().selects, 1);
   });
   await check('navigation markup, visible intro copy and modal guard are present', () => {
     const html = read('index.html'), gym = read('gym.html');
     assert(html.includes('<dialog id="intro"')); assert(html.includes('id="lobby-shell" inert'));
-    assert(!/企劃|新竹排球館|廠房|地圖|HSINCHU/.test(html + read('js/intro.js') + read('spike3d.js')));
+    assert(!/企劃|新竹排球館|廠房|地圖|HSINCHU/.test(html + read('js/intro.js')));
     assert(!/index\.html(?:#map)?['"]/.test(gym));
     assert(read('js/lobby-client.js').includes("(q.size?'?'+q:'')+'#lobby'"));
     const head = gym.match(/<script>(.*?)<\/script>/s)[1]; let redirected;
-    vm.runInNewContext(head, {location: {search: '', replace: u => { redirected = u; }}});
+    vm.runInNewContext(head, { location: { search: '', replace: u => { redirected = u; } } });
     assert.equal(redirected, 'index.html#lobby'); redirected = undefined;
-    vm.runInNewContext(head, {location: {search: '?site=bs-shenjing&room=invite', replace: u => { redirected = u; }}});
+    vm.runInNewContext(head, { location: { search: '?site=bs-shenjing&room=invite', replace: u => { redirected = u; } } });
     assert.equal(redirected, undefined);
   });
   console.log(`${passed} opening state checks passed (browser verification still required)`);

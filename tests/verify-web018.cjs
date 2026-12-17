@@ -162,7 +162,9 @@ for (const [position, error, snaps] of [
 /* Use WEB-015's actual netTick/netCount harness, with identical event schedules for both WEB-018 versions. */
 const priorTest = fs.readFileSync(path.join(root, 'tests/verify-web015.cjs'), 'utf8');
 const trafficCode = block(priorTest, 'function traffic(', "for(const scenario of ['match'")
-  .replaceAll('source===gym', 'true');
+  .replaceAll('source===gym', 'true')
+  /* 12-17 修檢查：netTick 後來多呼叫 walkUpY（8c77317 重播時不拿鏡頭高度）、myWornForNet（13dbe94 個人球衣），這裡補空殼；訊息數照舊要跟基準一樣 */
+  .replace('const ctx={', 'const ctx={walkUpY:()=>0,myWornForNet:()=>null,');
 const trafficContext = { vm, block, gym }; vm.createContext(trafficContext); vm.runInContext(trafficCode, trafficContext);
 for (const scenario of ['match', 'continuous']) for (const host of [true, false]) {
   const old = trafficContext.traffic(baseline, host, scenario), current = trafficContext.traffic(gym, host, scenario);
@@ -182,10 +184,25 @@ function aiPlaybackResult(source) {
   }
   return positions;
 }
-assert.deepEqual(aiPlaybackResult(gym), aiPlaybackResult(baseline));
+/* 12-17 修檢查：電腦隊友播放 12-14 刻意改過（提交 e08312c「電腦隊友：推算速度用隔夠久的兩筆算，差距慢慢修」），
+   不再跟基準逐格一樣（現在落後 0.75 m、基準 0.82 m）→ 改查行為：兩版都要順（不倒退、不頓、不暴衝），新版不能比基準更慢半拍、也不能跑到真實位置前面 */
+function aiPlaybackStats(positions) {
+  let maxStep = 0, minStep = Infinity, back = 0;
+  for (let f = 1; f < positions.length; f++) {
+    const s = positions[f][0] - positions[f - 1][0]; maxStep = Math.max(maxStep, s); back = Math.min(back, s);
+    if (f > 60) minStep = Math.min(minStep, s);
+    assert.equal(positions[f][1], 0); assert.equal(positions[f][2] ?? 0, 0);
+  }
+  return { maxStep, minStep, back, lag: 239 / 60 * 3 - positions[239][0] };
+}
+const aiOld = aiPlaybackStats(aiPlaybackResult(baseline)), aiNew = aiPlaybackStats(aiPlaybackResult(gym));
+for (const s of [aiOld, aiNew]) { assert(s.back >= 0, 'AI 不能倒退'); assert(s.maxStep <= 3 / 60 * 1.2, 'AI 不能暴衝'); assert(s.minStep >= 3 / 60 * 0.95, 'AI 一路照 3 m/s 走、不頓'); }
+assert(aiNew.lag > 0 && aiNew.lag <= aiOld.lag + 0.01, 'AI 不能比基準更慢半拍、不能跑到真實位置前面：' + JSON.stringify({ aiOld, aiNew }));
+console.log(JSON.stringify({ aiOld, aiNew }));
 /* Real physics and the new match protocol have dedicated behavioral regression suites. */
 for (const test of ['verify-web006.cjs', 'verify-match-sync.cjs']) {
   cp.execFileSync(process.execPath, [path.join(__dirname, test)], { encoding: 'utf8' });
 }
-assert(gym.includes('if (toss) st.ts = 1;')); assert(gym.includes('tm: +(now / 1000).toFixed(2)'));
+/* 12-17 修檢查：按住蓄力也算正在發球（提交 023efc9）、時間戳改到毫秒（提交 e08312c 對時更準）；意思不變：狀態帶拋球旗標和送出時間 */
+assert(gym.includes('if (toss || (walk.tossChg && walk.hold)) st.ts = 1;')); assert(gym.includes('tm: +(now / 1000).toFixed(3)'));
 console.log('WEB-018 passed');

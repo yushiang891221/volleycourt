@@ -7,7 +7,8 @@ ok(m && /if \(!VM\.on && !WARM\.done\)[^\n]*vbWarmFx\(\)/.test(m[1]), 'vbWarmMat
 ok(m && m[1].indexOf('vbWarmFx()') < m[1].indexOf('if (!REAL_ON || VM.on) return'), '在 REAL_ON／VM.on 提早離開之前');
 const boot = src('15-boot.js'), b = boot.match(/const warmBoot = \(\) => \{([^\n]*)\};/);
 ok(b && /VM\.on && VM\.phase !== 'dead' && VM\.phase !== 'over'/.test(b[1]) && /setTimeout\(warmBoot, 400\)/.test(b[1]), '開機那次：比賽中（不是死球、吹哨前）就等一下再做');
-ok(/setTimeout\(warmBoot, 2500\)/.test(boot) && !/setTimeout\(\(\) => \{ try \{ vbWarmFx\(\);[^\n]*2500\)/.test(boot), '開機 2.5 秒改走 warmBoot');
+// 12-17 修檢查：積分賽頁 0.3 秒就預先準備、其他照舊 2.5 秒（提交 e752dad「積分賽進場就準備畫面」）
+ok(/setTimeout\(warmBoot, netRanked\(\) \? 300 : 2500\)/.test(boot) && !/setTimeout\(\(\) => \{ try \{ vbWarmFx\(\);[^\n]*2500\)/.test(boot), '開機 2.5 秒（積分賽 0.3 秒）改走 warmBoot');
 const g = fs.readFileSync(path.join(__dirname, '..', 'gym.html'), 'utf8');
-ok(g.includes('setTimeout(warmBoot, 2500)') && g.includes("if (!VM.on && !WARM.done) { try { vbWarmFx()"), 'gym.html 已重新打包');
+ok(g.includes('setTimeout(warmBoot, netRanked() ? 300 : 2500)') && g.includes("if (!VM.on && !WARM.done) { try { vbWarmFx()"), 'gym.html 已重新打包');
 process.exit(bad ? 1 : 0);

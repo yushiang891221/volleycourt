@@ -29,6 +29,7 @@ function context(code, seed) {
     function vmTeamLabel(t) { return 'T' + t; } function vmPointMsg(win, why) { return why + '/' + win; }
     function vmSetupServe() { log.push(['serve']); } function vm6NextSet() { log.push(['nextSet']); } function vmOver() { log.push(['over']); } function vm6Swap() { log.push(['swap']); }
     function vmMark(x, z, inside) { log.push(['mark', inside]); } function vmOut() {}   /* 2026-11-19 出界小旗子併進落點旗子（vmMark），新版不再另外呼叫 vmOut */
+    function tabPack() { return null; }   /* 12-17 修檢查：得分訊息後來順便帶 TAB 戰績板（提交 dd40bd2），只是畫面用的數字、跟規則無關 */
   ` + code, c);
   return c;
 }
@@ -68,7 +69,9 @@ for (let m = 0; m < 300; m++) {
       for (const C of [A, B]) { const f = C.VM.next && C.VM.next.fn; C.VM.next = null; if (f) f(); if (C.log.at(-1)?.[0] === 'nextSet') { C.VM.sc = [0, 0]; C.VM.setNo++; C.VM.swap8 = false; } C.VM.phase = C.log.at(-1)?.[0] === 'over' ? 'over' : 'serve'; C.VM.touch = { team: -1, n: 0, last: null }; }
     }
     events++;
-    const snap = C => JSON.stringify({ phase: C.VM.phase, sc: C.VM.sc, sets: C.VM.sets, srvTeam: C.VM.srvTeam, srvIdx: C.VM.srvIdx, rot: C.VM.rot, swap8: C.VM.swap8, touch: C.VM.touch, poss: C.VM.poss, sf: C.VM.ball && C.VM.ball.setFault, log: C.log });
+    // 12-17 修檢查：新版觸球狀態多一欄 pair（隊友同時碰球不分先後，提交 22d89a6）；這裡不會有同時碰球（vmSimMate 沒抽進來），pair 一定是 null＝跟舊版一樣，比對時拿掉這欄
+    const tc = t => t && t.pair === null ? (({ pair, ...r }) => r)(t) : t;
+    const snap = C => JSON.stringify({ phase: C.VM.phase, sc: C.VM.sc, sets: C.VM.sets, srvTeam: C.VM.srvTeam, srvIdx: C.VM.srvIdx, rot: C.VM.rot, swap8: C.VM.swap8, touch: tc(C.VM.touch), poss: C.VM.poss, sf: C.VM.ball && C.VM.ball.setFault, log: C.log });
     assert.equal(snap(B), snap(A), `第 ${m} 場第 ${e} 個事件不一樣`);
   }
   for (const x of A.log) if (x[0] in ends) ends[x[0]]++;

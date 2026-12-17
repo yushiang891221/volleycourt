@@ -6,9 +6,10 @@ const html = fs.readFileSync(require('node:path').join(__dirname, '../gym.html')
 function source(name) {
   const start = html.indexOf('function ' + name + '(');
   assert(start >= 0, name);
-  const end = html.indexOf('\n', start);
-  if (html.slice(start, end).trimEnd().endsWith('}')) return html.slice(start, end);
-  return html.slice(start, html.indexOf('\n}', start) + 2);
+  // 12-17 修檢查：一行寫完的函式後面接註解（vbJumpVy 12-18 起跳速度改版），舊寫法認不出是一行、會抓到後面一大段 → 改成一行一行加到能單獨編譯為止
+  const lines = html.slice(start).split('\n');
+  for (let n = 1; n < lines.length; n++) { const body = lines.slice(0, n).join('\n'); try { new vm.Script(body); return body; } catch (_) { /* 還沒到函式結尾 */ } }
+  throw Error(name);
 }
 function fixture({ energy = 1, game = true, enabled = true, distance = 2, speed = 1, rest = 0, role = '', pitch = 0.2 } = {}) {
   const c = { walk: { x: 0, z: 0, pitch, vel: [0, 0] }, STA: { v: energy },
@@ -16,10 +17,14 @@ function fixture({ energy = 1, game = true, enabled = true, distance = 2, speed 
     clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)), staGame: () => game,
     staCost: () => 0.06, vmMe: () => 0, staWarn() {}, performance: { now: () => 1000 },
     JUMP_G: 9.8, vbHangK: () => role === 'MB' ? 0.75 : 1, tutEv() {}, NET: { on: false },
-    hands: {}, SETM: {}, sfx() {}, TP: {}, VB: {} };
+    hands: {}, SETM: {}, sfx() {}, TP: {}, VB: {},
+    // 12-17 修檢查：攻擊跳後來先有 0.1 秒前搖（walk.jumpPrep，提交 659f21c）、原地跳判斷 vbPlainJump、助跑修正 vbApproachFix（只在輔助開著時），沙盒補上這些
+    vbPlainJump: () => false, vbApproachFix() {}, vbAirSet: () => false, setMenuClose() {}, vbChargeStart() {}, vbCourt: () => null,
+    vbManualSetCancel() {} };   // 12-17 修檢查：vbStop 後來也收掉 Q／E 手動舉球（提交 485ff17）
   c.staPay = () => { const f = 0.8 + 0.2 * c.clamp(c.STA.v / 0.3, 0, 1); c.STA.v -= 0.06; return f; };
   vm.createContext(c);
   vm.runInContext(html.match(/const CAM_SPIKE_MAX = [^;]+;/)[0] + ['vbJumpVy', 'vbSpikeCamOffset', 'vbClearAir', 'vbJump', 'vbAirStep', 'vbStop'].map(source).join('\n'), c);
+  const jump = c.vbJump; c.vbJump = (...args) => { jump(...args); for (let i = 0; c.walk.jumpPrep && i < 100; i++) c.vbAirStep(1 / 60); };   // 前搖做完、真的離地（前搖不動視角）
   return c;
 }
 function apex(c) { const T = c.walk.air.camT; for (let i = 0; i < 120; i++) c.vbAirStep(T / 240); return c.walk.pitch; }
@@ -36,7 +41,7 @@ for (const opts of [{ energy: 0.01 }, { enabled: false }, { distance: 4.01 }, { 
 const block = fixture(); block.vbJump('block'); near(apex(block), 0.2);
 const serve = fixture();
 const serveObject = html.match(/walk.air = (\{[^\n]+?\}); staPay\('jserve'\)/);
-assert(serveObject, '跳發球物件'); serve.s = { vy: 4, fwd: { x: 0, z: 1 } };
+assert(serveObject, '跳發球物件'); serve.s = { vy: 4, fwd: { x: 0, z: 1 } }; serve.A = { vy: 4 };   // 12-17 修檢查：第一個跳發起跳點後來用 A.vy（自己拋自己跳那條）
 vm.runInContext('walk.air = ' + serveObject[1], serve); assert.equal(serve.walk.air.serve, true);
 serve.vbAirStep(0.1); near(serve.walk.pitch, 0.2); land(serve);
 const mouse = fixture(); mouse.vbJump(); apex(mouse); mouse.walk.pitch += 0.17; land(mouse); near(mouse.walk.pitch, 0.37);

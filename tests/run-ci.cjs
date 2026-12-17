@@ -1,7 +1,7 @@
 'use strict';
 // GitHub Actions 自動檢查跑的清單（.github/workflows/checks.yml）。本機也可以跑：node tests/run-ci.cjs
-//   清單只放「在乾淨匯出上連跑兩次都通過」的檢查（12-17 盤點，詳見 tests/自動檢查盤點.md）。
-//   壞掉的舊檢查先不放：放進來只會一直紅燈，大家就不看了。修好一個就加回清單。
+//   清單只放「在乾淨匯出上連跑三次都通過」的檢查（12-17 盤點，詳見 tests/自動檢查盤點.md）。
+//   12-17 起部署前一定要這裡全綠（交接/00_共同規則.md）：偶爾才失敗的檢查先拿掉並告訴總機，免得卡住所有部署。
 //   新寫的檢查：確定在乾淨的 game-site 上會過，再加進 LIST。
 const { spawnSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path');
 const root = path.resolve(__dirname, '..');
@@ -17,16 +17,21 @@ const LIST = [
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
   'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-float', 'verify-serve-again', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
   'verify-sim-touch', 'verify-sleeves', 'verify-solo-1v1', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
+  // 12-17 修好加回來的（程式改了、檢查沒跟著改）
+  'verify-3v3-back-sets', 'verify-ai-attack-routing', 'verify-engine-rules', 'verify-match-sync', 'verify-web006', 'verify-web015', 'verify-web003b',
+  'verify-manual-controls', 'verify-srv-host', 'verify-gl-load', 'verify-warm-early', 'verify-web018', 'verify-web020', 'verify-web021', 'verify-web022', 'verify-web011',
   // 積分賽、房間、組隊
   'verify-ranked-host-absent', 'verify-ranked-like', 'verify-ranked-nudge', 'verify-ranked-start-guard', 'verify-ranked-stuck-alert', 'verify-rk-forfeit',
   'verify-rk-perf', 'verify-rk-seat-all', 'verify-room-ready-anywhere', 'verify-room-side', 'verify-room-view', 'verify-party-again', 'verify-team-again', 'verify-lfg',
+  'verify-ranked-referee', 'verify-position-setters', 'verify-set-rating', 'verify-web019', 'verify-web027',
   // 大廳、帳號、伺服器、網站
   'verify-feedback', 'verify-feedback-cf', 'verify-heartbeat', 'verify-invite', 'verify-lobby-feed', 'verify-ops-auth', 'verify-ops-online', 'verify-profanity', 'verify-sb-quiet',
   'verify-web001c', 'verify-web003a', 'verify-web005c', 'verify-web005f', 'verify-web012', 'verify-web013', 'verify-web017', 'verify-web023', 'verify-web028',
   'verify-web029', 'verify-web029b', 'verify-web030',
+  'verify-web002-state', 'verify-web002b', 'verify-web004', 'verify-web005e', 'verify-web014', 'verify-web016', 'verify-web028b', 'verify-chat-week',
   // 資料庫（PGlite 測試資料庫，要先 cd server && npm ci）
   'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-nickname-emoji-db',
-  'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db',
+  'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db',
 ];
 
 const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];

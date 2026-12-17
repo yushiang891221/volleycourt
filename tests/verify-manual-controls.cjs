@@ -87,7 +87,8 @@ function ballAt(c,dx=0,dy=0,dz=0,vy=-4) {   // 放在手中心旁邊的球
   const {c}=fixture(),sp=t=>c.vbManualSetShot(false,t,0,0).speed,an=p=>c.vbManualSetShot(false,0,0,p*deg).angle/deg;
   assert(Math.abs(sp(0)-4.5)<1e-9);assert.equal(sp(.1),sp(0),'hands rise first');assert(Math.abs(sp(.35)-7.5)<1e-9);assert(Math.abs(sp(.6)-10.5)<1e-9);assert.equal(sp(3),sp(.6));
   // 12-15 a1e2e14（貼網舉 3 號位高球）：抬頭超過 55 度再往上陡，62 度以上＝88 度幾乎直上
-  for(const [p,a] of [[-20,35],[0,35],[20,35],[37.5,55],[55,75],[58.5,81.5],[62,88],[70,88]])assert(Math.abs(an(p)-a)<1e-9,p+' 度');
+  // 12-17 修檢查：直上舉改從抬頭 60 度才開始、62.5 度＝88 度（提交 303ce1d「太容易就變成往上方舉了」）；55～60 度維持一般高球 75 度
+  for(const [p,a] of [[-20,35],[0,35],[20,35],[37.5,55],[55,75],[58.5,75],[60,75],[61.25,81.5],[62.5,88],[70,88]])assert(Math.abs(an(p)-a)<1e-9,p+' 度');
   assert(Math.abs(c.vbManualSetShot(true,0,1,0).yaw-1-Math.PI)<1e-9);
   // 離 5 公尺、高 0.95 公尺：跟給使用者看的表一樣
   for(const [a,v] of [[40,8],[55,7.8],[70,9.1]])assert(Math.abs(c.vbManualSetNeed(5,.95,a*deg).speed-v)<.07);

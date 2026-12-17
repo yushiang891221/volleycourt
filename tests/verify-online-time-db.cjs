@@ -2,7 +2,12 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { makeDb } = require('./supabase-db.cjs');
 (async () => {
   const src = fs.readFileSync(path.join(__dirname, '../js/online-time.js'), 'utf8');
-  assert(/EVERY = 60000/.test(src) && /visibilityState !== 'visible'/.test(src), '網頁每 60 秒回報、背景分頁不回報');
+  // 12-17 修檢查：12-07 省資料庫流量回報間隔 60 → 120 秒（提交 1e9ff4a）。真正要守的是「間隔要比資料庫的 150 秒斷線門檻短」，
+  //   否則每次回報都被當成重新上線、時數永遠不會加 → 改成讀出 EVERY 跟 037 的門檻比
+  const every = Number((src.match(/const EVERY = (\d+);/) || [])[1]);
+  const gapMax = Number((fs.readFileSync(path.join(__dirname, '../supabase/037_online_time.sql'), 'utf8').match(/gap > (\d+) then gap := 0/) || [])[1]);
+  assert(every >= 30000 && gapMax > 0 && every < gapMax * 1000 - 20000, `網頁回報間隔 ${every} 毫秒要比資料庫斷線門檻 ${gapMax} 秒短（留 20 秒網路延遲）`);
+  assert(/visibilityState !== 'visible'/.test(src), '背景分頁不回報');
   assert(fs.readFileSync(path.join(__dirname, '../js/session-guard.js'), 'utf8').includes("import('./online-time.js')"), '大廳和球場頁都要開始計時');
   const db = await makeDb(); if (!db) { console.log('SKIP 沒有 PGlite（cd server && npm install）'); return; }
   const a = await db.player('小明'), b = await db.player('小華');
@@ -26,5 +31,5 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
   await db2.query('update public.player_progress set play_seconds = 7200 where user_id = $1', [c]);
   await db2.exec(fs.readFileSync(path.join(__dirname, '../supabase/037_online_time.sql'), 'utf8'));
   assert.equal(Number((await db2.query('select online_seconds from public.player_progress where user_id = $1', [c])).rows[0].online_seconds), 7200, '以前的比賽時數當起點');
-  console.log('PASS 遊玩時數：每分鐘回報、隔太久不算、不能自己改、別人看得到、老玩家從比賽時數起算');
+  console.log('PASS 遊玩時數：每 2 分鐘回報、隔太久不算、不能自己改、別人看得到、老玩家從比賽時數起算');
 })().catch((e) => { console.error(e); process.exit(1); });

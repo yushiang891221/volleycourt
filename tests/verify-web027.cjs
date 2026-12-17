@@ -7,7 +7,9 @@ for(const id of ['create','quick','filter','refresh','rooms','rooms-prev','rooms
 assert(!h.includes('id="character-info"'));
 for(const api of ['window.PlayOneLobby','setParty(','setMyRating(','setMatchState(','onStartMatch']) assert(js.includes(api),api);
 assert(js.includes("matchMedia('(pointer: coarse), (max-width: 819px)')"));
-assert(js.includes('mobile.matches ? party.slice(0, 1) : party'));
+// 12-17 修檢查：手機舊大廳（或手機新大廳 6v6）只畫自己，改成 slim() 判斷（提交 77b6806「手機 2v2 要畫隊友；6v6 不要畫」）
+assert(js.includes("const slim = () => mobile.matches && (!document.documentElement.classList.contains('po-hud-m') || mode === '6v6');"));
+assert(js.includes('setParty(slim() ? party.slice(0, 1) : party)'));
 assert(css.includes('.avatar-card'));
 assert(js.includes('!match.canAI'));   /* WEB-029：「直接用 AI 開打」改看伺服器給的 canAI（等滿 10 秒） */
 console.log('WEB-027 結構檢查通過；互動與手機畫面由 capture-web027.cjs 驗證。');
@@ -37,7 +39,8 @@ handler(); assert.equal(toggle['aria-expanded'], 'false'); assert.equal(toggle.t
 const court = fs.readFileSync('js/lobby-court.js', 'utf8'), panel = fs.readFileSync('js/character-panel.js', 'utf8');
 assert(js.includes("get('lobbygym') === '1'"), '預設是不能走動的等待畫面');
 assert(css.includes('lobby-net.jpg') && css.includes('center 85%') && fs.existsSync('assets/img/lobby-net.jpg'), '背景照片');
-assert(court.includes('camera.setViewOffset(v.pw, v.ph, v.x, v.y, W, H)') && !panel.includes('setScissor'), '全部的人用同一台鏡頭、照背景照片的裁切畫');
+// 12-17 修檢查：電腦版介面鎖 16:9、3D 球館鋪滿整個螢幕，畫布往外伸多出的 mx／my 要扣回去（提交 062e7c2），仍是同一台鏡頭照背景裁切
+assert(court.includes('camera.setViewOffset(v.pw, v.ph, v.x - mx, v.y - my, W, H)') && !panel.includes('setScissor'), '全部的人用同一台鏡頭、照背景照片的裁切畫');
 import('../js/lobby-spots.js').then(({ SHOT, SPOTS, SIT_TYPES, project, spotLayout, assignStances }) => {
   assert(css.includes(`center ${SHOT.posY * 100}%`), '照片裁切位置要跟鏡頭設定一樣');
   // 跟 three.js 的鏡頭算出來的位置一樣（腳才會踩在照片的地板上）
@@ -69,7 +72,9 @@ import('../js/lobby-spots.js').then(({ SHOT, SPOTS, SIT_TYPES, project, spotLayo
   console.log('大廳站位、鏡頭、等待姿勢檢查通過。');
 }).catch(e => { console.error(e); process.exit(1); });
 // 電腦隊友：配對滿 10 秒每秒進場一個、標明是電腦，不能被當成真人請出隊伍
-assert(js.includes('sec >= 10 ? Math.min(room, sec - 9) : 0') && js.includes('BOT_NAMES[') && js.includes('levelLabels(') && js.includes('partyId && !m.ai'));
+// 12-17 修檢查：配對改成等 60 秒（6v6 四個真人以上 90 秒）才補 AI，電腦隊友在補 AI 前 10 秒才開始每秒進場一個（提交 e6d27f4「真的等不到才配 AI」）
+assert(js.includes("const go = (mode === '6v6' && members.length >= 4 ? 90 : 60) - 10;"));
+assert(js.includes('sec >= go ? Math.min(room, sec - go + 1) : 0') && js.includes('BOT_NAMES[') && js.includes('levelLabels(') && js.includes('partyId && !m.ai'));
 console.log('WEB-027B 入口、留言板切換、站位與尺寸比例檢查通過。');
 // 大廳炫技（使用者 2026-11-19）：不要按鈕列、改按住 T 開輪盤；動作跟遊戲同一份（js/emote-keys.js 由遊戲程式產生）
 assert(!js.includes('lobby-emotes') && !css.includes('#lobby-emotes'), '炫技按鈕列拿掉');

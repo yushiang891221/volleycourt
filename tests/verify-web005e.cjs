@@ -121,7 +121,15 @@ for (const file of ['js/avatar-toy.js', 'js/creator.js', 'gym.html', 'toy-previe
   assert.equal(await vm.runInContext('preloadAvatars()', missing), false);
   assert(requests.includes('/assets/models/avatar_0.min.glb')); assert(requests.includes('/assets/models/avatar_1.min.glb'));
   assert.equal(vm.runInContext('AVATAR_ASSETS.length', missing), 0);
-  const first = run('preloadAvatars()'); assert.equal(first, run('preloadAvatars()')); assert.equal(await first, false);
+  // 12-17 修檢查：12-03 preloadAvatars 改成可只載單一性別（提交 212b894「Reduce unnecessary lobby asset downloads」），
+  //   變成 async、每次呼叫回傳新的 Promise；「同時呼叫只下載一次」改由裡面的 avatarSetupPromise／avatarPromises[sex] 保證 → 改量真的下載幾次
+  let offline = 0; context.fetch = async () => { offline++; throw new Error('offline'); };
+  const both = [run('preloadAvatars()'), run('preloadAvatars()'), run('preloadAvatars([1])')];
+  assert.deepEqual(await Promise.all(both), [false, false, false]); assert.equal(offline, 1, '同時呼叫三次只下載一次球衣排版');
+  assert.equal(await run('preloadAvatars()'), false); assert.equal(offline, 1, '失敗後再呼叫也不重下載');
+  const seen = requests.length;
+  assert.equal(await vm.runInContext('preloadAvatars([0, 1, 0])', missing), false);
+  assert.equal(requests.length, seen, '模型 404 之後再呼叫不重下載');
   assert.equal(run('AVATAR_ASSETS.length'), 0);
   // 外層選擇函式：尚未完成、全部失敗、單一性別成功。
   const wrapper = source.slice(source.indexOf('export function makeToyAvatar'), source.indexOf('function makeProceduralAvatar'));

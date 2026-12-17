@@ -25,6 +25,12 @@ const context = {
   blockers: () => Number.isFinite(wall) ? [[wall, -10, wall, 10]] : [],
   solidSegs: () => [], solidBoxes: () => [], RADIUS: 0.25,
   hallBounds: () => ({ x0: -100, x1: 100, z0: -100, z1: 100 }),
+  // 12-17 修檢查：collide～updateWalk 之間後來多了手機看球視角（提交 6678433）會 new THREE.Vector3()，沙盒補上
+  THREE: { Vector3: class { copy() { return this; } } },
+  // 12-17 修檢查：炫技後來要放在自己的 T 輪盤才能用（提交 bc3f7b7 Polish match loading and reward access）、輪盤也放噴漆（12-07），沙盒假裝輪盤有這招
+  myWheel: () => ['shanshen'], sprayOfWheel: () => null,
+  emoVoice: () => {},   // 12-17 修檢查：炫技開始會喊招式名稱（提交 47fe403），沙盒不放聲音
+  BALL_OPEN: { on: false },   // 12-17 修檢查：collide 後來看是不是沙灘（提交 b0aa51c／21546dd），這裡測室內有牆
 };
 vm.createContext(context);
 vm.runInContext(block('const AVP =', 'function avMix(') + block('function avMix(', '// 左右對調的姿勢') + block('function collide(', 'function updateWalk(') + block('const EMO =', 'const emoTeam =') + block('function netPeerSnapshot(', 'function netOnMessage(') + block('function emoDo(', 'function emoHi5Join(') + block('function emoOnNet(', 'function emoPose('), context);
@@ -131,9 +137,10 @@ assert.match(block('function updateWalk(', '// ---------------------------------
 assert.match(block('function myAvPose(', 'function tpBegin('), /emoKeySample/);
 const progressContext = {};
 vm.runInNewContext(progress.slice(progress.indexOf('export const EMOTES'), progress.indexOf('// 戰績分類')).replaceAll('export ', '') + '\nthis.entries = EMOTES; this.unlocked = emoteUnlocked; this.wheel = DEFAULT_WHEEL;', progressContext);
-assert(progressContext.unlocked('shanshen', null)); assert(/^[a-z0-9]{1,12}$/.test('shanshen'));
-assert.equal(progressContext.entries.shanshen.name, '閃身步'); assert.equal(JSON.stringify(progressContext.wheel), '["hi5","taunt"]');
-console.log('PASS 操作入口阻擋、鏡頭移動、免費解鎖與預設輪盤');
+// 12-17 修檢查：閃身步改成領系統郵件就送（提交 c7101b8 Add one-time system mail emote gift），預設輪盤也改成四格
+assert(!progressContext.unlocked('shanshen', null)); assert(progressContext.unlocked('shanshen', { welcome_mail_claimed_at: '2026-12-02' })); assert(/^[a-z0-9]{1,12}$/.test('shanshen'));
+assert.equal(progressContext.entries.shanshen.name, '閃身步'); assert.equal(JSON.stringify(progressContext.wheel), '["taunt","thumb","clap","hi5"]');
+console.log('PASS 操作入口阻擋、鏡頭移動、領郵件解鎖與預設輪盤');
 /* 所有表情動作 × 往右／往左 × 從頭到尾每 0.02 秒抽樣：不能出錯、數值都要是正常數字（2026-11-14 狗熊哆嗦毛往左跳時讀到空欄位當掉過） */
 {
   const keys = run('Object.keys(EMO_KEYS)'); assert(keys.length >= 3);

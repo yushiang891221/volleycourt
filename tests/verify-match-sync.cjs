@@ -23,8 +23,13 @@ function harness(delay=80) {
     c.vmMe=()=>id;c.vmTeamOf=who=>c.VM.team[0].includes(who)?0:c.VM.team[1].includes(who)?1:-1;c.vmServer=()=>c.server||'host';c.netLat=()=>delay/1000;
     c.vmClearBalls=()=>{c.balls.length=0;};c.vmDropHeld=()=>{};c.vmL=(x,z)=>[x,z];c.vmSide=t=>t? -1:1;
     c.vmPoint=(team,why)=>{c.VM.sc[team]++;c.VM.phase='dead';c.fault=why;};
+    c.BALL_OPEN={on:false,sand:false};   /* 12-17 修檢查：加入者推球路時會看是不是沙灘（沙灘落地不彈，提交 711f1d1）；這裡照一般室內 */
     vm.createContext(c);
     vm.runInContext(gym.slice(gym.indexOf('function vmWireInit('),gym.indexOf('function netOnMessage(')),c);
+    // 12-17 修檢查：收到比賽畫面時比分先過 vmNums2 清理（資安，提交 d4f5b1e），這裡把那一行一起抽出來
+    { const i=gym.indexOf('function vmNums2(');assert(i>=0,'找不到 vmNums2');vm.runInContext(gym.slice(i,gym.indexOf('\n',i)),c); }
+    // 12-14 起看別人發球的第一格從拋起來的球接過去（tossHandoff，提交 68552d5）：照原樣抽出來（這裡沒人拋球，會回 null）
+    vm.runInContext(gym.slice(gym.indexOf('const TOSS_SEEN ='),gym.indexOf('function vmTossBall(')),c);
     vm.runInContext(require('./engine-for-tests.cjs').rulesScript(gym)+gym.slice(gym.indexOf('function vmOnTouch('),gym.indexOf('function vmGrade(')),c);   /* B2：規則引擎 */
     c.vmWireInit(host,host?c.VM.startData:nodes.get('host').VM.startData);
     if(host)c.VM.wire.order.reset(1);

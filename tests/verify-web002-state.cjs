@@ -64,7 +64,10 @@ await check('real lobby handlers: pagination, filtering, safe text, dialogs and 
  }
  const elements=Object.fromEntries([...read('index.html').matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],new Element()]));
  elements.filter.value='all';elements.mode.value='2v2';let options;const sent=[];
- const context={document:{getElementById:id=>{assert(elements[id],id);return elements[id];},querySelectorAll:()=>[],createElement:()=>new Element()},
+ // 12-17 修檢查：大廳後來會掛 document 的 visibilitychange（名單回到前景才更新，1e9ff4a）、手機一頁 4 間房看 documentElement 的 m-touch（提交 3238fab），沙盒補上（這裡當電腦版，一頁 6 間）
+ // 12-17 修檢查：揪團鈕 lfg-post 是程式自己生出來的（不在 index.html，提交 6a11c3c），還沒生出來時遊戲本來就拿到 null
+ const dynamicIds=new Set(['lfg-post']);
+ const context={document:{getElementById:id=>{if(dynamicIds.has(id))return elements[id]||null;assert(elements[id],id);return elements[id];},querySelectorAll:()=>[],createElement:()=>new Element(),addEventListener(){},hidden:false,documentElement:{classList:{contains:()=>false}}},
   VBSettings:{values:{nickname:'測試球友'},open(){},nicknameError:()=>'',update:()=>true},VBLobby:{id:'self',carry(){},connect(o){options=o;return {send(m){sent.push(m);return true;},close(){}};}},
   VBIntro:{entered:true},   /* 大廳要進到大廳後才連線（WEB-010 修正：被踢掉、沒登入的分頁不掛在在線名單） */
   location:{search:'?demo=1',href:''},URLSearchParams,addEventListener(){},setTimeout(){},clearTimeout(){},setInterval(){return 1;}};

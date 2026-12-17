@@ -16,25 +16,25 @@ const { makeDb } = require('./supabase-db.cjs');
   await assert.rejects(db.as(a, 'update public.ranked_ratings set rating = 9999'), /permission denied/);
   console.log('PASS 玩家不能自己寫分數');
 
-  // 沒打過：1000 分、0 場
+  // 沒打過：500 分、0 場（12-17 修檢查：新手分數 12-10 從 1000 改成 500，提交 a4396fd／supabase/042_ranked_start_500.sql；下面分數都跟著減 500）
   let mine = (await db.as(a, 'select public.ranked_mine() as r'))[0].r;
-  assert.deepEqual(mine['2v2'], { rating: 1000, games: 0, wins: 0, losses: 0, peak: 1000 });
+  assert.deepEqual(mine['2v2'], { rating: 500, games: 0, wins: 0, losses: 0, peak: 500 });
 
   // 伺服器回報：贏 +50、輸 -50；同一場再送一次不重複記
   let r = await report('ROOM1-1-abcdef', '2v2', [{ player: a, delta: 50, won: true }, { player: b, delta: -50, won: false }]);
-  assert.equal(r.ratings[a], 1050); assert.equal(r.ratings[b], 950);
+  assert.equal(r.ratings[a], 550); assert.equal(r.ratings[b], 450);
   r = await report('ROOM1-1-abcdef', '2v2', [{ player: a, delta: 50, won: true }]); assert.equal(r.dup, true);
   mine = (await db.as(a, 'select public.ranked_mine() as r'))[0].r;
-  assert.deepEqual(mine['2v2'], { rating: 1050, games: 1, wins: 1, losses: 0, peak: 1050 }); assert.equal(mine['6v6'].games, 0, '兩個模式分開算');
+  assert.deepEqual(mine['2v2'], { rating: 550, games: 1, wins: 1, losses: 0, peak: 550 }); assert.equal(mine['6v6'].games, 0, '兩個模式分開算');
   console.log('PASS 伺服器回報、同一場只記一次、2v2／6v6 分開');
 
   // 一場最多 ±100；分數最低 0
-  r = await report('ROOM2-1-abcdef', '2v2', [{ player: b, delta: -5000, won: false }]); assert.equal(r.ratings[b], 850);
+  r = await report('ROOM2-1-abcdef', '2v2', [{ player: b, delta: -5000, won: false }]); assert.equal(r.ratings[b], 350);
   for (let i = 0; i < 10; i++) await report(`ROOM3-${i}-abcdef`, '2v2', [{ player: b, delta: -100, won: false }]);
   const of = await db.as(a, 'select * from public.ranked_ratings_of($1::uuid[], $2)', [[a, b, '00000000-0000-0000-0000-000000000000'], '2v2']);
   assert.equal(of.find(x => x.player === b).rating, 0, '分數最低 0');
-  assert.equal(of.find(x => x.player === a).rating, 1050);
-  assert.equal(of.find(x => x.player === '00000000-0000-0000-0000-000000000000').rating, 1000, '沒打過的人當 1000');
+  assert.equal(of.find(x => x.player === a).rating, 550);
+  assert.equal(of.find(x => x.player === '00000000-0000-0000-0000-000000000000').rating, 500, '沒打過的人當 500');
   console.log('PASS 一場最多 ±100、分數最低 0、查別人分數');
 
   await assert.rejects(report('ROOM4-1-abcdef', '3v3', [{ player: a, delta: 1, won: true }]), /bad mode/);

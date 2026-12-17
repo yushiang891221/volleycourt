@@ -150,7 +150,8 @@ for (const file of ['gym.html', 'server/match/game-core.mjs']) {
 }
 
 // ---- 結算面板：有舉球才顯示；舊伺服器沒有這些數字也不會壞
-const el = { innerHTML: '', querySelector: () => ({}) }, ui = { document: { getElementById: () => el }, console };
+// 12-17 修檢查：結算面板後來讀 window（點讚 869801a、分享成績圖 6678433、好友默契 bd5e6ee 用 window.__mrFriends 給測試塞假好友），沙盒補空的 window＋空好友名單
+const el = { innerHTML: '', querySelector: () => ({}) }, ui = { document: { getElementById: () => el }, console, window: { __mrFriends: [] } };
 vm.createContext(ui); vm.runInContext(fs.readFileSync(path.join(root, 'js/match-result.js'), 'utf8').replaceAll('export function', 'function'), ui);
 const my = { rt: 60, gr: 'B', c: 50, f: 50, p: 50, r: 50, w: 50, m: 'st', hx: [0, 0, 0, 0, 80, 0] };
 const st = { k: 0, b: 0, a: 0, as: 3, rc: 0, fs: 0, t: 12, e: 0, st: 12, sp: 0, bt: 0, sv: 0, es: 0, eb: 0 };
@@ -163,7 +164,7 @@ assert(!oldHtml.includes('好舉球</small>') && !oldHtml.includes('undefined'))
 {
   const part = {}, box = { scrollTo() {} }, panel = { innerHTML: '', querySelector: (q) => q === '.mr-box' ? box : (part[q] ||= { style: {} }), querySelectorAll: () => [] };
   ui.document.getElementById = () => panel;
-  const mate = { ...my, rt: 67, gr: 'B', c: 41, f: 83 }, click = (i) => panel.onclick({ target: { closest: () => ({ dataset: i == null ? {} : { who: String(i) } }) } });
+  const mate = { ...my, rt: 67, gr: 'B', c: 41, f: 83 }, click = (i) => panel.onclick({ target: { closest: (q) => (q.includes('[data-who]') ? { dataset: i == null ? {} : { who: String(i) } } : null) } });   // 12-17 修檢查：點擊後來先找點讚鈕（869801a）、＋好友鈕（6a11c3c），假的 closest 只對名字列回東西
   const open = (perf) => ui.showMatchResult({ won: true, final: '15：8', my, isMvp: false, st, rate: { S: my, H: mate }, perf, mvp: null, teams: [['S', 'H'], []], myTeam: 0, me: 'S', nameOf: (id) => `<${id}>`, teamLabel: String });
   open({ H: { ...st, k: 7, e: '<img src=x>' } }); click(0);
   assert(part['.mr-head'].innerHTML.includes('<b>67</b>') && part['.mr-head'].innerHTML.includes('&lt;H&gt;'), '抬頭換成隊友的名字和分數');

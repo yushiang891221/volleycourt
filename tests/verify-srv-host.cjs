@@ -14,7 +14,8 @@ const root = path.resolve(__dirname, '..');
     const hp = new MatchHost(() => {}); hp.start({ c: { id: 'live', x: 0, z: 0, rot: 180 }, sg: -1, six: false, seats: [[null, null], [null, null]], rules: { speed: 1 } }); hp.stop();
     const g = hp.g, b = { m: { position: new (g.VM.ai.values().next().value.av.g.position.constructor)(-3, 2.2, -1.8), quaternion: { set() {} }, rotateOnWorldAxis() {}, rotation: {}, scale: { set() {} }, userData: {} }, v: null, rest: 0 };
     b.v = new b.m.position.constructor(4, 1, -12); g.balls.push(b);
-    for (let i = 0; i < 12; i++) g.updateBalls(1 / 60);
+    // 12-17 修檢查：球速固定 70%（提交 338eaf6，VB.ts＝0.7），一樣飛 0.2 秒「比賽時間」要多跑幾格（以前 speed 1 只跑 12 格）
+    for (let i = 0; i < Math.ceil(12 / g.VB.ts); i++) g.updateBalls(1 / 60);
     assert(b.m.position.z < -3.5 && b.v.z < -11.9 && Math.abs(b.v.x - 4) < 0.01, '球飛過舊球場的位置不能被看不見的網子擋到：' + JSON.stringify([b.m.position, b.v]));
     console.log('PASS 伺服器只留比賽的球場，沒有看不見的網子');
   }
@@ -34,7 +35,8 @@ const root = path.resolve(__dirname, '..');
   h.g.VM.poss[teammate.team] = { stage: 2, attacker: teammate.id };
   h.g.hostStep(1 / 60);
   assert.equal(teammate.appr, false, '死球時取消未完成的助跑姿勢');
-  h.g.NET.forceSt = true; h.g.hostStep(1 / 60);
+  // 12-17 修檢查：狀態（st）裡的電腦位置改成每 2 秒才帶完整一次（提交 25fa27d 省流量），這裡把計時歸零讓這筆帶完整名單
+  h.g.NET.forceSt = true; h.g.NET.aiFullAt = -Infinity; h.g.hostStep(1 / 60);
   assert.equal(out.filter(([t]) => t === 'st').at(-1)[1].vm.ai.find(row => row[0] === teammate.id)[4], 0, '伺服器送出正常站姿');
   const src = fs.readFileSync(path.join(root, 'server/rt/server.mjs'), 'utf8');
   assert(src.includes("if (!id || id === HOST_ID) return reject(400, 'Bad Request');"), '不能用 srv 代號連進來');

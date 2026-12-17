@@ -53,7 +53,8 @@ assert.equal(barCtx.bars.reduce((sum, b) => sum + b[2], 0), 100);
 assert.equal(JSON.stringify(barCtx.bars.map(b => b[2])), '[40,10,15,20,15]');
 for (const r of Object.values(loss.rate)) assert.equal(r.gr, r.rt >= 90 ? 'S' : r.rt >= 75 ? 'A' : r.rt >= 60 ? 'B' : r.rt >= 40 ? 'C' : 'D');
 const element = { innerHTML: '', querySelector: () => ({}) };
-const ui = { document: { getElementById: () => element }, console };
+// 12-17 修檢查：結算面板後來讀 window（點讚 869801a、分享成績圖 6678433、好友默契 bd5e6ee 用 window.__mrFriends 給測試塞假好友），沙盒補空的 window＋空好友名單
+const ui = { document: { getElementById: () => element }, console, window: { __mrFriends: [] } };
 vm.createContext(ui); vm.runInContext(panel.replaceAll('export function', 'function'), ui);
 ui.showMatchResult({ won: false, final: '0：2', my: loss.rate.a0, isMvp: false, st: blank, rate: loss.rate, mvp: loss.mvp, bestLoser: loss.bestLoser, teams, myTeam: 0, me: 'a0', nameOf: id => id, teamLabel: String });
 assert.equal((element.innerHTML.match(/class="mr-best-loser"/g) || []).length, 2);

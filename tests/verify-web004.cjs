@@ -45,7 +45,10 @@ function fake(profile = { id: 'A', nickname: null, appearance: null }) {
   assert.throws(() => auth.authMode('', 'public-key'));
   assert.throws(() => auth.authMode('http://example.supabase.co', 'public-key'));
   assert.equal(auth.cleanNickname('  球友  '), '球友');
-  assert.equal(auth.cleanNickname('😀😀'), '😀😀');
+  // 12-17 修檢查：12-16 起暱稱不能用表情符號（提交 3108080，使用者「emoji 名稱要擋」）；
+  //   原本這行在測「兩個字元的代理對也算 2 字」，改用不是表情符號的罕用字（𠮷 也是代理對）測同一件事
+  assert.equal(auth.cleanNickname('𠮷𠮷'), '𠮷𠮷');
+  assert.throws(() => auth.cleanNickname('😀😀'), /表情符號/);
   for (const n of ['', '甲', 'a'.repeat(13), '球\n友', '\t球友', '球\u0085友', '球\u2028友', null]) {
     assert.throws(() => auth.cleanNickname(n));
   }
