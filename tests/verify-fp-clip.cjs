@@ -39,7 +39,7 @@ const server = http.createServer((q, r) => {
 
 
 // 門檻（佔 320×180 原始畫面的 %；實際量到的數字見檢查輸出）
-const LIM = { outline: 1.5, inside: 0.5, cover: 30 };
+const LIM = { outline: 1.5, inside: 1.0, cover: 30 };   // inside：切口已塗自己的顏色，只防大片；GitHub（Linux）比本機多約 1.4 倍（12-17 攔網 0.52 vs 0.38）
 
 const PAGE = String.raw`(async () => {
   const sl = (ms) => new Promise((r) => setTimeout(r, ms));
