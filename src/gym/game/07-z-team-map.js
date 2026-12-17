@@ -2,7 +2,7 @@
 //   只在比賽中、自己在場上時顯示。網子在上、自己的底線在下，左右跟面向網子時一樣；對面半場畫一部分（看得到球過來）
 //   不畫對手；黑布模式下球在對面又比網子低時也不畫（被黑布擋住的東西小地圖不能洩漏）
 const TMAP = { el: null, cv: null, f: -1, top: -1, trail: [] };
-const TMAP_R = { x0: -5, x1: 13, z: 6.2 };   // 離網距離：對面 5 m ～ 自己底線後 4 m（發球區）、左右 ±6.2 m
+const TMAP_R = { x0: -3, x1: 11, z: 6.2 };   // 離網距離：對面 3 m ～ 自己底線後 2 m（發球區）、左右 ±6.2 m（12-17 使用者「發球的區域跟對方的區域可以少一點」：以前對面 5 m、底線後 4 m）
 const TMAP_COL = { free: '#1F6F6B', court: '#D3643A', far: 'rgba(8,14,24,.42)', line: 'rgba(255,255,255,.92)', mate: '#F2B705', me: '#FFFFFF', ball: '#FFF06A' };
 // 沙灘地圖（12-11 使用者：小地圖也要換成沙灘版）：外圍深一點的沙、場內淺沙、藍色織帶場線、三米線是挖出來的溝、網柱藍色；沙子有細細的顆粒
 const TMAP_BEACH = { free: '#DCCBA8', court: '#ECDDBE', far: 'rgba(40,28,10,.26)', line: '#2F6FD6', l3: 'rgba(92,66,32,.75)', post: '#1E62C8' };
@@ -97,7 +97,7 @@ function tmapTick() {
   const ids = VM.team[team].filter((id) => id !== me).concat([me]);
   for (const id of ids) {
     const p = tmapPos(id); if (!p) continue;
-    const x = X(p.z), y = Y(p.x), self = id === me;
+    const x = X(p.z), y = Math.min(h - 12, Math.max(12, Y(p.x))), self = id === me;   /* 站在範圍外（發球站很後面、跑到對面）就貼在地圖邊上 */
     if (self) {   // 視線扇形
       const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), [lx, lz] = toL(fx, fz), a = Math.atan2(s * lx, -s * lz), g = c.createRadialGradient(x, y, 2, x, y, 26);
       g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
