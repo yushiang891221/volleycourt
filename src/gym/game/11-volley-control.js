@@ -1138,6 +1138,7 @@ function vbHitAttack(b, d, tip, chg = null) {
   if (C && C.err > 0.3) v.y += rkGauss() * (C.err - 0.3) * 1.2;   // 用力過猛：出手角度也亂掉（打太高出界、太低掛網）
   if (air && !tip && ct && typeof itSmallSpike === 'function') v = itSmallSpike(p, v, ct) || v;   /* 道具模式被縮小：扣球大多掛網 */
   if (SPK) vbSpikeShow(Math.min(SPK_KMH.max, Math.round(v.length() * 3.6)), H.y, SPK, p);
+  b.hh = SPK ? +H.y.toFixed(2) : null;   /* 12-17 使用者「要統一好就好」：排行榜打點記手的高度（跟跳出來的數字同一個），跟著擊球訊息送給裁判 */
   vbMine(b);
   b.spike = ct ? { c: ct.c, sg: Math.sign(ct.lx) || 1 } : null;
   vbLaunch(b, p, v, tip ? 'tip' : air ? 'spike' : 'hit', q);
@@ -2476,8 +2477,16 @@ function vmPerfReach(team, id, b) {
   }
   return best;
 }
+/* 12-17 使用者問排行榜打點 4.4 m 比上限（全速衝刺 3.85 m）高、「要統一好就好」：以前記擊球瞬間「球心」高度，球在手上方 0.5 m 內也算打到 →
+   改記「手」的高度（跟扣完跳出來的數字同一個）。扣的人在 vbSpike 記 b.hh，跟擊球訊息（hh）送給裁判；離球心 0.9 m 以上當作亂填。
+   沒帶（電腦、還沒更新的舊網頁）照球心但不超過 3.85 m（真人最高打點） */
+function vbHandH(b, kind) {
+  const y = b.m.position.y, h = b.hh; b.hh = null;
+  return kind === 'spike' && Number.isFinite(h) && h > 1 && Math.abs(h - y) < 0.9 ? h : Math.min(y, 3.85);
+}
 function vmPerfTouch(id, kind, b) {   // 房主：每次有效觸球
   VM.hlLast = { id, kind, team: vmTeamOf(id) };   // 得分精華：誰最後碰球（練習也要記，所以放在戰績判斷前面）
+  const handH = b && b.m ? vbHandH(b, kind) : 0;   /* 先拿走球上記的手高（不管記不記戰績都清掉，免得下一個人碰球用到） */
   if (!MREC.id && !vmIsPractice()) return;   // 12-07 練習也記（TAB 戰績板要看）；練習不送戰績（vmSendResult 擋掉）
   const prev = MREC.last, team = vmTeamOf(id), P = mrecPf(id);
   P.t++; if (['spike', 'tip', 'hit'].includes(kind)) P.sp++; else if (kind === 'serve') P.sv++; else if (kind === 'bump') P.rc++; else if (kind === 'set') P.st++; else if (kind === 'block') P.bt++;
@@ -2508,7 +2517,7 @@ function vmPerfTouch(id, kind, b) {   // 房主：每次有效觸球
   // 救回場外球：球在場外 2 m 以外，而且是被打飛出去的（前一下是自己隊碰的，或攔網碰出來的 touch out）
   if (b && VM.c && ['bump', 'set', 'hit'].includes(kind) && prev && (prev.team === team || prev.kind === 'block')) { const B = vmBallL(b); if (Math.abs(B.x) > 11 || Math.abs(B.z) > 6.5) MREC.save = { id, team }; }
   if (kind === 'spike') { const q = vmPos(id); MREC.last.az = q ? q.z : null; }   // 扣球時攻擊手站的左右位置（判斷直線）
-  if (kind === 'spike' && b && b.v && b.m) { P.km = Math.max(P.km | 0, Math.min(SPK_KMH.max, Math.round(b.v.length() * 3.6))); const hh = Math.round(b.m.position.y * 100); if (hh <= 450) P.hh = Math.max(P.hh | 0, hh); }   /* 12-16 週榜：這場最快扣球（km/h，上限 139）、最高打點（球心高度 cm）；伺服器照收下的擊球算，結算 d.perf 帶出去 */
+  if (kind === 'spike' && b && b.v && b.m) { P.km = Math.max(P.km | 0, Math.min(SPK_KMH.max, Math.round(b.v.length() * 3.6))); const hh = Math.round(handH * 100); if (hh <= 450) P.hh = Math.max(P.hh | 0, hh); }   /* 12-16 週榜：這場最快扣球（km/h，上限 139）、最高打點（球心高度 cm）；伺服器照收下的擊球算，結算 d.perf 帶出去 */
   if (kind === 'block') { MREC.blkR[id] = (MREC.blkR[id] || 0) + 1; if (MREC.blkR[id] >= 10) mrecPf(id).wall = true;   /* 禁止通行：同一球內攔網碰到 10 次 */ }
 }
 //   who＝犯規的人（越中線、發球超時…）：算他的，不算最後碰球的人；null＝誰都不算（站位犯規）

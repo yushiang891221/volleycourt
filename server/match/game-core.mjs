@@ -1251,7 +1251,7 @@ export function createGameCore(S = {}) {
   }
   function vmWireSpin(w) { if (!w) return undefined; const m = Math.max(Math.abs(w.x), Math.abs(w.y), Math.abs(w.z)); const k = m > 190 ? 190 / m : 1; return [w.x * k, w.y * k, w.z * k]; }
   function vmWireBall(b) {
-    return { p: b.m.position.toArray(), v: b.v.toArray(), q: b.m.quaternion.toArray(), s: vmWireSpin(b.spinW), a: b.acc?.toArray(), f: b.float ? [b.float.t, b.float.w, b.float.ph, b.float.a] : undefined, floor: b.floorHit?.slice(), sf: b.setFault, j: b.jump0 };
+    return { p: b.m.position.toArray(), v: b.v.toArray(), q: b.m.quaternion.toArray(), s: vmWireSpin(b.spinW), a: b.acc?.toArray(), f: b.float ? [b.float.t, b.float.w, b.float.ph, b.float.a] : undefined, floor: b.floorHit?.slice(), sf: b.setFault, j: b.jump0, hh: b.hh ?? undefined };   /* hh：扣球手的高度（12-17 排行榜打點，11-volley-control vbHandH） */
   }
   function vmWireApply(b, data) {
     b.m.position.set(...data.p); b.v.set(...data.v); b.m.quaternion.set(...(data.q || [0, 0, 0, 1]));
@@ -1289,7 +1289,7 @@ export function createGameCore(S = {}) {
     w.seen.set(key, accepted); if (w.seen.size > 128) w.seen.delete(w.seen.keys().next().value);
     NET.tx.publish('match-ack', { session: w.session, to: from, id: d.id, accepted });
     if (!accepted) { w.dirty = true; return; }
-    const b = vmWireGetBall(); vmWireApply(b, d.ball); b.mine = false; b.lk = d.kind; b.setTo = d.kind === 'set' && typeof d.to === 'string' && d.to.length <= 64 ? d.to : null;
+    const b = vmWireGetBall(); vmWireApply(b, d.ball); b.hh = Number.isFinite(d.ball.hh) ? d.ball.hh : null; b.mine = false; b.lk = d.kind; b.setTo = d.kind === 'set' && typeof d.to === 'string' && d.to.length <= 64 ? d.to : null;
     NET.hitN = w.order.seq; NET.hitBy = NET.me; NET.ownBall = true;
     w.event = { seq: w.order.seq, actor: from, kind: d.kind, quality: clamp(Number(d.quality) || 1, 0, 1.5), p: d.ball.p, id: d.id };
     VM.magNoSim = magTouch; try { vmOnTouch(b, from, d.kind); } finally { VM.magNoSim = false; } vbImpact(b, d.kind, w.event.quality);
@@ -1546,7 +1546,7 @@ export function createGameCore(S = {}) {
         const wf = b.waitFloor; b.floorHit = d.g.slice(); b.floorReport = true; b.floorT = performance.now(); b.waitFloor = null;
         if (BALL_OPEN.sand) { const fv = wf ? wf.v : b.v, hit = Math.abs(fv.y) || 6; cur.set(d.g[0], BALL_R, d.g[1]); ballSandLand(b, hit, [fv.x, fv.z]); vbFloorImpact(b, cur, hit); } else { cur.set(d.g[0], BALL_R, d.g[1]); b.v.copy(V); } b.err = null; b.snap = null; b.acc = null; b.float = null;
       }
-      if (newer) { b.jump0 = d.j || null; b.setFault = d.sf || null; vmOnTouch(b, d.by, d.w); }
+      if (newer) { b.jump0 = d.j || null; b.setFault = d.sf || null; b.hh = Number.isFinite(d.hh) ? d.hh : null; vmOnTouch(b, d.by, d.w); }
       for (const q of balls.filter((q2) => q2 !== b && q2.room)) { ballsGroup.remove(q.m); balls.splice(balls.indexOf(q), 1); }
     } else if (t === 'ball-sound') {
       if (from !== NET.hitBy || !['floor', 'wall', 'net', 'tape', 'antenna'].includes(d.kind)) return;
@@ -1581,6 +1581,7 @@ export function createGameCore(S = {}) {
     if (b.acc) m.a = b.acc.toArray().map((q) => +q.toFixed(2));
     if (b.spinW) m.s = b.spinW.toArray().map((q) => +q.toFixed(1));
     if (b.setFault) m.sf = b.setFault;
+    if (kind === 'spike' && Number.isFinite(b.hh)) m.hh = b.hh;   /* 扣球手的高度（排行榜打點） */
     if (b.float) m.f = [+b.float.t.toFixed(3), +b.float.w.toFixed(3), +b.float.ph.toFixed(3), +b.float.a.toFixed(2)];
     if ((kind === 'spike' || kind === 'tip' || kind === 'hit') && walk.air && walk.air.x0 != null) m.j = [+walk.air.x0.toFixed(2), +walk.air.z0.toFixed(2)];   // 起跳點：開局的人照這個判後排攻擊（不用猜你在哪起跳）
     return m;
@@ -2081,8 +2082,13 @@ export function createGameCore(S = {}) {
     }
     return best;
   }
+  function vbHandH(b, kind) {
+    const y = b.m.position.y, h = b.hh; b.hh = null;
+    return kind === 'spike' && Number.isFinite(h) && h > 1 && Math.abs(h - y) < 0.9 ? h : Math.min(y, 3.85);
+  }
   function vmPerfTouch(id, kind, b) {   // 房主：每次有效觸球
     VM.hlLast = { id, kind, team: vmTeamOf(id) };   // 得分精華：誰最後碰球（練習也要記，所以放在戰績判斷前面）
+    const handH = b && b.m ? vbHandH(b, kind) : 0;   /* 先拿走球上記的手高（不管記不記戰績都清掉，免得下一個人碰球用到） */
     if (!MREC.id && !vmIsPractice()) return;   // 12-07 練習也記（TAB 戰績板要看）；練習不送戰績（vmSendResult 擋掉）
     const prev = MREC.last, team = vmTeamOf(id), P = mrecPf(id);
     P.t++; if (['spike', 'tip', 'hit'].includes(kind)) P.sp++; else if (kind === 'serve') P.sv++; else if (kind === 'bump') P.rc++; else if (kind === 'set') P.st++; else if (kind === 'block') P.bt++;
@@ -2113,7 +2119,7 @@ export function createGameCore(S = {}) {
     // 救回場外球：球在場外 2 m 以外，而且是被打飛出去的（前一下是自己隊碰的，或攔網碰出來的 touch out）
     if (b && VM.c && ['bump', 'set', 'hit'].includes(kind) && prev && (prev.team === team || prev.kind === 'block')) { const B = vmBallL(b); if (Math.abs(B.x) > 11 || Math.abs(B.z) > 6.5) MREC.save = { id, team }; }
     if (kind === 'spike') { const q = vmPos(id); MREC.last.az = q ? q.z : null; }   // 扣球時攻擊手站的左右位置（判斷直線）
-    if (kind === 'spike' && b && b.v && b.m) { P.km = Math.max(P.km | 0, Math.min(SPK_KMH.max, Math.round(b.v.length() * 3.6))); const hh = Math.round(b.m.position.y * 100); if (hh <= 450) P.hh = Math.max(P.hh | 0, hh); }   /* 12-16 週榜：這場最快扣球（km/h，上限 139）、最高打點（球心高度 cm）；伺服器照收下的擊球算，結算 d.perf 帶出去 */
+    if (kind === 'spike' && b && b.v && b.m) { P.km = Math.max(P.km | 0, Math.min(SPK_KMH.max, Math.round(b.v.length() * 3.6))); const hh = Math.round(handH * 100); if (hh <= 450) P.hh = Math.max(P.hh | 0, hh); }   /* 12-16 週榜：這場最快扣球（km/h，上限 139）、最高打點（球心高度 cm）；伺服器照收下的擊球算，結算 d.perf 帶出去 */
     if (kind === 'block') { MREC.blkR[id] = (MREC.blkR[id] || 0) + 1; if (MREC.blkR[id] >= 10) mrecPf(id).wall = true;   /* 禁止通行：同一球內攔網碰到 10 次 */ }
   }
   function vmPerfPoint(win, how, who) {   // 房主：得分歸給誰（最後碰球的人）；順便記絕處逢生

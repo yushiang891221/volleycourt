@@ -2052,7 +2052,7 @@ function vmWireInit(host, data = VM.startData) {
 /* 12-06：轉速每一軸最多 190（收的一方超過 200 會把整格丟掉，落地後滾動轉速＝球速÷半徑，重扣會超過；舊版網頁也照 200 檢查） */
 function vmWireSpin(w) { if (!w) return undefined; const m = Math.max(Math.abs(w.x), Math.abs(w.y), Math.abs(w.z)); const k = m > 190 ? 190 / m : 1; return [w.x * k, w.y * k, w.z * k]; }
 function vmWireBall(b) {
-  return { p: b.m.position.toArray(), v: b.v.toArray(), q: b.m.quaternion.toArray(), s: vmWireSpin(b.spinW), a: b.acc?.toArray(), f: b.float ? [b.float.t, b.float.w, b.float.ph, b.float.a] : undefined, floor: b.floorHit?.slice(), sf: b.setFault, j: b.jump0 };
+  return { p: b.m.position.toArray(), v: b.v.toArray(), q: b.m.quaternion.toArray(), s: vmWireSpin(b.spinW), a: b.acc?.toArray(), f: b.float ? [b.float.t, b.float.w, b.float.ph, b.float.a] : undefined, floor: b.floorHit?.slice(), sf: b.setFault, j: b.jump0, hh: b.hh ?? undefined };   /* hh：扣球手的高度（12-17 排行榜打點，11-volley-control vbHandH） */
 }
 function vmWireApply(b, data) {
   b.m.position.set(...data.p); b.v.set(...data.v); b.m.quaternion.set(...(data.q || [0, 0, 0, 1]));
@@ -2111,7 +2111,7 @@ function vmWireClaim(d, from) {
   w.seen.set(key, accepted); if (w.seen.size > 128) w.seen.delete(w.seen.keys().next().value);
   NET.tx.publish('match-ack', { session: w.session, to: from, id: d.id, accepted });
   if (!accepted) { w.dirty = true; return; }
-  const b = vmWireGetBall(); vmWireApply(b, d.ball); b.mine = false; b.lk = d.kind; b.setTo = d.kind === 'set' && typeof d.to === 'string' && d.to.length <= 64 ? d.to : null;
+  const b = vmWireGetBall(); vmWireApply(b, d.ball); b.hh = Number.isFinite(d.ball.hh) ? d.ball.hh : null; b.mine = false; b.lk = d.kind; b.setTo = d.kind === 'set' && typeof d.to === 'string' && d.to.length <= 64 ? d.to : null;
   NET.hitN = w.order.seq; NET.hitBy = NET.me; NET.ownBall = true;
   w.event = { seq: w.order.seq, actor: from, kind: d.kind, quality: clamp(Number(d.quality) || 1, 0, 1.5), p: d.ball.p, id: d.id };
   VM.magNoSim = magTouch; try { vmOnTouch(b, from, d.kind); } finally { VM.magNoSim = false; } vbImpact(b, d.kind, w.event.quality);
@@ -2382,7 +2382,7 @@ function netOnMessage(t, d, from) {
       const wf = b.waitFloor; b.floorHit = d.g.slice(); b.floorReport = true; b.floorT = performance.now(); b.waitFloor = null;
       if (BALL_OPEN.sand) { const fv = wf ? wf.v : b.v, hit = Math.abs(fv.y) || 6; cur.set(d.g[0], BALL_R, d.g[1]); ballSandLand(b, hit, [fv.x, fv.z]); vbFloorImpact(b, cur, hit); } else { cur.set(d.g[0], BALL_R, d.g[1]); b.v.copy(V); } b.err = null; b.snap = null; b.acc = null; b.float = null;
     }
-    if (newer) { b.jump0 = d.j || null; b.setFault = d.sf || null; vmOnTouch(b, d.by, d.w); }
+    if (newer) { b.jump0 = d.j || null; b.setFault = d.sf || null; b.hh = Number.isFinite(d.hh) ? d.hh : null; vmOnTouch(b, d.by, d.w); }
     for (const q of balls.filter((q2) => q2 !== b && q2.room)) { ballsGroup.remove(q.m); balls.splice(balls.indexOf(q), 1); }
   } else if (t === 'ball-sound') {
     if (from !== NET.hitBy || !['floor', 'wall', 'net', 'tape', 'antenna'].includes(d.kind)) return;
@@ -2428,6 +2428,7 @@ function netBallMsg(b, kind) {
   if (b.acc) m.a = b.acc.toArray().map((q) => +q.toFixed(2));
   if (b.spinW) m.s = b.spinW.toArray().map((q) => +q.toFixed(1));
   if (b.setFault) m.sf = b.setFault;
+  if (kind === 'spike' && Number.isFinite(b.hh)) m.hh = b.hh;   /* 扣球手的高度（排行榜打點） */
   if (b.float) m.f = [+b.float.t.toFixed(3), +b.float.w.toFixed(3), +b.float.ph.toFixed(3), +b.float.a.toFixed(2)];
   if ((kind === 'spike' || kind === 'tip' || kind === 'hit') && walk.air && walk.air.x0 != null) m.j = [+walk.air.x0.toFixed(2), +walk.air.z0.toFixed(2)];   // 起跳點：開局的人照這個判後排攻擊（不用猜你在哪起跳）
   return m;
