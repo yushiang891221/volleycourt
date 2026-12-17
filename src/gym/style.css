@@ -511,7 +511,7 @@ html.phone-walk .wk-use { top: auto; bottom: 214px; left: max(10px, env(safe-are
 .joy.run .joy-run, .joy.lock .joy-run { background: #F2B705; color: #1B2638; transform: translateX(-50%) scale(1.12); }
 .joy.run i, .joy.lock i { background: #E09A00; opacity: 1; }
 /* 12-16 手機跑步線：搖桿外面一圈淡虛線（兩倍半徑），手指拖過這圈才是跑步（耗體力）；跑的時候變實線 */
-body.touch-ui .joy.live::after { content: ""; position: absolute; inset: -50%; border-radius: 50%; border: 2px dashed rgba(242,183,5,.45); pointer-events: none; }
+body.touch-ui .joy.live::after { content: ""; position: absolute; inset: -40%; /* 12-18 跑步門檻 1.8 倍半徑 */ border-radius: 50%; border: 2px dashed rgba(242,183,5,.45); pointer-events: none; }
 body.touch-ui .joy.live.run::after { border-style: solid; border-color: rgba(242,183,5,.85); }
 /* 排球動作鍵：右下角一顆大的「扣球」，旁邊圍兩圈技能鍵（像手遊的技能盤） */
 .vpad { position: absolute; right: max(18px, env(safe-area-inset-right, 0px)); bottom: max(22px, env(safe-area-inset-bottom, 0px)); width: 78px; height: 78px; pointer-events: none !important; }
