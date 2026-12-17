@@ -1037,13 +1037,33 @@ function vbSpikeScore(b, H, C, chg, d) {
   const P = timing * palm * apex * approach * charge;
   return { P, kmh: SPK_KMH.lo + SPK_KMH.span * P * P, f: [timing, palm, apex, approach, charge].map((x) => +x.toFixed(2)), off: +off.toFixed(3) };
 }
-// 擊球後畫面角落淡淡出現「112 km/h・3.21 m」1.5 秒（使用者：不能成為很主要的資訊）；整場最快、最高記在 MREC.spk（結算畫面用）
-function vbSpikeShow(kmh, h, S) {
+// 擊球後跳出「時速＋打點」（12-17 使用者附遊戲傷害數字截圖：「扣球的時候高度跟球速像是跳出在畫面」；以前是角落淡淡的小字）
+//   使用者「不要好幾個，就顯示一個，不要那麼大」「用黃色的就好」「黃色字不用底」「有一點無趣、不要寫打點、字體換好看一點的」→
+//   一層黃色 Anton 斜體、沒有外框和底；從擊球點附近白光放大砸進來、抖一下變黃，時速從 0 跳上去，下一行只寫「3.42 m」，1.7 秒往上淡掉
+//   整場最快、最高照舊記在 MREC.spk（結算畫面用）
+const SPK_POP_CSS = `
+.spk-pop{position:fixed;z-index:31;pointer-events:none;transform:translate(-50%,-50%);font:400 clamp(26px,5.4vmin,54px)/.95 Anton,"Noto Sans TC",sans-serif;letter-spacing:.03em;color:#FFCF3A;text-shadow:0 2px 2px rgba(0,0,0,.6),0 0 8px rgba(0,0,0,.3);text-align:center;white-space:nowrap;animation:spkPop 1.7s cubic-bezier(.2,.9,.3,1) forwards}
+.spk-pop .sp-in{display:block;transform:skewX(-12deg);animation:spkSlam .42s cubic-bezier(.2,1.4,.4,1) both}
+.spk-pop .sp-row{display:block}
+.spk-pop .sp-row+.sp-row{font-size:.6em;margin-top:.06em;animation:spkSub .5s .18s both}
+.spk-pop small{font-size:.5em;margin-left:.1em;letter-spacing:.05em}
+@keyframes spkPop{0%,70%{transform:translate(-50%,-50%);opacity:1}100%{transform:translate(-50%,-80%);opacity:0}}
+@keyframes spkSlam{0%{transform:skewX(-12deg) translateX(-.8em) scale(2.1);opacity:0;color:#fff;filter:blur(3px)}45%{transform:skewX(-12deg) scale(.9);opacity:1;color:#fff;filter:none}62%{transform:skewX(-12deg) translate(.05em,-.03em) scale(1.06)}78%{transform:skewX(-12deg) translate(-.04em,.02em) scale(.99);color:#FFCF3A}100%{transform:skewX(-12deg) scale(1)}}
+@keyframes spkSub{0%{opacity:0;transform:translateX(.6em)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.spk-pop,.spk-pop .sp-in,.spk-pop .sp-row{animation:none}}`;
+function vbSpikeShow(kmh, h, S, at = null) {
   if (window.__gym) window.__gym.lastSpk = { ...S, P: +S.P.toFixed(3), kmh, h: +h.toFixed(2) };
   const m = MREC.spk || (MREC.spk = { k: 0, h: 0 }); m.k = Math.max(m.k, kmh); m.h = Math.max(m.h, +h.toFixed(2));
-  let el = $('spk-kmh');
-  if (!el) { el = document.createElement('div'); el.id = 'spk-kmh'; el.style.cssText = 'position:fixed;right:max(18px,env(safe-area-inset-right));top:34%;z-index:31;pointer-events:none;font:800 17px/1.2 Anton,"Noto Sans TC",sans-serif;letter-spacing:.04em;color:#FFF4DF;text-shadow:1px 1px 0 #101723,0 0 6px #101723;opacity:0;transition:opacity .35s'; document.body.appendChild(el); }
-  el.textContent = `${kmh} km/h・${h.toFixed(2)} m`; el.style.opacity = '0.82'; clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = '0'; }, 1500);
+  if (!$('spk-pop-css')) { const st = document.createElement('style'); st.id = 'spk-pop-css'; st.textContent = SPK_POP_CSS; document.head.appendChild(st); }
+  document.querySelectorAll('.spk-pop').forEach((e) => e.remove());
+  const el = document.createElement('div'); el.className = 'spk-pop';
+  el.innerHTML = `<span class="sp-in"><span class="sp-row"><b class="sp-k">${kmh}</b><small>km/h</small></span><span class="sp-row">${h.toFixed(2)}<small>m</small></span></span>`;
+  let x = 0.62, y = 0.3;   // 擊球點在畫面上的位置（看不到就放右上）
+  if (at && camera) { const v = lensNdc(at.clone().project(camera)); if (v.z < 1 && v.z > -1) { x = clamp((v.x + 1) / 2 + 0.1, 0.24, 0.76); y = clamp((1 - v.y) / 2 - 0.08, 0.16, 0.62); } }
+  const cv = renderer.domElement.getBoundingClientRect(); el.style.left = (cv.left + x * cv.width) + 'px'; el.style.top = (cv.top + y * cv.height) + 'px';
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1800);
+  const k = el.querySelector('.sp-k'), t0 = performance.now(), up = () => { const f = Math.min(1, (performance.now() - t0) / 260); k.textContent = Math.round(kmh * (1 - (1 - f) ** 3)); if (f < 1 && el.isConnected) requestAnimationFrame(up); };   // 時速從 0 跳到實際值（0.26 秒）
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { k.textContent = '0'; requestAnimationFrame(up); }
 }
 function vbHitAttack(b, d, tip, chg = null) {
   const pb = b.m.position.clone(), H = vbHand(), dy = pb.y - H.y, air = !!walk.air, ct = vbCourt(), p = pb.clone();   // 從球現在的位置打出去（不再把球移到手上）   // 球貼在手掌前面出去
@@ -1092,7 +1112,7 @@ function vbHitAttack(b, d, tip, chg = null) {
   }
   if (C && C.err > 0.3) v.y += rkGauss() * (C.err - 0.3) * 1.2;   // 用力過猛：出手角度也亂掉（打太高出界、太低掛網）
   if (air && !tip && ct && typeof itSmallSpike === 'function') v = itSmallSpike(p, v, ct) || v;   /* 道具模式被縮小：扣球大多掛網 */
-  if (SPK) vbSpikeShow(Math.min(SPK_KMH.max, Math.round(v.length() * 3.6)), H.y, SPK);
+  if (SPK) vbSpikeShow(Math.min(SPK_KMH.max, Math.round(v.length() * 3.6)), H.y, SPK, p);
   vbMine(b);
   b.spike = ct ? { c: ct.c, sg: Math.sign(ct.lx) || 1 } : null;
   vbLaunch(b, p, v, tip ? 'tip' : air ? 'spike' : 'hit', q);
