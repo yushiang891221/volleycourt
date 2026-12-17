@@ -22317,16 +22317,42 @@ function vmMark(x, z, inside) {
   foot.rotation.x = -Math.PI / 2; foot.position.y = 0.012; g.add(foot);
   const rim = new THREE.Mesh(new THREE.RingGeometry(BALL_R - 0.008, BALL_R + 0.006, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO }));
   rim.rotation.x = -Math.PI / 2; rim.position.y = 0.014; g.add(rim);
-  cyl(g, 0.009, 0.009, 1.15, '#F4F4F0', 0, 0, 0);   // 旗桿：插在正中間
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const c = cv.getContext('2d');
-  c.fillStyle = col; c.beginPath(); c.moveTo(0, 0); c.lineTo(256, 22); c.lineTo(236, 80); c.lineTo(256, 138); c.lineTo(0, 160); c.closePath(); c.fill();
-  c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(0, 0, 256, 18);
-  c.fillStyle = '#FFFFFF'; c.font = '900 84px "Arial Black", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(inside ? 'IN' : 'OUT', 112, 84);
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
-  flag.position.set(0.21, 1.0, 0); const pole = new THREE.Group(); pole.add(flag); g.add(pole);
-  pole.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z) - Math.PI / 2;   // 旗面朝自己的鏡頭（字不會反）
+  /* 12-17 使用者：「界內界外的旗子 可以換好看一點的嗎」→ 金屬旗桿＋金色桿頭、布面會飄（左邊綁在桿上不動、越往右擺越大）、
+     旗面深淺漸層＋靠桿那條白色套管＋斜體字帶陰影；插下去時從地面彈起來 */
+  const pole = new THREE.Group(), stand = new THREE.Group(); stand.add(pole); g.add(stand);
+  cyl(pole, 0.012, 0.014, 1.38, '#D9DEE6', 0, 0, 0, { metalness: 0.6, roughness: 0.35 });   // 旗桿
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.024, 16, 12), mat('#F2B705', { metalness: 0.5, roughness: 0.3 })); knob.position.y = 1.4; pole.add(knob);   // 桿頭
+  const W = 512, Hh = 320, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const c = cv.getContext('2d');
+  const dark = inside ? '#167A47' : '#A3242A', gr = c.createLinearGradient(0, 0, 0, Hh); gr.addColorStop(0, col); gr.addColorStop(1, dark);
+  c.fillStyle = gr; c.fillRect(0, 0, W, Hh);
+  c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(0, 0, W, Hh * 0.42);   // 上半亮一點（布的反光）
+  c.fillStyle = '#F4F4F0'; c.fillRect(0, 0, 34, Hh); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(34, 0, 6, Hh);   // 靠桿的白色套管＋一條影子
+  c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 6; c.strokeRect(58, 18, W - 76, Hh - 36);   // 內框細白線
+  c.font = 'italic 900 150px "Arial Black", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const tx = 34 + (W - 34) / 2, word = inside ? 'IN' : 'OUT';
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.fillText(word, tx + 7, Hh / 2 + 9); c.fillStyle = '#FFFFFF'; c.fillText(word, tx, Hh / 2 + 4);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const FW = 0.6, FH = 0.38, geo = new THREE.PlaneGeometry(FW, FH, 18, 1); geo.translate(FW / 2, 0, 0);
+  const pos = geo.attributes.position, bx = Float32Array.from({ length: pos.count }, (_, i) => pos.getX(i));
+  const flag = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  flag.position.set(0.012, 1.18, 0); pole.add(flag);
+  const wave = (t) => {   // 布面飄：靠桿那邊不動，越往外擺越大（材質跟舊旗子同一種畫法，比賽中不用多編譯）
+    for (let i = 0; i < pos.count; i++) {
+      const u = bx[i] / FW, ph = u * 7.5 - t * 6.5, a = 0.055 * u * (0.6 + 0.4 * u);
+      pos.setZ(i, Math.sin(ph) * a); pos.setX(i, bx[i] - Math.abs(Math.sin(ph)) * a * 0.25);
+    }
+    pos.needsUpdate = true;
+  };
+  wave(0);
+  stand.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z) - 0.3;   // 旗面朝自己的鏡頭（字不會反）、稍微斜一點看得出布在飄；以前多減了 90 度，旗面是側面對鏡頭、只看到一條線
   g.position.set(x, 0, z); scene.add(g); LAND_FLAG.g = g;
+  const t0 = performance.now();
+  (function anim() {
+    if (!g.parent) return;
+    const t = (performance.now() - t0) / 1000, k = Math.min(1, t / 0.28);
+    pole.scale.y = k < 1 ? Math.max(0.02, 1 - Math.pow(1 - k, 3) * Math.cos(k * 7)) : 1;   // 0.28 秒從地上彈起來，稍微過頭再回來
+    wave(t); requestAnimationFrame(anim);
+  })();
   setTimeout(() => { if (LAND_FLAG.g === g) LAND_FLAG.g = null; vmFxDrop(g); }, 6000);
 }
 // ---- AI 球員
