@@ -20121,6 +20121,13 @@ function ballWaitFloor(b) {
 }
 // WEB-023：球正在被網路校正時（b.err 還沒拉完），預測要用「拉完之後」的位置，不然落點會跳、提示一下有一下沒有
 function vbTruePos(b) { return b.err ? b.m.position.clone().add(b.err) : b.m.position; }
+/* 12-18 使用者：「一傳接起來 就不見了」「站哪裡的不用吧 但是球要有落點圈 就是隊友接到哪 跟對發打過來的意思一樣」：
+   隊友一傳（我們這隊第一下、不是自己碰的）也畫白色落點圈；不把人帶過去（12-17 拿掉的藍圈是舉球員要站的位置，這裡只畫球掉到地上的地方） */
+function vbMatePass(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有這個函式，上面用 typeof 擋）
+  if (!VM.on || VM.phase !== 'rally' || b !== VM.ball || b.mine) return false;
+  const tc = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc;
+  return !!tc && tc[0] === vmTeamOf(vmMe()) && tc[1] === 1;
+}
 function vbAssist(inputMag) {
   VB.target = null;
   if (TUT_COACH.drill || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;   // 專項要自行判讀球路與移位
@@ -20130,17 +20137,17 @@ function vbAssist(inputMag) {
   for (const b of balls) {
     /* 12-07 使用者：攔網 touch 過的球沒有落點提示、很難抓去哪接 → 攔網碰過的球（自己攔到的也算，攔網不算一次觸球）整個半場都提示，不自動帶身體 */
     /* 12-14 使用者：TOUCH OUT 的球都沒有落點 → 舉球後 4 秒內不畫的規則也擋到攔網碰過的球（舉球到攔網不到 2 秒）；最後一下是攔網就照畫，攔完又舉起來的照舊不畫。自己攔完還在空中也先畫出來 */
-    const blk = b.lk === 'block' || (b.blkT && performance.now() - b.blkT < 5000 && !(b.setT > b.blkT));
-    if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || (!blk && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000)))) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
+    const blk = b.lk === 'block' || (b.blkT && performance.now() - b.blkT < 5000 && !(b.setT > b.blkT)), mate = !blk && typeof vbMatePass === 'function' && vbMatePass(b), far = blk || mate;
+    if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || (!far && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000)))) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
     const bp = vbTruePos(b), keep = VB.target && VB.target.b === b, [cl] = toLocalOf(ct.c, bp.x, bp.z); if (Math.sign(cl) !== sg) b.oppT = performance.now();   /* keep：已經在提示的球，門檻放寬一點才消失（不會在邊界閃） */
-    if (!blk && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) continue;
-    const pr = vbPredict(bp, b.v, 0.8, b); if (!pr || pr.t > (blk ? 5 : keep ? 4.2 : 3.5) || vbNetStop(ct.c, bp, b, pr)) continue;
+    if (!far && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) continue;
+    const pr = vbPredict(bp, b.v, 0.8, b); if (!pr || pr.t > (far ? 5 : keep ? 4.2 : 3.5) || vbNetStop(ct.c, bp, b, pr)) continue;
     const [lx] = toLocalOf(ct.c, pr.x, pr.z); if (Math.sign(lx) !== sg) continue;
-    const d = Math.hypot(pr.x - walk.x, pr.z - walk.z), fl = vbPredict(bp, b.v, BALL_R, b) || pr; if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > (blk ? 14 : keep ? 4.3 : 3.5)) continue;   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
-    if (!best || pr.t < best.t) best = { ...pr, b, d, fast: b.v.length() > 14 };
+    const d = Math.hypot(pr.x - walk.x, pr.z - walk.z), fl = vbPredict(bp, b.v, BALL_R, b) || pr; if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > (far ? 14 : keep ? 4.3 : 3.5)) continue;   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
+    if (!best || pr.t < best.t) best = { ...pr, b, d, fast: b.v.length() > 14, mate };
   }
   VB.target = best;
-  if (!best || !VB.assist || walk.air || best.d > 4.3) return null;   /* 遠的球只畫圈，不把人帶過去 */
+  if (!best || !VB.assist || walk.air || best.mate || best.d > 4.3) return null;   /* 遠的球只畫圈，不把人帶過去 */
   const [fx, fz] = vbFwd(), pr2 = vbPredict(vbTruePos(best.b), best.b.v, vbRecvHy(), best.b) || best, sx = pr2.x - fx * RECV_PLAT.fwd, sz = pr2.z - fz * RECV_PLAT.fwd, dx = sx - walk.x, dz = sz - walk.z, d = Math.hypot(dx, dz);   /* 12-10：球到前臂平台那個高度時，落在平台上（以前球到 0.8 m 時在身體前 0.45 m＝胸口前面） */
   if (d < 0.08) return null;
   const sp = Math.min(1.3, d * 3) * (inputMag > 0.01 ? 0.5 : 1);
