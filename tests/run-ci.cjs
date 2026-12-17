@@ -3,7 +3,7 @@
 //   清單只放「在乾淨匯出上連跑三次都通過」的檢查（12-17 盤點，詳見 tests/自動檢查盤點.md）。
 //   12-17 起部署前一定要這裡全綠（交接/00_共同規則.md）：偶爾才失敗的檢查先拿掉並告訴總機，免得卡住所有部署。
 //   新寫的檢查：確定在乾淨的 game-site 上會過，再加進 LIST。
-const { spawnSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path');
+const { spawn, spawnSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path');
 const root = path.resolve(__dirname, '..');
 
 const LIST = [
@@ -41,27 +41,55 @@ const LIST = [
 // 要跑比較久的檢查（毫秒）：第一人稱破圖檢查本機約 2 分鐘，GitHub 機器慢一倍以上（12-17 4 分鐘上限曾不夠）
 const SLOW = { 'verify-fp-clip': 420000 };
 const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
+// 12-17 晚 卡住修正（總機：verify-fp-clip 讓整輪跑到快 9 分鐘沒跑完、看不出卡在哪）：
+//   以前用 spawnSync＋timeout：時間到只殺檢查本身，它開的無畫面 Chrome 還握著輸出管線 → spawnSync 一直等，整輪卡到 GitHub 15 分鐘砍掉。
+//   現在：每個檢查自己一個行程群組，超時整組砍（連 Chrome）、標失敗並寫出名字；檢查結束後也清掉它留下的 Chrome；
+//   每分鐘印一行「還在跑哪個」；整輪超過 TOTAL_MS 剩下的標「沒跑」（checks.yml 的 timeout-minutes 要比這個大）。
+const TOTAL_MS = 16 * 60000, dur = (ms) => (ms % 60000 ? (ms / 1000) + ' 秒' : (ms / 60000) + ' 分鐘');
+// 本機除錯用：CI_ONLY=verify-a,verify-b 只跑這幾個；CI_LIMIT_MS 改預設上限
+const RUN = process.env.CI_ONLY ? process.env.CI_ONLY.split(',').map((x) => x.trim()) : LIST, DEF_MS = +process.env.CI_LIMIT_MS || 240000;
+function killTree(p) {
+  try { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-p.pid, 'SIGKILL'); } catch (_) { /* 已經結束了 */ }
+}
+function runOne(f, name, limit) {
+  return new Promise((resolve) => {
+    const p = spawn(process.execPath, [f], { cwd: root, detached: process.platform !== 'win32', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '', timedOut = false, done = false; const t = Date.now();
+    const add = (d) => { out = (out + d).slice(-200000); };
+    p.stdout.on('data', add); p.stderr.on('data', add);
+    const beat = setInterval(() => console.log(`  …還在跑 ${name}（${((Date.now() - t) / 1000).toFixed(0)} 秒，上限 ${limit / 1000} 秒）`), 60000);
+    const timer = setTimeout(() => { timedOut = true; killTree(p); setTimeout(() => finish(null), 3000); }, limit);
+    // 用 exit 不用 close：Chrome 之類的孫行程握著管線時 close 不會來
+    const finish = (code) => { if (done) return; done = true; clearInterval(beat); clearTimeout(timer); if (process.platform !== 'win32') killTree(p); resolve({ code, timedOut, out, sec: (Date.now() - t) / 1000 }); };
+    p.on('exit', (code) => setTimeout(() => finish(code), 200));
+    p.on('error', (e) => { add(String(e)); finish(-1); });
+  });
+}
 let bad = 0; const t0 = Date.now();
-for (const name of LIST) {
+(async () => {
+for (const name of RUN) {
+  if (Date.now() - t0 > TOTAL_MS) { bad++; rows.push([name, '沒跑（整輪超時）', 0]); console.log(`::error title=${name}::整輪超過 ${dur(TOTAL_MS)}，這個沒跑`); continue; }
   const f = ['.cjs', '.mjs'].map((e) => path.join(root, 'tests', name + e)).find(fs.existsSync);
   if (!f) { bad++; console.log(`FAIL  ${name}：檔案不見了`); rows.push([name, '檔案不見了', 0]); continue; }
-  const t = Date.now(), r = spawnSync(process.execPath, [f], { cwd: root, encoding: 'utf8', timeout: SLOW[name] || 240000, maxBuffer: 64e6 });
-  const sec = (Date.now() - t) / 1000, ok = r.status === 0;
-  rows.push([name, ok ? '通過' : r.signal ? `超過 ${(SLOW[name] || 240000) / 60000} 分鐘` : '失敗', sec]);
+  const limit = SLOW[name] || DEF_MS, r = await runOne(f, name, limit), sec = r.sec, ok = !r.timedOut && r.code === 0;
+  rows.push([name, ok ? '通過' : r.timedOut ? `超過 ${dur(limit)}沒跑完` : '失敗', sec]);
   if (ok) { console.log(`PASS  ${name} (${sec.toFixed(1)}s)`); continue; }
   bad++;
-  const out = ((r.stdout || '') + '\n' + (r.stderr || '')).split('\n').filter((l) => l.trim() && !/^\s+at /.test(l));
+  const out = r.out.split('\n').filter((l) => l.trim() && !/^\s+at /.test(l));
   console.log(`::group::FAIL  ${name} (${sec.toFixed(1)}s)`); console.log(out.slice(-25).join('\n')); console.log('::endgroup::');
-  // 12-17 晚：錯誤標示多帶幾行（Node 的「哪一句判斷」在錯誤第二行以後；GitHub 不登入只看得到這個標示）
-  const ei = Math.max(0, out.findIndex((l) => /FAIL|Error|錯誤/.test(l))), eTxt = out.slice(ei, ei + 8).map((l) => l.trim()).filter(Boolean).join('\n').slice(0, 900) || out.at(-1) || '';
+  // 錯誤標示多帶幾行（Node 的「哪一句判斷」在錯誤第二行以後；GitHub 不登入只看得到這個標示）
+  const ei = Math.max(0, out.findIndex((l) => /FAIL|Error|錯誤/.test(l)));
+  let eTxt = out.slice(ei, ei + 8).map((l) => l.trim()).filter(Boolean).join('\n').slice(0, 900) || out.at(-1) || '';
+  if (r.timedOut) eTxt = `超過 ${dur(limit)}沒跑完，已整組砍掉（連它開的瀏覽器）。最後輸出：\n` + out.slice(-6).join('\n').slice(0, 700);
   console.log(`::error title=${name}::${eTxt.replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A')}`);
 }
 const total = ((Date.now() - t0) / 1000).toFixed(0);
-console.log(`\n${LIST.length} 個檢查：${LIST.length - bad} 通過、${bad} 失敗，共 ${total} 秒`);
+console.log(`\n${RUN.length} 個檢查：${RUN.length - bad} 通過、${bad} 失敗，共 ${total} 秒`);
 if (summary) {
   const fails = rows.filter((r) => r[1] !== '通過');
-  fs.appendFileSync(summary, `## ${bad ? '有 ' + bad + ' 個檢查失敗' : '全部通過'}（${LIST.length} 個，${total} 秒）\n\n` +
+  fs.appendFileSync(summary, `## ${bad ? '有 ' + bad + ' 個檢查失敗' : '全部通過'}（${RUN.length} 個，${total} 秒）\n\n` +
     (fails.length ? '| 檢查 | 結果 |\n|---|---|\n' + fails.map((r) => `| ${r[0]} | ${r[1]} |`).join('\n') + '\n\n' : '') +
     '<details><summary>每個檢查花的時間</summary>\n\n| 檢查 | 結果 | 秒 |\n|---|---|---|\n' + rows.map((r) => `| ${r[0]} | ${r[1]} | ${r[2].toFixed(1)} |`).join('\n') + '\n\n</details>\n');
 }
 process.exit(bad ? 1 : 0);
+})();

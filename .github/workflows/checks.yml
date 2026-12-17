@@ -21,7 +21,7 @@ jobs:
   checks:
     name: 檢查
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20   # 比 run-ci 整輪上限（16 分鐘）多一點，讓 run-ci 自己標出沒跑的檢查
     env:
       TZ: Asia/Taipei   # 有些檢查照台灣時間算「禮拜日 00:00」這類時間點
     steps:
