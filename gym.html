@@ -1699,7 +1699,7 @@ body.tb-edit #vpad button { transition: none !important; }   /* 拖曳時位置�
     const [{ mountMatchLoading }, A] = await Promise.all([import('./js/match-loading.js'), import('./js/appearance.js')]);
     const myLook = A.readLook() ? A.myLookCode() : A.normalizeLook(A.readLook());
     const myName = [...(window.VBSettings?.values?.nickname || '球友')].slice(0, 12).join('');
-    let opts, wait = [];   // wait：還不知道外觀的連線玩家 [隊, 第幾個, id]
+    let opts, wait = [], devWait = [];   // wait：還不知道外觀的連線玩家 [隊, 第幾個, id]
     if (ranked) {
       const plan = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null')?.plan || {}, n = plan.count || (params.get('mode') === '6v6' ? 6 : 2), me = params.get('me');
       const mi = plan.picks?.indexOf(me) ?? -1, home = mi >= 0 ? Math.floor(mi / n) : 0;
@@ -1709,6 +1709,7 @@ body.tb-edit #vpad button { transition: none !important; }   /* 拖曳時位置�
         const rating = Number(info.rating ?? (bot && Number.isFinite(Number(plan.lv)) ? Number(plan.lv) * 2000 : NaN)), placed = Number(info.placed) || 0;
         const look = id === me ? myLook : bot ? A.aiLook(info.bid || (id ? `loading-${id}` : `ai${tt}${k}`)) : null;
         if (!look) wait.push([t, k, id]);
+        if (!bot && id !== me) devWait.push([t, k, id]);   /* 12-18 名條旁的裝置圖示：連上之後從遊戲拿（rankedPeerDev） */
         return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: info.tier || (bot || placed >= 10 ? rankFor(rating) : `開啟天梯模式 ${placed}/10`), rating: Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
       }));
       opts = { teams };
@@ -1721,6 +1722,7 @@ body.tb-edit #vpad button { transition: none !important; }   /* 拖曳時位置�
     const ml = await mountMatchLoading(document.getElementById('ml-root'), opts);
     if (window.__mlDone) { ml.destroy(); return; }
     window.__ml = ml; const st = window.__mlState; if (st) ml.progress(st.value, st.stage);
+    if (devWait.length) { const t1 = performance.now(), iv2 = setInterval(() => { if (!window.__ml || performance.now() - t1 > 20000) return clearInterval(iv2); devWait = devWait.filter(([t, k, id]) => { const dv = window.rankedPeerDev?.(id); if (dv) ml.setDevice(t, k, dv); return !dv; }); if (!devWait.length) clearInterval(iv2); }, 500); }
     // 連線玩家的外觀：連上之後從遊戲拿（每半秒看一次，拿齊或畫面關掉就停）
     let full = 0; const t0 = performance.now(); if (wait.length) { const iv = setInterval(() => { if (!window.__ml) return clearInterval(iv); if ((window.__mlState?.value || 0) >= 100) full = full || performance.now(); const late = (full && performance.now() - full > 3000) || performance.now() - t0 > 10000;   /* 到 100% 三秒後還拿不到：先用電腦外觀，不要空著 */ wait = wait.filter(([t, k, id]) => { const ch = window.rankedPeerLook?.(id) || (late ? A.aiLook(`loading-${id}`) : null); if (ch) ml.setLook(t, k, ch); return !ch; }); if (!wait.length) clearInterval(iv); }, 500); }
   })().catch(giveUp);
@@ -10648,7 +10650,7 @@ async function netJoin(room) {
   const used = new Set(others.map((m) => m.c)), color = NET_COLORS.find((c) => !used.has(c)) || NET_COLORS[0];
   NET.color = color;
   ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, mainCourt: roomMainCourt, sideOf: roomSideOf, keepPlaying: () => netRanked() || VM.on && VM.hostId === 'srv', send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
-  await tx.enter({ n: NET.name, c: color });
+  await tx.enter({ n: NET.name, c: color, dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });   /* 12-18 用什麼裝置（載入畫面名條旁的小圖示，js/device-icon.js 同一套分法） */
   for (const m of others) netPeer(m.id, m);
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
   ROOM.start();
@@ -10958,6 +10960,7 @@ function makeAvatar(color, ch, team = -1, tj = null, soon = false) {   // tj＝�
 function avInScene(av) { let o = av.g; while (o.parent) o = o.parent; return o === scene; }
 let rankedPreview = null;
 window.rankedPeerLook = (id) => NET.peers.get(id)?.ch || null;
+window.rankedPeerDev = (id) => NET.peers.get(id)?.dv || '';   // 12-18 載入畫面名條旁的裝置圖示
 window.rankedPeerTj = (id) => tjOk(NET.peers.get(id)?.tj);   // 12-07 載入畫面也穿對方自己的球衣   // 新載入畫面（js/match-loading.js）用：連線玩家的外觀
 window.renderRankedLoadingCharacters = () => {
   try {
@@ -11647,6 +11650,7 @@ function netPeer(id, d) {
     NET.peers.set(id, p2); if (ROOM) ROOM.join(id);
     if (NET.on) toast(`${p2.n} 進來了`);
   } else { p2.n = netNick(d.n, p2.n); setTagText(p2.tag.element, peerTag(p2)); }
+  if (d && ['phone', 'tablet', 'pc'].includes(d.dv)) p2.dv = d.dv;
   return p2;
 }
 // 12-09 積分賽結算面板（js/match-result.js）：「跟隊友繼續」go＝1、「離開隊伍」go＝0，送給伺服器

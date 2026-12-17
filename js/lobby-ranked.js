@@ -6,6 +6,7 @@ import { preloadAvatars, hasAvatarAsset, decodeLook } from './avatar-toy.js';
 import { preloadHeadsFor } from './avatar-real.js';
 import { myLookCode, aiLook } from './appearance.js';
 import * as P from './progress.js';
+import { devIcon, devKind } from './device-icon.js';   // 12-18 組隊名牌旁的裝置圖示
 import { installParty } from './lobby-party.js';
 import { tierOf } from './ranks.js';
 import { mountLobbyGym } from './lobby-gym.js';
@@ -115,6 +116,7 @@ function renderParty() {
       const name = document.createElement('b'); name.textContent = `${m.isLeader ? '♛ 隊長 · ' : ''}${m.ai ? '🤖 ' : ''}${m.name || '球友'}${i === 0 ? '（你）' : ''}`;
       const rank = document.createElement('small'); rank.textContent = m.rating === null ? '開啟天梯模式' : i === 0 ? rankText(m) : m.rating != null ? `${m.rating} 分 · ${m.tier || '開啟天梯模式'}` : '開啟天梯模式 0/10';
       { const lk = i === 0 ? (myLikes ?? m.likes) : m.likes; if (!m.ai && lk > 0) rank.textContent += ` · 👍${lk}`; }   // 12-16 讚數（人氣），0 個不顯示
+      if (!m.ai) { const ic = devIcon(i === 0 ? devKind() : m.dv); if (ic) name.append(ic); }   /* 12-18 使用者：名牌旁邊顯示用什麼裝置（電腦隊友不顯示；隊友的要台北新伺服器才有） */
       label.append(name, rank);
       if (m.online === false) { const status = document.createElement('small'); status.textContent = '斷線中'; label.append(status); }
       if (partyId && !m.ai && (i === 0 || canLead())) {

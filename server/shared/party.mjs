@@ -29,7 +29,7 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
   function view(party, player) {
     return {
       k: 'party', id: party.id, mode: party.mode, max: PARTY_MAX[party.mode],
-      members: party.members.map(m => ({ id: m.id, name: m.name, look: m.look, tj: m.tj || 0, stance: m.stance || '', ...(ratingOf(m.player, party.mode) || { rating: null }), leader: m.player === party.leader, self: m.player === player, online: !m.gone })),
+      members: party.members.map(m => ({ id: m.id, name: m.name, look: m.look, tj: m.tj || 0, dv: m.dv || '', stance: m.stance || '', ...(ratingOf(m.player, party.mode) || { rating: null }), leader: m.player === party.leader, self: m.player === player, online: !m.gone })),
     };
   }
   function publish(party) { for (const m of party.members) toPlayer(m.player, view(party, m.player)); }
@@ -127,7 +127,8 @@ export function createParties({ send, sockets, now = Date.now, ratingOf = () => 
       case 'party-look': {
         const m = party && party.members.find(x => x.player === p.player); if (!m) return true;
         const look = lookOf(msg.look), tj = msg.tj === undefined ? m.tj || 0 : tjOf(msg.tj);
-        if (look !== m.look || JSON.stringify(tj) !== JSON.stringify(m.tj || 0)) { m.look = look; m.tj = tj; publish(party); }
+        const dv = msg.dv === undefined ? m.dv || '' : ['phone', 'tablet', 'pc'].includes(msg.dv) ? msg.dv : '';   // 12-18 用什麼裝置（大廳組隊名牌旁的小圖示）
+        if (look !== m.look || dv !== (m.dv || '') || JSON.stringify(tj) !== JSON.stringify(m.tj || 0)) { m.look = look; m.tj = tj; m.dv = dv; publish(party); }
         return true;
       }
       case 'party-invite': {

@@ -11,6 +11,7 @@ import { AVP } from './emote-keys.js';
 import { emoteDrive } from './lobby-court.js';
 import { loadBallTextures, makeBallMaterial } from './ball-look.js';
 import { safeRenderer } from './gl-safe.js';
+import { devIcon, devKind } from './device-icon.js';   // 12-18 名條旁邊的裝置小圖示
 
 const CSS = `
 .ml{position:absolute;inset:0;overflow:hidden;background:#101723;color:#FFF4DF;font-family:'Noto Sans TC','Microsoft JhengHei',sans-serif;user-select:none}
@@ -250,6 +251,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     const s = document.createElement('span'); s.textContent = p.info.title || (p.info.bot ? '電腦球員' : '');
     const e = document.createElement('em'); e.textContent = p.info.tier || ''; if (Number.isFinite(p.info.rating)) { const i = document.createElement('i'); i.textContent = p.info.rating.toLocaleString('zh-TW'); e.append(i); }
     d.append(b); if (s.textContent) d.append(s); if (e.textContent) d.append(e);
+    { const ic = devIcon(p.info.dv || (p.info.me ? devKind() : '')); if (ic) b.append(ic); }   /* 12-18 使用者：名條旁邊顯示玩家用什麼裝置（電腦球員不顯示；連線玩家晚一點知道 → setDevice） */
     if (p.info.me) { const y = document.createElement('i'); y.className = 'ml-you'; y.textContent = 'YOU'; b.append(y); }
     $('.ml-plates').append(d); requestAnimationFrame(() => squeezeName(b)); return d;
   });
@@ -389,6 +391,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     relayout: layout,
     // 連線玩家的外觀晚一點才知道：補上後重拍一次
     async setLook(t, k, look) { const p = people.find((q) => q.t === t && q.k === k); if (!p || !look || p.look === look || dead) return; await dress(p, look); if (!dead) layout(); },
+    setDevice(t, k, dv) { const i = people.findIndex((q) => q.t === t && q.k === k), b = plates[i]?.querySelector('b'); if (!b || b.querySelector('.dev-ic')) return; const ic = devIcon(dv); if (!ic) return; const w0 = b.firstElementChild; if (b.childNodes.length === 1 && w0?.tagName === 'SPAN' && w0.style.display === 'inline-block') { b.append(...w0.childNodes); w0.remove(); } const y = b.querySelector('.ml-you'); y ? b.insertBefore(ic, y) : b.append(ic); squeezeName(b); },   /* squeezeName 包過一層：先拆掉再重算 */
     stage(label) { if (label) $('.ml-stage').textContent = label; },
     destroy() { dead = true; stopFx(); removeEventListener('resize', onResize); for (const p of live()) sc.remove(p.av.g); gl.dispose(); try { gl.forceContextLoss(); } catch (e) { /* ignore */ } el.remove(); },   /* 12-10 手機 6v6 閃退：載入畫面的 WebGL 馬上還給手機，不要等回收（比賽中多佔一份顯示記憶體） */
   };

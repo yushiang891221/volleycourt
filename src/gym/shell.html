@@ -454,7 +454,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
     const [{ mountMatchLoading }, A] = await Promise.all([import('./js/match-loading.js'), import('./js/appearance.js')]);
     const myLook = A.readLook() ? A.myLookCode() : A.normalizeLook(A.readLook());
     const myName = [...(window.VBSettings?.values?.nickname || '球友')].slice(0, 12).join('');
-    let opts, wait = [];   // wait：還不知道外觀的連線玩家 [隊, 第幾個, id]
+    let opts, wait = [], devWait = [];   // wait：還不知道外觀的連線玩家 [隊, 第幾個, id]
     if (ranked) {
       const plan = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null')?.plan || {}, n = plan.count || (params.get('mode') === '6v6' ? 6 : 2), me = params.get('me');
       const mi = plan.picks?.indexOf(me) ?? -1, home = mi >= 0 ? Math.floor(mi / n) : 0;
@@ -464,6 +464,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
         const rating = Number(info.rating ?? (bot && Number.isFinite(Number(plan.lv)) ? Number(plan.lv) * 2000 : NaN)), placed = Number(info.placed) || 0;
         const look = id === me ? myLook : bot ? A.aiLook(info.bid || (id ? `loading-${id}` : `ai${tt}${k}`)) : null;
         if (!look) wait.push([t, k, id]);
+        if (!bot && id !== me) devWait.push([t, k, id]);   /* 12-18 名條旁的裝置圖示：連上之後從遊戲拿（rankedPeerDev） */
         return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: info.tier || (bot || placed >= 10 ? rankFor(rating) : `開啟天梯模式 ${placed}/10`), rating: Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
       }));
       opts = { teams };
@@ -476,6 +477,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
     const ml = await mountMatchLoading(document.getElementById('ml-root'), opts);
     if (window.__mlDone) { ml.destroy(); return; }
     window.__ml = ml; const st = window.__mlState; if (st) ml.progress(st.value, st.stage);
+    if (devWait.length) { const t1 = performance.now(), iv2 = setInterval(() => { if (!window.__ml || performance.now() - t1 > 20000) return clearInterval(iv2); devWait = devWait.filter(([t, k, id]) => { const dv = window.rankedPeerDev?.(id); if (dv) ml.setDevice(t, k, dv); return !dv; }); if (!devWait.length) clearInterval(iv2); }, 500); }
     // 連線玩家的外觀：連上之後從遊戲拿（每半秒看一次，拿齊或畫面關掉就停）
     let full = 0; const t0 = performance.now(); if (wait.length) { const iv = setInterval(() => { if (!window.__ml) return clearInterval(iv); if ((window.__mlState?.value || 0) >= 100) full = full || performance.now(); const late = (full && performance.now() - full > 3000) || performance.now() - t0 > 10000;   /* 到 100% 三秒後還拿不到：先用電腦外觀，不要空著 */ wait = wait.filter(([t, k, id]) => { const ch = window.rankedPeerLook?.(id) || (late ? A.aiLook(`loading-${id}`) : null); if (ch) ml.setLook(t, k, ch); return !ch; }); if (!wait.length) clearInterval(iv); }, 500); }
   })().catch(giveUp);

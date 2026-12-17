@@ -2,6 +2,7 @@
 import { friendList } from './friends.js';
 import { teamApi } from './progress.js';
 import { wornForNet } from './appearance.js';
+import { devKind } from './device-icon.js';   // 12-18 組隊名牌旁的裝置圖示
 const $ = id => document.getElementById(id);
 const RECENT = 'po.party.recent';
 export function installParty(api, { myLookCode, setMode }) {
@@ -152,7 +153,7 @@ export function installParty(api, { myLookCode, setMode }) {
         remember(m.members);
         // 用連結建立隊伍或重新整理後，也補齊自己目前的外觀。
         { const self = m.members.find(p => p.self);   /* 12-11 連穿的球衣一起補（新伺服器才有 tj，給隊友畫你的衣服） */
-          if (self && (self.look !== myLookCode() || ('tj' in self && JSON.stringify(self.tj || 0) !== JSON.stringify(wornForNet())))) send({ k:'party-look', look:myLookCode(), tj:wornForNet() }); }
+          if (self && (self.look !== myLookCode() || ('tj' in self && JSON.stringify(self.tj || 0) !== JSON.stringify(wornForNet())) || ('dv' in self && self.dv !== devKind()))) send({ k:'party-look', look:myLookCode(), tj:wornForNet(), dv:devKind() }); }   /* 12-18 dv：新伺服器才有（舊的沒這欄就不補送） */
       }
       drawLists();
     } else if (m.k === 'party-invited') {
@@ -201,7 +202,7 @@ export function installParty(api, { myLookCode, setMode }) {
   }
   addEventListener('vb-party-message', e => { receive(e.detail).catch(() => notify('組隊畫面更新失敗，請重新整理')); });
   addEventListener('vb-party-ready', ready);
-  addEventListener('vb-look-change', () => { if (bridge()?.ready) send({ k:'party-look', look:myLookCode(), tj:wornForNet() }); });
+  addEventListener('vb-look-change', () => { if (bridge()?.ready) send({ k:'party-look', look:myLookCode(), tj:wornForNet(), dv:devKind() }); });
   addEventListener('pagehide', clearIncoming);
   new MutationObserver(drawLists).observe($('players'), { childList:true });
   if (bridge()?.party) receive(bridge().party);

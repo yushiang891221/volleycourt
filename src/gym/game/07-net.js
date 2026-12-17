@@ -385,7 +385,7 @@ async function netJoin(room) {
   const used = new Set(others.map((m) => m.c)), color = NET_COLORS.find((c) => !used.has(c)) || NET_COLORS[0];
   NET.color = color;
   ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, mainCourt: roomMainCourt, sideOf: roomSideOf, keepPlaying: () => netRanked() || VM.on && VM.hostId === 'srv', send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
-  await tx.enter({ n: NET.name, c: color });
+  await tx.enter({ n: NET.name, c: color, dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });   /* 12-18 用什麼裝置（載入畫面名條旁的小圖示，js/device-icon.js 同一套分法） */
   for (const m of others) netPeer(m.id, m);
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
   ROOM.start();
@@ -695,6 +695,7 @@ function makeAvatar(color, ch, team = -1, tj = null, soon = false) {   // tj＝�
 function avInScene(av) { let o = av.g; while (o.parent) o = o.parent; return o === scene; }
 let rankedPreview = null;
 window.rankedPeerLook = (id) => NET.peers.get(id)?.ch || null;
+window.rankedPeerDev = (id) => NET.peers.get(id)?.dv || '';   // 12-18 載入畫面名條旁的裝置圖示
 window.rankedPeerTj = (id) => tjOk(NET.peers.get(id)?.tj);   // 12-07 載入畫面也穿對方自己的球衣   // 新載入畫面（js/match-loading.js）用：連線玩家的外觀
 window.renderRankedLoadingCharacters = () => {
   try {
@@ -1384,6 +1385,7 @@ function netPeer(id, d) {
     NET.peers.set(id, p2); if (ROOM) ROOM.join(id);
     if (NET.on) toast(`${p2.n} 進來了`);
   } else { p2.n = netNick(d.n, p2.n); setTagText(p2.tag.element, peerTag(p2)); }
+  if (d && ['phone', 'tablet', 'pc'].includes(d.dv)) p2.dv = d.dv;
   return p2;
 }
 // 12-09 積分賽結算面板（js/match-result.js）：「跟隊友繼續」go＝1、「離開隊伍」go＝0，送給伺服器
