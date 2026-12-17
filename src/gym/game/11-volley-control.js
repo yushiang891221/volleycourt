@@ -1983,17 +1983,18 @@ function vbSet(n, v = null, menu = false) {
 }
 // 手機縮圈：球要掉到手上時，球外面一個圈慢慢縮小，縮到貼著球（變金色）就放開舉球鍵。
 //   12-15 改成 3D（以前畫在網頁上，第三人稱位置會錯，看起來空中有兩個圈）；縮到最後剛好是球的光圈大小
+//   12-17 使用者「第一人稱的時候球上面縮時機的白圈都對不準球」：這裡在球移動之前跑（14-loop：updateWalk → 之後才 updateBalls、連線的球），圈永遠慢球一格（手機 30 格時快球差 20～40 cm）→ 畫的那一刻才照球當下的位置放
 function vbSetTimeRing() {
   let m = vbSetTimeRing.m;
   if (!m) {
     m = vbSetTimeRing.m = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
     m.renderOrder = 999; m.frustumCulled = false; m.userData.noInk = true; m.raycast = () => {}; scene.add(m);
-    m.onBeforeRender = (r, sc, cam) => { m.quaternion.copy(cam.quaternion); const d = m.position.distanceTo(cam.position), px = (2 * d * Math.tan((cam.fov || 60) * Math.PI / 360)) / Math.max(1, r.domElement.clientHeight || innerHeight); m.scale.setScalar(Math.max(TRAIL.haloR * 1.15, 9 * px) + m.userData.r * px); m.updateMatrixWorld(true); };
+    m.onBeforeRender = (r, sc, cam) => { if (m.userData.b) m.position.copy(m.userData.b.m.position); m.quaternion.copy(cam.quaternion); const d = m.position.distanceTo(cam.position), px = (2 * d * Math.tan((cam.fov || 60) * Math.PI / 360)) / Math.max(1, r.domElement.clientHeight || innerHeight); m.scale.setScalar(Math.max(TRAIL.haloR * 1.15, 9 * px) + m.userData.r * px); m.updateMatrixWorld(true); };
   }
   const ok = walk.on && !walk.paused && !walk.air && !walk.hold && !walk.serve && !walk.jserve && !walk.dive && !(walk.setQ && walk.setQ.manual) && !(VM.on && roomSpectator()) && (walk.setAim || !VM.on || vmSecond());
   const near = ok ? vbManualSetBall() : null, R = vbSetReach();
   m.visible = !!(near && near.t > -0.05 && near.t < 1.1 && near.dmin < R * 1.3); if (!m.visible) return;
-  const t = Math.max(0, near.t); m.position.copy(near.b.m.position); m.userData.r = 100 * clamp(t / 1.1, 0, 1);   // 半徑：最外面多 100 px，球到手上時 0
+  const t = Math.max(0, near.t); m.position.copy(near.b.m.position); m.userData.b = near.b; m.userData.r = 100 * clamp(t / 1.1, 0, 1);   // 半徑：最外面多 100 px，球到手上時 0
   m.material.color.set(t <= 0.18 ? '#FFC93C' : '#FFFFFF');
 }
 function vbSetStep() {
