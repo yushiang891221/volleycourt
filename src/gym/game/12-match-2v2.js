@@ -469,13 +469,32 @@ function vbWallFx() {
     if (L.length < 2) { if (VM.wallT && VM.wallT[t]) VM.wallT[t] = 0; continue; }
     L.sort((x, y) => x - y); let ok = true; for (let i = 1; i < L.length; i++) if (L[i] - L[i - 1] > 0.95) ok = false;   // 兩人中心隔 0.95 m 以內＝手碰得到手，沒有中洞
     VM.wallT = VM.wallT || [0, 0]; if (!ok || VM.wallT[t]) continue; VM.wallT[t] = 1;
-    const sd = vmSide(t), z0 = L[0] - 0.45, z1 = L[L.length - 1] + 0.45, netH = NETS[state.net].h, w = z1 - z0, [wx, wz] = vmW(sd * 0.28, (z0 + z1) / 2), col = t === Math.max(0, vmTeamOf(vmMe())) ? '#3E9BFF' : '#E5484D';
-    const g = new THREE.Group(); g.position.set(wx, netH + 0.48, wz); g.rotation.y = (VM.c.rot * Math.PI) / 180 - Math.PI / 2;
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.9), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-    const edge = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.05), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); edge.position.y = 0.45;
-    const sp = vbPopSprite(L.length >= 3 ? '三摳！' : '雙摳！', 1.05); sp.position.y = 0.85; g.add(wall, edge, sp); scene.add(g);   /* 12-17 使用者：牆留著，字改成跳字樣子（不要深色底框）；字「三摳！ 雙摳！」 */
+    const sd = vmSide(t), z0 = L[0] - 0.45, z1 = L[L.length - 1] + 0.45, netH = NETS[state.net].h, w = z1 - z0, [wx, wz] = vmW(sd * 0.2, (z0 + z1) / 2), col = t === Math.max(0, vmTeamOf(vmMe())) ? '#3E9BFF' : '#E5484D';
+    /* 12-17 使用者看過「網子上緣發光」版：「原本的感覺比較好欸 但是可以更有特色一點」→ 牆留著，改成能量護盾：
+       從網子上緣往上升起、六角形蜂巢紋往上流，約 1 秒淡掉；之後使用者：上面白色那條不要、顏色再深一點 */
+    const g = new THREE.Group(); g.position.set(wx, netH, wz); g.rotation.y = (VM.c.rot * Math.PI) / 180 - Math.PI / 2;
+    /* 12-17 使用者：「四周不要是方形的 所以要把那些被截斷的護盾六角形補成完整的」→ 整面牆一張圖、只畫完整的六角形，外框跟著蜂巢走 */
+    const PX = 200, cw = Math.ceil(w * PX), ch = Math.round(0.95 * PX), r = 0.115 * PX, hw = r * Math.sqrt(3), H = ch / PX;
+    const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const x = cv.getContext('2d');
+    const gr = x.createLinearGradient(0, ch, 0, 0); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,255,255,0.25)');
+    const cells = []; for (let row = 0; row * r * 1.5 + r <= ch; row++) { const cy = ch - r - row * r * 1.5, sh = row & 1 ? hw / 2 : 0, n = Math.floor((cw - sh) / hw);   // 從下往上排，每排置中
+      const ox = (cw - sh - n * hw) / 2 + sh + hw / 2; for (let i = 0; i < n; i++) cells.push([ox + i * hw, cy]); }
+    const hex = (cx, cy) => { x.beginPath(); for (let i = 0; i < 6; i++) { const an = Math.PI / 6 + (i * Math.PI) / 3; x[i ? 'lineTo' : 'moveTo'](cx + (r - 1.5) * Math.cos(an), cy + (r - 1.5) * Math.sin(an)); } x.closePath(); };
+    x.fillStyle = gr; x.globalAlpha = 0.55; for (const [cx, cy] of cells) { hex(cx, cy); x.fill(); }   /* 12-17 使用者：可以再深一點 */
+    x.globalAlpha = 1; x.strokeStyle = 'rgba(255,255,255,0.85)'; x.lineWidth = 2.4; for (const [cx, cy] of cells) { hex(cx, cy); x.stroke(); }
+    const tx = new THREE.CanvasTexture(cv);
+    const wallGeo = new THREE.PlaneGeometry(cw / PX, H); wallGeo.translate(0, H / 2, 0);   // 從網子上緣往上長
+    const wall = new THREE.Mesh(wallGeo, new THREE.MeshBasicMaterial({ map: tx, color: col, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    wall.renderOrder = 19; g.add(wall);   /* 12-17 使用者：上面白色那條不要了（白亮邊、往上掃的光都拿掉） */
+    const sp = vbPopSprite(L.length >= 3 ? '三摳！' : '雙摳！', 1.05); sp.position.y = H + 0.4; g.add(sp); scene.add(g);   /* 12-17 使用者：字跟跳字一樣、沒有底框；「三摳！ 雙摳！」 */
     const t0 = performance.now(), base = sp.scale.clone();
-    (function anim() { const k = (performance.now() - t0) / 1000; if (k >= 1 || !g.parent) { vmFxDrop(g); return; } wall.material.opacity = 0.32 * (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85); edge.material.opacity = 0.9 * (1 - k); sp.scale.copy(base).multiplyScalar(k < 0.12 ? 0.5 + k * 4.2 : 1); sp.material.opacity = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1; requestAnimationFrame(anim); })();
+    (function anim() {
+      const k = (performance.now() - t0) / 1100; if (k >= 1 || !g.parent) { vmFxDrop(g); return; }
+      const up = Math.min(1, k / 0.16), e = 1 - Math.pow(1 - up, 3), out = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;   // 0.18 秒升起、撐住、最後 0.4 秒淡掉
+      wall.scale.y = Math.max(0.01, e); wall.material.opacity = 0.95 * out * (k < 0.25 ? 0.75 + 0.25 * Math.sin(k * 60) : 1);
+      sp.scale.copy(base).multiplyScalar(k < 0.12 ? 0.5 + k * 4.2 : 1); sp.material.opacity = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
+      requestAnimationFrame(anim);
+    })();
   }
 }
 // 人跟人不能重疊：每個人身體半徑約 0.3 m，兩個人中心至少隔 0.6 m——被擋住就停在旁邊，不會穿過去、疊在一起搶同一顆球
