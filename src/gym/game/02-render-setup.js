@@ -223,7 +223,7 @@ function renderScene() {
   if (renderer.getContext().isContextLost()) return;   /* 12-10 被收回時不畫（重播錄影、拍照也走這裡） */
   const rp = RP.on, hv = hands.visible, held = walk.hold && walk.hold.parent === camera ? walk.hold : null, bv = held && held.visible;
   const lb = rp ? liveHandBalls() : null; if (rp) { hands.visible = false; if (held) held.visible = false; for (const m of lb) m.visible = false; }
-  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); try { olCull(camera, renderer.domElement.height); if (!renderer.shadowMap.enabled) realCull(camera, renderer.domElement.height); } catch (e) { /* 描邊、畫面外的人省略出錯不能影響畫面 */ } if (!rp && typeof smashCam === 'function') smashCam(true); vbDraw(); pinPrograms(); finishPrograms(); } finally { realUncull(); if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
+  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); try { olCull(camera, renderer.domElement.height); if (!renderer.shadowMap.enabled) realCull(camera, renderer.domElement.height, !rp && walk.on && !(typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE));   /* 第三個：可以換簡化人物（比賽、練習中；重播、大廳不換） */ } catch (e) { /* 描邊、畫面外的人省略出錯不能影響畫面 */ } if (!rp && typeof smashCam === 'function') smashCam(true); vbDraw(); pinPrograms(); finishPrograms(); } finally { realUncull(); if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
 }
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
@@ -266,6 +266,26 @@ function applyGameLite() {
   if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
   resize();
 }
+// 12-17 使用者「做三段」：人物簡化（js/avatar-real.js setRealLod）只在測試站有切換鍵「簡化 關／遠處／全部」（存在這台裝置，網址 ?lod=0／1／2 也可以），
+//   放在「特效」鍵下面；正式站先固定「關」，使用者比過再決定。只影響手機／平板畫面
+(function lodToggleInit() {
+  let test = false, v = 0;
+  try {
+    test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    const u = new URLSearchParams(location.search).get('lod') ?? localStorage.getItem('vbLod'); if (/^[012]$/.test(u || '')) v = +u;
+  } catch (e) { /* 沒有 localStorage 就用預設 */ }
+  if (!test || typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
+  setRealLod(v);
+  const make = () => {
+    const el = document.createElement('button'); el.type = 'button';
+    el.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:calc(42% + 76px);z-index:60;padding:5px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638cc;color:#F2B705;font:700 13px system-ui,sans-serif;cursor:pointer';
+    const show = () => { el.textContent = '簡化 ' + ['關', '遠處', '全部'][realLodMode()]; };
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); setRealLod((realLodMode() + 1) % 3); try { localStorage.setItem('vbLod', String(realLodMode())); } catch (er) { /* ignore */ } show(); });
+    el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+    show(); document.body.appendChild(el);
+  };
+  if (document.body) make(); else addEventListener('DOMContentLoaded', make);
+})();
 // 2026-12-10 使用者：「畫質不要自動調低，這是有人反應的」、「但是手機版沒辦法，一定要調低不然會發燙」→ 電腦版不再因為卡自動降（照玩家設定），手機版照舊會降
 function watchPerf(dt) {
   syncGameFast();

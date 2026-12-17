@@ -65,7 +65,7 @@ function faceBits(r) {
   const list = []; r.traverse((o) => { if (o.isMesh && FACE_TINY.has(o.userData.kind)) list.push(o); });
   RC_FACE.set(r, { n: rcN, list }); return list;
 }
-export function realCull(cam, h = 0) {
+export function realCull(cam, h = 0, lodOk = false) {
   RC_HID.length = 0; if (!cam) return;
   const fd = h > 0 ? 0.02 * h / (2 * Math.tan((cam.fov || 60) * Math.PI / 360)) : Infinity;   // 超過這個距離，2 公分不到 1 個像素
   const cx = cam.matrixWorld.elements[12], cy = cam.matrixWorld.elements[13], cz = cam.matrixWorld.elements[14];
@@ -76,10 +76,71 @@ export function realCull(cam, h = 0) {
     if (at >= 0) RC_ALL.set(r, -1);   // 上場過（之後被拿掉就可以清掉）
     const e = r.matrixWorld.elements; RC_S.center.set(e[12], e[13] + 1, e[14]); RC_S.radius = 3;
     if (!RC_F.intersectsSphere(RC_S)) { r.visible = false; RC_HID.push(r); continue; }
-    if (Math.hypot(e[12] - cx, e[13] + 1.6 - cy, e[14] - cz) > fd) for (const m of faceBits(r)) if (m.visible) { m.visible = false; RC_HID.push(m); }
+    const d = Math.hypot(e[12] - cx, e[13] + 1.6 - cy, e[14] - cz);
+    if (d > fd) for (const m of faceBits(r)) if (m.visible) { m.visible = false; RC_HID.push(m); }
+    if (LOD.mode && LOD.lib && lodOk) lodApply(r, d);
   }
+  if (LOD.mode && lodOk) lodStep();
 }
-export function realUncull() { for (const r of RC_HID) r.visible = true; RC_HID.length = 0; }
+export function realUncull() { for (const r of RC_HID) r.visible = true; RC_HID.length = 0; for (let i = 0; i < LOD.swap.length; i += 2) LOD.swap[i].geometry = LOD.swap[i + 1]; LOD.swap.length = 0; }
+// 12-17 使用者「做三段」（簡化 關／遠處／全部）：手機上人物的身體、球衣、褲子、鞋、頭髮點數太多（一個人約 3 萬點、12 個人），顯示卡吃不消 →
+//   用 meshoptimizer 把三角形合併成比較少的一份（只換三角形清單，點的順序、骨架、貼圖、布料都共用原本的，動作完全一樣）。
+//   遠處（11 m 以外）用「少」那份（約剩 3 成），選「全部」時近處的人和自己也用「微」那份（約剩 6 成5）；
+//   只在畫 3D 那一下換上去、畫完馬上換回完整版（重播、分享圖、大廳、捏臉都還是完整版）。只在手機／平板（realCull 那條路），電腦不動。
+//   減面工具（約 33 KB）第一次開「遠處／全部」才下載；每格最多算一份，算好之前照用完整版
+const LOD = { mode: 0, lib: null, loading: false, swap: [], cache: new WeakMap(), queue: [], lv: new WeakMap() };
+export function setRealLod(mode) {
+  LOD.mode = mode | 0; if (!LOD.mode || LOD.lib || LOD.loading) return;
+  LOD.loading = true;
+  import('./vendor/meshoptimizer-0.22/meshopt_simplifier.module.js').then(async (m) => { if (!m.MeshoptSimplifier.supported) return; await m.MeshoptSimplifier.ready; LOD.lib = m.MeshoptSimplifier; })
+    .catch((e) => console.warn('[簡化]', e)).finally(() => { LOD.loading = false; });
+}
+export function realLodMode() { return LOD.mode; }
+function lodParts(r) {
+  let c = LOD.cache.get(r); if (c && rcN - c.n < 300) return c.list;
+  const list = []; r.traverse((o) => { const g = o.geometry; if (o.isMesh && !o.userData.of && !o.userData.kind && g && g.index && !g.groups.length && g.attributes.position && g.attributes.position.count > 1000 && g.index.count > 3000) list.push(o); });
+  LOD.cache.set(r, { n: rcN, list }); return list;
+}
+// 同一份模型（同一個三角形清單）只算一次：{ ix 原本的清單, ver, g: [, 微, 少] }
+const LOD_GEO = new WeakMap();
+function lodGeo(geo, lv) {
+  const c = LOD_GEO.get(geo);
+  if (c && c.ix === geo.index && c.ver === geo.index.version) return c.g[lv] || null;
+  if (!LOD.queue.includes(geo)) LOD.queue.push(geo); return null;
+}
+function lodPos(attr) {
+  if (attr.array instanceof Float32Array && !attr.isInterleavedBufferAttribute && attr.itemSize === 3 && !attr.normalized) return attr.array;
+  const a = new Float32Array(attr.count * 3); for (let i = 0; i < attr.count; i++) { a[i * 3] = attr.getX(i); a[i * 3 + 1] = attr.getY(i); a[i * 3 + 2] = attr.getZ(i); } return a;
+}
+function lodBuild(geo) {
+  const S = LOD.lib, ix = geo.index, src = new Uint32Array(ix.count);
+  for (let i = 0; i < ix.count; i++) src[i] = ix.getX(i);
+  const pos = lodPos(geo.attributes.position), g = [null, null, null];
+  [[1, 0.65, 0.004], [2, 0.3, 0.02]].forEach(([lv, keep, err]) => {
+    const [out] = S.simplify(src, pos, 3, Math.floor(src.length * keep / 3) * 3, err, ['LockBorder', 'Sparse']);
+    if (out.length < src.length * 0.9) {   // 省不到 1 成就不用（照用原本的）
+      const ng = new THREE.BufferGeometry();
+      for (const k in geo.attributes) ng.setAttribute(k, geo.attributes[k]);   // 共用原本的點：布料、頭髮甩動改到的位置也會跟著
+      for (const k in geo.morphAttributes) ng.morphAttributes[k] = geo.morphAttributes[k]; ng.morphTargetsRelative = geo.morphTargetsRelative;
+      ng.setIndex(new THREE.BufferAttribute(out, 1)); ng.boundingSphere = geo.boundingSphere; ng.boundingBox = geo.boundingBox; ng.userData = geo.userData;
+      g[lv] = ng;
+    }
+  });
+  const old = LOD_GEO.get(geo); if (old) for (const x of old.g) x?.dispose();
+  LOD_GEO.set(geo, { ix, ver: ix.version, g });
+}
+function lodStep() {
+  if (!LOD.lib || !LOD.queue.length) return;
+  const t0 = performance.now();
+  while (LOD.queue.length && performance.now() - t0 < 6) { const geo = LOD.queue.shift(); try { if (geo.index) lodBuild(geo); } catch (e) { LOD_GEO.set(geo, { ix: geo.index, ver: geo.index?.version, g: [null, null, null] }); console.warn('[簡化]', e); } }
+}
+// realCull 裡、確定這個人在畫面內以後呼叫：d＝離鏡頭幾公尺
+function lodApply(r, d) {
+  const prev = LOD.lv.get(r) || 0, far = prev === 2 ? d > 10.5 : d > 11.5;   // 10.5～11.5 m 之間維持原本那份，不會在邊界來回換
+  const lv = far ? 2 : LOD.mode === 2 ? 1 : 0; LOD.lv.set(r, lv); if (!lv) return;
+  for (const m of lodParts(r)) { const g = lodGeo(m.geometry, lv); if (g) { LOD.swap.push(m, m.geometry); m.geometry = g; } }
+}
+
 export function olCull(cam, h) {
   if (!cam || !(h > 0)) return;
   if (++olN % 600 === 0) for (const m of OL_ALL) { let r = m; while (r.parent) r = r.parent; if (!r.isScene) { m.visible = !!m.userData.of?.visible; OL_ALL.delete(m); } }   // 已經拿掉的人（還原成看得到，之後再放回場上也正常）（離開、換外觀）不再追蹤
