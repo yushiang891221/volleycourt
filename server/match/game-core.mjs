@@ -9,7 +9,7 @@ import fs from 'node:fs';
 if (!globalThis.VBMatchSync) { const mod = { exports: {} }; new Function('module', fs.readFileSync(new URL('../../js/match-sync.js', import.meta.url), 'utf8'))(mod); globalThis.VBMatchSync = mod.exports; }
 // 3～5 人制的站位（網頁是另外載入的 js/court-formations.js，會掛在 globalThis.CourtFormations）
 if (!globalThis.CourtFormations) new Function(fs.readFileSync(new URL('../../js/court-formations.js', import.meta.url), 'utf8'))();
-export const STUBS = ["toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vmGradeShow","shareNote","bonkStep","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","netJumpAnchor","myLeft","peerTossSync","peerTossDraw","avTossHand","tossHandoff","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","hlSkipSeen","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx","emoHi5Hands","emoShXZ","emoHi5Fp","emoAvOf","moveFxHit"];
+export const STUBS = ["toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vbPop","vmGradeShow","shareNote","bonkStep","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","netJumpAnchor","myLeft","peerTossSync","peerTossDraw","avTossHand","tossHandoff","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","hlSkipSeen","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx","emoHi5Hands","emoShXZ","emoHi5Fp","emoAvOf","moveFxHit"];
 // 伺服器上沒有網頁：DOM／畫布一律給「什麼都不做、怎麼用都不會壞」的假物件（three.js 建貼圖時也會用到 document）
 const dummy = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : k === 'then' ? undefined : dummy, apply: () => dummy, construct: () => dummy, set: () => true });
 if (!globalThis.document) globalThis.document = { createElementNS: () => dummy, createElement: () => dummy };
@@ -1960,6 +1960,7 @@ export function createGameCore(S = {}) {
     return V(hi);
   }
   const SPK_KMH = { lo: 60, span: 79, max: 139 };
+  function vbPop(...a) { return S.vbPop ? S.vbPop(...a) : undefined; }
   const RECV_CROUCH = { stand: 1.45, crouch: 0.3, crouchMag: 0.5, crouchDy: -0.5, crouchDT: 0.15 };
   function vbHardDefl(vin, q, absorb, vzIn, skill = 1, crouch = null) {
     const ex = clamp((vin - 13) / 14, 0, 1), cm = crouch === true ? RECV_CROUCH.crouch : crouch === false ? RECV_CROUCH.stand : 1;
@@ -2010,13 +2011,14 @@ export function createGameCore(S = {}) {
     const sh = walk.blkShift || 0, [, hz] = toLocalOf(ct.c, walk.x + Math.cos(walk.yaw) * sh, walk.z - Math.sin(walk.yaw) * sh), off = Math.abs(lz - hz), cy = camera.position.y;   // 雙手的中心：跟著滑鼠往左右移
     const top = cy + 0.95 + BLK_UP, netH = NETS[state.net].h;
     if (off > BLOCK_HALF + BALL_R || p.y > top + BALL_R || p.y < Math.min(cy + 0.2, netH - 0.05)) return;   // 從手上面過去＝被打過手（攻擊手跳得比你高、或你跳早跳晚了）；2026-12-01：以前低於眼睛上方 20 cm（跳最高時約 2.85 m）就不算，AI 的扣球多半在 2.7～2.9 m 過網，會直接穿過手臂 → 跟 AI 攔網一樣，網子上緣以上碰到手臂就算
-    const r = (ct.c.rot * Math.PI) / 180, pow = clamp((b.v.length() - 8) / 18, 0, 1), low = clamp((top - p.y) / Math.max(0.3, top - netH), 0, 1);
+    const vinK = Math.round(b.v.length() * 3.6), r = (ct.c.rot * Math.PI) / 180, pow = clamp((b.v.length() - 8) / 18, 0, 1), low = clamp((top - p.y) / Math.max(0.3, top - netH), 0, 1);
     let kind = vbBlockOutcome(off * 0.75 / BLOCK_HALF, low, pow, 0.8);   // 你的手寬 BLOCK_HALF：換算成 0.75 m 的比例
     const word = vbBlockApply(b, kind, lx, lz, hz, plane, sg, Math.sin(r), Math.cos(r), Math.cos(r), -Math.sin(r), pow, funPanK() > 1); if (word === PAN_WORD) kind = 'pan';   /* 平底鍋：球彈回去、不穿過鍋子 */
     tutEv('block', { kind, aim: walk.blkAim || 0, mate: TUT_COACH.together() }, b);
     vbFx(b, kind === 'stuff' ? 1 : 0.7); vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); if (kind === 'stuff') vbHitStop(b, 1);   /* 12-11 擊中停頓：自己攔死才停 */ vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind]);
     toast({ stuff: '攔網成功！🧱', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
     b.spike = null; vbMine(b); b.blkT = performance.now();
+    if (!window.VBTutorial?.active && kind !== 'pan' && typeof vbPop === 'function') vbPop(kind === 'stuff' ? 'Monster Block !' : 'Touch !', `擋下 <b class="sp-k">${vinK}</b><small>km/h</small>`, p.clone(), vinK);   /* 12-17 使用者：攔死「Monster Block !」、其他「Touch !」，第二行擋下的球速 */
     if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
     vmOnTouch(b, vmMe(), 'block');
     recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'block' });

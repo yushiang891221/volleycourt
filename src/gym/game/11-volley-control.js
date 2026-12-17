@@ -323,6 +323,7 @@ function vbTrailMesh(add, cap) {
 }
 function vbTrailStart(b, q) {
   if (!b || !b.m) return;
+  b.trQ = q;   /* 12-17 跳字的評價照這個（跟光帶顏色同一個數） */
   const now = performance.now();
   for (const T of TRAIL.list) if (T.b === b) { vbTrailEnd(T, 3.5); T.halo.visible = false; T.noHalo = true; }   // 同一顆球再被碰到：舊的快速淡掉，光圈換新的
   const col = vbTrailColor(q);
@@ -1039,32 +1040,48 @@ function vbSpikeScore(b, H, C, chg, d) {
 }
 // 擊球後跳出「時速＋打點」（12-17 使用者附遊戲傷害數字截圖：「扣球的時候高度跟球速像是跳出在畫面」；以前是角落淡淡的小字）
 //   使用者「不要好幾個，就顯示一個，不要那麼大」「用黃色的就好」「黃色字不用底」「有一點無趣、不要寫打點、字體換好看一點的」→
-//   一層黃色 Anton 斜體、沒有外框和底；從擊球點附近白光放大砸進來、抖一下變黃，時速從 0 跳上去，下一行只寫「3.42 m」，1.7 秒往上淡掉
+//   一層黃色 Anton 斜體、沒有外框和底；時速從 0 跳上去，下一行只寫「3.42 m」，1.7 秒往上淡掉
+//   「擊球瞬間從球手旁邊那個位置瞬間往右橫移出現」→ 字的左邊貼在球旁邊，0.2 秒往右滑出來（第二行晚 0.04 秒）
 //   整場最快、最高照舊記在 MREC.spk（結算畫面用）
 const SPK_POP_CSS = `
-.spk-pop{position:fixed;z-index:31;pointer-events:none;transform:translate(-50%,-50%);font:400 clamp(26px,5.4vmin,54px)/.95 Anton,"Noto Sans TC",sans-serif;letter-spacing:.03em;color:#FFCF3A;text-shadow:0 2px 2px rgba(0,0,0,.6),0 0 8px rgba(0,0,0,.3);text-align:center;white-space:nowrap;animation:spkPop 1.7s cubic-bezier(.2,.9,.3,1) forwards}
-.spk-pop .sp-in{display:block;transform:skewX(-12deg);animation:spkSlam .42s cubic-bezier(.2,1.4,.4,1) both}
-.spk-pop .sp-row{display:block}
-.spk-pop .sp-row+.sp-row{font-size:.6em;margin-top:.06em;animation:spkSub .5s .18s both}
+.spk-pop{position:fixed;z-index:31;pointer-events:none;transform:translate(0,-50%);font:400 clamp(26px,5.4vmin,54px)/.95 Anton,"Noto Sans TC",sans-serif;letter-spacing:.03em;color:#FFCF3A;text-shadow:0 2px 2px rgba(0,0,0,.6),0 0 8px rgba(0,0,0,.3);text-align:left;white-space:nowrap;animation:spkPop 1.7s linear forwards}
+.spk-pop .sp-in{display:block;transform:skewX(-12deg)}
+.spk-pop .sp-row{display:block;animation:spkSlide .2s cubic-bezier(.15,.85,.3,1) both}
+.spk-pop .sp-row+.sp-row{font-size:.6em;margin-top:.06em;animation-delay:.04s}
 .spk-pop small{font-size:.5em;margin-left:.1em;letter-spacing:.05em}
-@keyframes spkPop{0%,70%{transform:translate(-50%,-50%);opacity:1}100%{transform:translate(-50%,-80%);opacity:0}}
-@keyframes spkSlam{0%{transform:skewX(-12deg) translateX(-.8em) scale(2.1);opacity:0;color:#fff;filter:blur(3px)}45%{transform:skewX(-12deg) scale(.9);opacity:1;color:#fff;filter:none}62%{transform:skewX(-12deg) translate(.05em,-.03em) scale(1.06)}78%{transform:skewX(-12deg) translate(-.04em,.02em) scale(.99);color:#FFCF3A}100%{transform:skewX(-12deg) scale(1)}}
-@keyframes spkSub{0%{opacity:0;transform:translateX(.6em)}100%{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.spk-pop,.spk-pop .sp-in,.spk-pop .sp-row{animation:none}}`;
-function vbSpikeShow(kmh, h, S, at = null) {
-  if (window.__gym) window.__gym.lastSpk = { ...S, P: +S.P.toFixed(3), kmh, h: +h.toFixed(2) };
-  const m = MREC.spk || (MREC.spk = { k: 0, h: 0 }); m.k = Math.max(m.k, kmh); m.h = Math.max(m.h, +h.toFixed(2));
+@keyframes spkPop{0%,72%{transform:translate(0,-50%);opacity:1}100%{transform:translate(0,-80%);opacity:0}}
+@keyframes spkSlide{0%{transform:translateX(-1.2em);opacity:0}30%{opacity:1}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.spk-pop,.spk-pop .sp-row{animation:none}}`;
+// 跳字（扣球、舉球、接球、攔網共用）：l1 第一行、l2 第二行；kmh＝第一行裡的時速從 0 跳上去；col＝第二行顏色
+function vbPop(l1, l2, at = null, kmh = null, col = '') {
   if (!$('spk-pop-css')) { const st = document.createElement('style'); st.id = 'spk-pop-css'; st.textContent = SPK_POP_CSS; document.head.appendChild(st); }
   document.querySelectorAll('.spk-pop').forEach((e) => e.remove());
   const el = document.createElement('div'); el.className = 'spk-pop';
-  el.innerHTML = `<span class="sp-in"><span class="sp-row"><b class="sp-k">${kmh}</b><small>km/h</small></span><span class="sp-row">${h.toFixed(2)}<small>m</small></span></span>`;
-  let x = 0.62, y = 0.3;   // 擊球點在畫面上的位置（看不到就放右上）
-  if (at && camera) { const v = lensNdc(at.clone().project(camera)); if (v.z < 1 && v.z > -1) { x = clamp((v.x + 1) / 2 + 0.1, 0.24, 0.76); y = clamp((1 - v.y) / 2 - 0.08, 0.16, 0.62); } }
+  el.innerHTML = `<span class="sp-in"><span class="sp-row">${l1}</span>${l2 ? `<span class="sp-row"${col ? ` style="color:${col}"` : ''}>${l2}</span>` : ''}</span>`;
+  let x = 0.55, y = 0.3;   // 碰球點在畫面上的位置（看不到就放右上）
+  if (at && camera) { const v = lensNdc(at.clone().project(camera)); if (v.z < 1 && v.z > -1) { x = clamp((v.x + 1) / 2 + 0.03, 0.08, 0.7); y = clamp((1 - v.y) / 2, 0.14, 0.7); } }   // 字的左邊貼著球（手）旁邊
   const cv = renderer.domElement.getBoundingClientRect(); el.style.left = (cv.left + x * cv.width) + 'px'; el.style.top = (cv.top + y * cv.height) + 'px';
   document.body.appendChild(el); setTimeout(() => el.remove(), 1800);
-  const k = el.querySelector('.sp-k'), t0 = performance.now(), up = () => { const f = Math.min(1, (performance.now() - t0) / 260); k.textContent = Math.round(kmh * (1 - (1 - f) ** 3)); if (f < 1 && el.isConnected) requestAnimationFrame(up); };   // 時速從 0 跳到實際值（0.26 秒）
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { k.textContent = '0'; requestAnimationFrame(up); }
+  const k = el.querySelector('.sp-k'); if (!k || kmh == null || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const t0 = performance.now(), up = () => { const f = Math.min(1, (performance.now() - t0) / 260); k.textContent = Math.round(kmh * (1 - (1 - f) ** 3)); if (f < 1 && el.isConnected) requestAnimationFrame(up); };   // 時速從 0 跳到實際值（0.26 秒）
+  k.textContent = '0'; requestAnimationFrame(up);
 }
+function vbSpikeShow(kmh, h, S, at = null) {
+  if (window.__gym) window.__gym.lastSpk = { ...S, P: +S.P.toFixed(3), kmh, h: +h.toFixed(2) };
+  const m = MREC.spk || (MREC.spk = { k: 0, h: 0 }); m.k = Math.max(m.k, kmh); m.h = Math.max(m.h, +h.toFixed(2));
+  vbPop(`<b class="sp-k">${kmh}</b><small>km/h</small>`, `${h.toFixed(2)}<small>m</small>`, at, kmh);
+}
+// 12-17 使用者：舉球、接球也跳字，第二行寫「Bad X／Nice／Chance !」，而且「要對照真正球出來的軌跡紅色綠色黃色，不要不一致」
+//   → 評價直接用這一下光帶的品質 b.trQ（vbTrailColor 同一組門檻：0.88 以上黃＝Chance !、0.6 以上綠＝Nice、其他紅＝Bad X），字也是同一個顏色
+//   新手教學本來就有 PERFECT／GOOD／BAD，那裡不再疊一次
+const VB_GRADE = [[0.88, 'Chance !', '#FFCF33'], [0.6, 'Nice', '#45F0A0'], [-1, 'Bad X', '#FF4560']];
+function vbGradePop(b, l1, kmh = null) {
+  if (window.VBTutorial?.active || !b) return;
+  const g = VB_GRADE.find((x) => (b.trQ ?? 1) >= x[0]);
+  vbPop(l1, g[1], b.m.position.clone(), kmh, g[2]);
+}
+function vbRecvPop(b, vin) { const k = Math.round(vin * 3.6); vbGradePop(b, `接起 <b class="sp-k">${k}</b><small>km/h</small>`, k); }
+const VB_SET_NAME = ['', '4 號位', '快攻', '2 號位', '後排 6 號位', '後排 1 號位', '3 號位', '後排 5 號位'];
 function vbHitAttack(b, d, tip, chg = null) {
   const pb = b.m.position.clone(), H = vbHand(), dy = pb.y - H.y, air = !!walk.air, ct = vbCourt(), p = pb.clone();   // 從球現在的位置打出去（不再把球移到手上）   // 球貼在手掌前面出去
   let q = 1 - (Math.max(0, d - 0.3) / (VB_REACH.atk - 0.3)) * 0.5, note = '';   // 手離球 0.3 m 以內都算打正
@@ -1207,7 +1224,7 @@ function vbDoOverheadReceive(o) {
   const v = over ? (back ? vbOverVel(cp,ct,false,.6) : vbFacingOverVel(cp,ct,true,1-q)) : new THREE.Vector3((tx-cp.x)/T,(ty-cp.y)/T+4.9*T,(tz-cp.z)/T);
   vbMine(b); b.spike = null; pose = 'setPush'; hands.visible = true; walk.flash = .45; skill.dip = .05; staPay('overhead'); b.setTo = null;
   vbLaunch(b,cp,v,'set',q,true);
-  vmOnTouch(b,vmMe(),'set'); vbFx(b,q);
+  vmOnTouch(b,vmMe(),'set'); vbFx(b,q); if (!over && typeof vbRecvPop === 'function') vbRecvPop(b, vin);   /* 測試只抽出這個函式時沒有跳字 */
   if (second && q >= .32 && !over) { vbMarkSet(b); const P2 = VM.host ? VM.poss[vmTeamOf(vmMe())] : null; if (P2) P2.fix = true; note = note || '上手舉高球（修正）'; }
   recHit({x:cp.x,y:cp.y,z:cp.z,v:b.v.length(),kind:'set'});
   tutEv('recvOverhead',{q,dt});
@@ -1419,7 +1436,7 @@ function vbDoReceive(o, dive, armDeg = null) {
   vbLaunch(b, cp, over ? (back ? vbOverVel(cp, ct, false, 0.6) : vbFacingOverVel(cp, ct, true, 1 - q)) : new THREE.Vector3((tx - cp.x) / T, (ty - cp.y) / T + 4.9 * T, (tz - cp.z) / T), 'bump', q, true);
   tutEv('recv', { q, dive: !!dive, crouch: (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) }, b);
   if (over && !back) note = '第三球：下手送過網';
-  vmOnTouch(b, vmMe(), 'bump'); vbFx(b, q);
+  vmOnTouch(b, vmMe(), 'bump'); vbFx(b, q); if (!over && typeof vbRecvPop === 'function') vbRecvPop(b, vin);   /* 測試只抽出這個函式時沒有跳字 */
   if (second && q >= 0.32 && !over) { vbMarkSet(b); const P2 = VM.host ? VM.poss[vmTeamOf(vmMe())] : null; if (P2) P2.fix = true; note = '下手舉高球（修正）'; }
   recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'bump' });
   if (VM.on && q >= 0.88 && !defl && !dive && !second) MREC.local.p++;   // WEB-010 戰績：完美接球
@@ -1872,6 +1889,7 @@ function vbDoManualSet(b, shot) {
   recHit({ x: cp.x, y: cp.y, z: cp.z, v: velocity.length(), kind: 'set' });
   if (VM.on && kind === 'set') { const sn = VM.setNo || 1, stat = MREC.local.sets[sn] || (MREC.local.sets[sn] = { n: 0, f: 0 }); stat.n++; if (fault) stat.f++; }
   const [rn, rv] = fix.hit ? vbManualSetRoute(fix.spot, ang) : [0, ''];
+  if (typeof vbGradePop !== 'function') { /* 測試只抽出這個函式時沒有跳字 */ } else if (recv) vbRecvPop(b, vin); else if (!over) vbGradePop(b, fix.hit ? vbManualSetName(fix.spot, ang).replace('・給起跳的隊友', '') : '舉球');   /* 12-17 舉球跳字 */
   tutEv(recv ? 'recv' : 'set', { manual: true, overhead: recv, back: shot.back, angle: ang, fraction: shot.fraction, n: rn, v: rv, q }, b);
   VB.setN = rn || (shot.back ? 3 : 1); vmOnTouch(b, vmMe(), 'set'); vbFx(b, q);
   // 告訴玩家這一下哪裡好、哪裡要改
@@ -2107,6 +2125,7 @@ function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
   const pf = clamp((0.5 - q) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1); b.setFault =   /* 舉對幫忙舉球：連擊、持球機率只剩三成 */ Math.random() < pf ? (hy < -0.3 ? 'held' : 'double') : null;
   b.setTo = mbq && mbq.id ? mbq.id : null;   /* 快攻給誰：跟著擊球資料送給裁判 */
   vbSendSet(b, tx, tz, ty, T, n, who, cp, q);
+  if (!b.thirdReturn && typeof vbGradePop === 'function') vbGradePop(b, save ? '從標誌桿外側救回來' : mbq ? '快攻' : VB_SET_NAME[n] || '舉球');   /* 12-17 舉球跳字 */
   if (VM.on) { const sn = VM.setNo || 1, x = MREC.local.sets[sn] || (MREC.local.sets[sn] = { n: 0, f: 0 }); x.n++; if (b.setFault) x.f++; }   // WEB-010 戰績：這一局舉了幾球、有沒有連擊持球
   tutEv('set', { ...tutorialSet, n: n === 6 ? tutorialSet.n : n }, b);
   VB.setN = mbq ? 2 : n;   // 舉到哪個號位（決定誰打）
@@ -2135,13 +2154,14 @@ function vbBlockTest(b, h) {
   const sh = walk.blkShift || 0, [, hz] = toLocalOf(ct.c, walk.x + Math.cos(walk.yaw) * sh, walk.z - Math.sin(walk.yaw) * sh), off = Math.abs(lz - hz), cy = camera.position.y;   // 雙手的中心：跟著滑鼠往左右移
   const top = cy + 0.95 + BLK_UP, netH = NETS[state.net].h;
   if (off > BLOCK_HALF + BALL_R || p.y > top + BALL_R || p.y < Math.min(cy + 0.2, netH - 0.05)) return;   // 從手上面過去＝被打過手（攻擊手跳得比你高、或你跳早跳晚了）；2026-12-01：以前低於眼睛上方 20 cm（跳最高時約 2.85 m）就不算，AI 的扣球多半在 2.7～2.9 m 過網，會直接穿過手臂 → 跟 AI 攔網一樣，網子上緣以上碰到手臂就算
-  const r = (ct.c.rot * Math.PI) / 180, pow = clamp((b.v.length() - 8) / 18, 0, 1), low = clamp((top - p.y) / Math.max(0.3, top - netH), 0, 1);
+  const vinK = Math.round(b.v.length() * 3.6), r = (ct.c.rot * Math.PI) / 180, pow = clamp((b.v.length() - 8) / 18, 0, 1), low = clamp((top - p.y) / Math.max(0.3, top - netH), 0, 1);
   let kind = vbBlockOutcome(off * 0.75 / BLOCK_HALF, low, pow, 0.8);   // 你的手寬 BLOCK_HALF：換算成 0.75 m 的比例
   const word = vbBlockApply(b, kind, lx, lz, hz, plane, sg, Math.sin(r), Math.cos(r), Math.cos(r), -Math.sin(r), pow, funPanK() > 1); if (word === PAN_WORD) kind = 'pan';   /* 平底鍋：球彈回去、不穿過鍋子 */
   tutEv('block', { kind, aim: walk.blkAim || 0, mate: TUT_COACH.together() }, b);
   vbFx(b, kind === 'stuff' ? 1 : 0.7); vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); if (kind === 'stuff') vbHitStop(b, 1);   /* 12-11 擊中停頓：自己攔死才停 */ vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind]);
   toast({ stuff: '攔網成功！🧱', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
   b.spike = null; vbMine(b); b.blkT = performance.now();
+  if (!window.VBTutorial?.active && kind !== 'pan' && typeof vbPop === 'function') vbPop(kind === 'stuff' ? 'Monster Block !' : 'Touch !', `擋下 <b class="sp-k">${vinK}</b><small>km/h</small>`, p.clone(), vinK);   /* 12-17 使用者：攔死「Monster Block !」、其他「Touch !」，第二行擋下的球速 */
   if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
   vmOnTouch(b, vmMe(), 'block');
   recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'block' });
