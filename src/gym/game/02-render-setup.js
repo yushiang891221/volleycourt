@@ -228,11 +228,14 @@ function vbDraw() {
 // 手機拿掉補光：畫的那一下天空光加亮補光的量，畫完放回（地圖程式照樣設自己的天空光、補光亮度）
 function phoneLightOn() { if (!PHONE_LIGHT) return -1; const h0 = hemi.intensity; fill.visible = false; hemi.intensity = h0 + fill.intensity; return h0; }
 function phoneLightOff(h0) { if (h0 >= 0) hemi.intensity = h0; }
+// 12-17 使用者「第一人稱（電腦）看時機圈都沒對好」：第一人稱接球前傾、鏡頭跟著頭（最多 70 cm）、重扣震動都只在畫的那一下移鏡頭，畫完移回來
+//   → 畫完之後才算的時機圈（11-volley-control vbScreen）要用畫的那一下的鏡頭，不然跟畫面上的球差好幾顆球
+const VIEW_SNAP = { inv: new THREE.Matrix4(), pm: new THREE.Matrix4(), pos: new THREE.Vector3(), fov: 60, f: -1 };
 function renderScene() {
   if (renderer.getContext().isContextLost()) return;   /* 12-10 被收回時不畫（重播錄影、拍照也走這裡） */
   const rp = RP.on, hv = hands.visible, held = walk.hold && walk.hold.parent === camera ? walk.hold : null, bv = held && held.visible;
   const lb = rp ? liveHandBalls() : null; if (rp) { hands.visible = false; if (held) held.visible = false; for (const m of lb) m.visible = false; }
-  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); try { olCull(camera, renderer.domElement.height); if (!renderer.shadowMap.enabled) realCull(camera, renderer.domElement.height, !rp && walk.on && !(typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE));   /* 第三個：可以換簡化人物（比賽、練習中；重播、大廳不換） */ } catch (e) { /* 描邊、畫面外的人省略出錯不能影響畫面 */ } if (!rp && typeof smashCam === 'function') smashCam(true); vbDraw(); pinPrograms(); finishPrograms(); } finally { realUncull(); if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
+  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); try { olCull(camera, renderer.domElement.height); if (!renderer.shadowMap.enabled) realCull(camera, renderer.domElement.height, !rp && walk.on && !(typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE));   /* 第三個：可以換簡化人物（比賽、練習中；重播、大廳不換） */ } catch (e) { /* 描邊、畫面外的人省略出錯不能影響畫面 */ } if (!rp && typeof smashCam === 'function') smashCam(true); vbDraw(); pinPrograms(); finishPrograms(); } finally { VIEW_SNAP.inv.copy(camera.matrixWorldInverse); VIEW_SNAP.pm.copy(camera.projectionMatrix); VIEW_SNAP.pos.copy(camera.position); VIEW_SNAP.fov = camera.fov; VIEW_SNAP.f = frameNo;   /* 這一格畫面是用哪個鏡頭畫的（下面會把前傾、跟頭、重扣震動還原）：畫面上的時機圈照這個算 */ realUncull(); if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
 }
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;

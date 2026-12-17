@@ -2705,9 +2705,10 @@ function vbUpcoming() {
   return best;
 }
 function vbScreen(p) {
-  const v = lensNdc(p.clone().project(camera)); if (v.z > 1 || v.z < -1) return null;
+  const S = VIEW_SNAP.f === frameNo ? VIEW_SNAP : null;   /* 這一格已經畫過：照畫的那一下的鏡頭（第一人稱前傾、跟頭會移鏡頭，畫完才移回來；02-render-setup） */
+  const v = lensNdc(S ? p.clone().applyMatrix4(S.inv).applyMatrix4(S.pm) : p.clone().project(camera)); if (v.z > 1 || v.z < -1) return null;
   const cv = renderer.domElement.getBoundingClientRect(), ui = $('walk-ui').getBoundingClientRect();
-  const d = Math.max(0.3, camera.position.distanceTo(p)), r = (BALL_R / d) * (cv.height / 2) / Math.tan((camera.fov * Math.PI) / 360) * (1 + LENS.k);   /* 廣角鏡頭：畫面中間放大 1+k 倍 */
+  const d = Math.max(0.3, (S ? S.pos : camera.position).distanceTo(p)), r = (BALL_R / d) * (cv.height / 2) / Math.tan(((S ? S.fov : camera.fov) * Math.PI) / 360) * (1 + LENS.k);   /* 廣角鏡頭：畫面中間放大 1+k 倍 */
   return { x: ((v.x + 1) / 2) * cv.width + cv.left - ui.left, y: ((1 - v.y) / 2) * cv.height + cv.top - ui.top, r };
 }
 // 畫面輸出時（鏡頭已經是最後要用的那個）再算圓圈的位置
@@ -2717,11 +2718,13 @@ function rkUpcoming() {
   const id = rkIdeal(me); if (!id) return null;
   const t = id.t - RK_SW; return t > -0.06 && t < 1.0 ? { b: { m: RK.ballM }, t, nowT: 0.05 } : null;
 }
+// 這一格球實際畫在哪（連線平滑、拉到手上、貼地抬高都算進去）：光圈畫在這裡，時機圈也要對這裡
+function vbDrawnAt(m) { const u = m.userData; return u.drawAt && u.drawF === frameNo ? u.drawAt : m.position; }
 function vbDomFx() {
-  const ring = $('vb-ring'), up = RP.on ? null : window.__rkOn ? rkUpcoming() : vbUpcoming(), sp = up && vbScreen(up.b.m.position);
+  const ring = $('vb-ring'), up = RP.on ? null : window.__rkOn ? rkUpcoming() : vbUpcoming(), sp = up && vbScreen(vbDrawnAt(up.b.m));   /* 12-17 使用者「第一人稱（電腦）看時機圈都沒對好」：以前對球的原始位置，畫面上的球（和光圈）已經被拉到手上／平滑過 */
   if (!sp) ring.hidden = true;
-  else { const k = clamp(up.t / 0.9, 0, 1), r = Math.max(9, sp.r) * (1.2 + k * 2.8); ring.hidden = false; ring.style.left = sp.x + 'px'; ring.style.top = sp.y + 'px'; ring.style.width = ring.style.height = 2 * r + 'px'; ring.dataset.k = up.t < (up.nowT ?? 0.12) ? 'now' : 'soon'; }
-  VB.fx = (VB.fx || []).filter((f) => { const age = performance.now() - f.t0; if (age > 900) { f.el.remove(); return false; } const q = vbScreen(f.b.m.position); if (q) { f.el.style.left = q.x + 'px'; f.el.style.top = q.y + 'px'; } return true; });
+  else { const k = clamp(up.t / 0.9, 0, 1), r = Math.max(9, sp.r * (up.b.m.userData.drawK || 1)) * (1.2 + k * 2.8); ring.hidden = false; ring.style.left = sp.x + 'px'; ring.style.top = sp.y + 'px'; ring.style.width = ring.style.height = 2 * r + 'px'; ring.dataset.k = up.t < (up.nowT ?? 0.12) ? 'now' : 'soon'; }
+  VB.fx = (VB.fx || []).filter((f) => { const age = performance.now() - f.t0; if (age > 900) { f.el.remove(); return false; } const q = vbScreen(vbDrawnAt(f.b.m)); if (q) { f.el.style.left = q.x + 'px'; f.el.style.top = q.y + 'px'; } return true; });
 }
 // 碰到球的那一刻：PERFECT（金）／GOOD（綠）／BAD（紅）
 function vbFx(b, q, word) {
