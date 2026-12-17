@@ -21537,11 +21537,16 @@ const FPBODY = { lv: 0, act: false, fresh: true, o: new THREE.Vector3(), r: new 
 //   不把鏡頭往後拉：往後會跑到自己頭後面，看到自己的背（12-17 扣球、撲救破圖就是這樣）
 //   電腦有廣角收邊（02-render-setup.js lensUpdate）：中間固定看起來像 95 度，只放寬視角的話只有邊緣多、網子一樣近 → 收邊的基準也一起放寬（FP_NW.v，跟視角同樣速度慢慢變）
 const FP_NET_WIDE = 10; var FP_NW = { v: 0, t: 0 };   // var：02-render-setup.js 每格讀
+// 12-18 使用者「攔網的視角可以再離網子遠一點 然後看到兩隻手嗎」「接球的視角可以再稍微廣一點點然後高一點」「攻擊可能也要再廣一點點 不然舉出來的高球沒有在視野裡」
+//   → 攔網鏡頭往後退 FPB_BLK_BACK（不再加寬：試過加寬 6～10 度，畫面邊緣反而多看到肩膀、袖套裡面）；接球放寬 FP_RCV_WIDE 度、鏡頭高 FPB_RCV_UP；助跑起跳到扣完放寬 FP_ATK_WIDE 度（只畫面，判定、別人看到的都不變）
+const FPB_BLK_BACK = 0.1, FP_RCV_WIDE = 9, FP_ATK_WIDE = 8, FPB_RCV_UP = 0.12;
 function fpNetWide() {
   let want = 0;
   if (!walk.on || RP.on || walk.hold || walk.sit || (typeof tpActive === 'function' && tpActive())) want = 0;
   else if (walk.air && walk.air.block) want = FP_NET_WIDE;
-  else { const ct = vbCourt(); want = ct ? FP_NET_WIDE * clamp((1.5 - Math.abs(ct.lx)) / 0.5, 0, 1) : 0; }
+  else { const ct = vbCourt(); want = ct ? FP_NET_WIDE * clamp((1.5 - Math.abs(ct.lx)) / 0.5, 0, 1) : 0;
+    if (walk.recv) want = Math.max(want, FP_RCV_WIDE);
+    if (walk.jumpPrep || walk.charge || walk.swing || walk.air) want = Math.max(want, FP_ATK_WIDE); }
   const now = performance.now(), dt = clamp((now - (FP_NW.t || now)) / 1000, 0, 0.1); FP_NW.t = now; FP_NW.v += (want - FP_NW.v) * (1 - Math.exp(-6 * dt));
   return want;
 }
@@ -21614,12 +21619,18 @@ function fpbAfter(av) {
   //   → 改成像真人：往下看時頭往前低，眼睛跑到胸口前面 → 鏡頭至少在眼睛前面 FPB_FWD（往下看越多越前面），肩膀、上臂留在鏡頭後面，從外面看自己的胸口、腿、腳，不用挖
   { const dn = FPBODY.dn = clamp((-camera.rotation.x - 0.15) / 0.85, 0, 1), F = FPB_FWD[0] + (FPB_FWD[1] - FPB_FWD[0]) * dn, ahead = (E.x - cam0.x - FPBODY.o.x) * ffx + (E.z - cam0.z - FPBODY.o.z) * ffz;
     if (ahead > -F) { FPBODY.o.x += (ahead + F) * ffx; FPBODY.o.z += (ahead + F) * ffz; }
-    FPBODY.o.y -= 0.04 * dn; }   // 低頭時眼睛也低一點
+    FPBODY.o.y -= 0.04 * dn;   // 低頭時眼睛也低一點
+    // 12-18 攔網：鏡頭退到眼睛後面 FPB_BLK_BACK（頭藏起來了、背在更下面，往前看不會看到自己），舉在頭頂前面的兩隻手才進得了畫面；往下看就慢慢回到眼睛（往下看要從外面看身體）
+    //   接球：鏡頭高 FPB_RCV_UP，看得到前臂也看得到遠一點的球；兩個都慢慢變（不會一下跳）
+    const k = 1 - Math.exp(-dt * 10), blk = walk.air && walk.air.block ? FPB_BLK_BACK * (1 - dn) : 0, ru = walk.recv ? FPB_RCV_UP : 0;
+    FPBODY.bk = (FPBODY.bk || 0) + (blk - (FPBODY.bk || 0)) * k; FPBODY.ru = (FPBODY.ru || 0) + (ru - (FPBODY.ru || 0)) * k;
+  }
   if (av.real.handDetail === undefined) { const t0 = performance.now(); try { addHandDetail(av.real); } catch (e) { av.real.handDetail = null; console.warn('[第一人稱的手]', e); } FPBODY.detailMs = performance.now() - t0; }   // 指甲、指節（js/fp-arms.js）
   const nk = B.neck_01 || B.head; nk.scale.setScalar(0.001);   // 脖子連頭（臉、頭髮、帽子、耳機都掛在頭上）縮到看不見：只縮頭的話，鏡頭在眼睛時往下看得到脖子
   av.g.updateMatrixWorld(true);
   fpbKickStep(dt); fpbKickArms(B);   // 碰球那一下手被球推一下
   const app = FPBODY.app.copy(FPBODY.o);
+  { const ah2 = (E.x - cam0.x - app.x) * ffx + (E.z - cam0.z - app.z) * ffz; if (ah2 < FPBODY.bk) { app.x -= (FPBODY.bk - ah2) * ffx; app.z -= (FPBODY.bk - ah2) * ffz; } app.y += FPBODY.ru; }   // 加在這一格（不加進 FPBODY.o，不然每格疊上去）
   camera.position.copy(cam0).add(app); walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
   fpbArmClear(B, camera.position);   // 手臂離眼睛太近：從肩膀往外轉開（只畫面）
   // 接、舉、扣、攔、撲、發球時，自己的兩隻手一定要在畫面裡：手跑出畫面上下緣就把這一格的畫面往那邊轉一點（只畫面；每格 05-walk.js 會照視線重設鏡頭方向）

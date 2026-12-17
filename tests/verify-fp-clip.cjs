@@ -39,7 +39,7 @@ const server = http.createServer((q, r) => {
 
 
 // 門檻（佔 320×180 原始畫面的 %；實際量到的數字見檢查輸出）
-const LIM = { outline: 1.5, inside: 1.0, cover: 30, insideDown: 2, seeSelf: 3 };   // 12-18 往下看看得到自己的身體（使用者「還是想看到身體」）：往下看時裡面那一面上限 insideDown（本機最多 0.95）、站著往下看自己至少 seeSelf（本機最少 5.29）   // inside：切口已塗自己的顏色，只防大片；GitHub（Linux）比本機多約 1.4 倍（12-17 攔網 0.52 vs 0.38）
+const LIM = { outline: 1.5, inside: 1.0, cover: 30, insideDown: 2, seeSelf: 3, blkCover: 52, blkInside: 2.5 };   // 12-18 攔網鏡頭退 10 cm（使用者「攔網的視角可以再離網子遠一點 然後看到兩隻手嗎」）：兩隻手整隻進畫面本來就佔 45～49 %；畫面下緣兩角看得到袖套上緣一點點（已塗袖套的顏色）最多 2 %   // 12-18 往下看看得到自己的身體（使用者「還是想看到身體」）：往下看時裡面那一面上限 insideDown（本機最多 0.95）、站著往下看自己至少 seeSelf（本機最少 5.29）   // inside：切口已塗自己的顏色，只防大片；GitHub（Linux）比本機多約 1.4 倍（12-17 攔網 0.52 vs 0.38）
 
 const PAGE = String.raw`(async () => {
   const sl = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -169,8 +169,9 @@ const PAGE = String.raw`(async () => {
       const w = worst[k] || (worst[k] = { g: 0, r: 0, b: 0, n: 0, rd: 0, gd: 99 }); w.n++;
       w.b = Math.max(w.b, B); if (pitch > -0.3) { w.r = Math.max(w.r, R); w.g = Math.max(w.g, G + R); } else { w.rd = Math.max(w.rd, R); w.gd = Math.min(w.gd, G); }
       if (B > LIM.outline) fails.push(`${k}：描邊（深色殼）佔 ${f(B)} %（上限 ${LIM.outline}）`);
-      if (pitch > -0.3 && R > LIM.inside) fails.push(`${k}：往前看時看到裡面那一面 ${f(R)} %（上限 ${LIM.inside}）`);
-      if (pitch > -0.3 && G + R > LIM.cover) fails.push(`${k}：往前看時自己佔畫面 ${f(G + R)} %（上限 ${LIM.cover}）`);
+      const blk = k.includes('攔網'), li = blk ? LIM.blkInside : LIM.inside, lc = blk ? LIM.blkCover : LIM.cover;
+      if (pitch > -0.3 && R > li) fails.push(`${k}：往前看時看到裡面那一面 ${f(R)} %（上限 ${li}）`);
+      if (pitch > -0.3 && G + R > lc) fails.push(`${k}：往前看時自己佔畫面 ${f(G + R)} %（上限 ${lc}）`);
       if (pitch <= -0.3 && R > LIM.insideDown) fails.push(`${k}：往下看時看到裡面那一面 ${f(R)} %（上限 ${LIM.insideDown}；長袖往下看那片平的橘色就是這種）`);
       if (k.includes('站著看') && pitch <= -1.05 && G < LIM.seeSelf) fails.push(`${k}：站著往下看只看得到自己 ${f(G)} %（至少 ${LIM.seeSelf}：往下看要看得到胸口、腿、腳）`);
       if (lid < 1) fails.push(`${k}：第一人稱時球衣沒有補底`);
