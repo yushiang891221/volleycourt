@@ -2705,7 +2705,7 @@ function vbUpcoming() {
   return best;
 }
 function vbScreen(p) {
-  const S = VIEW_SNAP.f === frameNo ? VIEW_SNAP : null;   /* 這一格已經畫過：照畫的那一下的鏡頭（第一人稱前傾、跟頭會移鏡頭，畫完才移回來；02-render-setup） */
+  const S = typeof VIEW_SNAP !== 'undefined' && VIEW_SNAP.f === frameNo ? VIEW_SNAP : null;   /* 這一格已經畫過：照畫的那一下的鏡頭（第一人稱前傾、跟頭會移鏡頭，畫完才移回來；02-render-setup） */
   const v = lensNdc(S ? p.clone().applyMatrix4(S.inv).applyMatrix4(S.pm) : p.clone().project(camera)); if (v.z > 1 || v.z < -1) return null;
   const cv = renderer.domElement.getBoundingClientRect(), ui = $('walk-ui').getBoundingClientRect();
   const d = Math.max(0.3, (S ? S.pos : camera.position).distanceTo(p)), r = (BALL_R / d) * (cv.height / 2) / Math.tan(((S ? S.fov : camera.fov) * Math.PI) / 360) * (1 + LENS.k);   /* 廣角鏡頭：畫面中間放大 1+k 倍 */
