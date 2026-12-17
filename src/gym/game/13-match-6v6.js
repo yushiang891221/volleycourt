@@ -624,7 +624,7 @@ function vmSay(t, kind = '', ms = 1600) {
   const m = $('vm-call'), f = vmSayFmt(t), sc = $('vm-sc');
   m.textContent = f.word; m.dataset.k = kind; m.hidden = !f.word; m.classList.remove('in'); void m.offsetWidth; m.classList.add('in');
   $('vm-hud').classList.add('saying'); document.body.classList.toggle('vm-say', ms >= 2000);
-  sc.classList.remove('fa', 'fb'); void sc.offsetWidth; if (f.side >= 0) sc.classList.add(f.side === vmLeftTeam() ? 'fa' : 'fb');   /* fa＝左邊那塊（自己的隊） */
+  sc.classList.remove('fa', 'fb'); void sc.offsetWidth; if (f.side >= 0) sc.classList.add(f.side ? 'fb' : 'fa');
   clearTimeout(VM.sayT); VM.sayT = setTimeout(() => { m.hidden = true; $('vm-hud').classList.remove('saying'); document.body.classList.remove('vm-say'); sc.classList.remove('fa', 'fb'); }, ms);
 }
 function vmHud() {
@@ -637,25 +637,23 @@ function vmHud() {
   vmServeHint();
   if (!VM.host && !VM.srvDone && VM.hostId !== 'srv' && VM.lastStT && performance.now() - VM.lastStT > 4000 && performance.now() - (VM.stallSayT || 0) > 4000) { VM.stallSayT = performance.now(); vmSay(`主機（${vmName(VM.hostId)}）的遊戲畫面沒有在前景或斷線了：比賽暫停中`, 'warn', 3800); }
   const srv = VM.host ? (VM.phase === 'serve' || VM.phase === 'rally' ? vmServer() : null) : VM.srvId, sTeam = srv ? vmTeamOf(srv) : -1;
-  /* 12-17 使用者「自己的隊伍永遠在左邊」＋「左邊改叫橘隊 右邊改叫白隊」→ 左邊＝自己那隊，隊名、比分底色、局數燈都跟著那隊的球衣顏色（在白隊就左白右橘）；觀眾照 0 隊在左 */
-  const L = vmLeftTeam(), R = 1 - L, t = `${VM.sc[L]}：${VM.sc[R]}`, sk = t + '|' + L;   /* Play One 風格：兩塊大比分（12-17 使用者：中間不寫第幾局，改成兩邊局數燈） */
-  if ($('vm-sc').dataset.k !== sk) { $('vm-sc').dataset.k = sk; $('vm-sc').classList.toggle('flip', L === 1); $('vm-sc').innerHTML = `<i class="sa">${VM.sc[L]}</i><b>：</b><i class="sb">${VM.sc[R]}</i>`; $('vm-sc').setAttribute('aria-label', t); }
+  const t = `${VM.sc[0]}：${VM.sc[1]}`, sk = t;   /* Play One 風格：兩塊大比分（12-17 使用者：中間不寫第幾局，改成兩邊局數燈） */
+  if ($('vm-sc').dataset.k !== sk) { $('vm-sc').dataset.k = sk; $('vm-sc').innerHTML = `<i class="sa">${VM.sc[0]}</i><b>：</b><i class="sb">${VM.sc[1]}</i>`; $('vm-sc').setAttribute('aria-label', t); }
   vmSetLights();
   drawScore();   // 球館裡的計分板跟著比賽比分
-  $('vm-a').classList.toggle('srv', sTeam === L); $('vm-b').classList.toggle('srv', sTeam === R);
+  $('vm-a').classList.toggle('srv', sTeam === 0); $('vm-b').classList.toggle('srv', sTeam === 1);
   const tc = VM.host ? (VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc;
   /* 12-17 使用者：觸球次數「顯示在接觸球的那個地方 用一個很小很小的數字顯示 1 2」→ 計分板不寫觸球，碰到的那一下在球旁邊跳小數字 */
   const tk = VM.phase === 'rally' && tc ? tc[0] + '|' + tc[1] : '';
   if (tk !== VM.tnK) { VM.tnK = tk; if (tk) vmTouchNum(tc[1]); }
   /* 12-17 使用者：「左邊改叫橘隊 右邊改叫白隊」「不要顯示甚麼玩家 你們 +AI」「不用寫6對6」→ 計分板只寫隊色（球衣 teamKit：0 橘、1 藍白） */
-  const na = L ? '白隊' : '橘隊', nb = L ? '橘隊' : '白隊'; if ($('vm-a').textContent !== na) { $('vm-a').textContent = na; $('vm-a').dataset.kit = L; } if ($('vm-b').textContent !== nb) { $('vm-b').textContent = nb; $('vm-b').dataset.kit = R; }
+  if ($('vm-a').textContent !== '橘隊') $('vm-a').textContent = '橘隊'; if ($('vm-b').textContent !== '白隊') $('vm-b').textContent = '白隊';
 }
-function vmLeftTeam() { const t = vmTeamOf(vmMe()); return t === 1 ? 1 : 0; }
 // 局數燈：幾局制就幾個圈，那隊贏一局亮一顆黃燈（12-17 使用者「只有1局就一個空白圈 贏了就填滿亮黃燈 輸的就空著 如果有三局就三個圈」）
 function vmSetLights() {
-  const bo = Math.max(1, VM.bestOf || 1), w = VM.sets || [0, 0], L = vmLeftTeam(), k = bo + '|' + w[0] + '|' + w[1] + '|' + L;
+  const bo = Math.max(1, VM.bestOf || 1), w = VM.sets || [0, 0], k = bo + '|' + w[0] + '|' + w[1];
   if (VM.slK === k) return; VM.slK = k;
-  for (const [id, t] of [['vm-la', L], ['vm-lb', 1 - L]]) {
+  for (const [id, t] of [['vm-la', 0], ['vm-lb', 1]]) {
     const el = $(id); if (!el) continue;
     el.innerHTML = Array.from({ length: bo }, (_, i) => `<i${i < (w[t] | 0) ? ' class="on"' : ''}></i>`).join('');
     el.setAttribute('aria-label', `贏 ${w[t] | 0} 局`);

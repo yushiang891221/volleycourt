@@ -1247,8 +1247,7 @@ body.tb-edit #vpad button { transition: none !important; }   /* 拖曳時位置�
 
 /* 12-17 使用者重新設計計分板：左橘隊、右白隊，不寫模式、第幾局、觸球；兩邊局數燈；裁判結果只留一個詞、放畫面上方中間大字 */
 .vm-sb #vm-title, .vm-sb #vm-tc, .vm-sb #vm-msg { display: none !important; }
-.vm-sb #vm-a, .vm-sb #vm-b[data-kit="0"] { color: #FF9A5C; } .vm-sb #vm-b, .vm-sb #vm-a[data-kit="1"] { color: #FFFFFF; }
-.vm-sb em#vm-sc.flip i.sa { background: var(--po-dots), var(--po-teal); } .vm-sb em#vm-sc.flip i.sb { background: var(--po-dots), var(--po-clay); }   /* 自己在白隊：左邊那塊用白隊的青綠 */
+.vm-sb #vm-a { color: #FF9A5C; } .vm-sb #vm-b { color: #FFFFFF; }
 .vm-sb .vm-sl { display: inline-flex; gap: 4px; align-items: center; font-style: normal; }
 .vm-sb .vm-sl i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid rgba(255,244,223,.75); box-sizing: border-box; }
 .vm-sb .vm-sl i.on { background: #FFD83D; border-color: #FFD83D; box-shadow: 0 0 6px 2px rgba(255,216,61,.75); }
