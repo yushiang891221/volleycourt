@@ -260,6 +260,16 @@ export function makeRealArms(look, kitArg) {
   root.position.set(0, 0, 0); root.rotation.set(0, Math.PI, 0); root.scale.setScalar(T.k);   // 角色面向 +z，鏡頭看 -z
   return R;
 }
+// 12-17 第一人稱改畫自己的身體（src/gym/game/11-z-fp-body.js）：自己的人手上也加指甲、指節（跟上面第一人稱手同一套），近看才不會像戴手套
+//   幾何每種身體算一次就好（WeakMap 快取）；跟著同一副骨架動；只加在自己身上
+export function addHandDetail(R) {
+  if (!R || R.handDetail !== undefined) return R && R.handDetail; R.handDetail = null;
+  const H = R.parts && R.parts.Human; if (!H || !H.skeleton || !H.geometry.index) return null;
+  const d = new THREE.SkinnedMesh(detailGeo(H), K.toon({ color: R.look.skin, vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  d.name = 'handDetail'; d.bindMode = H.bindMode; d.bind(H.skeleton, H.bindMatrix); d.position.copy(H.position); d.quaternion.copy(H.quaternion); d.scale.copy(H.scale);
+  d.frustumCulled = false; d.castShadow = d.receiveShadow = false; d.userData.noPick = true; H.parent.add(d);
+  K.patchLit(d, R.sandy); R.handDetail = d; return d;
+}
 export function disposeRealArms(R) {   // 幾何跟角色共用，只清自己的材質和球衣貼圖
   if (!R) return; R.dead = true; R.root.parent?.remove(R.root); R.jer.t.dispose(); R.ink.dispose(); R.parts.Human.material.dispose(); R.parts.jersey.material.dispose(); R.parts.detail.material.dispose(); for (const m of R.own) m.dispose();
 }

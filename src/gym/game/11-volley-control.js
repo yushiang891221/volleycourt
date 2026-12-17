@@ -480,11 +480,11 @@ function vbWarmTake(id, code, team) {
 const warmMeKey = (team) => myChar() + '|' + team + '|' + JSON.stringify(readWornJersey() || 0);
 function vbWarmMe(team) {
   if (!REAL_ON || VM.on) return;
-  const rule = ROOM_VIEW.rule; if (rule !== 'free' ? rule !== 'third' : !(TP.manual != null ? TP.manual : VBSettings.values.third)) return;   // 房主規定的視角開賽才鎖（roomViewLock），這裡直接看規則
+  const rule = ROOM_VIEW.rule; if (FPBODY.lv !== 1 && (rule !== 'free' ? rule !== 'third' : !(TP.manual != null ? TP.manual : VBSettings.values.third))) return;   // 房主規定的視角開賽才鎖（roomViewLock），這裡直接看規則   /* 12-17 第一人稱也畫自己的身體（11-z-fp-body.js）時第一人稱也要 */
   const key = warmMeKey(team); if (WARM.me?.key === key) return;
   if (WARM.me) vbWarmDropMe();
   const av = makeAvatar(NET.color || '#F2B705', myChar(), team, readWornJersey(), true), W = WARM.me = { key, av }; av.g.position.set(0, -50, 0); scene.add(av.g);
-  (async () => { await av.realSoon; if (av.real) await av.real.ready; window.wakeRender?.(300); await new Promise((r) => setTimeout(r, 120)); if (WARM.me === W) av.g.visible = false; })().catch((e) => console.warn('[預先準備] 自己', e));
+  (async () => { await av.realSoon; if (av.real) await av.real.ready; if (FPBODY.lv === 1 && av.real) { try { addHandDetail(av.real); } catch (e) { /* 第一次進第一人稱再做 */ } } window.wakeRender?.(300);   /* 12-17 手上的指甲、指節先算好（約 70 ms），不要開賽才算 */ await new Promise((r) => setTimeout(r, 120)); if (WARM.me === W) av.g.visible = false; })().catch((e) => console.warn('[預先準備] 自己', e));
 }
 function vbWarmDropMe() { const W = WARM.me; WARM.me = null; if (W) { REAL_AVS.delete(W.av); fxDrop(W.av.g); } }
 function vbWarmTakeMe(team) { const W = WARM.me; if (!W) return null; if (W.key !== warmMeKey(team)) { vbWarmDropMe(); return null; } WARM.me = null; const av = W.av; if (av.real) REAL_AVS.add(av); av.poseC = null; av._rt = null; av._rgone = null; return av; }
@@ -2171,7 +2171,7 @@ function vbFramePitch(p, dh, kind) {
   const ang = Math.atan2(p.y - camera.position.y, Math.max(0.6, dh)), tH = Math.tan((camera.fov * Math.PI) / 360);
   const k = LENS.k, a2 = camera.aspect * camera.aspect + 1, at = (yo) => Math.atan(yo * (1 + (k * yo * yo) / a2) / (1 + k) * tH);   // 畫面上（廣角鏡頭收邊後）中線往上 yo 成 → 鏡頭要差幾度
   const off = at({ atk: 0.45, recv: 0.25, set: 0.15 }[kind]) * clamp(ang / 0.5, 0, 1);   // 球要在畫面中線往上幾成的位置（球比眼睛低就照舊看球，不會低頭看地板）
-  const keepFwd = at(0.62), keepBall = ang - at(0.8);   // 地平線最多到下半部六成；球最多到上緣八成
+  const keepFwd = at(FPBODY.act && kind === 'recv' ? 0.95 : 0.62), keepBall = ang - at(0.8);   // 地平線最多到下半部六成；球最多到上緣八成   /* 12-17 第一人稱畫自己的身體：接球的手在腰前面，可以再低頭一點才看得到自己的前臂 */
   return clamp(Math.max(keepBall, Math.min(ang - off, keepFwd)), -0.8, 0.9);
 }
 // ---- 陪練舉球員：站在網前舉球區；球飛到他附近就跑過去舉，攻擊點挑離你最近的（前舉、快攻、後舉）
@@ -2733,7 +2733,8 @@ function tpBackStep(dt) {
   const k = TP.bk; return tp ? 0 : k * k * (3 - 2 * k);   // 頭尾放慢（smoothstep）
 }
 function tpBegin(dt) {
-  const tp = tpActive(), bk = tpBackStep(dt), on = tp || bk > 0.001; $('walk-ui').classList.toggle('tp', tp);
+  const tp = tpActive(), bk = tpBackStep(dt), fb = !tp && bk <= 0.3 && fpbWant(), on = tp || bk > 0.001 || fb; $('walk-ui').classList.toggle('tp', tp);   /* fb：第一人稱也畫自己的身體（11-z-fp-body.js） */
+  FPBODY.act = fb;
   if (!on) { if (TP.av) { TP.av.g.visible = false; TP.ball.visible = false; } return false; }
   const kit = teamKit(VM.on ? vmTeamOf(vmMe()) : -1);
   if (TP.av && (TP.avCh !== myChar() || TP.av.gameKit !== kit)) { scene.remove(TP.av.g); TP.av = null; }   // 換了角色就重做
@@ -2752,7 +2753,7 @@ function tpBegin(dt) {
   TP.ball.visible = !!walk.hold; av._held = walk.hold && !skill.mode && av.hands ? TP.ball : null; TP.ball.userData.held = true; if (walk.hold) { if (!av._held) walk.hold.getWorldPosition(TP.ball.position); else avHeldBall(av, TP.ball.position); }   // 拿著球：畫在人的兩手中間（不跟鏡頭上下跑）
   TP.saved = { p: E, q: camera.quaternion.clone(), hv: hands.visible };
   if (!tp) {   // 背舉鏡頭：剛離開眼睛時還在頭裡，先留第一人稱的手、不畫自己的人
-    const show = bk > 0.3; av.g.visible = show; TP.ball.visible = show && !!walk.hold; if (show) { hands.visible = false; if (walk.hold) walk.hold.visible = false; }
+    const show = bk > 0.3 || fb; av.g.visible = show; TP.ball.visible = show && !!walk.hold; if (show) { hands.visible = false; if (walk.hold) walk.hold.visible = false; }
     const fh = new THREE.Vector3(-Math.sin(walk.yaw), 0, -Math.cos(walk.yaw)), rt = new THREE.Vector3(Math.cos(walk.yaw), 0, -Math.sin(walk.yaw)), P0 = av.g.position;
     const C = P0.clone().addScaledVector(fh, 1.0).addScaledVector(rt, 3.1); C.y = 2.9 + air;
     const P = outlinePoly(), xs = P.map((q) => q[0]), zs = P.map((q) => q[1]);

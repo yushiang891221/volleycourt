@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { preloadAvatars, makeToyAvatar, decodeLook, kitOf, OPTIONS as LOOK_OPTIONS } from './js/avatar-toy.js';
 import { readLook, normalizeLook, teamKit, aiLook, practiceLook, myLookCode, readTeamJersey, readWornJersey } from './js/appearance.js';
 import { preloadReal, attachReal, attachRealSoon, warmRealLook, warmMats, setRealPace, realBreath, driveReal, setRealObstacles, preloadHeadsFor, setRealBarefoot, realSetBare, olCull, realCull, realUncull, setRealLod, realLodMode } from './js/avatar-real.js';   // 新角色（寫實身體＋VRoid 日系頭）
-import { makeRealArms, poseRealArms, disposeRealArms } from './js/fp-arms.js';   // 第一人稱的手
+import { makeRealArms, poseRealArms, disposeRealArms, addHandDetail } from './js/fp-arms.js';   // 第一人稱的手
 import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
 import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07）
