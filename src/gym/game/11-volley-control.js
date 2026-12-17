@@ -2329,7 +2329,7 @@ function vbRingsMake() {
 }
 function vbRings() {
   if (!VB.ringLand) vbRingsMake();
-  const pr0 = vmPassRing() || vbManualSetLanding();   /* 地上畫出要站過去碰球的落點 */ VB.ringPass.visible = !!pr0; if (pr0) VB.ringPass.position.set(pr0.x, 0.02, pr0.z);
+  VB.ringPass.visible = false;   /* 12-17 使用者「藍圈不要了」：舉球員要站過去碰球的藍圈（比賽、練習都）不畫了；vmPassRing／vbManualSetLanding 留著 */
   const t = VB.target; VB.ringLand.visible = !!t && VBSettings.values.landing;
   if (t) { const pr = vbPredict(vbTruePos(t.b), t.b.v, BALL_R, t.b) || t; VB.ringLand.position.set(pr.x, 0.02, pr.z); VB.ringHot.visible = t.fast; VB.ringLand.scale.setScalar(t.fast ? 1.25 : 1); }
   const s = VB.setSpot, on = !!(s && performance.now() < s.until && balls.includes(s.b));
