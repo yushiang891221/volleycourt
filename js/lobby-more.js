@@ -19,6 +19,7 @@ if (wrap && btn) {
   if (about) watch.observe(about, { attributes: true, attributeFilter: ['hidden'] });
   sync();
 }
+import('./cup.js').catch(() => {});   // 12-17 大廳比賽卡（有盃賽才出現）
 $('profile-open')?.addEventListener('click', async () => {
   const me = globalThis.VBSettings?.values.nickname;
   if (!me) return;

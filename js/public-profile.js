@@ -77,13 +77,15 @@ export async function openPublicProfile(nickname, want = 'home') {
       service = await getAccountService();
       if (!service || !(await service.signedIn())) { status.textContent = '要登入才能看個人檔案'; return; }
       /* 12-07 遊玩時數（supabase/037）：另外查，還沒執行 037 就不顯示這一行 */
-      let likes;   /* 12-16 積分賽點讚的總數（supabase/048）：還沒執行 048 就不顯示 */
-      [data, online, likes] = await Promise.all([service.rpc('public_profile', { p_nickname: nickname }), service.rpc('public_online_time', { p_nickname: nickname }).catch(() => null), service.rpc('public_likes', { p_nickname: nickname }).catch(() => null)]);
+      let likes, cups;   /* 12-16 積分賽點讚的總數（supabase/048）：還沒執行 048 就不顯示；12-17 盃賽獎盃（058）同樣 */
+      [data, online, likes, cups] = await Promise.all([service.rpc('public_profile', { p_nickname: nickname }), service.rpc('public_online_time', { p_nickname: nickname }).catch(() => null), service.rpc('public_likes', { p_nickname: nickname }).catch(() => null), service.rpc('cup_trophies_of', { p_nickname: nickname }).catch(() => null)]);
       if (data && typeof data === 'object' && Number.isFinite(likes)) data = { ...data, likes };
+      if (data && typeof data === 'object' && Array.isArray(cups) && cups.length) data = { ...data, cups };
     }
     if (!dialog.open) return;
     if (!data) { status.textContent = '找不到這個暱稱'; return; }
     const [P, character, avatars] = await Promise.all([import('./progress.js'), import('./character-panel.js'), import('./avatar-toy.js')]);
+    await P.ensureCupTitles?.([...(data.achievements || []), data.title]);   // 12-17 盃賽冠軍稱號
     if (!dialog.open) return;
     const self = nickname === globalThis.VBSettings?.values.nickname;
     status.textContent = '';
@@ -129,6 +131,11 @@ function homePage(data, online, self, P, character, avatars) {
     const box = el('div'); box.append(el('dt', '', k), el('dd', '', String(v))); stats.append(box);
   }
   info.append(id, exp, stats);
+  if (Array.isArray(data.cups) && data.cups.length) {   // 12-17 盃賽獎盃：盃名＋冠軍／亞軍
+    const cupBox = el('section', 'pf-cups'); cupBox.append(el('h3', '', '獎盃'));
+    for (const c of data.cups.slice(0, 6)) { const r = el('p', c.place === 1 ? 'pf-cup gold' : 'pf-cup'); r.append(el('b', '', String(c.name || '盃賽')), el('span', '', c.place === 1 ? '冠軍' : '亞軍')); cupBox.append(r); }
+    info.append(cupBox);
+  }
   if (self) info.append(titlePicker(P, data, setBadge));
   page.append(fig, info);
   avatars.preloadAvatars().then(() => { if (img.isConnected) character.preview(img, data.appearance || '', { jersey: data.team_jersey || null }); }).catch(() => { fig.textContent = '角色預覽載入失敗'; });
@@ -141,7 +148,7 @@ function titlePicker(P, data, setBadge) {
   prev.type = next.type = apply.type = 'button'; prev.setAttribute('aria-label', '上一個稱號'); next.setAttribute('aria-label', '下一個稱號'); err.setAttribute('role', 'status');
   const name = el('b'), desc = el('small');
   mid.append(name, desc); row.append(prev, mid, next); box.append(el('h3', '', '玩家稱號'), row, apply, err);
-  const titles = () => [null, ...Object.keys(P.ACHIEVEMENTS).filter((k) => (data.achievements || []).includes(k))];
+  const titles = () => [null, ...Object.keys(P.ACHIEVEMENTS).filter((k) => (data.achievements || []).includes(k)), ...(P.cupCodes ? P.cupCodes(data.achievements).filter((k) => P.ACHIEVEMENTS[k]) : [])];   // 12-17 盃賽冠軍稱號（不在成就表裡）
   let list = titles(), i = Math.max(0, list.indexOf(data.title || null));
   const draw = () => {
     const k = list[i], a = k && P.ACHIEVEMENTS[k], cur = (data.title || null) === k;

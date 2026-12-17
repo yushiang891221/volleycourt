@@ -41,6 +41,11 @@
 #profile-panel .pf-stats > div { padding: 10px 12px; background: rgba(10,23,51,.75); border: 1.5px solid var(--pl-line, rgba(255,244,223,.18)); border-radius: 5px; }
 #profile-panel .pf-stats dt { font-size: 12px; color: var(--pl-mute, #A9B6D1); }
 #profile-panel .pf-stats dd { margin: 2px 0 0; font-size: 19px; font-weight: 900; overflow-wrap: anywhere; }
+/* 12-17 盃賽獎盃 */
+#profile-panel .pf-cups { padding: 10px 12px; background: rgba(10,23,51,.75); border: 1.5px solid var(--pl-line, rgba(255,244,223,.18)); border-radius: 5px; }
+#profile-panel .pf-cups h3 { margin: 0 0 6px; font-size: 12px; font-weight: 400; color: var(--pl-mute, #A9B6D1); }
+#profile-panel .pf-cup { display: flex; justify-content: space-between; gap: 10px; margin: 2px 0; font-size: 14px; }
+#profile-panel .pf-cup span { color: var(--pl-mute, #A9B6D1); font-weight: 700; } #profile-panel .pf-cup.gold span { color: #FFB81C; }
 #profile-panel .pf-tt { padding: 12px 14px; background: rgba(10,23,51,.75); border: 2px solid var(--po-ink, #101723); border-radius: 6px; box-shadow: var(--po-hard, 5px 5px 0 rgba(16,23,35,.55)); }
 #profile-panel .pf-tt h3 { margin: 0 0 8px; font-size: 15px; color: var(--po-sun, #FFB81C); }
 #profile-panel .pf-tt-row { display: flex; align-items: center; gap: 10px; }

@@ -149,11 +149,22 @@ async function deploys(env) {
   return { list: d.result.map((x) => ({ id: x.short_id, env: x.environment, branch: x.deployment_trigger?.metadata?.branch, commit: (x.deployment_trigger?.metadata?.commit_hash || '').slice(0, 7), msg: String(x.deployment_trigger?.metadata?.commit_message || '').slice(0, 80), at: x.created_on })) };
 }
 
+// 12-17 辦比賽（supabase/058）：監控頁「比賽」卡片——列最近 10 場、開比賽、取消比賽。只有 Access 登入的使用者；用 service_role 呼叫
+//   開好之後台北伺服器每分鐘讀一次，時間到自己提醒報到、分隊、開房（server/shared/cup.mjs）
+async function cupRpc(env, fn, args) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { ...sb(env), 'Content-Type': 'application/json' }, body: JSON.stringify(args), signal: AbortSignal.timeout(8000) });
+  if (r.status === 404) throw new Error('還沒執行 058 SQL');
+  const t = await r.text();
+  if (!r.ok) throw new Error(/bad start/.test(t) ? '開賽時間要在現在之後' : /cup locked/.test(t) ? '已經分隊，不能改' : /check/.test(t) ? '填的數字超出範圍' : `比賽 ${r.status}`);
+  return t ? JSON.parse(t) : null;
+}
+
 export async function onRequestGet({ request, env }) {
   if (!(await accessOk(request, env))) return json({ error: 'forbidden' }, 403);
   const url = new URL(request.url), origin = url.origin;
   const hasKey = !!env.SUPABASE_SERVICE_ROLE_KEY;
   const noKey = { error: '沒有 Supabase 金鑰' };
+  if (url.searchParams.get('cups') === '1') return json({ cups: hasKey ? await safe(cupRpc(env, 'cup_admin_list', {})) : noKey });
   if (url.searchParams.get('stats') === '1') return json({ at: new Date().toISOString(), retention: hasKey ? await safe(retention(env)) : noKey });
   const lobbyP = hasKey ? safe(taipeiOps(env, tokenOf(request))) : Promise.resolve(noKey);
   const [tp, prod, day, err, dep, on, lobby] = await Promise.all([
@@ -174,8 +185,19 @@ export async function onRequestGet({ request, env }) {
 export async function onRequestPost({ request, env }) {
   if (request.headers.get('X-Ops-Req') !== '1' || !(request.headers.get('Content-Type') || '').includes('application/json')) return json({ error: 'bad request' }, 400);
   if (!(await accessOk(request, env))) return json({ error: 'forbidden' }, 403);
-  let text = '';
-  try { text = String((await request.json()).text || '').trim(); } catch { return json({ error: '格式不對' }, 400); }
+  let text = '', body = {};
+  try { body = await request.json() || {}; text = String(body.text || '').trim(); } catch { return json({ error: '格式不對' }, 400); }
+  if (body.cup || body.cupCancel) {   // 12-17 開比賽／取消比賽
+    if (!env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: '沒有 Supabase 金鑰' }, 500);
+    try {
+      if (body.cupCancel) { await cupRpc(env, 'cup_cancel', { p_id: Number(body.cupCancel) | 0, p_why: String(body.why || '主辦取消').slice(0, 40) }); return json({ ok: true }); }
+      const c = body.cup, name = String(c.name || '').trim(), title = String(c.title || '').trim();
+      if (!name || [...name].length > 20) return json({ error: '比賽名稱 1～20 字' }, 400);
+      if ([...title].length > 12) return json({ error: '冠軍稱號最多 12 字' }, 400);
+      const id = await cupRpc(env, 'cup_save', { p: { name, title, starts_at: c.starts_at, checkin_min: c.checkin_min, score_to: c.score_to, best_of: c.best_of, min_lv: c.min_lv, max_entries: c.max_entries, min_humans: c.min_humans } });
+      return json({ ok: true, id });
+    } catch (e) { return json({ error: e.message || '比賽存不進去' }, 400); }
+  }
   if (!text || [...text].length > 200) return json({ error: '留言需為 1～200 字' }, 400);
   const headers = { 'Content-Type': 'application/json', 'X-Ops-Jwt': tokenOf(request) };
   if (env.SUPABASE_SERVICE_ROLE_KEY) {

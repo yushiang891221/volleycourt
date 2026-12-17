@@ -175,6 +175,17 @@ export function createAccountService(client) {
       if (error) { const m = error.message || ''; throw Object.assign(new Error(error.code === 'PGRST202' ? '七天任務還沒開通' : m.includes('not yet') ? '這一天的任務還沒全部完成' : m.includes('locked') ? '你還沒有這顆球' : '讀取七天任務失敗，請稍後再試'), { notReady: error.code === 'PGRST202' }); }
       return data;
     },
+    async cup(op, id) {   // 12-17 辦比賽（supabase/058）：list 大廳比賽卡、join 報名、leave 退出、checkin 報到
+      await userId();
+      const fn = { join: 'cup_join', leave: 'cup_leave', checkin: 'cup_checkin' }[op] || 'cup_list';
+      const { data, error } = await client.rpc(fn, fn === 'cup_list' ? {} : { p_id: id });
+      if (error) {
+        const m = error.message || '';
+        throw Object.assign(new Error(error.code === 'PGRST202' ? '比賽功能還沒開通' : m.includes('level too low') ? '等級不夠' : m.includes('cup full') ? '名額已滿' : m.includes('signup over') ? '報名已截止'
+          : m.includes('checkin not open') ? '還沒到報到時間' : m.includes('checkin over') ? '報到已截止' : m.includes('not joined') ? '你沒有報名' : m.includes('cup closed') || m.includes('cup locked') ? '已經不能報名或退出' : '比賽暫時連不上，請稍後再試'), { notReady: error.code === 'PGRST202' });
+      }
+      return data;
+    },
     async invite(op, arg) {   // 12-17 邀請好友送噴漆（supabase/055）：mine＝自己的邀請代碼＋進度、set＝記邀請人、finish＝完成新手教學
       await userId();
       const [fn, args] = op === 'set' ? ['set_inviter', { p_code: arg.code, p_device: arg.device }] : op === 'finish' ? ['finish_invite', {}] : ['my_invite', { p_device: arg }];

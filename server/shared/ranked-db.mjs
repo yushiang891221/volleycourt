@@ -27,6 +27,12 @@ export async function ratingsOf(players, mode) {
   return out;
 }
 
+// 12-17 辦比賽（supabase/058）：盃賽的讀寫都只有伺服器能做（cup_server_list、cup_set_teams、cup_finish…）
+export async function cupRpc(fn, args) {
+  if (!SERVICE) throw new Error('no service key');
+  return rpc(fn, args, SERVICE);
+}
+
 // 中途離開：只記這場已經做到的次數與成就（supabase/027 的 record_partial_for）
 export async function recordPartial(player, match, seconds, perf) {
   if (!SERVICE || !/^[0-9a-f-]{36}$/i.test(player || '')) return null;

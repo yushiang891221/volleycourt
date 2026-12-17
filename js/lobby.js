@@ -280,8 +280,9 @@ function connectLobby(){if(client)return;startAccountList();client=VBLobby.conne
  if(m.k==='likes')window.PlayOneLobby?.setLikes?.(m.likes);   /* 12-16 自己的讚數（積分賽點讚） */
  if(m.k==='rk-active'){   /* 2026-12-10 使用者：積分賽還沒打完、關掉網頁又回來 → 直接帶回那場（電腦正在代打，回去就換回自己） */
   try { sessionStorage.setItem('vb.ranked',JSON.stringify({room:m.room,mode:m.mode,me:m.me,plan:m.plan})); } catch (_) { return; }
-  notify('你的積分賽還在進行，帶你回到比賽…');
+  notify(m.plan?.cup?'你的比賽還在進行，帶你回到比賽…':'你的積分賽還在進行，帶你回到比賽…');
   const q=new URLSearchParams({site:'bs-shenjing',room:m.room,mode:m.mode,ranked:'1',me:m.me,back:'1'});
+  if(m.plan?.cup?.id)q.set('cup',String(m.plan.cup.id|0));   /* 12-17 盃賽 */
   VBLobby.carry(q);setTimeout(()=>{location.href=`gym.html?${q}`;},1200);
  }
  if(m.k==='mm-found'){
@@ -289,10 +290,12 @@ function connectLobby(){if(client)return;startAccountList();client=VBLobby.conne
   catch (_) { notify('無法保存配對資料，請允許此網站使用工作階段儲存空間'); return; }
   try { localStorage.setItem('po.lobby.page','home'); } catch (_) {}
   const q=new URLSearchParams({site:'bs-shenjing',room:m.room,mode:m.mode,ranked:'1',me:m.me});
+  if(m.plan?.cup?.id)q.set('cup',String(m.plan.cup.id|0));   /* 12-17 盃賽：比賽頁知道這場是盃賽（結算顯示冠亞軍、沒有再打一場） */
   if(m.host)q.set('host','1');VBLobby.carry(q);location.href=`gym.html?${q}`;
  }
  if(m.k==='party')window.VBPartyBridge.party=m;
  if(m.k==='state'){window.VBPartyBridge.dm=!!m.dm;lfgButton(!!m.lfg);}
+ if(m.k==='cup')dispatchEvent(new CustomEvent('vb-cup',{detail:m}));   // 12-17 盃賽提醒（報到開放、分隊好了；js/cup.js 收）
  if(m.k==='dm-new')dispatchEvent(new CustomEvent('vb-dm',{detail:m}));   // 12-16 好友傳私訊來了（台北通知，js/friends.js 收）
  if(m.k==='party'||m.k==='party-walk')partyChat.recv(m);
  if(m.k==='party'||m.k.startsWith('party-'))dispatchEvent(new CustomEvent('vb-party-message',{detail:m}));

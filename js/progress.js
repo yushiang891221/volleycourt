@@ -180,6 +180,22 @@ export function myWheel() {
   const allowed = saved.filter((k) => wheelOk(k, p)).slice(0, 4);
   return allowed.length ? allowed : DEFAULT_WHEEL;
 }
+// 12-17 盃賽稱號（supabase/058）：冠軍拿到成就代碼 cup編號，上面的表沒有 → 從資料庫查盃賽名＋稱號字、存在這台裝置。
+//   不列進成就清單（不可列舉：成就總數、成就頁不變），用代碼查得到（稱號、名條、個人檔案都照常顯示）
+const CUP_KEY = 'vb.cupTitles';
+function cupDefine(code, name, title) { if (ACHIEVEMENTS[code] || !/^cup\d+$/.test(code) || !title) return; Object.defineProperty(ACHIEVEMENTS, code, { value: { name: `${name} 冠軍`, desc: `${name}拿到冠軍`, title }, enumerable: false, configurable: true }); }
+try { for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(CUP_KEY) || '{}'))) cupDefine(k, v.n, v.t); } catch {}
+export const cupCodes = (list) => [...new Set((list || []).filter((k) => typeof k === 'string' && /^cup\d+$/.test(k)))];
+export async function ensureCupTitles(codes) {
+  const need = cupCodes(codes).filter((k) => !ACHIEVEMENTS[k]); if (!need.length) return;
+  const s = await svc(); if (!s || !s.rpc) return;
+  try {
+    const rows = await s.rpc('cup_titles', { p_codes: need }); let m = {};
+    try { m = JSON.parse(localStorage.getItem(CUP_KEY) || '{}') || {}; } catch {}
+    for (const r of rows || []) { cupDefine(r.code, r.name, r.title); m[r.code] = { n: r.name, t: r.title }; }
+    localStorage.setItem(CUP_KEY, JSON.stringify(m));
+  } catch {}
+}
 export function myTitle() { const t = cachedProgress()?.title; return t && ACHIEVEMENTS[t] ? ACHIEVEMENTS[t].title : ''; }
 
 // 帳號服務（沒登入、或資料表還沒建時回 null，不丟錯）
@@ -194,7 +210,7 @@ export async function loadProgress({ fresh = 0, force = false } = {}) {
   currentProgressOwner = owner;
   if (force) markDirty();   // 剛改過資料（記完比賽、領獎勵…）：七天任務那份也要重讀
   if (!force) { const c = cachedProgress(); if (c && c.user_id === owner && Date.now() - (c._at || 0) < Math.max(fresh, 20000)) return c; if (progressInflight) return progressInflight; }
-  const run = (async () => { try { const p = await s.progress(); if (p) cacheProgress({ ...p, user_id: p.user_id || owner }); return p || cachedProgress(); } catch { return cachedProgress(); } })();
+  const run = (async () => { try { const p = await s.progress(); if (p) { await ensureCupTitles([...(p.achievements || []), p.title]); cacheProgress({ ...p, user_id: p.user_id || owner }); } return p || cachedProgress(); } catch { return cachedProgress(); } })();   /* 12-17 盃賽稱號先查好 */
   progressInflight = run; run.finally(() => { if (progressInflight === run) progressInflight = null; });
   return run;
 }

@@ -135,6 +135,11 @@ function whyHtml(r) {
 function renderRanked() {
   const d = document.getElementById('mr-panel'), r = rankedPending; if (!d || !r) return;
   let el = d.querySelector('.mr-ranked'); if (!el) { el = document.createElement('div'); el.className = 'mr-ranked'; d.querySelector('.mr-btns')?.before(el); }
+  if (r.cup) {   // 12-17 盃賽：不算積分，顯示冠軍（稱號）／亞軍
+    el.innerHTML = `<b>${esc(r.name || '盃賽')}</b> ${r.place === 1 ? `<span class="up">冠軍</span>${r.title ? `　獲得稱號「${esc(r.title)}」` : ''}` : '<strong>亞軍</strong>'}`
+      + (r.saved ? '' : '<span class="mr-why">結果稍後補記</span>');
+    return;
+  }
   if (!r.saved) { el.textContent = '這場積分沒有記錄（伺服器暫時無法寫入）'; return; }
   const sign = r.delta > 0 ? '+' : r.delta < 0 ? '−' : '±';
   el.innerHTML = `<b>積分賽</b> <span class="${r.delta >= 0 ? 'up' : 'down'}">${sign}${Math.abs(r.delta)}</span> → <strong>${r.after}</strong> 分　${r.tier ? esc(r.tier) : `開啟天梯模式 ${Math.min(10, r.placed)}/10`}`
@@ -237,9 +242,10 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
   }
   // 12-09 使用者：積分賽打完可以跟上一場的隊友繼續配對、或離開隊伍（同隊有真人隊友才出現；伺服器等同隊都選好或 30 秒）
   if (again) { clearTimeout(again.timer); clearInterval(again.resend); } again = null;
-  const mates = ranked ? (teams[myTeam] || []).filter((id) => id && id !== me && !/^ai/.test(id)) : [];
+  const cup = /[?&]cup=\d+/.test(globalThis.location?.search || '');   // 12-17 盃賽：沒有「再一起打」「跟隊友繼續」
+  const mates = ranked && !cup ? (teams[myTeam] || []).filter((id) => id && id !== me && !/^ai/.test(id)) : [];
   // 12-16「再一起打一場」：對面也有真人 → 兩邊都有人按就直接開新的一場、原班人馬（server.mjs againFinish）；只有隊友 → 照舊「跟隊友繼續配對」
-  const foes = ranked ? (teams[1 - myTeam] || []).filter((id) => id && !/^ai/.test(id)) : [];
+  const foes = ranked && !cup ? (teams[1 - myTeam] || []).filter((id) => id && !/^ai/.test(id)) : [];
   if ((mates.length || foes.length) && typeof window.VBTeamAgain === 'function') {
     const wrap = d.querySelector('.mr-btns'), mk = (cls, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; return b; };
     const note = document.createElement('span'); note.className = 'mr-again-note';
