@@ -5759,29 +5759,9 @@ function batchSync() {
 }
 // ---------------------------------------------------------------- panel UI
 function setPressed(el, v) { el.setAttribute('aria-pressed', v ? 'true' : 'false'); }
-let toastTimer = 0;
-// 手機沒有鍵盤：提示裡的按鍵換成畫面上動作鍵的名字
-const TOUCH_WORDS = [
-  [/拿著球按左鍵（扣球）/g, '拿著球按「扣球」或「跳扣」'],
-  [/按 Q／E 自拋舉球、V 接球、左鍵發球/g, '按「舉」自拋舉球、「接」接球、「扣」發球'],
-  [/再按住 Q 或 E/g, '再按住「舉」'], [/按住 Q 或 E/g, '按住「舉」'],
-  [/V 發球、F 拋給隊友、1／2／3 自己拋起來舉、C 自己墊/g, '「攻擊」鍵發球、「傳」拋給隊友、「舉前／舉中／舉後」自己拋起來舉'],
-  [/跑到黃圈、起跳、按 V/g, '跑到黃圈、按住「扣」起跳、空中放開打'],
-  [/再按 V/g, '再按「攻擊」'], [/按 V/g, '按「攻擊」'], [/按左鍵/g, '按「攻擊」'], [/左鍵發球/g, '「攻擊」鍵發球'],
-  [/用 E（上手接球）或 V（接球）接/g, '用「舉球」或「接球」接'],
-  [/時按 V/g, '時按「接球」'],
-  [/（看著球車按 F）/g, '（走到球車旁點它）'], [/空手按左鍵拿球/g, '點球撿起來'],
-  [/按 F 或開始走路/g, '點互動鈕或開始走路'], [/按 F 打開電腦/g, '點互動鈕打開電腦'],
-  [/再按 Q/g, '再按「接球」'], [/按 F/g, '按「傳球」'],
-];
-// 2026-12-02 使用者：「左鍵站發、右鍵站飄…」這種教操作的提示都拿掉（新手教學、按鍵面板已經教了）；結果類提示（持球、發球失誤…）照常
-const TOAST_HOWTO = /左鍵|右鍵|滾輪|空白鍵|按住|按一下|再按|Esc|（[A-Z]）|[A-Z] 換|拖曳|這個方向會.*犯規|會從標誌桿外面過網|把邀請連結傳給朋友|最多 \d+ 人一起打/;
-function toast(msg, ms = 3200) {
-  if (TOAST_HOWTO.test(String(msg))) return;
-  if (window.__walk && matchMedia('(pointer: coarse)').matches) for (const [re, to] of TOUCH_WORDS) msg = msg.replace(re, to);
-  const t = $('toast'); t.textContent = msg; t.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
-}
+/* 12-17 使用者看「攔網成功！」截圖：「是這個文字方塊 應該是用來提示玩家的 全部都不要了」→ 遊戲裡白色小提示框整個不顯示。
+   呼叫 toast(...) 的地方都留著（有些檢查會攔截看內容），這裡什麼都不做；以前手機把按鍵換字（TOUCH_WORDS）、拿掉教操作提示（TOAST_HOWTO）一起拿掉 */
+function toast() {}
 
 function renderTemplates() {
   const box = $('tpl-list'); box.textContent = '';
