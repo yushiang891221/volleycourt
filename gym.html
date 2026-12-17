@@ -22136,7 +22136,7 @@ function vbWallFx() {
     const g = new THREE.Group(); g.position.set(wx, netH + 0.48, wz); g.rotation.y = (VM.c.rot * Math.PI) / 180 - Math.PI / 2;
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.9), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
     const edge = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.05), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); edge.position.y = 0.45;
-    const sp = vbPopSprite(L.length >= 3 ? '三人攔網' : '雙人攔網', 1.05); sp.position.y = 0.85; g.add(wall, edge, sp); scene.add(g);   /* 12-17 使用者：牆留著，字改成跳字樣子（不要深色底框） */
+    const sp = vbPopSprite(L.length >= 3 ? '三摳！' : '雙摳！', 1.05); sp.position.y = 0.85; g.add(wall, edge, sp); scene.add(g);   /* 12-17 使用者：牆留著，字改成跳字樣子（不要深色底框）；字「三摳！ 雙摳！」 */
     const t0 = performance.now(), base = sp.scale.clone();
     (function anim() { const k = (performance.now() - t0) / 1000; if (k >= 1 || !g.parent) { vmFxDrop(g); return; } wall.material.opacity = 0.32 * (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85); edge.material.opacity = 0.9 * (1 - k); sp.scale.copy(base).multiplyScalar(k < 0.12 ? 0.5 + k * 4.2 : 1); sp.material.opacity = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1; requestAnimationFrame(anim); })();
   }
