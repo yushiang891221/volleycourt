@@ -1368,6 +1368,20 @@ body.touch-ui .vm-sb .vm-sl i { width: 8px; height: 8px; border-width: 1.5px; }
 @keyframes vmCallIn { from { opacity: 0; transform: translateX(-50%) scale(1.5); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
 body.touch-ui .vm-call { top: 22%; font-size: 30px; -webkit-text-stroke-width: 1.5px; }
 .vm-tn { position: fixed; z-index: 11; pointer-events: none; transform: translate(-50%, -50%); font: 800 13px system-ui, sans-serif; color: #FFFFFF; text-shadow: 0 0 3px #101723, 0 1px 2px #101723; }
+/* 12-17 使用者「面板大小要是固定的」「球權的標誌 放在橘隊左邊 白隊右邊 所以要預留空間」「結束比賽放在右上角的三條線裡面」
+   → 每一格固定寬：發球標誌格（含倒數秒數）、隊名、局數燈（照五局的寬度留，靠比分那邊排）、比分；結束比賽鍵搬進 ☰ */
+.vm-sb #vm-x { display: none !important; }
+.vm-sb #vm-a, .vm-sb #vm-b { display: inline-block; width: 3em; text-align: center; }
+.vm-sb .vm-sl { width: 66px; } .vm-sb #vm-la { justify-content: flex-end; } .vm-sb #vm-lb { justify-content: flex-start; }
+body:not(.touch-ui) .vm-sb em#vm-sc i { width: 42px; min-width: 0; box-sizing: border-box; padding-left: 0; padding-right: 0; }
+body:not(.touch-ui) .vm-sb span#vm-a::after { content: none !important; }
+body:not(.touch-ui) .vm-sb span#vm-a::before, body:not(.touch-ui) .vm-sb span#vm-b::after { content: '' !important; display: inline-block; width: 3em; vertical-align: middle; white-space: nowrap; color: #FFB81C; font-family: Anton, sans-serif; }
+body:not(.touch-ui) .vm-sb span#vm-a { width: 6.3em; text-align: right; } body:not(.touch-ui) .vm-sb span#vm-b { width: 6.3em; text-align: left; }
+body:not(.touch-ui) .vm-sb span#vm-a::before { text-align: right; margin-right: .3em; } body:not(.touch-ui) .vm-sb span#vm-b::after { text-align: left; margin-left: .3em; }
+body:not(.touch-ui) .vm-sb span#vm-a.srv::before { content: '🏐' !important; } body:not(.touch-ui) .vm-sb span#vm-a.srv[data-cd]::before { content: attr(data-cd) ' 🏐' !important; }
+body:not(.touch-ui) .vm-sb span#vm-b.srv::after { content: '🏐' !important; } body:not(.touch-ui) .vm-sb span#vm-b.srv[data-cd]::after { content: '🏐 ' attr(data-cd) !important; }
+body:not(.touch-ui) .vm-sb span.srv.hurry::before, body:not(.touch-ui) .vm-sb span.srv.hurry::after { color: #FF8A6E; }
+body.touch-ui .vm-sb .vm-sl { width: 56px; } body.touch-ui .vm-sb em#vm-sc i { width: 36px; min-width: 0; box-sizing: border-box; padding-left: 0; padding-right: 0; }
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 <link rel="stylesheet" href="css/ui-tune.css"><!-- 12-08 管理平台「介面調整」產生的（電腦／手機各元件大小位置），要放最後 -->
@@ -1627,7 +1641,7 @@ body.touch-ui .vm-call { top: 22%; font-size: 30px; -webkit-text-stroke-width: 1
     <div class="co-badge" id="co-badge" hidden></div>
     <p class="stage-hint mode-3d">按住元件直接拖曳移動（球場要先點一下選取）｜拖曳空白處轉視角、右鍵拖曳平移｜<b>WASD 移動、Q／E 下降上升、Shift 加速</b>｜R 旋轉、L 鎖定、Delete 刪除、Ctrl+Z 復原</p>
     <div class="walk-ui" id="walk-ui" hidden>
-      <button type="button" class="w-menu" id="w-menu" aria-label="選單" aria-expanded="false"><b></b></button><div class="walk-top" id="walk-top"><button type="button" id="w-host" data-ic="♛" hidden>房主設定</button><button type="button" id="w-list" data-ic="≡">房間玩家<small id="w-list-n"></small></button><button type="button" id="w-settings" data-ic="⚙︎">設定</button><button type="button" id="w-exit" data-ic="⏏︎">回大廳</button></div>
+      <button type="button" class="w-menu" id="w-menu" aria-label="選單" aria-expanded="false"><b></b></button><div class="walk-top" id="walk-top"><button type="button" id="w-host" data-ic="♛" hidden>房主設定</button><button type="button" id="w-list" data-ic="≡">房間玩家<small id="w-list-n"></small></button><button type="button" id="w-settings" data-ic="⚙︎">設定</button><button type="button" id="w-end" data-ic="■" hidden>結束比賽</button><button type="button" id="w-exit" data-ic="⏏︎">回大廳</button></div>
       <div class="room-info"><strong id="room-title">練習模式</strong><p id="room-status">單人練習 · 你是房主</p><details><summary id="room-count">1 / 20 人 · 名單</summary><ul id="room-list"></ul></details></div>
       <div id="room-panel" hidden><label class="room-size">每隊人數 <output id="room-size-value">2 對 2</output><input id="room-size" type="range" min="1" max="6" step="1" value="2"><span id="room-size-note"></span></label><button id="room-close" type="button">完成</button></div>
       <div id="room-flow"><button id="room-ready" type="button">準備</button> <button id="room-start" type="button" hidden>開始遊戲</button><p id="room-flow-note">按準備</p><p id="room-ready-list"></p></div>
@@ -22919,12 +22933,13 @@ function vmSay(t, kind = '', ms = 1600) {
   clearTimeout(VM.sayT); VM.sayT = setTimeout(() => { m.hidden = true; $('vm-hud').classList.remove('saying'); document.body.classList.remove('vm-say'); sc.classList.remove('fa', 'fb'); }, ms);
 }
 function vmHud() {
-  if ($('vm-hud').hidden) return;
+  if ($('vm-hud').hidden) { if (!$('w-end').hidden) $('w-end').hidden = true; return; }
   /* 12-06 使用者：手機打球中藏計分板、死球才顯示；發球員把球拋起來那一刻就往上收（樣式在 style.css 最後）
      拋球＝自己正在發（walk.serve／jserve）、連線的人在拋、或有球飛到 2.2 公尺以上（電腦發球員拋起來的球） */
   const tossing = VM.phase === 'serve' && !!(walk.serve || walk.jserve || (NET.peers && [...NET.peers.values()].some((q) => q && q.tossing)) || balls.some((b) => b.m.position.y > 2.2));
   document.body.classList.toggle('vm-live', VM.phase === 'rally' || tossing);
-  if (ROOM) { const x = $('vm-x'), h = !ROOM.isHost || netRanked(); if (x.hidden !== h) x.hidden = h; if (x.textContent !== '結束比賽') x.textContent = '結束比賽'; }   /* 12-17 每格都重寫字＝每格重排版面：一樣就不寫 */   /* 12-10 使用者：積分賽房主按「結束比賽」大家畫面退回等待、伺服器那場還在打 → 整個卡住；積分賽不給結束 */
+  /* 12-17 使用者「結束比賽放在右上角的三條線裡面」：計分板上的鍵不顯示，改成 ☰ 清單裡的「結束比賽」（誰看得到照舊：自訂房間只有房主、積分賽沒有） */
+  { const h = !!ROOM && (!ROOM.isHost || netRanked()); if ($('w-end').hidden !== h) $('w-end').hidden = h; }   /* 12-17 每格都重寫字＝每格重排版面：一樣就不寫 */   /* 12-10 使用者：積分賽房主按「結束比賽」大家畫面退回等待、伺服器那場還在打 → 整個卡住；積分賽不給結束 */
   vmServeHint();
   if (!VM.host && !VM.srvDone && VM.hostId !== 'srv' && VM.lastStT && performance.now() - VM.lastStT > 4000 && performance.now() - (VM.stallSayT || 0) > 4000) { VM.stallSayT = performance.now(); vmSay(`主機（${vmName(VM.hostId)}）的遊戲畫面沒有在前景或斷線了：比賽暫停中`, 'warn', 3800); }
   const srv = VM.host ? (VM.phase === 'serve' || VM.phase === 'rally' ? vmServer() : null) : VM.srvId, sTeam = srv ? vmTeamOf(srv) : -1;
@@ -22966,6 +22981,7 @@ function vmTouchNum(n) {
   step();
 }
 $('vm-x').addEventListener('click', () => { vmStop(); toast('離開 2 對 2 了'); });
+$('w-end').addEventListener('click', () => { if (VM.on) $('vm-x').click(); });
 // 體力設定：每個動作耗幾 %、專職少耗幾 %、每秒回幾 %
 function vmStaMenu() {
   const row = (k) => `<label class="sta-row"><span>${STA_LBL[k]}</span><input type="number" min="0" max="${k === 'spec' ? 90 : 100}" step="0.5" data-stak="${k}" value="${STA_CFG[k]}"><i>%</i></label>`;

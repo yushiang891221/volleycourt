@@ -628,12 +628,13 @@ function vmSay(t, kind = '', ms = 1600) {
   clearTimeout(VM.sayT); VM.sayT = setTimeout(() => { m.hidden = true; $('vm-hud').classList.remove('saying'); document.body.classList.remove('vm-say'); sc.classList.remove('fa', 'fb'); }, ms);
 }
 function vmHud() {
-  if ($('vm-hud').hidden) return;
+  if ($('vm-hud').hidden) { if (!$('w-end').hidden) $('w-end').hidden = true; return; }
   /* 12-06 使用者：手機打球中藏計分板、死球才顯示；發球員把球拋起來那一刻就往上收（樣式在 style.css 最後）
      拋球＝自己正在發（walk.serve／jserve）、連線的人在拋、或有球飛到 2.2 公尺以上（電腦發球員拋起來的球） */
   const tossing = VM.phase === 'serve' && !!(walk.serve || walk.jserve || (NET.peers && [...NET.peers.values()].some((q) => q && q.tossing)) || balls.some((b) => b.m.position.y > 2.2));
   document.body.classList.toggle('vm-live', VM.phase === 'rally' || tossing);
-  if (ROOM) { const x = $('vm-x'), h = !ROOM.isHost || netRanked(); if (x.hidden !== h) x.hidden = h; if (x.textContent !== '結束比賽') x.textContent = '結束比賽'; }   /* 12-17 每格都重寫字＝每格重排版面：一樣就不寫 */   /* 12-10 使用者：積分賽房主按「結束比賽」大家畫面退回等待、伺服器那場還在打 → 整個卡住；積分賽不給結束 */
+  /* 12-17 使用者「結束比賽放在右上角的三條線裡面」：計分板上的鍵不顯示，改成 ☰ 清單裡的「結束比賽」（誰看得到照舊：自訂房間只有房主、積分賽沒有） */
+  { const h = !!ROOM && (!ROOM.isHost || netRanked()); if ($('w-end').hidden !== h) $('w-end').hidden = h; }   /* 12-17 每格都重寫字＝每格重排版面：一樣就不寫 */   /* 12-10 使用者：積分賽房主按「結束比賽」大家畫面退回等待、伺服器那場還在打 → 整個卡住；積分賽不給結束 */
   vmServeHint();
   if (!VM.host && !VM.srvDone && VM.hostId !== 'srv' && VM.lastStT && performance.now() - VM.lastStT > 4000 && performance.now() - (VM.stallSayT || 0) > 4000) { VM.stallSayT = performance.now(); vmSay(`主機（${vmName(VM.hostId)}）的遊戲畫面沒有在前景或斷線了：比賽暫停中`, 'warn', 3800); }
   const srv = VM.host ? (VM.phase === 'serve' || VM.phase === 'rally' ? vmServer() : null) : VM.srvId, sTeam = srv ? vmTeamOf(srv) : -1;
@@ -675,6 +676,7 @@ function vmTouchNum(n) {
   step();
 }
 $('vm-x').addEventListener('click', () => { vmStop(); toast('離開 2 對 2 了'); });
+$('w-end').addEventListener('click', () => { if (VM.on) $('vm-x').click(); });
 // 體力設定：每個動作耗幾 %、專職少耗幾 %、每秒回幾 %
 function vmStaMenu() {
   const row = (k) => `<label class="sta-row"><span>${STA_LBL[k]}</span><input type="number" min="0" max="${k === 'spec' ? 90 : 100}" step="0.5" data-stak="${k}" value="${STA_CFG[k]}"><i>%</i></label>`;

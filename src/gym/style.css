@@ -1259,3 +1259,17 @@ body.touch-ui .vm-sb .vm-sl i { width: 8px; height: 8px; border-width: 1.5px; }
 @keyframes vmCallIn { from { opacity: 0; transform: translateX(-50%) scale(1.5); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
 body.touch-ui .vm-call { top: 22%; font-size: 30px; -webkit-text-stroke-width: 1.5px; }
 .vm-tn { position: fixed; z-index: 11; pointer-events: none; transform: translate(-50%, -50%); font: 800 13px system-ui, sans-serif; color: #FFFFFF; text-shadow: 0 0 3px #101723, 0 1px 2px #101723; }
+/* 12-17 使用者「面板大小要是固定的」「球權的標誌 放在橘隊左邊 白隊右邊 所以要預留空間」「結束比賽放在右上角的三條線裡面」
+   → 每一格固定寬：發球標誌格（含倒數秒數）、隊名、局數燈（照五局的寬度留，靠比分那邊排）、比分；結束比賽鍵搬進 ☰ */
+.vm-sb #vm-x { display: none !important; }
+.vm-sb #vm-a, .vm-sb #vm-b { display: inline-block; width: 3em; text-align: center; }
+.vm-sb .vm-sl { width: 66px; } .vm-sb #vm-la { justify-content: flex-end; } .vm-sb #vm-lb { justify-content: flex-start; }
+body:not(.touch-ui) .vm-sb em#vm-sc i { width: 42px; min-width: 0; box-sizing: border-box; padding-left: 0; padding-right: 0; }
+body:not(.touch-ui) .vm-sb span#vm-a::after { content: none !important; }
+body:not(.touch-ui) .vm-sb span#vm-a::before, body:not(.touch-ui) .vm-sb span#vm-b::after { content: '' !important; display: inline-block; width: 3em; vertical-align: middle; white-space: nowrap; color: #FFB81C; font-family: Anton, sans-serif; }
+body:not(.touch-ui) .vm-sb span#vm-a { width: 6.3em; text-align: right; } body:not(.touch-ui) .vm-sb span#vm-b { width: 6.3em; text-align: left; }
+body:not(.touch-ui) .vm-sb span#vm-a::before { text-align: right; margin-right: .3em; } body:not(.touch-ui) .vm-sb span#vm-b::after { text-align: left; margin-left: .3em; }
+body:not(.touch-ui) .vm-sb span#vm-a.srv::before { content: '🏐' !important; } body:not(.touch-ui) .vm-sb span#vm-a.srv[data-cd]::before { content: attr(data-cd) ' 🏐' !important; }
+body:not(.touch-ui) .vm-sb span#vm-b.srv::after { content: '🏐' !important; } body:not(.touch-ui) .vm-sb span#vm-b.srv[data-cd]::after { content: '🏐 ' attr(data-cd) !important; }
+body:not(.touch-ui) .vm-sb span.srv.hurry::before, body:not(.touch-ui) .vm-sb span.srv.hurry::after { color: #FF8A6E; }
+body.touch-ui .vm-sb .vm-sl { width: 56px; } body.touch-ui .vm-sb em#vm-sc i { width: 36px; min-width: 0; box-sizing: border-box; padding-left: 0; padding-right: 0; }
