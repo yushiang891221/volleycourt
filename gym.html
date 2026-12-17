@@ -2097,6 +2097,10 @@ const host = $('canvas-host');
    後製每張要多寫一張半精度暫存畫面＋轉色＋SMAA 三次，共約 4 次全畫面；手機顯示卡的多重取樣反鋸齒（antialias）幾乎不花力氣，邊一樣平順、不會糊 */
 const PHONE_DIRECT = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
 const renderer = new THREE.WebGLRenderer({ antialias: PHONE_DIRECT });
+if (matchMedia('(pointer: coarse)').matches) {   // 12-17 手機光影減少第 1 項（說明在下面 PHONE_LIGHT）
+  const a = 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', c = THREE.ShaderChunk.lights_fragment_maps;
+  if (c.includes(a)) THREE.ShaderChunk.lights_fragment_maps = c.replace(a, 'radiance += material.roughness > 0.6 ? iblIrradiance * RECIPROCAL_PI : getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );');
+}
 /* 12-17 錯誤紀錄「null is not an object (evaluating 'gl.getShaderInfoLog(…).trim')」：畫面被收回（顯示記憶體不足）後 three.js 檢查著色器拿到 null 就丟錯 →
    畫面還在才檢查（平常照樣印著色器錯誤），被收回時跳過（02-render-setup 會等它還回來或重新載入） */
 { const gl0 = renderer.getContext(); Object.defineProperty(renderer.debug, 'checkShaderErrors', { get: () => !gl0.isContextLost(), set: () => {}, configurable: true }); }
@@ -2306,11 +2310,15 @@ function liveHandBalls() {
 function vbDirect() { return PHONE_DIRECT && !gtao.enabled && !lensPass.enabled; }
 function vbWarmRT() { return vbDirect() ? null : composer.readBuffer; }   // 預先準備材質要照真正的畫法（畫到螢幕和畫到暫存畫面是兩種畫法）
 function vbDraw() {
-  if (!vbDirect()) { composer.render(); return; }
+  if (!vbDirect()) { const h0 = phoneLightOn(); try { composer.render(); } finally { phoneLightOff(h0); } return; }
   const ex = renderer.toneMappingExposure, dim = typeof funDimPass !== 'undefined' && funDimPass.enabled ? funDimPass.uniforms.k.value : 1;
   renderer.toneMappingExposure = ex * dim; renderer.setRenderTarget(null);
-  try { renderer.render(scene, camera); } finally { renderer.toneMappingExposure = ex; }
+  const h0 = phoneLightOn();
+  try { renderer.render(scene, camera); } finally { renderer.toneMappingExposure = ex; phoneLightOff(h0); }
 }
+// 手機拿掉補光：畫的那一下天空光加亮補光的量，畫完放回（地圖程式照樣設自己的天空光、補光亮度）
+function phoneLightOn() { if (!PHONE_LIGHT) return -1; const h0 = hemi.intensity; fill.visible = false; hemi.intensity = h0 + fill.intensity; return h0; }
+function phoneLightOff(h0) { if (h0 >= 0) hemi.intensity = h0; }
 function renderScene() {
   if (renderer.getContext().isContextLost()) return;   /* 12-10 被收回時不畫（重播錄影、拍照也走這裡） */
   const rp = RP.on, hv = hands.visible, held = walk.hold && walk.hold.parent === camera ? walk.hold : null, bv = held && held.visible;
@@ -2322,6 +2330,13 @@ var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
 /* 12-17 使用者「手機人物會一直閃、衣服微微亮一下暗一下」「手機不要算光影陰影可能會好很多」→ 手機、平板不算即時陰影（太陽不投影）：
    沒有陰影圖就不會閃，也省一次整個場景的重畫。腳底暗影（07-z-foot-shadow，手機在沙灘也畫）和球的影子（ballShadowSync）照樣有，人不會飄 */
 if (PHONE_VIEW) { sun.castShadow = false; renderer.shadowMap.enabled = false; }
+/* 12-17 使用者「讓手機不燙、fps 穩定 50～60」選「光影減少」，「每個地圖都要有這個結果」→ 手機、平板（所有地圖、大廳、練習都一樣）：
+   1. 粗糙的表面（粗糙度 0.6 以上：沙、觀眾、草叢、道具；0.4 試過，體育館看台反光會變、不用）的環境反光本來要再查一次環境圖，粗糙的表面反光就是糊成一片的環境色
+      → 直接用已經查好的環境漫射光（少一次查圖＋一堆計算）；光滑的（球、亮面地板、看台、標竿）照舊。本機比對：沙灘最多差 3／255、體育館 1、練球室 7（看不出來）
+   2. 補光（另一側的淡淡藍白光，沙灘 0.3、體育館 0.45、練球室 0.15）每個像素都要算一次光的公式 → 拿掉，天空光加亮同樣的量（天空光幾乎不花力氣）。
+      本機比對三張地圖：有變的像素最多差 11／255，差超過 6 的：沙灘 0.07～0.16%、練球室 0.11%、體育館 0.54% */
+const PHONE_LIGHT = PHONE_VIEW;
+if (PHONE_LIGHT) fill.visible = false;   // 第 1 項在檔案最上面（要在任何材質編譯之前）
 const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : PHONE_VIEW ? (q === 'high' ? 2 : 1.6) : q === 'high' ? 1.5 : 1);   // 12-14 使用者：手機遠鏡頭看起來好糊 → 高 2 倍、省電 1.6 倍（以前 1.5／1.25）
 let gameLowRes = GL_LOW;   // 12-16：被收回過的分頁整頁都用 1 倍
 function applyQuality(save) {
