@@ -614,14 +614,15 @@ function vmPlaceMeBack() {
 function vmSayFmt(t) {
   let s = String(t || '').replace(/（[^）]*）/g, '').replace(/[　\s]*\d+：\d+\s*$/, '').trim(), head = s, sub = '', side = -1;
   const pt = s.match(/^(.*)・(.+)得分$/);   // vmPointMsg：「原因・誰得分　比分」→ 計分板上那隊的分數閃一下，字只留原因
-  if (pt) { side = pt[2] === $('vm-a').textContent.trim() ? 0 : pt[2] === $('vm-b').textContent.trim() ? 1 : -1; head = pt[1] || `${pt[2]}得分`; }
+  if (pt) { side = pt[2] === vmTeamLabel(0) ? 0 : pt[2] === vmTeamLabel(1) ? 1 : -1; head = pt[1] || '得分'; }   /* 12-17 計分板隊名改成橘隊／白隊：用原本的隊名比對 */
   else { const k = s.search(/[：｜・]/); if (k > 0) { head = s.slice(0, k); sub = s.slice(k + 1); } }
-  return { side, html: `<b>${esc(head.replace(/[！!]+$/, ''))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}` };
+  /* 12-17 使用者：裁判結果「只留一個詞」「要顯示在顯眼的地方」→ 只留原因（小字說明拿掉），大字放畫面上方中間（#vm-call） */
+  return { side, word: head.replace(/[！!]+$/, '') };
 }
 // 12-07 使用者：放中間上面還是擋視野 → 裁判訊息直接寫在計分板裡（隊名右邊），得分那隊的分數閃一下；手機打球中計分板收起來，只有 2 秒以上的重要訊息才讓它掉下來
 function vmSay(t, kind = '', ms = 1600) {
-  const m = $('vm-msg'), f = vmSayFmt(t), sc = $('vm-sc');
-  m.innerHTML = f.html; m.dataset.k = kind; m.hidden = false; m.classList.remove('in'); void m.offsetWidth; m.classList.add('in');
+  const m = $('vm-call'), f = vmSayFmt(t), sc = $('vm-sc');
+  m.textContent = f.word; m.dataset.k = kind; m.hidden = !f.word; m.classList.remove('in'); void m.offsetWidth; m.classList.add('in');
   $('vm-hud').classList.add('saying'); document.body.classList.toggle('vm-say', ms >= 2000);
   sc.classList.remove('fa', 'fb'); void sc.offsetWidth; if (f.side >= 0) sc.classList.add(f.side ? 'fb' : 'fa');
   clearTimeout(VM.sayT); VM.sayT = setTimeout(() => { m.hidden = true; $('vm-hud').classList.remove('saying'); document.body.classList.remove('vm-say'); sc.classList.remove('fa', 'fb'); }, ms);
@@ -636,14 +637,42 @@ function vmHud() {
   vmServeHint();
   if (!VM.host && !VM.srvDone && VM.hostId !== 'srv' && VM.lastStT && performance.now() - VM.lastStT > 4000 && performance.now() - (VM.stallSayT || 0) > 4000) { VM.stallSayT = performance.now(); vmSay(`主機（${vmName(VM.hostId)}）的遊戲畫面沒有在前景或斷線了：比賽暫停中`, 'warn', 3800); }
   const srv = VM.host ? (VM.phase === 'serve' || VM.phase === 'rally' ? vmServer() : null) : VM.srvId, sTeam = srv ? vmTeamOf(srv) : -1;
-  const t = `${VM.sc[0]}：${VM.sc[1]}`, sk = t + '|' + (vmMulti() ? VM.setNo : '');   /* Play One 風格：兩塊大比分、中間黑底局數（只是顯示） */
-  if ($('vm-sc').dataset.k !== sk) { $('vm-sc').dataset.k = sk; $('vm-sc').innerHTML = `<i class="sa">${VM.sc[0]}</i><b>${vmMulti() ? `<small>第</small>${VM.setNo}<small>局</small>` : '：'}</b><i class="sb">${VM.sc[1]}</i>`; $('vm-sc').setAttribute('aria-label', t); }
+  const t = `${VM.sc[0]}：${VM.sc[1]}`, sk = t;   /* Play One 風格：兩塊大比分（12-17 使用者：中間不寫第幾局，改成兩邊局數燈） */
+  if ($('vm-sc').dataset.k !== sk) { $('vm-sc').dataset.k = sk; $('vm-sc').innerHTML = `<i class="sa">${VM.sc[0]}</i><b>：</b><i class="sb">${VM.sc[1]}</i>`; $('vm-sc').setAttribute('aria-label', t); }
+  vmSetLights();
   drawScore();   // 球館裡的計分板跟著比賽比分
   $('vm-a').classList.toggle('srv', sTeam === 0); $('vm-b').classList.toggle('srv', sTeam === 1);
   const tc = VM.host ? (VM.phase === 'rally' && VM.touch.team >= 0 && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc;
-  const tct = VM.phase === 'rally' && !tc ? '觸球 0/3（接發球）' : tc ? `${vmTeamLabel(tc[0])}觸球 ${tc[1]}/3` : vmMulti() && VM.sets ? `第 ${VM.setNo} 局・局數 ${VM.sets[0]}：${VM.sets[1]}` : `先到 ${VM.to || 7} 分`; if ($('vm-tc').textContent !== tct) $('vm-tc').textContent = tct;
-  const ttl = vmSmallCount() ? `🏐 ${vmSmallCount()} 對 ${vmSmallCount()}` : VM.six ? '🏐 6 對 6' : '🏖️ 2 對 2'; if ($('vm-title').textContent !== ttl) $('vm-title').textContent = ttl;
-  const na = vmTeamLabel(0), nb = vmTeamLabel(1); if ($('vm-a').textContent !== na) $('vm-a').textContent = na; if ($('vm-b').textContent !== nb) $('vm-b').textContent = nb;
+  /* 12-17 使用者：觸球次數「顯示在接觸球的那個地方 用一個很小很小的數字顯示 1 2」→ 計分板不寫觸球，碰到的那一下在球旁邊跳小數字 */
+  const tk = VM.phase === 'rally' && tc ? tc[0] + '|' + tc[1] : '';
+  if (tk !== VM.tnK) { VM.tnK = tk; if (tk) vmTouchNum(tc[1]); }
+  /* 12-17 使用者：「左邊改叫橘隊 右邊改叫白隊」「不要顯示甚麼玩家 你們 +AI」「不用寫6對6」→ 計分板只寫隊色（球衣 teamKit：0 橘、1 藍白） */
+  if ($('vm-a').textContent !== '橘隊') $('vm-a').textContent = '橘隊'; if ($('vm-b').textContent !== '白隊') $('vm-b').textContent = '白隊';
+}
+// 局數燈：幾局制就幾個圈，那隊贏一局亮一顆黃燈（12-17 使用者「只有1局就一個空白圈 贏了就填滿亮黃燈 輸的就空著 如果有三局就三個圈」）
+function vmSetLights() {
+  const bo = Math.max(1, VM.bestOf || 1), w = VM.sets || [0, 0], k = bo + '|' + w[0] + '|' + w[1];
+  if (VM.slK === k) return; VM.slK = k;
+  for (const [id, t] of [['vm-la', 0], ['vm-lb', 1]]) {
+    const el = $(id); if (!el) continue;
+    el.innerHTML = Array.from({ length: bo }, (_, i) => `<i${i < (w[t] | 0) ? ' class="on"' : ''}></i>`).join('');
+    el.setAttribute('aria-label', `贏 ${w[t] | 0} 局`);
+  }
+}
+// 碰球的小數字：跟著碰到的地方（世界座標）走 0.9 秒，往上飄一點淡掉
+function vmTouchNum(n) {
+  const b = VM.ball && balls.includes(VM.ball) ? VM.ball : balls.find((x) => !x.langzi); if (!b || !camera) return;
+  const at = b.m.position.clone(), el = document.createElement('div'); el.className = 'vm-tn'; el.textContent = String(n);
+  document.body.appendChild(el);
+  const t0 = performance.now(), v = new THREE.Vector3();
+  const step = () => {
+    const f = (performance.now() - t0) / 900; if (f >= 1 || !el.isConnected) { el.remove(); return; }
+    v.copy(at); v.y += 0.25 + f * 0.35; const p = lensNdc(v.project(camera)), cv = renderer.domElement.getBoundingClientRect();
+    if (p.z > 1 || p.z < -1) el.style.opacity = '0';
+    else { el.style.left = (cv.left + (p.x + 1) / 2 * cv.width) + 'px'; el.style.top = (cv.top + (1 - p.y) / 2 * cv.height) + 'px'; el.style.opacity = String(f < 0.7 ? 1 : (1 - f) / 0.3); }
+    requestAnimationFrame(step);
+  };
+  step();
 }
 $('vm-x').addEventListener('click', () => { vmStop(); toast('離開 2 對 2 了'); });
 // 體力設定：每個動作耗幾 %、專職少耗幾 %、每秒回幾 %
