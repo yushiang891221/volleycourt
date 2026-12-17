@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <script>if (!location.search) location.replace("index.html#lobby");</script>
-<script>const entryParams=new URLSearchParams(location.search);if(entryParams.get('ranked')==='1')document.documentElement.classList.add('ranked-entry');else if(entryParams.has('room'))document.documentElement.classList.add('room-entry');if(entryParams.get('ranked')==='1'||entryParams.has('room')||entryParams.get('practice')==='1')document.documentElement.classList.add('ml-entry');</script>
+<script>const entryParams=new URLSearchParams(location.search),entryWatch=entryParams.get('watch')==='1';if(entryParams.get('ranked')==='1'&&!entryWatch)document.documentElement.classList.add('ranked-entry');else if(entryParams.has('room'))document.documentElement.classList.add('room-entry');if(!entryWatch&&(entryParams.get('ranked')==='1'||entryParams.has('room')||entryParams.get('practice')==='1'))document.documentElement.classList.add('ml-entry');/* 12-18 盃賽觀眾：沒有配對名單，用簡單的房間載入畫面 */</script>
 <meta charset="utf-8">
 <script src="js/err-report.js?v=1215"></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
 <script>/* 本機調整手機按鍵用（tools/touch-tune.html）：只有 localhost＋?touchsim 才假裝是觸控手機 */if(/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)&&/[?&]touchsim/.test(location.search)){const mm=matchMedia.bind(window),no=()=>{};window.matchMedia=q=>/pointer:[ ]*coarse/.test(q)?{matches:true,media:q,onchange:null,addEventListener:no,removeEventListener:no,addListener:no,removeListener:no}:mm(q);}</script>
@@ -1419,7 +1419,7 @@ body.touch-ui .vm-sb em#vm-sc i { width: 36px; min-width: 0; box-sizing: border-
 </script>
 <script>
 (() => {
-  const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), ranked = params.get('ranked') === '1', roomEntry = !ranked && params.has('room');
+  const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), watchEntry = params.get('watch') === '1', ranked = params.get('ranked') === '1' && !watchEntry, roomEntry = !ranked && params.has('room');
   let rankedValue = 0, rankedTarget = 0, rankedStage = '讀取配對資料', rankedFrame = 0, rankedWaiters = [], entryFinishPromise = null;
   const minimumAfterCompleteMs = ranked || roomEntry ? 5000 : params.get('practice') === '1' ? 2500 : 0;   // 練習也停一下，看得到新載入畫面的進場動畫
   if (roomEntry && !document.documentElement.classList.contains('ml-entry')) {
@@ -1427,6 +1427,7 @@ body.touch-ui .vm-sb em#vm-sc i { width: 36px; min-width: 0; box-sizing: border-
     if (video) { video.src = video.dataset.src; video.load(); video.play().catch(() => {}); }
   }
   if (roomEntry) $('room-load-code').textContent = params.get('room') || '—';
+  if (watchEntry) { document.querySelector('.room-loading-head b').textContent = '盃賽觀眾席'; document.querySelector('.room-loading-tip').textContent = '坐上觀眾席，左右鍵換位子'; }
   const rankFor = rating => { const r = Number(rating) || 0; return r >= 10000 ? '職業隊' : r >= 9000 ? '校隊先發' : r >= 8000 ? '校隊撿球' : r >= 6000 ? '系隊先發' : r >= 5000 ? '系隊支柱' : r >= 3000 ? '野場 NPC' : r >= 2000 ? '野場小白' : r >= 1000 ? '新手' : '菜雞'; };
   function playerCard(slot, i, n, plan) {
     const id = plan.picks?.[slot], info = plan.roster?.[slot] || null, name = info?.name || (id && plan.names?.[id]) || `AI 球員 ${slot % n + 1}`;
@@ -8401,7 +8402,7 @@ $('m-walk').addEventListener('click', () => setMode('walk'));
 $('w-exit').textContent = '回大廳';
 $('w-exit').addEventListener('click', () => {
   // 2026-12-10 使用者：積分賽打到一半主動回大廳＝棄權：你們這隊直接判輸、馬上結算；你扣分，隊友不扣（伺服器 rk-quit）。關掉網頁、斷線不算，回來可以接著打
-  if (netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx) { quitAsk(); return; }
+  if (!CUP_WATCH && netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx) { quitAsk(); return; }   // 盃賽觀眾直接走（不是棄權）
   netLeave(true); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby';
 });
 // 12-11 使用者：「按離開又按取消就會被卡住」：以前用瀏覽器的 confirm()，開著的時候整個遊戲停住 →
@@ -8411,7 +8412,9 @@ let quitDlg = null;
 function quitAsk() {
   if (!quitDlg) {
     quitDlg = document.createElement('dialog'); quitDlg.id = 'quit-ask'; quitDlg.setAttribute('aria-label', '離開比賽');
-    quitDlg.innerHTML = '<h2>離開比賽？</h2><p>現在離開算棄權：你們這隊直接判輸、你會扣積分（隊友不扣）</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">棄權離開</button></div>';
+    const cup = /[?&]cup=\d+/.test(location.search);   // 12-17 盃賽：一個人離開不害整隊輸，電腦代打；大廳比賽卡可以回來（server.mjs rankedQuit）
+    quitDlg.innerHTML = cup ? '<h2>離開比賽？</h2><p>離開後由電腦代打，回大廳點「比賽」可以回來</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">離開</button></div>'
+      : '<h2>離開比賽？</h2><p>現在離開算棄權：你們這隊直接判輸、你會扣積分（隊友不扣）</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">棄權離開</button></div>';
     document.body.append(quitDlg);
     quitDlg.addEventListener('click', (e) => {
       const q = e.target.closest('button')?.dataset.q;
@@ -8689,6 +8692,7 @@ function updateWalk(dt) {
   const keyMoving = emoKeyWalk();
   if (window.VBTutorial?.active && (walk.spike || walk.sit || VM.on || window.__rkOn || NET.on)) window.VBTutorial.stop();
   const k = walk.keys;
+  if (CW.on) { cwStep(dt); return; }   // 12-18 盃賽觀眾：坐在觀眾席上（07-z-cup-watch.js）
   if (walk.spike) { updateSpike(dt); applyPose(dt); if (performance.now() - walk.lastF > 90) { walk.lastF = performance.now(); updateFocus(); } return; }
   okStep(dt);   /* 手機簡單操作（11-y-one-key.js）：電腦、舊操作進去馬上出來 */
   if (walk.serve) updateServe(dt);
@@ -10612,6 +10616,7 @@ async function cfTransport(room, cid, base) {
       }
     };
     w.onclose = (e) => {
+      if (mainNet && CUP_WATCH && (e.code === 4003 || e.code === 4004 || e.code === 4029)) { closed = true; clearInterval(ping); cwGone(e.code); }   // 12-18 盃賽觀眾：比賽結束、觀眾席滿了 → 不重連，告訴他、回大廳
       if (e.code === 4001 && w === ws) {
         closed = true; clearInterval(ping);
         if (mainNet) { NET.srvFailed = true; if (VM.on) vmStop(true); netStatus('已在其他分頁連線，這個分頁已停止重連；請使用最新開啟的遊戲分頁', 'warn'); }
@@ -10727,10 +10732,11 @@ async function netJoin(room) {
   const used = new Set(others.map((m) => m.c)), color = NET_COLORS.find((c) => !used.has(c)) || NET_COLORS[0];
   NET.color = color;
   ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, mainCourt: roomMainCourt, sideOf: roomSideOf, keepPlaying: () => netRanked() || VM.on && VM.hostId === 'srv', send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
-  await tx.enter({ n: NET.name, c: color, dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });   /* 12-18 用什麼裝置（載入畫面名條旁的小圖示，js/device-icon.js 同一套分法） */
+  if (!CUP_WATCH) await tx.enter({ n: NET.name, c: color, dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });   /* 12-18 用什麼裝置（載入畫面名條旁的小圖示，js/device-icon.js 同一套分法） */
   for (const m of others) netPeer(m.id, m);
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
   ROOM.start();
+  if (CUP_WATCH) { cwStart(); NET.tx.publish('room-match-sync', {}); netStatus(`觀眾席・房間 ${room}`, 'ok'); return; }   // 12-18 盃賽觀眾：坐觀眾席、只要開賽資料（07-z-cup-watch.js）
   if (new URLSearchParams(location.search).get('ranked') === '1') {
     let saved;
     try { saved = JSON.parse(sessionStorage.getItem('vb.ranked')); } catch (_) {}
@@ -12902,6 +12908,74 @@ function bonkStep() {
     if (by === me && !tpActive() && !walk.hold) { const sd = K.side || 'r'; EMO.bonk = 1; EMO.mine = { w, back: 0, one: 1, [sd]: { p, n: pn, f: fd } }; pose = 'hi5'; hands.visible = true; EMO.fp = 1; if (ts < BONK.HIT + 200) walk.pitch += (-0.3 - walk.pitch) * Math.min(1, EMO.dt * 8); }   // 第一人稱稍微低頭看他頭頂
   }
 }
+// ---------------------------------------------------------------- 盃賽觀眾（12-18）
+// 使用者「觀眾也可以進到比賽場地去看」「讓觀眾只能進到一個現在觀眾席的位置」：
+//   大廳觀眾席（js/cup.js goWatch）帶進來：網址 ranked=1&watch=1&cup=編號&me=wch…
+//   進房只收不送（07-net.js netJoin：不送自己的樣子、不送位置；伺服器也不轉觀眾送的任何東西），別人看不到觀眾、選手不多吃流量；
+//   坐在觀眾席上看：只能轉頭，左右鍵（手機點上面的箭頭）換位子；不能走、不能碰球；手機的搖桿、按鍵都收起來
+const CUP_WATCH = typeof location !== 'undefined' && (() => { try { const q = new URLSearchParams(location.search); return q.get('watch') === '1' && q.get('ranked') === '1' && /^wch[A-Za-z0-9_-]{4,30}$/.test(q.get('me') || ''); } catch (e) { return false; } })();
+const CW = { on: false, seat: 0, keyAt: 0, ui: null, asked: 0, askT: 0, fov: 60 };
+// 座位（世界座標；球場中心在原點）：[名字, x, 眼睛高, z, 視野角度]。視野比平常窄（像拿望遠鏡），遠的位子球場才不會只有一小塊。體育館照 03-z-map-arena.js 看台（一樓每排深 0.85、高 0.42；二樓從 8.25 m 起每排高 0.56），
+//   坐在兩排之間（前一排觀眾的頭在眼睛下面）；側邊坐在中間的走道上，前面不會被擋。沙灘照 03-z-map-scene.js 看台（六階、每階深 0.85、高 0.45）
+function cwSeats() {
+  if ((MAPX.kind ?? '') === 'beach') return [['看台中間', 0, 2.2, 16.4, 60], ['看台邊邊', -8.5, 2.65, 17.2, 60], ['看台最高排', 0, 3.5, 18.9, 54]];   // 第 3 排、第 6 排（每排 z 14.7＋0.85、座位高 0.45 一階＋0.46）
+  return [['一樓側邊', 0, 3.35, 21.75, 50], ['二樓側邊', 0, 10.0, 30.3, 36], ['端線後面', 26.7, 3.35, 0, 48]];
+}
+function cwSit(k) {
+  const S = cwSeats(); CW.seat = ((k % S.length) + S.length) % S.length;
+  const [, x, eye, z, fov] = S[CW.seat]; CW.fov = fov;
+  walk.sit = { x, z, eye, it: { rot: 0, type: 'seat' } }; walk.x = x; walk.z = z; walk.target = null; walk.keys.clear?.();
+  walk.yaw = Math.atan2(x, z); walk.pitch = -Math.atan2(eye - 1.2, Math.hypot(x, z));   // 看向球場中間、往下看一點
+  if (CW.ui) CW.ui.querySelector('b').textContent = '觀眾席・' + S[CW.seat][0];
+  window.wakeRender?.(600);
+}
+// 每一格（05-walk.js updateWalk 一開始就交給這裡）：鏡頭在座位上，只能轉頭
+function cwStep(dt) {
+  const s = walk.sit; if (!s) { cwSit(CW.seat); return; }
+  const k = walk.keys, now = performance.now(), L = k.has('arrowleft') || k.has('a'), R = k.has('arrowright') || k.has('d');
+  if ((L || R) && now - CW.keyAt > 350) { CW.keyAt = now; cwSit(CW.seat + (R ? 1 : -1)); }
+  if (typeof hands !== 'undefined' && hands) hands.visible = false;
+  camera.position.set(s.x, s.eye, s.z);
+  camera.rotation.order = 'YXZ'; camera.rotation.set(clamp(walk.pitch, -1.2, 1.0), walk.yaw, 0);
+  if (Math.abs(camera.fov - CW.fov) > 0.01) { camera.fov = CW.fov; camera.updateProjectionMatrix(); }
+  // 還沒收到開賽資料：每 3 秒再要一次（伺服器只回給自己）
+  if (!VM.on && NET.on && NET.tx && now - CW.askT > 3000 && CW.asked < 60) { CW.askT = now; CW.asked++; NET.tx.publish('room-match-sync', {}); }
+}
+// 進房之後（07-net.js netJoin）：坐下、收起操作、上面放一條「觀眾席・一樓側邊 ‹ ›」
+function cwStart() {
+  CW.on = true; if (typeof FPBODY !== 'undefined') FPBODY.lv = 0;   // 不畫自己的身體
+  document.body.classList.add('cup-watch');
+  if (!document.getElementById('cw-css')) {
+    const st = document.createElement('style'); st.id = 'cw-css';
+    st.textContent = `body.cup-watch .vpad, body.cup-watch .joy-zone, body.cup-watch .joy, body.cup-watch .tview, body.cup-watch .tflip, body.cup-watch .tlay, body.cup-watch .tgyro, body.cup-watch #xhair, body.cup-watch #room-flow, body.cup-watch #sta, body.cup-watch #wk-cross, body.cw-gone #vm-call { display: none !important; }
+#cw-bar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 58px); transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 10px; background: rgba(16,23,35,.78); color: #FFF4DF; font: 800 15px system-ui, sans-serif; pointer-events: auto; }
+#cw-bar b { padding: 0 10px; white-space: nowrap; } #cw-bar b::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #E5484D; vertical-align: 1px; animation: cwb 1s ease-in-out infinite; }
+@keyframes cwb { 50% { opacity: .3; } }
+#cw-bar button { width: 36px; height: 36px; min-height: 0; padding: 0; border: 0; border-radius: 7px; background: rgba(255,244,223,.14); color: #FFF4DF; font: 900 20px/36px system-ui, sans-serif; cursor: pointer; }`;
+    document.head.append(st);
+  }
+  if (!CW.ui) {
+    const el = document.createElement('div'); el.id = 'cw-bar'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', '觀眾席位子');
+    el.innerHTML = '<button type="button" data-cw="-1" aria-label="換到前一個位子">‹</button><b>觀眾席</b><button type="button" data-cw="1" aria-label="換到下一個位子">›</button>';
+    el.addEventListener('pointerdown', (e) => { e.stopPropagation(); const b = e.target.closest('[data-cw]'); if (b) { e.preventDefault(); cwSit(CW.seat + Number(b.dataset.cw)); } });
+    for (const t of ['mousedown', 'click', 'touchstart']) el.addEventListener(t, (e) => e.stopPropagation());
+    document.body.append(el); CW.ui = el;
+  }
+  cwSit(0);
+  window.__rankedPlacementReady = true; dispatchEvent(new Event('vb-ranked-placement-ready'));   // 載入畫面不用等「隊伍進場」
+}
+// 伺服器把觀眾請出去（4004 比賽結束、4003 這場不在了、4029 觀眾席坐滿 30 位）：一句話＋回大廳
+function cwGone(code) {
+  if (document.getElementById('cw-gone')) return;
+  window.__leavingOk = true; document.body.classList.add('cw-gone');   // 後面的「連線不穩」大字不用再跳
+  const el = document.createElement('div'); el.id = 'cw-gone'; el.setAttribute('role', 'alertdialog');
+  el.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(10,16,28,.72);color:#FFF4DF;font:900 22px system-ui,sans-serif;text-align:center';
+  el.innerHTML = `<p style="margin:0">${code === 4029 ? '觀眾席坐滿了' : code === 4004 ? '這場比賽結束了' : '這場比賽已經結束'}</p><button type="button" style="min-height:46px;padding:0 28px;border:2px solid #101723;border-radius:8px;background:#FFB81C;color:#101723;font:900 17px system-ui,sans-serif;cursor:pointer">回大廳</button>`;
+  el.querySelector('button').addEventListener('click', () => { location.href = window.VBLobby?.home() || 'index.html#lobby'; });
+  for (const t of ['pointerdown', 'mousedown', 'keydown', 'wheel']) el.addEventListener(t, (e) => e.stopPropagation());
+  document.body.append(el); el.querySelector('button').focus();
+}
+if (CUP_WATCH && typeof window !== 'undefined' && /[?&]debug\b/.test(location.search)) window.VBCupWatch = { seat: (k) => cwSit(k), seats: () => cwSeats().map((s) => s[0]), start: () => { if (!CW.on) cwStart(); }, state: () => ({ on: CW.on, sit: walk.sit && { ...walk.sit, it: 0 }, cam: camera.position.toArray().map((v) => +v.toFixed(2)), fov: camera.fov, walkOn: walk.on, rp: RP.on, tp: tpActive(), map: MAPX.kind }) };   // 本機檢查用：沒有房間也能坐上去看位子
 // ---------------------------------------------------------------- 腳底貼地的暗影
 // 2026-12-14 使用者：「為什麼感覺有點像不是真的站在球場上」→ 比賽中為了順暢會關掉角落陰影（GTAO），腳和地板交接的地方沒有變暗，人像貼上去的。
 //   每個人兩隻腳底各一塊柔邊暗影（照骨頭走，腳抬越高越淡、越糊）＋身體下面一塊很淡的大暗影；全部的人共用一個 InstancedMesh，每格只多畫 1 次。
@@ -16923,7 +16997,7 @@ addEventListener('contextmenu', () => { if (walk.on) { walk.keys.clear(); walk.c
 // 手機用手指拖。往右移就往右看、往上移就往上看。
 const LOOK_SENS = 0.0022;
 // 第一人稱的視野（垂直角度）：預設 80 度比較廣、看得到旁邊的隊友和來球；[ 變窄、] 變廣，記在這台電腦
-function walkFov() { if (okCam()) return okFov(); return (typeof tpActive === 'function' && tpActive() ? (walk.crouch ? 100 : 85) : VBSettings.values.lens !== false && !PHONE_DIRECT ? (walk.crouch ? 118 : 112) : walk.crouch ? 102 : 95) - (PHONE_VIEW ? PHONE_NARROW * (1 - phoneWide) - phoneBallX : 0) + (FPB_FOV && !(typeof tpActive === 'function' && tpActive()) ? FPB_FOV : 0) + fpNetWide(); }   /* 12-17 網前、攔網放寬 10 度（11-z-fp-body.js fpNetWide） */   /* 12-17 第一人稱看自己的身體（11-z-fp-body.js）：稍微廣角一點，手比較看得到 */   /* 12-16 手機：球快跑出畫面就自動放寬（phoneBallX，05-walk.js） */   /* 12-18 使用者「手機第一人稱畫面最外面有一點失真」：手機 12-17 起不做廣角收邊（PHONE_DIRECT），還照收邊用的 112 度畫＝邊緣被拉長 → 手機改用不收邊的 95 度（中間看起來跟以前一樣大） */   // 2026-11-23 使用者：攔網／接球／舉球／攻擊畫面都要更廣角 → 廣角鏡頭開著時畫 112 度、再收邊（中間看起來還是 95 度）   // 2026-11-20 使用者：第一人稱廣角一點（90～100）→ 95；第三人稱照舊 85
+function walkFov() { if (okCam()) return okFov(); if (CW.on) return CW.fov;   /* 12-18 盃賽觀眾：照座位（07-z-cup-watch.js） */ return (typeof tpActive === 'function' && tpActive() ? (walk.crouch ? 100 : 85) : VBSettings.values.lens !== false && !PHONE_DIRECT ? (walk.crouch ? 118 : 112) : walk.crouch ? 102 : 95) - (PHONE_VIEW ? PHONE_NARROW * (1 - phoneWide) - phoneBallX : 0) + (FPB_FOV && !(typeof tpActive === 'function' && tpActive()) ? FPB_FOV : 0) + fpNetWide(); }   /* 12-17 網前、攔網放寬 10 度（11-z-fp-body.js fpNetWide） */   /* 12-17 第一人稱看自己的身體（11-z-fp-body.js）：稍微廣角一點，手比較看得到 */   /* 12-16 手機：球快跑出畫面就自動放寬（phoneBallX，05-walk.js） */   /* 12-18 使用者「手機第一人稱畫面最外面有一點失真」：手機 12-17 起不做廣角收邊（PHONE_DIRECT），還照收邊用的 112 度畫＝邊緣被拉長 → 手機改用不收邊的 95 度（中間看起來跟以前一樣大） */   // 2026-11-23 使用者：攔網／接球／舉球／攻擊畫面都要更廣角 → 廣角鏡頭開著時畫 112 度、再收邊（中間看起來還是 95 度）   // 2026-11-20 使用者：第一人稱廣角一點（90～100）→ 95；第三人稱照舊 85
 const coarse = () => matchMedia('(pointer: coarse)').matches;
 const locked = () => document.pointerLockElement === renderer.domElement;
 // Ctrl＋W 在瀏覽器是「關分頁」：全螢幕時把整個鍵盤交給遊戲（蹲下＝Ctrl、前進＝W 才不會關掉網頁）
