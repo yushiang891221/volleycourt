@@ -1034,6 +1034,7 @@ export function createGameCore(S = {}) {
       NET.peers.set(id, p2); if (ROOM) ROOM.join(id);
       if (NET.on) toast(`${p2.n} 進來了`);
     } else { p2.n = netNick(d.n, p2.n); setTagText(p2.tag.element, peerTag(p2)); }
+    if (d && ['phone', 'tablet', 'pc'].includes(d.dv)) p2.dv = d.dv;
     return p2;
   }
   function netDropPeer(id) {
