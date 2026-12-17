@@ -374,7 +374,9 @@ function mapSandMat(sand) {
   const m = new THREE.MeshStandardMaterial({ map: sand.map, normalMap: sand.nor, normalScale: new THREE.Vector2(0.75, 0.75), vertexColors: true, roughness: 0.96, envMapIntensity: 0.3 });
   const U = { uHF: { value: HF.tex }, uHT: { value: MAPX.htTex || (MAPX.htTex = hfTileTex()) }, uHFb: { value: new THREE.Vector4(HF.x0, HF.z0, 1 / (HF.W * HF.res), 1 / (HF.H * HF.res)) }, uHFk: { value: new THREE.Vector2(HF.lo, HF.span) }, uSunL: { value: MAP_SUN }, uLn: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uLnW: { value: 0.06 } };
   MAPX.sandU = U;
-  m.customProgramCacheKey = () => 'mapSand2';
+  /* 12-17 使用者「怎麼讓手機更不燙」選「球場裡看不出差別的東西再簡化」：沙地每個像素都要往太陽方向看 8 次有沒有被坑邊擋住（約 26 次讀貼圖），
+     沙子占沙灘畫面大半 → 手機改看 4 次、照樣看到一樣遠（坑影形狀差不多）；坑影、起伏的光影只畫到 28 m（電腦 40 m，手機上遠處的坑本來就小到看不清） */
+  m.customProgramCacheKey = () => 'mapSand2' + (MAP_LITE ? 'L' : '');
   m.onBeforeCompile = (sh) => {   // 高度 → 斜度改法線（光影）＋往太陽方向看有沒有被坑邊擋住（坑裡的影子，像照片那樣）
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec2 vSW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSW = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -399,10 +401,10 @@ float hAt(vec2 w, vec2 gx, vec2 gy, float tf) {
 ` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
       vec2 hGx = dFdx(vSW) * 0.3, hGy = dFdy(vSW) * 0.3;   // 取清楚一點的那層（斜著看遠處不會糊掉）
-      float hCam = length(vSW - cameraPosition.xz), hTf = (1.0 - smoothstep(45.0, 80.0, length(vSW))) * smoothstep(1.0, 5.0, shoreD(vSW)), hNear = 1.0 - smoothstep(14.0, 40.0, hCam);
+      float hCam = length(vSW - cameraPosition.xz), hTf = (1.0 - smoothstep(45.0, 80.0, length(vSW))) * smoothstep(1.0, 5.0, shoreD(vSW)), hNear = 1.0 - smoothstep(${MAP_LITE ? '10.0, 28.0' : '14.0, 40.0'}, hCam);
       float hC = hAt(vSW, hGx, hGy, hTf);
       { vec2 sd = normalize(uSunL.xz); float tanE = uSunL.y / length(uSunL.xz), sh = 0.0;
-        if (hNear > 0.0) for (int k = 1; k <= 8; k++) { float s = float(k) * 0.006 + float(k * k) * 0.0015; sh = max(sh, smoothstep(0.0, 0.005, hAt(vSW + sd * s, hGx, hGy, hTf) - hC - s * tanE)); }
+        if (hNear > 0.0) for (int k = 1; k <= ${MAP_LITE ? 4 : 8}; k++) { float s = float(k) * ${MAP_LITE ? '0.012' : '0.006'} + float(k * k) * ${MAP_LITE ? '0.006' : '0.0015'}; sh = max(sh, smoothstep(0.0, 0.005, hAt(vSW + sd * s, hGx, hGy, hTf) - hC - s * tanE)); }
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.7, 0.84), sh * hNear * 0.8) * (1.0 + clamp(hC * 3.0, -0.12, 0.04));
         float ld = min(min(lnDist(vSW, uLn[0]), lnDist(vSW, uLn[1])), min(lnDist(vSW, uLn[2]), lnDist(vSW, uLn[3])));
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.66, 0.58), exp(-pow(ld / (uLnW * 1.1), 2.0))); }`)

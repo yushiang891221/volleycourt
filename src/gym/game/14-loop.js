@@ -65,6 +65,7 @@ const startFriends = (n) => import(n ? './js/friends.js?r=' + n : './js/friends.
 startFriends(0);
 // 2026-12-07 手機發燙：90／120Hz 螢幕的手機以前每秒畫 90～120 張 → 手機最多 60 張（電腦不限）；陰影隔一張才重算；面板（dialog）蓋住球場時每秒只畫 8 張
 const PHONE_PACE = { next: 0, paint: 0, shadow: 0 };
+function phoneCalm() { try { return RP.on || LOBBY_MODE || !walk.on || walk.paused || !!window.__rkOn || (VM.on && VM.phase === 'over') || !staGame(); } catch (e) { return false; } }   // 不是正在比賽／練習的畫面
 const panelCovers = () => { try { return !!document.querySelector('dialog:modal'); } catch (e) { return !!document.querySelector('dialog[open]'); } };
 // 12-12 使用者：四個真人玩「開局會卡、後面順」→ 本機重現不了：比賽開始後 15 秒記下慢的畫格（每格更新／畫圖各花多久、長工作、伺服器資料間隔），
 //   卡得明顯（最慢一格 ≥ 250 ms 或 ≥ 5 格超過 100 ms）才送一筆到錯誤紀錄（遊戲異常／開局卡頓，同一頁只送一次；切到背景就不算）
@@ -142,7 +143,9 @@ function tick(now) {
   requestAnimationFrame(tick); now = now || performance.now();
   try { startPerfTick(now); } catch (e) { START_PERF.on = false; }   /* 紀錄本身出錯不能影響遊戲 */
   try { matchPerfTick(now); } catch (e) { MATCH_PERF.on = false; }
-  if (PHONE_VIEW) { if (now < PHONE_PACE.next - 2) return; PHONE_PACE.next = Math.max(PHONE_PACE.next + 1000 / 60, now); }
+  /* 12-17 使用者「怎麼讓手機更不燙」選「不在比賽時少畫幾張」：手機在看精華、選位、比賽結束、開著選單、還沒開打在球館走動時每秒 30 張（顯示卡工作少一半）；
+     比賽、練習中照舊 60（使用者：固定 30「體感會變很難玩」） */
+  if (PHONE_VIEW) { if (now < PHONE_PACE.next - 2) return; PHONE_PACE.next = Math.max(PHONE_PACE.next + (phoneCalm() ? 1000 / 30 : 1000 / 60), now); }
   const w0 = performance.now(); fpsTick(now); drawFrame(false); PERF_WK = performance.now() - w0;
   if (MATCH_PERF.on) { MATCH_PERF.wk += PERF_WK; MATCH_PERF.wn++; }
 }

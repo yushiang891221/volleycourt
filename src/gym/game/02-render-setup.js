@@ -260,7 +260,8 @@ function syncGameFast() {
 let gameLite = 0;
 function applyGameLite() {
   gameLite = Math.max(0, Math.min(3, gameLite | 0));   /* 保險：只有 0～3 階（超過會查不到解析度 → NaN、畫面全黑） */
-  const pr = PHONE_VIEW && !BIG_TOUCH && !gameLowRes ? Math.min(prFor(quality), [2, 1.5, 1.35, 1.2][gameLite]) : gameLite >= 3 ? 0.8 :   /* 12-14 手機卡的時候慢慢降，最低 1.2 倍（以前一卡就 1 倍、再卡 0.8 倍，整個糊掉） */ gameLowRes || gameLite >= 1 ? Math.min(1, prFor(quality)) : prFor(quality);
+  /* 12-17 使用者「怎麼讓手機更不燙」選「手機畫面清晰度稍微降一點」：比賽中手機第 0 階 省電 1.6 → 1.4、高 2 → 1.75（點的像素少約 1/4，小螢幕幾乎看不出來），一路降到最低一樣 1.2 */
+  const pr = PHONE_VIEW && !BIG_TOUCH && !gameLowRes ? Math.min(prFor(quality), (quality === 'high' ? [1.75, 1.5, 1.35, 1.2] : [1.4, 1.3, 1.25, 1.2])[gameLite]) : gameLite >= 3 ? 0.8 :   /* 12-14 手機卡的時候慢慢降，最低 1.2 倍（以前一卡就 1 倍、再卡 0.8 倍，整個糊掉） */ gameLowRes || gameLite >= 1 ? Math.min(1, prFor(quality)) : prFor(quality);
   renderer.setPixelRatio(pr);
   const sz = gameLite >= 2 || PHONE_VIEW ? 1024 : quality === 'high' ? 2048 : 1024;
   if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
