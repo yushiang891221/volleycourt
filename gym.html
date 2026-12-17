@@ -18189,6 +18189,14 @@ function vbHaloTex() {   // 光圈：一圈實心色環＋外面一點柔光，�
   for (const [s, a] of [[0, 0.2], [0.58, 0.3], [0.63, 1], [0.86, 1], [0.92, 0.45], [1, 0]]) g.addColorStop(s, `rgba(255,255,255,${a})`);
   x.fillStyle = g; x.fillRect(0, 0, 128, 128); TRAIL.halo = new THREE.CanvasTexture(c); return TRAIL.halo;
 }
+// 12-17 使用者「光圈應該是每個角度看都是完整圓」：被人、網子、地板擋住的那段光圈照原本亮度畫（只畫球外面那一圈，不蓋到球上）
+function vbHaloRingTex() {
+  if (TRAIL.haloRing) return TRAIL.haloRing;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [s, a] of [[0, 0], [0.67, 0], [0.7, 1], [0.86, 1], [0.92, 0.45], [1, 0]]) g.addColorStop(s, `rgba(255,255,255,${a})`);   /* 0.69＝球的邊（光圈半徑是球的 1.45 倍） */
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128); TRAIL.haloRing = new THREE.CanvasTexture(c); return TRAIL.haloRing;
+}
 // ---- 12-17 使用者「球的優先級是不是應該要最高、不應該被遮住」：球、地上的落點圈、光圈、光帶被網子／身體擋住的那一段，畫淡淡一層（只畫被擋住的地方：GreaterDepth）。
 //   不直接蓋在最上面：前後關係（球在網子前還是後）照樣看得出來。體力圈不做（12-17 使用者嫌隊友的體力圈蓋到自己）
 const XRAY = { op: 0.4, ballGeo: null, ballMat: null };
@@ -18241,7 +18249,7 @@ function vbTrailStart(b, q) {
   const col = vbTrailColor(q);
   TRAIL.list.push({ b, col, pts: [{ p: vbTrailAt(b.m.position), t: now }], live: true, fade: 1, rate: 2, t0: now, glow: vbTrailMesh(), core: vbTrailMesh(true), halo: vbHaloSprite(col) });
   TRAIL.list[TRAIL.list.length - 1].halo.userData.ballMesh = b.m;
-  { const T = TRAIL.list[TRAIL.list.length - 1]; vbXray(T.glow, 0.35); vbXray(T.core, 0.35); vbXray(T.halo, 0.45); }   /* 被擋住的那一段淡淡畫出來 */
+  { const T = TRAIL.list[TRAIL.list.length - 1]; vbXray(T.glow, 0.35); vbXray(T.core, 0.35); vbXray(T.halo, 1).material.map = vbHaloRingTex(); }   /* 光帶被擋住的那一段淡淡畫出來；光圈被擋住照樣整圈 */
   while (TRAIL.list.length > 12) vbTrailDrop(TRAIL.list[0]);
 }
 function vbTrailEnd(T, rate) { if (T.live) { T.live = false; T.rate = rate; } }
@@ -19939,7 +19947,7 @@ function vbSetTimeRing() {
   if (!m) {
     m = vbSetTimeRing.m = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
     m.renderOrder = 999; m.frustumCulled = false; m.userData.noInk = true; m.raycast = () => {}; scene.add(m);
-    m.onBeforeRender = (r, sc, cam) => { if (m.userData.b) m.position.copy(m.userData.b.m.position); m.quaternion.copy(cam.quaternion); const d = m.position.distanceTo(cam.position), px = (2 * d * Math.tan((cam.fov || 60) * Math.PI / 360)) / Math.max(1, r.domElement.clientHeight || innerHeight); m.scale.setScalar(Math.max(TRAIL.haloR * 1.15, 9 * px) + m.userData.r * px); m.updateMatrixWorld(true); };
+    m.onBeforeRender = (r, sc, cam) => { let k = 1; if (m.userData.b) { const bm = m.userData.b.m, u = bm.userData; if (u.drawAt && u.drawF === frameNo) { m.position.copy(u.drawAt); k = u.drawK || 1; } else m.position.copy(bm.position); }   /* 12-17 使用者「時機圈沒有跟著球的光圈」：照這一格球畫的位置（連線平滑、拉到手上、貼地抬高），跟光圈同一個點 */ m.quaternion.copy(cam.quaternion); const d = m.position.distanceTo(cam.position), px = (2 * d * Math.tan((cam.fov || 60) * Math.PI / 360)) / Math.max(1, r.domElement.clientHeight || innerHeight); m.scale.setScalar(Math.max(TRAIL.haloR * 1.15 * k, 9 * px) + m.userData.r * px); m.updateMatrixWorld(true); };
   }
   const ok = walk.on && !walk.paused && !walk.air && !walk.hold && !walk.serve && !walk.jserve && !walk.dive && !(walk.setQ && walk.setQ.manual) && !(VM.on && roomSpectator()) && (walk.setAim || !VM.on || vmSecond());
   const near = ok ? vbManualSetBall() : null, R = vbSetReach();
