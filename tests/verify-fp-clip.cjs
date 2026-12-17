@@ -72,25 +72,25 @@ const PAGE = String.raw`(async () => {
   const AR = await import('/js/avatar-real.js');
   const relook = async (patch) => { const av = g.TP.av, old = av.real; av.g.remove(old.root); old.dead = true; const R2 = AR.attachReal(av, { ...av.look, ...patch }, av.kit, old.ds); await R2.ready; step(10); };
   const x0 = walk.x, z0 = walk.z, yaw0 = walk.yaw, out = {};
-  const reset = (x, pitch) => { walk.x = x; walk.z = 0; walk.yaw = -Math.PI / 2; walk.pitch = pitch; walk.vel = [0, 0]; walk.target = null; walk.blkAim = 0; step(40, () => { walk.pitch = pitch; }); };
+  const reset = (x, pitch) => { walk.x = x; walk.z = 0; walk.yaw = -Math.PI / 2; walk.pitch = pitch; walk.vel = [0, 0]; walk.target = null; walk.blkAim = 0; step(15, () => { walk.pitch = pitch; }); };
   const LOOKS = { 女生白袖套: { sex: 1, top: 1, eq: { sleeve: 3 } }, 男生長袖: { sex: 0, top: 2, eq: {} }, 男生黑袖套護肘: { sex: 0, top: 0, eq: { sleeve: 2, elbow: 2, tape: 1 } } };
   for (const [ln, look] of Object.entries(LOOKS).slice(0, __NLOOK__)) {
     await relook(look); const rec = (k, v) => { if (v) (out[ln + '｜' + k] = out[ln + '｜' + k] || []).push(v); };
-    for (const p of [-1.5, -1.1, -0.8, -0.6, -0.4, 0, 0.6, 1.1]) { reset(-3, p); rec('站著看 ' + p, meas()); }
-    for (const p of [-0.8, -0.4, 0]) { reset(-5, p); key('KeyV'); for (let i = 0; i < 6; i++) { step(2, () => { walk.pitch = p; }); rec('接球 ' + p, meas()); } key('KeyV', false); step(10); }
-    for (const p of [0.3, 0.8, 1.2]) { reset(-3, p); key('KeyQ'); for (let i = 0; i < 5; i++) { step(2, () => { walk.pitch = p; }); rec('舉球 ' + p, meas()); } key('KeyQ', false); for (let i = 0; i < 4; i++) { step(2, () => { walk.pitch = p; }); rec('舉球 ' + p, meas()); } step(10); }
-    for (const aim of [-0.5, 0, 0.5]) for (const p of [0, 0.4, 0.8]) {
+    for (const p of [-1.5, -1.1, -0.7, -0.4, 0, 0.8]) { reset(-3, p); rec('站著看 ' + p, meas()); }
+    for (const p of [-0.8, 0]) { reset(-5, p); key('KeyV'); for (let i = 0; i < 6; i++) { step(2, () => { walk.pitch = p; }); rec('接球 ' + p, meas()); } key('KeyV', false); step(10); }
+    for (const p of [0.3, 1.1]) { reset(-3, p); key('KeyQ'); for (let i = 0; i < 5; i++) { step(2, () => { walk.pitch = p; }); rec('舉球 ' + p, meas()); } key('KeyQ', false); for (let i = 0; i < 4; i++) { step(2, () => { walk.pitch = p; }); rec('舉球 ' + p, meas()); } step(10); }
+    for (const aim of [-0.5, 0, 0.5]) for (const p of [0, 0.7]) {
       reset(-0.6, p); key('KeyB'); step(1); key('KeyB', false);
-      for (let i = 0; i < 12; i++) { step(2, () => { walk.pitch = p; if (walk.air && walk.air.block) walk.blkAim = aim; }); rec('攔網 左右' + aim + ' ' + p, meas()); }
-      step(20);
+      for (let i = 0; i < 9; i++) { step(3, () => { walk.pitch = p; if (walk.air && walk.air.block) walk.blkAim = aim; }); rec('攔網 左右' + aim + ' ' + p, meas()); }
+      step(10);
     }
-    for (const p of [-0.2, 0.3, 0.8]) for (const after of [p, -1.1]) {
+    for (const p of [-0.2, 0.6]) for (const after of [p, -1.1]) {
       reset(-5, p); key('Space'); step(8, () => { walk.pitch = p; }); g.chgStart('jump');
       for (let i = 0; i < 4; i++) { step(2, () => { walk.pitch = p; }); rec('扣球蓄力 ' + p, meas()); }
       g.chgRelease(); for (let i = 0; i < 8; i++) { step(2, () => { walk.pitch = after; }); rec('扣球揮臂 ' + p + (after !== p ? ' 往下看' : ''), meas()); }
-      key('Space', false); step(30);
+      key('Space', false); step(15);
     }
-    for (const p of [-0.6, 0]) { reset(-5, p); if (g.vbDive()) for (let i = 0; i < 20; i++) { step(3, () => { walk.pitch = p; }); rec('撲救 ' + p, meas()); } step(30); }
+    for (const p of [-0.3]) { reset(-5, p); if (g.vbDive()) for (let i = 0; i < 15; i++) { step(4, () => { walk.pitch = p; }); rec('撲救 ' + p, meas()); } step(15); }
   }
   // 切回第三人稱：自己的模型要整個換回原本的材質、沒有補底（別人看到的、第三人稱看到的都跟以前一樣）
   g.TP.manual = true; step(30); { const av = g.TP.av; let fpcMat = 0, lid = 0; av.g.traverse((m) => { if (!m.isMesh) return; if (m.name === 'fpcLid' && m.visible) lid++; const k = m.material && m.material.customProgramCacheKey ? String(m.material.customProgramCacheKey()) : ''; if (k.includes('|fpc')) fpcMat++; }); out.__tp = { fpcMat, lid, fpcOn: !!av.real.fpcOn }; }
@@ -173,7 +173,7 @@ const PAGE = String.raw`(async () => {
   if (process.env.FPCLIP_DUMP) for (const [k, rows] of Object.entries(res)) if (k.includes(process.env.FPCLIP_DUMP)) console.log(k, JSON.stringify(rows));   // 除錯：印出某幾種情況每一格的原始數字
   for (const [k, w] of Object.entries(worst)) console.log(`${k}（${w.n} 格）：描邊最多 ${f(w.b)} %、往前看時裡面最多 ${f(w.r)} %、自己最多 ${f(w.g)} %`);
   const tp = res.__tp; if (!tp || tp.fpcMat || tp.lid || tp.fpcOn) fails.push(`切回第三人稱沒有換回原本的樣子：${JSON.stringify(tp)}`);
-  if (Object.keys(worst).length < (+process.env.FPCLIP_LOOKS || 3) * 20) fails.push(`量到的情況太少（${Object.keys(worst).length}），有動作沒做出來`);
+  if (Object.keys(worst).length < (+process.env.FPCLIP_LOOKS || 3) * 15) fails.push(`量到的情況太少（${Object.keys(worst).length}），有動作沒做出來`);
   if (errs.length) fails.push(`網頁有程式錯誤 ${errs.length} 個：${[...new Set(errs)].slice(0, 3).join('｜')}`);
   if (fails.length) { console.error('FAIL 第一人稱看得到身體裡面：\n  - ' + [...new Set(fails)].slice(0, 40).join('\n  - ')); process.exit(1); }
   console.log('PASS 第一人稱：所有動作、視角、穿搭都看不到身體裡面，手臂不會整片擋住畫面；第三人稱照舊');

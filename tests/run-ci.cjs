@@ -11,7 +11,7 @@ const LIST = [
   'verify-gym-build', 'verify-headless', 'verify-fp-arms', 'verify-sw-code-cache',
   // 動作：真的讓角色做撲救／接球／舉球／攔網／扣球，量頭和手（無畫面 Chrome，約 15 秒）
   'verify-move-poses',
-  // 第一人稱看不穿自己的身體：三種穿搭 × 所有動作 × 往上下看，量看到身體裡面幾 %（無畫面 Chrome，約 4 分鐘）
+  // 第一人稱看不穿自己的身體：三種穿搭 × 所有動作 × 往上下看，量看到身體裡面幾 %（無畫面 Chrome，約 2 分鐘；每個檢查上限 4 分鐘）
   'verify-fp-clip',
   // 介面：無畫面 Chrome 開新手教學面板、按鍵說明、窄畫面，量位置和大小（約 3 秒；12-17 改成 Linux 也找得到瀏覽器）
   'verify-controls-ui',
@@ -38,14 +38,16 @@ const LIST = [
   'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db',
 ];
 
+// 要跑比較久的檢查（毫秒）：第一人稱破圖檢查本機約 2 分鐘，GitHub 機器慢一倍以上（12-17 4 分鐘上限曾不夠）
+const SLOW = { 'verify-fp-clip': 420000 };
 const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 let bad = 0; const t0 = Date.now();
 for (const name of LIST) {
   const f = ['.cjs', '.mjs'].map((e) => path.join(root, 'tests', name + e)).find(fs.existsSync);
   if (!f) { bad++; console.log(`FAIL  ${name}：檔案不見了`); rows.push([name, '檔案不見了', 0]); continue; }
-  const t = Date.now(), r = spawnSync(process.execPath, [f], { cwd: root, encoding: 'utf8', timeout: 240000, maxBuffer: 64e6 });
+  const t = Date.now(), r = spawnSync(process.execPath, [f], { cwd: root, encoding: 'utf8', timeout: SLOW[name] || 240000, maxBuffer: 64e6 });
   const sec = (Date.now() - t) / 1000, ok = r.status === 0;
-  rows.push([name, ok ? '通過' : r.signal ? '超過 4 分鐘' : '失敗', sec]);
+  rows.push([name, ok ? '通過' : r.signal ? `超過 ${(SLOW[name] || 240000) / 60000} 分鐘` : '失敗', sec]);
   if (ok) { console.log(`PASS  ${name} (${sec.toFixed(1)}s)`); continue; }
   bad++;
   const out = ((r.stdout || '') + '\n' + (r.stderr || '')).split('\n').filter((l) => l.trim() && !/^\s+at /.test(l));
