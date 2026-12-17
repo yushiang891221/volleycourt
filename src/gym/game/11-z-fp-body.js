@@ -41,12 +41,12 @@ function fpNetWide() {
 //   → 第一人稱畫自己時，上臂、前臂的骨頭離眼睛（鏡頭）太近就把上臂從肩膀往外轉開一點（每格照當下的動作重算，不會累積）；
 //     手臂整條還在、一樣從畫面邊緣伸出來，只是不穿過眼睛。只動這一格的畫面，判定、別人看到的動作都不變
 const FPB_AC = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), p: new THREE.Vector3(), q: new THREE.Vector3(), r: new THREE.Vector3(), w: new THREE.Vector3(), ax: new THREE.Vector3() };
-const FPB_CLEAR = [0.19, 0.16];   // 骨頭中心線離眼睛至少幾公尺（上臂、前臂；上臂約 6 cm 粗、前臂 4 cm → 表面離眼睛約 12～13 cm）
+const FPB_CLEAR = [0.23, 0.18];   // 骨頭中心線離眼睛至少幾公尺（上臂、前臂；上臂約 6 cm 粗、前臂 4 cm → 表面離眼睛約 12～13 cm）
 function fpbArmClear(B, C) {
   const T = FPB_AC;
   for (const sd of ['l', 'r']) {
     const up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd]; if (!up || !lo || !ha) continue;
-    for (let it = 0; it < 2; it++) {
+    for (let it = 0; it < 3; it++) {
       let worst = 0, hit = false;
       const segs = [[up, lo, FPB_CLEAR[0]], [lo, ha, FPB_CLEAR[1]]];
       for (const [x, y, D] of segs) {
@@ -56,7 +56,11 @@ function fpbArmClear(B, C) {
       }
       if (!hit) break;
       const S = T.a.setFromMatrixPosition(up.matrixWorld), r = T.r.copy(T.p).sub(S), rl = r.length(); if (rl < 0.08) break;   // 最近的點就在肩膀上：轉了也沒用
-      const away = T.w.copy(T.p).sub(C); away.addScaledVector(r, -away.dot(r) / (rl * rl)); if (away.lengthSq() < 1e-8) break;   // 往離開鏡頭、垂直手臂的方向轉
+      // 往這隻手自己那一側轉開（左手往左、右手往右，照肩膀在鏡頭哪一邊判斷）：直接往「離開鏡頭」的方向轉，手常被壓到胸口高度（攔網手放下來了）
+      const rx = Math.cos(walk.yaw), rz = -Math.sin(walk.yaw), sg = (S.x - C.x) * rx + (S.z - C.z) * rz >= 0 ? 1 : -1;
+      const away = T.w.set(rx * sg, 0, rz * sg); away.addScaledVector(r, -away.dot(r) / (rl * rl));
+      if (away.lengthSq() < 0.04) { away.copy(T.p).sub(C); away.addScaledVector(r, -away.dot(r) / (rl * rl)); }   // 手臂本來就朝旁邊伸：改往離開鏡頭的方向
+      if (away.lengthSq() < 1e-8) break;
       const ax = T.ax.crossVectors(r, away).normalize(), q = up.getWorldQuaternion(FPB_Q1).invert();
       up.quaternion.multiply(FPB_Q2.setFromAxisAngle(ax.applyQuaternion(q).normalize(), Math.min(0.5, worst / rl))); up.updateMatrixWorld(true);
     }
@@ -74,7 +78,7 @@ function fpbAfter(av) {
   const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (FPBODY.t || now)) / 1000)); FPBODY.t = now;
   if (walk.setQ || walk.ohQ || skill.mode) FPBODY.setT = performance.now();
   if (!FPBODY.act || !walk.setQ) av._fpbLow = false;   // js/avatar-real.js 舉球：低球手跟著球往下（fpbSetTarget 只在舉得到時打開）
-  fpcSwap(av, FPBODY.act); FPC.r.value = 0;
+  fpcSwap(av, FPBODY.act); FPC.r.value = 0; FPC.ra.value = 0;
   if (!FPBODY.act) { FPBODY.o.set(0, 0, 0); FPBODY.tilt = 0; FPBODY.fresh = true; FPB_K.p.set(0, 0, 0); FPB_K.v.set(0, 0, 0); return; }
   // 眼睛：頭的關節（脖子上端）往頭頂方向 7.5 cm、往臉的方向 8.5 cm
   const E = FPBODY.e, cam0 = FPBODY.c.copy(camera.position);
@@ -124,7 +128,7 @@ function fpbAfter(av) {
   //   → 只在低頭往下看、手沒舉起來時挖（跳起來、舉、扣、攔、跳發都不挖）；照低頭角度慢慢變大，不會一下跳出來
   //   12-17 使用者「第一人稱撲魚躍的時候都會不完整 有破圖 手沒有顯示好」：魚躍飛出去時兩手往前伸、低頭，手臂剛好在挖的範圍裡 → 被挖成一個個洞、看到裡面 → 撲救、倒地也不挖
   const up = walk.air || walk.setQ || walk.ohQ || walk.swing || walk.jserve || skill.mode || walk.dive || walk.down > 0;
-  FPC.c.value.copy(camera.position); FPC.r.value = up ? 0 : FPC.R * clamp((-camera.rotation.x - 0.15) / 0.25, 0, 1); FPC.n.value = FPC.N; FPC.nc.value = FPC.NC; FPC.no.value = FPC.NO;
+  FPC.c.value.copy(camera.position); { const dn = -camera.rotation.x, deep = clamp((dn - 0.55) / 0.3, 0, 1); const k = up ? clamp((dn - 0.6) / 0.25, 0, 1) : clamp((dn - 0.15) / 0.25, 0, 1); FPC.r.value = (FPC.R + 4 * deep * deep) * k; FPC.ra.value = up || walk.recv || walk.blApp || walk.dive || walk.down > 0 ? 0 : 0.55 * deep * k; }   /* 手臂：沒做動作、往下看很低時肩膀、上臂那段（鏡頭 55 cm 內）也不畫（接球、扣球、撲救的手臂照畫），只留前臂和手 */   /* 12-17 使用者「扣球向下看也會破圖 看到自己身體」「甚麼都不做直接向下看也是破圖」：做動作時往下看很低（34 度以上）也切；往下看超過 32 度開始整個自己（手臂以外）都不畫，到 49 度全部不見（只看得到手和地板，不會看到切開的身體、短褲裡面） */ FPC.n.value = FPC.N; FPC.nc.value = FPC.NC; FPC.no.value = FPC.NO;
 }
 // ---------------------------------------------------------------- 12-17 第二輪：跟球的互動更即時、更真實
 // 使用者 12-17「跟球的互動性要更敏銳以及真實」：本機量（碰球前後每一格量球面到前臂、手掌的距離）
@@ -215,18 +219,56 @@ function fpbKickArms(B) {
 //   超廣角下佔掉半個畫面；球衣是雙面布料，鏡頭貼近時還看得到布料裡面（深色）
 //   使用者截圖：手舉起來時一大片深咖啡色＝描邊（身體外面多包一層、只畫裡面那一面的深色殼）：鏡頭跑進手臂、肩膀裡，皮膚從裡面看不畫，只剩描邊殼的內面
 //   → 不管哪個方向：鏡頭周圍 FPC.N 內的皮膚不畫（鏡頭不會在手臂裡面）；衣服、袖套 FPC.NC 內不畫（露出底下的皮膚，像袖子在那裡結束）；
-//     描邊 FPC.NO 內不畫（手臂被切開時看進去不會是深色的殼）。前臂、手照畫；第一人稱畫自己時布料只畫外面那一面
-const FPC = { c: { value: new THREE.Vector3() }, r: { value: 0 }, n: { value: 0 }, nc: { value: 0 }, no: { value: 0 }, R: 0.32, N: 0.1, NC: 0.16, NO: 0.3 };   // 手臂已經轉開（fpbArmClear），這裡只是保險
-function fpcMat(m, kind = 'n') {
+//     描邊 FPC.NO 內不畫（手臂被切開時看進去不會是深色的殼）。前臂、手照畫；切口用自己的顏色補滿（見 fpcMat）
+const FPC = { c: { value: new THREE.Vector3() }, r: { value: 0 }, ra: { value: 0 }, n: { value: 0 }, nc: { value: 0 }, no: { value: 0 }, R: 0.32, N: 0.1, NC: 0.16, NO: 0.3, dbg: { value: 0 } };   // dbg＝1：自動檢查用（tests/verify-fp-clip.cjs），外面畫綠、切口／裡面畫紅、描邊畫藍   // 手臂已經轉開（fpbArmClear），這裡只是保險
+// 切口的顏色：材質顏色 ×（有貼圖時）貼圖裡最多的顏色，稍暗一點；每張貼圖只算一次
+const FPC_MAPCOL = new WeakMap();
+function fpcMapColor(tex) {
+  const img = tex && tex.image; if (!img || !img.width) return null;
+  if (FPC_MAPCOL.has(img)) return FPC_MAPCOL.get(img);
+  let col = null;
+  try {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 32; const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(img, 0, 0, 32, 32); const d = cx.getImageData(0, 0, 32, 32).data, bins = new Map();
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; const k = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4), b = bins.get(k) || [0, 0, 0, 0]; b[0]++; b[1] += d[i]; b[2] += d[i + 1]; b[3] += d[i + 2]; bins.set(k, b); }
+    let best = null; for (const b of bins.values()) if (!best || b[0] > best[0]) best = b;
+    if (best) col = new THREE.Color().setRGB(best[1] / best[0] / 255, best[2] / best[0] / 255, best[3] / best[0] / 255, THREE.SRGBColorSpace);
+  } catch (e) { col = null; }   // 讀不到貼圖（跨網域等）：只用材質顏色
+  FPC_MAPCOL.set(img, col); return col;
+}
+function fpcCapColor(m) {
+  const c = m.color ? m.color.clone() : new THREE.Color(1, 1, 1), t = m.map && fpcMapColor(m.map);
+  if (t) c.multiply(t);
+  return c.multiplyScalar(0.82);
+}
+// 手臂（上臂、前臂、手、手指）：低頭切身體時手臂不切（手臂已經用 fpbArmClear 推開；切開的手臂看起來是一條咖啡色長條）
+//   每個點先算好「綁在手臂骨頭上的比例」存成模型的一個欄位（fpcArm），著色器直接讀（不用一大串參數，手機顯示卡放不下）
+const FPC_ARM = /upperarm|lowerarm|hand|thumb|index|middle|ring|pinky/i;
+function fpcArmAttr(o) {
+  const g = o.geometry, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight; if (!SI || !SW || !o.skeleton) return false;
+  if (g.attributes.fpcArm) return true;
+  const isArm = o.skeleton.bones.map((b) => FPC_ARM.test(b.name)), a = new Float32Array(SI.count);
+  for (let i = 0; i < SI.count; i++) { let w = 0; for (let j = 0; j < 4; j++) if (isArm[SI.getComponent(i, j)]) w += SW.getComponent(i, j); a[i] = w; }
+  g.setAttribute('fpcArm', new THREE.BufferAttribute(a, 1)); return true;
+}
+function fpcMat(m, kind = 'n', arm = false) {
   const c = m.clone(), ob = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
   c.onBeforeCompile = (sh, r) => {
     if (ob) ob.call(m, sh, r);
-    sh.uniforms.uFpcC = FPC.c; sh.uniforms.uFpcR = FPC.r; sh.uniforms.uFpcN = FPC[kind];
-    sh.vertexShader = 'varying vec3 vFpcW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vFpcW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform vec3 uFpcC;\nuniform float uFpcR;\nuniform float uFpcN;\nvarying vec3 vFpcW;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (uFpcR > 0.0 && vFpcW.y < uFpcC.y - 0.02 && distance(vFpcW, uFpcC) < uFpcR) discard;\n if (distance(vFpcW, uFpcC) < uFpcN) discard;');
+    sh.uniforms.uFpcC = FPC.c; sh.uniforms.uFpcR = FPC.r; sh.uniforms.uFpcRA = FPC.ra; sh.uniforms.uFpcN = FPC[kind]; sh.uniforms.uFpcCap = { value: capCol }; sh.uniforms.uFpcDbg = FPC.dbg;
+    sh.vertexShader = 'varying vec3 vFpcW;\nvarying float vFpcArm;\n' + (arm ? 'attribute float fpcArm;\n' : '') + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vFpcW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vFpcArm = ' + (arm ? 'fpcArm;' : '0.0;'));
+    sh.fragmentShader = 'uniform vec3 uFpcC;\nuniform float uFpcR;\nuniform float uFpcRA;\nuniform float uFpcN;\nuniform vec3 uFpcCap;\nuniform float uFpcDbg;\nvarying vec3 vFpcW;\nvarying float vFpcArm;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (uFpcR > 0.0 && vFpcW.y < uFpcC.y - 0.02 && distance(vFpcW, uFpcC) < (vFpcArm < 0.5 ? uFpcR : uFpcRA)) discard;\n if (distance(vFpcW, uFpcC) < uFpcN) discard;')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n' + (cap ? ' if (!gl_FrontFacing) gl_FragColor = linearToOutputTexel(vec4(uFpcCap, 1.0));\n if (uFpcDbg > 0.5) gl_FragColor = gl_FrontFacing ? vec4(0.0, 1.0, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0);'
+        : ' if (uFpcDbg > 0.5) gl_FragColor = vec4(0.0, 0.0, 1.0, 1.0);'));
   };
-  if (c.side === THREE.DoubleSide) c.side = THREE.FrontSide;   // 布料（球衣、褲子）只畫外面：鏡頭貼近時不會看到裡面那一面
-  c.customProgramCacheKey = () => key() + '|fpc';
+  // 12-17 使用者「甚麼都不做直接向下看也是破圖」（領口裡看到胸口被切開的截面、兩邊袖口是空的）：
+  //   鏡頭旁邊的身體切掉之後，從切口看進去是身體裡面（裡面那一面本來不畫 → 只剩外面那圈深色描邊）
+  //   → 第一人稱畫自己時身體、衣服、裝備兩面都畫，裡面那一面直接塗成它自己的顏色（稍暗）：切口看起來像實心的，不會是洞或深色殼
+  //     描邊（只畫裡面那一面的深色殼）照舊，鏡頭旁 FPC.NO 內不畫
+  //     顏色用整片的主色（貼圖最多的那個顏色），不照貼圖：球衣裡面那一面照貼圖畫會看到反過來的背號
+  const cap = kind !== 'no', capCol = fpcCapColor(m);
+  if (cap) c.side = THREE.DoubleSide;
+  c.userData = { ...c.userData, fpcOrig: m }; c.customProgramCacheKey = () => key() + '|fpc' + (cap ? 'c' : '') + (arm ? 'a' : '');
   return c;
 }
 // 換上／換回：頭上的東西（臉、頭髮、帽子）本來就藏起來，不用換
@@ -236,8 +278,59 @@ function fpcSwap(av, on) {
   R.root.parent.traverse((o) => {
     if (!o.isMesh || Array.isArray(o.material)) return;
     for (let p = o.parent; p; p = p.parent) if (p === head) return;
-    if (on) { if (!o.userData.fpcM || o.userData.fpcSrc !== o.material) { o.userData.fpcSrc = o.material; o.userData.fpcM = fpcMat(o.material, o.userData.of ? 'no' : o.name === 'Human' || o.name === 'handDetail' ? 'n' : 'nc'); } o.material = o.userData.fpcM; }
-    else if (o.userData.fpcSrc) o.material = o.userData.fpcSrc;
+    if (o.userData.fpcLidOf) return;
+    const base = (o.material.userData && o.material.userData.fpcOrig) || o.material;   // 已經是第一人稱材質（換角色時沿用到同一個零件）：一律回到最原本的材質
+    if (on) { if (!o.userData.fpcM || o.userData.fpcSrc !== base) { o.userData.fpcSrc = base; o.userData.fpcM = fpcMat(base, o.userData.of ? 'no' : o.name === 'Human' || o.name === 'handDetail' ? 'n' : 'nc', o.isSkinnedMesh && fpcArmAttr(o)); } o.material = o.userData.fpcM; }
+    else if (base !== o.material) o.material = base;   // 換回：身上是第一人稱材質才換（遊戲中途換掉的材質不動）
+    if ((o.name === 'jersey' || o.name === 'jerseyLong') && o.isSkinnedMesh) fpcLid(o, on);
   });
+}
+// 12-17 使用者「甚麼都不做直接向下看也是破圖」：領口裡看到兩個像眼睛的圓＝自己的膝蓋。
+//   人物模型被球衣蓋住的那段身體匯出時就刪掉了，球衣是上下都開口的空筒子 → 往下看、或鏡頭旁切開的地方，視線穿過球衣直接看到短褲、膝蓋
+//   → 第一人稱畫自己時，在球衣下襬補一片「底」（照下襬那一圈的外框做成扇形、跟著同一副骨架動），只在鏡頭比它高時畫、塗球衣的主色：
+//     從外面看不到它；從領口、切口往裡看，看到的是一整片球衣顏色，跟實心的一樣
+function fpcLid(o, on) {
+  let lid = o.userData.fpcLid;
+  if (on && lid === undefined) { try { lid = fpcMakeLid(o); } catch (e) { lid = null; console.warn('[第一人稱球衣底]', e); } o.userData.fpcLid = lid; }
+  if (lid) lid.visible = on && o.visible;
+}
+function fpcMakeLid(o) {
+  const g = o.geometry, P = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight; if (!P || !SI || !SW) return null;
+  const n = P.count; let y0 = Infinity; for (let i = 0; i < n; i++) y0 = Math.min(y0, P.getY(i));
+  // 球衣布有厚度（裡外兩層在下襬接起來），沒有「邊緣」可找 → 在下襬往上一點橫切一圈：要高過短褲的褲頭（不然從裡面看得到褲頭），最多下襬往上 25 cm
+  let sy = -Infinity; for (const c of o.parent.children) if (c.isSkinnedMesh && c.name === 'shorts' && c.geometry.attributes.position) { const Q = c.geometry.attributes.position; for (let i = 0; i < Q.count; i++) sy = Math.max(sy, Q.getY(i)); }
+  const yl = Math.min(y0 + 0.25, Math.max(y0 + 0.02, sy + 0.03));
+  const pts = []; for (let i = 0; i < n; i++) if (Math.abs(P.getY(i) - yl) < 0.015) pts.push(i);
+  if (pts.length < 8) return null;
+  // 這一圈的外框（xz 平面的凸包）
+  pts.sort((u, v) => P.getX(u) - P.getX(v) || P.getZ(u) - P.getZ(v));
+  const cr = (o2, a2, b2) => (P.getX(a2) - P.getX(o2)) * (P.getZ(b2) - P.getZ(o2)) - (P.getZ(a2) - P.getZ(o2)) * (P.getX(b2) - P.getX(o2));
+  const lo = [], hi = []; for (const v of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], v) <= 0) lo.pop(); lo.push(v); }
+  for (let k = pts.length - 1; k >= 0; k--) { const v = pts[k]; while (hi.length > 1 && cr(hi[hi.length - 2], hi[hi.length - 1], v) <= 0) hi.pop(); hi.push(v); }
+  const best = lo.slice(0, -1).concat(hi.slice(0, -1)); if (best.length < 6) return null;
+  const m = best.length, pos = new Float32Array((m + 1) * 3), si = new Float32Array((m + 1) * 4), sw = new Float32Array((m + 1) * 4), acc = new Map();
+  let cx = 0, cy = 0, cz = 0;
+  best.forEach((v, i) => {
+    pos[i * 3] = P.getX(v); pos[i * 3 + 1] = yl; pos[i * 3 + 2] = P.getZ(v); cx += pos[i * 3]; cy += pos[i * 3 + 1]; cz += pos[i * 3 + 2];
+    for (let j = 0; j < 4; j++) { si[i * 4 + j] = SI.getComponent(v, j); sw[i * 4 + j] = SW.getComponent(v, j); const w = sw[i * 4 + j]; if (w > 0) acc.set(si[i * 4 + j], (acc.get(si[i * 4 + j]) || 0) + w); }
+  });
+  pos[m * 3] = cx / m; pos[m * 3 + 1] = cy / m; pos[m * 3 + 2] = cz / m;   // 中心點：骨頭權重取整圈加總最多的四根
+  const top = [...acc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4), tw = top.reduce((a, b) => a + b[1], 0) || 1;
+  top.forEach(([b, w], j) => { si[m * 4 + j] = b; sw[m * 4 + j] = w / tw; });
+  const ix = []; for (let i = 0; i < m; i++) ix.push(m, i, (i + 1) % m);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  lg.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); lg.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); lg.setIndex(ix);
+  // 不管扇形繞哪個方向：兩面都畫，但只在鏡頭比下襬高（從上面、從裡面往下看）時才看得到 → 從外面、下面看不到
+  const mat = new THREE.MeshBasicMaterial({ color: fpcCapColor(o.userData.fpcSrc || o.material), side: THREE.DoubleSide });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uFpcC = FPC.c; sh.uniforms.uFpcDbg = FPC.dbg; sh.uniforms.uFpcR = FPC.r;
+    sh.vertexShader = 'varying vec3 vFpcW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vFpcW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform vec3 uFpcC;\nuniform float uFpcDbg;\nuniform float uFpcR;\nvarying vec3 vFpcW;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (uFpcC.y < vFpcW.y + 0.05 || distance(vFpcW, uFpcC) < uFpcR) discard;')
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n if (uFpcDbg > 0.5) gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0);');
+  };
+  mat.customProgramCacheKey = () => 'fpcLid';
+  const lid = new THREE.SkinnedMesh(lg, mat); lid.name = 'fpcLid'; lid.userData.fpcLidOf = o; lid.frustumCulled = false; lid.castShadow = false; lid.receiveShadow = false;
+  lid.position.copy(o.position); lid.quaternion.copy(o.quaternion); lid.scale.copy(o.scale); o.parent.add(lid); lid.bind(o.skeleton, o.bindMatrix);
+  return lid;
 }
 FPBODY.C = FPC;

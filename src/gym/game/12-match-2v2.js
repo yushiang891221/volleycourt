@@ -429,24 +429,34 @@ function vbTouchFx(pos, word) {
 // 攔網碰到球的動畫：衝擊光圈（兩圈往外擴）、火花、彈出來的大字；攔死時鏡頭震一下
 //   stuff＝攔死、out＝打手出界、soft＝撐起來、through＝打穿、touch＝碰到
 const BLOCK_FX = { stuff: ['攔死！BLOCK', '#F2B705', 30, 1.15], out: ['TOUCH OUT', '#E5484D', 22, 1.0], soft: ['撐起來', '#FFFFFF', 14, 0.85], through: ['打穿！', '#9AA4B2', 16, 0.9], touch: ['TOUCH', '#FFFFFF', 12, 0.8] };
-function vbBlockFx(pos, type) {
+/* 12-17 使用者看「撐起來」灰底字框：「還是有什麼更好的顯示方式 因為這個應該是大家都會看到的」選「改成跟跳字同一種樣子」
+   → 拿掉 3D 灰底字框；別人（電腦、隊友）攔到也跳「Monster Block !／Touch !」（vbPop 同一種粗體描邊字）；自己攔到原本就跳（帶球速），這裡不再跳一次 */
+function vbBlockFx(pos, type, mine = false) {
   const [txt, col, n, big] = BLOCK_FX[type] || BLOCK_FX.touch, g = new THREE.Group(); g.position.copy(pos);
   const M = (o) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
   const r1 = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 36), M(0.95)), r2 = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.14, 36), M(0.8)), flash = new THREE.Mesh(new THREE.CircleGeometry(0.22, 24), M(0.9));
   for (const m of [r1, r2, flash]) { m.renderOrder = 22; g.add(m); }
-  const sp = labelSprite(txt, col, big); sp.position.y = 0.5; sp.renderOrder = 23; g.add(sp); scene.add(g);
+  scene.add(g);
+  if (!mine && typeof vbPop === 'function') vbPop(type === 'stuff' ? 'Monster Block !' : 'Touch !', '', pos.clone());
   vbBurst(pos, col, n, type === 'stuff' ? 3.6 : 2.4); if (type === 'stuff' || type === 'out') vbBurst(pos, '#FFFFFF', 10, 1.6);
   if (type === 'stuff' && pos.distanceTo(camera.position) < 10) vbShake(0.32, 0.11);
-  const base = sp.scale.clone(), t0 = performance.now();
+  const t0 = performance.now();
   (function anim() {
     const k = (performance.now() - t0) / 1100; if (k >= 1 || !g.parent) { vmFxDrop(g); return; }
     for (const m of [r1, r2, flash]) m.quaternion.copy(camera.quaternion);   // 光圈一直正對鏡頭
     r1.scale.setScalar(1 + k * 5); r1.material.opacity = 0.95 * (1 - k); r2.scale.setScalar(1 + Math.max(0, k - 0.12) * 7); r2.material.opacity = 0.8 * Math.max(0, 1 - k * 1.3);
     flash.scale.setScalar(1 + k * 2); flash.material.opacity = Math.max(0, 0.75 - k * 9);   /* 很快就淡掉：自己攔到時離鏡頭很近，太久會擋住球 */
-    const pop = k < 0.12 ? 0.4 + (k / 0.12) * 0.8 : k < 0.22 ? 1.2 - ((k - 0.12) / 0.1) * 0.2 : 1;   // 字彈出來：先放大再縮回
-    sp.scale.copy(base).multiplyScalar(pop); sp.position.y = 0.5 + k * 0.5; sp.material.opacity = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
     requestAnimationFrame(anim);
   })();
+}
+// 場上的字，跟跳字（vbPop、SPK_POP_CSS）同一種樣子：黃色粗字、往右斜、黑影，沒有底框（12-17 使用者看攔網字框「改成跟跳字同一種樣子」）
+function vbPopSprite(text, scale = 1) {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const c = cv.getContext('2d');
+  c.setTransform(1, 0, -0.21, 1, 13, 0);   // skewX(-12deg)
+  c.font = '900 76px Anton, "Noto Sans TC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowOffsetY = 4; c.shadowBlur = 6; c.fillStyle = '#FFCF3A'; c.fillText(text, 256, 66);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true }));
+  sp.scale.set(1.6 * scale, 0.4 * scale, 1); sp.renderOrder = 20; return sp;
 }
 // 攔網併好了（兩個或三個人一起跳、手之間沒有空隙＝沒有中洞）：網子上方亮起一面半透明的牆
 function vbWallFx() {
@@ -459,13 +469,32 @@ function vbWallFx() {
     if (L.length < 2) { if (VM.wallT && VM.wallT[t]) VM.wallT[t] = 0; continue; }
     L.sort((x, y) => x - y); let ok = true; for (let i = 1; i < L.length; i++) if (L[i] - L[i - 1] > 0.95) ok = false;   // 兩人中心隔 0.95 m 以內＝手碰得到手，沒有中洞
     VM.wallT = VM.wallT || [0, 0]; if (!ok || VM.wallT[t]) continue; VM.wallT[t] = 1;
-    const sd = vmSide(t), z0 = L[0] - 0.45, z1 = L[L.length - 1] + 0.45, netH = NETS[state.net].h, w = z1 - z0, [wx, wz] = vmW(sd * 0.28, (z0 + z1) / 2), col = t === Math.max(0, vmTeamOf(vmMe())) ? '#3E9BFF' : '#E5484D';
-    const g = new THREE.Group(); g.position.set(wx, netH + 0.48, wz); g.rotation.y = (VM.c.rot * Math.PI) / 180 - Math.PI / 2;
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.9), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-    const edge = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.05), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); edge.position.y = 0.45;
-    const sp = labelSprite(L.length >= 3 ? '三人攔網・一面牆' : '雙人攔網！', col, 1.05); sp.position.y = 0.85; g.add(wall, edge, sp); scene.add(g);
+    const sd = vmSide(t), z0 = L[0] - 0.45, z1 = L[L.length - 1] + 0.45, netH = NETS[state.net].h, w = z1 - z0, [wx, wz] = vmW(sd * 0.2, (z0 + z1) / 2), col = t === Math.max(0, vmTeamOf(vmMe())) ? '#3E9BFF' : '#E5484D';
+    /* 12-17 使用者看過「網子上緣發光」版：「原本的感覺比較好欸 但是可以更有特色一點」→ 牆留著，改成能量護盾：
+       從網子上緣往上升起、六角形蜂巢紋往上流，約 1 秒淡掉；之後使用者：上面白色那條不要、顏色再深一點 */
+    const g = new THREE.Group(); g.position.set(wx, netH, wz); g.rotation.y = (VM.c.rot * Math.PI) / 180 - Math.PI / 2;
+    /* 12-17 使用者：「四周不要是方形的 所以要把那些被截斷的護盾六角形補成完整的」→ 整面牆一張圖、只畫完整的六角形，外框跟著蜂巢走 */
+    const PX = 200, cw = Math.ceil(w * PX), ch = Math.round(0.95 * PX), r = 0.115 * PX, hw = r * Math.sqrt(3), H = ch / PX;
+    const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const x = cv.getContext('2d');
+    const gr = x.createLinearGradient(0, ch, 0, 0); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(255,255,255,0.25)');
+    const cells = []; for (let row = 0; row * r * 1.5 + r <= ch; row++) { const cy = ch - r - row * r * 1.5, sh = row & 1 ? hw / 2 : 0, n = Math.floor((cw - sh) / hw);   // 從下往上排，每排置中
+      const ox = (cw - sh - n * hw) / 2 + sh + hw / 2; for (let i = 0; i < n; i++) cells.push([ox + i * hw, cy]); }
+    const hex = (cx, cy) => { x.beginPath(); for (let i = 0; i < 6; i++) { const an = Math.PI / 6 + (i * Math.PI) / 3; x[i ? 'lineTo' : 'moveTo'](cx + (r - 1.5) * Math.cos(an), cy + (r - 1.5) * Math.sin(an)); } x.closePath(); };
+    x.fillStyle = gr; x.globalAlpha = 0.55; for (const [cx, cy] of cells) { hex(cx, cy); x.fill(); }   /* 12-17 使用者：可以再深一點 */
+    x.globalAlpha = 1; x.strokeStyle = 'rgba(255,255,255,0.85)'; x.lineWidth = 2.4; for (const [cx, cy] of cells) { hex(cx, cy); x.stroke(); }
+    const tx = new THREE.CanvasTexture(cv);
+    const wallGeo = new THREE.PlaneGeometry(cw / PX, H); wallGeo.translate(0, H / 2, 0);   // 從網子上緣往上長
+    const wall = new THREE.Mesh(wallGeo, new THREE.MeshBasicMaterial({ map: tx, color: col, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    wall.renderOrder = 19; g.add(wall);   /* 12-17 使用者：上面白色那條不要了（白亮邊、往上掃的光都拿掉） */
+    const sp = vbPopSprite(L.length >= 3 ? '三摳！' : '雙摳！', 1.05); sp.position.y = H + 0.4; g.add(sp); scene.add(g);   /* 12-17 使用者：字跟跳字一樣、沒有底框；「三摳！ 雙摳！」 */
     const t0 = performance.now(), base = sp.scale.clone();
-    (function anim() { const k = (performance.now() - t0) / 1000; if (k >= 1 || !g.parent) { vmFxDrop(g); return; } wall.material.opacity = 0.32 * (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85); edge.material.opacity = 0.9 * (1 - k); sp.scale.copy(base).multiplyScalar(k < 0.12 ? 0.5 + k * 4.2 : 1); sp.material.opacity = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1; requestAnimationFrame(anim); })();
+    (function anim() {
+      const k = (performance.now() - t0) / 1100; if (k >= 1 || !g.parent) { vmFxDrop(g); return; }
+      const up = Math.min(1, k / 0.16), e = 1 - Math.pow(1 - up, 3), out = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;   // 0.18 秒升起、撐住、最後 0.4 秒淡掉
+      wall.scale.y = Math.max(0.01, e); wall.material.opacity = 0.95 * out * (k < 0.25 ? 0.75 + 0.25 * Math.sin(k * 60) : 1);
+      sp.scale.copy(base).multiplyScalar(k < 0.12 ? 0.5 + k * 4.2 : 1); sp.material.opacity = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
+      requestAnimationFrame(anim);
+    })();
   }
 }
 // 人跟人不能重疊：每個人身體半徑約 0.3 m，兩個人中心至少隔 0.6 m——被擋住就停在旁邊，不會穿過去、疊在一起搶同一顆球
