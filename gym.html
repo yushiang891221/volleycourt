@@ -21420,6 +21420,31 @@ function fpNetWide() {
   return want;
 }
 // 這一格第一人稱要不要畫自己的身體（tpBegin 呼叫）
+// 12-17 使用者電腦錄影、截圖（扣球拉弓、攔網手舉高）：上臂從鏡頭旁邊、甚至穿過鏡頭往上伸 → 畫面一大片手臂、袖套，鏡頭在手臂裡面時只看到描邊殼的深色內面
+//   → 第一人稱畫自己時，上臂、前臂的骨頭離眼睛（鏡頭）太近就把上臂從肩膀往外轉開一點（每格照當下的動作重算，不會累積）；
+//     手臂整條還在、一樣從畫面邊緣伸出來，只是不穿過眼睛。只動這一格的畫面，判定、別人看到的動作都不變
+const FPB_AC = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), p: new THREE.Vector3(), q: new THREE.Vector3(), r: new THREE.Vector3(), w: new THREE.Vector3(), ax: new THREE.Vector3() };
+const FPB_CLEAR = [0.19, 0.16];   // 骨頭中心線離眼睛至少幾公尺（上臂、前臂；上臂約 6 cm 粗、前臂 4 cm → 表面離眼睛約 12～13 cm）
+function fpbArmClear(B, C) {
+  const T = FPB_AC;
+  for (const sd of ['l', 'r']) {
+    const up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd]; if (!up || !lo || !ha) continue;
+    for (let it = 0; it < 2; it++) {
+      let worst = 0, hit = false;
+      const segs = [[up, lo, FPB_CLEAR[0]], [lo, ha, FPB_CLEAR[1]]];
+      for (const [x, y, D] of segs) {
+        const A = T.a.setFromMatrixPosition(x.matrixWorld), V = T.b.setFromMatrixPosition(y.matrixWorld).sub(A), L2 = V.lengthSq(); if (L2 < 1e-6) continue;
+        const t = clamp(T.c.copy(C).sub(A).dot(V) / L2, 0, 1), Q = T.q.copy(A).addScaledVector(V, t), d = Q.distanceTo(C);
+        if (D - d > worst) { worst = D - d; T.p.copy(Q); hit = true; }
+      }
+      if (!hit) break;
+      const S = T.a.setFromMatrixPosition(up.matrixWorld), r = T.r.copy(T.p).sub(S), rl = r.length(); if (rl < 0.08) break;   // 最近的點就在肩膀上：轉了也沒用
+      const away = T.w.copy(T.p).sub(C); away.addScaledVector(r, -away.dot(r) / (rl * rl)); if (away.lengthSq() < 1e-8) break;   // 往離開鏡頭、垂直手臂的方向轉
+      const ax = T.ax.crossVectors(r, away).normalize(), q = up.getWorldQuaternion(FPB_Q1).invert();
+      up.quaternion.multiply(FPB_Q2.setFromAxisAngle(ax.applyQuaternion(q).normalize(), Math.min(0.5, worst / rl))); up.updateMatrixWorld(true);
+    }
+  }
+}
 function fpbWant() {
   return FPBODY.lv === 1 && REAL_ON && walk.on && !RP.on && !walk.sit && !(typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE) && !(typeof okCam === 'function' && okCam());
 }
@@ -21459,6 +21484,7 @@ function fpbAfter(av) {
   fpbKickStep(dt); fpbKickArms(B);   // 碰球那一下手被球推一下
   const app = FPBODY.app.copy(FPBODY.o);
   camera.position.copy(cam0).add(app); walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
+  fpbArmClear(B, camera.position);   // 手臂離眼睛太近：從肩膀往外轉開（只畫面）
   // 接、舉、扣、攔、撲、發球時，自己的兩隻手一定要在畫面裡：手跑出畫面上下緣就把這一格的畫面往那邊轉一點（只畫面；每格 05-walk.js 會照視線重設鏡頭方向）
   //   12-17 使用者「第一人稱跳發不會抬頭看球」：以前整個跳發都算 → 拋完手放下助跑，這裡把鏡頭往下拉 0.7（40 度），蓋掉抬頭看球 → 跳發只算球還在手上那段（揮臂照 walk.swing）；球一離手就快速回正，不然球往上飛出畫面
   let want = 0;
@@ -21481,7 +21507,7 @@ function fpbAfter(av) {
   //   → 只在低頭往下看、手沒舉起來時挖（跳起來、舉、扣、攔、跳發都不挖）；照低頭角度慢慢變大，不會一下跳出來
   //   12-17 使用者「第一人稱撲魚躍的時候都會不完整 有破圖 手沒有顯示好」：魚躍飛出去時兩手往前伸、低頭，手臂剛好在挖的範圍裡 → 被挖成一個個洞、看到裡面 → 撲救、倒地也不挖
   const up = walk.air || walk.setQ || walk.ohQ || walk.swing || walk.jserve || skill.mode || walk.dive || walk.down > 0;
-  FPC.c.value.copy(camera.position); FPC.r.value = up ? 0 : FPC.R * clamp((-camera.rotation.x - 0.15) / 0.25, 0, 1);
+  FPC.c.value.copy(camera.position); FPC.r.value = up ? 0 : FPC.R * clamp((-camera.rotation.x - 0.15) / 0.25, 0, 1); FPC.n.value = FPC.N; FPC.nc.value = FPC.NC; FPC.no.value = FPC.NO;
 }
 // ---------------------------------------------------------------- 12-17 第二輪：跟球的互動更即時、更真實
 // 使用者 12-17「跟球的互動性要更敏銳以及真實」：本機量（碰球前後每一格量球面到前臂、手掌的距離）
@@ -21568,15 +21594,21 @@ function fpbKickArms(B) {
 // 使用者 12-17「下手會有一點穿模看到自己的頭跟身體」：接球低頭時肩膀、衣領只離鏡頭 12～18 cm，近看衣領開口、肩膀內側都露出來
 //   → 第一人稱畫自己時，鏡頭周圍、眼睛以下 FPC.r 內的自己身體不畫（遊戲常見的做法）；只在低頭、手沒舉起來時開（見 fpbAfter 最後）
 //   做法：自己的材質複製一份、著色器加一行「離鏡頭太近就不畫」，只有第一人稱畫自己時換上（別人、第三人稱都不受影響）
-const FPC = { c: { value: new THREE.Vector3() }, r: { value: 0 }, R: 0.32 };
-function fpcMat(m) {
+// 12-17 使用者電腦錄影「這兩個肩膀處都有破圖」「攻擊也有破圖」：攔網、扣球手舉高時，肩膀、上臂（戴袖套的話是整片白色袖套）只離鏡頭 14～25 cm，
+//   超廣角下佔掉半個畫面；球衣是雙面布料，鏡頭貼近時還看得到布料裡面（深色）
+//   使用者截圖：手舉起來時一大片深咖啡色＝描邊（身體外面多包一層、只畫裡面那一面的深色殼）：鏡頭跑進手臂、肩膀裡，皮膚從裡面看不畫，只剩描邊殼的內面
+//   → 不管哪個方向：鏡頭周圍 FPC.N 內的皮膚不畫（鏡頭不會在手臂裡面）；衣服、袖套 FPC.NC 內不畫（露出底下的皮膚，像袖子在那裡結束）；
+//     描邊 FPC.NO 內不畫（手臂被切開時看進去不會是深色的殼）。前臂、手照畫；第一人稱畫自己時布料只畫外面那一面
+const FPC = { c: { value: new THREE.Vector3() }, r: { value: 0 }, n: { value: 0 }, nc: { value: 0 }, no: { value: 0 }, R: 0.32, N: 0.1, NC: 0.16, NO: 0.3 };   // 手臂已經轉開（fpbArmClear），這裡只是保險
+function fpcMat(m, kind = 'n') {
   const c = m.clone(), ob = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
   c.onBeforeCompile = (sh, r) => {
     if (ob) ob.call(m, sh, r);
-    sh.uniforms.uFpcC = FPC.c; sh.uniforms.uFpcR = FPC.r;
+    sh.uniforms.uFpcC = FPC.c; sh.uniforms.uFpcR = FPC.r; sh.uniforms.uFpcN = FPC[kind];
     sh.vertexShader = 'varying vec3 vFpcW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vFpcW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform vec3 uFpcC;\nuniform float uFpcR;\nvarying vec3 vFpcW;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (uFpcR > 0.0 && vFpcW.y < uFpcC.y - 0.02 && distance(vFpcW, uFpcC) < uFpcR) discard;');
+    sh.fragmentShader = 'uniform vec3 uFpcC;\nuniform float uFpcR;\nuniform float uFpcN;\nvarying vec3 vFpcW;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (uFpcR > 0.0 && vFpcW.y < uFpcC.y - 0.02 && distance(vFpcW, uFpcC) < uFpcR) discard;\n if (distance(vFpcW, uFpcC) < uFpcN) discard;');
   };
+  if (c.side === THREE.DoubleSide) c.side = THREE.FrontSide;   // 布料（球衣、褲子）只畫外面：鏡頭貼近時不會看到裡面那一面
   c.customProgramCacheKey = () => key() + '|fpc';
   return c;
 }
@@ -21587,7 +21619,7 @@ function fpcSwap(av, on) {
   R.root.parent.traverse((o) => {
     if (!o.isMesh || Array.isArray(o.material)) return;
     for (let p = o.parent; p; p = p.parent) if (p === head) return;
-    if (on) { if (!o.userData.fpcM || o.userData.fpcSrc !== o.material) { o.userData.fpcSrc = o.material; o.userData.fpcM = fpcMat(o.material); } o.material = o.userData.fpcM; }
+    if (on) { if (!o.userData.fpcM || o.userData.fpcSrc !== o.material) { o.userData.fpcSrc = o.material; o.userData.fpcM = fpcMat(o.material, o.userData.of ? 'no' : o.name === 'Human' || o.name === 'handDetail' ? 'n' : 'nc'); } o.material = o.userData.fpcM; }
     else if (o.userData.fpcSrc) o.material = o.userData.fpcSrc;
   });
 }
