@@ -11,6 +11,8 @@ const LIST = [
   'verify-gym-build', 'verify-headless', 'verify-fp-arms', 'verify-sw-code-cache',
   // 動作：真的讓角色做撲救／接球／舉球／攔網／扣球，量頭和手（無畫面 Chrome，約 15 秒）
   'verify-move-poses',
+  // 第一人稱看不穿自己的身體：三種穿搭 × 所有動作 × 往上下看，量看到身體裡面幾 %（無畫面 Chrome，約 4 分鐘）
+  'verify-fp-clip',
   // 介面：無畫面 Chrome 開新手教學面板、按鍵說明、窄畫面，量位置和大小（約 3 秒；12-17 改成 Linux 也找得到瀏覽器）
   'verify-controls-ui',
   // 比賽、AI、規則
