@@ -180,6 +180,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 
   await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/058_cups.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/059_cup_testers.sql'), 'utf8'));   // 059 也要能重貼
+  await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/060_cup_edit.sql'), 'utf8'));
   assert.equal((await tro('球員13')).length, 1, '重跑 058 不會洗掉資料');
   { // 059 測試員：不限等級、不收錢、主辦可以只有自己、可以同時辦好幾場、6 分鐘後就能開賽、換隊不限次數
     const T = await db.player('測試員', { exp: 0, coins: 50 }), coins = async (u) => Number((await db.query('select coins from public.player_progress where user_id = $1', [u])).rows[0].coins);
@@ -200,6 +201,23 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
     await db.as(T, 'select public.cup_leave($1)', [a.id]);
     assert.equal(await coins(T), 50);
     await assert.rejects(host(H[2], { name: '一般', starts_at: inMin(60), co: ['主辦甲'] }), /need two co-hosts/, '一般玩家還是要兩位');
+  }
+
+  { // 060 主辦修改設定
+    const E = await db.player('改設定', { exp: 0, coins: 0 }); await db.query('insert into public.cup_testers(user_id) values ($1)', [E]);
+    const host = (u, p) => db.as(u, 'select public.cup_host($1::jsonb) as v', [JSON.stringify(p)]).then((r) => r[0].v);
+    const edit = (u, id, p) => db.as(u, 'select public.cup_edit($1, $2::jsonb) as v', [id, JSON.stringify(p)]).then((r) => r[0].v);
+    const c = await host(E, { name: '可改盃', starts_at: inMin(60), max_teams: 8, fee: 100, co: [] });
+    let v = await edit(E, c.id, { max_teams: 2, name: '兩隊盃', score_to: 15, best_of: 1, min_humans: 1, fee: 0 });
+    assert.deepEqual([v.max_teams, v.name, v.score_to, v.best_of, v.min_humans, v.fee, v.title], [2, '兩隊盃', 15, 1, 1, 0, '可改盃冠軍'], '只改給的欄位');
+    v = await edit(E, c.id, { starts_at: inMin(120), title: '' });
+    assert.equal(v.title, '兩隊盃冠軍'); assert.ok(Math.abs(Date.parse(v.signup_until) - (Date.parse(v.starts_at) - 5 * 60e3)) < 1000, '截止跟著開賽時間');
+    await assert.rejects(edit(Q[1], c.id, { name: 'x' }), /not host/, '不是主辦不能改');
+    await db.as(Q[1], 'select public.cup_join($1, 1)', [c.id]);
+    await assert.rejects(edit(E, c.id, { max_teams: 2, fee: 50 }), /fee locked/, '有人報名就不能改報名費');
+    await edit(E, c.id, { max_teams: 3 }); await db.query('update public.cup_entries set team = 2 where cup_id = $1', [c.id]);
+    await assert.rejects(edit(E, c.id, { max_teams: 2 }), /teams in use/, '不能少於已經有人的隊');
+    await assert.rejects(edit(E, c.id, { max_teams: 17 }), /bad teams/);
   }
 
   console.log('PASS 辦比賽資料表：開賽、加入／換隊／一隊 6 人、報到時間、賽程表、結果只記一次、冠軍稱號＋獎盃、只有伺服器能寫、三位主辦、開辦費、報名費、退費、分錢');

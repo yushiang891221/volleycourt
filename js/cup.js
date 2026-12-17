@@ -261,7 +261,7 @@ function stateLine(c) {
 function barButtons(c) {
   const n = now(), me = c.me, out = [];
   if (c.status === 'draft' && c.host === 'ask') return [['yes', '同意主辦（付 333 金幣）', 1], ['no', '拒絕', 2]];
-  if ((c.host === 'lead' || c.host === 'co') && ['draft', 'open'].includes(c.status) && n < closeAt(c)) out.push(['quit', armed === 'quit' ? '再按一次：整場取消、全退' : '退出主辦', 2]);
+  if ((c.host === 'lead' || c.host === 'co') && ['draft', 'open'].includes(c.status) && n < closeAt(c)) out.push(['edit', '編輯', 2], ['quit', armed === 'quit' ? '再按一次：整場取消、全退' : '退出主辦', 2]);
   if (c.status === 'open' && me && n >= checkinAt(c) && n < closeAt(c)) out.push(me.checked ? ['', '已報到', 0] : ['checkin', '報到', 1]);
   if (c.status === 'playing' && me && me.checked && myAlive(c)) out.push(['enter', '回到比賽', 1]);
   return out;
@@ -303,32 +303,40 @@ function detailHtml(c) {
 // 辦比賽表單（10 等以上）
 function nextEight() { const d = new Date(now() + 24 * 3600e3); d.setHours(20, 0, 0, 0); const p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
 let myLv = 0;
-function hostHtml() {
-  const low = !tester && myLv && myLv < 10;
-  return `<form class="cup-form" autocomplete="off">${low ? '<p class="w2 cup-msg">10 等以上才能辦比賽</p>' : tester ? '<p class="w2 cup-note">測試員：不限等級、不收錢、主辦可以留空（只有自己）</p>' : ''}
-    <label class="w2">比賽名稱<input name="cupname" maxlength="20" required autocomplete="off" placeholder="例：週末友誼盃"></label>
-    <label class="w2">開賽時間<input name="starts_at" type="datetime-local" required value="${nextEight()}"></label>
-    <label>每局<select name="score_to"><option>25</option><option>21</option><option>15</option></select></label>
-    <label>局數<select name="best_of"><option value="3">三局兩勝</option><option value="1">一局</option><option value="5">五局三勝</option></select></label>
-    <label>最多幾隊<select name="max_teams"><option>8</option><option>4</option><option>16</option></select></label>
-    <label>每隊至少報到<select name="min_humans"><option>3</option><option>1</option><option>2</option><option>4</option><option>5</option><option>6</option></select></label>
-    <label>報名費<input name="fee" type="number" min="0" max="500" step="10" value="100"></label>
-    <label>冠軍稱號<input name="cuptitle" maxlength="12" autocomplete="off" placeholder="不填＝名稱＋冠軍"></label>
-    <label>一起主辦<input name="co1" maxlength="20"${tester ? ' placeholder="可留空"' : ' required placeholder="暱稱"'}></label>
+// 辦比賽表單；e＝要修改的那場（12-17 使用者「按辦了就不能編輯了這不對」→ 主辦報名截止前都能改，supabase/060）
+const localDt = (ms) => { const d = new Date(ms), p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+const opts = (list, v) => list.map(([val, txt]) => `<option value="${val}"${String(val) === String(v) ? ' selected' : ''}>${txt}</option>`).join('');
+function hostHtml(e) {
+  const low = !e && !tester && myLv && myLv < 10, feeLock = e && e.n > 0;
+  const top = e ? '' : low ? '<p class="w2 cup-msg">10 等以上才能辦比賽</p>' : tester ? '<p class="w2 cup-note">測試員：不限等級、不收錢、主辦可以留空（只有自己）</p>' : '';
+  return `<form class="cup-form" autocomplete="off">${top}
+    <label class="w2">比賽名稱<input name="cupname" maxlength="20" required autocomplete="off" placeholder="例：週末友誼盃" value="${e ? esc(e.name) : ''}"></label>
+    <label class="w2">開賽時間<input name="starts_at" type="datetime-local" required value="${e ? localDt(t(e, 'starts_at')) : nextEight()}"></label>
+    <label>每局<select name="score_to">${opts([[25, 25], [21, 21], [15, 15]], e?.score_to ?? 25)}</select></label>
+    <label>局數<select name="best_of">${opts([[3, '三局兩勝'], [1, '一局'], [5, '五局三勝']], e?.best_of ?? 3)}</select></label>
+    <label>最多幾隊<input name="max_teams" type="number" min="2" max="16" step="1" required value="${e?.max_teams ?? 8}"></label>
+    <label>每隊至少報到<select name="min_humans">${opts([1, 2, 3, 4, 5, 6].map((x) => [x, x]), e?.min_humans ?? 3)}</select></label>
+    <label>報名費<input name="fee" type="number" min="0" max="500" step="10" value="${e ? e.fee : 100}"${feeLock ? ' disabled title="已經有人報名，不能改"' : ''}></label>
+    <label>冠軍稱號<input name="cuptitle" maxlength="12" autocomplete="off" placeholder="不填＝名稱＋冠軍" value="${e ? esc(e.title) : ''}"></label>
+    ${e ? '' : `<label>一起主辦<input name="co1" maxlength="20"${tester ? ' placeholder="可留空"' : ' required placeholder="暱稱"'}></label>
     <label>一起主辦<input name="co2" maxlength="20"${tester ? ' placeholder="可留空"' : ' required placeholder="暱稱"'}></label>
-    <p class="w2 cup-note">開辦費 1000 三人分攤・兩位同意後公開・有主辦退出就取消全退・報名費打完三人平分（最多 3000）</p>
+    <p class="w2 cup-note">開辦費 1000 三人分攤・兩位同意後公開・有主辦退出就取消全退・報名費打完三人平分（最多 3000）</p>`}
     ${msg ? `<p class="w2 cup-msg" role="status">${esc(msg)}</p>` : ''}
-    <button type="submit" class="w2 b1"${busy || low ? ' disabled' : ''}>${tester ? '發起' : '發起（付 334 金幣）'}</button></form>`;
+    <button type="submit" class="w2 b1"${busy || low ? ' disabled' : ''}>${e ? '儲存' : tester ? '發起' : '發起（付 334 金幣）'}</button></form>`;
 }
 async function submitHost(f) {
   if (busy) return;
-  const v = Object.fromEntries(new FormData(f)), at = new Date(v.starts_at);
+  const v = Object.fromEntries(new FormData(f)), at = new Date(v.starts_at), mt = Math.round(+v.max_teams);
   if (!(at > 0)) { msg = '開賽時間不對'; drawDlg(); return; }
+  if (!(mt >= 2 && mt <= 16)) { msg = '隊伍數 2～16'; drawDlg(); return; }
+  const edit = view === 'edit' && cur;
   busy = true; msg = ''; drawDlg();
   try {
-    const r = await api('host', null, { name: v.cupname, starts_at: at.toISOString(), score_to: +v.score_to, best_of: +v.best_of, max_teams: +v.max_teams, min_humans: +v.min_humans,
-      fee: Math.max(0, Math.min(500, Math.round(+v.fee || 0))), title: v.cuptitle, co: [v.co1, v.co2] });
-    if (r && r.id) { take(r); cur = r; view = 'cup'; roster = null; coinsChanged(); }
+    const p = { name: v.cupname, score_to: +v.score_to, best_of: +v.best_of, max_teams: mt, min_humans: +v.min_humans, title: v.cuptitle };
+    if (v.fee != null) p.fee = Math.max(0, Math.min(500, Math.round(+v.fee || 0)));   // 有人報名後報名費欄是鎖的（不送）
+    if (!edit || Math.abs(at - t(cur, 'starts_at')) >= 60e3) p.starts_at = at.toISOString();   // 開賽時間沒動就不送（不然會被「至少 15 分鐘後」擋）
+    const r = edit ? await api('edit', cur.id, p) : await api('host', null, { ...p, co: [v.co1, v.co2] });
+    if (r && r.id) { take(r); cur = r; view = 'cup'; roster = null; if (!edit) coinsChanged(); }
   } catch (e) { msg = e?.message || '比賽暫時連不上，請稍後再試'; }
   busy = false; drawDlg();
 }
@@ -336,8 +344,8 @@ async function submitHost(f) {
 function drawDlg() {
   if (!dlg?.open) return;
   const h2 = dlg.querySelector('h2'), back = dlg.querySelector('.cup-back'), box = dlg.querySelector('.cup-in');
-  if (view === 'host') { h2.textContent = '辦比賽'; back.hidden = false; const keep = box.querySelector('form') ? Object.fromEntries(new FormData(box.querySelector('form'))) : null;
-    box.innerHTML = hostHtml(); if (keep) for (const [k, val] of Object.entries(keep)) { const el = box.querySelector(`[name="${k}"]`); if (el) el.value = val; } return; }
+  if (view === 'host' || view === 'edit') { const e = view === 'edit' ? cur : null; h2.textContent = e ? '修改比賽' : '辦比賽'; back.hidden = false; const keep = box.querySelector('form') ? Object.fromEntries(new FormData(box.querySelector('form'))) : null;
+    box.innerHTML = hostHtml(e); if (keep) for (const [k, val] of Object.entries(keep)) { const el = box.querySelector(`[name="${k}"]`); if (el) el.value = val; } return; }
   if (view === 'cup' && cur) { h2.textContent = cur.name; back.hidden = false; const y = box.scrollTop; box.innerHTML = detailHtml(cur); box.scrollTop = y; }
   else { h2.textContent = '比賽'; back.hidden = true; box.innerHTML = listHtml(); }
 }
@@ -369,6 +377,7 @@ async function act(op, team) {
   const c = cur; if (!c || busy) return;
   if (op === 'quit' && armed !== 'quit') { armed = 'quit'; drawDlg(); setTimeout(() => { if (armed === 'quit') { armed = ''; drawDlg(); } }, 4000); return; }   // 退出主辦會取消整場：按兩次
   armed = '';
+  if (op === 'edit') { view = 'edit'; msg = ''; drawDlg(); return; }
   if (op === 'enter') { window.VBPartyBridge?.send?.({ k: 'cup-enter' }); msg = '帶你回到比賽…'; drawDlg(); return; }
   busy = true; msg = ''; drawDlg();
   try { const v = await api(op, c.id, team); if (v && v.id) { take(v); cur = v; if (op === 'leave') roster = null; if (op !== 'checkin') coinsChanged(); } }
@@ -384,6 +393,7 @@ export async function openCup(id) {
     dlg.addEventListener('click', (e) => {
       const el = e.target;
       if (el === dlg || el.closest('.cup-x')) { dlg.close(); return; }
+      if (el.closest('.cup-back') && view === 'edit') { view = 'cup'; msg = ''; drawDlg(); return; }   // 修改比賽：返回那一場
       if (el.closest('.cup-back')) { view = 'list'; cur = null; roster = null; msg = ''; armed = ''; drawDlg(); return; }
       if (el.closest('[data-go="host"]')) { view = 'host'; msg = ''; api('me').then((r) => { tester = !!r?.tester; if (view === 'host') drawDlg(); }, () => {}); import('./progress.js').then((P) => { const p = P.cachedProgress?.(); myLv = p ? P.levelOf(p.exp) : 0; if (view === 'host') drawDlg(); }).catch(() => {}); drawDlg(); return; }
       const row = el.closest('[data-cup]'); if (row) { showCup(Number(row.dataset.cup)); return; }
