@@ -5199,28 +5199,36 @@ function mapBuildBoats() {
   return out;
 }
 // 海鷗：在海邊上空繞圈、偶爾拍翅
+// 12-17 使用者「讓手機不燙、fps 穩定 50～60」：以前 7 隻海鷗每隻 4 個零件（身體、兩片翅膀、頭）＝每格 28 次畫圖指令（跟 2 個人物差不多）
+//   → 同一種零件放一起（InstancedMesh）＝4 次；位置、拍翅照舊每格算（mapSceneTick），樣子、動作完全一樣
+//   右翅以前用 scale.x = −1 鏡像：改成先把翅膀幾何鏡像好（三角形反向、法線重算），跟以前正反面、打光一樣
 function mapBuildBirds() {
-  const out = [], mat = new THREE.MeshStandardMaterial({ color: '#F4F4F2', roughness: 0.8, side: THREE.DoubleSide }), wing = new THREE.BufferGeometry(), r = rnd32(97);
+  const mat = new THREE.MeshStandardMaterial({ color: '#F4F4F2', roughness: 0.8, side: THREE.DoubleSide }), wing = new THREE.BufferGeometry(), r = rnd32(97);
   wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.12, 0, 0, -0.12, 0.55, 0.0, -0.05, 0.55, 0, -0.05, 0.95, -0.05, -0.18, 0, 0, -0.12], 3)); wing.computeVertexNormals();
-  const tip = new THREE.MeshStandardMaterial({ color: '#3A3A3A', side: THREE.DoubleSide });
-  MAPX.birds = [];
-  for (let i = 0; i < 7; i++) {
-    const g = new THREE.Group(), body = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6).scale(0.09, 0.08, 0.3), mat), L = new THREE.Mesh(wing, mat), R = new THREE.Mesh(wing, mat);
-    R.scale.x = -1; g.add(body, L, R);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), tip); head.position.set(0, 0.03, -0.3); g.add(head);
-    g.traverse((o) => { o.raycast = () => {}; }); g.scale.setScalar(1.3);
-    out.push(g); MAPX.birds.push({ g, L, R, cx: -10 + (r() - 0.5) * 50, cz: MAP_SHORE0 - 6 - r() * 25, rad: 12 + r() * 22, h: 9 + r() * 14, sp: (0.08 + r() * 0.08) * (r() < 0.5 ? 1 : -1), a: r() * 6.28, fl: r() * 6.28 });
-  }
-  return out;
+  const p = wing.attributes.position.array, q = [];
+  for (let t = 0; t < p.length; t += 9) q.push(-p[t + 6], p[t + 7], p[t + 8], -p[t + 3], p[t + 4], p[t + 5], -p[t], p[t + 1], p[t + 2]);   // 鏡像＋每個三角形反向
+  const wingR = new THREE.BufferGeometry(); wingR.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); wingR.computeVertexNormals();
+  const tip = new THREE.MeshStandardMaterial({ color: '#3A3A3A', side: THREE.DoubleSide }), N = 7;
+  const mk = (geo, m) => { const o = new THREE.InstancedMesh(geo, m, N); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.raycast = () => {}; return o; };
+  const body = mk(new THREE.SphereGeometry(1, 8, 6).scale(0.09, 0.08, 0.3), mat), L = mk(wing, mat), R = mk(wingR, mat), head = mk(new THREE.SphereGeometry(0.06, 6, 5).translate(0, 0.03, -0.3), tip);
+  MAPX.birds = []; MAPX.birdIM = { body, L, R, head };
+  for (let i = 0; i < N; i++) MAPX.birds.push({ cx: -10 + (r() - 0.5) * 50, cz: MAP_SHORE0 - 6 - r() * 25, rad: 12 + r() * 22, h: 9 + r() * 14, sp: (0.08 + r() * 0.08) * (r() < 0.5 ? 1 : -1), a: r() * 6.28, fl: r() * 6.28 });
+  mapSceneTick(0, 0);   // 第一格就在對的位置（不會先在原點出現一下）
+  return [body, L, R, head];
 }
+const BIRD_G = new THREE.Object3D(), BIRD_W = new THREE.Object3D(), BIRD_M = new THREE.Matrix4();
 function mapSceneTick(dt, t) {
-  for (const b of MAPX.birds || []) {
-    b.a += b.sp * dt; const x = b.cx + Math.cos(b.a) * b.rad, z = b.cz + Math.sin(b.a) * b.rad;
-    b.g.position.set(x, b.h + Math.sin(t * 0.3 + b.fl) * 1.2, z);
-    b.g.rotation.set(0, Math.atan2(-Math.sin(b.a) * Math.sign(b.sp), Math.cos(b.a) * Math.sign(b.sp)) + Math.PI, -0.25 * Math.sign(b.sp));
+  const IM = MAPX.birdIM;
+  if (IM) MAPX.birds.forEach((b, i) => {
+    b.a += b.sp * dt; const x = b.cx + Math.cos(b.a) * b.rad, z = b.cz + Math.sin(b.a) * b.rad, G = BIRD_G;
+    G.position.set(x, b.h + Math.sin(t * 0.3 + b.fl) * 1.2, z);
+    G.rotation.set(0, Math.atan2(-Math.sin(b.a) * Math.sign(b.sp), Math.cos(b.a) * Math.sign(b.sp)) + Math.PI, -0.25 * Math.sign(b.sp)); G.scale.setScalar(1.3); G.updateMatrix();
     const flap = Math.sin(t * 0.7 + b.fl) > 0.3 ? Math.sin(t * 9 + b.fl) * 0.55 : 0.12;   // 一陣拍翅、一陣滑翔
-    b.L.rotation.z = flap; b.R.rotation.z = -flap;
-  }
+    IM.body.setMatrixAt(i, G.matrix); IM.head.setMatrixAt(i, G.matrix);
+    BIRD_W.rotation.set(0, 0, flap); BIRD_W.updateMatrix(); IM.L.setMatrixAt(i, BIRD_M.multiplyMatrices(G.matrix, BIRD_W.matrix));
+    BIRD_W.rotation.set(0, 0, -flap); BIRD_W.updateMatrix(); IM.R.setMatrixAt(i, BIRD_M.multiplyMatrices(G.matrix, BIRD_W.matrix));
+  });
+  if (IM) for (const k in IM) IM[k].instanceMatrix.needsUpdate = true;
   for (const b of MAPX.boats || []) { b.m.position.y = MAP_SEA_Y + 0.12 * Math.sin(t * 0.8 + b.ph); b.m.rotation.z = 0.05 * Math.sin(t * 0.6 + b.ph); b.m.rotation.x = 0.03 * Math.sin(t * 0.7 + b.ph * 2); }
 }
 function mapBuildBeach() {
