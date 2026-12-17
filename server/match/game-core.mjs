@@ -1842,7 +1842,7 @@ export function createGameCore(S = {}) {
     }
     if (STA.lock && STA.v >= 0.25) STA.lock = false;
     if (!el) return;
-    const staminaLabel=el.querySelector('b');if(staminaLabel)staminaLabel.textContent='體力 '+Math.round(STA.v*100)+'%';
+    const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==st)staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
     el.hidden = false; el.style.setProperty('--v', STA.v.toFixed(3)); const k = STA.lock ? 'lock' : STA.v < 0.3 ? 'low' : ''; if (el.dataset.k !== k) el.dataset.k = k;
   }
   const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };

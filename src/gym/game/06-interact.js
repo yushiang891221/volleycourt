@@ -115,7 +115,7 @@ function updateFocus() {
   const btn = $('wk-act'); btn.hidden = !t; if (t) $('wk-act-t').textContent = t;
   const cartButton = $('wk-cart');
   cartButton.hidden = !freeCartMode() || (!draggedCart && (walk.focus?.it?.type !== 'ballcart' || walk.hold));
-  cartButton.textContent = draggedCart ? '放下球車（G）' : '拖動球車（G）';
+  { const t = draggedCart ? '放下球車（G）' : '拖動球車（G）'; if (cartButton.textContent !== t) cartButton.textContent = t; }   /* 12-17 一樣就不重寫 */
   $('wk-cross').classList.toggle('on', !!walk.focus);
 }
 function doInteract(tg) {

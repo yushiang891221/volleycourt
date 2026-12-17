@@ -52,7 +52,7 @@ function staTick(dt) {
   }
   if (STA.lock && STA.v >= 0.25) STA.lock = false;
   if (!el) return;
-  const staminaLabel=el.querySelector('b');if(staminaLabel)staminaLabel.textContent='體力 '+Math.round(STA.v*100)+'%';
+  const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==st)staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
   el.hidden = false; el.style.setProperty('--v', STA.v.toFixed(3)); const k = STA.lock ? 'lock' : STA.v < 0.3 ? 'low' : ''; if (el.dataset.k !== k) el.dataset.k = k;
 }
 const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };   /* 12-16 晚使用者「固定都70%就好」：80→70 */   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
@@ -2593,7 +2593,7 @@ function vbKeyCue(cue, touch) {
     else if (k === 'set') { if (!rows.length) rows.push([kn('sf'), vmThird() ? '按住送過網' : '按住正舉'], ...(vmThird() ? [] : [[kn('oh'), '按住背舉']])); if (net) rows.push(['Right', '吊球']); }
     else if (k === 'block') rows.push([kn('b'), '攔網']);
   }
-  if (!rows.length) { el.hidden = true; el.dataset.k = ''; return null; }
+  if (!rows.length) { el.hidden = true; if (el.dataset.k) el.dataset.k = ''; return null; }   /* 12-17 一樣就不寫 */
   const id = rows.map((r) => r.join('|')).join(',');
   if (el.dataset.k !== id) {   // 換成別的提示才重畫（順便重播彈出動畫）
     el.dataset.k = id;
