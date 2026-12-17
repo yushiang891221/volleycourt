@@ -90,7 +90,7 @@ await check('loading cover is real body DOM, removal follows first 3D render',()
  assert(gym.indexOf("drawFrame(true);\n    entryProgress(100")<gym.indexOf("cover.classList.add('done')"));
  for(const id of ['w-mp','w-quality','w-sfx','w-bspeed','w-assist','w-full','w-plan','mp','mp-name','mp-new','mp-code'])assert(!gym.includes(`id="${id}"`),id);
  { const top=segment(gym,'<div class="walk-top" id="walk-top">','<div class="room-info">');   /* 12-07 改成 ☰ 下拉小清單（24f903c）：房主設定、房間玩家、設定、離開 */
-   assert.equal((top.match(/<button/g)||[]).length,4);for(const id of ['w-host','w-list','w-settings','w-exit'])assert(top.includes(`id="${id}"`),id); }
+   assert.equal((top.match(/<button/g)||[]).length,5);for(const id of ['w-host','w-list','w-settings','w-end','w-exit'])assert(top.includes(`id="${id}"`),id); }   /* 12-17 a0b4350：使用者「結束比賽放在右上角的三條線裡面」→ 多一顆 w-end */
  assert(/if\s*\(m\.host\)q\.set\('host','1'\)/.test(read('js/lobby.js')));assert(read('index.html').includes('id="system-settings"'));
  for(const f of ['gym.html','index.html'])assert(read(f).includes('src="js/settings.js"')&&read(f).includes('href="css/settings.css"'));
 });
