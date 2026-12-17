@@ -3,17 +3,27 @@
 // 走進館內時把它們併起來：①描邊線：每一組（一面牆、一個擺設）併成一條 ②建築的實心零件：同一組、同材質併成一件 ③影子：全部併成一件只拿來投影子的形狀。
 // 原本的零件留著（看不見），按 F 互動、擋視線的判斷照舊用它們；場館一改（disposeGroup）就拆開，下一格重新併。
 // 擺設和隔間不會整件切換顯示，就跨件合併（每 12 公尺一區，同材質併成一件；沒拍到的區不畫）。
-// 會動的不併：門、風扇、冰箱門、攝影機（看它的畫面時會把自己藏起來）、球場（網子會晃、會收起來）、隔間屋頂（會切換顯示）；拖球車的時候整個先拆開，放下再併。
+// 會動的不併：門、風扇、冰箱門、隔間屋頂（會切換顯示）、排球場的網子／白帶／地板、其他球場整個；攝影機平常併、看它的畫面時拆開（會把自己藏起來）；
+//   拖球車、打別的球把重疊的球網收起來（stowSync）的時候整個先拆開，下一格照新的樣子再併。
 const BATCH = { on: false, added: [], hidden: [], cast: [], frozen: [], proxy: [] };
 scene.matrixAutoUpdate = buildingGroup.matrixAutoUpdate = zonesGroup.matrixAutoUpdate = itemsGroup.matrixAutoUpdate = false;   // 這幾組本身永遠在原點；自動更新會逼底下幾千個零件每格全部重算位置
 function batchMoving() {   // 會動（或會單獨切換顯示）的東西：它和底下的都不併
   const s = new Set([...spinners, ...zoneRoofs]);
   for (const d of zoneDoors) s.add(d.pivot);
   for (const d of mainDoors) for (const q of d.panes) s.add(q.m);
-  for (const it of state.items) if (it.type === 'camera' || CAT[it.type]?.court) { const g = itemObjs.get(it.id); if (g) s.add(g); }
+  const camOpen = batchCamOpen();
+  for (const it of state.items) {
+    const g = itemObjs.get(it.id); if (!g) continue;
+    /* 12-17 使用者錄影「人物都會卡」：練球室每格要下 253 次畫圖指令，牆上 4 台攝影機＋排球場柱子這些不會動的就佔一半 →
+       攝影機只有正在看它的畫面時才不併（batchSync 會跟著拆開重併）；排球場只留會動的不併：網子、白帶（被打到會晃）、地板（關燈模式換顏色）、名牌 */
+    if (it.type === 'camera') { if (camOpen) s.add(g); }
+    else if (CAT[it.type]?.court === 'vb') g.traverse((o) => { const u = o.userData; if (u.netMesh || u.netTape || u.courtFloor || u.isTag) s.add(o); });
+    else if (CAT[it.type]?.court) s.add(g);
+  }
   for (const top of [zonesGroup, itemsGroup]) top.traverse((o) => { if (o.userData.fridgeOf || o.userData.camCone) s.add(o); });
   return s;
 }
+function batchCamOpen() { try { return !!camView.it; } catch (e) { return false; } }   // camView 在 06-interact.js
 // 走過一組裡看得到、不會動的零件
 function batchWalk(o, moving, fn) { if (!o.visible || moving.has(o)) return; fn(o); for (const c of [...o.children]) batchWalk(c, moving, fn); }
 function batchBake(geo, m, keys, tri = true) {   // 把位置算進形狀裡；面保留共用頂點（併起來快、資料小），鏡像的要把三角形翻回來
@@ -92,4 +102,8 @@ function batchOff() {
 }
 // 每格：走在館內就併起來；俯視配置、球拍對戰（會把擋鏡頭的牆藏起來）照原本的畫
 const BATCH_OFF = new URLSearchParams(location.search).has('nobatch');   // 比對用：網址加 &nobatch＝照原本一件一件畫
-function batchSync() { const want = walk.on && !window.__rkOn && !BATCH_OFF && !draggedCart; if (want && !BATCH.on) batchOn(); else if (!want && BATCH.on) batchOff(); }
+function batchSync() {
+  const want = walk.on && !window.__rkOn && !BATCH_OFF && !draggedCart;
+  if (BATCH.on && BATCH.cam !== batchCamOpen()) batchOff();   /* 打開／關掉攝影機畫面：攝影機要不要併改了，拆開重併 */
+  if (want && !BATCH.on) { batchOn(); BATCH.cam = batchCamOpen(); } else if (!want && BATCH.on) batchOff();
+}

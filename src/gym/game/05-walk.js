@@ -131,10 +131,12 @@ function stowSync() {
     if (rectsOverlap(act.it, it)) want.add(it.id);
   }
   const fresh = [...want].filter((id) => !STOW.has(id));
+  let flip = false;
   for (const g of itemsGroup.children) {
     const id = g.userData.itemId; if (!id || (!want.has(id) && !STOW.has(id))) continue;
-    for (const ch of g.children) { if (ch.userData.courtFloor || ch.userData.isTag) continue; if (want.has(id)) { if (ch.visible) { ch.visible = false; ch.userData.stowed = true; } } else if (ch.userData.stowed) { ch.visible = true; delete ch.userData.stowed; } }
+    for (const ch of g.children) { if (ch.userData.courtFloor || ch.userData.isTag) continue; if (want.has(id)) { if (ch.visible) { ch.visible = false; ch.userData.stowed = true; flip = true; } } else if (ch.userData.stowed) { ch.visible = true; delete ch.userData.stowed; flip = true; } }
   }
+  if (flip && BATCH.on) batchOff();   /* 12-17 排球場柱子也會併進場館零件：收起來／放回去後拆開，下一格照新的樣子再併 */
   STOW.clear(); for (const id of want) STOW.add(id);
   if (fresh.length) toast(`打${SPORT[act.k]}時，重疊的${[...new Set(fresh.map((id) => { const it = state.items.find((i) => i.id === id); const d2 = CAT[it.type]; return SPORT[it.mode === 'lines' ? d2.court : it.use || d2.court]; }))].join('、')}網子先收起來，結束會放回去`, 2600);
 }
