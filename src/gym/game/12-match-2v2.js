@@ -449,6 +449,15 @@ function vbBlockFx(pos, type, mine = false) {
     requestAnimationFrame(anim);
   })();
 }
+// 場上的字，跟跳字（vbPop、SPK_POP_CSS）同一種樣子：黃色粗字、往右斜、黑影，沒有底框（12-17 使用者看攔網字框「改成跟跳字同一種樣子」）
+function vbPopSprite(text, scale = 1) {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const c = cv.getContext('2d');
+  c.setTransform(1, 0, -0.21, 1, 13, 0);   // skewX(-12deg)
+  c.font = '900 76px Anton, "Noto Sans TC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowOffsetY = 4; c.shadowBlur = 6; c.fillStyle = '#FFCF3A'; c.fillText(text, 256, 66);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true }));
+  sp.scale.set(1.6 * scale, 0.4 * scale, 1); sp.renderOrder = 20; return sp;
+}
 // 攔網併好了（兩個或三個人一起跳、手之間沒有空隙＝沒有中洞）：網子上方亮起一面半透明的牆
 function vbWallFx() {
   if (!VM.on || !VM.c) return;
@@ -464,7 +473,7 @@ function vbWallFx() {
     const g = new THREE.Group(); g.position.set(wx, netH + 0.48, wz); g.rotation.y = (VM.c.rot * Math.PI) / 180 - Math.PI / 2;
     const wall = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.9), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
     const edge = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.05), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); edge.position.y = 0.45;
-    const sp = labelSprite(L.length >= 3 ? '三人攔網・一面牆' : '雙人攔網！', col, 1.05); sp.position.y = 0.85; g.add(wall, edge, sp); scene.add(g);
+    const sp = vbPopSprite(L.length >= 3 ? '三人攔網' : '雙人攔網', 1.05); sp.position.y = 0.85; g.add(wall, edge, sp); scene.add(g);   /* 12-17 使用者：牆留著，字改成跳字樣子（不要深色底框） */
     const t0 = performance.now(), base = sp.scale.clone();
     (function anim() { const k = (performance.now() - t0) / 1000; if (k >= 1 || !g.parent) { vmFxDrop(g); return; } wall.material.opacity = 0.32 * (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85); edge.material.opacity = 0.9 * (1 - k); sp.scale.copy(base).multiplyScalar(k < 0.12 ? 0.5 + k * 4.2 : 1); sp.material.opacity = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1; requestAnimationFrame(anim); })();
   }
