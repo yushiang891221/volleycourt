@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
     for (let i = 0; i < 180; i++) { T += 1000 / 60; g.updateBalls(1 / 60); X = Math.max(X, b.m.position.x); Y = Math.max(Y, b.m.position.y); } h.running = false; return { X, Y, sink: b.sink || 0 };
   };
   const gym = fly('', [5, 3, 2], [16, 18, 0]), big = fly('arena', [5, 3, 2], [16, 18, 0]), low = fly('arena', [15, 0.4, 2], [18, 1, 0]);
-  assert(gym.Y < 9.1, '舊球館有 9 m 天花板：' + JSON.stringify(gym)); assert(big.X > 27 && big.Y > 10, '大館：高球飛過擋板、沒有天花板：' + JSON.stringify(big)); assert(low.X < 23.6 && low.X > 22.5, '低球碰到擋板：' + JSON.stringify(low)); assert(!big.sink && !low.sink, '不會陷進地板');
+  assert(gym.Y < 9.1, '舊球館有 9 m 天花板：' + JSON.stringify(gym)); assert(big.X > 27 && big.Y > 10, '大館：高球飛過擋板、沒有天花板：' + JSON.stringify(big)); assert(low.X < 22.1 && low.X > 21   /* 擋板在 ARENA_X＝22（12-18 拉近 1.5 m） */, '低球碰到擋板：' + JSON.stringify(low)); assert(!big.sink && !low.sink, '不會陷進地板');
   console.log('PASS 大館的球：高球飛到 ' + big.X.toFixed(1) + ' m、最高 ' + big.Y.toFixed(1) + ' m；低球停在擋板 ' + low.X.toFixed(1) + ' m');
   const h = start('arena'); let k = 0, lands = 0, was = null, up = 0;
   for (; k < 60 * 60 * 60 && h.running; k++) { T += 1000 / 60; for (const p of ['p1', 'p2']) if (!h.subbed.has(p) && !h.subAi(p)) h.frameAcks?.set(p, T); h.tick(); const b = h.g.VM.ball, f = b && b.floorHit; if (f && was !== f) { was = f; lands++; assert(!b.sink); } }
