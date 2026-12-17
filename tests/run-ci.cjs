@@ -1,0 +1,54 @@
+'use strict';
+// GitHub Actions 自動檢查跑的清單（.github/workflows/checks.yml）。本機也可以跑：node tests/run-ci.cjs
+//   清單只放「在乾淨匯出上連跑兩次都通過」的檢查（12-17 盤點，詳見 tests/自動檢查盤點.md）。
+//   壞掉的舊檢查先不放：放進來只會一直紅燈，大家就不看了。修好一個就加回清單。
+//   新寫的檢查：確定在乾淨的 game-site 上會過，再加進 LIST。
+const { spawnSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path');
+const root = path.resolve(__dirname, '..');
+
+const LIST = [
+  // 打包與核心（最重要：gym.html 要跟原始碼一致、伺服器比賽核心是最新的）
+  'verify-gym-build', 'verify-headless', 'verify-fp-arms', 'verify-sw-code-cache',
+  // 動作：真的讓角色做撲救／接球／舉球／攔網／扣球，量頭和手（無畫面 Chrome，約 15 秒）
+  'verify-move-poses',
+  // 比賽、AI、規則
+  'verify-ai-serve-net', 'verify-ai-takeover', 'verify-arena-ball', 'verify-beach-sand', 'verify-beach-walk', 'verify-block-landing', 'verify-bot-look',
+  'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
+  'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
+  'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-float', 'verify-serve-again', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
+  'verify-sim-touch', 'verify-sleeves', 'verify-solo-1v1', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
+  // 積分賽、房間、組隊
+  'verify-ranked-host-absent', 'verify-ranked-like', 'verify-ranked-nudge', 'verify-ranked-start-guard', 'verify-ranked-stuck-alert', 'verify-rk-forfeit',
+  'verify-rk-perf', 'verify-rk-seat-all', 'verify-room-ready-anywhere', 'verify-room-side', 'verify-room-view', 'verify-party-again', 'verify-team-again', 'verify-lfg',
+  // 大廳、帳號、伺服器、網站
+  'verify-feedback', 'verify-feedback-cf', 'verify-heartbeat', 'verify-invite', 'verify-lobby-feed', 'verify-ops-auth', 'verify-ops-online', 'verify-profanity', 'verify-sb-quiet',
+  'verify-web001c', 'verify-web003a', 'verify-web005c', 'verify-web005f', 'verify-web012', 'verify-web013', 'verify-web017', 'verify-web023', 'verify-web028',
+  'verify-web029', 'verify-web029b', 'verify-web030',
+  // 資料庫（PGlite 測試資料庫，要先 cd server && npm ci）
+  'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-nickname-emoji-db',
+  'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db',
+];
+
+const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
+let bad = 0; const t0 = Date.now();
+for (const name of LIST) {
+  const f = ['.cjs', '.mjs'].map((e) => path.join(root, 'tests', name + e)).find(fs.existsSync);
+  if (!f) { bad++; console.log(`FAIL  ${name}：檔案不見了`); rows.push([name, '檔案不見了', 0]); continue; }
+  const t = Date.now(), r = spawnSync(process.execPath, [f], { cwd: root, encoding: 'utf8', timeout: 240000, maxBuffer: 64e6 });
+  const sec = (Date.now() - t) / 1000, ok = r.status === 0;
+  rows.push([name, ok ? '通過' : r.signal ? '超過 4 分鐘' : '失敗', sec]);
+  if (ok) { console.log(`PASS  ${name} (${sec.toFixed(1)}s)`); continue; }
+  bad++;
+  const out = ((r.stdout || '') + '\n' + (r.stderr || '')).split('\n').filter((l) => l.trim() && !/^\s+at /.test(l));
+  console.log(`::group::FAIL  ${name} (${sec.toFixed(1)}s)`); console.log(out.slice(-25).join('\n')); console.log('::endgroup::');
+  console.log(`::error title=${name}::${(out.find((l) => /FAIL|Error|錯誤/.test(l)) || out.at(-1) || '').trim().slice(0, 300)}`);
+}
+const total = ((Date.now() - t0) / 1000).toFixed(0);
+console.log(`\n${LIST.length} 個檢查：${LIST.length - bad} 通過、${bad} 失敗，共 ${total} 秒`);
+if (summary) {
+  const fails = rows.filter((r) => r[1] !== '通過');
+  fs.appendFileSync(summary, `## ${bad ? '有 ' + bad + ' 個檢查失敗' : '全部通過'}（${LIST.length} 個，${total} 秒）\n\n` +
+    (fails.length ? '| 檢查 | 結果 |\n|---|---|\n' + fails.map((r) => `| ${r[0]} | ${r[1]} |`).join('\n') + '\n\n' : '') +
+    '<details><summary>每個檢查花的時間</summary>\n\n| 檢查 | 結果 | 秒 |\n|---|---|---|\n' + rows.map((r) => `| ${r[0]} | ${r[1]} | ${r[2].toFixed(1)} |`).join('\n') + '\n\n</details>\n');
+}
+process.exit(bad ? 1 : 0);

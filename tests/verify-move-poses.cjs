@@ -1,0 +1,159 @@
+'use strict';
+// 2026-12-17 動作檢查：讓自己的角色真的做撲救、接球、舉球、攔網、扣球，量頭和手的位置（第三人稱、第一人稱都量）
+//   為什麼：12-17 效能修改在 realSync 用了 av._ft，跟 avDrive 的撲救計時同名 → 所有人撲救都直挺挺站著（頭停在 1.6 m），
+//     其他檢查都只看程式碼文字，沒人發現就上了正式站（修正 501c98a）。這個檢查直接看畫面上的人：動作沒做出來就失敗。
+//   怎麼量：開一個本機網頁伺服器 → 無畫面 Chrome（軟體 WebGL）開練習模式 gym.html?practice=1&debug →
+//     時鐘換成假的（每格固定 1/30 秒，結果跟電腦快慢無關）→ 按鍵盤／呼叫遊戲函式做動作 → 每格讀自己角色（TP.av）骨頭的世界座標
+//   用法：node tests/verify-move-poses.cjs            量目前資料夾的版本
+//         node tests/verify-move-poses.cjs 501c98a^   量某個提交（git archive 匯出到暫存資料夾；這個版本撲救壞掉，要失敗）
+//   要有 Chrome 或 Edge（CHROME_PATH 可以指定）；GitHub Actions 的 ubuntu 本來就有 google-chrome
+const { spawn, execFileSync } = require('node:child_process');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
+
+const repo = path.resolve(__dirname, '..'), rev = process.argv[2];
+let root = repo, tmpRoot = null;
+if (rev) {   // 匯出某個提交（換行一律 LF，跟 GitHub 上一樣）
+  tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'move-poses-src-'));
+  const tar = path.join(tmpRoot, 'src.tar'); root = path.join(tmpRoot, 'src'); fs.mkdirSync(root);
+  execFileSync('git', ['-c', 'core.autocrlf=false', 'archive', '--format=tar', '-o', tar, rev], { cwd: repo });
+  execFileSync('tar', ['-xf', 'src.tar', '-C', 'src'], { cwd: tmpRoot });   // 用相對路徑：Git Bash 的 tar 會把 C: 當成遠端主機
+}
+
+function findBrowser() {
+  const c = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean).find(p => fs.existsSync(p));
+  if (c) return c;
+  for (const n of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) { try { return execFileSync('which', [n], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (_) { /* 沒有就找下一個 */ } }
+  return null;
+}
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.webmanifest': 'application/manifest+json' };
+const server = http.createServer((q, r) => {
+  let u; try { u = decodeURIComponent(q.url.split('?')[0]); } catch (_) { r.writeHead(400); r.end(); return; }
+  const f = path.join(root, path.normalize(u === '/' ? '/index.html' : u));
+  if (!f.startsWith(root)) { r.writeHead(403); r.end(); return; }
+  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });
+});
+
+// 在網頁裡跑：等角色載好 → 假時鐘 → 每個視角做五個動作，每格記頭／左手／右手高度、兩手距離、鏡頭高度
+const PAGE = String.raw`(async () => {
+  const sl = (ms) => new Promise((r) => setTimeout(r, ms));
+  const ready = () => window.__gym && window.__gym.TP && window.__gym.TP.av && window.__gym.TP.av.real && window.__gym.TP.av.real.B && window.__gym.walk && window.__gym.walk.on;
+  for (let i = 0; i < 240 && !ready(); i++) await sl(500);
+  if (!ready()) return { err: '120 秒內練習模式的角色沒載好（__gym.TP.av.real）' };
+  await sl(2000);
+  const g = window.__gym, walk = g.walk, F = { q: [], t: performance.now() };
+  performance.now = () => F.t; window.requestAnimationFrame = (cb) => { F.q.push(cb); return F.q.length; };
+  await sl(100);
+  const step = (n, each) => { for (let i = 0; i < n; i++) { F.t += 1000 / 30; const q = F.q; F.q = []; for (const cb of q) cb(F.t); if (each) each(); } };
+  const key = (code, down = true) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code === 'Space' ? ' ' : '', bubbles: true, cancelable: true }));
+  walk.noLock = true; step(10);
+  const av = g.TP.av, B = av.real.B, V = new g.THREE.Vector3(), V2 = new g.THREE.Vector3();
+  for (const k of ['head', 'hand_l', 'hand_r']) if (!B[k]) return { err: '角色少了骨頭 ' + k };
+  const wp = (o, v) => (o.updateWorldMatrix(true, false), v.setFromMatrixPosition(o.matrixWorld));
+  const snap = () => { const h = wp(B.head, V).y, l = wp(B.hand_l, V).clone(), r = wp(B.hand_r, V2); return [+h.toFixed(3), +l.y.toFixed(3), +r.y.toFixed(3), +l.distanceTo(r).toFixed(3), +g.camera.position.y.toFixed(3)]; };
+  const x0 = walk.x, z0 = walk.z, yaw0 = walk.yaw;
+  let rec;
+  const R = () => rec.push(snap());
+  const acts = {
+    dive: () => { const ok = g.vbDive(); step(75, R); return ok; },                                         // 撲出去、趴地、站起來（2.5 秒）
+    bump: () => { key('KeyV'); step(20, R); key('KeyV', false); step(10, R); return true; },                  // 按住 V 接球
+    set: () => { key('KeyQ'); step(12, R); key('KeyQ', false); step(12, R); return true; },                    // 按住 Q 舉球、放開推出去
+    block: () => { key('KeyB'); step(2, R); key('KeyB', false); step(30, R); return true; },                   // B 攔網跳
+    spike: () => { key('Space'); step(8, R); g.chgStart('jump'); step(6, R); g.chgRelease(); step(20, R); key('Space', false); step(6, R); return true; },   // 空白鍵起跳、空中左鍵蓄力放開揮臂
+  };
+  const out = {};
+  for (const third of [true, false]) {
+    g.TP.manual = third; step(30);
+    for (const [k, fn] of Object.entries(acts)) {
+      walk.x = x0; walk.z = z0; walk.yaw = yaw0; walk.vel = [0, 0]; walk.target = null; step(45);   // 每個動作前站回原位、站穩
+      rec = []; const s0 = snap(), ok = fn(); step(15);
+      out[(third ? 'tp' : 'fp') + '_' + k] = { ok: ok !== false, s0, rec, after: snap() };
+    }
+  }
+  return out;
+})()`;
+
+(async () => {
+  const exe = findBrowser(); assert(exe, '找不到 Chrome／Edge（可以用 CHROME_PATH 指定）');
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const port = 9300 + Math.floor(Math.random() * 600), prof = fs.mkdtempSync(path.join(os.tmpdir(), 'move-poses-'));
+  const args = ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--window-size=640,360', '--no-first-run', '--no-default-browser-check',
+    '--disable-background-networking', '--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+  if (process.platform === 'linux') args.push('--no-sandbox', '--disable-dev-shm-usage');
+  const br = spawn(exe, [...args, 'about:blank'], { stdio: 'ignore', windowsHide: true });
+  const errs = [];
+  let ws = null, res = null;
+  try {
+    let tg = null;
+    for (let i = 0; i < 75 && !tg; i++) { await new Promise((r) => setTimeout(r, 200)); try { tg = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); } catch (_) { /* 還沒開好 */ } }
+    assert(tg, '無畫面瀏覽器沒開起來');
+    ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+    let id = 0; const pend = new Map();
+    ws.onmessage = (m) => {
+      const d = JSON.parse(m.data);
+      if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); }
+      else if (d.method === 'Runtime.exceptionThrown') errs.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text || '').split('\n')[0].slice(0, 200));
+    };
+    const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+    await send('Runtime.enable'); await send('Page.enable');
+    await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/gym.html?site=bs-shenjing&practice=1&dev&debug&fpb=1` });
+    const r = await send('Runtime.evaluate', { expression: PAGE, awaitPromise: true, returnByValue: true, timeout: 240000 });
+    if (r.result?.exceptionDetails) throw new Error('網頁裡的量測程式出錯：' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text));
+    res = r.result?.result?.value;
+  } finally {
+    try { ws && ws.close(); } catch (_) { /* 已關 */ }
+    try { process.platform === 'win32' ? execFileSync('taskkill', ['/PID', String(br.pid), '/T', '/F'], { stdio: 'ignore' }) : br.kill('SIGKILL'); } catch (_) { /* 已關 */ }
+    server.close();
+    setTimeout(() => { for (const d of [prof, tmpRoot]) if (d) try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (_) { /* Windows 檔案還被占著就留著 */ } }, 500);
+  }
+  assert(res && !res.err, res ? res.err : '量測沒有結果');
+
+  // ---- 判斷（每格 [頭, 左手, 右手, 兩手距離, 鏡頭] 的高度，公尺）
+  const fails = [], f2 = (x) => x.toFixed(2);
+  const check = (cond, msg) => { if (!cond) fails.push(msg); };
+  for (const view of ['tp', 'fp']) {
+    const V = view === 'tp' ? '第三人稱' : '第一人稱', col = (k, i) => res[`${view}_${k}`].rec.map((s) => s[i]);
+    const max = (a) => Math.max(...a), min = (a) => Math.min(...a);
+    { // 撲救：頭要趴到地上（12-17 壞掉時頭一直停在 1.5～1.7 m），之後要站起來；第一人稱鏡頭也要跟著低下去
+      const d = res[`${view}_dive`], h = col('dive', 0), cam = col('dive', 4);
+      check(d.ok, `${V}撲救：vbDive 沒有撲出去`);
+      check(d.s0[0] > 1.4, `${V}撲救前頭要在站著的高度（${f2(d.s0[0])} m）`);
+      check(min(h) < 0.3, `${V}撲救：頭最低 ${f2(min(h))} m，要低於 0.3 m（撲救沒趴下去、直挺挺站著）`);
+      check(d.after[0] > 1.4, `${V}撲救完頭要回到站著的高度（現在 ${f2(d.after[0])} m）`);
+      if (view === 'fp') check(min(cam) < 0.8, `第一人稱撲救：鏡頭最低 ${f2(min(cam))} m，要低於 0.8 m`);
+      console.log(`${V}撲救：頭 ${f2(d.s0[0])} → 最低 ${f2(min(h))} → ${f2(d.after[0])} m${view === 'fp' ? `，鏡頭最低 ${f2(min(cam))} m` : ''}`);
+    }
+    { // 接球：兩手併在一起（前臂平台）、在腰的高度、人蹲低一點
+      const d = res[`${view}_bump`], h = col('bump', 0), gap = col('bump', 3), lo = res[`${view}_bump`].rec.map((s) => Math.max(s[1], s[2]));
+      const both = res[`${view}_bump`].rec.filter((s) => s[3] < 0.15);
+      check(min(gap) < 0.15, `${V}接球：兩手最近 ${f2(min(gap))} m，要併在一起（< 0.15 m）`);
+      check(both.length > 0 && max(both.map((s) => Math.max(s[1], s[2]))) < 1.1, `${V}接球：兩手併起來時要在腰的高度（< 1.1 m）`);
+      check(d.s0[0] - min(h) > 0.1, `${V}接球：人要蹲低（頭只降了 ${f2(d.s0[0] - min(h))} m）`);
+      console.log(`${V}接球：兩手最近 ${f2(min(gap))} m、手最高 ${f2(max(lo))} m、頭降 ${f2(d.s0[0] - min(h))} m`);
+    }
+    { // 舉球：兩手舉到額頭上方
+      const rec = res[`${view}_set`].rec, up = max(rec.map((s) => Math.min(s[1], s[2]) - s[0]));
+      check(up > 0.1, `${V}舉球：兩手最多只比頭高 ${f2(up)} m，要舉到頭上（> 0.1 m）`);
+      console.log(`${V}舉球：兩手最多比頭高 ${f2(up)} m`);
+    }
+    { // 攔網：跳起來、兩手都伸到頭上很高
+      const rec = res[`${view}_block`].rec, h = col('block', 0), hands = max(rec.map((s) => Math.min(s[1], s[2]))), over = max(rec.map((s) => Math.min(s[1], s[2]) - s[0]));
+      check(max(h) > res[`${view}_block`].s0[0] + 0.6, `${V}攔網：頭最高 ${f2(max(h))} m，沒跳起來`);
+      check(hands > 2.9, `${V}攔網：兩手最高 ${f2(hands)} m，要超過 2.9 m`);
+      check(over > 0.25, `${V}攔網：兩手只比頭高 ${f2(over)} m，手要伸直舉高`);
+      console.log(`${V}攔網：頭最高 ${f2(max(h))} m、兩手最高 ${f2(hands)} m（比頭高 ${f2(over)} m）`);
+    }
+    { // 扣球：跳起來、揮臂那隻手比頭高
+      const rec = res[`${view}_spike`].rec, h = col('spike', 0), hand = max(rec.map((s) => Math.max(s[1], s[2]))), over = max(rec.map((s) => Math.max(s[1], s[2]) - s[0]));
+      check(max(h) > res[`${view}_spike`].s0[0] + 0.5, `${V}扣球：頭最高 ${f2(max(h))} m，沒跳起來`);
+      check(hand > 2.45, `${V}扣球：手最高 ${f2(hand)} m，要超過 2.45 m`);
+      check(over > 0.08, `${V}扣球：揮臂的手只比頭高 ${f2(over)} m`);
+      console.log(`${V}扣球：頭最高 ${f2(max(h))} m、手最高 ${f2(hand)} m（比頭高 ${f2(over)} m）`);
+    }
+  }
+  if (errs.length) fails.push(`網頁有程式錯誤 ${errs.length} 個：${[...new Set(errs)].slice(0, 3).join('｜')}`);
+  if (fails.length) { console.error('FAIL 動作沒做出來：\n  - ' + fails.join('\n  - ')); process.exit(1); }
+  console.log('PASS 撲救、接球、舉球、攔網、扣球：第三人稱、第一人稱的頭和手都在該在的位置');
+  setTimeout(() => process.exit(0), 700);
+})().catch((e) => { console.error(e); process.exit(1); });

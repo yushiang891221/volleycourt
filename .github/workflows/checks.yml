@@ -1,0 +1,40 @@
+# 自動檢查（12-17 起）：每次推 game-site 或 main 到 GitHub，就在 GitHub 的 Linux 電腦上跑 tests/run-ci.cjs 的清單。
+# 只做檢查，不部署：部署照 D:\開排球場\CLAUDE.md 由「部署」那條線在使用者同意後做。
+# 清單和沒放進來的原因：tests/run-ci.cjs、tests/自動檢查盤點.md
+name: 自動檢查
+
+on:
+  push:
+    branches: [game-site, main]
+  pull_request:
+    branches: [game-site, main]
+  workflow_dispatch:   # 也可以在 GitHub 的 Actions 頁面手動按「Run workflow」
+
+concurrency:   # 同一個分支連推好幾次：只跑最新那次
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: 檢查
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Taipei   # 有些檢查照台灣時間算「禮拜日 00:00」這類時間點
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 有些檢查要讀舊提交（git show 舊版本比對）
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: 安裝伺服器套件（three、ws、測試資料庫 PGlite）
+        run: npm ci --no-audit --no-fund
+        working-directory: server
+      - name: 跑檢查
+        run: node tests/run-ci.cjs
