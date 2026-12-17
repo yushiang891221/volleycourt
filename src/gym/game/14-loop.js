@@ -39,7 +39,7 @@ window.wakeRender = (ms = 700) => { renderUntil = Math.max(renderUntil, performa
 for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'click', 'touchmove']) addEventListener(ev, () => window.wakeRender(), { passive: true, capture: true });
 addEventListener('resize', () => window.wakeRender(400));
 // 顯示 FPS（設定 → 畫面）：每 0.5 秒更新一次，也記這段時間最慢的一格（卡頓）
-const FPS = { n: 0, t0: 0, worst: 0, last: 0, el: null };
+const FPS = { n: 0, t0: 0, worst: 0, last: 0, el: null, dn: 0, u: 0, r: 0, l: 0, calls: 0, pn: 0 };   /* dn 之後：這段時間畫了幾格、更新／畫圖／名牌各累計幾 ms、畫圖指令累計幾次、真的有畫的格數 */
 // 連線量測一行：延遲（到別人的單程，量 ping 的一半）、每秒收／送幾筆、斷糧（別人的動作緩衝空掉）佔幾 %；線路是台北伺服器還是 Ably
 function netStatLine(ms) {
   if (!NET.on) return '';
@@ -54,7 +54,9 @@ function fpsTick(now) {
   if (!VBSettings.values.showFps) { if (FPS.el) FPS.el.hidden = true; FPS.last = now; return; }
   if (!FPS.el) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'white-space:pre;text-align:right;position:fixed;left:50%;transform:translateX(-50%);top:max(6px,env(safe-area-inset-top));z-index:50;padding:4px 10px;border-radius:6px;background:#0b1220d9;color:#9ff0c8;font:13px/1.4 monospace;pointer-events:none'; document.body.appendChild(FPS.el); }
   FPS.el.hidden = false; if (FPS.last) FPS.worst = Math.max(FPS.worst, now - FPS.last); FPS.last = now; FPS.n++;
-  if (!FPS.t0) FPS.t0 = now; else if (now - FPS.t0 >= 500) { FPS.el.textContent = `FPS ${Math.round(FPS.n * 1000 / (now - FPS.t0))}・最慢一格 ${Math.round(FPS.worst)} ms` + netStatLine(now - FPS.t0); FPS.n = 0; FPS.t0 = now; FPS.worst = 0; }
+  if (!FPS.t0) FPS.t0 = now; else if (now - FPS.t0 >= 500) { const dn = Math.max(1, FPS.dn), ms = (v) => (v / dn).toFixed(1), frame = (now - FPS.t0) / Math.max(1, FPS.n);
+    FPS.el.textContent = `FPS ${Math.round(FPS.n * 1000 / (now - FPS.t0))}・最慢一格 ${Math.round(FPS.worst)} ms` + (FPS.dn ? `\n每格 ${frame.toFixed(1)}：更新 ${ms(FPS.u)}・畫圖 ${ms(FPS.r)}・名牌 ${ms(FPS.l)}・其他 ${Math.max(0, frame - (FPS.u + FPS.r + FPS.l) / dn).toFixed(1)} ms\n指令 ${Math.round(FPS.calls / Math.max(1, FPS.pn))}・解析 ${renderer.getPixelRatio().toFixed(2)}・降 ${typeof gameLite === 'number' ? gameLite : '-'}` : '') + netStatLine(now - FPS.t0);
+    FPS.n = 0; FPS.t0 = now; FPS.worst = 0; FPS.dn = FPS.u = FPS.r = FPS.l = FPS.calls = FPS.pn = 0; }
 }
 /* 12-11 錯誤紀錄：iPhone 進場 1～3 秒偶爾「Importing a module script failed」（同時 player-social.css 載不到＝好友模組這條）以前沒接住 →
    接住、3 秒後換網址再試一次；還是不行就記下是好友模組（好友紅點不影響打球） */
@@ -170,6 +172,8 @@ function drawFrame(force) {
   batchSync();   /* 場館零件合併（03-z） */
   hideOccluders(window.__rkOn && RK.P[RK.my] && RK.P[RK.my].av ? RK.P[RK.my].av.g.position : tp && TP.av ? TP.av.g.position : null);
   const perfA = START_PERF.on ? performance.now() : 0; if (perfA) START_PERF.pu = perfA - now;   /* 開局卡頓紀錄：這一格更新花多久 */
+  const fpsOn = !!FPS.el && !FPS.el.hidden, fA = fpsOn ? performance.now() : 0;   /* 12-17 使用者「還是一樣卡、一樣燙」：顯示 FPS 時多量這一格更新／畫圖／名牌各花幾 ms、下幾次畫圖指令，手機上直接看是哪一塊慢 */
+  if (fpsOn) { FPS.dn++; FPS.u += fA - now; renderer.info.autoReset = false; renderer.info.reset(); } else if (!renderer.info.autoReset) renderer.info.autoReset = true;
   const paint = !GLC.isContextLost() && (!PHONE_VIEW || force || RP.on || now - PHONE_PACE.paint >= 120 || !panelCovers());   /* 精華重播（錄影）時照常畫；12-10 WebGL 被收回時不畫（畫了 three.js 會讀不到編譯結果而丟錯），還回來再畫 */   /* 精華重播（錄影）時照常畫 */
   if (paint) {
     PHONE_PACE.paint = now;
@@ -182,8 +186,10 @@ function drawFrame(force) {
     vmWireRender(false);
   }
   if (perfA) START_PERF.pr = performance.now() - perfA;   /* 這一格畫圖花多久 */
+  const fB = fpsOn ? performance.now() : 0; if (fpsOn) { FPS.r += fB - fA; if (paint) { FPS.calls += renderer.info.render.calls; FPS.pn++; } }
   chatBubbleStep();
   labelRenderer.render(scene, camera); lensLabels();
+  if (fpsOn) FPS.l += performance.now() - fB;
   if (walk.on) vbDomFx();
   if (tp) tpEnd();
 }
