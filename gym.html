@@ -786,8 +786,10 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
   --po-dots: radial-gradient(rgba(255,244,223,.09) 1.3px, transparent 1.7px) 0 0 / 11px 11px;
   --pl-deep: #0B1B3A; --pl-main: #12264D; --pl-row: #0E2147; --pl-well: #0A1733; --pl-gold: #FFB81C; --pl-gold-l: #FFD36B; --pl-gold-d: #F29A00; --pl-blue: #1E9489; --pl-cyan: #5FD3C5;
   --pl-text: #FFF4DF; --pl-text-2: #EADFC8; --pl-mute: #A9B6D1; --pl-line: rgba(255,244,223,.18); --pl-line-2: rgba(255,244,223,.12); --pl-panel: rgba(11,27,58,.9); --pl-sport: 'Anton', 'Noto Sans TC', sans-serif; }
+/* 12-17 使用者「讓手機不燙、fps 穩定 50～60」：iPhone 實測藏掉所有介面每格快約 3 ms。比賽中計分板、選單鍵、按鍵說明的底色本來就 90～95% 不透明，
+   背後模糊幾乎看不出來，但手機每一格都要把底下的 3D 畫面重新模糊一次 → 這幾個拿掉模糊（畫面一樣） */
 /* 計分板：深藍網點＋墨黑框；比分兩塊（我方橘紅、對方青綠，跟影片「2 對 2」一樣），中間墨黑底球黃局數 */
-.vm-sb { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); padding: 5px 6px 5px 12px; gap: 10px; }
+.vm-sb { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); padding: 5px 6px 5px 12px; gap: 10px; }
 .vm-sb #vm-title { color: var(--po-sun); font-weight: 900; }
 .vm-sb span { font-weight: 900; font-size: 14px; color: var(--po-cream); }
 .vm-sb span.srv::after { content: ' 🏐'; color: inherit; }
@@ -800,7 +802,7 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .vm-sb button { background: var(--pl-well); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 4px; font-weight: 900; }
 .vm-sb button:hover { background: #172E5C; border-color: var(--po-sun); }
 /* 練習房按鍵面板：按鍵米白小方塊；接（V）橘紅、舉（Q／E）青綠、攔（B）寶藍，跟手機按鈕同色 */
-.wk-keys { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); backdrop-filter: blur(10px); }
+.wk-keys { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); }
 .wk-keys span { background: var(--pl-well); border: 1.5px solid var(--po-ink); border-bottom: 3px solid var(--po-ink); border-radius: 4px; }
 .wk-keys kbd { color: var(--po-cream); font-family: var(--pl-sport); font-weight: 400; letter-spacing: .03em; }
 .wk-keys small, .wk-keys p { color: var(--pl-text-2); }
@@ -817,7 +819,7 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .walk-ui button { border-radius: 5px; font-weight: 900; }
 .walk-ui button:hover { background: #172E5C; border-color: var(--po-sun); }
 .walk-ui button.primary { background: var(--po-sun); color: var(--po-ink); border: 2px solid var(--po-ink); }
-.walk-top button { background: var(--po-dots), var(--pl-panel); border: 2px solid var(--po-ink); backdrop-filter: blur(10px); box-shadow: 3px 3px 0 rgba(16,23,35,.55); color: var(--pl-text); }
+.walk-top button { background: var(--po-dots), var(--pl-panel); border: 2px solid var(--po-ink); box-shadow: 3px 3px 0 rgba(16,23,35,.55); color: var(--pl-text); }
 /* 體力條：墨黑底、球黃→橘紅 */
 .sta { background: var(--po-ink); border: 2px solid var(--po-ink); border-radius: 0; box-shadow: 0 0 0 2px rgba(255,244,223,.75), 4px 4px 0 2px rgba(16,23,35,.45); padding: 0; }
 .sta i { background: linear-gradient(90deg, var(--po-sun), var(--po-clay)); border-radius: 0; }
@@ -937,7 +939,7 @@ body.touch-ui .vpad { right: max(44px, env(safe-area-inset-right, 0px)); bottom:
   width: min(200px, calc(100vw - 36px)); max-width: min(90vw, 220px); padding: 8px; gap: 6px;   /* 12-07 使用者：陪練按鈕太大，縮小 */
   background: var(--po-dots), linear-gradient(145deg, rgba(18,38,77,.97), rgba(11,27,58,.97)); color: var(--po-cream);
   border: 2px solid var(--po-ink); border-radius: 7px; box-shadow: 0 0 0 3px var(--po-cream), 8px 8px 0 3px rgba(16,23,35,.62);
-  backdrop-filter: blur(8px);
+
 }
 .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) button {
   width: 100%; min-height: 32px; padding: 5px 10px; justify-content: flex-start; gap: 6px;
@@ -1129,7 +1131,7 @@ body.touch-ui.vm-live .vm-hud .vm-sb { transform: translateY(calc(-100% - 12px))
 body.touch-ui .w-menu, body.lobby-mode .w-menu, .walk-ui.rk .w-menu { display: none !important; }
 body:not(.touch-ui) .walk-ui .walk-top:not(.open), #w-host[hidden] { display: none !important; }
 .walk-ui .walk-top { top: 68px; right: max(14px, env(safe-area-inset-right, 0px)); left: auto !important; z-index: 22; width: 230px; flex-direction: column; flex-wrap: nowrap !important; gap: 0 !important; padding: 6px 0;
-  background: rgba(11,27,58,.95); border: 1px solid rgba(255,244,223,.14); border-top: 3px solid #FFB81C; backdrop-filter: blur(8px); box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+  background: rgba(11,27,58,.95); border: 1px solid rgba(255,244,223,.14); border-top: 3px solid #FFB81C; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
 .walk-ui .walk-top button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 18px; font-size: 15px; font-weight: 500; letter-spacing: .5px; color: #FFF4DF; cursor: pointer; }
 .walk-ui .walk-top button::before { content: attr(data-ic); width: 18px; text-align: center; color: #FFB81C; font-size: 15px; }
 .walk-ui .walk-top button:hover, .walk-ui .walk-top button:focus-visible { background: rgba(255,184,28,.13); box-shadow: inset 3px 0 0 #FFB81C; }
@@ -19364,8 +19366,9 @@ function vbManualSetSnap(back = false) {   // back＝換背舉：找身後最近
 //   2026-12-06 使用者：以前視線放平（0 度）才是最平的球，等球時要看很低、根本看不到球 → 整段往上挪：抬頭 20 度（看得到球掉下來）就是最平過網的高度
 function vbManualSetShot(back, seconds, yaw = walk.yaw, pitch = walk.pitch) {
   const fraction = clamp((seconds - 0.1) / 0.5, 0, 1), deg = Math.PI / 180;
-  if (vbSetPhone()) pitch = (20 + (pitch / deg - 10) * 1.4) * deg;   // 12-16 使用者：手機不用抬那麼多 → 抬 10 度＝電腦 20 度（最平）、35 度＝55 度、40 度＝62 度（直上）
-  return { back, seconds, fraction, speed: 4.5 + 6 * fraction, yaw: yaw + (back ? Math.PI : 0), angle: (35 + clamp(((pitch / deg) - 20) * 40 / 35, 0, 40) + clamp(((pitch / deg) - 55) * 13 / 7, 0, 13)) * deg };   // 12-15 抬頭超過 55 度：再陡上去，62 度以上＝幾乎直上直下（88 度）
+  if (vbSetPhone()) pitch = (20 + (pitch / deg - 10) * 1.4) * deg;   // 12-16 使用者：手機不用抬那麼多 → 抬 10 度＝電腦 20 度（最平）、35 度＝55 度、38.6 度＝60 度、41.8 度＝62.5 度（直上）
+  //   12-17 使用者「太容易就變成往上方舉了，只有真的看到最上方才是往上方舉，不然要舉高到前排的球很容易變成舉在後排」→ 直上舉從抬頭 60 度才開始（以前 55），62.5 度（快到頂 63 度）才幾乎直上直下；55～60 度是一般高球 75 度
+  return { back, seconds, fraction, speed: 4.5 + 6 * fraction, yaw: yaw + (back ? Math.PI : 0), angle: (35 + clamp(((pitch / deg) - 20) * 40 / 35, 0, 40) + clamp(((pitch / deg) - 60) * 13 / 2.5, 0, 13)) * deg };
 }
 // 雙手碰球的中心：額頭前 0.3 m、高 0.3 m
 // 12-15 使用者：「手機判斷範圍要大一點，不能那麼嚴格，不然根本很難舉」→ 手機：手碰得到的範圍 ×1.35、早晚算準的時間放寬、提早放開也等得比較久
@@ -19414,11 +19417,11 @@ function vbManualSetSpots(recv) {
 }
 // 2026-12-15 使用者：「三號位高球沒辦法貼著網子面向標竿舉，一定會流出去」——以前最陡 75 度，想舉高就要大力，大力就飛過頭。
 //   改成：看的方向上有攻擊點、力道比需要的大 → 力道不變、舉得更直，落點還是那個點（力道＝高度）。
-//   只有抬頭看很高（超過 55 度，出手超過 75 度）才這樣，給最近的點；抬頭 58 度以上一定給近的，55～58 度原本打得到 4 號位就照舊。平常的舉球完全沒變
+//   只有抬頭看很高（超過 60 度，出手超過 75 度；12-17 以前是 55 度）才這樣，給最近的前排點；原本打得到別的點就照舊。平常的舉球完全沒變
 function vbManualSetSteep(p, shot, recv) {
   const deg = Math.PI / 180, v = shot.speed; let best = null;
   for (const s of vbManualSetSpots(recv)) {
-    if (s.kind === 'quick') continue;
+    if (s.kind === 'quick' || s.name.startsWith('後排')) continue;   // 12-17 直上舉只給前排（以前面向後場抬頭，最近的點常是後排 6 號位，球就舉到後排）
     const dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz), h = s.y - p.y, fx = -Math.sin(shot.yaw), fz = -Math.cos(shot.yaw), ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
     if (d > 2.5 || ahead < -0.25 || side > 0.6) continue;   // 只管 2.5 m 內的點；容許偏 60 公分（貼網站、瞄標竿時，3 號位的點會在旁邊一點）
     const far = (a) => { const vy = v * Math.sin(a), q = vy * vy - 19.6 * h; return q <= 0 ? -1 : v * Math.cos(a) * (vy + Math.sqrt(q)) / 9.8; };   // 這個角度掉回攻擊點高度時飛多遠
