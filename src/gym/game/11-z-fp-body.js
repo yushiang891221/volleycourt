@@ -23,6 +23,19 @@ const FPBODY = { lv: 0, act: false, fresh: true, o: new THREE.Vector3(), r: new 
   };
   if (document.body) make(); else addEventListener('DOMContentLoaded', make);
 })();
+// 12-17 使用者「第一人稱的攔網能不能遠一點：實際位置已經是站在網子前面了，但是視角廣角一點、不會那麼貼近網子」：
+//   人站的位置、判定都不動，只在網前（離網 1.5 m 內，越近越寬）和跳起來攔網時把第一人稱視角放寬 10 度（09-replay.js walkFov；05-walk.js 每格慢慢轉過去）
+//   不把鏡頭往後拉：往後會跑到自己頭後面，看到自己的背（12-17 扣球、撲救破圖就是這樣）
+//   電腦有廣角收邊（02-render-setup.js lensUpdate）：中間固定看起來像 95 度，只放寬視角的話只有邊緣多、網子一樣近 → 收邊的基準也一起放寬（FP_NW.v，跟視角同樣速度慢慢變）
+const FP_NET_WIDE = 10; var FP_NW = { v: 0, t: 0 };   // var：02-render-setup.js 每格讀
+function fpNetWide() {
+  let want = 0;
+  if (!walk.on || RP.on || walk.hold || walk.sit || (typeof tpActive === 'function' && tpActive())) want = 0;
+  else if (walk.air && walk.air.block) want = FP_NET_WIDE;
+  else { const ct = vbCourt(); want = ct ? FP_NET_WIDE * clamp((1.5 - Math.abs(ct.lx)) / 0.5, 0, 1) : 0; }
+  const now = performance.now(), dt = clamp((now - (FP_NW.t || now)) / 1000, 0, 0.1); FP_NW.t = now; FP_NW.v += (want - FP_NW.v) * (1 - Math.exp(-6 * dt));
+  return want;
+}
 // 這一格第一人稱要不要畫自己的身體（tpBegin 呼叫）
 function fpbWant() {
   return FPBODY.lv === 1 && REAL_ON && walk.on && !RP.on && !walk.sit && !(typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE) && !(typeof okCam === 'function' && okCam());
@@ -64,8 +77,9 @@ function fpbAfter(av) {
   const app = FPBODY.app.copy(FPBODY.o);
   camera.position.copy(cam0).add(app); walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
   // 接、舉、扣、攔、撲、發球時，自己的兩隻手一定要在畫面裡：手跑出畫面上下緣就把這一格的畫面往那邊轉一點（只畫面；每格 05-walk.js 會照視線重設鏡頭方向）
+  //   12-17 使用者「第一人稱跳發不會抬頭看球」：以前整個跳發都算 → 拋完手放下助跑，這裡把鏡頭往下拉 0.7（40 度），蓋掉抬頭看球 → 跳發只算球還在手上那段（揮臂照 walk.swing）；球一離手就快速回正，不然球往上飛出畫面
   let want = 0;
-  if ((walk.recv || walk.setQ || walk.ohQ || skill.mode || walk.swing || walk.dive || (walk.air && walk.air.block) || walk.jserve) && B.hand_l && B.hand_r) {
+  if ((walk.recv || walk.setQ || walk.ohQ || skill.mode || walk.swing || walk.dive || (walk.air && walk.air.block) || (walk.jserve && !walk.jserve.hit && walk.jserve.t < JS_REL)) && B.hand_l && B.hand_r) {
     const H = FPBODY.h.setFromMatrixPosition(B.hand_l.matrixWorld).add(FPBODY.h2.setFromMatrixPosition(B.hand_r.matrixWorld)).multiplyScalar(0.5);
     const fx = -Math.sin(walk.yaw), fz = -Math.cos(walk.yaw), fwd = (H.x - camera.position.x) * fx + (H.z - camera.position.z) * fz;   // 手在鏡頭後面（fwd < 0）時 elev 會超過 90 度 → 轉到上限
     const p = camera.rotation.x, half = (camera.fov * Math.PI) / 360;
@@ -75,13 +89,15 @@ function fpbAfter(av) {
     else if (elev2 < p - half * 0.72) want = elev2 + half * 0.72 - p; else if (elev2 > p + half * 0.8) want = elev2 - half * 0.8 - p;
     want = clamp(want, -0.7, 0.4);
   }
-  FPBODY.tilt += (want - FPBODY.tilt) * (1 - Math.exp(-dt * 10));
+  const tossOut = walk.jserve && !walk.jserve.hit && walk.jserve.t >= JS_REL;
+  FPBODY.tilt += (want - FPBODY.tilt) * (1 - Math.exp(-dt * (tossOut ? 30 : 10)));
   if (Math.abs(FPBODY.tilt) > 0.001) camera.rotation.x += FPBODY.tilt;
   camera.updateMatrixWorld(true);
   // 鏡頭周圍、眼睛以下 32 cm 內的自己不畫（低頭接球不會看到肩膀、衣領內側）
   //   12-17 使用者「攔網手跟攻擊手都沒有完整 手臂下半部都破圖 且沒有延伸到畫面底部」：手舉起來時肩膀到手肘那段在眼睛下面、離鏡頭不到 32 cm，被挖掉
   //   → 只在低頭往下看、手沒舉起來時挖（跳起來、舉、扣、攔、跳發都不挖）；照低頭角度慢慢變大，不會一下跳出來
-  const up = walk.air || walk.setQ || walk.ohQ || walk.swing || walk.jserve || skill.mode;
+  //   12-17 使用者「第一人稱撲魚躍的時候都會不完整 有破圖 手沒有顯示好」：魚躍飛出去時兩手往前伸、低頭，手臂剛好在挖的範圍裡 → 被挖成一個個洞、看到裡面 → 撲救、倒地也不挖
+  const up = walk.air || walk.setQ || walk.ohQ || walk.swing || walk.jserve || skill.mode || walk.dive || walk.down > 0;
   FPC.c.value.copy(camera.position); FPC.r.value = up ? 0 : FPC.R * clamp((-camera.rotation.x - 0.15) / 0.25, 0, 1);
 }
 // ---------------------------------------------------------------- 12-17 第二輪：跟球的互動更即時、更真實
