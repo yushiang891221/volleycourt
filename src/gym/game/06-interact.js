@@ -377,7 +377,7 @@ const BALL_R = 0.105;
 // 排球外觀（貼圖、材質）在 js/ball-look.js，跟大廳共用；貼圖由 art/ball_texture.py 產生
 const BALL_TEX = loadBallTextures(undefined, (t) => { sendTextures([t]); });   // 12-15 開局卡頓：每張好了就分格送進顯示卡（一格一張），不要等開賽第一次畫球才三張一起送
 const ballMat = makeBallMaterial(BALL_TEX), ballHot = makeBallMaterial(BALL_TEX, true);
-const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.4 : 1.125;   // 2026-12-06 使用者：手機上球太小顆 → 手機畫 1.4 倍（判定不變）；12-14 使用者：遠近統一再大 1.3 倍（1.4 → 1.82）； 畫面上的球比實際碰撞大 1.125 倍，比較好看清楚（物理、判定仍用 BALL_R）；2026-11-18 使用者要求從 1.5 縮成 0.75 倍
+const BALL_VIS = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.54 : 1.125;   /* 12-18 使用者「球的大小在手機上放大 1.1 倍」1.4 → 1.54（只畫面，判定不變） */   // 2026-12-06 使用者：手機上球太小顆 → 手機畫 1.4 倍（判定不變）；12-14 使用者：遠近統一再大 1.3 倍（1.4 → 1.82）； 畫面上的球比實際碰撞大 1.125 倍，比較好看清楚（物理、判定仍用 BALL_R）；2026-11-18 使用者要求從 1.5 縮成 0.75 倍
 // 畫面上的球變大，球心卻還在 BALL_R 高度 → 會陷進地板。畫的時候把貼近地面的球往上抬（離地 0.6 m 以上就不抬），物理位置不動。
 // 12-12 使用者：手機上球還是看不清楚 → 手機越遠的球畫越大（離鏡頭 2.5 m 內照舊，手碰球才對得準；9 m 以上 1.7 倍）。只改畫面，物理、判定、影子都不變
 const BALL_FAR = 1;   // 12-13 使用者：手機遠處的球先不要放大 → 關掉（要開回來改成 typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW ? 1.7 : 1）

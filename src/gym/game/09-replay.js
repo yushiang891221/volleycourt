@@ -53,7 +53,7 @@ function recFrame(t, idOf) {
 // ---- 分析：每顆球的時間序列 → 落地點、擊球點與球速、最高點、過網次數
 function recAnalyze(frames, events) {
   const tracks = new Map();
-  for (const f of frames) for (const [id, x, y, z, held] of f.b) { if (!tracks.has(id)) tracks.set(id, []); tracks.get(id).push({ t: f.t, x, y, z, held: !!held }); }
+  for (const f of frames) for (const [id, x, y, z, held] of f.b) { if (!tracks.has(id)) tracks.set(id, []); const T = tracks.get(id), a = T[T.length - 1], dt = a ? f.t - a.t : 0; T.push({ t: f.t, x, y, z, held: !!held, cut: !!a && (dt > 0.3 || Math.hypot(x - a.x, y - a.y, z - a.z) > 50 * Math.max(dt, 1 / 60)) }); }   /* 12-18 使用者「回放會有球亂飛、軌跡線亂掉」：球消失一陣子或瞬間換位置（下一球發球、收球）時，前一點到這一點不是真的飛過去 → cut：不畫曲線、不連光帶 */
   const bounces = [], hits = [], apex = [];
   let top = 0, fast = 0, crossings = 0;
   const courts = state.items.filter((c) => CAT[c.type].court === 'vb' && c.mode !== 'lines' && !c.use), rkcs = rkCourts();
@@ -215,8 +215,8 @@ function rpSounds(A) {
 const _rpA = new THREE.Vector3(), _rpB = new THREE.Vector3(), _rpM1 = new THREE.Vector3(), _rpM2 = new THREE.Vector3();
 function rpTan(T, i, out) {   // 第 i 點的速度（公尺／秒）
   const a = T[i - 1], c = T[i + 1], b = T[i];
-  const vIn = a && !a.held && b.t > a.t ? _rpA.set((b.x - a.x) / (b.t - a.t), (b.y - a.y) / (b.t - a.t), (b.z - a.z) / (b.t - a.t)) : null;
-  const vOut = c && !c.held && c.t > b.t ? _rpB.set((c.x - b.x) / (c.t - b.t), (c.y - b.y) / (c.t - b.t), (c.z - b.z) / (c.t - b.t)) : null;
+  const vIn = a && !a.held && !b.cut && b.t > a.t ? _rpA.set((b.x - a.x) / (b.t - a.t), (b.y - a.y) / (b.t - a.t), (b.z - a.z) / (b.t - a.t)) : null;
+  const vOut = c && !c.held && !c.cut && c.t > b.t ? _rpB.set((c.x - b.x) / (c.t - b.t), (c.y - b.y) / (c.t - b.t), (c.z - b.z) / (c.t - b.t)) : null;
   if (vIn && vOut) { const L = vIn.length() * vOut.length(); if (L > 1e-6 && vIn.dot(vOut) / L < 0.5) return null; return out.copy(vIn).add(vOut).multiplyScalar(0.5); }
   return null;
 }
@@ -244,7 +244,7 @@ function updateReplay(dt) {
   for (const p0 of f0.p) {
     const [id, x, z, y, yaw, poseC, col, , ch, bs] = p0, q = f1.p.find((r2) => r2[0] === id) || p0;
     let av = RP.actors.get(id); if (!av) { av = RP.hl && !RP.hl.rec ? rpActor(p0) : makeAvatar(col || '#F2B705', ch, Number.isInteger(p0[10]) ? p0[10] : -1, p0[11] || null); RP.g.add(av.g); RP.actors.set(id, av); }
-    seen.add(id); av.g.visible = true;
+    seen.add(id); av.g.visible = true; { const nk = av.real && av.real.B && (av.real.B.neck_01 || av.real.B.head); if (nk && nk.scale.x !== 1) nk.scale.setScalar(1); }   /* 第一人稱那段縮掉的頭放回來（hlPovCam） */
     const X = x + (q[1] - x) * k, Z = z + (q[2] - z) * k; let dy = q[4] - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     const sp = Math.hypot(q[1] - x, q[2] - z) * 30;
     av.g.position.set(X, 0, Z); av.g.rotation.y = yaw + dy * k + Math.PI; av.body.position.y = y + (q[3] - y) * k;
@@ -262,7 +262,7 @@ function updateReplay(dt) {
     let m = RP.ballsM.get(id); if (!m) { m = sk ? rkBallMesh(sk) : newBallMesh(); RP.g.add(m); RP.ballsM.set(id, m); }
     m.visible = true; m.position.set(x + (q[1] - x) * k, y + (q[2] - y) * k, z + (q[3] - z) * k); live.add(id);
     { const TT = A.tracks.get(id), j = TT ? rpTrackIdx(TT, RP.t) : -1;   /* 球也照同一條曲線走（以前兩點之間直線移動，球路有稜角） */
-      if (j >= 0 && j < TT.length - 1 && !TT[j].held && !TT[j + 1].held) rpCurve(TT, j, clamp((RP.t - TT[j].t) / (TT[j + 1].t - TT[j].t), 0, 1), m.position); }
+      if (j >= 0 && j < TT.length - 1 && !TT[j].held && !TT[j + 1].held && !TT[j + 1].cut) rpCurve(TT, j, clamp((RP.t - TT[j].t) / (TT[j + 1].t - TT[j].t), 0, 1), m.position); }
     if (sk === 'bd') { if (Math.hypot(q[1] - x, q[2] - y, q[3] - z) > 1e-3) m.lookAt(m.position.x + (q[1] - x), m.position.y + (q[2] - y), m.position.z + (q[3] - z)); }
     else if (spin > 0 && m.position.y > BALL_R + 0.03) {   // 照錄下來的轉速轉（上旋：轉軸水平、跟飛行方向垂直）；沒記轉速的（飄球、好的舉球）不轉
       const vx = q[1] - x, vz = q[3] - z, h = Math.hypot(vx, vz);
@@ -280,6 +280,7 @@ function updateReplay(dt) {
       const sc = Math.min(1, (RP_TRAIL_CAP - 4) / Math.max(1, segs));
       for (let i = i0; i < i1; i++) {
         if (T[i].t < from || T[i].held || T[i + 1].held) continue;
+        if (T[i + 1].cut) { out.length = 0; continue; }   /* 斷掉（瞬間換位置）：光帶從斷點之後重新開始 */
         const nn = Math.max(1, Math.round(clamp(Math.ceil(Math.hypot(T[i + 1].x - T[i].x, T[i + 1].y - T[i].y, T[i + 1].z - T[i].z) / 0.06), 1, 16) * sc));
         for (let s2 = 0; s2 < nn; s2++) { const u = s2 / nn; out.push({ p: vbTrailAt(rpCurve(T, i, u, new THREE.Vector3())), t: (T[i].t + (T[i + 1].t - T[i].t) * u) * 1000 }); }
       }
@@ -699,7 +700,8 @@ function hlPlan(s) {
 }
 function hlNearBall(p) { let m = null, md = Infinity; for (const q of RP.ballsM.values()) if (q.visible) { const d = p ? q.position.distanceTo(p) : 0; if (d < md) { md = d; m = q; } } return m; }
 function hlPovCam(s, av) {
-  const P = s.plan; av.g.visible = false;   // 鏡頭在他頭裡：不畫他自己
+  const P = s.plan, nk = av.real && av.real.B && (av.real.B.neck_01 || av.real.B.head);   /* 12-18 使用者「精華回放看第一人稱那一段沒有看到手」：以前整個人藏起來（手也不見）→ 跟比賽第一人稱一樣只把脖子連頭縮到看不見，手、身體照畫 */
+  if (nk) nk.scale.setScalar(0.001); else av.g.visible = false;   // 舊公仔沒有骨頭：照舊整個藏
   const eye = av.g.position.clone().setY(1.62 + av.body.position.y).addScaledVector(P.fwd, 0.15), m = hlNearBall(eye);
   const ahead = eye.clone().addScaledVector(P.fwd, 7).setY(0.6), tgt = m ? m.position.clone().lerp(ahead, 0.45) : ahead;   // 一半看球、一半看對面場地（只看球會整個畫面都是天花板）
   if (RP.followJump || !RP.hlLook) { RP.hlLook = tgt; RP.followJump = false; } else RP.hlLook.lerp(tgt, 0.3);
