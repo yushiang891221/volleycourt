@@ -64,7 +64,8 @@ let browser,ws,server;
   await send('Page.enable');await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/fixture?practice=1`});
   for(let i=0;i<150;i++){if(await evaluate('!!window.lesson'))break;await new Promise(r=>setTimeout(r,100));}
   const box=await evaluate(`(()=>{const p=document.querySelector('.vb-tut-panel'),r=p.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,font:getComputedStyle(p).fontSize,overflow:p.scrollWidth>p.clientWidth}})()`);
-  assert.equal(box.w,440);assert(box.x<=20&&box.y>=100);assert.equal(box.font,'19px');assert(!box.overflow);
+  const B=JSON.stringify(box);   /* 12-17 修檢查：判斷失敗時把量到的數字一起印出來（GitHub 不登入只看得到錯誤訊息） */
+  assert.equal(box.w,440,'教學面板寬 '+B);assert(box.x<=20&&box.y>=100,'教學面板位置 '+B);assert.equal(box.font,'19px','教學面板字級 '+B);assert(!box.overflow,'教學面板字超出 '+B);
   const keysBox=await evaluate("(()=>{const k=document.querySelector('.wk-keys'),r=k.getBoundingClientRect();return {x:r.x,right:innerWidth-r.right,width:r.width,display:getComputedStyle(k.firstElementChild).display}})()");
   assert.equal(keysBox.right,12);   /* 按鍵說明面板改放右下（海報風改版） */assert.equal(keysBox.width,270);assert.equal(keysBox.display,'grid');
   const output=path.resolve(root,'..','tools');fs.mkdirSync(output,{recursive:true});
@@ -76,7 +77,7 @@ let browser,ws,server;
   await evaluate("lesson.stop();setWheelOpen();setMenuMove(-70,-121)");
   assert.equal(await evaluate("SETM.m.hov"),0);
   const wheelSize=await evaluate("({outer:document.getElementById('set-menu').clientWidth,center:document.querySelector('.sw-center').offsetWidth})");
-  assert(wheelSize.outer>=518);assert(wheelSize.center>=170);
+  assert(wheelSize.outer>=518,'舉球輪盤外圈 '+JSON.stringify(wheelSize));assert(wheelSize.center>=170,'舉球輪盤中心 '+JSON.stringify(wheelSize));
   await evaluate("setWheelOpen(0);setMenuMove(60,0)");assert.equal(await evaluate('SETM.m.hov'),-1,'inside large center cannot select a route');
   await evaluate("setMenuMove(80,0)");assert.equal(await evaluate('SETM.m.hov'),2);
   await evaluate("setMenuMove(-80,0)");assert.equal(await evaluate('SETM.m.hov'),-1,'returning to center clears selection');
@@ -123,11 +124,11 @@ let browser,ws,server;
   fs.writeFileSync(path.join(output,'tutorial-complete-preview.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
   await evaluate("lesson.start('move');for(let i=0;i<4;i++){lesson.skip();lessonClock=(window.lessonClock||0)+800;lesson.frame({focused:true});}");
   assert(await evaluate("document.body.classList.contains('vb-tut-stamina')"));
-  assert(await evaluate("document.querySelector('#sta').getBoundingClientRect().height>=32"));
+  {const h=await evaluate("document.querySelector('#sta').getBoundingClientRect().height");assert(h>=32,'教學時體力條高 '+h+'（要 ≥32）');}
   fs.writeFileSync(path.join(output,'tutorial-stamina-preview.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
-  await evaluate("lesson.stop()");assert(await evaluate("document.querySelector('#sta').getBoundingClientRect().height>=20"));
+  await evaluate("lesson.stop()");{const h=await evaluate("document.querySelector('#sta').getBoundingClientRect().height");assert(h>=20,'教學結束體力條高 '+h+'（要 ≥20）');}
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
   await evaluate("VBSettings.close();lesson.start('set')");
-  assert(await evaluate("document.querySelector('.vb-tut-panel').getBoundingClientRect().right <= innerWidth"));
+  {const w=await evaluate("[document.querySelector('.vb-tut-panel').getBoundingClientRect().right,innerWidth]");assert(w[0]<=w[1],'窄畫面教學面板右緣 '+w[0]+' 超出畫面寬 '+w[1]);}
   console.log('PASS rendered tutorial left-middle 440px/19px, keyboard map/settings, narrow viewport bounds');console.log(JSON.stringify({box,controls,output}));
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{ws?.close();browser?.kill();server?.close();setTimeout(()=>{for(const d of profiles)try{fs.rmSync(d,{recursive:true,force:true});}catch{}},500);});

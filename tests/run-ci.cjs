@@ -48,7 +48,9 @@ for (const name of LIST) {
   bad++;
   const out = ((r.stdout || '') + '\n' + (r.stderr || '')).split('\n').filter((l) => l.trim() && !/^\s+at /.test(l));
   console.log(`::group::FAIL  ${name} (${sec.toFixed(1)}s)`); console.log(out.slice(-25).join('\n')); console.log('::endgroup::');
-  console.log(`::error title=${name}::${(out.find((l) => /FAIL|Error|錯誤/.test(l)) || out.at(-1) || '').trim().slice(0, 300)}`);
+  // 12-17 晚：錯誤標示多帶幾行（Node 的「哪一句判斷」在錯誤第二行以後；GitHub 不登入只看得到這個標示）
+  const ei = Math.max(0, out.findIndex((l) => /FAIL|Error|錯誤/.test(l))), eTxt = out.slice(ei, ei + 8).map((l) => l.trim()).filter(Boolean).join('\n').slice(0, 900) || out.at(-1) || '';
+  console.log(`::error title=${name}::${eTxt.replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A')}`);
 }
 const total = ((Date.now() - t0) / 1000).toFixed(0);
 console.log(`\n${LIST.length} 個檢查：${LIST.length - bad} 通過、${bad} 失敗，共 ${total} 秒`);
