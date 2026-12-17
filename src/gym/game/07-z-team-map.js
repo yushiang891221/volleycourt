@@ -45,6 +45,23 @@ function tmapPos(id) {
   if (g) { const [x, z] = vmL(g.position.x, g.position.z); return { x, z }; }
   return vmPos(id);
 }
+function tmapBg(c, { X, Y, k, s, pr, w, h, beach, C, cl, cw, cloth }) {
+  c.setTransform(pr, 0, 0, pr, 0, 0);
+  // 地板：外圍青綠、球場橘色；對面半場蓋一層暗色
+  c.fillStyle = C.free; c.fillRect(0, 0, w, h);
+  c.fillStyle = C.court; c.fillRect(cl, Y(-9 * s), cw, 18 * k);
+  if (beach) { c.fillStyle = c.createPattern(tmapSand(), 'repeat'); c.fillRect(0, 0, w, h); }
+  c.fillStyle = C.far; c.fillRect(0, 0, w, Y(0));
+  // 線：外框、中線、兩條三米線（沙灘：藍色織帶外框；三米線是溝，畫成深色粗一點）
+  c.strokeStyle = C.line; c.lineWidth = beach ? 1.8 : 1.2;
+  c.strokeRect(cl, Y(-9 * s), cw, 18 * k);
+  if (beach) { c.strokeStyle = C.l3; c.lineWidth = 2.2; }
+  for (const d of [3, -3]) { c.beginPath(); c.moveTo(cl, Y(d * s)); c.lineTo(cl + cw, Y(d * s)); c.stroke(); }
+  // 網子：白帶＋兩邊網柱（黑布模式畫成黑的）
+  const ny = Y(0);
+  c.fillStyle = '#FFFFFF'; c.fillRect(cl - 0.5 * k, ny - 1.6, cw + 1 * k, 3.2); if (cloth) { c.fillStyle = '#0B0B0D'; c.fillRect(cl, ny - 1.6, cw, 3.2); }   /* 黑布只蓋到標誌桿 */
+  c.fillStyle = beach ? C.post : '#2B3A4F'; for (const px of [cl - 1 * k, cl + cw + 1 * k]) { c.beginPath(); c.arc(px, ny, 2.6, 0, Math.PI * 2); c.fill(); }
+}
 function tmapTick() {
   if (TMAP.f === frameNo) return; TMAP.f = frameNo;
   const me = typeof vmMe === 'function' ? vmMe() : null, team = VM.on && VM.c && me ? vmTeamOf(me) : -1;
@@ -58,23 +75,16 @@ function tmapTick() {
   // 球場座標 → 小地圖：往下＝離網越遠（往自己底線）、往右＝面向網子時的右手邊
   const X = (lz) => (-s * lz + TMAP_R.z) * k, Y = (lx) => (s * lx - TMAP_R.x0) * k;
   const toL = (dx, dz) => [dx * Math.cos(rot) - dz * Math.sin(rot), dx * Math.sin(rot) + dz * Math.cos(rot)];
-  c.setTransform(pr, 0, 0, pr, 0, 0);
-  // 地板：外圍青綠、球場橘色；對面半場蓋一層暗色
+  // 12-17 使用者「降熱度又提升 FPS」：地板、球場、沙紋、線、網子每次都一樣 → 畫一次存起來，之後每次貼上去（畫面一樣，少十幾次填色＋沙紋）
   const beach = typeof MAPX !== 'undefined' && MAPX.kind === 'beach', C = beach ? TMAP_BEACH : TMAP_COL;
-  c.fillStyle = C.free; c.fillRect(0, 0, w, h);
-  const cl = X(4.5 * s) < X(-4.5 * s) ? X(4.5 * s) : X(-4.5 * s), cw = 9 * k;
-  c.fillStyle = C.court; c.fillRect(cl, Y(-9 * s), cw, 18 * k);
-  if (beach) { c.fillStyle = c.createPattern(tmapSand(), 'repeat'); c.fillRect(0, 0, w, h); }
-  c.fillStyle = C.far; c.fillRect(0, 0, w, Y(0));
-  // 線：外框、中線、兩條三米線（沙灘：藍色織帶外框；三米線是溝，畫成深色粗一點）
-  c.strokeStyle = C.line; c.lineWidth = beach ? 1.8 : 1.2;
-  c.strokeRect(cl, Y(-9 * s), cw, 18 * k);
-  if (beach) { c.strokeStyle = C.l3; c.lineWidth = 2.2; }
-  for (const d of [3, -3]) { c.beginPath(); c.moveTo(cl, Y(d * s)); c.lineTo(cl + cw, Y(d * s)); c.stroke(); }
-  // 網子：白帶＋兩邊網柱（黑布模式畫成黑的）
-  const ny = Y(0), cloth = typeof FUN !== 'undefined' && FUN.mode === 'cloth';
-  c.fillStyle = '#FFFFFF'; c.fillRect(cl - 0.5 * k, ny - 1.6, cw + 1 * k, 3.2); if (cloth) { c.fillStyle = '#0B0B0D'; c.fillRect(cl, ny - 1.6, cw, 3.2); }   /* 黑布只蓋到標誌桿 */
-  c.fillStyle = beach ? C.post : '#2B3A4F'; for (const px of [cl - 1 * k, cl + cw + 1 * k]) { c.beginPath(); c.arc(px, ny, 2.6, 0, Math.PI * 2); c.fill(); }
+  const cl = X(4.5 * s) < X(-4.5 * s) ? X(4.5 * s) : X(-4.5 * s), cw = 9 * k, cloth = typeof FUN !== 'undefined' && FUN.mode === 'cloth';
+  const bk = [beach, s, cloth, w, h, pr, TMAP.cv.width, TMAP.cv.height].join();
+  if (TMAP.bgK !== bk) {
+    const bg = TMAP.bg || (TMAP.bg = document.createElement('canvas')); bg.width = TMAP.cv.width; bg.height = TMAP.cv.height;
+    tmapBg(bg.getContext('2d'), { X, Y, k, s, pr, w, h, beach, C, cl, cw, cloth }); TMAP.bgK = bk;
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'copy'; c.drawImage(TMAP.bg, 0, 0); c.globalCompositeOperation = 'source-over';
+  c.setTransform(pr, 0, 0, pr, 0, 0);
   // 球：軌跡（最近約 0.6 秒）＋球（越高畫越大，地上留影子）
   const b = VM.ball && VM.ball.m ? VM.ball.m : null; let bl = null;
   if (b) { const [lx, lz] = toL(b.position.x - VM.c.x, b.position.z - VM.c.z); bl = { x: lx, z: lz, y: b.position.y }; if (cloth && lx * s < 0 && b.position.y < NETS[state.net].h) bl = null; }

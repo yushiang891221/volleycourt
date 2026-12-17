@@ -792,7 +792,7 @@ const RS_F = new THREE.Frustum(), RS_M = new THREE.Matrix4(), RS_S = new THREE.S
 function realSync() {
   if (!REAL_ON) return; const now = performance.now();
   const lod = PHONE_VIEW && !RP.on; let k = 0; rsN++; rsDt = rsDt * 0.9 + Math.min(100, now - (rsLast || now)) * 0.1; rsLast = now;   /* 最近每格大約幾 ms（平滑過） */
-  const far = gameLite >= 1 ? 8 : 11, half = rsDt < 25;
+  const far = 8, half = rsDt < 25;   /* 12-17 使用者「降熱度又提升 FPS」選「遠處球員動作隔格算」：手機一律 8 m 外隔一格（以前沒降畫質時 11 m）；人的位置每格照樣更新，只有手腳姿勢隔格 */
   if (lod) { camera.updateMatrixWorld(); RS_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); RS_F.setFromProjectionMatrix(RS_M); }
   for (const av of REAL_AVS) {
     let vis = true, o = av.g; for (; o; o = o.parent) { if (!o.visible) { vis = false; break; } if (o === scene) break; }

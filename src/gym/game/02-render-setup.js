@@ -273,10 +273,13 @@ function syncGameFast() {
 //   1＝1 倍解析度、2＝陰影隔一張才重算（14-loop）＋陰影圖 1024、3＝0.8 倍解析度
 //   以前 dt 被限在 0.05 秒、平均要超過 0.045 才降，幾乎不會觸發；現在用沒限制的每格時間，平均 24 ms 以上（約 42 FPS 以下）或 90 格裡有 6 格超過 50 ms 就降
 let gameLite = 0;
+/* 12-17 使用者「降熱度又提升 FPS」選「變慢就先降清晰度、涼了調回」：手機最低一階 1.2 → 1.0 倍，每階差大一點（以前 1.3／1.25／1.2 差太少，降了也快不到 5%、常被退回）；
+   變慢的門檻從每秒約 42 格改成約 53 格（一開始變慢就降，手機比較不會燙到自己降速），連續約 4.5 秒都滿 60 格就升回一階（涼下來會變清楚） */
+const LITE_MAX = () => 3;
 function applyGameLite() {
-  gameLite = Math.max(0, Math.min(3, gameLite | 0));   /* 保險：只有 0～3 階（超過會查不到解析度 → NaN、畫面全黑） */
+  gameLite = Math.max(0, Math.min(LITE_MAX(), gameLite | 0));   /* 保險：只有 0～3 階（超過會查不到解析度 → NaN、畫面全黑） */
   /* 12-17 使用者「怎麼讓手機更不燙」選「手機畫面清晰度稍微降一點」：比賽中手機第 0 階 省電 1.6 → 1.4、高 2 → 1.75（點的像素少約 1/4，小螢幕幾乎看不出來），一路降到最低一樣 1.2 */
-  const pr = PHONE_VIEW && !BIG_TOUCH && !gameLowRes ? Math.min(prFor(quality), (quality === 'high' ? [1.75, 1.5, 1.35, 1.2] : [1.4, 1.3, 1.25, 1.2])[gameLite]) : gameLite >= 3 ? 0.8 :   /* 12-14 手機卡的時候慢慢降，最低 1.2 倍（以前一卡就 1 倍、再卡 0.8 倍，整個糊掉） */ gameLowRes || gameLite >= 1 ? Math.min(1, prFor(quality)) : prFor(quality);
+  const pr = PHONE_VIEW && !BIG_TOUCH && !gameLowRes ? Math.min(prFor(quality), (quality === 'high' ? [1.75, 1.45, 1.2, 1] : [1.4, 1.25, 1.12, 1])[gameLite]) : gameLite >= 3 ? 0.8 :   /* 12-14 手機卡的時候慢慢降，最低 1.2 倍（以前一卡就 1 倍、再卡 0.8 倍，整個糊掉） */ gameLowRes || gameLite >= 1 ? Math.min(1, prFor(quality)) : prFor(quality);
   renderer.setPixelRatio(pr);
   const sz = gameLite >= 2 || PHONE_VIEW ? 1024 : quality === 'high' ? 2048 : 1024;
   if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
@@ -312,7 +315,7 @@ function watchPerf(dt) {
   if (document.hidden || dt <= 0) return;
   dt = Math.min(dt, 0.25);   /* 切分頁回來、斷點這種超長的一格不要整個算進去 */
   if (gameFast) {
-    if (gameLite >= 3 && !perf.try) return;   /* 最低那一階也要再看一段：沒用就退回 */
+    /* 最低那一階也要繼續看：沒用就退回、順了就升回（12-17 以前到最低就不看了） */
     if (performance.now() < (perf.skipUntil || 0)) return;
     perf.n++; perf.sum += dt; if (dt > 0.05) perf.hitch = (perf.hitch || 0) + 1;
     /* 12-16 錯誤紀錄：4 GB 手機開局每秒 4～13 格，以前要數滿 90 格（約 15 秒）才判斷一次，前 45 秒都沒降 → 90 格或滿 2 秒（至少 12 格）就判斷 */
@@ -320,17 +323,29 @@ function watchPerf(dt) {
       const avg = perf.sum / perf.n, hitch = perf.hitch || 0; perf.n = 0; perf.sum = 0; perf.hitch = 0;
       /* 12-17 使用者「流暢又不要太模糊」：正式站卡到最低畫質的 iPhone 剛好都是每秒 30 張＝多半是手機自己鎖 30（低電量模式、太燙），降解析度沒用、只會變糊 →
            降了一階之後，下一段還是一樣慢（快不到 1 成）就退回原本的畫質，而且先不再降；之後明顯更慢（多 25%）才再試 */
+      const now = performance.now(), SLOW = 0.019, FAST = 0.0175;
+      if (perf.up) {   // 剛升回清楚一階：下一段又變慢 → 退回，而且等久一點才再試升（20 秒起、每次加倍、最多 2 分鐘）
+        const U = perf.up; perf.up = null;
+        if (avg > SLOW || hitch >= 6) { gameLite = U.from; perf.upWait = Math.min(120000, (perf.upWait || 10000) * 2); perf.upAt = now + perf.upWait; perf.good = 0; applyGameLite(); perf.skipUntil = now + 1000; return; }
+        perf.upWait = 0;
+      }
       if (perf.try) {
         const T = perf.try; perf.try = null;
-        if (T.why === 'avg' && avg > T.avg * 0.9) { gameLite = T.from; perf.stuck = T.avg; perf.undo = (perf.undo || 0) + 1; applyGameLite(); perf.skipUntil = performance.now() + 1000; return; }
+        if (T.why === 'avg' && avg > T.avg * 0.95) {   /* 12-17 快不到 5% 才退回（以前 10%：每階只少一點像素，常常被退回、降不下去） */ gameLite = T.from; perf.stuck = T.avg; perf.undo = (perf.undo || 0) + 1; applyGameLite(); perf.skipUntil = performance.now() + 1000; return; }
       }
-      if (gameLite >= 3) return;   /* 12-17 修正：最低一階看完（沒退回）就停在這裡；以前少了這行會降到第 4 階 → 解析度變 NaN、整個畫面全黑（測試站 5144d9b3 錄影） */
+      if (gameLite > 0 && avg < FAST && hitch < 3) {   // 很順：連續 3 段（約 4.5 秒）都順就升回一階
+        perf.good = (perf.good || 0) + 1;
+        if (perf.good >= 3 && now >= (perf.upAt || 0)) { perf.good = 0; perf.up = { from: gameLite }; perf.stuck = 0; gameLite--; applyGameLite(); perf.skipUntil = now + 1000; }
+        return;
+      }
+      perf.good = 0;
+      if (gameLite >= LITE_MAX()) return;   /* 12-17 修正：最低一階看完（沒退回）就停在這裡；以前少了這行會降到第 4 階 → 解析度變 NaN、整個畫面全黑（測試站 5144d9b3 錄影） */
       if (perf.stuck && avg <= perf.stuck * 1.25 && hitch < 6) return;
-      if (avg > 0.024 || hitch >= 6) {
-        perf.try = { from: gameLite, avg, why: avg > 0.024 ? 'avg' : 'hitch' }; perf.stuck = 0;
+      if (avg > SLOW || hitch >= 6) {
+        perf.try = { from: gameLite, avg, why: avg > SLOW ? 'avg' : 'hitch' }; perf.stuck = 0;
         gameLite++; if (gameLite === 1 && renderer.getPixelRatio() <= 1) gameLite = 2;   /* 本來就 1 倍：直接到陰影那一階 */
-        if (avg > 0.066 && gameLite < 3) gameLite++;   /* 12-16 每秒不到 15 格：一次降兩階 */
-        gameLite = Math.min(gameLite, 3);
+        if (avg > 0.066 && gameLite < LITE_MAX()) gameLite++;   /* 12-16 每秒不到 15 格：一次降兩階 */
+        gameLite = Math.min(gameLite, LITE_MAX());
         applyGameLite(); perf.skipUntil = performance.now() + 1000;   /* 換完解析度、陰影圖的那 1 秒不算（以前 60 格） */
         if (!perf.told) { perf.told = true; toast('畫面有點卡，比賽中先降低畫質', 2400); }
       }
