@@ -21271,7 +21271,6 @@ function fpbAfter(av) {
   fpbKickStep(dt); fpbKickArms(B);   // 碰球那一下手被球推一下
   const app = FPBODY.app.copy(FPBODY.o);
   camera.position.copy(cam0).add(app); walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
-  FPC.c.value.copy(camera.position); FPC.r.value = FPC.R;   // 鏡頭周圍、眼睛以下 32 cm 內的自己不畫（低頭不會看到肩膀、衣領內側）
   // 接、舉、扣、攔、撲、發球時，自己的兩隻手一定要在畫面裡：手跑出畫面上下緣就把這一格的畫面往那邊轉一點（只畫面；每格 05-walk.js 會照視線重設鏡頭方向）
   let want = 0;
   if ((walk.recv || walk.setQ || walk.ohQ || skill.mode || walk.swing || walk.dive || (walk.air && walk.air.block) || walk.jserve) && B.hand_l && B.hand_r) {
@@ -21287,6 +21286,11 @@ function fpbAfter(av) {
   FPBODY.tilt += (want - FPBODY.tilt) * (1 - Math.exp(-dt * 10));
   if (Math.abs(FPBODY.tilt) > 0.001) camera.rotation.x += FPBODY.tilt;
   camera.updateMatrixWorld(true);
+  // 鏡頭周圍、眼睛以下 32 cm 內的自己不畫（低頭接球不會看到肩膀、衣領內側）
+  //   12-17 使用者「攔網手跟攻擊手都沒有完整 手臂下半部都破圖 且沒有延伸到畫面底部」：手舉起來時肩膀到手肘那段在眼睛下面、離鏡頭不到 32 cm，被挖掉
+  //   → 只在低頭往下看、手沒舉起來時挖（跳起來、舉、扣、攔、跳發都不挖）；照低頭角度慢慢變大，不會一下跳出來
+  const up = walk.air || walk.setQ || walk.ohQ || walk.swing || walk.jserve || skill.mode;
+  FPC.c.value.copy(camera.position); FPC.r.value = up ? 0 : FPC.R * clamp((-camera.rotation.x - 0.15) / 0.25, 0, 1);
 }
 // ---------------------------------------------------------------- 12-17 第二輪：跟球的互動更即時、更真實
 // 使用者 12-17「跟球的互動性要更敏銳以及真實」：本機量（碰球前後每一格量球面到前臂、手掌的距離）
@@ -21371,7 +21375,7 @@ function fpbKickArms(B) {
 }
 // ---------------------------------------------------------------- 12-17 第三輪：低頭不穿幫
 // 使用者 12-17「下手會有一點穿模看到自己的頭跟身體」：接球低頭時肩膀、衣領只離鏡頭 12～18 cm，近看衣領開口、肩膀內側都露出來
-//   → 第一人稱畫自己時，鏡頭周圍、眼睛以下 FPC.r 內的自己身體不畫（遊戲常見的做法）；手舉到頭上（舉、扣、攔）在眼睛以上不受影響，接球的前臂在範圍外
+//   → 第一人稱畫自己時，鏡頭周圍、眼睛以下 FPC.r 內的自己身體不畫（遊戲常見的做法）；只在低頭、手沒舉起來時開（見 fpbAfter 最後）
 //   做法：自己的材質複製一份、著色器加一行「離鏡頭太近就不畫」，只有第一人稱畫自己時換上（別人、第三人稱都不受影響）
 const FPC = { c: { value: new THREE.Vector3() }, r: { value: 0 }, R: 0.32 };
 function fpcMat(m) {
