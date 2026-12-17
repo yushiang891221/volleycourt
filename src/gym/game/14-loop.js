@@ -170,7 +170,10 @@ const PROBE = { k: '', i: 0, t0: 0, last: 0, n: 0, ms: 0, wk: 0, slow: 0, res: [
     this.k = '';
     const txt = this.res.map(([k, f, w, s]) => `${this.NAME[k]} ${Math.round(1000 / f)} 格（每格 ${f} ms、遊戲 ${w}、卡 ${s}%）`).join('\n');
     toast('效能分段：\n' + txt, 20000); try { $('toast').style.whiteSpace = 'pre-line'; } catch (e) { /* ignore */ }
-    try { globalThis.errReport?.note('game', '效能分段', { r: this.res, lod: typeof realLodMode === 'function' ? realLodMode() : -1, n: VM.on ? (VM.team?.[0]?.length || 0) + (VM.team?.[1]?.length || 0) : 0, map: typeof MAPX !== 'undefined' ? MAPX.kind || '' : '', q: typeof quality === 'string' ? quality : '', lite: gameLite, pr: +renderer.getPixelRatio().toFixed(2), w: innerWidth, h: innerHeight }); } catch (e) { /* ignore */ }
+    const info = { r: this.res, lod: typeof realLodMode === 'function' ? realLodMode() : -1, n: VM.on ? (VM.team?.[0]?.length || 0) + (VM.team?.[1]?.length || 0) : 0, map: typeof MAPX !== 'undefined' ? MAPX.kind || '' : '', q: typeof quality === 'string' ? quality : '', lite: gameLite, pr: +renderer.getPixelRatio().toFixed(2), w: innerWidth, h: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent.replace(/^.*?\(/, '').slice(0, 90) };
+    /* 12-17 測試站自己的 /api/log 沒有資料庫金鑰（測試站的回報從來沒存進去）→ 測試站直接送到正式站的回報接口（接口本來就收 pages.dev 來的、env 記成 test） */
+    if (/\.pages\.dev$/.test(location.hostname)) { try { fetch('https://playone.fyi/api/log', { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ver: 'test-probe', dev: BIG_TOUCH ? 'pad' : 'phone', env: 'test', items: [{ kind: 'game', msg: '效能分段', stack: '', page: 'gym', n: 1, ctx: info }] }) }).catch(() => {}); } catch (e) { /* ignore */ } }
+    else try { globalThis.errReport?.note('game', '效能分段', info); } catch (e) { /* ignore */ }
   },
   step(now) {
     const dt = now - this.last; this.last = now;
