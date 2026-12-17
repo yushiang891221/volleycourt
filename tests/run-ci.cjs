@@ -11,8 +11,8 @@ const LIST = [
   'verify-gym-build', 'verify-headless', 'verify-fp-arms', 'verify-sw-code-cache',
   // 動作：真的讓角色做撲救／接球／舉球／攔網／扣球，量頭和手（無畫面 Chrome，約 15 秒）
   'verify-move-poses',
-  // 第一人稱看不穿自己的身體：三種穿搭 × 所有動作 × 往上下看，量看到身體裡面幾 %（無畫面 Chrome，約 2 分鐘；每個檢查上限 4 分鐘）
-  'verify-fp-clip',
+  // 第一人稱看不穿身體 verify-fp-clip 不放這裡（使用者 12-17「這部分的檢查讓你直接檢查」：GitHub 沒顯示卡，畫 3D 要 4 分多、整輪從 3 分變 7 分）
+  //   → 角色線改到 11-z-fp-body.js、avatar-real.js、動作（act.json）、球衣／配件時，自己在本機跑 node tests/verify-fp-clip.cjs（約 1.5 分鐘）
   // 介面：無畫面 Chrome 開新手教學面板、按鍵說明、窄畫面，量位置和大小（約 3 秒；12-17 改成 Linux 也找得到瀏覽器）
   'verify-controls-ui',
   // 比賽、AI、規則
@@ -38,8 +38,8 @@ const LIST = [
   'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db',
 ];
 
-// 要跑比較久的檢查（毫秒）：第一人稱破圖檢查本機約 2 分鐘，GitHub 機器慢一倍以上（12-17 4 分鐘上限曾不夠）
-const SLOW = { 'verify-fp-clip': 420000 };
+// 要跑比較久的檢查（毫秒）：{ 檢查名: 上限 }；GitHub 機器比本機慢一倍以上
+const SLOW = {};
 const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 // 12-17 晚 卡住修正（總機：verify-fp-clip 讓整輪跑到快 9 分鐘沒跑完、看不出卡在哪）：
 //   以前用 spawnSync＋timeout：時間到只殺檢查本身，它開的無畫面 Chrome 還握著輸出管線 → spawnSync 一直等，整輪卡到 GitHub 15 分鐘砍掉。
