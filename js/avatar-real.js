@@ -1852,6 +1852,19 @@ export function driveReal(av, dt) {
       if (!face && fw < 0.02) R.faceLast = null;
     }
   }
+  // 4a2b. 扣球的輔助手（沒扣球那隻）：手掌朝下、手背朝上，手指順著手臂指向前方（12-17 使用者「打攻擊的輔助手擺法錯誤是手掌向下手背向上然後指向前方」；以前掌心朝側邊像手刀）
+  //   手臂往前抬起來才套（手垂下來、收到腰就照姿勢本身）；左撇子換另一隻
+  { const aw = R.auxW = (R.auxW || 0) + ((tk === 'spike' ? 1 : 0) - (R.auxW || 0)) * Math.min(1, dt * 14);
+    if (aw > 0.01) { const sd = av.left ? 'r' : 'l', hb = B['hand_' + sd];
+      const f = wpos(hb).sub(wpos(B['lowerarm_' + sd])).normalize(), k = aw * Math.max(0, Math.min(1, (f.y + 0.2) / 0.4));
+      const nt = V(0, -1, 0).addScaledVector(f, f.y);   // 往下的方向扣掉手臂那個分量＝跟手臂垂直、盡量朝下
+      if (k > 0.01 && nt.lengthSq() > 0.04) { nt.normalize();
+        const Rr = T.handRest[sd], mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, nt, new THREE.Vector3().crossVectors(f, nt));
+        const want = new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose()));
+        setWorldQ(hb, hb.getWorldQuaternion(new THREE.Quaternion()).slerp(want, k));
+      }
+    }
+  }
   // 4a3. 手腕不能折太多（2026-11-25 使用者：揮臂時指球的左手手腕往後折到跟前臂垂直，人體折不到）
   //   手指方向和前臂方向的夾角最多約 35°，超過就把手往前臂方向轉回來（墊球另外套定案手型，不在這裡管）
   if (tk !== 'bump') for (const sd of ['l', 'r']) {

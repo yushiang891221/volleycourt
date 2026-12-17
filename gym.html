@@ -21226,6 +21226,7 @@ function fpbAfter(av) {
   const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (FPBODY.t || now)) / 1000)); FPBODY.t = now;
   if (walk.setQ || walk.ohQ || skill.mode) FPBODY.setT = performance.now();
   if (!FPBODY.act || !walk.setQ) av._fpbLow = false;   // js/avatar-real.js 舉球：低球手跟著球往下（fpbSetTarget 只在舉得到時打開）
+  fpcSwap(av, FPBODY.act); FPC.r.value = 0;
   if (!FPBODY.act) { FPBODY.o.set(0, 0, 0); FPBODY.tilt = 0; FPBODY.fresh = true; FPB_K.p.set(0, 0, 0); FPB_K.v.set(0, 0, 0); return; }
   // 眼睛：頭的關節（脖子上端）往頭頂方向 7.5 cm、往臉的方向 8.5 cm
   const E = FPBODY.e, cam0 = FPBODY.c.copy(camera.position);
@@ -21244,6 +21245,7 @@ function fpbAfter(av) {
   fpbKickStep(dt); fpbKickArms(B);   // 碰球那一下手被球推一下
   const app = FPBODY.app.copy(FPBODY.o);
   camera.position.copy(cam0).add(app); walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
+  FPC.c.value.copy(camera.position); FPC.r.value = FPC.R;   // 鏡頭周圍、眼睛以下 32 cm 內的自己不畫（低頭不會看到肩膀、衣領內側）
   // 接、舉、扣、攔、撲、發球時，自己的兩隻手一定要在畫面裡：手跑出畫面上下緣就把這一格的畫面往那邊轉一點（只畫面；每格 05-walk.js 會照視線重設鏡頭方向）
   let want = 0;
   if ((walk.recv || walk.setQ || walk.ohQ || skill.mode || walk.swing || walk.dive || (walk.air && walk.air.block) || walk.jserve) && B.hand_l && B.hand_r) {
@@ -21341,6 +21343,34 @@ function fpbKickArms(B) {
     up.updateMatrixWorld(true);
   }
 }
+// ---------------------------------------------------------------- 12-17 第三輪：低頭不穿幫
+// 使用者 12-17「下手會有一點穿模看到自己的頭跟身體」：接球低頭時肩膀、衣領只離鏡頭 12～18 cm，近看衣領開口、肩膀內側都露出來
+//   → 第一人稱畫自己時，鏡頭周圍、眼睛以下 FPC.r 內的自己身體不畫（遊戲常見的做法）；手舉到頭上（舉、扣、攔）在眼睛以上不受影響，接球的前臂在範圍外
+//   做法：自己的材質複製一份、著色器加一行「離鏡頭太近就不畫」，只有第一人稱畫自己時換上（別人、第三人稱都不受影響）
+const FPC = { c: { value: new THREE.Vector3() }, r: { value: 0 }, R: 0.32 };
+function fpcMat(m) {
+  const c = m.clone(), ob = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
+  c.onBeforeCompile = (sh, r) => {
+    if (ob) ob.call(m, sh, r);
+    sh.uniforms.uFpcC = FPC.c; sh.uniforms.uFpcR = FPC.r;
+    sh.vertexShader = 'varying vec3 vFpcW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vFpcW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform vec3 uFpcC;\nuniform float uFpcR;\nvarying vec3 vFpcW;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n if (uFpcR > 0.0 && vFpcW.y < uFpcC.y - 0.02 && distance(vFpcW, uFpcC) < uFpcR) discard;');
+  };
+  c.customProgramCacheKey = () => key() + '|fpc';
+  return c;
+}
+// 換上／換回：頭上的東西（臉、頭髮、帽子）本來就藏起來，不用換
+function fpcSwap(av, on) {
+  const R = av.real; if (!R || !R.root || R.fpcOn === on) return; R.fpcOn = on;
+  const head = R.B.head;
+  R.root.parent.traverse((o) => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    for (let p = o.parent; p; p = p.parent) if (p === head) return;
+    if (on) { if (!o.userData.fpcM || o.userData.fpcSrc !== o.material) { o.userData.fpcSrc = o.material; o.userData.fpcM = fpcMat(o.material); } o.material = o.userData.fpcM; }
+    else if (o.userData.fpcSrc) o.material = o.userData.fpcSrc;
+  });
+}
+FPBODY.C = FPC;
 // ---------------------------------------------------------------- 2 對 2 沙排模式：你們（兩個玩家，或你＋AI 隊友）對 AI 隊，先到 7 分（要贏 2 分，最多打到 9 分）
 // 開局的人負責比賽：跑 AI、判界內／OUT／四次觸球、計分，再把比分和 AI 位置廣播給房間裡的人（隊友照常用自己的按鍵打）
 // 判定：球落在哪一邊的場內，那一邊失分；落在界外（OUT）＝最後碰球的那一隊失分；同一隊碰超過 3 次也失分
