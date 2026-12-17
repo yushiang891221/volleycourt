@@ -39,7 +39,7 @@ const server = http.createServer((q, r) => {
 
 
 // 門檻（佔 320×180 原始畫面的 %；實際量到的數字見檢查輸出）
-const LIM = { outline: 1.5, inside: 1.0, cover: 30 };   // inside：切口已塗自己的顏色，只防大片；GitHub（Linux）比本機多約 1.4 倍（12-17 攔網 0.52 vs 0.38）
+const LIM = { outline: 1.5, inside: 1.0, cover: 30, insideDown: 2, seeSelf: 3 };   // 12-18 往下看看得到自己的身體（使用者「還是想看到身體」）：往下看時裡面那一面上限 insideDown（本機最多 0.95）、站著往下看自己至少 seeSelf（本機最少 5.29）   // inside：切口已塗自己的顏色，只防大片；GitHub（Linux）比本機多約 1.4 倍（12-17 攔網 0.52 vs 0.38）
 
 const PAGE = String.raw`(async () => {
   const sl = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -47,6 +47,7 @@ const PAGE = String.raw`(async () => {
   for (let i = 0; i < 240 && !ready(); i++) await sl(500);
   if (!ready()) return { err: '120 秒內練習模式的角色沒載好（__gym.TP.av.real）' };
   if (!window.__fpb || !window.__fpb.C || !window.__fpb.C.dbg) return { err: '遊戲沒有第一人稱分色開關（__fpb.C.dbg）：這個版本不能量' };
+  for (let i = 0; i < 20; i++) { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('開始自由練習')); if (b) { b.click(); break; } await sl(250); }   // 先關練習選單，跟真的玩一樣
   await sl(2000);
   const g = window.__gym, walk = g.walk, T = g.THREE, F = { q: [], t: performance.now() }, C = window.__fpb.C;
   performance.now = () => F.t; window.requestAnimationFrame = (cb) => { F.q.push(cb); return F.q.length; };
@@ -144,6 +145,9 @@ const PAGE = String.raw`(async () => {
     };
     const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
     await send('Runtime.enable'); await send('Page.enable');
+    // 12-18 以前視窗 640×360 時網頁可視高度只剩約 265，遊戲畫面是空的 → 身體根本沒畫，往下看的數字一直是 0（量了個空）
+    //   → 版面固定 1280×720、像素比 0.5（實際畫 640×360 個點，CPU 不會變重）
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 0.5, mobile: false });
     await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/gym.html?site=bs-shenjing&practice=1&dev&debug&fpb=1` });
     const r = await send('Runtime.evaluate', { expression: PAGE.replace('__NLOOK__', String(+process.env.FPCLIP_LOOKS || 3)), awaitPromise: true, returnByValue: true, timeout: 900000 });
     if (r.result?.exceptionDetails) throw new Error('網頁裡的量測程式出錯：' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text));
@@ -162,16 +166,18 @@ const PAGE = String.raw`(async () => {
     if (k === '__tp') continue;
     for (const [G, R, B, pitch, lid, act, vis, fov] of rows) {
       if (!act || !vis) { fails.push(`${k}：量的時候第一人稱身體沒開（act=${act} 看得到=${vis} fov=${fov}）`); continue; }
-      const w = worst[k] || (worst[k] = { g: 0, r: 0, b: 0, n: 0 }); w.n++;
-      w.b = Math.max(w.b, B); if (pitch > -0.3) { w.r = Math.max(w.r, R); w.g = Math.max(w.g, G + R); }
+      const w = worst[k] || (worst[k] = { g: 0, r: 0, b: 0, n: 0, rd: 0, gd: 99 }); w.n++;
+      w.b = Math.max(w.b, B); if (pitch > -0.3) { w.r = Math.max(w.r, R); w.g = Math.max(w.g, G + R); } else { w.rd = Math.max(w.rd, R); w.gd = Math.min(w.gd, G); }
       if (B > LIM.outline) fails.push(`${k}：描邊（深色殼）佔 ${f(B)} %（上限 ${LIM.outline}）`);
       if (pitch > -0.3 && R > LIM.inside) fails.push(`${k}：往前看時看到裡面那一面 ${f(R)} %（上限 ${LIM.inside}）`);
       if (pitch > -0.3 && G + R > LIM.cover) fails.push(`${k}：往前看時自己佔畫面 ${f(G + R)} %（上限 ${LIM.cover}）`);
+      if (pitch <= -0.3 && R > LIM.insideDown) fails.push(`${k}：往下看時看到裡面那一面 ${f(R)} %（上限 ${LIM.insideDown}；長袖往下看那片平的橘色就是這種）`);
+      if (k.includes('站著看') && pitch <= -1.05 && G < LIM.seeSelf) fails.push(`${k}：站著往下看只看得到自己 ${f(G)} %（至少 ${LIM.seeSelf}：往下看要看得到胸口、腿、腳）`);
       if (lid < 1) fails.push(`${k}：第一人稱時球衣沒有補底`);
     }
   }
   if (process.env.FPCLIP_DUMP) for (const [k, rows] of Object.entries(res)) if (k.includes(process.env.FPCLIP_DUMP)) console.log(k, JSON.stringify(rows));   // 除錯：印出某幾種情況每一格的原始數字
-  for (const [k, w] of Object.entries(worst)) console.log(`${k}（${w.n} 格）：描邊最多 ${f(w.b)} %、往前看時裡面最多 ${f(w.r)} %、自己最多 ${f(w.g)} %`);
+  for (const [k, w] of Object.entries(worst)) console.log(`${k}（${w.n} 格）：描邊最多 ${f(w.b)} %、往前看時裡面最多 ${f(w.r)} %、自己最多 ${f(w.g)} %` + (w.gd < 99 ? `、往下看時裡面最多 ${f(w.rd)} %、看得到自己最少 ${f(w.gd)} %` : ''));
   const tp = res.__tp; if (!tp || tp.fpcMat || tp.lid || tp.fpcOn) fails.push(`切回第三人稱沒有換回原本的樣子：${JSON.stringify(tp)}`);
   if (Object.keys(worst).length < (+process.env.FPCLIP_LOOKS || 3) * 15) fails.push(`量到的情況太少（${Object.keys(worst).length}），有動作沒做出來`);
   if (errs.length) fails.push(`網頁有程式錯誤 ${errs.length} 個：${[...new Set(errs)].slice(0, 3).join('｜')}`);
