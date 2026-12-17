@@ -45,6 +45,10 @@
     };
     const st = document.createElement('style');
     st.textContent = '.tap-on{scale:.93;filter:brightness(1.22);outline:3px solid rgba(255,255,255,.92)!important;outline-offset:2px;transition-duration:0s!important}';
+    /* 12-18 使用者截圖「常常手機版會按到有放大鏡出現」：iPhone 長按到可以選的字（按鍵上的字、面板文字）會跳出選字放大鏡 →
+       觸控裝置上整頁不能選字、不跳長按選單（打字的地方照常可以選） */
+    st.textContent += 'html.m-touch *:not(input):not(textarea):not([contenteditable]):not([contenteditable] *){-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}';
+    document.addEventListener('selectstart', (e) => { const t = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement; if (!t || !t.closest('input, textarea, [contenteditable]')) e.preventDefault(); }, true);
     document.head.appendChild(st);
     const SEL = 'button, [role=button], a[href], summary, select, label, input[type=checkbox], input[type=radio]';
     addEventListener('pointerdown', (e) => {

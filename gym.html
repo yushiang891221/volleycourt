@@ -20012,7 +20012,7 @@ function vbFramePitch(p, dh, kind) {
   const ang = Math.atan2(p.y - camera.position.y, Math.max(0.6, dh)), tH = Math.tan((camera.fov * Math.PI) / 360);
   const k = LENS.k, a2 = camera.aspect * camera.aspect + 1, at = (yo) => Math.atan(yo * (1 + (k * yo * yo) / a2) / (1 + k) * tH);   // 畫面上（廣角鏡頭收邊後）中線往上 yo 成 → 鏡頭要差幾度
   const off = at({ atk: 0.45, recv: 0.25, set: 0.15 }[kind]) * clamp(ang / 0.5, 0, 1);   // 球要在畫面中線往上幾成的位置（球比眼睛低就照舊看球，不會低頭看地板）
-  const keepFwd = at(FPBODY.act && kind === 'recv' ? 0.95 : 0.62), keepBall = ang - at(0.8);   // 地平線最多到下半部六成；球最多到上緣八成   /* 12-17 第一人稱畫自己的身體：接球的手在腰前面，可以再低頭一點才看得到自己的前臂 */
+  const keepFwd = at(FPBODY.act && kind === 'recv' ? (PHONE_VIEW ? 0.72 : 0.95) : 0.62)   /* 12-18 使用者（手機截圖）「為了看手這樣的角度太低了」→ 手機接球少低頭（0.95→0.72），球靠近時視角本來就會放寬 15 度（phoneWideWant），前臂照樣在畫面下半部 */, keepBall = ang - at(0.8);   // 地平線最多到下半部六成；球最多到上緣八成   /* 12-17 第一人稱畫自己的身體：接球的手在腰前面，可以再低頭一點才看得到自己的前臂 */
   return clamp(Math.max(keepBall, Math.min(ang - off, keepFwd)), -0.8, 0.9);
 }
 // ---- 陪練舉球員：站在網前舉球區；球飛到他附近就跑過去舉，攻擊點挑離你最近的（前舉、快攻、後舉）
