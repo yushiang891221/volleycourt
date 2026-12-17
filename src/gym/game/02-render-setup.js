@@ -267,14 +267,17 @@ function applyGameLite() {
   resize();
 }
 // 12-17 使用者「做三段」：人物簡化（js/avatar-real.js setRealLod）只在測試站有切換鍵「簡化 關／遠處／全部」（存在這台裝置，網址 ?lod=0／1／2 也可以），
-//   放在「特效」鍵下面；正式站先固定「關」，使用者比過再決定。只影響手機／平板畫面
+//   放在「特效」鍵下面。只影響手機／平板畫面（電腦不下載減面工具）
+//   12-17 使用者用「全部」打 AI 局：「fps 有穩定在 37~45 左右、偶爾可以到 55」「這版檢查了沒問題的話可以先上」→ 正式站手機、平板預設「全部」；測試站預設也改「全部」
 (function lodToggleInit() {
-  let test = false, v = 0;
+  let test = false, v = 2;
   try {
     test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     const u = new URLSearchParams(location.search).get('lod') ?? localStorage.getItem('vbLod'); if (/^[012]$/.test(u || '')) v = +u;
   } catch (e) { /* 沒有 localStorage 就用預設 */ }
-  if (!test || typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
+  if (!(PHONE_VIEW || BIG_TOUCH)) return;
+  if (!test) { setRealLod(2); return; }
+  if (typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
   setRealLod(v);
   const make = () => {
     const el = document.createElement('button'); el.type = 'button';
