@@ -18188,6 +18188,33 @@ function vbHaloTex() {   // 光圈：一圈實心色環＋外面一點柔光，�
   for (const [s, a] of [[0, 0.2], [0.58, 0.3], [0.63, 1], [0.86, 1], [0.92, 0.45], [1, 0]]) g.addColorStop(s, `rgba(255,255,255,${a})`);
   x.fillStyle = g; x.fillRect(0, 0, 128, 128); TRAIL.halo = new THREE.CanvasTexture(c); return TRAIL.halo;
 }
+// ---- 12-17 使用者「球的優先級是不是應該要最高、不應該被遮住」：球、地上的落點圈、光圈、光帶被網子／身體擋住的那一段，畫淡淡一層（只畫被擋住的地方：GreaterDepth）。
+//   不直接蓋在最上面：前後關係（球在網子前還是後）照樣看得出來。體力圈不做（12-17 使用者嫌隊友的體力圈蓋到自己）
+const XRAY = { op: 0.4, ballGeo: null, ballMat: null };
+function vbXray(obj, op = XRAY.op) {
+  if (!obj || obj.userData.xray) return obj && obj.userData.xray;
+  const mat = obj.material.clone(); mat.depthFunc = THREE.GreaterDepth; mat.depthWrite = false; mat.transparent = true; mat.opacity = (obj.material.opacity ?? 1) * op;
+  const g = obj.isSprite ? new THREE.Sprite(mat) : new THREE.Mesh(obj.geometry, mat);
+  g.renderOrder = 40; g.frustumCulled = false; g.raycast = () => {}; g.userData.noPick = true; g.userData.op = op;
+  g.onBeforeRender = function () { if (obj.isSprite) this.matrixWorld.copy(obj.matrixWorld);   /* 光圈每格在畫之前才對到球（vbHaloSprite），照它畫完的位置 */ this.material.opacity = (obj.material.opacity ?? 1) * this.userData.op; };
+  obj.add(g); obj.userData.xray = g; return g;
+}
+function vbXrayDrop(obj) { const g = obj && obj.userData.xray; if (g) { g.material.dispose(); obj.userData.xray = null; } }
+function vbXrayBallMat() { if (!XRAY.ballGeo) { XRAY.ballGeo = new THREE.SphereGeometry(BALL_R * BALL_VIS * 1.03, 24, 16); XRAY.ballMat = new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.5, depthWrite: false, depthFunc: THREE.GreaterDepth, toneMapped: false, fog: false }); } return XRAY.ballMat; }
+// 球本身：被擋住的地方畫一層淡白色的球形（每格看球有沒有在飛：放在地上、拿在手上的球不畫）
+function vbXrayBalls() {
+  vbXrayBallMat();
+  for (const b of balls) {
+    const m = b.m; if (!m) continue;
+    let g = m.userData.xrayBall;
+    if (!g) {
+      g = m.userData.xrayBall = new THREE.Mesh(XRAY.ballGeo, XRAY.ballMat); g.renderOrder = 40; g.frustumCulled = false; g.raycast = () => {}; g.userData.noPick = true; g.matrixAutoUpdate = false;
+      g.onBeforeRender = function () { const u = m.userData; if (u.drawAt && u.drawF === frameNo) { const k = u.drawK || 1; this.matrixWorld.makeScale(k, k, k).setPosition(u.drawAt); } };   /* 球畫在哪（貼地抬高、拉到手上、連線平滑）就跟到哪 */
+      m.add(g);
+    }
+    g.visible = !RP.on && m.position.y > BALL_R + 0.06 && b.v && b.v.lengthSq() > 1 && !(b.rest > 0.05);
+  }
+}
 function vbHaloSprite(col) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: vbHaloTex(), color: col, transparent: true, depthWrite: false, toneMapped: false }));
   sp.renderOrder = 13; sp.visible = false; sp.userData.noPick = true; scene.add(sp);
@@ -18212,17 +18239,19 @@ function vbTrailStart(b, q) {
   const col = vbTrailColor(q);
   TRAIL.list.push({ b, col, pts: [{ p: vbTrailAt(b.m.position), t: now }], live: true, fade: 1, rate: 2, t0: now, glow: vbTrailMesh(), core: vbTrailMesh(true), halo: vbHaloSprite(col) });
   TRAIL.list[TRAIL.list.length - 1].halo.userData.ballMesh = b.m;
+  { const T = TRAIL.list[TRAIL.list.length - 1]; vbXray(T.glow, 0.35); vbXray(T.core, 0.35); vbXray(T.halo, 0.45); }   /* 被擋住的那一段淡淡畫出來 */
   while (TRAIL.list.length > 12) vbTrailDrop(TRAIL.list[0]);
 }
 function vbTrailEnd(T, rate) { if (T.live) { T.live = false; T.rate = rate; } }
 function vbTrailDrop(T) {
-  for (const m of [T.glow, T.core]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
-  scene.remove(T.halo); T.halo.material.dispose();
+  for (const m of [T.glow, T.core]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); vbXrayDrop(m); }
+  scene.remove(T.halo); T.halo.material.dispose(); vbXrayDrop(T.halo);
   const i = TRAIL.list.indexOf(T); if (i >= 0) TRAIL.list.splice(i, 1);
 }
 function vbTrailClear() { while (TRAIL.list.length) vbTrailDrop(TRAIL.list[0]); }
 // 每一幀：跟著球加點、判斷該不該收尾、重算面向鏡頭的彩帶
 function vbTrailStep(dt) {
+  vbXrayBalls();   /* 球被擋住的地方畫淡淡一層 */
   if (!TRAIL.list.length) return;
   const now = performance.now();
   for (const T of TRAIL.list.slice()) {
@@ -18315,7 +18344,7 @@ function vbWarmFx() {
   for (const m of [glow, core]) { m.geometry.setDrawRange(0, 6); }
   for (const m of [glow, core, halo]) { m.position.copy(far); m.visible = true; show.push(m); WARM.keep.push(m); }
   vbRingsMake(); for (const m of [VB.ringLand, VB.ringSet, VB.ringPass]) { m.visible = true; show.push(m); }   // 地上的圈、發亮的球（以前另外同步編譯，而且編的是直接畫到螢幕的畫法，用不到）
-  const ballW = [ballHot, ballMat].map((mt) => { const b = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 12, 8), mt); b.position.copy(far); scene.add(b); show.push(b); WARM.keep.push(b); return b; });   // 12-15：一般的球也要（開賽前場上常常沒有球，第一顆球出來那格才編譯＋第一次畫）
+  const ballW = [ballHot, ballMat, vbXrayBallMat()].map((mt) => { const b = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 12, 8), mt); b.position.copy(far); scene.add(b); show.push(b); WARM.keep.push(b); return b; });   // 12-15：一般的球也要（開賽前場上常常沒有球，第一顆球出來那格才編譯＋第一次畫）
   { const P = vbManualSetPathMake(); P.g.visible = true; show.push(P.g); }   // 按住 Q／E 時的舉球路線、落點圈（done 會再藏起來，之後照常由舉球開關）
   try { if (SFX.on) { if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)(); sfxBus(SFX.ctx); if (!SFX.recLoading) sfxLoad(); } } catch (e) { /* 不支援就安靜 */ }   // 擊球聲的球館殘響：第一次碰球才算要 0.1 秒（每一種碰球的第一下都會頓）
   vbBurst(far, '#FFFFFF', 2, 0);   // 光點：0.38 秒後自己收掉（同一種畫法的材質之後都共用）
@@ -19808,6 +19837,7 @@ function vbManualSetPathMake() {
   const ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })); ring.renderOrder = 6;
   // 沒對準時地上的落點
   const floor = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 48), new THREE.MeshBasicMaterial({ color: '#E9CE8A', transparent: true, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); floor.rotation.x = -Math.PI / 2;
+  vbXray(floor, 0.5);   /* 舉球落點圈被擋住的那一段淡淡畫出來（路線是自訂著色器，複製後淡出跟不上，不做） */
   const g = new THREE.Group(); g.add(ribbon, ring, floor); g.visible = false; g.traverse((o) => { o.userData.noPick = true; }); scene.add(g);
   return (VB.setPath = { g, N, ribbon, ring, floor, v: new THREE.Vector3(), mix: 0, fade: 0, on: false, t: 0, gold: new THREE.Color('#E9CE8A'), mint: new THREE.Color('#4FEBA6') });
 }
@@ -20205,7 +20235,8 @@ function vbRingsMake() {
   if (VB.ringLand) return;
   const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
   VB.ringLand = mk(0.28, 0.36, '#FFFFFF'); VB.ringSet = mk(0.42, 0.52, '#F2B705'); VB.ringPass = mk(0.36, 0.46, '#3E9BFF');
-  const hot = VB.ringHot = mk(0.1, 0.22, '#E5484D'); scene.remove(hot); hot.rotation.x = 0; hot.visible = true; VB.ringLand.add(hot);   // 快球：白圈中間加紅圈（12-15：整圈紅色在橘紅色球場上看不到）
+  const hot = VB.ringHot = mk(0.1, 0.22, '#E5484D'); scene.remove(hot); hot.rotation.x = 0; hot.visible = true; VB.ringLand.add(hot);
+  for (const m of [VB.ringLand, VB.ringSet, VB.ringPass, hot]) vbXray(m, 0.5);   /* 被人、網子擋住的那一段淡淡畫出來 */   // 快球：白圈中間加紅圈（12-15：整圈紅色在橘紅色球場上看不到）
 }
 function vbRings() {
   if (!VB.ringLand) vbRingsMake();
