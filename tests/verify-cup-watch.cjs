@@ -84,7 +84,8 @@ const root = path.resolve(__dirname, '..');
   assert(rd('05-walk.js').includes('if (CW.on) { cwStep(dt); return; }'), '觀眾每一格只轉頭，不走路、不碰球');
   const seatsSrc = cw.slice(cw.indexOf('function cwSeats()'), cw.indexOf('function cwSit('));
   for (const kind of ['beach', 'arena']) {
-    const list = new Function('MAPX', seatsSrc + '; return cwSeats();')({ kind });
+    const AR = rd('03-z-map-arena.js').match(/const ARENA_X = ([\d.]+), ARENA_Z = ([\d.]+)/).slice(1).map(Number);   // 體育館座位照場邊擋板算
+    const list = new Function('MAPX', 'ARENA_X', 'ARENA_Z', seatsSrc + '; return cwSeats();')({ kind }, ...AR);
     assert.equal(list.length, 3, kind + ' 有 3 個位子');
     for (const [name, x, eye, z, fov] of list) assert(name && Math.hypot(x, z) > 14 && eye > 2 && fov >= 30 && fov <= 70, kind + ' 位子在看台上：' + name);
   }

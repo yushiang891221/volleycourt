@@ -2,7 +2,7 @@
 // 跟沙灘同一套做法（03-z-map-scene.js）：球館資料照舊，只藏起來換景；球沒有牆、沒有天花板（BALL_OPEN.on），落地照室內彈（BALL_OPEN.sand＝false）。
 // 省效能：看台、觀眾、屋頂都不吃場上的燈——亮度直接算進顏色（離球場越遠越暗），整個場景不到 20 次繪製；觀眾是一排一排的貼圖，不是一個一個的人。
 const ARENA = { mat: null, mirror: null, lampMirror: null, board: null, ribbon: null, roof: null, key: '', t: 0 };
-const ARENA_X = 23.5, ARENA_Z = 18.5, ARENA_R = 5;   // 場邊擋板的位置（半長、半寬、轉角半徑）：端線外 14.5 m、邊線外 14 m（2026-12-14 使用者：原本 10 m「再遠一點」→ 17 m「太遠了，回來一點點」）
+const ARENA_X = 22, ARENA_Z = 17, ARENA_R = 5;   // 場邊擋板的位置（半長、半寬、轉角半徑）：端線外 13 m、邊線外 12.5 m（2026-12-14 使用者：原本 10 m「再遠一點」→ 17 m「太遠了，回來一點點」→ 14.5／14 m；12-18「觀眾席可以離球場再近一點點嗎 一點點就好」→ 各近 1.5 m）
 const ARENA_HIDE = new Set(['water', 'clock', 'plant', 'camera', 'speaker', 'bins']);   // 掛牆上的、走道上的擺設收起來；計分板、長椅、球車留著
 const ARENA_C = { navy: '#0E1A33', red: '#E4532B', teal: '#17B3A3', sun: '#FFC53A', cream: '#FFF4DF' };
 // 人走得到擋板前面（轉角是圓的）

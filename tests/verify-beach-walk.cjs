@@ -19,6 +19,6 @@ assert(Math.abs(go(-20.5, -5, 0, -1)[1] + 11.9) > 1.4, '救生員塔會擋');
 console.log('PASS 沙灘：真人走到水邊、小屋前都不會被隱形牆擋；看台、救生員塔、板凳、球網會擋；室內照舊');
 // 大型體育館（12-14）：沒有舊球館的牆，走到場邊擋板前面才停；轉角是圓的
 const ar = read('03-z-map-arena.js'); vm.runInContext(cut(ar, 'const ARENA_X', 'const ARENA_HIDE') + cut(ar, 'function arenaClamp(', 'const ARENA_SEGS'), c); c.BALL_OPEN.sand = false;
-near(go(8, 0, 1, 0)[0], 23.05, '大館 +x 走到擋板前'); near(go(5, 0, 0, 1)[1], 18.05, '大館 +z 走到擋板前'); near(go(5, 0, 0, -1)[1], -18.05, '大館 -z 走到擋板前');
-{ const [x, z] = go(10, 8, 1, 1); assert(Math.hypot(x - 18.5, z - 13.5) < 4.9 && x > 19.5, '轉角不會走進看台：' + [x, z]); }
+near(go(8, 0, 1, 0)[0], 21.55, '大館 +x 走到擋板前'); near(go(5, 0, 0, 1)[1], 16.55, '大館 +z 走到擋板前'); near(go(5, 0, 0, -1)[1], -16.55, '大館 -z 走到擋板前');
+{ const [x, z] = go(10, 8, 1, 1); assert(Math.hypot(x - 17, z - 12) < 4.9 && x > 18, '轉角不會走進看台：' + [x, z]); }
 console.log('PASS 大型體育館：走到場邊擋板才停，沒有隱形牆');
