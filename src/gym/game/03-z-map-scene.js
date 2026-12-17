@@ -85,7 +85,7 @@ function mapNormalFrom(h, N, k) {   // 高度 → 法線貼圖
     const dx = (h[y * N + ((i + 1) % N)] - h[y * N + ((i - 1 + N) % N)]) * k, dy = (h[((y + 1) % N) * N + i] - h[((y - 1 + N) % N) * N + i]) * k, l = Math.hypot(dx, dy, 1), o = (y * N + i) * 4;
     d[o] = (-dx / l * 0.5 + 0.5) * 255; d[o + 1] = (dy / l * 0.5 + 0.5) * 255; d[o + 2] = (1 / l * 0.5 + 0.5) * 255; d[o + 3] = 255;
   }
-  x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t;
+  x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = Math.min(PHONE_VIEW ? 4 : 8, renderer.capabilities.getMaxAnisotropy());   /* 12-17 手機 4（見 mapSandTex） */ return t;
 }
 // 沙子：細顆粒＋風吹的小波紋＋一點貝殼碎屑；一張 2.5 m
 function mapSandTex() {
@@ -98,7 +98,9 @@ function mapSandTex() {
     d[i * 4] = Math.min(255, cr * k); d[i * 4 + 1] = Math.min(255, cg * k); d[i * 4 + 2] = Math.min(255, cb * k); d[i * 4 + 3] = 255;
   }
   c.putImageData(img, 0, 0);
-  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  /* 12-17 使用者「降熱度又提升 FPS」：手機沙灘 6 對 6 清晰度降到 1.0 還是每秒約 30 格、體育館 1.4 就滿 60 → 沙灘多的是沙地：每個點讀約 18 次高度圖（坑影＋起伏），而且都是斜看加強銳利（各向異性）的讀法、沙地占畫面約 1/3。
+     手機把斜看銳利度降一半：沙面、沙面法線 8 → 4，高度圖 4 → 2（本機逐點比對：最多差 14／255，差超過 6 的像素 0.03%）。坑影次數不再減（減到 3 次坑邊看得出來） */
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = Math.min(PHONE_VIEW ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
   return { map, nor: mapNormalFrom(h, N, 14) };
 }
 // 海浪：整數頻率的正弦波疊起來（才能無縫重複）
@@ -329,7 +331,7 @@ function hfInit() {
   for (let i = 0; i < W * H; i++) HF.u8[i] = hfEnc(A[i]);
   const t = new THREE.DataTexture(HF.u8, W, H, THREE.RedFormat, THREE.UnsignedByteType);
   t.unpackAlignment = 1; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
-  t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
+  t.anisotropy = Math.min(PHONE_VIEW ? 2 : 4, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
   HF.tex = t;
 }
 // 高度圖外面整片沙灘：一張 12.8 m 見方、可以無縫重複鋪的踩痕圖（跟上面同一種坑）
@@ -347,7 +349,7 @@ function hfTileTex() {
   const u8 = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) u8[i] = hfEnc(T[i]);
   const t = new THREE.DataTexture(u8, N, N, THREE.RedFormat, THREE.UnsignedByteType);
   t.unpackAlignment = 1; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
-  t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
+  t.anisotropy = Math.min(PHONE_VIEW ? 2 : 4, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
   return t;
 }
 // 每一格：慢慢吹平一小段（每 3 格處理 18 列，約 2 秒一輪、兩分鐘左右淡一半），改過的範圍上傳到顯示卡（只傳那一塊）

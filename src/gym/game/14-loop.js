@@ -128,16 +128,21 @@ function matchPerfEnd() {
   const M = MATCH_PERF; M.on = false;
   if (M.ms < 30000) return;   /* 不到 30 秒（馬上離開、練習一下）不算 */
   const fps = M.frames / (M.ms / 1000), bad = fps < 40 || M.n250 >= 2 || M.gapN >= 3 || M.load > 25000;
-  if (!bad && Math.random() >= 0.1) return;
+  /* 12-17 使用者「你不能直接幫我測試嗎」：測試站的手機每場都送（不抽樣、不用按測效能），直接送到正式站的回報接口（測試站自己的沒存）；多記地圖、人數 */
+  const testSite = /\.pages\.dev$/.test(location.hostname);
+  if (!bad && !testSite && Math.random() >= 0.1) return;
   const real = [...(VM.team?.[0] || []), ...(VM.team?.[1] || [])].filter((id) => !VM.ai?.has(id)).length;
-  globalThis.errReport?.note('game', '比賽順暢度', {
+  const info = {
     bad: bad ? 1 : 0, min: +(M.ms / 60000).toFixed(1), fps: Math.round(fps), n100: M.n100, n250: M.n250, worst: Math.round(M.worst),
     b: M.b,   /* 每格花幾 ms 的格數：≤20、≤40、≤70、≤150、更久 */
     wk: M.wn ? +(M.wk / M.wn).toFixed(1) : null, m33: Math.round(100 * M.m33 / Math.max(1, M.frames)), undo: perf.undo || 0,   /* 12-17：遊戲自己每格幾 ms；剛好 33 ms 的格占幾 %（高＋wk 小＝手機自己鎖 30）；降畫質沒用退回幾次 */
     gapN: M.gapN, gapMax: Math.round(M.gapMax), load: Math.round(M.load / 100) / 10,   /* 伺服器資料停超過 0.6 秒幾次、最久；開頁到開打幾秒 */
     real, ai: VM.ai?.size || 0, six: VM.six ? 1 : 0, srv: VM.hostId === 'srv' ? 1 : 0, host: VM.host ? 1 : 0, rk: netRanked() ? 1 : 0,
-    phone: PHONE_VIEW ? 1 : 0, q: typeof quality === 'string' ? quality : '', lite: typeof gameLite === 'number' ? gameLite : -1, pr: +renderer.getPixelRatio().toFixed(2)
-  });
+    phone: PHONE_VIEW ? 1 : 0, q: typeof quality === 'string' ? quality : '', lite: typeof gameLite === 'number' ? gameLite : -1, pr: +renderer.getPixelRatio().toFixed(2),
+    map: typeof MAPX !== 'undefined' ? MAPX.kind || 'gym' : '', n: (VM.team?.[0]?.length || 0) + (VM.team?.[1]?.length || 0)
+  };
+  if (testSite) { try { fetch('https://playone.fyi/api/log', { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ver: 'test-perf', dev: BIG_TOUCH ? 'pad' : PHONE_VIEW ? 'phone' : 'pc', env: 'test', items: [{ kind: 'game', msg: '比賽順暢度', stack: '', page: 'gym', n: 1, ctx: info }] }) }).catch(() => {}); } catch (e) { /* ignore */ } }
+  else globalThis.errReport?.note('game', '比賽順暢度', info);
 }
 function tick(now) {
   requestAnimationFrame(tick); now = now || performance.now();
