@@ -68,6 +68,7 @@
       else if(m.k==='pl')return {k:'players',players:apply(pl,'id',m)};
       else if(m.k==='rl')return {k:'rooms',rooms:apply(rl,'no',m)};
       else if(m.k==='notice')showNotice(m.notice);
+      else if(m.k==='maint'){window.VB_MAINT=m.maint||null;dispatchEvent(new Event('vb-maint'));}   /* 12-18 維修時間由伺服器給（js/maint-banner.js 倒數） */
       return m;
     };
     const send=m=>{if(ws?.readyState!==WebSocket.OPEN)return false;ws.send(JSON.stringify(m));return true;};

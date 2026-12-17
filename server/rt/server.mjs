@@ -18,6 +18,7 @@ import { pruneChats, nextChatWeek } from '../shared/chat-week.mjs';
 import { rankView, tierOf, PLACEMENT_GAMES, rankedSpeed } from '../../js/ranks.js';
 import { maskText } from '../../js/profanity.js';   // 12-11 髒話過濾：大廳留言、房名打星號（網頁收到也會再過一次）
 import { createBotLadder } from '../shared/bot-ladder.mjs';
+import { createMaint } from '../shared/maint.mjs';
 import { accessJwtOk } from '../shared/ops-auth.mjs';
 import { SUPABASE_URL } from '../../js/auth-config.js';
 import { keepAlive } from '../shared/heartbeat.mjs';
@@ -129,6 +130,7 @@ function roomJoin(ws, name, id, player, b = false) {
           m.d.rules.bots = bots; if (rk.botRk) m.d.rules.rk = rk.botRk.slice();   // 菜鳥程度（每隊，沒有 AI 帳號的電腦也套）
           rk.started = Date.now();
         }
+        if (!rk && !hosts.get(name)?.running) { const why = maint.roomLock(m.d && m.d.rules); if (why) { console.log('[維修]', name, '不開新的一場', why); cast(set, null, { k: 'm', t: 'srv-maint', d: { why }, f: HOST_ID }); return; } }   // 12-18 維修前打不完：不開（網頁收到 srv-maint 退回等待，不改由房主電腦裁判）
         hosts.get(name)?.stop();   // 每次開賽都用全新的一份比賽，不沿用上一場（或上一次失敗）的殘留
         const h = new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set, { fun: h.fun, ai: [...(h.g?.VM?.ai?.keys?.() || [])], late: h.lateLeft, subbed: h.subbed, forfeit: h.forfeitBy, byId: rk?.byId }); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: h.forfeitBy ? 'forfeit' : 'score-limit', forfeit: h.forfeitBy, sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id), late: [...(h.lateLeft?.keys() || [])], subbed: [...(h.subbed || [])] })); rankedResult(name, rk, d, set, h.lateLeft, h.subbed, h.forfeitBy); } }, (...a) => console.log('[比賽]', name, ...a)); hosts.set(name, h);
         h.owner = me.id;   // 開賽的房主（道具模式的電腦滑倒只收他送的）
@@ -404,6 +406,8 @@ const random = () => crypto.randomBytes(16).toString('hex').toUpperCase();
 // 12-11 使用者「我這隻帳號發的訊息要比較顯眼」：管理員帳號（Supabase 使用者編號，/etc/volleycourt/secrets.env 的 VOLLEY_ADMINS，逗號分隔）
 //   發的大廳留言帶 gm:1，網頁畫成顯眼樣式；看的是驗證過的帳號（不是暱稱），別人改一樣的暱稱也冒充不了
 const ADMINS = new Set(String(process.env.VOLLEY_ADMINS || '').split(',').map(s => s.trim()).filter(Boolean));
+// 12-18 維修鎖：/etc/volleycourt/maint.json {"at":"…+08:00"}（每 15 秒重讀；時間過了自動失效）。積分賽前 20 分鐘停、自訂房照設定算打不打得完；大廳倒數跟著伺服器的時間
+const maint = createMaint({ onChange: m => { console.log('[維修]', JSON.stringify(m)); L.cast({ k: 'maint', maint: m }); } });
 const hash = (salt, password) => crypto.createHash('sha256').update(salt + ':' + password).digest('hex');
 const L = {
   data: (() => { try { return JSON.parse(fs.readFileSync(DATA, 'utf8')); } catch (_) { return { next: 101, rooms: [], chats: [] }; } })(),
@@ -510,6 +514,7 @@ const L = {
     this.socks.add(ws); this.expire(); this.freshWeek();
     this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1 });   // dm:1＝支援好友私訊通知（dm-ping），舊版沒有、網頁就不送
     if (this.data.notice && Date.now() - this.data.notice.at < 180e3) this.send(ws, { k: 'notice', notice: this.data.notice });   // 12-11 3 分鐘內的公告補給剛連上的人
+    { const mi = maint.info(); if (mi) this.send(ws, { k: 'maint', maint: mi }); }   // 12-18 維修倒數（大廳右上）
     ws.on('message', (raw, binary) => { const s = raw.toString(); if (s === 'ping') { ws.send('pong'); return; } this.message(ws, binary ? null : s); });
     ws.on('close', () => { this.socks.delete(ws); parties.bye(ws); this.bye(ws); });
   },
@@ -664,6 +669,7 @@ async function rankedResult(code, rk, d, set, late = null, subbed = null, forfei
 
 // 配到一場：開一間隱藏的積分賽房間（大廳清單看不到），回傳每個人要用的房號、房間 id、座位表
 function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ plan: 蓋過規則（分數、局數、cup）, cup: 盃賽 }
+  if (!extra?.cup) { const why = maint.rankedLock(); if (why) throw new Error(why); }   // 12-18 維修鎖（配對、再一起打一場都走這裡；盃賽不擋）
   const plan = Object.assign(planFor(match), extra?.plan || {}), code = crypto.randomBytes(10).toString('hex').toUpperCase(), now = Date.now();
   const hAvg = t => match.teams[t].length ? match.teams[t].reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 500), 0) / match.teams[t].length : null;
   const tg = [hAvg(0) ?? hAvg(1) ?? 500, hAvg(1) ?? hAvg(0) ?? 500];
@@ -713,7 +719,7 @@ function cupEnter(ws) {
   }
   L.send(ws, { k: 'error', reason: '比賽已經結束' });
 }
-const ranked = createRanked({ send: (ws, obj) => L.send(ws, obj), sockets: () => L.sockets(), parties, openRoom: openRankedRoom, ratingOf });
+const ranked = createRanked({ send: (ws, obj) => L.send(ws, obj), sockets: () => L.sockets(), parties, openRoom: openRankedRoom, ratingOf, locked: () => maint.rankedLock() });
 // 12-16 使用者「Supabase 有辦法減少用量嗎」：每次連上大廳（打完一場回大廳、換頁）都讀兩次積分，是 Supabase 最多的一種查詢（6 小時 6000 多次）
 //   → 記在記憶裡 30 分鐘；打完積分賽（rankedResult）同步改記憶裡的；伺服器重開就清空
 const RATING_CACHE = new Map(), RATING_TTL = 30 * 60e3;
