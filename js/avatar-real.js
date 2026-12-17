@@ -590,7 +590,7 @@ async function loadTpl(s) {
   T.footR = {}; for (const n of ['foot_l', 'foot_r', 'ball_l', 'ball_r']) T.footR[n] = wpos(B[n]).y;   // 腳的骨頭離鞋底多高（貼地用）
   for (const b of skel.bones) b.quaternion.copy(b.userData.rest); root.updateMatrixWorld(true);
   clothFit(T); for (const o of [parts.jersey, parts.jerseyLong]) if (o) swayNormals(T, o);
-  hipPrep(T); buildCuts(T);
+  hipPrep(T); shoulderPrep(T); buildCuts(T);
   return T;
 }
 // 衣服貼合（2026-12-01 使用者：坐下時屁股破圖）：被短褲蓋住的皮膚、被球衣蓋住的短褲往裡縮，彎身或坐下時才不會刺穿；
@@ -659,6 +659,45 @@ function hipPrep(T) {
       for (let k = 0; k < 4; k++) { si.setComponent(i, k, top[k] ? top[k][0] : 0); sw.setComponent(i, k, top[k] ? top[k][1] / n : 0); }
     }
     si.needsUpdate = sw.needsUpdate = true;
+  }
+}
+// 肩膀（12-18 使用者「肩膀跟後手臂的關節接觸感覺很薄」「手臂抬起來的時候都很明顯」「手的關節點會像紙片一樣 肩膀跟上手臂的接縫處」）：
+//   接縫那一圈的皮膚、球衣一半跟身體（鎖骨、胸口）、一半跟上臂；手舉高時兩邊方向差到 90～170 度，中間那一圈被拉扁成一片紙、球衣被拖到上臂上
+//   → 跟髖關節同一招：多一根只轉上臂一半的骨頭（upperarmhalf），「身體＋上臂」混在一起的點改成 身體→一半→上臂 漸變；只綁上臂或只綁身體的點不變
+function shoulderPrep(T) {
+  const B = T.B, meshes = Object.values(T.parts).filter(o => o.isSkinnedMesh), skels = [...new Set(meshes.map(o => o.skeleton))];
+  for (const sd of ['l', 'r']) {
+    const ua = B['upperarm_' + sd], h = new THREE.Bone(); h.name = 'upperarmhalf_' + sd;
+    h.position.copy(ua.position); h.quaternion.copy(ua.userData.rest); h.scale.copy(ua.scale); h.userData.rest = ua.userData.rest.clone(); ua.parent.add(h); B[h.name] = h;
+    for (const sk of skels) { const i = sk.bones.indexOf(ua); sk.boneInverses.push(sk.boneInverses[i].clone()); sk.bones.push(h); }
+  }
+  halfShoulderLink(B); T.root.updateMatrixWorld(true);
+  for (const sk of skels) { sk.boneMatrices = new Float32Array(sk.bones.length * 16); if (sk.boneTexture) { sk.boneTexture.dispose(); sk.boneTexture = null; } sk.update(); }
+  for (const o of meshes) {
+    const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, names = o.skeleton.bones.map(b => b.name), at = Object.fromEntries(names.map((n, i) => [n, i]));
+    const body = names.map(n => /^(clavicle|spine|neck)/.test(n));   // 身體那一側（鎖骨、胸口、脖子）
+    for (let i = 0; i < si.count; i++) {
+      const w = new Map(); for (let k = 0; k < 4; k++) { const v = sw.getComponent(i, k); if (v > 0) { const b = si.getComponent(i, k); w.set(b, (w.get(b) || 0) + v); } }
+      for (const sd of ['l', 'r']) {
+        const U = at['upperarm_' + sd], H = at['upperarmhalf_' + sd], u = w.get(U) || 0; if (!u) continue;
+        let p = 0; for (const [b, v] of w) if (body[b]) p += v; if (!p) continue;
+        const sum = p + u, s2 = u / sum;
+        w.set(H, (w.get(H) || 0) + sum * (s2 < 0.5 ? 2 * s2 : 2 - 2 * s2));
+        if (s2 < 0.5) { for (const [b, v] of [...w]) if (body[b]) w.set(b, v * (1 - 2 * s2)); w.delete(U); }
+        else { for (const [b] of [...w]) if (body[b]) w.delete(b); w.set(U, sum * (2 * s2 - 1)); }
+      }
+      const top = [...w].filter(e => e[1] > 1e-5).sort((a, b) => b[1] - a[1]).slice(0, 4), n = top.reduce((a, e) => a + e[1], 0);
+      for (let k = 0; k < 4; k++) { si.setComponent(i, k, top[k] ? top[k][0] : 0); sw.setComponent(i, k, top[k] ? top[k][1] / n : 0); }
+    }
+    si.needsUpdate = sw.needsUpdate = true;
+  }
+}
+// 肩膀中間那根：每次算位置（畫之前、或任何 updateMatrixWorld）都自己轉到上臂的一半 → 擺好動作之後才再轉上臂的地方（第一人稱推開手臂、道具、大廳）也會跟上，不用每處都補
+//   複製人物時骨頭的這個設定不會跟著複製，每個人物要再接一次（makeReal）
+function halfShoulderLink(B) {
+  for (const sd of ['l', 'r']) {
+    const h = B['upperarmhalf_' + sd], ua = B['upperarm_' + sd]; if (!h || !ua) continue;
+    h.updateMatrix = function () { this.quaternion.copy(ua.userData.rest).slerp(ua.quaternion, 0.5); THREE.Object3D.prototype.updateMatrix.call(this); };
   }
 }
 // 每格大腿擺好之後：中間那根轉一半
@@ -1384,7 +1423,7 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   const T = TPL[L.sx]; if (!T) return null;
   const root = cloneSkeleton(T.root), parts = {}; let skel = null;
   root.traverse(o => { if (o.isMesh) { parts[o.name] = o; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; if (o.skeleton) skel = o.skeleton; } });
-  const R = { T, root, parts, skel, B: boneMap(skel), look: L }; RC_ALL.set(root, rcN);
+  const R = { T, root, parts, skel, B: boneMap(skel), look: L }; RC_ALL.set(root, rcN); halfShoulderLink(R.B);
   for (const b of skel.bones) b.userData.rest = T.B[b.name].userData.rest.clone();   // 複製時 userData 走 JSON，四元數會壞掉 → 從模板重拿
   wearCut(T, parts, L.top);
   // 材質

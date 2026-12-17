@@ -1973,7 +1973,7 @@ function vbManualSetPathMake() {
   const ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })); ring.renderOrder = 6;
   // 沒對準時地上的落點
   const floor = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 48), new THREE.MeshBasicMaterial({ color: '#E9CE8A', transparent: true, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); floor.rotation.x = -Math.PI / 2;
-  vbXray(floor, 0.5);   /* 舉球落點圈被擋住的那一段淡淡畫出來（路線是自訂著色器，複製後淡出跟不上，不做） */
+  /* 12-18：舉球落點圈也貼在地上，被人擋住就擋住（不再穿過人畫出來，跟落點圈一樣） */
   const g = new THREE.Group(); g.add(ribbon, ring, floor); g.visible = false; g.traverse((o) => { o.userData.noPick = true; }); scene.add(g);
   return (VB.setPath = { g, N, ribbon, ring, floor, v: new THREE.Vector3(), mix: 0, fade: 0, on: false, t: 0, gold: new THREE.Color('#E9CE8A'), mint: new THREE.Color('#4FEBA6') });
 }
@@ -2382,7 +2382,7 @@ function vbRingsMake() {
   const mk = (a, b2, col) => { const m = new THREE.Mesh(new THREE.RingGeometry(a, b2, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...FLOOR_PO })); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; };
   VB.ringLand = mk(0.28, 0.36, '#FFFFFF'); VB.ringSet = mk(0.42, 0.52, '#F2B705'); VB.ringPass = mk(0.36, 0.46, '#3E9BFF');
   const hot = VB.ringHot = mk(0.1, 0.22, '#E5484D'); scene.remove(hot); hot.rotation.x = 0; hot.visible = true; VB.ringLand.add(hot);
-  for (const m of [VB.ringLand, VB.ringSet, VB.ringPass, hot]) vbXray(m, 0.5);   /* 被人、網子擋住的那一段淡淡畫出來 */   // 快球：白圈中間加紅圈（12-15：整圈紅色在橘紅色球場上看不到）
+  /* 12-18 使用者：「對面每次要打攻擊的時候 我要去籃網…他都遮在我身上欸 我覺得讓他貼在地上就好了」→ 地上的圈不再穿過人、網子畫出來（球、光圈、光帶照舊） */   // 快球：白圈中間加紅圈（12-15：整圈紅色在橘紅色球場上看不到）
 }
 function vbRings() {
   if (!VB.ringLand) vbRingsMake();

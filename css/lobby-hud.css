@@ -116,7 +116,7 @@ html.po-hud .hud-chat-fold { position: fixed; z-index: 31; left: 18px; bottom: 1
 html.po-hud .hud-chat-fold svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 html.po-hud .hud-chat-fold:hover { background: var(--po-teal, #1E9489) !important; }
 html.po-hud .hud-chat-fold i { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--po-clay, #D8583A); }
-html.po-hud body[data-lobby-page="custom"] .hud-chat-fold { display: none; }
+/* 12-18 使用者：「對話欄切到自訂房間就沒辦法縮起來了」→ 自訂房間也有收縮鍵（以前這頁藏起來） */
 html.po-hud #stance-next:hover, html.po-hud #venue-next:hover { background: var(--po-sun, #FFB81C) !important; color: var(--po-ink, #101723) !important; }
 
 /* 操作說明：只有第一次（js/lobby-hud.js） */
