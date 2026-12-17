@@ -148,6 +148,7 @@ function tick(now) {
   requestAnimationFrame(tick); now = now || performance.now();
   try { startPerfTick(now); } catch (e) { START_PERF.on = false; }   /* 紀錄本身出錯不能影響遊戲 */
   try { matchPerfTick(now); } catch (e) { MATCH_PERF.on = false; }
+  try { walkPauseHeal(now); } catch (e) { /* ignore */ }   /* 12-17 暫停卡住自動放開（05-walk.js） */
   /* 12-17 使用者「怎麼讓手機更不燙」選「不在比賽時少畫幾張」：手機在看精華、選位、比賽結束、開著選單、還沒開打在球館走動時每秒 30 張（顯示卡工作少一半）；
      比賽、練習中照舊 60（使用者：固定 30「體感會變很難玩」） */
   if (PHONE_VIEW) { if (now < PHONE_PACE.next - 2) return; PHONE_PACE.next = Math.max(PHONE_PACE.next + (phoneCalm() ? 1000 / 30 : 1000 / 60), now); }

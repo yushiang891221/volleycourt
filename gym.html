@@ -8395,9 +8395,23 @@ $('w-settings').addEventListener('click', openPersonalSettings);
 $('w-host').addEventListener('click', () => { if (isRoomHost()) { unlockMouse(); $('room-panel').hidden = !$('room-panel').hidden; walk.keys.clear(); } });
 $('room-close').addEventListener('click', () => { $('room-panel').hidden = true; });
 /* 12-16 統一球速 70%：拿掉房主選球速 */
-let settingsPause = false;
-addEventListener('vb-settings-open', () => { settingsPause = walk.paused; walk.paused = true; walk.keys.clear(); walk.target = null; vbManualSetCancel(); setMenuClose(false); emoMenuClose(false); unlockMouse(); });
-addEventListener('vb-settings-close', () => { walk.paused = settingsPause; updateLockHint(); });
+/* 12-17 使用者「打一打去把 FPS 顯示關掉，方向鍵就不見了」「之前也有人回報方向鍵不見」：
+   以前設定、得分精華、精華播放器各自「記下開之前暫不暫停、關掉時還原」，兩個交錯就互蓋：
+   精華播放中打開設定（記成暫停）→ 精華播完放開 → 關設定又還原成「暫停」→ 之後一直暫停，左邊搖桿按不出來、人不能動。
+   → 改成每次放開時重新看「現在還有沒有要暫停的理由」（設定開著、看重播／精華、彈出視窗），不再還原舊值；
+     另外主迴圈每格檢查：暫停中卻沒有任何理由超過 1.5 秒就自動放開（以後新加的暫停要加進 walkPauseWant） */
+function walkPauseWant() {
+  return !!((typeof VBSettings !== 'undefined' && VBSettings.isOpen) || (typeof RP !== 'undefined' && (RP.on || RP.hl)) || ($('pmodal') && !$('pmodal').hidden));
+}
+function walkPauseHeal(now) {
+  if (!walk.paused || walkPauseWant()) { walkPauseHeal.t = 0; return; }
+  if (!walkPauseHeal.t) { walkPauseHeal.t = now; return; }
+  if (now - walkPauseHeal.t < 1500) return;
+  walkPauseHeal.t = 0; walk.paused = false; updateLockHint();
+  try { globalThis.errReport?.note('game', '暫停卡住自動放開', { on: walk.on ? 1 : 0 }); } catch (e) { /* ignore */ }
+}
+addEventListener('vb-settings-open', () => { walk.paused = true; walk.keys.clear(); walk.target = null; vbManualSetCancel(); setMenuClose(false); emoMenuClose(false); unlockMouse(); });
+addEventListener('vb-settings-close', () => { walk.paused = walkPauseWant(); updateLockHint(); });
 addEventListener('vb-settings-change', () => { applyPersonalSettings(); });
 function applyNameTags() {
   document.body.classList.toggle('hide-nametags', !VBSettings.values.nameTags);
@@ -9086,7 +9100,7 @@ function addPoint(side, flip) {
   drawScore();
 }
 drawScore();
-function closeModals() { $('pmodal').hidden = true; walk.paused = false; updateLockHint(); }
+function closeModals() { $('pmodal').hidden = true; walk.paused = walkPauseWant(); updateLockHint(); }
 // ---- 智慧球場攝影機：從那支攝影機的位置拍你（畫面裡放一個你的人形）
 const avatar = (() => {
   const g = new THREE.Group(), skin = mat('#D9A57E'), jersey = mat('#F2B705', { roughness: 0.7 }), dark = mat('#22304A', { roughness: 0.7 });
@@ -16089,7 +16103,7 @@ function closeReplay() {
   ballsGroup.visible = true; for (const p2 of NET.peers.values()) p2.av.g.visible = true; hands.visible = !!walk.hold;
   rpLive(true);
   if (RP.cam0) { camera.position.copy(RP.cam0.p); camera.quaternion.copy(RP.cam0.q); RP.cam0 = null; }
-  walk.paused = false; $('rp').hidden = true; camera.fov = walkFov(); camera.updateProjectionMatrix();
+  walk.paused = walkPauseWant(); $('rp').hidden = true; camera.fov = walkFov();   /* 12-17 不直接放開：設定可能還開著（05-walk.js walkPauseWant） */ camera.updateProjectionMatrix();
   if (ceilingGroup) ceilingGroup.visible = true; if (typeof applyOverhead === 'function') applyOverhead();
 }
 function rpSetPlay(on) { RP.playing = on; $('rp-play').textContent = on ? '⏸' : '▶'; }
@@ -16402,7 +16416,7 @@ function hlOpen(clips, rec) {
   try { return hlOpen0(clips, rec); } catch (e) { console.error('[得分精華] 開重播失敗', e); hlAbort(); return false; }
 }
 // 重播出錯：直接收掉回到現場，不能讓比賽卡在重播畫面
-function hlAbort() { try { if (RP.on) closeReplay(); } catch (e) { /* 收不乾淨也要放開 */ } if (RP.hl) walk.paused = RP.hl.paused; RP.on = false; RP.hl = null; RP.F = null; if (HL.tag) HL.tag.hidden = true; if (HL.tr) { HL.tr.el.remove(); HL.tr = null; } hlFree(); }
+function hlAbort() { try { if (RP.on) closeReplay(); } catch (e) { /* 收不乾淨也要放開 */ } const hadHl = !!RP.hl; RP.on = false; RP.hl = null; RP.F = null; if (hadHl) walk.paused = walkPauseWant(); if (HL.tag) HL.tag.hidden = true; if (HL.tr) { HL.tr.el.remove(); HL.tr = null; } hlFree(); }
 function hlOpen0(clips, rec) {
   const F = [], segs = [], snd = []; let t = 0;
   for (const c of clips) {
@@ -16462,7 +16476,7 @@ function hlEnd() {
   if (!RP.hl) return;
   const H = RP.hl;
   closeReplay();
-  walk.paused = H.paused; RP.hl = null; RP.F = null;
+  RP.hl = null; RP.F = null; walk.paused = walkPauseWant();   /* 12-17 以前還原播之前的值（H.paused），中間開關過設定就會卡在暫停 */
   if (HL.hi5) { HL.hi5 = false; if (VM.on && !walk.paused && myWheel().includes('hi5')) emoDo('hi5'); }
   if (HL.tag) HL.tag.hidden = true;
   if (!H.rec) hlFree(HL_TR + HL_GAP);   // 收尾轉場（1.2 秒）跑完、回到現場再等 HL_GAP 秒（12-match-2v2.js）
@@ -22507,7 +22521,7 @@ function vmStaRings() {
     if (!g || v == null) continue;
     let r = STA_RING.get(id);
     if (!r) {
-      r = new THREE.Group(); const M = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: !coarse(), side: THREE.DoubleSide, forceSinglePass: true /* 跟其他地上的圈共用已經準備好的畫法，開賽不用再等 */, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });   // 深度往前推：遠處也不會跟地板打架
+      r = new THREE.Group(); const M = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: true /* 12-17 使用者「隊友的體力圈把我人物遮住了」：以前手機不比深度（12-02 為了畫在地板上面），會蓋在前面的人身上 → 手機也比深度，靠抬高 7 cm＋深度往前推不被地板蓋掉 */, side: THREE.DoubleSide, forceSinglePass: true /* 跟其他地上的圈共用已經準備好的畫法，開賽不用再等 */, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });   // 深度往前推：遠處也不會跟地板打架
       const bg = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.64, 48), M('#1B2638', 0.55)), fg = new THREE.Mesh(staArc(40), M('#30A46C', 0.95));
       bg.rotation.x = fg.rotation.x = -Math.PI / 2; fg.position.y = 0.003; bg.renderOrder = 20; fg.renderOrder = 21; r.add(bg, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
     }
@@ -23681,6 +23695,7 @@ function tick(now) {
   requestAnimationFrame(tick); now = now || performance.now();
   try { startPerfTick(now); } catch (e) { START_PERF.on = false; }   /* 紀錄本身出錯不能影響遊戲 */
   try { matchPerfTick(now); } catch (e) { MATCH_PERF.on = false; }
+  try { walkPauseHeal(now); } catch (e) { /* ignore */ }   /* 12-17 暫停卡住自動放開（05-walk.js） */
   /* 12-17 使用者「怎麼讓手機更不燙」選「不在比賽時少畫幾張」：手機在看精華、選位、比賽結束、開著選單、還沒開打在球館走動時每秒 30 張（顯示卡工作少一半）；
      比賽、練習中照舊 60（使用者：固定 30「體感會變很難玩」） */
   if (PHONE_VIEW) { if (now < PHONE_PACE.next - 2) return; PHONE_PACE.next = Math.max(PHONE_PACE.next + (phoneCalm() ? 1000 / 30 : 1000 / 60), now); }

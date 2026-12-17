@@ -324,7 +324,7 @@ function addPoint(side, flip) {
   drawScore();
 }
 drawScore();
-function closeModals() { $('pmodal').hidden = true; walk.paused = false; updateLockHint(); }
+function closeModals() { $('pmodal').hidden = true; walk.paused = walkPauseWant(); updateLockHint(); }
 // ---- 智慧球場攝影機：從那支攝影機的位置拍你（畫面裡放一個你的人形）
 const avatar = (() => {
   const g = new THREE.Group(), skin = mat('#D9A57E'), jersey = mat('#F2B705', { roughness: 0.7 }), dark = mat('#22304A', { roughness: 0.7 });

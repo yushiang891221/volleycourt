@@ -183,7 +183,7 @@ function closeReplay() {
   ballsGroup.visible = true; for (const p2 of NET.peers.values()) p2.av.g.visible = true; hands.visible = !!walk.hold;
   rpLive(true);
   if (RP.cam0) { camera.position.copy(RP.cam0.p); camera.quaternion.copy(RP.cam0.q); RP.cam0 = null; }
-  walk.paused = false; $('rp').hidden = true; camera.fov = walkFov(); camera.updateProjectionMatrix();
+  walk.paused = walkPauseWant(); $('rp').hidden = true; camera.fov = walkFov();   /* 12-17 不直接放開：設定可能還開著（05-walk.js walkPauseWant） */ camera.updateProjectionMatrix();
   if (ceilingGroup) ceilingGroup.visible = true; if (typeof applyOverhead === 'function') applyOverhead();
 }
 function rpSetPlay(on) { RP.playing = on; $('rp-play').textContent = on ? '⏸' : '▶'; }
@@ -496,7 +496,7 @@ function hlOpen(clips, rec) {
   try { return hlOpen0(clips, rec); } catch (e) { console.error('[得分精華] 開重播失敗', e); hlAbort(); return false; }
 }
 // 重播出錯：直接收掉回到現場，不能讓比賽卡在重播畫面
-function hlAbort() { try { if (RP.on) closeReplay(); } catch (e) { /* 收不乾淨也要放開 */ } if (RP.hl) walk.paused = RP.hl.paused; RP.on = false; RP.hl = null; RP.F = null; if (HL.tag) HL.tag.hidden = true; if (HL.tr) { HL.tr.el.remove(); HL.tr = null; } hlFree(); }
+function hlAbort() { try { if (RP.on) closeReplay(); } catch (e) { /* 收不乾淨也要放開 */ } const hadHl = !!RP.hl; RP.on = false; RP.hl = null; RP.F = null; if (hadHl) walk.paused = walkPauseWant(); if (HL.tag) HL.tag.hidden = true; if (HL.tr) { HL.tr.el.remove(); HL.tr = null; } hlFree(); }
 function hlOpen0(clips, rec) {
   const F = [], segs = [], snd = []; let t = 0;
   for (const c of clips) {
@@ -556,7 +556,7 @@ function hlEnd() {
   if (!RP.hl) return;
   const H = RP.hl;
   closeReplay();
-  walk.paused = H.paused; RP.hl = null; RP.F = null;
+  RP.hl = null; RP.F = null; walk.paused = walkPauseWant();   /* 12-17 以前還原播之前的值（H.paused），中間開關過設定就會卡在暫停 */
   if (HL.hi5) { HL.hi5 = false; if (VM.on && !walk.paused && myWheel().includes('hi5')) emoDo('hi5'); }
   if (HL.tag) HL.tag.hidden = true;
   if (!H.rec) hlFree(HL_TR + HL_GAP);   // 收尾轉場（1.2 秒）跑完、回到現場再等 HL_GAP 秒（12-match-2v2.js）

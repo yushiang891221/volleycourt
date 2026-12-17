@@ -22,9 +22,23 @@ $('w-settings').addEventListener('click', openPersonalSettings);
 $('w-host').addEventListener('click', () => { if (isRoomHost()) { unlockMouse(); $('room-panel').hidden = !$('room-panel').hidden; walk.keys.clear(); } });
 $('room-close').addEventListener('click', () => { $('room-panel').hidden = true; });
 /* 12-16 統一球速 70%：拿掉房主選球速 */
-let settingsPause = false;
-addEventListener('vb-settings-open', () => { settingsPause = walk.paused; walk.paused = true; walk.keys.clear(); walk.target = null; vbManualSetCancel(); setMenuClose(false); emoMenuClose(false); unlockMouse(); });
-addEventListener('vb-settings-close', () => { walk.paused = settingsPause; updateLockHint(); });
+/* 12-17 使用者「打一打去把 FPS 顯示關掉，方向鍵就不見了」「之前也有人回報方向鍵不見」：
+   以前設定、得分精華、精華播放器各自「記下開之前暫不暫停、關掉時還原」，兩個交錯就互蓋：
+   精華播放中打開設定（記成暫停）→ 精華播完放開 → 關設定又還原成「暫停」→ 之後一直暫停，左邊搖桿按不出來、人不能動。
+   → 改成每次放開時重新看「現在還有沒有要暫停的理由」（設定開著、看重播／精華、彈出視窗），不再還原舊值；
+     另外主迴圈每格檢查：暫停中卻沒有任何理由超過 1.5 秒就自動放開（以後新加的暫停要加進 walkPauseWant） */
+function walkPauseWant() {
+  return !!((typeof VBSettings !== 'undefined' && VBSettings.isOpen) || (typeof RP !== 'undefined' && (RP.on || RP.hl)) || ($('pmodal') && !$('pmodal').hidden));
+}
+function walkPauseHeal(now) {
+  if (!walk.paused || walkPauseWant()) { walkPauseHeal.t = 0; return; }
+  if (!walkPauseHeal.t) { walkPauseHeal.t = now; return; }
+  if (now - walkPauseHeal.t < 1500) return;
+  walkPauseHeal.t = 0; walk.paused = false; updateLockHint();
+  try { globalThis.errReport?.note('game', '暫停卡住自動放開', { on: walk.on ? 1 : 0 }); } catch (e) { /* ignore */ }
+}
+addEventListener('vb-settings-open', () => { walk.paused = true; walk.keys.clear(); walk.target = null; vbManualSetCancel(); setMenuClose(false); emoMenuClose(false); unlockMouse(); });
+addEventListener('vb-settings-close', () => { walk.paused = walkPauseWant(); updateLockHint(); });
 addEventListener('vb-settings-change', () => { applyPersonalSettings(); });
 function applyNameTags() {
   document.body.classList.toggle('hide-nametags', !VBSettings.values.nameTags);
