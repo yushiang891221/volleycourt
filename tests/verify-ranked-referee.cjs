@@ -68,7 +68,7 @@ console.log('PASS ranked startup timeout, stalled referee, authoritative score, 
       send(s) { if (s !== 'ping') sent.push(JSON.parse(s)); }
       close() {}
     }
-    const c = { NET: { me: 'p', on: true }, VM: { on: true }, DEV_LOCAL: true, WebSocket: Socket, SRV_ID: 'srv',   /* 12-17 修檢查：心跳看是不是伺服器裁判的比賽（SRV_ID，07-net.js 的常數；提交 2c60235） */
+    const c = { NET: { me: 'p', on: true }, VM: { on: true }, DEV_LOCAL: true, WebSocket: Socket, SRV_ID: 'srv', CUP_WATCH: false,   /* 12-18 盃賽觀眾開關（07-z-cup-watch.js）：一般選手＝false */   /* 12-17 修檢查：心跳看是不是伺服器裁判的比賽（SRV_ID，07-net.js 的常數；提交 2c60235） */
       setTimeout: (fn, ms) => { if (ms !== 6000) timers.push(fn); return 1; }, clearTimeout() {},
       Date: { now: () => now }, setInterval: fn => { heartbeat = fn; return 1; }, clearInterval() {}, netStatus() {}, vmStop() { c.VM.on = false; }, renderMpList() {}, netCount() {} };
     vm.createContext(c);

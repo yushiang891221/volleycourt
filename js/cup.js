@@ -63,30 +63,49 @@ function blankBracket(n) {
   return { size, out: [], rounds };
 }
 
-// 畫成 SVG：左半邊往右打、右半邊往左打、中間決賽（像春高的組合表）；贏的線變橘色
+// 線條小圖示（介面不用 emoji，12-16 使用者「不要用emoji」）
+const IC = {
+  cal: '<rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3"/>',
+  team: '<circle cx="6" cy="5.5" r="2.4"/><path d="M1.6 14c0-2.4 2-4 4.4-4s4.4 1.6 4.4 4M10.6 3.3a2.3 2.3 0 0 1 0 4.4M12 10.3c1.6.5 2.5 1.8 2.5 3.7"/>',
+  user: '<circle cx="8" cy="5.5" r="2.6"/><path d="M3 14c0-2.7 2.2-4.4 5-4.4s5 1.7 5 4.4"/>',
+  clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.4 1.5"/>',
+  coin: '<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="3"/>',
+  tro: '<path d="M5 2.2h6v3.6a3 3 0 0 1-6 0zM5 3.6H2.6a2.4 2.4 0 0 0 2.6 3M11 3.6h2.4a2.4 2.4 0 0 1-2.6 3M8 8.8v3M5.6 14h4.8M6.4 11.8h3.2"/>',
+  ball: '<circle cx="8" cy="8" r="6"/><path d="M8 2c-1 3 0 6 3 8M2.3 6.5c3 .3 5.5-1 7-3.8M4 12.5c1.8-2.4 5-3.3 8.2-2.6"/>',
+  up: '<path d="M8 13V3M4 7l4-4 4 4"/>',
+};
+const ic = (k) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${IC[k]}</svg>`;
+// 每隊一個顏色（隊伍卡上面那條、賽程表隊名旁邊那條）
+const TC = ['#E4572E', '#2E86DE', '#17A589', '#F2B134', '#8E5BD8', '#E84393', '#20B2C9', '#7FB33A'];
+const tc = (i) => TC[((i % TC.length) + TC.length) % TC.length];
+const scoreOf = (m, best) => {
+  if (m.ff) return '不戰';
+  const s = best > 1 && Array.isArray(m.sets) ? m.sets : m.sc;
+  return Array.isArray(s) ? `${s[0]}:${s[1]}` : '';
+};
+
+// 畫成 SVG：左半邊往右打、右半邊往左打、中間決賽（像春高的組合表）；贏的線變橘色發光、輸的隊變淡；決賽上面一座獎盃
 function bracketSvg(br, mine, best) {
   const R = br.rounds.length, P = br.size, half = Math.max(1, P / 2);
-  const rowH = 34, labW = 60, colW = R > 3 ? 40 : 54, gap = 110, top = Math.max(30, 78 - half * rowH / 2);   // 隊少的時候上面留空間給「冠軍」那格
-  const sideW = labW + Math.max(0, R - 1) * colW, W = sideW * 2 + gap, H = top + half * rowH + 34, mid = W / 2;
+  const rowH = 44, labW = 96, colW = R > 3 ? 46 : 64, gap = 170, top = Math.max(44, 130 - half * rowH / 2);   // 隊少的時候上面留空間給獎盃、冠軍
+  const sideW = labW + Math.max(0, R - 1) * colW, W = sideW * 2 + gap, H = top + half * rowH + 40, mid = W / 2;
   const X = (left, x) => (left ? x : W - x);
   const leafY = (j) => top + ((j % half) + 0.5) * rowH;
   const ny = (r, i) => (r === 0 ? (leafY(i * 2) + leafY(i * 2 + 1)) / 2 : (ny(r - 1, i * 2) + ny(r - 1, i * 2 + 1)) / 2);
   const nx = (r) => labW + (r + 1) * colW;
   const lines = [], labels = [], notes = [], heads = [];
-  const label = (tm, left, y) => {
+  const label = (tm, left, y, lose) => {
     if (tm == null) return;
     const x = left ? 2 : W - labW + 4, w = labW - 6, known = tm >= 0;
-    labels.push(`<g class="bt${tm === mine ? ' me' : ''}${known ? '' : ' unk'}"${known ? ` data-team="${tm}" role="button" tabindex="0" aria-label="${L(tm)} 隊"` : ''}>`
-      + `<rect x="${x}" y="${y - 12}" width="${w}" height="24" rx="4"/><text x="${x + w / 2}" y="${y + 5}" text-anchor="middle">${known ? L(tm) + ' 隊' : '?'}</text></g>`);
+    labels.push(`<g class="bt${tm === mine ? ' me' : ''}${known ? '' : ' unk'}${lose ? ' lose' : ''}"${known ? ` data-team="${tm}" style="--tc:${tc(tm)}" role="button" tabindex="0" aria-label="${L(tm)} 隊"` : ''}>`
+      + `<rect class="bg" x="${x}" y="${y - 16}" width="${w}" height="32" rx="6"/>${known ? `<rect class="tcs" x="${left ? x : x + w - 6}" y="${y - 16}" width="6" height="32" rx="2"/>` : ''}`
+      + `<text x="${x + w / 2}" y="${y + 6}" text-anchor="middle">${known ? L(tm) + ' 隊' : '?'}</text></g>`);
   };
-  const score = (m) => {
-    if (m.ff) return '不戰';
-    const s = best > 1 && Array.isArray(m.sets) ? m.sets : m.sc;
-    return Array.isArray(s) ? `${s[0]}:${s[1]}` : '';
-  };
+  const head = (x, text, fin) => { const w = fin ? 76 : Math.min(76, colW - 4), small = w < 56 ? ' style="font-size:11px;letter-spacing:0"' : '';   // 欄窄（隊多）時標籤跟著窄，不疊在一起
+    heads.push(`<g${fin ? ' class="cb-final"' : ''}><rect x="${x - w / 2}" y="4" width="${w}" height="24" rx="12"/><text x="${x}" y="21" text-anchor="middle"${small}>${text}</text></g>`); };
   const note = (m, x, y, anchor) => {
     if (m.st === 'play') notes.push(`<text class="cb-live" x="${x}" y="${y}" text-anchor="${anchor}">比賽中</text>`);
-    else if (m.st === 'done') { const s = score(m); if (s) notes.push(`<text class="cb-sc" x="${x}" y="${y}" text-anchor="${anchor}">${s}</text>`); }
+    else if (m.st === 'done') { const s = scoreOf(m, best); if (s) notes.push(`<text class="cb-sc" x="${x}" y="${y}" text-anchor="${anchor}">${s}</text>`); }
   };
   // 前面幾輪（兩邊各自往中間）
   for (let r = 0; r < R - 1; r++) {
@@ -97,115 +116,209 @@ function bracketSvg(br, mine, best) {
         let xc, yc, tm;
         if (r === 0) {
           tm = k ? m.b : m.a; if (tm == null) continue;
+          const lose = m.st === 'done' && tm >= 0 && m.w !== tm;
           if (m.st === 'bye') { xc = labW; yc = yn; label(tm, left, yn); }
-          else { xc = labW; yc = leafY(i * 2 + k); label(tm, left, yc); }
-        } else { const c = br.rounds[r - 1][i * 2 + k]; xc = nx(r - 1); yc = ny(r - 1, i * 2 + k); tm = k ? m.b : m.a; }
+          else { xc = labW; yc = leafY(i * 2 + k); label(tm, left, yc, lose); }
+        } else { xc = nx(r - 1); yc = ny(r - 1, i * 2 + k); tm = k ? m.b : m.a; }
         const won = m.st === 'done' && tm != null && tm >= 0 && m.w === tm;
         lines.push(`<path class="${won ? 'w' : ''}" d="M${X(left, xc)} ${yc}H${X(left, xn)}V${yn}"/>`);
       }
-      if (m.st !== 'bye') note(m, X(left, xn + 5), yn - 6, left ? 'start' : 'end');
+      if (m.st !== 'bye') note(m, X(left, xn + 6), yn - 8, left ? 'start' : 'end');
     });
-    if (r === 0 || br.rounds[r].length) {
-      heads.push(`<text x="${labW + (r + 0.5) * colW}" y="16" text-anchor="middle">${roundName(r, R)}</text>`);
-      heads.push(`<text x="${W - labW - (r + 0.5) * colW}" y="16" text-anchor="middle">${roundName(r, R)}</text>`);
-    }
+    head(labW + (r + 0.5) * colW, roundName(r, R)); head(W - labW - (r + 0.5) * colW, roundName(r, R));
   }
   // 決賽
-  const f = br.rounds[R - 1][0], yF = R === 1 ? leafY(0) : ny(R - 2, 0);
+  const f = br.rounds[R - 1][0], yF = R === 1 ? leafY(0) : ny(R - 2, 0), done = f.st === 'done' && f.w >= 0;
   for (const k of [0, 1]) {
     const left = k === 0, tm = k ? f.b : f.a, xc = R === 1 ? labW : nx(R - 2);
-    if (R === 1) label(tm, left, yF);
-    const won = f.st === 'done' && tm >= 0 && f.w === tm;
+    if (R === 1) label(tm, left, yF, done && tm >= 0 && f.w !== tm);
+    const won = done && tm >= 0 && f.w === tm;
     lines.push(`<path class="${won ? 'w' : ''}" d="M${X(left, xc)} ${yF}H${mid}"/>`);
   }
-  heads.push(`<text class="cb-final" x="${mid}" y="16" text-anchor="middle">決賽</text>`);
-  if (f.st === 'done' && f.w >= 0) {
-    lines.push(`<path class="w" d="M${mid} ${yF}V${yF - 22}"/>`);
-    labels.push(`<g class="bt champ${f.w === mine ? ' me' : ''}" data-team="${f.w}" role="button" tabindex="0" aria-label="冠軍 ${L(f.w)} 隊"><rect x="${mid - 42}" y="${yF - 50}" width="84" height="28" rx="5"/>`
-      + `<text x="${mid}" y="${yF - 31}" text-anchor="middle">冠軍 ${L(f.w)} 隊</text></g>`);
+  head(mid, '決賽', 1);
+  heads.push(`<g class="cb-tro${done ? '' : ' dim'}" transform="translate(${mid - 20} ${yF - 98}) scale(2.5)">${IC.tro}</g>`);
+  if (done) {
+    lines.push(`<path class="w" d="M${mid} ${yF}V${yF - 20}"/>`);
+    labels.push(`<g class="bt champ${f.w === mine ? ' me' : ''}" data-team="${f.w}" role="button" tabindex="0" aria-label="冠軍 ${L(f.w)} 隊"><rect class="bg" x="${mid - 58}" y="${yF - 52}" width="116" height="32" rx="6"/>`
+      + `<text x="${mid}" y="${yF - 30}" text-anchor="middle">冠軍 ${L(f.w)} 隊</text></g>`);
   }
-  note(f, mid, yF + 18, 'middle');
-  return `<svg class="cup-svg" viewBox="0 0 ${W} ${H}" style="max-width:${Math.round(W * 1.7)}px" role="img" aria-label="賽程表"><g class="cb-h">${heads.join('')}</g><g class="cb-l">${lines.join('')}</g>${notes.join('')}${labels.join('')}</svg>`;
+  note(f, mid, yF + 24, 'middle');
+  return `<svg class="cup-svg" viewBox="0 0 ${W} ${H}" style="max-width:${Math.round(W * 2.2)}px" role="img" aria-label="賽程表"><g class="cb-h">${heads.join('')}</g><g class="cb-l">${lines.join('')}</g>${notes.join('')}${labels.join('')}</svg>`;
+}
+
+// 只有兩隊（一場就是決賽）：畫成對戰卡（左隊 VS 右隊，上面獎盃）
+function vsHtml(c, br, mine) {
+  const f = br.rounds[0][0], pre = !c.bracket?.rounds, T = teamsOf(c), done = f.st === 'done' && f.w >= 0;
+  const side = (k) => {
+    let tm = k ? f.b : f.a; if (pre && c.max_teams === 2) tm = k;   // 只開兩隊：不用等抽籤就知道是 A 對 B
+    if (tm == null || tm < 0) return '<div class="vs-t unk"><b>?</b><small>抽籤後決定</small></div>';
+    const win = done && f.w === tm;
+    return `<button type="button" class="vs-t${tm === mine ? ' me' : ''}${done ? (win ? ' win' : ' lose') : ''}" data-team="${tm}" style="--tc:${tc(tm)}">${win ? '<span class="crown">冠軍</span>' : ''}`
+      + `<b>${L(tm)}</b><small>${L(tm)} 隊・${(T.get(tm) || []).length}/${SEAT} 人</small></button>`;
+  };
+  const s = f.st === 'play' ? '<span class="live">比賽中</span>' : f.st === 'done' ? `<span>${scoreOf(f, c.best_of)}</span>` : `<span>${hm(t(c, 'starts_at'))} 開打</span>`;
+  return `<div class="vs"><div class="vs-top"><svg class="cb-tro${done ? '' : ' dim'}" viewBox="0 0 16 16" aria-hidden="true">${IC.tro}</svg>決賽</div>`
+    + `<div class="vs-row">${side(0)}<div class="vs-mid"><b>VS</b>${s}</div>${side(1)}</div></div>`;
 }
 
 // ---------- 畫面 ----------
+// 12-18 使用者「太陽春不好看 沒有像實際的盃賽網 可以參考實際的網站 然後做得更好看」「這整個面板都可以大一點」
+//   → 面板幾乎全螢幕；清單像盃賽網（左邊日期方塊、名稱大字、下面一排線條小圖示）；賽程表加大、隊伍有顏色、決賽獎盃；兩隊的比賽畫成對戰卡
 const CSS = `
 #tab-cup:disabled { cursor: default; color: rgba(255,244,223,.6); } #tab-cup .cup-soon { margin-left: .25em; padding: .1em .35em; border-radius: .2em; background: rgba(16,23,35,.55); color: #FFF4DF; font-size: .58em; font-weight: 800; letter-spacing: 0; vertical-align: .15em; white-space: nowrap; }
 #tab-cup .cup-dot { display: inline-block; width: 8px; height: 8px; margin-left: 5px; vertical-align: 3px; border-radius: 50%; background: #F2545B; box-shadow: 0 0 0 2px rgba(16,23,35,.6); animation: cup-blink 1.2s ease-in-out infinite; }
 @keyframes cup-blink { 50% { opacity: .3; } }
-#cup-panel { width: min(1000px, calc(100vw - 24px)); height: min(660px, calc(100dvh - 24px)); max-height: none; padding: 0; border: 2px solid #101723; border-radius: 8px; background: #0B1B3A; color: #FFF4DF;
-  box-shadow: 6px 6px 0 rgba(16,23,35,.6); font: 15px/1.5 system-ui, sans-serif; overflow: hidden; }
+#cup-panel { width: min(1440px, calc(100vw / var(--bz, 1) - 32px)); height: calc(100dvh / var(--bz, 1) - 32px); max-height: none; padding: 0; border: 2px solid #101723; border-radius: 10px; background: #0B1B3A; color: #FFF4DF;
+  box-shadow: 8px 8px 0 rgba(16,23,35,.6); font: 16px/1.5 system-ui, sans-serif; overflow: hidden; }
 #cup-panel[open] { display: flex; flex-direction: column; }
-#cup-panel::backdrop { background: rgba(5,10,20,.6); }
-#cup-panel header { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #FFB81C; color: #101723; }
-#cup-panel header h2 { flex: 1; min-width: 0; margin: 0; font-size: 19px; font-weight: 900; color: #101723; -webkit-text-fill-color: #101723; background: none; text-shadow: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#cup-panel header button { flex: none; width: 34px; height: 34px; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: #101723; color: #FFB81C; font: 900 18px/34px system-ui, sans-serif; cursor: pointer; }
+#cup-panel::backdrop { background: rgba(5,10,20,.7); }
+#cup-panel header { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: #FFB81C; color: #101723; }
+#cup-panel header h2 { flex: 1; min-width: 0; margin: 0; font-size: 22px; font-weight: 900; color: #101723; -webkit-text-fill-color: #101723; background: none; text-shadow: none; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cup-panel header button { flex: none; width: 38px; height: 38px; min-height: 0; padding: 0; border: 0; border-radius: 7px; background: #101723; color: #FFB81C; font: 900 19px/38px system-ui, sans-serif; cursor: pointer; }
 #cup-panel header button[hidden] { display: none; }
-#cup-panel .cup-in { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px 14px; }
-#cup-panel .cup-empty { margin: 30px 0; text-align: center; color: #A9B6D1; }
+#cup-panel .cup-in { flex: 1; min-height: 0; overflow: auto; padding: 16px 22px 22px; }
+#cup-panel .cup-empty { margin: 40px 0; text-align: center; color: #A9B6D1; }
+#cup-panel .ic { display: inline-block; width: 1.05em; height: 1.05em; flex: none; vertical-align: -.16em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 /* 清單 */
-#cup-panel .cl-head, #cup-panel .cl { display: grid; grid-template-columns: minmax(0, 1.6fr) 1.2fr .8fr .8fr; align-items: center; gap: 10px; }
-#cup-panel .cl-head { padding: 0 14px 6px; font-size: 13px; color: #A9B6D1; }
-#cup-panel .cl { width: 100%; margin: 0 0 8px; padding: 12px 14px; border: 2px solid rgba(255,244,223,.14); border-radius: 6px; background: rgba(255,244,223,.06); color: #FFF4DF; font: 700 16px/1.3 system-ui, sans-serif; text-align: left; cursor: pointer; }
-#cup-panel .cl:hover { border-color: #FFB81C; }
-#cup-panel .cl .n { font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#cup-panel .cl .mine { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: #D8583A; font-size: 12px; }
-#cup-panel .cup-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; vertical-align: 2px; border-radius: 50%; background: #F2545B; animation: cup-blink 1.2s ease-in-out infinite; }
-#cup-panel .st { justify-self: start; padding: 2px 8px; border-radius: 4px; font-size: 13px; background: rgba(255,244,223,.12); }
-#cup-panel .st.open { background: #1E9489; } #cup-panel .st.draft { background: #7A5BB5; } #cup-panel .st.playing { background: #D8583A; } #cup-panel .st.drawn { background: #2B57A8; }
-#cup-panel .cl-top { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; } #cup-panel .cl-top span { font-size: 13px; color: #A9B6D1; }
-#cup-panel .cl-top button { min-height: 40px; padding: 0 22px; border: 2px solid #101723; border-radius: 6px; font: 900 16px system-ui, sans-serif; cursor: pointer; }
-#cup-panel .cl .mine.ask { background: #7A5BB5; }
-#cup-panel .cup-hosts { font-size: 13px; color: #C9D3E6; }
-#cup-panel .cup-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 12px; align-content: start; max-width: 760px; margin: 0 auto; }
+#cup-panel .cl-top { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; } #cup-panel .cl-top span { font-size: 14px; color: #A9B6D1; }
+#cup-panel .cl-top button { min-height: 44px; padding: 0 26px; border: 2px solid #101723; border-radius: 7px; font: 900 17px system-ui, sans-serif; cursor: pointer; }
+#cup-panel .cl-sec { display: flex; align-items: center; gap: 12px; margin: 18px 0 10px; color: #A9B6D1; font-size: 14px; font-weight: 800; letter-spacing: .12em; }
+#cup-panel .cl-sec::after { content: ''; flex: 1; height: 1px; background: rgba(255,244,223,.14); }
+#cup-panel .cl-sec:first-of-type { margin-top: 0; }
+#cup-panel .cl { position: relative; display: flex; align-items: center; gap: 18px; width: 100%; margin: 0 0 10px; padding: 12px 18px 12px 12px; border: 2px solid rgba(255,244,223,.1); border-radius: 9px;
+  background: linear-gradient(90deg, rgba(255,244,223,.07), rgba(255,244,223,.025)); color: #FFF4DF; font: 700 15px/1.35 system-ui, sans-serif; text-align: left; cursor: pointer; overflow: hidden; transition: border-color .12s, transform .12s; }
+#cup-panel .cl::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--sc, #6F7E9C); }
+#cup-panel .cl:hover { border-color: #FFB81C; transform: translateX(3px); }
+#cup-panel .cl.past { opacity: .62; } #cup-panel .cl.past:hover { opacity: 1; }
+#cup-panel .cl-date { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 70px; height: 74px; margin-left: 4px; border-radius: 7px; background: #101723; line-height: 1.1; }
+#cup-panel .cl-date small { font-size: 12px; color: #A9B6D1; font-weight: 800; } #cup-panel .cl-date b { font: 900 32px/1 system-ui, sans-serif; color: #FFF4DF; margin: 2px 0; }
+#cup-panel .cl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+#cup-panel .cl-name { display: flex; align-items: center; gap: 8px; min-width: 0; font: 900 21px/1.2 system-ui, sans-serif; color: #FFF4DF; }
+#cup-panel .cl-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cup-panel .cl:hover .cl-name { color: #FFB81C; }
+#cup-panel .tag { flex: none; padding: 2px 8px; border-radius: 4px; background: #D8583A; color: #FFF4DF; font-size: 12px; font-weight: 900; } #cup-panel .tag.ask { background: #7A5BB5; }
+#cup-panel .cl-meta { display: flex; flex-wrap: wrap; gap: 6px 20px; color: #C9D3E6; font-size: 14px; font-weight: 700; }
+#cup-panel .cl-meta > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; } #cup-panel .cl-meta .gold { color: #FFB81C; }
+#cup-panel .cl-st { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; min-width: 110px; }
+#cup-panel .st { padding: 4px 12px; border-radius: 5px; font-size: 14px; font-weight: 900; background: var(--sc, rgba(255,244,223,.12)); color: #FFF4DF; white-space: nowrap; }
+#cup-panel .st.live::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; vertical-align: 1px; border-radius: 50%; background: #FFF4DF; animation: cup-blink 1s ease-in-out infinite; }
+#cup-panel .cl-st small { color: #A9B6D1; font-size: 13px; font-weight: 700; white-space: nowrap; }
+#cup-panel .cup-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #F2545B; animation: cup-blink 1.2s ease-in-out infinite; }
+#cup-panel .cup-hosts { font-size: 14px; color: #C9D3E6; }
+/* 辦比賽表單 */
+#cup-panel .cup-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 14px; align-content: start; max-width: 820px; margin: 0 auto; }
 #cup-panel .cup-form .w2 { grid-column: span 2; } #cup-panel .cup-form p.w2, #cup-panel .cup-form button.w2 { grid-column: 1 / -1; }
-#cup-panel .cup-form label { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 13px; color: #A9B6D1; }
-#cup-panel .cup-form input, #cup-panel .cup-form select { min-height: 38px; padding: 0 10px; border: 1px solid rgba(255,244,223,.25); border-radius: 5px; background: #10264d; color: #FFF4DF; font: 700 15px system-ui, sans-serif; }
-#cup-panel .cup-form button { min-height: 44px; border: 2px solid #101723; border-radius: 6px; font: 900 16px system-ui, sans-serif; cursor: pointer; } #cup-panel .cup-form button:disabled { opacity: .5; cursor: default; }
-#cup-panel .cup-note { margin: 0; font-size: 13px; color: #A9B6D1; }
-/* 一場 */
-#cup-panel .cup-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; }
-#cup-panel .cup-when { font-size: 16px; font-weight: 900; }
-#cup-panel .cup-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-#cup-panel .cup-facts li { padding: 1px 8px; border: 1px solid rgba(255,244,223,.25); border-radius: 4px; font-size: 13px; color: #C9D3E6; }
+#cup-panel .cup-form label { display: flex; flex-direction: column; gap: 5px; margin: 0; font-size: 14px; color: #A9B6D1; }
+#cup-panel .cup-form input, #cup-panel .cup-form select { min-height: 42px; padding: 0 12px; border: 1px solid rgba(255,244,223,.25); border-radius: 6px; background: #10264d; color: #FFF4DF; font: 700 16px system-ui, sans-serif; }
+#cup-panel .cup-form button { min-height: 48px; border: 2px solid #101723; border-radius: 7px; font: 900 17px system-ui, sans-serif; cursor: pointer; } #cup-panel .cup-form button:disabled { opacity: .5; cursor: default; }
+#cup-panel .cup-note { margin: 0; font-size: 14px; color: #A9B6D1; }
+/* 一場：上面的大標 */
+#cup-panel .cd-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin: 0 0 14px; padding: 16px 20px; border-radius: 10px;
+  background: linear-gradient(110deg, #16326B 0%, #102654 55%, #0B1B3A 100%); border: 1px solid rgba(255,244,223,.12); }
+#cup-panel .cd-when { display: flex; flex-direction: column; gap: 2px; padding-right: 22px; border-right: 1px solid rgba(255,244,223,.16); }
+#cup-panel .cd-when b { font: 900 26px/1.15 system-ui, sans-serif; } #cup-panel .cd-when span { color: #FFB81C; font-size: 15px; font-weight: 800; }
+#cup-panel .cd-info { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 8px; }
+#cup-panel .cup-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#cup-panel .cup-facts li { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid rgba(255,244,223,.22); border-radius: 5px; font-size: 14px; color: #DCE3F0; background: rgba(0,0,0,.15); }
 #cup-panel .cup-facts li.gold { border-color: #FFB81C; color: #FFB81C; }
-#cup-panel .cup-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 10px; border-radius: 6px; background: rgba(255,244,223,.08); }
-#cup-panel .cup-state { flex: 1; min-width: 160px; font-weight: 800; }
-#cup-panel .cup-bar button, #cup-panel .cup-ros button.go { min-height: 38px; padding: 0 18px; border: 2px solid #101723; border-radius: 6px; font: 900 15px system-ui, sans-serif; cursor: pointer; }
+#cup-panel .cup-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: 8px; background: rgba(255,244,223,.07); }
+#cup-panel .cup-state { flex: 1; min-width: 180px; font-size: 17px; font-weight: 800; }
+#cup-panel .cup-bar button, #cup-panel .cup-ros button.go { min-height: 42px; padding: 0 22px; border: 2px solid #101723; border-radius: 7px; font: 900 16px system-ui, sans-serif; cursor: pointer; }
 #cup-panel .b1 { background: #D8583A; color: #FFF4DF; } #cup-panel .b2 { background: #1B3366; color: #C9D3E6; }
 #cup-panel .b0 { background: transparent; border-color: rgba(255,244,223,.25) !important; color: #A9B6D1; cursor: default !important; }
-#cup-panel .cup-msg { margin: -4px 0 8px; color: #FF8A80; font-size: 13px; }
-#cup-panel .cup-body { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 12px; align-items: start; }
-#cup-panel .cup-br { min-width: 0; overflow-x: auto; padding: 6px 4px; border-radius: 6px; background: rgba(0,0,0,.18); }
-#cup-panel .cup-svg { display: block; width: 100%; height: auto; min-width: 420px; margin: 0 auto; }
-#cup-panel .cup-cap { margin: 4px 6px 0; font-size: 13px; color: #A9B6D1; text-align: center; }
-#cup-panel .cb-h text { fill: #A9B6D1; font: 700 12px system-ui, sans-serif; } #cup-panel .cb-h .cb-final { fill: #FFB81C; font-weight: 900; }
-#cup-panel .cb-l path { fill: none; stroke: rgba(255,244,223,.35); stroke-width: 2; } #cup-panel .cb-l path.w { stroke: #F28C38; stroke-width: 3.5; }
-#cup-panel .cb-sc { fill: #FFF4DF; font: 800 11px system-ui, sans-serif; } #cup-panel .cb-live { fill: #FF8A5C; font: 800 11px system-ui, sans-serif; }
-#cup-panel .bt rect { fill: #1B3366; stroke: rgba(255,244,223,.3); stroke-width: 1.5; } #cup-panel .bt text { fill: #FFF4DF; font: 900 13px system-ui, sans-serif; pointer-events: none; }
-#cup-panel .bt[data-team] { cursor: pointer; } #cup-panel .bt[data-team]:hover rect { stroke: #FFB81C; stroke-width: 2.5; }
-#cup-panel .bt.me rect { fill: #D8583A; } #cup-panel .bt.unk rect { fill: rgba(255,244,223,.06); stroke-dasharray: 3 3; } #cup-panel .bt.unk text { fill: #6F7E9C; }
-#cup-panel .bt.champ rect { fill: #FFB81C; stroke: #101723; } #cup-panel .bt.champ text { fill: #101723; }
-#cup-panel .cup-side h3 { margin: 0 0 6px; font-size: 14px; color: #A9B6D1; }
-#cup-panel .ct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
-#cup-panel .ct { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; padding: 6px 4px; border: 2px solid rgba(255,244,223,.16); border-radius: 6px; background: rgba(255,244,223,.06); color: #FFF4DF; font: 700 12px/1.3 system-ui, sans-serif; cursor: pointer; }
-#cup-panel .ct:hover { border-color: #FFB81C; } #cup-panel .ct b { display: block; font: 900 24px/1.1 system-ui, sans-serif; }
-#cup-panel .ct.me { background: #D8583A; border-color: #101723; } #cup-panel .ct.full { opacity: .75; } #cup-panel .ct.out { opacity: .45; }
+#cup-panel .cup-msg { margin: -4px 0 10px; color: #FF8A80; font-size: 14px; }
+#cup-panel .cup-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+#cup-panel .cup-br { min-width: 0; overflow-x: auto; padding: 14px 10px 10px; border-radius: 10px; background: radial-gradient(ellipse at 50% 30%, rgba(255,184,28,.08), transparent 60%), rgba(0,0,0,.22); border: 1px solid rgba(255,244,223,.08); }
+#cup-panel .cup-svg { display: block; width: 100%; height: auto; min-width: 520px; margin: 0 auto; }
+#cup-panel .cup-cap { margin: 8px 6px 0; font-size: 14px; color: #A9B6D1; text-align: center; }
+/* 賽程表 */
+#cup-panel .cb-h rect { fill: rgba(255,244,223,.08); } #cup-panel .cb-h text { fill: #A9B6D1; font: 800 13px system-ui, sans-serif; letter-spacing: .1em; }
+#cup-panel .cb-h .cb-final rect { fill: #FFB81C; } #cup-panel .cb-h .cb-final text { fill: #101723; font-weight: 900; }
+#cup-panel .cb-l path { fill: none; stroke: rgba(255,244,223,.3); stroke-width: 2.5; } #cup-panel .cb-l path.w { stroke: #F28C38; stroke-width: 4.5; filter: drop-shadow(0 0 4px rgba(242,140,56,.8)); }
+#cup-panel .cb-sc { fill: #FFF4DF; font: 900 13px system-ui, sans-serif; } #cup-panel .cb-live { fill: #FF6B5C; font: 900 13px system-ui, sans-serif; }
+#cup-panel .cb-tro { fill: none; stroke: #FFB81C; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; } #cup-panel .cb-tro.dim { stroke: rgba(255,184,28,.45); }
+#cup-panel .bt rect.bg { fill: #1B3366; stroke: rgba(255,244,223,.28); stroke-width: 1.5; } #cup-panel .bt rect.tcs { fill: var(--tc); stroke: none; }
+#cup-panel .bt text { fill: #FFF4DF; font: 900 16px system-ui, sans-serif; pointer-events: none; }
+#cup-panel .bt[data-team] { cursor: pointer; } #cup-panel .bt[data-team]:hover rect.bg { stroke: #FFB81C; stroke-width: 2.5; }
+#cup-panel .bt.me rect.bg { fill: #D8583A; } #cup-panel .bt.unk rect.bg { fill: rgba(255,244,223,.05); stroke-dasharray: 4 4; } #cup-panel .bt.unk text { fill: #6F7E9C; }
+#cup-panel .bt.lose { opacity: .5; }
+#cup-panel .bt.champ rect.bg { fill: #FFB81C; stroke: #101723; } #cup-panel .bt.champ text { fill: #101723; }
+/* 兩隊：對戰卡 */
+#cup-panel .vs { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 18px 10px 12px; }
+#cup-panel .vs-top { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #FFB81C; font: 900 18px system-ui, sans-serif; letter-spacing: .3em; }
+#cup-panel .vs-top svg { width: 64px; height: 64px; }
+#cup-panel .vs-row { display: flex; align-items: center; justify-content: center; gap: 28px; width: 100%; }
+#cup-panel .vs-t { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: min(260px, 36%); min-height: 150px; padding: 14px; border: 2px solid rgba(255,244,223,.18); border-radius: 12px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tc) 38%, #102654), #0E2148 70%); color: #FFF4DF; font: 700 15px system-ui, sans-serif; cursor: pointer; overflow: hidden; }
+#cup-panel .vs-t::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--tc); }
+#cup-panel .vs-t:hover { border-color: #FFB81C; } #cup-panel .vs-t b { font: 900 56px/1 system-ui, sans-serif; } #cup-panel .vs-t small { color: #C9D3E6; font-size: 14px; }
+#cup-panel .vs-t.me { border-color: #D8583A; box-shadow: 0 0 0 3px rgba(216,88,58,.45); } #cup-panel .vs-t.unk { cursor: default; border-style: dashed; background: rgba(255,244,223,.04); } #cup-panel .vs-t.unk b { color: #6F7E9C; }
+#cup-panel .vs-t.win { border-color: #FFB81C; box-shadow: 0 0 22px rgba(255,184,28,.45); } #cup-panel .vs-t.lose { opacity: .55; }
+#cup-panel .vs-t .crown { position: absolute; top: 12px; right: 12px; padding: 2px 8px; border-radius: 4px; background: #FFB81C; color: #101723; font-size: 13px; font-weight: 900; }
+#cup-panel .vs-mid { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+#cup-panel .vs-mid b { font: italic 900 44px/1 system-ui, sans-serif; color: #FFB81C; letter-spacing: .04em; text-shadow: 3px 3px 0 #101723; }
+#cup-panel .vs-mid span { color: #C9D3E6; font-size: 15px; font-weight: 900; } #cup-panel .vs-mid span.live { color: #FF6B5C; }
+/* 右邊：隊伍、名單 */
+#cup-panel .cup-side h3 { margin: 0 0 8px; font-size: 15px; color: #A9B6D1; }
+#cup-panel .ct-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+#cup-panel .ct { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 82px; padding: 10px 4px 6px; border: 2px solid rgba(255,244,223,.14); border-radius: 8px; background: rgba(255,244,223,.06); color: #FFF4DF; font: 700 13px/1.3 system-ui, sans-serif; cursor: pointer; overflow: hidden; }
+#cup-panel .ct::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--tc); }
+#cup-panel .ct:hover { border-color: #FFB81C; } #cup-panel .ct b { display: block; font: 900 30px/1.1 system-ui, sans-serif; }
+#cup-panel .ct.me { background: #D8583A; border-color: #101723; } #cup-panel .ct.full { opacity: .78; } #cup-panel .ct.out { opacity: .42; }
 #cup-panel .ct small { display: block; color: #C9D3E6; } #cup-panel .ct.me small { color: #FFF4DF; }
-#cup-panel .cup-ros { padding: 10px; border: 2px solid #FFB81C; border-radius: 6px; background: #10264d; }
-#cup-panel .cup-ros .rh { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
-#cup-panel .cup-ros .rh button { width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 5px; background: rgba(255,244,223,.12); color: #FFF4DF; font: 900 16px system-ui, sans-serif; cursor: pointer; }
-#cup-panel .cup-ros .rh b { font-size: 20px; } #cup-panel .cup-ros .rh span { color: #A9B6D1; font-size: 13px; }
-#cup-panel .cup-ros ol { margin: 0 0 10px; padding: 0; list-style: none; }
-#cup-panel .cup-ros li { display: flex; justify-content: space-between; gap: 6px; padding: 5px 8px; border-bottom: 1px solid rgba(255,244,223,.08); }
-#cup-panel .cup-ros li.empty { color: #6F7E9C; } #cup-panel .cup-ros li i.no { color: #8A93A8; } #cup-panel .cup-ros li i { font-style: normal; font-size: 12px; color: #7FE0C9; } #cup-panel .cup-ros li.me { color: #FFB81C; font-weight: 900; }
+#cup-panel .cup-ros { padding: 12px; border: 2px solid #FFB81C; border-radius: 9px; background: #10264d; }
+#cup-panel .cup-ros .rh { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+#cup-panel .cup-ros .rh button { width: 34px; height: 34px; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: rgba(255,244,223,.12); color: #FFF4DF; font: 900 17px system-ui, sans-serif; cursor: pointer; }
+#cup-panel .cup-ros .rh i { width: 14px; height: 14px; border-radius: 3px; background: var(--tc); } #cup-panel .cup-ros .rh b { font-size: 22px; } #cup-panel .cup-ros .rh span { color: #A9B6D1; font-size: 14px; }
+#cup-panel .cup-ros ol { margin: 0 0 12px; padding: 0; list-style: none; }
+#cup-panel .cup-ros li { display: flex; justify-content: space-between; gap: 6px; padding: 7px 10px; border-bottom: 1px solid rgba(255,244,223,.08); font-size: 15px; }
+#cup-panel .cup-ros li.empty { color: #6F7E9C; } #cup-panel .cup-ros li i.no { color: #8A93A8; } #cup-panel .cup-ros li i { font-style: normal; font-size: 13px; color: #7FE0C9; } #cup-panel .cup-ros li.me { color: #FFB81C; font-weight: 900; }
 #cup-panel .cup-ros button.go { width: 100%; }
-html.m-touch #cup-panel { width: calc(100vw - 16px); height: calc(100dvh - 16px); font-size: 14px; }
+/* 等候室／觀眾席 */
+#cup-panel .wr { position: relative; display: flex; flex-direction: column; gap: 18px; min-height: 100%; padding: 6px 4px 4px; }
+#cup-panel .wr::before { content: ''; position: absolute; inset: -16px -22px -22px; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 60% 45% at 50% 22%, rgba(255,184,28,.16), transparent 70%), radial-gradient(ellipse 40% 60% at 10% 100%, rgba(46,134,222,.14), transparent 70%), radial-gradient(ellipse 40% 60% at 90% 100%, rgba(228,87,46,.14), transparent 70%); animation: wr-glow 6s ease-in-out infinite alternate; }
+@keyframes wr-glow { to { opacity: .55; } }
+#cup-panel .wr-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#cup-panel .wr-tag { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px; border-radius: 6px; background: #D8583A; font-weight: 900; letter-spacing: .12em; }
+#cup-panel .wr.w .wr-tag { background: #E5484D; } #cup-panel .wr-tag i { width: 9px; height: 9px; border-radius: 50%; background: #FFF4DF; animation: cup-blink 1s ease-in-out infinite; }
+#cup-panel .wr-eye { display: inline-flex; align-items: center; gap: 7px; color: #C9D3E6; font-weight: 800; }
+#cup-panel .wr-clock { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+#cup-panel .wr-clock small { color: #A9B6D1; font-size: 15px; font-weight: 800; letter-spacing: .3em; }
+#cup-panel .wr-clock b { font: 900 clamp(56px, 11vh, 104px)/1.05 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #FFF4DF; text-shadow: 0 0 28px rgba(255,184,28,.45), 4px 4px 0 #101723; letter-spacing: .04em; }
+#cup-panel .wr-clock.go b { color: #FFB81C; animation: cup-blink 1s ease-in-out infinite; }
+#cup-panel .wr-clock span { color: #FFB81C; font-size: 15px; font-weight: 800; }
+#cup-panel .wr-live { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+#cup-panel .wr-live button { min-height: 46px; padding: 0 22px; border: 2px solid #101723; border-radius: 8px; font: 900 16px system-ui, sans-serif; cursor: pointer; }
+#cup-panel .wr-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 22px; max-width: 980px; width: 100%; margin: 0 auto; }
+#cup-panel .wr-team { position: relative; padding: 16px 16px 12px; border: 2px solid rgba(255,244,223,.14); border-radius: 12px; background: linear-gradient(170deg, color-mix(in srgb, var(--tc, #6F7E9C) 26%, #102654), #0E2148 60%); overflow: hidden; }
+#cup-panel .wr-team::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--tc, #6F7E9C); }
+#cup-panel .wr-team.me { border-color: #D8583A; } #cup-panel .wr-team.unk { display: flex; flex-direction: column; align-items: center; justify-content: center; border-style: dashed; background: rgba(255,244,223,.04); color: #6F7E9C; }
+#cup-panel .wr-team h4 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font: 900 24px/1.2 system-ui, sans-serif; color: #FFF4DF; }
+#cup-panel .wr-team h4 i { width: 16px; height: 16px; border-radius: 4px; background: var(--tc, #6F7E9C); } #cup-panel .wr-team h4 small { margin-left: auto; color: #A9B6D1; font-size: 14px; }
+#cup-panel .wr-team ol { margin: 0; padding: 0; list-style: none; }
+#cup-panel .wr-team li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; margin: 0 0 6px; border-radius: 7px; background: rgba(0,0,0,.18); color: #8A93A8; font-size: 16px; font-weight: 800; transition: background .3s, color .3s; }
+#cup-panel .wr-team li.on { background: rgba(23,165,137,.22); color: #FFF4DF; box-shadow: inset 3px 0 0 #2BD9A8; }
+#cup-panel .wr-team li.you { outline: 2px solid rgba(255,184,28,.5); } #cup-panel .wr-team li.none { justify-content: center; }
+#cup-panel .wr-team li em { padding: 1px 8px; border-radius: 4px; background: #2BD9A8; color: #101723; font-size: 12px; font-style: normal; font-weight: 900; }
+#cup-panel .wr-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+#cup-panel .wr-mid b { font: italic 900 52px/1 system-ui, sans-serif; color: #FFB81C; text-shadow: 3px 3px 0 #101723; } #cup-panel .wr-mid small { color: #C9D3E6; font-weight: 900; letter-spacing: .2em; }
+#cup-panel .wr-games { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+#cup-panel .wr-games span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 8px; background: rgba(255,244,223,.08); font-weight: 900; }
+#cup-panel .wr-games i { width: 12px; height: 12px; border-radius: 3px; background: var(--tc); }
+#cup-panel .wr-foot { display: flex; justify-content: center; margin-top: auto; }
+#cup-panel .wr-foot button { min-height: 42px; padding: 0 26px; border: 2px solid #101723; border-radius: 7px; font: 900 15px system-ui, sans-serif; cursor: pointer; }
+html.m-touch #cup-panel .wr { gap: 8px; } html.m-touch #cup-panel .wr-clock b { font-size: 44px; } html.m-touch #cup-panel .wr-team { padding: 10px 10px 6px; } html.m-touch #cup-panel .wr-team li { padding: 4px 8px; margin-bottom: 3px; font-size: 14px; } html.m-touch #cup-panel .wr-team h4 { font-size: 18px; margin-bottom: 6px; }
+html.m-touch #cup-panel { width: calc(100vw / var(--bz, 1) - 12px); height: calc(100dvh / var(--bz, 1) - 12px); font-size: 14px; }
+html.m-touch #cup-panel header { padding: 6px 12px; } html.m-touch #cup-panel header h2 { font-size: 18px; }
 html.m-touch #cup-panel .cup-in { padding: 8px 10px 10px; }
-html.m-touch #cup-panel .cup-body { grid-template-columns: minmax(0, 1fr) 200px; gap: 8px; }
-html.m-touch #cup-panel .cup-svg { min-width: 0; max-height: calc(100dvh - 150px); }   /* 手機橫放：整張賽程表看得到，不用上下捲 */
-html.m-touch #cup-panel .cup-top { margin-bottom: 6px; } html.m-touch #cup-panel .cup-bar { margin-bottom: 6px; padding: 4px 8px; }
-@media (max-width: 640px) { #cup-panel .cup-body { grid-template-columns: 1fr; } #cup-panel .cl, #cup-panel .cl-head { grid-template-columns: minmax(0, 1.4fr) 1.2fr .7fr; } #cup-panel .cl .st, #cup-panel .cl-head .h4 { display: none; } }`;
+html.m-touch #cup-panel .cup-body { grid-template-columns: minmax(0, 1fr) 220px; gap: 8px; }
+html.m-touch #cup-panel .cup-svg { min-width: 0; max-height: calc(100dvh - 170px); }   /* 手機橫放：整張賽程表看得到，不用上下捲 */
+html.m-touch #cup-panel .cd-hero { margin-bottom: 6px; padding: 8px 12px; gap: 6px 14px; } html.m-touch #cup-panel .cd-when b { font-size: 18px; }
+html.m-touch #cup-panel .cup-bar { margin-bottom: 6px; padding: 4px 8px; } html.m-touch #cup-panel .cup-state { font-size: 15px; }
+html.m-touch #cup-panel .cl { padding: 8px 10px 8px 8px; gap: 10px; } html.m-touch #cup-panel .cl-date { width: 54px; height: 58px; } html.m-touch #cup-panel .cl-date b { font-size: 24px; }
+html.m-touch #cup-panel .cl-name { font-size: 17px; } html.m-touch #cup-panel .cl-meta { font-size: 13px; gap: 4px 12px; }
+html.m-touch #cup-panel .vs { padding: 4px; gap: 8px; } html.m-touch #cup-panel .vs-top svg { width: 40px; height: 40px; } html.m-touch #cup-panel .vs-t { min-height: 100px; } html.m-touch #cup-panel .vs-t b { font-size: 40px; }
+@media (max-width: 720px) { #cup-panel .cup-body { grid-template-columns: 1fr; } #cup-panel .cl-st small { display: none; } #cup-panel .cl-st { min-width: 0; } }`;
 
 // 12-17 使用者「可以上正式站 但是要小標寫尚未開放(所有人不管幾等都沒辦法點進去)」「我測試站就是可以暢通無阻進去試用各種功能也可以加很多個自己當主辦」
 //   → 正式站：分頁顯示「比賽 尚未開放」、點不進去、也不讀資料；測試站照常（測試員帳號在資料庫 059 放寬）
@@ -226,13 +339,32 @@ function drawTab() {
   tab.setAttribute('aria-label', need === 'checkin' ? '比賽（要報到）' : need === 'host' ? '比賽（有人邀你一起主辦）' : need === 'join' ? '比賽（可以報名）' : '比賽');
 }
 
+// 狀態標籤的顏色
+const ST_COLOR = { 報名中: '#1E9489', 報到中: '#2E86DE', 抽籤中: '#2B57A8', 籌備中: '#7A5BB5', 已抽籤: '#2B57A8', 比賽中: '#E5484D', 已結束: '#4A5878', 已取消: '#3A4560' };
+// 還有多久（清單、大標用）
+function until(ms) {
+  const d = ms - now(); if (d <= 0) return '';
+  const D = Math.floor(d / 864e5), H = Math.floor(d / 36e5) % 24, M = Math.ceil(d / 6e4) % 60;
+  return D ? `還有 ${D} 天${H ? ` ${H} 小時` : ''}` : H ? `還有 ${H} 小時${M ? ` ${M} 分` : ''}` : `還有 ${Math.max(1, Math.ceil(d / 6e4))} 分鐘`;
+}
+function cardHtml(c, past) {
+  const ms = t(c, 'starts_at'), d = new Date(ms), st = statusText(c), col = ST_COLOR[st] || '#4A5878';
+  const tags = (c.host === 'ask' && c.status === 'draft' ? '<span class="tag ask">邀你主辦</span>' : c.host ? '<span class="tag">主辦</span>' : '') + (c.me ? `<span class="tag" style="background:${tc(c.me.team)}">${L(c.me.team)} 隊</span>` : '');
+  const meta = [`${ic('clock')}${hm(ms)} 開賽`, `${ic('team')}隊伍 ${c.nteams || 0}/${c.max_teams}`, `${ic('user')}報名 ${c.n || 0} 人`, `${ic('ball')}${fmt(c)}`,
+    c.fee > 0 ? `${ic('coin')}報名費 ${c.fee}` : `${ic('coin')}免報名費`].map((x) => `<span>${x}</span>`).join('') + `<span class="gold">${ic('tro')}${esc(c.title)}</span>`;
+  const sub = live(c) && c.status !== 'playing' ? until(ms) : '';
+  return `<button type="button" class="cl${past ? ' past' : ''}" data-cup="${c.id}" style="--sc:${col}">`
+    + `<span class="cl-date"><small>${d.getMonth() + 1} 月</small><b>${d.getDate()}</b><small>週${'日一二三四五六'[d.getDay()]}</small></span>`
+    + `<span class="cl-main"><span class="cl-name">${todo(c) ? '<i class="cup-dot" aria-hidden="true"></i>' : ''}<span>${esc(c.name)}</span>${tags}</span>`
+    + `<span class="cl-meta">${meta}</span></span>`
+    + `<span class="cl-st"><span class="st${c.status === 'playing' ? ' live' : ''}">${st}</span>${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+}
 function listHtml() {
   const top = '<div class="cl-top"><button type="button" class="b1" data-go="host">辦比賽</button><span>10 等以上・找兩位一起主辦</span></div>';
   if (!cups.length) return top + '<p class="cup-empty">目前沒有比賽</p>';
-  const order = cups.slice().sort((a, b) => (live(b) - live(a)) || (live(a) ? t(a, 'starts_at') - t(b, 'starts_at') : t(b, 'starts_at') - t(a, 'starts_at')));
-  return top + '<div class="cl-head"><span>盃賽名稱</span><span>舉辦時間</span><span>報名隊伍</span><span class="h4">狀態</span></div>'
-    + order.map((c) => `<button type="button" class="cl" data-cup="${c.id}"><span class="n">${todo(c) ? '<i class="cup-dot" aria-hidden="true"></i>' : ''}${esc(c.name)}${c.host === 'ask' && c.status === 'draft' ? '<span class="mine ask">邀你主辦</span>' : c.host ? '<span class="mine">主辦</span>' : ''}${c.me ? `<span class="mine">${L(c.me.team)} 隊</span>` : ''}</span>`
-      + `<span>${day(t(c, 'starts_at'))}</span><span>${c.nteams} 隊</span><span class="st ${c.status === 'open' ? 'open' : c.status}">${statusText(c)}</span></button>`).join('');
+  const up = cups.filter(live).sort((a, b) => t(a, 'starts_at') - t(b, 'starts_at')), past = cups.filter((c) => !live(c)).sort((a, b) => t(b, 'starts_at') - t(a, 'starts_at'));
+  return top + (up.length ? '<h3 class="cl-sec">即將開打</h3>' + up.map((c) => cardHtml(c)).join('') : '')
+    + (past.length ? '<h3 class="cl-sec">過去的比賽</h3>' + past.map((c) => cardHtml(c, 1)).join('') : '');
 }
 
 // 自己的隊還在比（回到比賽鈕）
@@ -263,8 +395,90 @@ function barButtons(c) {
   if (c.status === 'draft' && c.host === 'ask') return [['yes', '同意主辦（付 333 金幣）', 1], ['no', '拒絕', 2]];
   if ((c.host === 'lead' || c.host === 'co') && ['draft', 'open'].includes(c.status) && n < closeAt(c)) out.push(['edit', '編輯', 2], ['quit', armed === 'quit' ? '再按一次：整場取消、全退' : '退出主辦', 2]);
   if (c.status === 'open' && me && n >= checkinAt(c) && n < closeAt(c)) out.push(me.checked ? ['', '已報到', 0] : ['checkin', '報到', 1]);
-  if (c.status === 'playing' && me && me.checked && myAlive(c)) out.push(['enter', '回到比賽', 1]);
+  // 等候室（報到過、隊伍還在比的選手）／觀眾席（其他人）：開賽前 30 分鐘起
+  const soon = n >= t(c, 'starts_at') - WAIT_OPEN, player = !!me?.checked && !c.bracket?.out?.includes(me.team) && (c.status !== 'playing' || myAlive(c));
+  if (c.status === 'playing' && player) out.push(myPlaying(c) ? ['enter', '回到比賽', 1] : ['wait', '進入等候室', 1]);
+  else if (['open', 'drawn'].includes(c.status) && player && soon) out.push(['wait', '進入等候室', 1]);
+  if (['open', 'drawn', 'playing'].includes(c.status) && !player && soon && !(me && c.status === 'open')) out.push(['watch', c.status === 'playing' ? '觀看比賽' : '進入觀眾席', 1]);
   return out;
+}
+// 自己的隊現在在場上（那一場開打中）
+function myPlaying(c) { const me = c.me; return !!me && (c.bracket?.rounds || []).flat().some((m) => m.st === 'play' && (m.a === me.team || m.b === me.team)); }
+
+// ---------- 等候室（選手）／觀眾席（觀眾） ----------
+// 12-18 使用者「如果有停在這個頁面才是準備要進去比賽的人 如果有停在這個畫面才是準備要當觀眾的人」「最有讓玩家準備要比賽的感覺 讓觀眾像在YT等比賽開始直播的感覺」「要耗最少流量」
+//   → 開賽前 30 分鐘起，報到的選手可以進「等候室」、其他人可以進「觀眾席」：大大的倒數、兩隊名單（進來的選手亮「就位」）、幾位觀眾在等。
+//   流量：進出各送一則給台北（cup-wait），有人進出台北才合併送一則；倒數用自己的時鐘跑；開打時台北直接告訴觀眾房號（不讀 Supabase）。
+//   選手照舊：開賽時人在大廳就被帶進場（不在等候室也會，免得逛別的分頁被電腦代打）；觀眾收到房號自動進觀眾席
+const WAIT_OPEN = 30 * 60e3;
+let wait = null, waitInfo = { ready: [], watch: 0 }, waitTick = 0, going = false;
+function waitSend(on) { if (wait) window.VBPartyBridge?.send?.({ k: 'cup-wait', id: wait.id, on: on ? 1 : 0, role: wait.role }); }
+function enterWait(role) {
+  if (!cur) return;
+  if (wait && wait.id !== cur.id) waitSend(false);
+  wait = { id: cur.id, role }; waitInfo = { ready: [], watch: 0 }; going = false; view = 'wait'; msg = '';
+  waitSend(true); drawDlg();
+  clearInterval(waitTick); waitTick = setInterval(waitClock, 1000);
+}
+function leaveWait(back = true) {
+  if (!wait) return;
+  waitSend(false); wait = null; clearInterval(waitTick); waitTick = 0;
+  if (back && view === 'wait') { view = 'cup'; drawDlg(); }
+}
+const two = (x) => String(x).padStart(2, '0');
+function clockText(ms) {
+  if (ms <= 0) return '00:00';
+  const S = Math.ceil(ms / 1000), h = Math.floor(S / 3600), m = Math.floor(S / 60) % 60, sec = S % 60;
+  return h ? `${h}:${two(m)}:${two(sec)}` : `${two(m)}:${two(sec)}`;
+}
+// 每秒只改倒數那幾個字（不重畫整個畫面）
+function waitClock() {
+  if (!dlg?.open || view !== 'wait' || !cur) return;
+  const el = dlg.querySelector('.wr-clock b'), left = t(cur, 'starts_at') - now();
+  if (el) el.textContent = clockText(left);
+  if (left <= 0 && !dlg.querySelector('.wr-clock.go')) drawDlg();
+}
+// 這個畫面要列哪兩隊：選手＝自己這場（還沒抽籤就只有自己隊）；觀眾＝只有兩隊的比賽列兩隊，隊多的列對戰
+function waitMatch(c) {
+  const br = c.bracket?.rounds ? c.bracket : null, me = wait?.role === 'p' ? c.me : null;
+  if (me) {
+    const m = br?.rounds.flat().find((x) => (x.a === me.team || x.b === me.team) && (x.st === 'wait' || x.st === 'play'));
+    return m ? [m.a, m.b] : [me.team, -1];
+  }
+  if (c.max_teams === 2 || br?.rounds.length === 1) return br ? [br.rounds[0][0].a, br.rounds[0][0].b] : [0, 1];
+  return null;
+}
+function waitHtml(c) {
+  const n = now(), start = t(c, 'starts_at'), left = start - n, P = wait.role === 'p', T = teamsOf(c), ready = new Set(waitInfo.ready);
+  const pair = waitMatch(c), br = c.bracket?.rounds ? c.bracket : null;
+  const col = (tm) => {
+    if (tm == null || tm < 0) return '<div class="wr-team unk"><h4><i></i>對手</h4><p>抽籤後決定</p></div>';
+    const names = T.get(tm) || [], inN = names.filter((x) => ready.has(x.name)).length;
+    return `<div class="wr-team${c.me?.team === tm && P ? ' me' : ''}" style="--tc:${tc(tm)}"><h4><i></i>${L(tm)} 隊<small>就位 ${inN}/${names.length}</small></h4>`
+      + `<ol>${names.map((x) => { const on = ready.has(x.name); return `<li class="${on ? 'on' : ''}${x.me ? ' you' : ''}"><span>${esc(x.name)}${x.me ? '（你）' : ''}</span>${on ? '<em>就位</em>' : ''}</li>`; }).join('') || '<li class="none">還沒有人</li>'}</ol></div>`;
+  };
+  // 比賽開打中（觀眾）：列出正在打的每一場，點了進去看
+  const liveList = !P && br ? br.rounds.flatMap((rd, r) => rd.map((m, i) => ({ m, r, i }))).filter((x) => x.m.st === 'play' && x.m.room) : [];
+  const label = c.status === 'playing' ? '比賽進行中' : left > 0 ? '距離開賽' : P ? '比賽開始' : '等第一場開打';
+  const sub = c.status === 'playing' ? (P ? '你的下一場一開打就會帶你進場' : liveList.length ? '點一場進觀眾席' : '下一場準備中') : left > 0 ? (P ? '開賽時人在大廳就會直接帶你進場' : '開打時自動帶你進觀眾席') : (P ? '帶你進場中…' : '比賽房間開好就帶你進觀眾席');
+  const rI = br ? br.rounds.findIndex((rd) => rd.some((m) => m.a === pair?.[0] && m.b === pair?.[1])) : -1;
+  const vs = pair ? `<div class="wr-vs">${col(pair[0])}<div class="wr-mid"><b>VS</b>${rI >= 0 ? `<small>${roundName(rI, br.rounds.length)}</small>` : ''}</div>${col(pair[1])}</div>`
+    : `<div class="wr-games">${(br ? br.rounds[0] : []).filter((m) => m.st !== 'bye').map((m) => `<span><i style="--tc:${tc(m.a)}"></i>${m.a >= 0 ? L(m.a) : '?'} 隊 對 ${m.b >= 0 ? L(m.b) : '?'} 隊<i style="--tc:${tc(m.b)}"></i></span>`).join('') || `<span>${c.nteams || 0} 隊報名・${hm(closeAt(c))} 抽籤</span>`}</div>`;
+  return `<div class="wr${P ? ' p' : ' w'}">
+    <div class="wr-top"><span class="wr-tag">${P ? '選手等候室' : '<i></i>觀眾席'}</span><span class="wr-eye">${ic('user')}${waitInfo.watch} 位觀眾在等</span></div>
+    <div class="wr-clock${left <= 0 && c.status !== 'playing' ? ' go' : ''}"><small>${label}</small><b>${c.status === 'playing' ? '直播中' : clockText(left)}</b><span>${sub}</span></div>
+    ${liveList.length ? `<div class="wr-live">${liveList.map(({ m, r }) => `<button type="button" class="b1" data-go-watch="${esc(m.room)}">${roundName(r, br.rounds.length)}　${L(m.a)} 隊 對 ${L(m.b)} 隊・進觀眾席</button>`).join('')}</div>` : ''}
+    ${vs}
+    <div class="wr-foot"><button type="button" class="b2" data-op="leave-wait">離開${P ? '等候室' : '觀眾席'}</button></div></div>`;
+}
+// 觀眾進場：比賽頁網址帶 watch=1（js 端 07-net.js 照觀眾進房、坐觀眾席）
+function goWatch(room) {
+  if (going || !wait || !/^[A-Za-z0-9]{3,64}$/.test(room || '')) return;
+  going = true;
+  const me = 'wch' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+  const q = new URLSearchParams({ site: 'bs-shenjing', room, mode: '6v6', ranked: '1', watch: '1', cup: String(wait.id | 0), me });
+  waitSend(false); clearInterval(waitTick);
+  window.VBLobby?.carry?.(q); location.href = `gym.html?${q}`;
 }
 const teamsOf = (c) => new Map((c.teams || []).map((x) => [x.t, x.names || []]));
 function teamsHtml(c) {
@@ -274,7 +488,7 @@ function teamsHtml(c) {
   return `<h3>隊伍</h3><div class="ct-grid">${idx.map((i) => {
     const names = T.get(i) || [], ok = names.filter((x) => x.checked).length;
     const sub = out.has(i) ? '棄權' : `${names.length}/${SEAT}${showCheck && names.length ? `・報到 ${ok}` : ''}`;
-    return `<button type="button" class="ct${c.me?.team === i ? ' me' : ''}${names.length >= SEAT ? ' full' : ''}${out.has(i) ? ' out' : ''}" data-team="${i}"><b>${L(i)}</b><small>${sub}</small></button>`;
+    return `<button type="button" class="ct${c.me?.team === i ? ' me' : ''}${names.length >= SEAT ? ' full' : ''}${out.has(i) ? ' out' : ''}" data-team="${i} style="--tc:${tc(i)}"><b>${L(i)}</b><small>${sub}</small></button>`;
   }).join('')}</div>`;
 }
 function rosterHtml(c, i) {
@@ -285,18 +499,26 @@ function rosterHtml(c, i) {
   if (c.status === 'open' && me?.team === i && n < closeAt(c)) btn = '<button type="button" class="go b2" data-op="leave">退出比賽</button>';
   else if (canJoin && names.length < SEAT) btn = `<button type="button" class="go b1" data-op="join" data-t="${i}">${me ? '換到這隊' : c.fee > 0 ? `加入這隊（${c.fee} 金幣）` : '加入這隊'}</button>`;
   else if (canJoin) btn = '<button type="button" class="go b0" disabled>這隊滿了</button>';
-  return `<div class="cup-ros"><div class="rh"><button type="button" data-ros="x" aria-label="回到隊伍">‹</button><b>${L(i)} 隊</b><span>${names.length}/${SEAT}</span></div><ol>${rows}</ol>${btn}</div>`;
+  return `<div class="cup-ros" style="--tc:${tc(i)}"><div class="rh"><button type="button" data-ros="x" aria-label="回到隊伍">‹</button><i></i><b>${L(i)} 隊</b><span>${names.length}/${SEAT}</span></div><ol>${rows}</ol>${btn}</div>`;
+}
+function heroSub(c) {
+  if (c.status === 'playing') return '比賽進行中';
+  if (c.status === 'done') return '已結束';
+  if (c.status === 'cancelled') return '已取消';
+  const u = until(t(c, 'starts_at')); return u ? `${u}開賽` : '';
 }
 function detailHtml(c) {
   const br = c.bracket?.rounds ? c.bracket : blankBracket(Math.max(2, c.nteams || 0));
-  const btn = barButtons(c), out = c.bracket?.out || [];
+  const btn = barButtons(c), out = c.bracket?.out || [], mine = c.me?.checked || c.status === 'open' ? c.me?.team : undefined;
   const cap = !c.bracket?.rounds ? (c.status === 'open' ? `${hm(closeAt(c))} 抽籤` : '') : out.length ? `棄權　${out.map((x) => L(x) + ' 隊').join('、')}` : '';
-  return `<div class="cup-top"><span class="cup-when">${day(t(c, 'starts_at'))} 開賽</span>
-      <ul class="cup-facts"><li>6 對 6</li><li>${fmt(c)}</li>${c.min_lv > 1 ? `<li>Lv${c.min_lv} 以上</li>` : ''}<li>每隊至少 ${c.min_humans} 人報到</li><li>${c.fee > 0 ? `報名費 ${c.fee} 金幣` : '免報名費'}</li><li class="gold">冠軍稱號「${esc(c.title)}」</li></ul>
-      ${(c.hosts || []).length ? `<span class="cup-hosts">主辦 ${c.hosts.map((h) => esc(h.name) + (h.ok ? '' : '（待同意）')).join('・')}</span>` : ''}</div>
+  const facts = [`${ic('ball')}6 對 6`, `${ic('clock')}${fmt(c)}`, c.min_lv > 1 ? `${ic('up')}Lv${c.min_lv} 以上` : '', `${ic('team')}每隊至少 ${c.min_humans} 人報到`, `${ic('coin')}${c.fee > 0 ? `報名費 ${c.fee} 金幣` : '免報名費'}`]
+    .filter(Boolean).map((x) => `<li>${x}</li>`).join('') + `<li class="gold">${ic('tro')}冠軍稱號「${esc(c.title)}」</li>`;
+  const sub = heroSub(c);
+  return `<div class="cd-hero"><div class="cd-when"><b>${day(t(c, 'starts_at'))}</b>${sub ? `<span>${sub}</span>` : ''}</div>
+      <div class="cd-info"><ul class="cup-facts">${facts}</ul>${(c.hosts || []).length ? `<span class="cup-hosts">主辦　${c.hosts.map((h) => esc(h.name) + (h.ok ? '' : '（待同意）')).join('・')}</span>` : ''}</div></div>
     <div class="cup-bar"><span class="cup-state">${stateLine(c)}</span>${btn.map(([op, label, k]) => `<button type="button" class="b${k}"${op ? ` data-op="${op}"` : ' disabled'}${busy ? ' disabled' : ''}>${label}</button>`).join('')}</div>
     ${msg ? `<p class="cup-msg" role="status">${esc(msg)}</p>` : ''}
-    <div class="cup-body"><div class="cup-br">${bracketSvg(br, c.me?.checked || c.status === 'open' ? c.me?.team : undefined, c.best_of)}${cap ? `<p class="cup-cap">${cap}</p>` : ''}</div>
+    <div class="cup-body"><div class="cup-br">${br.rounds.length === 1 ? vsHtml(c, br, mine) : bracketSvg(br, mine, c.best_of)}${cap ? `<p class="cup-cap">${cap}</p>` : ''}</div>
       <div class="cup-side">${roster != null ? rosterHtml(c, roster) : teamsHtml(c)}</div></div>`;
 }
 
@@ -346,6 +568,7 @@ function drawDlg() {
   const h2 = dlg.querySelector('h2'), back = dlg.querySelector('.cup-back'), box = dlg.querySelector('.cup-in');
   if (view === 'host' || view === 'edit') { const e = view === 'edit' ? cur : null; h2.textContent = e ? '修改比賽' : '辦比賽'; back.hidden = false; const keep = box.querySelector('form') ? Object.fromEntries(new FormData(box.querySelector('form'))) : null;
     box.innerHTML = hostHtml(e); if (keep) for (const [k, val] of Object.entries(keep)) { const el = box.querySelector(`[name="${k}"]`); if (el) el.value = val; } return; }
+  if (view === 'wait' && cur && wait) { h2.textContent = cur.name; back.hidden = false; box.innerHTML = waitHtml(cur); return; }
   if (view === 'cup' && cur) { h2.textContent = cur.name; back.hidden = false; const y = box.scrollTop; box.innerHTML = detailHtml(cur); box.scrollTop = y; }
   else { h2.textContent = '比賽'; back.hidden = true; box.innerHTML = listHtml(); }
 }
@@ -379,12 +602,17 @@ async function act(op, team) {
   armed = '';
   if (op === 'edit') { view = 'edit'; msg = ''; drawDlg(); return; }
   if (op === 'enter') { window.VBPartyBridge?.send?.({ k: 'cup-enter' }); msg = '帶你回到比賽…'; drawDlg(); return; }
+  if (op === 'wait' || op === 'watch') { enterWait(op === 'wait' ? 'p' : 'w'); return; }
+  if (op === 'leave-wait') { leaveWait(); return; }
   busy = true; msg = ''; drawDlg();
   try { const v = await api(op, c.id, team); if (v && v.id) { take(v); cur = v; if (op === 'leave') roster = null; if (op !== 'checkin') coinsChanged(); } }
   catch (e) { msg = e?.message || '比賽暫時連不上，請稍後再試'; }
   busy = false; draw();
 }
 
+// 大廳整頁有縮放（body zoom，電腦版 16:9 介面）：面板照縮放後的大小算，才不會比畫面高
+function fitDlg() { dlg?.style.setProperty('--bz', String(parseFloat(getComputedStyle(document.body).zoom) || 1)); }
+addEventListener('resize', () => { if (dlg?.open) fitDlg(); });
 export async function openCup(id) {
   if (!CUP_OPEN) return;
   if (!dlg) {
@@ -393,6 +621,8 @@ export async function openCup(id) {
     dlg.addEventListener('click', (e) => {
       const el = e.target;
       if (el === dlg || el.closest('.cup-x')) { dlg.close(); return; }
+      if (el.closest('.cup-back') && view === 'wait') { leaveWait(); return; }
+      const gw = el.closest('[data-go-watch]'); if (gw) { goWatch(gw.dataset.goWatch); return; }
       if (el.closest('.cup-back') && view === 'edit') { view = 'cup'; msg = ''; drawDlg(); return; }   // 修改比賽：返回那一場
       if (el.closest('.cup-back')) { view = 'list'; cur = null; roster = null; msg = ''; armed = ''; drawDlg(); return; }
       if (el.closest('[data-go="host"]')) { view = 'host'; msg = ''; api('me').then((r) => { tester = !!r?.tester; if (view === 'host') drawDlg(); }, () => {}); import('./progress.js').then((P) => { const p = P.cachedProgress?.(); myLv = p ? P.levelOf(p.exp) : 0; if (view === 'host') drawDlg(); }).catch(() => {}); drawDlg(); return; }
@@ -403,14 +633,14 @@ export async function openCup(id) {
     });
     dlg.addEventListener('submit', (e) => { const f = e.target.closest('.cup-form'); if (f) { e.preventDefault(); submitHost(f); } });
     dlg.addEventListener('keydown', (e) => { const tm = e.target.closest?.('g[data-team]'); if (tm && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); roster = Number(tm.dataset.team); drawDlg(); } });
-    dlg.addEventListener('close', () => { clearInterval(openTimer); openTimer = 0; msg = ''; });
+    dlg.addEventListener('close', () => { clearInterval(openTimer); openTimer = 0; msg = ''; leaveWait(false); if (view === 'wait') view = 'cup'; });
     document.body.append(dlg);
   }
-  if (!dlg.open) dlg.showModal();
+  fitDlg(); if (!dlg.open) dlg.showModal();
   if (id != null) showCup(id); else { view = 'list'; cur = null; roster = null; drawDlg(); load(true); }   // 點開比賽：讀最新的一次
   // 視窗開著才定時檢查：一場 30 秒（帶版本號，沒變只回一行）、清單 60 秒
   clearInterval(openTimer); let k = 0;
-  openTimer = setInterval(() => { if (document.visibilityState !== 'visible') return; k++; if (view === 'cup') loadCur(); else if (view === 'list' && k % 2 === 0) load(true); }, 30e3);
+  openTimer = setInterval(() => { if (document.visibilityState !== 'visible') return; k++; if (view === 'cup' || (view === 'wait' && k % 2 === 0)) loadCur(); else if (view === 'list' && k % 2 === 0) load(true); }, 30e3);
 }
 
 function draw() {
@@ -418,7 +648,7 @@ function draw() {
   // 下一個時間點（報到開放、報到截止、開賽）過 5 秒再讀一次：紅點、按鈕跟著變
   clearTimeout(edgeTimer);
   const n = now(), next = cups.filter((c) => c.status === 'open' || c.status === 'drawn').flatMap((c) => [checkinAt(c), closeAt(c), t(c, 'starts_at')]).filter((x) => x > n).sort((a, b) => a - b)[0];
-  edgeTimer = setTimeout(() => { load(true); if (view === 'cup' && dlg?.open) loadCur(); }, next ? Math.min(next - n + 5000 + Math.random() * 20e3, 6 * 3600e3) : 60 * 60e3);   // 加亂數：大家不要同一秒一起讀
+  edgeTimer = setTimeout(() => { load(true); if ((view === 'cup' || view === 'wait') && dlg?.open) loadCur(); }, next ? Math.min(next - n + 5000 + Math.random() * 20e3, 6 * 3600e3) : 60 * 60e3);   // 加亂數：大家不要同一秒一起讀
 }
 
 const CACHE = 'vb.cups', CACHE_MS = 3 * 60e3;
@@ -440,6 +670,8 @@ export async function load(force = false) {
 addEventListener('vb-cup', (e) => {
   if (!CUP_OPEN) return;
   const m = e.detail || {}, id = m.cup?.id;
+  if (m.e === 'wait') { if (wait && wait.id === id) { waitInfo = { ready: Array.isArray(m.ready) ? m.ready : [], watch: m.watch | 0 }; if (view === 'wait') drawDlg(); } return; }   // 12-18 等候室：誰就位、幾位觀眾
+  if (m.e === 'live') { if (wait && wait.id === id && wait.role === 'w' && view === 'wait' && dlg?.open) goWatch(m.room); return; }   // 12-18 開打：觀眾席的人帶進場
   if (m.e === 'checkin') { load(true).then(() => { if (id != null && !(dlg?.open && view === 'cup' && cur?.id === id)) openCup(id); }); return; }
   if (!dlg?.open) return;   // 「有更新」（抽籤、一場打完）：視窗沒開就不讀，開的時候再讀
   setTimeout(() => { if (view === 'cup' && cur?.id === id) loadCur(); else if (view === 'list') load(true); }, Math.random() * 8000);   // 錯開：幾十個人不要同一秒一起讀

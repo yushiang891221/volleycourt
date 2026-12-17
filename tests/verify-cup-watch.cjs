@@ -1,0 +1,93 @@
+// 12-18 盃賽等候室＋觀眾（server/shared/cup-watch.mjs、server/rt/server.mjs roomJoin／watchSync／roomGone）
+// - 等候室：進出 0.8 秒合併成一則、只送給同一場等候室裡的人；誰就位（選手名字）、幾位觀眾；換到別場會從舊的那場拿掉；斷線拿掉
+// - 房間：盃賽房間收觀眾（wch 代號、不在名單上），不佔球員位子；觀眾送來的位置、聊天、擊球都不轉給別人；觀眾要開賽資料只回給他一個人
+//   不是盃賽、已經打完、名單上的人用觀眾代號 → 不收；觀眾最多 WATCH_MAX 位；球員都走了 → 觀眾也請出去
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
+const root = path.resolve(__dirname, '..');
+(async () => {
+  const { createCupWait, WATCH_MAX, WATCH_ID } = await import(pathToFileURL(path.join(root, 'server/shared/cup-watch.mjs')).href);
+  // ---- 等候室
+  {
+    const sent = [], timers = [];
+    const W = createCupWait({ send: (ws, m) => sent.push([ws.n, m]), setTimer: (f) => { timers.push(f); return timers.length; } });
+    const flush = () => { while (timers.length) timers.shift()(); };
+    const a = { n: 'a' }, b = { n: 'b' }, c = { n: 'c' }, d = { n: 'd' };
+    W.set(a, 7, true, 'p', '阿凱'); W.set(b, 7, true, 'p', '小魚'); W.set(c, 7, true, 'w', '路人'); W.set(d, 9, true, 'w', '別場');
+    assert.equal(timers.length, 2, '同一場一陣子的進出只排一次送出');
+    flush();
+    const to = (n) => sent.filter(([x]) => x === n).map(([, m]) => m);
+    assert.deepEqual(to('a').at(-1), { k: 'cup', e: 'wait', cup: { id: 7 }, ready: ['阿凱', '小魚'], watch: 1 });
+    assert.equal(to('c').length, 1, '觀眾也收到'); assert.deepEqual(to('d').at(-1).ready, [], '別場的人只收別場的');
+    assert.deepEqual(W.watchers(7), [c]); assert.equal(W.size(7), 3);
+    sent.length = 0; W.set(b, 9, true, 'w', '小魚'); flush();
+    assert.deepEqual(to('a').at(-1).ready, ['阿凱'], '換到別場：舊的那場拿掉'); assert.equal(to('d').at(-1).watch, 2);
+    sent.length = 0; W.bye(a); flush(); assert.equal(to('c').at(-1).ready.length, 0, '斷線拿掉'); assert.equal(to('a').length, 0, '斷線的人不再送');
+    W.set(c, 7, false); flush(); assert.equal(W.size(7), 0); assert.equal(W.set(c, 'x', true, 'w'), false, '編號不對不收');
+    assert(WATCH_ID.test('wchAb12cd') && !WATCH_ID.test('pAb12cd') && !WATCH_ID.test('wch'));
+  }
+  // ---- 房間
+  const src = fs.readFileSync(path.join(root, 'server/rt/server.mjs'), 'utf8');
+  const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert(i >= 0 && j > i, '找不到 ' + a); return src.slice(i, j); };
+  const code = cut('function roomJoin(', '// 使用者 2026-11-19：比賽打到一半離開');
+  const relayed = [], hostGot = [];
+  const env = {
+    HOST_ID: 'srv', MAX_PEOPLE: 32, MAX_BYTES: 16384, MAX_RATE: 80, ST_BATCH_MIN: 5, WATCH_MAX, WATCH_ID, console: { log() {}, warn() {} },
+    rooms: new Map(), rankedRooms: new Map(), hosts: new Map(),
+    cast: (set, from, obj) => { for (const ws of set) if (ws !== from) relayed.push([ws.meta.id, from?.meta?.id, obj.t || obj.a || obj.k]); },
+    cleanPeer: (d) => d, relaySt() {}, rankedTeamChat() {}, leftMidMatch() {}, againCheck() {}, againTeam() {}, againVote() {}, rankedLike() {}, rankedQuit() {}, rankedResult() {}, serverRecord() {},
+    rankedSeatAll() {}, roomLock() { return false; }, canWrite: () => false, cardFor: () => ({}), matchDecided: () => false, MatchHost: function () {},
+  };
+  const fn = new Function(...Object.keys(env), code + '\nreturn { roomJoin, hasPlayers, roomGone, watchSync };');
+  const S = fn(...Object.values(env));
+  let seq = 0;
+  const mkWs = () => { const h = {}, ws = { n: ++seq, readyState: 1, out: [], closed: null, on: (k, f) => { h[k] = f; }, send: (s) => ws.out.push(s), close: (c) => { ws.closed = c; h.close?.(c); }, say: (o) => h.message(Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)), false) }; return ws; };
+  const U = (n) => `00000000-0000-0000-0000-00000000000${n}`;
+  const rk = { cup: { id: 7 }, byId: new Map([['qa', U(1)], ['qb', U(2)]]), plan: { picks: ['qa', 'qb'], count: 1 } };
+  env.rankedRooms.set('CUP1', rk);
+  const startData = { e: 'start', id: 'M1' }, host = { running: true, receive: (t, d, from) => hostGot.push([t, from]), g: { VM: { on: true, startData, wire: { dirty: false } }, NET: { forceSt: false } } };
+  env.hosts.set('CUP1', host);
+  const pa = mkWs(); S.roomJoin(pa, 'CUP1', 'qa', U(1)); assert.equal(pa.closed, null, '名單上的球員進得來');
+  const w1 = mkWs(); S.roomJoin(w1, 'CUP1', 'wchAAAA11', U(8)); assert.equal(w1.closed, null, '觀眾進得來');
+  assert.equal(JSON.parse(w1.out[0]).k, 'hello');
+  const bad = mkWs(); S.roomJoin(bad, 'CUP1', 'wchBBBB22', U(1)); assert.equal(bad.closed, 4003, '名單上的人不能用觀眾代號');
+  const stranger = mkWs(); S.roomJoin(stranger, 'CUP1', 'zz', U(9)); assert.equal(stranger.closed, 4003, '不在名單、不是觀眾代號：照舊擋');
+  // 觀眾送東西：不轉給別人、不給比賽主機
+  relayed.length = 0; hostGot.length = 0;
+  w1.say({ k: 'enter', d: { n: '路人' } }); w1.say({ k: 'm', t: 'st', d: { p: [1, 2, 3] } }); w1.say({ k: 'm', t: 'chat', d: { s: 'hi' } }); w1.say({ k: 'm', t: 'match-claim', d: { id: 1 } });
+  assert.equal(relayed.length, 0, '觀眾送的都不轉'); assert.equal(hostGot.length, 0, '比賽主機收不到觀眾的東西');
+  // 觀眾要開賽資料：只回給他
+  w1.say({ k: 'm', t: 'room-match-sync', d: {} });
+  assert.deepEqual(JSON.parse(w1.out.at(-1)), { k: 'm', t: 'vm', d: startData, f: 'srv' }); assert.equal(hostGot.length, 0, '不叫主機重送給全房'); assert.equal(host.g.NET.forceSt, true);
+  const n = w1.out.length; w1.say({ k: 'm', t: 'room-match-sync', d: {} }); assert.equal(w1.out.length, n, '2 秒內只回一次');
+  // 球員的東西照常轉給觀眾
+  relayed.length = 0; pa.say({ k: 'm', t: 'emote', d: { s: 'x' } }); assert(relayed.some(([to]) => to === 'wchAAAA11'), '球員的訊息觀眾收得到');
+  // 觀眾不佔球員位子；最多 WATCH_MAX 位
+  const ws2 = []; for (let i = 0; i < WATCH_MAX - 1; i++) { const w = mkWs(); S.roomJoin(w, 'CUP1', 'wchW' + String(i).padStart(4, '0'), 'viewer-' + i); ws2.push(w); }
+  assert(ws2.every((w) => w.closed == null), `觀眾 ${WATCH_MAX} 位都進得來`);
+  const over = mkWs(); S.roomJoin(over, 'CUP1', 'wchOVER99', 'viewer-x'); assert.equal(over.closed, 4029, '超過上限不收');
+  const pb = mkWs(); S.roomJoin(pb, 'CUP1', 'qb', U(2)); assert.equal(pb.closed, null, '觀眾多也不擋球員');
+  // 不是盃賽、打完了：觀眾不收
+  env.rankedRooms.set('RK2', { byId: new Map([['qa', U(1)]]), plan: {} });
+  const w3 = mkWs(); S.roomJoin(w3, 'RK2', 'wchCCCC33', U(5)); assert.equal(w3.closed, 4003, '一般積分賽不能看');
+  const w4 = mkWs(); S.roomJoin(w4, 'NONE', 'wchDDDD44', U(5)); assert.equal(w4.closed, 4003, '沒這間不能拿觀眾代號開房'); assert(!env.rooms.has('NONE'));
+  rk.result = { e: 'result' }; const w5 = mkWs(); S.roomJoin(w5, 'CUP1', 'wchEEEE55', U(6)); assert.equal(w5.closed, 4003, '打完了不收'); delete rk.result;
+  // 球員都走了：觀眾也請出去、房間收掉（比賽沒在跑＝馬上收）
+  host.running = false; host.stop = () => { host.stopped = true; };
+  pa.close(1000); assert(!w1.closed, '還有球員：觀眾留著');
+  pb.close(1000); assert.equal(w1.closed, 4004, '球員都走了：觀眾請出去'); assert(!env.rooms.has('CUP1')); assert(host.stopped);
+  console.log('PASS cup-watch：等候室合併送出、只送同場；觀眾進得來、不佔位子、送的不轉、開賽資料只回自己；不是盃賽／打完不收；球員走光觀眾請出去');
+  // 比賽頁（src/gym）：觀眾只收不送、被請出不重連、兩種場地各 3 個位子、看得到的介面
+  const rd = (f) => fs.readFileSync(path.join(root, 'src/gym/game', f), 'utf8'), net = rd('07-net.js'), cw = rd('07-z-cup-watch.js');
+  assert(net.includes('if (!CUP_WATCH) await tx.enter('), '觀眾不送自己的樣子（別人看不到觀眾）');
+  assert(/if \(CUP_WATCH\) \{ cwStart\(\);[^\n]*return; \}/.test(net), '觀眾不跑積分賽選位、開賽流程');
+  assert(/mainNet && CUP_WATCH && \(e\.code === 4003 \|\| e\.code === 4004 \|\| e\.code === 4029\)\) \{ closed = true;/.test(net), '被請出不重連');
+  assert(rd('05-walk.js').includes('if (CW.on) { cwStep(dt); return; }'), '觀眾每一格只轉頭，不走路、不碰球');
+  const seatsSrc = cw.slice(cw.indexOf('function cwSeats()'), cw.indexOf('function cwSit('));
+  for (const kind of ['beach', 'arena']) {
+    const list = new Function('MAPX', seatsSrc + '; return cwSeats();')({ kind });
+    assert.equal(list.length, 3, kind + ' 有 3 個位子');
+    for (const [name, x, eye, z, fov] of list) assert(name && Math.hypot(x, z) > 14 && eye > 2 && fov >= 30 && fov <= 70, kind + ' 位子在看台上：' + name);
+  }
+  console.log('PASS cup-watch 比賽頁：只收不送、被請出不重連、兩種場地各 3 個看台位子');
+  process.exit(0);
+})().catch((e) => { console.error('FAIL cup-watch', e); process.exit(1); });

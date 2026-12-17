@@ -270,6 +270,7 @@ async function cfTransport(room, cid, base) {
       }
     };
     w.onclose = (e) => {
+      if (mainNet && CUP_WATCH && (e.code === 4003 || e.code === 4004 || e.code === 4029)) { closed = true; clearInterval(ping); cwGone(e.code); }   // 12-18 盃賽觀眾：比賽結束、觀眾席滿了 → 不重連，告訴他、回大廳
       if (e.code === 4001 && w === ws) {
         closed = true; clearInterval(ping);
         if (mainNet) { NET.srvFailed = true; if (VM.on) vmStop(true); netStatus('已在其他分頁連線，這個分頁已停止重連；請使用最新開啟的遊戲分頁', 'warn'); }
@@ -385,10 +386,11 @@ async function netJoin(room) {
   const used = new Set(others.map((m) => m.c)), color = NET_COLORS.find((c) => !used.has(c)) || NET_COLORS[0];
   NET.color = color;
   ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, mainCourt: roomMainCourt, sideOf: roomSideOf, keepPlaying: () => netRanked() || VM.on && VM.hostId === 'srv', send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
-  await tx.enter({ n: NET.name, c: color, dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });   /* 12-18 用什麼裝置（載入畫面名條旁的小圖示，js/device-icon.js 同一套分法） */
+  if (!CUP_WATCH) await tx.enter({ n: NET.name, c: color, dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });   /* 12-18 用什麼裝置（載入畫面名條旁的小圖示，js/device-icon.js 同一套分法） */
   for (const m of others) netPeer(m.id, m);
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
   ROOM.start();
+  if (CUP_WATCH) { cwStart(); NET.tx.publish('room-match-sync', {}); netStatus(`觀眾席・房間 ${room}`, 'ok'); return; }   // 12-18 盃賽觀眾：坐觀眾席、只要開賽資料（07-z-cup-watch.js）
   if (new URLSearchParams(location.search).get('ranked') === '1') {
     let saved;
     try { saved = JSON.parse(sessionStorage.getItem('vb.ranked')); } catch (_) {}

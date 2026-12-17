@@ -3,7 +3,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const src = fs.readFileSync(path.join(__dirname, '..', 'server/rt/server.mjs'), 'utf8');
 const a = src.indexOf('const NUDGE_WAIT'), b = src.indexOf('setInterval(() => { try { rankedNudge');
 assert(a > 0 && b > a, '找得到補送程式');
-assert(src.includes('if (rk) (rk.came || (rk.came = new Set())).add(id);'), '進房間時記下進過場');
+assert(src.includes('if (rk && !watch) (rk.came || (rk.came = new Set())).add(id);'), '進房間時記下進過場（盃賽觀眾不算）');
 function setup() {
   const sent = [], rankedRooms = new Map(), hosts = new Map();
   const sock = (player, name = '球友') => ({ meta: { player, name }, sent: [] });

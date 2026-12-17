@@ -2612,7 +2612,7 @@ $('m-walk').addEventListener('click', () => setMode('walk'));
 $('w-exit').textContent = '回大廳';
 $('w-exit').addEventListener('click', () => {
   // 2026-12-10 使用者：積分賽打到一半主動回大廳＝棄權：你們這隊直接判輸、馬上結算；你扣分，隊友不扣（伺服器 rk-quit）。關掉網頁、斷線不算，回來可以接著打
-  if (netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx) { quitAsk(); return; }
+  if (!CUP_WATCH && netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over' && !VM.subMe && NET.tx) { quitAsk(); return; }   // 盃賽觀眾直接走（不是棄權）
   netLeave(true); window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby';
 });
 // 12-11 使用者：「按離開又按取消就會被卡住」：以前用瀏覽器的 confirm()，開著的時候整個遊戲停住 →
@@ -2622,7 +2622,9 @@ let quitDlg = null;
 function quitAsk() {
   if (!quitDlg) {
     quitDlg = document.createElement('dialog'); quitDlg.id = 'quit-ask'; quitDlg.setAttribute('aria-label', '離開比賽');
-    quitDlg.innerHTML = '<h2>離開比賽？</h2><p>現在離開算棄權：你們這隊直接判輸、你會扣積分（隊友不扣）</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">棄權離開</button></div>';
+    const cup = /[?&]cup=\d+/.test(location.search);   // 12-17 盃賽：一個人離開不害整隊輸，電腦代打；大廳比賽卡可以回來（server.mjs rankedQuit）
+    quitDlg.innerHTML = cup ? '<h2>離開比賽？</h2><p>離開後由電腦代打，回大廳點「比賽」可以回來</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">離開</button></div>'
+      : '<h2>離開比賽？</h2><p>現在離開算棄權：你們這隊直接判輸、你會扣積分（隊友不扣）</p><div><button type="button" data-q="stay" class="primary">繼續比賽</button><button type="button" data-q="go">棄權離開</button></div>';
     document.body.append(quitDlg);
     quitDlg.addEventListener('click', (e) => {
       const q = e.target.closest('button')?.dataset.q;
