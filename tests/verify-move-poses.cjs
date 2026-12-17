@@ -77,17 +77,39 @@ const PAGE = String.raw`(async () => {
 (async () => {
   const exe = findBrowser(); assert(exe, '找不到 Chrome／Edge（可以用 CHROME_PATH 指定）');
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const port = 9300 + Math.floor(Math.random() * 600), prof = fs.mkdtempSync(path.join(os.tmpdir(), 'move-poses-'));
-  const args = ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${prof}`, '--window-size=640,360', '--no-first-run', '--no-default-browser-check',
-    '--disable-background-networking', '--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
-  if (process.platform === 'linux') args.push('--no-sandbox', '--disable-dev-shm-usage');
-  const br = spawn(exe, [...args, 'about:blank'], { stdio: 'ignore', windowsHide: true });
+  // 12-17 GitHub 上偶爾「無畫面瀏覽器沒開起來」（同一個提交 main 那次失敗、game-site 那次過）→ 啟動改穩一點：
+  //   連接埠讓 Chrome 自己挑（--remote-debugging-port=0，讀資料夾裡的 DevToolsActivePort，不會撞到別的程式）、
+  //   每次最多等 45 秒（以前 15 秒）、開不起來就整個重開，最多 3 次；還是不行就把 Chrome 自己的錯誤訊息印出來
+  const kill = (p) => { try { process.platform === 'win32' ? execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'ignore' }) : p.kill('SIGKILL'); } catch (_) { /* 已關 */ } };
+  const profs = [];
+  async function launch() {
+    let why = '';
+    for (let n = 1; n <= 3; n++) {
+      const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'move-poses-')); profs.push(prof);
+      const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--window-size=640,360', '--no-first-run', '--no-default-browser-check',
+        '--disable-background-networking', '--mute-audio', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+      if (process.platform === 'linux') args.push('--no-sandbox', '--disable-dev-shm-usage');
+      const p = spawn(exe, [...args, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+      let errTxt = '', exited = null; p.stderr.on('data', (d) => { errTxt = (errTxt + d).slice(-2000); }); p.on('exit', (c) => { exited = c; });
+      const t0 = Date.now();
+      while (Date.now() - t0 < 45000 && exited == null) {
+        await new Promise((r) => setTimeout(r, 250));
+        try {
+          const port = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(); if (!port) continue;
+          const tg = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
+          if (tg) return { p, tg };
+        } catch (_) { /* 還沒開好 */ }
+      }
+      why = exited != null ? `Chrome 自己結束了（${exited}）` : '45 秒內沒開好';
+      console.log(`無畫面瀏覽器第 ${n} 次沒開起來（${why}），${n < 3 ? '重開' : '放棄'}${errTxt ? '：\n' + errTxt.split('\n').filter((l) => l.trim()).slice(-8).join('\n') : ''}`);
+      kill(p);
+    }
+    throw new Error('無畫面瀏覽器開了 3 次都沒開起來（' + why + '）');
+  }
   const errs = [];
-  let ws = null, res = null;
+  let ws = null, res = null, br = null;
   try {
-    let tg = null;
-    for (let i = 0; i < 75 && !tg; i++) { await new Promise((r) => setTimeout(r, 200)); try { tg = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); } catch (_) { /* 還沒開好 */ } }
-    assert(tg, '無畫面瀏覽器沒開起來');
+    const L = await launch(); br = L.p; const tg = L.tg;
     ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
     let id = 0; const pend = new Map();
     ws.onmessage = (m) => {
@@ -103,9 +125,9 @@ const PAGE = String.raw`(async () => {
     res = r.result?.result?.value;
   } finally {
     try { ws && ws.close(); } catch (_) { /* 已關 */ }
-    try { process.platform === 'win32' ? execFileSync('taskkill', ['/PID', String(br.pid), '/T', '/F'], { stdio: 'ignore' }) : br.kill('SIGKILL'); } catch (_) { /* 已關 */ }
+    if (br) kill(br);
     server.close();
-    setTimeout(() => { for (const d of [prof, tmpRoot]) if (d) try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (_) { /* Windows 檔案還被占著就留著 */ } }, 500);
+    setTimeout(() => { for (const d of [...profs, tmpRoot]) if (d) try { fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (_) { /* Windows 檔案還被占著就留著 */ } }, 500);
   }
   assert(res && !res.err, res ? res.err : '量測沒有結果');
 

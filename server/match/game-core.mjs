@@ -1906,9 +1906,10 @@ export function createGameCore(S = {}) {
   function vbImpact(...a) { return S.vbImpact ? S.vbImpact(...a) : undefined; }
   function vbHitStop(...a) { return S.vbHitStop ? S.vbHitStop(...a) : undefined; }
   const TRAIL = { list: [], max: 160, step: 0.12, tex: null, halo: null, haloR: BALL_R * BALL_VIS * 1.45 };
+  function vbXrayDrop(obj) { const g = obj && obj.userData.xray; if (g) { g.material.dispose(); obj.userData.xray = null; } }
   function vbTrailDrop(T) {
-    for (const m of [T.glow, T.core]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
-    scene.remove(T.halo); T.halo.material.dispose();
+    for (const m of [T.glow, T.core]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); vbXrayDrop(m); }
+    scene.remove(T.halo); T.halo.material.dispose(); vbXrayDrop(T.halo);
     const i = TRAIL.list.indexOf(T); if (i >= 0) TRAIL.list.splice(i, 1);
   }
   function vbTrailClear() { while (TRAIL.list.length) vbTrailDrop(TRAIL.list[0]); }
