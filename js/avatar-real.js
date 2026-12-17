@@ -1768,7 +1768,7 @@ export function driveReal(av, dt) {
     if (w > 0.02) {
       const SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r), side = SL.clone().sub(SR).setY(0).normalize(), mid = SL.clone().add(SR).multiplyScalar(0.5);
       const arm = wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l)), near = Math.max(0, Math.min(1, 1 - (setB.distanceTo(mid) - arm - 0.12) / 0.3)), ws = w * near * near * (3 - 2 * near);
-      const brow = wpos(B.head).y + 0.14 * ds, keep = Math.max(0, Math.min(1, (w - 0.15) / 0.25));   // 額頭高度：球來的時候手腕不會比它低
+      const brow = av._fpbLow ? Math.min(wpos(B.head).y + 0.14 * ds, setB.y - 0.13 * ds) : wpos(B.head).y + 0.14 * ds, keep = Math.max(0, Math.min(1, (w - 0.15) / 0.25));   // 額頭高度：球來的時候手腕不會比它低（12-17 第一人稱看自己的身體 av._fpbLow：低球手腕跟著球往下，手才碰得到球）
       for (const sd of ['r', 'l']) {
         const sx = sd === 'l' ? 1 : -1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = sx > 0 ? SL : SR, pole = S.clone().addScaledVector(side, sx * 0.5).add(V(0, 0.1, 0));   // 手肘往外
         const tgt = setB.clone().addScaledVector(side, sx * 0.165).add(V(0, -0.13, 0)); tgt.y = Math.max(tgt.y, brow);   // 手腕在球的兩側下方

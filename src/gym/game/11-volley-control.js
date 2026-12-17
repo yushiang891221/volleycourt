@@ -148,6 +148,7 @@ function vbImpact(b, kind, q = 1) {
   if (kind === 'spike') { if (!own) vbBurst(b.m.position, '#FFFFFF', 14, 4.6, 0.09); if (d < 4) vbScreenFlash((0.22 + 0.18 * clamp(q, 0, 1)) * Math.min(1.2, fk)); }
   if (navigator.vibrate && coarse() && b.m.position.distanceTo(camera.position) < 4) try { navigator.vibrate(kind === 'spike' ? 25 : 12); } catch (e) { /* ignore */ }
   if (typeof fpHit === 'function') fpHit(b, kind, d);   /* 測試只抽出這個函式時沒有 fpHit */
+  if (typeof fpbImpact === 'function') fpbImpact(b, kind, d);   /* 12-17 第一人稱看自己的身體：碰球那一下手被球推一下（11-z-fp-body.js） */
 }
 // ---- 12-11 擊中停頓（使用者選三段比較：關／輕 0.03 秒／中 0.06 秒）----
 // 只停「畫面」：球畫在碰到的地方停一下，再用 0.05 秒追回真正的位置（像炸出去）。物理、按鍵、移動、連線、伺服器都照跑，別人的畫面不受影響。
@@ -1214,16 +1215,21 @@ function vbDive() {
 //   接得到的範圍大小、球路、品質都不變，只是人要站的地方離球遠一點；移動輔助、碰球後球出發的位置一起改
 const RECV_PLAT = { fwd: 0.80, hyStand: 1.08, hyCrouch: 0.70 };
 function vbRecvHy() { return (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) ? RECV_PLAT.hyCrouch : RECV_PLAT.hyStand; }
+// 接球碰得到的範圍（vbRecvStep 判定用；12-17 第一人稱看自己的身體時，手臂平台先擺到之後會碰到球的那一點：11-z-fp-body.js）
+function vbRecvZone(r) {
+  const [fx0, fz0] = vbFwd(), dv = walk.dive, rk = r.dive ? 0 : (walk.recvTilt || 0) / 0.8, side = r.dive ? 0 : RECV_PLAT.fwd * Math.sin(rk * 0.84), fwd = r.dive ? 0.55 : RECV_PLAT.fwd * Math.cos(rk * 0.84);   /* 12-10：轉平台＝碰球點跟著手繞身體轉（轉到底約 48 度，跟以前同角度；以前離身體近，側移 0.36 m 剛好是這個角度） */   // 滑鼠往右＝右肩高、左肩低 → 手被帶到右邊（接右邊的球）
+  const ex = r.dive && dv && dv.ex ? dv.ex : [0, 0];   // 12-09 魚躍後段減速變少、位置多跑一點：碰球的手照以前的位置算（接得到的範圍不變）
+  const cx = walk.x - ex[0] + fx0 * fwd - fz0 * side, cz = walk.z - ex[1] + fz0 * fwd + fx0 * side;
+  const R = r.dive ? 0.6 : 0.5 * (VB.assist ? 1.2 : 1), top = r.dive ? 1.0 : 1.45 + (walk.air ? walk.air.y : 0), low = r.dive ? 0.06 : 0.2, hy = r.dive ? 0.35 : vbRecvHy();
+  return { cx, cz, R, top, low, hy };
+}
 function vbRecvStep() {
   const r = walk.recv; if (!r) return;
   if (!r.hold && performance.now() - r.t0 > 700) { tutEv('recvMiss', {}); walk.recv = null; if (!walk.hold && !(walk.flash > 0)) { hands.visible = false; pose = 'hold'; } return; }
   // 撲救：手伸出去的位置（身體前方 0.55 m）0.85 m 內、撲出去 0.12 秒後（身體已經伸直）才碰得到
   // 按住 V：碰球的地方是手臂平台（身體前方 0.42 m，滑鼠左右轉平台時跟著往那一側移），範圍很小——球在兩側沒移動、沒轉平台就碰不到
-  const [fx0, fz0] = vbFwd(), dv = walk.dive, rk = r.dive ? 0 : (walk.recvTilt || 0) / 0.8, side = r.dive ? 0 : RECV_PLAT.fwd * Math.sin(rk * 0.84), fwd = r.dive ? 0.55 : RECV_PLAT.fwd * Math.cos(rk * 0.84);   /* 12-10：轉平台＝碰球點跟著手繞身體轉（轉到底約 48 度，跟以前同角度；以前離身體近，側移 0.36 m 剛好是這個角度） */   // 滑鼠往右＝右肩高、左肩低 → 手被帶到右邊（接右邊的球）
-  const ex = r.dive && dv && dv.ex ? dv.ex : [0, 0];   // 12-09 魚躍後段減速變少、位置多跑一點：碰球的手照以前的位置算（接得到的範圍不變）
-  const cx = walk.x - ex[0] + fx0 * fwd - fz0 * side, cz = walk.z - ex[1] + fz0 * fwd + fx0 * side;
+  const dv = walk.dive, { cx, cz, R, top, low, hy } = vbRecvZone(r); let best = null;
   if (r.dive && (!dv || dv.t < 0.12)) { if (!dv) { tutEv('recvMiss', {}); walk.recv = null; if (!walk.hold && !(walk.flash > 0)) { hands.visible = false; pose = 'hold'; } } return; }   // 12-07：撲完沒碰到球也要把手收回（以前一直擺著）
-  const R = r.dive ? 0.6 : 0.5 * (VB.assist ? 1.2 : 1), top = r.dive ? 1.0 : 1.45 + (walk.air ? walk.air.y : 0), low = r.dive ? 0.06 : 0.2, hy = r.dive ? 0.35 : vbRecvHy(); let best = null;
   const costOf = (q) => { const dh = Math.hypot(q.x - cx, q.z - cz); return dh > R || q.y < low || q.y > top ? null : dh + Math.abs(q.y - hy) * 0.6; };
   for (const b of balls) {
     if (b.rest > 0.3 || (b.mine && performance.now() - b.mineT < 400) || (VM.on && (b.floorHit || !vbOwnSide(b)))) continue;   // 比賽中落地過的球、還在對面的球都碰不到

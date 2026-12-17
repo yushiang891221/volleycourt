@@ -808,7 +808,7 @@ function realSync() {
     av._sball = av.real ? (av._srvBall ? av._srvBall.position : av._tk === 'spike' ? realSpikeBall(av) : null) : null;   /* 12-10 發球：拋起來的球（av._srvBall，13-match-6v6.js vmTossBall、自己發球 06-interact.js） */   /* 扣球：揮臂手找球（js/avatar-real.js spikeOnBall） */
     av._stepB = av.real ? realStepBall(av) : null;
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
-    if (av === TP.av) fpbBefore(av);   // 第一人稱畫自己：上一格縮掉的脖子先放回來，動作照原本的身體算
+    if (av === TP.av) { fpbBefore(av); av._bball = fpbBumpTarget(av, av._bball); }   // 12-17 第一人稱看自己的身體：接球平台先擺到會碰到球的那一點   // 第一人稱畫自己：上一格縮掉的脖子先放回來，動作照原本的身體算
     try { driveReal(av, dt); } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
     if (av === TP.av) fpbAfter(av);   // 第一人稱畫自己：藏頭、眼睛對準鏡頭（11-z-fp-body.js）
     if (av._held && av._held.visible) { avHeldBall(av, av._held.position); av._held.userData.held = true; }   // 手上的球：模型擺好姿勢後放到手掌中間（影子才會在手上）
@@ -1257,7 +1257,7 @@ function avTouch(av, kind, noBody = false) {
     }
   }
   let w = clamp(1 - ex / band, 0, 1); w = w * w * (3 - 2 * w); if (w < 0.01) return;
-  if (kind === 'set') (av._reachB || (av._reachB = new THREE.Vector3())).copy(TCH.B);   /* 舉球：新角色的手直接對準真正的球（js/avatar-real.js） */
+  if (kind === 'set') (av._reachB || (av._reachB = new THREE.Vector3())).copy(av === TP.av ? fpbSetTarget(av, TCH.B) : TCH.B);   /* 舉球：新角色的手直接對準真正的球（js/avatar-real.js） */   /* 12-17 第一人稱看自己的身體：自己的手先擺到會碰到球的那一點等球（11-z-fp-body.js） */
   av._reachW = Math.max(av._reachW || 0, w);   /* 新角色（js/avatar-real.js）照這個比重把手對準公仔的手；球不在旁邊時手照姿勢本身擺 */
   avReachTo(av, kind, TCH.B, w);   // 擊球前只動手、不把球拉向手（使用者：像手去黏球）
 }
