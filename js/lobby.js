@@ -168,10 +168,24 @@ function renderPlayers(){
  fitPlayerPage();
 }
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(fitPlayerPage).observe($('players'));
+/* 12-18 使用者：「下面還有很多空間為何不顯示要分到第二頁」：電腦版以前固定一頁 3 排 6 間 → 照房間框的高度放幾排（每排最高 84 px），
+   被留言板蓋住的那段不算（留言板打開、收起、整個收掉都會重算）；最少 3 排（跟以前一樣），最多 10 排 */
+let roomRowsN=3;
+function fitRoomRows(){
+ if(document.documentElement.classList.contains('m-touch'))return;
+ const g=$('rooms');if(!g||!g.clientHeight)return;
+ const r=g.getBoundingClientRect();let bottom=r.bottom;
+ const chat=document.querySelector('#lobby-shell .chat');
+ if(chat){const c=chat.getBoundingClientRect();if(c.height&&c.left<r.right&&c.right>r.left&&c.top<bottom)bottom=Math.max(r.top,c.top-8);}
+ const gap=parseFloat(getComputedStyle(g).rowGap)||8,n=Math.max(3,Math.min(10,Math.floor((bottom-r.top+gap)/(84+gap))));
+ if(n===roomRowsN&&g.style.gridTemplateRows)return;
+ roomRowsN=n;g.style.gridTemplateRows=`repeat(${n}, minmax(64px, 84px))`;renderRooms();
+}
+if(typeof ResizeObserver!=='undefined'){const ro=new ResizeObserver(()=>fitRoomRows());ro.observe($('rooms'));const watchChat=()=>{const c=document.querySelector('#lobby-shell .chat');if(c)ro.observe(c);else setTimeout(watchChat,1000);};watchChat();}
 function renderRooms(){
  const target=$('rooms');target.replaceChildren();
  const all=(demo&&!connected?samples:rooms).filter(r=>$('filter').value==='all'||r.mode===$('filter').value);
- const per=document.documentElement.classList.contains('m-touch')?4:6;   /* 12-16 使用者：手機版好擠、房間名稱被壓 → 手機一頁 4 間（2×2），卡片高一點 */
+ const per=document.documentElement.classList.contains('m-touch')?4:roomRowsN*2;   /* 12-16 使用者：手機版好擠、房間名稱被壓 → 手機一頁 4 間（2×2），卡片高一點；電腦版照空間放幾排（fitRoomRows） */
  roomPage=page('rooms',roomPage,all.length,per);$('room-count').textContent=`（${all.length} / —）`;
  $('list-note').textContent=demo&&!connected?'開發示範 · 非真實房間':connected?'公開房間 · 每房最多 20 人':'尚未連線，房間清單可能已過期';
  if(!all.length){target.innerHTML=`<div class="empty">${icon('ball')}<strong>球場準備好了，等你開局</strong><span>開啟房間，邀請球友一起打球。</span></div>`;return;}
