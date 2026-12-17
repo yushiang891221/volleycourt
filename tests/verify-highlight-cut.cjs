@@ -11,7 +11,7 @@ function source(name) {
 const consts = gym.match(/const HL_PRE = [^;]+;/)[0] + '\n' + gym.match(/const HL_SND = [^\n]+/)[0] + '\n' + gym.match(/const HL_KIND = [^\n]+/)[0];
 
 // 一段 9.5 秒的比賽：每 1/30 秒一格；touches＝[秒, 代號, 種類, 球速]；A、B 是 0 隊，X、Y 是 1 隊
-function run(touches, by, kind, ballAt = null, maxShow = 3.05) {
+function run(touches, by, kind, ballAt = null) {
   let opened = null;
   const team = { A: 0, B: 0, X: 1, Y: 1 };
   const ctx = {
@@ -28,13 +28,16 @@ function run(touches, by, kind, ballAt = null, maxShow = 3.05) {
   assert.equal(ctx.hlCut(by, kind), true, '要開始播重播');
   assert(opened, '比賽中有播重播');
   const full = ctx.HL.mine[0]; assert(full, '自己的得分有存進賽後下載');
-  assert(opened.frames[opened.frames.length - 1].t <= maxShow, '比賽中只播最後 3 秒');
+  // 12-16（ad7ae5b）使用者「扣球得分球還沒落地就切掉」→ 比賽中自動播：得分那一下前 HL_LEAD 秒起，一律播到這一球最後（落地後 HL_POST 秒）
+  const pv0 = full.hit - opened.hit, fullEnd = full.frames[full.frames.length - 1].t;
+  assert(Math.abs(opened.frames[opened.frames.length - 1].t + pv0 - fullEnd) < 1e-6, '比賽中播到這一球最後');
+  if (kind !== 'serve') assert(Math.abs(opened.hit - Math.min(1.5, full.hit)) < 1e-6, `比賽中從得分那一下前 1.5 秒開始（${opened.hit}）`);
   run.opened = opened;
   return 100 + 9.5 - (full.frames[full.frames.length - 1].t - full.frames[0].t);   // 完整片段開始的時間（秒）
 }
 // 12-07 ACE 的比賽中重播要看得到拋球：4.0 秒出手高拋、6.0 秒擊球 → 從出手前 0.3 秒開始播
 { const toss = (t) => (t < 4 ? [1, 0, 1.3, 0, 1] : t < 6 ? [1, 0, 1.3 + 10 * (t - 4) - 4.9 * (t - 4) ** 2, 0, 1] : [1, 0, 3, 0, 0]);
-  run([[6.0, 'A', 'serve', 20]], 'A', 'serve', toss, 4);
+  run([[6.0, 'A', 'serve', 20]], 'A', 'serve', toss);
   const o = run.opened, firstHeldLow = o.frames.findIndex((f) => f.b[0] && f.b[0][2] > 1.35);
   assert(firstHeldLow > 0 && o.frames[firstHeldLow].t >= 0.25 && o.frames[firstHeldLow].t <= 0.4, `ACE 重播從拋球前開始（球離手在第 ${o.frames[firstHeldLow]?.t} 秒）`); }
 const near = (a, b, msg) => assert(Math.abs(a - b) < 0.1, `${msg}：${a.toFixed(2)} 應該約 ${b}`);

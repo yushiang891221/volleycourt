@@ -5,8 +5,9 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), src = 
 const cut = (s, a) => { const i = s.indexOf(a); assert.ok(i >= 0, a); return s.slice(i, s.indexOf('\n}', i) + 2); };
 const ball = v => ({ visible: v }), run = on => {
   const peer = ball(true), off = ball(false), toss = ball(true), tp = ball(true), seen = [], hands = { visible: true };
-  const env = { renderer: { getContext: () => ({ isContextLost: () => false }) }, RP: { on }, hands, walk: {}, camera: {}, NET: { peers: new Map([[1, { ball: peer }], [2, { ball: off }], [3, {}]]) }, VM: { ai: new Map([['a', { _toss: toss }], ['b', {}]]) }, TP: { ball: tp },
-    realSync() {}, pinPrograms() {}, finishPrograms() {}, composer: { render: () => seen.push(peer.visible, off.visible, toss.visible, tp.visible) } };
+  const env = { renderer: { getContext: () => ({ isContextLost: () => false }), shadowMap: { enabled: true }, domElement: { height: 1 } }, RP: { on }, hands, walk: {}, camera: {}, NET: { peers: new Map([[1, { ball: peer }], [2, { ball: off }], [3, {}]]) }, VM: { ai: new Map([['a', { _toss: toss }], ['b', {}]]) }, TP: { ball: tp },
+    realSync() {}, pinPrograms() {}, finishPrograms() {}, composer: { render: () => seen.push(peer.visible, off.visible, toss.visible, tp.visible) },
+    olCull() {}, realCull() {}, realUncull() {}, vbDraw: () => env.composer.render() };   /* 12-17 效能：畫面外的人不畫（realCull／realUncull）、畫圖改走 vbDraw；跟重播藏球無關 */
   new Function(...Object.keys(env), `${cut(src, 'function liveHandBalls()')}\n${cut(src, 'function renderScene()')}\nrenderScene();`)(...Object.values(env));
   return { seen, after: [peer.visible, off.visible, toss.visible, tp.visible] };
 };
