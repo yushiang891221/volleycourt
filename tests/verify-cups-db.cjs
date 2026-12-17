@@ -179,6 +179,28 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
   }
 
   await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/058_cups.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/059_cup_testers.sql'), 'utf8'));   // 059 也要能重貼
   assert.equal((await tro('球員13')).length, 1, '重跑 058 不會洗掉資料');
+  { // 059 測試員：不限等級、不收錢、主辦可以只有自己、可以同時辦好幾場、6 分鐘後就能開賽、換隊不限次數
+    const T = await db.player('測試員', { exp: 0, coins: 50 }), coins = async (u) => Number((await db.query('select coins from public.player_progress where user_id = $1', [u])).rows[0].coins);
+    const host = (u, p) => db.as(u, 'select public.cup_host($1::jsonb) as v', [JSON.stringify(p)]).then((r) => r[0].v);
+    await assert.rejects(host(T, { name: '還不是', starts_at: inMin(60), co: ['', ''] }), /host level too low/, '不是測試員照規則');
+    assert.equal((await db.as(T, 'select public.cup_me() as v'))[0].v.tester, false);
+    await db.query('insert into public.cup_testers(user_id) values ($1)', [T]);
+    assert.equal((await db.as(T, 'select public.cup_me() as v'))[0].v.tester, true);
+    const a = await host(T, { name: '測一', starts_at: inMin(7), fee: 300, co: ['', '測試員'] });
+    assert.equal(a.status, 'open', '只有自己當主辦：直接公開'); assert.equal(a.hosts.length, 1); assert.equal(await coins(T), 50, '不收開辦費');
+    const b = await host(T, { name: '測二', starts_at: inMin(30), co: [] });
+    assert.equal(b.status, 'open', '可以同時辦第二場');
+    const c3 = await host(T, { name: '測三', starts_at: inMin(30), co: ['主辦乙'] });
+    assert.equal(c3.status, 'draft', '填了別人就要等他同意');
+    await db.as(T, 'select public.cup_join($1, 0)', [a.id]);
+    assert.equal(await coins(T), 50, '測試員報名不收錢');
+    for (let k = 1; k <= 14; k++) await db.as(T, 'select public.cup_join($1, $2)', [a.id, k % 3]);   // 不隔 3 秒、超過 12 次都可以
+    await db.as(T, 'select public.cup_leave($1)', [a.id]);
+    assert.equal(await coins(T), 50);
+    await assert.rejects(host(H[2], { name: '一般', starts_at: inMin(60), co: ['主辦甲'] }), /need two co-hosts/, '一般玩家還是要兩位');
+  }
+
   console.log('PASS 辦比賽資料表：開賽、加入／換隊／一隊 6 人、報到時間、賽程表、結果只記一次、冠軍稱號＋獎盃、只有伺服器能寫、三位主辦、開辦費、報名費、退費、分錢');
 })().catch((e) => { console.error(e); process.exit(1); });

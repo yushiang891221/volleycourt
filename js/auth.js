@@ -179,7 +179,7 @@ export function createAccountService(client) {
       //   host 發起辦比賽（arg＝表單）、yes／no 被邀請的主辦同意／拒絕、quit 主辦退出（整場取消、全退）
       await userId();
       const R = { get: ['cup_get', { p_id: id, p_ver: arg ?? null }], join: ['cup_join', { p_id: id, p_team: arg }], leave: ['cup_leave', { p_id: id }], checkin: ['cup_checkin', { p_id: id }],
-        host: ['cup_host', { p: arg }], yes: ['cup_host_answer', { p_id: id, p_yes: true }], no: ['cup_host_answer', { p_id: id, p_yes: false }], quit: ['cup_host_quit', { p_id: id }] }[op] || ['cup_list', {}];
+        host: ['cup_host', { p: arg }], yes: ['cup_host_answer', { p_id: id, p_yes: true }], no: ['cup_host_answer', { p_id: id, p_yes: false }], quit: ['cup_host_quit', { p_id: id }], me: ['cup_me', {}] }[op] || ['cup_list', {}];
       const { data, error } = await client.rpc(R[0], R[1]);
       if (error) {
         const m = error.message || '', who = (m.match(/: (.+)$/) || [])[1] || '';

@@ -130,6 +130,7 @@ function bracketSvg(br, mine, best) {
 
 // ---------- 畫面 ----------
 const CSS = `
+#tab-cup:disabled { cursor: default; color: rgba(255,244,223,.6); } #tab-cup .cup-soon { margin-left: .25em; padding: .1em .35em; border-radius: .2em; background: rgba(16,23,35,.55); color: #FFF4DF; font-size: .58em; font-weight: 800; letter-spacing: 0; vertical-align: .15em; white-space: nowrap; }
 #tab-cup .cup-dot { display: inline-block; width: 8px; height: 8px; margin-left: 5px; vertical-align: 3px; border-radius: 50%; background: #F2545B; box-shadow: 0 0 0 2px rgba(16,23,35,.6); animation: cup-blink 1.2s ease-in-out infinite; }
 @keyframes cup-blink { 50% { opacity: .3; } }
 #cup-panel { width: min(1000px, calc(100vw - 24px)); height: min(660px, calc(100dvh - 24px)); max-height: none; padding: 0; border: 2px solid #101723; border-radius: 8px; background: #0B1B3A; color: #FFF4DF;
@@ -206,6 +207,11 @@ html.m-touch #cup-panel .cup-svg { min-width: 0; max-height: calc(100dvh - 150px
 html.m-touch #cup-panel .cup-top { margin-bottom: 6px; } html.m-touch #cup-panel .cup-bar { margin-bottom: 6px; padding: 4px 8px; }
 @media (max-width: 640px) { #cup-panel .cup-body { grid-template-columns: 1fr; } #cup-panel .cl, #cup-panel .cl-head { grid-template-columns: minmax(0, 1.4fr) 1.2fr .7fr; } #cup-panel .cl .st, #cup-panel .cl-head .h4 { display: none; } }`;
 
+// 12-17 使用者「可以上正式站 但是要小標寫尚未開放(所有人不管幾等都沒辦法點進去)」「我測試站就是可以暢通無阻進去試用各種功能也可以加很多個自己當主辦」
+//   → 正式站：分頁顯示「比賽 尚未開放」、點不進去、也不讀資料；測試站照常（測試員帳號在資料庫 059 放寬）
+const CUP_OPEN = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+let tester = false;   // 測試員（supabase/059）：辦比賽不限等級、主辦可以只有自己
+
 // 分頁列「練習」和「球隊」中間的「比賽」（分頁列在 index.html：nav.lobby-tabs；手機版會被搬進上方列，按鈕跟著走）
 function drawTab() {
   if (!document.getElementById('cup-css')) { const st = document.createElement('style'); st.id = 'cup-css'; st.textContent = CSS; document.head.append(st); }
@@ -214,6 +220,7 @@ function drawTab() {
     tab = document.getElementById('tab-cup') || document.createElement('button'); tab.id = 'tab-cup'; tab.type = 'button'; tab.onclick = () => openCup();
     nav.insertBefore(tab, document.getElementById('tab-team') || null);
   }
+  if (!CUP_OPEN) { tab.disabled = true; tab.innerHTML = '比賽<small class="cup-soon">尚未開放</small>'; tab.setAttribute('aria-label', '比賽（尚未開放）'); return; }
   const all = cups.map(todo), need = ['checkin', 'host', 'join'].find((k) => all.includes(k)) || '';   // 報到最急、再來是邀你主辦
   tab.innerHTML = `比賽${need ? '<i class="cup-dot" aria-hidden="true"></i>' : ''}`;
   tab.setAttribute('aria-label', need === 'checkin' ? '比賽（要報到）' : need === 'host' ? '比賽（有人邀你一起主辦）' : need === 'join' ? '比賽（可以報名）' : '比賽');
@@ -297,8 +304,8 @@ function detailHtml(c) {
 function nextEight() { const d = new Date(now() + 24 * 3600e3); d.setHours(20, 0, 0, 0); const p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
 let myLv = 0;
 function hostHtml() {
-  const low = myLv && myLv < 10;
-  return `<form class="cup-form">${low ? '<p class="cup-msg">10 等以上才能辦比賽</p>' : ''}
+  const low = !tester && myLv && myLv < 10;
+  return `<form class="cup-form">${low ? '<p class="w2 cup-msg">10 等以上才能辦比賽</p>' : tester ? '<p class="w2 cup-note">測試員：不限等級、不收錢、主辦可以留空（只有自己）</p>' : ''}
     <label class="w2">比賽名稱<input name="name" maxlength="20" required placeholder="例：週末友誼盃"></label>
     <label class="w2">開賽時間<input name="starts_at" type="datetime-local" required value="${nextEight()}"></label>
     <label>每局<select name="score_to"><option>25</option><option>21</option><option>15</option></select></label>
@@ -307,11 +314,11 @@ function hostHtml() {
     <label>每隊至少報到<select name="min_humans"><option>3</option><option>1</option><option>2</option><option>4</option><option>5</option><option>6</option></select></label>
     <label>報名費<input name="fee" type="number" min="0" max="500" step="10" value="100"></label>
     <label>冠軍稱號<input name="title" maxlength="12" placeholder="不填＝名稱＋冠軍"></label>
-    <label>一起主辦<input name="co1" maxlength="20" required placeholder="暱稱"></label>
-    <label>一起主辦<input name="co2" maxlength="20" required placeholder="暱稱"></label>
+    <label>一起主辦<input name="co1" maxlength="20"${tester ? ' placeholder="可留空"' : ' required placeholder="暱稱"'}></label>
+    <label>一起主辦<input name="co2" maxlength="20"${tester ? ' placeholder="可留空"' : ' required placeholder="暱稱"'}></label>
     <p class="w2 cup-note">開辦費 1000 三人分攤・兩位同意後公開・有主辦退出就取消全退・報名費打完三人平分（最多 3000）</p>
     ${msg ? `<p class="w2 cup-msg" role="status">${esc(msg)}</p>` : ''}
-    <button type="submit" class="w2 b1"${busy || low ? ' disabled' : ''}>發起（付 334 金幣）</button></form>`;
+    <button type="submit" class="w2 b1"${busy || low ? ' disabled' : ''}>${tester ? '發起' : '發起（付 334 金幣）'}</button></form>`;
 }
 async function submitHost(f) {
   if (busy) return;
@@ -370,6 +377,7 @@ async function act(op, team) {
 }
 
 export async function openCup(id) {
+  if (!CUP_OPEN) return;
   if (!dlg) {
     dlg = document.createElement('dialog'); dlg.id = 'cup-panel'; dlg.setAttribute('aria-label', '比賽');
     dlg.innerHTML = '<header><button type="button" class="cup-back" aria-label="回到比賽清單" hidden>‹</button><h2></h2><button type="button" class="cup-x" aria-label="關閉">✕</button></header><div class="cup-in"></div>';
@@ -377,7 +385,7 @@ export async function openCup(id) {
       const el = e.target;
       if (el === dlg || el.closest('.cup-x')) { dlg.close(); return; }
       if (el.closest('.cup-back')) { view = 'list'; cur = null; roster = null; msg = ''; armed = ''; drawDlg(); return; }
-      if (el.closest('[data-go="host"]')) { view = 'host'; msg = ''; import('./progress.js').then((P) => { const p = P.cachedProgress?.(); myLv = p ? P.levelOf(p.exp) : 0; if (view === 'host') drawDlg(); }).catch(() => {}); drawDlg(); return; }
+      if (el.closest('[data-go="host"]')) { view = 'host'; msg = ''; api('me').then((r) => { tester = !!r?.tester; if (view === 'host') drawDlg(); }, () => {}); import('./progress.js').then((P) => { const p = P.cachedProgress?.(); myLv = p ? P.levelOf(p.exp) : 0; if (view === 'host') drawDlg(); }).catch(() => {}); drawDlg(); return; }
       const row = el.closest('[data-cup]'); if (row) { showCup(Number(row.dataset.cup)); return; }
       if (el.closest('[data-ros]')) { roster = null; drawDlg(); return; }
       const b = el.closest('[data-op]'); if (b && !b.disabled) { act(b.dataset.op, b.dataset.t != null ? Number(b.dataset.t) : undefined); return; }
@@ -405,6 +413,7 @@ function draw() {
 
 const CACHE = 'vb.cups', CACHE_MS = 3 * 60e3;
 export async function load(force = false) {
+  if (!CUP_OPEN) { draw(); return; }   // 正式站還沒開放：不讀
   if (!force) {   // 3 分鐘內讀過就用本機存的（回大廳、換頁不重讀）
     try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && Date.now() - c.at < CACHE_MS && Array.isArray(c.list)) { cups = c.list; skew = c.skew || 0; draw(); return; } } catch {}
   }
@@ -419,6 +428,7 @@ export async function load(force = false) {
 
 // 伺服器提醒（大廳連線 k:'cup'）：報到開放、開賽前 10 分鐘還沒報到、抽好籤、一場打完
 addEventListener('vb-cup', (e) => {
+  if (!CUP_OPEN) return;
   const m = e.detail || {}, id = m.cup?.id;
   if (m.e === 'checkin') { load(true).then(() => { if (id != null && !(dlg?.open && view === 'cup' && cur?.id === id)) openCup(id); }); return; }
   if (!dlg?.open) return;   // 「有更新」（抽籤、一場打完）：視窗沒開就不讀，開的時候再讀
