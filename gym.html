@@ -848,6 +848,10 @@ body.touch-ui .vpad button.tb.tdim:not(.on) { opacity: .3; filter: grayscale(.6)
 body.touch-ui .vpad button.tb.tmain:not(.on):not(.hot) { opacity: 1; border-color: #FFF3B0; box-shadow: 0 0 0 3px rgba(242,183,5,.5); transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * 1.08)); }
 body.touch-ui .vpad button.tb-spike.tmain:not(.on):not(.hot) { box-shadow: 0 0 0 3px rgba(255,255,255,.55), 0 0 18px rgba(242,183,5,.6); }
 body.touch-ui .vpad button.tb.tgone:not(.on) { opacity: 0; pointer-events: none; transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .6)); }
+/* 12-18 使用者「按鍵的 feedback 要明顯一點」：按下那一刻馬上縮、變亮、白色外圈發光，再往外擴散一圈白環（不等 0.18 秒的過場） */
+body.touch-ui .vpad button.tb.on { transition-duration: 0s; opacity: 1; filter: brightness(1.5) saturate(1.15); border-color: #fff; box-shadow: 0 0 0 4px #fff, 0 0 26px 8px rgba(255,255,255,.65); transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .84)); }
+body.touch-ui .vpad button.tb.on::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 3px solid #fff; pointer-events: none; animation: tbPop .38s ease-out forwards; }
+@keyframes tbPop { from { transform: scale(1); opacity: .95; } to { transform: scale(1.5); opacity: 0; } }
 .tmenu { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 12px; font-size: 22px; line-height: 1; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; }
 .tmenu[hidden] { display: none; }
 .tview { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 52px); height: 44px; min-height: 0; padding: 0 12px; border-radius: 12px; font-size: 15px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; } .tview[hidden] { display: none; } body.lobby-mode .tview { display: none !important; }
