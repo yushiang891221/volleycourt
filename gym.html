@@ -21397,10 +21397,10 @@ function ambTouch(kind, q) {
 function ambScoreState() {
   const sc = VM.sc || [0, 0], sets = VM.sets || [0, 0], bo = VM.bestOf || 1, six = !!VM.six, multi = six || bo > 1, need = Math.ceil(bo / 2), to0 = VM.to || (six ? 25 : 15);
   const toOf = (n) => { const dec = bo > 1 && n === bo - 1; return dec ? (six ? 15 : Math.min(15, to0)) : to0; };
-  const qual = (to) => { const hi = Math.max(sc[0], sc[1]); return (hi >= to && Math.abs(sc[0] - sc[1]) >= 2) || (!six && hi >= to + 2); };
+  const qual = (to) => { const hi = Math.max(sc[0], sc[1]); return hi >= to && Math.abs(sc[0] - sc[1]) >= 2; };   /* 12-18 2 對 2 也 Deuce 到贏 2 分（engine/rules.js） */
   const n = sets[0] + sets[1], won = multi ? qual(toOf(n)) || (n > 0 && qual(toOf(n - 1))) : qual(to0), over = won && (!multi || Math.max(sets[0], sets[1]) >= need), to = toOf(n);
   let sp = false, mp = false;
-  if (!won) for (const t of [0, 1]) { const a = sc[t], b = sc[1 - t]; if ((a >= to - 1 && a > b) || (!six && a >= to + 1)) { sp = true; if (!multi || sets[t] === need - 1) mp = true; } }
+  if (!won) for (const t of [0, 1]) { const a = sc[t], b = sc[1 - t]; if (a >= to - 1 && a > b) { sp = true; if (!multi || sets[t] === need - 1) mp = true; } }
   return { won, over, sp, mp, deuce: !won && sc[0] === sc[1] && sc[0] >= to - 1, swap: six && bo > 1 && n === bo - 1 && !won && Math.max(sc[0], sc[1]) === 8 };
 }
 // 比賽事件（伺服器的比賽核心裡是空殼）：'serve'＝發球哨、'point'＝得分（win, why, by, kind；by＝null 是對手失誤送分）

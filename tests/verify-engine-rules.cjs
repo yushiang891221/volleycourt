@@ -34,7 +34,7 @@ function context(code, seed) {
   return c;
 }
 const oldC = s => context(pieces(oldSrc), s);
-const rulesNoNetReturn = (src) => { assert(src.includes('ATTACK.has(prevKind)'), '找不到扣回去的規則'); return src.replace('ATTACK.has(prevKind)', 'false'); };   /* 2026-11-18 新規則「對方扣過來直接扣回去＝觸網」舊版沒有：比對舊版時關掉，最後另外檢查 */
+const rulesNoNetReturn = (src) => { assert(src.includes('ATTACK.has(prevKind)'), '找不到扣回去的規則'); const W2 = 'const won2 = hi >= to2 && Math.abs(a - b) >= 2;'; assert(src.includes(W2), '找不到 2 對 2 一局結束的規則'); return src.replace('ATTACK.has(prevKind)', 'false').replace(W2, 'const won2 = (hi >= to2 && Math.abs(a - b) >= 2) || hi >= to2 + 2;'); };   /* 12-18 2 對 2 改 Deuce 到贏 2 分，舊版打到 to＋2 直接結束：比對舊版時接回去，新規則在下面另外驗 */   /* 2026-11-18 新規則「對方扣過來直接扣回去＝觸網」舊版沒有：比對舊版時關掉，最後另外檢查 */
 const newC = (s, withNew = false) => context((withNew ? (x) => x : rulesNoNetReturn)(require('./engine-for-tests.cjs').rulesScript(gym)).replace(/^const FAULT_TEXT[\s\S]*$/m, '') + cut(newSrc, 'const FAULT_TEXT = {', 'function vmOnTouch(') + pieces(newSrc), s);
 
 let rnd = 99; const R = () => ((rnd = (rnd * 16807) % 2147483647) / 2147483647), pick = a => a[Math.floor(R() * a.length)];
@@ -88,6 +88,15 @@ assert(ends.nextSet > 20 && ends.swap > 5 && ends.over > 100, '要涵蓋換局�
   const one = { six: false, phase: 'rally', sc: [6, 3], to: 7, srvTeam: 0 }; assert.equal(sp(one, 0).next, 'over');   /* 沒設局數＝一局 */
   const five = { six: false, phase: 'rally', sc: [24, 20], sets: [2, 1], bestOf: 5, to: 25, srvTeam: 0 }; r = sp(five, 0); assert.equal(r.next, 'over'); assert.equal(js(five.sets), '[3,1]');
   console.log('PASS 2 對 2 多局：換局、決勝局 15 分、三戰兩勝／五戰三勝結束');
+}
+{   // 12-18 使用者「比賽 DUECE 到贏為止 所以不會中途 17 結束」：2 對 2 跟 6 對 6 一樣要贏 2 分
+  const sp = vm.runInContext('scorePoint', newC(1, true)), js = JSON.stringify;
+  const one = { six: false, phase: 'rally', sc: [16, 16], to: 15, srvTeam: 0 }; assert.equal(sp(one, 0).next, 'serve', '17:16 還沒結束');
+  assert.equal(sp(one, 1).next, 'serve', '17:17'); one.sc = [20, 21]; assert.equal(sp(one, 1).next, 'over', '20:22 贏 2 分才結束');
+  const lo = { six: false, phase: 'rally', sc: [13, 2], to: 15, srvTeam: 0 }; assert.equal(sp(lo, 0).next, 'serve'); assert.equal(sp(lo, 0).next, 'over', '15:2 照常結束');
+  const bo = { six: false, phase: 'rally', sc: [16, 16], sets: [1, 1], bestOf: 3, to: 21, srvTeam: 0 }; assert.equal(sp(bo, 0).next, 'serve', '決勝局 17:16 還沒結束');
+  bo.sc = [17, 16]; assert.equal(sp(bo, 0).next, 'over'); assert.equal(js(bo.sets), '[2,1]');
+  console.log('PASS 2 對 2 Deuce 到贏 2 分（不會 17:16 結束）');
 }
 {   // 對方攻擊過來（跳扣／站著扣／吊），這邊第一下就扣回去＝觸網；接起來、吊回去、先攔網、發球都不算
   const jt = vm.runInContext('judgeTouch', newC(1, true));

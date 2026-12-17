@@ -102,9 +102,10 @@ export function scorePoint(M, win) {
     if (deciding && !M.swap8 && hi === 8) { M.swap8 = true; return { sideOut, next: 'swap' }; }
     return { sideOut, next: 'serve' };
   }
-  // 2 對 2：一局（舊的）或多局（M.bestOf 3／5，決勝局先到 15 分）；打到 to＋2 分直接拿下這局
+  // 2 對 2：一局（舊的）或多局（M.bestOf 3／5，決勝局先到 15 分）；跟 6 對 6 一樣 Deuce 到贏 2 分為止
+  //   （12-18 使用者「加一個比賽 DUECE 到贏為止 所以不會中途 17 結束」：以前打到 to＋2 分直接拿下，15 分的局 17:16 就結束）
   const multi = M.bestOf > 1, deciding2 = multi && M.sets[0] + M.sets[1] === M.bestOf - 1, to2 = deciding2 ? Math.min(15, M.to) : M.to;
-  const won2 = (hi >= to2 && Math.abs(a - b) >= 2) || hi >= to2 + 2;
+  const won2 = hi >= to2 && Math.abs(a - b) >= 2;
   if (!multi) return { sideOut, next: won2 ? 'over' : 'serve' };
   if (won2) { M.sets[win]++; return { sideOut, setWon: true, next: M.sets[win] >= Math.ceil(M.bestOf / 2) ? 'over' : 'nextSet' }; }
   return { sideOut, next: 'serve' };
