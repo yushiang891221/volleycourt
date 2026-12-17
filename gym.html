@@ -21216,7 +21216,7 @@ const FPBODY = { lv: 0, act: false, fresh: true, o: new THREE.Vector3(), r: new 
   if (typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
   const make = () => {
     const el = document.createElement('button'); el.type = 'button'; FPBODY.el = el;
-    el.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:calc(42% + 76px);z-index:60;padding:5px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638cc;color:#F2B705;font:700 13px system-ui,sans-serif;cursor:pointer';
+    el.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:calc(42% + 148px);z-index:60;padding:5px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638cc;color:#F2B705;font:700 13px system-ui,sans-serif;cursor:pointer';
     const show = () => { el.textContent = '手 ' + ['舊', '新'][FPBODY.lv]; };
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); FPBODY.lv = 1 - FPBODY.lv; FPB_FOV = FPBODY.lv ? 5 : 0; try { localStorage.setItem('vbFpBody', String(FPBODY.lv)); } catch (er) { /* ignore */ } show(); });
     el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
