@@ -429,22 +429,23 @@ function vbTouchFx(pos, word) {
 // 攔網碰到球的動畫：衝擊光圈（兩圈往外擴）、火花、彈出來的大字；攔死時鏡頭震一下
 //   stuff＝攔死、out＝打手出界、soft＝撐起來、through＝打穿、touch＝碰到
 const BLOCK_FX = { stuff: ['攔死！BLOCK', '#F2B705', 30, 1.15], out: ['TOUCH OUT', '#E5484D', 22, 1.0], soft: ['撐起來', '#FFFFFF', 14, 0.85], through: ['打穿！', '#9AA4B2', 16, 0.9], touch: ['TOUCH', '#FFFFFF', 12, 0.8] };
-function vbBlockFx(pos, type) {
+/* 12-17 使用者看「撐起來」灰底字框：「還是有什麼更好的顯示方式 因為這個應該是大家都會看到的」選「改成跟跳字同一種樣子」
+   → 拿掉 3D 灰底字框；別人（電腦、隊友）攔到也跳「Monster Block !／Touch !」（vbPop 同一種粗體描邊字）；自己攔到原本就跳（帶球速），這裡不再跳一次 */
+function vbBlockFx(pos, type, mine = false) {
   const [txt, col, n, big] = BLOCK_FX[type] || BLOCK_FX.touch, g = new THREE.Group(); g.position.copy(pos);
   const M = (o) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
   const r1 = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 36), M(0.95)), r2 = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.14, 36), M(0.8)), flash = new THREE.Mesh(new THREE.CircleGeometry(0.22, 24), M(0.9));
   for (const m of [r1, r2, flash]) { m.renderOrder = 22; g.add(m); }
-  const sp = labelSprite(txt, col, big); sp.position.y = 0.5; sp.renderOrder = 23; g.add(sp); scene.add(g);
+  scene.add(g);
+  if (!mine && typeof vbPop === 'function') vbPop(type === 'stuff' ? 'Monster Block !' : 'Touch !', '', pos.clone());
   vbBurst(pos, col, n, type === 'stuff' ? 3.6 : 2.4); if (type === 'stuff' || type === 'out') vbBurst(pos, '#FFFFFF', 10, 1.6);
   if (type === 'stuff' && pos.distanceTo(camera.position) < 10) vbShake(0.32, 0.11);
-  const base = sp.scale.clone(), t0 = performance.now();
+  const t0 = performance.now();
   (function anim() {
     const k = (performance.now() - t0) / 1100; if (k >= 1 || !g.parent) { vmFxDrop(g); return; }
     for (const m of [r1, r2, flash]) m.quaternion.copy(camera.quaternion);   // 光圈一直正對鏡頭
     r1.scale.setScalar(1 + k * 5); r1.material.opacity = 0.95 * (1 - k); r2.scale.setScalar(1 + Math.max(0, k - 0.12) * 7); r2.material.opacity = 0.8 * Math.max(0, 1 - k * 1.3);
     flash.scale.setScalar(1 + k * 2); flash.material.opacity = Math.max(0, 0.75 - k * 9);   /* 很快就淡掉：自己攔到時離鏡頭很近，太久會擋住球 */
-    const pop = k < 0.12 ? 0.4 + (k / 0.12) * 0.8 : k < 0.22 ? 1.2 - ((k - 0.12) / 0.1) * 0.2 : 1;   // 字彈出來：先放大再縮回
-    sp.scale.copy(base).multiplyScalar(pop); sp.position.y = 0.5 + k * 0.5; sp.material.opacity = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
     requestAnimationFrame(anim);
   })();
 }
