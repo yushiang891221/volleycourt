@@ -2346,6 +2346,16 @@ if (PHONE_LIGHT) fill.visible = false;   // 第 1 項在檔案最上面（要在
 const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : PHONE_VIEW ? (q === 'high' ? 2 : 1.6) : q === 'high' ? 1.5 : 1);   // 12-14 使用者：手機遠鏡頭看起來好糊 → 高 2 倍、省電 1.6 倍（以前 1.5／1.25）
 let gameLowRes = GL_LOW;   // 12-16：被收回過的分頁整頁都用 1 倍
 function applyQuality(save) {
+  /* 12-17 使用者「有人在比賽中改畫質直接當掉」：以前比賽中改畫質也照比賽外的做法 → 手機解析度一下跳到最高（降過畫質的從 1 倍跳 2 倍＝4 倍像素），
+     熱的手機顯示記憶體不夠被收回（畫面不見）；電腦會打開比賽中本來關掉的角落陰影（三張全畫面暫存圖＋比賽中才編譯）。
+     → 比賽中改畫質只照比賽的階梯（applyGameLite：手機上限 1.75、降過的階也保留），角落陰影比賽中一律關 */
+  if (gameFast) {
+    gtao.enabled = false;
+    for (const id of ['t-quality', 'w-quality']) { const b = document.getElementById(id); if (b) { b.textContent = quality === 'high' ? '畫質：高' : '畫質：省電'; b.setAttribute('aria-pressed', String(quality === 'high')); } }
+    if (save) VBSettings.update({ quality });
+    applyGameLite();
+    return;
+  }
   gtao.enabled = quality === 'high' && !BIG_TOUCH && !PHONE_DIRECT;   /* 12-17 手機也不開角落陰影（要三張全畫面暫存圖，練習走動時最燙） */
   renderer.setPixelRatio(gameLowRes ? Math.min(1, prFor(quality)) : prFor(quality));
   const ss = quality === 'high' && !PHONE_VIEW ? 2048 : 1024;   /* 12-10 手機、平板常被收回 WebGL（顯示記憶體不足）：陰影圖最多 1024（2048 要多 12 MB 以上） */
