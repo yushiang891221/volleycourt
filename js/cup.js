@@ -157,9 +157,9 @@ const CSS = `
 #cup-panel .cl-top button { min-height: 40px; padding: 0 22px; border: 2px solid #101723; border-radius: 6px; font: 900 16px system-ui, sans-serif; cursor: pointer; }
 #cup-panel .cl .mine.ask { background: #7A5BB5; }
 #cup-panel .cup-hosts { font-size: 13px; color: #C9D3E6; }
-#cup-panel .cup-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; max-width: 760px; margin: 0 auto; }
+#cup-panel .cup-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 12px; align-content: start; max-width: 760px; margin: 0 auto; }
 #cup-panel .cup-form .w2 { grid-column: span 2; } #cup-panel .cup-form p.w2, #cup-panel .cup-form button.w2 { grid-column: 1 / -1; }
-#cup-panel .cup-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #A9B6D1; }
+#cup-panel .cup-form label { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 13px; color: #A9B6D1; }
 #cup-panel .cup-form input, #cup-panel .cup-form select { min-height: 38px; padding: 0 10px; border: 1px solid rgba(255,244,223,.25); border-radius: 5px; background: #10264d; color: #FFF4DF; font: 700 15px system-ui, sans-serif; }
 #cup-panel .cup-form button { min-height: 44px; border: 2px solid #101723; border-radius: 6px; font: 900 16px system-ui, sans-serif; cursor: pointer; } #cup-panel .cup-form button:disabled { opacity: .5; cursor: default; }
 #cup-panel .cup-note { margin: 0; font-size: 13px; color: #A9B6D1; }
@@ -305,15 +305,15 @@ function nextEight() { const d = new Date(now() + 24 * 3600e3); d.setHours(20, 0
 let myLv = 0;
 function hostHtml() {
   const low = !tester && myLv && myLv < 10;
-  return `<form class="cup-form">${low ? '<p class="w2 cup-msg">10 等以上才能辦比賽</p>' : tester ? '<p class="w2 cup-note">測試員：不限等級、不收錢、主辦可以留空（只有自己）</p>' : ''}
-    <label class="w2">比賽名稱<input name="name" maxlength="20" required placeholder="例：週末友誼盃"></label>
+  return `<form class="cup-form" autocomplete="off">${low ? '<p class="w2 cup-msg">10 等以上才能辦比賽</p>' : tester ? '<p class="w2 cup-note">測試員：不限等級、不收錢、主辦可以留空（只有自己）</p>' : ''}
+    <label class="w2">比賽名稱<input name="cupname" maxlength="20" required autocomplete="off" placeholder="例：週末友誼盃"></label>
     <label class="w2">開賽時間<input name="starts_at" type="datetime-local" required value="${nextEight()}"></label>
     <label>每局<select name="score_to"><option>25</option><option>21</option><option>15</option></select></label>
     <label>局數<select name="best_of"><option value="3">三局兩勝</option><option value="1">一局</option><option value="5">五局三勝</option></select></label>
     <label>最多幾隊<select name="max_teams"><option>8</option><option>4</option><option>16</option></select></label>
     <label>每隊至少報到<select name="min_humans"><option>3</option><option>1</option><option>2</option><option>4</option><option>5</option><option>6</option></select></label>
     <label>報名費<input name="fee" type="number" min="0" max="500" step="10" value="100"></label>
-    <label>冠軍稱號<input name="title" maxlength="12" placeholder="不填＝名稱＋冠軍"></label>
+    <label>冠軍稱號<input name="cuptitle" maxlength="12" autocomplete="off" placeholder="不填＝名稱＋冠軍"></label>
     <label>一起主辦<input name="co1" maxlength="20"${tester ? ' placeholder="可留空"' : ' required placeholder="暱稱"'}></label>
     <label>一起主辦<input name="co2" maxlength="20"${tester ? ' placeholder="可留空"' : ' required placeholder="暱稱"'}></label>
     <p class="w2 cup-note">開辦費 1000 三人分攤・兩位同意後公開・有主辦退出就取消全退・報名費打完三人平分（最多 3000）</p>
@@ -326,8 +326,8 @@ async function submitHost(f) {
   if (!(at > 0)) { msg = '開賽時間不對'; drawDlg(); return; }
   busy = true; msg = ''; drawDlg();
   try {
-    const r = await api('host', null, { name: v.name, starts_at: at.toISOString(), score_to: +v.score_to, best_of: +v.best_of, max_teams: +v.max_teams, min_humans: +v.min_humans,
-      fee: Math.max(0, Math.min(500, Math.round(+v.fee || 0))), title: v.title, co: [v.co1, v.co2] });
+    const r = await api('host', null, { name: v.cupname, starts_at: at.toISOString(), score_to: +v.score_to, best_of: +v.best_of, max_teams: +v.max_teams, min_humans: +v.min_humans,
+      fee: Math.max(0, Math.min(500, Math.round(+v.fee || 0))), title: v.cuptitle, co: [v.co1, v.co2] });
     if (r && r.id) { take(r); cur = r; view = 'cup'; roster = null; coinsChanged(); }
   } catch (e) { msg = e?.message || '比賽暫時連不上，請稍後再試'; }
   busy = false; drawDlg();
