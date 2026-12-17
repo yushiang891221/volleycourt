@@ -259,6 +259,7 @@ function syncGameFast() {
 //   以前 dt 被限在 0.05 秒、平均要超過 0.045 才降，幾乎不會觸發；現在用沒限制的每格時間，平均 24 ms 以上（約 42 FPS 以下）或 90 格裡有 6 格超過 50 ms 就降
 let gameLite = 0;
 function applyGameLite() {
+  gameLite = Math.max(0, Math.min(3, gameLite | 0));   /* 保險：只有 0～3 階（超過會查不到解析度 → NaN、畫面全黑） */
   const pr = PHONE_VIEW && !BIG_TOUCH && !gameLowRes ? Math.min(prFor(quality), [2, 1.5, 1.35, 1.2][gameLite]) : gameLite >= 3 ? 0.8 :   /* 12-14 手機卡的時候慢慢降，最低 1.2 倍（以前一卡就 1 倍、再卡 0.8 倍，整個糊掉） */ gameLowRes || gameLite >= 1 ? Math.min(1, prFor(quality)) : prFor(quality);
   renderer.setPixelRatio(pr);
   const sz = gameLite >= 2 || PHONE_VIEW ? 1024 : quality === 'high' ? 2048 : 1024;
@@ -284,11 +285,13 @@ function watchPerf(dt) {
         const T = perf.try; perf.try = null;
         if (T.why === 'avg' && avg > T.avg * 0.9) { gameLite = T.from; perf.stuck = T.avg; perf.undo = (perf.undo || 0) + 1; applyGameLite(); perf.skipUntil = performance.now() + 1000; return; }
       }
+      if (gameLite >= 3) return;   /* 12-17 修正：最低一階看完（沒退回）就停在這裡；以前少了這行會降到第 4 階 → 解析度變 NaN、整個畫面全黑（測試站 5144d9b3 錄影） */
       if (perf.stuck && avg <= perf.stuck * 1.25 && hitch < 6) return;
       if (avg > 0.024 || hitch >= 6) {
         perf.try = { from: gameLite, avg, why: avg > 0.024 ? 'avg' : 'hitch' }; perf.stuck = 0;
         gameLite++; if (gameLite === 1 && renderer.getPixelRatio() <= 1) gameLite = 2;   /* 本來就 1 倍：直接到陰影那一階 */
         if (avg > 0.066 && gameLite < 3) gameLite++;   /* 12-16 每秒不到 15 格：一次降兩階 */
+        gameLite = Math.min(gameLite, 3);
         applyGameLite(); perf.skipUntil = performance.now() + 1000;   /* 換完解析度、陰影圖的那 1 秒不算（以前 60 格） */
         if (!perf.told) { perf.told = true; toast('畫面有點卡，比賽中先降低畫質', 2400); }
       }
