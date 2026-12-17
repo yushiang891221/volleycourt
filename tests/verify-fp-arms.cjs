@@ -5,7 +5,7 @@ const root = path.resolve(__dirname, '..'), read = (p) => fs.readFileSync(path.j
 const html = read('gym.html'), arms = read('js/fp-arms.js'), real = read('js/avatar-real.js'), ai = read('engine/ai.js'), core = read('server/match/game-core.mjs'), court = read('js/lobby-court.js');
 
 // 第一人稱的手在自己的檔案，遊戲有接上
-assert(/import \{ makeRealArms, poseRealArms, disposeRealArms \} from '\.\/js\/fp-arms\.js'/.test(html), '遊戲要用 js/fp-arms.js');
+assert(/import \{ makeRealArms, poseRealArms, disposeRealArms(, addHandDetail)? \} from '\.\/js\/fp-arms\.js'/.test(html), '遊戲要用 js/fp-arms.js');
 assert(!/export function (makeRealArms|poseRealArms)/.test(real) && /export const ARM_KIT/.test(real), '舊的第一人稱手已移除');
 assert(!/applyMatrix4\(o\.bindMatrixInverse\)/.test(arms + real), '關節位置不能用 bindMatrixInverse（會跟著模型位置變）');
 for (const k of ['fpset', 'fpblock', 'fpspike', 'fpopen']) assert(real.includes(`  ${k}: {`) && arms.includes(`'${k}'`), '手形 ' + k);
