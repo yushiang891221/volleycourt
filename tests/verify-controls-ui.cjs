@@ -1,5 +1,5 @@
 // Isolated headless browser: renders the real UI assets without signing into the game.
-const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),os=require('node:os'),assert=require('node:assert/strict'),{spawn}=require('node:child_process');
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),os=require('node:os'),assert=require('node:assert/strict'),{spawn,execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..'),gym=fs.readFileSync(path.join(root,'gym.html'),'utf8');
 const css=gym.match(/<style id="app-style">([\s\S]*?)<\/style>/)[1];
 const keyboard=gym.split('\n').find(s=>s.includes('id="wk-keys"'));
@@ -7,7 +7,7 @@ const wheel=gym.slice(gym.indexOf('const SET_OPT ='),gym.indexOf('// Q/E choose 
 const glow=gym.slice(gym.indexOf('let TUT_GLOW_TEX = null;'),gym.indexOf('\n',gym.indexOf('function tutGlowDrop(')));   /* 教學軌跡的發光管線（真的遊戲程式） */
 const coach=gym.slice(gym.indexOf('const TUT_COACH ='),gym.indexOf('// ---------------------------------------------------------------- loop',gym.indexOf('const TUT_COACH =')));
 const fixture=`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><link rel="stylesheet" href="css/settings.css"><style>${css}\nbody{margin:0;background:#284347!important;color:#fff}#test-court{position:fixed;inset:25% 10%;border:2px solid #eee;background:#a7654e}#test-court:after{content:'';position:absolute;left:50%;top:0;bottom:0;border-left:2px solid white}</style><div id="test-court"></div><div class="sta" id="sta" style="--v:.55"><b>體力 55%</b><i></i></div>${keyboard}<div class="set-wheel" id="set-menu" hidden><i id="set-cur"></i></div><script src="js/settings.js"></script><script src="js/tutorial.js"></script><script>const walk={on:true},VM={on:false},$=id=>document.getElementById(id);const vbManualSetCancel=()=>{},roomSpectator=()=>false,vbSet=(...args)=>window.lastSet=args;${wheel};window.lesson=VBTutorialFactory.create({now:()=>window.lessonClock||0});lesson.mount(document);lesson.start('move');</script><script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from '/js/vendor/three-0.160.0/build/three.module.js';   /* 12-17 修檢查：改用專案自帶的 three（跟 gym.html 同版 0.160），不靠網路下載，GitHub 上不會因為 CDN 慢而失敗 */
 const scene=new THREE.Scene(),BALL_R=.105,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 ${gym.match(/const FLOOR_PO = [^;]+;/)[0]}
 ${glow}
@@ -18,6 +18,35 @@ ${coach}
 TUT_COACH.ring=TUT_COACH.circle(new THREE.Vector3(0,0,0));TUT_COACH.progress(.5);TUT_COACH.trajectory(new THREE.Vector3(-3,3.25,0),new THREE.Vector3(6,1,0));
 window.preview={coach:TUT_COACH,render:()=>renderer.render(scene,camera)};preview.render();
 </script></html>`;
+// 12-17 修檢查：以前只找 Windows 的 Edge／Chrome 路徑 → GitHub（Linux）找不到瀏覽器。改成跟 verify-move-poses 一樣：
+//   CHROME_PATH → Windows／macOS 路徑 → which google-chrome/chromium；連接埠讓 Chrome 自己挑、最多開 3 次
+function findBrowser(){
+  const c=[process.env.CHROME_PATH,'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Google/Chrome/Application/chrome.exe','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean).find(p=>fs.existsSync(p));
+  if(c)return c;
+  for(const n of ['google-chrome','google-chrome-stable','chromium','chromium-browser']){try{return execFileSync('which',[n],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();}catch{}}
+  return null;
+}
+const profiles=[];
+async function launch(exe){
+  let why='';
+  for(let n=1;n<=3;n++){
+    const prof=fs.mkdtempSync(path.join(os.tmpdir(),'volley-controls-ui-'));profiles.push(prof);
+    const args=['--headless=new','--remote-debugging-port=0',`--user-data-dir=${prof}`,'--window-size=1440,900','--no-first-run','--no-default-browser-check','--disable-background-networking','--mute-audio','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'];
+    if(process.platform==='linux')args.push('--no-sandbox','--disable-dev-shm-usage');
+    const p=spawn(exe,[...args,'about:blank'],{stdio:['ignore','ignore','pipe'],windowsHide:true});
+    let errTxt='',exited=null;p.stderr.on('data',d=>{errTxt=(errTxt+d).slice(-2000);});p.on('exit',c=>{exited=c;});
+    const t0=Date.now();
+    while(Date.now()-t0<45000&&exited==null){
+      await new Promise(r=>setTimeout(r,250));
+      try{const port=fs.readFileSync(path.join(prof,'DevToolsActivePort'),'utf8').split('\n')[0].trim();if(!port)continue;
+        const tg=(await(await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t=>t.type==='page');if(tg)return {p,tg};}catch{}
+    }
+    why=exited!=null?`Chrome 自己結束了（${exited}）`:'45 秒內沒開好';
+    console.log(`無畫面瀏覽器第 ${n} 次沒開起來（${why}）${errTxt?'：\n'+errTxt.split('\n').filter(l=>l.trim()).slice(-8).join('\n'):''}`);
+    try{p.kill();}catch{}
+  }
+  throw Error('無畫面瀏覽器開了 3 次都沒開起來（'+why+'）');
+}
 let browser,ws,server;
 (async()=>{
   server=http.createServer((req,res)=>{
@@ -26,17 +55,14 @@ let browser,ws,server;
     if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.statusCode=404;return res.end();}
     res.setHeader('content-type',name.endsWith('.css')?'text/css':'text/javascript');res.end(fs.readFileSync(file));
   }).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
-  const exe=['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','C:/Program Files/Google/Chrome/Application/chrome.exe'].find(fs.existsSync);assert(exe,'browser installed');
-  const port=9500+Math.floor(Math.random()*300),profile=fs.mkdtempSync(path.join(os.tmpdir(),'volley-controls-ui-'));
-  browser=spawn(exe,['--headless=new',`--remote-debugging-port=${port}`,`--user-data-dir=${profile}`,'--window-size=1440,900','--no-first-run','--disable-background-networking','about:blank'],{stdio:'ignore',windowsHide:true});
-  let target;
-  for(let i=0;i<40;i++){try{const list=await(await fetch(`http://127.0.0.1:${port}/json`)).json();target=list.find(t=>t.type==='page');if(target)break;}catch{}await new Promise(r=>setTimeout(r,200));}
+  const exe=findBrowser();assert(exe,'找不到 Chrome／Edge（可以用 CHROME_PATH 指定）');
+  const L=await launch(exe);browser=L.p;const target=L.tg;
   assert(target,'headless debug page');ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
   let serial=0;const pending=new Map();ws.onmessage=e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){pending.get(m.id)(m);pending.delete(m.id);}};
   const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++serial;const timer=setTimeout(()=>reject(Error('CDP timeout: '+method)),10000);pending.set(id,m=>{clearTimeout(timer);m.error?reject(Error(m.error.message)):resolve(m.result)});ws.send(JSON.stringify({id,method,params}));});
   const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});assert(!r.exceptionDetails,JSON.stringify(r.exceptionDetails));return r.result.value;};
   await send('Page.enable');await send('Page.navigate',{url:`http://127.0.0.1:${server.address().port}/fixture?practice=1`});
-  for(let i=0;i<30;i++){if(await evaluate('!!window.lesson'))break;await new Promise(r=>setTimeout(r,100));}
+  for(let i=0;i<150;i++){if(await evaluate('!!window.lesson'))break;await new Promise(r=>setTimeout(r,100));}
   const box=await evaluate(`(()=>{const p=document.querySelector('.vb-tut-panel'),r=p.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,font:getComputedStyle(p).fontSize,overflow:p.scrollWidth>p.clientWidth}})()`);
   assert.equal(box.w,440);assert(box.x<=20&&box.y>=100);assert.equal(box.font,'19px');assert(!box.overflow);
   const keysBox=await evaluate("(()=>{const k=document.querySelector('.wk-keys'),r=k.getBoundingClientRect();return {x:r.x,right:innerWidth-r.right,width:r.width,display:getComputedStyle(k.firstElementChild).display}})()");
@@ -104,4 +130,4 @@ let browser,ws,server;
   await evaluate("VBSettings.close();lesson.start('set')");
   assert(await evaluate("document.querySelector('.vb-tut-panel').getBoundingClientRect().right <= innerWidth"));
   console.log('PASS rendered tutorial left-middle 440px/19px, keyboard map/settings, narrow viewport bounds');console.log(JSON.stringify({box,controls,output}));
-})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{ws?.close();browser?.kill();server?.close();});
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{ws?.close();browser?.kill();server?.close();setTimeout(()=>{for(const d of profiles)try{fs.rmSync(d,{recursive:true,force:true});}catch{}},500);});
