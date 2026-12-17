@@ -1,6 +1,8 @@
 /* 12-07 大廳公告分則（像信箱）：左邊標題列表、右邊內容（js/lobby-news.js） */
 #lobby-news:has(.news-inbox) { width: min(860px, calc(100vw - 32px)); }
 .news-inbox { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; gap: 14px; margin-top: 14px; min-height: 300px; max-height: min(58vh, 520px); }
+/* 12-18：公告字一多，右邊內容整段溢出框外、最後幾行被「知道了，進入大廳」蓋住（格子的列高照內容長，max-height 擋不住）→ 左右兩欄自己限高、自己捲 */
+.news-inbox > .news-list, .news-inbox > .news-view { max-height: min(58vh, 520px); }
 .news-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding-right: 2px; }
 /* 每封信＝一張封底（js/lobby-news.js 畫的海報風背景）＋大標題 */
 .news-row { position: relative; display: flex; align-items: flex-end; justify-content: flex-start; gap: 8px; width: 100%; min-height: 92px; flex: 0 0 auto; padding: 10px 12px 18px; text-align: left; border: 3px solid var(--po-cream, #FFF4DF); border-radius: 10px; background: #D8583A center / cover no-repeat; color: var(--po-cream, #FFF4DF); font: 900 17px/1.2 'Noto Sans TC', system-ui, sans-serif; cursor: pointer; overflow: hidden; opacity: .78; transition: transform .12s, opacity .12s, box-shadow .12s; }
@@ -26,6 +28,7 @@
 #news-open.news-has-unread::after { content: ''; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: #E8462F; box-shadow: 0 0 0 2px #fff; }
 @media (max-width: 640px), (max-height: 480px) {
   .news-inbox { grid-template-columns: 1fr; grid-template-rows: auto 1fr; max-height: none; }
+  .news-inbox > .news-list, .news-inbox > .news-view { max-height: none; }
   .news-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
   /* 12-14 使用者「手機上面那排字跟圖縮小，不要佔那麼多高」：190×76 → 124×44，字 21 → 13 */
   .news-inbox { gap: 8px; margin-top: 6px; }
