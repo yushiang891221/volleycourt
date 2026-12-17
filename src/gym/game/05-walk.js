@@ -179,7 +179,7 @@ function collide(x, z, ignoreCart = null) {
 }
 // 2026-12-05 使用者：手機人和球太小、像很遠 → 手機平常視角窄 15 度（人和球變大）；
 //   高球往自己這邊來、或自己在跳／揮手／舉球／攔網時，0.2 秒內放寬回電腦版角度（舉球攻擊看得到頭上的球），球走了再慢慢縮回
-var PHONE_NARROW = 15;
+var PHONE_NARROW = 10;   /* 12-18 使用者「再廣角一點點，可以抬頭看空中的球」：手機平常 80→85 度（球靠近時照舊放寬到 95） */
 var phoneWide = 0;
 function phoneWideWant() {
   if (walk.air || walk.swing || walk.setQ || walk.setAim || walk.blkAim) return 1;

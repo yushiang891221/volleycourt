@@ -92,7 +92,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const pitR = a === 90 ? -ry : a === 270 ? ry : a === 180 ? -rx : rx;   // 繞螢幕橫軸：上緣往自己傾（往上看）為正
     if (oka) { const z = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - 4); okAimAdd(-z(yawR) * dt * 6, -z(pitR) * dt * 6); return; }   // 簡單操作：轉手機＝移動落點圈（左右轉＝左右，上緣往後倒＝深，往前＝近）
     if (GYRO.on) {   // 按住「扣」瞄準：照原本的
-      const k = (Math.PI / 180) * 1.3 * dt;   // 1.3 倍：手腕轉小一點就夠
+      const k = (Math.PI / 180) * 1.7 * dt;   // 1.3 倍：手腕轉小一點就夠   /* 12-18 使用者「陀螺儀靈敏度再高一點」→ 1.7 */
       walk.yaw += yawR * k; walk.pitch = clamp(walk.pitch + pitR * k, -1.2, 1.1); walk.lookT = performance.now(); return;
     }
     // 平常轉視角（使用者 2026-11-17 要求）：不用校正正前方——畫面現在看哪裡就從哪裡開始，轉多少加多少，跟手指拖曳直接相加
@@ -100,7 +100,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     GYRO.sy = GYRO.sy * 0.5 + yawR * 0.5; GYRO.sp = GYRO.sp * 0.5 + pitR * 0.5;
     const dz = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - 3);
     const y = dz(GYRO.sy), pt = dz(GYRO.sp); if (!y && !pt) return;
-    const k = (Math.PI / 180) * dt * (VBSettings.values.sensitivity || 1);
+    const k = (Math.PI / 180) * dt * 1.3 * (VBSettings.values.sensitivity || 1);   /* 12-18 使用者「陀螺儀靈敏度再高一點」→ 轉 10 度畫面轉 13 度（手指拖曳不變） */
     walk.yaw += y * k; walk.pitch = clamp(walk.pitch + pt * k, -1.2, 1.1);
     if (Math.abs(y) + Math.abs(pt) > 6) walk.lookT = now;   // 真的在轉才暫停視角輔助
   });
