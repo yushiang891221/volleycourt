@@ -21371,6 +21371,14 @@ function fpbAfter(av) {
   const fol = walk.dive ? 1 : clamp((E.y - hy - 0.25) / 0.35, 0, 1); tgt.x *= fol; tgt.z *= fol;   // 撲救：原本的鏡頭會往前栽、跑到身體前面，一定跟頭
   const hz = Math.hypot(tgt.x, tgt.z); if (hz > 0.7) { tgt.x *= 0.7 / hz; tgt.z *= 0.7 / hz; }
   if (FPBODY.fresh) { FPBODY.o.copy(tgt); FPBODY.fresh = false; } else FPBODY.o.lerp(tgt, 1 - Math.exp(-dt * 14));   // 平滑一點：跑步時頭的小起伏不會讓畫面抖
+  // 12-17 使用者手機錄影（扣球、撲救時整個畫面是自己的背、背號）：扣球揮臂、撲救站起來時頭往前衝 27～63 cm，鏡頭留在後面 → 看到自己的背
+  //   使用者「都破圖視角穿身體了」：撲救站起來時頭往上 39 cm、往旁邊 29 cm，鏡頭慢慢跟 → 落在脖子、胸口裡面
+  //   → 不管什麼動作，鏡頭最多落在眼睛後面 6 cm、下面 5 cm、旁邊 12 cm（頭跑多遠就跟多遠；鏡頭在眼睛前面、上面照舊，那裡沒有身體）
+  const ffx = -Math.sin(walk.yaw), ffz = -Math.cos(walk.yaw), lx = E.x - cam0.x - FPBODY.o.x, lz = E.z - cam0.z - FPBODY.o.z, ly = E.y - cam0.y - FPBODY.o.y;
+  const lagF = lx * ffx + lz * ffz, lagS = lx * -ffz + lz * ffx, cS = clamp(lagS, -0.12, 0.12);
+  if (lagF > 0.06) { FPBODY.o.x += (lagF - 0.06) * ffx; FPBODY.o.z += (lagF - 0.06) * ffz; }
+  if (cS !== lagS) { FPBODY.o.x += (lagS - cS) * -ffz; FPBODY.o.z += (lagS - cS) * ffx; }
+  if (ly > 0.05) FPBODY.o.y += ly - 0.05;
   if (av.real.handDetail === undefined) { const t0 = performance.now(); try { addHandDetail(av.real); } catch (e) { av.real.handDetail = null; console.warn('[第一人稱的手]', e); } FPBODY.detailMs = performance.now() - t0; }   // 指甲、指節（js/fp-arms.js）
   const nk = B.neck_01 || B.head; nk.scale.setScalar(0.001);   // 脖子連頭（臉、頭髮、帽子、耳機都掛在頭上）縮到看不見：只縮頭的話，鏡頭在眼睛時往下看得到脖子
   av.g.updateMatrixWorld(true);
