@@ -25,16 +25,26 @@ jobs:
     env:
       TZ: Asia/Taipei   # 有些檢查照台灣時間算「禮拜日 00:00」這類時間點
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # 有些檢查要讀舊提交（git show 舊版本比對）
-      - uses: actions/setup-node@v4
+      - name: main 跟 game-site 同一個提交就不重跑（看 game-site 那次的結果）
+        id: same
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ] && [ "$(git rev-parse origin/game-site)" = "$GITHUB_SHA" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "main 跟 game-site 是同一個提交 ${GITHUB_SHA:0:7}：檢查只在 game-site 跑一次，結果看 game-site 那次" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/setup-node@v5
+        if: steps.same.outputs.skip != 'true'
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: server/package-lock.json
       - name: 安裝伺服器套件（three、ws、測試資料庫 PGlite）
+        if: steps.same.outputs.skip != 'true'
         run: npm ci --no-audit --no-fund
         working-directory: server
       - name: 跑檢查
+        if: steps.same.outputs.skip != 'true'
         run: node tests/run-ci.cjs
