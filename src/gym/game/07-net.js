@@ -783,19 +783,31 @@ function realBumpSlide(av, p) {
   return out.copy(u).multiplyScalar(clamp((tt - t) * len, -0.16, 0.16));
 }
 // 畫面要畫之前：場上看得到的新角色都跟著自己的公仔擺好
+// 12-17 使用者「每張地圖能盡量減少運算的就減少」：本機量 6 對 6，12 個人的動作（骨架、姿勢）每格約 2.3 ms，是手機最花時間的一塊 →
+//   手機上：網子對面、離鏡頭 11 m 以上的人動作隔一格才算一次（30 張／秒，遠處看不出來）；畫面外的人 6 格算一次（轉回來時不會停在很久以前的姿勢）；
+//   正在碰球、拿球、發球、撲救的人照樣每格算（手要對到球）；看精華重播照舊每格算。只影響畫面，比賽判定不看這些模型
+const RS_F = new THREE.Frustum(), RS_M = new THREE.Matrix4(), RS_S = new THREE.Sphere(); let rsN = 0;
 function realSync() {
   if (!REAL_ON) return; const now = performance.now();
+  const lod = PHONE_VIEW && !RP.on; let k = 0; rsN++;
+  if (lod) { camera.updateMatrixWorld(); RS_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); RS_F.setFromProjectionMatrix(RS_M); }
   for (const av of REAL_AVS) {
     let vis = true, o = av.g; for (; o; o = o.parent) { if (!o.visible) { vis = false; break; } if (o === scene) break; }
     if (!o) { if (av._rgone == null) av._rgone = now; else if (now - av._rgone > 10000) REAL_AVS.delete(av); continue; } av._rgone = null;
     if (!vis) continue;
+    const fdt = Math.min(0.1, (now - (av._ft || now)) / 1000); av._ft = now; k++;
+    if (lod && av.real && av._rt && !(av._tk || av._srvBall || av.real.bumpW > 0.05 || (av._db && av._dbw > 0.05) || (av._held && av._held.visible))) {
+      const e = av.g.matrixWorld.elements; RS_S.center.set(e[12], e[13] + 1, e[14]); RS_S.radius = 3;
+      const step = !RS_F.intersectsSphere(RS_S) ? 6 : RS_S.center.distanceTo(camera.position) > 11 ? 2 : 1;
+      if (step > 1 && (rsN + k) % step !== 0) { footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt); continue; }   /* 這格不算動作，腳底暗影、特效照常 */
+    }
     const dt = Math.min(0.1, (now - (av._rt || now)) / 1000); av._rt = now;
     av._sball = av.real ? (av._srvBall ? av._srvBall.position : av._tk === 'spike' ? realSpikeBall(av) : null) : null;   /* 12-10 發球：拋起來的球（av._srvBall，13-match-6v6.js vmTossBall、自己發球 06-interact.js） */   /* 扣球：揮臂手找球（js/avatar-real.js spikeOnBall） */
     av._stepB = av.real ? realStepBall(av) : null;
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
     try { driveReal(av, dt); } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
     if (av._held && av._held.visible) { avHeldBall(av, av._held.position); av._held.userData.held = true; }   // 手上的球：模型擺好姿勢後放到手掌中間（影子才會在手上）
-    footShAdd(av); moveFxAv(av, dt); mfxTrailAv(av, av.real && av.real.B, dt);   // 腳底貼地的暗影（07-z-foot-shadow.js）、起跳落地撲救的特效（07-z-move-fx.js）
+    footShAdd(av); moveFxAv(av, fdt); mfxTrailAv(av, av.real && av.real.B, fdt);   // 腳底貼地的暗影（07-z-foot-shadow.js）、起跳落地撲救的特效（07-z-move-fx.js）
   }
   footShDone(); moveFxTrails(Math.min(0.1, (now - (MFX2.last || now)) / 1000)); MFX2.last = now;
 }

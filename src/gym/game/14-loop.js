@@ -160,6 +160,7 @@ function drawFrame(force) {
   walls.forEach((wl, i) => { if (window.__rkOn) { const [nx, nz] = wl.userData.normal, [wx, wz] = wl.userData.center; wl.visible = (cp.x - wx) * nx + (cp.z - wz) * nz < 0.2; } else wl.visible = walk.on || (typeof wallVisible === 'function' ? wallVisible(wl, i, cp) : true); });
   if (roof) roof.visible = (walk.on && !RP.on) || cp.y < H + 0.5;
   for (const r of zoneRoofs) r.visible = walk.on && !RP.on;
+  buildingGroup.matrixWorldAutoUpdate = buildingGroup.visible; zonesGroup.matrixWorldAutoUpdate = zonesGroup.visible;   /* 12-17「盡量減少運算」：體育館、沙灘把練球室整棟藏起來（約 700 個零件），藏著的不用每格重算位置；變回看得到就照常算 */
   if (ceilingGroup && RP.on) ceilingGroup.visible = cp.y < H + 0.5;
   if (!reduceMotion) for (const s of spinners) if (!walk.off.has(s.userData.spinOf)) s.rotation.y += 0.01;
   if (walk.on) { roomKeepSpectatorOut(); staTick(dt); stowSync(); recTick(now); hlTick(now); if (!RP.on) renderCamView(now); netTick(dt, now); rkSpecStep(dt); try { vmUpdate(dt); } catch (e) { if (!(now - (drawFrame.vmErrAt || -1e9) < 10000)) { drawFrame.vmErrAt = now; setTimeout(() => { throw e; }); } } }   /* 12-16 使用者「積分賽開場後沒辦法移動」：比賽更新出錯以前整格後面都跳過（畫面停住像動不了）→ 照樣往下畫，錯誤 10 秒回報一次 */
@@ -188,7 +189,10 @@ function drawFrame(force) {
   if (perfA) START_PERF.pr = performance.now() - perfA;   /* 這一格畫圖花多久 */
   const fB = fpsOn ? performance.now() : 0; if (fpsOn) { FPS.r += fB - fA; if (paint) { FPS.calls += renderer.info.render.calls; FPS.pn++; } }
   chatBubbleStep();
-  labelRenderer.render(scene, camera); lensLabels();
+  /* 12-17「盡量減少運算」：名牌的 labelRenderer 會把整個場景（約 3000 個零件）的位置再算一遍，剛畫完 3D 時已經算過了 → 這格有畫就不重算，只補剛移過的聊天泡泡 */
+  if (paint) { const au = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false; try { for (const b of chatBubbles.values()) b.label.updateMatrixWorld(); labelRenderer.render(scene, camera); } finally { scene.matrixWorldAutoUpdate = au; } }
+  else labelRenderer.render(scene, camera);
+  lensLabels();
   if (fpsOn) FPS.l += performance.now() - fB;
   if (walk.on) vbDomFx();
   if (tp) tpEnd();
