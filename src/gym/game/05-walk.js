@@ -201,7 +201,7 @@ function phoneBallWant() {
     const half = Math.max(Math.atan(Math.abs(v.y) / -v.z), Math.atan(Math.abs(v.x) / (-v.z * a))) + 12 * Math.PI / 180;   // 這顆球要的半個視角（左右換算成上下）；12-16 使用者「至少要看得到球」→ 邊留 12 度
     if (Math.tan(half) > tv) need = Math.max(need, (half * 360) / Math.PI - base);
   }
-  return clamp(need, 0, Math.max(0, 150 - base));   // 12-16：不再限 35 度，放寬到整個畫面最多 150 度（再寬畫面會扭曲到看不清楚）
+  return clamp(need, 0, Math.max(0, (PHONE_DIRECT ? 120 : 150) - base));   /* 12-18：手機沒有廣角收邊，放到 150 度邊緣會拉得很長 → 最多 120 度 */   // 12-16：不再限 35 度，放寬到整個畫面最多 150 度（再寬畫面會扭曲到看不清楚）
 }
 function phoneViewStep(dt) {
   if (!PHONE_VIEW) return;
