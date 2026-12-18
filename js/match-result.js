@@ -324,8 +324,8 @@ export function setLiked(x) {
 let again = null;
 function drawAgain() {
   if (!again) return;
-  const label = (v) => (v === true ? (again.foes ? '✓ 再打' : '✓ 繼續') : v === false ? '離開' : '選擇中');
-  again.note.textContent = again.mates.map((id) => `${again.nameOf ? again.nameOf(id) : '隊友'} ${label(again.votes[id])}`).join('　');
+  /* 12-18 使用者「排球菜鳥選擇中、羅解選擇中那個不用寫」：不再一個一個列誰選了什麼；最後的結果（隊伍組好了、隊友沒有要繼續…）照樣寫在這裡 */
+  again.note.textContent = '';
 }
 // 伺服器送來誰選了什麼
 export function setAgainVotes(votes) {

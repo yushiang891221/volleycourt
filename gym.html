@@ -2430,7 +2430,7 @@ function applyGameLite() {
   if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
   resize();
 }
-// 12-18 使用者「測試的那些按鈕是不是可以收起來」：測試站左邊那排切換鍵（停頓、特效、簡化、測效能、手）收進一顆「測試」，點了才展開（記在這台裝置）
+// 12-18 使用者「測試的那些按鈕是不是可以收起來」：測試站左邊那排切換鍵（停頓、特效、簡化、測效能、手）收進一顆「測試」，點了才展開；比賽、練習打的時候整顆藏起來
 function testDock(el) {
   let d = document.getElementById('po-testdock');
   if (!d) {
@@ -2438,9 +2438,10 @@ function testDock(el) {
     d.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:42%;z-index:60;display:flex;flex-direction:column;align-items:flex-start;gap:6px';
     const t = document.createElement('button'); t.type = 'button';
     t.style.cssText = 'padding:5px 9px;border-radius:8px;border:1px dashed #ffffff88;background:#1B2638cc;color:#DDE3EC;font:700 13px system-ui,sans-serif;cursor:pointer';
-    let open = false; try { open = localStorage.getItem('po.testdock') === '1'; } catch (_) { /* ignore */ }
+    let open = false;   // 12-18 使用者「在打的時候也收起來，不然會一直按到」：每次都從收起來開始，比賽、練習一開打整顆藏起來，打完（或還沒開打）才出現
     d.draw = () => { t.textContent = open ? '測試 ▴' : '測試 ▾'; for (const b of d.children) if (b !== t) b.hidden = !open; };
-    t.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); open = !open; try { localStorage.setItem('po.testdock', open ? '1' : '0'); } catch (_) { /* ignore */ } d.draw(); });
+    t.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); open = !open; d.draw(); });
+    setInterval(() => { const play = typeof VM !== 'undefined' && VM.on && VM.phase !== 'over'; if (play && open) { open = false; d.draw(); } d.style.display = play ? 'none' : 'flex'; }, 400);
     t.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
     d.append(t); document.body.appendChild(d);
   }
