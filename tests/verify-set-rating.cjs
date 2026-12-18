@@ -168,9 +168,9 @@ assert(!oldHtml.includes('好舉球</small>') && !oldHtml.includes('undefined'))
   const open = (perf) => ui.showMatchResult({ won: true, final: '15：8', my, isMvp: false, st, rate: { S: my, H: mate }, perf, mvp: null, teams: [['S', 'H'], []], myTeam: 0, me: 'S', nameOf: (id) => `<${id}>`, teamLabel: String });
   open({ H: { ...st, k: 7, e: '<img src=x>' } }); click(0);
   assert(part['.mr-head'].innerHTML.includes('<b>67</b>') && part['.mr-head'].innerHTML.includes('&lt;H&gt;'), '抬頭換成隊友的名字和分數');
-  assert(/<b>41<\/b>/.test(part['.mr-body'].innerHTML) && part['.mr-body'].innerHTML.includes('<b>7</b><small>攻擊得分') && !part['.mr-body'].innerHTML.includes('<img'));
+  assert(part['.mr-body'].innerHTML.includes('這項 41 分') && part['.mr-body'].innerHTML.includes('<b>7</b><small>攻擊得分') && !part['.mr-body'].innerHTML.includes('<img'));
   assert.equal(part['[data-reward]'].style.visibility, 'hidden', '看別人時不顯示自己的經驗');
   click(null); assert(part['.mr-head'].innerHTML.includes('<b>60</b>') && part['[data-reward]'].style.visibility === '', '看我的：回到自己');
-  open(undefined); click(0); assert(part['.mr-body'].innerHTML.includes('<b>41</b>') && !part['.mr-body'].innerHTML.includes('undefined'), '沒有數據的舊版：只顯示五項分數');
+  open(undefined); click(0); assert(part['.mr-body'].innerHTML.includes('這項 41 分') && !part['.mr-body'].innerHTML.includes('undefined'), '沒有數據的舊版：只顯示五項分數');
 }
 console.log('PASS 結算面板');

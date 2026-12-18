@@ -58,10 +58,16 @@ const ui = { document: { getElementById: () => element }, console, window: { __m
 vm.createContext(ui); vm.runInContext(panel.replaceAll('export function', 'function'), ui);
 ui.showMatchResult({ won: false, final: '0：2', my: loss.rate.a0, isMvp: false, st: blank, rate: loss.rate, mvp: loss.mvp, bestLoser: loss.bestLoser, teams, myTeam: 0, me: 'a0', nameOf: id => id, teamLabel: String });
 assert.equal((element.innerHTML.match(/class="mr-best-loser"/g) || []).length, 2);
-assert(element.innerHTML.includes('比賽結果 <small>15%'));
-assert(element.innerHTML.includes('整隊評分會往下修'));
+// 12-18 結算改版：五項改成一條分段長條（每段＝那項拿到幾分，滿分照比重），五段加起來要剛好等於總分
+assert(element.innerHTML.includes('<span>比賽結果</span>') && element.innerHTML.includes('<small>/15</small>'));
+const mixSum = [...element.innerHTML.matchAll(/<b>(\d+)<\/b><small>\/\d+<\/small>/g)].reduce((a, m) => a + +m[1], 0);
+assert.equal(mixSum, loss.rate.a0.rt, '五段加起來＝總分');
+assert(element.innerHTML.includes('class="mr-box lost"'));
 assert(!element.innerHTML.includes('undefined'));
-assert(ui.commentary({ ...win.rate.a0, w: 100 }, blank, true, true).includes('贏得漂亮'));
+const full = { c: 100, f: 100, p: 100, r: 100 };
+assert(!ui.commentary({ ...win.rate.a0, ...full, w: 100 }, blank, true, true).includes('比分拉開'), '贏了不叫你拉開比分');
+assert(ui.commentary({ ...loss.rate.a0, ...full, w: 10 }, blank, false, false).includes('比分拉開'));
+assert(!ui.commentary({ ...win.rate.a0, ...full, p: 50, w: 100 }, blank, true, true).includes('多跑位'), '參與度 50＝跟隊友一樣多，不算偏低');
 const guards = { ROOM: { isHost: true }, NET: { me: 'me' }, MREC: { id: 'match' }, vmIsPractice: () => true };
 vm.createContext(guards);
 vm.runInContext(gym.slice(gym.indexOf('function vmSendResult()'), gym.indexOf('// 我是不是這一波的舉球員')), guards);
