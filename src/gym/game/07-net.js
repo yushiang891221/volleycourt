@@ -2014,6 +2014,7 @@ function netJumpAnchor(p2, row, late, start) {
 }
 function netPeerPlayback(p2, dt, now) {
   if (p2.keyEmote) return emoKeyPeer(p2, now);
+  if (RH.on) { const px = Number.isFinite(p2.x) ? p2.x : p2.av.g.position.x, pz = Number.isFinite(p2.z) ? p2.z : p2.av.g.position.z, o = rhXZ(p2.id, px, pz, dt); if (o) return [o[0], o[1], Math.atan2(o[2].x - o[0], o[2].z - o[1]) - Math.PI, 0]; }   // 12-18 結算：圍圈的位置、面向中間（07-z-result-hi5.js）
   const buf = p2.buf, latest = buf[buf.length - 1], ms = dt * 1000, fast = typeof netFast === 'function' && netFast();
   /* 播放時間：比現在晚一點點（netDelay），讓下一筆來得及到；要調整時放慢／加快一點點播，不停格也不跳 */
   p2.netDelay = clamp((p2.netWant ?? (fast ? 90 : 220)) + NET_SM.pad, fast ? NET_SM.lo : 120, fast ? NET_SM.hi : 400);

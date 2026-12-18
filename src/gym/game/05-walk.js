@@ -28,7 +28,7 @@ $('room-close').addEventListener('click', () => { $('room-panel').hidden = true;
    → 改成每次放開時重新看「現在還有沒有要暫停的理由」（設定開著、看重播／精華、彈出視窗），不再還原舊值；
      另外主迴圈每格檢查：暫停中卻沒有任何理由超過 1.5 秒就自動放開（以後新加的暫停要加進 walkPauseWant） */
 function walkPauseWant() {
-  return !!((typeof VBSettings !== 'undefined' && VBSettings.isOpen) || (typeof RP !== 'undefined' && (RP.on || RP.hl)) || ($('pmodal') && !$('pmodal').hidden));
+  return !!((typeof VBSettings !== 'undefined' && VBSettings.isOpen) || (typeof RP !== 'undefined' && (RP.on || RP.hl)) || ($('pmodal') && !$('pmodal').hidden) || (typeof RH !== 'undefined' && RH.on));   /* 12-18 結算圍圈擊掌（07-z-result-hi5.js） */
 }
 function walkPauseHeal(now) {
   if (!walk.paused || walkPauseWant()) { walkPauseHeal.t = 0; return; }
@@ -308,7 +308,7 @@ function updateWalk(dt) {
   else if (walk.air) { vx = walk.air.vx + vx * 0.12; vz = walk.air.vz + vz * 0.12; walk.target = null; vbAssist(0); /* 攔網碰到的球：還沒落地就看得到落點圈 */ }
   else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; }   // 舉球轉盤開著：腳站住，專心選球路
   else { walk.vel = [vx, vz]; const as0 = vbAssist(mag), as = okOn() ? okMove(mag, dt) : vbManualSetMove(vx, vz) || as0; if (as) { vx += as[0]; vz += as[1]; } }
-  if (RoomChat.isOpen) { vx = vz = 0; walk.vel = [0, 0]; }
+  if (RoomChat.isOpen || (typeof RH !== 'undefined' && RH.on)) { vx = vz = 0; walk.vel = [0, 0]; }   /* 12-18 結算時不能走動（手機搖桿也是） */
   if (keyMoving) { vx = vz = 0; walk.vel = [0, 0]; walk.target = null; }
   // 12-07 使用者：往前撲完在地上原地 360 度轉 → 以前人物方向＝鏡頭方向，趴著時移滑鼠、鏡頭自動追球，整個人就跟著在地上轉
   //   撲出去到起身前身體方向鎖住（bodyYaw），鏡頭照樣能轉；人物、送給別人的方向、重播都用 bodyYaw；起身後很快轉回鏡頭方向
@@ -359,7 +359,7 @@ function updateWalk(dt) {
   camera.rotation.order = 'YXZ'; camera.rotation.set(walk.pitch + FP_HIT.pitch + (bl ? bl.pitch : 0) + (walk.fdP || 0), walk.yaw, FP_HIT.roll + (bl ? bl.roll : 0));   /* FP_HIT＝自己碰到球時鏡頭頓一下、bl＝背舉出手後仰頭看球（瞄準照 walk.pitch，不受影響） */
   if (performance.now() - walk.lastZ > 180) { walk.lastZ = performance.now(); updateZoneCard(); }
   if (performance.now() - walk.lastF > 90) { walk.lastF = performance.now(); updateFocus(); }
-  updateSkill(dt); if (!roomSpectator()) vbUpdate(dt); else vbParts(dt); /* 觀戰時也要清掉擊球粒子：以前只有自己上場才清，觀戰越久留在場上的粒子越多、越來越卡 */
+  updateSkill(dt); if (!roomSpectator()) vbUpdate(dt); else vbParts(dt); rhStep(dt); /* 12-18 結算圍圈擊掌（07-z-result-hi5.js） */ /* 觀戰時也要清掉擊球粒子：以前只有自己上場才清，觀戰越久留在場上的粒子越多、越來越卡 */
   if (walk.blL > 0.001 && walk.blX != null && !tpActive()) { walk.blApp = new THREE.Vector3(walk.blX * walk.blL, -walk.blL * (walk.blY || 0), walk.blZ * walk.blL); camera.position.add(walk.blApp); }   // 接球、舉球前傾（只畫面：畫完那一格就移回來，按鍵判定照舊，見 02-render-setup.js renderScene）
   applyPose(dt); placeHeld();
   if (window.VBTutorial?.active) window.VBTutorial.frame(tutSnapshot());

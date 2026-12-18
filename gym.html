@@ -8470,7 +8470,7 @@ $('room-close').addEventListener('click', () => { $('room-panel').hidden = true;
    → 改成每次放開時重新看「現在還有沒有要暫停的理由」（設定開著、看重播／精華、彈出視窗），不再還原舊值；
      另外主迴圈每格檢查：暫停中卻沒有任何理由超過 1.5 秒就自動放開（以後新加的暫停要加進 walkPauseWant） */
 function walkPauseWant() {
-  return !!((typeof VBSettings !== 'undefined' && VBSettings.isOpen) || (typeof RP !== 'undefined' && (RP.on || RP.hl)) || ($('pmodal') && !$('pmodal').hidden));
+  return !!((typeof VBSettings !== 'undefined' && VBSettings.isOpen) || (typeof RP !== 'undefined' && (RP.on || RP.hl)) || ($('pmodal') && !$('pmodal').hidden) || (typeof RH !== 'undefined' && RH.on));   /* 12-18 結算圍圈擊掌（07-z-result-hi5.js） */
 }
 function walkPauseHeal(now) {
   if (!walk.paused || walkPauseWant()) { walkPauseHeal.t = 0; return; }
@@ -8750,7 +8750,7 @@ function updateWalk(dt) {
   else if (walk.air) { vx = walk.air.vx + vx * 0.12; vz = walk.air.vz + vz * 0.12; walk.target = null; vbAssist(0); /* 攔網碰到的球：還沒落地就看得到落點圈 */ }
   else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; }   // 舉球轉盤開著：腳站住，專心選球路
   else { walk.vel = [vx, vz]; const as0 = vbAssist(mag), as = okOn() ? okMove(mag, dt) : vbManualSetMove(vx, vz) || as0; if (as) { vx += as[0]; vz += as[1]; } }
-  if (RoomChat.isOpen) { vx = vz = 0; walk.vel = [0, 0]; }
+  if (RoomChat.isOpen || (typeof RH !== 'undefined' && RH.on)) { vx = vz = 0; walk.vel = [0, 0]; }   /* 12-18 結算時不能走動（手機搖桿也是） */
   if (keyMoving) { vx = vz = 0; walk.vel = [0, 0]; walk.target = null; }
   // 12-07 使用者：往前撲完在地上原地 360 度轉 → 以前人物方向＝鏡頭方向，趴著時移滑鼠、鏡頭自動追球，整個人就跟著在地上轉
   //   撲出去到起身前身體方向鎖住（bodyYaw），鏡頭照樣能轉；人物、送給別人的方向、重播都用 bodyYaw；起身後很快轉回鏡頭方向
@@ -8801,7 +8801,7 @@ function updateWalk(dt) {
   camera.rotation.order = 'YXZ'; camera.rotation.set(walk.pitch + FP_HIT.pitch + (bl ? bl.pitch : 0) + (walk.fdP || 0), walk.yaw, FP_HIT.roll + (bl ? bl.roll : 0));   /* FP_HIT＝自己碰到球時鏡頭頓一下、bl＝背舉出手後仰頭看球（瞄準照 walk.pitch，不受影響） */
   if (performance.now() - walk.lastZ > 180) { walk.lastZ = performance.now(); updateZoneCard(); }
   if (performance.now() - walk.lastF > 90) { walk.lastF = performance.now(); updateFocus(); }
-  updateSkill(dt); if (!roomSpectator()) vbUpdate(dt); else vbParts(dt); /* 觀戰時也要清掉擊球粒子：以前只有自己上場才清，觀戰越久留在場上的粒子越多、越來越卡 */
+  updateSkill(dt); if (!roomSpectator()) vbUpdate(dt); else vbParts(dt); rhStep(dt); /* 12-18 結算圍圈擊掌（07-z-result-hi5.js） */ /* 觀戰時也要清掉擊球粒子：以前只有自己上場才清，觀戰越久留在場上的粒子越多、越來越卡 */
   if (walk.blL > 0.001 && walk.blX != null && !tpActive()) { walk.blApp = new THREE.Vector3(walk.blX * walk.blL, -walk.blL * (walk.blY || 0), walk.blZ * walk.blL); camera.position.add(walk.blApp); }   // 接球、舉球前傾（只畫面：畫完那一格就移回來，按鍵判定照舊，見 02-render-setup.js renderScene）
   applyPose(dt); placeHeld();
   if (window.VBTutorial?.active) window.VBTutorial.frame(tutSnapshot());
@@ -12365,6 +12365,7 @@ function netJumpAnchor(p2, row, late, start) {
 }
 function netPeerPlayback(p2, dt, now) {
   if (p2.keyEmote) return emoKeyPeer(p2, now);
+  if (RH.on) { const px = Number.isFinite(p2.x) ? p2.x : p2.av.g.position.x, pz = Number.isFinite(p2.z) ? p2.z : p2.av.g.position.z, o = rhXZ(p2.id, px, pz, dt); if (o) return [o[0], o[1], Math.atan2(o[2].x - o[0], o[2].z - o[1]) - Math.PI, 0]; }   // 12-18 結算：圍圈的位置、面向中間（07-z-result-hi5.js）
   const buf = p2.buf, latest = buf[buf.length - 1], ms = dt * 1000, fast = typeof netFast === 'function' && netFast();
   /* 播放時間：比現在晚一點點（netDelay），讓下一筆來得及到；要調整時放慢／加快一點點播，不停格也不跳 */
   p2.netDelay = clamp((p2.netWant ?? (fast ? 90 : 220)) + NET_SM.pad, fast ? NET_SM.lo : 120, fast ? NET_SM.hi : 400);
@@ -15727,6 +15728,68 @@ function smashLines(o, hot, S) {
   const c = el.getContext('2d'); c.clearRect(0, 0, 640, 360);
   for (let i = 0; i < 46; i++) { const a = (i + fxRandom()) / 46 * Math.PI * 2, r = 0.6 + 0.34 * fxRandom(), w = 0.007 + 0.018 * fxRandom(), P = (t, q) => [320 + Math.cos(t) * 330 * q, 180 + Math.sin(t) * 190 * q]; c.fillStyle = hot && i % 3 === 0 ? '#FFD36A' : '#FFFFFF'; c.globalAlpha = 0.4 + 0.55 * fxRandom(); c.beginPath(); c.moveTo(...P(a, r)); c.lineTo(...P(a - w, 1.5)); c.lineTo(...P(a + w, 1.5)); c.fill(); }
   fxFade(el, o, 240, 0, 1.25); fxFade(dk, 0.85 * S, 160, 70);
+}
+// ---------------------------------------------------------------- 結算時全部的人圍圈一直擊掌（12-18）
+// 使用者 12-18「不要讓他們可以動就是讓所有角色在擊掌」：結算面板開著（12-18 起半透明、可以「看球場」）時
+//   1. 所有人都不能再走動（包括自己）
+//   2. 每隊圍一圈（兩個人就面對面），一直拍到離開結算
+// 只改每台自己的畫面：電腦（伺服器／主機算的）和別的真人照樣把位置送過來，這裡在畫之前把位置換成圍圈的位置、面向圈的中間；
+//   判定、戰績、連線都不動，伺服器（台北）不用換。手掌碰在一起照 07-net.js 擊掌同一套（emoHi5Hands → js/avatar-real.js hi5OnHand）
+const RH = { on: false, groups: [], t0: 0 };
+const RH_WALK = 1.2, RH_PERIOD = 1.3;   // 先花 1.2 秒走到圈上，之後每 1.3 秒拍一次（手舉起來、拍、放下）
+function rhWant() {
+  if (!VM.on || VM.phase !== 'over' || RP.on || RP.hl) return false;
+  const d = document.getElementById('mr-panel'); return !!d && !d.hidden;
+}
+function rhStart() {
+  const now = performance.now(); RH.on = true; RH.t0 = now; RH.groups = [];
+  for (const H of EMO.hi5.values()) if (H.stage !== 'off') emoHi5Off(H, now);
+  EMO.hi5.clear();
+  for (const t of [0, 1]) {
+    const T = VM.team[t]; if (!Array.isArray(T)) continue;
+    const ps = T.map((id) => [id, emoPos(id)]).filter((q) => q[1] && emoAvOf(q[0])), n = ps.length; if (n < 2) continue;
+    // 圈的中間：大家現在的中間，拉回自己半場裡（不跨網、不出界）
+    const C = new THREE.Vector3(); for (const [, p] of ps) C.add(p); C.divideScalar(n);
+    const sd = vmSide(t); let [lx, lz] = vmL(C.x, C.z); lx = sd * clamp(lx * sd, 2, 6); lz = clamp(lz, -2.5, 2.5); const [cx, cz] = vmW(lx, lz); C.set(cx, 0, cz);
+    // 平均分開站，轉到大家走最少的角度（跟 07-net.js emoHi5Go 一樣）
+    const r = (n === 2 ? EMO.GAP : EMO.RING) / (2 * Math.sin(Math.PI / n));
+    const an = ps.map(([id, p], i) => ({ id, t: emoD(p, C) < 1e-3 ? i : Math.atan2(p.z - C.z, p.x - C.x) })).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
+    let sx = 0, sz = 0; an.forEach((o, i) => { const u = o.t - i * 2 * Math.PI / n; sx += Math.cos(u); sz += Math.sin(u); }); const base = Math.atan2(sz, sx);
+    const to = new Map(); an.forEach((o, i) => { const u = base + i * 2 * Math.PI / n; to.set(o.id, { x: C.x + Math.cos(u) * r, z: C.z + Math.sin(u) * r }); });
+    RH.groups.push({ team: t, ring: an.map((o) => o.id), C, to, tS: 0, lastS: 0 });
+  }
+  walk.paused = true; walk.keys.clear(); walk.target = null; vbManualSetCancel(); unlockMouse();
+}
+function rhStop() {
+  RH.on = false;
+  for (const G of RH.groups) for (const id of G.ring) { const a = VM.ai.get(id), av = emoAvOf(id); if (a) a.faceW = null; if (av) av._hi5 = av._hi5sh = null; }
+  RH.groups = []; EMO.mine = null; walk.paused = walkPauseWant(); updateLockHint();
+}
+// 圍圈的位置：有就從現在的位置慢慢走過去（電腦 13-match-6v6.js vmRenderAi、別的真人 07-net.js netPeerPlayback 用）
+function rhXZ(id, px, pz, dt) {
+  if (!RH.on) return null;
+  for (const G of RH.groups) { const q = G.to.get(id); if (q) { const k = 1 - Math.exp(-dt * 3); return [px + (q.x - px) * k, pz + (q.z - pz) * k, G.C]; } }
+  return null;
+}
+// 每一格（05-walk.js，畫面那邊；伺服器不跑）
+function rhStep(dt) {
+  const want = rhWant();
+  if (want && !RH.on) rhStart(); else if (!want && RH.on) rhStop();
+  if (!RH.on) return;
+  const now = performance.now();
+  for (const H of EMO.hi5.values()) if (H.stage !== 'off') emoHi5Off(H, now);   // 別的擊掌（按 T、電腦自己跑來）先不要，免得兩邊搶手
+  const me = rhXZ(vmMe(), walk.x, walk.z, dt);
+  if (me) { walk.x = me[0]; walk.z = me[1]; walk.vel = [0, 0]; const C = me[2]; let d = Math.atan2(-(C.x - walk.x), -(C.z - walk.z)) - walk.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); walk.yaw += d * Math.min(1, dt * 6); }
+  const el = (now - RH.t0) / 1000 - RH_WALK, k = el < 0 ? 0 : Math.floor(el / RH_PERIOD + 0.5);
+  for (const G of RH.groups) {
+    for (const id of G.ring) { const a = VM.ai.get(id); if (a) a.faceW = { x: G.C.x, z: G.C.z }; }
+    G.tS = RH.t0 + (RH_WALK + k * RH_PERIOD) * 1000;
+    emoHi5Hands(G, now);
+    if (now >= G.tS && G.lastS !== G.tS) {   // 拍到的那一下：手掌那邊閃一下、啪一聲
+      G.lastS = G.tS; for (const p of G.pts || []) vbBurst(p, '#F2B705', 8, 2);
+      sfx('block', 0.45, new THREE.Vector3(G.C.x, 1.75, G.C.z));
+    }
+  }
 }
 // ---- 噴漆（12-07 使用者：像瓦羅蘭局內噴漆）
 //   T 輪盤選噴漆（12-07 起跟動作共用 4 格，Z 鍵和手機 🎨 拿掉）：在看著的地板（場內也可以）或牆上噴一張圖，大家都看得到
@@ -22950,6 +23013,7 @@ function vmRenderAi(dt) {
     const av = a.av; let x, z;
     if (VM.host) [x, z] = vmW(a.x, a.z);
     else [x, z] = vmAiPlayback(a, dt, performance.now(), av.g.position.x, av.g.position.z);
+    { const o = rhXZ(a.id, av.g.position.x, av.g.position.z, dt); if (o) { x = o[0]; z = o[1]; } }   // 12-18 結算：走到圍圈的位置（07-z-result-hi5.js）
     const sp = Math.hypot(x - av.g.position.x, z - av.g.position.z) / Math.max(dt, 1e-3);
     if (!VM.host) sqFromMotion(a, x, z, a.y, dt);   /* 加入者：AI 的腳步聲（主機在 vmAiStep 裡播） */
     av.g.position.set(x, 0, z); av.body.position.y += (a.y - av.body.position.y) * (VM.host ? 0.6 : 1);
