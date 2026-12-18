@@ -10,9 +10,9 @@ function css() {
   if (document.getElementById('mr-css')) return;
   const s = document.createElement('style'); s.id = 'mr-css';
   s.textContent = `
-#mr-panel { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(8,12,20,.08) 40%, rgba(8,12,20,.38)); padding: 16px; font-family: inherit; }
+#mr-panel { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: transparent; padding: 16px; font-family: inherit; }
 #mr-panel[hidden] { display: none; }
-.mr-box { width: min(880px, 100%); max-height: 100%; overflow: auto; background: rgba(27,38,56,.8); color: #fff; border: 1px solid #F2B705; border-radius: 16px; padding: 18px 22px 16px; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+.mr-box { width: min(880px, 100%); max-height: 100%; overflow: auto; background: rgba(27,38,56,.5); text-shadow: 0 1px 2px rgba(0,0,0,.75); color: #fff; border: 1px solid #F2B705; border-radius: 16px; padding: 18px 22px 16px; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
 .mr-head { display: flex; align-items: center; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.12); }
 .mr-grade { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; font-size: 40px; font-weight: 900; color: #1B2638; flex: none; }
 .mr-ttl h3 { margin: 0; font-size: 21px; } .mr-ttl p { margin: 4px 0 0; color: #B8C2D0; font-size: 13.5px; }
@@ -50,7 +50,7 @@ function css() {
 .mr-btns { display: flex; justify-content: flex-end; margin-top: 14px; } .mr-btns button { min-height: 0; padding: 8px 22px; background: #F2B705; color: #1B2638; border: 0; border-radius: 8px; font-weight: 800; cursor: pointer; }
 .mr-btns { flex-wrap: wrap; align-items: center; gap: 8px; } .mr-btns button.mr-share { background: #1E9489; color: #FFF4DF; } .mr-btns button.mr-leave { background: transparent; color: #DDE3EC; border: 1px solid rgba(255,255,255,.35); } .mr-btns button:disabled { opacity: .6; cursor: default; }
 .mr-again-note { margin-right: auto; color: #B8C2D0; font-size: 13px; }
-/* 12-18 使用者（傳別的遊戲結算畫面，選「結算時看得到球場」）：背景不再整片壓暗、面板半透明；「看球場」整個收起來，只留上方一顆「看結算」叫回來 */
+/* 12-18 使用者（傳別的遊戲結算畫面，選「結算時看得到球場」）：背景不壓暗、面板半透明（再說「不夠透明」→ .8 改 .5，字加陰影）；「看球場」整個收起來，只留上方一顆「看結算」叫回來 */
 .mr-head .mr-peek { flex: none; align-self: flex-start; min-height: 0; padding: 4px 12px; border: 1px solid rgba(255,255,255,.4); border-radius: 999px; background: rgba(255,255,255,.08); color: #FFF4DF; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
 .mr-head .mr-peek:hover { background: rgba(255,255,255,.18); }
 .mr-unpeek { display: none; }
@@ -60,7 +60,7 @@ function css() {
 @media (max-height: 560px) and (orientation: landscape) {
   #mr-panel { padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
   .mr-box { width: 100%; height: 100%; max-height: 430px; padding: 8px 12px; border-radius: 12px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 27%); grid-template-rows: auto minmax(0, 1fr) auto auto; overflow: hidden; column-gap: 12px; row-gap: 6px; }
-  .mr-box { background: rgba(27,38,56,.88); }   /* 12-18 手機整片蓋滿：後面的按鍵透上來會亂，透明度少一點 */
+  .mr-box { background: rgba(27,38,56,.6); }   /* 12-18 手機整片蓋滿：後面的按鍵透上來會亂，比電腦版深一點（使用者「不夠透明」→ .88 改 .6） */
   .mr-head { grid-column: 1 / -1; gap: 10px; padding-bottom: 6px; }
   .mr-grade { width: 38px; height: 38px; font-size: 22px; } .mr-ttl h3 { font-size: 16px; } .mr-ttl p { margin: 1px 0 0; font-size: 11.5px; }
   .mr-score b { font-size: 24px; } .mr-score small { display: none; } .mr-spk b { font-size: 16px; } .mr-spk span, .mr-spk small { font-size: 10.5px; }
