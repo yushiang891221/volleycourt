@@ -299,6 +299,24 @@ function applyGameLite() {
   if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
   resize();
 }
+// 12-18 使用者「測試的那些按鈕是不是可以收起來」：測試站左邊那排切換鍵（停頓、特效、簡化、測效能、手）收進一顆「測試」，點了才展開（記在這台裝置）
+function testDock(el) {
+  let d = document.getElementById('po-testdock');
+  if (!d) {
+    d = document.createElement('div'); d.id = 'po-testdock';
+    d.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:42%;z-index:60;display:flex;flex-direction:column;align-items:flex-start;gap:6px';
+    const t = document.createElement('button'); t.type = 'button';
+    t.style.cssText = 'padding:5px 9px;border-radius:8px;border:1px dashed #ffffff88;background:#1B2638cc;color:#DDE3EC;font:700 13px system-ui,sans-serif;cursor:pointer';
+    let open = false; try { open = localStorage.getItem('po.testdock') === '1'; } catch (_) { /* ignore */ }
+    d.draw = () => { t.textContent = open ? '測試 ▴' : '測試 ▾'; for (const b of d.children) if (b !== t) b.hidden = !open; };
+    t.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); open = !open; try { localStorage.setItem('po.testdock', open ? '1' : '0'); } catch (_) { /* ignore */ } d.draw(); });
+    t.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+    d.append(t); document.body.appendChild(d);
+  }
+  const m = /calc\(42% \+ (\d+)px\)/.exec(el.style.top); el.dataset.ord = m ? m[1] : '0';   // 照原本由上到下的順序排
+  el.style.position = 'static'; el.style.top = ''; el.style.left = '';
+  const after = [...d.children].find((b) => b.dataset.ord != null && +b.dataset.ord > +el.dataset.ord); d.insertBefore(el, after || null); d.draw();
+}
 // 12-17 使用者「做三段」：人物簡化（js/avatar-real.js setRealLod）只在測試站有切換鍵「簡化 關／遠處／全部」（存在這台裝置，網址 ?lod=0／1／2 也可以），
 //   放在「特效」鍵下面。只影響手機／平板畫面（電腦不下載減面工具）
 //   12-17 使用者用「全部」打 AI 局：「fps 有穩定在 37~45 左右、偶爾可以到 55」「這版檢查了沒問題的話可以先上」→ 正式站手機、平板預設「全部」；測試站預設也改「全部」
@@ -318,7 +336,7 @@ function applyGameLite() {
     const show = () => { el.textContent = '簡化 ' + ['關', '遠處', '全部'][realLodMode()]; };
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); setRealLod((realLodMode() + 1) % 3); try { localStorage.setItem('vbLod', String(realLodMode())); } catch (er) { /* ignore */ } show(); });
     el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
-    show(); document.body.appendChild(el);
+    show(); testDock(el);   /* 12-18 收進「測試」那一顆（02-render-setup.js testDock） */
   };
   if (document.body) make(); else addEventListener('DOMContentLoaded', make);
 })();

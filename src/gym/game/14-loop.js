@@ -208,7 +208,7 @@ const PROBE = { k: '', i: 0, t0: 0, last: 0, n: 0, ms: 0, wk: 0, slow: 0, res: [
     el.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:calc(42% + 112px);z-index:60;padding:5px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638cc;color:#F2B705;font:700 13px system-ui,sans-serif';
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (PROBE.k) return; toast('測效能中，約 30 秒，畫面會閃，先別動', 3000); PROBE.start(performance.now()); });
     el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
-    document.body.appendChild(el);
+    testDock(el);   /* 12-18 收進「測試」那一顆（02-render-setup.js testDock） */
   };
   if (document.body) make(); else addEventListener('DOMContentLoaded', make);
 })();

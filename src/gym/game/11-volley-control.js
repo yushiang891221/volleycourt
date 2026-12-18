@@ -172,7 +172,7 @@ const HSTOP_DUR = [0, 0.03, 0.06], HSTOP_NAME = ['關', '輕', '中'];
     const show = () => { el.textContent = '停頓 ' + HSTOP_NAME[HSTOP.lv]; };
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); HSTOP.lv = (HSTOP.lv + 1) % 3; try { localStorage.setItem('vbHitStop', String(HSTOP.lv)); } catch (er) { /* ignore */ } show(); });
     el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
-    show(); document.body.appendChild(el);
+    show(); testDock(el);   /* 12-18 收進「測試」那一顆（02-render-setup.js testDock） */
   };
   if (document.body) make(); else addEventListener('DOMContentLoaded', make);
 })();

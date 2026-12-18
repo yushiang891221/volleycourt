@@ -19,7 +19,7 @@ const MFX2 = { tr: new Map(), mesh: null, pos: null, col: null, N: 8, M: 14, SUB
     const show = () => { el.textContent = '特效 ' + ['關', '舊', '新'][MFX.lv]; };
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); set((MFX.lv + 2) % 3); try { localStorage.setItem('vbMoveFx', String(MFX.lv)); } catch (er) { /* ignore */ } show(); });
     el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
-    show(); document.body.appendChild(el);
+    show(); testDock(el);   /* 12-18 收進「測試」那一顆（02-render-setup.js testDock） */
   };
   if (document.body) make(); else addEventListener('DOMContentLoaded', make);
 })();

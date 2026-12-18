@@ -65,6 +65,9 @@ function css() {
 .mr-unpeek { display: none; }
 #mr-panel.peek { background: transparent; pointer-events: none; } #mr-panel.peek .mr-box { display: none; }
 #mr-panel.peek .mr-unpeek { display: block; position: fixed; left: 50%; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); transform: translateX(-50%); pointer-events: auto; min-height: 0; padding: 9px 24px; border: 2px solid #101723; border-radius: 999px; background: #F2B705; color: #1B2638; font: inherit; font-size: 15px; font-weight: 900; cursor: pointer; box-shadow: 0 0 0 2px #FFF4DF, 0 8px 20px rgba(0,0,0,.35); }
+/* 12-18 使用者（手機實拍）「背景太多東西，這樣看不太懂，但我想要保留透明的部分」：結算開著時，後面的按鍵、名牌、狀態字、測試鍵先藏起來，只留球場和人 */
+body:has(#mr-panel:not([hidden])) #walk-ui, body:has(#mr-panel:not([hidden])) .label-layer, body:has(#mr-panel:not([hidden])) #po-testdock { visibility: hidden !important; }
+.mr-rank .mr-ai { flex: none; padding: 0 5px; border: 1px solid rgba(255,255,255,.3); color: #9AA6B8; font-size: 10.5px; font-weight: 800; line-height: 1.5; letter-spacing: .05em; }
 /* 窄的電腦視窗：名單放到下面 */
 @media (max-width: 999px) and (min-height: 561px) {
   .mr-cols { grid-template-columns: 220px minmax(0, 1fr); } .mr-rank { grid-column: 1 / -1; flex-direction: row; } .mr-rank > div { flex: 1; min-width: 0; }
@@ -75,7 +78,8 @@ function css() {
   .mr-box { width: 100%; height: 100%; max-height: 430px; display: flex; flex-direction: column; overflow: hidden; padding: 0 12px 8px; border-top-width: 4px; background: rgba(14,22,38,.62); }   /* 手機整片蓋滿：後面的按鍵透上來會亂，比電腦版深一點 */
   .mr-head { gap: 12px; padding: 6px 0; } .mr-grade { width: 50px; height: 42px; font-size: 32px; } .mr-ttl h3 { font-size: 19px; gap: 8px; } .mr-ttl p { margin-top: 2px; font-size: 11px; } .mr-ttl p b { font-size: 16px; }
   .mr-mvp { font-size: 13px; padding: 2px 9px 1px; } .mr-spk b { font-size: 22px; } .mr-spk span, .mr-spk small { font-size: 10.5px; } .mr-score { padding-left: 12px; } .mr-score b { font-size: 34px; } .mr-score small { display: none; }
-  .mr-cols { flex: 1; min-height: 0; margin-top: 6px; gap: 12px; align-items: center; grid-template-columns: minmax(110px, 22%) minmax(0, 1fr) minmax(160px, 26%); }
+  .mr-cols { flex: 1; min-height: 0; margin-top: 6px; gap: 12px; align-items: center; grid-template-columns: minmax(110px, 22%) minmax(0, 1fr) minmax(170px, 27%); grid-template-rows: minmax(0, 1fr); }
+  .mr-rank { align-self: stretch; justify-content: center; min-height: 0; overflow-y: auto; }
   .mr-cols h4, .mr-say { display: none; } .mr-hex svg { max-height: 46vh; }
   .mr-mixbar { height: 11px; } .mr-mixleg { gap: 5px; margin-top: 5px; } .mr-mixleg span, .mr-mixleg small { font-size: 10px; } .mr-mixleg b { font-size: 17px; }
   .mr-stats { gap: 4px; margin-top: 8px; } .mr-stats div { padding: 2px 5px 1px; } .mr-stats b { font-size: 17px; } .mr-stats small { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mr-stats em { font-size: 10px; vertical-align: 3px; }
@@ -84,6 +88,16 @@ function css() {
   .mr-rank div.row:nth-last-child(n+5), .mr-rank div.row:nth-last-child(n+5) ~ div.row { padding: 1px 6px; font-size: 10.5px; }
   .mr-foot { margin-top: 6px; gap: 8px; } .mr-ranked { padding: 3px 10px; font-size: 12px; } .mr-ranked .mr-why { display: inline; margin-left: 8px; }
   .mr-btns { flex-wrap: nowrap; } .mr-btns button { white-space: nowrap; padding: 6px 18px; font-size: 13px; } .mr-again-note { font-size: 11px; }
+  .mr-btns [data-hldl], .mr-btns .mr-share { padding: 6px 12px; font-size: 12px; }
+  /* 積分賽有「跟隊友繼續／再一起打」時按鈕一多，積分那行被擠成一條細長的 → 積分＋隊友選擇放第一排、按鈕放第二排靠右 */
+  .mr-foot:has(.mr-go) { flex-wrap: wrap; justify-content: flex-end; row-gap: 5px; } .mr-foot:has(.mr-go) .mr-btns { display: contents; }
+  .mr-foot:has(.mr-go) .mr-ranked { order: 0; flex: 1 1 55%; } .mr-foot:has(.mr-go) .mr-again-note { order: 1; flex: 1 1 30%; margin: 0; text-align: right; } .mr-foot:has(.mr-go) .mr-btns button { order: 2; } .mr-foot:has(.mr-go) [data-hldl] { margin-right: 0 !important; }
+  .mr-box:has(.mr-rank.big) .mr-head { padding: 4px 0; } .mr-box:has(.mr-rank.big) .mr-grade { width: 44px; height: 36px; font-size: 27px; } .mr-box:has(.mr-rank.big) .mr-ttl h3 { font-size: 16px; } .mr-box:has(.mr-rank.big) .mr-score b { font-size: 30px; }
+  /* 12-18 手機 6 對 6：12 個人的名單擠在右欄，蓋到下面的按鈕 → 人多就縮成一行一行的小字（還是放不下就右欄自己捲） */
+  .mr-rank.big { gap: 3px; justify-content: flex-start; } .mr-rank.big h5 { margin: 0; font-size: 9.5px; line-height: 1.3; }
+  .mr-rank.big div.row, .mr-rank.big div.row:nth-last-child(n+5), .mr-rank.big div.row:nth-last-child(n+5) ~ div.row { margin-top: 1px; padding: 1px 6px; font-size: 10.5px; line-height: 1.3; }
+  .mr-rank.big .g { width: 15px; height: 14px; font-size: 10.5px; } .mr-rank.big .s { font-size: 12.5px; } .mr-rank.big .n .mr-tag, .mr-rank.big .mr-best-loser { font-size: 9px; padding: 0 5px; line-height: 1.4; } .mr-rank.big .mr-ai { font-size: 8.5px; padding: 0 3px; line-height: 1.3; }
+  .mr-rank.big .mr-like, .mr-rank.big .mr-friend { height: 16px; min-width: 22px; padding: 0 5px; font-size: 10px; } .mr-rank.big .mr-like svg { width: 11px; height: 11px; }
 }
 @media (max-height: 365px) and (orientation: landscape) {
   .mr-head { padding: 4px 0; } .mr-grade { width: 40px; height: 34px; font-size: 26px; } .mr-ttl h3 { font-size: 16px; } .mr-ttl p { font-size: 10px; } .mr-score b { font-size: 28px; }
@@ -206,7 +220,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
   const likeBtn = (id, k) => (likes && id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-like" data-like="${k}" data-lid="${esc(id)}" aria-label="幫 ${esc(nameOf(id))} 點讚" title="點讚"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H3V10zm0 0 4-8a2.4 2.4 0 0 1 3 2.9L13 10h6.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.8 21H7"/></svg></button>` : '');
   // 12-16 使用者「打完跟真人的比賽，加『再一起打一場』『加好友』」：每個真人旁邊一顆「＋好友」（積分賽、自訂房都有；按了才讀好友資料，不多花流量）
   const friendBtn = (id, k) => (id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-friend" data-friend="${k}" hidden aria-label="加 ${esc(nameOf(id))} 好友" title="加好友">＋好友</button>` : '');
-  const rows = (t) => (teams[t] || []).filter((id) => rate[id]).sort((a, b) => rate[b].rt - rate[a].rt).map((id) => { const k = who.push(id) - 1; return `<div class="row${id === me ? ' me on' : ''}" role="button" tabindex="0" data-who="${k}"><span class="g" style="--gc:${GRADE_COL[rate[id].gr]}">${rate[id].gr}</span><span class="n">${esc(nameOf(id))}${id === mvp ? '<span class="mr-tag">MVP</span>' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}</span>${likeBtn(id, k)}${friendBtn(id, k)}<span class="s">${rate[id].rt}</span></div>`; }).join('');
+  const rows = (t) => (teams[t] || []).filter((id) => rate[id]).sort((a, b) => rate[b].rt - rate[a].rt).map((id) => { const k = who.push(id) - 1; return `<div class="row${id === me ? ' me on' : ''}" role="button" tabindex="0" data-who="${k}"><span class="g" style="--gc:${GRADE_COL[rate[id].gr]}">${rate[id].gr}</span><span class="n">${esc(nameOf(id))}${id === mvp ? '<span class="mr-tag">MVP</span>' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}</span>${/^ai/.test(id) ? '<span class="mr-ai" title="電腦球員（不能點讚、加好友）">AI</span>' : ''}${likeBtn(id, k)}${friendBtn(id, k)}<span class="s">${rate[id].rt}</span></div>`; }).join('');
   d.innerHTML = `<div class="mr-box${won ? '' : ' lost'}" role="dialog" aria-modal="true" aria-labelledby="mr-t">
     <div class="mr-head">${headHtml(me)}</div>
     <div class="mr-cols">
@@ -215,7 +229,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
         <div class="mr-body">${bodyHtml(me)}</div>
         <div class="mr-reward" data-reward><small>經驗值計算中…</small></div>
       </section>
-      <aside class="mr-rank"><div><h5 class="mr-mine">${esc(teamLabel(myTeam))}（你們）</h5>${rows(myTeam)}</div><div><h5>${esc(teamLabel(1 - myTeam))}</h5>${rows(1 - myTeam)}</div></aside>
+      <aside class="mr-rank${(teams[0] || []).length + (teams[1] || []).length > 6 ? ' big' : ''}"><div><h5 class="mr-mine">${esc(teamLabel(myTeam))}${teamLabel(myTeam) === '你們' ? '' : '（你們）'}</h5>${rows(myTeam)}</div><div><h5>${esc(teamLabel(1 - myTeam))}</h5>${rows(1 - myTeam)}</div></aside>
     </div>
     <div class="mr-foot"><div class="mr-btns"><button type="button" data-close>確定</button></div></div></div><button type="button" class="mr-unpeek" data-unpeek>看結算</button>`;
   d.classList?.remove('peek');   // （自動檢查用的假頁面沒有 classList）

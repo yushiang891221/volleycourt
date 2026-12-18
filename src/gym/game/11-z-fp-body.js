@@ -21,7 +21,7 @@ const FPBODY = { lv: 0, act: false, fresh: true, o: new THREE.Vector3(), r: new 
     const show = () => { el.textContent = '手 ' + ['舊', '新'][FPBODY.lv]; };
     el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); FPBODY.lv = 1 - FPBODY.lv; FPB_FOV = FPBODY.lv ? 5 : 0; try { localStorage.setItem('vbFpBody', String(FPBODY.lv)); } catch (er) { /* ignore */ } show(); });
     el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
-    show(); document.body.appendChild(el);
+    show(); testDock(el);   /* 12-18 收進「測試」那一顆（02-render-setup.js testDock） */
   };
   if (document.body) make(); else addEventListener('DOMContentLoaded', make);
 })();
