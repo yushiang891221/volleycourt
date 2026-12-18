@@ -10,9 +10,9 @@ function css() {
   if (document.getElementById('mr-css')) return;
   const s = document.createElement('style'); s.id = 'mr-css';
   s.textContent = `
-#mr-panel { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(8,12,20,.66); padding: 16px; font-family: inherit; }
+#mr-panel { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(8,12,20,.08) 40%, rgba(8,12,20,.38)); padding: 16px; font-family: inherit; }
 #mr-panel[hidden] { display: none; }
-.mr-box { width: min(880px, 100%); max-height: 100%; overflow: auto; background: #1B2638; color: #fff; border: 1px solid #F2B705; border-radius: 16px; padding: 18px 22px 16px; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+.mr-box { width: min(880px, 100%); max-height: 100%; overflow: auto; background: rgba(27,38,56,.8); color: #fff; border: 1px solid #F2B705; border-radius: 16px; padding: 18px 22px 16px; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
 .mr-head { display: flex; align-items: center; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.12); }
 .mr-grade { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; font-size: 40px; font-weight: 900; color: #1B2638; flex: none; }
 .mr-ttl h3 { margin: 0; font-size: 21px; } .mr-ttl p { margin: 4px 0 0; color: #B8C2D0; font-size: 13.5px; }
@@ -50,10 +50,17 @@ function css() {
 .mr-btns { display: flex; justify-content: flex-end; margin-top: 14px; } .mr-btns button { min-height: 0; padding: 8px 22px; background: #F2B705; color: #1B2638; border: 0; border-radius: 8px; font-weight: 800; cursor: pointer; }
 .mr-btns { flex-wrap: wrap; align-items: center; gap: 8px; } .mr-btns button.mr-share { background: #1E9489; color: #FFF4DF; } .mr-btns button.mr-leave { background: transparent; color: #DDE3EC; border: 1px solid rgba(255,255,255,.35); } .mr-btns button:disabled { opacity: .6; cursor: default; }
 .mr-again-note { margin-right: auto; color: #B8C2D0; font-size: 13px; }
+/* 12-18 使用者（傳別的遊戲結算畫面，選「結算時看得到球場」）：背景不再整片壓暗、面板半透明；「看球場」整個收起來，只留上方一顆「看結算」叫回來 */
+.mr-head .mr-peek { flex: none; align-self: flex-start; min-height: 0; padding: 4px 12px; border: 1px solid rgba(255,255,255,.4); border-radius: 999px; background: rgba(255,255,255,.08); color: #FFF4DF; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.mr-head .mr-peek:hover { background: rgba(255,255,255,.18); }
+.mr-unpeek { display: none; }
+#mr-panel.peek { background: transparent; pointer-events: none; } #mr-panel.peek .mr-box { display: none; }
+#mr-panel.peek .mr-unpeek { display: block; position: fixed; left: 50%; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 56px); transform: translateX(-50%); pointer-events: auto; min-height: 0; padding: 9px 24px; border: 2px solid #101723; border-radius: 999px; background: #F2B705; color: #1B2638; font: inherit; font-size: 15px; font-weight: 900; cursor: pointer; box-shadow: 0 0 0 2px #FFF4DF, 0 8px 20px rgba(0,0,0,.35); }
 /* 12-14 使用者：手機「評分面板太大整個炸掉，還需要捲動」→ 橫拿手機：六角圖｜評分＋數據｜名單 三欄一頁看完，文字解說不放 */
 @media (max-height: 560px) and (orientation: landscape) {
   #mr-panel { padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
   .mr-box { width: 100%; height: 100%; max-height: 430px; padding: 8px 12px; border-radius: 12px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, 27%); grid-template-rows: auto minmax(0, 1fr) auto auto; overflow: hidden; column-gap: 12px; row-gap: 6px; }
+  .mr-box { background: rgba(27,38,56,.88); }   /* 12-18 手機整片蓋滿：後面的按鍵透上來會亂，透明度少一點 */
   .mr-head { grid-column: 1 / -1; gap: 10px; padding-bottom: 6px; }
   .mr-grade { width: 38px; height: 38px; font-size: 22px; } .mr-ttl h3 { font-size: 16px; } .mr-ttl p { margin: 1px 0 0; font-size: 11.5px; }
   .mr-score b { font-size: 24px; } .mr-score small { display: none; } .mr-spk b { font-size: 16px; } .mr-spk span, .mr-spk small { font-size: 10.5px; }
@@ -181,7 +188,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
   const one = (id) => { const self = id === me, t = (teams[myTeam] || []).includes(id) ? myTeam : 1 - myTeam; return { self, r: self ? my : rate[id], s: self ? st : cleanSt(perf?.[id]), win: t === myTeam ? won : !won, top: self ? isMvp : id === mvp }; };
   const headHtml = (id) => { const { self, r, top } = one(id); return `<div class="mr-grade" style="background:${GRADE_COL[r.gr] || '#fff'}">${r.gr}</div>
       <div class="mr-ttl"><h3 id="mr-t">${self ? (won ? '🏆 贏了！' : '比賽結束') : esc(nameOf(id))}${top ? '<span class="mr-mvp">⭐ MVP</span>' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}${self ? '' : '<button type="button" data-mine>看我的</button>'}</h3><p>${esc(scoreLabel)} <b>${esc(final)}</b>・這場主要負責：${ROLE[r.m] || '—'}</p></div>
-      ${self ? spkHtml(spk) : ''}<div class="mr-score"><b>${r.rt}</b><small>整場評分（滿分 100）</small></div>`; };
+      ${self ? spkHtml(spk) : ''}<div class="mr-score"><b>${r.rt}</b><small>整場評分（滿分 100）</small></div><button type="button" class="mr-peek" data-peek>看球場</button>`; };
   const hexHtml = (id) => `<h4>戰力六角圖</h4>${hexSvg(one(id).r.hx || [])}`;
   const bodyHtml = (id) => { const { r, s, win, top } = one(id); return `<h4>評分組成<small>格子上的＋−＝對評分的影響，不是積分</small></h4>
         ${barsHtml(r)}
@@ -203,7 +210,8 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
       </section>
     </div>
     <div class="mr-rank"><div><h5>${esc(teamLabel(myTeam))}（你們）</h5>${rows(myTeam)}</div><div><h5>${esc(teamLabel(1 - myTeam))}</h5>${rows(1 - myTeam)}</div></div>
-    <div class="mr-btns"><button type="button" data-close>確定</button></div></div>`;
+    <div class="mr-btns"><button type="button" data-close>確定</button></div></div><button type="button" class="mr-unpeek" data-unpeek>看結算</button>`;
+  d.classList?.remove('peek');   // （自動檢查用的假頁面沒有 classList）
   renderRanked();
   d.hidden = false;
   // 12-16 使用者「已經是好友就不要再顯示加好友」「好友默契值，一起玩就累積」：先藏＋好友，讀到好友名單後：好友換成「默契 +3／+1」（同隊 3、對手 1，見 supabase/052），不是好友才露出＋好友；沒登入就都不露
@@ -218,6 +226,8 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
     d.querySelector('.mr-box').scrollTo({ top: 0, behavior: 'smooth' });   // 手機、矮視窗：名單在最下面，捲回上面才看得到
   };
   d.onclick = (e) => {
+    if (e.target.closest('[data-peek]')) { d.classList.add('peek'); return; }
+    if (e.target.closest('[data-unpeek]')) { d.classList.remove('peek'); return; }
     const lb = e.target.closest('[data-like]');
     const fb = e.target.closest('[data-friend]');
     if (fb) { const id = who[+fb.dataset.friend], nm = id && nameOf(id); if (!nm || fb.disabled) return; fb.disabled = true; fb.textContent = '送出中…';
