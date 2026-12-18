@@ -1252,12 +1252,16 @@ body.tb-edit #vpad button { transition: none !important; }   /* 拖曳時位置�
 .vm-sb .vm-sl i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid rgba(255,244,223,.75); box-sizing: border-box; }
 .vm-sb .vm-sl i.on { background: #FFD83D; border-color: #FFD83D; box-shadow: 0 0 6px 2px rgba(255,216,61,.75); }
 body.touch-ui .vm-sb .vm-sl i { width: 8px; height: 8px; border-width: 1.5px; }
-.vm-call { position: fixed; left: 50%; top: 17%; transform: translateX(-50%); z-index: 12; pointer-events: none; white-space: nowrap;
+.vm-call { position: fixed; left: 50%; top: 17vh; transform: translateX(-50%); z-index: 12; pointer-events: none; white-space: nowrap;
   font: 900 44px 'Noto Sans TC', sans-serif; letter-spacing: 3px; color: #FFF4DF; -webkit-text-stroke: 2px #101723; paint-order: stroke fill; text-shadow: 4px 4px 0 rgba(16,23,35,.6); }
 .vm-call[data-k="gold"] { color: #FFD83D; } .vm-call[data-k="warn"] { color: #FF8A6E; } .vm-call[data-k="srv"] { color: #9DB8FF; }
 .vm-call.in { animation: vmCallIn .3s cubic-bezier(.2,1.6,.4,1); }
 @keyframes vmCallIn { from { opacity: 0; transform: translateX(-50%) scale(1.5); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
-body.touch-ui .vm-call { top: 22%; font-size: 30px; -webkit-text-stroke-width: 1.5px; }
+body.touch-ui .vm-call { top: 22vh; font-size: 30px; -webkit-text-stroke-width: 1.5px; }
+/* 12-18 使用者手機截圖（觀眾）「上面的字疊在一起」：#vm-call 在計分板框（.vm-hud，有 transform）裡面，fixed 的 % 是照計分板高度算 → 大字貼在最上面、壓在計分板後面；改用 vh＝照畫面高度。
+   觀眾的「比賽中 · 你是觀眾」原本放上方正中間，剛好蓋住計分板 → 比賽中（有計分板）改放下方正中間、體力條上面（上面留給計分板、提示字、裁判大字） */
+body.touch-ui:has(#vm-hud:not([hidden])) .walk-ui #room-flow { top: auto !important; bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 40px); }
+.app:has(#vm-call:not([hidden])) .label-layer { opacity: .3; }   /* 大字在 .walk-ui（z 9）裡，球員名牌（.label-layer .mp-tag，z 11）會蓋在大字上面 → 喊的那 1～2 秒（一球剛結束）名牌先變淡 */
 .vm-tn { position: fixed; z-index: 11; pointer-events: none; transform: translate(-50%, -50%); font: 800 13px system-ui, sans-serif; color: #FFFFFF; text-shadow: 0 0 3px #101723, 0 1px 2px #101723; }
 /* 12-17 使用者「面板大小要是固定的」「球權的標誌 放在橘隊左邊 白隊右邊 所以要預留空間」「結束比賽放在右上角的三條線裡面」
    第二版（「也不用這麼大 我的意思是不要在同一場裡面一直改變記分板大小」）：局數燈照這場的局數（一場裡不變），隊名照字寬，
