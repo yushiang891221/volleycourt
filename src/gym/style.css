@@ -867,7 +867,8 @@ body.touch-ui .walk-ui:has(#rk-menu:not([hidden])) #wk-use { display: none !impo
 @media (orientation: landscape) {
   body.touch-ui .walk-ui:not(.vm):not(.rk) #wk-use:not([hidden]) {
     box-sizing: border-box; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-    left: max(8px, env(safe-area-inset-left, 0px)); right: auto; top: clamp(48px, 11vh, 72px); bottom: auto;
+    /* 12-18 使用者手機截圖：左上角「炫技」圓鈕（.tview.temo，聊天鈕下面）蓋住「陪練舉球」→ 陪練列搬到聊天、炫技那一欄的右邊、跟聊天鈕對齊 */
+    left: calc(max(12px, calc(env(safe-area-inset-left, 0px) + 8px)) + 52px); right: auto; top: max(10px, env(safe-area-inset-top, 0px)); bottom: auto;
     width: min(170px, 32vw); max-width: calc(100vw - 16px); max-height: min(42dvh, 220px);   /* 12-07 使用者：手機陪練按鈕再小 */
     overflow: auto; padding: 5px; gap: 4px; transform: none;
   }
