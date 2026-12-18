@@ -70,7 +70,8 @@ export function createCups(deps) {
     if (!fresh && ents.has(c.id)) return ents.get(c.id);
     const e = (await deps.rpc('cup_server_entries', { p_id: c.id })) || []; ents.set(c.id, e); return e;
   };
-  const members = (c, t) => (ents.get(c.id) || []).filter(e => e.team === t && e.checked);
+  const members = (c, t) => (ents.get(c.id) || []).filter(e => e.team === t && e.checked && e.u);   // 只有真人（061 假人 u＝null：報到算人數，房間裡由電腦補）
+  const users = list => list.map(e => e.u).filter(Boolean);
 
   async function save(c, status) {
     const args = status === 'done' ? finishArgs(c) : { p_id: c.id, p_status: status, p_bracket: brk.get(c.id) };
@@ -85,6 +86,14 @@ export function createCups(deps) {
 
   async function openMatch(c, br, r, i, again) {
     const m = br.rounds[r][i], teams = [m.a, m.b].map(t => members(c, t));
+    // 12-18 測試員的假人（supabase/061）：兩隊都沒有真人＝只有假人 → 不開房間，隨機判一隊贏（開了也沒人來，要等 10 分鐘才會判不戰）
+    if (!teams[0].length && !teams[1].length) {
+      const w = (deps.rand || Math.random)() < 0.5 ? 0 : 1, t = now();
+      Object.assign(m, { w: w ? m.b : m.a, st: 'done', fake: 1, at: t, end: t }); advance(br);
+      log(c.id, '假人對假人，直接判', roundName(r, br.rounds.length), letter(m.a) + ' 對 ' + letter(m.b), '贏', letter(m.w));
+      pushAll(users(ents.get(c.id) || []), { k: 'cup', e: 'update', cup: info(c) });
+      return;
+    }
     const rt = await deps.ratingsOf(teams.flat().map(e => e.u), '6v6');
     const room = deps.openRoom(c, teams.map(tm => tm.map(e => ({ player: e.u, name: e.name, rating: rt.get(e.u)?.rating ?? 500 }))),
       { r, i, round: roundName(r, br.rounds.length), teams: [m.a, m.b] });
@@ -105,7 +114,7 @@ export function createCups(deps) {
     if (c.status === 'open' && !brk.has(c.id)) {
       const remind = t < start - mins(CLOSE_MIN) && [[c.checkin_min, ':open'], [REMIND_MIN, ':ten']].filter(([m, k]) => t >= start - mins(m) && !done.has(c.id + k));
       if (remind && remind.length) {
-        const notYet = (await entries(c, true)).filter(e => !e.checked).map(e => e.u);
+        const notYet = users((await entries(c, true)).filter(e => !e.checked));
         for (const [m, k] of remind) { done.add(c.id + k); pushAll(notYet, { k: 'cup', e: 'checkin', cup: info(c), ...(m === REMIND_MIN ? { last: 1 } : {}) }); }
       }
       if (t < start - mins(CLOSE_MIN)) return;
@@ -114,13 +123,13 @@ export function createCups(deps) {
       if (!bracket) {
         await deps.rpc('cup_cancel', { p_id: c.id, p_why: '報到隊伍不夠' });
         log(c.id, '取消：報到隊伍不夠', ok.length);
-        pushAll(list.map(e => e.u), { k: 'cup', e: 'update', cup: info(c) });
+        pushAll(users(list), { k: 'cup', e: 'update', cup: info(c) });
         return;
       }
       brk.set(c.id, bracket);
       log(c.id, '抽籤', ok.map(letter).join(''), '棄權', out.map(letter).join('') || '無');
       await save(c, 'drawn');
-      pushAll(list.map(e => e.u), { k: 'cup', e: 'update', cup: info(c) });
+      pushAll(users(list), { k: 'cup', e: 'update', cup: info(c) });
       return;
     }
     if (!['open', 'drawn', 'playing'].includes(c.status)) return;
@@ -147,6 +156,7 @@ export function createCups(deps) {
         const feed = r ? [br.rounds[r - 1][i * 2], br.rounds[r - 1][i * 2 + 1]].map(x => x.end || 0) : [0];
         if (t < Math.max(start, Math.max(...feed) + (r ? NEXT_GAP : 0))) continue;
         await openMatch(c, br, r, i, false); changed = true;
+        if (m.fake && r === br.rounds.length - 1) { await save(c, 'done'); return; }   // 決賽是假人對假人：直接結束
       }
     }
     if (changed) await save(c, 'playing');
@@ -185,7 +195,7 @@ export function createCups(deps) {
     const R = br.rounds.length, final = cu.m.r === R - 1;
     const saved = await save(c, final ? 'done' : 'playing');
     log(cu.id, '打完', roundName(cu.m.r, R), letter(m.a) + ' 對 ' + letter(m.b), '贏', letter(m.w), JSON.stringify(A));
-    pushAll((ents.get(cu.id) || []).map(e => e.u), { k: 'cup', e: 'update', cup: info(c) });
+    pushAll(users(ents.get(cu.id) || []), { k: 'cup', e: 'update', cup: info(c) });
     const res = {};
     for (const [id] of rk.byId) {
       const won = side(id) === win;

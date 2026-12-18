@@ -220,5 +220,30 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
     await assert.rejects(edit(E, c.id, { max_teams: 17 }), /bad teams/);
   }
 
+  { // 061 測試員加假人：一律已報到、名單／隊伍數算進去、伺服器名單 u＝null；只有測試員能加；一隊真人＋假人最多 6
+    await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/061_cup_fakes.sql'), 'utf8'));
+    await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/061_cup_fakes.sql'), 'utf8'));   // 可以重貼
+    const F = await db.player('假人主辦', { exp: 0, coins: 0 }); await db.query('insert into public.cup_testers(user_id) values ($1)', [F]);
+    const c = (await db.as(F, 'select public.cup_host($1::jsonb) as v', [JSON.stringify({ name: '假人盃', starts_at: inMin(60), max_teams: 4, min_humans: 1, co: [] })]))[0].v;
+    const fk = (u, t, n) => db.as(u, 'select public.cup_fake($1, $2, $3) as v', [c.id, t, n]).then((r) => r[0].v);
+    await db.as(F, 'select public.cup_join($1, 0)', [c.id]);
+    await db.as(Q[1], 'select public.cup_join($1, 1)', [c.id]);
+    await assert.rejects(fk(Q[1], 1, 1), /not tester/, '一般玩家不能加假人');
+    let v = await fk(F, 1, 5);
+    const B = v.teams.find((x) => x.t === 1).names;
+    assert.equal(B.length, 6); assert.equal(B[0].fake, undefined, '真人排前面'); assert.ok(B.slice(1).every((x) => x.fake && x.checked), '假人一律已報到');
+    assert.equal(v.n, 7); assert.equal(v.nteams, 2);
+    await assert.rejects(fk(F, 1, 1), /team full/, '一隊最多 6 個');
+    await assert.rejects(fk(F, 4, 1), /bad team/);
+    v = await fk(F, 2, 2); assert.equal(v.nteams, 3, '只有假人的隊也算一隊');
+    const SE = (await srv('select public.cup_server_entries($1) as e', [c.id]))[0].e;
+    assert.equal(SE.filter((e) => e.fake && e.u === null && e.checked).length, 7, '伺服器名單：假人 u＝null、已報到');
+    assert.equal(SE.filter((e) => e.u).length, 2);
+    v = await fk(F, 1, 0); assert.equal(v.teams.find((x) => x.t === 1).names.length, 1, '清掉假人只留真人');
+    await assert.rejects(db.as(F, 'select * from public.cup_fakes'), /permission denied/, '假人表不能直接讀寫');
+    await db.query("update public.cups set starts_at = now() + interval '4 minutes' where id = $1", [c.id]);
+    await assert.rejects(fk(F, 3, 1), /checkin over/, '報到截止後不能改');
+  }
+
   console.log('PASS 辦比賽資料表：開賽、加入／換隊／一隊 6 人、報到時間、賽程表、結果只記一次、冠軍稱號＋獎盃、只有伺服器能寫、三位主辦、開辦費、報名費、退費、分錢');
 })().catch((e) => { console.error(e); process.exit(1); });

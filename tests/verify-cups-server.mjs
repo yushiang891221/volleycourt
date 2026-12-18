@@ -170,4 +170,37 @@ assert.deepEqual(S8.calls.find(([fn]) => fn === 'cup_cancel')[1], { p_id: 7, p_w
   clock = T0 + 6 * MIN; await S9.cups.tick(); assert.equal(S9.calls.length, n0 + 1, '5 分鐘讀一次');
 }
 
+// ---- 12-18 測試員的假人（supabase/061）：報到算人數；開房時不放進名單（電腦補）、不送通知；兩隊都只有假人的那場不開房、直接判 ----
+{
+  const fake = (k, team) => ({ u: null, name: '假人' + k, team, at: new Date(T0 - 3600e3 + k * 1000).toISOString(), checked: true, fake: true });
+  const E = [entry(1, 0), fake(1, 1), fake(2, 2), fake(3, 3)];   // A 隊一個真人；B、C、D 都是假人
+  assert.deepEqual(closeSignup(mkCup({ min_humans: 1 }), () => 0, E).ok, [0, 1, 2, 3], '假人算報到人數');
+  const SF = setup(() => [mkCup({ id: 8, min_humans: 1, entries: E })]);
+  clock = T0 - 30 * MIN + 1000; await SF.cups.tick(true);
+  assert.ok(SF.pushes.every(([u]) => u), '提醒報到不送給假人');
+  clock = T0 - 5 * MIN; await SF.cups.tick(true); assert.equal(SF.cur()[0].status, 'drawn');
+  clock = T0 + 1000; await SF.cups.tick(true);
+  let fb = SF.cur()[0].bracket;
+  assert.equal(SF.rooms.size, 1, '只有真人那場開房');
+  const [fr, FR] = [...SF.rooms.entries()][0];
+  assert.ok(FR.teams.flat().every((p) => p.player), '房間名單裡沒有假人（電腦補）');
+  assert.equal(FR.teams.flat().length, 1);
+  const ff = fb.rounds[0].find((m) => m.fake);
+  assert.ok(ff && ff.st === 'done' && [ff.a, ff.b].includes(ff.w), '假人對假人：直接判一隊贏');
+  assert.ok(SF.pushes.every(([u]) => u), '不送給假人');
+  // 真人那場打完 → 決賽（真人隊 對 假人隊）照常開房
+  await SF.cups.finish(...rkOf(SF, fr, FR.teams[0].length ? 0 : 1));
+  clock += NEXT_GAP + 1000; await SF.cups.tick(true);
+  assert.equal(SF.rooms.size, 2, '決賽有真人那隊：開房');
+}
+{ // 決賽兩隊都是假人：不開房、直接結束
+  const fake = (k, team) => ({ u: null, name: '假人' + k, team, at: new Date(T0).toISOString(), checked: true, fake: true });
+  const SG = setup(() => [mkCup({ id: 9, min_humans: 1, entries: [fake(1, 0), fake(2, 1)] })]);
+  clock = T0 - 5 * MIN; await SG.cups.tick(true);
+  clock = T0 + 1000; await SG.cups.tick(true);
+  assert.equal(SG.rooms.size, 0); assert.ok(SG.calls.some(([fn]) => fn === 'cup_finish'), '假人決賽直接結束');
+  assert.equal(SG.cur().length, 0);
+}
+
+console.log('PASS 盃賽伺服器（假人）：報到算人數、不進房間、不送通知、假人對假人直接判');
 console.log('PASS 盃賽伺服器：提醒報到、棄權、抽籤輪空、一輪一輪開房、贏的進下一格、等 1 分鐘、決賽冠亞軍只算有上場的、重開接回、補存、兩隊都沒來不打、主辦沒湊齊取消、平常不讀名單');

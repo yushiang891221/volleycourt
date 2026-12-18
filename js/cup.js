@@ -272,7 +272,8 @@ const CSS = `
 #cup-panel .cup-ros .rh i { width: 14px; height: 14px; border-radius: 3px; background: var(--tc); } #cup-panel .cup-ros .rh b { font-size: 22px; } #cup-panel .cup-ros .rh span { color: #A9B6D1; font-size: 14px; }
 #cup-panel .cup-ros ol { margin: 0 0 12px; padding: 0; list-style: none; }
 #cup-panel .cup-ros li { display: flex; justify-content: space-between; gap: 6px; padding: 7px 10px; border-bottom: 1px solid rgba(255,244,223,.08); font-size: 15px; }
-#cup-panel .cup-ros li.empty { color: #6F7E9C; } #cup-panel .cup-ros li i.no { color: #8A93A8; } #cup-panel .cup-ros li i { font-style: normal; font-size: 13px; color: #7FE0C9; } #cup-panel .cup-ros li.me { color: #FFB81C; font-weight: 900; }
+#cup-panel .cup-ros li.empty { color: #6F7E9C; } #cup-panel .cup-ros li.fk span { color: #A9B6D1; } #cup-panel .cup-ros li em { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: rgba(255,244,223,.1); color: #A9B6D1; font-size: 12px; font-style: normal; }
+#cup-panel .fk-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } #cup-panel .fk-row button { flex: 1; min-height: 34px; border: 2px solid #101723; border-radius: 7px; font: 800 13px system-ui, sans-serif; cursor: pointer; } #cup-panel .cup-ros li i.no { color: #8A93A8; } #cup-panel .cup-ros li i { font-style: normal; font-size: 13px; color: #7FE0C9; } #cup-panel .cup-ros li.me { color: #FFB81C; font-weight: 900; }
 #cup-panel .cup-ros button.go { width: 100%; }
 /* 等候室／觀眾席 */
 #cup-panel .wr { position: relative; display: flex; flex-direction: column; gap: 18px; min-height: 100%; padding: 6px 4px 4px; }
@@ -323,7 +324,7 @@ html.m-touch #cup-panel .vs { padding: 4px; gap: 8px; } html.m-touch #cup-panel 
 // 12-17 使用者「可以上正式站 但是要小標寫尚未開放(所有人不管幾等都沒辦法點進去)」「我測試站就是可以暢通無阻進去試用各種功能也可以加很多個自己當主辦」
 //   → 正式站：分頁顯示「比賽 尚未開放」、點不進去、也不讀資料；測試站照常（測試員帳號在資料庫 059 放寬）
 const CUP_OPEN = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-let tester = false;   // 測試員（supabase/059）：辦比賽不限等級、主辦可以只有自己
+let tester = false, testerAsked = false;   // 測試員（supabase/059）：辦比賽不限等級、主辦可以只有自己
 
 // 分頁列「練習」和「球隊」中間的「比賽」（分頁列在 index.html：nav.lobby-tabs；手機版會被搬進上方列，按鈕跟著走）
 function drawTab() {
@@ -453,9 +454,9 @@ function waitHtml(c) {
   const pair = waitMatch(c), br = c.bracket?.rounds ? c.bracket : null;
   const col = (tm) => {
     if (tm == null || tm < 0) return '<div class="wr-team unk"><h4><i></i>對手</h4><p>抽籤後決定</p></div>';
-    const names = T.get(tm) || [], inN = names.filter((x) => ready.has(x.name)).length;
+    const names = T.get(tm) || [], inN = names.filter((x) => ready.has(x.name) || x.fake).length;
     return `<div class="wr-team${c.me?.team === tm && P ? ' me' : ''}" style="--tc:${tc(tm)}"><h4><i></i>${L(tm)} 隊<small>就位 ${inN}/${names.length}</small></h4>`
-      + `<ol>${names.map((x) => { const on = ready.has(x.name); return `<li class="${on ? 'on' : ''}${x.me ? ' you' : ''}"><span>${esc(x.name)}${x.me ? '（你）' : ''}</span>${on ? '<em>就位</em>' : ''}</li>`; }).join('') || '<li class="none">還沒有人</li>'}</ol></div>`;
+      + `<ol>${names.map((x) => { const on = ready.has(x.name) || x.fake; return `<li class="${on ? 'on' : ''}${x.me ? ' you' : ''}"><span>${esc(x.name)}${x.me ? '（你）' : ''}</span>${on ? '<em>就位</em>' : ''}</li>`; }).join('') || '<li class="none">還沒有人</li>'}</ol></div>`;
   };
   // 比賽開打中（觀眾）：列出正在打的每一場，點了進去看
   const liveList = !P && br ? br.rounds.flatMap((rd, r) => rd.map((m, i) => ({ m, r, i }))).filter((x) => x.m.st === 'play' && x.m.room) : [];
@@ -493,12 +494,15 @@ function teamsHtml(c) {
 }
 function rosterHtml(c, i) {
   const names = teamsOf(c).get(i) || [], me = c.me, n = now(), canJoin = c.status === 'open' && n < t(c, 'signup_until');
-  const rows = names.map((x) => `<li class="${x.me ? 'me' : ''}"><span>${esc(x.name)}${x.me ? '（你）' : ''}</span>${x.checked ? '<i>已報到</i>' : c.status !== 'open' ? '<i class="no">沒報到</i>' : ''}</li>`).join('')
+  const rows = names.map((x) => `<li class="${x.me ? 'me' : ''}${x.fake ? ' fk' : ''}"><span>${esc(x.name)}${x.me ? '（你）' : ''}${x.fake ? '<em>電腦代打</em>' : ''}</span>${x.checked ? '<i>已報到</i>' : c.status !== 'open' ? '<i class="no">沒報到</i>' : ''}</li>`).join('')
     + Array.from({ length: Math.max(0, SEAT - names.length) }, () => `<li class="empty"><span>${c.status === 'open' ? '空位' : '電腦補上'}</span></li>`).join('');
   let btn = '';
   if (c.status === 'open' && me?.team === i && n < closeAt(c)) btn = '<button type="button" class="go b2" data-op="leave">退出比賽</button>';
   else if (canJoin && names.length < SEAT) btn = `<button type="button" class="go b1" data-op="join" data-t="${i}">${me ? '換到這隊' : c.fee > 0 ? `加入這隊（${c.fee} 金幣）` : '加入這隊'}</button>`;
   else if (canJoin) btn = '<button type="button" class="go b0" disabled>這隊滿了</button>';
+  // 12-18 使用者「測試站要怎麼模擬加入人物」→「做加假人」：測試員在報到截止前可以加假人（一律算已報到，比賽時電腦代打）、清掉這隊的假人（supabase/061）
+  const fk = names.filter((x) => x.fake).length;
+  if (tester && c.status === 'open' && n < closeAt(c)) btn += `<div class="fk-row">${names.length < SEAT ? `<button type="button" class="b2" data-op="fake" data-t="${i}" data-n="1">加 1 個假人</button><button type="button" class="b2" data-op="fake" data-t="${i}" data-n="${SEAT - names.length}">補滿假人</button>` : ''}${fk ? `<button type="button" class="b0" data-op="fake" data-t="${i}" data-n="0">清掉假人</button>` : ''}</div>`;
   return `<div class="cup-ros" style="--tc:${tc(i)}"><div class="rh"><button type="button" data-ros="x" aria-label="回到隊伍">‹</button><i></i><b>${L(i)} 隊</b><span>${names.length}/${SEAT}</span></div><ol>${rows}</ol>${btn}</div>`;
 }
 function heroSub(c) {
@@ -628,7 +632,7 @@ export async function openCup(id) {
       if (el.closest('[data-go="host"]')) { view = 'host'; msg = ''; api('me').then((r) => { tester = !!r?.tester; if (view === 'host') drawDlg(); }, () => {}); import('./progress.js').then((P) => { const p = P.cachedProgress?.(); myLv = p ? P.levelOf(p.exp) : 0; if (view === 'host') drawDlg(); }).catch(() => {}); drawDlg(); return; }
       const row = el.closest('[data-cup]'); if (row) { showCup(Number(row.dataset.cup)); return; }
       if (el.closest('[data-ros]')) { roster = null; drawDlg(); return; }
-      const b = el.closest('[data-op]'); if (b && !b.disabled) { act(b.dataset.op, b.dataset.t != null ? Number(b.dataset.t) : undefined); return; }
+      const b = el.closest('[data-op]'); if (b && !b.disabled) { const T = b.dataset.t != null ? Number(b.dataset.t) : undefined; act(b.dataset.op, b.dataset.op === 'fake' ? { t: T, n: Number(b.dataset.n) } : T); return; }
       const tm = el.closest('[data-team]'); if (tm) { roster = Number(tm.dataset.team); msg = ''; drawDlg(); }
     });
     dlg.addEventListener('submit', (e) => { const f = e.target.closest('.cup-form'); if (f) { e.preventDefault(); submitHost(f); } });
@@ -637,6 +641,7 @@ export async function openCup(id) {
     document.body.append(dlg);
   }
   fitDlg(); if (!dlg.open) dlg.showModal();
+  if (!testerAsked) { testerAsked = true; api('me').then((r) => { tester = !!r?.tester; if (tester && dlg?.open) drawDlg(); }, () => { testerAsked = false; }); }   // 測試員才看得到「加假人」（一個網頁只問一次）
   if (id != null) showCup(id); else { view = 'list'; cur = null; roster = null; drawDlg(); load(true); }   // 點開比賽：讀最新的一次
   // 視窗開著才定時檢查：一場 30 秒（帶版本號，沒變只回一行）、清單 60 秒
   clearInterval(openTimer); let k = 0;
