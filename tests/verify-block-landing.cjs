@@ -8,7 +8,7 @@ const make = new Function('T', 'S', `const performance = { now: () => T.t }, TUT
   ${fn('vbTruePos')} ${fn('vbPredict')} ${fn('vbNetStop')} ${fn('vbAssist')} return vbAssist;`);
 const run = (ball, walk = {}) => {
   const T = { t: 10000 }, S = { VB: { ts: 1, assist: true }, walk: { x: 1, z: 0, ...walk }, balls: [{ rest: 0, m: { position: { x: 0.3, y: 2.9, z: 2.5 } }, v: { x: 2.5, y: 2.2, z: 2.6, length: () => 4.3 }, ...ball }] };
-  const pull = make(T, S)(0); return { ring: !!S.VB.target, pull };
+  const pull = make(T, S)(0); return { ring: !!S.VB.target, land: !!S.VB.land, pull };
 };
 const now = 10000;
 assert(run({ setT: now - 1500, lk: 'block', mine: false }).ring, '隊友攔網碰出去（舉球 1.5 秒後）要有落點圈');
@@ -19,4 +19,9 @@ assert(!run({ setT: now - 300, lk: 'set', oppT: now }, { x: 2.8, z: 4 }).ring, '
 assert(!run({ setT: now - 300, blkT: now - 2500, lk: 'set', oppT: now - 2600 }).ring, '攔網後又舉起來的球也不畫');
 assert(run({ setT: now - 1200, lk: 'spike', oppT: now - 100 }, { x: 2.8, z: 4 }).ring, '對面舉球後扣過來的球要有落點圈');
 assert(!run({ setT: now - 300, lk: 'spike', oppT: now - 100, mine: true }, { x: 2.8, z: 4 }).ring, '自己扣的球不畫');
+// 12-18 使用者（手機）「一傳到舉球中間沒有落點圈」：練習自己拋的球、陪練傳過來（bump）的球只畫圈，不當成要接的球、不帶身體
+const toss = run({ selfToss: true, mine: true }); assert(toss.land && !toss.ring && !toss.pull, '練習自己拋起來的球：有圈、不亮接球、不帶身體');
+const feed = run({ lk: 'bump', mine: false }); assert(feed.land && !feed.ring && !feed.pull, '練習傳過來的球：有圈、不亮接球、不帶身體');
+assert(!run({ selfToss: true, lk: 'set', mine: true }).land, '自己舉出去以後就不畫');
+assert(!run({ lk: 'bump', mine: true }).land, '自己墊的球不畫');
 console.log('PASS 攔網碰過的球有落點圈（自己攔、隊友攔、還在空中），舉球照舊沒有');

@@ -20203,26 +20203,32 @@ function vbMatePass(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有�
   const tc = VM.host ? (VM.touch && !VM.touch.serve ? [VM.touch.team, VM.touch.n] : null) : VM.tc;
   return !!tc && tc[0] === vmTeamOf(vmMe()) && tc[1] === 1;
 }
+/* 12-18 使用者（手機）：「一傳到舉球中間沒有落點圈」→ 練習模式的拋球（自己拋起來要舉的球、專項舉球陪練傳過來的球）以前有藍色站位圈，12-17 藍圈拿掉後什麼都沒有 → 也畫白色落點圈。
+   隊友一傳、練習拋球這兩種只畫圈（VB.land）：不放進 VB.target，所以不會亮「接球」鍵、不會提示按住接球、也不把人帶過去（這球是要舉的） */
 function vbAssist(inputMag) {
-  VB.target = null;
-  if (TUT_COACH.drill || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;   // 專項要自行判讀球路與移位
+  VB.target = null; VB.land = null;
+  const drill = !!TUT_COACH.drill, prac = !VM.on && !VB.npc && (!TUT_COACH.id || (drill && TUT_COACH.drill.mode === 'set'));   // 自由練習（沒開陪練）、專項舉球
+  if ((drill && !prac) || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;   // 專項要自行判讀球路與移位（舉球專項只畫傳過來的球）
   if (walk.hold || walk.sit) return null;
   const ct = vbCourt(); if (!ct) return null;
-  const sg = Math.sign(ct.lx) || 1; let best = null;
+  const sg = Math.sign(ct.lx) || 1; let best = null, land = null;
   for (const b of balls) {
     /* 12-07 使用者：攔網 touch 過的球沒有落點提示、很難抓去哪接 → 攔網碰過的球（自己攔到的也算，攔網不算一次觸球）整個半場都提示，不自動帶身體 */
     /* 12-14 使用者：TOUCH OUT 的球都沒有落點 → 舉球後 4 秒內不畫的規則也擋到攔網碰過的球（舉球到攔網不到 2 秒）；最後一下是攔網就照畫，攔完又舉起來的照舊不畫。自己攔完還在空中也先畫出來 */
-    const blk = b.lk === 'block' || (b.blkT && performance.now() - b.blkT < 5000 && !(b.setT > b.blkT)), mate = !blk && typeof vbMatePass === 'function' && vbMatePass(b), far = blk || mate;
+    const blk = b.lk === 'block' || (b.blkT && performance.now() - b.blkT < 5000 && !(b.setT > b.blkT)), mate = !blk && typeof vbMatePass === 'function' && vbMatePass(b),
+      feed = !blk && prac && (b.selfToss ? !b.lk : b.lk === 'bump' && !b.mine), far = blk || mate || feed;
+    if (drill && !feed) continue;
     if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || (!far && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000)))) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
     const bp = vbTruePos(b), keep = VB.target && VB.target.b === b, [cl] = toLocalOf(ct.c, bp.x, bp.z); if (Math.sign(cl) !== sg) b.oppT = performance.now();   /* keep：已經在提示的球，門檻放寬一點才消失（不會在邊界閃） */
     if (!far && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) continue;
     const pr = vbPredict(bp, b.v, 0.8, b); if (!pr || pr.t > (far ? 5 : keep ? 4.2 : 3.5) || vbNetStop(ct.c, bp, b, pr)) continue;
     const [lx] = toLocalOf(ct.c, pr.x, pr.z); if (Math.sign(lx) !== sg) continue;
     const d = Math.hypot(pr.x - walk.x, pr.z - walk.z), fl = vbPredict(bp, b.v, BALL_R, b) || pr; if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > (far ? 14 : keep ? 4.3 : 3.5)) continue;   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
-    if (!best || pr.t < best.t) best = { ...pr, b, d, fast: b.v.length() > 14, mate };
+    const c = { ...pr, b, d, fast: b.v.length() > 14 };
+    if (mate || feed) { if (!land || pr.t < land.t) land = c; } else if (!best || pr.t < best.t) best = c;
   }
-  VB.target = best;
-  if (!best || !VB.assist || walk.air || best.mate || best.d > 4.3) return null;   /* 遠的球只畫圈，不把人帶過去 */
+  VB.target = best; VB.land = best ? null : land;
+  if (!best || !VB.assist || walk.air || best.d > 4.3) return null;   /* 遠的球只畫圈，不把人帶過去 */
   const [fx, fz] = vbFwd(), pr2 = vbPredict(vbTruePos(best.b), best.b.v, vbRecvHy(), best.b) || best, sx = pr2.x - fx * RECV_PLAT.fwd, sz = pr2.z - fz * RECV_PLAT.fwd, dx = sx - walk.x, dz = sz - walk.z, d = Math.hypot(dx, dz);   /* 12-10：球到前臂平台那個高度時，落在平台上（以前球到 0.8 m 時在身體前 0.45 m＝胸口前面） */
   if (d < 0.08) return null;
   const sp = Math.min(1.3, d * 3) * (inputMag > 0.01 ? 0.5 : 1);
@@ -20386,7 +20392,7 @@ function vbRingsMake() {
 function vbRings() {
   if (!VB.ringLand) vbRingsMake();
   VB.ringPass.visible = false;   /* 12-17 使用者「藍圈不要了」：舉球員要站過去碰球的藍圈（比賽、練習都）不畫了；vmPassRing／vbManualSetLanding 留著 */
-  const t = VB.target; VB.ringLand.visible = !!t && VBSettings.values.landing;
+  const t = VB.target || (VB.land && balls.includes(VB.land.b) ? VB.land : null); VB.ringLand.visible = !!t && VBSettings.values.landing;
   if (t) { const pr = vbPredict(vbTruePos(t.b), t.b.v, BALL_R, t.b) || t; VB.ringLand.position.set(pr.x, 0.02, pr.z); VB.ringHot.visible = t.fast; VB.ringLand.scale.setScalar(t.fast ? 1.25 : 1); }
   const s = VB.setSpot, on = !!(s && performance.now() < s.until && balls.includes(s.b));
   VB.ringSet.visible = on; if (on) { VB.ringSet.position.set(s.x, 0.02, s.z); VB.ringSet.scale.setScalar(1 + Math.sin(performance.now() / 150) * 0.07); }
@@ -20892,7 +20898,7 @@ function tpEnd() {
   const S0 = TP.saved; if (!S0) return;
   camera.position.copy(S0.p); camera.quaternion.copy(S0.q); hands.visible = S0.hv; if (walk.hold) walk.hold.visible = true; camera.updateMatrixWorld(true); TP.saved = null;
 }
-function vbStop() { vbManualSetCancel(); if (TP.av) { TP.av.g.visible = false; TP.ball.visible = false; } TP.manual = null; vbClearAir(); walk.swing = null; walk.recv = null; walk.jumpPrep = null; walk.ohQ = null; walk.setQ = null; VB.setSpot = null; VB.target = null; if (VB.ringLand) { VB.ringLand.visible = false; VB.ringSet.visible = false; } if (VB.npc) vbNpcToggle(); }
+function vbStop() { VB.land = null; vbManualSetCancel(); if (TP.av) { TP.av.g.visible = false; TP.ball.visible = false; } TP.manual = null; vbClearAir(); walk.swing = null; walk.recv = null; walk.jumpPrep = null; walk.ohQ = null; walk.setQ = null; VB.setSpot = null; VB.target = null; if (VB.ringLand) { VB.ringLand.visible = false; VB.ringSet.visible = false; } if (VB.npc) vbNpcToggle(); }
 // ---- 旁觀：別人的羽球／匹克球對戰，球照同一套物理飛給大家看
 const RKV = new Map();
 function rkSpectate(d) {
