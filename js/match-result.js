@@ -285,7 +285,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
   const cup = /[?&]cup=\d+/.test(globalThis.location?.search || '');   // 12-17 盃賽：沒有「再一起打」「跟隊友繼續」
   const mates = ranked && !cup ? (teams[myTeam] || []).filter((id) => id && id !== me && !/^ai/.test(id)) : [];
   // 12-16「再一起打一場」：對面也有真人 → 兩邊都有人按就直接開新的一場、原班人馬（server.mjs againFinish）；只有隊友 → 照舊「跟隊友繼續配對」
-  const foes = ranked && !cup ? (teams[1 - myTeam] || []).filter((id) => id && !/^ai/.test(id)) : [];
+  const foes = [];   // 12-18 使用者「對手是真人也不會要跟對手再一場」：只有「跟隊友繼續配對」（伺服器 againBoth 也關了）
   if ((mates.length || foes.length) && typeof window.VBTeamAgain === 'function') {
     const wrap = d.querySelector('.mr-btns'), mk = (cls, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = text; return b; };
     const note = document.createElement('span'); note.className = 'mr-again-note';

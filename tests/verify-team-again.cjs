@@ -26,9 +26,8 @@ function setup() {
   assert.equal(log.form.length, 0, '同隊還有人沒選：先等');
   f.againVote('R', set, of('b'), { go: 1 }); assert.equal(log.form.length, 0, '丙還沒選');
   f.againVote('R', set, of('c'), { go: 0 });
-  assert.equal(log.form.length, 0, '12-16 對面也有真人：等對面也選好（可能要再一起打）');
+  assert.deepEqual(log.form, [[['a', 'b'], '6v6']], '12-18 同隊都選好就決定，不等對面：甲乙組隊（3 人制用 6v6 隊伍）');
   f.againVote('R', set, of('x'), { go: 0 }); f.againVote('R', set, of('y'), { go: 0 });
-  assert.deepEqual(log.form, [[['a', 'b'], '6v6']], '對面都不打：甲乙照舊組隊（3 人制用 6v6 隊伍）');
   assert.deepEqual(log.drop, ['Pc', 'Px', 'Py'], '按離開的移出隊伍'); assert.equal(log.open.length, 0);
   assert.deepEqual(log.sent.map(([id, d]) => [id, d.party, d.leader]), [['a', true, true], ['b', true, false]], '通知繼續的人、第一個按的當隊長');
   f.againVote('R', set, of('a'), { go: 0 }); assert.equal(log.drop.length, 3, '決定後不能再改');
@@ -64,20 +63,12 @@ function setup() {
   f.againVote('R', set, of('b'), { go: 1 });
   assert.deepEqual(log.sent, [['b', { party: false, leader: false, late: true, mode: '6v6' }]], '太晚選繼續：馬上通知回大廳');
 }
-{ // 12-16 再一起打一場：兩邊都有人按 → 直接開新的一場、原本那邊，不按的不帶
+{ // 12-18 使用者「對手是真人也不會要跟對手再一場」：兩邊都有人按繼續，也只各自跟隊友組隊，不開新的一場
   const { f, log, rk, set, of } = setup(); rk.result = {};
-  for (const [id, go] of [['a', 1], ['b', 1], ['c', 0], ['x', 1], ['y', 0]]) f.againVote('R', set, of(id), { go });
-  assert.equal(log.open.length, 1, '開了一場'); const m = log.open[0];
-  assert.deepEqual(m.teams.map(t => t.map(p => p.player)), [['Pa', 'Pb'], ['Px']], '原班人馬、原本那邊'); assert.deepEqual(m.ai, [1, 2]); assert.equal(m.mode, '6v6'); assert.equal(m.n, 3);
-  assert.equal(m.teams[0][0].rating, 1200, '用打完這場的積分'); assert.equal(m.teams[0][0].name, '甲');
-  assert.deepEqual(log.sent.map(([id, d]) => [id, d.rematch?.room, d.rematch?.me]), [['a', 'NEW', 'nPa'], ['b', 'NEW', 'nPb'], ['x', 'NEW', 'nPx']], '按的人都收到新的一場');
-  assert.deepEqual(log.drop, ['Pc', 'Py'], '按離開的移出隊伍'); assert.equal(log.form.length, 0);
-  f.againFinish('R', set, rk); assert.equal(log.open.length, 1, '時間到不會再開一次');
-}
-{ // 12-16 時間到：兩邊各有人按就開；有人還沒選不算
-  const { f, log, rk, set, of } = setup(); rk.result = {};
-  f.againVote('R', set, of('a'), { go: 1 }); f.againVote('R', set, of('x'), { go: 1 });
-  assert.equal(log.open.length, 0, '還有人沒選：先等'); f.againFinish('R', set, rk);
-  assert.deepEqual(log.open[0].teams.map(t => t.map(p => p.player)), [['Pa'], ['Px']]); assert.deepEqual(log.drop, [], '沒選的不移出');
+  for (const [id, go] of [['a', 1], ['b', 1], ['c', 0], ['x', 1], ['y', 1]]) f.againVote('R', set, of(id), { go });
+  assert.equal(log.open.length, 0, '不跟對手再一場');
+  assert.deepEqual(log.form, [[['a', 'b'], '6v6'], [['x', 'y'], '6v6']], '兩邊各自跟隊友組隊');
+  assert.equal(log.sent.some(([, d]) => d.rematch), false);
+  f.againFinish('R', set, rk); assert.equal(log.open.length, 0, '時間到也不開');
 }
 console.log('PASS team-again：等同隊都選好、按離開移出、單人不組隊、關掉的不用等、時間到照當下決定');

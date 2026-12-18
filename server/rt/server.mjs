@@ -272,7 +272,8 @@ function againCheck(name, set, rk, t) {
 // 2026-12-16 使用者「常有人問有沒有人要一起玩卻找不到人」→ 跟真人打完可以「再一起打一場」：
 //   兩邊都有真人時，按鈕改成「再一起打一場」，兩邊都有人按 → 直接開一場新的積分賽、原班人馬原本那邊（沒按的位置補電腦），不用重新排隊；
 //   只有一邊有人按 → 跟以前一樣「跟隊友繼續配對」（2 人以上組隊回大廳排隊）
-const againBoth = rk => againHumans(rk, 0).length > 0 && againHumans(rk, 1).length > 0;
+// 12-18 使用者「對手是真人也不會要跟對手再一場」：只看隊友要不要繼續，兩邊各自決定；開新的一場（againFinish 下半段、rk.rematch）的程式先留著，不會再走到
+const againBoth = () => false;
 function againFinish(name, set, rk) {
   if (!againBoth(rk)) { for (const t of [0, 1]) againResolve(name, set, rk, t); return; }
   const A = rk.again ||= { votes: new Map(), done: [false, false] }; if (A.done[0] && A.done[1]) return;
