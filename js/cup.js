@@ -272,7 +272,7 @@ const CSS = `
 #cup-panel .cup-ros .rh i { width: 14px; height: 14px; border-radius: 3px; background: var(--tc); } #cup-panel .cup-ros .rh b { font-size: 22px; } #cup-panel .cup-ros .rh span { color: #A9B6D1; font-size: 14px; }
 #cup-panel .cup-ros ol { margin: 0 0 12px; padding: 0; list-style: none; }
 #cup-panel .cup-ros li { display: flex; justify-content: space-between; gap: 6px; padding: 7px 10px; border-bottom: 1px solid rgba(255,244,223,.08); font-size: 15px; }
-#cup-panel .cup-ros li.empty { color: #6F7E9C; } #cup-panel .cup-ros li.fk span { color: #A9B6D1; } #cup-panel .cup-ros li em { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: rgba(255,244,223,.1); color: #A9B6D1; font-size: 12px; font-style: normal; }
+#cup-panel .cup-ros li.sl0 { color: #6F7E9C; } #cup-panel .cup-ros li.fk span { color: #A9B6D1; } #cup-panel .cup-ros li em { margin-left: 8px; padding: 1px 6px; border-radius: 4px; background: rgba(255,244,223,.1); color: #A9B6D1; font-size: 12px; font-style: normal; }
 #cup-panel .fk-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } #cup-panel .fk-row button { flex: 1; min-height: 34px; border: 2px solid #101723; border-radius: 7px; font: 800 13px system-ui, sans-serif; cursor: pointer; } #cup-panel .cup-ros li i.no { color: #8A93A8; } #cup-panel .cup-ros li i { font-style: normal; font-size: 13px; color: #7FE0C9; } #cup-panel .cup-ros li.me { color: #FFB81C; font-weight: 900; }
 #cup-panel .cup-ros button.go { width: 100%; }
 /* 等候室／觀眾席 */
@@ -319,6 +319,23 @@ html.m-touch #cup-panel .cup-bar { margin-bottom: 6px; padding: 4px 8px; } html.
 html.m-touch #cup-panel .cl { padding: 8px 10px 8px 8px; gap: 10px; } html.m-touch #cup-panel .cl-date { width: 54px; height: 58px; } html.m-touch #cup-panel .cl-date b { font-size: 24px; }
 html.m-touch #cup-panel .cl-name { font-size: 17px; } html.m-touch #cup-panel .cl-meta { font-size: 13px; gap: 4px 12px; }
 html.m-touch #cup-panel .vs { padding: 4px; gap: 8px; } html.m-touch #cup-panel .vs-top svg { width: 40px; height: 40px; } html.m-touch #cup-panel .vs-t { min-height: 100px; } html.m-touch #cup-panel .vs-t b { font-size: 40px; }
+/* 12-18 使用者（iPhone 橫放截圖）「面板太大」：手機整頁 600px 高、只放得下 327px → 每一區縮小，一個畫面看完不用捲 */
+html.m-touch #cup-panel header { padding: 4px 8px; gap: 8px; } html.m-touch #cup-panel header h2 { font-size: 16px; } html.m-touch #cup-panel header button { width: 30px; height: 30px; font-size: 15px; line-height: 30px; }
+html.m-touch #cup-panel .cup-in { padding: 6px 8px 8px; }
+html.m-touch #cup-panel .cd-hero { flex-wrap: nowrap; gap: 10px; margin-bottom: 5px; padding: 5px 10px; }
+html.m-touch #cup-panel .cd-when { flex: none; flex-direction: row; align-items: baseline; gap: 8px; padding-right: 10px; } html.m-touch #cup-panel .cd-when b { font-size: 15px; } html.m-touch #cup-panel .cd-when span { font-size: 12px; }
+html.m-touch #cup-panel .cd-info { min-width: 0; } html.m-touch #cup-panel .cup-facts { flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; } html.m-touch #cup-panel .cup-facts li { flex: none; padding: 1px 6px; font-size: 11px; gap: 4px; } html.m-touch #cup-panel .cup-hosts { display: none; }
+html.m-touch #cup-panel .cup-bar { margin-bottom: 5px; padding: 3px 6px; gap: 6px; } html.m-touch #cup-panel .cup-state { min-width: 0; font-size: 13px; }
+html.m-touch #cup-panel .cup-bar button, html.m-touch #cup-panel .cup-ros button.go { min-height: 30px; padding: 0 12px; font-size: 13px; }
+html.m-touch #cup-panel .cup-msg { margin: 0 0 4px; font-size: 12px; }
+html.m-touch #cup-panel .cup-body { grid-template-columns: minmax(0, 1fr) 230px; gap: 6px; }
+html.m-touch #cup-panel .vs { padding: 2px; gap: 6px; } html.m-touch #cup-panel .vs-top { font-size: 12px; gap: 0; } html.m-touch #cup-panel .vs-top svg { width: 26px; height: 26px; }
+html.m-touch #cup-panel .vs-row { gap: 12px; } html.m-touch #cup-panel .vs-t { min-height: 70px; padding: 8px 6px 6px; gap: 2px; } html.m-touch #cup-panel .vs-t b { font-size: 30px; } html.m-touch #cup-panel .vs-t small { font-size: 11px; }
+html.m-touch #cup-panel .vs-mid b { font-size: 26px; } html.m-touch #cup-panel .vs-mid span { font-size: 12px; }
+html.m-touch #cup-panel .ct-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 5px; } html.m-touch #cup-panel .ct { min-height: 50px; padding: 6px 2px 3px; font-size: 11px; } html.m-touch #cup-panel .ct b { font-size: 20px; }
+html.m-touch #cup-panel .cup-ros { padding: 5px 7px; border-width: 1.5px; } html.m-touch #cup-panel .cup-ros .rh { margin: 0 0 3px; gap: 6px; } html.m-touch #cup-panel .cup-ros .rh button { width: 24px; height: 24px; font-size: 13px; } html.m-touch #cup-panel .cup-ros .rh b { font-size: 15px; } html.m-touch #cup-panel .cup-ros .rh span { font-size: 12px; }
+html.m-touch #cup-panel .cup-ros ol { margin: 0 0 5px; } html.m-touch #cup-panel .cup-ros li { padding: 2px 6px; font-size: 12px; line-height: 1.3; } html.m-touch #cup-panel .cup-ros li em { margin-left: 4px; padding: 0 4px; font-size: 10px; }
+html.m-touch #cup-panel .fk-row { gap: 4px; margin-top: 4px; } html.m-touch #cup-panel .fk-row button { min-height: 26px; font-size: 11px; }
 @media (max-width: 720px) { #cup-panel .cup-body { grid-template-columns: 1fr; } #cup-panel .cl-st small { display: none; } #cup-panel .cl-st { min-width: 0; } }`;
 
 // 12-17 使用者「可以上正式站 但是要小標寫尚未開放(所有人不管幾等都沒辦法點進去)」「我測試站就是可以暢通無阻進去試用各種功能也可以加很多個自己當主辦」
@@ -495,7 +512,7 @@ function teamsHtml(c) {
 function rosterHtml(c, i) {
   const names = teamsOf(c).get(i) || [], me = c.me, n = now(), canJoin = c.status === 'open' && n < t(c, 'signup_until');
   const rows = names.map((x) => `<li class="${x.me ? 'me' : ''}${x.fake ? ' fk' : ''}"><span>${esc(x.name)}${x.me ? '（你）' : ''}${x.fake ? '<em>電腦代打</em>' : ''}</span>${x.checked ? '<i>已報到</i>' : c.status !== 'open' ? '<i class="no">沒報到</i>' : ''}</li>`).join('')
-    + Array.from({ length: Math.max(0, SEAT - names.length) }, () => `<li class="empty"><span>${c.status === 'open' ? '空位' : '電腦補上'}</span></li>`).join('');
+    + Array.from({ length: Math.max(0, SEAT - names.length) }, () => `<li class="sl0"><span>${c.status === 'open' ? '空位' : '電腦補上'}</span></li>`).join('');
   let btn = '';
   if (c.status === 'open' && me?.team === i && n < closeAt(c)) btn = '<button type="button" class="go b2" data-op="leave">退出比賽</button>';
   else if (canJoin && names.length < SEAT) btn = `<button type="button" class="go b1" data-op="join" data-t="${i}">${me ? '換到這隊' : c.fee > 0 ? `加入這隊（${c.fee} 金幣）` : '加入這隊'}</button>`;
