@@ -89,6 +89,10 @@ const root = path.resolve(__dirname, '..');
     assert.equal(list.length, 3, kind + ' 有 3 個位子');
     for (const [name, x, eye, z, fov] of list) assert(name && Math.hypot(x, z) > 14 && eye > 2 && fov >= 30 && fov <= 70, kind + ' 位子在看台上：' + name);
   }
+  { // 12-18 大廳隊伍卡少一個引號（data-team="${i} style=…）→ 點了名單沒有隊名、加入／加假人送出壞的隊伍：每個 data-team 都要是「"${…}"」
+    const cup = fs.readFileSync(path.join(root, "js/cup.js"), "utf8"), all = cup.match(/data-team="/g) || [], ok = cup.match(/data-team="\$\{[^}"]+\}"/g) || [];
+    assert.ok(all.length >= 4); assert.equal(ok.length, all.length, '大廳 data-team 屬性都有關好引號');
+  }
   console.log('PASS cup-watch 比賽頁：只收不送、被請出不重連、兩種場地各 3 個看台位子');
   process.exit(0);
 })().catch((e) => { console.error('FAIL cup-watch', e); process.exit(1); });

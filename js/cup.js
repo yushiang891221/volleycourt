@@ -489,7 +489,7 @@ function teamsHtml(c) {
   return `<h3>隊伍</h3><div class="ct-grid">${idx.map((i) => {
     const names = T.get(i) || [], ok = names.filter((x) => x.checked).length;
     const sub = out.has(i) ? '棄權' : `${names.length}/${SEAT}${showCheck && names.length ? `・報到 ${ok}` : ''}`;
-    return `<button type="button" class="ct${c.me?.team === i ? ' me' : ''}${names.length >= SEAT ? ' full' : ''}${out.has(i) ? ' out' : ''}" data-team="${i} style="--tc:${tc(i)}"><b>${L(i)}</b><small>${sub}</small></button>`;
+    return `<button type="button" class="ct${c.me?.team === i ? ' me' : ''}${names.length >= SEAT ? ' full' : ''}${out.has(i) ? ' out' : ''}" data-team="${i}" style="--tc:${tc(i)}"><b>${L(i)}</b><small>${sub}</small></button>`;
   }).join('')}</div>`;
 }
 function rosterHtml(c, i) {
@@ -633,7 +633,7 @@ export async function openCup(id) {
       const row = el.closest('[data-cup]'); if (row) { showCup(Number(row.dataset.cup)); return; }
       if (el.closest('[data-ros]')) { roster = null; drawDlg(); return; }
       const b = el.closest('[data-op]'); if (b && !b.disabled) { const T = b.dataset.t != null ? Number(b.dataset.t) : undefined; act(b.dataset.op, b.dataset.op === 'fake' ? { t: T, n: Number(b.dataset.n) } : T); return; }
-      const tm = el.closest('[data-team]'); if (tm) { roster = Number(tm.dataset.team); msg = ''; drawDlg(); }
+      const tm = el.closest('[data-team]'); if (tm && /^\d+$/.test(tm.dataset.team)) { roster = Number(tm.dataset.team); msg = ''; drawDlg(); }   // 12-18 隊伍卡少一個引號時讀到「0 style=」→ 名單變成沒有字母的「隊」：只收數字
     });
     dlg.addEventListener('submit', (e) => { const f = e.target.closest('.cup-form'); if (f) { e.preventDefault(); submitHost(f); } });
     dlg.addEventListener('keydown', (e) => { const tm = e.target.closest?.('g[data-team]'); if (tm && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); roster = Number(tm.dataset.team); drawDlg(); } });
