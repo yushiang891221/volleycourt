@@ -2,7 +2,8 @@
 // 使用者 12-17「第一人稱的手現在感覺不是自己真正的手」「能把它變成每個玩家自己的手」：
 //   以前第一人稱是另外一雙照姿勢表擺的手臂（06-interact.js hands、js/fp-arms.js），長度、粗細、動作都跟第三人稱的自己不一樣
 //   → 第一人稱也畫自己的角色（TP.av，跟第三人稱、別人看到的同一個人、同一套動作），頭藏起來，整個人挪到「眼睛剛好在鏡頭上」
-//   只改畫面：鏡頭、判定、連線都照舊。測試站左邊按鈕「手 新／舊」切換（存在這台裝置，網址 ?fpb=0／1 也可以）；正式站先維持舊的
+//   只改畫面：鏡頭、判定、連線都照舊。測試站左邊按鈕「手 新／舊」切換（存在這台裝置，網址 ?fpb=0／1 也可以）
+//   12-18 正式站也開新的（使用者在總機「新的第一人稱可以上正式服我覺得」）：正式站不放切換鍵（使用者 12-16 起介面不要多東西），萬一要換回舊的用網址 ?fpb=0
 var FPB_FOV = 0;   // 新的手：第一人稱視角加寬幾度（09-replay.js walkFov；用 var，別的檔一開始就讀也不會出錯）
 const FPBODY = { lv: 0, act: false, fresh: true, o: new THREE.Vector3(), r: new THREE.Vector3(), e: new THREE.Vector3(), up: new THREE.Vector3(), c: new THREE.Vector3(), app: new THREE.Vector3(), h: new THREE.Vector3(), h2: new THREE.Vector3(), tilt: 0, t: 0, el: null };
 (function fpbInit() {
@@ -11,7 +12,8 @@ const FPBODY = { lv: 0, act: false, fresh: true, o: new THREE.Vector3(), r: new 
     test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     const u = new URLSearchParams(location.search).get('fpb') ?? localStorage.getItem('vbFpBody'); if (/^[01]$/.test(u || '')) v = +u;
   } catch (e) { /* 沒有 localStorage 就用預設 */ }
-  if (!test) return; FPBODY.lv = v ?? 1; FPB_FOV = FPBODY.lv ? 5 : 0; if (/[?&]debug\b/.test(location.search)) window.__fpb = FPBODY;
+  FPBODY.lv = v ?? 1; FPB_FOV = FPBODY.lv ? 5 : 0;
+  if (!test) return; if (/[?&]debug\b/.test(location.search)) window.__fpb = FPBODY;
   if (typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
   const make = () => {
     const el = document.createElement('button'); el.type = 'button'; FPBODY.el = el;
