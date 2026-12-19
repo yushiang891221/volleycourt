@@ -19,7 +19,7 @@
 #profile-panel .pf-ttl small { display: inline-block; padding: 3px 13px; background: var(--teal); color: var(--cream); font: 400 13px/1.25 Anton, sans-serif; letter-spacing: .14em; }
 #profile-panel .pf-ttl h2 { margin: 8px 0 0; color: var(--cream); font: 900 50px/1.05 'Noto Sans TC', sans-serif; letter-spacing: .06em; text-shadow: 4px 4px 0 var(--clay), 7px 7px 0 var(--ink); white-space: nowrap; }
 #profile-panel .pp-acts { display: flex; gap: 8px; align-items: center; }
-#profile-panel .pp-acts [data-action] { color: var(--ink); background: var(--sun); padding: 12px 22px; transform: skewX(-12deg); }
+#profile-panel .pp-acts [data-action] { color: var(--ink); background: var(--sun); padding: 12px 26px; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
 #profile-panel .pp-acts [data-action]:hover:not(:disabled) { background: #FFC94A; }
 #profile-panel .pf-x { width: 54px; height: 46px; padding: 0; font-size: 20px; background: rgba(16,23,35,.82); }
 #profile-panel .pf-tabs { flex: none; display: flex; gap: 6px; padding: 14px 88px 14px 44px; }
@@ -38,7 +38,7 @@
 #profile-panel .pf-fig img { position: relative; width: 330px; height: 470px; object-fit: contain; filter: drop-shadow(6px 6px 0 rgba(16,23,35,.55)); }
 #profile-panel .pf-info { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding-top: 14px; }
 #profile-panel .pf-id { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-#profile-panel .pf-lv { display: inline-flex; align-items: baseline; gap: 3px; padding: 4px 16px 2px; color: var(--ink); background: var(--sun); font: 400 18px/1.1 Anton, sans-serif; transform: skewX(-12deg); }
+#profile-panel .pf-lv { display: inline-flex; align-items: baseline; gap: 3px; padding: 4px 16px 2px; color: var(--ink); background: var(--sun); font: 400 18px/1.1 Anton, sans-serif; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 #profile-panel .pf-lv b { font-size: 34px; font-weight: 400; }
 #profile-panel .pf-nick { font: 900 46px/1.1 'Noto Sans TC', sans-serif; letter-spacing: .03em; text-shadow: 4px 4px 0 var(--clay), 6px 6px 0 var(--ink); overflow-wrap: anywhere; }
 #profile-panel .pf-badge { padding: 4px 14px; font-size: 14px; font-weight: 900; color: var(--ink); background: var(--cyan); }

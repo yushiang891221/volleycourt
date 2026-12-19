@@ -170,7 +170,7 @@ function faces(box) {
   const imgs = [...box.querySelectorAll('img.fr-face[data-look]')].filter((i) => i.dataset.look && !i.src).slice(0, 30);
   faceQueue = faceQueue.then(async () => {
     const { preview } = await import('./character-panel.js');
-    for (const img of imgs) { if (!img.isConnected || img.src) continue; try { preview(img, img.dataset.look, { w: 96, h: 96, head: true, jersey: 'orange' }); } catch { /* 留首字 */ } await new Promise((r) => setTimeout(r, 0)); }
+    for (const img of imgs) { if (!img.isConnected || img.src) continue; try { preview(img, img.dataset.look, { w: 128, h: 128, head: true, jersey: 'orange' }); } catch { /* 留首字 */ } await new Promise((r) => setTimeout(r, 0)); }
   }).catch(() => {});
 }
 const face = (name, look, cls = '') => `<span class="fr-av${cls}" data-i="${esc([...String(name || '球')][0])}"><img class="fr-face" alt="" data-look="${esc(typeof look === 'string' ? look : '')}"></span>`;
@@ -179,8 +179,8 @@ export async function openFriendsPanel(onlineNames = () => [], selectedName = nu
   let d = document.getElementById('friends-panel');
   if (d?.open) { d._selectFriend?.(selectedName); return; }
   if (!d) {
-    d = document.createElement('dialog'); d.id = 'friends-panel'; d.setAttribute('aria-labelledby', 'fr-title');
-    d.innerHTML = `<form method="dialog"><header class="fr-top"><h2 id="fr-title">好友</h2><button class="fr-back" aria-label="關閉">✕</button></header>
+    d = document.createElement('dialog'); d.id = 'friends-panel'; d.className = 'po-fr'; d.setAttribute('aria-labelledby', 'fr-title');   // 12-19 海報風（跟設定、個人檔案同一套）：從左邊滑出、大標題
+    d.innerHTML = `<form method="dialog"><header class="fr-top"><div class="fr-ttl"><small>FRIENDS</small><h2 id="fr-title">好友</h2></div><button class="fr-back" aria-label="關閉">✕</button></header>
       <div class="fr-cols"><section class="fr-left"><div class="fr-add"><input data-add maxlength="12" placeholder="輸入暱稱加好友"><button type="button" data-op="add" class="orange">加好友</button></div><p class="fr-msg" role="status"></p>
       <nav class="fr-tabs"><button type="button" data-tab="friends">好友</button><button type="button" data-tab="req">邀請</button></nav><div class="fr-list"></div></section>
       <section class="fr-chat"><div class="fr-empty">選一個好友</div></section></div></form>`;
