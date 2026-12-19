@@ -80,7 +80,7 @@
     // 挑戰：自己的最佳（本機）、排行榜快取、這次結果
     const weekKey = () => { const t = new Date(Date.now() + 8 * 3600e3), d = (t.getUTCDay() + 6) % 7; return new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate() - d)).toISOString().slice(0, 10); };   // 台灣時間這週一
     let chBest = {}; try { chBest = JSON.parse(storage?.getItem('vb.challenge') || '{}') || {}; } catch (_) { chBest = {}; }
-    const best = (k) => { const b = chBest[k] || {}; return { all: b.all || 0, week: b.wk === weekKey() ? b.week || 0 : 0 }; };
+    const best = (k) => { const b = chBest[k] || {}; return { all: b.all || 0, week: b.wk === weekKey() ? b.week || 0 : 0, km: b.km || 0, hh: b.hh || 0 }; };
     const boards = {}, boardBusy = {}; let period = 'week', result = null, hudKey = '';
     function loadBoard(k, per = period, force = false) {
       const id = k + ':' + per; if (!coach.chBoard || boardBusy[id] || (boards[id] && !force)) return;
@@ -98,12 +98,12 @@
       return `<div class="pt-board">${head}<ol>${rows}${me}</ol></div>`;
     }
     function chFinish(info) {
-      const k = drill, prev = best(k), score = info.score, wk = weekKey();
-      chBest[k] = { all: Math.max(prev.all, score), week: Math.max(prev.week, score), wk };
+      const k = drill, prev = best(k), score = info.score, wk = weekKey(), km = info.km || 0, hh = info.hh || 0;
+      chBest[k] = { all: Math.max(prev.all, score), week: Math.max(prev.week, score), wk, km: Math.max(prev.km, km), hh: Math.max(prev.hh, hh) };
       try { storage?.setItem('vb.challenge', JSON.stringify(chBest)); } catch (_) { /* 存不下就只顯示這次 */ }
-      result = { k, score, record: score > prev.all && score > 0, weekRecord: score > prev.week && score > 0, rank: null };
+      result = { k, score, km, hh, kmRec: km > prev.km && km > 0, hhRec: hh > prev.hh && hh > 0, record: score > prev.all && score > 0, weekRecord: score > prev.week && score > 0, rank: null };
       phase = 'result'; coach.release?.(); render();
-      Promise.resolve(coach.chSubmit?.(CHG[k][0], score)).then((r) => {
+      Promise.resolve(coach.chSubmit?.(CHG[k][0], score, km, hh)).then((r) => {
         if (result && result.k === k && r) result.rank = r.rank ?? null;
         loadBoard(k, 'week', true); loadBoard(k, 'all', true); render();
       }, () => {});
@@ -113,10 +113,11 @@
       const info = coach.chInfo?.(); if (!info || !hud) return;
       if (info.state === 'done') { hud.hidden = true; hudKey = ''; chFinish(info); return; }
       const sec = Math.ceil(info.left / 1000), big = info.paused ? (touch() ? '暫停' : '點畫面繼續') : info.state === 'count' ? String(info.count) : info.state === 'over' ? '時間到' : info.left > 59000 ? '開始' : '';
-      const key = [info.score, sec, big, info.paused].join('|'); if (key === hudKey) return; hudKey = key;
+      const key = [info.score, sec, big, info.paused, info.km, info.hh].join('|'); if (key === hudKey) return; hudKey = key;
       const [, goal, unit] = CHG[drill];
       hud.hidden = false; hud.classList.toggle('paused', !!info.paused); hud.classList.toggle('hurry', info.state === 'run' && sec <= 10);
       hud.innerHTML = `<div class="pt-ch-bar"><span class="pt-ch-k">${drills[drill]}<small>${goal}</small></span><b class="pt-ch-t">${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</b><strong class="pt-ch-s">${info.score}<small>${unit}</small></strong></div>`
+        + (drill === 'atk' && (info.km || info.hh) ? `<div class="pt-ch-x"><span>最快 <b>${info.km}</b> km/h</span><span>最高 <b>${info.hh.toFixed(2)}</b> m</span></div>` : '')
         + (big ? `<div class="pt-ch-big${info.state === 'count' ? ' n' : ''}">${big}</div>` : '')
         + (info.paused || touch() ? '<button type="button" class="pt-ch-quit" data-action="setup">結束挑戰</button>' : '');
     }
@@ -218,7 +219,8 @@
           const [, goal, unit] = CHG[result.k], b = best(result.k);
           paint('result', back('setup', '挑戰模式') + ptHead('RESULT', drills[result.k] + '挑戰')
             + `<div class="pt-res"><div class="pt-res-n"><b>${result.score}</b><small>${unit}<br>${goal}</small>${result.record ? '<em>新紀錄</em>' : result.weekRecord ? '<em>本週最佳</em>' : ''}</div>`
-            + `<p class="pt-res-sub"><span>最佳 <b>${b.all}</b></span><span>本週 <b>${b.week}</b></span>${result.rank ? `<span>本週第 <b>${result.rank}</b> 名</span>` : ''}</p></div>`
+            + `<p class="pt-res-sub"><span>最佳 <b>${b.all}</b></span><span>本週 <b>${b.week}</b></span>${result.rank ? `<span>本週第 <b>${result.rank}</b> 名</span>` : ''}</p>`
+            + (result.k === 'atk' ? `<div class="pt-res-x"><span><small>最快球速</small><b>${result.km || '—'}</b><i>km/h</i>${result.kmRec ? '<em>新紀錄</em>' : ''}<small class="pt-res-pb">最佳 ${b.km || '—'}</small></span><span><small>最高打點</small><b>${result.hh ? result.hh.toFixed(2) : '—'}</b><i>m</i>${result.hhRec ? '<em>新紀錄</em>' : ''}<small class="pt-res-pb">最佳 ${b.hh ? b.hh.toFixed(2) : '—'}</small></span></div>` : '') + '</div>'
             + boardHtml(result.k)
             + '<div class="pt-foot"><button type="button" class="pt-go" data-action="beginDrill">再挑戰</button><button type="button" class="pt-link" data-action="setup">換項目</button></div>');
           return;
@@ -505,6 +507,10 @@
         .pt-res-n em { align-self: flex-start; margin-top: 10px; padding: 5px 16px; background: #D8583A; font: 900 18px/1 'Noto Sans TC', sans-serif; font-style: normal; letter-spacing: .1em; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); animation: ptPop .5s cubic-bezier(.3,1.6,.5,1); }
         @keyframes ptPop { from { transform: scale(.4); opacity: 0; } }
         .pt-res-sub { display: flex; gap: 22px; margin: 0; font-weight: 800; font-size: 15px; }
+        .pt-res-x { display: flex; gap: 12px; } .pt-res-x > span { position: relative; display: grid; grid-template-columns: auto auto; align-items: end; column-gap: 6px; padding: 8px 26px 8px 20px; background: rgba(16,23,35,.72); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+        .pt-res-x small { grid-column: 1 / -1; font-weight: 800; font-size: 12px; color: #FFB81C; } .pt-res-x b { font: 400 40px/1 Anton, sans-serif; } .pt-res-x i { font: 900 14px/1.6 'Noto Sans TC', sans-serif; font-style: normal; }
+        .pt-res-x em { position: absolute; right: 18px; top: 8px; padding: 2px 8px; background: #D8583A; font: 900 11px/1.2 'Noto Sans TC', sans-serif; font-style: normal; } .pt-res-x .pt-res-pb { color: rgba(255,244,223,.65); font-size: 11px; }
+        .pt-ch-x { display: flex; gap: 8px; } .pt-ch-x span { padding: 3px 16px; background: rgba(11,27,58,.85); font-weight: 800; font-size: 13px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); } .pt-ch-x b { font: 400 18px/1 Anton, sans-serif; color: #FFB81C; }
         .pt-res-sub b { margin-left: 4px; font: 400 22px/1 Anton, sans-serif; color: #FFB81C; }
         .pt-ch { position: fixed; z-index: 151; left: 0; right: 0; top: max(14px, env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; color: #FFF4DF; font-family: 'Noto Sans TC', system-ui, sans-serif; }
         .pt-ch[hidden] { display: none; }
@@ -553,6 +559,7 @@
           .pt-board li { gap: 8px; padding: 1px 0; font-size: 11px; } .pt-board li b { width: 22px; font-size: 13px; } .pt-board li em { font-size: 14px; }
           .pt-res-n b { font-size: 84px; text-shadow: 4px 4px 0 #D8583A, 6px 6px 0 #101723; } .pt-res-n small { font-size: 13px; padding-bottom: 4px; } .pt-res-n em { font-size: 13px; margin-top: 4px; }
           .pt-res-sub { font-size: 12px; gap: 14px; } .pt-res-sub b { font-size: 16px; }
+          .pt-res-x > span { padding: 4px 18px 4px 14px; } .pt-res-x b { font-size: 24px; } .pt-res-x small { font-size: 10px; } .pt-ch-x span { padding: 2px 10px; font-size: 10px; } .pt-ch-x b { font-size: 13px; }
           .pt-ch { gap: 6px; } .pt-ch-k { padding: 0 20px 0 24px; font-size: 15px; } .pt-ch-k small { font-size: 9px; }
           .pt-ch-t { min-width: 92px; padding: 2px 16px; font-size: 34px; } .pt-ch-s { min-width: 78px; padding: 2px 20px 2px 16px; font-size: 34px; } .pt-ch-s small { font-size: 12px; }
           .pt-ch-quit { padding: 5px 16px; font-size: 12px; }

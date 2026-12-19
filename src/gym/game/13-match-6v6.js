@@ -1056,7 +1056,7 @@ const TUT_COACH = {
     if (!mode || !this.startDrill(mode, '1-high', 3, { noFeeder: true })) return false;
     const d = this.drill, now = performance.now();
     d.delay = this.CH_GAP[mode];
-    d.ch = { kind, score: 0, state: 'count', t0: now + this.CH_COUNT, end: now + this.CH_COUNT + this.CH_MS, last: now, paused: false, touched: false, pop: 0, popAt: 0, popP: null };
+    d.ch = { kind, score: 0, km: 0, hh: 0, state: 'count', t0: now + this.CH_COUNT, end: now + this.CH_COUNT + this.CH_MS, last: now, paused: false, touched: false, pop: 0, popAt: 0, popP: null };
     this.next = Infinity;
     if (mode === 'atk') { d.clusters = [this.chCluster()]; this.chSpread(true); }
     if (mode === 'set') this.chHoop();
@@ -1178,7 +1178,10 @@ const TUT_COACH = {
   chEvent(name, data, ball) {
     const d = this.drill, ch = d.ch;
     if (!ball || ball !== this.ball || ch.state === 'count' || ch.state === 'done' || ch.fade) return;
-    if (d.mode === 'atk' && name === 'atk') { ch.touched = true; ch.prev = ball.m.position.clone(); }
+    if (d.mode === 'atk' && name === 'atk') {
+      ch.touched = true; ch.prev = ball.m.position.clone();
+      if (data?.air && !data.tip) { ch.km = Math.max(ch.km, data.km | 0); ch.hh = Math.max(ch.hh, +data.hh || 0); }   // 12-19 使用者「攻擊也要記錄最高打點跟最快球速」
+    }
     if (d.mode === 'block' && name === 'block' && !ch.touched) {
       ch.touched = true; if (data?.kind === 'stuff') ch.score++;
       if (!this.settled) this.drillFinish(performance.now());
@@ -1218,11 +1221,11 @@ const TUT_COACH = {
   chInfo() {
     const ch = this.drill?.ch; if (!ch) return null;
     const now = performance.now();
-    return { kind: ch.kind, score: ch.score, state: ch.state, paused: ch.paused,
+    return { kind: ch.kind, score: ch.score, km: ch.km, hh: ch.hh, state: ch.state, paused: ch.paused,
       left: ch.state === 'count' ? this.CH_MS : Math.max(0, ch.end - now), count: ch.state === 'count' ? Math.ceil((ch.t0 - now) / 1000) : 0 };
   },
   // 排行榜（supabase/062_challenge.sql）：送分數、拿本週／歷史前幾名；還沒貼 SQL 或沒登入就回 null
-  async chSubmit(kind, score) { try { return await gameAccount.rpc('challenge_submit', { p_kind: kind, p_score: score }); } catch (_) { return null; } },
+  async chSubmit(kind, score, km = 0, hh = 0) { try { return await gameAccount.rpc('challenge_submit', { p_kind: kind, p_score: score, p_km: km | 0, p_hh: Math.round(hh * 100) }); } catch (_) { return null; } },
   async chBoard(kind, period = 'week', scope = 'all') { try { return await gameAccount.rpc('challenge_board', { p_kind: kind, p_period: period, p_scope: scope }); } catch (_) { return null; } },
   // 示範的劇本（時間都是真實秒數）：at＝示範員腳下、face＝面向、path＝[[秒, 位置]] 移動、jump＝[起跳, 落地, 高度]、
   //   poses＝[[秒, AVP 姿勢]]、segs＝球（拋物線，跟遊戲同一個重力、沒有空氣阻力）、press＝手機要按的鍵

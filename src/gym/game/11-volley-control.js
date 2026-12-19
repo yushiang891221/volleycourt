@@ -1143,7 +1143,7 @@ function vbHitAttack(b, d, tip, chg = null) {
   b.spike = ct ? { c: ct.c, sg: Math.sign(ct.lx) || 1 } : null;
   vbLaunch(b, p, v, tip ? 'tip' : air ? 'spike' : 'hit', q);
   if (air && !tip && q >= 0.35) vbHitStop(b, q);   /* 12-11 擊中停頓：自己跳起來扣，打得爛不停 */
-  tutEv('atk', { tip, air, dump, chg, zone: C && C.zone, q }, b);
+  tutEv('atk', { tip, air, dump, chg, zone: C && C.zone, q, km: SPK ? Math.min(SPK_KMH.max, Math.round(v.length() * 3.6)) : 0, hh: b.hh || 0 }, b);   /* 12-19 挑戰模式記最快球速、最高打點（跟跳出來的數字同一個） */
   if (VM.on) {
     b.spike = null; vmOnTouch(b, vmMe(), tip ? 'tip' : air ? 'spike' : 'hit');
     // 正式規則：球還在對面的空間就打（手伸過網）＝過網擊球；起跳攻擊時身體離網太近＝觸網

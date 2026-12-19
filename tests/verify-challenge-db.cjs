@@ -15,6 +15,11 @@ const { makeDb } = require('./supabase-db.cjs');
   await db.query("insert into public.challenge_scores (user_id, kind, week, best) values ($1, 'atk', date '2026-01-05', 20)", [c]);
   let w = await board(a, 'atk'); assert.deepStrictEqual(w.rows.map((x) => x.name), ['小花', '阿明'], '本週：0 分不上榜、上週不算'); assert.strictEqual(w.me.rank, 2);
   let all = await board(a, 'atk', 'all'); assert.deepStrictEqual(all.rows.map((x) => x.name), ['大雄', '小花', '阿明']); assert.strictEqual(all.rows[0].v, 20);
+  // 攻擊的球速、打點：記最大值、不合理的當 0
+  await db.query('delete from public.challenge_last where user_id = $1', [a]);
+  r = (await db.as(a, "select public.challenge_submit('atk', 3, 112, 338) as r"))[0].r; assert.strictEqual(r.all_km, 112); assert.strictEqual(r.all_hh, 338);
+  await db.query('delete from public.challenge_last where user_id = $1', [a]);
+  r = (await db.as(a, "select public.challenge_submit('atk', 3, 999, 900) as r"))[0].r; assert.strictEqual(r.all_km, 112, '超過上限不收'); assert.strictEqual(r.all_hh, 338);
   // 上限、太快、亂傳
   await assert.rejects(send(a, 'atk', 31), /bad score/);
   await assert.rejects(send(a, 'nope', 1), /bad kind/);
