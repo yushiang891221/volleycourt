@@ -714,7 +714,7 @@ function hostHtml(e) {
     <label>每隊至少報到<select name="min_humans">${opts([1, 2, 3, 4, 5, 6].map((x) => [x, x]), e?.min_humans ?? 3)}</select></label>
     <label>報名費<input name="fee" type="number" min="0" max="500" step="10" value="${e ? e.fee : 100}"${feeLock ? ' disabled title="已經有人報名，不能改"' : ''}></label>
     <label>冠軍稱號<input name="cuptitle" maxlength="12" autocomplete="off" placeholder="不填＝名稱＋冠軍" value="${e ? esc(e.title) : ''}"></label>
-    <label>參加等級<select name="min_lv">${opts([5, 10, 15, 20, 30, 50].map((x) => [x, `Lv${x} 以上`]), e?.min_lv ?? 5)}</select></label>
+    <label>參加等級<select name="min_lv"${feeLock ? ' disabled title="已經有人報名，不能改"' : ''}>${opts([5, 10, 15, 20, 30, 50].map((x) => [x, `Lv${x} 以上`]), e?.min_lv ?? 5)}</select></label>
     <fieldset class="w2 cup-tro"><legend>獎盃</legend>${[['cup', '大獎盃'], ['ball', '金色排球']].map(([k, txt]) => `<label><input type="radio" name="trophy" value="${k}"${(e?.trophy === 'ball' ? 'ball' : 'cup') === k ? ' checked' : ''}><img src="assets/img/cup/trophy-${k}.webp" alt=""><span>${txt}</span></label>`).join('')}</fieldset>
     ${e ? '' : `<label>一起主辦<input name="co1" maxlength="20"${tester ? ' placeholder="可留空"' : ' required placeholder="暱稱"'}></label>
     <label>一起主辦<input name="co2" maxlength="20"${tester ? ' placeholder="可留空"' : ' required placeholder="暱稱"'}></label>
@@ -730,7 +730,7 @@ async function submitHost(f) {
   const edit = view === 'edit' && cur;
   busy = true; msg = ''; drawDlg();
   try {
-    const p = { name: v.cupname, score_to: +v.score_to, best_of: +v.best_of, max_teams: mt, min_humans: +v.min_humans, title: v.cuptitle, min_lv: +v.min_lv || 5, trophy: v.trophy === 'ball' ? 'ball' : 'cup' };   // 12-20 參加等級、獎盃（使用者「主辦可選 然後主辦也可以選參加的等級」）
+    const p = { name: v.cupname, score_to: +v.score_to, best_of: +v.best_of, max_teams: mt, min_humans: +v.min_humans, title: v.cuptitle, min_lv: +v.min_lv || (edit ? edit.min_lv : 5) || 5, trophy: v.trophy === 'ball' ? 'ball' : 'cup' };   // 12-20 參加等級、獎盃（使用者「主辦可選 然後主辦也可以選參加的等級」）
     if (v.fee != null) p.fee = Math.max(0, Math.min(500, Math.round(+v.fee || 0)));   // 有人報名後報名費欄是鎖的（不送）
     if (!edit || Math.abs(at - t(cur, 'starts_at')) >= 60e3) p.starts_at = at.toISOString();   // 開賽時間沒動就不送（不然會被「至少 15 分鐘後」擋）
     const r = edit ? await api('edit', cur.id, p) : await api('host', null, { ...p, co: [v.co1, v.co2] });
