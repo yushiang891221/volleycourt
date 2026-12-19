@@ -298,3 +298,59 @@ body.lobby-gym { min-width:0 !important; overflow:hidden; }
 #my-summary .ms-bar { display:none; } #my-summary em { font-style:normal; }
 /* 12-16 排行榜改版：天梯／本週／生涯 三個分頁放標題列；下面那排膠囊換成這頁的項目 */
 #rank-board button:focus:not(:focus-visible) { outline:none; }
+
+/* 12-19 排行榜海報風第二版（使用者「好幾個面板網頁感太重」）：電腦版跟設定、個人檔案、好友一樣從左邊滑出、大標題；版面照 12-16 草圖不動；多一個「挑戰」榜 */
+html:not(.m-touch) body #rank-board.po-rb { --ink:#101723; --sun:#FFB81C; --clay:#D8583A; --teal:#1E9489; --cream:#FFF4DF; --mute:rgba(255,244,223,.62);
+  position:fixed; inset:0 auto 0 0; margin:0; width:min(1180px, 88vw); height:auto; max-height:none; border:0; border-radius:0; box-shadow:none;
+  background:radial-gradient(rgba(255,244,223,.07) 1.3px, transparent 1.7px) 0 0 / 11px 11px, linear-gradient(100deg, rgba(11,27,58,.97), rgba(11,27,58,.88));
+  clip-path:polygon(0 0, 100% 0, calc(100% - 52px) 100%, 0 100%); }
+html:not(.m-touch) body #rank-board.po-rb[open] { grid-template-columns:230px minmax(0,1fr); column-gap:22px; padding:0 96px 0 44px; animation:poRbIn .22s ease-out; }
+@keyframes poRbIn { from { transform:translateX(-48px); opacity:0; } }
+html:not(.m-touch) body #rank-board.po-rb::backdrop { background:linear-gradient(90deg, rgba(5,10,20,.5), rgba(5,10,20,.1)); backdrop-filter:none; }
+html body #rank-board.po-rb > header { align-items:flex-end; gap:18px; padding:28px 0 18px; background:none; border:0; }
+html body #rank-board.po-rb .rb-ttl { flex:1; min-width:0; }
+html body #rank-board.po-rb .rb-ttl small { display:inline-block; padding:3px 13px; background:#1E9489; color:#FFF4DF; font:400 13px/1.25 Anton, sans-serif; letter-spacing:.14em; }
+html body #rank-board.po-rb h2 { margin:8px 0 0; font:900 50px/1.05 'Noto Sans TC', sans-serif; letter-spacing:.06em; text-shadow:4px 4px 0 #D8583A, 7px 7px 0 #101723; }
+html body #rank-board.po-rb > header form button { width:54px; height:46px; border:0; border-radius:0; background:rgba(16,23,35,.82); font-size:20px; }
+html body #rank-board.po-rb > header form button:hover { background:#D8583A; }
+html body #rank-board.po-rb .rb-scopes { gap:6px; border:0; border-radius:0; background:none; overflow:visible; }
+html body #rank-board.po-rb .rb-scopes button { min-height:44px; padding:0 22px; background:rgba(16,23,35,.74); color:#FFF4DF; font-size:16px; font-weight:900; clip-path:polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+html body #rank-board.po-rb .rb-scopes button[aria-pressed="true"] { background:#FFB81C; color:#101723; }
+html:not(.m-touch) body #rank-board.po-rb .rb-side { gap:6px; padding:0 0 22px; background:none; border:0; }
+html:not(.m-touch) body #rank-board.po-rb .rb-tab { gap:12px; min-height:56px; padding:0 18px; border:0; border-radius:0; background:rgba(16,23,35,.74); color:#FFF4DF; font-size:20px; font-weight:900; letter-spacing:.1em; clip-path:polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+html:not(.m-touch) body #rank-board.po-rb .rb-tab svg { width:24px; height:24px; }
+html:not(.m-touch) body #rank-board.po-rb .rb-tab:hover { background:#D8583A; }
+html:not(.m-touch) body #rank-board.po-rb .rb-tab[aria-pressed="true"] { background:#FFB81C; color:#101723; }
+html:not(.m-touch) body #rank-board.po-rb .rb-kinds { gap:4px; padding:4px 0 8px 18px; }
+html:not(.m-touch) body #rank-board.po-rb .rb-kinds button { text-align:left; min-height:38px; padding:0 14px; border-radius:0; border-left:4px solid transparent; background:rgba(16,23,35,.5); color:rgba(255,244,223,.75); font-size:15px; font-weight:900; }
+html:not(.m-touch) body #rank-board.po-rb .rb-kinds button[aria-pressed="true"] { border-left-color:#FFB81C; color:#FFB81C; background:rgba(255,184,28,.14); }
+html body #rank-board.po-rb .rb-per { display:flex; gap:4px; padding:4px 0 6px 18px; }
+html body #rank-board.po-rb .rb-per button { flex:1; min-height:34px; border:0; border-radius:0; background:rgba(16,23,35,.6); color:rgba(255,244,223,.75); font-size:14px; font-weight:900; clip-path:polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+html body #rank-board.po-rb .rb-per button[aria-pressed="true"] { background:#1E9489; color:#FFF4DF; }
+html body #rank-board.po-rb .rb-reset { color:rgba(255,244,223,.62); font-size:13px; }
+html:not(.m-touch) body #rank-board.po-rb .rb-body { padding:16px 4px 10px 0; }
+html:not(.m-touch) body #rank-board.po-rb .rb-me { padding:10px 4px 22px 0; }
+html:not(.m-touch) body #rank-board.po-rb .rb-podium { gap:14px; margin-bottom:16px; }
+html body #rank-board.po-rb .rb-pod { border:0; border-top:6px solid var(--c); border-radius:0; box-shadow:none; background:linear-gradient(180deg, color-mix(in srgb, var(--c) 30%, rgba(16,23,35,.8)), rgba(16,23,35,.8) 75%); clip-path:polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+html:not(.m-touch) body #rank-board.po-rb .rb-pod { padding:24px 10px 10px; } html:not(.m-touch) body #rank-board.po-rb .rb-pod.p1 { min-height:192px; padding-top:30px; } html:not(.m-touch) body #rank-board.po-rb .rb-pod.p2 { min-height:170px; } html:not(.m-touch) body #rank-board.po-rb .rb-pod.p3 { min-height:158px; }
+html body #rank-board.po-rb .rb-medal { top:16px; left:16px; transform:none; border:0; border-radius:0; box-shadow:none; background:none; color:var(--c); font-size:40px; width:auto; height:auto; text-shadow:3px 3px 0 #101723; }
+html:not(.m-touch) body #rank-board.po-rb .rb-pod.p1 .rb-medal { font-size:54px; width:auto; height:auto; }
+html body #rank-board.po-rb .rb-pod .rb-av, html body #rank-board.po-rb .rb-av { border-radius:0; clip-path:polygon(12% 0, 100% 0, 88% 100%, 0 100%); }
+html:not(.m-touch) body #rank-board.po-rb .rb-pod .rb-av { width:68px; height:68px; } html:not(.m-touch) body #rank-board.po-rb .rb-pod.p1 .rb-av { width:86px; height:86px; }
+html:not(.m-touch) body #rank-board.po-rb .rb-pod strong { font-size:18px; font-weight:900; }
+html:not(.m-touch) body #rank-board.po-rb .rb-pod .rb-score { font-size:38px; } html:not(.m-touch) body #rank-board.po-rb .rb-pod.p1 .rb-score { font-size:50px; }
+html body #rank-board.po-rb .rb-row { background:rgba(16,23,35,.72); }
+html body #rank-board.po-rb .rb-list .rb-row:nth-child(even) { background:rgba(16,23,35,.58); }
+html body #rank-board.po-rb .rb-row:hover { background:rgba(16,23,35,.92); }
+html body #rank-board.po-rb .rb-row.me { background:linear-gradient(100deg, #FFB81C 0 8px, rgba(255,184,28,.28) 8px, rgba(16,23,35,.8)) !important; }
+html:not(.m-touch) body #rank-board.po-rb .rb-row { min-height:64px; grid-template-columns:56px 50px minmax(0,1fr) auto; }
+html:not(.m-touch) body #rank-board.po-rb .rb-rank { font-size:30px; }
+html:not(.m-touch) body #rank-board.po-rb .rb-row .rb-score { font-size:30px; }
+html:not(.m-touch) body #rank-board.po-rb .rb-who strong { font-size:17px; font-weight:900; }
+html.m-touch body #rank-board.po-rb > header { padding:max(6px, env(safe-area-inset-top, 0px)) 10px 6px max(18px, env(safe-area-inset-left, 0px)) !important; align-items:center; }
+html.m-touch body #rank-board.po-rb .rb-ttl small { display:none; }
+html.m-touch body #rank-board.po-rb h2 { margin:0; font-size:24px !important; text-shadow:3px 3px 0 #D8583A, 5px 5px 0 #101723 !important; }
+html.m-touch body #rank-board.po-rb .rb-scopes button { min-height:34px; padding:0 14px; font-size:13px; }
+html.m-touch body #rank-board.po-rb > header form button { width:44px; height:38px; }
+html.m-touch body #rank-board.po-rb .rb-medal { top:8px; left:10px; font-size:26px; }
+html.m-touch body #rank-board.po-rb .rb-per { padding:4px 0 6px; } html.m-touch body #rank-board.po-rb .rb-per button { font-size:12px; min-height:30px; }
