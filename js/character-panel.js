@@ -45,8 +45,8 @@ export function preview(img, code = myLookCode(), opt = {}) {   // opt：ang＝�
 // 預覽畫面的燈：跟建角色畫面一樣（AgX＋柔和燈）。新角色材質本身有補亮（REAL_LIGHT，給較暗的球館用），用原本的強燈會過曝成一片白
 const toneOf = (r) => { r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.05; };
 // 12-11 iPad 顯示記憶體：畫小圖的 renderer 用到才建、閒置 8 秒釋放；建失敗不會在畫面還回來時丟錯（js/gl-safe.js）
-const smallR = (size) => idleRenderer(() => { const r = safeRenderer(THREE, { antialias: true, preserveDrawingBuffer: true }); if (size) r.setSize(size, size); r.outputColorSpace = THREE.SRGBColorSpace; toneOf(r); return r; });
-const PREVIEW_R = smallR(0), SHOT_R = smallR(200);
+const smallR = (size, alpha = false) => idleRenderer(() => { const r = safeRenderer(THREE, { antialias: true, preserveDrawingBuffer: true, alpha }); if (size) r.setSize(size, size); r.outputColorSpace = THREE.SRGBColorSpace; toneOf(r); return r; });
+const PREVIEW_R = smallR(0, true), SHOT_R = smallR(200);   // 12-19 預覽可以透明底（opt.bg='clear'，個人檔案站在色帶上）
 function previewLights(scene) {
   scene.add(new THREE.HemisphereLight('#FFF6EA', '#A98458', 1.5));
   const sun = new THREE.DirectionalLight('#FFFFFF', 2.3); sun.position.set(2.5, 6, 4); scene.add(sun);
@@ -59,7 +59,7 @@ async function previewDraw(img, code, opt, getR) {
   const W = opt.w || 240, H = opt.h || 300;
   const previewR = getR();
   previewR.setSize(W, H);
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(opt.bg || '#0B362B');   /* Play One 風格：深綠底 */
+  const scene = new THREE.Scene(); if (opt.bg === 'clear') previewR.setClearColor(0x000000, 0); else scene.background = new THREE.Color(opt.bg || '#0B362B');   /* Play One 風格：深綠底；clear＝透明 */
   previewLights(scene);
   const av = makePlayer(decodeLook(code), opt.jersey === undefined ? readWornJersey() || 'orange' : opt.jersey || 'orange'); av.g.rotation.y = opt.ang || 0; scene.add(av.g);   // 含裝備、穿著的球隊球衣
   syncReal(av); await realReadyOf(av); await realFontsOf(av); syncReal(av);
