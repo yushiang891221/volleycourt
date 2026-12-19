@@ -98,6 +98,12 @@ const root = path.resolve(__dirname, '..');
     const cup = fs.readFileSync(path.join(root, "js/cup.js"), "utf8"), all = cup.match(/data-team="/g) || [], ok = cup.match(/data-team="\$\{[^}"]+\}"/g) || [];
     assert.ok(all.length >= 4); assert.equal(ok.length, all.length, '大廳 data-team 屬性都有關好引號');
   }
+  { // 12-20 輪名＋頒獎畫面：大廳用 cup-podium.js；比賽頁進場畫面寫盃名＋場次、開打提示、決賽打完蓋頒獎畫面
+    const cup = fs.readFileSync(path.join(root, 'js/cup.js'), 'utf8'), gym = fs.readFileSync(path.join(root, 'gym.html'), 'utf8'), net = fs.readFileSync(path.join(root, 'src/gym/game/07-net.js'), 'utf8');
+    assert.match(cup, /from '\.\/cup-podium\.js'/); assert.match(cup, /podiumBlock\(c\)/); assert.match(cup, /下一場：\$\{matchLabel/);
+    assert.match(net, /import\('\.\/js\/cup-podium\.js'\)\.then\(m => m\.showPodium/); assert.match(gym, /cup-podium\.js/); assert.match(gym, /plan\.cup\.round/);
+    const pd = fs.readFileSync(path.join(root, 'js/cup-podium.js'), 'utf8'); assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(pd), '頒獎畫面不用 emoji');
+  }
   console.log('PASS cup-watch 比賽頁：只收不送、被請出不重連、兩種場地各 3 個看台位子');
   process.exit(0);
 })().catch((e) => { console.error('FAIL cup-watch', e); process.exit(1); });
