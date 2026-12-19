@@ -113,7 +113,7 @@ const f = fin[1].p_bracket.rounds[2][0];
 assert.ok(f.w >= 0 && f.st === 'done');
 assert.equal(fin[1].p_first.length, 3, '冠軍只算有上場的 3 人');
 { // 12-20 頒獎畫面：決賽結果帶名次（冠、亞、準決賽輸的兩隊季軍）＋每隊報到的隊員、冠軍稱號
-  const P = finRes.cup.podium; assert.deepEqual(P.map(x => x.p), [1, 2, 3, 3]); assert.equal(P[0].t, f.w); assert.equal(finRes.cup.title, '試辦盃冠軍');
+  const P = finRes.cup.podium; assert.deepEqual(P.map(x => x.p), [1, 2, 3, 3]); assert.equal(P[0].t, f.w); assert.equal(finRes.cup.title, '試辦盃冠軍'); assert.equal(finRes.cup.trophy, 'cup', '沒選獎盃＝大獎盃（065）');
   assert.ok(P.every(x => x.names.length >= 1 && x.names.length <= 6)); assert.ok(P[0].names.every(n => /^球員/.test(n)));
   assert.ok(P.every(x => x.looks.length === x.names.length && x.looks.every((l, k) => l === 'look' + x.names[k].slice(2))), '頒獎台帶每個人的外觀（064）');
   assert.match(Object.values(finRes.list)[0].round, /^決賽$/);

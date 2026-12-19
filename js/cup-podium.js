@@ -43,30 +43,32 @@ export function podiumHtml(pod, names, opts = {}) {
   };
   const third = by(3);
   return `<div class="pd${opts.big ? ' big' : ''}"><div class="pd-fx" aria-hidden="true">${Array.from({ length: 18 }, (_, k) => `<i style="--x:${(k * 53) % 100}%;--d:${(k % 6) * 0.35}s;--r:${(k * 37) % 360}deg"></i>`).join('')}</div>`
-    + `<header><small>${esc(opts.name || '盃賽')}</small><h3>頒獎典禮</h3>${opts.title ? `<p>冠軍稱號「${esc(opts.title)}」</p>` : ''}</header>`
+    + `<div class="pd-head"><small>${esc(opts.name || '盃賽')}</small><h3>頒獎典禮</h3>${by(1).map((x) => `<p>冠軍 <b style="--tc:${tc(x.t)}">${L(x.t)} 隊</b>${opts.title ? `<span>稱號「${esc(opts.title)}」</span>` : ''}</p>`).join('')}</div>`
     + `<div class="pd-stage">${by(2).map(col).join('') || '<div class="pd-col empty"></div>'}${by(1).map(col).join('')}`
     + `${third.length ? `<div class="pd-thirds">${third.map(col).join('')}</div>` : '<div class="pd-col empty"></div>'}</div>`
-    + `<div class="pd-3d" hidden><img alt="頒獎台"><ul class="pd-names">${[1, 2, 3].flatMap(by).map((x) => `<li style="--tc:${tc(x.t)}"${x.t === opts.mine ? ' class="me"' : ''}><b>${PLACE[x.p]}・${L(x.t)} 隊</b>${namesOf(names, x.t).slice(0, 6).map(esc).join('、')}</li>`).join('')}</ul></div></div>`;
+    + `<div class="pd-3d" hidden><img alt="頒獎台"><ul class="pd-names">${[1, 2, 3].flatMap(by).map((x) => `<li class="p${x.p}${x.t === opts.mine ? ' me' : ''}" style="--tc:${tc(x.t)}">${PLACE[x.p]}：<b>${L(x.t)} 隊</b>${x.t === opts.mine ? '<em>你的隊</em>' : ''}</li>`).join('')}</ul></div></div>`;
 }
-const namesOf = (names, t) => (names?.get?.(t) || names?.[t] || []).map((n) => (typeof n === 'string' ? n : n?.name)).filter(Boolean);
 
 // 12-20 使用者「想要真的放他們的角色的頒獎台」：上面先放平面頒獎台，3D 角色頒獎台拍好就換上去（畫不出來＝留平面的）
 //   members：隊伍代號 → [{ name, look?, fake? }]
 const SHOT = new Map();   // 畫過的 3D 圖（同一場重畫面板時直接換上，不閃平面的）
-export function upgrade3d(root, pod, members) {
+export function upgrade3d(root, pod, members, opts = {}) {   // opts.trophy：'cup' 大獎盃／'ball' 金色排球（主辦選的，065）
   const box = root?.querySelector('.pd-3d'), img = box?.querySelector('img'); if (!img || !pod.length) return;
   const show = (url) => { if (!img.isConnected) return; img.src = url; box.hidden = false; root.querySelector('.pd-stage')?.setAttribute('hidden', ''); root.classList.add('is3d'); };
-  const key = JSON.stringify(pod.map((x) => [x.p, x.t, (members.get(x.t) || []).map((m) => [m.name, m.look || ''])]));
+  const tro = opts.trophy === 'ball' ? 'ball' : 'cup', key = JSON.stringify([tro, pod.map((x) => [x.p, x.t, (members.get(x.t) || []).map((m) => [m.name, m.look || ''])])]);
   if (SHOT.has(key)) { show(SHOT.get(key)); return; }
   const W = Math.round(Math.min(1400, Math.max(700, (root.clientWidth || 700) * Math.min(2, globalThis.devicePixelRatio || 1))));
-  import('./cup-podium3d.js').then((m) => m.podiumShot(pod, members, W, Math.round(W * 0.42))).then((url) => { SHOT.set(key, url); show(url); })
+  import('./cup-podium3d.js').then((m) => m.podiumShot(pod, members, W, Math.round(W * 0.42), { trophy: tro })).then((url) => { SHOT.set(key, url); show(url); })
     .catch((e) => console.warn('[頒獎台] 3D 畫不出來，留平面的', e));
 }
 
 export const PODIUM_CSS = `
 .pd { position: relative; overflow: hidden; padding: 14px 16px 0; border: 2px solid #FFB81C; border-radius: 12px; background: radial-gradient(120% 90% at 50% 0%, #1D3F86 0%, #0E2148 55%, #0B1B3A 100%); color: #FFF4DF; font-family: system-ui, 'Noto Sans TC', sans-serif; }
-.pd header { position: relative; z-index: 1; text-align: center; } .pd header small { color: #A9B6D1; font-size: 13px; font-weight: 800; letter-spacing: .2em; }
-.pd header h3 { margin: 2px 0 0; font: 900 26px/1.1 system-ui, sans-serif; letter-spacing: .3em; color: #FFB81C; text-shadow: 2px 2px 0 #101723; } .pd header p { margin: 4px 0 0; color: #FFE7A8; font-size: 14px; font-weight: 800; }
+.pd.is3d:not(.big) { padding: 8px 0 0; border: 0; border-radius: 0; background: radial-gradient(ellipse 55% 65% at 50% 62%, rgba(255,190,70,.16), transparent 70%); }   /* 大廳盃賽頁：直接疊在體育館背景上 */
+.pd-head { position: relative; z-index: 2; text-align: center; } .pd-head small { display: block; color: rgba(255,244,223,.75); font-size: 13px; font-weight: 800; letter-spacing: .35em; }
+.pd-head h3 { margin: 2px 0 0; font: 900 30px/1.05 'Anton', system-ui, 'Noto Sans TC', sans-serif; letter-spacing: .32em; color: #FFB81C; -webkit-text-fill-color: #FFB81C; background: none; text-shadow: 2px 2px 0 #D8583A, 4px 4px 0 #101723; }
+.pd-head p { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 10px; margin: 8px 0 0; padding: 4px 14px; border-radius: 999px; background: rgba(5,10,22,.6); color: #FFF4DF; font-size: 15px; font-weight: 800; }
+.pd-head p b { color: var(--tc); font-weight: 900; } .pd-head p span { color: #FFE7A8; }
 .pd-stage { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; gap: 10px; margin-top: 10px; }
 .pd-thirds { display: flex; gap: 6px; align-items: end; } .pd-thirds .pd-col { flex: 1; min-width: 0; }
 .pd-col { display: flex; flex-direction: column; align-items: stretch; min-width: 0; animation: pd-up .7s cubic-bezier(.2,.8,.3,1.2) both; } .pd-col.p1 { animation-delay: .5s; } .pd-col.p2 { animation-delay: .25s; }
@@ -83,16 +85,21 @@ export const PODIUM_CSS = `
 .pd-col.p1 .pd-who b { font-size: 26px; } .pd-col.me .pd-who { border-radius: 8px; background: rgba(216,88,58,.18); }
 .pd-col.empty { visibility: hidden; } .pd.is3d .pd-fx { display: none; }
 .pd-stage[hidden], .pd-3d[hidden] { display: none; } .pd-3d { position: relative; z-index: 1; } .pd-3d img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 0.42; object-fit: contain; }
+@media (max-height: 500px) { .pd:not(.big) .pd-3d img { width: auto; max-width: 100%; max-height: calc(100vh - 120px); margin: 0 auto; }   /* 手機橫放：頒獎台一眼看完 */
+  .pd:not(.big) .pd-head small { font-size: 11px; } .pd:not(.big) .pd-head h3 { font-size: 22px; } .pd:not(.big) .pd-head p { margin-top: 4px; padding: 2px 10px; font-size: 12px; } .pd-names li { padding: 4px 9px 5px; font-size: 12px; } .pd-names b { font-size: 12px; } }
 .pd.big .pd-3d img { width: auto; max-width: 100%; max-height: calc(100vh - 230px); margin: 0 auto; }
-@media (max-height: 460px) { .pd.big .pd-3d img { max-height: calc(100vh - 205px); } .pd.big .pd-names { padding-bottom: 6px; font-size: 11px; } }
-.pd-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 0; padding: 4px 0 10px; list-style: none; font-size: 12px; color: #DCE3F0; }
-.pd-names li { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pd-names b { margin-right: 6px; color: var(--tc); font-weight: 900; } .pd-names li.me b::after { content: '（你的隊）'; color: #FFB81C; }
+@media (max-height: 460px) { .pd.big .pd-3d img { max-height: calc(100vh - 215px); } .pd.big .pd-names { gap: 4px; padding-bottom: 6px; font-size: 11px; } .pd.big .pd-names li { padding: 3px 9px; } .pd.big .pd-names b { font-size: 11px; } }
+.pd-names { position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: -4px 0 0; padding: 0 8px 12px; list-style: none; font-size: 14px; font-weight: 800; color: #DCE3F0; }
+.pd-names li { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 5px 14px; border: 1px solid rgba(255,244,223,.14); border-left: 4px solid var(--tc); border-radius: 6px; background: rgba(5,10,22,.62); }
+.pd-names li.p1 { border-color: rgba(255,184,28,.55); border-left-color: var(--tc); background: linear-gradient(90deg, rgba(255,184,28,.18), rgba(5,10,22,.62)); }
+.pd-names li em { margin-left: 6px; padding: 0 5px; border-radius: 3px; background: #D8583A; color: #FFF4DF; font-size: 11px; font-style: normal; }
+.pd-names b { color: var(--tc); font-weight: 900; font-size: 14px; }
 .pd-fx { position: absolute; inset: 0; pointer-events: none; } .pd-fx i { position: absolute; top: -12px; left: var(--x); width: 7px; height: 12px; border-radius: 2px; background: #FFB81C; opacity: 0; transform: rotate(var(--r)); animation: pd-fall 3.2s linear var(--d) 2 both; }
 .pd-fx i:nth-child(3n) { background: #FFF4DF; } .pd-fx i:nth-child(4n) { background: #2E86DE; } .pd-fx i:nth-child(5n) { background: #E4572E; }
 @keyframes pd-up { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
 @keyframes pd-fall { 0% { opacity: 0; transform: translateY(0) rotate(var(--r)); } 10% { opacity: 1; } 100% { opacity: 0; transform: translateY(420px) rotate(calc(var(--r) + 540deg)); } }
-.pd.big { width: min(760px, 94vw); padding: 18px 20px 0; } .pd.big header h3 { font-size: 34px; } .pd.big .pd-col.p1 .pd-step { height: 150px; } .pd.big .pd-col.p2 .pd-step { height: 108px; } .pd.big .pd-col.p3 .pd-step { height: 78px; }
-@media (max-height: 460px) { .pd.big { padding-top: 8px; } .pd.big header h3 { font-size: 22px; } .pd.big .pd-col.p1 .pd-step { height: 84px; } .pd.big .pd-col.p2 .pd-step { height: 62px; } .pd.big .pd-col.p3 .pd-step { height: 46px; } .pd.big header p { margin-top: 0; font-size: 12px; } .pd.big .pd-stage { margin-top: 4px; }
+.pd.big { width: min(760px, 94vw); padding: 18px 20px 0; } .pd.big .pd-head h3 { font-size: 34px; } .pd.big .pd-col.p1 .pd-step { height: 150px; } .pd.big .pd-col.p2 .pd-step { height: 108px; } .pd.big .pd-col.p3 .pd-step { height: 78px; }
+@media (max-height: 460px) { .pd.big { padding-top: 8px; } .pd.big .pd-head h3 { font-size: 22px; } .pd.big .pd-head p { margin-top: 4px; font-size: 12px; } .pd.big .pd-col.p1 .pd-step { height: 84px; } .pd.big .pd-col.p2 .pd-step { height: 62px; } .pd.big .pd-col.p3 .pd-step { height: 46px; } .pd.big header p { margin-top: 0; font-size: 12px; } .pd.big .pd-stage { margin-top: 4px; }
   .pd.big .pd-who { padding: 2px 4px 4px; } .pd.big .pd-who ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; font-size: 11px; line-height: 1.3; } .pd.big .pd-col.p1 .pd-who b { font-size: 22px; } .pd.big .pd-step i { font-size: 26px; } }
 @media (prefers-reduced-motion: reduce) { .pd-col, .pd-fx i { animation: none; } .pd-fx { display: none; } }
 #cup-podium-ov { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px; background: rgba(5,12,28,.82); }
@@ -113,5 +120,5 @@ export function showPodium(data, mine) {
   ov.querySelector('button').onclick = () => ov.remove();
   document.documentElement.append(ov);   // 掛在 html：大廳／比賽頁 body 可能有 zoom
   const looks = new Map(pod.map((x) => [x.t, (Array.isArray(x.looks) ? x.looks : []).slice(0, 6).map((l) => (typeof l === 'string' ? l.slice(0, 400) : ''))]));
-  upgrade3d(ov.querySelector('.pd'), pod, new Map(pod.map((x) => [x.t, names.get(x.t).map((name, i) => ({ name, look: looks.get(x.t)[i] || '' }))])));
+  upgrade3d(ov.querySelector('.pd'), pod, new Map(pod.map((x) => [x.t, names.get(x.t).map((name, i) => ({ name, look: looks.get(x.t)[i] || '' }))])), { trophy: data.trophy });
 }

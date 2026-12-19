@@ -243,7 +243,7 @@ export function createCups(deps) {
       const won = side(id) === win;
       res[id] = { cup: 1, name: cu.name, round: matchLabel(br, cu.m.r, cu.m.i), won, ...(final ? { place: won ? 1 : 2, title: won ? cu.title : '' } : won ? { next: roundName(cu.m.r + 1, R) } : {}) };
     }
-    return { list: res, saved, cup: { id: cu.id, name: cu.name, ...(pod ? { title: cu.title, podium: pod } : {}) } };
+    return { list: res, saved, cup: { id: cu.id, name: cu.name, ...(pod ? { title: cu.title, podium: pod, trophy: c.trophy === 'ball' ? 'ball' : 'cup' } : {}) } };
   }
 
   return { tick, finish, get list() { return list; }, bracketOf: id => brk.get(id) };

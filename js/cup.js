@@ -747,7 +747,7 @@ function drawDlg() {
     box.innerHTML = hostHtml(e); if (keep) for (const [k, val] of Object.entries(keep)) { const el = box.querySelector(`[name="${k}"]`); if (el?.type === 'radio') { const rd = box.querySelector(`[name="${k}"][value="${val}"]`); if (rd) rd.checked = true; } else if (el) el.value = val; } return; }
   if (view === 'wait' && cur && wait) { h2.textContent = cur.name; back.hidden = false; box.innerHTML = waitHtml(cur); return; }
   if (view === 'cup' && cur) { h2.textContent = cur.name; back.hidden = false; const y = box.scrollTop; box.innerHTML = detailHtml(cur); box.scrollTop = y;
-    const pd = box.querySelector('.cup-pod .pd'); if (pd) upgrade3d(pd, podiumOf(cur.bracket), podTeams(cur)); }   // 12-20 角色頒獎台（比賽結束後每次點進來都看得到）
+    const pd = box.querySelector('.cup-pod .pd'); if (pd) upgrade3d(pd, podiumOf(cur.bracket), podTeams(cur), { trophy: cur.trophy }); }   // 12-20 角色頒獎台（比賽結束後每次點進來都看得到）
   else { h2.textContent = '比賽'; back.hidden = true; box.innerHTML = listHtml(); }
 }
 

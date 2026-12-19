@@ -104,7 +104,7 @@ const root = path.resolve(__dirname, '..');
     assert.match(net, /import\('\.\/js\/cup-podium\.js'\)\.then\(m => m\.showPodium/); assert.match(gym, /cup-podium\.js/); assert.match(gym, /plan\.cup\.round/);
     const pd = fs.readFileSync(path.join(root, 'js/cup-podium.js'), 'utf8'); assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(pd), '頒獎畫面不用 emoji');
     // 12-20 角色頒獎台：大廳結束的盃賽每次點進來都畫（upgrade3d）、只放報到的人、帶外觀；比賽頁的頒獎畫面也接 3D；3D 只拍一張圖、畫完釋放
-    assert.match(cup, /upgrade3d\(pd, podiumOf\(cur\.bracket\), podTeams\(cur\)\)/); assert.match(cup, /filter\(\(n\) => n\.checked\)/);
+    assert.match(cup, /upgrade3d\(pd, podiumOf\(cur\.bracket\), podTeams\(cur\), \{ trophy: cur\.trophy \}\)/); assert.match(cup, /filter\(\(n\) => n\.checked\)/);
     assert.match(pd, /import\('\.\/cup-podium3d\.js'\)/); assert.match(pd, /upgrade3d\(ov\.querySelector\('\.pd'\)/);
     const p3 = fs.readFileSync(path.join(root, 'js/cup-podium3d.js'), 'utf8');
     assert.match(p3, /idleRenderer\(/); assert.match(p3, /disposeReal\(av\.real\)/); assert.match(p3, /aiLook\('cup:' \+ m\.name\)/); assert.match(p3, /MAX = \{ 1: 6, 2: 6, 3: 3 \}/);
