@@ -126,13 +126,16 @@
 /* 手機（html.m-touch，js/mobile-gate.js 讓這個視窗滿版） */
 html.m-touch #profile-panel { inset: 0; width: var(--m-w, 100vw); height: var(--m-h, 100dvh); clip-path: none; }
 html.m-touch #profile-panel .pf-top { padding: max(8px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 2px max(20px, env(safe-area-inset-left, 0px)); align-items: center; }
+/* 12-19 大廳手機滿版（.m-full，js/mobile-gate.js）外框已經讓開動態島，裡面不用再讓一次（比賽頁沒有 .m-full，照上一行讓開） */ html.m-touch #profile-panel.m-full .pf-top { padding: max(8px, env(safe-area-inset-top, 0px)) 14px 2px 20px; align-items: center; }
 html.m-touch #profile-panel .pf-ttl small { display: none; }
 html.m-touch #profile-panel .pf-ttl h2 { margin-top: 0; font-size: 26px; text-shadow: 3px 3px 0 var(--clay), 5px 5px 0 var(--ink); }
 html.m-touch #profile-panel .pf-x { width: 46px; height: 40px; }
 html.m-touch #profile-panel .pp-acts [data-action] { padding: 9px 14px; font-size: 13px; }
 html.m-touch #profile-panel .pf-tabs { padding: 6px 14px 8px max(20px, env(safe-area-inset-left, 0px)); overflow-x: auto; scrollbar-width: none; }
+/* 12-19 大廳手機滿版（.m-full，js/mobile-gate.js）外框已經讓開動態島，裡面不用再讓一次（比賽頁沒有 .m-full，照上一行讓開） */ html.m-touch #profile-panel.m-full .pf-tabs { padding: 6px 14px 8px 20px; overflow-x: auto; scrollbar-width: none; }
 html.m-touch #profile-panel .pf-tabs button { min-width: 0; padding: 8px 16px; font-size: 14px; }
 html.m-touch #profile-panel .pf-body { padding: 0 max(14px, env(safe-area-inset-right, 0px)) 14px max(20px, env(safe-area-inset-left, 0px)); }
+/* 12-19 大廳手機滿版（.m-full，js/mobile-gate.js）外框已經讓開動態島，裡面不用再讓一次（比賽頁沒有 .m-full，照上一行讓開） */ html.m-touch #profile-panel.m-full .pf-body { padding: 0 14px 14px 20px; }
 html.m-touch #profile-panel .pf-home { grid-template-columns: 170px minmax(0, 1fr); gap: 16px; }
 html.m-touch #profile-panel .pf-fig { height: 250px; }
 html.m-touch #profile-panel .pf-fig-band { top: 16px; }

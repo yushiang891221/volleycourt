@@ -220,10 +220,12 @@ html body #friends-panel.po-fr .fr-m.mine span { background:var(--sun); color:va
 html body #friends-panel.po-fr .eq-note, html body #friends-panel.po-fr .fr-empty { color:var(--mute); font-size:14px; }
 html.m-touch body #friends-panel.po-fr { inset:0; width:var(--m-w, 100vw); height:var(--m-h, 100dvh); clip-path:none; }
 html.m-touch body #friends-panel.po-fr .fr-top { padding:max(8px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 8px max(20px, env(safe-area-inset-left, 0px)); align-items:center; }
+/* 12-19 大廳手機滿版（.m-full，js/mobile-gate.js）外框已經讓開動態島，裡面不用再讓一次（比賽頁沒有 .m-full，照上一行讓開） */ html.m-touch body #friends-panel.po-fr.m-full .fr-top { padding:max(8px, env(safe-area-inset-top, 0px)) 14px 8px 20px; align-items:center; }
 html.m-touch body #friends-panel.po-fr .fr-ttl small { display:none; }
 html.m-touch body #friends-panel.po-fr .fr-top h2 { margin:0; font-size:26px; text-shadow:3px 3px 0 var(--clay), 5px 5px 0 var(--ink); }
 html.m-touch body #friends-panel.po-fr .fr-back { width:46px; height:40px; }
 html.m-touch body #friends-panel.po-fr .fr-cols { grid-template-columns:230px minmax(0,1fr) !important; gap:12px; padding:0 max(14px, env(safe-area-inset-right, 0px)) 10px max(20px, env(safe-area-inset-left, 0px)); }
+/* 12-19 大廳手機滿版（.m-full，js/mobile-gate.js）外框已經讓開動態島，裡面不用再讓一次（比賽頁沒有 .m-full，照上一行讓開） */ html.m-touch body #friends-panel.po-fr.m-full .fr-cols { grid-template-columns:230px minmax(0,1fr) !important; gap:12px; padding:0 14px 10px 20px; }
 html.m-touch body #friends-panel.po-fr .fr-av.big { width:64px; height:64px; } html.m-touch body #friends-panel.po-fr .fr-av.big::before { font-size:26px; }
 html.m-touch body #friends-panel.po-fr .fr-card { gap:8px; padding:10px 14px; }
 html.m-touch body #friends-panel.po-fr .fr-card-who b { font-size:24px; }

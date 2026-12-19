@@ -348,6 +348,7 @@ html:not(.m-touch) body #rank-board.po-rb .rb-rank { font-size:30px; }
 html:not(.m-touch) body #rank-board.po-rb .rb-row .rb-score { font-size:30px; }
 html:not(.m-touch) body #rank-board.po-rb .rb-who strong { font-size:17px; font-weight:900; }
 html.m-touch body #rank-board.po-rb > header { padding:max(6px, env(safe-area-inset-top, 0px)) 10px 6px max(18px, env(safe-area-inset-left, 0px)) !important; align-items:center; }
+/* 12-19 大廳手機滿版（.m-full，js/mobile-gate.js）外框已經讓開動態島，裡面不用再讓一次（比賽頁沒有 .m-full，照上一行讓開） */ html.m-touch body #rank-board.po-rb.m-full > header { padding:max(6px, env(safe-area-inset-top, 0px)) 10px 6px 18px !important; align-items:center; }
 html.m-touch body #rank-board.po-rb .rb-ttl small { display:none; }
 html.m-touch body #rank-board.po-rb h2 { margin:0; font-size:24px !important; text-shadow:3px 3px 0 #D8583A, 5px 5px 0 #101723 !important; }
 html.m-touch body #rank-board.po-rb .rb-scopes button { min-height:34px; padding:0 14px; font-size:13px; }
