@@ -31,10 +31,11 @@ export function aiRatingFor(lv) { return Math.round(interp(Number.isFinite(lv) ?
 //   - boost（對手全是電腦時，真人的隊友高一階）：顯示和強度是高一階的；結算當作跟真人同分——送的幫手不算進隊伍平均，
 //     以前算進去（3000 分的人配 8000 分的隊友）系統當你一定贏，贏 +4、輸 -95
 export const BOT_SPREAD = 150;
+export const MATE_MIN_LV = 2;   // 12-19 使用者「隊友最低球友」：真人的電腦隊友至少球友（2 級）
 export function botSeats(target, boost, ladder) {
-  const me = Math.round(target), base = boost ? Math.max(me, aiRatingFor(mateLevelFor(target))) : me, mean = ladder.reduce((s, v) => s + v, 0) / Math.max(1, ladder.length);
+  const me = Math.round(target), floor = boost ? Math.max(me, aiRatingFor(MATE_MIN_LV)) : 0, base = boost ? Math.max(floor, aiRatingFor(mateLevelFor(target))) : me, mean = ladder.reduce((s, v) => s + v, 0) / Math.max(1, ladder.length);
   return ladder.map(v => {
-    const rating = Math.max(boost ? me : 0, Math.round(base + Math.max(-BOT_SPREAD, Math.min(BOT_SPREAD, v - mean))));
+    const rating = Math.max(floor, Math.round(base + Math.max(-BOT_SPREAD, Math.min(BOT_SPREAD, v - mean))));   // 12-19 真人的電腦隊友最低球友（散開 ±150 也不會掉到新手）
     return { rating, lv: aiLevelFor(rating), calc: boost ? me : rating };
   });
 }

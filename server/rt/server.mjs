@@ -706,7 +706,8 @@ function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ 
   // 2026-12-11 使用者：真人的電腦隊友高一階（新手以下／新手→球友、球友→高手、高手→校隊、校隊、企聯同級；表在 matchmaker.mjs 的 AI_MATE_UP），只限對手全是電腦；
   //   對手有真人：電腦隊友跟真人同強度（公平）。取代 12-10 的「1000 分以下＋300」。算分時隊友當作跟真人同分（12-13，以前照隊友實際強度算，贏 +4 輸 -95）
   // 2026-12-12 使用者「隊友都 2000 多分、對手 3000 多分」：實際強度本來就對，但隊友帳號是照真人分數挑的、名單顯示帳號自己的分數 → 隊友改挑接近高一階分數的帳號，名單顯示實際強度
-  const mateUp = [0, 1].map(t => match.teams[t].length > 0 && match.teams[1 - t].length === 0);
+  // 12-19 使用者（玩家匿名建議「AI 強度差很多」＝常配到很爛的電腦隊友）選「隊友最低球友＋一律高一階」：對面有真人也高一階（以前只限對手全是電腦），最低球友在 botSeats
+  const mateUp = [0, 1].map(t => match.teams[t].length > 0);
   const botRk = tg.map((r, t) => mateUp[t] ? 0 : rookieFor(r)), botR = tg.map((r, t) => mateUp[t] ? aiRatingFor(mateLevelFor(r)) : Math.round(r));   // botR＝挑帳號時找幾分的
   const bots = ladder.fill(match.mode, match.ai, botR, [0, 1].map(t => { for (const pl of match.teams[t]) { const ws = L.sockets().find(o => o.meta.player === pl.player && o.meta.mates?.mode === match.mode); if (ws) return ws.meta.mates.ids; } return []; }));   /* 排隊畫面上的電腦隊友優先 */   // 補位的 AI 帳號：分數接近那一隊（全 AI 的隊伍看對面）
   if (bots.some((team, t) => team.length !== match.ai[t])) throw new Error('AI 名單尚未完整載入，請稍後再配對');

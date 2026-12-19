@@ -1,6 +1,6 @@
 // WEB-029 快速配對：server/shared/matchmaker.mjs 的配對規則（假時鐘，不開伺服器）
 const assert = require('node:assert/strict');
-const path = require('node:path');
+const path = require('node:path'), fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 
 (async () => {
@@ -22,6 +22,9 @@ const { pathToFileURL } = require('node:url');
     assert.ok(Math.abs(x.rating - target) <= M.BOT_SPREAD); assert.equal(x.lv, M.aiLevelFor(x.rating)); assert.equal(x.calc, x.rating);
   }
   assert.deepEqual(M.botSeats(3000, false, [9000]).map(x => x.rating), [3000]);
+  // 12-19 使用者「隊友最低球友＋一律高一階」：真人的電腦隊友最低 2 級（散開 ±150 也不掉到新手），算分照真人分數
+  for (const r of [0, 300, 500, 1500, 3000]) for (const x of M.botSeats(r, true, [0, 9000, 2500])) { assert.ok(x.lv >= M.MATE_MIN_LV, `${r} 分的隊友 ${x.lv}`); assert.equal(x.calc, r); }
+  { const src = fs.readFileSync(path.join(__dirname, '../server/rt/server.mjs'), 'utf8'); assert.ok(src.includes('const mateUp = [0, 1].map(t => match.teams[t].length > 0);'), '對面有真人也高一階'); }
   // 2026-12-13 使用者「輸一場扣超多、贏一場加超少」：對手全是電腦、隊友高一階時，隊友不算進隊伍平均 → 同實力贏 +23、輸 -23
   const { rankedChanges } = await import(pathToFileURL(path.join(__dirname, '..', 'server', 'shared', 'elo.mjs')).href);
   for (const n of [2, 6]) for (const r of [500, 1000, 2900, 3000, 4000]) {
