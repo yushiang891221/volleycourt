@@ -646,8 +646,20 @@ const L = {
       if (!r || r.hidden) return fail(m.k === 'quick' ? '目前沒有可加入的房間，要不要自己開一間？' : '房間不存在或正在交接，請稍後再試');
       if (p.no && p.no !== r.no) return fail('你已經加入其他房間');
       if (!member(r) && Math.max(r.count, r.members.length) >= 20) return fail('房間已滿');
-      if (r.passwordHash && (typeof m.password !== 'string' || [...m.password].length > 30 || hash(r.salt, m.password) !== r.passwordHash)) return fail('房間密碼錯誤');
+      if (r.passwordHash && !((r.invited || {})[p.player] > now) && (typeof m.password !== 'string' || [...m.password].length > 30 || hash(r.salt, m.password) !== r.passwordHash)) return fail('房間密碼錯誤');
       this.admit(ws, p, r, true);
+    } else if (m.k === 'room-invite') {   // 12-19 使用者「自訂房間邀請好友」：房間裡的人邀大廳裡的好友 → 對方大廳跳邀請卡，按加入直接進房（密碼房也免密碼，10 分鐘內有效）
+      const r = room(), target = this.sockets().find(o => o.meta && o.meta.id === m.to && o.meta.name);
+      if (!r || r.hidden || p.no !== r.no || !member(r)) return fail('你不在這個房間');
+      if (!target || !target.meta.player) return fail('對方已經不在線上');
+      if (target.meta.player === p.player) return fail('不能邀請自己');
+      if (target.meta.no) return fail('對方已經在別的房間');
+      if (Math.max(r.count, r.members.length) >= 20) return fail('房間已滿');
+      if (!allow('rinv:' + p.player + '>' + target.meta.player, 2) || !allow('rinv:' + p.player, 20)) return fail('剛邀請過對方，等一下再邀');
+      const inv = {}; for (const [k, t] of Object.entries(r.invited || {})) if (t > now) inv[k] = t;
+      inv[target.meta.player] = now + 10 * 60e3; r.invited = inv;
+      for (const o of this.sockets()) if (o.meta.player === target.meta.player && o.meta.name && !o.meta.no) this.send(o, { k: 'room-invited', no: r.no, name: r.name, mode: r.mode, from: p.name });
+      return this.send(ws, { k: 'room-invite-sent', to: m.to, name: target.meta.name });
     } else if (m.k === 'room-update') {
       const r = room();
       if (!r || p.no !== r.no || !member(r)) return fail('你不是這個房間的成員');
