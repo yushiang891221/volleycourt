@@ -1041,6 +1041,7 @@ function vbAimHint(a) {
 }
 function vbAimRing() {
   vbTossHud();   // 發球蓄力條（每一格更新）
+  if (typeof vbSpikeAim === 'function') vbSpikeAim();   // 12-19 扣球空中瞄準圈（11-z-spike-aim.js）
   const show = !RP.on && (walk.hold || (walk.jserve && !walk.jserve.hit) || (walk.serve && !walk.serve.hit)) && (VM.on || vbCourt());
   const a = (typeof okMark === 'function' && okMark()) || (!show ? null : walk.jserve ? walk.jserve.aim : walk.serve ? walk.serve.aim : vbServeAim());
   // 2026-12-06 使用者：落點標誌改成遊戲的海報風（球黃 #FFB81C、米白 #FFF4DF、墨黑 #101723）；後來說不要看板、不要空中箭頭，只要地上的瞄準圈、顏色明顯一點
