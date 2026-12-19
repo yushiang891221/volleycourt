@@ -204,3 +204,86 @@ html.po-hud .hud-btn > i, html.m-touch .m-tb-btn i, #more-open .more-dot, #about
 #chat-tabs button.new::after { content: ''; position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: #E5483C; border: 2px solid #101723; }
 html #lobby-shell #messages.tab-party > p:not(.party) { display: none !important; }   /* 要蓋過 lobby-ranked.css 手機聊天框「全部顯示」那條（html.m-touch #lobby-shell .chat.is-collapsed .messages > *） */
 html #lobby-shell #messages.tab-lobby > p.party { display: none !important; }
+
+/* ===== 12-19 面板風格統一（使用者「全部都改好看，但是不能風格不一樣」）=====
+   舊的「橘紅頂帶＋墨黑框＋錯位陰影」面板全部換成跟設定／個人檔案／好友／排行榜同一套：
+   電腦從左邊滑出、半透明深藍網點、右邊斜切；標題列拿掉色帶、大字＋橘紅墨黑雙陰影；關閉鍵深色方塊；分頁、列表斜切、選中＝球黃；標題的 emoji 拿掉（使用者不要 emoji）
+   郵件、關於遊戲、公告、匿名建議、球衣與裝備、球隊、比賽（盃賽） */
+html body :is(#system-mail, #about-game, #lobby-news, #feedback-panel, #equip-panel, #team-hub, #cup-panel) {
+  --ink:#101723; --sun:#FFB81C; --clay:#D8583A; --teal:#1E9489; --cream:#FFF4DF; --well:rgba(16,23,35,.72);
+  color:var(--cream); border:0 !important; border-radius:0 !important; box-shadow:none !important;
+  background:radial-gradient(rgba(255,244,223,.07) 1.3px, transparent 1.7px) 0 0 / 11px 11px, linear-gradient(100deg, rgba(11,27,58,.97), rgba(11,27,58,.9)) !important; }
+html body :is(#system-mail, #about-game, #lobby-news, #feedback-panel, #equip-panel, #team-hub, #cup-panel)::backdrop { background:linear-gradient(90deg, rgba(5,10,20,.5), rgba(5,10,20,.1)) !important; backdrop-filter:none !important; }
+html:not(.m-touch) body :is(#system-mail, #about-game, #lobby-news, #feedback-panel, #equip-panel, #team-hub, #cup-panel) {
+  position:fixed !important; inset:0 auto 0 0 !important; margin:0 !important; height:100dvh !important; max-height:none !important; box-sizing:border-box !important; transform:none !important;
+  padding:26px 96px 22px 44px !important; clip-path:polygon(0 0, 100% 0, calc(100% - 52px) 100%, 0 100%); }
+html:not(.m-touch) body :is(#system-mail, #about-game, #lobby-news, #feedback-panel, #equip-panel, #team-hub, #cup-panel)[open] { animation:poUniIn .22s ease-out; }
+@keyframes poUniIn { from { transform:translateX(-48px); opacity:0; } }
+html:not(.m-touch) body #system-mail { width:min(1180px, 86vw) !important; }
+html:not(.m-touch) body #about-game { width:min(1280px, 90vw) !important; }
+html:not(.m-touch) body #lobby-news { width:min(1180px, 86vw) !important; }
+html:not(.m-touch) body #feedback-panel { width:min(900px, 64vw) !important; overflow-y:auto !important; }
+html:not(.m-touch) body :is(#equip-panel, #team-hub, #cup-panel) { width:min(1640px, 97vw) !important; padding-right:80px !important; }
+/* 標題列：拿掉色帶，大標題 */
+html body :is(#system-mail .sm-top, #about-game .ag-top, #equip-panel .eqx-top, #team-hub .th-top, #cup-panel > header) { background:none !important; border:0 !important; box-shadow:none !important; padding:0 0 14px !important; margin:0 !important; display:flex; align-items:center; gap:16px; }
+html body :is(#system-mail .sm-top, #about-game .ag-top) > span:first-child, html body #lobby-news-title > span:first-child { display:none !important; }
+html body :is(#system-mail-title, #about-game-title, #lobby-news-title, #feedback-title, #equip-title, #th-title, #cup-panel > header h2) {
+  margin:0 !important; color:var(--cream) !important; font:900 46px/1.1 'Noto Sans TC', sans-serif !important; letter-spacing:.06em !important; text-shadow:4px 4px 0 var(--clay), 7px 7px 0 var(--ink) !important; background:none !important; padding:0 !important; }
+html body #lobby-news-title { margin:0 0 16px !important; display:block; }
+html body #feedback-panel .eyebrow { display:inline-block; padding:3px 13px !important; background:var(--teal) !important; color:var(--cream) !important; font:400 13px/1.25 Anton, sans-serif !important; letter-spacing:.14em !important; border:0 !important; border-radius:0 !important; }
+html body #feedback-title { margin:8px 0 14px !important; }
+/* 關閉、返回 */
+html body :is(.sm-close, .ag-close, .cup-x, .eqx-back, .th-back, .cup-back) { width:54px !important; height:46px !important; min-width:0 !important; padding:0 !important; display:grid !important; place-items:center; border:0 !important; border-radius:0 !important; box-shadow:none !important; background:rgba(16,23,35,.82) !important; color:var(--cream) !important; font:700 24px/1 sans-serif !important; cursor:pointer; }
+html body :is(.sm-close, .ag-close, .cup-x) { margin-left:auto !important; }
+html body :is(.sm-close, .ag-close, .cup-x, .eqx-back, .th-back, .cup-back):hover { background:var(--clay) !important; }
+/* 分頁：斜切、選中球黃 */
+html body :is(#system-mail .sm-tabs, #equip-panel .eqx-mtabs, #team-hub .th-tabs) { gap:6px !important; border:0 !important; background:none !important; }
+html body :is(#system-mail .sm-tabs, #equip-panel .eqx-mtabs, #team-hub .th-tabs) button { border:0 !important; border-radius:0 !important; box-shadow:none !important; background:rgba(16,23,35,.74) !important; color:var(--cream) !important; font:900 16px 'Noto Sans TC', sans-serif !important; letter-spacing:.08em; padding:10px 26px !important; clip-path:polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
+html body :is(#system-mail .sm-tabs button:first-child:last-child, #system-mail .sm-tabs button[aria-selected="true"], #equip-panel .eqx-mtabs button[aria-selected="true"], #team-hub .th-tabs button[aria-selected=true]) { background:var(--sun) !important; color:var(--ink) !important; }
+html body :is(#system-mail .sm-tabs, #equip-panel .eqx-mtabs, #team-hub .th-tabs) button:hover:not([aria-selected="true"]) { background:var(--clay) !important; }
+/* 左邊清單（郵件、關於遊戲、公告）：斜切深色列，選中球黃邊 */
+html body :is(#system-mail .sm-layout, #about-game .ag-layout, #lobby-news .news-inbox) { border:0 !important; background:none !important; box-shadow:none !important; gap:18px !important; }
+html body :is(#system-mail .sm-list, #about-game .ag-list, #lobby-news .news-list) { border:0 !important; background:none !important; box-shadow:none !important; gap:8px !important; }
+html body :is(#system-mail .sm-row, #about-game .ag-row, #lobby-news .news-row) { border:0 !important; border-radius:0 !important; box-shadow:none !important; background-color:var(--well) !important; clip-path:polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+html body :is(#system-mail .sm-row, #about-game .ag-row) { color:var(--cream) !important; }
+html body :is(#system-mail .sm-row[aria-current="true"], #about-game .ag-row[aria-current="true"]) { background-color:var(--sun) !important; color:var(--ink) !important; }
+html body #lobby-news .news-row.on { box-shadow:inset 5px 0 0 var(--sun), inset 0 0 0 3px var(--sun) !important; }
+html body :is(#system-mail .sm-row, #about-game .ag-row):hover:not([aria-current="true"]) { background-color:rgba(216,88,58,.85) !important; }
+html body :is(#system-mail .sm-detail, #about-game .ag-detail, #lobby-news .news-view) { border:0 !important; border-radius:0 !important; box-shadow:none !important; background:rgba(16,23,35,.55) !important; }
+html body :is(#system-mail .sm-kicker, #about-game .ag-kicker) { color:var(--sun) !important; font:400 13px/1.3 Anton, 'Noto Sans TC', sans-serif !important; letter-spacing:.16em !important; }
+html body :is(#system-mail .sm-detail, #about-game .ag-detail) h3 { color:var(--cream) !important; font:900 30px/1.2 'Noto Sans TC', sans-serif !important; letter-spacing:.04em; }
+/* 主按鈕：球黃斜切大字；次按鈕深色 */
+html body :is(#system-mail, #about-game, #lobby-news, #feedback-panel, #cup-panel) :is(button.orange, .sm-actions button, .b1) { border:0 !important; border-radius:0 !important; box-shadow:none !important; background:var(--sun) !important; color:var(--ink) !important; font:900 18px/1 'Noto Sans TC', sans-serif !important; letter-spacing:.1em; padding:14px 40px 14px 34px !important; clip-path:polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%); }
+html body :is(#system-mail, #about-game, #lobby-news, #feedback-panel, #cup-panel) :is(button.orange, .sm-actions button, .b1):hover { background:#FFC94A !important; }
+html body #lobby-news form.buttons { border:0 !important; background:none !important; padding:16px 0 0 !important; justify-content:flex-start !important; }
+html body #feedback-panel :is(.ro-row > b, .fb-text) { color:var(--sun) !important; }
+html body #feedback-panel textarea { border:0 !important; border-radius:0 !important; background:rgba(16,23,35,.8) !important; box-shadow:inset 0 -3px 0 var(--sun) !important; color:var(--cream) !important; font:700 16px/1.5 'Noto Sans TC', sans-serif !important; }
+html body #feedback-panel .seg button { border:0; background:rgba(16,23,35,.74); clip-path:polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+html body #feedback-panel .seg button[aria-checked="true"] { background:var(--sun); color:var(--ink); }
+html body #feedback-panel .buttons { justify-content:flex-start !important; flex-direction:row-reverse; gap:14px; }
+html body #feedback-panel .buttons button:not(.orange) { border:0 !important; border-radius:0 !important; background:rgba(16,23,35,.82) !important; color:var(--cream) !important; padding:14px 26px !important; font:900 16px 'Noto Sans TC', sans-serif !important; }
+/* 手機：照原本全螢幕，只換標題大小 */
+html.m-touch body :is(#system-mail-title, #about-game-title, #lobby-news-title, #feedback-title, #equip-title, #th-title, #cup-panel > header h2) { font-size:24px !important; text-shadow:3px 3px 0 var(--clay), 5px 5px 0 var(--ink) !important; }
+html.m-touch body :is(.sm-close, .ag-close, .cup-x, .eqx-back, .th-back, .cup-back) { width:42px !important; height:36px !important; font-size:18px !important; }
+html body #cup-panel > header { background:none !important; color:var(--cream) !important; }
+html body #cup-panel > header h2 { -webkit-text-fill-color:var(--cream) !important; flex:0 1 auto !important; }
+html body :is(#about-game .ag-ic, #system-mail .sm-envelope) { display:none !important; }
+html body #about-game .ag-row b { font:900 18px 'Noto Sans TC', sans-serif !important; letter-spacing:.08em; }
+html:not(.m-touch) body :is(#system-mail .sm-layout, #about-game .ag-layout, #lobby-news .news-inbox) { flex:1 1 auto; min-height:0; }
+html.m-touch body :is(#system-mail .sm-top, #about-game .ag-top, #equip-panel .eqx-top, #team-hub .th-top, #cup-panel > header) { padding:6px 10px 8px 12px !important; }
+/* 小視窗（登入、房間密碼、邀請連結、組隊邀請、取暱稱）：畫面中間的海報卡，同一套顏色、大標題、斜切按鈕 */
+html body :is(.acct-box, #password-dialog, #party-copy, #party-incoming, #nickname) {
+  --ink:#101723; --sun:#FFB81C; --clay:#D8583A; --teal:#1E9489; --cream:#FFF4DF;
+  color:var(--cream) !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; outline:0 !important;
+  background:radial-gradient(rgba(255,244,223,.07) 1.3px, transparent 1.7px) 0 0 / 11px 11px, linear-gradient(100deg, rgba(11,27,58,.98), rgba(11,27,58,.93)) !important;
+  padding:30px 56px 28px 48px !important; clip-path:polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%); }
+html body :is(#password-dialog, #party-copy, #party-incoming, #nickname)::backdrop { background:rgba(5,10,20,.45) !important; backdrop-filter:none !important; }
+html body :is(.acct-box, #password-dialog, #party-copy, #party-incoming, #nickname) .eyebrow { display:inline-block; padding:3px 13px !important; background:var(--teal) !important; color:var(--cream) !important; font:400 13px/1.25 Anton, sans-serif !important; letter-spacing:.14em !important; border:0 !important; border-radius:0 !important; }
+html body :is(.acct-box, #password-dialog, #party-copy, #party-incoming, #nickname) h2 { margin:8px 0 12px !important; color:var(--cream) !important; -webkit-text-fill-color:var(--cream) !important; background:none !important; font:900 36px/1.15 'Noto Sans TC', sans-serif !important; letter-spacing:.06em !important; text-shadow:3px 3px 0 var(--clay), 6px 6px 0 var(--ink) !important; }
+html body :is(.acct-box, #password-dialog, #party-copy, #party-incoming, #nickname) p { color:rgba(255,244,223,.82) !important; }
+html body :is(.acct-box, #password-dialog, #party-copy, #nickname) input { min-height:44px; padding:0 14px !important; background:rgba(16,23,35,.8) !important; border:0 !important; border-radius:0 !important; box-shadow:inset 0 -3px 0 var(--sun) !important; color:var(--cream) !important; font:700 16px 'Noto Sans TC', sans-serif !important; }
+html body :is(.acct-box, #password-dialog, #party-copy, #party-incoming, #nickname) button { border:0 !important; border-radius:0 !important; box-shadow:none !important; background:rgba(16,23,35,.82) !important; color:var(--cream) !important; font:900 16px 'Noto Sans TC', sans-serif !important; letter-spacing:.06em; padding:12px 24px !important; clip-path:polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+html body :is(.acct-box, #password-dialog, #party-copy, #party-incoming, #nickname) :is(button.orange, .acct-orange, .acct-google, button[type=submit]) { background:var(--sun) !important; color:var(--ink) !important; font-size:18px !important; padding:14px 34px !important; }
+html body :is(.acct-box, #password-dialog, #party-copy, #party-incoming, #nickname) button:hover:not(:disabled) { filter:brightness(1.12); }
+html.m-touch body :is(.acct-box, #password-dialog, #party-copy, #party-incoming, #nickname) { padding:16px 30px 14px 26px !important; }
+html.m-touch body :is(.acct-box, #password-dialog, #party-copy, #party-incoming, #nickname) h2 { font-size:24px !important; }
