@@ -3287,22 +3287,30 @@ export function createGameCore(S = {}) {
     drillFinish(now) {
       this.drill.awaitingSet = false;
       this.drill.strike = false; this.settled = true; this.next = now + this.drill.delay;
+      const ch = this.drill.ch;
+      if (ch && this.drill.mode === 'atk' && ch.state === 'run') {   // 攻擊挑戰：扣倒了、或同一個位置連 3 球沒倒 → 等瓶子倒完再換位置，多給時間跑過去
+        if (ch.score > (ch.scoreFeed ?? 0) || ++ch.miss >= this.CH_ATK_MISS) { ch.miss = 0; ch.repickAt = now + 450; this.next = now + 450 + this.CH_MOVE_GAP; }
+      }
     },
     // 12-19 使用者「專項練習改成挑戰模式」：一分鐘內 攻擊＝扣倒寶特瓶（像排球少年）、攔網＝Monster Block、舉球＝舉進籃框、接球＝接起來；分數上排行榜
     //   12-19 使用者「寶特瓶只會一支、一直換位置」：場上只有一支，每一球換位置，扣倒＝1 分
     //   電腦一樣是專項練習那幾個人（舉球員／站箱子的攻擊手／餵球教練），只是節奏變快、有計時；滑鼠沒鎖定（按 Esc）時計時暫停
     CH_MS: 60000, CH_COUNT: 3000,
-    CH_SETS: [[1, 'high'], [1, 'flat'], [2, 'quick'], [2, 'high3'], [3, 'high'], [3, 'flat'], [4, 'high'], [5, 'high'], [7, 'high']],
+    // 12-20 使用者「練習模式的攻擊現在太難了 1是有快攻根本來不及」：拿掉快攻
+    CH_SETS: [[1, 'high'], [1, 'flat'], [2, 'high3'], [3, 'high'], [3, 'flat'], [4, 'high'], [5, 'high'], [7, 'high']],
     CH_GAP: { atk: 900, block: 600, set: 600, defense: 450 },   // 球結束到下一球（毫秒）：拋球動作另外 0.6 秒
+    // 12-20 使用者「2是舉球位置跟瓶子位置一直換 根本還沒打到這個就又換下一個／3是要提早多一點提示才可以準備去那裡助跑」：
+    //   瓶子＋舉球位置固定到扣倒瓶子（或同一個位置連 3 球沒扣倒）才換；換位置那一刻地上馬上亮出擊球點＋球路名（一直亮著），再多等 2.2 秒才拋下一球
+    CH_ATK_MISS: 3, CH_MOVE_GAP: 2200,
     CH_RIM: { y: 3.0, half: 0.36, lx: 1.0, lz: 3.3 },           // 籃框：框中心在攻擊手擊球點的高度（vbSpot 舉球點 2.95～3.05 m）；12-19 使用者「網口不會是平的 這樣舉球才可以練習舉到攻擊手可以打的那個球點」
     startChallenge(kind) {
       const mode = { atk: 'atk', block: 'block', set: 'set', recv: 'defense' }[kind];
       if (!mode || !this.startDrill(mode, '1-high', 3, { noFeeder: true })) return false;
       const d = this.drill, now = performance.now();
       d.delay = this.CH_GAP[mode];
-      d.ch = { kind, score: 0, km: 0, hh: 0, state: 'count', t0: now + this.CH_COUNT, end: now + this.CH_COUNT + this.CH_MS, last: now, paused: false, touched: false, pop: 0, popAt: 0, popP: null };
+      d.ch = { kind, score: 0, km: 0, hh: 0, miss: 0, repickAt: 0, scoreFeed: 0, state: 'count', t0: now + this.CH_COUNT, end: now + this.CH_COUNT + this.CH_MS, last: now, paused: false, touched: false, pop: 0, popAt: 0, popP: null };
       this.next = Infinity;
-      if (mode === 'atk') { d.clusters = [this.chCluster()]; this.chSpread(true); }
+      if (mode === 'atk') { d.clusters = [this.chCluster()]; this.chPickAtk(); }   // 倒數那 3 秒就看得到第一個位置
       if (mode === 'set') this.chHoop();
       return true;
     },
@@ -3444,7 +3452,7 @@ export function createGameCore(S = {}) {
     chFeed(now) {
       const d = this.drill, ch = d.ch;
       ch.touched = false; ch.touchAt = 0; ch.prev = null; ch.fade = null; ch.rimY = null;
-      if (d.mode === 'atk') this.chPickAtk();
+      if (d.mode === 'atk') { ch.scoreFeed = ch.score; if (!d.atkPick) this.chPickAtk(); else this.chAtkPop(); }
       if (d.mode === 'set') this.chHoopMove();
     },
     // 12-19 使用者「攻擊應該要先提示會舉什麼球（瓶子在對面很前面就不要舉後排）你要先驗證打得到的可行性才能舉那種球」
@@ -3459,7 +3467,30 @@ export function createGameCore(S = {}) {
       }
       const sp = vbSpot({ lx: this.sg }, d.slot, this.sg * 0.8, 0, d.variant), [hx, hz] = toWorldOf(this.court, sp.lx, sp.lz);
       const name = ['', '4 號位', '快攻', '2 號位', '後排中間', '後排 1 號位', '3 號位', '後排 5 號位'][d.variant === 'high3' ? 6 : d.slot], kind = d.variant === 'flat' ? '平球' : d.variant === 'quick' ? '' : '高球';
-      if (typeof vbPop === 'function') vbPop(name, kind, new THREE.Vector3(hx, 3, hz));
+      d.atkPick = { name, kind, at: new THREE.Vector3(hx, 3, hz) };
+      this.chAtkMark(hx, hz, name + (kind ? ' ' + kind : ''));
+      this.chAtkPop();
+    },
+    chAtkPop() { const k = this.drill.atkPick; if (k && typeof vbPop === 'function') vbPop(k.name, k.kind, k.at.clone()); },
+    // 12-20 擊球點標記：地上一個青綠圈（球會舉到這一點的正上方）＋圈上方一塊球路名，換位置前一直亮著，可以提早跑過去助跑
+    chAtkMark(x, z, text) {
+      const d = this.drill;
+      if (!d.atkMark) {
+        const g = new THREE.Group();
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.6, 48), new THREE.MeshBasicMaterial({ color: 0x1E9489, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, ...FLOOR_PO }));
+        ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
+        const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true, toneMapped: false }));
+        sp.scale.set(2.2, 0.55, 1); sp.position.y = 2.3; sp.renderOrder = 20; g.add(sp);
+        g.traverse((o) => { o.userData.noPick = true; }); scene.add(g); this.objects.push(g);
+        d.atkMark = { g, cv, sp };
+      }
+      const { g, cv, sp } = d.atkMark, c = cv.getContext('2d');
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 512, 128); c.setTransform(1, 0, -0.21, 1, 13, 0);   // 斜體（跟其他跳字同一種）
+      let f = 76; c.font = `900 ${f}px "Noto Sans TC", sans-serif`; const w = c.measureText(text).width; if (w > 470) { f = Math.floor(f * 470 / w); c.font = `900 ${f}px "Noto Sans TC", sans-serif`; }
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(16,23,35,.85)'; c.shadowOffsetX = 4; c.shadowOffsetY = 4; c.shadowBlur = 0;
+      c.fillStyle = '#FFB81C'; c.fillText(text, 256, 66); sp.material.map.needsUpdate = true;
+      g.position.set(x, 0, z); g.updateMatrixWorld(true);
     },
     // 從這個舉球點扣得到瓶子嗎：照玩家扣球同一套規則模擬（11-volley-control.js vbHitAttack）——
     //   對著瓶子扣、落點離網 2～6.6 m（低頭多少）；沒往下壓時球太低會自動往深處推過網（最多多推 3 m），往下壓只多推 1 m；
@@ -3518,6 +3549,7 @@ export function createGameCore(S = {}) {
       if (ch.state === 'run' && now >= ch.end) { ch.state = 'over'; ch.overAt = now; this.next = Infinity; if (this.thrower) this.thrower.t0 = 0; }
       if (ch.state === 'over' && (this.settled || !ball || now - ch.overAt > 2500)) ch.state = 'done';
       if (d.clusters) this.chBottleFrame(now);
+      if (ch.repickAt && now >= ch.repickAt) { ch.repickAt = 0; d.atkPick = null; if (ch.state === 'run') this.chPickAtk(); }
       if (ch.pop && now >= ch.popAt) { if (typeof vbPop === 'function') vbPop('+' + ch.pop, '', ch.popP.clone().setY(0.6)); ch.pop = 0; }
       if (!ball || ch.state === 'count' || ch.state === 'done') return;
       if (ch.fade) {
