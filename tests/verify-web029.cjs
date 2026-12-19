@@ -102,6 +102,10 @@ const { pathToFileURL } = require('node:url');
   const plan = M.planFor({ n: 6, lv: 3, teams: [ppl('x', 4), ppl('y', 2)] });
   assert.equal(plan.picks.length, 12); assert.equal(plan.picks.slice(0, 6).filter(Boolean).length, 4); assert.equal(plan.picks.slice(6).filter(Boolean).length, 2);
   assert.equal(Object.keys(plan.names).length, 6); assert.ok(plan.picks.slice(0, 6).includes(plan.host)); assert.equal(plan.ids.get('x0').length, 11);
+  { // 12-19 盃賽假人：左邊那隊一個真人都沒有（全是測試員補的假人）→ 房主是右邊那隊的人，不可以當掉（台北以前卡在「帶你進場中」）
+    const p2 = M.planFor({ n: 6, lv: 3, teams: [[], ppl('y', 1)] });
+    assert.equal(p2.host, p2.ids.get('y0')); assert.ok(p2.picks.slice(0, 6).every(x => x === null));
+  }
 
   // 接大廳：隊長才能開始、狀態每秒送、配到送 mm-found、隊伍變動取消
   t = 0; const inbox = new Map(), socks = [];

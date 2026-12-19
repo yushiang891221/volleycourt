@@ -180,6 +180,8 @@ export function planFor(match) {
     while (seats.length < n) { seats.push(null); roster.push(null); }
     picks.push(...seats);
   });
-  const host = ids.get(match.teams[0][0].player);   // 房間流程由排頭那隊的第一個人（通常是隊長）的網頁帶
+  // 房間流程由排頭那隊的第一個人（通常是隊長）的網頁帶。12-19 盃賽假人：左邊那隊可能一個真人都沒有（測試員補的假人，電腦代打）
+  //   → 以前讀 teams[0][0] 直接當掉、房間開不起來、玩家卡在「帶你進場中」；改成找第一個有真人的隊
+  const host = ids.get(match.teams.find(tm => tm.length)?.[0]?.player);
   return { count: n, lv: match.lv, ...RANKED_RULES, picks, names, roster, host, ids };
 }
