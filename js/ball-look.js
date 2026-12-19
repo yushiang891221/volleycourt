@@ -76,7 +76,8 @@ function loadBallTex(url, onLoad) {
 }
 export function loadBallTextures(ball = myBall(), onLoad = null) {
   const dir = BALL_DIR[ball] ?? '';
-  const load = (name) => loadBallTex(`assets/img/ball/${dir}${name}?v=${TEX_VER}`, onLoad);
+  const phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;   // 12-20 手機讀長寬各一半的小圖（tools/make-phone-textures.py），省顯示記憶體
+  const load = (name) => loadBallTex(`assets/img/ball/${dir}${phone ? name.replace('.', '.phone.') : name}?v=${TEX_VER}`, onLoad);
   const map = load('ball_color.jpg'), normalMap = load(dir === 'tricolor/' ? 'ball_normal.webp' : 'ball_normal.jpg')   /* 12-07 省流量：黃藍球、旋風球的法線改 JPEG 4:4:4 q95（1.1→0.78 MB、3.2→1.6 MB，平均差約 1 度看不出來）；舊 .webp 留著給還沒更新的網頁 */, roughnessMap = load('ball_rough.jpg');
   map.colorSpace = THREE.SRGBColorSpace;
   return { map, normalMap, roughnessMap };
