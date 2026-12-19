@@ -41,8 +41,9 @@ for(const [id,step,event,data] of [['recv',1,'recv',{}],['recv',2,'recv',{crouch
  const f=fixture(id,step),count=f.api.view().required;
  for(let r=0;r<count;r++){
   if(id==='recv'&&step===3){for(let n=0;n<3;n++)f.api.emit('recvMiss');f.api.emit('dive');assert.equal(f.api.view().reps,r,'dive alone never counts');}
-  const d=id==='recv'&&step===1&&r===1?{overhead:true}:data;   // 12-19 教學接球第二步要一顆 V、一顆 Q 上手接（1504ed6）
-  if(d!==data){f.api.emit(event,data);assert.equal(f.api.view().reps,r,'same receive type twice does not count');}
+  const two=id==='recv'&&step===1&&r===1;   // 12-19 接 2 顆要一顆 V、一顆 Q 上手接：兩顆都用 V 不算
+  if(two){f.api.emit(event,data);assert.equal(f.api.view().reps,1,'兩顆都用 V 不算');}
+  const d=two?{...data,overhead:true}:data;
   f.api.emit(event,d);assert.equal(f.api.view().reps,r+1);
   f.api.emit(event,d);assert.equal(f.api.view().reps,r+1,'one attempt cannot count twice');
   if(r<count-1){assert.equal(f.api.view().phase,'running');f.wait();}
@@ -65,7 +66,8 @@ for(const side of [-1,1])for(const rotation of [0,37,90]){
 }
 for(const index of [1,2,3]){
  const f=engine(),c=f.c;f.api.start('recv');for(let i=0;i<index;i++){f.api.skip();f.advance();}
- let contacts=0;c.tutEv=(name,data,ball)=>{if(name==='recv'){contacts++;if(c.walk.recv)c.vbReceiveEnd();if(index===1&&contacts===2)data={...data,overhead:true};}if(c.coach.event(name,data,ball))f.api.emit(name,data);};   /* 12-19 第二步要一顆 V、一顆 Q（1504ed6）：第二顆當上手接 */
+ let contacts=0;c.tutEv=(name,data,ball)=>{if(name==='recv'){contacts++;if(c.walk.recv)c.vbReceiveEnd();}if(c.coach.event(name,data,ball))f.api.emit(name,data);};
+ {const real=c.window.VBTutorial.emit;c.window.VBTutorial.emit=(n,d)=>real(n,index===1&&n==='recv'&&c.window.VBTutorial.view().reps===1?{...d,overhead:true}:d);}   /* 12-19 接球第二步要一顆 V、一顆 Q：這裡只驗 V 接球的物理，第二顆當作 Q 上手接（規則本身上面單獨驗） */
  f.until(()=>f.api.view().phase==='success',()=>{
   const b=c.coach.ball;if(!b || c.coach.settled || c.coach.pending)return;
   const incoming=c.coach.incoming();
