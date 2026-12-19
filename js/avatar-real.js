@@ -840,10 +840,25 @@ function clipToon(lo, hi, color) {
 
 // ---------- VRoid 頭 ----------
 const VROID = {};
+// 12-20 手機顯示記憶體：每個頭的模型檔各自包一份眼白、反光、睫毛線、眉毛圖，內容常常一模一樣 → 照圖檔內容認，一樣的共用同一張
+//   （灰階版 GRAY 是照貼圖記的，跟著只做一次）。貼圖設定不同的不併
+const SAME_MAP = new Map();
+async function shareMaps(g) {
+  const P = g.parser, mats = new Set(); g.scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (m.map) mats.add(m); });
+  for (const m of mats) {
+    const t = m.map, i = P.associations.get(t)?.textures, src = i == null ? null : P.json.images?.[P.json.textures[i].source ?? Object.values(P.json.textures[i].extensions || {}).find((e) => e.source != null)?.source];   /* webp 圖的編號寫在擴充欄位 */
+    if (!src || src.bufferView == null) continue;
+    const b = new Uint8Array(await P.getDependency('bufferView', src.bufferView)); let h = 0x811c9dc5;
+    for (let k = 0; k < b.length; k++) h = Math.imul(h ^ b[k], 0x01000193);
+    const key = [b.length, h >>> 0, t.flipY, t.colorSpace, t.wrapS, t.wrapT, t.magFilter, t.minFilter, t.channel, t.offset.x, t.offset.y, t.repeat.x, t.repeat.y, t.rotation].join('|');
+    const first = SAME_MAP.get(key); if (first) m.map = first; else SAME_MAP.set(key, t);
+  }
+}
 function loadVroid(url) {
   if (VROID[url]) return VROID[url];
   return (VROID[url] = (async () => {
     const g = await loadGlb(asset(url)); await realBreath(); const s = g.scene; s.updateMatrixWorld(true);
+    try { await shareMaps(g); } catch (e) { console.warn('[共用貼圖]', e); }   /* 認不出來就照舊各用各的 */
     const face = [], groups = new Map(), caps = [], skinBox = new THREE.Box3();
     s.traverse(o => {
       if (!o.isMesh) return; const mn = o.material.name || '';
