@@ -32,7 +32,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&text=BUMPSETIKLOCJ&display=swap"><!-- 12-20 手機按鍵英文字：只載這幾個字母 -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&text=%E6%8E%A5%E8%88%89%E6%89%A3%E6%94%94%E8%B7%B3&display=swap"><!-- 12-20 手機按鍵中文字（設定可選）：只載 接舉扣攔跳 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&text=%E6%8E%A5%E8%88%89%E6%89%A3%E6%94%94%E8%B7%B3%E7%90%83%E7%B6%B2&display=swap"><!-- 12-20 手機按鍵中文字（設定可選）：只載 接舉扣攔跳球網 -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style id="game-entry-style">
@@ -1274,7 +1274,8 @@ body.touch-ui .vpad button.ticon .tic { display: flex; align-items: center; just
 body.touch-ui .vpad button.tb-set.ticon .tic { font-size: calc(var(--s, 64px) * .3); }
 body.touch-ui .vpad button.tb-spike.ticon .tic, body.touch-ui .vpad button.tb-block.ticon .tic { font-size: calc(var(--s, 64px) * .22); }
 body.touch-ui .vpad button.tb-spike.ticon .tic { color: #101723; -webkit-text-stroke: 0; text-shadow: 0 2px 0 rgba(255,255,255,.55); }
-body.btn-zh.touch-ui .vpad button.ticon .tic { font-family: "Mochiy Pop One", "Noto Sans TC", sans-serif; font-size: calc(var(--s, 64px) * .44); -webkit-text-stroke: 2px #101723; }   /* 中文：一個大字 */
+body.btn-zh.touch-ui .vpad button.ticon .tic { font-family: "Mochiy Pop One", "Noto Sans TC", sans-serif; font-size: calc(var(--s, 64px) * .27); -webkit-text-stroke: 1.5px #101723; }   /* 中文：兩個字（12-20 使用者「中文是要兩個字的」） */
+body.btn-zh.touch-ui .vpad button.tb-jump.ticon .tic { font-size: calc(var(--s, 64px) * .42); }
 body.btn-zh.touch-ui .vpad button.tb-spike.ticon .tic { -webkit-text-stroke: 0; }
 /* 12-08 使用者：跳的白色人放米白底看不清楚，手機改深色底 */
 body.touch-ui .vpad button.tb-jump { background: var(--po-navy) !important; border-color: rgba(255,255,255,.55) !important; }
@@ -25400,7 +25401,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<em></em><i class="tic" aria-hidden="true"></i><i class="okdot" aria-hidden="true"></i><b>' + b.getAttribute('aria-label') + '</b>';   /* em（時機圈）、okdot（瞄準點）、字：只有簡單操作時顯示 */
   }
   // 12-20 使用者：按鍵字英文（Bungee）／中文（Mochiy Pop）在設定→控制選，預設英文
-  const TXT = { en: { spike: 'SPIKE', set: 'SET', bump: 'BUMP', block: 'BLOCK', jump: 'JUMP' }, zh: { spike: '扣', set: '舉', bump: '接', block: '攔', jump: '跳' } };
+  const TXT = { en: { spike: 'SPIKE', set: 'SET', bump: 'BUMP', block: 'BLOCK', jump: 'JUMP' }, zh: { spike: '扣球', set: '舉球', bump: '接球', block: '攔網', jump: '跳' } };
   const padText = () => { const zh = VBSettings.values.btnLang === 'zh'; document.body.classList.toggle('btn-zh', zh);
     for (const b of pad.querySelectorAll('button.ticon[data-act]')) { const ic = b.querySelector('.tic'), t = TXT[zh ? 'zh' : 'en'][b.dataset.act]; if (ic && ic.firstChild?.nodeValue !== t) { ic.firstChild?.nodeType === 3 ? ic.firstChild.nodeValue = t : ic.prepend(t); } } };
   padText(); addEventListener('vb-settings-change', padText);
