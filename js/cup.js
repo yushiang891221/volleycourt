@@ -11,6 +11,7 @@
 //   資料在 Supabase（supabase/058_cups.sql）；抽籤、開房、帶人進場、記結果由台北伺服器做（server/shared/cup.mjs）。
 //   省流量（12-17 使用者「這感覺會是一個很大的資料量 要盡量壓低」）：清單存在本機 3 分鐘（進大廳不重讀）；
 //     視窗開著：清單每 60 秒、一場每 30 秒帶版本號檢查（沒變只回一行）；伺服器說「有更新」只在視窗開著才讀；到了報到開放／截止／開賽才再讀。
+import { podiumOf, podiumHtml, ensureCss as podiumCss, matchLabel } from './cup-podium.js';   // 12-20 頒獎畫面、「預賽 第 2 場」
 const CLOSE_MIN = 5, SEAT = 6;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const L = (i) => String.fromCharCode(65 + i);   // 0 → A
@@ -184,6 +185,7 @@ const CSS = `
 #cup-panel header button { flex: none; width: 38px; height: 38px; min-height: 0; padding: 0; border: 0; border-radius: 7px; background: #101723; color: #FFB81C; font: 900 19px/38px system-ui, sans-serif; cursor: pointer; }
 #cup-panel header button[hidden] { display: none; }
 #cup-panel .cup-in { flex: 1; min-height: 0; overflow: auto; padding: 16px 22px 22px; }
+#cup-panel .cup-pod { margin: 0 0 14px; } html.m-touch #cup-panel .cup-pod { margin-bottom: 6px; }
 #cup-panel .cup-empty { margin: 40px 0; text-align: center; color: #A9B6D1; }
 #cup-panel .ic { display: inline-block; width: 1.05em; height: 1.05em; flex: none; vertical-align: -.16em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 /* 清單 */
@@ -418,7 +420,8 @@ function stateLine(c) {
     const head = c.status === 'drawn' ? `已抽籤・${hm(t(c, 'starts_at'))} 開賽` : '比賽中';
     if (!me) return head;
     if (!myAlive(c)) return `${head}・${L(me.team)} 隊止步`;
-    return `${head}・你在 ${L(me.team)} 隊`;
+    const mi = br?.rounds ? br.rounds.flatMap((rd, r) => rd.map((m, i) => ({ m, r, i }))).find(({ m }) => (m.a === me.team || m.b === me.team) && (m.st === 'play' || m.st === 'wait')) : null;
+    return `${head}・你在 ${L(me.team)} 隊${mi ? `・下一場：${matchLabel(br, mi.r, mi.i)}` : ''}`;   // 12-20 使用者「沒有寫預賽第幾輪 或是複賽 決賽半決賽」
   }
   if (!me) return n < t(c, 'signup_until') ? '點一隊加入' : '報名已截止';
   if (n < checkinAt(c)) return `你在 ${L(me.team)} 隊・${hm(checkinAt(c))} 開放報到`;
@@ -503,13 +506,13 @@ function waitHtml(c) {
   const liveList = !P && br ? br.rounds.flatMap((rd, r) => rd.map((m, i) => ({ m, r, i }))).filter((x) => x.m.st === 'play' && x.m.room) : [];
   const label = c.status === 'playing' ? '比賽進行中' : left > 0 ? '距離開賽' : P ? '比賽開始' : '等第一場開打';
   const sub = c.status === 'playing' ? (P ? (myPlaying(c) ? '你這場開打了，馬上帶你進場' : '你的下一場一開打就會帶你進場') : liveList.length ? '點一場進觀眾席' : '下一場準備中') : left > 0 ? (P ? '開賽時人在大廳就會直接帶你進場' : '開打時自動帶你進觀眾席') : (P ? '帶你進場中…' : '比賽房間開好就帶你進觀眾席');
-  const rI = br ? br.rounds.findIndex((rd) => rd.some((m) => m.a === pair?.[0] && m.b === pair?.[1])) : -1;
-  const vs = pair ? `<div class="wr-vs">${col(pair[0])}<div class="wr-mid"><b>VS</b>${rI >= 0 ? `<small>${roundName(rI, br.rounds.length)}</small>` : ''}</div>${col(pair[1])}</div>`
+  const rI = br ? br.rounds.findIndex((rd) => rd.some((m) => m.a === pair?.[0] && m.b === pair?.[1])) : -1, mI = rI >= 0 ? br.rounds[rI].findIndex((m) => m.a === pair[0] && m.b === pair[1]) : -1;
+  const vs = pair ? `<div class="wr-vs">${col(pair[0])}<div class="wr-mid"><b>VS</b>${rI >= 0 ? `<small>${matchLabel(br, rI, mI)}</small>` : ''}</div>${col(pair[1])}</div>`
     : `<div class="wr-games">${(br ? br.rounds[0] : []).filter((m) => m.st !== 'bye').map((m) => `<span><i style="--tc:${tc(m.a)}"></i>${m.a >= 0 ? L(m.a) : '?'} 隊 對 ${m.b >= 0 ? L(m.b) : '?'} 隊<i style="--tc:${tc(m.b)}"></i></span>`).join('') || `<span>${c.nteams || 0} 隊報名・${hm(closeAt(c))} 抽籤</span>`}</div>`;
   return `<div class="wr${P ? ' p' : ' w'}">
     <div class="wr-top"><span class="wr-tag">${P ? '選手等候室' : '<i></i>觀眾席'}</span><span class="wr-eye">${ic('user')}${waitInfo.watch} 位觀眾在等</span></div>
     <div class="wr-clock${left <= 0 && c.status !== 'playing' ? ' go' : ''}"><small>${label}</small><b>${c.status === 'playing' ? '直播中' : clockText(left)}</b><span>${sub}</span></div>
-    ${liveList.length ? `<div class="wr-live">${liveList.map(({ m, r }) => `<button type="button" class="b1" data-go-watch="${esc(m.room)}">${roundName(r, br.rounds.length)}　${L(m.a)} 隊 對 ${L(m.b)} 隊・進觀眾席</button>`).join('')}</div>` : ''}
+    ${liveList.length ? `<div class="wr-live">${liveList.map(({ m, r, i }) => `<button type="button" class="b1" data-go-watch="${esc(m.room)}">${matchLabel(br, r, i)}　${L(m.a)} 隊 對 ${L(m.b)} 隊・進觀眾席</button>`).join('')}</div>` : ''}
     ${vs}
     <div class="wr-foot">${P && myPlaying(c) ? '<button type="button" class="b1" data-op="enter">進入比賽</button>' : ''}<button type="button" class="b2" data-op="leave-wait">離開${P ? '等候室' : '觀眾席'}</button></div></div>`;
 }
@@ -564,9 +567,13 @@ function detailHtml(c) {
       <div class="cd-info"><ul class="cup-facts">${facts}</ul>${(c.hosts || []).length ? `<span class="cup-hosts">主辦　${c.hosts.map((h) => esc(h.name) + (h.ok ? '' : '（待同意）')).join('・')}</span>` : ''}</div></div>
     <div class="cup-bar"><span class="cup-state">${stateLine(c)}</span>${btn.map(([op, label, k]) => `<button type="button" class="b${k}"${op ? ` data-op="${op}"` : ' disabled'}${busy ? ' disabled' : ''}>${label}</button>`).join('')}</div>
     ${msg ? `<p class="cup-msg" role="status">${esc(msg)}</p>` : ''}
+    ${c.status === 'done' && c.bracket?.rounds ? podiumBlock(c) : ''}
     <div class="cup-body"><div class="cup-br">${br.rounds.length === 1 ? vsHtml(c, br, mine) : bracketSvg(br, mine, c.best_of)}${cap ? `<p class="cup-cap">${cap}</p>` : ''}</div>
       <div class="cup-side">${roster != null ? rosterHtml(c, roster) : teamsHtml(c)}</div></div>`;
 }
+
+// 12-20 使用者「打完全確定名次的是不是要有頒獎畫面」：比賽結束的盃賽，最上面放頒獎台（冠軍、亞軍、季軍＋隊員、冠軍稱號）
+function podiumBlock(c) { podiumCss(); return `<div class="cup-pod">${podiumHtml(podiumOf(c.bracket), teamsOf(c), { name: c.name, title: c.title, mine: c.me?.team })}</div>`; }
 
 // 辦比賽表單（10 等以上）
 function nextEight() { const d = new Date(now() + 24 * 3600e3); d.setHours(20, 0, 0, 0); const p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }

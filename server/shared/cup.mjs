@@ -22,6 +22,22 @@ export function roundName(r, R) {
   const k = R - 1 - r;
   return k === 0 ? '決賽' : k === 1 ? '準決賽' : r === 0 ? '預賽' : '複賽';
 }
+// 12-20 使用者「沒有寫預賽第幾輪 或是複賽 決賽半決賽」：「預賽 第 2 場」（同一輪兩場以上才加第幾場，輪空不算；跟 js/cup-podium.js 一樣）
+export function matchLabel(br, r, i) {
+  const rd = br?.rounds?.[r]; if (!rd) return '';
+  const name = roundName(r, br.rounds.length), real = rd.filter(m => m.st !== 'bye');
+  if (real.length < 2) return name;
+  return `${name} 第 ${rd.slice(0, i + 1).filter(m => m.st !== 'bye').length} 場`;
+}
+// 12-20 使用者「打完全確定名次的是不是要有頒獎畫面」：冠軍、亞軍、季軍（準決賽輸的兩隊並列）
+export function podiumOf(br) {
+  const R = br?.rounds?.length || 0, f = R ? br.rounds[R - 1][0] : null;
+  if (!f || f.st !== 'done' || !(f.w >= 0)) return [];
+  const lose = m => (m.w === m.a ? m.b : m.a), out = [{ p: 1, t: f.w }];
+  if (lose(f) >= 0) out.push({ p: 2, t: lose(f) });
+  if (R >= 2) for (const m of br.rounds[R - 2]) if (m.st === 'done' && lose(m) >= 0) out.push({ p: 3, t: lose(m) });
+  return out;
+}
 
 // 抽籤：teams＝能比賽的隊伍代號（0＝A）；rand 給測試換掉。輪空的那場直接算那隊贏
 export function drawBracket(teams, out = [], rand = Math.random) {
@@ -97,7 +113,7 @@ export function createCups(deps) {
     }
     const rt = await deps.ratingsOf(teams.flat().map(e => e.u), '6v6');
     const room = deps.openRoom(c, teams.map(tm => tm.map(e => ({ player: e.u, name: e.name, rating: rt.get(e.u)?.rating ?? 500 }))),
-      { r, i, round: roundName(r, br.rounds.length), teams: [m.a, m.b] });
+      { r, i, round: matchLabel(br, r, i), teams: [m.a, m.b] });
     Object.assign(m, { st: 'play', room: room.code, at: now() });
     log(c.id, again ? '比賽房間不見了（伺服器重開），重開' : '開打', roundName(r, br.rounds.length), letter(m.a) + ' 對 ' + letter(m.b), room.code);
     for (const e of teams.flat()) deps.push(e.u, { k: 'mm-found', ...room.forPlayer(e.u) });
@@ -216,15 +232,17 @@ export function createCups(deps) {
     const cm = came.get(cu.id);
     for (const id of rk.came || []) { const pl = rk.byId.get(id); if (!pl) continue; const tm = side(id) ? m.b : m.a; if (!cm.has(tm)) cm.set(tm, new Set()); cm.get(tm).add(pl); }
     const R = br.rounds.length, final = cu.m.r === R - 1;
+    // 決賽打完：頒獎畫面要的名次＋每隊隊員（報到的人，含假人）；要在存檔前算（存成 done 會清掉名單）
+    const pod = final ? podiumOf(br).map(x => ({ ...x, names: (ents.get(cu.id) || []).filter(e => e.team === x.t && e.checked).map(e => e.name).slice(0, 6) })) : null;
     const saved = await save(c, final ? 'done' : 'playing');
     log(cu.id, '打完', roundName(cu.m.r, R), letter(m.a) + ' 對 ' + letter(m.b), '贏', letter(m.w), JSON.stringify(A));
     pushAll(users(ents.get(cu.id) || []), { k: 'cup', e: 'update', cup: info(c) });
     const res = {};
     for (const [id] of rk.byId) {
       const won = side(id) === win;
-      res[id] = { cup: 1, name: cu.name, round: roundName(cu.m.r, R), won, ...(final ? { place: won ? 1 : 2, title: won ? cu.title : '' } : won ? { next: roundName(cu.m.r + 1, R) } : {}) };
+      res[id] = { cup: 1, name: cu.name, round: matchLabel(br, cu.m.r, cu.m.i), won, ...(final ? { place: won ? 1 : 2, title: won ? cu.title : '' } : won ? { next: roundName(cu.m.r + 1, R) } : {}) };
     }
-    return { list: res, saved, cup: { id: cu.id, name: cu.name } };
+    return { list: res, saved, cup: { id: cu.id, name: cu.name, ...(pod ? { title: cu.title, podium: pod } : {}) } };
   }
 
   return { tick, finish, get list() { return list; }, bracketOf: id => brk.get(id) };

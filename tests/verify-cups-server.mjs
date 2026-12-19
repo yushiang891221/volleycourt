@@ -1,7 +1,8 @@
 // 12-17 辦比賽（server/shared/cup.mjs）：提醒報到、報到截止棄權＋抽籤排賽程（輪空）、開賽每場開房帶人進場、
 //   一場打完贏的隊進下一格、兩場都打完等 1 分鐘開下一場、決賽記冠亞軍（只算有上場的人）、伺服器重開接得下去、存檔失敗下次補存
 import assert from 'node:assert/strict';
-import { createCups, seedOrder, drawBracket, closeSignup, roundName, letter, NEXT_GAP } from '../server/shared/cup.mjs';
+import { createCups, seedOrder, drawBracket, closeSignup, roundName, letter, NEXT_GAP, matchLabel, podiumOf } from '../server/shared/cup.mjs';
+import * as PD from '../js/cup-podium.js';
 
 const MIN = 60e3, T0 = Date.parse('2026-12-20T12:00:00Z');   // 開賽時間
 let clock = 0;
@@ -78,7 +79,7 @@ assert.equal(S.cur()[0].status, 'playing');
 assert.equal(S.rooms.size, 2, '開賽：第一輪只有一場（其他輪空），第二輪兩隊都輪空上來的那場也開');
 const rooms0 = [...S.rooms.entries()];
 const [r1, R1] = rooms0.find(([, R]) => R.m.r === 0);
-assert.equal(R1.m.round, '預賽'); assert.equal(R1.teams[0].length, 4, '只帶有報到的人');
+assert.equal(R1.m.round, '預賽', '第一輪只有一場真的打（其他輪空）：不加第幾場'); assert.equal(R1.teams[0].length, 4, '只帶有報到的人');
 assert.equal(S.pushes.filter(([, m]) => m.k === 'mm-found').length, 16, '兩場 4 隊 16 人收到進場');
 
 // 伺服器重開：記憶清掉、房間不見 → 從 Supabase 的賽程表接回去，重開那兩場
@@ -101,15 +102,28 @@ assert.equal(before, 2, '剛打完不馬上開');
 clock += NEXT_GAP; await S.cups.tick(true);
 assert.equal(S.rooms.size, 3, '等 1 分鐘開下一場');
 // 打完剩下的直到決賽（每隊只有前 3 人進場）
+let finRes = null;
 for (let guard = 0; guard < 10 && S.cups.bracketOf(7); guard++) {
-  for (const [code, R] of S.rooms) { const m = S.cups.bracketOf(7)?.rounds[R.m.r][R.m.i]; if (m && m.st === 'play' && m.room === code) await S.cups.finish(...rkOf(S, code, 1, 3)); }
+  for (const [code, R] of S.rooms) { const m = S.cups.bracketOf(7)?.rounds[R.m.r][R.m.i]; if (m && m.st === 'play' && m.room === code) { const rr = await S.cups.finish(...rkOf(S, code, 1, 3)); if (rr?.cup?.podium) finRes = rr; } }
   clock += NEXT_GAP + 1000; await S.cups.tick(true);
 }
 const fin = S.calls.find(([fn]) => fn === 'cup_finish');
 assert.ok(fin, '決賽打完記冠亞軍');
 const f = fin[1].p_bracket.rounds[2][0];
 assert.ok(f.w >= 0 && f.st === 'done');
-assert.equal(fin[1].p_first.length, 3, '冠軍只算有上場的 3 人'); assert.ok(fin[1].p_second.length >= 3);
+assert.equal(fin[1].p_first.length, 3, '冠軍只算有上場的 3 人');
+{ // 12-20 頒獎畫面：決賽結果帶名次（冠、亞、準決賽輸的兩隊季軍）＋每隊報到的隊員、冠軍稱號
+  const P = finRes.cup.podium; assert.deepEqual(P.map(x => x.p), [1, 2, 3, 3]); assert.equal(P[0].t, f.w); assert.equal(finRes.cup.title, '試辦盃冠軍');
+  assert.ok(P.every(x => x.names.length >= 1 && x.names.length <= 6)); assert.ok(P[0].names.every(n => /^球員/.test(n)));
+  assert.match(Object.values(finRes.list)[0].round, /^決賽$/);
+}
+{ // 「預賽 第 2 場」：同一輪兩場以上才加，輪空不算；大廳 js/cup-podium.js 跟台北算法一樣
+  const b = { rounds: [[{ a: 0, b: 1, st: 'done' }, { a: 2, b: null, st: 'bye' }, { a: 3, b: 4, st: 'wait' }, { a: 5, b: 6, st: 'wait' }], [{}, {}], [{}]] };
+  for (const fn of [matchLabel, PD.matchLabel]) { assert.equal(fn(b, 0, 0), '預賽 第 1 場'); assert.equal(fn(b, 0, 2), '預賽 第 2 場'); assert.equal(fn(b, 0, 3), '預賽 第 3 場'); assert.equal(fn(b, 1, 1), '準決賽 第 2 場'); assert.equal(fn(b, 2, 0), '決賽'); }
+  const b2 = { rounds: [[{ a: 0, b: 1, st: 'done', w: 1 }, { a: 2, b: 3, st: 'done', w: 2, ff: 1 }], [{ a: 1, b: 2, st: 'done', w: 2 }]] };
+  for (const fn of [podiumOf, PD.podiumOf]) assert.deepEqual(fn(b2), [{ p: 1, t: 2 }, { p: 2, t: 1 }, { p: 3, t: 0 }, { p: 3, t: 3 }]);
+  assert.deepEqual(podiumOf({ rounds: [[{ a: 0, b: 1, st: 'play' }]] }), [], '決賽還沒打完沒有名次');
+} assert.ok(fin[1].p_second.length >= 3);
 assert.ok(fin[1].p_first.every((u) => ENT.find((e) => e.u === u).team === f.w), '冠軍名單都是贏的那隊');
 assert.equal(S.cur().length, 0); assert.equal(S.cups.bracketOf(7), undefined, '打完清掉記憶');
 

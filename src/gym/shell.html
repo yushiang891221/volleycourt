@@ -175,6 +175,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
     try {
       const saved = JSON.parse(sessionStorage.getItem('vb.ranked') || 'null'), plan = saved?.plan || {}, n = plan.count || (params.get('mode') === '6v6' ? 6 : 2), mode = n === 6 ? '6v6' : '2v2';
       const cover = $('ranked-loading'); cover.dataset.mode = mode; $('rl-mode-title').textContent = mode === '6v6' ? '6 VS 6' : '2 VS 2';
+      if (plan.cup) { cover.querySelector('.rl-kicker').textContent = String(plan.cup.name || '盃賽').slice(0, 20); $('rl-mode-title').textContent = String(plan.cup.round || '盃賽').slice(0, 16); }   /* 12-20 盃賽：盃名＋「預賽 第 2 場」 */
       const groups = mode === '6v6' ? [$('rl-home-6'), $('rl-away-6')] : [$('rl-home-2'), $('rl-away-2')];
       const me = plan.picks?.indexOf(params.get('me')) ?? -1, myTeam = me >= 0 ? Math.floor(me / n) : 0, teamOrder = [myTeam, 1 - myTeam];
       for (let t = 0; t < 2; t++) { const box = groups[t]; box.replaceChildren(); for (let k = 0; k < n; k++) box.append(playerCard(teamOrder[t] * n + k, k, n, plan)); }

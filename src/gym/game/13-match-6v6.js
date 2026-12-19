@@ -984,6 +984,7 @@ const TUT_COACH = {
       const good = Math.random() < 0.7;
       const target = this.world(good ? 1.3 + Math.random() * 0.5 : 3.4 + Math.random() * 3,
         good ? this.sg * (0.5 + Math.random()) : (Math.random() - 0.5) * 7, 2.1);
+      if (d.ch) this.chHoopMove(target);   // 12-20 挑戰：框照「這球會餵到哪（你在哪裡舉）」擺、框面朝那裡
       send(target, good ? 1.4 : 1.7, 'bump'); return;
     }
     const lane = [-3.25, 0, 3.25][index];
@@ -1044,9 +1045,16 @@ const TUT_COACH = {
     this.drill.awaitingSet = false;
     this.drill.strike = false; this.settled = true; this.next = now + this.drill.delay;
     const ch = this.drill.ch;
-    if (ch && this.drill.mode === 'atk' && ch.state === 'run') {   // 攻擊挑戰：扣倒了、或同一個位置連 3 球沒倒 → 等瓶子倒完再換位置，多給時間跑過去
-      if (ch.score > (ch.scoreFeed ?? 0) || ++ch.miss >= this.CH_ATK_MISS) { ch.miss = 0; ch.repickAt = now + 450; this.next = now + 450 + this.CH_MOVE_GAP; }
+    if (ch && this.drill.mode === 'atk' && ch.state === 'run') {   // 攻擊挑戰：同一個位置連 3 球沒倒 → 換位置，多給時間跑過去（扣倒的在 chKnock 瓶子一倒就排換位置）
+      if (!ch.repickAt && ch.score <= (ch.scoreFeed ?? 0) && ++ch.miss >= this.CH_ATK_MISS) this.chRepick(now, 450);
+      if (ch.readyAt) this.next = Math.max(this.next, ch.readyAt);   // 換位置還沒好＋跑過去的時間 → 下一球等一下
     }
+  },
+  // 12-20 使用者「寶特瓶倒了偶爾不會更新／打倒了一個球舉出來了但是瓶子卻還沒更新」：以前要等這球判完（drillFinish）才看有沒有扣倒，
+  //   球還在飛、或落地後滾過去才撞倒的就被當成沒倒 → 不換位置、下一球照常舉 → 改成瓶子一倒就排換位置（wait 毫秒後，讓人看到倒下），下一球等新位置出來再加跑位時間
+  chRepick(now, wait) {
+    const ch = this.drill.ch; ch.miss = 0; ch.repickAt = now + wait; ch.readyAt = ch.repickAt + this.CH_MOVE_GAP;
+    this.next = Math.max(this.next, ch.readyAt);
   },
   // 12-19 使用者「專項練習改成挑戰模式」：一分鐘內 攻擊＝扣倒寶特瓶（像排球少年）、攔網＝Monster Block、舉球＝舉進籃框、接球＝接起來；分數上排行榜
   //   12-19 使用者「寶特瓶只會一支、一直換位置」：場上只有一支，每一球換位置，扣倒＝1 分
@@ -1064,7 +1072,7 @@ const TUT_COACH = {
     if (!mode || !this.startDrill(mode, '1-high', 3, { noFeeder: true })) return false;
     const d = this.drill, now = performance.now();
     d.delay = this.CH_GAP[mode];
-    d.ch = { kind, score: 0, km: 0, hh: 0, miss: 0, repickAt: 0, scoreFeed: 0, state: 'count', t0: now + this.CH_COUNT, end: now + this.CH_COUNT + this.CH_MS, last: now, paused: false, touched: false, pop: 0, popAt: 0, popP: null };
+    d.ch = { kind, score: 0, km: 0, hh: 0, miss: 0, repickAt: 0, readyAt: 0, scoreFeed: 0, state: 'count', t0: now + this.CH_COUNT, end: now + this.CH_COUNT + this.CH_MS, last: now, paused: false, touched: false, pop: 0, popAt: 0, popP: null };
     this.next = Infinity;
     if (mode === 'atk') { d.clusters = [this.chCluster()]; this.chPickAtk(); }   // 倒數那 3 秒就看得到第一個位置
     if (mode === 'set') this.chHoop();
@@ -1115,6 +1123,7 @@ const TUT_COACH = {
     const local = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -c.g.rotation.y);
     b.fall = { t0: now, dir: local, spin: (Math.random() - 0.5) * 0.8 };
     const d = this.drill, ch = d.ch; ch.score++; ch.pop++; ch.popAt = now + 380; ch.popP = c.g.position.clone();
+    if (d.mode === 'atk' && ch.state === 'run' && !ch.repickAt) this.chRepick(now, 700);   // 12-20 一倒就排換位置（不等這球判完）
     for (const o of c.bottles) if (!o.fall && o.m.position.distanceTo(b.m.position) < 0.2 && Math.random() < 0.4) {
       const nd = o.m.position.clone().sub(b.m.position).setY(0).normalize().lerp(local, 0.5).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), c.g.rotation.y);
       setTimeout(() => { if (this.drill === d) this.chKnock(c, o, nd, performance.now()); }, 70 + Math.random() * 90);
@@ -1201,6 +1210,7 @@ const TUT_COACH = {
     const away = this.world(R.lx, (R.lz + 1) * this.sg);
     g.rotation.y = Math.atan2(away.x - p.x, away.z - p.z);
     g.userData.noPick = true; g.traverse((o) => { o.userData.noPick = true; });
+    this.drill.bag = { A: V(0, R.y, 0), B: V(0, B1 + 0.05, BZ), bot: B1, r0: h, r1: 0.13 };   // 網袋（群組座標）：框中心→球車開口上方，半徑 0.36→0.13、中間鼓 18%（跟畫的網子一樣）
     scene.add(g); this.objects.push(g); this.drill.hoop = g; this.drill.rim = rim;
   },
   // 計分的球：縮小淡出、從場上拿掉（接起來、進框之後馬上換下一顆）
@@ -1208,8 +1218,8 @@ const TUT_COACH = {
   chFeed(now) {
     const d = this.drill, ch = d.ch;
     ch.touched = false; ch.touchAt = 0; ch.prev = null; ch.fade = null; ch.rimY = null;
+    if (d.mode === 'atk' && ch.repickAt) { ch.repickAt = 0; d.atkPick = null; }   // 12-20 保險：該換位置還沒換就要舉了 → 現在就換，不會舉到舊位置
     if (d.mode === 'atk') { ch.scoreFeed = ch.score; if (!d.atkPick) this.chPickAtk(); else this.chAtkPop(); }
-    if (d.mode === 'set') this.chHoopMove();
   },
   // 12-19 使用者「攻擊應該要先提示會舉什麼球（瓶子在對面很前面就不要舉後排）你要先驗證打得到的可行性才能舉那種球」
   //   瓶子先擺好 → 只從「從那個舉球點扣得到瓶子」的球路裡挑 → 一球都扣不到就重擺瓶子 → 拋球前在擊球點跳出球路（例「4 號位」「高球」）
@@ -1270,17 +1280,67 @@ const TUT_COACH = {
     return false;
   },
   // 12-19 使用者「網子要一直不斷地換位置」＋「舉到攻擊手可以打的那個球點」：每一球換到一個攻擊手的擊球點——
-  //   大多是前排（離網 0.8～1.6 m、沿著網子 4 號位到 2 號位都有），四分之一是後排攻擊點（離網 3.3～3.9 m）；離舉球的人 2.5 m 以上；
-  //   框面朝向舉球的人
-  chHoopMove() {
-    const d = this.drill, g = d.hoop; if (!g) return;
-    const [px, pz] = toLocalOf(this.court, walk.x, walk.z); let lx = 0, lz = 0;
-    for (let i = 0; i < 30; i++) {
+  //   大多是前排（離網 0.8～1.6 m、沿著網子 4 號位到 2 號位都有），四分之一是後排攻擊點（離網 3.3～3.9 m）
+  // 12-20 使用者「籃框要面向球會舉過去的位置啊 背對我然後我要怎麼舉進去」「要驗證一下舉球的位置真的可以舉到籃框 剛剛拋了一顆球跟籃框位置完全重疊」：
+  //   at＝這一球餵到哪（你在那裡舉）→ 框離那裡 2.8 m 以上（連球車都不擋路）、框面朝那裡；
+  //   而且先驗證舉得進去：照手動舉球同一套（出手 2.1 m、力道 4.5～10.5 m/s、出手 35～75 度，見 vbManualSetShot），有一種舉法是「球往下掉時經過框中心」才放
+  chHoopMove(at) {
+    const d = this.drill, g = d.hoop; if (!g || !at) return;
+    const [px, pz] = toLocalOf(this.court, at.x, at.z); let lx = 0, lz = 0;
+    for (let i = 0; i < 60; i++) {
       lx = this.sg * (Math.random() < 0.25 ? 3.3 + Math.random() * 0.6 : 0.8 + Math.random() * 0.8); lz = (Math.random() * 2 - 1) * 3.8;
-      if (Math.hypot(lx - px, lz - pz) > 2.5) break;
+      if (Math.hypot(lx - px, lz - pz) > 2.8 && this.chCanSet(Math.hypot(lx - px, lz - pz), this.CH_RIM.y - 2.1)) break;
     }
     const [x, z] = toWorldOf(this.court, lx, lz), [ax, az] = toWorldOf(this.court, lx + (lx - px), lz + (lz - pz));
     g.position.set(x, 0, z); g.rotation.y = Math.atan2(ax - x, az - z); g.updateMatrixWorld(true);
+    d.hoopSpot = { name: '籃框', x, z, y: this.CH_RIM.y, kind: 'set' };
+  },
+  // 水平 dist、高 dh 的框中心：有沒有一個出手角度（35～75 度）用 4.6～10.4 m/s 的力道、球往下掉時剛好經過
+  chCanSet(dist, dh) {
+    for (let a = 35; a <= 75; a += 2.5) { const n = vbManualSetNeed(dist, dh, a * Math.PI / 180); if (n && !n.rising && n.speed >= 4.6 && n.speed <= 10.4) return true; }
+    return false;
+  },
+  // 舉球的瞄準輔助（11-volley-control.js vbManualSetSpots）：挑戰舉球時只瞄籃框，不會被拉去固定的攻擊點
+  chSetSpot() { const d = this.drill; return d?.ch && d.mode === 'set' && d.hoopSpot && d.ch.state !== 'count' ? d.hoopSpot : null; },
+  // 12-20 使用者「如果舉歪要有打到框的效果不會直接穿透網子」：
+  //   黃框（四根管子）：碰到就彈開（彈性 0.55）；網袋：從外面打到彈回來、吸掉大半力道；從框口進去的球留在網袋裡往下掉
+  //   一格切 4 段檢查（球快的時候不會整個穿過去）
+  chHoopHit(ball) {
+    const d = this.drill, ch = d.ch, rim = d.rim, g = d.hoop, bag = d.bag, p = ball.m.position, R = this.CH_RIM, rr = BALL_R + 0.018;
+    const prev = ch.cprev && ch.cprevB === ball ? ch.cprev : p.clone(); ch.cprevB = ball;
+    const C = d.rimW || (d.rimW = [0, 1, 2, 3].map(() => new THREE.Vector3()));
+    const cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let k = 0; k < 4; k++) C[k].set(cs[k][0] * R.half, 0, cs[k][1] * R.half).applyMatrix4(rim.matrixWorld);
+    const bounce = (n, e, keep) => { const vn = ball.v.dot(n); if (vn < 0) ball.v.addScaledVector(n, -(1 + e) * vn); ball.v.multiplyScalar(keep); };
+    const q = new THREE.Vector3(), seg = new THREE.Vector3(), cl = new THREE.Vector3();
+    let qy0 = rim.worldToLocal(prev.clone()).y;
+    for (let s4 = 1; s4 <= 4; s4++) {
+      q.copy(prev).lerp(p, s4 / 4);
+      let hit = false;
+      const rq = rim.worldToLocal(q.clone());
+      if (!ball.inBag && qy0 > 0 && rq.y <= 0 && Math.abs(rq.x) < R.half && Math.abs(rq.z) < R.half) ball.inBag = true;   // 從框口穿進去＝進網袋（先判斷，網子才不會把它彈出去）
+      qy0 = rq.y;
+      for (let k = 0; k < 4 && !hit; k++) {   // 框的管子
+        const a = C[k], b = C[(k + 1) % 4]; seg.subVectors(b, a); const t = clamp(q.clone().sub(a).dot(seg) / seg.lengthSq(), 0, 1); cl.copy(a).addScaledVector(seg, t);
+        const dv = q.clone().sub(cl), L = dv.length(); if (L < rr && L > 1e-4) { const n = dv.multiplyScalar(1 / L); p.copy(cl).addScaledVector(n, rr + 0.002); bounce(n, 0.55, 0.9); hit = true; }
+      }
+      if (!hit) {   // 網袋
+        const l = g.worldToLocal(q.clone()), ax = bag.B.clone().sub(bag.A), t = (l.clone().sub(bag.A)).dot(ax) / ax.lengthSq();
+        const behind = rq.y < 0;
+        if (t > 0 && t < 1 && behind) {
+          const c = bag.A.clone().addScaledVector(ax, t), rv = l.clone().sub(c), ru = rv.clone().sub(ax.clone().multiplyScalar(rv.dot(ax) / ax.lengthSq())), L = ru.length();
+          const r = (bag.r0 + (bag.r1 - bag.r0) * t) * (1 + 0.18 * Math.sin(Math.PI * t));
+          const nW = ru.clone().normalize().applyQuaternion(g.quaternion);
+          if (ball.inBag) {   // 在網袋裡：撞到網子就留在裡面
+            if (L > r - BALL_R && L > 1e-4) { p.copy(g.localToWorld(c.clone().add(ru.multiplyScalar((r - BALL_R) / L)))); bounce(nW.negate(), 0.1, 0.5); hit = true; }
+          } else if (L < r + BALL_R) {   // 從外面打到網子：彈回來
+            p.copy(g.localToWorld(c.clone().add(L > 1e-4 ? ru.multiplyScalar((r + BALL_R + 0.002) / L) : new THREE.Vector3(r + BALL_R, 0, 0)))); bounce(nW, 0.2, 0.6); hit = true;
+          }
+        }
+        if (ball.inBag && l.y < bag.bot + BALL_R) { p.y = g.position.y + bag.bot + BALL_R; if (ball.v.y < 0) ball.v.y = 0; ball.v.multiplyScalar(0.5); hit = true; }   // 掉到球車底
+      }
+      if (hit) break;
+    }
+    ch.cprev = p.clone();
   },
   chEvent(name, data, ball) {
     const d = this.drill, ch = d.ch;
@@ -1306,8 +1366,10 @@ const TUT_COACH = {
     if (ch.state === 'over' && (this.settled || !ball || now - ch.overAt > 2500)) ch.state = 'done';
     if (d.clusters) this.chBottleFrame(now);
     if (ch.repickAt && now >= ch.repickAt) { ch.repickAt = 0; d.atkPick = null; if (ch.state === 'run') this.chPickAtk(); }
+    if (ch.readyAt && now >= ch.readyAt) ch.readyAt = 0;
     if (ch.pop && now >= ch.popAt) { if (typeof vbPop === 'function') vbPop('+' + ch.pop, '', ch.popP.clone().setY(0.6)); ch.pop = 0; }
     if (!ball || ch.state === 'count' || ch.state === 'done') return;
+    if (d.mode === 'set' && d.rim && !(ch.fade && now >= ch.fade.t0)) this.chHoopHit(ball);   // 12-20 打到框彈開、不穿網
     if (ch.fade) {
       if (now < ch.fade.t0) return;   // 還在照飛
       const k = clamp((now - ch.fade.t0) / 260, 0, 1); ball.m.scale.setScalar(Math.max(0.001, 1 - k));
@@ -1317,9 +1379,9 @@ const TUT_COACH = {
     const p = ball.m.position;
     if (d.mode === 'atk' && ch.touched) this.chSweep(ball, now);
     if (d.mode === 'set' && ch.touched && !ball.floorHit) {
-      const R = this.CH_RIM, q = d.rim.worldToLocal(p.clone()), prevY = ch.rimY ?? q.y; ch.rimY = q.y;   /* 框會換位置、而且是立起來的：照框自己的座標算（框面＝y 0，從舉球的人那一面穿過框口才算） */
-      if (prevY > 0 && q.y <= 0 && Math.abs(q.x) < R.half && Math.abs(q.z) < R.half) {
-        ch.score++; if (typeof vbPop === 'function') vbPop('+1', '', p.clone()); this.chFade(ball, now);
+      /* 框會換位置、而且是立起來的：從舉球的人那一面穿過框口＝chHoopHit 標成進網袋（ball.inBag） */
+      if (ball.inBag && !ball.chScored) {
+        ball.chScored = true; ch.score++; if (typeof vbPop === 'function') vbPop('+1', '', p.clone()); ball.inBag = true; this.chFade(ball, now, 700);   // 12-20 進框：掉進網袋 0.7 秒再淡掉
       }
     }
     if (d.mode === 'defense' && ch.touchAt && !ball.floorHit && now - ch.touchAt < 1500) {
