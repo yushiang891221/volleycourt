@@ -1050,7 +1050,7 @@ const TUT_COACH = {
   CH_MS: 60000, CH_COUNT: 3000,
   CH_SETS: [[1, 'high'], [1, 'flat'], [2, 'quick'], [2, 'high3'], [3, 'high'], [3, 'flat'], [4, 'high'], [5, 'high'], [7, 'high']],
   CH_GAP: { atk: 900, block: 600, set: 600, defense: 450 },   // 球結束到下一球（毫秒）：拋球動作另外 0.6 秒
-  CH_RIM: { y: 2.43, half: 0.36, lx: 1.0, lz: 3.55 },          // 籃框：4 號位舉球點再往邊線 25 cm（球掉下來穿過框的地方）
+  CH_RIM: { y: 3.0, half: 0.36, lx: 1.0, lz: 3.3 },           // 籃框：框中心在攻擊手擊球點的高度（vbSpot 舉球點 2.95～3.05 m）；12-19 使用者「網口不會是平的 這樣舉球才可以練習舉到攻擊手可以打的那個球點」
   startChallenge(kind) {
     const mode = { atk: 'atk', block: 'block', set: 'set', recv: 'defense' }[kind];
     if (!mode || !this.startDrill(mode, '1-high', 3, { noFeeder: true })) return false;
@@ -1141,9 +1141,9 @@ const TUT_COACH = {
   },
   // 舉球籃框：12-19 使用者「舉球的網子做錯了要像我貼給你的圖片做成那樣」（球車＋框的照片）
   //   藍色布球車架高在細腳上、外面一副黑色ㄇ字推架（底下兩根橫桿＋輪子、前面一根把手）；黑桿從球車後面升上去，
-  //   頂端夾著黃色方框，方框往舉球的人那邊斜 35 度（框面朝向舉球的人）；白色菱形網從框長長地垂進球車
+  //   頂端夾著黃色方框，框立起來 60 度、框面朝向舉球的人（不是平的：球要送到攻擊手打的那一點才進得去）；白色菱形網從框長長地垂進球車
   //   群組座標：+z＝離舉球的人遠的那邊（桿子在這邊）；框中心在原點正上方 R.y
-  CH_TILT: 0.61,
+  CH_TILT: 1.05,
   chHoop() {
     const R = this.CH_RIM, h = R.half, g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, ...o });
     const blue = M(0x2D55D0, { roughness: 0.85 }), black = M(0x1a1d24, { metalness: 0.4, roughness: 0.4 }), yellow = M(0xFFC21C, { roughness: 0.45 }), alu = M(0xc9ccd2, { metalness: 0.6, roughness: 0.35 });
@@ -1165,7 +1165,7 @@ const TUT_COACH = {
     }
     rod(0.016, V(-FX, 1.02, BZ - BD - 0.06), V(FX, 1.02, BZ - BD - 0.06), black);
     rod(0.014, V(-FX, 0.05, BZ + BD + 0.1), V(FX, 0.05, BZ + BD + 0.1), black);
-    // 框：中心在 R.y，往舉球的人斜（離舉球的人遠的那邊高）
+    // 框：中心在 R.y，立起來 60 度（離舉球的人遠的那邊高），框面朝向舉球的人
     const rim = new THREE.Group(); rim.position.set(0, R.y, 0); rim.rotation.x = -this.CH_TILT; g.add(rim);
     const cs = [V(-h, 0, -h), V(h, 0, -h), V(h, 0, h), V(-h, 0, h)];
     for (let k = 0; k < 4; k++) rod(0.018, cs[k], cs[(k + 1) % 4], yellow, rim);
@@ -1238,11 +1238,16 @@ const TUT_COACH = {
     }
     return false;
   },
-  // 12-19 使用者「網子要一直不斷地換位置」：每一球換一個地方（自己場內離網 0.9～3.5 m、離舉球的人 2.5 m 以上），桿子在離舉球的人遠的那邊
+  // 12-19 使用者「網子要一直不斷地換位置」＋「舉到攻擊手可以打的那個球點」：每一球換到一個攻擊手的擊球點——
+  //   大多是前排（離網 0.8～1.6 m、沿著網子 4 號位到 2 號位都有），四分之一是後排攻擊點（離網 3.3～3.9 m）；離舉球的人 2.5 m 以上；
+  //   框面朝向舉球的人
   chHoopMove() {
     const d = this.drill, g = d.hoop; if (!g) return;
     const [px, pz] = toLocalOf(this.court, walk.x, walk.z); let lx = 0, lz = 0;
-    for (let i = 0; i < 30; i++) { lx = this.sg * (0.9 + Math.random() * 2.6); lz = (Math.random() * 2 - 1) * 3.6; if (Math.hypot(lx - px, lz - pz) > 2.5) break; }
+    for (let i = 0; i < 30; i++) {
+      lx = this.sg * (Math.random() < 0.25 ? 3.3 + Math.random() * 0.6 : 0.8 + Math.random() * 0.8); lz = (Math.random() * 2 - 1) * 3.8;
+      if (Math.hypot(lx - px, lz - pz) > 2.5) break;
+    }
     const [x, z] = toWorldOf(this.court, lx, lz), [ax, az] = toWorldOf(this.court, lx + (lx - px), lz + (lz - pz));
     g.position.set(x, 0, z); g.rotation.y = Math.atan2(ax - x, az - z); g.updateMatrixWorld(true);
   },
@@ -1280,8 +1285,8 @@ const TUT_COACH = {
     const p = ball.m.position;
     if (d.mode === 'atk' && ch.touched) this.chSweep(ball, now);
     if (d.mode === 'set' && ch.touched && !ball.floorHit) {
-      const R = this.CH_RIM, q = d.rim.worldToLocal(p.clone()), prevY = ch.rimY ?? q.y; ch.rimY = q.y;   /* 框會換位置、而且是斜的：照框自己的座標算（框面＝y 0，從框上面穿下去才算） */
-      if (prevY > 0 && q.y <= 0 && ball.v.y < 0 && Math.abs(q.x) < R.half && Math.abs(q.z) < R.half) {
+      const R = this.CH_RIM, q = d.rim.worldToLocal(p.clone()), prevY = ch.rimY ?? q.y; ch.rimY = q.y;   /* 框會換位置、而且是立起來的：照框自己的座標算（框面＝y 0，從舉球的人那一面穿過框口才算） */
+      if (prevY > 0 && q.y <= 0 && Math.abs(q.x) < R.half && Math.abs(q.z) < R.half) {
         ch.score++; if (typeof vbPop === 'function') vbPop('+1', '', p.clone()); this.chFade(ball, now);
       }
     }
