@@ -533,6 +533,33 @@
         .pt-ch.paused .pt-ch-quit { position: fixed; left: 50%; top: calc(42% + 9vh); transform: translateX(-50%); padding: 12px 34px; font-size: 17px; }
         body:has(.pt-ch:not([hidden])) .vb-tut-entry { visibility: hidden; }
         body:has(.pt-menu:not([hidden])) :is(#wk-keys, .sta, #vpad, #joy, #joy-zone, #po-testdock, .vb-tut-progress, #temo, #tview, .tgyro, .rc-fab) { visibility: hidden !important; }
+        /* 12-19 使用者「練習模式進去全部都縮在左下角、右邊全部空白 → 大一點放正中間」：畫面夠高時整組置中、跟著畫面放大（手機照下面的規則） */
+        @media (min-height: 561px) {
+          .pt-menu { align-items: center; justify-content: safe center; gap: 22px; background: radial-gradient(rgba(255,244,223,.07) 1.3px, transparent 1.7px) 0 0 / 11px 11px, radial-gradient(ellipse at 50% 55%, rgba(11,27,58,.78), rgba(11,27,58,.55) 70%, rgba(11,27,58,.4)); }
+          .pt-back { position: absolute; left: 56px; top: 24px; padding: 10px 26px 10px 16px; font-size: 16px !important; }
+          .pt-head { margin-top: 0; text-align: center; }
+          .pt-head .pt-prog { justify-content: center; }
+          .pt-head:has(.pt-min) { justify-content: center; } .pt-head:has(.pt-min) .pt-eye { justify-self: center; }
+          .pt-eye { font-size: 15px; padding: 4px 16px; }
+          .pt-head h2 { font-size: clamp(58px, 5.4vw, 92px); text-shadow: 5px 5px 0 #D8583A, 9px 9px 0 #101723; }
+          .pt-cards { gap: 24px; justify-content: center; }
+          .pt-card { flex-basis: clamp(300px, 24vw, 440px); height: min(56vh, 600px); }
+          .pt-card b { left: 40px; bottom: 58px; font-size: clamp(38px, 3vw, 54px); }
+          .pt-card small { left: 42px; bottom: 24px; font-size: 16px; }
+          .pt-badge { font-size: 24px; }
+          .pt-lessons { grid-template-columns: repeat(3, clamp(270px, 21vw, 380px)); gap: 18px; }
+          .pt-lesson { height: clamp(112px, 14vh, 150px); padding: 0 24px 0 34px; }
+          .pt-lesson b { font-size: clamp(48px, 4vw, 66px); } .pt-lesson span { font-size: clamp(23px, 1.8vw, 30px); }
+          .pt-drills { gap: 18px; justify-content: center; }
+          .pt-drill { flex-basis: clamp(196px, 15vw, 270px); height: clamp(216px, 30vh, 310px); }
+          .pt-drill b { font-size: clamp(24px, 2vw, 32px); bottom: 18px; }
+          .pt-foot { justify-content: center; }
+          .pt-go { padding: 18px 64px 18px 56px; font-size: 26px !important; }
+          .pt-hint { text-align: center; font-size: 17px; }
+          .pt-res { align-items: center; text-align: center; }
+          .pt-res-n b { font-size: clamp(150px, 13vw, 220px); }
+          .pt-board { width: min(640px, 100%); }
+        }
         @media (max-height: 560px) {
           .pt-menu { gap: 8px; padding: max(10px, env(safe-area-inset-top, 0px)) max(22px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(22px, env(safe-area-inset-left, 0px)); font-size: 12px; }
           .pt-back { padding: 6px 16px 6px 11px; font-size: 12px !important; }
