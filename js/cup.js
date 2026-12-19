@@ -41,8 +41,11 @@ function todo(c) {
   if (!me.checked && n >= checkinAt(c) && n < closeAt(c)) return 'checkin';
   return '';
 }
+// 12-19 開賽 5 小時還沒打完＝中斷（台北會取消退費；台北還沒處理到之前畫面先當中斷，不再叫人進等候室）
+const stale = (c) => (c.status === 'drawn' || c.status === 'playing') && now() - t(c, 'starts_at') > 5 * 3600e3;
 function statusText(c) {
   const n = now();
+  if (stale(c)) return '已中斷';
   if (c.status === 'open') return n < t(c, 'signup_until') && n < checkinAt(c) ? '報名中' : n < closeAt(c) ? '報到中' : '抽籤中';
   return { draft: '籌備中', drawn: '已抽籤', playing: '比賽中', done: '已結束', cancelled: '已取消' }[c.status] || '';
 }
@@ -156,9 +159,13 @@ function vsHtml(c, br, mine) {
     return `<button type="button" class="vs-t${tm === mine ? ' me' : ''}${done ? (win ? ' win' : ' lose') : ''}" data-team="${tm}" style="--tc:${tc(tm)}">${win ? '<span class="crown">冠軍</span>' : ''}`
       + `<b>${L(tm)}</b><small>${L(tm)} 隊・${(T.get(tm) || []).length}/${SEAT} 人</small></button>`;
   };
-  const s = f.st === 'play' ? '<span class="live">比賽中</span>' : f.st === 'done' ? `<span>${scoreOf(f, c.best_of)}</span>` : `<span>${hm(t(c, 'starts_at'))} 開打</span>`;
+  const s = f.st === 'play' ? '<span class="live">比賽中</span>' : f.st === 'done' ? '' : `<span>${hm(t(c, 'starts_at'))} 開打</span>`;
+  // 12-19 使用者「沒辦法看最終比分 好幾局又該如何顯示」：打完 → 中間「VS」換成最終比分大字（三局兩勝＝局數 2：1，一局＝分數 25：18），下面每局比分（贏的那邊亮）
+  const big = done ? (f.ff ? '不戰' : scoreOf(f, c.best_of).replace(':', '：')) : 'VS';
+  const sets = done && !f.ff && Array.isArray(f.log) && (c.best_of > 1 || f.log.length > 1)
+    ? `<ol class="vs-sets">${f.log.map((x, k) => `<li><small>第 ${k + 1} 局</small><i class="${x[0] > x[1] ? 'w' : ''}">${x[0]}</i>：<i class="${x[1] > x[0] ? 'w' : ''}">${x[1]}</i></li>`).join('')}</ol>` : '';
   return `<div class="vs"><div class="vs-top"><svg class="cb-tro${done ? '' : ' dim'}" viewBox="0 0 16 16" aria-hidden="true">${IC.tro}</svg>決賽</div>`
-    + `<div class="vs-row">${side(0)}<div class="vs-mid"><b>VS</b>${s}</div>${side(1)}</div></div>`;
+    + `<div class="vs-row">${side(0)}<div class="vs-mid${done ? ' fin' : ''}"><b>${big}</b>${done ? '<span>最終比分</span>' : ''}${s}${sets}</div>${side(1)}</div></div>`;
 }
 
 // ---------- 畫面 ----------
@@ -257,6 +264,8 @@ const CSS = `
 #cup-panel .vs-t .crown { position: absolute; top: 12px; right: 12px; padding: 2px 8px; border-radius: 4px; background: #FFB81C; color: #101723; font-size: 13px; font-weight: 900; }
 #cup-panel .vs-mid { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 #cup-panel .vs-mid b { font: italic 900 44px/1 system-ui, sans-serif; color: #FFB81C; letter-spacing: .04em; text-shadow: 3px 3px 0 #101723; }
+#cup-panel .vs-mid.fin b { font-style: normal; font-variant-numeric: tabular-nums; color: #FFF4DF; } #cup-panel .vs-sets { display: flex; flex-direction: column; gap: 3px; margin: 6px 0 0; padding: 0; list-style: none; }
+#cup-panel .vs-sets li { display: flex; align-items: baseline; gap: 6px; color: #8A93A8; font: 800 15px/1.2 system-ui, sans-serif; font-variant-numeric: tabular-nums; } #cup-panel .vs-sets li small { font-size: 12px; } #cup-panel .vs-sets i { font-style: normal; } #cup-panel .vs-sets i.w { color: #FFB81C; }
 #cup-panel .vs-mid span { color: #C9D3E6; font-size: 15px; font-weight: 900; } #cup-panel .vs-mid span.live { color: #FF6B5C; }
 /* 右邊：隊伍、名單 */
 #cup-panel .cup-side h3 { margin: 0 0 8px; font-size: 15px; color: #A9B6D1; }
@@ -365,7 +374,7 @@ function drawTab() {
 }
 
 // 狀態標籤的顏色
-const ST_COLOR = { 報名中: '#1E9489', 報到中: '#2E86DE', 抽籤中: '#2B57A8', 籌備中: '#7A5BB5', 已抽籤: '#2B57A8', 比賽中: '#E5484D', 已結束: '#4A5878', 已取消: '#3A4560' };
+const ST_COLOR = { 已中斷: '#3A4560', 報名中: '#1E9489', 報到中: '#2E86DE', 抽籤中: '#2B57A8', 籌備中: '#7A5BB5', 已抽籤: '#2B57A8', 比賽中: '#E5484D', 已結束: '#4A5878', 已取消: '#3A4560' };
 // 還有多久（清單、大標用）
 function until(ms) {
   const d = ms - now(); if (d <= 0) return '';
@@ -385,7 +394,7 @@ function cardHtml(c, past) {
     + `<span class="cl-st"><span class="st${c.status === 'playing' ? ' live' : ''}">${st}</span>${sub ? `<small>${sub}</small>` : ''}</span></button>`;
 }
 function listHtml() {
-  const top = '<div class="cl-top"><button type="button" class="b1" data-go="host">辦比賽</button><span>10 等以上・找兩位一起主辦</span></div>';
+  const top = tester ? '<div class="cl-top"><button type="button" class="b1" data-go="host">辦比賽</button><span>目前只開放測試帳號</span></div>' : '';   // 12-19 使用者「目前都先只能給測試帳號開比賽」（資料庫 063 也擋）
   if (!cups.length) return top + '<p class="cup-empty">目前沒有比賽</p>';
   const up = cups.filter(live).sort((a, b) => t(a, 'starts_at') - t(b, 'starts_at')), past = cups.filter((c) => !live(c)).sort((a, b) => t(b, 'starts_at') - t(a, 'starts_at'));
   return top + (up.length ? '<h3 class="cl-sec">即將開打</h3>' + up.map((c) => cardHtml(c)).join('') : '')
@@ -402,6 +411,7 @@ function stateLine(c) {
   if (c.status === 'draft') { const wait = (c.hosts || []).filter((h) => !h.ok).length; return c.host === 'ask' ? '邀你一起主辦' : `籌備中・等 ${wait} 位主辦同意`; }
   if (c.status === 'cancelled') return `已取消${c.why ? '・' + esc(c.why) : ''}`;
   if (c.status === 'done') { const f = br?.rounds?.[br.rounds.length - 1]?.[0]; return f && f.w >= 0 ? `${L(f.w)} 隊奪冠${me && me.team === f.w ? '・恭喜！' : ''}` : '已結束'; }
+  if (stale(c)) return '比賽中斷・系統會取消並退報名費';
   if (c.status === 'drawn' || c.status === 'playing') {
     if (me && br?.out?.includes(me.team)) return `${L(me.team)} 隊報到不足，棄權`;
     if (me && !me.checked) return '你沒有報到';
@@ -420,6 +430,7 @@ function barButtons(c) {
   if (c.status === 'draft' && c.host === 'ask') return [['yes', '同意主辦（付 333 金幣）', 1], ['no', '拒絕', 2]];
   if ((c.host === 'lead' || c.host === 'co') && ['draft', 'open'].includes(c.status) && n < closeAt(c)) out.push(['edit', '編輯', 2], ['quit', armed === 'quit' ? '再按一次：整場取消、全退' : '退出主辦', 2]);
   if (c.status === 'open' && me && n >= checkinAt(c) && n < closeAt(c)) out.push(me.checked ? ['', '已報到', 0] : ['checkin', '報到', 1]);
+  if (stale(c)) return out;   // 12-19 中斷的比賽：不再叫人進等候室／觀眾席
   // 等候室（報到過、隊伍還在比的選手）／觀眾席（其他人）：開賽前 30 分鐘起
   const soon = n >= t(c, 'starts_at') - WAIT_OPEN, player = !!me?.checked && !c.bracket?.out?.includes(me.team) && (c.status !== 'playing' || myAlive(c));
   if (c.status === 'playing' && player) out.push(myPlaying(c) ? ['enter', '回到比賽', 1] : ['wait', '進入等候室', 1]);
@@ -536,6 +547,7 @@ function rosterHtml(c, i) {
   return `<div class="cup-ros" style="--tc:${tc(i)}"><div class="rh"><button type="button" data-ros="x" aria-label="回到隊伍">‹</button><i></i><b>${L(i)} 隊</b><span>${names.length}/${SEAT}</span></div><ol>${rows}</ol>${btn}</div>`;
 }
 function heroSub(c) {
+  if (stale(c)) return '比賽中斷';
   if (c.status === 'playing') return '比賽進行中';
   if (c.status === 'done') return '已結束';
   if (c.status === 'cancelled') return '已取消';

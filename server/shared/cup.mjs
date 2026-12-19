@@ -7,7 +7,7 @@
 // 省流量（12-17 使用者「這感覺會是一個很大的資料量 要盡量壓低」）：平常只讀盃賽清單（不含名單）；附近沒有比賽 5 分鐘讀一次；
 //   名單只在提醒報到、抽籤、開房時讀（cup_server_entries），抽完籤名單就不會變，記在記憶裡
 // 伺服器重開也接得下去：賽程表存在 Supabase，比賽中的房間不在記憶裡就重開那一場（重開本來就只在沒人比賽時做）
-export const CLOSE_MIN = 5, REMIND_MIN = 10, NEXT_GAP = 60e3, LOST_MAX = 90 * 60e3, NO_SHOW = 10 * 60e3;
+export const CLOSE_MIN = 5, REMIND_MIN = 10, NEXT_GAP = 60e3, LOST_MAX = 90 * 60e3, NO_SHOW = 10 * 60e3, STALE = 5 * 3600e3;
 export const letter = i => String.fromCharCode(65 + i);   // 0 → A
 
 // 春高那種籤位：第 1 籤跟最後一籤同一區、前面的籤輪空時剛好分散在整張表（8 籤：1 8 4 5 2 7 3 6）
@@ -107,6 +107,11 @@ export function createCups(deps) {
     cups.set(c.id, c);
     if (dirty.has(c.id)) { if (!(await save(c, dirty.get(c.id)))) return; if (dirty.get(c.id) === 'done') return; }
     // 籌備中（玩家辦的、三位主辦還沒都同意）：到了報到時間還沒湊齊就取消（資料庫那邊會把開辦費退回去）
+    // 12-19 使用者「這場已經結束很久了 這樣是什麼意思」：開房一直失敗（假人當房主那個錯）的盃賽卡在「已抽籤」，6 小時後伺服器清單不再列它 → 永遠停在那裡。
+    //   開賽 5 小時還沒打完（正常最多 16 隊 4 輪也不到 3 小時）＝中斷：取消、報名費全退，面板顯示「已取消・比賽中斷」
+    if ((c.status === 'drawn' || c.status === 'playing') && t - start > STALE) {
+      await deps.rpc('cup_cancel', { p_id: c.id, p_why: '比賽中斷' }); brk.delete(c.id); log(c.id, '取消：開賽 5 小時還沒打完'); return;
+    }
     if (c.status === 'draft') {
       if (t >= start - mins(c.checkin_min)) { await deps.rpc('cup_cancel', { p_id: c.id, p_why: '主辦沒湊齊三人' }); log(c.id, '取消：主辦沒湊齊三人'); }
       return;
@@ -187,7 +192,9 @@ export function createCups(deps) {
     const multi = (d.six || d.bo > 1) && Array.isArray(d.sets), A = multi ? d.sets : d.sc;
     if (!Array.isArray(A) || A.length !== 2 || A[0] === A[1]) return null;
     const win = A[0] > A[1] ? 0 : 1, n = rk.plan.count, side = id => (rk.plan.picks.indexOf(id) < n ? 0 : 1);
-    Object.assign(m, { w: win ? m.b : m.a, st: 'done', end: now(), sets: Array.isArray(d.sets) ? d.sets : undefined, sc: Array.isArray(d.sc) ? d.sc : undefined });
+    // 12-19 使用者「沒辦法看最終比分 好幾局又該如何顯示」：每局比分（setLog，左＝a 隊）也存進賽程表，盃賽面板顯示「2：1」＋每局
+    const sl = Array.isArray(d.setLog) ? d.setLog.filter(x => Array.isArray(x) && x.length === 2 && x.every(v => Number.isInteger(v) && v >= 0 && v < 100)).slice(0, 5) : [];
+    Object.assign(m, { w: win ? m.b : m.a, st: 'done', end: now(), sets: Array.isArray(d.sets) ? d.sets : undefined, sc: Array.isArray(d.sc) ? d.sc : undefined, ...(sl.length ? { log: sl } : {}) });
     advance(br);
     if (!came.has(cu.id)) came.set(cu.id, new Map());
     const cm = came.get(cu.id);

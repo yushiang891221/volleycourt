@@ -202,5 +202,23 @@ assert.deepEqual(S8.calls.find(([fn]) => fn === 'cup_cancel')[1], { p_id: 7, p_w
   assert.equal(SG.cur().length, 0);
 }
 
+// ---- 12-19 每局比分存進賽程表（面板顯示 2：1＋每局）；開賽 5 小時還沒打完＝中斷取消 ----
+{
+  const SL = setup(() => [mkCup({ id: 10, min_humans: 1, best_of: 3, entries: [entry(1, 0), entry(2, 1)] })]);
+  clock = T0 - 5 * MIN; await SL.cups.tick(true);
+  clock = T0 + 1000; await SL.cups.tick(true);
+  const [code] = [...SL.rooms.keys()], args = rkOf(SL, code, 0);
+  args[2] = { ...args[2], setLog: [[25, 20], [18, 25], [15, 12], 'x', [1, 2, 3]] };
+  await SL.cups.finish(...args);
+  const fm = SL.calls.filter(([fn]) => fn === 'cup_finish').pop()[1].p_bracket.rounds[0][0];
+  assert.deepEqual(fm.log, [[25, 20], [18, 25], [15, 12]], '每局比分存進賽程表（壞的丟掉）');
+  const SS = setup(() => [mkCup({ id: 11, min_humans: 1, entries: [entry(1, 0), entry(2, 1)] })]);
+  clock = T0 - 5 * MIN; await SS.cups.tick(true);
+  clock = T0 + 1000; SS.deps.openRoom = () => { throw new Error('開房壞了'); }; await SS.cups.tick(true);
+  clock = T0 + 4 * 3600e3; await SS.cups.tick(true); assert.ok(!SS.calls.some(([fn]) => fn === 'cup_cancel'), '4 小時還不取消');
+  clock = T0 + 5 * 3600e3 + 1000; await SS.cups.tick(true);
+  assert.deepEqual(SS.calls.find(([fn]) => fn === 'cup_cancel')?.[1], { p_id: 11, p_why: '比賽中斷' }, '開賽 5 小時還沒打完：取消退費');
+}
+
 console.log('PASS 盃賽伺服器（假人）：報到算人數、不進房間、不送通知、假人對假人直接判');
 console.log('PASS 盃賽伺服器：提醒報到、棄權、抽籤輪空、一輪一輪開房、贏的進下一格、等 1 分鐘、決賽冠亞軍只算有上場的、重開接回、補存、兩隊都沒來不打、主辦沒湊齊取消、平常不讀名單');

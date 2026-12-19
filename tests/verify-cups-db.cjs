@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { makeDb } = require('./supabase-db.cjs');
 (async () => {
   const db = await makeDb(); if (!db) { console.log('SKIP 沒有 PGlite（cd server && npm install）'); return; }
+  await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/059_cup_testers.sql'), 'utf8'));   // 12-19：makeDb 已跑到 063（只給測試帳號辦）→ 先換回 059 的辦比賽規則測一般玩家，最後 063 那段再換回來
   await db.exec('grant usage on schema public to service_role');
   const srv = async (sql, params) => { await db.exec('begin; set local role service_role;'); try { const r = await db.query(sql, params); await db.exec('commit'); return r.rows; } catch (e) { await db.exec('rollback'); throw e; } };
   const P = [];
@@ -243,6 +244,22 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
     await assert.rejects(db.as(F, 'select * from public.cup_fakes'), /permission denied/, '假人表不能直接讀寫');
     await db.query("update public.cups set starts_at = now() + interval '4 minutes' where id = $1", [c.id]);
     await assert.rejects(fk(F, 3, 1), /checkin over/, '報到截止後不能改');
+  }
+
+  { // 063 目前只有測試帳號可以辦比賽＋卡住超過 6 小時的盃賽取消退費
+    const G = await db.player('一般高手', { exp: 999999, coins: 5000 }), T2 = await db.player('測試員二', { exp: 0, coins: 0 });
+    await db.query('insert into public.cup_testers(user_id) values ($1)', [T2]);
+    const host = (u, p) => db.as(u, 'select public.cup_host($1::jsonb) as v', [JSON.stringify(p)]).then((r) => r[0].v);
+    const old = (await host(T2, { name: '卡住盃', starts_at: inMin(60), max_teams: 2, min_humans: 1, fee: 100, co: [] }));
+    await db.as(G, 'select public.cup_join($1, 0)', [old.id]);
+    const c0 = Number((await db.query('select coins from public.player_progress where user_id = $1', [G])).rows[0].coins);
+    await db.query("update public.cups set status = 'drawn', starts_at = now() - interval '7 hours' where id = $1", [old.id]);
+    for (let k = 0; k < 2; k++) await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/063_cup_testers_only.sql'), 'utf8'));   // 可以重貼
+    await assert.rejects(host(G, { name: '一般人辦', starts_at: inMin(60), co: ['主辦甲', '主辦乙'] }), /testers only/, '一般玩家不能辦');
+    assert.equal((await host(T2, { name: '測試員辦', starts_at: inMin(30), co: [] })).status, 'open', '測試員照常');
+    const st = (await db.query('select status, why from public.cups where id = $1', [old.id])).rows[0];
+    assert.deepEqual([st.status, st.why], ['cancelled', '比賽中斷'], '卡住超過 6 小時：取消');
+    assert.equal(Number((await db.query('select coins from public.player_progress where user_id = $1', [G])).rows[0].coins), c0 + 100, '報名費退回');
   }
 
   console.log('PASS 辦比賽資料表：開賽、加入／換隊／一隊 6 人、報到時間、賽程表、結果只記一次、冠軍稱號＋獎盃、只有伺服器能寫、三位主辦、開辦費、報名費、退費、分錢');
