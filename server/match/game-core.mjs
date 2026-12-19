@@ -3383,34 +3383,61 @@ export function createGameCore(S = {}) {
       }
       ch.prev = cur.clone();
     },
-    // 舉球籃框（照球車＋框的樣子：藍色球車、黑桿、黃色方框、白網）
+    // 舉球籃框：12-19 使用者「舉球的網子做錯了要像我貼給你的圖片做成那樣」（球車＋框的照片）
+    //   藍色布球車架高在細腳上、外面一副黑色ㄇ字推架（底下兩根橫桿＋輪子、前面一根把手）；黑桿從球車後面升上去，
+    //   頂端夾著黃色方框，方框往舉球的人那邊斜 35 度（框面朝向舉球的人）；白色菱形網從框長長地垂進球車
+    //   群組座標：+z＝離舉球的人遠的那邊（桿子在這邊）；框中心在原點正上方 R.y
+    CH_TILT: 0.61,
     chHoop() {
-      const R = this.CH_RIM, g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, ...o });
-      const blue = M(0x2D55D0), black = M(0x1a1d24, { metalness: 0.4 }), yellow = M(0xFFB81C), grey = M(0xb8bcc4, { metalness: 0.5 });
-      const box = (w, h, dd, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-      const back = R.half + 0.06;                                   // 桿子在框的後面（離舉球員遠的那邊）
-      box(0.62, 0.5, 0.5, blue, 0, 0.45, back);
-      for (const sx of [-0.27, 0.27]) for (const sz of [-0.2, 0.2]) box(0.025, 0.2, 0.025, grey, sx, 0.1, back + sz);
-      box(0.04, R.y - 0.7, 0.04, black, 0, 0.7 + (R.y - 0.7) / 2, back + 0.02);
-      box(0.03, 0.03, 0.08, black, 0, R.y, back - 0.02);
-      const h = R.half;
-      box(h * 2 + 0.035, 0.035, 0.035, yellow, 0, R.y, -h); box(h * 2 + 0.035, 0.035, 0.035, yellow, 0, R.y, h);
-      box(0.035, 0.035, h * 2, yellow, -h, R.y, 0); box(0.035, 0.035, h * 2, yellow, h, R.y, 0);
-      const pts = [], top = [], bot = [], N = 16;
-      for (let i = 0; i < N; i++) {
-        const u = i / N * 4, side = Math.floor(u), f = u - side, c = [[-h, -h], [h, -h], [h, h], [-h, h]], a = c[side], b2 = c[(side + 1) % 4];
-        top.push(new THREE.Vector3(a[0] + (b2[0] - a[0]) * f, R.y, a[1] + (b2[1] - a[1]) * f));
-        bot.push(new THREE.Vector3(top[i].x * 0.25, 0.75, back * 0.7 + top[i].z * 0.25));
+      const R = this.CH_RIM, h = R.half, g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, ...o });
+      const blue = M(0x2D55D0, { roughness: 0.85 }), black = M(0x1a1d24, { metalness: 0.4, roughness: 0.4 }), yellow = M(0xFFC21C, { roughness: 0.45 }), alu = M(0xc9ccd2, { metalness: 0.6, roughness: 0.35 });
+      const box = (w, hh, dd, mat, x, y, z, to = g) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, dd), mat); m.position.set(x, y, z); m.castShadow = true; to.add(m); return m; };
+      const rod = (r, a, b, mat, to = g) => { const v = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, v.length(), 10), mat); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); m.castShadow = true; to.add(m); return m; };
+      const V = (x, y, z) => new THREE.Vector3(x, y, z);
+      // 球車：布箱 0.6×0.5（高 0.45～0.95 m），開口朝上
+      const BW = 0.3, BD = 0.25, BZ = 0.06, B0 = 0.45, B1 = 0.95;
+      box(BW * 2, 0.012, BD * 2, blue, 0, B0, BZ);
+      box(BW * 2, B1 - B0, 0.012, blue, 0, (B0 + B1) / 2, BZ - BD); box(BW * 2, B1 - B0, 0.012, blue, 0, (B0 + B1) / 2, BZ + BD);
+      box(0.012, B1 - B0, BD * 2, blue, -BW, (B0 + B1) / 2, BZ); box(0.012, B1 - B0, BD * 2, blue, BW, (B0 + B1) / 2, BZ);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) rod(0.012, V(sx * (BW - 0.03), 0.05, BZ + sz * (BD - 0.03)), V(sx * (BW - 0.03), B0, BZ + sz * (BD - 0.03)), alu);
+      // 黑色推架：兩邊底下各一根橫桿（前後各一顆輪子）、前面兩根立柱接一根把手
+      const FX = BW + 0.06;
+      for (const sx of [-1, 1]) {
+        rod(0.016, V(sx * FX, 0.05, BZ - BD - 0.12), V(sx * FX, 0.05, BZ + BD + 0.1), black);
+        rod(0.016, V(sx * FX, 0.05, BZ - BD - 0.06), V(sx * FX, 1.02, BZ - BD - 0.06), black);
+        for (const z of [BZ - BD - 0.1, BZ + BD + 0.08]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 12), black); w.rotation.z = Math.PI / 2; w.position.set(sx * FX, 0.035, z); g.add(w); }
       }
-      for (let i = 0; i < N; i++) { pts.push(top[i], bot[i]); pts.push(top[i], bot[(i + 1) % N]); }
-      for (const k of [0.33, 0.66]) for (let i = 0; i < N; i++) { const a = top[i].clone().lerp(bot[i], k), b2 = top[(i + 1) % N].clone().lerp(bot[(i + 1) % N], k); pts.push(a, b2); }
-      g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })));
+      rod(0.016, V(-FX, 1.02, BZ - BD - 0.06), V(FX, 1.02, BZ - BD - 0.06), black);
+      rod(0.014, V(-FX, 0.05, BZ + BD + 0.1), V(FX, 0.05, BZ + BD + 0.1), black);
+      // 框：中心在 R.y，往舉球的人斜（離舉球的人遠的那邊高）
+      const rim = new THREE.Group(); rim.position.set(0, R.y, 0); rim.rotation.x = -this.CH_TILT; g.add(rim);
+      const cs = [V(-h, 0, -h), V(h, 0, -h), V(h, 0, h), V(-h, 0, h)];
+      for (let k = 0; k < 4; k++) rod(0.018, cs[k], cs[(k + 1) % 4], yellow, rim);
+      for (let k = 0; k < 4; k++) for (let f = 0.2; f < 0.9; f += 0.3) { const kn = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), M(0xffffff)); kn.position.copy(cs[k]).lerp(cs[(k + 1) % 4], f); rim.add(kn); }   // 網子綁在框上的白色結
+      rim.updateMatrix();
+      // 桿子：球車後面升到框後緣的夾具
+      const clamp0 = V(0, 0, h).applyMatrix4(rim.matrix), poleZ = BZ + BD + 0.02;
+      rod(0.02, V(0, B1 - 0.1, poleZ), V(0, clamp0.y + 0.05, poleZ), black);
+      box(0.07, 0.07, Math.max(0.04, poleZ - clamp0.z + 0.04), black, 0, clamp0.y, (poleZ + clamp0.z) / 2);
+      rod(0.012, V(0, B1, poleZ), V(0, B1 + 0.18, poleZ - 0.08), black); rod(0.012, V(0, B1, poleZ - 0.12), V(0, B1 + 0.18, poleZ - 0.08), black);   // 桿子底部的三角撐
+      // 網子：框邊 16 點 → 球車開口上方一圈小口（高 1.0 m），菱形格子、中間稍微鼓
+      const N = 16, L = 9, top = [], bot = [];
+      for (let i = 0; i < N; i++) {
+        const u = i / N * 4, sd = Math.floor(u), f = u - sd;
+        top.push(cs[sd].clone().lerp(cs[(sd + 1) % 4], f).applyMatrix4(rim.matrix));
+        const a = (i + 0.5) / N * Math.PI * 2; bot.push(V(Math.cos(a) * 0.13, B1 + 0.05, BZ + Math.sin(a) * 0.11));
+      }
+      const at = (i, k) => { const t = k / L, q = top[i % N].clone().lerp(bot[i % N], t), c = V(0, q.y, BZ * t); return q.add(q.clone().sub(c).setY(0).multiplyScalar(0.18 * Math.sin(Math.PI * t))); };
+      const pts = [];
+      for (let k = 0; k < L; k++) for (let i = 0; i < N; i++) { const p = at(i, k); pts.push(p, at(i + 1, k + 1)); pts.push(p, at(i + N - 1, k + 1)); }
+      const net = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }));
+      g.add(net);
       const p = this.world(R.lx, R.lz * this.sg);
       g.position.set(p.x, 0, p.z);
-      const away = this.world(R.lx, (R.lz + 1) * this.sg);         // 框的 +z＝往邊線（離舉球員遠）
+      const away = this.world(R.lx, (R.lz + 1) * this.sg);
       g.rotation.y = Math.atan2(away.x - p.x, away.z - p.z);
       g.userData.noPick = true; g.traverse((o) => { o.userData.noPick = true; });
-      scene.add(g); this.objects.push(g); this.drill.hoop = g;
+      scene.add(g); this.objects.push(g); this.drill.hoop = g; this.drill.rim = rim;
     },
     // 計分的球：縮小淡出、從場上拿掉（接起來、進框之後馬上換下一顆）
     chFade(ball, now, wait = 0) { this.drill.ch.fade = { ball, t0: now + wait }; },   // wait：先讓球照飛多久（毫秒）再淡掉
@@ -3497,8 +3524,8 @@ export function createGameCore(S = {}) {
       const p = ball.m.position;
       if (d.mode === 'atk' && ch.touched) this.chSweep(ball, now);
       if (d.mode === 'set' && ch.touched && !ball.floorHit) {
-        const R = this.CH_RIM, q = d.hoop.worldToLocal(p.clone()), prevY = ch.rimY ?? p.y; ch.rimY = p.y;   /* 框會換位置、轉方向：照框自己的座標算 */
-        if (prevY > R.y && p.y <= R.y && ball.v.y < 0 && Math.abs(q.x) < R.half && Math.abs(q.z) < R.half) {
+        const R = this.CH_RIM, q = d.rim.worldToLocal(p.clone()), prevY = ch.rimY ?? q.y; ch.rimY = q.y;   /* 框會換位置、而且是斜的：照框自己的座標算（框面＝y 0，從框上面穿下去才算） */
+        if (prevY > 0 && q.y <= 0 && ball.v.y < 0 && Math.abs(q.x) < R.half && Math.abs(q.z) < R.half) {
           ch.score++; if (typeof vbPop === 'function') vbPop('+1', '', p.clone()); this.chFade(ball, now);
         }
       }
