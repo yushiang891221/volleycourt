@@ -73,6 +73,7 @@ export function realCull(cam, h = 0, lodOk = false) {
   cam.updateMatrixWorld(); RC_M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); RC_F.setFromProjectionMatrix(RC_M);
   for (const [r, at] of RC_ALL) {
     if (!r.visible || !r.parent) continue;
+    if (r.parent.userData.warm) continue;   /* 12-19 開局卡頓：預先準備的人藏在地板下「真的畫幾格」（模型才會送進顯示卡），不能當畫面外的人省掉 */
     if (at >= 0) RC_ALL.set(r, -1);   // 上場過（之後被拿掉就可以清掉）
     const e = r.matrixWorld.elements; RC_S.center.set(e[12], e[13] + 1, e[14]); RC_S.radius = 3;
     if (!RC_F.intersectsSphere(RC_S)) { r.visible = false; RC_HID.push(r); continue; }
