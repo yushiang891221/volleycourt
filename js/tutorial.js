@@ -161,12 +161,12 @@
       menu.hidden = !['menu','lessons','setup'].includes(phase);
       panel.hidden = !['running', 'success', 'complete', 'drill'].includes(phase);
       // 12-19 練習面板改版（使用者「網頁感太重」）：背景球館不暗掉、剪影大圖卡、斜切色塊，跟大廳同一套
-      const pic = n => `--pic:url('assets/img/touch/${n}.webp')`;
+      const pic = n => `--pic:url('assets/img/practice/${n}.webp')`;   // 12-19 使用者「剪影不好看」→ 遊戲角色實拍（電腦對打時碰球那一格的特寫）
       const back = (act, t) => `<button type="button" class="pt-back" data-action="${act}"><i></i>${t}</button>`;
       const ptHead = (eye, t, extra = '') => `<header class="pt-head"><span class="pt-eye">${eye}</span><h2>${t}</h2>${extra}</header>`;
       const paint = (view, html) => { menu.dataset.view = view; if (html !== menuMarkup) { menu.innerHTML = html; menuMarkup = html; } };
       if (phase === 'setup') {
-        const DPIC = { atk: 'spike', set: 'set', block: 'block', defense: 'bump' };
+        const DPIC = { atk: 'atk', set: 'set', block: 'block', defense: 'def' };
         paint('setup', back('open', '練習模式') + ptHead('DRILL', '專項練習')
           + '<div class="pt-drills">' + Object.entries(drills).map(([id, label]) => `<button type="button" class="pt-drill" data-drill="${id}" aria-pressed="${id === drill}" style="${pic(DPIC[id])}"><span class="pt-pic"></span><b>${label}</b></button>`).join('') + '</div>'
           + `<p class="pt-hint">${drillHints[drill]}</p>`
@@ -194,9 +194,9 @@
         const card = (act, tone, img, t, sub, badge = '') => `<button type="button" class="pt-card pt-${tone}" data-action="${act}" style="${pic(img)}"><span class="pt-pic"></span>${badge}<b>${t}</b><small>${sub}</small></button>`;
         paint('menu', back('exit', '回大廳') + ptHead('PRACTICE', '練習模式')
           + '<div class="pt-cards">'
-          + card('lessons', 'clay', 'bump', '新手教學', '六段基本操作', `<em class="pt-badge">${doneCount}/${sections.length}</em>`)
-          + card('free', 'teal', 'jump', '自由練習', '自己發球、陪練舉球、對碰')
-          + card('setup', 'blue', 'spike', '專項練習', '電腦重複餵球，專練一個動作')
+          + card('lessons', 'clay', 'tut', '新手教學', '六段基本操作', `<em class="pt-badge">${doneCount}/${sections.length}</em>`)
+          + card('free', 'teal', 'free', '自由練習', '自己發球、陪練舉球、對碰')
+          + card('setup', 'blue', 'drill', '專項練習', '電腦重複餵球，專練一個動作')
           + '</div>');
         return;
       }
@@ -391,8 +391,10 @@
         .pt-head h2 { margin: 6px 0 0; font: 900 58px/1.05 'Noto Sans TC', sans-serif; letter-spacing: .04em; text-shadow: 4px 4px 0 #D8583A, 7px 7px 0 #101723; }
         .pt-card, .pt-drill { position: relative; overflow: hidden; text-align: left; background: radial-gradient(rgba(255,244,223,.13) 1.4px, transparent 1.8px) 0 0 / 12px 12px, var(--bg, rgba(16,23,35,.75)); transition: transform .15s, filter .15s; }
         .pt-card::before, .pt-drill::before { content: ''; position: absolute; z-index: 2; inset: 0; border: 4px solid #FFB81C; clip-path: inherit; opacity: 0; transition: opacity .15s; pointer-events: none; }
-        .pt-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(16,23,35,0) 45%, rgba(16,23,35,.72)); }
-        .pt-pic { position: absolute; right: -8%; top: 3%; width: 92%; aspect-ratio: 1; background: var(--pic) center / contain no-repeat; filter: drop-shadow(6px 6px 0 rgba(16,23,35,.35)); }
+        .pt-card::after, .pt-drill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(16,23,35,0) 40%, rgba(16,23,35,.9)); box-shadow: inset 0 -6px 0 var(--tone, #FFB81C); }
+        .pt-clay { --tone: #D8583A; } .pt-teal { --tone: #1E9489; } .pt-blue { --tone: #2D55D0; }
+        .pt-pic { position: absolute; inset: 0; background: var(--pic) center / cover no-repeat; transition: transform .25s; }
+        .pt-card:hover .pt-pic, .pt-drill:hover .pt-pic { transform: scale(1.05); }
         .pt-cards { display: flex; gap: 18px; }
         .pt-card { flex: 0 0 300px; height: min(46vh, 400px); clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
         .pt-clay { --bg: linear-gradient(160deg, #E36C48, #B4402A); }
@@ -421,11 +423,11 @@
         .pt-link { background: none; font-size: 13px !important; opacity: .7; text-decoration: underline; }
         .pt-drills { display: flex; gap: 14px; }
         .pt-drill { flex: 0 0 170px; height: 188px; clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%); }
-        .pt-drill .pt-pic { right: auto; left: 10%; top: 4%; width: 80%; opacity: .55; }
+        .pt-drill .pt-pic { filter: grayscale(.7) brightness(.7); }
         .pt-drill b { position: absolute; z-index: 1; left: 0; right: 0; bottom: 12px; text-align: center; font: 900 24px/1 'Noto Sans TC', sans-serif; text-shadow: 2px 2px 0 #101723; }
-        .pt-drill:hover .pt-pic { opacity: .8; }
+        .pt-drill:hover .pt-pic { filter: grayscale(.3) brightness(.85); }
         .pt-drill[aria-pressed=true] { --bg: linear-gradient(160deg, #2D55D0, #152C80); }
-        .pt-drill[aria-pressed=true] .pt-pic { opacity: 1; }
+        .pt-drill[aria-pressed=true] .pt-pic { filter: none; }
         .pt-hint { margin: 0; max-width: 760px; font-size: 15px; color: rgba(255,244,223,.86); text-shadow: 0 1px 3px #0009; }
         .pt-row { display: flex; align-items: center; gap: 16px; }
         .pt-lab { flex: none; min-width: 80px; font-weight: 900; font-size: 15px; color: #FFB81C; text-shadow: 0 1px 3px #0009; }
@@ -461,7 +463,6 @@
           .pt-drills { gap: 8px; }
           .pt-drill { flex: 0 0 104px; height: 96px; }
           .pt-drill b { bottom: 6px; font-size: 16px; }
-          .pt-drill .pt-pic { left: 18%; top: 0; width: 64%; }
           .pt-hint { font-size: 11px; }
           .pt-row { gap: 10px; } .pt-lab { min-width: 56px; font-size: 12px; }
           .pt-sets { gap: 5px; } .pt-sets button { padding: 4px 11px 4px 8px; gap: 5px; font-size: 11px !important; } .pt-sets b { font-size: 13px; }
