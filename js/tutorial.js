@@ -66,7 +66,7 @@
     function showCue(text,ic,ms=2600,ok=false){
       if(!cue)return; clearTimeout(cueTimer);
       cue.className='vb-tut-cue on'+(ok?' ok':'');
-      cue.innerHTML=(ic?'<i style="background-image:url(assets/img/touch/'+ic+'.webp)"></i>':'')+'<b>'+escape(text).split('|').join('<br>')+'</b>';
+      cue.innerHTML=(ic?'<i style="background-image:url(assets/img/touch/'+ic+'.svg)"></i>':'')+'<b>'+escape(text).split('|').join('<br>')+'</b>';
       cueTimer=setTimeout(()=>{cue.className='vb-tut-cue';},ms);
     }
     const route=()=>routes[step]?.[Math.min(routes[step].length-1,reps)];
