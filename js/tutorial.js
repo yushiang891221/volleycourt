@@ -492,7 +492,7 @@
         .pt-min small { margin-left: 3px; font: 900 14px 'Noto Sans TC', sans-serif; }
         .pt-board { width: min(520px, 100%); background: rgba(16,23,35,.72); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); padding: 10px 26px 12px 22px; box-sizing: border-box; }
         /* 12-20 使用者「專項排行榜不要放在中間下面／放在左右就可以顯示完整的」：挑戰選單、挑戰結果改成兩欄——左邊卡片／成績＋按鈕，右邊排行榜一整欄（前 10 名＋自己） */
-        .pt-menu[data-view="setup"], .pt-menu[data-view="result"] { display: grid !important; grid-template-columns: minmax(0, 1fr) clamp(230px, 27vw, 380px); column-gap: clamp(14px, 3vw, 48px); align-items: center; }
+        .pt-menu[data-view="setup"]:not([hidden]), .pt-menu[data-view="result"]:not([hidden]) { display: grid !important; grid-template-columns: minmax(0, 1fr) clamp(230px, 27vw, 380px); column-gap: clamp(14px, 3vw, 48px); align-items: center; }
         .pt-chmain { display: flex; flex-direction: column; align-items: inherit; gap: inherit; min-width: 0; }
         .pt-menu[data-view="setup"] .pt-board, .pt-menu[data-view="result"] .pt-board { width: auto !important; align-self: center; max-height: calc(100% - 64px); overflow-y: auto; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); padding-top: 12px; padding-bottom: 14px; }
         .pt-chmain > .pt-back { align-self: flex-start; }
