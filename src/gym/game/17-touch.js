@@ -10,6 +10,13 @@
 //     地板上的落點圈跟著動。手機沒有感應器（或沒允許）時，退回「按住扣拖曳」瞄準。手機預設第三人稱（tpActive）
 //   平常（沒按扣）也能轉手機看四周：左右轉＝轉頭、上下傾＝抬頭低頭，跟右半邊手指拖曳一起用；設定「遊戲」頁可關（gyroLook）
 const TOUCH = { on: false, aim: null, mark: null, press: null };
+// 12-20 玩家回報「一直斷觸、按了也不會反應」，錯誤紀錄看不到 → 打完跟「比賽順暢度」一起送按鍵次數（只送不是 0 的）：
+//   spike/set/bump/block/jump＝各按幾次、joy＝搖桿按下、cancel/jcancel＝按鍵／搖桿被系統中斷、lost＝手指追蹤被搶走、stale＝上一次放開沒收到、
+//   slide＝滑到別顆換鍵、down＝倒地撲救中按、busy＝起跳中又按跳／攔、off＝現在不能按、late＝按下去超過 0.2 秒才處理到、lateMax＝最久幾 ms
+let TB_STAT = {};
+const tbAdd = (k) => { TB_STAT[k] = (TB_STAT[k] || 0) + 1; };
+function tbLate(e) { const d = e.timeStamp > 0 ? performance.now() - e.timeStamp : 0; if (d > 200 && d < 60000) { tbAdd('late'); TB_STAT.lateMax = Math.max(TB_STAT.lateMax || 0, Math.round(d)); } }
+globalThis.vbTouchStat = () => { const s = TB_STAT; TB_STAT = {}; return Object.keys(s).length ? s : null; };
 const GYRO = { ok: 0, on: false, t: 0, perm: 'ok', noHide: false, sy: 0, sp: 0, bx: 0, by: 0, still: 0, tap: 0 };   // bx／by＝感應器本身的偏差（手機放著不動時慢慢學）；tap＝最後一次按螢幕   // ok＝最後一次收到感應器資料的時間；sy／sp＝平滑過的轉動速度（平常轉視角用）
 function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 度）＋視角（決定深淺：沒拖＝中等、往上＝長、往下＝釘）
   const down = clamp(0.3 + dy / 120, 0, 1);
@@ -131,16 +138,16 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const joyStart = (e) => {
     /* 12-10 手機回報「按鍵當掉」：多指同時按時手機會漏掉搖桿的「放開」，jid 一直留著、之後搖桿再也推不動。
        搖桿只會有一根手指：又被按下＝上一根早就放開了，先收尾再重新開始（按鍵 12-05 已經這樣修過） */
-    if (jid != null && e.pointerId !== jid) joyEnd({ pointerId: jid });
+    if (jid != null && e.pointerId !== jid) { tbAdd('stale'); joyEnd({ pointerId: jid }); }
     if (jid != null || !walk.on || walk.paused) return;
-    e.preventDefault(); e.stopPropagation(); jid = e.pointerId; try { e.currentTarget.setPointerCapture(jid); } catch (er) { /* ignore */ }
+    e.preventDefault(); e.stopPropagation(); jid = e.pointerId; tbAdd('joy'); tbLate(e); try { e.currentTarget.setPointerCapture(jid); } catch (er) { /* ignore */ }
     const box = joy.offsetParent ? joy.offsetParent.getBoundingClientRect() : { left: 0, top: 0 }, R = joy.offsetWidth / 2;
     joy.style.left = (e.clientX - box.left - R) + 'px'; joy.style.top = (e.clientY - box.top - R) + 'px'; joy.style.bottom = 'auto';
     jc = [e.clientX, e.clientY]; joy.classList.add('live'); joySet(e);
   };
   const joyMove = (e) => { if (e.pointerId === jid) joySet(e); };
   const joyEnd = (e) => {
-    if (e.pointerId !== jid) return; jid = null; jc = null; walk.joy = { x: 0, y: 0 }; walk.joyRun = false;
+    if (e.pointerId !== jid) return; if (e.isTrusted && e.type === 'pointercancel') tbAdd('jcancel'); jid = null; jc = null; walk.joy = { x: 0, y: 0 }; walk.joyRun = false;
     joy.classList.remove('run', 'lock', 'live'); knob.style.transform = ''; tag.textContent = '左半邊按住＝移動'; joy.style.left = joy.style.top = joy.style.bottom = '';
   };
   for (const el of [zone, joy]) { el.addEventListener('pointerdown', joyStart); el.addEventListener('pointermove', joyMove); el.addEventListener('pointerup', joyEnd); el.addEventListener('pointercancel', joyEnd); el.addEventListener('lostpointercapture', joyEnd); }
@@ -253,8 +260,10 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       e.preventDefault(); e.stopPropagation();
       /* 12-05 手機回報攔網之後按鈕卡住、前面按得到後面按不到：上一次按的「放開」沒收到（多指同時按時手機會漏），p 一直留著，之後每次按都被擋掉。
          同一顆鈕不可能同時被兩根手指按：又被按下＝上一次早就放開了，先當取消收尾再重新開始 */
-      if (p && e.pointerId !== p.id) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} });
-      if (p || !ok()) return;
+      if (p && e.pointerId !== p.id) { tbAdd('stale'); end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); }
+      if (p) return;
+      if (!ok()) { tbAdd('off'); return; }
+      { const k = b.dataset.act; tbAdd(k); tbLate(e); if (walk.dive || walk.down > 0) tbAdd('down'); else if ((k === 'jump' || k === 'block') && (walk.jumpPrep || walk.air)) tbAdd('busy'); }
       A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; TOUCH.press = b.dataset.act;
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
       b.classList.add('on'); b.classList.remove('rel'); buzz(); A.down && A.down(p);
@@ -264,18 +273,19 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     b.addEventListener('pointerdown', down);
     b.addEventListener('pointermove', (e) => {
       if (!p || e.pointerId !== p.id) return; e.stopPropagation();
-      const t = slideTo(b, p, e); if (t) { end({ ...fake(e), type: 'pointercancel' }); PRESS.get(t)(fake(e)); return; }
+      const t = slideTo(b, p, e); if (t) { tbAdd('slide'); end({ ...fake(e), type: 'pointercancel' }); PRESS.get(t)(fake(e)); return; }
       A.move && A.move(p, e.clientX - p.x, e.clientY - p.y, e);
     });
     const end = (e) => {
       if (!p || e.pointerId !== p.id) return; e.preventDefault(); e.stopPropagation();
+      if (e.isTrusted && e.type === 'pointercancel') tbAdd('cancel');
       const q = p; p = null; TOUCH.press = null; b.classList.remove('on'); b.classList.add('rel'); clearTimeout(b._rel); b._rel = setTimeout(() => b.classList.remove('rel'), 260);   // 12-20 放開彈回來
       if (e.type === 'pointercancel') { if (A === ACT.set) { TOUCH.setId = null; if (q.man) vbManualSetCancel(); setMenuClose(false); } else if (A === ACT.spike) { TOUCH.aim = null; GYRO.on = false; walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); } else A.up && A.up(q, 0, 0, 999); return; }
       A.up && A.up(q, e.clientX - q.x, e.clientY - q.y, performance.now() - q.t);
       gyroAsk();   // iPhone：第一次放開按鈕時問「允許動作感應」
     };
     b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
-    b.addEventListener('lostpointercapture', (e) => { if (p && e.pointerId === p.id) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); });   // 手指追蹤被搶走（畫面跳出東西等）＝當放開
+    b.addEventListener('lostpointercapture', (e) => { if (p && e.pointerId === p.id) tbAdd('lost'); if (p && e.pointerId === p.id) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); });   // 手指追蹤被搶走（畫面跳出東西等）＝當放開
     b.addEventListener('contextmenu', (e) => e.preventDefault());
     RELEASE.push(() => { if (p) end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); });
   }

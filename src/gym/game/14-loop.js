@@ -115,7 +115,7 @@ let PERF_WK = 0;   // 12-17：上一格遊戲自己花幾 ms（更新＋畫圖�
 const MATCH_PERF = { on: false, wk: 0, wn: 0, m33: 0, t0: 0, last: 0, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: 0, gapN: 0, gapMax: 0, load: 0 };
 function matchPerfTick(now) {
   const M = MATCH_PERF, over = !VM.on || VM.phase === 'over', live = !over && !!(walk.on && !RP.on) && document.visibilityState !== 'hidden';
-  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), wk: 0, wn: 0, m33: 0 }); return; }
+  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), wk: 0, wn: 0, m33: 0 }); globalThis.vbTouchStat?.(); return; }
   if (over) { matchPerfEnd(); return; }
   const dt = now - M.last; M.last = now;
   if (!live || dt > 1000) { M.rx = VM.wire?.rxAt || 0; return; }   /* 看精華、切背景、鎖畫面：不算 */
@@ -128,7 +128,8 @@ function matchPerfTick(now) {
 function matchPerfEnd(why = 'over') {
   const M = MATCH_PERF; M.on = false;
   if (M.ms < 30000) return;   /* 不到 30 秒（馬上離開、練習一下）不算 */
-  const fps = M.frames / (M.ms / 1000), bad = fps < 40 || M.n250 >= 2 || M.gapN >= 3 || M.load > 25000;
+  const tb = globalThis.vbTouchStat?.() || null, tbBad = !!tb && (tb.cancel || 0) + (tb.jcancel || 0) + (tb.lost || 0) + (tb.stale || 0) >= 3;   /* 手機按鍵斷觸的場次一定送 */
+  const fps = M.frames / (M.ms / 1000), bad = fps < 40 || M.n250 >= 2 || M.gapN >= 3 || M.load > 25000 || tbBad;
   /* 12-17 使用者「你不能直接幫我測試嗎」：測試站的手機每場都送（不抽樣、不用按測效能），直接送到正式站的回報接口（測試站自己的沒存）；多記地圖、人數 */
   const testSite = /\.pages\.dev$/.test(location.hostname);
   if (!bad && !testSite && Math.random() >= 0.1) return;
@@ -140,7 +141,7 @@ function matchPerfEnd(why = 'over') {
     gapN: M.gapN, gapMax: Math.round(M.gapMax), load: Math.round(M.load / 100) / 10,   /* 伺服器資料停超過 0.6 秒幾次、最久；開頁到開打幾秒 */
     real: who.real ?? -1, ai: who.ai ?? -1, six: who.six ?? -1, end: why, srv: VM.hostId === 'srv' ? 1 : 0, host: VM.host ? 1 : 0, rk: netRanked() ? 1 : 0,
     phone: PHONE_VIEW ? 1 : 0, q: typeof quality === 'string' ? quality : '', lite: typeof gameLite === 'number' ? gameLite : -1, pr: +renderer.getPixelRatio().toFixed(2),
-    map: typeof MAPX !== 'undefined' ? MAPX.kind || 'gym' : '', n: who.n ?? -1
+    map: typeof MAPX !== 'undefined' ? MAPX.kind || 'gym' : '', n: who.n ?? -1, ...(tb ? { tb } : {})
   };
   if (testSite) { try { fetch('https://playone.fyi/api/log', { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ver: 'test-perf', dev: BIG_TOUCH ? 'pad' : PHONE_VIEW ? 'phone' : 'pc', env: 'test', items: [{ kind: 'game', msg: '比賽順暢度', stack: '', page: 'gym', n: 1, ctx: info }] }) }).catch(() => {}); } catch (e) { /* ignore */ } }
   else globalThis.errReport?.note('game', '比賽順暢度', info);
