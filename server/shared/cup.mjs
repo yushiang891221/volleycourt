@@ -53,7 +53,8 @@ export function closeSignup(c, rand, entries = c.entries || []) {
 
 // deps：rpc(函式, 參數) → 結果、ratingsOf(帳號[], '6v6') → Map、openRoom(cup, teams, 第幾場) → { code, forPlayer }、
 //   push(帳號, 訊息) 送給在線上的那個人、hasRoom(房號) 這台伺服器還有沒有那間、
-//   roomIdle(房號) → 兩隊都沒人進過、也還沒開打（沒人來比賽不會自己開）、now()、rand()、log
+//   roomIdle(房號) → 兩隊都沒人進過、也還沒開打（舊的，沒有 roomPresence 時用）、roomPresence(房號) → { started, side: [[該有幾個真人, 現在在幾個]×2] }、
+//   closeRoom(房號, 原因) → 叫房間裡的人回大廳、now()、rand()、log
 export function createCups(deps) {
   const now = deps.now || (() => Date.now()), log = deps.log || ((...a) => console.log('[盃賽]', ...a));
   const done = new Set();          // 已經提醒過的（盃賽編號:哪一次）
@@ -150,8 +151,23 @@ export function createCups(deps) {
           if (t - (m.at || 0) > LOST_MAX) { await deps.rpc('cup_cancel', { p_id: c.id, p_why: '比賽中斷' }); brk.delete(c.id); log(c.id, '取消：比賽中斷'); return; }
           await openMatch(c, br, r, i, true); changed = true; continue;
         }
-        // 開房 10 分鐘兩隊都沒有人進場：這場不打，籤位前面的那隊晉級（ff＝不戰），賽程表才不會卡住；有一隊有人來，積分賽那套就會開打
-        if (m.st === 'play' && t - (m.at || 0) > NO_SHOW && deps.roomIdle?.(m.room)) {
+        // 12-20 使用者「開賽時間開始後十分鐘比賽房如果還沒開始 就會看是誰還沒報到完成 如果都完成就直接開始 如果報到又不見了就是棄賽」：
+        //   比賽房等所有人最多 10 分鐘（人到齊就開；10 分鐘到了，在房間裡的人照常開打、沒進來的位子電腦補——這段在比賽頁 07-net.js 和 server.mjs）。
+        //   10 分鐘到了還沒開打，看現在誰在房間裡：有真人的隊一個都不在（沒進來、或進來又走了）＝棄賽，另一隊晉級（只有假人的隊不算缺席）；
+        //   兩隊都缺席＝籤位前面的那隊晉級（ff＝不戰），賽程表才不會卡住
+        const pr = m.st === 'play' && t - (m.at || 0) > NO_SHOW ? deps.roomPresence?.(m.room) : null;
+        if (pr && !pr.started) {
+          const gone = pr.side.map(([want, here]) => want > 0 && here === 0);
+          if (gone[0] !== gone[1]) {
+            const w = gone[0] ? m.b : m.a, lose = gone[0] ? m.a : m.b;
+            Object.assign(m, { w, st: 'done', ff: 1, end: t }); advance(br); changed = true;
+            deps.closeRoom?.(m.room, `${letter(lose)} 隊沒有進場，棄賽・${letter(w)} 隊晉級`);
+            log(c.id, '10 分鐘沒進場，棄賽', letter(lose), '晉級', letter(w));
+            if (r === br.rounds.length - 1) { await save(c, 'done'); return; }
+            continue;
+          }
+        }
+        if (m.st === 'play' && t - (m.at || 0) > NO_SHOW && (pr ? !pr.started && pr.side.every(([want, here]) => want > 0 && here === 0) : deps.roomIdle?.(m.room))) {
           Object.assign(m, { w: m.a, st: 'done', ff: 1, end: t }); advance(br); changed = true;
           log(c.id, '兩隊都沒人來，不打', letter(m.a), '晉級');
           if (r === br.rounds.length - 1) { await save(c, 'done'); return; }

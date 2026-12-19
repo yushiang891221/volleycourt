@@ -154,6 +154,36 @@ clock = T0 + 11 * MIN; await S7.cups.tick(true);
 const f7 = S7.calls.find(([fn]) => fn === 'cup_finish')[1];
 assert.equal(f7.p_bracket.rounds[0][0].ff, 1); assert.deepEqual(f7.p_first, [], '沒上場沒有獎盃');
 
+// ---- 12-20 開房 10 分鐘還沒開打：看誰在房間裡（roomPresence）——有真人的隊一個都不在＝棄賽、另一隊晉級、房間裡的人回大廳；兩隊都有人就不判（比賽頁會開） ----
+{
+  const mk = (pres) => { const S = setup(() => [mkCup({ id: 12, min_humans: 1, entries: [entry(1, 0), entry(2, 0), entry(3, 1)] })]); const closed = [];
+    S.deps.roomPresence = () => pres(); S.deps.closeRoom = (code, why) => closed.push([code, why]); return { S, closed }; };
+  { const { S, closed } = mk(() => ({ started: false, side: [[2, 1], [1, 0]] }));   // A 隊在 1 個、B 隊（1 個真人）不在
+    clock = T0 - 5 * MIN; await S.cups.tick(true); clock = T0 + 1000; await S.cups.tick(true);
+    const fm = S.cur()[0].bracket.rounds[0][0], code = fm.room, [aT, bT] = [fm.a, fm.b];
+    clock = T0 + 9 * MIN; await S.cups.tick(true); assert.equal(closed.length, 0, '9 分鐘還在等');
+    clock = T0 + 11 * MIN; await S.cups.tick(true);
+    const f = S.calls.find(([fn]) => fn === 'cup_finish')?.[1].p_bracket.rounds[0][0];
+    const absentTeam = aT === 0 ? bT : aT;   // 隊伍 1（B）不在
+    assert.ok(f && f.ff === 1 && f.w === 0 && absentTeam === 1, '沒進場的隊棄賽、另一隊晉級');
+    assert.equal(closed[0][0], code); assert.match(closed[0][1], /B 隊沒有進場，棄賽/); }
+  { const { S, closed } = mk(() => ({ started: false, side: [[2, 1], [1, 1]] }));   // 兩隊都有人：不判
+    clock = T0 - 5 * MIN; await S.cups.tick(true); clock = T0 + 1000; await S.cups.tick(true);
+    clock = T0 + 11 * MIN; await S.cups.tick(true);
+    assert.equal(closed.length, 0); assert.equal(S.cur()[0].bracket.rounds[0][0].st, 'play', '兩隊都有人：等比賽頁開打'); }
+  { const { S, closed } = mk(() => ({ started: true, side: [[2, 0], [1, 0]] }));   // 已經開打（中途斷線＝電腦代打）：不判
+    clock = T0 - 5 * MIN; await S.cups.tick(true); clock = T0 + 1000; await S.cups.tick(true);
+    clock = T0 + 11 * MIN; await S.cups.tick(true); assert.equal(closed.length, 0, '開打後斷線不算棄賽'); }
+  { // 真人隊 對 假人隊，真人一個都沒來：真人隊棄賽、假人隊晉級（假人隊不算缺席）
+    const fk = { u: null, name: '假人1', team: 1, at: new Date(T0).toISOString(), checked: true, fake: true };
+    const S = setup(() => [mkCup({ id: 13, min_humans: 1, entries: [entry(1, 0), fk] })]); const closed = [];
+    S.deps.roomPresence = () => ({ started: false, side: S.cur()[0]?.bracket?.rounds[0][0].a === 0 ? [[1, 0], [0, 0]] : [[0, 0], [1, 0]] }); S.deps.closeRoom = (c, w) => closed.push(w);
+    clock = T0 - 5 * MIN; await S.cups.tick(true); clock = T0 + 1000; await S.cups.tick(true);
+    clock = T0 + 11 * MIN; await S.cups.tick(true);
+    const f = S.calls.find(([fn]) => fn === 'cup_finish')?.[1].p_bracket.rounds[0][0];
+    assert.ok(f && f.w === 1 && f.ff === 1, '真人隊沒來：假人隊晉級'); }
+}
+
 // ---- 籌備中到了報到時間還沒湊齊主辦：取消 ----
 const S8 = setup(() => [mkCup({ status: 'draft' })]);
 clock = T0 - 31 * MIN; await S8.cups.tick(true); assert.equal(S8.calls.filter(([fn]) => fn === 'cup_cancel').length, 0);
