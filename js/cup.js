@@ -306,7 +306,7 @@ const CSS = `
 #cup-panel .wr-games { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 #cup-panel .wr-games span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 8px; background: rgba(255,244,223,.08); font-weight: 900; }
 #cup-panel .wr-games i { width: 12px; height: 12px; border-radius: 3px; background: var(--tc); }
-#cup-panel .wr-foot { display: flex; justify-content: center; margin-top: auto; }
+#cup-panel .wr-foot { display: flex; justify-content: center; gap: 10px; margin-top: auto; }
 #cup-panel .wr-foot button { min-height: 42px; padding: 0 26px; border: 2px solid #101723; border-radius: 7px; font: 900 15px system-ui, sans-serif; cursor: pointer; }
 html.m-touch #cup-panel .wr { gap: 8px; } html.m-touch #cup-panel .wr-clock b { font-size: 44px; } html.m-touch #cup-panel .wr-team { padding: 10px 10px 6px; } html.m-touch #cup-panel .wr-team li { padding: 4px 8px; margin-bottom: 3px; font-size: 14px; } html.m-touch #cup-panel .wr-team h4 { font-size: 18px; margin-bottom: 6px; }
 html.m-touch #cup-panel { width: calc(100vw / var(--bz, 1) - 12px); height: calc(100dvh / var(--bz, 1) - 12px); font-size: 14px; }
@@ -336,6 +336,13 @@ html.m-touch #cup-panel .ct-grid { grid-template-columns: repeat(auto-fill, minm
 html.m-touch #cup-panel .cup-ros { padding: 5px 7px; border-width: 1.5px; } html.m-touch #cup-panel .cup-ros .rh { margin: 0 0 3px; gap: 6px; } html.m-touch #cup-panel .cup-ros .rh button { width: 24px; height: 24px; font-size: 13px; } html.m-touch #cup-panel .cup-ros .rh b { font-size: 15px; } html.m-touch #cup-panel .cup-ros .rh span { font-size: 12px; }
 html.m-touch #cup-panel .cup-ros ol { margin: 0 0 5px; } html.m-touch #cup-panel .cup-ros li { padding: 2px 6px; font-size: 12px; line-height: 1.3; } html.m-touch #cup-panel .cup-ros li em { margin-left: 4px; padding: 0 4px; font-size: 10px; }
 html.m-touch #cup-panel .fk-row { gap: 4px; margin-top: 4px; } html.m-touch #cup-panel .fk-row button { min-height: 26px; font-size: 11px; }
+/* 12-19 使用者 iPhone 橫放等候室截圖：第 6 個人被切掉 → 手機等候室再縮（倒數、名單一列 20px） */
+html.m-touch #cup-panel .wr { gap: 4px; padding: 0; } html.m-touch #cup-panel .wr-tag { padding: 2px 8px; font-size: 12px; } html.m-touch #cup-panel .wr-eye { font-size: 12px; }
+html.m-touch #cup-panel .wr-clock small { font-size: 11px; } html.m-touch #cup-panel .wr-clock b { font-size: 30px; } html.m-touch #cup-panel .wr-clock span { font-size: 12px; }
+html.m-touch #cup-panel .wr-vs { gap: 8px; } html.m-touch #cup-panel .wr-mid b { font-size: 28px; } html.m-touch #cup-panel .wr-team { padding: 6px 8px 4px; border-width: 1.5px; } html.m-touch #cup-panel .wr-team::before { height: 4px; }
+html.m-touch #cup-panel .wr-team h4 { margin: 0 0 4px; font-size: 14px; gap: 6px; } html.m-touch #cup-panel .wr-team h4 i { width: 10px; height: 10px; } html.m-touch #cup-panel .wr-team h4 small { font-size: 11px; }
+html.m-touch #cup-panel .wr-team li { padding: 1px 6px; margin: 0 0 2px; font-size: 12px; line-height: 1.4; } html.m-touch #cup-panel .wr-team li em { padding: 0 5px; font-size: 10px; }
+html.m-touch #cup-panel .wr-foot button { min-height: 30px; padding: 6px 18px !important; font-size: 13px !important; }   /* 手機大廳的 .b1 有自己的大按鈕樣式（padding 14px 40px、18px） */
 @media (max-width: 720px) { #cup-panel .cup-body { grid-template-columns: 1fr; } #cup-panel .cl-st small { display: none; } #cup-panel .cl-st { min-width: 0; } }`;
 
 // 12-17 使用者「可以上正式站 但是要小標寫尚未開放(所有人不管幾等都沒辦法點進去)」「我測試站就是可以暢通無阻進去試用各種功能也可以加很多個自己當主辦」
@@ -429,12 +436,12 @@ function myPlaying(c) { const me = c.me; return !!me && (c.bracket?.rounds || []
 //   流量：進出各送一則給台北（cup-wait），有人進出台北才合併送一則；倒數用自己的時鐘跑；開打時台北直接告訴觀眾房號（不讀 Supabase）。
 //   選手照舊：開賽時人在大廳就被帶進場（不在等候室也會，免得逛別的分頁被電腦代打）；觀眾收到房號自動進觀眾席
 const WAIT_OPEN = 30 * 60e3;
-let wait = null, waitInfo = { ready: [], watch: 0 }, waitTick = 0, going = false;
+let wait = null, waitInfo = { ready: [], watch: 0 }, waitTick = 0, going = false, waitPoll = 0, waitEnter = 0;
 function waitSend(on) { if (wait) window.VBPartyBridge?.send?.({ k: 'cup-wait', id: wait.id, on: on ? 1 : 0, role: wait.role }); }
 function enterWait(role) {
   if (!cur) return;
   if (wait && wait.id !== cur.id) waitSend(false);
-  wait = { id: cur.id, role }; waitInfo = { ready: [], watch: 0 }; going = false; view = 'wait'; msg = '';
+  wait = { id: cur.id, role }; waitInfo = { ready: [], watch: 0 }; going = false; waitPoll = waitEnter = 0; view = 'wait'; msg = '';
   waitSend(true); drawDlg();
   clearInterval(waitTick); waitTick = setInterval(waitClock, 1000);
 }
@@ -455,6 +462,12 @@ function waitClock() {
   const el = dlg.querySelector('.wr-clock b'), left = t(cur, 'starts_at') - now();
   if (el) el.textContent = clockText(left);
   if (left <= 0 && !dlg.querySelector('.wr-clock.go')) drawDlg();
+  // 12-19 使用者「沒有開賽」：台北 23:00 重開，開房的「帶你進場」推播送出時玩家大廳還沒連回來 → 等候室一直「帶你進場中…」、也沒有鍵可以按。
+  //   選手過了開賽 15 秒：每 30 秒讀一次這場（版本沒變只回一行），看到自己這場開打了就請伺服器帶進場（cup-enter，跟「回到比賽」同一個）
+  if (wait?.role === 'p' && left <= -15e3 && Date.now() - waitPoll > 30e3) {
+    waitPoll = Date.now();
+    loadCur().then(() => { if (view === 'wait' && cur && myPlaying(cur) && Date.now() - waitEnter > 25e3) { waitEnter = Date.now(); window.VBPartyBridge?.send?.({ k: 'cup-enter' }); } });
+  }
 }
 // 這個畫面要列哪兩隊：選手＝自己這場（還沒抽籤就只有自己隊）；觀眾＝只有兩隊的比賽列兩隊，隊多的列對戰
 function waitMatch(c) {
@@ -478,7 +491,7 @@ function waitHtml(c) {
   // 比賽開打中（觀眾）：列出正在打的每一場，點了進去看
   const liveList = !P && br ? br.rounds.flatMap((rd, r) => rd.map((m, i) => ({ m, r, i }))).filter((x) => x.m.st === 'play' && x.m.room) : [];
   const label = c.status === 'playing' ? '比賽進行中' : left > 0 ? '距離開賽' : P ? '比賽開始' : '等第一場開打';
-  const sub = c.status === 'playing' ? (P ? '你的下一場一開打就會帶你進場' : liveList.length ? '點一場進觀眾席' : '下一場準備中') : left > 0 ? (P ? '開賽時人在大廳就會直接帶你進場' : '開打時自動帶你進觀眾席') : (P ? '帶你進場中…' : '比賽房間開好就帶你進觀眾席');
+  const sub = c.status === 'playing' ? (P ? (myPlaying(c) ? '你這場開打了，馬上帶你進場' : '你的下一場一開打就會帶你進場') : liveList.length ? '點一場進觀眾席' : '下一場準備中') : left > 0 ? (P ? '開賽時人在大廳就會直接帶你進場' : '開打時自動帶你進觀眾席') : (P ? '帶你進場中…' : '比賽房間開好就帶你進觀眾席');
   const rI = br ? br.rounds.findIndex((rd) => rd.some((m) => m.a === pair?.[0] && m.b === pair?.[1])) : -1;
   const vs = pair ? `<div class="wr-vs">${col(pair[0])}<div class="wr-mid"><b>VS</b>${rI >= 0 ? `<small>${roundName(rI, br.rounds.length)}</small>` : ''}</div>${col(pair[1])}</div>`
     : `<div class="wr-games">${(br ? br.rounds[0] : []).filter((m) => m.st !== 'bye').map((m) => `<span><i style="--tc:${tc(m.a)}"></i>${m.a >= 0 ? L(m.a) : '?'} 隊 對 ${m.b >= 0 ? L(m.b) : '?'} 隊<i style="--tc:${tc(m.b)}"></i></span>`).join('') || `<span>${c.nteams || 0} 隊報名・${hm(closeAt(c))} 抽籤</span>`}</div>`;
@@ -487,7 +500,7 @@ function waitHtml(c) {
     <div class="wr-clock${left <= 0 && c.status !== 'playing' ? ' go' : ''}"><small>${label}</small><b>${c.status === 'playing' ? '直播中' : clockText(left)}</b><span>${sub}</span></div>
     ${liveList.length ? `<div class="wr-live">${liveList.map(({ m, r }) => `<button type="button" class="b1" data-go-watch="${esc(m.room)}">${roundName(r, br.rounds.length)}　${L(m.a)} 隊 對 ${L(m.b)} 隊・進觀眾席</button>`).join('')}</div>` : ''}
     ${vs}
-    <div class="wr-foot"><button type="button" class="b2" data-op="leave-wait">離開${P ? '等候室' : '觀眾席'}</button></div></div>`;
+    <div class="wr-foot">${P && myPlaying(c) ? '<button type="button" class="b1" data-op="enter">進入比賽</button>' : ''}<button type="button" class="b2" data-op="leave-wait">離開${P ? '等候室' : '觀眾席'}</button></div></div>`;
 }
 // 觀眾進場：比賽頁網址帶 watch=1（js 端 07-net.js 照觀眾進房、坐觀眾席）
 function goWatch(room) {
