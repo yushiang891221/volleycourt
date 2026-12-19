@@ -278,5 +278,24 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
     assert.equal(SE.find((e) => e.u).look, code, '台北名單也有 look');
   }
 
+  { // 065 主辦選獎盃種類（cup／ball）＋參加等級（5～100）；已經有人報名不能改等級，獎盃可以改；等級不夠報不了名
+    const T4 = await db.player('測試員四', { exp: 0, coins: 0 }), low = await db.player('低等小明', { exp: 0, coins: 0 }), hi = await db.player('高等阿華', { exp: 999999, coins: 0 });
+    await db.query('insert into public.cup_testers(user_id) values ($1)', [T4]);
+    for (let k = 0; k < 2; k++) await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/065_cup_trophy_level.sql'), 'utf8'));   // 可以重貼
+    const host = (p) => db.as(T4, 'select public.cup_host($1::jsonb) as v', [JSON.stringify(p)]).then((r) => r[0].v);
+    const edit = (id, p) => db.as(T4, 'select public.cup_edit($1, $2::jsonb) as v', [id, JSON.stringify(p)]).then((r) => r[0].v);
+    const d = await host({ name: '預設盃', starts_at: inMin(60), co: [] }); assert.deepEqual([d.trophy, d.min_lv], ['cup', 5], '沒選＝大獎盃、5 等');
+    const c = await host({ name: '排球盃', starts_at: inMin(60), co: [], trophy: 'ball', min_lv: 20 }); assert.deepEqual([c.trophy, c.min_lv], ['ball', 20]);
+    await assert.rejects(host({ name: '壞盃', starts_at: inMin(60), co: [], trophy: 'gold' }), /bad trophy/);
+    await assert.rejects(host({ name: '壞盃', starts_at: inMin(60), co: [], min_lv: 3 }), /bad level/);
+    const L = (await db.as(T4, 'select public.cup_list() as v'))[0].v, item = (L.list || L).find?.((x) => x.id === c.id) || JSON.stringify(L).includes('"trophy": "ball"') || JSON.stringify(L).includes('"trophy":"ball"');
+    assert.ok(item, '清單有 trophy');
+    await assert.rejects(db.as(low, 'select public.cup_join($1, 0)', [c.id]), /level too low/, '等級不夠報不了名');
+    assert.equal((await edit(c.id, { min_lv: 10, trophy: 'cup' })).min_lv, 10, '還沒人報名可以改等級');
+    await db.as(hi, 'select public.cup_join($1, 0)', [c.id]);
+    await assert.rejects(edit(c.id, { min_lv: 30 }), /level locked/, '有人報名就不能改等級');
+    assert.equal((await edit(c.id, { trophy: 'ball' })).trophy, 'ball', '獎盃有人報名也能改');
+  }
+
   console.log('PASS 辦比賽資料表：開賽、加入／換隊／一隊 6 人、報到時間、賽程表、結果只記一次、冠軍稱號＋獎盃、只有伺服器能寫、三位主辦、開辦費、報名費、退費、分錢');
 })().catch((e) => { console.error(e); process.exit(1); });
