@@ -39,3 +39,40 @@ html.m-touch #room-dialog .ro-row>b{font-size:11px}
 html.m-touch #room-dialog .seg{flex-wrap:nowrap}html.m-touch #room-dialog .seg button{min-width:0;padding:4px 3px;font-size:11px}
 /* 手機橫拿：設定兩項一排，整個面板不用捲就看得完 */
 body.touch-ui .ro-rows,html.m-touch #room-dialog .ro-rows{grid-template-columns:1fr 1fr;column-gap:14px}
+/* 12-19 大廳「開啟房間」海報風（使用者「好幾個面板網頁感太重」）：電腦版跟設定、個人檔案一樣從左邊滑出、大標題、底線輸入框、斜切選項、大的黃色建立鍵；只改大廳這個，遊戲裡的房主設定不動 */
+html body dialog#room-dialog#room-dialog { --ink:#101723; --sun:#FFB81C; --clay:#D8583A; --teal:#1E9489; --cream:#FFF4DF; color:var(--cream); border:0 !important; border-radius:0 !important; box-shadow:none !important;
+  background:radial-gradient(rgba(255,244,223,.07) 1.3px, transparent 1.7px) 0 0 / 11px 11px, linear-gradient(100deg, rgba(11,27,58,.97), rgba(11,27,58,.9)) !important; }
+html:not(.m-touch) body dialog#room-dialog#room-dialog { position:fixed; inset:0 auto 0 0; margin:0; width:min(900px, 66vw); height:auto; max-height:none; padding:22px 96px 20px 44px; overflow-y:auto; clip-path:polygon(0 0, 100% 0, calc(100% - 52px) 100%, 0 100%); }
+html:not(.m-touch) body dialog#room-dialog#room-dialog[open] { animation:poRdIn .22s ease-out; }
+@keyframes poRdIn { from { transform:translateX(-48px); opacity:0; } }
+html body dialog#room-dialog#room-dialog::backdrop { background:linear-gradient(90deg, rgba(5,10,20,.5), rgba(5,10,20,.1)) !important; backdrop-filter:none !important; }
+html:not(.m-touch) body dialog#room-dialog#room-dialog > form { display:flex; flex-direction:column; min-height:100%; }
+html body #room-dialog .eyebrow { display:inline-block; align-self:flex-start; padding:3px 13px !important; background:var(--teal) !important; color:var(--cream) !important; font:400 13px/1.25 Anton, sans-serif !important; letter-spacing:.14em !important; }
+html body #room-dialog h2 { margin:6px 0 14px !important; color:var(--cream) !important; font:900 50px/1.05 'Noto Sans TC', sans-serif !important; letter-spacing:.06em; text-shadow:4px 4px 0 var(--clay), 7px 7px 0 var(--ink) !important; }
+html body #room-dialog .rd-names { gap:18px; }
+html body #room-dialog .rd-names label { display:flex; flex-direction:column; gap:6px; margin:0 0 12px !important; color:var(--sun) !important; font:900 14px 'Noto Sans TC', sans-serif !important; letter-spacing:.1em; }
+html body #room-dialog .rd-names input { min-height:42px; padding:0 14px !important; background:rgba(16,23,35,.8) !important; border:0 !important; border-radius:0 !important; box-shadow:inset 0 -3px 0 var(--sun) !important; color:var(--cream) !important; font:700 17px 'Noto Sans TC', sans-serif !important; outline:0; }
+html body #room-dialog .rd-names input:focus { box-shadow:inset 0 -4px 0 var(--sun), 0 0 0 2px rgba(255,184,28,.35) !important; }
+html body #room-dialog .fun-cards { gap:10px; margin-bottom:12px; }
+html body #room-dialog .fun-cards button { border:0; }
+html body #room-dialog .fun-cards button span { font-size:16px; padding:4px 18px 4px 10px; }
+html body #room-dialog .ro-row { grid-template-columns:110px 1fr; gap:14px; padding:3px 0; border-top:0; }
+html body #room-dialog .ro-row > b { color:var(--sun); font:900 15px 'Noto Sans TC', sans-serif; letter-spacing:.1em; }
+html body #room-dialog .seg { gap:6px; }
+html body #room-dialog .seg button { min-height:36px; padding:4px 6px; background:rgba(16,23,35,.74); border:0; font:900 15px 'Noto Sans TC', sans-serif; clip-path:polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+html body #room-dialog .seg button:hover:not(:disabled) { background:var(--clay); }
+html body #room-dialog .seg button[aria-checked="true"] { background:var(--sun); color:var(--ink); }
+html:not(.m-touch) body #room-dialog .buttons { display:flex; justify-content:flex-start; align-items:center; gap:14px; margin-top:auto !important; padding-top:16px; }
+html body #room-dialog .buttons button { border:0 !important; border-radius:0 !important; box-shadow:none !important; }
+html body #room-dialog .buttons #cancel { padding:14px 26px !important; background:rgba(16,23,35,.82) !important; color:var(--cream) !important; font:900 17px 'Noto Sans TC', sans-serif !important; }
+html body #room-dialog .buttons .orange { order:-1; padding:14px 50px 14px 42px !important; background:var(--sun) !important; color:var(--ink) !important; font:900 20px/1 'Noto Sans TC', sans-serif !important; letter-spacing:.1em; clip-path:polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+html body #room-dialog .buttons .orange:hover { background:#FFC94A !important; }
+html.m-touch body #room-dialog .eyebrow { display:none; }
+html.m-touch body #room-dialog h2 { margin:0 0 8px !important; font-size:24px !important; text-shadow:3px 3px 0 var(--clay), 5px 5px 0 var(--ink) !important; }
+html.m-touch body #room-dialog .rd-names label { margin:0 0 6px !important; font-size:11px !important; } html.m-touch body #room-dialog .rd-names input { min-height:34px; font-size:14px !important; }
+html.m-touch body #room-dialog .fun-cards { gap:6px; margin-bottom:6px; } html.m-touch body #room-dialog .fun-cards button span { font-size:11px; padding:1px 10px 1px 6px; }
+html.m-touch body #room-dialog .ro-row { grid-template-columns:62px 1fr; gap:6px; padding:3px 0; } html.m-touch body #room-dialog .ro-row > b { font-size:11px; }
+html.m-touch body #room-dialog .seg button { min-height:30px; font-size:11px; clip-path:polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+html.m-touch body #room-dialog .buttons .orange { padding:10px 26px !important; font-size:16px !important; } html.m-touch body #room-dialog .buttons #cancel { padding:10px 16px !important; font-size:14px !important; }
+/* 房間列表：房間名字放大（12-19） */
+html:not(.m-touch) #custom-page .room-card .room-name { font-size:21px; font-weight:900; letter-spacing:.03em; }
