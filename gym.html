@@ -23580,7 +23580,7 @@ const TUT_COACH = {
     const p = this.throwPoint(T.av, new THREE.Vector3());
     T.t0 = 0; T.rel = now; T.ball.visible = false; return p;
   },
-  startDrill(mode, setType, interval) {
+  startDrill(mode, setType, interval, opts = {}) {
     if (!this.start('drill')) return false;
     const [slot, variant] = setType.split('-');
     this.drill = { mode, slot: Number(slot) === 6 ? 7 : Number(slot), variant,
@@ -23589,7 +23589,7 @@ const TUT_COACH = {
     this.place(({ atk: 3.5, set: 1.5, block: 0.7, defense: 5.5 })[mode], 0);
     const setter = this.world(mode === 'block' ? -1.5 : mode === 'set' ? 6 : 1, (mode === 'atk' ? -2.3 : 1.2) * this.sg);
     if (mode !== 'defense') this.coach = this.avatar(setter);
-    if (mode === 'atk') {
+    if (mode === 'atk' && !opts.noFeeder) {
       d.feeder = this.avatar(this.world(6, 0));
       d.feeder.g.rotation.y = Math.atan2(setter.x - d.feeder.g.position.x, setter.z - d.feeder.g.position.z);
     }
@@ -23612,6 +23612,7 @@ const TUT_COACH = {
   },
   drillFeed(now) {
     const d = this.drill;
+    if (d.ch) this.chFeed(now);
     const index = Math.floor(Math.random() * d.hitters.length);
     d.hitter = d.hitters[index]; d.strike = false;
     let from = d.mode === 'defense' ? d.handBalls[index].getWorldPosition(new THREE.Vector3()) : (d.feeder || this.coach).g.position.clone();
@@ -23624,6 +23625,7 @@ const TUT_COACH = {
     if (d.mode === 'atk') {
       d.awaitingSet = true;
       d.poseUntil = 0;
+      if (d.ch) { vbLaunch(ball, from, new THREE.Vector3(0, Math.sqrt(19.6 * Math.max(0.3, 2.5 - from.y)), 0), 'bump'); return; }   // 挑戰：舉球員自己拋起來、掉下來就舉（使用者「開始就是舉球」）
       const target = this.coach.g.position.clone(); target.y = 2.1;
       const seconds = 1.5;
       const velocity = target.sub(from).multiplyScalar(1 / seconds);
@@ -23652,6 +23654,7 @@ const TUT_COACH = {
   },
   drillFrame(now) {
     const d = this.drill, ball = this.ball;
+    if (d.ch) this.chFrame(now);
     if (d.mode === 'atk') this.face(this.coach);
     this.throwFrame(now);
     if (this.coach && this.thrower?.av !== this.coach) avDrive(this.coach, now < d.poseUntil ? AVP.setPush : AVP.ready, 0.45);
@@ -23685,6 +23688,7 @@ const TUT_COACH = {
         d.strike = false; d.hitUntil = now + 420;
       }
     }
+    if (d.ch && d.ch.state !== 'run') return;
     if (!this.feedReady(now, locked() || coarse())) return;
     if (ball) {
       ball.m.removeFromParent(); this.owned.delete(ball);
@@ -23697,6 +23701,186 @@ const TUT_COACH = {
     this.drill.awaitingSet = false;
     this.drill.strike = false; this.settled = true; this.next = now + this.drill.delay;
   },
+  // 12-19 使用者「專項練習改成挑戰模式」：一分鐘內 攻擊＝扣倒寶特瓶（像排球少年）、攔網＝Monster Block、舉球＝舉進籃框、接球＝接起來；分數上排行榜
+  //   12-19 使用者「寶特瓶只會一支、一直換位置」：場上只有一支，每一球換位置，扣倒＝1 分
+  //   電腦一樣是專項練習那幾個人（舉球員／站箱子的攻擊手／餵球教練），只是節奏變快、有計時；滑鼠沒鎖定（按 Esc）時計時暫停
+  CH_MS: 60000, CH_COUNT: 3000,
+  CH_SETS: [[1, 'high'], [1, 'flat'], [2, 'quick'], [2, 'high3'], [3, 'high'], [3, 'flat'], [4, 'high'], [5, 'high'], [7, 'high']],
+  CH_GAP: { atk: 900, block: 600, set: 600, defense: 450 },   // 球結束到下一球（毫秒）：拋球動作另外 0.6 秒
+  CH_RIM: { y: 2.43, half: 0.36, lx: 1.0, lz: 3.55 },          // 籃框：4 號位舉球點再往邊線 25 cm（球掉下來穿過框的地方）
+  startChallenge(kind) {
+    const mode = { atk: 'atk', block: 'block', set: 'set', recv: 'defense' }[kind];
+    if (!mode || !this.startDrill(mode, '1-high', 3, { noFeeder: true })) return false;
+    const d = this.drill, now = performance.now();
+    d.delay = this.CH_GAP[mode];
+    d.ch = { kind, score: 0, state: 'count', t0: now + this.CH_COUNT, end: now + this.CH_COUNT + this.CH_MS, last: now, paused: false, touched: false, pop: 0, popAt: 0, popP: null };
+    this.next = Infinity;
+    if (mode === 'atk') { d.clusters = [this.chCluster()]; this.chSpread(true); }
+    if (mode === 'set') this.chHoop();
+    return true;
+  },
+  // 寶特瓶：一支（腳下一圈淡色圈，遠遠也看得到）
+  chBottleKit() {
+    if (TUT_COACH.kit) return TUT_COACH.kit;
+    const M = (o) => new THREE.MeshStandardMaterial({ roughness: 0.35, ...o });
+    return (TUT_COACH.kit = {
+      body: new THREE.CylinderGeometry(0.062, 0.062, 0.25, 16), neck: new THREE.CylinderGeometry(0.024, 0.062, 0.08, 16),
+      cap: new THREE.CylinderGeometry(0.027, 0.027, 0.035, 12), band: new THREE.CylinderGeometry(0.0635, 0.0635, 0.008, 16, 1, true),
+      // 12-19 使用者「白色透明那種」：整支透明白，沒有標籤；瓶蓋白色、瓶身幾圈凹紋比較亮
+      clear: M({ color: 0xf4fbff, transparent: true, opacity: 0.55, roughness: 0.08, emissive: 0x9fb8c4, emissiveIntensity: 0.18, depthWrite: false }),
+      capM: M({ color: 0xffffff, roughness: 0.5 }), bandM: M({ color: 0xffffff, transparent: true, opacity: 0.8, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false })
+    });
+  },
+  chBottle() {
+    const k = this.chBottleKit(), g = new THREE.Group(), add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = true; g.add(m); return m; };
+    add(k.body, k.clear, 0.125); add(k.neck, k.clear, 0.29); add(k.cap, k.capM, 0.3475); for (const y of [0.04, 0.09, 0.15, 0.21]) add(k.band, k.bandM, y);
+    g.userData.noPick = true; return g;
+  },
+  chCluster() {
+    const g = new THREE.Group(), b = this.chBottle(), bottles = [{ m: b, home: b.position.clone(), fall: null }];
+    b.scale.setScalar(1.4); g.add(b);   // 比真的大一點（球也有放大），從三米線看得到
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 48), new THREE.MeshBasicMaterial({ color: 0xFFB81C, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, ...FLOOR_PO }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.userData.noPick = true; g.add(ring);
+    scene.add(g); this.objects.push(g);
+    return { g, bottles };
+  },
+  // 倒掉的那組換位置重新擺（all＝全部重擺）；三組彼此離 2.5 m 以上、離網 1.8 m 以上
+  chSpread(all = false) {
+    const d = this.drill;
+    for (const c of d.clusters) {
+      if (!all && !c.bottles.some((b) => b.fall)) continue;
+      let p;
+      for (let i = 0; i < 30; i++) {
+        p = this.world(-(1.8 + Math.random() * 6.6), (Math.random() * 2 - 1) * 3.7);
+        if (d.clusters.every((o) => o === c || !o.placed || Math.hypot(o.g.position.x - p.x, o.g.position.z - p.z) > 2.5)) break;
+      }
+      c.g.position.set(p.x, 0, p.z); c.g.rotation.y = Math.random() * Math.PI * 2; c.placed = true;
+      for (const b of c.bottles) { b.fall = null; b.m.position.copy(b.home); b.m.quaternion.identity(); }
+    }
+  },
+  // 瓶子倒下：繞著底部邊緣往 dir 方向倒、再滑一點；旁邊 20 cm 內的瓶子隔一下也可能被撞倒
+  chKnock(c, b, dir, now) {
+    if (b.fall) return;
+    const local = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -c.g.rotation.y);
+    b.fall = { t0: now, dir: local, spin: (Math.random() - 0.5) * 0.8 };
+    const d = this.drill, ch = d.ch; ch.score++; ch.pop++; ch.popAt = now + 380; ch.popP = c.g.position.clone();
+    for (const o of c.bottles) if (!o.fall && o.m.position.distanceTo(b.m.position) < 0.2 && Math.random() < 0.4) {
+      const nd = o.m.position.clone().sub(b.m.position).setY(0).normalize().lerp(local, 0.5).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), c.g.rotation.y);
+      setTimeout(() => { if (this.drill === d) this.chKnock(c, o, nd, performance.now()); }, 70 + Math.random() * 90);
+    }
+  },
+  chBottleFrame(now) {
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const c of this.drill.clusters) for (const b of c.bottles) {
+      if (!b.fall) continue;
+      const k = clamp((now - b.fall.t0) / 280, 0, 1), a = Math.PI / 2 * k * k, dir = b.fall.dir;
+      const axis = new THREE.Vector3(dir.z, 0, -dir.x).normalize();
+      b.m.quaternion.setFromAxisAngle(axis, a).premultiply(new THREE.Quaternion().setFromAxisAngle(up, b.fall.spin * k));
+      const r = 0.062 * b.m.scale.x, pivot = b.home.clone().addScaledVector(dir, r), off = dir.clone().multiplyScalar(-r).applyAxisAngle(axis, a);
+      b.m.position.copy(pivot).add(off).addScaledVector(dir, 0.35 * Math.sin(k * Math.PI / 2));
+    }
+  },
+  // 扣出去的球（這一格走過的線段）掃到瓶子：水平 35 cm 內、球低於 60 cm
+  chSweep(ball, now) {
+    const ch = this.drill.ch, cur = ball.m.position, prev = ch.prev || cur.clone();
+    const dx = cur.x - prev.x, dz = cur.z - prev.z, L = dx * dx + dz * dz;
+    for (const c of this.drill.clusters) for (const b of c.bottles) {
+      if (b.fall) continue;
+      const w = b.m.getWorldPosition(new THREE.Vector3());
+      const t = L > 1e-6 ? clamp(((w.x - prev.x) * dx + (w.z - prev.z) * dz) / L, 0, 1) : 1;
+      const x = prev.x + dx * t, z = prev.z + dz * t, y = prev.y + (cur.y - prev.y) * t;
+      if (Math.hypot(w.x - x, w.z - z) < 0.35 && y < 0.6) {
+        const v = new THREE.Vector3(ball.v.x, 0, ball.v.z); if (v.lengthSq() < 0.01) v.set(w.x - x || 1, 0, w.z - z); v.normalize();
+        this.chKnock(c, b, v, now);
+      }
+    }
+    ch.prev = cur.clone();
+  },
+  // 舉球籃框（照球車＋框的樣子：藍色球車、黑桿、黃色方框、白網）
+  chHoop() {
+    const R = this.CH_RIM, g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, ...o });
+    const blue = M(0x2D55D0), black = M(0x1a1d24, { metalness: 0.4 }), yellow = M(0xFFB81C), grey = M(0xb8bcc4, { metalness: 0.5 });
+    const box = (w, h, dd, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+    const back = R.half + 0.06;                                   // 桿子在框的後面（離舉球員遠的那邊）
+    box(0.62, 0.5, 0.5, blue, 0, 0.45, back);
+    for (const sx of [-0.27, 0.27]) for (const sz of [-0.2, 0.2]) box(0.025, 0.2, 0.025, grey, sx, 0.1, back + sz);
+    box(0.04, R.y - 0.7, 0.04, black, 0, 0.7 + (R.y - 0.7) / 2, back + 0.02);
+    box(0.03, 0.03, 0.08, black, 0, R.y, back - 0.02);
+    const h = R.half;
+    box(h * 2 + 0.035, 0.035, 0.035, yellow, 0, R.y, -h); box(h * 2 + 0.035, 0.035, 0.035, yellow, 0, R.y, h);
+    box(0.035, 0.035, h * 2, yellow, -h, R.y, 0); box(0.035, 0.035, h * 2, yellow, h, R.y, 0);
+    const pts = [], top = [], bot = [], N = 16;
+    for (let i = 0; i < N; i++) {
+      const u = i / N * 4, side = Math.floor(u), f = u - side, c = [[-h, -h], [h, -h], [h, h], [-h, h]], a = c[side], b2 = c[(side + 1) % 4];
+      top.push(new THREE.Vector3(a[0] + (b2[0] - a[0]) * f, R.y, a[1] + (b2[1] - a[1]) * f));
+      bot.push(new THREE.Vector3(top[i].x * 0.25, 0.75, back * 0.7 + top[i].z * 0.25));
+    }
+    for (let i = 0; i < N; i++) { pts.push(top[i], bot[i]); pts.push(top[i], bot[(i + 1) % N]); }
+    for (const k of [0.33, 0.66]) for (let i = 0; i < N; i++) { const a = top[i].clone().lerp(bot[i], k), b2 = top[(i + 1) % N].clone().lerp(bot[(i + 1) % N], k); pts.push(a, b2); }
+    g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })));
+    const p = this.world(R.lx, R.lz * this.sg);
+    g.position.set(p.x, 0, p.z);
+    const away = this.world(R.lx, (R.lz + 1) * this.sg);         // 框的 +z＝往邊線（離舉球員遠）
+    g.rotation.y = Math.atan2(away.x - p.x, away.z - p.z);
+    g.userData.noPick = true; g.traverse((o) => { o.userData.noPick = true; });
+    scene.add(g); this.objects.push(g); this.drill.hoop = g;
+  },
+  // 計分的球：縮小淡出、從場上拿掉（接起來、進框之後馬上換下一顆）
+  chFade(ball, now) { this.drill.ch.fade = { ball, t0: now }; },
+  chFeed(now) {
+    const d = this.drill, ch = d.ch;
+    ch.touched = false; ch.touchAt = 0; ch.prev = null; ch.fade = null; ch.rimY = null;
+    if (d.mode === 'atk') { const [slot, v] = this.CH_SETS[Math.floor(Math.random() * this.CH_SETS.length)]; d.slot = slot; d.variant = v; this.chSpread(true); }
+  },
+  chEvent(name, data, ball) {
+    const d = this.drill, ch = d.ch;
+    if (!ball || ball !== this.ball || ch.state === 'count' || ch.state === 'done' || ch.fade) return;
+    if (d.mode === 'atk' && name === 'atk') { ch.touched = true; ch.prev = ball.m.position.clone(); }
+    if (d.mode === 'block' && name === 'block' && !ch.touched) {
+      ch.touched = true; if (data?.kind === 'stuff') ch.score++;
+      if (!this.settled) this.drillFinish(performance.now());
+    }
+    if (d.mode === 'set' && name === 'set') ch.touched = true;
+    if (d.mode === 'defense' && (name === 'recv' || name === 'set') && !ch.touchAt) ch.touchAt = performance.now();
+  },
+  chFrame(now) {
+    const d = this.drill, ch = d.ch, ball = this.ball, dt = now - ch.last; ch.last = now;
+    const ok = locked() || coarse();
+    ch.paused = !ok && ch.state !== 'done';
+    if (ch.paused) { ch.t0 += dt; ch.end += dt; }
+    if (ch.state === 'count' && now >= ch.t0) { ch.state = 'run'; this.next = now + 200; }
+    if (ch.state === 'run' && now >= ch.end) { ch.state = 'over'; ch.overAt = now; this.next = Infinity; if (this.thrower) this.thrower.t0 = 0; }
+    if (ch.state === 'over' && (this.settled || !ball || now - ch.overAt > 2500)) ch.state = 'done';
+    if (d.clusters) this.chBottleFrame(now);
+    if (ch.pop && now >= ch.popAt) { if (typeof vbPop === 'function') vbPop('+' + ch.pop, '', ch.popP.clone().setY(0.6)); ch.pop = 0; }
+    if (!ball || ch.state === 'count' || ch.state === 'done') return;
+    if (ch.fade) {
+      const k = clamp((now - ch.fade.t0) / 260, 0, 1); ball.m.scale.setScalar(Math.max(0.001, 1 - k));
+      if (k >= 1) { const i = balls.indexOf(ball); if (i >= 0) balls.splice(i, 1); ball.m.visible = false; }
+      return;
+    }
+    const p = ball.m.position;
+    if (d.mode === 'atk' && ch.touched) this.chSweep(ball, now);
+    if (d.mode === 'set' && ch.touched && !ball.floorHit) {
+      const R = this.CH_RIM, [lx, lz] = toLocalOf(this.court, p.x, p.z), prevY = ch.rimY ?? p.y; ch.rimY = p.y;
+      if (prevY > R.y && p.y <= R.y && ball.v.y < 0 && Math.abs(lx - R.lx * this.sg) < R.half && Math.abs(lz - R.lz * this.sg) < R.half) {
+        ch.score++; if (typeof vbPop === 'function') vbPop('+1', '', p.clone()); this.chFade(ball, now);
+      }
+    }
+    if (d.mode === 'defense' && ch.touchAt && !ball.floorHit && now - ch.touchAt < 1500) {
+      const [lx] = toLocalOf(this.court, p.x, p.z);
+      if (ball.v.y > 0.8 && p.y > 1.3 && lx * this.sg > 0.3) { ch.score++; if (typeof vbPop === 'function') vbPop('+1', '', p.clone()); this.chFade(ball, now); }
+    }
+  },
+  chInfo() {
+    const ch = this.drill?.ch; if (!ch) return null;
+    const now = performance.now();
+    return { kind: ch.kind, score: ch.score, state: ch.state, paused: ch.paused,
+      left: ch.state === 'count' ? this.CH_MS : Math.max(0, ch.end - now), count: ch.state === 'count' ? Math.ceil((ch.t0 - now) / 1000) : 0 };
+  },
+  // 排行榜（supabase/062_challenge.sql）：送分數、拿本週／歷史前幾名；還沒貼 SQL 或沒登入就回 null
+  async chSubmit(kind, score) { try { return await gameAccount.rpc('challenge_submit', { p_kind: kind, p_score: score }); } catch (_) { return null; } },
+  async chBoard(kind, period = 'week', scope = 'all') { try { return await gameAccount.rpc('challenge_board', { p_kind: kind, p_period: period, p_scope: scope }); } catch (_) { return null; } },
   // 示範的劇本（時間都是真實秒數）：at＝示範員腳下、face＝面向、path＝[[秒, 位置]] 移動、jump＝[起跳, 落地, 高度]、
   //   poses＝[[秒, AVP 姿勢]]、segs＝球（拋物線，跟遊戲同一個重力、沒有空氣阻力）、press＝手機要按的鍵
   demoPlan(key, index) {
@@ -23959,6 +24143,7 @@ const TUT_COACH = {
       Math.hypot(mate.av.g.position.x - walk.x, mate.av.g.position.z - walk.z) <= 1.5);
   },
   event(name, data, ball) {
+    if (this.drill?.ch) { this.chEvent(name, data, ball); return false; }
     if (this.drill) {
       const expected = { set: 'set', block: 'block', defense: 'recv' }[this.drill.mode];
       if (!this.settled && expected === name && ball === this.ball) this.drillFinish(performance.now());

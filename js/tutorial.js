@@ -34,7 +34,7 @@
     let section = null, step = 0, phase = 'closed', since = 0, successAt = 0;
     let snapshot = null, previous = null, target = null, turn = 0, crouchTime = 0;
     let seen = new Set(), failures = 0, dived = false, hint = '', skipped = false;
-    let menu, panel, button, dots, lastMarkup = '';
+    let menu, panel, button, dots, hud, lastMarkup = '';
     let reps=0, fraction=0, holdTime=0, turnMin=0, turnMax=0, looked=false, sprintSeen=false, repeatAt=0, landedSinceRep=true;
     // 12-16 使用者「把新手教學舉後排的教學拿掉 然後前排就是234位置各舉一個成功這樣就好 後面就讓大家自己摸索了」：只剩 4、3、2 號位各一顆（快攻、後排、快球、第二球吊球都拿掉）
     const routes=[[[1,'high','4 號位']],[[2,'high3','3 號位']],[[3,'high','2 號位']]];
@@ -71,11 +71,55 @@
     }
     const route=()=>routes[step]?.[Math.min(routes[step].length-1,reps)];
     const required=()=>section?.id==='serve' && step===0 ? 2 : section?.id==='move' ? (step===1?3:1) : section?.id==='set' && routes[step] ? routes[step].length : section?.id==='recv' && [1,2].includes(step) ? 2 : 1;
-    const drills = { atk: '攻擊', set: '舉球', block: '攔網', defense: '防守' };
-    const drillHints = { atk: '後中 AI 先拋球給舉球手，再舉出指定球種。看一傳到位的時機助跑、起跳扣球。', set: '移動到球下方再舉球。約七成會到舉球區，其餘需要跑動修正。', block: '看對面舉球員把球送給誰，沿網移動，在攻擊手出手時起跳攔網。', defense: '看誰拋球，再看他的身體朝向，移動到直線或斜線上蹲低接球。' };
-    const drillHint = () => drillHints[drill] + (drill === 'set' ? ` 按住 ${key('sf')} 正舉（上手接球同一鍵）或 ${key('oh')} 背舉，左右看選方向、抬頭越高球越高；按越久越大力，力道到亮色區塊、球到手上時放開就推出去。拿著球時先按一下拋球，再按住集氣。` : '');
+    // 12-19 使用者「專項練習改成挑戰模式」：四種一分鐘挑戰＋排行榜（代號 defense 沿用，送伺服器時叫 recv）
+    const drills = { atk: '攻擊', block: '攔網', set: '舉球', defense: '接球' };
+    const CHG = { atk: ['atk', '扣倒寶特瓶', '支'], block: ['block', 'Monster Block', '顆'], set: ['set', '舉進籃框', '顆'], defense: ['recv', '接起來', '顆'] };
+    const drillHints = { atk: '舉球員會舉各種球，扣倒越多寶特瓶越好。', block: '對面輪流扣球，攔死越多越好。', set: '把電腦傳來的球舉進 4 號位的籃框。', defense: '對面輪流扣球，接起來越多越好。' };
     const sets = { '1-high': '1｜左前高球', '1-flat': '1｜左前平球', '2-quick': '2｜中間快攻', '2-high3': '2｜3 號位高球', '3-high': '3｜右前高球', '3-flat': '3｜右前平球', '4-high': '4｜後排中間', '5-high': '5｜後排右側', '6-high': '6｜後排左側' };
     let drill = 'atk', setType = '1-high', interval = 5, menuMarkup = '';
+    // 挑戰：自己的最佳（本機）、排行榜快取、這次結果
+    const weekKey = () => { const t = new Date(Date.now() + 8 * 3600e3), d = (t.getUTCDay() + 6) % 7; return new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate() - d)).toISOString().slice(0, 10); };   // 台灣時間這週一
+    let chBest = {}; try { chBest = JSON.parse(storage?.getItem('vb.challenge') || '{}') || {}; } catch (_) { chBest = {}; }
+    const best = (k) => { const b = chBest[k] || {}; return { all: b.all || 0, week: b.wk === weekKey() ? b.week || 0 : 0 }; };
+    const boards = {}, boardBusy = {}; let period = 'week', result = null, hudKey = '';
+    function loadBoard(k, per = period, force = false) {
+      const id = k + ':' + per; if (!coach.chBoard || boardBusy[id] || (boards[id] && !force)) return;
+      boardBusy[id] = true;
+      Promise.resolve(coach.chBoard(CHG[k][0], per)).then((r) => { boards[id] = r && Array.isArray(r.rows) ? r : 'na'; }, () => { boards[id] = 'na'; }).finally(() => { boardBusy[id] = false; render(); });
+    }
+    function boardHtml(k) {
+      const b = boards[k + ':' + period], tab = (id, t) => `<button type="button" data-period="${id}" aria-pressed="${id === period}">${t}</button>`;
+      const head = `<div class="pt-bhead"><span>排行榜</span>${tab('week', '本週')}${tab('all', '歷史')}</div>`;
+      if (!coach.chBoard) return '';
+      if (!b) return `<div class="pt-board">${head}<p class="pt-bnote">讀取中</p></div>`;
+      if (b === 'na') return `<div class="pt-board">${head}<p class="pt-bnote">排行榜還沒開放</p></div>`;
+      const rows = b.rows.slice(0, 5).map((r) => `<li class="${b.me && r.rank === b.me.rank ? 'me' : ''}"><b>${r.rank}</b><span>${escape(r.name || '球友')}</span><em>${r.v}</em></li>`).join('') || '<li class="pt-bempty"><span>還沒有人挑戰</span></li>';
+      const me = b.me && b.me.rank > 5 ? `<li class="me"><b>${b.me.rank}</b><span>你</span><em>${b.me.v}</em></li>` : '';
+      return `<div class="pt-board">${head}<ol>${rows}${me}</ol></div>`;
+    }
+    function chFinish(info) {
+      const k = drill, prev = best(k), score = info.score, wk = weekKey();
+      chBest[k] = { all: Math.max(prev.all, score), week: Math.max(prev.week, score), wk };
+      try { storage?.setItem('vb.challenge', JSON.stringify(chBest)); } catch (_) { /* 存不下就只顯示這次 */ }
+      result = { k, score, record: score > prev.all && score > 0, weekRecord: score > prev.week && score > 0, rank: null };
+      phase = 'result'; coach.release?.(); render();
+      Promise.resolve(coach.chSubmit?.(CHG[k][0], score)).then((r) => {
+        if (result && result.k === k && r) result.rank = r.rank ?? null;
+        loadBoard(k, 'week', true); loadBoard(k, 'all', true); render();
+      }, () => {});
+    }
+    // 計時中的上方計分板＋中間大字（倒數、暫停、時間到）
+    function chTick() {
+      const info = coach.chInfo?.(); if (!info || !hud) return;
+      if (info.state === 'done') { hud.hidden = true; hudKey = ''; chFinish(info); return; }
+      const sec = Math.ceil(info.left / 1000), big = info.paused ? (touch() ? '暫停' : '點畫面繼續') : info.state === 'count' ? String(info.count) : info.state === 'over' ? '時間到' : info.left > 59000 ? '開始' : '';
+      const key = [info.score, sec, big, info.paused].join('|'); if (key === hudKey) return; hudKey = key;
+      const [, goal, unit] = CHG[drill];
+      hud.hidden = false; hud.classList.toggle('paused', !!info.paused); hud.classList.toggle('hurry', info.state === 'run' && sec <= 10);
+      hud.innerHTML = `<div class="pt-ch-bar"><span class="pt-ch-k">${drills[drill]}<small>${goal}</small></span><b class="pt-ch-t">${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</b><strong class="pt-ch-s">${info.score}<small>${unit}</small></strong></div>`
+        + (big ? `<div class="pt-ch-big${info.state === 'count' ? ' n' : ''}">${big}</div>` : '')
+        + (info.paused || touch() ? '<button type="button" class="pt-ch-quit" data-action="setup">結束挑戰</button>' : '');
+    }
     let full = false, nextTimer = 0;   // full＝「新手教學」從頭走完六段（一段做完自動接下一段）
     const persist = () => {
       saved.updated = now();
@@ -158,26 +202,32 @@
       }
       { const act=touch()&&phase==='running'&&section?cueOf()[0]:''; for(const b of panel.ownerDocument.querySelectorAll('.vpad button[data-act]'))b.classList.toggle('tut-glow',!!act&&b.dataset.act===act); }
       panel.classList.toggle('vb-tut-mini',touch()&&['running','success'].includes(phase));
-      menu.hidden = !['menu','lessons','setup'].includes(phase);
-      panel.hidden = !['running', 'success', 'complete', 'drill'].includes(phase);
+      menu.hidden = !['menu','lessons','setup','result'].includes(phase);
+      panel.hidden = !['running', 'success', 'complete'].includes(phase);
+      if (hud && phase !== 'drill') { hud.hidden = true; hudKey = ''; }
       // 12-19 練習面板改版（使用者「網頁感太重」）：背景球館不暗掉、剪影大圖卡、斜切色塊，跟大廳同一套
       const pic = n => `--pic:url('assets/img/practice/${n}.webp')`;   // 12-19 使用者「剪影不好看」→ 遊戲角色實拍（電腦對打時碰球那一格的特寫）
       const back = (act, t) => `<button type="button" class="pt-back" data-action="${act}"><i></i>${t}</button>`;
       const ptHead = (eye, t, extra = '') => `<header class="pt-head"><span class="pt-eye">${eye}</span><h2>${t}</h2>${extra}</header>`;
       const paint = (view, html) => { menu.dataset.view = view; if (html !== menuMarkup) { menu.innerHTML = html; menuMarkup = html; } };
-      if (phase === 'setup') {
+      if (phase === 'drill') return;
+      if (phase === 'setup' || phase === 'result') {
         const DPIC = { atk: 'atk', set: 'set', block: 'block', defense: 'def' };
-        paint('setup', back('open', '練習模式') + ptHead('DRILL', '專項練習')
-          + '<div class="pt-drills">' + Object.entries(drills).map(([id, label]) => `<button type="button" class="pt-drill" data-drill="${id}" aria-pressed="${id === drill}" style="${pic(DPIC[id])}"><span class="pt-pic"></span><b>${label}</b></button>`).join('') + '</div>'
+        loadBoard(phase === 'result' && result ? result.k : drill);
+        if (phase === 'result' && result) {
+          const [, goal, unit] = CHG[result.k], b = best(result.k);
+          paint('result', back('setup', '挑戰模式') + ptHead('RESULT', drills[result.k] + '挑戰')
+            + `<div class="pt-res"><div class="pt-res-n"><b>${result.score}</b><small>${unit}<br>${goal}</small>${result.record ? '<em>新紀錄</em>' : result.weekRecord ? '<em>本週最佳</em>' : ''}</div>`
+            + `<p class="pt-res-sub"><span>最佳 <b>${b.all}</b></span><span>本週 <b>${b.week}</b></span>${result.rank ? `<span>本週第 <b>${result.rank}</b> 名</span>` : ''}</p></div>`
+            + boardHtml(result.k)
+            + '<div class="pt-foot"><button type="button" class="pt-go" data-action="beginDrill">再挑戰</button><button type="button" class="pt-link" data-action="setup">換項目</button></div>');
+          return;
+        }
+        paint('setup', back('open', '練習模式') + ptHead('CHALLENGE', '挑戰模式', '<span class="pt-min">60<small>秒</small></span>')
+          + '<div class="pt-drills">' + Object.entries(drills).map(([id, label]) => { const b = best(id); return `<button type="button" class="pt-drill" data-drill="${id}" aria-pressed="${id === drill}" style="${pic(DPIC[id])}"><span class="pt-pic"></span>${b.all ? `<em class="pt-best">${b.all}</em>` : ''}<b>${label}<small>${CHG[id][1]}</small></b></button>`; }).join('') + '</div>'
           + `<p class="pt-hint">${drillHints[drill]}</p>`
-          + (drill === 'atk' ? '<div class="pt-row"><span class="pt-lab">電腦舉球</span><div class="pt-sets">' + Object.entries(sets).map(([id, label]) => { const [n, t] = label.split('｜'); return `<button type="button" data-set="${id}" aria-pressed="${id === setType}"><b>${n}</b>${t}</button>`; }).join('') + '</div></div>' : '')
-          + `<div class="pt-row"><span class="pt-lab">每球間隔</span><div class="pt-step"><button type="button" data-int="-1" aria-label="少 1 秒" ${interval <= 3 ? 'disabled' : ''}>−</button><b>${interval}<small>秒</small></b><button type="button" data-int="1" aria-label="多 1 秒" ${interval >= 30 ? 'disabled' : ''}>+</button></div></div>`
-          + '<div class="pt-foot"><button type="button" class="pt-go" data-action="beginDrill">開始練習</button></div>');
-        return;
-      }
-      if (phase === 'drill') {
-        panel.dataset.phase = phase;
-        panel.innerHTML = `<strong>${drills[drill]}專項${drill === 'atk' ? ' · ' + sets[setType] : ''}</strong><p>${drillHint()} 每球間隔 ${interval} 秒。</p><button data-action="setup">調整練習</button> <button data-action="open">結束專項</button>`;
+          + boardHtml(drill)
+          + '<div class="pt-foot"><button type="button" class="pt-go" data-action="beginDrill">開始挑戰</button></div>');
         return;
       }
       if (phase === 'lessons') {
@@ -196,7 +246,7 @@
           + '<div class="pt-cards">'
           + card('lessons', 'clay', 'tut', '新手教學', '六段基本操作', `<em class="pt-badge">${doneCount}/${sections.length}</em>`)
           + card('free', 'teal', 'free', '自由練習', '自己發球、陪練舉球、對碰')
-          + card('setup', 'blue', 'drill', '專項練習', '電腦重複餵球，專練一個動作')
+          + card('setup', 'blue', 'drill', '挑戰模式', '一分鐘挑戰・排行榜')
           + '</div>');
         return;
       }
@@ -309,7 +359,7 @@
       render();
     }
     function frame(state) {
-      if (phase === 'drill') { coach.frame(); return; }
+      if (phase === 'drill') { coach.frame(); chTick(); return; }
       snapshot = state;
       if (phase === 'success') { if (now() - successAt >= (skipped ? 800 : 1800)) advance(); return; }   // 做到了：停 1.8 秒讓球飛完、看清楚結果再換下一步（按跳過不用等）
       if (phase !== 'running') return;
@@ -429,19 +479,51 @@
         .pt-drill[aria-pressed=true] { --bg: linear-gradient(160deg, #2D55D0, #152C80); }
         .pt-drill[aria-pressed=true] .pt-pic { filter: none; }
         .pt-hint { margin: 0; max-width: 760px; font-size: 15px; color: rgba(255,244,223,.86); text-shadow: 0 1px 3px #0009; }
-        .pt-row { display: flex; align-items: center; gap: 16px; }
-        .pt-lab { flex: none; min-width: 80px; font-weight: 900; font-size: 15px; color: #FFB81C; text-shadow: 0 1px 3px #0009; }
-        .pt-sets { display: flex; flex-wrap: wrap; gap: 8px; max-width: 1200px; }
-        .pt-sets button { display: flex; align-items: center; gap: 8px; padding: 8px 18px 8px 12px; background: rgba(16,23,35,.75); font-weight: 700 !important; font-size: 14px !important; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
-        .pt-sets b { font: 400 17px/1 Anton, sans-serif; color: #FFB81C; }
-        .pt-sets button:hover { background: rgba(216,88,58,.9); }
-        .pt-sets [aria-pressed=true], .pt-sets [aria-pressed=true]:hover { background: #FFF4DF; color: #101723; }
-        .pt-sets [aria-pressed=true] b { color: #D8583A; }
-        .pt-step { display: flex; align-items: center; background: rgba(16,23,35,.75); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
-        .pt-step button { width: 50px; height: 44px; background: #1E9489; font-size: 24px !important; font-weight: 900 !important; }
-        .pt-step button:not(:disabled):hover { background: #27A89A; }
-        .pt-step b { min-width: 86px; text-align: center; font: 400 26px/1 Anton, sans-serif; }
-        .pt-step small { margin-left: 4px; font: 700 13px 'Noto Sans TC', sans-serif; }
+        .pt-drill { flex-basis: 196px; height: 216px; }
+        .pt-drill b small { display: block; margin-top: 5px; font: 800 13px/1 'Noto Sans TC', sans-serif; letter-spacing: .04em; color: #FFB81C; }
+        .pt-best { position: absolute; z-index: 1; right: 22px; top: 12px; padding: 3px 12px; background: #FFB81C; color: #101723; font: 400 20px/1 Anton, sans-serif; font-style: normal; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+        .pt-head:has(.pt-min) { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: end; column-gap: 18px; }
+        .pt-head:has(.pt-min) .pt-eye { grid-column: 1 / -1; justify-self: start; }
+        .pt-min { margin-bottom: 8px; padding: 4px 16px; background: #D8583A; font: 400 30px/1 Anton, sans-serif; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+        .pt-min small { margin-left: 3px; font: 900 14px 'Noto Sans TC', sans-serif; }
+        .pt-board { width: min(520px, 100%); background: rgba(16,23,35,.72); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); padding: 10px 26px 12px 22px; box-sizing: border-box; }
+        .pt-bhead { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+        .pt-bhead span { margin-right: auto; font-weight: 900; font-size: 15px; color: #FFB81C; letter-spacing: .1em; }
+        .pt-bhead button { padding: 3px 14px; background: rgba(255,244,223,.12); font-weight: 800 !important; font-size: 13px !important; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+        .pt-bhead button[aria-pressed=true] { background: #FFF4DF; color: #101723; }
+        .pt-board ol { margin: 0; padding: 0; list-style: none; }
+        .pt-board li { display: flex; align-items: center; gap: 12px; padding: 3px 0; border-top: 1px solid rgba(255,244,223,.1); }
+        .pt-board li b { width: 30px; font: 400 18px/1 Anton, sans-serif; color: #FFB81C; }
+        .pt-board li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+        .pt-board li em { font: 400 20px/1 Anton, sans-serif; font-style: normal; }
+        .pt-board li.me { background: linear-gradient(90deg, rgba(30,148,137,.6), transparent); }
+        .pt-bnote, .pt-bempty span { margin: 4px 0; font-size: 13px; opacity: .7; }
+        .pt-res { display: flex; flex-direction: column; gap: 8px; }
+        .pt-res-n { display: flex; align-items: flex-end; gap: 16px; }
+        .pt-res-n b { font: 400 150px/.85 Anton, sans-serif; color: #FFB81C; text-shadow: 6px 6px 0 #D8583A, 10px 10px 0 #101723; }
+        .pt-res-n small { padding-bottom: 8px; font-weight: 900; font-size: 20px; line-height: 1.3; }
+        .pt-res-n em { align-self: flex-start; margin-top: 10px; padding: 5px 16px; background: #D8583A; font: 900 18px/1 'Noto Sans TC', sans-serif; font-style: normal; letter-spacing: .1em; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); animation: ptPop .5s cubic-bezier(.3,1.6,.5,1); }
+        @keyframes ptPop { from { transform: scale(.4); opacity: 0; } }
+        .pt-res-sub { display: flex; gap: 22px; margin: 0; font-weight: 800; font-size: 15px; }
+        .pt-res-sub b { margin-left: 4px; font: 400 22px/1 Anton, sans-serif; color: #FFB81C; }
+        .pt-ch { position: fixed; z-index: 151; left: 0; right: 0; top: max(14px, env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; color: #FFF4DF; font-family: 'Noto Sans TC', system-ui, sans-serif; }
+        .pt-ch[hidden] { display: none; }
+        .pt-ch-bar { display: flex; align-items: stretch; filter: drop-shadow(0 6px 14px rgba(0,0,0,.4)); }
+        .pt-ch-bar > * { display: flex; align-items: center; justify-content: center; margin-left: -10px; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+        .pt-ch-k { flex-direction: column; align-items: flex-start !important; padding: 0 30px 0 34px; background: rgba(11,27,58,.92); font-weight: 900; font-size: 22px; line-height: 1.1; }
+        .pt-ch-k small { font-size: 12px; color: #FFB81C; letter-spacing: .06em; }
+        .pt-ch-t { min-width: 150px; padding: 4px 26px; background: #FFB81C; color: #101723; font: 400 54px/1 Anton, sans-serif; }
+        .pt-ch.hurry .pt-ch-t { background: #D8583A; color: #FFF4DF; animation: ptHurry 1s steps(2) infinite; }
+        @keyframes ptHurry { 50% { filter: brightness(1.25); } }
+        .pt-ch-s { min-width: 120px; padding: 4px 30px 4px 26px; background: #1E9489; font: 400 54px/1 Anton, sans-serif; }
+        .pt-ch-s small { margin-left: 6px; font: 900 16px 'Noto Sans TC', sans-serif; }
+        .pt-ch-big { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); white-space: nowrap; font: 900 10vh/1 'Noto Sans TC', sans-serif; color: #FFB81C; text-shadow: .5vh .5vh 0 #D8583A, 1vh 1vh 0 #101723; animation: ptPop .35s cubic-bezier(.3,1.6,.5,1); }
+        .pt-ch-big.n { font: 400 30vh/1 Anton, sans-serif; }
+        .pt-ch.paused::before { content: ''; position: fixed; inset: 0; z-index: -1; background: rgba(11,27,58,.45); }
+        .pt-ch-quit { pointer-events: auto; padding: 8px 24px; border: 0; cursor: pointer; background: rgba(16,23,35,.85); color: #FFF4DF; font: 800 14px 'Noto Sans TC', sans-serif; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+        .pt-ch-quit:hover { background: #D8583A; }
+        .pt-ch.paused .pt-ch-quit { position: fixed; left: 50%; top: calc(42% + 9vh); transform: translateX(-50%); padding: 12px 34px; font-size: 17px; }
+        body:has(.pt-ch:not([hidden])) .vb-tut-entry { visibility: hidden; }
         body:has(.pt-menu:not([hidden])) :is(#wk-keys, .sta, #vpad, #joy, #joy-zone, #po-testdock, .vb-tut-progress, #temo, #tview, .tgyro, .rc-fab) { visibility: hidden !important; }
         @media (max-height: 560px) {
           .pt-menu { gap: 8px; padding: max(10px, env(safe-area-inset-top, 0px)) max(22px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(22px, env(safe-area-inset-left, 0px)); font-size: 12px; }
@@ -464,9 +546,16 @@
           .pt-drill { flex: 0 0 104px; height: 96px; }
           .pt-drill b { bottom: 6px; font-size: 16px; }
           .pt-hint { font-size: 11px; }
-          .pt-row { gap: 10px; } .pt-lab { min-width: 56px; font-size: 12px; }
-          .pt-sets { gap: 5px; } .pt-sets button { padding: 4px 11px 4px 8px; gap: 5px; font-size: 11px !important; } .pt-sets b { font-size: 13px; }
-          .pt-step button { width: 36px; height: 32px; font-size: 18px !important; } .pt-step b { min-width: 62px; font-size: 20px; }
+          .pt-drill { flex-basis: 118px; height: 104px; } .pt-drill b small { margin-top: 3px; font-size: 10px; }
+          .pt-best { right: 12px; top: 6px; padding: 2px 8px; font-size: 14px; }
+          .pt-min { margin-bottom: 4px; padding: 2px 10px; font-size: 18px; }
+          .pt-board { width: min(420px, 100%); padding: 5px 18px 6px 14px; } .pt-bhead { margin-bottom: 2px; } .pt-bhead span { font-size: 12px; } .pt-bhead button { padding: 2px 10px; font-size: 11px !important; }
+          .pt-board li { gap: 8px; padding: 1px 0; font-size: 11px; } .pt-board li b { width: 22px; font-size: 13px; } .pt-board li em { font-size: 14px; }
+          .pt-res-n b { font-size: 84px; text-shadow: 4px 4px 0 #D8583A, 6px 6px 0 #101723; } .pt-res-n small { font-size: 13px; padding-bottom: 4px; } .pt-res-n em { font-size: 13px; margin-top: 4px; }
+          .pt-res-sub { font-size: 12px; gap: 14px; } .pt-res-sub b { font-size: 16px; }
+          .pt-ch { gap: 6px; } .pt-ch-k { padding: 0 20px 0 24px; font-size: 15px; } .pt-ch-k small { font-size: 9px; }
+          .pt-ch-t { min-width: 92px; padding: 2px 16px; font-size: 34px; } .pt-ch-s { min-width: 78px; padding: 2px 20px 2px 16px; font-size: 34px; } .pt-ch-s small { font-size: 12px; }
+          .pt-ch-quit { padding: 5px 16px; font-size: 12px; }
         }
       `;
       document.head.append(style);
@@ -487,7 +576,9 @@
         +'body.touch-ui .vpad button.tut-press{filter:brightness(1.6);box-shadow:0 0 0 .8vh #fff,0 0 4vh 1.5vh #fff!important;animation:none}'
         +'body.touch-ui .vpad button.tut-press::after{content:"👆";position:absolute;right:-1.5vh;bottom:-3.5vh;font-size:7vh;line-height:1;pointer-events:none;filter:drop-shadow(0 0 .6vh #000)}';
       dots=document.createElement('div');dots.className='vb-tut-progress';dots.setAttribute('aria-label','本項練習完成次數');
-      document.body.append(menu, panel, dots);
+      hud = document.createElement('div'); hud.className = 'pt-ch'; hud.hidden = true;
+      for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup']) hud.addEventListener(type, (e) => { if (e.target.closest('button')) e.stopPropagation(); });
+      document.body.append(menu, panel, dots, hud);
       const toolbar = document.querySelector('.walk-top');
       if (toolbar) toolbar.insertBefore(button, toolbar.querySelector('#w-host') || toolbar.firstChild);   // 放在「房主設定」左邊
       else document.body.append(button);
@@ -506,8 +597,10 @@
       });
       const setup = () => { stop(); coach.release?.(); phase = 'setup'; render(); };
       const beginDrill = () => {
-        if (!coach.startDrill(drill, setType, interval)) return;
-        phase = 'drill'; render();
+        coach.stop?.(); result = null;
+        const ok = coach.startChallenge ? coach.startChallenge(CHG[drill][0]) : coach.startDrill(drill, setType, interval);
+        if (!ok) return;
+        phase = 'drill'; hudKey = ''; render();
       };
       const lessons = () => { phase = 'lessons'; render(); };
       const actions = { open, lessons, setup, beginDrill, stop: quit, free: quit, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true), cue: () => { const [ic,t]=cueOf(); showCue(t,ic,3200); if(phase==='running')coach.demo?.(section.id, step); } };
@@ -516,11 +609,12 @@
         const b = event.target.closest('button');
         if (b?.dataset.start) startOne(b.dataset.start);
         else if (b?.dataset.drill) { drill = b.dataset.drill; render(); }
+        else if (b?.dataset.period) { period = b.dataset.period; render(); }
         else if (b?.dataset.set) { setType = b.dataset.set; render(); }
         else if (b?.dataset.int) { interval = Math.max(3, Math.min(30, interval + Number(b.dataset.int))); render(); }
         else actions[b?.dataset.action]?.();
       };
-      menu.addEventListener('click', click); panel.addEventListener('click', click);
+      menu.addEventListener('click', click); panel.addEventListener('click', click); hud.addEventListener('click', click);
       root.addEventListener?.('vb-settings-change', render); render();
     }
     return { open, start: startOne, startFull, stop: quit, reset, emit, frame, mount, skip: () => succeed(true), view,
