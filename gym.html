@@ -1385,6 +1385,37 @@ body:not(.touch-ui) .vm-sb span#vm-a.srv::before, body:not(.touch-ui) .vm-sb spa
 body:not(.touch-ui) .vm-sb span#vm-a.srv[data-cd]::before, body:not(.touch-ui) .vm-sb span#vm-b.srv[data-cd]::after { content: attr(data-cd) !important; }
 body:not(.touch-ui) .vm-sb span.srv.hurry::before, body:not(.touch-ui) .vm-sb span.srv.hurry::after { color: #FF8A6E; }
 body.touch-ui .vm-sb em#vm-sc i { width: 36px; min-width: 0; box-sizing: border-box; padding-left: 0; padding-right: 0; }
+
+/* ===== 12-20 手機按鍵改版（使用者「重做按鍵並考慮到各種螢幕大小…為什麼傳說對決的按鍵都好按」→ 看原型「好先這樣試試看」＋「按鈕的圖片跟回饋也要提升品質」）=====
+   1. 照右手大拇指的弧線排：「接」照舊在右下最大顆（大拇指放著的地方），攔／舉／扣照左、中、上排在它外圍、離它一樣遠（2 倍 pad-u）；
+      「跳」用得少，貼著最下面放在「攔」左邊（使用者「跳在那個位置太在畫面中間了」）。大小照 12-17 使用者調好的（接 1.6、其他 1.25 倍 pad-u），
+      pad-u 用畫面高度算 → 小手機整組小、大手機整組大。自己拖過位置的人（沒有 .bump-big）照他原本的
+   2. 外觀：深色外框＋一圈亮邊＋上半部亮面＋底部陰影，圖示加深色投影；按下＝縮一下＋手指那裡一圈波紋，放開＝彈回來
+   3. 真的碰到球：那顆鍵閃金光（17-touch.js touchHitFx） */
+@media (orientation: landscape) {
+  body.touch-ui.bump-big .vpad:not(.srv) button.tb-spike { --dx: 0px; --dy: calc(var(--pad-u) * -2); }
+  body.touch-ui.bump-big .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.414); --dy: calc(var(--pad-u) * -1.414); }
+  body.touch-ui.bump-big .vpad button.tb-block { --dx: calc(var(--pad-u) * -2); --dy: 0px; }
+  body.touch-ui.bump-big .vpad button.tb-jump { --dx: calc(var(--pad-u) * -3.1); --dy: calc(var(--pad-u) * .44 + 5.8vh - max(10px, env(safe-area-inset-bottom, 0px))); }
+}
+body.touch-ui .vpad button.tb.ticon { border: 3px solid rgba(16,23,35,.92) !important; background-image: radial-gradient(circle at 50% 26%, rgba(255,255,255,.3), rgba(255,255,255,0) 60%) !important;
+  box-shadow: inset 0 0 0 2px rgba(255,244,223,.72), inset 0 -10px 16px rgba(16,23,35,.32), 0 5px 12px rgba(0,0,0,.38); }
+body.touch-ui .vpad button.tb.ticon .tic { overflow: hidden; filter: drop-shadow(0 2px 0 rgba(16,23,35,.5)); }
+body.touch-ui .vpad button.tb.ticon .tic::after { content: ""; position: absolute; left: 14%; right: 14%; top: 5%; height: 40%; border-radius: 50%; background: linear-gradient(rgba(255,255,255,.34), rgba(255,255,255,0)); pointer-events: none; }
+body.touch-ui .vpad button.tb.ticon.tmain:not(.on):not(.hot) { box-shadow: inset 0 0 0 2px rgba(255,243,176,.9), inset 0 -10px 16px rgba(16,23,35,.3), 0 0 0 3px rgba(242,183,5,.65), 0 0 20px rgba(242,183,5,.6); }
+body.touch-ui .vpad button.tb.ticon.hot { box-shadow: inset 0 0 0 2px #FFF3B0, 0 0 0 4px rgba(242,183,5,.7), 0 0 24px rgba(242,183,5,.8); }
+body.touch-ui .vpad button.tb.ticon.on { box-shadow: inset 0 0 0 2px #fff, 0 0 0 4px #fff, 0 0 26px 8px rgba(255,255,255,.6); }
+/* 手指按的位置一圈波紋（.trip，17-touch.js 按下時加） */
+body.touch-ui .vpad button.tb .trip { position: absolute; width: 30%; aspect-ratio: 1; margin: -15% 0 0 -15%; border-radius: 50%; background: rgba(255,255,255,.55); pointer-events: none; animation: tbRip .42s ease-out forwards; }
+@keyframes tbRip { from { transform: scale(.4); opacity: .9; } to { transform: scale(5); opacity: 0; } }
+/* 放開：從縮小彈回來，稍微超過一點再回原大小 */
+body.touch-ui .vpad button.tb.rel:not(.on) { animation: tbRel .24s cubic-bezier(.3,1.6,.5,1); }
+@keyframes tbRel { from { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .84)); } to { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--k, 1)); } }
+/* 真的碰到球：金色光圈往外擴、整顆亮一下 */
+body.touch-ui .vpad button.tb.hitok { filter: brightness(1.35) saturate(1.2); }
+body.touch-ui .vpad button.tb.hitok::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 4px solid #FFB81C; box-shadow: 0 0 18px rgba(255,184,28,.85); pointer-events: none; animation: tbHit .45s ease-out forwards; }
+@keyframes tbHit { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.45); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body.touch-ui .vpad button.tb .trip, body.touch-ui .vpad button.tb.rel, body.touch-ui .vpad button.tb.hitok::before { animation: none; } }
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 <link rel="stylesheet" href="css/ui-tune.css"><!-- 12-08 管理平台「介面調整」產生的（電腦／手機各元件大小位置），要放最後 -->
@@ -18247,6 +18278,7 @@ function vbImpact(b, kind, q = 1) {
   if (S && d < S[2]) vbShake(S[0], S[1] * fk * (0.55 + 0.45 * clamp(q, 0, 1)) * clamp(1.25 - d / S[2], 0.35, 1));
   if (kind === 'spike') { if (!own) vbBurst(b.m.position, '#FFFFFF', 14, 4.6, 0.09); if (d < 4) vbScreenFlash((0.22 + 0.18 * clamp(q, 0, 1)) * Math.min(1.2, fk)); }
   if (navigator.vibrate && coarse() && b.m.position.distanceTo(camera.position) < 4) try { navigator.vibrate(kind === 'spike' ? 25 : 12); } catch (e) { /* ignore */ }
+  if (typeof touchHitFx === 'function') touchHitFx(kind, q, d);   /* 12-20 手機：自己按的鍵碰到球就閃金光（17-touch.js） */
   if (typeof fpHit === 'function') fpHit(b, kind, d);   /* 測試只抽出這個函式時沒有 fpHit */
   if (typeof fpbImpact === 'function') fpbImpact(b, kind, d);   /* 12-17 第一人稱看自己的身體：碰球那一下手被球推一下（11-z-fp-body.js） */
 }
@@ -25232,7 +25264,9 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       if (p || !ok()) return;
       A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; TOUCH.press = b.dataset.act;
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
-      b.classList.add('on'); buzz(); A.down && A.down(p);
+      b.classList.add('on'); b.classList.remove('rel'); buzz(); A.down && A.down(p);
+      TOUCH.last = { act: b.dataset.act, t: performance.now() };   // 12-20 碰到球時閃哪顆鍵（touchHitFx）
+      { const ic = b.querySelector('.tic'), q = b.getBoundingClientRect(); if (ic && q.width) { const r = document.createElement('i'); r.className = 'trip'; r.style.left = (e.clientX - q.left) / q.width * 100 + '%'; r.style.top = (e.clientY - q.top) / q.height * 100 + '%'; ic.appendChild(r); setTimeout(() => r.remove(), 450); } }   // 12-20 手指那裡一圈波紋
     };
     b.addEventListener('pointerdown', down);
     b.addEventListener('pointermove', (e) => {
@@ -25242,7 +25276,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     });
     const end = (e) => {
       if (!p || e.pointerId !== p.id) return; e.preventDefault(); e.stopPropagation();
-      const q = p; p = null; TOUCH.press = null; b.classList.remove('on');
+      const q = p; p = null; TOUCH.press = null; b.classList.remove('on'); b.classList.add('rel'); clearTimeout(b._rel); b._rel = setTimeout(() => b.classList.remove('rel'), 260);   // 12-20 放開彈回來
       if (e.type === 'pointercancel') { if (A === ACT.set) { TOUCH.setId = null; if (q.man) vbManualSetCancel(); setMenuClose(false); } else if (A === ACT.spike) { TOUCH.aim = null; GYRO.on = false; walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); } else A.up && A.up(q, 0, 0, 999); return; }
       A.up && A.up(q, e.clientX - q.x, e.clientY - q.y, performance.now() - q.t);
       gyroAsk();   // iPhone：第一次放開按鈕時問「允許動作感應」
@@ -25420,6 +25454,16 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   }
   requestAnimationFrame(tick);
 })();
+// 12-20 使用者「按鈕的圖片跟回饋也要提升品質」：自己按的那顆鍵真的碰到球（1.5 秒內按過、動作對得上）→ 那顆鍵閃金光＋手機震一下（安卓；iPhone 不能在不是手指按下的時候震）
+const TOUCH_HIT_ACT = { spike: 'spike', tip: 'spike', serve: 'spike', set: 'set', bump: 'bump', dig: 'bump', recv: 'bump', block: 'block' };
+function touchHitFx(kind, q, dist) {
+  if (!TOUCH.on || !TOUCH.last || performance.now() - TOUCH.last.t > 1500 || dist > 3) return;
+  const act = TOUCH_HIT_ACT[kind]; if (!act || act !== TOUCH.last.act) return;
+  const b = document.querySelector(`#vpad button[data-act="${act}"]`); if (!b) return;
+  b.classList.remove('hitok'); void b.offsetWidth; b.classList.add('hitok'); clearTimeout(b._hit); b._hit = setTimeout(() => b.classList.remove('hitok'), 460);
+  if (navigator.vibrate) try { navigator.vibrate(act === 'spike' || act === 'block' ? [0, 28] : 16); } catch (e) { /* ignore */ }
+  TOUCH.last = null;
+}
 // ---------------------------------------------------------------- 大廳模式（2026-11-24）
 // index.html 的首頁背景就是這座球館（gym.html?site=bs-shenjing&lobby=1 放在 iframe 裡）：可以走動、坐沙發、到飲水機裝水、按 T 炫技。
 // 組隊的隊友會一起出現在同一座球館：遊戲本來的多人訊息（位置、動作、炫技…）不另外開房間，改走大廳的組隊通道——

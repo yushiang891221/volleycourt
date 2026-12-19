@@ -93,8 +93,8 @@
       if (!coach.chBoard) return '';
       if (!b) return `<div class="pt-board">${head}<p class="pt-bnote">讀取中</p></div>`;
       if (b === 'na') return `<div class="pt-board">${head}<p class="pt-bnote">排行榜還沒開放</p></div>`;
-      const rows = b.rows.slice(0, 5).map((r) => `<li class="${b.me && r.rank === b.me.rank ? 'me' : ''}"><b>${r.rank}</b><span>${escape(r.name || '球友')}</span><em>${r.v}</em></li>`).join('') || '<li class="pt-bempty"><span>還沒有人挑戰</span></li>';
-      const me = b.me && b.me.rank > 5 ? `<li class="me"><b>${b.me.rank}</b><span>你</span><em>${b.me.v}</em></li>` : '';
+      const rows = b.rows.slice(0, 10).map((r) => `<li class="${b.me && r.rank === b.me.rank ? 'me' : ''}"><b>${r.rank}</b><span>${escape(r.name || '球友')}</span><em>${r.v}</em></li>`).join('') || '<li class="pt-bempty"><span>還沒有人挑戰</span></li>';
+      const me = b.me && b.me.rank > 10 ? `<li class="me"><b>${b.me.rank}</b><span>你</span><em>${b.me.v}</em></li>` : '';
       return `<div class="pt-board">${head}<ol>${rows}${me}</ol></div>`;
     }
     function chFinish(info) {
@@ -217,19 +217,19 @@
         loadBoard(phase === 'result' && result ? result.k : drill);
         if (phase === 'result' && result) {
           const [, goal, unit] = CHG[result.k], b = best(result.k);
-          paint('result', back('setup', '挑戰模式') + ptHead('RESULT', drills[result.k] + '挑戰')
+          paint('result', '<div class="pt-chmain">' + back('setup', '挑戰模式') + ptHead('RESULT', drills[result.k] + '挑戰')
             + `<div class="pt-res"><div class="pt-res-n"><b>${result.score}</b><small>${unit}<br>${goal}</small>${result.record ? '<em>新紀錄</em>' : result.weekRecord ? '<em>本週最佳</em>' : ''}</div>`
             + `<p class="pt-res-sub"><span>最佳 <b>${b.all}</b></span><span>本週 <b>${b.week}</b></span>${result.rank ? `<span>本週第 <b>${result.rank}</b> 名</span>` : ''}</p>`
             + (result.k === 'atk' ? `<div class="pt-res-x"><span><small>最快球速</small><b>${result.km || '—'}</b><i>km/h</i>${result.kmRec ? '<em>新紀錄</em>' : ''}<small class="pt-res-pb">最佳 ${b.km || '—'}</small></span><span><small>最高打點</small><b>${result.hh ? result.hh.toFixed(2) : '—'}</b><i>m</i>${result.hhRec ? '<em>新紀錄</em>' : ''}<small class="pt-res-pb">最佳 ${b.hh ? b.hh.toFixed(2) : '—'}</small></span></div>` : '') + '</div>'
-            + boardHtml(result.k)
-            + '<div class="pt-foot"><button type="button" class="pt-go" data-action="beginDrill">再挑戰</button><button type="button" class="pt-link" data-action="setup">換項目</button></div>');
+            + '<div class="pt-foot"><button type="button" class="pt-go" data-action="beginDrill">再挑戰</button><button type="button" class="pt-link" data-action="setup">換項目</button></div></div>'
+            + boardHtml(result.k));
           return;
         }
-        paint('setup', back('open', '練習模式') + ptHead('CHALLENGE', '挑戰模式', '<span class="pt-min">60<small>秒</small></span>')
+        paint('setup', '<div class="pt-chmain">' + back('open', '練習模式') + ptHead('CHALLENGE', '挑戰模式', '<span class="pt-min">60<small>秒</small></span>')
           + '<div class="pt-drills">' + Object.entries(drills).map(([id, label]) => { const b = best(id); return `<button type="button" class="pt-drill" data-drill="${id}" aria-pressed="${id === drill}" style="${pic(DPIC[id])}"><span class="pt-pic"></span>${b.all ? `<em class="pt-best">${b.all}</em>` : ''}<b>${label}<small>${CHG[id][1]}</small></b></button>`; }).join('') + '</div>'
           + `<p class="pt-hint">${drillHints[drill]}</p>`
-          + boardHtml(drill)
-          + '<div class="pt-foot"><button type="button" class="pt-go" data-action="beginDrill">開始挑戰</button></div>');
+          + '<div class="pt-foot"><button type="button" class="pt-go" data-action="beginDrill">開始挑戰</button></div></div>'
+          + boardHtml(drill));
         return;
       }
       if (phase === 'lessons') {
@@ -491,6 +491,17 @@
         .pt-min { margin-bottom: 8px; padding: 4px 16px; background: #D8583A; font: 400 30px/1 Anton, sans-serif; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
         .pt-min small { margin-left: 3px; font: 900 14px 'Noto Sans TC', sans-serif; }
         .pt-board { width: min(520px, 100%); background: rgba(16,23,35,.72); clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); padding: 10px 26px 12px 22px; box-sizing: border-box; }
+        /* 12-20 使用者「專項排行榜不要放在中間下面／放在左右就可以顯示完整的」：挑戰選單、挑戰結果改成兩欄——左邊卡片／成績＋按鈕，右邊排行榜一整欄（前 10 名＋自己） */
+        .pt-menu[data-view="setup"], .pt-menu[data-view="result"] { display: grid !important; grid-template-columns: minmax(0, 1fr) clamp(230px, 27vw, 380px); column-gap: clamp(14px, 3vw, 48px); align-items: center; }
+        .pt-chmain { display: flex; flex-direction: column; align-items: inherit; gap: inherit; min-width: 0; }
+        .pt-menu[data-view="setup"] .pt-board, .pt-menu[data-view="result"] .pt-board { width: auto !important; align-self: center; max-height: calc(100% - 64px); overflow-y: auto; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); padding-top: 12px; padding-bottom: 14px; }
+        .pt-chmain > .pt-back { align-self: flex-start; }
+        @media (min-height: 561px) {   /* 電腦：右邊排行榜字放大 */
+          .pt-menu[data-view="setup"] .pt-bhead span, .pt-menu[data-view="result"] .pt-bhead span { font-size: 19px; }
+          .pt-menu[data-view="setup"] .pt-board li, .pt-menu[data-view="result"] .pt-board li { padding: 6px 0; font-size: 17px; }
+          .pt-menu[data-view="setup"] .pt-board li b, .pt-menu[data-view="result"] .pt-board li b { font-size: 22px; width: 36px; }
+          .pt-menu[data-view="setup"] .pt-board li em, .pt-menu[data-view="result"] .pt-board li em { font-size: 24px; }
+        }
         .pt-bhead { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
         .pt-bhead span { margin-right: auto; font-weight: 900; font-size: 15px; color: #FFB81C; letter-spacing: .1em; }
         .pt-bhead button { padding: 3px 14px; background: rgba(255,244,223,.12); font-weight: 800 !important; font-size: 13px !important; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }

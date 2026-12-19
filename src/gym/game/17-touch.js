@@ -257,7 +257,9 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       if (p || !ok()) return;
       A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; TOUCH.press = b.dataset.act;
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
-      b.classList.add('on'); buzz(); A.down && A.down(p);
+      b.classList.add('on'); b.classList.remove('rel'); buzz(); A.down && A.down(p);
+      TOUCH.last = { act: b.dataset.act, t: performance.now() };   // 12-20 碰到球時閃哪顆鍵（touchHitFx）
+      { const ic = b.querySelector('.tic'), q = b.getBoundingClientRect(); if (ic && q.width) { const r = document.createElement('i'); r.className = 'trip'; r.style.left = (e.clientX - q.left) / q.width * 100 + '%'; r.style.top = (e.clientY - q.top) / q.height * 100 + '%'; ic.appendChild(r); setTimeout(() => r.remove(), 450); } }   // 12-20 手指那裡一圈波紋
     };
     b.addEventListener('pointerdown', down);
     b.addEventListener('pointermove', (e) => {
@@ -267,7 +269,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     });
     const end = (e) => {
       if (!p || e.pointerId !== p.id) return; e.preventDefault(); e.stopPropagation();
-      const q = p; p = null; TOUCH.press = null; b.classList.remove('on');
+      const q = p; p = null; TOUCH.press = null; b.classList.remove('on'); b.classList.add('rel'); clearTimeout(b._rel); b._rel = setTimeout(() => b.classList.remove('rel'), 260);   // 12-20 放開彈回來
       if (e.type === 'pointercancel') { if (A === ACT.set) { TOUCH.setId = null; if (q.man) vbManualSetCancel(); setMenuClose(false); } else if (A === ACT.spike) { TOUCH.aim = null; GYRO.on = false; walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); } else A.up && A.up(q, 0, 0, 999); return; }
       A.up && A.up(q, e.clientX - q.x, e.clientY - q.y, performance.now() - q.t);
       gyroAsk();   // iPhone：第一次放開按鈕時問「允許動作感應」
@@ -445,3 +447,13 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   }
   requestAnimationFrame(tick);
 })();
+// 12-20 使用者「按鈕的圖片跟回饋也要提升品質」：自己按的那顆鍵真的碰到球（1.5 秒內按過、動作對得上）→ 那顆鍵閃金光＋手機震一下（安卓；iPhone 不能在不是手指按下的時候震）
+const TOUCH_HIT_ACT = { spike: 'spike', tip: 'spike', serve: 'spike', set: 'set', bump: 'bump', dig: 'bump', recv: 'bump', block: 'block' };
+function touchHitFx(kind, q, dist) {
+  if (!TOUCH.on || !TOUCH.last || performance.now() - TOUCH.last.t > 1500 || dist > 3) return;
+  const act = TOUCH_HIT_ACT[kind]; if (!act || act !== TOUCH.last.act) return;
+  const b = document.querySelector(`#vpad button[data-act="${act}"]`); if (!b) return;
+  b.classList.remove('hitok'); void b.offsetWidth; b.classList.add('hitok'); clearTimeout(b._hit); b._hit = setTimeout(() => b.classList.remove('hitok'), 460);
+  if (navigator.vibrate) try { navigator.vibrate(act === 'spike' || act === 'block' ? [0, 28] : 16); } catch (e) { /* ignore */ }
+  TOUCH.last = null;
+}

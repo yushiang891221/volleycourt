@@ -1276,3 +1276,34 @@ body:not(.touch-ui) .vm-sb span#vm-a.srv::before, body:not(.touch-ui) .vm-sb spa
 body:not(.touch-ui) .vm-sb span#vm-a.srv[data-cd]::before, body:not(.touch-ui) .vm-sb span#vm-b.srv[data-cd]::after { content: attr(data-cd) !important; }
 body:not(.touch-ui) .vm-sb span.srv.hurry::before, body:not(.touch-ui) .vm-sb span.srv.hurry::after { color: #FF8A6E; }
 body.touch-ui .vm-sb em#vm-sc i { width: 36px; min-width: 0; box-sizing: border-box; padding-left: 0; padding-right: 0; }
+
+/* ===== 12-20 手機按鍵改版（使用者「重做按鍵並考慮到各種螢幕大小…為什麼傳說對決的按鍵都好按」→ 看原型「好先這樣試試看」＋「按鈕的圖片跟回饋也要提升品質」）=====
+   1. 照右手大拇指的弧線排：「接」照舊在右下最大顆（大拇指放著的地方），攔／舉／扣照左、中、上排在它外圍、離它一樣遠（2 倍 pad-u）；
+      「跳」用得少，貼著最下面放在「攔」左邊（使用者「跳在那個位置太在畫面中間了」）。大小照 12-17 使用者調好的（接 1.6、其他 1.25 倍 pad-u），
+      pad-u 用畫面高度算 → 小手機整組小、大手機整組大。自己拖過位置的人（沒有 .bump-big）照他原本的
+   2. 外觀：深色外框＋一圈亮邊＋上半部亮面＋底部陰影，圖示加深色投影；按下＝縮一下＋手指那裡一圈波紋，放開＝彈回來
+   3. 真的碰到球：那顆鍵閃金光（17-touch.js touchHitFx） */
+@media (orientation: landscape) {
+  body.touch-ui.bump-big .vpad:not(.srv) button.tb-spike { --dx: 0px; --dy: calc(var(--pad-u) * -2); }
+  body.touch-ui.bump-big .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.414); --dy: calc(var(--pad-u) * -1.414); }
+  body.touch-ui.bump-big .vpad button.tb-block { --dx: calc(var(--pad-u) * -2); --dy: 0px; }
+  body.touch-ui.bump-big .vpad button.tb-jump { --dx: calc(var(--pad-u) * -3.1); --dy: calc(var(--pad-u) * .44 + 5.8vh - max(10px, env(safe-area-inset-bottom, 0px))); }
+}
+body.touch-ui .vpad button.tb.ticon { border: 3px solid rgba(16,23,35,.92) !important; background-image: radial-gradient(circle at 50% 26%, rgba(255,255,255,.3), rgba(255,255,255,0) 60%) !important;
+  box-shadow: inset 0 0 0 2px rgba(255,244,223,.72), inset 0 -10px 16px rgba(16,23,35,.32), 0 5px 12px rgba(0,0,0,.38); }
+body.touch-ui .vpad button.tb.ticon .tic { overflow: hidden; filter: drop-shadow(0 2px 0 rgba(16,23,35,.5)); }
+body.touch-ui .vpad button.tb.ticon .tic::after { content: ""; position: absolute; left: 14%; right: 14%; top: 5%; height: 40%; border-radius: 50%; background: linear-gradient(rgba(255,255,255,.34), rgba(255,255,255,0)); pointer-events: none; }
+body.touch-ui .vpad button.tb.ticon.tmain:not(.on):not(.hot) { box-shadow: inset 0 0 0 2px rgba(255,243,176,.9), inset 0 -10px 16px rgba(16,23,35,.3), 0 0 0 3px rgba(242,183,5,.65), 0 0 20px rgba(242,183,5,.6); }
+body.touch-ui .vpad button.tb.ticon.hot { box-shadow: inset 0 0 0 2px #FFF3B0, 0 0 0 4px rgba(242,183,5,.7), 0 0 24px rgba(242,183,5,.8); }
+body.touch-ui .vpad button.tb.ticon.on { box-shadow: inset 0 0 0 2px #fff, 0 0 0 4px #fff, 0 0 26px 8px rgba(255,255,255,.6); }
+/* 手指按的位置一圈波紋（.trip，17-touch.js 按下時加） */
+body.touch-ui .vpad button.tb .trip { position: absolute; width: 30%; aspect-ratio: 1; margin: -15% 0 0 -15%; border-radius: 50%; background: rgba(255,255,255,.55); pointer-events: none; animation: tbRip .42s ease-out forwards; }
+@keyframes tbRip { from { transform: scale(.4); opacity: .9; } to { transform: scale(5); opacity: 0; } }
+/* 放開：從縮小彈回來，稍微超過一點再回原大小 */
+body.touch-ui .vpad button.tb.rel:not(.on) { animation: tbRel .24s cubic-bezier(.3,1.6,.5,1); }
+@keyframes tbRel { from { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(calc(var(--k, 1) * .84)); } to { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--k, 1)); } }
+/* 真的碰到球：金色光圈往外擴、整顆亮一下 */
+body.touch-ui .vpad button.tb.hitok { filter: brightness(1.35) saturate(1.2); }
+body.touch-ui .vpad button.tb.hitok::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 4px solid #FFB81C; box-shadow: 0 0 18px rgba(255,184,28,.85); pointer-events: none; animation: tbHit .45s ease-out forwards; }
+@keyframes tbHit { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.45); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body.touch-ui .vpad button.tb .trip, body.touch-ui .vpad button.tb.rel, body.touch-ui .vpad button.tb.hitok::before { animation: none; } }

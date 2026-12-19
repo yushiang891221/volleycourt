@@ -150,6 +150,7 @@ function vbImpact(b, kind, q = 1) {
   if (S && d < S[2]) vbShake(S[0], S[1] * fk * (0.55 + 0.45 * clamp(q, 0, 1)) * clamp(1.25 - d / S[2], 0.35, 1));
   if (kind === 'spike') { if (!own) vbBurst(b.m.position, '#FFFFFF', 14, 4.6, 0.09); if (d < 4) vbScreenFlash((0.22 + 0.18 * clamp(q, 0, 1)) * Math.min(1.2, fk)); }
   if (navigator.vibrate && coarse() && b.m.position.distanceTo(camera.position) < 4) try { navigator.vibrate(kind === 'spike' ? 25 : 12); } catch (e) { /* ignore */ }
+  if (typeof touchHitFx === 'function') touchHitFx(kind, q, d);   /* 12-20 手機：自己按的鍵碰到球就閃金光（17-touch.js） */
   if (typeof fpHit === 'function') fpHit(b, kind, d);   /* 測試只抽出這個函式時沒有 fpHit */
   if (typeof fpbImpact === 'function') fpbImpact(b, kind, d);   /* 12-17 第一人稱看自己的身體：碰球那一下手被球推一下（11-z-fp-body.js） */
 }
