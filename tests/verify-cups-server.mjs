@@ -8,7 +8,7 @@ const MIN = 60e3, T0 = Date.parse('2026-12-20T12:00:00Z');   // 開賽時間
 let clock = 0;
 const U = (i) => `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`;
 const mkCup = (over = {}) => ({ id: 7, name: '試辦盃', title: '試辦盃冠軍', status: 'open', starts_at: new Date(T0).toISOString(), checkin_min: 30, min_humans: 3, max_teams: 8, score_to: 25, best_of: 3, entries: [], ...over });
-const entry = (i, team, checked = true) => ({ u: U(i), name: '球員' + i, team, at: new Date(T0 - 3 * 3600e3 + i * 1000).toISOString(), checked });
+const entry = (i, team, checked = true) => ({ u: U(i), name: '球員' + i, team, at: new Date(T0 - 3 * 3600e3 + i * 1000).toISOString(), checked, look: 'look' + i });
 
 // 籤位、輪名
 assert.deepEqual(seedOrder(8), [1, 8, 4, 5, 2, 7, 3, 6]);
@@ -115,6 +115,7 @@ assert.equal(fin[1].p_first.length, 3, '冠軍只算有上場的 3 人');
 { // 12-20 頒獎畫面：決賽結果帶名次（冠、亞、準決賽輸的兩隊季軍）＋每隊報到的隊員、冠軍稱號
   const P = finRes.cup.podium; assert.deepEqual(P.map(x => x.p), [1, 2, 3, 3]); assert.equal(P[0].t, f.w); assert.equal(finRes.cup.title, '試辦盃冠軍');
   assert.ok(P.every(x => x.names.length >= 1 && x.names.length <= 6)); assert.ok(P[0].names.every(n => /^球員/.test(n)));
+  assert.ok(P.every(x => x.looks.length === x.names.length && x.looks.every((l, k) => l === 'look' + x.names[k].slice(2))), '頒獎台帶每個人的外觀（064）');
   assert.match(Object.values(finRes.list)[0].round, /^決賽$/);
 }
 { // 「預賽 第 2 場」：同一輪兩場以上才加，輪空不算；大廳 js/cup-podium.js 跟台北算法一樣

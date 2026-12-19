@@ -11,7 +11,7 @@
 //   資料在 Supabase（supabase/058_cups.sql）；抽籤、開房、帶人進場、記結果由台北伺服器做（server/shared/cup.mjs）。
 //   省流量（12-17 使用者「這感覺會是一個很大的資料量 要盡量壓低」）：清單存在本機 3 分鐘（進大廳不重讀）；
 //     視窗開著：清單每 60 秒、一場每 30 秒帶版本號檢查（沒變只回一行）；伺服器說「有更新」只在視窗開著才讀；到了報到開放／截止／開賽才再讀。
-import { podiumOf, podiumHtml, ensureCss as podiumCss, matchLabel } from './cup-podium.js';   // 12-20 頒獎畫面、「預賽 第 2 場」
+import { podiumOf, podiumHtml, ensureCss as podiumCss, matchLabel, upgrade3d } from './cup-podium.js';   // 12-20 頒獎畫面、「預賽 第 2 場」
 const CLOSE_MIN = 5, SEAT = 6;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const L = (i) => String.fromCharCode(65 + i);   // 0 → A
@@ -573,7 +573,9 @@ function detailHtml(c) {
 }
 
 // 12-20 使用者「打完全確定名次的是不是要有頒獎畫面」：比賽結束的盃賽，最上面放頒獎台（冠軍、亞軍、季軍＋隊員、冠軍稱號）
-function podiumBlock(c) { podiumCss(); return `<div class="cup-pod">${podiumHtml(podiumOf(c.bracket), teamsOf(c), { name: c.name, title: c.title, mine: c.me?.team })}</div>`; }
+//   頒獎台只放有報到的人（真人在前、假人在後；真人帶帳號外觀 look，064）
+const podTeams = (c) => new Map([...teamsOf(c)].map(([t, ns]) => [t, ns.filter((n) => n.checked).map((n) => ({ name: n.name, look: typeof n.look === 'string' ? n.look : '' }))]));
+function podiumBlock(c) { podiumCss(); return `<div class="cup-pod">${podiumHtml(podiumOf(c.bracket), podTeams(c), { name: c.name, title: c.title, mine: c.me?.team })}</div>`; }
 
 // 辦比賽表單（10 等以上）
 function nextEight() { const d = new Date(now() + 24 * 3600e3); d.setHours(20, 0, 0, 0); const p = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
@@ -622,7 +624,8 @@ function drawDlg() {
   if (view === 'host' || view === 'edit') { const e = view === 'edit' ? cur : null; h2.textContent = e ? '修改比賽' : '辦比賽'; back.hidden = false; const keep = box.querySelector('form') ? Object.fromEntries(new FormData(box.querySelector('form'))) : null;
     box.innerHTML = hostHtml(e); if (keep) for (const [k, val] of Object.entries(keep)) { const el = box.querySelector(`[name="${k}"]`); if (el) el.value = val; } return; }
   if (view === 'wait' && cur && wait) { h2.textContent = cur.name; back.hidden = false; box.innerHTML = waitHtml(cur); return; }
-  if (view === 'cup' && cur) { h2.textContent = cur.name; back.hidden = false; const y = box.scrollTop; box.innerHTML = detailHtml(cur); box.scrollTop = y; }
+  if (view === 'cup' && cur) { h2.textContent = cur.name; back.hidden = false; const y = box.scrollTop; box.innerHTML = detailHtml(cur); box.scrollTop = y;
+    const pd = box.querySelector('.cup-pod .pd'); if (pd) upgrade3d(pd, podiumOf(cur.bracket), podTeams(cur)); }   // 12-20 角色頒獎台（比賽結束後每次點進來都看得到）
   else { h2.textContent = '比賽'; back.hidden = true; box.innerHTML = listHtml(); }
 }
 

@@ -262,5 +262,21 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
     assert.equal(Number((await db.query('select coins from public.player_progress where user_id = $1', [G])).rows[0].coins), c0 + 100, '報名費退回');
   }
 
+  { // 064 名單帶角色外觀：點進一場每個真人有 look（帳號外觀），台北名單也有；假人沒有
+    const T3 = await db.player('測試員三', { exp: 0, coins: 0 }), A1 = await db.player('外觀甲', { exp: 999999, coins: 0 });
+    await db.query('insert into public.cup_testers(user_id) values ($1)', [T3]);
+    const code = (await db.query("select appearance from public.profiles where appearance is not null limit 1")).rows[0]?.appearance || null;
+    await db.query('update public.profiles set appearance = $2 where id = $1', [A1, code]);
+    for (let k = 0; k < 2; k++) await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/064_cup_looks.sql'), 'utf8'));   // 可以重貼
+    const c = (await db.as(T3, 'select public.cup_host($1::jsonb) as v', [JSON.stringify({ name: '外觀盃', starts_at: inMin(60), max_teams: 2, min_humans: 1, fee: 0, co: [] })]))[0].v;
+    await db.as(A1, 'select public.cup_join($1, 0)', [c.id]);
+    await db.as(T3, 'select public.cup_fake($1, 1, 2)', [c.id]);
+    const v = (await db.as(A1, 'select public.cup_get($1) as v', [c.id]))[0].v, me = v.teams.find((x) => x.t === 0).names[0];
+    assert.ok('look' in me, '點進一場：真人有 look'); assert.equal(me.look, code);
+    assert.ok(v.teams.find((x) => x.t === 1).names.every((n) => n.fake && !('look' in n)), '假人沒有 look');
+    const SE = (await db.query('select public.cup_server_entries($1) as e', [c.id])).rows[0].e;
+    assert.equal(SE.find((e) => e.u).look, code, '台北名單也有 look');
+  }
+
   console.log('PASS 辦比賽資料表：開賽、加入／換隊／一隊 6 人、報到時間、賽程表、結果只記一次、冠軍稱號＋獎盃、只有伺服器能寫、三位主辦、開辦費、報名費、退費、分錢');
 })().catch((e) => { console.error(e); process.exit(1); });

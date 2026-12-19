@@ -233,7 +233,8 @@ export function createCups(deps) {
     for (const id of rk.came || []) { const pl = rk.byId.get(id); if (!pl) continue; const tm = side(id) ? m.b : m.a; if (!cm.has(tm)) cm.set(tm, new Set()); cm.get(tm).add(pl); }
     const R = br.rounds.length, final = cu.m.r === R - 1;
     // 決賽打完：頒獎畫面要的名次＋每隊隊員（報到的人，含假人）；要在存檔前算（存成 done 會清掉名單）
-    const pod = final ? podiumOf(br).map(x => ({ ...x, names: (ents.get(cu.id) || []).filter(e => e.team === x.t && e.checked).map(e => e.name).slice(0, 6) })) : null;
+    const pod = final ? podiumOf(br).map(x => { const es = (ents.get(cu.id) || []).filter(e => e.team === x.t && e.checked).slice(0, 6);   // 12-20 looks＝角色外觀（064；假人空字串＝電腦臉）
+      return { ...x, names: es.map(e => e.name), looks: es.map(e => (typeof e.look === 'string' ? e.look : '')) }; }) : null;
     const saved = await save(c, final ? 'done' : 'playing');
     log(cu.id, '打完', roundName(cu.m.r, R), letter(m.a) + ' 對 ' + letter(m.b), '贏', letter(m.w), JSON.stringify(A));
     pushAll(users(ents.get(cu.id) || []), { k: 'cup', e: 'update', cup: info(c) });
