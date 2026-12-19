@@ -42,8 +42,11 @@ function staSprint(want, dt) {
   if (STA.v <= 0) { STA.lock = true; staWarn(); return false; }
   return true;
 }
+/* 12-19 使用者「練習模式體力全部無限」：練習網址（自由練習、挑戰、練習對電腦）每格補滿、體力條收起來；
+   只有教學課程進行中照舊扣（「移動與視角」有一步要把體力跑光）；staGame 不動（手機省電判斷有用到） */
+function staFree() { return vmIsPractice() && !(window.VBTutorial?.active && !(typeof TUT_COACH === 'object' && TUT_COACH.drill)); }
 function staTick(dt) {
-  const on = staGame() && !RP.on, el = $('sta');
+  const on = staGame() && !RP.on && !staFree(), el = $('sta');
   if (!on) { STA.v = 1; STA.lock = false; if (el && !el.hidden) el.hidden = true; return; }
   if (performance.now() - STA.useT > 800) {
     const live = window.__rkOn ? RK.phase === 'rally' : VM.on ? VM.phase === 'rally' : true, still = Math.hypot(...(walk.vel || [0, 0])) < 0.5;
