@@ -24,6 +24,7 @@ const REPLACE = {
   renderer: '{ domElement: {}, setSize() {}, render() {} }',
   host: '{ appendChild() {}, clientWidth: 1280, clientHeight: 720 }',
   $: '(() => dummy)',
+  gameAccount: 'null',   // 12-19 挑戰模式送分數（TUT_COACH.chSubmit）用到網頁帳號；伺服器不送，給空的（原本要在最外層 await 等網路）
 };
 // 空殼要回傳東西的（AI 的人形：伺服器只要位置，用空的 three.js 群組代替）
 const STUB_DEFAULT = {
