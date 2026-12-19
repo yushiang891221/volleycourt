@@ -1045,9 +1045,16 @@ const TUT_COACH = {
     this.drill.awaitingSet = false;
     this.drill.strike = false; this.settled = true; this.next = now + this.drill.delay;
     const ch = this.drill.ch;
-    if (ch && this.drill.mode === 'atk' && ch.state === 'run') {   // 攻擊挑戰：扣倒了、或同一個位置連 3 球沒倒 → 等瓶子倒完再換位置，多給時間跑過去
-      if (ch.score > (ch.scoreFeed ?? 0) || ++ch.miss >= this.CH_ATK_MISS) { ch.miss = 0; ch.repickAt = now + 450; this.next = now + 450 + this.CH_MOVE_GAP; }
+    if (ch && this.drill.mode === 'atk' && ch.state === 'run') {   // 攻擊挑戰：同一個位置連 3 球沒倒 → 換位置，多給時間跑過去（扣倒的在 chKnock 瓶子一倒就排換位置）
+      if (!ch.repickAt && ch.score <= (ch.scoreFeed ?? 0) && ++ch.miss >= this.CH_ATK_MISS) this.chRepick(now, 450);
+      if (ch.readyAt) this.next = Math.max(this.next, ch.readyAt);   // 換位置還沒好＋跑過去的時間 → 下一球等一下
     }
+  },
+  // 12-20 使用者「寶特瓶倒了偶爾不會更新／打倒了一個球舉出來了但是瓶子卻還沒更新」：以前要等這球判完（drillFinish）才看有沒有扣倒，
+  //   球還在飛、或落地後滾過去才撞倒的就被當成沒倒 → 不換位置、下一球照常舉 → 改成瓶子一倒就排換位置（wait 毫秒後，讓人看到倒下），下一球等新位置出來再加跑位時間
+  chRepick(now, wait) {
+    const ch = this.drill.ch; ch.miss = 0; ch.repickAt = now + wait; ch.readyAt = ch.repickAt + this.CH_MOVE_GAP;
+    this.next = Math.max(this.next, ch.readyAt);
   },
   // 12-19 使用者「專項練習改成挑戰模式」：一分鐘內 攻擊＝扣倒寶特瓶（像排球少年）、攔網＝Monster Block、舉球＝舉進籃框、接球＝接起來；分數上排行榜
   //   12-19 使用者「寶特瓶只會一支、一直換位置」：場上只有一支，每一球換位置，扣倒＝1 分
@@ -1065,7 +1072,7 @@ const TUT_COACH = {
     if (!mode || !this.startDrill(mode, '1-high', 3, { noFeeder: true })) return false;
     const d = this.drill, now = performance.now();
     d.delay = this.CH_GAP[mode];
-    d.ch = { kind, score: 0, km: 0, hh: 0, miss: 0, repickAt: 0, scoreFeed: 0, state: 'count', t0: now + this.CH_COUNT, end: now + this.CH_COUNT + this.CH_MS, last: now, paused: false, touched: false, pop: 0, popAt: 0, popP: null };
+    d.ch = { kind, score: 0, km: 0, hh: 0, miss: 0, repickAt: 0, readyAt: 0, scoreFeed: 0, state: 'count', t0: now + this.CH_COUNT, end: now + this.CH_COUNT + this.CH_MS, last: now, paused: false, touched: false, pop: 0, popAt: 0, popP: null };
     this.next = Infinity;
     if (mode === 'atk') { d.clusters = [this.chCluster()]; this.chPickAtk(); }   // 倒數那 3 秒就看得到第一個位置
     if (mode === 'set') this.chHoop();
@@ -1116,6 +1123,7 @@ const TUT_COACH = {
     const local = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -c.g.rotation.y);
     b.fall = { t0: now, dir: local, spin: (Math.random() - 0.5) * 0.8 };
     const d = this.drill, ch = d.ch; ch.score++; ch.pop++; ch.popAt = now + 380; ch.popP = c.g.position.clone();
+    if (d.mode === 'atk' && ch.state === 'run' && !ch.repickAt) this.chRepick(now, 700);   // 12-20 一倒就排換位置（不等這球判完）
     for (const o of c.bottles) if (!o.fall && o.m.position.distanceTo(b.m.position) < 0.2 && Math.random() < 0.4) {
       const nd = o.m.position.clone().sub(b.m.position).setY(0).normalize().lerp(local, 0.5).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), c.g.rotation.y);
       setTimeout(() => { if (this.drill === d) this.chKnock(c, o, nd, performance.now()); }, 70 + Math.random() * 90);
@@ -1210,6 +1218,7 @@ const TUT_COACH = {
   chFeed(now) {
     const d = this.drill, ch = d.ch;
     ch.touched = false; ch.touchAt = 0; ch.prev = null; ch.fade = null; ch.rimY = null;
+    if (d.mode === 'atk' && ch.repickAt) { ch.repickAt = 0; d.atkPick = null; }   // 12-20 保險：該換位置還沒換就要舉了 → 現在就換，不會舉到舊位置
     if (d.mode === 'atk') { ch.scoreFeed = ch.score; if (!d.atkPick) this.chPickAtk(); else this.chAtkPop(); }
   },
   // 12-19 使用者「攻擊應該要先提示會舉什麼球（瓶子在對面很前面就不要舉後排）你要先驗證打得到的可行性才能舉那種球」
@@ -1357,6 +1366,7 @@ const TUT_COACH = {
     if (ch.state === 'over' && (this.settled || !ball || now - ch.overAt > 2500)) ch.state = 'done';
     if (d.clusters) this.chBottleFrame(now);
     if (ch.repickAt && now >= ch.repickAt) { ch.repickAt = 0; d.atkPick = null; if (ch.state === 'run') this.chPickAtk(); }
+    if (ch.readyAt && now >= ch.readyAt) ch.readyAt = 0;
     if (ch.pop && now >= ch.popAt) { if (typeof vbPop === 'function') vbPop('+' + ch.pop, '', ch.popP.clone().setY(0.6)); ch.pop = 0; }
     if (!ball || ch.state === 'count' || ch.state === 'done') return;
     if (d.mode === 'set' && d.rim && !(ch.fade && now >= ch.fade.t0)) this.chHoopHit(ball);   // 12-20 打到框彈開、不穿網
