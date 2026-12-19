@@ -496,6 +496,9 @@
         .pt-chmain { display: flex; flex-direction: column; align-items: inherit; gap: inherit; min-width: 0; }
         .pt-menu[data-view="setup"] .pt-board, .pt-menu[data-view="result"] .pt-board { width: auto !important; align-self: center; max-height: calc(100% - 64px); overflow-y: auto; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); padding-top: 12px; padding-bottom: 14px; }
         .pt-chmain > .pt-back { align-self: flex-start; }
+        /* 12-20 使用者手機截圖：兩欄後左邊放不下四張固定寬的卡片，第四張「接球」跑到排行榜底下被蓋住 → 卡片在左欄裡等寬縮到放得下（不超過原本大小） */
+        .pt-menu[data-view="setup"] .pt-drills { width: 100%; max-width: 100%; justify-content: center; }
+        .pt-menu[data-view="setup"] .pt-drill { flex-shrink: 1; min-width: 0; }
         @media (min-height: 561px) {   /* 電腦：右邊排行榜字放大 */
           .pt-menu[data-view="setup"] .pt-bhead span, .pt-menu[data-view="result"] .pt-bhead span { font-size: 19px; }
           .pt-menu[data-view="setup"] .pt-board li, .pt-menu[data-view="result"] .pt-board li { padding: 6px 0; font-size: 17px; }
