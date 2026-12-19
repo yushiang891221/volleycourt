@@ -46,7 +46,8 @@
   addEventListener('pagehide',()=>window.VBGameLobby.leave());
   /* 12-19 使用者「自訂房間是不是還沒有邀請好友的功能」：☰ →「房間玩家」右上多一顆「邀請好友」，列出好友；在大廳的可以邀，
      對方大廳跳邀請卡、按加入直接進房（密碼房免密碼，伺服器 room-invite）；積分賽、練習不出現 */
-  const RANKED=new URLSearchParams(location.search).get('ranked')==='1';
+  if(typeof document!=='undefined' && typeof location!=='undefined'){   // 沙盒檢查（verify-web002-state）沒有畫面：不裝邀請介面
+  const RANKED=/[?&]ranked=1(&|$)/.test(location.search);
   const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let friends=null,friendsAt=0,sent=new Map(),open=false,note='';
   const fake=()=>/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?globalThis.__vbRoomInviteFake:null;   // 本機看畫面用：{ friends:[名字], players:[{id,name,status,no}] }
@@ -100,4 +101,5 @@
   }
   function toast(t){if(typeof window.toast==='function')return window.toast(t,1600);const d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:9999;padding:10px 22px;background:#101723;color:#FFF4DF;font:900 15px Noto Sans TC,sans-serif';document.body.append(d);setTimeout(()=>d.remove(),1600);}
   if(document.readyState==='loading')addEventListener('DOMContentLoaded',setup);else setup();
+  }
 })();
