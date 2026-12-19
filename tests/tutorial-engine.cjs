@@ -138,7 +138,7 @@ function engine() {
     'vbTiltToCam', 'netFloorHit', 'netBallSound', 'vbNetCourts', 'updateBalls', 'vbJumpVy', 'vbSpikeCamOffset', 'vbClearAir', 'vbApproachFix', 'vbAirSet', 'vbHandX', 'vbJump', 'vbAirStep', 'vbHand', 'vbAttack', 'vbSwingStep', 'vbShotVel',
     'vbIsSetter', 'vbAtServeLine', 'vbChargeOf', 'vbSpikeScore', 'vbHitAttack', 'vbReceive', 'vbDive', 'vbRecvStep', 'vbRecvHy', 'vbRecvArmDeg', 'vbReceiveEnd', 'vbDoReceive', 'vbReceiveTarget', 'vbNext',
     'vbSet', 'vbSetStep', 'vbSpot', 'vbSendSet', 'vbDoSet', 'vbBlockTest', 'vbBlockOutcome', 'vbBlockApply',
-    'staGame', 'staPay', 'staUse', 'staTick', 'staSprint', 'serveVel', 'jumpServePower', 'jumpServeVel', 'grabBall', 'startServe', 'updateServe', 'startJumpServe', 'tossCarry', 'srvGndHigh', 'updateJumpServe', 'jumpServeHit', 'serveLaunch']) {
+    'staGame', 'staFree', 'staPay', 'staUse', 'staTick', 'staSprint', 'serveVel', 'jumpServePower', 'jumpServeVel', 'grabBall', 'startServe', 'updateServe', 'startJumpServe', 'tossCarry', 'srvGndHigh', 'updateJumpServe', 'jumpServeHit', 'serveLaunch']) {
     if (name === 'updateBalls') vm.runInContext(require('./engine-for-tests.cjs').engineScript(gym), c);   /* B1：球的物理在 engine/ball.js */
     vm.runInContext(source(name), c);
   }

@@ -18129,8 +18129,11 @@ function staSprint(want, dt) {
   if (STA.v <= 0) { STA.lock = true; staWarn(); return false; }
   return true;
 }
+/* 12-19 使用者「練習模式體力全部無限」：練習網址（自由練習、挑戰、練習對電腦）每格補滿、體力條收起來；
+   只有教學課程進行中照舊扣（「移動與視角」有一步要把體力跑光）；staGame 不動（手機省電判斷有用到） */
+function staFree() { return vmIsPractice() && !(window.VBTutorial?.active && !(typeof TUT_COACH === 'object' && TUT_COACH.drill)); }
 function staTick(dt) {
-  const on = staGame() && !RP.on, el = $('sta');
+  const on = staGame() && !RP.on && !staFree(), el = $('sta');
   if (!on) { STA.v = 1; STA.lock = false; if (el && !el.hidden) el.hidden = true; return; }
   if (performance.now() - STA.useT > 800) {
     const live = window.__rkOn ? RK.phase === 'rally' : VM.on ? VM.phase === 'rally' : true, still = Math.hypot(...(walk.vel || [0, 0])) < 0.5;
@@ -23864,11 +23867,55 @@ const TUT_COACH = {
     scene.add(g); this.objects.push(g); this.drill.hoop = g;
   },
   // 計分的球：縮小淡出、從場上拿掉（接起來、進框之後馬上換下一顆）
-  chFade(ball, now) { this.drill.ch.fade = { ball, t0: now }; },
+  chFade(ball, now, wait = 0) { this.drill.ch.fade = { ball, t0: now + wait }; },   // wait：先讓球照飛多久（毫秒）再淡掉
   chFeed(now) {
     const d = this.drill, ch = d.ch;
     ch.touched = false; ch.touchAt = 0; ch.prev = null; ch.fade = null; ch.rimY = null;
-    if (d.mode === 'atk') { const [slot, v] = this.CH_SETS[Math.floor(Math.random() * this.CH_SETS.length)]; d.slot = slot; d.variant = v; this.chSpread(true); }
+    if (d.mode === 'atk') this.chPickAtk();
+    if (d.mode === 'set') this.chHoopMove();
+  },
+  // 12-19 使用者「攻擊應該要先提示會舉什麼球（瓶子在對面很前面就不要舉後排）你要先驗證打得到的可行性才能舉那種球」
+  //   瓶子先擺好 → 只從「從那個舉球點扣得到瓶子」的球路裡挑 → 一球都扣不到就重擺瓶子 → 拋球前在擊球點跳出球路（例「4 號位」「高球」）
+  chPickAtk() {
+    const d = this.drill;
+    for (let i = 0; i < 40; i++) {
+      this.chSpread(true);
+      const B = d.clusters[0].g.position, ok = this.CH_SETS.filter(([s, v]) => this.chCanHit(s, v, B));
+      if (ok.length) { [d.slot, d.variant] = ok[Math.floor(Math.random() * ok.length)]; break; }
+      if (i === 39) [d.slot, d.variant] = this.CH_SETS[0];
+    }
+    const sp = vbSpot({ lx: this.sg }, d.slot, this.sg * 0.8, 0, d.variant), [hx, hz] = toWorldOf(this.court, sp.lx, sp.lz);
+    const name = ['', '4 號位', '快攻', '2 號位', '後排中間', '後排 1 號位', '3 號位', '後排 5 號位'][d.variant === 'high3' ? 6 : d.slot], kind = d.variant === 'flat' ? '平球' : d.variant === 'quick' ? '' : '高球';
+    if (typeof vbPop === 'function') vbPop(name, kind, new THREE.Vector3(hx, 3, hz));
+  },
+  // 從這個舉球點扣得到瓶子嗎：照玩家扣球同一套規則模擬（11-volley-control.js vbHitAttack）——
+  //   對著瓶子扣、落點離網 2～6.6 m（低頭多少）；沒往下壓時球太低會自動往深處推過網（最多多推 3 m），往下壓只多推 1 m；
+  //   打點 3.25 m（一般起跳）、球速 72 km/h（普通的扣）；球飛到 60 cm 以下時離瓶子 35 cm 內＝撞倒（chSweep 同一個數）
+  //   座標：自己這邊 X 是正的、對面負的
+  chCanHit(slot, v, B) {
+    const sg = this.sg, sp = vbSpot({ lx: sg }, slot, sg * 0.8, 0, v), [bx, bz] = toLocalOf(this.court, B.x, B.z);
+    const P = new THREE.Vector3(sp.lx * sg, 3.25, sp.lz), Bx = bx * sg, H = NETS[state.net].h + BALL_R + 0.06;
+    const dx = Bx - P.x, dz = bz - P.z, L = Math.hypot(dx, dz), fx = dx / L, fz = dz / L;
+    if (fx > -0.12) return false;                                   // 要面向對面才扣得下去
+    const netY = (u) => { const t = -P.x / u.x; return t > 0 && Math.abs(P.z + u.z * t) < 4.5 - BALL_R ? P.y + u.y * t - 4.9 * t * t : -9; };
+    for (let depth = 2; depth <= 6.61; depth += 0.2) {
+      const steep = depth < 5.45; let dist = (P.x + depth) / -fx, u = vbShotVel(P, P.x + fx * dist, P.z + fz * dist, 20);
+      for (let i = 0; i < (steep ? 2 : 6) && netY(u) < H; i++) { dist += 0.5; u = vbShotVel(P, P.x + fx * dist, P.z + fz * dist, 20); }
+      if (netY(u) < H) continue;                                      // 掛網或從標誌桿外面過
+      for (let t = 0.02; t < 2.5; t += 0.01) {
+        const y = P.y + u.y * t - 4.9 * t * t; if (y < 0) break;
+        if (y < 0.6 && Math.hypot(P.x + u.x * t - Bx, P.z + u.z * t - bz) < 0.35) return true;
+      }
+    }
+    return false;
+  },
+  // 12-19 使用者「網子要一直不斷地換位置」：每一球換一個地方（自己場內離網 0.9～3.5 m、離舉球的人 2.5 m 以上），桿子在離舉球的人遠的那邊
+  chHoopMove() {
+    const d = this.drill, g = d.hoop; if (!g) return;
+    const [px, pz] = toLocalOf(this.court, walk.x, walk.z); let lx = 0, lz = 0;
+    for (let i = 0; i < 30; i++) { lx = this.sg * (0.9 + Math.random() * 2.6); lz = (Math.random() * 2 - 1) * 3.6; if (Math.hypot(lx - px, lz - pz) > 2.5) break; }
+    const [x, z] = toWorldOf(this.court, lx, lz), [ax, az] = toWorldOf(this.court, lx + (lx - px), lz + (lz - pz));
+    g.position.set(x, 0, z); g.rotation.y = Math.atan2(ax - x, az - z); g.updateMatrixWorld(true);
   },
   chEvent(name, data, ball) {
     const d = this.drill, ch = d.ch;
@@ -23896,6 +23943,7 @@ const TUT_COACH = {
     if (ch.pop && now >= ch.popAt) { if (typeof vbPop === 'function') vbPop('+' + ch.pop, '', ch.popP.clone().setY(0.6)); ch.pop = 0; }
     if (!ball || ch.state === 'count' || ch.state === 'done') return;
     if (ch.fade) {
+      if (now < ch.fade.t0) return;   // 還在照飛
       const k = clamp((now - ch.fade.t0) / 260, 0, 1); ball.m.scale.setScalar(Math.max(0.001, 1 - k));
       if (k >= 1) { const i = balls.indexOf(ball); if (i >= 0) balls.splice(i, 1); ball.m.visible = false; }
       return;
@@ -23903,14 +23951,15 @@ const TUT_COACH = {
     const p = ball.m.position;
     if (d.mode === 'atk' && ch.touched) this.chSweep(ball, now);
     if (d.mode === 'set' && ch.touched && !ball.floorHit) {
-      const R = this.CH_RIM, [lx, lz] = toLocalOf(this.court, p.x, p.z), prevY = ch.rimY ?? p.y; ch.rimY = p.y;
-      if (prevY > R.y && p.y <= R.y && ball.v.y < 0 && Math.abs(lx - R.lx * this.sg) < R.half && Math.abs(lz - R.lz * this.sg) < R.half) {
+      const R = this.CH_RIM, q = d.hoop.worldToLocal(p.clone()), prevY = ch.rimY ?? p.y; ch.rimY = p.y;   /* 框會換位置、轉方向：照框自己的座標算 */
+      if (prevY > R.y && p.y <= R.y && ball.v.y < 0 && Math.abs(q.x) < R.half && Math.abs(q.z) < R.half) {
         ch.score++; if (typeof vbPop === 'function') vbPop('+1', '', p.clone()); this.chFade(ball, now);
       }
     }
     if (d.mode === 'defense' && ch.touchAt && !ball.floorHit && now - ch.touchAt < 1500) {
       const [lx] = toLocalOf(this.court, p.x, p.z);
-      if (ball.v.y > 0.8 && p.y > 1.3 && lx * this.sg > 0.3) { ch.score++; if (typeof vbPop === 'function') vbPop('+1', '', p.clone()); this.chFade(ball, now); }
+      /* 12-19 使用者「接球只算接好球（然後球消失的太快了）」：光帶綠／黃（Nice、Chance !，跟跳字同一個品質 trQ）才算；算分後球照飛 0.9 秒再淡掉 */
+      if (ball.v.y > 0.8 && p.y > 1.3 && lx * this.sg > 0.3 && (ball.trQ ?? 0) >= 0.6) { ch.score++; if (typeof vbPop === 'function') vbPop('+1', '', p.clone()); this.chFade(ball, now, 900); }
     }
   },
   chInfo() {
