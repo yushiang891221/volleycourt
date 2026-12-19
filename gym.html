@@ -19238,7 +19238,9 @@ function vbHitAttack(b, d, tip, chg = null) {
   let q = 1 - (Math.max(0, d - 0.3) / (VB_REACH.atk - 0.3)) * 0.5, note = '';   // 手離球 0.3 m 以內都算打正
   if (dy < -0.3) { q *= 0.72; note = '打晚了'; } else if (dy > 0.3) { q *= 0.85; note = '打早了'; }
   if (typeof okAtkCap === 'function') q = okAtkCap(q);
-  const low = !tip && pb.y < NETS[state.net].h + BALL_R;   // 球比網子上緣低：扣不下去，只能往上推過網（慢、軟）
+  const pepAim = (() => { const n = vbPep(); if (!n) return false; const dx = n.x - pb.x, dz = n.z - pb.z, L = Math.hypot(dx, dz) || 1, y = walk.yaw + (walk.touchAim ? walk.touchAim.dyaw : 0); return (dx * -Math.sin(y) + dz * -Math.cos(y)) / L > 0.85; })();
+  //   12-20 使用者「練習模式跟電腦對碰 沒辦法站著扣出金色旋轉的包球」：對碰的陪練站在你這半場，打向他不用過網 → 不套「球比網子低」（以前站著打一定被限成 9 m/s、品質 0.7，金色要 0.88＋14.4 m/s）
+  const low = !tip && !pepAim && pb.y < NETS[state.net].h + BALL_R;   // 球比網子上緣低：扣不下去，只能往上推過網（慢、軟）
   const C = air && !tip ? vbChargeOf(chg == null ? 0.55 : chg, chg == null ? null : ROLE_SUPER[vbMyRole()]) : null;   // 蓄力（沒有蓄力的手機按鈕＝中等力道）
   if (window.__gym) window.__gym.lastAtk = { d: +d.toFixed(2), dy: +dy.toFixed(2), q: +q.toFixed(2), air: !!walk.air, chg, zone: C && C.zone, pw: C && C.pw };
   const ta = walk.touchAim; walk.touchAim = null;   /* 手機拖曳瞄準（只有手機會設定；電腦永遠是 null，照原本的面向和視角） */
