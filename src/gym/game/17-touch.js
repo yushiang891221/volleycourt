@@ -313,7 +313,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // 12-08 使用者：手機按鍵的字改成動作圖示：用遊戲角色剪影＋真的排球（assets/img/touch/*.webp，圖由 CSS 背景放）
   for (const b of pad.querySelectorAll('button[data-act]')) {
     if (!/^(spike|set|bump|block|jump)$/.test(b.dataset.act)) continue;
-    b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<em></em><i class="tic" aria-hidden="true"></i><i class="okdot" aria-hidden="true"></i><b>' + b.getAttribute('aria-label') + '</b>';   /* em（時機圈）、okdot（瞄準點）、字：只有簡單操作時顯示 */
+    b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<em></em><i class="tic" aria-hidden="true">' + { spike: 'SPIKE', set: 'SET', bump: 'BUMP', block: 'BLOCK', jump: 'JUMP' }[b.dataset.act] + '</i><i class="okdot" aria-hidden="true"></i><b>' + b.getAttribute('aria-label') + '</b>';   /* em（時機圈）、okdot（瞄準點）、字：只有簡單操作時顯示 */
   }
   // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage）
   //   12-05：可調大小（點一顆鈕再拉「大小」，或按「全部」一起調）；預設位置改過，換新的存檔名，舊的位置不會蓋掉新預設

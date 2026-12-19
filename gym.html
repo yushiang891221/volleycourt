@@ -31,6 +31,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&text=BUMPSETIKLOCJ&display=swap"><!-- 12-20 手機按鍵英文字：只載這幾個字母 -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style id="game-entry-style">
@@ -1265,11 +1266,13 @@ body.touch-ui #tab-board td:not(.tb-n), body.touch-ui #tab-board th:not(.tb-n) {
 body.touch-ui #tab-board thead th { padding-top: 3px; padding-bottom: 3px; }
 /* 12-08 手機按鍵的動作圖示（17-touch.js 畫的火柴人） */
 body.touch-ui .vpad button.ticon .tic { position: absolute; inset: 0; border-radius: 50%; background: center / contain no-repeat; pointer-events: none; }
-body.touch-ui .vpad button.tb-spike.ticon .tic { background-image: url(assets/img/touch/fp-spike.webp); }
-body.touch-ui .vpad button.tb-set.ticon .tic { background-image: url(assets/img/touch/fp-set.webp); }
-body.touch-ui .vpad button.tb-bump.ticon .tic { background-image: url(assets/img/touch/fp-bump.webp); }
-body.touch-ui .vpad button.tb-block.ticon .tic { background-image: url(assets/img/touch/fp-block.webp); }
-body.touch-ui .vpad button.tb-jump.ticon .tic { background-image: url(assets/img/touch/fp-jump.webp); }
+/* 12-20 使用者看過圖示、插畫、寫實版、中文字、字型比較後選「用 bungee」：按鍵改英文字 BUMP／SET／SPIKE／BLOCK／JUMP（字放在 .tic 裡，17-touch.js 寫入）
+   Bungee 字很寬：五個字母的 SPIKE、BLOCK 字小一點才放得下 */
+body.touch-ui .vpad button.ticon .tic { display: flex; align-items: center; justify-content: center; font-family: Bungee, Anton, "Arial Black", sans-serif; font-weight: 400; font-style: normal; line-height: 1; letter-spacing: 0;
+  color: #fff; -webkit-text-stroke: 1.5px #101723; paint-order: stroke fill; text-shadow: 0 3px 0 #101723; font-size: calc(var(--s, 64px) * .25); white-space: nowrap; }
+body.touch-ui .vpad button.tb-set.ticon .tic { font-size: calc(var(--s, 64px) * .3); }
+body.touch-ui .vpad button.tb-spike.ticon .tic, body.touch-ui .vpad button.tb-block.ticon .tic { font-size: calc(var(--s, 64px) * .22); }
+body.touch-ui .vpad button.tb-spike.ticon .tic { color: #101723; -webkit-text-stroke: 0; text-shadow: 0 2px 0 rgba(255,255,255,.55); }
 /* 12-08 使用者：跳的白色人放米白底看不清楚，手機改深色底 */
 body.touch-ui .vpad button.tb-jump { background: var(--po-navy) !important; border-color: rgba(255,255,255,.55) !important; }
 /* 12-08 使用者：手機不用「傳」，上手接球就是按舉球鍵 */
@@ -1345,7 +1348,6 @@ body.one-key.touch-ui .vpad button.tb > .okdot { position: absolute; left: 50%; 
 body.one-key.touch-ui .vpad button.tb.okaim > .okdot { opacity: 1; }
 body.one-key.touch-ui .vpad button.tb.okaim::before { content: ''; position: absolute; inset: -20px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cg fill='%23FFF4DF' stroke='%23101723' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M50 1l7 8H43z'/%3E%3Cpath d='M50 99l7-8H43z'/%3E%3Cpath d='M1 50l8-7v14z'/%3E%3Cpath d='M99 50l-8-7v14z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
 /* 四張圖示先載好：以前第一次換到那個動作才去下載，鍵會空白一下 */
-body.touch-ui .vpad::after { content: ''; position: absolute; width: 2px; height: 2px; opacity: .01; pointer-events: none; background: url(assets/img/touch/fp-spike.webp), url(assets/img/touch/fp-set.webp), url(assets/img/touch/fp-bump.webp), url(assets/img/touch/fp-block.webp); background-size: 2px 2px; }
 /* 12-16 使用者：按住「舉」時上方出現小字卡「背舉」＋點擊圈（17-touch.js 的 #tflip），另一指點空白處＝換背舉。不擋點擊（點擊由 17-touch.js 收） */
 .tflip { position: absolute; top: 6px; bottom: 6px; left: 58%; right: 6px; pointer-events: none; background: rgba(170,210,255,.14); border: 1.5px solid rgba(255,244,223,.28); border-radius: 36px; }   /* 12-16 使用者圈的：右邊按鍵那一塊＝背舉區，很淡（17-touch.js 也只收這塊的點擊） */
 .tflip[hidden] { display: none; }
@@ -1400,8 +1402,8 @@ body.touch-ui .vm-sb em#vm-sc i { width: 36px; min-width: 0; box-sizing: border-
 }
 body.touch-ui .vpad button.tb.ticon { border: 3px solid rgba(16,23,35,.92) !important; background-image: radial-gradient(circle at 50% 26%, rgba(255,255,255,.3), rgba(255,255,255,0) 60%) !important;
   box-shadow: inset 0 0 0 2px rgba(255,244,223,.72), inset 0 -10px 16px rgba(16,23,35,.32), 0 5px 12px rgba(0,0,0,.38); }
-body.touch-ui .vpad button.tb.ticon .tic { overflow: hidden; inset: 4px; background-size: cover; box-shadow: inset 0 0 0 2px rgba(255,244,223,.7); }   /* 12-20 使用者「用第一人稱接觸到球的實際動作試試看」→選「實拍＋背景調暗」：遊戲裡實拍碰到球那一格（舉球、攔網第一人稱；扣球肩後；接球前臂特寫；跳離地），背景模糊染成按鍵顏色、人和球加白邊（assets/img/touch/fp-*.webp）；外圈留 4px 按鍵顏色 */
-body.touch-ui .vpad button.tb.ticon:not(.tdim) { opacity: .92; }   /* 實拍圖示：不透明一點才看得清（原本 .72）；不加亮面反光，會把照片洗淡 */
+body.touch-ui .vpad button.tb.ticon .tic { overflow: hidden; inset: 4px; }   /* 12-20 使用者「用第一人稱接觸到球的實際動作試試看」→選「實拍＋背景調暗」：遊戲裡實拍碰到球那一格（舉球、攔網第一人稱；扣球肩後；接球前臂特寫；跳離地），背景模糊染成按鍵顏色、人和球加白邊（assets/img/touch/fp-*.webp）；外圈留 4px 按鍵顏色 */
+body.touch-ui .vpad button.tb.ticon:not(.tdim) { opacity: .92; }   /* 不透明一點字才看得清（原本 .72） */
 body.touch-ui .vpad button.tb.ticon.tmain:not(.on):not(.hot) { box-shadow: inset 0 0 0 2px rgba(255,243,176,.9), inset 0 -10px 16px rgba(16,23,35,.3), 0 0 0 3px rgba(242,183,5,.65), 0 0 20px rgba(242,183,5,.6); }
 body.touch-ui .vpad button.tb.ticon.hot { box-shadow: inset 0 0 0 2px #FFF3B0, 0 0 0 4px rgba(242,183,5,.7), 0 0 24px rgba(242,183,5,.8); }
 body.touch-ui .vpad button.tb.ticon.on { box-shadow: inset 0 0 0 2px #fff, 0 0 0 4px #fff, 0 0 26px 8px rgba(255,255,255,.6); }
@@ -25392,7 +25394,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   // 12-08 使用者：手機按鍵的字改成動作圖示：用遊戲角色剪影＋真的排球（assets/img/touch/*.webp，圖由 CSS 背景放）
   for (const b of pad.querySelectorAll('button[data-act]')) {
     if (!/^(spike|set|bump|block|jump)$/.test(b.dataset.act)) continue;
-    b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<em></em><i class="tic" aria-hidden="true"></i><i class="okdot" aria-hidden="true"></i><b>' + b.getAttribute('aria-label') + '</b>';   /* em（時機圈）、okdot（瞄準點）、字：只有簡單操作時顯示 */
+    b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<em></em><i class="tic" aria-hidden="true">' + { spike: 'SPIKE', set: 'SET', bump: 'BUMP', block: 'BLOCK', jump: 'JUMP' }[b.dataset.act] + '</i><i class="okdot" aria-hidden="true"></i><b>' + b.getAttribute('aria-label') + '</b>';   /* em（時機圈）、okdot（瞄準點）、字：只有簡單操作時顯示 */
   }
   // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage）
   //   12-05：可調大小（點一顆鈕再拉「大小」，或按「全部」一起調）；預設位置改過，換新的存檔名，舊的位置不會蓋掉新預設
