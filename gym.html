@@ -24819,7 +24819,7 @@ async function prepareCreatorShot() {
 //     地板上的落點圈跟著動。手機沒有感應器（或沒允許）時，退回「按住扣拖曳」瞄準。手機預設第三人稱（tpActive）
 //   平常（沒按扣）也能轉手機看四周：左右轉＝轉頭、上下傾＝抬頭低頭，跟右半邊手指拖曳一起用；設定「遊戲」頁可關（gyroLook）
 const TOUCH = { on: false, aim: null, mark: null, press: null };
-const GYRO = { ok: 0, on: false, t: 0, perm: 'ok', noHide: false, sy: 0, sp: 0 };   // ok＝最後一次收到感應器資料的時間；sy／sp＝平滑過的轉動速度（平常轉視角用）
+const GYRO = { ok: 0, on: false, t: 0, perm: 'ok', noHide: false, sy: 0, sp: 0, bx: 0, by: 0, still: 0, tap: 0 };   // bx／by＝感應器本身的偏差（手機放著不動時慢慢學）；tap＝最後一次按螢幕   // ok＝最後一次收到感應器資料的時間；sy／sp＝平滑過的轉動速度（平常轉視角用）
 function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 度）＋視角（決定深淺：沒拖＝中等、往上＝長、往下＝釘）
   const down = clamp(0.3 + dy / 120, 0, 1);
   return { dyaw: clamp(-dx * 0.006, -0.61, 0.61), pitch: -(0.05 + 0.55 * down), down };
@@ -24887,6 +24887,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const show = on && VBSettings.values.gyroLook !== false && !document.body.classList.contains('touch-more') && (GYRO.perm === 'ask' || (GYRO.perm === 'no' && !GYRO.noHide)) && !gyroLive();
     if (gbtn.hidden !== !show) gbtn.hidden = !show; if (show) { const t = GYRO.perm === 'no' ? '陀螺儀被拒絕：關掉 App 重開再按允許' : '📱 開啟陀螺儀'; if (gbtn.textContent !== t) gbtn.textContent = t; }   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
   };
+  addEventListener('pointerdown', () => { GYRO.tap = performance.now(); }, true);
   addEventListener('devicemotion', (e) => {
     const r = e.rotationRate; if (!r || r.alpha == null || r.beta == null) return;
     const now = performance.now(), dt = clamp((now - (GYRO.t || now)) / 1000, 0, 0.05); GYRO.t = now;
@@ -24896,7 +24897,15 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     const ang = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) % 360, a = (ang + 360) % 360;
     // 規格說 beta＝繞手機短邊（x 軸）、gamma＝繞手機長邊（y 軸），但實際上瀏覽器都放成 alpha＝x 軸、beta＝y 軸：
     //   2026-11-17 iPhone 實測（橫拿上下轉變左右轉）先改 iPhone；12-16 使用者：安卓也一樣「左右變上下」→ 安卓（Chrome）也照這個讀
-    const rx = r.alpha, ry = r.beta; if (rx == null || ry == null) return;
+    // 12-19 玩家建議「手機陀螺儀很容易亂飄」→ 防飄三招：
+    //   ① 感應器偏差：手機幾乎不動（每秒 2.5 度內）超過 0.8 秒時，慢慢學這支手機本身的偏差，之後都先扣掉（便宜手機放著也會一直慢慢轉）
+    //   ② 按螢幕那一下手機會晃：按下後 0.15 秒內不算（只影響平常轉視角，按住「扣」瞄準照算）
+    //   ③ 慢慢轉回來也要算：以前每秒 3 度以下整個丟掉、以上也先扣 3 度 → 快轉出去、慢轉回來畫面就回不到原位；
+    //      改成每秒 0.5～2.5 度之間漸漸算進來、2.5 度以上全算（不扣）；偏差已經扣掉，門檻可以低很多
+    let rx = r.alpha, ry = r.beta; if (rx == null || ry == null) return;
+    if (Math.abs(rx - GYRO.bx) < 2.5 && Math.abs(ry - GYRO.by) < 2.5) GYRO.still += dt; else GYRO.still = 0;
+    if (GYRO.still > 0.8) { GYRO.bx = clamp(GYRO.bx + (rx - GYRO.bx) * Math.min(1, dt), -3, 3); GYRO.by = clamp(GYRO.by + (ry - GYRO.by) * Math.min(1, dt), -3, 3); }   // 模擬：轉出 30 度、15 秒慢慢轉回 → 以前差 27 度、現在 5～9 度；3 秒轉回 → 以前差 6～12 度、現在 1 度內
+    rx -= GYRO.bx; ry -= GYRO.by;
     const yawR = a === 90 ? rx : a === 270 ? -rx : a === 180 ? -ry : ry;   // 繞螢幕直立軸：往左轉為正
     const pitR = a === 90 ? -ry : a === 270 ? ry : a === 180 ? -rx : rx;   // 繞螢幕橫軸：上緣往自己傾（往上看）為正
     if (oka) { const z = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - 4); okAimAdd(-z(yawR) * dt * 6, -z(pitR) * dt * 6); return; }   // 簡單操作：轉手機＝移動落點圈（左右轉＝左右，上緣往後倒＝深，往前＝近）
@@ -24906,10 +24915,11 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     }
     // 平常轉視角（使用者 2026-11-17 要求）：不用校正正前方——畫面現在看哪裡就從哪裡開始，轉多少加多少，跟手指拖曳直接相加
     //   防抖：先平滑（一半新一半舊），每秒 3 度以下的小晃動不算，超過的部分才轉
+    if (now - GYRO.tap < 150) { GYRO.sy = GYRO.sp = 0; return; }
     GYRO.sy = GYRO.sy * 0.5 + yawR * 0.5; GYRO.sp = GYRO.sp * 0.5 + pitR * 0.5;
-    const dz = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - 3);
+    const dz = (v) => v * clamp((Math.abs(v) - 0.5) / 2, 0, 1);
     const y = dz(GYRO.sy), pt = dz(GYRO.sp); if (!y && !pt) return;
-    const k = (Math.PI / 180) * dt * 1.7 * (VBSettings.values.sensitivity || 1);   /* 12-18 使用者「陀螺儀靈敏度再高一點」→ 轉 10 度畫面轉 13 度（手指拖曳不變）；12-17 晚 又說「再高一點」→ 轉 10 度畫面轉 17 度（扣球瞄準 1.7→2.2，一樣多三成） */
+    const k = (Math.PI / 180) * dt * 1.7 * (VBSettings.values.gyroSens || 1);   /* 12-19 陀螺儀自己的靈敏度（設定→遊戲），不再跟手指拖曳綁在一起 */   /* 12-18 使用者「陀螺儀靈敏度再高一點」→ 轉 10 度畫面轉 13 度（手指拖曳不變）；12-17 晚 又說「再高一點」→ 轉 10 度畫面轉 17 度（扣球瞄準 1.7→2.2，一樣多三成） */
     walk.yaw += y * k; walk.pitch = clamp(walk.pitch + pt * k, -1.2, 1.1);
     if (Math.abs(y) + Math.abs(pt) > 6) walk.lookT = now;   // 真的在轉才暫停視角輔助
   });

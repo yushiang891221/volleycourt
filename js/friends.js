@@ -77,12 +77,55 @@ export function refreshBadge() {
 //   ③ 有新訊息才通知：傳完送 dm-ping 給台北，對方大廳連線收到 dm-new 馬上讀（js/lobby.js 轉成 vb-dm 事件）
 let noSince = false, dmAt = 0, dmT = 0, dmFrom = null;
 const pushOn = () => !!(window.VBPartyBridge?.online && window.VBPartyBridge.dm);   // 台北是新版（連上時說 dm:1）才有通知
+// 12-19 玩家建議「好友傳訊息都不會收到通知」：以前只有好友鍵上的小紅點 → 收到台北的「有新訊息」就在角落跳小卡＋提示音（不多讀資料庫）；
+//   比賽中不打擾，打完比賽（回到不是比賽的畫面）再看一次未讀，有就跳「比賽中有 N 則未讀私訊」
+const dmSettings = () => globalThis.VBSettings?.values || {};
+function dmBeep() {
+  const v = dmSettings(); if (v.mute) return; const vol = ((v.sfx ?? 100) / 100) * ((v.volume ?? 100) / 100); if (vol <= 0) return;
+  try {
+    const A = dmBeep.ctx || (dmBeep.ctx = new (globalThis.AudioContext || globalThis.webkitAudioContext)()), t = A.currentTime;
+    for (const [f, at] of [[880, 0], [1320, 0.11]]) {
+      const o = A.createOscillator(), g = A.createGain(); o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(0.16 * vol, t + at + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.22);
+      o.connect(g).connect(A.destination); o.start(t + at); o.stop(t + at + 0.25);
+    }
+  } catch { /* 沒有聲音也沒關係 */ }
+}
+const dmCards = new Map();
+function dmNotice(key, title, name) {
+  let stack = document.getElementById('friend-notices');
+  if (!stack) { stack = document.createElement('aside'); stack.id = 'friend-notices'; stack.setAttribute('aria-live', 'polite'); document.body.append(stack); }
+  stack.hidden = false;
+  let card = dmCards.get(key);
+  if (!card) {
+    card = document.createElement('section'); card.className = 'friend-notice fr-dm-note';
+    card.innerHTML = '<b></b><div><button type="button" data-go>看訊息</button><button type="button" data-x aria-label="關閉">✕</button></div>';
+    const close = () => { clearTimeout(card._t); card.remove(); dmCards.delete(key); };
+    card.querySelector('[data-x]').onclick = close;
+    card.querySelector('[data-go]').onclick = () => { close(); if (globalThis.VBOpenFriends) globalThis.VBOpenFriends(name); else openFriendsPanel(() => [], name); };
+    stack.append(card); dmCards.set(key, card);
+  }
+  card.querySelector('b').textContent = title;
+  clearTimeout(card._t); const hide = () => { if (document.hidden) { card._t = setTimeout(hide, 3000); return; } card.remove(); dmCards.delete(key); }; card._t = setTimeout(hide, 9000);   // 切去別的分頁時不收，回來看得到
+  dmBeep();
+}
+let dmPlaying = () => false;
+async function dmArrived(from) {
+  const d = document.getElementById('friends-panel');
+  if (d?.open || dmPlaying() || !from) return;   // 好友頁開著＝那邊會更新；比賽中不打擾
+  let f = (cachedList || []).find((x) => x.id === from);
+  if (!f) { try { f = (await friendList()).find((x) => x.id === from); } catch { /* 名單讀不到：不寫名字 */ } }
+  dmNotice('dm:' + from, `${f?.nickname || '好友'} 傳訊息給你`, f?.nickname || null);
+}
 addEventListener('vb-dm', (e) => {   // 被別人一直戳也最多 3 秒讀一次
+  dmArrived(e.detail?.from || null);
   dmFrom = e.detail?.from || null; if (dmT) return;
   const run = () => { dmT = 0; dmAt = Date.now(); const d = document.getElementById('friends-panel'); if (d?.open && d._onDm) d._onDm(dmFrom); else refreshBadge(); };
   const w = 3000 - (Date.now() - dmAt); if (w > 0) dmT = setTimeout(run, w); else run();
 });
+let lastCounts = null, lastCountsAt = 0;
 async function showCounts(counts, list) {
+  lastCounts = counts; lastCountsAt = Date.now();
   const badge = document.getElementById('friends-badge');
   if (badge) { badge.textContent = counts.total > 99 ? '99+' : String(counts.total); badge.hidden = !counts.total; }
   if (counts.incoming > lastIncoming && counts.incoming > 0) queueInvites(list || await friendList(true));
@@ -90,7 +133,14 @@ async function showCounts(counts, list) {
 }
 addEventListener('vb-beat', (e) => { const c = e.detail?.b; if (badgeTimer && c && Number.isFinite(+c.total)) showCounts({ incoming: +c.incoming || 0, total: +c.total }).catch(() => {}); });
 export function startBadge(playing = () => false) {
-  configureNotifications(playing);
+  configureNotifications(playing); dmPlaying = playing;
+  let was = false;   // 12-19 打完比賽：有未讀私訊就提醒（一場最多讀一次；心跳剛帶過數字就不讀）
+  setInterval(async () => {
+    const now = !!playing(); if (now) { was = true; return; } if (!was) return; was = false;
+    if (!(beatOn() && Date.now() - lastCountsAt < 130000)) { try { await refreshBadge(); } catch { return; } }
+    const unread = Math.max(0, (+lastCounts?.total || 0) - (+lastCounts?.incoming || 0));
+    if (unread > 0) dmNotice('dm:match', `比賽中有 ${unread} 則未讀私訊`, null);
+  }, 2000);
   if (badgeTimer) return;
   if (!beatOn()) refreshBadge(); else { try { const c = JSON.parse(sessionStorage.getItem('vb.c.badge') || 'null'); if (c && Number.isFinite(+c.total)) showCounts({ incoming: +c.incoming || 0, total: +c.total }).catch(() => {}); } catch { /* 沒存：等下一次心跳 */ } }   // 12-16 合併心跳：換頁先用上次心跳帶回的紅點
   badgeTimer = setInterval(() => { if (!document.hidden && !beatOn()) refreshBadge(); }, 120000);   // 12-07 省資料庫流量：60 → 120 秒（好友邀請紅點最多晚 2 分鐘；組隊邀請走大廳連線，不受影響）

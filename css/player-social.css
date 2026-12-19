@@ -6,6 +6,10 @@
 .player-menu button:disabled,.public-profile button:disabled { opacity:.6;cursor:default; }
 #friend-notices { position:fixed;right:18px;bottom:18px;z-index:19000;width:350px;max-height:65vh;overflow:auto; }
 #friend-notices[hidden] { display:none; }
+#friend-notices:has(.fr-dm-note) { top:max(84px, env(safe-area-inset-top, 0px)); bottom:auto; }   /* 12-19 有私訊小卡時放右上：右下是開始鍵、模式卡 */
+.fr-dm-note { display:flex;align-items:center;gap:10px;margin-top:8px;padding:10px 12px;border-left:5px solid #FFB81C;animation:frDmIn .3s ease-out; }   /* 12-19 私訊小卡 */
+.fr-dm-note b { flex:1;min-width:0; } .fr-dm-note div { display:flex;gap:6px; } .fr-dm-note [data-go] { background:#FFB81C;color:#101723;border-color:#FFB81C;font-weight:800; }
+@keyframes frDmIn { from { transform:translateX(30px);opacity:0; } }
 .friend-notice { padding:15px;margin-top:10px; }
 .friend-notice b { display:block;margin-bottom:10px;overflow-wrap:anywhere; }
 .friend-notice p:empty { display:none; }

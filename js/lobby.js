@@ -320,6 +320,7 @@ function connectLobby(){if(client)return;startAccountList();client=VBLobby.conne
 if(globalThis.VBIntro?.entered)connectLobby();else addEventListener('vb-lobby-enter',connectLobby,{once:true});
 function send(m){if(!client||!client.send(m))notify('大廳尚未連線，請稍後再試');}
 // WEB-011 好友：底下按鈕開好友面板（在大廳的好友會亮綠點）、在線玩家清單上可以直接加好友
+window.VBOpenFriends = (name = null) => import('./friends.js').then(({ openFriendsPanel }) => openFriendsPanel(() => players.map(p => p.name), name)).catch(() => {});   // 12-19 私訊小卡「看訊息」直接打開那位好友
 $('friends-open').addEventListener('click', () => import('./friends.js').then(({ openFriendsPanel }) => openFriendsPanel(() => players.map(p => p.name))).catch(() => notify('好友載入失敗，請稍後重試')));
 addEventListener('vb-lobby-enter', () => import('./friends.js').then(({ startBadge }) => startBadge()).catch(() => {}), { once: true });
 /* 12-10 使用者：底下「成就系統」鈕拿掉（成就系統在「個人檔案」的分頁裡） */
