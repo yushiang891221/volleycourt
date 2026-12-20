@@ -464,7 +464,8 @@ html.m-touch #cup-panel .cup-form .cup-note { font-size:11px; } html.m-touch #cu
 
 // 12-17 使用者「可以上正式站 但是要小標寫尚未開放(所有人不管幾等都沒辦法點進去)」「我測試站就是可以暢通無阻進去試用各種功能也可以加很多個自己當主辦」
 //   → 正式站：分頁顯示「比賽 尚未開放」、點不進去、也不讀資料；測試站照常（測試員帳號在資料庫 059 放寬）
-const CUP_OPEN = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+// 12-20 使用者「比賽開放讓所有人可以點進去看 但是舉辦一樣只有測試帳號可以」→ 正式站也開；辦比賽照舊只給測試員（按鈕只畫給 tester，資料庫 063／065 cup_host 擋 testers only）
+const CUP_OPEN = true;
 let tester = false, testerAsked = false;   // 測試員（supabase/059）：辦比賽不限等級、主辦可以只有自己
 
 // 分頁列「練習」和「球隊」中間的「比賽」（分頁列在 index.html：nav.lobby-tabs；手機版會被搬進上方列，按鈕跟著走）
