@@ -319,6 +319,19 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
     assert.equal((await db.as(T7, 'select public.cup_edit($1, $2::jsonb) as v', [c.id, JSON.stringify({ min_lv: 1 })]))[0].v.min_lv, 1, '可以改成不限等級');
     await db.as(lv3, 'select public.cup_join($1, 0)', [c.id]);   // 0 經驗的新手也能報 1 等的比賽
   }
+  { // 068 比賽說明（選填、200 字內、擋髒話；改設定沒送就不動）
+    for (let k = 0; k < 2; k++) await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/068_cup_about.sql'), 'utf8'));   // 可以重貼
+    const T8 = await db.player('測試員八', { exp: 0, coins: 0 });
+    await db.query('insert into public.cup_testers(user_id) values ($1)', [T8]);
+    const host = (p) => db.as(T8, 'select public.cup_host($1::jsonb) as v', [JSON.stringify(p)]).then((r) => r[0].v);
+    const edit = (id, p) => db.as(T8, 'select public.cup_edit($1, $2::jsonb) as v', [id, JSON.stringify(p)]).then((r) => r[0].v);
+    assert.equal((await host({ name: '沒說明盃', starts_at: inMin(60), co: [] })).about, '', '沒填＝空白');
+    const c = await host({ name: '一週年盃', starts_at: inMin(60), co: [], about: '  慶祝球隊成立一週年  ' }); assert.equal(c.about, '慶祝球隊成立一週年', '前後空白去掉');
+    assert.equal((await edit(c.id, { min_lv: 3 })).about, '慶祝球隊成立一週年', '改別的不動說明');
+    assert.equal((await edit(c.id, { about: '新手友善' })).about, '新手友善', '可以改說明');
+    await assert.rejects(host({ name: '長盃', starts_at: inMin(60), co: [], about: '字'.repeat(201) }), /bad about/, '超過 200 字');
+    await assert.rejects(edit(c.id, { about: '幹你娘' }), /bad words/, '擋髒話');
+  }
 
   console.log('PASS 辦比賽資料表：開賽、加入／換隊／一隊 6 人、報到時間、賽程表、結果只記一次、冠軍稱號＋獎盃、只有伺服器能寫、三位主辦、開辦費、報名費、退費、分錢');
 })().catch((e) => { console.error(e); process.exit(1); });

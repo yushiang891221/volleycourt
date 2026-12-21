@@ -225,10 +225,13 @@ const CSS = `
 #cup-panel .cl-st small { color: #A9B6D1; font-size: 13px; font-weight: 700; white-space: nowrap; }
 #cup-panel .cup-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #F2545B; animation: cup-blink 1.2s ease-in-out infinite; }
 #cup-panel .cup-hosts { font-size: 14px; color: #C9D3E6; }
+#cup-panel .cd-about { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--sun, #FFB81C); background: rgba(16,23,35,.72); color: #FFF4DF; font-size: 15px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }   /* 068 比賽說明 */
+html.m-touch #cup-panel .cd-about { margin-bottom: 5px; padding: 4px 8px; font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* 辦比賽表單 */
 #cup-panel .cup-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 14px; align-content: start; max-width: 820px; margin: 0 auto; }
-#cup-panel .cup-form .w2 { grid-column: span 2; } #cup-panel .cup-form p.w2, #cup-panel .cup-form button.w2 { grid-column: 1 / -1; }
+#cup-panel .cup-form .w2 { grid-column: span 2; } #cup-panel .cup-form .w4 { grid-column: 1 / -1; } #cup-panel .cup-form p.w2, #cup-panel .cup-form button.w2 { grid-column: 1 / -1; }
 #cup-panel .cup-form label { display: flex; flex-direction: column; gap: 5px; margin: 0; font-size: 14px; color: #A9B6D1; }
+#cup-panel .cup-form textarea { padding: 8px 12px; border: 0; border-radius: 0; background: rgba(16,23,35,.86); box-shadow: inset 0 -3px 0 rgba(255,184,28,.7); color: #FFF4DF; font: 700 15px/1.5 system-ui, sans-serif; resize: none; } #cup-panel .cup-form textarea::placeholder { color: rgba(255,244,223,.4); font-weight: 500; }
 #cup-panel .cup-form input, #cup-panel .cup-form select { min-height: 42px; padding: 0 12px; border: 1px solid rgba(255,244,223,.25); border-radius: 6px; background: #10264d; color: #FFF4DF; font: 700 16px system-ui, sans-serif; }
 #cup-panel .cup-form button { min-height: 48px; border: 2px solid #101723; border-radius: 7px; font: 900 17px system-ui, sans-serif; cursor: pointer; } #cup-panel .cup-form button:disabled { opacity: .5; cursor: default; }
 #cup-panel .cup-note { margin: 0; font-size: 14px; color: #A9B6D1; }
@@ -392,6 +395,8 @@ html:not(.m-touch) body dialog#cup-panel[open] { animation:cupPageIn .3s ease-ou
 #cup-panel .cph-when { position:relative; margin-top:14px; font:400 22px/1 Anton, 'Noto Sans TC', sans-serif; letter-spacing:.05em; color:var(--sun); }
 #cup-panel .cph-when small { margin-left:12px; font:800 14px 'Noto Sans TC', sans-serif; color:rgba(255,244,223,.75); letter-spacing:0; }
 #cup-panel .cph-name { position:relative; max-width:100%; margin:10px 0 4px; font:900 clamp(34px, 3.6vw, 56px)/1.08 'Noto Sans TC', sans-serif; text-shadow:3px 3px 0 var(--clay), 0 6px 24px rgba(0,0,0,.5); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#cup-panel .cph-about { position:relative; display:-webkit-box; max-width:100%; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:#E6EBF5; font-size:15px; line-height:1.5; text-align:left; }
+html.m-touch #cup-panel .cph-about { -webkit-line-clamp:1; font-size:12px; }
 #cup-panel .cph-chips { position:relative; display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 14px; }
 #cup-panel .cph-chips span { padding:5px 12px; background:rgba(255,244,223,.1); border-left:3px solid var(--sun); font-weight:800; font-size:14px; }
 #cup-panel .cph-prize { position:relative; display:flex; align-items:center; gap:8px; margin-bottom:18px; color:#F2C14E; font-weight:900; font-size:16px; }
@@ -458,7 +463,7 @@ html.m-touch #cup-panel .cpl-side .cl-main { padding:6px 0; } html.m-touch #cup-
 html.m-touch #cup-panel .cpl-side .cl-sec { margin:8px 0 6px; font-size:12px; }
 html.m-touch #cup-panel .vs-trimg { height:60px; } html.m-touch #cup-panel .cup-tro img { height:50px; }
 html.m-touch #cup-panel .bt .tl { font-size:20px; }
-html.m-touch #cup-panel .cup-form { gap:5px 10px; } html.m-touch #cup-panel .cup-form label { gap:2px; font-size:11px; } html.m-touch #cup-panel .cup-form input, html.m-touch #cup-panel .cup-form select { min-height:30px; font-size:13px; padding:0 8px; }   /* 手機辦比賽：一個畫面放得下（使用者不要捲動） */
+html.m-touch #cup-panel .cup-form { gap:5px 10px; } html.m-touch #cup-panel .cup-form label { gap:2px; font-size:11px; } html.m-touch #cup-panel .cup-form input, html.m-touch #cup-panel .cup-form select { min-height:30px; font-size:13px; padding:0 8px; } html.m-touch #cup-panel .cup-form .cup-about > span { display:none; } html.m-touch #cup-panel .cup-form textarea { height:30px; padding:5px 8px; font-size:13px; line-height:20px; }   /* 手機：說明一行高，打字時往下捲 */   /* 手機辦比賽：一個畫面放得下（使用者不要捲動） */
 html.m-touch #cup-panel .cup-tro legend { padding-bottom:2px; font-size:11px; } html.m-touch #cup-panel .cup-tro label { padding:2px 10px; gap:8px !important; font-size:13px !important; } html.m-touch #cup-panel .cup-tro img { height:34px; }
 html.m-touch #cup-panel .cup-form .cup-note { font-size:11px; } html.m-touch #cup-panel .cup-form button { min-height:34px; padding:8px 20px !important; font-size:14px !important; }`;
 
@@ -510,7 +515,7 @@ function heroHtml(c) {
   return `<button type="button" class="cph" data-cup="${c.id}" style="--sc:${ST_COLOR[st] || '#4A5878'}"><img class="cph-tro" src="${TROPHY(c)}" alt="">`
     + `<span class="cph-tags"><span class="st${c.status === 'playing' ? ' live' : ''}">${st}</span>${c.me ? `<span class="tag" style="background:${tc(c.me.team)}">你在 ${L(c.me.team)} 隊</span>` : ''}${todo(c) ? '<i class="cup-dot" aria-hidden="true"></i>' : ''}</span>`
     + `<span class="cph-when">${d.getMonth() + 1} / ${d.getDate()} 週${'日一二三四五六'[d.getDay()]}・${hm(ms)}${sub ? `<small>${sub}</small>` : ''}</span>`
-    + `<b class="cph-name">${esc(c.name)}</b><span class="cph-chips">${chips}</span><span class="cph-prize">${ic('tro')}冠軍稱號「${esc(c.title)}」</span><span class="cph-go">查看賽程 ›</span></button>`;
+    + `<b class="cph-name">${esc(c.name)}</b>${c.about ? `<span class="cph-about">${esc(c.about)}</span>` : ''}<span class="cph-chips">${chips}</span><span class="cph-prize">${ic('tro')}冠軍稱號「${esc(c.title)}」</span><span class="cph-go">查看賽程 ›</span></button>`;
 }
 function listHtml() {
   const top = tester ? '<div class="cl-top"><button type="button" class="b1" data-go="host">辦比賽</button><span>目前只開放測試帳號</span></div>' : '';   // 12-19 使用者「目前都先只能給測試帳號開比賽」（資料庫 063 也擋）
@@ -684,7 +689,7 @@ function detailHtml(c) {
     .filter(Boolean).map((x) => `<li>${x}</li>`).join('') + `<li class="gold">${ic('tro')}冠軍稱號「${esc(c.title)}」</li>`;
   const sub = heroSub(c);
   return `<div class="cd-hero"><div class="cd-when"><b>${day(t(c, 'starts_at'))}</b>${sub ? `<span>${sub}</span>` : ''}</div>
-      <div class="cd-info"><ul class="cup-facts">${facts}</ul>${(c.hosts || []).length ? `<span class="cup-hosts">主辦　${c.hosts.map((h) => esc(h.name) + (h.ok ? '' : '（待同意）')).join('・')}</span>` : ''}</div></div>
+      <div class="cd-info">${c.about ? `<p class="cd-about">${esc(c.about)}</p>` : ''}<ul class="cup-facts">${facts}</ul>${(c.hosts || []).length ? `<span class="cup-hosts">主辦　${c.hosts.map((h) => esc(h.name) + (h.ok ? '' : '（待同意）')).join('・')}</span>` : ''}</div></div>
     <div class="cup-bar"><span class="cup-state">${stateLine(c)}</span>${btn.map(([op, label, k]) => `<button type="button" class="b${k}"${op ? ` data-op="${op}"` : ' disabled'}${busy ? ' disabled' : ''}>${label}</button>`).join('')}</div>
     ${msg ? `<p class="cup-msg" role="status">${esc(msg)}</p>` : ''}
     ${c.status === 'done' && c.bracket?.rounds ? podiumBlock(c) : ''}
@@ -709,6 +714,7 @@ function hostHtml(e) {
   return `<form class="cup-form" autocomplete="off">${top}
     <label class="w2">比賽名稱<input name="cupname" maxlength="20" required autocomplete="off" placeholder="例：週末友誼盃" value="${e ? esc(e.name) : ''}"></label>
     <label class="w2">開賽時間<input name="starts_at" type="datetime-local" required value="${e ? localDt(t(e, 'starts_at')) : nextEight()}"></label>
+    <label class="w4 cup-about"><span>比賽說明</span><textarea name="about" maxlength="200" rows="2" placeholder="比賽說明（選填），例：慶祝球隊成立一週年，新手也歡迎一起來打">${e ? esc(e.about || '') : ''}</textarea></label>
     <label>每局<select name="score_to">${opts([[25, 25], [21, 21], [15, 15]], e?.score_to ?? 25)}</select></label>
     <label>局數<select name="best_of">${opts([[3, '三局兩勝'], [1, '一局'], [5, '五局三勝']], e?.best_of ?? 3)}</select></label>
     <label>最多幾隊<input name="max_teams" type="number" min="2" max="16" step="1" required value="${e?.max_teams ?? 8}"></label>
@@ -731,7 +737,7 @@ async function submitHost(f) {
   const edit = view === 'edit' && cur;
   busy = true; msg = ''; drawDlg();
   try {
-    const p = { name: v.cupname, score_to: +v.score_to, best_of: +v.best_of, max_teams: mt, min_humans: +v.min_humans, title: v.cuptitle, min_lv: +v.min_lv || (edit ? edit.min_lv : 5) || 5, trophy: v.trophy === 'ball' ? 'ball' : 'cup' };   // 12-20 參加等級、獎盃（使用者「主辦可選 然後主辦也可以選參加的等級」）
+    const p = { name: v.cupname, score_to: +v.score_to, best_of: +v.best_of, max_teams: mt, min_humans: +v.min_humans, title: v.cuptitle, min_lv: +v.min_lv || (edit ? edit.min_lv : 5) || 5, trophy: v.trophy === 'ball' ? 'ball' : 'cup', about: String(v.about || '').trim().slice(0, 200) };   // 12-20 參加等級、獎盃（使用者「主辦可選 然後主辦也可以選參加的等級」）
     if (v.fee != null) p.fee = Math.max(0, Math.min(500, Math.round(+v.fee || 0)));   // 有人報名後報名費欄是鎖的（不送）
     if (!edit || Math.abs(at - t(cur, 'starts_at')) >= 60e3) p.starts_at = at.toISOString();   // 開賽時間沒動就不送（不然會被「至少 15 分鐘後」擋）
     const r = edit ? await api('edit', cur.id, p) : await api('host', null, { ...p, co: [v.co1, v.co2] });
