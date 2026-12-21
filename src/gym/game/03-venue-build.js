@@ -366,7 +366,7 @@ const NET_TAG = 'PLAY ONE', NET_TAG_POLE = 4.5;   // 標竿在 ±4.5 m（邊線�
 let NET_TAG_MAT = null;
 function netTagMat() {
   if (NET_TAG_MAT) return NET_TAG_MAT;
-  const PX = 96, H = 128, ms = document.createElement('canvas').getContext('2d'), FONT = `900 ${PX}px "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif`, SK = 0.24; ms.font = FONT;
+  const PX = 112, H = 128, ms = document.createElement('canvas').getContext('2d'), FONT = `900 ${PX}px "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif`, SK = 0.24; ms.font = FONT;
   const chars = [...NET_TAG], ws = chars.map((ch) => (ch === ' ' ? 0 : ms.measureText(ch).width)), gap = PX * 0.1, gaps = chars.length - 1 + chars.filter((ch) => ch === ' ').length * 0.9;
   const W = Math.ceil(ws.reduce((n, w) => n + w, 0) + gap * gaps + 16 + H * SK), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
   /* 12-21 使用者「粗的斜體那種」：最粗的字＋同色描邊再加粗，整排往右斜 */
@@ -384,8 +384,9 @@ function netTagMesh(h, y, z) {
   const o = new THREE.Mesh(mergeGeometries(P, false), M); o.raycast = () => {}; o.renderOrder = 2; return o;
 }
 function netTags(m, tp, depth) {
-  const lo = netTagMesh(0.036, -depth / 2 + 0.025, 0.004); lo.userData.base = lo.geometry.attributes.position.array.slice(); m.add(lo); m.userData.netMesh.tag = lo;   // 下白帶：掛在網面上，網子晃的時候一起晃（netFxStep）
-  if (tp) { const hi = netTagMesh(0.05, 0, 0.0105); hi.rotation.y = Math.PI / 2; tp.add(hi); }   // 上白帶：掛在白帶上，白帶抖它就跟著抖
+  /* 12-22 使用者「網子這個play one不夠大」：字 96 → 112 px、字片 下 0.036 → 0.048／上 0.05 → 0.068 m（白帶 5／7 cm 幾乎填滿），字約大 1.5 倍 */
+  const lo = netTagMesh(0.048, -depth / 2 + 0.025, 0.004); lo.userData.base = lo.geometry.attributes.position.array.slice(); m.add(lo); m.userData.netMesh.tag = lo;   // 下白帶：掛在網面上，網子晃的時候一起晃（netFxStep）
+  if (tp) { const hi = netTagMesh(0.068, 0, 0.0105); hi.rotation.y = Math.PI / 2; tp.add(hi); }   // 上白帶：掛在白帶上，白帶抖它就跟著抖
 }
 // 網子晃動：打到的地方往球的方向鼓起、像彈簧一樣來回幾下慢慢停（白帶打到時上緣也會抖）
 const NETFX = [];

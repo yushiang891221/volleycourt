@@ -297,7 +297,10 @@ function vmAiPlayback(a, dt, now, ox, oz) {
     if (vmTeamOf(a.id) >= 0) { const sdA = vmSide(vmTeamOf(a.id)), [jx] = vmL(j.x, j.z), [lx, lz] = vmL(x, z); if (jx * sdA >= 0.3 && Math.abs(lz) < 5.4 && lx * sdA < 0.35) [x, z] = vmW(sdA * 0.35, lz); }   /* 12-15 使用者「電腦會穿過網子」：往網子飄的跳不能飄過網（主機那邊 engine/ai.js 停在離網 0.35 m） */
     if (a.netJumpOn !== j) { a.netJumpOn = j; a.netLeft = clamp(j.vy / j.g * 0.85 - j.age, 0.15, 0.45); a.netEx = ox - x; a.netEz = oz - z; }
   } else if (a.netJumpOn) { a.netJumpOn = null; a.netEx = ox - x; a.netEz = oz - z; }   // 落地：從落地的地方接著走
-  { const e = Math.hypot(a.netEx || 0, a.netEz || 0), k = e < 1e-4 || e > 3 ? 0 : j0 ? Math.max(0, 1 - dt / Math.max(0.1, a.netLeft)) : Math.max(Math.exp(-dt * 7), 1 - 3 * dt / e);
+  /* 12-22 使用者「6vs6電腦玩也覺得有延遲」「球或電腦一頓一頓」：新資料跟畫面的差距每秒收 12 倍（原本 7），電腦離伺服器上真正的位置比較近。
+     verify-peer-smooth：離真正位置 15～30→12～18 cm，不會衝；離線模擬（伺服器比賽核心真實軌跡、延遲 50±40 ms）：6 對 6 速度差一半以上的格子 31→27%。
+     試過「照原速度往前推到 0.25 秒」：網路忽快忽慢時電腦會突然衝（每分鐘 26～160 格），沒採用 */
+  { const e = Math.hypot(a.netEx || 0, a.netEz || 0), k = e < 1e-4 || e > 3 ? 0 : j0 ? Math.max(0, 1 - dt / Math.max(0.1, a.netLeft)) : Math.max(Math.exp(-dt * 12), 1 - 3 * dt / e);
     if (j0) a.netLeft -= dt; a.netEx = (a.netEx || 0) * k; a.netEz = (a.netEz || 0) * k; x += a.netEx; z += a.netEz; }
   { const k = Math.hypot(x - ox, z - oz) > 3 ? 1 : 1 - Math.exp(-dt * 30); x = ox + (x - ox) * k; z = oz + (z - oz) * k; }
   const lp = buf[buf.length - 1];   // 動作用最新一筆：跟球（照現在時間）對得上，不會球飛走了才揮手

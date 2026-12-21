@@ -389,7 +389,9 @@ function vm2NextSet() {
 }
 // 有沒有局數（6 對 6 一定有；2 對 2 選了三戰兩勝、五戰三勝才有）
 function vmMulti() { return !!VM.six || (VM.bestOf || 1) > 1; }
-function vmTeamLabel(t) { const ids = VM.team[t] || [], hs = ids.filter((id) => !/^ai/.test(id)); return ids.includes(vmMe()) ? '你們' : !hs.length ? 'AI 隊' : hs.map(vmName).join('＋') + (hs.length < ids.length ? '＋AI' : ''); }
+/* 12-22 使用者看 TAB 戰績板「我不是說隊名不要顯示名字 那個要改掉嗎」（12-17 計分板已改「橘隊／白隊」、不要玩家名字、你們、＋AI）：
+   以前這裡把玩家名字用＋串起來，戰績板上方一長串把整塊撐歪；得分訊息、球館大螢幕也一起改成隊色名字 */
+function vmTeamLabel(t) { return t ? '白隊' : '橘隊'; }
 function vmPointMsg(win, why) { return `${why}・${vmTeamLabel(win)}得分　${VM.sc[0]}：${VM.sc[1]}`; }
 function vmOver() {
   vmSendResult();   // WEB-010 戰績（開房比賽才送）

@@ -1233,7 +1233,7 @@ body.touch-ui:has(#vm-hud:not([hidden])) .app[data-mode="walk"] .toast { top: ca
 #tab-board header b { font: 400 46px/1 Anton, sans-serif; letter-spacing: 1px; }
 #tab-board header .tb-a { color: #FF8A6E; } #tab-board header .tb-b { color: #3FD0C1; }
 #tab-board header div { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; font-size: 12px; font-weight: 900; }
-#tab-board header div small { font-size: 12px; color: rgba(255,244,223,.75); white-space: nowrap; }
+#tab-board header div small { font-size: 12px; color: rgba(255,244,223,.75); white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }   /* 12-22 隊名再長也不撐歪整塊 */
 #tab-board header div small:first-child { text-align: right; }
 #tab-board header div span { font-size: 11px; color: #FFB81C; letter-spacing: 1px; white-space: nowrap; }
 #tab-board table { width: 100%; border-collapse: separate; border-spacing: 0 2px; font-size: 13px; }
@@ -1378,7 +1378,7 @@ body.touch-ui .vm-call { top: 22vh; font-size: 30px; -webkit-text-stroke-width: 
    觀眾的「比賽中 · 你是觀眾」原本放上方正中間，剛好蓋住計分板 → 比賽中（有計分板）改放下方正中間、體力條上面（上面留給計分板、提示字、裁判大字） */
 body.touch-ui:has(#vm-hud:not([hidden])) .walk-ui #room-flow { top: auto !important; bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 40px); }
 .app:has(#vm-call:not([hidden])) .label-layer { opacity: .3; }   /* 大字在 .walk-ui（z 9）裡，球員名牌（.label-layer .mp-tag，z 11）會蓋在大字上面 → 喊的那 1～2 秒（一球剛結束）名牌先變淡 */
-.vm-tn { position: fixed; z-index: 11; pointer-events: none; transform: translate(-50%, -50%); font: 800 13px system-ui, sans-serif; color: #FFFFFF; text-shadow: 0 0 3px #101723, 0 1px 2px #101723; }
+.vm-tn { position: fixed; z-index: 51; pointer-events: none; transform: translate(-50%, -50%) skewX(-12deg); font: 400 22px/1 Anton, "Noto Sans TC", sans-serif; letter-spacing: .02em; color: #FF3B3B; text-shadow: 2px 2px 0 #101723, 0 0 6px rgba(0,0,0,.45); }   /* 12-22 使用者看樣式比較選「用3然後顏色改紅色 大小要實際玩才能測」：海報斜體（跟跳字同字體）、紅色、22 px；z-index 11 → 51：手機全螢幕時比賽畫面 #stage 是 50，以前數字被蓋住、手機根本看不到 */
 /* 12-17 使用者「面板大小要是固定的」「球權的標誌 放在橘隊左邊 白隊右邊 所以要預留空間」「結束比賽放在右上角的三條線裡面」
    第二版（「也不用這麼大 我的意思是不要在同一場裡面一直改變記分板大小」）：局數燈照這場的局數（一場裡不變），隊名照字寬，
    發球標誌格只留一顆球的寬，倒數秒數直接寫在那一格（取代球），所以球權換邊、倒數都不會撐大面板；結束比賽鍵搬進 ☰ */
@@ -3148,7 +3148,7 @@ const NET_TAG = 'PLAY ONE', NET_TAG_POLE = 4.5;   // 標竿在 ±4.5 m（邊線�
 let NET_TAG_MAT = null;
 function netTagMat() {
   if (NET_TAG_MAT) return NET_TAG_MAT;
-  const PX = 96, H = 128, ms = document.createElement('canvas').getContext('2d'), FONT = `900 ${PX}px "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif`, SK = 0.24; ms.font = FONT;
+  const PX = 112, H = 128, ms = document.createElement('canvas').getContext('2d'), FONT = `900 ${PX}px "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif`, SK = 0.24; ms.font = FONT;
   const chars = [...NET_TAG], ws = chars.map((ch) => (ch === ' ' ? 0 : ms.measureText(ch).width)), gap = PX * 0.1, gaps = chars.length - 1 + chars.filter((ch) => ch === ' ').length * 0.9;
   const W = Math.ceil(ws.reduce((n, w) => n + w, 0) + gap * gaps + 16 + H * SK), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
   /* 12-21 使用者「粗的斜體那種」：最粗的字＋同色描邊再加粗，整排往右斜 */
@@ -3166,8 +3166,9 @@ function netTagMesh(h, y, z) {
   const o = new THREE.Mesh(mergeGeometries(P, false), M); o.raycast = () => {}; o.renderOrder = 2; return o;
 }
 function netTags(m, tp, depth) {
-  const lo = netTagMesh(0.036, -depth / 2 + 0.025, 0.004); lo.userData.base = lo.geometry.attributes.position.array.slice(); m.add(lo); m.userData.netMesh.tag = lo;   // 下白帶：掛在網面上，網子晃的時候一起晃（netFxStep）
-  if (tp) { const hi = netTagMesh(0.05, 0, 0.0105); hi.rotation.y = Math.PI / 2; tp.add(hi); }   // 上白帶：掛在白帶上，白帶抖它就跟著抖
+  /* 12-22 使用者「網子這個play one不夠大」：字 96 → 112 px、字片 下 0.036 → 0.048／上 0.05 → 0.068 m（白帶 5／7 cm 幾乎填滿），字約大 1.5 倍 */
+  const lo = netTagMesh(0.048, -depth / 2 + 0.025, 0.004); lo.userData.base = lo.geometry.attributes.position.array.slice(); m.add(lo); m.userData.netMesh.tag = lo;   // 下白帶：掛在網面上，網子晃的時候一起晃（netFxStep）
+  if (tp) { const hi = netTagMesh(0.068, 0, 0.0105); hi.rotation.y = Math.PI / 2; tp.add(hi); }   // 上白帶：掛在白帶上，白帶抖它就跟著抖
 }
 // 網子晃動：打到的地方往球的方向鼓起、像彈簧一樣來回幾下慢慢停（白帶打到時上緣也會抖）
 const NETFX = [];
@@ -22341,13 +22342,16 @@ function ambSong(url) {
   return AMB_SONG[url] || (AMB_SONG[url] = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
     .then((b) => URL.createObjectURL(b)).catch((e) => { delete AMB_SONG[url]; console.warn('[amb] 音樂下載失敗，這次直接播', url, e); return url; }));
 }
-function ambMusicList(kind) { const ph = ambPhonesTrack(kind); return ph ? [ph] : AMB_MUSIC[kind]; }
+// 12-22 雪地放聖誕歌（使用者：「雪地的音樂可以放聖誕節的歌嗎」→ 傳統聖誕曲）：曲子是公有領域、自己編曲合成（不用別人的錄音）；雪地蓋過耳機的歌
+//   練習＝平安夜 → We Wish You a Merry Christmas → Deck the Halls（音樂盒）；死球 DJ＝Jingle Bells → Deck the Halls → Jingle Bells 升調（鼓＋雪橇鈴）
+const AMB_SNOW = { dj: ['assets/bgm/snow-dj-jingle.mp3'], lofi: ['assets/bgm/snow-carols.mp3'] }, ambSnow = () => MAPX.kind === 'snow';
+function ambMusicList(kind) { if (ambSnow()) return AMB_SNOW[kind]; const ph = ambPhonesTrack(kind); return ph ? [ph] : AMB_MUSIC[kind]; }
 function ambMusic(kind, o = {}) {
   const list = ambMusicList(kind); if (!list || !list.length || !AMB.ac) return null;
   try {
     const ac = AMB.ac, el = new Audio(), g = ac.createGain(), gain = o.gain ?? 1;
     ambSong(list[Math.floor(fxRandom() * list.length)]).then((u) => { if (!el.dataset.dead) el.src = u; });
-    el.loop = !!o.loop || (kind === 'dj' && !!ph);   /* 紫 43 秒、綠 67 秒：播到尾巴就接回開頭 */ el.preload = 'auto';
+    el.loop = !!o.loop || (kind === 'dj' && !ambSnow() && !!ambPhonesTrack(kind));   /* 紫 43 秒、綠 67 秒：播到尾巴就接回開頭（12-22：以前寫成沒定義的 ph，比賽 DJ 一播就出錯、整個沒聲音） */ el.preload = 'auto';
     const src = ac.createMediaElementSource(el); src.connect(g).connect(AMB.mus); g.gain.value = 0;
     let dead = false;
     const go = () => { if (dead) return; if (o.from && isFinite(el.duration)) el.currentTime = el.duration * o.from * fxRandom(); el.play().then(() => { const t = ac.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + (o.fade || 0.5)); }).catch(() => {}); };
@@ -22389,8 +22393,9 @@ function ambTick() {
   const inGym = walk.on, match = inGym && VM.on && !vmIsPractice(), prac = inGym && vmIsPractice();
   if (match && !AMB.match) { for (const k of AMB_CROWD) ambWant(k); for (const u of ambMusicList('dj') || []) ambSong(u); }   // 一進比賽就先在背景做好觀眾的聲音、抓好 DJ 音樂（只抓一次）
   AMB.match = match;
-  if (prac && !AMB.lofi) AMB.lofi = ambMusic('lofi', { loop: true, fade: 3, gain: 0.5 });
-  else if (!prac && AMB.lofi) { AMB.lofi.stop(1.2); AMB.lofi = null; }
+  const lofiKey = prac ? (ambSnow() ? 'snow' : 'std') : '';   // 練習中換地圖（雪地↔別的）：歌也跟著換
+  if (AMB.lofi && AMB.lofiKey !== lofiKey) { AMB.lofi.stop(1.2); AMB.lofi = null; }
+  if (prac && !AMB.lofi) { AMB.lofi = ambMusic('lofi', { loop: true, fade: 3, gain: 0.5 }); AMB.lofiKey = lofiKey; }
   if (!match) { if (AMB.dj) ambStopDj(0.8); if (AMB.clapT) ambClapStop(); AMB.rally = 0; }
   else if (AMB.dj && performance.now() > AMB.djEnd) ambStopDj(1.2);
 }
@@ -23253,7 +23258,9 @@ function vm2NextSet() {
 }
 // 有沒有局數（6 對 6 一定有；2 對 2 選了三戰兩勝、五戰三勝才有）
 function vmMulti() { return !!VM.six || (VM.bestOf || 1) > 1; }
-function vmTeamLabel(t) { const ids = VM.team[t] || [], hs = ids.filter((id) => !/^ai/.test(id)); return ids.includes(vmMe()) ? '你們' : !hs.length ? 'AI 隊' : hs.map(vmName).join('＋') + (hs.length < ids.length ? '＋AI' : ''); }
+/* 12-22 使用者看 TAB 戰績板「我不是說隊名不要顯示名字 那個要改掉嗎」（12-17 計分板已改「橘隊／白隊」、不要玩家名字、你們、＋AI）：
+   以前這裡把玩家名字用＋串起來，戰績板上方一長串把整塊撐歪；得分訊息、球館大螢幕也一起改成隊色名字 */
+function vmTeamLabel(t) { return t ? '白隊' : '橘隊'; }
 function vmPointMsg(win, why) { return `${why}・${vmTeamLabel(win)}得分　${VM.sc[0]}：${VM.sc[1]}`; }
 function vmOver() {
   vmSendResult();   // WEB-010 戰績（開房比賽才送）
@@ -23856,7 +23863,10 @@ function vmAiPlayback(a, dt, now, ox, oz) {
     if (vmTeamOf(a.id) >= 0) { const sdA = vmSide(vmTeamOf(a.id)), [jx] = vmL(j.x, j.z), [lx, lz] = vmL(x, z); if (jx * sdA >= 0.3 && Math.abs(lz) < 5.4 && lx * sdA < 0.35) [x, z] = vmW(sdA * 0.35, lz); }   /* 12-15 使用者「電腦會穿過網子」：往網子飄的跳不能飄過網（主機那邊 engine/ai.js 停在離網 0.35 m） */
     if (a.netJumpOn !== j) { a.netJumpOn = j; a.netLeft = clamp(j.vy / j.g * 0.85 - j.age, 0.15, 0.45); a.netEx = ox - x; a.netEz = oz - z; }
   } else if (a.netJumpOn) { a.netJumpOn = null; a.netEx = ox - x; a.netEz = oz - z; }   // 落地：從落地的地方接著走
-  { const e = Math.hypot(a.netEx || 0, a.netEz || 0), k = e < 1e-4 || e > 3 ? 0 : j0 ? Math.max(0, 1 - dt / Math.max(0.1, a.netLeft)) : Math.max(Math.exp(-dt * 7), 1 - 3 * dt / e);
+  /* 12-22 使用者「6vs6電腦玩也覺得有延遲」「球或電腦一頓一頓」：新資料跟畫面的差距每秒收 12 倍（原本 7），電腦離伺服器上真正的位置比較近。
+     verify-peer-smooth：離真正位置 15～30→12～18 cm，不會衝；離線模擬（伺服器比賽核心真實軌跡、延遲 50±40 ms）：6 對 6 速度差一半以上的格子 31→27%。
+     試過「照原速度往前推到 0.25 秒」：網路忽快忽慢時電腦會突然衝（每分鐘 26～160 格），沒採用 */
+  { const e = Math.hypot(a.netEx || 0, a.netEz || 0), k = e < 1e-4 || e > 3 ? 0 : j0 ? Math.max(0, 1 - dt / Math.max(0.1, a.netLeft)) : Math.max(Math.exp(-dt * 12), 1 - 3 * dt / e);
     if (j0) a.netLeft -= dt; a.netEx = (a.netEx || 0) * k; a.netEz = (a.netEz || 0) * k; x += a.netEx; z += a.netEz; }
   { const k = Math.hypot(x - ox, z - oz) > 3 ? 1 : 1 - Math.exp(-dt * 30); x = ox + (x - ox) * k; z = oz + (z - oz) * k; }
   const lp = buf[buf.length - 1];   // 動作用最新一筆：跟球（照現在時間）對得上，不會球飛走了才揮手
