@@ -1513,7 +1513,7 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   const R = { T, root, parts, skel, B: boneMap(skel), look: L, winter: WINTER }; RC_ALL.set(root, rcN); halfShoulderLink(R.B);
   for (const b of skel.bones) b.userData.rest = T.B[b.name].userData.rest.clone();   // 複製時 userData 走 JSON，四元數會壞掉 → 從模板重拿
   const top = L.top;
-  wearCut(T, parts, top);
+  wearCut(T, parts, L.top);
   // 材質
   parts.Human.material = toon({ color: L.skin });
   R.jer = canvasTex(1024, 512);
