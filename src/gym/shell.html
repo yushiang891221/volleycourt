@@ -469,9 +469,10 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
         const look = id === me ? myLook : bot ? A.aiLook(info.bid || (id ? `loading-${id}` : `ai${tt}${k}`)) : null;
         if (!look) wait.push([t, k, id]);
         if (!bot && id !== me) devWait.push([t, k, id]);   /* 12-18 名條旁的裝置圖示：連上之後從遊戲拿（rankedPeerDev） */
-        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: info.tier || (bot || placed >= 10 ? rankFor(rating) : `開啟天梯模式 ${placed}/10`), rating: Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
+        const cupTeam = plan.cup && Number.isInteger(plan.cup.teams?.[tt]) ? `${String.fromCharCode(65 + plan.cup.teams[tt])} 隊` : '';   /* 12-21 盃賽：名條寫第幾隊，不寫天梯段位、分數（盃賽不算積分） */
+        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: cupTeam || info.tier || (bot || placed >= 10 ? rankFor(rating) : `開啟天梯模式 ${placed}/10`), rating: !cupTeam && Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
       }));
-      opts = { teams };
+      opts = { teams, ...(plan.cup ? { title: String(plan.cup.round || '盃賽').slice(0, 16) } : {}) };   /* 12-21 盃賽：中間那條寫場次（決賽、準決賽…），不寫 6 VS 6 */
     } else {
       const you = { name: myName, look: myLook, me: true };
       opts = params.has('room')

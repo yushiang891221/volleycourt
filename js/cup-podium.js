@@ -31,7 +31,7 @@ export function podiumOf(br) {
 const TRO = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.2h6v3.6a3 3 0 0 1-6 0zM5 3.6H2.6a2.4 2.4 0 0 0 2.6 3M11 3.6h2.4a2.4 2.4 0 0 1-2.6 3M8 8.8v3M5.6 14h4.8M6.4 11.8h3.2"/></svg>';
 const PLACE = { 1: '冠軍', 2: '亞軍', 3: '季軍' };
 
-// pod＝podiumOf 的結果；names＝隊伍代號 → 隊員名字；opts：{ name 盃名, title 冠軍稱號, mine 自己的隊, big 比賽頁全螢幕 }
+// pod＝podiumOf 的結果；names＝隊伍代號 → 隊員名字；opts：{ name 盃名, title 冠軍稱號, mine 自己的隊, big 比賽頁全螢幕, seq 一隊一隊頒（showPodium） }
 export function podiumHtml(pod, names, opts = {}) {
   if (!pod.length) return '';
   const by = (p) => pod.filter((x) => x.p === p);
@@ -42,8 +42,8 @@ export function podiumHtml(pod, names, opts = {}) {
       + `<div class="pd-step"><span>${x.p === 1 ? TRO : ''}${PLACE[x.p]}</span><i>${x.p}</i></div></div>`;
   };
   const third = by(3);
-  return `<div class="pd${opts.big ? ' big' : ''}"><div class="pd-fx" aria-hidden="true">${Array.from({ length: 18 }, (_, k) => `<i style="--x:${(k * 53) % 100}%;--d:${(k % 6) * 0.35}s;--r:${(k * 37) % 360}deg"></i>`).join('')}</div>`
-    + `<div class="pd-head"><small>${esc(opts.name || '盃賽')}</small><h3>頒獎典禮</h3>${by(1).map((x) => `<p>冠軍 <b style="--tc:${tc(x.t)}">${L(x.t)} 隊</b>${opts.title ? `<span>稱號「${esc(opts.title)}」</span>` : ''}</p>`).join('')}</div>`
+  return `<div class="pd${opts.big ? ' big' : ''}${opts.seq ? ' seq' : ''}"><div class="pd-fx" aria-hidden="true">${Array.from({ length: 18 }, (_, k) => `<i style="--x:${(k * 53) % 100}%;--d:${(k % 6) * 0.35}s;--r:${(k * 37) % 360}deg"></i>`).join('')}</div>`
+    + `<div class="pd-head"><small>${esc(opts.name || '盃賽')}</small><h3>頒獎典禮</h3>${opts.seq ? '<div class="pd-call" aria-live="polite"></div>' : ''}${opts.seq ? '' : by(1).map((x) => `<p>冠軍 <b style="--tc:${tc(x.t)}">${L(x.t)} 隊</b>${opts.title ? `<span>稱號「${esc(opts.title)}」</span>` : ''}</p>`).join('')}</div>`
     + `<div class="pd-stage">${by(2).map(col).join('') || '<div class="pd-col empty"></div>'}${by(1).map(col).join('')}`
     + `${third.length ? `<div class="pd-thirds">${third.map(col).join('')}</div>` : '<div class="pd-col empty"></div>'}</div>`
     + `<div class="pd-3d" hidden><img alt="頒獎台"><ul class="pd-names">${[1, 2, 3].flatMap(by).map((x) => `<li class="p${x.p}${x.t === opts.mine ? ' me' : ''}" style="--tc:${tc(x.t)}">${PLACE[x.p]}：<b>${L(x.t)} 隊</b>${x.t === opts.mine ? '<em>你的隊</em>' : ''}</li>`).join('')}</ul></div></div>`;
@@ -52,14 +52,25 @@ export function podiumHtml(pod, names, opts = {}) {
 // 12-20 使用者「想要真的放他們的角色的頒獎台」：上面先放平面頒獎台，3D 角色頒獎台拍好就換上去（畫不出來＝留平面的）
 //   members：隊伍代號 → [{ name, look?, fake? }]
 const SHOT = new Map();   // 畫過的 3D 圖（同一場重畫面板時直接換上，不閃平面的）
-export function upgrade3d(root, pod, members, opts = {}) {   // opts.trophy：'cup' 大獎盃／'ball' 金色排球（主辦選的，065）
-  const box = root?.querySelector('.pd-3d'), img = box?.querySelector('img'); if (!img || !pod.length) return;
-  const show = (url) => { if (!img.isConnected) return; img.src = url; box.hidden = false; root.querySelector('.pd-stage')?.setAttribute('hidden', ''); root.classList.add('is3d'); };
-  const tro = opts.trophy === 'ball' ? 'ball' : 'cup', key = JSON.stringify([tro, pod.map((x) => [x.p, x.t, (members.get(x.t) || []).map((m) => [m.name, m.look || ''])])]);
-  if (SHOT.has(key)) { show(SHOT.get(key)); return; }
+// 換上 3D 圖：已經有圖就新圖疊上去淡入（一隊一隊頒時像人走上台），再把舊圖拿掉
+function show3d(root, url) {
+  const box = root?.querySelector('.pd-3d'), img = box?.querySelector('img:last-of-type'); if (!img || !img.isConnected || !url) return;
+  if (img.getAttribute('src') && img.getAttribute('src') !== url) {
+    const nx = img.cloneNode(); nx.src = url; nx.classList.add('pd-nx'); img.after(nx);
+    setTimeout(() => { for (const o of box.querySelectorAll('img')) if (o !== nx) o.remove(); nx.classList.remove('pd-nx'); }, 650);
+  } else img.src = url;
+  box.hidden = false; root.querySelector('.pd-stage')?.setAttribute('hidden', ''); root.classList.add('is3d');
+}
+// 拍 3D 圖（記起來）：opts.trophy：'cup' 大獎盃／'ball' 金色排球（主辦選的，065）；opts.show：已經頒到的名次（一隊一隊頒）
+function shot3d(root, pod, members, opts = {}) {
+  const tro = opts.trophy === 'ball' ? 'ball' : 'cup', key = JSON.stringify([tro, opts.show ? opts.show.join('') : '', pod.map((x) => [x.p, x.t, (members.get(x.t) || []).map((m) => [m.name, m.look || ''])])]);
+  if (SHOT.has(key)) return Promise.resolve(SHOT.get(key));
   const W = Math.round(Math.min(1400, Math.max(700, (root.clientWidth || 700) * Math.min(2, globalThis.devicePixelRatio || 1))));
-  import('./cup-podium3d.js').then((m) => m.podiumShot(pod, members, W, Math.round(W * 0.42), { trophy: tro })).then((url) => { SHOT.set(key, url); show(url); })
-    .catch((e) => console.warn('[頒獎台] 3D 畫不出來，留平面的', e));
+  return import('./cup-podium3d.js').then((m) => m.podiumShot(pod, members, W, Math.round(W * 0.42), { trophy: tro, show: opts.show })).then((url) => { SHOT.set(key, url); return url; });
+}
+export function upgrade3d(root, pod, members, opts = {}) {
+  if (!root?.querySelector('.pd-3d img') || !pod.length) return;
+  shot3d(root, pod, members, opts).then((url) => show3d(root, url)).catch((e) => console.warn('[頒獎台] 3D 畫不出來，留平面的', e));
 }
 
 export const PODIUM_CSS = `
@@ -69,6 +80,16 @@ export const PODIUM_CSS = `
 .pd-head h3 { margin: 2px 0 0; font: 900 30px/1.05 'Anton', system-ui, 'Noto Sans TC', sans-serif; letter-spacing: .32em; color: #FFB81C; -webkit-text-fill-color: #FFB81C; background: none; text-shadow: 2px 2px 0 #D8583A, 4px 4px 0 #101723; }
 .pd-head p { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 10px; margin: 8px 0 0; padding: 4px 14px; border-radius: 999px; background: rgba(5,10,22,.6); color: #FFF4DF; font-size: 15px; font-weight: 800; }
 .pd-head p b { color: var(--tc); font-weight: 900; } .pd-head p span { color: #FFE7A8; }
+.pd-call { display: flex; justify-content: center; min-height: 48px; margin-top: 6px; }   /* 12-21 一隊一隊頒：上方大字「季軍 C 隊」 */
+.pd-call > div { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 10px; padding: 4px 20px; border-radius: 999px; background: rgba(5,10,22,.66); animation: pd-call .5s cubic-bezier(.2,.8,.3,1.3) both; }
+.pd-call small { color: var(--mc); font-size: 17px; font-weight: 900; letter-spacing: .25em; } .pd-call b { color: var(--tc); font: 900 30px/1.15 system-ui, 'Noto Sans TC', sans-serif; text-shadow: 2px 2px 0 #101723; }
+.pd-call i { color: #FFF4DF; font-style: normal; font-weight: 900; } .pd-call span { color: #FFE7A8; font-size: 15px; font-weight: 800; }
+.pd-call em { padding: 0 6px; border-radius: 4px; background: #D8583A; color: #FFF4DF; font-size: 12px; font-style: normal; font-weight: 900; }
+.pd.seq .pd-col { animation: none; } .pd.seq .pd-col:not(.on):not(.empty) { visibility: hidden; } .pd.seq .pd-col.on { animation: pd-up .7s cubic-bezier(.2,.8,.3,1.2) both; }
+.pd.seq .pd-names li:not(.on) { display: none; } .pd.seq:not(.done) .pd-fx { display: none; }
+.pd-3d img.pd-nx { position: absolute; top: 0; left: 0; right: 0; margin: 0 auto; animation: pd-fade .6s ease both; }
+@keyframes pd-call { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } } @keyframes pd-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (max-height: 460px) { .pd-call { min-height: 32px; margin-top: 2px; } .pd-call > div { padding: 2px 14px; } .pd-call small { font-size: 12px; } .pd-call b { font-size: 20px; } .pd-call span { font-size: 12px; } }
 .pd-stage { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1.15fr 1fr; align-items: end; gap: 10px; margin-top: 10px; }
 .pd-thirds { display: flex; gap: 6px; align-items: end; } .pd-thirds .pd-col { flex: 1; min-width: 0; }
 .pd-col { display: flex; flex-direction: column; align-items: stretch; min-width: 0; animation: pd-up .7s cubic-bezier(.2,.8,.3,1.2) both; } .pd-col.p1 { animation-delay: .5s; } .pd-col.p2 { animation-delay: .25s; }
@@ -102,7 +123,7 @@ export const PODIUM_CSS = `
 .pd.big { width: min(760px, 94vw); padding: 18px 20px 0; } .pd.big .pd-head h3 { font-size: 34px; } .pd.big .pd-col.p1 .pd-step { height: 150px; } .pd.big .pd-col.p2 .pd-step { height: 108px; } .pd.big .pd-col.p3 .pd-step { height: 78px; }
 @media (max-height: 460px) { .pd.big { padding-top: 8px; } .pd.big .pd-head h3 { font-size: 22px; } .pd.big .pd-head p { margin-top: 4px; font-size: 12px; } .pd.big .pd-col.p1 .pd-step { height: 84px; } .pd.big .pd-col.p2 .pd-step { height: 62px; } .pd.big .pd-col.p3 .pd-step { height: 46px; } .pd.big header p { margin-top: 0; font-size: 12px; } .pd.big .pd-stage { margin-top: 4px; }
   .pd.big .pd-who { padding: 2px 4px 4px; } .pd.big .pd-who ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; font-size: 11px; line-height: 1.3; } .pd.big .pd-col.p1 .pd-who b { font-size: 22px; } .pd.big .pd-step i { font-size: 26px; } }
-@media (prefers-reduced-motion: reduce) { .pd-col, .pd-fx i { animation: none; } .pd-fx { display: none; } }
+@media (prefers-reduced-motion: reduce) { .pd-col, .pd-fx i, .pd.seq .pd-col.on, .pd-call > div, .pd-3d img.pd-nx { animation: none; } .pd-fx { display: none; } }
 #cup-podium-ov { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px; background: rgba(5,12,28,.82); }
 #cup-podium-ov button { min-height: 40px; padding: 0 28px; border: 2px solid #101723; border-radius: 7px; background: #FFB81C; color: #101723; font: 900 15px system-ui, sans-serif; cursor: pointer; }
 `;
@@ -117,9 +138,31 @@ export function showPodium(data, mine) {
   const pod = data.podium.filter((x) => [1, 2, 3].includes(x.p) && Number.isInteger(x.t) && x.t >= 0 && x.t < 16).slice(0, 4);
   const names = new Map(pod.map((x) => [x.t, (Array.isArray(x.names) ? x.names : []).slice(0, 6).map((n) => String(n).slice(0, 16))]));
   const ov = document.createElement('div'); ov.id = 'cup-podium-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '頒獎典禮');
-  ov.innerHTML = podiumHtml(pod, names, { name: data.name, title: data.title, mine, big: true }) + '<button type="button">看比賽結算</button>';
+  ov.innerHTML = podiumHtml(pod, names, { name: data.name, title: data.title, mine, big: true, seq: true }) + '<button type="button">看比賽結算</button>';
   ov.querySelector('button').onclick = () => ov.remove();
   document.documentElement.append(ov);   // 掛在 html：大廳／比賽頁 body 可能有 zoom
   const looks = new Map(pod.map((x) => [x.t, (Array.isArray(x.looks) ? x.looks : []).slice(0, 6).map((l) => (typeof l === 'string' ? l.slice(0, 400) : ''))]));
-  upgrade3d(ov.querySelector('.pd'), pod, new Map(pod.map((x) => [x.t, names.get(x.t).map((name, i) => ({ name, look: looks.get(x.t)[i] || '' }))])), { trophy: data.trophy });
+  const members = new Map(pod.map((x) => [x.t, names.get(x.t).map((name, i) => ({ name, look: looks.get(x.t)[i] || '' }))]));
+  // 12-21 使用者「頒獎我覺得要一隊一隊頒」：先空台子，再季軍 → 亞軍 → 冠軍一隊一隊上台（每隊停 3 秒），冠軍上台才有彩帶、稱號
+  //   每一步的圖一開始就排隊拍（同一個畫布一張一張來）；某一張 5 秒還拍不好就先往下（平面頒獎台照樣一隊一隊出來）
+  const root = ov.querySelector('.pd'), order = [3, 2, 1].filter((p) => pod.some((x) => x.p === p));
+  const shots = [[], ...order.map((_, i) => order.slice(0, i + 1))].map((show) => shot3d(root, pod, members, { trophy: data.trophy, show }).catch((e) => { console.warn('[頒獎台] 3D 畫不出來，留平面的', e); return null; }));
+  const MC = { 1: '#FFB81C', 2: '#DCE3F0', 3: '#E3A36A' };
+  const call = (p) => {
+    const xs = pod.filter((x) => x.p === p), box = root.querySelector('.pd-call');
+    for (const el of root.querySelectorAll(`.pd-col.p${p}, .pd-names li.p${p}`)) el.classList.add('on');
+    if (box) box.innerHTML = `<div style="--mc:${MC[p]}"><small>${PLACE[p]}</small>${xs.map((x) => `<b style="--tc:${tc(x.t)}">${L(x.t)} 隊</b>`).join('<i>・</i>')}`
+      + `${xs.some((x) => x.t === mine) ? '<em>你的隊</em>' : ''}${p === 1 && data.title ? `<span>稱號「${esc(String(data.title).slice(0, 12))}」</span>` : ''}</div>`;
+    if (p === 1) root.classList.add('done');
+  };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms, null));
+  (async () => {
+    for (let k = 0; k <= order.length; k++) {
+      if (k) call(order[k - 1]);
+      const url = await Promise.race([shots[k], wait(5000)]);
+      if (!ov.isConnected) return;
+      show3d(root, url);
+      if (k < order.length) await wait(k ? 3000 : 1200);
+    }
+  })();
 }

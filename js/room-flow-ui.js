@@ -71,9 +71,10 @@
       if(ranked && f.phase!=='pick'){
         if(panel.open)panel.close();
         const count=rankedPlan?.count||n, humans=(rankedPlan?.picks||[]).filter(Boolean), arrived=humans.filter(id=>s.order.includes(id)).length;
-        $('room-title').textContent=`積分賽 ${count} 對 ${count}`;
+        const head=rankedPlan?.cup?`${String(rankedPlan.cup.name||'盃賽').slice(0,20)}・${String(rankedPlan.cup.round||'').slice(0,16)}`:`積分賽 ${count} 對 ${count}`;   /* 12-21 盃賽：寫盃名＋場次 */
+        $('room-title').textContent=head;
         $('room-flow').classList.toggle('rf-off',f.phase==='playing');   /* 12-07 比賽打起來就收起準備列 */
-        $('room-flow-note').textContent=f.phase==='playing'?'比賽中':`積分賽 ${count} 對 ${count}・等待所有球員進場…（已到 ${arrived}/${humans.length}）`;
+        $('room-flow-note').textContent=f.phase==='playing'?'比賽中':`${head}・等待所有球員進場…（已到 ${arrived}/${humans.length}）`;
         const ai='AI '+(['新手','球友','高手','校隊','企聯'][Math.min(4,Math.max(0,Math.round(rankedPlan?.lv??3)-1))]);
         $('room-ready-list').textContent=f.phase==='playing'?'':rankedPlan?.picks?.map((id,i)=>(i===count?'｜ ':'')+(id?(rankedPlan.names?.[id]||'球友'):ai)).join('、')||'正在讀取配對名單…';
         return;

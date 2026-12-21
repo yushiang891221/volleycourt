@@ -45,14 +45,14 @@ function pose(av, P) {
 const canvasTex = (w, h, paint) => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const FONT = 'system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif';
 // 台子正面的牌子：大數字＋「冠軍・D 隊」，上緣一條隊伍顏色
-function plateTex(p, t) {
+function plateTex(p, t) {   // t＜0：還沒頒到（一隊一隊頒）→ 只寫名次、不寫隊名
   return canvasTex(512, 300, (g, w, h) => {
     g.clearRect(0, 0, w, h);
     g.fillStyle = 'rgba(10,16,30,.82)'; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 26); g.fill();
-    g.fillStyle = tc(t); g.beginPath(); g.roundRect(8, 8, w - 16, 20, [26, 26, 0, 0]); g.fill();
+    g.fillStyle = t < 0 ? '#5B6780' : tc(t); g.beginPath(); g.roundRect(8, 8, w - 16, 20, [26, 26, 0, 0]); g.fill();
     g.textAlign = 'center'; g.fillStyle = METAL[p][0];
     g.font = `900 150px ${FONT}`; g.fillText(String(p), w / 2, 180);
-    g.fillStyle = '#FFF4DF'; g.font = `900 52px ${FONT}`; g.fillText(`${PLACE[p]}・${L(t)} 隊`, w / 2, 258);
+    g.fillStyle = '#FFF4DF'; g.font = `900 52px ${FONT}`; g.fillText(t < 0 ? PLACE[p] : `${PLACE[p]}・${L(t)} 隊`, w / 2, 258);
   });
 }
 // 圓角方塊（台子）：用擠出的圓角長方形，邊緣有倒角會反光
@@ -67,8 +67,9 @@ function stepMesh(p, x, h, w) {
   m.position.x = x; m.castShadow = true; m.receiveShadow = true; return m;
 }
 
-// pod：[{ p, t }]；members：隊伍代號 → [{ name, look?, fake? }]（真人在前）；opts：{ trophy: 'cup'|'ball' }
-export function shotKey(pod, members, opts = {}) { return JSON.stringify([opts.trophy || 'cup', pod.map((x) => [x.p, x.t, (members.get(x.t) || []).slice(0, MAX[x.p]).map((m) => [m.name, m.look || ''])])]); }
+// pod：[{ p, t }]；members：隊伍代號 → [{ name, look?, fake? }]（真人在前）；opts：{ trophy: 'cup'|'ball', show: [已經頒到的名次]（沒給＝全部） }
+//   12-21 使用者「頒獎我覺得要一隊一隊頒」：show 沒輪到的台子是空的、牌子只寫名次；鏡頭、台子位置每一張都一樣，換圖時人像是走上台
+export function shotKey(pod, members, opts = {}) { return JSON.stringify([opts.trophy || 'cup', opts.show ? opts.show.join('') : '', pod.map((x) => [x.p, x.t, (members.get(x.t) || []).slice(0, MAX[x.p]).map((m) => [m.name, m.look || ''])])]); }
 export function podiumShot(pod, members, W = 1200, H = 620, opts = {}) {
   const key = shotKey(pod, members, opts) + W + 'x' + H;
   if (CACHE.has(key)) return Promise.resolve(CACHE.get(key));
@@ -99,15 +100,15 @@ async function draw(pod, members, W, H, opts, getR) {
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 1.5, 5.2, 40, 1, true), new THREE.MeshBasicMaterial({ color: '#FFD98A', transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   beam.position.set(0, 3.5, 0); scene.add(beam);
 
-  const thirds = pod.filter((x) => x.p === 3), avs = [], RISE = 0.42;
+  const thirds = pod.filter((x) => x.p === 3), avs = [], RISE = 0.42, shown = (p) => !opts.show || opts.show.includes(p);
   for (const x of pod) {
     let [cx, h, w] = STEP[x.p];
     if (x.p === 3 && thirds.length > 1) { const k = thirds.indexOf(x); w = 1.5; cx = 2.15 + k * 1.6; }
     scene.add(stepMesh(x.p, cx, h, w));
     const ph = Math.min(h * 0.8, Math.min(1.5, w * 0.62) * 300 / 512), pw = ph * 512 / 300;   // 牌子放得進台子正面
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: plateTex(x.p, x.t), transparent: true, toneMapped: false }));
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: plateTex(x.p, shown(x.p) ? x.t : -1), transparent: true, toneMapped: false }));
     plate.position.set(cx, h * 0.5, 0.71); scene.add(plate);   // 台子正面在 0.65＋倒角 0.03，牌子要在前面一點
-    const all = members.get(x.t) || [], ms = all.slice(0, x.p === 3 && thirds.length > 1 ? 3 : MAX[x.p]);
+    const all = shown(x.p) ? members.get(x.t) || [] : [], ms = all.slice(0, x.p === 3 && thirds.length > 1 ? 3 : MAX[x.p]);
     if (ms.length > 3) { const riser = stepMesh(x.p, cx, RISE, w - 0.2); riser.scale.z = 0.42; riser.position.set(cx, h, -0.36); scene.add(riser); }   // 後排站高一階（像拍團體照）
     const kit = { name: 'cup' + x.t, body: tc(x.t), trim: '#101723', num: '#FFF4DF' };
     const front = Math.min(3, ms.length), back = ms.length - front;
@@ -138,7 +139,7 @@ async function draw(pod, members, W, H, opts, getR) {
     P.set((rnd() - 0.5) * 11, 0.6 + rnd() * 3.6, -1.2 + rnd() * 3.2); Q.setFromEuler(E.set(rnd() * 6.3, rnd() * 6.3, rnd() * 6.3));
     conf.setMatrixAt(i, M.compose(P, Q, S)); conf.setColorAt(i, C.set(CC[i % CC.length]));
   }
-  scene.add(conf);
+  if (shown(1)) scene.add(conf); else { conf.geometry.dispose(); conf.material.dispose(); }   // 彩帶等冠軍上台才有
 
   for (const av of avs) syncReal(av);
   await Promise.all(avs.map((av) => realReadyOf(av))); await Promise.all(avs.map((av) => realFontsOf(av).catch(() => {})));

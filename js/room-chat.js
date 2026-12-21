@@ -191,6 +191,7 @@
       setTimeout(checkTeam, 4000);   // 進場先讓畫面載完再問球隊
     },
     receive, close,
+    open() { if (api?.enabled?.() && panel) open(); },   /* 12-21 局間休息的「打字」鍵 */
     reset() { close(); if (peek) peek.hidden = true; box.room = []; unread.room = 0; if (!has(ch)) ch = 'lobby'; drawTabs(); drawFab(); },
     get isOpen() { return opened; }
   };
