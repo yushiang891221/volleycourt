@@ -12,9 +12,11 @@ const { makeDb } = require('./supabase-db.cjs');
 
   // ---------- 建隊 ----------
   const cap = await db.player('隊長阿翔', { exp: LV10, coins: 1500 });
-  const low = await db.player('新手', { exp: 4000, coins: 5000 });
+  const low = await db.player('新手', { exp: 500, coins: 5000 });   // Lv2：不能加入也不能建隊
+  const mid = await db.player('四等', { exp: 1500, coins: 5000 });   // Lv4：可以加入、不能建隊
   const poor = await db.player('沒錢', { exp: LV10, coins: 999 });
   await fails(low, 'create_team', ['低等隊'], 'level');
+  await fails(mid, 'create_team', ['四等隊'], 'level');
   await fails(poor, 'create_team', ['窮隊'], 'coins');
   assert.equal(await coins(poor), 999, '沒建成不能扣錢');
   await fails(cap, 'create_team', ['幹你'], 'bad name');
@@ -24,7 +26,7 @@ const { makeDb } = require('./supabase-db.cjs');
   await fails(cap, 'create_team', ['第二隊'], 'already in team');
   const rich = await db.player('有錢人', { exp: LV10, coins: 5000 });
   await fails(rich, 'create_team', ['台北排球'], 'name taken');
-  ok('建隊：Lv10＋1000 金幣、扣錢跟建隊一起成功、隊名檢查（字數、不雅字、重複）');
+  ok('建隊：Lv5＋1000 金幣、扣錢跟建隊一起成功、隊名檢查（字數、不雅字、重複）');
 
   // ---------- 加入、人數上限、職位 ----------
   let my = await call(cap, 'my_team');
@@ -261,7 +263,7 @@ const { makeDb } = require('./supabase-db.cjs');
     const r = (await db.query('select public.team_level($1) lv, public.team_cap($1) cap, public.team_level($2) below', [L.exp, Math.max(0, L.exp - 1)])).rows[0];
     assert.equal(r.lv, L.lv); assert.equal(r.cap, L.cap); if (L.exp > 0) assert.equal(r.below, L.lv - 1);
   }
-  assert.equal(TP.TEAM_CREATE_COST, 1000); assert.equal(TP.TEAM_LEVEL_REQ, 10);
+  assert.equal(TP.TEAM_CREATE_COST, 1000); assert.equal(TP.TEAM_LEVEL_REQ, 3); assert.equal(TP.TEAM_CREATE_LV, 5);
   for (const k of ['create', 'join', 'leave', 'kick', 'vice', 'member', 'owner', 'rename', 'levelup', 'donate', 'jersey', 'buy', 'warmatch', 'warwin', 'warloss']) assert(!TP.logText({ kind: k, actor: 'A', target: 'B', data: { level: 2, amount: 5, name: 'X' } }).includes(k), k);
   ok('球隊主頁的等級表、人數上限、建隊條件跟資料庫一樣；每種動態都有中文');
 
