@@ -50,19 +50,19 @@ await check('rebind swaps duplicates; old key stops; reset restores every alias'
  const {p}=settings();const event=(key,code)=>({key,code});
  for(const [a,,code] of p.bindings.filter(b=>b[2]))assert.equal(p.key(event(a,code)),a);
  assert(p.bind('w','KeyS'));assert.equal(p.key(event('s','KeyS')),'w');assert.equal(p.key(event('w','KeyW')),'s');
- assert(p.bind('ready','KeyZ'));assert.equal(p.key(event('h','KeyH')),'');assert.equal(p.key(event('z','KeyZ')),'ready');
+ assert(p.bind('ready','KeyU'));assert.equal(p.key(event('h','KeyH')),'');assert.equal(p.key(event('u','KeyU')),'ready');
  assert(!p.bind('ready','Escape'));assert(!p.bind('ready','F5'));assert.equal(p.key(event('Shift','ShiftRight')),'shift');
- p.update(p.defaults());assert.equal(p.key(event('e','KeyE')),'oh');assert.equal(p.key(event('q','KeyQ')),'sf');assert.equal(p.key(event('1','Digit1')),'');assert.equal(p.key(event('z','KeyZ')),'');assert.equal(p.key(event('c','KeyC')),'');
+ p.update(p.defaults());assert.equal(p.key(event('e','KeyE')),'oh');assert.equal(p.key(event('q','KeyQ')),'sf');assert.equal(p.key(event('1','Digit1')),'');assert.equal(p.key(event('u','KeyU')),'');assert.equal(p.key(event('c','KeyC')),'');
 });
 await check('real gym key handler respects remapping, keyup and settings guard',()=>{
  const {p}=settings(),listeners={},walk={on:true,keys:new Set(),paused:false},calls={interact:0,receive:0};
  const c={VBSettings:p,walk,RP:{on:false},VM:{on:false},SETM:{m:null},TP:{},performance:{now:()=>0},window:{__rkOn:false},addEventListener:(t,fn)=>listeners[t]=fn,$:()=>({hidden:true}),doInteract:()=>calls.interact++,vbReceive:()=>calls.receive++};
  const block=segment(gym,"addEventListener('keydown', (e) => {\n  if (!walk.on", "addEventListener('blur', () => walk.keys.clear());");vm.runInNewContext(block,c);
  const event=(key,code)=>({key,code,preventDefault(){},target:{tagName:'CANVAS'}});
- p.bind('interact','KeyZ');listeners.keydown(event('f','KeyF'));assert.equal(calls.interact,0);listeners.keydown(event('z','KeyZ'));assert.equal(calls.interact,1);
+ p.bind('interact','KeyU');listeners.keydown(event('f','KeyF'));assert.equal(calls.interact,0);listeners.keydown(event('u','KeyU'));assert.equal(calls.interact,1);
  p.bind('w','KeyI');listeners.keydown(event('i','KeyI'));assert(walk.keys.has('w'));listeners.keyup(event('i','KeyI'));assert(!walk.keys.has('w'));listeners.keydown(event('w','KeyW'));assert(!walk.keys.has('w'));
  listeners.keydown(event('v','KeyV'));assert.equal(calls.receive,1);
- c.VBSettings={key:p.key,isOpen:true};listeners.keydown(event('z','KeyZ'));assert.equal(calls.interact,1);
+ c.VBSettings={key:p.key,isOpen:true};listeners.keydown(event('u','KeyU'));assert.equal(calls.interact,1);
  c.VBSettings=p;p.update(p.defaults());listeners.keydown(event('f','KeyF'));assert.equal(calls.interact,2);
 });
 await check('host-only speed, late join, host departure and ordered succession',()=>{

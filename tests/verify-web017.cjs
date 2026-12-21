@@ -95,8 +95,8 @@ for (const keys of [{ ...defaults, start: 'Enter' }, { ...defaults, start: 'Ente
   assert.equal(new Set(Object.values(migrated).filter(Boolean)).size, Object.values(migrated).filter(Boolean).length);
 }
 assert.equal(settings(null).bind('start', 'Enter'), false);
-assert.equal(settings({ keys: { ...defaults, start: 'KeyZ' } }).values.keys.start, 'KeyZ');
-assert.equal(settings({ keys: { ...defaults, start: 'KeyZ', w: 'Enter' } }).values.keys.start, 'KeyZ');
+assert.equal(settings({ keys: { ...defaults, start: 'KeyU' } }).values.keys.start, 'KeyU');
+assert.equal(settings({ keys: { ...defaults, start: 'KeyU', w: 'Enter' } }).values.keys.start, 'KeyU');
 const gym = read('gym.html');
 assert.ok(gym.indexOf('js/room-chat.js') < gym.indexOf('js/settings.js'));
 assert.match(gym, /if \(t === 'chat'\) \{ RoomChat.receive\(d, from\)/);
