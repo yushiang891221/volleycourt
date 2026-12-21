@@ -308,6 +308,17 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
     const sql = fs.readFileSync(path.join(__dirname, '../supabase/066_cup_tester_level.sql'), 'utf8');
     assert.ok(/not tester and exists \(select 1 from public\.cup_entries/.test(sql), '一般主辦還是鎖等級');
   }
+  { // 067 參加等級 1～100（使用者想開 3 等）
+    for (let k = 0; k < 2; k++) await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/067_cup_level_from_1.sql'), 'utf8'));   // 可以重貼
+    const T7 = await db.player('測試員七', { exp: 0, coins: 0 }), lv3 = await db.player('三等小華', { exp: 0, coins: 0 });
+    await db.query('insert into public.cup_testers(user_id) values ($1)', [T7]);
+    const host = (p) => db.as(T7, 'select public.cup_host($1::jsonb) as v', [JSON.stringify(p)]).then((r) => r[0].v);
+    const c = await host({ name: '三等盃', starts_at: inMin(60), co: [], min_lv: 3 }); assert.equal(c.min_lv, 3, '可以開 3 等');
+    assert.equal((await host({ name: '預設盃七', starts_at: inMin(60), co: [] })).min_lv, 5, '沒選還是 5 等');
+    await assert.rejects(host({ name: '壞盃', starts_at: inMin(60), co: [], min_lv: 0 }), /bad level/);
+    assert.equal((await db.as(T7, 'select public.cup_edit($1, $2::jsonb) as v', [c.id, JSON.stringify({ min_lv: 1 })]))[0].v.min_lv, 1, '可以改成不限等級');
+    await db.as(lv3, 'select public.cup_join($1, 0)', [c.id]);   // 0 經驗的新手也能報 1 等的比賽
+  }
 
   console.log('PASS 辦比賽資料表：開賽、加入／換隊／一隊 6 人、報到時間、賽程表、結果只記一次、冠軍稱號＋獎盃、只有伺服器能寫、三位主辦、開辦費、報名費、退費、分錢');
 })().catch((e) => { console.error(e); process.exit(1); });

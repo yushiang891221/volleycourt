@@ -506,7 +506,7 @@ function cardHtml(c, past) {
 //   → 整頁、體育館背景；最重要的那場（你報名的進行中 → 比賽中 → 最快開打）放左邊大卡＋寫實獎盃，其他場放右邊
 function heroHtml(c) {
   const ms = t(c, 'starts_at'), d = new Date(ms), st = statusText(c), sub = live(c) && c.status !== 'playing' ? until(ms) : '';
-  const chips = [`隊伍 ${c.nteams || 0}/${c.max_teams}`, fmt(c), c.min_lv > 5 ? `Lv${c.min_lv} 以上` : '', c.fee > 0 ? `報名費 ${c.fee}` : '免報名費'].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
+  const chips = [`隊伍 ${c.nteams || 0}/${c.max_teams}`, fmt(c), c.min_lv > 1 ? `Lv${c.min_lv} 以上` : '', c.fee > 0 ? `報名費 ${c.fee}` : '免報名費'].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
   return `<button type="button" class="cph" data-cup="${c.id}" style="--sc:${ST_COLOR[st] || '#4A5878'}"><img class="cph-tro" src="${TROPHY(c)}" alt="">`
     + `<span class="cph-tags"><span class="st${c.status === 'playing' ? ' live' : ''}">${st}</span>${c.me ? `<span class="tag" style="background:${tc(c.me.team)}">你在 ${L(c.me.team)} 隊</span>` : ''}${todo(c) ? '<i class="cup-dot" aria-hidden="true"></i>' : ''}</span>`
     + `<span class="cph-when">${d.getMonth() + 1} / ${d.getDate()} 週${'日一二三四五六'[d.getDay()]}・${hm(ms)}${sub ? `<small>${sub}</small>` : ''}</span>`
@@ -715,7 +715,7 @@ function hostHtml(e) {
     <label>每隊至少報到<select name="min_humans">${opts([1, 2, 3, 4, 5, 6].map((x) => [x, x]), e?.min_humans ?? 3)}</select></label>
     <label>報名費<input name="fee" type="number" min="0" max="500" step="10" value="${e ? e.fee : 100}"${feeLock ? ' disabled title="已經有人報名，不能改"' : ''}></label>
     <label>冠軍稱號<input name="cuptitle" maxlength="12" autocomplete="off" placeholder="不填＝名稱＋冠軍" value="${e ? esc(e.title) : ''}"></label>
-    <label>參加等級<select name="min_lv"${feeLock && !tester ? ' disabled title="已經有人報名，不能改"' : ''}>${opts([5, 10, 15, 20, 30, 50].map((x) => [x, `Lv${x} 以上`]), e?.min_lv ?? 5)}</select></label>
+    <label>參加等級<select name="min_lv"${feeLock && !tester ? ' disabled title="已經有人報名，不能改"' : ''}>${opts([1, 3, 5, 10, 15, 20, 30, 50].map((x) => [x, x === 1 ? '不限等級' : `Lv${x} 以上`]), e?.min_lv ?? 5)}</select></label>
     <fieldset class="w2 cup-tro"><legend>獎盃</legend>${[['cup', '大獎盃'], ['ball', '金色排球']].map(([k, txt]) => `<label><input type="radio" name="trophy" value="${k}"${(e?.trophy === 'ball' ? 'ball' : 'cup') === k ? ' checked' : ''}><img src="assets/img/cup/trophy-${k}.webp" alt=""><span>${txt}</span></label>`).join('')}</fieldset>
     ${e ? '' : `<label>一起主辦<input name="co1" maxlength="20"${tester ? ' placeholder="可留空"' : ' required placeholder="暱稱"'}></label>
     <label>一起主辦<input name="co2" maxlength="20"${tester ? ' placeholder="可留空"' : ' required placeholder="暱稱"'}></label>
