@@ -31,8 +31,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&text=BUMPSETIKLOCJ&display=swap"><!-- 12-20 手機按鍵英文字：只載這幾個字母 -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&text=%E6%8E%A5%E8%88%89%E6%89%A3%E6%94%94%E8%B7%B3&display=swap"><!-- 12-20 手機按鍵中文字（設定可選）：只載 接舉扣攔跳 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&text=BUMPSETIKLOCJRV&display=swap"><!-- 12-20 手機按鍵英文字：只載這幾個字母 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&text=%E6%8E%A5%E8%88%89%E6%89%A3%E6%94%94%E8%B7%B3%E7%90%83%E7%B6%B2%E7%99%BC&display=swap"><!-- 12-20 手機按鍵中文字（設定可選）：只載 接舉扣攔跳球網 -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" integrity="sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==" crossorigin="anonymous" referrerpolicy="no-referrer">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" integrity="sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style id="game-entry-style">
@@ -1274,7 +1274,8 @@ body.touch-ui .vpad button.ticon .tic { display: flex; align-items: center; just
 body.touch-ui .vpad button.tb-set.ticon .tic { font-size: calc(var(--s, 64px) * .3); }
 body.touch-ui .vpad button.tb-spike.ticon .tic, body.touch-ui .vpad button.tb-block.ticon .tic { font-size: calc(var(--s, 64px) * .22); }
 body.touch-ui .vpad button.tb-spike.ticon .tic { color: #101723; -webkit-text-stroke: 0; text-shadow: 0 2px 0 rgba(255,255,255,.55); }
-body.btn-zh.touch-ui .vpad button.ticon .tic { font-family: "Mochiy Pop One", "Noto Sans TC", sans-serif; font-size: calc(var(--s, 64px) * .44); -webkit-text-stroke: 2px #101723; }   /* 中文：一個大字 */
+body.btn-zh.touch-ui .vpad button.ticon .tic { font-family: "Mochiy Pop One", "Noto Sans TC", sans-serif; font-size: calc(var(--s, 64px) * .27); -webkit-text-stroke: 1.5px #101723; }   /* 中文：兩個字（12-20 使用者「中文是要兩個字的」） */
+body.btn-zh.touch-ui .vpad button.tb-jump.ticon .tic { font-size: calc(var(--s, 64px) * .42); }
 body.btn-zh.touch-ui .vpad button.tb-spike.ticon .tic { -webkit-text-stroke: 0; }
 /* 12-08 使用者：跳的白色人放米白底看不清楚，手機改深色底 */
 body.touch-ui .vpad button.tb-jump { background: var(--po-navy) !important; border-color: rgba(255,255,255,.55) !important; }
@@ -1406,7 +1407,7 @@ body.touch-ui .vm-sb em#vm-sc i { width: 36px; min-width: 0; box-sizing: border-
 body.touch-ui .vpad button.tb.ticon { border: 3px solid rgba(16,23,35,.92) !important; background-image: radial-gradient(circle at 50% 26%, rgba(255,255,255,.3), rgba(255,255,255,0) 60%) !important;
   box-shadow: inset 0 0 0 2px rgba(255,244,223,.72), inset 0 -10px 16px rgba(16,23,35,.32), 0 5px 12px rgba(0,0,0,.38); }
 body.touch-ui .vpad button.tb.ticon .tic { overflow: hidden; inset: 4px; }   /* 12-20 使用者「用第一人稱接觸到球的實際動作試試看」→選「實拍＋背景調暗」：遊戲裡實拍碰到球那一格（舉球、攔網第一人稱；扣球肩後；接球前臂特寫；跳離地），背景模糊染成按鍵顏色、人和球加白邊（assets/img/touch/fp-*.webp）；外圈留 4px 按鍵顏色 */
-body.touch-ui .vpad button.tb.ticon:not(.tdim) { opacity: .92; }   /* 不透明一點字才看得清（原本 .72） */
+body.touch-ui .vpad button.tb.ticon:not(.tdim):not(.tgone) { opacity: .92; }   /* 不透明一點字才看得清（原本 .72）；12-21 使用者「發球的時候按鈕都會跑掉」：這條蓋過了 tgone 的 opacity:0，發球時該藏的鍵縮小疊在一起露出來 → 排除 tgone */
 body.touch-ui .vpad button.tb.ticon.tmain:not(.on):not(.hot) { box-shadow: inset 0 0 0 2px rgba(255,243,176,.9), inset 0 -10px 16px rgba(16,23,35,.3), 0 0 0 3px rgba(242,183,5,.65), 0 0 20px rgba(242,183,5,.6); }
 body.touch-ui .vpad button.tb.ticon.hot { box-shadow: inset 0 0 0 2px #FFF3B0, 0 0 0 4px rgba(242,183,5,.7), 0 0 24px rgba(242,183,5,.8); }
 body.touch-ui .vpad button.tb.ticon.on { box-shadow: inset 0 0 0 2px #fff, 0 0 0 4px #fff, 0 0 26px 8px rgba(255,255,255,.6); }
@@ -25403,9 +25404,9 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
     b.setAttribute('aria-label', b.textContent.trim().slice(0, 1)); b.classList.add('ticon'); b.innerHTML = '<em></em><i class="tic" aria-hidden="true"></i><i class="okdot" aria-hidden="true"></i><b>' + b.getAttribute('aria-label') + '</b>';   /* em（時機圈）、okdot（瞄準點）、字：只有簡單操作時顯示 */
   }
   // 12-20 使用者：按鍵字英文（Bungee）／中文（Mochiy Pop）在設定→控制選，預設英文
-  const TXT = { en: { spike: 'SPIKE', set: 'SET', bump: 'BUMP', block: 'BLOCK', jump: 'JUMP' }, zh: { spike: '扣', set: '舉', bump: '接', block: '攔', jump: '跳' } };
+  const TXT = { en: { spike: 'SPIKE', set: 'SET', bump: 'BUMP', block: 'BLOCK', jump: 'JUMP' }, zh: { spike: '扣球', set: '舉球', bump: '接球', block: '攔網', jump: '跳' } };
   const padText = () => { const zh = VBSettings.values.btnLang === 'zh'; document.body.classList.toggle('btn-zh', zh);
-    for (const b of pad.querySelectorAll('button.ticon[data-act]')) { const ic = b.querySelector('.tic'), t = TXT[zh ? 'zh' : 'en'][b.dataset.act]; if (ic && ic.firstChild?.nodeValue !== t) { ic.firstChild?.nodeType === 3 ? ic.firstChild.nodeValue = t : ic.prepend(t); } } };
+    for (const b of pad.querySelectorAll('button.ticon[data-act]')) { const ic = b.querySelector('.tic'), t = b.dataset.act === 'spike' && pad.classList.contains('srv') ? (zh ? '發球' : 'SERVE') : TXT[zh ? 'zh' : 'en'][b.dataset.act];   /* 12-21 自己發球時右下那顆寫「發球」，不是扣球 */ if (ic && ic.firstChild?.nodeValue !== t) { ic.firstChild?.nodeType === 3 ? ic.firstChild.nodeValue = t : ic.prepend(t); } } };
   padText(); addEventListener('vb-settings-change', padText);
   // 自訂按鍵位置（2026-12-02 使用者）：左下「調整按鍵」→ 拖曳每顆鈕 → 完成；存在這台手機（localStorage）
   //   12-05：可調大小（點一顆鈕再拉「大小」，或按「全部」一起調）；預設位置改過，換新的存檔名，舊的位置不會蓋掉新預設
@@ -25516,7 +25517,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
         const gone = !!ph && ph.k === 'serve' && a !== 'spike', main = !!ph && ph.main === a, lit = !ph || main || ph.lit.includes(a) || a === hot;
         b.classList.toggle('tgone', gone); b.classList.toggle('tmain', main && !gone); b.classList.toggle('tdim', !lit && !gone);
       }
-      pad.classList.toggle('srv', !!ph && ph.k === 'serve');
+      pad.classList.toggle('srv', !!ph && ph.k === 'serve'); padText();
       btn.pass.hidden = !(walk.hold && !VM.on);
     }
   };
