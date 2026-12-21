@@ -88,16 +88,18 @@ async function draw(pod, members, W, H, opts, getR) {
   scene.add(key);
   for (const sx of [-1, 1]) { const rim = new THREE.DirectionalLight('#9DC2FF', 1.4); rim.position.set(sx * 6, 4, -6); scene.add(rim); }
   const spot = new THREE.SpotLight('#FFE3A3', 14, 12, 0.42, 0.6, 1.4); spot.position.set(0, 7, 1.5); spot.target.position.set(0, 1, 0); scene.add(spot, spot.target);
-  // 舞台：深色圓台＋金色邊，接影子
-  const stage = new THREE.Mesh(new THREE.CylinderGeometry(6.4, 6.6, 0.12, 64), new THREE.MeshStandardMaterial({ color: '#04060C', metalness: 0, roughness: 0.9 }));
-  stage.position.y = -0.06; stage.receiveShadow = true; scene.add(stage);
-  const rimRing = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.035, 8, 96), new THREE.MeshStandardMaterial({ color: '#FFB81C', emissive: '#FFB81C', emissiveIntensity: 0.6, metalness: 0.6, roughness: 0.3 }));
-  rimRing.rotation.x = Math.PI / 2; rimRing.position.y = 0.005; scene.add(rimRing);
+  // 舞台：深色橢圓台＋金色邊，接影子；大小跟著台子排開的寬度（12-20 使用者截圖：兩隊時圓台比畫面大，被切成方角）
+  const thirds0 = pod.filter((x) => x.p === 3), minX = pod.some((x) => x.p === 2) ? STEP[2][0] - STEP[2][2] / 2 : -1.3, maxX = thirds0.length > 1 ? 2.15 + 1.6 + 0.75 : thirds0.length ? STEP[3][0] + STEP[3][2] / 2 : 1.3, mid = (minX + maxX) / 2;
+  const rs = (maxX - minX) / 2 + 0.6, zs = 1.55 / rs;   // 前緣在台子前面約 0.9 公尺
+  const stage = new THREE.Mesh(new THREE.CylinderGeometry(rs, rs + 0.1, 0.12, 72), new THREE.MeshStandardMaterial({ color: '#03050A', metalness: 0, roughness: 0.95, envMapIntensity: 0.15 }));
+  stage.scale.z = zs; stage.position.set(mid, -0.06, 0); stage.receiveShadow = true; scene.add(stage);
+  const rimRing = new THREE.Mesh(new THREE.TorusGeometry(rs + 0.08, 0.03, 8, 120), new THREE.MeshStandardMaterial({ color: '#FFB81C', emissive: '#FFB81C', emissiveIntensity: 0.7, metalness: 0.6, roughness: 0.3 }));
+  rimRing.rotation.x = Math.PI / 2; rimRing.scale.y = zs; rimRing.position.set(mid, 0.005, 0); scene.add(rimRing);
   // 冠軍頭上的光柱（半透明、疊加）
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 1.5, 5.2, 40, 1, true), new THREE.MeshBasicMaterial({ color: '#FFD98A', transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   beam.position.set(0, 3.5, 0); scene.add(beam);
 
-  const thirds = pod.filter((x) => x.p === 3), avs = [];
+  const thirds = pod.filter((x) => x.p === 3), avs = [], RISE = 0.42;
   for (const x of pod) {
     let [cx, h, w] = STEP[x.p];
     if (x.p === 3 && thirds.length > 1) { const k = thirds.indexOf(x); w = 1.5; cx = 2.15 + k * 1.6; }
@@ -106,13 +108,15 @@ async function draw(pod, members, W, H, opts, getR) {
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: plateTex(x.p, x.t), transparent: true, toneMapped: false }));
     plate.position.set(cx, h * 0.5, 0.71); scene.add(plate);   // 台子正面在 0.65＋倒角 0.03，牌子要在前面一點
     const all = members.get(x.t) || [], ms = all.slice(0, x.p === 3 && thirds.length > 1 ? 3 : MAX[x.p]);
-    if (ms.length > 3) { const riser = stepMesh(x.p, cx, 0.26, w - 0.2); riser.scale.z = 0.42; riser.position.set(cx, h, -0.36); scene.add(riser); }   // 後排站高一階，頭從前排中間露出來
+    if (ms.length > 3) { const riser = stepMesh(x.p, cx, RISE, w - 0.2); riser.scale.z = 0.42; riser.position.set(cx, h, -0.36); scene.add(riser); }   // 後排站高一階（像拍團體照）
     const kit = { name: 'cup' + x.t, body: tc(x.t), trim: '#101723', num: '#FFF4DF' };
     const front = Math.min(3, ms.length), back = ms.length - front;
     ms.forEach((m, i) => {
       const row = i < front ? 0 : 1, n = row ? back : front, k = row ? i - front : i, gap = Math.min(0.62, (w - 0.3) / Math.max(1, n));
       const av = makePlayer(decodeLook(m.look || aiLook('cup:' + m.name)), kit);
-      av.g.position.set(cx + (k - (n - 1) / 2) * gap + (row ? gap * 0.18 : 0), h + (row ? 0.26 : 0), row ? -0.36 : 0.22);
+      // 12-20 使用者「有些人的臉都被擋到」：後排站在前排兩人中間的縫（前排往左、後排往右各錯開 1/4 間距），再站高一點
+      const fg = front > 1 && back ? gap * 0.25 : 0;
+      av.g.position.set(cx + (k - (n - 1) / 2) * gap + (row ? fg : -fg), h + (row ? RISE : 0), row ? -0.36 : 0.22);
       av.g.rotation.y = -cx * 0.05;
       pose(av, x.p === 1 ? CHEER : AVP.idle);
       scene.add(av.g); avs.push(av);
@@ -140,7 +144,6 @@ async function draw(pod, members, W, H, opts, getR) {
   await Promise.all(avs.map((av) => realReadyOf(av))); await Promise.all(avs.map((av) => realFontsOf(av).catch(() => {})));
   for (const av of avs) { syncReal(av); syncReal(av); av.g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); }
   // 鏡頭：左右剛好放得下、上下放得下冠軍舉高的手，從稍微低一點的地方往上看（台子比較有氣勢）
-  const minX = pod.some((x) => x.p === 2) ? STEP[2][0] - STEP[2][2] / 2 : -1.3, maxX = thirds.length > 1 ? 2.15 + 1.6 + 0.75 : thirds.length ? STEP[3][0] + STEP[3][2] / 2 : 1.3, mid = (minX + maxX) / 2;
   const t12 = Math.tan(THREE.MathUtils.degToRad(12)), cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 60);
   const dist = Math.max((maxX - minX + 0.5) / 2 / (t12 * W / H), 1.9 / t12) + 1.2;
   cam.position.set(mid, 1.7, dist); cam.lookAt(mid, 1.7, 0);
