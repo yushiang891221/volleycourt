@@ -52,7 +52,7 @@ ${line}・延遲 ${lat == null ? '量測中' : lat + ' ms'}・收 ${Math.round(i
 }
 function fpsTick(now) {
   if (!VBSettings.values.showFps) { if (FPS.el) FPS.el.hidden = true; FPS.last = now; return; }
-  if (!FPS.el) { FPS.el = document.createElement('div'); FPS.el.style.cssText = 'white-space:pre;text-align:right;position:fixed;left:50%;transform:translateX(-50%);top:max(6px,env(safe-area-inset-top));z-index:50;padding:4px 10px;border-radius:6px;background:#0b1220d9;color:#9ff0c8;font:13px/1.4 monospace;pointer-events:none'; document.body.appendChild(FPS.el); }
+  if (!FPS.el) { FPS.el = document.createElement('div'); FPS.el.id = 'fps-box'; FPS.el.style.cssText = 'white-space:pre;text-align:right;position:fixed;z-index:50;padding:4px 10px;border-radius:6px;background:#0b1220d9;color:#9ff0c8;font:13px/1.4 monospace;pointer-events:none'; document.body.appendChild(FPS.el); }
   FPS.el.hidden = false; if (FPS.last) FPS.worst = Math.max(FPS.worst, now - FPS.last); FPS.last = now; FPS.n++;
   if (!FPS.t0) FPS.t0 = now; else if (now - FPS.t0 >= 500) { const dn = Math.max(1, FPS.dn), ms = (v) => (v / dn).toFixed(1), frame = (now - FPS.t0) / Math.max(1, FPS.n);
     FPS.el.textContent = `FPS ${Math.round(FPS.n * 1000 / (now - FPS.t0))}・最慢一格 ${Math.round(FPS.worst)} ms` + (FPS.dn ? `\n每格 ${frame.toFixed(1)}：更新 ${ms(FPS.u)}・畫圖 ${ms(FPS.r)}・名牌 ${ms(FPS.l)}・其他 ${Math.max(0, frame - (FPS.u + FPS.r + FPS.l) / dn).toFixed(1)} ms\n指令 ${Math.round(FPS.calls / Math.max(1, FPS.pn))}・解析 ${renderer.getPixelRatio().toFixed(2)}・降 ${typeof gameLite === 'number' ? gameLite : '-'}` : '') + netStatLine(now - FPS.t0);
