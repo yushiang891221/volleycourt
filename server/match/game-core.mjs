@@ -25,6 +25,7 @@ export function createGameCore(S = {}) {
   const realBreath = S.realBreath || (() => null);
   const loadBallTextures = S.loadBallTextures || (() => null);
   const makeBallMaterial = S.makeBallMaterial || (() => null);
+  const mergeGeometries = S.mergeGeometries || (() => null);
   const CSS2DObject = S.CSS2DObject || class extends THREE.Object3D { constructor(el) { super(); this.element = el; } };
   const normalizeLook = S.normalizeLook || (() => null);
   const myLookCode = S.myLookCode || (() => null);
@@ -234,6 +235,29 @@ export function createGameCore(S = {}) {
     m.userData.netMesh = { span, depth, base: m.geometry.attributes.position.array.slice() };
     g.add(m);
     const tp = box(g, 0.02, 0.07, span, tape, 0, top - 0.07, 0); if (tp) tp.userData.netTape = true;
+    if (text != null && span > 10) netTags(m, tp, depth);
+  }
+  const NET_TAG = 'PLAY ONE', NET_TAG_POLE = 4.5;
+  let NET_TAG_MAT = null;
+  function netTagMat() {
+    if (NET_TAG_MAT) return NET_TAG_MAT;
+    const PX = 96, H = 128, ms = document.createElement('canvas').getContext('2d'), FONT = `900 ${PX}px "Helvetica Neue", Helvetica, "Arial Black", Arial, sans-serif`; ms.font = FONT;
+    const chars = [...NET_TAG], ws = chars.map((ch) => (ch === ' ' ? 0 : ms.measureText(ch).width)), gap = PX * 0.16, gaps = chars.length - 1 + chars.filter((ch) => ch === ' ').length * 0.9;
+    const W = Math.ceil(ws.reduce((n, w) => n + w, 0) + gap * gaps + 8), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+    c.font = FONT; c.textBaseline = 'middle'; c.fillStyle = '#151515';
+    let x = 4; chars.forEach((ch, i) => { if (ch !== ' ') c.fillText(ch, x, H / 2 + PX * 0.04); x += ws[i] + gap + (ch === ' ' ? gap * 0.9 : 0); });
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    NET_TAG_MAT = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    NET_TAG_MAT.userData.aspect = W / H; return NET_TAG_MAT;
+  }
+  function netTagMesh(h, y, z) {
+    const M = netTagMat(), w = h * M.userData.aspect, xc = NET_TAG_POLE - 0.1 - w / 2, P = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const q = new THREE.PlaneGeometry(w, h); if (sz < 0) q.rotateY(Math.PI); q.translate(sx * xc, y, sz * z); P.push(q); }
+    const o = new THREE.Mesh(mergeGeometries(P, false), M); o.raycast = () => {}; o.renderOrder = 2; return o;
+  }
+  function netTags(m, tp, depth) {
+    const lo = netTagMesh(0.036, -depth / 2 + 0.025, 0.004); lo.userData.base = lo.geometry.attributes.position.array.slice(); m.add(lo); m.userData.netMesh.tag = lo;   // 下白帶：掛在網面上，網子晃的時候一起晃（netFxStep）
+    if (tp) { const hi = netTagMesh(0.05, 0, 0.0105); hi.rotation.y = Math.PI / 2; tp.add(hi); }   // 上白帶：掛在白帶上，白帶抖它就跟著抖
   }
   function netFxHit(...a) { return S.netFxHit ? S.netFxHit(...a) : undefined; }
   function netFxStep(...a) { return S.netFxStep ? S.netFxStep(...a) : undefined; }
