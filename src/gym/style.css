@@ -1337,4 +1337,4 @@ body.touch-ui .vpad button.tb.hitok::before { content: ""; position: absolute; i
 /* 12-22 使用者「FPS顯示可以改右上或是不會擋到元件的地方嗎」：以前在正上方中間蓋住記分板。電腦版放右上 ☰ 左邊；
    手機右上有視角、☰、跳，放不下 → 左上小地圖下面（字小一點；框本來就點不到，不擋搖桿） */
 #fps-box { top: max(10px, env(safe-area-inset-top)); right: 70px; }
-body.touch-ui #fps-box { right: auto; left: max(8px, env(safe-area-inset-left)); top: 104px; text-align: left !important; font-size: 11px !important; padding: 3px 8px !important; }
+body.touch-ui #fps-box { right: auto; left: max(8px, env(safe-area-inset-left)); top: 104px; text-align: left !important; font-size: 10px !important; line-height: 1.35 !important; padding: 2px 6px !important; }   /* 12-22 手機改短字（14-loop.js fpsShort） */
