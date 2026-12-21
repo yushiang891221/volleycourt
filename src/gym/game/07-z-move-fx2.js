@@ -32,7 +32,7 @@ function mfxHand(p, fp) {
 }
 function mfxNear(B, p) { const d = (s) => MFX2.o.setFromMatrixPosition(B['hand' + s].matrixWorld).distanceTo(p), l = d('_l'), r = d('_r'); return l < r ? [l, '_l'] : [r, '_r']; }
 function moveFxHit2(kind, q, p, v, b) {
-  const M = MFX, sand = MAPX.kind === 'beach', mine = mfxMine(p.x, p.z), fp = mine && !tpActive(), al = mine ? 1 : 0.7, sp = v.length(), good = clamp((q - 0.35) / 0.6, 0, 1), top = q >= 0.88, Z = fp ? 0.55 : mine ? 1.35 : 1;
+  const M = MFX, sand = mapSoft(), mine = mfxMine(p.x, p.z), fp = mine && !tpActive(), al = mine ? 1 : 0.7, sp = v.length(), good = clamp((q - 0.35) / 0.6, 0, 1), top = q >= 0.88, Z = fp ? 0.55 : mine ? 1.35 : 1;
   const H = mfxHand(p, fp), D = M.v.copy(v).normalize(), A = M.w.crossVectors(D, Math.abs(D.y) > 0.9 ? M.u.set(1, 0, 0) : M.up).normalize(), C = M.u.crossVectors(D, A), [dx, dy, dz, ax, ay, az, cx, cy, cz] = [...D, ...A, ...C];
   const gold = sand ? '#FF8A00' : '#FFB300', star = (s, life, col) => mfxAdd(4, p.x, p.y, p.z, { s0: s * 0.55 * Z, s1: s * Z, life, col, al });
   const glow = (s, side, to, f, col, a, life) => { if (H && H.B['hand' + side]) mfxAdd(3, p.x, p.y, p.z, { fol: H.B['hand' + side], to: H.B[to + side], f, s0: s * 0.7 * Z, s1: s * Z, life, col, al: a * al }); };
@@ -111,7 +111,7 @@ function moveFxTrails(dt) {
     }
   }
   if (!n && MFX.warm < 12) { P.set([0, -50, 0, 0.01, -50, 0, 0, -50, 0.01], 0); C.fill(0.5, 0, 12); I[0] = 0; I[1] = 1; I[2] = 2; n = 3; }   /* 進場先畫幾格讓顯示卡準備好 */
-  X.mesh.visible = n > 0; X.mesh.geometry.setDrawRange(0, n); if (n) { X.mesh.material.uniforms.uK.value = MAPX.kind === 'beach' ? 2.8 : 2.2; X.pos.needsUpdate = X.col.needsUpdate = X.mesh.geometry.index.needsUpdate = true; }
+  X.mesh.visible = n > 0; X.mesh.geometry.setDrawRange(0, n); if (n) { X.mesh.material.uniforms.uK.value = mapSoft() ? 2.8 : 2.2; X.pos.needsUpdate = X.col.needsUpdate = X.mesh.geometry.index.needsUpdate = true; }
 }
 // 球：被打的那一刻沿著飛的方向壓扁，再拉長衝出去，0.3 秒內回圓（userData.vst＝[方向 x,y,z, 倍數]，06-interact.js 畫的時候用；只有畫面）
 function moveFxBalls(dt) {
@@ -159,7 +159,7 @@ function smashStep(dt) {
 function mfxRipple(b, p, k) {
   if (MFX.lv !== 2 || !MFX.on || FUN.mode === 'dark') return false;
   const s = b.smash; if (!s || s.srv) return true;   /* 發球落地也不畫 */
-  const E = Math.max(0.6 * k, s.S), sand = MAPX.kind === 'beach', D = Math.sqrt(clamp(camera.position.distanceTo(p) / 4.5, 1, 2.4)), y = (sand ? mapGroundY(p.x, p.z) + 0.05 : 0.035), col = s.hot ? (sand ? '#FF8A00' : '#FFB300') : sand ? '#FFE9BE' : '#FFFFFF';
+  const E = Math.max(0.6 * k, s.S), sand = mapSoft(), D = Math.sqrt(clamp(camera.position.distanceTo(p) / 4.5, 1, 2.4)), y = (sand ? mapGroundY(p.x, p.z) + 0.05 : 0.035), col = s.hot ? (sand ? '#FF8A00' : '#FFB300') : sand ? '#FFE9BE' : '#FFFFFF';
   for (const [q, dl] of [[1, 0], [0.62, 0.09]]) mfxAdd(1, p.x, y, p.z, { s0: 0.2, s1: (0.9 + 1.4 * E) * q * D, life: 0.5 + 0.2 * E, col: q === 1 ? '#FFFFFF' : col, al: 0.95, w: 0.1, delay: dl });
   return true;
 }

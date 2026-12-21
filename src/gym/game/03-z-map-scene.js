@@ -12,6 +12,8 @@ const mapHidden = (type) => (type === 'ballcart' && !CART_ON) || (BALL_OPEN.on &
 // 手機省電版（12-11 使用者：手機不要求太細節，例如踩沙噴沙）：遠景面數更少、岩石不算細碎凹凸、不噴踩沙、球不沾沙、噴沙量少一半以上
 const MAP_LITE = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW;
 const MAP_SUN_SKY = MAP_SUN;
+// 地上是軟的（會被踩出痕跡、球落地陷進去不彈）：沙灘、聖誕雪地（2026-12-21，03-z-map-snow.js）
+const mapSoft = (k = MAPX.kind) => k === 'beach' || k === 'snow', MAP_KINDS = new Set(['beach', 'snow']);
 // 用哪張地圖：網址 ?map=beach／?map=gym 直接指定（測試用）；積分賽（ranked=1）用房間代碼抽——同一場的人代碼一樣，抽到的就一樣，
 //   不用多傳任何訊息、伺服器也不用改（2026-12-11 使用者：「積分賽隨機抽」）。其他模式照舊是室內球館
 const MAP_POOL = ['', 'beach'];   // ''＝室內（2026-12-14 起室內＝大型體育館 'arena'，03-z-map-arena.js；網址 ?map=gym 可以叫回原本的球館）
@@ -23,7 +25,7 @@ function mapWanted() {
 const mapIndoor = () => (new URLSearchParams(location.search).get('map') === 'gym' || LOBBY_MODE || CART_ON ? '' : 'arena');   // 室內用哪個館：比賽＝大型體育館；練習模式＝木地板練球室（原本的球館，2026-12-14 使用者「做個木地板的練球室，練習就會去那裏，格局可以用原本的地圖」）
 function mapPicked() {
   const q = new URLSearchParams(location.search), k = q.get('map');
-  if (k === 'beach' || k === 'arena' || k === 'gym') return k === 'gym' ? '' : k;
+  if (k === 'beach' || k === 'snow' || k === 'arena' || k === 'gym') return k === 'gym' ? '' : k;
   if (q.get('ranked') === '1' && q.get('room')) return mapRoomPick(q.get('room')) || mapIndoor();
   return mapIndoor();
 }
@@ -32,12 +34,16 @@ setRealBarefoot(mapWanted() === 'beach');   // 沙灘：大家打赤腳、不穿
 //   積分賽照舊用房號抽（mapWanted）、網址 ?map= 指定的照網址。只在沒有比賽進行時換（比賽中進來的觀眾等這場打完才換）
 function mapRoomRule(rules) {
   if (!rules || netRanked() || new URLSearchParams(location.search).has('map')) return;
-  const want = (rules.fun || 'none') === 'none' && rules.map === 'beach' ? 'beach' : mapIndoor();
+  const want = (rules.fun || 'none') === 'none' && MAP_KINDS.has(rules.map) ? rules.map : mapIndoor();
   if (want !== (MAPX.kind ?? '') && !VM.on) mapSwitch(want);
 }
 // 中途換場地：拆掉現在的戶外場景、燈光換回室內，再照新場地重建（renderItems → mapAfterBuild）；場上的人換赤腳／穿回鞋
+function mapSoftReset() {
+  MAPX.softKind = null; MAPX.sandMat = MAPX.sandU = null; MAPX.sky = MAPX.env = null; MAPX.htTex = MAPX.htGTex = null;
+  for (const t of [HF.tex, HF.gtex]) t?.dispose(); HF.tex = HF.gtex = null; HF.h = null; HF.rects.length = 0;
+}
 function mapSwitch(kind) {
-  kind = kind === 'beach' ? 'beach' : mapIndoor();
+  kind = MAP_KINDS.has(kind) ? kind : mapIndoor();
   if ((MAPX.kind ?? '') === kind) return false;
   if (typeof BATCH !== 'undefined' && BATCH.on) batchOff();
   if (MAPX.g) {
@@ -45,6 +51,7 @@ function mapSwitch(kind) {
     MAPX.g.traverse((o) => { o.geometry?.dispose?.(); for (const m of [].concat(o.material || [])) m.dispose?.(); });
     MAPX.g = null; MAPX.marks.clear(); MAPX.sea = MAPX.seaU = null; SAND.parts.length = 0; if (SAND.mounds) SAND.mounds.length = 0; SAND.steps.clear(); SAND.dives.clear();
   }
+  if (mapSoft(kind) && MAPX.softKind && MAPX.softKind !== kind) mapSoftReset();   // 沙灘↔雪地：地面材質、腳印、天空都不一樣，重做
   ARENA.board = ARENA.ribbon = ARENA.roof = null;
   if (SAND.amb) { try { SAND.amb.src.stop(); } catch (e) {} SAND.amb = null; }   // 海浪聲停掉（回沙灘會重做）
   mapLight(false); buildingGroup.visible = true; zonesGroup.visible = true;
@@ -195,6 +202,7 @@ function mapShoreD(x, z) {   // 離海岸線多遠（正＝岸上、負＝海裡
 const MAP_SOLID = [[0, 16.8, 11.4, 2.9], [-20.5, MAP_SHORE0 + 4.6, 1.4, 1.4], [12.4, -13, 0.55, 0.3], [-9.2, -12.9, 0.25, 0.25], [-11.5, -12.5, 0.25, 0.25], [-16.4, -13, 0.25, 0.25]];   // 看台、救生員塔、靠海那側的 5 個人：中心 x、z，半寬、半深
 function mapWalkClamp(x, z) {
   if (!BALL_OPEN.sand) return arenaClamp(x, z);
+  if (MAPX.kind === 'snow') return snowWalkClamp(x, z);
   x = clamp(x, -26, MAP_SHORE_X - 0.5); z = clamp(z, MAP_SHORE0 + 0.5, 20);
   const cx = MAP_SHORE_X - MAP_SHORE_R, cz = MAP_SHORE0 + MAP_SHORE_R, r = MAP_SHORE_R - 0.5, dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
   if (dx > 0 && dz < 0 && d > r) { x = cx + dx * r / d; z = cz + dz * r / d; }   // 海岸轉角是圓的
@@ -223,6 +231,7 @@ function mapLandY(x, z) {
   return h * (1 - st);
 }
 function mapGroundY(x, z) {
+  if (MAPX.kind === 'snow') return snowLandY(x, z);
   const d = mapShoreD(x, z);
   if (d < 0) return MAP_SEA_Y + 0.03 + d * 0.08;   // 海底：越往外越深
   const berm = 0.22 * Math.exp(-(((d - 6.5) / 2.5) ** 2)) * hfSm(Math.hypot(Math.max(0, Math.abs(x) - 12.5), Math.max(0, Math.abs(z) - 7.5)) / 3);
@@ -230,6 +239,7 @@ function mapGroundY(x, z) {
 }
 const mapCourtSandY = mapGroundY;
 function mapSandColor(x, z, col, i) {
+  if (MAPX.kind === 'snow') return snowColor(x, z, col, i);
   const k = 0.93 + 0.12 * mapVN(x * 0.05 + 7, z * 0.05) + 0.06 * mapVN(x * 0.4, z * 0.4), d = mapShoreD(x, z), wet = Math.max(0, Math.min(1, 1 - d / 3));   // 靠海 3 m 內是濕沙
   col[i * 3] = k * (1 - 0.36 * wet); col[i * 3 + 1] = k * (1 - 0.38 * wet); col[i * 3 + 2] = k * (1 - 0.34 * wet);
 }
@@ -287,7 +297,7 @@ function hfFoot(x, z, yaw, mir, D, soft) {
 // 球砸的坑：碗形＋一圈擠起來的沙＋旁邊灑開的小沙團
 // 撲救：骨盆在 (x,z)、往 (dx,dz) 撲。腳到頭一長條壓下去（衣服拖出一條條紋）、兩邊擠起來、前面推出一堆沙
 function hfDrag(x, z, dx, dz) {
-  const h0 = hfAt(x, z), A = HF.h, D = 0.045;
+  const h0 = hfAt(x, z), A = HF.h, D = MAPX.kind === 'snow' ? 0.085 : 0.045;   // 雪：撲下去壓出整個人的形狀，深 8 公分
   hfEach(x + dx * 0.1, z + dz * 0.1, 1.2, (px, pz, i) => {
     const u = px * dx + pz * dz, v = -px * dz + pz * dx, hw = u > -0.3 ? 0.24 : Math.max(0.1, 0.24 - (-0.3 - u) * 0.15);
     const lenF = Math.min(hfSm((0.95 - u) / 0.14), hfSm((u + 0.9) / 0.15)), sd = Math.abs(v) - hw;
@@ -340,10 +350,11 @@ function hfInit() {
       A[j * W + i] = 0.012 * (mapVN(x * 2.2 + 11, z * 2.2) - 0.5) + 0.006 * (mapVN(x * 6 + 4, z * 6 + 2) - 0.5);
     }
   }
+  if (MAPX.kind === 'snow') snowOldTracks(A, r);
   // 2026-12-11 使用者給真的沙灘照片：整片被踩得坑坑洞洞、坑有 3～8 cm 深 → 全區都踩亂、球場裡更多
-  const inCourt = () => [(r() - 0.5) * 21, (r() - 0.5) * 11], any = () => [x0 + r() * W * res, z0 + r() * H * res];
+  else { const inCourt = () => [(r() - 0.5) * 21, (r() - 0.5) * 11], any = () => [x0 + r() * W * res, z0 + r() * H * res];
   for (let n = 0; n < 5200; n++) { const [x, z] = n < 3600 ? any() : inCourt(); hfBlob(x, z, 0.09 + r() * 0.11, 0.12 + r() * 0.15, r() * 6.28, 0.014 + r() * 0.036); }
-  for (let n = 0; n < 3500; n++) { const [x, z] = n < 1500 ? any() : inCourt(); hfFoot(x, z, r() * 6.28, r() < 0.5 ? 1 : -1, 0.01 + r() * 0.026, true); }
+  for (let n = 0; n < 3500; n++) { const [x, z] = n < 1500 ? any() : inCourt(); hfFoot(x, z, r() * 6.28, r() < 0.5 ? 1 : -1, 0.01 + r() * 0.026, true); } }
   HF.base = A.slice(); HF.base0 = A.slice(); HF.rects.length = 0;
   for (let i = 0; i < W * H; i++) HF.u8[i] = hfEnc(A[i]);
   const t = new THREE.DataTexture(HF.u8, W, H, THREE.RedFormat, THREE.UnsignedByteType);
@@ -363,7 +374,8 @@ function hfTileTex() {
       if (q < 1) T[k] = Math.min(T[k], -D * (1 - q * q)); else if (q < 1.7) T[k] += D * 0.28 * Math.sin(Math.PI * (q - 1) / 0.7) ** 2;
     }
   };
-  for (let n = 0; n < 760; n++) blob(r() * HT_SIZE, r() * HT_SIZE, 0.09 + r() * 0.11, 0.12 + r() * 0.15, r() * 6.28, 0.012 + r() * 0.032);
+  if (MAPX.kind === 'snow') { const d = mapTileNoise(N, [[4, 0.6], [16, 0.3], [64, 0.1]], 331); for (let i = 0; i < N * N; i++) T[i] = 0.03 * (d[i] - 0.5); for (let n = 0; n < 140; n++) blob(r() * HT_SIZE, r() * HT_SIZE, 0.07 + r() * 0.05, 0.11 + r() * 0.07, r() * 6.28, 0.015 + r() * 0.025); }   // 雪：風吹的平緩起伏＋一點舊腳印
+  else for (let n = 0; n < 760; n++) blob(r() * HT_SIZE, r() * HT_SIZE, 0.09 + r() * 0.11, 0.12 + r() * 0.15, r() * 6.28, 0.012 + r() * 0.032);
   const u8 = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) u8[i] = hfEnc(T[i]);
   if (MAP_LITE) { const G = new Uint8Array(N * N * 2); hgFill(T, N, N, res, G, 0, 0, N - 1, N - 1, true); MAPX.htGTex = hgTex(G, N, N, true); }
   const t = new THREE.DataTexture(u8, N, N, THREE.RedFormat, THREE.UnsignedByteType);
@@ -374,8 +386,10 @@ function hfTileTex() {
 // 每一格：慢慢吹平一小段（每 3 格處理 18 列，約 2 秒一輪、兩分鐘左右淡一半），改過的範圍上傳到顯示卡（只傳那一塊）
 function hfFlush() {
   if (!HF.tex) return;
-  const { W, H } = HF, A = HF.h, B = HF.base;
-  if (++HF.fr % 3 === 0) {
+  const { W, H } = HF, A = HF.h, B = HF.base, snow = MAPX.kind === 'snow';
+  /* 12-21 雪地：腳印、撲救的凹痕一直留著（雪不會被吹平）→ 不用每 3 格整條重算、重傳；手機每 4 格才把新痕跡一起傳一次（手機少算縮小圖，比較不燙） */
+  if (snow && MAP_LITE && ++HF.fr % 4) return;
+  if (!snow && ++HF.fr % 3 === 0) {
     const j0 = HF.row, j1 = Math.min(H - 1, j0 + 17); HF.row = j1 + 1 >= H ? 0 : j1 + 1;
     for (let i = j0 * W, e = (j1 + 1) * W; i < e; i++) A[i] += (B[i] - A[i]) * 0.02;
     HF.rects.push([0, j0, W - 1, j1]);
@@ -404,7 +418,9 @@ function mapSandMat(sand) {
   MAPX.sandU = U;
   /* 12-17 使用者「怎麼讓手機更不燙」選「球場裡看不出差別的東西再簡化」：沙地每個像素都要往太陽方向看 8 次有沒有被坑邊擋住（約 26 次讀貼圖），
      沙子占沙灘畫面大半 → 手機改看 4 次、照樣看到一樣遠（坑影形狀差不多）；坑影、起伏的光影只畫到 28 m（電腦 40 m，手機上遠處的坑本來就小到看不清） */
-  m.customProgramCacheKey = () => 'mapSand2' + (MAP_LITE ? 'L3' : '');
+  const SN = MAPX.kind === 'snow';
+  if (SN) { m.roughness = 0.82; m.envMapIntensity = 0.45; m.normalScale.set(0.5, 0.5); }
+  m.customProgramCacheKey = () => 'mapSand2' + (MAP_LITE ? 'L3' : '') + (SN ? 'S' : '');
   m.onBeforeCompile = (sh) => {   // 高度 → 斜度改法線（光影）＋往太陽方向看有沒有被坑邊擋住（坑裡的影子，像照片那樣）
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec2 vSW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSW = (modelMatrix * vec4(transformed, 1.0)).xz;');
@@ -419,7 +435,7 @@ uniform vec4 uLn[4];
 uniform float uLnW;
 varying vec2 vSW;
 float lnDist(vec2 p, vec4 l) { vec2 a = l.xy, b = l.zw, ab = b - a; float L2 = dot(ab, ab); if (L2 < 1e-4) return 1e3; float t = clamp(dot(p - a, ab) / L2, 0.0, 1.0); return length(p - a - ab * t); }
-${MAP_SHORE_GLSL}
+${SN ? 'float shoreD(vec2 p) { return 99.0; }' : MAP_SHORE_GLSL}
 // 這一點的沙面高低（公尺）：場地附近用會變的高度圖，外面用重複鋪的踩痕圖（tf＝外面要不要有坑：太遠、靠海的不要）
 float hAt(vec2 w, vec2 gx, vec2 gy, float tf) {
   vec2 uv = (w - uHFb.xy) * uHFb.zw, ed = min(uv, 1.0 - uv);
@@ -446,10 +462,11 @@ vec2 gAt(vec2 w, vec2 gx, vec2 gy, float tf) {
       float hCam = length(vSW - cameraPosition.xz), hTf = (1.0 - smoothstep(45.0, 80.0, length(vSW))) * smoothstep(1.0, 5.0, shoreD(vSW)), hNear = 1.0 - smoothstep(${MAP_LITE ? '10.0, 28.0' : '14.0, 40.0'}, hCam);
       float hC = hAt(vSW, hGx, hGy, hTf);
       { vec2 sd = normalize(uSunL.xz); float tanE = uSunL.y / length(uSunL.xz), sh = 0.0;
-        if (hNear > 0.0) for (int k = 1; k <= ${MAP_LITE ? 4 : 8}; k++) { float s = float(k) * ${MAP_LITE ? '0.012' : '0.006'} + float(k * k) * ${MAP_LITE ? '0.006' : '0.0015'}; sh = max(sh, smoothstep(0.0, 0.005, hAt(vSW + sd * s, hGx, hGy, hTf) - hC - s * tanE)); }
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.7, 0.84), sh * hNear * 0.8) * (1.0 + clamp(hC * 3.0, -0.12, 0.04));
+        ${SN && MAP_LITE ? `sh = smoothstep(0.004, 0.05, -hC) * 0.75; /* 手機雪地：不往太陽方向找坑邊，凹越深越藍（雪坑本來就是藍藍的） */ if (hNear < -1.0) for (int k = 1; k <= 1; k++)` : `if (hNear > 0.0) for (int k = 1; k <= ${MAP_LITE ? 4 : 8}; k++)`} { float s = float(k) * ${MAP_LITE ? '0.012' : '0.006'} + float(k * k) * ${MAP_LITE ? '0.006' : '0.0015'}; sh = max(sh, smoothstep(0.0, 0.005, hAt(vSW + sd * s, hGx, hGy, hTf) - hC - s * tanE)); }
+        ${SN ? `sh = max(sh, smoothstep(0.01, 0.06, -hC) * 0.55);   // 雪：深的坑底照不到光，偏藍
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.74, 0.95), sh * max(hNear, 0.5) * 0.85) * (1.0 + clamp(hC * 2.0, -0.08, 0.03));` : `diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.7, 0.84), sh * hNear * 0.8) * (1.0 + clamp(hC * 3.0, -0.12, 0.04));`}
         float ld = min(min(lnDist(vSW, uLn[0]), lnDist(vSW, uLn[1])), min(lnDist(vSW, uLn[2]), lnDist(vSW, uLn[3])));
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.66, 0.58), exp(-pow(ld / (uLnW * 1.1), 2.0))); }`)
+        diffuseColor.rgb *= mix(vec3(1.0), ${SN ? 'vec3(0.8, 0.86, 0.97)' : 'vec3(0.72, 0.66, 0.58)'}, exp(-pow(ld / (uLnW * 1.1), 2.0))); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { ${MAP_LITE ? 'vec2 hgr = gAt(vSW, hGx, hGy, hTf); vec3 hg = vec3(-hgr.x, 0.0, -hgr.y) * 2.2' : `float hl = hAt(vSW - vec2(0.02, 0.0), hGx, hGy, hTf), hr = hAt(vSW + vec2(0.02, 0.0), hGx, hGy, hTf), hd = hAt(vSW - vec2(0.0, 0.02), hGx, hGy, hTf), hu = hAt(vSW + vec2(0.0, 0.02), hGx, hGy, hTf);
         vec3 hg = vec3(hl - hr, 0.0, hd - hu) * (2.2 / 0.04)`} * (0.4 + 0.6 * hNear);
@@ -460,7 +477,7 @@ vec2 gAt(vec2 w, vec2 gx, vec2 gy, float tf) {
 }
 // 沙地只有一整塊：球場附近每 35 cm 一格（起伏、沙堆才畫得出來），往外越來越疏
 function mapBuildGround(sand) {
-  const st = MAP_LITE ? 0.6 : 0.35, gr = MAP_LITE ? 1.1 : 1.07, xs = mapSeaAxis(-450, 450, -24, 24, st, gr), zs = mapSeaAxis(-150, 310, -17, 17, st, gr)   /* 手機格子大一點：腳印、球坑是畫在表面上的，不靠格子密度 */, nx = xs.length, nz = zs.length;
+  const sn = MAPX.kind === 'snow', st = MAP_LITE ? (sn ? 0.75 : 0.6) : 0.35, gr = MAP_LITE ? (sn ? 1.14 : 1.1) : 1.07, xs = mapSeaAxis(-450, 450, -24, 24, st, gr), zs = sn ? mapSeaAxis(-450, 450, -17, 17, st, gr) : mapSeaAxis(-150, 310, -17, 17, st, gr)   /* 手機格子大一點：腳印、球坑是畫在表面上的，不靠格子密度 */, nx = xs.length, nz = zs.length;
   const pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2), col = new Float32Array(nx * nz * 3), idx = [];
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i, x = xs[i], z = zs[j]; pos.set([x, mapGroundY(x, z), z], k * 3); uv.set([x / 2.5, -z / 2.5], k * 2); mapSandColor(x, z, col, k); }
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
@@ -928,7 +945,7 @@ function mapSceneTick(dt, t) {
   for (const b of MAPX.boats || []) { b.m.position.y = MAP_SEA_Y + 0.12 * Math.sin(t * 0.8 + b.ph); b.m.rotation.z = 0.05 * Math.sin(t * 0.6 + b.ph); b.m.rotation.x = 0.03 * Math.sin(t * 0.7 + b.ph * 2); }
 }
 function mapBuildBeach() {
-  const g = new THREE.Group(); g.userData.mapScene = true;
+  const g = new THREE.Group(); g.userData.mapScene = true; MAPX.softKind = 'beach';
   hfInit();
   const { L, W } = state.building, sand = mapSandTex();
   g.add(...mapBuildGround(sand), ...mapBuildSea(), ...mapBuildPalms(), ...mapBuildProps(L / 2, W / 2), ...mapBuildFans(W / 2));
@@ -940,6 +957,7 @@ function mapLight(on) {
   if (on) {
     if (!MAPX.save) MAPX.save = { bg: scene.background, env: scene.environment, fog: scene.fog, hemi: [hemi.color.getHex(), hemi.groundColor.getHex(), hemi.intensity], sun: [sun.color.getHex(), sun.intensity, sun.position.clone()], fill: fill.intensity };
     if (MAPX.kind === 'arena') { arenaLight(); return; }
+    if (MAPX.kind === 'snow') { snowLight(); return; }
     const sky = MAPX.sky || (MAPX.sky = mapSkyTex());
     scene.background = sky;
     if (!MAPX.env) { const pm = new THREE.PMREMGenerator(renderer); MAPX.env = pm.fromEquirectangular(sky).texture; pm.dispose(); }
@@ -991,7 +1009,7 @@ function mapAfterBuild() {
   if (!kind) return;
   if (typeof BATCH !== 'undefined' && BATCH.on) batchOff();   // 下一格會照新的顯示狀態重新合併
   if (kind === 'arena') { arenaAfterBuild(); return; }
-  if (!MAPX.g) { MAPX.g = mapBuildBeach(); scene.add(MAPX.g); mapLight(true); }
+  if (!MAPX.g) { MAPX.g = kind === 'snow' ? snowBuild() : mapBuildBeach(); scene.add(MAPX.g); mapLight(true); }
   buildingGroup.visible = false; zonesGroup.visible = false;
   const keep = new Set(); let changed = false;
   for (const it of state.items) {
@@ -1007,9 +1025,10 @@ function mapAfterBuild() {
   if (changed) hfMarksRebuild([...MAPX.marks.values()].flatMap((m) => m.userData.hfLines || []));
 }
 function mapStep(dt) {
-  if (MAPX.kind === 'beach') { mapBallSandTick(); mapMoundTick(dt); }
+  if (mapSoft()) { mapBallSandTick(); mapMoundTick(dt); }
   if (!MAPX.g) return;
   if (MAPX.kind === 'arena') { arenaTick(dt); return; }
+  if (MAPX.kind === 'snow') { MAPX.t += dt; snowTick(dt, MAPX.t); const now = performance.now(); mapSandTick(now); mapSandParts(dt); return; }
   MAPX.t += dt;
   if (MAPX.seaU) { MAPX.seaU.uT.value = MAPX.t; MAPX.seaU.uSunV.value.copy(MAP_SUN_SKY).transformDirection(camera.matrixWorldInverse); }
   mapSceneTick(dt, MAPX.t);
@@ -1023,7 +1042,7 @@ const MAP_SAND_SND = new Set(['floor', 'land', 'squeak', 'step', 'slide']);
 // 噴起來的沙粒：每顆有自己的速度，掉回地面就停住、整團 1 秒內淡掉
 function mapSandBurst(x, y, z, n, spd, up, dx = 0, dz = 0, push = 0, size = 0.07, dark = 0) {
   if (!SAND.dot) { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'), gr = g.createRadialGradient(8, 8, 1, 8, 8, 8); gr.addColorStop(0, '#fff'); gr.addColorStop(0.7, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 16, 16); SAND.dot = new THREE.CanvasTexture(c); }
-  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), V = new Float32Array(n * 3), cols = [[0.82, 0.7, 0.5], [0.72, 0.6, 0.42], [0.9, 0.8, 0.62]].map((c) => dark ? [c[0] * 0.5, c[1] * 0.4, c[2] * 0.29] : c);   /* dark＝翻上來的濕沙，跟地面分得開 */
+  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), V = new Float32Array(n * 3), cols = (MAPX.kind === 'snow' ? [[0.97, 0.98, 1], [0.86, 0.9, 0.97], [1, 1, 1]] : [[0.82, 0.7, 0.5], [0.72, 0.6, 0.42], [0.9, 0.8, 0.62]]).map((c) => dark ? [c[0] * 0.5, c[1] * 0.4, c[2] * 0.29] : c);   /* dark＝翻上來的濕沙，跟地面分得開 */
   for (let i = 0; i < n; i++) {
     const a = fxRandom() * Math.PI * 2, s = spd * (0.3 + fxRandom() * 0.8), k = cols[i % 3], pu = push * (0.4 + fxRandom() * 0.9);
     P[i * 3] = x + (fxRandom() - 0.5) * 0.1; P[i * 3 + 1] = y; P[i * 3 + 2] = z + (fxRandom() - 0.5) * 0.1;
@@ -1058,7 +1077,7 @@ function mapSandHit(p, k, n = 0, d = null) {
     mapSandBurst(p.x, 0.04, p.z, Math.round(70 * n * q), 0.35, 3 + 2 * n, 0, 0, 0, 0.055);   // 正中間往上噴的一柱
   }
   mapSandBurst(p.x, 0.03, p.z, Math.round((70 + 130 * k) * (MAP_LITE ? 0.35 : 1)), 0.9 + 2.2 * k, 1.8 + 3.4 * k, 0, 0, 0, 0.095);   // 12-11 使用者：沙子濺起來太少
-  if (MAP_LITE) return;   // 手機：只噴一圈、不噴細沙、球不沾沙
+  if (MAP_LITE || MAPX.kind === 'snow') return;   // 手機：只噴一圈、不噴細沙、球不沾沙；雪不沾在球上
   mapSandBurst(p.x, 0.05, p.z, 30 + Math.round(40 * k), 0.4 + 0.9 * k, 0.8 + 1.4 * k, 0, 0, 0, 0.035);   // 細沙
   mapBallSandy(0.25 + 0.3 * k);
 }
@@ -1102,7 +1121,7 @@ function mapMoundTick(dt) {
 }
 // 12-13 開局卡頓：噴沙、沙堆、球上的沙，以前都是第一次碰地／碰球才準備畫法（手機頓 0.3 秒）→ 各做一個給 vbWarmFx 先編譯、先畫過（真的做一次再從清單拿出來，跟比賽用的一模一樣）
 function mapWarmList() {
-  if (MAPX.kind !== 'beach' || !MAPX.g || !MAPX.sandMat) return [];
+  if (!mapSoft() || !MAPX.g || !MAPX.sandMat) return [];
   const out = [];
   mapSandBurst(0, 0, 0, 2, 0, 0); out.push(SAND.parts.pop().m);
   mapMound({ m: { position: new THREE.Vector3(), userData: {} }, v: new THREE.Vector3(), fallV: 0 }); out.push(SAND.mounds.pop().m);
@@ -1111,7 +1130,7 @@ function mapWarmList() {
   return out;
 }
 function mapBallSandTick() {
-  if (MAP_LITE) return;
+  if (MAP_LITE || MAPX.kind === 'snow') return;
   if (!SAND.ballMat) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'), r = rnd32(77);
     for (let i = 0; i < 2200; i++) { const y = 128 * (0.5 + Math.asin(r() * 2 - 1) / Math.PI); g.fillStyle = ['#CDB48C', '#B89C72', '#E2D2B2'][i % 3]; g.globalAlpha = 0.7 + r() * 0.3; g.beginPath(); g.arc(r() * 256, y, 0.7 + r() * 1.6, 0, Math.PI * 2); g.fill(); }
@@ -1126,7 +1145,7 @@ function mapBallSandTick() {
 }
 // 碰到球（舉球、扣球、接球…）：沙從球上抖下來（第一人稱貼著球看得到），球上的沙少一點
 function mapBallTouch(b, kind) {
-  if (MAP_LITE) return;
+  if (MAP_LITE || MAPX.kind === 'snow') return;
   const s = MAPX.ballSand || 0, p = b.m.position, n = Math.round(10 + 50 * s) + (kind === 'spike' ? 12 : 0);
   mapSandBurst(p.x, p.y - 0.05, p.z, n, 0.35, 0.5, 0, 0, 0, 0.025);
   MAPX.ballSand = s * 0.82;
@@ -1146,7 +1165,7 @@ function mapSandDive(x, z, dx, dz) {
 }
 function mapSandStep(x, z, yaw, foot, exact) {
   const ox = exact ? 0 : Math.cos(yaw) * 0.12 * foot, oz = exact ? 0 : -Math.sin(yaw) * 0.12 * foot;
-  hfFoot(x + ox, z + oz, yaw, foot > 0 ? -1 : 1, 0.025 + fxRandom() * 0.012, false);
+  const sn = MAPX.kind === 'snow'; hfFoot(x + ox, z + oz, yaw, foot > 0 ? -1 : 1, sn ? 0.055 + fxRandom() * 0.015 : 0.025 + fxRandom() * 0.012, false);   // 12-21 使用者「雪地要厚 踩進去會有陷下去的感覺」：腳印 5.5～7 cm 深
   const now = performance.now(), p = SAND.a.set(x + ox, 0.05, z + oz);
   if (!MAP_LITE && SAND.parts.length < 40 && p.distanceTo(camera.position) < 9) mapSandBurst(p.x, 0.03, p.z, 7, 0.35, 0.9, 0, 0, 0, 0.045);   // 跑步踢起一點沙
   if (now - SAND.sndT > 45 && p.distanceTo(camera.position) < 14) { SAND.sndT = now; sfx('step', 0.6 + fxRandom() * 0.4, p.clone()); }   // 太遠、同時太多步就不放
@@ -1165,7 +1184,7 @@ function mapDiveTrack(key, av, on, now) {
 // 身上沾的沙（12-14 使用者：同一球內越打越多）：撲到沙上一次沾一大片，跑跳慢慢沾一點；下一球發球前 1.5 秒內拍掉。key＝'me' 或人物
 const BODY_SAND = new Map();
 function mapBodySand(key, av, now) {
-  if (MAP_LITE) return 0;
+  if (MAP_LITE || MAPX.kind === 'snow') return 0;
   let q = BODY_SAND.get(key); if (!q) BODY_SAND.set(key, (q = { v: 0, done: false, t: now }));
   const dt = Math.min(0.1, (now - q.t) / 1000), dv = SAND.dives.get(key === 'me' && av ? av : key); q.t = now;
   if (dv && dv.done && !q.done && now - (q.at || 0) > 1200) { q.v = Math.min(0.62, q.v + 0.2); q.at = now; } q.done = !!(dv && dv.done);
@@ -1194,7 +1213,7 @@ function mapSandTick(now) {
 }
 // 沙地的聲音：球砸沙、落地、球鞋在沙上（取代木地板的吱吱聲）、腳步、撲救滑沙。回傳 true＝已經放了、不用放木地板的聲音
 function mapSandSfx(ac, kind, q, vol, pan) {
-  if (MAPX.kind !== 'beach' || !MAP_SAND_SND.has(kind)) return false;
+  if (!mapSoft() || !MAP_SAND_SND.has(kind)) return false;
   const bus = sfxBus(ac), t = ac.currentTime + 0.004, out = ac.createGain(); out.gain.value = vol;
   let node = out; if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = pan; out.connect(pn); node = pn; }
   node.connect(bus.master);
@@ -1206,6 +1225,13 @@ function mapSandSfx(ac, kind, q, vol, pan) {
   };
   const thump = (f, dur, peak) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + dur); g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.02); };
   const p = Math.min(1.3, q);
+  if (MAPX.kind === 'snow') {   // 雪：鬆鬆脆脆的「嚓」，球落地悶悶的「噗」，沒有球鞋摩擦聲
+    if (kind === 'floor') { noise(0.18, 'lowpass', 700, 0.7, 1.3 * p); noise(0.16, 'bandpass', 3200, 0.9, 0.35 * p, t + 0.01, 1500); thump(75, 0.09, 0.8 * p); }
+    else if (kind === 'land') { noise(0.16, 'bandpass', 2600, 1.2, 0.7, t, 1300); noise(0.12, 'lowpass', 600, 0.7, 0.5); }
+    else if (kind === 'step') { const f = 2200 * (0.85 + fxRandom() * 0.3); noise(0.06, 'bandpass', f, 1.6, 0.45 * p, t, f * 0.6); noise(0.07, 'bandpass', f * 0.7, 1.4, 0.35 * p, t + 0.035, f * 0.45); noise(0.07, 'lowpass', 380, 0.7, 0.4 * p); }
+    else if (kind === 'slide') { noise(0.55, 'bandpass', 2400, 0.9, 0.22, t, 700); noise(0.2, 'lowpass', 450, 0.7, 0.35); thump(60, 0.08, 0.25); }
+    return true;
+  }
   if (kind === 'floor') { noise(0.2, 'lowpass', 1000, 0.7, 1.4 * p); noise(0.3, 'bandpass', 2600, 0.8, 0.4 * p, t + 0.01, 1100); thump(85, 0.1, 1.0 * p); }   // 悶悶的「噗」＋沙灑開的沙沙
   else if (kind === 'land') { noise(0.22, 'bandpass', 1900, 0.8, 0.8, t, 800); noise(0.14, 'lowpass', 800, 0.7, 0.5); }   // 12-14 使用者：只要沙子的聲音、大一點，不要後面那聲悶悶的
   else if (kind === 'squeak') noise(0.1, 'bandpass', 1700 + fxRandom() * 600, 1.1, 0.1 * p, t, 900);

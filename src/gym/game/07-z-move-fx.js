@@ -39,7 +39,7 @@ function moveFxHit(kind, q, p, v, b) {
   if (!MFX.on || !walk.on || LOBBY_MODE) return false;
   if (MFX.lv === 2) return moveFxHit2(kind, q, p, v, b);   /* 第二版（07-z-move-fx2.js） */
   MFX.shk = 1;
-  const sand = MAPX.kind === 'beach', mine = mfxMine(p.x, p.z), al = mine ? 1 : 0.6, fp = mine && !tpActive(), sp = v.length(), good = clamp((q - 0.3) / 0.6, 0, 1), D = MFX.v.copy(v).normalize(), A = MFX.w.crossVectors(D, Math.abs(D.y) > 0.9 ? MFX.u.set(1, 0, 0) : MFX.up).normalize(), B = MFX.u.crossVectors(D, A), ax = A.x, ay = A.y, az = A.z, bx = B.x, by = B.y, bz = B.z, dx = D.x, dy = D.y, dz = D.z;
+  const sand = mapSoft(), mine = mfxMine(p.x, p.z), al = mine ? 1 : 0.6, fp = mine && !tpActive(), sp = v.length(), good = clamp((q - 0.3) / 0.6, 0, 1), D = MFX.v.copy(v).normalize(), A = MFX.w.crossVectors(D, Math.abs(D.y) > 0.9 ? MFX.u.set(1, 0, 0) : MFX.up).normalize(), B = MFX.u.crossVectors(D, A), ax = A.x, ay = A.y, az = A.z, bx = B.x, by = B.y, bz = B.z, dx = D.x, dy = D.y, dz = D.z;
   const Z = fp ? 0.58 : mine ? 1.45 : 1;   /* 第三人稱看自己：鏡頭在背後 3 公尺多，畫大一點才看得到；第一人稱就在眼前，縮小才不擋球 */
   const ring = (s0, s1, life, col, a, w, o = {}) => mfxAdd(1, p.x, p.y, p.z, { dx, dy, dz, s0: s0 * Z, s1: s1 * Z, life, col, al: a * al, w, ...o });
   if (kind === 'spike' || kind === 'serve' || kind === 'hit') {
@@ -68,7 +68,7 @@ function moveFxHit(kind, q, p, v, b) {
 }
 // 腳邊揚灰（k 0～1 大小）；沙灘改噴沙
 function mfxDust(x, z, k, al, dx = 0, dz = 0) {
-  if (MAPX.kind === 'beach') { mapSandBurst(x, 0.04, z, Math.round((MAP_LITE ? 8 : 22) + 34 * k), 0.8 + 0.9 * k, 1.1 + 1.1 * k, dx, dz, 0.8, 0.05); return; }
+  if (mapSoft()) { mapSandBurst(x, 0.04, z, Math.round((MAP_LITE ? 8 : 22) + 34 * k), 0.8 + 0.9 * k, 1.1 + 1.1 * k, dx, dz, 0.8, 0.05); return; }
   if (FUN.mode === 'dark') return;
   const n = 7 + Math.round(6 * k); for (let i = 0; i < n; i++) { const a = (i + fxRandom() * 0.8) / n * Math.PI * 2, u = (1.5 + 2 * k) * (0.7 + 0.6 * fxRandom()), c = Math.cos(a), s = Math.sin(a), r = 0.07 + 0.07 * k; mfxAdd(0, x + c * 0.16, 0.05 + r * 0.5, z + s * 0.16, { vx: c * u + dx, vy: 0.35 + 0.5 * k * fxRandom(), vz: s * u + dz, s0: r * 0.6, s1: r * (1.5 + 0.7 * fxRandom()), life: 0.32 + 0.2 * k, col: '#F6EEE6', al: 0.62 * al, drag: 6 }); }
 }
@@ -84,7 +84,7 @@ function mfxLand(x, z, k, mine) {
 function mfxSlide(S, x, z, mine) {
   const d = Math.hypot(x - S.x, z - S.z); if (d > 1.5) { S.x = x; S.z = z; return; } if (d < 0.16) return;
   const ux = (x - S.x) / d, uz = (z - S.z) / d, al = mine ? 1 : 0.6; S.x = x; S.z = z; if (FUN.mode === 'dark') return;
-  if (MAPX.kind === 'beach') { mapSandBurst(x, 0.04, z, MAP_LITE ? 6 : 16, 0.6, 1, ux, uz, 1.4, 0.045); return; }   /* 貼到沙上那一大片由 mapSandDive 噴，這裡是滑過去帶起來的 */
+  if (mapSoft()) { mapSandBurst(x, 0.04, z, MAP_LITE ? 6 : 16, 0.6, 1, ux, uz, 1.4, 0.045); return; }   /* 貼到沙上那一大片由 mapSandDive 噴，這裡是滑過去帶起來的 */
   for (let i = 0; i < 2; i++) { const o = (fxRandom() - 0.5) * 0.5, r = 0.1 + 0.07 * fxRandom(); mfxAdd(0, x - uz * o, 0.07, z + ux * o, { vx: ux * 0.8 - uz * o * 2.5, vy: 0.4, vz: uz * 0.8 + ux * o * 2.5, s0: r * 0.6, s1: r * 1.7, life: 0.5, col: '#F6EEE6', al: 0.6 * al, drag: 4 }); }
   const o = (fxRandom() - 0.5) * 0.7; mfxAdd(2, x - uz * o, 0.06, z + ux * o, { dx: ux, dy: 0, dz: uz, vx: ux * 1.5, vz: uz * 1.5, s0: 0.14, s1: 0.3, w: 0.014, life: 0.26, col: '#FFFFFF', al: 0.7 * al, drag: 3 });
 }
@@ -96,7 +96,7 @@ function moveFxAv(av, dt) {
   const jump = Math.hypot(x - S.x, z - S.z) > 1.5; S.x = x; S.z = z; if (jump) { S.h = h; S.air = h > 0.12; S.top = 0; S.slide = null; return; }
   if (!S.air && h > 0.12) { S.air = true; S.top = h; if ((h - S.h) / dt > 1 && E[13] > 0.8) mfxTakeoff(x, z, 0.8, false); }
   else if (S.air) { S.top = Math.max(S.top, h); if (h < 0.05) { if (S.top > 0.22 && E[13] > 0.5) mfxLand(x, z, clamp(S.top / 0.8, 0.2, 1), false); S.air = false; } }
-  S.h = h; if (E[13] < 0.42) { if (S.slide) mfxSlide(S.slide, x, z, false); else { S.slide = { x, z }; if (MAPX.kind !== 'beach') mfxDust(x, z, 0.6, 0.6); } } else S.slide = null;
+  S.h = h; if (E[13] < 0.42) { if (S.slide) mfxSlide(S.slide, x, z, false); else { S.slide = { x, z }; if (!mapSoft()) mfxDust(x, z, 0.6, 0.6); } } else S.slide = null;
 }
 function moveFxStep(dt) {
   const M = MFX; if (!M.mesh) { if (!M.list.length && !walk.on) return; mfxMesh(); }
@@ -107,7 +107,7 @@ function moveFxStep(dt) {
     /* 撲救：身體貼到地板才揚灰（看得到自己時照骨盆高度；第一人稱撲出去 0.4 秒後） */
     const B = tpActive() && TP.av && TP.av.real && TP.av.real.B, on = (walk.dive || walk.down > 0) && walk.diveFish !== 'slip', low = on && (B && B.pelvis ? B.pelvis.matrixWorld.elements[13] < 0.42 : !walk.dive || walk.dive.t > 0.4);
     const bx = B && B.pelvis ? B.pelvis.matrixWorld.elements[12] : walk.x, bz = B && B.pelvis ? B.pelvis.matrixWorld.elements[14] : walk.z;
-    if (low) { if (M.dive) mfxSlide(M.dive, bx, bz, true); else { M.dive = { x: bx, z: bz }; if (MAPX.kind !== 'beach') mfxDust(bx, bz, 0.7, 1, walk.dive ? walk.dive.vx * 0.5 : 0, walk.dive ? walk.dive.vz * 0.5 : 0); } } else M.dive = null;
+    if (low) { if (M.dive) mfxSlide(M.dive, bx, bz, true); else { M.dive = { x: bx, z: bz }; if (!mapSoft()) mfxDust(bx, bz, 0.7, 1, walk.dive ? walk.dive.vx * 0.5 : 0, walk.dive ? walk.dive.vz * 0.5 : 0); } } else M.dive = null;
   }
   if (!M.list.length && M.warm < 12) { M.warm++; mfxAdd(1, 0, -50, 0, { s0: 0.01, s1: 0.01, life: 0.01 + dt }); }   /* 進場先在地板下 50 公尺畫幾格：顯示卡先準備好，第一次出現才不會頓一下 */
   if (!M.list.length) { M.mesh.visible = false; return; }
@@ -117,6 +117,6 @@ function moveFxStep(dt) {
     const f = Math.exp(-q.drag * dt), e = 1 - (1 - u) * (1 - u), s = q.s0 + (q.s1 - q.s0) * e, c = M.col.set(q.col); q.vx *= f; q.vy *= f; q.vz *= f; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
     const l = Math.hypot(q.dx, q.dy, q.dz) || 1; q.i = n; M.a.setXYZW(n, q.x, q.y, q.z, q.k); M.b.setXYZW(n, q.dx / l, q.dy / l, q.dz / l, q.h); M.c.setXYZW(n, c.r, c.g, c.b, q.al * (q.k === 0 ? (1 - u) * Math.min(1, u * 8) : 1 - u * u)); M.d.setXYZW(n, s, q.k === 1 ? q.w * (1 - 0.5 * u) : q.w, q.gap, q.face); n++; return true;
   });
-  M.mesh.material.uniforms.uK.value = MAPX.kind === 'beach' ? 2.6 : 1.7;   /* 沙灘很亮：線和環要更亮才看得到 */
+  M.mesh.material.uniforms.uK.value = mapSoft() ? 2.6 : 1.7;   /* 沙灘很亮：線和環要更亮才看得到 */
   M.mesh.geometry.instanceCount = n; M.mesh.visible = n > 0; M.a.needsUpdate = M.b.needsUpdate = M.c.needsUpdate = M.d.needsUpdate = true;
 }

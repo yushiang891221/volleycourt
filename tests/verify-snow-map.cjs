@@ -1,0 +1,43 @@
+// 聖誕雪地（2026-12-21 使用者：「想要做聖誕節的雪地地圖」「雪地要厚 踩進去會有陷下去的感覺 但不會影響走路跑步手感」）
+// 一、伺服器裁判：開賽 rules.map＝'snow' → 跟沙灘一樣沒有牆、球落地陷進雪裡不彈（網頁和伺服器要一樣，不然落點對不上）
+// 二、自訂房間：場地選單有「雪地」、房間設定收得進去
+// 三、雪面高度：球場裡比鞋底高 1～4.5 cm（鞋子埋進雪裡；不超過沙灘的 5 cm，地上的圈圈才不會被雪蓋住）；看台底下鋪平
+// 四、手機省電：雪地的地面不往太陽方向找坑邊、雪痕不用每 3 格重傳、地面格子比沙灘粗
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), { pathToFileURL } = require('node:url');
+const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join(root, f)).href, read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+(async () => {
+  let T = 1000; Object.defineProperty(globalThis, 'performance', { value: { now: () => T, timeOrigin: 0 }, configurable: true, writable: true });
+  const { MatchHost } = await import(url('server/match/host.mjs'));
+  for (const [map, sand, on] of [['snow', true, true], ['beach', true, true], ['arena', false, true], ['', false, false]]) {
+    const h = new MatchHost(() => {}, () => {});
+    h.start({ c: { id: 'c', x: 0, z: 0, rot: 180 }, sg: -1, six: false, seats: [['p1', null], ['p2', null]], names: { p1: 'a', p2: 'b' }, rules: { speed: 1, map, to: 15 }, requireFrameAck: true });
+    clearInterval(h.timer);
+    assert.equal(h.g.BALL_OPEN.sand, sand, `${map || '室內'}：落地陷進去 ${sand}`); assert.equal(h.g.BALL_OPEN.on, on, `${map || '室內'}：沒有牆 ${on}`);
+    h.stop?.();
+  }
+  console.log('PASS 伺服器裁判：雪地沒有牆、落地陷進雪裡');
+
+  assert.match(read('js/room-options.js'), /\['snow', '雪地'\]/, '房間場地選單有雪地');
+  assert.match(read('js/room-settings.js'), /MAPS=\['','beach','snow'\]/, '房間設定收得進雪地');
+  const scene = read('src/gym/game/03-z-map-scene.js');
+  assert.match(scene, /MAP_KINDS = new Set\(\['beach', 'snow'\]\)/, '換場地認得雪地');
+  console.log('PASS 自訂房間：可以選雪地');
+
+  // 雪面高度：把需要的函式拿出來單獨跑
+  const snow = read('src/gym/game/03-z-map-snow.js'), fn = (src, name) => { const i = src.indexOf('function ' + name + '('); assert(i >= 0, name); let d = 0, j = src.indexOf('{', i); for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && !--d) break; } return src.slice(i, j + 1); };
+  const ctx = { Math }; vm.createContext(ctx);
+  vm.runInContext([fn(scene, 'mapHash'), fn(scene, 'mapVN'), scene.match(/const hfSm = [^\n]*/)[0], snow.match(/const SNOW_FLAT = [^\n]*/)[0], fn(snow, 'snowLandY'), 'this.snowLandY = snowLandY;'].join('\n'), ctx);
+  let lo = 9, hi = -9;
+  for (let x = -9; x <= 9; x += 0.13) for (let z = -4.5; z <= 4.5; z += 0.11) { const y = ctx.snowLandY(x, z); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+  assert(lo >= 0.012 && hi <= 0.045, `球場裡雪面 ${lo.toFixed(3)}～${hi.toFixed(3)} m`);
+  for (const [x, z] of [[0, 15], [-8, 17.5], [8, 19]]) assert(Math.abs(ctx.snowLandY(x, z) - 0.02) < 0.01, '看台底下鋪平 ' + x + ',' + z);
+  assert(ctx.snowLandY(70, 0) > 1, '遠處有雪丘');
+  console.log(`PASS 雪面：球場裡比鞋底高 ${(lo * 100).toFixed(1)}～${(hi * 100).toFixed(1)} cm`);
+
+  assert.match(scene, /SN && MAP_LITE \? `sh = smoothstep/, '手機雪地不找坑邊影子');
+  assert.match(scene, /if \(snow && MAP_LITE && \+\+HF\.fr % 4\) return;/, '手機雪痕每 4 格才傳一次');
+  assert.match(scene, /st = MAP_LITE \? \(sn \? 0\.75 : 0\.6\)/, '手機雪地地面格子比沙灘粗');
+  assert.match(read('src/gym/game/03-z-map-snow.js'), /N = MAP_LITE \? 500 : 1600/, '手機雪花少');
+  console.log('PASS 手機省電設定都在');
+  process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });
