@@ -39,6 +39,13 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   assert.match(scene, /st = MAP_LITE \? \(sn \? 0\.75 : 0\.6\)/, '手機雪地地面格子比沙灘粗');
   assert.match(read('src/gym/game/03-z-map-snow.js'), /N = MAP_LITE \? 500 : 1600/, '手機雪花少');
   console.log('PASS 手機省電設定都在');
+  // 12-22 樹改寫實（一片片枝葉）但不能變卡：外圈森林一片枝葉只有一段、手機一律最省的那級、單獨的樹併成一個網格、森林用同一個形狀一次畫
+  { const sn = read('src/gym/game/03-z-map-snow.js');
+    assert.match(sn, /far: \{ S: 1, n: 10, k: 5, kx: 2, fill: 4 \}, lite: \{ S: 1, n: 7, k: 4, kx: 1, fill: 0 \}/, '森林、手機枝葉細節');
+    assert.match(sn, /SNOW_FIR_LOD\[MAP_LITE \? 'lite' : lod\]/, '手機一律 lite');
+    assert.match(sn, /snowFirMerged\(M\)/, '單獨的樹併成一個網格');
+    assert.match(sn, /new THREE\.InstancedMesh\(snowFirGeo\(8, 2\.4, 0\.85, 77, 'far'\)/, '森林一次畫');
+    console.log('PASS 雪地寫實樹：細節分級、不多畫'); }
 
   // 12-21 雪地冬裝（第二版）：只換雪靴＋聖誕帽，袖型、褲子照自己的設定；進場、換場地都會換
   const ar = read('js/avatar-real.js');
