@@ -25,6 +25,7 @@ export function createGameCore(S = {}) {
   const realBreath = S.realBreath || (() => null);
   const loadBallTextures = S.loadBallTextures || (() => null);
   const makeBallMaterial = S.makeBallMaterial || (() => null);
+  const mergeGeometries = S.mergeGeometries || (() => null);
   const CSS2DObject = S.CSS2DObject || class extends THREE.Object3D { constructor(el) { super(); this.element = el; } };
   const normalizeLook = S.normalizeLook || (() => null);
   const myLookCode = S.myLookCode || (() => null);
@@ -213,7 +214,7 @@ export function createGameCore(S = {}) {
     chars.forEach((ch, i) => { if (ch !== ' ') m.fillText(ch, x, base); x += ws[i] + (i < chars.length - 1 ? gap : 0) + (ch === ' ' ? gap * 0.7 : 0); });
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
     const grid = (ctx, color, lw) => { ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath(); for (let i = 0; i <= cols; i++) { ctx.moveTo(i * PX, 0); ctx.lineTo(i * PX, H); } for (let j = 0; j <= rows; j++) { ctx.moveTo(0, j * PX); ctx.lineTo(W, j * PX); } ctx.stroke(); };
-    grid(c, pale ? 'rgba(226,232,240,0.62)' : 'rgba(20,20,20,0.85)', pale ? 2 : 1.8);
+    grid(c, pale ? 'rgba(226,232,240,0.42)' : 'rgba(24,24,24,0.55)', pale ? 1.2 : 1.1);   /* 12-21 使用者「網格線太黑太粗了 都看不清楚對面」：0.85／1.8 → 0.55／1.1（淺色 0.62／2 → 0.42／1.2） */
     // 字＝印在網線上：只有字經過的那段網線變白（網目一樣是空的，看得到對面）；字裡面的網線畫粗一點，細字也看得出形狀
     const lit = document.createElement('canvas'); lit.width = W; lit.height = H; const l = lit.getContext('2d');
     grid(l, pale ? 'rgba(255,255,255,0.2)' : 'rgba(236,236,236,0.13)', 6.5);   /* 2026-11-20：再粗一點、淡一點；12-07 使用者：再淡一點（0.38→0.24）；12-07 又說太白太明顯（0.24→0.13、不要純白） */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
@@ -225,8 +226,8 @@ export function createGameCore(S = {}) {
     const t = new THREE.CanvasTexture(cv); t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.colorSpace = THREE.SRGBColorSpace;
     NET_TEXT_TEX.set(key, t); return t;
   }
-  function net(g, span, top, depth, tape = '#FFFFFF', text = '') {
-    const t = text ? netTextTexture(span, depth, text) : netTexture().clone(); if (!text) { t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5); }
+  function net(g, span, top, depth, tape = '#FFFFFF', text = null) {   // text＝null：羽球／匹克球的普通網；字串（空的也算）：排球網（兩條側邊白帶）
+    const t = text != null ? netTextTexture(span, depth, text) : netTexture().clone(); if (text == null) { t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5); }
     // 網面分格：被球打到時可以讓網子局部鼓起來、晃幾下
     const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth, 24, 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
     m.rotation.y = Math.PI / 2;
@@ -234,6 +235,31 @@ export function createGameCore(S = {}) {
     m.userData.netMesh = { span, depth, base: m.geometry.attributes.position.array.slice() };
     g.add(m);
     const tp = box(g, 0.02, 0.07, span, tape, 0, top - 0.07, 0); if (tp) tp.userData.netTape = true;
+    if (text != null && span > 10) netTags(m, tp, depth);
+  }
+  const NET_TAG = 'PLAY ONE', NET_TAG_POLE = 4.5;
+  let NET_TAG_MAT = null;
+  function netTagMat() {
+    if (NET_TAG_MAT) return NET_TAG_MAT;
+    const PX = 96, H = 128, ms = document.createElement('canvas').getContext('2d'), FONT = `900 ${PX}px "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif`, SK = 0.24; ms.font = FONT;
+    const chars = [...NET_TAG], ws = chars.map((ch) => (ch === ' ' ? 0 : ms.measureText(ch).width)), gap = PX * 0.1, gaps = chars.length - 1 + chars.filter((ch) => ch === ' ').length * 0.9;
+    const W = Math.ceil(ws.reduce((n, w) => n + w, 0) + gap * gaps + 16 + H * SK), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+    /* 12-21 使用者「粗的斜體那種」：最粗的字＋同色描邊再加粗，整排往右斜 */
+    c.font = FONT; c.textBaseline = 'middle'; c.fillStyle = c.strokeStyle = '#151515'; c.lineWidth = PX * 0.07; c.lineJoin = 'round';
+    c.setTransform(1, 0, -SK, 1, H * SK, 0);
+    let x = 8; chars.forEach((ch, i) => { if (ch !== ' ') { c.fillText(ch, x, H / 2 + PX * 0.04); c.strokeText(ch, x, H / 2 + PX * 0.04); } x += ws[i] + gap + (ch === ' ' ? gap * 0.9 : 0); });
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    NET_TAG_MAT = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    NET_TAG_MAT.userData.aspect = W / H; return NET_TAG_MAT;
+  }
+  function netTagMesh(h, y, z) {
+    const M = netTagMat(), w = h * M.userData.aspect, xc = NET_TAG_POLE - 0.1 - w / 2, P = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const q = new THREE.PlaneGeometry(w, h); if (sz < 0) q.rotateY(Math.PI); q.translate(sx * xc, y, sz * z); P.push(q); }
+    const o = new THREE.Mesh(mergeGeometries(P, false), M); o.raycast = () => {}; o.renderOrder = 2; return o;
+  }
+  function netTags(m, tp, depth) {
+    const lo = netTagMesh(0.036, -depth / 2 + 0.025, 0.004); lo.userData.base = lo.geometry.attributes.position.array.slice(); m.add(lo); m.userData.netMesh.tag = lo;   // 下白帶：掛在網面上，網子晃的時候一起晃（netFxStep）
+    if (tp) { const hi = netTagMesh(0.05, 0, 0.0105); hi.rotation.y = Math.PI / 2; tp.add(hi); }   // 上白帶：掛在白帶上，白帶抖它就跟著抖
   }
   function netFxHit(...a) { return S.netFxHit ? S.netFxHit(...a) : undefined; }
   function netFxStep(...a) { return S.netFxStep ? S.netFxStep(...a) : undefined; }
