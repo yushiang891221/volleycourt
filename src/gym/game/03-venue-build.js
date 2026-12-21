@@ -74,7 +74,7 @@ function loadKit() {
   draco.setDecoderPath('/js/vendor/three-0.160.0/examples/jsm/libs/draco/gltf/');
   const loader = new GLTFLoader();
   loader.setDRACOLoader(draco);
-  KIT.ao = new THREE.TextureLoader().load('assets/models/gym-kit-ao.jpg?v=' + KIT_V);
+  KIT.ao = new THREE.TextureLoader().load((typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'assets/models/gym-kit-ao.phone.jpg' : 'assets/models/gym-kit-ao.jpg') + '?v=' + KIT_V);   // 12-20 手機讀小一半的陰影圖
   KIT.ao.flipY = false;          // glTF 的 UV 方向
   KIT.ao.channel = 1;            // 第二組 UV（TEXCOORD_1）
   loader.load('assets/models/gym-kit.glb?v=' + KIT_V, (gltf) => {

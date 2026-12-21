@@ -236,17 +236,31 @@ function drawShorts(S, L) {
   for (const u of [0.5, 1.0, 0.0]) g.fillRect(u * W - W * 0.015, 0, W * 0.03, H);
   S.t.needsUpdate = true;
 }
+// 縮小後輕微銳化（跟 tools/make-phone-textures.py 同樣力道）
+function sharpen(x, W, H, k = 0.125) {
+  const d = x.getImageData(0, 0, W, H), p = d.data, o = p.slice(), row = W * 4;
+  for (let y = 1; y < H - 1; y++) for (let i = y * row + 4, e = y * row + row - 4; i < e; i++) { if ((i & 3) === 3) continue; p[i] = o[i] + k * (4 * o[i] - o[i - 4] - o[i + 4] - o[i - row] - o[i + row]); }
+  x.putImageData(d, 0, 0);
+}
+// 球褲只看兩個顏色，同色的人共用一張（6 對 6 省掉十來張重複圖）
+const SHORTS_TEX = new Map();
+function shortsTex(L) {
+  const key = L.shorts + '|' + L.trim; let S = SHORTS_TEX.get(key);
+  if (!S) { SHORTS_TEX.set(key, S = canvasTex(512, 256)); drawShorts(S, L); }
+  return S;
+}
 // 鞋子貼圖右下角是鞋子附的短襪 → 換成襪子顏色（sRGB 值寫進貼圖）；不穿襪子＝膚色（隱形襪）。同一種顏色共用一張
 const SHOE_TEX = new Map();
 function shoeTex(src, base, col, flat, style = 0, geo = null) {
   const key = col + flat + '|' + style; if (SHOE_TEX.has(key)) return SHOE_TEX.get(key);
-  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const x = c.getContext('2d'); x.drawImage(src, 0, 0);
-  if (style && geo) { const p = paintShoe(src, geo, style); if (p) x.drawImage(p, 0, 0); }   // 球鞋款式（js/shoe-look.js）
+  const c = document.createElement('canvas'), half = SMALL_GPU ? 2 : 1; c.width = src.width / half; c.height = src.height / half; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, c.width, c.height);
+  if (style && geo) { const p = paintShoe(src, geo, style); if (p) x.drawImage(p, 0, 0, c.width, c.height); }   // 球鞋款式（js/shoe-look.js）
   const X0 = Math.floor(c.width * 0.76), Y0 = Math.floor(c.height * 0.845), d = x.getImageData(X0, Y0, c.width - X0, c.height - Y0), A = d.data;
   let mean = 0; for (let i = 0; i < A.length; i += 4) mean += A[i] + A[i + 1] + A[i + 2]; mean /= A.length / 4 * 3;
   const cc = new THREE.Color(col).getRGB({}, THREE.SRGBColorSpace);
   for (let i = 0; i < A.length; i += 4) { const k = flat ? 1 : (A[i] + A[i + 1] + A[i + 2]) / 3 / mean; A[i] = Math.min(255, cc.r * 255 * k); A[i + 1] = Math.min(255, cc.g * 255 * k); A[i + 2] = Math.min(255, cc.b * 255 * k); }
   x.putImageData(d, X0, Y0);
+  if (SMALL_GPU) sharpen(x, c.width, c.height);
   const t = new THREE.CanvasTexture(c); t.flipY = base.flipY; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = base.wrapS; t.wrapT = base.wrapT;
   SHOE_TEX.set(key, t); return t;
 }
@@ -857,7 +871,8 @@ async function shareMaps(g) {
 function loadVroid(url) {
   if (VROID[url]) return VROID[url];
   return (VROID[url] = (async () => {
-    const g = await loadGlb(asset(url)); await realBreath(); const s = g.scene; s.updateMatrixWorld(true);
+    // 12-20 手機讀貼圖小一半的版本（tools/make-phone-textures.py），省顯示記憶體；讀不到照舊讀原檔
+    const g = await (SMALL_GPU ? loadGlb(asset(url.replace(/\.glb(?=$|\?)/, '.phone.glb'))).catch(() => loadGlb(asset(url))) : loadGlb(asset(url))); await realBreath(); const s = g.scene; s.updateMatrixWorld(true);
     try { await shareMaps(g); } catch (e) { console.warn('[共用貼圖]', e); }   /* 認不出來就照舊各用各的 */
     const face = [], groups = new Map(), caps = [], skinBox = new THREE.Box3();
     s.traverse(o => {
@@ -1444,13 +1459,14 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   wearCut(T, parts, L.top);
   // 材質
   parts.Human.material = toon({ color: L.skin });
-  R.jer = canvasTex(1024, 512); R.sho = canvasTex(512, 256);
+  R.jer = canvasTex(1024, 512);
   const J = jerseyMats(R); parts.jersey.material = J.m; R.jU.uTrim.value.set(L.trim);
+  R.sho = shortsTex(L);
   parts.shorts.material = toon({ map: R.sho.t, side: THREE.DoubleSide });
   const sh = T.parts.shoes.material, src = sh.map && sh.map.image;
   if (BARE && !T.bareGeo) { parts.shoes.geometry = footGeo(T); parts.shoes.material = toon({ color: L.skin }); }   // 腳還沒載好：先用鞋子捏的腳，載好再換
   else { parts.shoes.geometry = shoeGeoV(T); parts.shoes.material = toon({ map: src && src.width ? shoeTex(src, sh.map, L.sock ? L.sockC : L.skin, !L.sock, (L.eq && L.eq.shoe) | 0, T.parts.shoes.geometry) : sh.map }); }   // 鞋子換成排球鞋外形（shoeGeoV）
-  R.fonts = paintJersey(R, L); drawShorts(R.sho, L);
+  R.fonts = paintJersey(R, L);
   for (const n of ['Human', 'shorts', 'shoes']) makeOutline(parts[n], 0.0022);
   if (BARE) { if (!wearFeet(R)) BARE_LOAD?.then(() => { if (!R.dead && BARE) wearFeet(R); }); }
   makeOutline(parts.jersey, 0.0022, J.ol);
