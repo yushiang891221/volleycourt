@@ -52,11 +52,11 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   console.log('PASS 雪地冬裝：雪靴、聖誕帽（袖型、褲子照自己的）');
   // 12-22 雪地放聖誕歌（傳統曲自己編曲合成）：練習、死球 DJ 都換；練習中換地圖歌也換；DJ 不能再用沒定義的 ph（12-07～12-22 比賽 DJ 整個沒聲音）
   const amb = read('src/gym/game/11-z-ambience.js');
-  assert.match(amb, /AMB_SNOW = \{ dj: \['assets\/bgm\/snow-dj-jingle\.mp3'\], lofi: \['assets\/bgm\/snow-carols\.mp3'\] \}/, '雪地兩首聖誕歌');
+  assert.match(amb, /AMB_SNOW = \{ dj: \['assets\/bgm\/snow-rock-dj\.mp3'\], lofi: \['assets\/bgm\/snow-rock-carols\.mp3'\] \}/, '雪地兩首聖誕歌');
   assert.match(amb, /function ambMusicList\(kind\) \{ if \(ambSnow\(\)\) return AMB_SNOW\[kind\];/, '雪地優先放聖誕歌');
   assert.match(amb, /if \(AMB\.lofi && AMB\.lofiKey !== lofiKey\)/, '練習中換地圖，歌跟著換');
   assert.doesNotMatch(amb, /&& !!ph\)/, 'DJ 不能用沒定義的 ph');
-  for (const f of ['assets/bgm/snow-carols.mp3', 'assets/bgm/snow-dj-jingle.mp3']) assert.ok(fs.statSync(path.join(root, f)).size > 500000, f);
+  for (const f of ['assets/bgm/snow-rock-carols.mp3', 'assets/bgm/snow-rock-dj.mp3']) assert.ok(fs.statSync(path.join(root, f)).size > 500000, f);
   console.log('PASS 雪地聖誕歌：練習＋死球 DJ');
   // 12-22 使用者「鞋子沒做好 然後帽子尾巴不會甩 然後耳機穿模了」
   assert.match(ar, /T\.bootFur = bootCuff\(/, '靴口是另外做的一圈圓毛邊（不是腿的網格往外推）');
