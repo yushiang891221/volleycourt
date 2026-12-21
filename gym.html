@@ -3114,7 +3114,7 @@ function netTextTexture(span, depth, text, band = 4.5, pale = false) {   // pale
   chars.forEach((ch, i) => { if (ch !== ' ') m.fillText(ch, x, base); x += ws[i] + (i < chars.length - 1 ? gap : 0) + (ch === ' ' ? gap * 0.7 : 0); });
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
   const grid = (ctx, color, lw) => { ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath(); for (let i = 0; i <= cols; i++) { ctx.moveTo(i * PX, 0); ctx.lineTo(i * PX, H); } for (let j = 0; j <= rows; j++) { ctx.moveTo(0, j * PX); ctx.lineTo(W, j * PX); } ctx.stroke(); };
-  grid(c, pale ? 'rgba(226,232,240,0.62)' : 'rgba(20,20,20,0.85)', pale ? 2 : 1.8);
+  grid(c, pale ? 'rgba(226,232,240,0.42)' : 'rgba(24,24,24,0.55)', pale ? 1.2 : 1.1);   /* 12-21 使用者「網格線太黑太粗了 都看不清楚對面」：0.85／1.8 → 0.55／1.1（淺色 0.62／2 → 0.42／1.2） */
   // 字＝印在網線上：只有字經過的那段網線變白（網目一樣是空的，看得到對面）；字裡面的網線畫粗一點，細字也看得出形狀
   const lit = document.createElement('canvas'); lit.width = W; lit.height = H; const l = lit.getContext('2d');
   grid(l, pale ? 'rgba(255,255,255,0.2)' : 'rgba(236,236,236,0.13)', 6.5);   /* 2026-11-20：再粗一點、淡一點；12-07 使用者：再淡一點（0.38→0.24）；12-07 又說太白太明顯（0.24→0.13、不要純白） */ l.globalCompositeOperation = 'destination-in'; l.drawImage(mk, 0, 0);
@@ -3143,11 +3143,13 @@ const NET_TAG = 'PLAY ONE', NET_TAG_POLE = 4.5;   // 標竿在 ±4.5 m（邊線�
 let NET_TAG_MAT = null;
 function netTagMat() {
   if (NET_TAG_MAT) return NET_TAG_MAT;
-  const PX = 96, H = 128, ms = document.createElement('canvas').getContext('2d'), FONT = `900 ${PX}px "Helvetica Neue", Helvetica, "Arial Black", Arial, sans-serif`; ms.font = FONT;
-  const chars = [...NET_TAG], ws = chars.map((ch) => (ch === ' ' ? 0 : ms.measureText(ch).width)), gap = PX * 0.16, gaps = chars.length - 1 + chars.filter((ch) => ch === ' ').length * 0.9;
-  const W = Math.ceil(ws.reduce((n, w) => n + w, 0) + gap * gaps + 8), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-  c.font = FONT; c.textBaseline = 'middle'; c.fillStyle = '#151515';
-  let x = 4; chars.forEach((ch, i) => { if (ch !== ' ') c.fillText(ch, x, H / 2 + PX * 0.04); x += ws[i] + gap + (ch === ' ' ? gap * 0.9 : 0); });
+  const PX = 96, H = 128, ms = document.createElement('canvas').getContext('2d'), FONT = `900 ${PX}px "Arial Black", "Helvetica Neue", Helvetica, Arial, sans-serif`, SK = 0.24; ms.font = FONT;
+  const chars = [...NET_TAG], ws = chars.map((ch) => (ch === ' ' ? 0 : ms.measureText(ch).width)), gap = PX * 0.1, gaps = chars.length - 1 + chars.filter((ch) => ch === ' ').length * 0.9;
+  const W = Math.ceil(ws.reduce((n, w) => n + w, 0) + gap * gaps + 16 + H * SK), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  /* 12-21 使用者「粗的斜體那種」：最粗的字＋同色描邊再加粗，整排往右斜 */
+  c.font = FONT; c.textBaseline = 'middle'; c.fillStyle = c.strokeStyle = '#151515'; c.lineWidth = PX * 0.07; c.lineJoin = 'round';
+  c.setTransform(1, 0, -SK, 1, H * SK, 0);
+  let x = 8; chars.forEach((ch, i) => { if (ch !== ' ') { c.fillText(ch, x, H / 2 + PX * 0.04); c.strokeText(ch, x, H / 2 + PX * 0.04); } x += ws[i] + gap + (ch === ' ' ? gap * 0.9 : 0); });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   NET_TAG_MAT = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   NET_TAG_MAT.userData.aspect = W / H; return NET_TAG_MAT;
