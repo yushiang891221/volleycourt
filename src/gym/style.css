@@ -511,7 +511,7 @@ html.phone-walk .wk-use { top: auto; bottom: 214px; left: max(10px, env(safe-are
 .joy.run .joy-run, .joy.lock .joy-run { background: #F2B705; color: #1B2638; transform: translateX(-50%) scale(1.12); }
 .joy.run i, .joy.lock i { background: #E09A00; opacity: 1; }
 /* 12-16 手機跑步線：搖桿外面一圈淡虛線（兩倍半徑），手指拖過這圈才是跑步（耗體力）；跑的時候變實線 */
-body.touch-ui .joy.live::after { content: ""; position: absolute; inset: -40%; /* 12-18 跑步門檻 1.8 倍半徑 */ border-radius: 50%; border: 2px dashed rgba(242,183,5,.45); pointer-events: none; }
+body.touch-ui .joy.live::after { content: ""; position: absolute; inset: -22.5%; /* 12-21 跑步門檻 1.45 倍半徑；12-18 1.8 倍 */ border-radius: 50%; border: 2px dashed rgba(242,183,5,.45); pointer-events: none; }
 body.touch-ui .joy.live.run::after { border-style: solid; border-color: rgba(242,183,5,.85); }
 /* 排球動作鍵：右下角一顆大的「扣球」，旁邊圍兩圈技能鍵（像手遊的技能盤） */
 .vpad { position: absolute; right: max(18px, env(safe-area-inset-right, 0px)); bottom: max(22px, env(safe-area-inset-bottom, 0px)); width: 78px; height: 78px; pointer-events: none !important; }
@@ -1291,7 +1291,7 @@ body.touch-ui .vm-sb em#vm-sc i { width: 36px; min-width: 0; box-sizing: border-
   body.touch-ui.bump-big .vpad:not(.srv) button.tb-spike { --dx: 0px; --dy: calc(var(--pad-u) * -2); }
   body.touch-ui.bump-big .vpad button.tb-set { --dx: calc(var(--pad-u) * -1.414); --dy: calc(var(--pad-u) * -1.414); }
   body.touch-ui.bump-big .vpad button.tb-block { --dx: calc(var(--pad-u) * -2); --dy: 0px; }
-  body.touch-ui.bump-big .vpad button.tb-jump { --dx: calc(var(--pad-u) * -3.1); --dy: calc(var(--pad-u) * .44 + 5.8vh - max(10px, env(safe-area-inset-bottom, 0px))); }
+  body.touch-ui.bump-big .vpad button.tb-jump { --dx: calc(var(--pad-u) * -1); --dy: calc(var(--pad-u) * -2.7); }   /* 12-21 使用者「跳的位置移到紅色的圈那裏」（截圖圈在「舉」正上方、「扣」左上） */
 }
 body.touch-ui .vpad button.tb.ticon { border: 3px solid rgba(16,23,35,.92) !important; background-image: radial-gradient(circle at 50% 26%, rgba(255,255,255,.3), rgba(255,255,255,0) 60%) !important;
   box-shadow: inset 0 0 0 2px rgba(255,244,223,.72), inset 0 -10px 16px rgba(16,23,35,.32), 0 5px 12px rgba(0,0,0,.38); }

@@ -177,7 +177,9 @@ function fitRoomRows(){
  const r=g.getBoundingClientRect();let bottom=r.bottom;
  const chat=document.querySelector('#lobby-shell .chat');
  if(chat){const c=chat.getBoundingClientRect();if(c.height&&c.left<r.right&&c.right>r.left&&c.top<bottom)bottom=Math.max(r.top,c.top-8);}
- const gap=parseFloat(getComputedStyle(g).rowGap)||8,n=Math.max(3,Math.min(10,Math.floor((bottom-r.top+gap)/(84+gap))));
+ /* 12-21 使用者「明明還有很多空間…還切到房名」：電腦版 body 有 zoom（1.12／1.25），量到的是放大後的高度、每排 84 是放大前 → 排太多排、每排被壓扁切到房名；換回放大前的高度再算 */
+ const k=r.height?g.clientHeight/r.height:1;
+ const gap=parseFloat(getComputedStyle(g).rowGap)||8,n=Math.max(3,Math.min(10,Math.floor(((bottom-r.top)*k+gap)/(84+gap))));
  if(n===roomRowsN&&g.style.gridTemplateRows)return;
  roomRowsN=n;g.style.gridTemplateRows=`repeat(${n}, minmax(64px, 84px))`;renderRooms();
 }
