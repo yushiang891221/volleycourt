@@ -173,19 +173,20 @@ export function createCups(deps) {
         //   比賽房等所有人最多 10 分鐘（人到齊就開；10 分鐘到了，在房間裡的人照常開打、沒進來的位子電腦補——這段在比賽頁 07-net.js 和 server.mjs）。
         //   10 分鐘到了還沒開打，看現在誰在房間裡：有真人的隊一個都不在（沒進來、或進來又走了）＝棄賽，另一隊晉級（只有假人的隊不算缺席）；
         //   兩隊都缺席＝籤位前面的那隊晉級（ff＝不戰），賽程表才不會卡住
-        const pr = m.st === 'play' && t - (m.at || 0) > NO_SHOW ? deps.roomPresence?.(m.room) : null;
+        //   12-21 主辦按了「不等了，直接開打」（roomGo）＝不用等滿 10 分鐘，現在就這樣判
+        const late = m.st === 'play' && (t - (m.at || 0) > NO_SHOW || !!deps.roomGo?.(m.room)), pr = late ? deps.roomPresence?.(m.room) : null;
         if (pr && !pr.started) {
           const gone = pr.side.map(([want, here]) => want > 0 && here === 0);
           if (gone[0] !== gone[1]) {
             const w = gone[0] ? m.b : m.a, lose = gone[0] ? m.a : m.b;
             Object.assign(m, { w, st: 'done', ff: 1, end: t }); advance(br); changed = true;
             deps.closeRoom?.(m.room, `${letter(lose)} 隊沒有進場，棄賽・${letter(w)} 隊晉級`);
-            log(c.id, '10 分鐘沒進場，棄賽', letter(lose), '晉級', letter(w));
+            log(c.id, t - (m.at || 0) > NO_SHOW ? '10 分鐘沒進場，棄賽' : '主辦不等了，沒進場的隊棄賽', letter(lose), '晉級', letter(w));
             if (r === br.rounds.length - 1) { await save(c, 'done'); return; }
             continue;
           }
         }
-        if (m.st === 'play' && t - (m.at || 0) > NO_SHOW && (pr ? !pr.started && pr.side.every(([want, here]) => want > 0 && here === 0) : deps.roomIdle?.(m.room))) {
+        if (late && (pr ? !pr.started && pr.side.every(([want, here]) => want > 0 && here === 0) : deps.roomIdle?.(m.room))) {
           Object.assign(m, { w: m.a, st: 'done', ff: 1, end: t }); advance(br); changed = true;
           log(c.id, '兩隊都沒人來，不打', letter(m.a), '晉級');
           if (r === br.rounds.length - 1) { await save(c, 'done'); return; }

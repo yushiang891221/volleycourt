@@ -488,6 +488,12 @@ html.m-touch #cup-panel .cup-form .cup-note { font-size:11px; } html.m-touch #cu
 //   → 正式站：分頁顯示「比賽 尚未開放」、點不進去、也不讀資料；測試站照常（測試員帳號在資料庫 059 放寬）
 // 12-20 使用者「比賽開放讓所有人可以點進去看 但是舉辦一樣只有測試帳號可以」→ 正式站也開；辦比賽照舊只給測試員（按鈕只畫給 tester，資料庫 063／065 cup_host 擋 testers only）
 const CUP_OPEN = true;
+// 12-21 這場能不能用主辦工具（主辦、或測試員）；看過的記在 sessionStorage，比賽頁才畫「不等了，直接開打」（src/gym/game/07-z-cup-go.js，伺服器會再查一次）
+function runner(c) {
+  const ok = !!c && (tester || c.host === 'lead' || c.host === 'co');
+  if (ok && c.id) try { const s = JSON.parse(sessionStorage.getItem('vb.cup.run') || '[]').filter((x) => x !== c.id); s.push(c.id); sessionStorage.setItem('vb.cup.run', JSON.stringify(s.slice(-20))); } catch {}
+  return ok;
+}
 let tester = false, testerAsked = false;   // 測試員（supabase/059）：辦比賽不限等級、主辦可以只有自己
 
 // 分頁列「練習」和「球隊」中間的「比賽」（分頁列在 index.html：nav.lobby-tabs；手機版會被搬進上方列，按鈕跟著走）
@@ -575,6 +581,14 @@ function barButtons(c) {
   if (c.status === 'draft' && c.host === 'ask') return [['yes', '同意主辦（付 333 金幣）', 1], ['no', '拒絕', 2]];
   if ((c.host === 'lead' || c.host === 'co') && ['draft', 'open'].includes(c.status) && n < closeAt(c)) out.push(['edit', '編輯', 2], ['quit', armed === 'quit' ? '再按一次：整場取消、全退' : '退出主辦', 2]);
   if (c.status === 'open' && me && n >= checkinAt(c) && n < closeAt(c)) out.push(me.checked ? ['', '已報到', 0] : ['checkin', '報到', 1]);
+  // 12-21 主辦工具（supabase/070）：報到時間內踢掉還沒報到的人（退報名費）；報到夠人的隊有兩隊以上就能「現在開始」（報到馬上截止、1 分鐘後開打）
+  //   使用者「你現在來得及做一個可以讓測試帳號把沒報到的人踢掉的功能嗎」「我要利馬開打的」；按兩次才做
+  if (runner(c) && c.status === 'open' && n >= checkinAt(c) && n < closeAt(c)) {
+    const all = [...teamsOf(c).values()], unchecked = all.flat().filter((x) => !x.checked && !x.fake).length;
+    const ready = all.filter((l) => l.filter((x) => x.checked).length >= (c.min_humans || 1)).length;
+    if (unchecked) out.push(['kick', armed === 'kick' ? `再按一次：踢掉 ${unchecked} 位沒報到的` : '踢掉沒報到的人', 2]);
+    if (ready >= 2) out.push(['go', armed === 'go' ? '再按一次：報到截止、1 分鐘後開打' : '人到齊了，現在開始', 2]);
+  }
   if (stale(c)) return out;   // 12-19 中斷的比賽：不再叫人進等候室／觀眾席
   // 等候室（報到過、隊伍還在比的選手）／觀眾席（其他人）：開賽前 30 分鐘起
   const soon = n >= t(c, 'starts_at') - WAIT_OPEN, player = !!me?.checked && !c.bracket?.out?.includes(me.team) && (c.status !== 'playing' || myAlive(c));
@@ -840,14 +854,14 @@ function take(v) {   // 一場的最新資料也更新到清單（紅點、隊�
 
 async function act(op, team) {
   const c = cur; if (!c || busy) return;
-  if (op === 'quit' && armed !== 'quit') { armed = 'quit'; drawDlg(); setTimeout(() => { if (armed === 'quit') { armed = ''; drawDlg(); } }, 4000); return; }   // 退出主辦會取消整場：按兩次
+  if (['quit', 'kick', 'go'].includes(op) && armed !== op) { armed = op; drawDlg(); setTimeout(() => { if (armed === op) { armed = ''; drawDlg(); } }, 4000); return; }   // 退出主辦會取消整場、踢人、提早開打：按兩次
   armed = '';
   if (op === 'edit') { view = 'edit'; msg = ''; drawDlg(); return; }
   if (op === 'enter') { window.VBPartyBridge?.send?.({ k: 'cup-enter' }); msg = '帶你回到比賽…'; drawDlg(); return; }
   if (op === 'wait' || op === 'watch') { enterWait(op === 'wait' ? 'p' : 'w'); return; }
   if (op === 'leave-wait') { leaveWait(); return; }
   busy = true; msg = ''; drawDlg();
-  try { const v = await api(op, c.id, team); if (v && v.id) { take(v); cur = v; if (op === 'leave') roster = null; if (op !== 'checkin') coinsChanged(); } }
+  try { const v = await api(op, c.id, team); if (v && v.id) { take(v); cur = v; if (op === 'leave') roster = null; if (op !== 'checkin' && op !== 'go') coinsChanged(); if (op === 'go') msg = '報到截止了，1 分鐘後開打'; } }
   catch (e) { msg = e?.message || '比賽暫時連不上，請稍後再試'; }
   busy = false; draw();
 }

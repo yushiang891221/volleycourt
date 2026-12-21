@@ -333,5 +333,37 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
     await assert.rejects(edit(c.id, { about: '幹你娘' }), /bad words/, '擋髒話');
   }
 
+  { // 070 主辦工具：報到時間內踢掉沒報到的人（退報名費）、報到夠人的隊有兩隊就能現在開始；只有主辦或測試員；台北伺服器查 cup_can_run
+    for (let k = 0; k < 2; k++) await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/070_cup_host_tools.sql'), 'utf8'));   // 可以重貼
+    const T9 = await db.player('測試員九', { exp: 0, coins: 0 }), p1 = await db.player('早到', { exp: 3000 }), p2 = await db.player('遲到', { exp: 3000, coins: 100 });
+    const p3 = await db.player('沒來', { exp: 3000 }), p4 = await db.player('補位', { exp: 3000 });
+    await db.query('insert into public.cup_testers(user_id) values ($1)', [T9]);
+    const c = (await db.as(T9, 'select public.cup_host($1::jsonb) as v', [JSON.stringify({ name: '踢人盃', starts_at: inMin(60), co: [], min_lv: 1, min_humans: 1 })]))[0].v;
+    const run = (u, fn) => db.as(u, `select public.${fn}($1) as v`, [c.id]).then((r) => r[0].v);
+    for (const [u, t] of [[p1, 0], [p2, 0], [p3, 1]]) await join(u, c.id, t);
+    await db.query('update public.cup_entries set paid = 50 where cup_id = $1 and user_id = $2', [c.id, p2]);
+    await assert.rejects(run(T9, 'cup_kick_unchecked'), /checkin not open/, '報到還沒開放不能踢');
+    await assert.rejects(run(T9, 'cup_start_now'), /checkin not open/);
+    await db.query("update public.cups set starts_at = now() + interval '20 minutes' where id = $1", [c.id]);
+    await assert.rejects(run(p1, 'cup_kick_unchecked'), /not host/, '一般玩家不能踢人');
+    await assert.rejects(run(p1, 'cup_start_now'), /not host/, '一般玩家不能提早開');
+    await db.as(p1, 'select public.cup_checkin($1)', [c.id]);
+    await assert.rejects(run(T9, 'cup_start_now'), /not enough teams/, '報到夠人的只有一隊：不能現在開始（開了會被取消）');
+    let v = await run(T9, 'cup_kick_unchecked');
+    assert.equal(v.n, 1, '沒報到的兩位被踢掉、報到的留下');
+    assert.equal((await db.query('select coins from public.player_progress where user_id = $1', [p2])).rows[0].coins, 150, '踢掉的人退報名費');
+    assert.equal((await db.query('select count(*)::int n from public.cup_entries where cup_id = $1 and user_id = $2', [c.id, p1])).rows[0].n, 1);
+    await join(p4, c.id, 1); await db.as(p4, 'select public.cup_checkin($1)', [c.id]);
+    v = await run(T9, 'cup_start_now');
+    const st = (await db.query('select starts_at, signup_until, now() as t from public.cups where id = $1', [c.id])).rows[0];
+    assert.ok(st.starts_at - st.t > 50e3 && st.starts_at - st.t < 70e3, '1 分鐘後開打');
+    assert.ok(st.signup_until <= st.t, '報名馬上截止');
+    await assert.rejects(run(T9, 'cup_start_now'), /checkin over/, '已經按過：報到截止了');
+    await assert.rejects(run(T9, 'cup_kick_unchecked'), /checkin over/);
+    assert.equal((await srv('select public.cup_can_run($1, $2) as v', [c.id, T9]))[0].v, true, '測試員可以按不等了');
+    assert.equal((await srv('select public.cup_can_run($1, $2) as v', [c.id, p1]))[0].v, false, '選手不行');
+    await assert.rejects(db.as(p1, 'select public.cup_can_run($1, $2)', [c.id, p1]), /permission denied/, '只有伺服器能查');
+  }
+
   console.log('PASS 辦比賽資料表：開賽、加入／換隊／一隊 6 人、報到時間、賽程表、結果只記一次、冠軍稱號＋獎盃、只有伺服器能寫、三位主辦、開辦費、報名費、退費、分錢');
 })().catch((e) => { console.error(e); process.exit(1); });

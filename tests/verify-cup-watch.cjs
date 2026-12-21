@@ -114,7 +114,7 @@ const root = path.resolve(__dirname, '..');
   { // 12-20 盃賽比賽房等所有人最多 10 分鐘：比賽頁（等人、提早不請伺服器開、先站上場）＋伺服器擋提早開賽、給 at＋wait
     const g = fs.readFileSync(path.join(root, 'gym.html'), 'utf8'), sv = fs.readFileSync(path.join(root, 'server/rt/server.mjs'), 'utf8');
     assert.ok(g.includes('function cupWaitUntil(plan)') && g.includes('plan.cup ? Date.now() < cupWaitUntil(plan) : Date.now() - since < 30000') && g.includes("Date.now() < cupWaitUntil(plan) && !plan.picks.every"), '比賽頁盃賽等 10 分鐘');
-    assert.ok(sv.includes('rk?.cup && !rk.started && Date.now() - rk.at < CUP_WAIT') && sv.includes('at: Date.now(), wait: CUP_WAIT') && sv.includes('roomPresence:') && sv.includes('closeRoom:'), '伺服器擋提早開賽＋棄賽判斷');
+    assert.ok(sv.includes('rk?.cup && !rk.started && !(rk.go && !rk.goFf) && Date.now() - rk.at < CUP_WAIT') && sv.includes('at: Date.now(), wait: CUP_WAIT') && sv.includes('roomPresence:') && sv.includes('closeRoom:'), '伺服器擋提早開賽＋棄賽判斷');
   }
   { // 12-18 大廳隊伍卡少一個引號（data-team="${i} style=…）→ 點了名單沒有隊名、加入／加假人送出壞的隊伍：每個 data-team 都要是「"${…}"」
     const cup = fs.readFileSync(path.join(root, "js/cup.js"), "utf8"), all = cup.match(/data-team="/g) || [], ok = cup.match(/data-team="\$\{[^}"]+\}"/g) || [];
@@ -137,6 +137,14 @@ const root = path.resolve(__dirname, '..');
     assert.match(sv, /m\.k === 'cup-chat'/); assert.match(sv, /cupWait\.chat\(ws, Number\(m\.id\), maskText\(text\)\)/); assert.match(sv, /cups\.teamOf\(id, p\.player\)\.then\(t => \{ if \(t != null\) cupWait\.setTeam\(ws, id, t\)/);
     assert.match(cup, /if \(m\.e === 'onair'\) \{ onAir\(m\); return; \}/); assert.match(cup, /\.oa-go'\)\.onclick = \(\) => \{ el\.remove\(\); watchRoom\(id, room\); \}/);
     assert.match(cup, /k: 'cup-chat', id: wait\.id, text/); assert.match(cup, /if \(m\.e === 'chat'\)/);
+    // 12-21 主辦「不等了，直接開打」：選手、觀眾都能送（伺服器查 cup_can_run）；有隊整隊沒來＝不放行開賽、等判棄賽；比賽頁收到就不再等
+    const net7 = fs.readFileSync(path.join(__dirname, '../src/gym/game/07-net.js'), 'utf8'), go = fs.readFileSync(path.join(__dirname, '../src/gym/game/07-z-cup-go.js'), 'utf8');
+    assert.ok(sv.indexOf("m.t === 'cup-go') { cupGo(name, set, ws)") > 0 && sv.indexOf("m.t === 'cup-go') { cupGo(name, set, ws)") < sv.indexOf('if (me.w) {'), '觀眾也能按（在觀眾只收那行前面）');
+    assert.match(sv, /cupRpc\('cup_can_run', \{ p_id: rk\.cup\.id, p_user: me\.player \}\)/); assert.match(sv, /!rk\.started && !\(rk\.go && !rk\.goFf\) && Date\.now\(\) - rk\.at < CUP_WAIT/);
+    assert.match(sv, /roomGo: code => !!rankedRooms\.get\(code\)\?\.go/); assert.match(cm, /deps\.roomGo\?\.\(m\.room\)/);
+    assert.match(net7, /function cupWaitUntil\(plan\) \{ return plan\?\.cup && !NET\.cupGo \?/); assert.match(net7, /if \(t === 'cup-go'\) \{ if \(from === 'srv'\) cupGoMsg\(d\); return; \}/);
+    assert.match(go, /sessionStorage\.getItem\('vb\.cup\.run'\)/); assert.match(cup, /sessionStorage\.setItem\('vb\.cup\.run'/);
+    assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(go), '不用 emoji');
     assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(cup), '大廳盃賽不用 emoji');
     const p3 = fs.readFileSync(path.join(root, 'js/cup-podium3d.js'), 'utf8');
     assert.match(p3, /idleRenderer\(/); assert.match(p3, /disposeReal\(av\.real\)/); assert.match(p3, /aiLook\('cup:' \+ m\.name\)/); assert.match(p3, /MAX = \{ 1: 6, 2: 6, 3: 3 \}/);
