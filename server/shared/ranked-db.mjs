@@ -13,7 +13,8 @@ async function rpc(fn, args, key) {
     body: JSON.stringify(args),
   });
   if (!res.ok) throw new Error(`${fn} ${res.status} ${(await res.text()).slice(0, 200)}`);
-  return res.json();
+  const txt = await res.text();   // 12-21 回傳 void 的函式（cup_cancel）資料庫回空的：當 null，不要「Unexpected end of JSON input」害後面的紀錄、通知沒做
+  return txt ? JSON.parse(txt) : null;
 }
 
 // 回傳 Map(帳號 → { rating, games, shields, floor })；查不到（例如 SQL 還沒執行）就全部當 500、0 場（037 沒執行時沒有盾牌）
