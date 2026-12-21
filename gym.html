@@ -22361,8 +22361,9 @@ function ambSong(url) {
     .then((b) => URL.createObjectURL(b)).catch((e) => { delete AMB_SONG[url]; console.warn('[amb] 音樂下載失敗，這次直接播', url, e); return url; }));
 }
 // 12-22 雪地放聖誕歌（使用者：「雪地的音樂可以放聖誕節的歌嗎」→ 傳統聖誕曲）：曲子是公有領域、自己編曲合成（不用別人的錄音）；雪地蓋過耳機的歌
-//   練習＝平安夜 → We Wish You a Merry Christmas → Deck the Halls（音樂盒）；死球 DJ＝Jingle Bells → Deck the Halls → Jingle Bells 升調（鼓＋雪橇鈴）
-const AMB_SNOW = { dj: ['assets/bgm/snow-dj-jingle.mp3'], lofi: ['assets/bgm/snow-carols.mp3'] }, ambSnow = () => MAPX.kind === 'snow';
+//   12-22 使用者「音樂我想要搖滾電音那種版本」→ 破音電吉他＋超級鋸齒波主旋律＋電音鼓（四拍大鼓、側鏈抽吸）＋雪橇鈴
+//   練習＝平安夜（6/8 搖滾抒情）→ We Wish You（6/8 搖滾）→ Deck the Halls（電音）；死球 DJ＝前奏堆疊 → Jingle Bells → Deck the Halls → Jingle Bells 升調
+const AMB_SNOW = { dj: ['assets/bgm/snow-rock-dj.mp3'], lofi: ['assets/bgm/snow-rock-carols.mp3'] }, ambSnow = () => MAPX.kind === 'snow';
 function ambMusicList(kind) { if (ambSnow()) return AMB_SNOW[kind]; const ph = ambPhonesTrack(kind); return ph ? [ph] : AMB_MUSIC[kind]; }
 function ambMusic(kind, o = {}) {
   const list = ambMusicList(kind); if (!list || !list.length || !AMB.ac) return null;
