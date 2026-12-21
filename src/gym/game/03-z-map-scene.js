@@ -29,7 +29,7 @@ function mapPicked() {
   if (q.get('ranked') === '1' && q.get('room')) return mapRoomPick(q.get('room')) || mapIndoor();
   return mapIndoor();
 }
-setRealBarefoot(mapWanted() === 'beach');   // 沙灘：大家打赤腳、不穿襪子（js/avatar-real.js）
+setRealBarefoot(mapWanted() === 'beach'); setRealWinter(mapWanted() === 'snow');   // 沙灘：大家打赤腳、不穿襪子（js/avatar-real.js）
 // 自訂房間的一般模式：房主選場地（12-12 使用者「自訂模式的一般模式也要可以選圖」）。房間設定 rules.map（'' 室內／'beach'），娛樂模式一律室內；
 //   積分賽照舊用房號抽（mapWanted）、網址 ?map= 指定的照網址。只在沒有比賽進行時換（比賽中進來的觀眾等這場打完才換）
 function mapRoomRule(rules) {
@@ -58,6 +58,7 @@ function mapSwitch(kind) {
   MAPX.kind = kind; MAPX.ballSand = 0;
   for (const b of balls) { const m = b.m.userData.sandM; if (m) { b.m.remove(m); b.m.userData.sandM = null; } }
   setRealBarefoot(kind === 'beach'); for (const av of REAL_AVS) realSetBare(av, kind === 'beach');
+  setRealWinter(kind === 'snow'); for (const av of REAL_AVS) realSetWinter(av, kind === 'snow');   // 雪地冬裝：長袖＋緊身褲
   renderItems();   // 小地圖每格照 MAPX.kind 畫，不用另外通知
   if (WARM.done) { WARM.done = false; setTimeout(() => { try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } }, 200); }   // 換了光、霧：畫法不一樣，再先準備一次（12-12 開局卡頓）
   window.wakeRender?.(500);

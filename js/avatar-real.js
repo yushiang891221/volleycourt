@@ -269,6 +269,13 @@ function shoeTex(src, base, col, flat, style = 0, geo = null) {
 //   → art/mpfb/build_real.py feet 另外匯出那雙腳（real_<性別>_feet.glb，有腳趾、邊界跟小腿共用同一圈點），只有沙灘才載入、接回身體、藏掉鞋子；
 //   腳底比鞋底高 → 赤腳的人用另一份「腳骨頭離腳底多高」（bareT.footR），貼地才不會浮起來。載不到才用下面 footGeo（鞋子捏成腳的樣子）
 let BARE = false, BARE_LOAD = null;
+// 雪地冬裝（12-21 使用者看雪地截圖：「人的服裝不對 要設計新的」「鞋子應該要是雪靴 然後帶個聖誕帽」）：雪地上每個人都換
+//   長袖球衣（同一件球衣、同樣的號碼和顏色）＋黑色保暖緊身褲＋咖啡色雪靴（毛毛靴口）＋聖誕帽；
+//   袖套、護肘、襪子、護踝被蓋住不顯示、自己的帽子／頭帶換成聖誕帽（耳機戴在聖誕帽外面）；只換穿法，捏臉／球衣設定都不動，回到別的場地就換回原本的
+let WINTER = false;
+const TIGHTS_C = '#22252C', BOOT_C = '#5B3E2B', BOOT_FUR = '#EFE7D8', SANTA_C = 0xC8202C, SANTA_FUR = 0xF5F2EC;
+export function setRealWinter(on) { WINTER = !!on; }
+const topOf = (L) => (WINTER ? 2 : L.top);
 export function setRealBarefoot(on) {   // 角色模型在遊戲一開始就載好了，知道是沙灘才補抓腳
   BARE = !!on;
   if (BARE && !BARE_LOAD) BARE_LOAD = Promise.resolve(loading).then(() => Promise.all(['m', 'f'].map(async (s) => {
@@ -309,6 +316,17 @@ export function realSetBare(av, on) {
   R.parts.feet = null; if (R.T0) { R.T = R.T0; R.T0 = null; }
   for (const c of par.children) if (c === R.parts.shoes || c.userData.of === R.parts.shoes) c.visible = true;
   for (const m of R.socks || []) m.visible = true;
+}
+// 冬裝：緊身褲一件（跟護膝、襪子一樣是貼著腿的一層殼）
+function wearTights(R) {
+  const T = R.T0 || R.T, G = T.tights; if (!G || R.tights) return;
+  const H = R.parts.Human, m = new THREE.SkinnedMesh(G.geo, clipToon(G.lo, G.hi, TIGHTS_C)); m.bind(R.skel, H.bindMatrix); m.castShadow = true; m.frustumCulled = false; H.parent.add(m); R.tights = m;
+}
+// 已經在場上的人換場地（自訂房間房主換到雪地／換走）：聖誕帽要重新收頭髮，整個人照同一套外觀重做一次（只有換場地那一下）
+export function realSetWinter(av, on) {
+  const R = av && av.real; if (!R || R.dead || R.winter === !!on || !!on !== WINTER) return;
+  const N = makeReal(R.look); if (!N) return;
+  av.g.remove(R.root); disposeReal(R); N.ds = R.ds; N.av = av; av.real = N; av.g.add(N.root);
 }
 function footGeo(T) {
   if (T.footGeo) return T.footGeo;
@@ -815,7 +833,9 @@ function gearPrep(T) {
   const span = leg.l.knee - leg.l.ankle, K = (leg.l.knee + leg.r.knee) / 2, A = (leg.l.ankle + leg.r.ankle) / 2;
   T.knee = shell(K - span * 0.17, K + span * 0.13, span * 0.03);
   T.socks = [0.2, 0.45, 0.78].map(h => shell(A - span * 0.3, A + span * h, span * 0.022));
-  T.ankle = shell(A - span * 0.06, A + span * 0.17, span * 0.04);   // 12-15 護踝：套在襪子外面
+  T.ankle = shell(A - span * 0.06, A + span * 0.17, span * 0.04);
+  T.tights = shell(A - span * 0.3, K + span * 0.85, span * 0.011);   // 12-21 雪地保暖緊身褲：從鞋子裡一路到短褲裡面（上緣被短褲蓋住）
+  T.boot = shell(A - span * 0.3, A + span * 0.4, span * 0.05); T.bootFur = shell(A + span * 0.33, A + span * 0.48, span * 0.085);   // 雪靴靴筒＋靴口一圈毛   // 12-15 護踝：套在襪子外面
   // 12-15 手臂配件（袖套、護肘、手指膠帶）：手臂在模型原本的姿勢是彎的，改用「從手肘量起、沿著手臂的距離」切（往肩膀是負的、往手腕是正的）
   const cen = (f) => { const c = V(0, 0, 0); let k = 0; for (let i = 0; i < n; i++) if (f(i)) { c.x += pos[i * 3]; c.y += pos[i * 3 + 1]; c.z += pos[i * 3 + 2]; k++; } return k ? c.multiplyScalar(1 / k) : null; };
   const shellG = (G, okW, lo, hi, off) => {
@@ -1134,7 +1154,7 @@ async function attachHead(R, L) {
   }
   if (Hf.ears) { const n0 = gf.children.length; addList(Df.hair.filter(h => h.mname.includes(Hf.ears)), gf, null); for (const o of gf.children.slice(n0)) o.userData.still = 1; }   // 貓耳跟著臉（不會像頭髮一樣甩）
   R.headF = gf; R.headH = gh;
-  if (L.eq && L.eq.band && !L.eq.hat) { await realBreath(); if (R.dead) return; addBand(gf, [...groups.values()], Df, BAND_C[L.eq.band - 1]); }   // 12-15 頭帶（戴帽子就不戴）
+  if (L.eq && L.eq.band && !L.eq.hat && !WINTER) { await realBreath(); if (R.dead) return; addBand(gf, [...groups.values()], Df, BAND_C[L.eq.band - 1]); }   // 12-15 頭帶（戴帽子就不戴）
   const hat = headAcc(L, Df, gf);
   if (hat) for (const g of groups.values()) { await realBreath(); hairUnderHat(g, gf, hat, Hf.url); }
   await realBreath(); if (R.dead) return;
@@ -1238,7 +1258,8 @@ function headAcc(L, Df, gf) {
     const br = new THREE.Mesh(new THREE.TorusGeometry(Math.max(r * 0.2, eyeD / 2 - r * sx), th * 0.8, 6, 16, Math.PI), frameM); br.position.set((Le.x + Re.x) / 2, ey + r * 0.1, z); g.add(br);
     g.traverse(o => { o.frustumCulled = false; }); gf.add(g);
   }
-  if (eq.phones) addPhones(gf, Df, eyeD, ey, eq.phones - 1, !!eq.hat);   // 戴帽子的話頭帶跨在帽子外面
+  if (eq.phones) addPhones(gf, Df, eyeD, ey, eq.phones - 1, !!eq.hat || WINTER);   // 戴帽子的話頭帶跨在帽子外面
+  if (WINTER) return addSanta(gf, Df);   // 雪地：聖誕帽（取代自己的帽子）
   if (eq.hat) return addHat(gf, Df, eq.hat === 1 ? 0x1C1C20 : 0xF2F2F0);   // 帽子的形狀給 hairUnderHat 用
 }
 // ---------- 耳罩式耳機（七天任務第 1 天禮物，可換 5 色；自己畫的造型，不印任何牌子） ----------
@@ -1337,6 +1358,28 @@ function hatGeos() {
 function addHat(g, D, color) {
   hatGeos(); const hat = hatShape(D), grp = new THREE.Group(), mat = accM(color, { side: THREE.DoubleSide });
   for (const geo of [HAT_CROWN, HAT_BRIM]) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.frustumCulled = false; m.userData.hat = geo === HAT_CROWN ? 'crown' : 'brim'; grp.add(m); }
+  grp.position.copy(hat.c); grp.scale.copy(hat.s); g.add(grp); return hat;
+}
+// 聖誕帽：帽冠跟一般帽子同一個形狀（頭髮照一樣的方法收進去），上面接一段往後垂的紅色尖帽、尖端一顆白毛球，帽緣一圈白毛
+let SANTA_TIP = null;
+function santaGeos() {
+  if (SANTA_TIP) return;
+  const N = 18, M = 20, pos = [], ix = [], P = (t) => new THREE.Vector3(0.22 * t * t, 0.55 + 1.9 * t - 1.25 * t * t, 1.05 * t ** 2.2), rad = (t) => 0.9 * (1 - t) ** 1.15 + 0.045;   // 先往上尖、後半段往後腦垂下來
+  const T = new THREE.Vector3(), Nn = new THREE.Vector3(), Bn = new THREE.Vector3(), up = new THREE.Vector3(1, 0, 0);
+  for (let j = 0; j <= M; j++) {
+    const t = j / M; T.copy(P(Math.min(1, t + 0.01))).sub(P(Math.max(0, t - 0.01))).normalize(); Nn.crossVectors(up, T).normalize(); Bn.crossVectors(T, Nn);
+    const c = P(t), r = rad(t); for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; pos.push(c.x + (Nn.x * Math.cos(a) + Bn.x * Math.sin(a)) * r, c.y + (Nn.y * Math.cos(a) + Bn.y * Math.sin(a)) * r, c.z + (Nn.z * Math.cos(a) + Bn.z * Math.sin(a)) * r); }
+  }
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); SANTA_TIP = { g, end: P(1) };
+}
+function addSanta(g, D) {
+  hatGeos(); santaGeos(); const hat = hatShape(D), grp = new THREE.Group(), red = accM(SANTA_C, { side: THREE.DoubleSide }), fur = accM(SANTA_FUR);
+  const crown = new THREE.Mesh(HAT_CROWN, red); crown.userData.hat = 'crown';
+  const tip = new THREE.Mesh(SANTA_TIP.g, red);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.17, 10, 44), fur); band.rotation.x = Math.PI / 2; band.position.y = -0.03;
+  const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.19, 2), fur); ball.position.copy(SANTA_TIP.end);
+  for (const m of [crown, tip, band, ball]) { m.castShadow = true; m.frustumCulled = false; grp.add(m); }
   grp.position.copy(hat.c); grp.scale.copy(hat.s); g.add(grp); return hat;
 }
 // ⚠ 這裡的座標是一般陣列（[...]），不可以丟進 three.js 的 fromArray／toArray：V8 看過這種陣列後，會把全頁的矩陣（elements）都換成慢的格式，
@@ -1454,9 +1497,10 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   const T = TPL[L.sx]; if (!T) return null;
   const root = cloneSkeleton(T.root), parts = {}; let skel = null;
   root.traverse(o => { if (o.isMesh) { parts[o.name] = o; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; if (o.skeleton) skel = o.skeleton; } });
-  const R = { T, root, parts, skel, B: boneMap(skel), look: L }; RC_ALL.set(root, rcN); halfShoulderLink(R.B);
+  const R = { T, root, parts, skel, B: boneMap(skel), look: L, winter: WINTER }; RC_ALL.set(root, rcN); halfShoulderLink(R.B);
   for (const b of skel.bones) b.userData.rest = T.B[b.name].userData.rest.clone();   // 複製時 userData 走 JSON，四元數會壞掉 → 從模板重拿
-  wearCut(T, parts, L.top);
+  const top = topOf(L);
+  wearCut(T, parts, top);
   // 材質
   parts.Human.material = toon({ color: L.skin });
   R.jer = canvasTex(1024, 512);
@@ -1465,6 +1509,7 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   parts.shorts.material = toon({ map: R.sho.t, side: THREE.DoubleSide });
   const sh = T.parts.shoes.material, src = sh.map && sh.map.image;
   if (BARE && !T.bareGeo) { parts.shoes.geometry = footGeo(T); parts.shoes.material = toon({ color: L.skin }); }   // 腳還沒載好：先用鞋子捏的腳，載好再換
+  else if (WINTER) { parts.shoes.geometry = shoeGeoV(T); parts.shoes.material = toon({ color: BOOT_C }); }   // 雪靴：鞋身整個咖啡色，靴筒、毛毛靴口在下面套上去
   else { parts.shoes.geometry = shoeGeoV(T); parts.shoes.material = toon({ map: src && src.width ? shoeTex(src, sh.map, L.sock ? L.sockC : L.skin, !L.sock, (L.eq && L.eq.shoe) | 0, T.parts.shoes.geometry) : sh.map }); }   // 鞋子換成排球鞋外形（shoeGeoV）
   R.fonts = paintJersey(R, L);
   for (const n of ['Human', 'shorts', 'shoes']) makeOutline(parts[n], 0.0022);
@@ -1473,15 +1518,17 @@ export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯
   // 護膝、襪子
   const H = parts.Human, gear = [];
   if (L.knee) gear.push([T.knee, L.kneeC]);
-  if (L.sock) gear.push([T.socks[L.sock - 1], L.sockC, 1]);   // 襪子一律做好，赤腳時藏起來（12-12 自訂房間可以中途換場地：沙灘↔室內）
+  if (L.sock && !WINTER) gear.push([T.socks[L.sock - 1], L.sockC, 1]);
+  if (WINTER) gear.push([T.boot, BOOT_C], [T.bootFur, BOOT_FUR]);   // 襪子一律做好，赤腳時藏起來（12-12 自訂房間可以中途換場地：沙灘↔室內）
   { const eq = L.eq || {}, BW = ['#F4F4F0', '#24262C'], dom = L.hand === 1 ? 'l' : 'r';   // 12-15 袖套、護肘、手指膠帶、護踝（長袖蓋住袖套、護肘）
-    if (eq.ankle) gear.push([T.ankle, BW[2 - eq.ankle]]);
+    if (eq.ankle && !WINTER) gear.push([T.ankle, BW[2 - eq.ankle]]);
     for (const sd of ['l', 'r']) { const A2 = T.arm[sd]; if (!A2) continue;
-      if (eq.sleeve && L.top !== 2 && (eq.sleeve >= 3 || sd === dom)) gear.push([A2.sleeve, BW[(eq.sleeve - 1) % 2]]);
-      if (eq.elbow && L.top !== 2) gear.push([A2.elbow, BW[2 - eq.elbow]]);
+      if (eq.sleeve && top !== 2 && (eq.sleeve >= 3 || sd === dom)) gear.push([A2.sleeve, BW[(eq.sleeve - 1) % 2]]);
+      if (eq.elbow && top !== 2) gear.push([A2.elbow, BW[2 - eq.elbow]]);
       if (eq.tape) gear.push([A2.tape, eq.tape === 1 ? '#F6F6F2' : '#E7C3A0']); } }
   for (const [G, c, sock] of gear) { const m = new THREE.SkinnedMesh(G.geo, clipToon(G.lo, G.hi, c)); m.bind(skel, H.bindMatrix); m.castShadow = true; m.frustumCulled = false; H.parent.add(m); if (sock) { (R.socks = R.socks || []).push(m); m.visible = !BARE; } }
-  bodyAcc(R, L.top === 2 ? { ...L.eq, wrist: 0 } : L.eq || {});   // 長袖蓋住護腕
+  if (WINTER) wearTights(R);
+  bodyAcc(R, top === 2 ? { ...L.eq, wrist: 0 } : L.eq || {});   // 長袖蓋住護腕
   // 頭（VRoid，每款約 2 MB）比身體晚載好：載好之前整個人先不顯示，不會看到沒有頭的身體（2026-11-25 使用者：每次進新地圖頭先不見）
   root.visible = false;
   R.ready = attachHead(R, L).catch(e => console.warn('[real] 頭載入失敗', e)).then(() => (prep && PACE.prep && !R.dead ? PACE.prep(root) : null)).catch(e => console.warn('[real] 先準備畫面失敗', e)).then(() => { if (!R.dead) root.visible = true; if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300); });

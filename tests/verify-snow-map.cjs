@@ -39,5 +39,15 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   assert.match(scene, /st = MAP_LITE \? \(sn \? 0\.75 : 0\.6\)/, '手機雪地地面格子比沙灘粗');
   assert.match(read('src/gym/game/03-z-map-snow.js'), /N = MAP_LITE \? 500 : 1600/, '手機雪花少');
   console.log('PASS 手機省電設定都在');
+
+  // 12-21 雪地冬裝：長袖＋緊身褲＋雪靴＋聖誕帽；進場、換場地都會換
+  const ar = read('js/avatar-real.js');
+  assert.match(ar, /const topOf = \(L\) => \(WINTER \? 2 : L\.top\)/, '雪地一律長袖');
+  assert.match(ar, /if \(WINTER\) wearTights\(R\);/, '雪地穿緊身褲');
+  assert.match(ar, /if \(WINTER\) gear\.push\(\[T\.boot, BOOT_C\], \[T\.bootFur, BOOT_FUR\]\);/, '雪靴＋毛毛靴口');
+  assert.match(ar, /if \(WINTER\) return addSanta\(gf, Df\);/, '聖誕帽');
+  assert.match(scene, /setRealWinter\(mapWanted\(\) === 'snow'\)/, '進場就知道是雪地');
+  assert.match(scene, /realSetWinter\(av, kind === 'snow'\)/, '自訂房間換場地也換衣服');
+  console.log('PASS 雪地冬裝：長袖、緊身褲、雪靴、聖誕帽');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
