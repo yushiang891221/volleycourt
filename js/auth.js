@@ -185,7 +185,7 @@ export function createAccountService(client) {
         const m = error.message || '', who = (m.match(/: (.+)$/) || [])[1] || '';
         const say = error.code === 'PGRST202' ? '比賽功能還沒開通' : m.includes('host level too low') ? '10 等以上才能辦比賽' : m.includes('co-host level too low') ? `${who} 還沒 10 等`
           : m.includes('co-host not found') ? `找不到「${who}」` : m.includes('need two co-hosts') ? '要再找兩位一起主辦' : m.includes('already hosting') ? '你已經在辦一場比賽了'
-          : m.includes('bad words') ? '名稱不能用' : m.includes('bad name') ? '比賽名稱 1～20 字、稱號最多 12 字' : m.includes('bad start') ? '開賽時間要在 15 分鐘後到 7 天內'
+          : m.includes('bad about') ? '比賽說明最多 200 字' : m.includes('bad words') ? '名稱或說明有不能用的字' : m.includes('bad name') ? '比賽名稱 1～20 字、稱號最多 12 字' : m.includes('bad start') ? '開賽時間要在 15 分鐘後到 7 天內'
           : m.includes('too fast') ? '太快了，等幾秒再試' : m.includes('too many changes') ? '這場報名、換隊、退出的次數用完了' : m.includes('not host') ? '你不是這場的主辦' : m.includes('teams in use') ? '有隊伍已經有人，隊伍數不能這麼少' : m.includes('fee locked') ? '已經有人報名，報名費不能改' : m.includes('level locked') ? '已經有人報名，參加等級不能改' : m.includes('bad level') ? '參加等級 1～100' : m.includes('bad trophy') ? '獎盃只能選大獎盃或金色排球' : m.includes('bad teams') ? '隊伍數 2～16' : m.includes('not enough coins') ? '金幣不夠' : m.includes('level too low') ? '等級不夠，不能參加這場' : m.includes('testers only') ? '目前只有測試帳號可以辦比賽' : m.includes('not tester') ? '只有測試員可以加假人' : m.includes('bad team') ? '沒有這一隊' : m.includes('team full') ? '這隊已經 6 人了' : m.includes('signup over') ? '報名已截止'
           : m.includes('checkin not open') ? '還沒到報到時間' : m.includes('checkin over') ? '報到已截止' : m.includes('not joined') ? '你沒有報名'
           : m.includes('cup closed') || m.includes('cup locked') ? '現在不能這樣做' : m.includes('no cup') ? '找不到這場比賽' : '比賽暫時連不上，請稍後再試';
