@@ -21,6 +21,8 @@ const root = path.resolve(__dirname, '..');
   const fn = new Function(...Object.keys(env), code + '\nreturn { serverRecord, rankedQuit, rankedActiveFor, matchDecided };');
   const S = fn(...Object.values(env));
   const U = n => `00000000-0000-0000-0000-00000000000${n}`;
+  // 12-21 matchDecided 跟 engine/rules.js 一致：2 對 2 Deuce 打到贏 2 分（17:16 還沒分出勝負、19:17 才算）
+  { const D = sc => S.matchDecided({ phase: 'dead', sc, to: 15, six: false, bestOf: 1 }); assert.equal(D([17, 16]), false, '17:16 還沒結束'); assert.equal(D([15, 14]), false); assert.equal(D([19, 17]), true); assert.equal(D([15, 3]), true); }
   const ws = (id, player) => ({ readyState: 1, meta: { id, player }, send() {} });
   // 棄權：qa（第 0 隊）主動離開；qb 是隊友；qc、qd 是對手
   const d = { e: 'result', id: 'M1', sc: [10, 11], team: [['qa', 'qb'], ['qc', 'qd']], perf: { qa: { t: 3 }, qb: { t: 4 }, qc: { t: 5 }, qd: { t: 1 } }, sec: 200 };

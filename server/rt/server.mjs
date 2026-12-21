@@ -400,7 +400,7 @@ function matchDecided(VM) {
   if (!VM || VM.phase === 'rally' || !Array.isArray(VM.sc)) return false;
   if (VM.six || VM.bestOf > 1) return Array.isArray(VM.sets) && Math.max(...VM.sets) >= Math.ceil((VM.bestOf || 1) / 2);
   const [a, b] = VM.sc, hi = Math.max(a, b), to = VM.to || 25;
-  return (hi >= to && Math.abs(a - b) >= 2) || hi >= to + 2;
+  return hi >= to && Math.abs(a - b) >= 2;   // 12-21 跟 engine/rules.js 一致：Deuce 打到贏 2 分（424cf0c 漏改這裡，以前 17:16 有人離開會被當成已分出勝負）
 }
 
 // 12-05 資安：伺服器裁判打完，由伺服器替房間裡每位真人記戰績（經驗、金幣），結果只私下傳給本人（網頁收到 rec:'srv' 就不自己記）
