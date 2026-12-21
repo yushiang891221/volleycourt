@@ -4,7 +4,7 @@
 // openTeamHub({ api, progress }) 的 api／progress 可以換成假的（檢查用）
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 import { maskText } from './profanity.js';   // 12-11 聊天髒話打星號
-export const TEAM_CREATE_COST = 1000, TEAM_LEVEL_REQ = 10;
+export const TEAM_CREATE_COST = 1000, TEAM_LEVEL_REQ = 3, TEAM_CREATE_LV = 5;   // 12-21 加入 Lv3、創立 Lv5（supabase/068），金幣不變
 export const TEAM_LEVELS = [   // 跟 019 SQL 的 team_level／team_cap 一樣
   { lv: 1, exp: 0, cap: 10, jerseys: 1, open: '公佈欄、聊天室、球衣 1 件' },
   { lv: 2, exp: 3000, cap: 15, jerseys: 2, open: '球隊商店' },
@@ -141,11 +141,11 @@ export async function openTeamHub({ api, progress } = {}) {
         : query ? `<div class="th-soon"><b>找不到「${esc(query)}」</b><p><button type="button" class="th-btn" data-op="allTeams">看全部隊伍</button></p></div>`
         : '<div class="th-soon"><b>還沒有隊伍</b><p><button type="button" class="th-btn orange" data-tab="create">創立第一支</button></p></div>'}`,
     create: (lv) => {
-      const coins = prog.coins | 0, okLv = lv >= TEAM_LEVEL_REQ, okCoin = coins >= TEAM_CREATE_COST;
+      const coins = prog.coins | 0, okLv = lv >= TEAM_CREATE_LV, okCoin = coins >= TEAM_CREATE_COST;
       const need = (ok, label, now) => `<div class="th-need${ok ? ' ok' : ''}"><b>${ok ? '✓' : '✗'} ${label}</b><small>目前 ${now}</small></div>`;
       return `<div class="th-create">${crest('', draft || '隊')}
         <input type="text" id="th-name" maxlength="12" placeholder="隊名（2～12 字）" aria-label="隊名" value="${esc(draft)}">
-        <div class="th-needs">${need(okLv, `Lv${TEAM_LEVEL_REQ}`, `Lv${lv}`)}${need(okCoin, `🪙 ${TEAM_CREATE_COST.toLocaleString()}`, `🪙 ${coins.toLocaleString()}`)}</div>
+        <div class="th-needs">${need(okLv, `Lv${TEAM_CREATE_LV}`, `Lv${lv}`)}${need(okCoin, `🪙 ${TEAM_CREATE_COST.toLocaleString()}`, `🪙 ${coins.toLocaleString()}`)}</div>
         <button type="button" class="th-btn orange th-big" data-op="create" ${okLv && okCoin ? '' : 'disabled'}>創立球隊</button></div>`;
     },
   };

@@ -1,7 +1,7 @@
 import { SPRAYS, ownedSprays } from './spray.js';   // 12-07 噴漆也放進 T 輪盤
 // WEB-010 玩家進度：等級、成就、稱號、表情的定義（網頁端顯示用；真正的計算在 Supabase 的 record_match）
 export const EXP_PER_LEVEL = 500;   // 每等固定 500 經驗
-export const TEAM_LEVEL = 10;       // Lv10 解鎖球隊
+export const TEAM_LEVEL = 3;        // 12-21 Lv3 可以加入球隊（創立 Lv5，在 team-panel.js）
 export const levelOf = (exp) => Math.floor((exp | 0) / EXP_PER_LEVEL) + 1;
 export const expInLevel = (exp) => (exp | 0) % EXP_PER_LEVEL;
 

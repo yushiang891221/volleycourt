@@ -77,7 +77,42 @@ function fpbArmClear(B, C) {
 function fpbWant() {
   return FPBODY.lv === 1 && REAL_ON && walk.on && !RP.on && !walk.sit && !(typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE) && !(typeof okCam === 'function' && okCam());
 }
-function fpbBefore(av) { const B = av.real && av.real.B, nk = B && (B.neck_01 || B.head); if (nk && nk.scale.x !== 1) nk.scale.setScalar(1); }
+function fpbBefore(av) { const B = av.real && av.real.B, nk = B && (B.neck_01 || B.head); if (nk && nk.scale.x !== 1) nk.scale.setScalar(1); if (av.real && av.real._fpbHS) av.real._fpbHS.visible = false; }
+// 12-21 玩家回報「第一人稱看自己的影子是沒有頭的，如果拿著球就很像把自己的頭拔下來」：第一人稱把脖子連頭縮到看不見（fpbAfter），影子也跟著沒了
+//   → 另外放一份只進影子的頭：材質不寫顏色、不寫深度（畫面上看不到），畫影子那一遍照樣算。頭用橢圓球、脖子用圓柱，頭髮、帽子這些掛在頭上的東西照原樣複製
+//   位置在縮頭之前抓（fpbHsGrab），人整個擺好之後再放上去（fpbHsPut）；手機不算即時影子（shadowMap 關著）就不做
+const FPB_HS = { mat: {}, sk: null, nk: null, inv: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), y: new THREE.Vector3(0, 1, 0) };
+function fpbHsMat(side) { return FPB_HS.mat[side] || (FPB_HS.mat[side] = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side })); }
+function fpbHsGrab(av, B) {
+  const R = av.real; let G = R._fpbHS;
+  if (!renderer.shadowMap.enabled) { if (G) G.visible = false; return null; }
+  if (G && (R._fpbHSf = (R._fpbHSf || 0) + 1) % 30 === 0) { let n = 0; B.head.traverse((o) => { if (o.isMesh) n++; }); if (n !== G.userData.n) { G.parent && G.parent.remove(G); G = R._fpbHS = null; } }   // 頭髮、臉是後來才載好掛上去的（attachHead）：掛在頭上的東西數量變了就重做一份
+  if (!G) {
+    G = R._fpbHS = new THREE.Group(); G.name = 'fpbHeadShadow'; const L = G.userData.L = [];
+    const add = (m, k, src) => { m.castShadow = true; m.receiveShadow = false; m.frustumCulled = false; m.matrixAutoUpdate = false; G.add(m); L.push({ m, k, src, W: new THREE.Matrix4() }); };
+    add(new THREE.Mesh(FPB_HS.sk || (FPB_HS.sk = new THREE.SphereGeometry(1, 16, 12)), fpbHsMat(THREE.FrontSide)), 'skull');
+    if (B.neck_01) add(new THREE.Mesh(FPB_HS.nk || (FPB_HS.nk = new THREE.CylinderGeometry(1, 1, 1, 10)), fpbHsMat(THREE.FrontSide)), 'neck');
+    let n = 0; B.head.traverse((o) => { if (o.isMesh) n++; }); G.userData.n = n;
+    B.head.traverse((o) => { if (o !== B.head && o.isMesh && !o.isSkinnedMesh && o.castShadow && o.geometry && o.material && !Array.isArray(o.material)) add(new THREE.Mesh(o.geometry, fpbHsMat(o.material.side)), 'copy', o); });
+    av.g.add(G);
+  }
+  const ds = R.ds || 1, P = FPB_HS.p, Q = FPB_HS.q, S = FPB_HS.s;
+  for (const it of G.userData.L) {
+    if (it.k === 'skull') {   // 頭：頭的關節往頭頂 9 cm、往臉 1.5 cm，左右 8.5、上下 11.5、前後 10 cm
+      B.head.matrixWorld.decompose(P, Q, S); FPB_HS.a.setFromMatrixColumn(B.head.matrixWorld, 1).normalize(); FPB_HS.b.setFromMatrixColumn(B.head.matrixWorld, 2).normalize();
+      P.addScaledVector(FPB_HS.a, 0.09 * ds).addScaledVector(FPB_HS.b, 0.015 * ds); it.W.compose(P, Q, S.set(0.085, 0.115, 0.1).multiplyScalar(ds));
+    } else if (it.k === 'neck') {   // 脖子：脖子關節到頭的關節，半徑 5 cm
+      const a = FPB_HS.a.setFromMatrixPosition(B.neck_01.matrixWorld), b = FPB_HS.b.setFromMatrixPosition(B.head.matrixWorld), len = Math.max(0.01, a.distanceTo(b));
+      Q.setFromUnitVectors(FPB_HS.y, b.clone().sub(a).normalize()); it.W.compose(P.copy(a).add(b).multiplyScalar(0.5), Q, S.set(0.05 * ds, len, 0.05 * ds));
+    } else { it.m.visible = it.src.visible; it.W.copy(it.src.matrixWorld); }
+  }
+  return G;
+}
+function fpbHsPut(av, G) {
+  if (!G) return; const inv = FPB_HS.inv.copy(av.g.matrixWorld).invert();
+  for (const it of G.userData.L) it.m.matrix.multiplyMatrices(inv, it.W);
+  G.visible = true; G.updateMatrixWorld(true);
+}
 // 自己的人擺好動作之後（07-net.js realSync，driveReal 之後、畫之前）：藏頭、這一格畫面的鏡頭放到自己眼睛的位置
 //   人不挪：人照第三人稱、別人看到的位置畫，接球、扣球時手去找球的計算才對得上（挪人會讓手碰不到球）
 //   鏡頭跟著頭：接球蹲低前傾時頭會往前、往下 30～60 cm，鏡頭跟著過去才看得到自己的前臂；跟接球前傾 walk.blApp 一樣只畫這一格、畫完移回來，判定、瞄準照原本的鏡頭
@@ -119,8 +154,8 @@ function fpbAfter(av) {
     FPBODY.bk = (FPBODY.bk || 0) + (blk - (FPBODY.bk || 0)) * k; FPBODY.ru = (FPBODY.ru || 0) + (ru - (FPBODY.ru || 0)) * k;
   }
   if (av.real.handDetail === undefined) { const t0 = performance.now(); try { addHandDetail(av.real); } catch (e) { av.real.handDetail = null; console.warn('[第一人稱的手]', e); } FPBODY.detailMs = performance.now() - t0; }   // 指甲、指節（js/fp-arms.js）
-  const nk = B.neck_01 || B.head; nk.scale.setScalar(0.001);   // 脖子連頭（臉、頭髮、帽子、耳機都掛在頭上）縮到看不見：只縮頭的話，鏡頭在眼睛時往下看得到脖子
-  av.g.updateMatrixWorld(true);
+  const hs = fpbHsGrab(av, B), nk = B.neck_01 || B.head; nk.scale.setScalar(0.001);   // 脖子連頭（臉、頭髮、帽子、耳機都掛在頭上）縮到看不見：只縮頭的話，鏡頭在眼睛時往下看得到脖子
+  av.g.updateMatrixWorld(true); fpbHsPut(av, hs);
   fpbKickStep(dt); fpbKickArms(B);   // 碰球那一下手被球推一下
   const app = FPBODY.app.copy(FPBODY.o);
   { const ah2 = (E.x - cam0.x - app.x) * ffx + (E.z - cam0.z - app.z) * ffz; if (ah2 < FPBODY.bk) { app.x -= (FPBODY.bk - ah2) * ffx; app.z -= (FPBODY.bk - ah2) * ffz; } app.y += FPBODY.ru; }   // 加在這一格（不加進 FPBODY.o，不然每格疊上去）
