@@ -225,7 +225,7 @@ const CSS = `
 #cup-panel .cl-st small { color: #A9B6D1; font-size: 13px; font-weight: 700; white-space: nowrap; }
 #cup-panel .cup-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #F2545B; animation: cup-blink 1.2s ease-in-out infinite; }
 #cup-panel .cup-hosts { font-size: 14px; color: #C9D3E6; }
-#cup-panel .cd-about { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--sun, #FFB81C); background: rgba(16,23,35,.72); color: #FFF4DF; font-size: 15px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }   /* 068 比賽說明 */
+#cup-panel .cd-about { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--sun, #FFB81C); background: rgba(16,23,35,.72); color: #FFF4DF; font-size: 15px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }   /* 069 比賽說明 */
 html.m-touch #cup-panel .cd-about { margin-bottom: 5px; padding: 4px 8px; font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* 辦比賽表單 */
 #cup-panel .cup-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 14px; align-content: start; max-width: 820px; margin: 0 auto; }
