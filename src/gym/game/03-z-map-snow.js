@@ -6,7 +6,7 @@
 // 配置：看台在 +z（跟沙灘同一個位置：觀賽視角、電腦走位範圍都不用改）；-z 那邊是聖誕村（大聖誕樹、兩間木屋、雪橇＋麋鹿＋聖誕老公公）；
 //   兩邊端線後面各一間木屋、雪人、小聖誕樹（從自己底線往對面看得到）；最外圈一圈雪松、遠處雪山
 // 手機（MAP_LITE）：樹、人的面數少、樹少一半；雪坑不找影子（凹越深越藍）；雪花少；擺設不投影；燈泡不閃
-const SNOW = { fallU: null, blink: null, t: 0 };
+const SNOW = { fallU: null, blink: null, aurU: null, t: 0 };
 const SNOW_SUN = new THREE.Vector3(-26, 40, -34);   // 冬天下午的太陽：從聖誕村那邊斜斜照過來（看台觀眾的臉是亮的），仰角約 43 度
 const SC = { red: '#B5162B', green: '#1E6B3C', dkgreen: '#174F2E', gold: '#D9A93A', white: '#F4F6FA', wood: '#7A4E2C', dkwood: '#4E3220', snow: '#F1F5FB', coal: '#1B1B1E' };
 
@@ -46,30 +46,75 @@ function snowTex() {
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = Math.min(PHONE_VIEW ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
   return { map, nor: mapNormalFrom(h, N, 6) };
 }
-// 天空：冬天下午，頭頂淡藍、地平線白白的霧，太陽那邊一點暖光，幾條薄雲
-function snowSkyTex() {
-  const W = 1024, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-  const C = (h) => new THREE.Color(h), zen = C('#5F8FCB'), mid = C('#93B6DE'), hor = C('#E3EAF1'), low = C('#E9EEF3'), col = new THREE.Color();
-  for (let y = 0; y < H; y++) { const e = (0.5 - (y + 0.5) / H) * Math.PI, t = e / (Math.PI / 2); col.copy(e < 0 ? low : t > 0.25 ? mid.clone().lerp(zen, (t - 0.25) / 0.75) : hor.clone().lerp(mid, t / 0.25)); c.fillStyle = '#' + col.getHexString(); c.fillRect(0, y, W, 1); }
-  const S = SNOW_SUN.clone().normalize(), sx = (Math.atan2(S.z, S.x) / (2 * Math.PI) + 0.5) * W, sy = (0.5 - Math.asin(S.y) / Math.PI) * H, r = rnd32(51);
-  for (let i = 0; i < 26; i++) {   // 薄雲：扁扁的白色一條
-    const x = r() * W, y = H * (0.5 - 0.02 - r() * 0.16), w = 60 + r() * 160, hh = 4 + r() * 8;
-    for (const wrap of [-W, 0, W]) { const g = c.createRadialGradient(x + wrap, y, 0, x + wrap, y, w); g.addColorStop(0, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.save(); c.translate(x + wrap, y); c.scale(1, hh / w); c.translate(-x - wrap, -y); c.fillStyle = g; c.fillRect(x + wrap - w, y - w, w * 2, w * 2); c.restore(); }
+// 天空（12-21 使用者「天空太亮 想要極光 但又不能暗到看不到球」）：剛入夜的深藍，地平線留一圈亮一點的藍（樹、看台的輪廓看得出來），
+//   星星、月亮；極光＝綠色的光幕、上緣帶一點紫：電腦是會慢慢飄的一層（snowAurora），手機直接畫在天空貼圖裡（不會動、不多畫一層）
+const SNOW_MOON = new THREE.Vector3(-0.42, 0.5, -0.76).normalize();
+function snowSkyTex(aur) {
+  const W = 2048, H = 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  const C = (h) => new THREE.Color(h), zen = C('#070D22'), mid = C('#11214A'), hor = C('#3B5C8C'), low = C('#2A3F62'), col = new THREE.Color();
+  for (let y = 0; y < H; y++) { const e = (0.5 - (y + 0.5) / H) * Math.PI, t = e / (Math.PI / 2); col.copy(e < 0 ? low : t > 0.22 ? mid.clone().lerp(zen, Math.pow((t - 0.22) / 0.78, 0.7)) : hor.clone().lerp(mid, Math.pow(t / 0.22, 0.8))); c.fillStyle = '#' + col.getHexString(); c.fillRect(0, y, W, 1); }
+  const r = rnd32(52);
+  for (let i = 0; i < 1600; i++) { const y = H * 0.5 * Math.pow(r(), 0.7) * 0.94, x = r() * W, b = r(); c.fillStyle = `rgba(255,255,255,${(0.25 + 0.75 * b * b) * Math.min(1, (H * 0.48 - y) / 60)})`; c.fillRect(x, y, b > 0.93 ? 2 : 1, b > 0.93 ? 2 : 1); }   // 星星（越靠地平線越淡）
+  const at = (d) => [(Math.atan2(d.z, d.x) / (2 * Math.PI) + 0.5) * W, (0.5 - Math.asin(d.y) / Math.PI) * H], [mx, my] = at(SNOW_MOON);
+  for (const [rad, a] of [[180, 0.1], [60, 0.22], [13, 1]]) { const g = c.createRadialGradient(mx, my, 0, mx, my, rad); g.addColorStop(0, `rgba(236,242,255,${a})`); g.addColorStop(rad > 20 ? 1 : 0.8, 'rgba(236,242,255,0)'); c.fillStyle = g; c.fillRect(mx - rad, my - rad, rad * 2, rad * 2); }
+  if (aur) {   // 手機：極光畫進天空
+    c.globalCompositeOperation = 'lighter';
+    for (const b of SNOW_AUR) for (let x = 0; x < W; x += 2) {
+      const u = x / W, w = snowAurW(b, u); if (w <= 0) continue;
+      const yb = H * (0.5 - (b.e0 + b.amp * Math.sin(u * b.k + b.ph) + 0.6 * b.amp * Math.sin(u * b.k * 2.3 + b.ph * 1.7)) / 180), hh = H * b.h / 180 * (0.7 + 0.5 * mapVN(u * 60 + b.ph, 0.5)), ray = 0.55 + 0.45 * mapVN(u * 160 + b.ph * 3, 1.5);
+      const g = c.createLinearGradient(0, yb, 0, yb - hh); g.addColorStop(0, 'rgba(70,255,170,0)'); g.addColorStop(0.08, `rgba(70,255,170,${0.5 * w * ray})`); g.addColorStop(0.45, `rgba(60,230,190,${0.26 * w * ray})`); g.addColorStop(0.8, `rgba(150,90,230,${0.14 * w * ray})`); g.addColorStop(1, 'rgba(150,90,230,0)');
+      c.fillStyle = g; c.fillRect(x, yb - hh, 2, hh);
+    }
+    c.globalCompositeOperation = 'source-over';
   }
-  for (const [rad, a, cl] of [[300, 0.18, '255,240,215'], [110, 0.35, '255,246,228'], [14, 1, '255,252,240']]) for (const wrap of [-W, 0, W]) { const X = sx + wrap, g = c.createRadialGradient(X, sy, 0, X, sy, rad); g.addColorStop(0, `rgba(${cl},${a})`); g.addColorStop(1, `rgba(${cl},0)`); c.fillStyle = g; c.fillRect(X - rad, sy - rad, rad * 2, rad * 2); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping; return t;
 }
+// 極光帶：方位（0～1 繞一圈）從 u0 到 u1、底邊仰角 e0 度上下彎、光幕高 h 度
+const SNOW_AUR = [{ u0: 0.02, u1: 0.42, e0: 16, amp: 5, k: 13, ph: 0.4, h: 26 }, { u0: 0.3, u1: 0.66, e0: 22, amp: 6, k: 9, ph: 2.1, h: 30 }, { u0: 0.55, u1: 0.98, e0: 14, amp: 4, k: 15, ph: 4.2, h: 22 }];
+function snowAurW(b, u) { const L = b.u1 - b.u0, f = (u - b.u0) / L; return f <= 0 || f >= 1 ? 0 : Math.sin(Math.PI * f) ** 0.6; }
+// 電腦：一圈半透明的光幕掛在 300 m 外，光束慢慢左右飄、亮度一波一波（只在顯示卡算）
+function snowAurora() {
+  const N = 160, R = 320, pos = [], uv = [], idx = [];
+  for (let b = 0; b < SNOW_AUR.length; b++) {
+    const A = SNOW_AUR[b], base = pos.length / 3;
+    for (let i = 0; i <= N; i++) {
+      const u = A.u0 + (A.u1 - A.u0) * i / N, ph = (u - 0.5) * 2 * Math.PI, e = (A.e0 + A.amp * Math.sin(u * A.k + A.ph) + 0.6 * A.amp * Math.sin(u * A.k * 2.3 + A.ph * 1.7)) * Math.PI / 180;
+      for (const top of [0, 1]) { const el = e + top * A.h * Math.PI / 180, rr = R * Math.cos(el); pos.push(Math.cos(ph) * rr, R * Math.sin(el), Math.sin(ph) * rr); uv.push(u * 40 + b * 7, top, snowAurW(A, u)); }
+      if (i) { const k = base + (i - 1) * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aU', new THREE.Float32BufferAttribute(uv, 3)); g.setIndex(idx);
+  const U = (SNOW.aurU = { uT: { value: 0 } });
+  const m = new THREE.ShaderMaterial({
+    uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    vertexShader: `attribute vec3 aU; varying vec3 vU; void main() { vU = aU; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + cameraPosition * vec3(1.0, 0.0, 1.0), 1.0); }`,
+    fragmentShader: `uniform float uT; varying vec3 vU;
+      float h1(float x) { return fract(sin(x * 127.1) * 43758.5453); }
+      float n1(float x) { float i = floor(x), f = fract(x); return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+      void main() {
+        float x = vU.x + 0.6 * sin(uT * 0.07 + vU.x * 0.05), y = vU.y;
+        float rays = 0.45 + 0.55 * n1(x * 3.0 + uT * 0.25) * n1(x * 7.0 - uT * 0.4);
+        float wave = 0.65 + 0.35 * sin(uT * 0.35 + vU.x * 0.6);
+        float a = vU.z * rays * wave * smoothstep(0.0, 0.08, y) * (1.0 - smoothstep(0.35, 1.0, y));
+        vec3 c = mix(vec3(0.27, 1.0, 0.66), vec3(0.24, 0.85, 0.8), smoothstep(0.1, 0.5, y)); c = mix(c, vec3(0.6, 0.36, 0.92), smoothstep(0.5, 0.95, y));
+        gl_FragColor = vec4(c * a * 0.55, 1.0);
+      }`,
+  });
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = -1; o.raycast = () => {};
+  return o;
+}
 function snowLight() {
-  const sky = MAPX.sky || (MAPX.sky = snowSkyTex());
+  const sky = MAPX.sky || (MAPX.sky = snowSkyTex(MAP_LITE));
   scene.background = sky;
   if (!MAPX.env) { const pm = new THREE.PMREMGenerator(renderer); MAPX.env = pm.fromEquirectangular(sky).texture; pm.dispose(); }
   scene.environment = MAPX.env;
-  scene.fog = new THREE.Fog('#DFE7EF', 90, 480);
-  hemi.color.set('#CFDDF0'); hemi.groundColor.set('#DCE4EE'); hemi.intensity = 0.85;
-  sun.color.set('#FFEBD2'); sun.intensity = 2.3; sun.position.copy(SNOW_SUN);
-  fill.intensity = 0.2; ground.visible = false;
+  scene.fog = new THREE.Fog('#22365A', 70, 420);
+  /* 夜裡但要看得到球：天光（藍）＋月光（從村子那邊斜照）加起來，球、人、雪地的亮度大約是白天的六成；燈泡、窗戶自己會亮 */
+  hemi.color.set('#8FB0E6'); hemi.groundColor.set('#B9C9E2'); hemi.intensity = 1.05;
+  sun.color.set('#CFDDFF'); sun.intensity = 1.55; sun.position.copy(SNOW_SUN);
+  fill.intensity = 0.3; ground.visible = false;
   BALL_OPEN.on = BALL_OPEN.sand = true;
-  if (MAPX.sandU) MAPX.sandU.uSunL.value = SNOW_SUN.clone().normalize();   // 雪坑的影子照這個太陽算
+  if (MAPX.sandU) MAPX.sandU.uSunL.value = SNOW_SUN.clone().normalize();   // 雪坑的影子照這個光算
 }
 // ---- 走得到的範圍：擋住看得到的東西（看台、聖誕樹、雪橇、雪人、木屋）
 const SNOW_SOLID = [[0, 16.8, 11.4, 2.9], [0, -20, 3.4, 3.4], [-6.1, -17.6, 2.9, 0.75], [-10.4, -16.4, 0.3, 0.3], [0, -16.3, 4.5, 0.15], [5.9, -16.8, 0.65, 0.35], [-2.8, -17.2, 0.3, 0.3], [-20.6, -11.2, 0.3, 0.3], [21.05, 12.6, 0.5, 0.4], [-22, 4, 0.3, 0.3], [-13, -16.4, 0.15, 0.15], [13, -16.4, 0.15, 0.15], [-20, -16.4, 0.15, 0.15], [20, -16.4, 0.15, 0.15], [21, -9.5, 0.6, 0.6], [-21.5, 7.5, 0.6, 0.6], [9, -17, 0.6, 0.6], [22.5, 10, 0.6, 0.6], [-23, -12, 0.9, 0.9], [23.5, -14, 0.9, 0.9], [-23.5, 13.5, 0.9, 0.9], [23.5, 13.5, 0.9, 0.9]];
@@ -289,6 +334,7 @@ function snowFall() {
 }
 function snowTick(dt, t) {
   if (SNOW.fallU) { SNOW.fallU.uT.value = t; SNOW.fallU.uC.value.copy(camera.position); }
+  if (SNOW.aurU) SNOW.aurU.uT.value = t;
   if (SNOW.blink && !MAP_LITE) SNOW.blink.forEach((b, k) => b.mat.color.copy(b.base).multiplyScalar(0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2.2 + k * 1.57))));
 }
 // ---- 整張地圖
@@ -315,7 +361,7 @@ function snowBuild() {
   const props = new THREE.Mesh(mergeGeometries(P, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, envMapIntensity: 0.6, side: THREE.DoubleSide }));
   props.castShadow = !MAP_LITE; props.receiveShadow = true; props.raycast = () => {};
   const glow = new THREE.Mesh(mergeGeometries(G, false), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide })); glow.raycast = () => {};
-  g.add(...mapBuildGround(sn), props, glow, ...snowBulbs(bulbs), ...snowForest(), ...mapBuildFans(W / 2, snowSeat), snowFall());
+  g.add(...mapBuildGround(sn), props, glow, ...snowBulbs(bulbs), ...snowForest(), ...mapBuildFans(W / 2, snowSeat), snowFall(), ...(MAP_LITE ? [] : [snowAurora()]));
   MAPX.sand = sn;
   return g;
 }
