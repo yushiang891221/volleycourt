@@ -285,7 +285,7 @@ function netSet(g, kind, x, z, r) {
   } else if (kind === 'vb') {
     const nh = NETS[state.net].h;
     for (const zz of [5.5, -5.5]) { cyl(o, 0.045, 0.045, nh + 0.25, chrome, 0, 0, zz); cyl(o, 0.13, 0.13, 1.9, padMat, 0, 0.05, zz, null, 20); }
-    net(o, 10.6, nh, 1.0, '#FFFFFF', 'PLAY ONE');
+    net(o, 10.6, nh, 1.0, '#FFFFFF', NET_WORD);
   }
   return o;
 }
@@ -317,6 +317,8 @@ function sleevePost(g, x, z, nh, side) {
 }
 // 排球網印字（2026-11-19 使用者：像 FOSSIL 那樣用白色網線排出 PLAY ONE，但要像 VOLLEY 那樣看得到字又不擋視線）
 //   整張網一張貼圖（不重複）：網目 6.25 cm 跟一般網子一樣；字裡面的網線換成白色、稍粗，網目還是空的，看得穿
+// 排球網上的字：12-21 使用者「網子全部把PLAYONE都拿掉好了」→ 空字串＝每張地圖都不印字，白帶、網目照舊
+const NET_WORD = '';
 const NET_TEXT_TEX = new Map();
 function netTextTexture(span, depth, text, band = 4.5, pale = false) {   // pale＝淺色網線（大型體育館：後面是暗的觀眾席，黑網看不見；2026-12-14 使用者：「網子感覺顏色被觀眾的背景板吃掉了」）
   const key = `${span}|${depth}|${text}|${band}|${pale}`; if (NET_TEXT_TEX.has(key)) return NET_TEXT_TEX.get(key);
@@ -347,8 +349,8 @@ function netTextTexture(span, depth, text, band = 4.5, pale = false) {   // pale
   const t = new THREE.CanvasTexture(cv); t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.colorSpace = THREE.SRGBColorSpace;
   NET_TEXT_TEX.set(key, t); return t;
 }
-function net(g, span, top, depth, tape = '#FFFFFF', text = '') {
-  const t = text ? netTextTexture(span, depth, text) : netTexture().clone(); if (!text) { t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5); }
+function net(g, span, top, depth, tape = '#FFFFFF', text = null) {   // text＝null：羽球／匹克球的普通網；字串（空的也算）：排球網（兩條側邊白帶）
+  const t = text != null ? netTextTexture(span, depth, text) : netTexture().clone(); if (text == null) { t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5); }
   // 網面分格：被球打到時可以讓網子局部鼓起來、晃幾下
   const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth, 24, 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
   m.rotation.y = Math.PI / 2;
@@ -412,7 +414,7 @@ function buildItem(it, courtIndex) {
       // 網柱：鋼管外包深藍防護套，底座配重
       for (const z of [5.5, -5.5]) if (it.post === 'sleeve') sleevePost(g, 0, z, nh, z > 0 ? 1 : -1);
       else if (!kit('net_post', g, 0, 0, z, { rotY: z > 0 ? 0 : Math.PI, tint: { navy_pad: scheme().pad } })) { cyl(g, 0.045, 0.045, nh + 0.25, chrome, 0, 0, z); cyl(g, 0.13, 0.13, 1.9, padMat, 0, 0.05, z, null, 20); cyl(g, 0.3, 0.3, 0.05, darkSteel, 0, 0, z, null, 24); }
-      net(g, 10.6, nh, 1.0, '#FFFFFF', 'PLAY ONE');
+      net(g, 10.6, nh, 1.0, '#FFFFFF', NET_WORD);
       for (const z of [4.5, -4.5]) antenna(g, nh, z);   // 標竿（03-venue-antenna.js）
     } else if (def.court === 'bd' || def.court === 'pb') {
       netSet(g, def.court, 0, 0, false);

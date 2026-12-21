@@ -225,8 +225,8 @@ export function createGameCore(S = {}) {
     const t = new THREE.CanvasTexture(cv); t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.colorSpace = THREE.SRGBColorSpace;
     NET_TEXT_TEX.set(key, t); return t;
   }
-  function net(g, span, top, depth, tape = '#FFFFFF', text = '') {
-    const t = text ? netTextTexture(span, depth, text) : netTexture().clone(); if (!text) { t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5); }
+  function net(g, span, top, depth, tape = '#FFFFFF', text = null) {   // text＝null：羽球／匹克球的普通網；字串（空的也算）：排球網（兩條側邊白帶）
+    const t = text != null ? netTextTexture(span, depth, text) : netTexture().clone(); if (text == null) { t.needsUpdate = true; t.repeat.set(span / 2, depth / 0.5); }
     // 網面分格：被球打到時可以讓網子局部鼓起來、晃幾下
     const m = new THREE.Mesh(new THREE.PlaneGeometry(span, depth, 24, 4), new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
     m.rotation.y = Math.PI / 2;
