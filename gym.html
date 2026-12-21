@@ -2432,13 +2432,16 @@ function renderScene() {
   if (renderer.getContext().isContextLost()) return;   /* 12-10 被收回時不畫（重播錄影、拍照也走這裡） */
   const rp = RP.on, hv = hands.visible, held = walk.hold && walk.hold.parent === camera ? walk.hold : null, bv = held && held.visible;
   const lb = rp ? liveHandBalls() : null; if (rp) { hands.visible = false; if (held) held.visible = false; for (const m of lb) m.visible = false; }
-  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); try { olCull(camera, renderer.domElement.height); if (!renderer.shadowMap.enabled) realCull(camera, renderer.domElement.height, !rp && walk.on && !(typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE));   /* 第三個：可以換簡化人物（比賽、練習中；重播、大廳不換） */ } catch (e) { /* 描邊、畫面外的人省略出錯不能影響畫面 */ } if (!rp && typeof smashCam === 'function') smashCam(true); vbDraw(); pinPrograms(); finishPrograms(); } finally { if (typeof VIEW_SNAP !== 'undefined') { VIEW_SNAP.inv.copy(camera.matrixWorldInverse); VIEW_SNAP.pm.copy(camera.projectionMatrix); VIEW_SNAP.pos.copy(camera.position); VIEW_SNAP.fov = camera.fov; VIEW_SNAP.f = frameNo; }   /* 這一格畫面是用哪個鏡頭畫的（下面會把前傾、跟頭、重扣震動還原）：畫面上的時機圈照這個算 */ realUncull(); if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
+  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); try { olCull(camera, renderer.domElement.height); if (PHONE_VIEW) realCull(camera, renderer.domElement.height, !rp && walk.on && !(typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE));   /* 第三個：可以換簡化人物（比賽、練習中；重播、大廳不換） */ } catch (e) { /* 描邊、畫面外的人省略出錯不能影響畫面 */ } if (!rp && typeof smashCam === 'function') smashCam(true); vbDraw(); pinPrograms(); finishPrograms(); } finally { if (typeof VIEW_SNAP !== 'undefined') { VIEW_SNAP.inv.copy(camera.matrixWorldInverse); VIEW_SNAP.pm.copy(camera.projectionMatrix); VIEW_SNAP.pos.copy(camera.position); VIEW_SNAP.fov = camera.fov; VIEW_SNAP.f = frameNo; }   /* 這一格畫面是用哪個鏡頭畫的（下面會把前傾、跟頭、重扣震動還原）：畫面上的時機圈照這個算 */ realUncull(); if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
 }
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
 /* 12-17 使用者「手機人物會一直閃、衣服微微亮一下暗一下」「手機不要算光影陰影可能會好很多」→ 手機、平板不算即時陰影（太陽不投影）：
    沒有陰影圖就不會閃，也省一次整個場景的重畫。腳底暗影（07-z-foot-shadow，手機在沙灘也畫）和球的影子（ballShadowSync）照樣有，人不會飄 */
-if (PHONE_VIEW) { sun.castShadow = false; renderer.shadowMap.enabled = false; }
+/* 12-22 使用者「所有關於光影的部分都可以拿掉以提升效能」（量過：沙灘 6v6 關影子 43→51 格、畫圖指令少約一半）→ 電腦版也不算即時陰影（跟手機一樣）；
+   想救回來把 SHADOWS_ON 改 true。腳底暗影、球的影子照樣畫（07-z-foot-shadow、ballShadowSync），人不會飄 */
+const SHADOWS_ON = false;
+if (PHONE_VIEW || !SHADOWS_ON) { sun.castShadow = false; renderer.shadowMap.enabled = false; }
 /* 12-17 使用者「讓手機不燙、fps 穩定 50～60」選「光影減少」，「每個地圖都要有這個結果」→ 手機、平板（所有地圖、大廳、練習都一樣）：
    1. 粗糙的表面（粗糙度 0.6 以上：沙、觀眾、草叢、道具；0.4 試過，體育館看台反光會變、不用）的環境反光本來要再查一次環境圖，粗糙的表面反光就是糊成一片的環境色
       → 直接用已經查好的環境漫射光（少一次查圖＋一堆計算）；光滑的（球、亮面地板、看台、標竿）照舊。本機比對：沙灘最多差 3／255、體育館 1、練球室 7（看不出來）
@@ -13601,7 +13604,7 @@ function footShPut(x, z, dx, dz, L, r, e, k) {
   F.mesh.setMatrixAt(F.n, F.m4); F.p.setXYZW(F.n, L, r, e, k); F.n++;
 }
 function footShAdd(av) {
-  const B = av.real && av.real.B; if (!B || !B.foot_l || !B.ball_l || !B.pelvis || !B.spine_03 || mapSoft() && !PHONE_VIEW || FUN.mode === 'dark') return;   /* 12-17 手機沒有即時陰影：沙灘也畫 */
+  const B = av.real && av.real.B; if (!B || !B.foot_l || !B.ball_l || !B.pelvis || !B.spine_03 || mapSoft() && renderer.shadowMap.enabled || FUN.mode === 'dark') return;   /* 12-17 手機沒有即時陰影：沙灘也畫 */
   if (av.g.matrixWorld.elements[13] < -5) return;   /* 12-18 使用者「每次開局都會有隱形人的腳步在網子前面走來走去」：開局前在地板下 50 公尺預先準備的球員（vbWarmMatch／vbWarmPeople／vbWarmMe）影子高度寫死在地面，畫在場中間（0,0）＝網子前 → 人在地板下就不畫 */
   const F = FOOT_SH, A = F.a, C = F.b; if (!F.mesh) footShMesh();
   for (const s of ['_l', '_r']) {
