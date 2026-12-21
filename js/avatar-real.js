@@ -320,22 +320,25 @@ export function realSetBare(av, on) {
 }
 // 雪靴靴口（12-22）：照小腿在靴筒上緣那一圈的形狀，做一圈橫切面是圓的毛邊（像甜甜圈套在靴口），表面用雜訊做出毛的凹凸；整圈跟著小腿骨頭動
 function bootCuff(pos, n, bn, si, sw, top, span, side, legW) {
-  const P = [], IX = [], SI = [], SW = [], GY = [], NA = 64, NB = 14, rt = span * 0.048, band = span * 0.05;
+  const P = [], IX = [], SI = [], SW = [], GY = [], NA = 64, NB = 14, rt = span * 0.048, band = span * 0.03;
   for (const sd of ['l', 'r']) {
     const bone = bn.indexOf('calf_' + sd); let cx = 0, cz = 0, k = 0;
-    const ids = []; for (let i = 0; i < n; i++) if (side(i) === sd && legW(i) > 0.5 && Math.abs(pos[i * 3 + 1] - top) < band) { ids.push(i); cx += pos[i * 3]; cz += pos[i * 3 + 2]; k++; }
+    // 量腿多粗要包含毛圈整個高度（往上小腿肚越來越粗：只量靴口那一圈的話，毛圈上半部會被腿穿出來）
+    const ids = []; for (let i = 0; i < n; i++) { const dy = pos[i * 3 + 1] - top; if (side(i) === sd && legW(i) > 0.5 && dy > -band && dy < rt * 1.25 + band) { ids.push(i); cx += pos[i * 3]; cz += pos[i * 3 + 2]; k++; } }
     if (!k || bone < 0) continue; cx /= k; cz /= k;
-    const NR = 24, rr = new Float64Array(NR);   // 每個方向腿有多粗（取最外面），前後各平均一下
-    for (const i of ids) { const a = Math.atan2(pos[i * 3 + 2] - cz, pos[i * 3] - cx), b = ((Math.round(a / (Math.PI * 2) * NR) % NR) + NR) % NR; rr[b] = Math.max(rr[b], Math.hypot(pos[i * 3] - cx, pos[i * 3 + 2] - cz)); }
-    for (let b = 0; b < NR; b++) if (!rr[b]) rr[b] = Math.max(rr[(b + 1) % NR], rr[(b + NR - 1) % NR]);
+    const NR = 24, rr = new Float64Array(NR), vi = new Int32Array(NR).fill(-1);   // 每個方向腿有多粗（取最外面），前後各平均一下；vi＝那個方向最外面的那一點
+    for (const i of ids) { const a = Math.atan2(pos[i * 3 + 2] - cz, pos[i * 3] - cx), b = ((Math.round(a / (Math.PI * 2) * NR) % NR) + NR) % NR, d = Math.hypot(pos[i * 3] - cx, pos[i * 3 + 2] - cz); if (d > rr[b]) { rr[b] = d; vi[b] = i; } }
+    for (let b = 0; b < NR; b++) if (!rr[b]) { const p = vi[(b + 1) % NR] >= 0 ? (b + 1) % NR : (b + NR - 1) % NR; rr[b] = Math.max(rr[(b + 1) % NR], rr[(b + NR - 1) % NR]); vi[b] = vi[p]; }
     const rs = [...rr].map((v, b) => (rr[(b + NR - 1) % NR] + 2 * v + rr[(b + 1) % NR]) / 4), R = (a) => { const f = ((a / (Math.PI * 2) * NR) % NR + NR) % NR, b = Math.floor(f), u = f - b; return rs[b] * (1 - u) + rs[(b + 1) % NR] * u; };
     const o = P.length / 3;
     for (let i = 0; i < NA; i++) {
-      const a = i / NA * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), rb = R(a) + span * 0.062 + rt * 0.55;   // 圓心在靴筒外面一點：內側壓進靴筒、外側鼓出來
+      const a = i / NA * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), rb = R(a) + span * 0.07 + rt * 0.5;   // 圓心在靴筒外面一點：內側壓進靴筒、外側鼓出來
+      // 12-22 使用者「靴子有一邊破圖」：每一段照貼著的那塊皮膚一樣綁骨頭（皮膚會被小腿扭轉骨頭帶著轉，整圈只綁小腿的話會錯開）
+      const vb = vi[((Math.round(a / (Math.PI * 2) * NR) % NR) + NR) % NR], sk = vb >= 0 ? [0, 1, 2, 3].map((k) => [si.getComponent(vb, k), sw.getComponent(vb, k)]) : [[bone, 1], [0, 0], [0, 0], [0, 0]];
       for (let j = 0; j < NB; j++) {
         const b = j / NB * Math.PI * 2, f = 1 + 0.16 * Math.sin(a * 23 + b * 3 + (sd === 'l' ? 1 : 4)) * Math.sin(a * 11 - b * 5) + 0.07 * Math.sin(a * 41 + b * 7);   // 毛的凹凸
         const r = rb + Math.cos(b) * rt * f, y = top + span * 0.01 + Math.sin(b) * rt * 1.1 * f;
-        P.push(cx + ca * r, y, cz + sa * r); SI.push(bone, 0, 0, 0); SW.push(1, 0, 0, 0); GY.push(top);
+        P.push(cx + ca * r, y, cz + sa * r); for (const [b0] of sk) SI.push(b0); for (const [, w0] of sk) SW.push(w0); GY.push(top);
       }
     }
     for (let i = 0; i < NA; i++) for (let j = 0; j < NB; j++) { const a = o + i * NB + j, b = o + ((i + 1) % NA) * NB + j, c = o + ((i + 1) % NA) * NB + (j + 1) % NB, d = o + i * NB + (j + 1) % NB; IX.push(a, d, b, b, d, c); }
