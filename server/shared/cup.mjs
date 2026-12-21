@@ -116,6 +116,8 @@ export function createCups(deps) {
       { r, i, round: matchLabel(br, r, i), teams: [m.a, m.b] });
     Object.assign(m, { st: 'play', room: room.code, at: now() });
     log(c.id, again ? '比賽房間不見了（伺服器重開），重開' : '開打', roundName(r, br.rounds.length), letter(m.a) + ' 對 ' + letter(m.b), room.code);
+    // 12-21 使用者「盃賽開始的時候也可發公告到大廳讓大家來觀賽」：開打推一則給大廳（上場的人不用），按「觀賽」進觀眾席
+    if (!again) deps.onAir?.({ cup: info(c), round: matchLabel(br, r, i), a: m.a, b: m.b, room: room.code, players: users(teams.flat()) });
     for (const e of teams.flat()) deps.push(e.u, { k: 'mm-found', ...room.forPlayer(e.u) });
   }
 
@@ -246,5 +248,21 @@ export function createCups(deps) {
     return { list: res, saved, cup: { id: cu.id, name: cu.name, ...(pod ? { title: cu.title, podium: pod, trophy: c.trophy === 'ball' ? 'ball' : 'cup' } : {}) } };
   }
 
-  return { tick, finish, get list() { return list; }, bracketOf: id => brk.get(id) };
+  // 12-21 等候室隊內聊天：這個人在這場是哪一隊（名單裡找；抽籤前找不到才重讀，同一場 10 秒最多一次）
+  //   這台伺服器還沒讀過這場（剛重開、剛建立）也查得到；很多人同時進等候室只讀一次（一起等同一個）
+  const fresh = new Map(), reading = new Map();
+  async function teamOf(id, player) {
+    if (!player || !Number.isInteger(id) || id <= 0) return null;
+    const c = cups.get(id); if (c && !['open', 'drawn', 'playing'].includes(c.status)) return null;
+    let e = (ents.get(id) || []).find(x => x.u === player);
+    if (!e && (!c || c.status === 'open' || !ents.has(id))) {
+      if (!reading.has(id) && now() - (fresh.get(id) || 0) > 10e3) {
+        fresh.set(id, now());
+        reading.set(id, Promise.resolve(deps.rpc('cup_server_entries', { p_id: id })).then(l => { const list = Array.isArray(l) ? l : []; ents.set(id, list); return list; }).finally(() => reading.delete(id)));
+      }
+      e = ((await reading.get(id)) || ents.get(id) || []).find(x => x.u === player);
+    }
+    return e ? e.team : null;
+  }
+  return { tick, finish, teamOf, get list() { return list; }, bracketOf: id => brk.get(id) };
 }

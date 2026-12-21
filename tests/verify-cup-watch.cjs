@@ -25,6 +25,28 @@ const root = path.resolve(__dirname, '..');
     W.set(c, 7, false); flush(); assert.equal(W.size(7), 0); assert.equal(W.set(c, 'x', true, 'w'), false, '編號不對不收');
     assert(WATCH_ID.test('wchAb12cd') && !WATCH_ID.test('pAb12cd') && !WATCH_ID.test('wch'));
   }
+  // ---- 12-21 等候室隊內聊天：只給同一場、同一隊、在等候室的選手；觀眾、對手、別場收不到；後進來的人看得到最近的
+  {
+    const sent = []; let t = 1000;
+    const W = createCupWait({ send: (ws, m) => sent.push([ws.n, m]), setTimer: () => 0, now: () => t });
+    const a = { n: 'a' }, b = { n: 'b' }, c = { n: 'c' }, w = { n: 'w' }, o = { n: 'o' }, late = { n: 'late' };
+    W.set(a, 7, true, 'p', '阿凱'); W.set(b, 7, true, 'p', '小魚'); W.set(c, 7, true, 'p', '對手'); W.set(w, 7, true, 'w', '路人'); W.set(o, 8, true, 'p', '別場');
+    assert.equal(W.chat(a, 7, '還不知道隊伍'), false, '還沒查到隊伍不能說');
+    W.setTeam(a, 7, 0); W.setTeam(b, 7, 0); W.setTeam(c, 7, 1); W.setTeam(o, 8, 0);
+    assert.equal(W.setTeam(w, 7, 0), false, '觀眾不給隊伍');
+    sent.length = 0; assert.equal(W.chat(a, 7, '等一下快攻'), true);
+    const got = (n) => sent.filter(([x]) => x === n).map(([, m]) => m);
+    assert.deepEqual(got('a'), [{ k: 'cup', e: 'chat', cup: { id: 7 }, list: [{ name: '阿凱', text: '等一下快攻', at: 1000, me: 1 }] }], '自己的標 me');
+    assert.deepEqual(got('b'), [{ k: 'cup', e: 'chat', cup: { id: 7 }, list: [{ name: '阿凱', text: '等一下快攻', at: 1000 }] }], '隊友收到');
+    assert.equal(got('c').length + got('w').length + got('o').length, 0, '對手、觀眾、別場的同一隊都收不到');
+    assert.equal(W.chat(w, 7, '我是觀眾'), false, '觀眾不能說');
+    W.chat(c, 7, '對手講的'); assert.equal(got('a').length, 1, '對手說的我們收不到');
+    for (let i = 0; i < 25; i++) { t += 1; W.chat(b, 7, '第' + i + '句'); }
+    sent.length = 0; W.set(late, 7, true, 'p', '晚到'); W.setTeam(late, 7, 0);
+    const hist = got('late')[0]; assert.equal(hist.e, 'chat'); assert.equal(hist.list.length, 20, '後進來的看得到最近 20 則'); assert.equal(hist.list.at(-1).text, '第24句');
+    t += 3 * 3600e3; sent.length = 0; const late2 = { n: 'l2' }; W.set(late2, 7, true, 'p', '更晚'); W.setTeam(late2, 7, 0); assert.equal(got('l2').length, 0, '2 小時前的不再送');
+    W.bye(a); assert.equal(W.chat(a, 7, '斷線了'), false, '離開等候室不能說');
+  }
   // ---- 房間
   const src = fs.readFileSync(path.join(root, 'server/rt/server.mjs'), 'utf8');
   const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert(i >= 0 && j > i, '找不到 ' + a); return src.slice(i, j); };
@@ -105,7 +127,17 @@ const root = path.resolve(__dirname, '..');
     const pd = fs.readFileSync(path.join(root, 'js/cup-podium.js'), 'utf8'); assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(pd), '頒獎畫面不用 emoji');
     // 12-20 角色頒獎台：大廳結束的盃賽每次點進來都畫（upgrade3d）、只放報到的人、帶外觀；比賽頁的頒獎畫面也接 3D；3D 只拍一張圖、畫完釋放
     assert.match(cup, /upgrade3d\(pd, podiumOf\(cur\.bracket\), podTeams\(cur\), \{ trophy: cur\.trophy \}\)/); assert.match(cup, /filter\(\(n\) => n\.checked\)/);
-    assert.match(pd, /import\('\.\/cup-podium3d\.js'\)/); assert.match(pd, /upgrade3d\(ov\.querySelector\('\.pd'\)/);
+    assert.match(pd, /import\('\.\/cup-podium3d\.js'\)/);
+    // 12-21 使用者「頒獎我覺得要一隊一隊頒」：比賽頁頒獎先空台子，再季軍 → 亞軍 → 冠軍（每一步一張 3D 圖，show＝已經頒到的名次）；大廳照舊整張
+    assert.match(pd, /order = \[3, 2, 1\]\.filter/); assert.match(pd, /shot3d\(root, pod, members, \{ trophy: data\.trophy, show \}\)/); assert.match(pd, /seq: true/);
+    assert.doesNotMatch(cup, /seq: true/, '大廳結束的盃賽不用一隊一隊頒');
+    // 12-21 盃賽開打推大廳（同一場只推一次：伺服器重開「重開」那次不推；上場的人不推）＋大廳橫幅「觀賽」直接進觀眾席；等候室聊天框
+    const cm = fs.readFileSync(path.join(root, 'server/shared/cup.mjs'), 'utf8'), sv = fs.readFileSync(path.join(root, 'server/rt/server.mjs'), 'utf8');
+    assert.match(cm, /if \(!again\) deps\.onAir\?\.\(/); assert.match(sv, /onAir: x => \{ const skip = new Set\(x\.players\)/);
+    assert.match(sv, /m\.k === 'cup-chat'/); assert.match(sv, /cupWait\.chat\(ws, Number\(m\.id\), maskText\(text\)\)/); assert.match(sv, /cups\.teamOf\(id, p\.player\)\.then\(t => \{ if \(t != null\) cupWait\.setTeam\(ws, id, t\)/);
+    assert.match(cup, /if \(m\.e === 'onair'\) \{ onAir\(m\); return; \}/); assert.match(cup, /\.oa-go'\)\.onclick = \(\) => \{ el\.remove\(\); watchRoom\(id, room\); \}/);
+    assert.match(cup, /k: 'cup-chat', id: wait\.id, text/); assert.match(cup, /if \(m\.e === 'chat'\)/);
+    assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(cup), '大廳盃賽不用 emoji');
     const p3 = fs.readFileSync(path.join(root, 'js/cup-podium3d.js'), 'utf8');
     assert.match(p3, /idleRenderer\(/); assert.match(p3, /disposeReal\(av\.real\)/); assert.match(p3, /aiLook\('cup:' \+ m\.name\)/); assert.match(p3, /MAX = \{ 1: 6, 2: 6, 3: 3 \}/);
     assert.ok(!/requestAnimationFrame|setAnimationLoop/.test(p3), '3D 頒獎台只拍一張圖、不一直畫');

@@ -586,7 +586,21 @@ const L = {
       for (const o of this.sockets()) if (o.meta.player === m.to) this.send(o, { k: 'dm-new', from: p.player });
       return;
     }
-    if (m.k === 'cup-wait') { if (allow('cupw:' + p.player, 30)) cupWait.set(ws, Number(m.id), !!m.on, m.role, p.name); return; }   // 12-18 盃賽等候室／觀看畫面：進出
+    if (m.k === 'cup-wait') {   // 12-18 盃賽等候室／觀看畫面：進出；12-21 選手查是哪一隊（隊內聊天）
+      if (!allow('cupw:' + p.player, 30)) return;
+      const id = Number(m.id); cupWait.set(ws, id, !!m.on, m.role, p.name);
+      if (m.on && m.role === 'p' && p.player) {   // 查不到（剛報名、名單 10 秒內讀過）12 秒後再查一次
+        const ask = again => cups.teamOf(id, p.player).then(t => { if (t != null) cupWait.setTeam(ws, id, t); else if (again && ws.readyState === 1) setTimeout(() => ask(false), 12e3); }).catch(() => {});
+        ask(true);
+      }
+      return;
+    }
+    if (m.k === 'cup-chat') {   // 12-21 盃賽等候室隊內聊天（只轉給同一隊在等候室的人）
+      const text = clean(m.text);
+      if (!text || [...text].length > 80) return fail('訊息需為 1～80 字');
+      if (!allow('cupc:' + p.player, 20) || now - (p.cupChatAt || 0) < 800) return fail('說太快了，等一下再說');
+      p.cupChatAt = now; cupWait.chat(ws, Number(m.id), maskText(text)); return;
+    }
     if (m.k === 'cup-enter') { if (allow('cup:' + p.player, 20)) cupEnter(ws); return; }   // 12-17 盃賽：從大廳比賽卡回到比賽
     if (typeof m.k === 'string' && m.k.startsWith('mm-')) {   // WEB-029 快速配對（server/shared/matchmaker.mjs）
       if (!allow('mm:' + p.player, 60)) return this.send(ws, { k: 'mm-error', reason: '操作太頻繁，請稍後再試' });
@@ -758,6 +772,7 @@ function openCupRoom(cup, teams, m) {
 const cupWait = createCupWait({ send: (ws, msg) => L.send(ws, msg) });
 const cups = createCups({
   rpc: cupRpc, ratingsOf, openRoom: openCupRoom, hasRoom: code => !!code && rankedRooms.has(code),
+  onAir: x => { const skip = new Set(x.players), msg = { k: 'cup', e: 'onair', cup: x.cup, round: x.round, a: x.a, b: x.b, room: x.room }; for (const ws of L.sockets()) if (!skip.has(ws.meta?.player)) L.send(ws, msg); },   // 12-21 盃賽開打推大廳
   // 12-20：10 分鐘到了誰在房間裡（棄賽判斷）；有真人的隊一個都不在就棄賽，房間裡的人收到 rk-cancel 回大廳
   roomPresence: code => {
     const rk = rankedRooms.get(code); if (!rk) return null;

@@ -332,6 +332,23 @@ html.m-touch #cup-panel .cd-about { margin-bottom: 5px; padding: 4px 8px; font-s
 #cup-panel .wr-games span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 8px; background: rgba(255,244,223,.08); font-weight: 900; }
 #cup-panel .wr-games i { width: 12px; height: 12px; border-radius: 3px; background: var(--tc); }
 #cup-panel .wr-foot { display: flex; justify-content: center; gap: 10px; margin-top: auto; }
+#cup-panel .wr-chat { display: flex; flex-direction: column; gap: 6px; max-width: 980px; width: 100%; margin: 0 auto; padding: 10px 12px; border: 2px solid rgba(255,244,223,.14); border-radius: 10px; background: rgba(5,10,22,.55); }   /* 12-21 等候室隊內聊天 */
+#cup-panel .wr-chat h5 { display: flex; align-items: baseline; gap: 10px; margin: 0; color: #FFF4DF; font: 900 15px system-ui, sans-serif; } #cup-panel .wr-chat h5 small { color: #A9B6D1; font-size: 12px; font-weight: 800; }
+#cup-panel .wr-chat ol { display: flex; flex-direction: column; gap: 3px; height: 96px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+#cup-panel .wr-chat li { display: flex; gap: 8px; color: #DCE3F0; font-size: 14px; line-height: 1.35; } #cup-panel .wr-chat li b { flex: none; color: #8FC1F5; } #cup-panel .wr-chat li.me b { color: #FFB81C; } #cup-panel .wr-chat li span { min-width: 0; overflow-wrap: anywhere; }
+#cup-panel .wr-chat li.none { color: #6F7E9C; }
+#cup-panel .wr-chat form { display: flex; gap: 8px; } #cup-panel .wr-chat input { flex: 1; min-width: 0; min-height: 36px; padding: 0 10px; border: 2px solid rgba(255,244,223,.2); border-radius: 7px; background: #0B1B3A; color: #FFF4DF; font: 700 15px system-ui, sans-serif; }
+#cup-panel .wr-chat button { min-height: 36px; padding: 0 18px; border: 2px solid #101723; border-radius: 7px; font: 900 14px system-ui, sans-serif; cursor: pointer; }
+html.m-touch #cup-panel .wr-chat { gap: 4px; padding: 6px 8px; } html.m-touch #cup-panel .wr-chat ol { height: 54px; } html.m-touch #cup-panel .wr-chat li { font-size: 13px; }
+#cup-onair { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 12px); z-index: 2147482000; display: flex; align-items: center; gap: 12px; max-width: min(94vw, 860px); padding: 8px 10px 8px 8px; transform: translateX(-50%); border: 2px solid #101723; border-radius: 10px;
+  background: #0E2148; color: #FFF4DF; box-shadow: 0 0 0 2px #FFB81C, 0 12px 30px rgba(0,0,0,.5); font: 800 15px system-ui, 'Noto Sans TC', sans-serif; animation: oa-in .45s cubic-bezier(.2,.8,.3,1.2) both; transition: opacity .45s, transform .45s; }   /* 12-21 盃賽開打直播橫幅 */
+#cup-onair.out { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+#cup-onair .oa-tag { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 5px 10px; border-radius: 6px; background: #E5484D; font-weight: 900; letter-spacing: .1em; } #cup-onair .oa-tag i { width: 8px; height: 8px; border-radius: 50%; background: #FFF4DF; animation: cup-blink 1s ease-in-out infinite; }
+#cup-onair .oa-txt { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; } #cup-onair .oa-txt b { color: #FFB81C; font-weight: 900; } #cup-onair .oa-txt small { color: #C9D3E6; font-size: 13px; font-weight: 900; }
+#cup-onair .oa-txt i { display: inline-block; width: 11px; height: 11px; margin-right: 2px; border-radius: 3px; background: var(--tc); } #cup-onair .oa-txt em { color: #A9B6D1; font-style: normal; }
+#cup-onair button { flex: none; min-height: 34px; border: 2px solid #101723; border-radius: 7px; font: 900 15px system-ui, sans-serif; cursor: pointer; } #cup-onair .oa-go { padding: 0 20px; background: #FFB81C; color: #101723; } #cup-onair .oa-x { width: 34px; padding: 0; background: transparent; border-color: transparent; color: #A9B6D1; }
+@keyframes oa-in { from { opacity: 0; transform: translateX(-50%) translateY(-30px); } to { opacity: 1; transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { #cup-onair, #cup-onair .oa-tag i { animation: none; } }
 #cup-panel .wr-foot button { min-height: 42px; padding: 0 26px; border: 2px solid #101723; border-radius: 7px; font: 900 15px system-ui, sans-serif; cursor: pointer; }
 html.m-touch #cup-panel .wr { gap: 8px; } html.m-touch #cup-panel .wr-clock b { font-size: 44px; } html.m-touch #cup-panel .wr-team { padding: 10px 10px 6px; } html.m-touch #cup-panel .wr-team li { padding: 4px 8px; margin-bottom: 3px; font-size: 14px; } html.m-touch #cup-panel .wr-team h4 { font-size: 18px; margin-bottom: 6px; }
 html.m-touch #cup-panel { width: calc(100vw / var(--bz, 1) - 12px); height: calc(100dvh / var(--bz, 1) - 12px); font-size: 14px; }
@@ -576,10 +593,12 @@ function myPlaying(c) { const me = c.me; return !!me && (c.bracket?.rounds || []
 //   選手照舊：開賽時人在大廳就被帶進場（不在等候室也會，免得逛別的分頁被電腦代打）；觀眾收到房號自動進觀眾席
 const WAIT_OPEN = 30 * 60e3;
 let wait = null, waitInfo = { ready: [], watch: 0 }, waitTick = 0, going = false, waitPoll = 0, waitEnter = 0;
+let talk = [], talkEl = null;   // 12-21 等候室隊內聊天：這場這隊的訊息、聊天框（畫面重畫時搬過去，打到一半的字不會不見）
 function waitSend(on) { if (wait) window.VBPartyBridge?.send?.({ k: 'cup-wait', id: wait.id, on: on ? 1 : 0, role: wait.role }); }
 function enterWait(role) {
   if (!cur) return;
   if (wait && wait.id !== cur.id) waitSend(false);
+  if (!wait || wait.id !== cur.id) talk = [];
   wait = { id: cur.id, role }; waitInfo = { ready: [], watch: 0 }; going = false; waitPoll = waitEnter = 0; view = 'wait'; msg = '';
   waitSend(true); drawDlg();
   clearInterval(waitTick); waitTick = setInterval(waitClock, 1000);
@@ -639,16 +658,54 @@ function waitHtml(c) {
     <div class="wr-clock${left <= 0 && c.status !== 'playing' ? ' go' : ''}"><small>${label}</small><b>${c.status === 'playing' ? '直播中' : clockText(left)}</b><span>${sub}</span></div>
     ${liveList.length ? `<div class="wr-live">${liveList.map(({ m, r, i }) => `<button type="button" class="b1" data-go-watch="${esc(m.room)}">${matchLabel(br, r, i)}　${L(m.a)} 隊 對 ${L(m.b)} 隊・進觀眾席</button>`).join('')}</div>` : ''}
     ${vs}
+    ${P && c.me && Number.isInteger(c.me.team) ? '<div class="wr-chat-slot"></div>' : ''}
     <div class="wr-foot">${P && myPlaying(c) ? '<button type="button" class="b1" data-op="enter">進入比賽</button>' : ''}<button type="button" class="b2" data-op="leave-wait">離開${P ? '等候室' : '觀眾席'}</button></div></div>`;
 }
 // 觀眾進場：比賽頁網址帶 watch=1（js 端 07-net.js 照觀眾進房、坐觀眾席）
-function goWatch(room) {
-  if (going || !wait || !/^[A-Za-z0-9]{3,64}$/.test(room || '')) return;
+function goWatch(room) { if (wait) watchRoom(wait.id, room); }
+function watchRoom(id, room) {
+  if (going || !(id > 0) || !/^[A-Za-z0-9]{3,64}$/.test(room || '')) return;
   going = true;
   const me = 'wch' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
-  const q = new URLSearchParams({ site: 'bs-shenjing', room, mode: '6v6', ranked: '1', watch: '1', cup: String(wait.id | 0), me });
-  waitSend(false); clearInterval(waitTick);
+  const q = new URLSearchParams({ site: 'bs-shenjing', room, mode: '6v6', ranked: '1', watch: '1', cup: String(id | 0), me });
+  if (wait) { waitSend(false); clearInterval(waitTick); }
   window.VBLobby?.carry?.(q); location.href = `gym.html?${q}`;
+}
+// 12-21 等候室隊內聊天：聊天框只做一次，等候室每次重畫就搬進新的位置（focus、打到一半的字都留著）
+function chatLines() {
+  const ol = talkEl?.querySelector('ol'); if (!ol) return;
+  ol.innerHTML = talk.length ? talk.map((x) => `<li class="${x.me ? 'me' : ''}"><b>${esc(x.name)}</b><span>${esc(x.text)}</span></li>`).join('') : '<li class="none">還沒有人說話</li>';
+  ol.scrollTop = ol.scrollHeight;
+}
+function chatFocus() { const i = talkEl?.querySelector('input'); return i && document.activeElement === i ? [i.selectionStart, i.selectionEnd] : null; }   // 重畫前記住游標（拿掉就失焦了）
+function mountChat(box, f) {
+  const slot = box.querySelector('.wr-chat-slot'); if (!slot) return;
+  if (!talkEl) {
+    talkEl = document.createElement('div'); talkEl.className = 'wr-chat';
+    talkEl.innerHTML = '<h5>隊伍聊天<small>只有隊友看得到</small></h5><ol></ol><form><input name="t" maxlength="80" autocomplete="off" enterkeyhint="send" placeholder="跟隊友說…" aria-label="跟隊友說"><button type="submit" class="b1">送出</button></form>';
+    talkEl.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault(); const inp = e.currentTarget.t, text = inp.value.trim();
+      if (!text || !wait) return;
+      if (window.VBPartyBridge?.send?.({ k: 'cup-chat', id: wait.id, text })) inp.value = '';
+    });
+  }
+  slot.replaceWith(talkEl); chatLines();
+  if (f) { const inp = talkEl.querySelector('input'); inp.focus(); try { inp.setSelectionRange(f[0], f[1]); } catch {} }
+}
+// 12-21 使用者「盃賽開始的時候也可發公告到大廳讓大家來觀賽」：開打時台北推給大廳（上場的人不會收到），上方橫幅＋「觀賽」
+function onAir(m) {
+  const id = m.cup?.id | 0, room = String(m.room || ''); if (!id || !/^[A-Za-z0-9]{3,64}$/.test(room)) return;
+  if (wait && wait.id === id && wait.role === 'w') return;   // 觀眾席的人會自己被帶進場
+  document.getElementById('cup-onair')?.remove();
+  if (!document.getElementById('cup-css')) { const st = document.createElement('style'); st.id = 'cup-css'; st.textContent = CSS; document.head.append(st); }
+  const el = document.createElement('div'); el.id = 'cup-onair'; el.setAttribute('role', 'status');
+  const team = (t) => (Number.isInteger(t) && t >= 0 && t < 16 ? `<i style="--tc:${tc(t)}"></i>${L(t)} 隊` : '?');
+  el.innerHTML = `<span class="oa-tag"><i></i>盃賽直播</span><span class="oa-txt"><b>${esc(String(m.cup?.name || '盃賽').slice(0, 20))}</b><small>${esc(String(m.round || '').slice(0, 16))}</small>${team(m.a)}<em>對</em>${team(m.b)}</span>`
+    + '<button type="button" class="oa-go">觀賽</button><button type="button" class="oa-x" aria-label="關掉">✕</button>';
+  el.querySelector('.oa-go').onclick = () => { el.remove(); watchRoom(id, room); };
+  el.querySelector('.oa-x').onclick = () => el.remove();
+  document.documentElement.append(el);   // 掛在 html：大廳 body 有 zoom
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 30e3);
 }
 const teamsOf = (c) => new Map((c.teams || []).map((x) => [x.t, x.names || []]));
 function teamsHtml(c) {
@@ -752,7 +809,7 @@ function drawDlg() {
   dlg.dataset.view = view === 'cup' && !cur ? 'list' : view;   // 整頁樣式照現在哪一頁換（清單／一場／辦比賽／等候室）
   if (view === 'host' || view === 'edit') { const e = view === 'edit' ? cur : null; h2.textContent = e ? '修改比賽' : '辦比賽'; back.hidden = false; const keep = box.querySelector('form') ? Object.fromEntries(new FormData(box.querySelector('form'))) : null;
     box.innerHTML = hostHtml(e); if (keep) for (const [k, val] of Object.entries(keep)) { const el = box.querySelector(`[name="${k}"]`); if (el?.type === 'radio') { const rd = box.querySelector(`[name="${k}"][value="${val}"]`); if (rd) rd.checked = true; } else if (el) el.value = val; } return; }
-  if (view === 'wait' && cur && wait) { h2.textContent = cur.name; back.hidden = false; box.innerHTML = waitHtml(cur); return; }
+  if (view === 'wait' && cur && wait) { h2.textContent = cur.name; back.hidden = false; const f = chatFocus(); if (talkEl) talkEl.remove(); box.innerHTML = waitHtml(cur); mountChat(box, f); return; }
   if (view === 'cup' && cur) { h2.textContent = cur.name; back.hidden = false; const y = box.scrollTop; box.innerHTML = detailHtml(cur); box.scrollTop = y;
     const pd = box.querySelector('.cup-pod .pd'); if (pd) upgrade3d(pd, podiumOf(cur.bracket), podTeams(cur), { trophy: cur.trophy }); }   // 12-20 角色頒獎台（比賽結束後每次點進來都看得到）
   else { h2.textContent = '比賽'; back.hidden = true; box.innerHTML = listHtml(); }
@@ -858,6 +915,12 @@ addEventListener('vb-cup', (e) => {
   const m = e.detail || {}, id = m.cup?.id;
   if (m.e === 'wait') { if (wait && wait.id === id) { waitInfo = { ready: Array.isArray(m.ready) ? m.ready : [], watch: m.watch | 0 }; if (view === 'wait') drawDlg(); } return; }   // 12-18 等候室：誰就位、幾位觀眾
   if (m.e === 'live') { if (wait && wait.id === id && wait.role === 'w' && view === 'wait' && dlg?.open) goWatch(m.room); return; }   // 12-18 開打：觀眾席的人帶進場
+  if (m.e === 'chat') {   // 12-21 等候室隊內聊天（同一則不重複）
+    if (!wait || wait.id !== id || !Array.isArray(m.list)) return;
+    for (const x of m.list.slice(-20)) { const line = { name: String(x?.name || '球友').slice(0, 20), text: String(x?.text || '').slice(0, 80), at: +x?.at || 0, me: x?.me ? 1 : 0 }; if (line.text && !talk.some((y) => y.at === line.at && y.name === line.name && y.text === line.text)) talk.push(line); }
+    talk = talk.sort((a, b) => a.at - b.at).slice(-30); chatLines(); return;
+  }
+  if (m.e === 'onair') { onAir(m); return; }
   if (m.e === 'checkin') { load(true).then(() => { if (id != null && !(dlg?.open && view === 'cup' && cur?.id === id)) openCup(id); }); return; }
   if (!dlg?.open) return;   // 「有更新」（抽籤、一場打完）：視窗沒開就不讀，開的時候再讀
   setTimeout(() => { if (view === 'cup' && cur?.id === id) loadCur(); else if (view === 'list') load(true); }, Math.random() * 8000);   // 錯開：幾十個人不要同一秒一起讀

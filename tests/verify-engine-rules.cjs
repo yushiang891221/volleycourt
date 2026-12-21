@@ -29,6 +29,7 @@ function context(code, seed) {
     function vmTeamLabel(t) { return 'T' + t; } function vmPointMsg(win, why) { return why + '/' + win; }
     function vmSetupServe() { log.push(['serve']); } function vm6NextSet() { log.push(['nextSet']); } function vmOver() { log.push(['over']); } function vm6Swap() { log.push(['swap']); }
     function vmMark(x, z, inside) { log.push(['mark', inside]); } function vmOut() {}   /* 2026-11-19 出界小旗子併進落點旗子（vmMark），新版不再另外呼叫 vmOut */
+    function vmBreakStart(fn) { fn(); }   /* 12-21 局間休息 30 秒（13-z-set-break.js）只是等一下再開下一局，跟規則無關：直接開 */
     function tabPack() { return null; }   /* 12-17 修檢查：得分訊息後來順便帶 TAB 戰績板（提交 dd40bd2），只是畫面用的數字、跟規則無關 */
   ` + code, c);
   return c;

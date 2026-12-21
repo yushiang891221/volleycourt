@@ -6,11 +6,20 @@
 //   一場開打（cup.mjs 開房）→ 告訴這場的觀眾房號（{ k:'cup', e:'live', ... }），觀看畫面自動帶進場
 // 房間這邊（server.mjs roomJoin）：盃賽房間多收最多 WATCH_MAX 位觀眾（代號 wch 開頭、不在名單上的人）；
 //   觀眾只收、不送：他送來的任何東西都不轉給別人（別人看不到觀眾、不多吃流量），只回他自己要的開賽資料
+// 12-21 使用者「等候室也要可以傳訊息 跟隊友傳 其他人看不到」：選手進等候室時伺服器查他是哪一隊（setTeam），
+//   cup-chat 只轉給同一場、同一隊、正在等候室的選手（觀眾、對手收不到）；每隊留最近 20 則（2 小時內），後進來的人看得到
 export const WATCH_MAX = 30, WATCH_ID = /^wch[A-Za-z0-9_-]{4,30}$/, WAIT_FLUSH_MS = 800;
 
-export function createCupWait({ send, setTimer = setTimeout }) {
-  const cups = new Map();     // 盃賽編號 → Map(大廳連線 → { name, role })
+export const TALK_KEEP = 20, TALK_MS = 2 * 3600e3, TALK_LEN = 80;
+export function createCupWait({ send, setTimer = setTimeout, now = Date.now }) {
+  const cups = new Map();     // 盃賽編號 → Map(大廳連線 → { name, role, team })
   const timers = new Map();   // 盃賽編號 → 等著合併送出的計時器
+  const talk = new Map();     // '盃賽編號:隊伍' → [{ name, text, at }]
+  const recent = (id, team) => {
+    const k = id + ':' + team, a = (talk.get(k) || []).filter((x) => now() - x.at < TALK_MS);
+    if (a.length) talk.set(k, a); else talk.delete(k);
+    return a;
+  };
   function flush(id) {
     timers.delete(id);
     const m = cups.get(id); if (!m) return;
@@ -29,8 +38,22 @@ export function createCupWait({ send, setTimer = setTimeout }) {
     if (on) { if (!cups.has(id)) cups.set(id, new Map()); cups.get(id).set(ws, { name: String(name || '球友').slice(0, 20), role: role === 'p' ? 'p' : 'w' }); }
     touch(id); return true;
   }
+  // 選手是哪一隊（伺服器查名單）：查到就記著，並送這隊最近的聊天
+  function setTeam(ws, id, team) {
+    const v = cups.get(id)?.get(ws); if (!v || v.role !== 'p' || !Number.isInteger(team) || team < 0) return false;
+    v.team = team;
+    const list = recent(id, team); if (list.length) send(ws, { k: 'cup', e: 'chat', cup: { id }, list });
+    return true;
+  }
+  function chat(ws, id, text) {
+    const m = cups.get(id), me = m?.get(ws); if (!me || me.role !== 'p' || !Number.isInteger(me.team)) return false;
+    const line = { name: me.name, text: String(text).slice(0, TALK_LEN), at: now() }, a = recent(id, me.team);
+    a.push(line); talk.set(id + ':' + me.team, a.slice(-TALK_KEEP));
+    for (const [o, v] of m) if (v.role === 'p' && v.team === me.team) send(o, { k: 'cup', e: 'chat', cup: { id }, list: [o === ws ? { ...line, me: 1 } : line] });
+    return true;
+  }
   return {
-    set,
+    set, setTeam, chat,
     bye: (ws) => drop(ws),
     watchers: (id) => [...(cups.get(id) || new Map())].filter(([, v]) => v.role === 'w').map(([ws]) => ws),
     size: (id) => cups.get(id)?.size || 0,
