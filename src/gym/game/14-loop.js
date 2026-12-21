@@ -127,7 +127,7 @@ function startPerfEnd(send) {
 // 12-16 使用者「看整個遊戲怎麼更即時更順暢」：以前只有開局 15 秒的紀錄，比賽中途卡不卡、伺服器資料斷斷續續、載入幾秒都看不到 →
 //   整場記下來，打完送一筆（遊戲異常／比賽順暢度）。明顯不順（平均 < 40 格、卡 ≥ 0.25 秒兩次、資料停 ≥ 0.6 秒三次、載入 > 25 秒）一定送，順的只抽 1／10（省流量）
 let PERF_WK = 0;   // 12-17：上一格遊戲自己花幾 ms（更新＋畫圖指令；不含等顯示卡、瀏覽器）
-const MATCH_PERF = { on: false, wk: 0, wn: 0, m33: 0, t0: 0, last: 0, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: 0, gapN: 0, gapMax: 0, load: 0, calmN: 0 };
+const MATCH_PERF = { on: false, wk: 0, wn: 0, m33: 0, t0: 0, last: 0, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: 0, gapN: 0, gapMax: 0, load: 0, calmN: 0, latT: 0 };
 /* 12-21 使用者「不影響手感的可以做」（手機不燙）：電腦量不到手機溫度，安卓（Chrome）讀得到電量 → 每場開打記一次電量、結束再記一次，
    沒在充電的場次把「這場掉幾 %、打了幾分鐘」放進比賽順暢度紀錄（info.bat），之後比較每次改動有沒有比較省電。iPhone 讀不到電量就不記。只讀、不影響遊戲 */
 function batStart(M) {
@@ -139,16 +139,24 @@ function batEnd(M, min) {
 }
 function matchPerfTick(now) {
   const M = MATCH_PERF, over = !VM.on || VM.phase === 'over', live = !over && !!(walk.on && !RP.on) && document.visibilityState !== 'hidden';
-  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), wk: 0, wn: 0, m33: 0, calmN: 0 }); batStart(M); globalThis.vbTouchStat?.(); return; }
+  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), wk: 0, wn: 0, m33: 0, calmN: 0, latT: 0 }); NETLAG.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
   if (over) { matchPerfEnd(); return; }
   const dt = now - M.last; M.last = now;
   if (!live || dt > 1000) { M.rx = VM.wire?.rxAt || 0; return; }   /* 看精華、切背景、鎖畫面：不算 */
   M.frames++; M.ms += dt; M.worst = Math.max(M.worst, dt);
+  if (now - M.latT > 2000) { M.latT = now; try { if (VM.hostId && NET.lat.has(VM.hostId)) NETLAG.add(NETLAG.lat, NET.lat.get(VM.hostId)); } catch (e) { /* ignore */ } }   /* 每 2 秒記一次到伺服器的單程延遲 */
   if (PHONE_VIEW && phoneCalm()) M.calmN++;   /* 12-22 使用者「6v6 真人稍微有點卡」：手機整場一直 30 格（m33 90%+、遊戲自己只花 8 ms）是手機自己鎖（省電模式）還是「等球」判斷卡住 → 記這場有幾 % 的格被算成等球 */
   if (!(M.frames & 63)) M.who = { real: [...(VM.team?.[0] || []), ...(VM.team?.[1] || [])].filter((id) => !VM.ai?.has(id)).length, ai: VM.ai?.size || 0, six: VM.six ? 1 : 0, n: (VM.team?.[0]?.length || 0) + (VM.team?.[1]?.length || 0) };   /* 12-17 打完時隊伍已清空（以前記成 12 真人 0 電腦）→ 比賽中先記 */
   M.b[dt <= 20 ? 0 : dt <= 40 ? 1 : dt <= 70 ? 2 : dt <= 150 ? 3 : 4]++;
   if (dt > 100) M.n100++; if (dt > 250) M.n250++; if (dt > 31 && dt < 36) M.m33++;
   const w = VM.wire; if (w && !VM.host && w.rxAt && w.rxAt !== M.rx) { if (M.rx) { const g = w.rxAt - M.rx; M.gapMax = Math.max(M.gapMax, g); if (g > 600) M.gapN++; } M.rx = w.rxAt; }
+}
+function netLagInfo() {
+  try {
+    const q = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
+    const L = NETLAG; if (!L.gap.length && !L.ack.length && !L.lat.length) return {};
+    return { nl: { lat: [q(L.lat, 0.5), q(L.lat, 1)], ack: [q(L.ack, 0.5), q(L.ack, 1), L.ack.length, L.abandon], gap: [q(L.gap, 0.5), q(L.gap, 0.9), q(L.gap, 0.99), L.gap.length] } };   /* 延遲單程 ms [中位, 最大]；擊球確認 ms [中位, 最大, 次數, 放棄]；伺服器畫格間隔 ms [p50, p90, p99, 格數] */
+  } catch (e) { return {}; }
 }
 function matchPerfEnd(why = 'over') {
   const M = MATCH_PERF; M.on = false;
@@ -167,7 +175,7 @@ function matchPerfEnd(why = 'over') {
     gapN: M.gapN, gapMax: Math.round(M.gapMax), load: Math.round(M.load / 100) / 10,   /* 伺服器資料停超過 0.6 秒幾次、最久；開頁到開打幾秒 */
     real: who.real ?? -1, ai: who.ai ?? -1, six: who.six ?? -1, end: why, srv: VM.hostId === 'srv' ? 1 : 0, host: VM.host ? 1 : 0, rk: netRanked() ? 1 : 0,
     phone: PHONE_VIEW ? 1 : 0, q: typeof quality === 'string' ? quality : '', lite: typeof gameLite === 'number' ? gameLite : -1, pr: +renderer.getPixelRatio().toFixed(2),
-    map: typeof MAPX !== 'undefined' ? MAPX.kind || 'gym' : '', n: who.n ?? -1, ...(PHONE_VIEW ? { calm: Math.round(100 * M.calmN / Math.max(1, M.frames)) } : {}), ...(tb ? { tb } : {}), ...(bat ? { bat } : {})
+    map: typeof MAPX !== 'undefined' ? MAPX.kind || 'gym' : '', n: who.n ?? -1, ...netLagInfo(), ...(PHONE_VIEW ? { calm: Math.round(100 * M.calmN / Math.max(1, M.frames)) } : {}), ...(tb ? { tb } : {}), ...(bat ? { bat } : {})
   };
   if (testSite) { try { fetch('https://playone.fyi/api/log', { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ver: 'test-perf', dev: BIG_TOUCH ? 'pad' : PHONE_VIEW ? 'phone' : 'pc', env: 'test', items: [{ kind: 'game', msg: '比賽順暢度', stack: '', page: 'gym', n: 1, ctx: info }] }) }).catch(() => {}); } catch (e) { /* ignore */ } }
   else globalThis.errReport?.note('game', '比賽順暢度', info);
