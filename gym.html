@@ -25684,6 +25684,13 @@ function matchPerfTick(now) {
   if (dt > 100) M.n100++; if (dt > 250) M.n250++; if (dt > 31 && dt < 36) M.m33++;
   const w = VM.wire; if (w && !VM.host && w.rxAt && w.rxAt !== M.rx) { if (M.rx) { const g = w.rxAt - M.rx; M.gapMax = Math.max(M.gapMax, g); if (g > 600) M.gapN++; } M.rx = w.rxAt; }
 }
+let GPU_NAME = null;
+function gpuName() {   /* 12-22 電腦版 6v6 掉到 20～30 格：分辨是跑在內顯還是獨顯 → 記 WebGL 顯示卡名稱（短字串，不含個人資料） */
+  if (GPU_NAME != null) return GPU_NAME;
+  GPU_NAME = '';
+  try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); if (x) GPU_NAME = String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL) || '').replace(/ANGLE \(|\)$/g, '').replace(/\s*Direct3D.*$/, '').slice(0, 60); } catch (e) { /* 讀不到就不記 */ }
+  return GPU_NAME;
+}
 function netLagInfo() {
   try {
     const q = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
@@ -25708,7 +25715,7 @@ function matchPerfEnd(why = 'over') {
     gapN: M.gapN, gapMax: Math.round(M.gapMax), load: Math.round(M.load / 100) / 10,   /* 伺服器資料停超過 0.6 秒幾次、最久；開頁到開打幾秒 */
     real: who.real ?? -1, ai: who.ai ?? -1, six: who.six ?? -1, end: why, srv: VM.hostId === 'srv' ? 1 : 0, host: VM.host ? 1 : 0, rk: netRanked() ? 1 : 0,
     phone: PHONE_VIEW ? 1 : 0, q: typeof quality === 'string' ? quality : '', lite: typeof gameLite === 'number' ? gameLite : -1, pr: +renderer.getPixelRatio().toFixed(2),
-    map: typeof MAPX !== 'undefined' ? MAPX.kind || 'gym' : '', n: who.n ?? -1, ...netLagInfo(), ...(PHONE_VIEW ? { calm: Math.round(100 * M.calmN / Math.max(1, M.frames)) } : {}), ...(tb ? { tb } : {}), ...(bat ? { bat } : {})
+    map: typeof MAPX !== 'undefined' ? MAPX.kind || 'gym' : '', n: who.n ?? -1, ...netLagInfo(), ...(gpuName() ? { gpu: gpuName() } : {}), ...(PHONE_VIEW ? { calm: Math.round(100 * M.calmN / Math.max(1, M.frames)) } : {}), ...(tb ? { tb } : {}), ...(bat ? { bat } : {})
   };
   if (testSite) { try { fetch('https://playone.fyi/api/log', { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ver: 'test-perf', dev: BIG_TOUCH ? 'pad' : PHONE_VIEW ? 'phone' : 'pc', env: 'test', items: [{ kind: 'game', msg: '比賽順暢度', stack: '', page: 'gym', n: 1, ctx: info }] }) }).catch(() => {}); } catch (e) { /* ignore */ } }
   else globalThis.errReport?.note('game', '比賽順暢度', info);
