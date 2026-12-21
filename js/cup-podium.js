@@ -84,7 +84,8 @@ export const PODIUM_CSS = `
 .pd-col.p3 .pd-step { height: 60px; background: linear-gradient(180deg, #E3A36A, #B5703A 60%, #7A4520); }
 .pd-col.p1 .pd-who b { font-size: 26px; } .pd-col.me .pd-who { border-radius: 8px; background: rgba(216,88,58,.18); }
 .pd-col.empty { visibility: hidden; } .pd.is3d .pd-fx { display: none; }
-.pd-stage[hidden], .pd-3d[hidden] { display: none; } .pd-3d { position: relative; z-index: 1; } .pd-3d img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 0.42; object-fit: contain; }
+.pd-stage[hidden], .pd-3d[hidden] { display: none; } .pd-3d { position: relative; z-index: 1; } .pd-3d img { -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent), linear-gradient(180deg, #000 86%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent), linear-gradient(180deg, #000 86%, transparent); mask-composite: intersect; }   /* 圖的左右、下緣淡出，不會看到方角 */
+.pd-3d img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 0.42; object-fit: contain; }
 @media (max-height: 500px) { .pd:not(.big) .pd-3d img { width: auto; max-width: 100%; max-height: calc(100vh - 120px); margin: 0 auto; }   /* 手機橫放：頒獎台一眼看完 */
   .pd:not(.big) .pd-head small { font-size: 11px; } .pd:not(.big) .pd-head h3 { font-size: 22px; } .pd:not(.big) .pd-head p { margin-top: 4px; padding: 2px 10px; font-size: 12px; } .pd-names li { padding: 4px 9px 5px; font-size: 12px; } .pd-names b { font-size: 12px; } }
 .pd.big .pd-3d img { width: auto; max-width: 100%; max-height: calc(100vh - 230px); margin: 0 auto; }
