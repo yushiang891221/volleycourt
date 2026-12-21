@@ -46,11 +46,27 @@
     return { t: t / ts, x: p.x + v.x * t, z: p.z + v.z * t };
   }
   // 接球機器人：球一出手就站到碰球點後面（面向舉球區），球到前 0.35 秒按 V
+  //   o.alt（12-19 接球第二步要一顆 V、一顆 Q 上手接）：第二顆改用 Q：手（身體前 0.3 m、鏡頭上 0.3 m）對準球、身體中線對齊，按住 0.3 秒、球到手上放開
   function recvBot(o) {
-    let fed = null, pressed = false;
+    let fed = null, pressed = false, n = 0, oh = null;
     const up = () => { if (pressed === 1) { key('KeyV', false); pressed = true; } };
     return () => {
       const b = T.ball;
+      if (b && b !== fed && b.v.length() > 1 && !T.toss) { if (fed) n++; oh = o.alt && n % 2 === 1 ? { st: 0 } : null; }
+      if (oh && b && !b.floorHit) {
+        if (b !== fed) { up(); fed = b; pressed = true; }
+        if (oh.st === 0 && !oh.plan) {
+          const hy = g.camera.position.y + 0.3, at = whenAt(b, hy); if (!at) return;
+          const Z = T.zone ? T.zone.p : T.world(1.8, -1.2 * T.sg), yaw = Math.atan2(at.x - Z.x, at.z - Z.z), fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+          oh.plan = { x: at.x - fx * 0.3, z: at.z - fz * 0.3, yaw, tHit: F.t + at.t * 1000 };
+        }
+        const P = oh.plan; if (!P) return;
+        walk.x = P.x; walk.z = P.z; walk.vel = [0, 0]; walk.yaw = P.yaw; walk.pitch = 0.5; walk.target = null;
+        const left = (P.tHit - F.t) / 1000;
+        if (oh.st === 0 && left <= 0.3) { oh.st = 1; key('KeyQ', true); }
+        if (oh.st === 1) { const nb = g.vbManualSetBall(); if (left <= 0.01 || (nb && nb.t <= 0.01)) { oh.st = 2; key('KeyQ', false); } }
+        return;
+      }
       if (pressed === 1 && (!b || b !== fed || b.floorHit || b.mine || T.pending)) up();   // 碰到球（或落地）才放開 V（接球是按住）
       if (!b || b.floorHit) return;
       if (b !== fed && b.v.length() > 1) { up(); fed = b; pressed = false; }
@@ -221,7 +237,7 @@
   }
   // 每一步預設用哪個機器人
   function autoBot(id, i, o) {
-    if (id === 'recv') return [1, 2].includes(i) ? recvBot({ crouch: i === 2, ...o }) : miscBot(id, i);
+    if (id === 'recv') return [1, 2].includes(i) ? recvBot({ crouch: i === 2, alt: i === 1, ...o }) : miscBot(id, i);
     if (id === 'move') return miscBot(id, i);
     if (id === 'atk') return i === 0 ? miscBot(id, i) : spikeBot({ tip: i === 3, ...o });
     if (id === 'serve') return serveBot(i, o);
