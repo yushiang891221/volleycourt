@@ -1311,3 +1311,26 @@ body.touch-ui .vpad button.tb.hitok { filter: brightness(1.35) saturate(1.2); }
 body.touch-ui .vpad button.tb.hitok::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 4px solid #FFB81C; box-shadow: 0 0 18px rgba(255,184,28,.85); pointer-events: none; animation: tbHit .45s ease-out forwards; }
 @keyframes tbHit { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.45); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { body.touch-ui .vpad button.tb .trip, body.touch-ui .vpad button.tb.rel, body.touch-ui .vpad button.tb.hitok::before { animation: none; } }
+/* 12-21 比賽語音（07-z-voice.js）：左邊中間一排；耳機＝開關，打開才出現麥克風（按住講話）和隊友名單（點名字單獨靜音，講話時亮） */
+.walk-ui > .vc { position: absolute; left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px)); top: 34%; z-index: 30; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; }
+.walk-ui > .vc[hidden] { display: none; }
+.vc > button, .vc-list button { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; -webkit-user-select: none; }
+.walk-ui .vc > button { position: relative; display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 1.5px solid rgba(255,244,223,.55); background: rgba(11,27,58,.72); color: #8C97AE; }
+.vc > button svg { width: 15px; height: 15px; }
+.vc[data-on="1"] > .vc-on { color: #0B1B3A; background: #5FD3C5; border-color: #FFF4DF; }
+.vc[data-on="0"] > .vc-on::after { content: ''; position: absolute; width: 18px; height: 2px; background: #D8583A; border-radius: 2px; transform: rotate(-45deg); }
+.vc[data-on="0"] > .vc-mic, .vc[data-on="0"] > .vc-list { display: none; }
+.walk-ui .vc > .vc-mic { width: 34px; height: 34px; color: #FFF4DF; border-color: #FFF4DF; }
+.vc > .vc-mic b { position: absolute; right: -5px; bottom: -3px; min-width: 12px; padding: 0 2px; border-radius: 3px; background: #FFF4DF; color: #0B1B3A; font: 800 9px/12px 'Noto Sans TC', sans-serif; }
+.vc > .vc-mic b:empty { display: none; }
+.walk-ui .vc.talk > .vc-mic { background: #FFB81C; color: #0B1B3A; box-shadow: 0 0 0 3px rgba(255,184,28,.35); }
+.vc-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.walk-ui .vc-list button { display: flex; align-items: center; gap: 4px; max-width: 104px; min-height: 0; padding: 2px 7px 2px 5px; border: 0; border-radius: 999px; background: rgba(11,27,58,.62); color: #8C97AE; font: 700 11px/1.2 'Noto Sans TC', sans-serif; }
+.vc-list button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vc-list svg { flex: none; width: 12px; height: 12px; }
+.vc-list button.on { color: #FFF4DF; }
+.vc-list button.talk { background: #1D8F7A; color: #fff; }
+.vc-list .vc-x, .vc-list button.mute .vc-w { display: none; }
+.vc-list button.mute .vc-x { display: inline; color: #D8583A; }
+.mp-tag.vc-talk { background: #1D8F7A; box-shadow: 0 0 0 2px #5FD3C5; }   /* 隊友講話時頭上名條變綠 */
+@media (pointer: coarse) { .walk-ui > .vc { top: 30%; } .walk-ui .vc > .vc-mic { width: 40px; height: 40px; } }   /* 手機按住講話稍大一點，好按 */

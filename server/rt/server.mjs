@@ -24,8 +24,11 @@ import { accessJwtOk } from '../shared/ops-auth.mjs';
 import { SUPABASE_URL } from '../../js/auth-config.js';
 import { keepAlive } from '../shared/heartbeat.mjs';
 import { cardFor, STYLES } from '../../engine/ai-brain.js';
+import { voiceAllowed, voiceMates, voiceGroups, createIce, cleanSignal } from '../shared/voice.mjs';   // 12-21 比賽語音：只牽線＋發轉接通行證，聲音不經過台北
 
 const PORT = Number(process.env.PORT || 8787);
+// 12-21 語音轉接通行證（Cloudflare TURN）：沒設金鑰就只給直連；一天最多 VOICE_TURN_DAY 張（預設 3000）
+const voiceIce = createIce({ keyId: process.env.CF_TURN_KEY_ID || '', token: process.env.CF_TURN_TOKEN || '', dayCap: Number(process.env.VOICE_TURN_DAY) || 3000, log: (...a) => console.log('[語音]', ...a) });
 const ALLOWED = (process.env.ALLOWED_ORIGINS || 'https://volleycourts.vercel.app,https://playone.fyi,https://www.playone.fyi').split(',').map(s => s.trim()).filter(Boolean);
 const DATA = process.env.LOBBY_FILE || new URL('./lobby.json', import.meta.url).pathname;
 const MAX_PEOPLE = 32, MAX_BYTES = 16384, MAX_RATE = 80;
@@ -120,6 +123,9 @@ function roomJoin(ws, name, id, player, b = false) {
     if (me.w) { if (m.k === 'm' && m.t === 'room-match-sync') watchSync(name, ws); return; }   // 觀眾只收：送來的都不轉給別人，只回他要的開賽資料
     if (m.k === 'enter') { me.d = m.d && typeof m.d === 'object' && !Array.isArray(m.d) ? cleanPeer(m.d) : {}; cast(set, ws, { k: 'p', a: 'enter', id: me.id, d: me.d }); return; }
     if (m.k === 'm' && typeof m.t === 'string') {
+      // 12-21 比賽語音：牽線訊息只轉給那一個隊友（裡面有網路位址，不廣播）；通行證只回給要的人
+      if (m.t === 'vc') { const vrk = rankedRooms.get(name), sg = cleanSignal(m.d); if (!sg || !allow('vc:' + me.id, 300) || !voiceAllowed(vrk, me.id, sg.to)) return; const out = JSON.stringify({ k: 'm', t: 'vc', d: { s: sg.s }, f: me.id }); for (const o of set) if (o !== ws && o.readyState === 1 && !o.meta?.w && o.meta?.id === sg.to) { try { o.send(out); } catch (_) { /* ignore */ } } return; }
+      if (m.t === 'vc-ice') { if (!allow('vci:' + me.id, 12)) return; const vrk = rankedRooms.get(name); (m.d?.ice === 1 ? voiceIce.get(me.player) : Promise.resolve({ ice: null, relay: false })).then(r => {   /* 沒打開語音只問能跟誰講，不發通行證 */ if (ws.readyState === 1) ws.send(JSON.stringify({ k: 'm', t: 'vc-ice', d: { ice: r.ice, relay: r.relay ? 1 : 0, mates: voiceMates(vrk, me.id) }, f: HOST_ID })); }); return; }
       if (m.t === 'srv-start') {   // B5：房主請伺服器開賽（伺服器當房主）
         const rk = rankedRooms.get(name);
         if (rk && rk.started) { hosts.get(name)?.receive('room-match-sync', {}, me.id); return; }
@@ -730,7 +736,7 @@ function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ 
   for (let t = 0; t < 2; t++) { let j = 0; for (let k = 0; k < match.n; k++) { const slot = t * match.n + k; if (plan.picks[slot]) continue; const b = bots[t][j++], mode = match.mode, rating = botInfo.get(b.id).rating, placed = b.r[mode]?.games || 0; plan.roster[slot] = { bid: b.id, /* 12-14：載入畫面、選位時先做好的電腦球員，外觀照帳號（跟進場後一樣） */ name: b.name, title: `電腦球員・${STYLES[cardFor(b.id).style].name}`, rating, placed, tier: placed >= PLACEMENT_GAMES ? tierOf(rating) : null, bot: true }; } }
   console.log('[配對] AI 名單', match.mode, JSON.stringify(bots.map(team => team.map(b => ({ id: b.id, name: b.name })))));
   const hum = match.teams.flat(), hAll = hum.length ? hum.reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 500), 0) / hum.length : 500;
-  rankedRooms.set(code, { ...(extra?.cup ? { cup: extra.cup } : {}), speed: rankedSpeed(hAll), bots, botInfo, botRk, plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0, ...(match.rematch ? { rematch: true } : {}) });
+  rankedRooms.set(code, { ...(extra?.cup ? { cup: extra.cup } : {}), vg: voiceGroups(plan, p => parties.partyOf(p)),   /* 12-21 語音：開賽時誰跟誰同一個組隊 */ speed: rankedSpeed(hAll), bots, botInfo, botRk, plan, byId: new Map([...plan.ids].map(([player, id]) => [id, player])), at: now, started: 0, ...(match.rematch ? { rematch: true } : {}) });
   L.data.rooms.push({ no: L.data.next++, name: `積分賽 ${match.mode}`, mode: match.mode, code, salt: '', passwordHash: '', count: match.teams.flat().length, status: 'waiting', host: '', hostToken: '', hostPlayer: '', hostName: '', latency: null, lastBeat: now, hidden: true, ranked: true, members: [] });
   L.save();
   console.log('[配對]', match.mode, code, JSON.stringify({ humans: match.teams.map(t => t.length), lv: match.lv }));

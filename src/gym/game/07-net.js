@@ -383,7 +383,7 @@ async function netJoin(room) {
     if (new URLSearchParams(location.search).get('ranked') === '1' && (NET.joinTries = (NET.joinTries || 0) + 1) <= 6) setTimeout(() => { if (!NET.on) netJoin(room); }, 4000);
     return; }
   NET.tx = tx; NET.room = room; NET.on = true; NET.peers.clear();
-  tx.subscribe(netOnMessage);
+  tx.subscribe((t, d, f) => (t === 'vc' || t === 'vc-ice' ? globalThis.vbVoice?.msg(t, d, f) : netOnMessage(t, d, f)));   // 12-21 比賽語音的牽線訊息另外處理（07-z-voice.js）
   tx.onPresence((action, id, d) => { if (id === NET.me) return; if (action === 'leave' || action === 'absent') netDropPeer(id); else netPeer(id, d); renderMpList(); });
   let others;
   try { others = (await tx.members()).filter((m) => m.id !== NET.me); } catch (e) { tx.close(); NET.on = false; NET.tx = null; netStatus('進不了房間，請稍後再試', 'warn'); return; }
@@ -450,6 +450,7 @@ async function netJoin(room) {
 }
 function netLeave(quiet) {
   vbWarmClear();
+  globalThis.vbVoice?.stop();   // 12-21 語音：離開房間就斷、麥克風還給系統
   clearInterval(NET.rankedTimer);
   RoomChat.reset();
   for (const bubble of chatBubbles.values()) { clearTimeout(bubble.timer); scene.remove(bubble.label); bubble.label.element.remove(); }
