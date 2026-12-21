@@ -58,5 +58,12 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   assert.doesNotMatch(amb, /&& !!ph\)/, 'DJ 不能用沒定義的 ph');
   for (const f of ['assets/bgm/snow-carols.mp3', 'assets/bgm/snow-dj-jingle.mp3']) assert.ok(fs.statSync(path.join(root, f)).size > 500000, f);
   console.log('PASS 雪地聖誕歌：練習＋死球 DJ');
+  // 12-22 使用者「鞋子沒做好 然後帽子尾巴不會甩 然後耳機穿模了」
+  assert.match(ar, /T\.bootFur = bootCuff\(/, '靴口是另外做的一圈圓毛邊（不是腿的網格往外推）');
+  assert.match(ar, /if \(eq\.phones && !WINTER\) addPhones\(/, '雪地戴聖誕帽就不戴耳機');
+  assert.match(ar, /hairSwayInit\(R, [^;]*gf\.userData\.santa\)/, '聖誕帽尾巴跟頭髮一起甩');
+  assert.match(read('js/hair-sway.js'), /santa: \{ k: /, '聖誕帽甩動參數');
+  assert.match(ar, /w = sstep\(0\.45, 0\.72, t\)/, '聖誕帽往上那段保持水平圈（後腦包得住、頭髮不穿出來）');
+  console.log('PASS 雪地冬裝 12-22：圓毛靴口、不戴耳機、聖誕帽尾巴會甩、帽子包住後腦');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -12,6 +12,8 @@ const TUNE = {
   high: { k: 50, c: 3.6, air: 1.9, len: 0.24, side: 52, back: 58, fwd: 9, lift: 0.95, hang: 0.5 },
   low: { k: 50, c: 3.6, air: 1.9, len: 0.27, side: 40, back: 52, fwd: 3, lift: 0.85, hang: 0.5 },
   loose: { k: 62, c: 4.6, air: 1.6, len: 0.3, side: 15, back: 20, fwd: 2.5, lift: 0.6, hang: 0.35, yaw: 24 },
+  // 12-22 聖誕帽垂下來的尖端（使用者「帽子尾巴不會甩」）：布比頭髮硬一點；尖端朝後，「往後」＝往上翹、「往前」＝往下掉（後腦在前面擋著，給比馬尾多）
+  santa: { k: 40, c: 3.2, air: 1.7, len: 0.12, side: 36, back: 30, fwd: 22, lift: 0.3, hang: 0 },
 };
 const GLSL = `attribute float hw;
 uniform vec3 uHp, uHr1, uHr2;
@@ -56,8 +58,9 @@ const body = (kind, g, pivot, d0) => {
   const T = TUNE[kind], d = d0.clone().normalize(), side = V(1, 0, 0), bk = V(0, 0, 1).addScaledVector(d, -d.z).normalize();
   return { T, g, p: pivot.clone(), d, side, bk, axS: V(0, 0, 0).crossVectors(d, side), axB: V(0, 0, 0).crossVectors(d, bk), U: uniforms(), x: null, v: V(0, 0, 0), t: V(0, 0, 0), yaw: 0, yv: 0, f: null, r1: V(0, 0, 0), r2: V(0, 0, 0), rv: V(0, 0, 0) };
 };
-// parts＝[{ g 頭髮那一組, box 那顆頭臉皮的大小 }]；tail＝{ g, kind, pivot, dir }（程式做的馬尾才有）
-export function hairSwayInit(R, parts, tail) {
+// parts＝[{ g 頭髮那一組, box 那顆頭臉皮的大小 }]；tail＝{ g, kind, pivot, dir }（程式做的馬尾才有）；
+// hat＝{ g, kind, pivot, dir, meshes }（聖誕帽：meshes 的幾何已經帶 hw，外框線是 g 裡 userData.of 指向它的）
+export function hairSwayInit(R, parts, tail, hat) {
   const list = [], tb = tail ? body(tail.kind, tail.g, tail.pivot, tail.dir) : null;
   if (tb) tb.U.uHp.value.copy(tail.pivot);
   for (const { g, box } of parts) {
@@ -76,6 +79,10 @@ export function hairSwayInit(R, parts, tail) {
     }
   }
   if (tb) list.push(tb);
+  if (hat && hat.meshes.length) {
+    const hb = body(hat.kind, hat.g, hat.pivot, hat.dir); hb.U.uHp.value.copy(hat.pivot); list.push(hb);
+    for (const o of hat.meshes) { patchHair(o.material, hb.U); for (const q of hat.g.children) if (q.userData.of === o) q.material = outline(hb.U, q.userData.olw || 0.0014); }
+  }
   R.sway = list.length ? list : null;
 }
 const M = new THREE.Matrix4(), Mr = new THREE.Matrix3(), Mi = new THREE.Matrix3(), P = V(0, 0, 0), D = V(0, 0, 0), T0 = V(0, 0, 0), A = V(0, 0, 0), F = V(0, 0, 0), H = V(0, 0, 0), vt = V(0, 0, 0), up = V(0, 0, 0);
@@ -118,5 +125,6 @@ export function hairSwayStep(R, dt) {
 export function hairWarm(map, toon) {
   const geo = new THREE.PlaneGeometry(0.1, 0.1), U = uniforms(), out = [];
   for (const side of [THREE.FrontSide, THREE.DoubleSide]) for (const o of [{}, { alphaTest: 0.5 }, { transparent: true, depthWrite: false, forceSinglePass: true }]) out.push(new THREE.Mesh(geo, patchHair(toon({ map, side, ...o }), U)));
+  out.push(new THREE.Mesh(geo, patchHair(toon({}), U)));   // 聖誕帽（沒有貼圖）
   out.push(new THREE.Mesh(geo, outline(U, 0.0016))); return out;
 }
