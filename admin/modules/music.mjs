@@ -10,6 +10,8 @@ export const TRACKS = [
     ver: [{ file: 'js/bgm.js' }, { file: 'src/gym/game/09-replay.js', gym: true }] },
   { key: 'dj', file: 'assets/bgm/match-dj-rock.mp3', name: '比賽 DJ', where: '比賽得分後（沒戴耳機的人）', group: '比賽' },
   { key: 'lofi', file: 'assets/bgm/practice-lofi.mp3', name: '練習 lo-fi', where: '練習模式（沒戴耳機的人）', group: '練習' },
+  { key: 'snow-lofi', file: 'assets/bgm/snow-carols.mp3', name: '雪地・練習聖誕歌', where: '雪地練習（蓋過耳機的歌）', group: '雪地' },
+  { key: 'snow-dj', file: 'assets/bgm/snow-dj-jingle.mp3', name: '雪地・比賽 DJ', where: '雪地比賽得分後（蓋過耳機的歌）', group: '雪地' },
   ...COLORS.map(([c, n], i) => ({ key: 'ph-' + c, file: `assets/bgm/phones-${c}.mp3`, name: `${n}色耳機・練習`, where: `戴第 ${i + 1} 款（${n}）耳機時的練習音樂`, group: '耳機', color: c })),
   ...COLORS.map(([c, n], i) => ({ key: 'phdj-' + c, file: `assets/bgm/phones-dj-${c}.mp3`, name: `${n}色耳機・比賽 DJ`, where: `戴第 ${i + 1} 款（${n}）耳機時的比賽 DJ`, group: '耳機', color: c })),
 ];
@@ -17,6 +19,7 @@ const NOTES = path.join(DATA, '音樂備註.json');        // 使用者自己寫
 const CACHE = path.join(DATA, '音樂量測.json');        // 長度、音量（照檔案大小＋修改時間快取）
 const DEFAULT_NOTES = {
   dj: 'ikoliks〈Uplifting Action Sport Energetic Rock〉Pixabay', lofi: 'ZephiraMusic〈Chill Lofi〉Pixabay',
+  'snow-lofi': '平安夜／We Wish You a Merry Christmas／Deck the Halls（傳統曲，自己編曲合成）', 'snow-dj': 'Jingle Bells／Deck the Halls（傳統曲，自己編曲合成）',
   'phdj-white': 'Piano House', 'phdj-blue': 'Acid Jazz Groove', 'phdj-black': 'Disco Funk Rock', 'phdj-pink': 'Kawaii Friends', 'phdj-green': 'Upbeat Energetic Indie Rock', 'phdj-purple': 'Synthwave Driving',
 };
 const FFMPEG = process.env.FFMPEG || 'ffmpeg', FFPROBE = process.env.FFPROBE || 'ffprobe';

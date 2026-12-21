@@ -339,7 +339,7 @@ PAGES.music = {
   async render() {
     const r = await api('music');
     const COLOR = { white: '#f4f4f4', blue: '#3d7be0', black: '#222', pink: '#f28cc0', green: '#4cc46b', purple: '#9a62e0' };
-    const groups = ['大廳', '比賽', '練習', '耳機'];
+    const groups = ['大廳', '比賽', '練習', '雪地', '耳機'];
     main.innerHTML = `<h1>音樂</h1><p class="sub">試聽、換歌。換上去的歌會自動壓成 128kbps mp3，音量調成跟其他首差不多（目前大家約 ${r.target} LUFS），舊的會備份，可以換回來。</p>
       ${r.measuring ? '<p class="faint">⏳ 正在量每首歌的長度和音量（第一次比較久），等一下重新整理就有</p>' : ''}
       <div class="grid">${groups.map((g) => `<div class="card ${g === '耳機' ? 'wide' : ''}"><h2>${g === '耳機' ? '耳機（七天任務第 1 天禮物）六種顏色' : g}</h2>
