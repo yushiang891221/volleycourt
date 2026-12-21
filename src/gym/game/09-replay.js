@@ -190,7 +190,7 @@ function rpSetPlay(on) { RP.playing = on; $('rp-play').textContent = on ? '⏸' 
 function rpView(v) { RP.view = v; RP.followJump = true; for (const b of document.querySelectorAll('[data-rpv]')) setPressed(b, b.dataset.rpv === v); }
 function rpFrameAt(t) { const F = RP.F || REC.frames; let lo = 0, hi = F.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (F[m].t <= t) lo = m; else hi = m - 1; } return [F[lo], F[Math.min(F.length - 1, lo + 1)]]; }
 // 重播的聲音（2026-11-18 使用者回報精華沒有聲音）：播到擊球那一刻放擊球聲、球落地放落地聲；往回拉進度條不補放
-const RP_SND = { spike: 'spike', serve: 'spike', hit: 'spike', block: 'block', tip: 'set' };
+const RP_SND = { spike: 'spike', serve: 'spike', hit: 'spike', block: 'block', tip: 'set', dig: 'bump' };   // dig＝防守精華（12-22）
 function rpSounds(A) {
   const t0 = RP.sndT, t1 = RP.t; RP.sndT = t1;
   if (t0 == null || t1 <= t0 || t1 - t0 > 0.5) return;
@@ -395,7 +395,7 @@ function hlSound(k, q, pos) {
 }
 function hlReset() {
   if (typeof shareReset === 'function') shareReset();
-  HL.snd = []; rpPoolClear(); HL.buf = []; clearTimeout(HL.pendT); hlButton(false); HL.matchNo = (HL.matchNo || 0) + 1;
+  HL.snd = []; rpPoolClear(); HL.buf = []; clearTimeout(HL.pendT); hlButton(false); HL.matchNo = (HL.matchNo || 0) + 1; HL.defAt = undefined;
   const keep = HL.mine.filter((c) => !c.saved).slice(-30);
   if (keep.length && performance.now() - (HL.keepT ?? -1e9) > 5000) HL.keepT = performance.now();   // 晚一點說：不然被「比賽開始」的提示蓋掉
   HL.mine = keep; if (!keep.length) { HL.ids.clear(); HL.nid = 0; }
@@ -429,6 +429,30 @@ function hlOnPoint(win, why, by, kind) {
   HL.pendT = setTimeout(go, HL_POST * 1000);   // 先在現場看球落地，順便把落地後的畫面錄進來
 }
 const HL_WAIT_MAX = 2.4, HL_LAND_AFTER = 0.6;
+// 防守精華（12-22）：這一分裡最好的一下防守；沒有＝null
+//   接強扣（嚴格）：對方扣過來 HL_DIG_KMH 以上、接起來後同一隊舉球（舉／上手）再攻擊（扣／攻／吊）＝接到位還組織得起來
+//   撲救：碰球那一刻是撲救／魚躍姿勢（錄影裡姿勢 10～12），而且下一下還是同一隊碰到（救起來了）
+const HL_DIG_KMH = 70, HL_DEF_GAP = 4;   // 70：電腦對打一場扣球 48～78 km/h，70 以上約最快的一成
+function hlDefPick(T, frames, land) {
+  let best = null;
+  for (let j = 1; j < T.length; j++) {
+    const e = T[j], p = T[j - 1], n1 = T[j + 1], n2 = T[j + 2]; if (e.r > land) break;
+    if (!['bump', 'set', 'overhead', 'hit'].includes(e.k)) continue;
+    const same = (q) => q && q.team === e.team, kmh = Math.round(p.spd * 3.6);
+    let sc = 0, title = '';
+    if (p.team !== e.team && ['spike', 'hit'].includes(p.k) && kmh >= HL_DIG_KMH && same(n1) && ['set', 'overhead'].includes(n1.k) && same(n2) && ['spike', 'hit', 'tip'].includes(n2.k)) { sc = 60 + (kmh - HL_DIG_KMH) / 2; title = `接起 ${kmh} km/h 強扣`; }
+    const rid = e.id === vmMe() ? 'me' : e.id;
+    if (same(n1) && frames.some((f) => Math.abs(f.t - e.r) < 0.3 && f.p.some((q) => q[0] === rid && q[5] >= 10 && q[5] <= 12))) { const s2 = 55 + Math.min(kmh, 120) / 10; if (s2 > sc) { sc = s2; title = '撲救救起來'; } }
+    if (sc && (!best || sc > best.sc)) best = { ...e, pr: p.r, sc, title };
+  }
+  return best;
+}
+// 得分那一下有多精彩（跟防守比）：攔網 58、發球 50＋球速、扣球 40＋球速／4（100 km/h＝65）、其他 35
+function hlScoreSc(kind, T, team) {
+  let e = null; for (let i = T.length - 1; i >= 0; i--) if (T[i].team === team) { e = T[i]; break; }
+  const kmh = e ? e.spd * 3.6 : 0;
+  return kind === 'block' ? 58 : kind === 'serve' ? 50 + kmh / 10 : ['spike', 'hit'].includes(kind) ? 40 + kmh / 4 : 35;
+}
 // 錄影裡 from 秒之後，第一次有球（不是拿在手上的）碰到地板的時間；沒有＝null
 function hlLandT(from) {
   for (const f of HL.buf) { if (f.t < from) continue; if (f.b.some((r) => !r[4] && r[2] <= 0.165)) return f.t; }
@@ -452,17 +476,34 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
     else if (last.k === 'block') { let j = i - 1; while (j >= 0 && !(T[j].team !== team && T[j].k === 'set')) j--; st = j >= 0 ? T[j].r - 0.5 : last.r - 1.5; }
     else { let j = i; while (j > 0 && T[j - 1].team === team) j--; st = T[j].r - 0.8; const p = T[j - 1]; if (p && p.team !== team && p.k === 'spike' && p.spd >= 14) st = p.r - 1.0; }
   }
-  const start = Math.max(0, st, d - HL_MAX);
-  const clip = frames.filter((f) => f.t >= start).map((f) => ({ t: f.t - start, b: f.b, p: f.p, it: f.it }));   /* it＝道具模式的道具（07-z-fun-items） */
-  hlAddToss(clip);
+  /* 12-22 使用者「那要怎麼讓接一個強扣或是救一個極限球也算是精華的一部分」「接球的話可以嚴格」：防守精華（hlDefPick）
+     自己這隊救起來後得分＝從對方扣球前開始播（整串）；救起來但這分輸了＝防守那段比得分那下難（hlScoreSc）才改播防守，而且最多每 HL_DEF_GAP 分一次；
+     自己的好防守都放進賽後下載的精華集 */
+  const def = hlDefPick(T, frames, land), ptN = (HL.ptN = (HL.ptN || 0) + 1);
+  if (def && def.team === team) st = Math.min(st, def.pr - 0.6);
+  const mk = (st0, en, id, hitR, title, kd) => {
+    const s0 = Math.max(0, st0, en - HL_MAX), clip = frames.filter((f) => f.t >= s0 && f.t <= en).map((f) => ({ t: f.t - s0, b: f.b, p: f.p, it: f.it }));   /* it＝道具模式的道具（07-z-fun-items） */
+    hlAddToss(clip);
+    const mine = !!id && id === vmMe();
+    return { snd: snd.filter((e) => e.t - t0 >= s0 && e.t - t0 <= en).map((e) => ({ ...e, t: e.t - t0 - s0 })), frames: clip, by: mine ? 'me' : id, hit: hitR != null ? hitR - s0 : null, title, kind: kd, court: VM.c ? { x: VM.c.x, z: VM.c.z, rot: VM.c.rot || 0 } : null, m: HL.matchNo || 0, mine };   // m＝第幾場（不同場的電腦會用一樣的代號）
+  };
   const me = !!by && by === vmMe(), name = by ? (me ? '你' : vmName(by)) : '';
-  const c = { snd: snd.filter((e) => e.t - t0 >= start).map((e) => ({ ...e, t: e.t - t0 - start })), frames: clip, by: me ? 'me' : by, hit: hit ? hit.t - start : null, title: by ? `${name} ${HL_KIND[kind] || ''}得分` : '得分', kind, court: VM.c ? { x: VM.c.x, z: VM.c.z, rot: VM.c.rot || 0 } : null, m: HL.matchNo || 0 };   // m＝第幾場（不同場的電腦會用一樣的代號）
-  if (me) HL.mine.push(c);
+  const sc = mk(st, d, by, hit ? hit.t : null, by ? `${name} ${HL_KIND[kind] || ''}得分` : '得分', kind);
+  if (me) HL.mine.push(sc);
+  let dc = null;
+  if (def) {
+    const dme = def.id === vmMe();
+    dc = mk(def.pr - 0.6, def.team === team ? d : Math.min(d, def.r + 2.2), def.id, def.r, `${dme ? '你' : vmName(def.id)} ${def.title}`, 'dig');
+    if (dme && !(me && def.team === team)) HL.mine.push(dc);   // 自己救的：放進賽後精華集（同一球自己也得分就已經在裡面了）
+  }
+  const useDef = !!dc && def.team !== team && def.sc > hlScoreSc(kind, T, team) && ptN - (HL.defAt ?? -99) >= HL_DEF_GAP;
+  if (useDef) HL.defAt = ptN;
+  const c = useDef ? dc : sc;
   // 自動播的片段：以得分那一下為準，前 HL_LEAD 秒起、共 HL_SHOW 秒（以前取最後 3 秒＝大半是落地後，扣球那一下常常沒播到）
   const cd = c.frames[c.frames.length - 1].t, anchor = c.hit != null ? c.hit : Math.max(0, cd - HL_POST - 0.8);
   let pv0 = Math.max(0, anchor - HL_LEAD); const pv1 = cd;   /* 12-16 使用者：扣球得分球還沒落地就切掉 → 一律播到這一球最後（落地後 HL_POST 秒），伺服器等待時間跟著加長（12-match-2v2.js vmPoint） */
   /* 12-07 使用者：ACE 重播看不到拋球（蓄力高拋從出手到擊球超過 1.5 秒）→ 發球得分從球離手前 0.3 秒開始播，下一球照多出來的時間延後 */
-  if (kind === 'serve' && c.hit != null) { const rel = hlTossStart(c.frames, c.hit); if (rel != null && rel - 0.3 < pv0) { const more = pv0 - Math.max(0, rel - 0.3); pv0 -= more; if (VM.host && VM.next) VM.next.at += more; } }
+  if (c.kind === 'serve' && c.hit != null) { const rel = hlTossStart(c.frames, c.hit); if (rel != null && rel - 0.3 < pv0) { const more = pv0 - Math.max(0, rel - 0.3); pv0 -= more; if (VM.host && VM.next) VM.next.at += more; } }
   const preview = {
     ...c,
     frames: c.frames.filter((f) => f.t >= pv0 && f.t <= pv1).map((f) => ({ ...f, t: f.t - pv0 })),

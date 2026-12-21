@@ -8,10 +8,10 @@ function source(name) {
   for (; j < gym.length; j++) { if (gym[j] === '{') depth++; else if (gym[j] === '}' && --depth === 0) break; }
   return gym.slice(i, j + 1);
 }
-const consts = gym.match(/const HL_PRE = [^;]+;/)[0] + '\n' + gym.match(/const HL_SND = [^\n]+/)[0] + '\n' + gym.match(/const HL_KIND = [^\n]+/)[0];
+const consts = gym.match(/const HL_PRE = [^;]+;/)[0] + '\n' + gym.match(/const HL_SND = [^\n]+/)[0] + '\n' + gym.match(/const HL_KIND = [^\n]+/)[0] + '\n' + gym.match(/const HL_DIG_KMH = [^;]+;/)[0];
 
 // 一段 9.5 秒的比賽：每 1/30 秒一格；touches＝[秒, 代號, 種類, 球速]；A、B 是 0 隊，X、Y 是 1 隊
-function run(touches, by, kind, ballAt = null) {
+function run(touches, by, kind, ballAt = null, pplAt = null) {
   let opened = null;
   const team = { A: 0, B: 0, X: 1, Y: 1 };
   const ctx = {
@@ -21,17 +21,19 @@ function run(touches, by, kind, ballAt = null) {
     recAnalyze: () => ({ hits: [] }), hlAddToss: () => {}, hlFree: () => {},
     hlWipe: fn => fn(), hlOpen: clips => { opened = clips[0]; return true; },
   };
-  for (let t = 0; t <= 9.5; t += 1 / 30) ctx.HL.buf.push({ t: 100 + t, b: ballAt ? [ballAt(t)] : [], p: [] });
+  for (let t = 0; t <= 9.5; t += 1 / 30) ctx.HL.buf.push({ t: 100 + t, b: ballAt ? [ballAt(t)] : [], p: pplAt ? pplAt(t) : [] });
   for (const [t, id, k, spd] of touches) { ctx.HL.touch.push({ t: 100 + t, id, k, team: team[id], spd }); ctx.HL.snd.push({ t: 100 + t, k }); }
   vm.createContext(ctx);
-  vm.runInContext(consts + '\n' + source('hlCut') + '\n' + source('hlTossStart') + '\nthis.hlCut = hlCut;', ctx);
+  vm.runInContext(consts + '\n' + source('hlCut') + '\n' + source('hlTossStart') + '\n' + source('hlDefPick') + '\n' + source('hlScoreSc') + '\nthis.hlCut = hlCut;', ctx);
   assert.equal(ctx.hlCut(by, kind), true, '要開始播重播');
   assert(opened, '比賽中有播重播');
   const full = ctx.HL.mine[0]; assert(full, '自己的得分有存進賽後下載');
   // 12-16（ad7ae5b）使用者「扣球得分球還沒落地就切掉」→ 比賽中自動播：得分那一下前 HL_LEAD 秒起，一律播到這一球最後（落地後 HL_POST 秒）
-  const pv0 = full.hit - opened.hit, fullEnd = full.frames[full.frames.length - 1].t;
-  assert(Math.abs(opened.frames[opened.frames.length - 1].t + pv0 - fullEnd) < 1e-6, '比賽中播到這一球最後');
-  if (kind !== 'serve') assert(Math.abs(opened.hit - Math.min(1.5, full.hit)) < 1e-6, `比賽中從得分那一下前 1.5 秒開始（${opened.hit}）`);
+  if (!/強扣|撲救/.test(opened.title)) {   // 12-22 改播防守精華時，比賽中播的是防守那段（另外檢查）
+    const pv0 = full.hit - opened.hit, fullEnd = full.frames[full.frames.length - 1].t;
+    assert(Math.abs(opened.frames[opened.frames.length - 1].t + pv0 - fullEnd) < 1e-6, '比賽中播到這一球最後');
+    if (kind !== 'serve') assert(Math.abs(opened.hit - Math.min(1.5, full.hit)) < 1e-6, `比賽中從得分那一下前 1.5 秒開始（${opened.hit}）`);
+  }
   run.opened = opened;
   return 100 + 9.5 - (full.frames[full.frames.length - 1].t - full.frames[0].t);   // 完整片段開始的時間（秒）
 }
@@ -50,4 +52,15 @@ near(run([[3.0, 'X', 'bump', 8], [4.0, 'Y', 'set', 7], [5.0, 'X', 'spike', 22], 
 near(run([[2.5, 'X', 'hit', 10], [4.0, 'A', 'bump', 8], [5.0, 'B', 'set', 7], [6.0, 'A', 'spike', 24]], 'A', 'spike'), 100 + 3.2, '攻擊從我方第一下開始');
 // 救起強扣再反擊：對面 3.0 重扣（24 m/s）、我方 3.4 救起 → 從對面扣球前 1 秒
 near(run([[2.0, 'Y', 'set', 7], [3.0, 'X', 'spike', 24], [3.4, 'A', 'bump', 9], [4.5, 'B', 'set', 7], [5.5, 'A', 'spike', 25]], 'A', 'spike'), 100 + 2.0, '救起強扣整串都算');
-console.log('PASS 得分精華剪輯：ACE／攔網／攻擊／救起強扣都剪得出來');
+// 12-22 防守精華：對面得分，但這分裡 A 接起 26 m/s（94 km/h）重扣、還組織得起舉球＋攻擊 → 比賽中改播 A 的防守，從對方扣球前開始
+const rally = (dig) => [[2.0, 'Y', 'set', 7], [3.0, 'X', 'spike', dig], [3.4, 'A', 'bump', 9], [4.5, 'B', 'set', 7], [5.5, 'A', 'spike', 15], [6.3, 'X', 'bump', 8], [7.0, 'Y', 'set', 7], [7.8, 'X', 'spike', 15]];
+run(rally(26), 'X', 'spike');
+assert(/A 接起 94 km\/h 強扣/.test(run.opened.title), `改播防守：${run.opened.title}`);
+assert(run.opened.frames.length && run.opened.frames[run.opened.frames.length - 1].t > 2.5, '防守那段播到救起來之後');
+// 球速不夠（65 km/h）＝照播得分
+run(rally(18), 'X', 'spike'); assert(/得分/.test(run.opened.title), `65 km/h 不算強扣：${run.opened.title}`);
+// 撲救：A 在 3.4 秒撲救姿勢（11）碰到、隊友接著碰 → 算；站著接（姿勢 0）不算（對面打得不快）
+const dive = (pose) => (t) => [['A', 0, 0, 0, 0, Math.abs(t - 3.4) < 0.25 ? pose : 0]];
+run(rally(12), 'X', 'spike', null, dive(11)); assert(/A 撲救救起來/.test(run.opened.title), `撲救改播：${run.opened.title}`);
+run(rally(12), 'X', 'spike', null, dive(0)); assert(/得分/.test(run.opened.title), `站著接不算：${run.opened.title}`);
+console.log('PASS 得分精華剪輯：ACE／攔網／攻擊／救起強扣都剪得出來；防守精華（強扣 70 km/h 以上接到位、撲救救起來）');
