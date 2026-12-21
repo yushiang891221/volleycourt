@@ -182,13 +182,16 @@ function ambSong(url) {
   return AMB_SONG[url] || (AMB_SONG[url] = fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
     .then((b) => URL.createObjectURL(b)).catch((e) => { delete AMB_SONG[url]; console.warn('[amb] 音樂下載失敗，這次直接播', url, e); return url; }));
 }
-function ambMusicList(kind) { const ph = ambPhonesTrack(kind); return ph ? [ph] : AMB_MUSIC[kind]; }
+// 12-22 雪地放聖誕歌（使用者：「雪地的音樂可以放聖誕節的歌嗎」→ 傳統聖誕曲）：曲子是公有領域、自己編曲合成（不用別人的錄音）；雪地蓋過耳機的歌
+//   練習＝平安夜 → We Wish You a Merry Christmas → Deck the Halls（音樂盒）；死球 DJ＝Jingle Bells → Deck the Halls → Jingle Bells 升調（鼓＋雪橇鈴）
+const AMB_SNOW = { dj: ['assets/bgm/snow-dj-jingle.mp3'], lofi: ['assets/bgm/snow-carols.mp3'] }, ambSnow = () => MAPX.kind === 'snow';
+function ambMusicList(kind) { if (ambSnow()) return AMB_SNOW[kind]; const ph = ambPhonesTrack(kind); return ph ? [ph] : AMB_MUSIC[kind]; }
 function ambMusic(kind, o = {}) {
   const list = ambMusicList(kind); if (!list || !list.length || !AMB.ac) return null;
   try {
     const ac = AMB.ac, el = new Audio(), g = ac.createGain(), gain = o.gain ?? 1;
     ambSong(list[Math.floor(fxRandom() * list.length)]).then((u) => { if (!el.dataset.dead) el.src = u; });
-    el.loop = !!o.loop || (kind === 'dj' && !!ph);   /* 紫 43 秒、綠 67 秒：播到尾巴就接回開頭 */ el.preload = 'auto';
+    el.loop = !!o.loop || (kind === 'dj' && !ambSnow() && !!ambPhonesTrack(kind));   /* 紫 43 秒、綠 67 秒：播到尾巴就接回開頭（12-22：以前寫成沒定義的 ph，比賽 DJ 一播就出錯、整個沒聲音） */ el.preload = 'auto';
     const src = ac.createMediaElementSource(el); src.connect(g).connect(AMB.mus); g.gain.value = 0;
     let dead = false;
     const go = () => { if (dead) return; if (o.from && isFinite(el.duration)) el.currentTime = el.duration * o.from * fxRandom(); el.play().then(() => { const t = ac.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + (o.fade || 0.5)); }).catch(() => {}); };
@@ -230,8 +233,9 @@ function ambTick() {
   const inGym = walk.on, match = inGym && VM.on && !vmIsPractice(), prac = inGym && vmIsPractice();
   if (match && !AMB.match) { for (const k of AMB_CROWD) ambWant(k); for (const u of ambMusicList('dj') || []) ambSong(u); }   // 一進比賽就先在背景做好觀眾的聲音、抓好 DJ 音樂（只抓一次）
   AMB.match = match;
-  if (prac && !AMB.lofi) AMB.lofi = ambMusic('lofi', { loop: true, fade: 3, gain: 0.5 });
-  else if (!prac && AMB.lofi) { AMB.lofi.stop(1.2); AMB.lofi = null; }
+  const lofiKey = prac ? (ambSnow() ? 'snow' : 'std') : '';   // 練習中換地圖（雪地↔別的）：歌也跟著換
+  if (AMB.lofi && AMB.lofiKey !== lofiKey) { AMB.lofi.stop(1.2); AMB.lofi = null; }
+  if (prac && !AMB.lofi) { AMB.lofi = ambMusic('lofi', { loop: true, fade: 3, gain: 0.5 }); AMB.lofiKey = lofiKey; }
   if (!match) { if (AMB.dj) ambStopDj(0.8); if (AMB.clapT) ambClapStop(); AMB.rally = 0; }
   else if (AMB.dj && performance.now() > AMB.djEnd) ambStopDj(1.2);
 }
