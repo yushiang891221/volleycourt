@@ -4,7 +4,7 @@ const root = path.resolve(__dirname, '..'), read = (f) => fs.readFileSync(path.j
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert(i >= 0 && j > i, a); return s.slice(i, j); };
 const map = read('03-z-map-scene.js'), walk = read('05-walk.js');
 const wall = [[-17, -13.5, 17, -13.5], [17, -13.5, 17, 13.5], [17, 13.5, -17, 13.5], [-17, 13.5, -17, -13.5]];
-const c = vm.createContext({ Math, RADIUS: 0.32, BALL_OPEN: { on: false, sand: false }, mapHidden: (t) => c.BALL_OPEN.on && t === 'plant', CAT: { plant: { h: 1 }, bench: { h: 0.5 } }, STOW: new Set(), practiceCarts: new Map(), walk: { off: new Set() },
+const c = vm.createContext({ Math, MAPX: { kind: 'beach' }, RADIUS: 0.32, BALL_OPEN: { on: false, sand: false }, mapHidden: (t) => c.BALL_OPEN.on && t === 'plant', CAT: { plant: { h: 1 }, bench: { h: 0.5 } }, STOW: new Set(), practiceCarts: new Map(), walk: { off: new Set() },
   state: { items: [{ id: 'a', type: 'plant', x: 12, z: 0 }, { id: 'b', type: 'bench', x: -12, z: 0 }] }, sizeOf: () => ({ w: 1, d: 1 }), toLocalOf: (i, x, z) => [x - i.x, z - i.z], toWorldOf: (i, x, z) => [x + i.x, z + i.z],
   blockers: () => wall, solidSegs: () => [[0, -5.5, 0, 5.5]], hallBounds: () => ({ x0: -17, x1: 17, z0: -13.5, z1: 13.5 }), clamp: (v, a, b) => Math.max(a, Math.min(b, v)) });
 vm.runInContext(cut(map, 'const MAP_SEA_Y', '// 地形（') + cut(walk, 'function solidBoxes(', '// 2026-12-05'), c);

@@ -16,7 +16,7 @@
     if (typeof window !== 'undefined') window.VB_FUN_ON = FUN_ON;
     const FUN = ['none','dark','cloth','items'], validFun = v => FUN.includes(v) && (FUN_ON || v === 'none'), funOf = v => validFun(v) ? v : 'none';
     /* 12-12 場地（自訂房間一般模式）：'' 室內、beach 沙灘；看不懂的值當室內 */
-    const MAPS=['','beach'], validMap=v=>MAPS.includes(v), mapOf=v=>validMap(v)?v:'';
+    const MAPS=['','beach','snow'], validMap=v=>MAPS.includes(v), mapOf=v=>validMap(v)?v:'';
     const host=()=>order[0] || '';
     const snapshot=()=>({host:host(),isHost:settled && host()===id,speed,count,tactics,lv,to,bestOf,view,fun,map,order:[...order],flow:copy(flow)});
     const notify=()=>changed(snapshot());

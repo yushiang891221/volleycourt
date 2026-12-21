@@ -145,7 +145,7 @@ function vbImpact(b, kind, q = 1) {
   const own = typeof moveFxHit === 'function' && moveFxHit(kind, q, b.m.position, b.v, b), fk = own ? MFX.shk : 1;   /* 12-14 每個動作自己的特效（07-z-move-fx.js）；關掉時照舊噴小光點 */
   if (!own) vbBurst(b.m.position, q >= 0.88 ? '#F2B705' : '#FFFFFF', kind === 'spike' ? 22 : 13, kind === 'spike' ? 3.4 : 2);
   b.squash = 0.12; sfx(kind, q, b.m.position);
-  if (MAPX.kind === 'beach') mapBallTouch(b, kind);   /* 沙灘：沙從球上抖下來（03-z-map-scene.js） */
+  if (mapSoft()) mapBallTouch(b, kind);   /* 沙灘：沙從球上抖下來（03-z-map-scene.js） */
   const d = b.m.position.distanceTo(camera.position), S = VB_HIT_SHAKE[kind];   /* 震動：越近越大（自己打的最有感） */
   if (S && d < S[2]) vbShake(S[0], S[1] * fk * (0.55 + 0.45 * clamp(q, 0, 1)) * clamp(1.25 - d / S[2], 0.35, 1));
   if (kind === 'spike') { if (!own) vbBurst(b.m.position, '#FFFFFF', 14, 4.6, 0.09); if (d < 4) vbScreenFlash((0.22 + 0.18 * clamp(q, 0, 1)) * Math.min(1.2, fk)); }
@@ -418,7 +418,7 @@ function vbFloorImpact(b, p, vy) {
   const rip = typeof mfxRipple === 'function' && mfxRipple(b, p, k);   /* 新版特效的落地波紋（07-z-move-fx2.js） */
   if (b.smash && typeof smashFloor === 'function') smashFloor(b, p);   /* 扣過去的球砸地：不管多遠都有感（07-z-move-fx2.js） */
   if (typeof funRipple === 'function') funRipple(p, k);   /* 關燈模式：地板螢光波紋往外擴散（07-z-fun-mode.js） */
-  if (MAPX.kind === 'beach') { const n = mapNail(b); mapSandHit(p, k, n, b.fallD); mapMound(b); const d = camera.position.distanceTo(p), q = Math.max(k * 0.8, n); if (q > 0.25 && d < 7) vbShake(0.12 + 0.12 * q, 0.06 * q * clamp(1.2 - d / 7, 0.3, 1)); return; }   /* 沙灘地圖：噴沙＋小坑，不畫木地板的白圈（03-z-map-scene.js） */
+  if (mapSoft()) { const n = mapNail(b); mapSandHit(p, k, n, b.fallD); mapMound(b); const d = camera.position.distanceTo(p), q = Math.max(k * 0.8, n); if (q > 0.25 && d < 7) vbShake(0.12 + 0.12 * q, 0.06 * q * clamp(1.2 - d / 7, 0.3, 1)); return; }   /* 沙灘地圖：噴沙＋小坑，不畫木地板的白圈（03-z-map-scene.js） */
   if (!rip) { const g = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 40), new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.55 + 0.35 * k, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO }));   /* FLOOR_PO：遠處才不會被地板蓋掉（12-14 使用者：地上的波紋要留著） */
   g.rotation.x = -Math.PI / 2; g.renderOrder = 2; g.position.set(p.x, 0.02, p.z); scene.add(g);
   const t0 = performance.now(), life = 380 + 260 * k, grow = 3 + 6 * k;
@@ -767,7 +767,7 @@ function sfxPlay(ac, kind, q = 1, vol = 1, pan = 0) {
   const p = clamp(q, 0, 1.3);
   // 照錄音校正好的合成聲；還沒做好（第一下）才用簡易版
   const R = (k, g, rate, at) => sfxRec(ac, dry, k, g, rate, at);
-  const env = MAPX.kind === 'beach' ? 'out' : 'in', M = SFX_MIX[env][kind];
+  const env = mapSoft() ? 'out' : 'in', M = SFX_MIX[env][kind];
   if (env === 'out') send.gain.value *= 0.12;   // 室外：沒有球館的回音
   if (M && sfxMix(ac, M, { dry, send, ring, slap, A, J, p, t })) return;
   switch (kind) {
