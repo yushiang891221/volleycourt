@@ -1333,7 +1333,7 @@ export function createGameCore(S = {}) {
     if (VM.host || from !== VM.hostId) return;
     w.received = (w.received || 0) + 1;
     if (!w.order.accept(d)) { w.rejected = (w.rejected || 0) + 1; return; }
-    w.rxAt = performance.now();   /* 看門狗：最後一次收到房主（伺服器）的比賽畫格 */
+    { const t = performance.now(); if (w.rxAt && VM.phase === 'rally' && d.phase === 'rally' && t - w.rxAt < 3000) globalThis.NETLAG?.add(globalThis.NETLAG.gap, t - w.rxAt); w.rxAt = t; }   /* 看門狗：最後一次收到房主（伺服器）的比賽畫格（打球中兩格的間隔也記下來） */
     if (from === 'srv' && (w.ackAt == null || w.rxAt - w.ackAt >= 800)) { w.ackAt = w.rxAt; NET.tx?.publish('match-frame-ack', { session: d.session, frame: d.frame }); }
     if (!!d.paused !== !!VM.netPaused) { VM.netPaused = !!d.paused; netStatus(VM.netPaused ? '比賽已暫停：等待玩家恢復連線' : '連線已恢復：比賽繼續', VM.netPaused ? 'warn' : 'ok'); }
     if (VM.netPaused && w.rxAt - (w.pauseSay || 0) > 2500) { w.pauseSay = w.rxAt; vmSay('比賽已暫停：等待連線恢復', 'warn', 3000); }
@@ -1348,7 +1348,7 @@ export function createGameCore(S = {}) {
     }
     w.latest = d; VM.sc = vmNums2(d.sc) || VM.sc; VM.phase = d.phase; VM.srvId = d.server; VM.tc = d.tc; if (d.x || VM.ext) vmExtSync(d.x);
     NET.hitN = d.seq; NET.hitBy = from; NET.ownBall = false;
-    if (w.pending && (d.round !== w.pending.request.round || d.seq > w.pending.request.base)) w.pending = null;
+    if (w.pending && (d.round !== w.pending.request.round || d.seq > w.pending.request.base)) { globalThis.NETLAG?.add(globalThis.NETLAG.ack, performance.now() - w.pending.since); w.pending = null; }
     if (d.round !== previousRound) w.mySrv = null;
     vmNoBallWatch(w, d, now);
     if (!d.ball) { if (!w.pending) { const lost = !!w.mySrv && balls.includes(w.mySrv); w.mySrv = null; vmClearBalls(); VM.ball = null; if (lost) vmSrvLost(d); } return; }
@@ -1453,7 +1453,7 @@ export function createGameCore(S = {}) {
     if (!VM.host) {
       if (VM.hostId === 'srv' && !VM.srvDone && VM.phase !== 'over' && now - (w.rxAt || w.startAt || (w.startAt = now)) > 3000) { srvJudgeFailed('超過 3 秒沒收到伺服器的比賽資料'); return; }   /* 2026-11-20：打完以後伺服器本來就不再送，不能當成斷線（以前會在背景自動開一局） */
       const p = w.pending;
-      if (p && now - p.since > 1000) { w.pending = null; if (VM.ball) VM.ball.wirePrediction = null; }
+      if (p && now - p.since > 1000) { if (globalThis.NETLAG) globalThis.NETLAG.abandon++; w.pending = null; if (VM.ball) VM.ball.wirePrediction = null; }
       else if (p && now - p.sent > 200) { p.sent = now; NET.tx.publish('match-claim', p.request); }
       return;
     }
