@@ -348,6 +348,7 @@ function watchPerf(dt) {
   if (document.hidden || dt <= 0) return;
   dt = Math.min(dt, 0.25);   /* 切分頁回來、斷點這種超長的一格不要整個算進去 */
   if (gameFast) {
+    if (typeof phoneCalm === 'function' && phoneCalm()) return;   /* 12-21 死球等發球本來就每秒 30 張，不算進「變慢」 */
     /* 最低那一階也要繼續看：沒用就退回、順了就升回（12-17 以前到最低就不看了） */
     if (performance.now() < (perf.skipUntil || 0)) return;
     perf.n++; perf.sum += dt; if (dt > 0.05) perf.hitch = (perf.hitch || 0) + 1;
