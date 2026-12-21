@@ -15988,14 +15988,17 @@ function tmapSand() {
   for (let i = 0; i < 260; i++) { g.fillStyle = r() < 0.5 ? 'rgba(120,88,44,.22)' : 'rgba(255,246,220,.28)'; g.fillRect(r() * 48, r() * 48, 1 + r(), 1 + r()); }
   return (TMAP.sand = c);
 }
+// 12-20 小地圖大小（設定 mapSize，60～150%）：改了就把舊的拿掉，下一格照新大小重做
+function tmapScale() { const v = typeof VBSettings !== 'undefined' ? +VBSettings.values.mapSize : 100; return Math.max(0.6, Math.min(1.5, (Number.isFinite(v) ? v : 100) / 100)); }
+addEventListener('vb-settings-change', () => { if (TMAP.el && TMAP.sc !== tmapScale()) { const hid = TMAP.el.hidden; TMAP.el.remove(); Object.assign(TMAP, { el: null, cv: null, top: -1, bgK: null }); TMAP.trail.length = 0; if (!hid) { const el = tmapEl(); if (el) el.hidden = false; } } });
 function tmapEl() {
   if (TMAP.el) return TMAP.el;
   const ui = $('walk-ui'); if (!ui) return null;
   const el = document.createElement('div'); el.id = 'team-map'; el.hidden = true;
-  const phone = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW, w = phone ? 74 : 260,   /* 12-11 使用者：小地圖拉大一點（以前 62／160） */   /* 12-18 使用者「電腦版小地圖可以稍微大一點」200→240；12-17 「電腦版的小地圖大一點」240→290，「太大」→260 */ h = Math.round(w * (TMAP_R.x1 - TMAP_R.x0) / (TMAP_R.z * 2));
+  const phone = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW, w = Math.round((phone ? 74 : 240) * tmapScale()),   /* 12-20 使用者「小地圖可以調大小」「電腦版稍微小一點點」260→240，設定→畫面→隊友小地圖大小 60～150% */   /* 12-11 使用者：小地圖拉大一點（以前 62／160） */   /* 12-18 使用者「電腦版小地圖可以稍微大一點」200→240；12-17 「電腦版的小地圖大一點」240→290，「太大」→260 */ h = Math.round(w * (TMAP_R.x1 - TMAP_R.x0) / (TMAP_R.z * 2));
   el.style.cssText = `position:absolute;left:max(12px, calc(env(safe-area-inset-left, 0px) + 8px));top:${phone ? 'calc(max(8px, env(safe-area-inset-top, 0px)) + 4px)' : '120px'};width:${w}px;height:${h}px;pointer-events:none;z-index:10;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 6px 16px rgba(0,0,0,.35)`;
   const cv = document.createElement('canvas'), pr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(w * pr); cv.height = Math.round(h * pr); cv.style.cssText = 'width:100%;height:100%;display:block';
-  el.append(cv); ui.append(el); Object.assign(TMAP, { el, cv, w, h, pr, phone });
+  el.append(cv); ui.append(el); Object.assign(TMAP, { el, cv, w, h, pr, phone, sc: tmapScale() });
   return el;
 }
 // 頭像（2026-12-07 使用者：圓點換成隊友的小頭像）：用排行榜同一個大頭照產生器（character-panel preview, head），每個外觀拍一次存起來
