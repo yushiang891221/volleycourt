@@ -272,9 +272,9 @@ let BARE = false, BARE_LOAD = null;
 // 雪地冬裝（12-21 使用者看雪地截圖：「人的服裝不對 要設計新的」「鞋子應該要是雪靴 然後帶個聖誕帽」；
 //   第二版：「不用特別做長褲」「長袖也不用特別做因為本來就有長袖了」「雪靴跟聖誕帽作的品質有點差」）
 //   雪地上只換：雪靴（深色橡膠底＋皮革鞋身＋往上微微張開的靴筒＋蓬鬆毛毛靴口）、聖誕帽（一整片圓錐從帽緣尖上去再往後垂、蓬鬆白毛帽緣、毛球）；
-//   球衣、褲子、袖型照自己的設定；被靴子蓋住的護踝不顯示、自己的帽子／頭帶換成聖誕帽（耳機戴在外面）；回到別的場地就換回原本的
+//   球衣、褲子、袖型照自己的設定；被靴子蓋住的護踝不顯示、自己的帽子／頭帶／耳機換成聖誕帽；回到別的場地就換回原本的
 let WINTER = false;
-const BOOT_C = '#6B4831', BOOT_SOLE = '#2A211C', BOOT_FUR = '#F1EADF', SANTA_C = 0xC41E2B, SANTA_FUR = 0xF7F4EF;
+const BOOT_C = '#7A5236', BOOT_SOLE = '#2B2622', BOOT_FUR = '#F1EADF', SANTA_C = 0xC41E2B, SANTA_FUR = 0xF7F4EF;
 export function setRealWinter(on) { WINTER = !!on; }
 
 export function setRealBarefoot(on) {   // 角色模型在遊戲一開始就載好了，知道是沙灘才補抓腳
@@ -318,12 +318,44 @@ export function realSetBare(av, on) {
   for (const c of par.children) if (c === R.parts.shoes || c.userData.of === R.parts.shoes) c.visible = true;
   for (const m of R.socks || []) m.visible = true;
 }
-// 雪靴鞋身：照排球鞋外形，鞋底那一段（最低 2.6 公分）深色橡膠、上面皮革色（用頂點顏色，不多一張貼圖）
+// 雪靴靴口（12-22）：照小腿在靴筒上緣那一圈的形狀，做一圈橫切面是圓的毛邊（像甜甜圈套在靴口），表面用雜訊做出毛的凹凸；整圈跟著小腿骨頭動
+function bootCuff(pos, n, bn, si, sw, top, span, side, legW) {
+  const P = [], IX = [], SI = [], SW = [], GY = [], NA = 64, NB = 14, rt = span * 0.048, band = span * 0.05;
+  for (const sd of ['l', 'r']) {
+    const bone = bn.indexOf('calf_' + sd); let cx = 0, cz = 0, k = 0;
+    const ids = []; for (let i = 0; i < n; i++) if (side(i) === sd && legW(i) > 0.5 && Math.abs(pos[i * 3 + 1] - top) < band) { ids.push(i); cx += pos[i * 3]; cz += pos[i * 3 + 2]; k++; }
+    if (!k || bone < 0) continue; cx /= k; cz /= k;
+    const NR = 24, rr = new Float64Array(NR);   // 每個方向腿有多粗（取最外面），前後各平均一下
+    for (const i of ids) { const a = Math.atan2(pos[i * 3 + 2] - cz, pos[i * 3] - cx), b = ((Math.round(a / (Math.PI * 2) * NR) % NR) + NR) % NR; rr[b] = Math.max(rr[b], Math.hypot(pos[i * 3] - cx, pos[i * 3 + 2] - cz)); }
+    for (let b = 0; b < NR; b++) if (!rr[b]) rr[b] = Math.max(rr[(b + 1) % NR], rr[(b + NR - 1) % NR]);
+    const rs = [...rr].map((v, b) => (rr[(b + NR - 1) % NR] + 2 * v + rr[(b + 1) % NR]) / 4), R = (a) => { const f = ((a / (Math.PI * 2) * NR) % NR + NR) % NR, b = Math.floor(f), u = f - b; return rs[b] * (1 - u) + rs[(b + 1) % NR] * u; };
+    const o = P.length / 3;
+    for (let i = 0; i < NA; i++) {
+      const a = i / NA * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), rb = R(a) + span * 0.062 + rt * 0.55;   // 圓心在靴筒外面一點：內側壓進靴筒、外側鼓出來
+      for (let j = 0; j < NB; j++) {
+        const b = j / NB * Math.PI * 2, f = 1 + 0.16 * Math.sin(a * 23 + b * 3 + (sd === 'l' ? 1 : 4)) * Math.sin(a * 11 - b * 5) + 0.07 * Math.sin(a * 41 + b * 7);   // 毛的凹凸
+        const r = rb + Math.cos(b) * rt * f, y = top + span * 0.01 + Math.sin(b) * rt * 1.1 * f;
+        P.push(cx + ca * r, y, cz + sa * r); SI.push(bone, 0, 0, 0); SW.push(1, 0, 0, 0); GY.push(top);
+      }
+    }
+    for (let i = 0; i < NA; i++) for (let j = 0; j < NB; j++) { const a = o + i * NB + j, b = o + ((i + 1) % NA) * NB + j, c = o + ((i + 1) % NA) * NB + (j + 1) % NB, d = o + i * NB + (j + 1) % NB; IX.push(a, d, b, b, d, c); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); g.setAttribute('gy', new THREE.Float32BufferAttribute(GY, 1));
+  g.setIndex(IX); g.computeVertexNormals(); return { geo: g, lo: -1e3, hi: 1e3 };
+}
+// 雪靴鞋身：照排球鞋外形，整雙往外鼓 5 公釐（鞋底不動）＝圓頭、厚實；下半截（離地 5.5 公分以下）深色橡膠、上面皮革色（用頂點顏色，不多一張貼圖）
+//   12-22 使用者「鞋子沒做好」：以前只有最低 2.6 公分是橡膠，整段被雪蓋住 → 看起來是一雙咖啡色尖頭便鞋。改成雪靴常見的「橡膠鞋頭＋皮革靴筒」
 function bootGeo(T) {
   if (T.bootGeo) return T.bootGeo;
-  const g = shoeGeoV(T).clone(), p = g.attributes.position; let y0 = Infinity; for (let i = 0; i < p.count; i++) y0 = Math.min(y0, p.getY(i));
+  const g = shoeGeoV(T).clone(), p = g.attributes.position, nr = g.attributes.normal; let y0 = Infinity; for (let i = 0; i < p.count; i++) y0 = Math.min(y0, p.getY(i));
+  const key = (i) => Math.round(p.getX(i) * 2e4) + ',' + Math.round(p.getY(i) * 2e4) + ',' + Math.round(p.getZ(i) * 2e4), sum = new Map(), at = [];
+  for (let i = 0; i < p.count; i++) { const k = key(i); let s = sum.get(k); if (!s) sum.set(k, s = [0, 0, 0]); s[0] += nr.getX(i); s[1] += nr.getY(i); s[2] += nr.getZ(i); at.push(s); }
+  for (let i = 0; i < p.count; i++) {
+    const s = at[i], L = Math.hypot(s[0], s[1], s[2]) || 1, u = Math.min(1, Math.max(0, (p.getY(i) - y0 - 0.004) / 0.016)), d = 0.005 * u * u * (3 - 2 * u) / L;
+    p.setXYZ(i, p.getX(i) + s[0] * d, p.getY(i) + s[1] * d, p.getZ(i) + s[2] * d);
+  }
   const a = new THREE.Color(BOOT_SOLE), b = new THREE.Color(BOOT_C), c = new THREE.Color(), C = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) { const k = Math.min(1, Math.max(0, (p.getY(i) - y0 - 0.022) / 0.008)); c.copy(a).lerp(b, k); C.set([c.r, c.g, c.b], i * 3); }
+  for (let i = 0; i < p.count; i++) { const k = Math.min(1, Math.max(0, (p.getY(i) - y0 - 0.053) / 0.005)); c.copy(a).lerp(b, k); C.set([c.r, c.g, c.b], i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return (T.bootGeo = g);
 }
 // 已經在場上的人換場地（自訂房間房主換到雪地／換走）：聖誕帽要重新收頭髮，整個人照同一套外觀重做一次（只有換場地那一下）
@@ -840,8 +872,11 @@ function gearPrep(T) {
   T.ankle = shell(A - span * 0.06, A + span * 0.17, span * 0.04);
   { // 12-21 雪靴：靴筒從鞋子裡一路到小腿 4 成高、越上面越張開；靴口一圈毛，每一點推出去的距離用位置算雜訊 → 毛毛凹凸
     const top = A + span * 0.4, fz = (i) => { const x = pos[i * 3] * 420, y = pos[i * 3 + 1] * 520, z = pos[i * 3 + 2] * 460, h = Math.sin(x * 1.7 + z * 2.3) * Math.sin(y * 1.9 + x) * Math.sin(z * 2.9 - y * 1.3); return h; };
-    T.boot = shell(A - span * 0.3, top, (i) => span * (0.042 + 0.03 * Math.max(0, Math.min(1, (pos[i * 3 + 1] - A) / (top - A))) ** 1.5));
-    T.bootFur = shell(top - span * 0.07, top + span * 0.085, (i) => span * (0.09 + 0.04 * fz(i)));
+    // 12-22 使用者「鞋子沒做好」：靴口以前是腿的網格往外推的一圈直筒（上下邊切平像紙、腿的網格太粗做不出圓的、毛的雜訊太深 → 靴筒從裡面戳出來一塊咖啡色）
+    //   → 靴口改成另外做的一圈圓滾滾毛邊（bootCuff），壓在靴筒上緣外面
+    const cl = (x) => Math.max(0, Math.min(1, x));
+    T.boot = shell(A - span * 0.3, top, (i) => span * (0.05 + 0.016 * cl((pos[i * 3 + 1] - A) / (top - A)) ** 1.5));
+    T.bootFur = bootCuff(pos, n, bn, si, sw, top, span, side, legW);
   }   // 12-15 護踝：套在襪子外面
   // 12-15 手臂配件（袖套、護肘、手指膠帶）：手臂在模型原本的姿勢是彎的，改用「從手肘量起、沿著手臂的距離」切（往肩膀是負的、往手腕是正的）
   const cen = (f) => { const c = V(0, 0, 0); let k = 0; for (let i = 0; i < n; i++) if (f(i)) { c.x += pos[i * 3]; c.y += pos[i * 3 + 1]; c.z += pos[i * 3 + 2]; k++; } return k ? c.multiplyScalar(1 / k) : null; };
@@ -1165,7 +1200,7 @@ async function attachHead(R, L) {
   const hat = headAcc(L, Df, gf);
   if (hat) for (const g of groups.values()) { await realBreath(); hairUnderHat(g, gf, hat, Hf.url); }
   await realBreath(); if (R.dead) return;
-  hairSwayInit(R, [...groups.values()].map(g => ({ g, box: g.userData.box })), tailS);   // 甩動（12-13）：戴帽子改完形狀之後才算
+  hairSwayInit(R, [...groups.values()].map(g => ({ g, box: g.userData.box })), tailS, gf.userData.santa);   // 甩動（12-13）：戴帽子改完形狀之後才算；聖誕帽尾巴也一起甩（12-22）
   for (const g of groups.values()) patchLit(g);
   if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300);   // 遊戲只在有變化時重畫：頭比較晚載完，叫它畫一次
 }
@@ -1265,7 +1300,7 @@ function headAcc(L, Df, gf) {
     const br = new THREE.Mesh(new THREE.TorusGeometry(Math.max(r * 0.2, eyeD / 2 - r * sx), th * 0.8, 6, 16, Math.PI), frameM); br.position.set((Le.x + Re.x) / 2, ey + r * 0.1, z); g.add(br);
     g.traverse(o => { o.frustumCulled = false; }); gf.add(g);
   }
-  if (eq.phones) addPhones(gf, Df, eyeD, ey, eq.phones - 1, !!eq.hat || WINTER);   // 戴帽子的話頭帶跨在帽子外面
+  if (eq.phones && !WINTER) addPhones(gf, Df, eyeD, ey, eq.phones - 1, !!eq.hat);   // 戴帽子的話頭帶跨在帽子外面；雪地戴聖誕帽就不戴耳機（12-22 使用者「耳機穿模了」：聖誕帽又大又尖，頭帶、耳罩都插進帽子裡；裝備本來就是耳機、帽子只能戴一樣）
   if (WINTER) return addSanta(gf, Df);   // 雪地：聖誕帽（取代自己的帽子）
   if (eq.hat) return addHat(gf, Df, eq.hat === 1 ? 0x1C1C20 : 0xF2F2F0);   // 帽子的形狀給 hairUnderHat 用
 }
@@ -1377,22 +1412,32 @@ function santaGeos() {
   const P = (t) => new THREE.Vector3(0.16 * t ** 3, 0.12 + 3.1 * t - 2.35 * t * t, 1.3 * t ** 2.6), rad0 = (t) => 1.04 * (1 - t) ** 0.95 + 0.045, crownR = (y) => (y <= 0 ? 1 : y >= 1 ? 0 : (1 - y ** HAT_P) ** (1 / HAT_P)), rad = (t) => { const q = P(t), cr = t < 0.5 ? crownR(q.y) : 0; return Math.max(rad0(t), cr > 0 ? cr * 1.08 + q.z : 0); };   // 只看往上那一段（垂下來的尖端高度又回到 1 以下，不能也撐大）   // 下半段至少比一般帽冠大一圈（頭髮收到帽冠裡面，不會從聖誕帽前面穿出來）
   const Tn = new THREE.Vector3(), Nn = new THREE.Vector3(), Bn = new THREE.Vector3(), ref = new THREE.Vector3(1, 0, 0);
   for (let j = 0; j <= M; j++) {
-    const t = j / M; Tn.copy(P(Math.min(1, t + 0.01))).sub(P(Math.max(0, t - 0.01))).normalize(); Nn.crossVectors(ref, Tn).normalize(); Bn.crossVectors(Tn, Nn);
+    // 12-22 帽子後面露出一塊頭髮：每一圈原本都垂直帽子中線，中線往後彎的地方那幾圈變成直立的，切過後腦時比頭還小（最多凹進去 0.3）。
+    //   改成往上那段的圈保持水平（半徑本來就照水平切面算），到帽頂附近（0.45～0.72）才慢慢轉成垂直中線 → 整個帽冠都包得住
+    const t = j / M, w = sstep(0.45, 0.72, t); Tn.copy(P(Math.min(1, t + 0.01))).sub(P(Math.max(0, t - 0.01))).normalize().multiplyScalar(w); Tn.y += 1 - w; Tn.normalize(); Nn.crossVectors(ref, Tn).normalize(); Bn.crossVectors(Tn, Nn);
     const c = P(t), r = rad(t) * (1 + 0.025 * Math.sin(t * 19));   // 布的皺摺：半徑沿著帽子微微起伏
     for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, w = r * (1 + 0.02 * Math.sin(a * 5 + t * 7)); pos.push(c.x + (Nn.x * Math.cos(a) + Bn.x * Math.sin(a)) * w, c.y + (Nn.y * Math.cos(a) + Bn.y * Math.sin(a)) * w, c.z + (Nn.z * Math.cos(a) + Bn.z * Math.sin(a)) * w); }
   }
   for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }   // 面朝外（描邊只畫背面，面反了描邊會整片蓋住帽子）
   const cone = new THREE.BufferGeometry(); cone.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cone.setIndex(ix); cone.computeVertexNormals();
+  // 12-22 使用者「帽子尾巴不會甩」：垂下來那段交給頭髮甩動（hair-sway.js），每一圈甩多少：帽頂以下不動、越往尖端越多
+  const hw = new Float32Array((M + 1) * (N + 1)); for (let j = 0; j <= M; j++) hw.fill(Math.min(1, Math.max(0, (j / M - 0.4) / 0.6)) ** 1.4, j * (N + 1), (j + 1) * (N + 1));
+  cone.setAttribute('hw', new THREE.BufferAttribute(hw, 1));
   const fluff = (g, amt, f) => { const q = g.attributes.position, nn = g.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); const h = Math.sin(v.x * f * 1.7 + v.z * f) * Math.sin(v.y * f * 2.1 + v.x * f * 0.7) * Math.sin(v.z * f * 1.3 - v.y * f); q.setXYZ(i, v.x + nn.getX(i) * amt * h, v.y + nn.getY(i) * amt * h, v.z + nn.getZ(i) * amt * h); } g.computeVertexNormals(); return g; };
   const band = fluff(new THREE.TorusGeometry(1.05, 0.2, 14, 64).rotateX(Math.PI / 2).translate(0, 0.02, 0), 0.07, 9);
   const end = P(1), ball = fluff(new THREE.IcosahedronGeometry(0.26, 3).translate(end.x, end.y - 0.06, end.z + 0.04), 0.06, 14);
-  return (SANTA = { cone, band, ball });
+  ball.setAttribute('hw', new THREE.BufferAttribute(new Float32Array(ball.attributes.position.count).fill(1), 1));
+  const piv = P(0.45), dir = end.clone().sub(P(0.62)); dir.x = 0;   // 甩動的綁點（帽頂那一彎）、垂下來的方向（左右對稱）
+  return (SANTA = { cone, band, ball, piv, dir });
 }
 function addSanta(g, D) {
-  const S = santaGeos(), hat = hatShape(D), m4 = new THREE.Matrix4().compose(hat.c, new THREE.Quaternion(), hat.s);
+  const S = santaGeos(), hat = hatShape(D), m4 = new THREE.Matrix4().compose(hat.c, new THREE.Quaternion(), hat.s), sw = [];
   for (const [geo, col, ow] of [[S.cone, SANTA_C, 0.0014], [S.band, SANTA_FUR, 0.0012], [S.ball, SANTA_FUR, 0.0012]]) {
-    const m = new THREE.Mesh(geo.clone().applyMatrix4(m4), accM(col)); m.geometry.computeVertexNormals(); m.castShadow = true; m.frustumCulled = false; m.userData.still = 1; m.userData.hat = 'crown'; g.add(m); makeOutline(m, ow);
+    const moves = geo !== S.band, m = new THREE.Mesh(geo.clone().applyMatrix4(m4), moves ? toon({ color: col }) : accM(col));   // 會甩的各自一份材質（甩多少是每個人自己的）
+    m.geometry.computeVertexNormals(); m.castShadow = true; m.frustumCulled = false; m.userData.still = 1; m.userData.hat = 'crown'; g.add(m); makeOutline(m, ow).userData.olw = ow;
+    if (moves) sw.push(m);
   }
+  g.userData.santa = { g, kind: 'santa', pivot: S.piv.clone().multiply(hat.s).add(hat.c), dir: S.dir.clone().multiply(hat.s), meshes: sw };
   return hat;
 }
 // ⚠ 這裡的座標是一般陣列（[...]），不可以丟進 three.js 的 fromArray／toArray：V8 看過這種陣列後，會把全頁的矩陣（elements）都換成慢的格式，
