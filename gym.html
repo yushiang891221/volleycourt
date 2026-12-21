@@ -17386,7 +17386,22 @@ function hlOnPoint(win, why, by, kind) {
   if (by === undefined) { if (!/落地得分/.test(why || '')) return; by = null; }
   else if (!by) return;
   clearTimeout(HL.pendT); hlHold();
-  HL.pendT = setTimeout(() => { try { if (!hlCut(by, kind)) hlFree(); } catch (e) { console.error('[得分精華] 剪片段失敗', e); hlAbort(); } }, HL_POST * 1000);   // 先在現場看球落地，順便把落地後的畫面錄進來
+  /* 12-22 使用者「精華回放球還是沒放到落地」：以前一律收到得分後 0.9 秒就剪。連線比賽畫面上的球比伺服器晚（網路＋平滑緩衝），
+     有時候得分訊息到了、畫面上的球還在空中，0.9 秒後剪 → 錄到的最後一格球還沒落地。
+     現在：至少等 0.9 秒，而且要等錄到的球真的碰到地板（高度 ≤ 球半徑＋6 cm）後再錄 HL_LAND_AFTER 秒；最多等 HL_WAIT_MAX 秒（伺服器等精華約 9 秒，夠） */
+  const t0 = performance.now(), ptT = HL.buf.length ? HL.buf[HL.buf.length - 1].t : t0 / 1000;
+  const go = () => {
+    const el = (performance.now() - t0) / 1000, last = HL.buf.length ? HL.buf[HL.buf.length - 1].t : 0, land = hlLandT(ptT - 1.2);
+    if (el < HL_WAIT_MAX && (el < HL_POST || land == null || last < land + HL_LAND_AFTER)) { HL.pendT = setTimeout(go, 100); return; }
+    try { if (!hlCut(by, kind)) hlFree(); } catch (e) { console.error('[得分精華] 剪片段失敗', e); hlAbort(); }
+  };
+  HL.pendT = setTimeout(go, HL_POST * 1000);   // 先在現場看球落地，順便把落地後的畫面錄進來
+}
+const HL_WAIT_MAX = 2.4, HL_LAND_AFTER = 0.6;
+// 錄影裡 from 秒之後，第一次有球（不是拿在手上的）碰到地板的時間；沒有＝null
+function hlLandT(from) {
+  for (const f of HL.buf) { if (f.t < from) continue; if (f.b.some((r) => !r[4] && r[2] <= 0.165)) return f.t; }
+  return null;
 }
 function hlCut(by, kind) {   // 回傳 true＝開始播重播
   if (!HL.buf.length || RP.on || HL.tr || !VM.on) return false;
@@ -17671,10 +17686,13 @@ function hlNearBall(p) { let m = null, md = Infinity; for (const q of RP.ballsM.
 function hlPovCam(s, av) {
   const P = s.plan, nk = av.real && av.real.B && (av.real.B.neck_01 || av.real.B.head);   /* 12-18 使用者「精華回放看第一人稱那一段沒有看到手」：以前整個人藏起來（手也不見）→ 跟比賽第一人稱一樣只把脖子連頭縮到看不見，手、身體照畫 */
   if (nk) nk.scale.setScalar(0.001); else av.g.visible = false;   // 舊公仔沒有骨頭：照舊整個藏
-  const eye = av.g.position.clone().setY(1.62 + av.body.position.y).addScaledVector(P.fwd, 0.15), m = hlNearBall(eye);
-  const ahead = eye.clone().addScaledVector(P.fwd, 7).setY(0.6), tgt = m ? m.position.clone().lerp(ahead, 0.45) : ahead;   // 一半看球、一半看對面場地（只看球會整個畫面都是天花板）
+  /* 12-22 使用者「第一人稱那段都會穿模 基本上都在看人的身體裡面 要把視角拉到正常的第一人稱視角」：以前眼睛＝腳下往上 1.62 m、往擊球那一刻的方向 0.15 m，
+     人一彎腰（接球、撲救）、往前傾（扣球）或轉身，身體就跑到鏡頭前面 → 改成跟著脖子骨頭（頭縮掉之前的位置）：脖子往上 11 cm、往身體現在面向的方向 10 cm＝眼睛 */
+  const yaw = av.g.rotation.y, face = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), neckB = av.real && av.real.B && av.real.B.neck_01;
+  const eye = neckB ? neckB.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.11, 0)).addScaledVector(face, 0.1) : av.g.position.clone().setY(1.62 + av.body.position.y).addScaledVector(P.fwd, 0.15), m = hlNearBall(eye);
+  const ahead = eye.clone().addScaledVector(neckB ? face : P.fwd, 7).setY(0.6), tgt = m ? m.position.clone().lerp(ahead, 0.45) : ahead;   // 一半看球、一半看對面場地（只看球會整個畫面都是天花板）
   if (RP.followJump || !RP.hlLook) { RP.hlLook = tgt; RP.followJump = false; } else RP.hlLook.lerp(tgt, 0.3);
-  camera.position.copy(eye); camera.lookAt(RP.hlLook); camera.fov = 78;
+  camera.position.copy(eye); camera.lookAt(RP.hlLook); camera.fov = 78; if (camera.near !== 0.05) { camera.near = 0.05; camera.updateProjectionMatrix(); }   // 跟比賽中第一人稱一樣近（手在眼前不會被切掉）
 }
 function hlCamera() {
   const s = hlSeg(); if (!s) return;
