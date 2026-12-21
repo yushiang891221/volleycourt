@@ -296,6 +296,18 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
     await assert.rejects(edit(c.id, { min_lv: 30 }), /level locked/, '有人報名就不能改等級');
     assert.equal((await edit(c.id, { trophy: 'ball' })).trophy, 'ball', '獎盃有人報名也能改');
   }
+  { // 066 測試帳號有人報名後也能改參加等級（一般主辦照 065 鎖住）
+    for (let k = 0; k < 2; k++) await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/066_cup_tester_level.sql'), 'utf8'));   // 可以重貼
+    const T6 = await db.player('測試員六', { exp: 0, coins: 0 }), hi6 = await db.player('高等阿六', { exp: 999999, coins: 0 });
+    await db.query('insert into public.cup_testers(user_id) values ($1)', [T6]);
+    const edit = (id, p) => db.as(T6, 'select public.cup_edit($1, $2::jsonb) as v', [id, JSON.stringify(p)]).then((r) => r[0].v);
+    const c = (await db.as(T6, 'select public.cup_host($1::jsonb) as v', [JSON.stringify({ name: '可改等級盃', starts_at: inMin(60), co: [], min_lv: 10 })]))[0].v;
+    await db.as(hi6, 'select public.cup_join($1, 0)', [c.id]);
+    assert.equal((await edit(c.id, { min_lv: 30 })).min_lv, 30, '測試帳號有人報名也能改等級');
+    await assert.rejects(edit(c.id, { fee: 50 }), /fee locked/, '報名費照樣鎖');
+    const sql = fs.readFileSync(path.join(__dirname, '../supabase/066_cup_tester_level.sql'), 'utf8');
+    assert.ok(/not tester and exists \(select 1 from public\.cup_entries/.test(sql), '一般主辦還是鎖等級');
+  }
 
   console.log('PASS 辦比賽資料表：開賽、加入／換隊／一隊 6 人、報到時間、賽程表、結果只記一次、冠軍稱號＋獎盃、只有伺服器能寫、三位主辦、開辦費、報名費、退費、分錢');
 })().catch((e) => { console.error(e); process.exit(1); });
