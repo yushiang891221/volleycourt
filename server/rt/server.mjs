@@ -48,6 +48,18 @@ const rooms = new Map();   // 房號 → Set(ws)
 const rankedRooms = new Map();
 setInterval(() => { const t = Date.now(); for (const [k, r] of rankedRooms) if (t - r.at > 3 * 3600000) rankedRooms.delete(k); }, 600000).unref();
 const hosts = new Map();
+/* 12-22 使用者「6vs6真人 會稍微有點卡」→ 整台伺服器忙不忙：每 50 毫秒看一次「該到的時間晚了多久」（整台卡住時每場比賽都會一起慢）。
+   有比賽在跑時每 5 分鐘寫一行到台北紀錄：同時幾場（其中幾場 6v6）、最晚幾毫秒、晚超過 20／50／100 毫秒各幾次、這 5 分鐘 CPU 用了幾 %（含背景電腦天梯）。只記數字，不送任何訊息 */
+const LAG = { at: performance.now(), max: 0, l20: 0, l50: 0, l100: 0, cpu: process.cpuUsage(), t0: Date.now() };
+setInterval(() => {
+  const now = performance.now(), late = now - LAG.at - 50; LAG.at = now;
+  if (late > LAG.max) LAG.max = late; if (late > 20) LAG.l20++; if (late > 50) LAG.l50++; if (late > 100) LAG.l100++;
+}, 50).unref();
+setInterval(() => {
+  const run = [...hosts.values()].filter(h => h.running), cpu = process.cpuUsage(LAG.cpu), ms = Date.now() - LAG.t0;
+  if (run.length) console.log('[效能]', JSON.stringify({ matches: run.length, six: run.filter(h => h.g?.VM?.six).length, max: Math.round(LAG.max), l20: LAG.l20, l50: LAG.l50, l100: LAG.l100, cpu: Math.round((cpu.user + cpu.system) / 10 / ms) }));
+  Object.assign(LAG, { max: 0, l20: 0, l50: 0, l100: 0, cpu: process.cpuUsage(), t0: Date.now() });
+}, 300e3).unref();
 // AI 天梯（2026-12-02）：有比賽在打就不在背景模擬
 const ladder = createBotLadder({ busy: () => hosts.size > 0 }); ladder.start();   // 房號 → MatchHost（B5：伺服器當房主，網頁加 &srv=1 才會用到）
 // 12-05 資安：玩家送來的名字、顏色、稱號先清乾淨再轉給別人（網頁也會再檢查一次）：顏色只收 #RRGGBB，文字去掉控制字元與 < >、限長度

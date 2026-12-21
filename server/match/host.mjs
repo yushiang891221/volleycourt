@@ -78,12 +78,13 @@ export class MatchHost {
     // 真人暱稱（房主開賽時給的）：播報（例如「發球超過 8 秒（小明）」）、結算才不會寫「球友」
     const names = d.names && typeof d.names === 'object' ? d.names : {};
     for (const id of seats.flat()) if (id && typeof names[id] === 'string' && names[id].trim()) { const n = names[id].trim().slice(0, 24); g.VM.names[id] = n; if (g.VM.startData?.names) g.VM.startData.names[id] = n; }
-    this.last = performance.now();
+    this.last = performance.now(); this.perf = null;
     clearInterval(this.timer); this.timer = setInterval(() => this.tick(), TICK);
     this.log('match start', JSON.stringify({ six: !!d.six, seats }));
   }
   tick() {
     const now = performance.now(); let dt = (now - this.last) / 1000; this.last = now;
+    this.tickPerf(now, dt);
     dt = Math.min(0.05, Math.max(0, dt));
     if (this.frameAcks && this.g.VM.on && this.g.VM.phase !== 'over') {
       let missing = [...this.frameAcks].filter(([, at]) => now - at > 3000).map(([id]) => id);
@@ -108,12 +109,27 @@ export class MatchHost {
       }
     }
     if (this.itStat) this.itTrack();
+    const t0 = performance.now();
     try { this.g.hostStep(dt); } catch (e) { this.log('match error', e && e.stack || e); this.stop(); this.publish('srv-fail', { why: String(e && e.message || e).slice(0, 200) }); }   // 比賽途中出錯：叫大家改回房主電腦裁判
     if (this.g.VM.phase === 'over' || !this.g.VM.on) {
       // 2026-11-20：每一格是先送狀態、再更新比賽，打完那一格的「結束」以前沒送出去就停了 → 網頁以為伺服器斷線、房主電腦在背景自動開一局。停之前強制送最後一次
       try { const g = this.g; g.NET.forceSt = true; if (g.VM.wire) g.VM.wire.dirty = true; g.netTick(0, performance.now()); if (g.vmWireTick) g.vmWireTick(); } catch (e) { this.log('final state error', e && e.message); }
       this.stop();
     }
+    this.tickPerf(null, 0, performance.now() - t0);
+  }
+  /* 12-22 使用者「6vs6真人 會稍微有點卡」→ 量伺服器每格：算一格花幾毫秒（cost）、兩格之間隔多久（gap，正常 16.7 ms，整台忙時會拉長）。
+     只記數字，比賽結束寫一行到台北紀錄（tick perf），不多送任何訊息；以後卡頓可以分出是伺服器慢還是玩家網路 */
+  tickPerf(now, dt, cost) {
+    const P = this.perf || (this.perf = { n: 0, sum: 0, max: 0, c10: 0, c30: 0, gapMax: 0, g50: 0, g100: 0 });
+    if (now != null) { const gap = dt * 1000; if (P.n) { P.gapMax = Math.max(P.gapMax, gap); if (gap > 50) P.g50++; if (gap > 100) P.g100++; } return; }
+    P.n++; P.sum += cost; P.max = Math.max(P.max, cost); if (cost > 10) P.c10++; if (cost > 30) P.c30++;
+  }
+  perfFlush() {
+    const P = this.perf; this.perf = null;
+    if (!P || P.n < 60) return;
+    const six = !!this.g.VM.six, real = [...(this.g.VM.team?.[0] || []), ...(this.g.VM.team?.[1] || [])].filter(id => id && !this.g.VM.ai.has(id)).length;
+    this.log('tick perf', JSON.stringify({ six, real, n: P.n, avg: +(P.sum / P.n).toFixed(2), max: Math.round(P.max), c10: P.c10, c30: P.c30, gapMax: Math.round(P.gapMax), g50: P.g50, g100: P.g100 }));
   }
   // 房裡的人送來的訊息（擊球請求、位置、量延遲…）
   receive(t, d, from) {
@@ -259,7 +275,7 @@ export class MatchHost {
     return d;
   }
   get running() { return !!this.timer; }
-  stop() { clearInterval(this.timer); this.timer = null; this.itFlush(); }
+  stop() { clearInterval(this.timer); this.timer = null; this.itFlush(); this.perfFlush(); }
   // 道具統計：used＝用了幾次（ai＝其中電腦用的）、hit＝打中（水球噴到、香蕉滑倒、縮小、護盾擋掉）、won／lost＝用的那一球自己隊得分／失分
   itNote(d, from) {
     const S = this.itStat; if (!S || S.done || !d || typeof d.k !== 'string') return; const VM = this.g.VM;
