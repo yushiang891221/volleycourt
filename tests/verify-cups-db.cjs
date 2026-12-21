@@ -319,8 +319,8 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
     assert.equal((await db.as(T7, 'select public.cup_edit($1, $2::jsonb) as v', [c.id, JSON.stringify({ min_lv: 1 })]))[0].v.min_lv, 1, '可以改成不限等級');
     await db.as(lv3, 'select public.cup_join($1, 0)', [c.id]);   // 0 經驗的新手也能報 1 等的比賽
   }
-  { // 068 比賽說明（選填、200 字內、擋髒話；改設定沒送就不動）
-    for (let k = 0; k < 2; k++) await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/068_cup_about.sql'), 'utf8'));   // 可以重貼
+  { // 069 比賽說明（選填、200 字內、擋髒話；改設定沒送就不動）
+    for (let k = 0; k < 2; k++) await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/069_cup_about.sql'), 'utf8'));   // 可以重貼
     const T8 = await db.player('測試員八', { exp: 0, coins: 0 });
     await db.query('insert into public.cup_testers(user_id) values ($1)', [T8]);
     const host = (p) => db.as(T8, 'select public.cup_host($1::jsonb) as v', [JSON.stringify(p)]).then((r) => r[0].v);

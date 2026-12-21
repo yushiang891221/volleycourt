@@ -1,4 +1,4 @@
--- 068 辦比賽：比賽說明（12-21 使用者「加一個舉辦項目說明(例如可以說這個比賽是為了什麼目的之類)」）
+-- 069 辦比賽：比賽說明（12-21 使用者「加一個舉辦項目說明(例如可以說這個比賽是為了什麼目的之類)」）
 --   cups 多一欄 about（選填、200 字內、擋髒話）；cup_host（照 067）、cup_edit（照 067）收 about；cup_card（照 065）回傳 about。
 --   在 Supabase → SQL Editor 貼上整段執行一次（可重複執行）。要先執行過 067。
 begin;
@@ -40,7 +40,7 @@ begin
   if lv not between 1 and 100 then raise exception 'bad level'; end if;   -- 065：主辦選參加的最低等級（067：1～100）
   if tr not in ('cup', 'ball') then raise exception 'bad trophy'; end if;   -- 065：獎盃 cup 大獎盃／ball 金色排球
   if public.vb_bad_name(nm) or public.vb_bad_name(tt) or public.vb_emoji_name(nm) or public.vb_emoji_name(tt) then raise exception 'bad words'; end if;
-  if char_length(ab) > 200 then raise exception 'bad about'; end if;   -- 068：比賽說明（選填，200 字內）
+  if char_length(ab) > 200 then raise exception 'bad about'; end if;   -- 069：比賽說明（選填，200 字內）
   if public.vb_bad_name(ab) then raise exception 'bad words'; end if;
   if st is null or st < now() + (case when tester then interval '6 minutes' else interval '15 minutes' end) or st > now() + interval '7 days' then raise exception 'bad start'; end if;
   if not tester and exists (select 1 from public.cup_hosts h join public.cups x on x.id = h.cup_id where h.user_id = uid and x.status in ('draft', 'open', 'drawn', 'playing')) then raise exception 'already hosting'; end if;
@@ -79,7 +79,7 @@ begin
   tt := case when p ? 'title' then coalesce(nullif(btrim(p->>'title'), ''), nm || '冠軍') else c.title end;
   if char_length(nm) not between 1 and 20 or char_length(tt) > 12 then raise exception 'bad name'; end if;
   if public.vb_bad_name(nm) or public.vb_bad_name(tt) or public.vb_emoji_name(nm) or public.vb_emoji_name(tt) then raise exception 'bad words'; end if;
-  ab := case when p ? 'about' then btrim(coalesce(p->>'about', '')) else c.about end;   -- 068：比賽說明（沒送就不動）
+  ab := case when p ? 'about' then btrim(coalesce(p->>'about', '')) else c.about end;   -- 069：比賽說明（沒送就不動）
   if char_length(ab) > 200 then raise exception 'bad about'; end if;
   if public.vb_bad_name(ab) then raise exception 'bad words'; end if;
   st := coalesce((p->>'starts_at')::timestamptz, c.starts_at);
