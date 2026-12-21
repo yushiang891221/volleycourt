@@ -215,15 +215,15 @@ html body :is(#system-mail, #about-game, #lobby-news, #feedback-panel, #equip-pa
   background:radial-gradient(rgba(255,244,223,.07) 1.3px, transparent 1.7px) 0 0 / 11px 11px, linear-gradient(100deg, rgba(11,27,58,.97), rgba(11,27,58,.9)) !important; }
 html body :is(#system-mail, #about-game, #lobby-news, #feedback-panel, #equip-panel, #team-hub, #cup-panel)::backdrop { background:linear-gradient(90deg, rgba(5,10,20,.5), rgba(5,10,20,.1)) !important; backdrop-filter:none !important; }
 html:not(.m-touch) body :is(#system-mail, #about-game, #lobby-news, #feedback-panel, #equip-panel, #team-hub, #cup-panel) {
-  position:fixed !important; inset:0 auto 0 0 !important; margin:0 !important; height:100dvh !important; max-height:none !important; box-sizing:border-box !important; transform:none !important;
+  position:fixed !important; inset:0 auto 0 0 !important; margin:0 !important; height:calc(100dvh / var(--z, 1)) !important; max-height:none !important; box-sizing:border-box !important; transform:none !important;
   padding:26px 96px 22px 44px !important; clip-path:polygon(0 0, 100% 0, calc(100% - 52px) 100%, 0 100%); }
 html:not(.m-touch) body :is(#system-mail, #about-game, #lobby-news, #feedback-panel, #equip-panel, #team-hub, #cup-panel)[open] { animation:poUniIn .22s ease-out; }
 @keyframes poUniIn { from { transform:translateX(-48px); opacity:0; } }
-html:not(.m-touch) body #system-mail { width:min(1180px, 86vw) !important; }
-html:not(.m-touch) body #about-game { width:min(1280px, 90vw) !important; }
-html:not(.m-touch) body #lobby-news { width:min(1180px, 86vw) !important; }
-html:not(.m-touch) body #feedback-panel { width:min(900px, 64vw) !important; overflow-y:auto !important; }
-html:not(.m-touch) body :is(#equip-panel, #team-hub, #cup-panel) { width:min(1640px, 97vw) !important; padding-right:80px !important; }
+html:not(.m-touch) body #system-mail { width:min(1180px, calc(86vw / var(--z, 1))) !important; }
+html:not(.m-touch) body #about-game { width:min(1280px, calc(90vw / var(--z, 1))) !important; }
+html:not(.m-touch) body #lobby-news { width:min(1180px, calc(86vw / var(--z, 1))) !important; }
+html:not(.m-touch) body #feedback-panel { width:min(900px, calc(64vw / var(--z, 1))) !important; overflow-y:auto !important; }
+html:not(.m-touch) body :is(#equip-panel, #team-hub, #cup-panel) { width:min(1640px, calc(97vw / var(--z, 1))) !important; padding-right:80px !important; }
 /* 標題列：拿掉色帶，大標題 */
 html body :is(#system-mail .sm-top, #about-game .ag-top, #equip-panel .eqx-top, #team-hub .th-top, #cup-panel > header) { background:none !important; border:0 !important; box-shadow:none !important; padding:0 0 14px !important; margin:0 !important; display:flex; align-items:center; gap:16px; }
 html body :is(#system-mail .sm-top, #about-game .ag-top) > span:first-child, html body #lobby-news-title > span:first-child { display:none !important; }
@@ -232,6 +232,7 @@ html body :is(#system-mail-title, #about-game-title, #lobby-news-title, #feedbac
 html body #lobby-news-title { margin:0 0 16px !important; display:block; }
 html body #feedback-panel .eyebrow { display:inline-block; padding:3px 13px !important; background:var(--teal) !important; color:var(--cream) !important; font:400 13px/1.25 Anton, sans-serif !important; letter-spacing:.14em !important; border:0 !important; border-radius:0 !important; }
 html body #feedback-title { margin:8px 0 14px !important; }
+@media (max-height: 700px) { html:not(.m-touch) body #feedback-panel { padding-top:14px !important; padding-bottom:10px !important; } html:not(.m-touch) body #feedback-title { font-size:36px !important; margin:4px 0 8px !important; } }   /* 12-21 矮螢幕（1366×657）送出鍵被切到 */
 /* 關閉、返回 */
 html body :is(.sm-close, .ag-close, .cup-x, .eqx-back, .th-back, .cup-back) { width:54px !important; height:46px !important; min-width:0 !important; padding:0 !important; display:grid !important; place-items:center; border:0 !important; border-radius:0 !important; box-shadow:none !important; background:rgba(16,23,35,.82) !important; color:var(--cream) !important; font:700 24px/1 sans-serif !important; cursor:pointer; }
 html body :is(.sm-close, .ag-close, .cup-x) { margin-left:auto !important; }
