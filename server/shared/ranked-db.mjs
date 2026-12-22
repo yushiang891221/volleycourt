@@ -76,6 +76,24 @@ export async function giveLike(match, giver, receiver) {
   if (!SERVICE || !UUID.test(giver || '') || !UUID.test(receiver || '')) return null;
   return rpc('like_give', { p_match: match, p_giver: giver, p_receiver: receiver }, SERVICE);
 }
+// 12-22 使用者「讚是每個模式都可以按但是 一天只能對一個人按一次」「對同一個人只能按一次」：資料庫 like_give_day（帳號經濟做）判斷今天讚過沒
+//   回 { ok, likes }：ok=false＝今天已經讚過這個人；null＝失敗（伺服器就不回網頁，網頁 6 秒後叫他再按）
+//   資料庫還沒建 like_give_day 時退回舊的 like_give（同一場同一人一次），台北先換也不會壞；5 秒沒回當失敗
+let likeDayMissing = 0;
+export async function giveLikeDay(match, giver, receiver) {
+  if (!SERVICE || !UUID.test(giver || '') || !UUID.test(receiver || '') || giver === receiver) return null;
+  const call = async () => {
+    if (Date.now() - likeDayMissing > 10 * 60e3) {
+      try {
+        const rows = await rpc('like_give_day', { p_match: match, p_giver: giver, p_receiver: receiver }, SERVICE), r = Array.isArray(rows) ? rows[0] : rows;
+        return r && typeof r.ok === 'boolean' ? { ok: r.ok, likes: Number(r.likes) } : null;
+      } catch (e) { if (!/PGRST202|like_give_day 404|Could not find the function/.test(e.message)) throw e; likeDayMissing = Date.now(); }   // 函式還沒建：10 分鐘內都用舊的
+    }
+    const n = await giveLike(match, giver, receiver);
+    return Number.isFinite(n) ? { ok: true, likes: n } : null;
+  };
+  return Promise.race([call(), new Promise(res => { const t = setTimeout(() => res(null), 5000); t.unref?.(); })]);
+}
 export async function likesOf(players) {
   const out = new Map(), ids = players.filter(p => UUID.test(p || ''));
   if (!SERVICE || !ids.length) return out;

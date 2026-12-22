@@ -11,7 +11,7 @@ import { MatchHost, HOST_ID } from '../match/host.mjs';
 import { createParties } from '../shared/party.mjs';
 import { createRanked, planFor, rookieFor, mateLevelFor, aiRatingFor, aiLevelFor, botSeats, easyFoes, lossRunAfter } from '../shared/matchmaker.mjs';
 import { settleRanked } from '../shared/ranked-result.mjs';
-import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite, giveLike, likesOf, cupRpc, saveMatchBoard } from '../shared/ranked-db.mjs';
+import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite, giveLikeDay, likesOf, cupRpc, saveMatchBoard } from '../shared/ranked-db.mjs';
 import { createCups, NO_SHOW as CUP_WAIT, letter } from '../shared/cup.mjs';   // CUP_WAIT：盃賽比賽房等所有人最多 10 分鐘
 import { createCupWait, WATCH_MAX, WATCH_ID } from '../shared/cup-watch.mjs';   // 12-18 盃賽等候室＋觀眾
 import { recordFor, boardFor } from '../shared/match-record.mjs';
@@ -199,7 +199,7 @@ function roomJoin(ws, name, id, player, b = false) {
       }
       if (m.t === 'team-again') { againVote(name, set, ws, m.d); return; }   // 積分賽打完：跟隊友繼續／離開隊伍
       if (m.t === 'rk-quit') { rankedQuit(name, me); return; }   // 積分賽主動按「回大廳」＝棄權
-      if (m.t === 'like') { rankedLike(name, set, me, m.d); return; }
+      if (m.t === 'like') { rankedLike(name, set, ws, m.d); return; }
       if (m.t === 'chat' && rankedRooms.has(name)) { rankedTeamChat(name, set, ws, me, m.d); return; }   // 12-16 積分賽聊天只給隊友   // 12-16 積分賽打完點讚（只收不轉送）
       if (hosts.get(name)?.running && hosts.get(name).subbed?.has(me.id) && m.t !== 'room-match-sync') return;   /* 要比賽資料＝連回來了：交給 host.receive 換回本人 */   // 已經由電腦接手：他的位置、動作不再轉給別人（別人畫面上是電腦）
       if (m.t === 'st' && set.size >= ST_BATCH_MIN) relaySt(set, ws, cleanPeer(m.d));
@@ -397,23 +397,42 @@ function rankedStuckCheck(t = Date.now(), alert = (msg, info) => console.error(m
 }
 setInterval(() => { try { rankedStuckCheck(); } catch (e) { console.warn('[積分] 沒開打檢查失敗', e && e.message); } }, 30e3).unref();
 
-// 12-16 使用者「結束後可以幫隊友或對手點讚、累積讚數看人氣」：只有積分賽、打完以後；同一場對同一個人一次、不能點自己、電腦不能點
-//   先告訴房間裡大家（按鈕馬上變「已讚」、被點的人看到誰點他），再寫 Supabase（048）；寫好更新他在大廳的讚數（名條）
-function rankedLike(name, set, me, d) {
-  const rk = rankedRooms.get(name), to = d && typeof d.to === 'string' ? d.to.slice(0, 40) : '';
-  if (!rk || !rk.result || !to || to === me.id) return;
-  const giver = rk.byId.get(me.id), receiver = rk.byId.get(to);
-  if (!giver || !receiver || giver === receiver) return;
-  const likes = rk.likes || (rk.likes = new Set()), key = me.id + '>' + to;
+// 12-16 使用者「結束後可以幫隊友或對手點讚、累積讚數看人氣」：打完以後、不能點自己、電腦不能點；寫 Supabase 後更新他在大廳的讚數（名條）
+// 12-22 使用者「讚是每個模式都可以按但是 一天只能對一個人按一次」「對同一個人只能按一次」：積分賽、盃賽、自訂房間、娛樂打完都收；同一個人一天一次（資料庫 like_give_day）
+//   先問資料庫再回：有算才廣播 like-ok；今天讚過（no:'today'）、有一方沒登入（no:'login'）只回給按的人（舊網頁不認得 no，所以不廣播）；資料庫失敗不回（網頁 6 秒後叫他再按）
+//   自訂房間沒有配對名單：兩個人都要在這場的隊伍名單（result.team）裡，帳號一律用伺服器自己記的連線帳號（meta.player），不信網頁送來的
+function rankedLike(name, set, ws, d) {
+  const me = ws.meta, rk = rankedRooms.get(name), to = d && typeof d.to === 'string' ? d.to.slice(0, 40) : '';
+  if (!me || !to || to === me.id) return;
+  let room, giver, receiver, match;
+  if (rk) {
+    if (!rk.result) return;
+    room = rk; giver = rk.byId.get(me.id); receiver = rk.byId.get(to); match = name + ':' + rk.started;
+    if (!giver || !receiver) return;   // 不是這場的人、電腦
+  } else {
+    const h = hosts.get(name), res = h?.result;
+    if (!res || me.w) return;
+    const played = new Set((Array.isArray(res.team) ? res.team.flat() : []).filter(x => typeof x === 'string'));
+    const peer = [...set].find(o => o.readyState === 1 && o.meta?.id === to && !o.meta.w);
+    if (!played.has(me.id) || !played.has(to) || !peer) return;   // 沒上場、電腦、已經離開房間
+    room = h; giver = me.player; receiver = peer.meta.player; match = ('room:' + name + ':' + (res.id || '')).slice(0, 80);
+  }
+  const reply = no => { try { ws.send(JSON.stringify({ k: 'm', t: 'like-ok', d: { from: me.id, to, no }, f: HOST_ID })); } catch (_) { /* ignore */ } };
+  if (!LIKE_UUID.test(giver || '') || !LIKE_UUID.test(receiver || '')) { reply('login'); return; }
+  if (giver === receiver) return;
+  const likes = room.likes || (room.likes = new Set()), key = me.id + '>' + to;
   if (likes.has(key) || likes.size >= 200) return; likes.add(key);
-  cast(set, null, { k: 'm', t: 'like-ok', d: { from: me.id, to }, f: HOST_ID });
-  giveLike(name + ':' + rk.started, giver, receiver).then(n => {
-    if (!Number.isFinite(n)) return;
+  giveLikeDay(match, giver, receiver).then(r => {
+    if (!r) { likes.delete(key); return; }   // 資料庫失敗：可以再按
+    if (!r.ok) { reply('today'); return; }
+    cast(set, null, { k: 'm', t: 'like-ok', d: { from: me.id, to }, f: HOST_ID });
+    const n = r.likes; if (!Number.isFinite(n)) return;
     likeCacheSet(receiver, n);
-    for (const ws of L.sockets()) if (ws.meta.player === receiver) { ws.meta.likes = n; L.send(ws, { k: 'likes', likes: n }); }
+    for (const o of L.sockets()) if (o.meta.player === receiver) { o.meta.likes = n; L.send(o, { k: 'likes', likes: n }); }
     parties.refresh(receiver);
-  }).catch(e => console.warn('[點讚] 寫入失敗', name, e && e.message));
+  }).catch(e => { likes.delete(key); console.warn('[點讚] 寫入失敗', name, e && e.message); });
 }
+const LIKE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // 2026-12-10 使用者：積分賽主動按「回大廳」提早離開＝棄權：他那隊直接輸、比賽馬上結束結算；他扣分（算中離），隊友不算輸贏、積分不動，對手算贏
 function rankedQuit(name, me) {
