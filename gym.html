@@ -23208,8 +23208,8 @@ function vmStart(c, sg, mateId, opps = [], seats = null) {
       const a = VM.ai.get(id); if (a) { const sd = sg*(t===0?1:-1); a.x = sd*6; a.z = sd*(k===0?2.1:-2.1); }   /* 1 號位＝面向網子的左手邊（跟選位畫面、真人開場站位一樣；以前左隊的 AI 左右顛倒，會跑去站真人的位置） */
     }
   }
-  VM.cupTo = VM_CUPTO; VM.toN = [0, 0]; VM.toQ = null; VM.toSet = VM.setNo; VM.toC = null; VM.toQc = null;   // 12-22 盃賽暫停（13-z-set-break.js）
-  VM.startData = { e: 'start', ts: VB.ts, c: c.id, sg, team: VM.team, names: { ...VM.names, [vmMe()]: NET.name }, chars: VM.chars, bids: vmBotBids(), to: VM.to, cw: [c.x, c.z, c.rot], stacfg: STA_CFG, ...(VM_CUPTO ? { cupTo: 1 } : {}) };
+  VM.cupTo = typeof VM_CUPTO !== 'undefined' && VM_CUPTO; VM.toN = [0, 0]; VM.toQ = null; VM.toSet = VM.setNo; VM.toC = null; VM.toQc = null;   // 12-22 盃賽暫停（13-z-set-break.js）
+  VM.startData = { e: 'start', ts: VB.ts, c: c.id, sg, team: VM.team, names: { ...VM.names, [vmMe()]: NET.name }, chars: VM.chars, bids: vmBotBids(), to: VM.to, cw: [c.x, c.z, c.rot], stacfg: STA_CFG, ...(VM.cupTo ? { cupTo: 1 } : {}) };
   if (NET.on && globalThis.VBMatchSync) vmWireInit(true);
   if (NET.on) NET.tx.publish('vm', VM.startData);
   $('rk-menu').hidden = true; $('vm-hud').hidden = false; $('walk-ui').classList.add('vm');
@@ -23853,8 +23853,8 @@ function vm6Start(c, sg, asg = {}, seats = null) {
   vm6SyncRotationRoles();
   VM.srvTeam = gameRandom() < 0.5 ? 0 : 1; VM.firstSrv = VM.srvTeam;   // 擲硬幣決定誰先發球
   for (const a of VM.ai.values()) { const f = vm6Spot(a.team, a.id, 'defense'); a.x = a.tx = f.x; a.z = a.tz = f.z; }
-  VM.cupTo = VM_CUPTO; VM.toN = [0, 0]; VM.toQ = null; VM.toSet = VM.setNo; VM.toC = null; VM.toQc = null;   // 12-22 盃賽暫停（13-z-set-break.js）
-  VM.startData = { e: 'start', ts: VB.ts, c: c.id, sg, team: VM.team, names: { ...VM.names, [vmMe()]: NET.name }, chars: VM.chars, bids: vmBotBids(), to: VM.to, cw: [c.x, c.z, c.rot], stacfg: STA_CFG, six: { rot: VM.rot, role: VM.role, bestOf: VM.bestOf, colors: Object.fromEntries([...VM.ai.values()].map((a) => [a.id, a.color])) }, ...(VM_CUPTO ? { cupTo: 1 } : {}) };
+  VM.cupTo = typeof VM_CUPTO !== 'undefined' && VM_CUPTO; VM.toN = [0, 0]; VM.toQ = null; VM.toSet = VM.setNo; VM.toC = null; VM.toQc = null;   // 12-22 盃賽暫停（13-z-set-break.js）
+  VM.startData = { e: 'start', ts: VB.ts, c: c.id, sg, team: VM.team, names: { ...VM.names, [vmMe()]: NET.name }, chars: VM.chars, bids: vmBotBids(), to: VM.to, cw: [c.x, c.z, c.rot], stacfg: STA_CFG, six: { rot: VM.rot, role: VM.role, bestOf: VM.bestOf, colors: Object.fromEntries([...VM.ai.values()].map((a) => [a.id, a.color])) }, ...(VM.cupTo ? { cupTo: 1 } : {}) };
   mrecRoles();
   VM.startData.six.tactics = VM.tactics;
   if (NET.on && globalThis.VBMatchSync) vmWireInit(true);
@@ -24286,7 +24286,7 @@ function vmOnNet(d, from) {
   // 結算只收目前這場的裁判；本機接手後，舊伺服器的結果不能結束新比賽。
   if (d.e === 'result' && (VM.host || from !== VM.hostId || (d.session && d.session !== VM.wire?.session))) return;
   if (d.e === 'result' && d.id && VM.resultId === d.id) return;
-  if (d.e === 'result' && from === 'srv' && Array.isArray(d.sc) && d.sc.length === 2) { VM.phase = 'over'; toBtn(); VM.resultId = d.id; VM.sc = vmNums2(d.sc) || VM.sc; if (vmNums2(d.sets)) VM.sets = vmNums2(d.sets); try { drawScore(); } catch (_) { /* 計分板還沒建好 */ } }   // 結算以伺服器的比分為準，左上角計分板也改成一樣（2026-11-20 使用者：畫面 5:5、結算卻判輸）
+  if (d.e === 'result' && from === 'srv' && Array.isArray(d.sc) && d.sc.length === 2) { VM.phase = 'over'; if (typeof toBtn === 'function') toBtn(); VM.resultId = d.id; VM.sc = vmNums2(d.sc) || VM.sc; if (vmNums2(d.sets)) VM.sets = vmNums2(d.sets); try { drawScore(); } catch (_) { /* 計分板還沒建好 */ } }   // 結算以伺服器的比分為準，左上角計分板也改成一樣（2026-11-20 使用者：畫面 5:5、結算卻判輸）
   if (d.e === 'result') { if (from === 'srv') VM.srvDone = true; /* 伺服器打完了：不要再當成伺服器斷線而改由房主接手開新的一場 */ if (!ROOM || from === ROOM.host || from === 'srv') vmGotResult(d); return; }   // WEB-010 戰績（B5：伺服器裁判的也收）   // WEB-010 戰績
   if (from === 'srv' && ROOM && ROOM.snapshot?.flow?.phase !== 'playing' && d.e !== 'result' && !netRanked()) return;   /* 積分賽一律收伺服器的（連回比賽時房間可能只剩自己＝等待；伺服器打完才不會再送） */   /* 房間已經結束比賽：伺服器晚到的開賽、狀態都不收 */
   if (ROOM && (d.e === 'start' || d.e === 'end') && from !== ROOM.host && from !== 'srv') return;   /* B5：伺服器（srv）開的比賽也收 */
@@ -24311,7 +24311,7 @@ function vmOnNet(d, from) {
     VM.placeMe = netRanked() && vmTeamOf(vmMe()) >= 0;   /* 12-11 玩家回報：中離後連回比賽被放在場下、上不了場 → 收到第一筆比賽狀態（換邊、輪轉都更新了）時把自己放回場上（vmPlaceMeBack） */
     VM.subMe = false; clearTimeout(VM.backT);   // 重新開始（被代打後換回來）：自己不再是電腦
     if (d.subs && typeof d.subs === 'object') for (const [id, nm] of Object.entries(d.subs)) vmSubAi(id, nm, false, d.subLooks && d.subLooks[id]);   /* 12-09：途中重新進來，已經由電腦接手的人也換成電腦 */
-    $('vm-hud').hidden = false; $('walk-ui').classList.add('vm'); vmClearBalls(); vmDropHeld(); peerTagsAll(); toBtn();   /* 12-22 盃賽暫停鍵 */
+    $('vm-hud').hidden = false; $('walk-ui').classList.add('vm'); vmClearBalls(); vmDropHeld(); peerTagsAll(); if (typeof toBtn === 'function') toBtn();   /* 12-22 盃賽暫停鍵 */
     const mode = `${d.team[0].length} 對 ${d.team[0].length}`, host = (NET.peers.get(from) || {}).n || '房主';
     toast(d.team[0].includes(NET.me) ? `${host} 開了 ${mode}，你們一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : d.team[1].includes(NET.me) ? `${host} 開了 ${mode}，你在對面那一隊！${vmSmallCount() ? vmSmallLabel(NET.me) : d.six ? `你是${V6_NAME[VM.role[NET.me]]}` : ''}` : `旁邊開打 ${mode} 了（你在旁邊看）`, 3000);
     return;
