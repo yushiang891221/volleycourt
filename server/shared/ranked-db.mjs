@@ -46,6 +46,14 @@ export async function recordMatchFor(player, args) {
   return rpc('record_match_for', { p_player: player, ...args }, SERVICE);
 }
 
+// 12-22 詳細對戰紀錄：一場存一份全場計分板（supabase/072 的 match_board_save）；SQL 還沒貼時安靜略過（10 分鐘才記一次警告）
+let boardWarnAt = 0;
+export async function saveMatchBoard(match, data) {
+  if (!SERVICE || !data) return false;
+  try { return await rpc('match_board_save', { p_match: match, p_data: data }, SERVICE); }
+  catch (e) { if (Date.now() - boardWarnAt > 600000) { boardWarnAt = Date.now(); console.warn('[對戰紀錄] 計分板存不進去', match, e.message); } return false; }
+}
+
 export async function reportMatch(match, mode, changes, data) {
   if (!SERVICE) { console.warn('[積分] 伺服器沒有 SUPABASE_SERVICE_ROLE_KEY，這場不寫分數', match); return null; }
   return rpc('ranked_report', { p_match: match, p_mode: mode, p_changes: changes.map(c => ({ player: c.player, delta: c.delta, won: c.won, ...(Number.isFinite(c.shields) ? { shields: c.shields, floor: c.floor } : {}) })), p_data: data }, SERVICE);

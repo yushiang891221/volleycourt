@@ -36,6 +36,7 @@ const LIST = [
   // 資料庫（PGlite 測試資料庫，要先 cd server && npm ci）
   'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-nickname-emoji-db',
   'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db',
+  'verify-match-detail-db', 'verify-match-board',   // 12-22 詳細對戰紀錄（supabase/072＋壓縮格式）
 ];
 
 // 要跑比較久的檢查（毫秒）：{ 檢查名: 上限 }；GitHub 機器比本機慢一倍以上

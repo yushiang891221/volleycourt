@@ -22,3 +22,56 @@ export function recordFor(d, roomId, ctx = null) {
   if (d.six && d.team.every((ids) => ids.length === 6) && ['OH', 'S', 'MB', 'OPP'].includes(d.roles?.[roomId])) perf.role = d.roles[roomId];
   return { p_match: d.id, p_level: [3, 4, 5].includes(d.lv) ? d.lv : 3, p_human: !!d.human, p_won: won, p_sets: sets, p_points: [15, 20, 25].includes(d.pts) ? d.pts : 25, p_seconds: clamp(d.sec | 0, 60, 4 * 3600), p_perf: perf };
 }
+
+// ---- 12-22 詳細對戰紀錄（supabase/072）：一場存一份全場計分板＋每一分怎麼得分（站位版），網頁 js/match-board.js 解開 ----
+// 使用者 12-22「站位版」「有辦法直接優化流量嗎」：逐分紀錄壓成位元組再轉 base64，一分約 2v2 15 個位元組、6v6 32 個位元組。
+// 每一分：b0＝得分隊(bit0)｜動作代碼(bit1～4)｜有擊球點(bit5)｜有落點(bit6)；b1＝得分的人序號+1(低 4 位)｜犯規的人序號+1(高 4 位)；
+//         b2＝說明文字在 wt 裡的序號（255＝沒有）；b3＝第幾局；接著擊球點 x,z、落點 x,z（有才放）、每個球員站位 x,z（照 pp 順序）。
+// 座標：球場本地公尺（x 沿長邊、網在 0；z 沿短邊），每 0.2 公尺一格、128＝0，255＝沒有。比分不存，網頁照每分得分隊從 0:0 推回來。
+export const PL_KIND = ['', 'spike', 'tip', 'block', 'stuff', 'serve', 'set', 'bump', 'through', 'overhead', 'hit'];   // 其他動作＝11
+const q = (v) => (Number.isFinite(+v) ? clamp(Math.round(+v / 0.2) + 128, 0, 254) : 255);
+const xz = (a) => (Array.isArray(a) && a.length >= 2 && Number.isFinite(+a[0]) && Number.isFinite(+a[1]) ? [q(a[0]), q(a[1])] : null);
+export function packPoints(log, ids) {
+  if (!Array.isArray(log) || !log.length || !Array.isArray(ids) || !ids.length || ids.length > 14) return { pl: '', wt: [] };
+  const idx = new Map(ids.map((id, k) => [id, k])), wt = [], wi = new Map(), out = [];
+  for (const e of log.slice(0, 400)) {
+    if (!e || (e.w !== 0 && e.w !== 1)) continue;
+    const kk = PL_KIND.indexOf(e.kind), kind = !e.kind ? 0 : kk > 0 ? kk : 11;
+    const hit = xz(e.hit), land = xz(e.land);
+    const by = idx.has(e.by) ? idx.get(e.by) + 1 : 0, who = idx.has(e.who) ? idx.get(e.who) + 1 : 0;
+    let w = 255; const why = typeof e.why === 'string' ? e.why.trim().slice(0, 60) : '';
+    if (why) { if (!wi.has(why) && wt.length < 250) { wi.set(why, wt.length); wt.push(why); } if (wi.has(why)) w = wi.get(why); }
+    out.push(e.w | (kind << 1) | (hit ? 32 : 0) | (land ? 64 : 0), by | (who << 4), w, clamp(e.set | 0, 0, 255));
+    if (hit) out.push(...hit); if (land) out.push(...land);
+    for (const id of ids) { const p = xz(e.pos && e.pos[id]); out.push(...(p || [255, 255])); }
+  }
+  return { pl: out.length ? Buffer.from(out).toString('base64') : '', wt };
+}
+
+// d：結算（e:'result'）；ctx：{ names: VM.names, ai: AI id 清單, subbed: 代打 id 的 Set, map, fun, rk: 積分賽代碼, cup, pointLog }。回傳 match_board_save 的 data；不該存就 null
+export function boardFor(d, ctx = {}) {
+  if (!d || typeof d.id !== 'string' || d.id.length < 8 || !Array.isArray(d.team) || d.team.length !== 2) return null;
+  const ids = [...(Array.isArray(d.team[0]) ? d.team[0] : []), ...(Array.isArray(d.team[1]) ? d.team[1] : [])].filter((x) => typeof x === 'string');
+  if (!ids.length || ids.length > 14) return null;
+  const ai = new Set(Array.isArray(ctx.ai) ? ctx.ai : []), names = ctx.names || {};
+  const pp = ids.map((id) => {
+    const hp = (d.perf && d.perf[id]) || {}, rt = d.rate && d.rate[id];
+    const o = { n: String(names[id] || '球友').replace(/（電腦）$/, '').slice(0, 24), t: d.team[0].includes(id) ? 0 : 1, s: [hp.k | 0, hp.b | 0, hp.a | 0, hp.as | 0, hp.ra | 0, hp.e | 0] };
+    if (ctx.subbed?.has?.(id)) o.sub = 1; else if (ai.has(id)) o.ai = 1;   // sub＝真人中途離開、電腦代打到最後
+    if (rt && Number.isFinite(+rt.rt)) o.rt = clamp(rt.rt | 0, 0, 100);
+    if (d.mvp === id) o.mvp = 1;
+    if (typeof d.roles?.[id] === 'string') o.role = d.roles[id].slice(0, 4);
+    return o;
+  });
+  const b = { v: 1, n: Array.isArray(d.team[0]) ? d.team[0].length : 0, six: !!d.six, bo: d.bo | 0 || 1, pts: d.pts | 0, sec: d.sec | 0, sc: Array.isArray(d.sc) ? d.sc.map((v) => v | 0) : null, pp };
+  if (Array.isArray(d.sets)) b.sets = d.sets.map((v) => v | 0);
+  if (Array.isArray(d.setLog) && d.setLog.length) b.sl = d.setLog.slice(0, 5).map((s) => (Array.isArray(s) ? s.slice(0, 2).map((v) => v | 0) : [0, 0]));
+  if (typeof ctx.map === 'string' && /^[a-z0-9_-]{1,16}$/i.test(ctx.map)) b.map = ctx.map;
+  if (['dark', 'cloth', 'items'].includes(ctx.fun)) b.fun = ctx.fun;
+  if (typeof ctx.rk === 'string' && ctx.rk) b.rk = ctx.rk.slice(0, 64);
+  if (ctx.cup) b.cup = 1;
+  if (d.forfeit) b.ff = d.forfeit.team === 1 ? 1 : 0;
+  const { pl, wt } = packPoints(ctx.pointLog, ids);
+  if (pl) { b.pl = pl; b.wt = wt; }
+  return b;
+}

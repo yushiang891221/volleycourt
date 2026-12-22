@@ -11,10 +11,10 @@ import { MatchHost, HOST_ID } from '../match/host.mjs';
 import { createParties } from '../shared/party.mjs';
 import { createRanked, planFor, rookieFor, mateLevelFor, aiRatingFor, aiLevelFor, botSeats, easyFoes, lossRunAfter } from '../shared/matchmaker.mjs';
 import { settleRanked } from '../shared/ranked-result.mjs';
-import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite, giveLike, likesOf, cupRpc } from '../shared/ranked-db.mjs';
+import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite, giveLike, likesOf, cupRpc, saveMatchBoard } from '../shared/ranked-db.mjs';
 import { createCups, NO_SHOW as CUP_WAIT, letter } from '../shared/cup.mjs';   // CUP_WAIT：盃賽比賽房等所有人最多 10 分鐘
 import { createCupWait, WATCH_MAX, WATCH_ID } from '../shared/cup-watch.mjs';   // 12-18 盃賽等候室＋觀眾
-import { recordFor } from '../shared/match-record.mjs';
+import { recordFor, boardFor } from '../shared/match-record.mjs';
 import { pruneChats, nextChatWeek } from '../shared/chat-week.mjs';
 import { rankView, tierOf, PLACEMENT_GAMES, rankedSpeed } from '../../js/ranks.js';
 import { maskText } from '../../js/profanity.js';   // 12-11 髒話過濾：大廳留言、房名打星號（網頁收到也會再過一次）
@@ -174,7 +174,8 @@ function roomJoin(ws, name, id, player, b = false) {
         if (!rk && m.d?.rules && typeof m.d.rules === 'object' && m.d.rules.cup) m.d.rules = { ...m.d.rules, cup: 0 };   // 12-22 自訂房間不能自己開盃賽暫停
         if (!rk && !hosts.get(name)?.running) { const why = maint.roomLock(m.d && m.d.rules); if (why) { console.log('[維修]', name, '不開新的一場', why); cast(set, null, { k: 'm', t: 'srv-maint', d: { why }, f: HOST_ID }); return; } }   // 12-18 維修前打不完：不開（網頁收到 srv-maint 退回等待，不改由房主電腦裁判）
         hosts.get(name)?.stop();   // 每次開賽都用全新的一份比賽，不沿用上一場（或上一次失敗）的殘留
-        const h = new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set, { fun: h.fun, ai: [...(h.g?.VM?.ai?.keys?.() || [])], late: h.lateLeft, subbed: h.subbed, forfeit: h.forfeitBy, byId: rk?.byId }); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: h.forfeitBy ? 'forfeit' : 'score-limit', forfeit: h.forfeitBy, sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id), late: [...(h.lateLeft?.keys() || [])], subbed: [...(h.subbed || [])] })); rankedResult(name, rk, d, set, h.lateLeft, h.subbed, h.forfeitBy); } }, (...a) => console.log('[比賽]', name, ...a)); hosts.set(name, h);
+        const boardMap = typeof m.d?.rules?.map === 'string' ? m.d.rules.map : null;   // 12-22 詳細對戰紀錄：計分板記地圖
+        const h = new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set, { fun: h.fun, ai: [...(h.g?.VM?.ai?.keys?.() || [])], late: h.lateLeft, subbed: h.subbed, forfeit: h.forfeitBy, byId: rk?.byId, names: h.g?.VM?.names, map: boardMap, rk: rk && !rk.cup ? name : null, cup: !!rk?.cup, pointLog: h.pointLog }); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: h.forfeitBy ? 'forfeit' : 'score-limit', forfeit: h.forfeitBy, sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id), late: [...(h.lateLeft?.keys() || [])], subbed: [...(h.subbed || [])] })); rankedResult(name, rk, d, set, h.lateLeft, h.subbed, h.forfeitBy); } }, (...a) => console.log('[比賽]', name, ...a)); hosts.set(name, h);
         h.owner = me.id;   // 開賽的房主（道具模式的電腦滑倒只收他送的）
         h.onSub = id => { console.log('[積分]', name, '斷線 5 秒，電腦代打', id); if (rk?.cup) setTimeout(() => cupBenchFill(name), 0); };   // 12-22 盃賽：同隊有替補在觀眾席就換他上   // 中途離開怎麼記：打完時還是電腦代打才算（serverRecord），連回來就照常算
         h.onUnsub = id => console.log('[積分]', name, '連回來了，換回本人', id);
@@ -437,6 +438,7 @@ setInterval(() => { const t = Date.now(); for (const [k, at] of recorded) if (t 
 function serverRecord(name, d, set, ctx = null) {
   if (recorded.has(d.id)) { for (const ws of set) if (ws.readyState === 1) ws.send(JSON.stringify({ k: 'm', t: 'match-reward', d: { id: d.id, ok: true, r: { dup: true } }, f: HOST_ID })); return; }   /* 重播結算：告訴網頁這場已經記過 */
   recorded.set(d.id, Date.now());
+  saveMatchBoard(d.id, boardFor(d, ctx || {}));   // 12-22 詳細對戰紀錄：一場存一份全場計分板＋逐分紀錄（supabase/072；失敗不影響戰績）
   const partial = new Set();
   for (const ws of set) {
     const me = ws.meta; if (!me || me.w || me.replaced || !/^[0-9a-f-]{36}$/i.test(me.player || '')) continue;

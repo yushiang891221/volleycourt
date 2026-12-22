@@ -229,6 +229,38 @@ export function createAccountService(client) {
       if (error) throw new Error('對戰紀錄暫時連不上，請稍後重試');
       return data || [];
     },
+    // 12-22 詳細對戰紀錄（supabase/072）：最近 20 場、一次 10 場；nick 空＝自己，填暱稱＝看好友的；before＝上一批最後一場的 at
+    //   回傳 { rows, more, stats?（第一批才有）, hidden?（看自己時：有沒有關掉給好友看；看好友時 true＝對方不公開） }
+    async matchList(nick = null, before = null) {
+      await userId();
+      const { data, error } = await client.rpc('match_list', { p_nick: nick || null, p_before: before || null });
+      if (error) { const m = error.message || ''; throw Object.assign(new Error(error.code === 'PGRST202' ? '詳細對戰紀錄還沒開通' : m.includes('not friend') ? '加好友才看得到對戰紀錄' : m.includes('no user') ? '找不到這個暱稱' : '對戰紀錄暫時連不上，請稍後重試'), { notReady: error.code === 'PGRST202' }); }
+      return data || { rows: [], more: false };
+    },
+    // 點開一場才下載那場的計分板＋逐分紀錄；打完的比賽不會變 → 讀過存在裝置（localStorage，最多 40 場），再看不再下載
+    //   回傳 js/match-board.js decodeBoard 要的原始資料；那場沒有計分板（舊紀錄、或台北還沒存）＝null
+    async matchBoard(id, nick = null) {
+      const key = 'mb1:' + id;
+      try { const c = localStorage.getItem(key); if (c) return JSON.parse(c); } catch { /* 讀不到就重抓 */ }
+      await userId();
+      const { data, error } = await client.rpc('match_board_get', { p_match: id, p_nick: nick || null });
+      if (error) throw new Error(error.code === 'PGRST202' ? '詳細對戰紀錄還沒開通' : (error.message || '').includes('not friend') ? '對方沒有公開對戰紀錄' : '這場的紀錄暫時連不上，請稍後重試');
+      if (data) {
+        try {
+          const ix = JSON.parse(localStorage.getItem('mb1:ix') || '[]').filter((k) => k !== key); ix.push(key);
+          while (ix.length > 40) localStorage.removeItem(ix.shift());
+          localStorage.setItem(key, JSON.stringify(data)); localStorage.setItem('mb1:ix', JSON.stringify(ix));
+        } catch { /* 存不下就算了，下次再下載 */ }
+      }
+      return data || null;
+    },
+    // 設定「對戰紀錄給好友看」：on＝true 給看（預設）、false 只有自己看得到
+    async setMatchesPublic(on) {
+      await userId();
+      const { error } = await client.rpc('match_privacy_set', { p_hidden: !on });
+      if (error) throw new Error(error.code === 'PGRST202' ? '詳細對戰紀錄還沒開通' : '設定沒有存成功，請稍後再試');
+      return !!on;
+    },
     async setTitle(key) { await userId(); const { error } = await client.rpc('set_title', { p_title: key }); if (error) throw new Error(error.message.includes('locked') ? '這個稱號還沒解鎖' : '套用稱號失敗'); },
     // 個人球衣 J3（supabase/017_my_jerseys.sql）：讀／存我的球衣（最多 3 件）和穿哪一件
     async myJerseys() {
