@@ -170,11 +170,11 @@ function mapLeafTex() {
   c.lineCap = 'round';
   for (let i = 0; i < 64; i++) {
     const t = i / 64, y = 8 + t * (H - 16), len = (W / 2 - 4) * Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.05)) * (0.85 + r() * 0.15);
-    const g = Math.round(95 + t * 60 + r() * 20), col = `rgb(${Math.round(40 + t * 70)},${g},${Math.round(30 + t * 10)})`;
-    c.strokeStyle = col; c.lineWidth = 3.2;
+    const g = Math.round(108 + t * 50 + r() * 16), col = `rgb(${Math.round(50 + t * 62 + r() * 12)},${g},${Math.round(34 + t * 8)})`;   // 12-22 灰一點的綠，越到尖端越黃
+    c.strokeStyle = col; c.lineWidth = 3.1 + r() * 0.6;
     for (const s of [-1, 1]) { c.beginPath(); c.moveTo(W / 2, y); c.quadraticCurveTo(W / 2 + s * len * 0.5, y + 6, W / 2 + s * len, y + 22 + r() * 6); c.stroke(); }
   }
-  c.strokeStyle = '#6E8A34'; c.lineWidth = 4; c.beginPath(); c.moveTo(W / 2, 4); c.lineTo(W / 2, H - 4); c.stroke();
+  c.strokeStyle = '#8A8A4A'; c.lineWidth = 4; c.beginPath(); c.moveTo(W / 2, 4); c.lineTo(W / 2, H - 4); c.stroke();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
@@ -205,7 +205,7 @@ function mapShoreD(x, z) {   // 離海岸線多遠（正＝岸上、負＝海裡
 }
 // 沙灘上真人走得到的範圍（2026-12-14 使用者「要，拿掉」：以前會被看不見的球館牆擋住，底線後約 8 m、邊線外約 9 m）
 //   看得到的東西才擋：海（走到水邊）、看台、救生員塔；再遠到海灘小屋前面、後面的沙丘為止。電腦走的範圍在 vmRoomClamp（12-match-2v2.js）
-const MAP_SOLID = [[0, 16.8, 11.4, 2.9], [-21.5, MAP_SHORE_BZ + 4.6, 1.4, 1.4], [12.4, -13, 0.55, 0.3], [-9.2, -12.9, 0.25, 0.25], [-11.5, -12.5, 0.25, 0.25], [-14.5, -13, 0.25, 0.25]];   // 看台、救生員塔、靠海那側的 5 個人：中心 x、z，半寬、半深
+const MAP_SOLID = [[-8, 16.5, 1.4, 1.2], [8, 16.5, 1.4, 1.2], [0, 18.1, 2.7, 1.7], [-13, 14.2, 1.5, 0.25], [-21.5, MAP_SHORE_BZ + 4.6, 1.4, 1.4], [12.4, -13, 0.55, 0.3], [-9.2, -12.9, 0.25, 0.25], [-11.5, -12.5, 0.25, 0.25], [-14.5, -13, 0.25, 0.25]];   // 看台、救生員塔、靠海那側的 5 個人：中心 x、z，半寬、半深
 function mapWalkClamp(x, z) {
   if (!BALL_OPEN.sand) return arenaClamp(x, z);
   if (MAPX.kind === 'snow') return snowWalkClamp(x, z);
@@ -247,7 +247,9 @@ const mapCourtSandY = mapGroundY;
 function mapSandColor(x, z, col, i) {
   if (MAPX.kind === 'snow') return snowColor(x, z, col, i);
   const k = 0.93 + 0.12 * mapVN(x * 0.05 + 7, z * 0.05) + 0.06 * mapVN(x * 0.4, z * 0.4), d = mapShoreD(x, z), wet = Math.max(0, Math.min(1, 1 - d / 3));   // 靠海 3 m 內是濕沙
-  col[i * 3] = k * (1 - 0.36 * wet); col[i * 3 + 1] = k * (1 - 0.38 * wet); col[i * 3 + 2] = k * (1 - 0.34 * wet);
+  const dry = 0.05 * Math.max(0, Math.min(1, (d - 8) / 10)) * (0.6 + 0.8 * mapVN(x * 0.11 + 3, z * 0.13)), dune = Math.min(1, Math.max(z - 22, -x - 60, 0) / 6);   // 12-22 離海遠的乾沙白一點、一塊一塊；沙丘上偏淡
+  const kk = k + dry + 0.04 * dune;
+  col[i * 3] = kk * (1 - 0.36 * wet); col[i * 3 + 1] = kk * (1 - 0.38 * wet) * (1 - 0.01 * dune); col[i * 3 + 2] = kk * (1 - 0.34 * wet) * (1 - 0.04 * dune);
 }
 // ---------------------------------------------------------------- 沙地高度圖（2026-12-11 使用者：「沙子沒有高度，應該是要踩過去會陷下去」「有高低就會有光影、顏色就會有深淺」）
 // 場地附近 36×22 m、每格 2.5 cm（更外面用一張重複鋪的踩痕圖），記「沙面比原本高／低多少」：腳印、球坑、撲救拖痕真的壓下去、旁邊擠起來一圈
@@ -465,7 +467,7 @@ vec2 gAt(vec2 w, vec2 gx, vec2 gy, float tf) {
 ` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
       vec2 hGx = dFdx(vSW) * 0.3, hGy = dFdy(vSW) * 0.3;   // 取清楚一點的那層（斜著看遠處不會糊掉）
-      float hCam = length(vSW - cameraPosition.xz), hTf = (1.0 - smoothstep(45.0, 80.0, length(vSW))) * smoothstep(1.0, 5.0, shoreD(vSW)), hNear = 1.0 - smoothstep(${MAP_LITE ? '10.0, 28.0' : '14.0, 40.0'}, hCam);
+      float hCam = length(vSW - cameraPosition.xz), hTf = (1.0 - smoothstep(22.0, 38.0, length(vSW))) * smoothstep(1.0, 5.0, shoreD(vSW)) * 0.6   /* 12-22 場外的坑淡一點、只到球場附近（遠處的沙不是滿地坑洞） */, hNear = 1.0 - smoothstep(${MAP_LITE ? '10.0, 28.0' : '14.0, 40.0'}, hCam);
       float hC = hAt(vSW, hGx, hGy, hTf);
       { vec2 sd = normalize(uSunL.xz); float tanE = uSunL.y / length(uSunL.xz), sh = 0.0;
         ${SN && MAP_LITE ? `sh = smoothstep(0.004, 0.05, -hC) * 0.75; /* 手機雪地：不往太陽方向找坑邊，凹越深越藍（雪坑本來就是藍藍的） */ if (hNear < -1.0) for (int k = 1; k <= 1; k++)` : `if (hNear > 0.0) for (int k = 1; k <= ${MAP_LITE ? 4 : 8}; k++)`} { float s = float(k) * ${MAP_LITE ? '0.012' : '0.006'} + float(k * k) * ${MAP_LITE ? '0.006' : '0.0015'}; sh = max(sh, smoothstep(0.0, 0.005, hAt(vSW + sd * s, hGx, hGy, hTf) - hC - s * tanE)); }
@@ -580,49 +582,60 @@ function mapBuildSea() {
   return [mesh];
 }
 // 棕櫚樹：一棵彎的樹幹（一節一節）＋一圈下垂的葉子＋椰子；兩種彎法，全部用 InstancedMesh 畫
-function mapPalmGeo(lean, h, pw = 2) {
-  const trunk = [], leaves = [], seg = 12, up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
-  const at = (t) => new THREE.Vector3(lean * Math.pow(t, pw), h * t, 0);
+// 12-22 使用者「棕梠樹 沙灘 還有地上的草 都不寫實」：樹幹灰褐色、底部粗一點（不再兩色一節一節的條紋），頂端一圈枯掉的葉柄、垂下來的枯葉，
+//   一串椰子；葉子分上下兩層：上層往上翹、下層往下垂（真的椰子樹就是這樣一把散開）。全部還是一棵一個形狀（InstancedMesh），畫圖指令不變
+function mapPalmGeo(lean, h, pw = 2, seed = 1) {
+  const trunk = [], leaves = [], seg = 12, up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), r = rnd32(500 + seed), C = new THREE.Color();
+  const at = (t) => new THREE.Vector3(lean * Math.pow(t, pw), h * t, 0), rad = (t) => 0.19 - 0.05 * t + 0.13 * Math.pow(1 - t, 7);
   for (let i = 0; i < seg; i++) {
     const a = at(i / seg), b = at((i + 1) / seg), len = a.distanceTo(b), mid = a.clone().add(b).multiplyScalar(0.5), dir = b.clone().sub(a).normalize();
-    const r0 = 0.24 - 0.09 * (i / seg), r1 = 0.24 - 0.09 * ((i + 1) / seg);
-    const geo = new THREE.CylinderGeometry(r1, r0, len * 1.04, 9, 1, true);
-    q.setFromUnitVectors(up, dir); trunk.push(mapCol(geo, i % 2 ? '#7E6145' : '#8E7050', new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, 1, 1))));
+    const geo = new THREE.CylinderGeometry(rad((i + 1) / seg), rad(i / seg), len * 1.04, 10, 2, true), t = i / seg;
+    C.set('#7A6C5B').lerp(new THREE.Color('#9A8768'), t).multiplyScalar(0.94 + 0.1 * r());   // 下面灰、上面偏黃褐；每節只差一點點（看起來是一圈圈的葉痕，不是條紋）
+    q.setFromUnitVectors(up, dir); trunk.push(mapCol(geo, '#' + C.getHexString(), new THREE.Matrix4().compose(mid, q, new THREE.Vector3(1, 1, 1))));
   }
   const T = at(1);
-  trunk.push(mapCol(new THREE.SphereGeometry(0.22, 10, 8), '#6F6A35', mapM4(T.x, T.y - 0.05, T.z)));
-  for (let k = 0; k < 4; k++) trunk.push(mapCol(new THREE.SphereGeometry(0.12, 8, 6), '#7A6A2A', mapM4(T.x + Math.cos(k * 1.7) * 0.2, T.y - 0.25, T.z + Math.sin(k * 1.7) * 0.2)));
-  const n = 11, rows = 12, L = 3.4;
+  trunk.push(mapCol(new THREE.CylinderGeometry(0.2, 0.15, 0.55, 10), '#6A5638', mapM4(T.x, T.y - 0.3, T.z)));   // 葉柄包起來的那一段
+  for (let k = 0; k < 7; k++) { const a = k * 2.4 + r(), d = 0.17 + r() * 0.05; trunk.push(mapCol(new THREE.SphereGeometry(0.1 + r() * 0.02, 8, 6), k % 3 ? '#5D5A2A' : '#7A7434', mapM4(T.x + Math.cos(a) * d, T.y - 0.32 - r() * 0.15, T.z + Math.sin(a) * d))); }   // 椰子一串
+  for (let k = 0; k < 7; k++) {   // 枯葉：貼著樹幹垂下來的褐色長條（兩面都有）
+    const a = (k / 7) * Math.PI * 2 + r() * 0.5, L = 0.8 + r() * 0.5, w = 0.1 + r() * 0.05, pos = [], idx = [];
+    for (let j = 0; j <= 5; j++) { const t = j / 5, out = 0.22 + 0.35 * Math.sin(Math.min(1, t * 2)) * (1 - t * 0.5), y = -0.15 - L * t, ww = w * (1 - 0.6 * t);
+      for (const s of [-1, 1]) pos.push(T.x + Math.cos(a) * out - Math.sin(a) * s * ww, T.y + y, T.z + Math.sin(a) * out + Math.cos(a) * s * ww); }
+    for (let j = 0; j < 5; j++) { const p = j * 2; idx.push(p, p + 2, p + 1, p + 1, p + 2, p + 3, p, p + 1, p + 2, p + 1, p + 3, p + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    trunk.push(mapCol(g, ['#8A6E45', '#76603E', '#9C8458'][k % 3]));
+  }
+  const n = 14, rows = 12;
   for (let k = 0; k < n; k++) {
-    const ang = (k / n) * Math.PI * 2 + Math.sin(k * 2.3) * 0.2, rise = 0.55 + 0.35 * Math.sin(k * 1.9), Lk = L * (0.8 + 0.25 * Math.abs(Math.sin(k * 3.1)));
+    const top = k % 2 === 0, ang = (k / n) * Math.PI * 2 + (r() - 0.5) * 0.35, Lk = (top ? 3.1 : 3.5) * (0.85 + r() * 0.25);
+    const rise = top ? 0.7 + r() * 0.3 : 0.15 + r() * 0.2, droop = top ? 0.7 + r() * 0.15 : 0.85 + r() * 0.15, tw = (r() - 0.5) * 0.5;   // 上層翹、下層垂；每片側邊扭一點
     const pos = [], uv = [], idx = [];
     for (let j = 0; j <= rows; j++) {
-      const t = j / rows, w = 0.62 * Math.sin(Math.PI * Math.min(1, t * 1.05 + 0.05)), x = t * Lk, y = rise * x - 0.55 * x * x / Lk * 1.6;
-      for (const s of [-1, 0, 1]) { pos.push(x, y + (s === 0 ? 0.1 * w : -0.05 * w), s * w); uv.push((s + 1) / 2, t); }
+      const t = j / rows, w = 0.55 * Math.sin(Math.PI * Math.min(1, t * 1.05 + 0.05)), x = t * Lk, y = rise * x - droop * x * x / Lk, cz = tw * x * x / Lk;
+      for (const s of [-1, 0, 1]) { pos.push(x, y + (s === 0 ? 0.12 * w : -0.06 * w) + s * w * tw * 0.4, cz + s * w); uv.push((s + 1) / 2, t); }
     }
     for (let j = 0; j < rows; j++) for (let s = 0; s < 2; s++) { const a = j * 3 + s, b = a + 1, c = a + 3, d = a + 4; idx.push(a, c, b, b, c, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    g.applyMatrix4(mapM4(T.x, T.y, T.z, ang)); leaves.push(g);
+    g.applyMatrix4(mapM4(T.x, T.y - (top ? 0 : 0.12), T.z, ang)); leaves.push(g);
   }
   return { trunk: mergeGeometries(trunk, false), leaves: mergeGeometries(leaves, false) };
 }
 function mapBuildPalms() {
   const spots = [];
-  for (let x = -15; x <= 15; x += 5.2) spots.push([x + Math.sin(x) * 1.2, 23 + Math.cos(x * 1.3) * 2]);
+  for (const [cx, cz, n] of [[-14, 22.6, 3], [-4.5, 24.2, 2], [6.5, 23.4, 3], [16.5, 21.8, 2]]) for (let k = 0; k < n; k++) spots.push([cx + Math.cos(k * 2.2 + cx) * 1.6 * (k > 0), cz + Math.sin(k * 2.2 + cx) * 1.3 * (k > 0)]);   // 12-22 一叢一叢（2～3 棵），不再排成一整排
   for (const s of [-1, 1]) for (const [dx, z] of [[24, -18], [27, -9], [23, 1], [29, 8], [25, 15], [33, -2], [36, 12], [31, -24], [40, -14]]) spots.push([s * dx + Math.sin(z) * 0.8, z]);
   for (const [x, z] of [[-12, 31], [6, 33], [18, 29], [-26, 27], [28, 26], [-40, 25.5], [44, 20], [-32, 25], [-58, 25], [-66, 19], [-74, 23]]) spots.push([x, z]);
   for (let i = spots.length - 1; i >= 0; i--) { const [x, z] = spots[i]; if (mapShoreD(x, z) < 4 || MAP_FLAT.some(([cx, cz, rx, rz]) => Math.hypot((x - cx) / rx, (z - cz) / rz) < 1.35)) spots.splice(i, 1); }   // 海裡、浪打得到的地方、吧台和小屋那邊不種
-  const vars = [mapPalmGeo(1.6, 7.2), mapPalmGeo(-1.1, 8.6)], tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  const vars = [mapPalmGeo(1.6, 7.2, 2, 1), mapPalmGeo(-1.1, 8.6, 2, 2), mapPalmGeo(2.6, 6.2, 1.6, 3)], tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const lm = new THREE.MeshStandardMaterial({ map: mapLeafTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75, envMapIntensity: 0.6 });
   const out = [];
   vars.forEach((v, vi) => {
-    const mine = spots.filter((_, i) => i % 2 === vi), T = new THREE.InstancedMesh(v.trunk, tm, mine.length), Lf = new THREE.InstancedMesh(v.leaves, lm, mine.length);
-    mine.forEach(([x, z], i) => { const m = mapM4(x, mapGroundY(x, z) - 0.1, z, mapHash(i * 7 + vi, 3) * Math.PI * 2, 0, 0, 0.85 + mapHash(i, vi + 9) * 0.35); T.setMatrixAt(i, m); Lf.setMatrixAt(i, m); });
+    const mine = spots.filter((_, i) => i % 3 === vi), T = new THREE.InstancedMesh(v.trunk, tm, mine.length), Lf = new THREE.InstancedMesh(v.leaves, lm, mine.length);
+    mine.forEach(([x, z], i) => { const m = mapM4(x, mapGroundY(x, z) - 0.1, z, mapHash(i * 7 + vi, 3) * Math.PI * 2, 0, 0, 0.72 + mapHash(i, vi + 9) * 0.6); T.setMatrixAt(i, m); Lf.setMatrixAt(i, m); });
     for (const o of [T, Lf]) { o.castShadow = o === Lf; o.receiveShadow = true; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }   // 樹幹不投影：太陽低，細長樹幹的影子是一條條直線劃過球場（12-11 使用者：不要有直的那條）；葉子照投
   });
   // 水邊幾棵往海那邊斜著長（樹幹幾乎直直斜出去，樹頂伸到沙灘上方）
   const lean = [[-47.5, 17, -0.25], [-58, 16.5, 0.1], [4, -10.6, -0.2], [12, -9.4, 0.35], [-66, 15.8, 0.3]].filter(([x, z]) => mapShoreD(x, z) > 4);
-  const v = mapPalmGeo(6.2, 6.4, 1.25), T = new THREE.InstancedMesh(v.trunk, tm, lean.length), Lf = new THREE.InstancedMesh(v.leaves, lm, lean.length);
+  const v = mapPalmGeo(6.2, 6.4, 1.25, 4), T = new THREE.InstancedMesh(v.trunk, tm, lean.length), Lf = new THREE.InstancedMesh(v.leaves, lm, lean.length);
   lean.forEach(([x, z, d], i) => { const sx = x < -10 ? -0.7 : 0.7, m = mapM4(x, mapGroundY(x, z) - 0.1, z, Math.atan2(0.72, sx) + d * 0.5, 0, 0, 0.95 + 0.15 * mapHash(i, 41)); T.setMatrixAt(i, m); Lf.setMatrixAt(i, m); });
   for (const o of [T, Lf]) { o.castShadow = o === Lf; o.receiveShadow = true; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }
   return out;
@@ -630,15 +643,7 @@ function mapBuildPalms() {
 // 看台、遮陽傘、躺椅、救生員塔、遠方小島（使用者：「不用圍起來」→ 不放圍板、擋球網）
 function mapBuildProps(hw, hd) {
   const P = [];
-  // 看台（海的對面）：六階鋁架＋彩色座椅，坐著跟體育館一樣的觀眾（mapBuildFans）
-  for (let s = 0; s < 6; s++) {
-    const z = hd + 1.2 + s * 0.85, y = s * 0.45;
-    mapBox(P, 22, 0.08, 0.85, '#C9D0D8', 0, y + 0.42, z);
-    mapBox(P, 22, 0.42, 0.06, '#9AA4AF', 0, y + 0.21, z - 0.42);
-    fanSeats(P, s, y + 0.46, z);
-  }
-  for (const x of [-11, -5.5, 0, 5.5, 11]) mapBox(P, 0.08, 3.1, 0.08, '#7D8792', x, 1.55, hd + 1.2 + 5 * 0.85 + 0.4);
-  mapBox(P, 22.2, 0.06, 0.06, '#7D8792', 0, 3.1, hd + 1.2 + 5 * 0.85 + 0.4);
+  mapBuildLounge(P);   // 12-22 看台拆掉（使用者「室外的拿掉」「空椅子也拿掉 不如換其他的東西讓地圖更好看」）→ 涼亭、營火、衝浪板（吊床使用者說怪，拿掉）
   // 遮陽傘＋躺椅（海邊）
   const r = rnd32(61);
   for (let i = 0; i < 8; i++) {
@@ -671,6 +676,37 @@ function mapRock(list, x, z, s, sy, seed) {   // 一顆不規則的石頭
   for (let i = 0; i < p.count; i++) { const k = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`; if (!bump.has(k)) bump.set(k, 0.75 + r() * 0.5); const b = bump.get(k); p.setXYZ(i, p.getX(i) * b, Math.max(-0.3, p.getY(i)) * b, p.getZ(i) * b); }
   g.computeVertexNormals();
   list.push(mapCol(g, r() < 0.5 ? '#6E6458' : '#7F7466', new THREE.Matrix4().compose(new THREE.Vector3(x, mapGroundY(x, z) - 0.15 * s, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * 6.28, 0)), new THREE.Vector3(s, s * sy, s * (0.8 + r() * 0.4)))));
+}
+// 原本看台那塊（球場 +z 邊線外 z 13～21）：兩座白色涼亭躺床、中間一圈營火＋木頭長凳、左邊一排插在沙裡的衝浪板；後面多種幾棵棕櫚
+//   全部併進沙灘擺設那一件（不多畫圖指令）；人走得到的地方用 MAP_SOLID 擋
+function mapBuildLounge(P) {
+  const gy = mapGroundY, r = rnd32(171);
+  for (const [x, z, cs] of [[-8, 16.5, ['#15B3A3', '#F7C23A', '#F0532D']], [8, 16.5, ['#F0532D', '#2E6FD8', '#15B3A3']]]) {   // 涼亭：四根木柱、白布頂、兩邊綁起來的布簾、躺床＋靠墊
+    const y = gy(x, z);
+    for (const [dx, dz] of [[-1.25, -1.05], [1.25, -1.05], [-1.25, 1.05], [1.25, 1.05]]) mapCyl(P, 0.06, 0.07, 2.55, '#B08A5C', x + dx, y - 0.05, z + dz, 7);
+    mapBox(P, 2.75, 0.06, 2.35, '#FAF8F2', x, y + 2.52, z);
+    for (const dz of [-1.16, 1.16]) mapBox(P, 2.75, 0.3, 0.03, '#FAF8F2', x, y + 2.35, z + dz);
+    for (const dx of [-1.36, 1.36]) mapBox(P, 0.03, 0.3, 2.35, '#FAF8F2', x + dx, y + 2.35, z);
+    for (const dx of [-1.25, 1.25]) { const g = new THREE.CylinderGeometry(0.16, 0.07, 2.2, 8); g.scale(1, 1, 0.55); P.push(mapCol(g, '#F1EEE6', mapM4(x + dx * 0.97, y + 1.3, z - 1.05))); mapBox(P, 0.2, 0.05, 0.12, '#C9A46A', x + dx * 0.97, y + 1.2, z - 1.05); }   // 布簾＋綁帶
+    mapBox(P, 2.2, 0.32, 1.85, '#9C7A52', x, y + 0.16, z + 0.05); mapBox(P, 2.1, 0.17, 1.75, '#F4F1EA', x, y + 0.4, z + 0.05);
+    for (let i = 0; i < 3; i++) mapBox(P, 0.55, 0.32, 0.14, cs[i], x - 0.65 + i * 0.65, y + 0.62, z + 0.78, 0, -0.25);
+    mapBox(P, 0.7, 0.04, 0.45, '#E8E2D6', x + 1.65 * Math.sign(x), y + 0.012, z - 0.9, 0.3);   // 床邊浴巾
+  }
+  { const x = 0, z = 17.6, y = gy(x, z);   // 營火：一圈石頭、燒黑的炭、木頭堆成小帳篷，後面三張半圓排的木頭長凳（開口朝球場）
+    for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2; mapRock(P, x + Math.cos(a) * 0.72, z + Math.sin(a) * 0.72, 0.2 + r() * 0.06, 0.7, 300 + i); }
+    mapCyl(P, 0.62, 0.62, 0.04, '#2A2420', x, y + 0.01, z, 14);
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4, g = new THREE.CylinderGeometry(0.06, 0.07, 1.0, 6); g.translate(0, 0.5, 0); P.push(mapCol(g, i % 2 ? '#6B4E33' : '#5A4029', mapM4(x + Math.cos(a) * 0.3, y, z + Math.sin(a) * 0.3, -a + Math.PI / 2, 0, 0.45))); }
+    for (const a of [Math.PI * 0.5, Math.PI * 0.18, Math.PI * 0.82]) {
+      const bx = x + Math.cos(a) * 2.3, bz = z + Math.sin(a) * 2.3, g = new THREE.CylinderGeometry(0.22, 0.22, 1.9, 10, 1, false, 0, Math.PI); g.rotateZ(Math.PI / 2); g.rotateX(Math.PI / 2);
+      P.push(mapCol(g, '#8A6A48', mapM4(bx, gy(bx, bz) + 0.42, bz, -a + Math.PI / 2))); for (const s of [-0.65, 0.65]) mapBox(P, 0.14, 0.42, 0.3, '#6E5539', bx + Math.sin(a) * s, gy(bx, bz) + 0.21, bz - Math.cos(a) * s, -a + Math.PI / 2);
+    }
+  }
+  for (let i = 0; i < 5; i++) {   // 衝浪板插在沙裡（後面一根木頭橫桿靠著）
+    const x = -14.4 + i * 0.68, z = 14.2, b = new THREE.SphereGeometry(1, 14, 8); b.scale(0.27, 1.05, 0.045);
+    P.push(mapCol(b, ['#F7C23A', '#15B3A3', '#FFFFFF', '#F0532D', '#2E6FD8'][i], mapM4(x, gy(x, z) + 0.85, z, 0.15 * (r() - 0.5), -0.12)));
+    mapBox(P, 0.03, 0.25, 0.046, ['#F0532D', '#1C2A4A', '#15B3A3', '#FFFFFF', '#F7C23A'][i], x, gy(x, z) + 1.25, z - 0.055, 0, -0.12);   // 板子上的條紋
+  }
+  mapBox(P, 3.8, 0.08, 0.08, '#9C7D58', -13, gy(-13, 14.4) + 1.25, 14.4); for (const x of [-14.9, -11.1]) mapCyl(P, 0.05, 0.05, 1.3, '#8A6E50', x, gy(x, 14.4) - 0.05, 14.4, 6);
 }
 function mapBuildScenery(P) {
   const r = rnd32(71), gy = mapGroundY;
@@ -756,21 +792,28 @@ function mapBuildScenery(P) {
   for (let x = -70; x <= 6; x += 2.2) { const z = MAP_SHORE0 - 26; P.push(mapCol(new THREE.SphereGeometry(0.2, 8, 6), Math.round(x / 2.2) % 2 ? '#E4483A' : '#FFFFFF', mapM4(x, MAP_SEA_Y + 0.02, z))); }
 }
 // 沙丘上的海灘草：一叢三片交叉的細葉，透明裁切
+// 12-22 使用者「地上的草 都不寫實」：海灘草（濱草）細長、灰綠混枯黃、根部暗，只長在沙丘上（後面、兩端遠處），球場附近平的沙上不長
 function mapBuildGrass() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c = cv.getContext('2d'), r = rnd32(83);
-  for (let i = 0; i < 34; i++) { const x0 = 20 + r() * 88, lean = (r() - 0.5) * 70, h = 60 + r() * 64; c.strokeStyle = `rgb(${110 + r() * 50},${125 + r() * 40},${55 + r() * 25})`; c.lineWidth = 2 + r() * 2; c.beginPath(); c.moveTo(x0, 128); c.quadraticCurveTo(x0 + lean * 0.3, 128 - h * 0.6, x0 + lean, 128 - h); c.stroke(); }
+  c.lineCap = 'round';
+  for (let i = 0; i < 70; i++) {
+    const x0 = 34 + r() * 60, lean = (r() - 0.5) * 90, h = 50 + r() * 76, dead = r() < 0.35, gg = r();
+    const top = dead ? `rgb(${190 + gg * 20},${172 + gg * 18},${120 + gg * 20})` : `rgb(${128 + gg * 30},${146 + gg * 24},${98 + gg * 20})`, bot = dead ? 'rgb(120,104,70)' : 'rgb(70,86,52)';
+    const gr = c.createLinearGradient(0, 128, 0, 128 - h); gr.addColorStop(0, bot); gr.addColorStop(0.5, top); gr.addColorStop(1, top);
+    c.strokeStyle = gr; c.lineWidth = 1.1 + r() * 1.3; c.beginPath(); c.moveTo(x0, 128); c.quadraticCurveTo(x0 + lean * 0.25, 128 - h * 0.6, x0 + lean, 128 - h); c.stroke();
+  }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const parts = []; for (let k = 0; k < 3; k++) { const g = new THREE.PlaneGeometry(1.1, 0.8); g.translate(0, 0.38, 0); g.rotateY((k * Math.PI) / 3); parts.push(g); }
+  const parts = []; for (let k = 0; k < 3; k++) { const g = new THREE.PlaneGeometry(1.0, 0.95); g.translate(0, 0.45, 0); g.rotateY((k * Math.PI) / 3); parts.push(g); }
   const geo = mergeGeometries(parts, false), spots = [], rr = rnd32(84);
-  for (let n = 0; n < 4000 && spots.length < 700; n++) {
+  for (let n = 0; n < 6000 && spots.length < 700; n++) {
     const x = (rr() - 0.5) * 160, z = -10 + rr() * 70, out = Math.hypot(Math.max(0, Math.abs(x) - 15), Math.max(0, Math.abs(z) - 10));
-    if (out < 4 || mapShoreD(x, z) < 9 || (z > 12.5 && z < 21 && Math.abs(x) < 13)) continue;
-    const dune = Math.max(z - 22, -x - 60, 0);
-    if (rr() > (dune > 0 ? 0.9 : 0.12) * (mapVN(x * 0.15, z * 0.15 + 4) > 0.45 ? 1 : 0.25)) continue;
-    spots.push([x, z]);
+    if (out < 7 || mapShoreD(x, z) < 10) continue;
+    const dune = Math.max(z - 21, -x - 58, 0), cl = mapVN(x * 0.18, z * 0.18 + 4);   // 一叢一叢：雜訊高的地方才長
+    if (dune <= 0 || rr() > Math.min(1, dune / 3) * (cl > 0.5 ? 0.95 : 0.15)) continue;
+    spots.push([x + (rr() - 0.5) * 0.6, z + (rr() - 0.5) * 0.6]);
   }
   const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }), spots.length);
-  spots.forEach(([x, z], i) => m.setMatrixAt(i, mapM4(x, mapGroundY(x, z) - 0.05, z, rr() * 6.28, 0, 0, 0.7 + rr() * 0.8)));
+  spots.forEach(([x, z], i) => { const s = 0.6 + rr() * 0.8; m.setMatrixAt(i, mapM4(x, mapGroundY(x, z) - 0.06, z, rr() * 6.28, 0, 0, s)); });
   m.castShadow = true; m.receiveShadow = true; m.raycast = () => {}; m.computeBoundingSphere();
   return [m];
 }
@@ -961,7 +1004,7 @@ function mapBuildBeach() {
   const g = new THREE.Group(); g.userData.mapScene = true; MAPX.softKind = 'beach';
   hfInit();
   const { L, W } = state.building, sand = mapSandTex();
-  g.add(...mapBuildGround(sand), ...mapBuildSea(), ...mapBuildPalms(), ...mapBuildProps(L / 2, W / 2), ...mapBuildFans(W / 2));
+  g.add(...mapBuildGround(sand), ...mapBuildSea(), ...mapBuildPalms(), ...mapBuildProps(L / 2, W / 2));
   MAPX.sand = sand;
   return g;
 }

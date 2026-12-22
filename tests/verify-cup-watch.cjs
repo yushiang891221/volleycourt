@@ -109,7 +109,7 @@ const root = path.resolve(__dirname, '..');
     const AR = rd('03-z-map-arena.js').match(/const ARENA_X = ([\d.]+), ARENA_Z = ([\d.]+)/).slice(1).map(Number);   // 體育館座位照場邊擋板算
     const list = new Function('MAPX', 'mapSoft', 'ARENA_X', 'ARENA_Z', seatsSrc + '; return cwSeats();')({ kind }, () => kind === 'beach' || kind === 'snow', ...AR);
     assert.equal(list.length, 3, kind + ' 有 3 個位子');
-    for (const [name, x, eye, z, fov] of list) assert(name && Math.hypot(x, z) > 14 && eye > 2 && fov >= 30 && fov <= 70, kind + ' 位子在看台上：' + name);
+    for (const [name, x, eye, z, fov] of list) assert(name && Math.hypot(x, z) > 14 && eye > 2 && fov >= 30 && fov <= 70, kind + ' 位子在場邊看得到整個場：' + name);
   }
   { // 12-20 盃賽比賽房等所有人最多 10 分鐘：比賽頁（等人、提早不請伺服器開、先站上場）＋伺服器擋提早開賽、給 at＋wait
     const g = fs.readFileSync(path.join(root, 'gym.html'), 'utf8'), sv = fs.readFileSync(path.join(root, 'server/rt/server.mjs'), 'utf8');

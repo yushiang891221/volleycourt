@@ -3,7 +3,7 @@
 // 跟沙灘同一套（03-z-map-scene.js）：球館資料照舊，只藏起來換景；沒有牆、沒有屋頂；球落地陷進雪裡不彈（BALL_OPEN.sand）
 // 厚雪：整片雪面比鞋底高 1～4 cm（站著鞋底就埋在雪裡）；腳印 5.5～7 cm、撲救壓出整個人的形狀 8 cm，用沙灘那張高度圖畫，
 //   只改畫面、人和球的物理照平地算 → 走路跑步手感跟其他場地一樣；雪不會被風吹平，痕跡一直留著
-// 配置：看台在 +z（跟沙灘同一個位置：觀賽視角、電腦走位範圍都不用改）；-z 那邊是聖誕村（大聖誕樹、兩間木屋、雪橇＋麋鹿＋聖誕老公公）；
+// 配置：+z 原本是看台（12-22 拆掉改成聖誕市集）（跟沙灘同一個位置：觀賽視角、電腦走位範圍都不用改）；-z 那邊是聖誕村（大聖誕樹、兩間木屋、雪橇＋麋鹿＋聖誕老公公）；
 //   兩邊端線後面各一間木屋、雪人、小聖誕樹（從自己底線往對面看得到）；最外圈一圈雪松、遠處雪山
 // 手機（MAP_LITE）：樹、人的面數少、樹少一半；雪坑不找影子（凹越深越藍）；雪花少；擺設不投影；燈泡不閃
 const SNOW = { fallU: null, blink: null, aurU: null, fairyU: null, t: 0 };
@@ -118,7 +118,7 @@ function snowLight() {
   if (MAPX.sandU) MAPX.sandU.uSunL.value = SNOW_SUN.clone().normalize();   // 雪坑的影子照這個光算
 }
 // ---- 走得到的範圍：擋住看得到的東西（看台、聖誕樹、雪橇、雪人、木屋）
-const SNOW_SOLID = [[0, 16.8, 11.4, 2.9], [0, -20, 3.4, 3.4], [-6.1, -17.6, 2.9, 0.75], [-10.4, -16.4, 0.3, 0.3], [0, -16.3, 4.5, 0.15], [5.9, -16.8, 0.65, 0.35], [-2.8, -17.2, 0.3, 0.3], [-20.6, -11.2, 0.3, 0.3], [21.05, 12.6, 0.5, 0.4], [-22, 4, 0.3, 0.3], [-13, -16.4, 0.15, 0.15], [13, -16.4, 0.15, 0.15], [-20, -16.4, 0.15, 0.15], [20, -16.4, 0.15, 0.15], [21, -9.5, 0.6, 0.6], [-21.5, 7.5, 0.6, 0.6], [9, -17, 0.6, 0.6], [22.5, 10, 0.6, 0.6], [-23, -12, 0.9, 0.9], [23.5, -14, 0.9, 0.9], [-23.5, 13.5, 0.9, 0.9], [23.5, 13.5, 0.9, 0.9], [-10, -20.5, 0.15, 0.15], [10, -20.5, 0.15, 0.15]];   // 最後兩個：燈帶的細桿
+const SNOW_SOLID = [[0, 17.6, 13, 1.1], [0, -20, 3.4, 3.4], [-6.1, -17.6, 2.9, 0.75], [-10.4, -16.4, 0.3, 0.3], [0, -16.3, 4.5, 0.15], [5.9, -16.8, 0.65, 0.35], [-2.8, -17.2, 0.3, 0.3], [-20.6, -11.2, 0.3, 0.3], [21.05, 12.6, 0.5, 0.4], [-22, 4, 0.3, 0.3], [-13, -16.4, 0.15, 0.15], [13, -16.4, 0.15, 0.15], [-20, -16.4, 0.15, 0.15], [20, -16.4, 0.15, 0.15], [21, -9.5, 0.6, 0.6], [-21.5, 7.5, 0.6, 0.6], [9, -17, 0.6, 0.6], [22.5, 10, 0.6, 0.6], [-23, -12, 0.9, 0.9], [23.5, -14, 0.9, 0.9], [-23.5, 13.5, 0.9, 0.9], [23.5, 13.5, 0.9, 0.9], [-10, -20.5, 0.15, 0.15], [10, -20.5, 0.15, 0.15]];   // 最後兩個：燈帶的細桿
 function snowWalkClamp(x, z) {
   x = clamp(x, -26, 26); z = clamp(z, -18.2, 20);
   for (const [bx, bz, w, h] of SNOW_SOLID) {
@@ -483,21 +483,29 @@ function snowForest() {
   out.push(snowMountains());
   return out;
 }
-// 看台：跟沙灘同一個位置、同一張觀眾貼圖（不會動）；椅子紅綠白，看台頂一串彩色燈泡＋綠色花圈
-const SNOW_SEAT = [['#B5162B', '#C9283C', '#8E0F20'], ['#F1EDE3', '#FFFFFF', '#CFC9BC'], ['#1E6B3C', '#28804A', '#154E2B'], ['#F1EDE3', '#FFFFFF', '#CFC9BC']];
-const snowSeat = (row, s) => SNOW_SEAT[(row % 2) * 2 + s % 2];
-function snowStands(P, bulbs, hd) {
-  for (let s = 0; s < 6; s++) {
-    const z = hd + 1.2 + s * 0.85, y = s * 0.45;
-    mapBox(P, 22, 0.08, 0.85, '#C9D0D8', 0, y + 0.42, z); mapBox(P, 22, 0.42, 0.06, '#9AA4AF', 0, y + 0.21, z - 0.42);
-    for (let i = 0; i < FAN_N; i++) { const c = snowSeat(s % 4, (fanShift(s) + i) % 19), x = (FAN_N / 2 - i - 0.5) * FAN_W; mapBox(P, 0.42, 0.08, 0.34, c[2], x, y + 0.85, z + 0.19); mapBox(P, 0.42, 0.42, 0.04, c[0], x, y + 1.12, z + 0.36); }
+// 12-22 看台拆掉（使用者「室外的拿掉」「空椅子也拿掉 不如換其他的東西讓地圖更好看」）→ 原本看台那塊（z 13～21）改成市集
+//   使用者給照片「攤位應該會長這樣 白色遮陽 白色小桌子 然後排連在一起好幾攤」：七攤排成一排（微微彎），每攤一支白色方形大陽傘、
+//   鋪白桌巾的小桌子、桌上一盞暖黃小燈和小東西；傘底下自己亮（像照片被燈照亮）；傘頂之間拉一串串燈泡，後面一排雪松
+//   全部併進雪地擺設那一件（不多畫圖指令）
+const SNOW_MKT = [-12, -8, -4, 0, 4, 8, 12].map((x) => [x, 16.9 + 0.012 * x * x]);
+function snowMarket(P, G, bulbs, M) {
+  const r = rnd32(181), tops = [];
+  for (const [x, z] of SNOW_MKT) {
+    const y = snowLandY(x, z) - 0.03, ry = -x * 0.02;
+    mapCyl(P, 0.04, 0.04, 2.75, '#D8D8D4', x, y, z + 0.55, 8);   // 傘柱（插在桌子後面）
+    { const g = new THREE.ConeGeometry(1.85, 0.85, 4, 1, true); g.rotateY(Math.PI / 4); P.push(mapCol(g, '#F4F3EE', mapM4(x, y + 3.0, z + 0.55, ry))); }   // 白色方傘（四角錐，上面）
+    { const g = new THREE.ConeGeometry(1.83, 0.85, 4, 1, true); g.rotateY(Math.PI / 4); const ix = g.index.array; for (let k = 0; k < ix.length; k += 3) { const t = ix[k]; ix[k] = ix[k + 2]; ix[k + 2] = t; } g.computeVertexNormals(); G.push(mapCol(g, '#F3D7A6', mapM4(x, y + 2.985, z + 0.55, ry))); }   // 傘的裡面（同一個形狀翻過來、自己亮：被桌上的燈照亮）
+    for (let k = 0; k < 4; k++) { const a = ry + k * Math.PI / 2, ox = Math.sin(a) * 1.3, oz = Math.cos(a) * 1.3; mapBox(P, 2.6, 0.14, 0.015, '#ECEBE5', x + ox, y + 2.51, z + 0.55 + oz, a); }   // 傘邊垂下來一圈布
+    mapBox(P, 1.7, 0.05, 0.8, '#F7F6F2', x, y + 0.78, z); mapBox(P, 1.74, 0.62, 0.84, '#EFEEE8', x, y + 0.45, z);   // 白桌子＋桌巾垂到快到地
+    for (const dx of [-0.75, 0.75]) mapBox(P, 0.05, 0.14, 0.05, '#BDBDB8', x + dx, y + 0.07, z);
+    { const lx = x + (r() - 0.5) * 0.9; mapCyl(P, 0.05, 0.07, 0.22, '#8A6A48', lx, y + 0.8, z + 0.15, 8); G.push(mapCol(new THREE.CylinderGeometry(0.1, 0.13, 0.16, 10), '#FFD08A', mapM4(lx, y + 1.1, z + 0.15))); }   // 桌上小燈
+    for (let k = 0; k < 6; k++) { const px = x - 0.7 + k * 0.28 + (r() - 0.5) * 0.08, pz = z - 0.2 + (r() - 0.5) * 0.25, h = 0.06 + r() * 0.14;
+      if (r() < 0.5) mapCyl(P, 0.05, 0.05, h, ['#B5162B', '#F1EDE3', '#C9A24A', '#2E5E4E'][k % 4], px, y + 0.8, pz, 8); else mapBox(P, 0.16, h, 0.12, ['#C9A24A', '#8C2F3A', '#E8E3D8', '#1E6B3C'][k % 4], px, y + 0.8 + h / 2, pz); }   // 熱紅酒、蠟燭、小禮物
+    tops.push([x, y + 3.2, z + 0.55]);
   }
-  const top = hd + 1.2 + 5 * 0.85 + 0.4;
-  for (const x of [-11, -5.5, 0, 5.5, 11]) { mapBox(P, 0.08, 3.1, 0.08, '#7D8792', x, 1.55, top); mapBox(P, 0.2, 0.1, 0.2, SC.snow, x, 3.15, top); }
-  mapBox(P, 22.2, 0.06, 0.06, '#7D8792', 0, 3.1, top); mapBox(P, 22.2, 0.08, 0.12, SC.snow, 0, 3.16, top);
-  const gar = new THREE.CatmullRomCurve3(Array.from({ length: 23 }, (_, i) => new THREE.Vector3(-11 + i, 3.0 - 0.28 * Math.abs(Math.sin((i * Math.PI) / 5.5)), top - 0.08)));
-  P.push(mapCol(new THREE.TubeGeometry(gar, MAP_LITE ? 44 : 88, 0.08, 5, false), SC.dkgreen));
-  for (let k = 0; k < 4; k++) snowString(bulbs, -11 + k * 5.5, 3.08, top - 0.12, -5.5 + k * 5.5, 3.08, top - 0.12, 11, 0.32);
+  for (let k = 0; k + 1 < tops.length; k++) { const [a, b] = [tops[k], tops[k + 1]]; snowString(bulbs, a[0], a[1] - 0.05, a[2], b[0], b[1] - 0.05, b[2], 10, 0.35); }   // 傘頂之間一串串
+  for (let k = 0; k < tops.length; k++) { const [x, yy, z] = tops[k], bx = x + (k % 2 ? 1.2 : -1.2); snowString(bulbs, x, yy - 0.05, z, bx, 3.6, z + 4.2, 9, 0.45); mapCyl(P, 0.05, 0.05, 3.7, '#3A3A3E', bx, snowLandY(bx, z + 4.2) - 0.1, z + 4.2, 6); }   // 往後拉到細桿上（像照片斜斜的燈串）
+  for (const [x, z] of [[-4.5, 23.2], [4.5, 23.4], [-13.5, 22.6], [13.5, 22.8], [-9, 24], [9.5, 24.2]]) { const s = 0.8 + r() * 0.35; snowFirMesh(P, M, 6.5 * s, 2.0 * s, 0.75, Math.round(x * 3 + z), mapM4(x, snowLandY(x, z) - 0.15, z, r() * 6)); }   // 後面一排雪松
 }
 // 站著的人（冬天衣服）＋聖誕老公公（雪橇旁揮手）
 function snowPeople(P) {
@@ -533,7 +541,7 @@ function snowBuild() {
   const g = new THREE.Group(); g.userData.mapScene = true; MAPX.softKind = 'snow';
   hfInit();
   const { W } = state.building, sn = snowTex(), P = [], G = [], bulbs = [], M = [];
-  snowStands(P, bulbs, W / 2); snowBigTree(P, G, bulbs, M);
+  snowMarket(P, G, bulbs, M); snowBigTree(P, G, bulbs, M);
   snowCabin(P, G, -14, -24.5, 0); snowCabin(P, G, 14, -24.5, 0, 4.6, 4.0); snowCabin(P, G, -30, -5, Math.PI / 2, 5.0, 4.2); snowCabin(P, G, 30, 6, -Math.PI / 2, 4.8, 4.0);
   snowSleigh(P, -7.6, -17.6);
   snowMan(P, 21, -9.5, -Math.PI / 2 - 0.4, 1, 0); snowMan(P, -21.5, 7.5, Math.PI / 2 + 0.3, 0.95, 1); snowMan(P, 9, -17, Math.PI * 0.95, 0.8, 1); snowMan(P, 22.5, 10, -Math.PI / 2 + 0.5, 1.1, 0);
@@ -552,7 +560,7 @@ function snowBuild() {
   const props = new THREE.Mesh(mergeGeometries(P, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, envMapIntensity: 0.6, side: THREE.DoubleSide }));
   props.castShadow = !MAP_LITE; props.receiveShadow = true; props.raycast = () => {};
   const glow = new THREE.Mesh(mergeGeometries(G, false), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide })); glow.raycast = () => {};
-  g.add(...mapBuildGround(sn), props, glow, snowFirMerged(M), ...snowBulbs(bulbs), fairy, ...snowForest(), ...mapBuildFans(W / 2, snowSeat), snowFall(), ...(MAP_LITE ? [] : [snowAurora()]));
+  g.add(...mapBuildGround(sn), props, glow, snowFirMerged(M), ...snowBulbs(bulbs), fairy, ...snowForest(), snowFall(), ...(MAP_LITE ? [] : [snowAurora()]));
   MAPX.sand = sn;
   return g;
 }

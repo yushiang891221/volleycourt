@@ -164,7 +164,7 @@ function arenaFrontCrowd(path, rows) {
     flush();
   }
   if (!spots.length) return [];
-  const out = fanCrowd(0, false, spots, 3, true);   // 室內：長褲、不戴草帽
+  const out = fanCrowd(spots, 3, true);   // 室內：長褲、不戴草帽
   const parts = [mapCol(new THREE.BoxGeometry(0.42, 0.08, 0.34), '#16305F', mapM4(0, 0.39, 0.02)), mapCol(new THREE.BoxGeometry(0.42, 0.42, 0.04), '#1B3A78', mapM4(0, 0.66, 0.19)), mapCol(new THREE.BoxGeometry(0.05, 0.36, 0.05), '#11151D', mapM4(0, 0.18, 0.05))];
   const seats = new THREE.InstancedMesh(mergeGeometries(parts, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), seatM.length);
   seatM.forEach((m, i) => seats.setMatrixAt(i, m)); seats.raycast = () => {}; seats.computeBoundingSphere(); out.push(seats);

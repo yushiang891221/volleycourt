@@ -1,12 +1,6 @@
 // ---------------------------------------------------------------- 沙灘的觀眾（2026-12-15 使用者：「在觀賽台上的，還有一點點站在靠海那側沙灘上的人，這邊一點點就好不然會擋到海的風景」）
-// 看台：使用者「不要，我只想要跟體育館的一樣，觀眾是不會動的」→ 同一張觀眾貼圖（arenaCrowdTex），一排一片、不會動；只有椅子換成沙灘看台的顏色
+// 12-22 沙灘、雪地看台整個拆掉（使用者「室外的拿掉」）；以前：使用者「不要，我只想要跟體育館的一樣，觀眾是不會動的」→ 同一張觀眾貼圖（arenaCrowdTex），一排一片、不會動；只有椅子換成沙灘看台的顏色
 // 靠海那側 5 個立體的人也不會動，併進沙灘擺設那一件裡；都在 |x| 9 公尺以外：從球場中間、從看台往海看都不會擋到
-const FAN_SEAT = [['#E0512F', '#F0653F', '#B83E22'], ['#F1EDE3', '#FFFFFF', '#CFC9BC'], ['#149A8C', '#1DB5A5', '#0E776C'], ['#E6B02F', '#F7C644', '#BC8C1C']];
-const FAN_W = ARENA_TILE / 19, FAN_N = 39, fanSeat = (row, s) => FAN_SEAT[(row % 2) * 2 + s % 2], fanShift = (s) => (s * 7 + 3) % 19;   // 每排從貼圖不同的座位開始，前後排才不會同一個人
-// 第 s 階的椅子（立體椅墊＋椅背，藏在貼圖後面；從旁邊看才不是空的）
-function fanSeats(P, s, y, z) {
-  for (let i = 0; i < FAN_N; i++) { const c = fanSeat(s % 4, (fanShift(s) + i) % 19), x = (FAN_N / 2 - i - 0.5) * FAN_W; mapBox(P, 0.42, 0.08, 0.34, c[2], x, y + 0.39, z + 0.19); mapBox(P, 0.42, 0.42, 0.04, c[0], x, y + 0.66, z + 0.36); }
-}
 // 12-22 使用者「把場邊觀眾都做成逼真版的 不要只是紙板而已（然後不要影響效能 不增加負擔）」：
 //   看台上換成立體、坐著的人（跟靠海那幾個人同一套做法），不會動（使用者以前說觀眾不要動）
 //   省效能的做法：只做 8 種姿勢（男女 × 手放腿上／拍手／一手舉高／兩手舉高），同一種姿勢的人一次畫（InstancedMesh）＝整個看台 8 個畫圖指令；
@@ -22,13 +16,12 @@ function fanCrowdMat() {
   };
   m.customProgramCacheKey = () => 'fanCrowd'; return m;
 }
-function fanCrowd(hd, winter, spots = null, seg = MAP_LITE ? 3 : 4, pants = false) {   // spots：自己給座位（大型體育館前幾排）[x, 地板 y, z, 面向, 第一排]；沒給＝沙灘／雪地看台
+function fanCrowd(spots, seg = MAP_LITE ? 3 : 4, pants = false, winter = false) {   // spots：座位 [x, 地板 y, z, 面向, 第一排]（現在只有大型體育館前 2 排用；12-22 沙灘、雪地看台拆掉了）
   const NV = 8, arms = [0, 0, 0, 0, 0, 5, 3, 4], wt = [0.15, 0.15, 0.14, 0.14, 0.12, 0.15, 0.1, 0.05], r = rnd32(131), seats = Array.from({ length: NV }, () => []), pick = (a) => a[Math.floor(r() * a.length)];
   // 12-22 寫實：衣服顏色收斂一點（深藍、炭灰、酒紅、墨綠、米白、駝色為主，少數亮色），帽子每個人自己的顏色
   const TOP = winter ? ['#2B3550', '#1F2430', '#3B3F46', '#6B2430', '#2E4A3A', '#D9D2C4', '#8A6A4A', '#4A5468', '#B23A3A', '#1E5A8C', '#E8E3D8', '#5E4636', '#C9A24A', '#7A8088'] : ['#C9532F', '#2C9C90', '#DEDBD3', '#B4B9C2', '#2B3550', '#15181F', '#D9AC45', '#6C7688', '#8A3C3C', '#3D5684', '#F7F3EA', '#EE6A4A', '#1FA597', '#E88FA2'];
   const HAT = ['#2B3550', '#8C2F3A', '#D9D2C4', '#3B3F46', '#2E5E4E', '#B5162B', '#C9A24A', '#1F2430', '#6E7E8E', '#E8E3D8'];
   const LOW = winter || pants ? SNOW_LOW : ['#1D2433', '#2A2E38', '#4A5268', '#2B3B5E', '#E9DFC8', '#4C7FA8'];
-  if (!spots) { spots = []; for (let s = 0; s < 6; s++) for (let i = 0; i < FAN_N; i++) { const x = (FAN_N / 2 - i - 0.5) * FAN_W; spots.push([x, s * 0.45 + 0.46, hd + 1.2 + s * 0.85 + 0.17, -x * 0.012, s === 0]); } }
   for (const [x, y, z, ry, front] of spots) {
     if (r() > 0.86) continue;   // 有些位子空著
     let v = 0; for (let q = r(); v < NV - 1 && (q -= wt[v]) > 0;) v++;   // 七成手放腿上、一成五拍手、一成舉一手、半成舉兩手
@@ -52,9 +45,6 @@ function fanCrowd(hd, winter, spots = null, seg = MAP_LITE ? 3 : 4, pants = fals
     im.castShadow = !MAP_LITE; im.receiveShadow = true; im.raycast = () => {}; im.userData.fans = true; im.computeBoundingSphere(); out.push(im);
   } }
   return out;
-}
-function mapBuildFans(hd, seat = fanSeat) {
-  return fanCrowd(hd, MAPX.kind === 'snow');
 }
 const FAN_SKIN = ['#F0C7A2', '#E3B088', '#CF9A70', '#B37B52', '#8A5A3B'], FAN_HAIR = ['#1B1512', '#2A1D16', '#4A3020', '#7A5230', '#C79A55'];
 const SNOW_TOP = ['#C21F2B', '#1E7A46', '#F4F1EC', '#27406F', '#E6B33A', '#3E86C8', '#8C2F3A', '#2E5E4E', '#D9D2C4', '#5A3E2B'], SNOW_LOW = ['#1F2430', '#2B3B5E', '#3B3F46', '#4A3A2E', '#1E2A24'];   // 雪地觀眾：羽絨外套、毛衣；深色長褲
