@@ -8,7 +8,7 @@ import { myLookCode, aiLook } from './appearance.js';
 import * as P from './progress.js';
 import { devIcon, devKind } from './device-icon.js';   // 12-18 組隊名牌旁的裝置圖示
 import { installParty } from './lobby-party.js';
-import { tierOf } from './ranks.js';
+import { tierOf, TIERS } from './ranks.js';
 import { mountLobbyGym } from './lobby-gym.js';
 import './login-week.js';   // 12-06 右上角七天任務
 import './lobby-news.js?v=1218';   // 12-07 大廳公告分則（像信箱）
@@ -116,7 +116,7 @@ function renderParty() {
   picks.forEach((s, i) => { if (s && i) stanceOf.set(party[i].id, s); });
   stances = assignStances(party.map((m, i) => (i ? m.id : 'self')), stanceOf, mode);
   stances = stances.map((s, i) => { const j = s.mate; if (j == null || !((picks[i] && picks[i] !== 'arm') || (picks[j] && picks[j] !== 'arm'))) return s; return { type: picks[i] && picks[i] !== 'arm' ? picks[i] : 'ball' }; });
-  if (slim()) renderMine(null, null);
+  if (slim()) renderMine(null);
   const slots = $('party-slots'); slots.replaceChildren(); slots.dataset.mode = mode; slots.classList.toggle('mobile-party', slim());
   for (let i = 0; i < count; i++) {
     const m = party[i], el = document.createElement('div'); el.className = `party-slot slot-${i}${i === 0 ? ' is-self' : ''}`;
@@ -134,7 +134,11 @@ function renderParty() {
       if (slim()) { label.append(name, rank); if (kick) label.append(kick); }
       else {
         label.append(name);
-        if (i === 0) renderMine(rank, kick);
+        if (i === 0) {
+          renderMine({ ...m, likes: myLikes ?? m.likes }, kick);
+          // 12-22 使用者「護盾可以放在人的頭上 名牌上面」
+          if (m.rating !== null && (Number(m.placed) >= 10 || m.placed === true) && m.shields > 0) { const sh = document.createElement('div'); sh.className = 'pl-shields'; sh.title = '保段盾牌：會掉段時擋一次'; for (let k = 0; k < m.shields; k++) sh.append(plIcon('shield')); el.append(sh); }
+        }
         else { const pop = document.createElement('div'); pop.className = 'pl-pop'; const card = document.createElement('div'); card.append(rank); if (kick) card.append(kick); pop.append(card); el.append(pop); label.classList.add('has-pop'); }
       }
       if (m.online === false) { const status = document.createElement('small'); status.textContent = '斷線中'; label.append(status); }
@@ -158,10 +162,33 @@ function renderParty() {
   }
 }
 // 12-22 積分賽卡片標題旁：自己這個模式的分數／段位、盾牌、讚，下面一顆小的「離開隊伍」（電腦版；手機還在名牌上）
-function renderMine(rank, kick) {
+function renderMine(m, kick) {
+  // 12-22 使用者「全部都可以分開 … 數字可以用進度條 離下一個段位幾分現在幾分」：段位＋進度條、讚各自一塊；離開隊伍放卡片右上角
   const card = document.querySelector('.match-card'), h2 = card?.querySelector('h2'); if (!h2) return;
   let box = $('mc-mine'); if (!box) { box = document.createElement('div'); box.id = 'mc-mine'; h2.after(box); }
-  box.hidden = !rank; box.replaceChildren(...[rank, kick].filter(Boolean));
+  let leave = $('mc-leave'); if (!leave) { leave = document.createElement('div'); leave.id = 'mc-leave'; card.append(leave); }
+  leave.replaceChildren(...(kick ? [kick] : []));
+  box.hidden = !m; if (!m) return box.replaceChildren();
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const placed = m.rating !== null && (Number(m.placed) >= 10 || m.placed === true), r = Number(m.rating) || 0;
+  let tier, pct, now, goal, hint;
+  if (!placed) {
+    const g = m.rating === null ? 0 : Math.max(0, Math.min(9, Number(m.placed) || 0));
+    tier = '天梯'; pct = g / 10; now = `${g} / 10 場`; goal = ''; hint = `再打 ${10 - g} 場就有段位`;
+  } else {
+    const k = TIERS.reduce((j, t, x) => (r >= t.min ? x : j), 0), cur = TIERS[k], next = TIERS[k + 1];
+    tier = cur.name; now = `${r} 分`;
+    if (next) { pct = (r - cur.min) / (next.min - cur.min); goal = `${next.min}`; hint = `再 ${next.min - r} 分升「${next.name}」`; }
+    else { pct = 1; goal = ''; hint = '已經是最高段位'; }
+  }
+  const rank = mk('div', 'mm-rank'), bar = mk('div', 'mm-bar'), fill = mk('i');
+  fill.style.width = `${Math.round(Math.max(0.03, Math.min(1, pct)) * 100)}%`;
+  bar.append(fill, mk('span', 'mm-now', now), mk('span', 'mm-goal', goal));
+  const body = mk('div', 'mm-body'); body.append(bar, mk('small', 'mm-hint', hint));
+  rank.append(mk('b', 'mm-tier', tier), body);
+  const parts = [rank];
+  if (!m.ai && m.likes > 0) { const like = mk('div', 'mm-like'); like.title = '收到的讚'; like.append(plIcon('like'), String(m.likes)); parts.push(like); }
+  box.replaceChildren(...parts);
 }
 // 12-05 使用者：手機右上角的「＋」空位看不懂 → 手機藏起空位（css/lobby-mobile.css），改在配對面板上方放「邀請隊友」；隊伍滿了就不顯示
 function syncMobileInvite(slots) {

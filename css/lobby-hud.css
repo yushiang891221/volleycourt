@@ -311,9 +311,22 @@ html.po-hud .pl-pop > div { display: flex; flex-direction: column; align-items: 
 html.po-hud .pl-pop small { font: 800 12px/16px 'Noto Sans TC', sans-serif; color: #0B1B3A; }
 html.po-hud #party-slots:not(.mobile-party) .pl-pop .party-action { margin: 0; background: #0B1B3A !important; color: #FFF4DF !important; }
 html.po-hud #party-slots:not(.mobile-party) .pl-pop .party-action:hover { background: #D8583A !important; }
-html.po-hud #mc-mine { display: flex; align-items: center; gap: 8px; margin: -2px 0 10px; }
+/* 12-22 使用者「全部都可以分開 … 數字可以用進度條」「護盾可以放在人的頭上 名牌上面」 */
+html.po-hud #mc-mine { display: flex; align-items: stretch; gap: 8px; margin: -2px 0 10px; }
 html.po-hud #mc-mine[hidden] { display: none; }
-html.po-hud #mc-mine small { padding: 4px 12px; background: rgba(11, 27, 58, .78); color: #FFF4DF; font: 800 13px/18px 'Noto Sans TC', sans-serif; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
-html.po-hud #mc-mine .pl-stat .pl-ic { color: #FFB81C; }
-html.po-hud #mc-mine .party-action { margin-left: auto; min-height: 0; height: 26px; padding: 0 14px; border: 0; border-radius: 0; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); background: rgba(11, 27, 58, .55); color: #FFF4DF; font: 800 12px/26px 'Noto Sans TC', sans-serif; letter-spacing: .06em; box-shadow: none; cursor: pointer; pointer-events: auto; }
-html.po-hud #mc-mine .party-action:hover { background: #FFF4DF; color: #0B1B3A; }
+html.po-hud .mm-rank { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px 12px 5px 10px; background: rgba(11, 27, 58, .8); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+html.po-hud .mm-tier { flex: none; padding: 3px 9px; background: #FFB81C; color: #0B1B3A; font: 900 13px/16px 'Noto Sans TC', sans-serif; letter-spacing: .04em; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+html.po-hud .mm-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+html.po-hud .mm-bar { position: relative; height: 18px; background: rgba(255, 244, 223, .14); overflow: hidden; }
+html.po-hud .mm-bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: #D8583A; transition: width .4s ease-out; }
+html.po-hud .mm-bar > span { position: absolute; top: 0; font: 900 12px/18px 'Noto Sans TC', sans-serif; color: #FFF4DF; text-shadow: 1px 1px 0 rgba(11, 27, 58, .6); }
+html.po-hud .mm-now { left: 7px; } html.po-hud .mm-goal { right: 7px; opacity: .7; }
+html.po-hud .mm-hint { font: 700 11px/14px 'Noto Sans TC', sans-serif; color: #B9C4DA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.po-hud .mm-like { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 52px; background: rgba(11, 27, 58, .8); color: #FFF4DF; font: 900 14px/16px 'Noto Sans TC', sans-serif; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+html.po-hud .mm-like .pl-ic { width: 17px; height: 17px; color: #FFB81C; }
+html.po-hud #mc-leave { position: absolute; top: 0; right: 0; }
+html.po-hud #mc-leave .party-action { min-height: 0; height: 24px; padding: 0 14px; border: 0; border-radius: 0; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); background: rgba(11, 27, 58, .6); color: #FFF4DF; font: 800 12px/24px 'Noto Sans TC', sans-serif; letter-spacing: .06em; box-shadow: none; cursor: pointer; pointer-events: auto; }
+html.po-hud #mc-leave .party-action:hover { background: #FFF4DF; color: #0B1B3A; }
+html.po-hud .pl-shields { position: absolute; left: 0; bottom: 36px; transform: translateX(-50%); z-index: 2; display: flex; gap: 3px; pointer-events: auto; }
+html.po-hud .pl-shields .pl-ic { width: 24px; height: 26px; color: #FFB81C; filter: drop-shadow(1px 1px 0 #0B1B3A); }
+html.po-hud .pl-shields .pl-ic path { fill: #0B1B3A; }
