@@ -279,3 +279,11 @@ html #equip-panel button.eqx-slot:hover { border-color: var(--pl-line-2); }
 html #equip-panel button.eqx-slot.pick { border-color: var(--po-sun); background: rgba(255,184,28,.18); }
 /* 12-16 裝備分頁：照部位分 6 類＋線條圖示（不再 15 個擠成一團） */
 html #equip-panel .eqx-tabs svg { flex: none; }
+/* 12-22 裝備面板不再用 emoji：格子、目前穿戴、輪盤、金幣列都是線條圖示；目前穿戴有縮圖就放縮圖 */
+html #equip-panel .eqx-ii { color: var(--po-cream); } html #equip-panel .eqx-ii svg { width: 34px; height: 34px; stroke-width: 1.7; }
+html #equip-panel .eqx-item.lock .eqx-ii svg { opacity: .55; }
+html #equip-panel .eqx-wi { width: 36px; height: 36px; overflow: hidden; color: var(--po-cream); } html #equip-panel .eqx-wi svg { width: 18px; height: 18px; }
+html #equip-panel .eqx-wi.has-img { background: var(--po-cream); } html #equip-panel .eqx-wi img { width: 100%; height: 100%; object-fit: cover; display: block; }
+html #equip-panel .eqx-slot b svg { width: 24px; height: 24px; }
+html #equip-panel .eqx-money span { display: inline-flex; align-items: center; gap: 6px; } html #equip-panel .eqx-money svg { width: 16px; height: 16px; }
+.me-stage .me-eq i svg, .me-stage .me-r i svg { width: 14px; height: 14px; display: block; }
