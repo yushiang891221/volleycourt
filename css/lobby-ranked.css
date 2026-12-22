@@ -355,3 +355,9 @@ html.m-touch body #rank-board.po-rb .rb-scopes button { min-height:34px; padding
 html.m-touch body #rank-board.po-rb > header form button { width:44px; height:38px; }
 html.m-touch body #rank-board.po-rb .rb-medal { top:8px; left:10px; font-size:26px; }
 html.m-touch body #rank-board.po-rb .rb-per { padding:4px 0 6px; } html.m-touch body #rank-board.po-rb .rb-per button { font-size:12px; min-height:30px; }
+/* 12-22 使用者「這個看板現在很醜」：名牌的皇冠、盾牌、讚改線條圖示（不用 emoji） */
+.pl-ic { display:inline-flex; width:1em; height:1em; vertical-align:-.14em; font-style:normal; flex:none; }
+.pl-ic svg { width:100%; height:100%; }
+.pl-crown { color:#FFB81C; margin-right:4px; }
+.pl-stat { display:inline-flex; align-items:center; gap:2px; margin-left:7px; vertical-align:top; }
+.pl-stat .pl-ic { width:.95em; height:.95em; opacity:.9; }

@@ -161,6 +161,14 @@ html.po-hud #match-ai:not([hidden]) { width: 100%; height: 44px; margin-top: 8px
 html.po-hud .party-label { background: rgba(10, 18, 34, .62) !important; backdrop-filter: blur(6px); border: 0 !important; border-radius: 0 !important; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); padding: 4px 14px !important; }
 html.po-hud .is-self .party-label { background: rgba(216, 88, 58, .85) !important; color: #FFF4DF !important; }
 html.po-hud .is-self .party-label small { color: #FFE9C7 !important; }
+/* 12-22 使用者「這個看板現在很醜」：名牌精簡——名字大一點、第二行小灰字；離開／請出隊伍從大黑塊改成名牌下緣的小斜切按鈕 */
+html.po-hud #party-slots:not(.mobile-party) .party-label { width: auto !important; min-width: 168px; max-width: 240px !important; gap: 2px; padding: 7px 18px 6px !important; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); background: rgba(11, 27, 58, .8) !important; }
+html.po-hud #party-slots:not(.mobile-party) .is-self .party-label { background: #D8583A !important; }
+html.po-hud #party-slots:not(.mobile-party) .party-label b { font: 900 15px/19px 'Noto Sans TC', sans-serif; letter-spacing: .02em; color: #FFF4DF; text-shadow: 1px 1px 0 rgba(11, 27, 58, .35); }
+html.po-hud #party-slots:not(.mobile-party) .party-label small { font: 700 11px/15px 'Noto Sans TC', sans-serif; color: #B9C4DA !important; }
+html.po-hud #party-slots:not(.mobile-party) .is-self .party-label small { color: #FFE2CF !important; }
+html.po-hud #party-slots:not(.mobile-party) .party-action { align-self: center; min-height: 0 !important; height: 22px; margin: 5px 0 1px; padding: 0 14px !important; border: 0 !important; border-radius: 0 !important; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); background: rgba(11, 27, 58, .38) !important; color: #FFF4DF !important; font: 800 11px/22px 'Noto Sans TC', sans-serif !important; letter-spacing: .06em; box-shadow: none !important; cursor: pointer; }
+html.po-hud #party-slots:not(.mobile-party) .party-action:hover { background: #FFF4DF !important; color: #0B1B3A !important; }
 
 /* ── 「更多」：右上角掉下來的面板（原本下方的功能列） */
 html.po-hud footer.hud-more-panel { position: fixed !important; z-index: 46; top: 92px; right: 18px; width: 320px; display: none !important; flex-direction: column; align-items: stretch; gap: 10px; margin: 0 !important; padding: 14px !important; box-sizing: border-box;

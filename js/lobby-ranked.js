@@ -85,7 +85,15 @@ function setMode(value) {
   renderParty();
 }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { if (canLead() && match.state !== 'searching') api.onMode(b.dataset.mode); });
-function rankText(m) { return Number(m.placed) >= 10 || (m.placed === true) ? `${m.rating ?? 500} 分 · ${m.tier || '未定段位'}${m.shields > 0 ? ` · 🛡×${m.shields}` : ''}` : `開啟天梯模式 ${Math.max(0, Math.min(9, Number(m.placed) || 0))}/10`; }
+function rankText(m) { return Number(m.placed) >= 10 || (m.placed === true) ? `${m.rating ?? 500} 分 · ${m.tier || '未定段位'}` : `開啟天梯模式 ${Math.max(0, Math.min(9, Number(m.placed) || 0))}/10`; }
+// 12-22 使用者「這個看板現在很醜」：名牌不用 emoji（♛ 🤖 🛡 👍）→ 線條圖示；離開／請出隊伍改成名牌下面的小按鈕
+const PL_ICON = {
+  crown: '<path d="M3 17h18l1-10-5.5 4L12 4 7.5 11 2 7z" fill="currentColor"/>',
+  shield: '<path d="M12 3l8 3v6c0 4.6-3.4 8-8 9-4.6-1-8-4.4-8-9V6z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>',
+  like: '<path d="M7 21V10l5-7c1.4 0 2.3 1.1 2 2.5L13.3 9H19a2 2 0 0 1 2 2.3l-1.3 7.6A2.5 2.5 0 0 1 17.2 21zM3 10h2.5v11H3z" fill="currentColor"/>',
+};
+function plIcon(k, cls) { const i = document.createElement('i'); i.className = 'pl-ic ' + (cls || ''); i.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${PL_ICON[k]}</svg>`; return i; }
+function plStat(k, n) { const s = document.createElement('span'); s.className = 'pl-stat'; s.append(plIcon(k), String(n)); return s; }
 function updateControls() {
   const leader = canLead();
   document.querySelectorAll('[data-mode]').forEach(b => { b.disabled = !leader || match.state === 'searching'; });
@@ -113,9 +121,10 @@ function renderParty() {
     const m = party[i], el = document.createElement('div'); el.className = `party-slot slot-${i}${i === 0 ? ' is-self' : ''}`;
     if (m) {
       const label = document.createElement('div'); label.className = 'party-label';
-      const name = document.createElement('b'); name.textContent = `${m.isLeader ? '♛ 隊長 · ' : ''}${m.ai ? '🤖 ' : ''}${m.name || '球友'}${i === 0 ? '（你）' : ''}`;
+      const name = document.createElement('b'); name.textContent = `${m.ai ? '電腦 · ' : ''}${m.name || '球友'}${i === 0 ? '（你）' : ''}`; if (m.isLeader) { name.prepend(plIcon('crown', 'pl-crown')); name.title = '隊長'; }
       const rank = document.createElement('small'); rank.textContent = m.rating === null ? '開啟天梯模式' : i === 0 ? rankText(m) : m.rating != null ? `${m.rating} 分 · ${m.tier || '開啟天梯模式'}` : '開啟天梯模式 0/10';
-      { const lk = i === 0 ? (myLikes ?? m.likes) : m.likes; if (!m.ai && lk > 0) rank.textContent += ` · 👍${lk}`; }   // 12-16 讚數（人氣），0 個不顯示
+      if (i === 0 && m.rating !== null && (Number(m.placed) >= 10 || m.placed === true) && m.shields > 0) rank.append(plStat('shield', '×' + m.shields));   // 保段盾牌
+      { const lk = i === 0 ? (myLikes ?? m.likes) : m.likes; if (!m.ai && lk > 0) rank.append(plStat('like', lk)); }   // 12-16 讚數（人氣），0 個不顯示
       if (!m.ai) { const ic = devIcon(i === 0 ? devKind() : m.dv); if (ic) name.append(ic); }   /* 12-18 使用者：名牌旁邊顯示用什麼裝置（電腦隊友不顯示；隊友的要台北新伺服器才有） */
       label.append(name, rank);
       if (m.online === false) { const status = document.createElement('small'); status.textContent = '斷線中'; label.append(status); }
