@@ -392,6 +392,47 @@ function snowBulbs(list) {
 // 一串燈沿著 a→b 垂下來（看台頂、路燈之間）
 function snowString(bulbs, ax, ay, az, bx, by, bz, n, sag = 0.35) { for (let i = 0; i <= n; i++) { const t = i / n; bulbs.push([ax + (bx - ax) * t, ay + (by - ay) * t - sag * 4 * t * (1 - t), az + (bz - az) * t, i % 4]); } }
 // 外圈的雪松（同一個形狀、一棵一個位置）＋小聖誕樹（端線後面，有彩球）
+// 遠處雪山（12-22 使用者「雪地遠處的山不寫實」：以前是幾個圓錐、又放在霧的最遠處，看起來像平平的剪影）
+//   → 繞一整圈的山脈高度圖：尖的稜線（脊狀雜訊疊幾層）、陡的地方露出岩石、緩的地方積雪、山腳一圈深色森林
+//   自己算一層淡淡的遠景藍（不吃場景的霧，霧在 420 m 就全蓋掉了）；一個網格一次畫，手機格子比較粗
+function snowRidge(x, z) {
+  let sum = 0, amp = 1, w = 1, f = 1 / 65;
+  for (let o = 0; o < (MAP_LITE ? 4 : 6); o++) {
+    let n = 1 - Math.abs(2 * mapVN(x * f + o * 17.3, z * f - o * 9.1) - 1); n *= n;
+    sum += n * amp * w; w = Math.min(1, n * 1.8); amp *= 0.5; f *= 2.1;
+  }
+  return sum / 1.6;
+}
+function snowMountains() {
+  const NA = MAP_LITE ? 140 : 300, NR = MAP_LITE ? 12 : 30, R0 = 150, R1 = 285;   // 極光光幕在 320 m：山要在它前面，山峰才擋得住極光
+  const pos = new Float32Array(NA * NR * 3), hs = new Float32Array(NA * NR), rs = new Float32Array(NA * NR), idx = [];
+  for (let a = 0; a < NA; a++) for (let j = 0; j < NR; j++) {
+    const th = (a / NA) * Math.PI * 2, u = j / (NR - 1), r = R0 + (R1 - R0) * Math.pow(u, 0.8), x = Math.cos(th) * r, z = Math.sin(th) * r;
+    const big = mapVN(x / 180 + 40, z / 180 - 13), env = hfSm((r - R0) / 80) * (1 - 0.35 * hfSm((r - 230) / 55));
+    const h = env * (20 + 150 * Math.pow(big, 1.6)) * snowRidge(x, z) + env * 10 - 4, k = a * NR + j;
+    pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; hs[k] = h; rs[k] = u;
+  }
+  for (let a = 0; a < NA; a++) for (let j = 0; j < NR - 1; j++) {
+    const a2 = (a + 1) % NA, p = a * NR + j, q = a2 * NR + j;
+    idx.push(p, q, p + 1, q, q + 1, p + 1);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const nrm = g.attributes.normal, col = new Float32Array(pos.length), c = new THREE.Color(), rock = new THREE.Color(), snow = new THREE.Color('#E9EFF8'), sh = new THREE.Color('#B9C7DE'), wood = new THREE.Color('#1F2D2A'), haze = new THREE.Color('#556C95');
+  for (let k = 0; k < NA * NR; k++) {
+    const x = pos[k * 3], z = pos[k * 3 + 2], h = hs[k], ny = nrm.getY(k), nz1 = mapVN(x / 10, z / 10), nz2 = mapVN(x / 28 + 7, z / 28);
+    rock.set('#2E343E').lerp(new THREE.Color('#545B68'), nz1 * 0.9);
+    const sn = hfSm((ny - 0.74 + 0.22 * (h / 140) + 0.3 * (nz2 - 0.5) + 0.12 * (nz1 - 0.5)) / 0.08);   // 緩坡、高處積雪；陡的地方是岩石
+    c.copy(rock).lerp(snow, sn); if (sn > 0.5) c.lerp(sh, 0.35 * (1 - ny));                     // 背光的雪偏藍
+    const tree = hfSm((27 + 15 * nz2 - h) / 7) * hfSm((ny - 0.45) / 0.15) * (0.6 + 0.4 * nz1);                       // 山腳的森林
+    c.lerp(wood, tree * 0.9);
+    c.lerp(haze, 0.15 + 0.35 * rs[k]);                                                           // 越遠越淡
+    col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, envMapIntensity: 0.6 }));
+  m.raycast = () => {}; m.castShadow = m.receiveShadow = false;
+  return m;
+}
 function snowForest() {
   const out = [], r = rnd32(77), spots = [];
   for (let i = 0, n = MAP_LITE ? 110 : 240; i < n; i++) {
@@ -403,15 +444,7 @@ function snowForest() {
   const im = new THREE.InstancedMesh(snowFirGeo(8, 2.4, 0.85, 77, 'far'), snowFirMat(), spots.length), tk = new THREE.InstancedMesh(snowTrunkGeo(8, 2.4), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), spots.length);
   spots.forEach(([x, z, s, ry], i) => { const m = mapM4(x, snowLandY(x, z) - 0.2, z, ry, 0, 0, s); im.setMatrixAt(i, m); tk.setMatrixAt(i, m); });
   for (const o of [im, tk]) { o.castShadow = false; o.receiveShadow = !MAP_LITE; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }
-  // 遠處雪山（霧裡淡淡的）
-  const mt = [];
-  for (const [x, z, sx, sy, sz] of [[-260, -380, 150, 95, 90], [-60, -420, 120, 130, 100], [150, -400, 170, 105, 95], [330, -300, 120, 80, 80], [-380, -160, 110, 70, 90], [380, 120, 130, 75, 100], [-360, 220, 140, 85, 100], [60, 430, 180, 90, 100], [-180, 400, 110, 70, 80]]) {
-    const g = new THREE.ConeGeometry(1, 1, MAP_LITE ? 9 : 14, 4), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const k = 1 + 0.25 * (mapVN(p.getX(i) * 3 + x, p.getZ(i) * 3 + z) - 0.5); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
-    g.translate(0, 0.5, 0); g.computeVertexNormals();
-    snowPaint(mt, g, (_, yy) => (yy > 0.35 + 0.1 * Math.sin(x) ? '#F2F5FA' : '#7D8FA3'), new THREE.Matrix4().compose(new THREE.Vector3(x, -2, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz)));
-  }
-  const mts = new THREE.Mesh(mergeGeometries(mt, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); mts.raycast = () => {}; out.push(mts);
+  out.push(snowMountains());
   return out;
 }
 // 看台：跟沙灘同一個位置、同一張觀眾貼圖（不會動）；椅子紅綠白，看台頂一串彩色燈泡＋綠色花圈

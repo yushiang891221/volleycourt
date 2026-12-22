@@ -46,6 +46,10 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
     assert.match(sn, /snowFirMerged\(M\)/, '單獨的樹併成一個網格');
     assert.match(sn, /new THREE\.InstancedMesh\(snowFirGeo\(8, 2\.4, 0\.85, 77, 'far'\)/, '森林一次畫');
     console.log('PASS 雪地寫實樹：細節分級、不多畫'); }
+  { const sn = read('src/gym/game/03-z-map-snow.js');   // 12-22 遠山：一圈山脈高度圖，要在極光光幕（320 m）前面才擋得住極光
+    const m = sn.match(/R0 = (\d+), R1 = (\d+);/), a = sn.match(/const N = 160, R = (\d+), pos/); assert(m && a && +m[2] < +a[1] - 25, '山要在極光前面');
+    assert.match(sn, /const NA = MAP_LITE \? 140 : 300, NR = MAP_LITE \? 12 : 30,/, '山脈格子數（手機少）');
+    console.log('PASS 雪地遠山：在極光前面、格子數有上限'); }
 
   // 12-21 雪地冬裝（第二版）：只換雪靴＋聖誕帽，袖型、褲子照自己的設定；進場、換場地都會換
   const ar = read('js/avatar-real.js');
