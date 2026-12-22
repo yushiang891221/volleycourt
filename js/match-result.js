@@ -2,7 +2,7 @@
 // gym.html 在開房比賽結束時呼叫 showMatchResult(...)；經驗算好後再呼叫 setMatchReward(...)
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const HEX = ['攻擊', '攔網', '發球', '接球', '舉球', '穩定'];
-const BARS = [['c', '得分貢獻', 40], ['f', '效率', 10], ['p', '參與度', 15], ['r', '位置表現', 20], ['w', '比賽結果', 15]];
+const BARS = [['c', '得分貢獻', 40], ['f', '效率', 10], ['p', '參與度', 15], ['r', '位置表現', 25], ['w', '比賽結果', 10]];   // 12-22 跟 vmRateMatch 的權重一起改
 const ROLE = { st: '舉球', rc: '接球', sp: '攻擊', bt: '攔網' };
 const GRADE_COL = { S: '#FFD84F', A: '#7CE0A3', B: '#6FB7FF', C: '#C9B6FF', D: '#FF8A80' };
 
@@ -11,7 +11,7 @@ function css() {
   const s = document.createElement('style'); s.id = 'mr-css';
   s.textContent = `
 /* 12-18 使用者「整個可以再改好看一點、顯示數據的方式也是」：海報風重排（斜切色塊、Anton 大數字、少字）
-   評分怎麼來改成一條分段長條：每段＝那一項拿到幾分（滿分照比重 40／10／15／20／15），五段加起來就是總分 */
+   評分怎麼來改成一條分段長條：每段＝那一項拿到幾分（滿分照比重 40／10／15／25／10），五段加起來就是總分 */
 #mr-panel { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: transparent; padding: 16px; font-family: inherit; }
 #mr-panel[hidden] { display: none; }
 .mr-box { width: min(1100px, 100%); max-height: 100%; overflow: auto; background: rgba(14,22,38,.52); text-shadow: 0 1px 2px rgba(0,0,0,.75); color: #fff; border-top: 5px solid #F2B705; border-radius: 4px; padding: 0 22px 14px; box-shadow: 0 18px 50px rgba(0,0,0,.4); }

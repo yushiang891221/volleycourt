@@ -143,7 +143,8 @@ for (const file of ['gym.html', 'server/match/game-core.mjs']) {
   assert(Number.isFinite(old.rt), '沒有新欄位的舊紀錄也算得出來');
   assert(now.rt >= old.rt + 10 && now.rt > bad.rt && save.rt > now.rt, '舉得好比較高、救爛球再加分');
   assert(now.hx[4] > bad.hx[4], '六角圖的舉球也看品質');
-  assert.equal(now.r, Math.round(0.7 * (1000 / 12) + 0.3 * 50));
+  // 12-22 位置表現改成每種動作照次數加權：舉 12 次（品質 70%＋助攻 30%）、接 6 次（3 次 A 到位：150×3/6＝75）
+  assert.equal(now.r, Math.round((12 * (0.7 * (1000 / 12) + 0.3 * 50) + 6 * 75) / 18));
   assert(rate({ as: 3, e: 4, eh: 3 }).f > rate({ as: 3, e: 4 }).f, '救爛球的失誤少扣');
   assert([old, now, bad, save].every((r) => Number.isFinite(r.rt) && r.hx.every(Number.isFinite)));
   console.log(`PASS ${file}：舊算法 ${old.rt} → 好舉球 10/12 ${now.rt}${now.gr}、其中救 4 球 ${save.rt}${save.gr}、好舉球只有 3/12 ${bad.rt}${bad.gr}`);

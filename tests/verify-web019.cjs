@@ -27,9 +27,9 @@ assert.equal(loss.bestLoser, 'a0');
 assert.equal(win.mvp, 'a0');
 assert.equal(JSON.stringify(loss.rate.a0.hx), JSON.stringify(before.rate.a0.hx));
 assert.equal(loss.rate.a0.c, win.rate.a0.c);
-const exactDelta = 0.15 * ((65 + (50 / 83 - 0.5) * 140) - (45 - (0.5 - 33 / 83) * 150));
+const exactDelta = 0.10 * ((65 + (50 / 83 - 0.5) * 140) - (45 - (0.5 - 33 / 83) * 150));
 assert(Math.abs(win.rate.a0.rt - loss.rate.a0.rt - exactDelta) < 1);
-/* 指定公式只能增加約 7.45 分；保留這項衝突，不竄改公式以湊足 12 分。 */
+/* 指定公式只能增加約 5 分（12-22 比賽結果權重 15→10）；保留這項衝突，不竄改公式以湊足 12 分。 */
 assert(exactDelta < 12);
 for (const [tp, scores, expected] of [
   /* 2026-11-19：多局輸了但有贏局補一點（三戰兩勝 1:2 補 24、最多 60，還是比贏的一隊 65 起跳低） */
@@ -50,7 +50,7 @@ assert(teams[0].includes(run(gym, [25, 20], [25, 20], false).mvp));
 const barCtx = {}; vm.createContext(barCtx);
 vm.runInContext(panel.match(/const BARS = .*;/)[0] + ';globalThis.bars = BARS;', barCtx);
 assert.equal(barCtx.bars.reduce((sum, b) => sum + b[2], 0), 100);
-assert.equal(JSON.stringify(barCtx.bars.map(b => b[2])), '[40,10,15,20,15]');
+assert.equal(JSON.stringify(barCtx.bars.map(b => b[2])), '[40,10,15,25,10]');
 for (const r of Object.values(loss.rate)) assert.equal(r.gr, r.rt >= 90 ? 'S' : r.rt >= 75 ? 'A' : r.rt >= 60 ? 'B' : r.rt >= 40 ? 'C' : 'D');
 const element = { innerHTML: '', querySelector: () => ({}) };
 // 12-17 修檢查：結算面板後來讀 window（點讚 869801a、分享成績圖 6678433、好友默契 bd5e6ee 用 window.__mrFriends 給測試塞假好友），沙盒補空的 window＋空好友名單

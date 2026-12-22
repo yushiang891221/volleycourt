@@ -2237,15 +2237,16 @@ export function createGameCore(S = {}) {
       const touches = ids.reduce((sum, id) => sum + (mrecPf(id).t || 0), 0) || 1;
       for (const id of ids) {
         const P = mrecPf(id), pl = vmPerfPts(P), net = Object.values(pl).reduce((s, v) => s + v, 0);
-        const contrib = cl(35 + (net / average) * 24);   /* 所有動作加減完：0＝35 分，失誤多會更低 */
+        const contrib = cl(40 + (net / average) * 18);   /* 所有動作加減完：0＝40 分，失誤多會更低（12-22 倍率 24→18：以前大多頂到 100） */
         const err = P.e - 0.5 * (P.eh || 0);   // 隊友接不到位、硬追去舉的失誤只扣一半
         const eff = P.t ? cl(100 * (1 - (2.5 * err) / P.t)) : 0;   /* 失誤直接送對手一分 */
-        const part = cl((P.t / (touches / n)) * 50);   // 碰球次數跟隊上平均一樣＝50
+        const part = cl(75 + ((P.t / (touches / n)) - 1) * 50);   // 碰球次數跟隊上平均一樣＝75（12-22 以前＝50：大家都一樣、白白壓低總分）
         const main = [['st', P.st], ['rc', P.rc], ['sp', P.sp], ['bt', P.bt]].sort((x, y) => y[1] - x[1])[0];   // 這場主要在做什麼
         // 舉球：品質 70%（好舉球的比例；隊友接不到位而沒舉好的只算半球）＋助攻 30%（一半變助攻＝滿分）
         const setQ = P.sn ? cl((100 * P.sg) / (P.sn - 0.5 * P.sb)) : 0, setR = !P.st ? 0 : P.sn ? 0.7 * setQ + 0.3 * cl((P.as / P.st) * 200) : cl((P.as / P.st) * 200);
-        const role = !main[1] ? 50 : main[0] === 'st' ? setR : main[0] === 'rc' ? cl((1 - P.eb / P.rc) * 100) : main[0] === 'sp' ? cl((P.k / P.sp) * 160) : cl((P.b / P.bt) * 200);
-        const rt = Math.round(0.40 * contrib + 0.10 * eff + 0.15 * part + 0.20 * role + 0.15 * result);
+        const RS = [[P.st, setR], [P.rc, P.rc ? cl((150 * ((P.ra || 0) + 0.5 * (P.rb || 0) - (P.eb || 0))) / P.rc) : 0], [P.sp, P.sp ? cl((P.k / P.sp) * 190) : 0], [P.bt, P.bt ? cl((P.b / P.bt) * 200) : 0]], rn = RS.reduce((s, x) => s + (x[0] || 0), 0);
+        const role = !rn ? 50 : RS.reduce((s, x) => s + (x[0] || 0) * x[1], 0) / rn;   // 12-22 每種動作照做的次數加權（接球看 A／B 到位、扣球看得分率）
+        const rt = Math.round(0.40 * contrib + 0.10 * eff + 0.15 * part + 0.25 * role + 0.10 * result);
         // 戰力六角圖：攻擊、攔網、發球、接球、舉球、穩定（各 0～100）
         const hx = [P.sp ? cl((P.k / P.sp) * 110 + Math.min(P.k, 12) * 3.5) : 0, cl(P.b * 22 + P.bt * 4), P.sv ? cl((1 - P.es / P.sv) * 65 + P.a * 15) : 0,
           P.rc ? cl((1 - P.eb / P.rc) * 65 + Math.min(P.rc, 20) * 1.75 + P.fs * 8) : 0, P.st ? cl((P.sn ? setR * 0.65 : (P.as / P.st) * 130) + Math.min(P.st, 25) * 1.4) : 0, P.t ? Math.round(cl(100 * (1 - (1.5 * err) / P.t))) : 0].map((v) => Math.round(v));
