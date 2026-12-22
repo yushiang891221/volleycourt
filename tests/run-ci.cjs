@@ -36,6 +36,7 @@ const LIST = [
   // 資料庫（PGlite 測試資料庫，要先 cd server && npm ci）
   'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-nickname-emoji-db',
   'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db',
+  'verify-touch-late',   // 12-22 手機按鍵晚到多記：哪顆鍵、貼邊、遊戲閒忙、另一指、主畫面
   'verify-match-detail-db', 'verify-match-board',   // 12-22 詳細對戰紀錄（supabase/072＋壓縮格式）
 ];
 

@@ -15,7 +15,26 @@ const TOUCH = { on: false, aim: null, mark: null, press: null };
 //   slide＝滑到別顆換鍵、down＝倒地撲救中按、busy＝起跳中又按跳／攔、off＝現在不能按、late＝按下去超過 0.2 秒才處理到、lateMax＝最久幾 ms
 let TB_STAT = {};
 const tbAdd = (k) => { TB_STAT[k] = (TB_STAT[k] || 0) + 1; };
-function tbLate(e) { const d = e.timeStamp > 0 ? performance.now() - e.timeStamp : 0; if (d > 200 && d < 60000) { tbAdd('late'); TB_STAT.lateMax = Math.max(TB_STAT.lateMax || 0, Math.round(d)); } }
+/* 12-22 iPhone／iPad 約 9% 的按鍵 late、安卓 0%，同一場畫面沒卡 → 分不出是「Safari 把貼邊的觸控晚交」還是「事件時間不準」，多記：
+     pB／pR＝按在離下緣／右緣 50 像素內的次數（比例的分母），lB／lR＝其中晚到的；l_鍵名＝哪顆鍵晚到；l500＝晚超過 0.5 秒；
+     lIdle／lBusy＝晚到那一下，遊戲上一格畫面剛更新（50 ms 內＝遊戲沒在忙，晚的是系統）／不是；lMulti＝當時另一指按著搖桿或別顆鍵；
+     neg＝事件時間比現在還晚（時間不準的證據）；sa＝從主畫面圖示打開 */
+const TB_SA = (() => { try { return navigator.standalone === true || matchMedia('(display-mode: standalone)').matches; } catch (er) { return false; } })();
+function tbLate(e, k, multi) {
+  const now = performance.now(), d = e.timeStamp > 0 ? now - e.timeStamp : 0;
+  const edge = innerHeight - e.clientY < 50 ? 'B' : innerWidth - e.clientX < 50 ? 'R' : '';
+  if (TB_SA) TB_STAT.sa = 1;
+  if (edge) tbAdd('p' + edge);
+  if (e.timeStamp > 0 && d < -50) tbAdd('neg');
+  if (!(d > 200 && d < 60000)) return;
+  tbAdd('late'); TB_STAT.lateMax = Math.max(TB_STAT.lateMax || 0, Math.round(d));
+  if (k) tbAdd('l_' + k);
+  if (edge) tbAdd('l' + edge);
+  if (d > 500) tbAdd('l500');
+  const ft = document.timeline && document.timeline.currentTime;
+  if (typeof ft === 'number') tbAdd(now - ft < 50 ? 'lIdle' : 'lBusy');
+  if (multi) tbAdd('lMulti');
+}
 globalThis.vbTouchStat = () => { const s = TB_STAT; TB_STAT = {}; return Object.keys(s).length ? s : null; };
 const GYRO = { ok: 0, on: false, t: 0, perm: 'ok', noHide: false, sy: 0, sp: 0, bx: 0, by: 0, still: 0, tap: 0 };   // bx／by＝感應器本身的偏差（手機放著不動時慢慢學）；tap＝最後一次按螢幕   // ok＝最後一次收到感應器資料的時間；sy／sp＝平滑過的轉動速度（平常轉視角用）
 function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 度）＋視角（決定深淺：沒拖＝中等、往上＝長、往下＝釘）
@@ -263,7 +282,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
       if (p && e.pointerId !== p.id) { tbAdd('stale'); end({ type: 'pointercancel', pointerId: p.id, clientX: p.x, clientY: p.y, preventDefault() {}, stopPropagation() {} }); }
       if (p) return;
       if (!ok()) { tbAdd('off'); return; }
-      { const k = b.dataset.act; tbAdd(k); tbLate(e); if (walk.dive || walk.down > 0) tbAdd('down'); else if ((k === 'jump' || k === 'block') && (walk.jumpPrep || walk.air)) tbAdd('busy'); }
+      { const k = b.dataset.act; tbAdd(k); tbLate(e, k, jid != null || TOUCH.press != null); if (walk.dive || walk.down > 0) tbAdd('down'); else if ((k === 'jump' || k === 'block') && (walk.jumpPrep || walk.air)) tbAdd('busy'); }
       A = actOf(b.dataset.act); p = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; TOUCH.press = b.dataset.act;
       try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
       b.classList.add('on'); b.classList.remove('rel'); buzz(); A.down && A.down(p);
