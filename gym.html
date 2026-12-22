@@ -17986,6 +17986,7 @@ function hlCamera() {
   const av = s.by ? RP.actors.get(s.by) : null;
   if (!s.plan || !av) { hlCamera0(); return; }
   if (RP.hl.pov) { hlPovCam(s, av); return; }
+  if (hlLandCam(s)) return;
   const by = av.body.position.y, chest = av.g.position.clone().setY(1.35 + by), m = hlNearBall(chest);
   let tgt;
   if (RP.t < s.hit + 0.04) { tgt = chest; if (m && m.position.distanceTo(chest) < 4) tgt = chest.clone().lerp(m.position, 0.35); }
@@ -17995,7 +17996,53 @@ function hlCamera() {
   camera.position.copy(s.plan.cam); camera.lookAt(RP.hlLook); camera.fov = clamp(70 - s.plan.dist * 4.5, 36, 60);
   RP.hlLast = s.plan.cam;
 }
+/* 12-22 使用者「精華回放球還是沒放到落地」（積分賽、自訂房間、練習都是）：其實有播到落地，但鏡頭一直在擊球的人旁邊／身後，
+   球落在網子另一邊 10 幾公尺外，畫面上只剩一個小黃點 → 落地前 0.55 秒，現在的鏡頭離落地點超過 7 m 就切到落地點旁邊的邊線低機位（像電視轉播），看球砸到地板 */
+// 重播裡 t0～t1 之間第一次落地（球飛過 0.5 m 後掉到地上）：{ t, x, z, id }；同 hlLandT 的判斷——RP.A.bounces 要錄到貼地那一格（< 0.16 m），常常剛好沒錄到
+function hlLandBo(t0, t1) {
+  const F = RP.F || REC.frames, up = new Set(), prev = new Map();
+  for (const f of F) {
+    if (f.t < t0) continue; if (f.t > t1) break;
+    for (const r of f.b) {
+      if (r[4]) continue;
+      const id = r[0], p = prev.get(id); prev.set(id, { y: r[2], t: f.t, x: r[1], z: r[3] });
+      if (r[2] > 0.5) { up.add(id); continue; }
+      if (!up.has(id)) continue;
+      if (r[2] <= 0.165) return { t: f.t, x: r[1], z: r[3], id };
+      if (p && p.y < 0.45 && r[2] > p.y + 0.01) return { t: p.t, x: p.x, z: p.z, id };
+    }
+  }
+  return null;
+}
+function hlLandCam(s) {
+  if (s.landCam === false) return false;
+  if (s.landBo === undefined) s.landBo = hlLandBo(s.hit != null ? s.hit : s.t0, s.t1 + 0.05);
+  const bo = s.landBo; if (!bo || RP.t < bo.t - 0.55) return false;
+  const L = new THREE.Vector3(bo.x, 0.15, bo.z);
+  if (!s.landCam) {
+    if (camera.position.distanceTo(L) < 7) { s.landCam = false; return false; }   // 本來就拍得清楚：不切
+    const C = s.court || VM.c || state.items.find((i) => CAT[i.type].court === 'vb') || { x: 0, z: 0, rot: 0 };
+    const [lx, lz] = toLocalOf(C, bo.x, bo.z), sx = Math.sign(lx) || 1, sz = Math.sign(lz) || 1;
+    const P = outlinePoly(), xs = P.map((q) => q[0]), zs = P.map((q) => q[1]);
+    const at = (t) => { const [f] = rpFrameAt(t), r = f && f.b.find((q) => q[0] === bo.id); return r ? [r[1], r[3]] : null; };
+    const b1 = at(bo.t + 0.4) || [bo.x, bo.z], ex = bo.x + (b1[0] - bo.x) * 3, ez = bo.z + (b1[1] - bo.z) * 3;   // 彈起來之後約 1.2 秒會往哪裡跑
+    const away = (x, z) => { const dx = ex - bo.x, dz = ez - bo.z, h = dx * dx + dz * dz || 1, k = THREE.MathUtils.clamp(((x - bo.x) * dx + (z - bo.z) * dz) / h, 0, 1); return Math.hypot(x - bo.x - dx * k, z - bo.z - dz * k); };
+    let best = null, bd = -1;
+    for (const side of [sz, -sz]) {   // 兩邊邊線各一台（落地點往網子 1.6 m、往邊線外 4.6 m）：挑離球彈跳路線遠的（以前球彈起來直接撞進鏡頭）
+      const [x0, z0] = toWorldOf(C, lx - sx * 1.6, lz + side * 4.6), v = new THREE.Vector3(THREE.MathUtils.clamp(x0, Math.min(...xs) + 0.8, Math.max(...xs) - 0.8), 1.5, THREE.MathUtils.clamp(z0, Math.min(...zs) + 0.8, Math.max(...zs) - 0.8));
+      const d = away(v.x, v.z) - (side === sz ? 0 : 0.8);   // 差不多時用比較近的那邊
+      if (d > bd) { bd = d; best = v; }
+    }
+    s.landCam = best;
+    s.landLook = null;
+  }
+  const m = hlNearBall(L), tgt = m ? m.position.clone().lerp(L, 0.45) : L;
+  if (!s.landLook) s.landLook = tgt.clone(); else s.landLook.lerp(tgt, 0.25);
+  camera.position.copy(s.landCam); camera.lookAt(s.landLook); camera.fov = 50;
+  return true;
+}
 function hlCamera0() {
+  { const s0 = hlSeg(); if (s0 && !RP.hl.pov && hlLandCam(s0)) return; }
   const s = hlSeg(), av = s && s.by ? RP.actors.get(s.by) : null;
   const P0 = av && av.g.visible ? av.g.position : null;
   const C = (s && s.court) || VM.c || state.items.find((i) => CAT[i.type].court === 'vb') || { x: 0, z: 0, rot: 0 };
