@@ -275,5 +275,32 @@ assert.deepEqual(S8.calls.find(([fn]) => fn === 'cup_cancel')[1], { p_id: 7, p_w
   assert.deepEqual(SS.calls.find(([fn]) => fn === 'cup_cancel')?.[1], { p_id: 11, p_why: '比賽中斷' }, '開賽 5 小時還沒打完：取消退費');
 }
 
+// ---- 12-22 每隊最多 6～8 人（071）：照報名順序有報到的前 6 位上場、後面有報到的是替補（帶進觀眾席）；球隊賽寫隊名 ----
+{
+  const E = [];
+  for (let k = 0; k < 8; k++) E.push({ ...entry(100 + k, 0, k !== 1 && k !== 3), sq: '一號球隊' });   // A 隊 8 人：第 2、4 位沒報到
+  for (let k = 0; k < 7; k++) E.push(entry(200 + k, 1));   // B 隊（個人報名的 A、B 隊寫法）7 人都報到
+  const SB = setup(() => [mkCup({ id: 12, min_humans: 1, max_teams: 2, entries: E })]);
+  clock = T0 - 5 * MIN; await SB.cups.tick(true);
+  clock = T0 + 1000; await SB.cups.tick(true);
+  const [code, R] = [...SB.rooms.entries()][0];
+  assert.deepEqual(R.teams[0].map((p) => p.name), ['球員100', '球員102', '球員104', '球員105', '球員106', '球員107'], '前面沒報到的位子由後面報到的人遞補');
+  assert.deepEqual(R.m.bench[0], [], 'A 隊報到的剛好 6 人：沒有替補');
+  assert.deepEqual(R.teams[1].map((p) => p.name), ['球員200', '球員201', '球員202', '球員203', '球員204', '球員205'], 'B 隊前 6 位上場');
+  assert.deepEqual(R.m.bench[1].map((p) => p.name), ['球員206'], 'B 隊第 7 位是替補');
+  assert.deepEqual(R.m.tn, ['一號球隊', 'B 隊'], '隊名：球隊賽寫球隊名字、個人賽寫 B 隊');
+  const bp = SB.pushes.filter(([, m]) => m.e === 'bench');
+  assert.deepEqual(bp.map(([u, m]) => [u, m.room]), [[U(206), code]], '替補收到房號（進觀眾席）');
+  assert.ok(!SB.pushes.some(([u, m]) => u === U(206) && m.k === 'mm-found'), '替補不會被帶上場');
+  assert.ok(!SB.pushes.some(([u]) => u === U(101) || u === U(103)) || SB.pushes.filter(([u]) => u === U(101)).every(([, m]) => m.e !== 'bench' && m.k !== 'mm-found'), '沒報到的人不上場也不當替補');
+  // 決賽（只有一場）打完：頒獎資料帶隊名
+  const fin = await SB.cups.finish(...rkOf(SB, code, 0));
+  assert.deepEqual(fin.cup.podium.map((x) => [x.p, x.tn]), [[1, '一號球隊'], [2, 'B 隊']], '頒獎資料帶隊名');
+}
+{ // 頒獎台：有隊名就寫隊名，沒有寫「A 隊」
+  const html = PD.podiumHtml([{ p: 1, t: 0 }, { p: 2, t: 1 }], new Map([[0, ['甲']], [1, ['乙']]]), { name: '球隊盃', tn: ['一號球隊', ''] });
+  assert.ok(html.includes('一號球隊') && html.includes('B 隊') && !html.includes('A 隊'), '頒獎台照隊名');
+}
+
 console.log('PASS 盃賽伺服器（假人）：報到算人數、不進房間、不送通知、假人對假人直接判');
 console.log('PASS 盃賽伺服器：提醒報到、棄權、抽籤輪空、一輪一輪開房、贏的進下一格、等 1 分鐘、決賽冠亞軍只算有上場的、重開接回、補存、兩隊都沒來不打、主辦沒湊齊取消、平常不讀名單');

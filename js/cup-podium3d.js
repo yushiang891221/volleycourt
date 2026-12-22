@@ -45,14 +45,15 @@ function pose(av, P) {
 const canvasTex = (w, h, paint) => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const FONT = 'system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif';
 // 台子正面的牌子：大數字＋「冠軍・D 隊」，上緣一條隊伍顏色
-function plateTex(p, t) {   // t＜0：還沒頒到（一隊一隊頒）→ 只寫名次、不寫隊名
+function plateTex(p, t, tn) {   // t＜0：還沒頒到（一隊一隊頒）→ 只寫名次、不寫隊名；tn：隊名（12-22 球隊賽）
   return canvasTex(512, 300, (g, w, h) => {
     g.clearRect(0, 0, w, h);
     g.fillStyle = 'rgba(10,16,30,.82)'; g.beginPath(); g.roundRect(8, 8, w - 16, h - 16, 26); g.fill();
     g.fillStyle = t < 0 ? '#5B6780' : tc(t); g.beginPath(); g.roundRect(8, 8, w - 16, 20, [26, 26, 0, 0]); g.fill();
     g.textAlign = 'center'; g.fillStyle = METAL[p][0];
     g.font = `900 150px ${FONT}`; g.fillText(String(p), w / 2, 180);
-    g.fillStyle = '#FFF4DF'; g.font = `900 52px ${FONT}`; g.fillText(t < 0 ? PLACE[p] : `${PLACE[p]}・${L(t)} 隊`, w / 2, 258);
+    g.fillStyle = '#FFF4DF'; g.font = `900 52px ${FONT}`; const nm = typeof tn === 'string' && tn.trim() ? tn.trim().slice(0, 12) : `${L(t)} 隊`; if (nm.length > 7) g.font = `900 ${Math.max(30, Math.round(52 * 7 / nm.length))}px ${FONT}`;   /* 長隊名字縮小 */
+    g.fillText(t < 0 ? PLACE[p] : `${PLACE[p]}・${nm}`, w / 2, 258);
   });
 }
 // 圓角方塊（台子）：用擠出的圓角長方形，邊緣有倒角會反光
@@ -106,7 +107,7 @@ async function draw(pod, members, W, H, opts, getR) {
     if (x.p === 3 && thirds.length > 1) { const k = thirds.indexOf(x); w = 1.5; cx = 2.15 + k * 1.6; }
     scene.add(stepMesh(x.p, cx, h, w));
     const ph = Math.min(h * 0.8, Math.min(1.5, w * 0.62) * 300 / 512), pw = ph * 512 / 300;   // 牌子放得進台子正面
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: plateTex(x.p, shown(x.p) ? x.t : -1), transparent: true, toneMapped: false }));
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: plateTex(x.p, shown(x.p) ? x.t : -1, x.tn), transparent: true, toneMapped: false }));
     plate.position.set(cx, h * 0.5, 0.71); scene.add(plate);   // 台子正面在 0.65＋倒角 0.03，牌子要在前面一點
     const all = shown(x.p) ? members.get(x.t) || [] : [], ms = all.slice(0, x.p === 3 && thirds.length > 1 ? 3 : MAX[x.p]);
     if (ms.length > 3) { const riser = stepMesh(x.p, cx, RISE, w - 0.2); riser.scale.z = 0.42; riser.position.set(cx, h, -0.36); scene.add(riser); }   // 後排站高一階（像拍團體照）

@@ -87,8 +87,12 @@ export function createCups(deps) {
     if (!fresh && ents.has(c.id)) return ents.get(c.id);
     const e = (await deps.rpc('cup_server_entries', { p_id: c.id })) || []; ents.set(c.id, e); return e;
   };
-  const members = (c, t) => (ents.get(c.id) || []).filter(e => e.team === t && e.checked && e.u);   // 只有真人（061 假人 u＝null：報到算人數，房間裡由電腦補）
   const users = list => list.map(e => e.u).filter(Boolean);
+  // 12-22 每隊最多 6～8 人（supabase/071）：名單本來就照報名順序（球隊賽＝隊長勾的順序），有報到的前 6 位上場、後面有報到的是替補（使用者「前面報的人沒報到就會再開賽前遞補上去後面的人」）；
+  //   假人排在真人後面、也佔位子（房間裡由電腦補）
+  const lineup = (c, t) => { const ok = (ents.get(c.id) || []).filter(e => e.team === t && e.checked), on = ok.slice(0, 6); return { on: on.filter(e => e.u), bench: ok.slice(6).filter(e => e.u) }; };
+  // 隊名：球隊賽寫球隊名字（名單的 sq），個人賽「A 隊」
+  const tname = (c, t) => (ents.get(c.id) || []).find(e => e.team === t && e.sq)?.sq || `${letter(t)} 隊`;
 
   async function save(c, status) {
     const args = status === 'done' ? finishArgs(c) : { p_id: c.id, p_status: status, p_bracket: brk.get(c.id) };
@@ -102,23 +106,26 @@ export function createCups(deps) {
   }
 
   async function openMatch(c, br, r, i, again) {
-    const m = br.rounds[r][i], teams = [m.a, m.b].map(t => members(c, t));
+    const m = br.rounds[r][i], ln = [m.a, m.b].map(t => lineup(c, t)), teams = ln.map(x => x.on);
     // 12-18 測試員的假人（supabase/061）：兩隊都沒有真人＝只有假人 → 不開房間，隨機判一隊贏（開了也沒人來，要等 10 分鐘才會判不戰）
     if (!teams[0].length && !teams[1].length) {
       const w = (deps.rand || Math.random)() < 0.5 ? 0 : 1, t = now();
       Object.assign(m, { w: w ? m.b : m.a, st: 'done', fake: 1, at: t, end: t }); advance(br);
-      log(c.id, '假人對假人，直接判', roundName(r, br.rounds.length), letter(m.a) + ' 對 ' + letter(m.b), '贏', letter(m.w));
+      log(c.id, '假人對假人，直接判', roundName(r, br.rounds.length), tname(c, m.a) + ' 對 ' + tname(c, m.b), '贏', tname(c, m.w));
       pushAll(users(ents.get(c.id) || []), { k: 'cup', e: 'update', cup: info(c) });
       return;
     }
     const rt = await deps.ratingsOf(teams.flat().map(e => e.u), '6v6');
     const room = deps.openRoom(c, teams.map(tm => tm.map(e => ({ player: e.u, name: e.name, rating: rt.get(e.u)?.rating ?? 500 }))),
-      { r, i, round: matchLabel(br, r, i), teams: [m.a, m.b] });
+      { r, i, round: matchLabel(br, r, i), teams: [m.a, m.b], tn: [tname(c, m.a), tname(c, m.b)], bench: ln.map(x => x.bench.map(e => ({ player: e.u, name: e.name }))) });
     Object.assign(m, { st: 'play', room: room.code, at: now() });
-    log(c.id, again ? '比賽房間不見了（伺服器重開），重開' : '開打', roundName(r, br.rounds.length), letter(m.a) + ' 對 ' + letter(m.b), room.code);
+    log(c.id, again ? '比賽房間不見了（伺服器重開），重開' : '開打', roundName(r, br.rounds.length), tname(c, m.a) + ' 對 ' + tname(c, m.b), room.code, ln.some(x => x.bench.length) ? '替補 ' + ln.map(x => x.bench.length).join('/') : '');
     // 12-21 使用者「盃賽開始的時候也可發公告到大廳讓大家來觀賽」：開打推一則給大廳（上場的人不用），按「觀賽」進觀眾席
-    if (!again) deps.onAir?.({ cup: info(c), round: matchLabel(br, r, i), a: m.a, b: m.b, room: room.code, players: users(teams.flat()) });
+    if (!again) deps.onAir?.({ cup: info(c), round: matchLabel(br, r, i), a: m.a, b: m.b, tn: [tname(c, m.a), tname(c, m.b)], room: room.code, players: users(ln.flatMap(x => [...x.on, ...x.bench])) });   // 替補另外收 bench
     for (const e of teams.flat()) deps.push(e.u, { k: 'mm-found', ...room.forPlayer(e.u) });
+    // 替補：帶進觀眾席看自己隊打（大廳 js/cup.js 收到 bench 就進觀眾席）
+    const tn = [tname(c, m.a), tname(c, m.b)];
+    for (const e of ln.flatMap(x => x.bench)) deps.push(e.u, { k: 'cup', e: 'bench', cup: info(c), room: room.code, round: matchLabel(br, r, i), a: m.a, b: m.b, tn });
   }
 
   async function step(c) {
@@ -180,15 +187,15 @@ export function createCups(deps) {
           if (gone[0] !== gone[1]) {
             const w = gone[0] ? m.b : m.a, lose = gone[0] ? m.a : m.b;
             Object.assign(m, { w, st: 'done', ff: 1, end: t }); advance(br); changed = true;
-            deps.closeRoom?.(m.room, `${letter(lose)} 隊沒有進場，棄賽・${letter(w)} 隊晉級`);
-            log(c.id, t - (m.at || 0) > NO_SHOW ? '10 分鐘沒進場，棄賽' : '主辦不等了，沒進場的隊棄賽', letter(lose), '晉級', letter(w));
+            deps.closeRoom?.(m.room, `${tname(c, lose)}沒有進場，棄賽・${tname(c, w)}晉級`);
+            log(c.id, t - (m.at || 0) > NO_SHOW ? '10 分鐘沒進場，棄賽' : '主辦不等了，沒進場的隊棄賽', tname(c, lose), '晉級', tname(c, w));
             if (r === br.rounds.length - 1) { await save(c, 'done'); return; }
             continue;
           }
         }
         if (late && (pr ? !pr.started && pr.side.every(([want, here]) => want > 0 && here === 0) : deps.roomIdle?.(m.room))) {
           Object.assign(m, { w: m.a, st: 'done', ff: 1, end: t }); advance(br); changed = true;
-          log(c.id, '兩隊都沒人來，不打', letter(m.a), '晉級');
+          log(c.id, '兩隊都沒人來，不打', tname(c, m.a), '晉級');
           if (r === br.rounds.length - 1) { await save(c, 'done'); return; }
           continue;
         }
@@ -237,9 +244,9 @@ export function createCups(deps) {
     const R = br.rounds.length, final = cu.m.r === R - 1;
     // 決賽打完：頒獎畫面要的名次＋每隊隊員（報到的人，含假人）；要在存檔前算（存成 done 會清掉名單）
     const pod = final ? podiumOf(br).map(x => { const es = (ents.get(cu.id) || []).filter(e => e.team === x.t && e.checked).slice(0, 6);   // 12-20 looks＝角色外觀（064；假人空字串＝電腦臉）
-      return { ...x, names: es.map(e => e.name), looks: es.map(e => (typeof e.look === 'string' ? e.look : '')) }; }) : null;
+      return { ...x, tn: tname(c, x.t), names: es.map(e => e.name), looks: es.map(e => (typeof e.look === 'string' ? e.look : '')) }; }) : null;
     const saved = await save(c, final ? 'done' : 'playing');
-    log(cu.id, '打完', roundName(cu.m.r, R), letter(m.a) + ' 對 ' + letter(m.b), '贏', letter(m.w), JSON.stringify(A));
+    log(cu.id, '打完', roundName(cu.m.r, R), tname(c, m.a) + ' 對 ' + tname(c, m.b), '贏', tname(c, m.w), JSON.stringify(A));
     pushAll(users(ents.get(cu.id) || []), { k: 'cup', e: 'update', cup: info(c) });
     const res = {};
     for (const [id] of rk.byId) {
