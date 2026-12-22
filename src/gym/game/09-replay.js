@@ -45,7 +45,8 @@ function recFrame(t, idOf) {
   for (const p2 of NET.peers.values()) ppl.push([p2.id, p2.x, p2.z, p2.y, p2.yaw, p2.pose, p2.c, p2.n, p2.ch || null, +(p2.bs || 0), tmOf(p2.id), tjOk(p2.tj)]);
   const npcRow = (id, g, y, poseC, col, name, ch, bs) => ppl.push([id, +g.position.x.toFixed(3), +g.position.z.toFixed(3), +(y || 0).toFixed(3), +(g.rotation.y - Math.PI).toFixed(3), poseC, col, name, ch || null, +(bs || 0).toFixed(3), tmOf(id)]);
   const aiBs = (a) => { if (!a.bs || a.pose !== 9 || typeof vmW !== 'function') return 0; const [ox, oz] = vmW(0, a.bs), [cx, cz] = vmW(0, 0), r = a.av.g.rotation.y; return (ox - cx) * -Math.cos(r) + (oz - cz) * Math.sin(r); };   /* 同 13-match-6v6.js 畫 AI 攔網手 */
-  if (VM.on) for (const a of VM.ai.values()) npcRow(a.id, a.av.g, a.y, a.swingT > 0 || a.y > 0 ? a.pose : a.antic || 0, a.color, a.name, a.ch, aiBs(a));
+  /* 12-22 連線（伺服器／別人當主機）時電腦的 swingT 一直是 0：撲救姿勢（10～12、24）以前被換成預備動作，精華認不出電腦撲救（同 13-match-6v6.js 倒地不轉身的判斷） */
+  if (VM.on) for (const a of VM.ai.values()) npcRow(a.id, a.av.g, a.y, a.swingT > 0 || a.y > 0 || (!VM.host && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ? a.pose : a.antic || 0, a.color, a.name, a.ch, aiBs(a));
   if (VB.npc) npcRow('npc', VB.npc.av.g, 0, VB.npc.up > 0 ? 2 : 0, '#30A46C', '陪練', VB.npc.ch);
   if (RK.on) { for (const P of Object.values(RK.P)) if (P.ai && P.av) npcRow('rkai', P.av.g, P.jy, P.swing ? (P.swing.over ? 7 : 8) : 6, '#E5484D', P.name, P.ch); const q = RK.ballM.position; bl.push([recId(RK.ballM), +q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), RK.b.held != null ? 1 : 0, RK.k]); }
   return { t, b: bl, p: ppl };
@@ -453,9 +454,23 @@ function hlScoreSc(kind, T, team) {
   const kmh = e ? e.spd * 3.6 : 0;
   return kind === 'block' ? 58 : kind === 'serve' ? 50 + kmh / 10 : ['spike', 'hit'].includes(kind) ? 40 + kmh / 4 : 35;
 }
-// 錄影裡 from 秒之後，第一次有球（不是拿在手上的）碰到地板的時間；沒有＝null
+// 錄影裡 from 秒之後，比賽那顆球落地的時間；沒有＝null
+//   12-22 使用者「還是沒有播到球落地」：以前任何一顆球在地上就算（場邊、地上本來就躺著的球）→ 一收到得分就當作落地了，照舊 0.9 秒就剪。
+//   現在只認這段時間裡飛過 0.5 m 以上、之後才掉到地上的球
 function hlLandT(from) {
-  for (const f of HL.buf) { if (f.t < from) continue; if (f.b.some((r) => !r[4] && r[2] <= 0.165)) return f.t; }
+  //   一秒錄 30 格，球落地那一瞬間常常剛好沒錄到（貼地那格在兩格中間）→ 掉到 0.45 m 以下之後開始往上（彈起來）也算落地
+  const up = new Set(), prev = new Map();
+  for (const f of HL.buf) {
+    if (f.t < from) continue;
+    for (const r of f.b) {
+      if (r[4]) continue;
+      const id = r[0], y = r[2], p = prev.get(id); prev.set(id, { y, t: f.t });
+      if (y > 0.5) { up.add(id); continue; }
+      if (!up.has(id)) continue;
+      if (y <= 0.165) return f.t;
+      if (p && p.y < 0.45 && y > p.y + 0.01) return p.t;
+    }
+  }
   return null;
 }
 function hlCut(by, kind) {   // 回傳 true＝開始播重播
@@ -596,14 +611,14 @@ function hlPace() {
   if (!H.rec) {   // 下一球要發了：擺好發球位置 HL_SRV_LEAVE 秒後（或已經吹哨）收掉；不再一擺位置就收（以前重播只露出約 1 秒）
     if (VM.phase === 'serve' && H.ph0 !== 'serve' && H.srvAt == null) H.srvAt = now;
     const late = H.srvAt != null && (now - H.srvAt > HL_SRV_LEAVE * 1000 || (VM.whDone && now >= VM.whT));
-    if (!VM.on || late || now - H.at > (HL_MAX + 1.2 + HL_TR) * 1000) { hlLeave(); return; }
+    if (!VM.on || late || now - H.at > (HL_MAX + 1.2 + HL_TR) * 1000) { HL.why = !VM.on ? 'off' : late ? 'serve' : 'max'; hlLeave(); return; }   // why：檢查用（為什麼收掉）
   }
   if (HL.tr && HL.tr.enter && !(HL.tr.p >= 0.78)) { RP.speed = 0; return; }   // 進場轉場的色帶還蓋著：先停在第一格，色帶退出時才開始播
   const s = hlSeg();
   if (s && H.seg !== s) { H.seg = s; H.pov = 0; RP.hudT = 0; RP.followJump = true; RP.hlPh = ''; hlTagShow(); }
   // 12-16 第一人稱：主鏡頭播到這一球最後（球落地）→ 倒回擊球前 0.7 秒，從得分者眼睛看出去，播到擊球後 0.55 秒再接下一球（或收掉）
   if (s && s.plan && s.hit != null && !s.povDone && !H.pov && RP.t >= s.t1 - 0.1) { s.povDone = true; H.pov = s.t1; RP.t = Math.max(s.t0, s.hit - 0.7); RP.followJump = true; }
-  if (H.pov && s && RP.t >= s.hit + 0.55) { const back = H.pov + 1 / 30; H.pov = 0; RP.followJump = true; if (back >= RP.A.dur) { hlLeave(); return; } RP.t = back; }
+  if (H.pov && s && RP.t >= s.hit + 0.55) { const back = H.pov + 1 / 30; H.pov = 0; RP.followJump = true; if (back >= RP.A.dur) { HL.why = 'end'; hlLeave(); return; } RP.t = back; }
   RP.speed = s && s.hit != null && RP.t > s.hit - 0.15 && RP.t < s.hit + 0.3 ? 0.4 : 1;
 }
 // 結束重播：做影片時直接收；平常用轉場換回現場

@@ -63,4 +63,9 @@ run(rally(18), 'X', 'spike'); assert(/得分/.test(run.opened.title), `65 km/h �
 const dive = (pose) => (t) => [['A', 0, 0, 0, 0, Math.abs(t - 3.4) < 0.25 ? pose : 0]];
 run(rally(12), 'X', 'spike', null, dive(11)); assert(/A 撲救救起來/.test(run.opened.title), `撲救改播：${run.opened.title}`);
 run(rally(12), 'X', 'spike', null, dive(0)); assert(/得分/.test(run.opened.title), `站著接不算：${run.opened.title}`);
+// 12-22 落地時間（hlLandT）：地上躺著的球不算；落地那格沒錄到（最低 0.3 m 就彈起來）也要認得
+{ const ctx = { HL: { buf: [] } }; vm.createContext(ctx); vm.runInContext(source('hlLandT') + '\nthis.f = hlLandT;', ctx);
+  for (let i = 0; i <= 90; i++) { const t = i / 30, y = t < 1 ? 0.3 + 4.9 * (1 - t) ** 2 * 2 : 0.3 + 6 * (t - 1) - 4.9 * (t - 1) ** 2; ctx.HL.buf.push({ t: 100 + t, b: [[1, 0, +y.toFixed(3), 0, 0], [2, 3, 0.105, 3, 0]] }); }
+  const land = ctx.f(100); assert(land != null && Math.abs(land - 101) < 0.05, `比賽那顆球 1.0 秒落地（${land && (land - 100).toFixed(2)}）`);
+  ctx.HL.buf = ctx.HL.buf.map((f) => ({ ...f, b: [f.b[1]] })); assert.equal(ctx.f(100), null, '只有地上躺著的球＝還沒落地'); }
 console.log('PASS 得分精華剪輯：ACE／攔網／攻擊／救起強扣都剪得出來；防守精華（強扣 70 km/h 以上接到位、撲救救起來）');

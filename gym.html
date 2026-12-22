@@ -5862,7 +5862,8 @@ function mapAmbTick(now) {
 // 配置：看台在 +z（跟沙灘同一個位置：觀賽視角、電腦走位範圍都不用改）；-z 那邊是聖誕村（大聖誕樹、兩間木屋、雪橇＋麋鹿＋聖誕老公公）；
 //   兩邊端線後面各一間木屋、雪人、小聖誕樹（從自己底線往對面看得到）；最外圈一圈雪松、遠處雪山
 // 手機（MAP_LITE）：樹、人的面數少、樹少一半；雪坑不找影子（凹越深越藍）；雪花少；擺設不投影；燈泡不閃
-const SNOW = { fallU: null, blink: null, aurU: null, t: 0 };
+const SNOW = { fallU: null, blink: null, aurU: null, fairyU: null, t: 0 };
+const SNOW_V2 = new THREE.Vector2();
 const SNOW_SUN = new THREE.Vector3(-26, 40, -34);   // 冬天下午的太陽：從聖誕村那邊斜斜照過來（看台觀眾的臉是亮的），仰角約 43 度
 const SC = { red: '#B5162B', green: '#1E6B3C', dkgreen: '#174F2E', gold: '#D9A93A', white: '#F4F6FA', wood: '#7A4E2C', dkwood: '#4E3220', snow: '#F1F5FB', coal: '#1B1B1E' };
 
@@ -5973,7 +5974,7 @@ function snowLight() {
   if (MAPX.sandU) MAPX.sandU.uSunL.value = SNOW_SUN.clone().normalize();   // 雪坑的影子照這個光算
 }
 // ---- 走得到的範圍：擋住看得到的東西（看台、聖誕樹、雪橇、雪人、木屋）
-const SNOW_SOLID = [[0, 16.8, 11.4, 2.9], [0, -20, 3.4, 3.4], [-6.1, -17.6, 2.9, 0.75], [-10.4, -16.4, 0.3, 0.3], [0, -16.3, 4.5, 0.15], [5.9, -16.8, 0.65, 0.35], [-2.8, -17.2, 0.3, 0.3], [-20.6, -11.2, 0.3, 0.3], [21.05, 12.6, 0.5, 0.4], [-22, 4, 0.3, 0.3], [-13, -16.4, 0.15, 0.15], [13, -16.4, 0.15, 0.15], [-20, -16.4, 0.15, 0.15], [20, -16.4, 0.15, 0.15], [21, -9.5, 0.6, 0.6], [-21.5, 7.5, 0.6, 0.6], [9, -17, 0.6, 0.6], [22.5, 10, 0.6, 0.6], [-23, -12, 0.9, 0.9], [23.5, -14, 0.9, 0.9], [-23.5, 13.5, 0.9, 0.9], [23.5, 13.5, 0.9, 0.9]];
+const SNOW_SOLID = [[0, 16.8, 11.4, 2.9], [0, -20, 3.4, 3.4], [-6.1, -17.6, 2.9, 0.75], [-10.4, -16.4, 0.3, 0.3], [0, -16.3, 4.5, 0.15], [5.9, -16.8, 0.65, 0.35], [-2.8, -17.2, 0.3, 0.3], [-20.6, -11.2, 0.3, 0.3], [21.05, 12.6, 0.5, 0.4], [-22, 4, 0.3, 0.3], [-13, -16.4, 0.15, 0.15], [13, -16.4, 0.15, 0.15], [-20, -16.4, 0.15, 0.15], [20, -16.4, 0.15, 0.15], [21, -9.5, 0.6, 0.6], [-21.5, 7.5, 0.6, 0.6], [9, -17, 0.6, 0.6], [22.5, 10, 0.6, 0.6], [-23, -12, 0.9, 0.9], [23.5, -14, 0.9, 0.9], [-23.5, 13.5, 0.9, 0.9], [23.5, 13.5, 0.9, 0.9], [-10, -20.5, 0.15, 0.15], [10, -20.5, 0.15, 0.15]];   // 最後兩個：燈帶的細桿
 function snowWalkClamp(x, z) {
   x = clamp(x, -26, 26); z = clamp(z, -18.2, 20);
   for (const [bx, bz, w, h] of SNOW_SOLID) {
@@ -6247,6 +6248,34 @@ function snowBulbs(list) {
 }
 // 一串燈沿著 a→b 垂下來（看台頂、路燈之間）
 function snowString(bulbs, ax, ay, az, bx, by, bz, n, sag = 0.35) { for (let i = 0; i <= n; i++) { const t = i / n; bulbs.push([ax + (bx - ax) * t, ay + (by - ay) * t - sag * 4 * t * (1 - t), az + (bz - az) * t, i % 4]); } }
+// 燈帶（12-22 使用者照片「雪地可以加一些燈帶但是不影響球場」）：從大聖誕樹頂往外拉一條條暖白小燈（少數藍色），
+//   垂到樹後、兩邊的細桿和前面的路燈上，外圈再一段一段垂掛連起來，像一頂燈的帳篷；全部在樹那一側（z＜-16），球場上面沒有
+//   一顆燈＝一個點、整片一次畫完（一個畫圖指令），亮光用一張小圓光貼圖；電腦慢慢一閃一閃，手機燈少一半
+function snowFairy(P) {
+  const top = [0, snowLandY(0, -20) + 8.75, -20], per = MAP_LITE ? 0.6 : 0.25, pos = [], col = [], ph = [], r = rnd32(23);
+  const poles = [[-10, -20.5], [10, -20.5], [-8, -27.5], [8, -27.5], [0, -31]].map(([x, z]) => [x, snowLandY(x, z) - 0.05 + 4.2, z]);
+  for (const [x, yTop, z] of poles) { const y = yTop - 4.2; mapCyl(P, 0.05, 0.065, 4.25, '#22262B', x, y, z, 8); mapBox(P, 0.16, 0.08, 0.16, SC.snow, x, yTop + 0.04, z); }
+  const ring = [[-13, 3.35, -16.4], poles[0], poles[2], poles[4], poles[3], poles[1], [13, 3.35, -16.4]];   // 外圈：前面兩支路燈→兩邊細桿→樹後
+  const add = (a, b, sag) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(3, Math.round(L / per));
+    for (let i = 1; i < n; i++) { const t = i / n, blue = r() < 0.18; pos.push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t);
+      col.push(...(blue ? [0.45, 0.7, 1.0] : [1.0, 0.8, 0.5])); ph.push(r() * 6.28); } };
+  const fan = [];   // 樹頂往外：每個掛點一條，兩個掛點中間再多兩條垂到外圈那段垂掛的低點
+  for (let i = 0; i < ring.length; i++) { fan.push(ring[i]); const b = ring[i + 1]; if (b) for (const f of [1 / 3, 2 / 3]) fan.push([ring[i][0] + (b[0] - ring[i][0]) * f, ring[i][1] + (b[1] - ring[i][1]) * f - 0.55 * 4 * f * (1 - f), ring[i][2] + (b[2] - ring[i][2]) * f]); }
+  fan.push([-20, 3.35, -16.4], [20, 3.35, -16.4]);   // 再遠一點的兩支路燈也拉一條
+  for (const p of fan) add(top, p, 0.45 + 0.012 * Math.hypot(p[0], p[2] + 20));
+  for (let i = 0; i + 1 < ring.length; i++) add(ring[i], ring[i + 1], 0.55);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('aPh', new THREE.Float32BufferAttribute(ph, 1));
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.12, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
+  SNOW.fairyU = { uT: { value: 0 }, uTw: { value: MAP_LITE ? 0 : 1 }, uS: { value: 0.42 * renderer.getDrawingBufferSize(new THREE.Vector2()).y }, uMap: { value: new THREE.CanvasTexture(cv) } };
+  const mat = new THREE.ShaderMaterial({ uniforms: SNOW.fairyU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float aPh; attribute vec3 color; uniform float uT, uTw, uS; varying vec3 vC;
+      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+        float k = 0.72 + 0.28 * uTw * sin(uT * (1.3 + 0.9 * fract(aPh * 3.7)) + aPh); vC = color * k;
+        gl_PointSize = clamp(uS * projectionMatrix[1][1] * 0.5 / -mv.z, 2.0, 40.0); }`,
+    fragmentShader: `uniform sampler2D uMap; varying vec3 vC; void main() { float a = texture2D(uMap, gl_PointCoord).r; gl_FragColor = vec4(vC * a * 2.0, a); }` });
+  const pts = new THREE.Points(geo, mat); pts.raycast = () => {}; pts.computeBoundingSphere?.(); geo.computeBoundingSphere(); return pts;
+}
 // 外圈的雪松（同一個形狀、一棵一個位置）＋小聖誕樹（端線後面，有彩球）
 // 遠處雪山（12-22 使用者「雪地遠處的山不寫實」：以前是幾個圓錐、又放在霧的最遠處，看起來像平平的剪影）
 //   → 繞一整圈的山脈高度圖：尖的稜線（脊狀雜訊疊幾層）、陡的地方露出岩石、緩的地方積雪、山腳一圈深色森林
@@ -6345,6 +6374,7 @@ function snowFall() {
 function snowTick(dt, t) {
   if (SNOW.fallU) { SNOW.fallU.uT.value = t; SNOW.fallU.uC.value.copy(camera.position); }
   if (SNOW.aurU) SNOW.aurU.uT.value = t;
+  if (SNOW.fairyU) { SNOW.fairyU.uT.value = t; SNOW.fairyU.uS.value = 0.42 * renderer.getDrawingBufferSize(SNOW_V2).y; }   // 視窗大小變了燈的大小跟著
   if (SNOW.blink && !MAP_LITE) SNOW.blink.forEach((b, k) => b.mat.color.copy(b.base).multiplyScalar(0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2.2 + k * 1.57))));
 }
 // ---- 整張地圖
@@ -6367,11 +6397,11 @@ function snowBuild() {
   const lamps = [[-13, -16.4], [13, -16.4], [-20, -16.4], [20, -16.4]];
   for (const [x, z] of lamps) snowLamp(P, G, x, z);
   snowString(bulbs, -13, 3.35, -16.4, -20, 3.35, -16.4, 14, 0.5); snowString(bulbs, 13, 3.35, -16.4, 20, 3.35, -16.4, 14, 0.5);
-  snowPeople(P);
+  snowPeople(P); const fairy = snowFairy(P);
   const props = new THREE.Mesh(mergeGeometries(P, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, envMapIntensity: 0.6, side: THREE.DoubleSide }));
   props.castShadow = !MAP_LITE; props.receiveShadow = true; props.raycast = () => {};
   const glow = new THREE.Mesh(mergeGeometries(G, false), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide })); glow.raycast = () => {};
-  g.add(...mapBuildGround(sn), props, glow, snowFirMerged(M), ...snowBulbs(bulbs), ...snowForest(), ...mapBuildFans(W / 2, snowSeat), snowFall(), ...(MAP_LITE ? [] : [snowAurora()]));
+  g.add(...mapBuildGround(sn), props, glow, snowFirMerged(M), ...snowBulbs(bulbs), fairy, ...snowForest(), ...mapBuildFans(W / 2, snowSeat), snowFall(), ...(MAP_LITE ? [] : [snowAurora()]));
   MAPX.sand = sn;
   return g;
 }
@@ -17182,7 +17212,8 @@ function recFrame(t, idOf) {
   for (const p2 of NET.peers.values()) ppl.push([p2.id, p2.x, p2.z, p2.y, p2.yaw, p2.pose, p2.c, p2.n, p2.ch || null, +(p2.bs || 0), tmOf(p2.id), tjOk(p2.tj)]);
   const npcRow = (id, g, y, poseC, col, name, ch, bs) => ppl.push([id, +g.position.x.toFixed(3), +g.position.z.toFixed(3), +(y || 0).toFixed(3), +(g.rotation.y - Math.PI).toFixed(3), poseC, col, name, ch || null, +(bs || 0).toFixed(3), tmOf(id)]);
   const aiBs = (a) => { if (!a.bs || a.pose !== 9 || typeof vmW !== 'function') return 0; const [ox, oz] = vmW(0, a.bs), [cx, cz] = vmW(0, 0), r = a.av.g.rotation.y; return (ox - cx) * -Math.cos(r) + (oz - cz) * Math.sin(r); };   /* 同 13-match-6v6.js 畫 AI 攔網手 */
-  if (VM.on) for (const a of VM.ai.values()) npcRow(a.id, a.av.g, a.y, a.swingT > 0 || a.y > 0 ? a.pose : a.antic || 0, a.color, a.name, a.ch, aiBs(a));
+  /* 12-22 連線（伺服器／別人當主機）時電腦的 swingT 一直是 0：撲救姿勢（10～12、24）以前被換成預備動作，精華認不出電腦撲救（同 13-match-6v6.js 倒地不轉身的判斷） */
+  if (VM.on) for (const a of VM.ai.values()) npcRow(a.id, a.av.g, a.y, a.swingT > 0 || a.y > 0 || (!VM.host && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ? a.pose : a.antic || 0, a.color, a.name, a.ch, aiBs(a));
   if (VB.npc) npcRow('npc', VB.npc.av.g, 0, VB.npc.up > 0 ? 2 : 0, '#30A46C', '陪練', VB.npc.ch);
   if (RK.on) { for (const P of Object.values(RK.P)) if (P.ai && P.av) npcRow('rkai', P.av.g, P.jy, P.swing ? (P.swing.over ? 7 : 8) : 6, '#E5484D', P.name, P.ch); const q = RK.ballM.position; bl.push([recId(RK.ballM), +q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3), RK.b.held != null ? 1 : 0, RK.k]); }
   return { t, b: bl, p: ppl };
@@ -17590,9 +17621,23 @@ function hlScoreSc(kind, T, team) {
   const kmh = e ? e.spd * 3.6 : 0;
   return kind === 'block' ? 58 : kind === 'serve' ? 50 + kmh / 10 : ['spike', 'hit'].includes(kind) ? 40 + kmh / 4 : 35;
 }
-// 錄影裡 from 秒之後，第一次有球（不是拿在手上的）碰到地板的時間；沒有＝null
+// 錄影裡 from 秒之後，比賽那顆球落地的時間；沒有＝null
+//   12-22 使用者「還是沒有播到球落地」：以前任何一顆球在地上就算（場邊、地上本來就躺著的球）→ 一收到得分就當作落地了，照舊 0.9 秒就剪。
+//   現在只認這段時間裡飛過 0.5 m 以上、之後才掉到地上的球
 function hlLandT(from) {
-  for (const f of HL.buf) { if (f.t < from) continue; if (f.b.some((r) => !r[4] && r[2] <= 0.165)) return f.t; }
+  //   一秒錄 30 格，球落地那一瞬間常常剛好沒錄到（貼地那格在兩格中間）→ 掉到 0.45 m 以下之後開始往上（彈起來）也算落地
+  const up = new Set(), prev = new Map();
+  for (const f of HL.buf) {
+    if (f.t < from) continue;
+    for (const r of f.b) {
+      if (r[4]) continue;
+      const id = r[0], y = r[2], p = prev.get(id); prev.set(id, { y, t: f.t });
+      if (y > 0.5) { up.add(id); continue; }
+      if (!up.has(id)) continue;
+      if (y <= 0.165) return f.t;
+      if (p && p.y < 0.45 && y > p.y + 0.01) return p.t;
+    }
+  }
   return null;
 }
 function hlCut(by, kind) {   // 回傳 true＝開始播重播
@@ -17733,14 +17778,14 @@ function hlPace() {
   if (!H.rec) {   // 下一球要發了：擺好發球位置 HL_SRV_LEAVE 秒後（或已經吹哨）收掉；不再一擺位置就收（以前重播只露出約 1 秒）
     if (VM.phase === 'serve' && H.ph0 !== 'serve' && H.srvAt == null) H.srvAt = now;
     const late = H.srvAt != null && (now - H.srvAt > HL_SRV_LEAVE * 1000 || (VM.whDone && now >= VM.whT));
-    if (!VM.on || late || now - H.at > (HL_MAX + 1.2 + HL_TR) * 1000) { hlLeave(); return; }
+    if (!VM.on || late || now - H.at > (HL_MAX + 1.2 + HL_TR) * 1000) { HL.why = !VM.on ? 'off' : late ? 'serve' : 'max'; hlLeave(); return; }   // why：檢查用（為什麼收掉）
   }
   if (HL.tr && HL.tr.enter && !(HL.tr.p >= 0.78)) { RP.speed = 0; return; }   // 進場轉場的色帶還蓋著：先停在第一格，色帶退出時才開始播
   const s = hlSeg();
   if (s && H.seg !== s) { H.seg = s; H.pov = 0; RP.hudT = 0; RP.followJump = true; RP.hlPh = ''; hlTagShow(); }
   // 12-16 第一人稱：主鏡頭播到這一球最後（球落地）→ 倒回擊球前 0.7 秒，從得分者眼睛看出去，播到擊球後 0.55 秒再接下一球（或收掉）
   if (s && s.plan && s.hit != null && !s.povDone && !H.pov && RP.t >= s.t1 - 0.1) { s.povDone = true; H.pov = s.t1; RP.t = Math.max(s.t0, s.hit - 0.7); RP.followJump = true; }
-  if (H.pov && s && RP.t >= s.hit + 0.55) { const back = H.pov + 1 / 30; H.pov = 0; RP.followJump = true; if (back >= RP.A.dur) { hlLeave(); return; } RP.t = back; }
+  if (H.pov && s && RP.t >= s.hit + 0.55) { const back = H.pov + 1 / 30; H.pov = 0; RP.followJump = true; if (back >= RP.A.dur) { HL.why = 'end'; hlLeave(); return; } RP.t = back; }
   RP.speed = s && s.hit != null && RP.t > s.hit - 0.15 && RP.t < s.hit + 0.3 ? 0.4 : 1;
 }
 // 結束重播：做影片時直接收；平常用轉場換回現場
@@ -26190,7 +26235,7 @@ function start(hot) {
 
 // 除錯用：網址加 ?debug 才會開放（截圖檢查鏡頭）
 if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, get ok() { return OK1; }, get okMark() { return okMark(); }, okAimAdd: (x, y) => okAimAdd(x, y), get okAiming() { return okAiming(); }, get okCam() { return OK_CAM; }, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get EMO() { return EMO; }, vmMe: () => vmMe(), get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
-if (window.__gym) Object.assign(window.__gym, { hemi, sun, fill, MAPX, REAL_AVS, get batch() { return BATCH; } });   /* 12-22 拍大廳背景照片用（volleygame/大廳背景/shot.cjs 的 __X） */
+if (window.__gym) Object.assign(window.__gym, { hemi, sun, fill, MAPX, REAL_AVS, get batch() { return BATCH; }, get rp() { return RP; } });   /* 12-22 拍大廳背景照片用（volleygame/大廳背景/shot.cjs 的 __X） */
 if (window.__gym) Object.assign(window.__gym, { warmSeats: (...q) => vbWarmSeats(...q), batchOn, batchOff, BATCH, rpPool: RP_POOL, avDrive, avPoseOf, AVP, newBallMesh, get RP() { return RP; } });   /* 偵錯：量手和球的距離 */
 if (window.__gym) Object.assign(window.__gym, { vbDive: () => vbDive(), get pose() { return pose; }, get hands() { return hands; }, get TP() { return TP; } });   /* 偵錯：撲救後手有沒有收回 */
 if (window.__gym) Object.assign(window.__gym, { mapSwitch, funModeChanged, funRipple, funNoEntry, funServeCd, funNetGlow, funBoard, vbFxTrack, get SB() { return SB; }, get STEPS() { return STEPS; }, get FISH() { return FISH; }, funFish, get SETP() { return SETP; }, get SHIELD() { return SHIELD; }, get LIVE_AVS() { return LIVE_AVS; }, get FUN() { return FUN; } });   /* 偵錯：娛樂模式、關燈地板波紋（07-z-fun-mode.js） */
