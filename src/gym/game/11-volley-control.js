@@ -1013,7 +1013,7 @@ function vbChgPlace() {
   const o = TP.saved && TP.av ? TP.av.elbows[myLeft() ? 1 : 0] : armR.hand, R = el.offsetParent ? el.offsetParent.getBoundingClientRect() : { width: innerWidth, height: innerHeight };
   camera.updateMatrixWorld(true); o.getWorldPosition(CHG_V); CHG_V.project(camera); lensNdc(CHG_V);
   const ok = CHG_V.z < 1 && Math.abs(CHG_V.x) < 1.2 && Math.abs(CHG_V.y) < 1.2, x = ok ? (CHG_V.x * 0.5 + 0.5) * R.width + (myLeft() ? -64 : 34) : R.width * (myLeft() ? 0.3 : 0.7) - (myLeft() ? 24 : 0), y = ok ? (-CHG_V.y * 0.5 + 0.5) * R.height - 78 : R.height * 0.56;   // 第一人稱拉弓時右手在畫面外：放在右下（右手那一側）
-  el.style.transform = `translate(${clamp(x, myLeft() ? 78 : 12, R.width - (myLeft() ? 44 : 110)).toFixed(0)}px, ${clamp(y, 34, R.height - el.offsetHeight - 14).toFixed(0)}px)`;
+  el.style.transform = `translate(${clamp(x, myLeft() ? 78 : 12, R.width - (myLeft() ? 44 : 110)).toFixed(0)}px, ${clamp(y, 40, R.height - el.offsetHeight - 14).toFixed(0)}px)`;
 }
 function vbSwingStep(dt) {
   vbChargeStep(dt);

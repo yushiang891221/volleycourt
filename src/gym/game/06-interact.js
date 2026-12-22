@@ -1264,27 +1264,33 @@ function vbTossStart(src) {
 }
 function vbTossRelease(src) {
   const c = walk.tossChg; if (!c || (src && c.src !== src)) return false;
-  const v = vbTossVal(); walk.tossChg = null; vbTossHud();
+  const v = vbTossVal(); walk.tossChg = null; vbTossHud(true);
   if (walk.hold && !walk.air) tossServe(v);
   return true;
 }
-function vbTossHud() {
+let tossRelT = 0;
+function vbTossHud(rel = false) {
   const c = walk.tossChg; if (c && (!walk.hold || walk.air || walk.paused || !walk.on)) walk.tossChg = null;
   /* 12-09：蓄力算「正在發球」（裁判不判 8 秒），所以不能一直按著拖時間 → 滿了再 1.5 秒自己拋出去 */
   else if (c && performance.now() - c.t0 > (TOSS.full + 1.5) * 1000) { vbTossRelease(); return; }
   let el = document.getElementById('wk-toss'); if (!el && !walk.tossChg) return;
   if (!el) {
-    el = document.createElement('div'); el.id = 'wk-toss';
-    el.style.cssText = 'position:absolute;left:calc(50% + 70px);top:50%;transform:translateY(-50%) skewX(-6deg);width:26px;height:170px;background:#101723;border:3px solid #FFF4DF;box-shadow:5px 5px 0 #101723;z-index:30;pointer-events:none';
-    el.innerHTML = '<b style="position:absolute;left:0;right:0;bottom:0;height:0;background:#1E9489"></b><i style="position:absolute;left:-6px;right:-6px;top:50%;height:3px;background:#FFF4DF"></i>'
-      + '<span style="position:absolute;left:34px;top:4px;font:900 15px/1 \'Noto Sans TC\',sans-serif;color:#FFB81C;text-shadow:2px 2px 0 #101723;white-space:nowrap">高拋・旋</span>'
-      + '<span style="position:absolute;left:34px;bottom:30%;font:900 15px/1 \'Noto Sans TC\',sans-serif;color:#7FE0D4;text-shadow:2px 2px 0 #101723;white-space:nowrap">矮拋・飄</span>'
-      + '<i style="position:absolute;left:-6px;right:-6px;bottom:18%;height:2px;background:#FFF4DF99"></i><span style="position:absolute;left:34px;bottom:2px;font:900 13px/1 \'Noto Sans TC\',sans-serif;color:#FFF4DF;text-shadow:2px 2px 0 #101723;white-space:nowrap">點一下＝原地拋</span>'
-      + '<span style="position:absolute;left:50%;top:-24px;transform:translateX(-50%) skewX(6deg);font:900 14px/1 \'Noto Sans TC\',sans-serif;color:#FFF4DF;text-shadow:2px 2px 0 #101723;white-space:nowrap">拋法</span>';   /* 12-16：跟空中的力道條分開——這條只決定怎麼拋 */
+    // 2026-12-23 使用者「發球是不是也要改成跟這一樣好看」：跟攻擊蓄力條（#wk-chg）同一套外觀，樣式在 style.css 的 .wk-toss／.cg-*
+    el = document.createElement('div'); el.id = 'wk-toss'; el.className = 'wk-toss'; el.setAttribute('aria-hidden', 'true');
+    const cut = (x) => (x * 100).toFixed(1) + '%';
+    el.innerHTML = `<div class="cg-a"><em class="cg-t">拋法</em><div class="cg-b"><b></b><i class="ts" style="bottom:${cut(TOSS.spin)};top:0"></i><i class="tf" style="bottom:${cut(TOSS.tap)};height:${cut(TOSS.spin - TOSS.tap)}"></i></div>`
+      + `<em class="c-spin" style="bottom:calc(${cut((1 + TOSS.spin) / 2)} - 12px)">高拋・旋</em><em class="c-float" style="bottom:calc(${cut((TOSS.tap + TOSS.spin) / 2)} - 12px)">矮拋・飄</em><em class="c-tap" style="bottom:calc(${cut(TOSS.tap / 2)} - 12px)">原地拋</em></div>`;   /* 12-16：跟空中的力道條分開——這條只決定怎麼拋 */
     ($('wk-chg')?.parentElement || document.body).appendChild(el);
   }
-  el.hidden = !walk.tossChg; if (!walk.tossChg) return;
-  const v = vbTossVal(), f = el.firstChild; f.style.height = (v * 100).toFixed(1) + '%'; f.style.background = v >= TOSS.spin ? '#FFB81C' : '#1E9489';
+  if (!walk.tossChg) {   // 放開：停在那一格 0.38 秒再收掉；其他情況（球被收走、暫停）馬上收
+    if (rel && !el.hidden) { el.classList.add('rel'); clearTimeout(tossRelT); tossRelT = setTimeout(() => { el.classList.remove('rel'); if (!walk.tossChg) el.hidden = true; }, 380); }
+    else if (!el.classList.contains('rel')) el.hidden = true;
+    return;
+  }
+  if (el.classList.contains('rel')) { clearTimeout(tossRelT); el.classList.remove('rel'); }
+  const v = vbTossVal(), z = v >= TOSS.spin ? 'spin' : v > TOSS.tap ? 'float' : 'tap'; el.hidden = false;
+  if (el.dataset.z !== z) el.dataset.z = z;
+  el.querySelector('b').style.height = (v * 100).toFixed(1) + '%';
 }
 function tossServe(c) {
   if (skill.mode) { skill.mode = null; $('wk-combo').hidden = true; }

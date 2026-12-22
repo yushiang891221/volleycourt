@@ -305,7 +305,7 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 .cg-b .sp { background: #A55BE8; } .cg-b .sp[hidden] { display: none; }
 .cg-b .ov { top: 0; height: 16.7%; background: rgba(229,72,60,.42); border-bottom: 2px solid #E5483C; }
 .cg-a em { position: absolute; left: 42px; padding: 4px 8px 5px; background: #101723; font: 900 15px/1 'Noto Sans TC', sans-serif; font-style: normal; white-space: nowrap; color: #FFF4DF; }
-.cg-a .cg-t { left: 50%; top: -26px; transform: translateX(-50%); padding: 0; background: none; text-shadow: 2px 2px 0 #101723; }
+.cg-a .cg-t { left: 50%; top: -31px; transform: translateX(-50%); }
 .cg-a .cg-ok { bottom: calc(66.6% - 12px); color: #FFB81C; transform-origin: 0 50%; } .cg-a .cg-ok.sup { color: #D3A4FF; }
 .cg-a .cg-ov { top: calc(8.3% - 12px); color: #FF8A7E; transform-origin: 0 50%; }
 .wk-chg.lf .cg-ok, .wk-chg.lf .cg-ov { left: auto; right: 38px; transform-origin: 100% 50%; }
@@ -315,11 +315,21 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 .wk-chg[data-z="sweet"] .cg-a, .wk-chg[data-z="super"] .cg-a { animation: cgHit .16s ease-out; }
 .wk-chg[data-z="sweet"] .cg-ok, .wk-chg[data-z="super"] .cg-ok, .wk-chg[data-z="over"] .cg-ov { transform: scale(1.25); color: #101723; background: #FFB81C; } .wk-chg[data-z="super"] .cg-ok { background: #D3A4FF; } .wk-chg[data-z="over"] .cg-ov { background: #E5483C; color: #FFF4DF; }
 .wk-chg[data-z="over"] .cg-a { animation: cgShake .12s linear infinite; }
-.wk-chg.rel .cg-a { animation: cgOut .38s ease-out forwards; }
+.wk-chg.rel .cg-a, .wk-toss.rel .cg-a { animation: cgOut .38s ease-out forwards; }
 .wk-chg.rel[data-z="sweet"] .cg-ok, .wk-chg.rel[data-z="super"] .cg-ok, .wk-chg.rel[data-z="over"] .cg-ov { transform: scale(1.55); transition: transform .1s ease-out; }
 @keyframes cgHit { 0% { transform: skewX(-6deg) scale(1); } 50% { transform: skewX(-6deg) scale(1.1, 1.04); } 100% { transform: skewX(-6deg) scale(1); } }
 @keyframes cgShake { 0%, 100% { transform: skewX(-6deg) translateX(-1.5px); } 50% { transform: skewX(-6deg) translateX(1.5px); } }
 @keyframes cgOut { 0% { transform: skewX(-6deg) scale(1.12, 1.03); opacity: 1; } 30%, 65% { transform: skewX(-6deg) scale(1); opacity: 1; } 100% { transform: skewX(-6deg) scale(1); opacity: 0; } }
+/* 發球拋法條（2026-12-23 使用者「發球是不是也要改成跟這一樣好看」）：同一套外觀，固定在準心右邊 */
+.wk-toss { position: absolute; left: calc(50% + 70px); top: 50%; width: 32px; height: 178px; margin-top: -89px; z-index: 30; pointer-events: none; } .wk-toss[hidden] { display: none; }
+.wk-toss .ts { background: rgba(255,184,28,.3); border-bottom: 2px solid #FFB81C; } .wk-toss .tf { background: rgba(127,224,212,.2); border-bottom: 2px solid #7FE0D4; }
+.wk-toss .c-spin { color: #FFB81C; } .wk-toss .c-float { color: #7FE0D4; } .wk-toss .c-spin, .wk-toss .c-float, .wk-toss .c-tap { transform-origin: 0 50%; }
+.wk-toss[data-z="tap"] b { background-color: #7C889C; } .wk-toss[data-z="spin"] b { background-color: #FFB81C; }
+.wk-toss[data-z="spin"] .cg-b { border-color: #FFB81C; } .wk-toss[data-z="float"] .cg-b { border-color: #7FE0D4; }
+.wk-toss[data-z="tap"] .c-tap { transform: scale(1.25); color: #101723; background: #FFF4DF; } .wk-toss[data-z="float"] .c-float { transform: scale(1.25); color: #101723; background: #7FE0D4; } .wk-toss[data-z="spin"] .c-spin { transform: scale(1.25); color: #101723; background: #FFB81C; }
+.wk-toss:not(.rel)[data-z="float"] .cg-a { animation: cgHit .16s ease-out; } .wk-toss:not(.rel)[data-z="spin"] .cg-a { animation: cgHit2 .16s ease-out; }
+@keyframes cgHit2 { 0% { transform: skewX(-6deg) scale(1); } 50% { transform: skewX(-6deg) scale(1.12, 1.05); } 100% { transform: skewX(-6deg) scale(1); } }
+@media (max-height: 480px) { .wk-toss { width: 28px; height: 140px; margin-top: -70px; } }
 @media (max-height: 480px) { .wk-chg { width: 28px; height: 130px; } .cg-a em { left: 38px; font-size: 14px; } .wk-chg.lf .cg-ok, .wk-chg.lf .cg-ov { right: 34px; } }
 .walk-ui.rk .wk-chg { display: none !important; }
 .emo-menu { position: absolute; left: 50%; top: calc(50% - 96px); width: 0; height: 0; z-index: 12; }
