@@ -77,5 +77,19 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   assert.match(read('js/hair-sway.js'), /santa: \{ k: /, '聖誕帽甩動參數');
   assert.match(ar, /w = sstep\(0\.45, 0\.72, t\)/, '聖誕帽往上那段保持水平圈（後腦包得住、頭髮不穿出來）');
   console.log('PASS 雪地冬裝 12-22：圓毛靴口、不戴耳機、聖誕帽尾巴會甩、帽子包住後腦');
+  { // 12-22 使用者「加進去」：雪地進積分賽輪替。同一個房號每個人抽到一樣、三張都抽得到；盃賽固定大型體育館；伺服器認得雪地是軟地
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src/gym/game/03-z-map-scene.js'), 'utf8');
+    const pool = src.match(/const MAP_POOL = (\[[^\]]*\]);/)[1], pickSrc = src.match(/function mapRoomPick\(room\) \{[^\n]*\}/)[0];
+    const pick = new Function('MAP_POOL', pickSrc + '; return mapRoomPick;')(eval(pool));
+    const seen = {}; for (let i = 0; i < 3000; i++) { const k = pick('rk' + i.toString(36) + 'x' + (i * 7919)); seen[k] = (seen[k] || 0) + 1; }
+    assert.deepEqual(Object.keys(seen).sort(), ['', 'beach', 'snow'], '積分賽三張都抽得到：' + JSON.stringify(seen));
+    for (const k of Object.keys(seen)) assert(seen[k] > 800 && seen[k] < 1200, '三張大約平均：' + JSON.stringify(seen));
+    assert.equal(pick('ABC123'), pick('ABC123'), '同一個房號抽到一樣');
+    assert.match(src, /cup'\) \|\| ''\)\) return 'arena';/, '盃賽固定大型體育館');
+    const host = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'server/match/host.mjs'), 'utf8');
+    assert.match(host, /BALL_OPEN\.sand = d\.rules\?\.map === 'beach' \|\| d\.rules\?\.map === 'snow'/, '伺服器裁判：雪地也是軟地（球不彈）');
+    assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src/gym/game/07-net.js'), 'utf8'), /lv: plan\.lv[^\n]*map: MAPX\.kind \|\| ''/, '積分賽開賽把畫出來的地圖告訴伺服器');
+    console.log('PASS 積分賽地圖輪替 12-22：室內／沙灘／雪地三張平均、同房號同地圖、盃賽固定體育館、伺服器認得雪地：' + JSON.stringify(seen));
+  }
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

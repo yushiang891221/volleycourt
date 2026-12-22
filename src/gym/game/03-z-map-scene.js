@@ -16,7 +16,7 @@ const MAP_SUN_SKY = MAP_SUN;
 const mapSoft = (k = MAPX.kind) => k === 'beach' || k === 'snow', MAP_KINDS = new Set(['beach', 'snow']);
 // 用哪張地圖：網址 ?map=beach／?map=gym 直接指定（測試用）；積分賽（ranked=1）用房間代碼抽——同一場的人代碼一樣，抽到的就一樣，
 //   不用多傳任何訊息、伺服器也不用改（2026-12-11 使用者：「積分賽隨機抽」）。其他模式照舊是室內球館
-const MAP_POOL = ['', 'beach'];   // ''＝室內（2026-12-14 起室內＝大型體育館 'arena'，03-z-map-arena.js；網址 ?map=gym 可以叫回原本的球館）
+const MAP_POOL = ['', 'beach', 'snow'];   // 12-22 使用者「加進去」：雪地也進積分賽輪替（三張平均；盃賽照舊固定大型體育館，見 mapPicked）。''＝室內（2026-12-14 起室內＝大型體育館 'arena'，03-z-map-arena.js；網址 ?map=gym 可以叫回原本的球館）
 function mapRoomPick(room) { let h = 2166136261; for (const ch of String(room)) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return MAP_POOL[(h >>> 0) % MAP_POOL.length]; }
 function mapWanted() {
   if (LOBBY_MODE) return null;
