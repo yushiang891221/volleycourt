@@ -5430,13 +5430,15 @@ function mapBushesOn(geos, N, size, cols, seed, det = 2) {
 function mapBuildCliffs() {
   const karst = [], archs = [];
   for (const [x, z, H, R, sd] of MAP_KARST) { const g = mapKarstGeo(H, R, sd); g.applyMatrix4(mapM4(x, MAP_SEA_Y, z, sd)); karst.push(mapRockPaint(g, 'karst', 16)); }   // 先放到位置再上色（樹林高度照世界座標的雜訊）
-  const arch = mapRockPaint(mapArchGeo(), 'arch'); arch.applyMatrix4(mapM4(-118, MAP_SEA_Y, -50, Math.atan2(0.92, 0.4))); archs.push(arch);   // 大山山腳前的海上，開口對著球場
-  { const g = mapRockPaint(mapKarstGeo(12, 9, 8.8), 'arch'); g.scale(1.6, 1, 1); g.applyMatrix4(mapM4(-132, MAP_SEA_Y, -60, 0.9)); archs.push(g); }   // 拱門旁連著的矮岩台
+  // 12-22 使用者「洞穴要跟島連在一起 而且顏色要相近」「要讓我們可以從洞穴繼續看到海」：拱門放大、貼在最靠外那根岩柱的側邊（一隻腳插進岩壁），
+  //   用同一套石灰岩顏色；開口對著球場、後面是空的海，從球場看過去洞裡是海
+  const arch = mapRockPaint(mapArchGeo(), 'karst', 3); arch.applyMatrix4(mapM4(-231, MAP_SEA_Y, -123, Math.atan2(0.884, 0.468), 0, 0, 2.6)); archs.push(arch);
+  { const g = mapRockPaint(mapKarstGeo(16, 10, 8.8), 'karst', 4); g.scale(1.5, 1, 1); g.applyMatrix4(mapM4(-246, MAP_SEA_Y, -92, 0.45)); archs.push(g); }   // 拱門和岩柱中間的矮岩台（接起來）
   // 12-22 使用者「沙灘不是有一個島加洞穴是背景嗎 把它移到不會影響某一方打球視線的角度」：以前在球場 -x 端線正後方（一邊的人看球時背景是整座山）
   //   → 整組（石灰岩山、拱門、岩台、上面的樹叢）繞球場中心轉 90 度，搬到海那一側（z 負）正對球網：兩邊打球都是側面才看得到
   for (const g of [...karst, ...archs]) g.rotateY(-Math.PI / 2);
   const m = new THREE.Mesh(mergeGeometries([...karst, ...archs], false), mapRockMat()); m.receiveShadow = true; m.raycast = () => {};
-  return [m, mapBushesOn(karst, MAP_LITE ? 1300 : 2200, [2.6, 7.5], ['#2E6A26', '#3B7C2E', '#4B8E36', '#285A24', '#5A9A3A'], 91, 0), mapBushesOn(archs, MAP_LITE ? 150 : 300, [0.35, 0.9], ['#6E7E3E', '#7F8A46', '#5E6E34', '#8F8F52'], 92, 0)]   // 每顆 20 面（遠看就是一團）;
+  return [m, mapBushesOn(karst, MAP_LITE ? 1300 : 2200, [2.6, 7.5], ['#2E6A26', '#3B7C2E', '#4B8E36', '#285A24', '#5A9A3A'], 91, 0), mapBushesOn(archs, MAP_LITE ? 150 : 300, [0.8, 2.2], ['#2E6A26', '#3B7C2E', '#4B8E36', '#285A24', '#5A9A3A'], 92, 0)]   // 每顆 20 面（遠看就是一團）;
 }
 // 長尾船：木頭細長船身、船頭翹高綁彩色布條、篷頂（每艘顏色不同）、尾巴一根長長的引擎桿
 function mapLongtail(k) {
