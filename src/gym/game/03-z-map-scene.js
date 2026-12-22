@@ -197,15 +197,17 @@ const MAP_SHORE0 = -16.5;   // 邊線外 12 m 就是水邊（站在場上平視�
 const MAP_SHORE_X = 22, MAP_SHORE_R = 12;   // 兩端（x 正、x 負）端線後面約 13 m 都是海；轉角是半徑 12 m 的圓弧
 // 12-22 使用者「這邊看過去也一樣都是海」「物件放在面向觀眾席的右邊」：x 負那端也改成海（跟 x 正那端對稱），
 //   吧台、小屋、遮陽傘搬到看台右手邊（x＜-22、z＞10）那塊陸地；從球場沿著長邊往兩端看都是海
-const MAP_SHORE_BX = -10, MAP_SHORE_BZ = 10, MAP_SHORE_K = 8;   // 看台右手邊那塊陸地：x＜-10、z＞10；跟球場那塊接起來的內角磨圓 8 m
+const MAP_SHORE_BX = -10, MAP_SHORE_BZ = 10, MAP_SHORE_K = 8, MAP_SHORE_FZ = 27, MAP_SHORE_FX = -84;   // FZ、FX：12-22 使用者「四周都是多一點海」「其中一邊的沙灘延伸比較遠 讓海接近一點」→ 球場後面 z 27、小屋那頭 x -84 以外都是海   // 看台右手邊那塊陸地：x＜-10、z＞10；跟球場那塊接起來的內角磨圓 8 m
 function mapShoreBox(qx, qz) { return -(Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - MAP_SHORE_R); }
 function mapShoreD(x, z) {   // 離海岸線多遠（正＝岸上、負＝海裡）：陸地＝|x|＜22、z＞-16.5（轉角磨圓）＋看台右手邊 x＜-10、z＞10 兩塊接起來
   const a = mapShoreBox(Math.abs(x) - (MAP_SHORE_X - MAP_SHORE_R), MAP_SHORE0 + MAP_SHORE_R - z), b = mapShoreBox(x - (MAP_SHORE_BX - MAP_SHORE_R), MAP_SHORE_BZ + MAP_SHORE_R - z);
-  const h = Math.max(MAP_SHORE_K - Math.abs(a - b), 0) / MAP_SHORE_K; return Math.max(a, b) + h * h * MAP_SHORE_K * 0.25;
+  const h = Math.max(MAP_SHORE_K - Math.abs(a - b), 0) / MAP_SHORE_K, u = Math.max(a, b) + h * h * MAP_SHORE_K * 0.25;
+  const c = Math.min(MAP_SHORE_FZ - z, x - MAP_SHORE_FX), h2 = Math.max(MAP_SHORE_K - Math.abs(u - c), 0) / MAP_SHORE_K;   // 12-22 後面、遠端也是海（整塊變成島）
+  return Math.min(u, c) - h2 * h2 * MAP_SHORE_K * 0.25;
 }
 // 沙灘上真人走得到的範圍（2026-12-14 使用者「要，拿掉」：以前會被看不見的球館牆擋住，底線後約 8 m、邊線外約 9 m）
-//   看得到的東西才擋：海（走到水邊）、看台、救生員塔；再遠到海灘小屋前面、後面的沙丘為止。電腦走的範圍在 vmRoomClamp（12-match-2v2.js）
-const MAP_SOLID = [[-8, 16.5, 1.4, 1.2], [8, 16.5, 1.4, 1.2], [0, 18.1, 2.7, 1.7], [-21.5, MAP_SHORE_BZ + 4.6, 1.4, 1.4]];   // 涼亭、營火、救生員塔：中心 x、z，半寬、半深
+//   看得到的東西才擋：海（走到水邊）；再遠到海灘小屋前面、後面的沙丘為止。電腦走的範圍在 vmRoomClamp（12-match-2v2.js）
+const MAP_SOLID = [];   // 中心 x、z，半寬、半深（12-22 使用者「涼亭營火救生員塔也都拿掉」→ 沙灘上沒有會擋人的擺設了）
 function mapWalkClamp(x, z) {
   if (!BALL_OPEN.sand) return arenaClamp(x, z);
   if (MAPX.kind === 'snow') return snowWalkClamp(x, z);
@@ -231,8 +233,8 @@ function mapLandY(x, z) {
   for (const [cx, cz, rx, rz] of MAP_FLAT) k *= hfSm((Math.hypot((x - cx) / rx, (z - cz) / rz) - 1) / 0.4);   // 鋪平的地方
   const wl = hfSm((Math.max(ax - 17, az - 13.5) + 1) / 4);   // 0＝牆內（人跑得到）、1＝牆外 3 m
   h += k * (0.35 + 0.65 * wl) * (0.55 * Math.max(0, mapVN(x * 0.2 + 7, z * 0.2) - 0.3) + 0.15 * (mapVN(x * 0.55, z * 0.55 + 3) - 0.35) + 0.05 * (mapVN(x * 1.6 + 1, z * 1.6) - 0.5));
-  const back = Math.max(z - 22, -x - 60, 0);   // 看台後面、遠處的大沙丘
-  h += Math.min(1, back / 12) ** 2 * (1.8 + 2.8 * mapVN(x * 0.045 + 2, z * 0.045)) + 0.35 * Math.min(1, back / 5) * mapVN(x * 0.25, z * 0.25 + 5);
+  const back = Math.max(z - 22, -x - 60, 0);   // 球場後面、遠處
+  h += 0.3 * Math.min(1, back / 8) * mapVN(x * 0.08 + 2, z * 0.08);   // 12-22 使用者「沙丘也拿掉」：大沙丘（以前 2～4.6 m 高）壓平，只剩一點點起伏
   const st = (1 - hfSm((ax - 11.8) / 1.5)) * hfSm((z - 12.8) / 1.2) * (1 - hfSm((z - 20.5) / 1.5));   // 看台底下鋪平
   return h * (1 - st);
 }
@@ -511,7 +513,8 @@ function mapSeaAxis(lo, hi, a, b, step, grow) {
 // 下面這段 GLSL 跟 mapShoreD／mapGroundY 是同一套算法（改一邊要改另一邊）
 const MAP_SHORE_GLSL = `float shoreBox(vec2 q) { return -(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - ${MAP_SHORE_R.toFixed(2)}); }
 float shoreD(vec2 p) { float a = shoreBox(vec2(abs(p.x) - ${(MAP_SHORE_X - MAP_SHORE_R).toFixed(2)}, ${(MAP_SHORE0 + MAP_SHORE_R).toFixed(2)} - p.y)), b = shoreBox(vec2(p.x - ${(MAP_SHORE_BX - MAP_SHORE_R).toFixed(2)}, ${(MAP_SHORE_BZ + MAP_SHORE_R).toFixed(2)} - p.y));
-  float h = max(${MAP_SHORE_K.toFixed(2)} - abs(a - b), 0.0) / ${MAP_SHORE_K.toFixed(2)}; return max(a, b) + h * h * ${(MAP_SHORE_K * 0.25).toFixed(2)}; }`;
+  float h = max(${MAP_SHORE_K.toFixed(2)} - abs(a - b), 0.0) / ${MAP_SHORE_K.toFixed(2)}, u = max(a, b) + h * h * ${(MAP_SHORE_K * 0.25).toFixed(2)};
+  float c = min(${MAP_SHORE_FZ.toFixed(2)} - p.y, p.x - (${MAP_SHORE_FX.toFixed(2)})), h2 = max(${MAP_SHORE_K.toFixed(2)} - abs(u - c), 0.0) / ${MAP_SHORE_K.toFixed(2)}; return min(u, c) - h2 * h2 * ${(MAP_SHORE_K * 0.25).toFixed(2)}; }`;
 const MAP_SEA_GLSL = `
 uniform float uT;
 const float SEA = ${MAP_SEA_Y.toFixed(3)};
@@ -621,7 +624,7 @@ function mapPalmGeo(lean, h, pw = 2, seed = 1) {
 }
 function mapBuildPalms() {
   const spots = [];
-  for (const [cx, cz, n] of [[-13, 23, 2], [9, 23.6, 2]]) for (let k = 0; k < n; k++) spots.push([cx + Math.cos(k * 2.2 + cx) * 1.6 * (k > 0), cz + Math.sin(k * 2.2 + cx) * 1.3 * (k > 0)]);   // 12-22 一叢一叢（2～3 棵），不再排成一整排
+  for (const [cx, cz, n] of [[-13, 19.5, 2], [9, 20, 2]]) for (let k = 0; k < n; k++) spots.push([cx + Math.cos(k * 2.2 + cx) * 1.6 * (k > 0), cz + Math.sin(k * 2.2 + cx) * 1.3 * (k > 0)]);   // 12-22 一叢一叢（2～3 棵），不再排成一整排
   for (const s of [-1, 1]) for (const [dx, z] of [[27, -9], [29, 8], [36, 12], [40, -14]]) spots.push([s * dx + Math.sin(z) * 0.8, z]);
   for (const [x, z] of [[-12, 31], [18, 29], [-26, 27], [-40, 25.5], [44, 20], [-66, 19]]) spots.push([x, z]);   // 12-22 少一半
   for (let i = spots.length - 1; i >= 0; i--) { const [x, z] = spots[i]; if (mapShoreD(x, z) < 4 || MAP_FLAT.some(([cx, cz, rx, rz]) => Math.hypot((x - cx) / rx, (z - cz) / rz) < 1.35)) spots.splice(i, 1); }   // 海裡、浪打得到的地方、吧台和小屋那邊不種
@@ -640,10 +643,9 @@ function mapBuildPalms() {
   for (const o of [T, Lf]) { o.castShadow = o === Lf; o.receiveShadow = true; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }
   return out;
 }
-// 看台、遮陽傘、躺椅、救生員塔、遠方小島（使用者：「不用圍起來」→ 不放圍板、擋球網）
+// 遮陽傘、躺椅、遠方小島（12-22 看台、涼亭、營火、救生員塔都拿掉）（使用者：「不用圍起來」→ 不放圍板、擋球網）
 function mapBuildProps(hw, hd) {
   const P = [];
-  mapBuildLounge(P);   // 12-22 看台拆掉（使用者「室外的拿掉」「空椅子也拿掉 不如換其他的東西讓地圖更好看」）→ 涼亭、營火、衝浪板（吊床使用者說怪，拿掉）
   // 遮陽傘＋躺椅（海邊）
   const r = rnd32(61);
   for (let i = 0; i < 4; i++) {   // 12-22 八支減成四支
@@ -657,8 +659,6 @@ function mapBuildProps(hw, hd) {
     if (i % 2 === 0) { mapBox(P, 0.9, 0.02, 1.8, ['#2BA6DE', '#F0532D', '#F7C23A', '#9B5DE5'][(i / 2) % 4], x + 2.0, mapGroundY(x + 2, z - 0.4) + 0.01, z - 0.4, 0.3 * (r() - 0.5)); mapBox(P, 0.5, 0.36, 0.34, '#2E6FD8', x - 1.9, y + 0.18, z - 0.6); mapBox(P, 0.52, 0.08, 0.36, '#FFFFFF', x - 1.9, y + 0.39, z - 0.6); }   // 浴巾、冰桶
   }
   mapBuildScenery(P);   // 12-22 靠海那側 5 個人也拿掉（使用者「室外的拿掉」「元件可以再少一點」）
-  // 救生員塔
-  { const x = -21.5, z = MAP_SHORE_BZ + 4.6, y = mapGroundY(x, z); for (const [dx, dz] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) mapBox(P, 0.12, 2.4, 0.12, '#F2EDE4', x + dx, y + 1.2, z + dz); mapBox(P, 2.2, 0.12, 2.2, '#F2EDE4', x, y + 2.4, z); mapBox(P, 2.0, 1.2, 2.0, '#E4483A', x, y + 3.05, z); mapBox(P, 2.5, 0.12, 2.5, '#FFFFFF', x, y + 3.75, z); mapBox(P, 0.8, 0.08, 2.6, '#D9CFC0', x, y + 1.1, z + 2.0, 0, 0.75); }
   const props = new THREE.Mesh(mergeGeometries(P, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, envMapIntensity: 0.6, side: THREE.DoubleSide }));   // 兩面都畫（旗子、帆是薄片）
   props.castShadow = props.receiveShadow = true; props.raycast = () => {};
   // 遠方的小島（霧裡淡淡的）
@@ -677,31 +677,6 @@ function mapRock(list, x, z, s, sy, seed) {   // 一顆不規則的石頭
   g.computeVertexNormals();
   list.push(mapCol(g, r() < 0.5 ? '#6E6458' : '#7F7466', new THREE.Matrix4().compose(new THREE.Vector3(x, mapGroundY(x, z) - 0.15 * s, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * 6.28, 0)), new THREE.Vector3(s, s * sy, s * (0.8 + r() * 0.4)))));
 }
-// 原本看台那塊（球場 +z 邊線外 z 13～21）：兩座白色涼亭躺床、中間一圈營火＋木頭長凳、左邊一排插在沙裡的衝浪板；後面多種幾棵棕櫚
-//   全部併進沙灘擺設那一件（不多畫圖指令）；人走得到的地方用 MAP_SOLID 擋
-function mapBuildLounge(P) {
-  const gy = mapGroundY, r = rnd32(171);
-  for (const [x, z, cs] of [[-8, 16.5, ['#15B3A3', '#F7C23A', '#F0532D']], [8, 16.5, ['#F0532D', '#2E6FD8', '#15B3A3']]]) {   // 涼亭：四根木柱、白布頂、兩邊綁起來的布簾、躺床＋靠墊
-    const y = gy(x, z);
-    for (const [dx, dz] of [[-1.25, -1.05], [1.25, -1.05], [-1.25, 1.05], [1.25, 1.05]]) mapCyl(P, 0.06, 0.07, 2.55, '#B08A5C', x + dx, y - 0.05, z + dz, 7);
-    mapBox(P, 2.75, 0.06, 2.35, '#FAF8F2', x, y + 2.52, z);
-    for (const dz of [-1.16, 1.16]) mapBox(P, 2.75, 0.3, 0.03, '#FAF8F2', x, y + 2.35, z + dz);
-    for (const dx of [-1.36, 1.36]) mapBox(P, 0.03, 0.3, 2.35, '#FAF8F2', x + dx, y + 2.35, z);
-    for (const dx of [-1.25, 1.25]) { const g = new THREE.CylinderGeometry(0.16, 0.07, 2.2, 8); g.scale(1, 1, 0.55); P.push(mapCol(g, '#F1EEE6', mapM4(x + dx * 0.97, y + 1.3, z - 1.05))); mapBox(P, 0.2, 0.05, 0.12, '#C9A46A', x + dx * 0.97, y + 1.2, z - 1.05); }   // 布簾＋綁帶
-    mapBox(P, 2.2, 0.32, 1.85, '#9C7A52', x, y + 0.16, z + 0.05); mapBox(P, 2.1, 0.17, 1.75, '#F4F1EA', x, y + 0.4, z + 0.05);
-    for (let i = 0; i < 3; i++) mapBox(P, 0.55, 0.32, 0.14, cs[i], x - 0.65 + i * 0.65, y + 0.62, z + 0.78, 0, -0.25);
-    mapBox(P, 0.7, 0.04, 0.45, '#E8E2D6', x + 1.65 * Math.sign(x), y + 0.012, z - 0.9, 0.3);   // 床邊浴巾
-  }
-  { const x = 0, z = 17.6, y = gy(x, z);   // 營火：一圈石頭、燒黑的炭、木頭堆成小帳篷，後面三張半圓排的木頭長凳（開口朝球場）
-    for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2; mapRock(P, x + Math.cos(a) * 0.72, z + Math.sin(a) * 0.72, 0.2 + r() * 0.06, 0.7, 300 + i); }
-    mapCyl(P, 0.62, 0.62, 0.04, '#2A2420', x, y + 0.01, z, 14);
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4, g = new THREE.CylinderGeometry(0.06, 0.07, 1.0, 6); g.translate(0, 0.5, 0); P.push(mapCol(g, i % 2 ? '#6B4E33' : '#5A4029', mapM4(x + Math.cos(a) * 0.3, y, z + Math.sin(a) * 0.3, -a + Math.PI / 2, 0, 0.45))); }
-    for (const a of [Math.PI * 0.5, Math.PI * 0.18, Math.PI * 0.82]) {
-      const bx = x + Math.cos(a) * 2.3, bz = z + Math.sin(a) * 2.3, g = new THREE.CylinderGeometry(0.22, 0.22, 1.9, 10, 1, false, 0, Math.PI); g.rotateZ(Math.PI / 2); g.rotateX(Math.PI / 2);
-      P.push(mapCol(g, '#8A6A48', mapM4(bx, gy(bx, bz) + 0.42, bz, -a + Math.PI / 2))); for (const s of [-0.65, 0.65]) mapBox(P, 0.14, 0.42, 0.3, '#6E5539', bx + Math.sin(a) * s, gy(bx, bz) + 0.21, bz - Math.cos(a) * s, -a + Math.PI / 2);
-    }
-  }
-}
 function mapBuildScenery(P) {
   const r = rnd32(71), gy = mapGroundY;
   // 海灘吧台（茅草屋頂）＋高腳椅＋衝浪板
@@ -715,14 +690,6 @@ function mapBuildScenery(P) {
     mapBox(P, 2.6, 0.55, 0.08, '#F0532D', x, y + 3.05, z - 2.25); mapBox(P, 2.2, 0.12, 0.09, '#FFFFFF', x, y + 3.05, z - 2.27);   // 招牌
     for (let i = 0; i < 4; i++) { const sx = x + 3.4 + i * 0.55, sz = z + 0.5 + (r() - 0.5) * 0.4, b = new THREE.SphereGeometry(1, 14, 8); b.scale(0.27, 1.05, 0.045); P.push(mapCol(b, ['#F7C23A', '#15B3A3', '#FFFFFF', '#F0532D'][i], mapM4(sx, gy(sx, sz) + 0.75, sz, 0.2 * (r() - 0.5), 0, 0.15 * (r() - 0.5)))); }
   }
-  // 木棧道：從看台後面的沙丘下來，跟著地面高低
-  for (const [ax, az, bx, bz] of [[-15.5, 38, -15.5, 15.5], [-15.5, 22.8, -46, 22.8]]) {
-    const L = Math.hypot(bx - ax, bz - az), n = Math.round(L / 0.26), ry = Math.atan2(bx - ax, bz - az);
-    for (let i = 0; i <= n; i++) { const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; mapBox(P, 1.5, 0.05, 0.2, i % 7 ? '#A88A64' : '#97795A', x, gy(x, z) + 0.08, z, ry); }
-    for (let i = 0; i <= n; i += 12) for (const s of [-1, 1]) { const t = i / n, x = ax + (bx - ax) * t + Math.cos(ry) * 0.8 * s, z = az + (bz - az) * t - Math.sin(ry) * 0.8 * s; mapCyl(P, 0.05, 0.05, 0.75, '#8A6E50', x, gy(x, z) - 0.1, z, 6); }
-  }
-  // 救生員塔旁邊：紅色救生浮板、海灘車
-  mapBox(P, 0.35, 0.08, 1.0, '#E4483A', -19.3, gy(-19.3, MAP_SHORE_BZ + 4.2) + 0.5, MAP_SHORE_BZ + 4.2, 0, 1.3);
   // 木頭棧橋伸進海裡
   { const x = -76, z0 = MAP_SHORE_BZ + 3, z1 = MAP_SHORE_BZ - 7, deck = 0.85;   // 12-22 搬到看台右手邊那塊地、縮短（不擋往端線外看的海）
     for (let z = z0; z > z1; z -= 0.3) mapBox(P, 2.6, 0.06, 0.26, (Math.round(z * 3.3) % 6) ? '#9C7D58' : '#8A6C4B', x, deck, z);

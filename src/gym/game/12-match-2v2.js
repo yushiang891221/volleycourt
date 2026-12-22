@@ -55,7 +55,7 @@ function vmBallL(b) { const [lx, lz] = vmL(b.m.position.x, b.m.position.z), r = 
 // 12-16 使用者「2vs2發比較短的跳發 ai都接不到，這樣玩家可以洗分」：以前一律照 9.8 算，真人跳發下墜快（g 14～26），短跳發電腦以為會飛到後面、站在後面等 → 照球真正的下墜算
 function vmPredL(B, y) { const a = -(B.g || 9.8) / 2, d = B.vy * B.vy - 4 * a * (B.y - y); if (d < 0) return null; const t = (-B.vy - Math.sqrt(d)) / (2 * a); return t > 0 ? { t: t / VB.ts, x: B.x + B.vx * t, z: B.z + B.vz * t } : null; }
 // 電腦球員可以走的範圍（2026-12-14 使用者：外圈木板、沙灘上電腦被限制住）：整個場地都能走，吃、回都是球場座標
-//   球館：到牆邊為止，長椅、計分板、球車這些家具推出去（裁判台照以前不擋：繞標誌桿外救球要從旁邊過）；沙灘：海邊、看台、救生員塔前面為止
+//   球館：到牆邊為止，長椅、計分板、球車這些家具推出去（裁判台照以前不擋：繞標誌桿外救球要從旁邊過）；沙灘：海邊為止
 function vmRoomClamp(lx, lz) {
   let [x, z] = vmW(lx, lz);
   for (const it of state.items) {
