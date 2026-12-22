@@ -161,9 +161,11 @@ function roomJoin(ws, name, id, player, b = false) {
           // 2026-12-06 使用者：AI 沒照積分該有的強度——以前用帳號固定的隱藏實力（0.6～5 隨機），現在照那一隊真人的積分換算（AI_CURVE）
           const bots = {}; rk.aiBots = new Map();
           m.d.seats.forEach((row, t) => { let j = 0; row.forEach((x, k) => { const b = x === null ? (rk.bots?.[t] || [])[j++] : null; if (b) { bots[`ai${t}${k}`] = { name: b.name, bid: b.id, lv: rk.botInfo?.get(b.id)?.lv ?? pl.lv, rk: rk.botRk?.[t] || 0, prof: cardFor(b.id) };   /* 2026-12-06：每個 AI 帳號有自己的能力卡（長處短處，總和不變）*/ rk.aiBots.set(`ai${t}${k}`, b.id); } }); });
-          m.d.rules.bots = bots; if (rk.botRk) m.d.rules.rk = rk.botRk.slice();   // 菜鳥程度（每隊，沒有 AI 帳號的電腦也套）
+          m.d.rules.bots = bots; if (rk.botRk) m.d.rules.rk = rk.botRk.slice();
+          m.d.rules.cup = rk.cup ? 1 : 0;   // 12-22 盃賽才有暫停（每隊每局 2 次、15 秒）：只信伺服器   // 菜鳥程度（每隊，沒有 AI 帳號的電腦也套）
           rk.started = Date.now();
         }
+        if (!rk && m.d?.rules && typeof m.d.rules === 'object' && m.d.rules.cup) m.d.rules = { ...m.d.rules, cup: 0 };   // 12-22 自訂房間不能自己開盃賽暫停
         if (!rk && !hosts.get(name)?.running) { const why = maint.roomLock(m.d && m.d.rules); if (why) { console.log('[維修]', name, '不開新的一場', why); cast(set, null, { k: 'm', t: 'srv-maint', d: { why }, f: HOST_ID }); return; } }   // 12-18 維修前打不完：不開（網頁收到 srv-maint 退回等待，不改由房主電腦裁判）
         hosts.get(name)?.stop();   // 每次開賽都用全新的一份比賽，不沿用上一場（或上一次失敗）的殘留
         const h = new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set, { fun: h.fun, ai: [...(h.g?.VM?.ai?.keys?.() || [])], late: h.lateLeft, subbed: h.subbed, forfeit: h.forfeitBy, byId: rk?.byId }); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: h.forfeitBy ? 'forfeit' : 'score-limit', forfeit: h.forfeitBy, sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id), late: [...(h.lateLeft?.keys() || [])], subbed: [...(h.subbed || [])] })); rankedResult(name, rk, d, set, h.lateLeft, h.subbed, h.forfeitBy); } }, (...a) => console.log('[比賽]', name, ...a)); hosts.set(name, h);

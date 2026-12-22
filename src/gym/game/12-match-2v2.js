@@ -31,7 +31,8 @@ function vmApplyRoomRules(rules) {
   mrecReset(vmIsPractice() ? '' : `${NET.room || 'room'}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);   // WEB-010：房主開賽＝新的比賽代碼
   VM.langziMatch = MREC.id; /* WEB-022 比賽識別。 */
   VM_OPT.lv = vmLvChoices().includes(rules.lv) ? rules.lv : vmLevelAt(rules.lv) ? rules.lv : 3; VM_OPT.to = VM_OPT.to6 = [15, 20, 25].includes(rules.to) ? rules.to : 25; VM_OPT.sets = VM_OPT.sets2 = [1, 3, 5].includes(rules.bestOf) ? rules.bestOf : 1;
-  VM_BOTS = rules.bots && typeof rules.bots === 'object' ? rules.bots : {}; }   // 2026-12-02 積分賽：AI 座位由伺服器的 AI 帳號坐（名字、各自的強度）   // sets2：2 對 2 開房用的局數（沒開房的 2 對 2 只打一局）
+  VM_BOTS = rules.bots && typeof rules.bots === 'object' ? rules.bots : {};
+  VM_CUPTO = rules.cup === 1; }   // 12-22 盃賽才有暫停（伺服器給的規則）   // 2026-12-02 積分賽：AI 座位由伺服器的 AI 帳號坐（名字、各自的強度）   // sets2：2 對 2 開房用的局數（沒開房的 2 對 2 只打一局）
 const practiceRoom = new URLSearchParams(location.search).has('practice');
 function vmIsPractice() { return practiceRoom; }
 const vmLvChoices = () => (vmIsPractice() ? [1, 2, 3, 4, 5] : VM_ROOM_LV);
@@ -112,7 +113,8 @@ function vmStart(c, sg, mateId, opps = [], seats = null) {
       const a = VM.ai.get(id); if (a) { const sd = sg*(t===0?1:-1); a.x = sd*6; a.z = sd*(k===0?2.1:-2.1); }   /* 1 號位＝面向網子的左手邊（跟選位畫面、真人開場站位一樣；以前左隊的 AI 左右顛倒，會跑去站真人的位置） */
     }
   }
-  VM.startData = { e: 'start', ts: VB.ts, c: c.id, sg, team: VM.team, names: { ...VM.names, [vmMe()]: NET.name }, chars: VM.chars, bids: vmBotBids(), to: VM.to, cw: [c.x, c.z, c.rot], stacfg: STA_CFG };
+  VM.cupTo = VM_CUPTO; VM.toN = [0, 0]; VM.toQ = null; VM.toSet = VM.setNo; VM.toC = null; VM.toQc = null;   // 12-22 盃賽暫停（13-z-set-break.js）
+  VM.startData = { e: 'start', ts: VB.ts, c: c.id, sg, team: VM.team, names: { ...VM.names, [vmMe()]: NET.name }, chars: VM.chars, bids: vmBotBids(), to: VM.to, cw: [c.x, c.z, c.rot], stacfg: STA_CFG, ...(VM_CUPTO ? { cupTo: 1 } : {}) };
   if (NET.on && globalThis.VBMatchSync) vmWireInit(true);
   if (NET.on) NET.tx.publish('vm', VM.startData);
   $('rk-menu').hidden = true; $('vm-hud').hidden = false; $('walk-ui').classList.add('vm');
@@ -364,7 +366,7 @@ function vmPoint(win, why, how, who) {   // who＝犯規的人（不一定是最
   else if (r.next === 'nextSet') { const nx = VM.six ? vm6NextSet : vm2NextSet; fn = () => vmBreakStart(nx); }   /* 12-21 局間休息 30 秒（13-z-set-break.js） */
   else if (r.next === 'swap') fn = () => { vm6Swap(); vmSetupServe(); vmSay('決勝局 8 分換場', 'srv', 2200); };
   vmSay(vmPointMsg(win, why), VM.team[win].includes(vmMe()) ? 'gold' : 'warn', 3000);
-  VM.next = { at: VM.t + (by ? 9 + HL_GAP : 3.2), fn };   // 長等待只給第一球；每一分後恢復一般發球節奏
+  VM.next = { at: VM.t + (by ? 9 + HL_GAP : 3.2), fn, ...(r.next === 'nextSet' || r.next === 'over' ? { end: 1 } : {}) };   // 長等待只給第一球；每一分後恢復一般發球節奏（end：整局打完，不用暫停）
   /* 12-16 使用者「落地到下一球的時間可能變成3秒之類的（不含精華影片）」：精華播完回到現場再給 HL_GAP 秒（可以擊掌）才擺發球位置 */
   /* 12-16 使用者：有精華的球多等（播到球落地＋第一人稱，約 9 秒），所有真人都按跳過就直接發（vmHlSkip） */
   VM.hlWait = by ? { next: VM.next, s: new Set() } : null;
