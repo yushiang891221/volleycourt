@@ -394,6 +394,7 @@ function snowBulbs(list) {
 function snowString(bulbs, ax, ay, az, bx, by, bz, n, sag = 0.35) { for (let i = 0; i <= n; i++) { const t = i / n; bulbs.push([ax + (bx - ax) * t, ay + (by - ay) * t - sag * 4 * t * (1 - t), az + (bz - az) * t, i % 4]); } }
 // 燈帶（12-22 使用者照片「雪地可以加一些燈帶但是不影響球場」）：從大聖誕樹頂往外拉一條條暖白小燈（少數藍色），
 //   垂到樹後、兩邊的細桿和前面的路燈上，外圈再一段一段垂掛連起來，像一頂燈的帳篷；全部在樹那一側（z＜-16），球場上面沒有
+//   12-22 使用者「太明顯太粗了 不要那麼亮」：光點縮小、亮度砍一半
 //   一顆燈＝一個點、整片一次畫完（一個畫圖指令），亮光用一張小圓光貼圖；電腦慢慢一閃一閃，手機燈少一半
 function snowFairy(P) {
   const top = [0, snowLandY(0, -20) + 8.75, -20], per = MAP_LITE ? 0.6 : 0.25, pos = [], col = [], ph = [], r = rnd32(23);
@@ -408,16 +409,22 @@ function snowFairy(P) {
   fan.push([-20, 3.35, -16.4], [20, 3.35, -16.4]);   // 再遠一點的兩支路燈也拉一條
   for (const p of fan) add(top, p, 0.45 + 0.012 * Math.hypot(p[0], p[2] + 20));
   for (let i = 0; i + 1 < ring.length; i++) add(ring[i], ring[i + 1], 0.55);
+  // 12-22 使用者「想要多一點四周都有」：場地外圍一圈細桿（真人走不到的地方：兩端 x ±26.8 外、看台後面），
+  //   一段一段垂掛兩層燈（高低各一條），從樹那邊的路燈接過來繞一圈；不經過球場上方
+  const side = [-16, -8, 0, 8, 16, 23.5], back = [-18, -9, 0, 9, 18], pp = (x, z) => [x, snowLandY(x, z) - 0.05 + 4.2, z];
+  const loop = [[-20, 3.35, -16.4], ...side.map((z) => pp(-26.8, z)), ...back.map((x) => pp(x, 23.5)), ...side.slice().reverse().map((z) => pp(26.8, z)), [20, 3.35, -16.4]];
+  for (const [x, yTop, z] of loop) if (Math.abs(x) !== 20) { mapCyl(P, 0.05, 0.065, 4.25, '#22262B', x, yTop - 4.2, z, 8); mapBox(P, 0.16, 0.08, 0.16, SC.snow, x, yTop + 0.04, z); }
+  for (let i = 0; i + 1 < loop.length; i++) { add(loop[i], loop[i + 1], 0.7); add([loop[i][0], loop[i][1] - 0.6, loop[i][2]], [loop[i + 1][0], loop[i + 1][1] - 0.6, loop[i + 1][2]], 1.3); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('aPh', new THREE.Float32BufferAttribute(ph, 1));
   const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.12, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
-  SNOW.fairyU = { uT: { value: 0 }, uTw: { value: MAP_LITE ? 0 : 1 }, uS: { value: 0.42 * renderer.getDrawingBufferSize(new THREE.Vector2()).y }, uMap: { value: new THREE.CanvasTexture(cv) } };
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.1, 'rgba(255,255,255,0.8)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.15)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
+  SNOW.fairyU = { uT: { value: 0 }, uTw: { value: MAP_LITE ? 0 : 1 }, uS: { value: 0.26 * renderer.getDrawingBufferSize(new THREE.Vector2()).y }, uMap: { value: new THREE.CanvasTexture(cv) } };
   const mat = new THREE.ShaderMaterial({ uniforms: SNOW.fairyU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute float aPh; attribute vec3 color; uniform float uT, uTw, uS; varying vec3 vC;
       void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
         float k = 0.72 + 0.28 * uTw * sin(uT * (1.3 + 0.9 * fract(aPh * 3.7)) + aPh); vC = color * k;
-        gl_PointSize = clamp(uS * projectionMatrix[1][1] * 0.5 / -mv.z, 2.0, 40.0); }`,
-    fragmentShader: `uniform sampler2D uMap; varying vec3 vC; void main() { float a = texture2D(uMap, gl_PointCoord).r; gl_FragColor = vec4(vC * a * 2.0, a); }` });
+        gl_PointSize = clamp(uS * projectionMatrix[1][1] * 0.5 / -mv.z, 1.5, 24.0); }`,
+    fragmentShader: `uniform sampler2D uMap; varying vec3 vC; void main() { float a = texture2D(uMap, gl_PointCoord).r; gl_FragColor = vec4(vC * a * 0.95, a); }` });
   const pts = new THREE.Points(geo, mat); pts.raycast = () => {}; pts.computeBoundingSphere?.(); geo.computeBoundingSphere(); return pts;
 }
 // 外圈的雪松（同一個形狀、一棵一個位置）＋小聖誕樹（端線後面，有彩球）
@@ -518,7 +525,7 @@ function snowFall() {
 function snowTick(dt, t) {
   if (SNOW.fallU) { SNOW.fallU.uT.value = t; SNOW.fallU.uC.value.copy(camera.position); }
   if (SNOW.aurU) SNOW.aurU.uT.value = t;
-  if (SNOW.fairyU) { SNOW.fairyU.uT.value = t; SNOW.fairyU.uS.value = 0.42 * renderer.getDrawingBufferSize(SNOW_V2).y; }   // 視窗大小變了燈的大小跟著
+  if (SNOW.fairyU) { SNOW.fairyU.uT.value = t; SNOW.fairyU.uS.value = 0.26 * renderer.getDrawingBufferSize(SNOW_V2).y; }   // 視窗大小變了燈的大小跟著
   if (SNOW.blink && !MAP_LITE) SNOW.blink.forEach((b, k) => b.mat.color.copy(b.base).multiplyScalar(0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2.2 + k * 1.57))));
 }
 // ---- 整張地圖
