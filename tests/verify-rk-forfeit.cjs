@@ -16,6 +16,7 @@ const root = path.resolve(__dirname, '..');
     recordFor: (d, id) => ({ p_match: d.id, p_won: d.team[d.sc[0] > d.sc[1] ? 0 : 1].includes(id) }),
     recordMatchFor: (player, args) => { calls.push(['full', player, args.p_won]); return Promise.resolve({}); },
     recordPartial: (player) => { calls.push(['partial', player]); return Promise.resolve(null); },
+    boardFor: (d) => ({ v: 1, id: d.id }), saveMatchBoard: () => Promise.resolve(true),   // 12-22 詳細對戰紀錄：結算時順便存計分板（這裡不測）
     rankedRooms: new Map(), hosts: new Map(), rooms: new Map(), L: { send: (ws, m) => sent.push(m) },
   };
   const fn = new Function(...Object.keys(env), code + '\nreturn { serverRecord, rankedQuit, rankedActiveFor, matchDecided };');
