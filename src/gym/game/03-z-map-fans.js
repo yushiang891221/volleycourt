@@ -67,6 +67,6 @@ function fanPerson(list, m, o) {
 }
 function fanStand(P) {
   const r = rnd32(215);
-  for (const [x, z, o] of [[12.1, -12.9, { s: 1.04, fem: false, arm: 2 }], [12.75, -13.1, { s: 0.96, fem: true, top: '#F7F3EA' }], [-9.2, -12.9, { s: 1.0, fem: true, top: '#F2B632' }], [-11.5, -12.5, { s: 0.66, squat: true, top: '#3E86C8' }], [-16.4, -13.0, { s: 1.03, fem: false }]])
+  for (const [x, z, o] of [[12.1, -12.9, { s: 1.04, fem: false, arm: 2 }], [12.75, -13.1, { s: 0.96, fem: true, top: '#F7F3EA' }], [-9.2, -12.9, { s: 1.0, fem: true, top: '#F2B632' }], [-11.5, -12.5, { s: 0.66, squat: true, top: '#3E86C8' }], [-14.5, -13.0, { s: 1.03, fem: false }]])
     fanPerson(P, mapM4(x, mapGroundY(x, z) - 0.02, z, o.squat ? Math.atan2(-1, -0.45) : Math.atan2(x * 0.75, z - 1)), { r, ...o });   // 看向場上；小朋友看著沙堡
 }
