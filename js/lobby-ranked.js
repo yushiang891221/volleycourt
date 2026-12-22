@@ -121,7 +121,7 @@ function renderParty() {
     const m = party[i], el = document.createElement('div'); el.className = `party-slot slot-${i}${i === 0 ? ' is-self' : ''}`;
     if (m) {
       const label = document.createElement('div'); label.className = 'party-label';
-      const name = document.createElement('b'); name.textContent = `${m.ai ? '電腦 · ' : ''}${m.name || '球友'}${i === 0 ? '（你）' : ''}`; if (m.isLeader) { name.prepend(plIcon('crown', 'pl-crown')); name.title = '隊長'; }
+      const name = document.createElement('b'); name.textContent = `${m.ai ? '電腦 · ' : ''}${m.name || '球友'}`; if (m.isLeader) { name.prepend(plIcon('crown', 'pl-crown')); name.title = '隊長'; }
       const rank = document.createElement('small'); rank.textContent = m.rating === null ? '開啟天梯模式' : i === 0 ? rankText(m) : m.rating != null ? `${m.rating} 分 · ${m.tier || '開啟天梯模式'}` : '開啟天梯模式 0/10';
       if (i === 0 && m.rating !== null && (Number(m.placed) >= 10 || m.placed === true) && m.shields > 0) rank.append(plStat('shield', '×' + m.shields));   // 保段盾牌
       { const lk = i === 0 ? (myLikes ?? m.likes) : m.likes; if (!m.ai && lk > 0) rank.append(plStat('like', lk)); }   // 12-16 讚數（人氣），0 個不顯示
