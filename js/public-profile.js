@@ -4,12 +4,10 @@ import { bindFriendAction } from './player-menu.js';
 
 // 12-10 使用者：個人檔案分四個分頁（主頁＋套用稱號／對戰紀錄／能力分級表／成就系統）；樣式在 css/profile-panel.css
 //   底下「個人檔案」鈕（js/lobby-more.js）、大廳點自己名字、「成就系統」鈕（直接開成就分頁）都開這個視窗
-//   對戰紀錄只有自己看得到（match_records 只能讀自己的）→ 看別人的檔案沒有這個分頁
-const pfCss = document.createElement('link'); pfCss.rel = 'stylesheet'; pfCss.href = new URL('../css/profile-panel.css?v=1210b', import.meta.url).href; document.head.append(pfCss);
+//   對戰紀錄：12-22 起自己的和好友的都看得到（js/match-history.js；對方可關掉，不是好友顯示「加好友才看得到」）
+const pfCss = document.createElement('link'); pfCss.rel = 'stylesheet'; pfCss.href = new URL('../css/profile-panel.css?v=1222', import.meta.url).href; document.head.append(pfCss);
 const TABS = [['home', '主頁'], ['matches', '對戰紀錄'], ['mastery', '能力分級表'], ['ach', '成就系統']];
-const FUN = { dark: '關燈', cloth: '黑布', items: '道具' };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const fmtDay = (t) => { try { return new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(t)); } catch { return ''; } };
 /* 本機測試用假資料（只在 localhost 有效）：globalThis.__vbProfileFake = { data, online, matches } */
 const fakeData = () => (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && globalThis.__vbProfileFake) || null;
 
@@ -93,10 +91,10 @@ export async function openPublicProfile(nickname, want = 'home') {
     status.textContent = '';
     if (self) action.hidden = true;
     else { action.hidden = false; bindFriendAction(action, nickname, () => dialog.close()).catch((e) => { action.textContent = e.message; action.disabled = true; }); }
-    const list = TABS.filter(([k]) => self || k !== 'matches');
+    const list = TABS;
     const pages = {}, make = {
       home: () => homePage(data, online, self, P, character, avatars),
-      matches: () => matchesPage(fake, service),
+      matches: () => { const w = el('div', 'pf-matches-host'); import('./match-history.js').then((m) => w.append(m.matchesPage({ service, nick: self ? null : nickname, self, fake }))).catch(() => { w.textContent = '對戰紀錄載入失敗'; }); return w; },
       mastery: () => { const w = el('div', 'pf-mastery'); w.append(masteryPanel(data.mastery)); return w; },
       ach: () => {
         const w = el('div', 'ach-embed' + (document.documentElement.classList.contains('m-touch') ? ' m-full' : '')); w.id = 'ach-panel';
@@ -170,50 +168,4 @@ function titlePicker(P, data, setBadge) {
   };
   draw();
   return box;
-}
-
-// 對戰紀錄：自己最近 50 場（supabase/004 match_records；伺服器打完寫入）
-function matchesPage(fake, service) {
-  const page = el('div', 'pf-matches'), sum = el('div', 'pf-m-sum'), list = el('div', 'pf-m-list'), note = el('p', 'pf-empty', '載入中…');
-  page.append(sum, list, note);
-  (async () => {
-    const all = fake ? (fake.matches || []) : await service.myMatches();
-    // 12-10 使用者：伺服器開始記比分（perf.sc，台北更新後）之前的舊紀錄不完整 → 先顯示「待開放」，有新紀錄後才列出（只列第一筆新紀錄之後的場次）
-    const first = all.filter((r) => Array.isArray(r.payload?.perf?.sc)).map((r) => Date.parse(r.created_at)).sort((a, b) => a - b)[0];
-    const rows = first ? all.filter((r) => Date.parse(r.created_at) >= first) : [];
-    if (!rows.length) { note.className = 'pf-soon'; note.replaceChildren(el('b', '', '待開放')); return; }
-    note.remove();
-    const full = rows.filter((r) => !r.payload?.partial), w = full.filter((r) => r.payload?.won).length, mvp = full.filter((r) => r.payload?.perf?.mvp).length;
-    const rts = full.map((r) => r.payload?.perf?.rt).filter(Number.isFinite);
-    for (const [k, v] of [['場數', rows.length], ['勝', w], ['敗', full.length - w], ['勝率', full.length ? Math.round(w / full.length * 100) + '%' : '—'], ['MVP', mvp], ['平均評分', rts.length ? Math.round(rts.reduce((a, b) => a + b, 0) / rts.length) : '—']]) {
-      const c = el('div'); c.append(el('b', '', String(v)), el('small', '', k)); sum.append(c);
-    }
-    for (const r of rows) list.append(matchRow(r));
-  })().catch((e) => { note.textContent = e.message || '對戰紀錄載入失敗'; });
-  return page;
-}
-
-function matchRow(r) {
-  const p = r.payload || {}, f = p.perf || {}, left = !!p.partial;
-  const row = el('article', 'pf-m ' + (left ? 'left' : p.won ? 'won' : 'lost'));
-  row.append(el('span', 'pf-m-res', left ? '離開' : p.won ? '勝' : '敗'));
-  const main = el('div', 'pf-m-main'), line = el('div', 'pf-m-line');
-  const sc = Array.isArray(f.sc) && f.sc.length === 2 ? `${f.sc[0]} : ${f.sc[1]}` : '';
-  if (sc) line.append(el('b', 'pf-m-sc', sc));
-  const tags = [];
-  if (f.n) tags.push(`${f.n} 對 ${f.n}`); else if (f.role) tags.push('6 對 6');
-  if (p.sets > 1) tags.push(`${p.sets} 局`);
-  if (FUN[f.fun]) tags.push(FUN[f.fun]);
-  if (f.vh) tags.push('對真人');
-  for (const t of tags) line.append(el('span', 'pf-m-tag', t));
-  if (f.mvp) line.append(el('span', 'pf-m-tag mvp', 'MVP'));
-  main.append(line, el('small', 'pf-m-time', [fmtDay(r.created_at), p.sec ? `${Math.max(1, Math.round(p.sec / 60))} 分鐘` : ''].filter(Boolean).join('・')));
-  const stats = el('ul', 'pf-m-stats');
-  for (const [k, v] of [['扣球', f.k], ['攔網', f.b], ['發球', f.a], ['助攻', f.as], ['完美接球', p.extra?.p], ['失誤', f.e]]) {
-    const li = el('li'); li.append(el('b', '', String(v | 0)), el('small', '', k)); stats.append(li);
-  }
-  const rt = el('div', 'pf-m-rt'); rt.append(el('b', '', Number.isFinite(f.rt) ? String(f.rt) : '—'), el('small', '', '評分'));
-  const gain = el('div', 'pf-m-gain'); gain.append(el('span', '', `+${r.exp_gain | 0} 經驗`), el('span', '', `+${r.coin_gain | 0} 金幣`));
-  row.append(main, stats, rt, gain);
-  return row;
 }
