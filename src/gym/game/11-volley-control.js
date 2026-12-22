@@ -976,7 +976,7 @@ function vbChargeStart(kind = 'jump') {   // kind：jump＝左鍵（扣球、跳
   walk.charge = { t: 0, kind }; pose = 'cock'; hands.visible = true; vbChgHud(); return true;
 }
 function vbChargeRelease() {
-  const c = walk.charge; if (!c) return; walk.charge = null; vbChgHud();
+  const c = walk.charge; if (!c) return; walk.charge = null; vbChgHud(true);
   const v = Math.min(CHG.max, c.t / CHG.full);
   if (walk.jserve && !walk.jserve.hit) { if (walk.air) jumpServeHit(c.kind === 'float' ? 'float' : 'jump', v); return; }   // 跳發／跳飄：放開就揮臂
   if (walk.air && walk.on) vbAttack(false, v);
@@ -992,12 +992,19 @@ function vbChargeStep(dt) {
   vbChgHud();
 }
 const CHG_V = new THREE.Vector3();
-function vbChgHud() {
+// 2026-12-23 使用者「打攻擊續力那個重做 至少要跟發球依樣好看」：跟發球的拋法條同一種海報風（斜切、米白粗框、硬影子），旁邊寫「完美／重砲／過猛」；
+//   放開時停在那一格 0.38 秒再收掉，看得到自己放在哪裡（rel）
+let chgRelT = 0;
+function vbChgHud(rel = false) {
   const el = $('wk-chg'), c = walk.charge; if (!el) return;
-  el.hidden = !c; if (!c) return;
+  if (!c && rel && !el.hidden) { el.classList.add('rel'); clearTimeout(chgRelT); chgRelT = setTimeout(() => { if (!walk.charge) el.hidden = true; el.classList.remove('rel'); }, 380); return; }
+  if (!c) { if (!el.classList.contains('rel')) el.hidden = true; return; }
+  clearTimeout(chgRelT); el.classList.remove('rel'); el.hidden = false; el.classList.toggle('lf', myLeft());
   const sup = !walk.jserve && c.kind === 'jump' ? ROLE_SUPER[vbMyRole()] : null, sp = el.querySelector('.sp');   // 紫色區：扣球才有，發球沒有
   sp.hidden = !sup; if (sup) { sp.style.bottom = ((sup.lo / CHG.max) * 100).toFixed(1) + '%'; sp.style.height = (((sup.hi - sup.lo) / CHG.max) * 100).toFixed(1) + '%'; }
-  const v = Math.min(CHG.max, c.t / CHG.full); el.dataset.z = vbChargeOf(v, sup).zone; $('wk-chg-f').style.height = ((v / CHG.max) * 100).toFixed(1) + '%';
+  const v = Math.min(CHG.max, c.t / CHG.full); const z = el.dataset.z = vbChargeOf(v, sup).zone, ok = $('wk-chg-ok');
+  const big = !!sup && z !== 'sweet', word = big ? '重砲' : '完美'; if (ok.textContent !== word) ok.textContent = word; ok.classList.toggle('sup', big);   // 大砲、舉對：金色裡面還有一格更窄的紫色
+  $('wk-chg-f').style.height = ((v / CHG.max) * 100).toFixed(1) + '%';
 }
 // 蓄力條放在拉弓那隻手旁邊：第三人稱＝自己人物的拉弓手肘；第一人稱＝畫面上的右手（拉到畫面外時放右下）
 //   要在畫面用的鏡頭擺好之後算（第三人稱的鏡頭只在畫這一格時移過去）
@@ -1005,8 +1012,8 @@ function vbChgPlace() {
   const el = $('wk-chg'); if (!el || !walk.charge) return;
   const o = TP.saved && TP.av ? TP.av.elbows[myLeft() ? 1 : 0] : armR.hand, R = el.offsetParent ? el.offsetParent.getBoundingClientRect() : { width: innerWidth, height: innerHeight };
   camera.updateMatrixWorld(true); o.getWorldPosition(CHG_V); CHG_V.project(camera); lensNdc(CHG_V);
-  const ok = CHG_V.z < 1 && Math.abs(CHG_V.x) < 1.2 && Math.abs(CHG_V.y) < 1.2, x = ok ? (CHG_V.x * 0.5 + 0.5) * R.width + (myLeft() ? -54 : 30) : R.width * (myLeft() ? 0.3 : 0.7) - (myLeft() ? 24 : 0), y = ok ? (-CHG_V.y * 0.5 + 0.5) * R.height - 62 : R.height * 0.56;   // 第一人稱拉弓時右手在畫面外：放在右下（右手那一側）
-  el.style.transform = `translate(${clamp(x, 8, R.width - 24).toFixed(0)}px, ${clamp(y, 8, R.height - 104).toFixed(0)}px)`;
+  const ok = CHG_V.z < 1 && Math.abs(CHG_V.x) < 1.2 && Math.abs(CHG_V.y) < 1.2, x = ok ? (CHG_V.x * 0.5 + 0.5) * R.width + (myLeft() ? -64 : 34) : R.width * (myLeft() ? 0.3 : 0.7) - (myLeft() ? 24 : 0), y = ok ? (-CHG_V.y * 0.5 + 0.5) * R.height - 78 : R.height * 0.56;   // 第一人稱拉弓時右手在畫面外：放在右下（右手那一側）
+  el.style.transform = `translate(${clamp(x, myLeft() ? 78 : 12, R.width - (myLeft() ? 44 : 110)).toFixed(0)}px, ${clamp(y, 34, R.height - el.offsetHeight - 14).toFixed(0)}px)`;
 }
 function vbSwingStep(dt) {
   vbChargeStep(dt);

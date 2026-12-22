@@ -295,15 +295,32 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 .wk-cross.in { opacity: 1; transform: scale(1.08); } .wk-cross.in::after { opacity: calc(1 - .5 * var(--k, 1)); }
 .wk-cross.in.now::after { border-color: #fff; box-shadow: 0 0 10px rgba(255,255,255,.8); }
 /* 扣球蓄力條：直的，跟著拉弓那隻手（第三人稱＝手肘旁邊、第一人稱＝畫面上的右手旁邊），由下往上漲 */
-.wk-chg { position: absolute; left: 0; top: 0; width: 24px; height: 124px; box-sizing: border-box; border: 2px solid rgba(255,255,255,.7); border-radius: 6px; background: rgba(27,38,56,.7); overflow: hidden; pointer-events: none; }
-.wk-chg i { position: absolute; left: 0; right: 0; z-index: 1; box-sizing: border-box; }
-.wk-chg .sw { display: block; width: auto; margin: 0; vertical-align: baseline; border-left: 0; border-right: 0; bottom: 60%; height: 13.3%; background: rgba(242,183,5,.32); border-top: 2px solid #F2B705; border-bottom: 2px solid #F2B705; }
-.wk-chg .sp { z-index: 2; background: rgba(142,78,198,.75); border-top: 2px solid #C58BFF; border-bottom: 2px solid #C58BFF; } .wk-chg .sp[hidden] { display: none; }
-.wk-chg[data-z="super"] b { background: #A55BE8; } .wk-chg[data-z="super"] { border-color: #C58BFF; box-shadow: 0 0 16px rgba(197,139,255,.9); }
-.wk-chg .ov { top: 0; height: 16.7%; background: rgba(229,72,60,.4); border-bottom: 2px solid #E5483C; }
-.wk-chg b { position: absolute; left: 0; right: 0; bottom: 0; height: 0; z-index: 0; background: rgba(255,255,255,.85); }
-.wk-chg[data-z="sweet"] b { background: #F2B705; } .wk-chg[data-z="late"] b { background: #F0A040; } .wk-chg[data-z="over"] b { background: #E5483C; }
-.wk-chg[data-z="sweet"] { border-color: #F2B705; box-shadow: 0 0 12px rgba(242,183,5,.75); }
+/*   2026-12-23 使用者「重做，至少要跟發球一樣好看」：跟 #wk-toss（發球拋法）同一種海報風。外層只管位置（跟著手），.cg-a 管斜切和彈一下 */
+.wk-chg { position: absolute; left: 0; top: 0; width: 32px; height: 170px; z-index: 30; pointer-events: none; }
+.cg-a { position: absolute; inset: 0; transform: skewX(-6deg); transform-origin: 50% 100%; }
+.cg-b { position: absolute; inset: 0; box-sizing: border-box; border: 3px solid #FFF4DF; background: #101723; box-shadow: 5px 5px 0 #101723; overflow: hidden; }
+.cg-b i { position: absolute; left: 0; right: 0; display: block; width: auto; margin: 0; box-sizing: border-box; }
+.cg-b b { position: absolute; left: 0; right: 0; bottom: 0; height: 0; box-sizing: border-box; border-top: 3px solid #FFF4DF; background: repeating-linear-gradient(-45deg, rgba(255,244,223,.2) 0 6px, transparent 6px 12px) #1E9489; }
+.cg-b .sw { bottom: 60%; height: 13.3%; background: rgba(255,184,28,.55); border: solid #FFB81C; border-width: 2px 0; }
+.cg-b .sp { background: #A55BE8; } .cg-b .sp[hidden] { display: none; }
+.cg-b .ov { top: 0; height: 16.7%; background: rgba(229,72,60,.42); border-bottom: 2px solid #E5483C; }
+.cg-a em { position: absolute; left: 42px; padding: 4px 8px 5px; background: #101723; font: 900 15px/1 'Noto Sans TC', sans-serif; font-style: normal; white-space: nowrap; color: #FFF4DF; }
+.cg-a .cg-t { left: 50%; top: -26px; transform: translateX(-50%); padding: 0; background: none; text-shadow: 2px 2px 0 #101723; }
+.cg-a .cg-ok { bottom: calc(66.6% - 12px); color: #FFB81C; transform-origin: 0 50%; } .cg-a .cg-ok.sup { color: #D3A4FF; }
+.cg-a .cg-ov { top: calc(8.3% - 12px); color: #FF8A7E; transform-origin: 0 50%; }
+.wk-chg.lf .cg-ok, .wk-chg.lf .cg-ov { left: auto; right: 38px; transform-origin: 100% 50%; }
+.wk-chg[data-z="late"] b { background-color: #F0903A; } .wk-chg[data-z="over"] b { background-color: #E5483C; }
+.wk-chg[data-z="sweet"] b { background-color: #FFB81C; } .wk-chg[data-z="super"] b { background-color: #A55BE8; }
+.wk-chg[data-z="sweet"] .cg-b { border-color: #FFB81C; } .wk-chg[data-z="super"] .cg-b { border-color: #D3A4FF; } .wk-chg[data-z="over"] .cg-b { border-color: #FF8A7E; }
+.wk-chg[data-z="sweet"] .cg-a, .wk-chg[data-z="super"] .cg-a { animation: cgHit .16s ease-out; }
+.wk-chg[data-z="sweet"] .cg-ok, .wk-chg[data-z="super"] .cg-ok, .wk-chg[data-z="over"] .cg-ov { transform: scale(1.25); color: #101723; background: #FFB81C; } .wk-chg[data-z="super"] .cg-ok { background: #D3A4FF; } .wk-chg[data-z="over"] .cg-ov { background: #E5483C; color: #FFF4DF; }
+.wk-chg[data-z="over"] .cg-a { animation: cgShake .12s linear infinite; }
+.wk-chg.rel .cg-a { animation: cgOut .38s ease-out forwards; }
+.wk-chg.rel[data-z="sweet"] .cg-ok, .wk-chg.rel[data-z="super"] .cg-ok, .wk-chg.rel[data-z="over"] .cg-ov { transform: scale(1.55); transition: transform .1s ease-out; }
+@keyframes cgHit { 0% { transform: skewX(-6deg) scale(1); } 50% { transform: skewX(-6deg) scale(1.1, 1.04); } 100% { transform: skewX(-6deg) scale(1); } }
+@keyframes cgShake { 0%, 100% { transform: skewX(-6deg) translateX(-1.5px); } 50% { transform: skewX(-6deg) translateX(1.5px); } }
+@keyframes cgOut { 0% { transform: skewX(-6deg) scale(1.12, 1.03); opacity: 1; } 30%, 65% { transform: skewX(-6deg) scale(1); opacity: 1; } 100% { transform: skewX(-6deg) scale(1); opacity: 0; } }
+@media (max-height: 480px) { .wk-chg { width: 28px; height: 130px; } .cg-a em { left: 38px; font-size: 14px; } .wk-chg.lf .cg-ok, .wk-chg.lf .cg-ov { right: 34px; } }
 .walk-ui.rk .wk-chg { display: none !important; }
 .emo-menu { position: absolute; left: 50%; top: calc(50% - 96px); width: 0; height: 0; z-index: 12; }
 .emo-menu button { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }

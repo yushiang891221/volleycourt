@@ -406,15 +406,32 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 .wk-cross.in { opacity: 1; transform: scale(1.08); } .wk-cross.in::after { opacity: calc(1 - .5 * var(--k, 1)); }
 .wk-cross.in.now::after { border-color: #fff; box-shadow: 0 0 10px rgba(255,255,255,.8); }
 /* 扣球蓄力條：直的，跟著拉弓那隻手（第三人稱＝手肘旁邊、第一人稱＝畫面上的右手旁邊），由下往上漲 */
-.wk-chg { position: absolute; left: 0; top: 0; width: 24px; height: 124px; box-sizing: border-box; border: 2px solid rgba(255,255,255,.7); border-radius: 6px; background: rgba(27,38,56,.7); overflow: hidden; pointer-events: none; }
-.wk-chg i { position: absolute; left: 0; right: 0; z-index: 1; box-sizing: border-box; }
-.wk-chg .sw { display: block; width: auto; margin: 0; vertical-align: baseline; border-left: 0; border-right: 0; bottom: 60%; height: 13.3%; background: rgba(242,183,5,.32); border-top: 2px solid #F2B705; border-bottom: 2px solid #F2B705; }
-.wk-chg .sp { z-index: 2; background: rgba(142,78,198,.75); border-top: 2px solid #C58BFF; border-bottom: 2px solid #C58BFF; } .wk-chg .sp[hidden] { display: none; }
-.wk-chg[data-z="super"] b { background: #A55BE8; } .wk-chg[data-z="super"] { border-color: #C58BFF; box-shadow: 0 0 16px rgba(197,139,255,.9); }
-.wk-chg .ov { top: 0; height: 16.7%; background: rgba(229,72,60,.4); border-bottom: 2px solid #E5483C; }
-.wk-chg b { position: absolute; left: 0; right: 0; bottom: 0; height: 0; z-index: 0; background: rgba(255,255,255,.85); }
-.wk-chg[data-z="sweet"] b { background: #F2B705; } .wk-chg[data-z="late"] b { background: #F0A040; } .wk-chg[data-z="over"] b { background: #E5483C; }
-.wk-chg[data-z="sweet"] { border-color: #F2B705; box-shadow: 0 0 12px rgba(242,183,5,.75); }
+/*   2026-12-23 使用者「重做，至少要跟發球一樣好看」：跟 #wk-toss（發球拋法）同一種海報風。外層只管位置（跟著手），.cg-a 管斜切和彈一下 */
+.wk-chg { position: absolute; left: 0; top: 0; width: 32px; height: 170px; z-index: 30; pointer-events: none; }
+.cg-a { position: absolute; inset: 0; transform: skewX(-6deg); transform-origin: 50% 100%; }
+.cg-b { position: absolute; inset: 0; box-sizing: border-box; border: 3px solid #FFF4DF; background: #101723; box-shadow: 5px 5px 0 #101723; overflow: hidden; }
+.cg-b i { position: absolute; left: 0; right: 0; display: block; width: auto; margin: 0; box-sizing: border-box; }
+.cg-b b { position: absolute; left: 0; right: 0; bottom: 0; height: 0; box-sizing: border-box; border-top: 3px solid #FFF4DF; background: repeating-linear-gradient(-45deg, rgba(255,244,223,.2) 0 6px, transparent 6px 12px) #1E9489; }
+.cg-b .sw { bottom: 60%; height: 13.3%; background: rgba(255,184,28,.55); border: solid #FFB81C; border-width: 2px 0; }
+.cg-b .sp { background: #A55BE8; } .cg-b .sp[hidden] { display: none; }
+.cg-b .ov { top: 0; height: 16.7%; background: rgba(229,72,60,.42); border-bottom: 2px solid #E5483C; }
+.cg-a em { position: absolute; left: 42px; padding: 4px 8px 5px; background: #101723; font: 900 15px/1 'Noto Sans TC', sans-serif; font-style: normal; white-space: nowrap; color: #FFF4DF; }
+.cg-a .cg-t { left: 50%; top: -26px; transform: translateX(-50%); padding: 0; background: none; text-shadow: 2px 2px 0 #101723; }
+.cg-a .cg-ok { bottom: calc(66.6% - 12px); color: #FFB81C; transform-origin: 0 50%; } .cg-a .cg-ok.sup { color: #D3A4FF; }
+.cg-a .cg-ov { top: calc(8.3% - 12px); color: #FF8A7E; transform-origin: 0 50%; }
+.wk-chg.lf .cg-ok, .wk-chg.lf .cg-ov { left: auto; right: 38px; transform-origin: 100% 50%; }
+.wk-chg[data-z="late"] b { background-color: #F0903A; } .wk-chg[data-z="over"] b { background-color: #E5483C; }
+.wk-chg[data-z="sweet"] b { background-color: #FFB81C; } .wk-chg[data-z="super"] b { background-color: #A55BE8; }
+.wk-chg[data-z="sweet"] .cg-b { border-color: #FFB81C; } .wk-chg[data-z="super"] .cg-b { border-color: #D3A4FF; } .wk-chg[data-z="over"] .cg-b { border-color: #FF8A7E; }
+.wk-chg[data-z="sweet"] .cg-a, .wk-chg[data-z="super"] .cg-a { animation: cgHit .16s ease-out; }
+.wk-chg[data-z="sweet"] .cg-ok, .wk-chg[data-z="super"] .cg-ok, .wk-chg[data-z="over"] .cg-ov { transform: scale(1.25); color: #101723; background: #FFB81C; } .wk-chg[data-z="super"] .cg-ok { background: #D3A4FF; } .wk-chg[data-z="over"] .cg-ov { background: #E5483C; color: #FFF4DF; }
+.wk-chg[data-z="over"] .cg-a { animation: cgShake .12s linear infinite; }
+.wk-chg.rel .cg-a { animation: cgOut .38s ease-out forwards; }
+.wk-chg.rel[data-z="sweet"] .cg-ok, .wk-chg.rel[data-z="super"] .cg-ok, .wk-chg.rel[data-z="over"] .cg-ov { transform: scale(1.55); transition: transform .1s ease-out; }
+@keyframes cgHit { 0% { transform: skewX(-6deg) scale(1); } 50% { transform: skewX(-6deg) scale(1.1, 1.04); } 100% { transform: skewX(-6deg) scale(1); } }
+@keyframes cgShake { 0%, 100% { transform: skewX(-6deg) translateX(-1.5px); } 50% { transform: skewX(-6deg) translateX(1.5px); } }
+@keyframes cgOut { 0% { transform: skewX(-6deg) scale(1.12, 1.03); opacity: 1; } 30%, 65% { transform: skewX(-6deg) scale(1); opacity: 1; } 100% { transform: skewX(-6deg) scale(1); opacity: 0; } }
+@media (max-height: 480px) { .wk-chg { width: 28px; height: 130px; } .cg-a em { left: 38px; font-size: 14px; } .wk-chg.lf .cg-ok, .wk-chg.lf .cg-ov { right: 34px; } }
 .walk-ui.rk .wk-chg { display: none !important; }
 .emo-menu { position: absolute; left: 50%; top: calc(50% - 96px); width: 0; height: 0; z-index: 12; }
 .emo-menu button { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
@@ -1728,7 +1745,7 @@ body.touch-ui #fps-box { right: auto; left: max(8px, env(safe-area-inset-left));
       <div class="set-wheel" id="set-menu" hidden><i id="set-cur"></i></div>
       <div class="emo-menu" id="emo-menu" hidden><i id="emo-cur"></i></div>
       <div id="set-charge" class="set-charge" hidden><strong id="set-charge-title">正面舉球</strong><div class="set-charge-track"><i id="set-charge-fill"></i><span id="set-charge-bands"></span></div><small id="set-charge-note">按越久越大力，球到手上時放開</small></div>
-      <div class="wk-chg" id="wk-chg" hidden aria-hidden="true"><i class="sw"></i><i class="sp" hidden></i><i class="ov"></i><b id="wk-chg-f"></b></div>
+      <div class="wk-chg" id="wk-chg" hidden aria-hidden="true"><div class="cg-a"><em class="cg-t">力道</em><div class="cg-b"><b id="wk-chg-f"></b><i class="sw"></i><i class="sp" hidden></i><i class="ov"></i></div><em class="cg-ok" id="wk-chg-ok">完美</em><em class="cg-ov">過猛</em></div></div>
       <button type="button" class="wk-act" id="wk-act" hidden><kbd data-key="interact">F</kbd><span id="wk-act-t"></span></button>
       <button type="button" class="wk-act" id="wk-cart" style="top:67%;bottom:auto;pointer-events:auto" hidden>拖動球車（G）</button>
       <div class="wk-combo" id="wk-combo" hidden></div>
@@ -20323,7 +20340,7 @@ function vbChargeStart(kind = 'jump') {   // kind：jump＝左鍵（扣球、跳
   walk.charge = { t: 0, kind }; pose = 'cock'; hands.visible = true; vbChgHud(); return true;
 }
 function vbChargeRelease() {
-  const c = walk.charge; if (!c) return; walk.charge = null; vbChgHud();
+  const c = walk.charge; if (!c) return; walk.charge = null; vbChgHud(true);
   const v = Math.min(CHG.max, c.t / CHG.full);
   if (walk.jserve && !walk.jserve.hit) { if (walk.air) jumpServeHit(c.kind === 'float' ? 'float' : 'jump', v); return; }   // 跳發／跳飄：放開就揮臂
   if (walk.air && walk.on) vbAttack(false, v);
@@ -20339,12 +20356,19 @@ function vbChargeStep(dt) {
   vbChgHud();
 }
 const CHG_V = new THREE.Vector3();
-function vbChgHud() {
+// 2026-12-23 使用者「打攻擊續力那個重做 至少要跟發球依樣好看」：跟發球的拋法條同一種海報風（斜切、米白粗框、硬影子），旁邊寫「完美／重砲／過猛」；
+//   放開時停在那一格 0.38 秒再收掉，看得到自己放在哪裡（rel）
+let chgRelT = 0;
+function vbChgHud(rel = false) {
   const el = $('wk-chg'), c = walk.charge; if (!el) return;
-  el.hidden = !c; if (!c) return;
+  if (!c && rel && !el.hidden) { el.classList.add('rel'); clearTimeout(chgRelT); chgRelT = setTimeout(() => { if (!walk.charge) el.hidden = true; el.classList.remove('rel'); }, 380); return; }
+  if (!c) { if (!el.classList.contains('rel')) el.hidden = true; return; }
+  clearTimeout(chgRelT); el.classList.remove('rel'); el.hidden = false; el.classList.toggle('lf', myLeft());
   const sup = !walk.jserve && c.kind === 'jump' ? ROLE_SUPER[vbMyRole()] : null, sp = el.querySelector('.sp');   // 紫色區：扣球才有，發球沒有
   sp.hidden = !sup; if (sup) { sp.style.bottom = ((sup.lo / CHG.max) * 100).toFixed(1) + '%'; sp.style.height = (((sup.hi - sup.lo) / CHG.max) * 100).toFixed(1) + '%'; }
-  const v = Math.min(CHG.max, c.t / CHG.full); el.dataset.z = vbChargeOf(v, sup).zone; $('wk-chg-f').style.height = ((v / CHG.max) * 100).toFixed(1) + '%';
+  const v = Math.min(CHG.max, c.t / CHG.full); const z = el.dataset.z = vbChargeOf(v, sup).zone, ok = $('wk-chg-ok');
+  const big = !!sup && z !== 'sweet', word = big ? '重砲' : '完美'; if (ok.textContent !== word) ok.textContent = word; ok.classList.toggle('sup', big);   // 大砲、舉對：金色裡面還有一格更窄的紫色
+  $('wk-chg-f').style.height = ((v / CHG.max) * 100).toFixed(1) + '%';
 }
 // 蓄力條放在拉弓那隻手旁邊：第三人稱＝自己人物的拉弓手肘；第一人稱＝畫面上的右手（拉到畫面外時放右下）
 //   要在畫面用的鏡頭擺好之後算（第三人稱的鏡頭只在畫這一格時移過去）
@@ -20352,8 +20376,8 @@ function vbChgPlace() {
   const el = $('wk-chg'); if (!el || !walk.charge) return;
   const o = TP.saved && TP.av ? TP.av.elbows[myLeft() ? 1 : 0] : armR.hand, R = el.offsetParent ? el.offsetParent.getBoundingClientRect() : { width: innerWidth, height: innerHeight };
   camera.updateMatrixWorld(true); o.getWorldPosition(CHG_V); CHG_V.project(camera); lensNdc(CHG_V);
-  const ok = CHG_V.z < 1 && Math.abs(CHG_V.x) < 1.2 && Math.abs(CHG_V.y) < 1.2, x = ok ? (CHG_V.x * 0.5 + 0.5) * R.width + (myLeft() ? -54 : 30) : R.width * (myLeft() ? 0.3 : 0.7) - (myLeft() ? 24 : 0), y = ok ? (-CHG_V.y * 0.5 + 0.5) * R.height - 62 : R.height * 0.56;   // 第一人稱拉弓時右手在畫面外：放在右下（右手那一側）
-  el.style.transform = `translate(${clamp(x, 8, R.width - 24).toFixed(0)}px, ${clamp(y, 8, R.height - 104).toFixed(0)}px)`;
+  const ok = CHG_V.z < 1 && Math.abs(CHG_V.x) < 1.2 && Math.abs(CHG_V.y) < 1.2, x = ok ? (CHG_V.x * 0.5 + 0.5) * R.width + (myLeft() ? -64 : 34) : R.width * (myLeft() ? 0.3 : 0.7) - (myLeft() ? 24 : 0), y = ok ? (-CHG_V.y * 0.5 + 0.5) * R.height - 78 : R.height * 0.56;   // 第一人稱拉弓時右手在畫面外：放在右下（右手那一側）
+  el.style.transform = `translate(${clamp(x, myLeft() ? 78 : 12, R.width - (myLeft() ? 44 : 110)).toFixed(0)}px, ${clamp(y, 34, R.height - el.offsetHeight - 14).toFixed(0)}px)`;
 }
 function vbSwingStep(dt) {
   vbChargeStep(dt);
