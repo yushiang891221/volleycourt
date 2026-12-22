@@ -40,7 +40,9 @@
   const FS_SVG = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
   const full = icon('', '全螢幕', FS_SVG);
   const more = icon('', '更多', '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'); more.insertAdjacentHTML('beforeend', '<i hidden></i>');
-  right.append(...[friends, equip, rank, chatBtn, players, mail, full, more].filter(Boolean));
+  // 12-22 使用者「LINE 社群放進遊戲裡」：連結另開新分頁（網址跟 js/about-game.js LINE_GROUP 一起改）
+  const line = mk('a', 'hud-btn hud-line', '<svg class="icon line-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9L9.5 22l4.3-3.2C18.6 18 22 14.8 22 11c0-4.4-4.5-8-10-8z"/></svg>' + '<small>LINE</small>'); line.href = 'https://line.me/ti/g2/CdxbsO3Ci1huLrYHM_twWUVyFrNpxQ4ceb4NZA'; line.target = '_blank'; line.rel = 'noopener noreferrer'; line.title = 'LINE 社群';
+  right.append(...[friends, equip, rank, chatBtn, players, mail, line, full, more].filter(Boolean));
   players.addEventListener('click', () => toggle('hud-players'));
   more.addEventListener('click', () => toggle('hud-more'));
 

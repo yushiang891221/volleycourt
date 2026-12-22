@@ -33,6 +33,8 @@
   // 12-16 使用者「把設定放進更多」：上方換成郵件（未讀數字在圖示上），設定留在「更多」格子裡
   const mail = $('mail-open');
   if (mail) { const ic = mail.querySelector('[data-icon]'), badge = $('mail-unread-badge'); mail.classList.add('m-tb-btn'); mail.innerHTML = ''; mail.append(...[ic, Object.assign(document.createElement('small'), { textContent: '郵件' }), badge].filter(Boolean)); mail.title = '系統郵件'; right.appendChild(mail); }
+  // 12-22 使用者「LINE 社群放進遊戲裡」：連結另開新分頁（網址跟 js/about-game.js LINE_GROUP 一起改）
+  const line = document.createElement('a'); line.className = 'm-tb-btn m-line'; line.href = 'https://line.me/ti/g2/CdxbsO3Ci1huLrYHM_twWUVyFrNpxQ4ceb4NZA'; line.target = '_blank'; line.rel = 'noopener noreferrer'; line.title = 'LINE 社群'; line.innerHTML = '<svg class="icon line-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9L9.5 22l4.3-3.2C18.6 18 22 14.8 22 11c0-4.4-4.5-8-10-8z"/></svg>' + '<small>LINE</small>'; right.appendChild(line);
   const more = icon('', '更多', '<i hidden></i>');   // 圖示由 js/lobby.js 晚一步畫上（data-icon），☰ 不用圖示
   chat.addEventListener('click', () => open('m-show-chat'));
   players.addEventListener('click', () => open('m-show-players'));

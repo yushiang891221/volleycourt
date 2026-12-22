@@ -288,3 +288,7 @@ html body :is(.acct-box, #password-dialog, #party-copy, #party-incoming, #nickna
 html body :is(.acct-box, #password-dialog, #party-copy, #party-incoming, #nickname) button:hover:not(:disabled) { filter:brightness(1.12); }
 html.m-touch body :is(.acct-box, #password-dialog, #party-copy, #party-incoming, #nickname) { padding:16px 30px 14px 26px !important; }
 html.m-touch body :is(.acct-box, #password-dialog, #party-copy, #party-incoming, #nickname) h2 { font-size:24px !important; }
+/* 12-22 LINE 社群連結（js/lobby-hud.js、js/lobby-mobile.js）：是 <a> 不是按鈕，拿掉底線；圖示 LINE 綠 */
+html.po-hud a.hud-btn { text-decoration: none; color: #FFF4DF; box-sizing: border-box; }
+html.po-hud .hud-line .line-ic, html.m-touch .m-line .line-ic { fill: #06C755; stroke: none; }
+html.m-touch a.m-tb-btn { text-decoration: none; box-sizing: border-box; }
