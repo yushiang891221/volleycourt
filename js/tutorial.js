@@ -112,11 +112,12 @@
     function chTick() {
       const info = coach.chInfo?.(); if (!info || !hud) return;
       if (info.state === 'done') { hud.hidden = true; hudKey = ''; chFinish(info); return; }
-      const sec = Math.ceil(info.left / 1000), big = info.paused ? (touch() ? '暫停' : '點畫面繼續') : info.state === 'count' ? String(info.count) : info.state === 'over' ? '時間到' : info.left > 59000 ? '開始' : '';
-      const key = [info.score, sec, big, info.paused, info.km, info.hh].join('|'); if (key === hudKey) return; hudKey = key;
+      const sec = Math.ceil(info.left / 1000), big = info.paused ? (touch() ? '暫停' : '點畫面繼續') : info.state === 'count' ? String(info.count) : info.state === 'over' ? '時間到' : info.added ? `+${info.added} 秒` : info.since < 1000 ? '開始' : '';
+      const key = [info.score, sec, big, info.paused, info.km, info.hh, info.need].join('|'); if (key === hudKey) return; hudKey = key;
       const [, goal, unit] = CHG[drill];
       hud.hidden = false; hud.classList.toggle('paused', !!info.paused); hud.classList.toggle('hurry', info.state === 'run' && sec <= 10);
       hud.innerHTML = `<div class="pt-ch-bar"><span class="pt-ch-k">${drills[drill]}<small>${goal}</small></span><b class="pt-ch-t">${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</b><strong class="pt-ch-s">${info.score}<small>${unit}</small></strong></div>`
+        + (info.state === 'run' && info.need ? `<div class="pt-ch-n">再 <b>${info.need}</b> ${unit} +${info.nextAdd} 秒</div>` : '')   /* 12-22 過關加時間：下一關還差幾顆 */
         + (drill === 'atk' && (info.km || info.hh) ? `<div class="pt-ch-x"><span>最快 <b>${info.km}</b> km/h</span><span>最高 <b>${info.hh.toFixed(2)}</b> m</span></div>` : '')
         + (big ? `<div class="pt-ch-big${info.state === 'count' ? ' n' : ''}">${big}</div>` : '')
         + (info.paused || touch() ? '<button type="button" class="pt-ch-quit" data-action="setup">結束挑戰</button>' : '');
@@ -526,6 +527,7 @@
         .pt-res-x { display: flex; gap: 12px; } .pt-res-x > span { position: relative; display: grid; grid-template-columns: auto auto; align-items: end; column-gap: 6px; padding: 8px 26px 8px 20px; background: rgba(16,23,35,.72); clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
         .pt-res-x small { grid-column: 1 / -1; font-weight: 800; font-size: 12px; color: #FFB81C; } .pt-res-x b { font: 400 40px/1 Anton, sans-serif; } .pt-res-x i { font: 900 14px/1.6 'Noto Sans TC', sans-serif; font-style: normal; }
         .pt-res-x em { position: absolute; right: 18px; top: 8px; padding: 2px 8px; background: #D8583A; font: 900 11px/1.2 'Noto Sans TC', sans-serif; font-style: normal; } .pt-res-x .pt-res-pb { color: rgba(255,244,223,.65); font-size: 11px; }
+        .pt-ch-n { padding: 2px 18px; background: rgba(11,27,58,.85); font-weight: 800; font-size: 13px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); } .pt-ch-n b { font: 400 18px/1 Anton, sans-serif; color: #FFB81C; }
         .pt-ch-x { display: flex; gap: 8px; } .pt-ch-x span { padding: 3px 16px; background: rgba(11,27,58,.85); font-weight: 800; font-size: 13px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); } .pt-ch-x b { font: 400 18px/1 Anton, sans-serif; color: #FFB81C; }
         .pt-res-sub b { margin-left: 4px; font: 400 22px/1 Anton, sans-serif; color: #FFB81C; }
         .pt-ch { position: fixed; z-index: 151; left: 0; right: 0; top: max(14px, env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; color: #FFF4DF; font-family: 'Noto Sans TC', system-ui, sans-serif; }
@@ -602,7 +604,7 @@
           .pt-board li { gap: 8px; padding: 1px 0; font-size: 11px; } .pt-board li b { width: 22px; font-size: 13px; } .pt-board li em { font-size: 14px; }
           .pt-res-n b { font-size: 84px; text-shadow: 4px 4px 0 #D8583A, 6px 6px 0 #101723; } .pt-res-n small { font-size: 13px; padding-bottom: 4px; } .pt-res-n em { font-size: 13px; margin-top: 4px; }
           .pt-res-sub { font-size: 12px; gap: 14px; } .pt-res-sub b { font-size: 16px; }
-          .pt-res-x > span { padding: 4px 18px 4px 14px; } .pt-res-x b { font-size: 24px; } .pt-res-x small { font-size: 10px; } .pt-ch-x span { padding: 2px 10px; font-size: 10px; } .pt-ch-x b { font-size: 13px; }
+          .pt-res-x > span { padding: 4px 18px 4px 14px; } .pt-res-x b { font-size: 24px; } .pt-res-x small { font-size: 10px; } .pt-ch-x span { padding: 2px 10px; font-size: 10px; } .pt-ch-x b { font-size: 13px; } .pt-ch-n { padding: 1px 10px; font-size: 10px; } .pt-ch-n b { font-size: 13px; }
           .pt-ch { gap: 6px; } .pt-ch-k { padding: 0 20px 0 24px; font-size: 15px; } .pt-ch-k small { font-size: 9px; }
           .pt-ch-t { min-width: 92px; padding: 2px 16px; font-size: 34px; } .pt-ch-s { min-width: 78px; padding: 2px 20px 2px 16px; font-size: 34px; } .pt-ch-s small { font-size: 12px; }
           .pt-ch-quit { padding: 5px 16px; font-size: 12px; }

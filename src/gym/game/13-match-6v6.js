@@ -1077,13 +1077,18 @@ const TUT_COACH = {
   // 12-20 使用者「2是舉球位置跟瓶子位置一直換 根本還沒打到這個就又換下一個／3是要提早多一點提示才可以準備去那裡助跑」：
   //   瓶子＋舉球位置固定到扣倒瓶子（或同一個位置連 3 球沒扣倒）才換；換位置那一刻地上馬上亮出擊球點＋球路名（一直亮著），再多等 2.2 秒才拋下一球
   CH_ATK_MISS: 3, CH_MOVE_GAP: 2200,
+  // 12-22 使用者「如果達標幾顆 就延遲時間 但是難度要設好 不然會無限延長」：每過一關加時間，三道關卡讓它停得下來——
+  //   ① 下一關要的顆數一關比一關多（第一關 CH_STEP 顆，之後每關多 1 顆）；② 加的秒數一關比一關少（10、8、6、4，之後都 3 秒）；
+  //   ③ 整場最多加 40 秒（最長 1 分 40 秒）；另外每過一關球餵得快 12%（最快到原本一半的間隔）
+  //   CH_STEP 照各項目最快能拿分的速度定（接球約 2 秒一顆最快，所以要比較多顆）：第一關大約要 10～15 秒才過得了
+  CH_STEP: { atk: 3, block: 3, set: 4, defense: 6 }, CH_ADD: [10000, 8000, 6000, 4000, 3000], CH_ADD_CAP: 40000,
   CH_RIM: { y: 3.0, half: 0.36, lx: 1.0, lz: 3.3 },           // 籃框：框中心在攻擊手擊球點的高度（vbSpot 舉球點 2.95～3.05 m）；12-19 使用者「網口不會是平的 這樣舉球才可以練習舉到攻擊手可以打的那個球點」
   startChallenge(kind) {
     const mode = { atk: 'atk', block: 'block', set: 'set', recv: 'defense' }[kind];
     if (!mode || !this.startDrill(mode, '1-high', 3, { noFeeder: true })) return false;
     const d = this.drill, now = performance.now();
     d.delay = this.CH_GAP[mode];
-    d.ch = { kind, score: 0, km: 0, hh: 0, miss: 0, repickAt: 0, readyAt: 0, scoreFeed: 0, state: 'count', t0: now + this.CH_COUNT, end: now + this.CH_COUNT + this.CH_MS, last: now, paused: false, touched: false, pop: 0, popAt: 0, popP: null };
+    d.ch = { lv: 0, need: this.CH_STEP[mode], bonus: 0, added: null, gap0: d.delay, kind, score: 0, km: 0, hh: 0, miss: 0, repickAt: 0, readyAt: 0, scoreFeed: 0, state: 'count', t0: now + this.CH_COUNT, end: now + this.CH_COUNT + this.CH_MS, last: now, paused: false, touched: false, pop: 0, popAt: 0, popP: null };
     this.next = Infinity;
     if (mode === 'atk') { d.clusters = [this.chCluster()]; this.chPickAtk(); }   // 倒數那 3 秒就看得到第一個位置
     if (mode === 'set') this.chHoop();
@@ -1373,6 +1378,7 @@ const TUT_COACH = {
     ch.paused = !ok && ch.state !== 'done';
     if (ch.paused) { ch.t0 += dt; ch.end += dt; }
     if (ch.state === 'count' && now >= ch.t0) { ch.state = 'run'; this.next = now + 200; }
+    if (ch.state === 'run') this.chLevel(now);
     if (ch.state === 'run' && now >= ch.end) { ch.state = 'over'; ch.overAt = now; this.next = Infinity; if (this.thrower) this.thrower.t0 = 0; }
     if (ch.state === 'over' && (this.settled || !ball || now - ch.overAt > 2500)) ch.state = 'done';
     if (d.clusters) this.chBottleFrame(now);
@@ -1401,11 +1407,24 @@ const TUT_COACH = {
       if (ball.v.y > 0.8 && p.y > 1.3 && lx * this.sg > 0.3 && (ball.trQ ?? 0) >= 0.6) { ch.score++; if (typeof vbPop === 'function') vbPop('+1', '', p.clone()); this.chFade(ball, now, 900); }
     }
   },
+  // 過關加時間（CH_STEP 上面的說明）：分數到了就加，一次可能連過兩關
+  chAddNext() { const ch = this.drill.ch; return Math.min(this.CH_ADD[Math.min(ch.lv, this.CH_ADD.length - 1)], this.CH_ADD_CAP - ch.bonus); },
+  chLevel(now) {
+    const d = this.drill, ch = d.ch;
+    while (ch.score >= ch.need && ch.bonus < this.CH_ADD_CAP) {
+      const add = this.chAddNext();
+      ch.end += add; ch.bonus += add; ch.lv++; ch.need += this.CH_STEP[d.mode] + ch.lv;
+      ch.added = { s: Math.round(add / 1000) + (ch.added && now - ch.added.at < 1500 ? ch.added.s : 0), at: now };
+      d.delay = Math.max(ch.gap0 * 0.5, Math.round(d.delay * 0.88));
+    }
+  },
   chInfo() {
     const ch = this.drill?.ch; if (!ch) return null;
-    const now = performance.now();
+    const now = performance.now(), more = ch.bonus < this.CH_ADD_CAP;
     return { kind: ch.kind, score: ch.score, km: ch.km, hh: ch.hh, state: ch.state, paused: ch.paused,
-      left: ch.state === 'count' ? this.CH_MS : Math.max(0, ch.end - now), count: ch.state === 'count' ? Math.ceil((ch.t0 - now) / 1000) : 0 };
+      left: ch.state === 'count' ? this.CH_MS : Math.max(0, ch.end - now), count: ch.state === 'count' ? Math.ceil((ch.t0 - now) / 1000) : 0,
+      since: now - ch.t0, need: more ? ch.need - ch.score : 0, nextAdd: more ? Math.round(this.chAddNext() / 1000) : 0,
+      added: ch.added && now - ch.added.at < 1500 ? ch.added.s : 0 };
   },
   // 排行榜（supabase/062_challenge.sql）：送分數、拿本週／歷史前幾名；還沒貼 SQL 或沒登入就回 null
   async chSubmit(kind, score, km = 0, hh = 0) { try { return await gameAccount.rpc('challenge_submit', { p_kind: kind, p_score: score, p_km: km | 0, p_hh: Math.round(hh * 100) }); } catch (_) { return null; } },
