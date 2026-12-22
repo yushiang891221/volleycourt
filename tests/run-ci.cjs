@@ -38,6 +38,7 @@ const LIST = [
   'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db',
   'verify-touch-late',   // 12-22 手機按鍵晚到多記：哪顆鍵、貼邊、遊戲閒忙、另一指、主畫面
   'verify-match-detail-db', 'verify-match-board',   // 12-22 詳細對戰紀錄（supabase/072＋壓縮格式）
+  'verify-like-daily-db',   // 12-22 點讚一天一次（supabase/074）
 ];
 
 // 要跑比較久的檢查（毫秒）：{ 檢查名: 上限 }；GitHub 機器比本機慢一倍以上
