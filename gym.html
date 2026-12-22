@@ -22584,8 +22584,8 @@ function ambTick() {
   if (prac && !AMB.lofi) AMB.lofi = ambMusic('lofi', { loop: true, fade: 3, gain: 0.5 });
   else if (!prac && AMB.lofi) { AMB.lofi.stop(1.2); AMB.lofi = null; }
   if (!match) { if (AMB.dj) ambStopDj(0.8); if (AMB.clapT) ambClapStop(); AMB.rally = 0; AMB.djEnd = 0; AMB.djFail = false; }
-  else if (!AMB.dj && !AMB.djFail) AMB.djFail = !(AMB.dj = ambMusic('dj', { loop: true, fade: 2.5, from: 0.6, gain: AMB_DJ_LO }));   // 比賽一開始就小小聲一直放（同一個播放器，不是每分重開）
-  else if (AMB.djEnd && performance.now() > AMB.djEnd) { AMB.dj.vol(AMB_DJ_LO, 2); AMB.djEnd = 0; }
+  else if (!AMB.dj && !AMB.djFail) AMB.djFail = !(AMB.dj = ambMusic('dj', { loop: true, fade: 2.5, from: ambSnow() ? 0 : 0.6, gain: AMB_DJ_LO }));   // 雪地從頭放整首（12-22 使用者「snow-rock-dj.mp3 放這首就好了」：以前每分隨機切 10 秒，常切到前奏、吉他間奏，聽起來不像 DJ）； 比賽一開始就小小聲一直放（同一個播放器，不是每分重開）
+  else if (AMB.djEnd && (performance.now() > AMB.djEnd || (VM.phase === 'rally' && performance.now() > AMB.djAt + 3000))) { AMB.dj.vol(AMB_DJ_LO, VM.phase === 'rally' ? 1.2 : 2); AMB.djEnd = 0; }   // 自訂房間、積分賽是伺服器在打：加入者收不到發球哨，看到下一球開打就降
 }
 // 碰到球（sfx 每一下碰球都會叫）：算回合長度；扣球被接起來＝「哇！」；長回合＝「喔～」
 function ambTouch(kind, q) {
@@ -22621,7 +22621,7 @@ function vbAudioEvent(type, win, why, by, kind) {
     ambPlay('beep', { at: 0.6, gain: 0.4 });
     if (S.swap && AMB.swapSet !== VM.setNo) { AMB.swapSet = VM.setNo; ambPlay('horn', { at: 1.2, gain: 0.6 }); }
     ambClapStop();
-    const now = performance.now();
+    const now = performance.now(); AMB.djAt = now;
     if (S.over) { AMB.dj?.vol(AMB_DJ_HI + 0.08, 1, 1.6); AMB.djEnd = now + 16000; }
     else if (S.sp || S.deuce) { ambPlay('boom', { at: 0.9, gain: 0.75 }); AMB.dj?.vol(AMB_DJ_HI, 0.8, 1.1); AMB.djEnd = now + 25000; ambClapStart(1.6); }
     else { AMB.dj?.vol(AMB_DJ_HI, 0.8, 1.0); AMB.djEnd = now + (S.won ? 24000 : 10000); }
@@ -26084,6 +26084,7 @@ function start(hot) {
 
 // 除錯用：網址加 ?debug 才會開放（截圖檢查鏡頭）
 if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, get ok() { return OK1; }, get okMark() { return okMark(); }, okAimAdd: (x, y) => okAimAdd(x, y), get okAiming() { return okAiming(); }, get okCam() { return OK_CAM; }, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get EMO() { return EMO; }, vmMe: () => vmMe(), get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
+if (window.__gym) Object.assign(window.__gym, { hemi, sun, fill, MAPX, REAL_AVS, get batch() { return BATCH; } });   /* 12-22 拍大廳背景照片用（volleygame/大廳背景/shot.cjs 的 __X） */
 if (window.__gym) Object.assign(window.__gym, { warmSeats: (...q) => vbWarmSeats(...q), batchOn, batchOff, BATCH, rpPool: RP_POOL, avDrive, avPoseOf, AVP, newBallMesh, get RP() { return RP; } });   /* 偵錯：量手和球的距離 */
 if (window.__gym) Object.assign(window.__gym, { vbDive: () => vbDive(), get pose() { return pose; }, get hands() { return hands; }, get TP() { return TP; } });   /* 偵錯：撲救後手有沒有收回 */
 if (window.__gym) Object.assign(window.__gym, { mapSwitch, funModeChanged, funRipple, funNoEntry, funServeCd, funNetGlow, funBoard, vbFxTrack, get SB() { return SB; }, get STEPS() { return STEPS; }, get FISH() { return FISH; }, funFish, get SETP() { return SETP; }, get SHIELD() { return SHIELD; }, get LIVE_AVS() { return LIVE_AVS; }, get FUN() { return FUN; } });   /* 偵錯：娛樂模式、關燈地板波紋（07-z-fun-mode.js） */

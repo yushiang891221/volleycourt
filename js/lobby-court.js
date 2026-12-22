@@ -163,15 +163,16 @@ function ballMesh() {
 //   2026-12-15 使用者「大廳背景球館是錯的，沒有木地板跟體育館的背景」：比賽換成大型體育館、練習換成木地板練球室之後照片沒重拍 → arena（體育館）、wood（練球室）、beach（沙灘）
 //     ⚠ 遊戲裡的場地改了樣子，這裡的照片要跟著重拍
 const PHOTO_VER = { beach: 3 };   // 同檔名換照片要加 1（玩家裝置會存舊的）；沙灘 12-15 重拍：球車改成只有練習模式才有、裁判台拿掉、看台觀眾跟體育館一樣
-export const LOBBY_VENUES = ['arena', 'wood', 'beach'];
+export const LOBBY_VENUES = ['arena', 'wood', 'beach', 'snow'];   // 12-22 使用者「大廳頁面統一 用抽的隨機 每次進出不一樣」：加聖誕雪地（照片 12-22 拍）
 const VENUE_Q = new URLSearchParams(location.search).get('venue');
-let VENUE_SAVED = ''; try { VENUE_SAVED = localStorage.getItem('po.lobby.venue') || ''; } catch {}
-if (VENUE_SAVED === 'gym') VENUE_SAVED = 'arena';   // 以前選「球館」的：現在的球館是大型體育館
-export const LOBBY_VENUE = [VENUE_Q, VENUE_SAVED].find((v) => LOBBY_VENUES.includes(v)) || LOBBY_VENUES[Math.floor(Math.random() * LOBBY_VENUES.length)];
+try { localStorage.removeItem('po.lobby.venue'); } catch {}   // 12-22 使用者「拿掉，一律抽」：換場地鍵拿掉，以前選過的也不再固定
+export const LOBBY_VENUE = [VENUE_Q].find((v) => LOBBY_VENUES.includes(v)) || LOBBY_VENUES[Math.floor(Math.random() * LOBBY_VENUES.length)];
+globalThis.PO_LOBBY_VENUE = LOBBY_VENUE;   // 大廳音樂看這個（js/bgm.js：雪地放聖誕歌）
 // 燈光跟場地走：練球室＝球館（src/gym/game/02-render-setup.js），沙灘＝地圖的下午太陽（03-z-map-scene.js mapLight／MAP_SUN）
 const VENUE_LIGHTS = {
   arena: { hemi: [0xdce6ff, 0x6e5a50, 0.85], sun: [0xfff8ec, 2.45], sunAt: [2.2, 14, 3.2], fill: 0.45, gain: 1, con: 1 },   // con＝1：照片對比不再拉（會把暗暗的觀眾席壓成全黑）；燈光＝03-z-map-arena.js arenaLight
   wood: { hemi: [0xfffaf0, 0xb9ad9a, 1], sun: [0xfff4e2, 1], sunAt: [4.8, 12, 6.4], fill: 0.15 },
+  snow: { hemi: [0x8fb0e6, 0xb9c9e2, 1.05], sun: [0xcfddff, 1.55], sunAt: new THREE.Vector3(-26, 40, -34).normalize().multiplyScalar(16).toArray(), fill: 0.3 },   // 同 03-z-map-snow.js snowLight
   beach: { hemi: [0xcaddf2, 0xf0d4ac, 1], sun: [0xffd9ae, 2.4], sunAt: new THREE.Vector3(-0.62, 0.3, -0.62).normalize().multiplyScalar(16).toArray(), fill: 0.3 },
 };
 // 2026-12-12 使用者「會轉動的背景後面柱子會歪掉」：以前繞人（-7.5）轉＝鏡頭換位置看照片，照片下半當地板攤平，柱子下半截被拉歪；

@@ -241,8 +241,8 @@ function ambTick() {
   if (prac && !AMB.lofi) AMB.lofi = ambMusic('lofi', { loop: true, fade: 3, gain: 0.5 });
   else if (!prac && AMB.lofi) { AMB.lofi.stop(1.2); AMB.lofi = null; }
   if (!match) { if (AMB.dj) ambStopDj(0.8); if (AMB.clapT) ambClapStop(); AMB.rally = 0; AMB.djEnd = 0; AMB.djFail = false; }
-  else if (!AMB.dj && !AMB.djFail) AMB.djFail = !(AMB.dj = ambMusic('dj', { loop: true, fade: 2.5, from: 0.6, gain: AMB_DJ_LO }));   // 比賽一開始就小小聲一直放（同一個播放器，不是每分重開）
-  else if (AMB.djEnd && performance.now() > AMB.djEnd) { AMB.dj.vol(AMB_DJ_LO, 2); AMB.djEnd = 0; }
+  else if (!AMB.dj && !AMB.djFail) AMB.djFail = !(AMB.dj = ambMusic('dj', { loop: true, fade: 2.5, from: ambSnow() ? 0 : 0.6, gain: AMB_DJ_LO }));   // 雪地從頭放整首（12-22 使用者「snow-rock-dj.mp3 放這首就好了」：以前每分隨機切 10 秒，常切到前奏、吉他間奏，聽起來不像 DJ）； 比賽一開始就小小聲一直放（同一個播放器，不是每分重開）
+  else if (AMB.djEnd && (performance.now() > AMB.djEnd || (VM.phase === 'rally' && performance.now() > AMB.djAt + 3000))) { AMB.dj.vol(AMB_DJ_LO, VM.phase === 'rally' ? 1.2 : 2); AMB.djEnd = 0; }   // 自訂房間、積分賽是伺服器在打：加入者收不到發球哨，看到下一球開打就降
 }
 // 碰到球（sfx 每一下碰球都會叫）：算回合長度；扣球被接起來＝「哇！」；長回合＝「喔～」
 function ambTouch(kind, q) {
@@ -278,7 +278,7 @@ function vbAudioEvent(type, win, why, by, kind) {
     ambPlay('beep', { at: 0.6, gain: 0.4 });
     if (S.swap && AMB.swapSet !== VM.setNo) { AMB.swapSet = VM.setNo; ambPlay('horn', { at: 1.2, gain: 0.6 }); }
     ambClapStop();
-    const now = performance.now();
+    const now = performance.now(); AMB.djAt = now;
     if (S.over) { AMB.dj?.vol(AMB_DJ_HI + 0.08, 1, 1.6); AMB.djEnd = now + 16000; }
     else if (S.sp || S.deuce) { ambPlay('boom', { at: 0.9, gain: 0.75 }); AMB.dj?.vol(AMB_DJ_HI, 0.8, 1.1); AMB.djEnd = now + 25000; ambClapStart(1.6); }
     else { AMB.dj?.vol(AMB_DJ_HI, 0.8, 1.0); AMB.djEnd = now + (S.won ? 24000 : 10000); }

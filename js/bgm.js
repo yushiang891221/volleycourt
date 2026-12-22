@@ -36,7 +36,11 @@
   }
   // 12-16 使用者「手機大廳音樂跟創作故事的音樂同時放」：play() 晚一點才成功，這時可能已經要安靜（剛點進創作想法、靜音）→ 直接暫停。
   //   iPhone 不能用程式調音量（volume 設 0 沒用），所以不能靠淡到 0 當安靜
-  function resume(ms = 1200) { gv = gv || wrap(music); ctx(); return music.play().then(() => { if (target() <= 0) { clearInterval(fadeTimer); music.pause(); return; } fadeTo(target(), ms); }); }
+  /* 12-22 使用者「如果是沙灘跟體育館就是放大廳的歌 如果是雪地就是放聖誕節的那個歌」：大廳背景抽到雪地（js/lobby-court.js 設 PO_LOBBY_VENUE）
+     第一次播之前換成雪地比賽那首聖誕歌（preload none，還沒下載過，換了不浪費）；只換一次，播到一半不換 */
+  let picked = false;
+  const pickSong = () => { if (picked) return; picked = true; if (globalThis.PO_LOBBY_VENUE === 'snow') music.src = 'assets/bgm/snow-rock-dj.mp3?v=1'; };
+  function resume(ms = 1200) { pickSong(); gv = gv || wrap(music); ctx(); return music.play().then(() => { if (target() <= 0) { clearInterval(fadeTimer); music.pause(); return; } fadeTo(target(), ms); }); }
   // 別的畫面要放自己的音樂：duck(true) 大廳音樂淡出暫停，duck(false) 接著播
   globalThis.VBBgm = {
     duck(on) {

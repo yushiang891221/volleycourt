@@ -338,14 +338,8 @@ else try {
   const b = document.createElement('button'); b.type = 'button'; b.id = 'stance-next'; b.title = '換姿勢'; b.setAttribute('aria-label', '換姿勢');
   b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.2" r="2"/><path d="M12 9.6v4.6M9.2 11.6h5.6M10.2 18.6l1.8-4.4 1.8 4.4"/><path d="M4.6 9.4A8 8 0 0 1 17.6 5.6M19.4 14.6a8 8 0 0 1-13 3.8"/><path d="M17.9 2.6v3.2h-3.2M6.1 21.4v-3.2h3.2"/></svg><span>換姿勢</span>';
   b.onclick = nextStance;
-  // 2026-12-12 玩家反映「想要可以切換沙灘跟球館的大廳背景」：換場地鍵在換姿勢旁邊，字＝現在的場地；選了記在這台裝置（js/lobby-court.js 讀 po.lobby.venue）
-  const VENUE_NAME = { arena: '體育館', wood: '練球室', beach: '沙灘' }, v = document.createElement('button'); v.type = 'button'; v.id = 'venue-next'; v.title = '換場地'; v.setAttribute('aria-label', '換場地');
-  v.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="1.5"/><circle cx="16" cy="9" r="1.6"/><path d="M3.5 17.5l5.2-5.6 3.8 4 2.4-2.4 5.6 5.4"/></svg><span></span>';
-  const vLabel = () => { v.querySelector('span').textContent = VENUE_NAME[preview.getVenue()] || '場地'; };
-  v.onclick = () => { const next = LOBBY_VENUES[(LOBBY_VENUES.indexOf(preview.getVenue()) + 1) % LOBBY_VENUES.length]; save('po.lobby.venue', next); v.disabled = true;
-    preview.setVenue(next).then(() => { v.disabled = false; vLabel(); }); };
-  vLabel();
-  const wrap = document.createElement('div'); wrap.id = 'stage-btns'; wrap.append(b, v); $('party-stage').append(wrap);
+  // 12-12 的換場地鍵 12-22 拿掉（使用者「拿掉，一律抽」）：每次進大廳隨機抽（js/lobby-court.js LOBBY_VENUE）
+  const wrap = document.createElement('div'); wrap.id = 'stage-btns'; wrap.append(b); $('party-stage').append(wrap);
   renderParty();
 } catch { notice('角色預覽載入失敗，請重新整理'); }
 const loadLobbyAvatars = () => { avatarModelsEnabled = true; renderParty(); };
