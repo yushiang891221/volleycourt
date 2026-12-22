@@ -126,7 +126,7 @@ const root = path.resolve(__dirname, '..');
     assert.match(net, /import\('\.\/js\/cup-podium\.js'\)\.then\(m => m\.showPodium/); assert.match(gym, /cup-podium\.js/); assert.match(gym, /plan\.cup\.round/);
     const pd = fs.readFileSync(path.join(root, 'js/cup-podium.js'), 'utf8'); assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(pd), '頒獎畫面不用 emoji');
     // 12-20 角色頒獎台：大廳結束的盃賽每次點進來都畫（upgrade3d）、只放報到的人、帶外觀；比賽頁的頒獎畫面也接 3D；3D 只拍一張圖、畫完釋放
-    assert.match(cup, /upgrade3d\(pd, podiumOf\(cur\.bracket\), podTeams\(cur\), \{ trophy: cur\.trophy \}\)/); assert.match(cup, /filter\(\(n\) => n\.checked\)/);
+    assert.match(cup, /upgrade3d\(pd, podOf\(cur\), podTeams\(cur\), \{ trophy: cur\.trophy \}\)/); assert.match(cup, /const podOf = \(c\) => \{ const sq = tnMap\(c\); return podiumOf\(c\.bracket\)/);   // 12-22 球隊賽：台子牌子寫隊名 assert.match(cup, /filter\(\(n\) => n\.checked\)/);
     assert.match(pd, /import\('\.\/cup-podium3d\.js'\)/);
     // 12-21 使用者「頒獎我覺得要一隊一隊頒」：比賽頁頒獎先空台子，再季軍 → 亞軍 → 冠軍（每一步一張 3D 圖，show＝已經頒到的名次）；大廳照舊整張
     assert.match(pd, /order = \[3, 2, 1\]\.filter/); assert.match(pd, /shot3d\(root, pod, members, \{ trophy: data\.trophy, show \}\)/); assert.match(pd, /seq: true/);

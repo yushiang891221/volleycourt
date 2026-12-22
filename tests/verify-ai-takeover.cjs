@@ -1,5 +1,5 @@
 // 積分賽斷線電腦代打（server/match/host.mjs subAi／unsubAi／forfeit）：用假時鐘跑 2 對 2
-// 一、p2 開賽後不回比賽畫格 → 3 秒暫停、5 秒換成電腦（同一個代號）、比賽繼續；p2 送來的擊球不算
+// 一、p2 開賽後不回比賽畫格 → 不暫停（12-22 使用者「伺服器斷線才自動暫停 某個人自己斷線不暫停」）、5 秒換成電腦（同一個代號）、比賽繼續；p2 送來的擊球不算
 // 二、p2 連回來（送 room-match-sync）→ 電腦換回 p2（vm／e:'unsub'），重送開賽資料、不帶 subs；之後照常回畫格就不會再被接手，比賽打完
 // 三、棄權：p1 主動離開 → p1 那隊直接輸、馬上送結算（帶 forfeit），比賽停掉
 const assert = require('node:assert/strict'), path = require('node:path'), { pathToFileURL } = require('node:url');
@@ -36,7 +36,7 @@ const root = path.resolve(__dirname, '..');
       p2acks = true;
     }
   }
-  assert(pausedAt != null && pausedAt - t0 >= 3000 && pausedAt - t0 < 4000, 'p2 沒回畫格 3 秒後暫停：' + (pausedAt - t0));
+  assert(pausedAt == null, '只有 p2 沒回畫格：不暫停（比賽照打）');
   assert.deepEqual(subs, ['p2'], '只有 p2 被代打、而且只一次（連回來之後沒再被接手）');
   assert.deepEqual(backs, ['p2'], 'p2 換回來一次');
   assert(subAt - t0 >= 5000 && subAt - t0 < 5500, '大約 5 秒後電腦代打：' + (subAt - t0));
@@ -73,6 +73,31 @@ const root = path.resolve(__dirname, '..');
   n = C.out.length; C.h.receive('room-match-sync', { fresh: 1 }, 'p2');
   assert(!C.h.subbed.has('p2') && !gc.VM.ai.has('p2') && C.out.slice(n).some(([t, x]) => t === 'vm' && x.e === 'start' && !x.subs && !x.subLooks), '剛打開網頁連回來：冷卻中也馬上換回、送開賽資料');
   C.h.stop();
-  console.log(`PASS ai-takeover：3 秒暫停、5 秒電腦代打、連回來換回本人、打完 ${result[1].sc}（代打跑了 ${Math.round(moved)} m）；棄權直接判輸 ${d.sc}（${Math.round((T - t1) / 1000)} 秒）`);
+  // 五、12-22 全部真人一起沒回（伺服器那邊斷線）才暫停：
+  //   (a) 兩人都斷 → 暫停；p1 回來、p2 10 秒還沒回 → p2 換電腦、比賽繼續
+  //   (b) 兩人都斷 60 秒 → 都換電腦、比賽繼續
+  //   (c) 伺服器自己卡 4 秒（兩格隔很久）→ 不算大家斷線：不暫停、不換人
+  {
+    const D = make(); let a1 = true, a2 = true;
+    const run = (ms, f) => { for (let k = 0; k < ms / step; k++) { T += step; if (a1) D.h.frameAcks?.set('p1', T); if (a2) D.h.frameAcks?.set('p2', T); D.h.tick(); f?.(); } };
+    run(2000); a1 = a2 = false;
+    let pz = null; run(3600, () => { if (D.h.paused && pz == null) pz = T; });
+    assert(pz != null && D.subs.length === 0, '兩人都沒回畫格 → 暫停、還沒換電腦');
+    a1 = true; run(8000); assert(D.h.paused && D.subs.length === 0, 'p1 回來、p2 還沒：10 秒內繼續等');
+    run(3000); assert(!D.h.paused && D.subs.join() === 'p2', 'p2 等超過 10 秒 → 換電腦、比賽繼續：' + D.subs);
+    D.h.stop();
+    const E = make(); let e1 = true;
+    const runE = (ms) => { for (let k = 0; k < ms / step; k++) { T += step; if (e1) { E.h.frameAcks?.set('p1', T); E.h.frameAcks?.set('p2', T); } E.h.tick(); } };
+    runE(2000); e1 = false; runE(30000); assert(E.h.paused && !E.subs.length, '全部斷線 30 秒：還在暫停等');
+    runE(35000); assert(!E.h.paused && E.subs.sort().join() === 'p1,p2', '全部斷線超過 60 秒 → 都換電腦：' + E.subs);
+    E.h.stop();
+    const F = make();
+    for (let k = 0; k < 120; k++) { T += step; F.h.frameAcks.set('p1', T); F.h.frameAcks.set('p2', T); F.h.tick(); }
+    T += 4000; F.h.tick();   // 伺服器卡 4 秒
+    for (let k = 0; k < 30; k++) { T += step; F.h.tick(); }
+    assert(!F.h.paused && !F.subs.length, '伺服器自己卡 4 秒：不暫停、不換人');
+    F.h.stop();
+  }
+  console.log(`PASS ai-takeover：一個人斷線不暫停、全部斷線才暫停、5 秒電腦代打、連回來換回本人、打完 ${result[1].sc}（代打跑了 ${Math.round(moved)} m）；棄權直接判輸 ${d.sc}（${Math.round((T - t1) / 1000)} 秒）`);
   process.exit(0);
 })().catch(e => { console.error('FAIL ai-takeover', e); process.exit(1); });

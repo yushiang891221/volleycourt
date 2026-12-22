@@ -161,9 +161,11 @@ function roomJoin(ws, name, id, player, b = false) {
           // 2026-12-06 使用者：AI 沒照積分該有的強度——以前用帳號固定的隱藏實力（0.6～5 隨機），現在照那一隊真人的積分換算（AI_CURVE）
           const bots = {}; rk.aiBots = new Map();
           m.d.seats.forEach((row, t) => { let j = 0; row.forEach((x, k) => { const b = x === null ? (rk.bots?.[t] || [])[j++] : null; if (b) { bots[`ai${t}${k}`] = { name: b.name, bid: b.id, lv: rk.botInfo?.get(b.id)?.lv ?? pl.lv, rk: rk.botRk?.[t] || 0, prof: cardFor(b.id) };   /* 2026-12-06：每個 AI 帳號有自己的能力卡（長處短處，總和不變）*/ rk.aiBots.set(`ai${t}${k}`, b.id); } }); });
-          m.d.rules.bots = bots; if (rk.botRk) m.d.rules.rk = rk.botRk.slice();   // 菜鳥程度（每隊，沒有 AI 帳號的電腦也套）
+          m.d.rules.bots = bots; if (rk.botRk) m.d.rules.rk = rk.botRk.slice();
+          m.d.rules.cup = rk.cup ? 1 : 0;   // 12-22 盃賽才有暫停（每隊每局 2 次、15 秒）：只信伺服器   // 菜鳥程度（每隊，沒有 AI 帳號的電腦也套）
           rk.started = Date.now();
         }
+        if (!rk && m.d?.rules && typeof m.d.rules === 'object' && m.d.rules.cup) m.d.rules = { ...m.d.rules, cup: 0 };   // 12-22 自訂房間不能自己開盃賽暫停
         if (!rk && !hosts.get(name)?.running) { const why = maint.roomLock(m.d && m.d.rules); if (why) { console.log('[維修]', name, '不開新的一場', why); cast(set, null, { k: 'm', t: 'srv-maint', d: { why }, f: HOST_ID }); return; } }   // 12-18 維修前打不完：不開（網頁收到 srv-maint 退回等待，不改由房主電腦裁判）
         hosts.get(name)?.stop();   // 每次開賽都用全新的一份比賽，不沿用上一場（或上一次失敗）的殘留
         const h = new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set, { fun: h.fun, ai: [...(h.g?.VM?.ai?.keys?.() || [])], late: h.lateLeft, subbed: h.subbed, forfeit: h.forfeitBy, byId: rk?.byId }); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: h.forfeitBy ? 'forfeit' : 'score-limit', forfeit: h.forfeitBy, sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id), late: [...(h.lateLeft?.keys() || [])], subbed: [...(h.subbed || [])] })); rankedResult(name, rk, d, set, h.lateLeft, h.subbed, h.forfeitBy); } }, (...a) => console.log('[比賽]', name, ...a)); hosts.set(name, h);
@@ -776,8 +778,8 @@ function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ 
 function openCupRoom(cup, teams, m) {
   const all = teams.flat(), avg = all.length ? all.reduce((v, p) => v + p.rating, 0) / all.length : 500;
   const room = openRankedRoom({ mode: '6v6', n: 6, teams, keys: [], lv: aiLevelFor(avg), ai: [6 - teams[0].length, 6 - teams[1].length] },
-    { plan: { to: cup.score_to, bestOf: cup.best_of, cup: { id: cup.id, name: cup.name, round: m.round, teams: m.teams, at: Date.now(), wait: CUP_WAIT } },   // at＋wait：比賽頁等人最多到這時候
-      cup: { id: cup.id, name: cup.name, title: cup.title, m: { r: m.r, i: m.i } } });
+    { plan: { to: cup.score_to, bestOf: cup.best_of, cup: { id: cup.id, name: cup.name, round: m.round, teams: m.teams, ...(Array.isArray(m.tn) ? { tn: m.tn } : {}), at: Date.now(), wait: CUP_WAIT } },   // at＋wait：比賽頁等人最多到這時候；tn＝隊名（12-22 球隊賽寫球隊名字）
+      cup: { id: cup.id, name: cup.name, title: cup.title, m: { r: m.r, i: m.i }, bench: Array.isArray(m.bench) ? m.bench : [[], []] } });   // bench：兩隊的替補（12-22，071 每隊 6～8 人）
   // 12-18 觀看畫面開著的人：告訴他房號（他自己決定要不要進去，同時好幾場就進第一場、之後可以在賽程表換）
   const live = { k: 'cup', e: 'live', cup: { id: cup.id, name: cup.name }, room: room.code, r: m.r, i: m.i, round: m.round, teams: m.teams };
   for (const ws of cupWait.watchers(cup.id)) L.send(ws, live);
@@ -796,21 +798,21 @@ function cupPresence(code) {
 function cupGo(name, set, ws) {
   const rk = rankedRooms.get(name), me = ws.meta, reply = d => { if (ws.readyState === 1) ws.send(JSON.stringify({ k: 'm', t: 'cup-go', d, f: HOST_ID })); };
   if (!rk?.cup || rk.cancelled || rk.result || rk.started || hosts.get(name)?.running || !me?.player || !allow('cupgo:' + me.player, 6)) return;
-  if (rk.go) return reply(rk.goFf ? { ff: rk.goFf } : {});
+  if (rk.go) return reply(rk.goFf ? { ff: rk.goFf, ffn: rk.goFfn } : {});
   Promise.resolve(cupRpc('cup_can_run', { p_id: rk.cup.id, p_user: me.player })).then(ok => {
     if (ok !== true) return reply({ no: 1 });
-    if (rk.go || rk.started || rk.cancelled) return reply(rk.goFf ? { ff: rk.goFf } : {});
+    if (rk.go || rk.started || rk.cancelled) return reply(rk.goFf ? { ff: rk.goFf, ffn: rk.goFfn } : {});
     rk.go = Date.now();
     const pr = cupPresence(name), teams = rk.plan.cup?.teams || [0, 1];
     const gone = pr ? pr.side.map(([want, here]) => want > 0 && here === 0) : [false, false];
-    if (gone.some(Boolean)) { rk.goFf = gone.map((g, t) => g ? letter(teams[t]) : '').filter(Boolean).join('、'); console.log('[盃賽]', name, '主辦按不等了，有隊一個都沒來，等判棄賽', rk.goFf); return reply({ ff: rk.goFf }); }
+    if (gone.some(Boolean)) { rk.goFf = gone.map((g, t) => g ? letter(teams[t]) : '').filter(Boolean).join('、'); rk.goFfn = gone.map((g, t) => g ? rk.plan.cup?.tn?.[t] || letter(teams[t]) + ' 隊' : '').filter(Boolean).join('、'); console.log('[盃賽]', name, '主辦按不等了，有隊一個都沒來，等判棄賽', rk.goFfn); return reply({ ff: rk.goFf, ffn: rk.goFfn }); }
     cast(set, null, { k: 'm', t: 'cup-go', d: {}, f: HOST_ID });
     console.log('[盃賽]', name, '主辦按不等了，直接開打', JSON.stringify(pr?.side));
   }).catch(e => { console.warn('[盃賽] 查主辦失敗', e && e.message); reply({ no: 2 }); });
 }
 const cups = createCups({
   rpc: cupRpc, ratingsOf, openRoom: openCupRoom, hasRoom: code => !!code && rankedRooms.has(code),
-  onAir: x => { const skip = new Set(x.players), msg = { k: 'cup', e: 'onair', cup: x.cup, round: x.round, a: x.a, b: x.b, room: x.room }; for (const ws of L.sockets()) if (!skip.has(ws.meta?.player)) L.send(ws, msg); },   // 12-21 盃賽開打推大廳
+  onAir: x => { const skip = new Set(x.players), msg = { k: 'cup', e: 'onair', cup: x.cup, round: x.round, a: x.a, b: x.b, ...(Array.isArray(x.tn) ? { tn: x.tn } : {}), room: x.room }; for (const ws of L.sockets()) if (!skip.has(ws.meta?.player)) L.send(ws, msg); },   // 12-21 盃賽開打推大廳
   // 12-20：10 分鐘到了誰在房間裡（棄賽判斷）；有真人的隊一個都不在就棄賽，房間裡的人收到 rk-cancel 回大廳
   roomPresence: cupPresence,
   roomGo: code => !!rankedRooms.get(code)?.go,   // 12-21 主辦按了不等了：不用等滿 10 分鐘就判棄賽
@@ -824,7 +826,10 @@ function cupEnter(ws) {
   const pl = ws.meta?.player; if (!pl) return;
   for (const [code, rk] of rankedRooms) {
     if (!rk.cup || rk.result) continue;
-    const id = [...rk.byId].find(([, p]) => p === pl)?.[0]; if (!id) continue;
+    const id = [...rk.byId].find(([, p]) => p === pl)?.[0];
+    // 12-22 替補（071 每隊 6～8 人）：帶進觀眾席看隊友打（大廳收到 bench 就進觀眾席）
+    if (!id && rk.cup.bench?.some(t => t.some(b => b.player === pl))) { const pc = rk.plan.cup || {}; L.send(ws, { k: 'cup', e: 'bench', cup: { id: rk.cup.id, name: rk.cup.name }, room: code, round: pc.round, a: pc.teams?.[0], b: pc.teams?.[1], ...(Array.isArray(pc.tn) ? { tn: pc.tn } : {}) }); return; }
+    if (!id) continue;
     rk.quit?.delete(id);
     const { ids, ...pub } = rk.plan, run = !!hosts.get(code)?.running;
     L.send(ws, run ? { k: 'rk-active', room: code, mode: '6v6', me: id, plan: pub } : { k: 'mm-found', room: code, mode: '6v6', me: id, host: id === rk.plan.host, plan: pub });

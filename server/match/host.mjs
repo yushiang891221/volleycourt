@@ -8,6 +8,9 @@ const VENUE = fs.readFileSync(new URL('./venue-bs-shenjing.json', import.meta.ur
 export const HOST_ID = 'srv';
 const TICK = 1000 / 60;
 const SUB_MS = 5000;   // 2026-12-10 使用者：積分賽有人斷線（沒回比賽畫格）5 秒就由電腦代打（以前 60 秒）；他連回來（重新整理、關掉網頁再從大廳回來）就換回自己打
+// 12-22 使用者「伺服器斷線才自動暫停 某個人自己斷線不暫停」：只有幾個人沒回畫格 → 比賽照打、5 秒換電腦（盃賽先換替補）；
+//   全部真人同時沒回（伺服器那邊斷線）才暫停：有人回來後最多再等其他人 10 秒、全部都沒回來最多等 60 秒，還沒回來的換電腦接手
+const PART_MS = 10000, ALL_MS = 60000;
 const BACK_GRACE = 5000;   // 換回來後多給 5 秒載入（網頁還沒開好、還沒回畫格不會馬上又被電腦接手）
 // 道具模式統計（2026-12-08 使用者：記錄每種道具用了幾次、有沒有真的影響得分，累積幾天真人資料再調強弱）：每場一行 JSON
 const FUN_LOG = new URL('../../logs/fun-items.jsonl', import.meta.url);
@@ -85,15 +88,26 @@ export class MatchHost {
   tick() {
     const now = performance.now(); let dt = (now - this.last) / 1000; this.last = now;
     this.tickPerf(now, dt);
+    // 12-22 伺服器自己卡住（兩格隔超過 1 秒）：這段時間大家都不可能回畫格 → 回報時間往後挪，不算他們斷線
+    if (dt > 1 && this.frameAcks) { const gap = dt * 1000 - TICK; for (const [id, at] of this.frameAcks) this.frameAcks.set(id, at + gap); for (const [id, at] of this.missAt || []) this.missAt.set(id, at + gap); }
     dt = Math.min(0.05, Math.max(0, dt));
     if (this.frameAcks && this.g.VM.on && this.g.VM.phase !== 'over') {
+      for (const id of this.frameAcks.keys()) if (this.subbed.has(id)) this.frameAcks.delete(id);   // 12-22 已經電腦代打的人不算（不然會被當成「全部斷線」而暫停）
       let missing = [...this.frameAcks].filter(([, at]) => now - at > 3000).map(([id]) => id);
       for (const id of this.missAt.keys()) if (!missing.includes(id)) this.missAt.delete(id);   // 回來了：重新計時
       for (const id of missing) if (!this.missAt.has(id)) this.missAt.set(id, now - 3000);
-      const late = missing.filter(id => now - this.missAt.get(id) >= SUB_MS);
-      if (late.length) { for (const id of late) this.subAi(id); missing = missing.filter(id => !late.includes(id)); }
+      const all = this.frameAcks.size >= 2 && missing.length === this.frameAcks.size;   // 全部真人一起沒回＝伺服器那邊斷線
+      if (!this.paused && !all) {   // 只有幾個人斷線：不暫停，5 秒換電腦
+        const late = missing.filter(id => now - this.missAt.get(id) >= SUB_MS);
+        for (const id of late) this.subAi(id);
+        missing = [];
+      } else if (this.paused && missing.length) {
+        if (all) this.partAt = 0; else this.partAt ||= now;
+        // 有人回來了、其他人 10 秒還沒回；或全部 60 秒都沒回 → 還沒回來的換電腦，比賽繼續
+        if ((this.partAt && now - this.partAt > PART_MS) || now - this.pauseAt > ALL_MS) { for (const id of missing) this.subAi(id); missing = []; }
+      }
       if (missing.length) {
-        if (!this.paused) { this.paused = true; this.pauseAt = now; this.log('match paused', JSON.stringify({ missing, sc: this.g.VM.sc })); }
+        if (!this.paused) { this.paused = true; this.pauseAt = now; this.partAt = 0; this.log('match paused', JSON.stringify({ missing, sc: this.g.VM.sc })); }
         // 暫停物理、AI 和比賽時間，但持續送畫格以確認玩家恢復接收。
         if (now - (this.pauseSent || 0) > 400) {
           this.pauseSent = now; this.g.NET.forceSt = true; this.g.VM.wire.dirty = true;

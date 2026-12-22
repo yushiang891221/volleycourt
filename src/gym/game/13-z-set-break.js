@@ -6,6 +6,12 @@
 //   訊息：主機 → 大家 'vm' { e:'brk', n 下一局, left 剩幾秒, r 已準備的人, rot 每隊開局站位, role 角色, end }；
 //         真人 → 主機 'vm' { e:'brkR' } 準備好了／{ e:'brkP', k } 換到自己隊第 k 個位置
 const BRK_SEC = 30;
+// 12-22 暫停（使用者「每隊一局2次 15秒暫停」）：只有盃賽（伺服器開賽規則 rules.cup）；每隊每局 TO_MAX 次、每次 TO_SEC 秒。
+//   死球時（得分後、下一球還沒擺好）馬上停；打球中、發球中按＝這一球打完才停。停的時候用局間休息同一塊：倒數、打字、換位置，喊暫停的那隊可以提早結束
+//   訊息：真人 → 主機 'vm' { e:'toR' } 喊暫停（暫停中喊的那隊再按＝提早結束）；主機 → 大家 'vm' { e:'to', n 每隊這局用了幾次, q 排隊等這球打完的隊, set 第幾局 }
+//         暫停中的倒數照局間休息送 { e:'brk', to 哪一隊喊的, k 第幾次, ... }
+const TO_SEC = 15, TO_MAX = 2;
+let VM_CUPTO = false;   // 主機：這場是盃賽（vmApplyRoomRules 照開賽規則設）
 const brkHumans = () => VM.team.flat().filter((x) => x && !VM.ai.has(x));
 const brkAiId = (id) => typeof id === 'string' && /^ai[01]\d$/.test(id) && VM.ai.has(id);   // 真的電腦球員（斷線代打的真人不能被換走）
 // 主機：一局打完（12-match-2v2.js vmPoint 的 nextSet）→ 先休息；沒有真人（電腦對打）就照以前直接換局
@@ -19,8 +25,9 @@ function vmBreakPayload(end) {
   const B = VM.brk;
   if (end || !B) return { e: 'brk', end: 1 };
   const six = VM.six && VM.rot0 && VM.team[0]?.length === 6 && VM.team[1]?.length === 6;
-  const role = {}; if (six) for (const id of VM.rot0.flat()) role[id] = VM.role[id];
-  return { e: 'brk', n: B.n, left: Math.max(0, +(B.until - VM.t).toFixed(1)), r: [...B.r], ...(six ? { rot: VM.rot0, role, tac: VM.tactics } : {}) };
+  const role = {}; if (six) for (const id of (B.to != null ? VM.rot : VM.rot0).flat()) role[id] = VM.role[id];
+  const rot = B.to != null ? VM.rot : VM.rot0;   // 暫停：現在的輪轉位置
+  return { e: 'brk', n: B.n, left: Math.max(0, +(B.until - VM.t).toFixed(1)), r: [...B.r], ...(B.to != null ? { to: B.to, k: B.k } : {}), ...(six ? { rot, role, tac: VM.tactics } : {}) };
 }
 function vmBreakSend(end) {
   const d = vmBreakPayload(end);
@@ -30,21 +37,45 @@ function vmBreakSend(end) {
 }
 // 主機每一格（13-match-6v6.js vmUpdate）：每 5 秒補送一次（剛連回來的人也看得到倒數）
 function vmBreakTick() { const B = VM.brk; if (B && VM.t - B.sent > 5) vmBreakSend(); }
-// 主機收到真人的「準備好了」／「換位置」
+// ---- 暫停（主機）
+function toCount() { if (VM.toSet !== VM.setNo) { VM.toSet = VM.setNo; VM.toN = [0, 0]; VM.toQ = null; } return VM.toN; }   // 換局：次數重算
+function vmToSend() { toCount(); const d = { e: 'to', n: VM.toN.slice(), q: VM.toQ ?? -1, set: VM.setNo }; if (NET.on && NET.tx) NET.tx.publish('vm', d); toRecv(d); }
+function vmToAsk(t) {
+  if (!VM.cupTo || VM.phase === 'over' || (t !== 0 && t !== 1)) return;
+  const B = VM.brk;
+  if (B) { if (B.to === t && VM.next) { B.until = Math.min(B.until, VM.t + 1); VM.next.at = B.until; vmBreakSend(); } return; }   // 暫停中喊的那隊再按：1 秒後提早結束（局間休息時不能喊）
+  const n = toCount(); if (VM.toQ != null || n[t] >= TO_MAX) return;
+  VM.toQ = t; vmToSend(); vmToTry();
+}
+// 每一格（13-match-6v6.js vmUpdate）：有人排隊喊暫停、現在是死球（得分後、下一球還沒擺）就停
+function vmToTry() {
+  if (VM.toQ == null || !VM.next || VM.brk || VM.phase === 'over') return;
+  if (VM.next.end) { VM.toQ = null; vmToSend(); return; }   // 這一分打完整局（或整場）：不用暫停（局間會休息），排隊的取消、不算次數
+  const t = VM.toQ, n = toCount(); VM.toQ = null; n[t]++;
+  const nx = VM.next;
+  VM.brk = { until: Math.max(nx.at, VM.t + TO_SEC), r: new Set(), n: VM.setNo, sent: 0, to: t, k: n[t] };
+  VM.next = { at: VM.brk.until, fn: () => { VM.brk = null; vmBreakSend(true); nx.fn(); } };
+  vmToSend(); vmBreakSend();
+}
+// 主機收到真人的「準備好了」／「換位置」／「暫停」
 function vmBreakMsg(d, from) {
-  const B = VM.brk; if (!VM.on || !VM.host || !B || typeof from !== 'string' || VM.ai.has(from)) return;
+  if (!VM.on || !VM.host || typeof from !== 'string' || VM.ai.has(from)) return;
   const t = vmTeamOf(from); if (t < 0) return;
+  if (d.e === 'toR') { vmToAsk(t); return; }
+  const B = VM.brk; if (!B) return;
   if (d.e === 'brkR') {
+    if (B.to != null) return;   // 暫停中沒有「準備好了」（喊的那隊按結束暫停）
     if (B.r.has(from)) B.r.delete(from); else B.r.add(from);   // 再按一次＝取消
     const hum = brkHumans();
     if (hum.length && hum.every((x) => B.r.has(x))) { B.until = Math.min(B.until, VM.t + 2); VM.next.at = B.until; }   // 大家都好了：2 秒後開始
     vmBreakSend(); return;
   }
   if (d.e === 'brkP') {
-    const k = d.k, rot = VM.rot0?.[t];
+    const k = d.k, rot = (B.to != null ? VM.rot : VM.rot0)?.[t];   // 暫停：換現在的輪轉位置（局間休息：換下一局的開局位置）
     if (!VM.six || !rot || rot.length !== 6 || !Number.isInteger(k) || k < 0 || k >= 6) return;
     const j = rot.indexOf(from), other = rot[k]; if (j < 0 || j === k || !brkAiId(other)) return;   // 只能跟電腦換（不搶隊友的位置）
     rot[j] = other; rot[k] = from;
+    if (B.to != null) { const r0 = VM.rot0?.[t], a = r0?.indexOf(from), b = r0?.indexOf(other); if (r0 && a >= 0 && b >= 0) { r0[a] = other; r0[b] = from; } if (VM.tactics === 'rotation' && typeof vm6SyncRotationRoles === 'function') vm6SyncRotationRoles(); }
     if (VM.tactics !== 'rotation') { const a = VM.role[from]; VM.role[from] = VM.role[other]; VM.role[other] = a; }
     brkRename(other);
     if (typeof mrecRoles === 'function') mrecRoles();
@@ -68,12 +99,12 @@ function brkRecv(d, local) {
   BRK.on = true; BRK.d = d; BRK.until = performance.now() + Math.max(0, Math.min(60, Number(d.left) || 0)) * 1000;
   brkUi();
 }
-function brkReady() { if (!BRK.on) return; if (VM.host) vmBreakMsg({ e: 'brkR' }, vmMe()); else if (NET.on && NET.tx) NET.tx.publish('vm', { e: 'brkR' }); }
+function brkReady() { if (!BRK.on) return; const e = BRK.d?.to != null ? 'toR' : 'brkR'; if (VM.host) vmBreakMsg({ e }, vmMe()); else if (NET.on && NET.tx) NET.tx.publish('vm', { e }); }   // 暫停中：喊的那隊按＝結束暫停
 function brkPick(k) { if (!BRK.on) return; if (VM.host) vmBreakMsg({ e: 'brkP', k }, vmMe()); else if (NET.on && NET.tx) NET.tx.publish('vm', { e: 'brkP', k }); }
 // 畫面：中間一塊「第 2 局 30」＋準備好了＋自己隊的 6 個位置（點電腦的位置＝換過去）＋打字
 function brkUi() {
   if (typeof document === 'undefined') return;
-  if (!BRK.on || !VM.on) { if (BRK.el) BRK.el.hidden = true; clearInterval(BRK.iv); BRK.iv = 0; return; }
+  if (!BRK.on || !VM.on) { if (BRK.el) BRK.el.hidden = true; clearInterval(BRK.iv); BRK.iv = 0; toBtn(); return; }   // 12-22 暫停結束：暫停鍵回來
   if (!BRK.el) {
     if (!document.getElementById('brk-css')) {
       const st = document.createElement('style'); st.id = 'brk-css';
@@ -96,9 +127,13 @@ function brkUi() {
   }
   const el = BRK.el, d = BRK.d, me = vmMe(), t = vmTeamOf(me), player = t >= 0 && !(typeof CUP_WATCH !== 'undefined' && CUP_WATCH), hum = brkHumans(), r = new Set(Array.isArray(d.r) ? d.r : []);
   el.hidden = false;
-  el.querySelector('.bk-h b').textContent = `第 ${Math.max(2, d.n | 0)} 局・休息`;
-  el.querySelector('.bk-r').textContent = `準備好了 ${hum.filter((x) => r.has(x)).length}/${hum.length}・都準備好就提早開始`;
-  const go = el.querySelector('.bk-go'), mine = r.has(me); go.hidden = !player; go.classList.toggle('on', mine); go.textContent = mine ? '取消準備' : '準備好了';
+  const to = d.to === 0 || d.to === 1 ? d.to : -1;   // 12-22 暫停（哪一隊喊的）
+  el.querySelector('.bk-h b').textContent = to >= 0 ? (t >= 0 && player ? (to === t ? '我方暫停' : '對方暫停') : `${vmTeamLabel(to)}暫停`) : `第 ${Math.max(2, d.n | 0)} 局・休息`;
+  el.querySelector('.bk-r').textContent = to >= 0 ? `這局第 ${Math.max(1, d.k | 0)} 次` : `準備好了 ${hum.filter((x) => r.has(x)).length}/${hum.length}・都準備好就提早開始`;
+  const go = el.querySelector('.bk-go'), mine = r.has(me);
+  if (to >= 0) { go.hidden = !player || to !== t; go.classList.remove('on'); go.textContent = '結束暫停'; }
+  else { go.hidden = !player; go.classList.toggle('on', mine); go.textContent = mine ? '取消準備' : '準備好了'; }
+  toBtn();
   el.querySelector('.bk-chat').hidden = !player || !window.RoomChat;
   const pos = el.querySelector('.bk-pos'), rot = player && Array.isArray(d.rot) ? d.rot[t] : null;
   pos.hidden = !rot || rot.length !== 6;
@@ -110,6 +145,27 @@ function brkUi() {
       return `<button type="button" data-k="${k}" class="${cls}"${cls ? ' disabled' : ''}><b>${V6_NAME[role] || role}</b>${String(who).replace(/[<>&"]/g, '').slice(0, 8)}</button>`;
     }).join('');
   }
-  const tick = () => { if (!BRK.on || !VM.on) { brkUi(); return; } el.querySelector('.bk-h strong').textContent = String(Math.max(0, Math.ceil((BRK.until - performance.now()) / 1000))); };
+  const tick = () => { if (!BRK.on || !VM.on) { brkUi(); toBtn(); return; } el.querySelector('.bk-h strong').textContent = String(Math.max(0, Math.ceil((BRK.until - performance.now()) / 1000))); };
   tick(); if (!BRK.iv) BRK.iv = setInterval(tick, 250);
+}
+
+// ---- 暫停（大家）：收到每隊用了幾次、誰在排隊；計分板上的「暫停」鍵（盃賽、自己在場上才有）
+function toRecv(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.n) || d.n.length !== 2) return;
+  const q = d.q === 0 || d.q === 1 ? d.q : null, was = VM.toQc;
+  VM.toC = { n: d.n.map((x) => Math.max(0, Math.min(TO_MAX, x | 0))), set: d.set | 0 }; VM.toQc = q;
+  if (q != null && q !== was) { const me = vmTeamOf(vmMe()); vmSay(`${me >= 0 && !(typeof CUP_WATCH !== 'undefined' && CUP_WATCH) ? (q === me ? '我方' : '對方') : vmTeamLabel(q)}喊暫停：這球打完暫停`, 'srv', 2600); }
+  toBtn();
+}
+function toAsk() { if (!VM.on || !VM.cupTo) return; if (VM.host) vmBreakMsg({ e: 'toR' }, vmMe()); else if (NET.on && NET.tx) NET.tx.publish('vm', { e: 'toR' }); }
+function toBtn() {
+  if (typeof document === 'undefined') return;
+  const sb = document.querySelector('#vm-hud .vm-sb'); if (!sb) return;
+  let b = document.getElementById('vm-to');
+  const t = vmTeamOf(vmMe()), show = VM.on && VM.cupTo && VM.phase !== 'over' && t >= 0 && !(typeof CUP_WATCH !== 'undefined' && CUP_WATCH) && !BRK.on;
+  if (!show) { if (b) b.hidden = true; return; }
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'vm-to'; b.onclick = () => { toAsk(); b.blur(); }; sb.insertBefore(b, document.getElementById('vm-x')); }
+  const used = VM.toC && VM.toC.set === VM.setNo ? VM.toC.n[t] : 0, left = Math.max(0, TO_MAX - used), q = VM.toQc != null;
+  b.hidden = false; b.disabled = !left || q;
+  b.textContent = q && VM.toQc === t ? '這球打完暫停' : `暫停 ${left}`;
 }

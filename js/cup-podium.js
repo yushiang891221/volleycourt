@@ -31,22 +31,25 @@ export function podiumOf(br) {
 const TRO = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.2h6v3.6a3 3 0 0 1-6 0zM5 3.6H2.6a2.4 2.4 0 0 0 2.6 3M11 3.6h2.4a2.4 2.4 0 0 1-2.6 3M8 8.8v3M5.6 14h4.8M6.4 11.8h3.2"/></svg>';
 const PLACE = { 1: '冠軍', 2: '亞軍', 3: '季軍' };
 
-// pod＝podiumOf 的結果；names＝隊伍代號 → 隊員名字；opts：{ name 盃名, title 冠軍稱號, mine 自己的隊, big 比賽頁全螢幕, seq 一隊一隊頒（showPodium） }
+// 12-22 球隊賽（supabase/071）寫球隊名字：tn＝隊伍代號 → 隊名（陣列或 Map），沒有就「A 隊」
+export function teamLabel(t, tn) { const n = tn?.get?.(t) ?? tn?.[t]; return typeof n === 'string' && n.trim() ? esc(n.trim().slice(0, 12)) : `${L(t)} 隊`; }
+// pod＝podiumOf 的結果；names＝隊伍代號 → 隊員名字；opts：{ name 盃名, title 冠軍稱號, mine 自己的隊, big 比賽頁全螢幕, seq 一隊一隊頒（showPodium）, tn 隊名 }
 export function podiumHtml(pod, names, opts = {}) {
   if (!pod.length) return '';
+  const TN = (t) => teamLabel(t, opts.tn);
   const by = (p) => pod.filter((x) => x.p === p);
   const col = (x) => {
     const ns = (names?.get?.(x.t) || names?.[x.t] || []).map((n) => (typeof n === 'string' ? n : n?.name)).filter(Boolean);
     return `<div class="pd-col p${x.p}${x.t === opts.mine ? ' me' : ''}" style="--tc:${tc(x.t)}">`
-      + `<div class="pd-who"><b>${L(x.t)} 隊</b>${x.t === opts.mine ? '<em>你的隊</em>' : ''}<ol>${ns.slice(0, 6).map((n) => `<li>${esc(n)}</li>`).join('')}</ol></div>`
+      + `<div class="pd-who"><b>${TN(x.t)}</b>${x.t === opts.mine ? '<em>你的隊</em>' : ''}<ol>${ns.slice(0, 6).map((n) => `<li>${esc(n)}</li>`).join('')}</ol></div>`
       + `<div class="pd-step"><span>${x.p === 1 ? TRO : ''}${PLACE[x.p]}</span><i>${x.p}</i></div></div>`;
   };
   const third = by(3);
   return `<div class="pd${opts.big ? ' big' : ''}${opts.seq ? ' seq' : ''}"><div class="pd-fx" aria-hidden="true">${Array.from({ length: 18 }, (_, k) => `<i style="--x:${(k * 53) % 100}%;--d:${(k % 6) * 0.35}s;--r:${(k * 37) % 360}deg"></i>`).join('')}</div>`
-    + `<div class="pd-head"><small>${esc(opts.name || '盃賽')}</small><h3>頒獎典禮</h3>${opts.seq ? '<div class="pd-call" aria-live="polite"></div>' : ''}${opts.seq ? '' : by(1).map((x) => `<p>冠軍 <b style="--tc:${tc(x.t)}">${L(x.t)} 隊</b>${opts.title ? `<span>稱號「${esc(opts.title)}」</span>` : ''}</p>`).join('')}</div>`
+    + `<div class="pd-head"><small>${esc(opts.name || '盃賽')}</small><h3>頒獎典禮</h3>${opts.seq ? '<div class="pd-call" aria-live="polite"></div>' : ''}${opts.seq ? '' : by(1).map((x) => `<p>冠軍 <b style="--tc:${tc(x.t)}">${TN(x.t)}</b>${opts.title ? `<span>稱號「${esc(opts.title)}」</span>` : ''}</p>`).join('')}</div>`
     + `<div class="pd-stage">${by(2).map(col).join('') || '<div class="pd-col empty"></div>'}${by(1).map(col).join('')}`
     + `${third.length ? `<div class="pd-thirds">${third.map(col).join('')}</div>` : '<div class="pd-col empty"></div>'}</div>`
-    + `<div class="pd-3d" hidden><img alt="頒獎台"><ul class="pd-names">${[1, 2, 3].flatMap(by).map((x) => `<li class="p${x.p}${x.t === opts.mine ? ' me' : ''}" style="--tc:${tc(x.t)}">${PLACE[x.p]}：<b>${L(x.t)} 隊</b>${x.t === opts.mine ? '<em>你的隊</em>' : ''}</li>`).join('')}</ul></div></div>`;
+    + `<div class="pd-3d" hidden><img alt="頒獎台"><ul class="pd-names">${[1, 2, 3].flatMap(by).map((x) => `<li class="p${x.p}${x.t === opts.mine ? ' me' : ''}" style="--tc:${tc(x.t)}">${PLACE[x.p]}：<b>${TN(x.t)}</b>${x.t === opts.mine ? '<em>你的隊</em>' : ''}</li>`).join('')}</ul></div></div>`;
 }
 
 // 12-20 使用者「想要真的放他們的角色的頒獎台」：上面先放平面頒獎台，3D 角色頒獎台拍好就換上去（畫不出來＝留平面的）
@@ -137,8 +140,9 @@ export function showPodium(data, mine) {
   css();
   const pod = data.podium.filter((x) => [1, 2, 3].includes(x.p) && Number.isInteger(x.t) && x.t >= 0 && x.t < 16).slice(0, 4);
   const names = new Map(pod.map((x) => [x.t, (Array.isArray(x.names) ? x.names : []).slice(0, 6).map((n) => String(n).slice(0, 16))]));
+  const tn = new Map(pod.filter((x) => typeof x.tn === 'string').map((x) => [x.t, x.tn]));   // 12-22 隊名（球隊賽）
   const ov = document.createElement('div'); ov.id = 'cup-podium-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '頒獎典禮');
-  ov.innerHTML = podiumHtml(pod, names, { name: data.name, title: data.title, mine, big: true, seq: true }) + '<button type="button">看比賽結算</button>';
+  ov.innerHTML = podiumHtml(pod, names, { name: data.name, title: data.title, mine, big: true, seq: true, tn }) + '<button type="button">看比賽結算</button>';
   ov.querySelector('button').onclick = () => ov.remove();
   document.documentElement.append(ov);   // 掛在 html：大廳／比賽頁 body 可能有 zoom
   const looks = new Map(pod.map((x) => [x.t, (Array.isArray(x.looks) ? x.looks : []).slice(0, 6).map((l) => (typeof l === 'string' ? l.slice(0, 400) : ''))]));
@@ -151,7 +155,7 @@ export function showPodium(data, mine) {
   const call = (p) => {
     const xs = pod.filter((x) => x.p === p), box = root.querySelector('.pd-call');
     for (const el of root.querySelectorAll(`.pd-col.p${p}, .pd-names li.p${p}`)) el.classList.add('on');
-    if (box) box.innerHTML = `<div style="--mc:${MC[p]}"><small>${PLACE[p]}</small>${xs.map((x) => `<b style="--tc:${tc(x.t)}">${L(x.t)} 隊</b>`).join('<i>・</i>')}`
+    if (box) box.innerHTML = `<div style="--mc:${MC[p]}"><small>${PLACE[p]}</small>${xs.map((x) => `<b style="--tc:${tc(x.t)}">${teamLabel(x.t, tn)}</b>`).join('<i>・</i>')}`
       + `${xs.some((x) => x.t === mine) ? '<em>你的隊</em>' : ''}${p === 1 && data.title ? `<span>稱號「${esc(String(data.title).slice(0, 12))}」</span>` : ''}</div>`;
     if (p === 1) root.classList.add('done');
   };
