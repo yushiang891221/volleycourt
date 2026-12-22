@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import { verifiedPlayer } from '../shared/verify-player.mjs';
 import { MatchHost, HOST_ID } from '../match/host.mjs';
 import { createParties } from '../shared/party.mjs';
-import { createRanked, planFor, rookieFor, mateLevelFor, aiRatingFor, aiLevelFor, botSeats } from '../shared/matchmaker.mjs';
+import { createRanked, planFor, rookieFor, mateLevelFor, aiRatingFor, aiLevelFor, botSeats, easyFoes, lossRunAfter } from '../shared/matchmaker.mjs';
 import { settleRanked } from '../shared/ranked-result.mjs';
 import { ratingsOf, reportMatch, recordPartial, recordMatchFor, canWrite, giveLike, likesOf, cupRpc } from '../shared/ranked-db.mjs';
 import { createCups, NO_SHOW as CUP_WAIT, letter } from '../shared/cup.mjs';   // CUP_WAIT：盃賽比賽房等所有人最多 10 分鐘
@@ -747,6 +747,7 @@ async function rankedResult(code, rk, d, set, late = null, subbed = null, forfei
     const skip = new Set(forfeit ? (d.team?.[forfeit.team] || []).filter(id => id !== forfeit.id).map(id => rk.byId.get(id)).filter(Boolean) : []);   // 2026-12-10 使用者：隊友棄權不是他的錯 → 積分不動   // 分出勝負後才離開的不算中離；斷線由電腦接手的算中離
     const r = await settleRanked({ code, rk, d, present, skip, ratingsOf, reportMatch, botRating: id => rk.botInfo?.get(rk.aiBots?.get(id))?.calc ?? null });   /* 電腦照配對時定的分數算（matchmaker.mjs 的 botSeats），不是 AI 帳號自己天梯上的分數 */ if (!r) return;
     if (r.botChanges?.length) ladder.apply(r.mode, r.botChanges).catch(() => {});   // AI 帳號也加減分
+    L.data.lossRun = lossRunAfter(L.data.lossRun || {}, r.changes, skip); L.save();   // 12-22 新手連輸 3 場配最弱電腦：記連輸幾場（存 lobby.json，重開不會歸零）
     cast(set, null, { k: 'm', t: 'ranked-result', d: { mode: r.mode, saved: r.saved, list: r.list, forfeit: forfeit ? { id: forfeit.id, team: forfeit.team } : undefined }, f: HOST_ID });
     console.log('[積分]', code, r.saved ? '已記錄' : '未寫入', JSON.stringify(r.changes.map(c => [c.before, c.delta])), r.zero?.length ? `斷線但隊伍贏＝0 分 ${r.zero.length} 人` : '');
     for (const c of r.changes) { const v = { rating: c.after, games: r.games(c.player), shields: c.shields, floor: c.floor }; for (const ws of L.sockets()) if (ws.meta.player === c.player && ws.meta.ratings) ws.meta.ratings[r.mode] = { ...v }; const hc = RATING_CACHE.get(c.player); if (hc) hc.ratings[r.mode] = { ...v }; }   // 12-16：記憶裡的積分也跟著更新
@@ -759,6 +760,10 @@ function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ 
   const plan = Object.assign(planFor(match), extra?.plan || {}), code = crypto.randomBytes(10).toString('hex').toUpperCase(), now = Date.now();
   const hAvg = t => match.teams[t].length ? match.teams[t].reduce((s, p) => s + (Number.isFinite(p.rating) ? p.rating : 500), 0) / match.teams[t].length : null;
   const tg = [hAvg(0) ?? hAvg(1) ?? 500, hAvg(1) ?? hAvg(0) ?? 500];
+  // 12-22 新手（1000 分以下）連輸 3 場：對面全是電腦時當作 0 分配（強度最弱、結算也當 0 分），規則在 matchmaker.mjs easyFoes
+  const easy = extra?.cup ? [false, false] : easyFoes(match.teams, p => L.data.lossRun?.[p]);
+  easy.forEach((on, t) => { if (on) tg[1 - t] = 0; });
+  if (easy.some(Boolean)) console.log('[配對] 新手連輸，對面電腦用最弱', match.mode, JSON.stringify(match.teams.map(tm => tm.map(p => [p.name, p.rating, L.data.lossRun?.[p.player] || 0]))));
   // 2026-12-11 使用者：真人的電腦隊友高一階（新手以下／新手→球友、球友→高手、高手→校隊、校隊、企聯同級；表在 matchmaker.mjs 的 AI_MATE_UP），只限對手全是電腦；
   //   對手有真人：電腦隊友跟真人同強度（公平）。取代 12-10 的「1000 分以下＋300」。算分時隊友當作跟真人同分（12-13，以前照隊友實際強度算，贏 +4 輸 -95）
   // 2026-12-12 使用者「隊友都 2000 多分、對手 3000 多分」：實際強度本來就對，但隊友帳號是照真人分數挑的、名單顯示帳號自己的分數 → 隊友改挑接近高一階分數的帳號，名單顯示實際強度

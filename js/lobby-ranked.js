@@ -270,7 +270,8 @@ function aiJoin(sec) {
   const on = match.state === 'searching';
   if (on && !aiOn) { aiOn = true; aiSeed = Math.floor(Math.random() * 1e6); }
   // 2026-12-16 配對改成等 60 秒（6 對 6 有 4 個真人以上 90 秒）才補 AI（server/shared/matchmaker.mjs AI_AFTER）：電腦隊友改成補 AI 前 10 秒才進場，以前 10 秒就進場
-  const go = (mode === '6v6' && members.length >= 4 ? 90 : 60) - 10;
+  //   12-22 等多久看時段（晚上 8～11 點 60 秒、其他時間 25 秒）：照伺服器送的 aiAt，舊伺服器沒送才用 60／90
+  const go = (Number(match.aiAt) || (mode === '6v6' && members.length >= 4 ? 90 : 60)) - 10;
   const room = (mode === '6v6' ? 6 : 2) - Math.max(1, members.length), n = on && sec >= go ? Math.min(room, sec - go + 1) : 0;
   if (on && sec >= go - 5 && aiAsk !== aiSeed && room > 0) { aiAsk = aiSeed; window.VBPartyBridge?.send?.({ k: 'mm-mates', mode, n: room }); }
   if (on && sec >= go - 4 && aiReady !== aiSeed && !gymMode && !slim()) { aiReady = aiSeed; for (let k = 0; k < room; k++) preloadHeadsFor(decodeLook(aiMate(k).look), 'orange'); }   // 先下載好，進場時不用等

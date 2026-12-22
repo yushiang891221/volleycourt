@@ -5,7 +5,8 @@ const { pathToFileURL } = require('node:url');
 
 (async () => {
   const M = await import(pathToFileURL(path.join(__dirname, '..', 'server', 'shared', 'matchmaker.mjs')).href);
-  let t = 0;
+  const T0 = Date.UTC(2026, 11, 22, 13);   // 12-22 等待看時段：下面原本的檢查都在晚上尖峰（台灣 21:00，60 秒）跑
+  let t = T0;
   const mk = () => M.createMatchmaker({ now: () => t });
   const ppl = (tag, n, rating = 1000) => Array.from({ length: n }, (_, i) => ({ player: `${tag}${i}`, name: `${tag}${i}`, rating }));
   const step = (mm, sec) => { const out = []; for (let i = 0; i < sec; i++) { t += 1000; out.push(...mm.tick()); } return out; };
@@ -36,24 +37,24 @@ const { pathToFileURL } = require('node:url');
   assert.deepEqual(M.RANKED_RULES, { to: 15, bestOf: 1 });
 
   // 2026-12-16 使用者「盡量遇到真人，真的等不到才配 AI」：單人 2v2，沒人 → 60 秒後才 AI 補位
-  t = 0; let mm = mk(); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) });
+  t = T0; let mm = mk(); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) });
   assert.equal(step(mm, 59).length, 0);
   let got = step(mm, 1); assert.equal(got.length, 1); assert.deepEqual(humans(got[0]), [1, 0]); assert.deepEqual(got[0].ai, [1, 2]);
 
   // 兩個單人 2v2：60 秒內等第 3、4 個真人；等不到才同一場各在一邊、空位補 AI（不會兩人一隊打電腦）
-  t = 0; mm = mk(); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) }); mm.add({ key: 's2', mode: '2v2', players: ppl('b', 1) });
+  t = T0; mm = mk(); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) }); mm.add({ key: 's2', mode: '2v2', players: ppl('b', 1) });
   assert.equal(step(mm, 59).length, 0);
   got = step(mm, 1); assert.equal(got.length, 1); assert.deepEqual(humans(got[0]), [1, 1]);
   // 四個單人 2v2 → 馬上 2 對 2 全真人
-  t = 0; mm = mk(); for (const k of 'abcd') mm.add({ key: k, mode: '2v2', players: ppl(k, 1) });
+  t = T0; mm = mk(); for (const k of 'abcd') mm.add({ key: k, mode: '2v2', players: ppl(k, 1) });
   got = step(mm, 1); assert.equal(got.length, 1); assert.deepEqual(humans(got[0]), [2, 2]);
 
   // 2v2：組隊 2 人 ＋ 兩個單人 → 2 對 2 全真人
-  t = 0; mm = mk(); mm.add({ key: 'p1', mode: '2v2', players: ppl('p', 2) }); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) }); mm.add({ key: 's2', mode: '2v2', players: ppl('b', 1) });
+  t = T0; mm = mk(); mm.add({ key: 'p1', mode: '2v2', players: ppl('p', 2) }); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) }); mm.add({ key: 's2', mode: '2v2', players: ppl('b', 1) });
   got = step(mm, 1); assert.equal(got.length, 1); assert.deepEqual(humans(got[0]), [2, 2]);
 
   // 6v6：4 人隊 vs 2 人隊＋2 單排 → 湊成 4 對 4（隊伍不拆開）
-  t = 0; mm = mk(); mm.add({ key: 'p4', mode: '6v6', players: ppl('x', 4) }); mm.add({ key: 'p2', mode: '6v6', players: ppl('y', 2) });
+  t = T0; mm = mk(); mm.add({ key: 'p4', mode: '6v6', players: ppl('x', 4) }); mm.add({ key: 'p2', mode: '6v6', players: ppl('y', 2) });
   mm.add({ key: 's1', mode: '6v6', players: ppl('a', 1) }); mm.add({ key: 's2', mode: '6v6', players: ppl('b', 1) });
   assert.equal(step(mm, 59).length, 0, '6v6 60 秒內只開 12 個真人的場');
   got = step(mm, 1); assert.equal(got.length, 1); assert.deepEqual(humans(got[0]), [4, 4]);
@@ -62,40 +63,40 @@ const { pathToFileURL } = require('node:url');
   assert.equal(teamOf('y0'), teamOf('y1'));
 
   // 4 人隊 vs 1 人：差 3 超過 6v6 允許的 2 → 不配；4 人以上 90 秒後 AI 補
-  t = 0; mm = mk(); mm.add({ key: 'p4', mode: '6v6', players: ppl('x', 4) }); mm.add({ key: 's1', mode: '6v6', players: ppl('a', 1), since: 20000 });
+  t = T0; mm = mk(); mm.add({ key: 'p4', mode: '6v6', players: ppl('x', 4) }); mm.add({ key: 's1', mode: '6v6', players: ppl('a', 1), since: T0 + 20000 });
   assert.equal(step(mm, 89).filter(m => m.keys.includes('p4')).length, 0);
   got = step(mm, 1).filter(m => m.keys.includes('p4')); assert.equal(got.length, 1); assert.deepEqual(humans(got[0]), [4, 0]);
 
   // 60 秒前要全真人；60 秒後 2v2 允許差 1
-  t = 0; mm = mk(); mm.add({ key: 'p2', mode: '2v2', players: ppl('x', 2) }); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) });
+  t = T0; mm = mk(); mm.add({ key: 'p2', mode: '2v2', players: ppl('x', 2) }); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) });
   assert.equal(step(mm, 59).length, 0);
   got = step(mm, 1); assert.equal(got.length, 1); assert.deepEqual(humans(got[0]), [2, 1]);
 
   // 分數範圍：前 30 秒差 500 內、30 秒後差 1000 內（都要全真人）、60 秒後差 2000 內
-  const four = (rs) => { t = 0; const m = mk(); rs.forEach((r, i) => m.add({ key: 'k' + i, mode: '2v2', players: ppl('r' + i, 1, r) })); return m; };
+  const four = (rs) => { t = T0; const m = mk(); rs.forEach((r, i) => m.add({ key: 'k' + i, mode: '2v2', players: ppl('r' + i, 1, r) })); return m; };
   mm = four([1000, 1000, 1000, 1400]); assert.equal(step(mm, 1).length, 1, '差 400 馬上配');
   mm = four([1000, 1000, 1000, 1800]); assert.equal(step(mm, 29).length, 0); assert.equal(step(mm, 1).length, 1, '差 800 等 30 秒');
-  t = 0; mm = mk(); mm.add({ key: 'lo', mode: '2v2', players: ppl('l', 1, 1500) }); mm.add({ key: 'hi', mode: '2v2', players: ppl('h', 1, 2900) });
+  t = T0; mm = mk(); mm.add({ key: 'lo', mode: '2v2', players: ppl('l', 1, 1500) }); mm.add({ key: 'hi', mode: '2v2', players: ppl('h', 1, 2900) });
   assert.equal(step(mm, 59).length, 0); got = step(mm, 1); assert.equal(got.length, 1); assert.deepEqual(humans(got[0]), [1, 1], '新手 vs 野場小白差 1400 等 60 秒才一起打');
   // 段位差兩階（菜雞 1000 vs 野場小白 2500）：分數雖在 2000 內也不同房，各自補 AI
-  t = 0; mm = mk(); mm.add({ key: 'lo', mode: '2v2', players: ppl('l', 1, 1000) }); mm.add({ key: 'hi', mode: '2v2', players: ppl('h', 1, 2500) });
+  t = T0; mm = mk(); mm.add({ key: 'lo', mode: '2v2', players: ppl('l', 1, 1000) }); mm.add({ key: 'hi', mode: '2v2', players: ppl('h', 1, 2500) });
   got = step(mm, 60); assert.equal(got.length, 2); assert.ok(got.every(m => m.teams.flat().length === 1), '段位差兩階各自打電腦');
   // 三人：中間的人不會把差兩階的兩邊拉進同一場
-  t = 0; mm = mk(); mm.add({ key: 'a', mode: '2v2', players: ppl('a', 1, 900) }); mm.add({ key: 'b', mode: '2v2', players: ppl('b', 1, 1500) }); mm.add({ key: 'c', mode: '2v2', players: ppl('c', 1, 2100) });
+  t = T0; mm = mk(); mm.add({ key: 'a', mode: '2v2', players: ppl('a', 1, 900) }); mm.add({ key: 'b', mode: '2v2', players: ppl('b', 1, 1500) }); mm.add({ key: 'c', mode: '2v2', players: ppl('c', 1, 2100) });
   got = step(mm, 60); assert.ok(got.every(m => { const ts = m.teams.flat().map(p => M.tierIdx(p.rating)); return Math.max(...ts) - Math.min(...ts) <= 1; }));
-  t = 0; mm = mk(); mm.add({ key: 'lo', mode: '2v2', players: ppl('l', 1, 1000) }); mm.add({ key: 'hi', mode: '2v2', players: ppl('h', 1, 3500) });
+  t = T0; mm = mk(); mm.add({ key: 'lo', mode: '2v2', players: ppl('l', 1, 1000) }); mm.add({ key: 'hi', mode: '2v2', players: ppl('h', 1, 3500) });
   got = step(mm, 60); assert.equal(got.length, 2, '差 2500 各自打電腦');
 
   // 不同模式不會配在一起
-  t = 0; mm = mk(); mm.add({ key: 'a', mode: '2v2', players: ppl('a', 1) }); mm.add({ key: 'b', mode: '6v6', players: ppl('b', 1) });
+  t = T0; mm = mk(); mm.add({ key: 'a', mode: '2v2', players: ppl('a', 1) }); mm.add({ key: 'b', mode: '6v6', players: ppl('b', 1) });
   assert.equal(step(mm, 3).length, 0);
 
   // 直接用 AI 開打：30 秒前無效、30 秒後下一輪就開
-  t = 0; mm = mk(); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) });
+  t = T0; mm = mk(); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) });
   step(mm, 29); assert.equal(mm.aiNow('s1'), false); assert.equal(mm.status('s1').canAI, false); step(mm, 1); assert.equal(mm.status('s1').canAI, true); assert.equal(mm.aiNow('s1'), true); assert.equal(step(mm, 1).length, 1);
 
   // 取消後不會被配到
-  t = 0; mm = mk(); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) }); mm.remove('s1'); mm.add({ key: 's2', mode: '2v2', players: ppl('b', 1) });
+  t = T0; mm = mk(); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) }); mm.remove('s1'); mm.add({ key: 's2', mode: '2v2', players: ppl('b', 1) });
   got = step(mm, 1); assert.equal(got.length, 0);
 
   // 座位表：每邊 n 格、AI 是 null、真人有自己的房間 id 和暱稱、房主是第一隊的人
@@ -108,7 +109,7 @@ const { pathToFileURL } = require('node:url');
   }
 
   // 接大廳：隊長才能開始、狀態每秒送、配到送 mm-found、隊伍變動取消
-  t = 0; const inbox = new Map(), socks = [];
+  t = T0; const inbox = new Map(), socks = [];
   const sock = (id, player, name) => { const ws = { meta: { id, player, name } }; socks.push(ws); inbox.set(player, []); return ws; };
   let party = { id: 'P', mode: '2v2', leader: 'A', players: ['A', 'B'] };
   const R = M.createRanked({ send: (ws, o) => inbox.get(ws.meta.player).push(o), sockets: () => socks, parties: { partyOf: p => party && party.players.includes(p) ? party : null }, now: () => t,
@@ -130,5 +131,38 @@ const { pathToFileURL } = require('node:url');
   assert.equal(['A', 'B', 'C'].filter(p => lastOf(p, 'mm-found').host).length, 1, '只有一個人帶房間流程');
   R.handle(c, { k: 'mm-cancel' }); assert.equal(lastOf('C', 'mm-status').state, 'idle');
   R.stop();
+
+  // 12-22 使用者「可以 其他時間改25秒」＋「晚上 8～11 點維持 60 秒」：台灣時間看時段
+  const TW = (h, m = 0, sec = 0) => Date.UTC(2026, 11, 22, h - 8, m, sec);   // 台灣幾點
+  assert.equal(M.isPeak(TW(19, 59)), false); assert.equal(M.isPeak(TW(20)), true); assert.equal(M.isPeak(TW(22, 59)), true); assert.equal(M.isPeak(TW(23)), false); assert.equal(M.isPeak(TW(9)), false);
+  assert.equal(M.isPeak(Date.UTC(2026, 11, 22, 12, 30)), true, 'UTC 12:30＝台灣 20:30');
+  { // 非尖峰（下午 3 點）：單人 25 秒補 AI、12 秒可以按直接用 AI、前 12 秒只找差 500
+    const OFF = TW(15); t = OFF; mm = mk(); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) });
+    assert.equal(mm.status('s1').aiAt, 25); assert.equal(step(mm, 24).length, 0, '非尖峰 25 秒內不補 AI'); assert.equal(step(mm, 1).length, 1, '非尖峰 25 秒補 AI');
+    t = OFF; mm = mk(); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) });
+    step(mm, 11); assert.equal(mm.aiNow('s1'), false); step(mm, 1); assert.equal(mm.status('s1').canAI, true); assert.equal(mm.aiNow('s1'), true);
+    t = OFF; mm = mk(); [1000, 1000, 1000, 1800].forEach((r, i) => mm.add({ key: 'k' + i, mode: '2v2', players: ppl('r' + i, 1, r) }));
+    assert.equal(step(mm, 11).length, 0); assert.equal(step(mm, 1).length, 1, '非尖峰差 800 等 12 秒');
+    t = OFF; mm = mk(); mm.add({ key: 'p4', mode: '6v6', players: ppl('x', 4) });
+    assert.equal(mm.status('p4').aiAt, 40); assert.equal(step(mm, 39).length, 0); assert.equal(step(mm, 1).length, 1, '非尖峰 6 對 6 四人隊 40 秒');
+    t = TW(21); mm = mk(); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) }); assert.equal(mm.status('s1').aiAt, 60, '尖峰 60 秒');
+    t = TW(19, 59, 50); mm = mk(); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) }); assert.equal(step(mm, 25).length, 1, '19:59 開始排的照非尖峰，跨過 20:00 不改規則');
+  }
+
+  // 12-22 使用者「連輸3場對新手來說的話就可以遇到最爛的AI」＋「新手＝天梯 1000 分以下」
+  {
+    const run = {};
+    const lose = (...ps) => M.lossRunAfter(run, ps.map(player => ({ player, won: false })));
+    lose('n'); lose('n'); assert.deepEqual(M.easyFoes([[{ player: 'n', rating: 800 }], []], p => run[p]), [false, false], '連輸 2 場還沒');
+    lose('n'); assert.deepEqual(M.easyFoes([[{ player: 'n', rating: 800 }], []], p => run[p]), [true, false], '連輸 3 場對面電腦最弱');
+    assert.deepEqual(M.easyFoes([[], [{ player: 'n', rating: 1000 }]], p => run[p]), [false, true], '1000 分剛好也算');
+    assert.deepEqual(M.easyFoes([[{ player: 'n', rating: 1001 }], []], p => run[p]), [false, false], '1000 分以上不算');
+    assert.deepEqual(M.easyFoes([[{ player: 'n', rating: 800 }], [{ player: 'x', rating: 800 }]], p => run[p]), [false, false], '對面有真人照舊');
+    assert.deepEqual(M.easyFoes([[{ player: 'n', rating: 800 }, { player: 'f', rating: 900 }], []], p => run[p]), [false, false], '組隊時隊友沒連輸不算');
+    M.lossRunAfter(run, [{ player: 'n', won: false, zero: true }, { player: 'q', won: false }], new Set(['q'])); assert.equal(run.n, 3, '斷線但隊伍贏不算輸'); assert.equal(run.q, undefined, '隊友棄權不算輸');
+    M.lossRunAfter(run, [{ player: 'n', won: true }]); assert.equal(run.n, undefined, '贏一場就恢復');
+    assert.deepEqual(M.easyFoes([[{ player: 'n', rating: 800 }], []], p => run[p]), [false, false]);
+    assert.ok(M.botSeats(0, false, [100, 5000, 200]).every(x => x.lv < 1.1 && x.calc <= M.BOT_SPREAD), '最弱電腦：強度約 1 級、結算當 0 分附近');
+  }
   console.log('WEB-029 配對規則檢查通過');
 })().catch(e => { console.error(e); process.exit(1); });

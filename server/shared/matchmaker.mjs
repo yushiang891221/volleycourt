@@ -30,6 +30,21 @@ export function aiRatingFor(lv) { return Math.round(interp(Number.isFinite(lv) ?
 //   - 一般（對手、或對面有真人時的隊友）：以那一隊該有的分數 target 為準，照帳號在電腦天梯上的高低散開最多 ±BOT_SPREAD；三個數字一致
 //   - boost（對手全是電腦時，真人的隊友高一階）：顯示和強度是高一階的；結算當作跟真人同分——送的幫手不算進隊伍平均，
 //     以前算進去（3000 分的人配 8000 分的隊友）系統當你一定贏，贏 +4、輸 -95
+// 2026-12-22 使用者（競品分析轉）「連輸3場對新手來說的話就可以遇到最爛的AI」＋選「新手＝天梯 1000 分以下」：
+//   1000 分以下、積分賽連輸 3 場（含以上，2v2／6v6 合算）→ 下一場對面如果全是電腦，電腦用最弱（當作 0 分配：強度 1 級、結算也當 0 分，贏了只加下限）；贏一場就恢復
+//   對面有真人照舊、電腦隊友照舊；組隊時隊上每個真人都要符合（不然高分的帶新手可以打弱電腦）；盃賽不算；畫面不寫原因
+export const EASY_MAX = 1000, EASY_LOSSES = 3;
+export function easyFoes(teams, lossOf) {   // 回 [左隊符合, 右隊符合]：符合的那隊，對面的電腦用最弱
+  return [0, 1].map(t => teams[t].length > 0 && !teams[1 - t].length && teams[t].every(p => (Number.isFinite(p.rating) ? p.rating : 500) <= EASY_MAX && (Number(lossOf(p.player)) || 0) >= EASY_LOSSES));
+}
+export function lossRunAfter(run, changes, skip = new Set()) {   // 打完一場更新連輸次數（run：{ player: 連輸幾場 }，只記 >0 的）
+  for (const c of changes || []) {
+    if (!c || !c.player) continue;
+    if (c.won) delete run[c.player];
+    else if (!c.zero && !skip.has(c.player)) run[c.player] = Math.min(99, (Number(run[c.player]) || 0) + 1);   // zero＝斷線但隊伍贏、skip＝隊友棄權：都不算輸
+  }
+  return run;
+}
 export const BOT_SPREAD = 150;
 export const MATE_MIN_LV = 2;   // 12-19 使用者「隊友最低球友」：真人的電腦隊友至少球友（2 級）
 export function botSeats(target, boost, ladder) {
@@ -43,8 +58,18 @@ export function botSeats(target, boost, ladder) {
 //   前 30 秒只找差 500 內（約同一個牌位，一階約 1000 分）、30 秒後差 1000 內；兩段都只開「全部真人」的場
 //   等滿 AI_AFTER（60 秒）才一次決定：有別的真人（差 2000 內、段位最多差一階）就兩邊分、空位補 AI；一個都沒有才全 AI。不再先補電腦隊友再補電腦對手
 //   以前：5／10／15 秒放寬到 1000／2000／不限，10 秒起可以真人不一樣多，15 秒就全 AI
-export const AI_AFTER = 60, AI_BUTTON = 30;
-const windowFor = s => s < 30 ? 500 : s < AI_AFTER ? 1000 : 2000;   // 分數範圍隨等待時間放寬
+export const AI_AFTER = 60, AI_BUTTON = 30;   // 晚上尖峰時段的數字（下面 WAIT.peak）
+// 2026-12-22 使用者（競品分析轉）「可以 其他時間改25秒」＋選「晚上 8～11 點維持 60 秒」：等真人多久看時段（台灣時間 UTC+8）
+//   尖峰 20:00～23:00 照上面 60 秒；其他時間 25 秒才補 AI，分數放寬、「直接用 AI 開打」、6 對 6 多真人那條照比例縮
+//   用「開始排隊那一刻」的時段算，排到一半跨過 20:00／23:00 不會突然改規則
+export const PEAK_HOURS = [20, 23];
+export const WAIT = {
+  peak: { ai: AI_AFTER, button: AI_BUTTON, narrow: 30, six: 90 },   // narrow：前幾秒只找差 500 內；six：6 對 6 有 4 個真人以上等多久
+  off: { ai: 25, button: 12, narrow: 12, six: 40 },
+};
+export const isPeak = t => { const h = new Date(t + 8 * 3600e3).getUTCHours(); return h >= PEAK_HOURS[0] && h < PEAK_HOURS[1]; };
+export const waitRule = t => isPeak(t) ? WAIT.peak : WAIT.off;
+const windowFor = (s, w) => s < w.narrow ? 500 : s < w.ai ? 1000 : 2000;   // 分數範圍隨等待時間放寬
 // 2026-12-16 使用者「等配對的玩家分差兩個段位的話就不要同房，補 AI」：同一場的隊伍（照隊伍平均分）段位最多差一階，不管等多久
 export const tierIdx = r => { let k = 0; TIERS.forEach((t, i) => { if (r >= t.min) k = i; }); return k; };
 const avg = ps => ps.reduce((n, p) => n + (Number.isFinite(p.rating) ? p.rating : 500), 0) / Math.max(1, ps.length);
@@ -53,7 +78,8 @@ const avg = ps => ps.reduce((n, p) => n + (Number.isFinite(p.rating) ? p.rating 
 export function createMatchmaker({ now = Date.now } = {}) {
   const queue = new Map();
   const waited = e => (now() - e.since) / 1000;
-  const aiAfter = e => e.mode === '6v6' && e.players.length >= 4 ? 90 : AI_AFTER;   // 真人多的隊伍可以多等一點（12-16 30→90）
+  const rule = e => e.rule || waitRule(e.since);
+  const aiAfter = e => e.mode === '6v6' && e.players.length >= 4 ? rule(e).six : rule(e).ai;   // 真人多的隊伍可以多等一點（12-16 30→90；12-22 非尖峰 40）
   const late = e => e.aiNow || waited(e) >= aiAfter(e);   // 等夠了（或按了「直接用 AI 開打」）：可以真人不滿、空位補 AI
 
   function bestSplit(anchor, others) {
@@ -79,21 +105,22 @@ export function createMatchmaker({ now = Date.now } = {}) {
 
   return {
     queue,
-    add(entry) { queue.set(entry.key, { ...entry, since: entry.since ?? now(), aiNow: false }); },
+    add(entry) { const since = entry.since ?? now(); queue.set(entry.key, { ...entry, since, rule: waitRule(since), aiNow: false }); },
     remove(key) { return queue.delete(key); },
     has: key => queue.has(key),
-    aiNow(key) { const e = queue.get(key); if (!e || waited(e) < AI_BUTTON) return false; e.aiNow = true; return true; },
+    aiNow(key) { const e = queue.get(key); if (!e || waited(e) < rule(e).button) return false; e.aiNow = true; return true; },
+    button: key => { const e = queue.get(key); return e ? rule(e).button : waitRule(now()).button; },
     status(key) {
       const e = queue.get(key); if (!e) return null;
-      const s = waited(e);
-      return { seconds: Math.floor(s), canAI: s >= AI_BUTTON, note: s < AI_BUTTON ? `正在找 ${e.players.length} 人隊伍` : '正在找對手' };
+      const s = waited(e), b = rule(e).button;
+      return { seconds: Math.floor(s), canAI: s >= b, aiAt: aiAfter(e), note: s < b ? `正在找 ${e.players.length} 人隊伍` : '正在找對手' };   // aiAt：網頁照這個秒數讓電腦隊友進場（12-22 以前寫死 60／90）
     },
     // 每秒跑一次：回傳這一輪配好的比賽
     tick() {
       const matches = [];
       for (const anchor of [...queue.values()].sort((a, b) => a.since - b.since)) {
         if (!queue.has(anchor.key)) continue;
-        const s = waited(anchor), win = windowFor(s), n = TEAM_SIZE[anchor.mode], r = avg(anchor.players);
+        const s = waited(anchor), win = windowFor(s, rule(anchor)), n = TEAM_SIZE[anchor.mode], r = avg(anchor.players);
         const others = [...queue.values()].filter(e => e !== anchor && e.mode === anchor.mode && Math.abs(avg(e.players) - r) <= win && Math.abs(tierIdx(avg(e.players)) - tierIdx(r)) <= 1).sort((a, b) => a.since - b.since);
         const split = bestSplit(anchor, others);
         if (split) { matches.push(make(anchor.mode, split.A, split.B)); continue; }   // 等夠之前 bestSplit 只會給全真人的場
@@ -145,7 +172,7 @@ export function createRanked({ send, sockets, parties, openRoom, now = Date.now,
     }
     const key = keyOf(p.player);
     if (m.k === 'mm-cancel') { if (key) cancel(key, `${p.name} 取消了配對`); else send(ws, { k: 'mm-status', state: 'idle' }); return true; }
-    if (m.k === 'mm-ai-now') { if (!key || !mm.aiNow(key)) return fail(`等 ${AI_BUTTON} 秒後才能直接用 AI 開打`); return true; }
+    if (m.k === 'mm-ai-now') { if (!key || !mm.aiNow(key)) return fail(`等 ${mm.button(key)} 秒後才能直接用 AI 開打`); return true; }
     return fail('不支援的配對訊息');
   }
 
