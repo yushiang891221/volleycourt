@@ -1458,9 +1458,20 @@ function xhairTick() {
       }
     }
   }
-  const k = best == null ? 1 : clamp(best / 0.9, 0, 1);
-  el.classList.toggle('in', best != null); el.classList.toggle('now', best != null && best < 0.1);
+  const k = best == null ? 1 : clamp(best / 0.9, 0, 1), no = vmNoTouch();
+  el.classList.toggle('in', best != null && !no); el.classList.toggle('now', best != null && best < 0.1 && !no); el.classList.toggle('no', no);
+  const vp = XH.vp || (XH.vp = $('vpad')); if (vp) vp.classList.toggle('no-touch', no);
   el.style.setProperty('--k', k.toFixed(3));
+}
+// 12-22 使用者「如果已經接過球了就顯示一個禁止符號，這樣就不會連擊了」：自己剛碰過、隊友還沒碰（再碰＝連擊）→ 準心／手機接舉扣鍵畫禁止符號
+//   規則照 engine/rules.js：攔網碰的不算、兩人同時碰（last＝null）誰都可以接、一隊只有一個人（1 打 1）不算連擊、球已經過到對面就不畫
+//   加入者、伺服器裁判看同步來的 VM.tc[2]（最後碰的人）、tc[3]（是不是攔網）；舊版主機沒送這兩格就不畫，免得畫錯
+function vmNoTouch() {
+  if (!VM.on || VM.phase !== 'rally' || !VM.c) return false;
+  const me = vmMe(), t = vmTeamOf(me); if (t < 0 || (VM.team[t] || []).length < 2) return false;
+  const T = VM.touch, L = VM.host ? (T && !T.serve && T.team >= 0 ? [T.team, T.n, T.last, T.blk ? 1 : 0] : null) : VM.tc;
+  if (!L || L.length < 4 || L[0] !== t || L[2] !== me || L[3]) return false;
+  const b = VM.ball, p = b && b.m && b.m.position; return !(p && vmL(p.x, p.z)[0] * vmSide(t) < -0.3);
 }
 // 面前的隊友：在你面向方向左右 25° 以內、20 m 以內最近的那位
 function facingPeer(maxAng = 0.44) {
