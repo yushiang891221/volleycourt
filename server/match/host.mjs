@@ -237,6 +237,8 @@ export class MatchHost {
     this.log('ai takeover', JSON.stringify({ id, sc: VM.sc, sets: VM.sets }));
     try { this.onSub?.(id); } catch (e) { this.log('onSub error', e && e.message); }
   }
+  // 12-22 盃賽替補（使用者「局間可換＋斷線先替補」）：這個座位換成替補（座位代號不變）。電腦代打中先記新名字，替補連進來換回時用他的名字、不用等換回冷卻
+  renameSeat(id, name) { const i = this.subInfo.get(id); if (i) i.name = String(name || '球友').slice(0, 24); this.backs?.delete(id); }
   // 2026-12-10 使用者：斷線被電腦代打的人連回來可以拿回自己的位置（這場照常算）。電腦拿掉、真人放回同一個位置，網頁收到 vm／e:'unsub' 把電腦換回真人
   unsubAi(id, fresh = false) {   // fresh：剛打開網頁連回來（12-11 玩家回報重新登入回比賽卻上不了場），不用等換回冷卻
     const g = this.g, VM = g.VM, a = VM.ai.get(id), info = this.subInfo.get(id);

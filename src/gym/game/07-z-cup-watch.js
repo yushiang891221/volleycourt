@@ -68,3 +68,34 @@ function cwGone(code) {
   document.body.append(el); el.querySelector('button').focus();
 }
 if (CUP_WATCH && typeof window !== 'undefined' && /[?&]debug\b/.test(location.search)) window.VBCupWatch = { seat: (k) => cwSit(k), seats: () => cwSeats().map((s) => s[0]), start: () => { if (!CW.on) cwStart(); }, state: () => ({ on: CW.on, sit: walk.sit && { ...walk.sit, it: 0 }, cam: camera.position.toArray().map((v) => +v.toFixed(2)), fov: camera.fov, walkOn: walk.on, rp: RP.on, tp: tpActive(), map: MAPX.kind }) };   // 本機檢查用：沒有房間也能坐上去看位子
+
+// ---------------------------------------------------------------- 12-22 盃賽替補（supabase/071 每隊 6～8 人；使用者「局間可換＋斷線先替補」）
+//   伺服器（server/rt/server.mjs cupBenchSwap）叫我：cup-in＝我是觀眾席的替補，用這個座位代號重新進房上場；cup-bench＝我被換下，改成觀眾；
+//   cup-bl＝替補名單（每隊 [{ k, n 名字, in 在觀眾席 }]），局間休息、暫停的面板用（13-z-set-break.js）
+const CUPB = { bl: null, at: 0, ask: 0, arm: '' };
+function cupSeatMsg(t, d) {
+  if (!d || typeof d !== 'object') return;
+  if (t === 'cup-bl') { if (Array.isArray(d.bl) && d.bl.length === 2) { CUPB.bl = d.bl.map((x) => (Array.isArray(x) ? x.slice(0, 8) : [])); CUPB.at = performance.now(); if (BRK.on) brkUi(); } return; }
+  const room = String(d.room || ''); if (!room || room !== (NET.room || new URLSearchParams(location.search).get('room'))) return;
+  const q = new URLSearchParams(location.search);
+  if (t === 'cup-in' && CUP_WATCH && /^[A-Za-z0-9_-]{2,64}$/.test(String(d.me || ''))) {
+    try { sessionStorage.setItem('vb.ranked', JSON.stringify({ room, mode: d.mode || '6v6', me: d.me, plan: d.plan })); } catch (e) { return; }
+    q.delete('watch'); q.delete('benched'); q.set('me', d.me); q.set('back', '1'); q.set('subin', '1');
+    location.replace(`gym.html?${q}`); return;
+  }
+  if (t === 'cup-bench' && !CUP_WATCH) {
+    q.set('watch', '1'); q.delete('back'); q.delete('host'); q.delete('subin'); q.set('benched', '1');
+    q.set('me', 'wch' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6));
+    location.replace(`gym.html?${q}`);
+  }
+}
+// 局間休息、暫停的面板：要最新的替補名單（5 秒內要過就不再要）
+function cupBenchAsk() { const now = performance.now(); if (NET.on && NET.tx && now - CUPB.ask > 5000) { CUPB.ask = now; NET.tx.publish('cup-bl', {}); } }
+// 「換某某上場」：按兩次才送（第一次變成「再按一次：你下場」）
+function cupBenchPick(k, n) {
+  const key = k + ':' + n;
+  if (CUPB.arm !== key) { CUPB.arm = key; brkUi(); setTimeout(() => { if (CUPB.arm === key) { CUPB.arm = ''; if (BRK.on) brkUi(); } }, 4000); return; }
+  CUPB.arm = ''; brkUi(); if (NET.on && NET.tx) NET.tx.publish('cup-sub', { k, n }); toast('換替補上場中…', 2500);
+}
+// 剛換上場／剛被換下：說一聲（網址 subin／benched，從上面兩個轉過來）
+if (typeof location !== 'undefined') { try { const q = new URLSearchParams(location.search); if (q.get('subin') === '1' || q.get('benched') === '1') setTimeout(() => { if (typeof toast === 'function') toast(q.get('subin') === '1' ? '換你上場' : '你換下場了', 3000); }, 2500); } catch (e) { /* ignore */ } }
