@@ -22,22 +22,22 @@ function fanCrowdMat() {
   };
   m.customProgramCacheKey = () => 'fanCrowd'; return m;
 }
-function fanCrowd(hd, winter) {
+function fanCrowd(hd, winter, spots = null, seg = MAP_LITE ? 3 : 4, pants = false) {   // spots：自己給座位（大型體育館前幾排）[x, 地板 y, z, 面向, 第一排]；沒給＝沙灘／雪地看台
   const NV = 8, arms = [0, 0, 0, 0, 0, 5, 3, 4], wt = [0.15, 0.15, 0.14, 0.14, 0.12, 0.15, 0.1, 0.05], r = rnd32(131), seats = Array.from({ length: NV }, () => []), pick = (a) => a[Math.floor(r() * a.length)];
   // 12-22 寫實：衣服顏色收斂一點（深藍、炭灰、酒紅、墨綠、米白、駝色為主，少數亮色），帽子每個人自己的顏色
   const TOP = winter ? ['#2B3550', '#1F2430', '#3B3F46', '#6B2430', '#2E4A3A', '#D9D2C4', '#8A6A4A', '#4A5468', '#B23A3A', '#1E5A8C', '#E8E3D8', '#5E4636', '#C9A24A', '#7A8088'] : ['#C9532F', '#2C9C90', '#DEDBD3', '#B4B9C2', '#2B3550', '#15181F', '#D9AC45', '#6C7688', '#8A3C3C', '#3D5684', '#F7F3EA', '#EE6A4A', '#1FA597', '#E88FA2'];
   const HAT = ['#2B3550', '#8C2F3A', '#D9D2C4', '#3B3F46', '#2E5E4E', '#B5162B', '#C9A24A', '#1F2430', '#6E7E8E', '#E8E3D8'];
-  const LOW = winter ? SNOW_LOW : ['#1D2433', '#2A2E38', '#4A5268', '#2B3B5E', '#E9DFC8', '#4C7FA8'];
-  for (let s = 0; s < 6; s++) for (let i = 0; i < FAN_N; i++) {
+  const LOW = winter || pants ? SNOW_LOW : ['#1D2433', '#2A2E38', '#4A5268', '#2B3B5E', '#E9DFC8', '#4C7FA8'];
+  if (!spots) { spots = []; for (let s = 0; s < 6; s++) for (let i = 0; i < FAN_N; i++) { const x = (FAN_N / 2 - i - 0.5) * FAN_W; spots.push([x, s * 0.45 + 0.46, hd + 1.2 + s * 0.85 + 0.17, -x * 0.012, s === 0]); } }
+  for (const [x, y, z, ry, front] of spots) {
     if (r() > 0.86) continue;   // 有些位子空著
-    const x = (FAN_N / 2 - i - 0.5) * FAN_W, y = s * 0.45 + 0.46, z = hd + 1.2 + s * 0.85;
     let v = 0; for (let q = r(); v < NV - 1 && (q -= wt[v]) > 0;) v++;   // 七成手放腿上、一成五拍手、一成舉一手、半成舉兩手
-    seats[v].push({ m: mapM4(x + (r() - 0.5) * 0.05, y, z + 0.17, -x * 0.012 + (r() - 0.5) * 0.2, 0, 0, 0.93 + r() * 0.12), c: [pick(FAN_SKIN), pick(FAN_HAIR), pick(TOP), pick(LOW), pick(HAT)], front: s === 0 });
+    seats[v].push({ m: mapM4(x + (r() - 0.5) * 0.05, y, z, ry + (r() - 0.5) * 0.2, 0, 0, 0.93 + r() * 0.12), c: [pick(FAN_SKIN), pick(FAN_HAIR), pick(TOP), pick(LOW), pick(HAT)], front });
   }
   const mat = fanCrowdMat(), out = [];
   seats.forEach((list, v) => {
     if (!list.length) return;
-    const parts = []; fanPerson(parts, new THREE.Matrix4(), { r: rnd32(140 + v * 7), s: 1, sit: true, seg: MAP_LITE ? 3 : 4, crowd: true, fem: v % 2 === 1, arm: arms[v], winter, skin: '#FE0001', hair: '#FE0002', top: '#FE0003', low: '#FE0004', hat: '#FE0005', parts: FAN_PARTS });
+    const parts = []; fanPerson(parts, new THREE.Matrix4(), { r: rnd32(140 + v * 7), s: 1, sit: true, seg, crowd: true, pants, fem: v % 2 === 1, arm: arms[v], winter, skin: '#FE0001', hair: '#FE0002', top: '#FE0003', low: '#FE0004', hat: '#FE0005', parts: FAN_PARTS });
     const geo = mergeGeometries(parts, false), n = list.length, cols = [0, 1, 2, 3, 4].map(() => new Float32Array(n * 3)), c = new THREE.Color();
     const im = new THREE.InstancedMesh(geo, mat, n);
     list.forEach((p, i) => { im.setMatrixAt(i, p.m); p.c.forEach((h, k) => { c.set(h); cols[k].set([c.r, c.g, c.b], i * 3); }); });
@@ -45,7 +45,7 @@ function fanCrowd(hd, winter) {
     im.castShadow = !MAP_LITE; im.receiveShadow = true; im.raycast = () => {}; im.userData.fans = true; im.computeBoundingSphere(); out.push(im);
   });
   { const front = seats.flat().filter((p) => p.front); if (front.length) {   // 第一排的小腿＋鞋子（大家姿勢一樣，一件畫完）
-    const parts = []; fanPerson(parts, new THREE.Matrix4(), { r: rnd32(139), s: 1, sit: true, seg: MAP_LITE ? 3 : 4, crowd: true, only: 'shin', winter, skin: '#FE0001', hair: '#FE0002', top: '#FE0003', low: '#FE0004', hat: '#FE0005', parts: FAN_PARTS });
+    const parts = []; fanPerson(parts, new THREE.Matrix4(), { r: rnd32(139), s: 1, sit: true, seg, crowd: true, pants, only: 'shin', winter, skin: '#FE0001', hair: '#FE0002', top: '#FE0003', low: '#FE0004', hat: '#FE0005', parts: FAN_PARTS });
     const geo = mergeGeometries(parts, false), n = front.length, cols = [0, 1, 2, 3, 4].map(() => new Float32Array(n * 3)), c = new THREE.Color(), im = new THREE.InstancedMesh(geo, mat, n);
     front.forEach((p, i) => { im.setMatrixAt(i, p.m); p.c.forEach((h, k) => { c.set(h); cols[k].set([c.r, c.g, c.b], i * 3); }); });
     ['iSkin', 'iHair', 'iTop', 'iLow', 'iHat'].forEach((a, k) => geo.setAttribute(a, new THREE.InstancedBufferAttribute(cols[k], 3)));
@@ -64,7 +64,7 @@ function fanPerson(list, m, o) {
   const r = o.r, pick = (a) => a[Math.floor(r() * a.length)], seg = o.seg || (MAP_LITE ? 5 : 7), up = new THREE.Vector3(0, 1, 0);
   const W = o.winter || o.santa, SANTA = '#C21F2B';   // 雪地（03-z-map-snow.js）：長褲長袖、靴子、手套、毛帽、圍巾；o.santa＝聖誕老公公（紅衣、白鬍子、紅帽子、黑皮帶）
   const skin = o.santa ? '#F0C7A2' : o.skin || pick(FAN_SKIN), hair = o.santa ? '#F4F1EC' : o.hair || pick(FAN_HAIR), top = o.santa ? SANTA : o.top || pick(W ? SNOW_TOP : FAN_TOP), low = o.santa ? SANTA : o.low || pick(W ? SNOW_LOW : FAN_LOW), fem = o.santa ? false : o.fem ?? r() < 0.48, hat = r();
-  const leg = W ? low : skin, arm = W ? top : skin, boot = o.santa ? '#1C1614' : W ? pick(['#3A2A22', '#1F2430', '#6B4A32', '#E9E4DA']) : null;
+  const leg = W || o.pants ? low : skin, arm = W ? top : skin, boot = o.santa ? '#1C1614' : W ? pick(['#3A2A22', '#1F2430', '#6B4A32', '#E9E4DA']) : null;
   const M = m.clone().multiply(new THREE.Matrix4().makeScale(o.s, o.s, o.s)), hip = o.sit ? 0.47 : o.squat ? 0.34 : 0.9;
   const add = (g, col) => { const q = mapCol(g, col, M); if (o.parts) q.setAttribute('aPart', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count).fill(o.parts[col] || 0), 1)); list.push(q); };   // o.parts：看台觀眾（一種姿勢很多人）哪些顏色之後每個人自己換
   const limb = (a, b, rad) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), len = d.length(), g = new THREE.CapsuleGeometry(rad, len, 1, seg); return g.applyMatrix4(new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(up, d.normalize()), new THREE.Vector3(1, 1, 1))); };
@@ -76,7 +76,7 @@ function fanPerson(list, m, o) {
     if (o.only !== 'shin') add(limb(h, k, W ? 0.07 : 0.062), leg);
     if (!o.crowd || o.only === 'shin') add(limb(k, f, W ? 0.056 : 0.047), leg), add(ball(f[0], f[1] - 0.035, f[2] - 0.05, W ? 0.062 : 0.05, W ? 0.06 : 0.035, W ? 0.125 : 0.115, seg, 4), boot || (r() < 0.6 ? '#F4EFE6' : skin));
     if (W && !o.crowd) add(limb([f[0], f[1] - 0.02, f[2]], [f[0], f[1] + 0.13, f[2]], 0.062), boot);   // 靴筒
-    const t = fem && !o.squat ? 0.42 : 0.6; if (!(o.crowd && (W || o.only === 'shin'))) add(limb(h, [h[0] + (k[0] - h[0]) * t, h[1] + (k[1] - h[1]) * t, h[2] + (k[2] - h[2]) * t], 0.084), low);
+    const t = fem && !o.squat ? 0.42 : 0.6; if (!(o.crowd && (W || o.pants || o.only === 'shin'))) add(limb(h, [h[0] + (k[0] - h[0]) * t, h[1] + (k[1] - h[1]) * t, h[2] + (k[2] - h[2]) * t], 0.084), low);
   }
   if (o.only === 'shin') return;
   const lean = o.squat ? -0.2 : 0, cy = hip + 0.43, cz = lean, sh = fem ? 0.165 : 0.195;
@@ -96,7 +96,7 @@ function fanPerson(list, m, o) {
     add(new THREE.TorusGeometry(0.112, 0.03, 5, seg + 5).rotateX(Math.PI / 2).translate(0, hy + 0.07, hz), '#F4F1EC');
     const c = new THREE.ConeGeometry(0.11, 0.3, seg + 2); c.translate(0, 0.15, 0); c.rotateX(0.9); add(c.translate(0, hy + 0.08, hz + 0.02), SANTA); add(ball(0, hy + 0.08 + 0.3 * Math.cos(0.9), hz + 0.02 + 0.3 * Math.sin(0.9), 0.04, 0.04, 0.04), '#F4F1EC');
   } else if (W) { if (hat < 0.75) { const c = o.hat || pick(['#C21F2B', '#1E7A46', '#F4F1EC', '#27406F', '#E6B33A']); add(new THREE.SphereGeometry(1, seg + 2, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.122, 0.13, 0.13).translate(0, hy + 0.02, hz + 0.008), c); add(ball(0, hy + 0.16, hz + 0.01, 0.04, 0.04, 0.04), '#F4F1EC'); } }   // 毛帽＋毛球
-  else if (hat < 0.2) { add(new THREE.CylinderGeometry(0.21, 0.22, 0.012, seg + 5).translate(0, hy + 0.07, hz), '#E3C58B'); add(new THREE.CylinderGeometry(0.095, 0.122, 0.1, seg + 3).translate(0, hy + 0.12, hz), '#E3C58B'); }
+  else if (hat < 0.2 && !o.pants) { add(new THREE.CylinderGeometry(0.21, 0.22, 0.012, seg + 5).translate(0, hy + 0.07, hz), '#E3C58B'); add(new THREE.CylinderGeometry(0.095, 0.122, 0.1, seg + 3).translate(0, hy + 0.12, hz), '#E3C58B'); }
   else if (hat < 0.4) { const c = pick(['#EE6A4A', '#1FA597', '#F7F3EA', '#27406F']); const g = new THREE.SphereGeometry(1, seg + 2, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.121, 0.115, 0.131); add(g.translate(0, hy + 0.03, hz + 0.008), c); add(new THREE.CylinderGeometry(0.1, 0.1, 0.012, seg + 3).scale(0.95, 1, 0.8).translate(0, hy + 0.045, hz - 0.14), c); }
   // 手：垂著；o.arm 2＝右手遮太陽看球；蹲著的人手伸向前面的沙堡
   for (const s of [-1, 1]) {
