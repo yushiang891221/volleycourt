@@ -3,7 +3,7 @@
 const EVERY = 120000;   // 12-07 省資料庫流量：60 → 120 秒（資料庫隔 150 秒內都算連續上線，時數不會少）
 // 12-22 再省（使用者「1要做」）：資料庫執行過 supabase/073（隔 210 秒內都算連續）時心跳會帶 w，才改成每 3 分鐘；
 //   073 還沒執行就照舊每 2 分鐘，不然每次都隔超過 150 秒、遊玩時數完全不會加。一天約少 3,000 次 heartbeat。
-const EVERY_LONG = 180000, TICK = 30000;
+const EVERY_LONG = 180000, TICK = 15000;   // 每 15 秒看一次：實際間隔 175～190 秒，加網路延遲也不會超過 210
 const W = 'vb.beat.w';
 const every = () => { try { return Number(sessionStorage.getItem(W)) >= 200 ? EVERY_LONG : EVERY; } catch { return EVERY; } };
 let timer = null, busy = false, lastAt = 0;
@@ -39,7 +39,7 @@ async function ping() {
 }
 export function startOnlineTime() {
   if (timer) return;
-  ping(); timer = setInterval(() => { if (Date.now() - lastAt >= every() - 5000) ping(); }, TICK);   // 每 30 秒看一次時間到了沒（只在本機看，不連線）
+  ping(); timer = setInterval(() => { if (Date.now() - lastAt >= every() - 5000) ping(); }, TICK);   // 每 15 秒看一次時間到了沒（只在本機看，不連線）
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ping(); });
 }
 export function formatOnline(sec) { const h = (Number(sec) || 0) / 3600; return h < 10 ? h.toFixed(1) : String(Math.floor(h)); }
