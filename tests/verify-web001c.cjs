@@ -33,8 +33,8 @@ await check('inline scripts and shared scripts compile',()=>{
 await check('migration, defaults, validation, persistence and nickname alias',()=>{
  const storage=new Map([['vb.quality','low'],['vb.fov','90'],['vb.sfx','0'],['vb.mp.name','測試球友']]);const {p,events}=settings(storage);
  assert.equal(p.values.quality,'low');assert.equal(p.values.fov,85);assert(p.values.mute);assert.equal(p.values.sensitivity,1);
- p.update({assist:false,volume:37,sensitivity:2,nickname:' 新名字 '});assert.equal(events.length,1);assert.equal(storage.get('vb.mp.name'),'新名字');
- const again=settings(storage).p;assert.equal(again.values.volume,37);assert.equal(again.values.assist,false);assert.equal(again.values.sensitivity,2);
+ p.update({assist:0,volume:37,sensitivity:2,nickname:' 新名字 '});assert.equal(events.length,1);assert.equal(storage.get('vb.mp.name'),'新名字');
+ const again=settings(storage).p;assert.equal(again.values.volume,37);assert.equal(again.values.assist,0);assert.equal(again.values.sensitivity,2);
  again.update({fov:900,volume:-5});assert.equal(again.values.fov,85);assert.equal(again.values.volume,0);
  assert(p.nicknameError('一'));assert(p.nicknameError('ab\n'));assert.equal(p.nicknameError('😀😀'),'');
  for(const raw of ['true','3','[]','null','oops'])assert.equal(settings(new Map([['vb.settings',raw]])).p.values.fov,85);
