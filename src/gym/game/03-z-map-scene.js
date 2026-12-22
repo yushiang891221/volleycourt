@@ -820,7 +820,7 @@ function mapArchGeo() {
   }
   return g;
 }
-const MAP_KARST = [[-278, -42, 120, 34, 1.3], [-288, 2, 150, 40, 2.9], [-272, 42, 110, 32, 4.1], [-318, -62, 95, 30, 5.7], [-322, 32, 130, 38, 7.2], [-260, -78, 72, 22, 8.4], [-342, -12, 140, 45, 9.6]];   // 沙灘盡頭（-x）一整座石灰岩大山（12-11 使用者照片：山壁要這麼大）：x、z、高、粗、亂數；離球場 250 m 以上（照片：遠遠的沙灘盡頭）
+const MAP_KARST = [[-278, -42, 120, 34, 1.3], [-288, 2, 150, 40, 2.9], [-272, 42, 110, 32, 4.1], [-318, -62, 95, 30, 5.7], [-322, 32, 130, 38, 7.2], [-260, -78, 72, 22, 8.4], [-342, -12, 140, 45, 9.6]];   // 沙灘盡頭（-x）一整座石灰岩（mapBuildCliffs 轉到海那一側）大山（12-11 使用者照片：山壁要這麼大）：x、z、高、粗、亂數；離球場 250 m 以上（照片：遠遠的沙灘盡頭）
 // 岩石材質：用世界座標的立體雜訊推出細碎凹凸（打光有一點一點的陰影）、顏色深淺不均，遠看才像真的石頭
 function mapRockMat() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, envMapIntensity: 0.5 });
@@ -872,6 +872,9 @@ function mapBuildCliffs() {
   for (const [x, z, H, R, sd] of MAP_KARST) { const g = mapKarstGeo(H, R, sd); g.applyMatrix4(mapM4(x, MAP_SEA_Y, z, sd)); karst.push(mapRockPaint(g, 'karst', 16)); }   // 先放到位置再上色（樹林高度照世界座標的雜訊）
   const arch = mapRockPaint(mapArchGeo(), 'arch'); arch.applyMatrix4(mapM4(-118, MAP_SEA_Y, -50, Math.atan2(0.92, 0.4))); archs.push(arch);   // 大山山腳前的海上，開口對著球場
   { const g = mapRockPaint(mapKarstGeo(12, 9, 8.8), 'arch'); g.scale(1.6, 1, 1); g.applyMatrix4(mapM4(-132, MAP_SEA_Y, -60, 0.9)); archs.push(g); }   // 拱門旁連著的矮岩台
+  // 12-22 使用者「沙灘不是有一個島加洞穴是背景嗎 把它移到不會影響某一方打球視線的角度」：以前在球場 -x 端線正後方（一邊的人看球時背景是整座山）
+  //   → 整組（石灰岩山、拱門、岩台、上面的樹叢）繞球場中心轉 90 度，搬到海那一側（z 負）正對球網：兩邊打球都是側面才看得到
+  for (const g of [...karst, ...archs]) g.rotateY(-Math.PI / 2);
   const m = new THREE.Mesh(mergeGeometries([...karst, ...archs], false), mapRockMat()); m.receiveShadow = true; m.raycast = () => {};
   return [m, mapBushesOn(karst, MAP_LITE ? 1300 : 2200, [2.6, 7.5], ['#2E6A26', '#3B7C2E', '#4B8E36', '#285A24', '#5A9A3A'], 91, 0), mapBushesOn(archs, MAP_LITE ? 150 : 300, [0.35, 0.9], ['#6E7E3E', '#7F8A46', '#5E6E34', '#8F8F52'], 92, 0)]   // 每顆 20 面（遠看就是一團）;
 }
