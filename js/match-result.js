@@ -309,7 +309,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
 //   12-22 使用者「每個模式都可以按但是一天只能對一個人按一次」「對同一個人只能按一次」：同一個人一天一次。
 //   等伺服器回 like-ok 才亮「已讚」；回 like-ok 帶 no＝沒算（today 今天讚過了、login 有人沒登入），只回給按的人
 let likes = null;
-const LIKE_ALL = false;   // 12-22 使用者「讚是每個模式都可以按」：資料庫和台北伺服器換好才改成 true（先開的話，自訂房間按了沒人記）
+const LIKE_ALL = true;   // 12-22 使用者「讚是每個模式都可以按」：12-23 00:05 資料庫 074 和台北 b4e9122 都換好了才打開
 function toast(text) { const n = document.createElement('div'); n.className = 'mr-liked'; n.textContent = text; document.body.append(n); setTimeout(() => n.remove(), 3200); }
 function likeMark(id, text = '已讚') {
   if (!likes) return;
@@ -319,7 +319,7 @@ function likeOff(id, off) { for (const b of likes?.d.querySelectorAll('[data-lid
 function likeSend(id) {
   if (!window.VBLike(id)) return toast('連線中斷，沒辦法點讚');
   const L = likes; L.sent.add(id); likeOff(id, true);
-  L.wait.set(id, setTimeout(() => { L.wait.delete(id); L.sent.delete(id); if (likes === L) { likeOff(id, false); toast('點讚沒有送出，請再試一次'); } }, 6000));
+  L.wait.set(id, setTimeout(() => { L.wait.delete(id); L.sent.delete(id); if (likes === L) { likeOff(id, false); toast('點讚沒有送出，對方可能已經離開房間'); } }, 6000));
 }
 function likeDone(id) { clearTimeout(likes.wait.get(id)); likes.wait.delete(id); }
 export function setLiked(x) {
