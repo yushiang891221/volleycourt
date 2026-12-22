@@ -22537,10 +22537,11 @@ function ambMusic(kind, o = {}) {
     ambSong(list[Math.floor(fxRandom() * list.length)]).then((u) => { if (!el.dataset.dead) el.src = u; });
     el.loop = !!o.loop || (kind === 'dj' && !ambSnow() && !!ambPhonesTrack(kind));   /* 紫 43 秒、綠 67 秒：播到尾巴就接回開頭（12-22：以前寫成沒定義的 ph，比賽 DJ 一播就出錯、整個沒聲音） */ el.preload = 'auto';
     const src = ac.createMediaElementSource(el); src.connect(g).connect(AMB.mus); g.gain.value = 0;
-    let dead = false;
-    const go = () => { if (dead) return; if (o.from && isFinite(el.duration)) el.currentTime = el.duration * o.from * fxRandom(); el.play().then(() => { const t = ac.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + (o.fade || 0.5)); }).catch(() => {}); };
+    let dead = false, want = gain, on = false;
+    const go = () => { if (dead) return; if (o.from && isFinite(el.duration)) el.currentTime = el.duration * o.from * fxRandom(); el.play().then(() => { on = true; const t = ac.currentTime; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(want, t + (o.fade || 0.5)); }).catch(() => {}); };
     const timer = setTimeout(() => { if (el.readyState >= 1) go(); else el.addEventListener('loadedmetadata', go, { once: true }); }, (o.at || 0) * 1000);
-    return { stop(fade = 0.6) { dead = true; el.dataset.dead = '1'; clearTimeout(timer); const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); setTimeout(() => { el.pause(); el.removeAttribute('src'); el.load(); try { src.disconnect(); } catch (e) { /* 已拔掉 */ } }, fade * 1000 + 100); } };
+    return { vol(v, fade = 0.8, at = 0) { want = v; if (!on || dead) return; const t = ac.currentTime, v0 = g.gain.value; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v0, t); if (at) g.gain.setValueAtTime(v0, t + at); g.gain.linearRampToValueAtTime(v, t + at + fade); },
+      stop(fade = 0.6) { dead = true; el.dataset.dead = '1'; clearTimeout(timer); const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); setTimeout(() => { el.pause(); el.removeAttribute('src'); el.load(); try { src.disconnect(); } catch (e) { /* 已拔掉 */ } }, fade * 1000 + 100); } };
   } catch (e) { return null; }
 }
 // 要用某段聲音：已經做好就回傳，沒有就開始做（一次只做一段，不要一進場就卡）
@@ -22560,6 +22561,9 @@ function ambPlay(name, o = {}) {
   s.connect(g).connect(o.mus ? AMB.mus : AMB.out); s.start(at);
   return { s, g, stop(fade = 0.4) { const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); try { s.stop(t + fade + 0.05); } catch (e) { /* 還沒開始 */ } } };
 }
+// 12-22 使用者「比賽中的音樂就都是小小聲 最小聲在放那種」「落地就可以稍微調大」：整場比賽一直放（以前只有得分後放 10 秒），
+//   打球時 AMB_DJ_LO、落地後 1 秒慢慢調到 AMB_DJ_HI，下一球發球哨（或時間到）再慢慢降回去
+const AMB_DJ_LO = 0.1, AMB_DJ_HI = 0.3;
 function ambStopDj(fade = 0.5) { if (AMB.dj) { AMB.dj.stop(fade); AMB.dj = null; } }
 function ambClapStop() { clearInterval(AMB.clapT); AMB.clapT = 0; }
 // 賽末點全場拍手：「啪、啪、啪啪啪」每 2 秒一輪，發球哨一響就停
@@ -22579,8 +22583,9 @@ function ambTick() {
   AMB.match = match;
   if (prac && !AMB.lofi) AMB.lofi = ambMusic('lofi', { loop: true, fade: 3, gain: 0.5 });
   else if (!prac && AMB.lofi) { AMB.lofi.stop(1.2); AMB.lofi = null; }
-  if (!match) { if (AMB.dj) ambStopDj(0.8); if (AMB.clapT) ambClapStop(); AMB.rally = 0; }
-  else if (AMB.dj && performance.now() > AMB.djEnd) ambStopDj(1.2);
+  if (!match) { if (AMB.dj) ambStopDj(0.8); if (AMB.clapT) ambClapStop(); AMB.rally = 0; AMB.djEnd = 0; AMB.djFail = false; }
+  else if (!AMB.dj && !AMB.djFail) AMB.djFail = !(AMB.dj = ambMusic('dj', { loop: true, fade: 2.5, from: 0.6, gain: AMB_DJ_LO }));   // 比賽一開始就小小聲一直放（同一個播放器，不是每分重開）
+  else if (AMB.djEnd && performance.now() > AMB.djEnd) { AMB.dj.vol(AMB_DJ_LO, 2); AMB.djEnd = 0; }
 }
 // 碰到球（sfx 每一下碰球都會叫）：算回合長度；扣球被接起來＝「哇！」；長回合＝「喔～」
 function ambTouch(kind, q) {
@@ -22603,7 +22608,7 @@ function ambScoreState() {
 // 比賽事件（伺服器的比賽核心裡是空殼）：'serve'＝發球哨、'point'＝得分（win, why, by, kind；by＝null 是對手失誤送分）
 function vbAudioEvent(type, win, why, by, kind) {
   try {
-    if (type === 'serve') { ambStopDj(0.6); ambClapStop(); AMB.rally = 0; AMB.oohN = 0; AMB.lastSpk = 0; return; }
+    if (type === 'serve') { AMB.dj?.vol(AMB_DJ_LO, 1.2); AMB.djEnd = 0; ambClapStop(); AMB.rally = 0; AMB.oohN = 0; AMB.lastSpk = 0; return; }
     if (type !== 'point') return;
     const S = ambScoreState();
     // 哨音：一般得分短哨、局末長哨、比賽結束兩聲長哨
@@ -22615,11 +22620,11 @@ function vbAudioEvent(type, win, why, by, kind) {
     else { ambPlay('applause', { at: 0.25, gain: big ? 0.6 : 0.4 }); }
     ambPlay('beep', { at: 0.6, gain: 0.4 });
     if (S.swap && AMB.swapSet !== VM.setNo) { AMB.swapSet = VM.setNo; ambPlay('horn', { at: 1.2, gain: 0.6 }); }
-    ambStopDj(0.3); ambClapStop();
+    ambClapStop();
     const now = performance.now();
-    if (S.over) { AMB.dj = ambMusic('dj', { at: 1.8, fade: 0.8, from: 0.5, gain: 0.52 }); AMB.djEnd = now + 16000; }
-    else if (S.sp || S.deuce) { ambPlay('boom', { at: 0.9, gain: 0.75 }); AMB.dj = ambMusic('dj', { at: 1.3, fade: 0.6, from: 0.5, gain: 0.42 }); AMB.djEnd = now + 25000; ambClapStart(1.6); }
-    else { AMB.dj = ambMusic('dj', { at: 1.2, fade: 0.5, from: 0.6, gain: 0.42 }); AMB.djEnd = now + (S.won ? 24000 : 10000); }
+    if (S.over) { AMB.dj?.vol(AMB_DJ_HI + 0.08, 1, 1.6); AMB.djEnd = now + 16000; }
+    else if (S.sp || S.deuce) { ambPlay('boom', { at: 0.9, gain: 0.75 }); AMB.dj?.vol(AMB_DJ_HI, 0.8, 1.1); AMB.djEnd = now + 25000; ambClapStart(1.6); }
+    else { AMB.dj?.vol(AMB_DJ_HI, 0.8, 1.0); AMB.djEnd = now + (S.won ? 24000 : 10000); }
   } catch (e) { console.warn('[氣氛音效]', e); }
 }
 // ---------------------------------------------------------------- 第一人稱看到自己真正的身體（12-17）

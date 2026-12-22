@@ -59,6 +59,8 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   console.log('PASS 雪地冬裝：雪靴、聖誕帽（袖型、褲子照自己的）');
   // 12-22 雪地放聖誕歌（傳統曲自己編曲合成）：練習、死球 DJ 都換；練習中換地圖歌也換；DJ 不能再用沒定義的 ph（12-07～12-22 比賽 DJ 整個沒聲音）
   const amb = read('src/gym/game/11-z-ambience.js');
+  assert.match(amb, /const AMB_DJ_LO = 0\.1, AMB_DJ_HI = 0\.3;/, '比賽中整場小聲、落地調大（12-22）');
+  assert.match(amb, /AMB\.dj\?\.vol\(AMB_DJ_LO, 1\.2\)/, '發球哨音樂降回小聲');
   assert.match(amb, /AMB_SNOW = \{ dj: \['assets\/bgm\/snow-rock-dj\.mp3'\] \}/, '雪地得分後放聖誕歌（練習不會進雪地，照舊）');
   assert.match(amb, /function ambMusicList\(kind\) \{ if \(ambSnow\(\) && AMB_SNOW\[kind\]\) return AMB_SNOW\[kind\];/, '雪地優先放聖誕歌');
   assert.doesNotMatch(amb, /&& !!ph\)/, 'DJ 不能用沒定義的 ph');
