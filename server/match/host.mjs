@@ -92,6 +92,7 @@ export class MatchHost {
     if (dt > 1 && this.frameAcks) { const gap = dt * 1000 - TICK; for (const [id, at] of this.frameAcks) this.frameAcks.set(id, at + gap); for (const [id, at] of this.missAt || []) this.missAt.set(id, at + gap); }
     dt = Math.min(0.05, Math.max(0, dt));
     if (this.frameAcks && this.g.VM.on && this.g.VM.phase !== 'over') {
+      for (const id of this.frameAcks.keys()) if (this.subbed.has(id)) this.frameAcks.delete(id);   // 12-22 已經電腦代打的人不算（不然會被當成「全部斷線」而暫停）
       let missing = [...this.frameAcks].filter(([, at]) => now - at > 3000).map(([id]) => id);
       for (const id of this.missAt.keys()) if (!missing.includes(id)) this.missAt.delete(id);   // 回來了：重新計時
       for (const id of missing) if (!this.missAt.has(id)) this.missAt.set(id, now - 3000);

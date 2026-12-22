@@ -13628,7 +13628,7 @@ function cupGoMsg(d) {
     return;
   }
   CUPGO.done = true; cupGoBtn(false);
-  if (d && d.ff) { const why = CUPGO.ff = `${String(d.ff).slice(0, 12)} 隊一個都沒來，馬上判棄賽`; NET.cupWaitTxt = why; netStatus(why, 'warn'); toast(why, 5000); return; }
+  if (d && d.ff) { const why = CUPGO.ff = `${d.ffn ? String(d.ffn).slice(0, 26) : String(d.ff).slice(0, 12) + ' 隊'}一個都沒來，馬上判棄賽`;   /* ffn：隊名（12-22 球隊賽），舊伺服器只有代號 */ NET.cupWaitTxt = why; netStatus(why, 'warn'); toast(why, 5000); return; }
   NET.cupGo = 1;
   toast('主辦說不等了：沒到的位子電腦補，馬上選位', 4000);
 }
