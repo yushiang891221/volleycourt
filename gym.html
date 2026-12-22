@@ -5862,7 +5862,8 @@ function mapAmbTick(now) {
 // 配置：看台在 +z（跟沙灘同一個位置：觀賽視角、電腦走位範圍都不用改）；-z 那邊是聖誕村（大聖誕樹、兩間木屋、雪橇＋麋鹿＋聖誕老公公）；
 //   兩邊端線後面各一間木屋、雪人、小聖誕樹（從自己底線往對面看得到）；最外圈一圈雪松、遠處雪山
 // 手機（MAP_LITE）：樹、人的面數少、樹少一半；雪坑不找影子（凹越深越藍）；雪花少；擺設不投影；燈泡不閃
-const SNOW = { fallU: null, blink: null, aurU: null, t: 0 };
+const SNOW = { fallU: null, blink: null, aurU: null, fairyU: null, t: 0 };
+const SNOW_V2 = new THREE.Vector2();
 const SNOW_SUN = new THREE.Vector3(-26, 40, -34);   // 冬天下午的太陽：從聖誕村那邊斜斜照過來（看台觀眾的臉是亮的），仰角約 43 度
 const SC = { red: '#B5162B', green: '#1E6B3C', dkgreen: '#174F2E', gold: '#D9A93A', white: '#F4F6FA', wood: '#7A4E2C', dkwood: '#4E3220', snow: '#F1F5FB', coal: '#1B1B1E' };
 
@@ -5973,7 +5974,7 @@ function snowLight() {
   if (MAPX.sandU) MAPX.sandU.uSunL.value = SNOW_SUN.clone().normalize();   // 雪坑的影子照這個光算
 }
 // ---- 走得到的範圍：擋住看得到的東西（看台、聖誕樹、雪橇、雪人、木屋）
-const SNOW_SOLID = [[0, 16.8, 11.4, 2.9], [0, -20, 3.4, 3.4], [-6.1, -17.6, 2.9, 0.75], [-10.4, -16.4, 0.3, 0.3], [0, -16.3, 4.5, 0.15], [5.9, -16.8, 0.65, 0.35], [-2.8, -17.2, 0.3, 0.3], [-20.6, -11.2, 0.3, 0.3], [21.05, 12.6, 0.5, 0.4], [-22, 4, 0.3, 0.3], [-13, -16.4, 0.15, 0.15], [13, -16.4, 0.15, 0.15], [-20, -16.4, 0.15, 0.15], [20, -16.4, 0.15, 0.15], [21, -9.5, 0.6, 0.6], [-21.5, 7.5, 0.6, 0.6], [9, -17, 0.6, 0.6], [22.5, 10, 0.6, 0.6], [-23, -12, 0.9, 0.9], [23.5, -14, 0.9, 0.9], [-23.5, 13.5, 0.9, 0.9], [23.5, 13.5, 0.9, 0.9]];
+const SNOW_SOLID = [[0, 16.8, 11.4, 2.9], [0, -20, 3.4, 3.4], [-6.1, -17.6, 2.9, 0.75], [-10.4, -16.4, 0.3, 0.3], [0, -16.3, 4.5, 0.15], [5.9, -16.8, 0.65, 0.35], [-2.8, -17.2, 0.3, 0.3], [-20.6, -11.2, 0.3, 0.3], [21.05, 12.6, 0.5, 0.4], [-22, 4, 0.3, 0.3], [-13, -16.4, 0.15, 0.15], [13, -16.4, 0.15, 0.15], [-20, -16.4, 0.15, 0.15], [20, -16.4, 0.15, 0.15], [21, -9.5, 0.6, 0.6], [-21.5, 7.5, 0.6, 0.6], [9, -17, 0.6, 0.6], [22.5, 10, 0.6, 0.6], [-23, -12, 0.9, 0.9], [23.5, -14, 0.9, 0.9], [-23.5, 13.5, 0.9, 0.9], [23.5, 13.5, 0.9, 0.9], [-10, -20.5, 0.15, 0.15], [10, -20.5, 0.15, 0.15]];   // 最後兩個：燈帶的細桿
 function snowWalkClamp(x, z) {
   x = clamp(x, -26, 26); z = clamp(z, -18.2, 20);
   for (const [bx, bz, w, h] of SNOW_SOLID) {
@@ -6247,6 +6248,34 @@ function snowBulbs(list) {
 }
 // 一串燈沿著 a→b 垂下來（看台頂、路燈之間）
 function snowString(bulbs, ax, ay, az, bx, by, bz, n, sag = 0.35) { for (let i = 0; i <= n; i++) { const t = i / n; bulbs.push([ax + (bx - ax) * t, ay + (by - ay) * t - sag * 4 * t * (1 - t), az + (bz - az) * t, i % 4]); } }
+// 燈帶（12-22 使用者照片「雪地可以加一些燈帶但是不影響球場」）：從大聖誕樹頂往外拉一條條暖白小燈（少數藍色），
+//   垂到樹後、兩邊的細桿和前面的路燈上，外圈再一段一段垂掛連起來，像一頂燈的帳篷；全部在樹那一側（z＜-16），球場上面沒有
+//   一顆燈＝一個點、整片一次畫完（一個畫圖指令），亮光用一張小圓光貼圖；電腦慢慢一閃一閃，手機燈少一半
+function snowFairy(P) {
+  const top = [0, snowLandY(0, -20) + 8.75, -20], per = MAP_LITE ? 0.6 : 0.25, pos = [], col = [], ph = [], r = rnd32(23);
+  const poles = [[-10, -20.5], [10, -20.5], [-8, -27.5], [8, -27.5], [0, -31]].map(([x, z]) => [x, snowLandY(x, z) - 0.05 + 4.2, z]);
+  for (const [x, yTop, z] of poles) { const y = yTop - 4.2; mapCyl(P, 0.05, 0.065, 4.25, '#22262B', x, y, z, 8); mapBox(P, 0.16, 0.08, 0.16, SC.snow, x, yTop + 0.04, z); }
+  const ring = [[-13, 3.35, -16.4], poles[0], poles[2], poles[4], poles[3], poles[1], [13, 3.35, -16.4]];   // 外圈：前面兩支路燈→兩邊細桿→樹後
+  const add = (a, b, sag) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(3, Math.round(L / per));
+    for (let i = 1; i < n; i++) { const t = i / n, blue = r() < 0.18; pos.push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t);
+      col.push(...(blue ? [0.45, 0.7, 1.0] : [1.0, 0.8, 0.5])); ph.push(r() * 6.28); } };
+  const fan = [];   // 樹頂往外：每個掛點一條，兩個掛點中間再多兩條垂到外圈那段垂掛的低點
+  for (let i = 0; i < ring.length; i++) { fan.push(ring[i]); const b = ring[i + 1]; if (b) for (const f of [1 / 3, 2 / 3]) fan.push([ring[i][0] + (b[0] - ring[i][0]) * f, ring[i][1] + (b[1] - ring[i][1]) * f - 0.55 * 4 * f * (1 - f), ring[i][2] + (b[2] - ring[i][2]) * f]); }
+  fan.push([-20, 3.35, -16.4], [20, 3.35, -16.4]);   // 再遠一點的兩支路燈也拉一條
+  for (const p of fan) add(top, p, 0.45 + 0.012 * Math.hypot(p[0], p[2] + 20));
+  for (let i = 0; i + 1 < ring.length; i++) add(ring[i], ring[i + 1], 0.55);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('aPh', new THREE.Float32BufferAttribute(ph, 1));
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.12, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
+  SNOW.fairyU = { uT: { value: 0 }, uTw: { value: MAP_LITE ? 0 : 1 }, uS: { value: 0.42 * renderer.getDrawingBufferSize(new THREE.Vector2()).y }, uMap: { value: new THREE.CanvasTexture(cv) } };
+  const mat = new THREE.ShaderMaterial({ uniforms: SNOW.fairyU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float aPh; attribute vec3 color; uniform float uT, uTw, uS; varying vec3 vC;
+      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+        float k = 0.72 + 0.28 * uTw * sin(uT * (1.3 + 0.9 * fract(aPh * 3.7)) + aPh); vC = color * k;
+        gl_PointSize = clamp(uS * projectionMatrix[1][1] * 0.5 / -mv.z, 2.0, 40.0); }`,
+    fragmentShader: `uniform sampler2D uMap; varying vec3 vC; void main() { float a = texture2D(uMap, gl_PointCoord).r; gl_FragColor = vec4(vC * a * 2.0, a); }` });
+  const pts = new THREE.Points(geo, mat); pts.raycast = () => {}; pts.computeBoundingSphere?.(); geo.computeBoundingSphere(); return pts;
+}
 // 外圈的雪松（同一個形狀、一棵一個位置）＋小聖誕樹（端線後面，有彩球）
 // 遠處雪山（12-22 使用者「雪地遠處的山不寫實」：以前是幾個圓錐、又放在霧的最遠處，看起來像平平的剪影）
 //   → 繞一整圈的山脈高度圖：尖的稜線（脊狀雜訊疊幾層）、陡的地方露出岩石、緩的地方積雪、山腳一圈深色森林
@@ -6345,6 +6374,7 @@ function snowFall() {
 function snowTick(dt, t) {
   if (SNOW.fallU) { SNOW.fallU.uT.value = t; SNOW.fallU.uC.value.copy(camera.position); }
   if (SNOW.aurU) SNOW.aurU.uT.value = t;
+  if (SNOW.fairyU) { SNOW.fairyU.uT.value = t; SNOW.fairyU.uS.value = 0.42 * renderer.getDrawingBufferSize(SNOW_V2).y; }   // 視窗大小變了燈的大小跟著
   if (SNOW.blink && !MAP_LITE) SNOW.blink.forEach((b, k) => b.mat.color.copy(b.base).multiplyScalar(0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2.2 + k * 1.57))));
 }
 // ---- 整張地圖
@@ -6367,11 +6397,11 @@ function snowBuild() {
   const lamps = [[-13, -16.4], [13, -16.4], [-20, -16.4], [20, -16.4]];
   for (const [x, z] of lamps) snowLamp(P, G, x, z);
   snowString(bulbs, -13, 3.35, -16.4, -20, 3.35, -16.4, 14, 0.5); snowString(bulbs, 13, 3.35, -16.4, 20, 3.35, -16.4, 14, 0.5);
-  snowPeople(P);
+  snowPeople(P); const fairy = snowFairy(P);
   const props = new THREE.Mesh(mergeGeometries(P, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, envMapIntensity: 0.6, side: THREE.DoubleSide }));
   props.castShadow = !MAP_LITE; props.receiveShadow = true; props.raycast = () => {};
   const glow = new THREE.Mesh(mergeGeometries(G, false), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide })); glow.raycast = () => {};
-  g.add(...mapBuildGround(sn), props, glow, snowFirMerged(M), ...snowBulbs(bulbs), ...snowForest(), ...mapBuildFans(W / 2, snowSeat), snowFall(), ...(MAP_LITE ? [] : [snowAurora()]));
+  g.add(...mapBuildGround(sn), props, glow, snowFirMerged(M), ...snowBulbs(bulbs), fairy, ...snowForest(), ...mapBuildFans(W / 2, snowSeat), snowFall(), ...(MAP_LITE ? [] : [snowAurora()]));
   MAPX.sand = sn;
   return g;
 }
