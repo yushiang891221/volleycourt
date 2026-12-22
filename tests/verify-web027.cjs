@@ -73,7 +73,8 @@ import('../js/lobby-spots.js').then(({ SHOT, SPOTS, SIT_TYPES, project, spotLayo
 }).catch(e => { console.error(e); process.exit(1); });
 // 電腦隊友：配對滿 10 秒每秒進場一個、標明是電腦，不能被當成真人請出隊伍
 // 12-17 修檢查：配對改成等 60 秒（6v6 四個真人以上 90 秒）才補 AI，電腦隊友在補 AI 前 10 秒才開始每秒進場一個（提交 e6d27f4「真的等不到才配 AI」）
-assert(js.includes("const go = (mode === '6v6' && members.length >= 4 ? 90 : 60) - 10;"));
+// 12-22 等多久看時段（晚上 8～11 點 60 秒、其他 25 秒）：照伺服器 mm-status 的 aiAt，舊伺服器沒送才用 60／90（提交 7590c27）
+assert(js.includes("const go = (Number(match.aiAt) || (mode === '6v6' && members.length >= 4 ? 90 : 60)) - 10;"));
 assert(js.includes('sec >= go ? Math.min(room, sec - go + 1) : 0') && js.includes('BOT_NAMES[') && js.includes('levelLabels(') && js.includes('partyId && !m.ai'));
 console.log('WEB-027B 入口、留言板切換、站位與尺寸比例檢查通過。');
 // 大廳炫技（使用者 2026-11-19）：不要按鈕列、改按住 T 開輪盤；動作跟遊戲同一份（js/emote-keys.js 由遊戲程式產生）
