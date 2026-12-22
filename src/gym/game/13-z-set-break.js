@@ -113,15 +113,18 @@ function brkUi() {
 #brk .bk-r{margin:2px 0 10px;font-size:13px;opacity:.8}#brk .bk-pos{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0 12px}
 #brk .bk-pos button{padding:6px 2px;border-radius:8px;border:1px solid rgba(255,244,223,.25);background:rgba(255,255,255,.06);color:inherit;font:700 12px/1.3 'Noto Sans TC',sans-serif;cursor:pointer}
 #brk .bk-pos button b{display:block;font-size:14px}#brk .bk-pos button.me{background:#FFB81C;color:#101723;border-color:#FFB81C}#brk .bk-pos button.mate{opacity:.55;cursor:default}#brk .bk-pos button:disabled{cursor:default}
+#brk .bk-sub{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 12px}#brk .bk-sub[hidden]{display:none}#brk .bk-sub small{width:100%;font-size:12px;opacity:.75}
+#brk .bk-sub button{padding:6px 12px;border-radius:999px;border:1px solid #FFB81C;background:rgba(255,184,28,.12);color:#FFF4DF;font:800 13px 'Noto Sans TC',sans-serif;cursor:pointer}#brk .bk-sub button.arm{background:#FFB81C;color:#101723}
 #brk .bk-act{display:flex;gap:10px;justify-content:center}#brk .bk-act button{padding:9px 22px;border-radius:999px;border:0;font:900 15px 'Noto Sans TC',sans-serif;cursor:pointer}
 #brk .bk-go{background:#22A99A;color:#fff}#brk .bk-go.on{background:#FFF4DF;color:#101723}#brk .bk-chat{background:rgba(255,255,255,.14);color:#FFF4DF}
 @media (max-height:500px){#brk{top:6%;padding:8px 12px 10px}#brk .bk-h strong{font-size:32px}#brk .bk-h b{font-size:17px}#brk .bk-pos{margin:4px 0 8px}#brk .bk-act button{padding:7px 16px}}`;
       document.head.append(st);
     }
     const el = document.createElement('div'); el.id = 'brk'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '局間休息');
-    el.innerHTML = '<div class="bk-h"><b></b><strong></strong></div><p class="bk-r"></p><div class="bk-pos"></div><div class="bk-act"><button type="button" class="bk-go">準備好了</button><button type="button" class="bk-chat">打字</button></div>';
+    el.innerHTML = '<div class="bk-h"><b></b><strong></strong></div><p class="bk-r"></p><div class="bk-pos"></div><div class="bk-sub" hidden></div><div class="bk-act"><button type="button" class="bk-go">準備好了</button><button type="button" class="bk-chat">打字</button></div>';
     el.querySelector('.bk-go').onclick = () => brkReady();
     el.querySelector('.bk-chat').onclick = () => window.RoomChat?.open?.();
+    el.querySelector('.bk-sub').onclick = (e) => { const b = e.target.closest('button[data-bk]'); if (b && typeof cupBenchPick === 'function') cupBenchPick(Number(b.dataset.bk), b.dataset.n || ''); };   // 12-22 盃賽替補
     el.querySelector('.bk-pos').onclick = (e) => { const b = e.target.closest('button[data-k]'); if (b && !b.disabled) brkPick(Number(b.dataset.k)); };
     document.body.append(el); BRK.el = el;
   }
@@ -145,6 +148,11 @@ function brkUi() {
       return `<button type="button" data-k="${k}" class="${cls}"${cls ? ' disabled' : ''}><b>${V6_NAME[role] || role}</b>${String(who).replace(/[<>&"]/g, '').slice(0, 8)}</button>`;
     }).join('');
   }
+  // 12-22 盃賽替補：自己隊在觀眾席的替補，按「換某某上場」（按兩次）＝自己下場、他上場
+  const sub = el.querySelector('.bk-sub'), bl = player && VM.cupTo && typeof CUPB !== 'undefined' ? (CUPB.bl?.[t] || []).filter((x) => x && x.in) : [];
+  if (player && VM.cupTo && typeof cupBenchAsk === 'function') cupBenchAsk();
+  sub.hidden = !bl.length;
+  if (bl.length) sub.innerHTML = '<small>替補</small>' + bl.map((x) => { const n = String(x.n || '球友').slice(0, 20), key = (x.k | 0) + ':' + n, arm = CUPB.arm === key, esc = (v) => v.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), sh = esc(n.slice(0, 8)); return `<button type="button" data-bk="${x.k | 0}" data-n="${esc(n)}"${arm ? ' class="arm"' : ''}>${arm ? `再按一次：你下場、${sh} 上場` : `換 ${sh} 上場`}</button>`; }).join('');
   const tick = () => { if (!BRK.on || !VM.on) { brkUi(); toBtn(); return; } el.querySelector('.bk-h strong').textContent = String(Math.max(0, Math.ceil((BRK.until - performance.now()) / 1000))); };
   tick(); if (!BRK.iv) BRK.iv = setInterval(tick, 250);
 }

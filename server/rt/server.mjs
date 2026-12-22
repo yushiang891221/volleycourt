@@ -112,7 +112,10 @@ function roomJoin(ws, name, id, player, b = false) {
   const watch = WATCH_ID.test(id);
   if (watch && (!rk?.cup || rk.result || [...rk.byId.values()].includes(player))) { if (!set.size) rooms.delete(name); return ws.close(4003, 'not a cup match'); }
   if (watch && [...set].filter(o => o.meta?.w).length >= WATCH_MAX) return ws.close(4029, 'watchers full');
-  if (rk && !watch && (!rk.byId.has(id) || (rk.byId.get(id) !== player && process.env.ALLOW_DEV_TOKEN !== '1'))) { if (!set.size) rooms.delete(name); return ws.close(4003, 'not in this match'); }   /* 積分賽：不是這場的人不能進（本機開發的測試帳號不比對帳號） */
+  if (rk && !watch && (!rk.byId.has(id) || (rk.byId.get(id) !== player && process.env.ALLOW_DEV_TOKEN !== '1'))) {
+    if (rk.cup?.bench?.some(t => t.some(x => x.player === player))) try { ws.send(JSON.stringify({ k: 'm', t: 'cup-bench', d: { room: name }, f: HOST_ID })); } catch (_) { /* ignore */ }   // 12-22 被替補換下、用舊的比賽頁連回來：改成觀眾
+    if (!set.size) rooms.delete(name); return ws.close(4003, 'not in this match');
+  }   /* 積分賽：不是這場的人不能進（本機開發的測試帳號不比對帳號） */
   const duplicate = [...set].find(o => o.meta.id === id);
   if (duplicate && duplicate.meta.player !== player) return ws.close(4009, 'identity in use');
   const others = [...set].filter(o => o !== duplicate && !o.meta?.w);   // 觀眾不佔球員的位子
@@ -123,6 +126,7 @@ function roomJoin(ws, name, id, player, b = false) {
   if (rk && hosts.get(name)?.running) { const g = hosts.get(name).g; console.log('[積分]', name, '比賽中重新連線', id, JSON.stringify({ at: new Date().toISOString(), sc: g.VM.sc, ph: g.VM.phase })); }
   ws.send(JSON.stringify({ k: 'hello', members: others.map(o => o.meta).filter(a => a.d).map(a => ({ id: a.id, ...a.d })) }));
   if (rk?.go && !rk.goFf && !rk.started) ws.send(JSON.stringify({ k: 'm', t: 'cup-go', d: {}, f: HOST_ID }));   // 主辦按過不等了：晚進來、重新整理的人也不用再等
+  if (watch && rk?.cup?.bench?.some(t => t.some(x => x.player === player))) setTimeout(() => { cupBenchFill(name); cupBenchList(name); }, 0);   // 12-22 替補進觀眾席：有斷線的座位就換他上、場上的人看得到他
   ws.on('message', (raw, binary) => {
     if (binary) return;
     const msg = raw.toString();
@@ -135,6 +139,8 @@ function roomJoin(ws, name, id, player, b = false) {
     let m; try { m = JSON.parse(msg); } catch (_) { return; }
     if (m.k === 'm' && m.t === 'cup-go') { cupGo(name, set, ws); return; }   // 12-21 盃賽主辦「不等了，直接開打」（選手、觀眾都可以按，伺服器查是不是主辦）
     if (me.w) { if (m.k === 'm' && m.t === 'room-match-sync') watchSync(name, ws); return; }   // 觀眾只收：送來的都不轉給別人，只回他要的開賽資料
+    if (m.k === 'm' && m.t === 'cup-sub') { cupSubMsg(name, ws, m.d); return; }   // 12-22 盃賽替補：局間休息、暫停中「換某某上場」
+    if (m.k === 'm' && m.t === 'cup-bl') { if (allow('cupbl:' + me.player, 12)) cupBenchList(name, ws); return; }   // 替補名單（誰在觀眾席）
     if (m.k === 'enter') { me.d = m.d && typeof m.d === 'object' && !Array.isArray(m.d) ? cleanPeer(m.d) : {}; cast(set, ws, { k: 'p', a: 'enter', id: me.id, d: me.d }); return; }
     if (m.k === 'm' && typeof m.t === 'string') {
       // 12-21 比賽語音：牽線訊息只轉給那一個隊友（裡面有網路位址，不廣播）；通行證只回給要的人
@@ -170,7 +176,7 @@ function roomJoin(ws, name, id, player, b = false) {
         hosts.get(name)?.stop();   // 每次開賽都用全新的一份比賽，不沿用上一場（或上一次失敗）的殘留
         const h = new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set, { fun: h.fun, ai: [...(h.g?.VM?.ai?.keys?.() || [])], late: h.lateLeft, subbed: h.subbed, forfeit: h.forfeitBy, byId: rk?.byId }); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: h.forfeitBy ? 'forfeit' : 'score-limit', forfeit: h.forfeitBy, sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id), late: [...(h.lateLeft?.keys() || [])], subbed: [...(h.subbed || [])] })); rankedResult(name, rk, d, set, h.lateLeft, h.subbed, h.forfeitBy); } }, (...a) => console.log('[比賽]', name, ...a)); hosts.set(name, h);
         h.owner = me.id;   // 開賽的房主（道具模式的電腦滑倒只收他送的）
-        h.onSub = id => console.log('[積分]', name, '斷線 5 秒，電腦代打', id);   // 中途離開怎麼記：打完時還是電腦代打才算（serverRecord），連回來就照常算
+        h.onSub = id => { console.log('[積分]', name, '斷線 5 秒，電腦代打', id); if (rk?.cup) setTimeout(() => cupBenchFill(name), 0); };   // 12-22 盃賽：同隊有替補在觀眾席就換他上   // 中途離開怎麼記：打完時還是電腦代打才算（serverRecord），連回來就照常算
         h.onUnsub = id => console.log('[積分]', name, '連回來了，換回本人', id);
         try {
           h.start({ ...m.d, requireFrameAck: !!rk && m.d?.frameAck === 1 });
@@ -204,7 +210,7 @@ function roomJoin(ws, name, id, player, b = false) {
   ws.on('close', (code) => {
     set.delete(ws);
     const me = ws.meta;
-    if (me.w) { if (!hasPlayers(set)) roomGone(name, set, rk); return; }   // 觀眾走了：不用通知誰
+    if (me.w) { if (!hasPlayers(set)) roomGone(name, set, rk); else if (rk?.cup?.bench?.some(t => t.some(x => x.player === me.player))) cupBenchList(name); return; }   // 觀眾走了：不用通知誰（替補離開觀眾席：更新替補名單）
     if (rankedRooms.get(name) && hosts.get(name)?.running && !me.replaced) { const g = hosts.get(name).g; console.log('[積分]', name, '比賽中斷線', me.id, code, JSON.stringify({ at: new Date().toISOString(), sc: g.VM.sc, ph: g.VM.phase, buf: ws.bufferedAmount })); }   // buf：還卡在伺服器沒送出去的資料（查手機下行卡住）
     leftMidMatch(name, set, me);
     { const rk2 = rankedRooms.get(name); if (rk2?.result && me.id) againCheck(name, set, rk2, againTeam(rk2, me.id)); }   // 還沒選就離開：同隊其他人都選好了就不用再等
@@ -821,6 +827,54 @@ const cups = createCups({
   push: (player, msg) => { for (const ws of L.sockets()) if (ws.meta.player === player) L.send(ws, msg); },
 });
 if (canWrite()) setInterval(() => cups.tick(), 15e3).unref();
+// ---------------------------------------------------------------- 12-22 盃賽替補（supabase/071 每隊 6～8 人；使用者「局間可換＋斷線先替補」）
+//   rk.cup.bench[t]＝第 t 隊（房間裡的隊伍 0／1）的替補 [{ player, name }]；替補要在觀眾席（wch 觀眾、帳號在替補名單上）才能上場
+//   換人＝座位代號不變、換成替補的帳號：電腦先接手（subAi）→ rk.byId 改成替補 → 叫替補的觀眾頁用這個座位代號重新進房（網頁送 fresh → unsubAi 交給他）
+//   換下來的人進替補名單：比賽頁還開著就收到 cup-bench 改成觀眾（之後局間、暫停再換回來）
+const seatTeam = (rk, id) => { const k = rk.plan.picks.indexOf(id), n = rk.plan.count; return k < 0 ? -1 : k < n ? 0 : 1; };
+const benchWs = (set, pl) => [...set].find(o => o.readyState === 1 && o.meta?.w && o.meta.player === pl);
+function cupBenchList(name, to) {
+  const rk = rankedRooms.get(name), set = rooms.get(name); if (!rk?.cup?.bench || !set) return;
+  const msg = JSON.stringify({ k: 'm', t: 'cup-bl', d: { bl: rk.cup.bench.map(b => b.map((x, k) => ({ k, n: String(x.name || '球友').slice(0, 20), in: benchWs(set, x.player) ? 1 : 0 }))) }, f: HOST_ID });
+  for (const o of to ? [to] : set) if (o.readyState === 1 && !o.meta?.w) o.send(msg);
+}
+function cupBenchSwap(name, A, b, why) {
+  const rk = rankedRooms.get(name), set = rooms.get(name), h = hosts.get(name);
+  if (!rk?.cup?.bench || rk.result || !set || !h?.running || h.g.VM.phase === 'over') return false;
+  const t = seatTeam(rk, A), bl = rk.cup.bench[t], x = bl?.[b]; if (!x) return false;
+  const bw = benchWs(set, x.player); if (!bw) return false;
+  const aPl = rk.byId.get(A), aName = rk.plan.names?.[A] || '球友';
+  if (!h.subbed.has(A)) h.subAi(A);   // 電腦先接手，替補連進來再交給他
+  h.renameSeat?.(A, x.name);
+  rk.byId.set(A, x.player); if (rk.plan.names) rk.plan.names[A] = x.name; rk.quit?.delete(A);
+  bl.splice(b, 1); if (aPl) bl.push({ player: aPl, name: aName });
+  const { ids, ...pub } = rk.plan;
+  bw.send(JSON.stringify({ k: 'm', t: 'cup-in', d: { room: name, me: A, mode: '6v6', plan: pub }, f: HOST_ID }));
+  for (const o of [...set]) if (o !== bw && o.meta?.id === A && !o.meta.w) {   // 換下來的人還連著：改成觀眾；先移出房間（替補才進得來），3 秒後再關
+    if (o.readyState === 1) o.send(JSON.stringify({ k: 'm', t: 'cup-bench', d: { room: name }, f: HOST_ID }));
+    o.meta.replaced = true; set.delete(o); setTimeout(() => { try { o.close(4001, 'benched'); } catch (_) { /* ignore */ } }, 3000);
+  }
+  console.log('[盃賽]', name, '替補上場', JSON.stringify({ seat: A, out: aPl, in: x.player, why }));
+  setTimeout(() => cupBenchList(name), 0);
+  return true;
+}
+// 斷線被電腦代打的座位（本人沒連著）：同隊有替補在觀眾席就換他上
+function cupBenchFill(name) {
+  const rk = rankedRooms.get(name), set = rooms.get(name), h = hosts.get(name); if (!rk?.cup?.bench || !set || !h?.running) return;
+  for (const A of [...h.subbed]) {
+    if ([...set].some(o => o.readyState === 1 && o.meta?.id === A && !o.meta.w)) continue;   // 本人還連著（正在換回）
+    const t = seatTeam(rk, A), b = (rk.cup.bench[t] || []).findIndex(x => benchWs(set, x.player));
+    if (t >= 0 && b >= 0) cupBenchSwap(name, A, b, 'drop');
+  }
+}
+// 局間休息、暫停中，場上的真人按「換某某上場」：自己下場、那位替補上場（k＋名字對得上才換，名單變了就回最新的）
+function cupSubMsg(name, ws, d) {
+  const rk = rankedRooms.get(name), h = hosts.get(name), me = ws.meta;
+  if (!rk?.cup || !h?.running || !h.g.VM.brk || !me?.player || rk.byId.get(me.id) !== me.player || !allow('cupsub:' + me.player, 6)) return;
+  const t = seatTeam(rk, me.id), b = d?.k, x = t >= 0 && Number.isInteger(b) ? rk.cup.bench?.[t]?.[b] : null;
+  if (!x || String(x.name || '球友').slice(0, 20) !== String(d?.n || '')) { cupBenchList(name, ws); return; }
+  if (!cupBenchSwap(name, me.id, b, 'swap')) cupBenchList(name, ws);
+}
 // 盃賽開打中、自己離開（或關掉網頁）的人：大廳比賽卡按「回到比賽」→ 送 cup-enter → 帶回去（跟 rk-active 一樣）
 function cupEnter(ws) {
   const pl = ws.meta?.player; if (!pl) return;

@@ -2326,6 +2326,7 @@ function netOnMessage(t, d, from) {
   if (t === 'srv-fail') { if (from === 'srv') srvJudgeFailed(d?.why || '伺服器裁判出錯'); return; }   /* B5：伺服器開賽失敗／比賽途中出錯 */
   if (t === 'srv-maint') { if (from === 'srv') { NET.srvFailed = true; const why = String(d?.why || '伺服器準備維修，暫時不開新的一場').slice(0, 120); netStatus(why, 'warn'); toast(why, 6000); if (ROOM?.isHost && ROOM.snapshot?.flow?.phase === 'playing') ROOM.end(); } return; }   /* 12-18 維修前打不完：伺服器不開這一場，退回等待（不改由房主電腦裁判，維修重開一樣會斷） */
   if (t === 'cup-go') { if (from === 'srv') cupGoMsg(d); return; }   // 12-21 盃賽主辦按了「不等了，直接開打」的回覆（07-z-cup-go.js）
+  if (t === 'cup-in' || t === 'cup-bench' || t === 'cup-bl') { if (from === 'srv' && typeof cupSeatMsg === 'function') cupSeatMsg(t, d); return; }   /* 12-22 盃賽替補（07-z-cup-watch.js） */
   if (t === 'rk-cancel') { if (from === 'srv') { NET.srvFailed = true; clearInterval(NET.rankedTimer); const why = String(d?.why || '這場取消（不計分）').slice(0, 80); netStatus(why, 'warn'); toast(why + '，回大廳', 4000); setTimeout(() => { try { localStorage.setItem('po.lobby.page', 'home'); sessionStorage.removeItem('vb.ranked'); } catch (_) {} window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }, 3000); } return; }   /* 12-18 再一起打一場：有一邊的人都沒進來，伺服器取消這場（server.mjs rk.rematch），回大廳 */
   if (t === 'room-match-sync') { if (ROOM?.isHost && VM.on && VM.host && VM.startData) { NET.tx.publish('vm', VM.startData); vmBroadcast(true); } return; }
   if (t === 'ping') { NET.tx.publish('pong', { to: from, t: d.t, hostTime: performance.now() }); return; }   // 量延遲
