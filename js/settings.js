@@ -45,8 +45,8 @@
     for (const [k,min,max] of [['sensitivity',.1,5],['gyroSens',.3,3],['volume',0,100],['sfx',0,100],['crowd',0,100],['music',0,100],['mapSize',60,150]]) if (Number.isFinite(raw[k])) v[k]=Math.max(min,Math.min(max,raw[k]));
     for (const [k,min,max] of [['setFast',8,14],['setSlow',4,7],['setCharge',.4,1.6]]) if (Number.isFinite(raw[k])) v[k]=Math.max(min,Math.min(max,raw[k]));
     if (['high','low'].includes(raw.quality)) v.quality=raw.quality;
-    if (['en','zh'].includes(raw.btnLang)) v.btnLang=raw.btnLang;
-    if (['key','auto'].includes(raw.talkMode)) v.talkMode=raw.talkMode;   // 12-22 使用者「可以去音效那裏改要用哪一種模式按按鍵或是自動感應」：比賽語音 key＝按住講話、auto＝打開麥克風後有聲音才送（07-z-voice.js）   // 12-20 使用者：手機按鍵英文 Bungee／中文 Mochiy Pop，設定裡可以選；12-21「預設要是中文」
+    if (['en','zh'].includes(raw.btnLang)) v.btnLang=raw.btnLang;   // 12-20 使用者：手機按鍵英文 Bungee／中文 Mochiy Pop，設定裡可以選；12-21「預設要是中文」
+    if (['key','auto'].includes(raw.talkMode)) v.talkMode=raw.talkMode;   // 12-22 使用者「可以去音效那裏改要用哪一種模式按按鍵或是自動感應」：比賽語音 key＝按住講話、auto＝打開麥克風後有聲音才送（07-z-voice.js）
     if (typeof raw.nickname==='string' && !nicknameError(raw.nickname, 12)) v.nickname=raw.nickname.trim();
     if (Array.isArray(raw.swap)) v.swap=v.swap.map((_,i)=>raw.swap[i]===true);
     if (raw.keys) {
