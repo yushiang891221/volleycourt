@@ -183,7 +183,7 @@ function vcUiBuild() {
 }
 function vcUiState() {
   const u = VC.ui; if (!u) return;
-  u.root.dataset.on = VC.want ? '1' : '0'; u.root.classList.toggle('talk', VC.talk); u.root.classList.toggle('open', VAD.on);
+  u.root.dataset.on = VC.want ? '1' : '0'; u.root.classList.toggle('talk', VC.talk); u.root.classList.toggle('open', VAD.on); u.root.classList.toggle('auto', vcAuto());   // 自動感應麥克風關著：麥克風鍵畫斜線（跟耳機關掉一樣）
   u.mic.setAttribute('aria-label', vcAuto() ? (VAD.on ? '關麥克風' : '開麥克風') : '按住講話');
   const k = typeof VBSettings !== 'undefined' && VBSettings.values?.keys?.talk;
   u.mic.querySelector('b').textContent = matchMedia('(pointer: coarse)').matches || !k ? '' : VBSettings.keyName(k);
@@ -192,8 +192,8 @@ function vcUi(show, mates) {
   if (!show) { if (VC.ui && !VC.ui.root.hidden) VC.ui.root.hidden = true; return; }
   if (!VC.ui) { vcUiBuild(); vcUiState(); }
   const u = VC.ui; if (u.root.hidden) { u.root.hidden = false; vcUiState(); }
-  { const tm = document.getElementById('team-map'), r = tm && !tm.hidden ? tm.getBoundingClientRect() : null, top = r && r.height ? Math.round(r.bottom + 12) + 'px' : '';   // 有隊友小地圖：排在它下面（小地圖大小可以調）
-    if (u.root.style.top !== top) u.root.style.top = top; }
+  { const tm = document.getElementById('team-map'), r = tm && !tm.hidden ? tm.getBoundingClientRect() : null, top = r && r.height ? Math.round(r.bottom + 12) + 'px' : '', left = r && r.width ? Math.round(r.left) + 'px' : '';   // 有隊友小地圖：排在它下面（小地圖大小可以調）
+    if (u.root.style.top !== top) u.root.style.top = top; if (u.root.style.left !== left) u.root.style.left = left; }   // 跟小地圖左邊對齊
   const key = mates.map((id) => `${id}|${vcName(id)}|${VC.mute.has(id) ? 1 : 0}|${VC.pcs.get(id)?.ok ? 1 : 0}`).join(',');
   if (key !== u.key) {
     u.key = key; u.list.textContent = '';

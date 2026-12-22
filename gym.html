@@ -1423,15 +1423,16 @@ body.touch-ui .vpad button.tb.hitok::before { content: ""; position: absolute; i
 @keyframes tbHit { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.45); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { body.touch-ui .vpad button.tb .trip, body.touch-ui .vpad button.tb.rel, body.touch-ui .vpad button.tb.hitok::before { animation: none; } }
 /* 12-21 比賽語音（07-z-voice.js）：左邊中間一排；耳機＝開關，打開才出現麥克風（按住講話）和隊友名單（點名字單獨靜音，講話時亮） */
-.walk-ui > .vc { position: absolute; left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px)); top: 34%; z-index: 30; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; }
+.walk-ui > .vc { position: absolute; left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px)); top: 34%; z-index: 30; display: flex; flex-flow: row wrap; align-items: center; gap: 6px; max-width: 150px; pointer-events: none; }   /* 12-22 使用者「讓他們左右並排在小地圖下面」：耳機、麥克風並排，隊友名單排在下一行 */
+.walk-ui > .vc > .vc-list { flex-basis: 100%; }
 .walk-ui > .vc[hidden] { display: none; }
 .vc > button, .vc-list button { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; -webkit-user-select: none; }
-.walk-ui .vc > button { position: relative; display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; border: 1.5px solid rgba(255,244,223,.55); background: rgba(11,27,58,.72); color: #8C97AE; }
-.vc > button svg { width: 15px; height: 15px; }
+.walk-ui .vc > button { position: relative; display: grid; place-items: center; width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%; border: 1.5px solid rgba(255,244,223,.55); background: rgba(11,27,58,.72); color: #8C97AE; }   /* 12-22 使用者「兩個按鈕大小不一樣」：耳機鍵跟麥克風鍵一樣大 */
+.vc > button svg { width: 17px; height: 17px; }
 .vc[data-on="1"] > .vc-on { color: #0B1B3A; background: #5FD3C5; border-color: #FFF4DF; }
-.vc[data-on="0"] > .vc-on::after { content: ''; position: absolute; width: 18px; height: 2px; background: #D8583A; border-radius: 2px; transform: rotate(-45deg); }
+.vc[data-on="0"] > .vc-on::after, .vc.auto:not(.open) > .vc-mic::after { content: ''; position: absolute; width: 22px; height: 2px; background: #D8583A; border-radius: 2px; transform: rotate(-45deg); }
 .vc[data-on="0"] > .vc-mic, .vc[data-on="0"] > .vc-list { display: none; }
-.walk-ui .vc > .vc-mic { width: 34px; height: 34px; color: #FFF4DF; border-color: #FFF4DF; }
+.walk-ui .vc > .vc-mic { color: #FFF4DF; border-color: #FFF4DF; }
 .vc > .vc-mic b { position: absolute; right: -5px; bottom: -3px; min-width: 12px; padding: 0 2px; border-radius: 3px; background: #FFF4DF; color: #0B1B3A; font: 800 9px/12px 'Noto Sans TC', sans-serif; }
 .vc > .vc-mic b:empty { display: none; }
 .walk-ui .vc.talk > .vc-mic { background: #FFB81C; color: #0B1B3A; box-shadow: 0 0 0 3px rgba(255,184,28,.35); }
@@ -1445,7 +1446,7 @@ body.touch-ui .vpad button.tb.hitok::before { content: ""; position: absolute; i
 .vc-list .vc-x, .vc-list button.mute .vc-w { display: none; }
 .vc-list button.mute .vc-x { display: inline; color: #D8583A; }
 .mp-tag.vc-talk { background: #1D8F7A; box-shadow: 0 0 0 2px #5FD3C5; }   /* 隊友講話時頭上名條變綠 */
-@media (pointer: coarse) { .walk-ui > .vc { top: 30%; } .walk-ui .vc > .vc-mic { width: 40px; height: 40px; } }   /* 手機按住講話稍大一點，好按 */
+@media (pointer: coarse) { .walk-ui > .vc { top: 30%; } .walk-ui .vc > button { width: 40px; height: 40px; } }   /* 手機兩顆都大一點，好按 */
 /* 12-22 使用者「FPS顯示可以改右上或是不會擋到元件的地方嗎」：以前在正上方中間蓋住記分板。電腦版放右上 ☰ 左邊；
    手機右上有視角、☰、跳，放不下 → 左上小地圖下面（字小一點；框本來就點不到，不擋搖桿） */
 #fps-box { top: max(10px, env(safe-area-inset-top)); right: 70px; }
@@ -17095,7 +17096,7 @@ function vcUiBuild() {
 }
 function vcUiState() {
   const u = VC.ui; if (!u) return;
-  u.root.dataset.on = VC.want ? '1' : '0'; u.root.classList.toggle('talk', VC.talk); u.root.classList.toggle('open', VAD.on);
+  u.root.dataset.on = VC.want ? '1' : '0'; u.root.classList.toggle('talk', VC.talk); u.root.classList.toggle('open', VAD.on); u.root.classList.toggle('auto', vcAuto());   // 自動感應麥克風關著：麥克風鍵畫斜線（跟耳機關掉一樣）
   u.mic.setAttribute('aria-label', vcAuto() ? (VAD.on ? '關麥克風' : '開麥克風') : '按住講話');
   const k = typeof VBSettings !== 'undefined' && VBSettings.values?.keys?.talk;
   u.mic.querySelector('b').textContent = matchMedia('(pointer: coarse)').matches || !k ? '' : VBSettings.keyName(k);
@@ -17104,8 +17105,8 @@ function vcUi(show, mates) {
   if (!show) { if (VC.ui && !VC.ui.root.hidden) VC.ui.root.hidden = true; return; }
   if (!VC.ui) { vcUiBuild(); vcUiState(); }
   const u = VC.ui; if (u.root.hidden) { u.root.hidden = false; vcUiState(); }
-  { const tm = document.getElementById('team-map'), r = tm && !tm.hidden ? tm.getBoundingClientRect() : null, top = r && r.height ? Math.round(r.bottom + 12) + 'px' : '';   // 有隊友小地圖：排在它下面（小地圖大小可以調）
-    if (u.root.style.top !== top) u.root.style.top = top; }
+  { const tm = document.getElementById('team-map'), r = tm && !tm.hidden ? tm.getBoundingClientRect() : null, top = r && r.height ? Math.round(r.bottom + 12) + 'px' : '', left = r && r.width ? Math.round(r.left) + 'px' : '';   // 有隊友小地圖：排在它下面（小地圖大小可以調）
+    if (u.root.style.top !== top) u.root.style.top = top; if (u.root.style.left !== left) u.root.style.left = left; }   // 跟小地圖左邊對齊
   const key = mates.map((id) => `${id}|${vcName(id)}|${VC.mute.has(id) ? 1 : 0}|${VC.pcs.get(id)?.ok ? 1 : 0}`).join(',');
   if (key !== u.key) {
     u.key = key; u.list.textContent = '';
