@@ -34,7 +34,8 @@ assert(body.includes('function rankedLike') && src.includes("if (m.t === 'like')
   // 網頁端有接上
   const net = read('src/gym/game/07-net.js'), mr = read('js/match-result.js');
   assert(net.includes("NET.tx.publish('like', { to: id })") && net.includes("mr.setLiked?.(d)"), '比賽頁送讚、收到 like-ok 轉給結算畫面');
-  assert(mr.includes('export function setLiked') && /ranked=1/.test(mr.slice(mr.indexOf('const canLike'), mr.indexOf('const canLike') + 200)), '結算畫面：只有積分賽有讚');
+  assert(mr.includes('export function setLiked') && /const LIKE_ALL = (true|false);/.test(mr) && /ranked=1/.test(mr.slice(mr.indexOf('const canLike'), mr.indexOf('const canLike') + 200)), '結算畫面：積分賽有讚；LIKE_ALL 打開後每個模式都有（12-22）');
+  assert(mr.includes("x.no === 'today'") && mr.includes('if (x.no) return;'), '結算畫面：今天讚過同一個人會說明，不會跳「幫你點讚」（12-22）');
   assert(read('js/lobby.js').includes("m.k==='likes'") && read('js/lobby-ranked.js').includes('setLikes('), '大廳名條收讚數');
   assert(read('js/public-profile.js').includes("rpc('public_likes'"), '個人檔案查讚數');
   console.log('PASS 積分賽點讚：打完才能點、同場同人一次、不能讚自己和電腦、自訂房間不算、寫資料庫後更新大廳名條');

@@ -215,8 +215,8 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
         ${barsHtml(r)}
         ${s ? `${statsHtml(s, r.g)}
         <div class="mr-say">${commentary(r, s, top, win)}</div>` : ''}`; };
-  const canLike = typeof location !== 'undefined' && /[?&]ranked=1(&|$)/.test(location.search || '') && typeof window.VBLike === 'function';   // 12-16 點讚只有積分賽
-  likes = canLike ? { me, nameOf, sent: new Set(), d } : null;
+  const canLike = (LIKE_ALL || (typeof location !== 'undefined' && /[?&]ranked=1(&|$)/.test(location.search || ''))) && typeof window.VBLike === 'function';   // 對電腦沒有按鈕
+  likes = canLike ? { me, nameOf, sent: new Set(), wait: new Map(), d } : null;
   const likeBtn = (id, k) => (likes && id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-like" data-like="${k}" data-lid="${esc(id)}" aria-label="幫 ${esc(nameOf(id))} 點讚" title="點讚"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H3V10zm0 0 4-8a2.4 2.4 0 0 1 3 2.9L13 10h6.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.8 21H7"/></svg></button>` : '');
   // 12-16 使用者「打完跟真人的比賽，加『再一起打一場』『加好友』」：每個真人旁邊一顆「＋好友」（積分賽、自訂房都有；按了才讀好友資料，不多花流量）
   const friendBtn = (id, k) => (id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-friend" data-friend="${k}" hidden aria-label="加 ${esc(nameOf(id))} 好友" title="加好友">＋好友</button>` : '');
@@ -253,7 +253,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
     const fb = e.target.closest('[data-friend]');
     if (fb) { const id = who[+fb.dataset.friend], nm = id && nameOf(id); if (!nm || fb.disabled) return; fb.disabled = true; fb.textContent = '送出中…';
       import('./friends.js').then((m) => m.addFriend(nm)).then((msg) => { fb.textContent = '✓'; toast(msg); }).catch((err) => { fb.disabled = false; fb.textContent = '＋好友'; toast(err?.message || '加好友失敗，請稍後再試'); }); return; }
-    if (lb && lb.dataset?.like != null) { const id = who[+lb.dataset.like]; if (likes && id && !likes.sent.has(id) && window.VBLike(id)) { likes.sent.add(id); likeMark(id); } return; }   // 12-16 點讚：不切換看那個人
+    if (lb && lb.dataset?.like != null) { const id = who[+lb.dataset.like]; if (likes && id && !likes.sent.has(id)) likeSend(id); return; }   // 12-16 點讚：不切換看那個人
     const x = e.target.closest('[data-who], [data-mine]'); if (x) view(x.dataset.who == null ? me : who[+x.dataset.who]); };
   d.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-who]')) { e.preventDefault(); view(who[+e.target.dataset.who]); } };
   const ranked = typeof location !== 'undefined' && /[?&]ranked=1(&|$)/.test(location.search || '');   /* WEB-029 積分賽：打完自動回大廳 */
@@ -305,16 +305,32 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
     drawAgain();
   }
 }
-// 12-16 使用者「結束後可以幫隊友或對手點讚，累積讚數看人氣」：積分賽名單每個真人旁邊一顆 👍，一場對同一個人一次（伺服器檢查、記到帳號）
+// 12-16 使用者「結束後可以幫隊友或對手點讚，累積讚數看人氣」：名單每個真人旁邊一顆讚（伺服器檢查、記到帳號）
+//   12-22 使用者「每個模式都可以按但是一天只能對一個人按一次」「對同一個人只能按一次」：同一個人一天一次。
+//   等伺服器回 like-ok 才亮「已讚」；回 like-ok 帶 no＝沒算（today 今天讚過了、login 有人沒登入），只回給按的人
 let likes = null;
+const LIKE_ALL = false;   // 12-22 使用者「讚是每個模式都可以按」：資料庫和台北伺服器換好才改成 true（先開的話，自訂房間按了沒人記）
 function toast(text) { const n = document.createElement('div'); n.className = 'mr-liked'; n.textContent = text; document.body.append(n); setTimeout(() => n.remove(), 3200); }
-function likeMark(id) {
+function likeMark(id, text = '已讚') {
   if (!likes) return;
-  for (const b of likes.d.querySelectorAll('[data-lid]')) if (b.dataset.lid === id) { b.classList.add('on'); b.disabled = true; b.title = '已讚'; b.setAttribute('aria-label', '已讚'); }
+  for (const b of likes.d.querySelectorAll('[data-lid]')) if (b.dataset.lid === id) { b.classList.add('on'); b.disabled = true; b.title = text; b.setAttribute('aria-label', text); }
 }
+function likeOff(id, off) { for (const b of likes?.d.querySelectorAll('[data-lid]') || []) if (b.dataset.lid === id) b.disabled = off; }
+function likeSend(id) {
+  if (!window.VBLike(id)) return toast('連線中斷，沒辦法點讚');
+  const L = likes; L.sent.add(id); likeOff(id, true);
+  L.wait.set(id, setTimeout(() => { L.wait.delete(id); L.sent.delete(id); if (likes === L) { likeOff(id, false); toast('點讚沒有送出，請再試一次'); } }, 6000));
+}
+function likeDone(id) { clearTimeout(likes.wait.get(id)); likes.wait.delete(id); }
 export function setLiked(x) {
   if (!likes || !x) return;
-  if (x.from === likes.me && x.to) { likes.sent.add(x.to); likeMark(x.to); }
+  if (x.from === likes.me && x.to) {
+    likeDone(x.to); likes.sent.add(x.to);
+    if (x.no === 'today') { likeMark(x.to, '今天讚過了'); toast(`今天已經讚過 ${likes.nameOf(x.to)} 了`); }
+    else if (x.no) toast(x.no === 'login' ? '兩個人都登入才能點讚' : '這次沒辦法點讚');
+    else likeMark(x.to);
+  }
+  if (x.no) return;
   if (x.to === likes.me && x.from && x.from !== likes.me) {   // 有人幫我點讚：面板上冒一下
     const box = likes.d.querySelector('.mr-box'); if (!box) return;
     const n = document.createElement('div'); n.className = 'mr-liked'; n.textContent = `${likes.nameOf(x.from)} 幫你點讚`;
