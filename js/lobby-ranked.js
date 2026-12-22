@@ -116,6 +116,7 @@ function renderParty() {
   picks.forEach((s, i) => { if (s && i) stanceOf.set(party[i].id, s); });
   stances = assignStances(party.map((m, i) => (i ? m.id : 'self')), stanceOf, mode);
   stances = stances.map((s, i) => { const j = s.mate; if (j == null || !((picks[i] && picks[i] !== 'arm') || (picks[j] && picks[j] !== 'arm'))) return s; return { type: picks[i] && picks[i] !== 'arm' ? picks[i] : 'ball' }; });
+  if (slim()) renderMine(null, null);
   const slots = $('party-slots'); slots.replaceChildren(); slots.dataset.mode = mode; slots.classList.toggle('mobile-party', slim());
   for (let i = 0; i < count; i++) {
     const m = party[i], el = document.createElement('div'); el.className = `party-slot slot-${i}${i === 0 ? ' is-self' : ''}`;
@@ -126,13 +127,17 @@ function renderParty() {
       if (i === 0 && m.rating !== null && (Number(m.placed) >= 10 || m.placed === true) && m.shields > 0) rank.append(plStat('shield', '×' + m.shields));   // 保段盾牌
       { const lk = i === 0 ? (myLikes ?? m.likes) : m.likes; if (!m.ai && lk > 0) rank.append(plStat('like', lk)); }   // 12-16 讚數（人氣），0 個不顯示
       if (!m.ai) { const ic = devIcon(i === 0 ? devKind() : m.dv); if (ic) name.append(ic); }   /* 12-18 使用者：名牌旁邊顯示用什麼裝置（電腦隊友不顯示；隊友的要台北新伺服器才有） */
-      label.append(name, rank);
-      if (m.online === false) { const status = document.createElement('small'); status.textContent = '斷線中'; label.append(status); }
-      if (partyId && !m.ai && (i === 0 || canLead())) {
-        const action = document.createElement('button'); action.className = 'party-action';
-        action.textContent = i === 0 ? '離開隊伍' : '請出隊伍';
-        action.onclick = () => i === 0 ? api.leaveParty() : api.kickMember(m.id); label.append(action);
+      const kick = partyId && !m.ai && (i === 0 || canLead()) ? document.createElement('button') : null;
+      if (kick) { kick.className = 'party-action'; kick.textContent = i === 0 ? '離開隊伍' : '請出隊伍'; kick.onclick = () => i === 0 ? api.leaveParty() : api.kickMember(m.id); }
+      // 12-22 使用者「分數 盾牌 讚 離開隊伍按鍵 都可以拆開不要在名牌上吧」：電腦版名牌只留名字；
+      //   自己的分數／盾牌／讚／離開隊伍搬到積分賽卡片（renderMine），隊友的滑鼠移到名牌上才跳小卡片（手機照舊）
+      if (slim()) { label.append(name, rank); if (kick) label.append(kick); }
+      else {
+        label.append(name);
+        if (i === 0) renderMine(rank, kick);
+        else { const pop = document.createElement('div'); pop.className = 'pl-pop'; const card = document.createElement('div'); card.append(rank); if (kick) card.append(kick); pop.append(card); el.append(pop); label.classList.add('has-pop'); }
       }
+      if (m.online === false) { const status = document.createElement('small'); status.textContent = '斷線中'; label.append(status); }
       el.append(label); squeezeLater(name);
       if (slim() && i > 0) { el.classList.add('avatar-card'); const icon = document.createElement('span'); icon.className = 'party-avatar'; icon.textContent = (m.name || '球')[0]; el.prepend(icon); }
     } else {
@@ -151,6 +156,12 @@ function renderParty() {
     const missing = [...sexes].filter(sex => !hasAvatarAsset(sex));
     if (missing.length) preloadAvatars(missing).then(() => { if (missing.some(hasAvatarAsset)) renderParty(); }, () => {});
   }
+}
+// 12-22 積分賽卡片標題旁：自己這個模式的分數／段位、盾牌、讚，下面一顆小的「離開隊伍」（電腦版；手機還在名牌上）
+function renderMine(rank, kick) {
+  const card = document.querySelector('.match-card'), h2 = card?.querySelector('h2'); if (!h2) return;
+  let box = $('mc-mine'); if (!box) { box = document.createElement('div'); box.id = 'mc-mine'; h2.after(box); }
+  box.hidden = !rank; box.replaceChildren(...[rank, kick].filter(Boolean));
 }
 // 12-05 使用者：手機右上角的「＋」空位看不懂 → 手機藏起空位（css/lobby-mobile.css），改在配對面板上方放「邀請隊友」；隊伍滿了就不顯示
 function syncMobileInvite(slots) {

@@ -300,3 +300,20 @@ html.m-touch body :is(.acct-box, #password-dialog, #party-copy, #party-incoming,
 html.po-hud a.hud-btn { text-decoration: none; color: #FFF4DF; box-sizing: border-box; }
 html.po-hud .hud-line .line-ic, html.m-touch .m-line .line-ic { fill: #06C755; stroke: none; }
 html.m-touch a.m-tb-btn { text-decoration: none; box-sizing: border-box; }
+/* 12-22 使用者「分數 盾牌 讚 離開隊伍按鍵 都可以拆開不要在名牌上吧」：電腦版名牌只留名字；自己的分數／盾牌／讚／離開隊伍放積分賽標題下，隊友的滑鼠移上去才在名牌下面跳小卡片（放上面會被頂部選單蓋住） */
+html.po-hud #party-slots:not(.mobile-party) .party-label { min-width: 0; padding: 7px 20px 6px !important; }
+html.po-hud #party-slots:not(.mobile-party) .party-label b { font-size: 16px; line-height: 20px; }
+html.po-hud #party-slots:not(.mobile-party) .party-label.has-pop { pointer-events: auto; cursor: default; }
+html.po-hud .pl-pop { display: none; position: absolute; left: 0; top: 0; transform: translateX(-50%); padding-top: 6px; z-index: 3; pointer-events: auto; }
+html.po-hud .party-slot:has(.has-pop:hover) .pl-pop, html.po-hud .pl-pop:hover { display: block; animation: plPop .14s ease-out; }
+@keyframes plPop { from { opacity: 0; transform: translate(-50%, -4px); } }
+html.po-hud .pl-pop > div { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 14px 7px; background: #FFF4DF; border: 2px solid #0B1B3A; box-shadow: 3px 3px 0 rgba(11, 27, 58, .55); white-space: nowrap; }
+html.po-hud .pl-pop small { font: 800 12px/16px 'Noto Sans TC', sans-serif; color: #0B1B3A; }
+html.po-hud #party-slots:not(.mobile-party) .pl-pop .party-action { margin: 0; background: #0B1B3A !important; color: #FFF4DF !important; }
+html.po-hud #party-slots:not(.mobile-party) .pl-pop .party-action:hover { background: #D8583A !important; }
+html.po-hud #mc-mine { display: flex; align-items: center; gap: 8px; margin: -2px 0 10px; }
+html.po-hud #mc-mine[hidden] { display: none; }
+html.po-hud #mc-mine small { padding: 4px 12px; background: rgba(11, 27, 58, .78); color: #FFF4DF; font: 800 13px/18px 'Noto Sans TC', sans-serif; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+html.po-hud #mc-mine .pl-stat .pl-ic { color: #FFB81C; }
+html.po-hud #mc-mine .party-action { margin-left: auto; min-height: 0; height: 26px; padding: 0 14px; border: 0; border-radius: 0; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); background: rgba(11, 27, 58, .55); color: #FFF4DF; font: 800 12px/26px 'Noto Sans TC', sans-serif; letter-spacing: .06em; box-shadow: none; cursor: pointer; pointer-events: auto; }
+html.po-hud #mc-mine .party-action:hover { background: #FFF4DF; color: #0B1B3A; }
