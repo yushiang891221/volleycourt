@@ -137,7 +137,7 @@ export function startBadge(playing = () => false) {
   let was = false;   // 12-19 打完比賽：有未讀私訊就提醒（一場最多讀一次；心跳剛帶過數字就不讀）
   setInterval(async () => {
     const now = !!playing(); if (now) { was = true; return; } if (!was) return; was = false;
-    if (!(beatOn() && Date.now() - lastCountsAt < 130000)) { try { await refreshBadge(); } catch { return; } }
+    if (!(beatOn() && Date.now() - lastCountsAt < 190000))   /* 12-22 心跳最慢每 3 分鐘（073） */ { try { await refreshBadge(); } catch { return; } }
     const unread = Math.max(0, (+lastCounts?.total || 0) - (+lastCounts?.incoming || 0));
     if (unread > 0) dmNotice('dm:match', `比賽中有 ${unread} 則未讀私訊`, null);
   }, 2000);

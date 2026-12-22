@@ -91,7 +91,7 @@ async function errors(env) {
 }
 
 // 12-10 使用者「想要在手機上看遊玩玩家有誰」：登入的人在大廳、練習、比賽時每 60 秒 online_ping（supabase/037）
-//   → player_progress.online_at 在 150 秒內＝現在在線；暱稱另外從 profiles 查（兩張表沒有直接關聯，分兩次查）
+//   → player_progress.online_at 在 210 秒內＝現在在線（12-22 心跳改每 3 分鐘，supabase/073）；暱稱另外從 profiles 查（兩張表沒有直接關聯，分兩次查）
 // 12-12 使用者「線上人數跟線上玩家人數不一致」：報到紀錄只有「畫面開著」的人，台北算的是「連著」的人 → 兩邊合成一份名單，人數就是名單的長度。
 //   on＝台北給的 [{ id, status }]（台北還沒更新時是 null，只看報到紀錄）
 async function online(env, on) {
@@ -102,7 +102,7 @@ async function online(env, on) {
     return r.json();
   };
   const status = new Map((on || []).filter((x) => /^[0-9a-f-]{36}$/i.test(x.id)).map((x) => [x.id, x.status]));
-  const rows = await read({ online_at: `gte.${new Date(now - 150e3).toISOString()}`, order: 'online_at.desc', limit: '400' });
+  const rows = await read({ online_at: `gte.${new Date(now - 210e3).toISOString()}`, order: 'online_at.desc', limit: '400' });
   const got = new Set(rows.map((x) => x.user_id)), more = [...status.keys()].filter((id) => !got.has(id)), extra = [];
   for (let i = 0; i < more.length; i += 100) extra.push(...await read({ user_id: `in.(${more.slice(i, i + 100).join(',')})` }));
   for (const x of extra) { got.add(x.user_id); rows.push({ ...x, away: true }); }
