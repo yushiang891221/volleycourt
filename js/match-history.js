@@ -182,8 +182,8 @@ function courtSvg(b, pt) {
   if (pt.hit && pt.land) parts.push(`<line x1="${X(pt.hit[0])}" y1="${Z(pt.hit[1])}" x2="${X(pt.land[0])}" y2="${Z(pt.land[1])}" class="path"/>`);
   pt.pos.forEach((p, k) => {
     if (!p) return; const pl = b.players[k]; if (!pl) return;
-    const me = k === pt.by || k === pt.who;
-    parts.push(`<circle cx="${X(p[0])}" cy="${Z(p[1])}" r="${me ? 5.2 : 4}" class="p t${pl.t}${me ? ' me' : ''}${k === pt.who && k !== pt.by ? ' foul' : ''}"/>`);
+    const me = k === pt.by || k === pt.who || k === pt.atk;   // atk＝攔網得分時被攔下的攻擊手（紅圈，跟犯規一樣）
+    parts.push(`<circle cx="${X(p[0])}" cy="${Z(p[1])}" r="${me ? 5.2 : 4}" class="p t${pl.t}${me ? ' me' : ''}${(k === pt.who || k === pt.atk) && k !== pt.by ? ' foul' : ''}"/>`);
   });
   if (pt.hit) parts.push(`<circle cx="${X(pt.hit[0])}" cy="${Z(pt.hit[1])}" r="2.6" class="hit"/>`);
   if (pt.land) parts.push(`<g class="land" transform="translate(${X(pt.land[0])} ${Z(pt.land[1])})"><line x1="-4" y1="-4" x2="4" y2="4"/><line x1="-4" y1="4" x2="4" y2="-4"/></g>`);
