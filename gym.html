@@ -6004,7 +6004,7 @@ function snowLight() {
   if (MAPX.sandU) MAPX.sandU.uSunL.value = SNOW_SUN.clone().normalize();   // 雪坑的影子照這個光算
 }
 // ---- 走得到的範圍：擋住看得到的東西（看台、聖誕樹、雪橇、雪人、木屋）
-const SNOW_SOLID = [[0, 17.6, 13, 1.1], [0, -20, 3.4, 3.4], [-6.1, -17.6, 2.9, 0.75], [-10.4, -16.4, 0.3, 0.3], [0, -16.3, 4.5, 0.15], [5.9, -16.8, 0.65, 0.35], [-2.8, -17.2, 0.3, 0.3], [-20.6, -11.2, 0.3, 0.3], [21.05, 12.6, 0.5, 0.4], [-22, 4, 0.3, 0.3], [-13, -16.4, 0.15, 0.15], [13, -16.4, 0.15, 0.15], [-20, -16.4, 0.15, 0.15], [20, -16.4, 0.15, 0.15], [21, -9.5, 0.6, 0.6], [-21.5, 7.5, 0.6, 0.6], [9, -17, 0.6, 0.6], [22.5, 10, 0.6, 0.6], [-23, -12, 0.9, 0.9], [23.5, -14, 0.9, 0.9], [-23.5, 13.5, 0.9, 0.9], [23.5, 13.5, 0.9, 0.9], [-10, -20.5, 0.15, 0.15], [10, -20.5, 0.15, 0.15]];   // 最後兩個：燈帶的細桿
+const SNOW_SOLID = [[0, 18.5, 1.5, 1.5], [0, -20, 3.4, 3.4], [-6.1, -17.6, 2.9, 0.75], [-10.4, -16.4, 0.3, 0.3], [0, -16.3, 4.5, 0.15], [5.9, -16.8, 0.65, 0.35], [-2.8, -17.2, 0.3, 0.3], [-20.6, -11.2, 0.3, 0.3], [21.05, 12.6, 0.5, 0.4], [-22, 4, 0.3, 0.3], [-13, -16.4, 0.15, 0.15], [13, -16.4, 0.15, 0.15], [-20, -16.4, 0.15, 0.15], [20, -16.4, 0.15, 0.15], [21, -9.5, 0.6, 0.6], [-21.5, 7.5, 0.6, 0.6], [9, -17, 0.6, 0.6], [22.5, 10, 0.6, 0.6], [-23, -12, 0.9, 0.9], [23.5, -14, 0.9, 0.9], [-23.5, 13.5, 0.9, 0.9], [23.5, 13.5, 0.9, 0.9], [-10, -20.5, 0.15, 0.15], [10, -20.5, 0.15, 0.15]];   // 最後兩個：燈帶的細桿
 function snowWalkClamp(x, z) {
   x = clamp(x, -26, 26); z = clamp(z, -18.2, 20);
   for (const [bx, bz, w, h] of SNOW_SOLID) {
@@ -6357,75 +6357,30 @@ function snowMountains() {
 }
 function snowForest() {
   const out = [], r = rnd32(77), spots = [];
-  for (let i = 0, n = MAP_LITE ? 110 : 240; i < n; i++) {
+  for (let i = 0, n = MAP_LITE ? 45 : 100; i < n; i++) {   // 12-22 使用者「樹少一點」：240／110 → 100／45
     const a = r() * Math.PI * 2, d = 34 + r() * r() * 50, x = Math.cos(a) * d * 1.15, z = Math.sin(a) * d;
-    if (z > 12 && z < 26 && Math.abs(x) < 16) continue;   // 看台後面留空（從場上看得到看台）
     spots.push([x, z, 0.75 + r() * 0.7, r() * 6.28]);
   }
-  for (const [x, z] of [[-34, -20], [-38, -12], [-36, 16], [36, -18], [39, -6], [35, 18], [-20, -32], [20, -33], [-8, -34], [9, -36], [-28, 24], [28, 26]]) spots.push([x, z, 1 + r() * 0.4, r() * 6.28]);
+  for (const [x, z] of [[-34, -20], [-36, 16], [36, -18], [35, 18], [-20, -32], [20, -33], [-28, 24], [28, 26]]) spots.push([x, z, 1 + r() * 0.4, r() * 6.28]);
   const im = new THREE.InstancedMesh(snowFirGeo(8, 2.4, 0.85, 77, 'far'), snowFirMat(), spots.length), tk = new THREE.InstancedMesh(snowTrunkGeo(8, 2.4), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), spots.length);
   spots.forEach(([x, z, s, ry], i) => { const m = mapM4(x, snowLandY(x, z) - 0.2, z, ry, 0, 0, s); im.setMatrixAt(i, m); tk.setMatrixAt(i, m); });
   for (const o of [im, tk]) { o.castShadow = false; o.receiveShadow = !MAP_LITE; o.raycast = () => {}; o.computeBoundingSphere(); out.push(o); }
   out.push(snowMountains());
   return out;
 }
-// 12-22 看台拆掉（使用者「室外的拿掉」「空椅子也拿掉 不如換其他的東西讓地圖更好看」）→ 原本看台那塊（z 13～21）改成市集
-//   使用者給照片「攤位應該會長這樣 白色遮陽 白色小桌子 然後排連在一起好幾攤」：七攤排成一排（微微彎），每攤一支白色方形大陽傘、
-//   鋪白桌巾的小桌子、桌上一盞暖黃小燈和小東西；傘底下自己亮（像照片被燈照亮）；傘頂之間拉一串串燈泡，後面一排雪松
-//   全部併進雪地擺設那一件（不多畫圖指令）
-const SNOW_MKT = [-12, -8, -4, 0, 4, 8, 12].map((x) => [x, 16.9 + 0.012 * x * x]);
-function snowMarket(P, G, bulbs, M) {
-  // 12-22 使用者「市集再做的寫實一點」：傘改成上尖下緩兩段＋八根傘骨＋頂上小帽、傘柱有底座和手搖把；桌巾從桌面垂下來、下擺寬一點；
-  //   桌上有木盤、玻璃罐、麵包籃、小盆栽、價格牌、木箱疊在桌邊；攤主的高腳凳、桌子底下的紙箱；燈改成玻璃罩小燈；地上被燈照到的暖色光暈（snowMarketPools）
-  const r = rnd32(181), tops = [], tri = (a, b, c, col, list = P) => mapTri(list, [a, b, c], col, new THREE.Matrix4());
-  for (const [x, z] of SNOW_MKT) {
-    const y = snowLandY(x, z) - 0.03, ry = -x * 0.02, cx = x, cz = z + 0.55, c = Math.cos(ry), sn = Math.sin(ry);
-    const W = (dx, dz) => [cx + dx * c + dz * sn, cz - dx * sn + dz * c];   // 傘的座標（跟著傘轉一點）
-    // 傘柱＋十字底座＋手搖把
-    mapCyl(P, 0.035, 0.035, 2.9, '#E2E1DC', cx, y, cz, 8); mapBox(P, 0.9, 0.06, 0.12, '#9A9A96', cx, y + 0.03, cz, ry); mapBox(P, 0.12, 0.06, 0.9, '#9A9A96', cx, y + 0.03, cz, ry);
-    mapBox(P, 0.05, 0.05, 0.14, '#B8B8B4', cx, y + 1.5, cz + 0.07, ry); mapCyl(P, 0.04, 0.04, 0.05, '#2A2A2A', cx, y + 1.48, cz + 0.15, 6);
-    // 傘面：上段尖（高 0.55）、下段緩（外圈）；四角方傘，裡面一層自己亮
-    const H0 = y + 2.55, rimR = 1.85, midR = 1.15, apex = [cx, H0 + 0.8, cz], mid = [], rim = [];
-    for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, [mx, mz] = W(Math.cos(a) * midR, Math.sin(a) * midR), [rx, rz] = W(Math.cos(a) * rimR, Math.sin(a) * rimR); mid.push([mx, H0 + 0.3, mz]); rim.push([rx, H0, rz]); }
-    for (let k = 0; k < 4; k++) { const n = (k + 1) % 4, lift = 0.012;
-      tri(apex, mid[n], mid[k], '#F5F4EF'); tri(mid[k], mid[n], rim[n], '#F2F1EC'); tri(mid[k], rim[n], rim[k], '#F2F1EC');
-      const dn = (p) => [p[0], p[1] - lift, p[2]]; tri(dn(apex), dn(mid[k]), dn(mid[n]), '#F3D3A0', G); tri(dn(mid[k]), dn(rim[n]), dn(mid[n]), '#EFCB92', G); tri(dn(mid[k]), dn(rim[k]), dn(rim[n]), '#EFCB92', G);
-      const e0 = rim[k], e1 = rim[n]; tri(e0, e1, [e1[0], e1[1] - 0.16, e1[2]], '#ECEBE5'); tri(e0, [e1[0], e1[1] - 0.16, e1[2]], [e0[0], e0[1] - 0.16, e0[2]], '#ECEBE5');   // 傘邊垂布
-    }
-    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, [rx, rz] = W(Math.cos(a) * rimR * (k % 2 ? 1 : 0.72), Math.sin(a) * rimR * (k % 2 ? 1 : 0.72)), ty = H0 - 0.03 + (k % 2 ? 0 : 0.1), v = new THREE.Vector3(rx - cx, ty - (H0 + 0.2), rz - cz), L = v.length();
-      const g = new THREE.CylinderGeometry(0.012, 0.012, L, 4); g.translate(0, L / 2, 0); const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); P.push(mapCol(g, '#CFCFCA', new THREE.Matrix4().compose(new THREE.Vector3(cx, H0 + 0.2, cz), q, new THREE.Vector3(1, 1, 1)))); }   // 傘骨（從傘柱撐到傘面）
-    mapCyl(P, 0.05, 0.03, 0.12, '#DADAD5', cx, H0 + 0.78, cz, 8);   // 頂上小帽
-    // 桌子：桌面＋垂下來的桌巾（上窄下寬一點）＋桌腳露一點
-    mapBox(P, 1.8, 0.04, 0.82, '#F8F7F3', x, y + 0.78, z, ry);
-    { const g = new THREE.CylinderGeometry(0.66, 0.74, 0.66, 4, 1, true); g.rotateY(Math.PI / 4); g.scale(1.36, 1, 0.63); P.push(mapCol(g, '#F1F0EA', mapM4(x, y + 0.45, z, ry))); }
-    // 桌上：木盤、玻璃罐、麵包籃、小盆栽、價格牌、熱紅酒杯
-    const top = y + 0.8, at = (dx, dz) => [x + dx * c + dz * sn, z - dx * sn + dz * c];
-    { const [px, pz] = at(-0.55, -0.05); mapCyl(P, 0.24, 0.24, 0.03, '#9C7148', px, top, pz, 12); for (let k = 0; k < 4; k++) snowSph(P, 0.055, ['#C98A3E', '#B5162B', '#D9A93A', '#8A5A2B'][(k + x) & 3 & 3], px + Math.cos(k * 1.6) * 0.12, top + 0.07, pz + Math.sin(k * 1.6) * 0.1, 1, 0.8, 1, 6); }
-    for (let k = 0; k < 3; k++) { const [px, pz] = at(-0.1 + k * 0.13, -0.18); mapCyl(P, 0.045, 0.045, 0.14, '#CFE3E6', px, top, pz, 8); mapCyl(P, 0.04, 0.04, 0.09, ['#B5162B', '#D9A93A', '#6B3A2A'][k], px, top + 0.01, pz, 8); mapCyl(P, 0.048, 0.048, 0.03, '#C9A24A', px, top + 0.14, pz, 8); }   // 果醬罐
-    { const [px, pz] = at(0.4, -0.05); const b = new THREE.CylinderGeometry(0.2, 0.15, 0.12, 10, 1, true); P.push(mapCol(b, '#A8784E', mapM4(px, top + 0.06, pz))); for (let k = 0; k < 3; k++) { const g = new THREE.SphereGeometry(0.09, 8, 6); g.scale(1.6, 0.7, 0.8); P.push(mapCol(g, '#C68A45', mapM4(px + (k - 1) * 0.09, top + 0.12, pz + (k - 1) * 0.03, k))); } }   // 麵包籃
-    { const [px, pz] = at(0.72, 0.18); mapCyl(P, 0.07, 0.055, 0.1, '#9A5A3A', px, top, pz, 8); snowSph(P, 0.09, '#2E5E3A', px, top + 0.16, pz, 1, 1.2, 1, 6); }   // 小盆栽
-    { const [px, pz] = at(0.15, -0.36); mapBox(P, 0.22, 0.15, 0.02, '#2A2420', px, top + 0.08, pz, ry, -0.3); mapBox(P, 0.24, 0.17, 0.015, '#8A6A48', px, top + 0.08, pz + 0.006, ry, -0.3); }   // 價格小黑板
-    { const [lx, lz] = at(-0.15, 0.22); mapCyl(P, 0.07, 0.08, 0.04, '#3A3A3E', lx, top, lz, 10); G.push(mapCol(new THREE.CylinderGeometry(0.065, 0.065, 0.16, 10), '#FFD596', mapM4(lx, top + 0.12, lz))); mapCyl(P, 0.075, 0.06, 0.03, '#3A3A3E', lx, top + 0.2, lz, 10); }   // 玻璃罩小燈
-    // 桌邊疊兩個木箱、桌子後面一張高腳凳、底下一個紙箱
-    { const [bx, bz] = at(1.15, -0.05); mapBox(P, 0.48, 0.32, 0.38, '#8E6A44', bx, y + 0.16, bz, ry + 0.1); mapBox(P, 0.44, 0.3, 0.36, '#9C7650', bx + 0.02, y + 0.47, bz, ry - 0.08); for (let k = 0; k < 4; k++) snowSph(P, 0.06, k % 2 ? '#B5162B' : '#D98C2B', bx - 0.1 + (k % 2) * 0.18, y + 0.66, bz - 0.08 + (k > 1) * 0.16, 1, 1, 1, 6); }   // 木箱裝蘋果橘子
-    { const [sx, sz] = at(0.3, 0.75); mapCyl(P, 0.17, 0.17, 0.04, '#7A5A3A', sx, y + 0.66, sz, 10); for (let k = 0; k < 3; k++) { const a = k * 2.1, g = new THREE.CylinderGeometry(0.018, 0.022, 0.68, 5); P.push(mapCol(g, '#5A4430', mapM4(sx + Math.cos(a) * 0.12, y + 0.33, sz + Math.sin(a) * 0.12))); } }   // 攤主的高腳凳
-    tops.push([cx, H0 + 0.75, cz]);
-  }
-  for (let k = 0; k + 1 < tops.length; k++) { const [a, b] = [tops[k], tops[k + 1]]; snowString(bulbs, a[0], a[1] - 0.05, a[2], b[0], b[1] - 0.05, b[2], 10, 0.35); }   // 傘頂之間一串串
-  for (let k = 0; k < tops.length; k++) { const [x, yy, z] = tops[k], bx = x + (k % 2 ? 1.2 : -1.2); snowString(bulbs, x, yy - 0.05, z, bx, 3.8, z + 4.2, 9, 0.45); mapCyl(P, 0.05, 0.05, 3.9, '#3A3A3E', bx, snowLandY(bx, z + 4.2) - 0.1, z + 4.2, 6); }   // 往後拉到細桿上（像照片斜斜的燈串）
-  for (const [x, z] of [[-4.5, 23.2], [4.5, 23.4], [-13.5, 22.6], [13.5, 22.8], [-9, 24], [9.5, 24.2]]) { const s = 0.8 + r() * 0.35; snowFirMesh(P, M, 6.5 * s, 2.0 * s, 0.75, Math.round(x * 3 + z), mapM4(x, snowLandY(x, z) - 0.15, z, r() * 6)); }   // 後面一排雪松
-}
-// 每攤地上被燈照到的一圈暖光（中間亮、往外淡掉；加法混色、不寫深度，一次畫完）
-function snowMarketPools() {
-  const parts = [];
-  for (const [x, z] of SNOW_MKT) {
-    const g = new THREE.CircleGeometry(2.3, 24); g.rotateX(-Math.PI / 2); g.scale(1.25, 1, 1);
-    const n = g.attributes.position.count, col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const px = g.attributes.position.getX(i), pz = g.attributes.position.getZ(i), f = i === 0 ? 1 : 0; col.set([0.32 * f, 0.2 * f, 0.08 * f], i * 3); }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.translate(x, snowLandY(x, z + 0.3) + 0.04, z + 0.3); parts.push(g);
-  }
-  const m = new THREE.Mesh(mergeGeometries(parts, false), new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-  m.raycast = () => {}; m.renderOrder = 1; return m;
+// 12-22 看台拆掉（使用者「室外的拿掉」）→ 試過市集；使用者「市集不要了 就是有聖誕樹 有燈條就好」→ 原本看台那塊（球場 +z 邊線外）
+//   只放一棵 6 m 的聖誕樹（彩球、燈泡繞幾圈、頂上金星、樹下幾個禮物），四周的燈條（snowFairy）照舊；全部併進雪地擺設那一件
+function snowSideTree(P, G, bulbs, M) {
+  const x = 0, z = 18.5, y = snowLandY(x, z) - 0.1, H = 6, R = 2.1, r = rnd32(19);
+  snowFirMesh(P, M, H, R, 0.3, 19, mapM4(x, y, z, 1.3));
+  const at = (f, a, out = 1.0) => { const [dx, dy, dz] = snowFirAt(H, R, f, a, out); return [x + dx, y + dy, z + dz]; };
+  const cols = [SC.red, SC.gold, '#C9D3DE', '#2E6FD0', '#E0202E', '#F2C14E'];
+  for (let i = 0, n = MAP_LITE ? 22 : 40; i < n; i++) { const f = r() * 0.9, [ox, oy, oz] = at(f, r() * 6.28, 0.88); snowSph(P, 0.11 + 0.05 * (1 - f), cols[i % cols.length], ox, oy, oz, 1, 1, 1, MAP_LITE ? 7 : 10); }
+  for (let i = 0, n = MAP_LITE ? 50 : 90; i < n; i++) { const f = i / n * 0.95, a = f * 6.28 * 5, [bx, by, bz] = at(f, a, 0.94); bulbs.push([bx, by - 0.12, bz, i % 4]); }   // 燈串繞五圈
+  const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 0.17 : 0.42; if (i) sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  for (const ry of [0, Math.PI / 2]) { const st = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false }); st.translate(0, 0, -0.05); G.push(mapCol(st, '#FFD45C', mapM4(x, y + H + 0.35, z, ry))); }
+  const gc = [[SC.red, SC.gold], ['#2E6FD0', SC.white], [SC.green, SC.red], [SC.gold, SC.red], [SC.white, SC.red]];
+  for (let i = 0; i < (MAP_LITE ? 5 : 9); i++) { const a = r() * 6.28, d = 1.7 + r() * 0.8, s = 0.3 + r() * 0.3, [c1, c2] = gc[i % gc.length]; snowGift(P, x + Math.cos(a) * d, z + Math.sin(a) * d, s, s * (0.7 + r() * 0.6), s * (0.8 + r() * 0.4), c1, c2, r() * 3); }
 }
 // 站著的人（冬天衣服）＋聖誕老公公（雪橇旁揮手）
 function snowPeople(P) {
@@ -6461,7 +6416,7 @@ function snowBuild() {
   const g = new THREE.Group(); g.userData.mapScene = true; MAPX.softKind = 'snow';
   hfInit();
   const { W } = state.building, sn = snowTex(), P = [], G = [], bulbs = [], M = [];
-  snowMarket(P, G, bulbs, M); snowBigTree(P, G, bulbs, M);
+  snowSideTree(P, G, bulbs, M); snowBigTree(P, G, bulbs, M);
   snowCabin(P, G, -14, -24.5, 0); snowCabin(P, G, 14, -24.5, 0, 4.6, 4.0); snowCabin(P, G, -30, -5, Math.PI / 2, 5.0, 4.2); snowCabin(P, G, 30, 6, -Math.PI / 2, 4.8, 4.0);
   snowSleigh(P, -7.6, -17.6);
   snowMan(P, 21, -9.5, -Math.PI / 2 - 0.4, 1, 0); snowMan(P, -21.5, 7.5, Math.PI / 2 + 0.3, 0.95, 1); snowMan(P, 9, -17, Math.PI * 0.95, 0.8, 1); snowMan(P, 22.5, 10, -Math.PI / 2 + 0.5, 1.1, 0);
@@ -6480,7 +6435,7 @@ function snowBuild() {
   const props = new THREE.Mesh(mergeGeometries(P, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, envMapIntensity: 0.6, side: THREE.DoubleSide }));
   props.castShadow = !MAP_LITE; props.receiveShadow = true; props.raycast = () => {};
   const glow = new THREE.Mesh(mergeGeometries(G, false), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide })); glow.raycast = () => {};
-  g.add(...mapBuildGround(sn), props, glow, snowFirMerged(M), ...snowBulbs(bulbs), fairy, ...snowForest(), snowMarketPools(), snowFall(), ...(MAP_LITE ? [] : [snowAurora()]));
+  g.add(...mapBuildGround(sn), props, glow, snowFirMerged(M), ...snowBulbs(bulbs), fairy, ...snowForest(), snowFall(), ...(MAP_LITE ? [] : [snowAurora()]));
   MAPX.sand = sn;
   return g;
 }
@@ -13796,7 +13751,7 @@ const CW = { on: false, seat: 0, keyAt: 0, ui: null, asked: 0, askT: 0, fov: 60 
 // 座位（世界座標；球場中心在原點）：[名字, x, 眼睛高, z, 視野角度]。視野比平常窄（像拿望遠鏡），遠的位子球場才不會只有一小塊。體育館照 03-z-map-arena.js 看台（一樓每排深 0.85、高 0.42；二樓從 8.25 m 起每排高 0.56），
 //   坐在兩排之間（前一排觀眾的頭在眼睛下面）；側邊坐在中間的走道上，前面不會被擋。沙灘照 03-z-map-scene.js 看台（六階、每階深 0.85、高 0.45）
 function cwSeats() {
-  if (mapSoft()) return [['場邊中間', 0, 2.3, 14.4, 60], ['場邊左邊', -9.5, 2.3, 13.9, 58], ['場邊右邊', 9.5, 2.3, 13.9, 58]];   // 12-22 沙灘、雪地看台拆掉了（使用者「室外的拿掉」）：觀眾看不到人，鏡頭放在涼亭／市集前面、比人高一點（看得到整個場）
+  if (mapSoft()) return [['場邊中間', 0, 2.3, 14.4, 60], ['場邊左邊', -9.5, 2.3, 13.9, 58], ['場邊右邊', 9.5, 2.3, 13.9, 58]];   // 12-22 沙灘、雪地看台拆掉了（使用者「室外的拿掉」）：觀眾看不到人，鏡頭放在場邊、比人高一點（看得到整個場）
   return [['一樓側邊', 0, 3.35, ARENA_Z + 3.25, 50], ['二樓側邊', 0, 10.0, ARENA_Z + 11.8, 36], ['端線後面', ARENA_X + 3.2, 3.35, 0, 48]];   // 照場邊擋板算（12-18 擋板拉近 1.5 m，座位跟著走）
 }
 function cwSit(k) {
