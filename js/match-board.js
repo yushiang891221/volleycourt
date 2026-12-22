@@ -6,7 +6,7 @@
 //     sc: 最後比分（一局制）或最後一局比分, sets: [贏幾局, 贏幾局] 或 null, sl: [[25,21], [18,25], ...] 每局比分,
 //     players: [{ i: 序號, n: 名字, t: 隊 0/1, ai: 電腦, sub: 真人中途離開由電腦代打, k: 扣球, b: 攔網, a: 發球得分, as: 助攻, p: 完美接球, e: 失誤, rt: 評分, mvp, role }],
 //     points: [{ set: 第幾局, sc: [隊0, 隊1]（這一分打完的比分）, w: 得分隊, kind: 'spike' 等動作（沒有＝''）,
-//                by: 得分的人序號（-1＝沒有，例如對方失誤）, who: 犯規的人序號（-1＝沒有）, why: 原始說明,
+//                by: 得分的人序號（-1＝沒有，例如對方失誤）, who: 犯規的人序號（-1＝沒有）, atk: 攔網得分時被攔的攻擊手序號（-1＝沒有）, why: 原始說明,
 //                text: 一行字（例：小明 扣球得分）, hit: [x, z] 最後一擊位置或 null, land: [x, z] 落點或 null,
 //                pos: [[x, z] 或 null]（照 players 順序，當下每個人站在哪） }] }
 // 座標：公尺，x 沿球場長邊（網在 0，正負各 9 是底線），z 沿短邊（正負 4.5 是邊線）。隊伍每局可能換邊，看 pos 裡那一隊的人在 x 的哪一邊。
@@ -37,8 +37,9 @@ export function decodePoints(pl, wt, count, players = []) {
     sc = sc.slice(); sc[w]++;
     const by = (b1 & 15) - 1, who = (b1 >> 4) - 1, why = b2 === 255 ? '' : String(words[b2] || '');
     const name = (k) => (players[k] ? players[k].n : '');
-    const text = by >= 0 && name(by) ? `${name(by)} ${KIND_TEXT[kind] || '擊球'}得分` : why || '對方失誤';
-    out.push({ set, sc, w, kind: (b0 >> 1) & 15 ? kind : '', by, who, why, text, hit, land, pos });
+    const isBlock = kind === 'block' || kind === 'stuff', atk = isBlock ? who : -1;
+    const text = by >= 0 && name(by) ? `${name(by)} ${KIND_TEXT[kind] || '擊球'}得分${atk >= 0 && name(atk) ? `（攔下${name(atk)}）` : ''}` : why || '對方失誤';
+    out.push({ set, sc, w, kind: (b0 >> 1) & 15 ? kind : '', by, who: isBlock ? -1 : who, atk, why, text, hit, land, pos });
   }
   return out;
 }

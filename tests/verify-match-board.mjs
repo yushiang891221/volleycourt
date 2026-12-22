@@ -10,7 +10,7 @@ const d = { id: 'room-1#3-abc', team: ids6, six: true, bo: 3, sets: [2, 1], setL
 const log = [];
 const push = (set, w, e) => log.push({ set, w, pos, ...e });
 push(1, 0, { kind: 'spike', by: 'a2', hit: [1.2, -2.3], land: [-7.4, 3.1], why: '落地得分' });
-push(1, 1, { kind: 'block', by: 'b3', hit: [-0.4, 0.6], land: [1.8, -0.2], why: '落地得分' });
+push(1, 1, { kind: 'block', by: 'b3', who: null, atk: 'a2', hit: [-0.4, 0.6], land: [1.8, -0.2], why: '落地得分' });
 push(1, 1, { who: 'a4', why: '連擊（小美 連續碰兩次）' });
 push(1, 0, { kind: 'bump', land: [-12.5, 6], why: 'OUT 出界' });                      // 對方打出界（最後一下是得分隊的人？沒有 by → 文字用說明）
 for (let i = 0; i < 40; i++) push(2, i % 2, { kind: 'serve', by: i % 2 ? 'b1' : 'a1', hit: [8.8, 0], land: [-6, 1], why: '落地得分' });
@@ -27,7 +27,7 @@ assert.equal(B.players[6].ai, true); assert.equal(B.players[6].n, '電腦', '名
 assert.equal(B.points.length, log.length);
 const [p1, p2, p3, p4] = B.points;
 assert.equal(p1.text, '小明 扣球得分'); assert.deepEqual(p1.sc, [1, 0]); assert.deepEqual(p1.hit, [1.2, -2.2], '每 0.2 公尺一格');
-assert.equal(p2.text, '阿華 攔網得分'); assert.deepEqual(p2.sc, [1, 1]);
+assert.equal(p2.text, '阿華 攔網得分（攔下小明）'); assert.deepEqual(p2.sc, [1, 1]); assert.equal(p2.atk, 1); assert.equal(p2.who, -1);
 assert.equal(p3.text, '連擊（小美 連續碰兩次）'); assert.equal(B.players[p3.who].n, '小美'); assert.equal(p3.by, -1);
 assert.equal(p4.text, 'OUT 出界'); assert.equal(p4.hit, null); assert.deepEqual(p4.land, [-12.4, 6]);
 assert.ok(Math.abs(p1.pos[0][0] - 1) < 0.11 && Math.abs(p1.pos[11][0] + 6) < 0.11, '站位');

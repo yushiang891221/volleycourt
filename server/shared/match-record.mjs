@@ -25,7 +25,7 @@ export function recordFor(d, roomId, ctx = null) {
 
 // ---- 12-22 詳細對戰紀錄（supabase/072）：一場存一份全場計分板＋每一分怎麼得分（站位版），網頁 js/match-board.js 解開 ----
 // 使用者 12-22「站位版」「有辦法直接優化流量嗎」：逐分紀錄壓成位元組再轉 base64，一分約 2v2 15 個位元組、6v6 32 個位元組。
-// 每一分：b0＝得分隊(bit0)｜動作代碼(bit1～4)｜有擊球點(bit5)｜有落點(bit6)；b1＝得分的人序號+1(低 4 位)｜犯規的人序號+1(高 4 位)；
+// 每一分：b0＝得分隊(bit0)｜動作代碼(bit1～4)｜有擊球點(bit5)｜有落點(bit6)；b1＝得分的人序號+1(低 4 位)｜犯規的人序號+1(高 4 位；攔網得分時是被攔的攻擊手)；
 //         b2＝說明文字在 wt 裡的序號（255＝沒有）；b3＝第幾局；接著擊球點 x,z、落點 x,z（有才放）、每個球員站位 x,z（照 pp 順序）。
 // 座標：球場本地公尺（x 沿長邊、網在 0；z 沿短邊），每 0.2 公尺一格、128＝0，255＝沒有。比分不存，網頁照每分得分隊從 0:0 推回來。
 export const PL_KIND = ['', 'spike', 'tip', 'block', 'stuff', 'serve', 'set', 'bump', 'through', 'overhead', 'hit'];   // 其他動作＝11
@@ -38,7 +38,8 @@ export function packPoints(log, ids) {
     if (!e || (e.w !== 0 && e.w !== 1)) continue;
     const kk = PL_KIND.indexOf(e.kind), kind = !e.kind ? 0 : kk > 0 ? kk : 11;
     const hit = xz(e.hit), land = xz(e.land);
-    const by = idx.has(e.by) ? idx.get(e.by) + 1 : 0, who = idx.has(e.who) ? idx.get(e.who) + 1 : 0;
+    const two = e.kind === 'block' && !idx.has(e.who) ? e.atk : e.who;   // 攔網得分：犯規的人那格放被攔的攻擊手（比賽核心 h.pointLog 的 atk）
+    const by = idx.has(e.by) ? idx.get(e.by) + 1 : 0, who = idx.has(two) ? idx.get(two) + 1 : 0;
     let w = 255; const why = typeof e.why === 'string' ? e.why.trim().slice(0, 60) : '';
     if (why) { if (!wi.has(why) && wt.length < 250) { wi.set(why, wt.length); wt.push(why); } if (wi.has(why)) w = wi.get(why); }
     out.push(e.w | (kind << 1) | (hit ? 32 : 0) | (land ? 64 : 0), by | (who << 4), w, clamp(e.set | 0, 0, 255));
