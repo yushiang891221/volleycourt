@@ -90,7 +90,7 @@
       for(const k of ['room-lv','room-to','room-best','room-view','room-fun'])$(k).disabled=locked||!s.isHost;
       $('room-map').disabled=locked||!s.isHost;$('room-map').value=s.map||'';$('room-map').closest('label').hidden=(s.fun||'none')!=='none';   /* 娛樂模式一律室內：不顯示場地 */
       if(s.fun==='cloth')$('room-view').disabled=true;
-      syncSegs();if(!initDone&&s.isHost&&!locked)applyInit();
+      syncSegs();if(!initDone&&s.isHost&&!locked){initDone=true;setTimeout(applyInit,0);}   /* 12-22 使用者「選了雪地進去先進體育館、按準備才切去雪地」：這裡是在 roomRulesChanged 裡面被叫的，同步套設定會讓外面那層接著用舊設定（室內）把場地換回去 → 等這一輪跑完再套 */
       $('room-tactics-note').textContent=rotation?'當輪 3 號位舉球；依號位輪轉，不判越位。後排攻擊與攔網限制保留。':'固定 S／OH／OP／MB，發球後跑到專職位置；接發球時判越位。';
       panel.querySelector('header + p').textContent=(n===6&&rotation?'依當輪號位分工，3 號位負責舉球；接第一球時由隊友補舉。':'發球時維持正確的前後左右相對位置，發球後依分工行動。')+(view?` 這場${view}。`:'');
       $('room-ready').hidden=locked;$('room-ready').textContent=mine?'取消準備':'準備';$('room-ready').setAttribute('aria-pressed',String(mine));
