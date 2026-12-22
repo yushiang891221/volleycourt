@@ -133,7 +133,9 @@ function renderParty() {
       //   自己的分數／盾牌／讚／離開隊伍搬到積分賽卡片（renderMine），隊友的滑鼠移到名牌上才跳小卡片（手機照舊）
       if (slim()) { label.append(name, rank); if (kick) label.append(kick); }
       else {
-        label.append(name);
+        // 12-22 使用者「名字下面還是要加牌位」：名字下面一行只寫段位（分數、盾牌、讚還是分開放）；斷線中就寫斷線中
+        const tier = document.createElement('small'); tier.className = 'pl-tier'; tier.textContent = m.online === false ? '斷線中' : (i === 0 ? (Number(m.placed) >= 10 || m.placed === true) && m.tier : m.tier) || '開啟天梯模式';
+        label.append(name, tier);
         if (i === 0) {
           renderMine({ ...m, likes: myLikes ?? m.likes }, kick);
           // 12-22 使用者「護盾可以放在人的頭上 名牌上面」
@@ -141,7 +143,7 @@ function renderParty() {
         }
         else { const pop = document.createElement('div'); pop.className = 'pl-pop'; const card = document.createElement('div'); card.append(rank); if (kick) card.append(kick); pop.append(card); el.append(pop); label.classList.add('has-pop'); }
       }
-      if (m.online === false) { const status = document.createElement('small'); status.textContent = '斷線中'; label.append(status); }
+      if (slim() && m.online === false) { const status = document.createElement('small'); status.textContent = '斷線中'; label.append(status); }
       el.append(label); squeezeLater(name);
       if (slim() && i > 0) { el.classList.add('avatar-card'); const icon = document.createElement('span'); icon.className = 'party-avatar'; icon.textContent = (m.name || '球')[0]; el.prepend(icon); }
     } else {
