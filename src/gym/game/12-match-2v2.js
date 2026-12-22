@@ -285,6 +285,7 @@ function vmOnTouch(b, id, kind) {
     else if (VM.wire.event) VM.wire.event.actor = id;
   }
   vmPerfTouch(id, kind, b);   // WEB-010 戰績
+  if (VM.pointLog) vmPLogTouch(id, kind, b);   // 12-22 詳細對戰紀錄：每次碰球記一下站位（只有伺服器裁判）
   if (typeof hlTouch === 'function') hlTouch(id, kind, b.v ? b.v.length() : 0);   // 精華剪輯：誰、什麼時候碰球
   if (VM.phase === 'rally' && VM.ball && balls.includes(VM.ball) && b !== VM.ball) return;
   VM.ball = b; b.spike = null; b.floorHit = null; if (kind !== 'block') b.blkDone = false;
@@ -362,6 +363,7 @@ function vmPoint(win, why, how, who) {   // who＝犯規的人（不一定是最
   if (VM.phase !== 'rally') return;
   const L = VM.hlLast; VM.hlLast = null;   // 得分精華：最後碰球的是得分這一隊＝他打出這一分；對手失誤送分＝null（不重播）
   const by = L && L.team === win ? L.id : null, byK = by ? L.kind : undefined;
+  if (VM.pointLog) vmPLogPoint(win, why, how, who, L, by);   // 12-22 詳細對戰紀錄（why＝一進來的原始說明，後面加的「拿下第幾局」不算）
   vmPerfPoint(win, how, who);   // WEB-010 戰績
   const r = scorePoint(VM, win);   /* B2：比分、發球權、局數、換場判定在 engine/rules.js */
   vbAudioEvent('point', win, why, by, byK);   // 哨音（一般／局末長哨／結束）＋觀眾＋DJ（11-z-ambience.js）
@@ -379,6 +381,24 @@ function vmPoint(win, why, how, who) {   // who＝犯規的人（不一定是最
   const land = VM.land; VM.land = null;
   vmBroadcast(true, null, { win, why, by, k: byK, sb: tabPack(), ...(land ? { fl: land } : {}) });   // by／k／sb（TAB 戰績板）跟著原本的得分訊息走，不多送訊息
   if (typeof hlOnPoint === 'function') hlOnPoint(win, why, by, byK);
+}
+/* 12-22 詳細對戰紀錄（帳號經濟線；使用者 12-22「站位版」「開始做」）：伺服器裁判每一分記一筆，只放伺服器記憶體（MatchHost.pointLog，host.mjs 開賽時建 VM.pointLog），不廣播給玩家。
+   網頁版房主沒有 VM.pointLog，不記。座標＝球場本地公尺（跟 vmBallL 一樣：x 沿長邊、網在 0；z 沿短邊），一位小數。
+   一筆：{ set, w 得分隊, why, how?('land'|'cross'，沒有＝人的犯規), kind 得分隊最後一下的動作, by 得分的人, who 犯規的人, hit 最後一下碰球位置, land 得分當下球的位置, pos {id:[x,z]} 最後一下碰球那一瞬間（沒碰球＝得分當下）, atk? 攔網得分時被攔的攻擊手 } */
+const vmR1 = (v) => Math.round(v * 10) / 10;
+function vmPLogPos() { const o = {}; for (const id of VM.team.flat()) { if (!id) continue; const q = vmPos(id); if (q) o[id] = [vmR1(q.x), vmR1(q.z)]; } return o; }
+function vmPLogTouch(id, kind, b) {
+  const [x, z] = vmL(b.m.position.x, b.m.position.z), P = VM.pSnap, team = vmTeamOf(id);
+  const atk = kind !== 'block' || !P ? null : P.kind === 'block' ? P.atk : P.team !== team && ['spike', 'tip', 'hit'].includes(P.kind) ? P.id : null;   // 兩個人一起攔：被攔的攻擊手照傳下去
+  VM.pSnap = { id, kind, team, hit: [vmR1(x), vmR1(z)], pos: vmPLogPos(), atk };
+}
+function vmPLogPoint(win, why, how, who, L, by) {
+  const S = VM.pSnap; VM.pSnap = null; if (VM.pointLog.length >= 400) return;
+  const b = VM.ball, fl = VM.land, land = fl ? vmL(fl[0], fl[1]) : b && b.m ? vmL(b.m.position.x, b.m.position.z) : null;
+  const e = { set: VM.setNo || 1, w: win, why: String(why || '').slice(0, 60), kind: L && L.team === win ? L.kind : null, by: by || null, who: who || null, hit: S ? S.hit : null, land: land ? [vmR1(land[0]), vmR1(land[1])] : null, pos: S ? S.pos : vmPLogPos() };
+  if (how) e.how = how;
+  if (S && S.atk && e.kind === 'block') e.atk = S.atk;
+  VM.pointLog.push(e);
 }
 // 12-16 精華跳過：主機（伺服器或開房的人）收到「跳過」，所有真人都跳過了：收尾轉場 1.2 秒＋回到現場 HL_GAP 秒後擺發球位置
 const HL_GAP = 1.5;   /* 12-16 使用者（管理平台）「精華播完改成等 1.5 秒」：以前 3 */

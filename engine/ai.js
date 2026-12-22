@@ -75,9 +75,10 @@ export function createAi(G) {
     let best = null; for (const id of G.VM.team[team]) { if (id === passer || id === P.setter || !G.VM.ai.has(id)) continue; const e = eta(id); if (!best || e < best.e) best = { id, e }; }
     if (best && best.e < e0) { P.setter = best.id; P.fix = true; }
   }
-  /* 12-22 接球輔助「按住接球＝喊我的」（使用者 12-22 要做，規格 競品研究/規格_接球輔助.md）：真人按住接球、而且照一般跑速 2.6 m/s 來得及跑到 → 電腦讓這一球。
+  /* （下面幾個小工具用 const 寫：自動檢查 tests/engine-for-tests.cjs 會把 `function 名字(` 改成 __ai.名字，沒開放的函式就叫不到）
+     12-22 接球輔助「按住接球＝喊我的」（使用者 12-22 要做，規格 競品研究/規格_接球輔助.md）：真人按住接球、而且照一般跑速 2.6 m/s 來得及跑到 → 電腦讓這一球。
      只在這一隊還沒碰到、對面打過來（含發球）的球；真人放開而且還沒碰到 → 交回原本要接的電腦。用本來就送的姿勢判斷（G.vmClaim），不多送訊息 */
-  function vmClaimer(team, B) {
+  const vmClaimer = function (team, B) {
     if (typeof G.vmClaim !== 'function') return null;
     const p = G.vmPredL(B, 0.9); if (!p) return null;
     let best = null;
@@ -87,19 +88,19 @@ export function createAi(G) {
       if (d <= 10 && d <= 0.8 + 2.6 * p.t && (!best || d < best.d)) best = { id, d };
     }
     return best && best.id;
-  }
-  function vmClaimFix(team, B, P, setterFor) {
+  };
+  const vmClaimFix = function (team, B, P, setterFor) {
     if (!P || P.stage !== 0 || G.VM.touch.team === team) return P;
     const c = vmClaimer(team, B);
     if (c && c !== P.passer && G.VM.ai.has(P.passer)) { if (!P.un) P.un = P.passer; P.passer = c; P.setter = setterFor(c); if (P.attacker != null) P.attacker = c; }
     else if (!c && P.un && P.passer !== P.un && !G.VM.ai.has(P.passer) && !(typeof G.vmClaim === 'function' && G.vmClaim(P.passer))) { const u = P.un; P.un = null; P.passer = u; P.setter = setterFor(u); if (P.attacker != null) P.attacker = u; }
     return P;
-  }
+  };
   function vmPossession(team, B) {
     const P = vmPossession0(team, B), ids = G.VM.team[team];
     return vmClaimFix(team, B, P, (id) => ids.find((i) => i !== id));
   }
-  function vmPossession0(team, B) {
+  const vmPossession0 = function (team, B) {
     const P0 = G.VM.poss[team];
     if (P0) {
       /* 12-16 使用者「很短的跳發 AI都會接不到，一個人跑位一個人要接，結果跑位的人比較接近，另一個人就判斷不接」：
@@ -118,7 +119,7 @@ export function createAi(G) {
     const passer = d[0] <= d[1] ? ids[0] : ids[1], setter = ids.find((i) => i !== passer);
     G.VM.poss[team] = { stage: 0, passer, setter, attacker: passer };
     return G.VM.poss[team];
-  }
+  };
   function vmAiStep(a, dt) {
     const sd = G.vmSide(a.team), b = G.VM.ball, live = G.VM.phase === 'rally' && b && G.balls.includes(b);
     a.swingT = Math.max(0, a.swingT - dt);
@@ -835,7 +836,7 @@ export function createAi(G) {
     const k = G.vm6Idx(G.vmMe()); if (k >= 0) G.toast(`你在 ${k + 1} 號位（${k >= 1 && k <= 3 ? '前排' : '後排'}・${G.V6_NAME[G.VM.role[G.vmMe()]]}）`, 1600);
   }
   function vm6Possession(team, B) { return vmClaimFix(team, B, vm6Possession0(team, B), (id) => vm6SetterFor(team, id)); }   /* 12-22 真人按住接球＝電腦讓（vmClaimFix） */
-  function vm6Possession0(team, B) {
+  const vm6Possession0 = function (team, B) {
     if (G.vmSmallCount()) return vmSmallPossession(team,B); // WEB003B
   
     if (G.VM.poss[team]) return G.VM.poss[team];
@@ -850,7 +851,7 @@ export function createAi(G) {
     if (!best) return null;
     G.VM.poss[team] = { stage: 0, passer: best.id, setter: vm6SetterFor(team, best.id), attacker: null };
     return G.VM.poss[team];
-  }
+  };
   function vm6SetterFor(team, passer) {
     { const pr = vmProSetter(team, passer); if (pr) return pr; }   // 企聯：誰離舉球點近誰舉
     if (G.vmSmallCount() > 1 || G.VM.tactics === 'rotation') {

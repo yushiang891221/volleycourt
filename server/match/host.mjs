@@ -19,7 +19,7 @@ const FUN_KINDS = ['water', 'banana', 'ice', 'smoke', 'shrink', 'shield', 'pan',
 export class MatchHost {
   // publish(t, d)：把訊息送給房間裡所有人（寄件人是 srv）
   constructor(publish, log = () => {}) {
-    this.result = null;
+    this.result = null; this.pointLog = [];
     this.frameTimes = new Map(); this.frameAcks = null; this.paused = false;
     this.publish = (t, d) => {
       if (t === 'vm' && d?.e === 'result') this.result = structuredClone(d);
@@ -70,6 +70,7 @@ export class MatchHost {
     this.frameTimes.clear(); this.paused = false; this.missAt = new Map(); this.subbed = new Set(); this.subInfo = new Map(); this.forfeitBy = null;
     this.itStat = this.fun === 'items' ? { at: Date.now(), six: !!d.six, k: {}, pend: [], last: null, done: false } : null;
     if (d.six) g.vm6Start(c, d.sg === 1 ? 1 : -1, {}, seats); else g.vmStart(c, d.sg === 1 ? 1 : -1, null, [], seats);
+    this.pointLog = g.VM.pointLog = []; g.VM.pSnap = null;   // 12-22 詳細對戰紀錄：每一分一筆（src/gym/game/12-match-2v2.js vmPLogPoint），只留在伺服器，server.mjs 結算時讀；棄權結束也留到當下
     // 2026-12-06：AI 帳號的能力卡（伺服器配對時給的；每項限制在 ±0.45，網頁送來的也不能超過）
     const bots = d.rules && d.rules.bots && typeof d.rules.bots === 'object' ? d.rules.bots : {};
     for (const [id, a] of g.VM.ai) { const p = bots[id] && bots[id].prof; if (!p || typeof p !== 'object' || !p.s || typeof p.s !== 'object') continue;

@@ -2501,6 +2501,7 @@ export function createGameCore(S = {}) {
       else if (VM.wire.event) VM.wire.event.actor = id;
     }
     vmPerfTouch(id, kind, b);   // WEB-010 戰績
+    if (VM.pointLog) vmPLogTouch(id, kind, b);   // 12-22 詳細對戰紀錄：每次碰球記一下站位（只有伺服器裁判）
     if (typeof hlTouch === 'function') hlTouch(id, kind, b.v ? b.v.length() : 0);   // 精華剪輯：誰、什麼時候碰球
     if (VM.phase === 'rally' && VM.ball && balls.includes(VM.ball) && b !== VM.ball) return;
     VM.ball = b; b.spike = null; b.floorHit = null; if (kind !== 'block') b.blkDone = false;
@@ -2567,6 +2568,7 @@ export function createGameCore(S = {}) {
     if (VM.phase !== 'rally') return;
     const L = VM.hlLast; VM.hlLast = null;   // 得分精華：最後碰球的是得分這一隊＝他打出這一分；對手失誤送分＝null（不重播）
     const by = L && L.team === win ? L.id : null, byK = by ? L.kind : undefined;
+    if (VM.pointLog) vmPLogPoint(win, why, how, who, L, by);   // 12-22 詳細對戰紀錄（why＝一進來的原始說明，後面加的「拿下第幾局」不算）
     vmPerfPoint(win, how, who);   // WEB-010 戰績
     const r = scorePoint(VM, win);   /* B2：比分、發球權、局數、換場判定在 engine/rules.js */
     vbAudioEvent('point', win, why, by, byK);   // 哨音（一般／局末長哨／結束）＋觀眾＋DJ（11-z-ambience.js）
@@ -2584,6 +2586,21 @@ export function createGameCore(S = {}) {
     const land = VM.land; VM.land = null;
     vmBroadcast(true, null, { win, why, by, k: byK, sb: tabPack(), ...(land ? { fl: land } : {}) });   // by／k／sb（TAB 戰績板）跟著原本的得分訊息走，不多送訊息
     if (typeof hlOnPoint === 'function') hlOnPoint(win, why, by, byK);
+  }
+  const vmR1 = (v) => Math.round(v * 10) / 10;
+  function vmPLogPos() { const o = {}; for (const id of VM.team.flat()) { if (!id) continue; const q = vmPos(id); if (q) o[id] = [vmR1(q.x), vmR1(q.z)]; } return o; }
+  function vmPLogTouch(id, kind, b) {
+    const [x, z] = vmL(b.m.position.x, b.m.position.z), P = VM.pSnap, team = vmTeamOf(id);
+    const atk = kind !== 'block' || !P ? null : P.kind === 'block' ? P.atk : P.team !== team && ['spike', 'tip', 'hit'].includes(P.kind) ? P.id : null;   // 兩個人一起攔：被攔的攻擊手照傳下去
+    VM.pSnap = { id, kind, team, hit: [vmR1(x), vmR1(z)], pos: vmPLogPos(), atk };
+  }
+  function vmPLogPoint(win, why, how, who, L, by) {
+    const S = VM.pSnap; VM.pSnap = null; if (VM.pointLog.length >= 400) return;
+    const b = VM.ball, fl = VM.land, land = fl ? vmL(fl[0], fl[1]) : b && b.m ? vmL(b.m.position.x, b.m.position.z) : null;
+    const e = { set: VM.setNo || 1, w: win, why: String(why || '').slice(0, 60), kind: L && L.team === win ? L.kind : null, by: by || null, who: who || null, hit: S ? S.hit : null, land: land ? [vmR1(land[0]), vmR1(land[1])] : null, pos: S ? S.pos : vmPLogPos() };
+    if (how) e.how = how;
+    if (S && S.atk && e.kind === 'block') e.atk = S.atk;
+    VM.pointLog.push(e);
   }
   const HL_GAP = 1.5;
   function vmHlSkip(id) {
