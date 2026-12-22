@@ -58,7 +58,7 @@ function staTick(dt) {
   const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==st)staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
   el.hidden = false; el.style.setProperty('--v', STA.v.toFixed(3)); const k = STA.lock ? 'lock' : STA.v < 0.3 ? 'low' : ''; if (el.dataset.k !== k) el.dataset.k = k;
 }
-const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };   /* 12-16 晚使用者「固定都70%就好」：80→70 */   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
+const VB = { assist: true, assistM: 5, rcv: null, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };   /* 12-16 晚使用者「固定都70%就好」：80→70 */   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
 // 球速（球的時間倍率）：很慢 0.55、慢 0.7（預設）、正常 1；預測出來的時間都換算成真實時間，提示、輔助、AI 才會對得上
 const VB_SPEEDS = [[0.55, '很慢'], [0.7, '慢'], [1, '正常']];
 // Room ball speed starts at the original default, never from personal storage.
@@ -2222,13 +2222,13 @@ function vbMatePass(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有�
 }
 /* 12-18 使用者（手機）：「一傳到舉球中間沒有落點圈」→ 練習模式的拋球（自己拋起來要舉的球、專項舉球陪練傳過來的球）以前有藍色站位圈，12-17 藍圈拿掉後什麼都沒有 → 也畫白色落點圈。
    隊友一傳、練習拋球這兩種只畫圈（VB.land）：不放進 VB.target，所以不會亮「接球」鍵、不會提示按住接球、也不把人帶過去（這球是要舉的） */
-function vbAssist(inputMag) {
+function vbAssist(inputMag, dt) {
   VB.target = null; VB.land = null;
   const drill = !!TUT_COACH.drill, prac = !VM.on && !VB.npc && (!TUT_COACH.id || (drill && TUT_COACH.drill.mode === 'set'));   // 自由練習（沒開陪練）、專項舉球
   if ((drill && !prac) || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;   // 專項要自行判讀球路與移位（舉球專項只畫傳過來的球）
   if (walk.hold || walk.sit) return null;
   const ct = vbCourt(); if (!ct) return null;
-  const sg = Math.sign(ct.lx) || 1; let best = null, land = null;
+  const sg = Math.sign(ct.lx) || 1, hold = typeof vbRcvHold === 'function' && vbRcvHold(), aM = VB.assistM > 0 ? VB.assistM : 0; let best = null, land = null;
   for (const b of balls) {
     /* 12-07 使用者：攔網 touch 過的球沒有落點提示、很難抓去哪接 → 攔網碰過的球（自己攔到的也算，攔網不算一次觸球）整個半場都提示，不自動帶身體 */
     /* 12-14 使用者：TOUCH OUT 的球都沒有落點 → 舉球後 4 秒內不畫的規則也擋到攔網碰過的球（舉球到攔網不到 2 秒）；最後一下是攔網就照畫，攔完又舉起來的照舊不畫。自己攔完還在空中也先畫出來 */
@@ -2240,16 +2240,39 @@ function vbAssist(inputMag) {
     if (!far && performance.now() - (b.oppT || 0) > (keep ? 3500 : 2500)) continue;
     const pr = vbPredict(bp, b.v, 0.8, b); if (!pr || pr.t > (far ? 5 : keep ? 4.2 : 3.5) || vbNetStop(ct.c, bp, b, pr)) continue;
     const [lx] = toLocalOf(ct.c, pr.x, pr.z); if (Math.sign(lx) !== sg) continue;
-    const d = Math.hypot(pr.x - walk.x, pr.z - walk.z), fl = vbPredict(bp, b.v, BALL_R, b) || pr; if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > (far ? 14 : keep ? 4.3 : 3.5)) continue;   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
+    const d = Math.hypot(pr.x - walk.x, pr.z - walk.z), fl = vbPredict(bp, b.v, BALL_R, b) || pr; if (Math.min(d, Math.hypot(fl.x - walk.x, fl.z - walk.z)) > Math.max(far ? 14 : keep ? 4.3 : 3.5, hold ? aM + (keep ? 0.8 : 0) : 0)) continue;   /* 12-22 按住接球時，自動跑的距離（設定 3～10 m）內的球也算 */   /* 12-15：平的重扣，腰高那點和落地差 2 m 多，站在圈旁邊也要看得到 */
     const c = { ...pr, b, d, fast: b.v.length() > 14 };
     if (mate || feed) { if (!land || pr.t < land.t) land = c; } else if (!best || pr.t < best.t) best = c;
   }
   VB.target = best; VB.land = best ? null : land;
-  if (!best || !VB.assist || walk.air || best.d > 4.3) return null;   /* 遠的球只畫圈，不把人帶過去 */
-  const [fx, fz] = vbFwd(), pr2 = vbPredict(vbTruePos(best.b), best.b.v, vbRecvHy(), best.b) || best, sx = pr2.x - fx * RECV_PLAT.fwd, sz = pr2.z - fz * RECV_PLAT.fwd, dx = sx - walk.x, dz = sz - walk.z, d = Math.hypot(dx, dz);   /* 12-10：球到前臂平台那個高度時，落在平台上（以前球到 0.8 m 時在身體前 0.45 m＝胸口前面） */
-  if (d < 0.08) return null;
-  const sp = Math.min(1.3, d * 3) * (inputMag > 0.01 ? 0.5 : 1);
-  return [(dx / d) * sp, (dz / d) * sp];
+  return typeof vbRcvRun === 'function' ? vbRcvRun(best, inputMag, dt) : null;   // （自動檢查只抽出 vbAssist 時沒有 vbRcvRun）
+}
+/* 12-22 接球輔助改版（使用者：「無論老手新手都可以開 又不會覺得視角或是人物位移一直被強拉」；選「預設 5 公尺」「舊的輔助拿掉」；規格 競品研究/規格_接球輔助.md）
+   - 只有按住接球（電腦 V、手機接球鈕）才自動跑到落點；落點在設定距離（VB.assistM：關／3／5／7／10 m）內才跑。舊的「沒按也每秒 1.3 m 帶過去、推方向只減半」拿掉。
+   - 這一球推過方向超過 3 成＝整球聽玩家的，放開也不再接手；換一球才重算（VB.rcv 跟著 VB.target 的球）。
+   - 只移動身體、不轉鏡頭；0.15 秒加到跑速、最後 0.5 m 慢慢減速；跑速＝一般跑步 2.6 m/s（自己衝刺 4.9 比較快）。
+   - 球 0.5 秒內到：最多再多滑 0.5 m 對準前臂平台。接得好不好照舊看手臂角度和時機。
+   - 接球時機（手臂抬起角度）從跑到位（離平台 25 cm 內）才開始算，不是從按下（使用者 12-22 選） */
+const vbAssistM = (v) => v === false ? 0 : typeof v === 'number' && isFinite(v) ? Math.min(10, Math.max(0, v)) : 5;   // 舊存檔 true＝5 m、false＝關
+function vbRcvHold() { return !!(walk.recv && walk.recv.hold && !walk.recv.dive) && !walk.air && !walk.dive && !(walk.down > 0); }
+const RCV_RUN = 2.6;
+function vbRcvRun(best, inputMag, dt) {
+  if (!best || (VB.rcv && VB.rcv.b !== best.b)) VB.rcv = null;
+  if (!best) return null;
+  const st = VB.rcv || (VB.rcv = { b: best.b, own: false, go: false, v: [0, 0], ex: 0 }), hold = vbRcvHold();
+  if (hold && inputMag > 0.3) st.own = true;   // 推方向超過 3 成：這一球都聽玩家的
+  const stop = () => { st.v = [0, 0]; return null; };
+  if (!hold || st.own || !(VB.assistM > 0)) return stop();
+  if (!st.go && best.d > VB.assistM) return stop();   // 起跑前才看距離；跑起來之後落點微動不會突然停
+  const [fx, fz] = vbFwd(), pr2 = vbPredict(vbTruePos(best.b), best.b.v, vbRecvHy(), best.b) || best, sx = pr2.x - fx * RECV_PLAT.fwd, sz = pr2.z - fz * RECV_PLAT.fwd, dx = sx - walk.x, dz = sz - walk.z, d = Math.hypot(dx, dz);   /* 球到前臂平台那個高度時，落在平台上 */
+  st.go = true; dt = Math.min(0.05, Math.max(0.001, dt || 1 / 60));
+  if (d <= 0.25 || pr2.t <= 0.32) st.at = true; else if (!st.at && walk.recv) walk.recv.up = performance.now();   /* 使用者 12-22 選「跑到位才開始算」：自動跑的路上手臂先不抬，跑到球下面才開始算接球時機（vbRecvArmDeg 從 recv.up 算）；到位後一直等照樣會抬太平；還沒到位但球 0.32 秒內就到（按下到最好角度要 0.32 秒）也開始算，免得碰球時手臂還很斜 */
+  let want = d < 0.04 ? 0 : RCV_RUN * Math.min(1, d / 0.5), slide = false;   // 最後 0.5 m 慢慢減速
+  if (d >= 0.04 && pr2.t < 0.5 && st.ex < 0.5) { const fast = Math.min(d / Math.max(0.08, pr2.t), want + (0.5 - st.ex) / dt); if (fast > want) { st.ex += (fast - want) * dt; want = fast; slide = true; } }   // 球快到了：最多多滑 0.5 m（滑步起得快一點）
+  if (want > d / dt) want = d / dt;   // 不衝過頭
+  const tx = d > 1e-6 ? (dx / d) * want : 0, tz = d > 1e-6 ? (dz / d) * want : 0, ax = tx - st.v[0], az = tz - st.v[1], am = Math.hypot(ax, az), lim = (RCV_RUN / 0.15) * (slide ? 3 : 1) * dt;   // 0.15 秒加到跑速
+  if (am > lim) { st.v[0] += (ax / am) * lim; st.v[1] += (az / am) * lim; } else st.v = [tx, tz];
+  return Math.hypot(st.v[0], st.v[1]) < 0.01 ? null : [st.v[0], st.v[1]];
 }
 // ---- 視角輔助：球朝你來時鏡頭輕輕轉向球；等舉球時只幫你抬頭看球，左右留給你瞄準；剛動過滑鼠就不幫
 function vbCamAssist(dt) {

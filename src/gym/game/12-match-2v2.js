@@ -67,6 +67,12 @@ function vmRoomClamp(lx, lz) {
   const B = hallBounds(); return vmL(clamp(x, B.x0 + 0.4, B.x1 - 0.4), clamp(z, B.z0 + 0.4, B.z1 - 0.4));
 }
 // 每個人在球場座標裡的位置
+/* 12-22 接球輔助「按住接球＝喊我的」：真人按住接球（姿勢 19 站著接／3 蹲低接）就算要接這球，電腦隊友讓（engine/ai.js vmClaimFix）。用本來就送的姿勢，不多送訊息 */
+function vmClaim(id) {
+  if (!id || VM.ai.has(id)) return false;
+  if (id === vmMe()) return !!(walk.recv && walk.recv.hold) && !walk.air;
+  const p2 = NET.peers.get(id); return !!p2 && (p2.pose === 19 || p2.pose === 3) && !((p2.y || 0) > 0.1);
+}
 function vmPos(id) {
   if (VM.ai.has(id)) { const a = VM.ai.get(id); return { x: a.x, z: a.z }; }
   if (id === vmMe()) { const [x, z] = vmL(walk.x, walk.z); return { x, z }; }

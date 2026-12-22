@@ -1888,7 +1888,7 @@ export function createGameCore(S = {}) {
     const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==st)staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
     el.hidden = false; el.style.setProperty('--v', STA.v.toFixed(3)); const k = STA.lock ? 'lock' : STA.v < 0.3 ? 'low' : ''; if (el.dataset.k !== k) el.dataset.k = k;
   }
-  const VB = { assist: true, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };
+  const VB = { assist: true, assistM: 5, rcv: null, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };
   function vbCourt() { const ct = courtAt(walk.x, walk.z, true); return ct && !ct.c.use ? ct : null; }
   function vbPredict(p, v, y, ball = null) {
     if (ball && (ball.acc || ball.float)) return vbPredictFx(p, v, y, ball);
@@ -2354,6 +2354,11 @@ export function createGameCore(S = {}) {
     }
     if (BALL_OPEN.on) return BALL_OPEN.sand ? vmL(clamp(x, -19, 19), clamp(z, -15.5, 13.8)) : vmL(...arenaClamp(x, z, 0.5));
     const B = hallBounds(); return vmL(clamp(x, B.x0 + 0.4, B.x1 - 0.4), clamp(z, B.z0 + 0.4, B.z1 - 0.4));
+  }
+  function vmClaim(id) {
+    if (!id || VM.ai.has(id)) return false;
+    if (id === vmMe()) return !!(walk.recv && walk.recv.hold) && !walk.air;
+    const p2 = NET.peers.get(id); return !!p2 && (p2.pose === 19 || p2.pose === 3) && !((p2.y || 0) > 0.1);
   }
   function vmPos(id) {
     if (VM.ai.has(id)) { const a = VM.ai.get(id); return { x: a.x, z: a.z }; }
@@ -4181,6 +4186,7 @@ export function createGameCore(S = {}) {
     get vm6Idx() { return vm6Idx; },
     get vm6P() { return vm6P; },
     get vmBallL() { return vmBallL; },
+    get vmClaim() { return vmClaim; },
     get vmL() { return vmL; },
     get vmLv() { return vmLv; },
     get vmMe() { return vmMe; },

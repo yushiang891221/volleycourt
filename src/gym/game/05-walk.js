@@ -48,7 +48,7 @@ function applyPersonalSettings() {
   applyNameTags();
   const p = VBSettings.values;
   if (quality !== p.quality) { quality = p.quality; perf.n = 0; perf.sum = 0; applyQuality(false); }
-  VB.assist = p.assist; SFX.on = !p.mute;
+  VB.assistM = vbAssistM(p.assist); VB.assist = VB.assistM > 0; SFX.on = !p.mute;   /* 12-22 接球輔助改成距離（關／3／5／7／10 m，預設 5）；舊存檔 true＝5、false＝關。VB.assist 照舊當「輔助開著」（碰球範圍放寬那些） */
   if (SFX.bus) SFX.bus.out.gain.value = sfxOutGain();
   if (walk.on) { camera.fov = walkFov(); camera.updateProjectionMatrix(); }
   if (applyPersonalSettings.third !== p.third) { TP.manual = null; applyPersonalSettings.third = p.third; }
@@ -307,7 +307,7 @@ function updateWalk(dt) {
   }
   else if (walk.air) { vx = walk.air.vx + vx * 0.12; vz = walk.air.vz + vz * 0.12; walk.target = null; vbAssist(0); /* 攔網碰到的球：還沒落地就看得到落點圈 */ }
   else if (SETM.m && !SETM.m.all) { vx = vz = 0; walk.vel = [0, 0]; }   // 舉球轉盤開著：腳站住，專心選球路
-  else { walk.vel = [vx, vz]; const as0 = vbAssist(mag), as = okOn() ? okMove(mag, dt) : vbManualSetMove(vx, vz) || as0; if (as) { vx += as[0]; vz += as[1]; } }
+  else { walk.vel = [vx, vz]; const as0 = vbAssist(mag, dt), as = okOn() ? okMove(mag, dt) : vbManualSetMove(vx, vz) || as0; if (as) { vx += as[0]; vz += as[1]; } }
   if (RoomChat.isOpen || (typeof RH !== 'undefined' && RH.on)) { vx = vz = 0; walk.vel = [0, 0]; }   /* 12-18 結算時不能走動（手機搖桿也是） */
   if (keyMoving) { vx = vz = 0; walk.vel = [0, 0]; walk.target = null; }
   // 12-07 使用者：往前撲完在地上原地 360 度轉 → 以前人物方向＝鏡頭方向，趴著時移滑鼠、鏡頭自動追球，整個人就跟著在地上轉

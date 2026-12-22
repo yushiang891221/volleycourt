@@ -33,6 +33,7 @@ const AI_GAME = {
   get vm6Idx() { return vm6Idx; },
   get vm6P() { return vm6P; },
   get vmBallL() { return vmBallL; },
+  get vmClaim() { return vmClaim; },
   get vmL() { return vmL; },
   get vmLv() { return vmLv; },
   get vmMe() { return vmMe; },

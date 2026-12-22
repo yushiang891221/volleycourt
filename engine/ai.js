@@ -2,7 +2,7 @@
 // 由 tools 從 gym 搬過來：函式內容沒有改，只把用到的遊戲東西改成 G.名字（G 由使用的人提供，見 src/gym/game/13a-ai-engine.js）。
 // G 需要提供：BALL_R、JUMP_G、NET、NETS、ROLE_SUPER、THREE、V6_BASE、V6_NAME、VM、VM_LEVELS、balls、ballsGroup、clamp、netBallHit、newBallMesh、rkGauss、serveVel、sfx、staCfg、staCost、state、toast、vbClearAir、vbHardDefl、vbImpact、vbLaunch、vbMarkSet、vbShotVel、vm6Front、vm6Idx、vm6P、vmBallL、vmL、vmLv、vmMe、vmOnTouch、vmOppPos、vmPos、vmPositionSetters、vmPredL、vmPro、vmProLv、vmRoomClamp、vmServer、vmSide、vmSmallCount、vmSmallLabel、vmTeamOf、vmW、walk、gameRandom（比賽專用亂數）
 // 之後在伺服器上跑時，G 換成伺服器版本（沒有畫面，只有位置與規則）。
-export const AI_DEPS = ["BALL_R","JUMP_G","NET","NETS","ROLE_SUPER","THREE","V6_BASE","V6_NAME","VM","VM_LEVELS","balls","ballsGroup","clamp","gameRandom","netBallHit","newBallMesh","rkGauss","serveVel","sfx","staCfg","staCost","state","toast","vbClearAir","vbHardDefl","vbImpact","vbLaunch","vbMarkSet","vbShotVel","vm6Front","vm6Idx","vm6P","vmBallL","vmL","vmLv","vmMe","vmOnTouch","vmOppPos","vmPos","vmPositionSetters","vmPredL","vmPro","vmProLv","vmRoomClamp","vmServer","vmSide","vmSmallCount","vmSmallLabel","vmTeamOf","vmW","walk"];
+export const AI_DEPS = ["BALL_R","JUMP_G","NET","NETS","ROLE_SUPER","THREE","V6_BASE","V6_NAME","VM","VM_LEVELS","balls","ballsGroup","clamp","gameRandom","netBallHit","newBallMesh","rkGauss","serveVel","sfx","staCfg","staCost","state","toast","vbClearAir","vbHardDefl","vbImpact","vbLaunch","vbMarkSet","vbShotVel","vm6Front","vm6Idx","vm6P","vmBallL","vmClaim","vmL","vmLv","vmMe","vmOnTouch","vmOppPos","vmPos","vmPositionSetters","vmPredL","vmPro","vmProLv","vmRoomClamp","vmServer","vmSide","vmSmallCount","vmSmallLabel","vmTeamOf","vmW","walk"];
 import { applyCard, applyRookie, brainFor, DEFAULT_BRAIN } from './ai-brain.js';
 export function createAi(G) {
   // 能力卡（a.prof＝{ style, s }，伺服器替 AI 帳號設定）套在程度上；戰術腦：訓練時 G.VM.brain[隊] 優先，再來是帳號自己的，最後是一般 AI 的
@@ -75,7 +75,31 @@ export function createAi(G) {
     let best = null; for (const id of G.VM.team[team]) { if (id === passer || id === P.setter || !G.VM.ai.has(id)) continue; const e = eta(id); if (!best || e < best.e) best = { id, e }; }
     if (best && best.e < e0) { P.setter = best.id; P.fix = true; }
   }
+  /* 12-22 接球輔助「按住接球＝喊我的」（使用者 12-22 要做，規格 競品研究/規格_接球輔助.md）：真人按住接球、而且照一般跑速 2.6 m/s 來得及跑到 → 電腦讓這一球。
+     只在這一隊還沒碰到、對面打過來（含發球）的球；真人放開而且還沒碰到 → 交回原本要接的電腦。用本來就送的姿勢判斷（G.vmClaim），不多送訊息 */
+  function vmClaimer(team, B) {
+    if (typeof G.vmClaim !== 'function') return null;
+    const p = G.vmPredL(B, 0.9); if (!p) return null;
+    let best = null;
+    for (const id of G.VM.team[team]) {
+      if (!id || G.VM.ai.has(id) || !G.vmClaim(id)) continue;
+      const q = G.vmPos(id), d = q ? Math.hypot(q.x - p.x, q.z - p.z) : 99;
+      if (d <= 10 && d <= 0.8 + 2.6 * p.t && (!best || d < best.d)) best = { id, d };
+    }
+    return best && best.id;
+  }
+  function vmClaimFix(team, B, P, setterFor) {
+    if (!P || P.stage !== 0 || G.VM.touch.team === team) return P;
+    const c = vmClaimer(team, B);
+    if (c && c !== P.passer && G.VM.ai.has(P.passer)) { if (!P.un) P.un = P.passer; P.passer = c; P.setter = setterFor(c); if (P.attacker != null) P.attacker = c; }
+    else if (!c && P.un && P.passer !== P.un && !G.VM.ai.has(P.passer) && !(typeof G.vmClaim === 'function' && G.vmClaim(P.passer))) { const u = P.un; P.un = null; P.passer = u; P.setter = setterFor(u); if (P.attacker != null) P.attacker = u; }
+    return P;
+  }
   function vmPossession(team, B) {
+    const P = vmPossession0(team, B), ids = G.VM.team[team];
+    return vmClaimFix(team, B, P, (id) => ids.find((i) => i !== id));
+  }
+  function vmPossession0(team, B) {
     const P0 = G.VM.poss[team];
     if (P0) {
       /* 12-16 使用者「很短的跳發 AI都會接不到，一個人跑位一個人要接，結果跑位的人比較接近，另一個人就判斷不接」：
@@ -810,7 +834,8 @@ export function createAi(G) {
     if (G.vmSmallCount()) { G.toast(G.vmSmallLabel(G.vmMe()),1600); return; } // WEB003B
     const k = G.vm6Idx(G.vmMe()); if (k >= 0) G.toast(`你在 ${k + 1} 號位（${k >= 1 && k <= 3 ? '前排' : '後排'}・${G.V6_NAME[G.VM.role[G.vmMe()]]}）`, 1600);
   }
-  function vm6Possession(team, B) {
+  function vm6Possession(team, B) { return vmClaimFix(team, B, vm6Possession0(team, B), (id) => vm6SetterFor(team, id)); }   /* 12-22 真人按住接球＝電腦讓（vmClaimFix） */
+  function vm6Possession0(team, B) {
     if (G.vmSmallCount()) return vmSmallPossession(team,B); // WEB003B
   
     if (G.VM.poss[team]) return G.VM.poss[team];
