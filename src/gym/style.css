@@ -1324,6 +1324,7 @@ body.touch-ui .vpad button.tb.hitok::before { content: ""; position: absolute; i
 .vc > .vc-mic b { position: absolute; right: -5px; bottom: -3px; min-width: 12px; padding: 0 2px; border-radius: 3px; background: #FFF4DF; color: #0B1B3A; font: 800 9px/12px 'Noto Sans TC', sans-serif; }
 .vc > .vc-mic b:empty { display: none; }
 .walk-ui .vc.talk > .vc-mic { background: #FFB81C; color: #0B1B3A; box-shadow: 0 0 0 3px rgba(255,184,28,.35); }
+.walk-ui .vc.open:not(.talk) > .vc-mic { border-color: #4FEBA6; color: #4FEBA6; box-shadow: 0 0 0 3px rgba(79,235,166,.3); }   /* 12-22 自動感應開著（還沒講話）：綠框；講話時照上面變黃 */
 .vc-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .walk-ui .vc-list button { display: flex; align-items: center; gap: 4px; max-width: 104px; min-height: 0; padding: 2px 7px 2px 5px; border: 0; border-radius: 999px; background: rgba(11,27,58,.62); color: #8C97AE; font: 700 11px/1.2 'Noto Sans TC', sans-serif; }
 .vc-list button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

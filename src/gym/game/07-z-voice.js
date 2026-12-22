@@ -128,20 +128,47 @@ function vcSetWant(on) {
   vcUiState();
 }
 function vcDown() {   // 關掉語音、離開房間、不能用了：連線全斷、麥克風還給系統
-  VC.talk = false;
+  VC.talk = false; vadStop(); VAD.off = VAD.fail = false;   // 下一場自動感應照設定重新開
   for (const id of [...VC.pcs.keys()]) vcClose(id, vcLink());
   if (VC.mic) { VC.mic.getTracks().forEach((t) => t.stop()); VC.mic = null; }
   VC.hiAt.clear();
 }
 
+// ---- 12-22 自動感應（使用者「如果做可以一直講話不用按按鍵可以嗎」→「可以去音效那裏改要用哪一種模式按按鍵或是自動感應」）
+//   設定「音效 → 比賽語音講話方式」選自動感應：語音打開、有隊友就自動開麥克風（麥克風鍵／講話鍵變成開關，關掉之後這場不再自己開）
+//   開著時每 0.05 秒看麥克風音量，比背景音量大 3 倍（至少 0.012）才算在講 → vcTalk(true) 送出；安靜 0.7 秒停送（跟按住講話一樣整條停，省流量）
+const vcAuto = () => typeof VBSettings !== 'undefined' && VBSettings.values?.talkMode === 'auto';
+const VAD = { on: false, ctx: null, an: null, buf: null, timer: 0, floor: 0.004, loud: 0, off: false, fail: false };
+async function vcOpen(on, byUser) {
+  if (byUser) { VAD.off = !on; VAD.fail = false; }
+  if (on === VAD.on) return;
+  if (!on) { vadStop(); vcTalk(false); vcUiState(); return; }
+  if (!VC.want || !vcMates().length) return;
+  VAD.on = true; vcUiState();
+  const s = await vcMic(); if (!s || !VAD.on) { if (!s) VAD.fail = true; vadStop(); vcUiState(); return; }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; VAD.ctx = new AC();
+    VAD.an = VAD.ctx.createAnalyser(); VAD.an.fftSize = 1024; VAD.ctx.createMediaStreamSource(s).connect(VAD.an); VAD.buf = new Float32Array(VAD.an.fftSize);
+    if (VAD.ctx.state !== 'running') VAD.ctx.resume().catch(() => {});
+  } catch (e) { VAD.fail = true; vadStop(); vcUiState(); toast('這個瀏覽器不能自動感應，請到設定改回按鍵', 2500); return; }
+  VAD.loud = 0; VAD.floor = 0.004; VAD.timer = setInterval(vadTick, 50);
+}
+function vadStop() { VAD.on = false; clearInterval(VAD.timer); VAD.timer = 0; try { VAD.ctx?.close(); } catch (e) { /* ignore */ } VAD.ctx = VAD.an = VAD.buf = null; }
+function vadTick() {
+  if (!VAD.an || document.hidden) { if (VC.talk) vcTalk(false); return; }
+  VAD.an.getFloatTimeDomainData(VAD.buf); let e = 0; for (let i = 0; i < VAD.buf.length; i++) e += VAD.buf[i] * VAD.buf[i];
+  const rms = Math.sqrt(e / VAD.buf.length), now = performance.now();
+  if (rms > Math.max(0.012, VAD.floor * 3)) { VAD.loud = now; VAD.floor += (rms - VAD.floor) * 0.001; } else VAD.floor += (rms - VAD.floor) * (rms < VAD.floor ? 0.3 : 0.02);   // 背景音量：變小馬上跟、變大慢慢跟；一直很大聲（電風扇、電視）約 20 秒後也當背景，不會整場一直送
+  const talk = now - VAD.loud < 700; if (talk !== VC.talk) vcTalk(talk);
+}
 // ---- 畫面：左邊一顆耳機鍵（開／關）；打開後多一顆麥克風（按住講話）＋隊友名單（點名字單獨靜音，講話時亮）
 function vcUiBuild() {
   const root = document.createElement('div'); root.className = 'vc'; root.hidden = true;
   root.innerHTML = `<button type="button" class="vc-on" aria-label="語音">${VC_ICON.head}</button><button type="button" class="vc-mic" aria-label="按住講話">${VC_ICON.mic}<b></b></button><ul class="vc-list"></ul>`;
   const on = root.querySelector('.vc-on'), mic = root.querySelector('.vc-mic'), list = root.querySelector('.vc-list');
   on.addEventListener('click', (e) => { e.stopPropagation(); vcSetWant(!VC.want); toast(VC.want ? '語音開啟：只有隊友聽得到' : '語音關閉', 1600); });
-  const up = (e) => { e.stopPropagation(); vcTalk(false); };
-  mic.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); try { mic.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } vcTalk(true); });
+  const up = (e) => { e.stopPropagation(); if (!vcAuto()) vcTalk(false); };
+  mic.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (vcAuto()) { vcOpen(!VAD.on, true); return; } try { mic.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } vcTalk(true); });   // 自動感應：點一下開／關
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) mic.addEventListener(ev, up);
   mic.addEventListener('contextmenu', (e) => e.preventDefault());
   list.addEventListener('click', (e) => {
@@ -156,7 +183,8 @@ function vcUiBuild() {
 }
 function vcUiState() {
   const u = VC.ui; if (!u) return;
-  u.root.dataset.on = VC.want ? '1' : '0'; u.root.classList.toggle('talk', VC.talk);
+  u.root.dataset.on = VC.want ? '1' : '0'; u.root.classList.toggle('talk', VC.talk); u.root.classList.toggle('open', VAD.on);
+  u.mic.setAttribute('aria-label', vcAuto() ? (VAD.on ? '關麥克風' : '開麥克風') : '按住講話');
   const k = typeof VBSettings !== 'undefined' && VBSettings.values?.keys?.talk;
   u.mic.querySelector('b').textContent = matchMedia('(pointer: coarse)').matches || !k ? '' : VBSettings.keyName(k);
 }
@@ -195,7 +223,8 @@ function vcTick() {
   const mates = vcMates();
   for (const id of [...VC.pcs.keys()]) if (!mates.includes(id)) vcClose(id, true);   // 換隊、離開了
   vcUi(mates.length > 0, mates);
-  if (!VC.want || !mates.length) { if (VC.talk) vcTalk(false); return; }
+  if (!VC.want || !mates.length) { if (VAD.on) vcOpen(false); if (VC.talk) vcTalk(false); return; }
+  if (vcAuto() ? !VAD.on && !VAD.off && !VAD.fail : VAD.on) vcOpen(vcAuto());   // 自動感應：沒被自己關掉就開著；換回按鍵就關
   if (!VC.ice) { if (vcLocal()) VC.ice = []; else if (VC.iceN < 4 && Date.now() - VC.iceAsk > 8000) { VC.iceAsk = Date.now(); VC.iceN++; NET.tx.publish('vc-ice', { ice: 1 }); } return; }
   const now = Date.now(), t = performance.now();
   for (const id of mates) {
@@ -229,10 +258,12 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
   if (e.repeat) return;
   if (!VC.want) { vcSetWant(true); toast('語音開啟：只有隊友聽得到', 1600); return; }
+  if (vcAuto()) { vcOpen(!VAD.on, true); toast(VAD.off ? '麥克風關閉' : '麥克風開啟：有聲音就會送給隊友', 1600); return; }   // 自動感應：講話鍵＝開關
   vcTalk(true);
 }, true);
-addEventListener('keyup', (e) => { if (vcKeyIs(e) && VC.talk) vcTalk(false); }, true);
-addEventListener('blur', () => { if (VC.talk) vcTalk(false); });
+addEventListener('keyup', (e) => { if (vcKeyIs(e) && VC.talk && !vcAuto()) vcTalk(false); }, true);
+addEventListener('blur', () => { if (VC.talk && !vcAuto()) vcTalk(false); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && VC.talk) vcTalk(false); });
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (VAD.ctx && VAD.ctx.state === 'suspended') VAD.ctx.resume().catch(() => {}); }, true);   // 自動開的麥克風（沒有點擊）：iPhone 要等點一下才開始聽
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (VC.blocked) { VC.blocked = false; for (const P of VC.pcs.values()) if (P.audio && P.audio.paused) P.audio.play().catch(() => {}); } }, true);
 addEventListener('vb-settings-change', vcUiState);
