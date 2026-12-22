@@ -21120,27 +21120,46 @@ function vbManualSetLanding() {
 //   往反方向走就完全不拉，往球走或橫著走時幫一半；球在 2.5 m 外要自己先跑過去。碰得到的範圍沒有變大，球也不會被拉過來
 function vbManualSetMove(vx, vz) {
   if (!VB.assist) return null;
-  const L = vbManualSetLanding(); if (!L || L.d < 0.04 || L.d > 2.5) return null;
+  const L = vbManualSetLanding();
+  if (typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW && typeof vbSetRun === 'function') return vbSetRun(L, vx, vz);   // 手機：A 自動跑到球下（電腦照舊下面）
+  if (!L || L.d < 0.04 || L.d > 2.5) return null;
   const H = vbManualSetHand(), ux = (L.x - H.x) / L.d, uz = (L.z - H.z) / L.d, own = Math.hypot(vx, vz), along = own > 0.05 ? (vx * ux + vz * uz) / own : 1;
   if (along < -0.3) return null;
   const sp = Math.min(walk.setAim || walk.setQ ? 2 : 1.3, L.d / Math.max(0.15, L.t - 0.1), L.d * 6) * (own > 0.05 ? 0.5 : 1);
   return [ux * sp, uz * sp];
+}
+/* 12-22 使用者「先做a,b 只給手機」A：輪到你舉球（或按住舉）就自動跑到球下：落點 7 m 內才起跑（說好 5 m；實測 2 對 2 隊友一傳離舉球的人 4.6～5.8 m，5 m 一半不跑 → 7 m）、一般跑速 2.6 m/s、0.15 秒加到跑速、最後 0.5 m 慢慢減速；
+   推搖桿超過 3 成＝這一球都聽玩家的（跟手機接球輔助同一套）。手機接球輔助設「關」也一起關（共用 VB.assist，使用者這次不分開） */
+const SET_RUN_M = 7;
+function vbSetRun(L, vx, vz) {
+  if (!L || (VB.srun && VB.srun.b !== L.b)) VB.srun = null;
+  if (!L) return null;
+  const st = VB.srun || (VB.srun = { b: L.b, own: false, go: false, v: [0, 0] });
+  if (Math.hypot(vx, vz) > RCV_RUN * 0.3) st.own = true;
+  if (st.own || (!st.go && L.d > SET_RUN_M)) { st.v = [0, 0]; return null; }
+  st.go = true;
+  const H = vbManualSetHand(), dx = L.x - H.x, dz = L.z - H.z, d = Math.hypot(dx, dz), dt = Math.min(0.05, Math.max(0.001, VB.dt || 1 / 60));
+  let want = d < 0.04 ? 0 : RCV_RUN * Math.min(1, d / 0.5); if (want > d / dt) want = d / dt;
+  const tx = d > 1e-6 ? (dx / d) * want : 0, tz = d > 1e-6 ? (dz / d) * want : 0, ax = tx - st.v[0], az = tz - st.v[1], am = Math.hypot(ax, az), lim = (RCV_RUN / 0.15) * dt;
+  if (am > lim) { st.v[0] += (ax / am) * lim; st.v[1] += (az / am) * lim; } else st.v = [tx, tz];
+  return Math.hypot(st.v[0], st.v[1]) < 0.01 ? null : [st.v[0], st.v[1]];
 }
 // 放開 Q／E＝推球：球還很遠（超過 1 秒）或沒有球＝只是收手；早太多（超過 0.3 秒）手就空推了；剛過去、手還碰得到就馬上碰；其他等球到最靠近手的那一刻碰
 function vbManualSetRelease() {
   const a = walk.setAim; if (!a || a.shot) return false;
   if (walk.paused || !walk.on) { vbManualSetCancel(); return true; }
   if (a.snap) { walk.yaw += a.snap; a.snap = 0; }   // 手機按一下就放開：還沒轉完的直接轉到
-  const manual = vbManualSetShot(a.back, (performance.now() - a.chargingAt) / 1000), near = vbManualSetBall(), R = vbSetReach(near?.b);
-  if (!near || near.t > 1) { vbManualSetCancel(); return true; }
+  const manual = vbManualSetShot(a.back, (performance.now() - a.chargingAt) / 1000), near0 = vbManualSetBall(), qb = (!near0 || near0.t > 1) && typeof vbSetQueueBall === 'function' ? vbSetQueueBall() : null, near = qb || near0, R = vbSetReach(near?.b);
+  if (!near || near.t > (qb ? 2 : 1)) { vbManualSetCancel(); return true; }
   let miss = '';
-  if (near.t > (vbSetPhone() ? 0.45 : 0.3)) miss = `太早了（早 ${near.t.toFixed(2)} 秒）：球到手上再放開`;
+  const early = vbSetPhone() && near.t > 0.45;   /* 12-22 使用者「先做a,b 只給手機」B：手機提早放開不算失敗，記著等球到手上自動推出去（品質照早多少扣一點，vbManualSetQuality）；還在跑過去的球 2 秒內、其他 1 秒內，再早照舊只是收手 */
+  if (near.t > (vbSetPhone() ? 0.45 : 0.3) && !early) miss = `太早了（早 ${near.t.toFixed(2)} 秒）：球到手上再放開`;
   else if (near.dmin > R) miss = `手碰不到球（差 ${Math.round((near.dmin - R) * 100)} 公分）：再靠近一點`;
   else if (near.t < 0 && near.dist > R) miss = `太晚了（晚 ${(-near.t).toFixed(2)} 秒）：球已經掉下去了`;
   else if (near.t < 0 && vbManualSetIsRecv(near.b) && near.b.v.y < 0 && near.b.m.position.y < vbManualSetHand().y - 0.2) miss = '球已經掉下來了，上手接不到';   /* 12-11 使用者：接球時球已經掉過手的高度就不能上手（漏接） */
   if (miss) { vbManualSetMiss(a.back, miss); return true; }
   manual.err = -near.t; a.shot = true;
-  walk.setQ = { n: a.back ? 3 : 1, v: 'manual', manual, t0: performance.now(), b: near.b, vel: near.b.v.clone() };
+  walk.setQ = { n: a.back ? 3 : 1, v: 'manual', manual, t0: performance.now(), b: near.b, vel: near.b.v.clone(), wait: early ? (near.t + 0.3) * 1000 : 0 };
   vbManualSetHud();
   if (near.t <= 0) vbManualSetStep();
   return true;
@@ -21165,6 +21184,12 @@ function vbBackLook(dt) {
   const k = s.t < 0.35 ? s.t / 0.35 : s.t < 0.65 ? 1 : 1 - (s.t - 0.65) / 0.5, e = k * k * (3 - 2 * k);
   return { pitch: Math.min(0.55, Math.max(0, 1.1 - walk.pitch)) * e, roll: 0 };
 }
+/* 12-22 手機 B＋A 一起用：還在自動跑過去時，球的路線離手還很遠（vbManualSetBall 找不到）→ 改認正在跑去舉的那顆球（2 秒內到手的高度），記著等跑到位、球到手上再推 */
+function vbSetQueueBall() {
+  if (!vbSetPhone() || typeof vbManualSetLanding !== 'function') return null;
+  const L = vbManualSetLanding(); if (!L || L.t <= 0.45) return null;
+  return { b: L.b, t: L.t, dmin: 0, dist: 0, q: true };
+}
 function vbManualSetMiss(back, note) {
   pose = back ? 'setBackOut' : 'setPush'; hands.visible = true; walk.flash = 0.35;
   vbManualSetCancel(); toast(note, 1800);
@@ -21173,8 +21198,9 @@ function vbManualSetMiss(back, note) {
 function vbManualSetStep() {
   const s = walk.setQ; if (!s || !s.manual) return;
   const b = s.b, shot = s.manual, R = vbSetReach(b);
-  if (!balls.includes(b) || b.rest > 0.3 || Math.hypot(b.v.x - s.vel.x, b.v.z - s.vel.z) > 0.5 || performance.now() - s.t0 > (vbSetPhone() ? 700 : 500)) { vbManualSetMiss(shot.back, '沒碰到球'); return; }
+  if (!balls.includes(b) || b.rest > 0.3 || Math.hypot(b.v.x - s.vel.x, b.v.z - s.vel.z) > (s.wait ? 1.5 : 0.5) || performance.now() - s.t0 > Math.max(vbSetPhone() ? 700 : 500, s.wait || 0)) { vbManualSetMiss(shot.back, '沒碰到球'); return; }
   const H = vbManualSetHand(), near = vbOverheadClosest(b.m.position, b.v, H);
+  if (s.wait) { const pr = vbPredict(b.m.position, b.v, H.y); if (pr && pr.t > (VB.dt || 1 / 60) * 0.5) return; }   // 手機提早放開記著的：球掉到手的高度前先不碰（可能還在跑過去）
   if (near.t > (VB.dt || 1 / 60) * VB.ts * 0.5) return;   // 還沒到最靠近的那一刻
   if (Math.min(b.m.position.distanceTo(H), near.t > -(VB.dt || 1 / 60) * VB.ts ? near.dmin : Infinity) > R) { vbManualSetMiss(shot.back, '手碰不到球：再靠近一點'); return; }   /* 12-16 低幀率：一格球走比較遠，用兩格之間最靠近的距離（以前 20 FPS 手的範圍少約 10 cm） */
   if (near.t > -(VB.dt || 1 / 60) * VB.ts && Math.abs(near.t) > 1e-4) { const s = near.t, p = b.m.position; p.set(p.x + b.v.x * s, p.y + b.v.y * s - 4.9 * s * s, p.z + b.v.z * s); b.v.y -= 9.8 * s; }   /* 12-16 低幀率：在兩格之間最靠近手的那一點碰球（以前用這一格的位置，20 FPS 差到 25 cm：畫面說對準了、快攻卻判成沒對準） */
@@ -21183,7 +21209,7 @@ function vbManualSetStep() {
 // 這一下碰得好不好：站位（背舉要站得更準）×時機（早 0.12 秒、晚 0.06 秒內算準；球掉得快，晚 0.1 秒就到下巴了）×來球快慢
 function vbManualSetQuality(off, err, vin, back, recv) {
   const ph = vbSetPhone();   // 手機：站偏 45 公分內、晚 0.15 秒／早 0.2 秒內都算準（電腦 15 公分、晚 0.06／早 0.12）
-  const pos = 1 - 0.6 * clamp((off - (back ? 0.1 : 0.15) - (ph ? 0.3 : 0)) / (ph ? 0.6 : 0.35), 0, 1), tim = 1 - 0.6 * clamp(err > 0 ? (err - (ph ? 0.15 : 0.06)) / (ph ? 0.12 : 0.06) : (-err - (ph ? 0.2 : 0.12)) / (ph ? 0.25 : 0.18), 0, 1);
+  const pos = 1 - 0.6 * clamp((off - (back ? 0.1 : 0.15) - (ph ? 0.3 : 0)) / (ph ? 0.6 : 0.35), 0, 1), tim = err <= 0 && ph ? 1 - 0.25 * clamp((-err - 0.2) / 0.8, 0, 1) : 1 - 0.6 * clamp(err > 0 ? (err - (ph ? 0.15 : 0.06)) / (ph ? 0.12 : 0.06) : (-err - 0.12) / 0.18, 0, 1);   /* 12-22 手機 B：提早放開只扣一點（早 0.45 秒約 9 折、早 1 秒 75 折；以前早 0.45 秒就剩 4 成） */
   return pos * tim * (recv ? 1 - 0.5 * clamp((vin - 9) / 14, 0, 1) : 1);
 }
 function vbDoManualSet(b, shot) {

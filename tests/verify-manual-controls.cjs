@@ -238,3 +238,17 @@ console.log('PASS actual contact: front/back, power, single touch and feedback')
   const tutorial=fs.readFileSync(path.join(root,'js/tutorial.js'),'utf8');assert(tutorial.includes('width: min(440px'));assert(tutorial.includes('font-size: 19px'));assert(tutorial.includes('top: 30vh'));
   console.log('PASS serve-area boundaries, S no shot modifier, larger left-middle tutorial panel');
 }
+{
+  // 12-22 使用者「先做a,b 只給手機」B：手機提早放開（0.45～1 秒）不算失敗，記著等球到手上自動推出去；品質只照早多少扣一點。電腦照舊「太早了」
+  const ts=fixture().c.VB.ts,fall=(t)=>{const g=t*ts;return 4*g+4.9*g*g;};
+  const go=(phone,early)=>{const f=fixture(),{c}=f;c.PHONE_VIEW=phone;c.vbSetPhone=()=>phone;c.vbManualSetSnap=()=>0;c.vbSetTimeRing=()=>{};c.vbCourt=()=>null;inTutorial(c);c.vbManualSetPrepare(false);f.setTime(1600);const b=ballAt(c,0,fall(early),0,-4);c.vbManualSetRelease();
+    const q=c.walk.setQ;for(let i=0;i<90 && c.walk.setQ;i++){const h=ts/60;b.m.position.y+=b.v.y*h-4.9*h*h;b.v.y-=9.8*h;f.setTime(1600+i*16.7);c.vbSetStep();}
+    return {q,sets:f.events.filter(e=>e.type==='set').length,toast:c.toastLog.join('|')};};
+  for(const e of [0.6,0.9]){const r=go(true,e);assert(r.q,'手機早 '+e+' 秒放開：記著等球');assert(Math.abs(r.q.manual.err+e)<.02,'早多少照記');assert.equal(r.sets,1,'球到手上自動推出去：'+r.toast);assert(!r.toast.includes('太早')&&!r.toast.includes('沒碰到'),r.toast);}
+  { const r=go(false,0.6);assert(!r.q);assert(r.toast.includes('太早'),'電腦照舊太早就失敗'); }
+  const f=fixture(),{c}=f,Q=(...a)=>c.vbManualSetQuality(...a);const pc=[Q(0,-.2,5,false,false),Q(0,-.45,5,false,false)];
+  c.PHONE_VIEW=true;c.vbSetPhone=()=>true;assert.equal(Q(0,-.2,5,false,false),1);const q45=Q(0,-.45,5,false,false),q100=Q(0,-1,5,false,false);
+  assert(q45>0.88 && q45<0.95,'手機早 0.45 秒約 9 折：'+q45);assert(Math.abs(q100-0.75)<0.01,'早 1 秒 75 折：'+q100);assert(Q(0,.3,5,false,false)<0.9,'手機太晚照舊扣多');
+  c.PHONE_VIEW=false;c.vbSetPhone=()=>false;assert.equal(Q(0,-.2,5,false,false),pc[0]);assert.equal(Q(0,-.45,5,false,false),pc[1]);assert(pc[1]<=0.45,'電腦早 0.45 秒照舊扣很多');
+  console.log('PASS 手機提早放開舉球：等球到再推、只扣一點；電腦不變');
+}
