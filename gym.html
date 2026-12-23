@@ -26784,7 +26784,7 @@ function netLagInfo() {
 function matchPerfEnd(why = 'over') {
   const M = MATCH_PERF; M.on = false;
   if (M.ms < 30000) return;   /* 不到 30 秒（馬上離開、練習一下）不算 */
-  const tb = globalThis.vbTouchStat?.() || null, tbBad = !!tb && (tb.cancel || 0) + (tb.jcancel || 0) + (tb.lost || 0) + (tb.stale || 0) >= 3;   /* 手機按鍵斷觸的場次一定送 */
+  const tb = globalThis.vbTouchStat?.() || null, tbBad = !!tb && (tb.cancel || 0) + (tb.jcancel || 0) + (tb.gone || 0) + (tb.stale || 0) >= 3;   /* 手機按鍵斷觸的場次一定送；12-23 lost 不再算（cd7fb36 起手指追蹤被收走不會中斷動作），改算 gone＝放開沒收到 */
   const fps = M.frames / (M.ms / 1000), bad = fps < 40 || M.n250 >= 2 || M.gapN >= 3 || M.load > 25000 || M.frz > 0 || tbBad;
   /* 12-17 使用者「你不能直接幫我測試嗎」：測試站的手機每場都送（不抽樣、不用按測效能），直接送到正式站的回報接口（測試站自己的沒存）；多記地圖、人數 */
   const testSite = /\.pages\.dev$/.test(location.hostname);
