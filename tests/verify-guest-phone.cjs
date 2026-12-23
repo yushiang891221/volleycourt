@@ -77,7 +77,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const ok = (t) => console.log('過：' + t);
     const run = (n) => !process.env.ONLY || process.env.ONLY.split(',').includes(String(n));
     const token = `sb-${fs.readFileSync(path.join(root, 'js/auth-config.js'), 'utf8').match(/https:\/\/([a-z0-9]+)\.supabase/)[1]}-auth-token`;
-    const mine = { [token]: JSON.stringify({ access_token: 'x', refresh_token: 'r', expires_at: 1 }), 'vb.account.owner': 'u1', 'vb.trial.done': '1', 'vb.trial.taught': '1', 'vb.mp.name': '測試員', 'vb.settings.look': 'zz' };
+    const mine = { [token]: JSON.stringify({ access_token: 'x', refresh_token: 'r', expires_at: 1 }), 'vb.account.owner': 'u1', 'vb.trial.done': '1', 'vb.mp.name': '測試員', 'vb.settings.look': 'zz' };
 
     if (run(1)) {
     // ---- 1. 手機瀏覽器：開始畫面
@@ -153,8 +153,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 
     if (run(5)) {
     // ---- 5. 真的在手機瀏覽器裡進比賽頁：有網址列時每顆鍵都要在畫面裡、按得到；打完請他加到主畫面
-    await phone('iphone', 844, 330); await fresh({ 'vb.trial.taught': '1' }); await go('index.html'); await until('開始畫面', INTRO); errs = []; await press('#start'); await until('進體驗場', TRIALPAGE);
-    await until('手機瀏覽器開賽', `document.getElementById('vpad') && document.getElementById('game-loading').hidden && !document.getElementById('vm-hud')?.hidden`, 200000); assert.equal(await ev(`${GATE} || ${ROT}`), false);
+    await phone('iphone', 844, 330); await fresh(); await go('index.html'); await until('開始畫面', INTRO); errs = []; await press('#start'); await until('進體驗場', TRIALPAGE);
+    await until('手機瀏覽器開賽', `document.getElementById('vpad') && document.getElementById('game-loading').hidden && !document.getElementById('vm-hud')?.hidden`, 200000); await press('.tc-skip'); await until('跳過教學', `!document.documentElement.classList.contains('tc-on')`); assert.equal(await ev(`${GATE} || ${ROT}`), false);
     for (const [ua, w, h, name] of [['iphone', 844, 330, 'iPhone橫'], ['iphone', 667, 320, 'iPhoneSE橫'], ['android', 800, 280, '安卓橫']]) {
       await size(w, h); await sl(1200); await shot('5-' + name);
       const bad = await ev(`[...document.querySelectorAll('#vpad button[data-act]')].filter((b) => b.offsetWidth && getComputedStyle(b).visibility !== 'hidden').map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.act, Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; }).filter(([, l, t, r, b]) => l < 0 || t < 0 || r > innerWidth || b > innerHeight)`);

@@ -14,8 +14,8 @@ function trialStart() {
   const mate = VM.ai.get('aiT'); if (mate) mate.lv = TRIAL_RULES.mate;
   for (const a of VM.ai.values()) a.slow = a.team === 1;   // 12-23 使用者：對面電腦打的球改到最慢，訪客自己打的照常（engine/ai.js AI_SLOW_SPK）；隊友也慢的話得不了分、一場從 4 分拖到 5.5 分鐘，所以隊友照常
   VM.srvTeam = VM.firstSrv = 1; VM.srvIdx[0] = 1; vmDropHeld(); vmSetupServe();   // 第一球對面發：先學走位、接球；我們拿到發球權時先輪到玩家發
-  let taught = false; try { taught = localStorage.getItem('vb.trial.taught') === '1'; } catch (e) { /* 不能存就每次都教 */ }
-  if (!taught) teachStart();   // 邊打邊教（13-z-trial-teach.js）；教完、沒打完就離開的，下次不用再教
+  VBSettings.session?.({ nameTags: false });   // 12-23 使用者「訪客模式一進去就預設不要有名牌不然會擋到視野」：只有這一場，不存；想看可以到設定打開
+  teachStart();   // 邊打邊教（13-z-trial-teach.js）。每次進來都教（12-23 使用者「暫停等訪客按按鍵的機制又沒了」：以前學會一次就記住，沒打完再進來就完全不停）
 }
 if (TRIAL) {
   document.documentElement.classList.add('trial');   // 藏掉用不到的按鈕（房間玩家、結束比賽）：style.css

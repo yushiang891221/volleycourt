@@ -53,4 +53,9 @@ assert(/function applyPersonalSettings\(\) \{\s*applyNameTags\(\);/.test(gym));
 assert(/\.hide-nametags \.mp-tag:not\(\.mp-shout\)\s*\{\s*visibility: hidden;\s*\}/.test(gym));
 assert.equal((gym.match(/el.className = 'mp-tag';/g) || []).length, 5);
 assert(/function vmShout\(t\) \{\s*const el = document.createElement\('div'\); el.className = 'mp-tag mp-shout';/.test(gym));
+// 體驗場名牌預設關（12-23）：只在這一頁有效，存檔一直是原本的
+t = load({ 'vb.settings': JSON.stringify({ nameTags: true }) }); t.api.session({ nameTags: false });
+assert.equal(t.api.values.nameTags, false); assert.equal(t.classes.has('hide-nametags'), true); assert.equal(JSON.parse(t.storage.get('vb.settings')).nameTags, true);
+t.api.update({ volume: 30 }); assert.equal(t.api.values.nameTags, false); assert.deepEqual([JSON.parse(t.storage.get('vb.settings')).nameTags, JSON.parse(t.storage.get('vb.settings')).volume], [true, 30]);
+t.api.update({ nameTags: true }); assert.equal(t.classes.has('hide-nametags'), false);
 console.log('PASS nameTags defaults, persistence/reload, migration, validation, storage failure, immediate class toggle and shout exclusion');

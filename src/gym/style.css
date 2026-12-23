@@ -1385,11 +1385,11 @@ html.tc-hold .tc-dim { opacity: 1; }
 .tc-card b { font-size: 24px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
 .tc-card kbd { min-width: 34px; height: 38px; padding: 0 10px; box-sizing: border-box; display: inline-grid; place-items: center; border-radius: 8px; background: #F2B705; color: #14213D; font: 900 20px/1 inherit; font-family: inherit; box-shadow: 0 3px 0 #A87E00; }
 html.tc-hold .tc-card b { font-size: 34px; } html.tc-hold .tc-card kbd { height: 52px; min-width: 52px; font-size: 28px; }
-.tc-skip { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); pointer-events: auto !important; min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid rgba(255,244,223,.45); background: rgba(11,27,58,.8); color: #FFF4DF; font: 700 15px/1 inherit; font-family: inherit; }
+.tc-skip { position: absolute; right: 14px; top: 72px;   /* 12-23：原本在正下方，跟開始畫面的「開始遊戲」同一個位置，進場第一下點擊就把教學跳過了 */ pointer-events: auto !important; min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid rgba(255,244,223,.45); background: rgba(11,27,58,.8); color: #FFF4DF; font: 700 15px/1 inherit; font-family: inherit; }
 .tc-skip kbd { margin-left: 8px; padding: 2px 6px; border-radius: 5px; background: rgba(255,244,223,.18); font: inherit; font-size: 12px; }
 html:not(.tc-on) .tc-skip { display: none; }
 .tc-joy { display: none; }
-body.touch-ui .tc-skip { bottom: auto; top: 58px; min-height: 36px; font-size: 14px; } body.touch-ui .tc-skip kbd { display: none; }
+body.touch-ui .tc-skip { right: auto; left: 50%; transform: translateX(-50%); top: 58px; min-height: 36px; font-size: 14px; } body.touch-ui .tc-skip kbd { display: none; }
 body.touch-ui .tc-card { top: 36%; } body.touch-ui .tc-card b { font-size: 20px; } html.tc-hold body.touch-ui .tc-card b { font-size: 26px; }
 html[data-tc="move"] body.touch-ui .tc-joy { display: block; position: absolute; left: 13%; bottom: 14%; width: 108px; height: 108px; border-radius: 50%; border: 3px solid #F2B705; background: rgba(11,27,58,.45); }
 .tc-joy i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: #F2B705; animation: tcJoy 1.4s ease-in-out infinite; }

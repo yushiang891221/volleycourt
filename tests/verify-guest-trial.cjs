@@ -78,29 +78,24 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       assert(p.登入上緣 >= p.開始下緣 && p.登入下緣 <= p.高 && p.登入下緣 - p.登入上緣 >= 20, `${w}×${h}：登入入口跟「開始遊戲」疊到或超出畫面 ${JSON.stringify(p)}`);
     }
     if (MOBILE) await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); else await send('Emulation.clearDeviceMetricsOverride');
+    const startAt = await ev(`(() => { const r = document.getElementById('start').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
     await ev(`document.getElementById('start').click()`);
     await until('進體驗場', `location.pathname.endsWith('/gym.html') && location.search === '?site=bs-shenjing&trial=1'`);
     assert.match(await ev(`localStorage.getItem('vb.ref')`), /0123456789ab/, '邀請代碼要留著');
     ok('沒登入按開始遊戲直接進體驗場，邀請代碼還在');
 
-    if (TEACH) {
-    // ---- 1b. 暫停中轉方向、按「跳過教學」：馬上接著打，不再提示（下面 1c 是乖乖教完的那一場）
-    outside = []; errs = [];
-    await go('gym.html?site=bs-shenjing&trial=1&debug' + PWA); await until('體驗場開賽', `window.__gym?.teach && document.getElementById('game-loading').hidden`, 150000);
-    await until('先教走位', `__gym.teach.prompt === 'move'`); await ev(`__gym.vm.whT = 0; __gym.walk.x = __gym.teach.ring.position.x; __gym.walk.z = __gym.teach.ring.position.z`);
-    await until('球到面前暫停', `__gym.teach.clock.held && __gym.teach.prompt === 'recv!'`, 60000);
-    if (MOBILE) { const T = await ev(`__gym.vm.t`); await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'portraitPrimary', angle: 0 } }); await sl(500); await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await sl(500); assert(await ev(`__gym.teach.clock.held && __gym.vm.t === ${T}`), '轉直再轉橫還是停在同一刻'); }
-    if (MOBILE) await ev(`document.querySelector('.tc-skip').click()`); else for (const type of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, code: 'Enter', key: 'Enter', windowsVirtualKeyCode: 13 });
-    const sk = await ev(`(async () => { const g = __gym, t = g.vm.t, seen = []; for (let i = 0; i < 30; i++) { await new Promise((r) => setTimeout(r, 100)); if (g.teach.prompt || g.teach.clock.held) seen.push(g.teach.prompt); } return { on: g.teach.on, went: g.vm.t > t || g.vm.phase !== 'rally', seen, lv: ['ai1', 'ai2', 'aiT'].map((k) => g.vm.ai.get(k).lv ?? null), skip: getComputedStyle(document.querySelector('.tc-skip')).display, cls: document.documentElement.className }; })()`);
-    assert.equal(sk.on, false); assert(sk.went, '跳過後比賽要接著走'); assert.deepEqual(sk.seen, [], '跳過後不再提示、不再暫停'); assert.deepEqual(sk.lv, [null, null, 2]); assert.equal(sk.skip, 'none'); assert(!/tc-/.test(sk.cls), sk.cls);
-    assert.deepEqual(errs, [], '跳過教學有網頁錯誤');
-    ok('暫停中按跳過（手機先轉直再轉橫）：比賽接著打、不再提示');
-    }
 
     outside = []; errs = [];
     await go('gym.html?site=bs-shenjing&trial=1&debug' + PWA);
     if (SHOT) { await sl(6000); await shot('2-載入'); }
+    for (let i = 0; i < 500 && !await ev(`!!window.__gym?.vm?.on && document.getElementById('game-loading').hidden`); i++) { for (const type of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, code: 'Enter', key: 'Enter', windowsVirtualKeyCode: 13 }); await sl(300); }   // 載入時一直按 Enter
     await until('體驗場開賽', `window.__gym?.vm?.on && document.getElementById('game-loading').hidden`, 150000);
+    if (!MOBILE) for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: startAt[0], y: startAt[1], button: 'left', clickCount: 1 });   // 滑鼠還停在「開始遊戲」的位置，進場先點一下
+    assert.equal(await ev(`__gym.teach.on`), true, '載入時按到 Enter、進場點一下，都不能把教學跳過');
+    const tags = () => ev(`[document.body.classList.contains('hide-nametags'), VBSettings.values.nameTags, JSON.parse(localStorage.getItem('vb.settings') || '{}').nameTags ?? null]`);   // 名牌預設關，只有這一場（12-23 使用者）
+    assert.deepEqual(await tags(), [true, false, null], '體驗場名牌要預設關、不存');
+    await ev(`VBSettings.update({ showFps: false })`); assert.deepEqual(await tags(), [true, false, true], '改別的設定時，名牌要存原本的開');
+    await ev(`VBSettings.update({ nameTags: true })`); assert.deepEqual(await tags(), [false, true, true], '自己打開就要看得到'); await ev(`VBSettings.update({ nameTags: false })`); assert.deepEqual(await tags(), [true, false, true], '體驗場裡關掉不影響之後');
     const vm = await ev(`(() => { const g = __gym, V = g.vm, seen = (s) => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== 'none' && !e.hidden; }; return { team: V.team, host: V.host, six: !!V.six, to: V.to, net: g.net.on, tx: !!g.net.tx, lv: ['ai1', 'ai2', 'aiT'].map((k) => g.teach.lv.find((q) => q[0] === V.ai.get(k))[1] ?? null), hud: seen('#vm-hud'), bad: ['#w-list', '#w-host', '#w-end', '#room-flow', '.room-info'].filter(seen), me: [g.walk.x, g.walk.z] }; })()`);
     assert.deepEqual(vm.team, [['me', 'aiT'], ['ai1', 'ai2']], '要是你＋電腦 對 兩個電腦'); assert(vm.host && !vm.six && !vm.net && !vm.tx && vm.hud, '要在自己這台跑、不連線：' + JSON.stringify(vm));
     assert.deepEqual(vm.bad, [], '用不到的按鈕要藏起來');
@@ -114,8 +109,12 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const click = async () => { const [x, y] = await ev(`[innerWidth * .6, innerHeight * .55]`); for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
     const press = async (k) => { if (MOBILE) return tap(`#vpad button[data-act="${{ recv: 'bump', set: 'set', spike: 'spike', block: 'block', serve: 'spike', jump: 'jump' }[k]}"]`); if (k === 'spike' || k === 'serve') return click(); const c = KEY[{ recv: 'v', set: 'sf', block: 'b', jump: ' ' }[k]]; await key(c, 'down'); await sl(60); await key(c, 'up'); };
     const teachLog = [], T0 = Date.now(), holds = {}; let lastP = null, dirs = '', S;
+    let ran = false;
     if (TEACH) for (; Date.now() - T0 < 240000; await sl(40)) {
       S = await st();
+      if (S.plan === 'recv' && !S.held) {   // 球發過來才亂跑到後面、一路狂按接球鍵：照樣自動站好、照樣暫停
+        await ev(`(() => { const g = __gym, T = g.teach, r = T.ring.position, b = g.vm.ball.m.position; if (T.clock.held || T.plan?.kind !== 'recv') return; if (${!ran}) { const x = r.x - b.x, z = r.z - b.z, d = Math.hypot(x, z) || 1; g.walk.x = r.x + x / d * 4; g.walk.z = r.z + z / d * 4; } dispatchEvent(new KeyboardEvent('keydown', { code: '${KEY.v}', key: 'v' })); })()`); ran = true;
+      }
       if (S.p !== lastP) { teachLog.push(`${((Date.now() - T0) / 1000).toFixed(1)} 秒　${S.p || '（沒有提示）'}　${S.sc}　會了：${S.done.join('、')}`); lastP = S.p; if (S.p && !S.held) { await sl(400); await shot('教-' + S.p); } }
       if (!S.on) break;
       if (S.ring && !S.done.includes('move')) {   // 走到黃圈
@@ -156,8 +155,19 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.equal(await ev(`location.hash + '|' + __gym.vm.on + '|' + localStorage.getItem('vb.trial.done')`), '#left|true|null', '離開要直接回去登入那邊，沒打完不算用掉');
     await ev(`window.VBLobby.home = window.VBLobby.home0; window.__leavingOk = false; __gym.vmOpenMenu(__gym.vm.c)`);
     assert.equal(await ev(`document.getElementById('rk-menu').hidden`), true, '體驗場不能自己再開一場');
-    // 教完、沒打完就離開：再進來不用重教
-    if (TEACH && !process.env.FULL) { await go('gym.html?site=bs-shenjing&trial=1&debug' + PWA); await until('教過了再進體驗場，不再教', `window.__gym && !__gym.teach && __gym.vm.on && document.getElementById('game-loading').hidden && !document.getElementById('teach')`, 150000); ok('教完沒打完就離開：再進來直接打，不重教'); }
+    if (TEACH && !process.env.FULL) {
+    // ---- 1b. 暫停中轉方向、按「跳過教學」：馬上接著打，不再提示。上面那一場已經教完、沒打完就離開：再進來要從頭再教、照樣暫停（12-23 使用者「暫停等訪客按按鍵的機制又沒了」）
+    outside = []; errs = [];
+    await go('gym.html?site=bs-shenjing&trial=1&debug' + PWA); await until('體驗場開賽', `window.__gym?.teach && document.getElementById('game-loading').hidden`, 150000);
+    await until('先教走位', `__gym.teach.prompt === 'move'`); await ev(`__gym.vm.whT = 0; __gym.walk.x = __gym.teach.ring.position.x; __gym.walk.z = __gym.teach.ring.position.z`);
+    await until('球到面前暫停', `__gym.teach.clock.held && __gym.teach.prompt === 'recv!'`, 60000);
+    if (MOBILE) { const T = await ev(`__gym.vm.t`); await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'portraitPrimary', angle: 0 } }); await sl(500); await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await sl(500); assert(await ev(`__gym.teach.clock.held && __gym.vm.t === ${T}`), '轉直再轉橫還是停在同一刻'); }
+    if (MOBILE) await ev(`document.querySelector('.tc-skip').click()`); else for (const type of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, code: 'Enter', key: 'Enter', windowsVirtualKeyCode: 13 });
+    const sk = await ev(`(async () => { const g = __gym, t = g.vm.t, seen = []; for (let i = 0; i < 30; i++) { await new Promise((r) => setTimeout(r, 100)); if (g.teach.prompt || g.teach.clock.held) seen.push(g.teach.prompt); } return { on: g.teach.on, went: g.vm.t > t || g.vm.phase !== 'rally', seen, lv: ['ai1', 'ai2', 'aiT'].map((k) => g.vm.ai.get(k).lv ?? null), skip: getComputedStyle(document.querySelector('.tc-skip')).display, cls: document.documentElement.className }; })()`);
+    assert.equal(sk.on, false); assert(sk.went, '跳過後比賽要接著走'); assert.deepEqual(sk.seen, [], '跳過後不再提示、不再暫停'); assert.deepEqual(sk.lv, [null, null, 2]); assert.equal(sk.skip, 'none'); assert(!/tc-/.test(sk.cls), sk.cls);
+    assert.deepEqual(errs, [], '跳過教學有網頁錯誤');
+    ok('教完沒打完就離開，再進來照樣暫停；暫停中按跳過（手機先轉直再轉橫）：比賽接著打、不再提示');
+    }
     if (TEACH === 'only') { assert.deepEqual(outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u)), [], '教學不能連資料庫、台北、大廳'); assert.deepEqual(errs, [], '教學有網頁錯誤'); console.log('PASS 體驗場邊打邊教'); return; }
     // 直接跳到最後一分（FULL=1：真的從 0：0 打到完，玩家站著不動，約 2～5 分鐘）
     if (process.env.FULL) { let sc = ''; const tm = setInterval(async () => { try { const s = await ev(`__gym.vm.sc.join('：')`); if (s !== sc) { sc = s; console.log(`  ${Math.round((Date.now() - T0) / 1000)} 秒　${s}`); } } catch (_) { /* 換頁中 */ } }, 1000); await until('整場打完', `!!document.querySelector('#mr-panel [data-close]')`, 600000); clearInterval(tm); console.log('整場打完：' + await ev(`__gym.vm.sc.join('：')`)); }
