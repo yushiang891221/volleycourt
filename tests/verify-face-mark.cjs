@@ -20,8 +20,8 @@ for (let i = 1; i < 200; i++) assert.equal(run(`randomReal(${i}).mark`), 0, '電
 
 // 每一種都真的畫得出東西，而且不碰到圖的邊（邊緣會往外延伸到整張臉）
 const src = read('js/face-mark.js'), body = src.slice(src.indexOf('const W ='), src.indexOf('const TEX ='));
-const { DRAW, SPAN, EY } = new Function(body + ' return { DRAW, SPAN, EY };')();
-assert.equal(DRAW.length, names.length, '選項數量＝圖的數量');
+const { DRAW, SPAN, EY, TINT } = new Function(body + ' return { DRAW, SPAN, EY, TINT };')();
+assert.equal(TINT.length, names.length); assert.equal(DRAW.length, names.length, '選項數量＝圖的數量');
 for (let i = 1; i < DRAW.length; i++) {
   let M = [1, 0, 0, 1, 0, 0], st = [], pts = [], fills = 0; const box = [9, 9, -9, -9];
   const mul = (b) => { const a = M; M = [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]]; };

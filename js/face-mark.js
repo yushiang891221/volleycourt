@@ -27,6 +27,7 @@ const DRAW = [
   },
   (x) => { for (const q of [-1, 1]) for (let i = 0; i < 2; i++) { x.save(); x.translate(q * 0.58, 0.4 + i * 0.115); x.rotate(q * 0.12); x.fillStyle = i ? '#FFFFFF' : '#F07C24'; rr(x, 0.34 - i * 0.06, 0.07, 0.012); x.fill(); x.restore(); } },   // 比賽臉彩
 ];
+const TINT = [0, 0, 1, 1, 0, 0, 0];   // 1＝化妝類（腮紅、眼影）：顏色跟著膚色變深，深膚色才不會像貼上去的
 const TEX = [];
 function markTex(i) {
   if (TEX[i]) return TEX[i];
@@ -45,15 +46,15 @@ export function faceMark(gf, i) {
   });
   if (!s[0][2] || !s[1][2]) return;
   const xl = s[0][0] / s[0][2], xr = s[1][0] / s[1][2], ey = (s[0][1] + s[1][1]) / (s[0][2] + s[1][2]);
-  const U = { uMk: { value: markTex(i) }, uMe: { value: new THREE.Vector4((xl + xr) / 2, ey, (xl - xr) * SPAN, EY) } };
+  const U = { uMk: { value: markTex(i) }, uMe: { value: new THREE.Vector4((xl + xr) / 2, ey, (xl - xr) * SPAN, EY) }, uMt: { value: TINT[i] } };
   for (const m of skins) {
     const mt = m.material, prev = mt.onBeforeCompile, key = mt.customProgramCacheKey();
     mt.onBeforeCompile = (sh, r) => {
       if (prev) prev.call(mt, sh, r); Object.assign(sh.uniforms, U);
       sh.vertexShader = 'uniform vec4 uMe; varying vec3 vMk;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
         vMk = vec3(0.5 - (position.x - uMe.x) / uMe.z, 1.0 - uMe.w + (position.y - uMe.y) / uMe.z, -normal.z);`);
-      sh.fragmentShader = 'uniform sampler2D uMk; varying vec3 vMk;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        { vec4 mk = texture2D(uMk, vMk.xy); diffuseColor.rgb = mix(diffuseColor.rgb, mk.rgb, mk.a * smoothstep(0.05, 0.3, vMk.z)); }`);
+      sh.fragmentShader = 'uniform sampler2D uMk; uniform float uMt; varying vec3 vMk;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        { vec4 mk = texture2D(uMk, vMk.xy); mk.rgb *= mix(1.0, min(1.0, pow(dot(diffuse, vec3(0.299, 0.587, 0.114)), 0.6)), uMt); diffuseColor.rgb = mix(diffuseColor.rgb, mk.rgb, mk.a * smoothstep(0.05, 0.3, vMk.z)); }`);
     };
     mt.customProgramCacheKey = () => key + '+mk'; mt.needsUpdate = true;
   }
