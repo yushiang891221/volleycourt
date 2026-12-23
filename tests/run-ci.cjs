@@ -45,6 +45,7 @@ const LIST = [
   'verify-crash-mark', 'verify-loading-gl',   // 12-23 手機當掉：疑似閃退只在真的閃退時記、載入畫面畫完就還 3D
   'verify-play-stats-db',   // 12-23 玩家統計（supabase/075）：每天人數、回頭率、只打一場
   'verify-log-country',   // 12-23 比賽順暢度記兩碼國家、各國延遲查詢
+  'verify-phone-dead-60',   // 12-23 手機死球、等發球、拋球 60 張；載東西頓一下不會降畫質
   'verify-touch-late',   // 12-22 手機按鍵晚到多記：哪顆鍵、貼邊、遊戲閒忙、另一指、主畫面
   'verify-i18n',   // 12-23 日文、英文介面：對照表格式、中文玩家不受影響、名字聊天不翻；沒翻的只列數量不擋
   'verify-touch-hold',   // 12-23 手機卡鍵：手指沒離開不能中斷、離開一定要停；重播和倒地先按住要接上（無畫面 Chrome 真觸控）

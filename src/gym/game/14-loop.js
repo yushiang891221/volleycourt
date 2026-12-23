@@ -72,14 +72,9 @@ const startFriends = (n) => import(n ? './js/friends.js?r=' + n : './js/friends.
 startFriends(0);
 // 2026-12-07 手機發燙：90／120Hz 螢幕的手機以前每秒畫 90～120 張 → 手機最多 60 張（電腦不限）；陰影隔一張才重算；面板（dialog）蓋住球場時每秒只畫 8 張
 const PHONE_PACE = { next: 0, paint: 0, shadow: 0 };
-/* 12-21 使用者「兩個都做」（手機不燙）：球落地到下一球發出去之前（死球、還沒吹哨、輪到別人發球）手機每秒畫 30 張；球一發出去（rally）、輪到自己發球的吹哨前 0.4 秒就回 60 張。
-   這幾秒沒有球要接、自己也沒有要打的動作，顯示卡工作少一半；比賽中照舊 60（使用者 12-17：比賽中固定 30 體感會變難玩） */
-function phoneDeadWait() {
-  if (VM.phase === 'dead') return true;
-  if (VM.phase !== 'serve') return false;
-  return performance.now() < VM.whT - 400 || vmServer() !== vmMe();
-}
-function phoneCalm() { try { return RP.on || LOBBY_MODE || !walk.on || walk.paused || !!window.__rkOn || (VM.on && (VM.phase === 'over' || phoneDeadWait())) || !staGame(); } catch (e) { return false; } }   // 不是正在比賽／練習的畫面
+/* 12-21 為了手機不燙，死球到別人發球出去前每秒只畫 30 張 → 12-23 使用者「這樣連拋球都降偵了 而且死球也是遊戲的一環 這樣流暢度好差」：
+   拿掉，死球、等發球、拋球都跟比賽中一樣最多 60 張；選單、暫停、大廳、結算、得分重播照舊 30 */
+function phoneCalm() { try { return RP.on || LOBBY_MODE || !walk.on || walk.paused || !!window.__rkOn || (VM.on && VM.phase === 'over') || !staGame(); } catch (e) { return false; } }   // 不是正在比賽／練習的畫面
 if (typeof window !== 'undefined' && /[?&]debug/.test(location.search)) window.__phoneCalm = phoneCalm;   /* 除錯用（網址有 debug 才放出來） */
 const panelCovers = () => { try { return !!document.querySelector('dialog:modal'); } catch (e) { return !!document.querySelector('dialog[open]'); } };
 // 12-12 使用者：四個真人玩「開局會卡、後面順」→ 本機重現不了：比賽開始後 15 秒記下慢的畫格（每格更新／畫圖各花多久、長工作、伺服器資料間隔），
