@@ -1,0 +1,20 @@
+// ---------------------------------------------------------------- 體驗場（12-23 使用者：沒登入先體驗一場 2 對 2，想玩下一場才要登入）
+// 開始畫面按「開始遊戲」→ gym.html?site=…&trial=1（守門在 00-imports-setup.js、js/guest-trial.js）
+// 你＋電腦隊友 對 兩個電腦，全部在自己這台跑：不連大廳、不連房間、不記戰績
+const TRIAL_RULES = { to: 7, lv: 1, mate: 2 };   // 先到 7 分、對手「新手」、隊友強一級（接得到球，新玩家才有球可以打）
+function trialHome() { window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }   // 沒登入的人到大廳前會先看到登入畫面
+function trialStart() {
+  const c = state.items.find((i) => i.id === roomMainCourt()), sg = -1; if (!c) { entryFail?.('找不到球場，請重新整理'); return; }
+  window.__mrFriends = [];   // 結算不去讀好友名單
+  Object.assign(VM_OPT, { mode: '2', to: TRIAL_RULES.to, lv: TRIAL_RULES.lv, sets2: 1 }); VM_BOTS = {};
+  [walk.x, walk.z] = toWorldOf(c, sg * 6, sg * 2.1); walk.vel = [0, 0]; walk.keys.clear();
+  const [nx, nz] = toWorldOf(c, 0, sg * 2.1); walk.yaw = Math.atan2(walk.x - nx, walk.z - nz);
+  mrecReset(`trial-${Date.now().toString(36)}`);
+  vmStart(c, sg, null);
+  const mate = VM.ai.get('aiT'); if (mate) mate.lv = TRIAL_RULES.mate;
+}
+if (TRIAL) {
+  document.documentElement.classList.add('trial');   // 藏掉用不到的按鈕（房間玩家、結束比賽）：style.css
+  // 計分板的「離開」、選單的「結束比賽」：一般會留在球場上自由練習，體驗場改成直接離開（沒打完不算用掉）
+  document.addEventListener('click', (e) => { if (e.target.closest?.('#vm-x, #w-end')) { e.stopImmediatePropagation(); e.preventDefault(); trialHome(); } }, true);
+}

@@ -41,3 +41,8 @@
 
 #intro #intro-subtitle { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); }   /* 畫面上不寫，只給讀字軟體 */
 #intro .site-migration-notice { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: max-content; padding: 4px 12px; font-size: 12px; }   /* 只有從舊網址進來才顯示（js/intro.js） */
+
+/* 12-23 沒登入時「開始遊戲」下面的登入入口（js/intro.js 加的 #ts-login）：開始遊戲＝先體驗一場，老玩家從這裡登入 */
+#intro #ts-login { position: absolute; left: 50%; top: calc(1016 * var(--u)); transform: translate(-50%, -50%); min-width: 0; min-height: 0; margin: 0; padding: .42em 1em; border: 0; border-radius: 0; box-shadow: none; background: #101723; color: #FFF4DF; font: 700 max(calc(26 * var(--t)), 13px)/1.2 'Noto Sans TC', system-ui, sans-serif; letter-spacing: .04em; white-space: nowrap; clip-path: polygon(.4em 0, 100% 0, calc(100% - .4em) 100%, 0 100%); }
+#intro #ts-login:hover { color: var(--po-sun, #FFB81C); }
+#intro #ts-login:focus-visible { outline: none; color: var(--po-sun, #FFB81C); }

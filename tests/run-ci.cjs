@@ -11,6 +11,8 @@ const LIST = [
   'verify-gym-build', 'verify-headless', 'verify-fp-arms', 'verify-sw-code-cache',
   // 動作：真的讓角色做撲救／接球／舉球／攔網／扣球，量頭和手（無畫面 Chrome，約 15 秒）
   'verify-move-poses',
+  // 12-23 沒登入先體驗一場 2 對 2（無畫面 Chrome 從開始畫面走到結算、登入；確認體驗場不連資料庫、改網址進不了別的模式）
+  'verify-guest-trial',
   // 第一人稱看不穿身體 verify-fp-clip 不放這裡（使用者 12-17「這部分的檢查讓你直接檢查」：GitHub 沒顯示卡，畫 3D 要 4 分多、整輪從 3 分變 7 分）
   //   → 角色線改到 11-z-fp-body.js、avatar-real.js、動作（act.json）、球衣／配件時，自己在本機跑 node tests/verify-fp-clip.cjs（約 1.5 分鐘）
   // 介面：無畫面 Chrome 開新手教學面板、按鍵說明、窄畫面，量位置和大小（約 3 秒；12-17 改成 Linux 也找得到瀏覽器）

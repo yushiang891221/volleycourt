@@ -82,6 +82,7 @@ function vmPos(id) {
 const vmName = (id) => (id === vmMe() ? '你' : VM.names[id] || (NET.peers.get(id) || {}).n || '隊友');
 // ---- 開局
 function vmOpenMenu(c) {
+  if (TRIAL) return;   // 體驗場只有一場，不能自己再開
   if (ROOM) { roomReady(); return; }
   if (VM_OPT.mode === '6') vbWarmSeats(null, 6); else vbWarmMatch([['aiT', 0], ['ai1', 1], ['ai2', 1]]);   // 開選單時先準備電腦球員（12-12 開局卡頓）
   const ct = courtAt(walk.x, walk.z, true); if (!ct || ct.c.id !== c.id) { toast('站到排球場上再開打'); return; }
@@ -425,6 +426,7 @@ function vmMulti() { return !!VM.six || (VM.bestOf || 1) > 1; }
 function vmTeamLabel(t) { return t ? '白隊' : '橘隊'; }
 function vmPointMsg(win, why) { return `${why}・${vmTeamLabel(win)}得分　${VM.sc[0]}：${VM.sc[1]}`; }
 function vmOver() {
+  if (TRIAL) { markTrialDone(); VM.phase = 'over'; vmSendResult(); return; }   // 體驗場打完：記在這台裝置，下一場要登入
   vmSendResult();   // WEB-010 戰績（開房比賽才送）
   // 練習房也有 ROOM（練習模式），但練習沒有開房的評分面板：照樣結束這場（回到準備），再顯示比分框（2026-11-18 使用者回報結算面板不見了）
   if (ROOM && !vmIsPractice()) { if (ROOM.isHost) { toast(`比賽結束 ${VM.sc[0]}：${VM.sc[1]}，請重新準備`,4000); ROOM.end(); } return; }

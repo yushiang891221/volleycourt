@@ -114,6 +114,7 @@ if (SITE_ID && location.search) {
     } else {
       entryProgress(100, '準備完成'); await new Promise(requestAnimationFrame);
       await window.entryRankedReady?.();
+      if (TRIAL) trialStart();
     }
   }).catch((e) => { console.error(e); entryFail(e?.message, e?.diag); });
 }

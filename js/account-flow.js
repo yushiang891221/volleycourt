@@ -37,7 +37,9 @@ function panel(html) {
 }
 const GOOGLE_ICON = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.8 6C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>';
 
-function loginScreen(message = '') {
+// Google 不讓 App 裡面的瀏覽器登入（403 disallowed_useragent）：先講要改用哪個瀏覽器。手機進遊戲前 js/mobile-gate.js 已經會請人改開外部瀏覽器，這裡是最後一道
+const inAppBrowser = () => /\bLine\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|Messenger|Threads|Barcelona|; wv\)/i.test(navigator.userAgent);
+function loginScreen(message = inAppBrowser() ? '這裡不能登入 Google，請改用 Safari 或 Chrome 打開' : '') {
   return new Promise(() => {   // 按下去會轉到 Google，回來後頁面重新載入，所以這個 Promise 不會結束
     const el = panel(`<span class="eyebrow">LET'S PLAY</span><h2>登入開始打球</h2><p>登入後，你的角色外觀和暱稱會存在帳號裡，換電腦也能用。</p>
       <button class="acct-google" data-g>${GOOGLE_ICON}使用 Google 登入</button><div class="acct-err" role="status">${message}</div>

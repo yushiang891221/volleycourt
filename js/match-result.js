@@ -375,4 +375,10 @@ export function setMatchReward(r, prog, perLevel = 500) {
   el.innerHTML = `<b>+${r.exp} 經驗</b><b>+${r.coins} 金幣</b><div class="lv"><small>Lv${lv}${r.levelUp ? '　升級了！' : ''}　${inLv} / ${perLevel}</small><i><span style="width:0%"></span></i></div>`;
   requestAnimationFrame(() => { const b = el.querySelector('.lv span'); if (b) b.style.width = `${(inLv / perLevel) * 100}%`; });
 }
+// 12-23 體驗場（沒登入）：不發經驗金幣，主按鈕換成去登入
+export function setTrialEnd(go) {
+  const d = document.getElementById('mr-panel'), r = d?.querySelector('[data-reward]'), b = d?.querySelector('[data-close]'); if (!b) { go(); return; }
+  if (r) r.innerHTML = '<small>登入後就能累積經驗和金幣</small>';
+  b.textContent = '登入後繼續打'; b.onclick = go;
+}
 export function setMatchRewardError(msg) { const el = document.querySelector('#mr-panel [data-reward]'); if (el) el.innerHTML = `<small>${esc(msg)}</small>`; }

@@ -15,7 +15,10 @@
         intro.close(); intro.hidden = true;
         const { accountGate } = await import('./account-flow.js');
         await accountGate();
-        if (/[?&](code|error|error_description)=/.test(location.search)) history.replaceState(null, '', location.pathname);
+        if (/[?&](code|error|error_description)=/.test(location.search)) {   // 只拿掉 Google 帶回來的，組隊連結的代碼留著（以前整段清掉）
+          const q = new URLSearchParams(location.search); for (const k of ['code', 'state', 'error', 'error_code', 'error_description']) q.delete(k);
+          history.replaceState(null, '', location.pathname + (String(q) ? '?' + q : ''));
+        }
         const { needsCreator } = await import('./appearance.js');
         if (needsCreator()) {
           const { editAppearance } = await import('./character-panel.js');
@@ -29,6 +32,9 @@
           const S = await import('./servers.js');
           if (location.hash !== '#lobby' || !S.savedServerId()) { if ((await S.serverList()).length) await S.openServerSelect(); }
         } catch (e) { console.warn('[選伺服器] 載入失敗，用預設伺服器', e); }
+        // 沒登入時點了房間網址：登入完接回那個房間
+        const room = await import('./guest-trial.js').then(m => m.takeRoom()).catch(() => null);
+        if (room) { location.href = room; return; }
       } catch (err) {
         console.error('[進大廳] 失敗', err);   /* 看得到真正的原因 */
         stage = 'intro'; intro.hidden = false;
@@ -56,8 +62,25 @@
     if (immediate || motion.matches) finish(); else setTimeout(finish, 420);
   }
 
-  function start() {
-    if (stage === 'intro') enterLobby();
+  // 12-23 使用者：沒登入的人按「開始遊戲」先直接體驗一場 2 對 2，玩過才要登入（js/guest-trial.js）；查不到就照舊走登入
+  let offer = null, starting = false;
+  const guest = () => (offer ||= import('./guest-trial.js').then(m => m.trialOffer()).catch(() => ({ guest: false, url: null })));
+  async function start() {
+    if (stage !== 'intro' || starting) return;
+    starting = true; const o = await guest(); starting = false;
+    if (stage !== 'intro') return;
+    if (!o.url) { enterLobby(); return; }
+    stage = 'trial'; cancelAnimationFrame(spinFrame); $('start').disabled = true; $('ball-start').disabled = true;
+    location.href = o.url;
+  }
+  // 老玩家的入口：「開始遊戲」下面的「使用 Google 登入」（登入的人不顯示）
+  function loginEntry() {
+    guest().then(o => {
+      let b = $('ts-login'); if (b) b.hidden = !o.guest;
+      if (b || !o.guest) return;
+      b = document.createElement('button'); b.type = 'button'; b.id = 'ts-login'; b.textContent = '使用 Google 登入';
+      b.addEventListener('click', () => enterLobby()); $('intro-content').append(b);
+    });
   }
 
   if (location.hostname === 'volleycourt-static.pages.dev') $('old-host-note').hidden = false;   // 12-14 開始畫面不放說明字：從舊網址進來的人才提醒換網址
@@ -74,6 +97,9 @@
   addEventListener('pagehide', () => { cancelAnimationFrame(spinFrame); stopSpike?.(); clearTimeout(deadline); });
   addEventListener('pageshow', e => {
     if (!e.persisted) return;
+    offer = null;   // 按上一頁回來：可能剛體驗完
+    if (stage === 'trial') { stage = 'intro'; $('start').disabled = false; $('ball-start').disabled = false; }
+    if (stage === 'intro') loginEntry();
     if (stage === 'intro') spin(0);
     else if (stage === 'loading' || stage === 'playing') enterLobby(true);
   });
@@ -82,6 +108,7 @@
   if (window.PLAYONE_VER && !$('ts-ver')) { const v = document.createElement('div'); v.id = 'ts-ver'; v.textContent = 'v' + window.PLAYONE_VER; v.style.cssText = 'position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:5;font:600 13px/1 system-ui,sans-serif;letter-spacing:.06em;color:#FFF4DF;background:rgba(16,23,35,.55);padding:4px 8px;border-radius:4px;pointer-events:none'; intro.append(v); }
   if (!intro.open) intro.showModal();
   $('start').focus({ preventScroll: true });
+  loginEntry();
 
   // 開場的球：Play One 的球圖，慢慢轉、上下浮動
   const bc = $('ball'), bctx = bc.getContext('2d');
