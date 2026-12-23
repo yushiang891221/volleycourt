@@ -26786,8 +26786,8 @@ startFriends(0);
 // 2026-12-07 手機發燙：90／120Hz 螢幕的手機以前每秒畫 90～120 張 → 手機最多 60 張（電腦不限）；陰影隔一張才重算；面板（dialog）蓋住球場時每秒只畫 8 張
 const PHONE_PACE = { next: 0, paint: 0, shadow: 0 };
 /* 12-21 為了手機不燙，死球到別人發球出去前每秒只畫 30 張 → 12-23 使用者「這樣連拋球都降偵了 而且死球也是遊戲的一環 這樣流暢度好差」：
-   拿掉，死球、等發球、拋球都跟比賽中一樣最多 60 張；選單、暫停、大廳、結算、得分重播照舊 30 */
-function phoneCalm() { try { return RP.on || LOBBY_MODE || !walk.on || walk.paused || !!window.__rkOn || (VM.on && VM.phase === 'over') || !staGame(); } catch (e) { return false; } }   // 不是正在比賽／練習的畫面
+   拿掉，死球、等發球、拋球都跟比賽中一樣最多 60 張；選單、暫停、大廳、結算照舊 30；12-23 使用者「重播也改成 60 張」：得分重播也 60（重播時 walk.paused 是開的，要先判斷重播），只有正在錄成影片（影片本身每秒 30 格）、重播中打開設定時 30 */
+function phoneCalm() { try { if (RP.on) return (!!RP.recorder && RP.recorder.state === 'recording') || (typeof VBSettings !== 'undefined' && !!VBSettings.isOpen); return LOBBY_MODE || !walk.on || walk.paused || !!window.__rkOn || (VM.on && VM.phase === 'over') || !staGame(); } catch (e) { return false; } }   // 不是正在比賽／練習的畫面
 if (typeof window !== 'undefined' && /[?&]debug/.test(location.search)) window.__phoneCalm = phoneCalm;   /* 除錯用（網址有 debug 才放出來） */
 const panelCovers = () => { try { return !!document.querySelector('dialog:modal'); } catch (e) { return !!document.querySelector('dialog[open]'); } };
 // 12-12 使用者：四個真人玩「開局會卡、後面順」→ 本機重現不了：比賽開始後 15 秒記下慢的畫格（每格更新／畫圖各花多久、長工作、伺服器資料間隔），
@@ -26939,7 +26939,7 @@ const PROBE = { k: '', i: 0, t0: 0, last: 0, n: 0, ms: 0, wk: 0, slow: 0, res: [
   },
   step(now) {
     const dt = now - this.last; this.last = now;
-    if (now - this.t0 > 600 && dt < 500 && !phoneCalm()) { this.n++; this.ms += dt; this.wk += PERF_WK; if (dt > 20) this.slow++; }   /* 每段前 0.6 秒不算（切換後穩定一下）；得分重播、選單這些本來就每秒 30 張的不算 */
+    if (now - this.t0 > 600 && dt < 500 && !RP.on && !phoneCalm()) { this.n++; this.ms += dt; this.wk += PERF_WK; if (dt > 20) this.slow++; }   /* 每段前 0.6 秒不算（切換後穩定一下）；得分重播、選單這些不是在打球的不算 */
     if (this.ms >= 4000 || now - this.t0 > 15000) this.finish(now);
   },
   pre() {
