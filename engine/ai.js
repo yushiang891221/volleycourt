@@ -860,6 +860,10 @@ export function createAi(G) {
     const T = G.VM.touch; if (!P || P.stage !== 0 || !T.blk || T.team !== team || P.un || P.rb > 1) return P;
     const p = G.vmPredL(B, 0.9) || G.vmPredL(B, 0.45); if (!p || p.x * G.vmSide(team) < 0) return P;
     const eta = {}; for (const id of G.VM.team[team]) eta[id] = vmReboundEta(team, id, p) + (G.VM.role && G.VM.role[id] === 'S' ? 0.05 : 0);
+    /* 12-23 使用者「對方打one touch的時候 球落在中場 然後沒有人要接 尤其是玩家是籃網的人更常發生」：球算給剛攔完網的真人（4 對 4 照區域分、6 對 6 照距離），電腦就都站著看
+       → 真人在網前（2 m 內）、球落在他 1.5 m 外：交給最快趕得到的電腦；真人想接，按住接球就換回他（vmClaimFix） */
+    const busy = (id) => { if (G.VM.ai.has(id)) return false; const q = G.vmPos(id); return !q || (Math.abs(q.x) < 2 && Math.hypot(q.x - p.x, q.z - p.z) > 1.5); };
+    for (const id in eta) if (busy(id)) eta[id] += 9;
     let best = P.passer; for (const id in eta) if (eta[id] < eta[best]) best = id;
     const cur = eta[P.passer], first = !P.rb;
     P.rb = P.rb || 1;
