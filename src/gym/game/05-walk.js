@@ -28,7 +28,7 @@ $('room-close').addEventListener('click', () => { $('room-panel').hidden = true;
    → 改成每次放開時重新看「現在還有沒有要暫停的理由」（設定開著、看重播／精華、彈出視窗），不再還原舊值；
      另外主迴圈每格檢查：暫停中卻沒有任何理由超過 1.5 秒就自動放開（以後新加的暫停要加進 walkPauseWant） */
 function walkPauseWant() {
-  return !!((typeof VBSettings !== 'undefined' && VBSettings.isOpen) || (typeof RP !== 'undefined' && (RP.on || RP.hl)) || ($('pmodal') && !$('pmodal').hidden) || (typeof RH !== 'undefined' && RH.on));   /* 12-18 結算圍圈擊掌（07-z-result-hi5.js） */
+  return !!((typeof VBSettings !== 'undefined' && VBSettings.isOpen) || (typeof RP !== 'undefined' && (RP.on || RP.hl)) || ($('pmodal') && !$('pmodal').hidden) || (typeof RH !== 'undefined' && RH.on) || (typeof CLS !== 'undefined' && CLS.on));   /* 12-23 排球小教室（13-z-classroom.js）； 12-18 結算圍圈擊掌（07-z-result-hi5.js） */
 }
 function walkPauseHeal(now) {
   if (!walk.paused || walkPauseWant()) { walkPauseHeal.t = 0; return; }

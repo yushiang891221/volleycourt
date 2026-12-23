@@ -271,7 +271,7 @@ function drawFrame(force) {
   const cp = camera.position;
   const { H } = state.building;
   walls.forEach((wl, i) => { if (window.__rkOn) { const [nx, nz] = wl.userData.normal, [wx, wz] = wl.userData.center; wl.visible = (cp.x - wx) * nx + (cp.z - wz) * nz < 0.2; } else wl.visible = walk.on || (typeof wallVisible === 'function' ? wallVisible(wl, i, cp) : true); });
-  if (roof) roof.visible = (walk.on && !RP.on) || cp.y < H + 0.5;
+  if (roof) roof.visible = (walk.on && !RP.on && !CLS.on) || cp.y < H + 0.5;
   for (const r of zoneRoofs) r.visible = walk.on && !RP.on;
   buildingGroup.matrixWorldAutoUpdate = buildingGroup.visible; zonesGroup.matrixWorldAutoUpdate = zonesGroup.visible;   /* 12-17「盡量減少運算」：體育館、沙灘把練球室整棟藏起來（約 700 個零件），藏著的不用每格重算位置；變回看得到就照常算 */
   if (ceilingGroup && RP.on) ceilingGroup.visible = cp.y < H + 0.5;
@@ -282,7 +282,8 @@ function drawFrame(force) {
   vbTrailStep(dt);   /* 球的軌跡光帶 */
   moveFxStep(dt);   /* 每個動作自己的特效（07-z-move-fx.js） */
   if (walk.on && !held) { vmWireTick(); vm2Home(); }   /* 2 對 2 每球開始回到自己的位置 */
-  const tp = walk.on && tpBegin(dt);
+  const tp = walk.on && !CLS.on && tpBegin(dt);
+  if (CLS.on) { if (TP.av) TP.av.g.visible = TP.ball.visible = false; hands.visible = false; clsFrame(dt); }   /* 12-23 排球小教室：自己的鏡頭（13-z-classroom.js） */
   if (walk.on) { fpHitStep(dt); vbChgPlace(); xhairPlace(); if (hands.visible) { fpArmLook(); fpRealArms(); } }   /* 第一人稱的手照自己的角色（只在畫面端做，伺服器不需要） */
   batchSync();   /* 場館零件合併（03-z） */
   hideOccluders(window.__rkOn && RK.P[RK.my] && RK.P[RK.my].av ? RK.P[RK.my].av.g.position : tp && TP.av ? TP.av.g.position : null);

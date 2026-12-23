@@ -252,6 +252,7 @@
           + card('lessons', 'clay', 'tut', '新手教學', '六段基本操作', `<em class="pt-badge">${doneCount}/${sections.length}</em>`)
           + card('free', 'teal', 'free', '自由練習', '自己發球、陪練舉球、對碰')
           + card('setup', 'blue', 'drill', '挑戰模式', '一分鐘挑戰・排行榜')
+          + (root.VBClassStage ? card('classroom', 'sun', 'class', '排球小教室', '先學輪轉，邊看邊按') : '')   // 12-23 使用者「做一個排球小教室」：場景在 13-z-classroom.js、畫面在 js/classroom.js
           + '</div>');
         return;
       }
@@ -452,8 +453,9 @@
         .pt-clay { --tone: #D8583A; } .pt-teal { --tone: #1E9489; } .pt-blue { --tone: #2D55D0; }
         .pt-pic { position: absolute; inset: 0; background: var(--pic) center / cover no-repeat; transition: transform .25s; }
         .pt-card:hover .pt-pic, .pt-drill:hover .pt-pic { transform: scale(1.05); }
-        .pt-cards { display: flex; gap: 18px; }
-        .pt-card { flex: 0 0 300px; height: min(46vh, 400px); clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
+        .pt-cards { display: flex; gap: 18px; width: 100%; }
+        .pt-card.pt-sun { --bg: rgba(255,184,28,.82); --tone: #FFB81C; }
+        .pt-card { flex: 0 1 300px; min-width: 0; height: min(46vh, 400px); clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
         .pt-clay { --bg: linear-gradient(160deg, #E36C48, #B4402A); }
         .pt-teal { --bg: linear-gradient(160deg, #27A89A, #12695F); }
         .pt-blue { --bg: linear-gradient(160deg, #2D55D0, #152C80); }
@@ -657,7 +659,13 @@
         phase = 'drill'; hudKey = ''; render();
       };
       const lessons = () => { phase = 'lessons'; render(); };
-      const actions = { open, lessons, setup, beginDrill, stop: quit, free: quit, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true), cue: () => { const [ic,t]=cueOf(); showCue(t,ic,3200); if(phase==='running')coach.demo?.(section.id, step); } };
+      const classroom = () => {   // 點了才下載；上完回到這個選單
+        const go = () => root.VBClassroom?.open(open);
+        if (root.VBClassroom) { go(); return; }
+        if (classroom.busy) return; classroom.busy = true;
+        const s = document.createElement('script'); s.src = 'js/classroom.js'; s.onload = () => { classroom.busy = false; go(); }; s.onerror = () => { classroom.busy = false; s.remove(); }; document.head.append(s);
+      };
+      const actions = { open, classroom, lessons, setup, beginDrill, stop: quit, free: quit, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true), cue: () => { const [ic,t]=cueOf(); showCue(t,ic,3200); if(phase==='running')coach.demo?.(section.id, step); } };
       const click = event => {
         event.stopPropagation();
         const b = event.target.closest('button');

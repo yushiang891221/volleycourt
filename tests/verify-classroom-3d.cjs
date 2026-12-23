@@ -1,0 +1,54 @@
+'use strict';
+// 12-23 排球小教室：真的開練習場，從選單點進去、六頁走一遍、答小測驗、離開。電腦 1440×900；PHONE=1 是手機 760×351
+//   SHOT=資料夾 會存照片。用顯示卡（SWIFT=1 用軟體畫，很慢）。node tests/verify-classroom-3d.cjs，約 1 分鐘
+const { spawn, execFileSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
+const root = path.resolve(__dirname, '..'), phone = !!process.env.PHONE, [W, H] = phone ? [760, 351] : [1440, 900], shotDir = process.env.SHOT;
+const exe = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].filter(Boolean).find((p) => fs.existsSync(p));
+if (!exe) { console.error('找不到 Chrome／Edge'); process.exit(1); }
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png' };
+const server = http.createServer((q, r) => { const f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0]))); if (!f.startsWith(root)) { r.writeHead(403); r.end(); return; } fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(e ? '' : d); }); });
+const sl = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  await new Promise((r) => server.listen(0, '127.0.0.1', r)); const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'classroom-')); let br, ws, fails = 0;
+  const ok = (c, m, more) => { if (!c) fails++; console.log((c ? '過：' : 'FAIL ') + m, c || more === undefined ? '' : JSON.stringify(more)); };
+  try {
+    br = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, `--window-size=${W},${H}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--mute-audio', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', ...(process.env.SWIFT ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11']), '--ignore-gpu-blocklist', 'about:blank'], { stdio: 'ignore', windowsHide: true });
+    try { os.setPriority(br.pid, 19); } catch (_) { /* 設不了就算了 */ }
+    let tg; for (const t0 = Date.now(); !tg && Date.now() - t0 < 30000;) { await sl(250); try { const port = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(); tg = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); } catch (_) { /* 還沒開好 */ } }
+    ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise((r) => { ws.onopen = r; }); let id = 0; const pend = new Map(), errs = [];
+    ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errs.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text).split('\n').slice(0, 3).join(' ')); };
+    const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+    const ev = async (x) => { const r = await send('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result?.result?.value; };
+    const until = async (x, ms = 6000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { try { if (await ev(x)) return true; } catch (_) { /* 還在載入 */ } await sl(60); } return false; };
+    const shot = async (n) => { if (!shotDir) return; const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 }); fs.writeFileSync(path.join(shotDir, `${phone ? 'phone' : 'pc'}-${n}.jpg`), Buffer.from(r.result.data, 'base64')); };
+    const press = (k) => ev(`(() => { const b = document.querySelector('.cls-keys [data-k="${k}"]'); b?.click(); return !!b; })()`), say = () => ev(`document.querySelector('.cls-say').textContent`);
+    await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: phone ? 2 : 1, mobile: phone, ...(phone ? { screenOrientation: { type: 'landscapePrimary', angle: 90 } } : {}) });
+    if (phone) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/gym.html?pwa=skip&site=bs-shenjing&practice=1&dev&debug` });
+    if (!await until(`window.__gym?.walk?.on && window.VBTutorial && document.getElementById('game-loading').hidden`, 90000)) throw new Error('練習場沒載好 ' + errs[0]);
+    await ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); VBTutorial.open(); void 0`); await until(`document.querySelector('[data-action="classroom"]')`); await sl(700); await shot('0-menu');
+    const cards = await ev(`[...document.querySelectorAll('.pt-card')].map((c) => { const r = c.getBoundingClientRect(), b = c.querySelector('b'), q = b.getBoundingClientRect(); return [r.left, r.right, q.right, q.height / parseFloat(getComputedStyle(b).fontSize)]; })`);
+    ok(cards.length === 4 && cards.every(([l, r, t, n]) => l >= 0 && r <= W && t <= r && n < 1.6), '選單四張卡都在畫面裡、標題一行', cards);
+    const n0 = await ev(`[__gym.REAL_AVS.size, __gym.LIVE_AVS.size, __gym.scene.children.length, __gym.camera.fov]`);
+    await ev(`document.querySelector('[data-action="classroom"]').click()`); ok(await until(`VBClassStage.on && !document.getElementById('cls').hidden`, 8000), '點卡片開小教室');
+    const fit = async (n) => { const o = await ev(`(() => { const s = document.querySelector('.cls-side'), R = s.getBoundingClientRect(); return [...s.querySelectorAll('button,h2,p')].filter((e) => !e.hidden && e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return [e.textContent.slice(0, 8), r.top, r.bottom, r.right]; }).filter((q) => q[1] < 0 || q[2] > innerHeight || q[3] > R.right + 2); })()`); ok(!o.length, `第 ${n} 頁的字和按鈕都在畫面裡`, o); };
+    await sl(1700); await shot('1-top'); await fit(1);
+    for (const [k, t] of [[1, 2.6], [4, 0], [3, 2.3]]) { await press(k); if (t) await sl(t * 1000); else await until('VBClassStage.hit', 9000); await shot('1-pos' + k); }
+    ok(await until(`!VBClassStage.busy`, 9000), '看完一個位置會停');
+    await ev('VBClassroom.go(1)'); await sl(1800); await shot('2-front'); await fit(2); await press('back'); await sl(700); await shot('2-back');
+    await ev('VBClassroom.go(2)'); await sl(3600); await shot('3-work'); await fit(3);
+    for (const [k, t] of [['S', 3.6], ['OH', 0], ['MB', 0], ['OPP', 0]]) { await press(k); if (t) await sl(t * 1000); else await until('VBClassStage.hit', 9000); await shot('3-' + k); }
+    await ev('VBClassroom.go(3)'); await sl(1700); await fit(4); await shot('4-arrows'); if (shotDir && !phone) { await ev(`document.getElementById('cls').style.visibility = 'hidden'; document.querySelectorAll('.cls-tag').forEach((e) => { e.hidden = true; }); VBClassStage.off(0); void 0`); await sl(500); await shot('card'); await ev(`document.getElementById('cls').style.visibility = ''; dispatchEvent(new Event('resize')); void 0`); } await press('win'); await sl(900); await shot('4-turn'); await until(`document.querySelector('.cls-say').textContent.includes('號位了')`); ok(await say() === '你轉到 3 號位了', '搶到發球權：從 4 號位轉到 3 號位', await say());
+    await press('keep'); await sl(600); ok(await ev('VBClassStage.myPos()') === 3, '自己發球得分：不轉');
+    await ev('VBClassroom.go(4)'); await sl(900); await fit(5); await press('go'); await sl(2100 + 3300); await shot('5-serve'); ok(await ev('VBClassStage.myPos()') === 3 && /1 號位的人發球/.test(await say()), '轉一格後 1 號位發球', await say());
+    await ev('VBClassroom.go(5)'); await sl(500); await fit(6);
+    await press(await ev(`VBClassroom.answer % 6 + 1`)); await sl(500); await shot('6-wrong'); ok(await ev(`document.querySelector('.cls-say').dataset.tone`) === 'no', '答錯會說明');
+    for (let i = 0; i < 3; i++) { await until(`!!document.querySelector('.cls-pos')`); await sl(150); const a = await ev('VBClassroom.answer'); await press(a); ok(await ev(`document.querySelector('.cls-say').dataset.tone`) === 'ok', `第 ${i + 1} 題答對（${a}）`); await until(`!!document.querySelector('.cls-keys [data-k="next"]')`, 6000); await press('next'); }
+    await sl(1200); await shot('6-end'); ok(/答對 2 題/.test(await ev(`document.querySelector('.cls-text').textContent`)), '答錯過的那題不算');
+    await press('done'); await sl(1200); const n1 = await ev(`[__gym.REAL_AVS.size, __gym.LIVE_AVS.size, __gym.scene.children.length, __gym.camera.fov, __gym.camera.view?.enabled || false, __gym.walk.paused, !document.querySelector('.pt-menu').hidden, document.body.className.includes('cls-on')]`);
+    ok(n1[0] <= n0[0] && n1[1] <= n0[1] && n1[2] <= n0[2] && Math.abs(n1[3] - n0[3]) < 1 && !n1[4] && !n1[5] && n1[6] && !n1[7], '離開後人、記號、鏡頭都收乾淨，回到練習選單', [n0, n1]);
+    ok(!errs.length, '沒有程式錯誤', errs.slice(0, 4));
+  } catch (e) { fails++; console.error('FAIL', e.message); }
+  finally { try { ws?.close(); } catch (_) { /* 已關 */ } try { execFileSync('taskkill', ['/PID', String(br.pid), '/T', '/F'], { stdio: 'ignore' }); } catch (_) { try { br.kill(); } catch (_e) { /* 已關 */ } } server.close(); await sl(500); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (_) { /* 之後系統會清 */ } }
+  console.log(fails ? `${fails} 項沒過` : '全部通過'); process.exit(fails ? 1 : 0);
+})();

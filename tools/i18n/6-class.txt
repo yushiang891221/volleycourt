@@ -1,0 +1,63 @@
+# 排球小教室（js/classroom.js、13-z-classroom.js、練習選單的卡片）。格式同 1-lobby.txt
+排球小教室 | Classroom | バレー教室
+先學輪轉，邊看邊按 | Start with rotation | まずはローテーション
+六個號位 | Six zones | 6つのゾーン
+從右後方開始，逆時針數 1 到 6。 | Count 1 to 6 counterclockwise, starting from back right. | 右後ろから反時計回りに1〜6と数えます。
+點號碼，看那個位置做什麼 | Tap a number to see what that zone does | 番号を押すと役割が見られます
+帶我走一圈 | Show me around | ひと回り見る
+右後方：發球，再回來守後排 | Back right: serve, then defend the back row | 右後ろ：サーブを打ち、戻って後衛を守る
+右前方：在右邊攻擊和攔網 | Front right: attack and block on the right | 右前：右側でスパイクとブロック
+前排中間：在中間攔網和快攻 | Front middle: block and hit quick sets | 前衛中央：ブロックとクイック
+左前方：在左邊攻擊，舉球最常給這裡 | Front left: attack on the left, where most sets go | 左前：左側でスパイク。トスが一番集まる場所
+左後方：接球、守左後方 | Back left: pass and cover the left corner | 左後ろ：レシーブと左奥の守備
+後排中間：接球、守正後方 | Back middle: pass and cover deep middle | バックセンター：レシーブと中央奥の守備
+前排和後排 | Front and back row | 前衛と後衛
+靠網子的三個是前排，後面三個是後排。 | The three by the net are the front row. The three behind are the back row. | ネット側の3人が前衛、後ろの3人が後衛です。
+2、3、4 號位：在網前攻擊和攔網 | Zones 2, 3 and 4: attack and block at the net | ゾーン2・3・4：ネット際でスパイクとブロック
+1、6、5 號位：接球和防守 | Zones 1, 6 and 5: pass and defend | ゾーン1・6・5：レシーブと守備
+每個角色做什麼 | What each role does | 役割を知ろう
+球發出去以後，大家換到自己拿手的位置。 | After the serve, everyone moves to their best spot. | サーブが打たれたら、得意な位置へ移動します。
+看大家換位置 | Watch everyone switch | 移動を見てみよう
+全部看一次 | Watch all | 全部見る
+點角色，再看一次 | Tap a role to watch again | 役割を押すともう一度見られます
+舉球員：第二下碰球，把球舉給攻擊手 | Setter: takes the second touch and sets the hitters | セッター：2本目に触り、アタッカーへトス
+大砲：在左邊攻擊，也要接球 | Outside: attacks on the left and passes too | アウトサイド：左から攻撃し、レシーブもする
+中間手：在中間打快攻，也負責攔網 | Middle: hits quick sets and leads the block | ミドル：クイックを打ち、ブロックの中心になる
+舉對：站舉球員的對角，在右邊攻擊 | Opposite: stands across from the setter and attacks on the right | オポジット：セッターの対角に立ち、右から攻撃
+什麼時候要轉 | When to rotate | いつ回る？
+搶到發球權，全隊順時針轉一格。 | Win the serve back and the whole team rotates one spot clockwise. | サーブ権を取り返したら、全員が時計回りに1つ動きます。
+選一種情況看看 | Pick a situation | 場面を選んでみよう
+對方發球，我們得分 | They serve, we score | 相手のサーブで得点
+我們發球，又得分 | We serve and score | 自分たちのサーブで得点
+對方得分 | They score | 相手が得点
+換我們發球，轉一格 | Our serve now. Rotate one spot | こちらのサーブ。1つ回る
+你轉到 {n} 號位了 | You are now in zone {0} | あなたはゾーン{0}に移動しました
+不用轉，同一個人繼續發 | No rotation. The same player keeps serving | 回らず、同じ人が続けてサーブ
+不用轉，換對方發球 | No rotation. The other team serves | 回らず、相手のサーブ
+輪到誰發球 | Who serves next | 次のサーバーは？
+轉到 1 號位的人，到底線後面發球。 | Whoever rotates into zone 1 serves from behind the end line. | ゾーン1に来た人が、エンドラインの後ろからサーブします。
+轉一格，看誰發球 | Rotate and see who serves | 1つ回してサーバーを確認
+轉一格 | Rotate | 1つ回す
+順時針轉一格 | Rotate one spot clockwise | 時計回りに1つ
+輪到你發球 | Your turn to serve | あなたのサーブです
+輪到 1 號位的人發球 | The player in zone 1 serves | ゾーン1の人がサーブ
+再轉一格，換下一個人 | Rotate again for the next server | もう1つ回すと次の人です
+換你試試 | Your turn | やってみよう
+我們搶到發球權。你會轉到幾號位？ | We win the serve back. Which zone do you move to? | サーブ権を取り返しました。あなたはどのゾーンへ？
+我們發球，又得分。你現在站幾號位？ | We serve and score. Which zone are you in now? | こちらのサーブで得点。あなたは今どのゾーン？
+我們搶到發球權。現在站幾號位的人要發球？ | We win the serve back. The player in which zone serves next? | サーブ権を取り返しました。今どのゾーンの人がサーブ？
+第 {n} 題，點地上的號碼回答 | Question {0}: tap a number on the floor | 第{0}問：床の番号を押して答えよう
+對，順時針轉一格 | Correct. One spot clockwise | 正解。時計回りに1つです
+對，自己發球得分不用轉 | Correct. No rotation when you score on your own serve | 正解。自分たちのサーブで得点したら回りません
+對，2 號位轉到 1 號位，由他發球 | Correct. Zone 2 rotates into zone 1 and serves | 正解。ゾーン2の人がゾーン1に来てサーブ
+順時針轉一格，看地上的箭頭 | One spot clockwise. Follow the arrows on the floor | 時計回りに1つ。床の矢印を見よう
+自己發球得分不用轉 | No rotation when you score on your own serve | 自分たちのサーブで得点したら回りません
+轉一格以後到 1 號位的人發球 | Whoever moves into zone 1 serves | 1つ回ってゾーン1に来た人がサーブ
+答對 {n} 題，共 {n} 題 | {0} of {1} correct | {1}問中{0}問正解
+輪轉這一課上完了 | Rotation lesson complete | ローテーションの授業は終わりです
+下一題 | Next question | 次の問題
+看結果 | See results | 結果を見る
+再上一次 | Take it again | もう一度
+回練習模式 | Back to practice | 練習モードへ
+上一頁 | Back | 前へ
+下一頁 | Next | 次へ
