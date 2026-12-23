@@ -455,7 +455,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
   let noMl = false; try { noMl = sessionStorage.getItem('vb.noML') === '1'; } catch (e) { /* 讀不到就照常 */ }
   if (noMl || /(?:iPhone|iPad|iPod).* OS 1[0-6]_\d|Version\/1[0-6][.\d]* (?:Mobile\/\w+ )?Safari/.test(navigator.userAgent)) { giveUp('舊 Safari'); return; }
   (async () => {
-    const [{ mountMatchLoading }, A] = await Promise.all([import('./js/match-loading.js'), import('./js/appearance.js')]);
+    const [{ mountMatchLoading, loadingTips }, A] = await Promise.all([import('./js/match-loading.js'), import('./js/appearance.js')]);
     const myLook = A.readLook() ? A.myLookCode() : A.normalizeLook(A.readLook());
     const myName = [...(window.VBSettings?.values?.nickname || '球友')].slice(0, 12).join('');
     let opts, wait = [], devWait = [];   // wait：還不知道外觀的連線玩家 [隊, 第幾個, id]
@@ -472,16 +472,20 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
         const cupTeam = plan.cup && Number.isInteger(plan.cup.teams?.[tt]) ? `${String.fromCharCode(65 + plan.cup.teams[tt])} 隊` : '';   /* 12-21 盃賽：名條寫第幾隊，不寫天梯段位、分數（盃賽不算積分） */
         return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: cupTeam || info.tier || (bot || placed >= 10 ? rankFor(rating) : `開啟天梯模式 ${placed}/10`), rating: !cupTeam && Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
       }));
-      opts = { teams, ...(plan.cup ? { title: String(plan.cup.round || '盃賽').slice(0, 16) } : {}) };   /* 12-21 盃賽：中間那條寫場次（決賽、準決賽…），不寫 6 VS 6 */
+      opts = { teams, tips: loadingTips('ranked'), ...(plan.cup ? { title: String(plan.cup.round || '盃賽').slice(0, 16) } : {}) };   /* 12-21 盃賽：中間那條寫場次（決賽、準決賽…），不寫 6 VS 6 */
     } else {
       const you = { name: myName, look: myLook, me: true };
       opts = params.has('room')
-        ? { solo: true, teams: [[you]], title: '自訂房間', sub: `房號<b>${(params.get('room') || '—').replace(/[^\w-]/g, '').slice(0, 12)}</b>`, tip: '現在註冊／登入送炫技動作，記得前往系統郵件領取！' }
-        : { solo: true, teams: [[you]], title: params.get('tutorial') === '1' ? '新手教學' : '練習模式' };
+        ? { solo: true, teams: [[you]], title: '自訂房間', sub: `房號<b>${(params.get('room') || '—').replace(/[^\w-]/g, '').slice(0, 12)}</b>`, tips: loadingTips('room') }
+        : { solo: true, teams: [[you]], ...(params.get('tutorial') === '1' ? { title: '新手教學' } : { title: '練習模式', tips: loadingTips('practice') }) };
     }
     const ml = await mountMatchLoading(document.getElementById('ml-root'), opts);
     if (window.__mlDone) { ml.destroy(); return; }
     window.__ml = ml; const st = window.__mlState; if (st) ml.progress(st.value, st.stage);
+    if (!ranked && params.has('room')) (async () => {   /* 12-23 自訂房間：標題下面那一行只給沒登入的人（提醒註冊）；操作提示在進度條下面，大家都有 */
+      let uid = null; try { const { authMode, getAccountService } = await import('./js/auth.js'); if (authMode() === 'account') uid = await (await getAccountService()).signedIn(); } catch (e) { /* 查不到就當沒登入 */ }
+      if (!uid && window.__ml === ml) ml.note('現在註冊／登入送炫技動作，記得前往系統郵件領取！');
+    })();
     if (devWait.length) { const t1 = performance.now(), iv2 = setInterval(() => { if (!window.__ml || performance.now() - t1 > 20000) return clearInterval(iv2); devWait = devWait.filter(([t, k, id]) => { const dv = window.rankedPeerDev?.(id); if (dv) ml.setDevice(t, k, dv); return !dv; }); if (!devWait.length) clearInterval(iv2); }, 500); }
     // 連線玩家的外觀：連上之後從遊戲拿（每半秒看一次，拿齊或畫面關掉就停）
     let full = 0; const t0 = performance.now(); if (wait.length) { const iv = setInterval(() => { if (!window.__ml) return clearInterval(iv); if ((window.__mlState?.value || 0) >= 100) full = full || performance.now(); const late = (full && performance.now() - full > 3000) || performance.now() - t0 > 10000;   /* 到 100% 三秒後還拿不到：先用電腦外觀，不要空著 */ wait = wait.filter(([t, k, id]) => { const ch = window.rankedPeerLook?.(id) || (late ? A.aiLook(`loading-${id}`) : null); if (ch) ml.setLook(t, k, ch); return !ch; }); if (!wait.length) clearInterval(iv); }, 500); }

@@ -5,9 +5,10 @@
 <style>html,body{margin:0;height:100%;background:#101723;overflow:hidden}#stage{position:fixed;inset:0}</style></head><body>
 <div id="stage"></div>
 <script>/* 測試用：?raf=1 時用計時器代替畫面更新（預覽分頁在背景時也會動） */if(new URLSearchParams(location.search).get('raf')==='1'){window.requestAnimationFrame=f=>setTimeout(()=>f(performance.now()),33);window.cancelAnimationFrame=clearTimeout;}</script>
+<script src="/js/settings.js"></script>
 <script type="module">
 // 範例：用宣傳片的四個人當假資料；網址加 ?poses=wave,hips,fist,ball 可以換姿勢（左隊外、左隊內、右隊外、右隊內）
-import { mountMatchLoading } from '/js/match-loading.js';
+import { mountMatchLoading, loadingTips } from '/js/match-loading.js';
 import { encodeReal } from '/js/real-look.js';
 const L = {
   a: { sex: 1, skin: 0, face: 8, hair: 25, hairColor: 1, eyeColor: 0, knee: 2, sock: 2, sockColor: 0, eye: 8, brow: 4, num: 12 },
@@ -31,11 +32,12 @@ if (q.get('mode') === '6v6') {
 if (ps.length === 4) [teams[0][0].pose, teams[0][1].pose, teams[1][0].pose, teams[1][1].pose] = ps;
 // ?mode=practice／?mode=room：單人版（練習、自訂房間共用）
 const mode = q.get('mode'), solo = mode === 'practice' || mode === 'room';
-const opts = !solo ? { teams } : mode === 'room'
-  ? { solo, teams, title: '自訂房間', sub: '房號<b>K7Q2</b>', tip: '現在註冊／登入送炫技動作，記得前往系統郵件領取！' }
-  : { solo, teams, title: '練習模式' };
+const tips = loadingTips(mode === 'practice' || mode === 'room' ? mode : 'ranked', window.VBSettings, q.has('touch'));   // ?touch 看手機版句子、?guest 看自訂房間沒登入
+const opts = !solo ? { teams, tips } : mode === 'room'
+  ? { solo, teams, title: '自訂房間', sub: '房號<b>K7Q2</b>', tips }
+  : { solo, teams, title: '練習模式', tips };
 const ml = await mountMatchLoading(document.getElementById('stage'), opts);
-window.__ml = ml;
+window.__ml = ml; if (q.has('guest')) ml.note('現在註冊／登入送炫技動作，記得前往系統郵件領取！');
 let v = 0; const steps = ['讀取配對資料', '連線到比賽伺服器', '載入球館', '球員到場中', '場地已就緒，準備進場'];
 const tick = setInterval(() => { v = Math.min(100, v + 1.3); ml.progress(v, steps[Math.min(4, Math.floor(v / 22))]); if (v >= 100) clearInterval(tick); }, 60);
 </script></body></html>

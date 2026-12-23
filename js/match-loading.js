@@ -40,6 +40,15 @@ const CSS = `
 .ml.solo .ml-sub b{font:400 1.15em/1 Anton,sans-serif;color:#FFB81C;letter-spacing:.06em;margin-left:.8vh}
 .ml-tip{display:none}.ml.solo .ml-tip{display:block;max-width:min(46vw,80vh);margin:2vh 0 0;font:900 min(2.2vh,1.4vw)/1.5 'Noto Sans TC',sans-serif;color:#FFF4DF;text-shadow:.2vh .2vh 0 #101723;animation:ml-wipe .35s .45s ease-out both}
 .ml.solo .ml-tip:empty{display:none}
+/* 12-23 操作提示：一次一句、4 秒換、淡入淡出。使用者「放在場地已就緒那個位置，場地已就緒就不用寫了」→ 就放進度條下面那一行，載入步驟的字不寫（--tw＝那一格的寬度，放得下最長的一句，換句時框不會忽大忽小） */
+.ml.tips{--tf:max(12px,min(2vh,1.35vw));--tw:calc(var(--tf)*15.6)}
+.ml.tips.tips .ml-stage{max-width:none;font:900 var(--tf)/1.3 'Noto Sans TC',sans-serif;letter-spacing:0;transition:opacity .3s}.ml-stage.off{opacity:0}
+.ml.tips .ml-load{grid-template-columns:auto minmax(max(var(--tw),min(15vw,27vh)),max-content)}
+.ml.solo.tips .ml-load{grid-template-columns:auto minmax(max(var(--tw),min(26vw,46vh)),max-content)}
+.ml.six.tips .ml-load{grid-template-columns:auto auto minmax(max(var(--tw),min(17vw,30vh)),max-content)}
+.ml.six.tips .ml-load{padding:.3vh 1.4vh}.ml.six.tips .ml-stage{line-height:1.15}
+@media (max-height:480px){.ml.tips:not(.solo){--tf:11px}.ml.tips:not(.solo) .ml-stage{line-height:1.15}.ml.tips.tips:not(.solo) .ml-load{padding:1px 1.4vh;gap:1px 1.4vh}.ml.tips:not(.solo) .ml-track{height:8px;box-sizing:border-box}.ml.tips:not(.solo):not(.six) .ml-load{bottom:max(.8vh,env(safe-area-inset-bottom))}}   /* 手機橫的：框做薄，不多蓋到名條 */
+.ml.solo .ml-tip{white-space:normal;font-size:max(12px,min(2.2vh,1.4vw))}
 .ml.solo .ml-load{left:auto;right:max(5vw,env(safe-area-inset-right));transform:skewX(-8deg);grid-template-columns:auto min(26vw,46vh)}
 .ml.solo .ml-stage{max-width:min(26vw,46vh)}
 @keyframes ml-cut6{0%,78%{opacity:0;transform:scaleX(0)}100%{opacity:1;transform:scaleX(1)}}
@@ -201,7 +210,21 @@ function squeezeName(b) {
   const cs = getComputedStyle(b), room = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), w = s.offsetWidth;
   if (w > room) { s.style.transform = `scaleX(${room / w})`; s.style.transformOrigin = 'left center'; b.style.textOverflow = 'clip'; }
 }
-export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip = '', solo = false, teams = [[], []], poses = POSE_ORDER } = {}) {
+// 載入時輪播的操作提示（12-23 使用者「可以做」；規格 競品研究/規格_載入提示.md）：每句 20 字以內、只寫現在真的能做的操作、不加 emoji。
+//   mode：ranked（積分、盃賽）／practice／room。電腦版的鍵名讀玩家現在設的鍵，沒綁鍵的那句不出現；手機版另一套（pointer: coarse，跟設定頁一樣）
+//   道具鍵不放：進場前還不知道房主有沒有開娛樂模式
+export function loadingTips(mode = 'practice', S = window.VBSettings, touch = matchMedia('(pointer: coarse)').matches) {
+  let talkOn = false; try { talkOn = localStorage.getItem('vb.voice') === '1'; } catch (e) { /* 讀不到＝預設關 */ }   // 語音沒開時，講話鍵第一下是打開
+  const V = S?.values || {}, K = (a) => (V.keys?.[a] ? S.keyName(V.keys[a]) : '');
+  if (touch) return ['按住舉球鍵，點右邊淡色區換背舉', '空中按住扣球鍵，停在金色放開', '發球時上下拖，調落點遠近', '搖桿推出圈外就會衝刺', '衝刺中按接球鍵就會撲救', '按住攔網鍵起跳，左右拖移動雙手',
+    '設定裡可以調按鍵位置和大小', '設定裡可以改接球輔助的距離', ...(V.gyroLook === false ? [] : ['開啟陀螺儀後，轉手機就能轉視角'])];
+  const T = [[['sf'], (q) => `按住 ${q} 集氣，放開把球推出去`], [['oh'], (e) => `按住 ${e} 是背舉，往身後推`], [[], () => '空中按住左鍵，停在金色放開'], [[], () => '發球按久一點拋得高，適合跳發'], [[], () => '拿著球轉滾輪，調發球遠近'],
+    [['crouch'], (k) => `按住 ${k} 蹲下，接重扣比較穩`], [['shift', 'v'], (a, b) => `按住 ${a} 衝刺，再按 ${b} 撲救`], [['b'], (k) => `到網前按 ${k} 起跳攔網`], [['t'], (k) => `按住 ${k} 選擊掌或嘲諷，放開送出`]];
+  if (mode !== 'room') T.push([['p'], (k) => `按 ${k} 切換第一、第三人稱`]);   // 自訂房間房主可以規定視角
+  if (mode !== 'practice') T.push([['talk'], (k) => (V.talkMode === 'auto' ? `按 ${k} 開關語音麥克風` : talkOn ? `按住 ${k} 跟隊友講話` : `先按 ${k} 開語音，再按住講話`)]);
+  return T.filter(([a]) => a.every(K)).map(([a, f]) => f(...a.map(K)));
+}
+export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip = '', tips = [], solo = false, teams = [[], []], poses = POSE_ORDER } = {}) {
   if (!cssDone) { const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); cssDone = true; }
   const six = Math.max(teams[0]?.length || 0, teams[1]?.length || 0) > 2;
   if (six && poses === POSE_ORDER) poses = SIX_POSES;
@@ -216,6 +239,13 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
   root.append(el);
   const t0 = performance.now(), $ = (q) => el.querySelector(q);
   $('.ml-title').textContent = title; $('.ml-vs').textContent = title; if (solo) $('.ml-sub').innerHTML = sub; else $('.ml-sub').textContent = sub; $('.ml-tip').textContent = tip; $('.ml-sub').hidden = !sub;
+  let dead = false, tipIv = 0, tipT = 0, tipOn = false;   // tipOn：那一行在輪播提示，載入步驟的字不寫進去
+  const setTips = (list) => {   // 從隨機一句開始往下輪，全部輪過才會再出現；destroy 時一起停
+    clearInterval(tipIv); clearTimeout(tipT); const n = list?.length || 0; if (!n || dead) return; tipOn = true;
+    let i = Math.floor(Math.random() * n); const p = $('.ml-stage'); el.classList.add('tips'); p.textContent = list[i];
+    if (n > 1) tipIv = setInterval(() => { p.classList.add('off'); tipT = setTimeout(() => { i = (i + 1) % n; p.textContent = list[i]; p.classList.remove('off'); }, 300); }, 4000);
+  };
+  setTips(tips);
   const cv = [$('.ml-team.home'), $('.ml-team.away')];
   for (const c of cv) c.style.visibility = 'hidden';
 
@@ -238,7 +268,6 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     if (dead) return; if (p.av) sc.remove(p.av.g); sc.add(av.g); p.av = av; p.look = look;
     if (POSES[p.pose]?.ball && !p.ball) { p.ball = new THREE.Mesh(new THREE.SphereGeometry(0.118, 48, 32), ballMat); sc.add(p.ball); }
   }
-  let dead = false;
   for (let t = 0; t < 2; t++) for (let k = 0; k < (teams[t] || []).length; k++) {
     const info = teams[t][k], p = { av: null, t, k, info, pose: info.pose || (solo ? 'fist' : poses[t]?.[k]) || 'wave' };
     people.push(p); if (info.look) await dress(p, info.look);
@@ -387,12 +416,13 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
 
   return {
     el,
-    progress(n, label) { const v = Math.max(0, Math.min(100, Math.floor(Number(n) || 0))); $('.ml-pct span').textContent = String(v); $('.ml-track i').style.width = `${v}%`; $('.ml-track').setAttribute('aria-valuenow', String(v)); if (label) $('.ml-stage').textContent = label; },
+    progress(n, label) { const v = Math.max(0, Math.min(100, Math.floor(Number(n) || 0))); $('.ml-pct span').textContent = String(v); $('.ml-track i').style.width = `${v}%`; $('.ml-track').setAttribute('aria-valuenow', String(v)); if (label && !tipOn) $('.ml-stage').textContent = label; },
     relayout: layout,
     // 連線玩家的外觀晚一點才知道：補上後重拍一次
     async setLook(t, k, look) { const p = people.find((q) => q.t === t && q.k === k); if (!p || !look || p.look === look || dead) return; await dress(p, look); if (!dead) layout(); },
     setDevice(t, k, dv) { const i = people.findIndex((q) => q.t === t && q.k === k), b = plates[i]?.querySelector('b'); if (!b || b.querySelector('.dev-ic')) return; const ic = devIcon(dv); if (!ic) return; const w0 = b.firstElementChild; if (b.childNodes.length === 1 && w0?.tagName === 'SPAN' && w0.style.display === 'inline-block') { b.append(...w0.childNodes); w0.remove(); } const y = b.querySelector('.ml-you'); y ? b.insertBefore(ic, y) : b.append(ic); squeezeName(b); },   /* squeezeName 包過一層：先拆掉再重算 */
-    stage(label) { if (label) $('.ml-stage').textContent = label; },
-    destroy() { dead = true; stopFx(); removeEventListener('resize', onResize); for (const p of live()) sc.remove(p.av.g); gl.dispose(); try { gl.forceContextLoss(); } catch (e) { /* ignore */ } el.remove(); },   /* 12-10 手機 6v6 閃退：載入畫面的 WebGL 馬上還給手機，不要等回收（比賽中多佔一份顯示記憶體） */
+    note(text) { $('.ml-tip').textContent = text; layout(); },   // 單人版標題下面那一行（自訂房間沒登入：註冊送炫技）
+    stage(label) { if (label && !tipOn) $('.ml-stage').textContent = label; },
+    destroy() { dead = true; clearInterval(tipIv); clearTimeout(tipT); stopFx(); removeEventListener('resize', onResize); for (const p of live()) sc.remove(p.av.g); gl.dispose(); try { gl.forceContextLoss(); } catch (e) { /* ignore */ } el.remove(); },   /* 12-10 手機 6v6 閃退：載入畫面的 WebGL 馬上還給手機，不要等回收（比賽中多佔一份顯示記憶體） */
   };
 }
