@@ -343,7 +343,7 @@ html.po-hud-m .m-tb-right { flex: 0 0 auto; position: relative; isolation: isola
 html.po-hud-m .m-tb-right::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(100deg, rgba(30, 148, 137, .92), rgba(20, 115, 107, .86)); clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%); }
 html.po-hud-m .m-tb-btn { width: 40px; height: 44px; background: none !important; border: 0 !important; border-radius: 0 !important; }
 html.po-hud-m .m-tb-btn.on { background: rgba(16, 23, 35, .35) !important; } html.po-hud-m .m-tb-btn.on small { color: var(--po-sun, #FFB81C) !important; } html.po-hud-m .m-tb-btn.on .icon, html.po-hud-m .m-tb-btn.on .m-burger { color: var(--po-sun, #FFB81C) !important; }
-html.po-hud-m .m-tb-btn i { top: 3px; right: 3px; box-shadow: none; }
+html.po-hud-m .m-tb-btn i { top: 3px; right: 2px; width: 7px; height: 7px; box-shadow: none; }
 
 /* 左下開始區：沒有底板，圖卡和開始鍵直接浮在球館上 */
 html.po-hud-m .match-card { width: 246px !important; padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
@@ -370,6 +370,34 @@ html.po-hud-m .party-label { max-width: 150px; padding: 2px 10px !important; fon
 html.po-hud-m .party-label small { font-size: 9px; color: #EADFC8; }
 html.po-hud-m .is-self .party-label { background: rgba(216, 88, 58, .85) !important; color: #FFF4DF !important; }
 html.po-hud-m .is-self .party-label small { color: #FFE9C7 !important; }
+/* 12-23 使用者「手機版的介面是不是怪怪的」：積分卡（段位＋進度條）、隊友小卡、盾牌以前只有電腦版（html.po-hud）有樣式，手機變成沒底板的散字 */
+html.po-hud-m .match-card h2 { position: relative; }
+html.po-hud-m #mc-mine { display: flex; align-items: stretch; gap: 5px; margin: 0 0 6px; }
+html.po-hud-m #mc-mine[hidden] { display: none; }
+html.po-hud-m .mm-rank { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 9px; background: rgba(11, 27, 58, .84); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+html.po-hud-m .mm-tier { flex: none; padding: 2px 7px; background: #FFB81C; color: #0B1B3A; font: 900 12px/15px 'Noto Sans TC', sans-serif; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+html.po-hud-m .mm-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+html.po-hud-m .mm-bar { position: relative; height: 15px; background: rgba(255, 244, 223, .16); overflow: hidden; }
+html.po-hud-m .mm-bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: #D8583A; }
+html.po-hud-m .mm-bar > span { position: absolute; top: 0; font: 900 11px/15px 'Noto Sans TC', sans-serif; color: #FFF4DF; text-shadow: 1px 1px 0 rgba(11, 27, 58, .6); }
+html.po-hud-m .mm-now { left: 6px; } html.po-hud-m .mm-goal { right: 6px; opacity: .75; }
+html.po-hud-m .mm-hint { font: 700 10px/12px 'Noto Sans TC', sans-serif; color: #D3DBEA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.po-hud-m .mm-like { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 40px; background: rgba(11, 27, 58, .84); color: #FFF4DF; font: 900 12px/13px 'Noto Sans TC', sans-serif; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+html.po-hud-m .mm-like .pl-ic { width: 15px; height: 15px; color: #FFB81C; }
+html.po-hud-m #mc-leave { position: absolute; right: 0; bottom: -2px; }
+html.po-hud-m #mc-leave .party-action, html.po-hud-m .pl-pop .party-action { width: auto; min-height: 0 !important; height: 24px; padding: 0 12px !important; border: 0 !important; border-radius: 0 !important; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); background: rgba(11, 27, 58, .84) !important; color: #FFF4DF !important; font: 800 12px/24px 'Noto Sans TC', sans-serif !important; letter-spacing: 0; text-shadow: none; box-shadow: none !important; }
+html.po-hud-m .party-label.has-pop { pointer-events: auto; }
+html.po-hud-m .pl-pop { display: none; position: absolute; left: 0; top: 0; transform: translateX(-50%); padding-top: 5px; z-index: 3; pointer-events: auto; }
+html.po-hud-m .pop-open .pl-pop { display: block; }
+html.po-hud-m .pl-pop > div { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 5px 12px 6px; background: #FFF4DF; border: 2px solid #0B1B3A; white-space: nowrap; }
+html.po-hud-m .pl-pop small { font: 800 12px/16px 'Noto Sans TC', sans-serif; color: #0B1B3A; }
+html.po-hud-m .pl-shields { position: absolute; left: -98px; bottom: 6px; transform: translateX(-100%); z-index: 2; display: flex; gap: 2px; }   /* 手機名牌貼著上方列、上面放不下 → 放名牌左邊（名牌固定寬 190） */
+html.po-hud-m .pl-shields .pl-ic { width: 17px; height: 19px; color: #FFB81C; filter: drop-shadow(1px 1px 0 #0B1B3A); }
+html.po-hud-m .pl-shields .pl-ic path { fill: #0B1B3A; }
+/* 圖卡的圖上本來就印了「2 對 2」「6 對 6」，縮小後跟按鈕的字疊在一起 → 放大只露出人物；娛樂露出香蕉那格 */
+html.po-hud-m .match-card .mode-options button.hud-card[data-mode="2v2"] { background-size: 294% auto, auto !important; background-position: 51% 18%, 0 0 !important; }
+html.po-hud-m .match-card .mode-options button.hud-card[data-mode="6v6"] { background-size: 227% auto, auto !important; background-position: 64% 23%, 0 0 !important; }
+html.po-hud-m .match-card .mode-options button.hud-card.hud-fun { background-size: 333% auto, auto !important; background-position: 98% 21%, 0 0 !important; }
 /* 自訂房間：按鈕、房間列表跟大廳同一種斜切（底下不畫 3D，手機省電） */
 html.po-hud-m #custom-page .actions > * { border-radius: 0 !important; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
 html.po-hud-m #custom-page .rooms { background: rgba(10, 18, 34, .82) !important; clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); }

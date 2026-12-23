@@ -20,7 +20,7 @@
   const shell = $('lobby-shell') || body; shell.appendChild(scrim);
 
   // 上方列
-  const bar = document.createElement('div'); bar.className = 'm-topbar';
+  const bar = document.createElement('div'); bar.className = bar.id = 'm-topbar';
   const left = document.createElement('div'); left.className = 'm-tb-left';
   const mid = document.createElement('div'); mid.className = 'm-tb-mid';
   const right = document.createElement('div'); right.className = 'm-tb-right';

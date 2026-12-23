@@ -141,7 +141,7 @@ function renderParty() {
           // 12-22 使用者「護盾可以放在人的頭上 名牌上面」
           if (m.rating !== null && (Number(m.placed) >= 10 || m.placed === true) && m.shields > 0) { const sh = document.createElement('div'); sh.className = 'pl-shields'; sh.title = '保段盾牌：會掉段時擋一次'; for (let k = 0; k < m.shields; k++) sh.append(plIcon('shield')); el.append(sh); }
         }
-        else { const pop = document.createElement('div'); pop.className = 'pl-pop'; const card = document.createElement('div'); card.append(rank); if (kick) card.append(kick); pop.append(card); el.append(pop); label.classList.add('has-pop'); }
+        else { const pop = document.createElement('div'); pop.className = 'pl-pop'; const card = document.createElement('div'); card.append(rank); if (kick) card.append(kick); pop.append(card); el.append(pop); label.classList.add('has-pop'); label.onclick = () => el.classList.toggle('pop-open'); }   /* 手機沒有滑鼠：點名牌打開小卡片 */
       }
       if (slim() && m.online === false) { const status = document.createElement('small'); status.textContent = '斷線中'; label.append(status); }
       el.append(label); squeezeLater(name);
@@ -168,7 +168,7 @@ function renderMine(m, kick) {
   // 12-22 使用者「全部都可以分開 … 數字可以用進度條 離下一個段位幾分現在幾分」：段位＋進度條、讚各自一塊；離開隊伍放卡片右上角
   const card = document.querySelector('.match-card'), h2 = card?.querySelector('h2'); if (!h2) return;
   let box = $('mc-mine'); if (!box) { box = document.createElement('div'); box.id = 'mc-mine'; h2.after(box); }
-  let leave = $('mc-leave'); if (!leave) { leave = document.createElement('div'); leave.id = 'mc-leave'; card.append(leave); }
+  let leave = $('mc-leave'); if (!leave) { leave = document.createElement('div'); leave.id = 'mc-leave'; (document.documentElement.classList.contains('m-touch') ? h2 : card).append(leave); }   /* 手機卡片最上面是「邀請隊友」→ 離開隊伍放標題那行右邊 */
   leave.replaceChildren(...(kick ? [kick] : []));
   box.hidden = !m; if (!m) return box.replaceChildren();
   const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -220,7 +220,7 @@ function zoomGoal(n, W) {
     if (!W || !H) return z;
     const keep = { ...ZOOM }; ZOOM.z = 1; const d = project(fx, fy, fz, W, H).y - project(fx, top0, fz, W, H).y; Object.assign(ZOOM, keep);
     const bar = barBottom($('party-stage'));
-    const top = bar + (document.querySelector('#party-slots .party-label')?.offsetHeight || 34) + 4;
+    const top = bar + (document.querySelector('#party-slots .party-label')?.offsetHeight || 34) + (touch ? 12 : 4);   /* 12-23 手機名牌跟上方列、頭頂都留一點空 */
     return d > 0 ? Math.max(1, Math.min(z, (sy * H - top) / d)) : z;
   };
   if (n <= 1) { const fy = low ? 0.62 : 1.3; return { z: cap(S[0][0], fy, S[0][1], 0.5, 2.7), fx: S[0][0], fy, fz: S[0][1], sx: mid, sy: 0.5 }; }   /* 膝蓋以上的特寫（坐著＝整個人） */
@@ -283,7 +283,7 @@ function squeeze(el) {
 const squeezeRO = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => es.forEach((e) => { if (e.target.isConnected) squeeze(e.target); else squeezeRO.unobserve(e.target); })) : null;
 function squeezeLater(el) { requestAnimationFrame(() => squeeze(el)); squeezeRO?.observe(el); }
 // 頭上名牌、特寫鏡頭不能蓋到的上方東西（12-11 電腦版換姿勢鍵移到名牌下面 → 也算）
-const barIds = () => ['my-summary', 'po-ticker'].concat(document.documentElement.classList.contains('po-hud') ? ['stage-btns'] : []);
+const barIds = () => ['my-summary', 'm-topbar', 'po-ticker'].concat(document.documentElement.classList.contains('po-hud') ? ['stage-btns'] : []);
 // 上面那些東西的最下緣，換成舞台自己的座標（CSS zoom、電腦版 16:9 安全區縮放時，螢幕上的 px 跟舞台的 px 不一樣大）
 function barBottom(stage) {
   const sr = stage.getBoundingClientRect(), k = sr.height / (stage.clientHeight || sr.height || 1) || 1;
