@@ -326,6 +326,7 @@
     function stop() {
       clearTimeout(nextTimer); coach.stop?.(); section = null; phase = 'closed'; target = null; previous = null; snapshot = null; render();
     }
+    let quick = {};   // 直接進某一項練習（go）；下面 mount 組好選單才填，沒填到就開練習選單
     function open() { full = false; stop(); phase = 'menu'; coach.release?.(); render(); }
     function reset() { stop(); persist(); saved = empty(); persist(); open(); }
     function missHint() {   // 每段自己的失敗提示（按鍵照玩家設定）
@@ -736,6 +737,7 @@
         if (classroom.busy) return; classroom.busy = true;
         const s = document.createElement('script'); s.src = 'js/classroom.js'; s.onload = () => { classroom.busy = false; go(); }; s.onerror = () => { classroom.busy = false; s.remove(); }; document.head.append(s);
       };
+      quick = { free: freeMenu, drill: setup, class: classroom };
       const actions = { open, classroom, lessons, setup, beginDrill, stop: quit, freeMenu, beginFree, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true), cue: () => { const [ic,t]=cueOf(); showCue(t,ic,3200); if(phase==='running')coach.demo?.(section.id, step); } };
       const click = event => {
         event.stopPropagation();
@@ -752,7 +754,7 @@
       menu.addEventListener('click', click); panel.addEventListener('click', click); hud.addEventListener('click', click);
       root.addEventListener?.('vb-settings-change', render); render();
     }
-    return { open, start: startOne, startFull, go: k => { const f = { free: freeMenu, drill: setup, class: classroom }[k]; if (f) f(); else open(); },   /* 12-24 新大廳先選好練什麼 */
+    return { open, start: startOne, startFull, go: k => (Object.hasOwn(quick, k) ? quick[k] : open)(),   /* 12-24 新大廳先選好練什麼 */
       stop: quit, reset, emit, frame, mount, skip: () => succeed(true), view,
       get active() { return phase === 'running' || phase === 'success' || phase === 'drill'; },
       progress: () => copy(saved), sections: copy(sections) };
