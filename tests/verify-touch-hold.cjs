@@ -51,7 +51,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (window.__eat) e.stopImmediatePropagation(); }, true);` });
     await send('Page.navigate', { url: base + 'gym.html?pwa=skip&site=bs-shenjing&practice=1&dev&debug' });
     if (!await until(`window.__gym?.walk?.on && document.querySelector('#vpad button') && document.getElementById('game-loading').hidden`, 150000)) throw new Error('練習場沒載好 ' + errs[0]);
-    await until(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.dataset.action === 'free' || x.textContent.includes('開始自由練習')); if (b) b.click(); return !!b; })()`, 4000);
+    await until(`(() => { const b = [...document.querySelectorAll('button')].find((x) => ['free', 'freeMenu'].includes(x.dataset.action) || x.textContent.includes('開始自由練習')); if (b) b.click(); document.querySelector('[data-action=beginFree]')?.click(); return !!b; })()`, 4000);
     await ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); void 0`); await sl(1500);
     const F = new Map(), pts = () => [...F].map(([i, q]) => ({ x: q[0], y: q[1], id: i, radiusX: 8, radiusY: 8, force: 1 }));
     const down = async (i, x, y) => { F.set(i, [x, y]); await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts() }); };

@@ -46,20 +46,23 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     assert(tg, '無畫面瀏覽器沒開起來');
     ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-    let id = 0, outside = [], errs = []; const pend = new Map();
+    let id = 0, outside = [], errs = []; const pend = new Map(), navs = [], T0 = Date.now(), at = () => ((Date.now() - T0) / 1000).toFixed(1) + ' 秒 ';   // navs：網頁換頁、當掉的時間，讀不到畫面時寫出來
     ws.onmessage = (m) => {
       const d = JSON.parse(m.data);
       if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); }
       else if (d.method === 'Network.requestWillBeSent') { const q = d.params.request; if (/^https?:/.test(q.url) && (!(q.url.startsWith(base) || q.url.startsWith(prod)) || /\/api\//.test(q.url))) outside.push(q.method + ' ' + q.url); }
       else if (d.method === 'Network.webSocketCreated') outside.push('WS ' + d.params.url);
       else if (d.method === 'Runtime.exceptionThrown') errs.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text || '').split('\n')[0].slice(0, 200));
+      else if (d.method === 'Page.frameNavigated' && !d.params.frame.parentId) navs.push(at() + '換到 ' + d.params.frame.url.replace(/^https?:\/\/[^/]+/, ''));
+      else if (d.method === 'Page.frameRequestedNavigation') navs.push(at() + '要換頁（' + d.params.reason + '） ' + d.params.url.replace(/^https?:\/\/[^/]+/, ''));
+      else if (d.method === 'Inspector.targetCrashed') navs.push(at() + '網頁當掉');
       else if (d.method === 'Page.javascriptDialogOpening') send('Page.handleJavaScriptDialog', { accept: true });
     };
     const send = (method, params = {}) => new Promise((r, j) => { const i = ++id, tm = setTimeout(() => { pend.delete(i); j(new Error('瀏覽器 20 秒沒回應：' + method + ' ' + String(params.expression || params.url || '').slice(0, 120))); }, 20000); pend.set(i, (d) => { clearTimeout(tm); r(d); }); ws.send(JSON.stringify({ id: i, method, params })); });
-    const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result?.result?.value; };
+    const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.error) throw new Error(`${at()}讀不到畫面（${r.error.message}）：${expression.slice(0, 80)}；${navs.slice(-4).join('｜')}${errs.length ? '；網頁錯誤：' + errs.slice(-3).join('｜') : ''}`);   /* 12-24 以前這裡安靜回 undefined，看不出是換頁還是當掉 */ if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result?.result?.value; };
     const until = async (what, expression, ms = 30000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { let v; try { v = await ev(expression); } catch (_) { /* 正在換頁 */ } if (v) return v; await sl(200); } throw new Error(`等不到：${what}（現在在 ${await ev('location.href').catch(() => '?')}）${errs.length ? '；網頁錯誤：' + errs.slice(-3).join('｜') : ''}`); };
     const shot = async (n) => { if (!SHOT) return; const r = await send('Page.captureScreenshot', { format: 'png' }); fs.mkdirSync(SHOT, { recursive: true }); fs.writeFileSync(path.join(SHOT, n + '.png'), Buffer.from(r.result.data, 'base64')); };
-    await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable'); await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Taipei' });   // 介面語言照瀏覽器選（js/i18n.js）：GitHub 的機器是英文的，固定台灣才會是中文
+    await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable'); await send('Inspector.enable'); await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Taipei' });   // 介面語言照瀏覽器選（js/i18n.js）：GitHub 的機器是英文的，固定台灣才會是中文
 
     const UA = { iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',
       android: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
@@ -76,7 +79,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const TRIALPAGE = `location.pathname.endsWith('/gym.html') && location.search === '?site=bs-shenjing&trial=1'`;
     const press = (sel) => ev(`document.querySelector('${sel}').click()`);
     const top = (sel) => ev(`(() => { const e = document.querySelector('${sel}'), r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && !!h && (h === e || e.contains(h)); })()`);
-    const ok = (t) => console.log('過：' + t);
+    const ok = (t) => console.log('過：' + at() + t);
     const run = (n) => !process.env.ONLY || process.env.ONLY.split(',').includes(String(n));
     const token = `sb-${fs.readFileSync(path.join(root, 'js/auth-config.js'), 'utf8').match(/https:\/\/([a-z0-9]+)\.supabase/)[1]}-auth-token`;
     const mine = { [token]: JSON.stringify({ access_token: 'x', refresh_token: 'r', expires_at: 1 }), 'vb.account.owner': 'u1', 'vb.trial.done': '1', 'vb.mp.name': '測試員', 'vb.settings.look': 'zz' };
@@ -111,7 +114,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const mf = await ev(`fetch(document.querySelector('link[rel=manifest]').href).then((r) => r.json())`), mf0 = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
     assert.deepEqual({ ...mf, start_url: 0 }, { ...mf0, start_url: 0 }, '兩份安裝資料只能差在開啟網址'); assert.equal(mf.start_url, mf0.start_url + '&played=1');
     await fresh(); await go(mf.start_url.slice(1)); await until('iPhone 主畫面那份也記得體驗過', `localStorage.getItem('vb.trial.done') === '1'`);
-    await fresh(); await go('index.html#lobby'); await until('沒打完就離開', GATE); await press('#m-try'); await until('可以再體驗', INTRO); assert.equal(await ev(GATE), false);
+    await fresh(); await go('index.html#lobby'); await until('沒打完就離開', GATE); await press('#m-try'); await until('可以再體驗', INTRO); assert.equal(await ev(GATE), false, '可以再體驗時不該蓋教學頁');
     await send('Emulation.setUserAgentOverride', { userAgent: UA.ig, platform: 'iPhone' }); await fresh(); await go('index.html'); await until('IG 裡面', GATE); assert.equal(await h1(), '用瀏覽器打開，直接玩一場'); await sl(300); await shot('2-IG');
     await send('Emulation.setUserAgentOverride', { userAgent: UA.line, platform: 'iPhone' }); await fresh(); await go('index.html'); await until('LINE 自動換瀏覽器', `location.search.includes('openExternalBrowser=1')`); await until('LINE 裡面', GATE);
     ok('登入過、體驗過、組隊房間連結、改網址、IG／LINE 裡面照舊');
@@ -146,8 +149,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.deepEqual(await ev(`[typeof window.__vbGuestTest, !!document.querySelector('.gt-bar'), localStorage.getItem('vb.trial.done'), localStorage.getItem('vb.mp.name')]`), ['undefined', false, '1', '測試員'], '正式站不能有測試入口、記號沒有作用');
     assert.deepEqual(await allowed(), [], '體驗過：正式站帶測試記號也不放行');
     await fresh({ 'vb.trial.done': '1' }, prod, SIM); await go('gym.html?site=bs-shenjing&trial=1', prod); await until('正式站體驗過開體驗場要回去登入', `location.pathname.endsWith('/index.html') && location.hash === '#lobby'`);
-    await phone('iphone', 844, 330); for (const u of ['index.html?pwa=skip', 'gym.html?site=bs-shenjing&trial=1&debug', 'gym.html?site=bs-shenjing&trial=1&touchsim']) { await fresh(u.startsWith('index') ? mine : {}, prod, SIM); await go(u, prod); await until('正式站手機照舊擋：' + u, GATE); assert.equal(await ev(`!!document.querySelector('.gt-bar')`), false); }
-    await fresh({}, prod); await go('index.html', prod); await until('正式站手機新訪客', INTRO); assert.equal(await ev(GATE), false);
+    await phone('iphone', 844, 330); for (const u of ['index.html?pwa=skip', 'gym.html?site=bs-shenjing&trial=1&debug', 'gym.html?site=bs-shenjing&trial=1&touchsim']) { await fresh(u.startsWith('index') ? mine : {}, prod, SIM); await go(u, prod); assert.deepEqual(await until('正式站手機照舊擋：' + u, `${GATE} && [!!document.querySelector('.gt-bar')]`), [false], '正式站不能有測試入口：' + u); }   // 同一刻一起讀：比賽頁沒登入會自己換到大廳（同第 2 段），分兩次讀會讀到換頁中間（f8cb800 在 GitHub 紅過一次）
+    await fresh({}, prod); await go('index.html', prod); await until('正式站手機新訪客', INTRO); assert.equal(await ev(GATE), false, '正式站手機新訪客不該蓋教學頁');
     const rule = (f) => fs.readFileSync(path.join(root, f), 'utf8').match(/\/\^\(private-test.*?\$\/(?=\.test\(location\.hostname\))/)[0]; assert.equal(rule('js/mobile-gate.js'), rule('js/ball-look.js'), '測試站的判斷要跟 TEST_SITE 同一條');
     const re = new RegExp(rule('js/mobile-gate.js').slice(1, -1)); assert.deepEqual(['playone.fyi', 'www.playone.fyi', 'volleycourt-static.pages.dev', 'main.volleycourt-static.pages.dev', 'private-test.volleycourt-static.pages.dev.evil.com', 'localhost.evil.com', 'private-test.volleycourt-static.pages.dev', '127.0.0.1'].filter((h) => re.test(h)), ['private-test.volleycourt-static.pages.dev', '127.0.0.1']);
     ok('正式站網域：沒有測試入口，帶參數、帶記號都不放行');
@@ -157,7 +160,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const walked = async (want, what) => { for (const t0 = Date.now(); steps.length < want.length && Date.now() - t0 < 15000;) await sl(200); await sl(500);   /* 沒有顯示卡時一格要好幾百毫秒；等夠了再多等半秒，看有沒有多送 */ assert.deepEqual(steps, want.map((s) => s + ':phone'), '試玩紀錄：' + what); };
     // ---- 5. 真的在手機瀏覽器裡進比賽頁：有網址列時每顆鍵都要在畫面裡、按得到；打完請他加到主畫面
     await phone('iphone', 844, 330); await fresh({}, prod); await go('index.html', prod); await until('開始畫面', INTRO); errs = []; steps.length = 0; await press('#start'); await until('進體驗場', TRIALPAGE);   // 用正式站網域走，順便看試玩紀錄
-    await until('手機瀏覽器開賽', `document.getElementById('vpad') && document.getElementById('game-loading').hidden && !document.getElementById('vm-hud')?.hidden`, 200000); await walked(['open', 'start'], '打開、可以動了'); await press('.tc-skip'); await until('跳過教學', `!document.documentElement.classList.contains('tc-on')`); await walked(['open', 'start', 'skip'], '按了跳過'); assert.equal(await ev(`${GATE} || ${ROT}`), false);
+    await until('手機瀏覽器開賽', `document.getElementById('vpad') && document.getElementById('game-loading').hidden && !document.getElementById('vm-hud')?.hidden`, 200000); await walked(['open', 'start'], '打開、可以動了'); await press('.tc-skip'); await until('跳過教學', `!document.documentElement.classList.contains('tc-on')`); await walked(['open', 'start', 'skip'], '按了跳過'); assert.equal(await ev(`${GATE} || ${ROT}`), false, '跳過教學後不該蓋東西');
     for (const [ua, w, h, name] of [['iphone', 844, 330, 'iPhone橫'], ['iphone', 667, 320, 'iPhoneSE橫'], ['android', 800, 280, '安卓橫']]) {
       await size(w, h); await sl(1200); await shot('5-' + name);
       const bad = await ev(`[...document.querySelectorAll('#vpad button[data-act]')].filter((b) => b.offsetWidth && getComputedStyle(b).visibility !== 'hidden').map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.act, Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; }).filter(([, l, t, r, b]) => l < 0 || t < 0 || r > innerWidth || b > innerHeight)`);

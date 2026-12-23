@@ -47,7 +47,7 @@ const PAGE = String.raw`(async () => {
   for (let i = 0; i < 240 && !ready(); i++) await sl(500);
   if (!ready()) return { err: '120 秒內練習模式的角色沒載好（__gym.TP.av.real）' };
   if (!window.__fpb || !window.__fpb.C || !window.__fpb.C.dbg) return { err: '遊戲沒有第一人稱分色開關（__fpb.C.dbg）：這個版本不能量' };
-  for (let i = 0; i < 20; i++) { const b = [...document.querySelectorAll('button')].find((x) => x.dataset.action === 'free' || x.textContent.includes('開始自由練習')); if (b) { b.click(); break; } await sl(250); }   // 先關練習選單，跟真的玩一樣
+  for (let i = 0; i < 20; i++) { const b = [...document.querySelectorAll('button')].find((x) => ['free', 'freeMenu'].includes(x.dataset.action) || x.textContent.includes('開始自由練習')); if (b) { b.click(); document.querySelector('[data-action=beginFree]')?.click(); break; } await sl(250); }   // 先關練習選單，跟真的玩一樣
   await sl(2000);
   const g = window.__gym, walk = g.walk, T = g.THREE, F = { q: [], t: performance.now() }, C = window.__fpb.C;
   performance.now = () => F.t; window.requestAnimationFrame = (cb) => { F.q.push(cb); return F.q.length; };
