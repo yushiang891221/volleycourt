@@ -1,6 +1,5 @@
 # 排球小教室（js/classroom.js、13-z-classroom.js、練習選單的卡片）。格式同 1-lobby.txt
 排球小教室 | Classroom | バレー教室
-先學輪轉，邊看邊按 | Start with rotation | まずはローテーション
 六個號位 | Six zones | 6つのゾーン
 從右後方開始，逆時針數 1 到 6。 | Count 1 to 6 counterclockwise, starting from back right. | 右後ろから反時計回りに1〜6と数えます。
 點號碼，看那個位置做什麼 | Tap a number to see what that zone does | 番号を押すと役割が見られます
@@ -54,10 +53,189 @@
 自己發球得分不用轉 | No rotation when you score on your own serve | 自分たちのサーブで得点したら回りません
 轉一格以後到 1 號位的人發球 | Whoever moves into zone 1 serves | 1つ回ってゾーン1に来た人がサーブ
 答對 {n} 題，共 {n} 題 | {0} of {1} correct | {1}問中{0}問正解
-輪轉這一課上完了 | Rotation lesson complete | ローテーションの授業は終わりです
 下一題 | Next question | 次の問題
 看結果 | See results | 結果を見る
 再上一次 | Take it again | もう一度
-回練習模式 | Back to practice | 練習モードへ
 上一頁 | Back | 前へ
 下一頁 | Next | 次へ
+# 第二～五課
+六個號位、什麼時候轉、誰發球 | Zones, when to rotate, who serves | 6つのゾーン、回る場面、サーブの順番
+接發球怎麼站、換到拿手的位置 | Receive formation and switching spots | レシーブの並び方と位置の入れ替え
+這球誰去接、怎麼補位 | Who takes the ball, how to cover | 誰が取るか、どう穴を埋めるか
+舉球、扣球、發球怎麼飛 | How sets, spikes and serves fly | トス・スパイク・サーブの軌道
+什麼會被吹犯規、怎麼算贏 | What gets called and how to win | 反則になるプレーと勝ち方
+輪轉、位置、防守、球路、規則 | Rotation, positions, defense, shots, rules | ローテーション・位置・守備・球筋・ルール
+防守範圍 | Defense areas | 守備範囲
+球路 | Shots | 球筋
+規則 | Rules | ルール
+課程 | Lessons | 授業一覧
+回課程 | All lessons | 授業一覧へ
+下一課 | Next lesson | 次の授業
+這一課上完了 | Lesson complete | この授業は終わりです
+第 {n} 題，選一個 | Question {0}: pick one | 第{0}問：1つ選ぼう
+發球前照號位站 | Line up by zone before the serve | サーブ前はゾーン順に並ぶ
+接發球時，前後和左右的順序不能站反。 | When receiving, front-back and left-right order must be correct. | レシーブ側は前後と左右の順番を守ります。
+看三種站法 | See three line-ups | 3つの並び方を見よう
+站對了 | Correct | 正しい並び
+前後站反 | Front-back swapped | 前後が逆
+左右站反 | Left-right swapped | 左右が逆
+前排在前，後排在後 | Front row in front, back row behind | 前衛が前、後衛が後ろ
+5 號位跑到 4 號位前面，犯規 | Zone 5 is in front of zone 4: fault | ゾーン5がゾーン4より前：反則
+3 號位跑到 2 號位右邊，犯規 | Zone 3 is to the right of zone 2: fault | ゾーン3がゾーン2より右：反則
+接發球怎麼站 | Receiving the serve | サーブレシーブの並び方
+會接球的人排在後面，舉球員不接第一球。 | Passers line up in the back. The setter skips the first ball. | レシーブする人が後ろに並び、セッターは1本目を取りません。
+看大家站好 | Watch everyone line up | 並び方を見よう
+看一球 | Watch a rally | 1本見る
+對方發球 | They serve | 相手のサーブ
+接球：傳到舉球員那裡 | Pass: send it to the setter | レシーブ：セッターへ返す
+舉球員跑到網前舉 | The setter runs to the net and sets | セッターがネット際へ走ってトス
+前排攻擊 | The front row attacks | 前衛がスパイク
+再看一次也可以 | You can watch it again | もう一度見てもOK
+跑位模式 | Movement mode | 動き方モード
+對方拋球離手後，就能換到拿手的位置。 | Once their toss leaves the hand, you can switch to your best spot. | 相手のトスが手を離れたら、得意な位置へ動けます。
+連著看一次 | Play all three | 続けて見る
+換下一輪 | Next rotation | 次のローテーション
+接發球 | Receive | サーブレシーブ
+進攻 | Attack | 攻撃
+防守 | Defense | 守備
+這一輪，舉球員在 {n} 號位 | This rotation: setter in zone {0} | 今回のセッターはゾーン{0}
+接發球：會接球的人站後面，舉球員不接 | Receive: passers in the back, setter skips | サーブレシーブ：受ける人が後ろ、セッターは取らない
+進攻：舉球員到網前，攻擊手退開準備助跑 | Attack: setter to the net, hitters back off to run in | 攻撃：セッターはネット際、アタッカーは下がって助走準備
+防守：前排攔網，後排各守一塊 | Defense: front row blocks, back row splits the floor | 守備：前衛がブロック、後衛は分担して守る
+你站 4 號位。接發球時，誰一定要站在你後面？ | You are in zone 4. On receive, who must stay behind you? | あなたはゾーン4。レシーブのとき、必ず後ろに立つのは？
+對，5 號位要在 4 號位後面 | Correct. Zone 5 stays behind zone 4 | 正解。ゾーン5はゾーン4の後ろ
+看同一邊的後排是幾號 | Look at the back-row zone on the same side | 同じ側の後衛の番号を見よう
+你是前排的舉對。防守時要跑到幾號位？ | You are the front-row opposite. Which zone do you defend? | あなたは前衛のオポジット。守備ではどのゾーンへ？
+對，舉對守右前方 | Correct. The opposite covers front right | 正解。オポジットは右前を守ります
+舉對在右邊攻擊，也在右邊防守 | The opposite attacks and defends on the right | オポジットは攻撃も守備も右側
+前排的中間手，防守時站幾號位？ | Which zone does the front-row middle defend? | 前衛のミドルは守備でどのゾーン？
+對，站中間才能往兩邊攔 | Correct. From the middle he can block both sides | 正解。中央なら左右どちらにもブロックに行けます
+他要往左右兩邊去攔網 | The middle has to block both sides | 左右どちらにもブロックに行く役です
+後排各守一塊 | The back row splits the floor | 後衛は分担して守る
+前排攔網，後排三個人把後面分成三塊。 | The front row blocks. The back row splits the rest into three. | 前衛がブロックし、後衛の3人で後ろを3つに分けます。
+地上的顏色，是誰去接的範圍 | The colors show who takes each area | 床の色は、誰が取るかの範囲です
+左後方 | Back left | 左後ろ
+右後方 | Back right | 右後ろ
+左後方：中間手守 | Back left: the middle covers it | 左後ろ：ミドルが守る
+後排中間：大砲守，範圍最大 | Back middle: the outside covers the biggest area | バックセンター：アウトサイドが一番広く守る
+右後方：舉球員守，他盡量不接第一球 | Back right: the setter covers it but avoids the first ball | 右後ろ：セッターが守る。1本目はなるべく取らない
+這球誰去接 | Who takes this ball? | この球は誰が取る？
+離落點近的人去接，其他人讓開。 | The closest player takes it. Everyone else makes room. | 落下点に近い人が取り、ほかの人はよけます。
+換一球 | Another ball | 次の球
+點自己半場的地板，看誰去接 | Tap your side of the floor to see who takes it | 自分のコートの床を押すと、誰が取るか見られます
+對方打過來 | They attack | 相手のスパイク
+舉球員離得最近，他去接 | The setter is closest and takes it | 一番近いセッターが取る
+大砲離得最近，他去接 | The outside is closest and takes it | 一番近いアウトサイドが取る
+中間手離得最近，他去接 | The middle is closest and takes it | 一番近いミドルが取る
+舉對離得最近，他去接 | The opposite is closest and takes it | 一番近いオポジットが取る
+對方從哪裡打 | Where the attack comes from | 相手はどこから打つ？
+攔網會擋掉一塊，後排往沒擋住的地方補。 | The block takes away one area. The back row fills the open part. | ブロックが一部をふさぎ、後衛は空いた所を埋めます。
+從左邊打 | From the left | 左から
+從中間打 | From the middle | 中央から
+從右邊打 | From the right | 右から
+選對方從哪裡打 | Choose where they attack from | どこから打つか選ぼう
+深色是攔網擋住的，球比較難打過來 | Dark is behind the block, where it's harder to hit | 暗い所はブロックの陰。打ち込みにくい場所です
+打到沒擋住的地方，後排剛好在 | The ball gets past the block, and the back row is there | ブロックを抜けた球の先に、後衛がいます
+換一邊看看 | Try another side | 別の側も見てみよう
+球會落在黃圈。誰去接？ | The ball lands in the yellow ring. Who takes it? | 黄色の輪に落ちます。誰が取る？
+對，他離得最近 | Correct. That player is closest | 正解。一番近い人です
+近的人去接 | The closest player takes it | 近い人が取ります
+舉球員盡量不接第一球 | The setter avoids the first ball | セッターは1本目をなるべく取りません
+舉球的球路 | How sets fly | トスの軌道
+越高越好打，越平越快、越難攔。 | Higher is easier to hit. Flatter is faster and harder to block. | 高いほど打ちやすく、低いほど速くてブロックしにくい。
+4 號位高球 | High ball to zone 4 | ゾーン4へ高いトス
+4 號位平球 | Fast ball to zone 4 | ゾーン4へ平行トス
+後排攻擊 | Back-row attack | バックアタック
+4 號位高球：飛得高，攻擊手有時間準備 | High ball to zone 4: hangs high, so the hitter has time | ゾーン4へ高いトス：高く上がり、助走の時間がある
+4 號位平球：又平又快，攔網來不及過去 | Fast ball to zone 4: flat and quick, the block arrives late | ゾーン4へ平行トス：低くて速く、ブロックが間に合わない
+快攻：最快，球一離手就打 | Quick: the fastest, hit right out of the hands | クイック：一番速い。手を離れたらすぐ打つ
+背舉：往後舉給右邊的舉對 | Back set: over the head to the opposite on the right | バックトス：後ろへ上げて右のオポジットへ
+後排攻擊：後排的人從三米線後面跳起來打 | Back-row attack: jump from behind the 3 m line | バックアタック：3mラインの後ろから跳んで打つ
+點一種球再看一次 | Tap one to watch it again | 押すともう一度見られます
+黃線是球飛的路線 | The yellow line is the ball path | 黄色い線が球の軌道です
+調調看高低 | Change the height | 高さを変えてみよう
+拉一拉，看球飛多久。 | Drag it and see how long the ball flies. | 動かして、球が飛ぶ時間を見よう。
+往左低，往右高 | Left is low, right is high | 左が低い、右が高い
+低 | Low | 低い
+舉球高低 | Set height | トスの高さ
+再看一次 | Watch again | もう一度見る
+{n}.{n} 秒 | {0}.{1} s | {0}.{1}秒
+低：攔網來不及，攻擊手也要很快 | Low: the block is late, but the hitter must be quick too | 低い：ブロックは間に合わないが、打つ人も急ぐ
+高：好打，攔網也有時間站好 | High: easy to hit, but the block has time to set up | 高い：打ちやすいが、ブロックも準備できる
+中間：兩邊都有一點時間 | In between: both sides get a little time | 中くらい：どちらにも少し時間がある
+扣球的球路 | How attacks fly | スパイクのコース
+先看攔網站哪裡，再打空的地方。 | See where the block is, then hit the open spot. | ブロックの位置を見て、空いた所へ打ちます。
+直線 | Line | ストレート
+斜線 | Cross | クロス
+直線：沿著邊線打，從攔網旁邊過 | Line: down the sideline, past the block | ストレート：サイドライン沿いにブロックの横を抜く
+斜線：往對角打，場地最長 | Cross: to the far corner, the longest part of the court | クロス：対角へ打つ。コートが一番長い
+吊球：輕輕放到攔網後面 | Tip: drop it softly behind the block | フェイント：ブロックの後ろへ軽く落とす
+白衣服的人在攔網 | The player in white is blocking | 白いユニフォームの人がブロック
+發球的球路 | How serves fly | サーブの軌道
+飄球會晃，跳發又快又重。 | Floats wobble. Jump serves are fast and heavy. | フローターは揺れ、ジャンプサーブは速くて重い。
+飄球 | Float serve | フローターサーブ
+飄球：球不轉，會左右晃，不好接 | Float serve: no spin, so it wobbles and is hard to pass | フローターサーブ：無回転で左右に揺れ、取りにくい
+跳發：球轉得快，又重又往下掉 | Jump serve: heavy topspin that dives down | ジャンプサーブ：強い回転で重く、下に落ちる
+這是哪一種舉球？ | Which set is this? | これはどのトス？
+對，球往舉球員背後飛 | Correct. The ball goes behind the setter | 正解。セッターの後ろへ飛びました
+看球往舉球員的前面還是後面飛 | Does it go in front of the setter or behind? | セッターの前と後ろ、どちらへ飛ぶか見よう
+攔網擋住直線。你該打哪裡？ | The block takes away the line. Where do you hit? | ブロックがストレートを閉めました。どこへ打つ？
+對，打沒有人擋的斜線 | Correct. Hit the open cross | 正解。空いているクロスへ
+直線有人擋，打另一邊 | The line is blocked. Hit the other way | ストレートは閉まっています。反対へ
+這是哪一種發球？ | Which serve is this? | これはどのサーブ？
+對，球會左右晃 | Correct. The ball wobbles | 正解。左右に揺れます
+看球有沒有左右晃 | Watch if the ball wobbles | 左右に揺れるか見よう
+最多碰三下 | Three touches at most | 触れるのは3回まで
+接、舉、攻，第三下要把球打過去。 | Pass, set, attack. The third touch must go over. | レシーブ、トス、スパイク。3本目で返します。
+數一數碰了幾下 | Count the touches | 何回触ったか数えよう
+三下過網 | Over in three | 3回で返す
+碰了四下 | Four touches | 4回触った
+第 1 下：接 | Touch 1: pass | 1本目：レシーブ
+第 2 下：舉 | Touch 2: set | 2本目：トス
+第 3 下：打過去 | Touch 3: send it over | 3本目：相手コートへ
+第 3 下：還沒過網 | Touch 3: still not over | 3本目：まだ返っていない
+第 4 下：犯規 | Touch 4: fault | 4本目：反則
+不能自己連碰 | No double touch | 続けて触れない
+同一個人不能連續碰兩下，攔網碰到的不算。 | One player can't touch it twice in a row. A block doesn't count. | 同じ人が2回続けて触れません。ブロックは数えません。
+看兩種情況 | See two cases | 2つの場面を見よう
+自己連碰 | Touch twice | 続けて触る
+攔網後再碰 | Touch after a block | ブロック後に触る
+碰第 1 下 | First touch | 1回目
+同一個人連碰兩下：犯規 | Same player, two in a row: fault | 同じ人が2回続けて触った：反則
+攔網碰到，不算一下 | A block touch doesn't count | ブロックは1回に数えない
+攔網的人可以再碰 | The blocker may touch it again | ブロックした人はもう一度触れる
+界內還是出界 | In or out? | インかアウトか
+球碰到線就算界內。 | A ball that touches the line is in. | 線に触れたらインです。
+點對面的地板，看算不算界內 | Tap their side of the floor: in or out? | 相手コートの床を押して、インかどうか見よう
+壓到線 | On the line | 線の上
+線外面 | Outside the line | 線の外
+看球落在哪裡 | Watch where it lands | 落ちる所を見よう
+界內，我們得分 | In. Our point | イン。こちらの得点
+出界，對方得分 | Out. Their point | アウト。相手の得点
+後排不能做的事 | What the back row can't do | 後衛ができないこと
+後排不能攔網，攻擊要在三米線後面起跳。 | The back row can't block and must jump from behind the 3 m line to attack. | 後衛はブロック禁止。攻撃は3mラインの後ろから跳びます。
+看三種情況 | See three cases | 3つの場面を見よう
+後排攔網 | Back-row block | 後衛のブロック
+線前面起跳 | Jump in front of the line | 線の前で跳ぶ
+線後面起跳 | Jump behind the line | 線の後ろで跳ぶ
+黃圈是後排的 6 號位 | The yellow ring is zone 6, back row | 黄色の輪は後衛のゾーン6
+後排攔網：犯規 | Back-row block: fault | 後衛のブロック：反則
+線後面起跳：可以 | Jumped behind the line: legal | 線の後ろで跳んだ：OK
+線前面起跳：犯規 | Jumped in front of the line: fault | 線の前で跳んだ：反則
+怎麼算贏 | How to win | 勝ち方
+先打到 15 分，而且要贏對方 2 分。 | First to 15, and you must lead by 2. | 15点を先に取り、2点差をつけたら勝ちです。
+自訂房間可以選 15、20、25 分 | Custom rooms can play to 15, 20 or 25 | カスタムルームは15・20・25点から選べます
+到 15 分，也贏 2 分以上，贏了 | 15 points and 2 or more ahead: won | 15点で2点以上の差：勝ち
+只贏 1 分，還要繼續打 | Only 1 ahead, so play on | 1点差なので、まだ続きます
+贏 2 分了，這局結束 | 2 ahead now, so the set is over | 2点差がついて、このセットは終了
+球壓在邊線上，算什麼？ | The ball lands on the sideline. What is it? | サイドラインの上に落ちました。これは？
+界內 | In | イン
+對，碰到線就算界內 | Correct. Touching the line is in | 正解。線に触れたらイン
+球碰到線就算界內 | A ball touching the line is in | 線に触れたらインです
+幾號位的人不能攔網？點一個。 | Players in which zones can't block? Tap one. | ブロックできないのはどのゾーン？1つ押そう。
+對，後排不能攔網 | Correct. The back row can't block | 正解。後衛はブロックできません
+前排可以攔，後排不行 | The front row can block. The back row can't | 前衛はブロックできますが、後衛はできません
+比數 15：14，這局結束了嗎？ | It's 15-14. Is the set over? | 15対14。このセットは終わり？
+結束了 | Yes, it's over | 終わり
+還沒 | Not yet | まだ
+對，要贏 2 分才結束 | Correct. You need a 2-point lead | 正解。2点差が必要です

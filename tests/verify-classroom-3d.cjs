@@ -32,6 +32,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const n0 = await ev(`[__gym.REAL_AVS.size, __gym.LIVE_AVS.size, __gym.scene.children.length, __gym.camera.fov]`);
     await ev(`document.querySelector('[data-action="classroom"]').click()`); ok(await until(`VBClassStage.on && !document.getElementById('cls').hidden`, 8000), '點卡片開小教室');
     const fit = async (n) => { const o = await ev(`(() => { const s = document.querySelector('.cls-side'), R = s.getBoundingClientRect(); return [...s.querySelectorAll('button,h2,p')].filter((e) => !e.hidden && e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return [e.textContent.slice(0, 8), r.top, r.bottom, r.right]; }).filter((q) => q[1] < 0 || q[2] > innerHeight || q[3] > R.right + 2); })()`); ok(!o.length, `第 ${n} 頁的字和按鈕都在畫面裡`, o); };
+    await sl(1500); await shot('0-list'); ok(await ev(`document.querySelectorAll('.cls-les').length`) === 5 && await ev(`[...document.querySelectorAll('.cls-les')].every((b) => { const r = b.getBoundingClientRect(); return r.bottom <= innerHeight && r.right <= innerWidth && b.scrollWidth <= b.clientWidth; })`), '選課畫面五課都在畫面裡'); const only = process.env.LESSON; if (!only || only === 'rotation') {
+    await ev('VBClassroom.start(0)');
     await sl(1700); await shot('1-top'); await fit(1);
     for (const [k, t] of [[1, 2.6], [4, 0], [3, 2.3]]) { await press(k); if (t) await sl(t * 1000); else await until('VBClassStage.hit', 9000); await shot('1-pos' + k); }
     ok(await until(`!VBClassStage.busy`, 9000), '看完一個位置會停');
@@ -45,7 +47,24 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await press(await ev(`VBClassroom.answer % 6 + 1`)); await sl(500); await shot('6-wrong'); ok(await ev(`document.querySelector('.cls-say').dataset.tone`) === 'no', '答錯會說明');
     for (let i = 0; i < 3; i++) { await until(`!!document.querySelector('.cls-pos')`); await sl(150); const a = await ev('VBClassroom.answer'); await press(a); ok(await ev(`document.querySelector('.cls-say').dataset.tone`) === 'ok', `第 ${i + 1} 題答對（${a}）`); await until(`!!document.querySelector('.cls-keys [data-k="next"]')`, 6000); await press('next'); }
     await sl(1200); await shot('6-end'); ok(/答對 2 題/.test(await ev(`document.querySelector('.cls-text').textContent`)), '答錯過的那題不算');
-    await press('done'); await sl(1200); const n1 = await ev(`[__gym.REAL_AVS.size, __gym.LIVE_AVS.size, __gym.scene.children.length, __gym.camera.fov, __gym.camera.view?.enabled || false, __gym.walk.paused, !document.querySelector('.pt-menu').hidden, document.body.className.includes('cls-on')]`);
+    }
+    // 第二～五課：每一頁每顆按鈕都按過，等動畫演完
+    for (const [li, [id, pages]] of (await ev('VBClassroom.lessons')).entries()) {
+      if (!li || (only && only !== id)) continue; await ev(`VBClassroom.start(${li})`);
+      for (let p = 0; p < pages - 1; p++) {
+        await ev(`VBClassroom.go(${p})`); await sl(1100); const ks = await ev(`[...document.querySelectorAll('.cls-keys [data-k]')].map((b) => b.dataset.k)`), n = `${li + 1}-${p + 1}`; ok(ks.length > 0, `${n} 有按鈕`); await fit(n);
+        for (const k of ks.filter((x) => x !== 'all' || ks.length === 1)) {
+          await press(k); const t0 = Date.now(); let i = 0, seen = false; while (Date.now() - t0 < 9500) { await sl(300); const b = await ev('VBClassStage.busy'), h = await ev('VBClassStage.hit'); if (b) seen = true; if (h && i < 1) { i++; await sl(120); await shot(`${n}-${k}`); } if (seen && !b) break; if (!seen && Date.now() - t0 > 3600) break; }
+          if (!i) await shot(`${n}-${k}`); ok(!await ev('VBClassStage.busy'), `${n} ${k} 會演完`); if (errs.length) break;
+        }
+        await fit(n + ' 演完');
+      }
+      await ev(`VBClassroom.go(${pages - 1})`); let q = 0;
+      while (!await ev('VBClassroom.last') && q < 6) { await sl(1500); await fit(`${li + 1} 測驗 ${q + 1}`); if (!q) await shot(`${li + 1}-quiz`); const a = await ev('VBClassroom.answer'); await press(a); ok(await ev(`document.querySelector('.cls-say').dataset.tone`) === 'ok', `第 ${li + 1} 課第 ${q + 1} 題（${a}）`); q++; if (!await until(`!!document.querySelector('.cls-keys [data-k="next"]')`, 6000)) break; await press('next'); }
+      ok(q === 3, `第 ${li + 1} 課三題`, q);
+    }
+    if (!only) { await ev(`document.querySelector('[data-go="x"]').click()`); await sl(900); await shot('9-list'); ok(await ev(`document.querySelectorAll('.cls-les.did').length`) === 5, '五課都記成上過'); } else await ev('VBClassroom.home()');
+    await ev(`document.querySelector('[data-go="x"]').click()`); await sl(1200); const n1 = await ev(`[__gym.REAL_AVS.size, __gym.LIVE_AVS.size, __gym.scene.children.length, __gym.camera.fov, __gym.camera.view?.enabled || false, __gym.walk.paused, !document.querySelector('.pt-menu').hidden, document.body.className.includes('cls-on')]`);
     ok(n1[0] <= n0[0] && n1[1] <= n0[1] && n1[2] <= n0[2] && Math.abs(n1[3] - n0[3]) < 1 && !n1[4] && !n1[5] && n1[6] && !n1[7], '離開後人、記號、鏡頭都收乾淨，回到練習選單', [n0, n1]);
     ok(!errs.length, '沒有程式錯誤', errs.slice(0, 4));
   } catch (e) { fails++; console.error('FAIL', e.message); }

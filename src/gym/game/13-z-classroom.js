@@ -19,6 +19,12 @@ const CLS_SHOT = {
   set: [[4.9, 2.6, 1.9], [0.8, -1.0, 2.0], 50],
   digL: [[2.6, 0.4, 2.1], [6.9, 2.9, 0.9], 52],
   digM: [[2.8, 2.6, 2.1], [7.5, 0, 0.9], 52],
+  wide: [[12.9, 1.2, 3.5], [1.0, 0.5, 2.5], 48],    // 從後面看整片網子：接、舉、打，球飛多高
+  behind: [[13.2, -3.0, 3.7], [-2.0, 0.1, 1.5], 46],   // 發球的人後面：球往哪飛、有沒有晃
+  path: [[7.4, 5.0, 4.7], [-3.5, 1.0, 0.7], 50],    // 攻擊的人後上方看對面：扣球落在哪
+  far: [[3.6, 5.2, 4.8], [-6.6, -0.6, 0.2], 44],    // 對面場地：界內、出界
+  net: [[5.6, -2.4, 2.5], [0.5, 0.3, 1.8], 50],
+  line: [[4.4, -8.6, 3.1], [2.1, 0, 1.4], 44],      // 從旁邊沿著三米線看：在線前還是線後起跳
 };
 const clsW = (d, L, y = 0) => { const [x, z] = toWorldOf(CLS.c, d * CLS.sg, L * CLS.sg); return new THREE.Vector3(x, y, z); };
 const clsYaw = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);   // 角色朝向：rotation.y 的 sin、cos 方向
@@ -62,7 +68,7 @@ function clsPerson(role, look, team, me) {
 }
 function clsPut(p, d, L, now = false) { p.home = [d, L]; p.to.copy(clsW(d, L)); if (now) { p.at.copy(p.to); p.av.g.position.copy(p.at); p.av.g.rotation.y = clsNet(); p.plan = null; } }
 function clsSpot(p) {   // 這個人現在該站哪：base＝照號位、work＝換到拿手的位置
-  const k = CLS.rot.indexOf(p); if (CLS.mode !== 'work') return V6_BASE[k];
+  const k = CLS.rot.indexOf(p); if (Array.isArray(CLS.mode)) return CLS.mode[k]; if (CLS.mode !== 'work') return V6_BASE[k];
   const s = CLS_WORK[p.role]; return Array.isArray(s[0]) ? s[clsFront(k) ? 0 : 1] : s;
 }
 function clsHome(now) { for (const p of CLS.rot) clsPut(p, ...clsSpot(p), now); }
@@ -70,6 +76,11 @@ function clsHome(now) { for (const p of CLS.rot) clsPut(p, ...clsSpot(p), now); 
 // 一段動作：segs＝球的每一段、plan＝每個人什麼時候在哪、什麼姿勢。t 是真的秒數；球路照比賽的速度 VB.ts
 const clsAim = (a, b, T) => new THREE.Vector3((b.x - a.x) / T, (b.y - a.y) / T + 4.9 * T, (b.z - a.z) / T);
 function clsArc(A, t, a, b, T, snd) { const ts = VB.ts || 1; A.segs.push({ t0: t, t1: t + T / ts, p: a.clone(), v: clsAim(a, b, T) }); if (snd) A.snd.push([t, snd, a.clone()]); return t + T / ts; }
+function clsSegAt(s, T, out) {   // 這一段飛了 T 秒的位置；wob＝飄球左右晃多少
+  out.copy(s.p); if (!s.v) return out; out.addScaledVector(s.v, T); out.y -= 4.9 * T * T;
+  if (s.wob) { const u = clamp(T / ((s.t1 - s.t0) * (VB.ts || 1)), 0, 1), k = s.wob * Math.sin(u * Math.PI * 5) * Math.sin(u * Math.PI), n = clsNet(); out.x += Math.cos(n) * k; out.z -= Math.sin(n) * k; }
+  return out;
+}
 function clsHold(A, t0, t1, a) { A.segs.push({ t0, t1, p: a.clone(), v: null }); }
 function clsPlanBump(A, p, tc, C, to) {   // 接球：站到球後面、蹲低、平台碰球
   const at = C.clone().addScaledVector(new THREE.Vector3(Math.sin(clsYaw(C, to)), 0, Math.cos(clsYaw(C, to))), -0.42); at.y = 0;
@@ -80,8 +91,9 @@ function clsPlanSet(A, p, t0, tc, C, to, back) {   // 舉球：第一下碰到�
   A.plan.set(p, { path: [[0, p.at.clone()], [t0, p.at.clone()], [Math.max(t0 + 0.2, tc - 0.4), at], [tc + 0.7, at]], face: [[0, clsNet()], [tc - 0.6, f], [tc + 0.9, clsNet()]], jump: [tc - 0.3, tc + 0.3, 0.35],
     poses: [[0, 'idle'], [tc - 0.65, back ? 'setBackReady' : 'setReady'], [tc - 0.1, back ? 'setBack' : 'setPush'], [tc + 0.5, 'idle']] });
 }
+const clsFace = (p) => clsNet() + (p === CLS.opp ? Math.PI : 0);   // 面向網子（對面的人相反）
 function clsPlanHit(A, p, tc, S, from, high = 1.15) {   // 攻擊：先退開、助跑、起跳、在最高點打
-  const net = clsNet(), F = new THREE.Vector3(Math.sin(net), 0, Math.cos(net)), hit = S.clone().addScaledVector(F, -0.35); hit.y = 0;
+  const net = clsFace(p), F = new THREE.Vector3(Math.sin(net), 0, Math.cos(net)), hit = S.clone().addScaledVector(F, -0.35); hit.y = 0;
   const take = hit.clone().addScaledVector(F, -0.3), tTake = tc - 0.42, tRun = tTake - 0.8;
   A.plan.set(p, { path: [[0, p.at.clone()], [Math.max(0.05, tRun - 0.9), from], [tRun, from], [tTake, take], [tc, hit], [tc + 0.42, hit.clone().addScaledVector(F, 0.15)]], face: [[0, net]], jump: [tTake, tc + 0.42, high],
     poses: [[0, 'ready'], [tRun, 'approach'], [tTake - 0.06, 'swUp'], [tTake, 'air'], [tc - 0.14, 'spikeHit'], [tc + 0.3, 'spikeFollow'], [tc + 0.6, 'ready']], air: tTake });
@@ -132,7 +144,7 @@ function clsScene(key) {
   if (key === 'S') return ['set', clsRally('left', clsRole('OH', true), back), S];
   return [{ OH: 'left', MB: 'quick', OPP: 'right' }[key], clsRally({ OH: 'left', MB: 'mid', OPP: 'right' }[key], lead, back), lead];
 }
-function clsPlay(A, done) { CLS.act = { A, t: 0, done, n: 0 }; for (const [p, q] of A.plan) p.plan = q; if (A.opp) CLS.opp.av.g.visible = true; return A.dur; }
+function clsPlay(A, done) { CLS.act = { A, t: 0, done, n: 0, cue: 0 }; for (const [p, q] of A.plan) p.plan = q; if (A.opp) CLS.opp.av.g.visible = true; return A.dur; }
 function clsEnd() {
   const act = CLS.act; CLS.act = null; CLS.ball.visible = false; CLS.opp.av.g.visible = false;
   for (const p of [...CLS.rot, CLS.opp]) { if (p.plan) p.at.set(p.av.g.position.x, 0, p.av.g.position.z); p.plan = null; p.av._held = null; }
@@ -161,13 +173,16 @@ function clsFrame(dt) {
   const now = performance.now(), act = CLS.act;
   if (act) {
     const t = (act.t += dt), A = act.A, s = A.segs.find((q) => t >= q.t0 && t < q.t1), ts = VB.ts || 1;
+    for (; act.cue < (A.cue || []).length && t >= A.cue[act.cue][0]; act.cue++) A.cue[act.cue][1]();
+    if (CLS.act !== act) return clsFrame(0);   // 提示裡換了場景
     for (; act.n < A.snd.length && t >= A.snd[act.n][0]; act.n++) sfx(A.snd[act.n][1], 0.8, A.snd[act.n][2]);
     const inHand = A.held && t < A.held[1]; if (A.held) A.held[0].av._held = inHand ? CLS.ball : null;
-    CLS.ball.visible = !!s; if (s && !inHand) { const T = (t - s.t0) * ts; CLS.ball.position.copy(s.p); if (s.v) { CLS.ball.position.addScaledVector(s.v, T); CLS.ball.position.y -= 4.9 * T * T; CLS.ball.rotation.x += dt * 7; } }
+    CLS.ball.visible = !!s; if (s && !inHand) { clsSegAt(s, (t - s.t0) * ts, CLS.ball.position); if (s.v && !s.wob) CLS.ball.rotation.x += dt * (s.spin || 7); }
     if (!inHand) CLS.ball.userData.held = false;
     if (t >= A.dur) { const f = clsEnd().done; f && f(); }
   }
   const t = CLS.act ? CLS.act.t : 0;
+  clsTrailStep(CLS.act ? t : Infinity); clsRingStep(now);
   for (const p of CLS.rot) clsPersonStep(p, t, dt);
   if (CLS.opp.av.g.visible) clsPersonStep(CLS.opp, t, dt);
   clsMarkStep(dt, now); clsCam(dt);
@@ -199,18 +214,18 @@ globalThis.VBClassStage = {
     CLS.P = V6_ROLES.map((r, k) => clsPerson(r, k === 3 ? me : practiceLook(n++, me), 0, k === 3));   // 玩家自己的角色從 4 號位開始
     CLS.rot = CLS.P.slice(); CLS.opp = clsPerson('OH', practiceLook(n, me), 1, false); CLS.opp.av.g.visible = false;
     CLS.ball = newBallMesh(); CLS.ball.visible = false; scene.add(CLS.ball);
-    clsMarks(); clsHome(true); CLS.hid = [hands, ballsGroup].map((o) => [o, o.visible]); for (const [o] of CLS.hid) o.visible = false;
+    clsMarks(); clsMarks2(); clsHome(true); CLS.hid = [hands, ballsGroup].map((o) => [o, o.visible]); for (const [o] of CLS.hid) o.visible = false;
     CLS.fov = camera.fov; CLS.on = true; walk.paused = true; walk.keys.clear(); unlockMouse(); clsShot('top', true); return true;
   },
   close() {
     if (!CLS.on) return; clsEnd(); CLS.on = false;
     for (const p of [...CLS.P, CLS.opp]) { p.el.remove(); REAL_AVS.delete(p.av); LIVE_AVS.delete(p.av); fxDrop(p.av.g); }
-    CLS.ball.removeFromParent(); LIVE_BALLS.delete(CLS.ball);
+    clsTrail(null); CLS.ball.removeFromParent(); LIVE_BALLS.delete(CLS.ball);
     CLS.marks.g.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }); CLS.marks.g.removeFromParent();
     for (const [o, v] of CLS.hid) o.visible = v;
     camera.clearViewOffset(); camera.fov = CLS.fov; camera.updateProjectionMatrix(); Object.assign(CLS, { P: [], rot: [], cam: null, marks: null }); walk.paused = walkPauseWant();
   },
-  off(v) { CLS.off = v; },
+  off(v) { CLS.off = v; },   // 其他課用的在 13-z-classroom2.js
   shot: (name, now) => clsShot(name, now),
   marks({ hi = [], nums = true, arrows = false, bad = -1 } = {}) { const M = CLS.marks; M.hi = new Set(hi); M.showN = nums; M.showA = arrows; M.bad = bad; },
   tags(kind, names) { CLS.tags = kind; for (const p of CLS.P) { p.el.textContent = kind === 'role' ? names[p.role] : names.me; p.el.className = 'cls-tag' + (p.me ? ' me' : ''); p.el.hidden = !(kind === 'role' || (kind === 'me' && p.me)); } },
