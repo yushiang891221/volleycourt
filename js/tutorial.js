@@ -79,8 +79,10 @@
     const drillHints = { atk: '舉球員會舉各種球，扣倒越多寶特瓶越好。', block: '對面輪流扣球，攔死越多越好。', set: '把電腦傳來的球舉進 4 號位的籃框。', defense: '對面輪流扣球，接起來越多越好。' };
     const sets = { '1-high': '1｜左前高球', '1-flat': '1｜左前平球', '2-quick': '2｜中間快攻', '2-high3': '2｜3 號位高球', '3-high': '3｜右前高球', '3-flat': '3｜右前平球', '4-high': '4｜後排中間', '5-high': '5｜後排右側', '6-high': '6｜後排左側' };
     // 12-23 使用者「放進自由練習裡面有練習接發、練習發球、不同攻擊球路這些」：自由練習先選要練什麼，電腦一直餵；自己玩＝原本的自由練習
-    const FREE = { self: ['自己玩', 'set'], atk: ['攻擊球路', 'atk'], srecv: ['接發球', 'def'], serve: ['發球', 'free'] };
+    const FREE = { self: ['自己玩', 'drill'], atk: ['攻擊球路', 'atk'], fset: ['定點舉球', 'set'], srecv: ['接發球', 'def'], serve: ['發球', 'free'] };
     const SRVS = { mix: '隨機', std: '一般', float: '飄球', jfloat: '跳飄', jump: '跳發' };
+    const SPOTS = { '1-high': '4 號位', '2-high3': '3 號位', '3-high': '2 號位', '6-line3': '後排 5 號位', '4-line3': '後排 6 號位', '5-line3': '後排 1 號位' };   // 12-24 定點舉球：舉到哪（代號同 coach.route）
+    let spotK = '1-high';
     let freeK = 'self', srvK = 'mix', srvZone = 0, freeRun = false;
     let recvFirst = '', drill = 'atk', setType = '1-high', interval = 5, menuMarkup = '';
     // 挑戰：自己的最佳（本機）、排行榜快取、這次結果
@@ -132,7 +134,7 @@
     function freeTick() {
       const info = coach.drillInfo?.(); if (!info || !hud) return;
       const key = ['f', freeK, info.n, info.ok, info.note, info.paused, touch()].join('|'); if (key === hudKey) return; hudKey = key;
-      const sub = freeK === 'atk' ? sets[setType].split('｜')[1] : freeK === 'srecv' ? SRVS[srvK] : srvZone ? srvZone + ' 號位' : '不指定';
+      const sub = freeK === 'atk' ? sets[setType].split('｜')[1] : freeK === 'fset' ? SPOTS[spotK] : freeK === 'srecv' ? SRVS[srvK] : srvZone ? srvZone + ' 號位' : '不指定';
       hud.hidden = false; hud.classList.toggle('paused', !!info.paused); hud.classList.remove('hurry');
       hud.innerHTML = `<div class="pt-ch-bar"><span class="pt-ch-k">${T(FREE[freeK][0])}<small>${T(sub)}</small></span><strong class="pt-ch-s">${info.ok}<small>／${info.n}</small></strong></div>`
         + (info.note ? `<div class="pt-ch-n">${T(info.note)}</div>` : '')
@@ -237,6 +239,7 @@
         paint('free', back('open', '練習模式') + ptHead('FREE', '自由練習')
           + '<div class="pt-drills">' + Object.entries(FREE).map(([id, [label, img]]) => `<button type="button" class="pt-drill" data-free="${id}" aria-pressed="${id === freeK}" style="${pic(img)}"><span class="pt-pic"></span><b>${label}</b></button>`).join('') + '</div>'
           + '<div class="pt-opts">' + (freeK === 'atk' ? row('電腦舉球', opts(Object.entries(sets).map(([id, t]) => { const [n, name] = t.split('｜'); return [id, name, n]; }), setType, 'set')) + gap
+            : freeK === 'fset' ? row('舉到', opts(Object.entries(SPOTS), spotK, 'spot')) + gap
             : freeK === 'srecv' ? row('對面發球', opts(Object.entries(SRVS), srvK, 'srv')) + gap
             : freeK === 'serve' ? row('發到', opts([[0, '不指定'], ...[1, 2, 3, 4, 5, 6].map(n => [n, n + ' 號位'])], srvZone, 'zone')) : '') + '</div>'
           + '<div class="pt-foot"><button type="button" class="pt-go" data-action="beginFree">開始練習</button></div>');
@@ -277,7 +280,7 @@
         paint('menu', back('exit', '回大廳') + ptHead('PRACTICE', '練習模式')
           + '<div class="pt-cards">'
           + card('lessons', 'clay', 'tut', '新手教學', '六段基本操作', `<em class="pt-badge">${doneCount}/${sections.length}</em>`)
-          + card('freeMenu', 'teal', 'free', '自由練習', '攻擊球路、接發球、發球')
+          + card('freeMenu', 'teal', 'free', '自由練習', '攻擊、舉球、接發球、發球')
           + card('setup', 'blue', 'drill', '挑戰模式', '一分鐘挑戰・排行榜')
           + (root.VBClassStage ? card('classroom', 'sun', 'class', '排球小教室', '輪轉、位置、防守、球路、規則') : '')   // 12-23 使用者「做一個排球小教室」：場景在 13-z-classroom.js、畫面在 js/classroom.js
           + '</div>');
@@ -725,7 +728,7 @@
       const beginFree = () => {
         if (freeK === 'self') { quit(); return; }
         coach.stop?.();
-        if (!coach.startDrill(freeK, freeK === 'atk' ? setType : freeK === 'srecv' ? '0-' + srvK : srvZone + '-serve', freeK === 'serve' ? 3 : interval)) return;
+        if (!coach.startDrill(freeK, freeK === 'atk' ? setType : freeK === 'fset' ? spotK : freeK === 'srecv' ? '0-' + srvK : srvZone + '-serve', freeK === 'serve' ? 3 : interval)) return;
         freeRun = true; phase = 'drill'; hudKey = ''; render();
       };
       const lessons = () => { phase = 'lessons'; render(); };
@@ -743,6 +746,7 @@
         else if (b?.dataset.drill) { drill = b.dataset.drill; render(); }
         else if (b?.dataset.period) { period = b.dataset.period; render(); }
         else if (b?.dataset.free) { freeK = b.dataset.free; render(); }
+        else if (b?.dataset.spot) { spotK = b.dataset.spot; render(); }
         else if (b?.dataset.srv) { srvK = b.dataset.srv; render(); }
         else if (b?.dataset.zone) { srvZone = Number(b.dataset.zone); render(); }
         else if (b?.dataset.set) { setType = b.dataset.set; render(); }
