@@ -103,7 +103,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await phone('iphone', 844, 330);
     for (const [what, store, u] of [['登入過', { 'vb.account.owner': 'u1' }, 'index.html'], ['還登入著', { [token]: '{}' }, 'index.html'], ['體驗過', { 'vb.trial.done': '1' }, 'index.html'], ['組隊連結', {}, 'index.html?party=PQRS'], ['被別台登入踢掉', {}, 'index.html?kicked=1'],
       ['房間連結', {}, 'gym.html?site=bs-shenjing&room=AB12&mode=2v2'], ['改網址練習', {}, 'gym.html?site=bs-shenjing&practice=1'], ['體驗場夾帶房間', {}, 'gym.html?site=bs-shenjing&trial=1&room=AB12'], ['體驗過又開體驗場', { 'vb.trial.done': '1' }, 'gym.html?site=bs-shenjing&trial=1']]) {
-      await fresh(store); await go(u); await until(what + ' 要蓋教學頁', GATE); assert.equal(await ev('window.__vbGated'), true, what);
+      await fresh(store); await go(u); await until(what + ' 要蓋教學頁', `${GATE} && window.__vbGated === true`);   // 兩個要同一刻一起成立：比賽頁沒登入會自己換到大廳（00-imports-setup.js），分兩次讀會讀到換頁中間
     }
     await fresh({ 'vb.trial.done': '1' }); await go('index.html#lobby'); await until('體驗完', GATE); assert.equal(await h1(), '加到主畫面，登入繼續打'); await sl(300); await shot('2-體驗完');
     const mf = await ev(`fetch(document.querySelector('link[rel=manifest]').href).then((r) => r.json())`), mf0 = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8'));
