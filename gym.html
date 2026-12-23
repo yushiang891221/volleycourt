@@ -2465,7 +2465,7 @@ function lensNdc(v) {
   v.x *= r / rs; v.y *= r / rs; return v;
 }
 function lensUpdate() {
-  const fp = walk.on && !window.__rkOn && (RP.on ? RP.view === 'cam' : !(typeof tpActive === 'function' && tpActive())) && VBSettings.values.lens !== false && !PHONE_DIRECT;   /* 12-17 手機不走後製：不做廣角收邊（不然第一人稱、第三人稱切換時材質要整批重新準備，會頓） */
+  const fp = walk.on && !CLS.on && !window.__rkOn && (RP.on ? RP.view === 'cam' : !(typeof tpActive === 'function' && tpActive())) && VBSettings.values.lens !== false && !PHONE_DIRECT;   /* 12-17 手機不走後製：不做廣角收邊（不然第一人稱、第三人稱切換時材質要整批重新準備，會頓） */
   const base = LENS.base + (fp && typeof FP_NW !== 'undefined' ? FP_NW.v : 0);   /* 12-17 網前、攔網：中間也跟著放寬（11-z-fp-body.js fpNetWide） */
   const half = (camera.fov * Math.PI) / 360, k = fp && camera.fov > base ? Math.tan(half) / Math.tan((base * Math.PI) / 360) - 1 : 0;
   LENS.k = k; lensPass.enabled = k > 0.005; lensPass.uniforms.k.value = k; lensPass.uniforms.aspect.value = camera.aspect;
@@ -9342,7 +9342,7 @@ $('room-close').addEventListener('click', () => { $('room-panel').hidden = true;
    → 改成每次放開時重新看「現在還有沒有要暫停的理由」（設定開著、看重播／精華、彈出視窗），不再還原舊值；
      另外主迴圈每格檢查：暫停中卻沒有任何理由超過 1.5 秒就自動放開（以後新加的暫停要加進 walkPauseWant） */
 function walkPauseWant() {
-  return !!((typeof VBSettings !== 'undefined' && VBSettings.isOpen) || (typeof RP !== 'undefined' && (RP.on || RP.hl)) || ($('pmodal') && !$('pmodal').hidden) || (typeof RH !== 'undefined' && RH.on));   /* 12-18 結算圍圈擊掌（07-z-result-hi5.js） */
+  return !!((typeof VBSettings !== 'undefined' && VBSettings.isOpen) || (typeof RP !== 'undefined' && (RP.on || RP.hl)) || ($('pmodal') && !$('pmodal').hidden) || (typeof RH !== 'undefined' && RH.on) || (typeof CLS !== 'undefined' && CLS.on));   /* 12-23 排球小教室（13-z-classroom.js）； 12-18 結算圍圈擊掌（07-z-result-hi5.js） */
 }
 function walkPauseHeal(now) {
   if (!walk.paused || walkPauseWant()) { walkPauseHeal.t = 0; return; }
@@ -25468,12 +25468,12 @@ const TUT_COACH = {
       delay: Math.max(3, interval) * 1000, hitters: [], handBalls: [], hitter: null, target: null, strike: false, poseUntil: 0,
       zone: Number(slot) || 0, srv: null, n: 0, ok: 0, note: '' };   // zone／srv／n／ok／note：自由練習的接發球、發球、攻擊球路（12-23）
     const d = this.drill;
-    this.place(({ atk: 3.5, set: 1.5, block: 0.7, defense: 5.5, srecv: 6.5, serve: 11.5 })[mode], 0);
+    this.place(({ atk: 3.5, set: 1.5, fset: 1.45, block: 0.7, defense: 5.5, srecv: 6.5, serve: 11.5 })[mode], mode === 'fset' ? -1.2 * this.sg : 0);   // fset＝12-24 使用者「定點舉球的練習也要加回自由練習」：從舉球員的位置開始
     if (mode === 'srecv' || mode === 'serve') {
       if (mode === 'srecv') this.coach = this.avatar(this.world(-9.7, 0)); else this.drillZone(d.zone);
       this.settled = true; this.paused = false; this.next = performance.now() + 900; return true;
     }
-    const setter = this.world(mode === 'block' ? -1.5 : mode === 'set' ? 6 : 1, (mode === 'atk' ? -2.3 : 1.2) * this.sg);
+    const setter = this.world(mode === 'block' ? -1.5 : mode === 'set' ? 6 : mode === 'fset' ? 7.5 : 1, (mode === 'atk' ? -2.3 : mode === 'fset' ? 0.6 : 1.2) * this.sg);
     if (mode !== 'defense') this.coach = this.avatar(setter);
     if (mode === 'atk' && !opts.noFeeder) {
       d.feeder = this.avatar(this.world(6, 0));
@@ -25502,7 +25502,7 @@ const TUT_COACH = {
     const index = Math.floor(Math.random() * d.hitters.length);
     d.hitter = d.hitters[index]; d.strike = false;
     let from = d.mode === 'defense' ? d.handBalls[index].getWorldPosition(new THREE.Vector3()) : (d.feeder || this.coach).g.position.clone();
-    if (d.mode !== 'defense') from.y = d.mode === 'atk' || d.mode === 'set' ? 1.1 : 2.1;
+    if (d.mode !== 'defense') from.y = ['atk', 'set', 'fset'].includes(d.mode) ? 1.1 : 2.1;
     if (d.mode !== 'defense') from = this.throwRelease(now, from);
     const mesh = newBallMesh(); mesh.position.copy(from);
     const ball = { m: mesh, v: new THREE.Vector3(), rest: 0 };
@@ -25523,6 +25523,7 @@ const TUT_COACH = {
       const velocity = target.clone().sub(from).multiplyScalar(1 / seconds);
       velocity.y += 4.9 * seconds; vbLaunch(ball, from, velocity, kind);
     };
+    if (d.mode === 'fset') { const s = this.fsetSpot(); d.up = false; d.note = ''; send(s.p, s.T, 'bump'); return; }
     if (d.mode === 'set') {
       const good = Math.random() < 0.7;
       const target = this.world(good ? 1.3 + Math.random() * 0.5 : 3.4 + Math.random() * 3,
@@ -25604,6 +25605,27 @@ const TUT_COACH = {
     if (this.settled && idle && this.next === Infinity) this.next = now + 1200;   // 拋了沒打到：再給一顆
     if (this.settled && idle && now >= this.next) this.give();
   },
+  // 舉球練習（12-24 使用者「就是拋 然後讓玩家去跑動然後舉自己想舉的 球不能餵太固定在同個位置」）：
+  //   落點照你現在站的地方算，近（0.8～1.8 m）四成、遠（1.8～3.6 m）六成，跟上一球至少差 1 m，不出網前 1～6 m、左右 3.8 m
+  //   飛行時間照距離給（反應 0.45 秒＋平常跑 2.6 m/s 跑得到），再加一點亂數 → 遠的球比較高
+  fsetSpot() {
+    const d = this.drill, cl = (v, a, b) => Math.max(a, Math.min(b, v)), [px, pz] = toLocalOf(this.court, walk.x, walk.z), x0 = cl(px * this.sg, 1, 6), z0 = cl(pz, -3.8, 3.8);
+    let x = 0, z = 0, r = 0;
+    for (let k = 0; k < 40; k++) {
+      const a = Math.random() * Math.PI * 2; r = Math.random() < 0.4 ? 0.8 + Math.random() : 1.8 + Math.random() * 1.8; x = x0 + Math.cos(a) * r; z = z0 + Math.sin(a) * r;
+      if (x >= 1 && x <= 6 && Math.abs(z) <= 3.8 && (!d.last || Math.hypot(x - d.last[0], z - d.last[1]) >= 1)) break;
+    }
+    x = cl(x, 1, 6); z = cl(z, -3.8, 3.8); d.last = [x, z];
+    return { p: this.world(x, z, 2.1), T: cl(0.45 + Math.max(0, r - 0.5) / 2.6 + Math.random() * 0.3, 1.3, 2) };
+  },
+  // 舉出去之後：掉到攻擊高度那一刻離哪個號位近（2 m 內）就寫舉到哪，不打分數
+  FSET_AT: [[1, 'high', '4 號位'], [2, 'high3', '3 號位'], [3, 'high', '2 號位'], [7, 'line3', '後排 5 號位'], [4, 'line3', '後排 6 號位'], [5, 'line3', '後排 1 號位']],
+  fsetFrame(now, ball) {
+    const d = this.drill, p = ball.m.position; if (!(ball.floorHit || ball.rest > 0.3 || ball.v.y < 0 && p.y < 2.9)) return;
+    const [x, z] = toLocalOf(this.court, p.x, p.z); let best = 2;
+    for (const [n, v, name] of this.FSET_AT) { const s = vbSpot({ lx: this.sg }, n, x, z, v), r = Math.hypot(s.lx - x, s.lz - z); if (r < best) { best = r; d.note = '舉到 ' + name; } }
+    d.up = false; this.drillFinish(now, true);
+  },
   drillInfo() { const d = this.drill; return d && !d.ch ? { n: d.n, ok: d.ok, note: d.note, paused: !locked() && !coarse() } : null; },
   drillFrame(now) {
     const d = this.drill, ball = this.ball;
@@ -25614,7 +25636,8 @@ const TUT_COACH = {
       this.srvFrame(now); return;
     }
     if (d.ch) this.chFrame(now);
-    if (d.mode === 'atk') this.face(this.coach);
+    if (d.mode === 'atk' || d.mode === 'fset') this.face(this.coach);
+    if (d.mode === 'fset' && ball && !this.settled && d.up) this.fsetFrame(now, ball);
     this.throwFrame(now);
     if (this.coach && this.thrower?.av !== this.coach) avDrive(this.coach, now < d.poseUntil ? AVP.setPush : AVP.ready, 0.45);
     for (const av of d.hitters) {
@@ -26300,6 +26323,7 @@ const TUT_COACH = {
     if (this.drill) {
       if (this.drill.mode === 'serve') { if (name === 'serve' && ball) { this.owned.add(ball); this.ball = ball; this.settled = false; this.next = Infinity; this.held = null; } return false; }
       if (this.drill.mode === 'srecv') { if (!this.settled && ball === this.ball && (name === 'recv' || name === 'set')) this.drillFinish(performance.now(), true); return false; }   // 上手接（Q）也算
+      if (this.drill.mode === 'fset') { if (name === 'set' && !this.settled && ball === this.ball) this.drill.up = true; return false; }   // 舉出去了：等球掉下來看舉到哪
       const expected = { set: 'set', block: 'block', defense: 'recv' }[this.drill.mode];
       if (!this.settled && expected === name && ball === this.ball) this.drillFinish(performance.now());
       return false;
@@ -26377,6 +26401,479 @@ const TUT_COACH = {
   release() { unlockMouse(); walk.keys.clear(); }
 };
 
+// ---------------------------------------------------------------- 排球小教室的 3D 場景（12-23 使用者）
+//   「做一個排球小教室 讓大家可以點進去上課 從輪轉開始介紹 搭配點選按鈕以及動畫」
+//   「人物可以做的好看一點嗎 然後也要帶進去動畫轉場帶去每個位置每個角色會做什麼事」
+//   → 不另外畫小人：用遊戲自己的角色站在真的球場上，鏡頭從高處看全場，再飛到每個人身邊看他做一次。
+//   這裡只管「場上的人、球、鏡頭、地上的記號」；字和按鈕在 js/classroom.js（點進去才下載）。
+//   站位、分工、輪轉直接用比賽的 V6_BASE、V6_ROLES，換位後的站位照 engine/ai.js vm6Spot 的防守站位（tests/verify-classroom.cjs 對過）。
+//   不連線、不動比賽資料（VM、balls 都沒碰），關掉就全部收乾淨。
+const CLS = { on: false, c: null, sg: 1, P: [], rot: [], opp: null, ball: null, segs: [], marks: null, cam: null, shot: null, act: null, tags: '', off: 0, vo: '' };
+const CLS_WORK = { S: [6.6, -2.6], OPP: [2, -3], OH: [[2, 3], [7.6, 0]], MB: [[1.2, 0], [6.9, 2.8]] };   // 換到拿手的位置：[離網, 往左]；大砲、中間手各兩個人＝[前排的, 後排的]
+const CLS_SERVE = [9.8, -2.2];   // 發球的人站的地方（跟電腦發球同一點）
+// 鏡頭：[站哪裡 離網, 往左, 高], [看哪裡 離網, 往左, 高], 視角
+const CLS_SHOT = {
+  top: [[15.2, 0, 9.6], [4.1, 0, 0], 46],
+  serve: [[13.4, -5.2, 2.5], [6.4, -1.2, 1.7], 50],
+  left: [[6.4, 6.3, 2.5], [1.1, 2.3, 2.0], 50],
+  right: [[6.4, -6.3, 2.5], [1.1, -2.3, 2.0], 50],
+  quick: [[5.4, 4.2, 2.3], [0.8, -0.3, 1.9], 50],
+  block: [[6.2, 1.3, 2.9], [0.2, 0, 2.0], 48],
+  set: [[4.9, 2.6, 1.9], [0.8, -1.0, 2.0], 50],
+  digL: [[2.6, 0.4, 2.1], [6.9, 2.9, 0.9], 52],
+  digM: [[2.8, 2.6, 2.1], [7.5, 0, 0.9], 52],
+  wide: [[12.9, 1.2, 3.5], [1.0, 0.5, 2.5], 48],    // 從後面看整片網子：接、舉、打，球飛多高
+  behind: [[13.2, -3.0, 3.7], [-2.0, 0.1, 1.5], 46],   // 發球的人後面：球往哪飛、有沒有晃
+  path: [[7.4, 5.0, 4.7], [-3.5, 1.0, 0.7], 50],    // 攻擊的人後上方看對面：扣球落在哪
+  far: [[3.6, 5.2, 4.8], [-6.6, -0.6, 0.2], 44],    // 對面場地：界內、出界
+  net: [[5.6, -2.4, 2.5], [0.5, 0.3, 1.8], 50],
+  line: [[4.4, -8.6, 3.1], [2.1, 0, 1.4], 44],      // 從旁邊沿著三米線看：在線前還是線後起跳
+};
+const clsW = (d, L, y = 0) => { const [x, z] = toWorldOf(CLS.c, d * CLS.sg, L * CLS.sg); return new THREE.Vector3(x, y, z); };
+const clsYaw = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);   // 角色朝向：rotation.y 的 sin、cos 方向
+const clsNet = () => clsYaw(clsW(5, 0), clsW(0, 0));
+
+function clsNumTex(n) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  x.font = '400 220px Anton, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+  x.lineWidth = 22; x.strokeStyle = '#101723'; x.strokeText(n, 128, 138); x.fillStyle = '#FFF4DF'; x.fillText(n, 128, 138);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function clsFlat(geo, mat, d, L, y) { const m = new THREE.Mesh(geo, mat), p = clsW(d, L, y); m.position.copy(p); m.rotation.set(-Math.PI / 2, clsNet() + Math.PI, 0, 'YXZ'); m.userData.noPick = true; CLS.marks.g.add(m); return m; }
+function clsMarks() {
+  const M = CLS.marks = { g: new THREE.Group(), cell: [], num: [], arrow: [], hi: new Set(), bad: -1, showN: true, showA: false };
+  const mat = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0, side: THREE.DoubleSide, toneMapped: false, ...FLOOR_PO, ...o });
+  V6_BASE.forEach(([, L], k) => {
+    const front = clsFront(k), d0 = front ? 0 : 3, d1 = front ? 3 : 9;
+    M.cell.push(clsFlat(new THREE.PlaneGeometry(2.86, d1 - d0 - 0.14), mat({ color: '#FFB81C' }), (d0 + d1) / 2, L, 0.03));
+    M.num.push(clsFlat(new THREE.PlaneGeometry(1.25, 1.25), mat({ map: clsNumTex(k + 1) }), front ? 2.25 : 5.0, L + 0.95, 0.036));
+  });
+  const s = new THREE.Shape(); for (const [i, [x, y]] of [[-0.26, -0.22], [0.02, -0.22], [0.02, -0.46], [0.5, 0], [0.02, 0.46], [0.02, 0.22], [-0.26, 0.22]].entries()) i ? s.lineTo(x, y) : s.moveTo(x, y);
+  const geo = new THREE.ShapeGeometry(s);
+  V6_BASE.forEach((a, k) => {   // k 號位的人要去的下一格：k＋1 號位 → k 號位（1 號位去 6 號位）
+    const b = V6_BASE[(k + 5) % 6], m = clsFlat(geo, mat({ color: '#FFB81C' }), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.04);
+    m.rotation.z = Math.atan2(a[0] - b[0], a[1] - b[1]); M.arrow.push(m);   // 平放後：＋x＝往右（L 變小）、＋y＝往網子（離網變小）
+  });
+  scene.add(M.g);
+}
+const clsFront = (k) => k >= 1 && k <= 3;   // 2、3、4 號位是前排（同 vm6Front）
+function clsMarkStep(dt, now) {
+  const M = CLS.marks, e = 1 - Math.exp(-dt * 9), to = (m, v) => { m.material.opacity += (v - m.material.opacity) * e; m.visible = m.material.opacity > 0.01; };
+  M.cell.forEach((m, k) => { const bad = M.bad === k; m.material.color.set(bad ? '#E5484D' : '#FFB81C'); to(m, bad ? 0.6 : M.hi.has(k) ? 0.5 + 0.08 * Math.sin(now / 260) : 0); });
+  M.num.forEach((m) => to(m, M.showN ? 0.95 : 0));
+  M.arrow.forEach((m, k) => to(m, M.showA ? 0.45 + 0.5 * Math.max(0, Math.sin(now / 300 + k * 1.05)) : 0));
+}
+
+function clsPerson(role, look, team, me) {
+  const av = makeAvatar(team ? '#22A99B' : '#F28A3D', look, team), el = document.createElement('div'); el.className = 'cls-tag'; el.hidden = true;
+  const lab = new CSS2DObject(el); lab.position.set(0, 2.12, 0); el.lab = lab; av.g.add(lab); scene.add(av.g);
+  return { av, el, role, me, at: new THREE.Vector3(), to: new THREE.Vector3(), v: 0, plan: null };
+}
+function clsPut(p, d, L, now = false) { p.home = [d, L]; p.to.copy(clsW(d, L)); if (now) { p.at.copy(p.to); p.av.g.position.copy(p.at); p.av.g.rotation.y = clsNet(); p.plan = null; } }
+function clsSpot(p) {   // 這個人現在該站哪：base＝照號位、work＝換到拿手的位置
+  const k = CLS.rot.indexOf(p); if (Array.isArray(CLS.mode)) return CLS.mode[k]; if (CLS.mode !== 'work') return V6_BASE[k];
+  const s = CLS_WORK[p.role]; return Array.isArray(s[0]) ? s[clsFront(k) ? 0 : 1] : s;
+}
+function clsHome(now) { for (const p of CLS.rot) clsPut(p, ...clsSpot(p), now); }
+
+// 一段動作：segs＝球的每一段、plan＝每個人什麼時候在哪、什麼姿勢。t 是真的秒數；球路照比賽的速度 VB.ts
+const clsAim = (a, b, T) => new THREE.Vector3((b.x - a.x) / T, (b.y - a.y) / T + 4.9 * T, (b.z - a.z) / T);
+function clsArc(A, t, a, b, T, snd) { const ts = VB.ts || 1; A.segs.push({ t0: t, t1: t + T / ts, p: a.clone(), v: clsAim(a, b, T) }); if (snd) A.snd.push([t, snd, a.clone()]); return t + T / ts; }
+function clsSegAt(s, T, out) {   // 這一段飛了 T 秒的位置；wob＝飄球左右晃多少
+  out.copy(s.p); if (!s.v) return out; out.addScaledVector(s.v, T); out.y -= 4.9 * T * T;
+  if (s.wob) { const u = clamp(T / ((s.t1 - s.t0) * (VB.ts || 1)), 0, 1), k = s.wob * Math.sin(u * Math.PI * 5) * Math.sin(u * Math.PI), n = clsNet(); out.x += Math.cos(n) * k; out.z -= Math.sin(n) * k; }
+  return out;
+}
+function clsHold(A, t0, t1, a) { A.segs.push({ t0, t1, p: a.clone(), v: null }); }
+function clsPlanBump(A, p, tc, C, to) {   // 接球：站到球後面、蹲低、平台碰球
+  const at = C.clone().addScaledVector(new THREE.Vector3(Math.sin(clsYaw(C, to)), 0, Math.cos(clsYaw(C, to))), -0.42); at.y = 0;
+  A.plan.set(p, { path: [[0, p.at.clone()], [Math.max(0.05, tc - 0.45), at], [tc + 0.6, at]], face: [[0, clsNet()], [tc - 0.45, clsYaw(at, to)], [tc + 0.7, clsNet()]], poses: [[0, 'ready'], [tc - 0.4, 'bump'], [tc, 'bumpHit'], [tc + 0.5, 'ready']] });
+}
+function clsPlanSet(A, p, t0, tc, C, to, back) {   // 舉球：第一下碰到球就跑到網前，面向要舉的那邊
+  const f = clsYaw(C, to) + (back ? Math.PI : 0), at = C.clone().addScaledVector(new THREE.Vector3(Math.sin(f), 0, Math.cos(f)), -0.25); at.y = 0;
+  A.plan.set(p, { path: [[0, p.at.clone()], [t0, p.at.clone()], [Math.max(t0 + 0.2, tc - 0.4), at], [tc + 0.7, at]], face: [[0, clsNet()], [tc - 0.6, f], [tc + 0.9, clsNet()]], jump: [tc - 0.3, tc + 0.3, 0.35],
+    poses: [[0, 'idle'], [tc - 0.65, back ? 'setBackReady' : 'setReady'], [tc - 0.1, back ? 'setBack' : 'setPush'], [tc + 0.5, 'idle']] });
+}
+const clsFace = (p) => clsNet() + (p === CLS.opp ? Math.PI : 0);   // 面向網子（對面的人相反）
+function clsPlanHit(A, p, tc, S, from, high = 1.15) {   // 攻擊：先退開、助跑、起跳、在最高點打
+  const net = clsFace(p), F = new THREE.Vector3(Math.sin(net), 0, Math.cos(net)), hit = S.clone().addScaledVector(F, -0.35); hit.y = 0;
+  const take = hit.clone().addScaledVector(F, -0.3), tTake = tc - 0.42, tRun = tTake - 0.8;
+  A.plan.set(p, { path: [[0, p.at.clone()], [Math.max(0.05, tRun - 0.9), from], [tRun, from], [tTake, take], [tc, hit], [tc + 0.42, hit.clone().addScaledVector(F, 0.15)]], face: [[0, net]], jump: [tTake, tc + 0.42, high],
+    poses: [[0, 'ready'], [tRun, 'approach'], [tTake - 0.06, 'swUp'], [tTake, 'air'], [tc - 0.14, 'spikeHit'], [tc + 0.3, 'spikeFollow'], [tc + 0.6, 'ready']], air: tTake });
+}
+// 三下一組：接球 → 舉球員跑到網前舉 → 攻擊。to＝打哪裡（left／mid／right）、hitter＝誰打、digger＝誰接
+function clsRally(to, hitter, digger) {
+  const A = { segs: [], snd: [], plan: new Map(), dur: 0 }, S = CLS.rot.find((p) => p.role === 'S'), y0 = BALL_R;
+  const [dd, dl] = digger.home, C = clsW(dd - 0.35, dl, 0.78), Z = clsW(0.95, -1.0, 2.6);
+  const t1 = clsArc(A, 0.35, clsW(-5.5, -dl * 0.4, 2.4), C, 1.15), t2 = clsArc(A, t1, C, Z, 1.35, 'bump');
+  const spot = to === 'left' ? [1.1, 3.1, 3.05] : to === 'right' ? [1.1, -3.4, 3.05] : [0.95, 0.15, 3.05], Q = clsW(...spot), back = to === 'right';
+  const t3 = clsArc(A, t2, Z, Q, to === 'mid' ? 0.52 : 1.15, 'set');
+  const E = clsW(-6.2, to === 'left' ? -2.2 : 2.0, y0), t4 = clsArc(A, t3, Q, E, 0.5, 'spike');
+  clsPlanBump(A, digger, t1, C, Z); clsPlanSet(A, S, t1 - 0.1, t2, Z, Q, back);
+  clsPlanHit(A, hitter, t3, Q, clsW(to === 'mid' ? 3.2 : 3.8, to === 'left' ? 3.7 : to === 'right' ? -3.7 : 0.7));
+  Object.assign(A, { t1, t2, t3, dur: t4 + 0.7 }); return A;
+}
+function clsServe(p) {
+  const A = { segs: [], snd: [], plan: new Map() }, st = clsW(...CLS_SERVE), net = clsNet(), F = new THREE.Vector3(Math.sin(net), 0, Math.cos(net)), far = p.at.distanceTo(st), t = 0.2 + far / 2.6 + 0.35;
+  const h0 = st.clone().addScaledVector(F, 0.42); h0.y = 1.55; const ts = VB.ts || 1, up = Math.sqrt(19.6 * (3.0 - h0.y)), Tt = (up + Math.sqrt(up * up + 19.6 * (h0.y - 2.35))) / 9.8, C = h0.clone(); C.y = 2.35;
+  clsHold(A, 0, t, h0); A.held = [p, t]; const tc = clsArc(A, t, h0, C, Tt), G = clsW(-6.4, 1.6, BALL_R), v = solveShot(C, G.x, G.z, CLS.c, -CLS.sg, 1.05), T = (v.y + Math.sqrt(v.y * v.y + 19.6 * (C.y - BALL_R))) / 9.8;
+  A.segs.push({ t0: tc, t1: tc + T / ts, p: C.clone(), v }); A.snd.push([tc, 'serve', C.clone()]);
+  A.plan.set(p, { path: [[0, p.at.clone()], [0.2 + far / 2.6, st], [tc + 0.4, st]], face: [[0, clsYaw(p.at, st)], [0.05 + far / 2.6, net]], poses: [[0, 'hold'], [t - 0.15, 'serveToss'], [tc - 0.07, 'spikeHit'], [tc + 0.4, 'idle']] });
+  A.dur = tc + T / ts + 0.4; return A;
+}
+function clsBlock(p) {   // 對面攻擊手扣過來，攔網的人同時跳、球彈回去
+  const A = { segs: [], snd: [], plan: new Map(), opp: true }, dl = p.home[1], cp = clsW(-0.95, dl, 3.1), H = clsW(0.05, dl, 2.95);
+  const tc = clsArc(A, 0.4, clsW(-1.0, dl - 2.6, 2.4), cp, 1.15, 'set'), tb = clsArc(A, tc, cp, H, 0.09, 'spike'), te = clsArc(A, tb, H, clsW(-2.4, dl + 0.5, BALL_R), 0.55, 'block');
+  const net = clsNet(), g = clsW(0.62, dl);
+  A.plan.set(p, { path: [[0, p.at.clone()], [0.6, g], [te, g]], face: [[0, net]], jump: [tb - 0.36, tb + 0.36, 0.72], poses: [[0, 'blockReady'], [tb - 0.34, 'block'], [tb + 0.45, 'blockReady']] });
+  const o = CLS.opp, hit = clsW(-1.3, dl), run = clsW(-4, dl + 0.4), tTake = tc - 0.42;
+  A.plan.set(o, { path: [[0, run], [tTake - 0.8, run], [tTake, clsW(-1.6, dl)], [tc, hit], [tc + 0.45, clsW(-1.15, dl)]], face: [[0, net + Math.PI]], jump: [tTake, tc + 0.42, 1.15], air: tTake,
+    poses: [[0, 'ready'], [tTake - 0.8, 'approach'], [tTake - 0.06, 'swUp'], [tTake, 'air'], [tc - 0.14, 'spikeHit'], [tc + 0.3, 'spikeFollow'], [tc + 0.6, 'ready']] });
+  A.dur = te + 0.6; return A;
+}
+const clsTags = (lead) => { if (CLS.tags === 'role') for (const p of CLS.P) p.el.hidden = !!lead && p !== lead; };   // 示範時只留主角的名牌，不然疊在一起
+const clsRole = (r, front) => CLS.rot.find((p, k) => p.role === r && (front == null || clsFront(k) === front));
+// 要看誰做什麼：[鏡頭, 動作, 主角]
+function clsScene(key) {
+  const R = CLS.rot, six = R[5], S = clsRole('S');
+  if (key === 1) return ['serve', clsServe(R[0]), R[0]];
+  if (key === 2) return ['right', clsRally('right', R[1], six), R[1]];
+  if (key === 3) return ['block', clsBlock(R[2]), R[2]];
+  if (key === 4) return ['left', clsRally('left', R[3], six), R[3]];
+  const dig = (p) => { const A = clsRally('left', R[3], p); A.dur = A.t2 + 0.25; return A; };   // 看接球：球送到舉球員就換下一位，不等後面的攻擊
+  if (key === 5) return ['digL', dig(R[4]), R[4]];
+  if (key === 6) return ['digM', dig(six), six];
+  const back = clsRole('OH', false), lead = { S, OH: clsRole('OH', true), MB: clsRole('MB', true), OPP: clsRole('OPP') }[key];
+  if (key === 'S') return ['set', clsRally('left', clsRole('OH', true), back), S];
+  return [{ OH: 'left', MB: 'quick', OPP: 'right' }[key], clsRally({ OH: 'left', MB: 'mid', OPP: 'right' }[key], lead, back), lead];
+}
+function clsPlay(A, done) { CLS.act = { A, t: 0, done, n: 0, cue: 0 }; for (const [p, q] of A.plan) p.plan = q; if (A.opp) CLS.opp.av.g.visible = true; return A.dur; }
+function clsEnd() {
+  const act = CLS.act; CLS.act = null; CLS.ball.visible = false; CLS.opp.av.g.visible = false;
+  for (const p of [...CLS.rot, CLS.opp]) { if (p.plan) p.at.set(p.av.g.position.x, 0, p.av.g.position.z); p.plan = null; p.av._held = null; }
+  return act;
+}
+
+function clsPersonStep(p, t, dt) {
+  const g = p.av.g, q = p.plan; let y = 0, sp = 0, pose = AVP.idle, face = clsNet(), k = 0.3;
+  if (q) {
+    const i = q.path.findIndex(([pt]) => pt > t), b = q.path[i < 0 ? q.path.length - 1 : i], a = i < 0 ? b : q.path[Math.max(0, i - 1)], u = b[0] > a[0] ? clamp((t - a[0]) / (b[0] - a[0]), 0, 1) : 1;
+    p.at.lerpVectors(a[1], b[1], u); sp = b[0] > a[0] ? a[1].distanceTo(b[1]) / (b[0] - a[0]) : 0;
+    let n = q.poses[0][1]; for (const [pt, nm] of q.poses) if (t >= pt) n = nm;
+    pose = n === 'air' ? avAirPose(t - q.air) : AVP[n] || AVP.idle; k = n === 'spikeHit' ? 0.5 : 0.35;
+    for (const [ft, f] of q.face) if (t >= ft) face = f;
+    if (q.jump && t > q.jump[0] && t < q.jump[1]) { y = q.jump[2] * Math.sin(Math.PI * (t - q.jump[0]) / (q.jump[1] - q.jump[0])); sp = 0; }
+  } else {
+    const d = p.at.distanceTo(p.to), want = d < 0.02 ? 0 : Math.min(3.1, d * 2.6 + 0.25); p.v += (want - p.v) * (1 - Math.exp(-dt * 7));
+    if (d > 0.02) p.at.lerp(p.to, Math.min(1, (p.v * dt) / d)); sp = d > 0.02 ? p.v : 0;
+  }
+  g.position.set(p.at.x, y, p.at.z);
+  let dr = face - g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); g.rotation.y += dr * (1 - Math.exp(-dt * 9));
+  avDrive(p.av, pose, k, sp, y > 0.03);
+}
+// 主迴圈每格叫一次（14-loop.js drawFrame，換掉走路和第三人稱的鏡頭）
+function clsFrame(dt) {
+  const now = performance.now(), act = CLS.act;
+  if (act) {
+    const t = (act.t += dt), A = act.A, s = A.segs.find((q) => t >= q.t0 && t < q.t1), ts = VB.ts || 1;
+    for (; act.cue < (A.cue || []).length && t >= A.cue[act.cue][0]; act.cue++) A.cue[act.cue][1]();
+    if (CLS.act !== act) return clsFrame(0);   // 提示裡換了場景
+    for (; act.n < A.snd.length && t >= A.snd[act.n][0]; act.n++) sfx(A.snd[act.n][1], 0.8, A.snd[act.n][2]);
+    const inHand = A.held && t < A.held[1]; if (A.held) A.held[0].av._held = inHand ? CLS.ball : null;
+    CLS.ball.visible = !!s; if (s && !inHand) { clsSegAt(s, (t - s.t0) * ts, CLS.ball.position); if (s.v && !s.wob) CLS.ball.rotation.x += dt * (s.spin || 7); }
+    if (!inHand) CLS.ball.userData.held = false;
+    if (t >= A.dur) { const f = clsEnd().done; f && f(); }
+  }
+  const t = CLS.act ? CLS.act.t : 0;
+  clsTrailStep(CLS.act ? t : Infinity); clsRingStep(now);
+  for (const p of CLS.rot) clsPersonStep(p, t, dt);
+  if (CLS.opp.av.g.visible) clsPersonStep(CLS.opp, t, dt);
+  clsMarkStep(dt, now); clsCam(dt);
+}
+function clsShot(name, now = false) {
+  const [p, l, f] = CLS_SHOT[name], C = CLS.cam, to = { p: clsW(...p.slice(0, 2), p[2]), l: clsW(...l.slice(0, 2), l[2]), f };
+  if (now || !C) { CLS.cam = { ...to, a: to, b: to, t: 1, T: 1 }; } else Object.assign(C, { a: { p: C.p.clone(), l: C.l.clone(), f: C.f }, b: to, t: 0, T: clamp(0.7 + C.p.distanceTo(to.p) * 0.06, 0.9, 1.7) });
+  CLS.shot = name; return now ? 0 : CLS.cam.T;
+}
+function clsCam(dt) {
+  const C = CLS.cam; C.t = Math.min(1, C.t + dt / C.T); const u = C.t * C.t * C.t * (C.t * (C.t * 6 - 15) + 10);
+  C.p = C.a.p.clone().lerp(C.b.p, u); C.l = C.a.l.clone().lerp(C.b.l, u); C.f = C.a.f + (C.b.f - C.a.f) * u;
+  camera.position.copy(C.p); camera.lookAt(C.l);
+  const w = renderer.domElement.clientWidth || innerWidth, h = renderer.domElement.clientHeight || innerHeight, ox = Math.round(-w * CLS.off), key = [w, h, ox].join();   // 左邊放字：畫面主角往右移
+  const narrow = clamp(1.6 / (w / h), 1, 1.5); camera.fov = clamp(C.f * narrow, 30, 78);
+  if (CLS.vo !== key) { CLS.vo = key; camera.setViewOffset(w, h, ox, 0, w, h); }
+  camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
+}
+
+globalThis.VBClassStage = {
+  get on() { return CLS.on; },
+  open(off = 0.15) {
+    if (CLS.on) return true;
+    if (!walk.on || VM.on || NET.on || window.__rkOn || RP.on) return false;
+    const cur = vbCourt(); CLS.c = cur?.c || state.items.find((c) => CAT[c.type].court === 'vb' && c.mode !== 'lines' && !c.use); if (!CLS.c) return false;
+    CLS.sg = cur ? Math.sign(cur.lx) || 1 : 1; CLS.off = off; CLS.vo = ''; CLS.mode = 'base';
+    if (VB.npc) vbNpcToggle(); if (walk.hold) { walk.hold.removeFromParent(); walk.hold = null; }
+    const me = myChar(); let n = 0;
+    CLS.P = V6_ROLES.map((r, k) => clsPerson(r, k === 3 ? me : practiceLook(n++, me), 0, k === 3));   // 玩家自己的角色從 4 號位開始
+    CLS.rot = CLS.P.slice(); CLS.opp = clsPerson('OH', practiceLook(n, me), 1, false); CLS.opp.av.g.visible = false;
+    CLS.ball = newBallMesh(); CLS.ball.visible = false; scene.add(CLS.ball);
+    clsMarks(); clsMarks2(); clsHome(true); CLS.hid = [hands, ballsGroup].map((o) => [o, o.visible]); for (const [o] of CLS.hid) o.visible = false;
+    CLS.fov = camera.fov; CLS.on = true; walk.paused = true; walk.keys.clear(); unlockMouse(); clsShot('top', true); return true;
+  },
+  close() {
+    if (!CLS.on) return; clsEnd(); CLS.on = false;
+    for (const p of [...CLS.P, CLS.opp]) { p.el.remove(); REAL_AVS.delete(p.av); LIVE_AVS.delete(p.av); fxDrop(p.av.g); }
+    clsTrail(null); CLS.ball.removeFromParent(); LIVE_BALLS.delete(CLS.ball);
+    CLS.marks.g.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }); CLS.marks.g.removeFromParent();
+    for (const [o, v] of CLS.hid) o.visible = v;
+    camera.clearViewOffset(); camera.fov = CLS.fov; camera.updateProjectionMatrix(); Object.assign(CLS, { P: [], rot: [], cam: null, marks: null }); walk.paused = walkPauseWant();
+  },
+  off(v) { CLS.off = v; },   // 其他課用的在 13-z-classroom2.js
+  shot: (name, now) => clsShot(name, now),
+  marks({ hi = [], nums = true, arrows = false, bad = -1 } = {}) { const M = CLS.marks; M.hi = new Set(hi); M.showN = nums; M.showA = arrows; M.bad = bad; },
+  tags(kind, names) { CLS.tags = kind; for (const p of CLS.P) { p.el.textContent = kind === 'role' ? names[p.role] : names.me; p.el.className = 'cls-tag' + (p.me ? ' me' : ''); p.el.hidden = !(kind === 'role' || (kind === 'me' && p.me)); } },
+  spots(mode, now) { CLS.mode = mode; clsHome(now); },
+  reset(n = 0) { clsEnd(); CLS.rot = CLS.P.slice(n).concat(CLS.P.slice(0, n)); clsHome(true); },   // 從轉了 n 次的站位開始
+  // 順時針轉一格：跟比賽的 vm6Rotate 同一個算法（2 號位的人到 1 號位）
+  turn() { clsEnd(); CLS.rot = CLS.rot.slice(1).concat(CLS.rot[0]); clsHome(false); return 2.1; },
+  myPos: () => CLS.rot.findIndex((p) => p.me) + 1,
+  show(key, done) { clsEnd(); const [shot, A, lead] = clsScene(key), T = clsShot(shot); clsTags(lead); clsPlay(A, done); return Math.max(T, A.dur); },
+  serve(done) { clsEnd(); return clsPlay(clsServe(CLS.rot[0]), done); },
+  stop() { clsEnd(); clsTags(); clsHome(false); },
+  get busy() { return !!CLS.act; },
+  get hit() { const a = CLS.act; return !!a && !!a.A.t3 && a.t >= a.A.t3 - 0.03; },   // 檢查用：攻擊的人正好打到球
+  pick(x, y) {   // 點到地上哪一格（1～6，沒點到 0）
+    const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), R = new THREE.Raycaster(); R.setFromCamera(v, camera);
+    const p = R.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3()); if (!p) return 0;
+    const [lx, lz] = toLocalOf(CLS.c, p.x, p.z), d = lx * CLS.sg, L = lz * CLS.sg; if (d < 0 || d > 9.6 || Math.abs(L) > 4.9) return 0;
+    const col = L < -1.5 ? 0 : L > 1.5 ? 2 : 1; return d < 3 ? [2, 3, 4][col] : [1, 6, 5][col];
+  },
+};
+// ---------------------------------------------------------------- 排球小教室第二到五課的場景（12-23 使用者「可以，照這樣做後面四課」）
+//   位置、防守範圍、球路、規則。角色、球、鏡頭的底子在 13-z-classroom.js；字和按鈕在 js/classroom.js。
+//   站位、接發球誰去接、誰攔網都問電腦球員那一套（clsForm、clsWho、clsWalls → engine/ai.js），防守範圍照使用者 12-23 教的（clsZone），舉球點用 vbSpot，落點用 judgeLanding，不另外寫規則。
+const CLS_TINT = ['#1D3FB0', '#E5484D', '#30A46C', '#D8583A', '#1E9489', '#FFB81C'];   // 誰守哪一塊的顏色：照角色在隊裡的編號
+function clsMarks2() {   // 守備範圍的著色、人腳下的圈、落點
+  const M = CLS.marks, c = document.createElement('canvas'); c.width = c.height = 576; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const mat = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, ...FLOOR_PO, ...o });
+  M.map = clsFlat(new THREE.PlaneGeometry(9, 9), mat({ map: t, opacity: 0 }), 4.5, 0, 0.026); M.mapC = c; M.mapOn = false;
+  M.ring = CLS.P.map(() => { const m = clsFlat(new THREE.RingGeometry(0.42, 0.56, 36), mat({ color: '#E5484D', opacity: 0.95 }), 0, 0, 0.044); m.visible = false; return m; });
+  M.spot = clsFlat(new THREE.RingGeometry(0.16, 0.34, 36), mat({ color: '#FFB81C', opacity: 1 }), 0, 0, 0.05); M.spot.visible = false; CLS.trails = [];
+}
+function clsRingStep(now) {
+  const M = CLS.marks; CLS.P.forEach((p, i) => { const m = M.ring[i]; if (m.visible) m.position.set(p.at.x, m.position.y, p.at.z); });
+  const flat = []; for (const p of CLS.P) {   // 手機畫面小：站在一起的人（攔網）名牌會疊住，隔一個往上抬
+    const up = innerWidth < 900 && !p.el.hidden && flat.some((o) => Math.abs(o.at.x - p.at.x) < 0.9 && Math.abs(o.at.z - p.at.z) < 1.2), y = p.el.lab.position; if (!up && !p.el.hidden) flat.push(p); y.y += ((up ? 2.62 : 2.12) - y.y) * 0.15;
+  }
+  if (M.spot.visible) M.spot.scale.setScalar(1 + 0.12 * Math.sin(now / 160)); M.map.material.opacity += ((M.mapOn ? 0.62 : 0) - M.map.material.opacity) * 0.12; M.map.visible = M.map.material.opacity > 0.01;
+}
+// 球路：畫一條跟著球長出來的線。keep＝留著前一條（兩種球比一比）
+function clsTrail(A, idx = [], color = '#FFB81C', keep = false) {
+  if (!keep) { for (const q of CLS.trails || []) { q.m.removeFromParent(); q.m.geometry.dispose(); q.m.material.dispose(); } CLS.trails = []; }
+  if (!A) return;
+  for (const i of idx) {
+    const s = A.segs[i], n = 48, T = (s.t1 - s.t0) * (VB.ts || 1), pts = []; for (let k = 0; k <= n; k++) pts.push(clsSegAt(s, (T * k) / n, new THREE.Vector3()));
+    const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, 0.035, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }));
+    m.geometry.setDrawRange(0, 0); scene.add(m); CLS.trails.push({ m, s, n, A });
+  }
+}
+function clsTrailStep(t) { for (const q of CLS.trails || []) { const mine = CLS.act && CLS.act.A === q.A; q.m.geometry.setDrawRange(0, mine ? Math.floor(clamp((t - q.s.t0) / (q.s.t1 - q.s.t0), 0, 1) * q.n) * 36 : Infinity); } }
+
+// 同一個人做第二個動作：接在前一個後面
+function clsJoin(A, p, b) {
+  const a = A.plan.get(p); if (!a) { A.plan.set(p, b); return; }
+  const cut = (x, y) => { y = y.slice(1); return x.filter((q) => q[0] < y[0][0]).concat(y); };
+  A.plan.set(p, { path: cut(a.path, b.path), face: b.face.length > 1 ? cut(a.face, b.face) : a.face, poses: cut(a.poses, b.poses), jump: b.jump || a.jump, air: b.air ?? a.air });
+}
+// 一串碰球：from 球從哪來、list＝[{ p 誰, at [離網, 往左, 高], T 球飛多久, how }]、end 最後飛到哪
+//   how：bump 接、set 舉、back 背舉、hit 扣、tip 吊、block 攔。T 是比賽的秒數，實際照 VB.ts 放慢
+function clsChain(from, list, end, T, o = {}) {
+  const A = { segs: [], snd: [], plan: new Map(), hits: [], cue: [] }, W = list.map((q) => clsW(...q.at)), SN = { bump: 'bump', set: 'set', back: 'set', hit: 'spike', tip: 'tip', block: 'block' }, E = clsW(...end);
+  let t = o.t0 ?? 0.35, a = clsW(...from), s = o.snd || null;
+  list.forEach((q, i) => { t = clsArc(A, t, a, W[i], q.T, s); A.hits.push(t); a = W[i]; s = SN[q.how]; });
+  const te = clsArc(A, t, a, E, T, s);
+  list.forEach((q, i) => {
+    const X = { plan: new Map() }, C = W[i], to = W[i + 1] || E, tc = A.hits[i], net = clsFace(q.p), g = Math.sign(q.at[0]) || 1;
+    if (q.how === 'bump') clsPlanBump(X, q.p, tc, C, to);
+    else if (q.how === 'set' || q.how === 'back') clsPlanSet(X, q.p, Math.max(0.05, (A.hits[i - 1] ?? 0.2) - 0.1), tc, C, to, q.how === 'back');
+    else if (q.how === 'block') X.plan.set(q.p, { path: [[0, q.p.at.clone()], [Math.max(0.1, tc - 1.1), clsW(g * 0.62, q.at[1])], [tc + 0.7, clsW(g * 0.62, q.at[1])]], face: [[0, net]], jump: [tc - 0.36, tc + 0.36, 0.72], poses: [[0, 'blockReady'], [tc - 0.34, 'block'], [tc + 0.45, 'blockReady']] });
+    else clsPlanHit(X, q.p, tc, C, clsW(...(q.from || [q.at[0] + g * 2.7, q.at[1] * 1.12])), q.high);
+    clsJoin(A, q.p, X.plan.get(q.p)); if (q.p === CLS.opp) A.opp = true; if (q.how === 'hit' || q.how === 'tip') A.t3 = tc;
+  });
+  A.end = te; A.dur = te + (o.tail ?? 0.6); return A;
+}
+const clsOpp = (d, L) => { CLS.opp.at.copy(clsW(d, L)); CLS.opp.av.g.position.copy(CLS.opp.at); CLS.opp.av.g.rotation.y = clsNet() + Math.PI; return CLS.opp; };
+// 其他人一起攔：跟主攔的人同時跳
+function clsAlso(A, p, L, tc) { clsJoin(A, p, { path: [[0, p.at.clone()], [Math.max(0.1, tc - 1.1), clsW(0.62, L)], [tc + 0.7, clsW(0.62, L)]], face: [[0, clsNet()]], jump: [tc - 0.36, tc + 0.36, 0.72], poses: [[0, 'blockReady'], [tc - 0.34, 'block'], [tc + 0.45, 'blockReady']] }); }
+const clsGo = (A, p, spot) => clsJoin(A, p, { path: [[0, p.at.clone()], [0.9, clsW(...spot)]], face: [[0, clsNet()]], poses: [[0, 'ready'], [0.9, 'ready']] });
+
+// ---- 站位、誰去接、補位：另外開一份同樣的電腦球員程式（engine/ai.js），餵它教室裡的站位，問它會怎麼做；不碰比賽的 VM
+let CLS_AI = null;
+function clsAsk(spots, o = {}) {   // spots＝六個號位的人站哪；o.serve 對方發的球、o.busy 正在攔網的人
+  if (!CLS_AI) {
+    const G = Object.create(AI_GAME), put = (k, v) => Object.defineProperty(G, k, { value: v, writable: true });
+    put('vmSide', (t) => (t === 0 ? 1 : -1)); put('vm6P', (t, d, L) => { const s = t === 0 ? 1 : -1; return { x: s * d, z: s * L }; }); put('vmSmallCount', () => 0); put('vmPro', () => false); put('vmProLv', () => false); put('vmLv', () => VM_LEVELS[4] || VM_LEVELS[2]);
+    put('vm6Idx', (id) => G.VM.rot[0].indexOf(id)); put('vm6Front', (id) => { const k = G.vm6Idx(id); return k >= 1 && k <= 3; }); put('vmTeamOf', (id) => (id === 'op' ? 1 : 0)); put('vmMe', () => ''); put('vmClaim', () => false);
+    put('vmPos', (id) => { const a = G.VM.ai.get(id); return a ? { x: a.x, z: a.z } : null; }); put('vmBallL', () => G.B); put('vmPredL', (B) => (B.at ? { t: 0.5, ...B.at } : null)); put('B', null); put('VM', null);
+    CLS_AI = { G, E: createAi(G) };
+  }
+  const { G, E } = CLS_AI, ids = CLS.rot.map((p, k) => 'c' + k), ai = new Map();
+  ids.forEach((id, k) => { const [d, L] = spots[k]; ai.set(id, { id, team: 0, x: d, z: L, tx: d, tz: L, y: 0, vy: 0, blk: (o.busy || []).includes(k) ? { until: 99, jumped: true } : null }); });
+  if (o.hitL != null) ai.set('op', { id: 'op', team: 1, x: -1.1, z: o.hitL, y: 0.4, vy: 0 });
+  G.VM = { on: true, six: true, host: true, sg: 1, t: 1, phase: 'rally', srvTeam: o.serve ? 1 : 0, srvSeq: 1, srvBk: 1, tactics: 'roles', rot: [ids, []], team: [ids, o.hitL != null ? ['op'] : []], role: Object.fromEntries(CLS.rot.map((p, k) => [ids[k], p.role])), ai, ball: {}, touch: { team: 1, n: 2, last: null, serve: !!o.serve }, poss: [null, { attacker: 'op', stage: 2 }] };
+  G.B = o.at ? { x: -2, y: 3, z: 0, vx: 8, vy: 0, vz: 0, at: { x: o.at[0], z: o.at[1] } } : { x: -1.1, y: 3.1, z: o.hitL || 0, vx: 0, vy: 0, vz: 0 };
+  return { G, E, ids, ai };
+}
+const clsForm = (kind) => {   // 六個號位的人站哪：recv 接發球、defense 防守、attack 進攻
+  const { G, E, ids } = clsAsk(V6_BASE, { serve: kind === 'recv' }); if (kind === 'attack') G.VM.poss[0] = { setter: ids[CLS.rot.findIndex((p) => p.role === 'S')] };
+  return ids.map((id) => { const q = E.vm6Spot(0, id, kind === 'recv' ? 'serve' : kind); return [q.x, q.z]; });
+};
+const clsWalls = (L) => {   // 對方從 L 打：誰去攔、攔在哪 [[第幾個, 左右]]
+  const { E, ids, ai } = clsAsk(clsForm('defense'), { hitL: L }), th = { x: -1.1, z: L, id: 'op' };
+  return ids.map((id, k) => (k >= 1 && k <= 3 && E.vm6BlockPick(ai.get(id), th) ? [k, L + E.vmBlockLane(ai.get(id), th)] : null)).filter(Boolean);
+};
+// 防守範圍：攔直線、守斜線（使用者 12-23 給的參考圖「你參考這個」，對方 4 號位打；2 號位打＝左右相反）
+//   雙人攔網封住直線到 6 號位；前排大砲守小斜線和 3、4 號位小球；後排攔中守 4、5 號位斜線和中間；後排大砲守大斜線和後方 touch；後排舉球（舉對）守 1、2 號位小球和右側 touch
+//   電腦球員現在的補位（vmDefPlan）不一樣，所以這裡不問它；攔網派誰、攔在哪還是問它（clsWalls）
+//   a＝往攻擊那一側是正的；own：b 攔網、f 沒攔網的前排、c 斜線那邊的後排、m 後中、n 直線那邊的後排
+function clsDefend(s, n = 1) {   // n＝中間打時幾個人攔（1 或 3）；s＝1 對方從我們左邊打（對方 2 號位）、0 中間（對方 3 號位）、-1 從右邊打（對方 4 號位）
+  const L = s * 3.35, D = clsForm('defense'), out = D.map((q) => q.slice()), [r, m, l] = [0, 4, 5].sort((p, q) => D[p][1] - D[q][1]), F = [1, 2, 3].sort((p, q) => D[p][1] - D[q][1]);
+  const walls = s ? clsWalls(L) : n === 3 ? F.map((k, i) => [k, (i - 1) * 0.85]) : [[F[1], 0]], f = F.find((k) => !walls.some((w) => w[0] === k)), nr = s > 0 ? l : r, c = s > 0 ? r : l;
+  for (const [k, wl] of walls) out[k] = [0.62, wl];
+  if (!s) {   // 中間打：使用者 12-24「對面中間打只做三摳跟單摳的版本」。單摳＝中間手一個人攔，兩邊前排退下來守自己那邊的小球；三摳＝前排都去攔，小球也由兩邊後排守
+    const free = n === 3 ? [] : [F[2], F[0]], d = n === 3 ? 4.4 : 5.2; free.forEach((k, i) => { out[k] = [2.7, i ? -3.3 : 3.3]; }); out[l] = [d, 3.3]; out[r] = [d, -3.3]; out[m] = [8.0, 0];
+    return { L, s, n, walls, out, own: { b: walls.map((w) => w[0]), f: free, c: [l], m: [m], n: [r] } };
+  }
+  out[f] = [3.0, -3.7 * s]; out[c] = [5.1, -3.3 * s]; out[m] = [7.6, -1.55 * s]; out[nr] = [4.3, 3.35 * s];
+  return { L, s, walls, out, own: { b: walls.map((w) => w[0]), f: [f], c: [c], m: [m], n: [nr] } };
+}
+const clsCone = (d) => 2.3 - 0.45 * d;   // 攔網封住的範圍：從這條線到直線那邊的邊線（a 比它大）
+// 球落在 [離網 d, 往左 q] 是誰的。攔網那條線是界線（使用者 12-23：「斜線都畫出來了但是你的覆蓋範圍卻依然畫錯」）：
+//   線外＝扣得過來的斜線，前排、斜線那邊的後排、後中照球飛的方向由近到遠各守一塊；線內＝攔網封住的，直線那邊的後排撿小球和右側 touch、後中撿後方 touch
+//   兩條界線是照使用者 12-24 在圖上畫的黑線量的；後中「剛好貼到那條斜線」。有一版黃色凸進線內，使用者看過選了這一版（「用這個好了」）
+const clsGap = (Z, d, q) => (Z.s ? q * Z.s - clsCone(d) : (Z.n === 3 ? 1.35 + 0.2 * d : 0.5 + 0.07 * d) - Math.abs(q));   // 大於 0＝在攔網封住的範圍裡
+const clsZone = (Z, d, q) => {
+  const w = Math.abs(q), a = q * Z.s, x = Math.max(0, 1.05 - a), y = -0.25 - a;
+  if (!Z.s) return d > 5.9 + 0.46 * w ? 'm' : Z.n !== 3 && clsGap(Z, d, q) < 0 && d < 2.9 + 0.16 * w ? 'f' : q > 0 ? 'c' : 'n';
+  return d > 5.7 + (y > 0 ? 0.4 * y + 0.036 * y * y : -0.46 * y) ? 'm' : clsGap(Z, d, q) > 0 ? 'n' : d < 2.7 + 0.1 * x + 0.016 * x * x ? 'f' : 'c';
+};
+const clsOwner = (Z, d, q) => { const o = Z.own[clsZone(Z, d, q)]; return o[o.length > 1 && q < 0 ? 1 : 0]; };   // 這一塊是第幾個人；單摳時藍色有左右兩個人
+const CLS_ZONE = { b: '#E5484D', f: '#2F6BFF', c: '#FFB81C', m: '#1E9489', n: '#8E4EC6' };
+const clsWho = (spots, d, L) => { const { G, E, ids } = clsAsk(spots, { at: [d, L], serve: true }); return ids.indexOf(E.vm6Possession(0, G.B).passer); };   // 接發球：這個落點誰去接（0～5）
+function clsPaint(only = null) {   // 線外：誰守就塗誰的顏色；線內：紅色＝攔網封住，上面的斜紋＝漏過來的小球和 touch 由誰撿。only＝只畫一塊
+  const M = CLS.marks, N = M.mapC.width, x = M.mapC.getContext('2d'), Z = CLS.threat, I = x.createImageData(N, N), rgb = {}; for (const k in CLS_ZONE) rgb[k] = [1, 3, 5].map((i) => parseInt(CLS_ZONE[k].slice(i, i + 2), 16));
+  for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o += 4) {
+    const d = ((j + 0.5) / N) * 9, q = 4.5 - ((i + 0.5) / N) * 9, a = Z.s ? q * Z.s : Math.abs(q), k = clsZone(Z, d, q), gap = clsGap(Z, d, q), line = Math.abs(gap) < 0.07;
+    const c = gap > 0 && (!only || only === 'b') ? (!only && (d + a * 0.5 + 20) % 0.9 < 0.32 ? k : 'b') : k; if (only && only !== c && !line) continue;
+    const v = line ? [255, 244, 223] : rgb[c]; I.data[o] = v[0]; I.data[o + 1] = v[1]; I.data[o + 2] = v[2]; I.data[o + 3] = 255;
+  }
+  x.putImageData(I, 0, 0); M.map.material.map.needsUpdate = true; M.mapOn = true;
+}
+const clsNow = () => CLS.rot.map((p) => p.home);
+
+// ---- 每一課的動作
+const CLS_ACT = {
+  // 位置：對方發球 → 接 → 舉 → 打，走完一整球
+  recvBall() {
+    const sp = clsNow(), k = clsWho(sp, 6.6, 0.6), D = CLS.rot[k], S = clsRole('S'), H = clsRole('OH', true), Q = clsSet('high', [0.95, -1.0]);
+    const A = clsChain([-8.6, 1.6, 2.5], [{ p: D, at: [6.4, 0.6, 0.78], T: 1.25, how: 'bump' }, { p: S, at: [0.95, -1.0, 2.6], T: 1.35, how: 'set' }, { p: H === D ? clsRole('OPP') : H, ...Q, how: 'hit' }], [-6.2, -2.2, BALL_R], 0.5, { snd: 'serve' });
+    return ['wide', A];
+  },
+  // 防守：對面從 CLS.threat.L 打，球落在 [d, q]：這一塊是誰的就誰去接。攔網封住的範圍扣不過來：近的是吊過攔網，後場是 ONE TOUCH 往後飛
+  ball(d, q) {
+    const Z = CLS.threat, { L, s, walls } = Z, key = clsZone(Z, d, q), p = CLS.rot[clsOwner(Z, d, q)], o = clsOpp(-3.8, L * 1.1), from = [-1.2, L - 2.6 * (s || 1), 2.5], at = [-1.1, L, 3.05], shut = clsGap(Z, d, q) > 0, touch = shut && key === 'm';
+    const W = walls.slice().sort((a, b) => Math.abs(a[1] - L) - Math.abs(b[1] - L))[0], soft = shut || d < 3.5, dig = (T) => ({ p, at: [Math.max(0.9, d - 0.25), q, 0.72], T, how: 'bump' });
+    const A = clsChain(from, touch ? [{ p: o, at, T: 1.15, how: 'hit' }, { p: CLS.rot[W[0]], at: [0.1, W[1], 2.95], T: 0.09, how: 'block' }, dig(1.2)] : [{ p: o, at, T: 1.15, how: soft ? 'tip' : 'hit' }, dig(soft ? 0.95 : 0.6)], [1.0, -1.0, 2.6], 1.35, { snd: 'set', tail: 0.2 });
+    const tb = touch ? A.hits[1] : A.hits[0] + 0.05; for (const [i, wl] of walls) if (!touch || i !== W[0]) clsAlso(A, CLS.rot[i], wl, tb);
+    const g = clsW(d, q); A.cue.push([touch ? tb : A.hits[0] - 0.9, () => { CLS.marks.spot.visible = true; CLS.marks.spot.position.set(g.x, 0.05, g.z); }], [A.hits.at(-1), () => { CLS.marks.spot.visible = false; }]);
+    clsTrail(A, [touch ? 2 : 1]); return [null, A];
+  },
+  // 球路：舉球
+  set(v) {
+    const back = v === 'back', hit = { high: ['OH', true], flat: ['OH', true], quick: ['MB', true], back: ['OPP', null], pipe: ['OH', false] }[v], H = clsRole(...hit), D = v === 'pipe' ? clsRole('MB', false) : clsRole('OH', false), S = clsRole('S');
+    const A = clsChain([-5.5, 1, 2.4], [{ p: D, at: [D.home[0] - 0.4, D.home[1], 0.78], T: 0.9, how: 'bump' }, { p: S, at: [0.95, -1.0, 2.6], T: 1.25, how: back ? 'back' : 'set' }, { p: H, ...clsSet(v, [0.95, -1.0]), how: 'hit' }], [-6.4, v === 'high' || v === 'flat' ? -2 : 1.8, BALL_R], 0.5);
+    clsTrail(A, [2]); A.fly = A.hits[2] - A.hits[1]; return ['wide', A];
+  },
+  // 拉桿：同一個舉球，高低不同（v 0～1＝低到高）
+  height(v) {
+    const S = clsRole('S'), H = clsRole('OH', true), T = 0.62 + v * 1.0, A = clsChain([2.6, -0.6, 2.2], [{ p: S, at: [0.95, -1.0, 2.6], T: 0.9, how: 'set' }, { p: H, at: [1, 3.3, 2.95], T, how: 'hit', from: [3.7, 3.7] }], [-6.4, -2, BALL_R], 0.5);
+    clsTrail(A, [1]); A.fly = A.hits[1] - A.hits[0]; return ['wide', A];
+  },
+  // 球路：扣球。對面一個人攔住中間
+  hit(v) {
+    const S = clsRole('S'), H = clsRole('OH', true), o = clsOpp(-0.9, 2.6), E = { line: [-7.6, 3.9, BALL_R], cross: [-6.4, -3.3, BALL_R], tip: [-2.6, 1.6, BALL_R] }[v];
+    const A = clsChain([2.6, -0.6, 2.2], [{ p: S, at: [0.95, -1.0, 2.6], T: 0.9, how: 'set' }, { p: H, ...clsSet('high', [0.95, -1.0]), how: v === 'tip' ? 'tip' : 'hit' }], E, v === 'tip' ? 1.05 : 0.5);
+    clsJoin(A, o, { path: [[0, o.at.clone()], [0.5, clsW(-0.62, 2.75)], [A.end, clsW(-0.62, 2.75)]], face: [[0, clsNet() + Math.PI]], jump: [A.t3 - 0.26, A.t3 + 0.46, 0.72], poses: [[0, 'blockReady'], [A.t3 - 0.24, 'block'], [A.t3 + 0.5, 'blockReady']] });
+    A.opp = true; clsTrail(A, [2]); return ['path', A];
+  },
+  // 球路：發球。飄球不轉會晃；跳發轉得快、掉得快
+  serve(v) {
+    const A = clsServe(CLS.rot[0]), s = A.segs[A.segs.length - 1], ts = VB.ts || 1;
+    if (v === 'float') { s.wob = 0.42; clsTrail(A, [A.segs.length - 1]); return ['behind', A]; }
+    const p = CLS.rot[0], far = p.at.distanceTo(clsW(11.6, -2.2)), t = 0.3 + far / 2.8 + 0.5, h0 = clsW(11.1, -2.2, 1.6), C = clsW(9.1, -2.2, 3.0), B = { segs: [], snd: [], plan: new Map(), cue: [] }, X = { plan: new Map() };
+    clsHold(B, 0, t, h0); B.held = [p, t]; const tc = clsArc(B, t, h0, C, 1.25), te = clsArc(B, tc, C, clsW(-7.2, 1.4, BALL_R), 0.86, 'spike'); B.segs[2].spin = 26;
+    clsPlanHit(X, p, tc, C, clsW(11.6, -2.2)); const q = X.plan.get(p); q.path = [[0, p.at.clone()], [0.3 + far / 2.8, clsW(11.6, -2.2)], [tc - 1.1, clsW(11.6, -2.2)]].concat(q.path.slice(3)); q.poses = [[0, 'hold'], [t - 0.1, 'jsToss'], [t + 0.25, 'jsWatch']].concat(q.poses.slice(1)); q.face = [[0, clsYaw(p.at, clsW(11.6, -2.2))], [0.1 + far / 2.8, clsNet()]];
+    B.plan.set(p, q); B.t3 = tc; B.dur = te + 0.6; clsTrail(B, [2]); return ['behind', B];
+  },
+  // 規則：最多三下
+  three(n) {
+    const D = CLS.rot[5], S = clsRole('S'), H = clsRole('OH', true), F = CLS.rot[4];
+    if (n === 3) return ['wide', clsChain([-5.5, 1, 2.4], [{ p: D, at: [7.0, 0, 0.78], T: 1.0, how: 'bump' }, { p: S, at: [0.95, -1.0, 2.6], T: 1.3, how: 'set' }, { p: H, ...clsSet('high', [0.95, -1.0]), how: 'hit' }], [-6.4, -2, BALL_R], 0.5)];
+    return ['wide', clsChain([-5.5, 1, 2.4], [{ p: D, at: [7.0, 0, 0.78], T: 1.0, how: 'bump' }, { p: S, at: [2.4, -1.2, 2.3], T: 1.2, how: 'set' }, { p: H, at: [3.2, 2.4, 0.8], T: 1.1, how: 'bump' }, { p: F, at: [5.6, 2.4, 0.8], T: 1.1, how: 'bump' }], [2.6, 0.4, BALL_R], 1.2)];
+  },
+  // 規則：不能連碰；攔網碰到不算
+  twice() { const D = CLS.rot[5]; return ['digM', clsChain([-5.5, 1, 2.4], [{ p: D, at: [7.0, 0, 0.78], T: 1.0, how: 'bump' }, { p: D, at: [6.2, 0.5, 0.8], T: 1.15, how: 'bump' }], [3.4, 0, BALL_R], 1.15)]; },
+  blockTwice() {
+    const B = CLS.rot[2], o = clsOpp(-3.8, 0);
+    return ['net', clsChain([-1.1, -2.6, 2.4], [{ p: o, at: [-0.95, 0, 3.1], T: 1.15, how: 'hit' }, { p: B, at: [0.1, 0, 2.95], T: 0.09, how: 'block' }, { p: B, at: [1.7, 0.2, 0.75], T: 1.0, how: 'bump' }], [1.2, -1.2, 2.5], 1.2)];
+  },
+  // 規則：球落在對面 [d, L]，界內還是出界
+  land(d, L) {
+    const S = clsRole('S'), H = clsRole('OH', true), A = clsChain([2.6, -0.6, 2.2], [{ p: S, at: [0.95, -1.0, 2.6], T: 0.8, how: 'set' }, { p: H, ...clsSet('high', [0.95, -1.0]), how: d > -4.5 ? 'tip' : 'hit' }], [d, L, BALL_R], d > -4.5 ? 0.95 : 0.55, { tail: 1.6 });
+    const at = clsW(d, L); clsHold(A, A.end, A.dur, clsW(d, L, BALL_R)); A.cue.push([A.end, () => { CLS.marks.spot.visible = true; CLS.marks.spot.position.set(at.x, 0.05, at.z); }]); clsTrail(A, [2]);
+    A.inside = judgeLanding(d, L, 1, 0, BALL_R).inside; return ['far', A];
+  },
+  // 規則：後排（6 號位）的人攔網、線前起跳、線後起跳
+  backBlock() {
+    const B = CLS.rot[5], o = clsOpp(-3.8, 0), A = clsChain([-1.1, -2.6, 2.4], [{ p: o, at: [-0.95, 0, 3.1], T: 1.35, how: 'hit' }, { p: B, at: [0.1, 0, 2.95], T: 0.09, how: 'block' }], [-2.4, 0.5, BALL_R], 0.55);
+    clsGo(A, CLS.rot[2], [2.6, 1.7]); return ['net', A];
+  },
+  backHit(ok) {
+    const B = CLS.rot[5], S = clsRole('S'), d = ok ? 2.75 : 1.4, A = clsChain([2.6, -1.6, 2.2], [{ p: S, at: [0.95, -1.4, 2.6], T: 0.9, how: 'set' }, { p: B, at: [d, 0, 3.05], T: 1.2, how: 'hit', from: [ok ? 6.4 : 5.0, 0.2] }], [-6.2, 1.4, BALL_R], 0.55);
+    clsGo(A, CLS.rot[2], [2.4, 1.9]); return ['line', A];
+  },
+};
+// 舉球點和飛多久：直接用比賽的 vbSpot（跟自己舉球同一組數字）
+function clsSet(v, [d, L]) { const q = { high: [1, null], flat: [1, 'flat'], quick: [2, null], back: [3, null], pipe: [4, 'line3'] }[v], s = vbSpot({ lx: CLS.sg }, q[0], d * CLS.sg, L * CLS.sg, q[1]), at = [s.lx * CLS.sg, s.lz * CLS.sg, s.y]; return { at, T: s.T, from: v === 'pipe' ? [6.8, 0.3] : [v === 'quick' ? 3.2 : 3.8, at[1] ? at[1] * 1.12 : 0.7] }; }
+
+Object.assign(globalThis.VBClassStage, {
+  form(kind, now) { CLS.mode = clsForm(kind); clsHome(now); },
+  place(list, now) { CLS.mode = list; clsHome(now); },   // 指定六個號位的人站哪
+  // 播一段：name＝CLS_ACT 的名字；cue＝第幾下碰到球時叫；回傳這段的資料（who 誰接、fly 飛幾秒、inside 界內）
+  play(name, args = [], { done, touch, cam, lead } = {}) {
+    clsEnd(); CLS.marks.spot.visible = false; clsTrail(null); const [shot, A] = CLS_ACT[name](...args); if (cam !== null && (cam || shot)) clsShot(cam || shot); if (lead) clsTags(lead);
+    if (touch) A.hits.forEach((t, i) => A.cue.push([t, () => touch(i + 1)])); if (A.cue) A.cue.sort((a, b) => a[0] - b[0]); clsPlay(A, done); return { who: A.who, fly: A.fly, inside: A.inside, dur: A.dur };
+  },
+  wipe() { clsEnd(); clsTrail(null); clsTags(); const M = CLS.marks; M.spot.visible = false; M.mapOn = false; M.ring.forEach((m) => { m.visible = false; }); },
+  rings(ks, color = '#E5484D') { CLS.P.forEach((p, i) => { const m = CLS.marks.ring[i]; m.visible = ks.includes(CLS.rot.indexOf(p) + 1); m.material.color.set(color); }); },
+  paint(key) { clsPaint(key || null); return key ? CLS.threat.own[key].map((k) => k + 1) : []; },   // 只塗一塊時回傳是幾號的人
+  unpaint() { CLS.marks.mapOn = false; },
+  // 對面從左 1、中 0（n＝1 單摳、3 三摳）、右 -1 打：前排去攔、其他人站到自己那一塊
+  threat(side, now, n) { clsEnd(); CLS.threat = clsDefend(side, n); CLS.mode = CLS.threat.out; clsHome(!!now); },
+  demo: (n) => { const { s, n: w } = CLS.threat; return (s ? { cross: [5.3, -2.7 * s], small: [2.3, -2.7 * s], tip: [3.6, 2.6 * s], touch: [8.2, -0.5 * s] } : w === 3 ? { cross: [5.0, 3.7], tip: [3.2, -1.2], touch: [8.3, 1.4] } : { cross: [5.6, 2.8], small: [2.2, -2.9], tip: [3.4, -0.5], touch: [8.3, 0.6] })[n]; },   // 四種示範球落在哪
+  zone: (d, q) => clsZone(CLS.threat, d, q),
+  shut: (d, q) => clsGap(CLS.threat, d, q) > 0,
+  who: (d, q) => { const Z = CLS.threat; return CLS.rot[clsOwner(Z, d, q)].role; },
+  role: (n) => CLS.rot[n - 1].role,
+  at(d, L) { const M = CLS.marks; M.spot.visible = d != null; if (d != null) { const p = clsW(d, L); M.spot.position.set(p.x, 0.05, p.z); } },
+  blow() { sfx('whistle', 0.8); },
+  // 點到地上哪裡：[離網, 往左]，對面是負的；點到場外太遠＝null
+  spotAt(x, y) {
+    const r = renderer.domElement.getBoundingClientRect(), R = new THREE.Raycaster(); R.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
+    const p = R.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3()); if (!p) return null;
+    const [lx, lz] = toLocalOf(CLS.c, p.x, p.z), d = lx * CLS.sg, L = lz * CLS.sg; return Math.abs(d) < 11 && Math.abs(L) < 6.2 ? [d, L] : null;
+  },
+});
 // ---------------------------------------------------------------- 局間休息（12-21）
 // 使用者「局與局之間停 30 秒，畫面中間倒數。這段時間可以打字，也可以重選自己隊上的位置。兩隊都按「準備好了」就提早開始」
 //   多局的比賽（三戰兩勝、五戰三勝）一局打完：主機（伺服器或開房的人）先不換局，停 BRK_SEC 秒；
@@ -27186,7 +27683,7 @@ function drawFrame(force) {
   const cp = camera.position;
   const { H } = state.building;
   walls.forEach((wl, i) => { if (window.__rkOn) { const [nx, nz] = wl.userData.normal, [wx, wz] = wl.userData.center; wl.visible = (cp.x - wx) * nx + (cp.z - wz) * nz < 0.2; } else wl.visible = walk.on || (typeof wallVisible === 'function' ? wallVisible(wl, i, cp) : true); });
-  if (roof) roof.visible = (walk.on && !RP.on) || cp.y < H + 0.5;
+  if (roof) roof.visible = (walk.on && !RP.on && !CLS.on) || cp.y < H + 0.5;
   for (const r of zoneRoofs) r.visible = walk.on && !RP.on;
   buildingGroup.matrixWorldAutoUpdate = buildingGroup.visible; zonesGroup.matrixWorldAutoUpdate = zonesGroup.visible;   /* 12-17「盡量減少運算」：體育館、沙灘把練球室整棟藏起來（約 700 個零件），藏著的不用每格重算位置；變回看得到就照常算 */
   if (ceilingGroup && RP.on) ceilingGroup.visible = cp.y < H + 0.5;
@@ -27197,7 +27694,8 @@ function drawFrame(force) {
   vbTrailStep(dt);   /* 球的軌跡光帶 */
   moveFxStep(dt);   /* 每個動作自己的特效（07-z-move-fx.js） */
   if (walk.on && !held) { vmWireTick(); vm2Home(); }   /* 2 對 2 每球開始回到自己的位置 */
-  const tp = walk.on && tpBegin(dt);
+  const tp = walk.on && !CLS.on && tpBegin(dt);
+  if (CLS.on) { if (TP.av) TP.av.g.visible = TP.ball.visible = false; hands.visible = false; clsFrame(dt); }   /* 12-23 排球小教室：自己的鏡頭（13-z-classroom.js） */
   if (walk.on) { fpHitStep(dt); vbChgPlace(); xhairPlace(); if (hands.visible) { fpArmLook(); fpRealArms(); } }   /* 第一人稱的手照自己的角色（只在畫面端做，伺服器不需要） */
   batchSync();   /* 場館零件合併（03-z） */
   hideOccluders(window.__rkOn && RK.P[RK.my] && RK.P[RK.my].av ? RK.P[RK.my].av.g.position : tp && TP.av ? TP.av.g.position : null);

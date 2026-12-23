@@ -354,9 +354,14 @@ Esc 取消 | Esc to cancel | Escで中止
 找不到球場，請重新整理 | No court found. Please refresh | コートが見つかりません。更新してください
 ## 練習選單、挑戰模式
 自由練習 | Free practice | 自由練習
-攻擊球路、接發球、發球 | Attacks, serve receive, serving | スパイク、サーブレシーブ、サーブ
+攻擊、舉球、接發球、發球 | Attack, set, receive, serve | スパイク、トス、レシーブ、サーブ
 自己玩 | Free play | 自由に遊ぶ
 攻擊球路 | Attack sets | スパイク練習
+跑動舉球 | Setting | トス練習
+舉到 3 號位 | Set to middle | センターへトス
+舉到 後排 5 號位 | Set to back left | バックレフトへトス
+舉到 後排 6 號位 | Set to back middle | バックセンターへトス
+舉到 後排 1 號位 | Set to back right | バックライトへトス
 接發球 | Serve receive | サーブレシーブ
 飄球 | Float | フローター
 跳飄 | Jump float | ジャンプフローター

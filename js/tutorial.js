@@ -79,7 +79,7 @@
     const drillHints = { atk: '舉球員會舉各種球，扣倒越多寶特瓶越好。', block: '對面輪流扣球，攔死越多越好。', set: '把電腦傳來的球舉進 4 號位的籃框。', defense: '對面輪流扣球，接起來越多越好。' };
     const sets = { '1-high': '1｜左前高球', '1-flat': '1｜左前平球', '2-quick': '2｜中間快攻', '2-high3': '2｜3 號位高球', '3-high': '3｜右前高球', '3-flat': '3｜右前平球', '4-high': '4｜後排中間', '5-high': '5｜後排右側', '6-high': '6｜後排左側' };
     // 12-23 使用者「放進自由練習裡面有練習接發、練習發球、不同攻擊球路這些」：自由練習先選要練什麼，電腦一直餵；自己玩＝原本的自由練習
-    const FREE = { self: ['自己玩', 'set'], atk: ['攻擊球路', 'atk'], srecv: ['接發球', 'def'], serve: ['發球', 'free'] };
+    const FREE = { self: ['自己玩', 'drill'], atk: ['攻擊球路', 'atk'], fset: ['跑動舉球', 'set'], srecv: ['接發球', 'def'], serve: ['發球', 'free'] };
     const SRVS = { mix: '隨機', std: '一般', float: '飄球', jfloat: '跳飄', jump: '跳發' };
     let freeK = 'self', srvK = 'mix', srvZone = 0, freeRun = false;
     let recvFirst = '', drill = 'atk', setType = '1-high', interval = 5, menuMarkup = '';
@@ -132,9 +132,9 @@
     function freeTick() {
       const info = coach.drillInfo?.(); if (!info || !hud) return;
       const key = ['f', freeK, info.n, info.ok, info.note, info.paused, touch()].join('|'); if (key === hudKey) return; hudKey = key;
-      const sub = freeK === 'atk' ? sets[setType].split('｜')[1] : freeK === 'srecv' ? SRVS[srvK] : srvZone ? srvZone + ' 號位' : '不指定';
+      const sub = freeK === 'atk' ? sets[setType].split('｜')[1] : freeK === 'fset' ? '' : freeK === 'srecv' ? SRVS[srvK] : srvZone ? srvZone + ' 號位' : '不指定';
       hud.hidden = false; hud.classList.toggle('paused', !!info.paused); hud.classList.remove('hurry');
-      hud.innerHTML = `<div class="pt-ch-bar"><span class="pt-ch-k">${T(FREE[freeK][0])}<small>${T(sub)}</small></span><strong class="pt-ch-s">${info.ok}<small>／${info.n}</small></strong></div>`
+      hud.innerHTML = `<div class="pt-ch-bar"><span class="pt-ch-k">${T(FREE[freeK][0])}${sub && `<small>${T(sub)}</small>`}</span><strong class="pt-ch-s">${info.ok}<small>／${info.n}</small></strong></div>`
         + (info.note ? `<div class="pt-ch-n">${T(info.note)}</div>` : '')
         + (info.paused ? `<div class="pt-ch-big">${T('點畫面繼續')}</div>` : '')
         + (info.paused || touch() ? `<button type="button" class="pt-ch-quit" data-action="freeMenu">${T('換練習')}</button>` : '');
@@ -237,6 +237,7 @@
         paint('free', back('open', '練習模式') + ptHead('FREE', '自由練習')
           + '<div class="pt-drills">' + Object.entries(FREE).map(([id, [label, img]]) => `<button type="button" class="pt-drill" data-free="${id}" aria-pressed="${id === freeK}" style="${pic(img)}"><span class="pt-pic"></span><b>${label}</b></button>`).join('') + '</div>'
           + '<div class="pt-opts">' + (freeK === 'atk' ? row('電腦舉球', opts(Object.entries(sets).map(([id, t]) => { const [n, name] = t.split('｜'); return [id, name, n]; }), setType, 'set')) + gap
+            : freeK === 'fset' ? gap
             : freeK === 'srecv' ? row('對面發球', opts(Object.entries(SRVS), srvK, 'srv')) + gap
             : freeK === 'serve' ? row('發到', opts([[0, '不指定'], ...[1, 2, 3, 4, 5, 6].map(n => [n, n + ' 號位'])], srvZone, 'zone')) : '') + '</div>'
           + '<div class="pt-foot"><button type="button" class="pt-go" data-action="beginFree">開始練習</button></div>');
@@ -277,8 +278,9 @@
         paint('menu', back('exit', '回大廳') + ptHead('PRACTICE', '練習模式')
           + '<div class="pt-cards">'
           + card('lessons', 'clay', 'tut', '新手教學', '六段基本操作', `<em class="pt-badge">${doneCount}/${sections.length}</em>`)
-          + card('freeMenu', 'teal', 'free', '自由練習', '攻擊球路、接發球、發球')
+          + card('freeMenu', 'teal', 'free', '自由練習', '攻擊、舉球、接發球、發球')
           + card('setup', 'blue', 'drill', '挑戰模式', '一分鐘挑戰・排行榜')
+          + (root.VBClassStage ? card('classroom', 'sun', 'class', '排球小教室', '輪轉、位置、防守、球路、規則') : '')   // 12-23 使用者「做一個排球小教室」：場景在 13-z-classroom.js、畫面在 js/classroom.js
           + '</div>');
         return;
       }
@@ -479,8 +481,9 @@
         .pt-clay { --tone: #D8583A; } .pt-teal { --tone: #1E9489; } .pt-blue { --tone: #2D55D0; }
         .pt-pic { position: absolute; inset: 0; background: var(--pic) center / cover no-repeat; transition: transform .25s; }
         .pt-card:hover .pt-pic, .pt-drill:hover .pt-pic { transform: scale(1.05); }
-        .pt-cards { display: flex; gap: 18px; }
-        .pt-card { flex: 0 0 300px; height: min(46vh, 400px); clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
+        .pt-cards { display: flex; gap: 18px; width: 100%; }
+        .pt-card.pt-sun { --bg: rgba(255,184,28,.82); --tone: #FFB81C; }
+        .pt-card { flex: 0 1 300px; min-width: 0; height: min(46vh, 400px); clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
         .pt-clay { --bg: linear-gradient(160deg, #E36C48, #B4402A); }
         .pt-teal { --bg: linear-gradient(160deg, #27A89A, #12695F); }
         .pt-blue { --bg: linear-gradient(160deg, #2D55D0, #152C80); }
@@ -723,11 +726,17 @@
       const beginFree = () => {
         if (freeK === 'self') { quit(); return; }
         coach.stop?.();
-        if (!coach.startDrill(freeK, freeK === 'atk' ? setType : freeK === 'srecv' ? '0-' + srvK : srvZone + '-serve', freeK === 'serve' ? 3 : interval)) return;
+        if (!coach.startDrill(freeK, freeK === 'atk' ? setType : freeK === 'fset' ? '0-fset' : freeK === 'srecv' ? '0-' + srvK : srvZone + '-serve', freeK === 'serve' ? 3 : interval)) return;
         freeRun = true; phase = 'drill'; hudKey = ''; render();
       };
       const lessons = () => { phase = 'lessons'; render(); };
-      const actions = { open, lessons, setup, beginDrill, freeMenu, beginFree, stop: quit, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true), cue: () => { const [ic,t]=cueOf(); showCue(t,ic,3200); if(phase==='running')coach.demo?.(section.id, step); } };
+      const classroom = () => {   // 點了才下載；上完回到這個選單
+        const go = () => root.VBClassroom?.open(open);
+        if (root.VBClassroom) { go(); return; }
+        if (classroom.busy) return; classroom.busy = true;
+        const s = document.createElement('script'); s.src = 'js/classroom.js'; s.onload = () => { classroom.busy = false; go(); }; s.onerror = () => { classroom.busy = false; s.remove(); }; document.head.append(s);
+      };
+      const actions = { open, classroom, lessons, setup, beginDrill, stop: quit, freeMenu, beginFree, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true), cue: () => { const [ic,t]=cueOf(); showCue(t,ic,3200); if(phase==='running')coach.demo?.(section.id, step); } };
       const click = event => {
         event.stopPropagation();
         const b = event.target.closest('button');
