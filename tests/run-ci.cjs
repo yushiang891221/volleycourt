@@ -41,6 +41,7 @@ const LIST = [
   'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-heartbeat-3min', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-nickname-emoji-db',
   'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db',
   'verify-crash-mark', 'verify-loading-gl',   // 12-23 手機當掉：疑似閃退只在真的閃退時記、載入畫面畫完就還 3D
+  'verify-log-country',   // 12-23 比賽順暢度記兩碼國家、各國延遲查詢
   'verify-touch-late',   // 12-22 手機按鍵晚到多記：哪顆鍵、貼邊、遊戲閒忙、另一指、主畫面
   'verify-touch-hold',   // 12-23 手機卡鍵：手指沒離開不能中斷、離開一定要停；重播和倒地先按住要接上（無畫面 Chrome 真觸控）
   'verify-match-detail-db', 'verify-match-board',   // 12-22 詳細對戰紀錄（supabase/072＋壓縮格式）

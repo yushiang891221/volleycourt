@@ -3,12 +3,15 @@
 //   存進 Supabase（supabase/043_error_log.sql 的 log_errors）；新錯誤、修好又復發、突然變多 → 寄信到 FEEDBACK_TO（每天最多 6 封）
 //   台北伺服器要帶 X-Log-Key＝sha256("errlog:" + SUPABASE_SERVICE_ROLE_KEY)（不用另外設金鑰，金鑰本身也不會被送出去）
 //   不存帳號、Email；who＝玩家裝置自己產生的隨機代號（只用來數幾個人遇到）
+//   12-23 使用者「加上國家」：只有「比賽順暢度」多記 ctx.cc＝兩碼國家（TW、JP…，Cloudflare 判斷的），看哪一國延遲高；IP、城市都不存
 import { SUPABASE_URL } from '../../js/auth-config.js';
 import { sha256, fingerprint } from '../../server/shared/err-fp.mjs';
 
 const KINDS = new Set(['js', 'promise', 'res', 'load', 'net', 'game', 'gl', 'server', 'crash']);
 const OK_HOST = /(^|\.)playone\.fyi$|(^|\.)volleycourt-static\.pages\.dev$|^volleycourts\.vercel\.app$/;
 const done = (status = 204) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
+const CTX_MAX = 3000, PERF = '比賽順暢度';
+const country = (request) => { const c = request.cf?.country || request.headers.get('cf-ipcountry') || ''; return /^[A-Z]{2}$/.test(c) && c !== 'XX' ? c : ''; };   // XX＝不明、T1＝Tor 都留空
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
 export async function onRequest({ request, env }) {
@@ -32,7 +35,11 @@ export async function onRequest({ request, env }) {
     if (!server && (it.kind === 'server' || it.kind === 'crash')) continue;
     const msg = str(it.msg, 500), stack = str(it.stack, 2000);
     let ctx = it.ctx && typeof it.ctx === 'object' && !Array.isArray(it.ctx) ? it.ctx : null;
-    if (ctx && JSON.stringify(ctx).length > 3000) ctx = null;
+    if (ctx && it.kind === 'game' && msg === PERF) {   // 玩家端自己填的 cc 一律不採用；台北送來的不加（會變成主機所在地）
+      const { cc: _, ...rest } = ctx, cc = server ? '' : country(request), more = { ...rest, cc };
+      ctx = cc && JSON.stringify(more).length <= CTX_MAX ? more : rest;   // 加了會超過上限就不加，免得整份補充資料被清空
+    }
+    if (ctx && JSON.stringify(ctx).length > CTX_MAX) ctx = null;
     rows.push({ fp: await fingerprint(src, it.kind, msg, stack), src, kind: it.kind, msg, stack, ver, dev, env: site, page: str(it.page, 60), who, n: Math.min(Math.max(it.n | 0, 1), 1000), ctx });
   }
   if (!rows.length) return done();
