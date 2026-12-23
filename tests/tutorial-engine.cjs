@@ -67,6 +67,7 @@ class Vector {
   lengthSq() { return this.length() ** 2; }
   distanceTo(p) { return Math.hypot(this.x - p.x, this.y - p.y, this.z - p.z); }
   setLength(n) { return this.multiplyScalar(n / (this.length() || 1)); }
+  setY(y) { this.y = y; return this; }
   clampLength(lo, hi) { const n = this.length(); return n ? this.multiplyScalar(Math.max(lo, Math.min(hi, n)) / n) : this; }
   project() { return this.set(0, 0, 0); }   /* 投影到畫面只拿來畫教學箭頭（畫面效果）：一律當成在正中間 */
   lerp(p, n) { return this.lerpVectors(this.clone(), p, n); }

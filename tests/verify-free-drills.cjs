@@ -7,6 +7,7 @@ function free(rot = 37, side = 1) {
   const f = engine(), c = f.c; c.state.items[0].rot = rot;
   vm.runInContext('this.AI_TOSS_T=[0.95,1.05];this.AI_TOSS_REL=0.28;', c); vm.runInContext(source('serveVel'), c);
   c.AVP.spikeHit = c.AVP.ready = {};
+  c.window.VBTutorial = { active: true, emit() {} };   // 練習進行中：擊球事件才會傳給教練
   [c.walk.x, c.walk.z] = c.toWorldOf(c.state.items[0], side * 5, 0); return f;
 }
 const loc = (c, p) => c.toLocalOf(c.coach.court, p[0], p[1]);
