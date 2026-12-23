@@ -351,7 +351,8 @@ function watchPerf(dt) {
   if (document.hidden || dt <= 0) return;
   dt = Math.min(dt, 0.25);   /* 切分頁回來、斷點這種超長的一格不要整個算進去 */
   if (gameFast) {
-    if (typeof phoneCalm === 'function' && phoneCalm()) return;   /* 12-21 死球等發球本來就每秒 30 張，不算進「變慢」 */
+    if (typeof phoneCalm === 'function' && phoneCalm()) return;   /* 暫停、結算、選單本來就每秒 30 張，不算進「變慢」 */
+    if (dt > 0.05 && VM.on && VM.phase !== 'rally') return;   /* 12-23 死球、等發球改回 60 張後要算進流暢度；但遊戲會趁這時載重播角色（rpPoolWarm），偶爾頓一格不是手機變慢，不能因此降畫質 */
     /* 最低那一階也要繼續看：沒用就退回、順了就升回（12-17 以前到最低就不看了） */
     if (performance.now() < (perf.skipUntil || 0)) return;
     perf.n++; perf.sum += dt; if (dt > 0.05) perf.hitch = (perf.hitch || 0) + 1;
