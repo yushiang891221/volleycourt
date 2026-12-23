@@ -443,6 +443,7 @@ const HANDS = {
   fpopen: { fs: [0.07, 0.01, -0.05, -0.12], fc: [[-0.16, 0.08, 0.06], [-0.2, 0.1, 0.07], [-0.17, 0.12, 0.08], [-0.12, 0.14, 0.1]], thumb: [0.0, 0.08], tspread: 0.0 },
   relax: { curl: [0.34, 0.42, 0.28], spread: 0.02, thumb: [0.15, 0.2], tspread: 0.1 },
   hi5: { flat: [0.1, 0.02, -0.06, -0.15] },   // 擊掌（12-14 使用者「手指不能彎不然會穿模」）：五根手指都打直、跟手掌同一個平面；數字＝每根往旁邊張開多少
+  fist: { curl: [1.45, 1.65, 1.0], spread: -0.04, thumb: [0.55, 0.7], tspread: -0.5 },   // 握緊的拳頭（12-23 揮拳）
   grip: { curl: [1.25, 1.35, 0.8], spread: -0.04, thumb: [0.3, 0.3], tspread: 0 },   // 握拳握住東西（道具模式的平底鍋柄）
 };
 const FINGER_BONES = s => [...FINGERS.flatMap(f => [1, 2, 3].map(i => `${f}_0${i}_${s}`)), ...[1, 2, 3].map(i => `thumb_0${i}_${s}`)];
@@ -1652,6 +1653,7 @@ function ikLeg(B, s, target, pole) {
   aimBone(B, 'thigh_' + s, 'calf_' + s, knee.sub(S));
   aimBone(B, 'calf_' + s, 'foot_' + s, S.clone().addScaledVector(d, Ld).sub(wpos(ca)));
 }
+const RECV_OPEN = 0.34;   // 平台斜到底時骨盆和腳轉開多少（弧度，約 19 度＝兩腳前後差十幾公分）；正＝往人物左邊開（右腳在前）
 function footStep(av, R, dt, gs) {
   const B = R.B, ds = R.ds || 1, root = R.root;
   const st = R.step || (R.step = { ph: 0, v: new THREE.Vector3(), W: 0, mov: false, last: null, drop: 0, fwd: 1, idleT: 9, f: [{}, {}] });
@@ -1673,6 +1675,8 @@ function footStep(av, R, dt, gs) {
   if (v0 > 0.5) { const b = wrapA(Math.atan2(st.v.x, st.v.z) - yawB), ab = Math.abs(b), sb = Math.sign(b), H2 = Math.PI / 2;
     aT = ab <= MXT ? b : ab >= Math.PI - MXT ? sb * (ab - Math.PI) : ab <= H2 ? sb * MXT * (H2 - ab) / (H2 - MXT) : -sb * MXT * (ab - H2) / (H2 - MXT);
     aT *= Math.min(1, (v0 - 0.5) / 0.7); }
+  // 12-23 使用者「平台斜的時候前後腳，微微的前後」「身體朝接向的方向打開」：站著接球、平台斜（av._stg −1～1，07-net.js avRecvPose）→ 骨盆和兩腳一起微微轉開，球要去的那側打開、那邊的反側腳自然在前
+  const stg = (av._stg || 0) * Math.max(0, Math.min(1, 1 - (v0 - 0.3) / 0.6)); aT += RECV_OPEN * stg;
   st.gy = (st.gy || 0) + (aT - (st.gy || 0)) * Math.min(1, dt * (st.mov && (st.mt || 0) < 0.4 ? 25 : 12));   // 起步第一步就轉好（12-08：照平常速度要 7 格，這段時間第一步擺很慢、另一腳被拖到身體後面 57 cm）
   const yaw = yawB + st.gy, F = V(Math.sin(yaw), 0, Math.cos(yaw)), side = V(-F.z, 0, F.x);
   const H = STEP_FT.map((s) => wpos(B['foot_' + s])), hips = STEP_FT.map((s) => wpos(B['thigh_' + s]));   // H＝姿勢本來的腳（站位）
@@ -1736,8 +1740,8 @@ function footStep(av, R, dt, gs) {
     if (fwdK > 0.3 && Math.abs(aT - st.gy) < 0.15) for (const f of st.f) if (f.sw && st.mt < 1.5) { const T2 = Math.max(0.12, Tc - Ts); if (f.sw.T > T2 + 1e-3) { const u = Math.min(1, f.sw.t / f.sw.T), Tn = f.sw.T + (T2 - f.sw.T) * Math.min(1, dt * 10); f.sw.T = Tn; f.sw.t = u * Tn; f.sw.rs = true; } }   // 往前起步加速：空中那腳跟著越來越快的節奏提早落地（進度不變；側併步不用，會打亂兩腳的先後）
   } else { st.mt = 0; if (!st.f.some((f) => f.sw)) {   // 站著：腳離站位太遠（約 15 cm）或轉超過約 35 度就踏一步；剛踏完一步 0.6 秒內門檻減半（另一腳跟著收）
     st.idleT += dt; let j0 = -1, worst = st.idleT < 0.6 ? 0.45 : 1;
-    for (const [j, f] of st.f.entries()) { const s = Math.max(drift(j) / (0.15 * ds), Math.abs(wrapA(yaw - f.yaw)) / 0.6); if (s > worst) { worst = s; j0 = j; } }
-    if (j0 >= 0) lift(st.f[j0], 0.24, 0.05 * ds);
+    for (const [j, f] of st.f.entries()) { const s = Math.max(drift(j) / ((av._stgOn ? 0.045 : 0.15) * ds), Math.abs(wrapA(yaw - f.yaw)) / (av._stgOn ? 0.2 : 0.6)); if (s > worst) { worst = s; j0 = j; } }
+    if (j0 >= 0) lift(st.f[j0], av._stgOn ? 0.16 : 0.24, (av._stgOn ? 0.025 : 0.05) * ds);
   } }
   for (const [j, f] of st.f.entries()) if (!f.sw && !st.f[1 - j].sw && drift(j) > travel * 0.5 + 0.3 * ds) { lift(f, Math.min(0.3, 0.18 + (0.2 * drift(j)) / ds), liftH); st.nf = (st.nf || 0) + 1; }   // 卡住（被撞開、速度突然變大）：馬上跨一步（nf＝次數，量測用）
   // 移動中踩著的腳已經搆不到（上一格腿伸到底還差 1 cm 以上＝腳被拖著，突然起跑、加速）：另一腳踩著就馬上跨（節奏從這腳重新算）；另一腳在空中就讓它快點落地（進度 u 不變、最少再 0.07 秒）
@@ -2112,10 +2116,10 @@ function driveReal0(av, dt) {
   actStep(av, R, dt, (na) => { root.updateMatrixWorld(true); return lowest(R, ds, na); }, (w, D, fy, bf, F0, sgn) => diveBump(R, root, w, D, av, fy, bf, F0, sgn));   // 撲救改用真人動捕（12-09）
   tossOnBall(av, R, dt, ds);
   hi5OnHand(av, R, ds);
-  bonkOnHand(av, R, ds);   // 12-16 巴隊友頭（07-z-bonk.js）
+  bonkOnHand(av, R, ds);   // 12-23 揮隊友一拳（07-z-bonk.js；12-16 原本是巴頭）
   spikeOnBall(av, R, dt, ds, gs, jy);   // 貼地、網子推開之後才伸手（之前伸好手，貼地把人往下移，手就離開球）
-  bumpOnBall(av, R, dt);
-  bonkedHead(av, R);   // 12-16 被巴頭：頭往下點
+  recvCenter(av, R); bumpOnBall(av, R, dt);
+  bonkedHead(av, R);   // 被打到：頭甩過去、身體歪一下
   if (OBST) netPush(R, g, ds);   // 12-15：伸手、撲救、墊球把人帶回網子的話再推一次（推的是整個人，手還在網子上緣以上的不算）
   halfHips(B);
   // 6. 衣服下擺、項鍊的慣性
@@ -2187,24 +2191,77 @@ function hi5OnHand(av, R, ds) {
     const fq = R.T.hands.hi5[sd]; FINGER_BONES(sd).forEach((m, j) => B[m].quaternion.slerp(fq[j], H.w)); ha.updateMatrixWorld(true);   // 手指打直
   }
 }
-// 12-16 使用者「死球的時候可以巴隊友頭」（07-z-bonk.js）：av._bonk＝{ w, p 頭頂那一點, f 手指朝哪, n 掌心朝哪, side }：那隻手掌心朝下拍在 p，手肘往外；只動畫面
+// 12-23 使用者「把巴頭改成揮他一拳，被打到的動畫做得生動一點」（07-z-bonk.js）。都只動畫面
+//   整個人往 mv 挪（腳釘在原地，step＝哪隻腳跟著跨出去、抬多高）；yaw＝骨盆轉多少（腳還釘著）；piv＝{ x 哪隻腳, a 用腳掌前端當軸轉多少, h 腳跟抬多高（弧度）}
+function plantMove(R, mv, step, off, up, yaw = 0, piv = null) {
+  const B = R.B, ft = ['l', 'r'].map(x => [wpos(B['foot_' + x]), B['foot_' + x].getWorldQuaternion(new THREE.Quaternion()), wpos(B['calf_' + x])]), bl = piv && B['ball_' + piv.x] ? wpos(B['ball_' + piv.x]) : null;
+  if (yaw) { rotWorld(B.pelvis, V(0, 1, 0), yaw); R.root.updateMatrixWorld(true); }
+  R.root.position.copy(R.root.parent.worldToLocal(R.root.getWorldPosition(new THREE.Vector3()).add(mv))); R.root.updateMatrixWorld(true);
+  const F = V(0, 0, 1).applyQuaternion(R.root.parent.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize();
+  if (bl) { const k = ft[piv.x === 'l' ? 0 : 1], q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), piv.a), d = k[0].clone().sub(bl).applyQuaternion(q), h = V(0, 0, 0).crossVectors(V(0, 1, 0), d.clone().setY(0)).normalize();   // 後腳：腳掌前端踩著轉、腳跟抬起來
+    q.premultiply(new THREE.Quaternion().setFromAxisAngle(h, -piv.h)); k[0].copy(bl).add(d.applyAxisAngle(h, -piv.h)); k[1].premultiply(q); }
+  ['l', 'r'].forEach((x, i) => { const T = ft[i][0]; if (x === step) { T.add(off); T.y += up; } ikLeg(B, x, T, ft[i][2].add(mv).addScaledVector(F, 0.3)); setWorldQ(B['foot_' + x], ft[i][1]); });
+}
+const fistOn = (R, sd, w) => { const B = R.B, ds = R.ds || 1, fq = R.T.hands.fist[sd]; FINGER_BONES(sd).forEach((m, j) => B[m].quaternion.slerp(fq[j], w)); B['hand_' + sd].updateMatrixWorld(true);
+  // 大拇指橫扣在食指、中指的中節外面（只用角度彎會垂在拳頭下面，看起來像手軟掉）
+  const P = (n) => wpos(B[n + '_' + sd]), pd = P('index_02').sub(P('index_01')).normalize(), on = (f) => P(f + '_02').add(P(f + '_03')).multiplyScalar(0.5).addScaledVector(pd, 0.008 * ds);
+  const aim = (a, b, to) => { const q = B[a + '_' + sd].quaternion.clone(); aimBone(B, a + '_' + sd, b + '_' + sd, to.sub(P(a)).normalize()); const q1 = B[a + '_' + sd].quaternion.clone(); B[a + '_' + sd].quaternion.slerpQuaternions(q, q1, w); B[a + '_' + sd].updateMatrixWorld(true); };
+  aim('thumb_01', 'thumb_02', on('index').addScaledVector(pd, 0.004 * ds)); aim('thumb_02', 'thumb_03', on('middle'));
+  { const b = B['thumb_03_' + sd], c = P('thumb_03').sub(P('thumb_02')).normalize(), d = on('ring').addScaledVector(pd, -0.006 * ds).sub(P('thumb_03')).normalize(), ax = V(0, 0, 0).crossVectors(c, d); if (ax.lengthSq() > 1e-6) rotWorld(b, ax.normalize(), c.angleTo(d) * w); } };   // 指尖貼著無名指，不翹出來
+//   揮拳的人：av._bonk＝{ w 手臂照拳頭路線的程度, hip 骨盆轉、tw 上身再多轉（正＝那邊肩膀往前送、負＝往後拉）, dn 蹲低 0～1, lg 往前壓上去 0～1, c 拳頭還收在肩膀旁的程度 0～1, lo 打肚子時蹲低 0～1, p 拳面在哪, fd 拳頭朝哪, f 對方在哪個方向, side 哪隻手 }；另一隻手舉在下巴前
 function bonkOnHand(av, R, ds) {
   const K = av._bonk, B = R.B; if (!K || !(K.w > 0.01) || !B.hand_l || !R.T.handRest) return;
-  const sd = K.side, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = wpos(up), hq = ha.getWorldQuaternion(new THREE.Quaternion()), q0 = [up.quaternion.clone(), lo.quaternion.clone()];
-  const f = K.f.clone().normalize(), n = K.n.clone().addScaledVector(f, -K.n.dot(f)).normalize();
-  const W = K.p.clone().addScaledVector(n, -0.028 * ds).addScaledVector(f, -0.085 * ds);   // 手腕：掌心剛好在頭頂那一點
-  const out = S.clone().sub(wpos(B['upperarm_' + (sd === 'l' ? 'r' : 'l')])).setY(0).normalize();   // 手肘往身體外側、往下
-  ikArm(B, sd, W, S.clone().addScaledVector(out, 0.4).addScaledVector(f, -0.15).add(V(0, -0.35, 0)));
-  up.quaternion.slerpQuaternions(q0[0], up.quaternion.clone(), K.w); lo.quaternion.slerpQuaternions(q0[1], lo.quaternion.clone(), K.w); up.updateMatrixWorld(true);
-  const Rr = R.T.handRest[sd], mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
-  setWorldQ(ha, hq.slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), K.w));
-  const fq = R.T.hands.hi5[sd]; FINGER_BONES(sd).forEach((m, j) => B[m].quaternion.slerp(fq[j], K.w)); ha.updateMatrixWorld(true);
+  const sd = K.side, od = sd === 'l' ? 'r' : 'l', UP = V(0, 1, 0), out = V(0, 0, 0).crossVectors(UP, K.f).multiplyScalar(sd === 'l' ? 1 : -1), sg = sd === 'l' ? -1 : 1;   // out＝出拳那側；sg：繞 UP 轉正的＝那邊肩膀往前
+  // 12-23 使用者「揮拳只有轉手臂，沒有轉身體」：力量從腳出來——後腳踮起來轉、骨盆帶著上身整個轉進去、重心從後腳換到前腳，手只是跟著身體出去
+  const hip = K.hip || 0, dn = K.dn || 0, lo = K.lo || 0;
+  plantMove(R, K.f.clone().multiplyScalar(ds * (0.15 * K.lg - 0.06 * dn)).add(V(0, -ds * (0.05 * dn + 0.03 * K.lg + 0.13 * lo), 0)), od, K.f.clone().multiplyScalar(0.2 * ds * K.lg), 0.05 * ds * Math.sin(Math.PI * Math.min(1, K.lg)), sg * hip, { x: sd, a: sg * Math.max(0, hip) * 0.9, h: 0.55 * Math.max(0, Math.min(1, hip / 0.6)) });
+  const ax = V(0, 0, 0).crossVectors(UP, K.f).normalize();
+  for (const n of ['spine_01', 'spine_02', 'spine_03']) { rotWorld(B[n], UP, sg * K.tw / 3); rotWorld(B[n], ax, (0.2 * Math.max(0, K.tw) + 0.22 * lo) / 3); }
+  rotWorld(B.neck_01, UP, -sg * (K.tw + hip) * 0.42); rotWorld(B.head, UP, -sg * (K.tw + hip) * 0.42);   // 眼睛一直看著對方
+  const arm = (x, W, pole, f, n, w) => {
+    const up = B['upperarm_' + x], lo = B['lowerarm_' + x], ha = B['hand_' + x], hq = ha.getWorldQuaternion(new THREE.Quaternion()), q0 = [up.quaternion.clone(), lo.quaternion.clone()];
+    ikArm(B, x, W, pole); up.quaternion.slerpQuaternions(q0[0], up.quaternion.clone(), w); lo.quaternion.slerpQuaternions(q0[1], lo.quaternion.clone(), w); up.updateMatrixWorld(true);
+    f = f.clone().multiplyScalar(0.3).add(wpos(ha).sub(wpos(lo)).normalize()).normalize();   // 拳頭跟前臂幾乎同一直線（手腕不折）
+    const nn = n.clone().addScaledVector(f, -n.dot(f)).normalize(), Rr = R.T.handRest[x], mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, nn, new THREE.Vector3().crossVectors(f, nn));
+    setWorldQ(ha, hq.slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), w)); fistOn(R, x, w); };
+  const S = wpos(B['upperarm_' + sd]), So = wpos(B['upperarm_' + od]);
+  const ck = S.clone().addScaledVector(out, 0.13 * ds).addScaledVector(K.f, 0.12 * ds).add(V(0, 0.07 * ds, 0));   // 預備：手肘彎著，拳頭收在（已經往後轉的）肩膀旁邊，不是把手往後伸直
+  arm(sd, K.p.clone().addScaledVector(K.fd, -0.1 * ds).lerp(ck, K.c || 0), S.clone().addScaledVector(out, 0.5).addScaledVector(K.f, -0.15).add(V(0, -0.08, 0)), K.fd, V(0, -1, 0), K.w);   // 勾拳：手肘抬到旁邊、掌心朝下
+  const gf = V(0, 0.92, 0).addScaledVector(K.f, 0.35).addScaledVector(out, 0.15).normalize();
+  arm(od, So.clone().addScaledVector(K.f, 0.2 * ds).addScaledVector(out, 0.07 * ds).add(V(0, 0.02 * ds, 0)), So.clone().addScaledVector(out, -0.2).add(V(0, -0.5, 0)), gf, out, K.w * 0.9);
 }
-// 被巴的人：頭往前點（脖子＋頭，胸口跟一點點），av._bonkd＝0～1
+//   被打的人：av._bonkd＝{ h 頭甩過去, b 上身歪過去, a 手甩開, s 往旁邊踉蹌, st 腳抬起來, d 被打往哪個方向, part 打到哪：f 臉、l／r 肩膀、b 肚子 }，都是 0～1、約半秒回到 0；照常能走、能接球
 function bonkedHead(av, R) {
-  const k = av._bonkd, B = R.B; if (!(k > 0.01) || !B.head || !B.upperarm_l) return;
-  const ax = wpos(B.upperarm_l).sub(wpos(B.upperarm_r)).normalize();
-  if (B.spine_03) rotWorld(B.spine_03, ax, 0.14 * k); rotWorld(B.neck_01, ax, 0.3 * k); rotWorld(B.head, ax, 0.42 * k); R.root.updateMatrixWorld(true);
+  const K = av._bonkd, B = R.B, ds = R.ds || 1; if (!K || !B.head || !B.upperarm_l || !(Math.max(K.h, K.b, K.a, K.s) > 0.004)) return;
+  const UP = V(0, 1, 0), F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), L = V(0, 0, 0).crossVectors(UP, F), d = K.d, cr = V(0, 0, 0).crossVectors(F, d).y, sg = cr < 0 ? -1 : 1;
+  const ax = V(0, 0, 0).crossVectors(UP, d).normalize();   // 繞這個軸轉＝往 d 倒
+  const near = d.dot(L) >= 0 ? 'l' : 'r', spn = ['spine_01', 'spine_02', 'spine_03'];
+  if (K.part === 'b') {   // 肚子：屁股往後頂、上身往前彎、頭往下點、兩手抱住肚子
+    plantMove(R, d.clone().multiplyScalar(0.27 * ds * K.b).add(V(0, -0.08 * ds * K.b, 0)), near, d.clone().multiplyScalar(0.3 * ds * K.s), 0.06 * ds * K.st);
+    for (const n of spn) rotWorld(B[n], L, 0.7 * K.b / 3); rotWorld(B.neck_01, L, 0.25 * K.h); rotWorld(B.head, L, 0.3 * K.h - 0.35 * K.b); R.root.updateMatrixWorld(true);
+    const by = wpos(B.spine_01).addScaledVector(F, 0.17 * ds).add(V(0, 0.03 * ds, 0));
+    for (const x of ['l', 'r']) { const o = x === 'l' ? 1 : -1, up = B['upperarm_' + x], lo = B['lowerarm_' + x], q0 = up.quaternion.clone(), q1 = lo.quaternion.clone(), S = wpos(up); ikArm(B, x, by.clone().addScaledVector(L, o * 0.06 * ds).add(V(0, o * 0.03 * ds, 0)), S.addScaledVector(L, o * 0.45).add(V(0, -0.35, 0))); up.quaternion.slerpQuaternions(q0, up.quaternion.clone(), K.a); lo.quaternion.slerpQuaternions(q1, lo.quaternion.clone(), K.a); }
+    R.root.updateMatrixWorld(true); return;
+  }
+  if (K.part === 'l' || K.part === 'r') {   // 肩膀：那邊肩膀被打到往後轉、手跟著甩開，頭晚一點才跟上
+    const c = V(0, 0, 0).crossVectors(wpos(B['upperarm_' + K.part]).sub(wpos(B.spine_03)), d).y, g = c < 0 ? -1 : 1, o = K.part === 'l' ? 1 : -1;
+    plantMove(R, d.clone().multiplyScalar(0.1 * ds * K.s).add(V(0, -0.025 * ds * K.s, 0)), K.part, d.clone().multiplyScalar(0.2 * ds * K.s), 0.06 * ds * K.st, g * 0.25 * K.b);
+    for (const n of spn) { rotWorld(B[n], UP, g * 0.75 * K.h / 3); rotWorld(B[n], ax, 0.18 * K.b / 3); } rotWorld(B.neck_01, UP, -g * 0.4 * K.h); rotWorld(B.head, UP, -g * 0.3 * K.h);
+    rotWorld(B['upperarm_' + K.part], F, o * 0.7 * K.a); rotWorld(B['upperarm_' + K.part], L, 0.5 * K.a); rotWorld(B['upperarm_' + (o > 0 ? 'r' : 'l')], F, -o * 0.25 * K.a); R.root.updateMatrixWorld(true); return;
+  }
+  if (K.s > 0.004) plantMove(R, d.clone().multiplyScalar(0.15 * ds * K.s).add(V(0, -0.035 * ds * K.s, 0)), d.dot(L) >= 0 ? 'l' : 'r', d.clone().multiplyScalar(0.24 * ds * K.s), 0.07 * ds * K.st);
+  for (const n of ['spine_01', 'spine_02', 'spine_03']) { rotWorld(B[n], ax, 0.42 * K.b / 3); rotWorld(B[n], UP, sg * 0.6 * K.b / 3); }
+  for (const [n, k] of [['neck_01', 0.4], ['head', 0.6]]) { rotWorld(B[n], UP, sg * 0.75 * K.h * k); rotWorld(B[n], ax, 0.5 * K.h * k); }
+  for (const x of ['l', 'r']) { const o = x === 'l' ? 1 : -1; rotWorld(B['upperarm_' + x], F, o * 0.75 * K.a); rotWorld(B['lowerarm_' + x], F, o * 0.3 * K.a); }   // 兩手往外甩開
+  R.root.updateMatrixWorld(true);
+}
+// 接球斜平台、身體微微打開時（av._stg）：手臂平台要留在身體正前方（使用者「手就不要左右伸了」）→ 上背轉回來，兩手中間對準身體中線；骨盆和腳照樣開著
+function recvCenter(av, R) {
+  const B = R.B, k = Math.min(1, Math.abs(av._stg || 0) * 4) * (R.bumpW || 0); if (k < 0.01 || !B.hand_l || !B.spine_02) return;
+  const F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), L = V(0, 0, 0).crossVectors(V(0, 1, 0), F), g = wpos(av.g);
+  let sum = 0; for (let i = 0; i < 2; i++) { const o = wpos(B.spine_02), h = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5), lat = h.clone().sub(g).dot(L), dep = Math.max(0.2, h.sub(o).dot(F));
+    const a = Math.max(-0.4 - sum, Math.min(0.4 - sum, -Math.atan2(lat, dep) * (i ? 1 : k))); if (i && k < 1) break; sum += a; rotWorld(B.spine_02, V(0, 1, 0), a); R.root.updateMatrixWorld(true); }
+  if (B.neck_01) rotWorld(B.neck_01, V(0, 1, 0), -sum * 0.7); R.root.updateMatrixWorld(true);
 }
 function bumpOnBall(av, R, dt) {
   const bb = av._bball, bw = Math.max(R.bumpW || 0, av._db ? Math.min(1, av._dbw || 0) : 0), B = R.B;   // 撲救（diveBump 把手指向球心）也一起修：av._dbw＝撲救平台對球的程度

@@ -940,10 +940,13 @@ export function createGameCore(S = {}) {
     return { sh: [0, 1].map((i) => [L(a.sh[i][0], b.sh[i][0]), L(a.sh[i][1], b.sh[i][1])]), el: [0, 1].map((i) => L(a.el[i], b.el[i])), hip: [0, 1].map((i) => L(a.hip[i], b.hip[i])), kn: [0, 1].map((i) => L(a.kn[i], b.kn[i])), hab: [0, 1].map((i) => L(ha[i], hb[i])), shr: [0, 1].map((i) => L(a.shr?.[i] || 0, b.shr?.[i] || 0)), ankle: [0, 1].map(i => L(a.ankle?.[i] || 0, b.ankle?.[i] || 0)), head: [0, 1].map(i => L(a.head?.[i] || 0, b.head?.[i] || 0)), lean: L(a.lean || 0, b.lean || 0), sp: L(a.sp, b.sp), tw: L(a.tw || 0, b.tw || 0), arm: L(a.arm ?? 1, b.arm ?? 1), gait: L(a.gait ?? 1, b.gait ?? 1), shy: [0, 1].map((i) => L((a.shy || [0, 0])[i], (b.shy || [0, 0])[i])), touch: t < 0.5 ? a.touch || b.touch : b.touch || a.touch, palm: (t < 0.5 ? a : b).palm, hd: a.hd || b.hd };
   }
   const DIVE_D = [0, -Math.PI / 2, Math.PI / 2];
+  const RECV_FOOT = 1;
   function avRecvPose(P, t) {
     if (!t || !P || !P.sh) return P; const k = clamp(t / 0.8, -1, 1);
     //   上身側倒約 24 度（一邊肩膀壓低）：肩膀往一邊、手臂往另一邊，剛好抵消，手還在中間；頭扶正看前面
-    return { ...P, shy: [0.06 * k, -0.06 * k], lean: (P.lean || 0) - k * 0.42 };
+    // 12-23 使用者「平台斜的時候前後腳，微微的前後」「身體朝接向的方向打開」：滑鼠往左（t＜0，球往右飛）＝左腳在前、身體微微朝右開；滑鼠往右反過來。要整個反過來只改 RECV_FOOT 的正負
+    //   骨盆和腳由 js/avatar-real.js footStep 照 stg 轉開；上身跟著開一點，手臂平台由 recvCenter 拉回身體正前方
+    const o = k * RECV_FOOT; return { ...P, shy: [0.06 * k, -0.06 * k], lean: (P.lean || 0) - k * 0.42, tw: (P.tw || 0) + o * 0.09, stg: o };
   }
   function avBlockPose(s) { if (!s) return AVP.block; const k = s * 1.1; return { ...AVP.block, sh: [[-2.78, 0.08 + k], [-2.78, 0.08 - k]], tw: -k * 0.3 }; }
   function avDrive(...a) { return S.avDrive ? S.avDrive(...a) : undefined; }
@@ -1809,10 +1812,10 @@ export function createGameCore(S = {}) {
       if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
     }
   }
-  const BONK = { on: new Map(), R: 2.5, UP: 190, UP2: 360, DN: 80, TAIL: 780, GAP: 0.47 };
+  const BONK = { on: new Map(), R: 2.5, UP: 210, UP2: 370, DN: 100, STOP: 45, TAIL: 520, OUCH: 480, GAP: 0.7 };
   function bonkEnd(by) {
     const K = BONK.on.get(by); if (!K) return; BONK.on.delete(by);
-    const a = emoAvOf(by), v = emoAvOf(K.t), ai = VM.ai.get(K.t); if (a) a._bonk = null; if (ai && K.hold) ai.hi5To = null; if (v && ![...BONK.on.values()].some((q) => q.t === K.t)) v._bonkd = 0;
+    const a = emoAvOf(by), v = emoAvOf(K.t), ai = VM.ai.get(K.t); if (a) a._bonk = null; if (ai && K.hold) ai.hi5To = null; if (v && ![...BONK.on.values()].some((q) => q.t === K.t)) v._bonkd = null;
     if (by === vmMe() && EMO.bonk) { EMO.bonk = 0; EMO.mine = null; }
   }
   function bonkStep(...a) { return S.bonkStep ? S.bonkStep(...a) : undefined; }

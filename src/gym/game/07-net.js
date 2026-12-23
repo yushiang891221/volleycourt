@@ -1042,10 +1042,13 @@ function avGroundSolve(av, DK, fa) {
 function avDivePose(dir, down) { const sn = Math.sin(dir), side = Math.abs(sn) > 0.6, P = down ? (side ? AVP.downSide : AVP.down) : side ? AVP.sideDive : AVP.dive; return side && sn > 0 ? avMirror(P) : P; }
 // 攔網的姿勢加上雙手往左右移（s＞0＝往人物的右手邊；右手往外張、左手往內收）
 // 接球斜平台（全身，第三人稱和別人看到的你）：t＞0＝右手高、左手低；t＜0 反過來。12-23 使用者「手就不要左右伸了」：身體不扭，手留在身體正前方
+const RECV_FOOT = 1;
 function avRecvPose(P, t) {
   if (!t || !P || !P.sh) return P; const k = clamp(t / 0.8, -1, 1);
   //   上身側倒約 24 度（一邊肩膀壓低）：肩膀往一邊、手臂往另一邊，剛好抵消，手還在中間；頭扶正看前面
-  return { ...P, shy: [0.06 * k, -0.06 * k], lean: (P.lean || 0) - k * 0.42 };
+  // 12-23 使用者「平台斜的時候前後腳，微微的前後」「身體朝接向的方向打開」：滑鼠往左（t＜0，球往右飛）＝左腳在前、身體微微朝右開；滑鼠往右反過來。要整個反過來只改 RECV_FOOT 的正負
+  //   骨盆和腳由 js/avatar-real.js footStep 照 stg 轉開；上身跟著開一點，手臂平台由 recvCenter 拉回身體正前方
+  const o = k * RECV_FOOT; return { ...P, shy: [0.06 * k, -0.06 * k], lean: (P.lean || 0) - k * 0.42, tw: (P.tw || 0) + o * 0.09, stg: o };
 }
 function avBlockPose(s) { if (!s) return AVP.block; const k = s * 1.1; return { ...AVP.block, sh: [[-2.78, 0.08 + k], [-2.78, 0.08 - k]], tw: -k * 0.3 }; }
 // 套用姿勢：姿勢本身（接球、舉球…）每個關節平滑靠過去；走路／跑步的步伐另外疊上去（不會被平滑吃掉，步伐才有力）
@@ -1091,6 +1094,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
   av._swg = !!P.hd && (P.arm ?? 1) < 0.5;   // 攻擊擺臂、拋球：手不跟跑步擺（avatar-mocap.js）
   if (P.kf) k = Math.max(k, 0.75);   // 已經照時間排好的動作：緊跟著，不要再慢半拍
   if (av.left && P.hd) P = avMirror(P);
+  { const n0 = performance.now(), g0 = P.stg || 0; if (g0) av._stgT = n0; av._stgOn = n0 - (av._stgT || -1e9) < 900; av._stg = av._stgOn ? (av._stg || 0) + (g0 - (av._stg || 0)) * 0.2 : 0; }   // 接球斜平台的前後腳（avRecvPose → avatar-real.js footStep）；放開後 0.9 秒內把腳收回來
   av._palm = !!P.palm; av._emo = P.emo || null;   /* 炫技中（新角色手不穿身體） */
   const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (av._t || now - 16)) / 1000)); av._t = now;
   // 撲救（av.fall＝{a 0～1, d 方向, t 撲出去幾秒}）：姿勢照時間換（avDiveAnim）；沒給 t 就自己計時
