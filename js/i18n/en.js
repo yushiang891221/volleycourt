@@ -2043,7 +2043,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "攻擊、舉球、接發球、發球":"Attack, set, receive, serve",
 "自己玩":"Free play",
 "攻擊球路":"Attack sets",
-"定點舉球":"Setting",
+"跑動舉球":"Setting",
 "舉到 3 號位":"Set to middle",
 "舉到 後排 5 號位":"Set to back left",
 "舉到 後排 6 號位":"Set to back middle",

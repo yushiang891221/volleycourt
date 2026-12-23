@@ -45,7 +45,7 @@ for (const [id, want] of [['1-high', 1], ['1-flat', 1], ['2-quick', 0], ['2-high
   assert(set, id + '：有舉出來'); const [lx, lz] = loc(c, [set.x, set.z]), L = lz * T.sg; assert(lx * T.sg > 0, id + '：在自己這邊');
   assert(want === 0 ? Math.abs(L) < 2.2 : Math.sign(L) === want && Math.abs(L) > 1.5, `${id}：左右對（${L.toFixed(1)}）`); T.stop();
 }
-// ---- 定點舉球：每球拋到不同地方，而且跑得到；想舉哪就舉哪，舉起來就算，只寫舉到幾號位；沒舉到也會繼續給球
+// ---- 跑動舉球（原本叫定點舉球，12-24 使用者改名）：每球拋到不同地方，而且跑得到；想舉哪就舉哪，舉起來就算，只寫舉到幾號位；沒舉到也會繼續給球
 for (const side of [1, -1]) {
   const f = free(37, side), c = f.c, T = c.coach; T.startDrill('fset', '0-fset', 3); const at = [], far = [];
   const play = (hit) => { const n = T.drill.n; let t0 = null, set = false, from = null, k = 0;
@@ -65,4 +65,4 @@ const tut = read('js/tutorial.js'), ai = read('engine/ai.js');
 for (const k of ['self', 'atk', 'fset', 'srecv', 'serve']) assert(tut.includes(k + ": ['"), '自由練習有 ' + k);
 assert(/type === 'float' \? 12\.5 : 13, g = type === 'jump' \? 14\.3 : 9\.8/.test(ai) && /std: \[13, 9\.8, 0\.22\], float: \[12\.5, 9\.8, 0\.45\]/.test(read('src/gym/game/13-match-6v6.js')), '發球球速、下墜跟比賽的電腦一樣');
 assert(/type="range" name="gap"/.test(tut) && !/data-int=|<select|type="number"/.test(tut), '間隔用拉桿，沒有打字框、下拉選單');
-console.log('PASS 自由練習：接發球四種、發球六個號位、攻擊九種球路、定點舉球');
+console.log('PASS 自由練習：接發球四種、發球六個號位、攻擊九種球路、跑動舉球');

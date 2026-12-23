@@ -79,7 +79,7 @@
     const drillHints = { atk: '舉球員會舉各種球，扣倒越多寶特瓶越好。', block: '對面輪流扣球，攔死越多越好。', set: '把電腦傳來的球舉進 4 號位的籃框。', defense: '對面輪流扣球，接起來越多越好。' };
     const sets = { '1-high': '1｜左前高球', '1-flat': '1｜左前平球', '2-quick': '2｜中間快攻', '2-high3': '2｜3 號位高球', '3-high': '3｜右前高球', '3-flat': '3｜右前平球', '4-high': '4｜後排中間', '5-high': '5｜後排右側', '6-high': '6｜後排左側' };
     // 12-23 使用者「放進自由練習裡面有練習接發、練習發球、不同攻擊球路這些」：自由練習先選要練什麼，電腦一直餵；自己玩＝原本的自由練習
-    const FREE = { self: ['自己玩', 'drill'], atk: ['攻擊球路', 'atk'], fset: ['定點舉球', 'set'], srecv: ['接發球', 'def'], serve: ['發球', 'free'] };
+    const FREE = { self: ['自己玩', 'drill'], atk: ['攻擊球路', 'atk'], fset: ['跑動舉球', 'set'], srecv: ['接發球', 'def'], serve: ['發球', 'free'] };
     const SRVS = { mix: '隨機', std: '一般', float: '飄球', jfloat: '跳飄', jump: '跳發' };
     let freeK = 'self', srvK = 'mix', srvZone = 0, freeRun = false;
     let recvFirst = '', drill = 'atk', setType = '1-high', interval = 5, menuMarkup = '';
