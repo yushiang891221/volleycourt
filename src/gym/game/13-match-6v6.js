@@ -442,9 +442,20 @@ function vmRenderAi(dt) {
   vmStaRings();
   vmHud();
 }
-// 隊友腳下的體力圓環：圈越滿體力越多；綠＝夠、黃＝一半以下、紅＝快沒了（只看得到自己隊的）
-const STA_RING = new Map(), staArcGeo = new Map();
-function staArc(n) { if (!staArcGeo.has(n)) staArcGeo.set(n, new THREE.RingGeometry(0.46, 0.64, 48, 1, Math.PI / 2, -(Math.PI * 2 * n) / 40)); return staArcGeo.get(n); }
+// 隊友腳下的體力圓環：剩幾格＝還有多少體力；青綠＝夠、黃＝一半以下、紅＝快沒了（只看得到自己隊的）
+//   2026-12-23 使用者「體力圈改好看、更能讓玩家注意到體力，參考發球跟扣球的那個」：米白框＋墨黑底＋十格，顏色跟體力條同一組；快沒了會一脹一縮
+const STA_RING = new Map(), staArcGeo = new Map(), STA_COL = { '': '#1E9489', mid: '#FFB81C', low: '#E5483C' };
+function staArc(n) {   // 40 小段排成 10 格，格跟格中間留縫
+  if (!staArcGeo.has(n)) {
+    const pos = [], idx = []; for (let k = 0; k < n; k++) {
+      const a = Math.PI / 2 - k * Math.PI / 20, b = a - Math.PI / 20 * (k % 4 === 3 ? 0.55 : 1), o = pos.length / 3;
+      for (const t of [a, (a + b) / 2, b]) for (const r of [0.46, 0.645]) pos.push(Math.cos(t) * r, Math.sin(t) * r, 0);
+      idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3, o + 2, o + 4, o + 3, o + 3, o + 4, o + 5);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); staArcGeo.set(n, g);
+  }
+  return staArcGeo.get(n);
+}
 function vmStaRings() {
   const my = VM.on && !RP.on ? vmTeamOf(vmMe()) : -1, seen = new Set();
   if (my >= 0 && VBSettings.values.rings) for (const id of VM.team[my]) {
@@ -454,12 +465,13 @@ function vmStaRings() {
     let r = STA_RING.get(id);
     if (!r) {
       r = new THREE.Group(); const M = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: true /* 12-17 使用者「隊友的體力圈把我人物遮住了」：以前手機不比深度（12-02 為了畫在地板上面），會蓋在前面的人身上 → 手機也比深度，靠抬高 7 cm＋深度往前推不被地板蓋掉 */, side: THREE.DoubleSide, forceSinglePass: true /* 跟其他地上的圈共用已經準備好的畫法，開賽不用再等 */, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });   // 深度往前推：遠處也不會跟地板打架
-      const bg = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.64, 48), M('#1B2638', 0.55)), fg = new THREE.Mesh(staArc(40), M('#30A46C', 0.95));
-      bg.rotation.x = fg.rotation.x = -Math.PI / 2; fg.position.y = 0.003; bg.renderOrder = 20; fg.renderOrder = 21; r.add(bg, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
+      const bd = new THREE.Mesh(new THREE.RingGeometry(0.69, 0.73, 48), M('#FFF4DF', 0.95)), bg = new THREE.Mesh(new THREE.RingGeometry(0.415, 0.69, 48), M('#101723', 0.82)), fg = new THREE.Mesh(staArc(40), M(STA_COL[''], 1));
+      bd.rotation.x = bg.rotation.x = fg.rotation.x = -Math.PI / 2; fg.position.y = 0.003; bd.renderOrder = bg.renderOrder = 20; fg.renderOrder = 21; r.add(bd, bg, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
     }
     seen.add(id); r.visible = true; mapLayFlat(r, g.position.x, g.position.z, 0.86, 0.07);   // 抬高一點：球場地板比地面高幾公分，不然會被蓋住；沙灘、雪地照地面高低放（12-23 使用者：沙堆把體力圈遮一半）
     const n = Math.round(clamp(v, 0, 1) * 40);
-    if (n !== r.n) { r.n = n; r.fg.visible = n > 0; if (n > 0) r.fg.geometry = staArc(n); r.fg.material.color.set(v > 0.5 ? '#30A46C' : v > 0.3 ? '#F2B705' : '#E5484D'); }
+    if (n !== r.n) { r.n = n; r.fg.visible = n > 0; if (n > 0) r.fg.geometry = staArc(n); r.fg.material.color.set(STA_COL[staKind(v)]); }
+    r.scale.setScalar(v < 0.3 ? 1.08 + 0.1 * Math.sin(performance.now() / 110) : 1);
   }
   for (const [id, r] of STA_RING) if (!seen.has(id)) r.visible = false;
 }
