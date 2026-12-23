@@ -330,6 +330,8 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 .wk-toss:not(.rel)[data-z="float"] .cg-a { animation: cgHit .16s ease-out; } .wk-toss:not(.rel)[data-z="spin"] .cg-a { animation: cgHit2 .16s ease-out; }
 @keyframes cgHit2 { 0% { transform: skewX(-6deg) scale(1); } 50% { transform: skewX(-6deg) scale(1.12, 1.05); } 100% { transform: skewX(-6deg) scale(1); } }
 @media (max-height: 480px) { .wk-toss { width: 28px; height: 140px; margin-top: -70px; } }
+/* 12-24 手機：放在準心右邊時「高拋・旋」那幾個字會被「舉球」鍵蓋住一段 → 手機改放左邊、字也往左排 */
+body.touch-ui .wk-toss { left: auto; right: calc(50% + 70px); } body.touch-ui .wk-toss :is(.c-spin, .c-float, .c-tap) { left: auto; right: 38px; transform-origin: 100% 50%; }
 @media (max-height: 480px) { .wk-chg { width: 28px; height: 130px; } .cg-a em { left: 38px; font-size: 14px; } .wk-chg.lf .cg-ok, .wk-chg.lf .cg-ov { right: 34px; } }
 .walk-ui.rk .wk-chg { display: none !important; }
 .emo-menu { position: absolute; left: 50%; top: calc(50% - 96px); width: 0; height: 0; z-index: 12; }

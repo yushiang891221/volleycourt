@@ -129,7 +129,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       await press('.gt-bar [data-gt=begin]'); await until('變成訪客', `${INTRO} && document.querySelector('.gt-bar [data-gt=end]') && document.getElementById('ts-login') && !document.getElementById('ts-login').hidden`);
       assert.deepEqual(await ev(`[localStorage.getItem('vb.trial.done'), localStorage.getItem('vb.account.owner'), VBSettings.values.nickname]`), [null, null, '']); await sl(200); if (n === 1) await shot('3-訪客測試中');
       await press('#start'); await until('照新訪客進體驗場', TRIALPAGE); await until('比賽頁也當訪客', `window.VBSettings && window.__vbGuestTest?.on && VBSettings.values.nickname === ''`, 30000);
-      await ev(`localStorage.setItem('vb.trial.done', '1'); window.__leavingOk = true; location.href = 'index.html#lobby'`); await until('打完要求登入', LOGIN); assert.equal(await ev(`document.querySelector('.acct .gt-bar').textContent`), '訪客測試中重新測結束測試');
+      await ev(`localStorage.setItem('vb.trial.done', '1'); window.__leavingOk = true; location.href = 'index.html#lobby'`); assert.equal(await until('打完要求登入', `${LOGIN} && document.querySelector('.acct .gt-bar')?.textContent`), '訪客測試中重新測結束測試');   // 12-24 跟第 2、4 段一樣同一刻一起讀：網址先換、畫面晚一點才出來
       assert.deepEqual(await ev(REAL), mine, '真正的登入和存檔不能動');
       if (n === 1) { await sl(200); await shot('3-登入'); }
     }
