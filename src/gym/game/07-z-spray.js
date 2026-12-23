@@ -17,7 +17,8 @@ function sprayAim() {
   const me = new THREE.Vector3(walk.x, 1.2, walk.z), B = hallBounds();
   let best = null;
   SPRAY.ray.set(o, dir); SPRAY.ray.far = 40;
-  for (const h of SPRAY.ray.intersectObject(buildingGroup, true)) {
+  // 12-23 體育館、沙灘、雪地把練球室整個藏起來：看不見的牆不能噴（以前噴漆會浮在半空中）
+  if (buildingGroup.visible) for (const h of SPRAY.ray.intersectObject(buildingGroup, true)) {
     if (!h.face || !h.object.visible || h.object.userData.noInk) continue;
     _spN.copy(h.face.normal).transformDirection(h.object.matrixWorld);
     if (Math.abs(_spN.y) > 0.25) continue;   // 只要直立的牆（屋頂、樑不算）
@@ -26,8 +27,9 @@ function sprayAim() {
     best = { p: h.point.clone(), n: _spN.clone(), wall: true, d: h.distance }; break;
   }
   if (dir.y < -0.02) {
-    const d = -o.y / dir.y, p = o.clone().addScaledVector(dir, d);
-    if ((!best || d < best.d) && p.x > B.x0 + 0.3 && p.x < B.x1 - 0.3 && p.z > B.z0 + 0.3 && p.z < B.z1 - 0.3) best = { p, n: new THREE.Vector3(0, 1, 0), wall: false, d };
+    let d = -o.y / dir.y; const p = o.clone().addScaledVector(dir, d);
+    if (mapSoft()) for (let i = 0; i < 3; i++) { d = (mapMeshY(p.x, p.z) - o.y) / dir.y; p.copy(o).addScaledVector(dir, d); }   // 沙堆、雪堆：看著的那一點在坡面上
+    if ((!best || d < best.d) && (buildingGroup.visible ? p.x > B.x0 + 0.3 && p.x < B.x1 - 0.3 && p.z > B.z0 + 0.3 && p.z < B.z1 - 0.3 : sprayWalkable(p))) best = { p, n: new THREE.Vector3(0, 1, 0), wall: false, d };
   }
   if (!best) return null;
   const flat = Math.hypot(best.p.x - me.x, best.p.z - me.z);
@@ -35,16 +37,19 @@ function sprayAim() {
   if (best.wall) best.p.y = clamp(best.p.y, SPRAY.WALL / 2 + 0.05, 4.4);
   return best;
 }
+// 比賽地圖沒有牆：人走得到的地方才能噴（不會噴到海裡、看板外）
+function sprayWalkable(p) { const [x, z] = mapWalkClamp(p.x, p.z); return Math.hypot(x - p.x, z - p.z) < 0.05; }
 // 放一張：地板的圖上方朝噴的人看出去的方向（自己看是正的），牆上的圖照牆擺正
 function sprayPlace(owner, id, p, n, yaw) {
   sprayRemove(owner);
   if (SPRAY.list.size >= SPRAY.MAX) { let old = null; for (const s of SPRAY.list.values()) if (!old || s.t0 < old.t0) old = s; if (old) sprayRemove(old.owner); }
   if (!SPRAY.geo) SPRAY.geo = new THREE.PlaneGeometry(1, 1);
-  const mat = new THREE.MeshStandardMaterial({ map: sprayTex(id), transparent: true, roughness: 0.92, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const mat = new THREE.MeshStandardMaterial({ map: sprayTex(id), transparent: true, roughness: 0.92, metalness: 0, depthWrite: false, ...FLOOR_PO });   // 跟其他地上的圈圈一樣往前推（以前 -4，比別的少）
   mat.color.setScalar(0.72);   // 球館燈很亮：原色會被泛光吃掉變白，壓暗一點才像漆
   const m = new THREE.Mesh(SPRAY.geo, mat), floor = n.y > 0.9;
   m.renderOrder = -1; m.userData.noInk = true; m.raycast = () => {};   /* 12-07：比半透明的網子、玻璃先畫，網子才會蓋在噴漆上面（以前 3＝後畫，噴漆把網子蓋掉） */
-  if (floor) {
+  if (floor && mapSoft()) m.geometry = sprayDrape(p.x, p.z, yaw + Math.PI);
+  else if (floor) {
     m.scale.setScalar(SPRAY.FLOOR);
     m.rotation.set(-Math.PI / 2, yaw + Math.PI, 0, 'YXZ');   // 平放；上方朝噴的人前面
     m.position.set(p.x, 0.012, p.z);
@@ -58,6 +63,12 @@ function sprayPlace(owner, id, p, n, yaw) {
   SPRAY.list.set(owner, { owner, m, t0: performance.now() });
   sprayHiss(m.position);
 }
+// 沙灘、雪地：地面高高低低，圖切成小格、每個角照沙面（雪面）的高度貼上去（12-23 使用者「地板會把噴漆蓋住，遮全部或遮一半」：以前固定離地 1.2 公分，埋進沙堆）
+function sprayDrape(x, z, yaw) {
+  const N = 14, g = new THREE.PlaneGeometry(SPRAY.FLOOR, SPRAY.FLOOR, N, N), P = g.attributes.position, c = Math.cos(yaw), s = Math.sin(yaw);
+  for (let i = 0; i < P.count; i++) { const a = P.getX(i), b = -P.getY(i), wx = x + a * c + b * s, wz = z - a * s + b * c; P.setXYZ(i, wx, mapMeshY(wx, wz) + 0.012, wz); }
+  g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+}
 // 「嘶—」噴漆聲：一小段雜訊過帶通濾波，越遠越小聲
 function sprayHiss(at) {
   try {
@@ -70,7 +81,7 @@ function sprayHiss(at) {
     src.connect(bp).connect(g).connect(bus.master); src.start(t); src.stop(t + 0.55);
   } catch (_) { /* 不支援就安靜 */ }
 }
-function sprayRemove(owner) { const s = SPRAY.list.get(owner); if (!s) return; scene.remove(s.m); s.m.material.dispose(); SPRAY.list.delete(owner); }
+function sprayRemove(owner) { const s = SPRAY.list.get(owner); if (!s) return; scene.remove(s.m); s.m.material.dispose(); if (s.m.geometry !== SPRAY.geo) s.m.geometry.dispose(); SPRAY.list.delete(owner); }
 function sprayClear() { for (const k of [...SPRAY.list.keys()]) sprayRemove(k); }
 function sprayAllowed() { return !(VM.on && emoKeyBlocked(vmMe())); }
 function sprayDo(id = mySpray()) {

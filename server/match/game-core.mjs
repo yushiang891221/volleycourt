@@ -294,7 +294,16 @@ export function createGameCore(S = {}) {
   const BALL_OPEN = { on: false, sand: false };
   const CART_ON = new URLSearchParams(location.search).has('practice');
   const mapHidden = (type) => (type === 'ballcart' && !CART_ON) || (BALL_OPEN.on && (BALL_OPEN.sand ? MAP_HIDE : ARENA_HIDE).has(type));
+  const mapSoft = (k = MAPX.kind) => k === 'beach' || k === 'snow';
   function mapRoomRule(...a) { return S.mapRoomRule ? S.mapRoomRule(...a) : undefined; }
+  function mapMeshY(x, z) {
+    const G = MAPX.gnd; if (!G || !mapSoft()) return 0;
+    const cell = (L, v) => { let a = 0, b = L.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (L[m] <= v) a = m; else b = m; } return a; };
+    const i = cell(G.xs, x), j = cell(G.zs, z), y = (p, q) => G.pos[(q * G.nx + p) * 3 + 1];
+    const u = clamp((x - G.xs[i]) / (G.xs[i + 1] - G.xs[i]), 0, 1), v = clamp((z - G.zs[j]) / (G.zs[j + 1] - G.zs[j]), 0, 1), b = y(i + 1, j), c = y(i, j + 1);
+    if (u + v <= 1) { const a = y(i, j); return a + (b - a) * u + (c - a) * v; }
+    const d = y(i + 1, j + 1); return d + (c - d) * (1 - u) + (b - d) * (1 - v);
+  }
   function mapStep(...a) { return S.mapStep ? S.mapStep(...a) : undefined; }
   function toast(...a) { return S.toast ? S.toast(...a) : undefined; }
   function snap(v) { return snapOn ? Math.round(v * 2) / 2 : Math.round(v * 100) / 100; }
@@ -1932,11 +1941,12 @@ export function createGameCore(S = {}) {
     sprayRemove(owner);
     if (SPRAY.list.size >= SPRAY.MAX) { let old = null; for (const s of SPRAY.list.values()) if (!old || s.t0 < old.t0) old = s; if (old) sprayRemove(old.owner); }
     if (!SPRAY.geo) SPRAY.geo = new THREE.PlaneGeometry(1, 1);
-    const mat = new THREE.MeshStandardMaterial({ map: sprayTex(id), transparent: true, roughness: 0.92, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const mat = new THREE.MeshStandardMaterial({ map: sprayTex(id), transparent: true, roughness: 0.92, metalness: 0, depthWrite: false, ...FLOOR_PO });   // 跟其他地上的圈圈一樣往前推（以前 -4，比別的少）
     mat.color.setScalar(0.72);   // 球館燈很亮：原色會被泛光吃掉變白，壓暗一點才像漆
     const m = new THREE.Mesh(SPRAY.geo, mat), floor = n.y > 0.9;
     m.renderOrder = -1; m.userData.noInk = true; m.raycast = () => {};   /* 12-07：比半透明的網子、玻璃先畫，網子才會蓋在噴漆上面（以前 3＝後畫，噴漆把網子蓋掉） */
-    if (floor) {
+    if (floor && mapSoft()) m.geometry = sprayDrape(p.x, p.z, yaw + Math.PI);
+    else if (floor) {
       m.scale.setScalar(SPRAY.FLOOR);
       m.rotation.set(-Math.PI / 2, yaw + Math.PI, 0, 'YXZ');   // 平放；上方朝噴的人前面
       m.position.set(p.x, 0.012, p.z);
@@ -1950,6 +1960,11 @@ export function createGameCore(S = {}) {
     SPRAY.list.set(owner, { owner, m, t0: performance.now() });
     sprayHiss(m.position);
   }
+  function sprayDrape(x, z, yaw) {
+    const N = 14, g = new THREE.PlaneGeometry(SPRAY.FLOOR, SPRAY.FLOOR, N, N), P = g.attributes.position, c = Math.cos(yaw), s = Math.sin(yaw);
+    for (let i = 0; i < P.count; i++) { const a = P.getX(i), b = -P.getY(i), wx = x + a * c + b * s, wz = z - a * s + b * c; P.setXYZ(i, wx, mapMeshY(wx, wz) + 0.012, wz); }
+    g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+  }
   function sprayHiss(at) {
     try {
       if (!SFX.on) return;
@@ -1961,7 +1976,7 @@ export function createGameCore(S = {}) {
       src.connect(bp).connect(g).connect(bus.master); src.start(t); src.stop(t + 0.55);
     } catch (_) { /* 不支援就安靜 */ }
   }
-  function sprayRemove(owner) { const s = SPRAY.list.get(owner); if (!s) return; scene.remove(s.m); s.m.material.dispose(); SPRAY.list.delete(owner); }
+  function sprayRemove(owner) { const s = SPRAY.list.get(owner); if (!s) return; scene.remove(s.m); s.m.material.dispose(); if (s.m.geometry !== SPRAY.geo) s.m.geometry.dispose(); SPRAY.list.delete(owner); }
   function sprayOnNet(d, from) {
     if (!from || !d || !SPRAYS[d.k]) return;
     const ok = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);

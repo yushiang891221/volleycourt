@@ -40,7 +40,7 @@ function mapRoomRule(rules) {
 }
 // 中途換場地：拆掉現在的戶外場景、燈光換回室內，再照新場地重建（renderItems → mapAfterBuild）；場上的人換赤腳／穿回鞋
 function mapSoftReset() {
-  MAPX.softKind = null; MAPX.sandMat = MAPX.sandU = null; MAPX.sky = MAPX.env = null; MAPX.htTex = MAPX.htGTex = null;
+  MAPX.softKind = null; MAPX.gnd = null; MAPX.sandMat = MAPX.sandU = null; MAPX.sky = MAPX.env = null; MAPX.htTex = MAPX.htGTex = null;
   for (const t of [HF.tex, HF.gtex]) t?.dispose(); HF.tex = HF.gtex = null; HF.h = null; HF.rects.length = 0;
 }
 function mapSwitch(kind) {
@@ -493,7 +493,28 @@ function mapBuildGround(sand) {
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
   const o = new THREE.Mesh(geo, mapSandMat(sand)); o.receiveShadow = true; o.userData.noPick = true; o.raycast = () => {};
+  MAPX.gnd = { xs, zs, nx, nz, pos };
   return [o];
+}
+// 畫面上的沙面、雪面在 (x, z) 有多高：照地面那塊網格的三角形內插（手機格子大，跟 mapGroundY 會差幾公分），室內回 0
+// 12-23 使用者「場地的地板會把噴漆跟體力圈蓋住」：貼在地上的圖照這個高度放，才不會埋進沙堆、雪堆
+function mapMeshY(x, z) {
+  const G = MAPX.gnd; if (!G || !mapSoft()) return 0;
+  const cell = (L, v) => { let a = 0, b = L.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (L[m] <= v) a = m; else b = m; } return a; };
+  const i = cell(G.xs, x), j = cell(G.zs, z), y = (p, q) => G.pos[(q * G.nx + p) * 3 + 1];
+  const u = clamp((x - G.xs[i]) / (G.xs[i + 1] - G.xs[i]), 0, 1), v = clamp((z - G.zs[j]) / (G.zs[j + 1] - G.zs[j]), 0, 1), b = y(i + 1, j), c = y(i, j + 1);
+  if (u + v <= 1) { const a = y(i, j); return a + (b - a) * u + (c - a) * v; }
+  const d = y(i + 1, j + 1); return d + (c - d) * (1 - u) + (b - d) * (1 - v);
+}
+// 平的圈圈（半徑 r）放在沙面、雪面上：照圈圈底下的斜度傾斜，再抬到整圈都露出來；室內照舊平放在 y0
+const _mlUp = new THREE.Vector3(0, 1, 0), _mlN = new THREE.Vector3();
+function mapLayFlat(o, x, z, r, y0) {
+  if (!mapSoft() || !MAPX.gnd) { o.position.set(x, y0, z); o.quaternion.identity(); return; }
+  const h = []; let m = 0, a = 0, b = 0, up = 0;
+  for (let k = 0; k < 12; k++) { const c = Math.cos(k * Math.PI / 6), s = Math.sin(k * Math.PI / 6), y = mapMeshY(x + c * r, z + s * r); h.push([c, s, y]); m += y / 12; a += y * c / 6; b += y * s / 6; }
+  for (const [c, s, y] of h) up = Math.max(up, y - m - a * c - b * s);
+  up = Math.max(up, mapMeshY(x, z) - m);
+  o.position.set(x, m + up + 0.03, z); o.quaternion.setFromUnitVectors(_mlUp, _mlN.set(-a / r, 1, -b / r).normalize());
 }
 // 海（使用者：「海不夠逼真」）：浪跟海岸線平行、一波一波往岸上推（約 7 秒一波），靠岸變高、碎成白浪，最後薄薄一層沖上沙灘再退回去；
 //   水越淺越透明（看得到底下的沙）、越深越藍；天空倒影、太陽反光照材質算；浪頂薄的地方透光偏綠
