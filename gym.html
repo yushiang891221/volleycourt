@@ -26428,7 +26428,7 @@ globalThis.VBClassStage = {
 };
 // ---------------------------------------------------------------- 排球小教室第二到五課的場景（12-23 使用者「可以，照這樣做後面四課」）
 //   位置、防守範圍、球路、規則。角色、球、鏡頭的底子在 13-z-classroom.js；字和按鈕在 js/classroom.js。
-//   站位、誰去接、補位都問電腦球員那一套（clsForm、clsWho、clsDefend → engine/ai.js），舉球點用 vbSpot，落點用 judgeLanding，不另外寫規則。
+//   站位、接發球誰去接、誰攔網都問電腦球員那一套（clsForm、clsWho、clsWalls → engine/ai.js），防守範圍照使用者 12-23 教的（clsZone），舉球點用 vbSpot，落點用 judgeLanding，不另外寫規則。
 const CLS_TINT = ['#1D3FB0', '#E5484D', '#30A46C', '#D8583A', '#1E9489', '#FFB81C'];   // 誰守哪一塊的顏色：照角色在隊裡的編號
 function clsMarks2() {   // 守備範圍的著色、人腳下的圈、落點
   const M = CLS.marks, c = document.createElement('canvas'); c.width = c.height = 72; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
@@ -26502,21 +26502,24 @@ const clsForm = (kind) => {   // 六個號位的人站哪：recv 接發球、def
   const { G, E, ids } = clsAsk(V6_BASE, { serve: kind === 'recv' }); if (kind === 'attack') G.VM.poss[0] = { setter: ids[CLS.rot.findIndex((p) => p.role === 'S')] };
   return ids.map((id) => { const q = E.vm6Spot(0, id, kind === 'recv' ? 'serve' : kind); return [q.x, q.z]; });
 };
-function clsDefend(L) {   // 對方從 L 打：誰去攔、攔在哪；後排補到哪
-  const def = clsForm('defense'), { G, E, ids, ai } = clsAsk(def, { hitL: L }), th = { x: -1.1, z: L, id: 'op' }, out = def.map((q) => q.slice()), walls = [];
-  ids.forEach((id, k) => { const a = ai.get(id); if (k < 1 || k > 3 || !E.vm6BlockPick(a, th)) return; const wl = L + E.vmBlockLane(a, th); walls.push([k, wl]); out[k] = [0.62, wl]; });
-  for (const [k, wl] of walls) { const a = ai.get(ids[k]); a.blk = { until: 99, jumped: true }; a.x = a.tx = 0.62; a.z = a.tz = wl; }
-  ids.forEach((id, k) => { if (k >= 1 && k <= 3) return; const a = ai.get(id); E.vm6Brain(a, 1, {}, true); out[k] = [a.tx, a.tz]; });
+const clsWalls = (L) => {   // 對方從 L 打：誰去攔、攔在哪 [[第幾個, 左右]]
+  const { E, ids, ai } = clsAsk(clsForm('defense'), { hitL: L }), th = { x: -1.1, z: L, id: 'op' };
+  return ids.map((id, k) => (k >= 1 && k <= 3 && E.vm6BlockPick(ai.get(id), th) ? [k, L + E.vmBlockLane(ai.get(id), th)] : null)).filter(Boolean);
+};
+// 防守範圍（使用者 12-23：「後中的人要守ONE TOUCH後場的所有球　兩邊後排要守中間吊球及各自後排的位置　會把這個場地覆蓋完」）
+//   電腦球員現在的補位（vmDefPlan）會把後中往前帶、後場空著，跟這個不一樣，所以這裡不問它
+const clsBack = () => { const D = clsForm('defense'); return [0, 4, 5].sort((p, q) => D[p][1] - D[q][1]); };   // 後排由右到左是第幾個：右後、後中、左後
+const clsZone = (d, L, [r, m, l] = clsBack()) => (d > 6 + 0.35 * Math.abs(L) ? m : L > 0 ? l : r);
+function clsDefend(L) {   // 攔網的人上去；後中留在後場，兩邊後排往前顧中間吊球（扣球那一側站得比較前面）
+  const walls = clsWalls(L), out = clsForm('defense'), [r, m, l] = clsBack(), s = Math.sign(L);
+  for (const [k, wl] of walls) out[k] = [0.62, wl];
+  out[m] = [8.0, -0.3 * s]; out[l] = [s > 0 ? 4.4 : s < 0 ? 5.4 : 4.8, 3.1]; out[r] = [s < 0 ? 4.4 : s > 0 ? 5.4 : 4.8, -3.1];
   return { walls, out };
 }
-const clsWho = (spots, d, L, busy = [], serve = false) => { const { G, E, ids } = clsAsk(spots, { at: [d, L], busy, serve }); return ids.indexOf(E.vm6Possession(0, G.B).passer); };   // 這個落點誰去接（0～5）
-function clsPaint(spots, only = null, walls = null, hitL = 0) {   // 照「誰去接」把自己半場著色；walls＝攔網的人站的左右位置，影子裡塗暗
-  const M = CLS.marks, x = M.mapC.getContext('2d'), n = 72, s = 9 / n; x.clearRect(0, 0, n, n);
-  for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) {
-    const d = (j + 1) * s, L = 4.5 - (i + 1) * s, k = clsWho(spots, d, L, walls ? walls.map((w) => w[0]) : []); if (only != null && k !== only) continue;
-    const zn = hitL + (L - hitL) * (1 / (1 + d)), shade = walls && walls.some(([, wl]) => Math.abs(zn - wl) < 0.5);
-    x.fillStyle = shade ? '#101723' : CLS_TINT[CLS.P.indexOf(CLS.rot[k])]; x.fillRect(i, j, 2, 2);
-  }
+const clsWho = (spots, d, L) => { const { G, E, ids } = clsAsk(spots, { at: [d, L], serve: true }); return ids.indexOf(E.vm6Possession(0, G.B).passer); };   // 接發球：這個落點誰去接（0～5）
+function clsPaint(only = null) {   // 三個後排各守哪一塊，把自己半場塗滿
+  const M = CLS.marks, x = M.mapC.getContext('2d'), n = 72, s = 9 / n, own = clsBack(), tint = (k) => CLS_TINT[CLS.P.indexOf(CLS.rot[k])]; x.clearRect(0, 0, n, n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = clsZone((j + 0.5) * s, 4.5 - (i + 0.5) * s, own); if (only != null && k !== only) continue; x.fillStyle = tint(k); x.fillRect(i, j, 1, 1); }
   M.map.material.map.needsUpdate = true; M.mapOn = true;
 }
 const clsNow = () => CLS.rot.map((p) => p.home);
@@ -26525,17 +26528,25 @@ const clsNow = () => CLS.rot.map((p) => p.home);
 const CLS_ACT = {
   // 位置：對方發球 → 接 → 舉 → 打，走完一整球
   recvBall() {
-    const sp = clsNow(), k = clsWho(sp, 6.6, 0.6, [], true), D = CLS.rot[k], S = clsRole('S'), H = clsRole('OH', true), Q = clsSet('high', [0.95, -1.0]);
+    const sp = clsNow(), k = clsWho(sp, 6.6, 0.6), D = CLS.rot[k], S = clsRole('S'), H = clsRole('OH', true), Q = clsSet('high', [0.95, -1.0]);
     const A = clsChain([-8.6, 1.6, 2.5], [{ p: D, at: [6.4, 0.6, 0.78], T: 1.25, how: 'bump' }, { p: S, at: [0.95, -1.0, 2.6], T: 1.35, how: 'set' }, { p: H === D ? clsRole('OPP') : H, ...Q, how: 'hit' }], [-6.2, -2.2, BALL_R], 0.5, { snd: 'serve' });
     return ['wide', A];
   },
   // 防守：對面從 hitL 打到 [d, L]，該接的人去接
   dig(d, L, hitL = 0, walls = []) {
-    const k = clsWho(clsNow(), d, L, walls.map((w) => w[0])), p = CLS.rot[k], o = clsOpp(-3.8, hitL * 1.1), near = d < 4.6;
+    const k = clsZone(d, L), p = CLS.rot[k], o = clsOpp(-3.8, hitL * 1.1), near = d < 4.6;
     const A = clsChain([-1.2, hitL > 0 ? hitL - 2.6 : hitL + 2.6, 2.5], [{ p: o, at: [-1.1, hitL, 3.05], T: 1.15, how: near ? 'tip' : 'hit' }, { p, at: [Math.max(0.9, d - 0.25), L, 0.72], T: near ? 0.95 : 0.55, how: 'bump' }], [1.0, -1.0, 2.6], 1.35, { snd: 'set', tail: 0.2 });
     for (const [i, wl] of walls) clsAlso(A, CLS.rot[i], wl, A.hits[0] + 0.05);
     const at = clsW(d, L); A.cue.push([A.hits[0] - 0.9, () => { CLS.marks.spot.visible = true; CLS.marks.spot.position.set(at.x, 0.05, at.z); }], [A.hits[1], () => { CLS.marks.spot.visible = false; }]);
     A.who = k; return [null, A];
+  },
+  // 防守：扣球打到攔網的手（ONE TOUCH）、往後場飛，後中去接
+  touch(hitL, walls) {
+    const m = clsBack()[1], p = CLS.rot[m], o = clsOpp(-3.8, hitL * 1.1), W = walls.slice().sort((a, b) => Math.abs(a[1] - hitL) - Math.abs(b[1] - hitL))[0], end = hitL ? -Math.sign(hitL) * 1.3 : 1.2;
+    const A = clsChain([-1.2, hitL > 0 ? hitL - 2.6 : hitL + 2.6, 2.5], [{ p: o, at: [-1.1, hitL, 3.05], T: 1.15, how: 'hit' }, { p: CLS.rot[W[0]], at: [0.1, W[1], 2.95], T: 0.09, how: 'block' }, { p, at: [8.2, end, 0.72], T: 1.2, how: 'bump' }], [1.0, -1.0, 2.6], 1.5, { snd: 'set', tail: 0.2 });
+    for (const [i, wl] of walls) if (i !== W[0]) clsAlso(A, CLS.rot[i], wl, A.hits[1]);
+    const at = clsW(8.45, end); A.cue.push([A.hits[1], () => { CLS.marks.spot.visible = true; CLS.marks.spot.position.set(at.x, 0.05, at.z); }], [A.hits[2], () => { CLS.marks.spot.visible = false; }]); clsTrail(A, [2]);
+    A.who = m; return [null, A];
   },
   // 球路：舉球
   set(v) {
@@ -26605,17 +26616,16 @@ Object.assign(globalThis.VBClassStage, {
   },
   wipe() { clsEnd(); clsTrail(null); clsTags(); const M = CLS.marks; M.spot.visible = false; M.mapOn = false; M.ring.forEach((m) => { m.visible = false; }); },
   rings(ks, color = '#E5484D') { CLS.P.forEach((p, i) => { const m = CLS.marks.ring[i]; m.visible = ks.includes(CLS.rot.indexOf(p) + 1); m.material.color.set(color); }); },
-  paint(only) { clsPaint(clsNow(), only == null ? null : only - 1); },
+  paint(only) { clsPaint(only == null ? null : only - 1); },
   unpaint() { CLS.marks.mapOn = false; },
   // 對面從左、中、右打：前排去攔、後排補位、重畫範圍
   threat(side) {
     clsEnd(); const L = side * 3, { walls, out: sp } = clsDefend(L);
-    CLS.mode = sp; clsHome(false); clsPaint(sp, null, walls, L); CLS.threat = { L, walls }; return CLS.threat;
+    CLS.mode = sp; clsHome(false); clsPaint(); CLS.threat = { L, walls }; return CLS.threat;
   },
-  digOpen() {   // 打到補位的人守的地方：離攔網最遠的那個後排
-    const { L, walls } = CLS.threat, sp = clsNow(), k = [0, 4, 5].sort((p, q) => Math.abs(sp[q][1] - L) - Math.abs(sp[p][1] - L))[0]; return [Math.min(8.6, sp[k][0] + 0.7), clamp(sp[k][1], -3.9, 3.9), L, walls];
-  },
-  who: (d, L) => clsWho(clsNow(), d, L) + 1,
+  touchBall: () => [CLS.threat.L, CLS.threat.walls],
+  tipBall: () => { const { L, walls } = CLS.threat; return [3.4, L ? Math.sign(L) * 0.7 : -0.9, L, walls]; },   // 吊到中間，扣球那一側的後排往前接
+  who: (d, L) => clsZone(d, L) + 1,
   role: (n) => CLS.rot[n - 1].role,
   at(d, L) { const M = CLS.marks; M.spot.visible = d != null; if (d != null) { const p = clsW(d, L); M.spot.position.set(p.x, 0.05, p.z); } },
   blow() { sfx('whistle', 0.8); },

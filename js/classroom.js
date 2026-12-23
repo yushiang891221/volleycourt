@@ -131,29 +131,29 @@
   // ---- 第三課：防守範圍
   const defend = (now) => { S.reset(0); S.form('defense', now); };
   const DEFENSE = [
-    { t: '後排各守一塊', s: '前排攔網，後排三個人把後面分成三塊。',
+    { t: '後排各守一塊', s: '前排攔網，後排三個人把整個場地守完。',
       in() { defend(true); S.marks({ nums: false }); roleTags(); S.paint(); say('地上的顏色，是誰去接的範圍'); keys(btn(5, '左後方') + btn(6, '後排中間') + btn(1, '右後方') + btn('all', '全部', 'main')); lit('all'); },
       key(k) {
         cancel(); lit(k); if (k === 'all') { S.paint(); S.rings([]); say('地上的顏色，是誰去接的範圍'); return; }
-        const L = { 5: 2.8, 6: 0, 1: -2.7 }[k]; if (L == null) return; const n = S.who(7.2, L); S.paint(n); S.rings([n], '#FFB81C');
-        say({ 5: '左後方：中間手守', 6: '後排中間：大砲守，範圍最大', 1: '右後方：舉球員守，他盡量不接第一球' }[k]);
+        const p = { 5: [5, 2.8], 6: [8, 0], 1: [5, -2.7] }[k]; if (!p) return; const n = S.who(...p); S.paint(n); S.rings([n], '#FFB81C');
+        say({ 5: '左後方：守自己這一塊，還有中間的吊球', 6: '後排中間：守後場，還有 ONE TOUCH 往後飛的球', 1: '右後方：守自己這一塊，還有中間的吊球' }[k]);
       } },
-    { t: '這球誰去接', s: '離落點近的人去接，其他人讓開。',
+    { t: '這球誰去接', s: '球落在誰的範圍，就由誰去接。',
       in() { defend(true); S.marks({ nums: false }); roleTags(); S.paint(); keys(btn('go', '換一球', 'main')); say('點自己半場的地板，看誰去接'); later(() => this.ball(6.4, 1.5), 1.6); },
       key(k) { if (k === 'go') this.ball(3.2 + Math.random() * 5, -3.6 + Math.random() * 7.2); },
       floor(p) { if (p && p[0] > 1 && p[0] < 8.8 && Math.abs(p[1]) < 4.4) this.ball(...p); },
       ball(d, L) {
         cancel(); defend(true); S.paint(); lit('go'); const who = S.role(S.who(d, L)); say('對方打過來');
-        S.play('dig', [d, L], { cam: null, touch: n => { if (n === 2) say(`${ROLE[who][0]}離得最近，他去接`); }, done: () => { lit(null); S.form('defense'); say('點自己半場的地板，看誰去接'); } });
+        S.play('dig', [d, L], { cam: null, touch: n => { if (n === 2) say(`${ROLE[who][0]}守這一塊，他去接`); }, done: () => { lit(null); S.form('defense'); say('點自己半場的地板，看誰去接'); } });
       } },
-    { t: '對方從哪裡打', s: '攔網會擋掉一塊，後排往沒擋住的地方補。',
+    { t: '對方從哪裡打', s: '後中留在後場，兩邊後排往前顧中間的吊球。',
       in() { defend(true); S.marks({ nums: false }); roleTags(); keys(btn('l', '從左邊打') + btn('m', '從中間打') + btn('r', '從右邊打')); say('選對方從哪裡打'); later(() => this.key('l'), 1.0); },
       key(k) {
-        const v = { l: 1, m: 0, r: -1 }[k]; if (v == null) return; cancel(); S.wipe(); S.shot('top'); lit(k); S.threat(v); say('深色是攔網擋住的，球比較難打過來');
-        later(() => { say('打到沒擋住的地方，後排剛好在'); S.play('dig', S.digOpen(), { cam: null, done: () => { S.threat(v); say('換一邊看看'); } }); }, 3.2);
+        const v = { l: 1, m: 0, r: -1 }[k]; if (v == null) return; cancel(); S.wipe(); S.shot('top'); lit(k); S.threat(v); say('三個後排，把整個場地守完');
+        later(() => { say('ONE TOUCH 往後飛：後中去接'); S.play('touch', S.touchBall(), { cam: null, done: () => { S.threat(v); say('吊中間：旁邊的後排往前接'); later(() => S.play('dig', S.tipBall(), { cam: null, done: () => { S.threat(v); say('換一邊看看'); } }), 1.5); } }); }, 2.8);
       } },
-    { quiz: () => [[7.0, 1.0, '近的人去接'], [6.8, 3.4, '近的人去接'], [7.8, -1.0, '舉球員盡量不接第一球']].map(([d, L, no]) => ({
-      q: '球會落在黃圈。誰去接？', opts: ['S', 'OH', 'MB'].map(k => [k, ROLE[k][0]]), set: () => { defend(true); roleTags(); S.at(d, L); }, a: () => S.role(S.who(d, L)), ok: '對，他離得最近', no, after: () => S.play('dig', [d, L], { cam: null, done: () => S.form('defense') }) })) }
+    { quiz: () => [[7.8, -1.2, '後場是後中守的'], [5.4, 3.2, '看球在誰那一邊'], [3.2, -0.9, '中間的吊球，兩邊後排往前接']].map(([d, L, no]) => ({
+      q: '球會落在黃圈。誰去接？', opts: ['S', 'OH', 'MB'].map(k => [k, ROLE[k][0]]), set: () => { defend(true); roleTags(); S.at(d, L); }, a: () => S.role(S.who(d, L)), ok: '對，這一塊是他守的', no, after: () => S.play('dig', [d, L], { cam: null, done: () => S.form('defense') }) })) }
   ];
 
   // ---- 第四課：球路

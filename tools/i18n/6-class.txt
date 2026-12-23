@@ -112,35 +112,36 @@
 對，站中間才能往兩邊攔 | Correct. From the middle he can block both sides | 正解。中央なら左右どちらにもブロックに行けます
 他要往左右兩邊去攔網 | The middle has to block both sides | 左右どちらにもブロックに行く役です
 後排各守一塊 | The back row splits the floor | 後衛は分担して守る
-前排攔網，後排三個人把後面分成三塊。 | The front row blocks. The back row splits the rest into three. | 前衛がブロックし、後衛の3人で後ろを3つに分けます。
+前排攔網，後排三個人把整個場地守完。 | The front row blocks. Three back-row players cover the whole court. | 前衛がブロックし、後衛の3人でコート全体を守ります。
 地上的顏色，是誰去接的範圍 | The colors show who takes each area | 床の色は、誰が取るかの範囲です
 左後方 | Back left | 左後ろ
 右後方 | Back right | 右後ろ
-左後方：中間手守 | Back left: the middle covers it | 左後ろ：ミドルが守る
-後排中間：大砲守，範圍最大 | Back middle: the outside covers the biggest area | バックセンター：アウトサイドが一番広く守る
-右後方：舉球員守，他盡量不接第一球 | Back right: the setter covers it but avoids the first ball | 右後ろ：セッターが守る。1本目はなるべく取らない
+左後方：守自己這一塊，還有中間的吊球 | Back left: own area plus tips to the middle | 左後ろ：自分の範囲と、中央へのフェイント
+後排中間：守後場，還有 ONE TOUCH 往後飛的球 | Back middle: the deep court plus one-touch balls off the block | バックセンター：コート奥と、ワンタッチで後ろへ飛んだ球
+右後方：守自己這一塊，還有中間的吊球 | Back right: own area plus tips to the middle | 右後ろ：自分の範囲と、中央へのフェイント
 這球誰去接 | Who takes this ball? | この球は誰が取る？
-離落點近的人去接，其他人讓開。 | The closest player takes it. Everyone else makes room. | 落下点に近い人が取り、ほかの人はよけます。
+球落在誰的範圍，就由誰去接。 | Whoever covers that area takes the ball. | 落ちた範囲を守る人が取ります。
 換一球 | Another ball | 次の球
 點自己半場的地板，看誰去接 | Tap your side of the floor to see who takes it | 自分のコートの床を押すと、誰が取るか見られます
 對方打過來 | They attack | 相手のスパイク
-舉球員離得最近，他去接 | The setter is closest and takes it | 一番近いセッターが取る
-大砲離得最近，他去接 | The outside is closest and takes it | 一番近いアウトサイドが取る
-中間手離得最近，他去接 | The middle is closest and takes it | 一番近いミドルが取る
-舉對離得最近，他去接 | The opposite is closest and takes it | 一番近いオポジットが取る
+舉球員守這一塊，他去接 | The setter covers this area and takes it | ここを守るセッターが取る
+大砲守這一塊，他去接 | The outside covers this area and takes it | ここを守るアウトサイドが取る
+中間手守這一塊，他去接 | The middle covers this area and takes it | ここを守るミドルが取る
 對方從哪裡打 | Where the attack comes from | 相手はどこから打つ？
-攔網會擋掉一塊，後排往沒擋住的地方補。 | The block takes away one area. The back row fills the open part. | ブロックが一部をふさぎ、後衛は空いた所を埋めます。
+後中留在後場，兩邊後排往前顧中間的吊球。 | Back middle stays deep. The two sides move up for tips to the middle. | バックセンターは奥に残り、両サイドは前へ出て中央のフェイントを守ります。
 從左邊打 | From the left | 左から
 從中間打 | From the middle | 中央から
 從右邊打 | From the right | 右から
 選對方從哪裡打 | Choose where they attack from | どこから打つか選ぼう
-深色是攔網擋住的，球比較難打過來 | Dark is behind the block, where it's harder to hit | 暗い所はブロックの陰。打ち込みにくい場所です
-打到沒擋住的地方，後排剛好在 | The ball gets past the block, and the back row is there | ブロックを抜けた球の先に、後衛がいます
+三個後排，把整個場地守完 | Three back-row players cover the whole court | 後衛3人でコート全体を守る
+ONE TOUCH 往後飛：後中去接 | One touch flies deep: back middle takes it | ワンタッチで奥へ：バックセンターが取る
+吊中間：旁邊的後排往前接 | Tip to the middle: the side player moves up | 中央へフェイント：サイドの後衛が前で取る
 換一邊看看 | Try another side | 別の側も見てみよう
 球會落在黃圈。誰去接？ | The ball lands in the yellow ring. Who takes it? | 黄色の輪に落ちます。誰が取る？
-對，他離得最近 | Correct. That player is closest | 正解。一番近い人です
-近的人去接 | The closest player takes it | 近い人が取ります
-舉球員盡量不接第一球 | The setter avoids the first ball | セッターは1本目をなるべく取りません
+對，這一塊是他守的 | Correct. That area is theirs | 正解。その人の範囲です
+後場是後中守的 | Back middle covers the deep court | コート奥はバックセンターの範囲
+看球在誰那一邊 | See whose side the ball is on | 球がどちら側か見よう
+中間的吊球，兩邊後排往前接 | Tips to the middle belong to the two sides | 中央のフェイントは両サイドが前で取る
 舉球的球路 | How sets fly | トスの軌道
 越高越好打，越平越快、越難攔。 | Higher is easier to hit. Flatter is faster and harder to block. | 高いほど打ちやすく、低いほど速くてブロックしにくい。
 4 號位高球 | High ball to zone 4 | ゾーン4へ高いトス
