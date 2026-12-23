@@ -62,12 +62,13 @@ const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 //   每分鐘印一行「還在跑哪個」；整輪超過 TOTAL_MS 剩下的標「沒跑」（checks.yml 的 timeout-minutes 要比這個大）。
 const TOTAL_MS = 16 * 60000, dur = (ms) => (ms % 60000 ? (ms / 1000) + ' 秒' : (ms / 60000) + ' 分鐘');
 // 本機除錯用：CI_ONLY=verify-a,verify-b 只跑這幾個；CI_LIMIT_MS 改預設上限
-// 12-23 GitHub 分幾台同時跑：CI_SHARD=1/8 只跑第 1 份（幾份合起來剛好是整張清單，不寫＝全部）。
-//   照每支大概花幾秒（COST，GitHub 上的秒數，12-23 先用估的；沒寫的當 COST_DEF 秒）由久到短，一支一支放進目前最少的那台 → 久的不會擠在同一台。
+// 12-23 GitHub 分幾台同時跑：CI_SHARD=1/6 只跑第 1 份（幾份合起來剛好是整張清單，不寫＝全部）。
+//   照每支大概花幾秒（COST，GitHub 上的秒數，12-23 照 cac8ff4 那輪實測；沒寫的當 COST_DEF 秒）由久到短，一支一支放進目前最少的那台 → 久的不會擠在同一台。
 //   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
-const COST = { 'verify-guest-teach': 300, 'verify-guest-phone': 200, 'verify-guest-again': 180, 'verify-guest-trial': 100, 'verify-touch-hold': 90, 'verify-move-poses': 40, 'verify-loading-gl': 30, 'verify-controls-ui': 15 }, COST_DEF = 4;
+const COST = { 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
+  'verify-manual-set-match': 12, 'verify-controls-ui': 11, 'verify-chat-week': 11, 'verify-ext-save': 9, 'verify-web020': 9, 'verify-srv-host': 7 }, COST_DEF = 1;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));
   for (const x of [...LIST].sort((a, b) => cost(b) - cost(a) || LIST.indexOf(a) - LIST.indexOf(b))) { const b = box.reduce((m, q) => (q.sec < m.sec ? q : m)); b.set.add(x); b.sec += cost(x); }

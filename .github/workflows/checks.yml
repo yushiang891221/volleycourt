@@ -21,11 +21,11 @@ jobs:
   checks:
     name: 檢查 ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    strategy:   # 12-23 分 8 台同時跑（run-ci.cjs 照每支花的時間平均分），8 台都過才算綠
-      # GitHub 免費帳號最多同時 20 台：main 只開 1 台確認是同一個提交 → 一次推送 9 台，連推兩筆 18 台還塞得下；再加台數前先算這個
+    strategy:   # 12-23 分 6 台同時跑（run-ci.cjs 照每支花的時間平均分），6 台都過才算綠。最慢一支（verify-guest-teach 約 4 分鐘）自己一台，再加台數也不會更快
+      # GitHub 免費帳號最多同時 20 台：main 只開 1 台確認是同一個提交 → 一次推送 7 台，連推三筆差不多塞得下；再加台數前先算這個
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/main' && '["main"]' || '["1/8","2/8","3/8","4/8","5/8","6/8","7/8","8/8"]') }}
+        shard: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/main' && '["main"]' || '["1/6","2/6","3/6","4/6","5/6","6/6"]') }}
     timeout-minutes: 20   # 比 run-ci 整輪上限（16 分鐘）多一點，讓 run-ci 自己標出沒跑的檢查
     env:
       TZ: Asia/Taipei   # 有些檢查照台灣時間算「禮拜日 00:00」這類時間點
