@@ -2,6 +2,7 @@
 //   自己走到最近的隊友旁邊（2.5 m 內）→ 拳頭往後拉、上身扭開 → 從側面一記勾拳打在臉上 → 他頭甩過去、身體歪一邊、手甩開、踉蹌半步
 //   12-23 使用者「晃一晃不用，被打的人被硬控太久了」：被打的反應 BONK.OUCH 毫秒就回正，而且整段都照常能走、能接球、不扣體力
 //   12-23 使用者「可以選部位瞄準，打到的部分也會相應反映」：看哪裡就打哪裡（畫面中心最靠近的部位）h：f 臉、l／r 左右肩膀、b 肚子；沒在看他＝打臉
+//   12-23 使用者「應該要每個部位都有感覺，被揍的人也要多點感受」：聲音、特效照部位不同；被打的人自己的畫面照部位頂一下（bonkCam，只在畫的那一下動鏡頭，瞄準和操作不變、0.4 秒內回正不來回晃）、那一側的畫面邊緣閃一下、手機震一下
 //   連線：送 emo { e: 'bonk', id: 打的人, t: 被打的人, h: 部位 }，每台照自己畫面上兩個人現在的位置畫（跟擊掌一樣），伺服器只轉送
 //   畫面：打的人 av._bonk、被打的人 av._bonkd（js/avatar-real.js bonkOnHand／bonkedHead，欄位說明在那邊）
 const BONK = { on: new Map(), R: 2.5, UP: 210, UP2: 370, DN: 100, STOP: 45, TAIL: 520, OUCH: 480, GAP: 0.7 };   // GAP＝自己兩肩中間離他頭多遠；UP＝站在旁邊時拳頭往後拉多久（ms）、UP2＝要走過去（2.5 m）時、DN＝揮出去多久、STOP＝打到時停一下、TAIL＝打到之後收手
@@ -49,6 +50,38 @@ function bonkAim(id) {
   for (const h of ['f', 'l', 'r', 'b']) { const p = bonkAt(id, av, h); if (!p) continue; const a = p.sub(C).angleTo(D) * (h === 'f' ? 0.7 : 1); if (a < bd) { bd = a; best = h; } }
   return best;
 }
+// 打到那一下：part 臉＝清脆、往旁邊噴；肩膀＝悶、小小一團；肚子＝低沉、慢慢往外一圈
+function bonkFeel(K, p, f, me) {
+  const part = K.part, mine = K.t === me, buzz = (ms) => { if (navigator.vibrate && coarse()) try { navigator.vibrate(ms); } catch (e) { /* 不支援就算了 */ } };
+  sfx(part === 'f' ? 'punchF' : part === 'b' ? 'punchB' : 'punchS', mine ? 1.2 : 0.8, p);
+  if (part === 'f') { vbBurst(p, '#FFFFFF', 10, 2.8, 0.06); vbBurst(p, '#FFD84D', 12, 2); }
+  else if (part === 'b') { vbBurst(p, '#FFFFFF', 8, 1.2, 0.07); if (MFX.on) for (const [r, dl] of [[0.55, 0], [0.38, 0.06]]) mfxAdd(1, p.x, p.y, p.z, { dx: f.x, dy: 0, dz: f.z, s0: 0.1, s1: r, life: 0.28, col: '#FFFFFF', al: 0.8, w: 0.07, delay: dl }); }
+  else { vbBurst(p, '#FFFFFF', 7, 1.9, 0.06); vbBurst(p, '#FF9A3D', 6, 1.4); }
+  if (mine || K.by === me) BONK.cam = { t0: performance.now(), part: mine ? part : 'me', d: K.d.clone() };
+  if (mine) { buzz(part === 'b' ? 55 : part === 'f' ? 35 : 22); bonkEdge(part, K.d); } else if (K.by === me) buzz(15);
+}
+// 鏡頭的右邊、前面（水平）
+function bonkAxes() { const r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).setY(0).normalize(); return { r, f: new THREE.Vector3(r.z, 0, -r.x) }; }
+// 被打的那一側畫面邊緣閃一下（中間不擋）
+function bonkEdge(part, d) {
+  let el = BONK.el; if (!el) { el = BONK.el = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:38;display:none'; document.body.appendChild(el); }
+  const x = part === 'b' ? 50 : part === 'l' ? 0 : part === 'r' ? 100 : d.dot(bonkAxes().r) > 0 ? 0 : 100, y = part === 'b' ? 100 : part === 'f' ? 40 : 65;
+  el.style.background = `radial-gradient(ellipse ${part === 'b' ? '75% 45%' : '38% 80%'} at ${x}% ${y}%,rgba(255,96,64,.85),rgba(255,96,64,0) 100%)`; fxFade(el, 0.6, 300, 30);
+}
+// 畫之前把鏡頭頂一下、畫完還原（renderScene，跟重扣的 smashCam 一樣）
+function bonkCam(on) {
+  const M = BONK.cam; if (!M) return;
+  if (!on) { if (M.on) { M.on = false; camera.position.copy(M.p); camera.quaternion.copy(M.q); camera.updateMatrixWorld(); } return; }
+  const t = performance.now() - M.t0, hit = M.part !== 'me', b = M.part === 'b', T1 = hit ? (b ? 65 : 45) : 30, T2 = hit ? (b ? 400 : 340) : 150; if (t >= T2) { BONK.cam = null; return; }
+  if (reduceMotion || !walk.on) return;
+  const s = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, e = t < T1 ? s(t / T1) : 1 - s((t - T1) / (T2 - T1)), tp = tpActive() ? 0.45 : 1, A = bonkAxes(), r = M.d.dot(A.r), fw = M.d.dot(A.f);
+  M.on = true; M.p = camera.position.clone(); M.q = camera.quaternion.clone();
+  camera.position.addScaledVector(M.d, (hit ? 0.06 : 0.04) * e);
+  if (M.part === 'f') { camera.rotateY(-0.24 * r * e * tp); camera.rotateX(-0.07 * fw * e * tp); camera.rotateZ(-0.17 * r * e * tp); }
+  else if (b) { camera.position.y -= 0.1 * e; camera.rotateX(-0.2 * e * tp); }
+  else if (hit) { const g = (M.part === 'l' ? -fw : fw) >= 0 ? 1 : -1; camera.rotateY(0.17 * g * e * tp); camera.rotateZ(0.06 * g * e * tp); }   // 那邊肩膀往後＝身體往那邊轉
+  camera.updateMatrixWorld();
+}
 function bonkStep() {
   if (!BONK.on.size) return;
   const now = performance.now(), me = vmMe(), s = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
@@ -84,12 +117,11 @@ function bonkStep() {
     if (a) a._bonk = { w, tw, hip, dn, lg, lo, c: (1 - go) * (1 - go), p, fd, f, side: K.side };
     if (!K.hit && ts >= K.at) {
       K.hit = true; K.th = now; K.d = part === 'f' ? out.clone().multiplyScalar(-0.85).addScaledVector(f, 0.5).normalize() : f.clone();
-      sfx('block', 0.75, P1); vbBurst(P1, '#FFFFFF', 8, 2.6, 0.06); vbBurst(P1, '#FFD84D', 10, 1.8);
-      if (K.t === me) vbShake(0.22, 0.07);
+      bonkFeel(K, P1, f, me);
     }
     // 被打的人：頭 0.05 秒甩過去，身體、手、腳晚一點跟上，OUCH 毫秒內全部回正（一下就好，不來回晃）
     if (v && K.hit && ![...BONK.on.values()].some((q) => q !== K && q.t === K.t && q.hit && q.th > K.th)) {
-      const t = now - K.th, c = (t1, t2) => (t < t1 ? s(t / t1) : 1 - s((t - t2) / (BONK.OUCH - t2)));
+      const t = now - K.th, own = K.t === me && !tpActive() ? 0.25 : 1, c = (t1, t2) => own * (t < t1 ? s(t / t1) : 1 - s((t - t2) / (BONK.OUCH - t2)));   // own：自己第一人稱靠鏡頭感覺，身體只動一點（歪太多會擋在畫面下面）；別人看到的照舊
       v._bonkd = t >= BONK.OUCH ? null : { h: c(50, 120), b: c(100, 150), a: c(130, 170), s: c(120, 170), st: t < 120 ? Math.sin(Math.PI * t / 120) : t > 230 ? Math.sin(Math.PI * clamp((t - 230) / (BONK.OUCH - 230), 0, 1)) * 0.5 : 0, d: K.d, part };
     }
     // 第一人稱（舊的手 ?fpb=0）也看得到自己的手；新的第一人稱直接看到自己的身體
