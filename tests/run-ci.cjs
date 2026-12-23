@@ -53,7 +53,7 @@ const LIST = [
 ];
 
 // 要跑比較久的檢查（毫秒）：{ 檢查名: 上限 }；GitHub 機器比本機慢一倍以上
-const SLOW = { 'verify-guest-teach': 360000 /* 沒有顯示卡時真的打三球 */, 'verify-guest-again': 300000 };
+const SLOW = { 'verify-guest-teach': 360000 /* 沒有顯示卡時真的打三球 */, 'verify-guest-again': 300000, 'verify-guest-phone': 360000 /* 換頁沒回應會重試 */ };
 const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 // 12-17 晚 卡住修正（總機：verify-fp-clip 讓整輪跑到快 9 分鐘沒跑完、看不出卡在哪）：
 //   以前用 spawnSync＋timeout：時間到只殺檢查本身，它開的無畫面 Chrome 還握著輸出管線 → spawnSync 一直等，整輪卡到 GitHub 15 分鐘砍掉。
