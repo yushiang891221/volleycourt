@@ -4,6 +4,7 @@
 //   2. 放開的通知整個沒收到：靠觸控事件附的「螢幕上還有哪些手指」收尾，不能一直走、一直伸手
 //   3. 倒地、暫停（重播）時先按住：恢復後接上；推著跑也不能又撲一次；只點一下就放的不接
 //   4. 跳起來舉、還沒離地就被中斷：不能一直舉著手
+//   5. 切到別的 App 再回來、整個觸控被系統取消、三根手指照不同順序放：全部要停，而且下一下馬上按得到
 // 用法：node tests/verify-touch-hold.cjs   （ROOT=資料夾 可以查別的版本；GPU=1 用顯示卡）
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
@@ -88,6 +89,13 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await until(`!${SET} && !__gym.walk.air`, 3000);
     if (await ev(`(() => { const w = __gym.walk, b = __gym.balls[0]; if (!b) return false; b.rest = 0; b.m.position.set(w.x - 3.8, 2.9, w.z); b.v.set(9, 1.5, 0); return true; })()`)) { await down(2, ...B.set); const jp = await until(`!!__gym.walk.jumpPrep || !!__gym.walk.air`, 400); await cancel(); await sl(1200); ok(jp && !await ev(SET), '跳起來舉、還沒離地就中斷：不會一直舉著手', { 有起跳: jp }); }
     else ok(false, '沒有球可以測跳起來舉');
+    // ---- 5. 切出去、整個取消、多指
+    const none = `${JOY} === 0 && !${RECV} && !__gym.walk.keys.has(' ') && !document.querySelectorAll('#vpad button.on').length`;
+    const next = async (n) => { await until('!__gym.walk.air && !__gym.walk.jumpPrep', 3000); await down(1, ...J); await move(1, 45); await down(2, ...B.bump); ok(await until(`${JOY} > 0.5 && ${RECV}`, 1500), n + '：下一下馬上按得到'); await up(2); await up(1); ok(await until(none, 1500), n + '：再放開都停'); };
+    await down(1, ...J); await move(1, 45); await down(2, ...B.bump); await until(`${JOY} > 0.5 && ${RECV}`); await ev(`dispatchEvent(new Event('blur')); void 0`); ok(await until(none, 1500), '切到別的 App：搖桿和「接」都停'); await up(2); await up(1); await next('切到別的 App 再回來');
+    await down(1, ...J); await move(1, 45); await down(2, ...B.bump); await until(`${JOY} > 0.5 && ${RECV}`); await cancel(); ok(await until(none, 1500), '整個觸控被系統取消：都停'); await next('被系統取消後');
+    for (const order of [[1, 2, 3], [3, 1, 2], [2, 3, 1]]) { await until('!__gym.walk.air && !__gym.walk.jumpPrep', 3000); await down(1, ...J); await move(1, 45); await down(2, ...B.bump); await down(3, ...B.jump); await sl(60); for (const i of order) await up(i); ok(await until(none, 1500), `三根手指照 ${order.join('、')} 的順序放：都停`); }
+    await next('三根手指之後');
     ok(!await ev(`document.querySelectorAll('#vpad button.on').length`), '最後沒有按鍵還亮著'); ok(!errs.length, '沒有網頁錯誤', errs.slice(0, 3));
   } catch (e) { fails++; console.log('FAIL ' + (e.stack || e)); } finally { try { ws && ws.close(); } catch (_) { /* 已關 */ } if (br) kill(br); server.close(); await sl(400); try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 4, retryDelay: 300 }); } catch (_) { /* 還鎖著 */ } }
   console.log(fails ? 'FAIL ' + fails : 'PASS verify-touch-hold'); process.exit(fails ? 1 : 0);
