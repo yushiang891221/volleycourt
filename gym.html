@@ -20320,7 +20320,7 @@ async function sfxSynth(kind, seed) {
 }
 // 真實音效（sfx/ 裡，室內球場錄的）：扣球、發球、球彈地、球打進網子、球鞋吱吱聲；舉球（短的「啵」）和墊球（悶的）是從發球那一聲切短、調音色做的
 const SFX_FILES = { spike: ['vb-spike'], serve: ['vb-serve'], floor: ['vb-floor-1', 'vb-floor-2'], net: ['vb-net'], set: ['vb-set'], bump: ['vb-bump'], squeak: [1, 2, 3, 4, 5, 6].map((i) => 'vb-squeak-' + i) };
-// 炫技喊招式名稱（2026-12-06 使用者給的原版音檔，去掉背景雜訊）：自己和別人用都聽得到，越遠越小聲；動作結束就淡出
+// 炫技喊招式名稱（12-24 換成自己用電腦語音做的，以前剪自別人的影片、沒有授權；來源寫在 assets/sfx/README.txt）：自己和別人用都聽得到，越遠越小聲；動作結束就淡出
 const EMO_VOICE = { shanshen: 1, langzi: 1, gouxiong: 1, yaotou: 1 };
 function emoVoice(key, x, z, dur) {
   if (!EMO_VOICE[key] || !SFX.on) return;
@@ -20328,7 +20328,7 @@ function emoVoice(key, x, z, dur) {
     if (!SFX.ctx) SFX.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const ac = SFX.ctx; sfxWake(ac);
     const vc = SFX.voice || (SFX.voice = {});
-    const buf = vc[key] || (vc[key] = fetch(`assets/sfx/emote-${key}.mp3?v=3`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).catch((e) => { delete vc[key]; throw e; }));   /* 載入失敗下次再抓 */
+    const buf = vc[key] || (vc[key] = fetch(`assets/sfx/emote-${key}.mp3?v=4`).then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).catch((e) => { delete vc[key]; throw e; }));   /* 載入失敗下次再抓 */
     const t0 = performance.now();
     buf.then((b) => {
       const late = (performance.now() - t0) / 1000; if (late > 1) return;   // 第一次載入太久就不播了（動作都做一半了）

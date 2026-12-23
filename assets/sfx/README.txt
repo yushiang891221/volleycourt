@@ -9,3 +9,10 @@
   vb-bump      墊球的悶聲（從發球聲音高調低、濾掉高頻）
   vb-squeak-*  球鞋吱吱聲
 標誌桿、裁判哨、撲地等仍是程式合成。
+
+炫技喊聲（emote-*.mp3，44.1 kHz 單聲道）：2026-12-24 換掉原本剪自別人影片的四段
+來源：自己用語音工具 Fun-CosyVoice3-0.5B（Apache License 2.0）產生，聲音樣本是該專案附的 asset/cross_lingual_prompt.wav；沒有使用原影片的聲音。
+專案沒有寫樣本是誰錄的。
+  emote-shanshen  閃身步    emote-langzi  浪子踢球    emote-yaotou  搖頭晃腦
+  emote-gouxiong  狗熊哆嗦毛！隆咚框、隆咚框、隆咚隆咚隆咚框、隆咚框
+做法：D:\開排球場\volleygame\炫技喊聲試聽（使用者選：閃身步 2、浪子踢球 1、搖頭晃腦 4、狗熊第四版 4）
