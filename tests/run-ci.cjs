@@ -60,7 +60,10 @@ const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 //   每分鐘印一行「還在跑哪個」；整輪超過 TOTAL_MS 剩下的標「沒跑」（checks.yml 的 timeout-minutes 要比這個大）。
 const TOTAL_MS = 16 * 60000, dur = (ms) => (ms % 60000 ? (ms / 1000) + ' 秒' : (ms / 60000) + ' 分鐘');
 // 本機除錯用：CI_ONLY=verify-a,verify-b 只跑這幾個；CI_LIMIT_MS 改預設上限
-const RUN = process.env.CI_ONLY ? process.env.CI_ONLY.split(',').map((x) => x.trim()) : LIST, DEF_MS = +process.env.CI_LIMIT_MS || 240000;
+// 12-23 整輪超過 16 分鐘、最後三個沒跑到 → GitHub 分幾台同時跑：CI_SHARD=1/3 只跑第 1 份（照清單輪流分，幾份合起來剛好是整張清單，不寫＝全部）
+const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
+if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
+const RUN = process.env.CI_ONLY ? process.env.CI_ONLY.split(',').map((x) => x.trim()) : LIST.filter((_, i) => i % SHARD[1] === SHARD[0] - 1), DEF_MS = +process.env.CI_LIMIT_MS || 240000;
 function killTree(p) {
   try { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-p.pid, 'SIGKILL'); } catch (_) { /* 已經結束了 */ }
 }
@@ -80,6 +83,7 @@ function runOne(f, name, limit) {
 }
 let bad = 0; const t0 = Date.now();
 (async () => {
+if (process.env.CI_LIST) { console.log(RUN.join('\n')); return; }   // 只列出這一份有哪些，不跑
 for (const name of RUN) {
   if (Date.now() - t0 > TOTAL_MS) { bad++; rows.push([name, '沒跑（整輪超時）', 0]); console.log(`::error title=${name}::整輪超過 ${dur(TOTAL_MS)}，這個沒跑`); continue; }
   const f = ['.cjs', '.mjs'].map((e) => path.join(root, 'tests', name + e)).find(fs.existsSync);

@@ -19,8 +19,12 @@ permissions:
 
 jobs:
   checks:
-    name: 檢查
+    name: 檢查 ${{ matrix.shard }}
     runs-on: ubuntu-latest
+    strategy:   # 12-23 清單變長、一台跑超過 16 分鐘 → 分三台同時跑，三台都過才算綠
+      fail-fast: false
+      matrix:
+        shard: ['1/3', '2/3', '3/3']
     timeout-minutes: 20   # 比 run-ci 整輪上限（16 分鐘）多一點，讓 run-ci 自己標出沒跑的檢查
     env:
       TZ: Asia/Taipei   # 有些檢查照台灣時間算「禮拜日 00:00」這類時間點
@@ -48,3 +52,5 @@ jobs:
       - name: 跑檢查
         if: steps.same.outputs.skip != 'true'
         run: node tests/run-ci.cjs
+        env:
+          CI_SHARD: ${{ matrix.shard }}
