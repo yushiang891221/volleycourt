@@ -24,7 +24,7 @@ const LIST = [
   // 12-23 排球小教室：教的站位、輪轉、小測驗跟比賽同一套（不開瀏覽器）。真的走完一課：本機跑 node tests/verify-classroom-3d.cjs
   'verify-classroom',
   // 比賽、AI、規則
-  'verify-ai-serve-net', 'verify-ai-takeover', 'verify-arena-ball', 'verify-beach-sand', 'verify-beach-walk', 'verify-snow-map', 'verify-block-landing', 'verify-recv-assist', 'verify-phone-set-run', 'verify-toss-overlap', 'verify-emote-serve', 'verify-easy-ai', 'verify-set-owner', 'verify-second-save', 'verify-recv-grade', 'verify-ai-third-over', 'verify-point-log', 'verify-bot-look',
+  'verify-ai-serve-net', 'verify-ai-takeover', 'verify-arena-ball', 'verify-beach-sand', 'verify-beach-walk', 'verify-snow-map', 'verify-block-landing', 'verify-recv-assist', 'verify-phone-set-run', 'verify-toss-overlap', 'verify-emote-serve', 'verify-easy-ai', 'verify-set-owner', 'verify-ai-three-reports', 'verify-second-save', 'verify-recv-grade', 'verify-ai-third-over', 'verify-point-log', 'verify-bot-look',
   'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
   'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-float', 'verify-serve-again', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
@@ -46,7 +46,9 @@ const LIST = [
   'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db',
   'verify-crash-mark', 'verify-loading-gl',   // 12-23 手機當掉：疑似閃退只在真的閃退時記、載入畫面畫完就還 3D
   'verify-play-stats-db',   // 12-23 玩家統計（supabase/075）：每天人數、回頭率、只打一場
+  'verify-trial-steps',   // 12-23 訪客試玩走到哪一步（supabase/076、/api/trial、js/trial-steps.js）
   'verify-log-country',   // 12-23 比賽順暢度記兩碼國家、各國延遲查詢
+  'verify-phone-dead-60',   // 12-23 手機死球、等發球、拋球、重播 60 張；載東西頓一下不會降畫質
   'verify-touch-late',   // 12-22 手機按鍵晚到多記：哪顆鍵、貼邊、遊戲閒忙、另一指、主畫面
   'verify-i18n',   // 12-23 日文、英文介面：對照表格式、中文玩家不受影響、名字聊天不翻；沒翻的只列數量不擋
   'verify-touch-hold',   // 12-23 手機卡鍵：手指沒離開不能中斷、離開一定要停；重播和倒地先按住要接上（無畫面 Chrome 真觸控）
@@ -63,10 +65,20 @@ const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 //   每分鐘印一行「還在跑哪個」；整輪超過 TOTAL_MS 剩下的標「沒跑」（checks.yml 的 timeout-minutes 要比這個大）。
 const TOTAL_MS = 16 * 60000, dur = (ms) => (ms % 60000 ? (ms / 1000) + ' 秒' : (ms / 60000) + ' 分鐘');
 // 本機除錯用：CI_ONLY=verify-a,verify-b 只跑這幾個；CI_LIMIT_MS 改預設上限
-// 12-23 整輪超過 16 分鐘、最後三個沒跑到 → GitHub 分幾台同時跑：CI_SHARD=1/3 只跑第 1 份（照清單輪流分，幾份合起來剛好是整張清單，不寫＝全部）
+// 12-23 GitHub 分幾台同時跑：CI_SHARD=1/6 只跑第 1 份（幾份合起來剛好是整張清單，不寫＝全部）。
+//   照每支大概花幾秒（COST，GitHub 上的秒數，12-23 照 cac8ff4 那輪實測；沒寫的當 COST_DEF 秒）由久到短，一支一支放進目前最少的那台 → 久的不會擠在同一台。
+//   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
-const RUN = process.env.CI_ONLY ? process.env.CI_ONLY.split(',').map((x) => x.trim()) : LIST.filter((_, i) => i % SHARD[1] === SHARD[0] - 1), DEF_MS = +process.env.CI_LIMIT_MS || 240000;
+const COST = { 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
+  'verify-manual-set-match': 12, 'verify-controls-ui': 11, 'verify-chat-week': 11, 'verify-ext-save': 9, 'verify-web020': 9, 'verify-srv-host': 7 }, COST_DEF = 1;
+function shards(n) {
+  const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));
+  for (const x of [...LIST].sort((a, b) => cost(b) - cost(a) || LIST.indexOf(a) - LIST.indexOf(b))) { const b = box.reduce((m, q) => (q.sec < m.sec ? q : m)); b.set.add(x); b.sec += cost(x); }
+  if (new Set(LIST).size !== LIST.length || box.reduce((s, b) => s + b.set.size, 0) !== LIST.length) throw new Error('清單有重複，或分台少了檢查');
+  return box.map((b) => LIST.filter((x) => b.set.has(x)));   // 每台裡面照清單的順序跑
+}
+const RUN = process.env.CI_ONLY ? process.env.CI_ONLY.split(',').map((x) => x.trim()) : shards(SHARD[1])[SHARD[0] - 1], DEF_MS = +process.env.CI_LIMIT_MS || 240000;
 function killTree(p) {
   try { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-p.pid, 'SIGKILL'); } catch (_) { /* 已經結束了 */ }
 }
@@ -105,6 +117,7 @@ for (const name of RUN) {
 }
 const total = ((Date.now() - t0) / 1000).toFixed(0);
 console.log(`\n${RUN.length} 個檢查：${RUN.length - bad} 通過、${bad} 失敗，共 ${total} 秒`);
+if (summary) console.log(`::notice title=這台 ${total} 秒、${RUN.length} 支，最慢的五支::${[...rows].sort((x, y) => y[2] - x[2]).slice(0, 5).map((r) => `${r[0]} ${r[2].toFixed(0)} 秒`).join('、')}`);   // 不登入也查得到，用來調 COST
 if (summary) {
   const fails = rows.filter((r) => r[1] !== '通過');
   fs.appendFileSync(summary, `## ${bad ? '有 ' + bad + ' 個檢查失敗' : '全部通過'}（${RUN.length} 個，${total} 秒）\n\n` +

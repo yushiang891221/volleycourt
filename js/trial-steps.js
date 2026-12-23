@@ -1,0 +1,28 @@
+// 12-23 使用者「要做」：訪客試玩走到哪一步，看新玩家在哪裡離開。用法：走到那一步就叫 trialStep('done')，重複叫沒關係
+//   open 打開體驗場、start 可以動了、taught 接舉扣攔都教完、skip 按了跳過教學、done 打完一場（要在 markTrialDone 之後叫）、
+//   login 體驗過的裝置第一次登入、real 登入後第一次進真的比賽（練習、體驗場不要叫）
+//   每台裝置每一步只送一次；只送「哪一步、哪種裝置」，沒有帳號和代號。送不出去就算了，永遠不丟錯、不用等。
+//   不送：本機、爬蟲、測試站的「用訪客身分測試」（可以一直重來）
+const SENT = 'vb.trial.steps', STEPS = ['open', 'start', 'taught', 'skip', 'done', 'login', 'real'];
+let here = [];   // 不能存檔的瀏覽器：至少這一頁不重複送
+
+export function trialStep(step) {
+  try {
+    if (!STEPS.includes(step)) return false;
+    const host = location.hostname, test = /(^|\.)volleycourt-static\.pages\.dev$/.test(host);
+    if (!test && !/(^|\.)playone\.fyi$/.test(host)) return false;
+    if (/bot\b|bot\/|crawl|spider|Google-InspectionTool|GoogleOther|Lighthouse|HeadlessChrome/i.test(navigator.userAgent)) return false;   // 跟 js/err-report.js 同一條
+    try { if (sessionStorage.getItem('vb.guest.test')) return false; } catch { /* 讀不到就當沒開 */ }
+    let sent = here, tried = false;
+    try { sent = [...here, ...(localStorage.getItem(SENT) || '').split(',')]; tried = localStorage.getItem('vb.trial.done') === '1'; } catch { /* 用這一頁記得的 */ }
+    if (sent.includes(step)) return false;
+    if (step === 'login' && !tried && !here.includes('done')) return false;   // 沒體驗過的人登入不算
+    if (step === 'real' && !sent.includes('login')) return false;             // 只算體驗完才登入的人
+    here.push(step); sent = STEPS.filter((s) => sent.includes(s) || here.includes(s));
+    try { localStorage.setItem(SENT, sent.join(',')); } catch { /* 不能存：這一頁記得就好 */ }
+    const d = !matchMedia('(pointer: coarse)').matches ? 'pc' : Math.min(screen.width, screen.height) >= 700 ? 'pad' : 'phone';
+    // 測試站自己沒有資料庫金鑰 → 送正式站的接口（那邊看來源記成測試站）
+    fetch((test ? 'https://playone.fyi' : '') + '/api/trial', { method: 'POST', mode: test ? 'no-cors' : 'same-origin', credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ s: step, d }) }).catch(() => {});
+    return true;
+  } catch { return false; }
+}

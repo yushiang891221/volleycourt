@@ -782,7 +782,7 @@ function realStepBall(av) {
 // 12-10 扣球：離揮臂那邊肩膀 1.3 m 內最近的球（只動畫面：手伸到球上）
 function realSpikeBall(av) {
   if (!av.arms) return null; av.arms[av.left ? 1 : 0].getWorldPosition(RB_S);
-  let best = null, bd = 1.3;
+  let best = null, bd = 2.6;   // 1.3 m 內揮臂手才伸過去（spikeOnBall 自己看距離）；遠一點是給輔助手提早收（offArmTuck）
   for (const m of LIVE_BALLS) { if (!m.parent || !ballShown(m) || m.userData.held) continue; m.updateWorldMatrix(true, false); RB_P.setFromMatrixPosition(m.matrixWorld); const d = RB_P.distanceTo(RB_S); if (d < bd) { bd = d; best = (av._sbv || (av._sbv = new THREE.Vector3())).copy(RB_P); } }
   return best;
 }

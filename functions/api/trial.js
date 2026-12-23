@@ -1,0 +1,26 @@
+// 12-23 使用者「要做」：訪客試玩走到哪一步，只加次數（js/trial-steps.js 送來的）
+//   POST /api/trial  {s: 哪一步, d: phone／pad／pc} → Supabase 的 trial_step（supabase/076）
+//   只存合計：不存 IP、帳號、裝置代號、國家。正式站或測試站看 Origin，不採用網頁自己說的。
+import { SUPABASE_URL } from '../../js/auth-config.js';
+
+const STEPS = new Set(['open', 'start', 'taught', 'skip', 'done', 'login', 'real']), DEVS = new Set(['phone', 'pad', 'pc']);
+const done = (status = 204) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
+function siteOf(origin) {
+  let h; try { h = new URL(origin).hostname; } catch { return ''; }
+  return /(^|\.)playone\.fyi$/.test(h) ? 'prod' : /(^|\.)volleycourt-static\.pages\.dev$/.test(h) ? 'test' : '';
+}
+
+export async function onRequest({ request, env }) {
+  if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) return done(503);
+  const site = siteOf(request.headers.get('origin')); if (!site) return done(403);
+  const raw = await request.text(); if (raw.length > 200) return done(413);
+  let b; try { b = JSON.parse(raw); } catch { return done(400); }
+  if (!b || !STEPS.has(b.s) || !DEVS.has(b.d)) return done(400);
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/trial_step`, { method: 'POST', signal: AbortSignal.timeout(6000),
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_step: b.s, p_dev: b.d, p_env: site }) });
+    return done(r.ok ? 204 : 502);
+  } catch { return done(502); }
+}

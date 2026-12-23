@@ -10,9 +10,9 @@ on:
     branches: [game-site, main]
   workflow_dispatch:   # 也可以在 GitHub 的 Actions 頁面手動按「Run workflow」
 
-concurrency:   # 同一個分支連推好幾次：只跑最新那次
-  group: checks-${{ github.ref }}
-  cancel-in-progress: true
+concurrency:   # 12-23 每個提交各自一組：後面的推送不再取消前面那筆，大家不用互相等（以前一筆等一筆推，一晚排了四輪）
+  group: checks-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -21,10 +21,11 @@ jobs:
   checks:
     name: 檢查 ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    strategy:   # 12-23 清單變長、一台跑超過 16 分鐘 → 分三台同時跑，三台都過才算綠
+    strategy:   # 12-23 分 6 台同時跑（run-ci.cjs 照每支花的時間平均分），6 台都過才算綠。最慢一支（verify-guest-teach 約 4 分鐘）自己一台，再加台數也不會更快
+      # GitHub 免費帳號最多同時 20 台：main 只開 1 台確認是同一個提交 → 一次推送 7 台，連推三筆差不多塞得下；再加台數前先算這個
       fail-fast: false
       matrix:
-        shard: ['1/3', '2/3', '3/3']
+        shard: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/main' && '["main"]' || '["1/6","2/6","3/6","4/6","5/6","6/6"]') }}
     timeout-minutes: 20   # 比 run-ci 整輪上限（16 分鐘）多一點，讓 run-ci 自己標出沒跑的檢查
     env:
       TZ: Asia/Taipei   # 有些檢查照台灣時間算「禮拜日 00:00」這類時間點
@@ -32,25 +33,27 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # 有些檢查要讀舊提交（git show 舊版本比對）
-      - name: main 跟 game-site 同一個提交就不重跑（看 game-site 那次的結果）
-        id: same
+      - name: main 不重跑，只確認這個提交在 game-site（看 game-site 那次的結果）
+        if: matrix.shard == 'main'
         run: |
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ] && [ "$(git rev-parse origin/game-site)" = "$GITHUB_SHA" ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "main 跟 game-site 是同一個提交 ${GITHUB_SHA:0:7}：檢查只在 game-site 跑一次，結果看 game-site 那次" >> "$GITHUB_STEP_SUMMARY"
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/game-site; then
+            echo "${GITHUB_SHA:0:7} 在 game-site：檢查只在 game-site 跑，結果看 game-site 那次，這裡的綠不算數" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error title=main 跟 game-site 不同::${GITHUB_SHA:0:7} 不在 game-site，沒有跑過檢查。game-site 和 main 要推同一個提交"
+            exit 1
           fi
       - uses: actions/setup-node@v5
-        if: steps.same.outputs.skip != 'true'
+        if: matrix.shard != 'main'
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: server/package-lock.json
       - name: 安裝伺服器套件（three、ws、測試資料庫 PGlite）
-        if: steps.same.outputs.skip != 'true'
+        if: matrix.shard != 'main'
         run: npm ci --no-audit --no-fund
         working-directory: server
       - name: 跑檢查
-        if: steps.same.outputs.skip != 'true'
+        if: matrix.shard != 'main'
         run: node tests/run-ci.cjs
         env:
           CI_SHARD: ${{ matrix.shard }}
