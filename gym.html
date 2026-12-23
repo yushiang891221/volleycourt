@@ -10761,7 +10761,9 @@ function serveLaunch(ball, p0, type, q, aim, chg = null, how = null) {
   // 跳發：只說球速；沒打好就說最差的那一項，下一球知道改哪裡
   const why = J && J.P < 0.85 ? Object.entries({ toss: '拋太低', high: '打點太低', time: (how && how.early > 0.2) ? '揮太早' : '沒打正', chg: J.zone === 'late' || J.zone === 'over' ? '用力過猛' : '力道太輕' }).sort((x, y) => (1 - J.f[y[0]]) * JSV.w[y[0]] - (1 - J.f[x[0]]) * JSV.w[x[0]])[0][1] : '';
   // 12-23 使用者「接扣攔舉不是會出現黃色的字，發球也要有」：跟扣球同一種黃字，第一行時速、第二行一個詞（跳發沒打好＝最該改的那一項）
-  if (typeof vbPop === 'function') { const kmh = Math.round(v.length() * 3.6); vbPop(`<b class="sp-k">${kmh}</b><small>km/h</small>`, type === 'jump' ? (jv.net ? '太短又太大力' : why || '完美跳發') : { std: '站發', float: '飄球', jfloat: '跳飄' }[type], p0, kmh); }
+  //   跳飄（使用者「那飄球的提示呢 本來就不會拋高」）：好壞看有沒有打正、力道有沒有停在金色（金色飄最兇），不寫拋球高低
+  const fw = !C || chg == null ? '跳飄' : q < 0.6 ? '沒打正' : sweet ? '飄得很兇' : C.zone === 'over' || C.zone === 'late' ? '用力過猛' : '力道太輕';
+  if (typeof vbPop === 'function') { const kmh = Math.round(v.length() * 3.6); vbPop(`<b class="sp-k">${kmh}</b><small>km/h</small>`, type === 'jump' ? (jv.net ? '太短又太大力' : why || '完美跳發') : { std: '站發', float: '飄球', jfloat: fw }[type], p0, kmh); }
   toast({ std: '發球！', float: '飄球！', jump: J && (J.P >= 0.85 ? '完美跳發！' : '跳發 ') + Math.round(v.length() * 3.6) + ' km/h' + (jv.net ? '・太短又太大力' : why ? '・' + why : ''), jfloat: (sweet ? '跳飄！飄得很兇' : '跳飄！') + (sweet ? '' : zt) }[type], 1100);
 }
 // ---- 站發（左鍵）／站飄（右鍵）：左手把球拋到頭前上方，右手拉弓、在最高點附近揮臂
