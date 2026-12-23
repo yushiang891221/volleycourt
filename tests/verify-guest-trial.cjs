@@ -232,6 +232,16 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       await until(what, `localStorage.getItem('vb.account.owner') === '${uid}'`); await walked(want, what);
     }
     ok('已登入的人流程不變；體驗過第一次登入有記到');
+    // 登入後第一次進真的比賽：練習、旁觀不算，自己上場才算，只算一次（14-loop.js realStep）
+    const before = 'open,start,done,login', played = { ...login, 'vb.trial.done': '1', 'vb.trial.steps': before };
+    const match = (watch) => ev(`(() => { const g = __gym, V = g.vm, saw = () => localStorage.getItem('vb.trial.steps'); if (!g.walk.on) return '還沒進場'; const c = g.state.items.find((i) => i.type === 'vb'); g.vmStart(c, -1, null); const T = V.team; if (${watch}) { V.team = [['別人', T[0][1]], T[1]]; g.step(0.016); V.team = T; } else g.step(0.016); return V.on + ' ' + saw(); })()`);
+    const enter = async (q) => { await go('gym.html?site=bs-shenjing&debug' + q + PWA); await until('進球場', `window.__gym?.walk?.on && __gym.state?.items?.length`, 90000); };
+    await fresh(played); steps.length = 0; await enter('&practice=1');
+    assert.equal(await match(false), 'true ' + before, '練習不算真的比賽');
+    await enter('');
+    assert.equal(await match(true), 'true ' + before, '旁觀不算');
+    assert.equal(await match(false), `true ${before},real`, '自己上場要算'); await match(false); await walked(['real'], '真的比賽只算一次');
+    ok('登入後第一次進真的比賽有記到；練習、旁觀不算');
     console.log('PASS 沒登入先體驗一場 2 對 2');
   } finally {
     try { ws && ws.close(); } catch (_) { /* 已關 */ }
