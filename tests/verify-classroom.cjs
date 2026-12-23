@@ -34,18 +34,31 @@ assert(!/NET\.send|(?<![.\w])VM\.\w+ = |balls\.push/.test(c2), '後面四課也�
   const block = c2.slice(c2.indexOf('let CLS_AI = null;'), c2.indexOf('function clsPaint(')), lvs = lv.slice(lv.search(/const VM_LEVELS = /)); const LV = Function(lvs.slice(0, lvs.search(/\n[\]}];/) + 3) + '; return VM_LEVELS;')();
   const CLS = { rot: ROLES.map((role, i) => ({ role, i })) }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const GAME = { V6_BASE: BASE, clamp, gameRandom: () => 0.5, rkGauss: () => 0, BALL_R: 0.105, NET: { peers: new Map() }, walk: {} };
-  const { clsForm, clsDefend, clsWho, clsZone } = Function('CLS', 'AI_GAME', 'createAi', 'VM_LEVELS', 'V6_BASE', block + '; return { clsForm, clsDefend, clsWho, clsZone };')(CLS, GAME, createAi, LV, BASE);
+  const { clsForm, clsDefend, clsWho, clsZone, clsOwner } = Function('CLS', 'AI_GAME', 'createAi', 'VM_LEVELS', 'V6_BASE', block + '; return { clsForm, clsDefend, clsWho, clsZone, clsOwner };')(CLS, GAME, createAi, LV, BASE);
   const role = (k) => CLS.rot[k].role, over = (F) => [[0, 1], [5, 2], [4, 3]].every(([b, f]) => F[b][0] >= F[f][0] - 0.15) && [[1, 2], [2, 3], [0, 5], [5, 4]].every(([a, b]) => F[a][1] <= F[b][1] + 0.15);
   for (let n = 0; n < 6; n++) {
     const R = clsForm('recv'), D = clsForm('defense'), A = clsForm('attack'), S = CLS.rot.findIndex((p) => p.role === 'S');
-    if (process.env.SHOW) console.log(n + 1, 'S 在', S + 1, JSON.stringify({ R, D, A, th: [1, 0, -1].map((x) => clsDefend(x * 3)) }, (k, v) => (typeof v === 'number' ? +v.toFixed(2) : v)));
+    if (process.env.SHOW) console.log(n + 1, 'S 在', S + 1, JSON.stringify({ R, D, A, th: [1, 0, -1].map((x) => clsDefend(x)) }, (k, v) => (typeof v === 'number' ? +v.toFixed(2) : v)));
     assert(over(R), `第 ${n + 1} 輪接發球站位不能越位`); assert(Math.hypot(A[S][0] - 0.9, A[S][1] + 1) < 0.01, '進攻時舉球員到舉球點');
     assert(role(clsWho(R, 6.6, 0.6)) !== 'S', '接發球不是舉球員接');
-    for (const x of [1, 0, -1]) { const { walls, out } = clsDefend(x * 3); assert(walls.length === (x ? 2 : 2), `兩個人攔網 ${x}：` + walls.length); for (const [k] of walls) assert(k >= 1 && k <= 3); const [r, m, l] = [0, 4, 5].sort((p, q) => D[p][1] - D[q][1]); assert(out[m][0] >= 7.5 && Math.abs(out[m][1]) < 1, '後中留在後場'); assert(out[l][1] > 2 && out[r][1] < -2 && out[l][0] < 6 && out[r][0] < 6, '兩邊後排往前'); assert.deepEqual([[8.6, 4], [8.6, 0], [8.6, -4], [3, 0.5], [3, -0.5], [5, 4], [5, -4]].map((p) => clsZone(...p)), [m, m, m, l, r, l, r], '後中守後場，兩邊守中間吊球和自己那一塊'); }
+    for (const x of [1, -1]) {   // 使用者給的參考圖「攔直線、守斜線」：六個人的位置和各自的範圍，兩邊左右相反
+      const Z = clsDefend(x), { own: W, out } = Z, z = (d, a) => clsZone(Z, d, a * x);
+      assert.equal(W.b.length, 2, '兩個人攔網'); assert.deepEqual([...W.b, ...W.f, ...W.c, ...W.m, ...W.n].sort(), [0, 1, 2, 3, 4, 5], '六個人都有事做'); for (const k of [...W.b, ...W.f]) assert(k >= 1 && k <= 3);
+      for (const k of W.b) assert(out[k][1] * x > 2.3, '攔在攻擊那一側'); for (const k of ['f', 'c', 'm', 'n']) assert.equal(clsZone(Z, ...out[W[k][0]]), k, '站在自己那一塊裡 ' + k);
+      { const [d, q] = out[W.m[0]], gap = (2.3 - 0.45 * d - q * x) * 0.91; assert(gap > 0.25 && gap < 0.5, '後中貼著攔網那條斜線 ' + gap); }
+      for (let d = 0.05; d < 9; d += 0.1) for (let a = -4.45; a < 4.5; a += 0.1) { const k = z(d, a), shut = a > 2.3 - 0.45 * d; assert(shut ? 'mn'.includes(k) : 'fcm'.includes(k), `範圍穿過攔網那條線 ${d} ${a} ${k}`); }
+      assert.deepEqual([z(2, -4), z(2, 0), z(5, -4), z(4.8, 0), z(8, -4), z(8.5, 0), z(8.5, 4), z(2, 3), z(5, 4)], ['f', 'f', 'c', 'c', 'm', 'm', 'm', 'n', 'n']);
+    }
+    for (const w of [1, 3]) {   // 對方中間打：只有單摳和三摳
+      const Z = clsDefend(0, w), { own: W, out } = Z, z = (d, q) => clsZone(Z, d, q);
+      assert.equal(W.b.length, w); assert.equal(W.f.length, 3 - w); assert.deepEqual([...W.b, ...W.f, ...W.c, ...W.m, ...W.n].sort(), [0, 1, 2, 3, 4, 5], '六個人都有事做'); if (w === 1) assert.equal(role(W.b[0]), 'MB', '單摳是中間手');
+      for (const key of ['f', 'c', 'm', 'n']) for (const k of W[key]) assert.equal(clsOwner(Z, ...out[k]), k, `中間打 ${w} 個人攔，站在自己那一塊裡 ${key}`);
+      for (const p of W.b) for (const q of W.b) assert(p === q || Math.abs(out[p][1] - out[q][1]) > 0.75, '攔網的人不能疊在一起');
+      assert.deepEqual([z(2, 3), z(2, -3), z(3.4, 0.5), z(3.4, -0.5), z(5, 4), z(5, -4), z(8.3, 0), z(8.5, 4)], [...(w === 1 ? ['f', 'f'] : ['c', 'n']), 'c', 'n', 'c', 'n', 'm', 'm']); }
     CLS.rot = CLS.rot.slice(1).concat(CLS.rot[0]);
   }
-  // 小測驗的落點：答案要是課文說的人（第一輪：左後中間手、後中大砲、右後舉球員）
-  { const pts = [...ui.matchAll(/\[(\d\.\d), (-?\d\.\d), '/g)].map((m) => [+m[1], +m[2]]); assert.deepEqual(pts.map((p) => role(clsZone(...p))), ['OH', 'MB', 'S'], '防守範圍小測驗'); }
+  { const Z = clsDefend(-1), O = Z.own; assert.deepEqual([O.f, O.c, O.m, O.n].map(([k]) => role(k)), ['OH', 'MB', 'OH', 'S'], '課文：前排大砲、後排中間手、後排大砲、後排舉球員'); assert(O.f[0] >= 1 && O.f[0] <= 3 && (O.m[0] === 0 || O.m[0] > 3));
+    const pts = [...ui.matchAll(/\[(\d\.\d), (-?\d\.\d), '/g)].map((m) => [+m[1], +m[2]]); assert.deepEqual(pts.map((p) => clsZone(Z, ...p)), ['m', 'f', 'n'], '防守範圍小測驗'); }
   // 站反的示範真的是犯規、站對的不是
   const O = (o) => over(BASE.map((q, i) => o[i + 1] || q)), eg = [...ui.matchAll(/(?:ok|fb|lr): \[(\{.*?\}), \[/g)].map((m) => Function('return ' + m[1])()); assert.deepEqual(eg.map(O), [true, false, false], '站位示範');
   // 規則：壓線、攔網不算一下、連碰、四下、後排、贏幾分

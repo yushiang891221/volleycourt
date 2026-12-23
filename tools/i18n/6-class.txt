@@ -111,37 +111,16 @@
 前排的中間手，防守時站幾號位？ | Which zone does the front-row middle defend? | 前衛のミドルは守備でどのゾーン？
 對，站中間才能往兩邊攔 | Correct. From the middle he can block both sides | 正解。中央なら左右どちらにもブロックに行けます
 他要往左右兩邊去攔網 | The middle has to block both sides | 左右どちらにもブロックに行く役です
-後排各守一塊 | The back row splits the floor | 後衛は分担して守る
-前排攔網，後排三個人把整個場地守完。 | The front row blocks. Three back-row players cover the whole court. | 前衛がブロックし、後衛の3人でコート全体を守ります。
-地上的顏色，是誰去接的範圍 | The colors show who takes each area | 床の色は、誰が取るかの範囲です
-左後方 | Back left | 左後ろ
-右後方 | Back right | 右後ろ
-左後方：守自己這一塊，還有中間的吊球 | Back left: own area plus tips to the middle | 左後ろ：自分の範囲と、中央へのフェイント
-後排中間：守後場，還有 ONE TOUCH 往後飛的球 | Back middle: the deep court plus one-touch balls off the block | バックセンター：コート奥と、ワンタッチで後ろへ飛んだ球
-右後方：守自己這一塊，還有中間的吊球 | Back right: own area plus tips to the middle | 右後ろ：自分の範囲と、中央へのフェイント
 這球誰去接 | Who takes this ball? | この球は誰が取る？
 球落在誰的範圍，就由誰去接。 | Whoever covers that area takes the ball. | 落ちた範囲を守る人が取ります。
 換一球 | Another ball | 次の球
 點自己半場的地板，看誰去接 | Tap your side of the floor to see who takes it | 自分のコートの床を押すと、誰が取るか見られます
 對方打過來 | They attack | 相手のスパイク
-舉球員守這一塊，他去接 | The setter covers this area and takes it | ここを守るセッターが取る
-大砲守這一塊，他去接 | The outside covers this area and takes it | ここを守るアウトサイドが取る
-中間手守這一塊，他去接 | The middle covers this area and takes it | ここを守るミドルが取る
 對方從哪裡打 | Where the attack comes from | 相手はどこから打つ？
-後中留在後場，兩邊後排往前顧中間的吊球。 | Back middle stays deep. The two sides move up for tips to the middle. | バックセンターは奥に残り、両サイドは前へ出て中央のフェイントを守ります。
-從左邊打 | From the left | 左から
-從中間打 | From the middle | 中央から
-從右邊打 | From the right | 右から
 選對方從哪裡打 | Choose where they attack from | どこから打つか選ぼう
-三個後排，把整個場地守完 | Three back-row players cover the whole court | 後衛3人でコート全体を守る
-ONE TOUCH 往後飛：後中去接 | One touch flies deep: back middle takes it | ワンタッチで奥へ：バックセンターが取る
-吊中間：旁邊的後排往前接 | Tip to the middle: the side player moves up | 中央へフェイント：サイドの後衛が前で取る
 換一邊看看 | Try another side | 別の側も見てみよう
 球會落在黃圈。誰去接？ | The ball lands in the yellow ring. Who takes it? | 黄色の輪に落ちます。誰が取る？
 對，這一塊是他守的 | Correct. That area is theirs | 正解。その人の範囲です
-後場是後中守的 | Back middle covers the deep court | コート奥はバックセンターの範囲
-看球在誰那一邊 | See whose side the ball is on | 球がどちら側か見よう
-中間的吊球，兩邊後排往前接 | Tips to the middle belong to the two sides | 中央のフェイントは両サイドが前で取る
 舉球的球路 | How sets fly | トスの軌道
 越高越好打，越平越快、越難攔。 | Higher is easier to hit. Flatter is faster and harder to block. | 高いほど打ちやすく、低いほど速くてブロックしにくい。
 4 號位高球 | High ball to zone 4 | ゾーン4へ高いトス
@@ -240,3 +219,37 @@ ONE TOUCH 往後飛：後中去接 | One touch flies deep: back middle takes it 
 結束了 | Yes, it's over | 終わり
 還沒 | Not yet | まだ
 對，要贏 2 分才結束 | Correct. You need a 2-point lead | 正解。2点差が必要です
+小球是沒攔網的前排守的 | Short balls belong to the off-blocker | 短い球はブロックしない前衛の範囲
+攔直線、守斜線 | Block line, dig cross | ストレートを止め、クロスを拾う
+攔網封住直線，其他四個人守剩下的球。 | The block shuts the line. The other four cover the rest. | ブロックがストレートを閉め、残りの4人がほかを守ります。
+紅色是攔網封住的，斜紋是誰去撿漏過來的球 | Red is shut by the block. Stripes show who picks up what gets past | 赤はブロックが閉めた範囲。しま模様は抜けた球を拾う人
+雙人攔網 | Double block | 2枚ブロック
+前排大砲 | Front outside | 前衛アウトサイド
+後排中間手 | Back-row middle | 後衛ミドル
+後排大砲 | Back-row outside | 後衛アウトサイド
+後排舉球員 | Back-row setter | 後衛セッター
+雙人攔網：封住直線到 6 號位的扣球 | Double block: shuts spikes from the line to zone 6 | 2枚ブロック：ストレートからゾーン6までを閉める
+前排大砲：守小斜線和 3、4 號位小球 | Front outside: sharp cross and short balls in zones 3 and 4 | 前衛アウトサイド：鋭いクロスとゾーン3・4の短い球
+後排中間手：守 4、5 號位斜線和地中海區 | Back-row middle: cross to zones 4 and 5, plus the open middle | 後衛ミドル：ゾーン4・5へのクロスとコート中央
+後排大砲：守大斜線和場地後方 TOUCH | Back-row outside: deep cross and touches off the block | 後衛アウトサイド：深いクロスと奥へのワンタッチ
+後排舉球員：守 1、2 號位小球和 TOUCH | Back-row setter: short balls and touches in zones 1 and 2 | 後衛セッター：ゾーン1・2の短い球とワンタッチ
+打斜線：斜線那邊的後排去接 | Cross: the back-row player on that side takes it | クロス：その側の後衛が取る
+打小球：沒攔網的前排去接 | Short ball: the off-blocker takes it | 短い球：ブロックしない前衛が取る
+吊過攔網：直線那邊的後排去接 | Tip over the block: the line-side back takes it | ブロック越しのフェイント：ストレート側の後衛が取る
+TOUCH 往後飛：後排大砲去接 | Touch flies deep: the back-row outside takes it | ワンタッチで奥へ：後衛アウトサイドが取る
+前排大砲守這一塊，他去接 | The front outside covers this area and takes it | ここを守る前衛アウトサイドが取る
+後排中間手守這一塊，他去接 | The back-row middle covers this area and takes it | ここを守る後衛ミドルが取る
+後排大砲守這一塊，他去接 | The back-row outside covers this area and takes it | ここを守る後衛アウトサイドが取る
+後排舉球員守這一塊，他去接 | The back-row setter covers this area and takes it | ここを守る後衛セッターが取る
+攔網換地方，其他人的範圍也跟著換。 | When the block moves, everyone else shifts too. | ブロックの場所が変わると、ほかの人の範囲も変わります。
+對方 4 號位打 | From their zone 4 | 相手ゾーン4から
+對方 2 號位打 | From their zone 2 | 相手ゾーン2から
+大斜線是後排大砲守的 | Deep cross belongs to the back-row outside | 深いクロスは後衛アウトサイドの範囲
+攔網後面的小球，直線那邊的後排守 | Short balls behind the block belong to the line-side back | ブロックの後ろの短い球はストレート側の後衛
+打兩邊：那一邊的後排去接 | To either side: the back-row player there takes it | 両サイド：その側の後衛が取る
+吊中間：旁邊的後排往前接 | Tip to the middle: the side player moves up | 中央へのフェイント：サイドの後衛が前で取る
+中間打，單人攔網 | Middle, single block | 中央・1枚ブロック
+中間打，三人攔網 | Middle, triple block | 中央・3枚ブロック
+先站好，再看球怎麼來 | Set up first, then watch the balls | まず並んで、球を見よう
+前排三個人都攔，兩邊後排往前守 | All three block. The side backs move up | 前衛3人でブロック。サイドの後衛は前へ
+中間手一個人攔，兩邊前排退下來 | The middle blocks alone. Both wings drop back | ミドル1人でブロック。両サイドの前衛は下がる

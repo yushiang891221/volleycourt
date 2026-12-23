@@ -63,7 +63,7 @@ function clsMarkStep(dt, now) {
 
 function clsPerson(role, look, team, me) {
   const av = makeAvatar(team ? '#22A99B' : '#F28A3D', look, team), el = document.createElement('div'); el.className = 'cls-tag'; el.hidden = true;
-  const lab = new CSS2DObject(el); lab.position.set(0, 2.12, 0); av.g.add(lab); scene.add(av.g);
+  const lab = new CSS2DObject(el); lab.position.set(0, 2.12, 0); el.lab = lab; av.g.add(lab); scene.add(av.g);
   return { av, el, role, me, at: new THREE.Vector3(), to: new THREE.Vector3(), v: 0, plan: null };
 }
 function clsPut(p, d, L, now = false) { p.home = [d, L]; p.to.copy(clsW(d, L)); if (now) { p.at.copy(p.to); p.av.g.position.copy(p.at); p.av.g.rotation.y = clsNet(); p.plan = null; } }

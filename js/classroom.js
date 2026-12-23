@@ -129,31 +129,35 @@
   ];
 
   // ---- 第三課：防守範圍
-  const defend = (now) => { S.reset(0); S.form('defense', now); };
+  // 照使用者 12-23 給的參考圖「攔直線、守斜線」（對方 4 號位打）。S.threat(-1)＝對方 4 號位、1＝對方 2 號位
+  const defend = (side, now) => { S.reset(0); S.threat(side, now); };
+  const PART = {
+    b: ['雙人攔網', '雙人攔網：封住直線到 6 號位的扣球'], f: ['前排大砲', '前排大砲：守小斜線和 3、4 號位小球'], c: ['後排中間手', '後排中間手：守 4、5 號位斜線和地中海區'],
+    m: ['後排大砲', '後排大砲：守大斜線和場地後方 TOUCH'], n: ['後排舉球員', '後排舉球員：守 1、2 號位小球和 TOUCH']
+  };
+  const BALLS = { cross: '打斜線：斜線那邊的後排去接', small: '打小球：沒攔網的前排去接', tip: '吊過攔網：直線那邊的後排去接', touch: 'TOUCH 往後飛：後排大砲去接' };
+  const MIDDLE = { ...BALLS, cross: '打兩邊：那一邊的後排去接', tip: '吊中間：旁邊的後排往前接' };
   const DEFENSE = [
-    { t: '後排各守一塊', s: '前排攔網，後排三個人把整個場地守完。',
-      in() { defend(true); S.marks({ nums: false }); roleTags(); S.paint(); say('地上的顏色，是誰去接的範圍'); keys(btn(5, '左後方') + btn(6, '後排中間') + btn(1, '右後方') + btn('all', '全部', 'main')); lit('all'); },
-      key(k) {
-        cancel(); lit(k); if (k === 'all') { S.paint(); S.rings([]); say('地上的顏色，是誰去接的範圍'); return; }
-        const p = { 5: [5, 2.8], 6: [8, 0], 1: [5, -2.7] }[k]; if (!p) return; const n = S.who(...p); S.paint(n); S.rings([n], '#FFB81C');
-        say({ 5: '左後方：守自己這一塊，還有中間的吊球', 6: '後排中間：守後場，還有 ONE TOUCH 往後飛的球', 1: '右後方：守自己這一塊，還有中間的吊球' }[k]);
-      } },
+    { t: '攔直線、守斜線', s: '攔網封住直線，其他四個人守剩下的球。',
+      in() { defend(-1); S.marks({ nums: false }); roleTags(); S.paint(); say('紅色是攔網封住的，斜紋是誰去撿漏過來的球'); keys(Object.keys(PART).map(k => btn(k, PART[k][0])).join('') + btn('all', '全部', 'main')); lit('all'); },
+      key(k) { cancel(); lit(k); if (k === 'all') { S.paint(); S.rings([]); say('紅色是攔網封住的，斜紋是誰去撿漏過來的球'); } else if (PART[k]) { S.rings(S.paint(k), '#FFB81C'); say(PART[k][1]); } } },
     { t: '這球誰去接', s: '球落在誰的範圍，就由誰去接。',
-      in() { defend(true); S.marks({ nums: false }); roleTags(); S.paint(); keys(btn('go', '換一球', 'main')); say('點自己半場的地板，看誰去接'); later(() => this.ball(6.4, 1.5), 1.6); },
-      key(k) { if (k === 'go') this.ball(3.2 + Math.random() * 5, -3.6 + Math.random() * 7.2); },
-      floor(p) { if (p && p[0] > 1 && p[0] < 8.8 && Math.abs(p[1]) < 4.4) this.ball(...p); },
+      in() { defend(-1, true); S.marks({ nums: false }); roleTags(); S.paint(); keys(btn('go', '換一球', 'main')); say('點自己半場的地板，看誰去接'); later(() => this.ball(...S.demo('cross')), 1.6); },
+      key(k) { if (k === 'go') this.ball(1.6 + Math.random() * 6.8, -3.8 + Math.random() * 7.6); },
+      floor(p) { if (p && p[0] > 0.3 && p[0] < 8.9 && Math.abs(p[1]) < 4.4) this.ball(...p); },
       ball(d, L) {
-        cancel(); defend(true); S.paint(); lit('go'); const who = S.role(S.who(d, L)); say('對方打過來');
-        S.play('dig', [d, L], { cam: null, touch: n => { if (n === 2) say(`${ROLE[who][0]}守這一塊，他去接`); }, done: () => { lit(null); S.form('defense'); say('點自己半場的地板，看誰去接'); } });
+        cancel(); defend(-1, true); S.paint(); lit('go'); const z = S.zone(d, L), end = z === 'm' && S.shut(d, L) ? BALLS.touch : `${PART[z][0]}守這一塊，他去接`; say('對方打過來');
+        S.play('ball', [d, L], { cam: null, touch: n => { if (n === 2) say(end); }, done: () => { lit(null); S.threat(-1); say('點自己半場的地板，看誰去接'); } });
       } },
-    { t: '對方從哪裡打', s: '後中留在後場，兩邊後排往前顧中間的吊球。',
-      in() { defend(true); S.marks({ nums: false }); roleTags(); keys(btn('l', '從左邊打') + btn('m', '從中間打') + btn('r', '從右邊打')); say('選對方從哪裡打'); later(() => this.key('l'), 1.0); },
+    { t: '對方從哪裡打', s: '攔網換地方，其他人的範圍也跟著換。',
+      in() { defend(-1, true); S.marks({ nums: false }); roleTags(); keys(btn('r', '對方 4 號位打') + btn('one', '中間打，單人攔網') + btn('three', '中間打，三人攔網') + btn('l', '對方 2 號位打')); say('選對方從哪裡打'); later(() => this.key('r'), 1.0); },
       key(k) {
-        const v = { l: 1, m: 0, r: -1 }[k]; if (v == null) return; cancel(); S.wipe(); S.shot('top'); lit(k); S.threat(v); say('三個後排，把整個場地守完');
-        later(() => { say('ONE TOUCH 往後飛：後中去接'); S.play('touch', S.touchBall(), { cam: null, done: () => { S.threat(v); say('吊中間：旁邊的後排往前接'); later(() => S.play('dig', S.tipBall(), { cam: null, done: () => { S.threat(v); say('換一邊看看'); } }), 1.5); } }); }, 2.8);
+        const v = { l: 1, one: 0, three: 0, r: -1 }[k], n = k === 'three' ? 3 : 1; if (v == null) return; cancel(); S.wipe(); S.shot('top'); roleTags(); lit(k); S.threat(v, false, n); S.paint(); say(v ? '先站好，再看球怎麼來' : n === 3 ? '前排三個人都攔，兩邊後排往前守' : '中間手一個人攔，兩邊前排退下來');
+        const list = Object.keys(BALLS).filter(b => S.demo(b)), next = i => { const b = list[i]; if (!b) { say('換一邊看看'); return; } say((v ? BALLS : MIDDLE)[b]); S.play('ball', S.demo(b), { cam: null, done: () => { S.threat(v, false, n); later(() => next(i + 1), 1.0); } }); };
+        later(() => next(0), 2.6);
       } },
-    { quiz: () => [[7.8, -1.2, '後場是後中守的'], [5.4, 3.2, '看球在誰那一邊'], [3.2, -0.9, '中間的吊球，兩邊後排往前接']].map(([d, L, no]) => ({
-      q: '球會落在黃圈。誰去接？', opts: ['S', 'OH', 'MB'].map(k => [k, ROLE[k][0]]), set: () => { defend(true); roleTags(); S.at(d, L); }, a: () => S.role(S.who(d, L)), ok: '對，這一塊是他守的', no, after: () => S.play('dig', [d, L], { cam: null, done: () => S.form('defense') }) })) }
+    { quiz: () => [[7.6, 2.6, '大斜線是後排大砲守的'], [2.0, 2.8, '小球是沒攔網的前排守的'], [3.6, -2.8, '攔網後面的小球，直線那邊的後排守']].map(([d, L, no]) => ({
+      q: '球會落在黃圈。誰去接？', opts: ['f', 'c', 'm', 'n'].map(k => [k, PART[k][0]]), set: () => { defend(-1, true); roleTags(); S.at(d, L); }, a: () => S.zone(d, L), ok: '對，這一塊是他守的', no, after: () => S.play('ball', [d, L], { cam: null, done: () => S.threat(-1) }) })) }
   ];
 
   // ---- 第四課：球路
@@ -288,7 +292,7 @@
       body.cls-on :is(#walk-ui, .pt-menu, #touch-ui, #vpad, #joy, #joy-zone, .walk-top, #room-chat, #wk-keys, .sta, .rc-fab) { visibility: hidden !important; }
       #cls { position: fixed; inset: 0; z-index: 160; color: #FFF4DF; font: 700 17px/1.5 'Noto Sans TC', system-ui, sans-serif; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
       #cls[hidden] { display: none; }
-      #cls::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 62vw; pointer-events: none; background: linear-gradient(90deg, rgba(11,27,58,.94) 0, rgba(11,27,58,.82) 42%, rgba(11,27,58,0)); }
+      #cls::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 46vw; pointer-events: none; background: linear-gradient(90deg, rgba(11,27,58,.94) 0, rgba(11,27,58,.84) 60%, rgba(11,27,58,0)); }
       .cls-side { position: absolute; z-index: 1; inset: 0 auto 0 0; width: min(40vw, 580px); box-sizing: border-box; padding: 28px 0 32px 48px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
       :where(#cls) button { font: inherit; color: inherit; border: 0; margin: 0; cursor: pointer; }
       #cls button:focus-visible { outline: 3px solid #FFB81C; outline-offset: 2px; }

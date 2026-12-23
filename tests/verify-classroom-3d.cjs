@@ -56,7 +56,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
         for (const k of ks.filter((x) => x !== 'all' || ks.length === 1)) {
           await press(k); const t0 = Date.now(); let i = 0, seen = false; while (Date.now() - t0 < 9500) { await sl(300); const b = await ev('VBClassStage.busy'), h = await ev('VBClassStage.hit'); if (b) seen = true; if (h && i < 1) { i++; await sl(n === '3-3' ? 1300 : 120); await shot(`${n}-${k}`); } if (seen && !b) break; if (!seen && Date.now() - t0 > 3600) break; }
           if (!i) await shot(`${n}-${k}`);
-          if (n === '3-3') { ok(await until('VBClassStage.busy', 5000), `${n} ${k} 接著吊中間`); await until('VBClassStage.hit'); await sl(900); await shot(`${n}-${k}-tip`); ok(await until('!VBClassStage.busy', 8000), `${n} ${k} 吊球演完`); } ok(!await ev('VBClassStage.busy'), `${n} ${k} 會演完`); if (errs.length) break;
+          if (n === '3-3') for (const e of k === 'three' ? ['tip', 'touch'] : ['small', 'tip', 'touch']) { ok(await until('VBClassStage.busy', 5000), `${n} ${k} 接著 ${e}`); await until('VBClassStage.hit'); await sl(700); await shot(`${n}-${k}-${e}`); ok(await until('!VBClassStage.busy', 8000), `${n} ${k} ${e} 演完`); }
         }
         await fit(n + ' 演完');
       }
