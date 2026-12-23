@@ -1396,5 +1396,5 @@ html[data-tc="move"] body.touch-ui .tc-joy { display: block; position: absolute;
 @keyframes tcJoy { 0%, 20%, 100% { transform: none; } 55%, 80% { transform: translateY(-26px); } }
 html.tc-on #wk-keys, html.tc-on #wk-act, html[data-tc] #wk-act, html.tc-hold .mp-tag, html.tc-on .vb-cue, html.tc-on .vb-ring, html[data-tc] #vm-call, html.tc-hold .wk-cross { visibility: hidden; }
 html[data-tc] body.touch-ui .vpad button.tb { opacity: .22 !important; filter: grayscale(.7) !important; }
-html[data-tc="bump"] body.touch-ui .vpad button.tb-bump, html[data-tc="set"] body.touch-ui .vpad button.tb-set, html[data-tc="spike"] body.touch-ui .vpad button.tb-spike, html[data-tc="jump"] body.touch-ui .vpad button.tb-jump { opacity: 1 !important; filter: brightness(1.15) !important; box-shadow: 0 0 0 5px #F2B705, 0 0 30px 10px rgba(242,183,5,.6); }
+html[data-tc="bump"] body.touch-ui .vpad button.tb-bump, html[data-tc="set"] body.touch-ui .vpad button.tb-set, html[data-tc="spike"] body.touch-ui .vpad button.tb-spike, html[data-tc="block"] body.touch-ui .vpad button.tb-block, html[data-tc="jump"] body.touch-ui .vpad button.tb-jump { opacity: 1 !important; filter: brightness(1.15) !important; box-shadow: 0 0 0 5px #F2B705, 0 0 30px 10px rgba(242,183,5,.6); }
 html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important; filter: none !important; }

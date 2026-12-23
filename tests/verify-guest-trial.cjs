@@ -112,7 +112,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const key = async (code, type) => send('Input.dispatchKeyEvent', { type: type === 'down' ? 'rawKeyDown' : 'keyUp', code, key: code.replace(/^Key/, '').toLowerCase(), windowsVirtualKeyCode: code.replace(/^Key/, '').charCodeAt(0) });
     const tap = async (sel) => { const [x, y] = await center(sel); await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sl(60); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
     const click = async () => { const [x, y] = await ev(`[innerWidth * .6, innerHeight * .55]`); for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
-    const press = async (k) => { if (MOBILE) return tap(`#vpad button[data-act="${{ recv: 'bump', set: 'set', spike: 'spike', serve: 'spike', jump: 'jump' }[k]}"]`); if (k === 'spike' || k === 'serve') return click(); const c = KEY[{ recv: 'v', set: 'sf', jump: ' ' }[k]]; await key(c, 'down'); await sl(60); await key(c, 'up'); };
+    const press = async (k) => { if (MOBILE) return tap(`#vpad button[data-act="${{ recv: 'bump', set: 'set', spike: 'spike', block: 'block', serve: 'spike', jump: 'jump' }[k]}"]`); if (k === 'spike' || k === 'serve') return click(); const c = KEY[{ recv: 'v', set: 'sf', block: 'b', jump: ' ' }[k]]; await key(c, 'down'); await sl(60); await key(c, 'up'); };
     const teachLog = [], T0 = Date.now(), holds = {}; let lastP = null, dirs = '', S;
     if (TEACH) for (; Date.now() - T0 < 240000; await sl(40)) {
       S = await st();
@@ -136,15 +136,20 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       const under = await ev(`(() => { const e = document.elementFromPoint(innerWidth * .6, innerHeight * .55); return e ? e.tagName + '#' + e.id + '.' + e.className : '無'; })()`);
       if (!MOBILE) assert.doesNotMatch(under, /^(BUTTON|A|INPUT|DIALOG)#/, '點球場的位置被按鈕蓋住：' + under);
       await press(k); await until(`按了「${k}」放開`, `!__gym.teach.clock.held`, 5000); const S3 = await st(); holds[k] = (holds[k] || 0) + 1;
+      if (k === 'block') {   // 攔網：按了先跳起來，對面扣下來才攔回去，球要落在對面、我們得分
+        const jump = await ev(`!!__gym.walk.air || __gym.teach.done.block`); assert(jump, '按了攔網要跳起來'); await sl(120); await shot('教-按了-block');
+        await until('攔到', `__gym.teach.done.block`, 20000); const sc0 = +S.sc.split(':')[0]; await shot('教-攔到'); await until('攔回對面落地得分', `__gym.vm.sc[0] === ${sc0 + 1}`, 20000);
+        assert.match(teachLog.at(-1) || '', /block!/, '暫停時要提示攔網'); continue;
+      }
       assert(!S3.held && S3.done.includes(k), `按了「${k}」要接著走`);
       const mv = Math.hypot(S3.ball[0] - S.ball[0], S3.ball[1] - S.ball[1], S3.ball[2] - S.ball[2]), went = S3.t - S.t; assert(mv < 0.3 + went * 25, `恢復時球不能跳一格：${mv.toFixed(2)} 公尺、${went.toFixed(2)} 秒`);
       await sl(150); await shot('教-按了-' + k);
     }
     if (TEACH) {
       console.log('教學過程：\n  ' + teachLog.join('\n  '));
-      assert(!S.on, '教學沒有教完'); assert.deepEqual(holds, { recv: 1, set: 1, spike: 1 }, '接、舉、扣各停一次就好'); assert.deepEqual(S.done.sort(), ['move', 'recv', 'set', 'spike']); assert(S.served, '發球要亮過一次、按了就發出去');
+      assert(!S.on, '教學沒有教完'); assert.deepEqual(holds, { recv: 1, set: 1, spike: 1, block: 1 }, '接、舉、扣、攔各停一次就好'); assert.deepEqual(S.done.sort(), ['block', 'move', 'recv', 'set', 'spike']); assert(S.served, '發球要亮過一次、按了就發出去');
       assert.deepEqual(await ev(`['ai1', 'ai2', 'aiT'].map((k) => __gym.vm.ai.get(k).lv ?? null)`), vm.lv, '教完電腦要換回原本的強度');
-      ok('走位、接球、舉球、扣球各教一次，沒按不會動、按錯不算、按對接著走，教完放手');
+      ok('走位、接球、舉球、扣球、攔網各教一次，沒按不會動、按錯不算、按對接著走，教完放手');
     }
     // 計分板「離開」：直接離開、不算用掉（這裡先把目的地換成同一頁，留在場上繼續測）
     await ev(`window.VBLobby.home0 = window.VBLobby.home; window.VBLobby.home = () => '#left'; document.getElementById('vm-x').click()`);
