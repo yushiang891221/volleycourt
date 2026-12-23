@@ -739,6 +739,10 @@ export function createAi(G) {
     }
     if (a.slow) spd = AI_SLOW_SPK;
     spd = Math.min(spd, 139 / 3.6);   // 12-16 電腦扣球最快 139 km/h（跟真人一樣）
+    /* 12-23 玩家「舉四號道標誌桿附近 ai直接炸標誌桿」：以前只看球過不過得了網，沒看過網那一刻會不會撞到標誌桿（離中線 4.5 m）。
+       模擬舉到離中線 4.7 m：高手 22%、2 對 2 高手 41% 打到標誌桿 → 目標點往場內收，過網那一刻離中線不超過 4.22 m（球在標誌桿外也一樣，斜斜打進來） */
+    const inAnt = (x0, z0) => { const B0 = G.vmBallL(b), px = Math.max(0.05, Math.abs(B0.x)), f = px / (px + Math.abs(x0)); let z = z0; for (const e of [1, -1]) { const lim = B0.z * e + (4.22 - B0.z * e) / f; if (z * e > lim) z = lim * e; } return z; };
+    tz = inAnt(tx, tz);
     const [wx, wz] = G.vmW(tx, tz);
     let v;
     if (tip || lob) { const T = lob ? 1.45 : overTip ? 1.2 : 0.85; v = new G.THREE.Vector3((wx - p.x) / T, (G.BALL_R - p.y) / T + 4.9 * T, (wz - p.z) / T); }   // 吊過攔網、輕打越過手：弧線拉高
@@ -746,9 +750,9 @@ export function createAi(G) {
       v = G.vbShotVel(p, wx, wz, spd);
       const netY = (vv) => { for (let t = 0.01; t < 2; t += 0.01) { const [l] = G.vmL(p.x + vv.x * t, p.z + vv.z * t); if (Math.sign(l) !== sd) return p.y + vv.y * t - 4.9 * t * t; } return 99; };
       // 過網：先往深處打（速度不變），還不夠才放慢一點；不會變成慢慢飄過去的球
-      if (r > Lo + Lt + Ln || (netGuard && r >= Lo && r < Lo + Lt)) { let sp2 = spd; for (let i = 0; i < 12 && netY(v) < G.NETS[G.state.net].h + G.BALL_R + 0.08; i++) { if (i < 6 && Math.abs(tx) < 8.4) tx -= sd * 0.6; else sp2 *= 0.92; const w2 = G.vmW(tx, tz); v = G.vbShotVel(p, w2[0], w2[1], sp2); }
+      if (r > Lo + Lt + Ln || (netGuard && r >= Lo && r < Lo + Lt)) { let sp2 = spd; for (let i = 0; i < 12 && netY(v) < G.NETS[G.state.net].h + G.BALL_R + 0.08; i++) { if (i < 6 && Math.abs(tx) < 8.4) tx -= sd * 0.6; else sp2 *= 0.92; tz = inAnt(tx, tz); const w2 = G.vmW(tx, tz); v = G.vbShotVel(p, w2[0], w2[1], sp2); }
         /* 2026-12-06：球太低（離網近、只比網高一點）硬扣一定掛網（6 對 6 每 100 分有 45 分是這樣丟的）→ 跟真人一樣改輕打：往上帶過網、落到後場空檔 */
-        if (netY(v) < G.NETS[G.state.net].h + G.BALL_R + 0.06) { rolled = true; const g3 = vmPickGap(a, sd, 4.5, 8.2, 3.6), w3 = G.vmW(g3.tx, g3.tz), T = 0.95 + 0.25 * G.gameRandom(); v = new G.THREE.Vector3((w3[0] - p.x) / T, (G.BALL_R - p.y) / T + 4.9 * T, (w3[1] - p.z) / T); } }
+        if (netY(v) < G.NETS[G.state.net].h + G.BALL_R + 0.06) { rolled = true; const g3 = vmPickGap(a, sd, 4.5, 8.2, 3.6), w3 = G.vmW(g3.tx, inAnt(g3.tx, g3.tz)), T = 0.95 + 0.25 * G.gameRandom(); v = new G.THREE.Vector3((w3[0] - p.x) / T, (G.BALL_R - p.y) / T + 4.9 * T, (w3[1] - p.z) / T); } }
     }
     // 被縮小光線打到（2026-12-08 使用者：縮小了還能扣過網，應該通常會掛網）：手搆得低，硬扣七成五打進網子
     if (!tip && !lob && aiSmall(a) && G.gameRandom() < 0.75) {   // 瞄網面中間（網子上緣往下 0.7 m、網後 0.3 m）：太陡會從網子底下穿過去
@@ -841,7 +845,29 @@ export function createAi(G) {
     if (G.vmSmallCount()) { G.toast(G.vmSmallLabel(G.vmMe()),1600); return; } // WEB003B
     const k = G.vm6Idx(G.vmMe()); if (k >= 0) G.toast(`你在 ${k + 1} 號位（${k >= 1 && k <= 3 ? '前排' : '後排'}・${G.V6_NAME[G.VM.role[G.vmMe()]]}）`, 1600);
   }
-  function vm6Possession(team, B) { return vmClaimFix(team, B, vm6Possession0(team, B), (id) => vm6SetterFor(team, id)); }   /* 12-22 真人按住接球＝電腦讓（vmClaimFix） */
+  function vm6Possession(team, B) { return vmClaimFix(team, B, vmReboundFix(team, B, vm6Possession0(team, B)), (id) => vm6SetterFor(team, id)); }   /* 12-22 真人按住接球＝電腦讓（vmClaimFix） */
+  /* 12-23 玩家建議「打到我們對舉球或舉對的手彈到舉球和舉對中間時會你看我我看你沒人要接球」：以前只派一個人，常派給還在空中的攔網人或比較遠的主攻，舉球員又盡量不接第一球，旁邊的人都站著看
+     → 攔網彈回自己場內的球：用「幾秒趕得到」（還在空中的時間＋反應＋跑過去）選人，舉球員也可以接（一樣快才讓別人）；派了以後真的趕不到、別人趕得到 → 換人（最多一次）。真人接得到就照舊給真人 */
+  const vmReboundEta = function (team, id, p) {
+    const a = G.VM.ai.get(id), q = G.vmPos(id); if (!q) return 99;
+    const d = Math.max(0, Math.hypot(q.x - p.x, q.z - p.z) - 0.9);
+    if (!a) return d / 3.6 + 0.3 + (G.VM.touch.last === id ? 0.45 : 0);   // 真人：一般到衝刺之間；剛攔到球的還沒落地
+    if (a.down > 0) return 99;
+    const air = a.y > 0.02 || a.vy > 0 ? (a.vy + Math.sqrt(Math.max(0, a.vy * a.vy + 2 * G.JUMP_G * a.y))) / G.JUMP_G : 0;
+    return Math.max(air, a.kt || 0, (a.reactAt || 0) - G.VM.t) + 0.12 + d / aiLv(a).speed + (Math.abs(a.x) < 1.6 && Math.abs(p.x) > Math.abs(a.x) + 0.8 ? 0.35 : 0);   // 在網前、球落在身後：要轉身跑到球後面
+  };
+  const vmReboundFix = function (team, B, P) {
+    const T = G.VM.touch; if (!P || P.stage !== 0 || !T.blk || T.team !== team || P.un || P.rb > 1) return P;
+    const p = G.vmPredL(B, 0.9) || G.vmPredL(B, 0.45); if (!p || p.x * G.vmSide(team) < 0) return P;
+    const eta = {}; for (const id of G.VM.team[team]) eta[id] = vmReboundEta(team, id, p) + (G.VM.role && G.VM.role[id] === 'S' ? 0.05 : 0);
+    let best = P.passer; for (const id in eta) if (eta[id] < eta[best]) best = id;
+    const cur = eta[P.passer], first = !P.rb;
+    P.rb = P.rb || 1;
+    if (best === P.passer || (first ? cur - eta[best] < 0.1 : cur < p.t + 0.1 || cur - eta[best] < 0.25)) return P;
+    if (cur < p.t && !(G.VM.ai.has(P.passer) && G.VM.ai.has(best))) return P;   // 真人接得到就給真人；電腦接得到也不丟給真人
+    P.passer = best; P.setter = vm6SetterFor(team, best); if (!first) P.rb = 2;
+    return P;
+  };
   const vm6Possession0 = function (team, B) {
     if (G.vmSmallCount()) return vmSmallPossession(team,B); // WEB003B
   
@@ -986,7 +1012,7 @@ export function createAi(G) {
     if (coming && !onMine && G.VM.touch.team !== a.team) G.VM.poss[a.team] = null;   // 還沒過網：誰接每一格照最新的落點重算，過網才定
     if (!coming) {
       const th = vmThreat(a.team), base = vm6Spot(a.team, a.id, 'defense');
-      const f = th && G.vm6Front(a.id) ? vm6OffBlock(a, th) : th ? vmDefSpot(a, th, (id) => !G.vm6Front(id), base) : base; a.tx = f.x; a.tz = f.z;   // 後排：站到攔網擋不到的空位
+      const f = th && G.vm6Front(a.id) ? vm6OffBlock(a, th) : th ? vmDefSpot(a, th, (id) => !G.vm6Front(id), base) : vm6SwapPath(a, base, sd); a.tx = f.x; a.tz = f.z;   // 後排：站到攔網擋不到的空位
       a.reactAt = G.VM.t + aiLv(a).react; if (G.VM.touch.team !== a.team) G.VM.poss[a.team] = null; return;
     }
     if (G.VM.touch.team !== a.team && G.VM.poss[a.team] && G.VM.poss[a.team].stage > 0) G.VM.poss[a.team] = null;   // 球剛從對面過來：重新分工
@@ -999,6 +1025,16 @@ export function createAi(G) {
     a.run = false; a.appr = false;   // 接完球／沒被選為攻擊手時取消上一段助跑，正常補位
     if (f) { a.tx = f.x; a.tz = f.z; }
   }
+  /* 12-23 玩家建議「我們發球時前排攔網球員會一直互相卡到」：發球後前排三個人同時換到自己的位置，都走貼網同一條線 → 534 次發球有 532 次有人被撞開。
+     改成攔中貼網走，邊翼先退到自己那一條線（舉對／舉球員 1.8 m、主攻 2.7 m）從後面繞過去，中間沒有人了才上網 */
+  const vm6SwapPath = function (a, base, sd) {
+    if (G.vmSmallCount() || G.VM.tactics === 'rotation' || !vm6SrvNet(a.team, a.id) || G.VM.role[a.id] === 'MB') return base;
+    const c = a.z / sd, t = base.z / sd, dir = Math.sign(t - c); if (Math.abs(t - c) < 0.7) return base;
+    const inWay = G.VM.team[a.team].some((id) => { if (id === a.id || !G.vm6Front(id)) return false; const q = G.vmPos(id); if (!q) return false; const L = q.z / sd; return (L - c) * dir > -0.75 && (t - L) * dir > -0.3; });
+    if (!inWay) return base;
+    const lane = G.VM.role[a.id] === 'OH' ? 2.7 : 1.8, far = Math.abs(a.x * sd - lane) > 0.35;
+    return G.vm6P(a.team, lane, far ? c + dir * Math.min(1.2, Math.abs(t - c)) : t);
+  };
   function vm6OffBlock(a, th) {
     if (G.vmSmallCount()) return vm6Spot(a.team,a.id,"defense"); // WEB003B
   
