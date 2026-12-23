@@ -67,6 +67,7 @@ class Vector {
   lengthSq() { return this.length() ** 2; }
   distanceTo(p) { return Math.hypot(this.x - p.x, this.y - p.y, this.z - p.z); }
   setLength(n) { return this.multiplyScalar(n / (this.length() || 1)); }
+  setY(y) { this.y = y; return this; }
   clampLength(lo, hi) { const n = this.length(); return n ? this.multiplyScalar(Math.max(lo, Math.min(hi, n)) / n) : this; }
   project() { return this.set(0, 0, 0); }   /* 投影到畫面只拿來畫教學箭頭（畫面效果）：一律當成在正中間 */
   lerp(p, n) { return this.lerpVectors(this.clone(), p, n); }
@@ -92,7 +93,7 @@ function engine() {
   const noop = () => {}, court = { id: 'court', type: 'vb', x: 12, z: -8, rot: 37 };
   const walk = { on: true, x: 100, z: 100, yaw: 0, pitch: 0, keys: new Set(), vel: [0, 0], down: 0 };
   const c = { TRIAL: false /* 不是訪客體驗場（13-z-trial.js） */, console, window: {}, performance: { now: () => time },
-    THREE: { Vector3: Vector, Mesh: Object3D, RingGeometry: Geometry, BoxGeometry:Geometry, BufferGeometry:Geometry, Line:Object3D, LineDashedMaterial:class{dispose(){}}, MeshStandardMaterial:class{dispose(){}}, MeshBasicMaterial: class { dispose() {} } },
+    THREE: { Vector3: Vector, Mesh: Object3D, RingGeometry: Geometry, BoxGeometry:Geometry, PlaneGeometry:Geometry, Group:Object3D, BufferGeometry:Geometry, Line:Object3D, LineDashedMaterial:class{dispose(){}}, MeshStandardMaterial:class{dispose(){}}, MeshBasicMaterial: class { dispose() {} } },
     walk, state: { items: [court], building: { H: 12 }, net: 'men' }, CAT: { vb: { court: 'vb' } },
     camera: new Object3D(), scene: new Object3D(), ballsGroup: new Object3D(), balls: [],
     VM: { on: false }, NET: { on: false }, VB: { ts: 0.7, assist: true, dt: 1 / 60 },

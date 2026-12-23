@@ -24,10 +24,10 @@ const LIST = [
   // 12-23 排球小教室：教的站位、輪轉、小測驗跟比賽同一套（不開瀏覽器）。真的走完一課：本機跑 node tests/verify-classroom-3d.cjs
   'verify-classroom',
   // 比賽、AI、規則
-  'verify-ai-serve-net', 'verify-ai-takeover', 'verify-arena-ball', 'verify-beach-sand', 'verify-beach-walk', 'verify-snow-map', 'verify-block-landing', 'verify-recv-assist', 'verify-phone-set-run', 'verify-toss-overlap', 'verify-emote-serve', 'verify-easy-ai', 'verify-set-owner', 'verify-ai-three-reports', 'verify-second-save', 'verify-recv-grade', 'verify-ai-third-over', 'verify-point-log', 'verify-bot-look',
+  'verify-ai-serve-net', 'verify-ai-takeover', 'verify-arena-ball', 'verify-beach-sand', 'verify-beach-walk', 'verify-snow-map', 'verify-floor-marks' /* 12-23 噴漆、體力圈不被地板蓋住 */, 'verify-block-landing', 'verify-recv-assist', 'verify-phone-set-run', 'verify-toss-overlap', 'verify-emote-serve', 'verify-easy-ai', 'verify-set-owner', 'verify-ai-three-reports', 'verify-ai-human-mates' /* 12-23 電腦隊友補真人沒去的球、不撞真人 */, 'verify-second-save', 'verify-recv-grade', 'verify-ai-third-over', 'verify-point-log', 'verify-bot-look',
   'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
-  'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-float', 'verify-serve-again', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
+  'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-float', 'verify-serve-again', 'verify-serve-view', 'verify-free-drills', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
   'verify-sim-touch', 'verify-sleeves', 'verify-solo-1v1', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
   // 12-17 修好加回來的（程式改了、檢查沒跟著改）
   'verify-3v3-back-sets', 'verify-ai-attack-routing', 'verify-engine-rules', 'verify-match-sync', 'verify-web006', 'verify-web015', 'verify-web003b',
@@ -51,6 +51,7 @@ const LIST = [
   'verify-phone-dead-60',   // 12-23 手機死球、等發球、拋球、重播 60 張；載東西頓一下不會降畫質
   'verify-touch-late',   // 12-22 手機按鍵晚到多記：哪顆鍵、貼邊、遊戲閒忙、另一指、主畫面
   'verify-i18n',   // 12-23 日文、英文介面：對照表格式、中文玩家不受影響、名字聊天不翻；沒翻的只列數量不擋
+  'verify-face-mark',   // 12-23 臉上小特徵：外觀代碼來回、舊代碼不變、每一種都有圖
   'verify-touch-hold',   // 12-23 手機卡鍵：手指沒離開不能中斷、離開一定要停；重播和倒地先按住要接上（無畫面 Chrome 真觸控）
   'verify-match-detail-db', 'verify-match-board',   // 12-22 詳細對戰紀錄（supabase/072＋壓縮格式）
   'verify-like-daily-db',   // 12-22 點讚一天一次（supabase/074）
@@ -70,7 +71,7 @@ const TOTAL_MS = 16 * 60000, dur = (ms) => (ms % 60000 ? (ms / 1000) + ' 秒' : 
 //   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
-const COST = { 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
+const COST = { 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
   'verify-manual-set-match': 12, 'verify-controls-ui': 11, 'verify-chat-week': 11, 'verify-ext-save': 9, 'verify-web020': 9, 'verify-srv-host': 7 }, COST_DEF = 1;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));

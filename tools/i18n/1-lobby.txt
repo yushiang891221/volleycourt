@@ -598,6 +598,14 @@ AI 強度 | AI level | AI
 琥珀 | Amber | こはく
 綠 | Green | 緑
 紫 | Purple | 紫
+臉上特徵 | Face detail | 顔の特徴
+沒有 | None | なし
+痣 | Mole | ほくろ
+腮紅 | Blush | チーク
+眼影 | Eyeshadow | アイシャドウ
+OK 繃 | Bandage | ばんそうこう
+鼻貼 | Nose strip | 鼻テープ
+比賽臉彩 | Face paint | フェイスペイント
 慣用手 | Main hand | 利き手
 護膝 | Knee pads | ひざ当て
 襪子 | Socks | 靴下

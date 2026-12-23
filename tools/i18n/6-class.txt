@@ -95,7 +95,6 @@
 對方拋球離手後，就能換到拿手的位置。 | Once their toss leaves the hand, you can switch to your best spot. | 相手のトスが手を離れたら、得意な位置へ動けます。
 連著看一次 | Play all three | 続けて見る
 換下一輪 | Next rotation | 次のローテーション
-接發球 | Receive | サーブレシーブ
 進攻 | Attack | 攻撃
 防守 | Defense | 守備
 這一輪，舉球員在 {n} 號位 | This rotation: setter in zone {0} | 今回のセッターはゾーン{0}
@@ -153,7 +152,6 @@
 白衣服的人在攔網 | The player in white is blocking | 白いユニフォームの人がブロック
 發球的球路 | How serves fly | サーブの軌道
 飄球會晃，跳發又快又重。 | Floats wobble. Jump serves are fast and heavy. | フローターは揺れ、ジャンプサーブは速くて重い。
-飄球 | Float serve | フローターサーブ
 飄球：球不轉，會左右晃，不好接 | Float serve: no spin, so it wobbles and is hard to pass | フローターサーブ：無回転で左右に揺れ、取りにくい
 跳發：球轉得快，又重又往下掉 | Jump serve: heavy topspin that dives down | ジャンプサーブ：強い回転で重く、下に落ちる
 這是哪一種舉球？ | Which set is this? | これはどのトス？

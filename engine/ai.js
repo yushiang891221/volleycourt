@@ -97,9 +97,73 @@ export function createAi(G) {
     else if (!c && P.un && P.passer !== P.un && !G.VM.ai.has(P.passer) && !(typeof G.vmClaim === 'function' && G.vmClaim(P.passer))) { const u = P.un; P.un = null; P.passer = u; P.setter = setterFor(u); if (P.attacker != null) P.attacker = u; }
     return P;
   };
+  /* 12-23 使用者「全修」（健檢第 1、2 項）：
+     一、球給了真人、真人沒去，旁邊的電腦也不補 → 以前一球只派一個人，派給真人就沒有備案（2 對 2、3～5 人、6 對 6 都是）。
+        改成：真人正在過去、站在球旁邊、按住接球，或還來得及打舉過來的球 → 一定留給他；真人沒動、電腦再不跑就來不及了 → 換最快趕得到的電腦。真人後來自己到了球旁邊 → 還給他。
+     二、沒輪到碰球的電腦離真人隊友遠一點（1.25 m；真人正要碰球時 1.7 m），準備快攻、攔網、要碰球的不受限 */
+  const AI_BUSY = new WeakMap(), HV = new Map();   // AI_BUSY＝這一格正要碰球／攔網／快攻的電腦（電腦球員資料會傳到網路上，所以放旁邊）；HV＝真人這 0.15 秒的平均速度（連線的位置一格一格來，不能只看前後兩格）
+  const vmHumVel = function (id, q) {
+    let e = HV.get(id); const t = G.VM.t;
+    if (!e || t < e.t || t - e.t > 0.6) { e = { x: q.x, z: q.z, t, vx: 0, vz: 0 }; HV.set(id, e); return e; }
+    if (t - e.t >= 0.15) { const h = t - e.t, vx = (q.x - e.x) / h, vz = (q.z - e.z) / h, ok = Math.hypot(vx, vz) < 8; e.vx = ok ? vx : 0; e.vz = ok ? vz : 0; e.x = q.x; e.z = q.z; e.t = t; }
+    return e;
+  };
+  const vmDuty = (P) => (!P ? null : P.stage === 0 ? P.passer : P.stage === 1 ? P.setter : P.stage === 2 ? P.attacker : null);
+  const vmHumCould = (id, B, P) => { if (P.stage !== 2) return false; const q = G.vmPos(id), h = G.vmPredL(B, 2.6); return !!(q && h && Math.hypot(h.x - q.x, h.z - q.z) - 0.9 <= 4.8 * h.t); };   // 舉過來的球：掉到打點以前真人還來得及
+  const vmHumGoing = function (id, p, P) {   // 真人會去：在球旁邊／按住接球／正往球跑而且跑得到
+    const q = G.vmPos(id); if (!q) return false;
+    const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz), v = vmHumVel(id, q); if (d < 1.4) return true;
+    if (typeof G.vmClaim === 'function' && G.vmClaim(id) && d <= 0.8 + 3.6 * p.t) return true;
+    const to = (v.vx * dx + v.vz * dz) / d; return to > 0.9 && d - 1.0 <= Math.max(3.6, to) * (p.t + 0.15);
+  };
+  const vmBackup = function (team, B, P, setterFor) {
+    const T = G.VM.touch, ids = G.VM.team[team]; if (!P || ids.length < 2) return P;
+    const key = G.VM.srvSeq + '|' + T.n + '|' + T.team + '|' + P.stage, S = G.VM._hb || (G.VM._hb = [null, null]);
+    if (S[team] && S[team].key !== key) S[team] = null;
+    const give = (id, back) => {
+      if (P.stage === 0) { P.passer = id; P.setter = setterFor(id); if (P.attacker != null) P.attacker = id; }
+      else if (P.stage === 1) { P.setter = id; P.fix = true; }
+      else { P.attacker = id; P.td = false; const a = G.VM.ai.get(id); if (a && !back) { a.runFor = P; a.run = false; a.atkLow = true; } }   // 臨時去救的攻擊球：站著打或推過去，不助跑起跳
+    };
+    const p = G.vmPredL(B, 0.9), hb = S[team], duty = vmDuty(P); if (!p || !duty) return P;
+    if (hb && hb.to) {
+      if (duty === hb.hum) { give(hb.to); return P; }   // 球還沒過網前每一格重新分工：照剛才的決定
+      if (duty !== hb.to || hb.back) return P;
+      const q = G.vmPos(hb.hum), a = G.VM.ai.get(hb.to), dh = q ? Math.hypot(q.x - p.x, q.z - p.z) : 99, claim = typeof G.vmClaim === 'function' && G.vmClaim(hb.hum) && dh <= 0.8 + 3.6 * p.t;
+      if (T.last !== hb.hum && a && (claim || (dh < 1.1 && Math.hypot(a.x - p.x, a.z - p.z) > 1.3))) { give(hb.hum, true); hb.back = true; hb.to = null; }
+      return P;
+    }
+    if (G.VM.ai.has(duty) || (hb && hb.back)) return P;
+    if (vmHumGoing(duty, p, P)) { S[team] = null; return P; }
+    let best = null;
+    for (const id of ids) { if (!G.VM.ai.has(id) || T.last === id) continue; const e = vmReboundEta(team, id, p); if (!best || e < best.e) best = { id, e }; }
+    if (!best) return P;
+    const q = G.vmPos(duty), dh = q ? Math.hypot(q.x - p.x, q.z - p.z) : 99, lost = dh - 1.0 > 4.8 * p.t + 0.2;   // 真人用衝的也到不了
+    if (best.e > p.t + 0.35 && !lost) return P;   // 電腦也來不及：不搶
+    if (!vmHumCould(duty, B, P) && (lost || p.t <= best.e + 0.25)) { S[team] = { key, hum: duty, to: best.id }; give(best.id); }
+    else S[team] = { key, wait: best.id, p };   // 真人還沒動：最近的電腦先靠過來等（1.8 m 外）
+    return P;
+  };
+  const vmWaitSpot = function (a) {
+    const w = G.VM._hb && G.VM._hb[a.team]; if (!w || w.wait !== a.id) return null;
+    const dx = a.x - w.p.x, dz = a.z - w.p.z, d = Math.hypot(dx, dz); return d <= 1.8 ? { x: a.x, z: a.z } : { x: w.p.x + dx / d * 1.8, z: w.p.z + dz / d * 1.8 };
+  };
+  const vmBrake = function (a) {   // 不要撞上真人隊友：越靠近，往他那邊衝的速度越小（1.3 m 外不管），左右照跑
+    for (const id of G.VM.team[a.team]) { if (G.VM.ai.has(id)) continue; const q = G.vmPos(id); if (!q) continue;
+      const dx = q.x - a.x, dz = q.z - a.z, e = Math.hypot(dx, dz); if (e > 1.3 || e < 0.01) continue;
+      const vn = (a.vx * dx + a.vz * dz) / e, cap = 0.8 + Math.max(0, e - 0.7) * 4; if (vn > cap) { a.vx -= dx / e * (vn - cap); a.vz -= dz / e * (vn - cap); } }
+  };
+  const vmGiveRoom = function (a, nav) {
+    if (G.VM.phase !== 'rally' || AI_BUSY.get(a) === G.VM.t || a.run || a.y > 0.05 || a.ext || a.blk) return nav;
+    const P = G.VM.poss[a.team], duty = vmDuty(P); let x = nav.x, z = nav.z;
+    const off = (q, r) => { let dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz); if (d >= r) return; if (d < 0.35) { dx = a.x - q.x; dz = a.z - q.z; d = Math.hypot(dx, dz) || 1; } x = q.x + dx / d * r; z = q.z + dz / d * r; };
+    for (const id of G.VM.team[a.team]) if (id !== a.id && !G.VM.ai.has(id)) { const q = G.vmPos(id); if (q) off(q, id === duty ? 1.7 : 1.25); }
+    for (const id of G.VM.team[a.team]) { const o = G.VM.ai.get(id); if (o && o !== a && String(id) < String(a.id) && !o.ext) off({ x: o.tx, z: o.tz }, 1.0); }   // 健檢第 5 項：兩個電腦要去的地方太近 → 其中一個讓開
+    return x === nav.x && z === nav.z ? nav : { x, z };
+  };
   function vmPossession(team, B) {
-    const P = vmPossession0(team, B), ids = G.VM.team[team];
-    return vmClaimFix(team, B, P, (id) => ids.find((i) => i !== id));
+    const P = vmPossession0(team, B), ids = G.VM.team[team], st = (id) => ids.find((i) => i !== id);
+    return vmBackup(team, B, vmClaimFix(team, B, P, st), st);
   }
   const vmPossession0 = function (team, B) {
     const P0 = G.VM.poss[team];
@@ -142,7 +206,8 @@ export function createAi(G) {
       if (coming && myTurn && !(G.VM.touch.team === a.team && G.VM.touch.n >= 3)) {
         if (G.VM.touch.team !== a.team && G.VM.poss[a.team] && G.VM.poss[a.team].stage > 0) G.VM.poss[a.team] = null;   // 球剛從對面過來：重新分工
         const P = vmPossession(a.team, B);
-        if (P && G.VM.t >= a.reactAt) vmAiRole(a, P, B, sd);
+        const w = P && vmDuty(P) !== a.id ? vmWaitSpot(a) : null; if (w) { a.tx = w.x; a.tz = w.z; }
+        else if (P && G.VM.t >= a.reactAt) { if (vmDuty(P) === a.id) AI_BUSY.set(a, G.VM.t); vmAiRole(a, P, B, sd); }
       } else {
         // 球在對面：回防守位置；隊友在網前（AI 在攔網、或真人站在網前 2.2 m 內）→ 我退到後排中間補位，偏向攔網擋不到的斜線
         //   2 對 2 分工：一個站網前準備攔網（vmFront2），另一個在後排中間防守
@@ -170,7 +235,7 @@ export function createAi(G) {
     const dashK = a.dashT > G.VM.t ? 1.35 : 1;   // 道具模式衝刺鞋（a.dashT＝穿到什麼時候，07-z-fun-items2／server host.mjs 設）：跑快 35%、不耗體力
     const spMax = aiLv(a).speed * dashK * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1));   // 累了跑比較慢
     const hi = a.hi5To && !live && !downNow ? [a.tx, a.tz] : null; if (hi) { a.tx = a.hi5To.x; a.tz = a.hi5To.z; }   // 擊掌：跑到隊友旁邊（07-net.js emoAiTo）；原本要站的位置留著，擊完掌自己跑回去
-    const nav = vmAvoidBodies(a, vmExtNav(a, sd, vmAiYieldRoute(a))), x0 = a.x * sd;
+    const nav = vmAvoidBodies(a, vmExtNav(a, sd, vmGiveRoom(a, vmAiYieldRoute(a)))), x0 = a.x * sd;
     if (hi) [a.tx, a.tz] = hi;
     const dx = nav.x - a.x, dz = nav.z - a.z, d = Math.hypot(dx, dz), sp = d > 0.05 ? (a.run ? Math.max(spMax, 4.8 * dashK * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1))) : Math.min(spMax, d * 5)) : 0, kk = 1 - Math.exp(-dt * (a.run ? 12 : 9));   // 助跑：不減速一路衝到起跳點
     if (a.kt > 0) { a.kt -= dt; if (a.y <= 0) { const fr = Math.exp(-dt * 4); a.vx *= fr; a.vz *= fr; } }   // 被撞開：站不穩的這一下不能控制，慢慢停住
@@ -181,6 +246,7 @@ export function createAi(G) {
       a.vx += ex; a.vz += ez;
       if (ice) { const v = Math.hypot(a.vx, a.vz); if (v > 5.5) { a.vx *= 5.5 / v; a.vz *= 5.5 / v; } }
     }
+    if (a.y <= 0 && !(a.kt > 0)) vmBrake(a);
     a.x += a.vx * dt; a.z += a.vz * dt; if (a.ext) vmExtClamp(a, sd, x0); else { vmAiInRoom(a, 12, 7); a.x = sd * Math.max(a.x * sd, 0.35); }
     {   // 人跟人不能重疊：AI 跟其他 AI、真人至少隔 0.6 m（互相撞到就被推開，不會兩個人疊著接同一顆球）
       // 2026-12-06 使用者：人撞人要被撞開 → 兩個人互相靠近的速度夠快（1.6 m/s 以上）就往反方向彈開、站不穩 0.3 秒；跳起來的人不算
@@ -311,6 +377,9 @@ export function createAi(G) {
       if (walls.some((wz) => Math.abs(zn - wz) < 0.5)) w *= 0.15;   // 攔網影子：只剩碰手、吊過攔網
       T.push({ x: sd * d, z, w });
     }
+    /* 12-23 健檢第 5 項「隊友抖來抖去」：左右兩個差不多好的空位每 0.1～0.2 秒換一次 → 上一次選的點附近（0.8 m 內）加分，新的點要明顯比較好才換 */
+    const DK = V.defK || (V.defK = [null, null]), dk = th.id + '|' + V.srvSeq + '|' + V.touch.n, old = DK[team] && DK[team].k === dk ? Object.values(DK[team].map) : [];
+    const keep = (x, z, id) => { const q = id ? DK[team] && DK[team].k === dk && DK[team].map[id] : null; return (id ? q && Math.hypot(q.x - x, q.z - z) < 0.8 : old.some((o) => Math.hypot(o.x - x, o.z - z) < 0.8)) ? KEEP : 1; }, KEEP = 1.12;
     const cover = (p) => { for (const t of T) { const e = Math.hypot(t.x - p.x, t.z - p.z); if (e < R) t.w *= e / R; } };
     for (const q of fixed) cover(q);
     // 後排舉球員先挑：只在 1 號位裡面找最好的點（離網 5.5～8 m、右邊），其他人再補剩下的空位——以前照誰近誰去，常被派去別的地方、1 號位沒人
@@ -332,10 +401,11 @@ export function createAi(G) {
         for (let i = 0; i < 12; i++) for (let j = 0; j < 16; j++) {
           const px = sd * (2.5 + i * 0.5), pz = -3.75 + j * 0.5; if (Math.abs(pz - bz) > 1.6) continue; let s = 0;
           for (const t of T) { const ex = t.x - px, ez = t.z - pz, e2 = ex * ex + ez * ez; if (e2 < R * R) s += t.w * (1 - Math.sqrt(e2) / R); }
-          if (!best || s > best.s) best = { x: px, z: pz, s };
+          s *= keep(px, pz, o.id); if (!best || s > best.s) best = { x: px, z: pz, s };
         }
         if (best) { map[o.id] = { x: best.x, z: best.z }; cover(best); }
       }
+      DK[team] = { k: dk, map };
       return map;
     }
     const picks = [];
@@ -344,7 +414,7 @@ export function createAi(G) {
       for (let i = 0; i < 12; i++) for (let j = 0; j < 16; j++) {
         const px = sd * (2.5 + i * 0.5), pz = -3.75 + j * 0.5; let s = 0;
         for (const t of T) { const ex = t.x - px, ez = t.z - pz, e2 = ex * ex + ez * ez; if (e2 < R * R) s += t.w * (1 - Math.sqrt(e2) / R); }
-        if (!best || s > best.s) best = { x: px, z: pz, s };
+        s *= keep(px, pz, null); if (!best || s > best.s) best = { x: px, z: pz, s };
       }
       picks.push(best); cover(best);
     }
@@ -353,6 +423,7 @@ export function createAi(G) {
       let b = null; for (const o of rest) for (const p of picks) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (!b || d < b.d) b = { o, p, d }; }
       map[b.o.id] = { x: b.p.x, z: b.p.z }; rest = rest.filter((o) => o !== b.o); picks.splice(picks.indexOf(b.p), 1);
     }
+    DK[team] = { k: dk, map };
     return map;
   }
   // 這個 AI 的防守點：程度低的判斷差，會偏回原本的固定位置（新手偏一半、企聯幾乎完全照算出來的空位）
@@ -566,6 +637,8 @@ export function createAi(G) {
         // 修正球：傳得不到位（C）、離網太遠、或不是舉球員在舉（舉球員追不到、第一球是他接的）→ 又高又慢的高球到兩邊（大多 4 號位），比較不準
         const far = Math.max(0, Math.abs(a.x) - 2.6), fixS = !early && call !== 2 && (P.fix || far > 0.8 || (G.VM.six && !G.vmSmallCount() && G.VM.role[a.id] !== 'S' && !G.vmPro(a)));   // 小人數沒有專職舉球員：誰舉都照正常舉
         if (fixS) {
+          /* 12-23 健檢第 3 項「攔中跑去打 4 號位的球」：修正球一律高高舉到兩邊，攻擊手卻還是原本挑的人（攔中、後排）→ 球去 4 號位、名字寫攔中。改成舉到哪邊就給哪邊的人 */
+          if (G.VM.six && !G.vmSmallCount() && pick && call !== 1 && call !== 3) { const w1 = vm6AttackerByCall(a.team, 1, a.id), w3 = w1 ? null : vm6AttackerByCall(a.team, 3, a.id); if (w1 || w3) { call = w1 ? 1 : 3; pick = { n: call, id: w1 || w3 }; } }
           const e = aiLv(a).setErr * (G.VM.six && !G.vmSmallCount() && G.VM.role[a.id] !== 'S' ? 2.2 : 1.3) * (1 + 0.15 * far), lz = G.VM.six ? (call === 3 ? -sd : sd) * 3.0 : G.clamp(ap.z, -3.3, 3.3);
           vmAiTouch(a, sd * 1.3, lz, 3.1, 1.45 + far * 0.06, e, 'set', far > 2.5 || B.y < 1.6 ? 3 : 2);
           P.fix = true; if (pick && P.stage === 2) P.attacker = pick.id;
@@ -845,7 +918,7 @@ export function createAi(G) {
     if (G.vmSmallCount()) { G.toast(G.vmSmallLabel(G.vmMe()),1600); return; } // WEB003B
     const k = G.vm6Idx(G.vmMe()); if (k >= 0) G.toast(`你在 ${k + 1} 號位（${k >= 1 && k <= 3 ? '前排' : '後排'}・${G.V6_NAME[G.VM.role[G.vmMe()]]}）`, 1600);
   }
-  function vm6Possession(team, B) { return vmClaimFix(team, B, vmReboundFix(team, B, vm6Possession0(team, B)), (id) => vm6SetterFor(team, id)); }   /* 12-22 真人按住接球＝電腦讓（vmClaimFix） */
+  function vm6Possession(team, B) { const st = (id) => vm6SetterFor(team, id); return vmBackup(team, B, vmClaimFix(team, B, vmReboundFix(team, B, vm6Possession0(team, B)), st), st); }   /* 12-22 真人按住接球＝電腦讓（vmClaimFix） */
   /* 12-23 玩家建議「打到我們對舉球或舉對的手彈到舉球和舉對中間時會你看我我看你沒人要接球」：以前只派一個人，常派給還在空中的攔網人或比較遠的主攻，舉球員又盡量不接第一球，旁邊的人都站著看
      → 攔網彈回自己場內的球：用「幾秒趕得到」（還在空中的時間＋反應＋跑過去）選人，舉球員也可以接（一樣快才讓別人）；派了以後真的趕不到、別人趕得到 → 換人（最多一次）。真人接得到就照舊給真人 */
   const vmReboundEta = function (team, id, p) {
@@ -905,7 +978,7 @@ export function createAi(G) {
     const L = sp.z / G.vmSide(team), want = L > 1.5 ? 1 : L < -1.5 ? -1 : 0, r = G.VM.role[id], k = G.vm6Idx(id);
     const mine = G.VM.tactics === 'rotation' ? k - 2 : r === 'OH' ? 1 : r === 'MB' ? 0 : -1;
     const q = G.VM.ai.get(id);
-    return [0, 4, 5][Math.abs(mine - want)] + (q && q.y > 0.05 && sp.t > 0.5 ? 2.5 : 0) + (d > Math.min(5.5, 0.8 + 3.6 * sp.t) ? 3 : 0);
+    return [0, 6, 7][Math.abs(mine - want)] + (q && q.y > 0.05 && sp.t > 0.5 ? 2.5 : 0) + (d > Math.min(5.5, 0.8 + 3.6 * sp.t) ? 5 : 0);   // 12-23 健檢第 3 項：原本那區的人跑得到就一定給他（4、5→6、7），真的跑不到才換人
   };
   function vm6AttackerFor(team, b, setterId) {
     // 真人舉快攻：球往上升時就打，照「掉到 2.8 m 的地方」找會找錯人 → 舉球的人瞄的是哪個已經起跳的隊友，跟著擊球資料一起送來（b.setTo）
@@ -966,6 +1039,8 @@ export function createAi(G) {
     for (const q of opt) { r -= q[2]; if (r <= 0) return { n: q[0], id: q[1] }; }
     return { n: opt[0][0], id: opt[0][1] };
   }
+  const vmHumAtNet = (id, th) => { const q = G.vmPos(id); return !!q && Math.abs(q.x) < 2.2 && Math.abs(q.z - th.z) < 2.6; };
+  const vm6Sides = (team, th) => G.VM.rot[team].slice(1, 4).filter((id) => G.VM.ai.has(id) && G.vmPos(id)).map((id) => ({ id, d: Math.abs(G.vmPos(id).z - th.z) })).sort((p, q) => p.d - q.d).filter((o, i) => o.d < (i ? 3.4 : 5)).map((o) => o.id);
   function vm6BlockPick(a, th) {
     if (G.vmSmallCount()) return vmSmallBlockers(a.team, th).includes(a.id); // WEB003B
   
@@ -974,6 +1049,8 @@ export function createAi(G) {
     const fr = G.VM.rot[a.team].slice(1, 4).map((id) => ({ id, q: G.vmPos(id) })).filter((o) => o.q);
     const mid = (G.VM.tactics === 'rotation' ? fr.find(o=>G.vm6Idx(o.id)===2) : fr.find((o) => G.VM.role[o.id] === 'MB')) || [...fr].sort((p, q) => Math.abs(p.q.z) - Math.abs(q.q.z))[0];
     if (!mid) return false; if (mid.id === a.id) return true;
+    /* 12-23 健檢第 4 項「對面扣球沒人攔」：真人攔中不在網前時，以前還是算他一個、只剩邊翼（離遠一點就沒人）→ 改由最近的兩個電腦上 */
+    if (!G.VM.ai.has(mid.id) && !vmHumAtNet(mid.id, th)) return vm6Sides(a.team, th).includes(a.id);
     /* 12-17 使用者「我靠過去要三攔，結果他會後退跑去很怪的地方」：以前邊翼挑「離攻擊手最近的前排」，真人靠過去就變成真人、原本在攔的電腦被換下來退後
        → 邊翼只從電腦裡挑；真人自己上來攔就是多一個人（三人攔），電腦照樣攔、位置由 vm6BlockSlots 讓開真人 */
     const side = fr.filter((o) => o.id !== mid.id && G.VM.ai.has(o.id)).sort((p, q) => Math.abs(p.q.z - th.z) - Math.abs(q.q.z - th.z))[0];
@@ -993,6 +1070,7 @@ export function createAi(G) {
     }
     const mid = V.tactics === 'rotation' ? fr.find((id) => G.vm6Idx(id) === 2) : fr.find((id) => V.role[id] === 'MB');
     if (mid && V.ai.has(mid)) take(mid, [1, 2, 0]);   // 攔中：中間，被佔了就再往內一格（留在中間那一帶，不跑到外面）
+    if (mid && !V.ai.has(mid) && !vmHumAtNet(mid, th)) { vm6Sides(team, th).forEach((id, i) => take(id, i ? [1, 2, 0] : [0, 1, 2])); return map; }   // 真人攔中不在：兩個電腦一外一內
     const u0 = used.slice(), h0 = hz.slice();
     for (const id of fr) if (V.ai.has(id) && id !== mid) { used.splice(0, 3, ...u0); hz.splice(0, hz.length, ...h0); take(id, [0, 1, 2]); }   // 邊翼：外側，被佔了就挑剩下的（實際只有 vm6BlockPick 挑到的那一位會攔，每位都照「自己是那一位」算）
     return map;
@@ -1022,9 +1100,10 @@ export function createAi(G) {
     if (G.VM.touch.team !== a.team && G.VM.poss[a.team] && G.VM.poss[a.team].stage > 0) G.VM.poss[a.team] = null;   // 球剛從對面過來：重新分工
     const P = vm6Possession(a.team, B); if (!P) return;
     const st = P.stage, inv = (st === 0 && P.passer === a.id) || ((st === 1 || (st === 0 && G.VM.touch.serve)) && P.setter === a.id && G.VM.touch.last !== a.id) || (st === 2 && P.attacker === a.id) || (st === 2 && !P.attacker && vm6Nearest(a.team, B) === a.id);
-    if (inv) { if (G.VM.t >= a.reactAt) vmAiRole(a, P, B, sd); return; }
+    if (inv) { AI_BUSY.set(a, G.VM.t); if (G.VM.t >= a.reactAt) vmAiRole(a, P, B, sd); return; }
+    { const w = vmWaitSpot(a); if (w) { a.run = false; a.appr = false; a.tx = w.x; a.tz = w.z; return; } }
     // 沒輪到碰球：發球還在飛＝留在接發球陣型；第一球還沒碰到＝守住位置；舉出去了＝圍到攻擊手旁邊 cover（被攔回來的球要救）；其他時候準備進攻
-    if (st === 1 && G.VM.role[a.id] === 'MB' && G.vm6Front(a.id) && P.passer !== a.id && P.setter && P.setter !== a.id && vm6Quick(a, P, B, sd)) return;   // 舉球員是 AI 或真人都一樣：攔中先跳
+    if (st === 1 && G.VM.role[a.id] === 'MB' && G.vm6Front(a.id) && P.passer !== a.id && P.setter && P.setter !== a.id && vm6Quick(a, P, B, sd)) { AI_BUSY.set(a, G.VM.t); return; }   // 舉球員是 AI 或真人都一樣：攔中先跳
     const f = st === 2 && P.attacker && P.attacker !== a.id ? vm6CoverSpot(a, P.attacker) : vm6Spot(a.team, a.id, G.VM.touch.serve ? 'serve' : st === 0 ? 'defense' : 'attack');
     a.run = false; a.appr = false;   // 接完球／沒被選為攻擊手時取消上一段助跑，正常補位
     if (f) { a.tx = f.x; a.tz = f.z; }
@@ -1122,7 +1201,8 @@ export function createAi(G) {
     return sd * target - th.z;
   }
   function vmSmallBlockers(team, th) {
-    const ids = G.VM.team[team].filter(id => G.vm6Front(id) && G.vmPos(id) && Math.abs(G.vmPos(id).z - th.z) < 3.4);
+    const fr = G.VM.team[team].filter(id => G.vm6Front(id) && G.vmPos(id)), out = fr.some(id => !G.VM.ai.has(id) && !vmHumAtNet(id, th));   // 12-23 健檢第 4 項：前排真人沒在網前 → 不算他，電腦跑遠一點也去攔
+    const ids = fr.filter(id => (G.VM.ai.has(id) || vmHumAtNet(id, th)) && Math.abs(G.vmPos(id).z - th.z) < (out ? 5 : 3.4));
     ids.sort((a, b) => Math.abs(G.vmPos(a).z - th.z) - Math.abs(G.vmPos(b).z - th.z));
     return ids.slice(0, 2);   // 小人數沒有專職攔中：靠攻擊邊的在外側，另一位在內側
   }

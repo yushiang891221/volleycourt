@@ -266,7 +266,7 @@ function vmPrepServe(s = VM.sg) {
   walk.jserve = null; walk.serve = null; walk.charge = null; walk.chargeArm = null;
   if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
   const [x, z] = vmW(s * 11.5, -s * 1.0); walk.x = x; walk.z = z; vbClearAir();
-  const [ax, az] = vmW(0, 0); walk.yaw = Math.atan2(-(ax - x), -(az - z)); walk.pitch = 0.05;
+  const [ax, az] = vmW(0, 0); walk.yaw = Math.atan2(-(ax - x), -(az - z)); walk.pitch = -0.21;   /* 12-23 一站好就是看得到落點圈的角度（同 vbServeView），不用再慢慢往下轉 */
   VM.grabOK = true; grabBall(); VM.grabOK = false;
 }
 function vmAiServe(...a) { return aiEngine().vmAiServe(...a); }   /* B3：AI 在 engine/ai.js */
