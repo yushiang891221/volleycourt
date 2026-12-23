@@ -536,6 +536,8 @@ function drawTab() {
   if (!CUP_OPEN) { tab.disabled = true; tab.innerHTML = '比賽<small class="cup-soon">尚未開放</small>'; tab.setAttribute('aria-label', '比賽（尚未開放）'); return; }
   const all = cups.map(todo), need = ['checkin', 'host', 'join'].find((k) => all.includes(k)) || '';   // 報到最急、再來是邀你主辦
   tab.innerHTML = `比賽${need ? '<i class="cup-dot" aria-hidden="true"></i>' : ''}`;
+  { const n = now(), up = cups.filter((c) => live(c) && c.status !== 'draft' && t(c, 'starts_at') > n - 3 * 3600e3).sort((a, b) => t(a, 'starts_at') - t(b, 'starts_at'));   // 12-24 新大廳的「比賽」海報：最近一場時間、紅點
+    dispatchEvent(new CustomEvent('vb-cup-tab', { detail: { need, live: cups.some((c) => c.status === 'playing'), next: up.length ? t(up[0], 'starts_at') : 0 } })); }
   tab.setAttribute('aria-label', need === 'checkin' ? '比賽（要報到）' : need === 'host' ? '比賽（有人邀你一起主辦）' : need === 'join' ? '比賽（可以報名）' : '比賽');
 }
 

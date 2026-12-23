@@ -752,7 +752,8 @@
       menu.addEventListener('click', click); panel.addEventListener('click', click); hud.addEventListener('click', click);
       root.addEventListener?.('vb-settings-change', render); render();
     }
-    return { open, start: startOne, startFull, stop: quit, reset, emit, frame, mount, skip: () => succeed(true), view,
+    return { open, start: startOne, startFull, go: k => { const f = { free: freeMenu, drill: setup, class: classroom }[k]; if (f) f(); else open(); },   /* 12-24 新大廳先選好練什麼 */
+      stop: quit, reset, emit, frame, mount, skip: () => succeed(true), view,
       get active() { return phase === 'running' || phase === 'success' || phase === 'drill'; },
       progress: () => copy(saved), sections: copy(sections) };
   }

@@ -1,0 +1,51 @@
+# 第七批：12-24 新大廳和功能介面外框。格式：中文 | 英文 | 日文
+## 大廳
+功能 | Menu | 機能
+2 對 2、6 對 6 | 2v2 / 6v6 | 2対2・6対6
+{n} 間在等人 | {0} open | 募集中 {0}
+今天 {} | Today {0} | 今日 {0}
+明天 {} | Tomorrow {0} | 明日 {0}
+週日 {} | Sun {0} | 日曜 {0}
+週一 {} | Mon {0} | 月曜 {0}
+週二 {} | Tue {0} | 火曜 {0}
+週三 {} | Wed {0} | 水曜 {0}
+週四 {} | Thu {0} | 木曜 {0}
+週五 {} | Fri {0} | 金曜 {0}
+週六 {} | Sat {0} | 土曜 {0}
+比賽還在載入，請稍後再試 | Tournaments are still loading. Try again shortly. | 大会を読み込み中です。少し待ってください
+等隊長開始配對 | Waiting for the leader to start | リーダーの開始待ち
+隊伍有 {n} 人，請選 6 對 6 | Your party has {0} players. Choose 6v6. | パーティーは{0}人です。6対6を選んでください
+2 對 2 配對中 | Finding 2v2 | 2対2 マッチング中
+6 對 6 配對中 | Finding 6v6 | 6対6 マッチング中
+定級賽 | Placement | 認定戦
+任務 | Missions | ミッション
+輸入訊息 | Type a message | メッセージを入力
+按 Enter 打字 | Press Enter to chat | Enterでチャット
+跟隊友組隊後，可以在這裡聊天 | Join a party to chat here | パーティーを組むと、ここで話せます
+加入球隊後，可以在這裡聊天 | Join a team to chat here | チームに入ると、ここで話せます
+## 面板
+開房間 | Create Room | ルーム作成
+設計球衣 | Jersey Design | ユニフォーム作成
+更多設定 | More options | 詳細設定
+密碼（可不填） | Password (optional) | パスワード（任意）
+有密碼 | Password required | パスワードあり
+滿了 | Full | 満員
+連線中，請稍候 | Connecting | 接続中
+現在沒有人開房 | No open rooms right now | 今はルームがありません
+六個基本動作 | Six basic moves | 基本の6つの動き
+一直打同一種球 | Repeat one kind of ball | 同じボールを何度も
+一分鐘比分數 | One minute, best score | 1分間のスコア勝負
+輪轉、站位、規則 | Rotation, positions, rules | ローテーション・位置・ルール
+## 功能介紹
+歡迎來到 PLAY ONE | Welcome to PLAY ONE | PLAY ONEへようこそ
+花一點時間認識大廳的 {n} 個功能，點畫面任何地方就會換下一個。 | Take a quick look at {0} things in the lobby. Tap anywhere for the next one. | ロビーの{0}つの機能を紹介します。画面を押すと次へ進みます。
+點一下，選 2 對 2 或 6 對 6 就開始配對。 | Tap it, then pick 2v2 or 6v6 to start matching. | 押して2対2か6対6を選ぶと、マッチングが始まります。
+自己開房間，或加入別人的房間。 | Create a room or join someone else's. | ルームを作るか、ほかの人のルームに入ります。
+報名、報到和看賽程都在這裡。 | Sign up, check in and see the bracket here. | 申し込み・受付・組み合わせはこちら。
+新手教學、自由練習、挑戰模式、排球小教室。 | Tutorial, free practice, challenges and volleyball class. | チュートリアル、自由練習、チャレンジ、バレー教室。
+點這裡邀請好友一起打。 | Tap here to invite friends. | ここから友だちを誘えます。
+換球衣、護膝、帽子和配件，也能調整外觀。 | Change jerseys, knee pads, hats and accessories, or edit your look. | ユニフォーム、膝当て、帽子、アクセサリー、見た目を変えられます。
+看積分賽的排名。 | See the ranked standings. | ランク戦の順位を見られます。
+任務、郵件、好友、公告和設定。有新消息會亮紅點，排到前面。 | Missions, mail, friends, news and settings. New items show a red dot and move forward. | ミッション、メール、フレンド、お知らせ、設定。新着は赤い点がついて前に出ます。
+大廳、房間、球隊三個聊天室。 | Lobby, room and team chat. | ロビー・ルーム・チームのチャット。
+等級、金幣、段位和讚。點一下看個人檔案。 | Level, coins, rank and likes. Tap to see your profile. | レベル、コイン、ランク、いいね。押すとプロフィールが開きます。

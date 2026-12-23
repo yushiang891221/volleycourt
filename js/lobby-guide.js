@@ -29,6 +29,20 @@
     ['.m-tb-right .m-tb-btn:has(.m-burger)', '更多', '公告、成就、裝備、好友、球隊、排行榜都在這裡。', 'down'],   // 手機版
     ['#feedback-open', '匿名建議', '匿名留言給作者，每週可領 500 金幣。', 'up'],
   ];
+  // 12-24 新大廳（js/lobby-new.js）的位置
+  const ITEMS_NEW = [
+    ['.l2-card[data-k="rank"]', '積分賽', '點一下，選 2 對 2 或 6 對 6 就開始配對。', 'right'],
+    ['.l2-card[data-k="room"]', '自訂房間', '自己開房間，或加入別人的房間。', 'right'],
+    ['.l2-card[data-k="cup"]', '比賽', '報名、報到和看賽程都在這裡。', 'right'],
+    ['.l2-card[data-k="free"]', '練習', '新手教學、自由練習、挑戰模式、排球小教室。', 'right'],
+    ['.l2-inv', '邀請隊友', '點這裡邀請好友一起打。', 'up'],
+    ['.l2-side .l2-stk:nth-child(1)', '球衣', '換球衣、護膝、帽子和配件，也能調整外觀。', 'left'],
+    ['.l2-side .l2-stk:nth-child(2)', '球隊', '建立或加入球隊。', 'left'],
+    ['.l2-side .l2-stk:nth-child(3)', '排行', '看積分賽的排名。', 'left'],
+    ['.l2-top', '功能', '任務、郵件、好友、公告和設定。有新消息會亮紅點，排到前面。', 'down'],
+    ['.l2-chat', '聊天', '大廳、房間、球隊三個聊天室。', 'up'],
+    ['.l2-me', '我的資料', '等級、金幣、段位和讚。點一下看個人檔案。', 'down'],
+  ];
   const css = `
 #po-guide{position:fixed;inset:0;z-index:2147483000;font-family:'Noto Sans TC',system-ui,sans-serif;color:#FFF4DF;cursor:pointer}
 #po-guide svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -74,7 +88,7 @@
     svg.append(svgEl('rect', { x: 0, y: 0, width: W, height: H, fill: 'rgba(11,27,58,.82)', mask: 'url(#pog-mask)' }));
     root.append(svg);
     if (at < 0) {   // 開頭：歡迎卡
-      const c = card('center', `<h2>👋 歡迎來到 Play One</h2><p>花一點時間認識大廳的 ${steps.length} 個功能吧！點畫面任何地方就會換下一個。</p><div class="pog-foot"><button type="button" class="main" data-next>開始介紹</button></div>`);
+      const c = card('center', `<h2>歡迎來到 PLAY ONE</h2><p>花一點時間認識大廳的 ${steps.length} 個功能，點畫面任何地方就會換下一個。</p><div class="pog-foot"><button type="button" class="main" data-next>開始介紹</button></div>`);
       c.querySelector('[data-next]').addEventListener('click', () => go(0));
       c.querySelector('[data-next]').focus({ preventScroll: true });
       return;
@@ -109,7 +123,7 @@
     if (root) return;
     if (!document.getElementById('po-guide-css')) { const s = document.createElement('style'); s.id = 'po-guide-css'; s.textContent = css; document.head.append(s); }
     // 只介紹現在看得到的按鈕（沒加入球隊就沒有球隊主頁）
-    steps = ITEMS.map(([sel, name, text, side]) => ({ sel, name, text, side })).filter((s) => [...document.querySelectorAll(s.sel)].some((e) => visible(e)));
+    steps = (window.VBLobbyNew ? ITEMS_NEW : ITEMS).map(([sel, name, text, side]) => ({ sel, name, text, side })).filter((s) => [...document.querySelectorAll(s.sel)].some((e) => visible(e)));
     root = document.createElement('div'); root.id = 'po-guide'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', '大廳功能介紹');
     root.addEventListener('click', () => go(at + 1));   // 點畫面任何地方＝下一步
     document.documentElement.append(root);   // 放在 body 外面：大廳會依視窗大小把 body 縮放（zoom），放在裡面位置會被多放大一次
@@ -124,7 +138,7 @@
     if (!shell || shell.inert || !globalThis.VBIntro?.entered) return;
     if (document.querySelector('dialog[open]')) return;   // 12-07 使用者：手機的新帳號也要看（手機版介紹看得到的按鈕：邀請、聊天、在線、設定、更多…）
     if (!globalThis.VBSettings?.values?.nickname) return;
-    if (!document.querySelector('#my-summary') || !visible(document.querySelector('.match-card'))) return;
+    if (!visible(document.querySelector(window.VBLobbyNew ? '.l2-card' : '.match-card'))) return;
     clearInterval(auto); setTimeout(() => { if (!document.querySelector('dialog[open]')) open(); }, 600);
   }, 1000);
   globalThis.PlayOneGuide = { open, close };

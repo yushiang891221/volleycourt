@@ -185,6 +185,7 @@ function fitRoomRows(){
 }
 if(typeof ResizeObserver!=='undefined'){const ro=new ResizeObserver(()=>fitRoomRows());ro.observe($('rooms'));const watchChat=()=>{const c=document.querySelector('#lobby-shell .chat');if(c)ro.observe(c);else setTimeout(watchChat,1000);};watchChat();}
 function renderRooms(){
+ if(window.VBLobbyNew){dispatchEvent(new CustomEvent('vb-rooms',{detail:{rooms:demo&&!connected?samples:rooms,connected}}));return;}   /* 12-24 新大廳自己畫（js/lobby-panels.js） */
  const target=$('rooms');target.replaceChildren();
  const all=(demo&&!connected?samples:rooms).filter(r=>$('filter').value==='all'||r.mode===$('filter').value);
  const per=document.documentElement.classList.contains('m-touch')?4:roomRowsN*2;   /* 12-16 使用者：手機版好擠、房間名稱被壓 → 手機一頁 4 間（2×2），卡片高一點；電腦版照空間放幾排（fitRoomRows） */
@@ -338,6 +339,8 @@ function connectLobby(){if(client)return;startAccountList();client=VBLobby.conne
 }});}
 if(globalThis.VBIntro?.entered)connectLobby();else addEventListener('vb-lobby-enter',connectLobby,{once:true});
 function send(m){if(!client||!client.send(m))notify('大廳尚未連線，請稍後再試');}
+// 12-24 新大廳的「自訂房間」面板用（js/lobby-panels.js）
+window.VBRooms={get list(){return demo&&!connected?samples:rooms;},get connected(){return connected;},join(r){if(demo&&!connected)return notify('這是示範房間');if(r.locked){selectedRoom=r.no;$('join-password').value='';$('password-dialog').showModal();}else send({k:'join',no:r.no});},quick:mode=>send({k:'quick',mode:mode||'all'}),refresh:()=>send({k:'refresh'})};
 // WEB-011 好友：底下按鈕開好友面板（在大廳的好友會亮綠點）、在線玩家清單上可以直接加好友
 window.VBOpenFriends = (name = null) => import('./friends.js').then(({ openFriendsPanel }) => openFriendsPanel(() => players.map(p => p.name), name)).catch(() => {});   // 12-19 私訊小卡「看訊息」直接打開那位好友
 $('friends-open').addEventListener('click', () => import('./friends.js').then(({ openFriendsPanel }) => openFriendsPanel(() => players.map(p => p.name))).catch(() => notify('好友載入失敗，請稍後重試')));

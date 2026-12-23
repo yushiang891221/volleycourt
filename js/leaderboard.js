@@ -20,7 +20,7 @@ let avatarQueue = Promise.resolve();
 
 // 每列要顯示的：天梯＝段位＋分數；其他＝單位＋數字
 function cells(r, kind) {
-  if (!FMT[kind]) { const tier = tierOf(r.rating); return { sub: `${tierIcon(tier)} ${esc(tier)}`, score: r.rating ?? '—' }; }
+  if (!FMT[kind]) { const tier = tierOf(r.rating); return { sub: `<span class="rb-ti">${tierIcon(tier)} </span>${esc(tier)}`, score: r.rating ?? '—' }; }
   const s = stat(kind, r.v); return { sub: esc(s.u), score: esc(s.n) };
 }
 function row(r, me, kind) {
