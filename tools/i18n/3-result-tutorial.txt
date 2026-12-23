@@ -358,8 +358,10 @@ Esc 取消 | Esc to cancel | Escで中止
 自己玩 | Free play | 自由に遊ぶ
 攻擊球路 | Attack sets | スパイク練習
 定點舉球 | Setting | トス練習
-舉到 | Set to | トス先
-差 {n} 公尺 | Off by {0} m | あと{0} m
+舉到 3 號位 | Set to middle | センターへトス
+舉到 後排 5 號位 | Set to back left | バックレフトへトス
+舉到 後排 6 號位 | Set to back middle | バックセンターへトス
+舉到 後排 1 號位 | Set to back right | バックライトへトス
 接發球 | Serve receive | サーブレシーブ
 飄球 | Float | フローター
 跳飄 | Jump float | ジャンプフローター

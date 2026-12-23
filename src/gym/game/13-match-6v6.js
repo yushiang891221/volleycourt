@@ -972,16 +972,13 @@ const TUT_COACH = {
       delay: Math.max(3, interval) * 1000, hitters: [], handBalls: [], hitter: null, target: null, strike: false, poseUntil: 0,
       zone: Number(slot) || 0, srv: null, n: 0, ok: 0, note: '' };   // zone／srv／n／ok／note：自由練習的接發球、發球、攻擊球路（12-23）
     const d = this.drill;
-    // 12-24 使用者「定點舉球的練習也要加回自由練習」：站舉球員的位置（跟教學舉球同一點），電腦每球都傳到這裡，舉到選的號位（黃圈＋示範球路同教學）
-    this.setZ = mode === 'fset' ? -1.2 * this.sg : 0;
-    this.place(({ atk: 3.5, set: 1.5, fset: 1.45, block: 0.7, defense: 5.5, srecv: 6.5, serve: 11.5 })[mode], this.setZ);
+    this.place(({ atk: 3.5, set: 1.5, fset: 1.45, block: 0.7, defense: 5.5, srecv: 6.5, serve: 11.5 })[mode], mode === 'fset' ? -1.2 * this.sg : 0);   // fset＝12-24 使用者「定點舉球的練習也要加回自由練習」：從舉球員的位置開始
     if (mode === 'srecv' || mode === 'serve') {
       if (mode === 'srecv') this.coach = this.avatar(this.world(-9.7, 0)); else this.drillZone(d.zone);
       this.settled = true; this.paused = false; this.next = performance.now() + 900; return true;
     }
-    const setter = this.world(mode === 'block' ? -1.5 : mode === 'set' ? 6 : mode === 'fset' ? 5.2 : 1, (mode === 'atk' ? -2.3 : mode === 'fset' ? 0.6 : 1.2) * this.sg);
+    const setter = this.world(mode === 'block' ? -1.5 : mode === 'set' ? 6 : mode === 'fset' ? 7.5 : 1, (mode === 'atk' ? -2.3 : mode === 'fset' ? 0.6 : 1.2) * this.sg);
     if (mode !== 'defense') this.coach = this.avatar(setter);
-    if (mode === 'fset') this.route([d.slot, d.variant]);
     if (mode === 'atk' && !opts.noFeeder) {
       d.feeder = this.avatar(this.world(6, 0));
       d.feeder.g.rotation.y = Math.atan2(setter.x - d.feeder.g.position.x, setter.z - d.feeder.g.position.z);
@@ -1030,7 +1027,7 @@ const TUT_COACH = {
       const velocity = target.clone().sub(from).multiplyScalar(1 / seconds);
       velocity.y += 4.9 * seconds; vbLaunch(ball, from, velocity, kind);
     };
-    if (d.mode === 'fset') { d.near = null; d.note = ''; send(this.world(1.45, this.setZ, 2.1), 1.4, 'bump'); return; }
+    if (d.mode === 'fset') { const s = this.fsetSpot(); d.up = false; d.note = ''; send(s.p, s.T, 'bump'); return; }
     if (d.mode === 'set') {
       const good = Math.random() < 0.7;
       const target = this.world(good ? 1.3 + Math.random() * 0.5 : 3.4 + Math.random() * 3,
@@ -1112,12 +1109,26 @@ const TUT_COACH = {
     if (this.settled && idle && this.next === Infinity) this.next = now + 1200;   // 拋了沒打到：再給一顆
     if (this.settled && idle && now >= this.next) this.give();
   },
-  // 定點舉球：球飛行中離黃圈（攻擊點）最近幾公尺，SET_OK 以內＝到位；掉到黃圈下面 1 m 或落地就算完
-  SET_OK: 0.8,
+  // 舉球練習（12-24 使用者「就是拋 然後讓玩家去跑動然後舉自己想舉的 球不能餵太固定在同個位置」）：
+  //   落點照你現在站的地方算，近（0.8～1.8 m）四成、遠（1.8～3.6 m）六成，跟上一球至少差 1 m，不出網前 1～6 m、左右 3.8 m
+  //   飛行時間照距離給（反應 0.45 秒＋平常跑 2.6 m/s 跑得到），再加一點亂數 → 遠的球比較高
+  fsetSpot() {
+    const d = this.drill, cl = (v, a, b) => Math.max(a, Math.min(b, v)), [px, pz] = toLocalOf(this.court, walk.x, walk.z), x0 = cl(px * this.sg, 1, 6), z0 = cl(pz, -3.8, 3.8);
+    let x = 0, z = 0, r = 0;
+    for (let k = 0; k < 40; k++) {
+      const a = Math.random() * Math.PI * 2; r = Math.random() < 0.4 ? 0.8 + Math.random() : 1.8 + Math.random() * 1.8; x = x0 + Math.cos(a) * r; z = z0 + Math.sin(a) * r;
+      if (x >= 1 && x <= 6 && Math.abs(z) <= 3.8 && (!d.last || Math.hypot(x - d.last[0], z - d.last[1]) >= 1)) break;
+    }
+    x = cl(x, 1, 6); z = cl(z, -3.8, 3.8); d.last = [x, z];
+    return { p: this.world(x, z, 2.1), T: cl(0.45 + Math.max(0, r - 0.5) / 2.6 + Math.random() * 0.3, 1.3, 2) };
+  },
+  // 舉出去之後：掉到攻擊高度那一刻離哪個號位近（2 m 內）就寫舉到哪，不打分數
+  FSET_AT: [[1, 'high', '4 號位'], [2, 'high3', '3 號位'], [3, 'high', '2 號位'], [7, 'line3', '後排 5 號位'], [4, 'line3', '後排 6 號位'], [5, 'line3', '後排 1 號位']],
   fsetFrame(now, ball) {
-    const d = this.drill, p = ball.m.position; d.near = Math.min(d.near, p.distanceTo(this.aim));
-    if (!(ball.floorHit || ball.rest > 0.3 || ball.v.y < 0 && p.y < this.aim.y - 1)) return;
-    const good = d.near <= this.SET_OK; d.note = good ? '到位' : `差 ${d.near.toFixed(1)} 公尺`; d.near = null; this.drillFinish(now, good);
+    const d = this.drill, p = ball.m.position; if (!(ball.floorHit || ball.rest > 0.3 || ball.v.y < 0 && p.y < 2.9)) return;
+    const [x, z] = toLocalOf(this.court, p.x, p.z); let best = 2;
+    for (const [n, v, name] of this.FSET_AT) { const s = vbSpot({ lx: this.sg }, n, x, z, v), r = Math.hypot(s.lx - x, s.lz - z); if (r < best) { best = r; d.note = '舉到 ' + name; } }
+    d.up = false; this.drillFinish(now, true);
   },
   drillInfo() { const d = this.drill; return d && !d.ch ? { n: d.n, ok: d.ok, note: d.note, paused: !locked() && !coarse() } : null; },
   drillFrame(now) {
@@ -1130,7 +1141,7 @@ const TUT_COACH = {
     }
     if (d.ch) this.chFrame(now);
     if (d.mode === 'atk' || d.mode === 'fset') this.face(this.coach);
-    if (d.mode === 'fset' && ball && !this.settled && d.near !== null) this.fsetFrame(now, ball);
+    if (d.mode === 'fset' && ball && !this.settled && d.up) this.fsetFrame(now, ball);
     this.throwFrame(now);
     if (this.coach && this.thrower?.av !== this.coach) avDrive(this.coach, now < d.poseUntil ? AVP.setPush : AVP.ready, 0.45);
     for (const av of d.hitters) {
@@ -1816,7 +1827,7 @@ const TUT_COACH = {
     if (this.drill) {
       if (this.drill.mode === 'serve') { if (name === 'serve' && ball) { this.owned.add(ball); this.ball = ball; this.settled = false; this.next = Infinity; this.held = null; } return false; }
       if (this.drill.mode === 'srecv') { if (!this.settled && ball === this.ball && (name === 'recv' || name === 'set')) this.drillFinish(performance.now(), true); return false; }   // 上手接（Q）也算
-      if (this.drill.mode === 'fset') { if (name === 'set' && !this.settled && ball === this.ball) this.drill.near = Infinity; return false; }   // 舉出去了：開始量球離黃圈多近
+      if (this.drill.mode === 'fset') { if (name === 'set' && !this.settled && ball === this.ball) this.drill.up = true; return false; }   // 舉出去了：等球掉下來看舉到哪
       const expected = { set: 'set', block: 'block', defense: 'recv' }[this.drill.mode];
       if (!this.settled && expected === name && ball === this.ball) this.drillFinish(performance.now());
       return false;

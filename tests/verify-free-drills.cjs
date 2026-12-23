@@ -45,22 +45,24 @@ for (const [id, want] of [['1-high', 1], ['1-flat', 1], ['2-quick', 0], ['2-high
   assert(set, id + '：有舉出來'); const [lx, lz] = loc(c, [set.x, set.z]), L = lz * T.sg; assert(lx * T.sg > 0, id + '：在自己這邊');
   assert(want === 0 ? Math.abs(L) < 2.2 : Math.sign(L) === want && Math.abs(L) > 1.5, `${id}：左右對（${L.toFixed(1)}）`); T.stop();
 }
-// ---- 定點舉球：電腦每球都傳到舉球員的位置；舉到選的號位才算，舉歪寫差幾公尺；沒舉到也會繼續給球
-for (const side of [1, -1]) for (const [id, L, dep] of [['1-high', 3.3, 1], ['2-high3', 0, 1], ['3-high', -3.3, 1], ['6-line3', 3, 3], ['4-line3', 0, 3], ['5-line3', -3, 3]]) {
-  const f = free(37, side), c = f.c, T = c.coach; T.startDrill('fset', id, 3);
-  const [ax, az] = loc(c, [T.aim.x, T.aim.z]); assert(Math.abs(ax * side - dep) < 0.01 && Math.abs(az * side - L) < 0.01, `${id}：黃圈在選的號位（${(ax * side).toFixed(1)}, ${(az * side).toFixed(1)}）`);
-  const play = (hit) => { const n = T.drill.n; let b = null, set = false;
-    for (let i = 0; i < 60 * 14 && T.drill.n === n; i++) { f.tick(1 / 60, () => T.frame()); b = T.settled ? null : T.ball;
-      if (b && !set && b.v.y < 0 && b.m.position.y < 2.2) { set = true; const [x, z] = loc(c, [b.m.position.x, b.m.position.z]); assert(Math.hypot(x * side - 1.45, z * side + 1.2) < 0.35, `${id}：傳到同一點（${(x * side).toFixed(2)}, ${(z * side).toFixed(2)}）`); if (hit) hit(b); } }
-    assert.equal(T.drill.n, n + 1, id + '：一球只算一次'); };
-  const to = (off) => (b) => { const p = b.m.position.clone(), t = 1.2; c.vbLaunch(b, p, new p.constructor((T.aim.x + off - p.x) / t, (T.aim.y - p.y) / t + 4.9 * t, (T.aim.z - p.z) / t), 'set'); T.event('set', {}, b); };
-  play(to(0)); assert.equal(T.drill.ok, 1); assert.equal(T.drill.note, '到位');
-  play(to(3)); assert.equal(T.drill.ok, 1, '舉歪不算'); assert(/^差 [12]\.\d 公尺$|^差 3\.0 公尺$/.test(T.drill.note), T.drill.note);
-  play(null); assert.equal(T.drill.ok, 1, '沒舉到不算'); T.stop(); assert.equal(T.objects.length, 0); assert.equal(c.balls.length, 0);
+// ---- 定點舉球：每球拋到不同地方，而且跑得到；想舉哪就舉哪，舉起來就算，只寫舉到幾號位；沒舉到也會繼續給球
+for (const side of [1, -1]) {
+  const f = free(37, side), c = f.c, T = c.coach; T.startDrill('fset', '0-fset', 3); const at = [], far = [];
+  const play = (hit) => { const n = T.drill.n; let t0 = null, set = false, from = null, k = 0;
+    for (let i = 0; i < 60 * 14 && T.drill.n === n; i++) { f.tick(1 / 60, () => T.frame()); const b = T.settled ? null : T.ball;
+      if (b && t0 === null) { t0 = i; from = loc(c, [c.walk.x, c.walk.z]); }
+      if (b && !set && b.v.y < 0 && b.m.position.y < 2.2) { set = true; const p = [b.m.position.x, b.m.position.z], [x, z] = loc(c, p), r = Math.hypot(x - from[0], z - from[1]), s = (i - t0) / 60;
+        assert(x * side > 0.8 && x * side < 6.2 && Math.abs(z) < 4, `落在自己這邊場內（${(x * side).toFixed(1)}, ${z.toFixed(1)}）`); assert((s - 0.3) * 2.6 + 0.6 >= r, `平常跑步跑得到：${r.toFixed(1)} m、${s.toFixed(2)} 秒`);
+        if (at.length) { const q = at[at.length - 1]; assert(Math.hypot(x - q[0], z - q[1]) > 0.8, '跟上一球不同地方'); } at.push([x, z]); far.push(r); [c.walk.x, c.walk.z] = p; if (hit) hit(b); } }
+    assert.equal(T.drill.n, n + 1, '一球只算一次'); };
+  const to = (depth, L) => (b) => { const p = b.m.position.clone(), a = T.world(depth, L * side), t = 1.2; c.vbLaunch(b, p, new p.constructor((a.x - p.x) / t, (2.95 - p.y) / t + 4.9 * t, (a.z - p.z) / t), 'set'); T.event('set', {}, b); };
+  for (const [depth, L, name] of [[1, 3.3, '4 號位'], [1, 0, '3 號位'], [1, -3.3, '2 號位'], [3, 3, '後排 5 號位'], [3, 0, '後排 6 號位'], [3, -3, '後排 1 號位']]) { play(to(depth, L)); assert.equal(T.drill.note, '舉到 ' + name); }
+  assert.equal(T.drill.ok, 6, '舉到哪都算'); play(null); assert.equal(T.drill.ok, 6, '沒舉到不算'); for (let k = 0; k < 12; k++) play(null);
+  assert(Math.max(...far) > 2 && Math.min(...far) < 2, '近的遠的都有：' + far.map((r) => r.toFixed(1))); T.stop(); assert.equal(T.objects.length, 0); assert.equal(c.balls.length, 0);
 }
 // ---- 選單真的叫得到；發球數字跟比賽的電腦同一組；挑戰照舊沒有快攻以外的改動
 const tut = read('js/tutorial.js'), ai = read('engine/ai.js');
 for (const k of ['self', 'atk', 'fset', 'srecv', 'serve']) assert(tut.includes(k + ": ['"), '自由練習有 ' + k);
 assert(/type === 'float' \? 12\.5 : 13, g = type === 'jump' \? 14\.3 : 9\.8/.test(ai) && /std: \[13, 9\.8, 0\.22\], float: \[12\.5, 9\.8, 0\.45\]/.test(read('src/gym/game/13-match-6v6.js')), '發球球速、下墜跟比賽的電腦一樣');
 assert(/type="range" name="gap"/.test(tut) && !/data-int=|<select|type="number"/.test(tut), '間隔用拉桿，沒有打字框、下拉選單');
-console.log('PASS 自由練習：接發球四種、發球六個號位、攻擊九種球路、定點舉球六個號位');
+console.log('PASS 自由練習：接發球四種、發球六個號位、攻擊九種球路、定點舉球');
