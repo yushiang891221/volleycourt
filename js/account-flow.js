@@ -5,6 +5,7 @@ import { realToR1 } from './real-look.js';
 import { readLook, saveLook, readSexLooks, keepSexLook, SEX_LOOKS_KEY, normalizeLook, readMyJerseys, saveMyJerseys, MY_JERSEYS_KEY, MY_JERSEY_MAX, readTeamWear, wearTeamJersey } from './appearance.js';
 import { decodeJersey } from './jersey.js';
 import { decodeLook } from './avatar-toy.js';
+import { trialStep } from './trial-steps.js';
 
 const OWNER_KEY = 'vb.account.owner';
 let service = null, profile = null;
@@ -98,7 +99,7 @@ export async function accountGate() {
       }
       const local = { owner: owner || uid, nickname: window.VBSettings && window.VBSettings.values.nickname, appearance: readLook() };
       const r = await service.migrate(local); profile = r.profile;
-      store.set(OWNER_KEY, uid);
+      store.set(OWNER_KEY, uid); if (!owner) trialStep('login');   // 體驗過的裝置第一次登入（沒體驗過的由 trial-steps.js 擋掉）
       if (!profile.nickname) await nicknameScreen(r.nicknameConflict ? '這個暱稱已有人使用，請換一個。' : '');
       else cacheNickname(profile.nickname);
       if (owner && owner !== uid) store.del(SEX_LOOKS_KEY);   // 這台電腦存的男女外觀是別的帳號的：不要帶進來

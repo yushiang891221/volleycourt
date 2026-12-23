@@ -18,8 +18,11 @@ const exe = (() => {
 })();
 if (!exe) { console.error('找不到 Chrome／Edge'); process.exit(1); }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
+const steps = [];   // 試玩紀錄（js/trial-steps.js）：送到這台假伺服器，不會真的送出去
 const server = http.createServer((q, r) => {
   let u; try { u = decodeURIComponent(q.url.split('?')[0]); } catch (_) { r.writeHead(400); r.end(); return; }
+  if (u === '/api/trial') { let b = ''; q.on('data', (c) => b += c); q.on('end', () => { try { const j = JSON.parse(b); assert.deepEqual(Object.keys(j), ['s', 'd']); steps.push(j.s + ':' + j.d); } catch (e) { steps.push('壞掉 ' + b); } r.writeHead(204); r.end(); }); return; }   // 試玩紀錄：假裝收下、記著等一下核對
+  if (u === '/js/trial-steps.js') { const a = fs.readFileSync(path.join(root, u), 'utf8'), b = a.replace('const host = location.hostname', "const host = 'playone.fyi'").replace('|HeadlessChrome', ''); if (b.length === a.length || b.includes('location.hostname') || b.includes('HeadlessChrome')) throw new Error('trial-steps.js 改過了，這裡要跟著改'); r.writeHead(200, { 'content-type': MIME['.js'], 'cache-control': 'no-store' }); r.end(b); return; }   // 本機和無畫面瀏覽器本來不送：只在這裡放行，看步驟對不對
   const f = path.join(root, path.normalize(u === '/' ? '/index.html' : u));
   if (!f.startsWith(root)) { r.writeHead(403); r.end(); return; }
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });
@@ -49,7 +52,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     ws.onmessage = (m) => {
       const d = JSON.parse(m.data);
       if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); }
-      else if (d.method === 'Network.requestWillBeSent') { const q = d.params.request; if (/^https?:/.test(q.url) && (!q.url.startsWith(base) || /\/api\//.test(q.url))) outside.push(q.method + ' ' + q.url); }
+      else if (d.method === 'Network.requestWillBeSent') { const q = d.params.request; if (/^https?:/.test(q.url) && (!q.url.startsWith(base) || (/\/api\//.test(q.url) && q.url !== base + 'api/trial'))) outside.push(q.method + ' ' + q.url); }
       else if (d.method === 'Network.webSocketCreated') outside.push('WS ' + d.params.url);
       else if (d.method === 'Runtime.exceptionThrown') errs.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text || '').split('\n')[0].slice(0, 200));
       else if (d.method === 'Page.javascriptDialogOpening') send('Page.handleJavaScriptDialog', { accept: true });
@@ -63,6 +66,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const PWA = MOBILE ? '&pwa=skip' : '';   // 手機要先加到主畫面才進得來：本機檢查跳過那一頁
     // store＝這台裝置原本存的東西（每一段都從乾淨的裝置開始）
     const fresh = async (store = {}) => { await send('Page.navigate', { url: base + 'privacy.html' }); await until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`); await ev(`localStorage.clear(); sessionStorage.clear(); for (const [k, v] of Object.entries(${JSON.stringify(store)})) localStorage.setItem(k, v)`); if (PWA) await ev(`sessionStorage.setItem('vb.pwa.skip', '1')`); outside = []; errs = []; };
+    const dev = MOBILE ? 'phone' : 'pc', walked = async (want, what) => { for (const t0 = Date.now(); steps.length < want.length && Date.now() - t0 < 15000;) await sl(200); await sl(500);   /* 沒有顯示卡時一格要好幾百毫秒；等夠了再多等半秒，看有沒有多送 */ assert.deepEqual(steps, want.map((s) => s + ':' + dev), '試玩紀錄：' + what); };
     const go = async (u) => { await send('Page.navigate', { url: base + u }); await sl(300); };
     const LOGIN = `location.pathname.endsWith('/index.html') && !!document.querySelector('.acct-google')`;
     const INTRO = `location.pathname.endsWith('/index.html') && document.readyState === 'complete' && window.VBIntro && document.getElementById('intro').open`;
@@ -108,8 +112,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.deepEqual(errs, [], '跳過教學有網頁錯誤');
     ok('教完沒打完就離開，再進來照樣暫停；暫停中按跳過（手機先轉直再轉橫）：比賽接著打、不再提示');
     };
-    if (AGAIN) { await again(); assert.deepEqual(outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u)), [], '教學不能連資料庫、台北、大廳'); console.log('PASS 體驗場每次都教、跳過、名牌'); return; }
-    outside = []; errs = [];
+    if (AGAIN) { steps.length = 0; await again(); await walked(['open', 'start', 'skip'], '打開、可以動、按跳過'); assert.deepEqual(outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u)), [], '教學不能連資料庫、台北、大廳'); console.log('PASS 體驗場每次都教、跳過、名牌'); return; }
+    outside = []; errs = []; steps.length = 0;
     await go('gym.html?site=bs-shenjing&trial=1&debug' + PWA);
     if (SHOT) { await sl(6000); await shot('2-載入'); }
     await arrive();
@@ -173,7 +177,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.equal(await ev(`location.hash + '|' + __gym.vm.on + '|' + localStorage.getItem('vb.trial.done')`), '#left|true|null', '離開要直接回去登入那邊，沒打完不算用掉');
     await ev(`window.VBLobby.home = window.VBLobby.home0; window.__leavingOk = false; __gym.vmOpenMenu(__gym.vm.c)`);
     assert.equal(await ev(`document.getElementById('rk-menu').hidden`), true, '體驗場不能自己再開一場');
-    if (TEACH && !AGAIN && !process.env.FULL && TEACH !== 'learn') await again();
+    if (TEACH) await walked(['open', 'start', 'taught'], '教完');
+    if (TEACH && !AGAIN && !process.env.FULL && TEACH !== 'learn') { await again(); await walked(['open', 'start', 'taught', 'skip'], '再進來：打開、可以動不重複算'); }
     if (TEACH === 'only' || TEACH === 'learn') { assert.deepEqual(outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u)), [], '教學不能連資料庫、台北、大廳'); assert.deepEqual(errs, [], '教學有網頁錯誤'); console.log('PASS 體驗場邊打邊教'); return; }
     // 直接跳到最後一分（FULL=1：真的從 0：0 打到完，玩家站著不動，約 2～5 分鐘）
     if (process.env.FULL) { let sc = ''; const tm = setInterval(async () => { try { const s = await ev(`__gym.vm.sc.join('：')`); if (s !== sc) { sc = s; console.log(`  ${Math.round((Date.now() - T0) / 1000)} 秒　${s}`); } } catch (_) { /* 換頁中 */ } }, 1000); await until('整場打完', `!!document.querySelector('#mr-panel [data-close]')`, 600000); clearInterval(tm); console.log('整場打完：' + await ev(`__gym.vm.sc.join('：')`)); }
@@ -183,7 +188,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await sl(SHOT ? 1500 : 300); await shot('4-結算');
     assert.deepEqual(end, { btn: '登入後繼續打', reward: '登入後就能累積經驗和金幣', done: '1', like: 0 });
     const wrote = outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u));
-    assert.deepEqual(wrote, [], '體驗場不能連資料庫、台北、大廳');
+    assert.deepEqual(wrote, [], '體驗場不能連資料庫、台北、大廳'); await walked(['open', 'start', ...(TEACH ? ['taught'] : []), 'done'], '打完（沒教完就打完不算按跳過）');
     assert.deepEqual(errs, [], '體驗場有網頁錯誤');
     ok('體驗場開得起來、打得完，沒有連資料庫也沒有連伺服器');
     await ev(`document.querySelector('#mr-panel [data-close]').click()`);
@@ -220,7 +225,13 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     assert(outside.some((u) => /supabase.*profiles/.test(u)), '登入的人照舊讀自己的帳號');
     await go('gym.html?site=bs-shenjing&trial=1'); await until('登入的人開體驗場網址要回大廳', `location.pathname.endsWith('/index.html') && location.hash === '#lobby'`);
     await go('gym.html?site=bs-shenjing&practice=1&debug' + PWA); await until('登入的人練習照樣進得去', `location.pathname.endsWith('/gym.html') && window.__siteId`, 90000);
-    ok('已登入的人流程不變');
+    // 體驗過的裝置第一次登入（帳號資料用假的）：只算一次；本來就登入過的裝置不算
+    for (const [what, store, want] of [['體驗過第一次登入', { 'vb.trial.done': '1' }, ['login']], ['本來就登入過', { 'vb.trial.done': '1', 'vb.account.owner': uid }, []], ['沒體驗過', {}, []]]) {
+      await fresh(store); await go('index.html'); await until('開始畫面', INTRO); steps.length = 0;
+      await ev(`(async () => { const s = await (await import('/js/auth.js')).getAccountService(); Object.assign(s, { signedIn: async () => '${uid}', accessToken: async () => 'x', migrate: async () => ({ profile: { nickname: '測試員' } }) }); (await import('/js/account-flow.js')).accountGate().catch(() => {}); })()`);
+      await until(what, `localStorage.getItem('vb.account.owner') === '${uid}'`); await walked(want, what);
+    }
+    ok('已登入的人流程不變；體驗過第一次登入有記到');
     console.log('PASS 沒登入先體驗一場 2 對 2');
   } finally {
     try { ws && ws.close(); } catch (_) { /* 已關 */ }
