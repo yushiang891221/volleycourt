@@ -76,7 +76,9 @@
   if (!raw || typeof raw!=='object' || Array.isArray(raw)) raw={ quality:read('vb.quality'), fov:Number(read('vb.fov'))||80, mute:read('vb.sfx')==='0' };
   raw.nickname=read('vb.mp.name') || raw.nickname;
   let values=clean(raw), dialog, capture='', selectedPhysical='', previousFocus;
-  function save() { try { localStorage.setItem('vb.settings',JSON.stringify(values)); localStorage.setItem('vb.mp.name',values.nickname); return true; } catch (_) { return false; } }
+  const keep={};   // 只在這一頁有效的設定（體驗場名牌預設關）：畫面照新的，存檔一直存原本的
+  function session(patch) { for(const k of Object.keys(patch)) if(!(k in keep)) keep[k]=values[k]; values=clean({...values,...patch}); dispatchEvent(new CustomEvent('vb-settings-change',{detail:values})); }
+  function save() { try { localStorage.setItem('vb.settings',JSON.stringify({...values,...keep})); localStorage.setItem('vb.mp.name',values.nickname); return true; } catch (_) { return false; } }
   function update(patch) { values=clean({...values,...patch}); const saved=save(); dispatchEvent(new CustomEvent('vb-settings-change',{detail:values})); if(dialog) dialog.querySelector('.settings-note').textContent=saved?'已儲存，立即生效':'已套用；瀏覽器無法儲存設定'; return saved; }
   const code = e => /^Shift/.test(e.code) ? 'Shift' : /^Control/.test(e.code) ? 'Control' : e.code || bindings.find(([a])=>a===e.key.toLowerCase())?.[2];
   const key = e => e.key==='Escape' ? 'escape' : bindings.find(([a])=>values.keys[a] && values.keys[a]===code(e))?.[0] || '';
@@ -171,6 +173,6 @@
   }
   function open(){if(!dialog)build();previousFocus=document.activeElement;capture='';dispatchEvent(new Event('vb-settings-open'));render();dialog.showModal();}
   function close(){capture='';dialog.close();dispatchEvent(new Event('vb-settings-close'));previousFocus?.focus();}
-  window.VBSettings={get values(){return values;},bindings,defaults,update,bind,key,keyName,open,close,nicknameError,get isOpen(){return !!dialog?.open;}};
+  window.VBSettings={get values(){return values;},bindings,defaults,update,session,bind,key,keyName,open,close,nicknameError,get isOpen(){return !!dialog?.open;}};
   // Personal preferences are intentionally tab-local until reload; room rules never use storage events.
 })();

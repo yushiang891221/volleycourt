@@ -13,8 +13,8 @@ const LIST = [
   'verify-move-poses',
   // 12-23 沒登入先體驗一場 2 對 2（無畫面 Chrome 從開始畫面走到結算、登入；確認體驗場不連資料庫、改網址進不了別的模式）
   'verify-guest-trial',
-  // 體驗場邊打邊教：走位、接、舉、扣各停一次（12-23）
-  'verify-guest-teach',
+  // 體驗場邊打邊教（12-23）：教完五個動作一支，再進來照樣教／跳過／名牌一支。兩支放相鄰，GitHub 分台時會在不同台同時跑
+  'verify-guest-teach', 'verify-guest-again',
   // 12-23 手機瀏覽器不用先加到主畫面就能體驗；測試站「用訪客身分測試」；正式站網域帶同樣參數不放行
   'verify-guest-phone',
   // 第一人稱看不穿身體 verify-fp-clip 不放這裡（使用者 12-17「這部分的檢查讓你直接檢查」：GitHub 沒顯示卡，畫 3D 要 4 分多、整輪從 3 分變 7 分）
@@ -53,7 +53,7 @@ const LIST = [
 ];
 
 // 要跑比較久的檢查（毫秒）：{ 檢查名: 上限 }；GitHub 機器比本機慢一倍以上
-const SLOW = { 'verify-guest-teach': 360000 /* 沒有顯示卡時真的打三球 */ };
+const SLOW = { 'verify-guest-teach': 360000 /* 沒有顯示卡時真的打三球 */, 'verify-guest-again': 300000, 'verify-guest-phone': 360000 /* 換頁沒回應會重試 */ };
 const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 // 12-17 晚 卡住修正（總機：verify-fp-clip 讓整輪跑到快 9 分鐘沒跑完、看不出卡在哪）：
 //   以前用 spawnSync＋timeout：時間到只殺檢查本身，它開的無畫面 Chrome 還握著輸出管線 → spawnSync 一直等，整輪卡到 GitHub 15 分鐘砍掉。
