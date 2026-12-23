@@ -3622,10 +3622,10 @@ function buildFurniture(g, it, w, d, def) {
       for (let i = 1; i < 5; i++) box(g, 0.6, 0.035, 0.06, darkSteel, 0, i * 0.32, -0.42);
       break;
     case 'scoreboard':
-      if (kit('score_stand', g, 0, 0, 0, { sx: w / 1.4 })) {
+      if (kit('score_stand', g, 0, 0, 0, { sx: w / 1.4 * 1.5, sy: 1.5 })) {   // 12-24 使用者「想要大一點」：只放大樣子；01-state.js 的寬度（擋人的範圍）不能跟著加，直放的球場發球員會走不到底線後面，整場卡住
         for (const side of [-1, 1]) {
-          const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.2 * w / 1.4, 0.6), new THREE.MeshBasicMaterial({ map: scoreTex, toneMapped: false }));
-          screen.position.set(0, 1.25, side * 0.062);
+          const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.8 * w / 1.4, 0.9), new THREE.MeshBasicMaterial({ map: scoreTex, toneMapped: false }));
+          screen.position.set(0, 1.875, side * 0.062);
           screen.rotation.y = side < 0 ? Math.PI : 0;
           screen.userData.noInk = true;
           g.add(screen);
@@ -10021,19 +10021,25 @@ function toggleBag(it, point) {
   toast(`包包放進第 ${col + 1} 格了（再按一次拿回來）`);
 }
 // ---- 計分：電子計分板加分、翻分板翻頁；一局 25 分、要贏 2 分
-const scoreCv = document.createElement('canvas'); scoreCv.width = 512; scoreCv.height = 256;
+const scoreCv = document.createElement('canvas'); scoreCv.width = 1024; scoreCv.height = 512;
 const scoreTex = new THREE.CanvasTexture(scoreCv); scoreTex.colorSpace = THREE.SRGBColorSpace;
 function drawScore() {
   let live = null; try { live = VM.on && VM.sc; } catch (e) { /* 頁面剛載入時 VM 還沒宣告 */ }
   const [a, b] = live ? [VM.sc[1], VM.sc[0]] : walk.score, sets = live ? [(VM.sets || [0, 0])[1], (VM.sets || [0, 0])[0]] : walk.sets;   // 比賽中：記分板左右跟球場方向對齊
   const key = `${a}:${b}:${sets[0]}:${sets[1]}`; if (drawScore.k === key) return; drawScore.k = key;
   const c = scoreCv.getContext('2d');
-  c.fillStyle = '#F4F4F2'; c.fillRect(0, 0, 512, 256);
-  c.fillStyle = '#B8322B'; c.fillRect(0, 0, 252, 46); c.fillStyle = '#2F5FA8'; c.fillRect(260, 0, 252, 46);
-  c.fillStyle = '#fff'; c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText(`${uiT('主隊')}  ${sets[0]}`, 126, 24); c.fillText(`${sets[1]}  ${uiT('客隊')}`, 386, 24);
-  c.fillStyle = '#1B2638'; c.font = 'bold 170px sans-serif'; c.fillText(String(a), 126, 160); c.fillText(String(b), 386, 160);
-  c.fillRect(254, 60, 4, 190);
+  /* 12-24 使用者給了黑底黃字的翻牌記分板照片：「數字的地方用這種黑黃」→ 大翻牌黃字＝分數、中間小翻牌白字＝局數，上面掛環 */
+  c.fillStyle = '#3A3F47'; c.fillRect(0, 0, 1024, 512); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#B8322B'; c.fillRect(0, 0, 508, 66); c.fillStyle = '#2F5FA8'; c.fillRect(516, 0, 508, 66);
+  c.fillStyle = '#fff'; c.font = 'bold 44px sans-serif'; c.fillText(uiT('主隊'), 200, 35); c.fillText(uiT('客隊'), 824, 35);
+  const card = (x, y, w, h, t, col, px, rings) => {
+    c.fillStyle = '#0B0C0E'; c.fillRect(x + 6, y + 8, w, h); c.fillStyle = '#5B616B'; c.fillRect(x + 3, y + 4, w, h);   // 底下疊著的牌
+    c.fillStyle = '#16181C'; c.fillRect(x, y, w, h);
+    c.fillStyle = col; c.font = `400 ${px}px Anton, Impact, "Arial Narrow", sans-serif`; c.fillText(t, x + w / 2, y + h / 2 + px * 0.05, w - 24);
+    for (const k of rings) { c.fillStyle = '#0B0C0E'; c.fillRect(x + w * k - 13, y - 22, 26, 42); c.fillStyle = '#7C838E'; c.fillRect(x + w * k - 8, y - 18, 5, 32); }   // 掛環
+  };
+  card(24, 100, 352, 388, String(a), '#FFD21F', 330, [0.2, 0.5, 0.8]); card(648, 100, 352, 388, String(b), '#FFD21F', 330, [0.2, 0.5, 0.8]);
+  card(396, 100, 108, 176, String(sets[0]), '#FFFFFF', 140, [0.5]); card(520, 100, 108, 176, String(sets[1]), '#FFFFFF', 140, [0.5]);
   scoreTex.needsUpdate = true;
 }
 function addPoint(side, flip) {
@@ -10043,7 +10049,7 @@ function addPoint(side, flip) {
   else toast(`${flip ? '翻了一頁：' : ''}${side ? '客隊' : '主隊'}得分　主隊 ${a} : ${b} 客隊`);
   drawScore();
 }
-drawScore();
+drawScore(); document.fonts?.load?.('400 100px Anton', '0').then(() => { drawScore.k = ''; drawScore(); }).catch(() => {});   // 數字用的字型載好再畫一次
 function closeModals() { $('pmodal').hidden = true; walk.paused = walkPauseWant(); updateLockHint(); }
 // ---- 智慧球場攝影機：從那支攝影機的位置拍你（畫面裡放一個你的人形）
 const avatar = (() => {
@@ -24383,6 +24389,7 @@ function vmMark(x, z, inside) {
     if (!g.parent) return;
     const t = (performance.now() - t0) / 1000, k = Math.min(1, t / 0.28);
     pole.scale.y = k < 1 ? Math.max(0.02, 1 - Math.pow(1 - k, 3) * Math.cos(k * 7)) : 1;   // 0.28 秒從地上彈起來，稍微過頭再回來
+    const q = RP.on && RP.hl ? hlSeg() : null; g.visible = !q || (q === RP.hl.segs[RP.hl.segs.length - 1] && RP.t >= (q.hit ?? q.t0));   // 12-24 精華重播：旗子是這一分落地時插的，前面幾段球還沒落地 → 最後一段打出去之後才出現
     wave(t); requestAnimationFrame(anim);
   })();
   setTimeout(() => { if (LAND_FLAG.g === g) LAND_FLAG.g = null; vmFxDrop(g); }, 6000);
@@ -24933,7 +24940,7 @@ function vmRenderAi(dt) {
 }
 // 隊友腳下的體力圓環：剩幾格＝還有多少體力；青綠＝夠、黃＝一半以下、紅＝快沒了（只看得到自己隊的）
 //   2026-12-23 使用者「體力圈改好看、更能讓玩家注意到體力，參考發球跟扣球的那個」：米白框＋墨黑底＋十格，顏色跟體力條同一組；快沒了會一脹一縮
-const STA_RING = new Map(), staArcGeo = new Map(), STA_COL = { '': '#1E9489', mid: '#FFB81C', low: '#E5483C' };
+const STA_RING = new Map(), staArcGeo = new Map(), STA_COL = { '': '#1E9489', mid: '#FFB81C', low: '#FF3B2F' };
 function staArc(n) {   // 40 小段排成 10 格，格跟格中間留縫
   if (!staArcGeo.has(n)) {
     const pos = [], idx = []; for (let k = 0; k < n; k++) {
@@ -24954,8 +24961,8 @@ function vmStaRings() {
     let r = STA_RING.get(id);
     if (!r) {
       r = new THREE.Group(); const M = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: true /* 12-17 使用者「隊友的體力圈把我人物遮住了」：以前手機不比深度（12-02 為了畫在地板上面），會蓋在前面的人身上 → 手機也比深度，靠抬高 7 cm＋深度往前推不被地板蓋掉 */, side: THREE.DoubleSide, forceSinglePass: true /* 跟其他地上的圈共用已經準備好的畫法，開賽不用再等 */, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });   // 深度往前推：遠處也不會跟地板打架
-      const bd = new THREE.Mesh(new THREE.RingGeometry(0.69, 0.73, 48), M('#FFF4DF', 0.95)), bg = new THREE.Mesh(new THREE.RingGeometry(0.415, 0.69, 48), M('#101723', 0.82)), fg = new THREE.Mesh(staArc(40), M(STA_COL[''], 1));
-      bd.rotation.x = bg.rotation.x = fg.rotation.x = -Math.PI / 2; fg.position.y = 0.003; bd.renderOrder = bg.renderOrder = 20; fg.renderOrder = 21; r.add(bd, bg, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
+      const bd = new THREE.Mesh(new THREE.RingGeometry(0.69, 0.73, 48), M('#FFF4DF', 0.95)), bg = new THREE.Mesh(new THREE.RingGeometry(0.415, 0.69, 48), M('#101723', 0.94)), em = new THREE.Mesh(staArc(40), M('#FFF4DF', 0.26)), fg = new THREE.Mesh(staArc(40), M(STA_COL[''], 1));   // em：用掉的格子（12-24 使用者「紅色的地方也有一格一格」：整圈都看得到 10 格，縫是深色，紅格子在紅色球場上才分得開）
+      bd.rotation.x = bg.rotation.x = em.rotation.x = fg.rotation.x = -Math.PI / 2; em.position.y = 0.0015; fg.position.y = 0.003; bd.renderOrder = bg.renderOrder = 20; em.renderOrder = 21; fg.renderOrder = 22; r.add(bd, bg, em, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
     }
     seen.add(id); r.visible = true; mapLayFlat(r, g.position.x, g.position.z, 0.86, 0.07);   // 抬高一點：球場地板比地面高幾公分，不然會被蓋住；沙灘、雪地照地面高低放（12-23 使用者：沙堆把體力圈遮一半）
     const n = Math.round(clamp(v, 0, 1) * 40);
