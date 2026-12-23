@@ -368,12 +368,18 @@ export function createGameCore(S = {}) {
     const [a, b] = live ? [VM.sc[1], VM.sc[0]] : walk.score, sets = live ? [(VM.sets || [0, 0])[1], (VM.sets || [0, 0])[0]] : walk.sets;   // 比賽中：記分板左右跟球場方向對齊
     const key = `${a}:${b}:${sets[0]}:${sets[1]}`; if (drawScore.k === key) return; drawScore.k = key;
     const c = scoreCv.getContext('2d');
-    c.fillStyle = '#F4F4F2'; c.fillRect(0, 0, 512, 256);
-    c.fillStyle = '#B8322B'; c.fillRect(0, 0, 252, 46); c.fillStyle = '#2F5FA8'; c.fillRect(260, 0, 252, 46);
-    c.fillStyle = '#fff'; c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(`${uiT('主隊')}  ${sets[0]}`, 126, 24); c.fillText(`${sets[1]}  ${uiT('客隊')}`, 386, 24);
-    c.fillStyle = '#1B2638'; c.font = 'bold 170px sans-serif'; c.fillText(String(a), 126, 160); c.fillText(String(b), 386, 160);
-    c.fillRect(254, 60, 4, 190);
+    /* 12-24 使用者給了黑底黃字的翻牌記分板照片：「數字的地方用這種黑黃」→ 大翻牌黃字＝分數、中間小翻牌白字＝局數，上面掛環 */
+    c.fillStyle = '#3A3F47'; c.fillRect(0, 0, 1024, 512); c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#B8322B'; c.fillRect(0, 0, 508, 66); c.fillStyle = '#2F5FA8'; c.fillRect(516, 0, 508, 66);
+    c.fillStyle = '#fff'; c.font = 'bold 44px sans-serif'; c.fillText(uiT('主隊'), 200, 35); c.fillText(uiT('客隊'), 824, 35);
+    const card = (x, y, w, h, t, col, px, rings) => {
+      c.fillStyle = '#0B0C0E'; c.fillRect(x + 6, y + 8, w, h); c.fillStyle = '#5B616B'; c.fillRect(x + 3, y + 4, w, h);   // 底下疊著的牌
+      c.fillStyle = '#16181C'; c.fillRect(x, y, w, h);
+      c.fillStyle = col; c.font = `400 ${px}px Anton, Impact, "Arial Narrow", sans-serif`; c.fillText(t, x + w / 2, y + h / 2 + px * 0.05, w - 24);
+      for (const k of rings) { c.fillStyle = '#0B0C0E'; c.fillRect(x + w * k - 13, y - 22, 26, 42); c.fillStyle = '#7C838E'; c.fillRect(x + w * k - 8, y - 18, 5, 32); }   // 掛環
+    };
+    card(24, 100, 352, 388, String(a), '#FFD21F', 330, [0.2, 0.5, 0.8]); card(648, 100, 352, 388, String(b), '#FFD21F', 330, [0.2, 0.5, 0.8]);
+    card(396, 100, 108, 176, String(sets[0]), '#FFFFFF', 140, [0.5]); card(520, 100, 108, 176, String(sets[1]), '#FFFFFF', 140, [0.5]);
     scoreTex.needsUpdate = true;
   }
   const ballsGroup = new THREE.Group();

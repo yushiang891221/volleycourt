@@ -743,10 +743,10 @@ function buildFurniture(g, it, w, d, def) {
       for (let i = 1; i < 5; i++) box(g, 0.6, 0.035, 0.06, darkSteel, 0, i * 0.32, -0.42);
       break;
     case 'scoreboard':
-      if (kit('score_stand', g, 0, 0, 0, { sx: w / 1.4 })) {
+      if (kit('score_stand', g, 0, 0, 0, { sx: w / 1.4 * 1.5, sy: 1.5 })) {   // 12-24 使用者「想要大一點」：只放大樣子；01-state.js 的寬度（擋人的範圍）不能跟著加，直放的球場發球員會走不到底線後面，整場卡住
         for (const side of [-1, 1]) {
-          const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.2 * w / 1.4, 0.6), new THREE.MeshBasicMaterial({ map: scoreTex, toneMapped: false }));
-          screen.position.set(0, 1.25, side * 0.062);
+          const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.8 * w / 1.4, 0.9), new THREE.MeshBasicMaterial({ map: scoreTex, toneMapped: false }));
+          screen.position.set(0, 1.875, side * 0.062);
           screen.rotation.y = side < 0 ? Math.PI : 0;
           screen.userData.noInk = true;
           g.add(screen);
