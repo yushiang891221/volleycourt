@@ -57,6 +57,22 @@ for (const [bx, bz, x, z] of [[8, 0, 5, 0], [2, 0, 5, 0], [5, 3, 5, 0], [5, -3, 
   const slow = run(0), fast = run(-9);   // 球 0.67 秒才到 vs 約 0.2 秒到；平台差 1 m
   assert(fast.moved > slow.moved + 0.05, `球快到要多滑一點：${fast.moved.toFixed(2)} vs ${slow.moved.toFixed(2)}`); assert(slow.ex === 0, '球還沒快到不多滑'); assert(fast.ex <= 0.5 + 1e-9, '多滑最多 0.5 m'); assert(fast.moved < 1 + 0.02, '不衝過頭'); }
 
+// 12-23 使用者「加，預設關」：電腦版設定另外存（assistPc），預設關、舊存檔 assist=5 也是關；手機照舊讀 assist。跑真正的 settings.js 和 05-walk.js 套用設定那一行
+{ const vm = require('node:vm'), prefs = fs.readFileSync(path.join(root, 'js/settings.js'), 'utf8'), walkSrc = fs.readFileSync(path.join(root, 'src/gym/game/05-walk.js'), 'utf8');
+  const at = walkSrc.indexOf('VB.assistM = '); assert(at > 0); const apply = walkSrc.slice(at, walkSrc.indexOf('SFX.on', at));
+  const load = (phone, saved, change) => {
+    const store = new Map(saved ? [['vb.settings', JSON.stringify(saved)]] : []), c = { window: {}, innerWidth: 1366, matchMedia: () => ({ matches: phone }), localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, dispatchEvent() {}, CustomEvent: class {} };
+    vm.runInNewContext(prefs, c); if (change) { c.window.VBSettings.update(change); vm.runInNewContext(prefs, c); }   // 改完重開一次，確定有存起來
+    const VB = {}; new Function('VB', 'PHONE_VIEW', 'p', 'vbAssistM', apply)(VB, phone, c.window.VBSettings.values, world().api.vbAssistM); return VB; };
+  const pc = (s, c) => load(false, s, c), ph = (s, c) => load(true, s, c);
+  assert.deepEqual(pc(), { assistM: 0, assist: true }, '電腦預設關；碰球範圍那些照舊開著');
+  for (const old of [5, 10, true]) assert.deepEqual(pc({ assist: old, controlVersion: 5 }), { assistM: 0, assist: true }, '電腦玩家的舊存檔 assist=' + old + '：更新後還是關');
+  for (const m of [3, 5, 7, 10]) assert.deepEqual(pc({ assist: 0 }, { assistPc: m }), { assistM: m, assist: true }, '電腦自己打開 ' + m + ' 公尺');
+  assert.equal(pc({ assistPc: 99 }).assistM, 0, '亂填的值當關');
+  assert.deepEqual(ph(), { assistM: 5, assist: true }, '手機預設照舊 5'); assert.deepEqual(ph({ assist: 0 }), { assistM: 0, assist: false }, '手機關照舊'); assert.deepEqual(ph({ assist: 7, assistPc: 0 }), { assistM: 7, assist: true }, '手機不看電腦的設定');
+  assert.equal(world({ M: pc({ assist: 5 }).assistM }).step(), null, '電腦預設：按住接球不跑'); { const w = world({ M: pc(null, { assistPc: 5 }).assistM }); assert(w.step(), '電腦打開：按住接球會跑'); assert.equal(w.step(1), null, '按方向鍵就停'); assert.equal(w.step(0), null, '這一球不再接手'); }
+}
+
 // 電腦隊友：真人按住接球、來得及 → 讓這一球；放開而且還沒碰到 → 交回電腦
 (async () => {
   const ai = await import('file://' + path.join(root, 'engine', 'ai.js').replaceAll('\\', '/'));
@@ -70,5 +86,5 @@ for (const [bx, bz, x, z] of [[8, 0, 5, 0], [2, 0, 5, 0], [5, 3, 5, 0], [5, -3, 
   claim.delete('me'); P = E.vmPossession(0, B); assert.equal(P.passer, 'aiT', '放開又還沒碰：交回電腦');
   pos.me = { x: 6, z: 9 }; claim.add('me'); P = E.vmPossession(0, B); assert.equal(P.passer, 'aiT', '來不及（9 m、1 秒）：電腦照接');
   VM.touch = { team: 0, n: 1 }; pos.me = { x: 6, z: 2 }; P = E.vmPossession(0, B); assert.equal(P.passer, 'aiT', '自己這隊碰過了：不改分工');
-  console.log('PASS 接球輔助：按住才跑、跑到位才算時機、推方向整球放手、距離設定、平順不衝過頭、左右前後一樣、球快到多滑 0.5 m、電腦隊友讓球');
+  console.log('PASS 接球輔助：按住才跑、跑到位才算時機、推方向整球放手、距離設定、平順不衝過頭、左右前後一樣、球快到多滑 0.5 m、電腦隊友讓球、電腦版預設關（舊存檔也是）');
 })().catch((e) => { console.error(e); process.exit(1); });

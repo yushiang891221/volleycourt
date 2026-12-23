@@ -48,7 +48,7 @@ function applyPersonalSettings() {
   applyNameTags();
   const p = VBSettings.values;
   if (quality !== p.quality) { quality = p.quality; perf.n = 0; perf.sum = 0; applyQuality(false); }
-  VB.assistM = PHONE_VIEW ? vbAssistM(p.assist) : 0; VB.assist = !PHONE_VIEW || VB.assistM > 0; SFX.on = !p.mute;   /* 12-22 使用者「電腦版不能有輔助吧」→「完全拿掉」：電腦版按住 V 不自動跑（設定頁也不顯示這項）；碰球範圍放寬、助跑修正、舉球帶位這些電腦版照舊開著（跟拿掉前一樣，以前設過「關」的也回到開） */   /* 12-22 接球輔助改成距離（關／3／5／7／10 m，預設 5）；舊存檔 true＝5、false＝關。VB.assist 照舊當「輔助開著」（碰球範圍放寬那些） */
+  VB.assistM = PHONE_VIEW ? vbAssistM(p.assist) : vbAssistM(p.assistPc || 0); VB.assist = !PHONE_VIEW || VB.assistM > 0; SFX.on = !p.mute;   /* 12-23 使用者「加，預設關」：電腦版設定裡可以自己打開（assistPc，跟手機同一套 vbRcvRun），蓋過 12-22 的「完全拿掉」；沒開時照 12-22：電腦版按住 V 不自動跑；碰球範圍放寬、助跑修正、舉球帶位這些電腦版照舊開著（跟拿掉前一樣，以前設過「關」的也回到開） */   /* 12-22 接球輔助改成距離（關／3／5／7／10 m，預設 5）；舊存檔 true＝5、false＝關。VB.assist 照舊當「輔助開著」（碰球範圍放寬那些） */
   if (SFX.bus) SFX.bus.out.gain.value = sfxOutGain();
   if (walk.on) { camera.fov = walkFov(); camera.updateProjectionMatrix(); }
   if (applyPersonalSettings.third !== p.third) { TP.manual = null; applyPersonalSettings.third = p.third; }
