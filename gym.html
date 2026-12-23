@@ -24383,6 +24383,7 @@ function vmMark(x, z, inside) {
     if (!g.parent) return;
     const t = (performance.now() - t0) / 1000, k = Math.min(1, t / 0.28);
     pole.scale.y = k < 1 ? Math.max(0.02, 1 - Math.pow(1 - k, 3) * Math.cos(k * 7)) : 1;   // 0.28 秒從地上彈起來，稍微過頭再回來
+    const q = RP.on && RP.hl ? hlSeg() : null; g.visible = !q || (q === RP.hl.segs[RP.hl.segs.length - 1] && RP.t >= (q.hit ?? q.t0));   // 12-24 精華重播：旗子是這一分落地時插的，前面幾段球還沒落地 → 最後一段打出去之後才出現
     wave(t); requestAnimationFrame(anim);
   })();
   setTimeout(() => { if (LAND_FLAG.g === g) LAND_FLAG.g = null; vmFxDrop(g); }, 6000);
@@ -24933,7 +24934,7 @@ function vmRenderAi(dt) {
 }
 // 隊友腳下的體力圓環：剩幾格＝還有多少體力；青綠＝夠、黃＝一半以下、紅＝快沒了（只看得到自己隊的）
 //   2026-12-23 使用者「體力圈改好看、更能讓玩家注意到體力，參考發球跟扣球的那個」：米白框＋墨黑底＋十格，顏色跟體力條同一組；快沒了會一脹一縮
-const STA_RING = new Map(), staArcGeo = new Map(), STA_COL = { '': '#1E9489', mid: '#FFB81C', low: '#E5483C' };
+const STA_RING = new Map(), staArcGeo = new Map(), STA_COL = { '': '#1E9489', mid: '#FFB81C', low: '#FF3B2F' };
 function staArc(n) {   // 40 小段排成 10 格，格跟格中間留縫
   if (!staArcGeo.has(n)) {
     const pos = [], idx = []; for (let k = 0; k < n; k++) {
@@ -24954,8 +24955,8 @@ function vmStaRings() {
     let r = STA_RING.get(id);
     if (!r) {
       r = new THREE.Group(); const M = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: true /* 12-17 使用者「隊友的體力圈把我人物遮住了」：以前手機不比深度（12-02 為了畫在地板上面），會蓋在前面的人身上 → 手機也比深度，靠抬高 7 cm＋深度往前推不被地板蓋掉 */, side: THREE.DoubleSide, forceSinglePass: true /* 跟其他地上的圈共用已經準備好的畫法，開賽不用再等 */, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });   // 深度往前推：遠處也不會跟地板打架
-      const bd = new THREE.Mesh(new THREE.RingGeometry(0.69, 0.73, 48), M('#FFF4DF', 0.95)), bg = new THREE.Mesh(new THREE.RingGeometry(0.415, 0.69, 48), M('#101723', 0.82)), fg = new THREE.Mesh(staArc(40), M(STA_COL[''], 1));
-      bd.rotation.x = bg.rotation.x = fg.rotation.x = -Math.PI / 2; fg.position.y = 0.003; bd.renderOrder = bg.renderOrder = 20; fg.renderOrder = 21; r.add(bd, bg, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
+      const bd = new THREE.Mesh(new THREE.RingGeometry(0.69, 0.73, 48), M('#FFF4DF', 0.95)), bg = new THREE.Mesh(new THREE.RingGeometry(0.415, 0.69, 48), M('#101723', 0.94)), em = new THREE.Mesh(staArc(40), M('#FFF4DF', 0.26)), fg = new THREE.Mesh(staArc(40), M(STA_COL[''], 1));   // em：用掉的格子（12-24 使用者「紅色的地方也有一格一格」：整圈都看得到 10 格，縫是深色，紅格子在紅色球場上才分得開）
+      bd.rotation.x = bg.rotation.x = em.rotation.x = fg.rotation.x = -Math.PI / 2; em.position.y = 0.0015; fg.position.y = 0.003; bd.renderOrder = bg.renderOrder = 20; em.renderOrder = 21; fg.renderOrder = 22; r.add(bd, bg, em, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
     }
     seen.add(id); r.visible = true; mapLayFlat(r, g.position.x, g.position.z, 0.86, 0.07);   // 抬高一點：球場地板比地面高幾公分，不然會被蓋住；沙灘、雪地照地面高低放（12-23 使用者：沙堆把體力圈遮一半）
     const n = Math.round(clamp(v, 0, 1) * 40);

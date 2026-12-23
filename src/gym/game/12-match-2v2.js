@@ -635,6 +635,7 @@ function vmMark(x, z, inside) {
     if (!g.parent) return;
     const t = (performance.now() - t0) / 1000, k = Math.min(1, t / 0.28);
     pole.scale.y = k < 1 ? Math.max(0.02, 1 - Math.pow(1 - k, 3) * Math.cos(k * 7)) : 1;   // 0.28 秒從地上彈起來，稍微過頭再回來
+    const q = RP.on && RP.hl ? hlSeg() : null; g.visible = !q || (q === RP.hl.segs[RP.hl.segs.length - 1] && RP.t >= (q.hit ?? q.t0));   // 12-24 精華重播：旗子是這一分落地時插的，前面幾段球還沒落地 → 最後一段打出去之後才出現
     wave(t); requestAnimationFrame(anim);
   })();
   setTimeout(() => { if (LAND_FLAG.g === g) LAND_FLAG.g = null; vmFxDrop(g); }, 6000);

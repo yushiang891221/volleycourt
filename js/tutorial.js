@@ -622,6 +622,17 @@
           .pt-res-n b { font-size: clamp(150px, 13vw, 220px); }
           .pt-board { width: min(640px, 100%); }
         }
+        /* 12-24 筆電加上瀏覽器的列，畫面只剩 570～700 高：自由練習多一排球路和拉桿，「開始練習」會被切掉一半 → 標題和圖卡縮一點，整頁放得下 */
+        @media (min-height: 561px) and (max-height: 700px) {
+          .pt-menu[data-view="free"] { gap: 13px; padding-top: 18px; padding-bottom: 18px; }
+          .pt-menu[data-view="free"] .pt-back { top: 18px; }
+          .pt-menu[data-view="free"] .pt-eye { font-size: 13px; padding: 3px 13px; }
+          .pt-menu[data-view="free"] .pt-head h2 { margin-top: 3px; font-size: 46px; text-shadow: 4px 4px 0 #D8583A, 7px 7px 0 #101723; }
+          .pt-menu[data-view="free"] .pt-drill { height: clamp(150px, 28vh, 196px); }
+          .pt-menu[data-view="free"] .pt-opts { gap: 6px; }
+          .pt-menu[data-view="free"] .pt-foot { margin-top: 0; }
+          .pt-menu[data-view="free"] .pt-go { padding: 14px 56px 14px 48px; font-size: 22px !important; }
+        }
         @media (max-height: 560px) {
           .pt-menu { gap: 8px; padding: max(10px, env(safe-area-inset-top, 0px)) max(22px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(22px, env(safe-area-inset-left, 0px)); font-size: 12px; }
           .pt-back { padding: 6px 16px 6px 11px; font-size: 12px !important; }
