@@ -20742,10 +20742,19 @@ function vbHardDefl(vin, q, absorb, vzIn, skill = 1, crouch = null) {
   return { kind: 'high', dx: m * 0.7, dz: rkGauss() * 0.6, dy: 1.2 + gameRandom() * 0.8, dT: 0.35 };
 }
 const DEFL_NOTE = { long: '球太重，墊得太衝', side: '球太重，從手臂旁邊噴出去', high: '球太重，彈得又高又後面' };
+// 第二下碰球有多準（0～1）：撲救看球打在手中間多準、有沒有撲太晚；站著接看按 V 的時機（手臂角度離 20 度多遠）
+const SECOND_TOP = 3.5;   // 往後追的第二下最高飛幾 m（使用者 12-23「不是那種超用力超高的喔」「大概3.5就好」）
+const SECOND_PULL = 0.3;   // 打得最準時往自己場中間拉幾成（跟撲救 DIVE_PULL 一樣，「一點點」）
+function vbSecondAcc(dive, late, aim, armDeg) {
+  if (dive) return aim * (1 - clamp((late - 0.12) / 0.4, 0, 1));
+  if (armDeg == null) return 0;
+  const k = Math.abs(clamp((armDeg - RECV_ARM.best) / (RECV_ARM.from - RECV_ARM.best), -1, 1));
+  return clamp(1 - (k - 0.08) / 0.6, 0, 1);
+}
 function vbReceiveTarget({b, p, fx, fz, q, note, dive = false, vin, onLine, run, overhead = false, overheadResult = null, armDeg = null, late = 0, aim = 0}) {
   // 目標：自己這邊網前 1.1 m、偏右 1.2 m 的舉球區。要面向舉球區接：手臂平台斜一點（30 度內）沒關係，越斜越差（見下面）
   let ct = vbCourt(); if (ct && VM.ext && vbExtMine()) ct = { ...ct, lx: vmSide(VM.ext.team) };   // 救球時人站在對面：自己的半場還是原來那邊（方向照面向，要自己對準標誌桿外側）
-  const pep = vbPep(), second = !pep && vmSecond(); let tx, tz, ty = 2.4, T = 1.25, tilt = 0;   // second＝隊上第二球：下手舉高球（修正球）到 4 號位
+  const pep = vbPep(), second = !pep && vmSecond(); let tx, tz, ty = 2.4, T = 1.25, tilt = 0, secK = 0;   // second＝隊上第二球：下手舉高球（修正球）到 4 號位
   if (pep) { tx = pep.x; tz = pep.z; ty = 2.5; T = clamp(0.8 + Math.hypot(tx - walk.x, tz - walk.z) * 0.1, 1.1, 1.7); }   // 對碰：墊回給陪練（他會舉給你）
   if (pep || ct) {
     if (second) { const [lx, lz] = toLocalOf(ct.c, walk.x, walk.z), sp = vbSpot(ct, 1, lx, lz); [tx, tz] = toWorldOf(ct.c, sp.lx, sp.lz); ty = sp.y; T = clamp(1.2 + Math.hypot(sp.lx - lx, sp.lz - lz) * 0.06, 1.35, 1.8); }
@@ -20765,6 +20774,12 @@ function vbReceiveTarget({b, p, fx, fz, q, note, dive = false, vin, onLine, run,
       /* 球一律依面向傳出；上手品質依面向舉球區的角度扣分。 */
       tx = walk.x + fx * dd; tz = walk.z + fz * dd;
       if (k1 > 0.3) note = note || (k2 > 0 ? (second ? '背對 4 號位' : '背對舉球區') : second ? '沒有面向 4 號位' : '沒有面向舉球區');
+      // 12-23 使用者「不準的話一樣會往面向方向飛然後打高，打得很準就會稍微往場中回一點點然後打高」：
+      //   第二下沒面向 4 號位（轉身往後追）：照舊照臉的方向送，一律打到 3.5 m 高（撲救、手臂太斜太平也是）；越準越往自己場中間拉，最多 3 成。面向 4 號位、噴掉（q＜0.32）照舊
+      if (second && k1 > 0 && !overhead && q >= 0.32) {
+        secK = clamp(k1 / 0.6, 0, 1); const w = SECOND_PULL * vbSecondAcc(dive, late, aim, armDeg) * secK, [mx, mz] = toWorldOf(ct.c, (Math.sign(ct.lx) || 1) * 4.5, 0);
+        tx = tx * (1 - w) + mx * w; tz = tz * (1 - w) + mz * w;
+      }
     }
   } else { tx = walk.x + fx * 6; tz = walk.z + fz * 6; ty = 1.4; }
   // 撲救：球撈得高高的、落在撲的人附近（往場中間一點），不會剛好到舉球區——讓隊友來修正；站著接的重球可能被推走（有方向）
@@ -20817,6 +20832,7 @@ function vbReceiveTarget({b, p, fx, fz, q, note, dive = false, vin, onLine, run,
   if (ct && !pep && !back && !intoNet) { const sg = Math.sign(ct.lx) || 1, [lx, lz] = toLocalOf(ct.c, tx, tz); if (lx * sg < 0.9 && lx * sg > 0) {   /* 落點太靠網才往後推；面向對面接過網的就讓它過去 */ [tx, tz] = toWorldOf(ct.c, sg * (0.9 + Math.random() * 0.8), lz); if (ty < 1.5) { ty = 1.8; T = 1.1; } } }
   // Keep the rescue arc after quality/noise adjustments.
   if(dive){T=Math.max(T,1.65-0.45*lateK);ty=Math.max(ty,1.4-0.5*lateK);}   /* 撲救一樣撈起來（至少 1.65 秒）；撲太晚往後噴的比較低 */
+  if (secK) { const y = Math.min(ty, 2.4), t = Math.sqrt(Math.max(0, SECOND_TOP - p.y) / 4.9) + Math.sqrt((SECOND_TOP - y) / 4.9); ty += (y - ty) * secK; T += (t - T) * secK; }   /* 第二下往後追：最高點固定 3.5 m；上面的亂數、手臂角度、撲救會改 ty、T，所以放最後 */
   if(b.tutorialHeavy && !overhead && !dive && !(!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui'))){tx=walk.x+fx*10;tz=walk.z+fz*10;ty=.4;T=.8;note='重扣需要蹲低卸力';}
   return {q, note, ct, second, tx, tz, ty, T, back, defl};
 }
