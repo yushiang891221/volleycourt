@@ -56,8 +56,8 @@
     url.search='';url.searchParams.set('id',user.id);url.searchParams.set('token',user.token);url.searchParams.set('pd','1');   /* 12-07：告訴伺服器這版看得懂「只送有變的名單」 */
     return url;
   }
-  window.VBLobby={id:user.id,carry(query){const value=override();if(value)query.set('lobby',value);},home(){const q=new URLSearchParams();const value=override();if(value)q.set('lobby',value);return 'index.html'+(q.size?'?'+q:'')+'#lobby';},connect({hello,onmessage=()=>{},onstate=()=>{}}) {
-    let ws,retry,timeout,ping,attempt=0,stopped=false,lastPong=0;
+  window.VBLobby={id:user.id,carry(query){const value=override();if(value)query.set('lobby',value);},home(){const q=new URLSearchParams();const value=override();if(value)q.set('lobby',value);return 'index.html'+(q.size?'?'+q:'')+'#lobby';},connect({hello,onmessage=()=>{},onstate=()=>{},idle=0,busy=()=>false}) {
+    let ws,retry,timeout,ping,attempt=0,stopped=false,lastPong=0,gen=0,nap=false,napT=0;
     // 12-07 容量：伺服器只送有變的玩家（pl）和房間（rl）；這裡接回整份，再照舊交給大廳畫面（k:'players'／'rooms'）
     const pl=new Map(),rl=new Map();
     const apply=(map,key,m)=>{for(const x of m.up||[])map.set(x[key],x);for(const k of m.rm||[])map.delete(k);return [...map.values()];};
@@ -73,20 +73,33 @@
     };
     const send=m=>{if(ws?.readyState!==WebSocket.OPEN)return false;ws.send(JSON.stringify(m));return true;};
     const clear=()=>{clearTimeout(timeout);clearInterval(ping);};
-    function again(){clear();if(stopped)return;onstate('offline');clearTimeout(retry);retry=setTimeout(start,Math.min(30000,1000*2**Math.min(attempt++,5))+Math.random()*300);}
+    function again(){clear();if(stopped||nap)return;onstate('offline');clearTimeout(retry);retry=setTimeout(start,Math.min(30000,1000*2**Math.min(attempt++,5))+Math.random()*300);}
     async function start(){
-      if(stopped)return;onstate('connecting');
+      if(stopped||nap)return;const g=++gen;onstate('connecting');
       try{
         const url=await endpoint();const {getAccountService}=await import('./auth.js');
         const token=await (await getAccountService()).accessToken();
-        if(stopped)return;ws=new WebSocket(url, ['volleycourt', token]);
+        if(stopped||nap||g!==gen)return;ws=new WebSocket(url, ['volleycourt', token]);
         timeout=setTimeout(()=>ws.close(),10000);
         ws.onopen=()=>{clearTimeout(timeout);attempt=0;lastPong=Date.now();onstate('online');send({k:'hello',...hello()});ping=setInterval(()=>{if(Date.now()-lastPong>45000){ws.close();return;}if(ws.readyState===WebSocket.OPEN)ws.send('ping');},15000);};
         ws.onmessage=e=>{if(e.data==='pong'){lastPong=Date.now();return;}try{onmessage(patch(JSON.parse(e.data)));}catch(error){console.warn('大廳訊息處理失敗',error);}};
         ws.onerror=()=>ws.close();ws.onclose=e=>{if(e.code===4001){stopped=true;clear();onstate('offline');}else again();};
-      }catch(_){again();}
+      }catch(_){if(g===gen)again();}
+    }
+    // 12-23 使用者「大廳中切到背景過久就讓他離線」：畫面看不到連續 idle 毫秒 → 自己斷線（在線名單、監控頁就沒有他）；切回來馬上連回。
+    //   busy()（配對中、盃賽等候室）時不斷，每分鐘再看一次。手機把分頁凍住（freeze）後計時器不會跑，凍住前先斷。
+    //   舊連線的事件先拿掉：晚到的 onclose 會再開一條，兩條同身分會被伺服器當成別處登入、整個停掉
+    function rest(){
+      clearTimeout(napT);if(stopped||nap||document.visibilityState!=='hidden')return;
+      if(busy()){napT=setTimeout(rest,60000);return;}
+      nap=true;clearTimeout(retry);clear();if(ws){ws.onopen=ws.onmessage=ws.onerror=ws.onclose=null;ws.close();}onstate('offline');
+    }
+    function wake(){if(document.visibilityState==='hidden')return;clearTimeout(napT);if(nap&&!stopped){nap=false;attempt=0;start();}}
+    if(idle){
+      const seen=()=>{if(document.visibilityState==='hidden'){clearTimeout(napT);napT=setTimeout(rest,idle);}else wake();};
+      document.addEventListener('visibilitychange',seen);document.addEventListener('freeze',rest);addEventListener('pageshow',wake);seen();
     }
     start();
-    return {send,close(){stopped=true;clearTimeout(retry);clear();ws?.close();}};
+    return {send,close(){stopped=true;clearTimeout(retry);clearTimeout(napT);clear();ws?.close();}};
   }};
 })();
