@@ -47,9 +47,9 @@ function teachEnd(learned) {
   T.on = false; T.skip = !learned; T.plan = null; if (T.skip || T.served) VM.steer = null; T.mv = null; T.clock.go(); teachRing(false); teachUi('');
   for (const [a, lv] of T.lv) if (lv == null) delete a.lv; else a.lv = lv;
   document.documentElement.classList.remove('tc-on');
-  if (learned) { teachUi('end'); T.endAt = performance.now() + 6000; }
+  if (learned) { trialStep('taught'); teachUi('end'); T.endAt = performance.now() + 6000; }
 }
-function teachSkip() { teachEnd(false); }
+function teachSkip() { if (TEACH?.on) trialStep('skip'); teachEnd(false); }   // 沒教完就打完一場也會走 teachEnd(false)，那不算按跳過
 // ---- 每格一次（drawFrame 一開始）；回傳 true＝暫停中，這一格只畫圖
 function teachTick(dt) {
   const T = TEACH; if (!T) return false;
@@ -59,7 +59,7 @@ function teachTick(dt) {
     return false;
   }
   if (T.clock.held) { walk.yaw = T.yaw; walk.pitch = T.pitch; return true; }
-  if (!T.seen && $('game-loading').hidden) T.seen = performance.now();
+  if (!T.seen && $('game-loading').hidden) { T.seen = performance.now(); trialStep('start'); }
   T.mv = null;
   if (!VM.on || VM.phase === 'over') { teachEnd(false); return false; }
   if (RP.on) return false;

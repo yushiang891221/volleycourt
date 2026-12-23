@@ -1913,6 +1913,7 @@ import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪�
 import { myTitle, myWheel, EMOTES, loadProgress, wheelInfo, sprayOfWheel, teamApi } from './js/progress.js';   // WEB-010：稱號、T 輪盤
 import { getAccountService } from './js/auth.js';
 import { trialAllowed, markTrialDone, keepRoom } from './js/guest-trial.js';   // 12-23 沒登入先體驗一場 2 對 2
+import { trialStep } from './js/trial-steps.js';   // 12-23 訪客試玩走到哪一步（done 在 markTrialDone 裡面送）
 import { ballSubstep, ballSubsteps, sandSink, sandDepth } from './engine/ball.js';   // B1：球的物理（伺服器共用）
 import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding } from './engine/rules.js';   // B2：排球規則（伺服器共用）
 import { createAi } from './engine/ai.js';   // B3：AI 球員（伺服器共用）
@@ -1927,6 +1928,7 @@ const DEV_LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new UR
 // 體驗場（13-z-trial.js）：沒登入、網址剛好是 ?site=…&trial=1、這台還沒體驗過才算；帳號換成什麼都做不了的空殼，不會連線、不會寫資料庫
 const TRIAL = !DEV_LOCAL && trialAllowed() && !(await siteAccount.accessToken().catch(() => null));
 const gameAccount = TRIAL ? { signedIn: async () => null, accessToken: async () => { throw new Error('請先登入。'); }, rpc: async () => { throw new Error('請先登入。'); } } : siteAccount;
+if (TRIAL) trialStep('open');
 if (TRIAL) for (const t of ['keydown', 'pointerdown']) addEventListener(t, (e) => teachInput(e), true);   // 體驗場教學：最早掛，輪到教的那一下先收到（13-z-trial-teach.js）
 try { if (!DEV_LOCAL && !TRIAL) await gameAccount.accessToken(); if (!TRIAL && new URLSearchParams(location.search).has('trial')) throw new Error('已登入或體驗過'); } catch {
   if (new URLSearchParams(location.search).get('lobby') === '1') throw new Error('大廳球館：還沒登入');   /* 放在大廳背景時不要跳頁（不然大廳裡又套一個大廳） */
@@ -26484,9 +26486,9 @@ function teachEnd(learned) {
   T.on = false; T.skip = !learned; T.plan = null; if (T.skip || T.served) VM.steer = null; T.mv = null; T.clock.go(); teachRing(false); teachUi('');
   for (const [a, lv] of T.lv) if (lv == null) delete a.lv; else a.lv = lv;
   document.documentElement.classList.remove('tc-on');
-  if (learned) { teachUi('end'); T.endAt = performance.now() + 6000; }
+  if (learned) { trialStep('taught'); teachUi('end'); T.endAt = performance.now() + 6000; }
 }
-function teachSkip() { teachEnd(false); }
+function teachSkip() { if (TEACH?.on) trialStep('skip'); teachEnd(false); }   // 沒教完就打完一場也會走 teachEnd(false)，那不算按跳過
 // ---- 每格一次（drawFrame 一開始）；回傳 true＝暫停中，這一格只畫圖
 function teachTick(dt) {
   const T = TEACH; if (!T) return false;
@@ -26496,7 +26498,7 @@ function teachTick(dt) {
     return false;
   }
   if (T.clock.held) { walk.yaw = T.yaw; walk.pitch = T.pitch; return true; }
-  if (!T.seen && $('game-loading').hidden) T.seen = performance.now();
+  if (!T.seen && $('game-loading').hidden) { T.seen = performance.now(); trialStep('start'); }
   T.mv = null;
   if (!VM.on || VM.phase === 'over') { teachEnd(false); return false; }
   if (RP.on) return false;
@@ -26819,8 +26821,8 @@ startFriends(0);
 // 2026-12-07 手機發燙：90／120Hz 螢幕的手機以前每秒畫 90～120 張 → 手機最多 60 張（電腦不限）；陰影隔一張才重算；面板（dialog）蓋住球場時每秒只畫 8 張
 const PHONE_PACE = { next: 0, paint: 0, shadow: 0 };
 /* 12-21 為了手機不燙，死球到別人發球出去前每秒只畫 30 張 → 12-23 使用者「這樣連拋球都降偵了 而且死球也是遊戲的一環 這樣流暢度好差」：
-   拿掉，死球、等發球、拋球都跟比賽中一樣最多 60 張；選單、暫停、大廳、結算、得分重播照舊 30 */
-function phoneCalm() { try { return RP.on || LOBBY_MODE || !walk.on || walk.paused || !!window.__rkOn || (VM.on && VM.phase === 'over') || !staGame(); } catch (e) { return false; } }   // 不是正在比賽／練習的畫面
+   拿掉，死球、等發球、拋球都跟比賽中一樣最多 60 張；選單、暫停、大廳、結算照舊 30；12-23 使用者「重播也改成 60 張」：得分重播也 60（重播時 walk.paused 是開的，要先判斷重播），只有正在錄成影片（影片本身每秒 30 格）、重播中打開設定時 30 */
+function phoneCalm() { try { if (RP.on) return (!!RP.recorder && RP.recorder.state === 'recording') || (typeof VBSettings !== 'undefined' && !!VBSettings.isOpen); return LOBBY_MODE || !walk.on || walk.paused || !!window.__rkOn || (VM.on && VM.phase === 'over') || !staGame(); } catch (e) { return false; } }   // 不是正在比賽／練習的畫面
 if (typeof window !== 'undefined' && /[?&]debug/.test(location.search)) window.__phoneCalm = phoneCalm;   /* 除錯用（網址有 debug 才放出來） */
 const panelCovers = () => { try { return !!document.querySelector('dialog:modal'); } catch (e) { return !!document.querySelector('dialog[open]'); } };
 // 12-12 使用者：四個真人玩「開局會卡、後面順」→ 本機重現不了：比賽開始後 15 秒記下慢的畫格（每格更新／畫圖各花多久、長工作、伺服器資料間隔），
@@ -26972,7 +26974,7 @@ const PROBE = { k: '', i: 0, t0: 0, last: 0, n: 0, ms: 0, wk: 0, slow: 0, res: [
   },
   step(now) {
     const dt = now - this.last; this.last = now;
-    if (now - this.t0 > 600 && dt < 500 && !phoneCalm()) { this.n++; this.ms += dt; this.wk += PERF_WK; if (dt > 20) this.slow++; }   /* 每段前 0.6 秒不算（切換後穩定一下）；得分重播、選單這些本來就每秒 30 張的不算 */
+    if (now - this.t0 > 600 && dt < 500 && !RP.on && !phoneCalm()) { this.n++; this.ms += dt; this.wk += PERF_WK; if (dt > 20) this.slow++; }   /* 每段前 0.6 秒不算（切換後穩定一下）；得分重播、選單這些不是在打球的不算 */
     if (this.ms >= 4000 || now - this.t0 > 15000) this.finish(now);
   },
   pre() {
@@ -26996,6 +26998,12 @@ const PROBE = { k: '', i: 0, t0: 0, last: 0, n: 0, ms: 0, wk: 0, slow: 0, res: [
   };
   if (document.body) make(); else addEventListener('DOMContentLoaded', make);
 })();
+// 12-23 訪客試玩最後一步（js/trial-steps.js）：登入後第一次自己上場打真的比賽。自訂房間、只跟電腦打也算；練習（含新手教學）、體驗場、旁觀不算
+let realTold = false;
+function realStep() {
+  if (realTold || !VM.on || TRIAL || vmIsPractice() || vmTeamOf(vmMe()) < 0) return;
+  realTold = true; trialStep('real');   // 一頁叫一次就好；沒體驗過的人由 trial-steps.js 擋掉
+}
 function drawFrame(force) {
   if (CREATOR_SHOT) return; // 拍照模式由 prepareCreatorShot 單次繪製，不進遊戲更新。
   const now = performance.now(), rawDt = (now - lastT) / 1000, dt = Math.min(0.05, rawDt); lastT = now;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡 */
@@ -27018,7 +27026,7 @@ function drawFrame(force) {
   if (ceilingGroup && RP.on) ceilingGroup.visible = cp.y < H + 0.5;
   if (!reduceMotion) for (const s of spinners) if (!walk.off.has(s.userData.spinOf)) s.rotation.y += 0.01;
   if (walk.on && !held) { roomKeepSpectatorOut(); staTick(dt); stowSync(); if (!RP.on) renderCamView(now); netTick(dt, now); rkSpecStep(dt); try { vmUpdate(dt); } catch (e) { if (!(now - (drawFrame.vmErrAt || -1e9) < 10000)) { drawFrame.vmErrAt = now; setTimeout(() => { throw e; }); } } }   /* 12-16 使用者「積分賽開場後沒辦法移動」：比賽更新出錯以前整格後面都跳過（畫面停住像動不了）→ 照樣往下畫，錯誤 10 秒回報一次 */
-  if (walk.on && !held) updateBalls(dt);
+  if (walk.on && !held) { realStep(); updateBalls(dt); }
   if (walk.on && !held) { recTick(now); hlTick(now); }   /* 12-21 使用者「回放球落地之後都會瘋狂彈」：以前在更新球之前錄，伺服器的球路剛收到、球還在伺服器的高度（沙灘沒陷進沙、體育館落地低彈沒壓低），下一格才擺回畫面上的位置 → 錄到的球在兩個高度之間跳。改成球更新完（跟畫面一樣的位置）才錄 */
   vbTrailStep(dt);   /* 球的軌跡光帶 */
   moveFxStep(dt);   /* 每個動作自己的特效（07-z-move-fx.js） */

@@ -3,13 +3,14 @@
 //   打完一場就記在這台裝置（vb.trial.done），之後都要登入；中途離開不算。清掉瀏覽紀錄可以再體驗一次沒關係（使用者同意）。
 //   登入過帳號的裝置（vb.account.owner）、帶組隊連結進來的人直接到登入畫面，不會被丟進體驗場。
 import { authMode, getAccountService } from './auth.js';
+import { trialStep } from './trial-steps.js';
 
 const DONE = 'vb.trial.done', OWNER = 'vb.account.owner', AFTER = 'vb.afterLogin', AFTER_MS = 30 * 60e3;
 const local = () => /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 let doneHere = false;   // 不能存檔的瀏覽器（無痕、關掉網站資料）：至少這一頁記得
 
 export const trialDone = () => { if (doneHere) return true; try { return localStorage.getItem(DONE) === '1'; } catch { return doneHere; } };
-export function markTrialDone() { doneHere = true; try { localStorage.setItem(DONE, '1'); } catch { /* 不能存：這一頁記得就好 */ } }
+export function markTrialDone() { doneHere = true; try { localStorage.setItem(DONE, '1'); } catch { /* 不能存：這一頁記得就好 */ } trialStep('done'); }
 export const trialUrl = () => 'gym.html?site=bs-shenjing&trial=1';
 
 // 比賽頁守門：只有網址剛剛好是體驗場才放行；多帶任何別的參數（room、practice、ranked、lobby…）一律照舊要登入，改網址進不了其他模式
