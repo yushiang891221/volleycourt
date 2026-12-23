@@ -209,6 +209,7 @@ function glowTexture() {   // 人背後的光：暖色、中間亮、往外淡�
 export function lobbyCourt(old) {
   const canvas = document.createElement('canvas'); canvas.className = old.className; canvas.setAttribute('aria-label', old.getAttribute('aria-label') || ''); old.replaceWith(canvas);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  canvas.addEventListener('webglcontextlost', () => { if (!dead) globalThis.errReport?.note('gl', document.hidden ? '大廳 WebGL 被瀏覽器收回（切到背景）' : '大廳 WebGL 被瀏覽器收回（顯示記憶體不足）'); });   /* 12-23 手機當掉：大廳被收回以前沒有紀錄（自己關掉的不算） */
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.22;   // 12-11 使用者「光線有點太暗」：人也亮一點（1.05→1.22）
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(SHOT.fov, SHOT.aspect, 0.1, 60);

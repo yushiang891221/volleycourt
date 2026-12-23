@@ -224,6 +224,7 @@ export function loadingTips(mode = 'practice', S = window.VBSettings, touch = ma
   if (mode !== 'practice') T.push([['talk'], (k) => (V.talkMode === 'auto' ? `按 ${k} 開關語音麥克風` : talkOn ? `按住 ${k} 跟隊友講話` : `先按 ${k} 開語音，再按住講話`)]);
   return T.filter(([a]) => a.every(K)).map(([a, f]) => f(...a.map(K)));
 }
+const LEAN = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;   // 手機、平板：3D 畫完就還
 export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip = '', tips = [], solo = false, teams = [[], []], poses = POSE_ORDER } = {}) {
   if (!cssDone) { const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); cssDone = true; }
   const six = Math.max(teams[0]?.length || 0, teams[1]?.length || 0) > 2;
@@ -239,6 +240,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
   root.append(el);
   const t0 = performance.now(), $ = (q) => el.querySelector(q);
   $('.ml-title').textContent = title; $('.ml-vs').textContent = title; if (solo) $('.ml-sub').innerHTML = sub; else $('.ml-sub').textContent = sub; $('.ml-tip').textContent = tip; $('.ml-sub').hidden = !sub;
+  const tmp = document.createElement('canvas'), tc = tmp.getContext('2d'), tint = document.createElement('canvas'), tt = tint.getContext('2d'), one = document.createElement('canvas');   // 貼紙邊、單人拍照用的暫存畫布（closeGl 會縮小）
   let dead = false, tipIv = 0, tipT = 0, tipOn = false;   // tipOn：那一行在輪播提示，載入步驟的字不寫進去
   const setTips = (list) => {   // 從隨機一句開始往下輪，全部輪過才會再出現；destroy 時一起停
     clearInterval(tipIv); clearTimeout(tipT); const n = list?.length || 0; if (!n || dead) return; tipOn = true;
@@ -251,10 +253,22 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
 
   const stopFx = startFx($('.ml-fx'), t0, six);
   // 3D：跟宣傳片一樣的燈光（AgX、室內環境光、主光從左上）
-  const gl = safeRenderer(THREE, { antialias: true, alpha: true, powerPreference: 'low-power' });   /* 12-11：iPad 記憶體不夠建不起來時，畫面還回來不丟錯（js/gl-safe.js） */
-  gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.AgXToneMapping; gl.toneMappingExposure = 1.2; gl.setClearColor(0, 0);
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 60);
-  const pm = new THREE.PMREMGenerator(gl); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+  /* 12-23 使用者「開始修」（手機當掉）：錯誤紀錄裡手機、平板的畫面被收回（記憶體不足）三分之二在進球場 45 秒內 → 這張載入畫面跟球場各開一份 3D、一直疊到進場。
+     人物畫完就貼在一般畫布上，3D 其實用不到了 → 手機、平板要畫的時候才開，畫完 1.5 秒就整份還給手機；轉向、補連線玩家外觀時再開一次。電腦照舊 */
+  let gl = null, envRT = null, freeT = 0;
+  function openGl() {
+    clearTimeout(freeT); if (gl) return;
+    gl = safeRenderer(THREE, { antialias: true, alpha: true, powerPreference: 'low-power' });   /* 12-11：iPad 記憶體不夠建不起來時，畫面還回來不丟錯（js/gl-safe.js） */
+    gl.outputColorSpace = THREE.SRGBColorSpace; gl.toneMapping = THREE.AgXToneMapping; gl.toneMappingExposure = 1.2; gl.setClearColor(0, 0);
+    const pm = new THREE.PMREMGenerator(gl); envRT = pm.fromScene(new RoomEnvironment(), 0.04); sc.environment = envRT.texture; pm.dispose();
+  }
+  function closeGl() {
+    clearTimeout(freeT); if (!gl) return; const old = gl; gl = null; sc.environment = null; envRT?.dispose(); envRT = null;
+    if (LEAN) for (const c of [tmp, tint, one]) c.width = c.height = 1;   // 疊貼紙邊用的暫存畫布也放掉（iPad 三張約 25 MB）
+    old.dispose(); try { old.forceContextLoss(); } catch (e) { /* 已經被收回 */ }
+  }
+  if (!LEAN) openGl();
   const hemi = new THREE.HemisphereLight(0xfffaf0, 0xb9ad9a, 1.1), key = new THREE.DirectionalLight(0xfff4e2, 1.15), fill = new THREE.DirectionalLight(0xdfeaff, 0.25);
   key.position.set(-3, 6, 5); fill.position.set(5, 3, 2); sc.add(hemi, key, fill);
 
@@ -286,7 +300,6 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
   });
 
   // 貼紙邊：把 3D 畫面（透明背景）往 20 個方向各偏一點、染成米白疊在下面，再加往右下的硬陰影
-  const tmp = document.createElement('canvas'), tc = tmp.getContext('2d'), tint = document.createElement('canvas'), tt = tint.getContext('2d');
   function sticker(dst, w) {
     const c = dst.getContext('2d'), W = dst.width, H = dst.height;
     for (const x of [tmp, tint]) { x.width = W; x.height = H; }
@@ -332,7 +345,6 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
   }
   // ---- 6 對 6：上下切（使用者 12-05）——上半部我方 6 條、下半部對手 6 條；中線橫的、左邊低右邊高（跟背景一樣）
   //      每條斜斜的（斜度跟 2 對 2 的中線一樣），每個人單獨拍、貼紙邊、剪在自己那一條裡
-  const one = document.createElement('canvas');
   function strips(W, H) {   // y0/y1＝這一排的上下、cm＝這一排中間高度的中心 x、sk＝上面比下面往右偏多少、yd(x)＝中線在 x 的高度（畫布像素）
     const vh = H / 100, hb = 0, yd = (x) => H / 2 + 2 * vh - 4 * vh * x / W, w = W / 6, sk = 0.13 * H / 2;   // hb＝中間帶子的一半高（使用者 12-05：不要帶子，上下直接貼在一起）
     return [0, 1].map((t) => Array.from({ length: 6 }, (_, i) => ({ t, i, y0: t ? H / 2 + hb : 0, y1: t ? H : H / 2 - hb, hb, bl: i * w - sk / 2 - (i ? 0 : sk), br: (i + 1) * w - sk / 2 + (i === 5 ? sk : 0), cm: (i + 0.5) * w, w, sk, yd, H })));
@@ -386,9 +398,15 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     people.forEach((p, i) => { plates[i].style.visibility = p.av ? '' : 'hidden'; if (p.plate) { plates[i].style.left = `clamp(${G[0][0].w / dpr * 0.45}px, ${p.plate[0]}%, calc(100% - ${G[0][0].w / dpr * 0.45}px))`;   /* 名條不跑出畫面 */ plates[i].style.top = `${p.plate[1]}%`; plates[i].style.maxWidth = `${G[0][0].w / dpr * 0.85}px`; } });
     for (const c of cv) c.style.visibility = '';
   }
+  let shown = false, layT = 0;
   function layout() {
+    clearTimeout(layT); if (dead) return;
     if (el.clientWidth < 8 || el.clientHeight < 8) { if (el.isConnected) setTimeout(layout, 250); return; }   // 還沒顯示（大小是 0）：畫布也會是 0，畫了會丟錯、整個進場失敗（12-12 錯誤紀錄）→ 等有大小再排
-    if (six) return layoutSix();
+    try { openGl(); } catch (e) { if (!shown) throw e; return; }   // 重畫時 3D 開不起來：留著上一張，不要讓進場失敗
+    if (six) layoutSix(); else layoutTwo();
+    shown = true; if (LEAN) freeT = setTimeout(closeGl, 1500);
+  }
+  function layoutTwo() {
     const Wc = el.clientWidth || 1, Hc = el.clientHeight || 1, aspect = Wc / Hc, dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const W = Math.round(Wc * dpr), H = Math.round(Hc * dpr);
     gl.setPixelRatio(1); gl.setSize(W, H, false); for (const c of cv) { c.width = W; c.height = H; }
@@ -411,7 +429,7 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
   layout();
   // 人物、名條：等模型都準備好才進場，最快在橘綠撞完（0.85 秒）之後
   { const td = Math.max(0, 0.85 - (performance.now() - t0) / 1000); el.style.setProperty('--td', `${td}s`); for (const d of plates) d.style.animationDelay = `${td + 0.5 + Number(d.dataset.k)}s`; el.classList.add('go'); }
-  let rz = 0; const onResize = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(layout); };
+  let rz = 0; const onResize = () => { if (LEAN) { clearTimeout(layT); layT = setTimeout(layout, 300); return; } cancelAnimationFrame(rz); rz = requestAnimationFrame(layout); };   /* 手機轉向會連續變好幾次大小：停下來才重畫一次 */
   addEventListener('resize', onResize);
 
   return {
@@ -419,10 +437,10 @@ export async function mountMatchLoading(root, { title = '2 VS 2', sub = '', tip 
     progress(n, label) { const v = Math.max(0, Math.min(100, Math.floor(Number(n) || 0))); $('.ml-pct span').textContent = String(v); $('.ml-track i').style.width = `${v}%`; $('.ml-track').setAttribute('aria-valuenow', String(v)); if (label && !tipOn) $('.ml-stage').textContent = label; },
     relayout: layout,
     // 連線玩家的外觀晚一點才知道：補上後重拍一次
-    async setLook(t, k, look) { const p = people.find((q) => q.t === t && q.k === k); if (!p || !look || p.look === look || dead) return; await dress(p, look); if (!dead) layout(); },
+    async setLook(t, k, look) { const p = people.find((q) => q.t === t && q.k === k); if (!p || !look || p.look === look || dead) return; await dress(p, look); if (dead) return; if (!LEAN) return layout(); clearTimeout(layT); layT = setTimeout(layout, people.every((q) => q.av) ? 50 : 900); },   /* 手機：好幾個人的外觀湊在一起重畫一次 */
     setDevice(t, k, dv) { const i = people.findIndex((q) => q.t === t && q.k === k), b = plates[i]?.querySelector('b'); if (!b || b.querySelector('.dev-ic')) return; const ic = devIcon(dv); if (!ic) return; const w0 = b.firstElementChild; if (b.childNodes.length === 1 && w0?.tagName === 'SPAN' && w0.style.display === 'inline-block') { b.append(...w0.childNodes); w0.remove(); } const y = b.querySelector('.ml-you'); y ? b.insertBefore(ic, y) : b.append(ic); squeezeName(b); },   /* squeezeName 包過一層：先拆掉再重算 */
     note(text) { $('.ml-tip').textContent = text; layout(); },   // 單人版標題下面那一行（自訂房間沒登入：註冊送炫技）
     stage(label) { if (label && !tipOn) $('.ml-stage').textContent = label; },
-    destroy() { dead = true; clearInterval(tipIv); clearTimeout(tipT); stopFx(); removeEventListener('resize', onResize); for (const p of live()) sc.remove(p.av.g); gl.dispose(); try { gl.forceContextLoss(); } catch (e) { /* ignore */ } el.remove(); },   /* 12-10 手機 6v6 閃退：載入畫面的 WebGL 馬上還給手機，不要等回收（比賽中多佔一份顯示記憶體） */
+    destroy() { dead = true; clearInterval(tipIv); clearTimeout(tipT); clearTimeout(layT); stopFx(); removeEventListener('resize', onResize); for (const p of live()) sc.remove(p.av.g); closeGl(); el.remove(); },   /* 12-10 手機 6v6 閃退：載入畫面的 WebGL 馬上還給手機，不要等回收（比賽中多佔一份顯示記憶體） */
   };
 }

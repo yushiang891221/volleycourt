@@ -94,6 +94,40 @@
     if (/Importing a module script failed|dynamically imported module|error loading dynamically/i.test((r && r.message) || '') && retryOnce()) return;   // 程式檔沒載到：一樣先重新整理一次
     add('promise', (r && (r.message || r.name)) || String(r), r && r.stack);
   });
+  // 12-23 使用者「手機版很容易當掉」「開始修」：網頁整個被手機關掉（閃退）時什麼都送不出來 → 手機、平板每 5 秒在自己手機裡記一次「還開著」，
+  //   正常離開就清掉；下次打開還在＝上次不是正常離開的，送一筆「疑似閃退」（在哪個畫面、開多久、比賽到哪）。
+  //   切到背景時被關掉是手機的正常行為，不算。只存在這台手機，不含帳號
+  if (coarse) alive();
+  function alive() {
+    const PRE = 'vb.alive.', EVERY = 5000, STALE = 25000;
+    let tab = '', gone = false;
+    try {
+      tab = sessionStorage.getItem('vb.tab') || ''; const same = tab;
+      if (!tab) { tab = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('vb.tab', tab); }
+      let hit = null, n = 0;
+      for (const k of Object.keys(localStorage)) {
+        if (!k.startsWith(PRE)) continue;
+        let m = null; try { m = JSON.parse(localStorage.getItem(k)); } catch (e) { /* 壞掉的記號：清掉 */ }
+        const old = m ? Date.now() - m.at : Infinity, mine = !!same && k === PRE + same;
+        if (!mine && m && old < STALE) continue;   // 別的分頁還開著
+        if (!mine && m && m.hid && old < 86400000) continue;   // 別的分頁在背景：留著，過一天才清
+        localStorage.removeItem(k);
+        if (m && !m.hid && old < 7 * 86400000) { n++; if (!hit || m.at > hit.at) hit = m; }
+      }
+      if (hit) add('game', '上次畫面突然關掉（疑似閃退）', '', { cnt: n, was: { page: hit.page, ver: hit.ver, sec: Math.round((hit.at - hit.t0) / 1000), ago: Math.round((Date.now() - hit.at) / 1000), ld: hit.ld, ...hit.c } });
+    } catch (e) { return; }   // 不能存（無痕模式）：整個不記
+    const save = () => {
+      if (gone) return;
+      try {
+        const cover = document.getElementById('game-loading'), g = api.ctx ? api.ctx() : null;
+        localStorage.setItem(PRE + tab, JSON.stringify({ at: Date.now(), t0, page, ver: VER, hid: document.visibilityState === 'hidden' ? 1 : 0, ld: cover && !cover.hidden ? Math.round(window.__mlState?.value || 0) : undefined, c: g || undefined }));
+      } catch (e) { /* 這次沒記到就算了 */ }
+    };
+    save(); setInterval(() => { if (document.visibilityState !== 'hidden') save(); }, EVERY);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') gone = false; save(); });
+    addEventListener('pagehide', () => { gone = true; try { localStorage.removeItem(PRE + tab); } catch (e) { /* ignore */ } });
+    addEventListener('pageshow', (e) => { if (e.persisted) { gone = false; save(); } });
+  }
   let leftAt = 0;   // 最後一次離開頁面／切走的時間
   addEventListener('beforeunload', () => { leftAt = Date.now(); });
   addEventListener('pagehide', () => { leftAt = Date.now(); flush(true); });

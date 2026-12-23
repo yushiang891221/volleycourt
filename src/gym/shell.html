@@ -4,7 +4,7 @@
 <script>if (!location.search) location.replace("index.html#lobby");</script>
 <script>const entryParams=new URLSearchParams(location.search),entryWatch=entryParams.get('watch')==='1';if(entryParams.get('ranked')==='1'&&!entryWatch)document.documentElement.classList.add('ranked-entry');else if(entryParams.has('room'))document.documentElement.classList.add('room-entry');if(!entryWatch&&(entryParams.get('ranked')==='1'||entryParams.has('room')||entryParams.get('practice')==='1'||entryParams.get('trial')==='1'))document.documentElement.classList.add('ml-entry');/* 12-18 盃賽觀眾：沒有配對名單，用簡單的房間載入畫面 */</script>
 <meta charset="utf-8">
-<script src="js/err-report.js?v=1215"></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
+<script src="js/err-report.js?v=1223"></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
 <script>/* 本機調整手機按鍵用（tools/touch-tune.html）：只有 localhost＋?touchsim 才假裝是觸控手機 */if(/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)&&/[?&]touchsim/.test(location.search)){const mm=matchMedia.bind(window),no=()=>{};window.matchMedia=q=>/pointer:[ ]*coarse/.test(q)?{matches:true,media:q,onchange:null,addEventListener:no,removeEventListener:no,addListener:no,removeListener:no}:mm(q);}</script>
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
@@ -39,7 +39,8 @@
 html{background:#0b1220}#plan-host{display:none!important}
 #game-loading{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:#0b1220;color:#e9eef7;transition:opacity .3s;font-family:'Noto Sans TC',sans-serif}
 #game-loading.done{opacity:0;pointer-events:none}#game-loading[hidden]{display:none}#game-loading .entry-box{width:min(420px,80vw)}#game-loading .entry-box h1{font-size:28px;color:#f5a268}#game-loading .entry-box small{color:#61cdb8;letter-spacing:3px}#game-loading .entry-box progress{width:100%;height:8px;accent-color:#ed9458}#game-loading .entry-box p{color:#a3b4ca}#game-loading .entry-box a{color:#f5a268}
-#ml-root{display:none;position:absolute;inset:0;z-index:5}html.ml-entry #game-loading:not(.done) #ml-root{display:block}html.ml-entry #game-loading:not(.done)>:not(#ml-root){display:none!important}
+#ml-root{display:none;position:absolute;inset:0;z-index:5}html.ml-entry #game-loading:not(.done) #ml-root{display:block}html.ml-entry #game-loading:not(.done)>:not(#ml-root):not(#entry-fail){display:none!important}
+#entry-fail{position:absolute;left:50%;top:50%;z-index:9;transform:translate(-50%,-50%);box-sizing:border-box;width:max-content;max-width:min(86vw,520px);margin:0;padding:16px 22px;background:#101723;border:3px solid #FFF4DF;color:#FFF4DF;font:900 18px/1.5 'Noto Sans TC','Microsoft JhengHei',sans-serif;text-align:center}#entry-fail[hidden]{display:none}#entry-fail:not([hidden])~.entry-box>:not(a){visibility:hidden}
 #ml-root .ml-back{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:9;padding:6px 12px;background:rgba(16,23,35,.82);color:#FFF4DF;border:1px solid rgba(255,244,223,.8);font:700 13px 'Noto Sans TC',sans-serif;text-decoration:none}
 #ranked-loading{display:none;position:absolute;inset:0;overflow:hidden;background:#07152e;color:#fff4df;font-family:'Noto Sans TC',sans-serif}
 html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-entry #game-loading:not(.done) #ranked-loading{display:block}
@@ -117,6 +118,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
 </head><body>
 <div id="game-loading" role="status" aria-live="polite">
   <div id="ml-root"><a class="ml-back" href="index.html#lobby">回大廳</a></div>
+  <p id="entry-fail" role="alert" hidden></p>
   <div class="entry-box"><small>PLAY ONE</small><h1>進入球館中…</h1><progress id="entry-progress" max="100" value="0" aria-label="球館載入進度"></progress><p id="entry-stage">0% · 載入遊戲程式</p><a href="index.html#lobby">回大廳</a></div>
   <section id="ranked-loading" data-mode="2v2" aria-label="積分賽載入畫面">
     <div class="rl-art" aria-hidden="true"></div><div class="rl-character-stage" aria-hidden="true"><canvas id="rl-character-canvas"></canvas></div>
@@ -212,6 +214,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
   showRankedRoster();
   window.entryProgress = (n, label) => {
     const value = Math.max(0, Math.min(100, Number(n) || 0)), stage = label || '準備球館';
+    $('entry-fail').hidden = true;   // 還在往下載入＝剛剛的錯不影響
     $('entry-progress').value = value; $('entry-stage').textContent = `${value}% · ${stage}`;
     if (!ranked) { window.__mlState = { value, stage }; window.__ml?.progress(value, stage); }
     if (roomEntry) { $('room-load-percent').textContent = String(Math.floor(value)); const track = $('room-loading').querySelector('[role="progressbar"]'); track.setAttribute('aria-valuenow', String(Math.floor(value))); $('room-load-fill').style.width = `${value}%`; }
@@ -234,9 +237,15 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
     })();
     return entryFinishPromise;
   };
-  window.entryFail = (reason, extra) => { const message = reason || '球館載入失敗，請重新整理或回大廳重試'; window.errReport?.note('load', '進場失敗：' + message, extra);   /* extra＝12-15 積分賽進場等不到時的連線狀態 */ $('entry-stage').textContent = message; if (ranked) $('rl-stage').textContent = message; window.__ml?.stage(message); };
+  window.entryFail = (reason, extra) => { const message = reason || '球館載入失敗，請重新整理或回大廳重試'; window.errReport?.note('load', '進場失敗：' + message, extra);   /* extra＝12-15 積分賽進場等不到時的連線狀態 */ $('entry-stage').textContent = message; if (ranked) { rankedStage = message; $('rl-stage').textContent = message; } window.__ml?.stage(message);
+    $('entry-fail').textContent = message; $('entry-fail').hidden = false; };   /* 12-23：原因放在最上層一塊大字。以前塞在進度條那行，輪播提示時不顯示、字小又被切掉，自訂房間的舊載入畫面還沒有那一行 */
+  /* 12-23 錯誤紀錄：有手機連續 13 次「Error creating WebGL context」進不去，畫面只叫人重新整理（沒用）→ 直接說要關掉重開；順便記瀏覽器說的原因 */
+  const noGlFail = () => {
+    let why = ''; try { const c = document.createElement('canvas'); c.addEventListener('webglcontextcreationerror', (ev) => { why = String(ev.statusMessage || '').slice(0, 200); }); if (c.getContext('webgl2')) why = 'retry-ok'; } catch (er) { /* 查不到就算了 */ }
+    window.entryFail('3D 畫面開不起來：請把瀏覽器整個關掉，再重新打開', { why });
+  };
   addEventListener('error', (e) => { if (/Importing module .* is not found/.test(e && e.message || '')) try { sessionStorage.setItem('vb.noML', '1'); } catch (er) { /* 記不住就算了 */ }   /* 12-17：模組同時載入出錯，重試時不用新載入畫面（見下面 match-loading） */
-    if (!$('game-loading').hidden && !window.__glTrouble?.()) window.entryFail(); });   /* 12-16 iPhone 載入失敗：載入中被收回 WebGL，three.js 畫圖丟的錯不算（02-render-setup 會等它還回來、4 秒沒還就重新載入） */
+    if (!$('game-loading').hidden && !window.__glTrouble?.()) { if (/creating WebGL context/i.test(e && e.message || '')) noGlFail(); else window.entryFail(); } });   /* 12-16 iPhone 載入失敗：載入中被收回 WebGL，three.js 畫圖丟的錯不算（02-render-setup 會等它還回來、4 秒沒還就重新載入） */
 })();
 </script>
 <header class="sitebar"><a id="goback" href="index.html#lobby">回大廳</a></header>

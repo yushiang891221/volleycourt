@@ -139,9 +139,10 @@ function batEnd(M, min) {
 }
 function matchPerfTick(now) {
   const M = MATCH_PERF, over = !VM.on || VM.phase === 'over', live = !over && !!(walk.on && !RP.on) && document.visibilityState !== 'hidden';
-  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), wk: 0, wn: 0, m33: 0, calmN: 0, latT: 0 }); globalThis.NETLAG?.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
+  if (!M.on) { if (live) Object.assign(M, { on: true, t0: now, last: now, ms: 0, frames: 0, n100: 0, n250: 0, worst: 0, b: [0, 0, 0, 0, 0], rx: VM.wire?.rxAt || 0, gapN: 0, gapMax: 0, load: Math.round(now), frz: 0, frzMax: 0, wk: 0, wn: 0, m33: 0, calmN: 0, latT: 0 }); globalThis.NETLAG?.reset(); batStart(M); globalThis.vbTouchStat?.(); return; }
   if (over) { matchPerfEnd(); return; }
   const dt = now - M.last; M.last = now;
+  if (live && dt > 1000 && dt < 15000) { M.frz++; M.frzMax = Math.max(M.frzMax, dt); }   /* 12-23 手機當掉：比賽中整個停住 1～15 秒以前直接跳過、完全沒記（切背景會先結束這段紀錄，不會算進來）*/
   if (!live || dt > 1000) { M.rx = VM.wire?.rxAt || 0; return; }   /* 看精華、切背景、鎖畫面：不算 */
   M.frames++; M.ms += dt; M.worst = Math.max(M.worst, dt);
   if (now - M.latT > 2000) { M.latT = now; try { if (VM.hostId && NET.lat.has(VM.hostId)) globalThis.NETLAG?.add(globalThis.NETLAG.lat, NET.lat.get(VM.hostId)); } catch (e) { /* ignore */ } }   /* 每 2 秒記一次到伺服器的單程延遲 */
@@ -169,14 +170,14 @@ function matchPerfEnd(why = 'over') {
   const M = MATCH_PERF; M.on = false;
   if (M.ms < 30000) return;   /* 不到 30 秒（馬上離開、練習一下）不算 */
   const tb = globalThis.vbTouchStat?.() || null, tbBad = !!tb && (tb.cancel || 0) + (tb.jcancel || 0) + (tb.lost || 0) + (tb.stale || 0) >= 3;   /* 手機按鍵斷觸的場次一定送 */
-  const fps = M.frames / (M.ms / 1000), bad = fps < 40 || M.n250 >= 2 || M.gapN >= 3 || M.load > 25000 || tbBad;
+  const fps = M.frames / (M.ms / 1000), bad = fps < 40 || M.n250 >= 2 || M.gapN >= 3 || M.load > 25000 || M.frz > 0 || tbBad;
   /* 12-17 使用者「你不能直接幫我測試嗎」：測試站的手機每場都送（不抽樣、不用按測效能），直接送到正式站的回報接口（測試站自己的沒存）；多記地圖、人數 */
   const testSite = /\.pages\.dev$/.test(location.hostname);
   if (!bad && !testSite && Math.random() >= 0.1) return;
   const who = M.who || {}; M.who = null;
   const bat = batEnd(M, +(M.ms / 60000).toFixed(1));
   const info = {
-    bad: bad ? 1 : 0, min: +(M.ms / 60000).toFixed(1), fps: Math.round(fps), n100: M.n100, n250: M.n250, worst: Math.round(M.worst),
+    bad: bad ? 1 : 0, min: +(M.ms / 60000).toFixed(1), fps: Math.round(fps), n100: M.n100, n250: M.n250, worst: Math.round(M.worst), ...(M.frz ? { frz: [M.frz, Math.round(M.frzMax)] } : {}),   /* frz＝停 1 秒以上 [幾次, 最久 ms] */
     b: M.b,   /* 每格花幾 ms 的格數：≤20、≤40、≤70、≤150、更久 */
     wk: M.wn ? +(M.wk / M.wn).toFixed(1) : null, m33: Math.round(100 * M.m33 / Math.max(1, M.frames)), undo: perf.undo || 0,   /* 12-17：遊戲自己每格幾 ms；剛好 33 ms 的格占幾 %（高＋wk 小＝手機自己鎖 30）；降畫質沒用退回幾次 */
     gapN: M.gapN, gapMax: Math.round(M.gapMax), load: Math.round(M.load / 100) / 10,   /* 伺服器資料停超過 0.6 秒幾次、最久；開頁到開打幾秒 */
