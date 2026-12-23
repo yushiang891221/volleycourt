@@ -2132,20 +2132,26 @@ const BUMP_ARM_R = 0.035;
 // 12-10 使用者「扣球手有沒有真的碰到球」：揮臂動作照時間播，碰球那一格手常常還在頭後面（實測手離球 25～80 cm）。
 //   扣球時球進到揮臂那邊肩膀 1.3 m 內：手腕直接伸到球的表皮（掌心貼球）；手臂伸直還差的高度，人在空中往上補（最多 0.35 m）。只動畫面，判定、球路不變
 // 12-23 使用者「扣球的時候球會穿過輔助瞄準手…要參考實際真正的排球攻擊動作」：真人拉弓時輔助手指著球，揮臂一開始它就先往下收到肋骨前面（帶上身轉過去），碰球時已經不在球的路上。
-//   以前球到手前 0.08 秒才開始收、碰球那一格手還舉在身體正前方。現在球到手前 0.21 秒開始收、0.1 秒收好（OFF_TUCK）。只動畫面
-const OFF_TUCK = [0.21, 0.1];
+//   第一版收太早（球離肩膀 1.25 m 就收，慢球等於早 0.2 秒以上）、手又跑到身體中間（使用者試玩：「太早收了」「輔助手還伸到另一隻手的腰前面」「應該是握拳然後往自己的手肘方向往後收」）
+//   現在跟著揮臂走：手肘開始帶、或球再 0.12 秒到手邊才放（OFF_TUCK：開始收、收好），握拳、手肘往自己身後拉，拳頭停在自己那側肋骨旁；打完收手還留著，落地才放開。只動畫面
+const OFF_TUCK = [0.12, 0.06];
 function offArmTuck(av, R, dt, ds) {
   const bb = av._sball, B = R.B, sd = av.left ? 'l' : 'r', od = av.left ? 'r' : 'l'; if (!B.hand_l || !R.T.handRest) return;
-  const on = bb && av._tk === 'spike' && !(av._toB && av._toB.w);
-  if (!on) { R.otW = 0; R.otP = null; }
+  const on = av._tk === 'spike' && !(av._toB && av._toB.w);
+  if (!on) { R.otP = null; R.otH = (R.otH || 0) - dt; if (R.otH <= 0 || av._tk || av._toB) R.otW = 0; }   // 打完多留 0.15 秒再放開；接著做別的動作就馬上放
   else {   // p 球相對於打球那邊的肩膀；照兩格的差算球還要多久最靠近（t）、那時離多遠（m）
-    const p = bb.clone().sub(wpos(B['upperarm_' + sd])), d = p.length(); let x = 0;
-    if (R.otP && dt > 0.001) { const v = p.clone().sub(R.otP).multiplyScalar(1 / dt), t = -p.dot(v) / Math.max(0.01, v.lengthSq()), m = p.clone().addScaledVector(v, t).length(); if (t > 0 && m < 1) x = Math.max((OFF_TUCK[0] - t) / (OFF_TUCK[0] - OFF_TUCK[1]), (1.25 - d) / 0.4); }
-    x = Math.max(0, Math.min(1, x)); R.otW = Math.max(R.otW || 0, x * x * (3 - 2 * x)); R.otP = p; }   // 收了就不再舉回去
-  R.otK = (R.otK || 0) + ((R.otW || 0) - (R.otK || 0)) * Math.min(1, dt * ((R.otW || 0) > (R.otK || 0) ? 40 : 7)); if (R.otK < 0.01) return;
-  const { cu, ci, cf } = chestAxes(B, sd), S = wpos(B['upperarm_' + od]), up = B['upperarm_' + od], lo = B['lowerarm_' + od], q0 = [up.quaternion.clone(), lo.quaternion.clone()];
-  ikArm(B, od, S.clone().addScaledVector(cf, 0.23 * ds).addScaledVector(ci, 0.09 * ds).addScaledVector(cu, -0.32 * ds), S.clone().addScaledVector(ci, -0.35).addScaledVector(cu, -0.3).addScaledVector(cf, -0.12));
-  up.quaternion.slerpQuaternions(q0[0], up.quaternion.clone(), R.otK); lo.quaternion.slerpQuaternions(q0[1], lo.quaternion.clone(), R.otK); up.updateMatrixWorld(true);
+    let x = (Math.abs(av.elbows[av.left ? 0 : 1].rotation.x) - 0.5) / 0.5;   // 揮臂姿勢的輔助手肘彎起來＝已經在揮（揮空也一樣收）
+    if (bb) { const p = bb.clone().sub(wpos(B['upperarm_' + sd]));
+      if (R.otP && dt > 0.001) { const v = p.clone().sub(R.otP).multiplyScalar(1 / dt), t = -p.dot(v) / Math.max(0.01, v.lengthSq()), m = p.clone().addScaledVector(v, t).length(); if (t > 0 && m < 1) x = Math.max(x, (OFF_TUCK[0] - t) / (OFF_TUCK[0] - OFF_TUCK[1])); }
+      R.otP = p; } else R.otP = null;
+    x = Math.max(0, Math.min(1, x)); R.otW = Math.max(R.otW || 0, x * x * (3 - 2 * x)); R.otH = 0.15; }   // 收了就不再舉回去
+  const k = R.otK = (R.otK || 0) + ((R.otW || 0) - (R.otK || 0)) * Math.min(1, dt * ((R.otW || 0) > (R.otK || 0) ? 32 : 7)); if (k < 0.01) return;
+  const { cu, ci, cf } = chestAxes(B, sd), S = wpos(B['upperarm_' + od]), up = B['upperarm_' + od], lo = B['lowerarm_' + od], ha = B['hand_' + od], q0 = [up.quaternion.clone(), lo.quaternion.clone()];
+  ikArm(B, od, S.clone().addScaledVector(cf, 0.09 * ds).addScaledVector(ci, -0.04 * ds).addScaledVector(cu, -0.24 * ds), S.clone().addScaledVector(cf, -0.6).addScaledVector(cu, -0.3).addScaledVector(ci, -0.18));
+  up.quaternion.slerpQuaternions(q0[0], up.quaternion.clone(), k); lo.quaternion.slerpQuaternions(q0[1], lo.quaternion.clone(), k); up.updateMatrixWorld(true);
+  const f = wpos(ha).sub(wpos(lo)).normalize(), n = ci.clone().addScaledVector(cu, -0.25); n.addScaledVector(f, -n.dot(f)).normalize();   // 拳頭跟前臂一直線、掌心朝身體
+  const Rr = R.T.handRest[od], mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
+  setWorldQ(ha, ha.getWorldQuaternion(new THREE.Quaternion()).slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), k)); fistOn(R, od, Math.min(1, k * 1.5));
 }
 function spikeOnBall(av, R, dt, ds, gs, jy) {
   const bb = av._sball, B = R.B, sd = av.left ? 'l' : 'r', UP = B['upperarm_' + sd], LO = B['lowerarm_' + sd], HA = B['hand_' + sd], S = wpos(UP);   // sd＝慣用手
