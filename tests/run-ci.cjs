@@ -62,10 +62,19 @@ const summary = process.env.GITHUB_STEP_SUMMARY, rows = [];
 //   每分鐘印一行「還在跑哪個」；整輪超過 TOTAL_MS 剩下的標「沒跑」（checks.yml 的 timeout-minutes 要比這個大）。
 const TOTAL_MS = 16 * 60000, dur = (ms) => (ms % 60000 ? (ms / 1000) + ' 秒' : (ms / 60000) + ' 分鐘');
 // 本機除錯用：CI_ONLY=verify-a,verify-b 只跑這幾個；CI_LIMIT_MS 改預設上限
-// 12-23 整輪超過 16 分鐘、最後三個沒跑到 → GitHub 分幾台同時跑：CI_SHARD=1/3 只跑第 1 份（照清單輪流分，幾份合起來剛好是整張清單，不寫＝全部）
+// 12-23 GitHub 分幾台同時跑：CI_SHARD=1/8 只跑第 1 份（幾份合起來剛好是整張清單，不寫＝全部）。
+//   照每支大概花幾秒（COST，GitHub 上的秒數，12-23 先用估的；沒寫的當 COST_DEF 秒）由久到短，一支一支放進目前最少的那台 → 久的不會擠在同一台。
+//   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
-const RUN = process.env.CI_ONLY ? process.env.CI_ONLY.split(',').map((x) => x.trim()) : LIST.filter((_, i) => i % SHARD[1] === SHARD[0] - 1), DEF_MS = +process.env.CI_LIMIT_MS || 240000;
+const COST = { 'verify-guest-teach': 300, 'verify-guest-phone': 200, 'verify-guest-again': 180, 'verify-guest-trial': 100, 'verify-touch-hold': 90, 'verify-move-poses': 40, 'verify-loading-gl': 30, 'verify-controls-ui': 15 }, COST_DEF = 4;
+function shards(n) {
+  const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));
+  for (const x of [...LIST].sort((a, b) => cost(b) - cost(a) || LIST.indexOf(a) - LIST.indexOf(b))) { const b = box.reduce((m, q) => (q.sec < m.sec ? q : m)); b.set.add(x); b.sec += cost(x); }
+  if (new Set(LIST).size !== LIST.length || box.reduce((s, b) => s + b.set.size, 0) !== LIST.length) throw new Error('清單有重複，或分台少了檢查');
+  return box.map((b) => LIST.filter((x) => b.set.has(x)));   // 每台裡面照清單的順序跑
+}
+const RUN = process.env.CI_ONLY ? process.env.CI_ONLY.split(',').map((x) => x.trim()) : shards(SHARD[1])[SHARD[0] - 1], DEF_MS = +process.env.CI_LIMIT_MS || 240000;
 function killTree(p) {
   try { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-p.pid, 'SIGKILL'); } catch (_) { /* 已經結束了 */ }
 }
@@ -104,6 +113,7 @@ for (const name of RUN) {
 }
 const total = ((Date.now() - t0) / 1000).toFixed(0);
 console.log(`\n${RUN.length} 個檢查：${RUN.length - bad} 通過、${bad} 失敗，共 ${total} 秒`);
+if (summary) console.log(`::notice title=這台 ${total} 秒、${RUN.length} 支，最慢的五支::${[...rows].sort((x, y) => y[2] - x[2]).slice(0, 5).map((r) => `${r[0]} ${r[2].toFixed(0)} 秒`).join('、')}`);   // 不登入也查得到，用來調 COST
 if (summary) {
   const fails = rows.filter((r) => r[1] !== '通過');
   fs.appendFileSync(summary, `## ${bad ? '有 ' + bad + ' 個檢查失敗' : '全部通過'}（${RUN.length} 個，${total} 秒）\n\n` +
