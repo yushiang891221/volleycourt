@@ -1762,7 +1762,9 @@ function vbManualSetShot(back, seconds, yaw = walk.yaw, pitch = walk.pitch) {
 const vbSetPhone = () => typeof PHONE_VIEW !== 'undefined' && !!PHONE_VIEW;
 const vbSetReach = b => b && vbManualSetPhase(b) === 'recv' ? VB_REACH.ohr * (vbSetPhone() ? 1.3 : 1) : VB_REACH.set * (VB.assist ? 1.2 : 1) * (vbSetPhone() ? 2 : 1);   /* 12-19 上手接球另外算（電腦 70、手機約 90 公分） */   // 12-15 晚使用者錄影：手機 ×1.35 還是「手碰不到球（差 21～23 公分）」→ ×2（約 90 公分）
 // 手機：從頭正上方算（不是臉前 30 公分）。12-15 使用者「我已經離很近了還是會舉不到」：第三人稱看不出球在頭前還是頭後
-function vbManualSetHand() { const [fx, fz] = vbFwd(), f = vbSetPhone() ? 0 : 0.3; return new THREE.Vector3(walk.x + fx * f, camera.position.y + 0.3, walk.z + fz * f); }
+function vbManualSetHand() { const [fx, fz] = vbFwd(), f = vbSetPhone() ? 0 : 0.3; return new THREE.Vector3(walk.x + fx * f, camera.position.y + 0.3 + (walk.air ? vbTightUp() : 0), walk.z + fz * f); }
+// 貼網跳起來單手舉：一隻手伸得比兩手高，碰球點往上 15 公分（球在頭上，不在臉旁邊）
+function vbTightUp() { if (walk.air.block) return 0; for (const b of balls) if (b.rest <= 0.3 && b.v.lengthSq() > 0.01 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 1.2 && vbManualSetPhase(b) === 'set') return 0.15 * vbSetTight(b.m.position); return 0; }
 // 這個角度要多快，球才會剛好經過水平 d、比出手點高 h 的地方；rising＝經過時還在往上（快攻）
 function vbManualSetNeed(d, h, angle) {
   const c = Math.cos(angle), k = d * Math.tan(angle) - h;

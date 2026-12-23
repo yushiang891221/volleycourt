@@ -782,20 +782,22 @@ function realStepBall(av) {
 // 12-24 使用者「球已經很靠網了想要舉的話基本上一定是用單手舉，用靠近網子的那一隻手，正舉跟背舉都可以」：
 //   舉球姿勢時，球再 0.9 秒內會到手邊、而且那時離網 ONE_NET 內 → av._one＝{ sd 哪隻手, w 程度, back 背舉, push 已經推出去 }（js/avatar-real.js oneSetHand 照這個擺）
 //   一次舉球只決定一次（中途不換手）；自己、別人、電腦、重播都在這裡看球算，不多送連線訊息。只動畫面，判定、球路不變
-const ONE_NET = 0.55, ONE_FAST = 9;   // 球心離網幾公尺內算貼網；水平比這個快（重扣、發球）的球照舊兩手
+const ONE_NET = 0.55, ONE_FAST = 9, ST_V = new THREE.Vector3();   // 球心離網幾公尺內算貼網；水平比這個快（重扣、發球）的球照舊兩手
 function realOneSet(av, dt) {
   const O = av._one || (av._one = { on: false, near: false, seen: false, w: 0, sd: 'r', back: false, push: false }), now = performance.now();
   if (av._tk !== 'set') { O.on = O.seen = O.near = false; O.t = 0; O.w = Math.max(0, O.w - dt * 5); return; }
   O.t = (O.t || 0) + dt; O.back = !!av._setBk; O.push = !!av._setPs;
   if (!O.seen) {   // 球快到手邊（0.3 秒內）才定案：之前隊友可能又碰到球、路線會變
     av.arms[0].getWorldPosition(RB_S).add(av.arms[1].getWorldPosition(RB_P)).multiplyScalar(0.5); RB_S.y += 0.5;
-    for (const m of LIVE_BALLS) {
-      const U = m.userData; if (!m.parent || !ballShown(m) || U.held) continue; let hit = false, sure = true, tcLock = false;
+    const own = av === TP.av && walk.on && !RP.on, g = 4.9 * VB.ts * VB.ts;   // 自己：直接看遊戲裡的球（LIVE_BALLS 只有畫面上看得到的球，第一人稱時球在頭上就沒有）
+    for (const it of own ? balls : LIVE_BALLS) {
+      const m = own ? it.m : it;
+      const U = m.userData; if (!m.parent || U.held || (own ? it.rest > 0.3 : !ballShown(m))) continue; let hit = false, sure = true, tcLock = false;
       if (U.lock && U.lock.av === av && now - U.lock.t0 < 150) { ST_P.copy(U.lock.C); hit = tcLock = true; }   // 電腦有時碰到球那一格才擺姿勢
       else {
-        const hv = U.hv; if (!hv || hv.lengthSq() < 1 || Math.hypot(hv.x, hv.z) > ONE_FAST) continue;
+        const hv = own ? ST_V.copy(it.v).multiplyScalar(VB.ts) : U.hv; if (!hv || hv.lengthSq() < 1 || Math.hypot(hv.x, hv.z) > ONE_FAST) continue;
         m.updateWorldMatrix(true, false); ST_F.setFromMatrixPosition(m.matrixWorld); let dc = ST_F.distanceTo(RB_S), tc = -1;
-        for (let t = 0.03; t <= 0.9; t += 0.03) { const x = ST_F.x + hv.x * t, y = ST_F.y + hv.y * t - 4.9 * t * t, z = ST_F.z + hv.z * t, d = Math.hypot(x - RB_S.x, y - RB_S.y, z - RB_S.z); if (d < dc) { dc = d; tc = t; ST_P.set(x, y, z); } }
+        for (let t = 0.03; t <= 0.9; t += 0.03) { const x = ST_F.x + hv.x * t, y = ST_F.y + hv.y * t - g * t * t, z = ST_F.z + hv.z * t, d = Math.hypot(x - RB_S.x, y - RB_S.y, z - RB_S.z); if (d < dc) { dc = d; tc = t; ST_P.set(x, y, z); } }
         hit = tc > 0 && tc < 0.85 && dc < 1.2; sure = tc < 0.3;
       }
       if (!hit || tcLock && O.t > 0.1 && !O.near) continue;   // 已經兩手碰到球了：不要碰完才換單手
