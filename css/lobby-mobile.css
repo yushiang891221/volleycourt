@@ -412,3 +412,12 @@ html.m-touch #rank-board.m-full .rb-kinds { padding:0 0 4px 12px; }
 html.m-touch #rank-board.m-full .rb-kinds button { min-height:28px; padding:0 8px; font-size:13px; }
 html.m-touch #rank-board.m-full .rb-scopes button { min-height:28px !important; padding:0 10px !important; font-size:13px !important; }
 html.m-touch #rank-board.m-full .rb-reset { padding:6px 6px 0; font-size:11px; }
+
+/* 12-23 使用者「直接進主畫面就顯示人數然後 ping 這樣」：左上名牌正下方一小行（js/servers.js mountServerBadge）；右邊組隊時是隊友名單，不能放 */
+html.m-touch #lobby-net { position: fixed; z-index: 40; top: calc(var(--m-tb) + 6px); left: calc(var(--m-pl, 0px) + 10px); display: flex; align-items: center; padding: 3px 8px; border-radius: 5px; background: rgba(16,23,35,.62); color: #FFF4DF; font: 700 11px/1.2 'Noto Sans TC', system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+html.m-touch #lobby-shell:has(#home-page[hidden]) #lobby-net { display: none; }   /* 自訂房間頁：那個位置是「開啟房間」 */
+html.m-touch #lobby-net i { width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #FFB81C; }
+html.m-touch #lobby-net[data-state="online"] i { background: #5FD3C5; } html.m-touch #lobby-net[data-state="offline"] i { background: #F87171; }
+html.m-touch #lobby-net b { font-weight: 800; } html.m-touch #lobby-net b[hidden] { display: none; } html.m-touch #lobby-net b::before { content: '·'; margin: 0 6px; color: rgba(255,244,223,.55); }
+html.m-touch #lobby-net .lv-good { color: #5FD3C5; } html.m-touch #lobby-net .lv-ok { color: #FB923C; } html.m-touch #lobby-net .lv-bad { color: #F87171; } html.m-touch #lobby-net .lv-off { color: #A9B6D1; }
+html.m-touch footer .status[hidden], html.m-touch #server-pick[hidden] { display: none !important; }

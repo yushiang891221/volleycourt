@@ -108,10 +108,11 @@ function setup({ hash = '', search = '', reduced = false, nickname = '', failure
       assert.equal(h.counts().connections, 0);
     }
   });
-  await check('new account makes a character first; server list only when not chosen or from the title screen', async () => {
+  await check('new account makes a character first; the title screen never asks for a server', async () => {
     const n = setup({ newAccount: true }); n.els.start.fire('click'); await flush(); n.tick(420); n.entered();
-    assert.deepEqual(n.edits, ['create']); assert.equal(n.local.get('po.guide.must'), '1'); assert.equal(n.counts().selects, 1, '從開始畫面進來都問伺服器');
+    assert.deepEqual(n.edits, ['create']); assert.equal(n.local.get('po.guide.must'), '1'); assert.equal(n.counts().selects, 0, '12-23 使用者：開始遊戲不用選伺服器'); assert(!n.imports.includes('./servers.js'), '進大廳不等伺服器清單');
     const old = setup(); old.els.start.fire('click'); await flush(); old.tick(420); old.entered(); assert.deepEqual(old.edits, []);
+    const first = setup({ savedServer: null }); first.els.start.fire('click'); await flush(); first.tick(420); first.entered(); assert.equal(first.counts().selects, 0, '第一次來、沒選過也不問');
     const none = setup({ servers: [] }); none.els.start.fire('click'); await flush(); none.tick(420); none.entered(); assert.equal(none.counts().selects, 0, '沒有伺服器清單就不問');
   });
   await check('#lobby and login return bypass the intro, preserve first-visit nickname; plain URL always shows intro', async () => {
@@ -121,7 +122,7 @@ function setup({ hash = '', search = '', reduced = false, nickname = '', failure
       const fresh = setup({ nickname }); assert(fresh.els.intro.open); assert(!fresh.els.nickname.open); assert(!fresh.context.VBIntro.entered);
     }
     const g = setup({ search: '?code=abc' }); await flush(); g.entered(); assert.equal(g.replaced(), '/', '登入回來把 ?code= 從網址拿掉');
-    const unsaved = setup({ hash: '#lobby', savedServer: null }); await flush(); unsaved.entered(); assert.equal(unsaved.counts().selects, 1);
+    const unsaved = setup({ hash: '#lobby', savedServer: null }); await flush(); unsaved.entered(); assert.equal(unsaved.counts().selects, 0, '從比賽回大廳、沒選過也不問');
   });
   await check('navigation markup, visible intro copy and modal guard are present', () => {
     const html = read('index.html'), gym = read('gym.html');

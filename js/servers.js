@@ -5,9 +5,9 @@ export const SERVER_KEY = 'vb.server';
 let listPromise = null;
 export function serverList() {
   // 12-07 省 Cloudflare 函式次數（免費每天 10 萬次）：不再 no-store，照伺服器給的 max-age=300 讓瀏覽器存 5 分鐘，大廳↔比賽換頁不用每次重叫
-  if (!listPromise) listPromise = fetch('/api/rt-config', { signal: AbortSignal.timeout(8000) })
+  if (!listPromise) { const p = listPromise = fetch('/api/rt-config', { signal: AbortSignal.timeout(8000) })
     .then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
-    .then((c) => { const s = Array.isArray(c.servers) && c.servers.length ? c.servers : c.cf ? [{ id: 'tw1', name: '台北', region: '台灣', url: c.cf }] : []; return s; });
+    .then((c) => { const s = Array.isArray(c.servers) && c.servers.length ? c.servers : c.cf ? [{ id: 'tw1', name: '台北', region: '台灣', url: c.cf }] : []; if (!s.length && listPromise === p) listPromise = null;   /* 沒讀到（斷線）：下次再問，不要整頁都當成沒有伺服器 */ return s; }); }
   return listPromise;
 }
 export function savedServerId() { try { return localStorage.getItem(SERVER_KEY) || ''; } catch { return ''; } }
@@ -32,7 +32,7 @@ export async function probeServer(s, tries = 3) {
 }
 export const pingLevel = (ms) => (ms == null ? 'off' : ms < 20 ? 'good' : ms < 60 ? 'ok' : 'bad');   // 綠：20 毫秒內（台北實測約 5 ms）、橘：20～60、紅：超過 60（使用者 2026-11-16 定的）
 
-// ---------- 選伺服器頁面（開始遊戲後、進大廳前；大廳也可以按「換伺服器」再打開） ----------
+// ---------- 選伺服器頁面（12-23 起進遊戲不再問；清單有兩台以上時，從大廳「更多」按「換伺服器」打開） ----------
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const CSS = `
 #server-select{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:24px;font-family:'Noto Sans TC',sans-serif;color:#FFF4DF;background-color:#101723;
@@ -92,15 +92,34 @@ export async function openServerSelect({ allowCancel = false } = {}) {
   });
 }
 
-// 大廳上方的伺服器標籤：「台北 · 18 ms」，點了可以換（換了就重新進大廳）
-export async function mountServerBadge(btn) {
-  if (!btn) return;
-  const list = await serverList(); const cur = pickServer(list, '');
-  if (!cur) { btn.hidden = true; return; }
-  const show = async () => { const r = await probeServer(cur, 1); btn.innerHTML = `🖥️ ${esc(cur.name)} · <b class="lv-${pingLevel(r.ping)}">${r.online ? r.ping + ' ms' : '離線'}</b> ▾`; };
-  btn.textContent = `🖥️ ${cur.name} ▾`; show(); setInterval(() => { if (!document.hidden) show(); }, 15000);
-  btn.addEventListener('click', async () => {
-    const s = await openServerSelect({ allowCancel: true });
-    if (s && s.id !== cur.id) { location.hash = '#lobby'; location.reload(); }
-  });
+// 大廳右上角一小行「● 26 人在線 · 12 ms」（12-23 使用者「直接進主畫面就顯示人數然後ping這樣」；樣式在 css/lobby-hud.css、css/lobby-mobile.css）
+//   人數＝「在線」按鈕同一個數字（#player-count），連線狀態＝大廳那條連線（#connection-dot）；ping 15 秒量一次，分頁在背景不量
+// btn＝「更多」裡的換伺服器：只有一台就藏起來，兩台以上才出現（換了就重新進大廳）
+const NET_MS = 15000;
+export function mountServerBadge(btn) {
+  const $ = (id) => document.getElementById(id), dot = $('connection-dot'), pc = $('player-count');
+  let el = $('lobby-net'); if (el || !dot) return;
+  el = document.createElement('div'); el.id = 'lobby-net'; el.innerHTML = '<i></i><span></span><b></b>'; ($('lobby-shell') || document.body).append(el);
+  const text = el.querySelector('span'), num = el.querySelector('b'); let cur = null, ping = null, lost = false, at = -1e9, busy = false;
+  const put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+  const draw = () => {
+    const st = dot.dataset.state || 'connecting', n = +((pc?.textContent || '').match(/\d+/) || [0])[0];
+    if (st === 'online') lost = false; else if (st === 'offline') lost = true;   // 斷過就一直寫「連線中斷」到連回來，不要跟「連線中」閃來閃去
+    el.dataset.state = st === 'online' ? 'online' : lost ? 'offline' : 'connecting';
+    put(text, st === 'online' ? (n ? n + ' 人在線' : '已連線') : lost ? '連線中斷，重試中' : '連線中…');
+    num.hidden = st !== 'online' || !n; num.className = 'lv-' + pingLevel(ping); put(num, ping == null ? '…' : ping + ' ms');
+  };
+  const measure = async () => {
+    if (busy || document.hidden) return; busy = true; at = performance.now();
+    try {
+      if (!cur) { const list = await serverList(); cur = pickServer(list); if (btn) { const many = list.length > 1; btn.hidden = !many; const box = btn.closest('.status'); if (box) box.hidden = !many; if (cur) btn.textContent = '伺服器：' + cur.name; } }
+      if (cur) { const r = await probeServer(cur, ping == null ? 2 : 1); ping = r.online ? r.ping : null; }   // 第一次多量一下：第一下含建立連線的時間，不算
+    } catch { ping = null; } finally { busy = false; draw(); }
+  };
+  if (btn) { btn.hidden = true; const box = btn.closest('.status'); if (box) box.hidden = true;
+    btn.addEventListener('click', async () => { const s = await openServerSelect({ allowCancel: true }); if (s && s.id !== cur?.id) { location.hash = '#lobby'; location.reload(); } }); }
+  new MutationObserver(draw).observe(dot, { attributes: true, attributeFilter: ['data-state'] });
+  if (pc) new MutationObserver(draw).observe(pc, { childList: true, characterData: true, subtree: true });
+  draw(); measure(); setInterval(measure, NET_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && performance.now() - at > NET_MS) measure(); });
 }

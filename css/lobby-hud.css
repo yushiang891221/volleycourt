@@ -333,3 +333,12 @@ html.po-hud .pl-shields .pl-ic path { fill: #0B1B3A; }
 /* 12-22 使用者「名字下面還是要加牌位」 */
 html.po-hud #party-slots:not(.mobile-party) .party-label .pl-tier { font: 800 12px/16px 'Noto Sans TC', sans-serif; letter-spacing: .06em; color: #FFB81C !important; }
 html.po-hud #party-slots:not(.mobile-party) .is-self .party-label .pl-tier { color: #FFF4DF !important; }
+
+/* 12-23 使用者「直接進主畫面就顯示人數然後 ping 這樣」：右上圖示列正下方一小行（js/servers.js mountServerBadge） */
+html.po-hud #lobby-net { position: fixed; z-index: 39; top: 86px; right: 18px; display: flex; align-items: center; padding: 5px 12px; border-radius: 6px; background: rgba(16,23,35,.62); color: #FFF4DF; font: 700 13px/1.2 'Noto Sans TC', system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+html.po-hud #lobby-net i { width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #FFB81C; }
+html.po-hud body.hud-more #lobby-net, html.po-hud body.hud-players #lobby-net { visibility: hidden; }
+html.po-hud #lobby-net[data-state="online"] i { background: #5FD3C5; } html.po-hud #lobby-net[data-state="offline"] i { background: #F87171; }
+html.po-hud #lobby-net b { font-weight: 800; } html.po-hud #lobby-net b[hidden] { display: none; } html.po-hud #lobby-net b::before { content: '·'; margin: 0 6px; color: rgba(255,244,223,.55); }
+html.po-hud #lobby-net .lv-good { color: #5FD3C5; } html.po-hud #lobby-net .lv-ok { color: #FB923C; } html.po-hud #lobby-net .lv-bad { color: #F87171; } html.po-hud #lobby-net .lv-off { color: #A9B6D1; }
+html.po-hud footer .status[hidden], html.po-hud #server-pick[hidden] { display: none !important; }

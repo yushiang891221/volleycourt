@@ -27,11 +27,7 @@
           try { localStorage.setItem('po.guide.must', '1'); } catch {}   // 12-07 新帳號：進大廳一定要看完功能介紹（js/lobby-guide.js）
         }
         creatorReady = true;
-        // 選伺服器：從開場進來都會問；從比賽回大廳（#lobby）且已經選過就不問
-        try {
-          const S = await import('./servers.js');
-          if (location.hash !== '#lobby' || !S.savedServerId()) { if ((await S.serverList()).length) await S.openServerSelect(); }
-        } catch (e) { console.warn('[選伺服器] 載入失敗，用預設伺服器', e); }
+        // 12-23 使用者「開始遊戲那裏先改成不用選伺服器」：直接進大廳，連 js/servers.js pickServer 選的那台（選過的／清單第一台）
         // 沒登入時點了房間網址：登入完接回那個房間
         const room = await import('./guest-trial.js').then(m => m.takeRoom()).catch(() => null);
         if (room) { location.href = room; return; }
