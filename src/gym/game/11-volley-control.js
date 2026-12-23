@@ -55,7 +55,7 @@ function staTick(dt) {
   }
   if (STA.lock && STA.v >= 0.25) STA.lock = false;
   if (!el) return;
-  const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==st)staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
+  const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==uiT(st))staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
   el.hidden = false; el.style.setProperty('--v', STA.v.toFixed(3)); const k = STA.lock ? 'lock' : STA.v < 0.3 ? 'low' : ''; if (el.dataset.k !== k) el.dataset.k = k;
 }
 const VB = { assist: true, assistM: 5, rcv: null, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };   /* 12-16 晚使用者「固定都70%就好」：80→70 */   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
@@ -1003,7 +1003,7 @@ function vbChgHud(rel = false) {
   const sup = !walk.jserve && c.kind === 'jump' ? ROLE_SUPER[vbMyRole()] : null, sp = el.querySelector('.sp');   // 紫色區：扣球才有，發球沒有
   sp.hidden = !sup; if (sup) { sp.style.bottom = ((sup.lo / CHG.max) * 100).toFixed(1) + '%'; sp.style.height = (((sup.hi - sup.lo) / CHG.max) * 100).toFixed(1) + '%'; }
   const v = Math.min(CHG.max, c.t / CHG.full); const z = el.dataset.z = vbChargeOf(v, sup).zone, ok = $('wk-chg-ok');
-  const big = !!sup && z !== 'sweet', word = big ? '重砲' : '完美'; if (ok.textContent !== word) ok.textContent = word; ok.classList.toggle('sup', big);   // 大砲、舉對：金色裡面還有一格更窄的紫色
+  const big = !!sup && z !== 'sweet', word = big ? '重砲' : '完美'; if (ok.textContent !== uiT(word)) ok.textContent = word; ok.classList.toggle('sup', big);   // 大砲、舉對：金色裡面還有一格更窄的紫色
   $('wk-chg-f').style.height = ((v / CHG.max) * 100).toFixed(1) + '%';
 }
 // 蓄力條放在拉弓那隻手旁邊：第三人稱＝自己人物的拉弓手肘；第一人稱＝畫面上的右手（拉到畫面外時放右下）
@@ -2567,7 +2567,7 @@ function vbCue() {
   const kc = vbKeyCue(cue, touch), el = $('vb-cue');
   if (cue && kc && cue[0] !== 'ready') cue[1] = cue[1].replace(/（.*?）/, '');   // 右邊已經有大按鍵提示，中間只留「跳！」這種時機字
   if (cue && !touch) cue[1] = cue[1].replaceAll('空白鍵', VBSettings.keyName(VBSettings.values.keys[' '])).replaceAll('（B）', '（' + VBSettings.keyName(VBSettings.values.keys.b) + '）');
-  if (!cue) { el.hidden = true; } else { el.hidden = false; el.dataset.k = cue[0]; if (el.textContent !== cue[1]) el.textContent = cue[1]; }
+  if (!cue) { el.hidden = true; } else { el.hidden = false; el.dataset.k = cue[0]; if (el.textContent !== uiT(cue[1])) el.textContent = cue[1]; }
   if (VB.ringSet) VB.ringSet.material.color.set(cue && cue[0] === 'jump' ? '#30A46C' : '#F2B705');
 }
 // ---- WEB-010 比賽紀錄：開房比賽（練習不算）結束時，每個真人把自己的結果記進帳號

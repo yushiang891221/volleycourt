@@ -487,10 +487,11 @@ function vbBlockFx(pos, type, mine = false) {
 }
 // 場上的字，跟跳字（vbPop、SPK_POP_CSS）同一種樣子：黃色粗字、往右斜、黑影，沒有底框（12-17 使用者看攔網字框「改成跟跳字同一種樣子」）
 function vbPopSprite(text, scale = 1) {
+  text = uiT(text);
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const c = cv.getContext('2d');
   c.setTransform(1, 0, -0.21, 1, 13, 0);   // skewX(-12deg)
   c.font = '900 76px Anton, "Noto Sans TC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowOffsetY = 4; c.shadowBlur = 6; c.fillStyle = '#FFCF3A'; c.fillText(text, 256, 66);
+  c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowOffsetY = 4; c.shadowBlur = 6; c.fillStyle = '#FFCF3A'; c.fillText(text, 256, 66, 480);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true }));
   sp.scale.set(1.6 * scale, 0.4 * scale, 1); sp.renderOrder = 20; return sp;
 }

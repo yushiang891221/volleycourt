@@ -243,7 +243,7 @@ function arenaBoardDraw(d) {
   c.fillStyle = '#070B16'; c.fillRect(0, 0, 1024, 512); c.textAlign = 'center'; c.textBaseline = 'middle';
   if (!d) { c.fillStyle = ARENA_C.red; c.beginPath(); c.moveTo(150, 120); c.lineTo(944, 120); c.lineTo(874, 392); c.lineTo(80, 392); c.fill(); c.fillStyle = ARENA_C.cream; c.font = 'italic ' + F(900, 150); c.fillText('PLAY ONE', 512, 262, 680); }
   else for (const t of [0, 1]) {
-    const x = t ? 768 : 256; c.fillStyle = t ? ARENA_C.teal : ARENA_C.red; c.fillRect(t ? 516 : 0, 0, 508, 108); c.fillStyle = '#FFFFFF'; c.font = F(900, 62); c.fillText(d.names[t], x, 58, 460);
+    const x = t ? 768 : 256; c.fillStyle = t ? ARENA_C.teal : ARENA_C.red; c.fillRect(t ? 516 : 0, 0, 508, 108); c.fillStyle = '#FFFFFF'; c.font = F(900, 62); c.fillText(uiT(d.names[t]), x, 58, 460);
     c.font = F(900, 300); c.fillStyle = '#FFFFFF'; c.fillText(String(d.sc[t]), x, 300, 440); if (d.sets) { c.fillStyle = ARENA_C.sun; for (let i = 0; i < d.sets[t]; i++) c.fillRect(x - 30 * d.sets[t] + i * 60, 462, 46, 20); }
   }
   tex.needsUpdate = true;

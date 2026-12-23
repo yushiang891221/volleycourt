@@ -1400,7 +1400,7 @@ function setTagText(el, text) {   /* 2026-12-06 使用者：名條固定長度�
   const w = c.measureText(text).width * 1.04, room = 132;   /* 名條寬 148 扣左右留白 */
   if (w > room) { s.style.cssText = `display:inline-block;width:${w}px;transform:scaleX(${room / w});transform-origin:left center`; el.style.textOverflow = 'clip'; } else el.style.textOverflow = '';
 }
-function peerTag(p2) { const tag = VM.on && VM.six && VM.role && VM.role[p2.id] ? `${V6_TAG[VM.role[p2.id]]}・${p2.n}` : p2.n; return tag + (ROOM?.snapshot.flow.ready.includes(p2.id) && ROOM.snapshot.flow.phase !== 'playing' ? ' · 準備' : ''); }
+function peerTag(p2) { const tag = VM.on && VM.six && VM.role && VM.role[p2.id] ? `${V6_TAG[VM.role[p2.id]]}・${p2.n}` : p2.n; return tag + (ROOM?.snapshot.flow.ready.includes(p2.id) && ROOM.snapshot.flow.phase !== 'playing' ? uiT(' · 準備') : ''); }
 function peerTagsAll() { for (const p2 of NET.peers.values()) if (p2.tag) setTagText(p2.tag.element, peerTag(p2)); }
 // 12-05 資安：同房玩家送來的顏色、名字不可信——顏色只收 #RRGGBB，名字去掉控制字元、限長度（以前顏色原樣放進名單 innerHTML，可塞程式偷登入憑證）
 function netColor(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#3E63DD'; }

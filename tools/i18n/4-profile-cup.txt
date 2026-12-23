@@ -1,0 +1,586 @@
+# 個人檔案、能力分級、成就、排行榜、盃賽
+## 個人檔案
+主頁 | Overview | トップ
+對戰紀錄 | Match history | 対戦記録
+能力分級表 | Skill levels | スキルレベル
+成就系統 | Achievements | 実績
+成就 | Achievements | 実績
+要登入才能看個人檔案 | Sign in to see your profile | プロフィールにはログインが必要です
+成就載入失敗 | Could not load achievements | 実績を読み込めません
+個人檔案載入失敗 | Could not load the profile | プロフィールを読み込めません
+{} 的角色 | {0}'s character | {0}のキャラクター
+勝率 | Win rate | 勝率
+未加入 | None | なし
+讚 | Likes | いいね
+遊玩時數 | Time played | プレイ時間
+{} 小時 | {0} h | {0}時間
+獎盃 | Trophies | トロフィー
+角色預覽載入失敗 | Could not load the character | キャラクターを読み込めません
+上一個稱號 | Previous title | 前の称号
+下一個稱號 | Next title | 次の称号
+玩家稱號 | Title | 称号
+不顯示稱號 | No title | 称号なし
+已解鎖 {n} 個稱號 | {0} titles unlocked | 称号 {0}個
+✓ 使用中 | ✓ In use | ✓ 使用中
+套用這個稱號 | Use this title | この称号を使う
+套用稱號失敗 | Could not use this title | 称号を設定できませんでした
+要登入才能套用稱號 | Sign in to use a title | 称号にはログインが必要です
+等待戰績資料 | Waiting for data | データ待ち
+{n} 次 | {0} | {0}回
+攻擊得分 {n} 次 | Kills: {0} | 攻撃得点 {0}回
+舉球助攻 {n} 次 | Assists: {0} | アシスト {0}回
+攔網得分 {n} 次 | Blocks: {0} | ブロック得点 {0}回
+完美接球 {n} 次 | Perfect passes: {0} | 完璧なレシーブ {0}回
+距 {} 差 {n} 次 | {1} more to {0*} | {0*}まであと{1}回
+已經是最高級 | Top level reached | 最高レベルです
+入門 | Beginner | 入門
+進階 | Advanced | 上級
+頂尖 | Elite | トップ
+舉球助攻 | Set assists | アシスト
+還沒有攻擊得分，先練助跑和起跳時機 | No kills yet. Practice your approach and timing | まだ得点なし。助走とジャンプのタイミングから
+拿下第一記攻擊得分 | First kill | 初得点
+舉到位的球能扣進場內 | Puts good sets in the court | いいトスならコートに入れられる
+攻擊成為隊上穩定的得分來源 | A steady scorer for the team | チームの安定した得点源
+好球能打出威脅，偶爾打穿攔網 | Dangerous on good sets, sometimes through the block | いいトスは脅威。ブロックを抜くことも
+會看攔網選線、變化落點 | Reads the block and picks the spot | ブロックを見てコースを打ち分ける
+高球、後排攻擊也能得分 | Scores on high balls and from the back row | 二段トスやバックアタックでも決める
+多數舉球都能轉成有威脅的攻擊 | Turns most sets into a threat | ほとんどのトスを脅威に変える
+關鍵分交給你的王牌攻擊手 | The ace for the big points | 勝負どころを任されるエース
+還沒有助攻，先把球穩穩送高 | No assists yet. Start with steady high sets | まだアシストなし。まずは高く安定したトスを
+舉出第一次助攻 | First assist | 初アシスト
+能把球送到攻擊手打得到的位置 | Gets the ball where hitters can reach it | アタッカーが打てる所へ上げられる
+隊友常靠你的舉球得分 | Teammates often score off your sets | あなたのトスで仲間がよく決める
+能配合不同攻擊手的習慣 | Adapts to each hitter | アタッカーごとに合わせられる
+快攻、長攻都舉得出來 | Can set quicks and outsides | クイックもオープンも上げられる
+球質穩定，助攻成為日常 | Clean sets, assists every day | 安定したトスでアシストは当たり前
+掌握進攻節奏的場上指揮 | Runs the offense | 攻撃のリズムを握る司令塔
+讓每個攻擊手都變強的傳說舉球員 | A legend who makes every hitter better | だれでも活かす伝説のセッター
+還沒攔到分，先抓起跳時機 | No blocks yet. Work on your timing | まだブロック得点なし。まずはタイミングから
+拿下第一次攔網得分 | First block point | 初ブロック得点
+能在對的時間跳起來封網 | Jumps at the right moment | いいタイミングで跳べる
+攔網開始讓對手頭痛 | Starting to bother hitters | 相手が嫌がるブロック
+會跟隊友併步、一起攔 | Closes the block with a teammate | 仲間とそろって跳べる
+會看舉球位置選擇攔哪條線 | Reads the set and picks a line | トスを見てコースを選べる
+預判攻擊方向，常常直接攔死 | Reads the hitter and stuffs the ball | 読みが当たり、よくシャットアウトする
+網前的一道牆 | A wall at the net | ネット前の壁
+對手不敢正面硬打的攔網傳說 | A legend no one dares to hit at | だれも正面から打てない伝説の壁
+還沒有完美接球，先練好站位 | No perfect passes yet. Work on your position | まだ完璧なレシーブなし。まずは位置取りから
+第一次完美接球 | First perfect pass | 初の完璧なレシーブ
+一般發球大多能接到位 | Passes most normal serves on target | 普通のサーブならだいたい返せる
+強攻也碰得起來 | Gets a touch on hard hits | 強打にも手が出る
+防守觀念成形，常常接到位 | Solid defense, often on target | 守備が形になり、よく返る
+重扣也能穩定接到位 | Passes hard spikes on target | 強打も安定して返せる
+救球範圍大，能幫隊友補位 | Covers a lot of floor | 守備範囲が広く、仲間もカバー
+後場的鐵壁 | A rock in the back row | 後ろの鉄壁
+什麼球都撈得起來的防守傳說 | A legend who digs everything | 何でも拾う伝説の守備
+## 成就：分類
+全部項目 | All | すべて
+扣球進攻系列 | Attack | 攻撃
+防守與舉球系列 | Defense & setting | 守備とトス
+企聯特訓系列 | Pro League | 実業団
+心態系列 | Mental | メンタル
+特殊成就 | Special | スペシャル
+位置 | Position | ポジション
+隱藏成就 | Hidden | シークレット
+## 成就
+完成新手教學 | Tutorial complete | チュートリアル修了
+完成移動、接球、舉球、攻擊、發球與攔網六段教學 | Finish all six lessons | 6つのレッスンをすべてクリア
+完成全部六段新手教學 | Finish all six lessons of the tutorial | チュートリアル全6回をクリア
+花鼓燈浪子 | Folk Dance Drifter | 花鼓灯の風来坊
+用浪子踢球把地上的球踢飛 | Kick a ball off the floor with the drifter kick | キックのエモートで床のボールを蹴り飛ばす
+初階攻擊手 | Rookie hitter | かけだしアタッカー
+進階攻擊手 | Skilled hitter | 中堅アタッカー
+優良攻擊手 | Great hitter | 優秀アタッカー
+最佳攻擊手 | Best hitter | ベストアタッカー
+初階舉球員 | Rookie setter | かけだしセッター
+進階舉球員 | Skilled setter | 中堅セッター
+優良舉球員 | Great setter | 優秀セッター
+最佳舉球員 | Best setter | ベストセッター
+初階中間手 | Rookie middle | かけだしミドル
+進階中間手 | Skilled middle | 中堅ミドル
+優良中間手 | Great middle | 優秀ミドル
+最佳中間手 | Best middle | ベストミドル
+初階對角球員 | Rookie opposite | かけだしオポジット
+進階對角球員 | Skilled opposite | 中堅オポジット
+優良對角球員 | Great opposite | 優秀オポジット
+最佳對角球員 | Best opposite | ベストオポジット
+在攻擊手（大砲）位置贏 {n} 場 | Win {0} matches as outside hitter | アウトサイドで{0}勝
+在舉球員位置贏 {n} 場 | Win {0} matches as setter | セッターで{0}勝
+在中間手位置贏 {n} 場 | Win {0} matches as middle | ミドルで{0}勝
+在對角球員（舉對）位置贏 {n} 場 | Win {0} matches as opposite | オポジットで{0}勝
+在大砲（OH）位置扣球得分累計 {n} 分（快攻、吊球不算） | {0} kills as outside hitter (no quicks or tips) | アウトサイドでスパイク{0}点（クイック、フェイントは除く）
+在大砲（OH）位置扣球得分累計 100～5000 分（快攻、吊球不算） | 100 to 5000 kills as outside hitter (no quicks or tips) | アウトサイドでスパイク100～5000点（クイック、フェイントは除く）
+重砲手 I | Cannon I | 大砲 I
+重砲手 II | Cannon II | 大砲 II
+重砲手 III | Cannon III | 大砲 III
+重砲手 IV | Cannon IV | 大砲 IV
+重砲手 V | Cannon V | 大砲 V
+重砲手 | Cannon | 大砲
+重砲達人 | Cannon Expert | 大砲の達人
+重砲之王 | Cannon King | 大砲の王
+破壞神 | Destroyer | 破壊神
+重砲傳說 | Cannon Legend | 伝説の大砲
+精準舉球 | Clean sets | 正確なトス
+一局舉球 10 次以上、沒有連擊或持球 | 10+ sets in one set with no faults | 1セットで10本以上トスし、反則なし
+精準舉球員 | Precision Setter | 精密セッター
+禁止通行 | No Entry | 通行止め
+同一球之內攔網碰到球 10 次 | Touch the ball 10 times on the block in one rally | 1ラリー中にブロックで10回触る
+發球機器 | Serving Machine | サーブマシン
+發球得分累計 50 分 | 50 aces | サービスエース50本
+自由人 I | Libero I | リベロ I
+自由人 II | Libero II | リベロ II
+自由人 III | Libero III | リベロ III
+自由人 IV | Libero IV | リベロ IV
+自由人 V | Libero V | リベロ V
+完美接球累計 {n} 次 | {0} perfect passes | 完璧なレシーブ{0}本
+守護神 | Guardian | 守護神
+地板守門員 | Floor Keeper | 床の番人
+護國山河 | Fortress | 難攻不落
+不落之地 | Never Lands | 落ちないコート
+自由人傳說 | Libero Legend | 伝説のリベロ
+企聯挑戰者 | Pro Challenger | 実業団チャレンジャー
+贏一場企聯 AI 的比賽 | Beat Pro League AI once | 実業団AIに1勝
+企聯殺手 | Pro Slayer | 実業団キラー
+贏 10 場企聯 AI 的比賽 | Beat Pro League AI 10 times | 実業団AIに10勝
+氣勢如虹 | On Fire | 絶好調
+連贏 5 場 | Win 5 in a row | 5連勝
+絕處逢生 I | Comeback I | 起死回生 I
+絕處逢生 II | Comeback II | 起死回生 II
+絕處逢生 III | Comeback III | 起死回生 III
+絕處逢生 IV | Comeback IV | 起死回生 IV
+絕處逢生 V | Comeback V | 起死回生 V
+對方到局末點、我方還在 5 分以上落後，逆轉拿下這局（1 次） | Win a set after trailing by 5+ at set point (once) | 相手のセットポイントで5点以上の差から逆転（1回）
+絕處逢生 | Comeback | 起死回生
+逆轉拿下 {n} 局 | {0} comeback sets | 逆転でセット獲得{0}回
+逆轉好手 | Comeback Kid | 逆転上手
+逆轉達人 | Comeback Expert | 逆転の達人
+不死鳥 | Phoenix | 不死鳥
+心態大師 | Iron Mind | 鋼のメンタル
+直線魔人 I | Line Demon I | ストレートの鬼 I
+直線魔人 II | Line Demon II | ストレートの鬼 II
+直線魔人 III | Line Demon III | ストレートの鬼 III
+扣直線得分累計 {n} 分 | {0} kills down the line | ストレートで{0}点
+直線殺手 | Line Killer | ストレートキラー
+直線魔人 | Line Demon | ストレートの鬼
+直線之神 | Line God | ストレートの神
+天空打點 I | Sky High I | 超高打点 I
+天空打點 II | Sky High II | 超高打点 II
+天空打點 III | Sky High III | 超高打点 III
+扣進對方三米線內得分累計 {n} 分 | {0} kills inside the 3 m line | アタックラインの内側に{0}点
+天空打點 | Sky High | 超高打点
+巨人之力 | Giant's Power | 巨人の力
+擎天巨人 | Sky Giant | 天空の巨人
+飛身救球 I | Flying Save I | フライング救球 I
+飛身救球 II | Flying Save II | フライング救球 II
+飛身救球 III | Flying Save III | フライング救球 III
+救回場外 2 公尺以外的球（接噴、touch out）累計 10 次 | Save 10 balls more than 2 m off the court | コート外2m以上のボールを10本つなぐ
+救球王 | Save King | 救球王
+救回場外球累計 {n} 次 | Save {0} balls off the court | コート外のボールを{0}本つなぐ
+不放棄的人 | Never Gives Up | あきらめない人
+地板也是我的 | The Floor Is Mine | 床もオレのもの
+影子排球員 I | Shadow Player I | 影のプレーヤー I
+影子排球員 II | Shadow Player II | 影のプレーヤー II
+影子排球員 III | Shadow Player III | 影のプレーヤー III
+快攻（舉球到扣球不到 0.7 秒）直接落地得分 1 次 | 1 quick (under 0.7 s after the set) straight to the floor | トスから0.7秒以内のクイックを直接決める（1回）
+影子排球員 | Shadow Player | 影のプレーヤー
+快攻直接落地得分累計 {n} 次 | {0} quicks straight to the floor | クイックを直接決める（{0}回）
+光速快攻 | Lightspeed Quick | 光速クイック
+影子之王 | King of Shadows | 影の王
+我自己來好了 I | I'll Do It Myself I | もう自分で打つ I
+我自己來好了 II | I'll Do It Myself II | もう自分で打つ II
+我自己來好了 III | I'll Do It Myself III | もう自分で打つ III
+第二下觸球（本來該舉球）直接自己扣球得分 10 次 | Spike the second touch yourself for 10 points | 2本目を自分で打って10点
+我自己來好了 | I'll Do It Myself | もう自分で打つ
+第二下自己扣球得分累計 {n} 次 | {0} points spiking the second touch | 2本目を自分で打って{0}点
+舉球員也會扣 | Setters Spike Too | セッターも打つよ
+雙刀流 | Dual Wield | 二刀流
+魔術師 I | Magician I | マジシャン I
+魔術師 II | Magician II | マジシャン II
+魔術師 III | Magician III | マジシャン III
+二次進攻：第二下觸球直接吊過網得分 10 次 | 10 points dumping the second touch | ツーアタックで10点
+魔術師 | Magician | マジシャン
+二次進攻吊球得分累計 {n} 次 | {0} setter dumps | ツーアタックで{0}点
+大魔術師 | Grand Magician | 大マジシャン
+幻影舉球員 | Phantom Setter | 幻のセッター
+銅牆鐵壁 I | Iron Wall I | 鉄壁 I
+銅牆鐵壁 II | Iron Wall II | 鉄壁 II
+銅牆鐵壁 III | Iron Wall III | 鉄壁 III
+銅牆鐵壁 IV | Iron Wall IV | 鉄壁 IV
+銅牆鐵壁 V | Iron Wall V | 鉄壁 V
+攔網得分累計 {n} 分 | {0} block points | ブロック得点{0}点
+銅牆 | Bronze Wall | 銅の壁
+鐵壁 | Iron Wall | 鉄の壁
+銅牆鐵壁 | Fortress Wall | 鉄壁
+萬里長城 | Great Wall | 万里の長城
+絕對防線 | Absolute Defense | 絶対防衛線
+請享用吧！ I | Enjoy! I | 召し上がれ！ I
+請享用吧！ II | Enjoy! II | 召し上がれ！ II
+請享用吧！ III | Enjoy! III | 召し上がれ！ III
+請享用吧！ IV | Enjoy! IV | 召し上がれ！ IV
+請享用吧！ V | Enjoy! V | 召し上がれ！ V
+舉球出去、攻擊手得分（助攻）1 次 | 1 assist | アシスト1回
+請享用吧！ | Enjoy! | 召し上がれ！
+舉球助攻累計 {n} 次 | {0} assists | アシスト{0}回
+傳球職人 | Passing Artisan | トス職人
+指揮家 | Conductor | 指揮者
+戰術大師 | Tactician | 戦術家
+舉球之神 | God of Setting | トスの神
+六人制擔任攻擊手（大砲）累積勝場 | 6v6 wins as outside hitter | 6人制・アウトサイドでの勝利数
+舉球員 | Setter | セッター
+六人制擔任舉球員累積勝場 | 6v6 wins as setter | 6人制・セッターでの勝利数
+六人制擔任中間手累積勝場 | 6v6 wins as middle | 6人制・ミドルでの勝利数
+對角球員 | Opposite | オポジット
+六人制擔任對角球員（舉對）累積勝場 | 6v6 wins as opposite | 6人制・オポジットでの勝利数
+重砲手精神（大砲扣球累計） | Cannon spirit (outside kills) | 大砲魂（アウトサイドの得点）
+直線魔人（直線得分） | Line Demon (kills down the line) | ストレートの鬼（ストレート得点）
+貼著邊線扣直線拿分 | Score right along the sideline | サイドラインぎりぎりに決める
+天空打點（三米內得分） | Sky High (inside the 3 m line) | 超高打点（アタックライン内）
+從高處往下壓，扣進對方三米線內 | Hit down from up high, inside the 3 m line | 高い所からアタックラインの内側へたたき込む
+影子排球員（快攻得分） | Shadow Player (quicks) | 影のプレーヤー（クイック）
+攔中打快攻，球直接落地得分 | Quick attacks straight to the floor | クイックを直接床に決める
+發球機器（發球得分） | Serving Machine (aces) | サーブマシン（エース）
+用發球直接拿下 50 分 | Score 50 aces | エースを50本決める
+請享用吧！（舉球助攻） | Enjoy! (assists) | 召し上がれ！（アシスト）
+舉得漂亮，讓攻擊手盡情打下來得分 | Lovely sets for your hitters to finish | いいトスでアタッカーに気持ちよく決めさせる
+守護神領域（完美接球） | Guardian (perfect passes) | 守護神の領域（レシーブ）
+一球一球接到位，打造後場鐵壁 | Pass by pass, build a wall in the back | 1本ずつ返して後ろの鉄壁になる
+場上指揮官（精準舉球） | Floor General (clean sets) | コートの司令塔（正確なトス）
+一局舉 10 球以上都沒有連擊或持球 | 10+ sets in a set with no faults | 1セット10本以上トスして反則なし
+銅牆鐵壁（攔網累計） | Iron Wall (block points) | 鉄壁（ブロック得点）
+攔網得分從 100 分到 1000 分 | From 100 to 1000 block points | ブロック得点100点から1000点まで
+飛身救球（場外救回） | Flying Save (off the court) | フライング救球（コート外）
+把接噴、touch out 飛到場外很遠的球救回來 | Bring back balls that fly far off the court | コートの外へ飛んだボールをつなぐ
+魔術師（二次進攻） | Magician (setter dumps) | マジシャン（ツーアタック）
+第二下觸球就直接吊過網得分 | Dump the second touch over the net | 2本目をそのまま落として得点
+我自己來好了（舉球自己扣） | I'll Do It Myself (second-touch spikes) | もう自分で打つ（2本目を攻撃）
+第二下觸球直接自己扣球得分 | Spike the second touch yourself | 2本目を自分で打って得点
+禁止通行（連續攔網） | No Entry (block touches in a row) | 通行止め（連続ブロック）
+企聯特訓與魔性挑戰 | Pro League training | 実業団への挑戦
+擊敗最高難度的企聯 AI | Beat the hardest AI | 最強のAIに勝つ
+氣勢如虹（連勝） | On Fire (win streak) | 絶好調（連勝）
+開房比賽連續贏 5 場 | Win 5 room matches in a row | ルームの試合で5連勝
+絕處逢生（逆轉勝） | Comeback (from behind) | 起死回生（逆転）
+對方到局末點、我方落後 5 分以上，最後逆轉拿下這局 | Win a set after trailing by 5+ at set point | 相手のセットポイントで5点以上の差から逆転
+🎖 解鎖成就「{}」・可以套用稱號「{}」 | Achievement unlocked: "{0*}" · New title: "{1*}" | 実績「{0*}」を解除・称号「{1*}」が使えます
+已解鎖 | Unlocked | 解除済み
+未解鎖 | Locked | 未解除
+## 炫技、噴漆的名字
+浪子踢球 | Drifter kick | 風来坊キック
+擊掌 | High five | ハイタッチ
+嘲諷 | Taunt | 挑発
+揮拳 | Punch | パンチ
+閃身步 | Sidestep | ステップ
+狗熊哆嗦毛 | Bear shake | クマのぶるぶる
+搖頭晃腦 | Head bob | ノリノリ
+比讚 | Thumbs up | いいね
+拍手 | Clap | 拍手
+歡呼 | Cheer | やったー
+火力全開 | Full power | 全開
+推牆 | Push the wall | 壁押し
+王者 | King | 王者
+我的我的 | Mine, mine | オーライ
+對面好菜 | Too easy | 楽勝
+問號 | Question mark | はてな
+## 排行榜
+全服 | Global | 全体
+本週 | This week | 今週
+生涯 | Career | 通算
+挑戰 | Challenge | チャレンジ
+打點 | Reach | 打点
+勝場 | Wins | 勝利数
+連勝 | Streak | 連勝
+等級 | Level | レベル
+支寶特瓶 | bottles | 本
+顆 Monster Block | Monster Blocks | 本
+顆進籃框 | in the basket | 本
+顆接起 | balls up | 本
+右鍵看個人檔案 | Right click for profile | 右クリックでプロフィール
+排行榜 | Leaderboard | ランキング
+{n} 天 | {0} d | {0}日
+{n} 小時 | {0} h | {0}時間
+{}後歸零 | Resets in {0*} | {0*}後にリセット
+要登入才能看排行榜 | Sign in to see the leaderboard | ランキングにはログインが必要です
+加入球隊後，這裡會列出隊友的排名 | Join a team to see your teammates' ranks | チームに入ると仲間の順位が見られます
+還沒有人上榜：打滿 10 場積分賽就會出現在這裡 | No one yet. Play 10 ranked matches to appear here | まだだれもいません。ランクマッチ10試合で載ります
+這週還沒有人挑戰：練習 → 挑戰模式 | No one this week. Go to Practice, then Challenge | 今週はまだ記録なし。練習 → チャレンジ
+還沒有人挑戰：練習 → 挑戰模式 | No one yet. Go to Practice, then Challenge | まだ記録なし。練習 → チャレンジ
+準備中 | Coming soon | 準備中
+這週還沒有紀錄 | No records this week | 今週の記録はまだありません
+還沒有人上榜 | No one here yet | まだだれもいません
+再 {n} 場上榜 | {0} more to appear | あと{0}試合で掲載
+打一場回榜 | Play 1 to return | 1試合で復帰
+排行榜還沒開通 | The leaderboard is not open yet | ランキングは準備中です
+讀取排行榜失敗 | Could not load the leaderboard | ランキングを読み込めません
+勝率（至少 {n} 場） | Win rate ({0}+ matches) | 勝率（{0}試合以上）
+## 盃賽
+{n} 隊 | {0} teams | {0}チーム
+{} 隊 | Team {0} | {0}チーム
+三局兩勝 | Best of 3 | 2セット先取
+五局三勝 | Best of 5 | 3セット先取
+{n} 分・{} | {0} pts · {1*} | {0}点・{1*}
+已中斷 | Stopped | 中断
+報名中 | Open | 受付中
+報到中 | Check-in | チェックイン中
+抽籤中 | Drawing | 抽選中
+籌備中 | Planning | 準備中
+已抽籤 | Drawn | 抽選済み
+已結束 | Finished | 終了
+已取消 | Cancelled | 中止
+決賽 | Final | 決勝
+準決賽 | Semifinal | 準決勝
+預賽 | Round 1 | 予選
+複賽 | Round 2 | 2回戦
+不戰 | Bye | 不戦勝
+隊 | teams | チーム
+開打 | Start | 開始
+等前兩場 | After earlier matches | 前の試合待ち
+冠軍 {} | Champion: {0*} | 優勝 {0*}
+賽程表 | Bracket | トーナメント表
+抽籤後決定 | After the draw | 抽選後に決定
+{}・{}/{} 人 | {0} · {1}/{2} | {0}・{1}/{2}人
+{} 開打 | Starts {0} | {0} 開始
+尚未開放 | Not open yet | 未公開
+比賽（尚未開放） | Cups (not open yet) | 大会（未公開）
+比賽（要報到） | Cups (check in now) | 大会（チェックイン）
+比賽（有人邀你一起主辦） | Cups (you are invited to co-host) | 大会（共同主催の招待あり）
+比賽（可以報名） | Cups (open for entry) | 大会（受付中）
+還有 {n} 天 | {0} days left | あと{0}日
+還有 {n} 小時 | {0} h left | あと{0}時間
+還有 {n} 天 {} | {0} d {1*} left | あと{0}日{1*}
+還有 {n} 小時 {} | {0} h {1*} left | あと{0}時間{1*}
+還有 {n} 分鐘 | {0} min left | あと{0}分
+球隊報名費 {n} | Team fee {0} | チーム参加費 {0}
+免報名費 | Free entry | 参加無料
+報名費 {n} | Entry fee {0} | 参加費 {0}
+邀你主辦 | Co-host? | 主催の招待
+主辦 | Host | 主催
+球隊賽 | Team cup | チーム戦
+{} 開賽 | Starts {0*} | {0*} 開始
+隊伍 {n}/{n} | Teams {0}/{1} | チーム {0}/{1}
+報名 {n} 人 | {0} entered | 参加 {0}人
+週一 | Mon | 月
+週二 | Tue | 火
+週三 | Wed | 水
+週四 | Thu | 木
+週五 | Fri | 金
+週六 | Sat | 土
+週日 | Sun | 日
+1 月 | Jan | 1月
+2 月 | Feb | 2月
+3 月 | Mar | 3月
+4 月 | Apr | 4月
+5 月 | May | 5月
+6 月 | Jun | 6月
+7 月 | Jul | 7月
+8 月 | Aug | 8月
+9 月 | Sep | 9月
+10 月 | Oct | 10月
+11 月 | Nov | 11月
+12 月 | Dec | 12月
+{n} / {n} 週{} | {0}/{1} {2*} | {0}/{1}（{2*}）
+日 | Sun | 日
+一 | Mon | 月
+二 | Tue | 火
+三 | Wed | 水
+四 | Thu | 木
+五 | Fri | 金
+六 | Sat | 土
+Lv{n} 以上 | Lv{0}+ | Lv{0}以上
+你在 {} | You are in {0*} | あなたは {0*}
+冠軍稱號「{}」 | Winner's title: "{0}" | 優勝称号「{0}」
+稱號「{}」 | Title "{0}" | 称号「{0}」
+查看賽程 › | See bracket › | トーナメント表 ›
+辦比賽 | Host a cup | 大会を開く
+目前只開放測試帳號 | Test accounts only for now | 現在はテスト用アカウントのみ
+目前沒有比賽 | No cups right now | 大会はありません
+即將開打 | Coming up | まもなく開始
+過去的比賽 | Past cups | 過去の大会
+沒有其他比賽 | No other cups | ほかの大会はありません
+邀你一起主辦 | You are invited to co-host | 共同主催に招待されています
+籌備中・等 {} 位主辦同意 | Planning · Waiting for {0} co-hosts | 準備中・主催者{0}人の同意待ち
+{}奪冠 | {0*} wins the cup | {0*} が優勝
+恭喜！ | Congratulations! | おめでとう！
+個人賽 | Solo cup | 個人戦
+比賽中斷・系統會取消並退報名費 | Stopped · It will be cancelled and fees returned | 中断・中止となり参加費は返金されます
+{}報到不足，棄權 | {0*} did not have enough players: forfeit | {0*} は人数不足のため棄権
+報到不足，棄權 | Not enough players: forfeit | 人数不足のため棄権
+你沒有報到 | You did not check in | チェックインしていません
+已抽籤・{} 開賽 | Drawn · Starts {0*} | 抽選済み・{0*} 開始
+{}止步 | Out in the {0*} | {0*}で敗退
+（替補） |  (sub) | （控え）
+下一場：{} | Next: {0*} | 次：{0*}
+{}已報名 | {0*} entered | {0*} は参加済み
+球隊賽・可以幫球隊報名 | Team cup · You can enter your team | チーム戦・チームで申し込めます
+球隊賽・請隊長或副隊長幫球隊報名 | Team cup · Ask your captain to enter | チーム戦・キャプテンが申し込めます
+點一隊加入 | Tap a team to join | チームを選んで参加
+報名已截止 | Entry closed | 受付終了
+{} 開放報到 | Check-in opens {0*} | チェックインは {0*} から
+報到到 {} | Check in by {0*} | チェックインは {0*} まで
+同意主辦（付 {n} 金幣） | Agree to co-host ({0} coins) | 主催に同意（{0}コイン）
+編輯 | Edit | 編集
+再按一次：整場取消、全退 | Press again: cancel the cup and refund all | もう一度押すと中止・全額返金
+退出主辦 | Stop hosting | 主催をやめる
+已報到 | Checked in | チェックイン済み
+報到 | Check in | チェックイン
+再按一次：踢掉 {n} 位沒報到的 | Press again: remove {0} players | もう一度押すと{0}人を外す
+踢掉沒報到的人 | Remove players not checked in | 未チェックインの人を外す
+再按一次：報到截止、1 分鐘後開打 | Press again: close check-in, start in 1 minute | もう一度押すと締切、1分後に開始
+人到齊了，現在開始 | Everyone is here. Start now | 全員そろった。今すぐ開始
+看隊友比賽（替補） | Watch your team (sub) | 仲間の試合を見る（控え）
+看隊友比賽 | Watch your team | 仲間の試合を見る
+回到比賽 | Back to match | 試合に戻る
+進入等候室 | Enter waiting room | 控え室に入る
+觀看比賽 | Watch | 観戦
+進入觀眾席 | Go to the stands | 観客席へ
+就位 {n}/{n} | Ready {0}/{1} | 準備 {0}/{1}
+就位 | Ready | 準備OK
+還沒有人 | No one yet | まだだれもいません
+比賽進行中 | Match in progress | 試合中
+距離開賽 | Starts in | 開始まで
+比賽開始 | Match start | 試合開始
+等第一場開打 | Waiting for the first match | 第1試合の開始待ち
+你是替補：按下面的鍵進觀眾席看隊友打 | You are a sub. Use the button below to watch | 控えです。下のボタンで仲間を応援できます
+你這場開打了，馬上帶你進場 | Your match started. Taking you in | 試合開始。会場へ移動します
+你的下一場一開打就會帶你進場 | You will enter when your next match starts | 次の試合が始まると自動で入場します
+點一場進觀眾席 | Tap a match to watch | 試合を選んで観戦
+下一場準備中 | Next match coming up | 次の試合の準備中
+開賽時人在大廳就會直接帶你進場 | Stay in the lobby and you will enter automatically | ロビーにいれば開始時に自動で入場します
+開打時自動帶你進觀眾席 | You will go to the stands when it starts | 開始すると自動で観客席に入ります
+帶你進場中… | Taking you in… | 入場中…
+比賽房間開好就帶你進觀眾席 | You will go to the stands when the room opens | ルームが開くと観客席に入ります
+{} 隊報名・{} 抽籤 | {0} teams · Draw {1*} | {0}チーム・抽選 {1*}
+選手等候室 | Waiting room | 控え室
+等候室 | Waiting room | 控え室
+觀眾席 | Stands | 観客席
+直播中 | LIVE | 試合中
+{} {} 對 {}・進觀眾席 | {0*} {1} vs {2} · Watch | {0*} {1} 対 {2}・観戦
+進入比賽 | Enter match | 試合に入る
+{n} 位觀眾在等 | {0} watching | 観客{0}人
+離開{} | Leave {0*} | {0*}を出る
+跟隊友說… | Say to your team… | チームに話す…
+跟隊友說 | Say to your team | チームに話す
+隊伍聊天 | Team chat | チームチャット
+只有隊友看得到 | Team only | 味方だけに表示
+你是替補 | You are a sub | あなたは控え
+盃賽直播 | Cup live | 大会ライブ
+關掉 | Close | 閉じる
+觀賽 | Watch | 観戦
+沒有隊伍 | No teams | チームなし
+空位 | Open | 空き
+棄權 | Forfeit | 棄権
+報到 {n} | Checked in {0} | チェックイン {0}
+沒報到 | Not checked in | 未チェックイン
+替補空位 | Open sub spot | 控えの空き
+電腦補上 | AI | AI
+前 {n} 位上場、後面是替補；前面有人沒報到，後面的人遞補上去 | The first {0} play, the rest are subs. Subs move up if someone does not check in | 先頭{0}人が出場、残りは控え。未チェックインがいれば繰り上がります
+退出比賽 | Leave cup | 大会をやめる
+換到這隊 | Move to this team | このチームに移る
+加入這隊（{n} 金幣） | Join this team ({0} coins) | このチームに参加（{0}コイン）
+加入這隊 | Join this team | このチームに参加
+這隊滿了 | Team is full | 満員です
+補滿假人 | Fill with bots | ダミーで埋める
+加 1 個假人 | Add 1 bot | ダミーを1人追加
+清掉假人 | Remove bots | ダミーを消す
+回到隊伍 | Back to teams | チームに戻る
+比賽中斷 | Cup stopped | 大会中断
+{} 抽籤 | Draw {0*} | 抽選 {0*}
+棄權 {} | Forfeit: {0} | 棄権 {0}
+每隊至少 {n} 人報到 | At least {0} per team must check in | 1チーム{0}人以上のチェックインが必要
+每隊最多 {n} 人（{n} 位替補） | Up to {0} per team ({1} subs) | 1チーム最大{0}人（控え{1}人）
+每隊最多 {n} 人 | Up to {0} per team | 1チーム最大{0}人
+（待同意） |  (pending) | （同意待ち）
+主辦 {} | Host: {0} | 主催 {0}
+球隊賽：請你的隊長或副隊長幫球隊報名 | Team cup: ask your captain or vice captain to enter | チーム戦：キャプテンか副キャプテンが申し込みます
+（{n} 金幣） |  ({0} coins) | （{0}コイン）
+幫「{}」報名 | Enter "{0}" | 「{0}」で申し込む
+幫「{}」報名（{n} 金幣） | Enter "{0}" ({1} coins) | 「{0}」で申し込む（{1}コイン）
+改名單 | Edit roster | メンバー変更
+再按一次：退出報名、拿回報名費 | Press again: withdraw and get the fee back | もう一度押すと取り消し・返金
+球隊退出報名 | Withdraw team | 申込を取り消す
+上場 | Play | 出場
+已在別隊 | On another team | 別のチームに参加中
+Lv{n} 不夠 | Needs a higher level (Lv{0}) | Lv{0}では参加できません
+副隊長 | Vice captain | 副キャプテン
+照點的順序排：前 {n} 位上場、第 {n}～{n} 位替補；被勾的人自己還是要報到 | In the order you tap: the first {0} play, {1}–{2} are subs. Everyone must still check in | タップ順：先頭{0}人が出場、{1}～{2}人目は控え。各自チェックインが必要です
+照點的順序排：前 {n} 位上場；被勾的人自己還是要報到 | In the order you tap: the first {0} play. Everyone must still check in | タップ順：先頭{0}人が出場。各自チェックインが必要です
+（付 {n} 金幣） |  (pay {0} coins) | （{0}コイン支払う）
+報名（付 {n} 金幣） | Enter ({0} coins) | 申し込む（{0}コイン）
+報名 | Enter | 申し込む
+儲存名單 | Save roster | メンバーを保存
+我的球隊 | My team | 自分のチーム
+比賽暫時連不上，請稍後再試 | Cups are not available now. Please try again later | 大会に接続できません。あとでお試しください
+10 等以上才能辦比賽 | Reach level 10 to host a cup | 大会を開くにはLv10以上が必要です
+測試員：不限等級、不收錢、主辦可以留空（只有自己） | Tester: no level limit, no cost, co-hosts optional | テスター：レベル制限なし、無料、共同主催は空欄でもOK
+個人賽（點隊伍加入） | Solo entry (tap a team to join) | 個人参加（チームを選んで参加）
+球隊賽（球隊報名） | Team entry | チーム参加
+{n} 人（沒有替補） | {0} (no subs) | {0}人（控えなし）
+{n} 人（{n} 位替補） | {0} ({1} subs) | {0}人（控え{1}人）
+球隊報名費 | Team fee | チーム参加費
+報名費 | Entry fee | 参加費
+不限等級 | Any level | レベル不問
+大獎盃 | Big trophy | 大トロフィー
+金色排球 | Golden ball | 金のボール
+可留空 | Optional | 空欄OK
+暱稱 | Nickname | ニックネーム
+球隊報名費由隊長付 | The captain pays the team fee | チーム参加費はキャプテンが支払います
+一起主辦 | Co-hosts | 共同主催
+開辦費 1000 三人分攤 | 1000 coins split by three hosts | 開催費1000コインを3人で分担
+兩位同意後公開 | Public once both agree | 2人の同意で公開
+有主辦退出就取消全退 | If a host leaves, it is cancelled and refunded | 主催者が抜けると中止・全額返金
+報名費打完三人平分（最多 3000） | Entry fees are split by the hosts afterward (max 3000) | 参加費は終了後に主催者3人で分配（最大3000）
+發起 | Create | 開催する
+發起（付 {n} 金幣） | Create ({0} coins) | 開催する（{0}コイン）
+例：週末友誼盃 | e.g. Weekend Cup | 例：週末カップ
+比賽說明（選填），例：慶祝球隊成立一週年，新手也歡迎一起來打 | About (optional), e.g. Our team turns one. Beginners welcome | 説明（任意）例：チーム1周年記念。初心者も大歓迎
+不填＝名稱＋冠軍 | Blank = cup name + Champion | 空欄＝大会名＋優勝
+比賽名稱 | Cup name | 大会名
+開賽時間 | Start time | 開始時間
+比賽說明 | About | 説明
+每局 | Points | 1セット
+最多幾隊 | Max teams | 最大チーム数
+報名方式 | Entry type | 参加方法
+每隊最多 | Max per team | 1チームの上限
+每隊至少報到 | Min check-in | 最低チェックイン
+冠軍稱號 | Winner's title | 優勝称号
+參加等級 | Level | 参加レベル
+開賽時間不對 | The start time is not valid | 開始時間が正しくありません
+隊伍數 2～16 | 2 to 16 teams | チーム数は2～16
+修改比賽 | Edit cup | 大会を編集
+帶你進觀眾席… | Taking you to the stands… | 観客席へ移動中…
+帶你回到比賽… | Taking you back to the match… | 試合に戻ります…
+球隊報名好了：被勾的人記得自己報到 | Team entered. Selected players must check in | 申し込みました。選ばれた人は各自チェックインを
+球隊退出報名了 | Your team withdrew | 申込を取り消しました
+報到截止了，1 分鐘後開打 | Check-in closed. Starting in 1 minute | チェックイン締切。1分後に開始
+回到比賽清單 | Back to cups | 大会一覧に戻る
+{} 第 {n} 場 | {0*}, match {1} | {0*} 第{1}試合
+你的隊 | Your team | あなたのチーム
+頒獎典禮 | Award ceremony | 表彰式
+頒獎台 | Podium | 表彰台
+看比賽結算 | See results | 結果を見る
+冠軍：{} | Champion: {0} | 優勝：{0}
+亞軍：{} | Runner-up: {0} | 準優勝：{0}
+季軍：{} | Third: {0} | 3位：{0}
+場邊中間 | Center court | コート中央
+場邊左邊 | Left side | コート左
+場邊右邊 | Right side | コート右
+一樓側邊 | Lower side | 1階サイド
+二樓側邊 | Upper side | 2階サイド
+端線後面 | Behind the end line | エンドライン後方
+觀眾席位子 | Seat | 観客席の位置
+換到前一個位子 | Previous seat | 前の席へ
+換到下一個位子 | Next seat | 次の席へ
+觀眾席坐滿了 | The stands are full | 観客席は満席です
+這場比賽結束了 | This match is over | この試合は終わりました
+這場比賽已經結束 | This match is over | この試合は終わりました
+換替補上場中… | Subbing in… | 交代中…
+換你上場 | You are in | 出番です
+你換下場了 | You were subbed out | 交代しました
+盃賽觀眾席 | Cup stands | 大会の観客席
+坐上觀眾席，左右鍵換位子 | You are in the stands. Use left / right to change seats | 観客席です。左右キーで席を移動
+不等了，直接開打 | Start now | 待たずに開始
+再按一次：沒到的位子電腦補 | Press again: AI fills empty spots | もう一度押すと空きにAIが入ります
+確認中… | Checking… | 確認中…
+只有這場的主辦可以這樣做 | Only the host of this cup can do that | この大会の主催者だけができます
+現在連不上，等一下再按 | Cannot connect now. Try again in a moment | 接続できません。少し待ってからどうぞ
+{}一個都沒來，馬上判棄賽 | No one from {0} came: forfeit | {0} は全員不在のため棄権
+主辦說不等了：沒到的位子電腦補，馬上選位 | The host is starting: AI fills empty spots. Pick positions now | 主催者が開始します：空きはAI。ポジションを選びましょう

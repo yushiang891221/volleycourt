@@ -760,7 +760,7 @@ function teamsHtml(c) {
   const idx = open ? Array.from({ length: c.max_teams }, (_, i) => i) : [...T.keys()].sort((a, b) => a - b);
   if (!idx.length) return '<p class="cup-empty">沒有隊伍</p>';
   const sq = tnMap(c);
-  return `<h3>隊伍</h3>${teamCupBar(c)}<div class="ct-grid">${idx.map((i) => {
+  return `<h3>${window.VBI18n && VBI18n.lang !== 'zh' ? VBI18n.t('參賽隊伍') : '隊伍'}</h3>${teamCupBar(c)}<div class="ct-grid">${idx.map((i) => {
     const names = T.get(i) || [], ok = names.filter((x) => x.checked).length, nm = sq.get(i);
     if (isTeamCup(c) && !nm && !names.length) return `<div class="ct empty" style="--tc:${tc(i)}"><b>${L(i)}</b><small>空位</small></div>`;   // 球隊賽：還沒有球隊報的位子
     const sub = out.has(i) ? '棄權' : `${nm ? `${esc(nm.slice(0, 8))}・` : ''}${names.length}/${cupCap(c)}${showCheck && names.length ? `・報到 ${ok}` : ''}`;

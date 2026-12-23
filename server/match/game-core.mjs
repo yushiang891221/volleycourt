@@ -45,6 +45,7 @@ export function createGameCore(S = {}) {
   const gameAccount = S.gameAccount || null;
   const LOBBY_MODE = new URLSearchParams(location.search).get('lobby') === '1';
   const $ = S.$ || (() => dummy);
+  function uiT(s) { const L = globalThis.VBI18n; return L ? L.t(s) : s; }
   const NETS = { men: { label: '男網 2.43 m', h: 2.43 }, women: { label: '女網 2.24 m', h: 2.24 }, mixed: { label: '混網 2.35 m', h: 2.35 } };
   const CAT = {
     vb: { label: '排球場（標準規格）', group: '球場', w: 25, d: 18, court: 'vb', play: [18, 9], color: '#4E9468', tag: true },
@@ -361,7 +362,7 @@ export function createGameCore(S = {}) {
     c.fillStyle = '#F4F4F2'; c.fillRect(0, 0, 512, 256);
     c.fillStyle = '#B8322B'; c.fillRect(0, 0, 252, 46); c.fillStyle = '#2F5FA8'; c.fillRect(260, 0, 252, 46);
     c.fillStyle = '#fff'; c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(`主隊  ${sets[0]}`, 126, 24); c.fillText(`${sets[1]}  客隊`, 386, 24);
+    c.fillText(`${uiT('主隊')}  ${sets[0]}`, 126, 24); c.fillText(`${sets[1]}  ${uiT('客隊')}`, 386, 24);
     c.fillStyle = '#1B2638'; c.font = 'bold 170px sans-serif'; c.fillText(String(a), 126, 160); c.fillText(String(b), 386, 160);
     c.fillRect(254, 60, 4, 190);
     scoreTex.needsUpdate = true;
@@ -1051,7 +1052,7 @@ export function createGameCore(S = {}) {
     const w = c.measureText(text).width * 1.04, room = 132;   /* 名條寬 148 扣左右留白 */
     if (w > room) { s.style.cssText = `display:inline-block;width:${w}px;transform:scaleX(${room / w});transform-origin:left center`; el.style.textOverflow = 'clip'; } else el.style.textOverflow = '';
   }
-  function peerTag(p2) { const tag = VM.on && VM.six && VM.role && VM.role[p2.id] ? `${V6_TAG[VM.role[p2.id]]}・${p2.n}` : p2.n; return tag + (ROOM?.snapshot.flow.ready.includes(p2.id) && ROOM.snapshot.flow.phase !== 'playing' ? ' · 準備' : ''); }
+  function peerTag(p2) { const tag = VM.on && VM.six && VM.role && VM.role[p2.id] ? `${V6_TAG[VM.role[p2.id]]}・${p2.n}` : p2.n; return tag + (ROOM?.snapshot.flow.ready.includes(p2.id) && ROOM.snapshot.flow.phase !== 'playing' ? uiT(' · 準備') : ''); }
   function peerTagsAll(...a) { return S.peerTagsAll ? S.peerTagsAll(...a) : undefined; }
   function netColor(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#3E63DD'; }
   function netNick(n, fb = '球友') { const t = [...String(n ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '')].slice(0, 24).join('').trim(); return t || fb; }
@@ -2028,7 +2029,7 @@ export function createGameCore(S = {}) {
     }
     if (STA.lock && STA.v >= 0.25) STA.lock = false;
     if (!el) return;
-    const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==st)staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
+    const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==uiT(st))staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
     el.hidden = false; el.style.setProperty('--v', STA.v.toFixed(3)); const k = STA.lock ? 'lock' : STA.v < 0.3 ? 'low' : ''; if (el.dataset.k !== k) el.dataset.k = k;
   }
   const VB = { assist: true, assistM: 5, rcv: null, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };
@@ -3742,7 +3743,7 @@ export function createGameCore(S = {}) {
         d.atkMark = { g, cv, sp };
       }
       const { g, cv, sp } = d.atkMark, c = cv.getContext('2d');
-      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 512, 128); c.setTransform(1, 0, -0.21, 1, 13, 0);   // 斜體（跟其他跳字同一種）
+      text = uiT(text); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 512, 128); c.setTransform(1, 0, -0.21, 1, 13, 0);   // 斜體（跟其他跳字同一種）
       let f = 76; c.font = `900 ${f}px "Noto Sans TC", sans-serif`; const w = c.measureText(text).width; if (w > 470) { f = Math.floor(f * 470 / w); c.font = `900 ${f}px "Noto Sans TC", sans-serif`; }
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(16,23,35,.85)'; c.shadowOffsetX = 4; c.shadowOffsetY = 4; c.shadowBlur = 0;
       c.fillStyle = '#FFB81C'; c.fillText(text, 256, 66); sp.material.map.needsUpdate = true;

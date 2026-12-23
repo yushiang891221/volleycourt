@@ -318,16 +318,16 @@ function updateReplay(dt) {
   if (RP.hud && RP.hl && performance.now() - RP.hudT > 100) {   // 得分精華（下載的影片）：Play One 配色的簡單標籤
     RP.hudT = performance.now();
     const c = RP.hudCv.getContext('2d'); c.clearRect(0, 0, 512, 120); c.fillStyle = '#0B1B3A'; c.fillRect(0, 0, 512, 120); c.fillStyle = '#D8583A'; c.beginPath(); c.moveTo(14, 16); c.lineTo(156, 16); c.lineTo(146, 56); c.lineTo(4, 56); c.fill(); c.fillStyle = '#FFB81C'; c.fillRect(0, 112, 512, 8);
-    c.fillStyle = '#FFF4DF'; c.font = "26px Anton, 'Arial Black', sans-serif"; c.fillText('REPLAY', 30, 46); c.font = "900 32px 'Noto Sans TC', sans-serif"; c.fillText(hlSeg()?.title || '', 18, 96);
+    c.fillStyle = '#FFF4DF'; c.font = "26px Anton, 'Arial Black', sans-serif"; c.fillText('REPLAY', 30, 46); c.font = "900 32px 'Noto Sans TC', sans-serif"; c.fillText(uiT(hlSeg()?.title || ''), 18, 96, 480);
     RP.hud.material.map.needsUpdate = true;
   } else if (RP.hud && performance.now() - RP.hudT > 100) {
     RP.hudT = performance.now();
     const c = RP.hudCv.getContext('2d'); c.clearRect(0, 0, 512, 160); c.fillStyle = 'rgba(27,38,56,.82)'; c.fillRect(0, 0, 512, 160); c.fillStyle = '#F2B705'; c.fillRect(0, 0, 6, 160);
-    c.fillStyle = '#F2B705'; c.font = 'bold 30px sans-serif'; c.fillText('球路偵測回放', 22, 42);
+    c.fillStyle = '#F2B705'; c.font = 'bold 30px sans-serif'; c.fillText(uiT('球路偵測回放'), 22, 42);
     const hitsSoFar = A.hits.filter((h) => h.t <= RP.t), lastHit = hitsSoFar[hitsSoFar.length - 1];
     c.fillStyle = '#fff'; c.font = '24px sans-serif';
-    c.fillText(`擊球 ${hitsSoFar.length}　最快 ${KMH(Math.max(0, ...hitsSoFar.map((h) => h.v || 0)))} km/h`, 22, 84);
-    c.fillText(`${lastHit ? '上一球 ' + KMH(lastHit.v || 0) + ' km/h　' : ''}${RP.t.toFixed(1)} 秒`, 22, 120);
+    c.fillText(uiT(`擊球 ${hitsSoFar.length}　最快 ${KMH(Math.max(0, ...hitsSoFar.map((h) => h.v || 0)))} km/h`), 22, 84);
+    c.fillText(uiT(`${lastHit ? '上一球 ' + KMH(lastHit.v || 0) + ' km/h　' : ''}${RP.t.toFixed(1)} 秒`), 22, 120);
     RP.hud.material.map.needsUpdate = true;
   }
   const aspect = renderer.domElement.width / renderer.domElement.height, dist = 1, hh = Math.tan(((camera.fov / 2) * Math.PI) / 180) * dist;

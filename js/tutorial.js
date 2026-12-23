@@ -11,6 +11,7 @@
   ];
   const empty = () => ({ v: 3, done: {}, at: {}, updated: 0 });
   const copy = value => JSON.parse(JSON.stringify(value));
+  const T = s => root.VBI18n ? root.VBI18n.t(s) : s;   // 12-23 日文、英文：句子中間夾著按鍵標籤，整句先翻好再放上畫面（中文原樣）
   const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function create(options = {}) {
@@ -66,6 +67,7 @@
     function showCue(text,ic,ms=2600,ok=false){
       if(!cue)return; clearTimeout(cueTimer);
       cue.className='vb-tut-cue on'+(ok?' ok':'');
+      text=T(text);
       cue.innerHTML=(ic?'<i style="background-image:url(assets/img/touch/fp-'+ic+'.webp)"></i>':'')+'<b>'+escape(text).split('|').join('<br>')+'</b>';
       cueTimer=setTimeout(()=>{cue.className='vb-tut-cue';},ms);
     }
@@ -93,7 +95,7 @@
       if (!coach.chBoard) return '';
       if (!b) return `<div class="pt-board">${head}<p class="pt-bnote">讀取中</p></div>`;
       if (b === 'na') return `<div class="pt-board">${head}<p class="pt-bnote">排行榜還沒開放</p></div>`;
-      const rows = b.rows.slice(0, 10).map((r) => `<li class="${b.me && r.rank === b.me.rank ? 'me' : ''}"><b>${r.rank}</b><span>${escape(r.name || '球友')}</span><em>${r.v}</em></li>`).join('') || '<li class="pt-bempty"><span>還沒有人挑戰</span></li>';
+      const rows = b.rows.slice(0, 10).map((r) => `<li class="${b.me && r.rank === b.me.rank ? 'me' : ''}"><b>${r.rank}</b><span data-raw>${escape(r.name || '球友')}</span><em>${r.v}</em></li>`).join('') || '<li class="pt-bempty"><span>還沒有人挑戰</span></li>';
       const me = b.me && b.me.rank > 10 ? `<li class="me"><b>${b.me.rank}</b><span>你</span><em>${b.me.v}</em></li>` : '';
       return `<div class="pt-board">${head}<ol>${rows}${me}</ol></div>`;
     }
@@ -117,7 +119,7 @@
       const [, goal, unit] = CHG[drill];
       hud.hidden = false; hud.classList.toggle('paused', !!info.paused); hud.classList.toggle('hurry', info.state === 'run' && sec <= 10);
       hud.innerHTML = `<div class="pt-ch-bar"><span class="pt-ch-k">${drills[drill]}<small>${goal}</small></span><b class="pt-ch-t">${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</b><strong class="pt-ch-s">${info.score}<small>${unit}</small></strong></div>`
-        + (info.state === 'run' && info.need ? `<div class="pt-ch-n">再 <b>${info.need}</b> ${unit} +${info.nextAdd} 秒</div>` : '')   /* 12-22 過關加時間：下一關還差幾顆 */
+        + (info.state === 'run' && info.need ? `<div class="pt-ch-n">${T(`再 <b>${info.need}</b> ${unit} +${info.nextAdd} 秒`)}</div>` : '')   /* 12-22 過關加時間：下一關還差幾顆 */
         + (drill === 'atk' && (info.km || info.hh) ? `<div class="pt-ch-x"><span>最快 <b>${info.km}</b> km/h</span><span>最高 <b>${info.hh.toFixed(2)}</b> m</span></div>` : '')
         + (big ? `<div class="pt-ch-big${info.state === 'count' ? ' n' : ''}">${big}</div>` : '')
         + (info.paused || touch() ? '<button type="button" class="pt-ch-quit" data-action="setup">結束挑戰</button>' : '');
@@ -136,7 +138,7 @@
       return '<kbd>' + escape(config?.keyName(config.values.keys[action]) || '未設定') + '</kbd>';
     };
     // 說明文字的重點（秒數、次數、顏色目標、角度…）用黃色粗體；只改標籤外的文字
-    const HL = /(\d+(?:\.\d+)?\s*(?:秒|顆|次|球|公尺|米|°|%|號位?)|[一二三五六]\s*(?:顆|次|個位置|處)|[黃藍紅綠金]色(?:圈|區域|區|線)?|[黃藍紅綠金](?:圈|區域|區|線)|發球線|六米|三米線|甜蜜點|完整轉一圈|落地進區)/g;
+    const HL = /(\d+(?:\.\d+)?\s*(?:秒|顆|次|球|公尺|米|°|%|號位?)|[一二三五六]\s*(?:顆|次|個位置|處)|[黃藍紅綠金]色(?:圈|區域|區|線)?|[黃藍紅綠金](?:圈|區域|區|線)|發球線|六米|三米線|甜蜜點|完整轉一圈|落地進區)|(?:yellow|blue|gold|bright) (?:circles?|zone|bar)|end line|3 m line|[黄青金明]\S?色?い?(?:円|エリア|所)/g;
     function highlight(html) { return String(html).split(/(<[^>]+>)/).map((t, i) => i % 2 ? t : t.replace(HL, '<b class="vb-hl">$1</b>')).join(''); }
     function instruction() {
       if (!section) return '';
@@ -183,9 +185,9 @@
         block: { 1: '起跳後左右拖曳移手，封直線或斜線。' }
       };
       const goal = ['atk','serve'].includes(section.id) && !(section.id==='atk' && step===0) && !(section.id==='serve' && step===0) ? ' 打進對面藍區。' : section.id==='recv' && [1,2].includes(step) ? ' 傳進藍區。' : '';
-      if(section.id==='set')return '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?'（'+(reps+1)+'／'+required()+'）':'')+'</strong>'+routeHow();
-      if (touch() && touchTexts[section.id]?.[step]) return touchTexts[section.id][step] + goal;
-      return (texts[section.id]?.[step] || '') + goal;
+      if(section.id==='set')return '<strong class="vb-tut-route">本球：'+route()[2]+(required()>1?'（'+(reps+1)+'／'+required()+'）':'')+'</strong>'+T(routeHow());
+      if (touch() && touchTexts[section.id]?.[step]) return T(touchTexts[section.id][step]) + (goal && ' ' + T(goal.trim()));
+      return T(texts[section.id]?.[step] || '') + (goal && ' ' + T(goal.trim()));
     }
     function view() {
       return { phase, section: section?.id || null, name: section?.name || '', step, count: section?.count || 0,
@@ -220,7 +222,7 @@
           const [, goal, unit] = CHG[result.k], b = best(result.k);
           paint('result', '<div class="pt-chmain">' + back('setup', '挑戰模式') + ptHead('RESULT', drills[result.k] + '挑戰')
             + `<div class="pt-res"><div class="pt-res-n"><b>${result.score}</b><small>${unit}<br>${goal}</small>${result.record ? '<em>新紀錄</em>' : result.weekRecord ? '<em>本週最佳</em>' : ''}</div>`
-            + `<p class="pt-res-sub"><span>最佳 <b>${b.all}</b></span><span>本週 <b>${b.week}</b></span>${result.rank ? `<span>本週第 <b>${result.rank}</b> 名</span>` : ''}</p>`
+            + `<p class="pt-res-sub"><span>最佳 <b>${b.all}</b></span><span>本週 <b>${b.week}</b></span>${result.rank ? `<span>${T(`本週第 <b>${result.rank}</b> 名`)}</span>` : ''}</p>`
             + (result.k === 'atk' ? `<div class="pt-res-x"><span><small>最快球速</small><b>${result.km || '—'}</b><i>km/h</i>${result.kmRec ? '<em>新紀錄</em>' : ''}<small class="pt-res-pb">最佳 ${b.km || '—'}</small></span><span><small>最高打點</small><b>${result.hh ? result.hh.toFixed(2) : '—'}</b><i>m</i>${result.hhRec ? '<em>新紀錄</em>' : ''}<small class="pt-res-pb">最佳 ${b.hh ? b.hh.toFixed(2) : '—'}</small></span></div>` : '') + '</div>'
             + '<div class="pt-foot"><button type="button" class="pt-go" data-action="beginDrill">再挑戰</button><button type="button" class="pt-link" data-action="setup">換項目</button></div></div>'
             + boardHtml(result.k));
@@ -258,9 +260,9 @@
         ? full && next?.enabled
           ? `<p>這段完成！馬上進入下一段：${next.name}</p><button data-action="next">現在就開始</button> <button data-action="stop">離開教學</button>`
           : `<p>這段完成！${view().allDone ? '恭喜！六段教學全部完成。' : ''}</p>${!full && next?.enabled ? `<button data-start="${next.id}">下一段</button>` : ''} <button data-action="open">回選單</button> <button data-action="stop">自由練習</button>`
-        : `<p>${highlight(instruction())}</p><p role="status">${phase === 'success' ? skipped ? '已略過這步' : '做到了！' + (section?.id === 'block' ? hint : '') : hint}</p>${touch()?'<button data-action="cue">💡 提示</button> ':''}<button data-action="skip">略過這步</button> <button data-action="stop">離開教學</button>`;
+        : `<p>${highlight(instruction())}</p><p role="status">${phase === 'success' ? skipped ? '已略過這步' : '做到了！' + (section?.id === 'block' ? ' ' + T(hint) : '') : T(hint)}</p>${touch()?'<button data-action="cue">💡 提示</button> ':''}<button data-action="skip">略過這步</button> <button data-action="stop">離開教學</button>`;
       const head = full && section ? `新手教學 第 ${sections.indexOf(section) + 1}／${sections.length} 段・` : '';
-      const markup = `<strong>${head}${section?.name || ''} ${step + 1}／${section?.count || 0}</strong>${body}`;
+      const markup = `<strong>${head}${T(section?.name || '')} ${step + 1}／${section?.count || 0}</strong>${body}`;
       panel.dataset.phase = phase;
       if (markup !== lastMarkup) { panel.innerHTML = markup; lastMarkup = markup; }
     }

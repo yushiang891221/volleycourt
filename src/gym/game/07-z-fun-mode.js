@@ -264,12 +264,12 @@ function funBoardDraw(d, now) {
   const COL = ['#FF5A36', '#1EE0B8'];
   d.cols.forEach((t, i) => {   // i＝0 左、1 右
     const cx = i ? 1020 : 260, blink = now - SB.flash[t] < 1500 && Math.floor((now - SB.flash[t]) / 250) % 2 === 1;
-    c.fillStyle = '#FFFFFF'; c.font = FONT(900, 76); let name = d.names[t]; while (c.measureText(name).width > 430 && name.length > 1) name = name.slice(0, -1);
+    c.fillStyle = '#FFFFFF'; c.font = FONT(900, 76); let name = uiT(d.names[t]); while (c.measureText(name).width > 430 && name.length > 1) name = name.slice(0, -1);
     c.fillText(name, cx, 64);
     if (d.srv === t) { c.fillStyle = '#C8FF2E'; c.beginPath(); c.arc(cx - Math.min(430, c.measureText(name).width) / 2 - 46, 64, 24, 0, Math.PI * 2); c.fill(); }   // 發球方：名字旁一顆螢光球
     if (!blink) { const txt = String(d.sc[t]); c.font = FONT(900, 330); const fw = c.measureText(txt).width; if (fw > 400) c.font = FONT(900, Math.floor(330 * 400 / fw)); c.fillStyle = COL[t]; c.fillText(txt, cx, 320); }   // 兩位數縮小一點，不擠到中間
   });
-  c.fillStyle = '#FFD23F'; c.font = FONT(900, 64); c.fillText(d.multi ? `第 ${d.setNo} 局` : `先到 ${d.to} 分`, W / 2, 180);
+  c.fillStyle = '#FFD23F'; c.font = FONT(900, 64); c.fillText(uiT(d.multi ? `第 ${d.setNo} 局` : `先到 ${d.to} 分`), W / 2, 180, 330);
   if (d.multi && d.sets) { c.font = FONT(900, 130); c.fillStyle = '#FFFFFF'; c.fillText(String(d.sets[d.cols[0]]), W / 2 - 72, 320); c.fillText(String(d.sets[d.cols[1]]), W / 2 + 72, 320); c.fillRect(W / 2 - 18, 312, 36, 16); c.font = FONT(900, 52); c.fillStyle = '#9FB4C8'; c.fillText('局數', W / 2, 440); }
   else { c.fillStyle = '#FFFFFF'; c.font = FONT(900, 160); c.fillText(':', W / 2, 300); }
   const D = funBoardDots(c, 8);

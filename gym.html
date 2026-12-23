@@ -4,7 +4,7 @@
 <script>if (!location.search) location.replace("index.html#lobby");</script>
 <script>const entryParams=new URLSearchParams(location.search),entryWatch=entryParams.get('watch')==='1';if(entryParams.get('ranked')==='1'&&!entryWatch)document.documentElement.classList.add('ranked-entry');else if(entryParams.has('room'))document.documentElement.classList.add('room-entry');if(!entryWatch&&(entryParams.get('ranked')==='1'||entryParams.has('room')||entryParams.get('practice')==='1'||entryParams.get('trial')==='1'))document.documentElement.classList.add('ml-entry');/* 12-18 盃賽觀眾：沒有配對名單，用簡單的房間載入畫面 */</script>
 <meta charset="utf-8">
-<script src="js/err-report.js?v=1223"></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
+<script src="js/err-report.js?v=1223"></script><script src="js/i18n.js"></script><!-- 12-10 錯誤紀錄：出錯自動回報到管理平台 -->
 <script>/* 本機調整手機按鍵用（tools/touch-tune.html）：只有 localhost＋?touchsim 才假裝是觸控手機 */if(/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)&&/[?&]touchsim/.test(location.search)){const mm=matchMedia.bind(window),no=()=>{};window.matchMedia=q=>/pointer:[ ]*coarse/.test(q)?{matches:true,media:q,onchange:null,addEventListener:no,removeEventListener:no,addListener:no,removeListener:no}:mm(q);}</script>
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
@@ -1960,6 +1960,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 const $ = (id) => document.getElementById(id);
+// 12-23 日文、英文介面：畫在畫布上的字、每一格要比對的字，自己先翻好（其他的字 js/i18n.js 會自動換）；中文和伺服器原樣
+function uiT(s) { const L = globalThis.VBI18n; return L ? L.t(s) : s; }
 // Page sources, captured before anything changes the DOM, so a save can rebuild the page.
 const SRC = {
   app: $('app').outerHTML,
@@ -4570,7 +4572,7 @@ function arenaBoardDraw(d) {
   c.fillStyle = '#070B16'; c.fillRect(0, 0, 1024, 512); c.textAlign = 'center'; c.textBaseline = 'middle';
   if (!d) { c.fillStyle = ARENA_C.red; c.beginPath(); c.moveTo(150, 120); c.lineTo(944, 120); c.lineTo(874, 392); c.lineTo(80, 392); c.fill(); c.fillStyle = ARENA_C.cream; c.font = 'italic ' + F(900, 150); c.fillText('PLAY ONE', 512, 262, 680); }
   else for (const t of [0, 1]) {
-    const x = t ? 768 : 256; c.fillStyle = t ? ARENA_C.teal : ARENA_C.red; c.fillRect(t ? 516 : 0, 0, 508, 108); c.fillStyle = '#FFFFFF'; c.font = F(900, 62); c.fillText(d.names[t], x, 58, 460);
+    const x = t ? 768 : 256; c.fillStyle = t ? ARENA_C.teal : ARENA_C.red; c.fillRect(t ? 516 : 0, 0, 508, 108); c.fillStyle = '#FFFFFF'; c.font = F(900, 62); c.fillText(uiT(d.names[t]), x, 58, 460);
     c.font = F(900, 300); c.fillStyle = '#FFFFFF'; c.fillText(String(d.sc[t]), x, 300, 440); if (d.sets) { c.fillStyle = ARENA_C.sun; for (let i = 0; i < d.sets[t]; i++) c.fillRect(x - 30 * d.sets[t] + i * 60, 462, 46, 20); }
   }
   tex.needsUpdate = true;
@@ -9797,7 +9799,7 @@ function updateFocus() {
   const btn = $('wk-act'); btn.hidden = !t; if (t) $('wk-act-t').textContent = t;
   const cartButton = $('wk-cart');
   cartButton.hidden = !freeCartMode() || (!draggedCart && (walk.focus?.it?.type !== 'ballcart' || walk.hold));
-  { const t = draggedCart ? '放下球車（G）' : '拖動球車（G）'; if (cartButton.textContent !== t) cartButton.textContent = t; }   /* 12-17 一樣就不重寫 */
+  { const t = draggedCart ? '放下球車（G）' : '拖動球車（G）'; if (cartButton.textContent !== uiT(t)) cartButton.textContent = t; }   /* 12-17 一樣就不重寫 */
   $('wk-cross').classList.toggle('on', !!walk.focus);
 }
 function doInteract(tg) {
@@ -9993,7 +9995,7 @@ function drawScore() {
   c.fillStyle = '#F4F4F2'; c.fillRect(0, 0, 512, 256);
   c.fillStyle = '#B8322B'; c.fillRect(0, 0, 252, 46); c.fillStyle = '#2F5FA8'; c.fillRect(260, 0, 252, 46);
   c.fillStyle = '#fff'; c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText(`主隊  ${sets[0]}`, 126, 24); c.fillText(`${sets[1]}  客隊`, 386, 24);
+  c.fillText(`${uiT('主隊')}  ${sets[0]}`, 126, 24); c.fillText(`${sets[1]}  ${uiT('客隊')}`, 386, 24);
   c.fillStyle = '#1B2638'; c.font = 'bold 170px sans-serif'; c.fillText(String(a), 126, 160); c.fillText(String(b), 386, 160);
   c.fillRect(254, 60, 4, 190);
   scoreTex.needsUpdate = true;
@@ -12608,7 +12610,7 @@ function setTagText(el, text) {   /* 2026-12-06 使用者：名條固定長度�
   const w = c.measureText(text).width * 1.04, room = 132;   /* 名條寬 148 扣左右留白 */
   if (w > room) { s.style.cssText = `display:inline-block;width:${w}px;transform:scaleX(${room / w});transform-origin:left center`; el.style.textOverflow = 'clip'; } else el.style.textOverflow = '';
 }
-function peerTag(p2) { const tag = VM.on && VM.six && VM.role && VM.role[p2.id] ? `${V6_TAG[VM.role[p2.id]]}・${p2.n}` : p2.n; return tag + (ROOM?.snapshot.flow.ready.includes(p2.id) && ROOM.snapshot.flow.phase !== 'playing' ? ' · 準備' : ''); }
+function peerTag(p2) { const tag = VM.on && VM.six && VM.role && VM.role[p2.id] ? `${V6_TAG[VM.role[p2.id]]}・${p2.n}` : p2.n; return tag + (ROOM?.snapshot.flow.ready.includes(p2.id) && ROOM.snapshot.flow.phase !== 'playing' ? uiT(' · 準備') : ''); }
 function peerTagsAll() { for (const p2 of NET.peers.values()) if (p2.tag) setTagText(p2.tag.element, peerTag(p2)); }
 // 12-05 資安：同房玩家送來的顏色、名字不可信——顏色只收 #RRGGBB，名字去掉控制字元、限長度（以前顏色原樣放進名單 innerHTML，可塞程式偷登入憑證）
 function netColor(c) { return typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#3E63DD'; }
@@ -15988,12 +15990,12 @@ function funBoardDraw(d, now) {
   const COL = ['#FF5A36', '#1EE0B8'];
   d.cols.forEach((t, i) => {   // i＝0 左、1 右
     const cx = i ? 1020 : 260, blink = now - SB.flash[t] < 1500 && Math.floor((now - SB.flash[t]) / 250) % 2 === 1;
-    c.fillStyle = '#FFFFFF'; c.font = FONT(900, 76); let name = d.names[t]; while (c.measureText(name).width > 430 && name.length > 1) name = name.slice(0, -1);
+    c.fillStyle = '#FFFFFF'; c.font = FONT(900, 76); let name = uiT(d.names[t]); while (c.measureText(name).width > 430 && name.length > 1) name = name.slice(0, -1);
     c.fillText(name, cx, 64);
     if (d.srv === t) { c.fillStyle = '#C8FF2E'; c.beginPath(); c.arc(cx - Math.min(430, c.measureText(name).width) / 2 - 46, 64, 24, 0, Math.PI * 2); c.fill(); }   // 發球方：名字旁一顆螢光球
     if (!blink) { const txt = String(d.sc[t]); c.font = FONT(900, 330); const fw = c.measureText(txt).width; if (fw > 400) c.font = FONT(900, Math.floor(330 * 400 / fw)); c.fillStyle = COL[t]; c.fillText(txt, cx, 320); }   // 兩位數縮小一點，不擠到中間
   });
-  c.fillStyle = '#FFD23F'; c.font = FONT(900, 64); c.fillText(d.multi ? `第 ${d.setNo} 局` : `先到 ${d.to} 分`, W / 2, 180);
+  c.fillStyle = '#FFD23F'; c.font = FONT(900, 64); c.fillText(uiT(d.multi ? `第 ${d.setNo} 局` : `先到 ${d.to} 分`), W / 2, 180, 330);
   if (d.multi && d.sets) { c.font = FONT(900, 130); c.fillStyle = '#FFFFFF'; c.fillText(String(d.sets[d.cols[0]]), W / 2 - 72, 320); c.fillText(String(d.sets[d.cols[1]]), W / 2 + 72, 320); c.fillRect(W / 2 - 18, 312, 36, 16); c.font = FONT(900, 52); c.fillStyle = '#9FB4C8'; c.fillText('局數', W / 2, 440); }
   else { c.fillStyle = '#FFFFFF'; c.font = FONT(900, 160); c.fillText(':', W / 2, 300); }
   const D = funBoardDots(c, 8);
@@ -17766,16 +17768,16 @@ function updateReplay(dt) {
   if (RP.hud && RP.hl && performance.now() - RP.hudT > 100) {   // 得分精華（下載的影片）：Play One 配色的簡單標籤
     RP.hudT = performance.now();
     const c = RP.hudCv.getContext('2d'); c.clearRect(0, 0, 512, 120); c.fillStyle = '#0B1B3A'; c.fillRect(0, 0, 512, 120); c.fillStyle = '#D8583A'; c.beginPath(); c.moveTo(14, 16); c.lineTo(156, 16); c.lineTo(146, 56); c.lineTo(4, 56); c.fill(); c.fillStyle = '#FFB81C'; c.fillRect(0, 112, 512, 8);
-    c.fillStyle = '#FFF4DF'; c.font = "26px Anton, 'Arial Black', sans-serif"; c.fillText('REPLAY', 30, 46); c.font = "900 32px 'Noto Sans TC', sans-serif"; c.fillText(hlSeg()?.title || '', 18, 96);
+    c.fillStyle = '#FFF4DF'; c.font = "26px Anton, 'Arial Black', sans-serif"; c.fillText('REPLAY', 30, 46); c.font = "900 32px 'Noto Sans TC', sans-serif"; c.fillText(uiT(hlSeg()?.title || ''), 18, 96, 480);
     RP.hud.material.map.needsUpdate = true;
   } else if (RP.hud && performance.now() - RP.hudT > 100) {
     RP.hudT = performance.now();
     const c = RP.hudCv.getContext('2d'); c.clearRect(0, 0, 512, 160); c.fillStyle = 'rgba(27,38,56,.82)'; c.fillRect(0, 0, 512, 160); c.fillStyle = '#F2B705'; c.fillRect(0, 0, 6, 160);
-    c.fillStyle = '#F2B705'; c.font = 'bold 30px sans-serif'; c.fillText('球路偵測回放', 22, 42);
+    c.fillStyle = '#F2B705'; c.font = 'bold 30px sans-serif'; c.fillText(uiT('球路偵測回放'), 22, 42);
     const hitsSoFar = A.hits.filter((h) => h.t <= RP.t), lastHit = hitsSoFar[hitsSoFar.length - 1];
     c.fillStyle = '#fff'; c.font = '24px sans-serif';
-    c.fillText(`擊球 ${hitsSoFar.length}　最快 ${KMH(Math.max(0, ...hitsSoFar.map((h) => h.v || 0)))} km/h`, 22, 84);
-    c.fillText(`${lastHit ? '上一球 ' + KMH(lastHit.v || 0) + ' km/h　' : ''}${RP.t.toFixed(1)} 秒`, 22, 120);
+    c.fillText(uiT(`擊球 ${hitsSoFar.length}　最快 ${KMH(Math.max(0, ...hitsSoFar.map((h) => h.v || 0)))} km/h`), 22, 84);
+    c.fillText(uiT(`${lastHit ? '上一球 ' + KMH(lastHit.v || 0) + ' km/h　' : ''}${RP.t.toFixed(1)} 秒`), 22, 120);
     RP.hud.material.map.needsUpdate = true;
   }
   const aspect = renderer.domElement.width / renderer.domElement.height, dist = 1, hh = Math.tan(((camera.fov / 2) * Math.PI) / 180) * dist;
@@ -18829,17 +18831,17 @@ async function shareCard(info) {
   const skew = (x, y, w, h, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x + 8, y); g.lineTo(x + w + 8, y); g.lineTo(x + w - 8, y + h); g.lineTo(x - 8, y + h); g.closePath(); g.fill(); };
   // 上：PLAY ONE＋勝負比分
   g.textBaseline = 'alphabetic'; g.font = '400 64px Anton'; g.fillStyle = '#FFF4DF'; g.fillText('PLAY', 64, 120); g.fillStyle = '#FFB81C'; g.fillText('ONE', 64 + g.measureText('PLAY ').width, 120);
-  const res = `${info.won ? '勝' : '敗'} ${String(info.score || '').slice(0, 12)}`; g.font = '900 40px "Noto Sans TC"'; const rw = g.measureText(res).width + 44;
+  const res = `${uiT(info.won ? '勝' : '敗')} ${String(info.score || '').slice(0, 12)}`; g.font = '900 40px "Noto Sans TC"'; const rw = g.measureText(res).width + 44;
   skew(1016 - rw, 74, rw, 62, info.won ? '#D8583A' : '#3A4A63'); g.fillStyle = '#FFF4DF'; g.fillText(res, 1016 - rw + 22, 120);
   // 下：名字、項目標籤、大數字、三格
   const [big, unit, sub, row] = D;
   g.font = '900 56px "Noto Sans TC"'; g.fillStyle = '#FFF4DF'; g.fillText(String(info.name || '').slice(0, 10), 64, 1176);
-  g.font = '900 44px "Noto Sans TC"'; const tw = g.measureText(SHARE_TAG[c]).width + 52; skew(64, 1204, tw, 68, '#FFB81C'); g.fillStyle = '#0B1B3A'; g.fillText(SHARE_TAG[c], 90, 1254);
+  g.font = '900 44px "Noto Sans TC"'; const tw = g.measureText(uiT(SHARE_TAG[c])).width + 52; skew(64, 1204, tw, 68, '#FFB81C'); g.fillStyle = '#0B1B3A'; g.fillText(uiT(SHARE_TAG[c]), 90, 1254);
   g.font = '400 300px Anton'; const bw = g.measureText(big).width; g.lineWidth = 12; g.strokeStyle = '#0B1B3A'; g.lineJoin = 'round'; g.strokeText(big, 58, 1556); g.fillStyle = '#FFB81C'; g.fillText(big, 58, 1556);
   if (unit) { g.font = '900 60px "Noto Sans TC"'; g.fillStyle = '#FFF4DF'; g.fillText(unit, 58 + bw + 18, 1556); }
-  g.font = '500 40px "Noto Sans TC"'; g.fillStyle = 'rgba(255,244,223,.9)'; g.fillText(sub, 64, 1610);
+  g.font = '500 40px "Noto Sans TC"'; g.fillStyle = 'rgba(255,244,223,.9)'; g.fillText(uiT(sub), 64, 1610);
   g.fillStyle = 'rgba(255,244,223,.25)'; g.fillRect(64, 1648, 952, 3);
-  let x = 64; for (const [v, l] of row) { g.font = '400 96px Anton'; g.fillStyle = '#FFF4DF'; g.fillText(v, x, 1770); const w1 = g.measureText(v).width; g.font = '500 34px "Noto Sans TC"'; g.fillStyle = 'rgba(255,244,223,.85)'; g.fillText(l, x, 1816); x += Math.max(w1, g.measureText(l).width) + 56; }
+  let x = 64; for (const [v, zh] of row) { const l = uiT(zh); g.font = '400 96px Anton'; g.fillStyle = '#FFF4DF'; g.fillText(v, x, 1770); const w1 = g.measureText(v).width; g.font = '500 34px "Noto Sans TC"'; g.fillStyle = 'rgba(255,244,223,.85)'; g.fillText(l, x, 1816); x += Math.max(w1, g.measureText(l).width) + 56; }
   g.font = '400 40px Anton'; g.fillStyle = '#1E9489'; g.textAlign = 'right'; g.fillText('PLAYONE.FYI', 1016, 1876); g.textAlign = 'left';
   return cv;
   });
@@ -19560,7 +19562,7 @@ function staTick(dt) {
   }
   if (STA.lock && STA.v >= 0.25) STA.lock = false;
   if (!el) return;
-  const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==st)staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
+  const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==uiT(st))staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
   el.hidden = false; el.style.setProperty('--v', STA.v.toFixed(3)); const k = STA.lock ? 'lock' : STA.v < 0.3 ? 'low' : ''; if (el.dataset.k !== k) el.dataset.k = k;
 }
 const VB = { assist: true, assistM: 5, rcv: null, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };   /* 12-16 晚使用者「固定都70%就好」：80→70 */   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
@@ -20508,7 +20510,7 @@ function vbChgHud(rel = false) {
   const sup = !walk.jserve && c.kind === 'jump' ? ROLE_SUPER[vbMyRole()] : null, sp = el.querySelector('.sp');   // 紫色區：扣球才有，發球沒有
   sp.hidden = !sup; if (sup) { sp.style.bottom = ((sup.lo / CHG.max) * 100).toFixed(1) + '%'; sp.style.height = (((sup.hi - sup.lo) / CHG.max) * 100).toFixed(1) + '%'; }
   const v = Math.min(CHG.max, c.t / CHG.full); const z = el.dataset.z = vbChargeOf(v, sup).zone, ok = $('wk-chg-ok');
-  const big = !!sup && z !== 'sweet', word = big ? '重砲' : '完美'; if (ok.textContent !== word) ok.textContent = word; ok.classList.toggle('sup', big);   // 大砲、舉對：金色裡面還有一格更窄的紫色
+  const big = !!sup && z !== 'sweet', word = big ? '重砲' : '完美'; if (ok.textContent !== uiT(word)) ok.textContent = word; ok.classList.toggle('sup', big);   // 大砲、舉對：金色裡面還有一格更窄的紫色
   $('wk-chg-f').style.height = ((v / CHG.max) * 100).toFixed(1) + '%';
 }
 // 蓄力條放在拉弓那隻手旁邊：第三人稱＝自己人物的拉弓手肘；第一人稱＝畫面上的右手（拉到畫面外時放右下）
@@ -22072,7 +22074,7 @@ function vbCue() {
   const kc = vbKeyCue(cue, touch), el = $('vb-cue');
   if (cue && kc && cue[0] !== 'ready') cue[1] = cue[1].replace(/（.*?）/, '');   // 右邊已經有大按鍵提示，中間只留「跳！」這種時機字
   if (cue && !touch) cue[1] = cue[1].replaceAll('空白鍵', VBSettings.keyName(VBSettings.values.keys[' '])).replaceAll('（B）', '（' + VBSettings.keyName(VBSettings.values.keys.b) + '）');
-  if (!cue) { el.hidden = true; } else { el.hidden = false; el.dataset.k = cue[0]; if (el.textContent !== cue[1]) el.textContent = cue[1]; }
+  if (!cue) { el.hidden = true; } else { el.hidden = false; el.dataset.k = cue[0]; if (el.textContent !== uiT(cue[1])) el.textContent = cue[1]; }
   if (VB.ringSet) VB.ringSet.material.color.set(cue && cue[0] === 'jump' ? '#30A46C' : '#F2B705');
 }
 // ---- WEB-010 比賽紀錄：開房比賽（練習不算）結束時，每個真人把自己的結果記進帳號
@@ -24086,10 +24088,11 @@ function vbBlockFx(pos, type, mine = false) {
 }
 // 場上的字，跟跳字（vbPop、SPK_POP_CSS）同一種樣子：黃色粗字、往右斜、黑影，沒有底框（12-17 使用者看攔網字框「改成跟跳字同一種樣子」）
 function vbPopSprite(text, scale = 1) {
+  text = uiT(text);
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const c = cv.getContext('2d');
   c.setTransform(1, 0, -0.21, 1, 13, 0);   // skewX(-12deg)
   c.font = '900 76px Anton, "Noto Sans TC", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowOffsetY = 4; c.shadowBlur = 6; c.fillStyle = '#FFCF3A'; c.fillText(text, 256, 66);
+  c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowOffsetY = 4; c.shadowBlur = 6; c.fillStyle = '#FFCF3A'; c.fillText(text, 256, 66, 480);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true }));
   sp.scale.set(1.6 * scale, 0.4 * scale, 1); sp.renderOrder = 20; return sp;
 }
@@ -25009,7 +25012,7 @@ function vmHud() {
   const tk = VM.phase === 'rally' && tc ? tc[0] + '|' + tc[1] : '';
   if (tk !== VM.tnK) { VM.tnK = tk; if (tk) vmTouchNum(tc[1]); }
   /* 12-17 使用者：「左邊改叫橘隊 右邊改叫白隊」「不要顯示甚麼玩家 你們 +AI」「不用寫6對6」→ 計分板只寫隊色（球衣 teamKit：0 橘、1 藍白） */
-  if ($('vm-a').textContent !== '橘隊') $('vm-a').textContent = '橘隊'; if ($('vm-b').textContent !== '白隊') $('vm-b').textContent = '白隊';
+  if ($('vm-a').textContent !== uiT('橘隊')) $('vm-a').textContent = '橘隊'; if ($('vm-b').textContent !== uiT('白隊')) $('vm-b').textContent = '白隊';
 }
 // 局數燈：幾局制就幾個圈，那隊贏一局亮一顆黃燈（12-17 使用者「只有1局就一個空白圈 贏了就填滿亮黃燈 輸的就空著 如果有三局就三個圈」）
 function vmSetLights() {
@@ -25618,7 +25621,7 @@ const TUT_COACH = {
       d.atkMark = { g, cv, sp };
     }
     const { g, cv, sp } = d.atkMark, c = cv.getContext('2d');
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 512, 128); c.setTransform(1, 0, -0.21, 1, 13, 0);   // 斜體（跟其他跳字同一種）
+    text = uiT(text); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 512, 128); c.setTransform(1, 0, -0.21, 1, 13, 0);   // 斜體（跟其他跳字同一種）
     let f = 76; c.font = `900 ${f}px "Noto Sans TC", sans-serif`; const w = c.measureText(text).width; if (w > 470) { f = Math.floor(f * 470 / w); c.font = `900 ${f}px "Noto Sans TC", sans-serif`; }
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(16,23,35,.85)'; c.shadowOffsetX = 4; c.shadowOffsetY = 4; c.shadowBlur = 0;
     c.fillStyle = '#FFB81C'; c.fillText(text, 256, 66); sp.material.map.needsUpdate = true;
@@ -27244,7 +27247,7 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   const gbtnStep = (on) => {
     // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）
     const show = on && VBSettings.values.gyroLook !== false && !document.body.classList.contains('touch-more') && (GYRO.perm === 'ask' || (GYRO.perm === 'no' && !GYRO.noHide)) && !gyroLive();
-    if (gbtn.hidden !== !show) gbtn.hidden = !show; if (show) { const t = GYRO.perm === 'no' ? '陀螺儀被拒絕：關掉 App 重開再按允許' : '📱 開啟陀螺儀'; if (gbtn.textContent !== t) gbtn.textContent = t; }   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
+    if (gbtn.hidden !== !show) gbtn.hidden = !show; if (show) { const t = GYRO.perm === 'no' ? '陀螺儀被拒絕：關掉 App 重開再按允許' : '📱 開啟陀螺儀'; if (gbtn.textContent !== uiT(t)) gbtn.textContent = t; }   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
   };
   addEventListener('pointerdown', () => { GYRO.tap = performance.now(); }, true);
   addEventListener('devicemotion', (e) => {

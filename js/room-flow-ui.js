@@ -120,12 +120,12 @@
           }
           for(let k=0;k<n;k++){
             const b=document.createElement('button');b.type='button';b.dataset.slot=team*n+k;
-            const role=['S','OH','MB','OP','OH','MB'][k], label={S:'舉球',OH:'主攻',MB:'副攻',OP:'舉對'}[role];
+            const setter=window.VBI18n&&VBI18n.lang!=='zh'?'舉球員':'舉球', role=['S','OH','MB','OP','OH','MB'][k], label={S:setter,OH:'主攻',MB:'副攻',OP:'舉對'}[role];
             const [depth,left]=n===6?[[6.8,-3],[2.2,-3],[2.2,0],[2.2,3],[6.8,3],[7.4,0]][k]:n===2?[4.5,k===0?2.2:-2.2]:CourtFormations.home(n,k);
             const [x,y]=pos(depth,left);b.style.left=x+'%';b.style.top=y+'%';
             b.className='pick-slot'+(n===6&&(rotation?k===2:role==='S')?' setter':'');
             b.innerHTML='<span class="pick-avatar"></span><span class="pick-role"></span><span class="pick-person"></span>';
-            b.querySelector('.pick-role').textContent=n===6?(rotation?['後排右','前排右','舉球','前排左','後排左','後排中'][k]:label):zones?zones[k].name:'';
+            b.querySelector('.pick-role').textContent=n===6?(rotation?['後排右','前排右',setter,'前排左','後排左','後排中'][k]:label):zones?zones[k].name:'';
             half.append(b);
           }
         }

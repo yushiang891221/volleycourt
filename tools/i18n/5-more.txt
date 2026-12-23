@@ -1,0 +1,168 @@
+# 組合起來才成句的、零星的
+拿著球：到發球區按左鍵發球 | Go behind the end line and left click to serve | エンドラインの後ろで左クリックしてサーブ
+背對陪練 | back to your partner | 相手に背を向けている
+沒有面向陪練 | not facing your partner | 相手を向いていない
+背對 4 號位 | back to the left side | レフトに背を向けている
+沒有面向 4 號位 | not facing the left side | レフトを向いていない
+背對舉球區 | back to the setter | セッターに背を向けている
+沒有面向舉球區 | not facing the setter | セッターを向いていない
+6v6 跟人／A 快 | A quick / follow the hitter | Aクイック／合わせ
+三米線 | 3 m line | アタックライン
+平快球 | Fast | 平行
+一般球 | Normal | 普通
+離網太遠舉不了快攻，改 | Too far for a quick:  | クイックは無理なので 
+基本 {}（{}，含比分 +{n}） × 表現 {} → {} | Base {0} ({1*}, margin +{2}) × play {3} → {4} | 基本 {0}（{1*}、点差 +{2}） × 活躍 {3} → {4}
+基本 {}（{}，含比分 +{n}） → {} | Base {0} ({1*}, margin +{2}) → {3} | 基本 {0}（{1*}、点差 +{2}） → {3}
+基本 {}（{}） × 表現 {} → {} | Base {0} ({1*}) × play {2} → {3} | 基本 {0}（{1*}） × 活躍 {2} → {3}
+基本 {}（{}） → {} | Base {0} ({1*}) → {2} | 基本 {0}（{1*}） → {2}
+・等待所有球員進場… |  · Waiting for players… | ・全員の入場待ち…
+等待所有球員進場… | Waiting for players… | 全員の入場待ち…
+已到 {n}/{n} | {0}/{1} here | {0}/{1}人到着
+你這半場： | Your side:  | 自コート：
+對面半場： | Other side:  | 相手コート：
+你、{} | You, {0} | あなた、{0}
+要跟朋友打：先開「多人連線」、進同一個房間，隊友站你這半場、對手站對面半場，再按一次這個按鈕 | To play with friends, join the same room. Teammates stand on your side, opponents on the other. Then press this again | 友だちと遊ぶには同じルームに入り、味方は自コート、相手は反対側に立ってからもう一度押してください
+要跟朋友打：先開「多人連線」進同一個房間，再按一次這個按鈕就能幫每個人選隊伍和位置 | To play with friends, join the same room, then press this again to pick teams and positions | 友だちと遊ぶには同じルームに入り、もう一度押すとチームとポジションを選べます
+你的位置（每隊：1 舉球、1 舉對、2 主攻、2 中間手） | Your position (1 setter, 1 opposite, 2 outsides, 2 middles) | ポジション（セッター1、オポジット1、アウトサイド2、ミドル2）
+2 對 2 開始 | 2v2 started | 2対2 開始
+6 對 6 開始 | 6v6 started | 6対6 開始
+6 對 6 開始！三戰兩勝 | 6v6 start! Best of 3 | 6対6 開始！2セット先取
+6 對 6 開始！五戰三勝 | 6v6 start! Best of 5 | 6対6 開始！3セット先取
+6 對 6 開始！每局 {n} 分 | 6v6 start! {0} points | 6対6 開始！{0}点制
+每局 {n} 分 | {0} points per set | {0}点制
+你是{} | You are {0*} | あなたは{0*}
+你是{}（{n} 號位，{}） | You are {0*} (zone {1}, {2*}) | あなたは{0*}（ゾーン{1}・{2*}）
+位置重複，改成：{} | Position taken, changed to {0*} | ポジション重複のため {0*} に変更
+決勝局，先到 {n} 分 | deciding set, first to {0} | 最終セット・{0}点先取
+6 對 6 專職：做自己位置專長的動作少耗（舉球：舉球、二次球；大砲：扣、起跳、接球、撲救；舉對：扣、起跳、攔網；攔中：攔網、起跳、扣） | 6v6 roles: moves that fit your position cost less | 6対6の役割：自分のポジションの動きは消費が少なめ
+存在這台電腦；連線比賽時大家照開局的人的設定。AI 也照這套扣。 | Saved on this computer. Online matches use the host's settings, AI too. | このPCに保存。オンラインではホストの設定に従います（AIも同じ）。
+籃框 | Basket | かご
+AI・{n}號位 | AI · Zone {0} | AI・ゾーン{0}
+房主 | Host | ホスト
+· 房主：{} | · Host: {0} | ・ホスト：{0}
+· 確認房主中… | · Checking host… | ・ホストを確認中…
+房間 {} · 你是房主 | Room {0} · You are the host | ルーム {0}・あなたがホスト
+房間 {} · 房主：{} | Room {0} · Host: {1} | ルーム {0}・ホスト：{1}
+房間 {} · 確認房主中… | Room {0} · Checking host… | ルーム {0}・ホストを確認中…
+{}（你） | {0} (you) | {0}（あなた）
+等球員進場 {}/{}・最晚 {}:{} 開打 | Waiting for players {0}/{1} · Starts by {2}:{3} | 選手の入場待ち {0}/{1}・遅くとも {2}:{3} に開始
+・最晚 {} 開打 |  · Starts by {0} | ・遅くとも {0} に開始
+🙋 陪練舉球 | Setting partner | トス役
+🤝 陪練對碰 | Pepper partner | 対人パス
+收工 | Finish | 終わる
+他站在網前，你把球拋給他（F）或接到網前（V），他舉給你攻擊 | They stand at the net. Toss (F) or pass (V) to them and they set you | ネット前に立ちます。F（投げる）かV（レシーブ）で渡すとトスしてくれます
+兩個人對碰：你拋給他、他墊給你；你舉給他他就打你、你扣他他就接起來給你 | Pepper: toss, bump, set and hit back and forth | 対人：パス、トス、スパイクを2人で続けます
+2 對 2 沙排：你＋隊友（真人或 AI）對兩個人 | 2v2 beach: you and a teammate against two | ビーチ2対2：あなた＋味方 対 2人
+6 對 6 室內：選位置、照輪轉表輪轉、正式規則 | 6v6 indoor: pick a position, rotate, full rules | 室内6対6：ポジションを選び、正式ルールでローテーション
+開／關冷氣 | AC on / off | エアコンのオン・オフ
+冷氣關掉了 | AC off | エアコンを消しました
+冷氣開了：設定 26°C | AC on: 26°C | エアコンON：26°C
+看智慧球場即時畫面（可拍照） | See the court camera (you can take photos) | コートカメラを見る（写真も撮れます）
+智慧球場攝影機 | Court camera | コートカメラ
+丟垃圾（點哪一格丟哪一類） | Throw away trash (pick a bin) | ごみを捨てる（分別を選ぶ）
+沖水 | Flush | 流す
+開熱水 | Hot water | お湯を出す
+排球 | Volleyball | バレーボール
+門 | Door | ドア
+主入口 | Main door | 入口
+放下球車（G） | Let go of the cart (G) | カートを離す（G）
+拖動球車（G） | Pull the ball cart (G) | ボールカートを動かす（G）
+電視打開了：正在轉播比賽（示意） | TV on: a match is playing | テレビON：試合を中継中
+戰術板上畫著 5-1 輪轉的站位（示意） | The board shows a 5-1 rotation | 作戦ボードに5-1の並びが描いてある
+嘩啦——沖好了 | Whoosh! Done | ジャー……流しました
+熱水來了（示意）：洗完記得把地板刮乾 | Hot water is on. Dry the floor when you finish | お湯が出ました。終わったら床の水を切ろう
+從 {} 號櫃拿回包包了 | You took your bag from locker {0} | ロッカー{0}からかばんを取りました
+包包放進 {} 號櫃，門鎖上了 | Bag stored in locker {0} | ロッカー{0}にかばんを入れました
+拿回第 {} 格的包包 | You took your bag from shelf {0} | 棚{0}からかばんを取りました
+包包放進第 {} 格了（再按一次拿回來） | Bag stored on shelf {0} (press again to take it) | 棚{0}にかばんを置きました（もう一度で取る）
+這局 {}:{} 結束！局數 主隊 {} : {} 客隊 | Set over {0}:{1}! Sets: Home {2} : {3} Away | セット終了 {0}:{1}！セット：ホーム {2} : {3} アウェイ
+翻了一頁：主隊 {} : {} 客隊 | Flipped: Home {0} : {1} Away | めくった：ホーム {0} : {1} アウェイ
+主隊得分 主隊 {} : {} 客隊 | Home scores. Home {0} : {1} Away | ホームの得点 ホーム {0} : {1} アウェイ
+客隊得分 主隊 {} : {} 客隊 | Away scores. Home {0} : {1} Away | アウェイの得点 ホーム {0} : {1} アウェイ
+喀嚓！照片存下來了 | Click! Photo saved | カシャ！写真を保存しました
+{}，球掉了！這次連續 {} 下{}。走過去空手按左鍵拿球 | {0*}. You dropped it! {1} in a row{2*}. Left click to pick it up | {0*}。落とした！連続{1}回{2*}。左クリックで拾おう
+沒接到（球回到額頭前再按） | Missed (press when it is back at your forehead) | 取れず（おでこの前に戻ってから押そう）
+沒接到（墊球要在球掉到前臂時按 V） | Missed (press V as it meets your forearms) | 取れず（腕に当たる瞬間にV）
+一般垃圾 | Trash | 燃えるごみ
+紙類 | Paper | 紙
+瓶罐 | Bottles and cans | びん・缶
+丟進「{}」了{} | In the "{0*}" bin{1*} | 「{0*}」に捨てた{1*}
+瓶罐要先倒乾淨 | empty them first | 中身を空にしてから
+手打平往上舉 | Set it straight up | 真上にトス
+往上墊高 | Bump it high | 高く上げよう
+還沒有錄影：先按「● 錄影」，打完球再按停止 | Nothing recorded yet. Press Record first | まだ録画がありません。先に「録画」を押そう
+先打開一支智慧球場攝影機 | Open a court camera first | 先にコートカメラを開こう
+開始錄影（最多 3 分鐘）：去打球吧，打完按「■ 停止」 | Recording (up to 3 min). Go play, then press Stop | 録画開始（最大3分）。プレーして「停止」を押そう
+開始錄球路（最多 3 分鐘）：打完按「■ 停止」，再按「▶ 回放」 | Recording ball paths (up to 3 min). Press Stop, then Replay | 軌道を記録中（最大3分）。「停止」のあと「リプレイ」
+七天任務第 {n} 天 | 7-day missions, day {0} | 7日間ミッション {0}日目
+邀請好友完成新手教學 | Invite a friend who finishes the tutorial | 招待した友だちがチュートリアルを修了
+真人對戰 | vs players | 対人戦
+{} 冠軍 | {0} Champion | {0} 優勝
+{}拿到冠軍 | Won {0} | {0} で優勝
+要登入才能使用球隊 | Sign in to use teams | チームにはログインが必要です
+邀請{} | Invite {0} | {0} を招待
+隊員 | Member | メンバー
+請先登入。 | Please sign in first. | 先にログインしてください。
+畫質：高 | Quality: high | 画質：高
+畫質：省電 | Quality: battery saver | 画質：省電力
+先到 7 分 | First to 7 | 7点先取
+幫「{}」報名（免報名費） | Enter "{0}" (free) | 「{0}」で申し込む（無料）
+橘隊喊暫停 | Orange calls a timeout | オレンジがタイムアウト
+白隊喊暫停 | White calls a timeout | ホワイトがタイムアウト
+你是舉球 | You are Setter | あなたはセッター
+你是舉球（{n} 號位，{}） | You are Setter (zone {0}, {1*}) | あなたはセッター（ゾーン{0}・{1*}）
+位置重複，改成：舉球 | Position taken, changed to Setter | ポジション重複のためセッターに変更
+腳還在跑 | still running | 足が止まっていない
+沒站穩 | not steady | 踏ん張れていない
+評分 {} | Rating {0} | 評価 {0}
+已經有人報名，不能改 | Someone has entered, so this is locked | 参加者がいるため変更できません
+已經有球隊報名，不能改 | A team has entered, so this is locked | 参加チームがあるため変更できません
+{n} 金幣 | {0} coins | {0}コイン
+付 {n} 金幣 | pay {0} coins | {0}コイン
+輪到 你 發球：拿著球按滑鼠左鍵 | Your serve: left click with the ball | あなたのサーブ：ボールを持って左クリック
+對手{}離開比賽（棄權） | Opponent {0} left (forfeit) | 相手の{0}が退出（棄権）
+隊友{}離開比賽（棄權） | Teammate {0} left (forfeit) | 味方の{0}が退出（棄権）
+比分 | Score | スコア
+退報名費 | entry fee returned | 参加費は返金
+2 對 2 開始！ | 2v2 start! | 2対2 開始！
+你是觀眾 | You are watching | 観戦中です
+# 裁判大字會把「：」「・」後面截掉，要有截短的
+輪到 {} | {0} to serve | {0} のサーブ
+打穿攔網 | Through the block | ブロックを突き抜けた
+落點沒進藍圈 | Missed the blue circle | 青い円に入らず
+連線中斷 | Connection lost | 接続が切れました
+比賽連線斷了 | Match connection lost | 試合の接続が切れました
+伺服器出錯 | Server error | サーバーエラー
+伺服器裁判出錯 | Server error | サーバーエラー
+這場取消 | Match cancelled | 試合は中止
+{}回來了 | {0} is back | {0}が戻りました
+局數 {n}：{n}（{}） | {0}–{1} ({2}) | {0}－{1}（{2}）
+攻擊 {n} | Attack {0} | 攻撃 {0}
+發球 {n} | Serve {0} | サーブ {0}
+舉球 {n} | Set {0} | トス {0}
+漏接 {n} | Missed {0} | 取りこぼし {0}
+犯規 {n} | Fouls {0} | 反則 {0}
+得分貢獻 {} | Scoring {0} | 得点貢献 {0}
+效率 {} | Efficiency {0} | 効率 {0}
+參與度 {} | Involvement {0} | 参加度 {0}
+位置表現 {} | Role {0} | ポジション {0}
+比賽結果 {} | Result {0} | 結果 {0}
+參賽隊伍 | Teams | 参加チーム
+還有 {n} 天 {n} 小時開賽 | Starts in {0} d {1} h | あと{0}日{1}時間で開始
+還有 {n} 天開賽 | Starts in {0} days | あと{0}日で開始
+還有 {n} 小時 {n} 分開賽 | Starts in {0} h {1} min | あと{0}時間{1}分で開始
+還有 {n} 小時開賽 | Starts in {0} h | あと{0}時間で開始
+還有 {n} 分鐘開賽 | Starts in {0} min | あと{0}分で開始
+報名費 {n} 金幣 | Entry fee: {0} coins | 参加費 {0}コイン
+球隊報名費 {n} 金幣 | Team fee: {0} coins | チーム参加費 {0}コイン
+項目總進度 | Progress | 進み具合
+階梯式成就進度（點右邊切換項目） | Steps (pick another on the right) | 段階（右で切替）
+階梯式成就進度（點上面切換項目） | Steps (pick another above) | 段階（上で切替）
+已達成 {n} / {n} | Done {0} / {1} | 達成 {0} / {1}
+✓ 已達成 | Done | 達成
+尚未達成 | Not yet | 未達成
+{n} / {n} 已完成 | {0} / {1} done | {0} / {1} 達成
+Lv{n}・總成就點數 {n} PT・已解鎖 {n} / {n} | Lv{0} · {1} achievement points · {2} / {3} unlocked | Lv{0}・実績ポイント {1} PT・解除 {2} / {3}
+成就點數 | Achievement points | 実績ポイント
+對面跳起來，按 | When they jump, press | 相手が跳んだら
+對面跳起來，按亮的鍵 攔網 | When they jump, press the lit button to block | 相手が跳んだら、光るボタンでブロック

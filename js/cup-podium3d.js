@@ -53,7 +53,7 @@ function plateTex(p, t, tn) {   // t＜0：還沒頒到（一隊一隊頒）→ 
     g.textAlign = 'center'; g.fillStyle = METAL[p][0];
     g.font = `900 150px ${FONT}`; g.fillText(String(p), w / 2, 180);
     g.fillStyle = '#FFF4DF'; g.font = `900 52px ${FONT}`; const nm = typeof tn === 'string' && tn.trim() ? tn.trim().slice(0, 12) : `${L(t)} 隊`; if (nm.length > 7) g.font = `900 ${Math.max(30, Math.round(52 * 7 / nm.length))}px ${FONT}`;   /* 長隊名字縮小 */
-    g.fillText(t < 0 ? PLACE[p] : `${PLACE[p]}・${nm}`, w / 2, 258);
+    const place = globalThis.VBI18n?.t(PLACE[p]) || PLACE[p]; g.fillText(t < 0 ? place : `${place}・${nm}`, w / 2, 258, w - 40);
   });
 }
 // 圓角方塊（台子）：用擠出的圓角長方形，邊緣有倒角會反光

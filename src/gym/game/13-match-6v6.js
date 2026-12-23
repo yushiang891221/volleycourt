@@ -679,7 +679,7 @@ function vmHud() {
   const tk = VM.phase === 'rally' && tc ? tc[0] + '|' + tc[1] : '';
   if (tk !== VM.tnK) { VM.tnK = tk; if (tk) vmTouchNum(tc[1]); }
   /* 12-17 使用者：「左邊改叫橘隊 右邊改叫白隊」「不要顯示甚麼玩家 你們 +AI」「不用寫6對6」→ 計分板只寫隊色（球衣 teamKit：0 橘、1 藍白） */
-  if ($('vm-a').textContent !== '橘隊') $('vm-a').textContent = '橘隊'; if ($('vm-b').textContent !== '白隊') $('vm-b').textContent = '白隊';
+  if ($('vm-a').textContent !== uiT('橘隊')) $('vm-a').textContent = '橘隊'; if ($('vm-b').textContent !== uiT('白隊')) $('vm-b').textContent = '白隊';
 }
 // 局數燈：幾局制就幾個圈，那隊贏一局亮一顆黃燈（12-17 使用者「只有1局就一個空白圈 贏了就填滿亮黃燈 輸的就空著 如果有三局就三個圈」）
 function vmSetLights() {
@@ -1288,7 +1288,7 @@ const TUT_COACH = {
       d.atkMark = { g, cv, sp };
     }
     const { g, cv, sp } = d.atkMark, c = cv.getContext('2d');
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 512, 128); c.setTransform(1, 0, -0.21, 1, 13, 0);   // 斜體（跟其他跳字同一種）
+    text = uiT(text); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 512, 128); c.setTransform(1, 0, -0.21, 1, 13, 0);   // 斜體（跟其他跳字同一種）
     let f = 76; c.font = `900 ${f}px "Noto Sans TC", sans-serif`; const w = c.measureText(text).width; if (w > 470) { f = Math.floor(f * 470 / w); c.font = `900 ${f}px "Noto Sans TC", sans-serif`; }
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = 'rgba(16,23,35,.85)'; c.shadowOffsetX = 4; c.shadowOffsetY = 4; c.shadowBlur = 0;
     c.fillStyle = '#FFB81C'; c.fillText(text, 256, 66); sp.material.map.needsUpdate = true;

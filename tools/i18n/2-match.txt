@@ -1,0 +1,852 @@
+# 第二批：比賽中的畫面、載入、選位、房間、比賽頁設定（使用者 12-23「公告 裝備 球隊 先不用 其他要」）
+# 位置、球路：日文用球場上真的會喊的說法（レフト、ライト、センター、Aクイック），不直翻號碼
+## 位置、隊伍、球路
+4 號位 | Left (4) | レフト
+2 號位 | Right (2) | ライト
+3 號位 | Middle (3) | センター
+{n} 號位 | Zone {0} | ゾーン{0}
+{n} 號位・{} | Zone {0} · {1*} | ゾーン{0}・{1*}
+後排 6 號位 | Back middle | バックセンター
+後排 1 號位 | Back right | バックライト
+後排 5 號位 | Back left | バックレフト
+後排中間 | Back middle | バックセンター
+後排中間（6 號位） | Back middle | バックセンター
+快攻 | Quick | クイック
+快球 | Quick | クイック
+高球 | High | オープン
+平球 | Fast | 平行
+4 號位 高球 | Left, high | レフト オープン
+4 號位 平球 | Left, fast | レフト 平行
+3 號位 高球 | Middle, high | センター オープン
+2 號位 高球 | Right, high | ライト オープン
+2 號位 平球 | Right, fast | ライト 平行
+後排中間 高球 | Back middle, high | バックセンター
+後排 1 號位 高球 | Back right, high | バックライト
+後排 5 號位 高球 | Back left, high | バックレフト
+高的長攻 | High outside | オープン
+平的長攻 | Fast outside | 平行
+高的 3 號位 | High middle | センターオープン
+高的背 | High back | バックオープン
+平的背 | Fast back | バック平行
+前排 | Front | 前衛
+後排 | Back | 後衛
+全場 | Full court | コート全体
+中 | Mid | 中
+前 | front | 前
+後 | back | 後ろ
+舉對 | Opposite | オポジット
+大砲 | Outside | アウトサイド
+中間手 | Middle | ミドル
+主攻 | Outside | アウトサイド
+副攻 | Middle | ミドル
+後排右 | Back right | バックライト
+前排右 | Front right | フロントライト
+前排左 | Front left | フロントレフト
+後排左 | Back left | バックレフト
+後排中 | Back middle | バックセンター
+橘隊 | Orange | オレンジ
+白隊 | White | ホワイト
+我方 | Us | 自チーム
+對方 | Them | 相手
+我們 | Us | 自チーム
+主隊 | Home | ホーム
+客隊 | Away | アウェイ
+AI 隊 | AI team | AIチーム
+左隊 | Left team | 左チーム
+右隊 | Right team | 右チーム
+（電腦） |  (AI) | （AI）
+{}（電腦） | {0} (AI) | {0}（AI）
+電腦球員 | AI player | AI選手
+陪練 | Partner | 練習相手
+教練 | Coach | コーチ
+觀眾 | Audience | 観客
+## 載入畫面
+點一下關閉 | Tap to close | タップで閉じる
+⚠ 遊戲出錯（請截圖回報） | Something went wrong (please send us a screenshot) | エラーが発生しました（スクリーンショットを送ってください）
+讀取配對資料 | Loading match data | マッチ情報を読み込み中
+載入配對名單 | Loading players | メンバーを読み込み中
+載入遊戲程式 | Loading game | ゲームを読み込み中
+0% · 載入遊戲程式 | 0% · Loading game | 0%・ゲームを読み込み中
+準備 3D 球館 | Preparing the arena | 会場を準備中
+準備球館 | Preparing the arena | 会場を準備中
+等待隊伍進場 | Waiting for players | 選手の入場待ち
+準備完成 | Ready | 準備完了
+球隊已到場 | Teams are here | チーム到着
+場地載入完成 | Arena loaded | 会場の準備完了
+場地已就緒，準備進場 | Arena ready, entering | 会場OK。まもなく入場
+進入球館中… | Entering the arena… | 会場に入っています…
+球館載入失敗，請重新整理或回大廳重試 | Could not load the arena. Refresh, or go back to the lobby | 会場を読み込めませんでした。更新するか、ロビーに戻ってください
+進場失敗： | Could not enter:  | 入場できませんでした：
+進場失敗：{} | Could not enter: {0*} | 入場できませんでした：{0*}
+3D 畫面開不起來：請把瀏覽器整個關掉，再重新打開 | 3D could not start. Close the browser completely and open it again | 3D画面を起動できません。ブラウザを完全に閉じて、開き直してください
+畫面載入失敗：手機記憶體不足，請關掉其他 App 後重新整理 | Not enough memory. Close other apps, then refresh | メモリ不足で読み込めませんでした。ほかのアプリを閉じて更新してください
+手機記憶體不足，畫面載入失敗：請關掉其他 App 後重新整理 | Not enough memory. Close other apps, then refresh | メモリ不足で読み込めませんでした。ほかのアプリを閉じて更新してください
+配對球員沒有完成進場，請回大廳重新配對 | Not everyone entered. Go back to the lobby and search again | 全員が入場できませんでした。ロビーに戻って、もう一度お探しください
+配對資料遺失，請回大廳重新配對 | Match data was lost. Go back to the lobby and search again | マッチ情報がありません。ロビーに戻って、もう一度お探しください
+回大廳 | Back to lobby | ロビーに戻る
+載入中 | Loading | 読み込み中
+載入中… | Loading… | 読み込み中…
+球館載入進度 | Arena loading progress | 会場の読み込み状況
+積分賽載入畫面 | Ranked match loading | ランクマッチの読み込み
+積分賽載入進度 | Ranked match loading progress | ランクマッチの読み込み状況
+房間載入畫面 | Room loading | ルームの読み込み
+房間載入進度 | Room loading progress | ルームの読み込み状況
+我方隊伍 | Your team | 自チーム
+對手隊伍 | Opponents | 相手チーム
+請把手機橫放 | Turn your phone sideways | スマホを横向きにしてください
+正在生成球館 | Building the arena | 会場を作成中
+房號<b>{}</b> | Room<b>{0}</b> | ルーム<b>{0}</b>
+房號 | Room | ルーム
+體驗賽 | Trial match | 体験マッチ
+Play One｜球館 | Play One | Play One
+按住舉球鍵，點右邊淡色區換背舉 | Hold Set, then tap the pale area on the right for a back set | 「トス」を押したまま、右の淡い部分でバックトス
+空中按住扣球鍵，停在金色放開 | In the air, hold Spike and let go on gold | 空中で「スパイク」を長押しし、金色で離す
+發球時上下拖，調落點遠近 | When serving, drag up or down to set the distance | サーブは上下にドラッグして距離を調整
+搖桿推出圈外就會衝刺 | Push the stick past the ring to sprint | スティックを円の外まで倒すとダッシュ
+衝刺中按接球鍵就會撲救 | Press Pass while sprinting to dive | ダッシュ中に「レシーブ」でフライング
+按住攔網鍵起跳，左右拖移動雙手 | Hold Block to jump, drag sideways to move your hands | 「ブロック」長押しでジャンプ、左右ドラッグで手を動かす
+設定裡可以調按鍵位置和大小 | You can move and resize the buttons in Settings | ボタンの位置と大きさは設定で変えられます
+設定裡可以改接球輔助的距離 | You can change the pass assist range in Settings | レシーブ補助の距離は設定で変えられます
+開啟陀螺儀後，轉手機就能轉視角 | With gyro on, turn your phone to look around | ジャイロをオンにすると、スマホの傾きで見回せます
+按住 {} 集氣，放開把球推出去 | Hold {0} to charge, let go to push the ball | {0} を長押しでため、離してボールを送る
+按住 {} 是背舉，往身後推 | Hold {0} for a back set | {0} 長押しでバックトス
+空中按住左鍵，停在金色放開 | In the air, hold left click and let go on gold | 空中で左クリックを長押しし、金色で離す
+發球按久一點拋得高，適合跳發 | Hold longer when serving for a higher toss, good for jump serves | サーブは長く押すほど高いトス。ジャンプサーブ向き
+拿著球轉滾輪，調發球遠近 | Scroll while holding the ball to set the serve distance | ボールを持ってホイールを回すとサーブの距離を調整
+按住 {} 蹲下，接重扣比較穩 | Hold {0} to crouch. It steadies hard passes | {0} 長押しでしゃがむと、強打を受けやすい
+按住 {} 衝刺，再按 {} 撲救 | Hold {0} to sprint, then {1} to dive | {0} でダッシュ中に {1} でフライング
+到網前按 {} 起跳攔網 | At the net, press {0} to jump and block | ネット前で {0} を押してブロック
+按住 {} 選擊掌或嘲諷，放開送出 | Hold {0} to pick an emote, let go to use it | {0} 長押しでエモートを選び、離して使う
+按 {} 切換第一、第三人稱 | Press {0} to switch first / third person | {0} で一人称・三人称を切替
+按 {} 開關語音麥克風 | Press {0} to turn your mic on or off | {0} でマイクのオン・オフ
+按住 {} 跟隊友講話 | Hold {0} to talk to teammates | {0} 長押しで仲間と話す
+先按 {} 開語音，再按住講話 | Press {0} to turn on voice, then hold to talk | {0} でボイスをオンにし、長押しで話す
+練習模式 | Practice | 練習モード
+新手教學 | Tutorial | チュートリアル
+球員 | Player | 選手
+## 房間、選位
+選擇隊伍與位置 | Pick your team and position | チームとポジションを選択
+彼此之間必須 | Players must keep | お互いの
+維持正確的前後左右相對位置 | the correct order on court | 前後左右の並び
+，不能隨意變更位置！ | . You cannot move freely! | を守り、自由に入れ替われません！
+先選先鎖定，可以換到空位。倒數結束自動分配，空位由 AI 補上。 | First come, first served. You can move to any open spot. AI fills the rest. | 早い者勝ち。空きには移動できます。残りはAIが入ります。
+跑位模式（固定角色） | Switching (fixed roles) | 位置交代（役割固定）
+輪轉模式（3 號位舉球） | Rotation (zone 3 sets) | ローテーション（ゾーン3がトス）
+・開房只能選企聯、校隊、高手 |  · Pro League, Varsity or Skilled only | ・実業団、強豪校、経験者のみ
+自由選擇 | Free choice | 自由
+只能第一人稱 | First person only | 一人称のみ
+只能第三人稱 | Third person only | 三人称のみ
+AI 隊友和對手同一個強度{} | AI teammates and opponents play at the same level{0*} | AIは味方も相手も同じ強さ{0*}
+房主設定 | Room settings | ルーム設定
+房間玩家 | Players | メンバー
+盃賽 | Cup | 大会
+積分賽 {n} 對 {n} | Ranked {0}v{1} | ランクマッチ {0}対{1}
+等待所有球員進場…（已到 {}/{}） | Waiting for players… ({0}/{1}) | 全員の入場待ち…（{0}/{1}）
+正在讀取配對名單… | Loading players… | メンバーを読み込み中…
+比賽結束後才能改 | You can change this after the match | 試合が終わると変更できます
+兩隊人數相同，空位補 AI | Even teams. AI fills open spots | 両チーム同じ人数。空きはAI
+只能用第一人稱 | first person only | 一人称のみ
+只能用第三人稱 | third person only | 三人称のみ
+這場只能用第一人稱。 | First person only in this match. | この試合は一人称のみです。
+這場只能用第三人稱。 | Third person only in this match. | この試合は三人称のみです。
+網子蓋黑布 | Curtain on the net | ネットに黒幕
+當輪 3 號位舉球；依號位輪轉，不判越位。後排攻擊與攔網限制保留。 | Zone 3 sets. Rotate by zone, no overlap faults. Back-row limits still apply. | ゾーン3がトス。順に回り、アウトオブポジションはなし。後衛の制限はあり。
+固定 S／OH／OP／MB，發球後跑到專職位置；接發球時判越位。 | Fixed S / OH / OP / MB. Switch after the serve. Overlap faults apply. | S／OH／OP／MB固定。サーブ後に定位置へ。アウトオブポジションあり。
+依當輪號位分工，3 號位負責舉球；接第一球時由隊友補舉。 | Roles follow the zone. Zone 3 sets; a teammate sets if zone 3 passes first. | 役割はゾーン順。ゾーン3がトス。1本目を受けたら仲間がトス。
+發球時維持正確的前後左右相對位置，發球後依分工行動。 | Keep the correct order at the serve, then move to your role. | サーブまでは並びを守り、その後は役割どおりに動きます。
+取消準備 | Not ready | 準備取消
+選位中… | Picking positions… | ポジション選択中…
+開始後 | After start | 開始後
+{n} 人準備／需要 {n} 人 | {0} ready / {1} needed | 準備 {0}人／必要 {1}人
+{n} 人準備／需要 {n} 人：{} | {0} ready / {1} needed: {2} | 準備 {0}人／必要 {1}人：{2}
+{n} 秒 | {0} s | {0}秒
+等 {n} 人 | {0} more | あと{0}人
+按準備 | Press Ready | 準備を押す
+正在確認房間連線 | Checking the room | ルームに接続中
+由房主開始；至少一人準備 | The host starts. At least one player must be ready | ホストが開始します。1人以上の準備が必要です
+等待伺服器開賽 | Waiting for the server | 試合開始を待っています
+選位 | Positions | ポジション
+讀不到好友名單 | Could not load friends | フレンドを読み込めません
+已在房間 | In room | ルームにいます
+忙碌中 | Busy | 取り込み中
+已邀請 | Invited | 招待済み
+還沒有好友，可以在大廳的好友頁加好友 | No friends yet. Add some from Friends in the lobby | まだフレンドがいません。ロビーの「フレンド」で追加できます
+邀請好友 | Invite friends | フレンドを招待
+連線中，等一下再試 | Connecting. Try again in a moment | 接続中です。少し待ってからお試しください
+邀請失敗 | Could not invite | 招待できませんでした
+聊天訊息 | Chat message | チャット
+說點什麼… | Say something… | メッセージ…
+收起 | Close | 閉じる
+📢 公告 | Notice | お知らせ
+【公告】 | [Notice] | 【お知らせ】
+還沒有人說話 | No messages yet | まだメッセージはありません
+聊天送出失敗，請稍後再試 | Could not send. Please try again | 送信できませんでした。あとでお試しください
+大廳還沒連上，請稍後再試 | Not connected to the lobby yet. Please try again | ロビーに接続していません。少し待ってからお試しください
+球隊聊天送出失敗 | Could not send to your team | チームに送信できませんでした
+房間玩家載入失敗 | Could not load players | メンバーを読み込めません
+{n} / {n} 人 | {0} / {1} | {0} / {1}人
+讀取玩家資料失敗 | Could not load player info | 選手情報を読み込めません
+單人練習 · 你是房主 | Solo practice | ひとりで練習
+1 / 20 人 · 名單 | 1 / 20 players | 1 / 20人
+{n} / 20 人 · 名單 | {0} / 20 players | {0} / 20人
+房間 {} | Room {0} | ルーム {0}
+你是房主 | You are the host | あなたがホスト
+· 你是房主 | · You are the host | ・あなたがホスト
+確認房主中… | Checking host… | ホストを確認中…
+{}（你・房主） | {0} (you, host) | {0}（あなた・ホスト）
+{} · 準備 | {0} · Ready | {0}・準備OK
+· 準備 | · Ready | ・準備OK
+離開 | Leave | 退出
+離開比賽 | Leave match | 試合を抜ける
+離開對戰 | Leave match | 試合を抜ける
+結束比賽 | End match | 試合を終了
+跑 | Run | 走る
+走 | Walk | 歩く
+房間 {}：{}/{} 人{} | Room {0}: {1}/{2}{3*} | ルーム {0}：{1}/{2}人{3*}
+已進入房間 {}（{}/{} 人）{} | Joined room {0} ({1}/{2}){3*} | ルーム {0} に入りました（{1}/{2}人）{3*}
+{} 進來了 | {0} joined | {0} が入りました
+{} 離開了 | {0} left | {0} が抜けました
+觀眾席・房間 {} | Audience · Room {0} | 観客席・ルーム {0}
+人到齊了，馬上開打 | Everyone is here. Starting now | 全員そろいました。まもなく開始
+主辦說不等了，馬上開打 | The organizer is starting now | 主催者が開始します
+等球員進場 {}/{}・最晚 {} 開打 | Waiting for players {0}/{1} · Starts by {2} | 選手の入場待ち {0}/{1}・遅くとも {2} に開始
+{}・{} 開打 | {0} · Starts {1} | {0}・{1} 開始
+已離開房間 | You left the room | ルームを抜けました
+請輸入房間代碼 | Enter a room code | ルームコードを入力してください
+積分賽代號無效，請回大廳重新配對 | This ranked match is not valid. Go back to the lobby and search again | ランクマッチが無効です。ロビーに戻って、もう一度お探しください
+積分賽房間流程尚未更新，請回大廳 | This ranked room is out of date. Go back to the lobby | ルームの情報が古くなっています。ロビーに戻ってください
+多人連線暫時無法使用，請稍後再試或回大廳進入練習模式 | Online play is not available now. Try again later, or play Practice | オンラインは現在使えません。あとで試すか、練習モードをどうぞ
+目前無法加入這個房間，請稍後再試 | You cannot join this room right now. Please try again later | 今はこのルームに入れません。あとでお試しください
+連不上即時連線服務，請稍後再試（公司或學校網路可能擋住） | Could not connect. Try again later (work or school networks may block it) | 接続できません。あとでお試しください（会社や学校の回線では使えないことがあります）
+進不了房間，請稍後再試 | Could not enter the room. Please try again later | ルームに入れません。あとでお試しください
+房間 {} 已經滿了（最多 {} 人） | Room {0} is full (max {1}) | ルーム {0} は満員です（最大{1}人）
+・備用線路（跟走主線路的人看不到彼此） |  · Backup line (you cannot see players on the main line) | ・予備回線（通常回線の人とは会えません）
+・備用線路 |  · Backup line | ・予備回線
+## 連線狀態
+伺服器沒回應：這場改由房主電腦裁判 | No reply from the server. The host will referee | サーバーの応答がないため、ホストが審判をします
+伺服器裁判出問題：這場改由房主電腦裁判 | Server problem. The host will referee | サーバーに問題が発生したため、ホストが審判をします
+比賽由台北伺服器裁判 | Refereed by the Taipei server | 審判：台北サーバー
+積分賽需要伺服器裁判 | Ranked matches need the server | ランクマッチにはサーバーが必要です
+連線中斷：等伺服器回應中（積分賽不會改由你的電腦裁判） | Connection lost. Waiting for the server | 接続が切れました。サーバーの応答を待っています
+連線不穩：等伺服器回應中 | Unstable connection. Waiting for the server | 接続が不安定です。サーバーの応答待ち
+連線不穩 | Unstable connection | 接続が不安定です
+伺服器出錯：這場積分賽不計分，請回大廳重新配對 | Server error. This match will not count. Go back to the lobby and search again | サーバーエラーのため、この試合は記録されません。ロビーに戻って、もう一度お探しください
+伺服器裁判出錯，積分賽不計分 | Server error. This match will not count | サーバーエラーのため、この試合は記録されません
+房主規定：這場只能用{} | Host rule: {0*} | ホストの設定：{0*}
+房主規定：這場只能用第一人稱 | Host rule: first person only | ホストの設定：一人称のみ
+房主規定：這場只能用第三人稱 | Host rule: third person only | ホストの設定：三人称のみ
+無法取得連線授權 | Could not get permission to connect | 接続の許可を取得できません
+已在其他分頁連線，這個分頁已停止重連；請使用最新開啟的遊戲分頁 | The game is open in another tab. Please use the newest one | 別のタブで接続中です。新しいほうのタブをお使いください
+連線中斷了，請重新進入房間 | Connection lost. Please join the room again | 接続が切れました。もう一度ルームに入ってください
+連線中斷，重新連線中… | Connection lost. Reconnecting… | 接続が切れました。再接続中…
+比賽已暫停：等待玩家恢復連線 | Paused: waiting for a player to reconnect | 一時停止：選手の再接続待ち
+比賽已暫停：等待連線恢復 | Paused: waiting to reconnect | 一時停止：再接続待ち
+比賽已暫停 | Paused | 一時停止
+連線已恢復：比賽繼續 | Reconnected. Play on | 再接続しました。試合再開
+已恢復連線：比賽由伺服器裁判 | Reconnected | 再接続しました
+比賽暫停中，等待連線恢復 | Paused. Waiting to reconnect | 一時停止中。再接続待ち
+發球沒傳到裁判，再發一次 | Your serve did not go through. Serve again | サーブが届きませんでした。もう一度どうぞ
+這一下{}裁判沒算到（球照裁判那邊的走） | The server did not count that {0*} | 今の{0*}はサーバーで認められませんでした
+伺服器準備維修，暫時不開新的一場 | Maintenance is coming, so no new matches for now | まもなくメンテナンスのため、新しい試合は始められません
+這場取消（不計分） | Match cancelled (not counted) | 試合は中止です（記録なし）
+{}，回大廳 | {0*}. Back to the lobby | {0*}。ロビーに戻ります
+連線中斷：電腦先幫你打，連回來會自動換回你 | Connection lost. AI is playing for you until you are back | 接続が切れました。戻るまでAIが代わりにプレーします
+{} 斷線，電腦先代打 | {0} disconnected. AI steps in | {0} が切断。AIが代わりに入ります
+{} 回來了 | {0} is back | {0} が戻りました
+主機（{}）的遊戲畫面沒有在前景或斷線了：比賽暫停中 | The host is away. Match paused | ホストが離席中。一時停止しています
+主機的遊戲畫面沒有在前景或斷線了 | The host is away | ホストが離席中
+畫面有點卡，比賽中先降低畫質 | Running slow, so quality was lowered for this match | 動作が重いため、試合中の画質を下げました
+畫面有點卡，已自動切到省電畫質（可在設定切回來） | Running slow, so quality was lowered. You can change it in Settings | 動作が重いため、画質を下げました（設定で戻せます）
+本機測試 | Local | ローカル
+## 語音
+語音連不上 | Voice chat could not connect | ボイスに接続できません
+這個瀏覽器不能用麥克風 | This browser cannot use the mic | このブラウザではマイクが使えません
+麥克風沒有開放，隊友聽不到你 | Mic is blocked. Teammates cannot hear you | マイクが許可されていないため、声が届きません
+找不到麥克風 | No mic found | マイクが見つかりません
+這個瀏覽器不能自動感應，請到設定改回按鍵 | This browser cannot detect your voice. Switch to hold-to-talk in Settings | このブラウザでは自動検知が使えません。設定で「押して話す」にしてください
+語音 | Voice | ボイス
+按住講話 | Hold to talk | 押して話す
+語音開啟：只有隊友聽得到 | Voice on: teammates only | ボイスON：味方だけに聞こえます
+語音關閉 | Voice off | ボイスOFF
+關麥克風 | Mute mic | マイクをオフ
+開麥克風 | Turn on mic | マイクをオン
+取消靜音 | Unmute | ミュート解除
+麥克風關閉 | Mic off | マイクOFF
+麥克風開啟：有聲音就會送給隊友 | Mic on: teammates hear you when you speak | マイクON：話すと仲間に届きます
+## 畫面上的鍵、提示
+按 Enter 聊天 | Enter to chat | Enterでチャット
+上手／正舉 | Overhand / Set | オーバー／トス
+空白 | Space | スペース
+左鍵：拿球／扣球／發球區發球 | Left click: pick up / spike / serve | 左クリック：ボールを持つ／スパイク／サーブ
+舉球：按住 | Set: hold | トス：長押し
+，越久越大力，球到手上放開 | , longer is stronger; let go when the ball reaches your hands | 、長いほど強く。手に来たら離す
+移動 · | Move · | 移動 ·
+衝刺 · | Sprint · | ダッシュ ·
+接球 · | Pass · | レシーブ ·
+攔網 · | Block · | ブロック ·
+按住 | Hold | 長押し
+正舉／上手接球、 | front set / overhand pass, | トス／オーバー、
+背舉：按越久越大力，球到手上時放開 | back set: hold longer for more power, let go when the ball reaches your hands | バックトス：長く押すほど強く。手に来たら離す
+左鍵：空手拿球（練習）／攻擊來球；持球扣出；站在底線後的發球區才發球 | Left click: pick up a ball (practice) / attack; spike a held ball; serve from behind the end line | 左クリック：ボールを持つ（練習）／攻撃。サーブはエンドラインの後ろから
+右鍵：吊球／發球區飄球 · | Right click: tip / float serve · | 右クリック：フェイント／フローターサーブ ·
+場景互動 · | Interact · | 調べる ·
+切換視角 · | Switch view · | 視点切替 ·
+準備 · Enter 聊天 | Ready · Enter to chat | 準備・Enterでチャット
+Esc 放開滑鼠；右上角 ⚙ 可查看與調整鍵位 | Esc frees the mouse. Change keys in Settings at the top right | Escでマウスを解放。右上の設定でキー変更
+正面舉球 | Front set | トス
+按越久越大力，球到手上時放開 | Hold longer for more power. Let go when the ball reaches your hands | 長く押すほど強く。手に来たら離す
+力道 | Power | 強さ
+完美 | Perfect | 完璧
+過猛 | Too much | 強すぎ
+重砲 | Cannon | 剛速
+體力 | Stamina | スタミナ
+體力 {n}% | Stamina {0}% | スタミナ {0}%
+視角 | View | 視点
+切換第一／第三人稱 | Switch first / third person | 一人称・三人称を切替
+噴漆 | Spray | スプレー
+炫技 | Emote | エモート
+炫技動作 | Emotes | エモート
+現在不能炫技 | You cannot emote now | 今はエモートを使えません
+陀螺儀被拒絕：關掉 App 重開再按允許 | Gyro was denied. Restart the app and tap Allow | ジャイロが拒否されました。アプリを開き直して「許可」を押してください
+📱 開啟陀螺儀 | Turn on gyro | ジャイロをオン
+左半邊按住＝移動 | Hold the left side to move | 左側を長押しで移動
+拖到位置放開 | Drag to a spot, then let go | ドラッグして離す
+另一指點畫面換 | Tap with another finger to switch | もう1本の指でタップして切替
+另一指換頁 | Other finger: next page | もう1本の指で切替
+放開舉球 | Let go to set | 離してトス
+往左右拖選 | Drag to choose | 左右ドラッグで選択
+拖出去就舉 | Drag out to set | 外へドラッグでトス
+按鍵大小 | Button size | ボタンの大きさ
+拖曳移位置・點一顆調大小 | Drag to move · Tap one to resize | ドラッグで移動・タップで大きさ変更
+全部 | All | すべて
+跳 | Jump | ジャンプ
+扣 | Spike | スパイク
+發 | Serve | サーブ
+舉 | Set | トス
+接 | Pass | レシーブ
+攔 | Block | ブロック
+傳 | Toss | パス
+快 | Quick | クイック
+下載影片 | Download video | 動画を保存
+關閉（Esc） | Close (Esc) | 閉じる（Esc）
+上下拖：遠／近 | Drag up/down: far / near | 上下ドラッグ：遠い／近い
+滾輪：遠／近 | Scroll: far / near | ホイール：遠い／近い
+先到 {n} 分 | First to {0} | {0}点先取
+第 {n} 局 | Set {0} | 第{0}セット
+第 {n} 局 · 局數 {n} | Set {0} · Sets {1} | 第{0}セット・セット {1}
+第 {n} 局 · 局數 {n}：{n} | Set {0} · Sets {1}–{2} | 第{0}セット・セット {1}－{2}
+局數 {n}：{n} | Sets {0}–{1} | セット {0}－{1}
+局數 {n}：{n}{} | Sets {0}–{1}{2*} | セット {0}－{1}{2*}
+贏 {n} 局 | {0} sets won | {0}セット獲得
+戰績板 | Scoreboard | スコアボード
+攻擊得分 | Kills | 攻撃得点
+助攻 | Assists | アシスト
+失誤 | Errors | ミス
+球隊計分板 | Scoreboard | スコアボード
+## 局間、暫停、替補
+局間休息 | Set break | セット間
+準備好了 | Ready | 準備OK
+打字 | Chat | チャット
+我方暫停 | Our timeout | 自チームのタイムアウト
+對方暫停 | Their timeout | 相手のタイムアウト
+橘隊暫停 | Orange timeout | オレンジのタイムアウト
+白隊暫停 | White timeout | ホワイトのタイムアウト
+第 {n} 局・休息 | Set {0} · Break | 第{0}セット・休憩
+這局第 {n} 次 | No. {0} this set | このセット{0}回目
+準備好了 {}/{}・都準備好就提早開始 | Ready {0}/{1} · Starts early if everyone is ready | 準備OK {0}/{1}・全員OKで早く始まります
+結束暫停 | End timeout | タイムアウト終了
+替補 | Sub | 控え
+再按一次：你下場、{} 上場 | Press again: you out, {0} in | もう一度押すと {0} と交代
+換 {} 上場 | Sub in {0} | {0} と交代
+我方喊暫停：這球打完暫停 | We called a timeout. It starts after this rally | 自チームがタイムアウト。このラリーの後に始まります
+對方喊暫停：這球打完暫停 | They called a timeout. It starts after this rally | 相手がタイムアウト。このラリーの後に始まります
+這球打完暫停 | Timeout after this rally | ラリー後にタイムアウト
+暫停 {} | Timeout {0} | タイムアウト {0}
+暫停 | Timeout | タイムアウト
+## 體力
+衝刺（每秒） | Sprint (per second) | ダッシュ（毎秒）
+起跳攻擊 | Attack jump | 攻撃ジャンプ
+跳發 | Jump serve | ジャンプサーブ
+攔網起跳 | Block jump | ブロックジャンプ
+站著打 | Standing hit | 立ったまま打つ
+吊球 | Tip | フェイント
+撲救 | Dive | フライング
+專職少耗 | Role bonus | 役割ボーナス
+比賽中跑動（每秒回） | Running recovery (per second) | 走りながら回復（毎秒）
+比賽中站著（每秒回） | Standing recovery (per second) | 立ち止まって回復（毎秒）
+死球、等發球（每秒回） | Between rallies (per second) | ラリーの合間（毎秒）
+沒體力了：放開 Shift 喘一下 | Out of stamina: let go of Shift and rest | スタミナ切れ：Shiftを離して休もう
+體力不夠，沒辦法撲／跳那麼用力 | Not enough stamina for that | スタミナが足りません
+體力不夠：只能小跳 | Low stamina: small jump only | スタミナ不足：小さくしか跳べません
+很慢 | Very slow | とても遅い
+慢 | Slow | 遅い
+正常 | Normal | 普通
+輕 | Light | 軽い
+⚙️ 體力設定 | Stamina settings | スタミナ設定
+每個動作耗掉多少體力（%） | Stamina cost per action (%) | 動作ごとの消費スタミナ（%）
+回復（停下來 0.8 秒後開始回） | Recovery (starts after 0.8 s of rest) | 回復（0.8秒休むと始まる）
+好了 | Done | OK
+恢復預設 | Reset | 初期設定に戻す
+## 發球
+發球請站到底線後的發球區 | Stand behind the end line to serve | エンドラインの後ろに立ってサーブ
+發球要站在底線後面（兩條邊線延長線之間） | Serve from behind the end line, between the sidelines | サーブはエンドラインの後ろ、両サイドラインの間から
+要退到底線後面才能發球 | Step behind the end line to serve | エンドラインの後ろに下がってサーブ
+要站在兩條邊線（標誌桿）延長線之間發球 | Serve from between the sidelines | 両サイドラインの間からサーブ
+先拿一顆球才能發球 | Pick up a ball first | まずボールを持とう
+按「扣」把球打出去 | Press Spike to hit | 「スパイク」で打つ
+按住「扣」蓄力拋球（越久拋越高）・自動助跑起跳・空中按住「扣」打 | Hold Spike to toss (longer is higher) · You run and jump automatically · Hold Spike in the air | 「スパイク」長押しでトス（長いほど高い）・自動で助走ジャンプ・空中で長押しして打つ
+按住左鍵蓄力拋球：短＝飄球、長＝高拋跳發・自己助跑起跳、空中按住左鍵打 | Hold left click to toss: short for a float, long for a jump serve · Run, jump, then hold left click in the air | 左クリック長押しでトス：短い＝フローター、長い＝ジャンプサーブ・助走して跳び、空中で長押し
+拋球——（飄球） | Toss (float) | トス（フローター）
+拋球—— | Toss | トス
+拋球——跳起來在空中按住左鍵（跳發）或右鍵（跳飄）蓄力，放開就打；金色甜蜜點最強 | Toss. Jump, hold left click (jump serve) or right click (jump float), and let go on gold | トス。跳んで左クリック（ジャンプサーブ）か右クリック（ジャンプフローター）を長押しし、金色で離す
+揮空了：等球發亮（掉到手邊）再按 | Missed. Wait until the ball glows, then press | 空振り。ボールが光ってから押そう
+拋了沒打到：發球失誤 | Missed the toss: service error | トスを打てず、サーブミス
+發球失誤（拋了沒打到） | Service error (missed the toss) | サーブミス（トスを打てず）
+發球失誤 | Service error | サーブミス
+發球失誤（{}拋了沒打到） | Service error ({0} missed the toss) | サーブミス（{0}がトスを打てず）
+拋法 | Toss | トス
+高拋・旋 | High · Spin | 高い・ドライブ
+矮拋・飄 | Low · Float | 低い・フローター
+原地拋 | Standing toss | その場でトス
+原地拋：球發亮再按「扣」 | Standing toss: press Spike when the ball glows | その場でトス：光ったら「スパイク」
+原地拋：球發亮再按左鍵 | Standing toss: click when the ball glows | その場でトス：光ったら左クリック
+高拋（會轉）：自動助跑起跳，空中按住「扣」放開打 | High toss (spin): you run and jump automatically. Hold Spike in the air, then let go | 高いトス（ドライブ）：自動で助走ジャンプ。空中で「スパイク」長押し、離して打つ
+矮拋（不轉）：自動起跳，空中按住「扣」放開打＝跳飄 | Low toss (no spin): you jump automatically. Hold Spike and let go for a jump float | 低いトス（無回転）：自動でジャンプ。空中で「スパイク」を離してジャンプフローター
+高拋（會轉）：自己助跑起跳，空中按住左鍵打 | High toss (spin): run, jump, and hold left click in the air | 高いトス（ドライブ）：助走して跳び、空中で左クリック長押し
+矮拋（不轉）：跳起來打＝飄球、站著打＝一般發球 | Low toss (no spin): jump for a float, stand for a normal serve | 低いトス（無回転）：跳べばフローター、立って打てば普通のサーブ
+發球！ | Serve! | サーブ！
+飄球！ | Float! | フローター！
+完美跳發！{} km/h | Perfect jump serve! {0} km/h | 完璧なジャンプサーブ！{0} km/h
+跳發 {n} km/h | Jump serve {0} km/h | ジャンプサーブ {0} km/h
+完美跳發 | Perfect jump serve | 完璧なジャンプサーブ
+站發 | Standing serve | スタンディング
+飄浮球 | Float | フローター
+太短太大力 | Too short, too hard | 短くて強すぎ
+太短又太大力 | too short and too hard | 短くて強すぎ
+拋太低 | Toss too low | トスが低い
+打點太低 | Contact too low | 打点が低い
+揮太早 | Swung too early | 振りが早い
+揮太晚 | Swung too late | 振りが遅い
+力道太輕 | Too soft | 弱すぎ
+用力過猛 | Too hard | 強すぎ
+完美蓄力 | perfect power | 完璧なパワー
+蓄過頭一點 | held a bit too long | 少しためすぎ
+跳飄！飄得很兇 | Jump float! Wicked movement | ジャンプフローター！よく揺れてる
+跳飄！ | Jump float! | ジャンプフローター！
+發球進了！Ace 🏐 | It's in! Ace | 決まった！エース
+發球出界（或沒過網） | Serve out (or into the net) | サーブアウト（またはネット）
+輪到 {} 發球 | {0} to serve | {0} のサーブ
+輪到 {} 發球：拿著球按滑鼠左鍵 | {0} to serve: left click with the ball | {0} のサーブ：ボールを持って左クリック
+輪到 你 發球 | Your serve | あなたのサーブ
+發球超過 8 秒（{}） | Serve took over 8 seconds ({0}) | サーブに8秒以上（{0}）
+發球超過 8 秒 | Serve took over 8 seconds | サーブに8秒以上
+超過 8 秒了：發球失誤 | Over 8 seconds: service error | 8秒を過ぎました：サーブミス
+還沒輪到發球 | It is not your serve | まだサーブの番ではありません
+等裁判吹哨才能發球 | Wait for the whistle to serve | 笛が鳴ってからサーブ
+## 接、舉、扣、攔的黃字和提示
+到位 | On target | ナイス
+普通 | OK | まずまず
+離球太遠 | Too far from ball | ボールが遠い
+接起 | Pass | レシーブ
+嗆司球 | Great pass | Aパス
+接噴 | Shanked | はじいた
+接飛 | Shanked | はじいた
+同時碰到球 | Touched together | 同時に触れた
+打穿 | Through | ブロックアウト
+打晚了 | Late | 遅い
+打早了 | Early | 早い
+太晚 | Too late | 遅い
+太早 | Too early | 早い
+時機剛好 | Good timing | タイミング◎
+早了 {} 秒 | {0} s early | {0}秒早い
+晚了 {} 秒 | {0} s late | {0}秒遅い
+站位很準 | Good position | 位置◎
+球偏左 {n} 公分 | Ball {0} cm left | ボールが左に{0}cm
+球偏右 {n} 公分 | Ball {0} cm right | ボールが右に{0}cm
+球偏前 {n} 公分 | Ball {0} cm forward | ボールが前に{0}cm
+球偏後 {n} 公分 | Ball {0} cm back | ボールが後ろに{0}cm
+蓄太久了：已經落地，沒打到 | Held too long: you landed before hitting | ためすぎ：着地してしまいました
+揮空了：等「攻擊！」出現（球會發亮）再按左鍵 | Missed. Wait until the ball glows, then click | 空振り。ボールが光ってから左クリック
+揮空了：等「攻擊！」出現（球會發亮）再按「扣」 | Missed. Wait until the ball glows, then press Spike | 空振り。ボールが光ってから「スパイク」
+球比網子低，只能推過去 | The ball is below the net, so you can only push it over | ネットより低いので、押し出すだけ
+舉球員吊球！ | Setter dump! | ツーアタック！
+沒跳起來推，球掛網了 | You did not jump, so it hit the net | 跳んでいないのでネットにかかりました
+沒跳起來：只能送高高的過網球 | You did not jump: a high free ball over | 跳んでいないので、山なりの返球
+過網擊球（球還在對面就打） | Reaching over the net | オーバーネット
+過網擊球 | Over the net | オーバーネット
+觸網（起跳離網太近） | Net touch (jumped too close) | タッチネット（ネットに近すぎ）
+觸網 | Net touch | タッチネット
+大砲重砲！超強重扣 | Cannon! Huge spike | 剛速スパイク！
+舉對重扣！ | Opposite with a big hit! | オポジットの強打！
+完美蓄力！ | Perfect power! | 完璧なパワー！
+完美蓄力！重扣 | Perfect power! Hard spike | 完璧なパワー！強打
+用力過猛，球失控了 | Too hard. You lost control | 力みすぎてコントロールを失った
+輕扣 | Soft spike | 軽打
+吊球！ | Tip! | フェイント！
+{}，球偏了一點 | {0*}, slightly off | {0*}、少しずれた
+{}・漂亮 | {0*} · Nice | {0*}・ナイス
+完美扣殺！ | Perfect kill! | 完璧なスパイク！
+漂亮的下手攻擊 | Nice underhand attack | うまいアンダー攻撃
+扣！ | Spike! | スパイク！
+上手接扣球，球往後噴 | Overhand on a spike: it flew back | オーバーで強打を受け、後ろへ
+上手太早了 | Overhand too early | オーバーが早い
+太晚了，球從手上滑走 | Too late, it slipped off your hands | 遅くて手からすべった
+重球沒接穩，球溜手 | A hard one slipped through | 強打をはじいた
+上手晚了，球溜手 | Late, and it slipped | 遅れてすべった
+球太遠，上手接不到 | Too far for overhand | オーバーには遠い
+球太低，用 V 接 | Too low. Use V | 低いのでVで受けよう
+球已經掉下來了，上手接不到 | Too low for overhand now | もうオーバーでは届きません
+上手舉高球（修正） | Overhand high set (adjusted) | オーバーの二段トス
+下手舉高球（修正） | Underhand high set (adjusted) | アンダーの二段トス
+到位！完美上手接球 | On target! Perfect overhand pass | ナイス！完璧なオーバー
+到位！完美接球 | On target! Perfect pass | ナイス！完璧なレシーブ
+上手接起來了 | Overhand pass | オーバーで上げた
+撲得太晚，球往後噴 | Dove too late, it flew back | フライングが遅れて後ろへ
+撲得很準，往回補了一點 | Good dive, sent it back in | ナイスフライング、少し戻した
+蹲低卸力，接得很穩 | Low and steady | 腰を落として安定
+手臂還很斜就碰到：球太衝 | Arms still angled: it shot off | 腕が斜めのまま当たって飛んだ
+手抬太平了：球直直往上 | Arms too flat: straight up | 腕が水平すぎて真上へ
+沒接好，噴掉了 | Bad touch, shanked | うまく受けられず、はじいた
+沒蹲低 | not low enough | 腰が高い
+腳還在跑，沒站穩 | still running | 足が止まっていない
+沒站在球路上 | not in line with the ball | 正面に入れていない
+按的時機不準 | bad timing | タイミングがずれた
+重扣需要蹲低卸力 | crouch for hard spikes | 強打は腰を落として
+球在身體側邊 | ball beside your body | ボールが体の横
+球跑到身後了 | ball behind you | ボールが体の後ろ
+太低了 | too low | 低すぎ
+太高了，打到胸口噴掉（高球用 E 上手） | too high, off your chest | 高すぎて胸に当たった
+太高了，高球用 E 上手 | too high, use overhand | 高すぎ。オーバーで
+球太重 | too heavy | 強すぎ
+第三球：下手送過網 | Third touch: over the net | 3本目：アンダーで返球
+第三下：自動送回對面 | Third touch: sent over | 3本目：自動で返球
+第三球：往前送過網 | Third touch: over the net | 3本目：前へ返球
+第三球：往看的方向送過網 | Third touch: over where you look | 3本目：見ている方向へ返球
+沒接正 | off center | 芯を外した
+接噴了（{}） | Shanked ({0*}) | はじいた（{0*}）
+接起來了（{}） | Got it up ({0*}) | 上げた（{0*}）
+接起來了 | Got it up | 上げた
+球在身邊時才能把球推過網 | The ball must be next to you to push it over | 押し出すにはボールのそばへ
+球還在對面：等它過網再碰 | Still on their side. Wait for it to cross | まだ相手コート。越えてから触ろう
+球太遠了：靠近一點再按住 Q 或 E | Too far. Get closer, then hold Q or E | 遠すぎ。近づいてからQかEを長押し
+推過網 | Pushed over | 押し出した
+推球！ | Push! | プッシュ！
+送過網 | Over | 返球
+送過網！ | Send it over! | 返そう！
+拋起來了：再按住 Q 或 E 集氣，球到手上時放開 | Tossed. Hold Q or E, then let go when it reaches your hands | 上げた：QかEでため、手に来たら離す
+從標誌桿外側救回來 | Saved from outside the antenna | アンテナの外から返した
+舉球區 | setter spot | セッター位置
+傳到舉球區 | To the setter | セッターへ
+太早了（早 {} 秒）：球到手上再放開 | {0} s too early. Let go when it reaches your hands | {0}秒早い。手に来てから離そう
+手碰不到球（差 {} 公分）：再靠近一點 | {0} cm out of reach. Get closer | {0}cm届かない。もう少し近づこう
+太晚了（晚 {} 秒）：球已經掉下去了 | {0} s too late. It already dropped | {0}秒遅い。もう落ちています
+沒碰到球 | No touch | 触れなかった
+手碰不到球：再靠近一點 | Out of reach. Get closer | 届かない。もう少し近づこう
+球沒對準身體中間，上手接噴了 | Not in front of you: shanked | 体の正面を外してはじいた
+給起跳的隊友 | to the jumping teammate | 跳んだ仲間へ
+持球！ | Lift! | キャッチ！
+連擊！ | Double touch! | ドリブル！
+持球！球太低、在手上停太久（比賽會被吹） | Lift! Too low and held too long (a fault in matches) | キャッチ！低くて長く持ちすぎ（試合では反則）
+連擊！兩手沒同時碰到，球在轉（比賽會被吹） | Double touch! Hands were not together (a fault in matches) | ドリブル！両手が同時でない（試合では反則）
+沒有對準攻擊點 | No hitting spot here | 攻撃ポイントに合っていません
+再大力一點 | A bit more power | もう少し強く
+太大力了 | Too much power | 強すぎ
+再往左一點 | A bit more left | もう少し左へ
+再往右一點 | A bit more right | もう少し右へ
+{}：再抬高一點 | {0*}: aim a bit higher | {0*}：もう少し上へ
+（快攻：再抬高一點） |  (Quick: aim a bit higher) | （クイック：もう少し上へ）
+快攻：再抬高一點 | Quick: aim a bit higher | クイック：もう少し上へ
+{}：太大力了 | {0*}: too much power | {0*}：強すぎ
+這個方向沒有攻擊點 | No hitting spot this way | この方向に攻撃ポイントはありません
+往身後 | Behind you | 後ろへ
+上手接球 | Overhand pass | オーバー
+正舉 | Front set | トス
+出手 {n}° | {0}° | 角度 {0}°
+4 號位（平球） | Left, fast | レフト平行
+4 號位（高球） | Left, high | レフトオープン
+3 號位（高球） | Middle, high | センターオープン
+背（平球） | Back, fast | バック平行
+快攻！ | Quick! | クイック！
+快攻（中間） | Quick (middle) | クイック（センター）
+老3（右邊後排） | Back right | バックライト
+後排 5 號位（左邊後排） | Back left | バックレフト
+3 號位高球 | Middle, high | センターオープン
+你喊：{} | You called: {0*} | コール：{0*}
+4 號！ | Left! | レフト！
+2 號！ | Right! | ライト！
+快！ | Quick! | クイック！
+後排！ | Pipe! | バック！
+老3！ | Back right! | バックライト！
+後排五！ | Back left! | バックレフト！
+舉早了：球還沒到（球快到額頭前上方才按） | Too early: wait until it is above your forehead | 早い：おでこの上に来てから
+舉到 4 號位 | Set to left | レフトへトス
+舉到 2 號位 | Set to right | ライトへトス
+舉到後排中間 | Set to back middle | バックセンターへトス
+{}：跑到黃圈、起跳、按左鍵 | {0*}: run to the yellow circle, jump, left click | {0*}：黄色い円へ走り、跳んで左クリック
+舉給陪練：他會打過來，準備接（V） | Set to your partner. They will hit it: get ready (V) | 練習相手へトス：打ってくるので構えよう（V）
+救回來 | Saved | つないだ
+跟隨攻擊手 | Following the hitter | 打つ人に合わせた
+額頭上方 A 快 | A quick | Aクイック
+離網太遠舉不了快攻，改{} | Too far from the net for a quick, so {0*} | ネットから遠くクイックは無理。{0*}に変更
+離網太遠 | too far from net | ネットから遠い
+修正球 | Adjusted set | 二段トス
+碰手了！ | Touched! | ワンタッチ！
+攔網成功！🧱 | Blocked! | ブロック成功！
+攔網成功！ | Blocked! | ブロック成功！
+撐到球了（球留在你這邊，快接起來） | Soft block. It is on your side: get it up | ワンチ。自コートに落ちるので拾おう
+撐到球了 | Soft block | ワンチ
+被打穿了 | Hit through you | 抜かれた
+球擦過指尖彈大了 | Off your fingertips | 指先に当たって大きくはねた
+打手出界！ | Tooled off the block! | ブロックアウト！
+被打手出界了 | Tooled: out off your hands | ブロックアウトされた
+碰到手了（球留在你這邊） | Touched. It is on your side | 手に当たった（自コート側）
+碰到手了 | Touched | 手に当たった
+擋下 | Stopped | 止めた
+跳！ | Jump! | ジャンプ！
+跳！（空白鍵） | Jump! (Space) | ジャンプ！（スペース）
+準備起跳… | Get ready to jump… | ジャンプの準備…
+攻擊！ | Hit! | 打て！
+攻擊！（左鍵） | Hit! (left click) | 打て！（左クリック）
+按住舉球！ | Hold to set! | 長押しでトス！
+攔網！ | Block! | ブロック！
+攔網！（B） | Block! (B) | ブロック！（B）
+按住接球（會自己跑過去） | Hold to pass (you run there automatically) | 長押しでレシーブ（自動で走ります）
+按住接球（滑鼠左右＝換左右手高低） | Hold to pass (move the mouse to tilt your arms) | 長押しでレシーブ（マウスで腕の傾きを調整）
+按住正舉 | Hold to set | 長押しでトス
+按住背舉 | Hold for a back set | 長押しでバックトス
+按住上手接球 | Hold for overhand | 長押しでオーバー
+按住送過網 | Hold to send over | 長押しで返球
+## 裁判
+落地得分 | Down! | 決まった
+出界 | Out | アウト
+直接回對面 | Straight over | そのまま相手へ
+對方失誤 | Opponent error | 相手のミス
+標誌桿外側的球沒救回來 | Could not save it outside the antenna | アンテナの外のボールを返せず
+後排攔網犯規 | Back-row block | バックブロック
+後排攔網犯規（{}在後排） | Back-row block ({0}) | バックブロック（{0}）
+後排攻擊犯規 | Back-row attack | バックアタック反則
+後排攻擊犯規（{}在後排，要在 3 公尺線後起跳） | Back-row attack ({0} must jump behind the 3 m line) | バックアタック反則（{0}：アタックラインの後ろから）
+攔網發球犯規 | Blocked the serve | サーブブロック反則
+攔網發球犯規（{}攔了發球） | Blocked the serve ({0}) | サーブブロック反則（{0}）
+攻擊發球犯規 | Attacked the serve | サーブ直接攻撃の反則
+攻擊發球犯規（{}在前區把高過網的發球直接打回去） | Attacked the serve ({0}) | サーブ直接攻撃の反則（{0}）
+連擊 | Double touch | ドリブル
+連擊（{} 連續碰兩次） | Double touch ({0}) | ドリブル（{0}）
+連擊（{}舉球兩手沒同時碰到） | Double touch ({0}) | ドリブル（{0}）
+四次擊球（一隊最多碰三次） | Four touches | フォアヒット
+四次擊球 | Four touches | フォアヒット
+持球 | Lift | キャッチ
+持球（{}舉球時球在手上停太久） | Lift ({0}) | キャッチ（{0}）
+妨礙救球（對方從標誌桿外側救球時，{}碰到球） | Interference ({0}) | 救球の妨害（{0}）
+妨礙救球 | Interference | 救球の妨害
+觸網（{}把對方攻擊過來的球直接扣回去，只能攔網） | Net fault ({0} can only block there) | ネット上の反則（{0}：ブロックのみ可）
+{}和{}同時碰球 | {0} and {1} touched together | {0}と{1}が同時に接触
+越過中線犯規（{}的腳完全進入對方球場） | Center line fault ({0}) | センターライン越え（{0}）
+越過中線犯規 | Center line fault | センターライン越え
+位置錯誤 | Out of position | アウトオブポジション
+位置錯誤（前後越位：{}在 {} 號位，要站在 {} 號位{}的後面） | Out of position ({0}, zone {1}: must be behind {3}) | アウトオブポジション（{0}：{3}の後ろに立つ）
+位置錯誤（左右越位：{}在 {} 號位，要站在 {} 號位{}的右邊） | Out of position ({0}, zone {1}: must be right of {3}) | アウトオブポジション（{0}：{3}の右に立つ）
+位置錯誤（{}越位：{} 與 {} 號位） | Out of position (zones {1} and {2}) | アウトオブポジション（ゾーン{1}と{2}）
+球打到標誌桿 | Hit the antenna | アンテナに当たった
+球從網子下面過去 | Under the net | ネットの下を通過
+球從標誌桿外面過網 | Outside the antenna | アンテナの外を通過
+救球犯規（要從同一側的標誌桿外面回來） | Bad save (return outside the same antenna) | 返球の反則（同じ側のアンテナの外から）
+救球犯規 | Bad save | 返球の反則
+還能救：從標誌桿外打回 | Still alive: bring it back outside the antenna | まだ生きてる：アンテナの外から返そう
+對方救球中：別碰球 | They are saving it: do not touch | 相手が救球中：触らないで
+標誌桿外救球 | Saving outside the antenna | アンテナの外から救球
+掛網 | Net | ネット
+掛網了！ | Into the net! | ネット！
+漂亮！扣球得分 🏐 | Nice! Kill | ナイス！スパイク決定
+可惜，出界了 | So close. Out | 惜しい、アウト
+得分 | Point | 得点
+橘隊得分 | Orange scores | オレンジの得点
+白隊得分 | White scores | ホワイトの得点
+橘隊得分 {}：{} | Orange scores {0}–{1} | オレンジの得点 {0}－{1}
+白隊得分 {}：{} | White scores {0}–{1} | ホワイトの得点 {0}－{1}
+你們得分 | You score | 得点！
+決勝局 8 分換場 | Deciding set: switch sides at 8 | 最終セット8点：コートチェンジ
+第 {n} 局（決勝局，先到 {n} 分） | Set {0} (deciding set, first to {1}) | 第{0}セット（最終セット・{1}点先取）
+換場 | Switch sides | コートチェンジ
+橘隊拿下第 {n} 局（局數 {n}：{n}） | Orange wins set {0} ({1}–{2}) | オレンジが第{0}セット獲得（{1}－{2}）
+白隊拿下第 {n} 局（局數 {n}：{n}） | White wins set {0} ({1}–{2}) | ホワイトが第{0}セット獲得（{1}－{2}）
+{}接球 {} | {0*} pass {1*} | {0*}レシーブ {1*}
+半到位 | Playable | まずまず
+不到位 | Off target | 乱れた
+比賽結束 | Match over | 試合終了
+比賽結束 {}：{}，請重新準備 | Match over {0}–{1}. Get ready again | 試合終了 {0}－{1}。もう一度準備してください
+再一局 | Play again | もう一度
+🏆 你們贏了！ | You won! | 勝利！
+橘隊贏了 | Orange wins | オレンジの勝ち
+白隊贏了 | White wins | ホワイトの勝ち
+最後一局 {n}：{n} | Last set {0}–{1} | 最終セット {0}－{1}
+OUT 出界 | OUT | アウト
+TOUCH・出界 | TOUCH · Out | ワンタッチ・アウト
+攔死！BLOCK | Stuffed! BLOCK | シャットアウト！
+撐起來 | Soft block | ワンチ
+撐起來了 | Soft block | ワンチ
+打穿！ | Through! | 突き抜けた！
+打穿攔網！ | Through the block! | ブロックを突き抜けた！
+三摳 | Triple | 3枚
+雙摳 | Double | 2枚
+被攔死了！ | Stuffed! | シャットアウト！
+擦手彈大！ | Off the fingertips! | 指先で大きくはねた！
+鏘！彈回去了 | Clang! It bounced back | カーン！はね返した
+球場被改掉了，比賽結束 | The court changed. Match over | コートが変わったため試合終了
+比賽結束了 | The match is over | 試合が終わりました
+6 對 6 開始 · 你是觀眾 | 6v6 started · You are watching | 6対6 開始・観戦中
+· 你是觀眾 | · You are watching | ・観戦中
+輪轉：{} | Rotate: {0*} | ローテ：{0*}
+輪轉：你到 {} 號位（{}） | Rotate: you are in zone {0} ({1*}) | ローテ：ゾーン{0}へ（{1*}）
+{} 開了 {}，你們一隊！{} | {0} started {1*}. You are teammates! | {0} が {1*} を開始。同じチームです！
+{} 開了 {}，你在對面那一隊！{} | {0} started {1*}. You are opponents! | {0} が {1*} を開始。対戦相手です！
+旁邊開打 {} 了（你在旁邊看） | {0*} started (you are watching) | {0*} が始まりました（観戦中）
+## 擊掌、嘲諷、噴漆、道具
+發球後到死球前不能用 | Not during a rally | ラリー中は使えません
+😜 嘲諷！ | Taunt! | 挑発！
+手上有球，先發球或放下球才能擊掌 | You are holding a ball | ボールを持っています
+🙌 舉手等旁邊的隊友按 T 回擊掌… | Waiting for a teammate to press T… | 仲間がTを押すのを待っています…
+🙌 回擊掌！ | High five! | ハイタッチ！
+{} 想擊掌：按住 T 往左回擊掌 | {0} wants a high five: hold T and go left | {0} がハイタッチ待ち：T長押しで左
+{} 想擊掌：走到他旁邊按 T | {0} wants a high five: walk over and press T | {0} がハイタッチ待ち：近づいてT
+旁邊沒人回擊掌…😅 | No one was there… | だれもいなかった…
+擊掌！🙌 ×{} | High five! ×{0} | ハイタッチ！×{0}
+{} 在嘲諷你們 😜 | {0} is taunting you | {0} に挑発された
+先收起道具才能打球 | Put the item away to play | アイテムをしまってからプレー
+先按 {} 收起道具才能打球 | Press {0} to put the item away | {0} でアイテムをしまおう
+死球的時候才能揮拳 | Only between rallies | ラリーの合間だけ使えます
+手上有球，先發球或放下球 | You are holding a ball | ボールを持っています
+旁邊沒有隊友 | No teammate nearby | 近くに仲間がいません
+還沒有噴漆：七天任務第 2、4、6 天的禮物 | No spray yet. Get one from the 7-day missions (days 2, 4, 6) | スプレーなし：7日間ミッションの2・4・6日目でもらえます
+比賽中只有死球、得分後、局間可以噴漆 | Spray only between rallies or sets | スプレーはラリーやセットの合間だけ
+噴漆還要等 {} 秒 | Spray ready in {0} s | スプレーはあと{0}秒
+對準近一點的地板或牆再噴 | Aim at a closer floor or wall | 近くの床か壁をねらおう
+聲音 | Sound | サウンド
+## 練習模式、球館裡的東西
+跟隨鏡頭 | Follow camera | 追尾カメラ
+攝影機 | Camera | カメラ
+跟著球 | Follow ball | ボールを追う
+陪練收工了 | Your partner left | 練習相手が帰りました
+站到排球場上再叫陪練 | Stand on the court to call a partner | コートに立って練習相手を呼ぼう
+陪練對碰 | Pepper partner | 対人パス
+陪練舉球 | Setting partner | トス役
+對碰：拿球面向他按 F 拋給他 | Pepper: face them and press F to toss | 対人パス：相手を向いてFで投げる
+陪練來了：把球拋給他（F），他會舉給你 | Partner is here. Toss to them (F) and they will set you | 練習相手が来た：Fで投げるとトスしてくれます
+陪練：防起來了！ | Partner: got it! | 練習相手：拾った！
+陪練墊給你 | Partner passes to you | 練習相手からのパス
+陪練舉給你：起跳扣他（左鍵） | Partner sets you: jump and spike (left click) | 練習相手のトス：跳んでスパイク（左クリック）
+陪練打過來了：接起來（V） | Partner hits: pass it (V) | 練習相手が打ってきた：レシーブ（V）
+{}（第 {} 下） | {0*} (touch {1}) | {0*}（{1}回目）
+AI（{} 的對手） | AI (vs {0}) | AI（{0}の相手）
+坐下 | Sit | 座る
+坐上觀眾席 | Sit in the stands | 観客席に座る
+爬上裁判椅 | Climb the referee stand | 審判台に上る
+站起來 | Stand up | 立つ
+拿一顆球 | Take a ball | ボールを取る
+開／關電扇 | Fan on / off | 扇風機のオン・オフ
+買飲料（隨機） | Buy a drink (random) | 飲み物を買う（ランダム）
+拿水壺裝水 | Fill your bottle | 水筒に水を入れる
+打開冰箱 | Open the fridge | 冷蔵庫を開ける
+關冰箱 | Close the fridge | 冷蔵庫を閉める
+開門 | Open the door | ドアを開ける
+關門 | Close the door | ドアを閉める
+撿起球 | Pick up the ball | ボールを拾う
+洗手 | Wash hands | 手を洗う
+放／拿包包 | Store / take your bag | かばんを置く／取る
+放鞋子 | Put your shoes away | 靴を置く
+開／關全館的燈 | Lights on / off | 照明のオン・オフ
+開／關電視 | TV on / off | テレビのオン・オフ
+看戰術板 | Look at the tactics board | 作戦ボードを見る
+查看 | Look | 見る
+加一分（點左半邊／右半邊） | Add a point (left / right half) | 1点追加（左半分／右半分）
+翻分數（點左邊／右邊） | Flip the score (left / right) | 得点をめくる（左／右）
+左鍵扣球・Q／E 自拋舉球・X 拋給隊友 | Left click: spike · Q/E: toss and set · X: toss to teammate | 左クリック：スパイク・Q／E：トス・X：仲間に投げる
+按住 Q 上手或 E 背舉，按越久越大力，球到手上時放開 | Hold Q to set or E to back set. Longer is stronger; let go when it reaches your hands | Qでトス、Eでバックトス。長いほど強く、手に来たら離す
+空白鍵起跳，在空中按住左鍵蓄力、放開扣球（金色格最強最準） | Space to jump. Hold left click in the air and let go to spike (gold is best) | スペースで跳び、空中で左クリックをため、離してスパイク（金色が最強）
+按住「扣」起跳蓄力、轉手機瞄準、放開扣球 | Hold Spike to jump and charge, turn your phone to aim, let go to spike | 「スパイク」長押しで跳んでため、傾けてねらい、離して打つ
+爬上裁判椅了：從這裡看得到整面網。按 F 或開始走路就會下來 | You are on the referee stand. Press F or walk to get down | 審判台に上りました。Fか移動で降ります
+坐下了。按 F 或開始走路就會站起來 | Seated. Press F or walk to stand up | 座りました。Fか移動で立ちます
+拿到一顆球：按 Q／E 自拋舉球、V 接球、左鍵發球、在網子前起跳按左鍵攻擊 | Got a ball: Q/E to set, V to pass, left click to serve, or jump at the net and click to spike | ボールを取った：Q／Eでトス、Vでレシーブ、左クリックでサーブ、ネット前で跳んで攻撃
+電視關掉了 | TV off | テレビを消しました
+電扇關掉了 | Fan off | 扇風機を止めました
+電扇打開了 | Fan on | 扇風機をつけました
+鞋子放好了：球場只能穿室內球鞋 | Shoes put away. Indoor shoes only | 靴を置きました。コートは室内シューズで
+全館的燈關掉了（再按一次打開） | Lights off (press again to turn on) | 照明を消しました（もう一度で点灯）
+燈全部打開了 | Lights on | 照明をつけました
+門開了 | Door opened | ドアが開きました
+門關上了 | Door closed | ドアが閉まりました
+主入口的自動門打開了 | The main door opened | 入口の自動ドアが開きました
+主入口的門關上了 | The main door closed | 入口のドアが閉まりました
+叮咚！掉出一瓶「{}」。這趟已經買了 {} 瓶 | Clunk! You got {0*}. Drinks so far: {1} | ガコン！「{0*}」が出てきた。これで{1}本目
+運動飲料 | a sports drink | スポーツドリンク
+礦泉水 | water | 水
+綠茶 | green tea | 緑茶
+奶茶 | milk tea | ミルクティー
+檸檬汽水 | lemon soda | レモンソーダ
+黑咖啡 | black coffee | ブラックコーヒー
+可樂 | cola | コーラ
+蘋果西打 | apple soda | アップルソーダ
+拿出水壺放到出水口，裝水中… | Filling your bottle… | 水筒に水を入れています…
+裝滿一壺水了（600 ml），記得多補水 | Bottle full (600 ml). Stay hydrated | 満タンです（600 ml）。こまめに水分補給を
+打開冰箱……裡面什麼都沒有 | You open the fridge… nothing inside | 冷蔵庫を開けた……何もない
+冰箱關上了 | Fridge closed | 冷蔵庫を閉めました
+洗好手了，記得擦乾再拿球 | Hands clean. Dry them before you grab a ball | 手を洗いました。ふいてからボールを持とう
+大廳只能走走逛逛、坐沙發、喝水；打球請開始配對或進練習模式 | You can look around here. To play, find a match or open Practice | ここでは散歩だけ。プレーはマッチングか練習モードで
+比賽中不能拿球（輪到你發球時球會自動給你） | No picking up balls in a match. You get one when it is your serve | 試合中は拾えません（サーブの番に渡されます）
+比賽中不能撿球：按住 Q 或 E 舉球 | No picking up balls in a match. Hold Q or E to set | 試合中は拾えません。QかEの長押しでトス
+比賽中：按住 Q 或 E 舉球 | In a match, hold Q or E to set | 試合中：QかEの長押しでトス
+撿起球了：左鍵扣球（發球區改為發球）、Q／E 自拋舉球、X 拋給隊友 | Got it: left click to spike (or serve), Q/E to set, X to toss | 拾った：左クリックでスパイク（サーブ）、Q／Eでトス、Xで投げる
+太早按了 | Too early | 早い
+太晚了 | Too late | 遅い
+墊球 | Bump | アンダー
+墊球：雙手交握、手臂伸直，球掉到前臂（球亮起來）時按 V | Bump: press V when the ball glows at your forearms | アンダー：腕でとらえる瞬間（光ったら）にV
+舉球：手在額頭前，球掉回手上（球亮起來）時再按 | Set: press when the ball glows at your hands | トス：手に戻って光ったら押す
+舉球 連續 {n} 下 | Sets in a row: {0} | トス連続 {0}回
+墊球 連續 {n} 下 | Bumps in a row: {0} | アンダー連続 {0}回
+最佳 {n} | Best {0} | ベスト {0}
+最佳 {n} 下 | best {0} | ベスト {0}回
+要有球才能扣：拿著球按左鍵（扣球），或等隊友把球舉過來時再按 | You need a ball: hold one and left click, or wait for a set | ボールが必要です：持って左クリック、またはトスを待とう
+跳起來扣——！ | Jump and spike! | 跳んでスパイク！
+先拿一顆球，再面向要傳的人按 F | Pick up a ball, face someone and press F | ボールを持ち、渡す人を向いてF
+拋給陪練了 | Tossed to your partner | 練習相手に投げました
+拋給 {}：等他用 E（上手接球）或 V（接球）接 | Tossed to {0} | {0} に投げました
+拋出去了（面向隊友再按 F 就會拋給他） | Tossed (face a teammate and press F to toss to them) | 投げました（仲間を向いてFで渡せます）
+舉球傳出去！ | Set! | トス！
+墊球傳出去！ | Bump! | アンダー！
+暫停卡住自動放開 | Unpaused | 一時停止を解除
+離開全螢幕 | Exit full screen | 全画面を終了
+縮小 | Zoom out | 縮小
+放大 | Zoom in | 拡大
+第三人稱：看得到自己和球（P 換回第一人稱） | Third person (P to switch back) | 三人称（Pで一人称に戻る）
+第一人稱（P 換成第三人稱） | First person (P for third person) | 一人称（Pで三人称に）
+這個瀏覽器不能鎖定滑鼠：改成按住滑鼠拖曳轉頭 | This browser cannot lock the mouse. Hold and drag to look | このブラウザではマウスを固定できません。ドラッグで見回してください
+## 練習開打的選單
+站到排球場上再開打 | Stand on the court to start | コートに立って始めよう
+沒有人 | No one | なし
+2 對 2 沙排 | 2v2 beach | ビーチ2対2
+🏖️ 2 對 2 沙排 | 2v2 beach | ビーチ2対2
+🏖️ 2 對 2 | 2v2 | 2対2
+6 對 6 室內 | 6v6 indoor | 室内6対6
+🏐 6 對 6 | 6v6 | 6対6
+🏐 6 對 6 室內排球 | 6v6 indoor | 室内6対6
+打到幾分 | Points to win | 何点先取
+AI 強度（隊友和對手一樣） | AI level (teammates and opponents) | AIの強さ（味方も相手も同じ）
+開始：你＋AI 對 AI 隊 | Start: you + AI vs AI | 開始：あなた＋AI 対 AI
+開始：你＋{} 對 {} | Start: you + {0} vs {1*} | 開始：あなた＋{0} 対 {1*}
+AI 隊友 | AI teammate | AIの味方
+AI 對手 | AI opponent | AIの相手
+開始 6 對 6 | Start 6v6 | 6対6を始める
+不參加 | Sit out | 不参加
+房間裡的朋友 | Friends in this room | ルームの仲間
+每局幾分（決勝局 15 分） | Points per set (deciding set: 15) | 1セットの点数（最終セットは15点）
+離開 2 對 2 了 | You left 2v2 | 2対2を抜けました
+錄好了（{} 秒）：按「▶ 球路回放」看球路 | Recorded {0} s. Press "Replay" to watch | {0}秒録画しました。「リプレイ」で見られます
+■ 停止 | ■ Stop | ■ 停止
+● 錄影 | ● Record | ● 録画
+▶ 球路回放 | Replay | リプレイ
+▶ 回放 | Replay | リプレイ
+球路偵測回放 | Ball tracking replay | ボール軌道リプレイ
+擊球 {n} 最快 {n} km/h | Hits {0}  Top {1} km/h | 打球 {0}　最速 {1} km/h
+上一球 {n} km/h {} 秒 | Last {0} km/h  {1} s | 直前 {0} km/h　{1}秒
+拍照 | Photo | 写真
+下載照片 | Download photo | 写真を保存

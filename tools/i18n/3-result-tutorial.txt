@@ -1,0 +1,396 @@
+# 結算、分享圖、得分精華、對戰紀錄、新手教學、挑戰模式
+## 結算
+攻擊 | Attack | 攻撃
+穩定 | Steady | 安定
+得分貢獻 | Scoring | 得点力
+效率 | Efficiency | 効率
+參與度 | Involvement | 関与
+位置表現 | Role | 役割
+比賽結果 | Result | 結果
+戰力六角圖：{} | Skill chart: {0*} | 能力チャート：{0*}
+扣球拿下 {n} 分（攻擊 {n} 次） | {0} kills on {1} attacks | スパイク{0}点（{1}本中）
+攔網得 {n} 分、攔網碰球 {n} 次 | {0} block points, {1} block touches | ブロック{0}点、ワンタッチ{1}回
+、直接得 {n} 分 | , {0} aces | 、エース{0}本
+、失誤 {n} | , {0} errors | 、ミス{0}
+、沒有失誤 | , no errors | 、ミスなし
+發球 {n} 次、直接得 {n} 分、失誤 {n} | {0} serves, {1} aces, {2} errors | サーブ{0}本、エース{1}本、ミス{2}
+發球 {n} 次、直接得 {n} 分、沒有失誤 | {0} serves, {1} aces, no errors | サーブ{0}本、エース{1}本、ミスなし
+發球 {n} 次、失誤 {n} | {0} serves, {1} errors | サーブ{0}本、ミス{1}
+發球 {n} 次、沒有失誤 | {0} serves, no errors | サーブ{0}本、ミスなし
+、救回 {n} 顆 | , {0} digs | 、ディグ{0}本
+接了 {n} 球、救回 {n} 顆、失誤 {n} | {0} passes, {1} digs, {2} errors | レシーブ{0}本、ディグ{1}本、ミス{2}
+接了 {n} 球、救回 {n} 顆、沒有失誤 | {0} passes, {1} digs, no errors | レシーブ{0}本、ディグ{1}本、ミスなし
+接了 {n} 球、失誤 {n} | {0} passes, {1} errors | レシーブ{0}本、ミス{1}
+接了 {n} 球、沒有失誤 | {0} passes, no errors | レシーブ{0}本、ミスなし
+好舉球 {n}／{n} | Good sets {0}/{1} | 好トス {0}／{1}
+舉球 {n} 次 | {0} sets | トス{0}本
+好舉球 {n}／{n}、助攻 {n} 分 | Good sets {0}/{1}, {2} assists | 好トス {0}／{1}、アシスト{2}
+舉球 {n} 次、助攻 {n} 分 | {0} sets, {1} assists | トス{0}本、アシスト{1}
+整場只失誤 {n} 次 | Only {0} errors all match | 試合を通してミス{0}回だけ
+整場沒有失誤 | No errors all match | 試合を通してノーミス
+多找機會進攻、得分 | Look for more chances to attack | もっと攻撃のチャンスをねらおう
+少一點冒險的球（這場失誤 {n} 次） | Take fewer risks ({0} errors this match) | 無理な球を減らそう（この試合ミス{0}回）
+多跑位、主動去接球 | Move more and go for the ball | もっと動いてボールを取りにいこう
+舉球再穩一點 | Steadier sets | トスをもう少し安定させよう
+減少接飛 | Fewer shanks | はじくミスを減らそう
+多看對面空檔 | Look for open spots | 相手コートの空きを見よう
+攔網時機抓準 | Time your blocks better | ブロックのタイミングを合わせよう
+多做自己位置的工作 | Do more of your own role | 自分の役割をもっと果たそう
+和隊友一起把比分拉開 | Build a lead with your team | 仲間と点差を広げよう
+強項 | Strength | 強み
+加強 | Work on | 課題
+兩隊差不多強 | Even teams | 実力は互角
+對手平均比你高 {n} 分 | Opponents rated {0} higher | 相手の平均が{0}高い
+對手平均比你低 {n} 分 | Opponents rated {0} lower | 相手の平均が{0}低い
+中途離開 | Left early | 途中退出
+，含比分 +{n} | , margin +{0} | 、点差 +{0}
+× 表現 {n} | × play {0} | × 活躍 {0}
+獲得稱號「{}」 | Title unlocked: "{0*}" | 称号「{0*}」を獲得
+冠軍 | Champion | 優勝
+亞軍 | Runner-up | 準優勝
+季軍 | Third | 3位
+下一場{}，回大廳等開打 | Next: {0*}. Wait in the lobby | 次は{0*}。ロビーで待とう
+晉級 | Advanced | 勝ち抜き
+止步 | Out | 敗退
+結果稍後補記 | The result will be added soon | 結果はあとで反映されます
+這場積分沒有記錄（伺服器暫時無法寫入） | Rating not saved (server problem) | レートを記録できませんでした（サーバーの問題）
+保段盾牌擋下掉段（剩 {n} 個） | A shield kept your rank ({0} left) | シールドで降格を防いだ（残り{0}個）
+升段！拿到 {n} 個保段盾牌 | Rank up! You got {0} shields | ランクアップ！シールドを{0}個獲得
+升段！ | Rank up! | ランクアップ！
+{}：這項 {} 分 × {}% | {0*}: {1} pts × {2}% | {0*}：{1}点 × {2}%
+漏接 | Missed | 取りこぼし
+犯規 | Faults | 反則
+・被攔 {n} |  · Blocked {0} | ・被ブロック {0}
+・被打手 {n} |  · Tooled {0} | ・ブロックアウト {0}
+被攔 {n} | Blocked {0} | 被ブロック {0}
+被打手 {n} | Tooled {0} | ブロックアウト {0}
+被攔 | Blocked | 被ブロック
+好舉球 | Good sets | 好トス
+救球舉球（隊友接不到位還舉好） | Saved sets (good set off a bad pass) | 二段トス（乱れた球を好トス）
+攔網得分 | Blocks | ブロック得点
+發球得分 | Aces | サービスエース
+救球 | Digs | ディグ
+碰球 | Touches | タッチ
+跟世界紀錄等級的重扣一樣快！ | As fast as a world-record spike! | 世界記録級のスピード！
+國際賽頂尖主攻等級 | Top international hitter level | 国際大会トップクラス
+職業聯賽主攻等級 | Pro league hitter level | プロリーグ級
+大專公開組等級 | College level | 大学リーグ級
+高中校隊等級 | High school team level | 高校の部活級
+練下去就會變快！ | Keep going, you will get faster! | 続ければもっと速くなる！
+・最高打點 {n} m |  · Highest contact {0} m | ・最高打点 {0} m
+最高打點 {n} m | Contact {0} m | 打点 {0} m
+km/h 最快扣球 | km/h top spike | km/h 最速スパイク
+最快扣球 | Top spike | 最速スパイク
+最終比分 | Final score | 最終スコア
+最終比分（伺服器裁判） | Final score | 最終スコア
+贏了 | Victory | 勝利
+🏆 贏了！ | Victory! | 勝利！
+敗方最佳 | Best in defeat | 敗れてもMVP
+看我的 | Me | 自分
+・這場主要負責：{} |  · Main role: {0*} | ・主な役割：{0*}
+評分 | Rating | 評価
+評分 {n}・{} | Rating {0} · {1*} | 評価 {0}・{1*}
+看球場 | View court | コートを見る
+戰力 | Skills | 能力
+評分怎麼來 | How rating works | 評価の仕組み
+幫 {} 點讚 | Like {0} | {0} にいいね
+點讚 | Like | いいね
+已讚 | Liked | いいね済み
+加 {} 好友 | Add {0} as a friend | {0} をフレンドに追加
+＋好友 | + Friend | ＋フレンド
+電腦球員（不能點讚、加好友） | AI player | AI選手
+你們 | You | あなたたち
+（你們） |  (you) | （自チーム）
+橘隊（你們） | Orange (you) | オレンジ（自チーム）
+白隊（你們） | White (you) | ホワイト（自チーム）
+經驗值計算中… | Counting XP… | 経験値を計算中…
+看結算 | Results | 結果を見る
+結算面板 | Results | 結果
+默契 + | Friendship + | 相性 +
+好友默契值（一起打就會累積） | Friendship (grows as you play together) | 相性（一緒に遊ぶとたまります）
+送出中… | Sending… | 送信中…
+加好友失敗，請稍後再試 | Could not add. Please try again | 追加できませんでした。あとでお試しください
+分享成績圖 | Share result | 結果をシェア
+分享 | Share | シェア
+下載 | Download | 保存
+再一起打一場 | Play together again | もう一試合いっしょに
+跟隊友繼續配對 | Search again with party | 同じメンバーで続ける
+等大家選擇… | Waiting for everyone… | みんなの選択待ち…
+等隊友選擇… | Waiting for your party… | 仲間の選択待ち…
+連線中斷，沒辦法點讚 | Connection lost, so you cannot like now | 接続が切れたため、いいねできません
+點讚沒有送出，對方可能已經離開房間 | Like not sent. They may have left | いいねできませんでした。相手が退出したようです
+今天讚過了 | Already liked today | 今日はいいね済み
+今天已經讚過 {} 了 | You already liked {0} today | 今日はもう {0} にいいねしました
+兩個人都登入才能點讚 | Both players must be signed in | いいねは両方のログインが必要です
+這次沒辦法點讚 | Could not like this time | 今回はいいねできません
+{} 幫你點讚 | {0} liked you | {0} からいいね！
+大家都要再打！進入下一場… | Everyone is in! Next match… | 全員OK！次の試合へ…
+隊伍組好了，回大廳繼續配對 | Party ready. Back to the lobby to search | パーティー成立。ロビーで続けます
+選擇時間已經過了，回大廳 | Time is up. Back to the lobby | 時間切れ。ロビーに戻ります
+開不了新的一場，回大廳 | Could not start a new match. Back to the lobby | 次の試合を始められません。ロビーに戻ります
+對面沒有要再打，回大廳 | The other side is done. Back to the lobby | 相手は終了。ロビーに戻ります
+隊友沒有要繼續，回大廳 | Your party is done. Back to the lobby | 仲間は終了。ロビーに戻ります
+沒有登入帳號，這場不記經驗 | Not signed in, so no XP this time | 未ログインのため、経験値は入りません
+升級了！ | Level up! | レベルアップ！
++{n} 經驗 | +{0} XP | +{0} 経験値
++{n} 金幣 | +{0} coins | +{0} コイン
+登入後就能累積經驗和金幣 | Sign in to earn XP and coins | ログインすると経験値とコインがたまります
+登入後繼續打 | Sign in and keep playing | ログインして続ける
+今天記錄的場數到上限了 | You reached today's match limit for records | 今日の記録数の上限です
+戰績記錄失敗（伺服器） | Could not save the result (server) | 結果を記録できませんでした（サーバー）
+戰績記錄失敗 | Could not save the result | 結果を記録できませんでした
+這場已經記過了 | This match is already saved | この試合は記録済みです
+⬆ 升到 Lv{n}！ | Level {0}! | Lv{0}になった！
+{}離開比賽（棄權）・比分 {} | {0*} left (forfeit) · {1} | {0*}が退出（棄権）・{1}
+{}離開比賽（棄權） | {0*} left (forfeit) | {0*}が退出（棄権）
+這場沒有可以分享的畫面 | Nothing to share from this match | この試合にシェアできる画像はありません
+最高打點 m | Highest contact m | 最高打点 m
+攻擊失誤 | Attack errors | 攻撃ミス
+攔網碰球 | Block touches | ワンタッチ
+逼對手接飛 | Forced shanks | 相手を崩した
+發球失誤數 | Service errors | サーブミス
+接球失誤 | Pass errors | レシーブミス
+## 得分精華、回放
+{} {}得分 | {0}: {1*} | {0}の{1*}
+{} 扣球得分 | {0}: Kill | {0}のスパイク決定
+{} 攻擊得分 | {0}: Kill | {0}の攻撃得点
+{} 攔網得分 | {0}: Block | {0}のブロック得点
+{} 發球得分 | {0}: Ace | {0}のサービスエース
+{} 吊球得分 | {0}: Tip | {0}のフェイント得点
+{} 舉球得分 | {0}: Setter dump | {0}のツーアタック
+{} 推球得分 | {0}: Push | {0}のプッシュ得点
+{} 擊球得分 | {0}: Point | {0}の得点
+{} 接球得分 | {0}: Point off a pass | {0}のレシーブ得点
+{} 扣球得分（攔下{}） | {0}: Kill (stopped {1}) | {0}のスパイク決定（{1}を止めた）
+{} 攔網得分（攔下{}） | {0}: Block (stopped {1}) | {0}のブロック得点（{1}を止めた）
+過網球 | Free ball | 返球
+上手球 | Overhand | オーバー
+擊球 | Hit | 打球
+接起 {n} km/h 強扣 | Passed a {0} km/h spike | {0} km/hの強打をレシーブ
+撲救救起來 | Diving save | フライングで救球
+🎬 第 {}／{} 球 | Rally {0}/{1} | {0}／{1}本目
+Esc 取消 | Esc to cancel | Escで中止
+任意鍵跳過 | Any key to skip | 何かキーでスキップ
+點一下跳過 | Tap to skip | タップでスキップ
+🎬 下載我的得分精華（{} 球） | Download my highlights ({0}) | 自分の得点ハイライトを保存（{0}本）
+已取消，精華還在，可以再按一次下載 | Cancelled. You can download it again any time | 中止しました。もう一度保存できます
+得分精華存好了（WebM，可以用瀏覽器或 VLC 播） | Highlights saved (WebM; plays in a browser or VLC) | ハイライトを保存しました（WebM：ブラウザやVLCで再生）
+影片存好了（WebM，可以用瀏覽器或 VLC 播） | Video saved (WebM; plays in a browser or VLC) | 動画を保存しました（WebM：ブラウザやVLCで再生）
+錄製中：從頭播一次，播完就會下載 | Recording: it downloads when playback ends | 録画中：再生が終わると保存されます
+這個瀏覽器不支援錄影片，請用電腦版 Chrome 或 Edge | This browser cannot record video. Use Chrome or Edge on a computer | このブラウザでは録画できません。PCのChromeかEdgeをお使いください
+比賽中不能做精華，打完再按 | Finish the match first | 試合が終わってからどうぞ
+## 對戰紀錄
+再看 10 場 | 10 more | あと10試合
+載入失敗，點這裡重試 | Could not load. Tap to retry | 読み込めません。タップで再試行
+只保留最近 20 場 | Last 20 matches only | 直近20試合のみ
+不公開 | Private | 非公開
+對方沒有公開對戰紀錄 | This player's history is private | 対戦記録は非公開です
+還沒有紀錄 | No matches yet | まだ記録がありません
+打完一場就會出現在這裡 | Play a match and it will show here | 試合をするとここに表示されます
+對戰紀錄載入失敗 | Could not load match history | 対戦記録を読み込めません
+場數 | Matches | 試合数
+平均評分 | Avg rating | 平均評価
+對戰紀錄給好友看 | Show match history to friends | 対戦記録をフレンドに公開
+開 | On | オン
+設定沒有存成功 | Could not save the setting | 設定を保存できませんでした
+這場沒有詳細紀錄 | No details for this match | この試合の詳細はありません
+{n} 局 | {0} sets | {0}セット
+對真人 | vs players | 対人戦
+完美接球 | Perfect passes | 完璧なレシーブ
+{} 積分 | {0} rating | レート {0}
+下載這場紀錄… | Loading this match… | 読み込み中…
+這場的紀錄載入失敗 | Could not load this match | この試合を読み込めません
+電腦代打 | AI sub | AI代打
+每一分 | Every point | 1点ずつ
+這場沒有逐分紀錄 | No point-by-point record | 1点ごとの記録はありません
+這一分的站位 | Positions on this point | この得点時の位置
+最後一擊 | Last hit | 最後の一打
+落點 | Landing | 落下点
+待開放 | Coming soon | 近日公開
+## 新手教學
+移動與視角 | Movement and camera | 移動と視点
+開始教學 | Start | はじめる
+攻擊手 | Attacker | アタッカー
+走進黃圈|各站 1 秒 | Step into the yellow circles|1 second each | 黄色い円に入る|1秒ずつ
+右半邊滑動|轉一圈 | Swipe the right side|Look all the way around | 右側をスワイプ|ぐるっと1周
+看向黃圈|走進去 | Look at the yellow circle|Walk in | 黄色い円を見て|歩いて入る
+搖桿推到底|衝刺 | Push the stick all the way|Sprint | スティックを最大に|ダッシュ
+點「視角」|切換 | Tap View|to switch | 「視点」を押して|切替
+走到球的|落點圈 | Walk to the ball's|landing circle | ボールの|落下円へ
+一顆按「接」|一顆按「舉」上手接 | One with Pass|One overhand with Set | 1本は「レシーブ」|1本は「トス」でオーバー
+按住「接」|接扣球 | Hold Pass|to take a spike | 「レシーブ」長押し|強打を受ける
+按住「扣」|助跑起跳 | Hold Spike|to run and jump | 「スパイク」長押し|助走ジャンプ
+空中按住「扣」|放開＝扣球 | Hold Spike in the air|Let go to hit | 空中で「スパイク」長押し|離して打つ
+蓄力到金色|放開「扣」 | Charge to gold|Let go of Spike | 金色までためて|「スパイク」を離す
+空中輕點「扣」|吊球 | Tap Spike in the air|to tip | 空中で「スパイク」を軽く|フェイント
+右半邊上下拖＝遠近|落點圈移進藍圈 | Drag up/down for distance|Move the target into the blue circle | 右側を上下＝距離|落下点を青い円へ
+點一下「扣」原地拋|發亮再按「扣」 | Tap Spike to toss|Tap again when it glows | 「スパイク」でトス|光ったらもう一度
+按住過一半＝高拋|自動跳發 | Hold past half: high toss|Auto jump serve | 半分より長く＝高いトス|自動でジャンプサーブ
+按住不到一半＝矮拋|自動跳飄 | Hold less than half: low toss|Auto jump float | 半分より短く＝低いトス|自動でジャンプフローター
+對面扣球時|按「攔」 | When they spike|Press Block | 相手が打つとき|「ブロック」
+起跳後|左右拖曳封線 | After you jump|Drag sideways to seal | 跳んだら|左右ドラッグでコースを閉じる
+點畫面|鎖定滑鼠 | Click the screen|to lock the mouse | 画面をクリック|マウスを固定
+移動滑鼠|轉一圈 | Move the mouse|Look all the way around | マウスを動かし|ぐるっと1周
+按住 {}|衝刺跑光體力 | Hold {0}|Sprint until you are out of stamina | {0} 長押し|スタミナが切れるまで走る
+黃圈裡|按住 {} 蹲 | In the yellow circle|Hold {0} to crouch | 黄色い円の中で|{0} 長押しでしゃがむ
+按 {}|切換視角 | Press {0}|to switch view | {0} で|視点切替
+一顆 {}|一顆 {} 上手接 | One with {0}|One overhand with {1} | 1本は {0}|1本は {1} でオーバー
+按住 {}＋{}|接扣球 | Hold {0} + {1}|to take a spike | {0}＋{1}|強打を受ける
+{}＋{}|撲救 | {0} + {1}|Dive | {0}＋{1}|フライング
+{} 助跑|{} 起跳 | {0} to run|{1} to jump | {0} で助走|{1} でジャンプ
+空中按住左鍵|放開＝扣球 | Hold left click in the air|Let go to hit | 空中で左クリック長押し|離して打つ
+蓄力條變金色|放開左鍵 | When the bar turns gold|Let go | ゲージが金色で|左クリックを離す
+空中按右鍵|吊球 | Right click in the air|to tip | 空中で右クリック|フェイント
+滾輪＝遠近|落點圈移進藍圈 | Scroll for distance|Move the target into the blue circle | ホイール＝距離|落下点を青い円へ
+點一下左鍵原地拋|發亮再按左鍵 | Click to toss|Click again when it glows | 左クリックでトス|光ったらもう一度
+按住過一半＝高拋|起跳空中打 | Hold past half: high toss|Jump and hit | 半分より長く＝高いトス|跳んで打つ
+按住不到一半＝矮拋|起跳空中打 | Hold less than half: low toss|Jump and hit | 半分より短く＝低いトス|跳んで打つ
+對面扣球時|按 {} | When they spike|Press {0} | 相手が打つとき|{0}
+起跳後|左右移滑鼠封線 | After you jump|Move the mouse to seal | 跳んだら|マウスでコースを閉じる
+按住 {} 瞄準|{} | Hold {0} to aim|{1*} | {0} 長押しでねらう|{1*}
+按住「舉」瞄準|{} | Hold Set to aim|{0*} | 「トス」長押しでねらう|{0*}
+按住 {}（背對用 {}），看{}、抬頭。力道到亮色區，球到手上放開。 | Hold {0} ({1} if your back is turned), look at {2*} and aim up. Let go when the power is in the bright zone and the ball reaches your hands. | {0} を長押し（背を向けるなら {1}）。{2*}の上を見て、ゲージが明るい所でボールが手に来たら離す。
+按住「舉」拖曳瞄準，看{}、抬頭。力道到亮色區，球到手上放開。 | Hold Set and drag to aim. Look at {0*} and aim up. Let go when the power is in the bright zone and the ball reaches your hands. | 「トス」を長押ししてねらう。{0*}の上を見て、ゲージが明るい所でボールが手に来たら離す。
+面向 4 號位按住 {} 背舉、抬頭。力道到亮色區，球到手上放開。 | Face the left side, hold {0} for a back set and aim up. Let go when the power is in the bright zone and the ball reaches your hands. | レフトを向き {0} 長押しでバックトス、上を見る。ゲージが明るい所でボールが手に来たら離す。
+點畫面鎖定滑鼠。 | Click the screen to lock the mouse. | 画面をクリックしてマウスを固定。
+用 {} 走進黃圈：發球線 → 六米 → 三米線，各站 1 秒。 | Use {0} to walk into the yellow circles: end line, 6 m, then the 3 m line. Stay 1 second in each. | {0} で黄色い円へ：エンドライン → 6 m → アタックライン。1秒ずつ止まる。
+用搖桿走進黃圈：發球線 → 六米 → 三米線，各站 1 秒。 | Use the stick to walk into the yellow circles: end line, 6 m, then the 3 m line. Stay 1 second in each. | スティックで黄色い円へ：エンドライン → 6 m → アタックライン。1秒ずつ止まる。
+轉一圈 360°。 | Look all the way around (360°). | ぐるっと1周（360°）見回す。
+右半邊拖曳手指，轉一圈 360°。 | Drag on the right side to look all the way around (360°). | 右側をドラッグして1周（360°）見回す。
+看向黃圈，走進去站 1 秒。 | Look at the yellow circle, walk in and stay 1 second. | 黄色い円を見て、入って1秒止まる。
+按住 {} 衝刺，把體力跑光。 | Hold {0} to sprint until your stamina runs out. | {0} 長押しでダッシュし、スタミナを使い切る。
+手指拖出搖桿圈外衝刺，把體力跑光。 | Push the stick past the ring to sprint until your stamina runs out. | スティックを円の外まで倒してダッシュし、スタミナを使い切る。
+在黃圈裡按住 {} 蹲 1 秒。 | Hold {0} in the yellow circle to crouch for 1 second. | 黄色い円の中で {0} を長押しし、1秒しゃがむ。
+按 {} 切換視角。 | Press {0} to switch view. | {0} で視点を切り替える。
+按右上「視角」切換。 | Tap View at the top right. | 右上の「視点」を押す。
+走進球的落點圈（不用接）。 | Walk into the landing circle. No need to pass it. | ボールの落下円に入る（受けなくてOK）。
+接 2 顆球：一顆按住 {}，另一顆按住 {} 上手接，球到時放開。 | Pass 2 balls: hold {0} for one, and {1} for an overhand pass. Let go when the ball arrives. | 2本受ける：1本は {0}、もう1本は {1} でオーバー。ボールが来たら離す。
+接 2 顆球：一顆按住「接」（會自己跑過去），另一顆按住「舉」上手接，球到時放開。 | Pass 2 balls: hold Pass for one (you run there automatically), and Set for an overhand pass. Let go when the ball arrives. | 2本受ける：1本は「レシーブ」（自動で走る）、もう1本は「トス」でオーバー。ボールが来たら離す。
+教練扣球：按住 {} 再按 {}，接起 2 顆。 | The coach spikes: hold {0}, then {1}. Pass 2 balls. | コーチの強打：{0} を押しながら {1}。2本上げる。
+教練扣球：按住「接」，接起 2 顆。 | The coach spikes: hold Pass. Pass 2 balls. | コーチの強打：「レシーブ」長押しで2本上げる。
+按住 {} ＋ {} 撲救 1 顆。 | Hold {0} + {1} to dive for 1 ball. | {0} ＋ {1} で1本フライング。
+按住 {} 助跑到網前，按 {} 起跳。 | Hold {0} to run to the net, then press {1} to jump. | {0} でネット前へ助走し、{1} でジャンプ。
+球到身前上方時，空中按住左鍵、放開扣球。 | When the ball is above and in front of you, hold left click in the air, then let go to spike. | ボールが前の上に来たら、空中で左クリックを長押しし、離してスパイク。
+蓄力條到金色時放開左鍵。 | Let go of left click when the bar is gold. | ゲージが金色のとき左クリックを離す。
+起跳後空中按右鍵吊球。 | Jump, then right click to tip. | 跳んで、空中で右クリックするとフェイント。
+搖桿推出圈外助跑到網前，按住「扣」就會起跳。 | Push the stick past the ring to run to the net, then hold Spike to jump. | スティックを円の外まで倒してネット前へ。「スパイク」長押しでジャンプ。
+球到身前上方時，空中按住「扣」、放開扣球。 | When the ball is above and in front of you, hold Spike in the air, then let go. | ボールが前の上に来たら、空中で「スパイク」を長押しし、離して打つ。
+蓄力條到金色時放開「扣」。 | Let go of Spike when the bar is gold. | ゲージが金色のとき「スパイク」を離す。
+起跳後空中輕點「扣」吊球。 | Jump, then tap Spike to tip. | 跳んで、空中で「スパイク」を軽く押すとフェイント。
+拿著球，把落點圈移進藍圈：轉頭＝方向，滾輪＝遠近（先近、再遠）。 | Holding the ball, move the target into the blue circle: look to aim, scroll for distance (near, then far). | ボールを持って落下点を青い円へ：向き＝視点、距離＝ホイール（近い所、次に遠い所）。
+拿著球，右半邊左右拖＝方向、上下拖＝遠近，把落點圈移進藍圈（先近、再遠）。 | Holding the ball, drag the right side: sideways to aim, up/down for distance. Move the target into the blue circle (near, then far). | ボールを持って右側をドラッグ：左右＝向き、上下＝距離。落下点を青い円へ（近い所、次に遠い所）。
+點一下左鍵＝原地拋，球發亮再按左鍵站著打。 | Click once to toss. Click again when the ball glows to hit standing. | 左クリックでトス。光ったらもう一度押して、立ったまま打つ。
+點一下「扣」＝原地拋，球發亮再按「扣」站著打。 | Tap Spike to toss. Tap again when the ball glows to hit standing. | 「スパイク」でトス。光ったらもう一度押して、立ったまま打つ。
+按住左鍵過一半放開＝高拋，自己助跑按 {} 起跳，空中按住左鍵、放開＝跳發。 | Hold left click past half for a high toss. Run, press {0} to jump, hold left click in the air and let go: a jump serve. | 左クリックを半分より長く押すと高いトス。助走して {0} で跳び、空中で長押しして離すとジャンプサーブ。
+按住左鍵不到一半放開＝矮拋，按 {} 起跳，空中按住左鍵、放開＝跳飄。 | Hold left click less than half for a low toss. Press {0} to jump, hold left click in the air and let go: a jump float. | 左クリックを半分より短く押すと低いトス。{0} で跳び、空中で長押しして離すとジャンプフローター。
+按住「扣」過一半放開＝高拋，會自動助跑起跳，空中按住「扣」、放開＝跳發。 | Hold Spike past half for a high toss. You run and jump automatically. Hold Spike in the air and let go: a jump serve. | 「スパイク」を半分より長く押すと高いトス。自動で助走ジャンプ。空中で長押しして離すとジャンプサーブ。
+按住「扣」不到一半放開＝矮拋，會自動起跳，空中按住「扣」、放開＝跳飄。 | Hold Spike less than half for a low toss. You jump automatically. Hold Spike in the air and let go: a jump float. | 「スパイク」を半分より短く押すと低いトス。自動でジャンプ。空中で長押しして離すとジャンプフローター。
+站進網前黃圈，攻擊手扣球時按 {} 起跳。 | Stand in the yellow circle at the net. Press {0} to jump when they spike. | ネット前の黄色い円に入り、相手が打つとき {0} でジャンプ。
+起跳後左右移滑鼠，封直線或斜線。 | After you jump, move the mouse to cover the line or the angle. | 跳んだらマウスを左右に動かし、ストレートかクロスを閉じる。
+起跳後左右拖曳移手，封直線或斜線。 | After you jump, drag sideways to cover the line or the angle. | 跳んだら左右にドラッグして、ストレートかクロスを閉じる。
+打進對面藍區。 | Hit it into the blue zone. | 相手コートの青いエリアへ。
+傳進藍區。 | Pass it into the blue zone. | 青いエリアへ返す。
+本球：{} | This ball: {0*} | このボール：{0*}
+新手教學 第 {n}／{n} 段 | Tutorial {0}/{1} | チュートリアル {0}／{1}
+做到了！ | Nice! | できた！
+已略過這步 | Skipped | スキップしました
+💡 提示 | Hint | ヒント
+略過這步 | Skip step | スキップ
+離開教學 | Leave | 終了
+回選單 | Menu | メニュー
+下一段 | Next | 次へ
+現在就開始 | Start now | すぐ始める
+這段完成！ | Lesson done! | クリア！
+這段完成！馬上進入下一段：{} | Lesson done! Next: {0*} | クリア！次は：{0*}
+恭喜！六段教學全部完成。 | You finished all six lessons! | おめでとう！6つすべてクリアしました。
+球快掉到地上時才按住 {} 再按 {} 撲過去，太早撲會撲空。 | Wait until the ball is about to land, then hold {0} and press {1}. Too early and you will miss. | 床に落ちる直前に {0} を押しながら {1}。早すぎると届きません。
+按住接球會自己跑過去，跑到了等球亮起來再放開。 | Hold Pass to run there, then let go when the ball glows. | 「レシーブ」長押しで自動で走ります。着いたら、光ってから離そう。
+等球靠近身體、亮起來再按，先看落點站好。 | Get to the landing spot first. Press when the ball is close and glows. | 先に落下点へ。ボールが近づいて光ったら押そう。
+照「{}」的方向看過去，力道條到亮色區塊、球到手上時放開 {}／{}。 | Look toward "{0*}". Let go of {1}/{2} when the power is in the bright zone and the ball reaches your hands. | 「{0*}」の方を見て、ゲージが明るい所でボールが手に来たら {1}／{2} を離す。
+等球掉到頭頂前上方再起跳，起跳後再按左鍵。 | Jump when the ball drops to just above and in front of you, then click. | ボールが頭の前上に来たら跳び、それから左クリック。
+看教練：他一起跳你就按 {}，跟他同時跳，手才來得及舉到網上。 | Watch the coach: press {0} the moment they jump. | コーチを見て、跳んだ瞬間に {0}。同時に跳べば間に合います。
+拿著球再按，發完等下一顆球回到手上。 | Press while holding the ball. The next one comes back to you. | ボールを持ってから押そう。次のボールは手に戻ってきます。
+再試一次。 | Try again. | もう一度。
+完成第 {n} 次，準備下一次。 | {0} done. Get ready for the next. | {0}回目クリア。次へ。
+這顆換按住 {} 接球 | Use {0} for this one | 今度は {0} で受けよう
+這顆換按住 {} 上手接 | Use {0} (overhand) for this one | 今度は {0} でオーバー
+這顆要舉到「{}」，請照提示再試一次。 | This one goes to "{0*}". Try again. | これは「{0*}」へ。もう一度。
+等球發亮、掉到身前上方再放開左鍵，太早揮會打不到。 | Wait for the ball to glow above you before you let go. Too early and you will miss. | ボールが光って前の上に来てから離そう。早いと当たりません。
+這球放開時是{}，要在蓄力條變金色時放開。 | You let go at {0*}. Let go when the bar is gold. | 離したのは{0*}。金色のときに離そう。
+白色（太早） | white (too early) | 白（早い）
+白色（再晚一點） | white (a bit later) | 白（もう少し後）
+橘色（蓄過頭一點，橘色在金色上面） | orange (a bit too long) | オレンジ（少しためすぎ）
+紅色（蓄太久） | red (too long) | 赤（ためすぎ）
+不是金色 | a color other than gold | 金色以外
+碰到球了！ | Touched it! | 触った！
+持續 {} / 1.0 秒 | Hold {0} / 1.0 s | キープ {0} / 1.0秒
+走入圈內並按住蹲下，放開就重新計時。 | Step in and hold crouch. Letting go resets the timer. | 円に入ってしゃがみ続けよう。離すとやり直し。
+先轉頭看向目標圈。 | Look at the circle first. | まず円の方を見よう。
+走進圈內停留，離開會重新計時。 | Stay in the circle. Leaving resets the timer. | 円の中で止まろう。出るとやり直し。
+持續衝刺直到耗盡 | keep sprinting until empty | なくなるまでダッシュ
+可以再試一次，或放開滑鼠後按「略過這步」。 | Try again, or free the mouse and press "Skip step". | もう一度試すか、マウスを解放して「スキップ」を押してください。
+新手教學選單 | Tutorial menu | チュートリアル
+教學步驟 | Lesson steps | 手順
+本項練習完成次數 | Reps done | できた回数
+請先進入單人練習房，再開始教學 | Open Practice first | 先に練習モードに入ってください
+場館裡需要一座已架網的排球場 | A volleyball court is needed | バレーボールのコートが必要です
+示範・慢動作 | Demo · Slow motion | お手本・スロー
+示範 | Demo | お手本
+球沒有進入藍色舉球區。面向目標、站穩再接；重扣要蹲低卸力。 | It missed the blue zone. Face the target and stop before you pass. Crouch for hard spikes. | 青いエリアに入りませんでした。目標を向き、止まって受けよう。強打は腰を落として。
+落點沒進藍圈：發之前先把落點圈對準藍圈（轉頭＝方向，滾輪＝遠近）。 | It missed the blue circle. Line up the target before you serve (look to aim, scroll for distance). | 青い円を外れました。打つ前に落下点を合わせよう（向き＝視点、距離＝ホイール）。
+落點沒進藍圈：發之前先把落點圈對準藍圈（轉頭＝方向，右半邊上下拖＝遠近）。 | It missed the blue circle. Line up the target before you serve (look to aim, drag up/down for distance). | 青い円を外れました。打つ前に落下点を合わせよう（向き＝視点、距離＝右側を上下ドラッグ）。
+落點未進入藍色區域，調整方向再試一次。 | It missed the blue zone. Adjust your aim and try again. | 青いエリアを外れました。向きを直してもう一度。
+跳過教學 | Skip | スキップ
+滑鼠左鍵 | Left click | 左クリック
+走到黃圈 | Go to the yellow circle | 黄色い円へ
+換你自己打 | Your turn | 自分で打ってみよう
+用左邊搖桿走到黃圈 | Use the left stick to reach the yellow circle | 左のスティックで黄色い円へ
+按亮的鍵 接球 | Press the lit button to pass | 光るボタンでレシーブ
+按亮的鍵 舉球 | Press the lit button to set | 光るボタンでトス
+按亮的鍵 扣球 | Press the lit button to spike | 光るボタンでスパイク
+按亮的鍵 發球 | Press the lit button to serve | 光るボタンでサーブ
+換你自己打 先按跳，再按扣球 | Your turn: Jump, then Spike | 自分で：ジャンプ、次にスパイク
+找不到球場，請重新整理 | No court found. Please refresh | コートが見つかりません。更新してください
+## 練習選單、挑戰模式
+自由練習 | Free practice | 自由練習
+自己發球、陪練舉球、對碰 | Serve, get set by a partner, or pepper | サーブ、トス役つき、対人パス
+六段基本操作 | Six basic lessons | 基本操作 全6回
+挑戰模式 | Challenge | チャレンジ
+一分鐘挑戰・排行榜 | One minute · Leaderboard | 1分チャレンジ・ランキング
+開始完整教學 | Start the full tutorial | 最初から始める
+繼續：{} | Continue: {0*} | 続きから：{0*}
+再走一次完整教學 | Play the full tutorial again | もう一度最初から
+重設進度 | Reset progress | 進度をリセット
+開始挑戰 | Start | スタート
+再挑戰 | Try again | もう一度
+換項目 | Change | 種目を変える
+結束挑戰 | End | 終了
+{}挑戰 | {0*} challenge | {0*}チャレンジ
+秒 | s | 秒
+扣倒寶特瓶 | Bottles down | ペットボトル倒し
+舉進籃框 | Into the basket | かごに入れたトス
+接起來 | Balls up | 上げた数
+支 | bottles | 本
+顆 | balls | 本
+舉球員會舉各種球，扣倒越多寶特瓶越好。 | The setter mixes it up. Knock down as many bottles as you can. | いろいろなトスが来ます。ペットボトルをたくさん倒そう。
+對面輪流扣球，攔死越多越好。 | Hitters take turns. Stuff as many as you can. | 次々に打ってきます。たくさんシャットアウトしよう。
+把電腦傳來的球舉進 4 號位的籃框。 | Set the passes into the basket at the left. | パスをレフトのかごにトスしよう。
+對面輪流扣球，接起來越多越好。 | Hitters take turns. Pass as many as you can. | 次々に打ってきます。たくさん拾おう。
+歷史 | All time | 通算
+讀取中 | Loading | 読み込み中
+排行榜還沒開放 | The leaderboard is not open yet | ランキングは準備中です
+還沒有人挑戰 | No one has tried yet | まだ記録がありません
+點畫面繼續 | Click to continue | クリックで再開
+時間到 | Time! | 終了！
++{n} 秒 | +{0} s | +{0}秒
+再 {} {} +{n} 秒 | {0} more {1*} for +{2} s | あと{0}{1*}で +{2}秒
+最快 | Fastest | 最速
+最高 | Highest | 最高
+新紀錄 | New record | 新記録
+本週最佳 | Week's best | 今週のベスト
+本週第 {} 名 | No. {0} this week | 今週 {0}位
+最佳 | Best | ベスト
+最快球速 | Top speed | 最速
+最高打點 | Highest contact | 最高打点
+最佳 {} | Best {0} | ベスト {0}
+未設定 | Not set | 未設定

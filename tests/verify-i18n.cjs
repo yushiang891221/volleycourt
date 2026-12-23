@@ -61,15 +61,31 @@ check('玩家打的字不翻：暱稱、房名、聊天內容', () => {
   assert.equal(r.put('chat-line', '[大廳] 新手：開始配對').n.data, '[Lobby] 新手：開始配對');
   assert.equal(r.w.VBI18n.t('大廳 邀請你一起打 2v2'), '大廳 invited you to play 2v2');
 });
-check('大廳頁在樣式之前就載語言，比賽頁還沒載', () => {
-  const h = get('index.html'); assert.ok(h.indexOf('js/i18n.js') > 0 && h.indexOf('js/i18n.js') < h.indexOf('js/mobile-gate.js')); assert.ok(!get('src/gym/shell.html').includes('js/i18n.js'));
+check('比賽中的組合句：裁判、結算、教學、盃賽拆開也翻得到，名字留著', () => {
+  const t = run({ langs: ['en'] }).w.VBI18n.t, j = run({ langs: ['ja'] }).w.VBI18n.t;
+  assert.equal(t('接噴了（沒蹲低、腳還在跑，沒站穩）'), 'Shanked (not low enough, still running, not steady)');
+  assert.equal(t('第 3 局（決勝局，先到 15 分）'), 'Set 3 (deciding set, first to 15)'); assert.equal(t('輪到 大廳 發球'), '大廳 to serve');
+  assert.equal(t('6 對 6 開始！三戰兩勝・每局 25 分・你是舉球（4 號位，前排）'), '6v6 start! Best of 3 · 25 points per set · You are Setter (zone 4, Front)');
+  assert.equal(t('按住 <kbd>Shift</kbd> 衝刺，把體力跑光。'), 'Hold <kbd>Shift</kbd> to sprint until your stamina runs out.');
+  assert.equal(t('發球 5 次、直接得 1 分、失誤 1'), '5 serves, 1 ace, 1 error'); assert.equal(j('12/24（三）20:00'), '12/24（水）20:00');
+  assert.equal(run({ langs: ['en'] }).put('tb-n', '舉對').n.data, '舉對');
+  assert.equal(t('🌱 新手'), '🌱 Beginner'); assert.equal(t('加 AI・舉球 好友'), 'Add AI・Setter as a friend'); assert.equal(t('輪到 AI'), 'AI to serve');
+  assert.equal(run({ langs: ['en'] }).put('tb-n', 'AI・舉球').n.data, 'AI・Setter');
+});
+check('比賽頁每一格比對的字：用翻好的比，不會每格重寫；畫布上的字先翻', () => {
+  const g = f => get('src/gym/game/' + f), S = ['06-interact.js', '11-volley-control.js', '13-match-6v6.js', '17-touch.js'];
+  for (const f of S) for (const m of g(f).matchAll(/textContent\s*!==\s*([^)]{1,30})/g)) assert.ok(m[1].startsWith('uiT('), `${f}：${m[0]}`);
+  assert.match(g('00-imports-setup.js'), /function uiT\(s\) \{ const L = globalThis\.VBI18n; return L \? L\.t\(s\) : s; \}/);
+});
+check('大廳頁、比賽頁都在樣式之前就載語言', () => {
+  const h = get('index.html'); assert.ok(h.indexOf('js/i18n.js') > 0 && h.indexOf('js/i18n.js') < h.indexOf('js/mobile-gate.js')); const g = get('src/gym/shell.html'); assert.ok(g.indexOf('js/i18n.js') > 0 && g.indexOf('js/i18n.js') < g.indexOf('<link rel="stylesheet"'));
 });
 
-// 還沒翻的句子：第一批管的檔案。只列數量，加 --list 看全部
+// 還沒翻的句子：翻過的檔案。只列數量，加 --list 看全部
 const HAN = /[\u4e00-\u9fff]/, key = s => s.replace(/\{n?\}/g, '{}').replace(/\s+/g, ' ').trim(), have = new Set(rows.map(r => key(r[0])));
 const strip = s => s.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/(?<=[;{},)\s])\/\/ .*$/gm, '').replace(/console\.\w+\([^\n]*/g, '');
 const left = {}; let total = 0;   // 電腦球員的名字（小柚子…）不翻
-for (const f of ['index.html', 'js/intro.js', 'js/account-flow.js', 'js/servers.js', 'js/lobby.js', 'js/lobby-hud.js', 'js/lobby-ranked.js', 'js/lobby-party.js', 'js/lobby-guide.js', 'js/mobile-gate.js', 'js/ranks.js', 'js/session-guard.js', 'js/room-options.js', 'js/friends.js', 'js/player-menu.js', 'js/creator.js', 'js/settings.js']) {
+for (const f of ['index.html', 'js/intro.js', 'js/account-flow.js', 'js/servers.js', 'js/lobby.js', 'js/lobby-hud.js', 'js/lobby-ranked.js', 'js/lobby-party.js', 'js/lobby-guide.js', 'js/mobile-gate.js', 'js/ranks.js', 'js/session-guard.js', 'js/room-options.js', 'js/friends.js', 'js/player-menu.js', 'js/creator.js', 'js/settings.js', 'js/match-loading.js', 'js/match-result.js', 'js/match-history.js', 'js/room-flow-ui.js', 'js/room-chat.js', 'js/public-profile.js', 'js/leaderboard.js', 'js/cup-podium.js']) {
   let s = strip(get(f)); if (f === 'js/lobby-ranked.js') s = s.replace(/\[[^\[\]]*'小柚子'[\s\S]*?\]/, '').replace(/\[[^\[\]]*'小晴'[\s\S]*?\]/, ''); if (f === 'index.html') s = s.replace(/<dialog id="lobby-news"[\s\S]*?<\/dialog>/, '');   // 公告長文在後面幾批
   const found = f.endsWith('.html') ? [...s.matchAll(/>([^<>]+)</g), ...s.matchAll(/(?:placeholder|title|aria-label|alt)="([^"]+)"/g)].map(m => m[1]) : [...s.matchAll(/'([^'\n]*)'|"([^"\n]*)"/g)].map(m => m[1] ?? m[2]).filter(x => !/[<>{}`$]/.test(x));
   const miss = [...new Set(found.map(key).filter(x => HAN.test(x) && !have.has(x)))]; if (miss.length) { left[f] = miss; total += miss.length; }

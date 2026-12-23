@@ -28,9 +28,9 @@
 
   document.documentElement.lang = lang;
   const HAN = /[\u3400-\u9fff]/, ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
-  const RAW = '[data-raw],script,style,textarea,.room-name,.pi-name,.sq,.party-label>b,.ms-name,[data-player],.fr-card-who>b,.fr-row b,.chat-line b,.tk-track b';
+  const RAW = '[data-raw],script,style,textarea,.room-name,.pi-name,.sq,.party-label>b,.ms-name,[data-player],.fr-card-who>b,.fr-row b,.chat-line b,.tk-track b,.mp-tag:not(.mp-shout),.room-chat-line,.rc-peek p,.tb-n,.pf-nick,.pf-md-team td.n>span,.pf-cup b,.pick-person,.pick-avatar,.ml-plate b,.mr-box .row .n,.rb-who strong,.rb-pod strong,.cl-name>span:not([class]),.cph-name,.cph-about,.cd-about,.wr-team li>span,.cup-ros li:not(.sl0)>span,.wr-chat li>*,.pk>span:first-child,.pd-who li';
   const exact = new Map(), rules = [], cache = new Map(), done = new WeakMap(), doneAttr = new WeakMap();
-  const norm = s => s.replace(/\s+/g, ' ').trim();
+  const norm = s => s.replace(/[^\S　]+/g, ' ').trim();   // 全形空格留著：程式拿它分段
   // 樣板：{} 任何字、{n} 只有數字；譯文的 {0}{1}… 照順序放回去，{0*} 表示放回去的字也要翻（段位、模式這類）
   api.add = dict => {
     for (const [zh, out] of Object.entries(dict)) {
@@ -40,31 +40,50 @@
     }
     rules.sort((a, b) => b[2] - a[2]); cache.clear();
   };
-  let ready = false;   // 網頁還在讀的時候文字可能只到一半：先只換整句相同的，讀完再換樣板
+  // 英文：1 aces → 1 ace
+  const one = s => lang !== 'en' ? s : s.replace(/、/g, ', ').replace(/(^|[^\d.,:–/])1 ((?:pass|touch)es|(?:ace|error|dig|kill|serve|assist|point|player|team|title|shield|coin|attack|set|day|co-host|achievement)s)\b/g, (_, a, w) => a + '1 ' + w.replace(/(?<=pass|touch)es$|s$/, ''));
   function look(s) {
-    if (exact.has(s)) return exact.get(s);
-    if (!ready) return null;
-    for (const [re, out] of rules) { const m = re.exec(s); if (m) return out.replace(/\{(\d)(\*?)\}/g, (_, i, tr) => { const v = m[+i + 1]; return tr && HAN.test(v) ? look(norm(v)) ?? v : v; }); }
+    const flat = s.replace(/\s+/g, ' ');
+    if (exact.has(flat)) return exact.get(flat);
+    for (const [re, out] of rules) {   // 空格裡還有「・」＝好幾段接在一起，不算對到，留給 part 拆開
+      const m = re.exec(s); if (!m || m.slice(1).some(v => /(?<!AI)[・　]/.test(v))) continue;
+      return one(out.replace(/\{(\d)(\*?)\}/g, (_, i, tr) => { const v = m[+i + 1]; return tr && HAN.test(v) ? part(norm(v)) ?? v : raw(v); }));
+    }
     return null;
   }
+  // 程式把幾段字接起來的（「接噴了（沒蹲低）」「白隊・第 2 局」）：整句找不到就拆開，一段一段找
+  function part(k) {
+    const w = look(k); if (w != null) return w;
+    const e = /^(\p{Extended_Pictographic}\uFE0F? )(.+)$/u.exec(k); if (e) { const v = part(e[2]); return v == null ? null : e[1] + v; }   // 「圖示 段位」
+    for (const cut of [/(\s*[·・｜]\s*|\s*　\s*)/, /(：)/, /(，|（|）|！(?=.))/, /(、)/]) {
+      const p = k.split(cut); if (p.length < 2) continue;
+      let hit = false; const q = p.map((x, i) => { if (i % 2) return lang === 'en' ? EN_CUT[x.trim() || x] ?? x : x; const y = HAN.test(x) ? part(x.trim()) : null; if (y != null) hit = true; return y ?? x; });
+      if (hit) return lang === 'en' ? q.join('').replace(/\)(?=\w)/g, ') ').replace(/ {2,}/g, ' ') : q.join('');
+    }
+    return null;
+  }
+  const EN_CUT = { '，': ', ', '、': ', ', '　': '  ', '：': ': ', '（': ' (', '）': ')', '！': '! ', '・': ' · ', '｜': ' | ' };
   function tr(s) {
     if (!s || !HAN.test(s)) return s;
     if (cache.has(s)) return cache.get(s);
-    const k = norm(s); let r = look(k);
-    if (r == null && ready) { let hit = false; const p = k.split(/(\s*[·・｜]\s*)/); if (p.length > 1) { const q = p.map(x => { const y = HAN.test(x) ? look(x) : null; if (y != null) hit = true; return y ?? x; }); if (hit) r = q.join(''); } }
+    const r = part(norm(s));
+    if (r == null && api.miss.size < 800) api.miss.add(norm(s));
     const v = r == null ? s : s.match(/^\s*/)[0] + r + s.match(/\s*$/)[0];
-    if (ready) { if (cache.size > 3000) cache.clear(); cache.set(s, v); }
+    if (cache.size > 3000) cache.clear(); cache.set(s, v);
     return v;
   }
-  api.t = tr;
+  api.t = tr; api.miss = new Set();   // miss＝沒翻到的（檢查用）
   // 玩家打的字：只換固定的頭尾
-  const raw = s => exact.has(norm(s)) && /^(球友|玩家)$/.test(norm(s)) ? exact.get(norm(s)) : s.replace(/^電腦(?= · )/, () => exact.get('電腦')).replace(/（你）$/, () => (lang === 'en' ? ' ' : '') + (exact.get('（你）') || '（你）'));
+  const RAWOK = /^(球友|玩家|你|隊友|球員|電腦球員|敗方最佳|📢 公告|還沒有人說話|盃賽|未加入|替補|電腦代打|隊長|副隊長)$/;
+  const raw = s => exact.has(norm(s)) && RAWOK.test(norm(s)) ? exact.get(norm(s)) : s.replace(/^電腦(?= · )/, () => exact.get('電腦')).replace(/^((?:🤖 )?AI・)(.+)$/, (m, a, b) => a + (exact.get(b === '舉球' ? '舉球員' : b) || b)).replace(/（電腦）$/, () => (exact.get('（電腦）') || '（電腦）')).replace(/（你）$/, () => (lang === 'en' ? ' ' : '') + (exact.get('（你）') || '（你）'));
   const chat = s => s.replace(/^(📢 公告：|\[大廳\]|\[隊伍\])/, m => exact.get(m) || m);
   function text(n) {
-    const s = n.data; if (!HAN.test(s) || done.get(n) === s) return;
+    let s = n.data; const d = done.get(n); if (d && d[1] === s) return;
+    if (d && document.readyState === 'loading' && s.startsWith(d[1])) s = d[0] + s.slice(d[1].length);   // 網頁分段讀進來：上次只拿到半句，接回原文重翻
+    if (!HAN.test(s)) return;
     const el = n.parentElement; if (!el) return;
     const v = el.closest(RAW) ? raw(s) : el.closest('.chat-line') ? chat(s) : tr(s);
-    if (v !== s) { done.set(n, v); n.data = v; }
+    if (v !== n.data) { done.set(n, [s, v]); n.data = v; }
   }
   function attr(el, a) {
     const s = el.getAttribute(a); if (!s || !HAN.test(s)) return;
@@ -84,7 +103,7 @@
       else attr(m.target, m.attributeName);
     }
   }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
-  document.addEventListener('DOMContentLoaded', () => { ready = true; walk(document.documentElement); });
+  document.addEventListener('DOMContentLoaded', () => walk(document.documentElement));
   for (const f of ['alert', 'confirm', 'prompt']) { const old = window[f]; if (typeof old === 'function') window[f] = (m, ...a) => old.call(window, tr(String(m ?? '')), ...a); }
 
   document.write(`<script src="js/i18n/${lang}.js"><\/script><link rel="stylesheet" href="css/i18n.css">`);   // 同步載：畫面出現前就要有對照表

@@ -210,17 +210,17 @@ async function shareCard(info) {
   const skew = (x, y, w, h, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x + 8, y); g.lineTo(x + w + 8, y); g.lineTo(x + w - 8, y + h); g.lineTo(x - 8, y + h); g.closePath(); g.fill(); };
   // 上：PLAY ONE＋勝負比分
   g.textBaseline = 'alphabetic'; g.font = '400 64px Anton'; g.fillStyle = '#FFF4DF'; g.fillText('PLAY', 64, 120); g.fillStyle = '#FFB81C'; g.fillText('ONE', 64 + g.measureText('PLAY ').width, 120);
-  const res = `${info.won ? '勝' : '敗'} ${String(info.score || '').slice(0, 12)}`; g.font = '900 40px "Noto Sans TC"'; const rw = g.measureText(res).width + 44;
+  const res = `${uiT(info.won ? '勝' : '敗')} ${String(info.score || '').slice(0, 12)}`; g.font = '900 40px "Noto Sans TC"'; const rw = g.measureText(res).width + 44;
   skew(1016 - rw, 74, rw, 62, info.won ? '#D8583A' : '#3A4A63'); g.fillStyle = '#FFF4DF'; g.fillText(res, 1016 - rw + 22, 120);
   // 下：名字、項目標籤、大數字、三格
   const [big, unit, sub, row] = D;
   g.font = '900 56px "Noto Sans TC"'; g.fillStyle = '#FFF4DF'; g.fillText(String(info.name || '').slice(0, 10), 64, 1176);
-  g.font = '900 44px "Noto Sans TC"'; const tw = g.measureText(SHARE_TAG[c]).width + 52; skew(64, 1204, tw, 68, '#FFB81C'); g.fillStyle = '#0B1B3A'; g.fillText(SHARE_TAG[c], 90, 1254);
+  g.font = '900 44px "Noto Sans TC"'; const tw = g.measureText(uiT(SHARE_TAG[c])).width + 52; skew(64, 1204, tw, 68, '#FFB81C'); g.fillStyle = '#0B1B3A'; g.fillText(uiT(SHARE_TAG[c]), 90, 1254);
   g.font = '400 300px Anton'; const bw = g.measureText(big).width; g.lineWidth = 12; g.strokeStyle = '#0B1B3A'; g.lineJoin = 'round'; g.strokeText(big, 58, 1556); g.fillStyle = '#FFB81C'; g.fillText(big, 58, 1556);
   if (unit) { g.font = '900 60px "Noto Sans TC"'; g.fillStyle = '#FFF4DF'; g.fillText(unit, 58 + bw + 18, 1556); }
-  g.font = '500 40px "Noto Sans TC"'; g.fillStyle = 'rgba(255,244,223,.9)'; g.fillText(sub, 64, 1610);
+  g.font = '500 40px "Noto Sans TC"'; g.fillStyle = 'rgba(255,244,223,.9)'; g.fillText(uiT(sub), 64, 1610);
   g.fillStyle = 'rgba(255,244,223,.25)'; g.fillRect(64, 1648, 952, 3);
-  let x = 64; for (const [v, l] of row) { g.font = '400 96px Anton'; g.fillStyle = '#FFF4DF'; g.fillText(v, x, 1770); const w1 = g.measureText(v).width; g.font = '500 34px "Noto Sans TC"'; g.fillStyle = 'rgba(255,244,223,.85)'; g.fillText(l, x, 1816); x += Math.max(w1, g.measureText(l).width) + 56; }
+  let x = 64; for (const [v, zh] of row) { const l = uiT(zh); g.font = '400 96px Anton'; g.fillStyle = '#FFF4DF'; g.fillText(v, x, 1770); const w1 = g.measureText(v).width; g.font = '500 34px "Noto Sans TC"'; g.fillStyle = 'rgba(255,244,223,.85)'; g.fillText(l, x, 1816); x += Math.max(w1, g.measureText(l).width) + 56; }
   g.font = '400 40px Anton'; g.fillStyle = '#1E9489'; g.textAlign = 'right'; g.fillText('PLAYONE.FYI', 1016, 1876); g.textAlign = 'left';
   return cv;
   });

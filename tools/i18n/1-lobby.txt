@@ -129,9 +129,9 @@ ping（毫秒） | ping (ms) | ping（ミリ秒）
 下一頁 › | Next › | 次へ ›
 拖曳轉角色 · 點兩下轉回正面 · 按住 T 炫技 · 隊友看得到 | Drag to turn · Double-click to face front · Hold T to emote | ドラッグで回転 · ダブルクリックで正面 · Tを長押しでエモート
 積分賽 | Ranked | ランクマッチ
-2 對 2 | 2 v 2 | 2 対 2
-6 對 6 | 6 v 6 | 6 対 6
-{n} 對 {n} | {0} v {1} | {0} 対 {1}
+2 對 2 | 2v2 | 2対2
+6 對 6 | 6v6 | 6対6
+{n} 對 {n} | {0}v{1} | {0}対{1}
 娛樂模式 · 即將推出 | Fun Modes · Coming soon | おたのしみ · 近日公開
 開始配對 | Find Match | 対戦開始
 直接用 AI 開打 | Play vs AI now | AIとすぐ対戦

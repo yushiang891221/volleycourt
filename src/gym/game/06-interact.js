@@ -115,7 +115,7 @@ function updateFocus() {
   const btn = $('wk-act'); btn.hidden = !t; if (t) $('wk-act-t').textContent = t;
   const cartButton = $('wk-cart');
   cartButton.hidden = !freeCartMode() || (!draggedCart && (walk.focus?.it?.type !== 'ballcart' || walk.hold));
-  { const t = draggedCart ? '放下球車（G）' : '拖動球車（G）'; if (cartButton.textContent !== t) cartButton.textContent = t; }   /* 12-17 一樣就不重寫 */
+  { const t = draggedCart ? '放下球車（G）' : '拖動球車（G）'; if (cartButton.textContent !== uiT(t)) cartButton.textContent = t; }   /* 12-17 一樣就不重寫 */
   $('wk-cross').classList.toggle('on', !!walk.focus);
 }
 function doInteract(tg) {
@@ -311,7 +311,7 @@ function drawScore() {
   c.fillStyle = '#F4F4F2'; c.fillRect(0, 0, 512, 256);
   c.fillStyle = '#B8322B'; c.fillRect(0, 0, 252, 46); c.fillStyle = '#2F5FA8'; c.fillRect(260, 0, 252, 46);
   c.fillStyle = '#fff'; c.font = 'bold 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText(`主隊  ${sets[0]}`, 126, 24); c.fillText(`${sets[1]}  客隊`, 386, 24);
+  c.fillText(`${uiT('主隊')}  ${sets[0]}`, 126, 24); c.fillText(`${sets[1]}  ${uiT('客隊')}`, 386, 24);
   c.fillStyle = '#1B2638'; c.font = 'bold 170px sans-serif'; c.fillText(String(a), 126, 160); c.fillText(String(b), 386, 160);
   c.fillRect(254, 60, 4, 190);
   scoreTex.needsUpdate = true;
