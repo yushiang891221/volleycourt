@@ -19,4 +19,16 @@ assert.equal(grade(13, 6), '接噴', '飛出場外追不到');
 assert.equal(grade(-1.5, 0), '接噴', '過網');
 assert.equal(grade(1.8, -1.2, { bad: true }), '接噴', '彈回對面、撞網');
 assert.equal(word(ctx.vbRecvGrade({ c: {}, lx: 6 }, P, { x: -5, y: 3, z: 0 }, 25)), '接噴', '太低，沒人舉得到');
-console.log('PASS 接球評分：到位＋弧度為主，來球強放寬');
+// 12-23「要改手感」：接快球看自己做得對不對（vbRecvOff），不擲骰子
+{ const c2 = { Math, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), RECV_ARM: { best: +/best: ([\d.]+)/.exec(line('const RECV_ARM'))[1], from: +/from: ([\d.]+)/.exec(line('const RECV_ARM'))[1] } }; vm.createContext(c2);
+  vm.runInContext(line('const RECV_OFF') + '\n' + fn('vbRecvOff') + '\nthis.R = RECV_OFF;', c2);
+  const B = c2.RECV_ARM.best, ok = { crouch: true, run: 0, over: 0, armDeg: B, phone: false }, off = (v, o) => { const d = c2.vbRecvOff(v, { ...ok, ...o }); return d ? d.m : 0; };
+  assert(!/random/i.test(fn('vbRecvOff')), '不靠運氣');
+  for (const v of [7, 15, 25, 33]) assert.equal(off(v), 0, '蹲好、站穩、對正、按準＝一定到位');
+  for (const o of [{ crouch: false }, { run: 4 }, { over: 0.15 }, { armDeg: 0 }]) {
+    assert.equal(off(11, o), 0, '慢球不變'); assert(off(18, o) > 0 && off(25, o) > off(18, o), '越快越嚴');
+    assert(off(25, o) * c2.R.dist > 1.5 && off(25, o) < c2.R.shank, '只錯一件：偏掉但不會噴 ' + JSON.stringify(o) + off(25, o)); }
+  assert(off(25, { crouch: false, run: 4 }) >= c2.R.shank, '站著又在跑接 90：噴掉');
+  assert(off(25, { over: 0.4 }) >= c2.R.shank, '球離身體太遠：噴掉');
+  assert(off(25, { armDeg: 5, phone: true }) <= off(25, { armDeg: 5 }), '手機的時機比較寬'); }
+console.log('PASS 接球評分：到位＋弧度為主，來球強放寬；接快球看動作、不靠運氣');
