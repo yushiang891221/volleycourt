@@ -24,14 +24,14 @@ function vmLevelAt(lv) {
   const L = mix(A, B); L.name = VM_LEVELS[Math.max(1, Math.min(5, Math.round(lv)))].name; delete L.pro;
   return (VM_LEVELS[lv] = L);
 }
-const VM_ROOM_LV = [5, 4, 3];   // 開房只能選企聯、校隊、高手；練習模式五級都能選
-// 房主設定：AI 強度（隊友和對手一樣；開房只能企聯／校隊／高手）、每局分數、局數
+const VM_ROOM_LV = [5, 4, 3, 1];   // 開房能選企聯、校隊、高手、新手（12-23 使用者「自訂要新增新手等級」）；練習模式五級都能選
+// 房主設定：AI 強度（隊友和對手一樣；開房是企聯／校隊／高手／新手，選新手時真人的電腦隊友強一級）、每局分數、局數
 function vmApplyRoomRules(rules) {
   VM_OPT.tactics = rules.tactics === 'rotation' ? 'rotation' : 'roles';   // 12-08：伺服器裁判沒有 ROOM，開房選的輪轉模式要從開賽規則帶過去
   mrecReset(vmIsPractice() ? '' : `${NET.room || 'room'}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);   // WEB-010：房主開賽＝新的比賽代碼
   VM.langziMatch = MREC.id; /* WEB-022 比賽識別。 */
   VM_OPT.lv = vmLvChoices().includes(rules.lv) ? rules.lv : vmLevelAt(rules.lv) ? rules.lv : 3; VM_OPT.to = VM_OPT.to6 = [15, 20, 25].includes(rules.to) ? rules.to : 25; VM_OPT.sets = VM_OPT.sets2 = [1, 3, 5].includes(rules.bestOf) ? rules.bestOf : 1;
-  VM_BOTS = rules.bots && typeof rules.bots === 'object' ? rules.bots : {};
+  VM_BOTS = rules.bots && typeof rules.bots === 'object' ? rules.bots : {}; VM_NOVICE = rules.lv === 1 && !vmIsPractice() && !Object.keys(VM_BOTS).length;
   VM_CUPTO = rules.cup === 1; }   // 12-22 盃賽才有暫停（伺服器給的規則）   // 2026-12-02 積分賽：AI 座位由伺服器的 AI 帳號坐（名字、各自的強度）   // sets2：2 對 2 開房用的局數（沒開房的 2 對 2 只打一局）
 const practiceRoom = new URLSearchParams(location.search).has('practice');
 function vmIsPractice() { return practiceRoom; }
@@ -40,6 +40,13 @@ const VM_OPT = { to: 7, lv: 2, mate: 3, mode: '2', role: 'OH', sets: 3, to6: 25 
 try { Object.assign(VM_OPT, JSON.parse(localStorage.getItem('vb.vmopt') || '{}')); } catch (e) { /* ignore */ }
 if (!Number.isInteger(VM_OPT.lv) || !VM_LEVELS[VM_OPT.lv]) VM_OPT.lv = 2;   // 積分賽的小數強度不要留到練習選單
 let VM_BOTS = {};   // AI 帳號：{ AI 代號: { name, lv } }（只有積分賽有，其他時候空的）
+// 12-23 使用者「自訂要新增新手等級」：開房選「新手」（VM_NOVICE）、對面全是電腦時，真人的電腦隊友用球友（2 級，不然接不到球一樣贏不了），
+//   對面電腦跟積分賽 500 分一樣再弱 0.3（a.rk，engine/ai-brain.js applyRookie）
+let VM_NOVICE = false;
+function vmNoviceEase() {   // 每次擺發球位置重算一次：真人中途離開、連回來也對
+  if (!VM_NOVICE) return; const man = VM.team.map((T) => T.some((id) => !VM.ai.has(id)));
+  for (const a of VM.ai.values()) { const mine = man[a.team], foe = man[1 - a.team]; a.lv = mine && !foe ? 2 : 1; a.rk = foe && !mine ? 0.3 : 0; }
+}
 const vmLv = (a) => (a && a.lv != null && vmLevelAt(a.lv)) || VM_LEVELS[VM_OPT.lv] || VM_LEVELS[2];   // AI 帳號照自己的強度，其他 AI 隊友和對手同一級
 const vmPro = (a) => !!vmLv(a).pro;
 const vmProLv = () => !!VM_LEVELS[VM_OPT.lv]?.pro;
@@ -165,7 +172,7 @@ function vmSetupServe() {
   VM.phase = 'serve'; VM.ball = null; VM.ext = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++; VM.tossOv = null;
   if (VM.wire) { VM.wire.order.reset(VM.srvSeq); VM.wire.history = []; VM.wire.event = null; VM.wire.dirty = true; }
   const whistleDelay = VM.firstServePending ? 10500 : 2500; VM.firstServePending = false;
-  vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + whistleDelay; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null; VM.srvWait = null; VM.srvResend = performance.now();   // 第一球等 10.5 秒，之後每球照一般發球節奏
+  vmNoviceEase(); vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + whistleDelay; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null; VM.srvWait = null; VM.srvResend = performance.now();   // 第一球等 10.5 秒，之後每球照一般發球節奏
   const srv = vmServer(), s = vmSide(VM.srvTeam);
   VM.serveAt = VM.t + whistleDelay / 1000 + 0.5 + gameRandom() * 1.6;   // AI：吹哨後 0.5～2 秒發
   // AI 先站位：發球的人在底線後，其他人在自己半場

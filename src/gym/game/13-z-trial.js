@@ -12,6 +12,7 @@ function trialStart() {
   mrecReset(`trial-${Date.now().toString(36)}`);
   vmStart(c, sg, null);
   const mate = VM.ai.get('aiT'); if (mate) mate.lv = TRIAL_RULES.mate;
+  for (const a of VM.ai.values()) a.slow = a.team === 1;   // 12-23 使用者：對面電腦打的球改到最慢，訪客自己打的照常（engine/ai.js AI_SLOW_SPK）；隊友也慢的話得不了分、一場從 4 分拖到 5.5 分鐘，所以隊友照常
   VM.srvTeam = VM.firstSrv = 1; VM.srvIdx[0] = 1; vmDropHeld(); vmSetupServe();   // 第一球對面發：先學走位、接球；我們拿到發球權時先輪到玩家發
   let taught = false; try { taught = localStorage.getItem('vb.trial.taught') === '1'; } catch (e) { /* 不能存就每次都教 */ }
   if (!taught) teachStart();   // 邊打邊教（13-z-trial-teach.js）；教完、沒打完就離開的，下次不用再教

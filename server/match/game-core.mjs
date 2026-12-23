@@ -2470,19 +2470,24 @@ export function createGameCore(S = {}) {
     const L = mix(A, B); L.name = VM_LEVELS[Math.max(1, Math.min(5, Math.round(lv)))].name; delete L.pro;
     return (VM_LEVELS[lv] = L);
   }
-  const VM_ROOM_LV = [5, 4, 3];
+  const VM_ROOM_LV = [5, 4, 3, 1];
   function vmApplyRoomRules(rules) {
     VM_OPT.tactics = rules.tactics === 'rotation' ? 'rotation' : 'roles';   // 12-08：伺服器裁判沒有 ROOM，開房選的輪轉模式要從開賽規則帶過去
     mrecReset(vmIsPractice() ? '' : `${NET.room || 'room'}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);   // WEB-010：房主開賽＝新的比賽代碼
     VM.langziMatch = MREC.id; /* WEB-022 比賽識別。 */
     VM_OPT.lv = vmLvChoices().includes(rules.lv) ? rules.lv : vmLevelAt(rules.lv) ? rules.lv : 3; VM_OPT.to = VM_OPT.to6 = [15, 20, 25].includes(rules.to) ? rules.to : 25; VM_OPT.sets = VM_OPT.sets2 = [1, 3, 5].includes(rules.bestOf) ? rules.bestOf : 1;
-    VM_BOTS = rules.bots && typeof rules.bots === 'object' ? rules.bots : {};
+    VM_BOTS = rules.bots && typeof rules.bots === 'object' ? rules.bots : {}; VM_NOVICE = rules.lv === 1 && !vmIsPractice() && !Object.keys(VM_BOTS).length;
     VM_CUPTO = rules.cup === 1; }
   const practiceRoom = new URLSearchParams(location.search).has('practice');
   function vmIsPractice() { return practiceRoom; }
   const vmLvChoices = () => (vmIsPractice() ? [1, 2, 3, 4, 5] : VM_ROOM_LV);
   const VM_OPT = { to: 7, lv: 2, mate: 3, mode: '2', role: 'OH', sets: 3, to6: 25 };
   let VM_BOTS = {};
+  let VM_NOVICE = false;
+  function vmNoviceEase() {   // 每次擺發球位置重算一次：真人中途離開、連回來也對
+    if (!VM_NOVICE) return; const man = VM.team.map((T) => T.some((id) => !VM.ai.has(id)));
+    for (const a of VM.ai.values()) { const mine = man[a.team], foe = man[1 - a.team]; a.lv = mine && !foe ? 2 : 1; a.rk = foe && !mine ? 0.3 : 0; }
+  }
   const vmLv = (a) => (a && a.lv != null && vmLevelAt(a.lv)) || VM_LEVELS[VM_OPT.lv] || VM_LEVELS[2];
   const vmPro = (a) => !!vmLv(a).pro;
   const vmProLv = () => !!VM_LEVELS[VM_OPT.lv]?.pro;
@@ -2565,7 +2570,7 @@ export function createGameCore(S = {}) {
     VM.phase = 'serve'; VM.ball = null; VM.ext = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++; VM.tossOv = null;
     if (VM.wire) { VM.wire.order.reset(VM.srvSeq); VM.wire.history = []; VM.wire.event = null; VM.wire.dirty = true; }
     const whistleDelay = VM.firstServePending ? 10500 : 2500; VM.firstServePending = false;
-    vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + whistleDelay; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null; VM.srvWait = null; VM.srvResend = performance.now();   // 第一球等 10.5 秒，之後每球照一般發球節奏
+    vmNoviceEase(); vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + whistleDelay; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null; VM.srvWait = null; VM.srvResend = performance.now();   // 第一球等 10.5 秒，之後每球照一般發球節奏
     const srv = vmServer(), s = vmSide(VM.srvTeam);
     VM.serveAt = VM.t + whistleDelay / 1000 + 0.5 + gameRandom() * 1.6;   // AI：吹哨後 0.5～2 秒發
     // AI 先站位：發球的人在底線後，其他人在自己半場

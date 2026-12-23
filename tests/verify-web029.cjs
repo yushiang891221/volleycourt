@@ -149,6 +149,10 @@ const { pathToFileURL } = require('node:url');
     t = TW(19, 59, 50); mm = mk(); mm.add({ key: 's1', mode: '2v2', players: ppl('a', 1) }); assert.equal(step(mm, 25).length, 1, '19:59 開始排的照非尖峰，跨過 20:00 不改規則');
   }
 
+  // 12-23 使用者「積分賽改弱」：1000 分以下對手電腦再變弱，0 分最弱、慢慢接到 1000 分剛好恢復正常；連輸 3 場用最弱的 1
+  for (let r = 0, last = Infinity; r <= 1000; r += 100) { const k = M.rookieFor(r); assert.ok(k < last, `${r} 分要比低分的強`); last = k; }
+  for (const r of [1000, 1001, 3000, 9000]) assert.equal(M.rookieFor(r), 0);
+  assert.equal(M.rookieFor(500, true), 1); assert.ok(M.rookieFor(0) < 1);
   // 12-22 使用者「連輸3場對新手來說的話就可以遇到最爛的AI」＋「新手＝天梯 1000 分以下」
   {
     const run = {};

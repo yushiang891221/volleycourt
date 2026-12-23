@@ -35,7 +35,7 @@ export function createAi(G) {
   }
   function vmAiServe(a) {
     const sd = G.vmSide(a.team), err = G.gameRandom(), L = aiLv(a), rk = aiBrain(a).srvRisk, S0 = L.serve || {}, S = { jump: (S0.jump || 0) * rk, jfloat: (S0.jfloat || 0) * rk, float: S0.float || 0 }, rt = G.gameRandom();
-    const type = rt < S.jump ? 'jump' : rt < S.jump + S.jfloat ? 'jfloat' : rt < S.jump + S.jfloat + S.float ? 'float' : 'std', sweet = (type === 'jump' || type === 'jfloat') && G.gameRandom() < L.sweet;
+    const type = a.slow ? 'std' : rt < S.jump ? 'jump' : rt < S.jump + S.jfloat ? 'jfloat' : rt < S.jump + S.jfloat + S.float ? 'float' : 'std', sweet = (type === 'jump' || type === 'jfloat') && G.gameRandom() < L.sweet;
     const g0 = vmPickGap(a, sd, 3, 8.3, 3.6); let tx = g0.tx, tz = g0.tz, net = false;
     const outK = type === 'jump' ? (sweet ? 1 : 1.8) : 1;   // 跳發比較容易失誤（沒打到甜蜜點更容易）
     if (err < L.out * 0.8 * outK) { if (G.gameRandom() < 0.5) tx = -sd * (9.6 + G.gameRandom() * 1.5); else tz = Math.sign(tz || 1) * (4.9 + G.gameRandom()); }
@@ -45,6 +45,7 @@ export function createAi(G) {
     //   跳發在打之前 0.45 秒起跳（跳到最高點打），時間到才真的發出去；發球的球路、失誤率照舊
     a.srvPlan = { type, sweet, tx, tz, net, t0: G.VM.t, jumped: false }; a.pose = jumpH ? 26 : 25; a.swingT = AI_TOSS[jumpH ? 1 : 0] + 0.2;
   }
+  const AI_SLOW_SPK = 9;   // 12-23 使用者「訪客模式比賽的 AI 要把球速改到最慢」「但是訪客打是正常的」：體驗場對面的電腦（a.slow）扣球固定約 32 km/h（新手級 43～54）、只發一般發球，用飛得到的最慢那條弧線
   const AI_TOSS = [0.95, 1.05];   // 拋球到打的時間（一般、跳發）；13-match-6v6.js vmTossBall 用同一組
   function vmAiServeStep(a) {
     const P = a.srvPlan; if (!P) return;
@@ -56,7 +57,7 @@ export function createAi(G) {
     a.bs = 0; a.srvPlan = null; const sd = G.vmSide(a.team), L = aiLv(a); let tx = tx0, tz = tz0;
     const p = new G.THREE.Vector3(...(() => { const [x, z] = G.vmW(a.x - sd * (jumpH ? 0.6 : 0.3), a.z); return [x, jumpH ? 3.25 : 2.4, z]; })()), [wx, wz] = G.vmW(tx, tz);   // 12-10 使用者選「改擊球點」：站發 2.6 → 2.4 m（手伸直搆得到；G.serveVel 照新高度算球路、照樣留過網餘裕）
     const m = G.newBallMesh(); m.position.copy(p); G.ballsGroup.add(m);
-    const spd = type === 'jump' ? (sweet ? 28 + G.gameRandom() * 3 : 20 + G.gameRandom() * 5) : type === 'jfloat' ? 15 + G.gameRandom() * 2 : type === 'float' ? 12.5 : 13, g = type === 'jump' ? 14.3 : 9.8;
+    const spd = a.slow ? 1 : type === 'jump' ? (sweet ? 28 + G.gameRandom() * 3 : 20 + G.gameRandom() * 5) : type === 'jfloat' ? 15 + G.gameRandom() * 2 : type === 'float' ? 12.5 : 13, g = type === 'jump' ? 14.3 : 9.8;
     let v = G.serveVel(p, wx, wz, spd, g, G.VM.c, 0, type === 'float' || type === 'jfloat' ? 0.45 : 0.22); if (net) v.y -= 1.6;   // 過網留餘裕：飄球會晃，留多一點
     const b = { m, v, rest: 0 }; m.userData.ball = b; G.balls.push(b);
     if (type === 'jump' || type === 'std') { const hv = Math.hypot(v.x, v.z) || 1, sq = typeof q === 'number' ? q : 0.8; b.spinW = new G.THREE.Vector3(v.z / hv, 0, -v.x / hv).multiplyScalar(type === 'jump' ? 45 + 25 * sq : 15); }   /* 跳發強上旋、一般發球輕上旋；飄球不轉 */
@@ -736,6 +737,7 @@ export function createAi(G) {
         else if (rc < (0.1 + 0.7 * aim) * BR.tool) tz = capZ(tx, G.clamp(a.z + (bl.z - side * 1.0 - a.z) / f, -4.2, 4.2));   // 繞手：打攔網沒封到的裡面那邊
       }
     }
+    if (a.slow) spd = AI_SLOW_SPK;
     spd = Math.min(spd, 139 / 3.6);   // 12-16 電腦扣球最快 139 km/h（跟真人一樣）
     const [wx, wz] = G.vmW(tx, tz);
     let v;
@@ -865,6 +867,16 @@ export function createAi(G) {
     const s = G.VM.team[team].find((id) => G.VM.role[id] === 'S'); if (s && s !== passer) return s;
     return G.VM.team[team].find((id) => id !== passer && G.VM.role[id] === 'OPP') || G.VM.team[team].find((id) => id !== passer && G.vm6Front(id)) || G.VM.team[team].find((id) => id !== passer);   // 舉球員自己接了第一球：舉對或前排的人來舉
   }
+  // 12-23 使用者「舉 4 號位的時候攔中會一直跑過去搶，但是他打不到」「大砲就不會動」「舉對還會跑到 4 號位搶大砲的球」：
+  //   真人舉的球（電腦舉的本來就指定給誰）以前誰離落點近誰打，攔中準備快攻站得比大砲近就被選走。改成先看球在哪一區（左 4 號位／中 3 號位／右 2 號位）：不是自己那區的前排多算距離，
+  //   還在空中的（攔中假跑快攻）、跑不到的也多算。真人就站在球旁邊（1.5 m 內）＝他想打，照舊給他
+  const vm6LanePen = function (team, id, sp, d) {
+    if (G.vmSmallCount() || !G.vm6Front(id) || (!G.VM.ai.has(id) && d < 1.5)) return 0;
+    const L = sp.z / G.vmSide(team), want = L > 1.5 ? 1 : L < -1.5 ? -1 : 0, r = G.VM.role[id], k = G.vm6Idx(id);
+    const mine = G.VM.tactics === 'rotation' ? k - 2 : r === 'OH' ? 1 : r === 'MB' ? 0 : -1;
+    const q = G.VM.ai.get(id);
+    return [0, 4, 5][Math.abs(mine - want)] + (q && q.y > 0.05 && sp.t > 0.5 ? 2.5 : 0) + (d > Math.min(5.5, 0.8 + 3.6 * sp.t) ? 3 : 0);
+  };
   function vm6AttackerFor(team, b, setterId) {
     // 真人舉快攻：球往上升時就打，照「掉到 2.8 m 的地方」找會找錯人 → 舉球的人瞄的是哪個已經起跳的隊友，跟著擊球資料一起送來（b.setTo）
     //   不能用球路猜：中間手假跑時就站在舉球員旁邊，舉去 4 號位的球也會從他旁邊經過，會被他搶走（2026-12-01 上線前實測抓到）
@@ -875,7 +887,7 @@ export function createAi(G) {
       if (id === setterId) continue;
       const q = G.vmPos(id); if (!q) continue;
       if (!G.vm6Front(id) && sp.x * sd < 2.9) continue;
-      const cost = Math.hypot(q.x - sp.x, q.z - sp.z) * (G.VM.ai.has(id) ? 1 : 0.6) + (G.VM.role[id] === 'S' ? 4 : 0);
+      const dq = Math.hypot(q.x - sp.x, q.z - sp.z), cost = dq * (G.VM.ai.has(id) ? 1 : 0.6) + vm6LanePen(team, id, sp, dq) + (G.VM.role[id] === 'S' ? 4 : 0);
       if (G.VM.role[id] === 'S' && G.vmProLv()) { if (!best || cost - 4 < best.cost) best = { id, cost: cost - 4 }; continue; }   // 企聯：舉球員也會打（不再避開 S）
       if (!best || cost < best.cost) best = { id, cost };
     }
@@ -893,9 +905,9 @@ export function createAi(G) {
   }
   // 12-10 使用者：電腦比較常舉給真人打 → 80%（以前 55%、而且有好幾個真人時永遠給同一個），幾個真人照權重抽
   const HUMAN_SET = 0.8;
-  function vmPickHuman(opt) {
+  function vmPickHuman(opt, p = HUMAN_SET) {
     const human = opt.filter((q) => !G.VM.ai.has(q[1]));
-    if (!human.length || G.gameRandom() >= HUMAN_SET) return null;
+    if (!human.length || G.gameRandom() >= p) return null;
     let r = G.gameRandom() * human.reduce((sum, q) => sum + q[2], 0);
     for (const q of human) { r -= q[2]; if (r <= 0) return { n: q[0], id: q[1] }; }
     return { n: human[0][0], id: human[0][1] };
@@ -1163,9 +1175,12 @@ export function createAi(G) {
       opt.push([kind,id,w]);
     }
     if(!opt.length)return {id:a.id,n:4};
+    // 12-23 使用者「5vs5 的時候明明前排有人卻一直舉後排」：以前每個人機會一樣，後排人多就大多舉後排（實測 73%）→ 前排有人可以打時，前排合起來占 FRONT_SET；3 對 3 照舊只給後排
+    const isF=q=>q[0]===1||q[0]===3,FRONT_SET=0.75,sum=f=>opt.reduce((s,q)=>s+(isF(q)===f?q[2]:0),0),wf=sum(true),wb=sum(false),mix=wf>0&&wb>0;
+    if(mix)for(const q of opt)q[2]*=isF(q)?FRONT_SET/wf:(1-FRONT_SET)/wb;
     const call=a.team===G.vmTeamOf(G.vmMe())&&G.VM.call&&G.VM.t-G.VM.call.t<8?G.VM.call:null;
     if(call){G.VM.call=null;const o=opt.find(q=>q[0]===call.n);if(o)return {n:o[0],id:o[1]};}
-    {const h=vmPickHuman(opt);if(h)return h;}
+    {const f=opt.filter(isF),h=(mix&&vmPickHuman(f))||vmPickHuman(mix?opt.filter(q=>!isF(q)):opt,mix?0.4:undefined);if(h)return h;}   // 真人照樣比較常拿到球；真人在後排、前排也有人時減半（0.8 → 0.4），不然還是一直舉後排
     let r=G.gameRandom()*opt.reduce((s,q)=>s+q[2],0);for(const q of opt){r-=q[2];if(r<=0)return {n:q[0],id:q[1]};}
     return {n:opt[0][0],id:opt[0][1]};
   }

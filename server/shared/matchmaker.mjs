@@ -18,7 +18,10 @@ function interp(x, a, b) {
   return C[C.length - 1][b];
 }
 export function aiLevelFor(rating) { return Math.max(1, Math.round(interp(Number.isFinite(rating) ? rating : 500, 0, 1) * 20) / 20); }   // 遊戲的強度（最低 1＝新手；0.05 級一格）
-export function rookieFor(rating) { const e = interp(Number.isFinite(rating) ? rating : 500, 0, 1); return Math.round(Math.max(0, Math.min(1, (1 - e) / 2)) * 100) / 100; }   // 新手再往下弱多少（0～1，engine/ai-brain.js 的 applyRookie）
+// 12-23 使用者「積分賽改弱」（新手一直打不贏）：1000 分以下的對手電腦在「新手」之下再變弱，分數越低越弱（1000 分＝0、0 分＝ROOKIE_MAX）；連輸 3 場（easyFoes）直接用最弱的 1
+//   12-13 重排 AI_CURVE 之後最低就是 1 級，照曲線換算的菜鳥程度永遠是 0，連輸 3 場也幾乎沒變弱；改成不看曲線、直接照分數
+export const ROOKIE_MAX = 0.6;
+export function rookieFor(rating, easy = false) { if (easy) return 1; const r = Number.isFinite(rating) ? rating : 500; return Math.round(Math.max(0, Math.min(1, 1 - r / EASY_MAX)) * ROOKIE_MAX * 100) / 100; }   // 新手再往下弱多少（0～1，engine/ai-brain.js 的 applyRookie）
 // 2026-12-11 使用者：真人的電腦隊友高一階（只限對手全是電腦）：新手以下／新手→球友、球友→高手、高手→校隊、校隊→校隊、企聯→企聯
 //   真人強度＝aiLevelFor(積分)，取整數那一階查表；隊友強度不低於真人自己（校隊 4.5 還是 4.5）
 export const AI_MATE_UP = { 1: 2, 2: 3, 3: 4, 4: 4, 5: 5 };

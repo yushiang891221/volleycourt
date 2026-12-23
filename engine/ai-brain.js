@@ -57,19 +57,20 @@ export function applyCard(L, card) {
 
 // 菜鳥程度（2026-12-06 使用者：玩家從 1000 分開始幾乎全輸、一路掉到 0 分還是贏不了）：
 //   r＝0～1，套在最弱的新手（強度 1）上面再變弱：跑得慢、反應慢、接舉誤差大、常接噴、扣得輕又常失誤、攔網常攔不到、只會一般發球
-//   積分 2000 以下才會有（見 server/shared/matchmaker.mjs 的 AI_CURVE），1000 分＝0.5、0 分＝1
+//   積分 1000 以下才會有、連輸 3 場＝1（見 server/shared/matchmaker.mjs 的 rookieFor）
+//   12-23 重調：使用者 12-13 嫌低等電腦「一直擺爛失誤」→ 主要弱在跑慢、反應慢、球輕、判斷差，失誤只多一點點
 export function applyRookie(L, r) {
   if (!(r > 0)) return L; r = Math.min(1, r);
   return {
     ...L,
-    speed: L.speed * (1 - 0.3 * r),
-    react: L.react + 0.3 * r,
-    passErr: L.passErr * (1 + 1.4 * r),
-    miss: Math.min(0.6, L.miss + 0.3 * r),
-    setErr: L.setErr * (1 + 1.4 * r),
+    speed: L.speed * (1 - 0.4 * r),
+    react: L.react + 0.4 * r,
+    passErr: L.passErr * (1 + 0.5 * r),
+    miss: Math.min(0.6, L.miss + 0.06 * r),
+    setErr: L.setErr * (1 + 0.5 * r),
     spike: [L.spike[0] * (1 - 0.3 * r), L.spike[1] * (1 - 0.3 * r)],
-    out: L.out + 0.1 * r,
-    net: L.net + 0.07 * r,
+    out: L.out + 0.02 * r,
+    net: L.net + 0.015 * r,
     tip: L.tip + 0.1 * r,
     blockSkill: L.blockSkill * (1 - 0.55 * r),
     judge: L.judge + 0.5 * r,
