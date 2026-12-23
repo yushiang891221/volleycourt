@@ -1,0 +1,857 @@
+# 第一批：開始畫面、登入、大廳、配對、好友、捏臉、設定。格式：中文 | 英文 | 日文
+# {} 任何字、{n} 數字；譯文用 {0}{1} 放回去，{0*} 表示放回去的字也要翻
+## 開始畫面
+開網頁就能玩，和朋友一起打排球。 | Play volleyball with friends, right in your browser. | ブラウザですぐ遊べる、友だちとバレーボール。
+點排球開始遊戲 | Tap the ball to start | ボールを押してスタート
+Play One｜遊戲大廳 | Play One | Lobby | Play One｜ロビー
+與球友一起上場，打好每一球。 | Step on the court together and make every ball count. | 仲間とコートへ。一球一球を大切に。
+一起上場，打好每一球。 | Make every ball count. | 一球一球を大切に。
+玩家提醒：正式網址已更新為 | Notice: our address is now | お知らせ：新しいアドレスは
+，請更新書籤並從新網址進入。 | . Please update your bookmark. | です。ブックマークの更新をお願いします。
+開始遊戲 | Play | スタート
+跳過動畫 | Skip | スキップ
+跳過 · Esc | Skip · Esc | スキップ · Esc
+連線中… | Connecting… | 接続中…
+伺服器… | Server… | サーバー…
+換伺服器 | Change server | サーバーを変更
+載入或儲存失敗，按此重試 | Something went wrong. Tap to retry | 読み込みに失敗しました。押して再試行
+原因： | Reason: | 原因：
+未知 | Unknown | 不明
+使用 Google 登入 | Sign in with Google | Googleでログイン
+{}使用 Google 登入 | {0}Sign in with Google | {0}Googleでログイン
+## 登入
+這裡不能登入 Google，請改用 Safari 或 Chrome 打開 | Google sign-in does not work here. Please open this page in Safari or Chrome | ここではGoogleログインが使えません。SafariかChromeで開いてください
+登入開始打球 | Sign in to play | ログインしてプレイ
+登入後，你的角色外觀和暱稱會存在帳號裡，換電腦也能用。 | Your character and nickname are saved to your account, so you can play on any device. | キャラクターとニックネームはアカウントに保存され、別の端末でも使えます。
+登入即表示你同意我們依 | By signing in, you agree that we handle your data under our | ログインすると、
+隱私權政策 | Privacy Policy | プライバシーポリシー
+處理你的資料。 | . | に沿って情報を扱うことに同意したことになります。
+正在前往 Google… | Opening Google… | Googleへ移動中…
+Google 登入未能開始，請重試。 | Google sign-in could not start. Please try again. | Googleログインを開始できませんでした。もう一度お試しください。
+Google 登入未能開始，請確認網路後重試。 | Google sign-in could not start. Check your connection and try again. | Googleログインを開始できませんでした。通信状況を確認してもう一度お試しください。
+取一個暱稱 | Choose a nickname | ニックネームを決めよう
+球友會在球場上看到這個名字（2～8 個字）。 | Other players will see this name on the court (2–8 characters). | コートで表示される名前です（2～8文字）。
+確定 | OK | OK
+儲存失敗，請重試。 | Could not save. Please try again. | 保存できませんでした。もう一度お試しください。
+連不上帳號服務 | Cannot reach the account service | アカウントサービスに接続できません
+重試 | Retry | 再試行
+這個暱稱已有人使用，請換一個。 | That nickname is taken. Please choose another. | このニックネームは使われています。別の名前にしてください。
+帳號服務暫時無法連線，請確認網路後重試。 | Cannot reach the account service. Check your connection and try again. | アカウントサービスに接続できません。通信状況を確認してもう一度お試しください。
+帳號服務暫時無法連線或儲存，請確認網路後重試。 | Could not reach the account service or save. Check your connection and try again. | 接続または保存ができませんでした。通信状況を確認してもう一度お試しください。
+球衣存進帳號失敗 | Could not save your jersey | ユニフォームを保存できませんでした
+球衣存進帳號失敗，稍後會再試 | Could not save your jersey. We will try again shortly | ユニフォームを保存できませんでした。あとで再試行します
+暱稱儲存失敗 | Could not save your nickname | ニックネームを保存できませんでした
+玩家 | Player | プレイヤー
+球友 | Player | プレイヤー
+切換帳號 | Switch account | アカウント切替
+登入設定不完整，請填寫專案網址與公開金鑰。 | Sign-in is not set up correctly. | ログイン設定が正しくありません。
+暱稱不能用表情符號 | Nicknames cannot contain emoji | ニックネームに絵文字は使えません
+暱稱不能包含控制字元或換行。 | Nicknames cannot contain special characters or line breaks. | ニックネームに制御文字や改行は使えません。
+暱稱不能包含控制字元 | Nicknames cannot contain special characters | ニックネームに制御文字は使えません
+暱稱需要 2～{n} 字。 | Nicknames must be 2–{0} characters. | ニックネームは2～{0}文字です。
+暱稱需要 2～{n} 字 | Nicknames must be 2–{0} characters | ニックネームは2～{0}文字です
+暱稱需為 1～12 字 | Nicknames must be 1–12 characters | ニックネームは1～12文字です
+尚未登入或登入已失效 | You are signed out | ログインしていないか、期限が切れました
+尚未登入或登入已失效，請重新使用 Google 登入。 | You are signed out. Please sign in with Google again. | ログインの期限が切れました。もう一度Googleでログインしてください。
+角色外觀格式錯誤，請重新建立角色。 | Your character data is invalid. Please create your character again. | キャラクターのデータが正しくありません。もう一度作成してください。
+請先登入 Google 帳號。 | Please sign in with Google first. | 先にGoogleでログインしてください。
+登入帳號已變更，請重試。 | The signed-in account changed. Please try again. | ログイン中のアカウントが変わりました。もう一度お試しください。
+刪除帳號失敗，請確認網路後重試。 | Could not delete the account. Check your connection and try again. | アカウントを削除できませんでした。通信状況を確認してもう一度お試しください。
+登出失敗，請確認網路後重試。 | Could not sign out. Check your connection and try again. | ログアウトできませんでした。通信状況を確認してもう一度お試しください。
+登入服務載入失敗，請確認網路後重試。 | Could not load sign-in. Check your connection and try again. | ログイン機能を読み込めませんでした。通信状況を確認してもう一度お試しください。
+帳號已刪除 | Account deleted | アカウントを削除しました
+你的帳號、暱稱和角色外觀都已從伺服器刪除。之後想再玩，按「開始遊戲」用 Google 登入就會建立新帳號。 | Your account, nickname and character have been deleted. To play again, press "Play" and sign in with Google to make a new account. | アカウント、ニックネーム、キャラクターを削除しました。また遊ぶときは「スタート」からGoogleでログインすると、新しいアカウントが作られます。
+帳號在其他地方登入了 | Signed in somewhere else | 別の場所でログインしました
+同一個帳號只能在一個地方玩，所以這裡已經離開遊戲。要在這裡繼續玩，按「開始遊戲」重新進入就好（另一邊會被登出）。 | An account can only play in one place at a time, so this window has left the game. To play here, press "Play" again (the other one will be signed out). | 同じアカウントで遊べるのは1か所だけなので、ここではゲームを終了しました。ここで続けるには「スタート」を押してください（もう一方はログアウトされます）。
+知道了 | Got it | わかりました
+## 伺服器、連線
+台北 | Taipei | 台北
+台灣 | Taiwan | 台湾
+推薦 | Best | おすすめ
+離線 | Offline | オフライン
+ping（毫秒） | ping (ms) | ping（ミリ秒）
+連不上 | No response | 接続不可
+量測中 | Checking | 測定中
+目前人數 | Players | 人数
+找不到伺服器清單，請稍後再試。 | Could not load the server list. Please try again later. | サーバー一覧を取得できません。しばらくしてからお試しください。
+⚠️ 伺服器都連不上，自動重試中 | No server is responding. Retrying automatically | サーバーに接続できません。自動で再試行しています
+選擇伺服器 | Choose a server | サーバーを選択
+進入{} | Enter {0*} | {0*}に入る
+{n} 人在線 | {0} online | {0}人オンライン
+人在線 | online | 人オンライン
+已連線 | Connected | 接続済み
+連線中斷，重試中 | Connection lost. Retrying | 接続が切れました。再接続中
+伺服器：{} | Server: {0*} | サーバー：{0*}
+連不上 · 自動重試中 | Offline · Retrying | 接続不可 · 再試行中
+正在重新連線，名單可能尚未更新 | Reconnecting. This list may be out of date | 再接続中です。一覧が古い場合があります
+尚未連線，房間清單可能已過期 | Not connected. This room list may be out of date | 未接続です。ルーム一覧が古い場合があります
+大廳尚未連線，請稍後再試 | Not connected to the lobby yet. Please try again shortly | ロビーに接続していません。少し待ってからお試しください
+還沒連上，請稍後再試 | Not connected yet. Please try again shortly | まだ接続していません。少し待ってからお試しください
+伺服器維修中，斷線請 | Server maintenance. If disconnected, | メンテナンス中です。切断されたら
+重新整理 | Refresh | 更新
+{} 伺服器維修，暫停排位 倒數 | {0} maintenance, ranked paused | {0} メンテナンス（ランク停止中） あと
+{} 伺服器維修 倒數 | {0} maintenance in | {0} メンテナンス あと
+{} 伺服器維修，暫停排位 | Maintenance at {0}. Ranked is paused | {0}からメンテナンスのため、ランクマッチを停止しています
+{} 伺服器維修，維修前打不完一場，維修後再開 | Maintenance at {0}. There is no time for a full match, so please wait until it is over | {0}からメンテナンスです。1試合終わらないため、終了後に作成してください
+{} 伺服器維修，這個設定打不完（最長約 {n} 分鐘），請改少一點分數或局數 | Maintenance at {0}. This match could take about {1} min. Please choose fewer points or sets | {0}からメンテナンスです。この設定では最長約{1}分かかるため、点数かセット数を減らしてください
+## 大廳
+大廳 | Lobby | ロビー
+大廳分頁 | Lobby tabs | ロビーのタブ
+自訂房間 | Custom | ルーム
+練習 | Practice | 練習
+比賽 | Cups | 大会
+球隊 | Team | チーム
+模式篩選 | Filter by mode | モードで絞り込み
+房間上一頁 | Previous rooms | 前のルーム
+房間下一頁 | Next rooms | 次のルーム
+我的角色資料 | My character | マイキャラクター
+角色預覽，拖曳旋轉 | Character preview, drag to turn | キャラクター（ドラッグで回転）
+玩家上一頁 | Previous players | 前のプレイヤー
+玩家下一頁 | Next players | 次のプレイヤー
+聊天頻道 | Chat channel | チャットの宛先
+留言 | Message | メッセージ
+輸入留言訊息（按 Enter 發送）… | Type a message (Enter to send)… | メッセージを入力（Enterで送信）…
+開啟留言音效 | Turn on chat sound | チャット音をオン
+關閉留言音效 | Turn off chat sound | チャット音をオフ
+系統功能 | System | システム
+選單 | Menu | メニュー
+未讀郵件數 | Unread mail | 未読メール数
+最多 8 個字 | Up to 8 characters | 8文字まで
+例如：週末友誼練球 | e.g. Weekend Game | 例：週末の練習試合
+邀請連結 | Invite link | 招待リンク
+開啟房間 | Create Room | ルーム作成
+快速加入 | Quick Join | クイック参加
+所有競賽模式 | All modes | すべてのモード
+對戰大廳房間列表 | Rooms | ルーム一覧
+公開房間 · 每房最多 20 人 | Public rooms · Up to 20 people each | 公開ルーム · 最大20人
+每隊 1～6 人 · A 段開放 2v2、6v6 | 1–6 players per team | 1チーム1～6人
+‹ 上一頁 | ‹ Prev | ‹ 前へ
+下一頁 › | Next › | 次へ ›
+拖曳轉角色 · 點兩下轉回正面 · 按住 T 炫技 · 隊友看得到 | Drag to turn · Double-click to face front · Hold T to emote | ドラッグで回転 · ダブルクリックで正面 · Tを長押しでエモート
+積分賽 | Ranked | ランクマッチ
+2 對 2 | 2 v 2 | 2 対 2
+6 對 6 | 6 v 6 | 6 対 6
+{n} 對 {n} | {0} v {1} | {0} 対 {1}
+娛樂模式 · 即將推出 | Fun Modes · Coming soon | おたのしみ · 近日公開
+開始配對 | Find Match | 対戦開始
+直接用 AI 開打 | Play vs AI now | AIとすぐ対戦
+玩家名單 | Players | プレイヤー一覧
+{n} 人 | {0} players | {0}人
+正在取得在線名單 | Loading players | 一覧を取得中
+{n} / {n} 頁 | {0} / {1} | {0} / {1}
+大廳留言板 | Lobby chat | ロビーチャット
+展開 | Open | 開く
+收合 | Close | 閉じる
+[全服公告] | [News] | [お知らせ]
+歡迎來到 Play One，準備好一起上場！ | Welcome to Play One. Get ready to play! | Play Oneへようこそ。さあ、コートへ！
+[系統訊息] | [System] | [システム]
+大廳共享最近 50 則留言，每秒最多發送一則。 | Shows the last 50 messages. One message per second. | 最新50件を表示します。送信は1秒に1回までです。
+大廳頻道 | Lobby | ロビー
+隊伍頻道 | Party | パーティー
+發送 | Send | 送信
+系統設定 | Settings | 設定
+公告 | News | お知らせ
+系統郵件 | Mail | メール
+匿名建議 | Feedback | ご意見箱
+個人檔案 | Profile | プロフィール
+球衣與裝備 | Locker | 衣装と装備
+好友 | Friends | フレンド
+天梯排行榜 | Leaderboard | ランキング
+關於遊戲 | About | ゲーム紹介
+準備上場 | Get ready | 準備しよう
+先取一個暱稱，讓球友認識你。 | Choose a nickname so other players know you. | みんなに覚えてもらうニックネームを決めよう。
+你的暱稱 | Your nickname | ニックネーム
+進入大廳 → | Enter lobby → | ロビーへ →
+房間名稱 | Room name | ルーム名
+密碼（選填） | Password (optional) | パスワード（任意）
+取消 | Cancel | キャンセル
+建立並進入 → | Create and enter → | 作成して入る →
+輸入房間密碼 | Enter room password | ルームのパスワードを入力
+密碼 | Password | パスワード
+加入房間 | Join room | 入室
+邀請隊友 | Invite | 招待
+只能邀請目前在大廳在線的球友。 | You can only invite players who are in the lobby now. | 招待できるのは、いまロビーにいる人だけです。
+複製邀請連結（傳給不在線上的朋友） | Copy invite link (for friends who are offline) | 招待リンクをコピー（オフラインの友だち用）
+關閉 | Close | 閉じる
+接受 | Accept | 参加する
+拒絕 | Decline | 断る
+若未自動複製，請按複製或選取連結手動複製。 | If the link was not copied, press Copy or select it yourself. | 自動でコピーされない場合は「コピー」を押すか、リンクを選択してください。
+複製 | Copy | コピー
+第一次上場？先來新手教學！ | First time? Start with the tutorial! | はじめてですか？まずはチュートリアルへ！
+建議先跟著教學熟悉移動、接球、舉球、攻擊、發球與攔網，一步一步練習基本操作。 | Learn to move, pass, set, spike, serve and block, one step at a time. | 移動、レシーブ、トス、スパイク、サーブ、ブロックを順番に練習できます。
+也可以先略過，之後隨時從大廳的「練習模式」進入新手教學。 | You can skip it and find it later under "Practice" in the lobby. | スキップしても、ロビーの「練習」からいつでも始められます。
+略過，進入大廳 | Skip to lobby | スキップしてロビーへ
+進入新手教學 → | Start tutorial → | チュートリアルへ →
+大廳公告 | News | お知らせ
+知道了，進入大廳 | Got it | ロビーへ
+公告列表 | News list | お知らせ一覧
+離線・{} | Offline · {0*} | オフライン・{0*}
+剛剛 | just now | たった今
+{n} 分鐘前 | {0} min ago | {0}分前
+{n} 小時前 | {0} h ago | {0}時間前
+{n} 天前 | {0} d ago | {0}日前
+（你） | (you) | （あなた）
+點一下看自己的個人檔案 | See your profile | 自分のプロフィールを見る
+點一下查看更多 | See more | もっと見る
+按右鍵查看更多 | Right-click for more | 右クリックでメニュー
+比賽中 | In a match | 試合中
+練習中 | Practicing | 練習中
+房間中 | In a room | ルーム内
+匹配中 | In queue | マッチング中
+大廳中 | In lobby | ロビー
+在大廳 | In lobby | ロビー
+配對中 | In queue | マッチング中
+在房間 | In a room | ルーム内
+在線 {n} 人 | {0} online | {0}人オンライン
+在線 {n} 人・名單載入中 | {0} online · Loading | {0}人オンライン・読み込み中
+在線 {n} 人・共 {n} 人 | {0} online · {1} total | {0}人オンライン・全{1}人
+名單載入失敗，請點重新整理重試 | Could not load players. Press refresh to retry | 一覧を読み込めませんでした。更新を押してください
+球場準備好了，等你開局 | The court is ready for you | コートは準備OK。始めよう
+開啟房間，邀請球友一起打球。 | Create a room and invite your friends. | ルームを作って友だちを招待しよう。
+密碼房 | Locked | 鍵つき
+[室內球場] | [Indoor] | [体育館]
+已滿 | Full | 満員
+比賽中 · 可觀戰 | In a match · Can watch | 試合中 · 観戦できます
+等待中 | Waiting | 待機中
+延遲待測 | Ping -- | 遅延 --
+· 可加入觀戰 | · Can watch | · 観戦できます
+房主：{} | Host: {0} | ホスト：{0}
+隊友 | Teammate | チームメイト
+你 | You | あなた
+[大廳] | [Lobby] | [ロビー]
+[隊伍] | [Party] | [パーティー]
+📢 公告： | Notice: | お知らせ：
+隊伍 | Party | パーティー
+每秒最多發送一則 | One message per second | 送信は1秒に1回までです
+揪團 | Find players | 募集
+找人一起組隊：留言板會出現一張大家可以直接按「加入」的卡 | Post a card in chat that anyone can join | チャットに、だれでも参加できる募集カードを出します
+組隊還沒準備好，請稍後再試 | Party is not ready yet. Please try again shortly | パーティー機能の準備中です。少し待ってからお試しください
+加入 | Join | 参加
+這個揪團已經過期了 | This post has expired | この募集は終了しました
+{} 在揪團 | {0} is looking for players | {0}さんが募集中
+還缺 {n} 人・按加入直接組隊 | {0} more needed · Press Join | あと{0}人・「参加」でパーティーに入れます
+房間已經關了 | This room has closed | このルームは閉じられました
+房間已滿 | This room is full | このルームは満員です
+{} 開房了 | {0} opened a room | {0}さんがルームを作りました
+{} 邀你進房間 | {0} invited you to a room | {0}さんからルームに招待されました
+你的比賽還在進行，帶你回到比賽… | Your match is still going. Taking you back… | 試合が続いています。コートに戻ります…
+你的積分賽還在進行，帶你回到比賽… | Your ranked match is still going. Taking you back… | ランクマッチが続いています。コートに戻ります…
+無法保存配對資料，請允許此網站使用工作階段儲存空間 | Could not save match data. Please allow this site to store data | 対戦データを保存できません。このサイトのデータ保存を許可してください
+好友載入失敗，請稍後重試 | Could not load friends. Please try again later | フレンドを読み込めませんでした。あとでお試しください
+球隊載入失敗，請稍後重試 | Could not load teams. Please try again later | チームを読み込めませんでした。あとでお試しください
+裝備載入失敗，請稍後重試 | Could not load your locker. Please try again later | 衣装を読み込めませんでした。あとでお試しください
+建議信箱暫時無法開啟，請稍後再試 | Feedback is not available now. Please try again later | ご意見箱を開けません。あとでお試しください
+系統郵件暫時無法開啟，請稍後再試 | Mail is not available now. Please try again later | メールを開けません。あとでお試しください
+暫時無法開啟，請稍後再試 | Not available now. Please try again later | いまは開けません。あとでお試しください
+暱稱「{}」超過 8 個字，名條上的字會被壓窄；建議到「球衣與裝備」改成 8 個字以內 | Your nickname "{0}" is over 8 characters and will look squeezed. You can shorten it in "Locker" | ニックネーム「{0}」は8文字を超えているため、名札の文字が細くなります。「衣装」で8文字以内に変えられます
+瀏覽器無法儲存暱稱 | Your browser could not save the nickname | ブラウザにニックネームを保存できませんでした
+{}：即將開放 | {0*}: coming soon | {0*}：近日公開
+球衣 | Locker | 衣装
+排行 | Rank | 順位
+聊天 | Chat | チャット
+在線 | Online | 人数
+郵件 | Mail | メール
+全螢幕 | Full | 全画面
+更多 | More | その他
+LINE 社群 | LINE group | LINEコミュニティ
+收起來 | Hide | しまう
+打開留言板 | Open chat | チャットを開く
+收起留言板 | Close chat | チャットを閉じる
+還沒看過創作想法 | New: the idea behind the game | 新着：制作の思い
+娛樂 | Fun | おたのしみ
+娛樂模式 | Fun Modes | おたのしみモード
+娛樂模式：開房間玩 | Fun Modes: create a room to play | おたのしみモード：ルームを作って遊ぶ
+一般 | Normal | ふつう
+換姿勢 | Pose | ポーズ
+## 配對、段位
+配對功能即將開放 | Matchmaking is coming soon | 対戦機能は近日公開です
+配對中 {} · 取消 | {0} · Cancel | {0} · キャンセル
+排行榜載入失敗，請重新整理 | Could not load the leaderboard. Please refresh | ランキングを読み込めませんでした。更新してください
+未定段位 | Unranked | ランク未定
+{} 分 · {} | {0} pts · {1*} | {0} pt · {1*}
+開啟天梯模式 {n}/10 | Placement {0}/10 | 認定戦 {0}/10
+開啟天梯模式 | Placement | 認定戦
+等隊長開始 | Waiting for leader | リーダー待ち
+電腦 | AI | AI
+隊長 | Leader | リーダー
+離開隊伍 | Leave party | パーティーを抜ける
+請出隊伍 | Remove | 外す
+斷線中 | Offline | 切断中
+保段盾牌：會掉段時擋一次 | Rank shield: stops one demotion | 降格防止シールド：降格を1回防ぎます
+球 | Ball | ボール
+邀請隊友到位置 {n} | Invite a teammate to spot {0} | {0}番の枠に招待
+天梯 | Rank | ランク
+{n} / 10 場 | {0} / 10 played | {0} / 10試合
+再打 {n} 場就有段位 | {0} more to get a rank | あと{0}試合でランク決定
+{n} 分 | {0} pts | {0} pt
+再 {n} 分升「{}」 | {0} pts to "{1*}" | あと{0} ptで「{1*}」
+已經是最高段位 | Top rank reached | 最高ランクです
+收到的讚 | Likes received | もらった「いいね」
+＋ 邀請隊友 | + Invite | ＋ 招待
+只有隊長可以邀請 | Only the leader can invite | 招待できるのはリーダーだけです
+椅子 | Chair | いす
+炫技輪盤 | Emote wheel | エモートホイール
+噴漆要在球館裡用 | Sprays only work in the gym | スプレーは体育館の中で使えます
+未套用稱號 | No title | 称号なし
+經驗 {} / {} | XP {0} / {1} | EXP {0} / {1}
+點一下球館就能走動：WASD 移動 · 滑鼠拖曳轉視角 · 走到沙發、飲水機按 F 互動 · 按住 T 炫技 | Click the gym to walk: WASD to move · Drag to look · F to use the sofa or water · Hold T to emote | 体育館を押すと歩けます：WASDで移動 · ドラッグで視点 · ソファや給水機でF · Tを長押しでエモート
+角色預覽載入失敗，請重新整理 | Could not load the character. Please refresh | キャラクターを読み込めませんでした。更新してください
+菜雞 | Rookie | ひよっこ
+新手 | Beginner | 初心者
+野場小白 | Pickup Newbie | 野良デビュー
+野場NPC | Pickup Regular | 野良の常連
+系隊支柱 | Club Pillar | サークルの柱
+系隊先發 | Club Starter | サークルのレギュラー
+校隊撿球 | Varsity Bench | 部活の球拾い
+校隊先發 | Varsity Starter | 部活のレギュラー
+職業隊 | Pro | プロ
+正在找 {n} 人隊伍 | Looking for a party of {0} | {0}人パーティーを探しています
+正在找對手 | Looking for opponents | 対戦相手を探しています
+登入後才能排積分賽 | Sign in to play ranked | ランクマッチにはログインが必要です
+模式不正確 | Invalid mode | モードが正しくありません
+只有隊長可以開始配對 | Only the leader can start | 開始できるのはリーダーだけです
+隊伍模式和選的模式不一樣 | Your party is set to a different mode | パーティーのモードと違います
+有隊友不在大廳，等他回來再開始 | A teammate is not in the lobby. Wait for them to return | ロビーにいないメンバーがいます。戻るまでお待ちください
+隊員分數差超過 2000，不能一起排積分賽（可以去自訂房間一起打） | Your ratings are over 2000 apart, so you cannot play ranked together. Try a custom room | レートの差が2000を超えているため、一緒にランクマッチはできません（ルームでは遊べます）
+{} 取消了配對 | {0} cancelled the search | {0}さんがキャンセルしました
+等 {n} 秒後才能直接用 AI 開打 | You can play vs AI in {0} s | あと{0}秒でAIと対戦できます
+隊伍有變動，已取消配對 | Your party changed, so the search was cancelled | パーティーが変わったため、キャンセルしました
+有人離開大廳，已取消配對 | Someone left the lobby, so the search was cancelled | ロビーを離れた人がいるため、キャンセルしました
+開房失敗，請再按一次開始配對 | Could not start the match. Press Find Match again | 試合を始められませんでした。もう一度「対戦開始」を押してください
+AI 名單尚未完整載入，請稍後再配對 | AI players are still loading. Please try again shortly | AIを読み込み中です。少し待ってからお試しください
+對面沒有進來，這場取消（不計分） | The other side did not join. Match cancelled (not counted) | 相手が来なかったため中止しました（記録なし）
+## 組隊
+對方目前不在大廳 | That player is not in the lobby now | 相手はいまロビーにいません
+在線好友 | Friends online | オンラインのフレンド
+你的好友 | Your friends | あなたのフレンド
+最近隊友 | Recent | 最近の仲間
+最近一起組過隊的人 | People you played with recently | 最近一緒に遊んだ人
+球隊成員 | Team members | チームメンバー
+你所在球隊的成員 | Members of your team | あなたのチームのメンバー
+大廳在線玩家 | In the lobby | ロビーの人
+現在連在大廳的所有人 | Everyone in the lobby now | いまロビーにいる全員
+還沒有好友：可以在「好友」面板加好友 | No friends yet. Add some under "Friends" | まだフレンドがいません。「フレンド」から追加できます
+還沒有一起組過隊的人 | No recent teammates yet | まだ一緒に遊んだ人がいません
+還沒加入球隊 | You are not in a team | まだチームに入っていません
+大廳目前沒有其他人 | No one else is in the lobby | ロビーにほかの人はいません
+已在隊伍 | In party | 参加中
+名單 | List | 一覧
+朋友不在線上？ | Friend offline? | 友だちがオフライン？
+複製邀請連結 | Copy invite link | 招待リンクをコピー
+已加入 | Joined | 参加済み
+邀請 | Invite | 招待
+對方不在線上 | That player is offline | 相手はオフラインです
+已經在隊伍裡 | Already in the party | すでに参加しています
+對方不在大廳，沒辦法邀請 | That player is not in the lobby, so you cannot invite them | 相手がロビーにいないため招待できません
+{}・{n} 人在線／共 {n} 人 只能邀請「大廳中」的人 | {0*} · {1} online / {2} total. You can only invite people in the lobby | {0*}・{1}人オンライン／全{2}人 招待できるのはロビーにいる人だけです
+{}・{n} 人在線／共 {n} 人 | {0*} · {1} online / {2} total | {0*}・{1}人オンライン／全{2}人
+讀取中… | Loading… | 読み込み中…
+只有隊長可以揪團 | Only the leader can post | 募集できるのはリーダーだけです
+你已經在隊伍裡，先離開隊伍才能加入別人 | You are already in a party. Leave it first | すでにパーティーに入っています。先に抜けてください
+已複製邀請連結 | Invite link copied | 招待リンクをコピーしました
+{} 邀請你一起打 {} | {0} invited you to play {1} | {0}さんから{1}に招待されました
+{n} 秒後邀請失效 | Expires in {0} s | あと{0}秒
+已邀請 {} | Invited {0} | {0}さんを招待しました
+{} 拒絕了邀請 | {0} declined | {0}さんは参加しませんでした
+跟隊友繼續：等隊友回到大廳… | Waiting for teammates to return to the lobby… | 仲間がロビーに戻るのを待っています…
+隊友還沒到齊：人到齊後由隊長按開始配對 | Not everyone is back. The leader can start when all are here | まだ全員そろっていません。そろったらリーダーが開始してください
+跟隊友繼續：等隊長開始配對 | Waiting for the leader to start | リーダーの開始を待っています
+組隊畫面更新失敗，請重新整理 | Could not update the party. Please refresh | パーティー画面を更新できませんでした。更新してください
+隊伍已滿 | The party is full | パーティーは満員です
+隊伍已滿（{}） | The party is full ({0*}) | パーティーは満員です（{0*}）
+2 對 2 最多 2 人 | 2 v 2: up to 2 | 2対2は2人まで
+6 對 6 最多 6 人 | 6 v 6: up to 6 | 6対6は6人まで
+登入後才能組隊 | Sign in to join a party | パーティーにはログインが必要です
+對方已經不在大廳 | That player has left the lobby | 相手はロビーを離れました
+對方已經在隊伍裡 | That player is already in a party | 相手はすでにパーティーに入っています
+剛邀請過對方，請等 30 秒 | You just invited them. Wait 30 seconds | 招待したばかりです。30秒お待ちください
+邀請已過期 | This invite has expired | この招待は期限切れです
+你不在隊伍裡 | You are not in a party | パーティーに入っていません
+只有隊長可以請人離開 | Only the leader can remove people | 外せるのはリーダーだけです
+隊伍裡沒有這個人 | That player is not in the party | その人はパーティーにいません
+你被隊長請出隊伍 | The leader removed you from the party | リーダーによりパーティーから外されました
+只有隊長可以切換模式 | Only the leader can change the mode | モードを変えられるのはリーダーだけです
+隊伍超過 {n} 人 | Your party has more than {0} people | パーティーが{0}人を超えています
+只有隊長可以產生邀請連結 | Only the leader can create an invite link | 招待リンクを作れるのはリーダーだけです
+## 房間設定
+每隊人數 | Team size | 人数
+6 人模式 | 6 v 6 style | 6人制
+跑位 | Switching | 位置交代
+輪轉 | Rotation | ローテーション
+AI 強度 | AI level | AI
+高手 | Skilled | 経験者
+校隊 | Varsity | 強豪校
+企聯 | Pro League | 実業団
+每局分數 | Points | 点数
+{n} 分鐘 | {0} min | {0}分
+局數 | Sets | セット数
+一局 | 1 set | 1セット
+三戰兩勝 | Best of 3 | 2セット先取
+五戰三勝 | Best of 5 | 3セット先取
+場地 | Court | コート
+室內 | Indoor | 体育館
+沙灘 | Beach | ビーチ
+雪地 | Snow | 雪原
+比賽視角 | Camera | 視点
+自由 | Free | 自由
+第一人稱 | 1st person | 一人称
+第三人稱 | 3rd person | 三人称
+留言需為 1～200 字 | Messages must be 1–200 characters | メッセージは1～200文字です
+留言太頻繁，每秒最多一則 | Too fast. One message per second | 送信は1秒に1回までです
+操作太頻繁，請稍後再試 | Too many actions. Please wait a moment | 操作が多すぎます。少しお待ちください
+訊息太長 | That message is too long | メッセージが長すぎます
+訊息格式錯誤 | Invalid message | メッセージの形式が正しくありません
+請先設定暱稱 | Please set a nickname first | 先にニックネームを設定してください
+說太快了，等一下再說 | Too fast. Please wait a moment | 送信が早すぎます。少しお待ちください
+房間公告已過期，遊戲連線不受影響 | The room listing expired. Your game is not affected | ルームの掲載期限が切れました。試合には影響ありません
+請先加入房間 | Please join a room first | 先にルームへ入ってください
+只有管理員可以發公告 | Only admins can post notices | お知らせを出せるのは管理者だけです
+登入後才能揪團 | Sign in to find players | 募集にはログインが必要です
+剛揪過團，30 秒後再試 | You just posted. Try again in 30 seconds | 募集したばかりです。30秒後にお試しください
+開房太頻繁，請稍後再試 | You are creating rooms too fast. Please wait | ルーム作成が多すぎます。少しお待ちください
+你已經加入房間 | You are already in a room | すでにルームに入っています
+請確認房名與模式 | Check the room name and mode | ルーム名とモードを確認してください
+密碼最多 30 字 | Passwords can be up to 30 characters | パスワードは30文字までです
+目前沒有可加入的房間，要不要自己開一間？ | No open rooms right now. Why not create one? | 入れるルームがありません。自分で作ってみませんか？
+房間不存在或正在交接，請稍後再試 | That room does not exist or is changing hosts. Please try again shortly | ルームが存在しないか、ホスト交代中です。少し待ってからお試しください
+你已經加入其他房間 | You are already in another room | すでに別のルームに入っています
+房間密碼錯誤 | Wrong password | パスワードが違います
+你不在這個房間 | You are not in this room | このルームに入っていません
+對方已經不在線上 | That player went offline | 相手はオフラインになりました
+不能邀請自己 | You cannot invite yourself | 自分は招待できません
+對方已經在別的房間 | That player is in another room | 相手は別のルームにいます
+剛邀請過對方，等一下再邀 | You just invited them. Please wait a moment | 招待したばかりです。少しお待ちください
+伺服器錯誤 | Server error | サーバーエラー
+管理員 | Admin | 管理者
+## 大廳介紹
+選 2 對 2 或 6 對 6，按「開始配對」。 | Pick a mode and press "Find Match". | モードを選んで「対戦開始」へ。
+點這裡邀請好友組隊。 | Tap here to invite friends. | ここから友だちを招待できます。
+點「＋」邀請好友組隊。 | Tap "+" to invite friends. | 「＋」で友だちを招待できます。
+我的資料 | My info | マイデータ
+你的等級、經驗、金幣和稱號。 | Your level, XP, coins and title. | レベル、EXP、コイン、称号です。
+自己開房間，或加入朋友的房間。 | Create a room or join a friend's. | ルームを作るか、友だちのルームに入れます。
+新手教學和專項練習。 | Tutorial and skill practice. | チュートリアルと技術別の練習です。
+建立或加入球隊。 | Create or join a team. | チームを作るか、参加できます。
+在線玩家 | Players online | オンラインの人
+點一下玩家可以看資料、加好友。 | Tap a player to see their profile or add them. | プレイヤーを押すと、プロフィールやフレンド追加ができます。
+大廳聊天室。 | Lobby chat. | ロビーのチャットです。
+點名字可以看資料、加好友。 | Tap a name to see their profile or add them. | 名前を押すと、プロフィールやフレンド追加ができます。
+系統設定、公告、系統郵件、匿名建議都在這裡。 | Settings, news, mail and feedback are here. | 設定、お知らせ、メール、ご意見箱はここです。
+等級、對戰紀錄、能力分級和成就都在這裡，也能換稱號。 | Your level, match history, skills and achievements. You can change your title too. | レベル、対戦記録、能力、実績を見たり、称号を変えたりできます。
+活動禮物和通知會寄到這裡。 | Gifts and notices arrive here. | プレゼントやお知らせが届きます。
+調整按鍵、畫面品質、視角和音效。 | Change controls, graphics, camera and sound. | 操作、画質、視点、音を変えられます。
+看最新的公告和活動。 | See the latest news and events. | 最新のお知らせとイベントです。
+換球衣、護膝、帽子和配件，也能自己設計球衣。 | Change your jersey, knee pads, hat and accessories, or design your own jersey. | ユニフォーム、サポーター、帽子などを変えたり、自分でデザインしたりできます。
+好友名單，看誰在線上、邀請好友一起打。 | See which friends are online and invite them. | フレンドのオンライン状況を見て、招待できます。
+球隊主頁 | Team page | チームページ
+球隊的公佈欄、聊天室和商店。 | Team board, chat and shop. | チームの掲示板、チャット、ショップです。
+看積分賽的排名，跟大家比一比。 | See how you rank against everyone. | ランクマッチの順位を見られます。
+公告、成就、裝備、好友、球隊、排行榜都在這裡。 | News, achievements, locker, friends, team and leaderboard are here. | お知らせ、実績、衣装、フレンド、チーム、ランキングはここです。
+匿名留言給作者，每週可領 500 金幣。 | Send the maker an anonymous note. Get 500 coins every week. | 作者に匿名で意見を送れます。毎週500コインもらえます。
+👋 歡迎來到 Play One | Welcome to Play One | Play Oneへようこそ
+花一點時間認識大廳的 {n} 個功能吧！點畫面任何地方就會換下一個。 | Here is a quick look at {0} things in the lobby. Tap anywhere to go on. | ロビーの{0}つの機能を紹介します。画面を押すと次へ進みます。
+開始介紹 | Start | はじめる
+上一步 | Back | 戻る
+開始玩吧 | Let's play | プレイ開始
+下一步 | Next | 次へ
+大廳功能介紹 | Lobby tour | ロビーの紹介
+## 跑馬燈
+🎉 歡迎新球員 | Welcome, | ようこそ
+加入 Play One | , to Play One | さん
+🛡️ 球隊「 | Team " | チーム「
+」成立了！隊長 | " was formed! Leader: | 」が誕生！リーダー：
+」升到 Lv{n} | " reached Lv{0} | 」がLv{0}になりました
+⚔️ 球隊戰：「 | Team battle: " | チーム戦：「
+」擊敗「{}」 | " beat "{0}" | 」が「{0}」に勝利
+在真人對戰拿下勝利 | won against real players | さんが対人戦で勝利
+在{}難度拿下勝利 | won on {0*} level | さんが{0*}レベルで勝利
+解鎖成就「 | unlocked " | さんが実績「
+## 手機開啟
+請把 iPhone 更新到 iOS 16.4 以上 | Please update your iPhone to iOS 16.4 or later | iPhoneをiOS 16.4以降に更新してください
+瀏覽器太舊，請更新後再開 | Your browser is too old. Please update it | ブラウザが古いため、更新してください
+為了更好的體驗，請將手機轉過來 | Please turn your phone sideways | スマホを横向きにしてください
+點右上角的 | Tap | 右上の
+，選 | , then choose | を押して、
+「用外部瀏覽器開啟」 | "Open in external browser" | 「外部ブラウザで開く」
+或 | or | または
+「用瀏覽器開啟」 | "Open in browser" | 「ブラウザで開く」
+（iPhone 選 Safari，Android 選 Chrome） | (Safari on iPhone, Chrome on Android) | を選びます（iPhoneはSafari、AndroidはChrome）
+在瀏覽器打開後，這一頁會教你把 Play One 加到主畫面 | In your browser, this page will show how to add Play One to your home screen | ブラウザで開くと、ホーム画面への追加方法を案内します
+點 Safari 下方的 | At the bottom of Safari, tap | Safariの下にある
+分享按鈕 {} | the Share button {0} | 共有ボタン {0} を押す
+（新版 iOS 要先點網址列旁的 | (on newer iOS, first tap | （新しいiOSでは、アドレスバー横の
+，再點 | , then | を押してから
+「分享」 | "Share" | 「共有」
+往下滑，點 | Scroll down and tap | 下にスクロールして
+「加入主畫面」{} | "Add to Home Screen" {0} | 「ホーム画面に追加」{0} を押す
+確認 | Check that | 確認：
+「以網頁 App 打開」 | "Open as Web App" | 「Webアプリとして開く」
+是打開的（有這個選項的話），再點右上角 | is on (if you see it), then tap | がオン（表示される場合）。次に右上の
+「新增」 | "Add" | 「追加」
+回到手機主畫面，點 | Go to your home screen and tap | ホーム画面に戻り、
+圖示開始玩 | to play | のアイコンを押してスタート
+點瀏覽器右上角的 | At the top right of the browser, tap | ブラウザ右上の
+點 | Tap | 次に
+「安裝應用程式」 | "Install app" | 「アプリをインストール」
+「加到主畫面」 | "Add to Home screen" | 「ホーム画面に追加」
+，再按 | , then | を選び、
+「安裝」 | "Install" | 「インストール」
+用 Chrome 開啟 | Open in Chrome | Chromeで開く
+找不到「加入主畫面」：請改用 Safari 打開這個網址。 | No "Add to Home Screen"? Open this address in Safari. | 「ホーム画面に追加」がない場合は、Safariでこのアドレスを開いてください。
+已經加過了？直接到主畫面點 Play One 圖示。 | Already added? Tap the Play One icon on your home screen. | 追加済みの場合は、ホーム画面のPlay Oneアイコンを押してください。
+先把 Play One 加到主畫面 | Add Play One to your home screen first | まずPlay Oneをホーム画面に追加
+一鍵安裝 Play One | Install Play One | Play Oneをインストール
+安裝好了！回到手機主畫面，點 Play One 圖示開始玩。 | Installed! Tap the Play One icon on your home screen to play. | インストール完了！ホーム画面のPlay Oneアイコンを押してください。
+## 好友
+要登入才能使用好友 | Sign in to use friends | フレンド機能にはログインが必要です
+已送出好友邀請給「{}」 | Friend request sent to "{0}" | 「{0}」にフレンド申請を送りました
+已經邀請過「{}」了，等對方接受 | You already asked "{0}". Waiting for a reply | 「{0}」には申請済みです。返事を待っています
+「{}」已經是你的好友 | "{0}" is already your friend | 「{0}」はすでにフレンドです
+你和「{}」成為好友了！ | You and "{0}" are now friends! | 「{0}」とフレンドになりました！
+已送出好友邀請 | Friend request sent | フレンド申請を送りました
+看訊息 | Read | 見る
+{} 傳訊息給你 | {0} sent you a message | {0}さんからメッセージ
+比賽中有 {n} 則未讀私訊 | {0} unread messages came in during the match | 試合中に未読メッセージが{0}件届きました
+輸入暱稱加好友 | Nickname | ニックネーム
+加好友 | Add friend | フレンド追加
+選一個好友 | Choose a friend | フレンドを選んでください
+想加你 | wants to add you | 申請が届いています
+等回覆 | Waiting | 返事待ち
+默契值 {n} | Bond {0} | きずな {0}
+默契 Lv{n} | Bond Lv{0} | きずな Lv{0}
+收到的邀請 | Requests received | 届いた申請
+等對方接受 | Requests sent | 送った申請
+沒有邀請 | No requests | 申請はありません
+在線 {n} | Online {0} | オンライン {0}
+離線 {n} | Offline {0} | オフライン {0}
+還沒有好友：在大廳點玩家名字，或在上面輸入暱稱。 | No friends yet. Tap a player's name in the lobby, or type a nickname above. | まだフレンドがいません。ロビーで名前を押すか、上にニックネームを入力してください。
+加了好友，這裡會顯示你們一起打球的紀錄 | Your matches together will show up here | 一緒に遊んだ記録がここに表示されます
+再 {n} 升級 | {0} to next level | あと{0}でレベルアップ
+最高等級 | Max level | 最高レベル
+刪除好友 | Remove friend | フレンドを削除
+邀請組隊 | Invite to party | パーティーに招待
+私訊 | Message | メッセージ
+{}邀請組隊 | {0}Invite to party | {0}パーティーに招待
+{}私訊{} | {0}Message{1} | {0}メッセージ{1}
+一起打就會累積，同隊加更多 | Grows as you play together, more on the same team | 一緒に遊ぶとたまります。同じチームだと多くたまります
+2 對 2 {} | 2 v 2 {0*} | 2 対 2 {0*}
+勝 | Win | 勝ち
+敗 | Loss | 負け
+同隊 | Same team | 味方
+對手 | Opponent | 相手
+最近一起打 | Recent matches | 最近の試合
+還沒一起打過 | No matches together yet | まだ一緒に遊んでいません
+一起打 | Together | 一緒に
+同隊勝率 | Win rate | 勝率
+最常玩 | Top mode | よく遊ぶ
+回好友資料 | Back to profile | プロフィールに戻る
+輸入訊息（Enter 送出） | Type a message (Enter to send) | メッセージを入力（Enterで送信）
+送出 | Send | 送信
+還沒有訊息，打個招呼吧！ | No messages yet. Say hi! | まだメッセージがありません。あいさつしてみよう！
+已經成為好友 | You are now friends | フレンドになりました
+確定要刪除好友「{}」嗎？ | Remove "{0}" from your friends? | 「{0}」をフレンドから削除しますか？
+已邀請「{}」 | Invited "{0}" | 「{0}」を招待しました
+登入後才能加好友 | Sign in to add friends | フレンド追加にはログインが必要です
+已送出邀請（取消） | Request sent (cancel) | 申請済み（取り消す）
+接受好友邀請 | Accept request | 申請を承認
+傳私訊 | Message | メッセージ
+讀取好友關係… | Loading… | 読み込み中…
+檢視個人檔案 | View profile | プロフィールを見る
+{} 想加你好友 | {0} wants to be your friend | {0}さんからフレンド申請
+檢視檔案 | View profile | プロフィール
+找不到這個暱稱 | No player with that nickname | そのニックネームの人は見つかりません
+不能加自己好友 | You cannot add yourself | 自分は追加できません
+好友數量到上限了 | Your friend list is full | フレンドが上限に達しました
+要先成為好友才能私訊 | You must be friends to send messages | メッセージはフレンドにだけ送れます
+訊息傳太快了，休息一下 | Too fast. Please wait a moment | 送信が早すぎます。少しお待ちください
+訊息要 1～300 字 | Messages must be 1–300 characters | メッセージは1～300文字です
+好友功能暫時連不上 | Friends are not available now | フレンド機能に接続できません
+## 捏臉
+性別 | Body | 性別
+臉型 | Face | 顔の形
+眼型 | Eyes | 目の形
+眉型 | Brows | 眉の形
+髮型 | Hair | 髪型
+髮色 | Hair color | 髪の色
+黑 | Black | 黒
+深棕 | Dark brown | こげ茶
+棕 | Brown | 茶
+淺棕 | Light brown | 明るい茶
+金棕 | Golden brown | 金茶
+金 | Blond | 金
+灰 | Gray | グレー
+紅 | Red | 赤
+藍 | Blue | 青
+粉紅 | Pink | ピンク
+眉毛顏色 | Brow color | 眉の色
+跟髮色 | Same as hair | 髪と同じ
+膚色 | Skin | 肌の色
+很淺 | Very light | とても明るい
+淺 | Light | 明るい
+自然 | Natural | ナチュラル
+小麥 | Tan | 小麦色
+深 | Dark | 濃い
+很深 | Very dark | とても濃い
+淺粉 | Rosy | ピンク系
+淺小麥 | Light tan | うすい小麦色
+瞳孔 | Eye color | 瞳の色
+琥珀 | Amber | こはく
+綠 | Green | 緑
+紫 | Purple | 紫
+慣用手 | Main hand | 利き手
+護膝 | Knee pads | ひざ当て
+襪子 | Socks | 靴下
+襪子顏色 | Sock color | 靴下の色
+白 | White | 白
+橘 | Orange | オレンジ
+背號 | Number | 背番号
+預覽 | Preview | プレビュー
+建立你的角色 | Create your character | キャラクターを作ろう
+調整外觀 | Edit look | 見た目を変える
+完成，開始遊戲 | Done, let's play | 完成、ゲーム開始
+儲存 | Save | 保存
+拖曳可以轉動角色・滾輪拉近 | Drag to turn · Scroll to zoom | ドラッグで回転・ホイールで拡大
+隨機 | Random | ランダム
+遊戲中按 T 換動作 | Press T in the game to change | ゲーム中はTで変更
+女生髮型 | Women's hair | 女性の髪型
+男生髮型 | Men's hair | 男性の髪型
+女生 | Female | 女性
+男生 | Male | 男性
+女 | Female | 女性
+男 | Male | 男性
+左手 | Left | 左
+右手 | Right | 右
+沒穿襪子 | No socks | 靴下なし
+清除 | Clear | 消す
+背號 0～99，印在球衣前後 | 0–99, printed on the front and back | 0～99、ユニフォームの前後に入ります
+隊服（開賽時自動分配，這裡只是看看） | Team colors (set when a match starts, preview only) | チームカラー（試合開始時に決まります。ここは見るだけ）
+動作 | Pose | 動き
+角色載入中… | Loading character… | キャラクターを読み込み中…
+左 | Left | 左
+右 | Right | 右
+## 設定
+設定 | Settings | 設定
+設定分頁 | Settings tabs | 設定のタブ
+關閉設定 | Close settings | 設定を閉じる
+變更立即生效 | Changes apply right away | 変更はすぐに反映されます
+已儲存，立即生效 | Saved | 保存しました
+已套用；瀏覽器無法儲存設定 | Applied, but your browser could not save it | 反映しましたが、ブラウザに保存できませんでした
+完成 | Done | 完了
+語言 | Language | 言語
+遊戲 | Game | ゲーム
+畫面 | Display | 画面
+控制 | Controls | 操作
+音效 | Sound | 音
+其他 | Other | その他
+接球輔助 | Pass assist | レシーブ補助
+關 | Off | オフ
+{n} 公尺 | {0} m | {0} m
+視角輔助 | Camera assist | 視点補助
+背舉視角轉移 | Turn camera on back set | バックトスで視点を回す
+落點圈 | Landing marker | 落下点マーク
+按鍵提示 | Key hints | 操作ヒント
+比賽／陪練預設第三人稱 | Third person by default | 初期視点を三人称にする
+第一人稱廣角鏡頭（像運動攝影機，看得更廣） | Wide first-person lens | 一人称の広角レンズ
+顯示隊友耐力圈 | Show teammate stamina | 仲間のスタミナを表示
+顯示球員名牌 | Show name tags | 名札を表示
+顯示按鍵面板（練習房左下角） | Show key panel (practice) | 操作パネルを表示（練習）
+轉動手機轉視角（陀螺儀） | Turn phone to look (gyro) | スマホの傾きで視点操作（ジャイロ）
+陀螺儀靈敏度 | Gyro sensitivity | ジャイロ感度
+顯示模式 | Display mode | 表示モード
+進入全螢幕 | Full screen | 全画面にする
+切回視窗 | Exit full screen | 全画面を終了
+畫質 | Graphics | 画質
+高 | High | 高
+省電 | Power saver | 省電力
+小地圖大小 | Mini-map size | ミニマップの大きさ
+顯示 FPS（畫面右上角） | Show FPS (top right) | FPSを表示（右上）
+視野固定 85°；蹲下時平滑擴大到 100°。 | Field of view is 85°, widening to 100° when you crouch. | 視野角は85°です。しゃがむと100°まで広がります。
+手機按鍵位置與大小 | Button position and size | ボタンの位置と大きさ
+調整按鍵 | Edit buttons | ボタンを調整
+按鍵文字 | Button text | ボタンの文字
+中文 | Chinese | 中国語
+英文 | English | 英語
+按鍵位置回到預設 | Reset button layout | ボタン配置を初期化
+重設 | Reset | リセット
+已重設 | Reset done | リセットしました
+按「調整按鍵位置」後拖曳每顆鍵到順手的位置，按「完成」存起來（只存在這支手機）。要在球館裡才能調。 | Press "Edit buttons", drag each one where you like, then press "Done". Saved on this phone only. Works inside the gym. | 「ボタンを調整」を押し、使いやすい位置へドラッグして「完了」で保存します（この端末のみ）。体育館の中で調整できます。
+進球館後才能調 | Only inside the gym | 体育館の中で調整できます
+熱鍵設置 | Key settings | キー設定
+點已配置的鍵後，直接按新鍵；或點鍵盤上的按鍵，選擇動作後套用。重複鍵位會互換。 | Click a key in use, then press a new one. Or click a key and choose an action. Duplicates are swapped. | 使用中のキーを押してから新しいキーを押すか、キーを選んで動作を割り当てます。重複すると入れ替わります。
+尚未選擇按鍵 | No key selected | キー未選択
+套用到選取鍵 | Apply to key | このキーに設定
+滑鼠靈敏度 | Mouse sensitivity | マウス感度
+進階改鍵 | Advanced keys | 詳細なキー設定
+點按鍵，再按新鍵；重複時互換。Esc 取消。 | Click a key, then press a new one. Duplicates are swapped. Esc to cancel. | キーを選んで新しいキーを押します。重複すると入れ替わります。Escで取り消し。
+聊天（房間中，固定按鍵） | Chat (in a room, fixed key) | チャット（ルーム内、固定キー）
+全部還原預設按鍵 | Reset all keys | キーをすべて初期化
+主音量 | Master volume | 全体の音量
+擊球等音效 | Effects | 効果音
+觀眾與球館環境 | Crowd and gym | 観客と会場
+音樂（大廳、比賽 DJ、練習） | Music | 音楽
+靜音 | Mute | ミュート
+比賽語音講話方式 | Voice chat | ボイスチャット
+按鍵（按住講話） | Push to talk | 押して話す
+自動感應（有聲音就送） | Voice activated | 自動で送信
+暱稱（2～8 字） | Nickname (2–8 characters) | ニックネーム（2～8文字）
+還原所有設定 | Reset all settings | 設定をすべて初期化
+帳號 | Account | アカウント
+Google 帳號 | Google account | Googleアカウント
+目前登入：{} | Signed in: {0*} | ログイン中：{0*}
+目前登入：— | Signed in: — | ログイン中：—
+目前沒有登入 | Not signed in | ログインしていません
+登出這個 Google 帳號 | Sign out of this Google account | このGoogleアカウントからログアウト
+登出 | Sign out | ログアウト
+永久刪除帳號、暱稱和角色外觀（無法復原）・ | Permanently delete your account, nickname and character (cannot be undone) · | アカウント、ニックネーム、キャラクターを完全に削除（元に戻せません）・
+刪除帳號 | Delete account | アカウント削除
+切換帳號失敗 | Could not switch accounts | アカウントを切り替えられませんでした
+登出失敗 | Could not sign out | ログアウトできませんでした
+刪除後，帳號、暱稱和角色外觀都會永久刪除，無法復原。 確定要刪除，請輸入「刪除」兩個字： | Your account, nickname and character will be permanently deleted. This cannot be undone. To confirm, type "Delete": | アカウント、ニックネーム、キャラクターは完全に削除され、元に戻せません。削除するには「削除」と入力してください：
+刪除 | Delete | 削除
+沒有輸入「刪除」，帳號沒有刪除。 | You did not type "Delete", so your account was not deleted. | 「削除」と入力されなかったため、アカウントは削除されていません。
+正在刪除帳號… | Deleting account… | アカウントを削除中…
+刪除帳號失敗，請重試。 | Could not delete the account. Please try again. | アカウントを削除できませんでした。もう一度お試しください。
+選取：{}（可直接按新鍵） | Selected: {0*} (press a new key) | 選択中：{0*}（新しいキーを押せます）
+選取：{} | Selected: {0*} | 選択中：{0*}
+請選擇可用按鍵；Esc、Enter、功能鍵與系統鍵保留。 | That key is reserved. Esc, Enter, function and system keys cannot be used. | そのキーは使えません。Esc、Enter、ファンクションキー、システムキーは固定です。
+瀏覽器未允許全螢幕 | Your browser did not allow full screen | ブラウザで全画面が許可されていません
+此鍵保留給瀏覽器，請選其他鍵 | That key is reserved for the browser. Choose another | そのキーはブラウザ用です。別のキーを選んでください
+完整鍵盤配置 | Full keyboard | キーボード配置
+空白鍵 | Space | スペース
+未綁定 | Not set | 未設定
+按下新按鍵… | Press a new key… | 新しいキーを押してください…
+已左右對調 | Swapped | 左右入れ替え中
+原本左右順序 | Original order | 元の並び
+前進 | Forward | 前へ
+後退 | Back | 後ろへ
+左移 | Left | 左へ
+右移 | Right | 右へ
+前進（別名） | Forward (alt) | 前へ（予備）
+後退（別名） | Back (alt) | 後ろへ（予備）
+左移（別名） | Left (alt) | 左へ（予備）
+右移（別名） | Right (alt) | 右へ（予備）
+衝刺／撲救修飾鍵 | Sprint / dive | ダッシュ／フライング
+蹲下（按住；接重扣比較穩） | Crouch (hold; steadier against hard spikes) | しゃがむ（長押し。強打を受けやすい）
+接球 | Pass | レシーブ
+上手：正舉／上手接球（按住集氣，放開推出去） | Overhand: front set / pass (hold, then release) | オーバー：トス／レシーブ（ためて離す）
+背舉（按住集氣，放開推出去） | Back set (hold, then release) | バックトス（ためて離す）
+場景互動 | Interact | 調べる
+跳／跳發 | Jump / jump serve | ジャンプ／ジャンプサーブ
+攔網 | Block | ブロック
+擊掌／嘲諷選單 | High five / emote menu | ハイタッチ／エモート
+切換視角 | Change camera | 視点切替
+拋給隊友 | Toss to teammate | 仲間に投げる
+道具（娛樂模式：拿出來／用／收回） | Item (Fun Modes: take out / use / put away) | アイテム（おたのしみ：出す／使う／しまう）
+準備／取消準備 | Ready / not ready | 準備OK／取り消し
+房主開始遊戲 | Start game (host) | 試合開始（ホスト）
+語音：按住講話／自動感應時開關麥克風（只有隊友聽得到） | Voice: hold to talk, or mic on/off (teammates only) | ボイス：押して話す／マイク切替（味方だけに聞こえます）
+衝刺 | Sprint | ダッシュ
+蹲下 | Crouch | しゃがむ
+正舉／上手 | Set | トス
+背舉 | Back set | バックトス
+跳躍 | Jump | ジャンプ
+互動 | Interact | 調べる
+準備 | Ready | 準備
+開始 | Start | 開始
+表情 | Emote | エモート
+道具 | Item | アイテム
+縮小視野 | Zoom in | 視野を狭く
+加大視野 | Zoom out | 視野を広く
+房間 | Room | ルーム
+關燈 | Blackout | 暗闇
+黑布 | Curtain | 黒幕
+對 | v | 対
+## 捏臉選項
+臉型 {n} | Face {0} | 顔 {0}
+貓耳臉型 | Cat-ear face | ねこ耳の顔
+標準 | Standard | 標準
+方正臉 | Square | 四角
+少年臉 | Youthful | 少年
+瘦長臉 | Slim | 細長
+圓臉 | Round | 丸顔
+尖下巴 | Pointed chin | とがりあご
+國字臉 | Broad | ベース型
+眼距寬 | Wide-set eyes | 離れ目
+娃娃臉 | Baby face | 童顔
+成熟臉 | Mature | 大人顔
+瓜子臉 | V-shaped | たまご型
+鵝蛋臉 | Oval | 面長たまご型
+長臉 | Long | 面長
+方臉 | Boxy | 角ばり
+跟臉型 | Match face | 顔に合わせる
+清秀眼 | Clear | すっきり
+平靜眼 | Calm | おだやか
+少年眼 | Boyish | 少年
+圓亮眼 | Bright | ぱっちり
+水汪汪 | Glossy | うるうる
+細緻眼 | Fine | 繊細
+溫婉眼 | Gentle | やさしい
+大眼睛 | Big | 大きい目
+簡約眼 | Simple | シンプル
+神秘眼 | Mysterious | ミステリアス
+貓咪眼 | Cat | ねこ目
+鳳眼 | Upturned | 切れ長
+下垂眼 | Droopy | たれ目
+細長眼 | Narrow | 細目
+大圓眼 | Big round | まん丸
+銳利眼 | Sharp | するどい
+杏眼 | Almond | アーモンド
+自然眉 | Natural | ナチュラル
+平直眉 | Straight | まっすぐ
+少年眉 | Boyish | 少年
+柔和眉 | Soft | やわらか
+彎月眉 | Crescent | 三日月
+細柳眉 | Willow | 柳眉
+短眉 | Short | 短め
+粗眉 | Thick | 太め
+細眉 | Thin | 細め
+上揚眉 | Raised | 上がり眉
+劍眉 | Bold | きりっと
+八字眉 | Sad | 困り眉
+高挑眉 | Arched | アーチ
+長眉 | Long | 長め
+細彎眉 | Thin arch | 細アーチ
+俐落眉 | Clean | すっきり
+碎瀏海 | Choppy bangs | シャギー前髪
+短平頭 | Crew cut | 短髪
+層次短髮 | Layered short | レイヤーショート
+鮑伯 | Bob | ボブ
+蓬鬆短髮 | Fluffy short | ふんわりショート
+長髮側馬尾 | Long side tail | ロングのサイドテール
+齊瀏海長直髮 | Long, blunt bangs | 前髪ぱっつんロング
+雙馬尾（貓耳） | Twin tails (cat ears) | ツインテール（ねこ耳）
+短鮑伯 | Short bob | ショートボブ
+短髮（髮夾） | Short (hair clip) | ショート（ヘアピン）
+寸頭 | Buzz cut | 坊主
+自然瀏海 | Natural bangs | ナチュラル前髪
+中分 | Center part | センター分け
+刺蝟頭 | Spiky | ツンツン
+捲髮 | Curly | くせ毛
+旁分短髮 | Side part short | 横分けショート
+齊瀏海雙馬尾 | Twin tails, blunt bangs | ぱっつんツインテール
+旁分長直髮 | Side part long | 横分けロング
+旁分雙馬尾 | Side part twin tails | 横分けツインテール
+雙馬尾瀏海鮑伯 | Twin tail bob | ツインテールボブ
+旁分側馬尾 | Side part side tail | 横分けサイドテール
+低馬尾 | Low ponytail | 低めポニーテール
+高馬尾 | High ponytail | 高めポニーテール
+丸子頭 | Bun | お団子
+麻花辮 | Braids | 三つ編み
+運動短髮 | Sporty short | スポーツショート
+低雙馬尾 | Low twin tails | 低めツインテール
+不戴 | None | なし
+黑色護膝 | Black | 黒
+白色護膝 | White | 白
+不穿 | None | なし
+短襪 | Short | 短め
+中筒襪 | Mid | 中くらい
+長襪 | Long | 長め
+橘黑隊 | Orange | オレンジ
+藍白隊 | Blue | ブルー
+站立 | Stand | 立つ
+接球準備 | Ready to pass | 構え
+低手接球 | Underhand pass | アンダー
+舉球 | Set | トス
+扣球拉弓 | Wind up | 振りかぶり
+扣球 | Spike | スパイク
+發球 | Serve | サーブ

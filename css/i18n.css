@@ -1,0 +1,9 @@
+/* 12-23 日文、英文才會載（js/i18n.js）：外文字比較長，只在這裡縮小或換行；中文畫面用不到這份 */
+html:lang(ja) .hud-right button small { font-size: 11px !important; letter-spacing: -.02em; }
+html:lang(ja) .hud-card.hud-fun b { font-size: 17px !important; letter-spacing: 0 !important; }
+html:lang(ja).m-touch .hud-card.hud-fun b { font-size: 11px !important; }
+html:lang(ja).m-touch .m-tb-btn small { font-size: 9px !important; letter-spacing: -.04em; }
+html:lang(en) .fun-cards button.soon::before { content: 'Soon'; } html:lang(ja) .fun-cards button.soon::before { content: '準備中'; }
+html:not(:lang(zh)) body #room-dialog .ro-row > b { letter-spacing: 0; }
+html:lang(ja) .cc { font-family: 'Noto Sans TC', sans-serif; }
+html:not(:lang(zh)) .cc-opt span { white-space: normal; line-height: 1.25; }

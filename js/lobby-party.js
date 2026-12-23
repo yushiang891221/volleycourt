@@ -191,7 +191,7 @@ export function installParty(api, { myLookCode, setMode }) {
     note('跟隊友繼續：等隊友回到大廳…');
     const wait = setInterval(() => {
       const stop = text => { again = null; clearInterval(wait); note(text); };
-      if (/^配對中/.test($('start-match')?.textContent || '')) return stop('');   // 已經在配對了
+      if ($('start-match')?.classList.contains('mm-on')) return stop('');   // 已經在配對了
       if (Date.now() - t0 > 60000) return stop('隊友還沒到齊：人到齊後由隊長按開始配對');
       if (!party || party.members.length < 2) return;
       const me = party.members.find(p => p.self); if (!me) return;
