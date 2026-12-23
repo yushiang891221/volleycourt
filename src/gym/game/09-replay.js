@@ -477,7 +477,9 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   if (!HL.buf.length || RP.on || HL.tr || !VM.on) return false;
   const end = HL.buf[HL.buf.length - 1].t, fr = HL.buf.filter((f) => f.t >= end - 9.5);
   if (fr.length < 30) return false;
-  const t0 = fr[0].t, snd = HL.snd.filter((e) => e.t >= t0 && e.t <= end), frames = fr.map((f) => ({ t: f.t - t0, b: f.b, p: f.p, it: f.it })), d = frames[frames.length - 1].t, land = d - HL_POST;
+  const t0 = fr[0].t, snd = HL.snd.filter((e) => e.t >= t0 && e.t <= end), frames = fr.map((f) => ({ t: f.t - t0, b: f.b, p: f.p, it: f.it })), d = frames[frames.length - 1].t, lt = hlLandT(end - HL_WAIT_MAX - 1.2);
+  /* 12-23：錄到真的落地時間就用它。連線時畫面晚到，錄影只多錄到落地後 HL_LAND_AFTER 秒，照舊倒推 0.9 秒會早 0.3 秒 → 攔下去馬上落地的球，攔網那一下被漏掉、剪成前一下 */
+  const land = Math.max(d - HL_POST, lt != null ? lt - t0 : 0);
   const touch = snd.filter((e) => HL_TOUCH.has(e.k) && e.t - t0 < land - 0.05), real = touch.filter((e) => e.k === kind).pop() || touch.pop();   // 得分那一下：用真的有出聲的擊球
   const hit = real ? { t: real.t - t0 } : recAnalyze(frames, []).hits.filter((h) => h.t < land - 0.05).pop();   // 沒記到才從球路猜
   // 剪輯規則（2026-12-02 使用者同意）：ACE 從拋球開始；攔網得分從對方舉球開始；攻擊得分從我方這一波的第一下（接發／防守）開始；
@@ -492,7 +494,8 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
     else { let j = i; while (j > 0 && T[j - 1].team === team) j--; st = T[j].r - 0.8; const p = T[j - 1]; if (p && p.team !== team && p.k === 'spike' && p.spd >= 14) st = p.r - 1.0; }
   }
   /* 12-22 使用者「那要怎麼讓接一個強扣或是救一個極限球也算是精華的一部分」「接球的話可以嚴格」：防守精華（hlDefPick）
-     自己這隊救起來後得分＝從對方扣球前開始播（整串）；救起來但這分輸了＝防守那段比得分那下難（hlScoreSc）才改播防守，而且最多每 HL_DEF_GAP 分一次；
+     自己這隊救起來後得分＝從對方扣球前開始播（整串）；自己救起來但這分輸了＝防守那段比得分那下難（hlScoreSc）才改播防守，而且最多每 HL_DEF_GAP 分一次；
+     12-23 使用者「highlight 都會放無關緊要的，例如我攔網得分，他卻只放對方接起一顆好球」：別人的防守不再蓋掉得分那一下，只有自己救的才會改播；
      自己的好防守都放進賽後下載的精華集 */
   const def = hlDefPick(T, frames, land), ptN = (HL.ptN = (HL.ptN || 0) + 1);
   if (def && def.team === team) st = Math.min(st, def.pr - 0.6);
@@ -511,7 +514,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
     dc = mk(def.pr - 0.6, def.team === team ? d : Math.min(d, def.r + 2.2), def.id, def.r, `${dme ? '你' : vmName(def.id)} ${def.title}`, 'dig');
     if (dme && !(me && def.team === team)) HL.mine.push(dc);   // 自己救的：放進賽後精華集（同一球自己也得分就已經在裡面了）
   }
-  const useDef = !!dc && def.team !== team && def.sc > hlScoreSc(kind, T, team) && ptN - (HL.defAt ?? -99) >= HL_DEF_GAP;
+  const useDef = !!dc && def.id === vmMe() && def.team !== team && def.sc > hlScoreSc(kind, T, team) && ptN - (HL.defAt ?? -99) >= HL_DEF_GAP;
   if (useDef) HL.defAt = ptN;
   const c = useDef ? dc : sc;
   // 自動播的片段：以得分那一下為準，前 HL_LEAD 秒起、共 HL_SHOW 秒（以前取最後 3 秒＝大半是落地後，扣球那一下常常沒播到）

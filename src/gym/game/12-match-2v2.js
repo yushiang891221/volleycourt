@@ -257,13 +257,15 @@ function vm2HomeGo(me, t, st) {
   vbClearAir(); walk.dive = null; walk.down = 0; walk.slideV = null; walk.rollV = null; walk.bodyYaw = null; walk.vel = [0, 0]; walk.target = null;
   [walk.x, walk.z] = vmW(lx, lz); const [ax, az] = vmW(0, lz); walk.yaw = Math.atan2(-(ax - walk.x), -(az - walk.z)); walk.pitch = 0.05;
 }
+// 12-23 使用者「發球預設要在後面一點，現在站在線前面拋起來甚至沒空間助跑跳發」：以前離網 9.8 m（底線後 0.8 m），高拋落在身前約 3 m，
+//   要往前跑 2.2～2.4 m 才起跳得到，跑 0.7 m 就被底線擋住 → 退到底線後 2.5 m（站著發的球速會自己補夠，不會變短）
 function vmPrepServe(s = VM.sg) {
   emoServeFree();   /* 12-23 使用者「下一個要發球的人不會因為做動作而被拉在原地或閃現過去、不能發球」：動作全部收掉（以前只收浪子踢） */
   if (!VM.host) { VM.phase = 'serve'; VM.srvId = NET.me; VM.whT = Infinity; VM.srvDl = Infinity; }   // 連線：通知先到、狀態後到也沒關係（不會把等一下發出去的球當成上一球清掉）；等主機吹哨
   if (walk.jserve && walk.jserve.ball && !walk.jserve.hit) ballsGroup.remove(walk.jserve.ball);   // 上一個還沒打完的拋球收掉
   walk.jserve = null; walk.serve = null; walk.charge = null; walk.chargeArm = null;
   if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
-  const [x, z] = vmW(s * 9.8, -s * 1.0); walk.x = x; walk.z = z; vbClearAir();
+  const [x, z] = vmW(s * 11.5, -s * 1.0); walk.x = x; walk.z = z; vbClearAir();
   const [ax, az] = vmW(0, 0); walk.yaw = Math.atan2(-(ax - x), -(az - z)); walk.pitch = 0.05;
   VM.grabOK = true; grabBall(); VM.grabOK = false;
 }

@@ -2622,7 +2622,7 @@ export function createGameCore(S = {}) {
     if (walk.jserve && walk.jserve.ball && !walk.jserve.hit) ballsGroup.remove(walk.jserve.ball);   // 上一個還沒打完的拋球收掉
     walk.jserve = null; walk.serve = null; walk.charge = null; walk.chargeArm = null;
     if (walk.hold) { camera.remove(walk.hold); walk.hold = null; }
-    const [x, z] = vmW(s * 9.8, -s * 1.0); walk.x = x; walk.z = z; vbClearAir();
+    const [x, z] = vmW(s * 11.5, -s * 1.0); walk.x = x; walk.z = z; vbClearAir();
     const [ax, az] = vmW(0, 0); walk.yaw = Math.atan2(-(ax - x), -(az - z)); walk.pitch = 0.05;
     VM.grabOK = true; grabBall(); VM.grabOK = false;
   }
