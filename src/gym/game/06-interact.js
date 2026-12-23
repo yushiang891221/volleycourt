@@ -1151,7 +1151,7 @@ function vbServeInside() {
   return false;
 }
 function startServe(type = 'std') {
-  if (walk.emote?.keyframes) return;
+  if (!emoServeGo()) return;
   if (walk.serve || walk.spike || walk.sit) return;
   if (walk.hold && !vmServeOK()) return;
   if (!walk.hold) { toast('先拿一顆球才能發球'); return; }
@@ -1169,7 +1169,7 @@ function startServe(type = 'std') {
 //      球最好打的時候：你跳到最高點、球剛好掉到手的高度（球會發亮）；拋了沒打到＝發球失誤
 const JS_REL = 0.42, JS_GO = 0.5, JS_UP = 1.5;   // 跳發：球出手、開始走、起跳的時間（秒）（2026-11-25 使用者：拋高一點、先小碎步再左右左 → 起跳延到 1.5 秒）
 function startJumpServe() {
-  if (walk.emote?.keyframes) return;
+  if (!emoServeGo()) return;
   if (walk.serve || walk.jserve || walk.air || walk.sit || !walk.hold) return;
   if (!vmServeOK()) return;
   if (vbServeInside()) return;
@@ -1259,7 +1259,7 @@ function jumpServeHit(type, chg = null) {
 const TOSS = { full: 1.1, spin: 0.5, tap: 0.2 / 1.1 }, TOSS_V = new THREE.Vector3();
 function vbTossVal() { const c = walk.tossChg; return c ? Math.min(1, (performance.now() - c.t0) / 1000 / TOSS.full) : 0; }
 function vbTossStart(src) {
-  if (walk.emote?.keyframes) return false;
+  if (!emoServeGo()) return false;
   if (walk.tossChg || walk.serve || walk.jserve || walk.air || walk.sit || !walk.hold) return false;
   if (!vmServeOK()) return false;
   if (vbServeInside()) return false;

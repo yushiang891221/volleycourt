@@ -1070,11 +1070,124 @@ export function createGameCore(S = {}) {
     NET.peers.delete(id); if (ROOM) ROOM.leave(id); toast(`${p2.n} 離開了`);
   }
   const EMO = { menu: null, hi5: new Map(), WIN: 2500, R: 3.5, GAP: 1.02, RING: 1.2 };
+  const langziArmsDown = { sh: [[Math.PI / 2, Math.PI / 2], [Math.PI / 2, Math.PI / 2]], el: [Math.PI / 2, Math.PI / 2] };
+  const EMO_KEYS = {
+    langzi: [
+      { dt: 0, pose: 'idle', move: [0, 0] },
+      { dt: 0.22, pose: { ...AVP.idle, hip: [0.12, 0.12], kn: [0.23, 0.23], sp: 0.12, tw: -Math.PI / 12 }, move: [0, 0] },
+      { dt: 0.36, pose: { ...langziArmsDown, hip: [0.26, 0.26], kn: [0.52, 0.52], sp: 0.26, tw: -Math.PI / 12 }, move: [0, 0] },
+      { dt: 0.12, pose: { ...langziArmsDown, hip: [0.1, 0.35], kn: [0.8, 0.6], sp: 0, tw: -0.3, lean: 0, head: [0.3, -0.65], ankle: [-0.65, 0] }, move: [0, 0] },
+      { dt: 0.09, pose: { ...langziArmsDown, hip: [-0.35, 0.35], kn: [1.55, 0.65], hab: [0.32, 0.05], sp: 0, tw: -0.4, lean: 0, head: [0.35, -0.85], ankle: [-0.85, 0] }, ease: 'out', kick: 0, move: [0, 0] },
+      { dt: 0.58, pose: { ...langziArmsDown, hip: [-0.35, 0.35], kn: [1.55, 0.65], hab: [0.32, 0.05], sp: 0, tw: -0.4, lean: 0, head: [0.35, -0.85], ankle: [-0.85, 0] }, move: [0, 0] },
+      { dt: 0.18, pose: { sh: [[0.4, 0.3], [0.4, 0.3]], el: [0.36, 0.36], hip: [-0.42, 0.3], kn: [1.65, 0.7], sp: 0.12, tw: 0.2, lean: 0.12, head: [0.2, 0.6], ankle: [-0.7, 0] }, move: [0, 0] },
+      { dt: 0.09, pose: { sh: [[-1.65, 1.25], [-1.65, 1.25]], el: [1.5, 1.5], hip: [0.9, 0.3], kn: [0.2, 0.5], hab: [-0.65, 0.06], sp: 0.1, tw: 0.35, lean: 0.16, head: [0.3, 0.8], ankle: [-0.75, 0] }, ease: 'out', kick: 0, move: [0, 0] },
+      { dt: 0.18, pose: { sh: [[-1.65, 1.25], [-1.65, 1.25]], el: [1.5, 1.5], hip: [0.9, 0.3], kn: [0.2, 0.5], hab: [-0.65, 0.06], sp: 0.1, tw: 0.35, lean: 0.16, head: [0.3, 0.8], ankle: [-0.75, 0] }, move: [0, 0] },
+      { dt: 0.37, pose: 'idle', move: [0, 0] },
+    ],
+    gouxiong: [   /* 狗熊哆嗦毛（照示範影片，第 6 版：加快、一次跳兩遍）：整體蹲低、踩步時一腳前一腳後、上身前彎側倒扭轉跟著手；手連續畫圈（垂下→張平→V→頭頂合→臉前交叉→張開）兩圈；節拍 0.099 秒、動作之間連續不停頓（spline），甩手和拍手用力甩過頭再彈回；只在 13 個踩步移動，繞小圈（半徑約 0.35 m）回到原點 */
+      { dt: 0, pose: 'idle', move: [0, 0] },
+      { dt: 1.1, pose: 'idle', ease: 'linear', move: [0, 0] },   /* 2026-12-06 使用者：先喊「狗熊哆嗦毛」，音樂「隆冬鏘」（音檔 1.26 秒）進來才開始跳；這 1.1 秒站著喊，接下來 0.2 秒蹲下剛好接上第一拍 */
+      { dt: 0.198, pose: { sh: [[-0.35, 0.15], [-0.35, 0.15]], el: [0.45, 0.45], hip: [0.4, 0.4], kn: [0.75, 0.75], hab: [0.15, 0.15], sp: 0.18 }, ease: 'spline', move: [0, 0] },
+      { dt: 0.099, pose: { sh: [[-0.55, -0.35], [-0.35, 0.55]], el: [0.4, 0.5], hip: [0.65, -0.15], kn: [0.8, 0.65], hab: [-0.3, 0.2], sp: 0.35, lean: -0.38, tw: 0.32, head: [0.25, -0.2] }, ease: 'spline', move: [0.163, 0.032] },
+      { dt: 0.063, pose: { sh: [[-0.15, 1.62], [-0.15, 1.62]], el: [0.05, 0.05], hip: [0.45, 0.05], kn: [0.8, 0.7], hab: [0.45, 0.4], sp: 0.25, lean: -0.25, tw: 0.15 }, ease: 'out', move: [0.288, 0.121] },
+      { dt: 0.0495, pose: { sh: [[-0.25, 1.4], [-0.25, 1.4]], el: [0.25, 0.25], hip: [0.45, 0.05], kn: [0.8, 0.7], hab: [0.45, 0.4], sp: 0.25, lean: -0.25, tw: 0.15 }, ease: 'spline', move: [0.288, 0.121] },
+      { dt: 0.099, pose: { sh: [[-2.35, 0.75], [-2.35, 0.75]], el: [0.55, 0.55], hip: [0.45, 0.05], kn: [0.8, 0.7], hab: [0.45, 0.4], sp: 0.12, lean: -0.1, tw: 0.05, head: [-0.15, 0] }, ease: 'spline', move: [0.288, 0.121] },
+      { dt: 0.063, pose: { sh: [[-2.85, -0.42], [-2.85, -0.42]], el: [0.95, 0.95], hip: [0.45, 0.05], kn: [0.8, 0.7], hab: [0.45, 0.4], sp: 0.1, lean: 0, head: [-0.1, 0] }, ease: 'out', move: [0.288, 0.121] },
+      { dt: 0.0495, pose: { sh: [[-2.85, -0.25], [-2.85, -0.25]], el: [0.85, 0.85], hip: [0.45, 0.05], kn: [0.8, 0.7], hab: [0.45, 0.4], sp: 0.1, lean: 0, head: [-0.1, 0] }, ease: 'spline', move: [0.288, 0.121] },
+      { dt: 0.099, pose: { sh: [[-1.75, -0.55], [-1.75, -0.55]], el: [1.6, 1.6], hip: [0.45, 0.05], kn: [0.95, 0.85], hab: [0.45, 0.4], sp: 0.35, lean: 0.05, tw: -0.12 }, ease: 'spline', move: [0.288, 0.121] },
+      { dt: 0.099, pose: { sh: [[-1.05, 0.7], [-1.05, 0.7]], el: [0.95, 0.95], hip: [0.45, 0.05], kn: [0.8, 0.7], hab: [0.45, 0.4], sp: 0.28, lean: 0.1, tw: -0.08 }, ease: 'spline', move: [0.288, 0.121] },
+      { dt: 0.099, pose: { sh: [[-2.35, 0.75], [-2.35, 0.75]], el: [0.55, 0.55], hip: [-0.15, 0.65], kn: [0.65, 0.8], hab: [0.2, -0.3], sp: 0.2, lean: 0.25, tw: -0.28 }, ease: 'spline', move: [0.347, 0.246] },
+      { dt: 0.063, pose: { sh: [[-2.85, -0.42], [-2.85, -0.42]], el: [0.95, 0.95], hip: [-0.15, 0.65], kn: [0.65, 0.8], hab: [0.2, -0.3], sp: 0.25, lean: 0.42, tw: -0.3, head: [0.15, 0.25] }, ease: 'out', move: [0.347, 0.246] },
+      { dt: 0.0495, pose: { sh: [[-2.85, -0.25], [-2.85, -0.25]], el: [0.85, 0.85], hip: [-0.15, 0.65], kn: [0.65, 0.8], hab: [0.2, -0.3], sp: 0.25, lean: 0.42, tw: -0.3, head: [0.15, 0.25] }, ease: 'spline', move: [0.347, 0.246] },
+      { dt: 0.063, pose: { sh: [[-0.7, 1.6], [-0.45, 1.62]], el: [0.05, 0.05], hip: [-0.5, 0.65], kn: [0.25, 0.95], hab: [0.3, 0.15], sp: 0.38, lean: 0.45, tw: -0.32, head: [0.2, 0.3] }, ease: 'out', move: [0.327, 0.379] },
+      { dt: 0.0495, pose: { sh: [[-0.75, 1.35], [-0.5, 1.4]], el: [0.25, 0.25], hip: [-0.5, 0.65], kn: [0.25, 0.95], hab: [0.3, 0.15], sp: 0.38, lean: 0.45, tw: -0.32, head: [0.2, 0.3] }, ease: 'spline', move: [0.327, 0.379] },
+      { dt: 0.0594, pose: { sh: [[-0.75, 1.35], [-0.5, 1.4]], el: [0.25, 0.25], hip: [-0.5, 0.65], kn: [0.25, 0.95], hab: [0.3, 0.15], sp: 0.38, lean: 0.45, tw: -0.32, head: [0.2, 0.3] }, ease: 'spline', move: [0.327, 0.379] },
+      { dt: 0.099, pose: { sh: [[-2.35, 0.75], [-2.35, 0.75]], el: [0.55, 0.55], hip: [0.65, -0.15], kn: [0.8, 0.65], hab: [-0.3, 0.2], sp: 0.18, lean: 0.15, tw: 0.2 }, ease: 'spline', move: [0.232, 0.49] },
+      { dt: 0.063, pose: { sh: [[-2.85, -0.42], [-2.85, -0.42]], el: [0.95, 0.95], hip: [0.05, 0.45], kn: [0.7, 0.8], hab: [0.4, 0.45], sp: 0.12, lean: 0, tw: 0.05 }, ease: 'out', move: [0.084, 0.552] },
+      { dt: 0.0495, pose: { sh: [[-2.85, -0.25], [-2.85, -0.25]], el: [0.85, 0.85], hip: [0.05, 0.45], kn: [0.7, 0.8], hab: [0.4, 0.45], sp: 0.12, lean: 0, tw: 0.05 }, ease: 'spline', move: [0.084, 0.552] },
+      { dt: 0.099, pose: { sh: [[-1.75, -0.55], [-1.75, -0.55]], el: [1.6, 1.6], hip: [0.05, 0.45], kn: [0.85, 0.95], hab: [0.4, 0.45], sp: 0.35, lean: -0.05, tw: 0.12 }, ease: 'spline', move: [0.084, 0.552] },
+      { dt: 0.063, pose: { sh: [[-0.15, 1.62], [-0.15, 1.62]], el: [0.05, 0.05], hip: [0.05, 0.45], kn: [0.7, 0.8], hab: [0.4, 0.45], sp: 0.22, lean: -0.1 }, ease: 'out', move: [0.084, 0.552] },
+      { dt: 0.0495, pose: { sh: [[-0.25, 1.4], [-0.25, 1.4]], el: [0.25, 0.25], hip: [0.05, 0.45], kn: [0.7, 0.8], hab: [0.4, 0.45], sp: 0.22, lean: -0.1 }, ease: 'spline', move: [0.084, 0.552] },
+      { dt: 0.0792, pose: { sh: [[-0.25, 1.4], [-0.25, 1.4]], el: [0.25, 0.25], hip: [0.05, 0.45], kn: [0.7, 0.8], hab: [0.4, 0.45], sp: 0.22, lean: -0.1 }, ease: 'spline', move: [0.084, 0.552] },
+      { dt: 0.099, pose: { sh: [[-0.55, -0.35], [-0.35, 0.55]], el: [0.4, 0.5], hip: [0.65, -0.15], kn: [0.8, 0.65], hab: [-0.3, 0.2], sp: 0.35, lean: -0.38, tw: 0.32, head: [0.25, -0.2] }, ease: 'spline', move: [-0.084, 0.552] },
+      { dt: 0.063, pose: { sh: [[-0.15, 1.62], [-0.15, 1.62]], el: [0.05, 0.05], hip: [0.45, 0.05], kn: [0.8, 0.7], hab: [0.45, 0.4], sp: 0.25, lean: -0.25, tw: 0.15 }, ease: 'out', move: [-0.232, 0.49] },
+      { dt: 0.0495, pose: { sh: [[-0.25, 1.4], [-0.25, 1.4]], el: [0.25, 0.25], hip: [0.45, 0.05], kn: [0.8, 0.7], hab: [0.45, 0.4], sp: 0.25, lean: -0.25, tw: 0.15 }, ease: 'spline', move: [-0.232, 0.49] },
+      { dt: 0.099, pose: { sh: [[-2.35, 0.75], [-2.35, 0.75]], el: [0.55, 0.55], hip: [0.45, 0.05], kn: [0.8, 0.7], hab: [0.45, 0.4], sp: 0.12, lean: -0.1, tw: 0.05, head: [-0.15, 0] }, ease: 'spline', move: [-0.232, 0.49] },
+      { dt: 0.063, pose: { sh: [[-2.85, -0.42], [-2.85, -0.42]], el: [0.95, 0.95], hip: [0.45, 0.05], kn: [0.8, 0.7], hab: [0.45, 0.4], sp: 0.1, lean: 0, head: [-0.1, 0] }, ease: 'out', move: [-0.232, 0.49] },
+      { dt: 0.0495, pose: { sh: [[-2.85, -0.25], [-2.85, -0.25]], el: [0.85, 0.85], hip: [0.45, 0.05], kn: [0.8, 0.7], hab: [0.45, 0.4], sp: 0.1, lean: 0, head: [-0.1, 0] }, ease: 'spline', move: [-0.232, 0.49] },
+      { dt: 0.099, pose: { sh: [[-1.75, -0.55], [-1.75, -0.55]], el: [1.6, 1.6], hip: [0.45, 0.05], kn: [0.95, 0.85], hab: [0.45, 0.4], sp: 0.35, lean: 0.05, tw: -0.12 }, ease: 'spline', move: [-0.232, 0.49] },
+      { dt: 0.099, pose: { sh: [[-1.05, 0.7], [-1.05, 0.7]], el: [0.95, 0.95], hip: [0.45, 0.05], kn: [0.8, 0.7], hab: [0.45, 0.4], sp: 0.28, lean: 0.1, tw: -0.08 }, ease: 'spline', move: [-0.232, 0.49] },
+      { dt: 0.099, pose: { sh: [[-2.35, 0.75], [-2.35, 0.75]], el: [0.55, 0.55], hip: [-0.15, 0.65], kn: [0.65, 0.8], hab: [0.2, -0.3], sp: 0.2, lean: 0.25, tw: -0.28 }, ease: 'spline', move: [-0.327, 0.379] },
+      { dt: 0.063, pose: { sh: [[-2.85, -0.42], [-2.85, -0.42]], el: [0.95, 0.95], hip: [-0.15, 0.65], kn: [0.65, 0.8], hab: [0.2, -0.3], sp: 0.25, lean: 0.42, tw: -0.3, head: [0.15, 0.25] }, ease: 'out', move: [-0.327, 0.379] },
+      { dt: 0.0495, pose: { sh: [[-2.85, -0.25], [-2.85, -0.25]], el: [0.85, 0.85], hip: [-0.15, 0.65], kn: [0.65, 0.8], hab: [0.2, -0.3], sp: 0.25, lean: 0.42, tw: -0.3, head: [0.15, 0.25] }, ease: 'spline', move: [-0.327, 0.379] },
+      { dt: 0.063, pose: { sh: [[-0.7, 1.6], [-0.45, 1.62]], el: [0.05, 0.05], hip: [-0.5, 0.65], kn: [0.25, 0.95], hab: [0.3, 0.15], sp: 0.38, lean: 0.45, tw: -0.32, head: [0.2, 0.3] }, ease: 'out', move: [-0.347, 0.246] },
+      { dt: 0.0495, pose: { sh: [[-0.75, 1.35], [-0.5, 1.4]], el: [0.25, 0.25], hip: [-0.5, 0.65], kn: [0.25, 0.95], hab: [0.3, 0.15], sp: 0.38, lean: 0.45, tw: -0.32, head: [0.2, 0.3] }, ease: 'spline', move: [-0.347, 0.246] },
+      { dt: 0.0594, pose: { sh: [[-0.75, 1.35], [-0.5, 1.4]], el: [0.25, 0.25], hip: [-0.5, 0.65], kn: [0.25, 0.95], hab: [0.3, 0.15], sp: 0.38, lean: 0.45, tw: -0.32, head: [0.2, 0.3] }, ease: 'spline', move: [-0.347, 0.246] },
+      { dt: 0.099, pose: { sh: [[-2.35, 0.75], [-2.35, 0.75]], el: [0.55, 0.55], hip: [0.65, -0.15], kn: [0.8, 0.65], hab: [-0.3, 0.2], sp: 0.18, lean: 0.15, tw: 0.2 }, ease: 'spline', move: [-0.288, 0.121] },
+      { dt: 0.063, pose: { sh: [[-2.85, -0.42], [-2.85, -0.42]], el: [0.95, 0.95], hip: [0.05, 0.45], kn: [0.7, 0.8], hab: [0.4, 0.45], sp: 0.12, lean: 0, tw: 0.05 }, ease: 'out', move: [-0.163, 0.032] },
+      { dt: 0.0495, pose: { sh: [[-2.85, -0.25], [-2.85, -0.25]], el: [0.85, 0.85], hip: [0.05, 0.45], kn: [0.7, 0.8], hab: [0.4, 0.45], sp: 0.12, lean: 0, tw: 0.05 }, ease: 'spline', move: [-0.163, 0.032] },
+      { dt: 0.099, pose: { sh: [[-1.75, -0.55], [-1.75, -0.55]], el: [1.6, 1.6], hip: [0.05, 0.45], kn: [0.85, 0.95], hab: [0.4, 0.45], sp: 0.35, lean: -0.05, tw: 0.12 }, ease: 'spline', move: [-0.163, 0.032] },
+      { dt: 0.063, pose: { sh: [[-0.15, 1.62], [-0.15, 1.62]], el: [0.05, 0.05], hip: [0.05, 0.45], kn: [0.7, 0.8], hab: [0.4, 0.45], sp: 0.22, lean: -0.1 }, ease: 'out', move: [-0.163, 0.032] },
+      { dt: 0.0495, pose: { sh: [[-0.25, 1.4], [-0.25, 1.4]], el: [0.25, 0.25], hip: [0.05, 0.45], kn: [0.7, 0.8], hab: [0.4, 0.45], sp: 0.22, lean: -0.1 }, ease: 'spline', move: [-0.163, 0.032] },
+      { dt: 0.0792, pose: { sh: [[-0.25, 1.4], [-0.25, 1.4]], el: [0.25, 0.25], hip: [0.05, 0.45], kn: [0.7, 0.8], hab: [0.4, 0.45], sp: 0.22, lean: -0.1 }, ease: 'spline', move: [-0.163, 0.032] },
+      { dt: 0.27, pose: 'idle', ease: 'smooth', move: [0, 0] },
+    ],
+    yaotou: [   /* 搖頭晃腦（第 3 版，照使用者觀察）：馬步、左右腳輪流原地踏步；固定的手前臂橫放在胸口稍下，會動的手一直高過肩膀；頭不規則亂晃；右手快速甩出 → 在外面停久一點（附點的長）→ 很快甩回來（短）跟橫在胸前的左手擊掌，重複 4 次 */
+      { dt: 0, pose: 'idle', move: [0, 0] },
+      { dt: 0.2, pose: { sh: [[-1, -0.35], [-0.45, -0.45]], el: [0.25, 1.55], hip: [0.35, 0.35], kn: [0.65, 0.65], hab: [0.45, 0.45], sp: 0.08, head: [0.05, 0.45], lean: 0.113 }, ease: 'spline', move: [0, 0] },
+      { dt: 0.12, pose: { sh: [[-0.35, 1.95], [-0.45, -0.45]], el: [0.35, 1.55], hip: [0.7, 0.35], kn: [1.15, 0.65], hab: [0.3, 0.45], sp: 0.04, head: [-0.08, -0.3], lean: -0.075, tw: -0.12 }, ease: 'out', move: [0, 0] },
+      { dt: 0.28, pose: { sh: [[-0.4, 1.85], [-0.45, -0.45]], el: [0.4, 1.55], hip: [0.35, 0.35], kn: [0.65, 0.65], hab: [0.45, 0.45], sp: 0.05, head: [0.1, 0.12], lean: 0.03, tw: -0.1 }, ease: 'spline', move: [0, 0] },
+      { dt: 0.08, pose: { sh: [[-1, -0.35], [-0.45, -0.45]], el: [0.25, 1.55], hip: [0.35, 0.7], kn: [0.65, 1.15], hab: [0.45, 0.3], sp: 0.12, head: [0, -0.55], lean: -0.138, tw: 0.1 }, ease: 'out', move: [0, 0] },
+      { dt: 0.2, pose: { sh: [[-1.15, -0.15], [-0.45, -0.45]], el: [0.35, 1.55], hip: [0.35, 0.35], kn: [0.65, 0.65], hab: [0.45, 0.45], sp: 0.1, head: [0.06, 0.35], lean: 0.087, tw: 0.05 }, ease: 'spline', move: [0, 0] },
+      { dt: 0.12, pose: { sh: [[-0.35, 1.95], [-0.45, -0.45]], el: [0.35, 1.55], hip: [0.7, 0.35], kn: [1.15, 0.65], hab: [0.3, 0.45], sp: 0.04, head: [-0.05, -0.15], lean: -0.037, tw: -0.12 }, ease: 'out', move: [0, 0] },
+      { dt: 0.28, pose: { sh: [[-0.4, 1.85], [-0.45, -0.45]], el: [0.4, 1.55], hip: [0.35, 0.35], kn: [0.65, 0.65], hab: [0.45, 0.45], sp: 0.05, head: [0.08, 0.5], lean: 0.125, tw: -0.1 }, ease: 'spline', move: [0, 0] },
+      { dt: 0.08, pose: { sh: [[-1, -0.35], [-0.45, -0.45]], el: [0.25, 1.55], hip: [0.35, 0.7], kn: [0.65, 1.15], hab: [0.45, 0.3], sp: 0.12, head: [-0.06, -0.4], lean: -0.1, tw: 0.1 }, ease: 'out', move: [0, 0] },
+      { dt: 0.2, pose: { sh: [[-1.15, -0.15], [-0.45, -0.45]], el: [0.35, 1.55], hip: [0.35, 0.35], kn: [0.65, 0.65], hab: [0.45, 0.45], sp: 0.1, head: [0.02, 0.2], lean: 0.05, tw: 0.05 }, ease: 'spline', move: [0, 0] },
+      { dt: 0.12, pose: { sh: [[-0.35, 1.95], [-0.45, -0.45]], el: [0.35, 1.55], hip: [0.7, 0.35], kn: [1.15, 0.65], hab: [0.3, 0.45], sp: 0.04, head: [0.07, -0.5], lean: -0.125, tw: -0.12 }, ease: 'out', move: [0, 0] },
+      { dt: 0.28, pose: { sh: [[-0.4, 1.85], [-0.45, -0.45]], el: [0.4, 1.55], hip: [0.35, 0.35], kn: [0.65, 0.65], hab: [0.45, 0.45], sp: 0.05, head: [-0.04, 0.4], lean: 0.1, tw: -0.1 }, ease: 'spline', move: [0, 0] },
+      { dt: 0.08, pose: { sh: [[-1, -0.35], [-0.45, -0.45]], el: [0.25, 1.55], hip: [0.35, 0.7], kn: [0.65, 1.15], hab: [0.45, 0.3], sp: 0.12, head: [0.05, -0.05], lean: -0.013, tw: 0.1 }, ease: 'out', move: [0, 0] },
+      { dt: 0.2, pose: { sh: [[-1.15, -0.15], [-0.45, -0.45]], el: [0.35, 1.55], hip: [0.35, 0.35], kn: [0.65, 0.65], hab: [0.45, 0.45], sp: 0.1, head: [-0.08, 0.55], lean: 0.138, tw: 0.05 }, ease: 'spline', move: [0, 0] },
+      { dt: 0.12, pose: { sh: [[-0.35, 1.95], [-0.45, -0.45]], el: [0.35, 1.55], hip: [0.7, 0.35], kn: [1.15, 0.65], hab: [0.3, 0.45], sp: 0.04, head: [0.04, -0.35], lean: -0.087, tw: -0.12 }, ease: 'out', move: [0, 0] },
+      { dt: 0.28, pose: { sh: [[-0.4, 1.85], [-0.45, -0.45]], el: [0.4, 1.55], hip: [0.35, 0.35], kn: [0.65, 0.65], hab: [0.45, 0.45], sp: 0.05, head: [0.06, 0.25], lean: 0.063, tw: -0.1 }, ease: 'spline', move: [0, 0] },
+      { dt: 0.08, pose: { sh: [[-1, -0.35], [-0.45, -0.45]], el: [0.25, 1.55], hip: [0.35, 0.7], kn: [0.65, 1.15], hab: [0.45, 0.3], sp: 0.12, head: [-0.02, -0.45], lean: -0.113, tw: 0.1 }, ease: 'out', move: [0, 0] },
+      { dt: 0.2, pose: { sh: [[-1.15, -0.15], [-0.45, -0.45]], el: [0.35, 1.55], hip: [0.35, 0.35], kn: [0.65, 0.65], hab: [0.45, 0.45], sp: 0.1, head: [0.05, 0.1], lean: 0.025, tw: 0.05 }, ease: 'spline', move: [0, 0] },
+      { dt: 0.3, pose: 'idle', ease: 'smooth', move: [0, 0] },
+    ],
+    shanshen: [
+      { dt: 0, pose: 'idle', move: [0, 0] },
+      { dt: 0.15, pose: { sh: [[0, 0.12], [0, 0.12]], el: [0.12, 0.12] }, ease: 'smooth', move: [0, 0] },
+      { dt: 0.25, pose: { sh: [[-0.35, -0.5], [-0.1, 0.5]], el: [0.65, 0.2], tw: 0.2 }, ease: 'smooth', move: [0, 0] },
+      { dt: 0.05, pose: { sh: [[-0.15, 0.9], [-0.3, -0.9]], el: [0.12, 0.2], hip: [0.08, -0.18], kn: [0.2, 0.12], hab: [-0.25, -0.18], tw: -0.08 }, ease: 'linear', move: [0.28, 0] },
+      { dt: 0.07, pose: { sh: [[-0.1, 1.5], [-0.28, -1.4]], el: [0.12, 0.18], hip: [0.25, -0.25], kn: [0.48, 0.08], hab: [0.48, 0.65], tw: -0.12 }, ease: 'out', move: [0.7, 0] },
+      { dt: 0.15, pose: { sh: [[-0.1, 1.5], [-0.28, -1.4]], el: [0.12, 0.18], hip: [0.25, -0.25], kn: [0.48, 0.08], hab: [0.48, 0.65], tw: -0.12 }, ease: 'linear', move: [0.7, 0] },
+      { dt: 0.3, pose: 'idle', ease: 'smooth', move: [0.7, 0] },
+    ],
+  };
+  function emoKeyDuration(key) { return EMO_KEYS[key].reduce((sum, frame) => sum + frame.dt, 0); }
+  const emoServer = () => (VM.host ? vmServer() : VM.srvId);
+  function emoTossed() {   // 這一球已經拋出去（同一球記住，拋完到打出去之間不會又變回可以做）
+    if (!VM.on || VM.phase !== 'serve') { EMO.tossLock = null; return !!VM.on && VM.phase === 'rally'; }
+    const server = emoServer(), L = EMO.tossLock; if (L && L.server === server && L.seq === VM.srvSeq) return true;
+    if (!(server === vmMe() ? walk.serve || walk.jserve : vmTossOut(server) != null)) return false;   // 自己發球：開始拋的動作就算（手要拿來拋球）
+    EMO.tossLock = { server, seq: VM.srvSeq }; return true;
+  }
+  function emoMineOn() {
+    const me = vmMe(), e = walk.emote; if (e && (e.keyframes || performance.now() < e.until)) return true;
+    if (BONK.on.has(me)) return true;
+    for (const H of EMO.hi5.values()) if (H.stage !== 'off' && H.members.has(me)) return true;
+    return false;
+  }
+  function emoLater(go) { if (!emoMineOn()) return false; EMO.later = { go, t: performance.now() }; return true; }
+  function emoServeFree() {
+    EMO.later = null; bonkEnd(vmMe()); for (const H of EMO.hi5.values()) emoHi5Leave(H, vmMe());
+    walk.emote = null; EMO.mine = null;
+  }
   function langziReceive(...a) { return S.langziReceive ? S.langziReceive(...a) : undefined; }
   const emoTeam = (id) => (VM.on ? vmTeamOf(id) : 'all');
   const emoName = (id) => (VM.names && VM.names[id]) || (NET.peers.get(id) || {}).n || '隊友';
   const emoD = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
   function emoHi5Join(sid, id, team) {
+    if (VM.on && VM.phase === 'serve' && id === emoServer()) return;   /* 要發球的人不參加 */
     const now = performance.now(); let H = EMO.hi5.get(sid);
     if (H && H.stage !== 'wait') { if (now < H.end + 600 || H.stage !== 'off') return; H = null; }
     if (!H) { H = { sid, by: sid, team, t0: now, members: new Set(), plan: [], stage: 'wait', end: 0, last: now }; EMO.hi5.set(sid, H); if (VM.on && VM.host) emoAiPlan(H); }
@@ -1087,19 +1200,13 @@ export function createGameCore(S = {}) {
     emoBubble(id, '🙌');
     if (id === sid && !a && emoTeam(vmMe()) === team) { const mp = emoPos(vmMe()), q = emoPos(id); toast(mp && q && emoD(mp, q) <= EMO.R ? `${emoName(id)} 想擊掌：按住 T 往左回擊掌` : `${emoName(id)} 想擊掌：走到他旁邊按 T`, 1600); }
   }
-  function emoHi5Ok() { return !VM.on || VM.phase === 'dead' || VM.phase === 'over' || (VM.phase === 'serve' && performance.now() < VM.whT - 300); }
-  function emoHold(key) {
-    let busy = false; for (const H of EMO.hi5.values()) if (H.stage !== 'off' && (H.team === 0 || H.team === 1) && H.members.size) { busy = true; break; }
-    if (!busy) return false;
-    const now = performance.now(); if (EMO.holdK !== key) { EMO.holdK = key; EMO.hold0 = now; }
-    return now - EMO.hold0 < 6000;
-  }
+  function emoHi5Ok() { return !VM.on || VM.phase === 'dead' || VM.phase === 'over' || (VM.phase === 'serve' && !emoTossed()); }
   function emoAiPlan(H) {
     if (H.team === 'all' || !emoHi5Ok()) return;
     /* 12-17 正式站錯誤紀錄「VM.team[H.team] is not iterable」（自訂房 4v4）：不在場上的人（隊伍 -1）或舊版沒帶隊伍的擊掌 → 沒有電腦隊友要過來，直接略過 */
     const T = VM.team[H.team]; if (!Array.isArray(T)) return;
     const c = emoPos(H.by); if (!c) return;
-    for (const id of T) { if (!VM.ai.has(id) || id === H.by || (VM.phase === 'serve' && id === vmServer())) continue; const p = emoPos(id); if (p && emoD(p, c) <= 9 && fxRandom() < 0.92) H.plan.push({ id, at: H.t0 + 60 + fxRandom() * 190 }); }
+    for (const id of T) { if (!VM.ai.has(id) || id === H.by || (VM.phase === 'serve' && id === vmServer())) continue; /* 吹哨後只有旁邊的人回，不要從遠的地方跑來、來不及接發球 */ const p = emoPos(id); if (p && emoD(p, c) <= (VM.phase === 'serve' && performance.now() >= VM.whT ? EMO.R : 9) && fxRandom() < 0.92) H.plan.push({ id, at: H.t0 + 60 + fxRandom() * 190 }); }
   }
   function emoPos(id) {
     if (id === vmMe()) return new THREE.Vector3(walk.x, 2.1, walk.z);
@@ -1115,6 +1222,7 @@ export function createGameCore(S = {}) {
   function emoAiTo(a, q) { const [x, z] = vmL(q.x, q.z); a.hi5To = { x, z }; }
   function emoHi5Humans(H) { const c = emoPos(H.by); for (const p2 of NET.peers.values()) { if (H.members.has(p2.id) || emoTeam(p2.id) !== H.team) continue; const p = emoPos(p2.id); if (c && p && emoD(p, c) <= EMO.R + 0.6) return true; } return false; }
   function emoHi5Go(H, ids) {
+    if (VM.on && VM.phase === 'serve') ids = ids.filter((id) => id !== emoServer());
     const now = performance.now(), ps = ids.map((id) => [id, emoPos(id)]).filter((q) => q[1]), n = ps.length, C = new THREE.Vector3(); if (n < 2) return;
     for (const i of ids) H.members.add(i);
     for (const [, p] of ps) C.add(p); C.divideScalar(n);
@@ -1132,12 +1240,37 @@ export function createGameCore(S = {}) {
     for (const id of H.members) { const a = VM.ai.get(id), av = emoAvOf(id); if (a) { a.faceW = null; a.hi5To = null; } if (av) av._hi5 = av._hi5sh = null; }
     if (H.members.has(vmMe())) { EMO.mine = null; if (walk.emote && ['up', 'gather', 'slap'].includes(walk.emote.k) && H.ring) walk.emote = null; }
   }
+  function emoHi5Leave(H, id) {
+    if (H.stage === 'off' || !H.members.has(id)) return;
+    const now = performance.now(), a = VM.ai.get(id), av = emoAvOf(id), early = H.stage === 'wait' || H.stage === 'gather';
+    if (H.by === id || !early || H.members.size < (H.stage === 'wait' ? 2 : 3)) emoHi5Off(H, now);
+    H.members.delete(id); if (a) { a.faceW = null; a.hi5To = null; emoAiDrop(a); } if (av) av._hi5 = av._hi5sh = null;
+    if (H.stage === 'gather') emoHi5Go(H, [...H.members]);
+  }
+  function emoAiDrop(a) { if (VM.host && (a.pose === 14 || a.pose === 15 || a.pose === 17)) { a.pose = 0; a.swingT = 0; } }
+  function emoStopAll(now) {
+    for (const H of EMO.hi5.values()) if (H.stage !== 'off') { emoBusyMark(H.members, now); emoHi5Off(H, now); for (const id of H.members) { const a = VM.ai.get(id); if (a) emoAiDrop(a); } }
+    for (const [by, K] of [...BONK.on]) { if (now - K.t0 < K.at + BONK.TAIL) emoBusyMark([by], now); bonkEnd(by); }
+    if (walk.emote && emoTeam(vmMe()) !== -1) walk.emote = null;
+  }
+  function emoBusyMark(ids, now = performance.now()) { const M = EMO.busyT || (EMO.busyT = new Map()); for (const id of ids) M.set(id, now); }
+  function emoBusy(id) {
+    const now = performance.now(), e = NET.peers.get(id)?.keyEmote;
+    if (id === vmMe() && emoMineOn()) return true;
+    if (e && now - e.t0 < emoKeyDuration(e.k) * 1000 + 600) return true;
+    for (const H of EMO.hi5.values()) if (H.members.has(id) && (H.stage !== 'off' || now - H.end < 1200)) return true;
+    const K = BONK.on.get(id); if (K && now - K.t0 < K.at + BONK.TAIL + 600) return true;   // 伺服器不畫巴頭，記錄會留著 → 看時間
+    return now - (EMO.busyT?.get(id) ?? -1e9) < 1200;
+  }
   function emoStep(dt) {
     EMO.dt = dt || 1 / 60;
-    const now = performance.now();
+    const now = performance.now(), tossed = emoTossed();
+    if (VM.on && VM.phase === 'serve' && !tossed) { const srv = emoServer(); for (const H of EMO.hi5.values()) emoHi5Leave(H, srv); if (srv !== vmMe()) bonkEnd(srv); }
+    if (tossed) emoStopAll(now);
+    if (EMO.later && (!VM.on || VM.phase === 'rally' || VM.phase === 'over' || now - EMO.later.t > 12000)) EMO.later = null;   // 加入的人「去站位」可能比「換發球」早到一點，所以不看是不是發球階段
+    if (EMO.later && !emoMineOn()) { const L = EMO.later; EMO.later = null; L.go(); }
     for (const [sid, H] of EMO.hi5) {
       const mine = H.members.has(vmMe());
-      if (H.stage !== 'off' && VM.on && (VM.phase === 'rally' || (H.stage === 'wait' && VM.phase === 'serve' && now >= VM.whT))) { if (mine && walk.emote && !walk.emote.keyframes) walk.emote = null; emoHi5Off(H, now); continue; }   // 已經開打、或吹哨了還沒湊齊：馬上放下手
       if (H.stage === 'wait') {
         for (const p of H.plan) if (!p.done && now >= p.at) { p.done = true; if (!emoHi5Ok() || [...EMO.hi5.values()].some((q) => q !== H && q.stage !== 'off' && q.members.has(p.id))) continue; emoHi5Join(sid, p.id, H.team); if (NET.on) NET.tx.publish('emo', { e: 'hi5', s: sid, id: p.id, tm: H.team }); }
         const c = emoPos(H.by);
@@ -1675,6 +1808,12 @@ export function createGameCore(S = {}) {
       av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { const S = p2.tsS; if (av._held) avHeldBall(av, p2.ball.position); else if (peerTossDraw(p2, av, dt)) { /* 照拋物線畫好了 */ } else if (p2.tossing && S && S.v) { const h = Math.min(0.25, (performance.now() - S.t) / 1000); p2.ball.position.lerp(S.p.clone().addScaledVector(S.v, h).add(new THREE.Vector3(0, -4.9 * h * h, 0)), 0.6); } else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
       if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
     }
+  }
+  const BONK = { on: new Map(), R: 2.5, UP: 190, UP2: 360, DN: 80, TAIL: 780, GAP: 0.47 };
+  function bonkEnd(by) {
+    const K = BONK.on.get(by); if (!K) return; BONK.on.delete(by);
+    const a = emoAvOf(by), v = emoAvOf(K.t), ai = VM.ai.get(K.t); if (a) a._bonk = null; if (ai && K.hold) ai.hi5To = null; if (v && ![...BONK.on.values()].some((q) => q.t === K.t)) v._bonkd = 0;
+    if (by === vmMe() && EMO.bonk) { EMO.bonk = 0; EMO.mine = null; }
   }
   function bonkStep(...a) { return S.bonkStep ? S.bonkStep(...a) : undefined; }
   function cupGoMsg(...a) { return S.cupGoMsg ? S.cupGoMsg(...a) : undefined; }
@@ -2416,7 +2555,7 @@ export function createGameCore(S = {}) {
   function vmStop(...a) { return S.vmStop ? S.vmStop(...a) : undefined; }
   function vmServer() { const t = VM.srvTeam; return VM.six ? VM.rot[t][0] : VM.team[t][VM.srvIdx[t] % 2]; }
   function vmSetupServe() {
-    VM.phase = 'serve'; VM.ball = null; VM.ext = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++;
+    VM.phase = 'serve'; VM.ball = null; VM.ext = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++; VM.tossOv = null;
     if (VM.wire) { VM.wire.order.reset(VM.srvSeq); VM.wire.history = []; VM.wire.event = null; VM.wire.dirty = true; }
     const whistleDelay = VM.firstServePending ? 10500 : 2500; VM.firstServePending = false;
     vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + whistleDelay; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null; VM.srvWait = null; VM.srvResend = performance.now();   // 第一球等 10.5 秒，之後每球照一般發球節奏
@@ -2443,7 +2582,6 @@ export function createGameCore(S = {}) {
   function vmClearBalls() { for (const b of balls) ballsGroup.remove(b.m); balls.length = 0; VB.setSpot = null; VB.target = null; }
   function vmServeClock() {
     const now = performance.now(), srv = vmServer();
-    if (!VM.whDone && now + 400 >= VM.whT && emoHold('w' + VM.srvSeq)) { const d = now + 400 - VM.whT; VM.whT += d; VM.srvDl += d; VM.serveAt += d / 1000; }   /* 12-16 正在擊掌：哨音往後等（留 0.4 秒，電腦隊友還加得進來） */
     if (!VM.whDone && now >= VM.whT) { VM.whDone = true; vmWhistle(); if (NET.on) NET.tx.publish('vm', { e: 'whistle', seq: VM.srvSeq }); }
     if (!VM.whDone || VM.ai.has(srv)) return;
     const p2 = NET.peers.get(srv), busy = srv === vmMe() ? !!(walk.serve || walk.jserve || (walk.tossChg && walk.hold)) : !!(p2 && p2.tossing);   // 已經拋球了（自己、或連線的人正在拋）
@@ -2467,7 +2605,7 @@ export function createGameCore(S = {}) {
     sfx('whistle1', 1); vbAudioEvent('serve');
   }
   function vmPrepServe(s = VM.sg) {
-    if (walk.emote?.k === 'langzi') walk.emote = null; /* WEB-022 換發球正常拿球。 */
+    emoServeFree();   /* 12-23 使用者「下一個要發球的人不會因為做動作而被拉在原地或閃現過去、不能發球」：動作全部收掉（以前只收浪子踢） */
     if (!VM.host) { VM.phase = 'serve'; VM.srvId = NET.me; VM.whT = Infinity; VM.srvDl = Infinity; }   // 連線：通知先到、狀態後到也沒關係（不會把等一下發出去的球當成上一球清掉）；等主機吹哨
     if (walk.jserve && walk.jserve.ball && !walk.jserve.hit) ballsGroup.remove(walk.jserve.ball);   // 上一個還沒打完的拋球收掉
     walk.jserve = null; walk.serve = null; walk.charge = null; walk.chargeArm = null;
@@ -2528,7 +2666,7 @@ export function createGameCore(S = {}) {
     const res = judgeTouch(VM, fact);
     if (res.serveStart) {   // 發球那一下：對方要接，自己這隊不能再碰
       VM.poss = [null, null];
-      if (VM.six) { const ov = vm6Overlap(); if (ov) vmPoint(1 - ov.team, ov.why, undefined, null); }
+      if (VM.six) { const ov = vm6ServeOverlap(); if (ov) vmPoint(1 - ov.team, ov.why, undefined, null); }
       return;
     }
     if (res.ignored) return;
@@ -2799,10 +2937,11 @@ export function createGameCore(S = {}) {
   function vm6PlaceHumans(srv) {
     const spots = {};
     for (const t of [0, 1]) for (const id of VM.rot[t]) { if (VM.ai.has(id) || id === srv) continue; const f = vm6Spot(t, id, 'serve'); spots[id] = [+f.x.toFixed(2), +f.z.toFixed(2)]; }
-    vm6GoSpot(spots[vmMe()]);
+    vm6GoHome(spots[vmMe()]);
     if (NET.on) NET.tx.publish('vm', { e: 'form', spots, seq: VM.srvSeq });
   }
   function vm6GoSpot(...a) { return aiEngine().vm6GoSpot(...a); }
+  function vm6GoHome(sp) { if (sp && VM.on && emoLater(() => vm6GoSpot(sp))) return; vm6GoSpot(sp); }
   function vm6Overlap() {
     if (vmSmallCount()) return vmSmallOverlap(); // WEB003B
     if (VM.tactics === 'rotation') return null;
@@ -2823,6 +2962,20 @@ export function createGameCore(S = {}) {
     }
     return null;
   }
+  function vmTossOut(srv = vmServer()) {
+    const a = VM.ai.get(srv);
+    if (a) { const e = a.srvPlan ? VM.t - a.srvPlan.t0 - AI_TOSS_REL : !VM.host && a.tossT0 != null ? (performance.now() - a.tossT0) / 1000 - AI_TOSS_REL : -1; return e >= 0 ? e : null; }   // 主機看電腦的發球計畫；加入的人看送來的拋球時間
+    if (srv === vmMe()) { if (walk.serve) return walk.serve.t; const e = walk.jserve ? walk.jserve.t - JS_REL : -1; return e >= 0 ? e : null; }
+    const T = NET.peers.get(srv)?.tossP, e = T && !T.end ? (performance.now() - T.t0) / 1000 - JS_REL : -1;   // 連線的人：出手點、拋了幾秒跟著狀態送來（peerTossSync）
+    return e >= 0 && e < 4 ? e : null;
+  }
+  function vm6TossMark() {   // 主機每一格（發球階段）
+    if (VM.tossOv && VM.tossOv.seq === VM.srvSeq) return;
+    if (vmTossOut() == null) return;
+    const ov = vm6Overlap(), free = ov && VM.team[ov.team].some((id) => !VM.ai.has(id) && emoBusy(id));   // 那一隊有人正在做動作被球拋出去打斷：這球不判越位
+    VM.tossOv = { seq: VM.srvSeq, ov: free ? null : ov };
+  }
+  function vm6ServeOverlap() { const m = VM.tossOv; return m && m.seq === VM.srvSeq ? m.ov : vm6Overlap(); }
   function vm6SetterFor(...a) { return aiEngine().vm6SetterFor(...a); }
   function vm6AttackerFor(...a) { return aiEngine().vm6AttackerFor(...a); }
   let TUT_GLOW_TEX = null;
@@ -2857,8 +3010,9 @@ export function createGameCore(S = {}) {
     VM.t += dt;
     if (VM.host) {
       if (!state.items.some((i) => i.id === VM.c.id)) { vmStop(); toast('球場被改掉了，比賽結束'); return; }
-      if (VM.next && VM.t >= VM.next.at && !emoHold(VM.next)) { const f = VM.next.fn; VM.next = null; f(); }   /* 12-16 正在擊掌就先等（07-net.js emoHold） */
+      if (VM.next && VM.t >= VM.next.at) { const f = VM.next.fn; VM.next = null; f(); }
       if (VM.phase === 'serve') vmServeClock();
+      if (VM.phase === 'serve' && VM.six) vm6TossMark();   /* 12-23 球離手那一刻記站位（越位） */
       if (VM.brk) vmBreakTick();   /* 12-21 局間休息：每 5 秒補送倒數 */
       if (VM.toQ != null) vmToTry();   /* 12-22 盃賽暫停：這球打完（死球）才停 */
       if (VM.phase === 'rally') vmJudgePenetration();
@@ -2891,6 +3045,7 @@ export function createGameCore(S = {}) {
       a.netJump = { ...jp, age };
     }
   }
+  const AI_TOSS_REL = 0.28;
   function peerTossSync(...a) { return S.peerTossSync ? S.peerTossSync(...a) : undefined; }
   function peerTossDraw(...a) { return S.peerTossDraw ? S.peerTossDraw(...a) : undefined; }
   function tossHandoff(...a) { return S.tossHandoff ? S.tossHandoff(...a) : undefined; }
@@ -3010,7 +3165,7 @@ export function createGameCore(S = {}) {
       if (d.again) { const now = performance.now(); VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }   // 補發一定在吹哨之後：拿到球就從現在開始算 8 秒（不再等哨音）
     }
     else if (d.e === 'whistle') vmWhistle();
-    else if (d.e === 'form') vm6GoSpot(d.spots && d.spots[NET.me]);
+    else if (d.e === 'form') vm6GoHome(d.spots && d.spots[NET.me]);
     else if (d.e === 'ts') { /* Legacy field retained; room-settings is authoritative. */ }
     else if (d.e === 'end') { vmStop(true); toast('比賽結束了'); }
     else if (d.e === 'sub') vmSubAi(d.id, d.name, true, d.look);

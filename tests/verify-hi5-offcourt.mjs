@@ -1,5 +1,5 @@
 // 12-17 正式站錯誤紀錄「VM.team[H.team] is not iterable」（自訂房 4v4）：不在場上的人（隊伍 -1）或舊版沒帶隊伍的擊掌，
-//   主機收到時不能當掉，也不能讓比賽停下來等（emoHold）；在場上的人擊掌照舊會叫電腦隊友過來、比賽等拍完。
+//   主機收到時不能當掉，在場上的人擊掌照舊會叫電腦隊友過來（12-23 起比賽不等擊掌，見 verify-emote-serve）。
 //   用法：node tests/verify-hi5-offcourt.mjs
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';

@@ -943,7 +943,7 @@ function vbHeldAttack() {
   pose = 'swing'; hands.visible = true; walk.flash = .4;
 }
 function vbAttack(tip, chg = null) {
-  if (walk.emote?.keyframes) return;
+  if (walk.emote?.keyframes && !(walk.hold && emoServeGo())) return;   /* 12-23 要發球的人按發球：動作先停 */
   if (walk.jserve && !walk.jserve.hit) { jumpServeHit(tip ? 'float' : 'jump'); return; }
   if (walk.hold) {
     if (!walk.air && vbAtServeLine()) vbTossStart('mouse');   // 2026-12-06：按住蓄力、放開拋球

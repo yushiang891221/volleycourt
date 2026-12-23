@@ -161,7 +161,7 @@ function vmStop(silent) {
 // ---- 發球：贏球的那一隊發；同一隊兩個人輪流（每次拿回發球權換人）
 function vmServer() { const t = VM.srvTeam; return VM.six ? VM.rot[t][0] : VM.team[t][VM.srvIdx[t] % 2]; }
 function vmSetupServe() {
-  VM.phase = 'serve'; VM.ball = null; VM.ext = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++;
+  VM.phase = 'serve'; VM.ball = null; VM.ext = null; VM.touch = { team: -1, n: 0, last: null }; VM.poss = [null, null]; VM.srvSeq++; VM.tossOv = null;
   if (VM.wire) { VM.wire.order.reset(VM.srvSeq); VM.wire.history = []; VM.wire.event = null; VM.wire.dirty = true; }
   const whistleDelay = VM.firstServePending ? 10500 : 2500; VM.firstServePending = false;
   vmClearBalls(); if (vmServer() !== vmMe()) vmDropHeld(); vbTrailClear(); VM.whT = performance.now() + whistleDelay; VM.srvDl = VM.whT + 8000; VM.whDone = false; VM.cdN = null; VM.srvWait = null; VM.srvResend = performance.now();   // 第一球等 10.5 秒，之後每球照一般發球節奏
@@ -191,7 +191,6 @@ function vmClearBalls() { for (const b of balls) ballsGroup.remove(b.m); balls.l
 // 發球的哨音和 8 秒：主機吹哨（大家都聽得到）；真人發球員 8 秒（連線多給 1.5 秒傳送時間）還沒把球發出去＝發球失誤
 function vmServeClock() {
   const now = performance.now(), srv = vmServer();
-  if (!VM.whDone && now + 400 >= VM.whT && emoHold('w' + VM.srvSeq)) { const d = now + 400 - VM.whT; VM.whT += d; VM.srvDl += d; VM.serveAt += d / 1000; }   /* 12-16 正在擊掌：哨音往後等（留 0.4 秒，電腦隊友還加得進來） */
   if (!VM.whDone && now >= VM.whT) { VM.whDone = true; vmWhistle(); if (NET.on) NET.tx.publish('vm', { e: 'whistle', seq: VM.srvSeq }); }
   if (!VM.whDone || VM.ai.has(srv)) return;
   const p2 = NET.peers.get(srv), busy = srv === vmMe() ? !!(walk.serve || walk.jserve || (walk.tossChg && walk.hold)) : !!(p2 && p2.tossing);   // 已經拋球了（自己、或連線的人正在拋）
@@ -242,12 +241,16 @@ function vm2Home() {
   const srv = VM.host ? vmServer() : VM.srvId, st = srv ? vmTeamOf(srv) : -1, key = [srv, VM.sc, VM.sets].join(); if (st < 0 || key === VM2H.key) return;
   VM2H.key = key; VM2H.last[st] = srv;
   const me = vmMe(), t = vmTeamOf(me); if (t < 0 || me === srv || VM.team[t].length !== 2) return;
+  vm2HomeGo(me, t, st);
+}
+function vm2HomeGo(me, t, st) {
+  if (emoLater(() => vm2HomeGo(me, t, st))) return;   /* 正在做動作：做完再站回去 */
   const s = vmSide(t), one = VM.host ? VM.team[t][VM.srvIdx[t] % 2] === me : VM2H.last[t] ? VM2H.last[t] === me : VM.team[t][0] === me, [lx, lz] = t === st ? [s * 1.5, s * 1.2] : [s * 6.2, s * (one ? -2.1 : 2.1)];
   vbClearAir(); walk.dive = null; walk.down = 0; walk.slideV = null; walk.rollV = null; walk.bodyYaw = null; walk.vel = [0, 0]; walk.target = null;
   [walk.x, walk.z] = vmW(lx, lz); const [ax, az] = vmW(0, lz); walk.yaw = Math.atan2(-(ax - walk.x), -(az - walk.z)); walk.pitch = 0.05;
 }
 function vmPrepServe(s = VM.sg) {
-  if (walk.emote?.k === 'langzi') walk.emote = null; /* WEB-022 換發球正常拿球。 */
+  emoServeFree();   /* 12-23 使用者「下一個要發球的人不會因為做動作而被拉在原地或閃現過去、不能發球」：動作全部收掉（以前只收浪子踢） */
   if (!VM.host) { VM.phase = 'serve'; VM.srvId = NET.me; VM.whT = Infinity; VM.srvDl = Infinity; }   // 連線：通知先到、狀態後到也沒關係（不會把等一下發出去的球當成上一球清掉）；等主機吹哨
   if (walk.jserve && walk.jserve.ball && !walk.jserve.hit) ballsGroup.remove(walk.jserve.ball);   // 上一個還沒打完的拋球收掉
   walk.jserve = null; walk.serve = null; walk.charge = null; walk.chargeArm = null;
@@ -310,7 +313,7 @@ function vmOnTouch(b, id, kind) {
   const res = judgeTouch(VM, fact);
   if (res.serveStart) {   // 發球那一下：對方要接，自己這隊不能再碰
     VM.poss = [null, null];
-    if (VM.six) { const ov = vm6Overlap(); if (ov) vmPoint(1 - ov.team, ov.why, undefined, null); }
+    if (VM.six) { const ov = vm6ServeOverlap(); if (ov) vmPoint(1 - ov.team, ov.why, undefined, null); }
     return;
   }
   if (res.ignored) return;

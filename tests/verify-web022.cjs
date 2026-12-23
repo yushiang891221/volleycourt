@@ -67,6 +67,7 @@ Object.assign(context, { THREE: { Vector3: Vector }, BALL_R: .105, MREC: { id: '
 Object.assign(context.NET, { me: 'self', hitN: 7, hitBy: 'self' });
 // 12-17 修檢查：vbBlockTest 後來讀道具平底鍋倍數 funPanK（娛樂模式道具）和攔網寬度 BLK_HW／BLK_UP（提交 066f4f0），沙盒補上：不是道具模式、寬度照遊戲
 context.funPanK = () => 1; vm.runInContext(gym.match(/^const BLK_HW = .*$/m)[0], context);
+Object.assign(context, { bonkEnd() {}, emoAvOf: () => null, vmTossOut: () => null, BONK: { on: new Map(), TAIL: 780 } });   // 12-23 輪到發球先收掉所有動作（emoServeFree）
 for (const name of ['netBallHit', 'netBallMsg', 'netOnMessage', 'vmOnTouch', 'vmClearBalls', 'vmPrepServe', 'vbBlockTest', 'vmJudge', 'vmStatePayload', 'vbOwnSide', 'hitWorldBall']) vm.runInContext(source(name), context);
 vm.runInContext(require('./engine-for-tests.cjs').rulesScript(gym), context);   /* B2 */
 const frames = run('EMO_KEYS.langzi'), kicks = frames.filter(f => f.kick != null);

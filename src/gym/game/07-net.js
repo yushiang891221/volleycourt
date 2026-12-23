@@ -1565,16 +1565,35 @@ function emoKeyPosition(event, time) {
   }
   return [x, z];
 }
-function emoKeyBlocked(id) {
-  if (!VM.on || VM.phase !== 'serve') EMO.tossLock = null;
-  if (!VM.on || vmTeamOf(id) < 0) return false;
-  if (VM.phase === 'rally') return true;
-  if (VM.phase !== 'serve') return false;
-  const server = VM.host ? vmServer() : VM.srvId;
-  const tossing = server === vmMe() ? !!(walk.serve || walk.jserve) : !!NET.peers.get(server)?.tossing;
-  if (tossing) EMO.tossLock = { server, seq: VM.srvSeq };
-  return tossing || !!(EMO.tossLock && EMO.tossLock.server === server && EMO.tossLock.seq === VM.srvSeq);
+// 12-23 使用者「死球時間指的是從落地得分到隊友把球拋起來那一刻」「所有動作球拋出去就只能強制暫停，因為比賽還是優先」
+//   → 全部動作（輪盤炫技、擊掌、巴頭、嘲諷）都看同一件事：這一球拋出去了沒（emoTossed）。拋出去＝不能再做、正在做的也馬上停
+const emoServer = () => (VM.host ? vmServer() : VM.srvId);
+function emoTossed() {   // 這一球已經拋出去（同一球記住，拋完到打出去之間不會又變回可以做）
+  if (!VM.on || VM.phase !== 'serve') { EMO.tossLock = null; return !!VM.on && VM.phase === 'rally'; }
+  const server = emoServer(), L = EMO.tossLock; if (L && L.server === server && L.seq === VM.srvSeq) return true;
+  if (!(server === vmMe() ? walk.serve || walk.jserve : vmTossOut(server) != null)) return false;   // 自己發球：開始拋的動作就算（手要拿來拋球）
+  EMO.tossLock = { server, seq: VM.srvSeq }; return true;
 }
+function emoKeyBlocked(id) {
+  const tossed = emoTossed();
+  return tossed && vmTeamOf(id) >= 0;
+}
+// 自己現在有沒有在做動作（擊掌、巴頭也算）
+function emoMineOn() {
+  const me = vmMe(), e = walk.emote; if (e && (e.keyframes || performance.now() < e.until)) return true;
+  if (BONK.on.has(me)) return true;
+  for (const H of EMO.hi5.values()) if (H.stage !== 'off' && H.members.has(me)) return true;
+  return false;
+}
+// 換下一球排站位：不是發球的人正在做動作 → 做完再過去（最慢等到拋球）；發球的人不等（emoServeFree）
+function emoLater(go) { if (!emoMineOn()) return false; EMO.later = { go, t: performance.now() }; return true; }
+// 輪到自己發球：身上的動作全部收掉，才不會被拉回做動作的地方、不能拋球
+function emoServeFree() {
+  EMO.later = null; bonkEnd(vmMe()); for (const H of EMO.hi5.values()) emoHi5Leave(H, vmMe());
+  walk.emote = null; EMO.mine = null;
+}
+// 按了發球：自己的輪盤動作還在做就先停（比賽優先，不能因為做動作發不出去）
+function emoServeGo() { if (walk.emote?.keyframes && VM.on && VM.phase === 'serve' && emoServer() === vmMe() && walk.hold && performance.now() >= VM.whT) walk.emote = null; return !walk.emote?.keyframes; }
 function emoKeyDirection() {
   const right = walk.keys.has('d') || walk.keys.has('arrowright'), left = walk.keys.has('a') || walk.keys.has('arrowleft');
   if (right !== left) return right ? 1 : -1;
@@ -1587,7 +1606,7 @@ function emoKeyStart(key) {
   if (emoKeyBlocked(vmMe())) { toast('發球後到死球前不能用'); return; }
   if (emoKeyActive() || walk.air || walk.dive || walk.down > 0 || walk.sit || walk.paused || walk.spike || walk.serve || walk.jserve || window.__rkOn) return;
   const now = performance.now(), dir = key === 'langzi' ? 1 : emoKeyDirection();
-  walk.emote = { k: key, keyframes: true, t0: now, until: now + emoKeyDuration(key) * 1000, dir, x: walk.x, z: walk.z, yaw: walk.yaw, match: VM.on };
+  walk.emote = { k: key, keyframes: true, t0: now, until: now + emoKeyDuration(key) * 1000, dir, x: walk.x, z: walk.z, yaw: walk.yaw, match: VM.on, srv: VM.phase === 'serve' && emoServer() === vmMe() };
   walk.target = null; targetMark.visible = false; walk.vel = [0, 0];
   walk.recv = null; walk.jumpPrep = null; walk.ohQ = null; walk.setQ = null; walk.swing = null; walk.charge = null; walk.chargeArm = null;
   if (skill.mode) { skill.mode = null; skill.dip = 0; $('wk-combo').hidden = true; }
@@ -1671,11 +1690,12 @@ function emoKeyReceive(d) {
   if (![d.x, d.z, d.yaw].every(Number.isFinite) || ![-1, 1].includes(d.dir) || emoKeyBlocked(d.id)) return;
   const peer = NET.peers.get(d.id) || netPeer(d.id, {});
   if (!peer.last) { peer.last = { t: performance.now(), x: d.x, z: d.z, yaw: d.yaw, y: 0, vx: 0, vz: 0 }; peer.buf = [peer.last]; }
-  peer.keyEmote = { k: d.k, dir: d.dir, x: d.x, z: d.z, yaw: d.yaw, t0: performance.now() - netLat(d.id) * 1000, match: VM.on };
+  peer.keyEmote = { k: d.k, dir: d.dir, x: d.x, z: d.z, yaw: d.yaw, t0: performance.now() - netLat(d.id) * 1000, match: VM.on, srv: VM.phase === 'serve' && emoServer() === d.id };
   peer.jump = null;
   emoVoice(d.k, d.x, d.z, emoKeyDuration(d.k));   /* 別人用炫技也聽得到喊招式名稱 */
 }
 function emoKeyInterrupted(event, id, x, z) {
+  if (VM.on && VM.phase === 'serve' && !event.srv && id === emoServer()) return true;   /* 12-23 換他發球了：別人畫面上也不要把他留在做動作的地方 */
   return emoKeyBlocked(id) || event.match !== VM.on || balls.some((ball) => ball.rest < 0.3 && ball.m.position.y > 0.2 && ball.m.position.y < 2.1 && Math.hypot(ball.m.position.x - x, ball.m.position.z - z) < 0.35);
 }
 function emoKeyPeer(peer, now) {
@@ -1714,6 +1734,7 @@ function emoDo(k) {
   if (sprayOfWheel(k)) { sprayDo(sprayOfWheel(k)); return; }   // 12-07 噴漆也在 T 輪盤
   if (Object.hasOwn(EMO_KEYS, k)) { emoKeyStart(k); return; }
   const me = vmMe(), now = performance.now();
+  if (emoKeyBlocked(me)) { toast('發球後到死球前不能用'); return; }   /* 12-23 使用者：所有動作球拋出去就停 */
   if (k === 'taunt') { walk.emote = { k: 'taunt', t0: now, until: now + 1600 }; toast('😜 嘲諷！', 1100); if (NET.on) NET.tx.publish('emo', { e: 'taunt', id: me }); return; }
   if (k === 'bonk') { bonkDo(); return; }   // 12-16 巴隊友頭（07-z-bonk.js）
   if (k !== 'hi5' && EMOTES[k]) { walk.emote = { k: 'up', hi5: 0, t0: now, until: now + 1100 }; toast(`${EMOTES[k].icon} ${EMOTES[k].name}`, 1100); if (NET.on) NET.tx.publish('emo', { e: 'em', k, id: me }); return; }   // WEB-010 解鎖的表情：頭上冒圖示
@@ -1725,6 +1746,7 @@ function emoDo(k) {
   if (NET.on) NET.tx.publish('emo', { e: 'hi5', s: sid, id: me, tm: emoTeam(me) });
 }
 function emoHi5Join(sid, id, team) {
+  if (VM.on && VM.phase === 'serve' && id === emoServer()) return;   /* 要發球的人不參加 */
   const now = performance.now(); let H = EMO.hi5.get(sid);
   if (H && H.stage !== 'wait') { if (now < H.end + 600 || H.stage !== 'off') return; H = null; }
   if (!H) { H = { sid, by: sid, team, t0: now, members: new Set(), plan: [], stage: 'wait', end: 0, last: now }; EMO.hi5.set(sid, H); if (VM.on && VM.host) emoAiPlan(H); }
@@ -1737,21 +1759,15 @@ function emoHi5Join(sid, id, team) {
   emoBubble(id, '🙌');
   if (id === sid && !a && emoTeam(vmMe()) === team) { const mp = emoPos(vmMe()), q = emoPos(id); toast(mp && q && emoD(mp, q) <= EMO.R ? `${emoName(id)} 想擊掌：按住 T 往左回擊掌` : `${emoName(id)} 想擊掌：走到他旁邊按 T`, 1600); }
 }
-// AI 隊友（主機、伺服器決定）：死球、或下一球還沒吹哨時，9 m 內（自己半場）的都會跑過來一起擊掌（12-14 使用者「沒有多人擊掌」：以前要剛好站在 2.5 m 內才回，場上大家隔 3 m 以上，幾乎湊不到人）
-function emoHi5Ok() { return !VM.on || VM.phase === 'dead' || VM.phase === 'over' || (VM.phase === 'serve' && performance.now() < VM.whT - 300); }
-// 12-16 使用者「落地之後完全沒時間擊掌」：有人正在擊掌（舉手等人、走過去、拍）→ 主機先不擺發球位置、不吹哨，拍完再繼續；同一段最多多等 6 秒（免得一直按來拖時間）
-function emoHold(key) {
-  let busy = false; for (const H of EMO.hi5.values()) if (H.stage !== 'off' && (H.team === 0 || H.team === 1) && H.members.size) { busy = true; break; }
-  if (!busy) return false;
-  const now = performance.now(); if (EMO.holdK !== key) { EMO.holdK = key; EMO.hold0 = now; }
-  return now - EMO.hold0 < 6000;
-}
+// AI 隊友（主機、伺服器決定）：死球到拋球前，9 m 內（自己半場）的都會跑過來一起擊掌（12-14 使用者「沒有多人擊掌」：以前要剛好站在 2.5 m 內才回，場上大家隔 3 m 以上，幾乎湊不到人）
+//   12-23 使用者「撐到拋球」：以前吹哨前 0.3 秒就不行。也拿掉 12-16 的「擊掌中下一球、哨音往後等」（emoHold）：使用者「不會因為要做動作而強制影響發球時間節奏」
+function emoHi5Ok() { return !VM.on || VM.phase === 'dead' || VM.phase === 'over' || (VM.phase === 'serve' && !emoTossed()); }
 function emoAiPlan(H) {
   if (H.team === 'all' || !emoHi5Ok()) return;
   /* 12-17 正式站錯誤紀錄「VM.team[H.team] is not iterable」（自訂房 4v4）：不在場上的人（隊伍 -1）或舊版沒帶隊伍的擊掌 → 沒有電腦隊友要過來，直接略過 */
   const T = VM.team[H.team]; if (!Array.isArray(T)) return;
   const c = emoPos(H.by); if (!c) return;
-  for (const id of T) { if (!VM.ai.has(id) || id === H.by || (VM.phase === 'serve' && id === vmServer())) continue; const p = emoPos(id); if (p && emoD(p, c) <= 9 && fxRandom() < 0.92) H.plan.push({ id, at: H.t0 + 60 + fxRandom() * 190 }); }
+  for (const id of T) { if (!VM.ai.has(id) || id === H.by || (VM.phase === 'serve' && id === vmServer())) continue; /* 吹哨後只有旁邊的人回，不要從遠的地方跑來、來不及接發球 */ const p = emoPos(id); if (p && emoD(p, c) <= (VM.phase === 'serve' && performance.now() >= VM.whT ? EMO.R : 9) && fxRandom() < 0.92) H.plan.push({ id, at: H.t0 + 60 + fxRandom() * 190 }); }
 }
 function emoPos(id) {
   if (id === vmMe()) return new THREE.Vector3(walk.x, 2.1, walk.z);
@@ -1770,6 +1786,7 @@ function emoAiTo(a, q) { const [x, z] = vmL(q.x, q.z); a.hi5To = { x, z }; }   /
 function emoHi5Humans(H) { const c = emoPos(H.by); for (const p2 of NET.peers.values()) { if (H.members.has(p2.id) || emoTeam(p2.id) !== H.team) continue; const p = emoPos(p2.id); if (c && p && emoD(p, c) <= EMO.R + 0.6) return true; } return false; }
 // 人到齊：兩個人面對面；三個人以上圍一圈，每個人的左手拍左邊的人、右手拍右邊的人（每隻手都有對到一個手掌）
 function emoHi5Go(H, ids) {
+  if (VM.on && VM.phase === 'serve') ids = ids.filter((id) => id !== emoServer());
   const now = performance.now(), ps = ids.map((id) => [id, emoPos(id)]).filter((q) => q[1]), n = ps.length, C = new THREE.Vector3(); if (n < 2) return;
   for (const i of ids) H.members.add(i);
   for (const [, p] of ps) C.add(p); C.divideScalar(n);
@@ -1810,12 +1827,40 @@ function emoHi5Off(H, now) {
   for (const id of H.members) { const a = VM.ai.get(id), av = emoAvOf(id); if (a) { a.faceW = null; a.hi5To = null; } if (av) av._hi5 = av._hi5sh = null; }
   if (H.members.has(vmMe())) { EMO.mine = null; if (walk.emote && ['up', 'gather', 'slap'].includes(walk.emote.k) && H.ring) walk.emote = null; }
 }
+// 輪到發球的人離開擊掌：剩兩個人以上、還沒拍到 → 其他人照樣拍；不然就散
+function emoHi5Leave(H, id) {
+  if (H.stage === 'off' || !H.members.has(id)) return;
+  const now = performance.now(), a = VM.ai.get(id), av = emoAvOf(id), early = H.stage === 'wait' || H.stage === 'gather';
+  if (H.by === id || !early || H.members.size < (H.stage === 'wait' ? 2 : 3)) emoHi5Off(H, now);
+  H.members.delete(id); if (a) { a.faceW = null; a.hi5To = null; emoAiDrop(a); } if (av) av._hi5 = av._hi5sh = null;
+  if (H.stage === 'gather') emoHi5Go(H, [...H.members]);
+}
+function emoAiDrop(a) { if (VM.host && (a.pose === 14 || a.pose === 15 || a.pose === 17)) { a.pose = 0; a.swingT = 0; } }   // 電腦的手馬上放下來
+// 球拋出去：所有動作強制停（自己、電腦、每一組擊掌、巴頭）
+function emoStopAll(now) {
+  for (const H of EMO.hi5.values()) if (H.stage !== 'off') { emoBusyMark(H.members, now); emoHi5Off(H, now); for (const id of H.members) { const a = VM.ai.get(id); if (a) emoAiDrop(a); } }
+  for (const [by, K] of [...BONK.on]) { if (now - K.t0 < K.at + BONK.TAIL) emoBusyMark([by], now); bonkEnd(by); }
+  if (walk.emote && emoTeam(vmMe()) !== -1) walk.emote = null;
+}
+// 剛剛還在做動作的人（越位用：動作把人帶離站位，球一拋被強制停，不能算他站錯）
+function emoBusyMark(ids, now = performance.now()) { const M = EMO.busyT || (EMO.busyT = new Map()); for (const id of ids) M.set(id, now); }
+function emoBusy(id) {
+  const now = performance.now(), e = NET.peers.get(id)?.keyEmote;
+  if (id === vmMe() && emoMineOn()) return true;
+  if (e && now - e.t0 < emoKeyDuration(e.k) * 1000 + 600) return true;
+  for (const H of EMO.hi5.values()) if (H.members.has(id) && (H.stage !== 'off' || now - H.end < 1200)) return true;
+  const K = BONK.on.get(id); if (K && now - K.t0 < K.at + BONK.TAIL + 600) return true;   // 伺服器不畫巴頭，記錄會留著 → 看時間
+  return now - (EMO.busyT?.get(id) ?? -1e9) < 1200;
+}
 function emoStep(dt) {
   EMO.dt = dt || 1 / 60;
-  const now = performance.now();
+  const now = performance.now(), tossed = emoTossed();
+  if (VM.on && VM.phase === 'serve' && !tossed) { const srv = emoServer(); for (const H of EMO.hi5.values()) emoHi5Leave(H, srv); if (srv !== vmMe()) bonkEnd(srv); }
+  if (tossed) emoStopAll(now);
+  if (EMO.later && (!VM.on || VM.phase === 'rally' || VM.phase === 'over' || now - EMO.later.t > 12000)) EMO.later = null;   // 加入的人「去站位」可能比「換發球」早到一點，所以不看是不是發球階段
+  if (EMO.later && !emoMineOn()) { const L = EMO.later; EMO.later = null; L.go(); }
   for (const [sid, H] of EMO.hi5) {
     const mine = H.members.has(vmMe());
-    if (H.stage !== 'off' && VM.on && (VM.phase === 'rally' || (H.stage === 'wait' && VM.phase === 'serve' && now >= VM.whT))) { if (mine && walk.emote && !walk.emote.keyframes) walk.emote = null; emoHi5Off(H, now); continue; }   // 已經開打、或吹哨了還沒湊齊：馬上放下手
     if (H.stage === 'wait') {
       for (const p of H.plan) if (!p.done && now >= p.at) { p.done = true; if (!emoHi5Ok() || [...EMO.hi5.values()].some((q) => q !== H && q.stage !== 'off' && q.members.has(p.id))) continue; emoHi5Join(sid, p.id, H.team); if (NET.on) NET.tx.publish('emo', { e: 'hi5', s: sid, id: p.id, tm: H.team }); }
       const c = emoPos(H.by);

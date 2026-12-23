@@ -22,7 +22,7 @@ function context(code, seed) {
     function vmPos(id) { return VM.pos[id] || null; } function vmSmallCount() { return VM.small || 0; }
     function vm6Idx(id) { for (const r of VM.rot || []) { const k = r.indexOf(id); if (k >= 0) return k; } return -1; }
     function vm6Front(id) { const k = vm6Idx(id); return k >= 1 && k <= 3; }
-    function vm6Overlap() { return VM.overlapNext ? { team: VM.overlapNext - 1, why: '位置錯誤' } : null; }
+    function vm6Overlap() { return VM.overlapNext ? { team: VM.overlapNext - 1, why: '位置錯誤' } : null; } function vm6ServeOverlap() { return vm6Overlap(); }
     function vm6SetterFor(t, id) { return VM.team[t].find(x => x !== id); } function vm6AttackerFor(t, b, id) { return VM.team[t].find(x => x !== id); }
     function vmGrade(team, b, id) { log.push(['grade', team, id]); }
     function vm6Rotate(t) { VM.rot[t] = VM.rot[t].slice(1).concat(VM.rot[t][0]); log.push(['rotate', t]); }

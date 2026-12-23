@@ -5,7 +5,7 @@
 const BONK = { on: new Map(), R: 2.5, UP: 190, UP2: 360, DN: 80, TAIL: 780, GAP: 0.47 };   // GAP＝自己兩肩中間離他頭多遠；UP＝站在旁邊時舉手多久就拍（ms）、UP2＝要走過去（2.5 m）時、DN＝拍下去多久、TAIL＝拍到之後收手（12-23 使用者「前搖有點太長」：以前不管多近都 470 才拍到，現在 270～440）
 function bonkDo() {
   const me = vmMe();
-  if (VM.on && !emoHi5Ok()) { toast('死球的時候才能巴頭 🤚', 1300); return; }
+  if (VM.on && !emoHi5Ok()) { toast('死球的時候才能巴頭', 1300); return; }
   if (walk.hold) { toast('手上有球，先發球或放下球', 1300); return; }
   if (BONK.on.has(me) || walk.dive || walk.down > 0 || walk.air || walk.sit) return;
   const mp = emoPos(me); if (!mp) return;
@@ -39,7 +39,7 @@ function bonkStep() {
   const now = performance.now(), me = vmMe(), s = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   for (const [by, K] of [...BONK.on]) {
     const ts = now - K.t0;
-    if (ts > K.at + BONK.TAIL || (VM.on && VM.phase === 'rally')) { bonkEnd(by); continue; }   // 開打了就馬上放手
+    if (ts > K.at + BONK.TAIL || emoTossed()) { bonkEnd(by); continue; }   // 球拋出去就馬上放手
     const a = emoAvOf(by), v = emoAvOf(K.t), hp = bonkHead(K.t, v), bp = emoPos(by); if (!hp || !bp) { bonkEnd(by); continue; }
     // 用畫面上的肩膀算（量過：畫面上的身體跟記錄的位置可以差 30 幾 cm，照位置算會站太遠、手搆不到頭）
     const AB = a && a.real && a.real.B && a.g.visible ? a.real.B : null, sm = AB && AB.upperarm_l ? AB.upperarm_l.getWorldPosition(new THREE.Vector3()).add(AB.upperarm_r.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5) : bp;
@@ -47,7 +47,7 @@ function bonkStep() {
     // 自己巴人：拍下去之前走到他旁邊、轉向他，拍下去之前一直跟著（連線的人在他自己的畫面走，位置會傳過來）
     if (by === me && ts < K.at) emoMove(me, { x: hp.x - f.x * BONK.GAP - (sm.x - walk.x), z: hp.z - f.z * BONK.GAP - (sm.z - walk.z) }, { x: hp.x - (sm.x - walk.x), z: hp.z - (sm.z - walk.z) }, Math.max(0.03, (K.up - 40 - ts) / 1000));
     // 被巴的是電腦：死球時它會走回站位 → 拍完之前先站住（電腦由主機／伺服器動，這裡只在自己這台跑電腦時有用）
-    { const ai = VM.ai.get(K.t); if (ai && VM.host) { if (ts < K.at + 150) { if (!K.hold) K.hold = vmL(ai.av.g.position.x, ai.av.g.position.z); ai.hi5To = { x: K.hold[0], z: K.hold[1] }; } else if (K.hold) { ai.hi5To = null; K.hold = null; } } }
+    { const ai = VM.ai.get(K.t); if (ai && VM.host) { if (ts < K.at + 150 && !(VM.phase === 'serve' && K.t === emoServer())) { if (!K.hold) K.hold = vmL(ai.av.g.position.x, ai.av.g.position.z); ai.hi5To = { x: K.hold[0], z: K.hold[1] }; } else if (K.hold) { ai.hi5To = null; K.hold = null; } } }
     if (!K.side && a && a.real && a.real.B && a.real.B.hand_r) { const B = a.real.B; K.side = B.hand_r.getWorldPosition(new THREE.Vector3()).distanceTo(hp) <= B.hand_l.getWorldPosition(new THREE.Vector3()).distanceTo(hp) + 0.05 ? 'r' : 'l'; }
     // 手：舉到他頭上 35 cm（偏自己這邊）→ 0.08 秒拍下去 → 貼著跟頭一起往下 0.12 秒 → 放開
     const lift = ts < K.up ? 0.35 : ts < K.at ? 0.35 * (1 - s((ts - K.up) / BONK.DN)) : 0.03 * s((ts - K.at - 120) / 200);

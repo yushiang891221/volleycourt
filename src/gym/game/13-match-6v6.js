@@ -102,11 +102,12 @@ function vm6RecvForm(...a) { return aiEngine().vm6RecvForm(...a); }   /* B3：AI
 function vm6PlaceHumans(srv) {
   const spots = {};
   for (const t of [0, 1]) for (const id of VM.rot[t]) { if (VM.ai.has(id) || id === srv) continue; const f = vm6Spot(t, id, 'serve'); spots[id] = [+f.x.toFixed(2), +f.z.toFixed(2)]; }
-  vm6GoSpot(spots[vmMe()]);
+  vm6GoHome(spots[vmMe()]);
   if (NET.on) NET.tx.publish('vm', { e: 'form', spots, seq: VM.srvSeq });
 }
 function vm6GoSpot(...a) { return aiEngine().vm6GoSpot(...a); }   /* B3：AI 在 engine/ai.js */
-// 發球那一下的位置檢查（完整越位規則）：
+function vm6GoHome(sp) { if (sp && VM.on && emoLater(() => vm6GoSpot(sp))) return; vm6GoSpot(sp); }   // 12-23 正在做動作：做完再站過去
+// 發球的位置檢查（完整越位規則；12-23 起看球拋離手那一刻，見 vm6TossMark）：
 //   前後：後排的人要比對應的前排離網遠（1↔2、6↔3、5↔4）
 //   左右：同一排由右到左照號位——前排 2 在 3 的右邊、3 在 4 的右邊；後排 1 在 6 的右邊、6 在 5 的右邊
 //   發球的人（1 號位）在底線外，不算；兩個都是 AI 就不用查（AI 一定站對）
@@ -130,6 +131,23 @@ function vm6Overlap() {
   }
   return null;
 }
+// 12-23 使用者「越位的判定是球拋離手就可以跑了，因為我常常一拋就跑然後被吹越位」：以前打到球那一刻才看站位（拋球到擊球約 1～1.5 秒，先跑就犯規）
+//   → 球離手那一刻把站位判一次記下來（VM.tossOv），打出去時用記下來的結果；離手後跑去哪都不算
+// 發球的人把球拋離手多久了（秒）；還沒拋、球還在手上＝null。蓄力中（手上有球）不算拋
+function vmTossOut(srv = vmServer()) {
+  const a = VM.ai.get(srv);
+  if (a) { const e = a.srvPlan ? VM.t - a.srvPlan.t0 - AI_TOSS_REL : !VM.host && a.tossT0 != null ? (performance.now() - a.tossT0) / 1000 - AI_TOSS_REL : -1; return e >= 0 ? e : null; }   // 主機看電腦的發球計畫；加入的人看送來的拋球時間
+  if (srv === vmMe()) { if (walk.serve) return walk.serve.t; const e = walk.jserve ? walk.jserve.t - JS_REL : -1; return e >= 0 ? e : null; }
+  const T = NET.peers.get(srv)?.tossP, e = T && !T.end ? (performance.now() - T.t0) / 1000 - JS_REL : -1;   // 連線的人：出手點、拋了幾秒跟著狀態送來（peerTossSync）
+  return e >= 0 && e < 4 ? e : null;
+}
+function vm6TossMark() {   // 主機每一格（發球階段）
+  if (VM.tossOv && VM.tossOv.seq === VM.srvSeq) return;
+  if (vmTossOut() == null) return;
+  const ov = vm6Overlap(), free = ov && VM.team[ov.team].some((id) => !VM.ai.has(id) && emoBusy(id));   // 那一隊有人正在做動作被球拋出去打斷：這球不判越位
+  VM.tossOv = { seq: VM.srvSeq, ov: free ? null : ov };
+}
+function vm6ServeOverlap() { const m = VM.tossOv; return m && m.seq === VM.srvSeq ? m.ov : vm6Overlap(); }   // 沒看到拋球（舊網頁、訊息掉了）才照打出去那一刻
 // 誰接第一球：離落點近的人（舉球員、前排的中間手和舉對盡量不接；正在攔網的人不接）
 function vm6Possession(...a) { return aiEngine().vm6Possession(...a); }   /* B3：AI 在 engine/ai.js */
 function vm6SetterFor(...a) { return aiEngine().vm6SetterFor(...a); }   /* B3：AI 在 engine/ai.js */
@@ -192,8 +210,9 @@ function vmUpdate(dt) {
   VM.t += dt;
   if (VM.host) {
     if (!state.items.some((i) => i.id === VM.c.id)) { vmStop(); toast('球場被改掉了，比賽結束'); return; }
-    if (VM.next && VM.t >= VM.next.at && !emoHold(VM.next)) { const f = VM.next.fn; VM.next = null; f(); }   /* 12-16 正在擊掌就先等（07-net.js emoHold） */
+    if (VM.next && VM.t >= VM.next.at) { const f = VM.next.fn; VM.next = null; f(); }
     if (VM.phase === 'serve') vmServeClock();
+    if (VM.phase === 'serve' && VM.six) vm6TossMark();   /* 12-23 球離手那一刻記站位（越位） */
     if (VM.brk) vmBreakTick();   /* 12-21 局間休息：每 5 秒補送倒數 */
     if (VM.toQ != null) vmToTry();   /* 12-22 盃賽暫停：這球打完（死球）才停 */
     if (VM.phase === 'rally') vmJudgePenetration();
@@ -561,7 +580,7 @@ function vmOnNet(d, from) {
     if (d.again) { const now = performance.now(); VM.whT = now; VM.srvDl = now + 8000; VM.cdN = null; }   // 補發一定在吹哨之後：拿到球就從現在開始算 8 秒（不再等哨音）
   }
   else if (d.e === 'whistle') vmWhistle();
-  else if (d.e === 'form') vm6GoSpot(d.spots && d.spots[NET.me]);
+  else if (d.e === 'form') vm6GoHome(d.spots && d.spots[NET.me]);
   else if (d.e === 'ts') { /* Legacy field retained; room-settings is authoritative. */ }
   else if (d.e === 'end') { vmStop(true); toast('比賽結束了'); }
   else if (d.e === 'sub') vmSubAi(d.id, d.name, true, d.look);

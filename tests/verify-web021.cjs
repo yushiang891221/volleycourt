@@ -30,6 +30,8 @@ const context = {
   // 12-17 修檢查：炫技後來要放在自己的 T 輪盤才能用（提交 bc3f7b7 Polish match loading and reward access）、輪盤也放噴漆（12-07），沙盒假裝輪盤有這招
   myWheel: () => ['shanshen'], sprayOfWheel: () => null,
   emoVoice: () => {},   // 12-17 修檢查：炫技開始會喊招式名稱（提交 47fe403），沙盒不放聲音
+  // 12-23 動作撐到拋球：別人發球看球離手（vmTossOut）；擊掌、巴頭共用同一個判斷
+  vmTossOut: id => context.NET.peers.get(id)?.out ?? null, BONK: { on: new Map(), TAIL: 780 },
   BALL_OPEN: { on: false },   // 12-17 修檢查：collide 後來看是不是沙灘（提交 b0aa51c／21546dd），這裡測室內有牆
 };
 vm.createContext(context);
@@ -101,8 +103,8 @@ team = 0; context.VM.on = false; assert.equal(context.emoKeyBlocked('self'), fal
 context.emoKeyStart('shanshen'); now = 460; context.emoKeyWalk(); const stopped = context.walk.x;
 context.VM.on = true; context.emoKeyWalk(); assert.equal(context.walk.emote, null); close(context.walk.x, stopped);
 reset(); context.VM.on = true; context.emoKeyStart('shanshen'); context.VM.host = false; context.VM.srvId = 'other';
-context.NET.peers.set('other', { tossing: true }); context.emoKeyWalk(); assert.equal(context.walk.emote, null);
-context.NET.peers.get('other').tossing = false; assert(context.emoKeyBlocked('self'));
+context.NET.peers.set('other', { tossing: true }); context.emoKeyWalk(); assert(context.walk.emote, '蓄力中球還在手上：可以繼續做'); context.NET.peers.get('other').out = 0; context.emoKeyWalk(); assert.equal(context.walk.emote, null);
+context.NET.peers.get('other').out = null; assert(context.emoKeyBlocked('self'));
 context.VM.phase = 'point'; assert.equal(context.emoKeyBlocked('self'), false); context.VM.host = true;
 reset(); context.emoKeyStart('shanshen'); context.balls.push({ rest: 0, m: { position: { x: 0, y: 1, z: 0 } } });
 context.emoKeyWalk(); assert.equal(context.walk.emote, null);
@@ -130,7 +132,8 @@ console.log(`PASS 單一 emo、120 ms 延遲、跳過 WEB-018 緩衝、收尾同
 
 for (const name of ['passToFacing', 'hitWorldBall', 'doInteract', 'vmFreeBall', 'throwBall', 'skillPress', 'startSpike', 'startServe', 'startJumpServe', 'vbJump', 'vbAttack', 'vbChargeStart', 'vbReceive', 'vbDive', 'vbSet']) {
   const start = gym.indexOf(`function ${name}(`), end = gym.indexOf('\n}', start) + 2;
-  const ctx = { walk: { emote: { keyframes: true } } }; vm.createContext(ctx);
+  const ctx = { walk: { emote: { keyframes: true } }, VM: { on: false } }; vm.createContext(ctx);
+  { const a = gym.indexOf('function emoServeGo('); vm.runInContext(gym.slice(a, gym.indexOf('\n', a)), ctx); }   // 12-23 發球入口改問 emoServeGo：輪到自己發球才會先停動作，其他時候照舊擋
   vm.runInContext(gym.slice(start, end), ctx); ctx[name]();
 }
 assert.match(block('function updateWalk(', '// ---------------------------------------------------------------- 導覽互動'), /if \(keyMoving\) \{ vx = vz = 0/);
