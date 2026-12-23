@@ -368,12 +368,11 @@ function rpDownload() {
 }
 // ---- 得分精華（WEB-025）：比賽中每台電腦自己記最近 10 秒（不多傳任何訊息）；有人打出得分（不含對手失誤送分）
 //      就用 Play One 球斜拉轉場、從第三人稱重播那一球；自己得的分另外收起來，比賽結束可以下載成一支影片（在自己電腦上產生，伺服器不存）
-const HL = { snd: [], buf: [], ids: new Map(), nid: 0, last: 0, mine: [], wasOn: false, pendT: 0, btn: null, tag: null, tr: null, css: false, after: null, pt: null };
+const HL = { snd: [], buf: [], old: [], oldP: [], oldAt: 0, el: 0, ids: new Map(), nid: 0, last: 0, mine: [], wasOn: false, pendT: 0, btn: null, tag: null, tr: null, css: false, after: null, pt: null };
 const HL_KIND = { spike: '扣球', tip: '吊球', hit: '攻擊', serve: '發球', block: '攔網' };
 // 擊球前、落地後各錄幾秒、片段最長幾秒、轉場幾秒（改了要一起看 12-match-2v2.js 的 HL_GAP：重播播完回到現場後約 2～3 秒吹哨）
-const HL_PRE = 2.5, HL_POST = 0.9, HL_MAX = 9, HL_TR = 1.2, HL_LEAD = 1.5, HL_SHOW = 2.8, HL_SRV_LEAVE = 1.3;   // 2026-12-02 使用者：精華長短照這一球怎麼打（見 hlCut），最長 9 秒
-// 比賽中自動播的那一段（2026-12-06 使用者：3 秒把轉場也算進去，真正播不到 3 秒、重點都還沒看到）：
-//   只播得分那一下前 HL_LEAD 秒起、共 HL_SHOW 秒（慢動作另外加約 0.2 秒）；轉場色帶開始退出才開始播；
+const HL_PRE = 2.5, HL_POST = 0.9, HL_MAX = 9, HL_TR = 1.2, HL_LEAD = 2.2, HL_SRV_LEAVE = 1.3;   // 2026-12-02 使用者：精華長短照這一球怎麼打（見 hlCut），最長 9 秒
+// 比賽中自動播：只有一段時從得分那一下前 HL_LEAD 秒播到球落地（12-23 起不倒帶重播第一人稱，省下的時間往前多播一點，看得到舉球）；轉場色帶開始退出才開始播；
 //   發球位置擺好後 HL_SRV_LEAVE 秒一定收（收尾轉場跑完剛好吹哨，發球時間不變）
 function hlId(o) { if (!HL.ids.has(o.uuid)) HL.ids.set(o.uuid, ++HL.nid); return HL.ids.get(o.uuid); }
 // 新比賽：還沒下載的精華留著（結算面板還沒按下載、下一場就開始了，以前會整個不見——2026-11-18 使用者回報），打完這場跟這場的一起下載；
@@ -392,11 +391,11 @@ function hlSound(k, q, pos) {
   const t = performance.now() / 1000, L = HL.snd;
   for (let i = L.length - 1; i >= 0 && L[i].t > t - 0.15; i--) if (L[i].k === k) return;
   L.push({ t, k, q, p: pos ? [+pos.x.toFixed(2), +pos.y.toFixed(2), +pos.z.toFixed(2)] : null });
-  while (L.length && L[0].t < t - 12) L.shift();
+  while (L.length && L[0].t < t - 60) L.shift();   /* 12-23 長來回前面的好操作也會播：聲音多留一點（一筆很小） */
 }
 function hlReset() {
   if (typeof shareReset === 'function') shareReset();
-  HL.snd = []; rpPoolClear(); HL.buf = []; clearTimeout(HL.pendT); hlButton(false); HL.matchNo = (HL.matchNo || 0) + 1; HL.defAt = undefined;
+  HL.snd = []; rpPoolClear(); HL.buf = []; HL.old = []; HL.oldP = []; clearTimeout(HL.pendT); hlButton(false); HL.matchNo = (HL.matchNo || 0) + 1;
   const keep = HL.mine.filter((c) => !c.saved).slice(-30);
   if (keep.length && performance.now() - (HL.keepT ?? -1e9) > 5000) HL.keepT = performance.now();   // 晚一點說：不然被「比賽開始」的提示蓋掉
   HL.mine = keep; if (!keep.length) { HL.ids.clear(); HL.nid = 0; }
@@ -404,12 +403,31 @@ function hlReset() {
 function hlTick(now) {
   if (HL.skEl && !HL.skEl.hidden && (!VM.on || VM.phase === 'rally' || VM.phase === 'serve')) HL.skEl.hidden = true;
   if (VM.on && !HL.wasOn) { HL.wasOn = true; hlReset(); }
-  else if (!VM.on && HL.wasOn) { HL.wasOn = false; HL.buf = []; vbWarmClear(); if (HL.mine.length) hlButton(true); }
+  else if (!VM.on && HL.wasOn) { HL.wasOn = false; HL.buf = []; HL.old = []; HL.oldP = []; vbWarmClear(); if (HL.mine.length) hlButton(true); }
   if (!VM.on) { if (RP_POOL.map.size) rpPoolClear(); return; }
   rpPoolWarm(now);
   if (RP.on || now - HL.last < 33) return;
   HL.last = now; HL.buf.push(recFrame(now / 1000, hlId));
-  while (HL.buf.length && HL.buf[0].t < now / 1000 - 10) HL.buf.shift();
+  hlOldTick(now / 1000);
+  while (HL.buf.length && HL.buf[0].t < now / 1000 - 10) { const f = HL.buf.shift(); if (HL.oldP.some((e) => f.t > e.t - 1 && f.t < e.t + 0.8)) HL.old.push(f); }
+}
+// 12-23 使用者「選該球前三好的操作播出來」：錄影只留最近 10 秒，長來回前面的好操作會被丟掉 → 每半秒看一次，把這一球目前最好的 HL_TOP - 1 下前後約 2 秒留著（同一份畫格、不複製）
+function hlOldTick(t) {
+  if (VM.phase === 'serve') { if (HL.old.length) HL.old = []; if (HL.oldP.length) HL.oldP = []; return; }
+  if (t - HL.oldAt < 0.5) return;
+  HL.oldAt = t;
+  const T = hlRally(), seen = new Set(HL.oldP.map((e) => e.t)), more = hlPlays(T.map((e) => ({ ...e, r: e.t })), HL.buf, t).filter((e) => e.t > t - 9 && e.t < t - 5 && !seen.has(e.t));
+  if (!more.length) return;
+  HL.oldP = hlTop(HL.oldP.concat(more), HL_TOP - 1);
+  HL.old = HL.old.filter((f) => HL.oldP.some((e) => f.t > e.t - 1 && f.t < e.t + 0.8));
+}
+// 這一球（最後一次發球以後）的碰球紀錄
+function hlRally() { const T = HL.touch || []; let i = T.length - 1; while (i > 0 && T[i].k !== 'serve') i--; return T.slice(Math.max(0, i)); }
+// 挑最好的 n 下：太靠近的（同一波，例如重扣和接起它）只留比較好的那一下；自己做的稍微優先
+function hlTop(P, n) {
+  const w = (e) => e.sc + (e.id === vmMe() ? 8 : 0), out = [];
+  for (const e of [...P].sort((a, b) => w(b) - w(a))) if (out.length < n && !out.some((q) => Math.abs(q.t - e.t) < HL_EV_A + HL_EV_B)) out.push(e);
+  return out;
 }
 // 得分了：by＝打出這一分的人（null＝對手失誤送分，不重播；undefined＝舊版伺服器沒帶，只重播落地得分）
 function hlOnPoint(win, why, by, kind) {
@@ -424,35 +442,36 @@ function hlOnPoint(win, why, by, kind) {
   const t0 = performance.now(), ptT = HL.buf.length ? HL.buf[HL.buf.length - 1].t : t0 / 1000;
   const go = () => {
     const el = (performance.now() - t0) / 1000, last = HL.buf.length ? HL.buf[HL.buf.length - 1].t : 0, land = hlLandT(ptT - 1.2);
+    HL.el = el;
     if (el < HL_WAIT_MAX && (el < HL_POST || land == null || last < land + HL_LAND_AFTER)) { HL.pendT = setTimeout(go, 100); return; }
     try { if (!hlCut(by, kind)) hlFree(); } catch (e) { console.error('[得分精華] 剪片段失敗', e); hlAbort(); }
   };
   HL.pendT = setTimeout(go, HL_POST * 1000);   // 先在現場看球落地，順便把落地後的畫面錄進來
 }
 const HL_WAIT_MAX = 2.4, HL_LAND_AFTER = 0.6;
-// 防守精華（12-22）：這一分裡最好的一下防守；沒有＝null
+// 這一球裡「夠好」的操作（得分那一下另外算）；普通的接球、舉球不算：
 //   接強扣（嚴格）：對方扣過來 HL_DIG_KMH 以上、接起來後同一隊舉球（舉／上手）再攻擊（扣／攻／吊）＝接到位還組織得起來
 //   撲救：碰球那一刻是撲救／魚躍姿勢（錄影裡姿勢 10～12），而且下一下還是同一隊碰到（救起來了）
-const HL_DIG_KMH = 70, HL_DEF_GAP = 4;   // 70：電腦對打一場扣球 48～78 km/h，70 以上約最快的一成
-function hlDefPick(T, frames, land) {
-  let best = null;
+//   攔到重扣：攔到 HL_DIG_KMH 以上的扣球，球沒死、繼續打
+//   重扣被救：扣出 HL_DIG_KMH + 10 以上，但被對面碰到、沒得分
+const HL_DIG_KMH = 70;   // 70：電腦對打一場扣球 48～78 km/h，70 以上約最快的一成
+const HL_TOP = 3, HL_EV_A = 0.75, HL_EV_B = 0.6, HL_PLAY = 6.8;   // 最多幾段；前面的操作播擊球前 A 秒～後 B 秒；全部加起來（含慢動作）最多播幾秒（以前一段＋倒帶第一人稱約 6～7 秒，一樣長、下一球不會變慢）
+function hlPlays(T, frames, land) {
+  const out = [];
   for (let j = 1; j < T.length; j++) {
     const e = T[j], p = T[j - 1], n1 = T[j + 1], n2 = T[j + 2]; if (e.r > land) break;
-    if (!['bump', 'set', 'overhead', 'hit'].includes(e.k)) continue;
-    const same = (q) => q && q.team === e.team, kmh = Math.round(p.spd * 3.6);
-    let sc = 0, title = '';
-    if (p.team !== e.team && ['spike', 'hit'].includes(p.k) && kmh >= HL_DIG_KMH && same(n1) && ['set', 'overhead'].includes(n1.k) && same(n2) && ['spike', 'hit', 'tip'].includes(n2.k)) { sc = 60 + (kmh - HL_DIG_KMH) / 2; title = `接起 ${kmh} km/h 強扣`; }
-    const rid = e.id === vmMe() ? 'me' : e.id;
-    if (same(n1) && frames.some((f) => Math.abs(f.t - e.r) < 0.3 && f.p.some((q) => q[0] === rid && q[5] >= 10 && q[5] <= 12))) { const s2 = 55 + Math.min(kmh, 120) / 10; if (s2 > sc) { sc = s2; title = '撲救救起來'; } }
-    if (sc && (!best || sc > best.sc)) best = { ...e, pr: p.r, sc, title };
+    const same = (q) => q && q.team === e.team, kmh = Math.round(p.spd * 3.6), own = Math.round(e.spd * 3.6), from = p.team !== e.team && ['spike', 'hit'].includes(p.k);
+    let sc = 0, title = '', kind = 'dig';
+    if (['bump', 'set', 'overhead', 'hit'].includes(e.k)) {
+      if (from && kmh >= HL_DIG_KMH && same(n1) && ['set', 'overhead'].includes(n1.k) && same(n2) && ['spike', 'hit', 'tip'].includes(n2.k)) { sc = 60 + (kmh - HL_DIG_KMH) / 2; title = `接起 ${kmh} km/h 強扣`; }
+      const rid = e.id === vmMe() ? 'me' : e.id;
+      if (same(n1) && frames.some((f) => Math.abs(f.t - e.r) < 0.3 && f.p.some((q) => q[0] === rid && q[5] >= 10 && q[5] <= 12))) { const s2 = 55 + Math.min(kmh, 120) / 10; if (s2 > sc) { sc = s2; title = '撲救救起來'; kind = 'dive'; } }
+    }
+    if (!sc && n1 && e.k === 'block' && from && kmh >= HL_DIG_KMH) { sc = 52 + (kmh - HL_DIG_KMH) / 3; title = `攔到 ${kmh} km/h 重扣`; kind = 'block'; }
+    if (!sc && n1 && n1.team !== e.team && ['spike', 'hit'].includes(e.k) && own >= HL_DIG_KMH + 10) { sc = 48 + (own - HL_DIG_KMH - 10) / 3; title = `扣球 ${own} km/h`; kind = 'spike'; }
+    if (sc) out.push({ ...e, pr: p.r, sc, title, kind });
   }
-  return best;
-}
-// 得分那一下有多精彩（跟防守比）：攔網 58、發球 50＋球速、扣球 40＋球速／4（100 km/h＝65）、其他 35
-function hlScoreSc(kind, T, team) {
-  let e = null; for (let i = T.length - 1; i >= 0; i--) if (T[i].team === team) { e = T[i]; break; }
-  const kmh = e ? e.spd * 3.6 : 0;
-  return kind === 'block' ? 58 : kind === 'serve' ? 50 + kmh / 10 : ['spike', 'hit'].includes(kind) ? 40 + kmh / 4 : 35;
+  return out;
 }
 // 錄影裡 from 秒之後，比賽那顆球落地的時間；沒有＝null
 //   12-22 使用者「還是沒有播到球落地」：以前任何一顆球在地上就算（場邊、地上本來就躺著的球）→ 一收到得分就當作落地了，照舊 0.9 秒就剪。
@@ -485,7 +504,7 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   // 剪輯規則（2026-12-02 使用者同意）：ACE 從拋球開始；攔網得分從對方舉球開始；攻擊得分從我方這一波的第一下（接發／防守）開始；
   //   如果第一下是接起對方的強扣，就從對方扣球開始（整串都算）；最長 HL_MAX 秒。找不到碰球紀錄時照舊：得分那一下往前 HL_PRE 秒
   let st = (hit ? hit.t : land - 0.8) - HL_PRE;
-  const team = by ? vmTeamOf(by) : -1, T = (HL.touch || []).filter((e) => e.t >= t0 && e.t - t0 < land - 0.05).map((e) => ({ ...e, r: e.t - t0 }));
+  const team = by ? vmTeamOf(by) : -1, T = hlRally().filter((e) => e.t >= t0 && e.t - t0 < land - 0.05).map((e) => ({ ...e, r: e.t - t0 }));
   let i = T.length - 1; while (i >= 0 && T[i].team !== team) i--;
   if (team >= 0 && i >= 0) {
     const last = T[i];
@@ -493,11 +512,8 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
     else if (last.k === 'block') { let j = i - 1; while (j >= 0 && !(T[j].team !== team && T[j].k === 'set')) j--; st = j >= 0 ? T[j].r - 0.5 : last.r - 1.5; }
     else { let j = i; while (j > 0 && T[j - 1].team === team) j--; st = T[j].r - 0.8; const p = T[j - 1]; if (p && p.team !== team && p.k === 'spike' && p.spd >= 14) st = p.r - 1.0; }
   }
-  /* 12-22 使用者「那要怎麼讓接一個強扣或是救一個極限球也算是精華的一部分」「接球的話可以嚴格」：防守精華（hlDefPick）
-     自己這隊救起來後得分＝從對方扣球前開始播（整串）；自己救起來但這分輸了＝防守那段比得分那下難（hlScoreSc）才改播防守，而且最多每 HL_DEF_GAP 分一次；
-     12-23 使用者「highlight 都會放無關緊要的，例如我攔網得分，他卻只放對方接起一顆好球」：別人的防守不再蓋掉得分那一下，只有自己救的才會改播；
-     自己的好防守都放進賽後下載的精華集 */
-  const def = hlDefPick(T, frames, land), ptN = (HL.ptN = (HL.ptN || 0) + 1);
+  /* 12-22 使用者「那要怎麼讓接一個強扣或是救一個極限球也算是精華的一部分」「接球的話可以嚴格」：自己這隊救起來後得分＝下載的精華從對方扣球前開始（整串）；自己的好防守也放進賽後下載的精華集 */
+  const plays = hlPlays(T, frames, land), def = plays.filter((e) => e.kind === 'dig' || e.kind === 'dive').reduce((a, e) => (!a || e.sc > a.sc ? e : a), null);
   if (def && def.team === team) st = Math.min(st, def.pr - 0.6);
   const mk = (st0, en, id, hitR, title, kd) => {
     const s0 = Math.max(0, st0, en - HL_MAX), clip = frames.filter((f) => f.t >= s0 && f.t <= en).map((f) => ({ t: f.t - s0, b: f.b, p: f.p, it: f.it }));   /* it＝道具模式的道具（07-z-fun-items） */
@@ -508,27 +524,30 @@ function hlCut(by, kind) {   // 回傳 true＝開始播重播
   const me = !!by && by === vmMe(), name = by ? (me ? '你' : vmName(by)) : '';
   const sc = mk(st, d, by, hit ? hit.t : null, by ? `${name} ${HL_KIND[kind] || ''}得分` : '得分', kind);
   if (me) HL.mine.push(sc);
-  let dc = null;
-  if (def) {
-    const dme = def.id === vmMe();
-    dc = mk(def.pr - 0.6, def.team === team ? d : Math.min(d, def.r + 2.2), def.id, def.r, `${dme ? '你' : vmName(def.id)} ${def.title}`, 'dig');
-    if (dme && !(me && def.team === team)) HL.mine.push(dc);   // 自己救的：放進賽後精華集（同一球自己也得分就已經在裡面了）
+  if (def && def.id === vmMe() && !(me && def.team === team)) HL.mine.push(mk(def.pr - 0.6, def.team === team ? d : Math.min(d, def.r + 2.2), def.id, def.r, `你 ${def.title}`, 'dig'));   // 自己救的：放進賽後精華集（同一球自己也得分就已經在裡面了）
+  /* 12-23 使用者「我覺得精華可以從第一人稱或第三人稱選一個比較好的視角（每球可能不一樣）然後選該球前三好的操作播出來最多三段也可能只有一段」：
+     得分那一下一定播、放最後（播到球落地）；前面照時間順序接最多 HL_TOP - 1 段好操作，沒有夠好的就只播得分那一段。
+     全部加起來最多 HL_PLAY 秒（剪得比較晚就再少一點），放不下的不播；視角在 hlPickView 選，一段一個、不再倒帶重播 */
+  const A = hit ? hit.t : Math.max(0, land - 0.8), room = Math.min(HL_PLAY, 8.3 - HL.el), slow = 0.7;
+  const len = (a) => d - a + slow, evLen = HL_EV_A + HL_EV_B + 0.35;
+  const cand = kind === 'serve' ? [] : hlTop(HL.oldP.filter((e) => e.t - 0.9 < t0).map((e) => ({ ...e, r: e.t - t0 })).concat(plays.filter((e) => e.t - 0.9 >= t0)).filter((e) => e.r < A - 0.3), 9);
+  let a0 = Math.max(0, A - 1), evs = [], used = len(a0);
+  for (const e of cand) {
+    if (evs.length >= HL_TOP - 1) break;
+    if (e.r + HL_EV_B > a0) { const b = Math.max(0, Math.min(a0, e.r - HL_EV_A)); if (used + a0 - b <= room && !evs.some((q) => q.r + HL_EV_B > b)) { used += a0 - b; a0 = b; } continue; }   // 離得分那一下很近：同一段往前多播一點，不切開
+    if (used + evLen <= room) { evs.push(e); used += evLen; }
   }
-  const useDef = !!dc && def.id === vmMe() && def.team !== team && def.sc > hlScoreSc(kind, T, team) && ptN - (HL.defAt ?? -99) >= HL_DEF_GAP;
-  if (useDef) HL.defAt = ptN;
-  const c = useDef ? dc : sc;
-  // 自動播的片段：以得分那一下為準，前 HL_LEAD 秒起、共 HL_SHOW 秒（以前取最後 3 秒＝大半是落地後，扣球那一下常常沒播到）
-  const cd = c.frames[c.frames.length - 1].t, anchor = c.hit != null ? c.hit : Math.max(0, cd - HL_POST - 0.8);
-  let pv0 = Math.max(0, anchor - HL_LEAD); const pv1 = cd;   /* 12-16 使用者：扣球得分球還沒落地就切掉 → 一律播到這一球最後（落地後 HL_POST 秒），伺服器等待時間跟著加長（12-match-2v2.js vmPoint） */
+  if (!evs.length) a0 = Math.min(a0, Math.max(0, A - HL_LEAD));
   /* 12-07 使用者：ACE 重播看不到拋球（蓄力高拋從出手到擊球超過 1.5 秒）→ 發球得分從球離手前 0.3 秒開始播，下一球照多出來的時間延後 */
-  if (c.kind === 'serve' && c.hit != null) { const rel = hlTossStart(c.frames, c.hit); if (rel != null && rel - 0.3 < pv0) { const more = pv0 - Math.max(0, rel - 0.3); pv0 -= more; if (VM.host && VM.next) VM.next.at += more; } }
-  const preview = {
-    ...c,
-    frames: c.frames.filter((f) => f.t >= pv0 && f.t <= pv1).map((f) => ({ ...f, t: f.t - pv0 })),
-    snd: c.snd.filter((e) => e.t >= pv0 && e.t <= pv1).map((e) => ({ ...e, t: e.t - pv0 })),
-    hit: c.hit == null ? null : Math.max(0, c.hit - pv0),
+  if (kind === 'serve' && hit) { const rel = hlTossStart(frames, A); if (rel != null && rel - 0.3 < a0) { const b = Math.max(0, rel - 0.3); if (VM.host && VM.next) VM.next.at += a0 - b; a0 = b; } }
+  const all = HL.old.concat(HL.buf);
+  const seg = (a, b, id, h, title, kd, early) => {   // a、b、h：跟 frames 同一個時間（HL.old 的是負的）
+    const F = all.filter((f) => f.t - t0 >= a && f.t - t0 <= b).map((f) => ({ t: f.t - t0 - a, b: f.b, p: f.p, it: f.it })); hlAddToss(F);
+    return { snd: HL.snd.filter((e) => e.t - t0 >= a && e.t - t0 <= b).map((e) => ({ ...e, t: e.t - t0 - a })), frames: F, by: id && id === vmMe() ? 'me' : id, hit: h != null ? h - a : null, title, kind: kd, court: sc.court, m: sc.m, early, pick: true };
   };
-  hlWipe(() => { if (!hlOpen([preview], false)) hlFree(); });
+  const clips = evs.sort((a, b) => a.r - b.r).map((e) => seg(e.r - HL_EV_A, e.r + HL_EV_B, e.id, e.r, `${e.id === vmMe() ? '你' : vmName(e.id)} ${e.title}`, e.kind, true)).filter((c) => c.frames.length > 20);
+  clips.push(seg(a0, d, by, hit ? hit.t : null, sc.title, kind, false));
+  hlWipe(() => { if (!hlOpen(clips, false)) hlFree(); });
   return true;
 }
 // 電腦發球是在擊球點直接變出球（沒有拋球）：重播補一段拋球——球在半空中突然出現的，往前 1 秒從發球的人手上拋上去，剛好落到擊球點
@@ -578,10 +597,11 @@ function hlOpen0(clips, rec) {
     for (const f of c.frames) F.push({ t: t + f.t, b: f.b, it: f.it, p: c.m ? f.p.map((r) => [rid(r[0]), ...r.slice(1)]) : f.p });
     const d = c.frames[c.frames.length - 1].t;
     for (const e of c.snd || []) snd.push({ ...e, t: t + e.t });
-    segs.push({ t0: t, t1: t + d, by: c.by && rid(c.by), hit: c.hit != null ? t + c.hit : null, title: c.title, kind: c.kind, court: c.court });
+    segs.push({ t0: t, t1: t + d, by: c.by && rid(c.by), hit: c.hit != null ? t + c.hit : null, title: c.title, kind: c.kind, court: c.court, early: !!c.early, pick: !!c.pick });
     t += d + 1 / 30;
   }
   const A = recAnalyze(F, []);
+  for (const T of A.tracks.values()) for (const g of segs) { const q = g.t0 > 0 && T.find((x) => x.t >= g.t0 - 1e-6); if (q) q.cut = true; }   // 段和段中間不是真的飛過去：光帶從新的一段重新開始
   rpCamKeep(); RP.on = true; RP.A = A; RP.F = F; RP.t = 0; RP.sndT = null; RP.playing = true; RP.speed = 1; RP.view = 'hl'; RP.followJump = true; RP.hlPh = '';
   RP.hl = { segs, snd, rec, paused: walk.paused, ph0: VM.phase, at: performance.now(), cancel: false, seg: null };
   RP.g = new THREE.Group(); scene.add(RP.g); RP.actors.clear(); RP.ballsM.clear(); RP.trails.clear(); RP.marks = [];
@@ -618,10 +638,12 @@ function hlPace() {
   }
   if (HL.tr && HL.tr.enter && !(HL.tr.p >= 0.78)) { RP.speed = 0; return; }   // 進場轉場的色帶還蓋著：先停在第一格，色帶退出時才開始播
   const s = hlSeg();
+  if (s && RP.t < s.t0) RP.t = s.t0;   // 兩段中間那一格：直接跳到下一段開頭（不然人會從上一段的位置滑過來）
   if (s && H.seg !== s) { H.seg = s; H.pov = 0; RP.hudT = 0; RP.followJump = true; RP.hlPh = ''; hlTagShow(); }
-  // 12-16 第一人稱：主鏡頭播到這一球最後（球落地）→ 倒回擊球前 0.7 秒，從得分者眼睛看出去，播到擊球後 0.55 秒再接下一球（或收掉）
-  if (s && s.plan && s.hit != null && !s.povDone && !H.pov && RP.t >= s.t1 - 0.1) { s.povDone = true; H.pov = s.t1; RP.t = Math.max(s.t0, s.hit - 0.7); RP.followJump = true; }
+  // 12-16 第一人稱（12-23 起只有下載的精華）：主鏡頭播到這一球最後（球落地）→ 倒回擊球前 0.7 秒，從得分者眼睛看出去，播到擊球後 0.55 秒再接下一球（或收掉）
+  if (s && !s.pick && s.plan && s.hit != null && !s.povDone && !H.pov && RP.t >= s.t1 - 0.1) { s.povDone = true; H.pov = s.t1; RP.t = Math.max(s.t0, s.hit - 0.7); RP.followJump = true; }
   if (H.pov && s && RP.t >= s.hit + 0.55) { const back = H.pov + 1 / 30; H.pov = 0; RP.followJump = true; if (back >= RP.A.dur) { HL.why = 'end'; hlLeave(); return; } RP.t = back; }
+  if (s && s.early) { RP.speed = s.hit != null && RP.t > s.hit - 0.1 && RP.t < s.hit + 0.25 ? 0.5 : 1; return; }   // 前面的操作：慢動作短一點
   RP.speed = s && s.hit != null && RP.t > s.hit - 0.15 && RP.t < s.hit + 0.3 ? 0.4 : 1;
 }
 // 結束重播：做影片時直接收；平常用轉場換回現場
@@ -668,6 +690,7 @@ function hlCss() {
 .hl-word b{font:400 1em/1 Anton,'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#FFF4DF;text-shadow:.05em .05em 0 #D8583A,.085em .085em 0 #101723}
 .hl-word i{font:400 .2em/1 Anton,'Noto Sans TC',sans-serif;font-style:normal;letter-spacing:.2em;color:#101723;background:#FFB81C;padding:.3em 1.1em;clip-path:polygon(.5em 0,100% 0,calc(100% - .5em) 100%,0 100%)}
 .hl-tag{position:fixed;left:50%;bottom:128px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:8px 18px 8px 8px;border-radius:6px;background:radial-gradient(rgba(255,244,223,.09) 1.3px,transparent 1.7px) 0 0/11px 11px,rgba(11,27,58,.92);border:2px solid #101723;color:#FFF4DF;font:900 19px/1.3 'Noto Sans TC','Segoe UI',sans-serif;pointer-events:none;box-shadow:0 0 0 2px rgba(255,244,223,.8),5px 5px 0 2px rgba(16,23,35,.55)}
+.hl-tag:not(.rec){display:none!important}
 .hl-tag b{background:#D8583A;color:#FFF4DF;font:400 17px/1 Anton,'Arial Black',sans-serif;letter-spacing:.12em;padding:7px 14px;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
 .hl-tag small{font-weight:500;font-size:13px;opacity:.7;margin-left:6px}
 body.touch-ui .hl-tag{left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));bottom:auto;transform:none;gap:6px;padding:3px 10px 3px 3px;font-size:12px;border-width:1px;box-shadow:none;opacity:.9}
@@ -726,7 +749,8 @@ function hlTagShow() {
   /* 12-16 使用者手機截圖：做精華時大框擋在畫面中間、寫 Esc（手機沒有）→ 手機改成下方小條，點 ✕ 取消 */
   if (!HL.tag.dataset.tap) { HL.tag.dataset.tap = '1'; HL.tag.addEventListener('pointerdown', (e) => { if (!RP.hl || !RP.hl.rec || !e.target.closest('.hl-x')) return; e.preventDefault(); e.stopPropagation(); hlSkip(true); }); }
   HL.tag.classList.toggle('rec', !!H.rec);
-  HL.tag.innerHTML = H.rec ? `<b>REPLAY</b>🎬 第 ${H.segs.indexOf(s) + 1}／${H.segs.length} 球<small>Esc 取消</small><i class="hl-x">✕</i>` : `<b>REPLAY</b>${esc(s.title)}<small>任意鍵跳過</small>`;
+  /* 12-23 使用者「我覺得不用這個bar整個拿掉」：比賽中播精華不放橫條（樣式表把沒有 rec 的藏起來）；只有做下載影片時留著，看第幾球、按 ✕ 取消 */
+  HL.tag.innerHTML = H.rec ? `<b>REPLAY</b>🎬 第 ${H.segs.indexOf(s) + 1}／${H.segs.length} 球<small>Esc 取消</small><i class="hl-x">✕</i>` : '';
   HL.tag.hidden = false;
 }
 // ---- 鏡頭（第三人稱、照球場方向擺）：擊球前在得分者身後斜上方；擊球前後（慢動作）切到網子側邊、跟他同高近看；擊球後拉回後方跟球到落地
@@ -770,9 +794,32 @@ function hlPlan(s) {
     sc += Math.sin(a * 7.13 + y * 3.1 + r) * 0.15;   // 分數差不多的機位：每個方向固定一點小差別，不會老是同一台
     if (sc > bs) { bs = sc; best = v; }
   }
-  return best ? { cam: best, fwd, dist: best.distanceTo(chest), L } : null;
+  return best ? { cam: best, fwd, dist: best.distanceTo(chest), L, sc: bs } : null;
 }
+// 12-23 使用者「從第一人稱或第三人稱選一個比較好的視角（每球可能不一樣）」：整段用同一個
+//   第一人稱：照 hlPovCam 的看法，算擊球前 0.6 秒～後 0.35 秒看得到球的比例（最多 6 分），中間被別人擋住扣分；
+//     攔網從眼睛看出去最過癮（加分），扣球自己的手會擋住一塊（小扣分，場邊拍得好就用場邊），撲救（眼睛貼著地板、一片天花板）、發球（球一直往遠處飛）扣分
+//   第三人稱：最好的那個機位幾分（hlPlan，拍得到正面、沒被擋、不隔網）。兩邊比高低
+const HL_POV = { spike: -0.5, hit: -0.5, tip: -0.5, block: 1.5, touch: -3, dig: 0, dive: -4, serve: -2.5 };   // touch＝攔到但球往身後飛、繼續打：轉頭看球時整個畫面都是自己的手臂
+function hlPovSc(s) {
+  let n = 0, ok = 0, cover = 0;
+  for (let t = Math.max(s.t0, s.hit - 0.6); t <= Math.min(s.t1, s.hit + 0.35); t += 0.08) {
+    const [f] = rpFrameAt(t), row = f.p.find((r) => r[0] === s.by); if (!row) continue;
+    n++;
+    const eye = new THREE.Vector3(row[1], 1.62 + (row[3] || 0), row[2]), face = new THREE.Vector3(-Math.sin(row[4]), 0, -Math.cos(row[4])); eye.addScaledVector(face, 0.1);
+    let m = null, md = Infinity; for (const r of f.b) { const v = new THREE.Vector3(r[1], r[2], r[3]), d = v.distanceTo(eye); if (d < md) { md = d; m = v; } }
+    if (!m) continue;
+    const look = hlPovLook(eye, m, eye.clone().addScaledVector(face, 7).setY(0.6)).sub(eye), to = m.clone().sub(eye);
+    if (look.angleTo(to) < 0.6 && to.dot(face) > to.length() * 0.1) ok++;   // 視野上下各 39 度，留一點邊；球跑到身後不算
+    const h2 = to.x * to.x + to.z * to.z || 1;
+    if (f.p.some((o) => { if (o[0] === s.by) return false; const k = ((o[1] - eye.x) * to.x + (o[2] - eye.z) * to.z) / h2; return k > 0.05 && k < 0.95 && Math.hypot(eye.x + to.x * k - o[1], eye.z + to.z * k - o[2]) < 0.35 && eye.y + to.y * k < 1.9 + (o[3] || 0); })) cover++;
+  }
+  return n ? (ok / n) * 6 - (cover / n) * 5 + (HL_POV[s.kind === 'block' && s.early ? 'touch' : s.kind] || 0) : -99;
+}
+function hlPickView(s, av) { s.povSc = av.real && av.real.B ? hlPovSc(s) : -99; return s.povSc > s.plan.sc ? 'pov' : 'cam'; }   // 沒有骨頭的舊公仔：第一人稱會整個人不見，一律第三人稱
 function hlNearBall(p) { let m = null, md = Infinity; for (const q of RP.ballsM.values()) if (q.visible) { const d = p ? q.position.distanceTo(p) : 0; if (d < md) { md = d; m = q; } } return m; }
+// 第一人稱看哪裡：球的方向和前方場地的方向各一半。12-23 以前直接拿兩個點的中間，球在手邊（近）時幾乎只看前方場地，頭上的球不在畫面裡 → 改用方向算
+function hlPovLook(eye, ball, ahead) { const a = ball.clone().sub(eye).normalize(), b = ahead.clone().sub(eye).normalize(); const d = a.multiplyScalar(0.55).addScaledVector(b, 0.45).normalize(), h = Math.hypot(d.x, d.z) || 1e-3; d.y = Math.min(d.y, h * 0.45); return eye.clone().addScaledVector(d.normalize(), 6); }   // 最多抬頭 24 度：不然球在正上方時整個畫面都是天花板
 function hlPovCam(s, av) {
   const P = s.plan, nk = av.real && av.real.B && (av.real.B.neck_01 || av.real.B.head);   /* 12-18 使用者「精華回放看第一人稱那一段沒有看到手」：以前整個人藏起來（手也不見）→ 跟比賽第一人稱一樣只把脖子連頭縮到看不見，手、身體照畫 */
   if (nk) nk.scale.setScalar(0.001); else av.g.visible = false;   // 舊公仔沒有骨頭：照舊整個藏
@@ -780,7 +827,7 @@ function hlPovCam(s, av) {
      人一彎腰（接球、撲救）、往前傾（扣球）或轉身，身體就跑到鏡頭前面 → 改成跟著脖子骨頭（頭縮掉之前的位置）：脖子往上 11 cm、往身體現在面向的方向 10 cm＝眼睛 */
   const yaw = av.g.rotation.y, face = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), neckB = av.real && av.real.B && av.real.B.neck_01;
   const eye = neckB ? neckB.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.11, 0)).addScaledVector(face, 0.1) : av.g.position.clone().setY(1.62 + av.body.position.y).addScaledVector(P.fwd, 0.15), m = hlNearBall(eye);
-  const ahead = eye.clone().addScaledVector(neckB ? face : P.fwd, 7).setY(0.6), tgt = m ? m.position.clone().lerp(ahead, 0.45) : ahead;   // 一半看球、一半看對面場地（只看球會整個畫面都是天花板）
+  const ahead = eye.clone().addScaledVector(neckB ? face : P.fwd, 7).setY(0.6), tgt = m ? hlPovLook(eye, m.position, ahead) : ahead;   // 一半看球、一半看對面場地（只看球會整個畫面都是天花板）
   if (RP.followJump || !RP.hlLook) { RP.hlLook = tgt; RP.followJump = false; } else RP.hlLook.lerp(tgt, 0.3);
   camera.position.copy(eye); camera.lookAt(RP.hlLook); camera.fov = 78; if (camera.near !== 0.05) { camera.near = 0.05; camera.updateProjectionMatrix(); }   // 跟比賽中第一人稱一樣近（手在眼前不會被切掉）
 }
@@ -790,7 +837,9 @@ function hlCamera() {
   const av = s.by ? RP.actors.get(s.by) : null;
   if (!s.plan || !av) { hlCamera0(); return; }
   if (RP.hl.pov) { hlPovCam(s, av); return; }
+  if (s.pick && !s.view) s.view = hlPickView(s, av);
   if (hlLandCam(s)) return;
+  if (s.view === 'pov') { hlPovCam(s, av); return; }
   const by = av.body.position.y, chest = av.g.position.clone().setY(1.35 + by), m = hlNearBall(chest);
   let tgt;
   if (RP.t < s.hit + 0.04) { tgt = chest; if (m && m.position.distanceTo(chest) < 4) tgt = chest.clone().lerp(m.position, 0.35); }
@@ -821,7 +870,7 @@ function hlLandBo(t0, t1) {
 function hlLandCam(s) {
   if (s.landCam === false) return false;
   if (s.landBo === undefined) s.landBo = hlLandBo(s.hit != null ? s.hit : s.t0, s.t1 + 0.05);
-  const bo = s.landBo; if (!bo || RP.t < bo.t - 0.55) return false;
+  const bo = s.landBo; if (!bo || RP.t < Math.max(bo.t - 0.55, s.hit != null ? s.hit + 0.15 : 0)) return false;   /* 12-23 重扣 0.4 秒就落地：以前擊球前就切走，看不到打的那一下 */
   const L = new THREE.Vector3(bo.x, 0.15, bo.z);
   if (!s.landCam) {
     if (camera.position.distanceTo(L) < 7) { s.landCam = false; return false; }   // 本來就拍得清楚：不切

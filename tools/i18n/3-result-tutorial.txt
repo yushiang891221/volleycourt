@@ -168,9 +168,10 @@ km/h 最快扣球 | km/h top spike | km/h 最速スパイク
 擊球 | Hit | 打球
 接起 {n} km/h 強扣 | Passed a {0} km/h spike | {0} km/hの強打をレシーブ
 撲救救起來 | Diving save | フライングで救球
+攔到 {n} km/h 重扣 | Touched a {0} km/h spike at the net | {0} km/hの強打をワンタッチ
+扣球 {n} km/h | {0} km/h spike | {0} km/hのスパイク
 🎬 第 {}／{} 球 | Rally {0}/{1} | {0}／{1}本目
 Esc 取消 | Esc to cancel | Escで中止
-任意鍵跳過 | Any key to skip | 何かキーでスキップ
 點一下跳過 | Tap to skip | タップでスキップ
 🎬 下載我的得分精華（{} 球） | Download my highlights ({0}) | 自分の得点ハイライトを保存（{0}本）
 已取消，精華還在，可以再按一次下載 | Cancelled. You can download it again any time | 中止しました。もう一度保存できます
