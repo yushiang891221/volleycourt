@@ -1291,6 +1291,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "到位":"On target",
 "普通":"OK",
 "離球太遠":"Too far from ball",
+"貼網要跳起來舉":"Tight to net: jump to set",
 "接起":"Pass",
 "嗆司球":"Great pass",
 "接噴":"Shanked",

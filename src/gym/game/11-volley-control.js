@@ -1164,10 +1164,12 @@ function vbHitAttack(b, d, tip, chg = null) {
   if (dump) {
     const sg = Math.sign(ct.lx) || 1, [plx] = toLocalOf(ct.c, p.x, p.z), netH = NETS[state.net].h, lz0 = clamp(toLocalOf(ct.c,p.x,p.z)[1]-sg*2,-3.6,3.6);
     const arc = (dep, lz, clear, Tmin) => { const [tx, tz] = toWorldOf(ct.c, -sg * dep, lz), f = clamp(Math.abs(plx) / (Math.abs(plx) + dep), 0.05, 0.95), base = p.y + (BALL_R - p.y) * f, T = Math.max(Tmin, Math.sqrt(Math.max(0.02, clear - base) / (4.9 * f * (1 - f)))); return new THREE.Vector3((tx - p.x) / T, (BALL_R - p.y) / T + 4.9 * T, (tz - p.z) / T); };
-    if (air) { v = arc(3, lz0, netH + BALL_R + 0.12, 0.55); dumpNote = '舉球員吊球！'; }   // 跳起來雙手往右推：剛好擦過網子上緣、落在對面三米線正中間
+    const DS = typeof vbDumpSpot === 'function' ? vbDumpSpot(ct, p) : { dep: 3, lz: lz0 };   /* 12-24 使用者「舉球吊球能不能決定要吊哪裡」：看哪裡就吊哪裡（11-z-spike-aim.js） */
+    const miss = (m) => [clamp(DS.dep + rkGauss() * m, 0.9, 8), clamp(DS.lz + rkGauss() * m, -4.1, 4.1)], flat = (dep, lz) => Math.hypot(Math.abs(plx) + dep, lz - toLocalOf(ct.c, p.x, p.z)[1]) / 7.3;   // 吊得越遠飛越久（球速跟以前吊三米線一樣，不會變成扣球）
+    if (air) { const [dp, lz] = miss(0.12 + (1 - q) * 0.8); v = arc(dp, lz, netH + BALL_R + 0.12, Math.max(0.55, flat(dp, lz))); dumpNote = '舉球員吊球！'; }   // 跳起來推：剛好擦過網子上緣
     else if (p.y < netH - 0.15 && Math.random() < 0.45) {   // 沒跳、球又比網子低：推不上去，掛網
       const [tx, tz] = toWorldOf(ct.c, sg * 0.02, lz0), T = 0.55; v = new THREE.Vector3((tx - p.x) / T, (netH - 0.45 - p.y) / T + 4.9 * T, (tz - p.z) / T); dumpNote = '沒跳起來推，球掛網了';
-    } else { v = arc(4 + Math.random() * 2, (Math.random() - 0.5) * 3, netH + 1.0, 1.5); dumpNote = '沒跳起來：只能送高高的過網球'; }
+    } else { const [dp, lz] = miss(0.8); v = arc(Math.max(2, dp), lz, netH + 1.0, 1.5); dumpNote = '沒跳起來：只能送高高的過網球'; }
   }
   if (C && C.err > 0.3) v.y += rkGauss() * (C.err - 0.3) * 1.2;   // 用力過猛：出手角度也亂掉（打太高出界、太低掛網）
   if (air && !tip && ct && typeof itSmallSpike === 'function') v = itSmallSpike(p, v, ct) || v;   /* 道具模式被縮小：扣球大多掛網 */
@@ -1760,7 +1762,9 @@ function vbManualSetShot(back, seconds, yaw = walk.yaw, pitch = walk.pitch) {
 const vbSetPhone = () => typeof PHONE_VIEW !== 'undefined' && !!PHONE_VIEW;
 const vbSetReach = b => b && vbManualSetPhase(b) === 'recv' ? VB_REACH.ohr * (vbSetPhone() ? 1.3 : 1) : VB_REACH.set * (VB.assist ? 1.2 : 1) * (vbSetPhone() ? 2 : 1);   /* 12-19 上手接球另外算（電腦 70、手機約 90 公分） */   // 12-15 晚使用者錄影：手機 ×1.35 還是「手碰不到球（差 21～23 公分）」→ ×2（約 90 公分）
 // 手機：從頭正上方算（不是臉前 30 公分）。12-15 使用者「我已經離很近了還是會舉不到」：第三人稱看不出球在頭前還是頭後
-function vbManualSetHand() { const [fx, fz] = vbFwd(), f = vbSetPhone() ? 0 : 0.3; return new THREE.Vector3(walk.x + fx * f, camera.position.y + 0.3, walk.z + fz * f); }
+function vbManualSetHand() { const [fx, fz] = vbFwd(), f = vbSetPhone() ? 0 : 0.3; return new THREE.Vector3(walk.x + fx * f, camera.position.y + 0.3 + (walk.air ? vbTightUp() : 0), walk.z + fz * f); }
+// 貼網跳起來單手舉：一隻手伸得比兩手高，碰球點往上 15 公分（球在頭上，不在臉旁邊）
+function vbTightUp() { if (walk.air.block) return 0; for (const b of balls) if (b.rest <= 0.3 && b.v.lengthSq() > 0.01 && Math.hypot(b.m.position.x - walk.x, b.m.position.z - walk.z) < 1.2 && vbManualSetPhase(b) === 'set') return 0.15 * vbSetTight(b.m.position); return 0; }
 // 這個角度要多快，球才會剛好經過水平 d、比出手點高 h 的地方；rising＝經過時還在往上（快攻）
 function vbManualSetNeed(d, h, angle) {
   const c = Math.cos(angle), k = d * Math.tan(angle) - h;
@@ -1996,9 +2000,29 @@ function vbManualSetQuality(off, err, vin, back, recv) {
   const pos = 1 - 0.6 * clamp((off - (back ? 0.1 : 0.15) - (ph ? 0.3 : 0)) / (ph ? 0.6 : 0.35), 0, 1), tim = err <= 0 && ph ? 1 - 0.25 * clamp((-err - 0.2) / 0.8, 0, 1) : 1 - 0.6 * clamp(err > 0 ? (err - (ph ? 0.15 : 0.06)) / (ph ? 0.12 : 0.06) : (-err - 0.12) / 0.18, 0, 1);   /* 12-22 手機 B：提早放開只扣一點（早 0.45 秒約 9 折、早 1 秒 75 折；以前早 0.45 秒就剩 4 成） */
   return pos * tim * (recv ? 1 - 0.5 * clamp((vin - 9) / 14, 0, 1) : 1);
 }
+// 12-24 使用者「球很靠網基本上一定是用單手舉」「單手要用一定要跳，貼網的雙手一定沒辦法舉好」：
+//   第二球離網 0.55 m 內＝貼網（到 0.7 m 漸漸不算）。跳起來＝靠網那隻手單手舉，球往網子偏不扣分；站著＝兩手伸不開，最多四成好、方向和力道也比較散
+function vbSetTight(p) { const ct = vbCourt(); return ct ? clamp((0.7 - Math.abs(toLocalOf(ct.c, p.x, p.z)[0])) / 0.15, 0, 1) : 0; }
+function vbTightCap(tight) { return 1 - 0.6 * tight; }
+function vbTightLean(ct, p, H, tight) {   // 單手：球比手的位置更靠網多少（世界座標的位移，最多 0.4 m），這一段不算站偏
+  const l = Math.abs(toLocalOf(ct.c, H.x, H.z)[0]), k = clamp(l - Math.abs(toLocalOf(ct.c, p.x, p.z)[0]), 0, 0.4) * tight, sg = Math.sign(ct.lx) || 1, [ax, az] = toWorldOf(ct.c, 0, 0), [bx, bz] = toWorldOf(ct.c, sg, 0);
+  return [-(bx - ax) * k, -(bz - az) * k];
+}
+// 手機：按住（或提早放開）舉、球會掉在貼網的地方 → 自動跳起來，在最高點附近碰球；還按著就在碰球那一刻自動推出去
+function vbTightHop() {
+  const s = walk.setQ && walk.setQ.manual ? walk.setQ : null, a = walk.setAim; if (!s && !a) { walk.setHop = false; return; }
+  const near = s ? { b: s.b } : vbManualSetBall(); if (!near || !near.b || vbManualSetPhase(near.b) !== 'set') return;
+  if (walk.setHop) { if (walk.air && a && !a.shot && !s && near.t <= 0.02) vbManualSetRelease(); return; }
+  if (walk.air || walk.jumpPrep) return;
+  const p = near.b.m.position, y = vbManualSetHand().y, hi = vbPredict(p, near.b.v, y + 0.75), lo = hi || vbPredict(p, near.b.v, y + 0.35);
+  if (!lo || lo.t > (hi ? 0.5 : 0.22) || vbSetTight(lo) < 0.5 || Math.hypot(lo.x - walk.x, lo.z - walk.z) > 0.9) return;
+  walk.setHop = true; vbJump('attack');
+}
 function vbDoManualSet(b, shot) {
-  const H = vbManualSetHand(), [fx, fz] = vbFwd(), cp = b.m.position.clone(), ox = cp.x - H.x, oy = cp.y - H.y, oz = cp.z - H.z;
-  const right = -ox * fz + oz * fx, fore = ox * fx + oz * fz, vin = b.v.length(), err = shot.err || 0, hot = vbManualSetIsRecv(b), ct = vbCourt(), kind = vbManualSetPhase(b), recv = kind === 'recv', over = kind === 'over' && !!ct;
+  const H = vbManualSetHand(), [fx, fz] = vbFwd(), cp = b.m.position.clone();
+  const vin = b.v.length(), err = shot.err || 0, hot = vbManualSetIsRecv(b), ct = vbCourt(), kind = vbManualSetPhase(b), recv = kind === 'recv', over = kind === 'over' && !!ct;
+  const tight = kind === 'set' ? vbSetTight(cp) : 0, one = tight > 0 && !!walk.air, lean = one ? vbTightLean(ct, cp, H, tight) : [0, 0], ox = cp.x - H.x - lean[0], oz = cp.z - H.z - lean[1];
+  const right = -ox * fz + oz * fx, fore = ox * fx + oz * fz;
   // 站位只看前後左右：高低是時機造成的，已經算在時機裡
   let q = vbManualSetQuality(Math.hypot(right, fore), err, vin, shot.back, hot);
   let atk = hot && kind !== 'set' && vbOverheadIsAttack(b), slip = hot && kind !== 'set' ? vbOverheadTiming(err, vin, gameRandom(), atk) : null; if (slip && slip.hit) q = Math.min(q, slip.q);
@@ -2007,22 +2031,23 @@ function vbDoManualSet(b, shot) {
   const sideP = recv ? clamp((Math.abs(right) - (vbSetPhone() ? 0.3 : 0.2)) / 0.45, 0, 1) * 0.85 : 0, sideSpray = !atkBack && sideP > 0 && gameRandom() < sideP;
   if (sideSpray) { q = Math.min(q, 0.2); slip = { hit: true, q: 0.2, kind: 'side', back: 0, rise: 0, note: '球沒對準身體中間，上手接噴了' }; }
   if (typeof okSetCap === 'function') q = okSetCap(q);
+  const q0 = q, poor = tight > 0 && !one && q > vbTightCap(tight), mess = poor ? 1 + 1.5 * tight : 1; if (poor) q = vbTightCap(tight);   // 連擊、持球照 q0 算（貼網只是舉不準，不會多吹犯規）
   const fix = over ? { yaw: shot.yaw, speed: shot.speed, angle: shot.angle, spot: null, hit: false } : vbManualSetAssist(cp, shot, recv), ang = fix.angle ?? shot.angle, deg = Math.PI / 180;
-  const velocity = over ? vbManualSetOver(cp, ct, shot.yaw, 1 - q) : vbManualSetVel(fix.yaw + rkGauss() * (1 - q) * 4 * deg, ang, fix.speed * (1 + rkGauss() * (1 - q) * 0.06));
+  const velocity = over ? vbManualSetOver(cp, ct, shot.yaw, 1 - q) : vbManualSetVel(fix.yaw + rkGauss() * (1 - q) * 4 * mess * deg, ang, fix.speed * (1 + rkGauss() * (1 - q) * 0.06 * mess));
   // 球沒在兩手中間：偏哪邊就往哪邊跑（超過 12 公分才開始偏）
   const push = (d, k) => Math.sign(d) * Math.max(0, Math.abs(d) - 0.12) * k, sr = push(right, 3), sf = push(fore, 1.8) - (slip && slip.hit ? slip.back : 0);
   velocity.x += -fz * sr + fx * sf; velocity.z += fx * sr + fz * sf; velocity.y += slip && slip.hit ? slip.rise : 0;
   if (atkBack) { const sp = 2.2 + gameRandom() * 1.8, side = (gameRandom() - 0.5) * 2; velocity.set(-fx * sp - fz * side, 5 + gameRandom() * 1.5, -fz * sp + fx * side); }   // 往後（偏左右一點）又高地噴走
   if (sideSpray) { const sd = Math.sign(right) || 1, sp = 2.5 + gameRandom() * 2; velocity.set(-fz * sd * sp - fx * 1.2, 4.5 + gameRandom() * 1.5, fx * sd * sp - fz * 1.2); }   // 往偏的那一邊（帶一點往後）噴走
   vbMine(b); walk.turn = null; pose = shot.back ? 'setBackOut' : 'setPush'; hands.visible = true; walk.flash = shot.back ? 0.85 : 0.5; walk.backLook = shot.back && VBSettings.values.cameraAssist !== false ? { t: 0, b, off: 0 } : null; skill.dip = 0.05; staPay(kind === 'set' ? 'set' : 'overhead');
-  const pf = clamp((0.62 - q) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1), fault = kind === 'set' && gameRandom() < pf ? (err > 0.06 ? 'held' : 'double') : null;
+  const pf = clamp((0.62 - q0) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1), fault = kind === 'set' && gameRandom() < pf ? (err > 0.06 ? 'held' : 'double') : null;
   b.spike = null; b.setFault = fault; b.setTo = kind === 'set' && fix.spot && fix.spot.id ? fix.spot.id : null;   /* setTo＝快攻瞄的是誰。這兩個都要在 vbLaunch 之前記：擊球資料就是在裡面送給裁判的 */
   let g = q; if (recv && ct && !vbPep() && typeof vbRecvGrade === 'function') g = vbRecvGrade(ct, cp, velocity, vin);   /* 上手接球同一套：看有沒有到位、弧度 */
   vbLaunch(b, cp, velocity, 'set', g); if (kind === 'set') vbMarkSet(b);
   recHit({ x: cp.x, y: cp.y, z: cp.z, v: velocity.length(), kind: 'set' });
   if (VM.on && kind === 'set') { const sn = VM.setNo || 1, stat = MREC.local.sets[sn] || (MREC.local.sets[sn] = { n: 0, f: 0 }); stat.n++; if (fault) stat.f++; }
   const [rn, rv] = fix.hit ? vbManualSetRoute(fix.spot, ang) : [0, ''];
-  if (typeof vbGradePop !== 'function') { /* 測試只抽出這個函式時沒有跳字 */ } else if (recv) vbRecvPop(b, vin); else if (!over) vbSetPop(b, fix.hit ? vbManualSetName(fix.spot, ang).replace('・給起跳的隊友', '') : '舉球', q, vbManualSetQuality(Math.hypot(right, fore), 0, 0, shot.back, false) <= vbManualSetQuality(0, err, 0, false, false) ? '離球太遠' : err > 0 ? '太晚' : '太早');   /* 12-17 舉球跳字；舉差了寫扣最多的那一項（站位或時機） */
+  if (typeof vbGradePop !== 'function') { /* 測試只抽出這個函式時沒有跳字 */ } else if (recv) vbRecvPop(b, vin); else if (!over) vbSetPop(b, fix.hit ? vbManualSetName(fix.spot, ang).replace('・給起跳的隊友', '') : '舉球', q, poor ? '貼網要跳起來舉' : vbManualSetQuality(Math.hypot(right, fore), 0, 0, shot.back, false) <= vbManualSetQuality(0, err, 0, false, false) ? '離球太遠' : err > 0 ? '太晚' : '太早');   /* 12-17 舉球跳字；舉差了寫扣最多的那一項（站位或時機） */
   tutEv(recv ? 'recv' : 'set', { manual: true, overhead: recv, back: shot.back, angle: ang, fraction: shot.fraction, n: rn, v: rv, q }, b);
   VB.setN = rn || (shot.back ? 3 : 1); vmOnTouch(b, vmMe(), 'set'); if (over || typeof vbGradePop !== 'function') vbFx(b, q);   /* 12-17 有跳字就不再疊 PERFECT／GOOD／BAD */
   // 告訴玩家這一下哪裡好、哪裡要改
@@ -2169,7 +2194,7 @@ function vbSetTimeRing() {
   m.material.color.set(t <= 0.18 ? '#FFC93C' : '#FFFFFF');
 }
 function vbSetStep() {
-  if (vbSetPhone()) vbSetTimeRing();
+  if (vbSetPhone()) { vbTightHop(); vbSetTimeRing(); }
   const sa = walk.setAim; if (sa && sa.snap && !sa.shot) { const d = sa.snap * Math.min(1, (VB.dt || 1 / 60) * 8);   /* 12-16：轉慢一點（14→8），比較不像被拉走 */ walk.yaw += d; sa.snap = Math.abs(sa.snap - d) < 1e-3 ? 0 : sa.snap - d; }   // 手機按舉：慢慢轉向攻擊點（見 vbManualSetSnap）
   if (walk.setAim) vbManualSetHud();
   if (VB.setPath) vbManualSetPathFade();
@@ -2209,7 +2234,7 @@ function vbSendSet(b, tx, tz, ty, T, n, who, cp, q = 0.9) {
 function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
   if (vmRotSet() && (v === 'quick' || v === 'wheelQuick' || (n === 2 && !v))) v = 'high3';   // 輪轉模式沒有快攻
   const tutorialSet = { n, v: v || SET_DEF[n] || 'high', menu: !!menu, def: !v || v === SET_DEF[n] };
-  const pep = vbPep(), q0 = q; b.setFault = null;   // q0＝還沒算離網多遠之前的品質（跳字寫原因用）
+  const pep = vbPep(), q0 = q; let q1 = q, poor = false; b.setFault = null;   // q0＝還沒算離網多遠之前的品質（跳字寫原因用）
   if (pep && !menu) {   // 對碰：不管按 1～4，都舉給陪練（他會打你）
     const [hx, hz] = vbFwd(), hp = new THREE.Vector3(walk.x + hx * 0.28, camera.position.y + 0.3, walk.z + hz * 0.28), cp = b.m.position.clone().lerp(hp, 0.7), D = Math.hypot(pep.x - cp.x, pep.z - cp.z), T = clamp(0.9 + D * 0.1, 1.1, 1.6), e = (1 - q) * 1.6;
     const tx = pep.x + rkGauss() * e, tz = pep.z + rkGauss() * e;
@@ -2246,7 +2271,8 @@ function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
     // 修正球：離網越遠越難舉準（品質打折、落點散），太遠就舉不了快攻
     const [lx, lz] = toLocalOf(ct.c, walk.x, walk.z), far = Math.max(0, Math.abs(lx) - 2.5);
     if (far > 0.5 && n === 2 && v !== 'high3') { n = 1; who = '離網太遠舉不了快攻，改'; } else if (far > 0.5) who = '修正球・';
-    q *= 1 - clamp(far * 0.07, 0, 0.35);
+    q *= 1 - clamp(far * 0.07, 0, 0.35); q1 = q;
+    if (!walk.air) { const c = vbTightCap(vbSetTight(b.m.position)); if (q > c) { q = c; poor = true; } }   // 貼網站著舉不準（跟按住集氣那一套一樣）
     const sp = vbSpot(ct, n, lx, lz, v);
     if (v === 'flat') who += '平球・'; else if (v === 'high3') { who += ''; n = 6; const P3 = VM.host ? VM.poss[vmTeamOf(vmMe())] : null; if (P3) P3.td = true; }   // 6＝3 號位高球（提示文字）；AI 中間手打時間差
     [tx, tz] = toWorldOf(ct.c, sp.lx + (v==='line3'?0:rkGauss() * (1 - q) * 0.8), sp.lz + rkGauss() * (1 - q) * 1.4); T = sp.T + far * 0.05; ty = sp.y;
@@ -2255,10 +2281,10 @@ function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
   vbMine(b); pose = n === 3 ? 'setBack' : 'setPush'; hands.visible = true; walk.flash = 0.5; skill.dip = 0.05; staPay('set');
   if (ct && !menu && !save) { const sg = Math.sign(ct.lx) || 1, [ax, az] = toWorldOf(ct.c, 0, 0), [bx, bz] = toWorldOf(ct.c, 0, sg); walk.turn = { yaw: Math.atan2(-(bx - ax), -(bz - az)), t: 0.4 }; }   // 面向 4 號位
   // 時機沒抓好（球離額頭前上方那個點太遠）：兩手沒同時碰到＝連擊（球會轉）；球太低、在手上停太久＝持球——比賽中會被吹
-  const pf = clamp((0.5 - q) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1); b.setFault =   /* 舉對幫忙舉球：連擊、持球機率只剩三成 */ Math.random() < pf ? (hy < -0.3 ? 'held' : 'double') : null;
+  const pf = clamp((0.5 - q1) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1); b.setFault =   /* 舉對幫忙舉球：連擊、持球機率只剩三成 */ Math.random() < pf ? (hy < -0.3 ? 'held' : 'double') : null;
   b.setTo = mbq && mbq.id ? mbq.id : null;   /* 快攻給誰：跟著擊球資料送給裁判 */
   vbSendSet(b, tx, tz, ty, T, n, who, cp, q);
-  if (!b.thirdReturn && typeof vbGradePop === 'function') vbSetPop(b, save ? '從標誌桿外側救回來' : mbq ? '快攻' : VB_SET_NAME[n] || '舉球', q, q < q0 * 0.85 ? '離網太遠' : hy < -0.3 ? '太晚' : '離球太遠');   /* 12-17 舉球跳字 */
+  if (!b.thirdReturn && typeof vbGradePop === 'function') vbSetPop(b, save ? '從標誌桿外側救回來' : mbq ? '快攻' : VB_SET_NAME[n] || '舉球', q, poor ? '貼網要跳起來舉' : q < q0 * 0.85 ? '離網太遠' : hy < -0.3 ? '太晚' : '離球太遠');   /* 12-17 舉球跳字 */
   if (VM.on) { const sn = VM.setNo || 1, x = MREC.local.sets[sn] || (MREC.local.sets[sn] = { n: 0, f: 0 }); x.n++; if (b.setFault) x.f++; }   // WEB-010 戰績：這一局舉了幾球、有沒有連擊持球
   tutEv('set', { ...tutorialSet, n: n === 6 ? tutorialSet.n : n }, b);
   VB.setN = mbq ? 2 : n;   // 舉到哪個號位（決定誰打）

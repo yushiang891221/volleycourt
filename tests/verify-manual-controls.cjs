@@ -41,7 +41,7 @@ function fixture() {
   c.tutEv=(type,data)=>events.push({type,data});c.NET.on=false;
   c.walk.x=0;c.walk.z=0;c.walk.yaw=0;c.walk.pitch=.5;c.camera.position.set(0,1.62,0);
   c.coarse=()=>false;c.LOBBY_MODE=false;c.TOUCH={setId:null};c.vbTruePos=b=>b.m.position;c.vbOwnSide=()=>true;c.vmTeamOf=()=>0;c.vmW=(x,z)=>[x,z];c.vm6Front=()=>true;c.NET.peers=new Map();c.VM.team=[['me'],[]];c.VM.ai=new Map();c.thirdTouch=false;c.secondTouch=true;c.vmThird=()=>c.thirdTouch;c.vmSecond=()=>c.secondTouch;c.gameRandom=()=>.99;c.VB_REACH={atk:.5,recv:.95,set:.45};c.VB.setPath=null;c.toastLog=[];c.toast=t=>c.toastLog.push(t);
-  for(const name of ['vbManualSetOn','vbManualSetPhase','vbManualSetJumpers','vbManualSetRoute','vbManualSetOver','vbFacingOverVel','vbManualSetCancel','vbManualSetPrepare','vbManualSetShot','vbManualSetHand','vbManualSetNeed','vbManualSetSpots','vbManualSetAssist','vbManualSetAim','vbManualSetSteep','vbManualSetName','vbManualSetVel','vbManualSetIsRecv','vbManualSetBall','vbManualSetLanding','vbManualSetMove','vbBackLook','vbManualSetRelease','vbManualSetMiss','vbManualSetStep','vbManualSetQuality','vbManualSetHud','vbDoManualSet','vbOverheadTiming','vbOverheadIsAttack','vbOverheadClosest','vbMarkSet','vbPrimaryDown','vbHeldAttack','vbAttack'])vm.runInContext(source(name),c);
+  for(const name of ['vbManualSetOn','vbManualSetPhase','vbManualSetJumpers','vbManualSetRoute','vbManualSetOver','vbFacingOverVel','vbManualSetCancel','vbManualSetPrepare','vbManualSetShot','vbManualSetHand','vbManualSetNeed','vbManualSetSpots','vbManualSetAssist','vbManualSetAim','vbManualSetSteep','vbManualSetName','vbManualSetVel','vbManualSetIsRecv','vbManualSetBall','vbManualSetLanding','vbManualSetMove','vbBackLook','vbManualSetRelease','vbManualSetMiss','vbManualSetStep','vbManualSetQuality','vbManualSetHud','vbSetTight','vbTightUp','vbTightCap','vbTightLean','vbTightHop','vbDoManualSet','vbOverheadTiming','vbOverheadIsAttack','vbOverheadClosest','vbMarkSet','vbPrimaryDown','vbHeldAttack','vbAttack'])vm.runInContext(source(name),c);
   vm.runInContext(constSource('OH_ATK_PERFECT'),c);   // 上手接扣球「超級準」的時間（遊戲裡的定義）
   c.vbManualSetPath=()=>{};
   c.sprayDo=()=>{};   // 噴漆（Z）：這裡只測舉球鍵，不畫噴漆
@@ -183,6 +183,32 @@ console.log('PASS actual contact: front/back, power, single touch and feedback')
   c.vbDoManualSet(b,shot(c,0,0));assert.equal(c.walk.yaw,yaw,'aim direction is restored');
   const p=b.m.position,atNet=p.x/-b.v.x;assert(atNet>0);assert(p.y+b.v.y*atNet-4.9*atNet*atNet>2.43+.105,'third ball clears the net');
   console.log('PASS match first / second / third contact, fault recorded before launch');
+}
+{
+  // 12-24 使用者「單手要用一定要跳，貼網的雙手一定沒辦法舉好」：第二球離網 0.55 m 內站著舉最多四成；跳起來單手舉照平常算，球往網子偏不扣；離網 0.7 m 以外、接球、第三球都不變
+  const go=(lx,air,opt={})=>{const f=fixture(),{c}=f;Object.assign(c.VM,{on:true,phase:'rally',ai:new Map(),team:[['me'],[]]});c.secondTouch=opt.second!==false;c.thirdTouch=!!opt.third;c.MREC={local:{sets:{}}};c.vbCourt=()=>({c:COURT,lx:.4,lz:0});
+    c.walk.x=opt.me??.4;c.walk.z=0;c.walk.yaw=0;c.camera.position.set(c.walk.x,1.62,0);c.walk.air=air?{y:.5,vy:0}:null;c.gameRandom=()=>opt.rnd??.99;const H=c.vbManualSetHand(),b=ballAt(c);b.m.position.set(lx,H.y,H.z);
+    let q=null,fault=null;const launch=c.vbLaunch;c.vbLaunch=(x,...r)=>{q=r[3];fault=x.setFault;return launch(x,...r);};c.vbDoManualSet(b,{...c.vbManualSetShot(false,.4),err:0});return {q,fault,v:b.v};};
+  assert(Math.abs(go(.4,false).q-.4)<1e-9,'貼網站著舉最多四成');assert.equal(go(.4,true).q,1,'跳起來單手舉照平常');
+  assert.equal(go(.12,true,{me:.45}).q,1,'單手：球往網子偏 33 公分不扣');assert(Math.abs(go(.12,true,{me:.45}).v.x)<.3+Math.abs(go(.45,true,{me:.45}).v.x),'單手：不會往網子飄');
+  assert(go(.9,true,{me:.4}).q<.6,'往外偏照扣');
+  assert.equal(go(.75,false,{me:.75}).q,1,'離網 0.75 m 站著舉照舊');const mid=go(.62,false,{me:.62}).q;assert(mid>.4&&mid<1,'中間漸漸變：'+mid);
+  assert.equal(go(.4,false,{rnd:0}).fault,null,'貼網舉不準，但不會多吹連擊');
+  assert(go(.4,false,{second:false}).q>.4,'第一球接球不算');assert(go(.4,false,{second:false,third:true}).q>.4,'第三球送過網不算');
+  // 手機：球會掉在貼網的地方 → 自動跳；離網遠、已經在空中、電腦版都不會
+  const hop=(phone,lx,up,air)=>{const f=fixture(),{c}=f;Object.assign(c.VM,{on:true,phase:'rally',ai:new Map(),team:[['me'],[]]});c.vbSetPhone=()=>phone;c.vbSetTimeRing=()=>{};c.vbManualSetSnap=()=>0;c.vbCourt=()=>({c:COURT,lx:.4,lz:0});
+    c.walk.x=.4;c.camera.position.set(.4,1.62,0);c.walk.air=air?{y:.5,vy:0}:null;c.vbManualSetPrepare(false);const H=c.vbManualSetHand(),b=ballAt(c);b.m.position.set(lx,H.y+up,H.z);b.v.set(0,-1,0);c.vbSetStep();return f.events.filter(e=>e==='attack').length;};
+  assert.equal(hop(true,.35,1.4,false),1,'手機貼網自動跳');assert.equal(hop(true,1.1,1.4,false),0);assert.equal(hop(true,.35,1.4,true),0);assert.equal(hop(false,.35,1.4,false),0);assert.equal(hop(true,.35,5,false),0,'還早先不跳');
+  console.log('PASS 貼網舉球：站著舉不準、跳起來單手舉照平常，手機自動跳');
+}
+{
+  // 12-24 使用者「舉球吊球能不能決定要吊哪裡」：看左邊吊左邊、低頭越多越近、抬頭看球照舊三米線附近，都在界內
+  const {c}=fixture();vm.runInContext(source('vbDumpSpot'),c);const ct={c:COURT,lx:.7,lz:0},p={x:.4,y:3,z:0};c.walk.x=.7;c.walk.z=0;
+  const go=(dir,pitch)=>{c.walk.yaw=Math.PI/2+dir*Math.PI/180;c.walk.pitch=pitch;return c.vbDumpSpot(ct,p);};
+  const far=go(0,0),mid=go(0,-.3),near=go(0,-.8),up=go(0,.6);assert(far.dep>6&&mid.dep<far.dep-1&&near.dep<mid.dep-1&&near.dep>=1.2,'低頭越多越近');assert(Math.abs(up.dep-3)<1e-9,'抬頭照舊三米線附近');assert(Math.abs(far.lz)<1e-6);
+  const l=go(30,-.3).lz,r=go(-30,-.3).lz;assert(Math.abs(l+r)<1e-6&&Math.abs(l)>1.5,'左右照面向：'+l+' '+r);
+  for(const d of [90,-90,180,75])for(const k of [0,-.8,.6]){const q=go(d,k);assert(Math.abs(q.lz)<=3.9&&q.dep<=6.7&&q.dep>=1.2,'界內 '+d);}
+  console.log('PASS 舉球員吊球：看哪裡吊哪裡、落點都在界內');
 }
 {
   // 快攻瞄已經起跳的隊友：電腦、連線真人都算；攔網、站著、後排的不算；加入者用同步來的位置

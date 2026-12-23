@@ -447,6 +447,7 @@ Esc 放開滑鼠；右上角 ⚙ 可查看與調整鍵位 | Esc frees the mouse.
 到位 | On target | ナイス
 普通 | OK | まずまず
 離球太遠 | Too far from ball | ボールが遠い
+貼網要跳起來舉 | Tight to net: jump to set | ネット際はジャンプで
 接起 | Pass | レシーブ
 嗆司球 | Great pass | Aパス
 接噴 | Shanked | はじいた
