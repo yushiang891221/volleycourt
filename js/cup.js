@@ -639,7 +639,7 @@ function myPlaying(c) { const me = c.me; return !!me && (c.bracket?.rounds || []
 const WAIT_OPEN = 30 * 60e3;
 let wait = null, waitInfo = { ready: [], watch: 0 }, waitTick = 0, going = false, waitPoll = 0, waitEnter = 0;
 let talk = [], talkEl = null;   // 12-21 等候室隊內聊天：這場這隊的訊息、聊天框（畫面重畫時搬過去，打到一半的字不會不見）
-function waitSend(on) { if (wait) window.VBPartyBridge?.send?.({ k: 'cup-wait', id: wait.id, on: on ? 1 : 0, role: wait.role }); }
+function waitSend(on) { window.__cupWait = !!(on && wait);   /* 12-23 在等候室：切到背景不算離線（js/lobby.js） */ if (wait) window.VBPartyBridge?.send?.({ k: 'cup-wait', id: wait.id, on: on ? 1 : 0, role: wait.role }); }
 function enterWait(role) {
   if (!cur) return;
   if (wait && wait.id !== cur.id) waitSend(false);

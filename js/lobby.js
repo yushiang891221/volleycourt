@@ -302,7 +302,7 @@ function enter(m){const q=new URLSearchParams({site:'bs-shenjing',room:m.code,mo
 let client=null;
 window.VBPartyBridge = { ready:false, party:null, get online(){ return connected; }, get players(){ return connected ? players : []; }, send(m){ return !!client?.send(m); }, notify };
 const lobbyHello = status => ({name:nickname||'球友',status:status||'大廳中',title:window.PlayOneLobby?.getTitle?.()||''});
-function connectLobby(){if(client)return;startAccountList();client=VBLobby.connect({hello:()=>lobbyHello('大廳中'),onstate:state=>{
+function connectLobby(){if(client)return;startAccountList();client=VBLobby.connect({idle:5*60*1000,busy:()=>window.__mmShown==='匹配中'||!!window.__cupWait,   /* 12-23 切到背景 5 分鐘就離線，配對中、盃賽等候室除外 */ hello:()=>lobbyHello('大廳中'),onstate:state=>{
  connected=state==='online';window.VBPartyBridge.ready=false;
  // socket 在 onstate 返回後送 hello；微任務確保 party-sync 排在 hello 後。
  if(connected)queueMicrotask(()=>{if(client?.send({k:'party-sync'})){window.VBPartyBridge.ready=true;dispatchEvent(new Event('vb-party-ready'));}});$('connection-status').textContent=({online:'已連線',connecting:'連線中…',offline:'連不上 · 自動重試中'})[state];$('connection-dot').dataset.state=state;renderRooms();renderPlayers();
