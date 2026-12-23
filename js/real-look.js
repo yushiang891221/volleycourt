@@ -110,13 +110,14 @@ export const REAL_OPTIONS = {
   sock: ['不穿', '短襪', '中筒襪', '長襪'],
   sockColor: ['#F4F4F4', '#26262B', '#C2264B', '#1F3F8F', '#F07C24'],
   hand: ['右手', '左手'],
+  mark: ['沒有', '痣', '腮紅', '眼影', 'OK 繃', '鼻貼', '比賽臉彩'],   // 臉上小特徵（圖在 js/face-mark.js）；最多 9 種（0～8），不能改順序
 };
 // 眉毛顏色：0＝跟髮色一樣，1 起＝髮色表的第 n−1 個
 REAL_OPTIONS.browColor = [null, ...REAL_OPTIONS.hairColor];
 export const REAL_KNEE_C = ['#26262B', '#26262B', '#F2F2EE'];
 const R_KEYS = ['sex', 'skin', 'face', 'hair', 'hairColor', 'eyeColor', 'knee', 'sock', 'sockColor'];   // r1 的 9 碼
 const R2_KEYS = [...R_KEYS, 'browColor', 'eye', 'brow'];   // r2 多三碼：眉毛顏色、眼型、眉型
-export const REAL_DEFAULT = { sex: 0, skin: 1, face: 0, hair: 0, hairColor: 1, eyeColor: 0, knee: 1, sock: 1, sockColor: 0, browColor: 0, eye: 1, brow: 1, num: 10, top: 1, hand: 0 };   // hand：慣用手 0 右、1 左（扣球、發球用哪隻手）；top：0 無袖、1 短袖、2 長袖、3 短版（跟 avatar-toy.js 的 OPTIONS.top 一樣）
+export const REAL_DEFAULT = { sex: 0, skin: 1, face: 0, hair: 0, hairColor: 1, eyeColor: 0, knee: 1, sock: 1, sockColor: 0, browColor: 0, eye: 1, brow: 1, num: 10, top: 1, hand: 0, mark: 0 };   // hand：慣用手 0 右、1 左（扣球、發球用哪隻手）；top：0 無袖、1 短袖、2 長袖、3 短版（跟 avatar-toy.js 的 OPTIONS.top 一樣）
 // 男生、女生各自的預設樣子（還沒設定過那個性別時用）
 export const REAL_DEFAULTS = [REAL_DEFAULT, { ...REAL_DEFAULT, sex: 1, hair: 0, eye: 4, brow: 4 }];
 export const REAL_CODE_RE = /^(r1[0-9a-z]{9}|r2[0-9a-z]{12})\d{2}(~e[0-9a-z]{4,16})?$/;   // 配件 12-15 起最多 16 碼（多留空位）
@@ -143,18 +144,21 @@ export function normReal(L) {
     const n = L.num | 0; o.num = n >= 0 && n <= 99 ? n : 10;
     if (Number.isInteger(L.top) && L.top >= 0 && L.top < 4) o.top = L.top;
     o.hand = L.hand === 1 ? 1 : 0;
+    if (REAL_OPTIONS.mark[L.mark]) o.mark = L.mark | 0;
   }
   return o;
 }
 const SOCK_STEP = 6;   // 不能改（存在玩家外觀代碼裡）
 const HAND_STEP = 10;   // 慣用手（2026-12-14）跟襪子顏色存在同一個字：襪子顏色＋10×慣用手；右手＝代碼跟以前一模一樣，資料庫和伺服器不用改。不能改
+const MARK_STEP = 4;   // 臉上小特徵（2026-12-23）跟護膝存在同一個字：護膝＋4×特徵；沒有特徵＝代碼跟以前一模一樣，資料庫和伺服器不用改；舊版網頁讀到會當成黑色護膝、沒有特徵。不能改
 // 一律寫成 r2（多眉毛顏色）；資料庫要先執行 supabase/029_brow_color.sql 才收得下
-export function encodeReal(L) { const o = normReal(L); return 'r2' + R2_KEYS.map((k) => (k === 'sock' ? o.sock + SOCK_STEP * ((o.top + 3) % 4) : k === 'sockColor' ? o.sockColor + HAND_STEP * o.hand : o[k]).toString(36)).join('') + String(o.num).padStart(2, '0'); }
+export function encodeReal(L) { const o = normReal(L); return 'r2' + R2_KEYS.map((k) => (k === 'sock' ? o.sock + SOCK_STEP * ((o.top + 3) % 4) : k === 'sockColor' ? o.sockColor + HAND_STEP * o.hand : k === 'knee' ? o.knee + MARK_STEP * o.mark : o[k]).toString(36)).join('') + String(o.num).padStart(2, '0'); }
 export function decodeReal(code) {
   if (typeof code !== 'string' || !REAL_CODE_RE.test(code)) return null;
   const keys = code[1] === '2' ? R2_KEYS : R_KEYS, L = {}; keys.forEach((k, i) => (L[k] = parseInt(code[2 + i], 36))); L.num = +code.slice(2 + keys.length, 4 + keys.length);
   L.top = (Math.floor(L.sock / SOCK_STEP) + 1) % 4; L.sock %= SOCK_STEP;
   L.hand = Math.floor(L.sockColor / HAND_STEP); L.sockColor %= HAND_STEP;
+  L.mark = Math.floor(L.knee / MARK_STEP); L.knee %= MARK_STEP;
   return normReal(L);
 }
 function realRng(seed) { let s = (seed * 2654435761) >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -168,5 +172,5 @@ export function realRenderLook(R, kit = {}) {
   const o = normReal(R);
   return { sx: realSx(o), skin: REAL_OPTIONS.skin[o.skin], hairC: REAL_OPTIONS.hairColor[o.hairColor], browC: REAL_OPTIONS.browColor[o.browColor] || REAL_OPTIONS.hairColor[o.hairColor], eyeC: REAL_OPTIONS.eyeColor[o.eyeColor], vhead: o.face, vhair: o.hair, veye: o.eye, vbrow: o.brow, no: o.num, top: o.top,
     jersey: kit.body || '#F4F4F4', trim: kit.trim || '#1F3F8F', num: kit.num || '#1F3F8F', shorts: kit.shorts || '#1F2A44',
-    knee: o.knee > 0, kneeC: REAL_KNEE_C[o.knee], sock: o.sock, sockC: REAL_OPTIONS.sockColor[o.sockColor], eq: R.eq || {}, hand: o.hand };
+    knee: o.knee > 0, kneeC: REAL_KNEE_C[o.knee], sock: o.sock, sockC: REAL_OPTIONS.sockColor[o.sockColor], eq: R.eq || {}, hand: o.hand, mark: o.mark };
 }

@@ -12,6 +12,7 @@ import { loadMocap, mocapStep, loadAct, actStep, headLook } from './avatar-mocap
 import { buildTail } from './hair-tail.js';
 import { paintShoe } from './shoe-look.js';
 import { hairSwayInit, hairSwayStep, hairWarm } from './hair-sway.js';
+import { faceMark } from './face-mark.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
 import { drapeJersey, flatV, WAIST } from './jersey-drape.js';
@@ -1205,6 +1206,7 @@ async function attachHead(R, L) {
   if (hat) for (const g of groups.values()) { await realBreath(); hairUnderHat(g, gf, hat, Hf.url); }
   await realBreath(); if (R.dead) return;
   hairSwayInit(R, [...groups.values()].map(g => ({ g, box: g.userData.box })), tailS, gf.userData.santa);   // 甩動（12-13）：戴帽子改完形狀之後才算；聖誕帽尾巴也一起甩（12-22）
+  if (L.mark) faceMark(gf, L.mark);   // 臉上小特徵（12-23，js/face-mark.js）
   for (const g of groups.values()) patchLit(g);
   if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300);   // 遊戲只在有變化時重畫：頭比較晚載完，叫它畫一次
 }
