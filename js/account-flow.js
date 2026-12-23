@@ -45,7 +45,9 @@ function loginScreen(message = inAppBrowser() ? '這裡不能登入 Google，請
       <button class="acct-google" data-g>${GOOGLE_ICON}使用 Google 登入</button><div class="acct-err" role="status">${message}</div>
       <small class="acct-legal">登入即表示你同意我們依 <a href="privacy.html" target="_blank" rel="noopener">隱私權政策</a> 處理你的資料。</small>`);
     const btn = el.querySelector('[data-g]'), err = el.querySelector('.acct-err');
+    const test = window.__vbGuestTest; if (test?.on) test.bar(el);   // 測試站的訪客測試：這裡就是終點；按登入＝結束測試，回到這台真正的登入狀態
     btn.onclick = async () => {
+      if (test?.on) { test.end('#lobby'); return; }
       btn.disabled = true; err.textContent = '正在前往 Google…';
       try { const back = new URL(location.href); back.hash = ''; await service.signIn(back.href); }
       catch (e) { btn.disabled = false; err.textContent = (e && e.message) || 'Google 登入未能開始，請重試。'; }

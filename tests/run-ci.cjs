@@ -15,6 +15,8 @@ const LIST = [
   'verify-guest-trial',
   // 體驗場邊打邊教：走位、接、舉、扣各停一次（12-23）
   'verify-guest-teach',
+  // 12-23 手機瀏覽器不用先加到主畫面就能體驗；測試站「用訪客身分測試」；正式站網域帶同樣參數不放行
+  'verify-guest-phone',
   // 第一人稱看不穿身體 verify-fp-clip 不放這裡（使用者 12-17「這部分的檢查讓你直接檢查」：GitHub 沒顯示卡，畫 3D 要 4 分多、整輪從 3 分變 7 分）
   //   → 角色線改到 11-z-fp-body.js、avatar-real.js、動作（act.json）、球衣／配件時，自己在本機跑 node tests/verify-fp-clip.cjs（約 1.5 分鐘）
   // 介面：無畫面 Chrome 開新手教學面板、按鍵說明、窄畫面，量位置和大小（約 3 秒；12-17 改成 Linux 也找得到瀏覽器）

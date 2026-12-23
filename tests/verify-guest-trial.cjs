@@ -58,7 +58,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result?.result?.value; };
     const until = async (what, expression, ms = 30000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { let v; try { v = await ev(expression); } catch (_) { /* 正在換頁 */ } if (v) return v; await sl(200); } throw new Error(`等不到：${what}（現在在 ${await ev('location.href').catch(() => '?')}）${errs.length ? '；網頁錯誤：' + errs.slice(-3).join('｜') : ''}`); };
     const shot = async (n) => { if (!SHOT) return; const r = await send('Page.captureScreenshot', { format: 'png' }); fs.mkdirSync(SHOT, { recursive: true }); fs.writeFileSync(path.join(SHOT, n + '.png'), Buffer.from(r.result.data, 'base64')); };
-    await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
+    await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable'); await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Taipei' });   // 介面語言照瀏覽器選（js/i18n.js）：GitHub 的機器是英文的，固定台灣才會是中文
     if (MOBILE) { await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await send('Emulation.setTouchEmulationEnabled', { enabled: true }); }
     const PWA = MOBILE ? '&pwa=skip' : '';   // 手機要先加到主畫面才進得來：本機檢查跳過那一頁
     // store＝這台裝置原本存的東西（每一段都從乾淨的裝置開始）

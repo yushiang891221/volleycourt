@@ -839,4 +839,10 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "舉球":"Set",
 "扣球拉弓":"Wind up",
 "扣球":"Spike",
-"發球":"Serve"});
+"發球":"Serve",
+"用瀏覽器打開，直接玩一場":"Open in your browser and play a match right away",
+"加到主畫面，登入繼續打":"Add to your home screen, then sign in to keep playing",
+"先體驗一場":"Try a match",
+"在瀏覽器打開後，按":"In your browser, press",
+"「開始遊戲」":"\"Play\"",
+"就能直接玩一場":"to play a match right away"});

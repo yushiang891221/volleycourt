@@ -8,6 +8,7 @@
 
   async function enterLobby(immediate = false) {
     if (stage === 'leaving' || stage === 'lobby' || stage === 'creator') return;
+    if (window.__vbNeedApp) { window.__vbNeedApp(); return; }   // 12-23 手機瀏覽器裡的訪客：要登入了，先請他加到主畫面（js/mobile-gate.js）
     if (!creatorReady) {
       stage = 'creator'; clearTimeout(deadline); cancelAnimationFrame(spinFrame);
       stopSpike?.(); stopSpike = null;
@@ -99,6 +100,7 @@
     if (stage === 'intro') spin(0);
     else if (stage === 'loading' || stage === 'playing') enterLobby(true);
   });
+  window.__vbGuestTest?.bar(intro);   // 測試站、本機才有：用訪客身分測試（js/mobile-gate.js）
   if (location.hash === '#lobby' || /[?&](code|error)=/.test(location.search)) { enterLobby(true); return; }   // 從 Google 登入回來就直接接著走
   // 12-16 開始畫面右下角版本號（版本號在 js/err-report.js 的 APP_VER）
   if (window.PLAYONE_VER && !$('ts-ver')) { const v = document.createElement('div'); v.id = 'ts-ver'; v.textContent = 'v' + window.PLAYONE_VER; v.style.cssText = 'position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));z-index:5;font:600 13px/1 system-ui,sans-serif;letter-spacing:.06em;color:#FFF4DF;background:rgba(16,23,35,.55);padding:4px 8px;border-radius:4px;pointer-events:none'; intro.append(v); }

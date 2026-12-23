@@ -3,6 +3,9 @@
 //      LINE 內建瀏覽器自動改用手機的預設瀏覽器打開；FB／IG 等內建瀏覽器教他用瀏覽器開
 //   2. 從主畫面打開後：直拿手機＝黑畫面「請將手機轉過來」，要橫拿才看得到、按得到東西（包含開始遊戲）
 //   3. 頁面固定大小、不能捲動、不能縮放；大廳（data-fit＝設計寬度）整個等比縮進手機畫面
+//   12-23 使用者「訪客用手機點連結就能直接玩一場」：沒登入、還沒體驗過的手機，在瀏覽器裡也能直接按「開始遊戲」玩體驗場（js/guest-trial.js），
+//      打完或要登入時才請他加到主畫面。iPhone 主畫面 App 的存檔跟 Safari 分開，所以要先加再登入，不然登入過還要再登一次
+//      LINE、IG、FB 這類 App 裡的瀏覽器照舊請他改用 Safari／Chrome：那些 App 鎖直的，轉不成橫的，玩不了
 //   本機測試：網址加 ?pwa=skip（只在 localhost 有效）跳過第 1 關
 (() => {
   // 12-10 錯誤紀錄：iOS 15 進大廳全壞。舊瀏覽器沒有 importmap（Safari 16.4／Chrome 89 才有）＝three.js 和大廳模組全部載不起來 → 直接請他更新，不讓他看到壞掉的大廳
@@ -30,6 +33,7 @@
   if (window.AbortSignal && typeof AbortSignal.timeout !== 'function') AbortSignal.timeout = (ms) => { const c = new AbortController(); setTimeout(() => { try { c.abort(new DOMException('signal timed out', 'TimeoutError')); } catch (e) { c.abort(); } }, ms); return c.signal; };
   // 12-07 省流量：電腦也要註冊（sw.js 把模型、貼圖、音樂存在玩家裝置，關掉網頁再開不用重新下載）
   if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  guestTest();
   if (!matchMedia('(pointer: coarse)').matches) return;
   /* 12-18 使用者「其他所有操作介面的觸覺 feedback」（比賽動作鍵 3db84a5 那種）：大廳、遊戲裡所有按鈕按下去都震一下＋縮一點、變亮、白框。
      安卓 navigator.vibrate；iPhone 沒有 → 點一個藏起來的 iOS 18「開關」（系統會輕震一下，iOS 17 以下沒反應也不會壞）。
@@ -84,6 +88,15 @@
   add('meta', { name: 'theme-color', content: '#111B2B' });
   const vp = document.querySelector('meta[name=viewport]'); if (vp) vp.setAttribute('content', 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
 
+  // ---- 沒登入、還沒體驗過：在瀏覽器裡也放行（比賽頁自己還有一道守門 js/guest-trial.js 的 trialAllowed，這裡只決定要不要蓋教學頁）
+  const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const newbie = (() => { try { return !['vb.trial.done', 'vb.account.owner'].some((k) => localStorage.getItem(k)) && !Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)); } catch (e) { return false; } })();   // 不能存檔的瀏覽器：照舊
+  if (q.get('played') === '1') try { localStorage.setItem('vb.trial.done', '1'); } catch (e) { /* ignore */ }   // iPhone 在 Safari 體驗過才加到主畫面：主畫面那份也記得（assets/played.webmanifest）
+  const guestPage = /\/gym(\.html)?$/.test(location.pathname)
+    ? q.getAll('trial').join() === '1' && [...q.keys()].every((k) => ['site', 'trial', 'openExternalBrowser'].concat(local ? ['debug', 'touchsim', 'real'] : []).includes(k))
+    : location.hash !== '#lobby' && !['party', 'room', 'kicked', 'deleted', 'code', 'error'].some((k) => q.has(k));   // 組隊、房間連結照舊先登入
+  const tryOut = !app && !skip && !inApp && newbie && guestPage;
+
   const css = `
 html.m-touch, html.m-touch body { overflow: hidden !important; overscroll-behavior: none; -webkit-text-size-adjust: 100%; touch-action: manipulation; }
 html.m-touch { --m-sl: env(safe-area-inset-left, 0px); --m-sr: env(safe-area-inset-right, 0px); --m-sb: env(safe-area-inset-bottom, 0px); }
@@ -136,7 +149,7 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   const tallWatch = () => { tallStep(); clearInterval(tallTimer); const t0 = performance.now(); tallTimer = setInterval(() => { tallStep(); if (performance.now() - t0 > 5000) clearInterval(tallTimer); }, 30); };
   if (iph) { tallWatch(); addEventListener('orientationchange', tallWatch); addEventListener('pageshow', tallWatch); addEventListener('resize', tallStep); }
   // 大廳：整個畫面等比縮進手機（設計寬度 fitW，太矮的手機也照高度縮）
-  if (fitW && (app || skip)) {   // 教學頁蓋著時不用縮
+  if (fitW && (app || skip || tryOut)) {   // 教學頁蓋著時不用縮
     de.classList.add('m-fit');
     const FULL = '.vb-settings, #equip-panel, #ach-panel, #profile-panel, #team-hub, #friends-panel, #system-mail, #about-game, #rank-board, #lobby-news, #cup-panel';   // 12-19 比賽（盃賽）也滿版：以前不在清單裡，手機上比螢幕寬、左右壓到動態島
     const probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
@@ -185,23 +198,41 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   const front = (d) => { try { if (d.open) d.close(); d.showModal(); } catch (e) { /* ignore */ } };
   const make = (cls) => { const d = document.createElement('dialog'); d.className = cls; d.addEventListener('cancel', (e) => e.preventDefault()); mine.add(d); de.appendChild(d); return d; };
   const watchDialogs = (again) => new MutationObserver((ms) => { if (ms.some((m) => !mine.has(m.target) && m.target.open)) again(); }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  let gated = false;   // 教學頁蓋上來了（體驗完要登入）：轉向畫面不要再跳，加到主畫面時手機是直的
   const mount = () => {
-    if (app || skip) {   // 從主畫面打開：只管橫直
+    if (app || skip || tryOut) {   // 從主畫面打開、訪客體驗：只管橫直
       de.classList.add('m-app');
       const r = make('m-rotate'); r.setAttribute('role', 'alert');
       r.innerHTML = phoneSvg + '<div>為了更好的體驗，請將手機轉過來</div>';
-      for (const t of ['touchstart', 'touchmove', 'pointerdown', 'click']) r.addEventListener(t, (e) => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+      for (const t of ['touchstart', 'touchmove', 'pointerdown', 'click']) r.addEventListener(t, (e) => { if (!(tryOut && android)) e.preventDefault(); e.stopPropagation(); }, { passive: false });   // 安卓訪客：擋掉的話瀏覽器不算「親手點的」，不准全螢幕
       const portrait = matchMedia('(orientation: portrait)');
-      const sync = () => { if (portrait.matches) { if (!r.open || document.querySelector('dialog[open]:not(.m-rotate)')) front(r); } else if (r.open) r.close(); };
-      portrait.addEventListener('change', sync); addEventListener('resize', sync); sync(); watchDialogs(() => { if (portrait.matches) front(r); });
+      const sync = () => { if (portrait.matches && !gated) { if (!r.open || document.querySelector('dialog[open]:not(.m-rotate)')) front(r); } else if (r.open) r.close(); };
+      portrait.addEventListener('change', sync); addEventListener('resize', sync); sync(); watchDialogs(() => { if (portrait.matches && !gated) front(r); });
       try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* ignore */ }
+      if (tryOut) {
+        window.__vbNeedApp = () => { if (!gated) { gated = true; window.__vbGated = true; if (r.open) r.close(); gate(); } return true; };   // js/intro.js：要登入時叫這個
+        // 安卓瀏覽器橫的只剩 280 左右高：比賽頁點第一下就全螢幕（網址列收掉），順便鎖橫的，手機鎖了直向也轉得過來。iPhone 的 Safari 沒有這個功能，照剩下的高度排
+        if (android && de.requestFullscreen && screen.orientation && screen.orientation.lock) {
+          const full = () => {
+            if (document.fullscreenElement || gated || !(portrait.matches || !fitW)) return;   // 開始畫面橫的不用：按「開始遊戲」馬上換頁，會閃一下
+            de.requestFullscreen({ navigationUI: 'hide' }).then(() => { for (const t of ['pointerup', 'click']) removeEventListener(t, full, true); return screen.orientation.lock('landscape'); }).catch(() => {});   // 沒成功：下一次點再試；成功過就不再要（自己退出全螢幕的人不會一直被拉回去）
+          };
+          for (const t of ['pointerup', 'click']) addEventListener(t, full, true);
+        }
+      }
       return;
     }
-    // 還在瀏覽器裡：整頁換成加入主畫面教學（底下的網頁不載入畫面、不能玩）
+    gate();
+  };
+  // 還在瀏覽器裡：整頁換成加入主畫面教學（底下的網頁不載入畫面、不能玩）
+  const gate = () => {
+    gated = true;
+    const played = get('vb.trial.done') === '1' && !get('vb.account.owner'), canTry = !inApp && newbie && !played;
+    if (ios && played) { const m = document.querySelector('link[rel=manifest]'); if (m) m.setAttribute('href', '/assets/played.webmanifest'); }   // iPhone：主畫面那份存檔是空的，用網址帶過去，免得又體驗一次
     let steps;
     if (inApp) steps = [
       `點右上角的 <strong>⋯</strong>，選<strong>「用外部瀏覽器開啟」</strong>或<strong>「用瀏覽器開啟」</strong>（iPhone 選 Safari，Android 選 Chrome）`,
-      '在瀏覽器打開後，這一頁會教你把 Play One 加到主畫面'];
+      newbie && guestPage ? '在瀏覽器打開後，按<strong>「開始遊戲」</strong>就能直接玩一場' : '在瀏覽器打開後，這一頁會教你把 Play One 加到主畫面'];
     else if (ios) steps = [
       `點 Safari 下方的<strong>分享按鈕 ${shareSvg}</strong>（新版 iOS 要先點網址列旁的 <strong>⋯</strong>，再點<strong>「分享」</strong>）`,
       `往下滑，點<strong>「加入主畫面」${plusSvg}</strong>`,
@@ -213,11 +244,14 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
       '回到手機主畫面，點 <strong>Play One</strong> 圖示開始玩'];
     const g = make('m-gate');
     g.innerHTML = `<div class="m-in"><div class="m-logo"><img src="/assets/img/brand/apple-touch-180.png" alt=""><b>PLAY <i>ONE</i></b></div>
-<h1>先把 Play One 加到主畫面</h1>
+<h1>${inApp && newbie && guestPage ? '用瀏覽器打開，直接玩一場' : played ? '加到主畫面，登入繼續打' : '先把 Play One 加到主畫面'}</h1>
 <button type="button" class="m-btn" id="m-install" hidden>一鍵安裝 Play One</button>${inApp && android ? `<a class="m-btn" id="m-chrome" href="intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end" style="text-align:center;text-decoration:none">用 Chrome 開啟</a>` : ''}
 <ol>${steps.map((s, i) => `<li><span class="n">${i + 1}</span><span>${s}</span></li>`).join('')}</ol>
+${canTry && location.hash === '#lobby' ? '<button type="button" class="m-btn" id="m-try" style="margin-top:18px">先體驗一場</button>' : ''}
 <div class="m-ok" id="m-ok" hidden>安裝好了！回到手機主畫面，點 Play One 圖示開始玩。</div>
 <p class="m-why">${ios && !/Safari/.test(ua.replace(/CriOS|FxiOS|EdgiOS/, 'X')) && !inApp ? '找不到「加入主畫面」：請改用 Safari 打開這個網址。' : '已經加過了？直接到主畫面點 Play One 圖示。'}</p></div>`;
+    { const t = g.querySelector('#m-try'); if (t) t.addEventListener('click', () => { location.href = 'index.html'; }); }   // 沒打完就離開：不算用掉，可以再玩
+    if (window.__vbGuestTest) window.__vbGuestTest.bar(g);
     front(g); watchDialogs(() => front(g));
     de.classList.add('m-gated');
     // Android Chrome：可以直接跳出安裝視窗
@@ -231,5 +265,40 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__vbInstall = e; });
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
   // 教學頁蓋著時，底下的網頁不要偷跑（不播開場音樂、不自動進大廳）：其他程式可以看 window.__vbGated
-  window.__vbGated = !(app || skip);
+  window.__vbGated = !(app || skip || tryOut);
+
+  // ---- 測試站、本機：「用訪客身分測試」（12-23 使用者「登入測試又不是訪客了」）
+  // 這個分頁的 localStorage 換成一份空白的（存在 sessionStorage），網頁就把這台當成全新訪客：沒登入、沒體驗過、設定全是預設。
+  // 真正的登入和存檔完全沒動，結束測試或關掉分頁就回來。正式站的網域不符合，整段不執行
+  function guestTest() {
+    if (!/^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;   // 跟 js/ball-look.js 的 TEST_SITE 同一條
+    const KEY = 'vb.guest.test', ss = window.sessionStorage, real = window.localStorage;
+    let box = null; try { box = JSON.parse(ss.getItem(KEY) || 'null'); } catch (e) { /* 壞掉就當沒開 */ }
+    let on = !!box && typeof box === 'object';
+    if (on) {
+      const thru = (k) => /^vb\.(alive\.|eid$)/.test(k), save = () => ss.setItem(KEY, JSON.stringify(box));   // 閃退紀錄（js/err-report.js）比這裡早開始記，照舊記在真的那份
+      const has = (k) => Object.prototype.hasOwnProperty.call(box, k);
+      const fake = Object.create({
+        getItem: (k) => (k = String(k), thru(k) ? real.getItem(k) : has(k) ? box[k] : null),
+        setItem: (k, v) => { k = String(k); if (thru(k)) real.setItem(k, v); else { box[k] = String(v); save(); } },
+        removeItem: (k) => { k = String(k); if (thru(k)) real.removeItem(k); else if (has(k)) { delete box[k]; save(); } },
+        clear: () => { box = {}; save(); }, key: (i) => Object.keys(box)[i] || null, get length() { return Object.keys(box).length; },
+      });
+      try { Object.defineProperty(window, 'localStorage', { configurable: true, get: () => fake }); } catch (e) { /* 換不掉 */ }
+      if (window.localStorage !== fake) { on = false; ss.removeItem(KEY); }   // 換不掉就不要假裝，免得動到真的存檔
+      else if (window.VBSettings) { let o = {}; try { o = JSON.parse(box['vb.settings'] || '{}'); } catch (e) { /* 用預設 */ } window.VBSettings.update({ ...window.VBSettings.defaults(), ...o }); }   // 比賽頁的設定比這裡早讀，換回新玩家的
+    }
+    const begin = () => { ss.removeItem('vb.afterLogin'); ss.setItem(KEY, '{}'); window.__leavingOk = true; location.href = 'index.html'; };
+    const end = (hash) => { ss.removeItem(KEY); if (hash) { history.replaceState(null, '', 'index.html' + hash); location.reload(); } else location.href = 'index.html'; };
+    const bar = (host) => {
+      if (host.querySelector('.gt-bar')) return;
+      if (!document.getElementById('gt-css')) { const c = document.createElement('style'); c.id = 'gt-css'; c.textContent = '.gt-bar.gt-bar{position:fixed;z-index:9;left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));display:flex;align-items:center;gap:6px;font:700 14px/1 system-ui,sans-serif;color:#FFF4DF}.gt-bar.gt-bar b{padding:0 4px;text-shadow:0 1px 3px #000}#intro .gt-bar button,.acct .gt-bar button,.gt-bar.gt-bar button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;height:40px;padding:0 12px;border-radius:6px;background:#101723E6;border:1px solid #FFF4DF80;color:#FFF4DF;font:700 14px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap}.m-gate .gt-bar.gt-bar{position:static;margin-bottom:16px}'; (document.head || document.documentElement).appendChild(c); }
+      const d = document.createElement('div'); d.className = 'gt-bar';
+      const add = (t, f, k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dataset.gt = k; b.addEventListener('click', (e) => { e.stopPropagation(); f(); }); d.appendChild(b); };
+      if (on) { const t = document.createElement('b'); t.textContent = '訪客測試中'; d.appendChild(t); add('重新測', begin, 'begin'); add('結束測試', () => end(), 'end'); }
+      else add('用訪客身分測試', begin, 'begin');
+      host.prepend(d);
+    };
+    window.__vbGuestTest = { get on() { return on; }, begin, end, bar };
+  }
 })();
