@@ -1,17 +1,22 @@
-// 接球評分（12-23 使用者「照三點改」）：①沒送到舉球區附近最多普通 ②重球蹲低站準腳停也能拿嗆司球 ③撞飛、彈回對面、撞網＝接噴
+// 接球評分（12-23 使用者「有沒有接到位跟球過去到舉球員手上的弧度應該才是主要標準，接下對方強扣之類的才是第二判斷」）
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const src = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-volley-control.js'), 'utf8').replace(/\r/g, '');
-const ctx = { Math, toWorldOf: (c, x, z) => [x, z] }; vm.createContext(ctx);
-const at = src.indexOf('const RECV_NEAR'), fnAt = src.indexOf('function vbRecvGrade(');
-vm.runInContext(src.slice(at, src.indexOf('\n', at)) + '\n' + src.slice(fnAt, src.indexOf('\n}', fnAt) + 2), ctx);
-const ct = { c: {}, lx: 6 }, S = [1.8, -1.2], g = (q, x, z, o) => ctx.vbRecvGrade(q, ct, x, z, o), word = (v) => (v >= 0.88 ? '嗆司球' : v >= 0.6 ? '普通' : '接噴');
-assert.equal(word(g(1, ...S)), '嗆司球', '送到舉球區');
-assert.equal(word(g(1, 10, 0)), '普通', '接得穩但送去別的地方');
-assert.equal(word(g(0.76, ...S, { hv: 0.76 })), '嗆司球', '重球蹲低站準腳停');
-assert.equal(word(g(0.76, ...S)), '普通', '重球沒蹲好');
-assert.equal(word(g(0.76, ...S, { hv: 0.76, cap: 0.84 })), '普通', '手機幫忙跑位的上限還在');
-for (const o of [{ shank: true }, { defl: true }]) assert.equal(word(g(0.76, 7, 4, o)), '接噴', '撞飛／彈回／撞網');
-assert.equal(word(g(0.95, 2.3, -1, { hv: 0.95, defl: true })), '普通', '被推歪一點但還到舉球區');
-assert.equal(word(g(0.5, ...S)), '接噴', '沒接好');
-assert.equal(word(ctx.vbRecvGrade(1, { c: {}, lx: -6 }, -1.8, 1.2)), '嗆司球', '另一邊的場地');
-console.log('PASS 接球評分：舉球區附近、蹲低接重球、撞飛寫接噴');
+const line = (s) => src.slice(src.indexOf(s), src.indexOf('\n', src.indexOf(s))), fn = (s) => { const i = src.indexOf(`function ${s}(`); assert(i >= 0, s); return src.slice(i, src.indexOf('\n}', i) + 2); };
+const ctx = { Math, BALL_R: 0.105, VB: { ts: 1 }, toLocalOf: (c, x, z) => [x, z] }; vm.createContext(ctx);
+vm.runInContext([line('const RECV_GR'), fn('vbPredict'), fn('vbRecvGrade')].join('\n'), ctx);
+// 從 (6, 0) 接起來：t 秒後掉到 (x, z) 的 2.3 m 高；sg＝哪一邊的場地
+const P = { x: 6, y: 1, z: 0 }, word = (v) => (v >= 0.88 ? '嗆司球' : v >= 0.6 ? '普通' : '接噴');
+const grade = (x, z, { t = 1.3, vin = 8, sg = 1, ...o } = {}) => word(ctx.vbRecvGrade({ c: {}, lx: 6 * sg }, { x: P.x * sg, y: P.y, z: 0 }, { x: (x - P.x) / t * sg, y: 1.3 / t + 4.9 * t, z: z / t * sg }, vin, o));
+assert.equal(grade(1.8, -1.2), '嗆司球', '到位、弧度好');
+assert.equal(grade(1.8, -1.2, { sg: -1 }), '嗆司球', '另一邊的場地');
+assert.equal(grade(1.8, -1.2, { vin: 25 }), '嗆司球', '接強扣也一樣看到位');
+assert.equal(grade(4.4, -1.2), '普通', '離舉球區 2.6 m：舉球員要跑');
+assert.equal(grade(4.4, -1.2, { vin: 25 }), '嗆司球', '同一顆球，來球是強扣就放寬');
+assert.equal(grade(1.8, -1.2, { t: 2 }), '普通', '到位但彈太高');
+assert.equal(grade(1.8, -1.2, { cap: 0.84 }), '普通', '手機幫忙跑位的上限還在');
+assert.equal(grade(7, 3.5), '普通', '還在自己場內');
+assert.equal(grade(13, 6), '接噴', '飛出場外追不到');
+assert.equal(grade(-1.5, 0), '接噴', '過網');
+assert.equal(grade(1.8, -1.2, { bad: true }), '接噴', '彈回對面、撞網');
+assert.equal(word(ctx.vbRecvGrade({ c: {}, lx: 6 }, P, { x: -5, y: 3, z: 0 }, 25)), '接噴', '太低，沒人舉得到');
+console.log('PASS 接球評分：到位＋弧度為主，來球強放寬');
