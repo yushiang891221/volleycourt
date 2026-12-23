@@ -779,6 +779,35 @@ function realStepBall(av) {
   }
   return best;
 }
+// 12-24 使用者「球已經很靠網了想要舉的話基本上一定是用單手舉，用靠近網子的那一隻手，正舉跟背舉都可以」：
+//   舉球姿勢時，球再 0.9 秒內會到手邊、而且那時離網 ONE_NET 內 → av._one＝{ sd 哪隻手, w 程度, back 背舉, push 已經推出去 }（js/avatar-real.js oneSetHand 照這個擺）
+//   一次舉球只決定一次（中途不換手）；自己、別人、電腦、重播都在這裡看球算，不多送連線訊息。只動畫面，判定、球路不變
+const ONE_NET = 0.55, ONE_FAST = 9;   // 球心離網幾公尺內算貼網；水平比這個快（重扣、發球）的球照舊兩手
+function realOneSet(av, dt) {
+  const O = av._one || (av._one = { on: false, near: false, seen: false, w: 0, sd: 'r', back: false, push: false }), now = performance.now();
+  if (av._tk !== 'set') { O.on = O.seen = O.near = false; O.t = 0; O.w = Math.max(0, O.w - dt * 5); return; }
+  O.t = (O.t || 0) + dt; O.back = !!av._setBk; O.push = !!av._setPs;
+  if (!O.seen) {   // 球快到手邊（0.3 秒內）才定案：之前隊友可能又碰到球、路線會變
+    av.arms[0].getWorldPosition(RB_S).add(av.arms[1].getWorldPosition(RB_P)).multiplyScalar(0.5); RB_S.y += 0.5;
+    for (const m of LIVE_BALLS) {
+      const U = m.userData; if (!m.parent || !ballShown(m) || U.held) continue; let hit = false, sure = true, tcLock = false;
+      if (U.lock && U.lock.av === av && now - U.lock.t0 < 150) { ST_P.copy(U.lock.C); hit = tcLock = true; }   // 電腦有時碰到球那一格才擺姿勢
+      else {
+        const hv = U.hv; if (!hv || hv.lengthSq() < 1 || Math.hypot(hv.x, hv.z) > ONE_FAST) continue;
+        m.updateWorldMatrix(true, false); ST_F.setFromMatrixPosition(m.matrixWorld); let dc = ST_F.distanceTo(RB_S), tc = -1;
+        for (let t = 0.03; t <= 0.9; t += 0.03) { const x = ST_F.x + hv.x * t, y = ST_F.y + hv.y * t - 4.9 * t * t, z = ST_F.z + hv.z * t, d = Math.hypot(x - RB_S.x, y - RB_S.y, z - RB_S.z); if (d < dc) { dc = d; tc = t; ST_P.set(x, y, z); } }
+        hit = tc > 0 && tc < 0.85 && dc < 1.2; sure = tc < 0.3;
+      }
+      if (!hit || tcLock && O.t > 0.1 && !O.near) continue;   // 已經兩手碰到球了：不要碰完才換單手
+      const ct = courtAt(ST_P.x, ST_P.z, true); if (!ct || Math.abs(ct.lx) > ONE_NET + (O.near ? 0.08 : 0)) { O.near = false; break; }
+      if (O.near && O.w > 0.15) break;   // 手已經舉起來就不換手
+      const nz = (i) => { av.arms[i].getWorldPosition(RB_P); return Math.abs(toLocalOf(ct.c, RB_P.x, RB_P.z)[0]); }, r = nz(0), l = nz(1);   // 兩邊肩膀離網多遠
+      O.sd = Math.abs(r - l) > 0.05 ? (r < l ? 'r' : 'l') : av.left ? 'l' : 'r'; O.near = true; O.seen = sure; break;   // 正對網子（兩邊一樣近）用慣用手
+    }
+  }
+  O.on = O.near && (O.on || av.body.position.y > 0.05);   // 12-24 使用者「單手要用一定要跳」：離地才單手（落地後把這一下做完）；站著照舊兩手
+  O.w = clamp(O.w + (O.on ? 9 : -5) * dt, 0, 1);
+}
 // 12-10 扣球：離揮臂那邊肩膀 1.3 m 內最近的球（只動畫面：手伸到球上）
 function realSpikeBall(av) {
   if (!av.arms) return null; av.arms[av.left ? 1 : 0].getWorldPosition(RB_S);
@@ -835,7 +864,7 @@ function realSync() {
     }
     const dt = Math.min(0.1, (now - (av._rt || now)) / 1000); av._rt = now;
     av._sball = av.real ? (av._srvBall ? av._srvBall.position : av._tk === 'spike' ? realSpikeBall(av) : null) : null;   /* 12-10 發球：拋起來的球（av._srvBall，13-match-6v6.js vmTossBall、自己發球 06-interact.js） */   /* 扣球：揮臂手找球（js/avatar-real.js spikeOnBall） */
-    av._stepB = av.real ? realStepBall(av) : null;
+    av._stepB = av.real ? realStepBall(av) : null; if (av.real && av.arms) realOneSet(av, dt);
     av._bball = (av._tk === 'bump' || (av.real && av.real.bumpW > 0.05) || (av._db && av._dbw > 0.05)) ? realBumpBall(av) : null; av._bballR = BALL_R * BALL_VIS;   /* 墊球：手平台貼到身邊的球（avatar-real.js bumpOnBall） */
     if (av === TP.av) { fpbBefore(av); av._bball = fpbBumpTarget(av, av._bball); }   // 12-17 第一人稱看自己的身體：接球平台先擺到會碰到球的那一點   // 第一人稱畫自己：上一格縮掉的脖子先放回來，動作照原本的身體算
     try { driveReal(av, dt); } catch (e) { if (!av._rerr) { av._rerr = 1; console.warn('[real]', e); } }
@@ -1185,7 +1214,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
     for (const [o, x, y, z] of av._gp || (av._gp = avGroundPts(av))) { GP_V.set(x, y, z); o.localToWorld(GP_V); if (GP_V.y < minY) minY = GP_V.y; }
     if (minY < gy + 0.022) { R.position.y += (gy + 0.022 - minY) / (av.g.scale.y || 1); R.updateMatrixWorld(true); }   // 場地表面比 0 高一點（最多約 2.2 cm）
   }
-  av._tk = P.touch && fa < 0.5 ? P.touch : null; av._reachW = 0; av._drv = performance.now(); LIVE_AVS.add(av);   /* 擊球瞬間鎖定（touchPass）要知道誰在場上、正在做什麼動作 */
+  av._tk = P.touch && fa < 0.5 ? P.touch : null; av._setBk = av._tk === 'set' && (P.head?.[0] || 0) < -0.5; av._setPs = av._tk === 'set' && P.el[0] < 0.6; /* 背舉、推出去（realOneSet 用） */ av._reachW = 0; av._drv = performance.now(); LIVE_AVS.add(av);   /* 擊球瞬間鎖定（touchPass）要知道誰在場上、正在做什麼動作 */
   if (av._tk) avTouch(av, av._tk);
   if (avBodyReach(av, dt) && av._tk) avTouch(av, av._tk, true);   // A2：上身傾過去之後手再對準一次
   avKickApply(av, now);

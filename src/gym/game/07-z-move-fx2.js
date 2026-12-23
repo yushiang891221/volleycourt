@@ -57,7 +57,8 @@ function moveFxHit2(kind, q, p, v, b) {
     M.shk = 0.5 + 0.6 * good;
   } else if (kind === 'set' || kind === 'tip') {
     const col = top ? gold : sand ? '#FFE3A0' : '#CDE8FF', k = kind === 'set' ? 1 : 0.7;
-    for (const s of kind === 'set' ? ['_l', '_r'] : [H ? H.s : '_r']) glow((0.1 + 0.07 * good) * k, s, 'middle_01', 1.5, col, 0.3 + 0.6 * good, 0.22);
+    const one = H && H.key && H.key._one, os = one && one.w > 0.5 ? '_' + one.sd : null;   // 靠網單手舉球：只有舉的那隻手亮
+    for (const s of kind === 'set' ? (os ? [os] : ['_l', '_r']) : [os || (H ? H.s : '_r')]) glow((0.1 + 0.07 * good) * k, s, 'middle_01', 1.5, col, 0.3 + 0.6 * good, 0.22);
     if (kind === 'set' && top) { star(0.24, 0.13, gold); burst(5, 0.13, sp * 0.6, gold, 0.15); }
   } else if (kind === 'block') {
     const c0 = vbNetCourts()[0], r = ((c0 ? c0.rot : 0) * Math.PI) / 180, nx = Math.sin(r), nz = Math.cos(r), S = good, stuff = q >= 0.95, col = stuff ? gold : sand ? '#39B9FF' : '#BFE9FF', n = Math.round(3 + 11 * S * S);

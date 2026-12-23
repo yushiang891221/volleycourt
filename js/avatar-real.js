@@ -1973,6 +1973,7 @@ function driveReal0(av, dt) {
   { const sh = V(0, 0, 0), tgt = setB && w > 0.02 ? setB : tk === 'block' ? null : av._stepB,   /* 攔網不跨（12-11 使用者：像刻意去找球） */ tw = setB && w > 0.02 ? Math.min(1, w * 1.5) : (av._stepW || 0);
     if (tgt && tw > 0.01) {
       const mid = wpos(B.upperarm_l).add(wpos(B.upperarm_r)).multiplyScalar(0.5), arm = wpos(B.upperarm_l).distanceTo(wpos(B.lowerarm_l)) + wpos(B.lowerarm_l).distanceTo(wpos(B.hand_l));
+      if (setB && av._one && av._one.w > 0) mid.lerp(wpos(B['upperarm_' + av._one.sd]), av._one.w);   // 單手舉球：從那隻手的肩膀算，身體不用往網子跨那麼多
       const D = tgt.clone().sub(mid), dl = D.length() - arm - 0.02 * ds, air = Math.max(0, av.body ? av.body.position.y : 0) > 0.05;
       if (dl > 0) { sh.copy(D).setLength(dl); sh.y = Math.max(0, Math.min(air ? 0.3 : 0.15, sh.y)); const hl = Math.hypot(sh.x, sh.z); if (hl > 0.5) { sh.x *= 0.5 / hl; sh.z *= 0.5 / hl; } sh.multiplyScalar(tw); }
     }
@@ -2049,6 +2050,8 @@ function driveReal0(av, dt) {
       setWorldQ(B['hand_' + sd], cur.slerp(want, k));
     }
   }
+  // 4a1. 靠網的球：單手舉（12-24）
+  if (av._one && av._one.w > 0.01) oneSetHand(av, R, dt, ds, setB, w);
   // 4a2. 攔網、扣球的手掌朝前（2026-11-25 使用者：攔網兩手掌朝內對著彼此、揮臂手掌朝左；要朝網子／朝球）
   //   照身體面對的方向（不跟著上身轉）；手臂舉越高越照這個方向，手放下來就照姿勢本身
   { const face = tk === 'block' ? { l: 1, r: 1 } : tk === 'spike' ? (av.left ? { l: 1 } : { r: 1 }) : av._palm ? { l: 1, r: 1 } /* 擊掌：舉手等的時候掌心就朝前 */ : null, fw = R.faceW = (R.faceW || 0) + ((face ? 1 : 0) - (R.faceW || 0)) * Math.min(1, dt * 14);
@@ -2136,6 +2139,33 @@ const BUMP_ARM_R = 0.035;
 // 12-23 使用者「扣球的時候球會穿過輔助瞄準手…要參考實際真正的排球攻擊動作」：真人拉弓時輔助手指著球，揮臂一開始它就先往下收到肋骨前面（帶上身轉過去），碰球時已經不在球的路上。
 //   第一版收太早（球離肩膀 1.25 m 就收，慢球等於早 0.2 秒以上）、手又跑到身體中間（使用者試玩：「太早收了」「輔助手還伸到另一隻手的腰前面」「應該是握拳然後往自己的手肘方向往後收」）
 //   現在跟著揮臂走：手肘開始帶、或球再 0.12 秒到手邊才放（OFF_TUCK：開始收、收好），握拳、手肘往自己身後拉，拳頭停在自己那側肋骨旁；打完收手還留著，落地才放開。只動畫面
+// 12-24 使用者「球已經很靠網了想要舉的話基本上一定是用單手舉，用靠近網子的那一隻手，正舉跟背舉都可以」（哪隻手、什麼時候＝07-net.js realOneSet）
+//   等球：那隻手舉在自己肩膀上方、手肘朝前（不往旁邊張，旁邊就是網子）→ 指尖從球的後下方托住（背舉＝前下方）→ 手臂往舉的方向推直；
+//   另一隻手放下來、彎著擺在肚子前面保持平衡。只動畫面
+const ONE_TILT = 0.8, ONE_BALL = 0.155;   // 手掌往後仰幾弧度；球心離手掌幾公尺（球半徑＋手厚；0.137 實測手指骨頭陷進球面 1 公分）
+function turnHand(R, sd, f, n0, k) {   // 把手轉到「手指朝 f、掌心朝 n0」（k＝轉多少）
+  const Rr = R.T.handRest[sd], n = n0.clone().addScaledVector(f, -n0.dot(f)).normalize(), ha = R.B['hand_' + sd];
+  const mL = new THREE.Matrix4().makeBasis(Rr.fl, Rr.nl, new THREE.Vector3().crossVectors(Rr.fl, Rr.nl)), mT = new THREE.Matrix4().makeBasis(f, n, new THREE.Vector3().crossVectors(f, n));
+  setWorldQ(ha, ha.getWorldQuaternion(new THREE.Quaternion()).slerp(new THREE.Quaternion().setFromRotationMatrix(mT.multiply(mL.transpose())), k));
+}
+function oneSetHand(av, R, dt, ds, ball, w) {
+  const O = av._one, B = R.B, sd = O.sd, od = sd === 'l' ? 'r' : 'l', sx = sd === 'l' ? 1 : -1, k = O.w * O.w * (3 - 2 * O.w); if (!R.T.handRest) return;
+  const UP = V(0, 1, 0), F = V(0, 0, 1).applyQuaternion(av.g.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(), out = wpos(B['upperarm_' + sd]).sub(wpos(B['upperarm_' + od])).setY(0).normalize();
+  if (O.w < 0.2 || R.o1b == null) { R.o1b = O.back ? -1 : 1; R.o1p = O.push ? 1 : 0; }
+  R.o1b += ((O.back ? -1 : 1) - R.o1b) * Math.min(1, dt * 12); R.o1p += ((O.push ? 1 : 0) - R.o1p) * Math.min(1, dt * 20);
+  const bend = (s, tgt, pole, u) => { const up = B['upperarm_' + s], lo = B['lowerarm_' + s], q = [up.quaternion.clone(), lo.quaternion.clone()]; ikArm(B, s, tgt, pole); up.quaternion.slerpQuaternions(q[0], up.quaternion.clone(), u); lo.quaternion.slerpQuaternions(q[1], lo.quaternion.clone(), u); up.updateMatrixWorld(true); };
+  const S = wpos(B['upperarm_' + sd]), arm = S.distanceTo(wpos(B['lowerarm_' + sd])) + wpos(B['lowerarm_' + sd]).distanceTo(wpos(B['hand_' + sd]));
+  const D = F.clone().multiplyScalar(R.o1b), c = Math.cos(ONE_TILT), s = Math.sin(ONE_TILT), f = UP.clone().multiplyScalar(c).addScaledVector(D, -s), n = UP.clone().multiplyScalar(s).addScaledVector(D, c);
+  const T = S.clone().addScaledVector(UP, arm * 0.8).addScaledVector(F, 0.16 * ds).lerp(S.clone().addScaledVector(UP, arm * 0.96).addScaledVector(D, arm * 0.24), R.o1p);   // 等球 → 推直
+  if (ball && w > 0.02) { const near = Math.max(0, Math.min(1, 1 - (ball.distanceTo(S) - arm - 0.15) / 0.3)); T.lerp(ball.clone().addScaledVector(f, -0.085 * ds).addScaledVector(n, -ONE_BALL), w * near * near * (3 - 2 * near)); }
+  bend(sd, T, S.clone().addScaledVector(F, 0.5).addScaledVector(out, 0.08), k);
+  turnHand(R, sd, f, n, k);
+  // 另一隻手：手肘彎著收在身體旁邊、手在肚子前面
+  const So = wpos(B['upperarm_' + od]), { cu } = chestAxes(B, sd);
+  bend(od, So.clone().addScaledVector(cu, -0.3 * ds).addScaledVector(F, 0.24 * ds).addScaledVector(out, -0.06 * ds), So.clone().addScaledVector(F, -0.5).addScaledVector(out, -0.35).addScaledVector(cu, -0.4), k);
+  turnHand(R, od, wpos(B['hand_' + od]).sub(wpos(B['lowerarm_' + od])).normalize(), out.clone().addScaledVector(UP, -0.5), k);
+  const qs = R.T.hands.natural[od]; FINGER_BONES(od).forEach((m, j) => B[m].quaternion.slerp(qs[j], k)); B['hand_' + od].updateMatrixWorld(true); B['hand_' + sd].updateMatrixWorld(true);
+}
 const OFF_TUCK = [0.12, 0.06];
 function offArmTuck(av, R, dt, ds) {
   const bb = av._sball, B = R.B, sd = av.left ? 'l' : 'r', od = av.left ? 'r' : 'l'; if (!B.hand_l || !R.T.handRest) return;
