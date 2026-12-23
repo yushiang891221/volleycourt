@@ -1,0 +1,94 @@
+'use strict';
+// 12-23 玩家「手機版很容易卡鍵」：無畫面瀏覽器用真的觸控按手機按鍵，查手指沒離開就不能中斷、手指離開一定要停
+//   1. 系統把手指追蹤收走（iPhone 常見的 lostpointercapture）：搖桿、接、空中扣都要繼續，放開才收尾
+//   2. 放開的通知整個沒收到：靠觸控事件附的「螢幕上還有哪些手指」收尾，不能一直走、一直伸手
+//   3. 倒地、暫停（重播）時先按住：恢復後接上；推著跑也不能又撲一次；只點一下就放的不接
+//   4. 跳起來舉、還沒離地就被中斷：不能一直舉著手
+// 用法：node tests/verify-touch-hold.cjs   （ROOT=資料夾 可以查別的版本；GPU=1 用顯示卡）
+const { spawn, execFileSync } = require('node:child_process');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
+const root = path.resolve(process.env.ROOT || path.join(__dirname, '..'));
+const exe = (() => {
+  const c = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean).find((p) => fs.existsSync(p));
+  if (c) return c;
+  for (const n of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) try { return execFileSync('which', [n], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (_) { /* 找下一個 */ }
+  return null;
+})();
+if (!exe) { console.error('找不到 Chrome／Edge'); process.exit(1); }
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png' };
+const server = http.createServer((q, r) => {
+  const f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0]))); if (!f.startsWith(root)) { r.writeHead(403); r.end(); return; }
+  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });
+});
+const kill = (p) => { try { process.platform === 'win32' ? execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'ignore' }) : p.kill('SIGKILL'); } catch (_) { /* 已關 */ } };
+const sl = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}/`, prof = fs.mkdtempSync(path.join(os.tmpdir(), 'touch-hold-')); let br = null, ws = null, fails = 0;
+  const ok = (c, m, more) => { if (c) console.log('過：' + m); else { fails++; console.log('FAIL ' + m, more === undefined ? '' : JSON.stringify(more)); } };
+  try {
+    const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--window-size=844,390', '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--mute-audio', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+      ...(process.env.GPU ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])];
+    if (process.platform === 'linux') args.push('--no-sandbox', '--disable-dev-shm-usage');
+    br = spawn(exe, [...args, 'about:blank'], { stdio: 'ignore', windowsHide: true });
+    if (process.platform === 'win32') try { os.setPriority(br.pid, 19); } catch (_) { /* 設不了就算了 */ }
+    let tg = null; for (const t0 = Date.now(); !tg && Date.now() - t0 < 45000;) { await sl(250); try { const port = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(); tg = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); } catch (_) { /* 還沒開好 */ } }
+    if (!tg) throw new Error('無畫面瀏覽器沒開起來');
+    ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+    let id = 0; const pend = new Map(), errs = [];
+    ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { pend.get(d.id)?.(d); pend.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errs.push((d.params.exceptionDetails.exception?.description || '').split('\n')[0]); };
+    const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+    const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result?.result?.value; };
+    const until = async (expression, ms = 6000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { try { if (await ev(expression)) return true; } catch (_) { /* 還在載入 */ } await sl(50); } return false; };
+    await send('Runtime.enable'); await send('Page.enable');
+    await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 1, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    // 比遊戲早掛：記下哪根手指按在哪（拿來收走追蹤）、__eat＝把「放開」吃掉
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__cap = {}; addEventListener('gotpointercapture', (e) => { __cap[e.target.dataset?.act || 'joy'] = [e.pointerId, e.target]; }, true);
+      window.__lose = (k) => { const q = __cap[k]; if (!q || !q[1].hasPointerCapture(q[0])) return false; q[1].releasePointerCapture(q[0]); return true; };
+      for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { if (window.__eat) e.stopImmediatePropagation(); }, true);` });
+    await send('Page.navigate', { url: base + 'gym.html?pwa=skip&site=bs-shenjing&practice=1&dev&debug' });
+    if (!await until(`window.__gym?.walk?.on && document.querySelector('#vpad button') && document.getElementById('game-loading').hidden`, 150000)) throw new Error('練習場沒載好 ' + errs[0]);
+    await until(`(() => { const b = [...document.querySelectorAll('button')].find((x) => x.dataset.action === 'free' || x.textContent.includes('開始自由練習')); if (b) b.click(); return !!b; })()`, 4000);
+    await ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); void 0`); await sl(1500);
+    const F = new Map(), pts = () => [...F].map(([i, q]) => ({ x: q[0], y: q[1], id: i, radiusX: 8, radiusY: 8, force: 1 }));
+    const down = async (i, x, y) => { F.set(i, [x, y]); await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts() }); };
+    const move = async (i, dx, dy = 0) => { const q = [...F.get(i)]; for (let k = 1; k <= 4; k++) { F.set(i, [q[0] + dx * k / 4, q[1] + dy * k / 4]); await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts() }); await sl(20); } };
+    const up = async (i) => { const q = F.get(i); F.delete(i); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: q[0], y: q[1], id: i }] }); };
+    const cancel = async () => { F.clear(); await send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] }); };
+    const B = {}; for (const a of ['spike', 'jump', 'bump', 'set']) B[a] = await ev(`(() => { const r = document.querySelector('#vpad button[data-act="${a}"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    const J = [180, 280], JOY = `Math.hypot(__gym.walk.joy.x, __gym.walk.joy.y)`, RECV = `!!__gym.walk.recv?.hold`, SET = `!!__gym.walk.setAim`;
+    const still = async (x, ms = 500) => !(await until(`!(${x})`, ms));   // 這段時間裡一直成立
+
+    // ---- 1. 追蹤被收走
+    await down(1, ...J); await move(1, 45); await until(`${JOY} > 0.5`); const l1 = await ev(`__lose('joy')`); await move(1, -90);
+    ok(l1 && await until(`__gym.walk.joy.x < -0.5`, 1500), '搖桿：追蹤被收走，手指往左拖還是跟著走'); await up(1); ok(await until(`${JOY} === 0`, 1500), '搖桿：放開就停');
+    await down(2, ...B.bump); await move(2, 24); await until(RECV); const l2 = await ev(`__lose('bump')`); await move(2, 10);
+    ok(l2 && await still(RECV), '接：追蹤被收走，手還伸著'); await up(2); ok(await until(`!${RECV}`, 1500), '接：放開就收手');
+    await down(2, ...B.jump); await sl(40); await up(2); await until(`!!__gym.walk.air`); await ev(`if (__gym.walk.air) { __gym.walk.air.g = 0.5; __gym.walk.air.vy = 0.8; } void 0`);   /* 飄久一點：沒有顯示卡的機器也來得及按 */ await down(2, ...B.spike); await move(2, 16); const l3 = await ev(`__lose('spike')`); await move(2, 8); await up(2);
+    ok(l3 && await until(`!!__gym.walk.swing`, 1000), '空中扣：追蹤被收走，放開還是會揮臂'); await ev(`__gym.walk.air = null; void 0`); await until(`!__gym.walk.air && !__gym.walk.swing`);
+
+    // ---- 2. 放開的通知沒收到
+    await ev('window.__eat = true'); await down(1, ...J); await move(1, 45); await down(2, ...B.bump); await until(`${RECV} && ${JOY} > 0.5`); await up(2);
+    ok(await until(`!${RECV}`, 1500) && await ev(`${JOY} > 0.5`), '接的放開沒收到：手收起來，搖桿那根手指不受影響'); await up(1); ok(await until(`${JOY} === 0`, 1500), '搖桿的放開沒收到：也會停'); await ev('window.__eat = false');
+
+    // ---- 3. 倒地、暫停時先按住
+    const lie = `__gym.walk.dive = null; __gym.walk.air = null; __gym.walk.down = 0.8; void 0`, stood = `!(__gym.walk.down > 0)`;
+    for (const [k, x, n] of [['bump', RECV, '接'], ['set', SET, '舉']]) { await ev(lie); await down(2, ...B[k]); await sl(80); const early = await ev(x); await until(stood); ok(!early && await until(x, 1500), `倒地時按住「${n}」：站起來就接上`); await up(2); await until(`!${x}`, 2500); await sl(300); }
+    await ev(lie); await down(1, ...J); await move(1, 120); await down(2, ...B.bump); await until(stood); ok(await until(RECV, 1500) && !await ev('!!__gym.walk.dive'), '推著跑、倒地時按住「接」：站起來是接，不會又撲一次'); await up(2); await up(1);
+    await ev(lie); await down(2, ...B.bump); await sl(80); await up(2); await until(stood); ok(await still(`!${RECV}`, 500), '倒地時點一下就放：站起來不會自己伸手');
+    const PZ = `Object.defineProperty(__gym.walk, 'paused', { configurable: true, enumerable: true, get: () => true, set() {} }); void 0`, go = `(Object.defineProperty(__gym.walk, 'paused', { configurable: true, enumerable: true, writable: true, value: false }), true)`;   // 鎖住暫停（遊戲看到沒理由的暫停會自己放開）
+    await ev(PZ); await down(1, ...J); await move(1, 45); await down(2, ...B.bump); await sl(80); const p0 = await ev(`[${JOY}, ${RECV}, !!__gym.walk.paused]`); await until(go);
+    ok(p0[0] === 0 && !p0[1] && p0[2] && await until(`${JOY} > 0.5 && ${RECV}`, 1500), '暫停（重播）時先按住搖桿和「接」：恢復後都接上', p0); await up(2); await up(1); ok(await until(`${JOY} === 0 && !${RECV}`, 1500), '接上之後放開：都停');
+    await ev(PZ); await down(1, ...J); await down(2, ...B.bump); await sl(80); await up(2); await up(1); await until(go); ok(await still(`${JOY} === 0 && !${RECV}`, 500), '暫停時按了又放：恢復後不會自己動');
+
+    // ---- 4. 跳起來舉、還沒離地就中斷：拿一顆球、按「舉」自己拋出去，再讓它從頭上飛過
+    if (!await ev('__gym.balls.length')) { await ev('if (!__gym.walk.hold) __gym.grab(); void 0'); await sl(200); await down(2, ...B.set); await sl(60); await up(2); await until('__gym.balls.length > 0', 3000); }
+    await until(`!${SET} && !__gym.walk.air`, 3000);
+    if (await ev(`(() => { const w = __gym.walk, b = __gym.balls[0]; if (!b) return false; b.rest = 0; b.m.position.set(w.x - 3.8, 2.9, w.z); b.v.set(9, 1.5, 0); return true; })()`)) { await down(2, ...B.set); const jp = await until(`!!__gym.walk.jumpPrep || !!__gym.walk.air`, 400); await cancel(); await sl(1200); ok(jp && !await ev(SET), '跳起來舉、還沒離地就中斷：不會一直舉著手', { 有起跳: jp }); }
+    else ok(false, '沒有球可以測跳起來舉');
+    ok(!await ev(`document.querySelectorAll('#vpad button.on').length`), '最後沒有按鍵還亮著'); ok(!errs.length, '沒有網頁錯誤', errs.slice(0, 3));
+  } catch (e) { fails++; console.log('FAIL ' + (e.stack || e)); } finally { try { ws && ws.close(); } catch (_) { /* 已關 */ } if (br) kill(br); server.close(); await sl(400); try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 4, retryDelay: 300 }); } catch (_) { /* 還鎖著 */ } }
+  console.log(fails ? 'FAIL ' + fails : 'PASS verify-touch-hold'); process.exit(fails ? 1 : 0);
+})();
