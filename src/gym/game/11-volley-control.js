@@ -1107,8 +1107,8 @@ function vbGradePop(b, l1, kmh = null, words = ['到位', '普通', '離球太�
 }
 function vbRecvPop(b, vin) { const k = Math.round(vin * 3.6); vbGradePop(b, `接起 <b class="sp-k">${k}</b><small>km/h</small>`, k, ['嗆司球', '普通', '接噴']); }
 function vbSetPop(b, l1, q, why) { vbGradePop(b, l1, null, ['到位', '普通', (b.trQ ?? q) < q - 0.01 ? '同時碰到球' : why]); }   // 光帶的品質比自己舉的還低＝跟隊友同時碰到（vmSimMate）
-// 攔網的字（自己、別人同一套）：擦到指尖、撐起來＝One Touch !
-const VB_BLOCK_WORD = { stuff: 'Monster Block !', out: 'Touch Out', through: '打穿' };
+// 攔網的字（自己、別人同一套）：擦到指尖、撐起來＝One Touch
+const VB_BLOCK_WORD = { stuff: 'Monster Block', out: 'Touch Out', through: '打穿' };
 const VB_SET_NAME = ['', '4 號位', '快攻', '2 號位', '後排 6 號位', '後排 1 號位', '3 號位', '後排 5 號位'];
 function vbHitAttack(b, d, tip, chg = null) {
   const pb = b.m.position.clone(), H = vbHand(), dy = pb.y - H.y, air = !!walk.air, ct = vbCourt(), p = pb.clone();   // 從球現在的位置打出去（不再把球移到手上）   // 球貼在手掌前面出去
@@ -2239,8 +2239,8 @@ function vbBlockTest(b, h) {
   vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); if (kind === 'stuff') vbHitStop(b, 1);   /* 12-11 擊中停頓：自己攔死才停 */ vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind], true);
   toast({ stuff: '攔網成功！🧱', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
   b.spike = null; vbMine(b); b.blkT = performance.now();
-  /* 12-17 使用者：攔死「Monster Block !」、第二行擋下的球速；12-23：碰到＝One Touch !、打手出界＝Touch Out、被打穿＝打穿（後兩種沒擋下來，只寫球速） */
-  if (kind !== 'pan' && typeof vbPop === 'function') { const w = VB_BLOCK_WORD[word === '碰手了！' ? 'touch' : kind]; vbPop(w || 'One Touch !', `${!w || kind === 'stuff' ? '擋下 ' : ''}<b class="sp-k">${vinK}</b><small>km/h</small>`, p.clone(), vinK); }
+  /* 12-17 使用者：攔死「Monster Block !」、第二行擋下的球速；12-23：碰到＝One Touch !、打手出界＝Touch Out、被打穿＝打穿（後兩種沒擋下來，只寫球速）；使用者「不要驚嘆號」 */
+  if (kind !== 'pan' && typeof vbPop === 'function') { const w = VB_BLOCK_WORD[word === '碰手了！' ? 'touch' : kind]; vbPop(w || 'One Touch', `${!w || kind === 'stuff' ? '擋下 ' : ''}<b class="sp-k">${vinK}</b><small>km/h</small>`, p.clone(), vinK); }
   if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
   vmOnTouch(b, vmMe(), 'block');
   recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'block' });

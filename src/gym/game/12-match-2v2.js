@@ -467,7 +467,7 @@ function vbBlockFx(pos, type, mine = false) {
   const r1 = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 36), M(0.95)), r2 = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.14, 36), M(0.8)), flash = new THREE.Mesh(new THREE.CircleGeometry(0.22, 24), M(0.9));
   for (const m of [r1, r2, flash]) { m.renderOrder = 22; g.add(m); }
   scene.add(g);
-  if (!mine && typeof vbPop === 'function') vbPop(VB_BLOCK_WORD[type] || 'One Touch !', '', pos.clone());
+  if (!mine && typeof vbPop === 'function') vbPop(VB_BLOCK_WORD[type] || 'One Touch', '', pos.clone());
   vbBurst(pos, col, n, type === 'stuff' ? 3.6 : 2.4); if (type === 'stuff' || type === 'out') vbBurst(pos, '#FFFFFF', 10, 1.6);
   if (type === 'stuff' && pos.distanceTo(camera.position) < 10) vbShake(0.32, 0.11);
   const t0 = performance.now();
@@ -516,7 +516,7 @@ function vbWallFx() {
     const wallGeo = new THREE.PlaneGeometry(cw / PX, H); wallGeo.translate(0, H / 2, 0);   // 從網子上緣往上長
     const wall = new THREE.Mesh(wallGeo, new THREE.MeshBasicMaterial({ map: tx, color: col, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
     wall.renderOrder = 19; g.add(wall);   /* 12-17 使用者：上面白色那條不要了（白亮邊、往上掃的光都拿掉） */
-    const sp = vbPopSprite(L.length >= 3 ? '三摳！' : '雙摳！', 1.05); sp.position.y = H + 0.4; g.add(sp); scene.add(g);   /* 12-17 使用者：字跟跳字一樣、沒有底框；「三摳！ 雙摳！」 */
+    const sp = vbPopSprite(L.length >= 3 ? '三摳' : '雙摳', 1.05); sp.position.y = H + 0.4; g.add(sp); scene.add(g);   /* 12-17 使用者：字跟跳字一樣、沒有底框；「三摳！ 雙摳！」；12-23「不要驚嘆號」 */
     const t0 = performance.now(), base = sp.scale.clone();
     (function anim() {
       const k = (performance.now() - t0) / 1100; if (k >= 1 || !g.parent) { vmFxDrop(g); return; }
