@@ -11,8 +11,9 @@ execFileSync(process.execPath, [path.join(root, 'tools', 'build-headless.cjs'), 
   for (const six of [true, false]) {
     const a = runAiMatch({ six, seconds: 180, seed: 4242, every: 30 }), b = runAiMatch({ six, seconds: 180, seed: 4242, every: 30 });
     assert.equal(JSON.stringify(a.log), JSON.stringify(b.log), '同一個種子要算出一樣的比賽');
-    const pts = a.sc.split(':').reduce((x, y) => x + +y, 0) + ((a.sets || [0, 0])[0] + (a.sets || [0, 0])[1]) * 25;
-    assert(pts >= 3, `3 分鐘要打出幾分（現在 ${a.sc}）`);   // 2026-11-19 舉球弧線拉高、回合變長：8 個種子平均從 10 分降到 8.5 分，種子 4242 剛好 4 分，門檻 5→3（只確認真的有得分）
+    // 2026-12-24：一局 3 分鐘平均只有 4 分左右、高低差很多（12 種開局 1～7 分），只看一局會剛好卡在門檻 → 三種開局加起來看（只確認真的有得分）
+    const count = (r) => r.sc.split(':').reduce((x, y) => x + +y, 0) + ((r.sets || [0, 0])[0] + (r.sets || [0, 0])[1]) * 25, more = [1, 2].map((seed) => runAiMatch({ six, seconds: 180, seed, every: 30 })), pts = [a, ...more].reduce((x, r) => x + count(r), 0);
+    assert(pts >= 7, `三場 3 分鐘加起來要打出幾分（現在 ${[a, ...more].map((r) => r.sc).join('、')}）`);
     assert(new Set(a.log.map(l => l.split('|')[1])).size >= 3, '要經過發球、對打、死球');
     console.log(`PASS ${six ? '6 對 6' : '2 對 2'} 全 AI 3 分鐘：比分 ${a.sc}、同種子兩次完全一樣`);
   }

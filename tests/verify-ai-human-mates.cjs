@@ -5,11 +5,13 @@
 //   3 電腦隊友不要撞到真人
 //   4 前排真人沒在網前 → 電腦要去攔網（4 對 4 以前 8% 的扣球沒人攔）
 //   5 舉球傳不好、改舉高球到兩邊時，攻擊手要是那一邊的人（以前球去 4 號位、名字還掛在攔中）
+//   6 真人大砲輪到後排、守後中 → 電腦舉給他要舉到後中（12-24 使用者「你要看真人玩家負責的是甚麼位置」；以前照輪轉位置舉到左邊，那裡沒人）
 //   用伺服器的比賽核心跑，真人是假的：站著不動，或只跑去球那邊不碰球
 const assert = require('node:assert/strict'), path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url');
 const root = path.resolve(__dirname, '..'), D = path.join(root, 'server/match/'), DT = 1 / 60, H = 'hum';
 (async () => {
   const { createGameCore } = await import(pathToFileURL(D + 'game-core.mjs').href), venue = fs.readFileSync(D + 'venue-bs-shenjing.json', 'utf8'); require(path.join(root, 'js/court-formations.js'));
+  const OH = [1, 4];   // 6 對 6 開局第 2、5 個位置是大砲
   function play(n, seed, k, runs) {
     let clock = 1e5, end = null, ph = '', last = '', x = 0, z = 0, steal = null, chase = ''; const R = { sec: 0, lost: 0, none: 0, spikes: 0, open: 0, bump: 0, chase: 0, stolen: 0 }, seen = new Map();
     const g = createGameCore({ env: { performance: { now: () => clock } }, hlOnPoint: (w, why) => { end = { w, why: String(why) }; } }), V = g.VM, seats = [Array(n).fill(null), Array(n).fill(null)]; seats[0][k] = H;
@@ -34,6 +36,21 @@ const root = path.resolve(__dirname, '..'), D = path.join(root, 'server/match/')
     }
     return R;
   }
+  // 真人大砲在後排、守後中：電腦舉給他的球要落在他負責的那一塊（左右 1.8 m 內），不是照輪轉位置舉到左邊
+  function pipe(seed, k) {
+    let clock = 1e5, ph = '', last = ''; const R = { sets: 0, back: 0, off: 0 };
+    const g = createGameCore({ env: { performance: { now: () => clock } } }), V = g.VM, seats = [Array(6).fill(null), Array(6).fill(null)]; seats[0][k] = H;
+    g.setState(JSON.parse(venue)); g.walk.x = 40; g.walk.z = 40; g.GAME_RNG.s = seed; g.NET.peers.set(H, { x: 0, z: 0, y: 0, ball: null, pose: 0 }); const me = g.NET.peers.get(H);
+    g.vmApplyRoomRules({ lv: 3, to: 15, bestOf: 1, tactics: 'roles' }); g.vm6Start(g.state.items.find((i) => i.type === 'vb'), -1, {}, seats);
+    for (let i = 0; i < 60 * 600 && V.phase !== 'over'; i++) {
+      clock += 1000 / 60; const sd = g.vmSide(0), at = V.rot[0].indexOf(H), front = at >= 1 && at <= 3;
+      if (V.phase === 'serve') { if (ph !== 'serve') { V.whT = clock; V.serveAt = V.t + .5; } if (V.srvTeam === 0) V.srvDl = clock - 5000; } if (V.next) V.next.at = Math.min(V.next.at, V.t + .3); ph = V.phase;
+      [me.x, me.z] = g.vmW(sd * (front ? 3 : 7.6), sd * (front ? 3 : 0)); g.step(DT);
+      const key = [V.srvSeq, V.touch.team, V.touch.n, V.touch.last].join('|'), b = V.ball; if (key === last) continue; last = key;
+      if (b && V.phase === 'rally' && V.touch.team === 0 && V.touch.n === 2 && !front && V.ai.has(V.touch.last)) { R.sets++; if (V.poss[0]?.attacker === H) { R.back++; const p = b.m.position, v = b.v, t = (v.y + Math.sqrt(Math.max(0, v.y ** 2 + 19.6 * (p.y - 2.8)))) / 9.8, [, z] = g.vmL(p.x + v.x * t, p.z + v.z * t); if (Math.abs(z) > 1.8) R.off++; } }
+    }
+    return R;
+  }
   const sum = (rs) => rs.reduce((a, r) => { for (const k in r) a[k] = (a[k] || 0) + r[k]; return a; }, {}), many = (n, ks, runs) => sum(ks.map((k, i) => play(n, 311 + i * 7919, k, runs)));
   const show = (r) => process.env.SHOW && console.log(JSON.stringify(r)); const S = { 2: many(2, [0, 1, 0]), 4: many(4, [0, 1, 2, 3]), 6: many(6, [0, 2, 4, 5]) };
   for (const n of [2, 4, 6]) { const r = S[n]; console.log(`${n} 對 ${n} 真人站著不動：掉 ${r.lost} 球，算給真人又沒人補 ${r.none}；對面扣球 ${r.spikes} 次沒人攔 ${r.open}；被電腦隊友撞 ${(r.bump / r.sec * 60).toFixed(1)} 次／分鐘`); }
@@ -43,5 +60,7 @@ const root = path.resolve(__dirname, '..'), D = path.join(root, 'server/match/')
     assert(r.bump / r.sec * 60 < 4, `${n} 對 ${n}：電腦隊友撞真人 ${(r.bump / r.sec * 60).toFixed(1)} 次／分鐘`); }
   { const r = sum([S[4], S[6]]); assert(r.spikes >= 80 && r.open / r.spikes < 0.05, `真人沒在網前時沒人攔 ${r.open}/${r.spikes}`); }
   { const r = sum([many(2, [0, 1, 0], true), many(4, [0, 2, 3], true)]); assert(r.chase >= 12, `真人跑去接太少 ${r.chase}`); assert(r.stolen / r.chase <= 0.2, `真人正在跑去接，電腦搶走 ${r.stolen}/${r.chase}`); console.log(`真人正在跑去接：${r.chase} 球，被電腦搶 ${r.stolen}`); }
+  { const B = sum([0, 1].flatMap((k) => [311, 977, 1801, 4099, 6007].map((q) => pipe(q + k, OH[k])))); console.log(`真人大砲在後排、守後中：電腦舉球 ${B.sets} 次，舉給他 ${B.back}，舉到別的位置 ${B.off}`);
+    assert(B.back >= 10, `舉給後排真人太少 ${B.back}/${B.sets}`); assert(B.off / B.back < 0.05, `真人守後中，電腦卻舉到別的地方 ${B.off}/${B.back}`); }
   console.log('PASS 電腦隊友跟真人配合');
 })().catch((e) => { console.error(e); process.exit(1); });
