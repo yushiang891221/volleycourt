@@ -1020,7 +1020,10 @@ function vbAimMake() {
 }
 // 拿著球在發球區：鏡頭自己轉到看得到落點圈的高度（圈在畫面中間偏上、手上的球上面——以前圈在正中間，剛好被球頂擋住），自己轉視角 0.7 秒內不搶
 function vbServeView(a) {
-  if (!a || !walk.hold || walk.air || performance.now() - (walk.lookT || 0) < 700) return;
+  // 12-23 使用者「選發球位置後拋球的時候會把視角壓低，拋出去又抬頭看，影響流暢度」：蓄力拋球中不轉；這顆球拿到之後自己動過視角也不再轉回去
+  if (!a || !walk.hold || walk.air || walk.tossChg) return;
+  if (VB.svBall !== walk.hold) { VB.svBall = walk.hold; VB.svAt = performance.now(); }
+  if ((walk.lookT || 0) > VB.svAt || performance.now() - (walk.lookT || 0) < 700) return;
   const d = Math.hypot(a.tx - camera.position.x, a.tz - camera.position.z), want = -Math.atan2(camera.position.y, d) - 0.12;
   walk.pitch += (want - walk.pitch) * 0.12;
 }
@@ -1221,7 +1224,8 @@ function updateJumpServe(dt) {
     if (!s.free && !s.jumped && t >= JS_UP) { s.jumped = true; walk.air = { y: 0, vy: s.vy, vx: s.fwd.x * 0.55, vz: s.fwd.z * 0.55, block: false, serve: true, t: 0 }; staPay('jserve'); if (walk.chargeArm) { const k2 = walk.chargeArm; walk.chargeArm = null; vbChargeStart(k2); } }
     // 視角（2026-12-02 使用者）：球拋起來就抬頭看球；跳到快到擊球點（剩 0.32 秒）時視線拉回前方。落點在開始時已算好（s.aim），轉視角不影響
     { const left = s.tA - t, back = s.free ? walk.air && s.v0.y - 9.8 * tf < 0 && b.position.y - vbHand(true).y < 1.0 : left < 0.32;
-      const look = back ? 0.12 : Math.max(0.1, Math.min(1.05, Math.atan2(b.position.y - camera.position.y, Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z))));
+      const up = tf < 0 || s.v0.y > 9.8 * tf;   // 12-23 球在手上、還在往上飛：只往上抬，不先低頭看手上的球
+      const look = back ? 0.12 : Math.max(up ? walk.pitch : 0.1, 0.1, Math.min(1.05, Math.atan2(b.position.y - camera.position.y, Math.hypot(b.position.x - camera.position.x, b.position.z - camera.position.z))));
       walk.pitch += (look - walk.pitch) * (1 - Math.exp(-dt * (back ? 9 : tf < 0 ? 3 : 6))); }
     // 第一人稱的手（2026-12-06 使用者）：拋球 → 手放下助跑 → 起跳前兩手往後擺 → 起跳往上甩 → 空中拉弓；蓄力、揮臂中不改
     if (s.free) { if (!walk.charge && !walk.swing && !walk.air && !walk.jumpPrep) { if (t < JS_REL + 0.3) pose = s.spin ? 'toss' : 'toss2'; else { pose = 'hold'; hands.visible = false; } } }   // 拋完手放下，自己跑；起跳後擺臂、拉弓照平常
