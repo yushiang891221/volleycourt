@@ -5,7 +5,7 @@
 // ---- 體力（比賽、陪練、球拍對戰時才算）：每個動作都會耗一點，越用力耗越多，要想清楚什麼時候衝、什麼時候跳
 //   每個動作耗幾 %、回多快都在 STA_DEF（可以在比賽選單改）；6 對 6 做自己專長的動作少耗
 //   累了效果變差（30% 以下跳得比較矮、扣得比較慢，最低八成），但接、舉、吊、站著打永遠做得到；衝刺用光要回到 25% 才能再衝。導覽時不用體力
-const STA = { v: 1, lock: false, useT: 0, warnT: 0 };
+const STA = { v: 1, lock: false, useT: 0, warnT: 0, g: 1, last: 1, n: 0 };   // g＝條上留白那段（慢慢追上 v）、last＝上一格、n＝彈一下的次數
 // 跳躍：空中往下掉得比真實慢一點（滯空久，攔中可以先跳起來等舉球）；玩家、連線的人、AI 都一樣
 const JUMP_G = 8.4;
 const AV_SCALE = 1.2, AV_JUMP_K = 1.12, AV_JUMP_BLOCK = 1.36;   /* 畫面上的跳躍高度倍數（判定不變）。2026-11-19 使用者：以 1.6（當時正式站）為 100%，攻擊 70%＝1.12、攔網 85%＝1.36 */
@@ -45,6 +45,7 @@ function staSprint(want, dt) {
 /* 12-19 使用者「練習模式體力全部無限」：練習網址（自由練習、挑戰、練習對電腦）每格補滿、體力條收起來；
    只有教學課程進行中照舊扣（「移動與視角」有一步要把體力跑光）；staGame 不動（手機省電判斷有用到） */
 function staFree() { return vmIsPractice() && !(window.VBTutorial?.active && !(typeof TUT_COACH === 'object' && TUT_COACH.drill)); }
+const staKind = (v) => v < 0.3 ? 'low' : v <= 0.5 ? 'mid' : '';   // 自己的條和隊友腳下的圈用同一組分界：一半以下黃、三成以下紅（三成以下力道開始變弱，見 staEff）
 function staTick(dt) {
   const on = staGame() && !RP.on && !staFree(), el = $('sta');
   if (!on) { STA.v = 1; STA.lock = false; if (el && !el.hidden) el.hidden = true; return; }
@@ -56,7 +57,10 @@ function staTick(dt) {
   if (STA.lock && STA.v >= 0.25) STA.lock = false;
   if (!el) return;
   const staminaLabel=el.querySelector('b');if(staminaLabel){const st='體力 '+Math.round(STA.v*100)+'%';if(staminaLabel.textContent!==uiT(st))staminaLabel.textContent=st;}   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
-  el.hidden = false; el.style.setProperty('--v', STA.v.toFixed(3)); const k = STA.lock ? 'lock' : STA.v < 0.3 ? 'low' : ''; if (el.dataset.k !== k) el.dataset.k = k;
+  el.hidden = false; if (STA.last - STA.v > 0.015) el.dataset.n = STA.n = STA.n === 1 ? 2 : 1;   // 跳、扣、撲一次扣一段：條彈一下（衝刺是慢慢扣，不彈）
+  STA.last = STA.v; STA.g = STA.g < STA.v ? STA.v : STA.g + (STA.v - STA.g) * Math.min(1, dt * (performance.now() - STA.useT < 250 ? 1.2 : 6)); if (STA.g - STA.v < 0.004) STA.g = STA.v;
+  const v = STA.v.toFixed(3), g = STA.g.toFixed(3), k = STA.lock ? 'lock' : staKind(STA.v);
+  if (el._v !== v) el.style.setProperty('--v', el._v = v); if (el._g !== g) el.style.setProperty('--g', el._g = g); if (el.dataset.k !== k) el.dataset.k = k;
 }
 const VB = { assist: true, assistM: 5, rcv: null, target: null, setSpot: null, npc: null, ringLand: null, ringSet: null, ts: 0.7 };   /* 12-16 晚使用者「固定都70%就好」：80→70 */   // 12-16 使用者「統一80%的速度…一律是看幾km/h」：全部模式（練習、房間、天梯、道具）同一個球速，不再讓人選；時速一律寫比賽世界的速度（v×3.6）
 // 球速（球的時間倍率）：很慢 0.55、慢 0.7（預設）、正常 1；預測出來的時間都換算成真實時間，提示、輔助、AI 才會對得上

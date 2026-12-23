@@ -168,9 +168,10 @@ km/h 最快扣球 | km/h top spike | km/h 最速スパイク
 擊球 | Hit | 打球
 接起 {n} km/h 強扣 | Passed a {0} km/h spike | {0} km/hの強打をレシーブ
 撲救救起來 | Diving save | フライングで救球
+攔到 {n} km/h 重扣 | Touched a {0} km/h spike at the net | {0} km/hの強打をワンタッチ
+扣球 {n} km/h | {0} km/h spike | {0} km/hのスパイク
 🎬 第 {}／{} 球 | Rally {0}/{1} | {0}／{1}本目
 Esc 取消 | Esc to cancel | Escで中止
-任意鍵跳過 | Any key to skip | 何かキーでスキップ
 點一下跳過 | Tap to skip | タップでスキップ
 🎬 下載我的得分精華（{} 球） | Download my highlights ({0}) | 自分の得点ハイライトを保存（{0}本）
 已取消，精華還在，可以再按一次下載 | Cancelled. You can download it again any time | 中止しました。もう一度保存できます
@@ -353,7 +354,28 @@ Esc 取消 | Esc to cancel | Escで中止
 找不到球場，請重新整理 | No court found. Please refresh | コートが見つかりません。更新してください
 ## 練習選單、挑戰模式
 自由練習 | Free practice | 自由練習
-自己發球、陪練舉球、對碰 | Serve, get set by a partner, or pepper | サーブ、トス役つき、対人パス
+攻擊球路、接發球、發球 | Attacks, serve receive, serving | スパイク、サーブレシーブ、サーブ
+自己玩 | Free play | 自由に遊ぶ
+攻擊球路 | Attack sets | スパイク練習
+接發球 | Serve receive | サーブレシーブ
+飄球 | Float | フローター
+跳飄 | Jump float | ジャンプフローター
+每球間隔 | Interval | 間隔
+電腦舉球 | Set type | トスの種類
+對面發球 | Serve type | サーブの種類
+發到 | Target | ねらう場所
+不指定 | Anywhere | 指定なし
+開始練習 | Start | 練習開始
+換練習 | Change drill | 練習を変える
+左前高球 | Left, high | レフト オープン
+左前平球 | Left, fast | レフト 平行
+中間快攻 | Middle quick | クイック
+右前高球 | Right, high | ライト オープン
+右前平球 | Right, fast | ライト 平行
+後排右側 | Back right | バックライト
+後排左側 | Back left | バックレフト
+沒過網 | Didn't clear the net | ネットを越えず
+落在 {n} 號位 | Landed in zone {0} | ゾーン{0}に落下
 六段基本操作 | Six basic lessons | 基本操作 全6回
 挑戰模式 | Challenge | チャレンジ
 一分鐘挑戰・排行榜 | One minute · Leaderboard | 1分チャレンジ・ランキング

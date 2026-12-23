@@ -442,9 +442,20 @@ function vmRenderAi(dt) {
   vmStaRings();
   vmHud();
 }
-// 隊友腳下的體力圓環：圈越滿體力越多；綠＝夠、黃＝一半以下、紅＝快沒了（只看得到自己隊的）
-const STA_RING = new Map(), staArcGeo = new Map();
-function staArc(n) { if (!staArcGeo.has(n)) staArcGeo.set(n, new THREE.RingGeometry(0.46, 0.64, 48, 1, Math.PI / 2, -(Math.PI * 2 * n) / 40)); return staArcGeo.get(n); }
+// 隊友腳下的體力圓環：剩幾格＝還有多少體力；青綠＝夠、黃＝一半以下、紅＝快沒了（只看得到自己隊的）
+//   2026-12-23 使用者「體力圈改好看、更能讓玩家注意到體力，參考發球跟扣球的那個」：米白框＋墨黑底＋十格，顏色跟體力條同一組；快沒了會一脹一縮
+const STA_RING = new Map(), staArcGeo = new Map(), STA_COL = { '': '#1E9489', mid: '#FFB81C', low: '#E5483C' };
+function staArc(n) {   // 40 小段排成 10 格，格跟格中間留縫
+  if (!staArcGeo.has(n)) {
+    const pos = [], idx = []; for (let k = 0; k < n; k++) {
+      const a = Math.PI / 2 - k * Math.PI / 20, b = a - Math.PI / 20 * (k % 4 === 3 ? 0.55 : 1), o = pos.length / 3;
+      for (const t of [a, (a + b) / 2, b]) for (const r of [0.46, 0.645]) pos.push(Math.cos(t) * r, Math.sin(t) * r, 0);
+      idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3, o + 2, o + 4, o + 3, o + 3, o + 4, o + 5);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); staArcGeo.set(n, g);
+  }
+  return staArcGeo.get(n);
+}
 function vmStaRings() {
   const my = VM.on && !RP.on ? vmTeamOf(vmMe()) : -1, seen = new Set();
   if (my >= 0 && VBSettings.values.rings) for (const id of VM.team[my]) {
@@ -454,12 +465,13 @@ function vmStaRings() {
     let r = STA_RING.get(id);
     if (!r) {
       r = new THREE.Group(); const M = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: true /* 12-17 使用者「隊友的體力圈把我人物遮住了」：以前手機不比深度（12-02 為了畫在地板上面），會蓋在前面的人身上 → 手機也比深度，靠抬高 7 cm＋深度往前推不被地板蓋掉 */, side: THREE.DoubleSide, forceSinglePass: true /* 跟其他地上的圈共用已經準備好的畫法，開賽不用再等 */, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });   // 深度往前推：遠處也不會跟地板打架
-      const bg = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.64, 48), M('#1B2638', 0.55)), fg = new THREE.Mesh(staArc(40), M('#30A46C', 0.95));
-      bg.rotation.x = fg.rotation.x = -Math.PI / 2; fg.position.y = 0.003; bg.renderOrder = 20; fg.renderOrder = 21; r.add(bg, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
+      const bd = new THREE.Mesh(new THREE.RingGeometry(0.69, 0.73, 48), M('#FFF4DF', 0.95)), bg = new THREE.Mesh(new THREE.RingGeometry(0.415, 0.69, 48), M('#101723', 0.82)), fg = new THREE.Mesh(staArc(40), M(STA_COL[''], 1));
+      bd.rotation.x = bg.rotation.x = fg.rotation.x = -Math.PI / 2; fg.position.y = 0.003; bd.renderOrder = bg.renderOrder = 20; fg.renderOrder = 21; r.add(bd, bg, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
     }
     seen.add(id); r.visible = true; mapLayFlat(r, g.position.x, g.position.z, 0.86, 0.07);   // 抬高一點：球場地板比地面高幾公分，不然會被蓋住；沙灘、雪地照地面高低放（12-23 使用者：沙堆把體力圈遮一半）
     const n = Math.round(clamp(v, 0, 1) * 40);
-    if (n !== r.n) { r.n = n; r.fg.visible = n > 0; if (n > 0) r.fg.geometry = staArc(n); r.fg.material.color.set(v > 0.5 ? '#30A46C' : v > 0.3 ? '#F2B705' : '#E5484D'); }
+    if (n !== r.n) { r.n = n; r.fg.visible = n > 0; if (n > 0) r.fg.geometry = staArc(n); r.fg.material.color.set(STA_COL[staKind(v)]); }
+    r.scale.setScalar(v < 0.3 ? 1.08 + 0.1 * Math.sin(performance.now() / 110) : 1);
   }
   for (const [id, r] of STA_RING) if (!seen.has(id)) r.visible = false;
 }
@@ -957,9 +969,14 @@ const TUT_COACH = {
     if (!this.start('drill')) return false;
     const [slot, variant] = setType.split('-');
     this.drill = { mode, slot: Number(slot) === 6 ? 7 : Number(slot), variant,
-      delay: Math.max(3, interval) * 1000, hitters: [], handBalls: [], hitter: null, target: null, strike: false, poseUntil: 0 };
+      delay: Math.max(3, interval) * 1000, hitters: [], handBalls: [], hitter: null, target: null, strike: false, poseUntil: 0,
+      zone: Number(slot) || 0, srv: null, n: 0, ok: 0, note: '' };   // zone／srv／n／ok／note：自由練習的接發球、發球、攻擊球路（12-23）
     const d = this.drill;
-    this.place(({ atk: 3.5, set: 1.5, block: 0.7, defense: 5.5 })[mode], 0);
+    this.place(({ atk: 3.5, set: 1.5, block: 0.7, defense: 5.5, srecv: 6.5, serve: 11.5 })[mode], 0);
+    if (mode === 'srecv' || mode === 'serve') {
+      if (mode === 'srecv') this.coach = this.avatar(this.world(-9.7, 0)); else this.drillZone(d.zone);
+      this.settled = true; this.paused = false; this.next = performance.now() + 900; return true;
+    }
     const setter = this.world(mode === 'block' ? -1.5 : mode === 'set' ? 6 : 1, (mode === 'atk' ? -2.3 : 1.2) * this.sg);
     if (mode !== 'defense') this.coach = this.avatar(setter);
     if (mode === 'atk' && !opts.noFeeder) {
@@ -1026,8 +1043,80 @@ const TUT_COACH = {
     send(contact, d.mode === 'defense' ? 0.95 : 1.18, 'set');
     d.strike = true;
   },
+  // ---- 12-23 使用者「可以做回來，放進自由練習裡面有練習接發、練習發球、不同攻擊球路這些」
+  // 接發球：對面底線的電腦拋球、發過來（拋球動作、球速、球路跟比賽裡的電腦一樣，數字同 engine/ai.js vmAiServeStep）
+  SRV: { std: [13, 9.8, 0.22], float: [12.5, 9.8, 0.45], jfloat: [16, 9.8, 0.45], jump: [22.5, 14.3, 0.22] },   // [球速, 重力（上旋下墜快）, 過網多留的高度]
+  srvStart(now) {
+    const d = this.drill, all = Object.keys(this.SRV), kind = this.SRV[d.variant] ? d.variant : all[Math.floor(Math.random() * all.length)];
+    this.dropBall(); this.settled = true;
+    const [lx, lz] = toLocalOf(this.court, walk.x, walk.z), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    // 落點在你附近 2 m 左右（一個人守不了整個半場）
+    d.target = this.world(cl(lx * this.sg + (Math.random() - 0.4) * 2.4, 4, 8.3), cl(lz + (Math.random() - 0.5) * 4, -3.7, 3.7));
+    const g = new THREE.Group(); g.add(newBallMesh()); g.visible = false; scene.add(g); this.objects.push(g);
+    d.srv = { kind, jump: kind[0] === 'j', t0: now, ball: g }; this.next = Infinity;
+  },
+  srvFrame(now) {
+    const d = this.drill, S = d.srv, av = this.coach; if (!av) return;
+    const net = this.world(0, 0), base = this.world(-9.7, 0), f = net.clone().sub(base).multiplyScalar(1 / 9.7);
+    av.g.rotation.y = Math.atan2(f.x, f.z);
+    if (!S) { const k = (now - (d.srvAt || -1e9)) / 1000; av.g.position.copy(base); if (d.srvJump && k < 0.45) { av.g.position.addScaledVector(f, 0.55); av.g.position.y = 0.75 * Math.max(0, 1 - (k / 0.45) ** 2); } avDrive(av, k < 0.3 ? AVP.spikeHit : AVP.ready, 0.45, 0, av.g.position.y > 0.05); return; }
+    const R = AI_TOSS_REL, T = AI_TOSS_T[S.jump ? 1 : 0], e = (now - S.t0) / 1000, F = T - R, spin = S.kind === 'jump' || S.kind === 'std', y0 = S.jump ? 2.05 : 1.85, y1 = S.jump ? 3.25 : 2.4, f1 = S.jump ? 0.6 : 0.3;
+    if (e >= T) { this.srvHit(now, base.clone().addScaledVector(f, f1).setY(y1)); return; }
+    const p0 = base.clone().addScaledVector(f, 0.36).setY(1.22), p1 = base.clone().addScaledVector(f, 0.33).setY(y0), v = f.clone().multiplyScalar((f1 - 0.33) / F); v.y = (y1 - y0 + 4.9 * F * F) / F;
+    if (e < R) tossCarry(S.ball.position, p0, p1, v, e / R, R); else { const h = e - R; S.ball.position.copy(p1).addScaledVector(v, h); S.ball.position.y -= 4.9 * h * h; }
+    S.ball.visible = true; av.g.position.copy(base);
+    if (S.jump && e > T - 0.45) { const k = (e - T + 0.45) / 0.45; av.g.position.addScaledVector(f, 0.55 * k); av.g.position.y = 0.75 * (1 - (1 - k) ** 2); }
+    if (!av.rig) return;   // 沒有骨架（測試）
+    const air = av.g.position.y > 0.05; let pz = air ? avAirPose(e - T + 0.45) : avTossPose(e, R, !spin);
+    if (e > T - 0.35) pz = avMix(pz, AVP.spikeHit, clamp((e - T + 0.35) / 0.25, 0, 1));
+    avTossHand(av, S.ball, e, R, !spin); av._srvBall = e > T - 0.35 ? S.ball : null; avDrive(av, pz, 0.5, 0, air);
+  },
+  srvHit(now, p) {
+    const d = this.drill, S = d.srv, [spd, g, margin] = this.SRV[S.kind], t = d.target;
+    S.ball.visible = false; this.objects = this.objects.filter((o) => o !== S.ball); S.ball.removeFromParent(); d.srv = null; d.srvAt = now; d.srvJump = S.jump; this.coach._srvBall = this.coach._toB = null;
+    const mesh = newBallMesh(); mesh.position.copy(p); ballsGroup.add(mesh);
+    const v = serveVel(p, t.x, t.z, spd, g, this.court, 0, margin), b = { m: mesh, v, rest: 0 }, h = Math.hypot(v.x, v.z) || 1;
+    if (S.kind === 'jump' || S.kind === 'std') b.spinW = new THREE.Vector3(v.z / h, 0, -v.x / h).multiplyScalar(S.kind === 'jump' ? 60 : 15);
+    if (S.kind === 'jump') b.acc = new THREE.Vector3(0, 9.8 - g, 0);
+    if (S.kind === 'float' || S.kind === 'jfloat') b.float = { t: 0, w: 4.5 + Math.random() * 3, ph: Math.random() * 6.3, a: S.kind === 'float' ? 4.5 : 8 };
+    mesh.userData.ball = b; balls.push(b); this.owned.add(b); this.ball = b; this.settled = false;
+    vbImpact(b, 'serve', 1);
+  },
+  dropBall() {
+    const b = this.ball; if (!b) return;
+    b.m.removeFromParent(); this.owned.delete(b); const i = balls.indexOf(b); if (i >= 0) balls.splice(i, 1); this.ball = null;
+  },
+  // 發球：落在對面幾號位（從對面看：1 右後、6 中後、5 左後、4 左前、3 中前、2 右前）；沒進場回 0
+  landZone(hit) {
+    if (!hit) return 0;
+    const [x, z] = toLocalOf(this.court, hit[0], hit[1]), dist = -x * this.sg, L = -z * this.sg;
+    if (dist < 0 || dist > 9 + BALL_R || Math.abs(L) > 4.5 + BALL_R) return 0;
+    return (dist < 4.5 ? [2, 3, 4] : [1, 6, 5])[L < -1.5 ? 0 : L > 1.5 ? 2 : 1];
+  },
+  drillZone(n) {   // 指定要發到幾號位：那一格（3 × 4.5 m）鋪一塊淡藍色
+    if (!n) return;
+    const back = [1, 5, 6].includes(n), L = { 1: -3, 2: -3, 3: 0, 6: 0, 4: 3, 5: 3 }[n], c = this.world(back ? -6.75 : -2.25, -L * this.sg), u = this.world(1, 0).sub(this.world(0, 0));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.9), new THREE.MeshBasicMaterial({ color: 0x65dfff, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO }));
+    m.rotation.x = -Math.PI / 2; m.rotation.z = Math.atan2(-u.z, u.x); m.position.set(c.x, 0.03, c.z); m.userData.noPick = true; scene.add(m); this.objects.push(m);
+  },
+  drillServe(now) {
+    const d = this.drill, b = this.ball, idle = !walk.hold && !walk.serve && !walk.jserve;
+    if (b && !this.settled && (b.floorHit || b.rest > 0.3 || !balls.includes(b))) {
+      const z = this.landZone(b.floorHit); this.settled = true; this.next = now + 1300; d.n++; if (z && (!d.zone || z === d.zone)) d.ok++;
+      d.note = z ? `落在 ${z} 號位` : b.floorHit && -toLocalOf(this.court, b.floorHit[0], b.floorHit[1])[0] * this.sg > 0 ? '出界' : '沒過網';
+    }
+    if (this.settled && idle && this.next === Infinity) this.next = now + 1200;   // 拋了沒打到：再給一顆
+    if (this.settled && idle && now >= this.next) this.give();
+  },
+  drillInfo() { const d = this.drill; return d && !d.ch ? { n: d.n, ok: d.ok, note: d.note, paused: !locked() && !coarse() } : null; },
   drillFrame(now) {
     const d = this.drill, ball = this.ball;
+    if (d.mode === 'serve') { this.drillServe(now); return; }
+    if (d.mode === 'srecv') {
+      if (ball && !this.settled && (ball.floorHit || ball.rest > 0.3 || !balls.includes(ball))) this.drillFinish(now);
+      if (!d.srv && this.settled && now >= this.next && (locked() || coarse())) this.srvStart(now);
+      this.srvFrame(now); return;
+    }
     if (d.ch) this.chFrame(now);
     if (d.mode === 'atk') this.face(this.coach);
     this.throwFrame(now);
@@ -1071,7 +1160,8 @@ const TUT_COACH = {
     for (const mesh of d.handBalls) mesh.visible = true;
     this.drillFeed(now);
   },
-  drillFinish(now) {
+  drillFinish(now, good = false) {
+    { const d = this.drill, b = this.ball; d.n++; if (d.mode === 'atk' ? b && (b.lk === 'spike' || b.lk === 'tip') && this.landZone(b.floorHit) : good) d.ok++; }   // 自由練習的次數：攻擊＝打過去落在場內；接發球＝接起來
     this.drill.awaitingSet = false;
     this.drill.strike = false; this.settled = true; this.next = now + this.drill.delay;
     const ch = this.drill.ch;
@@ -1659,7 +1749,7 @@ const TUT_COACH = {
       ball.m.removeFromParent(); const i = balls.indexOf(ball); if (i >= 0) balls.splice(i, 1);
     }
     this.owned.clear();
-    this.place(10, 0);
+    this.place(this.drill ? 11.5 : 10, 0);   // 自由練習發球：跟比賽一樣站底線後 2.5 m，有空間助跑
     grabBall(); this.held = walk.hold; this.next = Infinity;
   },
   feed() {
@@ -1712,6 +1802,8 @@ const TUT_COACH = {
   event(name, data, ball) {
     if (this.drill?.ch) { this.chEvent(name, data, ball); return false; }
     if (this.drill) {
+      if (this.drill.mode === 'serve') { if (name === 'serve' && ball) { this.owned.add(ball); this.ball = ball; this.settled = false; this.next = Infinity; this.held = null; } return false; }
+      if (this.drill.mode === 'srecv') { if (!this.settled && ball === this.ball && (name === 'recv' || name === 'set')) this.drillFinish(performance.now(), true); return false; }   // 上手接（Q）也算
       const expected = { set: 'set', block: 'block', defense: 'recv' }[this.drill.mode];
       if (!this.settled && expected === name && ball === this.ball) this.drillFinish(performance.now());
       return false;
