@@ -72,14 +72,9 @@ const startFriends = (n) => import(n ? './js/friends.js?r=' + n : './js/friends.
 startFriends(0);
 // 2026-12-07 手機發燙：90／120Hz 螢幕的手機以前每秒畫 90～120 張 → 手機最多 60 張（電腦不限）；陰影隔一張才重算；面板（dialog）蓋住球場時每秒只畫 8 張
 const PHONE_PACE = { next: 0, paint: 0, shadow: 0 };
-/* 12-21 使用者「兩個都做」（手機不燙）：球落地到下一球發出去之前（死球、還沒吹哨、輪到別人發球）手機每秒畫 30 張；球一發出去（rally）、輪到自己發球的吹哨前 0.4 秒就回 60 張。
-   這幾秒沒有球要接、自己也沒有要打的動作，顯示卡工作少一半；比賽中照舊 60（使用者 12-17：比賽中固定 30 體感會變難玩） */
-function phoneDeadWait() {
-  if (VM.phase === 'dead') return true;
-  if (VM.phase !== 'serve') return false;
-  return performance.now() < VM.whT - 400 || vmServer() !== vmMe();
-}
-function phoneCalm() { try { return RP.on || LOBBY_MODE || !walk.on || walk.paused || !!window.__rkOn || (VM.on && (VM.phase === 'over' || phoneDeadWait())) || !staGame(); } catch (e) { return false; } }   // 不是正在比賽／練習的畫面
+/* 12-21 為了手機不燙，死球到別人發球出去前每秒只畫 30 張 → 12-23 使用者「這樣連拋球都降偵了 而且死球也是遊戲的一環 這樣流暢度好差」：
+   拿掉，死球、等發球、拋球都跟比賽中一樣最多 60 張；選單、暫停、大廳、結算照舊 30；12-23 使用者「重播也改成 60 張」：得分重播也 60（重播時 walk.paused 是開的，要先判斷重播），只有正在錄成影片（影片本身每秒 30 格）、重播中打開設定時 30 */
+function phoneCalm() { try { if (RP.on) return (!!RP.recorder && RP.recorder.state === 'recording') || (typeof VBSettings !== 'undefined' && !!VBSettings.isOpen); return LOBBY_MODE || !walk.on || walk.paused || !!window.__rkOn || (VM.on && VM.phase === 'over') || !staGame(); } catch (e) { return false; } }   // 不是正在比賽／練習的畫面
 if (typeof window !== 'undefined' && /[?&]debug/.test(location.search)) window.__phoneCalm = phoneCalm;   /* 除錯用（網址有 debug 才放出來） */
 const panelCovers = () => { try { return !!document.querySelector('dialog:modal'); } catch (e) { return !!document.querySelector('dialog[open]'); } };
 // 12-12 使用者：四個真人玩「開局會卡、後面順」→ 本機重現不了：比賽開始後 15 秒記下慢的畫格（每格更新／畫圖各花多久、長工作、伺服器資料間隔），
@@ -231,7 +226,7 @@ const PROBE = { k: '', i: 0, t0: 0, last: 0, n: 0, ms: 0, wk: 0, slow: 0, res: [
   },
   step(now) {
     const dt = now - this.last; this.last = now;
-    if (now - this.t0 > 600 && dt < 500 && !phoneCalm()) { this.n++; this.ms += dt; this.wk += PERF_WK; if (dt > 20) this.slow++; }   /* 每段前 0.6 秒不算（切換後穩定一下）；得分重播、選單這些本來就每秒 30 張的不算 */
+    if (now - this.t0 > 600 && dt < 500 && !RP.on && !phoneCalm()) { this.n++; this.ms += dt; this.wk += PERF_WK; if (dt > 20) this.slow++; }   /* 每段前 0.6 秒不算（切換後穩定一下）；得分重播、選單這些不是在打球的不算 */
     if (this.ms >= 4000 || now - this.t0 > 15000) this.finish(now);
   },
   pre() {
@@ -255,6 +250,12 @@ const PROBE = { k: '', i: 0, t0: 0, last: 0, n: 0, ms: 0, wk: 0, slow: 0, res: [
   };
   if (document.body) make(); else addEventListener('DOMContentLoaded', make);
 })();
+// 12-23 訪客試玩最後一步（js/trial-steps.js）：登入後第一次自己上場打真的比賽。自訂房間、只跟電腦打也算；練習（含新手教學）、體驗場、旁觀不算
+let realTold = false;
+function realStep() {
+  if (realTold || !VM.on || TRIAL || vmIsPractice() || vmTeamOf(vmMe()) < 0) return;
+  realTold = true; trialStep('real');   // 一頁叫一次就好；沒體驗過的人由 trial-steps.js 擋掉
+}
 function drawFrame(force) {
   if (CREATOR_SHOT) return; // 拍照模式由 prepareCreatorShot 單次繪製，不進遊戲更新。
   const now = performance.now(), rawDt = (now - lastT) / 1000, dt = Math.min(0.05, rawDt); lastT = now;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡 */
@@ -277,7 +278,7 @@ function drawFrame(force) {
   if (ceilingGroup && RP.on) ceilingGroup.visible = cp.y < H + 0.5;
   if (!reduceMotion) for (const s of spinners) if (!walk.off.has(s.userData.spinOf)) s.rotation.y += 0.01;
   if (walk.on && !held) { roomKeepSpectatorOut(); staTick(dt); stowSync(); if (!RP.on) renderCamView(now); netTick(dt, now); rkSpecStep(dt); try { vmUpdate(dt); } catch (e) { if (!(now - (drawFrame.vmErrAt || -1e9) < 10000)) { drawFrame.vmErrAt = now; setTimeout(() => { throw e; }); } } }   /* 12-16 使用者「積分賽開場後沒辦法移動」：比賽更新出錯以前整格後面都跳過（畫面停住像動不了）→ 照樣往下畫，錯誤 10 秒回報一次 */
-  if (walk.on && !held) updateBalls(dt);
+  if (walk.on && !held) { realStep(); updateBalls(dt); }
   if (walk.on && !held) { recTick(now); hlTick(now); }   /* 12-21 使用者「回放球落地之後都會瘋狂彈」：以前在更新球之前錄，伺服器的球路剛收到、球還在伺服器的高度（沙灘沒陷進沙、體育館落地低彈沒壓低），下一格才擺回畫面上的位置 → 錄到的球在兩個高度之間跳。改成球更新完（跟畫面一樣的位置）才錄 */
   vbTrailStep(dt);   /* 球的軌跡光帶 */
   moveFxStep(dt);   /* 每個動作自己的特效（07-z-move-fx.js） */
