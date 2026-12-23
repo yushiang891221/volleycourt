@@ -91,7 +91,7 @@ function engine() {
   let time = 1000;
   const noop = () => {}, court = { id: 'court', type: 'vb', x: 12, z: -8, rot: 37 };
   const walk = { on: true, x: 100, z: 100, yaw: 0, pitch: 0, keys: new Set(), vel: [0, 0], down: 0 };
-  const c = { console, window: {}, performance: { now: () => time },
+  const c = { TRIAL: false /* 不是訪客體驗場（13-z-trial.js） */, console, window: {}, performance: { now: () => time },
     THREE: { Vector3: Vector, Mesh: Object3D, RingGeometry: Geometry, BoxGeometry:Geometry, BufferGeometry:Geometry, Line:Object3D, LineDashedMaterial:class{dispose(){}}, MeshStandardMaterial:class{dispose(){}}, MeshBasicMaterial: class { dispose() {} } },
     walk, state: { items: [court], building: { H: 12 }, net: 'men' }, CAT: { vb: { court: 'vb' } },
     camera: new Object3D(), scene: new Object3D(), ballsGroup: new Object3D(), balls: [],
