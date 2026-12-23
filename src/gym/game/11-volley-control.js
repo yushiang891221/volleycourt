@@ -1284,11 +1284,14 @@ function vbReceiveEnd() {
   walk.recv = null; walk.recvTilt = walk.recvAim = 0;
   if (!walk.hold && !(walk.flash > 0)) { hands.visible = false; pose = 'hold'; }
 }
-// 2026-11-30 使用者：接球左右太靈敏，要跟攔網一樣 → 滑鼠只決定要轉到哪（recvAim），手臂（recvTilt）用跟攔網的手差不多的速度（每秒約 1.5 m）跟過去，不會一甩就到底
+// 12-23 使用者「接球的滑鼠左右移改成平台斜的方向，然後手就不要左右伸了」：手固定在身體正前方，滑鼠左右只換兩隻手的高低（以前手會伸到旁邊 60 公分，正面來的球反而漏接）
+//   使用者「向左的話就是左手比較高右手比較低，向右就是反過來」：滑鼠往左＝左手高右手低＝平台斜向右＝球往右飛（方向跟以前一樣）
+//   recvTilt：正＝滑鼠往右＝右手高；轉到底球偏約 40 度。球在兩側要靠腳移動
+// 2026-11-30 使用者：接球左右太靈敏 → 滑鼠只決定要斜到哪（recvAim），手臂（recvTilt）用固定速度跟過去，不會一甩就到底
 function vbRecvTilt(dx) { if (walk.recv && walk.recv.hold) walk.recvAim = clamp((walk.recvAim || 0) + dx, -0.8, 0.8); }
 function vbRecvHands(dt) {
   if (!(walk.recv && walk.recv.hold)) return;
-  const d = (walk.recvAim || 0) - (walk.recvTilt || 0), m = 2.6 * dt;   // 2.6 弧度／秒：手往旁邊約每秒 1.5 m，跟攔網的手差不多（轉到底約 0.3 秒）
+  const d = (walk.recvAim || 0) - (walk.recvTilt || 0), m = 2.6 * dt;   // 2.6 弧度／秒：斜到底約 0.3 秒
   walk.recvTilt = (walk.recvTilt || 0) + clamp(d, -m, m);
 }
 // 撲救：往最近一顆來球會掉到地上的地方撲（5 m 內），接的範圍變大、可以撈到很低的球，但回球品質打八折
@@ -1315,9 +1318,9 @@ const RECV_PLAT = { fwd: 0.80, hyStand: 1.08, hyCrouch: 0.70 };
 function vbRecvHy() { return (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) ? RECV_PLAT.hyCrouch : RECV_PLAT.hyStand; }
 // 接球碰得到的範圍（vbRecvStep 判定用；12-17 第一人稱看自己的身體時，手臂平台先擺到之後會碰到球的那一點：11-z-fp-body.js）
 function vbRecvZone(r) {
-  const [fx0, fz0] = vbFwd(), dv = walk.dive, rk = r.dive ? 0 : (walk.recvTilt || 0) / 0.8, side = r.dive ? 0 : RECV_PLAT.fwd * Math.sin(rk * 0.84), fwd = r.dive ? 0.55 : RECV_PLAT.fwd * Math.cos(rk * 0.84);   /* 12-10：轉平台＝碰球點跟著手繞身體轉（轉到底約 48 度，跟以前同角度；以前離身體近，側移 0.36 m 剛好是這個角度） */   // 滑鼠往右＝右肩高、左肩低 → 手被帶到右邊（接右邊的球）
+  const [fx0, fz0] = vbFwd(), dv = walk.dive, fwd = r.dive ? 0.55 : RECV_PLAT.fwd;   // 12-23 起手不左右伸：碰球點固定在身體正前方
   const ex = r.dive && dv && dv.ex ? dv.ex : [0, 0];   // 12-09 魚躍後段減速變少、位置多跑一點：碰球的手照以前的位置算（接得到的範圍不變）
-  const cx = walk.x - ex[0] + fx0 * fwd - fz0 * side, cz = walk.z - ex[1] + fz0 * fwd + fx0 * side;
+  const cx = walk.x - ex[0] + fx0 * fwd, cz = walk.z - ex[1] + fz0 * fwd;
   const R = r.dive ? 0.6 : 0.5 * (VB.assist ? 1.2 : 1), top = r.dive ? 1.0 : 1.45 + (walk.air ? walk.air.y : 0), low = r.dive ? 0.06 : 0.2, hy = r.dive ? 0.35 : vbRecvHy();
   return { cx, cz, R, top, low, hy };
 }
@@ -1325,7 +1328,7 @@ function vbRecvStep() {
   const r = walk.recv; if (!r) return;
   if (!r.hold && performance.now() - r.t0 > 700) { tutEv('recvMiss', {}); walk.recv = null; if (!walk.hold && !(walk.flash > 0)) { hands.visible = false; pose = 'hold'; } return; }
   // 撲救：手伸出去的位置（身體前方 0.55 m）0.85 m 內、撲出去 0.12 秒後（身體已經伸直）才碰得到
-  // 按住 V：碰球的地方是手臂平台（身體前方 0.42 m，滑鼠左右轉平台時跟著往那一側移），範圍很小——球在兩側沒移動、沒轉平台就碰不到
+  // 按住 V：碰球的地方是手臂平台（身體正前方），範圍很小——球在兩側要移動過去
   const dv = walk.dive, { cx, cz, R, top, low, hy } = vbRecvZone(r); let best = null;
   if (r.dive && (!dv || dv.t < 0.12)) { if (!dv) { tutEv('recvMiss', {}); walk.recv = null; if (!walk.hold && !(walk.flash > 0)) { hands.visible = false; pose = 'hold'; } } return; }   // 12-07：撲完沒碰到球也要把手收回（以前一直擺著）
   const costOf = (q) => { const dh = Math.hypot(q.x - cx, q.z - cz); return dh > R || q.y < low || q.y > top ? null : dh + Math.abs(q.y - hy) * 0.6; };
@@ -1501,7 +1504,7 @@ function vbDoReceive(o, dive, armDeg = null) {
   if (chestSpray) q = .2;
   const tilt = dive ? 0 : walk.recvTilt || 0;
   if (Math.abs(tilt) > 0.15) { q *= 1 - 0.15 * Math.abs(tilt) / 0.8; }   // 斜著接：比正面接難控制一點
-  // 球彈出去的方向：右肩高、手在右邊（接右邊的球）→ 平台面朝左前方，球往左前方彈回場中間，反之亦然
+  // 球彈出去的方向：右手高、左手低 → 平台斜向左，球往左飛，反之亦然
   let ay = walk.yaw + tilt * 0.87; { const o = typeof okRecvFix === 'function' ? okRecvFix(q, ay, dive, b) : null; if (o) { q = o.q; ay = o.ay; cap = o.cap ?? 1; } }   /* 手機簡單操作：滑動方向、按的時機、自動跑位的品質上限 */
   const afx = -Math.sin(ay), afz = -Math.cos(ay);   /* 12-10 使用者「擺平台方向沒有很影響接出去的方向」「53 度太多，大概 40」：以前 0.55 倍（轉到底球只偏 25 度）→ 0.87 倍，轉到底約 40 度 */
   const late = dive && o.pcx != null ? -((p.x - o.pcx) * fx + (p.z - o.pcz) * fz) : 0;   /* 撲救：球在手（身體前方）後面多少 m＝撲太晚 */
@@ -1510,8 +1513,8 @@ function vbDoReceive(o, dive, armDeg = null) {
   const target = vbReceiveTarget({b, p, fx: afx, fz: afz, q, note, dive, vin, onLine, run, armDeg, late, aim, latS, over: Math.max(0, lat - tol)});
   ({q, note} = target);
   const {ct, second, tx, tz, ty, T, back} = target;
-  const pk = tilt / 0.8, pf = dive ? 0.95 : RECV_PLAT.fwd * Math.cos(pk * 0.84), ps = dive ? pk * 0.36 : RECV_PLAT.fwd * Math.sin(pk * 0.84);   // 球貼到手臂平台實際的位置（有往旁邊擺就在旁邊）
-  const plat = new THREE.Vector3(walk.x + fx * pf - fz * ps, dive ? Math.max(0.15, p.y) : vbRecvHy() - 0.12 + (walk.air ? walk.air.y : 0), walk.z + fz * pf + fx * ps), cp = p.clone().lerp(plat, 0.6);   // 前臂平台
+  const pf = dive ? 0.95 : RECV_PLAT.fwd;   // 球貼到手臂平台實際的位置（身體正前方）
+  const plat = new THREE.Vector3(walk.x + fx * pf, dive ? Math.max(0.15, p.y) : vbRecvHy() - 0.12 + (walk.air ? walk.air.y : 0), walk.z + fz * pf), cp = p.clone().lerp(plat, 0.6);   // 前臂平台
   b.spike = null; vbMine(b);
   pose = 'bumpHit'; hands.visible = true; walk.flash = 0.45; skill.dip = 0.05; staPay('bump');
   const over = ct && ((vmThird() && q >= 0.32) || back);   // 第三球：下手把球送高高的過網（落在對面深處）；太衝＝平平的直接回對面
@@ -2827,7 +2830,7 @@ function vbKeyCue(cue, touch) {
   if (!touch && (VM.on || VB.npc) && !walk.paused && !walk.setAim && !walk.setQ) {   // 已經抬手就不再叫你按
     const second = VM.on && vmSecond();   // 第二球：Q／E 是舉球，不是上手接球
     const ct = vbCourt(), net = ct && Math.abs(ct.lx) < 4.5 && vbIsSetter();   // 舉球員：右鍵＝貼網吊到對面三米線中間
-    if (VB.target && !walk.hold && !walk.recv && !walk.ohQ) rows.push([kn('v'), VB.assistM > 0 ? '按住接球（會自己跑過去）' : '按住接球（滑鼠左右轉手臂）'], ...(second ? [[kn('sf'), '按住正舉'], [kn('oh'), '按住背舉']] : [[kn('sf'), '按住上手接球']]));
+    if (VB.target && !walk.hold && !walk.recv && !walk.ohQ) rows.push([kn('v'), VB.assistM > 0 ? '按住接球（會自己跑過去）' : '按住接球（滑鼠左右＝換左右手高低）'], ...(second ? [[kn('sf'), '按住正舉'], [kn('oh'), '按住背舉']] : [[kn('sf'), '按住上手接球']]));
     if (k === 'jump') rows.push([kn(' '), '跳']);
     else if (k === 'hit') rows.push(['Left', '攻擊'], ['Right', '吊球']);
     else if (k === 'set') { if (!rows.length) rows.push([kn('sf'), vmThird() ? '按住送過網' : '按住正舉'], ...(vmThird() ? [] : [[kn('oh'), '按住背舉']])); if (net) rows.push(['Right', '吊球']); }

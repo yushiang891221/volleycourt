@@ -1041,12 +1041,11 @@ function avGroundSolve(av, DK, fa) {
 }
 function avDivePose(dir, down) { const sn = Math.sin(dir), side = Math.abs(sn) > 0.6, P = down ? (side ? AVP.downSide : AVP.down) : side ? AVP.sideDive : AVP.dive; return side && sn > 0 ? avMirror(P) : P; }
 // 攔網的姿勢加上雙手往左右移（s＞0＝往人物的右手邊；右手往外張、左手往內收）
-// 接球轉平台（全身，第三人稱和別人看到的你）：t＞0＝右肩抬高、左肩壓低，身體往右轉、兩隻手臂一起被帶到右邊；t＜0 反過來
+// 接球斜平台（全身，第三人稱和別人看到的你）：t＞0＝右手高、左手低；t＜0 反過來。12-23 使用者「手就不要左右伸了」：身體不扭，手留在身體正前方
 function avRecvPose(P, t) {
   if (!t || !P || !P.sh) return P; const k = clamp(t / 0.8, -1, 1);
-  // 2026-11-30 使用者：左右擺的動作不明顯、效果卻很大 → 腰轉最多約 54 度、上身側倒約 20 度（那側肩膀壓低）、頭轉回來看前面。
-  //   量過：轉到底手往旁邊約 0.45 m、前臂平台中心約 0.36 m；碰球判定（vbRecvStep）用同樣的 0.36 m，一起改才不會又對不上
-  return { ...P, sh: [[P.sh[0][0], P.sh[0][1] + k * 0.45], [P.sh[1][0], P.sh[1][1] - k * 0.45]], shy: [0.06 * k, -0.06 * k], tw: (P.tw || 0) - k * 0.95, lean: (P.lean || 0) - k * 0.35, head: [P.head?.[0] || 0, (P.head?.[1] || 0) + k * 0.6], hab: [(P.hab || [0, 0])[0] + Math.max(0, k) * 0.22, (P.hab || [0, 0])[1] + Math.max(0, -k) * 0.22] };
+  //   上身側倒約 24 度（一邊肩膀壓低）：肩膀往一邊、手臂往另一邊，剛好抵消，手還在中間；頭扶正看前面
+  return { ...P, shy: [0.06 * k, -0.06 * k], lean: (P.lean || 0) - k * 0.42 };
 }
 function avBlockPose(s) { if (!s) return AVP.block; const k = s * 1.1; return { ...AVP.block, sh: [[-2.78, 0.08 + k], [-2.78, 0.08 - k]], tw: -k * 0.3 }; }
 // 套用姿勢：姿勢本身（接球、舉球…）每個關節平滑靠過去；走路／跑步的步伐另外疊上去（不會被平滑吃掉，步伐才有力）
