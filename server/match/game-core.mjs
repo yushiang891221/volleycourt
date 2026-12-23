@@ -1101,7 +1101,7 @@ export function createGameCore(S = {}) {
     /* 12-17 正式站錯誤紀錄「VM.team[H.team] is not iterable」（自訂房 4v4）：不在場上的人（隊伍 -1）或舊版沒帶隊伍的擊掌 → 沒有電腦隊友要過來，直接略過 */
     const T = VM.team[H.team]; if (!Array.isArray(T)) return;
     const c = emoPos(H.by); if (!c) return;
-    for (const id of T) { if (!VM.ai.has(id) || id === H.by || (VM.phase === 'serve' && id === vmServer())) continue; const p = emoPos(id); if (p && emoD(p, c) <= 9 && fxRandom() < 0.92) H.plan.push({ id, at: H.t0 + 150 + fxRandom() * 450 }); }
+    for (const id of T) { if (!VM.ai.has(id) || id === H.by || (VM.phase === 'serve' && id === vmServer())) continue; const p = emoPos(id); if (p && emoD(p, c) <= 9 && fxRandom() < 0.92) H.plan.push({ id, at: H.t0 + 60 + fxRandom() * 190 }); }
   }
   function emoPos(id) {
     if (id === vmMe()) return new THREE.Vector3(walk.x, 2.1, walk.z);
@@ -1124,7 +1124,7 @@ export function createGameCore(S = {}) {
     let sx = 0, sz = 0; an.forEach((o, i) => { const t = o.t - i * 2 * Math.PI / n; sx += Math.cos(t); sz += Math.sin(t); }); const base = Math.atan2(sz, sx);   // 平均分開站，轉到大家走最少的角度
     H.C = C; H.to = new Map(); H.ring = an.map((o) => o.id); let far = 0;
     an.forEach((o, i) => { const t = base + i * 2 * Math.PI / n, q = { x: C.x + Math.cos(t) * r, z: C.z + Math.sin(t) * r }; H.to.set(o.id, q); far = Math.max(far, emoD(o.p, q)); });
-    H.stage = 'gather'; H.t1 = now; H.tS = now + clamp(far / 2.6 + 0.7, 0.85, 1.8) * 1000;   // 先走到定位站好再拍
+    H.stage = 'gather'; H.t1 = now; H.tS = now + clamp(far / 5 + 0.3, 0.5, 1.0) * 1000;   // 先走到定位站好再拍（12-23 使用者「前搖有點太長」：以前 0.85～1.8 秒，改成小跑過去 0.5～1 秒）
     for (const id of H.ring) emoSet(id, 'gather', (H.tS - now) / 1000 + 0.2);
   }
   function emoAvOf(...a) { return S.emoAvOf ? S.emoAvOf(...a) : undefined; }
@@ -1144,14 +1144,15 @@ export function createGameCore(S = {}) {
         for (const p of H.plan) if (!p.done && now >= p.at) { p.done = true; if (!emoHi5Ok() || [...EMO.hi5.values()].some((q) => q !== H && q.stage !== 'off' && q.members.has(p.id))) continue; emoHi5Join(sid, p.id, H.team); if (NET.on) NET.tx.publish('emo', { e: 'hi5', s: sid, id: p.id, tm: H.team }); }
         const c = emoPos(H.by);
         if (c) for (const id of H.members) { const a = VM.ai.get(id), p = a && emoPos(id), d = p ? emoD(p, c) : 0; if (a && id !== H.by && d > 0.01) { a.faceW = { x: c.x, z: c.z }; if (VM.host) emoAiTo(a, d > 1.1 ? { x: c.x + (p.x - c.x) / d, z: c.z + (p.z - c.z) / d } : p); } }
-        // 舉手的那個人決定什麼時候拍（連線時通知大家同一組人一起拍）：沒有別的真人在旁邊就不用等滿；旁邊有人還沒回就等到 2.5 秒
+        // 舉手的那個人決定什麼時候拍（連線時通知大家同一組人一起拍）：完全沒人回才等滿 2.5 秒
+        //   12-23 使用者「前搖有點太長」：有人回了 0.25 秒內沒有新的人加入就走（以前 0.45）；電腦還在跑過來最多等到 0.6 秒；旁邊還有真人沒回最多等到 1.5 秒（以前都等滿 2.5 秒）
         const lead = H.by === vmMe(), near = () => [...H.members].every((id) => { if (!VM.ai.has(id)) return true; const p = emoPos(id); return p && c && emoD(p, c) < 1.8; });
-        if (lead && H.members.size > 1 && now - H.last > 450 && near() && !emoHi5Humans(H)) { const m = [...H.members]; if (NET.on) NET.tx.publish('emo', { e: 'hi5go', s: sid, id: sid, m }); emoHi5Go(H, m); continue; }
+        if (lead && H.members.size > 1 && now - H.last > 250 && (now - H.t0 > 600 || near()) && (now - H.t0 > 1500 || !emoHi5Humans(H))) { const m = [...H.members]; if (NET.on) NET.tx.publish('emo', { e: 'hi5go', s: sid, id: sid, m }); emoHi5Go(H, m); continue; }
         if (now < H.t0 + EMO.WIN + (lead ? 0 : 400)) continue;
         if (H.members.size < 2) { if (mine) { walk.emote = null; toast('旁邊沒人回擊掌…😅', 1500); } emoHi5Off(H, now); continue; }
         { const m = [...H.members]; if (lead && NET.on) NET.tx.publish('emo', { e: 'hi5go', s: sid, id: sid, m }); emoHi5Go(H, m); }
       } else if (H.stage === 'gather' || H.stage === 'slap') {
-        for (const [id, q] of H.to) emoMove(id, q, H.C, (H.tS - 320 - now) / 1000);
+        for (const [id, q] of H.to) emoMove(id, q, H.C, (H.tS - 220 - now) / 1000);
         emoHi5Hands(H, now);
         if (H.stage === 'gather' && now >= H.tS) {   // 手掌拍在一起
           H.stage = 'slap'; for (const id of H.ring) emoSet(id, 'slap', 0.65);
