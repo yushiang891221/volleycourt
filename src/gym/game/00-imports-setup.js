@@ -24,6 +24,7 @@ const DEV_LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new UR
 // 體驗場（13-z-trial.js）：沒登入、網址剛好是 ?site=…&trial=1、這台還沒體驗過才算；帳號換成什麼都做不了的空殼，不會連線、不會寫資料庫
 const TRIAL = !DEV_LOCAL && trialAllowed() && !(await siteAccount.accessToken().catch(() => null));
 const gameAccount = TRIAL ? { signedIn: async () => null, accessToken: async () => { throw new Error('請先登入。'); }, rpc: async () => { throw new Error('請先登入。'); } } : siteAccount;
+if (TRIAL) for (const t of ['keydown', 'pointerdown']) addEventListener(t, (e) => teachInput(e), true);   // 體驗場教學：最早掛，輪到教的那一下先收到（13-z-trial-teach.js）
 try { if (!DEV_LOCAL && !TRIAL) await gameAccount.accessToken(); if (!TRIAL && new URLSearchParams(location.search).has('trial')) throw new Error('已登入或體驗過'); } catch {
   if (new URLSearchParams(location.search).get('lobby') === '1') throw new Error('大廳球館：還沒登入');   /* 放在大廳背景時不要跳頁（不然大廳裡又套一個大廳） */
   keepRoom();   /* 點房間網址進來但還沒登入：登入後接回那個房間 */
