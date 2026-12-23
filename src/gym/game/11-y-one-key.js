@@ -138,8 +138,8 @@ function okRecvFix(q, ay, dive, b) {
   else y = ay;
   if (VM.on && vmThird()) walk.yaw = n + clamp(okAng(y - n), -0.7, 0.7);   // 送過網照身體面向
   const e = Math.abs(r.e), turn = Math.abs(okAng(y - ay)); let k = 1 - 0.3 * clamp((e - OK_GOOD) / 0.4, 0, 1); q *= k;
-  if (okHelped() || r.auto || (!r.sw && turn > 0.55)) q = Math.min(q, OK_CAP);
-  okFlash(r.e); r.done = true; return { q, ay: y };
+  const cap = okHelped() || r.auto || (!r.sw && turn > 0.55) ? OK_CAP : 1; q = Math.min(q, cap);
+  okFlash(r.e); r.done = true; return { q, ay: y, cap };
 }
 function okSetCap(q) { return OK1 && OK1.pr && OK1.pr.k === 'set' && okOn() && (okHelped() || OK1.pr.auto) ? Math.min(q, OK_CAP) : q; }
 function okAtkCap(q) { return OK1 && OK1.pr && OK1.pr.k === 'spike' && okOn() && okHelped() ? Math.min(q, OK_CAP) : q; }

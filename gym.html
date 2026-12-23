@@ -20642,7 +20642,8 @@ function vbDoOverheadReceive(o) {
   let note = result.note || target.note;
   const v = over ? (back ? vbOverVel(cp,ct,false,.6) : vbFacingOverVel(cp,ct,true,1-q)) : new THREE.Vector3((tx-cp.x)/T,(ty-cp.y)/T+4.9*T,(tz-cp.z)/T);
   vbMine(b); b.spike = null; pose = 'setPush'; hands.visible = true; walk.flash = .45; skill.dip = .05; staPay('overhead'); b.setTo = null;
-  vbLaunch(b,cp,v,'set',q,true);
+  const g = ct && !second && !vmThird() && !vbPep() && typeof vbRecvGrade === 'function' ? vbRecvGrade(q, ct, tx, tz, { shank: back }) : q;   /* 評分跟下手接球同一套 */
+  vbLaunch(b,cp,v,'set',g,true);
   vmOnTouch(b,vmMe(),'set'); if (!over && typeof vbRecvPop === 'function') vbRecvPop(b, vin); else vbFx(b,q);   /* 測試只抽出這個函式時沒有跳字 */
   if (second && q >= .32 && !over) { vbMarkSet(b); const P2 = VM.host ? VM.poss[vmTeamOf(vmMe())] : null; if (P2) P2.fix = true; note = note || '上手舉高球（修正）'; }
   recHit({x:cp.x,y:cp.y,z:cp.z,v:b.v.length(),kind:'set'});
@@ -20838,40 +20839,53 @@ function vbReceiveTarget({b, p, fx, fz, q, note, dive = false, vin, onLine, run,
   if(dive){T=Math.max(T,1.65-0.45*lateK);ty=Math.max(ty,1.4-0.5*lateK);}   /* 撲救一樣撈起來（至少 1.65 秒）；撲太晚往後噴的比較低 */
   if (secK) { const y = Math.min(ty, 2.4), t = Math.sqrt(Math.max(0, SECOND_TOP - p.y) / 4.9) + Math.sqrt((SECOND_TOP - y) / 4.9); ty += (y - ty) * secK; T += (t - T) * secK; }   /* 第二下往後追：最高點固定 3.5 m；上面的亂數、手臂角度、撲救會改 ty、T，所以放最後 */
   if(b.tutorialHeavy && !overhead && !dive && !(!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui'))){tx=walk.x+fx*10;tz=walk.z+fz*10;ty=.4;T=.8;note='重扣需要蹲低卸力';}
-  return {q, note, ct, second, tx, tz, ty, T, back, defl};
+  return {q, note, ct, second, tx, tz, ty, T, back, defl, intoNet};
+}
+// 接球的評分（跳字、光帶、音效；12-23 使用者「照三點改」）：跟控制球路的品質 q 分開算，球怎麼飛不變
+//   ① 第一下要真的送到舉球區（網前 1.8 m、偏右 1.2 m）附近 RECV_NEAR 內才算嗆司球，面向錯了最多普通
+//   ② 重球只要蹲低、站在球路上、腳停，就不因為球重扣分（hv＝球重扣掉的倍率），也能拿嗆司球
+//   ③ 被撞飛（defl 而且沒落在舉球區附近）、直接彈回對面、接過頭撞網（shank）一律接噴；被推歪一點但還到舉球區附近＝最多普通
+const RECV_NEAR = 2;
+function vbRecvGrade(q, ct, tx, tz, { hv = 1, cap = 1, shank = false, defl = false } = {}) {
+  if (shank || q < 0.32) return Math.min(q, 0.3);
+  const g = Math.min(1, cap, q / hv); if (!ct) return g;
+  const sg = Math.sign(ct.lx) || 1, [sx, sz] = toWorldOf(ct.c, sg * 1.8, -sg * 1.2), near = Math.hypot(tx - sx, tz - sz) <= RECV_NEAR;
+  return defl && !near ? Math.min(g, 0.3) : near && !defl ? g : Math.min(g, 0.8);
 }
 function vbDoReceive(o, dive, armDeg = null) {
   const b = o.b, p = b.m.position.clone(), [fx, fz] = vbFwd(), front = o.dx * fx + o.dz * fz, vin = b.v.length();
   const lat = o.pcx != null ? Math.abs((p.x - o.pcx) * -fz + (p.z - o.pcz) * fx) : Math.abs(o.dx * -fz + o.dz * fx);   // 按住 V：球離手臂平台中心左右差多少
   // 球路：慢球偏 30 cm 內都算正對，25 m/s 的重扣只剩 15 cm；擊球那一刻腳還在跑＝沒站穩、卸不了力
   const tol = 0.3 - 0.15 * clamp((vin - 10) / 15, 0, 1), onLine = lat <= tol && front >= 0, run = Math.hypot(...(walk.vel || [0, 0]));
-  let q = 1, note = '', chestSpray = false;
+  let q = 1, note = '', chestSpray = false, hv = 1, cap = 1;   // hv：球重扣掉的倍率、cap：手機幫忙跑位的上限（vbRecvGrade 用）
   if (lat > tol) { q *= 1 - Math.min(0.55, (lat - tol) * (0.8 + 0.06 * Math.max(0, vin - 12))); note = vin > 15 ? '沒站在球路上' : '球在身體側邊'; }
   if (front < 0) { q *= 0.6; note = '球跑到身後了'; }
   if (dive) { q *= 0.8; note = note || '撲救'; }
   else if (p.y < 0.4) { q *= 0.75; note = note || '太低了'; } else if (p.y > 1.45) { if (gameRandom() < 0.5) { chestSpray = true; q = 0.2; note = '太高了，打到胸口噴掉（高球用 E 上手）'; } else { q *= 0.55; note = note || '太高了，高球用 E 上手'; } } else if (p.y > 1.25) { q *= 0.75; note = note || '太高了，高球用 E 上手'; }
-  if (vin > 12) { q *= Math.max(onLine ? 0.75 : 0.45, 1 - (vin - 12) / (onLine ? 55 : 30)); if (vin > 18) note = note || '球太重'; }
+  if (vin > 12) { const k = Math.max(onLine ? 0.75 : 0.45, 1 - (vin - 12) / (onLine ? 55 : 30)); q *= k; if (!dive && onLine && run <= 1.5 && (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui'))) hv = k; if (vin > 18) note = note || '球太重'; }
   if (!dive && vin > 10 && run > 1.5) { q *= 1 - Math.min(0.3, (run - 1.5) * 0.12); note = note || '腳還在跑，沒站穩'; }
   if (chestSpray) q = .2;
   const tilt = dive ? 0 : walk.recvTilt || 0;
   if (Math.abs(tilt) > 0.15) { q *= 1 - 0.15 * Math.abs(tilt) / 0.8; }   // 斜著接：比正面接難控制一點
   // 球彈出去的方向：右肩高、手在右邊（接右邊的球）→ 平台面朝左前方，球往左前方彈回場中間，反之亦然
-  let ay = walk.yaw + tilt * 0.87; { const o = typeof okRecvFix === 'function' ? okRecvFix(q, ay, dive, b) : null; if (o) { q = o.q; ay = o.ay; } }   /* 手機簡單操作：滑動方向、按的時機、自動跑位的品質上限 */
+  let ay = walk.yaw + tilt * 0.87; { const o = typeof okRecvFix === 'function' ? okRecvFix(q, ay, dive, b) : null; if (o) { q = o.q; ay = o.ay; cap = o.cap ?? 1; } }   /* 手機簡單操作：滑動方向、按的時機、自動跑位的品質上限 */
   const afx = -Math.sin(ay), afz = -Math.cos(ay);   /* 12-10 使用者「擺平台方向沒有很影響接出去的方向」「53 度太多，大概 40」：以前 0.55 倍（轉到底球只偏 25 度）→ 0.87 倍，轉到底約 40 度 */
   const late = dive && o.pcx != null ? -((p.x - o.pcx) * fx + (p.z - o.pcz) * fz) : 0;   /* 撲救：球在手（身體前方）後面多少 m＝撲太晚 */
   const aim = dive && o.pcx != null ? clamp(1 - (Math.hypot(p.x - o.pcx, p.z - o.pcz) - 0.1) / 0.15, 0, 1) : 0;   /* 撲救：球打在手正中間多準 */
   const target = vbReceiveTarget({b, p, fx: afx, fz: afz, q, note, dive, vin, onLine, run, armDeg, late, aim});
   ({q, note} = target);
-  const {ct, second, tx, tz, ty, T, back, defl} = target;
+  const {ct, second, tx, tz, ty, T, back, defl, intoNet} = target;
+  const pep = vbPep(), first = ct && !pep && !second && !vmThird(), g = first && typeof vbRecvGrade === 'function' ? vbRecvGrade(q, ct, tx, tz, { hv, cap, defl: !!defl, shank: back || intoNet }) : q;   /* 第二下、第三下、跟陪練對碰照舊 */
+  if (window.__gym && window.__gym.lastRecv) window.__gym.lastRecv.g = +g.toFixed(2);
   const pk = tilt / 0.8, pf = dive ? 0.95 : RECV_PLAT.fwd * Math.cos(pk * 0.84), ps = dive ? pk * 0.36 : RECV_PLAT.fwd * Math.sin(pk * 0.84);   // 球貼到手臂平台實際的位置（有往旁邊擺就在旁邊）
   const plat = new THREE.Vector3(walk.x + fx * pf - fz * ps, dive ? Math.max(0.15, p.y) : vbRecvHy() - 0.12 + (walk.air ? walk.air.y : 0), walk.z + fz * pf + fx * ps), cp = p.clone().lerp(plat, 0.6);   // 前臂平台
   b.spike = null; vbMine(b);
   pose = 'bumpHit'; hands.visible = true; walk.flash = 0.45; skill.dip = 0.05; staPay('bump');
   const over = ct && ((vmThird() && q >= 0.32) || back);   // 第三球：下手把球送高高的過網（落在對面深處）；太衝＝平平的直接回對面
-  vbLaunch(b, cp, over ? (back ? vbOverVel(cp, ct, false, 0.6) : vbFacingOverVel(cp, ct, true, 1 - q)) : new THREE.Vector3((tx - cp.x) / T, (ty - cp.y) / T + 4.9 * T, (tz - cp.z) / T), 'bump', q, true);
+  vbLaunch(b, cp, over ? (back ? vbOverVel(cp, ct, false, 0.6) : vbFacingOverVel(cp, ct, true, 1 - q)) : new THREE.Vector3((tx - cp.x) / T, (ty - cp.y) / T + 4.9 * T, (tz - cp.z) / T), 'bump', g, true);
   tutEv('recv', { q, dive: !!dive, crouch: (!!walk.crouch || !!globalThis.document?.body?.classList.contains('touch-ui')) }, b);
   if (over && !back) note = '第三球：下手送過網';
-  vmOnTouch(b, vmMe(), 'bump'); if (!over && typeof vbRecvPop === 'function') vbRecvPop(b, vin); else vbFx(b, q);   /* 測試只抽出這個函式時沒有跳字 */
+  vmOnTouch(b, vmMe(), 'bump'); if ((!over || (back && first)) && typeof vbRecvPop === 'function') vbRecvPop(b, vin); else vbFx(b, q);   /* 測試只抽出這個函式時沒有跳字 */
   if (second && q >= 0.32 && !over) { vbMarkSet(b); const P2 = VM.host ? VM.poss[vmTeamOf(vmMe())] : null; if (P2) P2.fix = true; note = '下手舉高球（修正）'; }
   recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'bump' });
   if (VM.on && q >= 0.88 && !defl && !dive && !second) MREC.local.p++;   // WEB-010 戰績：完美接球
@@ -21351,7 +21365,8 @@ function vbDoManualSet(b, shot) {
   vbMine(b); walk.turn = null; pose = shot.back ? 'setBackOut' : 'setPush'; hands.visible = true; walk.flash = shot.back ? 0.85 : 0.5; walk.backLook = shot.back && VBSettings.values.cameraAssist !== false ? { t: 0, b, off: 0 } : null; skill.dip = 0.05; staPay(kind === 'set' ? 'set' : 'overhead');
   const pf = clamp((0.62 - q) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1), fault = kind === 'set' && gameRandom() < pf ? (err > 0.06 ? 'held' : 'double') : null;
   b.spike = null; b.setFault = fault; b.setTo = kind === 'set' && fix.spot && fix.spot.id ? fix.spot.id : null;   /* setTo＝快攻瞄的是誰。這兩個都要在 vbLaunch 之前記：擊球資料就是在裡面送給裁判的 */
-  vbLaunch(b, cp, velocity, 'set', q); if (kind === 'set') vbMarkSet(b);
+  let g = q; if (recv && ct && !vbPep() && typeof vbRecvGrade === 'function') { const L = vbPredict(cp, velocity, 2.3); g = vbRecvGrade(q, ct, L ? L.x : cp.x, L ? L.z : cp.z); }   /* 上手接球也要送到舉球區附近才算嗆司球 */
+  vbLaunch(b, cp, velocity, 'set', g); if (kind === 'set') vbMarkSet(b);
   recHit({ x: cp.x, y: cp.y, z: cp.z, v: velocity.length(), kind: 'set' });
   if (VM.on && kind === 'set') { const sn = VM.setNo || 1, stat = MREC.local.sets[sn] || (MREC.local.sets[sn] = { n: 0, f: 0 }); stat.n++; if (fault) stat.f++; }
   const [rn, rv] = fix.hit ? vbManualSetRoute(fix.spot, ang) : [0, ''];
@@ -22556,8 +22571,8 @@ function okRecvFix(q, ay, dive, b) {
   else y = ay;
   if (VM.on && vmThird()) walk.yaw = n + clamp(okAng(y - n), -0.7, 0.7);   // 送過網照身體面向
   const e = Math.abs(r.e), turn = Math.abs(okAng(y - ay)); let k = 1 - 0.3 * clamp((e - OK_GOOD) / 0.4, 0, 1); q *= k;
-  if (okHelped() || r.auto || (!r.sw && turn > 0.55)) q = Math.min(q, OK_CAP);
-  okFlash(r.e); r.done = true; return { q, ay: y };
+  const cap = okHelped() || r.auto || (!r.sw && turn > 0.55) ? OK_CAP : 1; q = Math.min(q, cap);
+  okFlash(r.e); r.done = true; return { q, ay: y, cap };
 }
 function okSetCap(q) { return OK1 && OK1.pr && OK1.pr.k === 'set' && okOn() && (okHelped() || OK1.pr.auto) ? Math.min(q, OK_CAP) : q; }
 function okAtkCap(q) { return OK1 && OK1.pr && OK1.pr.k === 'spike' && okOn() && okHelped() ? Math.min(q, OK_CAP) : q; }
