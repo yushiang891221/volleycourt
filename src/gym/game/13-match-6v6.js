@@ -457,7 +457,7 @@ function vmStaRings() {
       const bg = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.64, 48), M('#1B2638', 0.55)), fg = new THREE.Mesh(staArc(40), M('#30A46C', 0.95));
       bg.rotation.x = fg.rotation.x = -Math.PI / 2; fg.position.y = 0.003; bg.renderOrder = 20; fg.renderOrder = 21; r.add(bg, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
     }
-    seen.add(id); r.visible = true; r.position.set(g.position.x, 0.07, g.position.z);   // 抬高一點：球場地板比地面高幾公分，不然會被蓋住
+    seen.add(id); r.visible = true; mapLayFlat(r, g.position.x, g.position.z, 0.86, 0.07);   // 抬高一點：球場地板比地面高幾公分，不然會被蓋住；沙灘、雪地照地面高低放（12-23 使用者：沙堆把體力圈遮一半）
     const n = Math.round(clamp(v, 0, 1) * 40);
     if (n !== r.n) { r.n = n; r.fg.visible = n > 0; if (n > 0) r.fg.geometry = staArc(n); r.fg.material.color.set(v > 0.5 ? '#30A46C' : v > 0.3 ? '#F2B705' : '#E5484D'); }
   }

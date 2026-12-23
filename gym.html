@@ -3302,6 +3302,7 @@ function buildItem(it, courtIndex) {
     plane.rotation.x = -Math.PI / 2;
     plane.position.y = (lines ? 0.014 : 0.006) + courtIndex * 0.0015;
     plane.userData.courtFloor = true;
+    if (lines) plane.renderOrder = -3;   // 只有線的那種（練球室，半透明）：先畫，不然白線會蓋在噴漆上（12-23 使用者回報）
     if (gw) plane.userData.noInk = true;   // 練球室整片同一種木地板，場地外圍不要那圈描邊
     g.add(plane);
     const pc = '#22304A', use = it.use || def.court;
@@ -4743,7 +4744,7 @@ function mapRoomRule(rules) {
 }
 // 中途換場地：拆掉現在的戶外場景、燈光換回室內，再照新場地重建（renderItems → mapAfterBuild）；場上的人換赤腳／穿回鞋
 function mapSoftReset() {
-  MAPX.softKind = null; MAPX.sandMat = MAPX.sandU = null; MAPX.sky = MAPX.env = null; MAPX.htTex = MAPX.htGTex = null;
+  MAPX.softKind = null; MAPX.gnd = null; MAPX.sandMat = MAPX.sandU = null; MAPX.sky = MAPX.env = null; MAPX.htTex = MAPX.htGTex = null;
   for (const t of [HF.tex, HF.gtex]) t?.dispose(); HF.tex = HF.gtex = null; HF.h = null; HF.rects.length = 0;
 }
 function mapSwitch(kind) {
@@ -5196,7 +5197,28 @@ function mapBuildGround(sand) {
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
   const o = new THREE.Mesh(geo, mapSandMat(sand)); o.receiveShadow = true; o.userData.noPick = true; o.raycast = () => {};
+  MAPX.gnd = { xs, zs, nx, nz, pos };
   return [o];
+}
+// 畫面上的沙面、雪面在 (x, z) 有多高：照地面那塊網格的三角形內插（手機格子大，跟 mapGroundY 會差幾公分），室內回 0
+// 12-23 使用者「場地的地板會把噴漆跟體力圈蓋住」：貼在地上的圖照這個高度放，才不會埋進沙堆、雪堆
+function mapMeshY(x, z) {
+  const G = MAPX.gnd; if (!G || !mapSoft()) return 0;
+  const cell = (L, v) => { let a = 0, b = L.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (L[m] <= v) a = m; else b = m; } return a; };
+  const i = cell(G.xs, x), j = cell(G.zs, z), y = (p, q) => G.pos[(q * G.nx + p) * 3 + 1];
+  const u = clamp((x - G.xs[i]) / (G.xs[i + 1] - G.xs[i]), 0, 1), v = clamp((z - G.zs[j]) / (G.zs[j + 1] - G.zs[j]), 0, 1), b = y(i + 1, j), c = y(i, j + 1);
+  if (u + v <= 1) { const a = y(i, j); return a + (b - a) * u + (c - a) * v; }
+  const d = y(i + 1, j + 1); return d + (c - d) * (1 - u) + (b - d) * (1 - v);
+}
+// 平的圈圈（半徑 r）放在沙面、雪面上：照圈圈底下的斜度傾斜，再抬到整圈都露出來；室內照舊平放在 y0
+const _mlUp = new THREE.Vector3(0, 1, 0), _mlN = new THREE.Vector3();
+function mapLayFlat(o, x, z, r, y0) {
+  if (!mapSoft() || !MAPX.gnd) { o.position.set(x, y0, z); o.quaternion.identity(); return; }
+  const h = []; let m = 0, a = 0, b = 0, up = 0;
+  for (let k = 0; k < 12; k++) { const c = Math.cos(k * Math.PI / 6), s = Math.sin(k * Math.PI / 6), y = mapMeshY(x + c * r, z + s * r); h.push([c, s, y]); m += y / 12; a += y * c / 6; b += y * s / 6; }
+  for (const [c, s, y] of h) up = Math.max(up, y - m - a * c - b * s);
+  up = Math.max(up, mapMeshY(x, z) - m);
+  o.position.set(x, m + up + 0.03, z); o.quaternion.setFromUnitVectors(_mlUp, _mlN.set(-a / r, 1, -b / r).normalize());
 }
 // 海（使用者：「海不夠逼真」）：浪跟海岸線平行、一波一波往岸上推（約 7 秒一波），靠岸變高、碎成白浪，最後薄薄一層沖上沙灘再退回去；
 //   水越淺越透明（看得到底下的沙）、越深越藍；天空倒影、太陽反光照材質算；浪頂薄的地方透光偏綠
@@ -16892,7 +16914,8 @@ function sprayAim() {
   const me = new THREE.Vector3(walk.x, 1.2, walk.z), B = hallBounds();
   let best = null;
   SPRAY.ray.set(o, dir); SPRAY.ray.far = 40;
-  for (const h of SPRAY.ray.intersectObject(buildingGroup, true)) {
+  // 12-23 體育館、沙灘、雪地把練球室整個藏起來：看不見的牆不能噴（以前噴漆會浮在半空中）
+  if (buildingGroup.visible) for (const h of SPRAY.ray.intersectObject(buildingGroup, true)) {
     if (!h.face || !h.object.visible || h.object.userData.noInk) continue;
     _spN.copy(h.face.normal).transformDirection(h.object.matrixWorld);
     if (Math.abs(_spN.y) > 0.25) continue;   // 只要直立的牆（屋頂、樑不算）
@@ -16901,8 +16924,9 @@ function sprayAim() {
     best = { p: h.point.clone(), n: _spN.clone(), wall: true, d: h.distance }; break;
   }
   if (dir.y < -0.02) {
-    const d = -o.y / dir.y, p = o.clone().addScaledVector(dir, d);
-    if ((!best || d < best.d) && p.x > B.x0 + 0.3 && p.x < B.x1 - 0.3 && p.z > B.z0 + 0.3 && p.z < B.z1 - 0.3) best = { p, n: new THREE.Vector3(0, 1, 0), wall: false, d };
+    let d = -o.y / dir.y; const p = o.clone().addScaledVector(dir, d);
+    if (mapSoft()) for (let i = 0; i < 3; i++) { d = (mapMeshY(p.x, p.z) - o.y) / dir.y; p.copy(o).addScaledVector(dir, d); }   // 沙堆、雪堆：看著的那一點在坡面上
+    if ((!best || d < best.d) && (buildingGroup.visible ? p.x > B.x0 + 0.3 && p.x < B.x1 - 0.3 && p.z > B.z0 + 0.3 && p.z < B.z1 - 0.3 : sprayWalkable(p))) best = { p, n: new THREE.Vector3(0, 1, 0), wall: false, d };
   }
   if (!best) return null;
   const flat = Math.hypot(best.p.x - me.x, best.p.z - me.z);
@@ -16910,16 +16934,19 @@ function sprayAim() {
   if (best.wall) best.p.y = clamp(best.p.y, SPRAY.WALL / 2 + 0.05, 4.4);
   return best;
 }
+// 比賽地圖沒有牆：人走得到的地方才能噴（不會噴到海裡、看板外）
+function sprayWalkable(p) { const [x, z] = mapWalkClamp(p.x, p.z); return Math.hypot(x - p.x, z - p.z) < 0.05; }
 // 放一張：地板的圖上方朝噴的人看出去的方向（自己看是正的），牆上的圖照牆擺正
 function sprayPlace(owner, id, p, n, yaw) {
   sprayRemove(owner);
   if (SPRAY.list.size >= SPRAY.MAX) { let old = null; for (const s of SPRAY.list.values()) if (!old || s.t0 < old.t0) old = s; if (old) sprayRemove(old.owner); }
   if (!SPRAY.geo) SPRAY.geo = new THREE.PlaneGeometry(1, 1);
-  const mat = new THREE.MeshStandardMaterial({ map: sprayTex(id), transparent: true, roughness: 0.92, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const mat = new THREE.MeshStandardMaterial({ map: sprayTex(id), transparent: true, roughness: 0.92, metalness: 0, depthWrite: false, ...FLOOR_PO });   // 跟其他地上的圈圈一樣往前推（以前 -4，比別的少）
   mat.color.setScalar(0.72);   // 球館燈很亮：原色會被泛光吃掉變白，壓暗一點才像漆
   const m = new THREE.Mesh(SPRAY.geo, mat), floor = n.y > 0.9;
   m.renderOrder = -1; m.userData.noInk = true; m.raycast = () => {};   /* 12-07：比半透明的網子、玻璃先畫，網子才會蓋在噴漆上面（以前 3＝後畫，噴漆把網子蓋掉） */
-  if (floor) {
+  if (floor && mapSoft()) m.geometry = sprayDrape(p.x, p.z, yaw + Math.PI);
+  else if (floor) {
     m.scale.setScalar(SPRAY.FLOOR);
     m.rotation.set(-Math.PI / 2, yaw + Math.PI, 0, 'YXZ');   // 平放；上方朝噴的人前面
     m.position.set(p.x, 0.012, p.z);
@@ -16933,6 +16960,12 @@ function sprayPlace(owner, id, p, n, yaw) {
   SPRAY.list.set(owner, { owner, m, t0: performance.now() });
   sprayHiss(m.position);
 }
+// 沙灘、雪地：地面高高低低，圖切成小格、每個角照沙面（雪面）的高度貼上去（12-23 使用者「地板會把噴漆蓋住，遮全部或遮一半」：以前固定離地 1.2 公分，埋進沙堆）
+function sprayDrape(x, z, yaw) {
+  const N = 14, g = new THREE.PlaneGeometry(SPRAY.FLOOR, SPRAY.FLOOR, N, N), P = g.attributes.position, c = Math.cos(yaw), s = Math.sin(yaw);
+  for (let i = 0; i < P.count; i++) { const a = P.getX(i), b = -P.getY(i), wx = x + a * c + b * s, wz = z - a * s + b * c; P.setXYZ(i, wx, mapMeshY(wx, wz) + 0.012, wz); }
+  g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+}
 // 「嘶—」噴漆聲：一小段雜訊過帶通濾波，越遠越小聲
 function sprayHiss(at) {
   try {
@@ -16945,7 +16978,7 @@ function sprayHiss(at) {
     src.connect(bp).connect(g).connect(bus.master); src.start(t); src.stop(t + 0.55);
   } catch (_) { /* 不支援就安靜 */ }
 }
-function sprayRemove(owner) { const s = SPRAY.list.get(owner); if (!s) return; scene.remove(s.m); s.m.material.dispose(); SPRAY.list.delete(owner); }
+function sprayRemove(owner) { const s = SPRAY.list.get(owner); if (!s) return; scene.remove(s.m); s.m.material.dispose(); if (s.m.geometry !== SPRAY.geo) s.m.geometry.dispose(); SPRAY.list.delete(owner); }
 function sprayClear() { for (const k of [...SPRAY.list.keys()]) sprayRemove(k); }
 function sprayAllowed() { return !(VM.on && emoKeyBlocked(vmMe())); }
 function sprayDo(id = mySpray()) {
@@ -24846,7 +24879,7 @@ function vmStaRings() {
       const bg = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.64, 48), M('#1B2638', 0.55)), fg = new THREE.Mesh(staArc(40), M('#30A46C', 0.95));
       bg.rotation.x = fg.rotation.x = -Math.PI / 2; fg.position.y = 0.003; bg.renderOrder = 20; fg.renderOrder = 21; r.add(bg, fg); r.fg = fg; r.n = -1; scene.add(r); STA_RING.set(id, r);   // 排在所有地板貼圖（球場線、標誌）之後才畫：不會被半透明的地板貼圖蓋掉
     }
-    seen.add(id); r.visible = true; r.position.set(g.position.x, 0.07, g.position.z);   // 抬高一點：球場地板比地面高幾公分，不然會被蓋住
+    seen.add(id); r.visible = true; mapLayFlat(r, g.position.x, g.position.z, 0.86, 0.07);   // 抬高一點：球場地板比地面高幾公分，不然會被蓋住；沙灘、雪地照地面高低放（12-23 使用者：沙堆把體力圈遮一半）
     const n = Math.round(clamp(v, 0, 1) * 40);
     if (n !== r.n) { r.n = n; r.fg.visible = n > 0; if (n > 0) r.fg.geometry = staArc(n); r.fg.material.color.set(v > 0.5 ? '#30A46C' : v > 0.3 ? '#F2B705' : '#E5484D'); }
   }

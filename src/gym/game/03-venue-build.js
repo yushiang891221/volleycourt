@@ -433,6 +433,7 @@ function buildItem(it, courtIndex) {
     plane.rotation.x = -Math.PI / 2;
     plane.position.y = (lines ? 0.014 : 0.006) + courtIndex * 0.0015;
     plane.userData.courtFloor = true;
+    if (lines) plane.renderOrder = -3;   // 只有線的那種（練球室，半透明）：先畫，不然白線會蓋在噴漆上（12-23 使用者回報）
     if (gw) plane.userData.noInk = true;   // 練球室整片同一種木地板，場地外圍不要那圈描邊
     g.add(plane);
     const pc = '#22304A', use = it.use || def.court;
