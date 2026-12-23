@@ -74,11 +74,14 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await ev('window.__eat = true'); await down(1, ...J); await move(1, 45); await down(2, ...B.bump); await until(`${RECV} && ${JOY} > 0.5`); await up(2);
     ok(await until(`!${RECV}`, 1500) && await ev(`${JOY} > 0.5`), '接的放開沒收到：手收起來，搖桿那根手指不受影響'); await up(1); ok(await until(`${JOY} === 0`, 1500), '搖桿的放開沒收到：也會停'); await ev('window.__eat = false');
 
+    if (process.env.CPU) await send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });   // 本機模擬慢機器：CPU=6 node tests/verify-touch-hold.cjs
     // ---- 3. 倒地、暫停時先按住
-    const lie = `__gym.walk.dive = null; __gym.walk.air = null; __gym.walk.down = 0.8; void 0`, stood = `!(__gym.walk.down > 0)`;
-    for (const [k, x, n] of [['bump', RECV, '接'], ['set', SET, '舉']]) { await ev(lie); await down(2, ...B[k]); await sl(80); const early = await ev(x); await until(stood); ok(!early && await until(x, 1500), `倒地時按住「${n}」：站起來就接上`); await up(2); await until(`!${x}`, 2500); await sl(300); }
-    await ev(lie); await down(1, ...J); await move(1, 120); await down(2, ...B.bump); await until(stood); ok(await until(RECV, 1500) && !await ev('!!__gym.walk.dive'), '推著跑、倒地時按住「接」：站起來是接，不會又撲一次'); await up(2); await up(1);
-    await ev(lie); await down(2, ...B.bump); await sl(80); await up(2); await until(stood); ok(await still(`!${RECV}`, 500), '倒地時點一下就放：站起來不會自己伸手');
+    // 倒地鎖住到檢查說可以站（12-23 GitHub 機器慢：以前只倒 0.8 秒，還沒讀到「倒地時沒伸手」人就站起來了，faa2ec1 紅在這裡）
+    const lie = `__gym.walk.dive = null; __gym.walk.air = null; Object.defineProperty(__gym.walk, 'down', { configurable: true, enumerable: true, get: () => 0.8, set() {} }); void 0`;
+    const rise = `Object.defineProperty(__gym.walk, 'down', { configurable: true, enumerable: true, writable: true, value: 0.05 }); void 0`, stood = `!(__gym.walk.down > 0)`;
+    for (const [k, x, n] of [['bump', RECV, '接'], ['set', SET, '舉']]) { await ev(lie); await down(2, ...B[k]); await sl(80); const early = await ev(x); await ev(rise); await until(stood); const got = await until(x, 4000); ok(!early && got, `倒地時按住「${n}」：站起來就接上`, { 倒地時就伸手: early, 站起來有接上: got }); await up(2); await until(`!${x}`, 2500); await sl(300); }
+    await ev(lie); await down(1, ...J); await move(1, 120); await down(2, ...B.bump); await sl(80); await ev(rise); await until(stood); ok(await until(RECV, 4000) && !await ev('!!__gym.walk.dive'), '推著跑、倒地時按住「接」：站起來是接，不會又撲一次'); await up(2); await up(1);
+    await ev(lie); await down(2, ...B.bump); await sl(80); await up(2); await ev(rise); await until(stood); ok(await still(`!${RECV}`, 500), '倒地時點一下就放：站起來不會自己伸手');
     const PZ = `Object.defineProperty(__gym.walk, 'paused', { configurable: true, enumerable: true, get: () => true, set() {} }); void 0`, go = `(Object.defineProperty(__gym.walk, 'paused', { configurable: true, enumerable: true, writable: true, value: false }), true)`;   // 鎖住暫停（遊戲看到沒理由的暫停會自己放開）
     await ev(PZ); await down(1, ...J); await move(1, 45); await down(2, ...B.bump); await sl(80); const p0 = await ev(`[${JOY}, ${RECV}, !!__gym.walk.paused]`); await until(go);
     ok(p0[0] === 0 && !p0[1] && p0[2] && await until(`${JOY} > 0.5 && ${RECV}`, 1500), '暫停（重播）時先按住搖桿和「接」：恢復後都接上', p0); await up(2); await up(1); ok(await until(`${JOY} === 0 && !${RECV}`, 1500), '接上之後放開：都停');
