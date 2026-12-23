@@ -1098,13 +1098,17 @@ function vbSpikeShow(kmh, h, S, at = null) {
 // 12-17 使用者：舉球、接球也跳字，第二行寫「Bad X／Nice／Chance !」，而且「要對照真正球出來的軌跡紅色綠色黃色，不要不一致」
 //   → 評價直接用這一下光帶的品質 b.trQ（vbTrailColor 同一組門檻：0.88 以上黃＝Chance !、0.6 以上綠＝Nice、其他紅＝Bad X），字也是同一個顏色
 //   12-17 使用者練習攔網沒看到跳字＝練習／教學（VBTutorial.active）以前不跳 → 到處都跳；這些動作原本教學才有的 PERFECT／GOOD／BAD（vbFx）不再疊
-const VB_GRADE = [[0.88, 'Chance !', '#FFCF33'], [0.6, 'Nice', '#45F0A0'], [-1, 'Bad X', '#FF4560']];
-function vbGradePop(b, l1, kmh = null) {
+//   12-23 使用者改中文：接球「嗆司球／普通／接噴」、舉球「到位／普通／差的原因」（顏色、門檻照舊，跟光帶同一個數）；why＝舉差的原因
+const VB_GRADE = [[0.88, '#FFCF33'], [0.6, '#45F0A0'], [-1, '#FF4560']];
+function vbGradePop(b, l1, kmh = null, words = ['到位', '普通', '離球太遠']) {
   if (!b) return;
-  const g = VB_GRADE.find((x) => (b.trQ ?? 1) >= x[0]);
-  vbPop(l1, g[1], b.m.position.clone(), kmh, g[2]);
+  const i = VB_GRADE.findIndex((x) => (b.trQ ?? 1) >= x[0]);
+  vbPop(l1, words[i], b.m.position.clone(), kmh, VB_GRADE[i][1]);
 }
-function vbRecvPop(b, vin) { const k = Math.round(vin * 3.6); vbGradePop(b, `接起 <b class="sp-k">${k}</b><small>km/h</small>`, k); }
+function vbRecvPop(b, vin) { const k = Math.round(vin * 3.6); vbGradePop(b, `接起 <b class="sp-k">${k}</b><small>km/h</small>`, k, ['嗆司球', '普通', '接噴']); }
+function vbSetPop(b, l1, q, why) { vbGradePop(b, l1, null, ['到位', '普通', (b.trQ ?? q) < q - 0.01 ? '同時碰到球' : why]); }   // 光帶的品質比自己舉的還低＝跟隊友同時碰到（vmSimMate）
+// 攔網的字（自己、別人同一套）：擦到指尖、撐起來＝One Touch !
+const VB_BLOCK_WORD = { stuff: 'Monster Block !', out: 'Touch Out', through: '打穿' };
 const VB_SET_NAME = ['', '4 號位', '快攻', '2 號位', '後排 6 號位', '後排 1 號位', '3 號位', '後排 5 號位'];
 function vbHitAttack(b, d, tip, chg = null) {
   const pb = b.m.position.clone(), H = vbHand(), dy = pb.y - H.y, air = !!walk.air, ct = vbCourt(), p = pb.clone();   // 從球現在的位置打出去（不再把球移到手上）   // 球貼在手掌前面出去
@@ -1963,7 +1967,7 @@ function vbDoManualSet(b, shot) {
   recHit({ x: cp.x, y: cp.y, z: cp.z, v: velocity.length(), kind: 'set' });
   if (VM.on && kind === 'set') { const sn = VM.setNo || 1, stat = MREC.local.sets[sn] || (MREC.local.sets[sn] = { n: 0, f: 0 }); stat.n++; if (fault) stat.f++; }
   const [rn, rv] = fix.hit ? vbManualSetRoute(fix.spot, ang) : [0, ''];
-  if (typeof vbGradePop !== 'function') { /* 測試只抽出這個函式時沒有跳字 */ } else if (recv) vbRecvPop(b, vin); else if (!over) vbGradePop(b, fix.hit ? vbManualSetName(fix.spot, ang).replace('・給起跳的隊友', '') : '舉球');   /* 12-17 舉球跳字 */
+  if (typeof vbGradePop !== 'function') { /* 測試只抽出這個函式時沒有跳字 */ } else if (recv) vbRecvPop(b, vin); else if (!over) vbSetPop(b, fix.hit ? vbManualSetName(fix.spot, ang).replace('・給起跳的隊友', '') : '舉球', q, vbManualSetQuality(Math.hypot(right, fore), 0, 0, shot.back, false) <= vbManualSetQuality(0, err, 0, false, false) ? '離球太遠' : err > 0 ? '太晚' : '太早');   /* 12-17 舉球跳字；舉差了寫扣最多的那一項（站位或時機） */
   tutEv(recv ? 'recv' : 'set', { manual: true, overhead: recv, back: shot.back, angle: ang, fraction: shot.fraction, n: rn, v: rv, q }, b);
   VB.setN = rn || (shot.back ? 3 : 1); vmOnTouch(b, vmMe(), 'set'); if (over || typeof vbGradePop !== 'function') vbFx(b, q);   /* 12-17 有跳字就不再疊 PERFECT／GOOD／BAD */
   // 告訴玩家這一下哪裡好、哪裡要改
@@ -2150,7 +2154,7 @@ function vbSendSet(b, tx, tz, ty, T, n, who, cp, q = 0.9) {
 function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
   if (vmRotSet() && (v === 'quick' || v === 'wheelQuick' || (n === 2 && !v))) v = 'high3';   // 輪轉模式沒有快攻
   const tutorialSet = { n, v: v || SET_DEF[n] || 'high', menu: !!menu, def: !v || v === SET_DEF[n] };
-  const pep = vbPep(); b.setFault = null;
+  const pep = vbPep(), q0 = q; b.setFault = null;   // q0＝還沒算離網多遠之前的品質（跳字寫原因用）
   if (pep && !menu) {   // 對碰：不管按 1～4，都舉給陪練（他會打你）
     const [hx, hz] = vbFwd(), hp = new THREE.Vector3(walk.x + hx * 0.28, camera.position.y + 0.3, walk.z + hz * 0.28), cp = b.m.position.clone().lerp(hp, 0.7), D = Math.hypot(pep.x - cp.x, pep.z - cp.z), T = clamp(0.9 + D * 0.1, 1.1, 1.6), e = (1 - q) * 1.6;
     const tx = pep.x + rkGauss() * e, tz = pep.z + rkGauss() * e;
@@ -2199,7 +2203,7 @@ function vbDoSet(b, n, q = 0.9, hy = 0.3, v = null, menu = false) {
   const pf = clamp((0.5 - q) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1); b.setFault =   /* 舉對幫忙舉球：連擊、持球機率只剩三成 */ Math.random() < pf ? (hy < -0.3 ? 'held' : 'double') : null;
   b.setTo = mbq && mbq.id ? mbq.id : null;   /* 快攻給誰：跟著擊球資料送給裁判 */
   vbSendSet(b, tx, tz, ty, T, n, who, cp, q);
-  if (!b.thirdReturn && typeof vbGradePop === 'function') vbGradePop(b, save ? '從標誌桿外側救回來' : mbq ? '快攻' : VB_SET_NAME[n] || '舉球');   /* 12-17 舉球跳字 */
+  if (!b.thirdReturn && typeof vbGradePop === 'function') vbSetPop(b, save ? '從標誌桿外側救回來' : mbq ? '快攻' : VB_SET_NAME[n] || '舉球', q, q < q0 * 0.85 ? '離網太遠' : hy < -0.3 ? '太晚' : '離球太遠');   /* 12-17 舉球跳字 */
   if (VM.on) { const sn = VM.setNo || 1, x = MREC.local.sets[sn] || (MREC.local.sets[sn] = { n: 0, f: 0 }); x.n++; if (b.setFault) x.f++; }   // WEB-010 戰績：這一局舉了幾球、有沒有連擊持球
   tutEv('set', { ...tutorialSet, n: n === 6 ? tutorialSet.n : n }, b);
   VB.setN = mbq ? 2 : n;   // 舉到哪個號位（決定誰打）
@@ -2235,7 +2239,8 @@ function vbBlockTest(b, h) {
   vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); if (kind === 'stuff') vbHitStop(b, 1);   /* 12-11 擊中停頓：自己攔死才停 */ vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind], true);
   toast({ stuff: '攔網成功！🧱', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
   b.spike = null; vbMine(b); b.blkT = performance.now();
-  if (kind !== 'pan' && typeof vbPop === 'function') vbPop(kind === 'stuff' ? 'Monster Block !' : 'Touch !', `擋下 <b class="sp-k">${vinK}</b><small>km/h</small>`, p.clone(), vinK);   /* 12-17 使用者：攔死「Monster Block !」、其他「Touch !」，第二行擋下的球速 */
+  /* 12-17 使用者：攔死「Monster Block !」、第二行擋下的球速；12-23：碰到＝One Touch !、打手出界＝Touch Out、被打穿＝打穿（後兩種沒擋下來，只寫球速） */
+  if (kind !== 'pan' && typeof vbPop === 'function') { const w = VB_BLOCK_WORD[word === '碰手了！' ? 'touch' : kind]; vbPop(w || 'One Touch !', `${!w || kind === 'stuff' ? '擋下 ' : ''}<b class="sp-k">${vinK}</b><small>km/h</small>`, p.clone(), vinK); }
   if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
   vmOnTouch(b, vmMe(), 'block');
   recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'block' });

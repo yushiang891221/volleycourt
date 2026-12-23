@@ -1122,11 +1122,11 @@ function serveLaunch(ball, p0, type, q, aim, chg = null, how = null) {
   while (balls.length > 8) { const old = balls.shift(); ballsGroup.remove(old.m); }
   const zt = C ? { sweet: '・完美蓄力', over: '・用力過猛', late: '・蓄過頭一點', light: '・輕', mid: '' }[C.zone] : '';
   // 跳發：只說球速；沒打好就說最差的那一項，下一球知道改哪裡
-  const why = J && J.P < 0.85 ? Object.entries({ toss: '拋太低', high: '打點太低', time: (how && how.early > 0.2) ? '揮太早' : '沒打正', chg: J.zone === 'late' || J.zone === 'over' ? '用力過猛' : '力道太輕' }).sort((x, y) => (1 - J.f[y[0]]) * JSV.w[y[0]] - (1 - J.f[x[0]]) * JSV.w[x[0]])[0][1] : '';
+  const why = J && J.P < 0.85 ? Object.entries({ toss: '拋太低', high: '打點太低', time: how && 1 - ((how.early || 0) - 0.12) / 0.33 < (q - 0.3) / 0.65 ? '揮太早' : '離球太遠' /* 跟 jumpServePower 的 time 同一組數：扣比較多的那個 */, chg: J.zone === 'late' || J.zone === 'over' ? '用力過猛' : '力道太輕' }).sort((x, y) => (1 - J.f[y[0]]) * JSV.w[y[0]] - (1 - J.f[x[0]]) * JSV.w[x[0]])[0][1] : '';
   // 12-23 使用者「接扣攔舉不是會出現黃色的字，發球也要有」：跟扣球同一種黃字，第一行時速、第二行一個詞（跳發沒打好＝最該改的那一項）
   //   跳飄（使用者「那飄球的提示呢 本來就不會拋高」）：好壞看有沒有打正、力道有沒有停在金色（金色飄最兇），不寫拋球高低
-  const fw = !C || chg == null ? '跳飄' : q < 0.6 ? '沒打正' : sweet ? '飄得很兇' : C.zone === 'over' || C.zone === 'late' ? '用力過猛' : '力道太輕';
-  if (typeof vbPop === 'function') { const kmh = Math.round(v.length() * 3.6); vbPop(`<b class="sp-k">${kmh}</b><small>km/h</small>`, type === 'jump' ? (jv.net ? '太短又太大力' : why || '完美跳發') : { std: '站發', float: '飄球', jfloat: fw }[type], p0, kmh); }
+  const fw = q < 0.6 ? '離球太遠' : !C || chg == null || sweet ? '飄浮球' : C.zone === 'over' || C.zone === 'late' ? '用力過猛' : '力道太輕';
+  if (typeof vbPop === 'function') { const kmh = Math.round(v.length() * 3.6); vbPop(`<b class="sp-k">${kmh}</b><small>km/h</small>`, type === 'jump' ? (jv.net ? '太短太大力' : why || '完美跳發') : { std: '站發', float: '飄浮球', jfloat: fw }[type], p0, kmh); }
   toast({ std: '發球！', float: '飄球！', jump: J && (J.P >= 0.85 ? '完美跳發！' : '跳發 ') + Math.round(v.length() * 3.6) + ' km/h' + (jv.net ? '・太短又太大力' : why ? '・' + why : ''), jfloat: (sweet ? '跳飄！飄得很兇' : '跳飄！') + (sweet ? '' : zt) }[type], 1100);
 }
 // ---- 站發（左鍵）／站飄（右鍵）：左手把球拋到頭前上方，右手拉弓、在最高點附近揮臂
@@ -1249,12 +1249,12 @@ function jumpServeHit(type, chg = null) {
   if (d > 1.1 || srvGndHigh(s.ball, H)) { if (!s.pend) s.pend = { type, t: s.t, chg }; return; }   // 按早了：先不算揮空，0.5 秒內球掉到手邊就自動打（站著打等球掉到手的高度，見 srvGndHigh）
   const q = clamp(1 - (Math.max(0, d - 0.3) / 0.8) * 0.65, 0.3, 1);
   s.hit = true; s.hitT = s.t; s.ball.material = ballMat;
-  const kind = s.free ? (walk.air ? (s.spin ? 'jump' : 'jfloat') : s.spin ? 'std' : 'float') : type === 'float' ? 'jfloat' : 'jump';   // 拋起來會轉＝打出去也轉；不轉＝飄
+  const kind = s.free ? (walk.air ? (s.spin ? 'jump' : 'jfloat') : 'std') : type === 'float' ? 'jfloat' : 'jump';   // 跳起來打：拋起來會轉＝打出去也轉、不轉＝飄；站著打一律一般發球（12-23 使用者「改成不會飄就是正常發過去」）
   serveLaunch(s.ball, s.ball.position.clone(), kind, q, s.aim, walk.air ? chg : null, { toss: s.k, early: s.early || 0 });
 }
 // ---- 2026-12-06 使用者：發球改成「蓄力拋球 → 自己助跑、自己起跳 → 空中蓄力打」（取代站發、站飄、自動助跑的跳發）
 //   發球區拿著球按住左鍵（或空白鍵；手機按住「扣」或「跳」）蓄力，放開＝拋球：
-//     蓄力不到一半＝雙手往上拋矮球（0.6～1.4 m）、球不轉 → 打出去是飄球（站著打＝站飄、跳起來打＝跳飄）
+//     蓄力不到一半＝雙手往上拋矮球（0.6～1.4 m）、球不轉 → 跳起來打＝跳飄；站著打＝站發（12-23 起不飄）
 //     蓄力超過一半＝左手單手高拋（2.4～4.6 m）、球往前轉、往前拋比較遠 → 打出去是上旋（站著打＝站發、跳起來打＝跳發）
 //   拋完自己走、按空白鍵起跳，空中按住左鍵蓄力、放開揮臂（跟扣球一樣）；地上按左鍵＝站著打；球掉下去沒打到＝發球失誤
 const TOSS = { full: 1.1, spin: 0.5, tap: 0.2 / 1.1 }, TOSS_V = new THREE.Vector3();
@@ -1310,7 +1310,7 @@ function tossServe(c) {
   staPay('serve'); hands.visible = true; pose = spin ? 'toss' : 'toss2';
   if (tap) toast(coarse() ? '原地拋：球發亮再按「扣」' : '原地拋：球發亮再按左鍵', 1600);
   else if (coarse()) { vbTossAuto(walk.jserve); if (!okOn()) toast(spin ? '高拋（會轉）：自動助跑起跳，空中按住「扣」放開打' : '矮拋（不轉）：自動起跳，空中按住「扣」放開打＝跳飄', 1600); }
-  else toast(spin ? '高拋（會轉）：自己助跑起跳，空中按住左鍵打' : '矮拋（不轉）：站著或跳起來打＝飄球', 1600);
+  else toast(spin ? '高拋（會轉）：自己助跑起跳，空中按住左鍵打' : '矮拋（不轉）：跳起來打＝飄球、站著打＝一般發球', 1600);
 }
 // 手機（2026-12-06 使用者）：拋球照電腦（按住蓄力、放開拋），助跑和起跳照以前自動——算好球掉到跳起來的手邊是什麼時候、在哪裡，
 //   自動往前走過去、準時起跳；空中按住「扣」蓄力、放開打。起跳前自己按「跳」就照自己的

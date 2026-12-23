@@ -2003,6 +2003,7 @@ export function createGameCore(S = {}) {
   }
   const SPK_KMH = { lo: 60, span: 79, max: 139 };
   function vbPop(...a) { return S.vbPop ? S.vbPop(...a) : undefined; }
+  const VB_BLOCK_WORD = { stuff: 'Monster Block !', out: 'Touch Out', through: '打穿' };
   const RECV_CROUCH = { stand: 1.45, crouch: 0.3, crouchMag: 0.5, crouchDy: -0.5, crouchDT: 0.15 };
   function vbHardDefl(vin, q, absorb, vzIn, skill = 1, crouch = null) {
     const ex = clamp((vin - 13) / 14, 0, 1), cm = crouch === true ? RECV_CROUCH.crouch : crouch === false ? RECV_CROUCH.stand : 1;
@@ -2066,7 +2067,8 @@ export function createGameCore(S = {}) {
     vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); if (kind === 'stuff') vbHitStop(b, 1);   /* 12-11 擊中停頓：自己攔死才停 */ vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind], true);
     toast({ stuff: '攔網成功！🧱', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
     b.spike = null; vbMine(b); b.blkT = performance.now();
-    if (kind !== 'pan' && typeof vbPop === 'function') vbPop(kind === 'stuff' ? 'Monster Block !' : 'Touch !', `擋下 <b class="sp-k">${vinK}</b><small>km/h</small>`, p.clone(), vinK);   /* 12-17 使用者：攔死「Monster Block !」、其他「Touch !」，第二行擋下的球速 */
+    /* 12-17 使用者：攔死「Monster Block !」、第二行擋下的球速；12-23：碰到＝One Touch !、打手出界＝Touch Out、被打穿＝打穿（後兩種沒擋下來，只寫球速） */
+    if (kind !== 'pan' && typeof vbPop === 'function') { const w = VB_BLOCK_WORD[word === '碰手了！' ? 'touch' : kind]; vbPop(w || 'One Touch !', `${!w || kind === 'stuff' ? '擋下 ' : ''}<b class="sp-k">${vinK}</b><small>km/h</small>`, p.clone(), vinK); }
     if (NET.on) netBallHit(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7));
     vmOnTouch(b, vmMe(), 'block');
     recHit({ x: p.x, y: p.y, z: p.z, v: b.v.length(), kind: 'block' });

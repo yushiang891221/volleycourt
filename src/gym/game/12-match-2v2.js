@@ -467,7 +467,7 @@ function vbBlockFx(pos, type, mine = false) {
   const r1 = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.24, 36), M(0.95)), r2 = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.14, 36), M(0.8)), flash = new THREE.Mesh(new THREE.CircleGeometry(0.22, 24), M(0.9));
   for (const m of [r1, r2, flash]) { m.renderOrder = 22; g.add(m); }
   scene.add(g);
-  if (!mine && typeof vbPop === 'function') vbPop(type === 'stuff' ? 'Monster Block !' : 'Touch !', '', pos.clone());
+  if (!mine && typeof vbPop === 'function') vbPop(VB_BLOCK_WORD[type] || 'One Touch !', '', pos.clone());
   vbBurst(pos, col, n, type === 'stuff' ? 3.6 : 2.4); if (type === 'stuff' || type === 'out') vbBurst(pos, '#FFFFFF', 10, 1.6);
   if (type === 'stuff' && pos.distanceTo(camera.position) < 10) vbShake(0.32, 0.11);
   const t0 = performance.now();
