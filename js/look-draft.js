@@ -5,6 +5,7 @@ import { decodeLook, encodeEquip, decodeEquip, lookFromReal, EQUIP } from './ava
 import { normReal, encodeReal, decodeReal, randomReal, REAL_DEFAULTS, REAL_OPTIONS } from './real-look.js';
 import { decodeJersey, CUT_TOP } from './jersey.js';
 import { readLook, saveLook, readSexLooks, keepSexLook, readEquip, saveEquip, readTeamWear, wearTeamJersey, readTee, wearTee, readBasicKit, wearBasicJersey, BASIC_JERSEYS, HEAD_ONE, LONG_ARM_OFF, EQ_CLASH, wearEquip, fitEquip } from './appearance.js';
+import { canWear } from './shop-own.js';
 import { LOOK_SETS, pastLooks, pastShot } from './look-sets.js';
 
 const cleanEq = (eq, L) => { const e = fitEquip({ ...(eq || {}) }, L), o = {}; for (const k of Object.keys(EQUIP)) if (e[k] | 0) o[k] = e[k] | 0; return o; };
@@ -66,7 +67,7 @@ export function firstMine(D) {
 // 套用一格。has：{ phones, tee, jerseys } 這個人現在有什麼；沒有的換成基本款，不會因為套用就拿到
 export function wearSlot(D, s, has = {}) {
   const L = decodeReal(s.l); if (!L) return; setSex(D, L.sex); D.L = normReal({ ...L, num: D.L.num, hand: D.L.hand });
-  const eq = decodeEquip(s.e) || {}; if (!has.phones) eq.phones = 0;
+  const eq = decodeEquip(s.e) || {}; if (!has.phones) eq.phones = 0; for (const x in eq) if (!canWear(x, eq[x])) eq[x] = 0;   // 商店賣的沒買過＝沒戴
   let k = s.k; if (k.t === 'team') { const i = (has.jerseys || []).indexOf(k.c); k = i >= 0 ? { t: 'team', i, c: k.c } : { t: 'orange' }; } else if (k.t === 'tee' && has.tee !== k.n) k = { t: 'orange' };
   D.kit = { ...k }; D.eq = cleanEq(eq, D.L); share(D);
 }

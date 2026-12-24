@@ -50,21 +50,21 @@ export function decodeLook(code) {
 // 護膝還是存在外觀代碼（knee），其他配件存在外觀代碼後面的「~e＋4 碼」：帽子、眼鏡、項鍊、護腕，0＝沒戴
 export const EQUIP = {
   hat: { name: '帽子', items: ['不戴', '運動帽（黑）', '運動帽（白）'] },
-  glasses: { name: '眼鏡', items: ['不戴', '粗框眼鏡（黑）', '細框眼鏡（金）', '運動墨鏡'] },
+  glasses: { name: '眼鏡', items: ['不戴', '粗框眼鏡（黑）', '細框眼鏡（金）', '運動墨鏡', '藍鏡面墨鏡'] },   // 4 商店賣的
   neck: { name: '項鍊', items: ['不戴', '運動項鍊（銀）', '運動項鍊（金）'] },
   wrist: { name: '護腕', items: ['不戴', '護腕（白）', '護腕（黑）'] },
   // 12-15 加（使用者要更多配件）：頭帶、袖套、手指膠帶、護肘、護踝；接在耳機後面，舊代碼不變
   phones: { name: '耳機', items: ['不戴', '耳機（霧白）', '耳機（午夜藍）', '耳機（曜石黑）', '耳機（煙燻粉）', '耳機（鼠尾草綠）', '耳機（薰衣草紫）'] },   // 12-07 七天任務第 1 天；顏色順序跟 avatar-real.js 的 PHONE_COLORS 一樣
-  band: { name: '頭帶', items: ['不戴', '運動頭帶（白）', '運動頭帶（黑）', '運動頭帶（紅）', '運動頭帶（藍）'] },
+  band: { name: '頭帶', items: ['不戴', '運動頭帶（白）', '運動頭帶（黑）', '運動頭帶（紅）', '運動頭帶（藍）', '', '閃電頭帶'] },   // 6 商店賣的（js/shop-own.js）；5 空著（條紋頭帶先不放），收到也當沒戴
   sleeve: { name: '袖套', items: ['不戴', '單手袖套（白）', '單手袖套（黑）', '雙手袖套（白）', '雙手袖套（黑）'] },   // 單手＝慣用手
   tape: { name: '手指膠帶', items: ['不貼', '白色膠帶'] },
   elbow: { name: '護肘', items: ['不戴', '護肘（黑）', '護肘（白）'] },
   ankle: { name: '護踝', items: ['不戴', '護踝（黑）'] },
-  shoe: { name: '球鞋', items: ['基本款', '經典・白黑', '白銀', '白紅・黑口', '白灰・青底', '白金', '全黑', '海軍藍・生膠底', '紅白', '螢光黃・黑', '白藍'] },   // 12-15 球鞋款式（js/shoe-look.js 畫）
+  shoe: { name: '球鞋', items: ['基本款', '經典・白黑', '白銀', '白紅・黑口', '白灰・青底', '白金', '全黑', '海軍藍・生膠底', '紅白', '螢光黃・黑', '白藍', '櫻花粉', '夜光'] },   // 11、12 商店賣的； 12-15 球鞋款式（js/shoe-look.js 畫）
 };
 const EQ_KEYS = Object.keys(EQUIP);
 // 12-24 使用者拿掉膚色膠帶（看不出來）、白護踝（跟白襪一樣）：舊代碼的 2 換成 1，不會變成沒戴；這兩個編號以後不要再用
-const EQ_TO = { tape: { 2: 1 }, ankle: { 2: 1 } }, eqNum = (k, n) => { n = EQ_TO[k]?.[n] ?? n; return n > 0 && n < EQUIP[k].items.length ? n : 0; };
+const EQ_TO = { tape: { 2: 1 }, ankle: { 2: 1 }, band: { 5: 0 } }, eqNum = (k, n) => { n = EQ_TO[k]?.[n] ?? n; return n > 0 && n < EQUIP[k].items.length ? n : 0; };
 function equipSuffix(eq) {
   if (!eq) return '';
   const d = EQ_KEYS.map((k) => eqNum(k, eq[k] | 0));

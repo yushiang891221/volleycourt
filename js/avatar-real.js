@@ -1206,7 +1206,7 @@ async function attachHead(R, L) {
   }
   if (Hf.ears) { const n0 = gf.children.length; addList(Df.hair.filter(h => h.mname.includes(Hf.ears)), gf, null); for (const o of gf.children.slice(n0)) o.userData.still = 1; }   // 貓耳跟著臉（不會像頭髮一樣甩）
   R.headF = gf; R.headH = gh;
-  if (L.eq && L.eq.band && !L.eq.hat && !WINTER) { await realBreath(); if (R.dead) return; addBand(gf, [...groups.values()], Df, BAND_C[L.eq.band - 1]); }   // 12-15 頭帶（戴帽子就不戴）
+  if (L.eq && L.eq.band && !L.eq.hat && !WINTER) { await realBreath(); if (R.dead) return; addBand(gf, [...groups.values()], Df, L.eq.band); }   // 12-15 頭帶（戴帽子就不戴）
   const hat = headAcc(L, Df, gf);
   if (hat) for (const g of groups.values()) { await realBreath(); hairUnderHat(g, gf, hat, Hf.url); }
   await realBreath(); if (R.dead) return;
@@ -1220,7 +1220,23 @@ async function attachHead(R, L) {
 // ---------- 配件 ----------
 // 12-15 運動頭帶：繞額頭一圈、後面高一點（斜的）；每個角度的半徑照那一圈實際的頭髮、臉皮量（不同髮型都剛好貼住，刺蝟頭會被壓在裡面一點）
 const BAND_C = [0xF4F4F0, 0x24262C, 0xD3263A, 0x2650B8], BAND_G = new Map();
-function addBand(gf, groups, Df, color) {
+// 商店賣的花樣（12-25 使用者挑的）：畫一張小圖貼上去，同一款全部人共用一份
+const SHOP_M = new Map(), shopMat = (k, w, h, draw, make) => {
+  if (!SHOP_M.has(k)) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; SHOP_M.set(k, make(t)); }
+  return SHOP_M.get(k);
+};
+function bandMat(n) {
+  if (n < 5) return accM(BAND_C[n - 1], { side: THREE.DoubleSide });
+  return shopMat('band6', 2048, 80, (g, w, h) => {
+    g.fillStyle = '#17181D'; g.fillRect(0, 0, w, h); g.fillStyle = '#FFD02E';
+    for (let i = 0; i <= 12; i++) { const x = i * w / 12; g.beginPath(); for (const [dx, y] of [[20, 3], [-26, h * 0.56], [-2, h * 0.56], [-20, h - 3], [28, h * 0.42], [3, h * 0.42]]) g.lineTo(x + dx, y); g.closePath(); g.fill(); }   // 第 0 道和第 12 道各半邊，接起來正好在額頭正中間
+  }, (map) => toon({ color: 0xffffff, map, side: THREE.DoubleSide }));
+}
+const mirrorLens = () => shopMat('lens4', 128, 128, (g, w, h) => {   // 藍鏡面：天空藍到深紫，斜斜一道反光
+  const l = g.createLinearGradient(0, 0, w, h); l.addColorStop(0, '#8FF3FF'); l.addColorStop(0.45, '#2C8BF0'); l.addColorStop(1, '#3B2BB8'); g.fillStyle = l; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); for (const [x, y] of [[30, 0], [52, 0], [12, 128], [-10, 128]]) g.lineTo(x, y); g.closePath(); g.fill();
+}, (map) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.94, depthWrite: false, side: THREE.DoubleSide }));
+function addBand(gf, groups, Df, n) {
   const key = [...groups.map(g => g.children.filter(o => o.isMesh && (o.userData.hair || o.userData.kind === 'skin') && !o.userData.of).map(o => o.geometry.uuid).join(',')), gf.matrix.elements.join(',')].join('|');
   let geo = BAND_G.get(key);
   if (!geo) {
@@ -1249,7 +1265,7 @@ function addBand(gf, groups, Df, color) {
     geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); geo.setIndex(IX); geo.computeVertexNormals();
     BAND_G.set(key, geo);
   }
-  const m = new THREE.Mesh(geo, accM(color, { side: THREE.DoubleSide })); m.castShadow = true; m.frustumCulled = false; m.userData.still = 1; gf.add(m); makeOutline(m, 0.0012);
+  const m = new THREE.Mesh(geo, bandMat(n)); m.castShadow = true; m.frustumCulled = false; m.userData.still = 1; gf.add(m); makeOutline(m, 0.0012);
 }
 const ACC_M = new Map(), accM = (c, o = {}) => { const k = c + JSON.stringify(o); if (!ACC_M.has(k)) ACC_M.set(k, toon({ color: c, ...o })); return ACC_M.get(k); };
 function hangOn(bone, obj, wp, wq) { bone.updateMatrixWorld(true); const m = new THREE.Matrix4().compose(wp, wq || new THREE.Quaternion(), V(1, 1, 1)); m.premultiply(bone.matrixWorld.clone().invert()); m.decompose(obj.position, obj.quaternion, obj.scale); bone.add(obj); }
@@ -1303,8 +1319,8 @@ function headAcc(L, Df, gf) {
   if (eq.glasses) {
     let hw = 0; { const a = skin.geo.attributes.position; for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); if (Math.abs(v.y - ey) < 0.015 && v.z < Le.z + 0.12) hw = Math.max(hw, Math.abs(v.x)); } if (!hw) hw = Math.abs(Le.x) * 1.7; }
     const kind = eq.glasses, g = new THREE.Group(), r = eyeD * 0.34, th = r * (kind === 2 ? 0.07 : 0.1), z = Math.min(Le.z, Re.z) - eyeD * 0.3;
-    const frameM = accM(kind === 2 ? 0xB98A2E : 0x1C1C20), lensM = new THREE.MeshBasicMaterial({ color: kind === 3 ? 0x182030 : 0xDDEEFF, transparent: true, opacity: kind === 3 ? 0.82 : 0.12, depthWrite: false, side: THREE.DoubleSide });
-    const sx = kind === 3 ? 1.15 : 1.05, sy = kind === 3 ? 0.72 : 0.8;
+    const frameM = accM(kind === 2 ? 0xB98A2E : 0x1C1C20), lensM = kind === 4 ? mirrorLens() : new THREE.MeshBasicMaterial({ color: kind === 3 ? 0x182030 : 0xDDEEFF, transparent: true, opacity: kind === 3 ? 0.82 : 0.12, depthWrite: false, side: THREE.DoubleSide });
+    const sx = kind > 2 ? 1.15 : 1.05, sy = kind > 2 ? 0.72 : 0.8;
     // 鏡腳（12-24 使用者看照片：戳到耳朵外面）：停在耳朵前緣裡面一點，寬度貼著那裡的頭側，不照整顆頭最寬的地方
     const Hs = Df.skinBox.max.y - Df.skinBox.min.y, ear = phoneEar(Df, ey, Hs), yA = ey + r * 0.2; let az = z + hw * 1.3, ax0 = hw * 1.02;
     if (ear) { const a = skin.geo.attributes.position, ef = ear.z - ear.d / 2; let sw = 0; for (let k = 0; k < a.count; k++) { v.fromBufferAttribute(a, k); if (Math.abs(v.y - yA) < 0.014 && v.z > ef - 0.03 && v.z < ef - 0.004) sw = Math.max(sw, Math.abs(v.x)); } if (sw) { ax0 = sw + th * 0.9; az = ef + ear.d * 0.12; } }

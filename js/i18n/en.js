@@ -3495,6 +3495,10 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "紅白":"Red/white",
 "螢光黃":"Neon",
 "白藍":"White/blue",
+"閃電頭帶":"Bolt band",
+"藍鏡墨鏡":"Blue mirror",
+"櫻花粉":"Sakura pink",
+"夜光":"Neon glow",
 "建立角色":"Create player",
 "貓耳雙馬尾":"Cat ears",
 "髮夾短髮":"Hairpin",
@@ -3539,7 +3543,6 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "商店打不開，請稍後再試":"Shop unavailable. Try again later",
 "商店還沒開":"The shop is not open yet",
 "請先登入":"Log in first",
-"閃電頭帶":"Lightning headband",
 "藍鏡面墨鏡":"Blue mirror shades",
 "櫻花粉球鞋":"Cherry pink shoes",
 "夜光球鞋":"Glow shoes"});

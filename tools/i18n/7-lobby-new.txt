@@ -206,6 +206,10 @@ T 換頁 | T: next page | Tで次へ
 紅白 | Red/white | 赤白
 螢光黃 | Neon | 蛍光黄
 白藍 | White/blue | 白青
+閃電頭帶 | Bolt band | 稲妻バンド
+藍鏡墨鏡 | Blue mirror | 青ミラー
+櫻花粉 | Sakura pink | 桜ピンク
+夜光 | Neon glow | 夜光
 建立角色 | Create player | キャラクター作成
 貓耳雙馬尾 | Cat ears | 猫耳ツイン
 髮夾短髮 | Hairpin | ヘアピン
@@ -251,7 +255,6 @@ T 換頁 | T: next page | Tで次へ
 商店打不開，請稍後再試 | Shop unavailable. Try again later | ショップを開けません。あとでお試しください
 商店還沒開 | The shop is not open yet | ショップはまだ開いていません
 請先登入 | Log in first | 先にログインしてください
-閃電頭帶 | Lightning headband | 稲妻ヘッドバンド
 藍鏡面墨鏡 | Blue mirror shades | 青ミラーサングラス
 櫻花粉球鞋 | Cherry pink shoes | 桜ピンクのシューズ
 夜光球鞋 | Glow shoes | 夜光シューズ

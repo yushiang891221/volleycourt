@@ -12,8 +12,8 @@ const all = JSON.parse(vm.runInContext(`(() => { const out = [], seen = (R, eq) 
   for (const sex of [0, 1]) { const B = { ...REAL_DEFAULTS[sex], num: 7 };
     for (const [, h] of hairList(sex)) for (let d = 0; d <= 4; d++) for (let c = 0; c < (d ? 10 : 1); c++) seen({ ...B, hair: h, dye: d, dyeColor: c });
     for (const k in REAL_OPTIONS) for (let n = 0; n < REAL_OPTIONS[k].length; n++) seen({ ...B, [k]: n, dye: 1, dyeColor: 9 });
-    for (const k in EQUIP) for (let n = 0; n < EQUIP[k].items.length; n++) seen({ ...B, dye: 2, dyeColor: 3 }, { [k]: n }); }
-  for (let s = 1; s < 2000; s++) { const R = randomReal(s), eq = {}; let q = s * 7919; for (const k in EQUIP) { eq[k] = q % EQUIP[k].items.length; q = Math.floor(q / 3) + s; } seen({ ...R, dye: s % 5, dyeColor: s % 10, hand: s % 2 }, eq); }
+    for (const k in EQUIP) for (let n = 0; n < EQUIP[k].items.length; n++) if (EQUIP[k].items[n]) seen({ ...B, dye: 2, dyeColor: 3 }, { [k]: n }); }
+  for (let s = 1; s < 2000; s++) { const R = randomReal(s), eq = {}; let q = s * 7919; for (const k in EQUIP) { eq[k] = q % EQUIP[k].items.length; if (!EQUIP[k].items[eq[k]]) eq[k] = 0; q = Math.floor(q / 3) + s; } seen({ ...R, dye: s % 5, dyeColor: s % 10, hand: s % 2 }, eq); }
   return JSON.stringify(out); })()`, ctx));
 const on = (s) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(s)).filter(([, v]) => v)));
 let dyed = 0;
