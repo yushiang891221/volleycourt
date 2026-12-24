@@ -30,7 +30,7 @@ function page(room, id, { creator = false, load = 0 } = {}) {
   const P = { id, line: 'ok', socks: new Set(), held: [], local: 0, frames: 0, sent: [], says: [], sc: null, ses: null, first: null, lose: 0 };
   class Sock {
     constructor(u, pr) { this.readyState = 0; P.socks.add(this); if (P.line === 'cut') { setTimeout(() => { this.readyState = 3; this.onclose?.({ code: 1006 }); }, 60); return; }
-      const w = this.w = new WS(u, pr, { origin: 'http://localhost' }); w.on('open', () => { this.readyState = 1; }); w.on('message', m => this.pass(() => this.onmessage?.({ data: String(m) }))); w.on('close', c => { if (this.dead) return; this.readyState = 3; this.onclose?.({ code: c }); }); w.on('error', () => {}); }
+      const w = this.w = new WS(u, pr, { origin: 'http://localhost' }); w.on('open', () => { this.readyState = 1; }); w.on('message', m => this.pass(() => { if (this.readyState !== 3) this.onmessage?.({ data: String(m) }); })); w.on('close', c => { if (this.dead) return; this.readyState = 3; this.onclose?.({ code: c }); }); w.on('error', () => {}); }
     pass(f) { if (this.dead) return; if (P.line === 'lag') P.held.push(f); else f(); }
     send(s) { this.pass(() => { try { this.w?.send(s); } catch { /* 斷了 */ } }); }
     close(c, r) { this.readyState = 3; try { this.w?.close(c, r); } catch { /* 斷了 */ } setTimeout(() => this.onclose?.({ code: c }), 0); }
@@ -121,9 +121,9 @@ try {
     await sl(Math.max(0, 13500 - (performance.now() - b.t0))); assert.equal(b.local, 0, '13 秒還不能換房主'); await until(() => b.local === 1, '15 秒左右換房主', 6000); assert(b.sent.includes('srv-stop')); assert.equal(starts(), n0 + 2, '台北只開了該開的兩場');
     console.log('PASS 開賽台北沒回應：等 15 秒才換房主，中間再請一次，畫面留一句話'); for (const q of [a, b, d]) q.quit();
   }
-  {   // 開賽那一刻資料塞住 9 秒（台北其實開了）：不重開、不接手
-    const p = await page('HG' + Date.now().toString(36).toUpperCase(), 'slow1', { creator: true }).open(); await until(() => p.R.isHost, '房主'); const n0 = starts(); p.R.toggleReady(); p.R.begin(); p.R.pick(0); await until(() => p.sent.includes('srv-start'), '請台北開賽', 7000); p.lag(); await sl(9000); p.back();
-    await until(() => p.on, '資料來了就由台北開打', 15000); await sl(5000); assert.equal(p.local, 0); assert.equal(starts(), n0 + 1, '沒有重開'); await flowing([p], '塞住之後'); console.log('PASS 開賽時塞住 9 秒：還是台北那一場，沒有重開'); p.quit();
+  {   // 開賽那一刻資料塞住 6 秒（台北其實開了）：不重開、不接手（塞到 12 秒會換新連線，只有一個人的房間伺服器會收掉，不在這裡測）
+    const p = await page('HG' + Date.now().toString(36).toUpperCase(), 'slow1', { creator: true }).open(); await until(() => p.R.isHost, '房主'); const n0 = starts(); p.R.toggleReady(); p.R.begin(); p.R.pick(0); await until(() => p.sent.includes('srv-start'), '請台北開賽', 7000); p.lag(); await sl(6000); p.back();
+    await until(() => p.on, '資料來了就由台北開打', 15000); await sl(5000); assert.equal(p.local, 0); assert.equal(starts(), n0 + 1, '沒有重開'); await flowing([p], '塞住之後'); console.log('PASS 開賽時塞住 6 秒：還是台北那一場，沒有重開'); p.quit();
   }
   {   // 台北真的說出錯：照舊由房主接手
     const G = await room4(), [a, ...o] = G.p; for (const q of G.p) q.c.srvJudgeFailed('比賽途中出錯'); assert.equal(a.local, 1, '房主接手'); assert(o.every(q => q.local === 0)); console.log('PASS 伺服器回報出錯：照舊由房主接手'); for (const q of G.p) q.quit();
