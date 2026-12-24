@@ -3394,4 +3394,5 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "助攻 {n} 次":"{0} assists",
 "拿到 {n} 次 MVP":"Be MVP {0} times",
 "玩 {n} 場娛樂模式":"Play {0} fun-mode matches",
-"跟真人玩家對戰 {n} 場":"Play {0} matches vs people"});
+"跟真人玩家對戰 {n} 場":"Play {0} matches vs people",
+"觀戰":"Watch"});
