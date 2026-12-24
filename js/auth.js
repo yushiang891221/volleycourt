@@ -1,5 +1,5 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './auth-config.js';
-import { badName, NAME_MSG } from './profanity.js';
+import { badName, NAME_MSG, badNickChars, NICK_MSG } from './profanity.js';
 
 export function authMode(url = SUPABASE_URL, key = SUPABASE_ANON_KEY) {
   if (!url.trim() || !key.trim()) throw new Error('登入設定不完整，請填寫專案網址與公開金鑰。');
@@ -11,13 +11,14 @@ export function authMode(url = SUPABASE_URL, key = SUPABASE_ANON_KEY) {
 
 // 表情符號：圖形符號（😱⭐⚽）、國旗、變體選擇字元、零寬連接字（拼成一個表情用的），跟 supabase/053 同一組範圍
 const EMOJI_NAME = /[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{E0000}-\u{E007F}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/u, EMOJI_MSG = '暱稱不能用表情符號';
-export function cleanNickname(value, max = 12) {   // 新取暱稱的地方傳 8（2026-12-06）；帳號裡以前的 9～12 字照用
+export function cleanNickname(value, max = 8) {   // 只有新取、改名才會走到這裡；帳號裡以前取的名字（9～12 字、有符號）不經過這裡、照用
   if (typeof value !== 'string' || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value)) {
     throw new Error('暱稱不能包含控制字元或換行。');
   }
   const nickname = value.trim();
   if ([...nickname].length < 2 || [...nickname].length > max) throw new Error(`暱稱需要 2～${max} 字。`);
   if (EMOJI_NAME.test(nickname)) throw new Error(EMOJI_MSG);   // 12-16 使用者截圖「emoji 名稱要擋」（資料庫 supabase/053 也會擋）
+  if (badNickChars(nickname)) throw new Error(NICK_MSG);   // 12-24 使用者「不能用符號」（資料庫 supabase/078 也會擋，字數 8 字也是）
   if (badName(nickname)) throw new Error(NAME_MSG);   // 12-11 髒話（js/profanity.js；資料庫 supabase/046 也會擋）
   return nickname;
 }
@@ -43,6 +44,8 @@ export function migrationPatch(profile, local = {}) {
 function publicError(error) {
   if (error?.code === '23505') return new Error('這個暱稱已有人使用，請換一個。');
   if (/emoji nickname/.test(error?.message || '')) return new Error(EMOJI_MSG);   // supabase/053
+  if (/symbol nickname/.test(error?.message || '')) return new Error(NICK_MSG);   // supabase/078
+  if (/long nickname/.test(error?.message || '')) return new Error('暱稱需要 2～8 字。');   // supabase/078
   if (/bad nickname/.test(error?.message || '')) return new Error(NAME_MSG);   // supabase/046 擋下的髒話暱稱
   if (error?.code === '23514') return new Error('帳號資料庫還不收新角色的外觀（請管理員執行 supabase/028_real_appearance.sql）。');
   if (error) console.warn('[帳號] 儲存失敗', error.code, error.message);
