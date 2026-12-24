@@ -134,8 +134,10 @@ km/h 最快扣球 | km/h top spike | km/h 最速スパイク
 升級了！ | Level up! | レベルアップ！
 +{n} 經驗 | +{0} XP | +{0} 経験値
 +{n} 金幣 | +{0} coins | +{0} コイン
-登入後就能累積經驗和金幣 | Sign in to earn XP and coins | ログインすると経験値とコインがたまります
-登入後繼續打 | Sign in and keep playing | ログインして続ける
+再打一場 | Play again | もう一試合
+登入 | Sign in | ログイン
+登入後開放 | Sign in to unlock | ログインすると開放
+登入可以存紀錄、打積分 | Sign in to save your record and play ranked | ログインすると記録の保存やランク戦ができます
 今天記錄的場數到上限了 | You reached today's match limit for records | 今日の記録数の上限です
 戰績記錄失敗（伺服器） | Could not save the result (server) | 結果を記録できませんでした（サーバー）
 戰績記錄失敗 | Could not save the result | 結果を記録できませんでした
