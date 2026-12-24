@@ -135,6 +135,11 @@ function arenaFloor() {
   const mat = new THREE.MeshStandardMaterial({ map: arenaMatTex(), vertexColors: true, roughness: 0.5, envMapIntensity: 0.12, normalMap: phTex('smooth_concrete_floor', 'nor', ARENA_MAT / 2, ARENA_MAT / 2), normalScale: new THREE.Vector2(0.25, 0.25), transparent: !MAP_LITE });
   const m = new THREE.Mesh(geo, mat), g = new THREE.Group(); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; m.receiveShadow = true; m.raycast = () => {}; g.add(m);
   if (MAP_LITE) return g;
+  {   // 12-24 電腦省顯示晶片：地板只有遠處、靠牆那圈要半透明（透出底下的燈帶倒影），球場和周圍 1 公尺本來就完全不透明 → 分成兩塊，中間那塊照不透明的畫（算出來的顏色一樣，不用再跟底下混一次）
+    const I = geo.index.array, solid = [], rest = []; for (let i = 0; i < I.length; i += 3) (Math.min(C[I[i] * 3], C[I[i + 1] * 3], C[I[i + 2] * 3]) >= 0.98 ? solid : rest).push(I[i], I[i + 1], I[i + 2]);
+    const g2 = new THREE.BufferGeometry(); for (const k in geo.attributes) g2.setAttribute(k, geo.attributes[k]); g2.setIndex(solid); geo.setIndex(rest);
+    const mid = new THREE.Mesh(g2, mat.clone()); mid.material.transparent = false; mid.rotation.copy(m.rotation); mid.position.copy(m.position); mid.receiveShadow = true; mid.raycast = () => {}; g.add(mid);
+  }
   mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  diffuseColor.a = 1.0 - (1.0 - smoothstep(0.55, 0.98, vColor.r)) * (0.02 + 0.38 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0));'); };
   mat.customProgramCacheKey = () => 'arenaMat'; m.renderOrder = -10;   // 透明物件裡最先畫，腳下的圈圈、影子才不會被蓋掉
   const L = arenaBuf(), path = arenaPath(), hi = new THREE.Color('#FFFFFF');

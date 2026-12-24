@@ -8,6 +8,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { REAL_HEADS, REAL_FACES, REAL_HAIRS, REAL_EYES, REAL_BROWS, headRef, realRenderLook } from './real-look.js';
 import { VROID_MORPHS } from './vroid-morphs.js';
 import { loadGlb } from './glb-fetch.js';
+import { fastTree, lazyRotation } from './fast-tree.js';
 import { loadMocap, mocapStep, loadAct, actStep, headLook } from './avatar-mocap.js';
 import { buildTail } from './hair-tail.js';
 import { paintShoe } from './shoe-look.js';
@@ -1557,11 +1558,23 @@ function wearCut(T, parts, top) {
   const C = T.cuts[top] || T.cuts[1];
   for (const [n, g] of [['jersey', C.jersey], ['Human', C.human], ['shorts', C.shorts]]) if (parts[n]) parts[n].geometry = g;
 }
+// 12-24 使用者「手機 FPS 穩定 50～55、不會發燙」：複製人物時身體、球衣、球褲、鞋子各拿到一份一模一樣的骨架 → 每張畫面同樣的 57 根骨頭算四次、送顯示卡四次。
+//   骨頭和綁定姿勢完全相同的共用一份（有一點不同就照舊各用各的），動作、外觀一個像素都不變
+export function shareSkeletons(root) {
+  const L = [];
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh) return; const s = o.skeleton;
+    const same = L.find((k) => k === s || k.bones.length === s.bones.length && k.bones.every((b, i) => b === s.bones[i]) && k.boneInverses.every((m, i) => m === s.boneInverses[i] || m.equals(s.boneInverses[i])));
+    if (!same) L.push(s); else if (same !== s) o.bind(same, o.bindMatrix);
+  });
+  return L.length;
+}
 export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯示前先把材質、貼圖準備好（setRealPace 給的 prep）
   const T = TPL[L.sx]; if (!T) return null;
-  const root = cloneSkeleton(T.root), parts = {}; let skel = null;
+  const root = cloneSkeleton(T.root), parts = {}; shareSkeletons(root); let skel = null;
   root.traverse(o => { if (o.isMesh) { parts[o.name] = o; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; if (o.skeleton) skel = o.skeleton; } });
   const R = { T, root, parts, skel, B: boneMap(skel), look: L, winter: WINTER }; RC_ALL.set(root, rcN); halfShoulderLink(R.B);
+  fastTree(root); for (const b of skel.bones) lazyRotation(b);   // 12-24 省計算：位置只重算有變的骨頭；角度（rotation）有人讀才換算。加零件、換零件會自己跟上（js/fast-tree.js）
   for (const b of skel.bones) b.userData.rest = T.B[b.name].userData.rest.clone();   // 複製時 userData 走 JSON，四元數會壞掉 → 從模板重拿
   const top = L.top;
   wearCut(T, parts, L.top);
@@ -2434,7 +2447,7 @@ export function attachReal(av, look, kitArg, ds = 1, prep = false, hidden = fals
   if (!realReady()) return null;
   const t0 = performance.now(), R = makeReal(realLookOf(look, kitArg), prep); globalThis.vbPerfJob?.('人物', performance.now() - t0); if (!R) return null;   /* 12-15 開局卡頓紀錄 */
   if (!hidden) hideToy(av);
-  R.ds = ds; av.real = R; R.av = av; av.g.add(R.root);
+  R.ds = ds; av.real = R; R.av = av; av.g.add(R.root); fastTree(av.g);
   return R;
 }
 // 大廳、建角色畫面的人比例：縮成跟原本公仔差不多高（約 1.35 公尺），原本的鏡頭、名牌位置都不用改
