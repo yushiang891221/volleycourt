@@ -135,7 +135,7 @@ export async function accountGate({ login = false } = {}) {
       if (profile.appearance && !(realToR1(readLook()) === profile.appearance && readLook() !== profile.appearance)) saveLook(decodeLook(profile.appearance));   // 帳號只存得下 r1（還沒執行 029 SQL）時，這台電腦保留完整的 r2
       else if (owner && owner !== uid) store.del('vb.settings.look');
       watchNickname();
-      await loadSexLooks(service, !!owner && owner !== uid);
+      await loadSexLooks(service, owner && owner !== uid ? owner : '');
       await syncTeamWear();   // 球隊球衣 T3：照帳號裡「穿球隊第幾件」更新這台電腦（個人設計的球衣已經拿掉，不再同步）
       try { const g = await import('./session-guard.js'); await g.claim(); } catch {}   // WEB-007：登記「現在是這台裝置」，別處登入的會被踢掉
       rememberSync(uid);
@@ -172,7 +172,7 @@ addEventListener('vb-look-change', extrasLater);
 // ---- 男生、女生各一套外觀：存進帳號（supabase/030_sex_looks.sql 還沒執行時，就只存在這台電腦，不會出錯） ----
 // 現在用的那套以 profiles.appearance 為準，這裡只補另一個性別那套
 // 12-24 配件、我的 3 格造型也一起（supabase/086；還沒貼時 myLooks 不會帶 equip、mine，就只存在這台）
-export async function loadSexLooks(svc = service, foreign = false) {   // svc 可以換成假的（檢查用）；foreign＝這台上一個登入的是別的帳號
+export async function loadSexLooks(svc = service, foreign = '') {   // svc 可以換成假的（檢查用）；foreign＝這台上一個登入的是別的帳號（給他的編號）
   try {
     const now = decodeLook(readLook()); if (!now.real) return;
     const saved = await svc.myLooks(), key = now.real.sex ? 'm' : 'f';   // 另一個性別
@@ -196,15 +196,20 @@ const SYNCED_KEY = 'vb.looks.synced', MINE_KEY = 'vb.look.mine', ownerNow = () =
 function readSynced() { try { const v = JSON.parse(localStorage.getItem(SYNCED_KEY) || 'null'); return v && v.uid === ownerNow() ? v : null; } catch { return null; } }
 function markSynced(eq, mine) { try { localStorage.setItem(SYNCED_KEY, JSON.stringify({ uid: ownerNow(), eq, mine })); } catch {} }
 function readMineText() { try { const v = JSON.parse(localStorage.getItem(MINE_KEY) || 'null'); return v && v.owner === ownerNow() && Array.isArray(v.list) && v.list.length === 3 ? JSON.stringify(v.list) : ''; } catch { return ''; } }   // js/look-draft.js 存的 { owner, list }
+const KEPT_KEY = 'vb.looks.kept', readKept = () => { try { return JSON.parse(localStorage.getItem(KEPT_KEY) || '{}') || {}; } catch { return {}; } }, keptEquip = (uid) => readKept()[uid] || '';
+function keepEquip(uid, eq) { try { localStorage.setItem(KEPT_KEY, JSON.stringify({ ...readKept(), [uid]: eq })); } catch {} }
 function extrasDirty() { const was = readSynced(), mine = readMineText(); return !!was && (was.eq !== encodeEquip(readEquip()) || (!!mine && was.mine !== mine)); }
 // 資料庫回來的欄位順序會變：照 js/look-draft.js 的順序重排，比較才會準
 const mineSlot = (s) => (s && s.k ? { l: s.l, e: s.e, k: s.k.t === 'team' ? { t: 'team', i: s.k.i, c: s.k.c } : s.k.t === 'tee' ? { t: 'tee', n: s.k.n } : { t: s.k.t } } : null);
 function takeExtras(saved, foreign) {   // 回傳 true＝這台的要存上去
   if (!('equip' in saved)) return false;
-  const was = readSynced(), eq = encodeEquip(readEquip()), mine = readMineText(); let up = false;
+  const was = readSynced(), eq = encodeEquip(readEquip()), mine = readMineText(), kept = keptEquip(ownerNow()); let up = false;
   if (was && was.eq !== eq) up = true;
   else if (saved.equip != null) { if (saved.equip !== eq) saveEquip(decodeEquip(saved.equip) || {}); }
-  else if (foreign) { if (eq) saveEquip({}); }   // 別的帳號戴的：不要帶進來
+  else if (foreign) {   // 別的帳號戴的：不要帶進來。他可能還沒存進帳號過，先替他留著，換回他時還給他
+    if (eq) { keepEquip(foreign, eq); saveEquip({}); }
+    if (kept) { saveEquip(decodeEquip(kept) || {}); up = true; }
+  }
   else if (eq) up = true;
   if (mine && was && was.mine !== mine) up = true;
   else if (Array.isArray(saved.mine)) localStorage.setItem(MINE_KEY, JSON.stringify({ owner: ownerNow(), list: saved.mine.map(mineSlot) }));
