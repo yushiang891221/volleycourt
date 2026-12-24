@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   window.createRoomSettings = ({id, creator=false, preferredHost='', send, changed, speed=.7, count=2, courtOf=()=>null, mainCourt=()=>null, sideOf=()=>null, keepPlaying=()=>false}) => {   /* keepPlaying()：比賽由伺服器裁判時回 true（房主斷線不結束比賽） */   /* sideOf(id)：站在哪個半場（0＝左隊、1＝右隊、不在場上＝null） */
-    let order=[], settled=false, revision=0, timer, retry, beat=0, tactics='roles', lv=3, to=25, bestOf=1, view='free', fun='none', map='';   // lv＝AI 強度（隊友和對手一樣）、to＝每局分數、bestOf＝局數、view＝比賽中的視角（free 自由、first 只能第一人稱、third 只能第三人稱）
+    let order=[], settled=false, revision=0, term=0, timer, retry, beat=0, tactics='roles', lv=3, to=25, bestOf=1, view='free', fun='none', map='';   // lv＝AI 強度（隊友和對手一樣）、to＝每局分數、bestOf＝局數、view＝比賽中的視角（free 自由、first 只能第一人稱、third 只能第三人稱）
     count = Number.isInteger(count) && count>=1 && count<=6 ? count : 2;
     let flow={phase:'waiting',ready:[],picks:[],court:null,deadline:0,round:0};
     const copy=v=>JSON.parse(JSON.stringify(v));
@@ -22,7 +22,17 @@
     const host=()=>order[0] || '';
     const snapshot=()=>({host:host(),isHost:settled && host()===id,speed,count,tactics,lv,to,bestOf,view,fun,map,order:[...order],flow:copy(flow)});
     const notify=()=>changed(snapshot());
-    const state=()=>send({e:'state',order:[...order],speed,count,tactics,lv,to,bestOf,view,fun,map,flow:copy(flow),revision});
+    /* 12-24 使用者「不是只有我 是所有人」「現在整個當掉了」：房主斷線又回來，他的網頁還以為自己是房主 → 一間房兩個房主，舊的那個一按結束就把大家的比賽停掉。
+       term＝這間房換過幾次房主，每次房主走掉就加一；兩個人都說自己是房主時，換得比較多次的才是現在的。一樣多次：打過比較多場的、開房的人、代號小的。積分賽有指定開場的人，照舊 */
+    const newer=(d,from)=>{
+      if(preferredHost)return false;
+      const t=Number.isInteger(d.term)&&d.term>=0&&d.term<1e6?d.term:0;if(t!==term)return t>term;
+      if(host()!==id)return false;
+      const r=Number.isInteger(d.flow?.round)?d.flow.round:0;if(r!==flow.round)return r>flow.round;
+      const mine=!!members.get(id)?.creator;if(mine!==(d.cr===1))return !mine;
+      return 'term' in d && from<id;   /* 舊版網頁不會讓：代號一樣條件時不換，免得互相讓 */
+    };
+    const state=()=>send({e:'state',term,cr:members.get(id)?.creator?1:0,order:[...order],speed,count,tactics,lv,to,bestOf,view,fun,map,flow:copy(flow),revision});
     const commit=()=>{revision++;state();notify();};
     const waiting=()=>{flow={phase:'waiting',ready:[],picks:[],court:null,deadline:0,round:flow.round};};
     function finishPick(){
@@ -73,19 +83,20 @@
       } else if(d.e==='state'){
         if(!Array.isArray(d.order)||d.order.length>20||d.order[0]!==from||!d.order.includes(id)||new Set(d.order).size!==d.order.length||!d.order.every(x=>typeof x==='string' && !departed.has(x))||!validSpeed(d.speed)||!Number.isInteger(d.revision))return;
         // Once discovered, only the current host can author rules or membership order.
-        if(settled && host()!==from && from!==preferredHost)return;
-        if(settled && d.revision<revision)return;
+        const take=settled && host()!==from && newer(d,from);
+        if(settled && host()!==from && from!==preferredHost && !take)return;
+        if(settled && !take && d.revision<revision)return;
         if(d.count!==undefined && (!Number.isInteger(d.count)||d.count<1||d.count>6))return;
         if(d.tactics!==undefined && !['roles','rotation'].includes(d.tactics))return;
         if((d.lv!==undefined && !validLv(d.lv))||(d.to!==undefined && !validTo(d.to))||(d.bestOf!==undefined && !validBest(d.bestOf))||(d.view!==undefined && !validView(d.view)))return;
         if(d.flow){
           const f=d.flow,n=d.count||count;
-          if(!['waiting','pick','playing'].includes(f.phase)||!Array.isArray(f.ready)||f.ready.length>n*2||new Set(f.ready).size!==f.ready.length||!f.ready.every(x=>d.order.includes(x))||!Array.isArray(f.picks)||!Number.isFinite(f.deadline)||!Number.isInteger(f.round))return;
+          if(!['waiting','pick','playing'].includes(f.phase)||!Array.isArray(f.ready)||f.ready.length>n*2||new Set(f.ready).size!==f.ready.length||!f.ready.every(x=>d.order.includes(x)||f.phase==='playing'&&typeof x==='string')||!Array.isArray(f.picks)||!Number.isFinite(f.deadline)||!Number.isInteger(f.round))return;
           if(f.phase!=='waiting' && (f.picks.length!==n*2||typeof f.court!=='string'||!f.picks.every(x=>x===null||f.ready.includes(x))||new Set(f.picks.filter(Boolean)).size!==f.picks.filter(Boolean).length))return;
           flow=copy(f);
         }
         order=[...d.order];for(const x of order)if(!members.has(x))members.set(x,{at:Infinity,creator:false});
-        speed=d.speed;count=d.count||count;tactics=d.tactics||'roles';if(d.lv!==undefined)lv=d.lv;if(d.to!==undefined)to=d.to;if(d.bestOf!==undefined)bestOf=d.bestOf;view=d.view||'free';fun=funOf(d.fun);map=fun==='none'?mapOf(d.map):'';   /* 舊版網頁的房主不會送 view＝自由 */ revision=d.revision;settled=true;clearTimeout(timer);notify();
+        speed=d.speed;count=d.count||count;tactics=d.tactics||'roles';if(d.lv!==undefined)lv=d.lv;if(d.to!==undefined)to=d.to;if(d.bestOf!==undefined)bestOf=d.bestOf;view=d.view||'free';fun=funOf(d.fun);map=fun==='none'?mapOf(d.map):'';   /* 舊版網頁的房主不會送 view＝自由 */ revision=d.revision;if(Number.isInteger(d.term)&&d.term>=0&&d.term<1e6)term=d.term;settled=true;clearTimeout(timer);notify();
       }
     }
     function join(peer){departed.delete(peer);if(settled && host()===id){if(!members.has(peer))members.set(peer,{at:Date.now(),creator:false});if(!order.includes(peer)){order.push(peer);revision++;}state();notify();}}
@@ -96,7 +107,7 @@
       const keep=flow.phase==='playing' && keepPlaying();
       if(!keep){flow.ready=flow.ready.filter(x=>x!==peer);flow.picks=flow.picks.map(x=>x===peer?null:x);}
       if(flow.phase==='pick' && !flow.ready.length || flow.phase==='playing' && wasHost && !keep)waiting();
-      if(wasHost)elect();else{if(host()===id){revision++;state();}notify();}
+      if(wasHost){term++;elect();}else{if(host()===id){revision++;state();}notify();}
       if(host()===id && flow.phase==='pick' && flow.ready.every(x=>flow.picks.includes(x))){if(flow.lock)finishPick();else if(!flow.deadline){flow.deadline=Date.now()+5000;commit();}}   /* 還沒選的人走了、剩下的都選好 → 自訂房間開始倒數 */
     }
     /* 12-16 使用者「配對到了但沒辦法打，剩兩個人在裡面」：配對指定開場的人一直沒進房（連不上），其他人照 12-02 規則不能自己選房主 → 沒人開場、大家卡在等待；

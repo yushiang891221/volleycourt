@@ -15,6 +15,7 @@ assert.equal(run('Uncaught Error: 請先登入。'), null, '沒登入是跳去�
 assert.equal(run("TypeError: Cannot read properties of undefined (reading 'x')", 'at https://playone.fyi/gym:1992:9'), 'fail', '遊戲自己的錯照樣要說');
 assert.equal(run('Error creating WebGL context.'), 'gl', '3D 開不起來照樣要說');
 assert.equal(run(undefined), 'fail', '沒有訊息的錯照舊');
+window.__glTrouble = () => true; assert.equal(run('TypeError: x'), null, '3D 被收回中不算進場失敗'); window.__glTrouble = () => false; assert.equal(run('TypeError: x'), 'fail');
 cover.hidden = true; assert.equal(run('TypeError: x'), null, '進場後不再跳');
 assert.match(err, /_AutofillCallbackHandler\|webkit/, '錯誤紀錄也不收');
 console.log('PASS 別人塞進來的程式出錯，不會擋人進場');

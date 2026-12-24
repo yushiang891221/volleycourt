@@ -5,7 +5,7 @@ let bad = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if
 const rs = fs.readFileSync(path.join(root, 'src/gym/game/02-render-setup.js'), 'utf8'), sh = fs.readFileSync(path.join(root, 'src/gym/shell.html'), 'utf8');
 // 12-23 修檢查：同一個判斷裡多分一種「3D 開不起來」（noGlFail：提示整個關掉瀏覽器），收回中不算失敗的條件沒變
 // 12-17 修檢查：錯誤處理多收參數 e、先記「模組載入出錯」再判進場失敗（提交 bcc9661 iOS 16），判斷式本身不變
-ok(/addEventListener\('error', \(e?\) => \{[^\n]*\n?\s*if \(!\$\('game-loading'\)\.hidden && !window\.__glTrouble\?\.\(\)\) \{ if \(\/creating WebGL context\/i\.test\([^)]*\)\) noGlFail\(\); else window\.entryFail\(\); \} \}\)/.test(sh), '載入中的錯誤：WebGL 收回中／剛還回來不算進場失敗');
+ok(/addEventListener\('error', \(e?\) => \{(?:[^\n]*\n){0,2}\s*if \(!\$\('game-loading'\)\.hidden && !window\.__glTrouble\?\.\(\)\) \{ if \(\/creating WebGL context\/i\.test\([^)]*\)\) noGlFail\(\); else window\.entryFail\(\); \} \}\)/.test(sh), '載入中的錯誤：WebGL 收回中／剛還回來不算進場失敗');
 ok(/window\.__glTrouble = \(\) => lost \|\| Date\.now\(\) - lostAt < 10000/.test(rs), '收回中＋前後 10 秒算「WebGL 出狀況」');
 ok(/lost = true; lostAt = Date\.now\(\);[^\n]*\n\s*if \(!document\.hidden\) \{ try \{ sessionStorage\.setItem\('vb\.glLow', '1'\)/.test(rs), '記憶體不足（不是切背景）才記 vb.glLow');
 ok(/lost = false; lostAt = Date\.now\(\);/.test(rs), '還回來也重算 10 秒');

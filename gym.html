@@ -11663,7 +11663,7 @@ function hitWorldBall(b, kind) {
 // hitN：擊球序號，只有「擊球、接球、撿球」才會加一；位置更新沿用同一個序號，不會蓋掉別人的擊球。
 // 同一個序號兩個人同時打到：代號比較大的那一下算數（每台電腦都用同一條規則，結果一致）
 let ROOM = null;
-let ROOM_UI = null, roomLaunched = -1, roomPlaced = -1;
+let ROOM_UI = null, roomLaunched = -1, roomPlaced = -1, roomOpened = -1, roomAskT = -1e9;   // roomOpened＝這一場是我（房主）自己開的，不是接手別人開好的
 let rankedPlacedOnCourt = false;
 const roomDefaultCount = () => { const m = new URLSearchParams(location.search).get('mode'); return /^[1-6]v[1-6]$/.test(m || '') && m[0] === m[2] ? Number(m[0]) : 2; };
 function rankedPreferredHost() {
@@ -11730,6 +11730,7 @@ function roomRulesChanged(rules) {
   const f = rules.flow;
   if (f.phase === 'waiting' && netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over') return;   /* 12-10：積分賽連回比賽時房間只剩自己（狀態是等待）：伺服器那場還在打，不要停 */
   if (f.phase === 'waiting') { if (rules.isHost && roomLaunched >= 0 && NET.tx) NET.tx.publish('srv-stop', {}); if (VM.on) vmStop(true); roomLaunched = -1; roomPlaced = -1; rankedPlacedOnCourt = false; mapRoomRule(rules); return; }   /* 結束比賽：也叫伺服器停掉那一場（不然它還在送資料，大家又自動跟上） */
+  if (f.phase === 'pick') roomOpened = rules.isHost ? f.round : -1;
   if (f.phase === 'pick' || f.phase === 'playing') vbWarmSeats(f.phase === 'pick' && f.ready.length >= rules.count * 2 ? f.ready : f.picks, rules.count);   // 12-12 開局卡頓：選位時就先準備電腦球員
   if (netRanked() && f.phase === 'pick') {
     const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb');
@@ -11754,11 +11755,15 @@ function roomRulesChanged(rules) {
     }
   }
   if (rules.isHost && roomLaunched !== f.round && VM.on && VM.hostId === 'srv') { roomLaunched = f.round; return; }   /* 12-09：原房主斷線、我接房主時比賽已經在伺服器打了，不要再叫它開一場 */
+  /* 12-24 使用者「不是只有我 是所有人」：這場不是我開的（我接了房主、或重開網頁回來）而我還沒收到比賽 → 台北可能正在打，先問，不能叫它重開（比分會歸零） */
+  if (rules.isHost && !netRanked() && roomLaunched !== f.round && roomOpened !== f.round && !VM.on && srvRoom() && NET.srvDown !== f.round) { srvAskFirst(f.round); return; }
   if (rules.isHost && roomLaunched !== f.round && typeof SRV_MODE !== 'undefined' && SRV_MODE && NET.srvDown !== f.round && NET.tx && /^cf/.test(NET.tx.kind || '')) {   /* B5：請伺服器開賽 */
-    roomLaunched = f.round; NET.srvFailed = false; const round = f.round;
-    setTimeout(function waitForJudge() {   /* 積分賽持續等伺服器；一般房間才允許本機接手 */
+    roomLaunched = f.round; NET.srvFailed = false; const round = f.round, line = NET.tx.line?.();
+    setTimeout(async function waitForJudge() {   /* 積分賽持續等伺服器；一般房間才允許本機接手 */
       if (VM.on || NET.srvFailed || !ROOM?.isHost || roomLaunched !== round || ROOM.snapshot?.flow?.phase !== 'playing' || ROOM.snapshot.flow.round !== round) return;
       if (netRanked()) { srvJudgeStalled('等待伺服器開賽'); setTimeout(waitForJudge, 1500); return; }
+      /* 12-24 我自己的連線不通（或中間斷過）：不是伺服器沒回應 → 不接手，連回來先問台北有沒有開 */
+      if (NET.tx?.alive) { const ok = await NET.tx.alive(1500) && NET.tx?.line?.() === line; if (VM.on || NET.srvFailed || !ROOM?.isHost || roomLaunched !== round || ROOM.snapshot?.flow?.phase !== 'playing' || ROOM.snapshot.flow.round !== round) return; if (!ok) { netStatus('連線不穩：等伺服器回應中', 'warn'); roomLaunched = -1; roomOpened = -1; srvAskFirst(round); return; } }
       NET.srvDown = round; roomLaunched = -1; NET.tx?.publish('srv-stop', {}); netStatus('伺服器沒回應：這場改由房主電腦裁判', 'warn'); roomRulesChanged(ROOM.snapshot);   /* 只有這一場；下一場還是先請伺服器 */
     }, 4000);
     const seats = [f.picks.slice(0, rules.count), f.picks.slice(rules.count)].map(t => t.map(id => id || null));
@@ -11779,21 +11784,52 @@ function roomRulesChanged(rules) {
     if (rules.count !== 2) vm6Start(c,sg,{},seats); else vmStart(c,sg,null,[],seats);
   }
 }
-// B5：伺服器裁判出問題（開賽失敗、比賽途中出錯、超過 3 秒沒送比賽資料）→ 停掉這場，房主電腦接手重開這一場
+function srvRoom() { return typeof SRV_MODE !== 'undefined' && SRV_MODE && !!NET.tx && /^cf/.test(NET.tx.kind || ''); }
+// 房主接手的人：先問台北這場有沒有在打。有＝它會送開賽資料，直接跟上；連線是通的、問了三次都沒有＝真的沒開，才請它開
+function srvAskFirst(round) {
+  const now = performance.now(); if (now - roomAskT < 4000) return; roomAskT = now;
+  let left = 3;
+  const same = () => ROOM?.isHost && !VM.on && ROOM.snapshot?.flow?.phase === 'playing' && ROOM.snapshot.flow.round === round && roomOpened !== round;
+  (async function ask() {
+    if (!same()) return; roomAskT = performance.now();
+    NET.tx?.publish('room-match-sync', {});
+    const ok = NET.tx?.alive ? await NET.tx.alive(1500) : true;
+    if (!same()) return;
+    if (ok && --left <= 0) { roomAskT = -1e9; roomOpened = round; roomRulesChanged(ROOM.snapshot); return; }
+    setTimeout(ask, ok ? 100 : 1500);
+  })();
+}
+// B5：伺服器裁判出問題（開賽失敗、比賽途中出錯）→ 停掉這場，房主電腦接手重開這一場
+// 12-24 使用者「不是只有我 是所有人」「現在整個當掉了 甚至回不去遊戲」：房主網路頓 3 秒，就把大家的比賽停掉、改在他的電腦從 0:0 重開，他再斷線全房間停住
+//   → 收不到資料一律只是等（跟積分賽一樣），台北真的說「出錯」才接手
 // 積分賽（網址 ranked=1）：只有伺服器裁判的結果算數，絕對不能改由房主電腦接手——
 //   2026-11-20 使用者回報 5:5 突然判輸：網頁以為伺服器斷線就停掉、改在自己電腦開一場，伺服器那場其實還在打（人站著不動被電腦一直得分），打完照伺服器的結果扣分
 function netRanked() { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('ranked') === '1'; }
-// 積分賽收不到伺服器資料：不停、不接手，顯示「連線中斷」並一直請伺服器重送；資料回來就照常繼續
+// 收不到伺服器資料：不停、不接手，顯示「連線中斷」並一直請伺服器重送；資料回來就照常繼續
 function srvJudgeStalled(why) {
+  if (!NET.srvStalled) NET.goneN = 0;
   NET.srvStalled = true;
   const now = performance.now();
-  if (now - (NET.stallAsk || 0) > 1500) { NET.stallAsk = now; const w = VM.wire; NET.tx?.publish('room-match-sync', { stalled: true, session: w?.session, frame: w?.order.frame, received: w?.received, rejected: w?.rejected, rxAge: w?.rxAt == null ? null : Math.round(now - w.rxAt) }); }
-  if (now - (NET.stallSay || 0) > 4000) { NET.stallSay = now; netStatus('連線中斷：等伺服器回應中（積分賽不會改由你的電腦裁判）', 'warn'); vmSay('連線不穩：等伺服器回應中', 'warn', 3000); console.warn('[伺服器裁判]', why); }
+  if (now - (NET.stallAsk || 0) > 1500) { NET.stallAsk = now; const w = VM.wire; NET.tx?.publish('room-match-sync', { stalled: true, session: w?.session, frame: w?.order.frame, received: w?.received, rejected: w?.rejected, rxAge: w?.rxAt == null ? null : Math.round(now - w.rxAt) }); if (!netRanked() && VM.on && w) srvGoneCheck(w); }
+  if (now - (NET.stallSay || 0) > 4000) { NET.stallSay = now; netStatus(netRanked() ? '連線中斷：等伺服器回應中（積分賽不會改由你的電腦裁判）' : '連線不穩：等伺服器回應中', 'warn'); vmSay('連線不穩：等伺服器回應中', 'warn', 3000); console.warn('[伺服器裁判]', why); }
+}
+// 一般房間：連線明明是通的（問一聲馬上有回），比賽資料卻一直沒有＝台北那場已經不在了（重開機、全部的人同時斷線房間被收掉）→ 收回等待，不要永遠停著
+//   還有別人在房間時等久一點（30 秒），免得只有我收不到就把大家的比賽收掉；只剩自己 9 秒
+function srvGoneCheck(w) {
+  if (!NET.tx?.alive) return;
+  NET.tx.alive(1400).then(ok => {
+    if (!NET.srvStalled || VM.wire !== w || !VM.on || VM.host) return;
+    NET.goneN = ok ? (NET.goneN || 0) + 1 : 0; if (NET.goneN < (NET.peers.size ? 20 : 6)) return;
+    NET.goneN = 0; NET.srvStalled = false; console.warn('[伺服器裁判] 這場已經不在伺服器上');
+    globalThis.errReport?.note('game', '一般房間：連線正常但伺服器上沒有這場，收回等待', { sc: String(VM.sc) });
+    netStatus('這場已經中斷，請重新準備', 'warn'); toast('這場已經中斷，請重新準備', 5000);
+    vmStop(true); if (ROOM?.isHost && ROOM.snapshot?.flow?.phase === 'playing') ROOM.end();
+  });
 }
 function srvJudgeFailed(why) {
   if (GUEST_SEAT) { guestJudgeFailed(why); return; }   // 12-24 訪客房：等一下，真的回不來就改跟電腦打（13-z-guest-room.js）
+  if (/超過 3 秒/.test(why)) { srvJudgeStalled(why); return; }   // 只是收不到：等，不停、不接手
   if (netRanked()) {   // 積分賽：伺服器真的出錯（開賽失敗、比賽途中出錯）就這場不算，回大廳；不在本機重開
-    if (/超過 3 秒/.test(why)) { srvJudgeStalled(why); return; }
     NET.srvFailed = true;
     if (VM.on && !VM.host && VM.hostId === 'srv') vmStop(true);
     netStatus('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 'warn'); toast('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 6000); console.warn('[伺服器裁判]', why); globalThis.errReport?.note('game', '伺服器裁判出錯，積分賽不計分', { why: String(why).slice(0, 200) }); return;
@@ -11918,7 +11954,7 @@ async function cfTransport(room, cid, base) {
   const members = new Map(), mainNet = cid === NET.me; let joined = false, back = false;
   // re＝第一次進房：伺服器認得出是剛斷線、當掉的同一個人，就把原本的代號還給他（送 as），座位跟著回來，場上不會有兩個他
   const url = () => base + (guest ? '/guest-room/' : '/room/') + encodeURIComponent(room) + '?id=' + encodeURIComponent(cid) + '&b=1' + (mainNet && !guest && !joined ? '&re=1' : '');
-  let ws = null, onMsg = null, onPres = null, mine = null, closed = false, tries = 0, ping = 0, lastMessage = Date.now();
+  let lines = 0, ws = null, onMsg = null, onPres = null, mine = null, closed = false, tries = 0, ping = 0, lastMessage = Date.now();
   // 12-15 錯誤紀錄「比賽連線斷了 1008（rate limit）」：伺服器一秒收到超過 160 則就斷線（超過 80 則的本來就丟掉不轉）→ 一秒超過 70 則的先不送，不會被斷線；記一次是哪幾種送太快
   const burst = { t: 0, n: 0, drop: {}, noted: false };
   const open = async () => {
@@ -11962,7 +11998,7 @@ async function cfTransport(room, cid, base) {
     try { ws = await open(); if (closed) { ws.close(1000, 'bye'); return; } tries = 0; keepAlive(); if (mine) ws.send(JSON.stringify({ k: 'enter', d: mine })); if (!(mainNet && vmAwayMute('room-match-sync'))) ws.send(JSON.stringify({ k: 'm', t: 'room-match-sync', d: {} })); if (mainNet && NET.on) renderMpList(); } catch (e) { reconnect(); }
   };
   const keepAlive = () => {
-    clearInterval(ping); lastMessage = Date.now(); let tick = 0;
+    clearInterval(ping); lastMessage = Date.now(); lines++; let tick = 0;
     ping = setInterval(() => {
       if (!ws || closed) return;
       /* 12-10 錯誤紀錄：iPhone 比賽中「12 秒沒有回應」——台北紀錄：手機送得上來、伺服器送下去的卡住（TCP 重傳），換一條新連線 0.1 秒就好。
@@ -11984,9 +12020,15 @@ async function cfTransport(room, cid, base) {
   NET_VIS.pokes.add(poke);
   return {
     kind: 'cf', back,   // back＝斷線再進來，拿回了原本的代號
+    line: () => lines,   // 第幾條連線（斷線重連過就會變）
+    alive: (ms) => new Promise((res) => {   // 連線現在通不通：問一聲，ms 內有任何回音
+      const s = ws, t0 = Date.now(); if (closed || s?.readyState !== 1) { setTimeout(() => res(false), ms); return; }
+      try { s.send('ping'); } catch (e) { /* 送不出去＝不通 */ }
+      setTimeout(() => res(!closed && ws === s && lastMessage >= t0 && s.readyState === 1), ms);
+    }),
     publish: (t, d) => {
       netCount(); if (closed || ws?.readyState !== 1) return;
-      if (mainNet) { if (vmAwayMute(t)) return; if (t === 'room-match-sync' && vmAwayFresh()) d = { ...d, fresh: 1 }; }   /* 12-24 積分賽切到別的視窗：先讓電腦代打（07-z-away.js） */
+      if (mainNet) { if (vmAwayMute(t)) return; if (t === 'match-frame-ack') d = vmAwayAck(d); if (t === 'room-match-sync' && vmAwayFresh()) d = { ...d, fresh: 1 }; }   /* 12-24 積分賽切到別的視窗：先讓電腦代打（07-z-away.js） */
       const now = Date.now(); if (now - burst.t > 1000) { burst.t = now; burst.n = 0; }
       if (++burst.n > 70) { burst.drop[t] = (burst.drop[t] || 0) + 1; if (!burst.noted && mainNet) { burst.noted = true; setTimeout(() => globalThis.errReport?.note('net', '一秒送超過 70 則，多的先不送（以前會被伺服器斷線）', { types: JSON.stringify(burst.drop).slice(0, 150), vm: VM.on ? 1 : 0 }), 1500); } return; }
       ws.send(JSON.stringify({ k: 'm', t, d }));
@@ -12058,7 +12100,7 @@ async function netJoin(room) {
   if (others.length >= NET_MAX) { tx.close(); NET.on = false; NET.tx = null; netStatus(`房間 ${room} 已經滿了（最多 ${NET_MAX} 人）`, 'warn'); return; }
   const used = new Set(others.map((m) => m.c)), color = NET_COLORS.find((c) => !used.has(c)) || NET_COLORS[0];
   NET.color = color;
-  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, mainCourt: roomMainCourt, sideOf: roomSideOf, keepPlaying: () => netRanked() || VM.on && VM.hostId === 'srv', send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
+  ROOM = createRoomSettings({ id: NET.me, creator: new URLSearchParams(location.search).get('host') === '1', preferredHost: rankedPreferredHost(), count: roomDefaultCount(), courtOf: roomCourtOf, mainCourt: roomMainCourt, sideOf: roomSideOf, keepPlaying: () => netRanked() || (VM.on ? VM.hostId === 'srv' : srvRoom()),   /* 12-24 我還在載入、沒收到比賽：台北可能正在打，不能把大家收回等待 */ send: d => { if (NET.on && NET.tx) NET.tx.publish('room-settings', d); }, changed: (r) => { roomViewChanged(r); roomRulesChanged(r); } });
   if (!CUP_WATCH) await tx.enter({ n: NET.name, c: color, dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });   /* 12-18 用什麼裝置（載入畫面名條旁的小圖示，js/device-icon.js 同一套分法） */
   for (const m of others) netPeer(m.id, m);
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
@@ -14320,18 +14362,25 @@ function vmMindOf(...a) { return aiEngine().vmMindOf(...a); }   /* 電腦自己�
 if (/[?&]debug\b/.test(location.search)) window.__aiMind = (id) => { const a = VM.ai.get(id); return a ? vmMindOf(a) : null; };   // 檢查、錄影用：這個電腦現在在做什麼、為什麼
 // 12-24 使用者（管理網頁「積分賽切到別的視窗，先讓電腦代打？」）：「要代打」
 //   以前切到別的分頁，連線還活著、網頁照樣回報收到畫格，伺服器不知道人不在，角色就站著不動。
-//   → 人不在的時候不回報（match-frame-ack）：伺服器照斷線那套，5 秒後電腦代打（host.mjs SUB_MS）；5 秒內回來等於沒事
+//   → 人不在的時候，回報（match-frame-ack）改送「我離開了」{ away }：伺服器照斷線那套，5 秒後電腦代打（host.mjs SUB_MS）；5 秒內回來等於沒事
+//     （12-24 晚以前是完全不送，伺服器紀錄分不出「切走」和「真的卡住」；舊伺服器收到 { away } 當成沒回報，一樣會代打）
 //   → 回來馬上要回自己的位置；人還沒回來之前不要（room-match-sync），不然會換來換去
 // 不在＝分頁藏起來；電腦再加「視窗失去焦點」（鍵盤滑鼠都不會進遊戲）。手機不看焦點。盃賽不做（有替補那一套）
-const AWAY = { from: 0, tok: -1e9, back: -1e9, el: null, timer: 0 };   // from＝什麼時候離開的；tok＝剛回來、可以馬上換回一次
-function vmAway() {
-  if (!netRanked() || CUP_WATCH || /[?&]cup=\d+/.test(location.search)) return false;
-  const away = document.hidden || (!coarse() && !document.hasFocus());   // 用 hasFocus 看，不看 blur：點到頁面裡的小框架不算離開
-  if (away && !AWAY.from) AWAY.from = performance.now();
-  return away;
+// 瀏覽器說沒焦點也可能是錯的：失去焦點之後還按得到鍵、點得到畫面，或滑鼠還鎖在遊戲裡 → 人明明在玩，不算離開（live）
+const AWAY = { live: false, from: 0, tok: -1e9, back: -1e9, el: null, timer: 0 };   // from＝什麼時候離開的；tok＝剛回來、可以馬上換回一次
+const vmAwayOn = () => netRanked() && !CUP_WATCH && !/[?&]cup=\d+/.test(location.search);
+function vmAwayWhy() {   // ''＝人在；'hid'＝頁面藏起來；'blur'＝點到別的視窗
+  if (!vmAwayOn()) return '';
+  const why = document.hidden ? 'hid' : !coarse() && !document.hasFocus() && !AWAY.live && !document.pointerLockElement ? 'blur' : '';   // 用 hasFocus 看，不看 blur：點到頁面裡的小框架不算離開
+  if (why && !AWAY.from) AWAY.from = performance.now();
+  return why;
 }
-// 送訊息的出口（07-net.js cfTransport）先問：這一則現在不要送？
-function vmAwayMute(t) { return (t === 'match-frame-ack' || (t === 'room-match-sync' && VM.subMe)) && vmAway(); }
+function vmAway() { return !!vmAwayWhy(); }
+// 送訊息的出口（07-net.js cfTransport）先問：這一則現在不要送？（被代打、人還沒回來：不要回位置）
+function vmAwayMute(t) { return t === 'room-match-sync' && !!VM.subMe && vmAway(); }
+// 回報畫格：人不在就改成「我離開了」；w＝這一版網頁會說自己離開（伺服器才知道沒說的就是真的沒回應）
+function vmAwayAck(d) { if (!vmAwayOn()) return d; const away = vmAwayWhy(); return away ? { away } : { ...d, w: 1 }; }
+function vmAwayTell() { if (VM.on && VM.wire && VM.hostId === 'srv' && vmAway()) NET.tx?.publish('match-frame-ack', {}); }   // 離開的當下就說：手機藏起來後整頁會停住，等不到下一次回報
 // 真的離開過、剛回來：第一次要回位置不用等伺服器的「換回冷卻」（5～30 秒）。只有一次，之後再問、網路斷線、網頁卡住都照原本的
 function vmAwayFresh() { if (!VM.subMe || performance.now() - AWAY.tok > 10000) return false; AWAY.tok = -1e9; return true; }
 // 被代打是因為離開（不是斷線）？手機整頁停住時，「被代打」的消息會等回來後才收到
@@ -14344,11 +14393,14 @@ function vmAwayNote() {   // 電腦在幫你打的時候，畫面中間留一句
 }
 {   // 不是積分賽：vmAway 一律 false、AWAY.from 不會有值，什麼都不做（放在 07 這段：13 那段會被教學的檢查整段拿去單獨跑）
   const look = () => setTimeout(() => {
-    if (vmAway() || !AWAY.from) return;
+    if (vmAway()) { vmAwayTell(); return; } if (!AWAY.from) return;
     const now = performance.now(), long = now - AWAY.from >= 4000; AWAY.from = 0; AWAY.back = now; if (long) AWAY.tok = now;
     if (VM.subMe) { VM.backAsk = 0; vmAskBack(); vmAwayNote(); }
   }, 0);
-  for (const k of ['focus', 'blur']) addEventListener(k, look); document.addEventListener('visibilitychange', look);
+  addEventListener('focus', look); addEventListener('blur', () => { AWAY.live = false; look(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) vmAwayTell(); look(); });
+  // 真的按鍵、點畫面才算（程式自己送的不算；滑鼠移過、滾輪不算，視窗在後面也會收到）
+  for (const k of ['keydown', 'pointerdown']) addEventListener(k, (e) => { if (AWAY.live || !e.isTrusted) return; AWAY.live = true; if (AWAY.from) look(); }, true);
 }
 // 12-16 使用者「死球的時候可以巴隊友頭」→ 12-23「把巴頭改成揮他一拳，被打到的動畫做得生動一點」：T 輪盤「揮拳」。只有好玩、不影響比賽
 //   自己走到最近的隊友旁邊（2.5 m 內）→ 拳頭往後拉、上身扭開 → 從側面一記勾拳打在臉上 → 他頭甩過去、身體歪一邊、手甩開、踉蹌半步
@@ -25894,6 +25946,7 @@ function vmOnNet(d, from) {
   if (from === 'srv' && ROOM && ROOM.snapshot?.flow?.phase !== 'playing' && d.e !== 'result' && !netRanked()) return;   /* 積分賽一律收伺服器的（連回比賽時房間可能只剩自己＝等待；伺服器打完才不會再送） */   /* 房間已經結束比賽：伺服器晚到的開賽、狀態都不收 */
   if (ROOM && (d.e === 'start' || d.e === 'end') && from !== ROOM.host && from !== 'srv') return;   /* B5：伺服器（srv）開的比賽也收 */
   if (d.e === 'start') {
+    if (VM.on && NET.srvStalled && !VM.host && from === 'srv' && VM.hostId === 'srv' && d.session && VM.wire && d.session !== VM.wire.session) { NET.srvStalled = false; vmStop(true); }   /* 12-24 收不到資料是因為台北已經換了一場（有人重開）：跟上新的那場 */
     if (VM.on) return;
     const c = state.items.find((i) => i.id === d.c) || (d.cw ? { id: d.c, type: 'vb', x: d.cw[0], z: d.cw[1], rot: d.cw[2] } : null); if (!c) return;
     mrecReset(''); VM.sb = null;   // 真正接受新比賽才清統計，重送開賽資料不清。

@@ -54,7 +54,7 @@ export function readMine() {
     return Array.from({ length: MINE_MAX }, (_, i) => { const s = v.list[i]; return s && decodeReal(s.l) && s.k && typeof s.k.t === 'string' ? s : null; });
   } catch { return null; }
 }
-export function saveMine(list, tell = true) { try { localStorage.setItem(MINE_KEY, JSON.stringify({ owner: owner(), list })); } catch {} if (tell) try { dispatchEvent(new Event('vb-look-change')); } catch {} }   // js/account-flow.js 聽到就存進帳號
+export function saveMine(list, tell = true) { try { localStorage.setItem(MINE_KEY, JSON.stringify({ owner: owner(), list, ...(tell ? {} : { auto: 1 }) })); } catch {} if (tell) try { dispatchEvent(new Event('vb-look-change')); } catch {} }   // js/account-flow.js 聽到就存進帳號；auto＝第一次打開自動放的，只留在這台，不然會蓋掉別台存好的
 // 第一次打開：把現在的樣子（和「整套」那版留下來的「之前的」）先放進格子，原本的樣子一定找得回來
 export function firstMine(D) {
   const list = [], add = (s) => { if (list.length < MINE_MAX && !list.some((x) => same(x, s))) list.push(s); };
