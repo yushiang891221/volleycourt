@@ -222,18 +222,20 @@ export function createAi(G) {
     return [['站原位', bd, bl, 0.4, '這裡離兩邊一樣遠'], ['補隊友空的那邊', bd - 0.2, G.clamp(-ml * 0.5, -1.8, 1.8), 0.4 + M.roam * 0.25, '隊友顧那邊，我顧這邊'], ['往前接輕球', bd - 0.9, bl * 0.7, (bad ? 0.75 : 0.1) + M.bold * 0.3, bad ? '他們傳壞了，球不會重' : '先守前面'], ['退深一點', bd + 0.8, bl * 0.7, (at && !bad ? 0.5 : 0.2) - M.bold * 0.3, '他們傳得好，等一下是重扣'], ['對準要打的人', bd, G.clamp(-al * 0.35, -2, 2), at ? 0.5 : 0.1, '守他的大斜線']];
   };
   const vmMindNear = function (a, b, live, want) { if (!live || !want.startsWith('隊友')) return false; const p = G.vmPredL(G.vmBallL(b), 0.9); return !!p && Math.hypot(a.x - p.x, a.z - p.z) < 2; };   // 隊友要接的球就在我旁邊：馬上讓開，不等反應
-  // 比「高手」強的（校隊、企聯、積分賽換算超過 3 的）先照舊：新的對舊的只贏 34～39%，原因還沒找到（12-24）
+  // 比「高手」強的（校隊、企聯、積分賽換算超過 3 的）球快，離原位一點就慢一步：等發球站原位（只小步調整）、發球過去和傳完球照原本的路跑。
+  // 量過（12-24，新對舊 192 場）：全部自己決定只贏 39%，這幾種照舊就打平
   const vmMind = function (a, sd, b, live) {
-    const V = G.VM; if (V.six || V.team[a.team].length !== 2 || G.vmLv(a).speed > G.VM_LEVELS[3].speed || a.down > 0 || a.ext || a.blk || a.run || a.y > 0 || a.vy > 0 || a.srvPlan || a.hi5To || a.kt > 0 || a.swingT > 0.1 || AI_BUSY.get(a) === V.t || MIND_OFF.get(a) === V.t || (V.phase === 'serve' && G.vmServer() === a.id)) { const M = MIND.get(a); if (M) { M.v = 0; M.sit = ''; M.k = ''; if (a.swingT > 0.1 && live) { const w = vmMindSit(a, b, live); if (w && w !== M.want) { M.want = w; M.at = V.t + M.slow + G.gameRandom() * 0.12; } } } return; }   // 手還在收：先想好下一步，收完就走
+    const V = G.VM; if (V.six || V.team[a.team].length !== 2 || a.down > 0 || a.ext || a.blk || a.run || a.y > 0 || a.vy > 0 || a.srvPlan || a.hi5To || a.kt > 0 || a.swingT > 0.1 || AI_BUSY.get(a) === V.t || MIND_OFF.get(a) === V.t || (V.phase === 'serve' && G.vmServer() === a.id)) { const M = MIND.get(a); if (M) { M.v = 0; M.sit = ''; M.k = ''; if (a.swingT > 0.1 && live) { const w = vmMindSit(a, b, live); if (w && w !== M.want) { M.want = w; M.at = V.t + M.slow + G.gameRandom() * 0.12; } } } return; }   // 手還在收：先想好下一步，收完就走
     let M = MIND.get(a); if (!M) MIND.set(a, M = vmMindNew());
     if (V.phase === 'serve') { if (M.hs !== V.srvSeq) { M.hs = V.srvSeq; M.hx = a.tx; M.hz = a.tz; } a.tx = M.hx; a.tz = M.hz; }   // 等發球的位置只在發球前設一次（vmSetupServe）：先記住，下面都從這裡想
-    const want = vmMindSit(a, b, live), t = V.t; M.v = 0; if (!want) { M.sit = ''; M.k = ''; return; }
+    const want = vmMindSit(a, b, live), t = V.t, pro = G.vmLv(a).speed > G.VM_LEVELS[3].speed, home = pro && V.phase === 'serve'; M.v = 0; if (!want || (pro && (want === '我傳出去了' || want === '發球過去了'))) { M.sit = ''; M.k = ''; return; }
     if (want !== M.want) { M.want = want; M.at = t + M.slow + G.gameRandom() * 0.12 + (want === '死球' ? 0.3 + G.gameRandom() * 0.9 : 0); }
     const L = aiLv(a), set = want === '對面要打了', rush = (x, z) => Math.hypot(x - a.x, z - a.z) / L.speed + 0.35;   // rush：從那裡趕過去要多久（起步算 0.35 秒）
     const hm = (want === '球過去了' || want === '對面傳起來了') && V.team[a.team].find((id) => id !== a.id && !V.ai.has(id));
     if (hm && Math.hypot(a.tx - a.x, a.tz - a.z) > (M.k === '回防守位置' ? 0.6 : 1.8)) { M.sit = want; M.k = '回防守位置'; M.why = '先把自己那一區站好'; M.x = a.tx; M.z = a.tz; M.re = t; M.stepAt = 0; return; }   // 隊友是真人：先照原本的路回到自己那一區，不拖
     if (want.startsWith('隊友') && V.team[a.team].some((id) => !V.ai.has(id))) { M.want = M.sit = want; M.k = '直接去網前'; M.why = '隊友在接，先去等舉球'; M.x = a.tx; M.z = a.tz; M.re = t; return; }   // 真人在接球：照原本的馬上去網前。留在旁邊看的話，真人動得慢一點電腦就會回頭一起搶
-    if (set) { M.sit = want; M.k = '照防守位置'; M.why = '對面要打了'; M.x = a.tx; M.z = a.tz; }   // 位置照原本的防守，下面只加小步
+    if (home) { M.sit = want; M.k = '站原位'; M.why = '先站好，等發球'; M.x = a.tx; M.z = a.tz; }
+    else if (set) { M.sit = want; M.k = '照防守位置'; M.why = '對面要打了'; M.x = a.tx; M.z = a.tz; }   // 位置照原本的防守，下面只加小步
     else if (want === '死球') { if (t < M.at) return; M.sit = want; if (M.k !== '走回去') { M.k = '走回去'; M.why = '這一分打完了'; M.x = sd * (3.2 + G.gameRandom() * 2.4); M.z = G.clamp(a.z * 0.7, -2.8, 2.8); } M.v = 1.5 + 0.4 * M.bold; }
     else if ((M.sit !== want && (t >= M.at || vmMindNear(a, b, live, want))) || (M.sit === want && t >= M.re)) {
       const same = M.sit === want, vv = Math.hypot(a.vx, a.vz), mate = V.team[a.team].find((id) => id !== a.id), P = V.poss[a.team], p = b && live ? G.vmPredL(G.vmBallL(b), 0.9) : null, hum = mate && !V.ai.has(mate) ? G.vmPos(mate) : null; let best = null;
@@ -260,10 +262,10 @@ export function createAi(G) {
     const near = Math.hypot(M.x - a.x, M.z - a.z), th = set ? vmThreat(a.team) : null;
     if (th && th.air) { M.ox = M.oz = 0; a.tx = M.x; a.tz = M.z; return; }
     if (near < 0.5) {
-      if (t >= M.stepAt) { const B = b && live ? G.vmBallL(b) : null, r = (0.1 + 0.16 * G.gameRandom() + 0.05 * M.roam) * (want === '對方要發球' && V.team[a.team].some((id) => !V.ai.has(id)) ? 0.4 : 1), w = B ? Math.atan2(B.z - a.z, B.x - a.x) + (G.gameRandom() < 0.5 ? 1 : -1) * (0.9 + G.gameRandom() * 1.1) : G.gameRandom() * 6.283; M.ox = Math.cos(w) * r; M.oz = Math.sin(w) * r; M.stepAt = t + 0.4 + G.gameRandom() * (live ? 0.45 : 0.6); }
+      if (t >= M.stepAt) { const B = b && live ? G.vmBallL(b) : null, r = (0.1 + 0.16 * G.gameRandom() + 0.05 * M.roam) * (home || (want === '對方要發球' && V.team[a.team].some((id) => !V.ai.has(id))) ? 0.4 : 1), w = B ? Math.atan2(B.z - a.z, B.x - a.x) + (G.gameRandom() < 0.5 ? 1 : -1) * (0.9 + G.gameRandom() * 1.1) : G.gameRandom() * 6.283; M.ox = Math.cos(w) * r; M.oz = Math.sin(w) * r; M.stepAt = t + 0.4 + G.gameRandom() * (live ? 0.45 : 0.6); }
       a.tx = M.x + M.ox; a.tz = M.z + M.oz; M.v = 0.9;
     } else {
-      a.tx = M.x; a.tz = M.z; if (set || M.v || vmMindNear(a, b, live, want)) return;   // 球就在我旁邊、隊友要來接：全速讓開
+      a.tx = M.x; a.tz = M.z; if (set || home || M.v || vmMindNear(a, b, live, want)) return;   // 球就在我旁邊、隊友要來接：全速讓開
       const vv = Math.hypot(a.vx, a.vz), dot = vv > 0.1 ? (a.vx * (M.x - a.x) + a.vz * (M.z - a.z)) / vv / near : 1, tl = Math.max(0.2, (M.left || 0) - t);
       const mt = V.ai.get(V.team[a.team].find((id) => id !== a.id)), tight = mt && Math.hypot(mt.x - a.x, mt.z - a.z) < 1.2;
       M.v = tight ? 0 : Math.max(2.5 + 0.4 * M.bold, near / tl * 1.6);   // 不趕：用小跑的；來不及了就照平常全速
