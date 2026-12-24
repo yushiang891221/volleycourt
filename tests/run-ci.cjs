@@ -23,14 +23,17 @@ const LIST = [
   'verify-guest-phone',
   // 第一人稱看不穿身體 verify-fp-clip 不放這裡（使用者 12-17「這部分的檢查讓你直接檢查」：GitHub 沒顯示卡，畫 3D 要 4 分多、整輪從 3 分變 7 分）
   //   → 角色線改到 11-z-fp-body.js、avatar-real.js、動作（act.json）、球衣／配件時，自己在本機跑 node tests/verify-fp-clip.cjs（約 1.5 分鐘）
+  // 12-24 第一人稱扣完球落地，畫面不再一格往上彈 12 度（不開瀏覽器）
+  'verify-fp-land-ease',
   // 介面：無畫面 Chrome 開新手教學面板、按鍵說明、窄畫面，量位置和大小（約 3 秒；12-17 改成 Linux 也找得到瀏覽器）
   'verify-controls-ui',
   'verify-lobby-bg-play',   // 12-24 背景影片一邊下載一邊播、只下載一次
   'verify-lobby-bg',   // 12-24 大廳背景影片：檔案都在、播不了會往下退
+  'verify-arena-newyear',   // 12-24 體育館過年換裝：照台灣日期換上、收掉，得分才灑紙花
   // 12-23 排球小教室：教的站位、輪轉、小測驗跟比賽同一套（不開瀏覽器）。真的走完一課：本機跑 node tests/verify-classroom-3d.cjs
   'verify-classroom', 'verify-practice-entry' /* 12-24 練習模式每種入口都打得開 */,
   // 比賽、AI、規則
-  'verify-ai-serve-net', 'verify-ai-takeover', 'verify-arena-ball', 'verify-beach-sand', 'verify-beach-walk', 'verify-snow-map', 'verify-floor-marks' /* 12-23 噴漆、體力圈不被地板蓋住 */, 'verify-block-landing', 'verify-recv-assist', 'verify-phone-set-run', 'verify-toss-overlap', 'verify-emote-serve', 'verify-easy-ai', 'verify-set-owner', 'verify-ai-three-reports', 'verify-ai-six-zones' /* 12-24 6 對 6 攔直線、守斜線 */, 'verify-ai-quick' /* 12-24 快攻只跳一次、打得到 */, 'verify-ai-touch-together' /* 12-24 隊友不會擠著同時碰球 */, 'verify-ai-human-mates' /* 12-23 電腦隊友補真人沒去的球、不撞真人 */, 'verify-second-save', 'verify-recv-grade', 'verify-ai-third-over', 'verify-point-log', 'verify-bot-look',
+  'verify-ai-serve-net', 'verify-ai-takeover', 'verify-away-sub' /* 12-24 積分賽切到別的視窗：電腦先代打、回來馬上換回 */, 'verify-arena-ball', 'verify-beach-sand', 'verify-beach-walk', 'verify-snow-map', 'verify-floor-marks' /* 12-23 噴漆、體力圈不被地板蓋住 */, 'verify-block-landing', 'verify-recv-assist', 'verify-phone-set-run', 'verify-toss-overlap', 'verify-emote-serve', 'verify-easy-ai', 'verify-set-owner', 'verify-ai-three-reports', 'verify-ai-six-zones' /* 12-24 6 對 6 攔直線、守斜線 */, 'verify-ai-quick' /* 12-24 快攻只跳一次、打得到 */, 'verify-ai-touch-together' /* 12-24 隊友不會擠著同時碰球 */, 'verify-ai-human-mates' /* 12-23 電腦隊友補真人沒去的球、不撞真人 */, 'verify-second-save', 'verify-recv-grade', 'verify-ai-third-over', 'verify-point-log', 'verify-bot-look',
   'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
   'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-float', 'verify-serve-again', 'verify-serve-view', 'verify-free-drills', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',

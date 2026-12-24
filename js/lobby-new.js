@@ -88,12 +88,12 @@ function strip(key, title, cl, fg, cut) {
 const INK = '#101723', CR = '#FFF4DF';
 const S = {
   rank: strip('rank', '積分賽', '#D8583A', CR, .5), room: strip('room', '自訂房間', '#1E9489', CR, .47),
-  cup: strip('cup', '大型盃賽', '#FFB81C', INK, .44), free: strip('free', '練習', '#2D55D0', CR, .42),
+  cup: strip('cup', '大型盃賽', '#22345E', CR, .44), free: strip('free', '練習', '#2D55D0', CR, .42),
 };
 for (const [k, g] of [['rank', 'ranked'], ['room', 'room'], ['cup', 'cup']]) S[k].dataset.g = g;
 const fast = strip('quick', '快速 2 對 2', '#FFB81C', INK, .5); fast.dataset.gquick = ''; fast.querySelector('small').textContent = '不用登入，馬上打';   // 訪客才有
 function arrange() {   // 訪客：能玩的兩條放最上面，其他三條變暗、寫「登入後開放」
-  const l = guest() ? [fast, S.free, S.rank, S.room, S.cup] : [S.rank, S.room, S.cup, S.free]; if (!guest()) fast.remove();
+  const l = guest() ? [fast, S.free, S.rank, S.room, S.cup] : [S.rank, S.room, S.cup, S.free]; if (!guest()) fast.remove(); modes.classList.toggle('lead', !guest());
   l.forEach((b, i) => { b.style.setProperty('--i', l.length - 1 - i); modes.append(b); });
 }
 arrange();
