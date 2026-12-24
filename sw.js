@@ -10,9 +10,12 @@
 // 3. 12-16 程式和樣式（js、css、engine）：以前每個檔都問一次「有沒有改」（大廳約 100 次、球館約 56 次），
 //    網路偶爾停 2～3 秒就整頁跟著等 → 打開頁面時只抓一次 code-ver.json（打包時算的每個檔指紋），
 //    指紋一樣就用存著的；不一樣才抓新的，而且抓回來算過指紋對得上才存（部署到一半拿到舊檔不會存錯）
+// 4. 12-24 js/vendor/（3D 核心、登入程式）：伺服器設了永久快取，但 iPhone 每次開頁、進球館還是整個重抓（一天 1300 多次、每次約 470 KB）
+//    → 存在裝置上。路徑本身帶版本號，內容不會變，存了就一直用；套件換版本時把舊版刪掉
 const ASSET_CACHE = 'po-assets-1';
 const PAGE_CACHE = 'po-pages-1';
 const CODE_CACHE = 'po-code-1';
+const VENDOR_CACHE = 'po-vendor-1';
 const offline = () => new Response(
   '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;height:100vh;display:grid;place-items:center;background:#111B2B;color:#fff;font:700 20px sans-serif">沒有網路：連上網路後再打開 Play One</body>',
   { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
@@ -21,7 +24,7 @@ const DEV = /^(localhost|127\.0\.0\.1)$/.test(self.location.hostname) && !new UR
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if ((k.startsWith('po-assets-') && k !== ASSET_CACHE) || (k.startsWith('po-pages-') && k !== PAGE_CACHE) || (k.startsWith('po-code-') && k !== CODE_CACHE)) await caches.delete(k);
+  for (const k of await caches.keys()) if ((k.startsWith('po-assets-') && k !== ASSET_CACHE) || (k.startsWith('po-pages-') && k !== PAGE_CACHE) || (k.startsWith('po-code-') && k !== CODE_CACHE) || (k.startsWith('po-vendor-') && k !== VENDOR_CACHE)) await caches.delete(k);
   await self.clients.claim();
 })()));
 
@@ -44,6 +47,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(code(e, req, url).catch(() => fetch(req, { cache: 'no-cache' })).catch(() => fetch(req)));
     return;
   }
+  if (url.pathname.startsWith('/js/vendor/')) { e.respondWith(vendor(e, req, url).catch(() => fetch(req))); return; }
   if (!url.pathname.startsWith('/assets/') || url.pathname.startsWith('/assets/data/')) return;
   url.hash = '';
   e.respondWith(asset(e, req, url.href).catch(() => fetch(req)));
@@ -79,6 +83,21 @@ function codeList(fresh) {
       .catch(() => null);   // 舊版網站沒有這個檔（回 404 頁）→ 照舊每個檔都問
   }
   return codeP;
+}
+// 套件：/js/vendor/名稱-版本/…，同一個網址內容永遠一樣。只存真的是程式、wasm 的回應；存不進去（空間滿）照樣給頁面用
+async function vendor(e, req, url) {
+  const cache = await caches.open(VENDOR_CACHE), key = url.origin + url.pathname;
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const r = await fetch(req), dir = url.pathname.split('/')[3] || '', name = dir.replace(/-\d[\d.]*$/, '');
+  if (name !== dir && r.status === 200 && r.type === 'basic' && !r.redirected && /^(text|application)\/(javascript|wasm)\b/.test(r.headers.get('content-type') || '')) {
+    const keep = r.clone();
+    e.waitUntil((async () => {
+      await cache.put(key, keep);
+      for (const k of await cache.keys()) { const d = new URL(k.url).pathname.split('/')[3] || ''; if (d !== dir && d.replace(/-\d[\d.]*$/, '') === name) await cache.delete(k); }   // 同一個套件的舊版刪掉
+    })().catch(() => {}));
+  }
+  return r;
 }
 const hex16 = async (buf) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
 
