@@ -114,6 +114,8 @@ async function asset(e, req, key) {
     // 12-24 音樂第一次播：以前要等整首抓完（2.6 MB）才出聲 → 一邊下載一邊給播放器，同一份存起來，只下載一次
     //   iPhone、Mac 的 Safari 會先問前 2 個位元組、對分段很挑，照舊等整首
     if (!loading.has(key) && new URL(key).pathname.startsWith('/assets/bgm/') && /^bytes=0-$/.test(req.headers.get('range') || '')) { const live = await flow(e, cache, key); if (live) return live; }
+    // 12-24 大廳背景影片（使用者「影片好像沒有一進去就開始播欸都等很久」）：同樣一邊下載一邊播。跟音樂不同的是要哪一段都給得出來，iPhone 的抓法（先要 2 個位元組、再要整段）也不用等整部
+    if (new URL(key).pathname.startsWith('/assets/video/lobby/') && (growing.has(key) || !loading.has(key))) { const live = await grow(e, cache, key, req.headers.get('range')); if (live) return live; }
     // 同一個檔案同時被要好幾次（例如音樂播放器一次要好幾段）→ 只下載一次，大家等同一份
     let p = loading.get(key);
     if (!p) { p = download(cache, key).finally(() => loading.delete(key)); loading.set(key, p); }
@@ -134,6 +136,45 @@ async function flow(e, cache, key) {
     give(saved); e.waitUntil(saved);
     return new Response(a, { status: 206, statusText: 'Partial Content', headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(size), 'Content-Range': `bytes 0-${size - 1}/${size}`, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' } });
   } catch (_) { give(null); return null; }
+}
+
+// 影片邊下載邊播：整部只下載一次，抓到的先放在記憶體；誰要哪一段就從這一份給，還沒到的等它到。抓完整才存
+const growing = new Map();
+async function grow(e, cache, key, range) {
+  let s = growing.get(key);
+  if (!s) {
+    s = { size: 0, parts: [], got: 0, end: false, bad: false, wait: new Set() }; growing.set(key, s);
+    const wake = () => { const w = [...s.wait]; s.wait.clear(); for (const f of w) f(); };
+    let give; const saved = new Promise((r) => { give = r; });
+    loading.set(key, saved.finally(() => { loading.delete(key); growing.delete(key); })); e.waitUntil(saved);
+    s.head = (async () => {
+      const r = await fetch(key, { redirect: 'error' }), size = +r.headers.get('content-length');
+      if (r.status !== 200 || r.type !== 'basic' || !r.body || !(size > 0) || r.headers.get('content-encoding') || !/^video\/mp4/.test(r.headers.get('content-type') || '')) { give(keep(cache, key, r).catch(() => null)); return false; }
+      s.size = size;
+      (async () => {
+        try {
+          for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; s.parts.push({ at: s.got, b: value }); s.got += value.length; wake(); }
+          if (s.got !== size) throw new Error('沒抓完整');
+          s.end = true; wake(); give(await keep(cache, key, r, new Response(new Blob(s.parts.map((p) => p.b)))));
+        } catch (_) { if (!s.end) s.bad = true; wake(); give(null); }
+      })();
+      return true;
+    })().catch(() => { give(null); return false; });
+  }
+  if (!await s.head) return null;
+  const m = /^bytes=(\d+)-(\d*)$/.exec(range || ''); if (range && !m) return null;
+  const start = m ? +m[1] : 0, end = m && m[2] ? Math.min(s.size - 1, +m[2]) : s.size - 1;
+  if (start > end || start > s.got + 1.5e6) return null;   // 跳到很後面：不等，照原本的方式抓
+  let at = start, i = 0;
+  const body = new ReadableStream({ async pull(c) {
+    while (at >= s.got && !s.bad) await new Promise((r) => s.wait.add(r));
+    if (at >= s.got) { c.error(new Error('影片下載中斷')); return; }
+    while (s.parts[i].at + s.parts[i].b.length <= at) i++;
+    const p = s.parts[i], b = p.b.slice(at - p.at, end + 1 - p.at); c.enqueue(b); at += b.length; if (at > end) c.close();
+  } });
+  const h = { 'Content-Type': 'video/mp4', 'Content-Length': String(end - start + 1), 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };
+  if (m) h['Content-Range'] = `bytes ${start}-${end}/${s.size}`;
+  return new Response(body, { status: m ? 206 : 200, statusText: m ? 'Partial Content' : 'OK', headers: h });
 }
 
 // 整個檔案抓下來存好；回傳存好的那一份

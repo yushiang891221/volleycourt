@@ -4502,7 +4502,10 @@ export function createGameCore(S = {}) {
   }
   function toBtn(...a) { return S.toBtn ? S.toBtn(...a) : undefined; }
   function trialHome() { window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }
-  function trialAgain() { window.__leavingOk = true; location.href = TRIAL_URL; }
+  function trialAgain() {
+    const leave = (url) => { window.__leavingOk = true; location.href = url; };
+    import('./js/guest-wait.js').then((m) => m.guestQuick({ leave })).catch(() => leave(TRIAL_URL));
+  }
   const AI_GAME = {
     get gameRandom() { return gameRandom; },
     get BALL_R() { return BALL_R; },

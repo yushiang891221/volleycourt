@@ -12,7 +12,7 @@
   /* 12-17 使用者「手機音效設定好像是沒有作用的」「確保任何裝置 IOS ANDROID 都可以適用」：iPhone 的 <audio>.volume 一直是 1、程式調不動
      → 聲音接到 Web Audio 的音量鈕（GainNode）上，iPhone、安卓、電腦都調得動；不支援 Web Audio 才退回 .volume。別的檔也用（VBVol.wrap） */
   let AC = null;
-  const ctx = () => { if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) try { AC = new C(); } catch (_) {} } if (AC && AC.state !== 'running') AC.resume().catch(() => {}); return AC; };
+  const ctx = () => { if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) try { AC = new C(); AC.addEventListener('statechange', woke); } catch (_) {} } if (AC && AC.state !== 'running') AC.resume().catch(() => {}); return AC; };
   function wrap(el) {
     try { const c = ctx(); if (!c) throw 0; const src = c.createMediaElementSource(el), g = c.createGain(); g.gain.value = el.volume; src.connect(g).connect(c.destination); el.volume = 1; return { get v() { return g.gain.value; }, set v(x) { g.gain.value = Math.max(0, x); } }; }
     catch (_) { return { get v() { return el.volume; }, set v(x) { el.volume = Math.max(0, Math.min(1, x)); } }; }
@@ -69,9 +69,9 @@
     if (started || window.__vbGated || document.hidden || target() <= 0 || !venueKnown()) return;
     trying = true;
     const c = ctx(); if (!c) { first(); return; }
-    c.addEventListener('statechange', () => { if (c.state === 'running') first(); paint(); });
     if (c.state === 'running') first();
   }
+  function woke() { if (AC.state === 'running') first(); paint(); }   // 聲音開關醒了：還沒播就播、喇叭圖示跟著換。每次開都要聽，靜音的人後來才打開聲音也一樣
   function gesture(e) {
     if (e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
     if (e.target?.closest?.('#ts-sound')) return;   // 喇叭自己處理

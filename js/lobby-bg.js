@@ -41,7 +41,8 @@
     if (l.video || onlyStill) return;
     const v = l.video = document.createElement('video');
     v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'auto'; v.disablePictureInPicture = true;
-    const k = Math.max(l.kind || 0, kind); l.kind = k; v.src = url(l.clip[0], KINDS[k] + '.mp4');
+    const k = Math.max(l.kind || 0, kind); l.kind = k; v.src = url(l.clip[0], KINDS[k] + '.mp4'); l.stored = false;
+    if (window.caches) caches.match(v.src).then((r) => { if (r && l.video === v) l.stored = true; }).catch(() => {});   // 本來就存著的：播不了就真的播不了
     v.addEventListener('playing', () => v.classList.add('on'), { once: true });
     v.addEventListener('timeupdate', () => { if (l === layer && v.duration && v.duration - v.currentTime < 12) prepare(); if (l === layer && v.duration && v.duration - v.currentTime < .9) next(); });
     v.addEventListener('ended', () => { if (l === layer) next(); });
@@ -49,8 +50,16 @@
     v.addEventListener('loadeddata', () => { if (!v.videoWidth) fail(l, v); });   // 只有聲音軌解得開、沒有畫面
     l.el.append(v);
   }
+  // iPhone、Mac 的 Safari 對邊下載邊播很挑：播不了先等它存好，同一種再試一次；試過還是不行才換下一種
+  const apple = /AppleWebKit/.test(navigator.userAgent) && !/Chrome\/|Android/.test(navigator.userAgent);
+  async function again(l, v) {
+    l.retried = true; const src = v.currentSrc || v.src; v.remove(); l.video = null;
+    for (let i = 0; i < 40 && l.el.isConnected; i++) { if (await caches.match(src).catch(() => null)) break; await new Promise((r) => setTimeout(r, 500)); }
+    if (!l.el.isConnected || l.video) return; load(l); if (l === layer) play(l);
+  }
   function fail(l, v) {   // 這一種播不了：同一段換下一種再試
     if (l.video !== v) return; const net = v.error?.code === 2;   // 網路斷掉不算這台播不了
+    if (apple && !l.retried && !l.stored && navigator.serviceWorker?.controller && window.caches) { again(l, v); return; }
     v.remove(); l.video = null; l.kind = (l.kind || 0) + 1; if (!net) kind = Math.min(KINDS.length - 1, Math.max(kind, l.kind));
     if (l.kind < KINDS.length) { load(l); if (l === layer) play(l); } else if (l === layer) wait();
   }
@@ -76,9 +85,9 @@
     addEventListener('pagehide', () => hold('leave', true)); addEventListener('pageshow', () => hold('leave', false));
     // 手機：面板打開就停住（手機一邊模糊一邊播影片會很燙）
     if (phone) new MutationObserver(() => hold('panel', !!document.querySelector('dialog[open]:not(#intro)'))).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
-    // 等畫面能按了才抓影片，不跟大廳搶網路
-    const go = () => setTimeout(() => { ready = true; load(layer); play(layer); if (onlyStill) wait(); }, 300);
-    if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
+    // 程式都到了就抓影片，不等圖片（12-24 使用者「影片好像沒有一進去就開始播欸都等很久」）。第一次來還沒有存檔程式（sw.js）：等整頁好、它接手後再抓，才會存起來、不用再下載一次
+    const go = () => { ready = true; load(layer); play(layer); if (onlyStill) wait(); };
+    if (document.readyState === 'complete') go(); else if (navigator.serviceWorker?.controller) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true }); else go(); } else addEventListener('load', () => setTimeout(go, 300), { once: true });
   }
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
 })();
