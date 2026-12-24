@@ -28,7 +28,7 @@ const IC = {
   undo: SVG('<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/>'), rand: SVG('<path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.6 0 2.8-1 3.8-2.4M13.7 9.4C14.7 8 15.9 7 17.5 7H21"/><path d="m18.5 4.5 2.5 2.5-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/>'),
   back: SVG('<path d="M15 5l-7 7 7 7"/>'), plus: SVG('<path d="M12 5v14M5 12h14"/>'), pen: SVG('<path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 20h14"/>'), lock: SVG('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>'), none: SVG('<circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/>'), ok: SVG('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
 };
-const DYE_ON = false;   // 染髮：這一版先讓大家都讀得懂、畫得出來，使用者看過照片、挑掉不好看的組合再打開
+const DYE_ON = true;   // 染髮：使用者 12-25 看過照片說「都可以」（54 種出現、34 種不出現＝real-look.js DYE_OFF）；正式站 v2.7.0 起讀得懂，才打開
 // 部位 → 裡面分幾類。同一樣東西只出現在一個地方
 const PARTS = [
   ['hair', '頭髮', [['hair', '髮型'], ['hairColor', '髮色'], ...(DYE_ON ? [['dye', '染髮'], ['dyeColor', '染色']] : [])]],
