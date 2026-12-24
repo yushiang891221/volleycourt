@@ -958,7 +958,6 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "衝刺中按接球鍵就會撲救":"Press Pass while sprinting to dive",
 "按住攔網鍵起跳，左右拖移動雙手":"Hold Block to jump, drag sideways to move your hands",
 "設定裡可以調按鍵位置和大小":"You can move and resize the buttons in Settings",
-"設定裡可以改接球輔助的距離":"You can change the pass assist range in Settings",
 "開啟陀螺儀後，轉手機就能轉視角":"With gyro on, turn your phone to look around",
 "按住 {} 集氣，放開把球推出去":"Hold {0} to charge, let go to push the ball",
 "按住 {} 是背舉，往身後推":"Hold {0} for a back set",
