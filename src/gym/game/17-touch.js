@@ -88,18 +88,49 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   sbtn.addEventListener('click', (e) => { e.stopPropagation(); sprayDo(); });
   // 12-16 使用者「手機還沒有可以用炫技的地方」：左上對話鍵下面一顆「炫技」＝電腦按住 T 的輪盤；點一下打開、點選項就做，點別的地方關掉
   const ebtn = document.createElement('button'); ebtn.type = 'button'; ebtn.className = 'tview temo'; ebtn.id = 'temo'; ebtn.hidden = true; ebtn.textContent = '炫技'; ebtn.setAttribute('aria-label', '炫技動作'); $('tmenu').after(ebtn);
-  ebtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   // 12-16 使用者「左上角 icon 會導致小地圖被擋住，放在地圖的右邊、不要用圖、寫炫技」：有隊友小地圖時貼在地圖右邊、跟地圖上緣對齊
   setInterval(() => { if (ebtn.hidden) return; const m = document.getElementById('team-map'), r = m && !m.hidden && m.offsetParent ? m.getBoundingClientRect() : null;
     const fab = document.querySelector('.walk-ui > .rc-fab'), fo = !!(fab && !fab.hidden);   /* 12-16 自訂房比賽中 💬 也會出現：有地圖時 💬 貼地圖右邊、炫技在它下面 */
     const l = r ? Math.round(r.right + 8) + 'px' : '', tp = r ? Math.round(r.top + (fo ? 52 : 0)) + 'px' : ''; if (ebtn.style.left !== l) ebtn.style.left = l; if (ebtn.style.top !== tp) ebtn.style.top = tp;
     if (fab) { const fl = r ? l : '', ft = r ? Math.round(r.top) + 'px' : ''; if (fab.style.left !== fl) fab.style.left = fl; if (fab.style.top !== ft) fab.style.top = ft; } }, 400);
-  ebtn.addEventListener('click', (e) => { e.stopPropagation(); if (EMO.menu) { emoMenuClose(false); return; } emoMenuOpen(); if (!EMO.menu) toast('現在不能炫技', 1200); });
-  document.addEventListener('pointerdown', (e) => {
-    if (!EMO.menu || !document.body.classList.contains('touch-ui') || (e.target.closest && e.target.closest('#temo'))) return;
-    const op = e.target.closest && e.target.closest('#emo-menu [data-emo]');   // 選單按鈕每次打開重做，綁不到事件：這裡統一接
-    e.stopPropagation(); e.preventDefault(); if (e.target.closest && e.target.closest('#emo-menu [data-page]')) { emoMenuPage(); return; }   /* 12-24 中間那顆＝換頁 */
-    if (op) EMO.menu.pick = op.dataset.emo; emoMenuClose(!!op);
+  // 12-24 使用者「按炫技按下去然後也延伸出一個圓圈，可以直接滑到炫技上」「八個怎麼放得下」「好就這樣」：按鈕靠左上角，畫不了整圈 → 往右下打開扇形，內外兩圈、八個一次看到。
+  //   按住滑到那格放開就做、滑回按鈕放開＝取消；點一下＝扇形留著，再點一格就做、點別的地方關掉
+  const FAN = { R0: 40, R1: 112, R2: 184, ONE: 126, A0: -4, A1: 96, id: null };   // 每格至少 44 點寬（手機按鈕的建議下限）
+  const fanAt = (x, y) => {   // 手指在哪一格：角度、距離都多給一點，滑超過邊緣還是算
+    const f = EMO.menu && EMO.menu.fan; if (!f) return -1;
+    const dx = x - f.cx, dy = y - f.cy, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) * 180 / Math.PI; if (r < FAN.R0 || r > f.R + 50 || a < FAN.A0 - 16 || a > FAN.A1 + 16) return -1;
+    const out = f.rings.length > 1 && r >= FAN.R1, g = f.rings[out ? 1 : 0], k = clamp(Math.floor((a - FAN.A0) / (FAN.A1 - FAN.A0) * g.n), 0, g.n - 1); return g.at + k;
+  };
+  const fanPick = (i) => {
+    const m = EMO.menu, k = (m && m.w[i]) || null; if (!m || k === m.pick) return; m.pick = k; if (k) buzz();
+    m.fan.el.querySelectorAll('[data-n]').forEach((x) => x.classList.toggle('on', +x.dataset.n === i)); m.fan.name.textContent = k ? wheelInfo(k).name : ''; m.fan.name.hidden = !k;
+  };
+  EMO.fan = () => {
+    if (!document.body.classList.contains('touch-ui')) return false;
+    const w = myWheel().filter(Boolean), n = w.length, b = ebtn.getBoundingClientRect(), menu = $('emo-menu'), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    const inn = n <= 5 ? 2 : 3, rings = n <= 3 ? [{ r0: FAN.R0, r1: FAN.ONE, n, at: 0 }] : [{ r0: FAN.R0, r1: FAN.R1, n: inn, at: 0 }, { r0: FAN.R1, r1: FAN.R2, n: n - inn, at: inn }], R = rings.at(-1).r1;
+    const pt = (r, a) => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)].map((v) => v.toFixed(1)).join(' ');
+    menu.querySelectorAll('button, .fan').forEach((x) => x.remove());
+    const el = document.createElement('div'), name = document.createElement('b'); el.className = 'fan'; let svg = '';
+    for (const g of rings) for (let i = 0; i < g.n; i++) {
+      const a0 = FAN.A0 + (FAN.A1 - FAN.A0) * i / g.n, a1 = FAN.A0 + (FAN.A1 - FAN.A0) * (i + 1) / g.n, arc = `A${g.r1} ${g.r1} 0 0 1 ${pt(g.r1, a1)}`;
+      svg += `<g data-n="${g.at + i}"><path class="f" d="M${pt(g.r0, a0)}L${pt(g.r1, a0)}${arc}L${pt(g.r0, a1)}A${g.r0} ${g.r0} 0 0 0 ${pt(g.r0, a0)}Z"/><path class="a" d="M${pt(g.r1, a0)}${arc}"/></g>`;
+    }
+    el.innerHTML = `<svg aria-hidden="true">${svg}</svg>`;
+    w.forEach((k, i) => { const g = rings.find((q) => i < q.at + q.n), c = document.createElement('span'), s = wheelInfo(k), [x, y] = pt((g.r0 + g.r1) / 2, FAN.A0 + (FAN.A1 - FAN.A0) * (i - g.at + 0.5) / g.n).split(' '); c.dataset.n = i; c.style.left = x + 'px'; c.style.top = y + 'px'; if (s.spray) c.append(emoSprayPic(s.spray)); else c.innerHTML = emoIcon(k); el.append(c); });
+    name.style.left = cx + R + 24 + 'px'; name.style.top = cy + 64 + 'px'; name.hidden = true; el.append(name); menu.append(el);
+    EMO.menu = { all: w, w, pages: 1, page: 0, pick: null, fan: { cx, cy, R, rings, el, name } }; menu.hidden = false; emoMenuOff(); return true;
+  };
+  ebtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation(); if (FAN.id !== null && EMO.menu) return; const was = !!EMO.menu; if (!was) emoMenuOpen(); if (!EMO.menu) { toast('現在不能炫技', 1200); return; }
+    Object.assign(FAN, { id: e.pointerId, was, slid: false }); try { ebtn.setPointerCapture(e.pointerId); } catch (er) { /* 手指已經放開 */ }
+  });
+  ebtn.addEventListener('pointermove', (e) => { const m = EMO.menu; if (e.pointerId !== FAN.id || !m || !m.fan) return; if (Math.hypot(e.clientX - m.fan.cx, e.clientY - m.fan.cy) > FAN.R0) FAN.slid = true; fanPick(fanAt(e.clientX, e.clientY)); });
+  const fanUp = (e) => { if (e.pointerId !== FAN.id) return; FAN.id = null; const m = EMO.menu; if (!m) return; if (e.type === 'pointerup' && m.pick) emoMenuClose(true); else if (e.type !== 'pointerup' || FAN.slid || FAN.was) emoMenuClose(false); };
+  ebtn.addEventListener('pointerup', fanUp); ebtn.addEventListener('pointercancel', fanUp); ebtn.addEventListener('click', (e) => e.stopPropagation());
+  document.addEventListener('pointerdown', (e) => {   // 扇形留著時：點一格就做、點別的地方關掉
+    if (!EMO.menu || !EMO.menu.fan || (e.target.closest && e.target.closest('#temo'))) return;
+    e.stopPropagation(); e.preventDefault(); fanPick(fanAt(e.clientX, e.clientY)); emoMenuClose(true);
   }, true);
   const gbtnStep = (on) => {
     // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）

@@ -46,7 +46,6 @@ const api = window.PlayOneLobby = {
   getTitle: () => { const prog = P.cachedProgress() || {}; return P.ACHIEVEMENTS[prog.title]?.title || ''; },
   onStartMatch: () => notice('配對功能即將開放'),
   onCancelMatch: () => notice('配對功能即將開放'),
-  onStartAI: () => notice('配對功能即將開放'),
   openInvite: () => $('party-invite').showModal(),
   setParty(value) { members = Array.isArray(value) ? value.filter(Boolean).map(m => ({ ...m })) : []; renderParty(); },
   setPartyInfo(value) { partyId = value.id; if (value.id) setMode(value.mode); },
@@ -62,7 +61,7 @@ const api = window.PlayOneLobby = {
     const sec = Math.max(0, Math.floor(Number(match.seconds) || 0));
     $('start-match').textContent = match.state === 'searching' ? `配對中 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} · 取消` : '開始配對';
     $('start-match').classList.toggle('mm-on', match.state === 'searching');   // 12-11 手機「配對中 0:05 · 取消」字比按鈕寬 → css/lobby-mobile.css 配對中縮小
-    notice(match.note || match.reason || ''); $('match-ai').hidden = match.state !== 'searching' || !match.canAI;
+    notice(match.note || match.reason || '');
     updateControls(); aiJoin(sec);
   }
 };
@@ -76,7 +75,6 @@ document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => selectPa
 $('tab-team').onclick = () => $('team-open').click();
 $('rank-open').onclick = () => import('./leaderboard.js?v=1216l').then(m => m.openLeaderboard(mode)).catch(() => notice('排行榜載入失敗，請重新整理'));   // WEB-031   // 球隊放上方分頁；底下的球隊鈕藏起來，沿用它的開啟程式
 $('start-match').onclick = () => match.state === 'searching' ? api.onCancelMatch(mode) : canLead() && api.onStartMatch(mode);
-$('match-ai').onclick = () => canLead() && api.onStartAI(mode);
 let ratings = null, myLikes = null;   // 12-16 自己的讚數（伺服器進大廳時送 likes）
 function setMode(value) {
   mode = value; save('po.lobby.mode', mode);
@@ -101,7 +99,6 @@ function updateControls() {
   $('start-match').disabled = !leader && match.state !== 'searching';
   if (!leader && match.state !== 'searching') $('start-match').textContent = '等隊長開始';
   else if (match.state !== 'searching') $('start-match').textContent = '開始配對';
-  $('match-ai').disabled = !leader;
   $('party-link').disabled = !leader;
 }
 function renderParty() {

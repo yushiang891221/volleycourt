@@ -446,7 +446,7 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 body.touch-ui .wk-toss { left: auto; right: calc(50% + 70px); } body.touch-ui .wk-toss :is(.c-spin, .c-float, .c-tap) { left: auto; right: 38px; transform-origin: 100% 50%; }
 @media (max-height: 480px) { .wk-chg { width: 28px; height: 130px; } .cg-a em { left: 38px; font-size: 14px; } .wk-chg.lf .cg-ok, .wk-chg.lf .cg-ov { right: 34px; } }
 .walk-ui.rk .wk-chg { display: none !important; }
-/* 12-24 使用者「電腦遊戲中噴漆選單想要長這樣，然後中間有滾輪提示可以換頁」：電腦＝四格扇形的圓輪盤（底圖在 shell.html 的 .ew-ring），手機照舊是四顆按鈕 */
+/* 12-24 使用者「電腦遊戲中噴漆選單想要長這樣，然後中間有滾輪提示可以換頁」：電腦＝四格扇形的圓輪盤（底圖在 shell.html 的 .ew-ring），手機是扇形 */
 .emo-menu { --d: clamp(270px, 42vh, 460px); position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); z-index: 12; }
 .ew-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(0 2px 10px rgba(0,0,0,.3)); }
 .ew-ring .f { fill: rgba(15,23,36,.46); stroke: rgba(255,244,223,.5); stroke-width: 1.6; } .ew-ring .a { fill: none; stroke: rgba(255,244,223,.75); stroke-width: 2.4; }
@@ -462,7 +462,7 @@ body.touch-ui .wk-toss { left: auto; right: calc(50% + 70px); } body.touch-ui .w
 .emo-menu button[data-slot="2"] { clip-path: polygon(50% 50%, 0 0, 100% 0); --x: 50%; --y: 18.5%; } .emo-menu button[data-slot="3"] { clip-path: polygon(50% 50%, 0 100%, 100% 100%); --x: 50%; --y: 81.5%; }
 .ew-c { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px; transition: transform .1s; }
 .ew-c svg { width: calc(var(--d) * .13); height: calc(var(--d) * .13); filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); } .ew-c canvas { width: calc(var(--d) * .25); height: calc(var(--d) * .25); filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
-body:not(.touch-ui) .ew-c.spr b { display: none; }   /* 噴漆只放圖案 */
+.ew-c.spr b { display: none; }   /* 噴漆只放圖案 */
 .ew-c b { font-weight: 800; font-size: clamp(13px, calc(var(--d) * .042), 18px); line-height: 1.1; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.75); }
 .emo-menu button.on .ew-c { transform: translate(-50%, -50%) scale(1.1); }
 .emo-menu button.emo-pg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 29%; height: 29%; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(15,23,36,.55); color: #FFF4DF; font-weight: 800; font-size: 14px; line-height: 1; }
@@ -472,10 +472,12 @@ body:not(.touch-ui) .ew-c.spr b { display: none; }   /* 噴漆只放圖案 */
 .emo-menu.off .ew-c { opacity: .45; filter: grayscale(1); }
 body:not(.touch-ui) .walk-ui:has(.emo-menu[data-pages="2"]:not([hidden])) .wk-cross { visibility: hidden; }   /* 中間要放滾輪提示 */
 body:has(#emo-menu:not([hidden])) .label-layer, body:not(.touch-ui) .walk-ui:has(#emo-menu:not([hidden])) #room-flow { visibility: hidden; }   /* 輪盤開著：名牌、準備框先藏起來，不要蓋住格子 */
-body.touch-ui .emo-menu { width: 0; height: 0; margin: 0; } body.touch-ui :is(.ew-ring, .ew-x, .emo-pg svg) { display: none; }
-body.touch-ui .emo-menu button { position: absolute; inset: auto; width: auto; height: auto; clip-path: none; transform: translate(-50%, -50%); white-space: nowrap; padding: 9px 16px; border-radius: 14px; border: 2px solid rgba(255,255,255,.35); background: rgba(15,23,36,.82); font-weight: 800; font-size: 15px; }
-body.touch-ui .emo-menu button[data-slot="0"] { left: -110px; top: 0; } body.touch-ui .emo-menu button[data-slot="1"] { left: 110px; top: 0; } body.touch-ui .emo-menu button[data-slot="2"] { left: 0; top: -72px; } body.touch-ui .emo-menu button[data-slot="3"] { left: 0; top: 72px; }
-body.touch-ui .ew-c { position: static; transform: none; flex-direction: row; } body.touch-ui .ew-c :is(svg, canvas) { width: 20px; height: 20px; filter: none; } body.touch-ui .ew-c b { font-size: 15px; text-shadow: none; }
+/* 手機：從「炫技」鍵往右下打開的扇形（17-touch.js） */
+body.touch-ui .emo-menu { inset: 0; width: auto; height: auto; margin: 0; pointer-events: none; } body.touch-ui :is(.ew-ring, .ew-x) { display: none; } .tview.temo { touch-action: none; }
+.fan svg { overflow: visible; } .fan > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .fan .f { fill: rgba(15,23,36,.62); stroke: rgba(255,244,223,.55); stroke-width: 1.3; } .fan .a { fill: none; stroke: none; } .fan g.on .f { fill: rgba(23,179,163,.88); } .fan g.on .a { stroke: #5FF0D8; stroke-width: 6; }
+.fan span { position: absolute; transform: translate(-50%, -50%); line-height: 0; color: #fff; transition: transform .08s; } .fan span.on { transform: translate(-50%, -50%) scale(1.15); } .fan span svg { width: 27px; height: 27px; } .fan span canvas { width: 42px; height: 42px; }
+.fan b { position: absolute; transform: translateY(-50%); padding: 7px 12px; border-radius: 8px; background: rgba(23,179,163,.92); color: #fff; font-weight: 800; font-size: 18px; line-height: 1; white-space: nowrap; } .fan b[hidden] { display: none; }
+.emo-menu.off .fan { opacity: .55; filter: grayscale(1); }
 .emo-menu[hidden], .set-wheel[hidden] { display: none !important; }
 /* 舉球轉盤：選項平均分在一圈 360 度上，滑鼠往哪個方向拖就選哪個 */
 .set-wheel { position: absolute; left: 50%; top: 50%; width: 230px; height: 230px; margin: -115px 0 0 -115px; border-radius: 50%; z-index: 12; box-shadow: 0 0 0 2px rgba(255,255,255,.35), 0 6px 24px rgba(0,0,0,.35); }
@@ -507,8 +509,10 @@ body.touch-ui .ew-c { position: static; transform: none; flex-direction: row; } 
 .mp-list li { display: flex; align-items: center; gap: 6px; } .mp-list i { width: 10px; height: 10px; border-radius: 50%; }
 .mp .hint { color: #AEB8C6; margin: 0; font-size: 12px; line-height: 1.5; }
 .mp-tag { background: rgba(27,38,56,.85); color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+/* 12-24 使用者「隊友名條可以再縮嗎，透明然後短一點、字小一點」：底只剩淡淡一層、字加深色邊才看得清楚；長度用字的倍數算，換字級不用再改 setTagText */
 /* 2026-12-06 使用者：名條固定長度（字少也不縮短），比以前長一點；名字最多 8 個字（js 裁），太長的前綴用 … 收掉；喊話泡泡不受影響 */
-.mp-tag:not(.mp-shout) { box-sizing: border-box; width: 148px; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+.mp-tag:not(.mp-shout) { box-sizing: border-box; width: 10.8em; padding: 1px .5em; font-size: 10px; font-weight: 700; background: rgba(27,38,56,.22); text-shadow: 0 0 2px rgba(15,23,36,.95), 0 1px 2px rgba(15,23,36,.9); text-align: center; overflow: hidden; text-overflow: ellipsis; }
+body.touch-ui .mp-tag:not(.mp-shout) { font-size: 9px; }
 /* CSS2DRenderer writes inline display; visibility keeps this preference independent. */
 .hide-nametags .mp-tag:not(.mp-shout) { visibility: hidden; }
 .co-badge { position: absolute; left: 12px; top: 58px; z-index: 6; background: rgba(27,38,56,.9); color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid #F2B705; max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -922,7 +926,6 @@ body.touch-ui .vpad button.tb.on::after { content: ""; position: absolute; inset
 .tmenu[hidden] { display: none; }
 .tview { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 52px); height: 44px; min-height: 0; padding: 0 12px; border-radius: 12px; font-size: 15px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; } .tview[hidden] { display: none; } body.lobby-mode .tview { display: none !important; }
 .tview.temo { right: auto; left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px)); top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px); width: 42px; height: 42px; padding: 0; border-radius: 50%; background: rgba(11,27,58,.85); border: 2px solid #FFF4DF; font-size: 13px; font-weight: 800; line-height: 1; } body.lobby-mode .temo { display: none !important; }   /* 12-16 手機炫技鍵：左上對話鍵正下方，同樣圓鈕 */
-body.touch-ui .emo-menu button.emo-pg { left: 0; top: 0; padding: 11px 18px; border-color: transparent; color: #F2B705; }
 .tspray { right: calc(max(10px, env(safe-area-inset-right, 0px)) + 120px); font-size: 20px; padding: 0 10px; } body.lobby-mode .tspray { display: none !important; }
 .tgyro { position: absolute; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 74px); right: max(10px, env(safe-area-inset-right, 0px)); height: 36px; min-height: 0; padding: 0 14px; border-radius: 12px; font-size: 14px; font-weight: 800; background: rgba(242,183,5,.92); color: #1B2638; border: 0; z-index: 30; }
 .tgyro[hidden] { display: none; }
@@ -1410,7 +1413,7 @@ body.one-key.touch-ui .vpad button.tb[data-fb="bad"] { box-shadow: 0 0 0 6px rgb
   body.one-key.touch-ui.bump-big .vpad button.tb-set { --dx: calc(var(--pad-u) * .1); --dy: calc(var(--pad-u) * -1.8); }
   body.one-key.touch-ui.bump-big .vpad button.tb-block { --dx: calc(var(--pad-u) * -1.95); --dy: calc(var(--pad-u) * .2); }
 }
-body.one-key .walk-ui.tp .mp-tag:not(.mp-shout), body.one-key .mp-tag:not(.mp-shout) { width: 84px; font-size: 9px; padding: 1px 5px; opacity: .75; }   /* 名牌縮小，不擋到人和球 */
+body.one-key .mp-tag:not(.mp-shout) { font-size: 8.5px; opacity: .85; }   /* 名牌縮小，不擋到人和球 */
 /* 扣、舉瞄準：四個箭頭＝可以往哪滑，小白點＝現在瞄哪裡（地上的圈跟著動） */
 body.one-key.touch-ui .vpad button.tb > .okdot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; border-radius: 50%; background: #FFF4DF; border: 4px solid #101723; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; }
 body.one-key.touch-ui .vpad button.tb.okaim > .okdot { opacity: 1; }
@@ -1509,7 +1512,7 @@ body.touch-ui .vpad button.tb.hitok::before { content: ""; position: absolute; i
 .vc-list button.talk { background: #1D8F7A; color: #fff; }
 .vc-list .vc-x, .vc-list button.mute .vc-w { display: none; }
 .vc-list button.mute .vc-x { display: inline; color: #D8583A; }
-.mp-tag.vc-talk { background: #1D8F7A; box-shadow: 0 0 0 2px #5FD3C5; }   /* 隊友講話時頭上名條變綠 */
+.mp-tag.vc-talk:not(.mp-shout) { background: #1D8F7A; box-shadow: 0 0 0 2px #5FD3C5; }   /* 隊友講話時頭上名條變綠 */
 @media (pointer: coarse) { .walk-ui > .vc { top: 30%; } .walk-ui .vc > button { width: 40px; height: 40px; } }   /* 手機兩顆都大一點，好按 */
 /* 12-22 使用者「FPS顯示可以改右上或是不會擋到元件的地方嗎」：以前在正上方中間蓋住記分板。電腦版放右上 ☰ 左邊；
    手機右上有視角、☰、跳，放不下 → 左上小地圖下面（字小一點；框本來就點不到，不擋搖桿） */
@@ -12714,8 +12717,8 @@ function avPoseOf(code, t = 0.5, ready = false) {
 function setTagText(el, text) {   /* 2026-12-06 使用者：名條固定長度；放不下的（以前取的 9～12 字暱稱）把字壓窄塞進去，不截字 */
   el.replaceChildren(); const s = document.createElement('span'); s.textContent = text; el.append(s);
   const c = setTagText.c || (setTagText.c = document.createElement('canvas').getContext('2d')); c.font = "12px 'Noto Sans TC', 'Microsoft JhengHei', sans-serif";
-  const w = c.measureText(text).width * 1.04, room = 132;   /* 名條寬 148 扣左右留白 */
-  if (w > room) { s.style.cssText = `display:inline-block;width:${w}px;transform:scaleX(${room / w});transform-origin:left center`; el.style.textOverflow = 'clip'; } else el.style.textOverflow = '';
+  const w = c.measureText(text).width * 1.04 / 12, room = 9.8;   /* 都用「幾個字寬」算：名條 10.8 個字、扣左右留白各半個（style.css .mp-tag） */
+  if (w > room) { s.style.cssText = `display:inline-block;width:${w}em;transform:scaleX(${room / w});transform-origin:left center`; el.style.textOverflow = 'clip'; } else el.style.textOverflow = '';
 }
 function peerTag(p2) { const tag = VM.on && VM.six && VM.role && VM.role[p2.id] ? `${V6_TAG[VM.role[p2.id]]}・${p2.n}` : p2.n; return tag + (ROOM?.snapshot.flow.ready.includes(p2.id) && ROOM.snapshot.flow.phase !== 'playing' ? uiT(' · 準備') : ''); }
 function peerTagsAll() { for (const p2 of NET.peers.values()) if (p2.tag) setTagText(p2.tag.element, peerTag(p2)); }
@@ -13040,6 +13043,7 @@ const emoD = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
 function emoMenuOpen() {
   if (EMO.menu) { if (!emoMenuPage()) emoMenuClose(false); return; }
   if (walk.dive || walk.down > 0 || walk.sit || walk.paused || window.__rkOn) return;
+  if (EMO.fan && EMO.fan()) return;   // 手機：扇形（17-touch.js）
   // WEB-010：T 輪盤一頁四格（左、右、上、下），放的是玩家在「球衣與裝備 → 炫技」選的
   const all = myWheel(); EMO.menu = { all, pages: wheelPages(all), page: all.slice(0, 4).some(Boolean) ? 0 : 1 }; $('emo-menu').hidden = false; emoMenuFill();
 }
@@ -28166,18 +28170,49 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   sbtn.addEventListener('click', (e) => { e.stopPropagation(); sprayDo(); });
   // 12-16 使用者「手機還沒有可以用炫技的地方」：左上對話鍵下面一顆「炫技」＝電腦按住 T 的輪盤；點一下打開、點選項就做，點別的地方關掉
   const ebtn = document.createElement('button'); ebtn.type = 'button'; ebtn.className = 'tview temo'; ebtn.id = 'temo'; ebtn.hidden = true; ebtn.textContent = '炫技'; ebtn.setAttribute('aria-label', '炫技動作'); $('tmenu').after(ebtn);
-  ebtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   // 12-16 使用者「左上角 icon 會導致小地圖被擋住，放在地圖的右邊、不要用圖、寫炫技」：有隊友小地圖時貼在地圖右邊、跟地圖上緣對齊
   setInterval(() => { if (ebtn.hidden) return; const m = document.getElementById('team-map'), r = m && !m.hidden && m.offsetParent ? m.getBoundingClientRect() : null;
     const fab = document.querySelector('.walk-ui > .rc-fab'), fo = !!(fab && !fab.hidden);   /* 12-16 自訂房比賽中 💬 也會出現：有地圖時 💬 貼地圖右邊、炫技在它下面 */
     const l = r ? Math.round(r.right + 8) + 'px' : '', tp = r ? Math.round(r.top + (fo ? 52 : 0)) + 'px' : ''; if (ebtn.style.left !== l) ebtn.style.left = l; if (ebtn.style.top !== tp) ebtn.style.top = tp;
     if (fab) { const fl = r ? l : '', ft = r ? Math.round(r.top) + 'px' : ''; if (fab.style.left !== fl) fab.style.left = fl; if (fab.style.top !== ft) fab.style.top = ft; } }, 400);
-  ebtn.addEventListener('click', (e) => { e.stopPropagation(); if (EMO.menu) { emoMenuClose(false); return; } emoMenuOpen(); if (!EMO.menu) toast('現在不能炫技', 1200); });
-  document.addEventListener('pointerdown', (e) => {
-    if (!EMO.menu || !document.body.classList.contains('touch-ui') || (e.target.closest && e.target.closest('#temo'))) return;
-    const op = e.target.closest && e.target.closest('#emo-menu [data-emo]');   // 選單按鈕每次打開重做，綁不到事件：這裡統一接
-    e.stopPropagation(); e.preventDefault(); if (e.target.closest && e.target.closest('#emo-menu [data-page]')) { emoMenuPage(); return; }   /* 12-24 中間那顆＝換頁 */
-    if (op) EMO.menu.pick = op.dataset.emo; emoMenuClose(!!op);
+  // 12-24 使用者「按炫技按下去然後也延伸出一個圓圈，可以直接滑到炫技上」「八個怎麼放得下」「好就這樣」：按鈕靠左上角，畫不了整圈 → 往右下打開扇形，內外兩圈、八個一次看到。
+  //   按住滑到那格放開就做、滑回按鈕放開＝取消；點一下＝扇形留著，再點一格就做、點別的地方關掉
+  const FAN = { R0: 40, R1: 112, R2: 184, ONE: 126, A0: -4, A1: 96, id: null };   // 每格至少 44 點寬（手機按鈕的建議下限）
+  const fanAt = (x, y) => {   // 手指在哪一格：角度、距離都多給一點，滑超過邊緣還是算
+    const f = EMO.menu && EMO.menu.fan; if (!f) return -1;
+    const dx = x - f.cx, dy = y - f.cy, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) * 180 / Math.PI; if (r < FAN.R0 || r > f.R + 50 || a < FAN.A0 - 16 || a > FAN.A1 + 16) return -1;
+    const out = f.rings.length > 1 && r >= FAN.R1, g = f.rings[out ? 1 : 0], k = clamp(Math.floor((a - FAN.A0) / (FAN.A1 - FAN.A0) * g.n), 0, g.n - 1); return g.at + k;
+  };
+  const fanPick = (i) => {
+    const m = EMO.menu, k = (m && m.w[i]) || null; if (!m || k === m.pick) return; m.pick = k; if (k) buzz();
+    m.fan.el.querySelectorAll('[data-n]').forEach((x) => x.classList.toggle('on', +x.dataset.n === i)); m.fan.name.textContent = k ? wheelInfo(k).name : ''; m.fan.name.hidden = !k;
+  };
+  EMO.fan = () => {
+    if (!document.body.classList.contains('touch-ui')) return false;
+    const w = myWheel().filter(Boolean), n = w.length, b = ebtn.getBoundingClientRect(), menu = $('emo-menu'), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    const inn = n <= 5 ? 2 : 3, rings = n <= 3 ? [{ r0: FAN.R0, r1: FAN.ONE, n, at: 0 }] : [{ r0: FAN.R0, r1: FAN.R1, n: inn, at: 0 }, { r0: FAN.R1, r1: FAN.R2, n: n - inn, at: inn }], R = rings.at(-1).r1;
+    const pt = (r, a) => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)].map((v) => v.toFixed(1)).join(' ');
+    menu.querySelectorAll('button, .fan').forEach((x) => x.remove());
+    const el = document.createElement('div'), name = document.createElement('b'); el.className = 'fan'; let svg = '';
+    for (const g of rings) for (let i = 0; i < g.n; i++) {
+      const a0 = FAN.A0 + (FAN.A1 - FAN.A0) * i / g.n, a1 = FAN.A0 + (FAN.A1 - FAN.A0) * (i + 1) / g.n, arc = `A${g.r1} ${g.r1} 0 0 1 ${pt(g.r1, a1)}`;
+      svg += `<g data-n="${g.at + i}"><path class="f" d="M${pt(g.r0, a0)}L${pt(g.r1, a0)}${arc}L${pt(g.r0, a1)}A${g.r0} ${g.r0} 0 0 0 ${pt(g.r0, a0)}Z"/><path class="a" d="M${pt(g.r1, a0)}${arc}"/></g>`;
+    }
+    el.innerHTML = `<svg aria-hidden="true">${svg}</svg>`;
+    w.forEach((k, i) => { const g = rings.find((q) => i < q.at + q.n), c = document.createElement('span'), s = wheelInfo(k), [x, y] = pt((g.r0 + g.r1) / 2, FAN.A0 + (FAN.A1 - FAN.A0) * (i - g.at + 0.5) / g.n).split(' '); c.dataset.n = i; c.style.left = x + 'px'; c.style.top = y + 'px'; if (s.spray) c.append(emoSprayPic(s.spray)); else c.innerHTML = emoIcon(k); el.append(c); });
+    name.style.left = cx + R + 24 + 'px'; name.style.top = cy + 64 + 'px'; name.hidden = true; el.append(name); menu.append(el);
+    EMO.menu = { all: w, w, pages: 1, page: 0, pick: null, fan: { cx, cy, R, rings, el, name } }; menu.hidden = false; emoMenuOff(); return true;
+  };
+  ebtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation(); if (FAN.id !== null && EMO.menu) return; const was = !!EMO.menu; if (!was) emoMenuOpen(); if (!EMO.menu) { toast('現在不能炫技', 1200); return; }
+    Object.assign(FAN, { id: e.pointerId, was, slid: false }); try { ebtn.setPointerCapture(e.pointerId); } catch (er) { /* 手指已經放開 */ }
+  });
+  ebtn.addEventListener('pointermove', (e) => { const m = EMO.menu; if (e.pointerId !== FAN.id || !m || !m.fan) return; if (Math.hypot(e.clientX - m.fan.cx, e.clientY - m.fan.cy) > FAN.R0) FAN.slid = true; fanPick(fanAt(e.clientX, e.clientY)); });
+  const fanUp = (e) => { if (e.pointerId !== FAN.id) return; FAN.id = null; const m = EMO.menu; if (!m) return; if (e.type === 'pointerup' && m.pick) emoMenuClose(true); else if (e.type !== 'pointerup' || FAN.slid || FAN.was) emoMenuClose(false); };
+  ebtn.addEventListener('pointerup', fanUp); ebtn.addEventListener('pointercancel', fanUp); ebtn.addEventListener('click', (e) => e.stopPropagation());
+  document.addEventListener('pointerdown', (e) => {   // 扇形留著時：點一格就做、點別的地方關掉
+    if (!EMO.menu || !EMO.menu.fan || (e.target.closest && e.target.closest('#temo'))) return;
+    e.stopPropagation(); e.preventDefault(); fanPick(fanAt(e.clientX, e.clientY)); emoMenuClose(true);
   }, true);
   const gbtnStep = (on) => {
     // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）

@@ -1428,8 +1428,8 @@ function avPoseOf(code, t = 0.5, ready = false) {
 function setTagText(el, text) {   /* 2026-12-06 使用者：名條固定長度；放不下的（以前取的 9～12 字暱稱）把字壓窄塞進去，不截字 */
   el.replaceChildren(); const s = document.createElement('span'); s.textContent = text; el.append(s);
   const c = setTagText.c || (setTagText.c = document.createElement('canvas').getContext('2d')); c.font = "12px 'Noto Sans TC', 'Microsoft JhengHei', sans-serif";
-  const w = c.measureText(text).width * 1.04, room = 132;   /* 名條寬 148 扣左右留白 */
-  if (w > room) { s.style.cssText = `display:inline-block;width:${w}px;transform:scaleX(${room / w});transform-origin:left center`; el.style.textOverflow = 'clip'; } else el.style.textOverflow = '';
+  const w = c.measureText(text).width * 1.04 / 12, room = 9.8;   /* 都用「幾個字寬」算：名條 10.8 個字、扣左右留白各半個（style.css .mp-tag） */
+  if (w > room) { s.style.cssText = `display:inline-block;width:${w}em;transform:scaleX(${room / w});transform-origin:left center`; el.style.textOverflow = 'clip'; } else el.style.textOverflow = '';
 }
 function peerTag(p2) { const tag = VM.on && VM.six && VM.role && VM.role[p2.id] ? `${V6_TAG[VM.role[p2.id]]}・${p2.n}` : p2.n; return tag + (ROOM?.snapshot.flow.ready.includes(p2.id) && ROOM.snapshot.flow.phase !== 'playing' ? uiT(' · 準備') : ''); }
 function peerTagsAll() { for (const p2 of NET.peers.values()) if (p2.tag) setTagText(p2.tag.element, peerTag(p2)); }
@@ -1754,6 +1754,7 @@ const emoD = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
 function emoMenuOpen() {
   if (EMO.menu) { if (!emoMenuPage()) emoMenuClose(false); return; }
   if (walk.dive || walk.down > 0 || walk.sit || walk.paused || window.__rkOn) return;
+  if (EMO.fan && EMO.fan()) return;   // 手機：扇形（17-touch.js）
   // WEB-010：T 輪盤一頁四格（左、右、上、下），放的是玩家在「球衣與裝備 → 炫技」選的
   const all = myWheel(); EMO.menu = { all, pages: wheelPages(all), page: all.slice(0, 4).some(Boolean) ? 0 : 1 }; $('emo-menu').hidden = false; emoMenuFill();
 }

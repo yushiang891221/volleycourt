@@ -334,7 +334,7 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 body.touch-ui .wk-toss { left: auto; right: calc(50% + 70px); } body.touch-ui .wk-toss :is(.c-spin, .c-float, .c-tap) { left: auto; right: 38px; transform-origin: 100% 50%; }
 @media (max-height: 480px) { .wk-chg { width: 28px; height: 130px; } .cg-a em { left: 38px; font-size: 14px; } .wk-chg.lf .cg-ok, .wk-chg.lf .cg-ov { right: 34px; } }
 .walk-ui.rk .wk-chg { display: none !important; }
-/* 12-24 使用者「電腦遊戲中噴漆選單想要長這樣，然後中間有滾輪提示可以換頁」：電腦＝四格扇形的圓輪盤（底圖在 shell.html 的 .ew-ring），手機照舊是四顆按鈕 */
+/* 12-24 使用者「電腦遊戲中噴漆選單想要長這樣，然後中間有滾輪提示可以換頁」：電腦＝四格扇形的圓輪盤（底圖在 shell.html 的 .ew-ring），手機是扇形 */
 .emo-menu { --d: clamp(270px, 42vh, 460px); position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); z-index: 12; }
 .ew-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(0 2px 10px rgba(0,0,0,.3)); }
 .ew-ring .f { fill: rgba(15,23,36,.46); stroke: rgba(255,244,223,.5); stroke-width: 1.6; } .ew-ring .a { fill: none; stroke: rgba(255,244,223,.75); stroke-width: 2.4; }
@@ -350,7 +350,7 @@ body.touch-ui .wk-toss { left: auto; right: calc(50% + 70px); } body.touch-ui .w
 .emo-menu button[data-slot="2"] { clip-path: polygon(50% 50%, 0 0, 100% 0); --x: 50%; --y: 18.5%; } .emo-menu button[data-slot="3"] { clip-path: polygon(50% 50%, 0 100%, 100% 100%); --x: 50%; --y: 81.5%; }
 .ew-c { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px; transition: transform .1s; }
 .ew-c svg { width: calc(var(--d) * .13); height: calc(var(--d) * .13); filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); } .ew-c canvas { width: calc(var(--d) * .25); height: calc(var(--d) * .25); filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
-body:not(.touch-ui) .ew-c.spr b { display: none; }   /* 噴漆只放圖案 */
+.ew-c.spr b { display: none; }   /* 噴漆只放圖案 */
 .ew-c b { font-weight: 800; font-size: clamp(13px, calc(var(--d) * .042), 18px); line-height: 1.1; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.75); }
 .emo-menu button.on .ew-c { transform: translate(-50%, -50%) scale(1.1); }
 .emo-menu button.emo-pg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 29%; height: 29%; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(15,23,36,.55); color: #FFF4DF; font-weight: 800; font-size: 14px; line-height: 1; }
@@ -360,10 +360,12 @@ body:not(.touch-ui) .ew-c.spr b { display: none; }   /* 噴漆只放圖案 */
 .emo-menu.off .ew-c { opacity: .45; filter: grayscale(1); }
 body:not(.touch-ui) .walk-ui:has(.emo-menu[data-pages="2"]:not([hidden])) .wk-cross { visibility: hidden; }   /* 中間要放滾輪提示 */
 body:has(#emo-menu:not([hidden])) .label-layer, body:not(.touch-ui) .walk-ui:has(#emo-menu:not([hidden])) #room-flow { visibility: hidden; }   /* 輪盤開著：名牌、準備框先藏起來，不要蓋住格子 */
-body.touch-ui .emo-menu { width: 0; height: 0; margin: 0; } body.touch-ui :is(.ew-ring, .ew-x, .emo-pg svg) { display: none; }
-body.touch-ui .emo-menu button { position: absolute; inset: auto; width: auto; height: auto; clip-path: none; transform: translate(-50%, -50%); white-space: nowrap; padding: 9px 16px; border-radius: 14px; border: 2px solid rgba(255,255,255,.35); background: rgba(15,23,36,.82); font-weight: 800; font-size: 15px; }
-body.touch-ui .emo-menu button[data-slot="0"] { left: -110px; top: 0; } body.touch-ui .emo-menu button[data-slot="1"] { left: 110px; top: 0; } body.touch-ui .emo-menu button[data-slot="2"] { left: 0; top: -72px; } body.touch-ui .emo-menu button[data-slot="3"] { left: 0; top: 72px; }
-body.touch-ui .ew-c { position: static; transform: none; flex-direction: row; } body.touch-ui .ew-c :is(svg, canvas) { width: 20px; height: 20px; filter: none; } body.touch-ui .ew-c b { font-size: 15px; text-shadow: none; }
+/* 手機：從「炫技」鍵往右下打開的扇形（17-touch.js） */
+body.touch-ui .emo-menu { inset: 0; width: auto; height: auto; margin: 0; pointer-events: none; } body.touch-ui :is(.ew-ring, .ew-x) { display: none; } .tview.temo { touch-action: none; }
+.fan svg { overflow: visible; } .fan > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .fan .f { fill: rgba(15,23,36,.62); stroke: rgba(255,244,223,.55); stroke-width: 1.3; } .fan .a { fill: none; stroke: none; } .fan g.on .f { fill: rgba(23,179,163,.88); } .fan g.on .a { stroke: #5FF0D8; stroke-width: 6; }
+.fan span { position: absolute; transform: translate(-50%, -50%); line-height: 0; color: #fff; transition: transform .08s; } .fan span.on { transform: translate(-50%, -50%) scale(1.15); } .fan span svg { width: 27px; height: 27px; } .fan span canvas { width: 42px; height: 42px; }
+.fan b { position: absolute; transform: translateY(-50%); padding: 7px 12px; border-radius: 8px; background: rgba(23,179,163,.92); color: #fff; font-weight: 800; font-size: 18px; line-height: 1; white-space: nowrap; } .fan b[hidden] { display: none; }
+.emo-menu.off .fan { opacity: .55; filter: grayscale(1); }
 .emo-menu[hidden], .set-wheel[hidden] { display: none !important; }
 /* 舉球轉盤：選項平均分在一圈 360 度上，滑鼠往哪個方向拖就選哪個 */
 .set-wheel { position: absolute; left: 50%; top: 50%; width: 230px; height: 230px; margin: -115px 0 0 -115px; border-radius: 50%; z-index: 12; box-shadow: 0 0 0 2px rgba(255,255,255,.35), 0 6px 24px rgba(0,0,0,.35); }
@@ -395,8 +397,10 @@ body.touch-ui .ew-c { position: static; transform: none; flex-direction: row; } 
 .mp-list li { display: flex; align-items: center; gap: 6px; } .mp-list i { width: 10px; height: 10px; border-radius: 50%; }
 .mp .hint { color: #AEB8C6; margin: 0; font-size: 12px; line-height: 1.5; }
 .mp-tag { background: rgba(27,38,56,.85); color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+/* 12-24 使用者「隊友名條可以再縮嗎，透明然後短一點、字小一點」：底只剩淡淡一層、字加深色邊才看得清楚；長度用字的倍數算，換字級不用再改 setTagText */
 /* 2026-12-06 使用者：名條固定長度（字少也不縮短），比以前長一點；名字最多 8 個字（js 裁），太長的前綴用 … 收掉；喊話泡泡不受影響 */
-.mp-tag:not(.mp-shout) { box-sizing: border-box; width: 148px; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+.mp-tag:not(.mp-shout) { box-sizing: border-box; width: 10.8em; padding: 1px .5em; font-size: 10px; font-weight: 700; background: rgba(27,38,56,.22); text-shadow: 0 0 2px rgba(15,23,36,.95), 0 1px 2px rgba(15,23,36,.9); text-align: center; overflow: hidden; text-overflow: ellipsis; }
+body.touch-ui .mp-tag:not(.mp-shout) { font-size: 9px; }
 /* CSS2DRenderer writes inline display; visibility keeps this preference independent. */
 .hide-nametags .mp-tag:not(.mp-shout) { visibility: hidden; }
 .co-badge { position: absolute; left: 12px; top: 58px; z-index: 6; background: rgba(27,38,56,.9); color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid #F2B705; max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -810,7 +814,6 @@ body.touch-ui .vpad button.tb.on::after { content: ""; position: absolute; inset
 .tmenu[hidden] { display: none; }
 .tview { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 52px); height: 44px; min-height: 0; padding: 0 12px; border-radius: 12px; font-size: 15px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; } .tview[hidden] { display: none; } body.lobby-mode .tview { display: none !important; }
 .tview.temo { right: auto; left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px)); top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px); width: 42px; height: 42px; padding: 0; border-radius: 50%; background: rgba(11,27,58,.85); border: 2px solid #FFF4DF; font-size: 13px; font-weight: 800; line-height: 1; } body.lobby-mode .temo { display: none !important; }   /* 12-16 手機炫技鍵：左上對話鍵正下方，同樣圓鈕 */
-body.touch-ui .emo-menu button.emo-pg { left: 0; top: 0; padding: 11px 18px; border-color: transparent; color: #F2B705; }
 .tspray { right: calc(max(10px, env(safe-area-inset-right, 0px)) + 120px); font-size: 20px; padding: 0 10px; } body.lobby-mode .tspray { display: none !important; }
 .tgyro { position: absolute; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 74px); right: max(10px, env(safe-area-inset-right, 0px)); height: 36px; min-height: 0; padding: 0 14px; border-radius: 12px; font-size: 14px; font-weight: 800; background: rgba(242,183,5,.92); color: #1B2638; border: 0; z-index: 30; }
 .tgyro[hidden] { display: none; }
@@ -1298,7 +1301,7 @@ body.one-key.touch-ui .vpad button.tb[data-fb="bad"] { box-shadow: 0 0 0 6px rgb
   body.one-key.touch-ui.bump-big .vpad button.tb-set { --dx: calc(var(--pad-u) * .1); --dy: calc(var(--pad-u) * -1.8); }
   body.one-key.touch-ui.bump-big .vpad button.tb-block { --dx: calc(var(--pad-u) * -1.95); --dy: calc(var(--pad-u) * .2); }
 }
-body.one-key .walk-ui.tp .mp-tag:not(.mp-shout), body.one-key .mp-tag:not(.mp-shout) { width: 84px; font-size: 9px; padding: 1px 5px; opacity: .75; }   /* 名牌縮小，不擋到人和球 */
+body.one-key .mp-tag:not(.mp-shout) { font-size: 8.5px; opacity: .85; }   /* 名牌縮小，不擋到人和球 */
 /* 扣、舉瞄準：四個箭頭＝可以往哪滑，小白點＝現在瞄哪裡（地上的圈跟著動） */
 body.one-key.touch-ui .vpad button.tb > .okdot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; border-radius: 50%; background: #FFF4DF; border: 4px solid #101723; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; }
 body.one-key.touch-ui .vpad button.tb.okaim > .okdot { opacity: 1; }
@@ -1397,7 +1400,7 @@ body.touch-ui .vpad button.tb.hitok::before { content: ""; position: absolute; i
 .vc-list button.talk { background: #1D8F7A; color: #fff; }
 .vc-list .vc-x, .vc-list button.mute .vc-w { display: none; }
 .vc-list button.mute .vc-x { display: inline; color: #D8583A; }
-.mp-tag.vc-talk { background: #1D8F7A; box-shadow: 0 0 0 2px #5FD3C5; }   /* 隊友講話時頭上名條變綠 */
+.mp-tag.vc-talk:not(.mp-shout) { background: #1D8F7A; box-shadow: 0 0 0 2px #5FD3C5; }   /* 隊友講話時頭上名條變綠 */
 @media (pointer: coarse) { .walk-ui > .vc { top: 30%; } .walk-ui .vc > button { width: 40px; height: 40px; } }   /* 手機兩顆都大一點，好按 */
 /* 12-22 使用者「FPS顯示可以改右上或是不會擋到元件的地方嗎」：以前在正上方中間蓋住記分板。電腦版放右上 ☰ 左邊；
    手機右上有視角、☰、跳，放不下 → 左上小地圖下面（字小一點；框本來就點不到，不擋搖桿） */

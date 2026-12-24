@@ -136,7 +136,6 @@ ping（毫秒） | ping (ms) | ping（ミリ秒）
 {n} 對 {n} | {0}v{1} | {0}対{1}
 娛樂模式 · 即將推出 | Fun Modes · Coming soon | おたのしみ · 近日公開
 開始配對 | Find Match | 対戦開始
-直接用 AI 開打 | Play vs AI now | AIとすぐ対戦
 玩家名單 | Players | プレイヤー一覧
 {n} 人 | {0} players | {0}人
 正在取得在線名單 | Loading players | 一覧を取得中
@@ -256,6 +255,8 @@ ping（毫秒） | ping (ms) | ping（ミリ秒）
 更多 | More | その他
 LINE 社群 | LINE group | LINEコミュニティ
 收起來 | Hide | しまう
+展開聊天 | Expand chat | チャットを開く
+現在沒有人揪團 | No one is looking for players | 今は募集がありません
 打開留言板 | Open chat | チャットを開く
 收起留言板 | Close chat | チャットを閉じる
 還沒看過創作想法 | New: the idea behind the game | 新着：制作の思い
