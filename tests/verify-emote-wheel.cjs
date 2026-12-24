@@ -18,8 +18,8 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   const menu = el('div'), timers = [], hear = {}, did = [];
   let wheel = ['taunt', null, 'thumb', 'clap', 'bonk', 'hi5'];
   const c = { EMO: { menu: null }, walk: {}, window: {}, Math, Object, performance: { now: () => c.now }, now: 1000, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), $: () => menu, document: { createElement: el, addEventListener() {} }, addEventListener: (t, f) => { hear[t] = f; },
-    setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (n) => { if (n && timers[n - 1]) timers[n - 1].off = true; }, myWheel: () => wheel, wheelPages: P.wheelPages, wheelInfo: P.wheelInfo, emoDo: (k) => did.push(k), emoIcon: (k) => `<svg>${k}</svg>`, drawSpray: (id) => (drawn.push(id), el('canvas')), emoKeyBlocked: () => blocked, vmMe: () => 'me' };
-  let blocked = false; const drawn = [];
+    setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (n) => { if (n && timers[n - 1]) timers[n - 1].off = true; }, myWheel: () => wheel, wheelPages: P.wheelPages, wheelInfo: P.wheelInfo, emoDo: (k) => did.push(k), emoIcon: (k) => `<svg>${k}</svg>`, drawSpray: (id) => (drawn.push(id), el('canvas')), emoKeyBlocked: (id, k) => blocked && !can.includes(k), vmMe: () => 'me' };
+  let blocked = false, can = []; const drawn = [];
   vm.createContext(c); vm.runInContext(src.slice(i, j), c); const run = (s) => vm.runInContext(s, c), shown = () => menu.kids.map((b) => b.dataset.emo || b.dataset.page);
   run('emoMenuOpen()'); assert.deepEqual(shown(), ['taunt', 'thumb', 'clap', '1/2'], '第一頁：空格不畫、中間寫頁數');
   assert.equal(menu.dataset.empty, '1', '空的那格變暗'); assert(/<svg/.test(menu.kids.at(-1).innerHTML) && menu.kids.at(-1).innerHTML.includes('1/2'), '中間是滾輪圖示和頁數');
@@ -31,7 +31,10 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   run('emoMenuOpen()'); roll(); assert.equal(shown().at(-1), '2/2'); c.now += 50; roll(); assert.equal(shown().at(-1), '2/2', '滾太快只算一次'); c.now += 300; roll(); assert.equal(shown().at(-1), '1/2', '滾輪換頁');
   run('emoMenuUp()'); c.now += 300; roll(); assert.equal(run('EMO.menu.stay'), true, 'T 放開後滾輪換頁：照樣 4 秒自己收'); assert(!timers.at(-1).off && timers.at(-1).ms === 4000); timers.at(-1).f(); assert.equal(run('EMO.menu'), null);
   run('emoMenuOpen(); emoMenuMove(-500, 0)'); assert.equal(menu.dataset.pick, 0, '指到左邊那格亮'); run('emoMenuMove(90, 0)'); assert.equal(run('EMO.menu.pick'), null, '右邊是空格不亮'); assert.equal(menu.dataset.pick, '');
-  blocked = true; run('emoMenuOff()'); assert.equal(menu.classList.off, true, '球拋出去後整圈變灰'); blocked = false; run('emoMenuOff()'); assert.equal(menu.classList.off, false); run('emoMenuClose(false)');
+  blocked = true; run('emoMenuOff()'); assert.equal(menu.classList.off, true, '球拋出去後整圈變灰'); blocked = false; run('emoMenuOff()'); assert.equal(menu.classList.off, false);
+  // 12-25 回合進行中：只有不能用的那幾格變暗
+  { const dim = () => menu.kids.filter((b) => b.dataset.emo && b.classList.no).map((b) => b.dataset.emo); const all = menu.kids.map((b) => b.dataset.emo).filter(Boolean); blocked = true; can = [all[0]]; run('emoMenuOff()'); assert.equal(menu.classList.off, false, '還有能用的：不整圈變灰'); assert.deepEqual(dim(), all.slice(1)); assert.equal(menu.dataset.no.split(' ').length, all.length - 1); blocked = false; can = []; run('emoMenuOff()'); assert.deepEqual(dim(), []); assert.equal(menu.dataset.no, ''); }
+  run('emoMenuClose(false)');
   wheel = ['taunt', 'thumb', 'clap', 'hi5']; run('emoMenuOpen()'); assert.deepEqual(shown(), wheel, '只有一頁：不寫頁數'); run('emoMenuUp()'); assert.equal(run('EMO.menu'), null, '只有一頁：放開就關');
   wheel = [null, null, null, null, 'bonk']; run('emoMenuOpen()'); assert.deepEqual(shown(), ['bonk', '2/2'], '第一頁全空就先開第二頁');
   run('emoMenuClose(false)'); wheel = ['space', 'clap']; run('emoMenuOpen()'); assert.deepEqual(drawn, ['ace'], '噴漆放圖案'); assert.equal(menu.dataset.pages, 1); assert.deepEqual(shown(), ['space', 'clap'], '只有一頁不提示滾輪'); run('emoMenuClose(false); emoMenuOpen(); emoMenuClose(false)'); assert.deepEqual(drawn, ['ace'], '圖案只畫一次');

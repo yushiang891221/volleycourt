@@ -793,6 +793,7 @@ export function createGameCore(S = {}) {
       return;
     }
     if (f.phase !== 'playing') return;
+    srvWaitSay(f.round);
     if (!rules.isHost && !VM.on && NET.tx) NET.tx.publish('room-match-sync', {});
     const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb'); if (!c) return;   /* 12-16 錯誤紀錄：球場代號每支手機載入時各自產生，選位是別人開的（代開、或我晚到接房主）就找不到 → 以前直接停在這裡，不上場也不請伺服器開賽＝比賽永遠不開 */
     // Place each participant once, before the engine distributes service positions.
@@ -813,17 +814,21 @@ export function createGameCore(S = {}) {
     /* 12-24 使用者「不是只有我 是所有人」：這場不是我開的（我接了房主、或重開網頁回來）而我還沒收到比賽 → 台北可能正在打，先問，不能叫它重開（比分會歸零） */
     if (rules.isHost && !netRanked() && roomLaunched !== f.round && roomOpened !== f.round && !VM.on && srvRoom() && NET.srvDown !== f.round) { srvAskFirst(f.round); return; }
     if (rules.isHost && roomLaunched !== f.round && typeof SRV_MODE !== 'undefined' && SRV_MODE && NET.srvDown !== f.round && NET.tx && /^cf/.test(NET.tx.kind || '')) {   /* B5：請伺服器開賽 */
-      roomLaunched = f.round; NET.srvFailed = false; const round = f.round, line = NET.tx.line?.();
+      roomLaunched = f.round; NET.srvFailed = false; const round = f.round, line = NET.tx.line?.(), began = performance.now(); let none = 0, ask = null;
+      const over = () => VM.on || NET.srvFailed || !ROOM?.isHost || roomLaunched !== round || ROOM.snapshot?.flow?.phase !== 'playing' || ROOM.snapshot.flow.round !== round;
       setTimeout(async function waitForJudge() {   /* 積分賽持續等伺服器；一般房間才允許本機接手 */
-        if (VM.on || NET.srvFailed || !ROOM?.isHost || roomLaunched !== round || ROOM.snapshot?.flow?.phase !== 'playing' || ROOM.snapshot.flow.round !== round) return;
+        if (over()) return;
         if (netRanked()) { srvJudgeStalled('等待伺服器開賽'); setTimeout(waitForJudge, 1500); return; }
         /* 12-24 我自己的連線不通（或中間斷過）：不是伺服器沒回應 → 不接手，連回來先問台北有沒有開 */
-        if (NET.tx?.alive) { const ok = await NET.tx.alive(1500) && NET.tx?.line?.() === line; if (VM.on || NET.srvFailed || !ROOM?.isHost || roomLaunched !== round || ROOM.snapshot?.flow?.phase !== 'playing' || ROOM.snapshot.flow.round !== round) return; if (!ok) { netStatus('連線不穩：等伺服器回應中', 'warn'); roomLaunched = -1; roomOpened = -1; srvAskFirst(round); return; } }
+        NET.tx?.publish('room-match-sync', {});   /* 已經開打的話，台北會再送一次開賽資料（不會重開） */
+        if (NET.tx?.alive) { const ok = await NET.tx.alive(1500) && NET.tx?.line?.() === line; if (over()) return; if (!ok) { netStatus('連線不穩：等伺服器回應中', 'warn'); roomLaunched = -1; roomOpened = -1; srvAskFirst(round); return; } }
+        /* 12-25 使用者「時間拉長一點 再換房主」：4 秒 → 15 秒。中間再請台北開一次，只在確定它沒開的時候：同一條連線照順序處理，問了三次、每次問一聲都有回，卻沒送開賽資料＝沒有這場（已經開打的不能重送，台北會從 0:0 重來） */
+        if (performance.now() - began < 15000) { if (++none === 3) NET.tx?.publish('srv-start', ask); setTimeout(waitForJudge, 500); return; }
         NET.srvDown = round; roomLaunched = -1; NET.tx?.publish('srv-stop', {}); netStatus('伺服器沒回應：這場改由房主電腦裁判', 'warn'); roomRulesChanged(ROOM.snapshot);   /* 只有這一場；下一場還是先請伺服器 */
       }, 4000);
       const seats = [f.picks.slice(0, rules.count), f.picks.slice(rules.count)].map(t => t.map(id => id || null));
       const names = {}; for (const id of seats.flat()) if (id) names[id] = id === vmMe() ? NET.name : NET.peers.get(id)?.n || '';   /* 伺服器不知道暱稱：開賽時一起給（播報、結算才不會寫「球友」） */
-      NET.tx.publish('srv-start', { c: { id: c.id, x: c.x, z: c.z, rot: c.rot }, sg: -1, six: rules.count !== 2, count: rules.count, seats, names, frameAck: 1, rules: { ...JSON.parse(JSON.stringify(rules)), map: MAPX.kind || '' } });   /* 沙灘地圖：伺服器裁判也不算牆、天花板 */
+      ask = { c: { id: c.id, x: c.x, z: c.z, rot: c.rot }, sg: -1, six: rules.count !== 2, count: rules.count, seats, names, frameAck: 1, rules: { ...JSON.parse(JSON.stringify(rules)), map: MAPX.kind || '' } }; NET.tx.publish('srv-start', ask);   /* 沙灘地圖：伺服器裁判也不算牆、天花板 */
       netStatus('比賽由台北伺服器裁判', 'ok');
       return;
     }
@@ -840,6 +845,17 @@ export function createGameCore(S = {}) {
     }
   }
   function srvRoom() { return typeof SRV_MODE !== 'undefined' && SRV_MODE && !!NET.tx && /^cf/.test(NET.tx.kind || ''); }
+  function srvWaitSay(round) {
+    const key = NET.room + ':' + round;   // 一場只看一次：打完、結算時房間還是「比賽中」，不能又冒出來
+    if (netRanked() || GUEST_SEAT || !srvRoom() || NET.waitKey === key || !ROOM?.snapshot?.flow.picks.includes(vmMe())) return; NET.waitKey = key;
+    const began = performance.now();
+    (function look() {
+      if (NET.waitKey !== key) return;
+      const f = ROOM?.snapshot?.flow, stay = !VM.on && !NET.srvFailed && f?.phase === 'playing' && f.round === round, show = stay && performance.now() - began > 2000 ? round : null;
+      if ((window.__srvWait ?? null) !== show) { window.__srvWait = show; ROOM_UI?.render(); }
+      if (stay) setTimeout(look, 300);
+    })();
+  }
   function srvAskFirst(round) {
     const now = performance.now(); if (now - roomAskT < 4000) return; roomAskT = now;
     let left = 3;
@@ -1245,6 +1261,7 @@ export function createGameCore(S = {}) {
     if (!(server === vmMe() ? walk.serve || walk.jserve : vmTossOut(server) != null)) return false;   // 自己發球：開始拋的動作就算（手要拿來拋球）
     EMO.tossLock = { server, seq: VM.srvSeq }; return true;
   }
+  function emoActing() { return !!(walk.air || walk.dive || walk.down > 0 || walk.recv || walk.swing || walk.setQ || walk.setAim || walk.ohQ || walk.jumpPrep || walk.spike || walk.charge || walk.serve || walk.jserve || walk.hold); }
   function emoMineOn() {
     const me = vmMe(), e = walk.emote; if (e && (e.keyframes || performance.now() < e.until)) return true;
     if (BONK.on.has(me)) return true;
@@ -1266,13 +1283,13 @@ export function createGameCore(S = {}) {
     if (H && H.stage !== 'wait') { if (now < H.end + 600 || H.stage !== 'off') return; H = null; }
     if (!H) { H = { sid, by: sid, team, t0: now, members: new Set(), plan: [], stage: 'wait', end: 0, last: now }; EMO.hi5.set(sid, H); if (VM.on && VM.host) emoAiPlan(H); }
     if (H.members.has(id)) return;
-    if (id !== sid && !VM.ai.has(id)) { const p = emoPos(id), q = emoPos(sid); if (!p || !q || emoD(p, q) > EMO.R + 0.6) return; }   // 離太遠的不算（電腦隊友會自己跑過來）
+    if (id !== sid && !VM.ai.has(id)) { const p = emoPos(id), q = emoPos(sid); if (!p || !q || emoD(p, q) > EMO.R + 0.6 || emoNet(p, q)) return; }   // 離太遠的不算（電腦隊友會自己跑過來）
     if (id !== sid) { const own = EMO.hi5.get(id); if (own && own.stage === 'wait') { emoHi5Off(own, now); EMO.hi5.delete(id); } }   // 自己原本也在等人：改加入別人那一組
     H.members.add(id); H.last = now; const left = H.t0 + EMO.WIN - now;
     if (id === vmMe()) { walk.emote = { k: 'up', t0: now, until: now + left }; toast(id === sid ? '舉手等旁邊的隊友按 T 回擊掌…' : '回擊掌！', 1400); return; }
     const a = VM.ai.get(id); if (a) { a.pose = 14; a.swingT = left / 1000 + 0.1; }
     emoBubble(id, 'hi5');
-    if (id === sid && !a && emoTeam(vmMe()) === team) { const mp = emoPos(vmMe()), q = emoPos(id); toast(mp && q && emoD(mp, q) <= EMO.R ? `${emoName(id)} 想擊掌：按住 T 往左回擊掌` : `${emoName(id)} 想擊掌：走到他旁邊按 T`, 1600); }
+    if (id === sid && !a && emoTeam(vmMe()) === team) { const mp = emoPos(vmMe()), q = emoPos(id); if (!(mp && q && emoNet(mp, q))) toast(mp && q && emoD(mp, q) <= EMO.R ? `${emoName(id)} 想擊掌：按住 T 往左回擊掌` : `${emoName(id)} 想擊掌：走到他旁邊按 T`, 1600); }
   }
   function emoHi5Ok() { return !VM.on || VM.phase === 'dead' || VM.phase === 'over' || (VM.phase === 'serve' && !emoTossed()); }
   function emoAiPlan(H) {
@@ -1280,7 +1297,7 @@ export function createGameCore(S = {}) {
     /* 12-17 正式站錯誤紀錄「VM.team[H.team] is not iterable」（自訂房 4v4）：不在場上的人（隊伍 -1）或舊版沒帶隊伍的擊掌 → 沒有電腦隊友要過來，直接略過 */
     const T = VM.team[H.team]; if (!Array.isArray(T)) return;
     const c = emoPos(H.by); if (!c) return;
-    for (const id of T) { if (!VM.ai.has(id) || id === H.by || (VM.phase === 'serve' && id === vmServer())) continue; /* 吹哨後只有旁邊的人回，不要從遠的地方跑來、來不及接發球 */ const p = emoPos(id); if (p && emoD(p, c) <= (VM.phase === 'serve' && performance.now() >= VM.whT ? EMO.R : 9) && fxRandom() < 0.92) H.plan.push({ id, at: H.t0 + 60 + fxRandom() * 190 }); }
+    for (const id of T) { if (!VM.ai.has(id) || id === H.by || (VM.phase === 'serve' && id === vmServer())) continue; /* 吹哨後只有旁邊的人回，不要從遠的地方跑來、來不及接發球 */ const p = emoPos(id); if (p && !emoNet(p, c) && emoD(p, c) <= (VM.phase === 'serve' && performance.now() >= VM.whT ? EMO.R : 9) && fxRandom() < 0.92) H.plan.push({ id, at: H.t0 + 60 + fxRandom() * 190 }); }
   }
   function emoPos(id) {
     if (id === vmMe()) return new THREE.Vector3(walk.x, 2.1, walk.z);
@@ -1288,19 +1305,36 @@ export function createGameCore(S = {}) {
     const p2 = NET.peers.get(id); return p2 ? Number.isFinite(p2.x) ? new THREE.Vector3(p2.x, 2.1, p2.z) : new THREE.Vector3(p2.av.g.position.x, 2.1, p2.av.g.position.z) : null;
   }
   function emoSet(id, k, sec) { const now = performance.now(); if (id === vmMe()) walk.emote = { k, t0: now, until: now + sec * 1000 }; else { const a = VM.ai.get(id); if (a) { a.pose = k === 'slap' ? 15 : 17; a.swingT = sec; } } }
+  const EMO_NET = 0.35;
+  function emoSide(s, x, z) { const dx = s[2] - s[0], dz = s[3] - s[1], L = Math.hypot(dx, dz) || 1; return { d: ((x - s[0]) * dz - (z - s[1]) * dx) / L, t: ((x - s[0]) * dx + (z - s[1]) * dz) / L, L, nx: dz / L, nz: -dx / L }; }
+  const emoSegs = () => (VM.on && VM.c ? [[...toWorldOf(VM.c, 0, -5.5), ...toWorldOf(VM.c, 0, 5.5)]] : solidSegs(false));
+  function emoNet(p, q, segs = emoSegs()) {   // 兩個點中間有沒有網子
+    return segs.some((s) => { const a = emoSide(s, p.x, p.z), b = emoSide(s, q.x, q.z); if (a.d * b.d >= 0) return false; const t = a.t + (b.t - a.t) * a.d / (a.d - b.d); return t > -0.1 && t < a.L + 0.1; });
+  }
+  function emoKeep(p, q, pad = EMO_NET) {   // 從 p 走到 q：會跨過網子或太貼網，就停在自己這一邊
+    let { x, z } = q;
+    for (const s of emoSegs()) {
+      const a = emoSide(s, p.x, p.z), b = emoSide(s, x, z), sg = a.d < 0 ? -1 : 1; if (b.d * sg >= pad) continue;
+      if (!(b.t > -pad && b.t < b.L + pad) && !emoNet(p, { x, z }, [s])) continue;
+      x += b.nx * (sg * pad - b.d); z += b.nz * (sg * pad - b.d);
+    }
+    return { x, z };
+  }
   function emoMove(id, q, C, sec) {
+    if (id === vmMe()) q = emoKeep(walk, q);
     if (id === vmMe()) { const k = Math.min(1, EMO.dt / Math.max(EMO.dt, sec)); walk.x += (q.x - walk.x) * k; walk.z += (q.z - walk.z) * k; let d = Math.atan2(-(C.x - walk.x), -(C.z - walk.z)) - walk.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); walk.yaw += d * Math.min(1, EMO.dt * 14); return; }
     const a = VM.ai.get(id); if (!a) return; a.faceW = { x: C.x, z: C.z }; if (!VM.host) return; emoAiTo(a, q);
     if (sec < 0.4) { const k = Math.min(1, EMO.dt / Math.max(EMO.dt, sec)), g = a.hi5To; a.x += (g.x - a.x) * k; a.z += (g.z - a.z) * k; if (sec <= 0) a.vx = a.vz = 0; }   // 最後 0.4 秒對準站位，拍的時候已經站好
   }
-  function emoAiTo(a, q) { const [x, z] = vmL(q.x, q.z); a.hi5To = { x, z }; }
-  function emoHi5Humans(H) { const c = emoPos(H.by); for (const p2 of NET.peers.values()) { if (H.members.has(p2.id) || emoTeam(p2.id) !== H.team) continue; const p = emoPos(p2.id); if (c && p && emoD(p, c) <= EMO.R + 0.6) return true; } return false; }
+  function emoAiTo(a, q) { const [ax, az] = vmW(a.x, a.z), k = emoKeep({ x: ax, z: az }, q), [x, z] = vmL(k.x, k.z); a.hi5To = { x, z }; }
+  function emoHi5Humans(H) { const c = emoPos(H.by); for (const p2 of NET.peers.values()) { if (H.members.has(p2.id) || emoTeam(p2.id) !== H.team) continue; const p = emoPos(p2.id); if (c && p && emoD(p, c) <= EMO.R + 0.6 && !emoNet(p, c)) return true; } return false; }
   function emoHi5Go(H, ids) {
     if (VM.on && VM.phase === 'serve') ids = ids.filter((id) => id !== emoServer());
     const now = performance.now(), ps = ids.map((id) => [id, emoPos(id)]).filter((q) => q[1]), n = ps.length, C = new THREE.Vector3(); if (n < 2) return;
     for (const i of ids) H.members.add(i);
     for (const [, p] of ps) C.add(p); C.divideScalar(n);
-    const r = (n === 2 ? EMO.GAP : EMO.RING) / (2 * Math.sin(Math.PI / n)), an = ps.map(([id, p], i) => ({ id, p, t: emoD(p, C) < 1e-3 ? i : Math.atan2(p.z - C.z, p.x - C.x) })).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
+    const r = (n === 2 ? EMO.GAP : EMO.RING) / (2 * Math.sin(Math.PI / n)); Object.assign(C, emoKeep(C, C, r + EMO_NET));   // 太靠網：整圈往自己這邊挪，才不會有人站到網子上
+    const an = ps.map(([id, p], i) => ({ id, p, t: emoD(p, C) < 1e-3 ? i : Math.atan2(p.z - C.z, p.x - C.x) })).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
     let sx = 0, sz = 0; an.forEach((o, i) => { const t = o.t - i * 2 * Math.PI / n; sx += Math.cos(t); sz += Math.sin(t); }); const base = Math.atan2(sz, sx);   // 平均分開站，轉到大家走最少的角度
     H.C = C; H.to = new Map(); H.ring = an.map((o) => o.id); let far = 0;
     an.forEach((o, i) => { const t = base + i * 2 * Math.PI / n, q = { x: C.x + Math.cos(t) * r, z: C.z + Math.sin(t) * r }; H.to.set(o.id, q); far = Math.max(far, emoD(o.p, q)); });
@@ -1324,8 +1358,8 @@ export function createGameCore(S = {}) {
   function emoAiDrop(a) { if (VM.host && (a.pose === 14 || a.pose === 15 || a.pose === 17)) { a.pose = 0; a.swingT = 0; } }
   function emoStopAll(now) {
     for (const H of EMO.hi5.values()) if (H.stage !== 'off') { emoBusyMark(H.members, now); emoHi5Off(H, now); for (const id of H.members) { const a = VM.ai.get(id); if (a) emoAiDrop(a); } }
-    for (const [by, K] of [...BONK.on]) { if (now - K.t0 < K.at + BONK.TAIL) emoBusyMark([by], now); bonkEnd(by); }
-    if (walk.emote && emoTeam(vmMe()) !== -1) walk.emote = null;
+    for (const [by, K] of [...BONK.on]) { if (K.live) continue; if (now - K.t0 < K.at + BONK.TAIL) emoBusyMark([by], now); bonkEnd(by); }
+    if (walk.emote && !walk.emote.live && emoTeam(vmMe()) !== -1) walk.emote = null;
   }
   function emoBusyMark(ids, now = performance.now()) { const M = EMO.busyT || (EMO.busyT = new Map()); for (const id of ids) M.set(id, now); }
   function emoBusy(id) {
@@ -1341,6 +1375,7 @@ export function createGameCore(S = {}) {
     const now = performance.now(), tossed = emoTossed();
     if (VM.on && VM.phase === 'serve' && !tossed) { const srv = emoServer(); for (const H of EMO.hi5.values()) emoHi5Leave(H, srv); if (srv !== vmMe()) bonkEnd(srv); }
     if (tossed) emoStopAll(now);
+    if (walk.emote?.live && emoActing()) walk.emote = null;   // 回合中：一打球就把手放下來
     if (EMO.later && (!VM.on || VM.phase === 'rally' || VM.phase === 'over' || now - EMO.later.t > 12000)) EMO.later = null;   // 加入的人「去站位」可能比「換發球」早到一點，所以不看是不是發球階段
     if (EMO.later && !emoMineOn()) { const L = EMO.later; EMO.later = null; L.go(); }
     for (const [sid, H] of EMO.hi5) {
@@ -1885,7 +1920,7 @@ export function createGameCore(S = {}) {
   }
   function vmAwayLeft(...a) { return S.vmAwayLeft ? S.vmAwayLeft(...a) : undefined; }
   function vmAwayNote(...a) { return S.vmAwayNote ? S.vmAwayNote(...a) : undefined; }
-  const BONK = { on: new Map(), R: 2.5, UP: 210, UP2: 370, DN: 100, STOP: 45, TAIL: 520, OUCH: 480, GAP: 0.7 };
+  const BONK = { on: new Map(), R: 2.5, UP: 210, UP2: 370, DN: 100, STOP: 45, TAIL: 520, OUCH: 480, GAP: 0.7, RL: 1.2, CD: 3000 };
   function bonkEnd(by) {
     const K = BONK.on.get(by); if (!K) return; BONK.on.delete(by);
     const a = emoAvOf(by), v = emoAvOf(K.t), ai = VM.ai.get(K.t); if (a) a._bonk = null; if (ai && K.hold) ai.hi5To = null; if (v && ![...BONK.on.values()].some((q) => q.t === K.t)) v._bonkd = null;
