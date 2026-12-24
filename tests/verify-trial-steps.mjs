@@ -30,6 +30,14 @@ for (const [n, o] of [['本機', { host: 'localhost' }], ['別的網域', { host
 { const a = await open({}, { w: 820, h: 1180 }); a.go('open'); assert.equal(a.sent[0][1].d, 'pad'); }
 { const a = await open({}, { broken: true }); a.go('open'); a.go('open'); a.go('done'); a.go('login'); assert.equal(a.steps(), 'open,done,login', '不能存檔的瀏覽器：不丟錯、這一頁不重複'); }
 { const a = await open({}, { net: false }); assert.equal(a.go('open'), true); await new Promise((r) => setTimeout(r, 5)); }   // 斷線：沒有沒接住的錯誤（有的話 Node 會直接失敗）
+{ // 12-24 開場 3 分鐘：教學那段程式真的跑一次，看每種走法送哪幾步
+  const teach = read('src/gym/game/13-z-trial-teach.js').replace(/\r/g, ''), cut = (n) => { const i = teach.indexOf('function ' + n + '('), j = teach.indexOf('\n', i), one = teach.slice(i, j); return one.endsWith('}') ? one : teach.slice(i, teach.indexOf('\n}', i) + 2); };
+  const run = (play) => { const got = [], T = { on: true, done: {}, lv: [], clock: { go() {} } }, F = new Function('trialStep', 'TEACH', `const VM = {}, vmMe = () => 'me', teachRing = () => {}, teachUi = () => {}, document = { documentElement: { classList: { remove() {} } } }, TEACH_HIT = ['recv', 'set', 'spike', 'block'];\n${['teachEnd', 'teachSkip', 'teachFree', 'teachOver', 'teachDone'].map(cut).join('\n')}\nreturn { teachEnd, teachSkip, hit: (id, k) => VM.freeHit?.(id, k), teachOver, teachDone };`)((s) => got.push(s), T); play(F, T); return got.join(); };
+  assert.equal(run((f) => { f.hit('me', 'bump'); for (const k of ['recv', 'set', 'spike', 'block']) f.teachDone(k); f.teachEnd(true); f.hit('me', 'serve'); f.hit('aiT', 'set'); f.hit('me', 'bump'); f.hit('me', 'set'); f.teachOver(); }), 'recv,set,spike,block,taught,free,doneT', '教完的人；教的時候碰球、發球都不算自己打');
+  assert.equal(run((f) => { f.teachDone('recv'); f.teachSkip(); f.teachSkip(); f.hit('me', 'spike'); f.teachOver(); }), 'recv,skip,free,doneS', '按跳過的人');
+  assert.equal(run((f) => { f.teachDone('recv'); f.teachEnd(false); f.hit('me', 'bump'); f.teachOver(); }), 'recv', '沒教完也沒按跳過就打完：不算哪一種');
+  const m2 = read('src/gym/game/12-match-2v2.js'); assert.match(m2, /VM\.freeHit\?\.\(id, kind\);/); assert.match(m2, /markTrialDone\(\); teachOver\(\);/);
+}
 console.log('PASS 網頁：每台每步一次、沒體驗過的登入不算、測試和爬蟲不送、壞掉不影響遊戲');
 
 // ---- 2. 接口
@@ -38,11 +46,12 @@ Object.defineProperty(globalThis, 'fetch', { configurable: true, writable: true,
 const post = async (body, { origin = 'https://playone.fyi', method = 'POST', e = env } = {}) => (await onRequest({ env: e, request: new Request('https://playone.fyi/api/trial', { method, headers: { ...(origin ? { origin } : {}), 'cf-connecting-ip': '203.0.113.9', 'cf-ipcountry': 'TW' }, body: method === 'GET' ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }) })).status;
 assert.equal(await post({ s: 'open', d: 'phone', env: 'test', who: 'abc' }), 204);
 assert.ok(rpc[0][0].endsWith('/rpc/trial_step')); assert.deepEqual(rpc[0][1], { p_step: 'open', p_dev: 'phone', p_env: 'prod' }, '只存三樣，多送的（who、env）和 IP、國家都不存');
+for (const s of ['move', 'recv', 'set', 'spike', 'block', 'free', 'doneT', 'doneS']) assert.equal(await post({ s, d: 'pc' }), 204, s + ' 要收'); rpc.splice(1);
 assert.equal(await post({ s: 'open', d: 'pc' }, { origin: 'https://private-test.volleycourt-static.pages.dev' }), 204); assert.equal(rpc[1][1].p_env, 'test');
 rpc = [];
 for (const [want, ...a] of [[405, {}, { method: 'GET' }], [503, {}, { e: {} }], [403, { s: 'open', d: 'pc' }, { origin: '' }], [403, { s: 'open', d: 'pc' }, { origin: 'https://playone.fyi.evil.com' }], [403, { s: 'open', d: 'pc' }, { origin: 'null' }], [400, '壞掉'], [400, 'null'], [400, { s: 'x', d: 'pc' }], [400, { s: 'open', d: 'tv' }], [400, { s: ['open'], d: 'pc' }], [413, { s: 'open', d: 'pc', x: 'a'.repeat(300) }]]) assert.equal(await post(...a), want, JSON.stringify(a).slice(0, 80));
 assert.equal(rpc.length, 0, '不合格的都沒進資料庫'); dbOk = false; assert.equal(await post({ s: 'open', d: 'pc' }), 502);
-console.log('PASS 接口：只收七步、只收自己網站、只存三樣');
+console.log('PASS 接口：只收十五步、只收自己網站、只存三樣');
 
 // ---- 3. 資料庫
 const { makeDb } = createRequire(import.meta.url)('./supabase-db.cjs'), db = await makeDb();
@@ -56,6 +65,9 @@ else {
   assert.equal(s.days.length, 2); assert.deepEqual(s.days[1], { d: today, open: 3, done: 1 }, '同一天加總，測試站不混進來'); assert.deepEqual(s.devs, { phone: { open: 2, done: 1 }, pc: { open: 1 }, pad: { open: 20000 } });
   assert.equal((await look('test')).days[0].open, 1);
   await db.exec("update public.trial_steps set n = 20000 where env = 'test'"); await step('open', 'phone', 'test'); assert.equal((await look('test')).days[0].open, 20000, '一天一格最多 20000');
+  for (const x of ['move', 'recv', 'set', 'spike', 'block', 'free', 'doneT', 'doneS']) await step(x, 'pad', 'test');   // 085
+  assert.deepEqual((await look('test')).devs.pad, { move: 1, recv: 1, set: 1, spike: 1, block: 1, free: 1, doneT: 1, doneS: 1 }, '新的八步存得進去');
+  await db.exec(read('supabase/085_trial_steps_more.sql')); await step('free', 'pad', 'test'); assert.equal((await look('test')).devs.pad.free, 2, '085 重貼不會歸零');
   await assert.rejects(step('亂寫', 'pc', 'prod')); await assert.rejects(step('open', 'pc', 'dev'));
   const u = await db.player('小明');
   for (const q of ["select public.trial_step('open','pc','prod')", 'select public.ops_trial_steps()', 'select * from public.trial_steps']) await assert.rejects(db.as(u, q), /permission denied/, '玩家不能碰');
