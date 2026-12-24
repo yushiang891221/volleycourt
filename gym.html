@@ -2484,7 +2484,7 @@ gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings
 gtao.blendIntensity = 0.9;
 { // 墨線本來就不進 AO；玻璃這種不寫深度的透明面也拿掉，不然玻璃後面會多出一圈暗邊
   const ov = gtao.overrideVisibility.bind(gtao);
-  gtao.overrideVisibility = function () { ov(); this.scene.traverse((o) => { if (o.isMesh && o.material && o.material.transparent && !o.material.depthWrite) o.visible = false; }); };
+  gtao.overrideVisibility = function () { ov(); this.scene.traverse((o) => { if (o.isSprite || o.isMesh && o.material && o.material.transparent && !o.material.depthWrite) o.visible = false; }); };   /* 12-25 使用者「會看到球上面有一片」「跟著球移動」：球的光圈是平面貼圖（Sprite），這裡漏了它 → 被當成一塊斜的板子，算出一片暗影切過球（實測：關光圈或關角落陰影，那一片就不見） */
 }
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(gtao);
@@ -2543,7 +2543,7 @@ function vbDirect() { return PHONE_DIRECT && !gtao.enabled && !lensPass.enabled;
 function vbWarmRT() { return vbDirect() ? null : composer.readBuffer; }   // 預先準備材質要照真正的畫法（畫到螢幕和畫到暫存畫面是兩種畫法）
 function vbDraw() {
   if (!vbDirect()) {
-    /* 12-25 使用者「回放會看到球上面有一片」：角落陰影比賽中是關的，打完回到房間又打開，這時做精華影片，背景看台的陰影會整塊蓋到球和光尾上（半透明的光尾不在它的計算裡）→ 回放一律不算，跟比賽中一樣 */
+    /* 12-25 角落陰影比賽中是關的，打完回到房間又打開 → 這時做的精華影片才看得到球上那一片（原因在上面 overrideVisibility）；背景牆邊的陰影也會蓋到半透明的光尾上 → 回放一律不算，跟比賽中一樣 */
     const h0 = phoneLightOn(), ao = gtao.enabled; if (RP.on) gtao.enabled = false;
     try { composer.render(); } finally { gtao.enabled = ao; phoneLightOff(h0); } return;
   }

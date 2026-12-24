@@ -63,6 +63,9 @@ function source(name) {
     g.RP.trails.get(1).T.inkK = 1; assert.equal(draw(0.92).inkK, 1, '同一下飛行中不變'); assert.equal(draw(0.94, true).inkK, undefined, '換鏡頭重算');
     A.tracks.set(2, Object.assign([{ t: 0, x: 0, y: R, z: 0 }, { t: 2, x: 1, y: R, z: 0 }], { lands: [], st: [] })); g.RP.t = 1; g.rpTrail(A, 2, { position: new THREE.Vector3(0.5, R, 0) }); assert.equal(built.at(-1).pts.length, 0, '沒人碰的球沒有光尾');
     const land = A.bounces[0].t, s3 = draw(land + 0.2); assert(s3.fade < 0.7 && s3.fade > 0.3 && s3.pts.at(-1).p.y < R + 0.01, '落地後停在落點淡掉'); assert.equal(draw(land + 0.6).pts.length, 0, '淡完就沒有'); }
+  { // 球上那一片：算角落陰影時，光圈（Sprite）、光尾（半透明）都不能當成實心的東西；球和牆要算
+    const line = gym.split('\n').find((l) => l.includes('gtao.overrideVisibility = function')), o = (q) => ({ visible: true, ...q }), S = { 光圈: o({ isSprite: true, material: { transparent: true } }), 光尾: o({ isMesh: true, material: { transparent: true, depthWrite: false } }), 球: o({ isMesh: true, material: { transparent: false, depthWrite: true } }) };
+    const g2 = { scene: { traverse: (f) => Object.values(S).forEach(f) } }; new Function('gtao', 'ov', line)(g2, () => {}); g2.overrideVisibility(); assert.deepEqual(Object.values(S).map((q) => q.visible), [false, false, true], '角落陰影不能算到光圈、光尾'); }
   { const up = source('updateReplay'); assert(up.indexOf('rpTrail(A, id') > up.indexOf('camera.updateProjectionMatrix()'), '光尾要等鏡頭擺好再畫');
     const seen = [], gtao = { enabled: true }, RP = { on: true }, run = new Function('RP', 'gtao', 'composer', 'vbDirect', 'phoneLightOn', 'phoneLightOff', `${source('vbDraw')}; vbDraw();`), go = () => run(RP, gtao, { render: () => seen.push(gtao.enabled) }, () => false, () => 0, () => {});
     go(); RP.on = false; go(); assert.deepEqual(seen, [false, true], '回放不算角落陰影（背景的陰影會蓋到球上）'); assert.equal(gtao.enabled, true, '畫完放回原本的設定'); }
