@@ -197,7 +197,7 @@ export async function uploadSexLooks(svc = service) {
 const SYNCED_KEY = 'vb.looks.synced', MINE_KEY = 'vb.look.mine', ownerNow = () => localStorage.getItem('vb.account.owner') || '';
 function readSynced() { try { const v = JSON.parse(localStorage.getItem(SYNCED_KEY) || 'null'); return v && v.uid === ownerNow() ? v : null; } catch { return null; } }
 function markSynced(eq, mine) { try { localStorage.setItem(SYNCED_KEY, JSON.stringify({ uid: ownerNow(), eq, mine })); } catch {} }
-function readMineText() { try { const v = JSON.parse(localStorage.getItem(MINE_KEY) || 'null'); return v && v.owner === ownerNow() && Array.isArray(v.list) && v.list.length === 3 ? JSON.stringify(v.list) : ''; } catch { return ''; } }   // js/look-draft.js 存的 { owner, list }
+function readMineText() { try { const v = JSON.parse(localStorage.getItem(MINE_KEY) || 'null'); return v && !v.auto && v.owner === ownerNow() && Array.isArray(v.list) && v.list.length === 3 ? JSON.stringify(v.list) : ''; } catch { return ''; } }   // js/look-draft.js 存的 { owner, list }
 const KEPT_KEY = 'vb.looks.kept', readKept = () => { try { return JSON.parse(localStorage.getItem(KEPT_KEY) || '{}') || {}; } catch { return {}; } }, keptEquip = (uid) => readKept()[uid] || '';
 function keepEquip(uid, eq) { try { localStorage.setItem(KEPT_KEY, JSON.stringify({ ...readKept(), [uid]: eq })); } catch {} }
 function extrasDirty() { const was = readSynced(), mine = readMineText(); return !!was && (was.eq !== encodeEquip(readEquip()) || (!!mine && was.mine !== mine)); }
