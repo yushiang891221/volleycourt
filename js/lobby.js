@@ -243,7 +243,7 @@ function lfgButton(on){
 function lfgLine(c,play){
  const mode=c.lfg.mode==='6v6'?'6 對 6':'2 對 2',mine=c.name===nickname,fresh=Date.now()-(c.at||0)<LFG_MS;
  const go=cls=>{const b=document.createElement('button');b.type='button';if(cls)b.className=cls;b.textContent='加入';b.onclick=()=>{$('room-alert')?.remove();if(Date.now()-(c.at||0)>=LFG_MS)return notify('這個揪團已經過期了');window.VBLfg?.join(c.lfg.code);};return b;};
- const p=document.createElement('p');p.className='chat-line room-open lfg';p.textContent=`[揪團] ${c.name} 找人打 ${mode}，還缺 ${c.lfg.need} 人`;if(!mine&&fresh)p.append(go());$('messages').append(p);
+ const p=document.createElement('p');p.className='chat-line room-open lfg';p.dataset.at=c.at||Date.now();if(mine)p.dataset.mine='1';p.textContent=`[揪團] ${c.name} 找人打 ${mode}，還缺 ${c.lfg.need} 人`;if(!mine&&fresh)p.append(go());$('messages').append(p);
  const lines=$('messages').querySelectorAll('.chat-line');if(lines.length>50)lines[0].remove();$('messages').scrollTop=$('messages').scrollHeight;
  if(!play||mine||!globalThis.VBIntro?.entered)return;
  $('room-alert')?.remove();clearTimeout(roomCardT);   // 右上小卡（跟有人開房一樣）
@@ -360,10 +360,8 @@ if(globalThis.VBIntro?.entered)initMailBadge();else addEventListener('vb-lobby-e
 import('./invite.js').then(m=>m.catchRef()).catch(()=>{});
 const initInvite=()=>import('./invite.js').then(m=>m.syncInvite()).catch(()=>{});
 if(globalThis.VBIntro?.entered)initInvite();else addEventListener('vb-lobby-enter',initInvite,{once:true});
-addEventListener('vb-settings-change',()=>{nickname=VBSettings.values.nickname;send({k:'hello',name:nickname,status:'大廳中'});longNameHint();});
-// 2026-12-06 使用者：暱稱改成最多 8 個字；以前取超過 8 個字的照用（名條上的字壓窄塞進去），進大廳提示一次建議改名
-function longNameHint(){if([...(nickname||'')].length<=8||!globalThis.VBIntro?.entered)return;try{if(sessionStorage.getItem('vb.longNameHint'))return;sessionStorage.setItem('vb.longNameHint','1');}catch{}setTimeout(()=>notify(`暱稱「${nickname}」超過 8 個字，名條上的字會被壓窄；建議到「球衣與裝備」改成 8 個字以內`),2500);}
-if(globalThis.VBIntro?.entered)longNameHint();else addEventListener('vb-lobby-enter',longNameHint,{once:true});
+addEventListener('vb-settings-change',()=>{nickname=VBSettings.values.nickname;send({k:'hello',name:nickname,status:'大廳中'});});
+// 2026-12-24 使用者：「只擋新的 也不提醒」：以前取的長名字、有符號的名字照用、不跳建議改名（名條上的字會壓窄塞進去）
 let tutorialWelcomeHandled=false;
 function offerTutorial(){
  if(tutorialWelcomeHandled)return;
