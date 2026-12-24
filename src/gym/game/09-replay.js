@@ -1169,7 +1169,7 @@ const vbClickOK = () => !roomSpectator() && (VM.on || !!VB.npc || !!vbCourt());
 renderer.domElement.addEventListener('contextmenu', (e) => { if (walk.on) e.preventDefault(); });
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (RP.hl && e.button === 0) { e.preventDefault(); hlSkip(false); return; }   // 得分精華：點一下跳過
-  if (EMO.menu) { e.preventDefault(); emoMenuClose(true); return; }   // 互動選單：點一下確定
+  if (EMO.menu) { e.preventDefault(); emoMenuClose(e.button !== 2); return; }   // 互動選單：左鍵確定、右鍵取消
   if (SETM.m) { e.preventDefault(); setMenuClose(true); return; }   // 舉球轉盤：點一下＝選亮著的（沒亮＝預設）
   if (walk.on && !window.__rkOn && (e.button === 0 || e.button === 2) && locked() && vbClickOK() && !walk.paused && !walk.sit) { e.preventDefault(); vbPrimaryDown(e.button === 2); return; }
   if (!walk.on || e.button !== 0 || window.__rkOn) return;

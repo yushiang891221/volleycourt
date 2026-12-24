@@ -1006,6 +1006,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "固定 S／OH／OP／MB，發球後跑到專職位置；接發球時判越位。":"Fixed S / OH / OP / MB. Switch after the serve. Overlap faults apply.",
 "依當輪號位分工，3 號位負責舉球；接第一球時由隊友補舉。":"Roles follow the zone. Zone 3 sets; a teammate sets if zone 3 passes first.",
 "發球時維持正確的前後左右相對位置，發球後依分工行動。":"Keep the correct order at the serve, then move to your role.",
+"右鍵":"Right click",
 "取消準備":"Not ready",
 "選位中…":"Picking positions…",
 "開始後":"After start",

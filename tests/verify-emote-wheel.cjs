@@ -14,20 +14,27 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   console.log('PASS 輪盤存 8 格、空格留著');
 
   const src = read('src/gym/game/07-net.js'), i = src.indexOf('function emoMenuOpen()'), j = src.indexOf('function emoDo(', i); assert(i > 0 && j > i);
-  const el = (tag) => ({ tag, dataset: {}, style: {}, kids: [], hidden: true, on: false, setAttribute() {}, addEventListener() {}, append(b) { this.kids.push(b); b.up = this; }, remove() { this.up.kids = this.up.kids.filter((x) => x !== this); }, querySelectorAll(q) { return q === 'button' ? [...this.kids] : this.kids.filter((b) => b.dataset.emo); }, classList: { toggle() {} } });
-  const menu = el('div'), cur = el('i'), timers = [], hear = {}, did = [];
+  const el = (tag) => ({ tag, dataset: {}, style: {}, kids: [], hidden: true, on: false, setAttribute() {}, addEventListener() {}, append(b) { this.kids.push(b); b.up = this; }, remove() { this.up.kids = this.up.kids.filter((x) => x !== this); }, querySelectorAll(q) { return q === 'button' ? [...this.kids] : this.kids.filter((b) => b.dataset.emo); }, classList: { toggle(k, v) { this[k] = v; } } });
+  const menu = el('div'), timers = [], hear = {}, did = [];
   let wheel = ['taunt', null, 'thumb', 'clap', 'bonk', 'hi5'];
-  const c = { EMO: { menu: null }, walk: {}, window: {}, Math, Object, performance: { now: () => c.now }, now: 1000, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), $: (id) => (id === 'emo-menu' ? menu : cur), document: { createElement: el, addEventListener() {} }, addEventListener: (t, f) => { hear[t] = f; },
-    setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (n) => { if (n && timers[n - 1]) timers[n - 1].off = true; }, myWheel: () => wheel, wheelPages: P.wheelPages, wheelInfo: P.wheelInfo, emoDo: (k) => did.push(k) };
-  vm.createContext(c); vm.runInContext(src.slice(i, j), c); const run = (s) => vm.runInContext(s, c), shown = () => menu.kids.map((b) => b.dataset.emo || b.textContent);
+  const c = { EMO: { menu: null }, walk: {}, window: {}, Math, Object, performance: { now: () => c.now }, now: 1000, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), $: () => menu, document: { createElement: el, addEventListener() {} }, addEventListener: (t, f) => { hear[t] = f; },
+    setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: (n) => { if (n && timers[n - 1]) timers[n - 1].off = true; }, myWheel: () => wheel, wheelPages: P.wheelPages, wheelInfo: P.wheelInfo, emoDo: (k) => did.push(k), emoIcon: (k) => `<svg>${k}</svg>`, drawSpray: (id) => (drawn.push(id), el('canvas')), emoKeyBlocked: () => blocked, vmMe: () => 'me' };
+  let blocked = false; const drawn = [];
+  vm.createContext(c); vm.runInContext(src.slice(i, j), c); const run = (s) => vm.runInContext(s, c), shown = () => menu.kids.map((b) => b.dataset.emo || b.dataset.page);
   run('emoMenuOpen()'); assert.deepEqual(shown(), ['taunt', 'thumb', 'clap', '1/2'], '第一頁：空格不畫、中間寫頁數');
+  assert.equal(menu.dataset.empty, '1', '空的那格變暗'); assert(/<svg/.test(menu.kids.at(-1).innerHTML) && menu.kids.at(-1).innerHTML.includes('1/2'), '中間是滾輪圖示和頁數');
   run('emoMenuUp()'); assert.equal(menu.hidden, false, '沒指到就放開：留著'); assert.equal(run('EMO.menu.stay'), true); assert.equal(timers.at(-1).ms, 4000);
   run('emoMenuOpen()'); assert.deepEqual(shown(), ['bonk', 'hi5', '2/2'], '再按 T＝第二頁'); assert(timers.at(-1).off, '換頁後不會馬上被收掉');
   run('emoMenuMove(60, 0); emoMenuUp()'); assert.deepEqual(did, ['hi5'], '指到第二頁右邊、放開就做'); assert.equal(menu.hidden, true);
   run('emoMenuOpen(); emoMenuMove(60, 0); emoMenuUp()'); assert.equal(did.length, 1, '指到空格不會亂做'); timers.at(-1).f(); assert.equal(run('EMO.menu'), null, '放著 4 秒自己收起來');
   const roll = () => hear.wheel({ deltaY: 1, preventDefault() {}, stopPropagation() {} });
-  run('emoMenuOpen()'); roll(); assert.equal(shown().at(-1), '2/2'); c.now += 50; roll(); assert.equal(shown().at(-1), '2/2', '滾太快只算一次'); c.now += 300; roll(); assert.equal(shown().at(-1), '1/2', '滾輪換頁'); run('emoMenuClose(false)');
+  run('emoMenuOpen()'); roll(); assert.equal(shown().at(-1), '2/2'); c.now += 50; roll(); assert.equal(shown().at(-1), '2/2', '滾太快只算一次'); c.now += 300; roll(); assert.equal(shown().at(-1), '1/2', '滾輪換頁');
+  run('emoMenuUp()'); c.now += 300; roll(); assert.equal(run('EMO.menu.stay'), true, 'T 放開後滾輪換頁：照樣 4 秒自己收'); assert(!timers.at(-1).off && timers.at(-1).ms === 4000); timers.at(-1).f(); assert.equal(run('EMO.menu'), null);
+  run('emoMenuOpen(); emoMenuMove(-500, 0)'); assert.equal(menu.dataset.pick, 0, '指到左邊那格亮'); run('emoMenuMove(90, 0)'); assert.equal(run('EMO.menu.pick'), null, '右邊是空格不亮'); assert.equal(menu.dataset.pick, '');
+  blocked = true; run('emoMenuOff()'); assert.equal(menu.classList.off, true, '球拋出去後整圈變灰'); blocked = false; run('emoMenuOff()'); assert.equal(menu.classList.off, false); run('emoMenuClose(false)');
   wheel = ['taunt', 'thumb', 'clap', 'hi5']; run('emoMenuOpen()'); assert.deepEqual(shown(), wheel, '只有一頁：不寫頁數'); run('emoMenuUp()'); assert.equal(run('EMO.menu'), null, '只有一頁：放開就關');
   wheel = [null, null, null, null, 'bonk']; run('emoMenuOpen()'); assert.deepEqual(shown(), ['bonk', '2/2'], '第一頁全空就先開第二頁');
+  run('emoMenuClose(false)'); wheel = ['space', 'clap']; run('emoMenuOpen()'); assert.deepEqual(drawn, ['ace'], '噴漆放圖案'); assert.equal(menu.dataset.pages, 1); assert.deepEqual(shown(), ['space', 'clap'], '只有一頁不提示滾輪'); run('emoMenuClose(false); emoMenuOpen(); emoMenuClose(false)'); assert.deepEqual(drawn, ['ace'], '圖案只畫一次');
+  assert(read('src/gym/game/09-replay.js').includes('emoMenuClose(e.button !== 2)'), '右鍵取消');
   console.log('PASS 遊戲輪盤：T 換頁、滾輪換頁、放開就做、一頁時照舊');
 })().catch((e) => { console.error(e); process.exit(1); });

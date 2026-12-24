@@ -1760,26 +1760,33 @@ function emoMenuOpen() {
 function emoMenuFill() {
   const m = EMO.menu, menu = $('emo-menu'); clearTimeout(EMO.menuT); menu.querySelectorAll('button').forEach((b) => b.remove());
   Object.assign(m, { dx: 0, dy: 0, pick: null, stay: false, w: m.all.slice(m.page * 4, m.page * 4 + 4) });
-  m.w.forEach((k, i) => { if (!k) return; const b = document.createElement('button'); b.type = 'button'; b.dataset.emo = k; b.dataset.slot = i; b.textContent = `${wheelInfo(k).icon} ${wheelInfo(k).name}`; menu.append(b); });
-  if (m.pages > 1) { const b = document.createElement('button'); b.type = 'button'; b.className = 'emo-pg'; b.dataset.page = ''; b.setAttribute('aria-label', '換頁'); b.textContent = `${m.page + 1}/2`; menu.append(b); }
-  emoMenuDraw();
+  m.w.forEach((k, i) => { if (!k) return; const b = document.createElement('button'), c = document.createElement('span'), t = document.createElement('b'), w = wheelInfo(k); b.type = 'button'; b.dataset.emo = k; b.dataset.slot = i; b.setAttribute('aria-label', w.name);
+    c.className = w.spray ? 'ew-c spr' : 'ew-c'; if (w.spray) c.append(emoSprayPic(w.spray)); else c.innerHTML = emoIcon(k); t.textContent = w.name; c.append(t); b.append(c); menu.append(b); });
+  menu.dataset.empty = [0, 1, 2, 3].filter((i) => !m.w[i]).join(' '); menu.dataset.pages = m.pages;
+  if (m.pages > 1) { const b = document.createElement('button'); b.type = 'button'; b.className = 'emo-pg'; b.dataset.page = `${m.page + 1}/2`; b.setAttribute('aria-label', '換頁'); b.innerHTML = EMO_MOUSE + `<span>${m.page + 1}/2</span>`; menu.append(b); }
+  emoMenuOff(); emoMenuDraw();
 }
+// 滾輪圖示（中間換頁提示）；噴漆縮圖畫一次就留著
+const EMO_MOUSE = '<svg viewBox="0 0 24 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5 12 2l4 3.5"/><rect x="5" y="9" width="14" height="22" rx="7"/><path d="M12 14v5" stroke-width="3"/><path d="M8 34.5 12 38l4-3.5"/></svg>';
+const emoPics = new Map();
+function emoSprayPic(id) { let c = emoPics.get(id); if (!c) emoPics.set(id, c = drawSpray(id, 160)); return c; }
+function emoMenuOff() { if (EMO.menu) $('emo-menu').classList.toggle('off', emoKeyBlocked(vmMe())); }   /* 球拋出去後不能用：整圈變灰 */
 function emoMenuPage() { const m = EMO.menu; if (!m || m.pages < 2) return false; m.page = 1 - m.page; emoMenuFill(); return true; }
 function emoMenuUp() { const m = EMO.menu; if (!m) return; if (m.pick || m.pages < 2) { emoMenuClose(true); return; } m.stay = true; clearTimeout(EMO.menuT); EMO.menuT = setTimeout(() => emoMenuClose(false), 4000); }   /* 放開 T */
 function emoMenuMove(dx, dy = 0) {
-  const m = EMO.menu; if (!m) return; m.dx = clamp(m.dx + dx, -90, 90); m.dy = clamp(m.dy + dy, -70, 70);
+  const m = EMO.menu; if (!m) return; m.dx += dx; m.dy += dy; const far = Math.hypot(m.dx, m.dy) / 56; if (far > 1) { m.dx /= far; m.dy /= far; }   /* 停在圓裡：往反方向撥一下就換到對面那格 */
   const ax = Math.abs(m.dx), ay = Math.abs(m.dy), slot = Math.max(ax, ay) < 25 ? -1 : ax >= ay ? (m.dx < 0 ? 0 : 1) : (m.dy < 0 ? 2 : 3);
   m.pick = slot >= 0 ? m.w[slot] || null : null; emoMenuDraw();
 }
-function emoMenuDraw() { const m = EMO.menu; if (!m) return; const c = $('emo-cur'); c.style.transform = `translate(${m.dx}px, ${m.dy}px)`; c.style.opacity = m.pages > 1 && Math.hypot(m.dx, m.dy) < 14 ? 0 : 1; for (const el of $('emo-menu').querySelectorAll('[data-emo]')) el.classList.toggle('on', el.dataset.emo === m.pick); }
+function emoMenuDraw() { const m = EMO.menu; if (!m) return; $('emo-menu').dataset.pick = m.pick ? m.w.indexOf(m.pick) : ''; for (const el of $('emo-menu').querySelectorAll('[data-emo]')) el.classList.toggle('on', el.dataset.emo === m.pick); }
 function emoMenuClose(ok) { const m = EMO.menu; if (!m) return; clearTimeout(EMO.menuT); EMO.menu = null; $('emo-menu').hidden = true; if (ok && m.pick) emoDo(m.pick); }
 {
   let rolled = 0;
-  addEventListener('wheel', (e) => { if (!EMO.menu || EMO.menu.pages < 2 || !e.deltaY) return; e.preventDefault(); e.stopPropagation(); if (performance.now() - rolled < 180) return; rolled = performance.now(); emoMenuPage(); }, { passive: false, capture: true });
+  addEventListener('wheel', (e) => { if (!EMO.menu || EMO.menu.pages < 2 || !e.deltaY) return; e.preventDefault(); e.stopPropagation(); if (performance.now() - rolled < 180) return; rolled = performance.now(); const stay = EMO.menu.stay; emoMenuPage(); if (stay) emoMenuUp();   /* T 已經放開：換頁後照樣 4 秒自己收 */ }, { passive: false, capture: true });
   addEventListener('keydown', (e) => { if (EMO.menu?.stay && [' ', 'b', 'v', 'f', 'sf', 'oh'].includes(VBSettings.key(e))) emoMenuClose(false); }, true);   // 輪盤留著時按了打球的鍵：先收起來
   addEventListener('blur', () => emoMenuClose(false)); document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) emoMenuClose(false); });
   // 沒鎖定滑鼠時直接點（手機在 17-touch.js 接）
-  $('emo-menu').addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); if (!b || !EMO.menu) return; e.preventDefault(); e.stopPropagation(); if (b.dataset.emo) { EMO.menu.pick = b.dataset.emo; emoMenuClose(true); } else emoMenuPage(); });
+  $('emo-menu').addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); if (!b || !EMO.menu) return; e.preventDefault(); e.stopPropagation(); if (e.button === 2) emoMenuClose(false); else if (b.dataset.emo) { EMO.menu.pick = b.dataset.emo; emoMenuClose(true); } else emoMenuPage(); });
 }
 function emoDo(k) {
   if (!myWheel().includes(k)) return;
