@@ -8,11 +8,11 @@
 <script>/* 本機調整手機按鍵用（tools/touch-tune.html）：只有 localhost＋?touchsim 才假裝是觸控手機 */if(/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)&&/[?&]touchsim/.test(location.search)){const mm=matchMedia.bind(window),no=()=>{};window.matchMedia=q=>/pointer:[ ]*coarse/.test(q)?{matches:true,media:q,onchange:null,addEventListener:no,removeEventListener:no,addListener:no,removeListener:no}:mm(q);}</script>
 <link rel="stylesheet" href="css/settings.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
-<script src="js/room-chat.js?v=1210"></script>
+<script src="js/room-chat.js?v=1225"></script>
 <script type="importmap" id="app-importmap">{"imports":{"three":"/js/vendor/three-0.160.0/build/three.module.js","three/addons/":"/js/vendor/three-0.160.0/examples/jsm/"}}</script><!-- 一定要在所有 module 前面：Safari 18.3 以前，importmap 前已經有模組在載就整張都不認 →「three 找不到」、進不了球館（12-11 髒話過濾插在前面，舊 iPhone／iPad 全進不來） -->
 <script type="module" src="js/profanity.js"></script><!-- 12-11 髒話過濾（window.VBProfanity：聊天打星號、暱稱擋下） -->
 <script src="js/match-sync.js"></script>
-<link rel="stylesheet" href="css/room-chat.css?v=1224">
+<link rel="stylesheet" href="css/room-chat.css?v=1225">
 <script src="js/settings.js"></script>
 <script src="js/room-settings.js"></script>
 <script src="js/court-formations.js"></script>

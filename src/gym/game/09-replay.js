@@ -28,12 +28,14 @@ function recTick(now) {
   REC.frames.push(recFrame(t, recId));
 }
 // 記一格畫面（球＋所有人）：手動錄影和得分精華共用；idOf 把球物件換成編號（兩邊各用各的編號表）
+// 第 8～10 欄：畫面上這顆球現在的光尾（碰球後幾秒、打得好不好、是不是扣球）→ 回放畫的跟比賽中看到的一樣；沒有光尾就不記
+function recTrail(b) { for (let i = TRAIL.list.length - 1; i >= 0; i--) { const T = TRAIL.list[i]; if (T.b === b) return T.live ? [+Math.max(0, (performance.now() - T.t0) / 1000).toFixed(3), +(T.q ?? 1).toFixed(3), T.kind === 'spike' ? 1 : 0] : []; } return []; }
 function recFrame(t, idOf) {
   const recId = idOf;
   const bl = [];
   // 第 5 欄：1＝在手上（拿著、拋球中），這段不算擊球
   // 第 7 欄：畫面上的轉速（每秒幾弧度，0＝不轉），重播照這個轉（扣球、跳發轉得快；飄球不轉）
-  for (const b of balls) bl.push([recId(b.m), +b.m.position.x.toFixed(3), +b.m.position.y.toFixed(3), +b.m.position.z.toFixed(3), 0, 0, +ballSpinRate(b).toFixed(1)]);
+  for (const b of balls) bl.push([recId(b.m), +b.m.position.x.toFixed(3), +b.m.position.y.toFixed(3), +b.m.position.z.toFixed(3), 0, 0, +ballSpinRate(b).toFixed(1), ...recTrail(b)]);
   if (walk.hold) { const v = new THREE.Vector3(); walk.hold.getWorldPosition(v); bl.push([recId(walk.hold), +v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3), 1]); }
   for (const s0 of [walk.spike, walk.serve, walk.jserve])   /* 2026-12-02：跳發的拋球也要錄（以前 ACE 重播沒有拋球） */ if (s0 && s0.ball && !s0.hit) bl.push([recId(s0.ball), +s0.ball.position.x.toFixed(3), +s0.ball.position.y.toFixed(3), +s0.ball.position.z.toFixed(3), 1, 0, s0.spin && s0.t > JS_REL ? TOSS_SPIN : 0]);
   if (VM.on && VM.ai) for (const a of VM.ai.values()) if (a._toss && a._toss.visible) bl.push([recId(a._toss), +a._toss.position.x.toFixed(3), +a._toss.position.y.toFixed(3), +a._toss.position.z.toFixed(3), 1, 0, a._tossSp ? TOSS_SPIN : 0]);   /* 12-10 電腦拋球發球的球（13-match-6v6.js vmTossBall）也錄進重播 */
@@ -54,7 +56,7 @@ function recFrame(t, idOf) {
 // ---- 分析：每顆球的時間序列 → 落地點、擊球點與球速、最高點、過網次數
 function recAnalyze(frames, events) {
   const tracks = new Map();
-  for (const f of frames) for (const [id, x, y, z, held] of f.b) { if (!tracks.has(id)) tracks.set(id, []); const T = tracks.get(id), a = T[T.length - 1], dt = a ? f.t - a.t : 0; T.push({ t: f.t, x, y, z, held: !!held, cut: !!a && (dt > 0.3 || Math.hypot(x - a.x, y - a.y, z - a.z) > 50 * Math.max(dt, 1 / 60)) }); }   /* 12-18 使用者「回放會有球亂飛、軌跡線亂掉」：球消失一陣子或瞬間換位置（下一球發球、收球）時，前一點到這一點不是真的飛過去 → cut：不畫曲線、不連光帶 */
+  for (const f of frames) for (const row of f.b) { const [id, x, y, z, held] = row; if (!tracks.has(id)) tracks.set(id, []); const T = tracks.get(id), a = T[T.length - 1], dt = a ? f.t - a.t : 0; T.push({ t: f.t, x, y, z, r: row, held: !!held, cut: !!a && (dt > 0.3 || Math.hypot(x - a.x, y - a.y, z - a.z) > 50 * Math.max(dt, 1 / 60)) }); }   /* 12-18 使用者「回放會有球亂飛、軌跡線亂掉」：球消失一陣子或瞬間換位置（下一球發球、收球）時，前一點到這一點不是真的飛過去 → cut：不畫曲線、不連光帶 */
   const bounces = [], hits = [], apex = [];
   let top = 0, fast = 0, crossings = 0;
   const courts = state.items.filter((c) => CAT[c.type].court === 'vb' && c.mode !== 'lines' && !c.use), rkcs = rkCourts();
@@ -89,6 +91,66 @@ function recAnalyze(frames, events) {
   }
   return { tracks, bounces, hits, apex, top, fast, crossings, dur: frames.length ? frames[frames.length - 1].t : 0 };
 }
+// ---- 落地照物理彈（12-25 使用者「球落地常常還是不照物理的彈地」）
+//   一秒只錄 30 格，碰到地板那一瞬間幾乎都沒錄到，平滑曲線又把轉折磨圓 → 球在離地幾公分的地方就轉彎；
+//   連線時裁判還在等救球，畫面上的球先低低地彈（07-net.js 高度只畫 35%），錄下來的就是那個樣子。
+//   做法：照落地前的速度算出真正碰地的時間和位置，在那裡補一個點（不圓角）；之後的高度照 engine/ball.js 的彈法算（反彈 62%、越彈越低、最後貼地滾），左右前後照錄到的走。
+//   沙灘、雪地、水田本來就不彈：只補碰地那一點，之後照錄到的停在那裡。落地後又被人打起來：從那一下之前接回錄到的球路
+const RP_REST = 0.62;
+function rpLand(A) {
+  const g = 9.8 * VB.ts * VB.ts, still = 0.5 * VB.ts, R = BALL_R, sand = !!BALL_OPEN.sand, B = [];
+  for (const [id, T] of A.tracks) {
+    T.lands = []; T.st = [];
+    for (let i = 0; i < T.length; i++) {   // 這顆球被碰了幾次、每一次的光尾從什麼時候畫到什麼時候
+      const p = T[i], r = p.r; if (!r || r[7] === undefined) continue;
+      const t0 = p.t - r[7], s = T.st[T.st.length - 1];
+      if (s && !p.cut && Math.abs(s.h - t0) < 0.03) s.t1 = p.t; else T.st.push({ h: t0, t0: p.cut || !i ? Math.max(t0, p.t) : t0, t1: p.t, q: r[8], k: r[9] });
+    }
+    if (T.st.length) A.st = true;
+    if (T[0].r && T[0].r[5]) continue;   // 羽球、匹克球：彈法不一樣，照錄到的
+    let up = false;
+    for (let i = 1; i < T.length; i++) {
+      const a = T[i - 1], b = T[i], c = T[i + 1];
+      if (b.cut || b.held || a.held) { up = !b.held && b.y > 0.5; continue; }
+      if (b.y > 0.5) up = true;
+      if (!up || !c || c.cut || c.held) continue;
+      const dt = b.t - a.t, dt2 = c.t - b.t; if (!(dt > 0 && dt2 > 0)) continue;
+      let n = i - 1; while (n > 0 && b.t - T[n - 1].t < 0.105 && !T[n].cut && !T[n].fl && !T[n - 1].held && !T.st.some((s) => s.h > T[n - 1].t && s.h < b.t)) n--;   // 落地速度用前 0.1 秒一起算：每格的間隔會抖，只看兩格差個幾 % 就彈太高或太低
+      const D = b.t - T[n].t, vy = (b.y - T[n].y) / D - (g * D) / 2; if (vy > -0.5) continue;
+      const w = Math.max(0, (vy + Math.sqrt(vy * vy + 2 * g * Math.max(0, b.y - R))) / g); if (w > dt2 + 0.004) continue;   // 下一格之前還碰不到地
+      const tl = b.t + Math.min(w, dt2), v = g * w - vy;
+      if (c.y > R + RP_REST * v * (c.t - tl) + 0.15 || T.st.some((s) => s.h > b.t - 0.02 && s.h < c.t + 0.005)) continue;   // 還沒碰地就被救起來了
+      const x = sand ? c.x : b.x + ((b.x - a.x) / dt) * w, z = sand ? c.z : b.z + ((b.z - a.z) / dt) * w, y = sand ? Math.min(R, c.y) : R;
+      let k = i + 1;
+      if (tl - b.t < 0.002) { b.fl = true; b.y = y; k = i; } else if (c.t - tl < 0.002) { c.fl = true; c.y = y; } else T.splice(k, 0, { t: tl, x, y, z, fl: true, held: false, cut: false });
+      for (const s of T.st) if (s.t0 < tl && s.t1 > tl - 0.12 && s.t1 < tl + 0.12) { s.t1 = tl; s.fl = true; }   // 光尾到碰地為止
+      B.push({ t: tl, x, z, id, vy: v }); up = false;
+      if (sand) { i = k; continue; }
+      const L = { t0: tl, t1: 0, back: false, arcs: [] }; let e = k, u = v * RP_REST;
+      for (let t = tl; L.arcs.length < 40;) { if (u < still) { L.arcs.push({ t, v: 0 }); break; } L.arcs.push({ t, v: u }); t += (2 * u) / g; u *= RP_REST; }
+      const hit = T.st.find((s) => s.h > tl + 0.03);
+      while (e + 1 < T.length) { const n = T[e + 1]; if (n.cut || n.held || (hit && n.t >= hit.h) || n.y > rpArc(L, n.t, g) + 0.5) { L.back = !n.cut && !n.held; break; } e++; }
+      L.t1 = T[e].t; T.lands.push(L); T.g = g; if (!L.back) for (let n = k; n <= e; n++) if (T[n].t >= tl) T[n].y = rpArc(L, T[n].t, g);
+      for (const q of L.arcs) if (q.t > tl && q.t < L.t1 && q.v > 0.8) { const j = rpTrackIdx(T, q.t), p = rpCurve(T, j, (q.t - T[j].t) / (T[j + 1].t - T[j].t), new THREE.Vector3()); B.push({ t: q.t, x: p.x, z: p.z, id, vy: q.v }); }
+      i = Math.max(i, e - 1);
+    }
+  }
+  const near = (b) => (A.tracks.get(b.id).lands || []).some((L) => b.t > L.t0 - 0.1 && b.t < L.t1 + 0.05) || B.some((q) => q.id === b.id && Math.abs(q.t - b.t) < 0.1);
+  A.bounces = A.bounces.filter((b) => !near(b)).concat(B).sort((p, q) => p.t - q.t);
+  return A;
+}
+function rpArc(L, t, g) { let q = L.arcs[0]; for (const n of L.arcs) { if (n.t > t) break; q = n; } const s = t - q.t; return BALL_R + (q.v ? Math.max(0, q.v * s - (g / 2) * s * s) : 0); }
+// 回放中把現場的東西藏好：每一格都做，播到一半才進房間的人、換上來的電腦、新噴的漆也不會跑進畫面和影片（12-25 使用者「有陌生人進來 但他剛沒打 他也會被錄進回放」）
+//   名牌、聊天泡泡、角落的聊天字：整層藏起來（css/room-chat.css 的 body.rp-on），播完照樣看得到
+function rpHideLive() {
+  for (const p2 of NET.peers.values()) { p2.av.g.visible = false; if (p2.ball) p2.ball.visible = false; }
+  rpLive(false);
+  for (const b of chatBubbles.values()) if (b.timer) { clearTimeout(b.timer); b.timer = null; }   // 泡泡先不要到期：播完再給人看幾秒（rpCover）
+  if (typeof SPRAY !== 'undefined') { if (!RP.spr) RP.spr = new Set(SPRAY.list.values()); for (const s of SPRAY.list.values()) if (!RP.spr.has(s)) s.m.visible = false; }
+}
+function rpCover(on) { document.body.classList.toggle('rp-on', on); if (on) return; RP.spr = null;
+  for (const [id, b] of chatBubbles) if (!b.timer) b.timer = setTimeout(() => { scene.remove(b.label); b.label.element.remove(); chatBubbles.delete(id); }, 3000);
+  if (typeof SPRAY !== 'undefined') for (const s of SPRAY.list.values()) s.m.visible = true; }
 // ---- 回放
 const RP = { on: false, t: 0, playing: true, speed: 1, view: 'cam', A: null, g: null, actors: new Map(), ballsM: new Map(), trails: new Map(), marks: [], hud: null, hudT: 0, recorder: null, chunks: [] };
 const KMH = (v) => Math.round(v * 3.6);
@@ -106,13 +168,12 @@ const rpCamKeep = () => { RP.cam0 = { p: camera.position.clone(), q: camera.quat
 function openReplay() {
   if (REC.on) recToggle();
   if (REC.frames.length < 10) { toast('還沒有錄影：先按「● 錄影」，打完球再按停止'); return; }
-  const A = recAnalyze(REC.frames, REC.events);
+  const A = rpLand(recAnalyze(REC.frames, REC.events));
   rpCamKeep(); RP.on = true; RP.A = A; RP.F = REC.frames; RP.hl = null; RP.t = 0; RP.sndT = null; RP.playing = true; RP.speed = 1; RP.view = REC.cam ? 'cam' : 'top';
   { let sx = 0, sz = 0, n = 0; for (const T of A.tracks.values()) for (const q of T) { sx += q.x; sz += q.z; n++; } const mx = n ? sx / n : 0, mz = n ? sz / n : 0; RP.topC = state.items.filter((i) => CAT[i.type].court).sort((a, b) => Math.hypot(a.x - mx, a.z - mz) - Math.hypot(b.x - mx, b.z - mz))[0] || null; }
-  RP.g = new THREE.Group(); scene.add(RP.g); RP.actors.clear(); RP.ballsM.clear(); RP.trails.clear(); RP.marks = [];
+  RP.g = new THREE.Group(); scene.add(RP.g); RP.actors.clear(); RP.ballsM.clear(); RP.trails.clear(); RP.camP = null; RP.marks = [];
   // 現場的東西先藏起來，換成回放的人形與球
-  ballsGroup.visible = false; hands.visible = false; for (const p2 of NET.peers.values()) { p2.av.g.visible = false; if (p2.ball) p2.ball.visible = false; }
-  rpLive(false);
+  ballsGroup.visible = false; hands.visible = false; rpCover(true); rpHideLive();
   walk.paused = true; walk.keys.clear(); unlockMouse(); closeCamView(true);
   // 落地點、擊球點、最高點標記（時間到了才出現）
   for (const b of A.bounces) { const ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.24, 32), new THREE.MeshBasicMaterial({ color: '#FF4D4F', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, ...FLOOR_PO })); ring.rotation.x = -Math.PI / 2; ring.position.set(b.x, 0.03, b.z); ring.visible = false; RP.g.add(ring); RP.marks.push({ t: b.t, o: ring, life: 4 }); }
@@ -182,7 +243,7 @@ function closeReplay() {
   if (RP.hl && !RP.hl.rec) for (const [id, av] of RP.actors) if (av.rpSig) rpPoolPut(rpPid(id), av);
   RP.on = false; scene.remove(RP.g); rpDispose(RP.g); RP.g = null; if (RP.hud) { camera.remove(RP.hud); rpDispose(RP.hud); RP.hud = null; }
   ballsGroup.visible = true; for (const p2 of NET.peers.values()) p2.av.g.visible = true; hands.visible = !!walk.hold;
-  rpLive(true);
+  rpLive(true); rpCover(false);
   if (RP.cam0) { camera.position.copy(RP.cam0.p); camera.quaternion.copy(RP.cam0.q); RP.cam0 = null; }
   walk.paused = walkPauseWant(); $('rp').hidden = true; camera.fov = walkFov();   /* 12-17 不直接放開：設定可能還開著（05-walk.js walkPauseWant） */ camera.updateProjectionMatrix();
   if (ceilingGroup) ceilingGroup.visible = true; if (typeof applyOverhead === 'function') applyOverhead();
@@ -215,6 +276,7 @@ function rpSounds(A) {
 //   → 用時間參數的三次曲線（Hermite）接起來：切線＝前後兩點的速度；碰地板、碰手這種急轉彎（前後方向差超過 60°）不圓角，保留轉折
 const _rpA = new THREE.Vector3(), _rpB = new THREE.Vector3(), _rpM1 = new THREE.Vector3(), _rpM2 = new THREE.Vector3();
 function rpTan(T, i, out) {   // 第 i 點的速度（公尺／秒）
+  if (T[i].fl) return null;   /* 碰地板那一點：前後各走各的，不圓角（以前斜斜的扣球轉彎不到 60 度，被磨圓） */
   const a = T[i - 1], c = T[i + 1], b = T[i];
   const vIn = a && !a.held && !b.cut && b.t > a.t ? _rpA.set((b.x - a.x) / (b.t - a.t), (b.y - a.y) / (b.t - a.t), (b.z - a.z) / (b.t - a.t)) : null;
   const vOut = c && !c.held && !c.cut && c.t > b.t ? _rpB.set((c.x - b.x) / (c.t - b.t), (c.y - b.y) / (c.t - b.t), (c.z - b.z) / (c.t - b.t)) : null;
@@ -228,17 +290,59 @@ function rpCurve(T, i, u, out) {   // T[i] → T[i+1] 這段的 u（0～1）位�
   const m1 = rpTan(T, i, _rpM1) || _rpM1.set(lx, ly, lz);
   const m2 = rpTan(T, i + 1, _rpM2) || _rpM2.set(lx, ly, lz);
   const u2 = u * u, u3 = u2 * u, h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
-  return out.set(h00 * a.x + h10 * h * m1.x + h01 * b.x + h11 * h * m2.x, Math.max(BALL_OPEN.sand ? 0.03 : BALL_R /* 沙灘：球陷在沙裡 */, h00 * a.y + h10 * h * m1.y + h01 * b.y + h11 * h * m2.y), h00 * a.z + h10 * h * m1.z + h01 * b.z + h11 * h * m2.z);
+  out.set(h00 * a.x + h10 * h * m1.x + h01 * b.x + h11 * h * m2.x, Math.max(BALL_OPEN.sand ? 0.03 : BALL_R /* 沙灘：球陷在沙裡 */, h00 * a.y + h10 * h * m1.y + h01 * b.y + h11 * h * m2.y), h00 * a.z + h10 * h * m1.z + h01 * b.z + h11 * h * m2.z);
+  if (T.lands) { const t = a.t + u * h, L = T.lands.find((q) => t >= q.t0 && t <= q.t1); if (L) { const y = rpArc(L, t, T.g), k = L.back ? clamp((t - L.t1 + 0.15) / 0.15, 0, 1) : 0; out.y = y + (out.y - y) * k * k * (3 - 2 * k); } }   /* 落地後的高度：照物理彈（rpLand） */
+  return out;
 }
 function rpTrackIdx(T, t) { let lo = 0, hi = T.length - 1; if (hi < 1 || t < T[0].t) return -1; if (t >= T[hi].t) return hi; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (T[md].t <= t) lo = md; else hi = md; } return lo; }
 const RP_TRAIL_CAP = 900;
+// 光尾：跟比賽中同一套畫法。從最近一次碰球開始，顏色、樣式（扣球筆刷、其他網點）照錄下來的那一下；球落地就停在那裡淡掉
+//   12-25 使用者截圖「球上面有一片」：以前沒記是哪一種打法，扣球也畫成網點，而且圖案大小只在第一球算一次、之後一直沿用 → 每一次碰球、每次換鏡頭重算
+function rpTrail(A, id, m, cutTo) {
+  const T = A.tracks.get(id) || [], st = T.st && T.st.length ? T.st.filter((s) => s.t0 <= RP.t).pop() : null;
+  let from, to = RP.t, q = 1, spike = false, fade = 1, key;
+  if (A.st) { if (st) { from = st.t0; const end = st.fl ? st.t1 : st.t1 + 0.035; to = Math.min(RP.t, end); q = st.q; spike = !!st.k; fade = clamp(1 - Math.max(0, RP.t - end) * 2.2, 0, 1); key = st.t0; } else { from = RP.t; fade = 0; } }
+  else {   // 沒記到光尾的舊錄影：從球路猜最近一次碰球
+    const hit = A.hits.filter((h0) => h0.t <= RP.t && h0.t > RP.t - 2 && T.some((p0) => Math.abs(p0.t - h0.t) < 0.05 && Math.hypot(p0.x - h0.x, p0.y - h0.y, p0.z - h0.z) < 0.6)).pop();
+    from = hit ? hit.t : -1; spike = !!hit && hit.kind === 'spike'; key = from;
+  }
+  from = Math.max(from, RP.t - 2);
+  let tr = RP.trails.get(id);
+  if (tr && !!tr.glow.userData.ink !== inkOn()) { for (const mm of [tr.glow, tr.core, tr.halo]) { RP.g.remove(mm); if (mm !== tr.halo) mm.geometry.dispose(); mm.material.dispose(); } tr = null; }   /* 重播中換了設定 */
+  if (!tr) { const col = new THREE.Color(); tr = { glow: inkOn() ? inkMesh(RP_TRAIL_CAP) : vbTrailMesh(false, RP_TRAIL_CAP), core: vbTrailMesh(true, RP_TRAIL_CAP), halo: vbHaloSprite(col), T: { pts: [], col, fade: 1 } }; RP.g.add(tr.glow, tr.core, tr.halo); RP.trails.set(id, tr); }
+  const ink = tr.glow.userData.ink;
+  if (tr.key !== key || cutTo) { tr.key = key; tr.T.inkK = tr.T.inkN = undefined; }
+  if (ink && T.length && T[0].cd === undefined) { T[0].cd = 0; for (let i = 1; i < T.length; i++) T[i].cd = T[i - 1].cd + Math.hypot(T[i].x - T[i - 1].x, T[i].y - T[i - 1].y, T[i].z - T[i - 1].z); }   /* 沿路公尺：新樣式的圖案要黏在空中 */
+  // 沿著曲線每 6 cm 左右一點（一段最多切 16 份），點數超過上限就整體放寬間距
+  const out = [], i0 = Math.max(0, rpTrackIdx(T, from)), i1 = fade > 0 ? rpTrackIdx(T, to) : -1, len = (i) => clamp(Math.ceil(Math.hypot(T[i + 1].x - T[i].x, T[i + 1].y - T[i].y, T[i + 1].z - T[i].z) / 0.06), 1, 16);
+  if (i1 >= 0) {
+    let segs = 0; for (let i = i0; i <= i1 && i + 1 < T.length; i++) segs += len(i);
+    const sc = Math.min(1, (RP_TRAIL_CAP - 20) / Math.max(1, segs));
+    const put = (i, u) => out.push({ p: vbTrailAt(rpCurve(T, i, u, new THREE.Vector3())), t: (T[i].t + (T[i + 1].t - T[i].t) * u) * 1000, s: ink ? T[i].cd + (T[i + 1].cd - T[i].cd) * u : undefined });
+    for (let i = i0; i <= i1 && i + 1 < T.length; i++) {
+      if (T[i + 1].cut) { out.length = 0; continue; }   /* 斷掉（瞬間換位置）：光帶從斷點之後重新開始 */
+      if (T[i].held || T[i + 1].held) continue;
+      const nn = Math.max(1, Math.round(len(i) * sc)), dt = T[i + 1].t - T[i].t, a = clamp((from - T[i].t) / dt, 0, 1), b = clamp((to - T[i].t) / dt, 0, 1);   /* 碰球、現在都在兩格中間：頭尾照真正的時間切 */
+      if (b <= a) continue;
+      for (let s2 = 0; s2 < nn; s2++) { const u = s2 / nn; if (s2 && u <= a) continue; const w = Math.max(u, a); if (w < b) put(i, w); }
+    }
+    if (out.length) { const i = Math.min(i1, T.length - 2); put(i, clamp((to - T[i].t) / (T[i + 1].t - T[i].t), 0, 1)); }   /* 最後一點：現在的球（或落點） */
+    if (out.length && to >= RP.t) out[out.length - 1].p = vbTrailAt(m.position);
+  }
+  const R = tr.T; R.pts = out; R.fade = fade; R.style = ink ? inkStyle(spike ? 'spike' : '') : 0; R.col.copy(ink ? inkCol(vbTrailColor(q)) : vbTrailColor(q)); tr.halo.material.color.copy(R.col); if (R.style) tr.halo.material.map = inkHaloTex(R.style);
+  // 光圈：重播也畫（以前重播沒有光圈，光帶前端是平平切掉的一截，看起來不是圓的）
+  tr.halo.visible = out.length > 1; if (tr.halo.visible) { const p = out[out.length - 1].p, d = p.distanceTo(camera.position); tr.halo.position.copy(p); tr.halo.scale.setScalar(2 * TRAIL.haloR * ballFarK(d)); tr.halo.material.opacity = clamp((d - 0.5) / 1.5, 0, 1) * 0.9 * fade; }
+  vbTrailBuild(R, tr.glow, TRAIL.haloR, 0.85, 0, to * 1000, true);
+  vbTrailBuild(R, tr.core, TRAIL.haloR * 0.45, 0.2, 0.15, to * 1000, true);
+}
 function updateReplay(dt) {
   const A = RP.A;
   if (RP.hl) hlPace();
   if (!RP.on) return;
+  rpHideLive();
   if (RP.playing) { RP.t += dt * RP.speed; if (RP.t >= A.dur) { RP.t = A.dur; rpSetPlay(false); if (RP.hl) { hlLeave(); return; } if (RP.recorder && RP.recorder.state === 'recording') RP.recorder.stop(); } }
   $('rp-time').value = RP.t; $('rp-clock').textContent = `${RP.t.toFixed(1)} / ${A.dur.toFixed(1)} 秒`;
-  rpSounds(A);
+  RP.own = true; try { rpSounds(A); } finally { RP.own = false; }   /* 做影片時只錄片段自己的聲音（11-volley-control.js sfx） */
   const [f0, f1] = rpFrameAt(RP.t), k = f1.t > f0.t ? clamp((RP.t - f0.t) / (f1.t - f0.t), 0, 1) : 0;
   // 人
   const seen = new Set();
@@ -263,37 +367,12 @@ function updateReplay(dt) {
     let m = RP.ballsM.get(id); if (!m) { m = sk ? rkBallMesh(sk) : newBallMesh(); RP.g.add(m); RP.ballsM.set(id, m); }
     m.visible = true; m.position.set(x + (q[1] - x) * k, y + (q[2] - y) * k, z + (q[3] - z) * k); live.add(id);
     { const TT = A.tracks.get(id), j = TT ? rpTrackIdx(TT, RP.t) : -1;   /* 球也照同一條曲線走（以前兩點之間直線移動，球路有稜角） */
-      if (j >= 0 && j < TT.length - 1 && !TT[j].held && !TT[j + 1].held && !TT[j + 1].cut) rpCurve(TT, j, clamp((RP.t - TT[j].t) / (TT[j + 1].t - TT[j].t), 0, 1), m.position); }
+      if (j >= 0 && j < TT.length - 1 && !TT[j].held && !TT[j + 1].held && !TT[j + 1].cut) rpCurve(TT, j, clamp((RP.t - TT[j].t) / (TT[j + 1].t - TT[j].t), 0, 1), m.position); else if (j >= 0 && j === TT.length - 1 && !TT[j].held) m.position.set(TT[j].x, TT[j].y, TT[j].z); }
     if (sk === 'bd') { if (Math.hypot(q[1] - x, q[2] - y, q[3] - z) > 1e-3) m.lookAt(m.position.x + (q[1] - x), m.position.y + (q[2] - y), m.position.z + (q[3] - z)); }
     else if (spin > 0 && m.position.y > BALL_R + 0.03) {   // 照錄下來的轉速轉（上旋：轉軸水平、跟飛行方向垂直）；沒記轉速的（飄球、好的舉球）不轉
       const vx = q[1] - x, vz = q[3] - z, h = Math.hypot(vx, vz);
       if (h > 1e-4) m.rotateOnWorldAxis(SPIN_AX.set(vz / h, 0, -vx / h), spin * dt * RP.speed);
     }
-    // 軌跡：跟比賽中一樣的光帶（外層柔光＋亮芯），從這顆球最近一次被碰到開始畫，2 秒內的路
-    const T = A.tracks.get(id) || [], hit = A.hits.filter((h0) => h0.t <= RP.t && h0.t > RP.t - 2 && T.some((p0) => Math.abs(p0.t - h0.t) < 0.05 && Math.hypot(p0.x - h0.x, p0.y - h0.y, p0.z - h0.z) < 0.6)).pop();
-    const from = Math.max(RP.t - 2, hit ? hit.t : -1);
-    let tr = RP.trails.get(id);
-    if (tr && !!tr.glow.userData.ink !== inkOn()) { for (const mm of [tr.glow, tr.core, tr.halo]) { RP.g.remove(mm); if (mm !== tr.halo) mm.geometry.dispose(); mm.material.dispose(); } tr = null; }   /* 重播中換了設定 */
-    if (!tr) { const col = inkOn() ? inkCol(vbTrailColor(1)) : vbTrailColor(1); tr = { glow: inkOn() ? inkMesh(RP_TRAIL_CAP) : vbTrailMesh(false, RP_TRAIL_CAP), core: vbTrailMesh(true, RP_TRAIL_CAP), halo: vbHaloSprite(col), T: { pts: [], col, fade: 1 } }; RP.g.add(tr.glow, tr.core, tr.halo); RP.trails.set(id, tr); }
-    // 光帶：沿著曲線每 6 cm 左右一點（一段最多切 16 份），點數超過上限就整體放寬間距
-    if (tr.glow.userData.ink && T.length && T[0].cd === undefined) { T[0].cd = 0; for (let i = 1; i < T.length; i++) T[i].cd = T[i - 1].cd + Math.hypot(T[i].x - T[i - 1].x, T[i].y - T[i - 1].y, T[i].z - T[i - 1].z); }   /* 沿路公尺：新樣式的圖案要黏在空中 */
-    const out = [], i0 = Math.max(0, rpTrackIdx(T, from)), i1 = rpTrackIdx(T, RP.t);
-    if (i1 >= 0) {
-      let segs = 0; for (let i = i0; i < i1; i++) segs += clamp(Math.ceil(Math.hypot(T[i + 1].x - T[i].x, T[i + 1].y - T[i].y, T[i + 1].z - T[i].z) / 0.06), 1, 16);
-      const sc = Math.min(1, (RP_TRAIL_CAP - 4) / Math.max(1, segs));
-      for (let i = i0; i < i1; i++) {
-        if (T[i].t < from || T[i].held || T[i + 1].held) continue;
-        if (T[i + 1].cut) { out.length = 0; continue; }   /* 斷掉（瞬間換位置）：光帶從斷點之後重新開始 */
-        const nn = Math.max(1, Math.round(clamp(Math.ceil(Math.hypot(T[i + 1].x - T[i].x, T[i + 1].y - T[i].y, T[i + 1].z - T[i].z) / 0.06), 1, 16) * sc));
-        for (let s2 = 0; s2 < nn; s2++) { const u = s2 / nn; out.push({ p: vbTrailAt(rpCurve(T, i, u, new THREE.Vector3())), t: (T[i].t + (T[i + 1].t - T[i].t) * u) * 1000, s: T[i].cd + (T[i + 1].cd - T[i].cd) * u }); }
-      }
-      if (out.length) { const p = vbTrailAt(m.position), l = out[out.length - 1]; out.push({ p, t: RP.t * 1000, s: l.s === undefined ? undefined : l.s + p.distanceTo(l.p) }); }
-    }
-    tr.T.pts = out; tr.T.style = tr.glow.userData.ink ? inkStyle(hit && hit.kind) || 1 : 0; if (tr.T.style) tr.halo.material.map = inkHaloTex(tr.T.style);
-    // 光圈：重播也畫（以前重播沒有光圈，光帶前端是平平切掉的一截，看起來不是圓的）
-    tr.halo.visible = out.length > 1; if (tr.halo.visible) { tr.halo.position.copy(out[out.length - 1].p); tr.halo.scale.setScalar(2 * TRAIL.haloR * ballFarK(tr.halo.position.distanceTo(camera.position))); tr.halo.material.opacity = clamp((tr.halo.position.distanceTo(camera.position) - 0.5) / 1.5, 0, 1) * 0.9; }
-    vbTrailBuild(tr.T, tr.glow, TRAIL.haloR, 0.85, 0, RP.t * 1000, true);
-    vbTrailBuild(tr.T, tr.core, TRAIL.haloR * 0.45, 0.2, 0.15, RP.t * 1000, true);
   }
   for (const [id, m] of RP.ballsM) if (!live.has(id)) { m.visible = false; const tr = RP.trails.get(id); if (tr) tr.glow.visible = tr.core.visible = tr.halo.visible = false; }
   for (const mk of RP.marks) { const age = RP.t - mk.t; mk.o.visible = age >= 0 && age < mk.life; if (mk.o.visible && mk.o.material) mk.o.material.opacity = Math.min(1, 1.4 - age / mk.life); }
@@ -316,6 +395,9 @@ function updateReplay(dt) {
     camera.fov = 60;
   }
   camera.updateProjectionMatrix();
+  // 光尾面向鏡頭，要等這一格的鏡頭擺好才畫（以前先畫光尾再移鏡頭，換鏡頭那一格是歪的）
+  const cutTo = !RP.camP || RP.camP.distanceTo(camera.position) > 1; (RP.camP ||= new THREE.Vector3()).copy(camera.position);
+  for (const id of live) rpTrail(A, id, RP.ballsM.get(id), cutTo);
   // 角落資訊
   if (RP.hud && RP.hl && performance.now() - RP.hudT > 100) {   // 得分精華（下載的影片）：Play One 配色的簡單標籤
     RP.hudT = performance.now();
@@ -592,12 +674,12 @@ function hlOpen(clips, rec) {
   try { return hlOpen0(clips, rec); } catch (e) { console.error('[得分精華] 開重播失敗', e); hlAbort(); return false; }
 }
 // 重播出錯：直接收掉回到現場，不能讓比賽卡在重播畫面
-function hlAbort() { try { if (RP.on) closeReplay(); } catch (e) { /* 收不乾淨也要放開 */ } const hadHl = !!RP.hl; RP.on = false; RP.hl = null; RP.F = null; if (hadHl) walk.paused = walkPauseWant(); if (HL.tag) HL.tag.hidden = true; if (HL.tr) { HL.tr.el.remove(); HL.tr = null; } hlFree(); }
+function hlAbort() { try { if (RP.on) closeReplay(); } catch (e) { /* 收不乾淨也要放開 */ } const hadHl = !!RP.hl; RP.on = false; RP.hl = null; RP.F = null; rpCover(false); if (hadHl) walk.paused = walkPauseWant(); if (HL.tag) HL.tag.hidden = true; if (HL.tr) { HL.tr.el.remove(); HL.tr = null; } hlFree(); }
 function hlOpen0(clips, rec) {
   const F = [], segs = [], snd = []; let t = 0;
   for (const c of clips) {
     const rid = (id) => (!c.m || id === 'me' ? id : `${c.m}:${id}`);   // 留到下一場的片段：電腦代號加上場次，重播才不會拿這場同代號電腦的樣子
-    for (const f of c.frames) F.push({ t: t + f.t, b: f.b, it: f.it, p: c.m ? f.p.map((r) => [rid(r[0]), ...r.slice(1)]) : f.p });
+    for (const f of c.frames) { const pp = f.p.some((r) => r[10] >= 0) ? f.p.filter((r) => r[10] !== -1 || r[0] === 'npc') : f.p; F.push({ t: t + f.t, b: f.b, it: f.it, p: c.m ? pp.map((r) => [rid(r[0]), ...r.slice(1)]) : pp }); }   /* 12-25 比賽時在場邊、沒上場的人（第 11 欄 -1）不進精華 */
     const d = c.frames[c.frames.length - 1].t;
     for (const e of c.snd || []) snd.push({ ...e, t: t + e.t });
     segs.push({ t0: t, t1: t + d, by: c.by && rid(c.by), hit: c.hit != null ? t + c.hit : null, title: c.title, kind: c.kind, court: c.court, early: !!c.early, pick: !!c.pick });
@@ -605,11 +687,11 @@ function hlOpen0(clips, rec) {
   }
   const A = recAnalyze(F, []);
   for (const T of A.tracks.values()) for (const g of segs) { const q = g.t0 > 0 && T.find((x) => x.t >= g.t0 - 1e-6); if (q) q.cut = true; }   // 段和段中間不是真的飛過去：光帶從新的一段重新開始
+  rpLand(A);
   rpCamKeep(); RP.on = true; RP.A = A; RP.F = F; RP.t = 0; RP.sndT = null; RP.playing = true; RP.speed = 1; RP.view = 'hl'; RP.followJump = true; RP.hlPh = '';
   RP.hl = { segs, snd, rec, paused: walk.paused, ph0: VM.phase, at: performance.now(), cancel: false, seg: null };
-  RP.g = new THREE.Group(); scene.add(RP.g); RP.actors.clear(); RP.ballsM.clear(); RP.trails.clear(); RP.marks = [];
-  ballsGroup.visible = false; hands.visible = false; for (const p2 of NET.peers.values()) { p2.av.g.visible = false; if (p2.ball) p2.ball.visible = false; }
-  rpLive(false); walk.paused = true;
+  RP.g = new THREE.Group(); scene.add(RP.g); RP.actors.clear(); RP.ballsM.clear(); RP.trails.clear(); RP.camP = null; RP.marks = [];
+  ballsGroup.visible = false; hands.visible = false; rpCover(true); rpHideLive(); walk.paused = true;
   if (rec) {   // 影片裡沒有網頁上的字：用畫面角落的資訊框寫這球是誰得分
     const hcv = document.createElement('canvas'); hcv.width = 512; hcv.height = 120; RP.hudCv = hcv; RP.hudT = 0;
     RP.hud = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hcv), depthTest: false, transparent: true })); RP.hud.renderOrder = 30; camera.add(RP.hud);
