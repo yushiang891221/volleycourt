@@ -5,7 +5,7 @@ const host = $('canvas-host');
    後製每張要多寫一張半精度暫存畫面＋轉色＋SMAA 三次，共約 4 次全畫面；手機顯示卡的多重取樣反鋸齒（antialias）幾乎不花力氣，邊一樣平順、不會糊 */
 const PHONE_DIRECT = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
 const renderer = new THREE.WebGLRenderer({ antialias: PHONE_DIRECT });
-if (matchMedia('(pointer: coarse)').matches) {   // 12-17 手機光影減少第 1 項（說明在下面 PHONE_LIGHT）
+{   // 12-17 手機光影減少第 1 項（說明在下面 PHONE_LIGHT）；12-24 電腦也用
   const a = 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', c = THREE.ShaderChunk.lights_fragment_maps;
   if (c.includes(a)) THREE.ShaderChunk.lights_fragment_maps = c.replace(a, 'radiance += material.roughness > 0.6 ? iblIrradiance * RECIPROCAL_PI : getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );');
 }
@@ -151,22 +151,13 @@ gtao.blendIntensity = 0.9;
   const ov = gtao.overrideVisibility.bind(gtao);
   gtao.overrideVisibility = function () { ov(); this.scene.traverse((o) => { if (o.isMesh && o.material && o.material.transparent && !o.material.depthWrite) o.visible = false; }); };
 }
-const smaa = new SMAAPass(1, 1);
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(gtao);
 /* 2026-12-07 使用者：泛光（亮處暈開）整個拿掉——手機每張畫面多畫約 10 次、看不太出差別，畫面也比較清楚 */
 // 第一人稱廣角鏡頭（像運動攝影機）：先用更大的視角畫，再把畫面往中間收——中間的大小跟原本一樣、邊緣看得更多又不會被拉長
 //   四個角維持在原位（不會出現黑邊）；LENS.k＝收的程度，0＝關（每一格在 14-loop 依視角算）
 const LENS = { k: 0, base: 95 };   // base＝中間要看起來像幾度的一般鏡頭
-const lensPass = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, k: { value: 0 }, aspect: { value: 1 } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform sampler2D tDiffuse; uniform float k; uniform float aspect; varying vec2 vUv; ' +
-    'void main(){ vec2 p = vUv * 2.0 - 1.0; float r2 = (p.x * p.x * aspect * aspect + p.y * p.y) / (aspect * aspect + 1.0); ' +
-    '  vec2 s = p * (1.0 + k * r2) / (1.0 + k); gl_FragColor = texture2D(tDiffuse, s * 0.5 + 0.5); }',
-});
-lensPass.enabled = false;
-composer.addPass(lensPass);
+const lensPass = { enabled: false, k: 0, aspect: 1 };   // 12-24 併進最後一段一起算（js/post-final.js），這裡只記開沒開
 // 一般鏡頭算出來的螢幕座標（-1～1）→ 廣角鏡頭畫出來的位置（名牌、球的提示圈、蓄力條用）
 function lensNdc(v) {
   const k = LENS.k; if (k <= 0) return v;
@@ -178,13 +169,10 @@ function lensUpdate() {
   const fp = walk.on && !CLS.on && !window.__rkOn && (RP.on ? RP.view === 'cam' : !(typeof tpActive === 'function' && tpActive())) && VBSettings.values.lens !== false && !PHONE_DIRECT;   /* 12-17 手機不走後製：不做廣角收邊（不然第一人稱、第三人稱切換時材質要整批重新準備，會頓） */
   const base = LENS.base + (fp && typeof FP_NW !== 'undefined' ? FP_NW.v : 0);   /* 12-17 網前、攔網：中間也跟著放寬（11-z-fp-body.js fpNetWide） */
   const half = (camera.fov * Math.PI) / 360, k = fp && camera.fov > base ? Math.tan(half) / Math.tan((base * Math.PI) / 360) - 1 : 0;
-  LENS.k = k; lensPass.enabled = k > 0.005; lensPass.uniforms.k.value = k; lensPass.uniforms.aspect.value = camera.aspect;
+  LENS.k = k; lensPass.enabled = k > 0.005; lensPass.k = k; lensPass.aspect = camera.aspect;
 }
-// 很飽和的顏色（例如排球的黃色）經過 AgX 會有一點負值，轉成螢幕顏色時負數開次方＝無效數字（NaN），SMAA 再把它擴散成球邊的綠色鋸齒：
-//   在 AgX 之後、轉成螢幕顏色之前把負值改成 0（大廳、監視器小視窗不經過這裡，同樣的保護在 js/ball-look.js）
-const outputPass = new OutputPass();
-{ const fs0 = outputPass.material.fragmentShader; outputPass.material.fragmentShader = fs0.replace('#ifdef SRGB_TRANSFER', 'gl_FragColor.rgb = max( gl_FragColor.rgb, vec3( 0.0 ) );\n\t\t\t#ifdef SRGB_TRANSFER'); if (outputPass.material.fragmentShader === fs0) console.warn('[畫面] OutputPass 的負值保護沒有套上（three.js 改版了？）'); }
-composer.addPass(outputPass);
+// 最後一段：廣角、關燈變暗、色調、邊緣平滑（12-24 合成一個，電腦內建顯示晶片省一半以上，js/post-final.js）
+const smaa = new FinalPass(() => ({ k: lensPass.enabled ? lensPass.k : 0, aspect: lensPass.aspect, dim: funDimPass.enabled ? funDimPass.uniforms.k.value : 1 }));
 composer.addPass(smaa);
 // 畫面程式（shader）編譯好就留著：three.js 在最後一個用到它的材質丟掉時會一起刪掉，擊球光帶、粒子、重播的球每次出現都要重新編譯，打球中會頓 40～50 毫秒（2026-11-30）
 //   種類固定、數量不多，多記一次使用次數就不會被刪
@@ -235,7 +223,7 @@ function renderScene() {
   if (renderer.getContext().isContextLost()) return;   /* 12-10 被收回時不畫（重播錄影、拍照也走這裡） */
   const rp = RP.on, hv = hands.visible, held = walk.hold && walk.hold.parent === camera ? walk.hold : null, bv = held && held.visible;
   const lb = rp ? liveHandBalls() : null; if (rp) { hands.visible = false; if (held) held.visible = false; for (const m of lb) m.visible = false; }
-  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); try { olCull(camera, renderer.domElement.height); if (PHONE_VIEW) realCull(camera, renderer.domElement.height, !rp && walk.on && !(typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE));   /* 第三個：可以換簡化人物（比賽、練習中；重播、大廳不換） */ } catch (e) { /* 描邊、畫面外的人省略出錯不能影響畫面 */ } if (!rp && typeof smashCam === 'function') smashCam(true); if (!rp && typeof bonkCam === 'function') bonkCam(true); vbDraw(); pinPrograms(); finishPrograms(); } finally { if (typeof VIEW_SNAP !== 'undefined') { VIEW_SNAP.inv.copy(camera.matrixWorldInverse); VIEW_SNAP.pm.copy(camera.projectionMatrix); VIEW_SNAP.pos.copy(camera.position); VIEW_SNAP.fov = camera.fov; VIEW_SNAP.f = frameNo; }   /* 這一格畫面是用哪個鏡頭畫的（下面會把前傾、跟頭、重扣震動還原）：畫面上的時機圈照這個算 */ realUncull(); if (typeof bonkCam === 'function') bonkCam(false); if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
+  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); try { olCull(camera, renderer.domElement.height); /* 12-24 電腦也省；哪天又打開影子就不省（畫面外的人影子可能在畫面裡） */ if (!renderer.shadowMap.enabled) realCull(camera, renderer.domElement.height, PHONE_VIEW && !rp && walk.on && !(typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE));   /* 第三個：可以換簡化人物（比賽、練習中；重播、大廳不換） */ } catch (e) { /* 描邊、畫面外的人省略出錯不能影響畫面 */ } if (!rp && typeof smashCam === 'function') smashCam(true); if (!rp && typeof bonkCam === 'function') bonkCam(true); vbDraw(); pinPrograms(); finishPrograms(); } finally { if (typeof VIEW_SNAP !== 'undefined') { VIEW_SNAP.inv.copy(camera.matrixWorldInverse); VIEW_SNAP.pm.copy(camera.projectionMatrix); VIEW_SNAP.pos.copy(camera.position); VIEW_SNAP.fov = camera.fov; VIEW_SNAP.f = frameNo; }   /* 這一格畫面是用哪個鏡頭畫的（下面會把前傾、跟頭、重扣震動還原）：畫面上的時機圈照這個算 */ realUncull(); if (typeof bonkCam === 'function') bonkCam(false); if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
 }
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
@@ -250,9 +238,17 @@ if (PHONE_VIEW || !SHADOWS_ON) { sun.castShadow = false; renderer.shadowMap.enab
       → 直接用已經查好的環境漫射光（少一次查圖＋一堆計算）；光滑的（球、亮面地板、看台、標竿）照舊。本機比對：沙灘最多差 3／255、體育館 1、練球室 7（看不出來）
    2. 補光（另一側的淡淡藍白光，沙灘 0.3、體育館 0.45、練球室 0.15）每個像素都要算一次光的公式 → 拿掉，天空光加亮同樣的量（天空光幾乎不花力氣）。
       本機比對三張地圖：有變的像素最多差 11／255，差超過 6 的：沙灘 0.07～0.16%、練球室 0.11%、體育館 0.54% */
-const PHONE_LIGHT = PHONE_VIEW;
+/* 12-24 使用者「電腦跟手機都要做到」：電腦慢的幾乎都是內建顯示晶片 → 電腦也用這兩項（差別小到看不出來，12-22 使用者說過光影可以為了效能拿掉） */
+const PHONE_LIGHT = true;
 if (PHONE_LIGHT) fill.visible = false;   // 第 1 項在檔案最上面（要在任何材質編譯之前）
 const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : PHONE_VIEW ? (q === 'high' ? 2 : 1.6) : q === 'high' ? 1.5 : 1);   // 12-14 使用者：手機遠鏡頭看起來好糊 → 高 2 倍、省電 1.6 倍（以前 1.5／1.25）
+/* 12-24 使用者「手機 FPS 穩定 50～55、不會發燙」：three.js 照材質編號排畫的順序，十二個人的皮膚、球衣、球褲、鞋子輪流換畫法，每換一次光線、鏡頭都要重送 →
+   把人物排在最前面、同一種畫法的排在一起畫（電腦、手機都是）：被人擋住的地板、背景就不用算顏色（電腦內建顯示晶片每張再省約 1 毫秒）。不透明的東西誰先畫結果都一樣，
+   三張地圖逐點比過 0 差別（場地維持原本的順序，地上的線、色塊疊法不變） */
+{
+  const props = renderer.properties, who = (r) => (r.object.isSkinnedMesh || r.material.isMeshToonMaterial ? 1 : 0), prog = (r) => props.get(r.material).currentProgram?.id ?? 0;
+  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || who(b) - who(a) || (who(a) ? prog(a) - prog(b) : 0) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
+}
 let gameLowRes = GL_LOW;   // 12-16：被收回過的分頁整頁都用 1 倍
 function applyQuality(save) {
   /* 12-17 使用者「有人在比賽中改畫質直接當掉」：以前比賽中改畫質也照比賽外的做法 → 手機解析度一下跳到最高（降過畫質的從 1 倍跳 2 倍＝4 倍像素），
