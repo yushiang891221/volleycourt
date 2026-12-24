@@ -250,6 +250,7 @@ function ballArrowStep() {
 // 12-24 第一人稱扣完球落地，畫面會瞬間往上彈：扣球在空中時鏡頭自動低最多 12 度（walk.air.camOff，打到球後一直留著），落地那一格整個拿掉
 //   → 瞄的方向（walk.pitch）照舊馬上回去、判定不變，只有畫面用 0.35 秒慢慢回來；空中揮空後突然換角度也一樣接順
 const LAND_EASE = 0.35;
+const LAND_EASE_ON = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 使用者還沒說可以上正式站，先只在測試站
 function walkLandEase(dt) {
   const co = (walk.air && walk.air.camOff) || 0, dc = co - (walk.leP || 0), L = walk.le || (walk.le = { a: 0, t: 1, v: 0 }); walk.leP = co;
   L.t = Math.min(1, L.t + dt / LAND_EASE); L.v = L.a * (1 - L.t * L.t * (3 - 2 * L.t));
@@ -365,7 +366,7 @@ function updateWalk(dt) {
     else if (pose === 'set' && (walk.setAim || walk.setQ)) { const sb = walk.setQ && walk.setQ.b ? walk.setQ.b : (vbManualSetBall() || {}).b;
       if (sb && sb.v.y <= 0.5 && sb.m.position.distanceTo(camera.position) < 1.4) { const dx = sb.m.position.x - walk.x, dz = sb.m.position.z - walk.z, hd = Math.hypot(dx, dz); if (hd > 0.01) { tl = clamp(hd - 0.35, 0, 0.25); walk.blX = dx / hd; walk.blZ = dz / hd; walk.blY = 0; } } }
     walk.blL = (walk.blL || 0) + (tl - (walk.blL || 0)) * Math.min(1, dt * (tl > (walk.blL || 0) ? 30 : 4)); }   // 鏡頭在判定（vbUpdate）之後才挪，判定照舊用沒前傾的位置
-  const bl = vbBackLook(dt), le = walkLandEase(dt);
+  const bl = vbBackLook(dt), le = LAND_EASE_ON ? walkLandEase(dt) : 0;
   camera.rotation.order = 'YXZ'; camera.rotation.set(walk.pitch + FP_HIT.pitch + le + (bl ? bl.pitch : 0) + (walk.fdP || 0), walk.yaw, FP_HIT.roll + (bl ? bl.roll : 0));   /* FP_HIT＝自己碰到球時鏡頭頓一下、bl＝背舉出手後仰頭看球（瞄準照 walk.pitch，不受影響） */
   if (performance.now() - walk.lastZ > 180) { walk.lastZ = performance.now(); updateZoneCard(); }
   if (performance.now() - walk.lastF > 90) { walk.lastF = performance.now(); updateFocus(); }

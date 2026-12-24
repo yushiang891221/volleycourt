@@ -1,0 +1,71 @@
+// 12-24 使用者「手機遊玩 FPS 平均穩定在 50～55、不會發燙、畫面不變差」：一個人物約 57 根骨頭＋頭髮、衣服、公仔骨架，
+//   擺姿勢的過程一張畫面會叫好幾次「整個人的位置重算」，three.js 每次都從頭全部再乘一遍（量過：12 個人一張約 9 千次，九成跟上一次一模一樣）。
+//   這裡把一個人物的零件排成一條清單、記住上次的值：自己沒動、上一節也沒動的就跳過；上一節只有平移的只重算位置。
+//   算式跟 three.js 完全相同 → 結果逐位元一樣（tests/verify-fast-tree.cjs 拿內建的比）。
+//   別的程式中途直接改過某根骨頭（自己算過矩陣、改完又改回來）也看得出來：連同上次的結果一起比，不一樣就重算。
+import { Object3D, SkinnedMesh } from 'three';
+const UM = Object3D.prototype.updateMatrix, UW = Object3D.prototype.updateMatrixWorld, SW = SkinnedMesh.prototype.updateMatrixWorld, S = 26;
+
+function build(top) {
+  const N = [], P = [], K = [], kind = [];
+  const add = (o, p) => {
+    const i = N.length, k = i === 0 ? (o.isSkinnedMesh ? 1 : 0) : o.updateMatrixWorld === UW ? 0 : o.updateMatrixWorld === SW ? 1 : 2;   // 2＝自己有另一套算法的（別的清單、鏡頭…）：照它自己的
+    N.push(o); P.push(p); kind.push(k); K.push(k === 2 ? -1 : o.children.length);
+    if (k !== 2) for (const c of o.children) add(c, i);
+  };
+  add(top, -1);
+  return { N, P, K, kind, C: new Float64Array(N.length * S).fill(NaN), lv: new Uint8Array(N.length) };
+}
+// 跟內建一樣的矩陣相乘，只算位置那一欄（旋轉、縮放沒變時）
+function moveOnly(w, p, m) {
+  const x = m[12], y = m[13], z = m[14];
+  w[12] = p[0] * x + p[4] * y + p[8] * z + p[12]; w[13] = p[1] * x + p[5] * y + p[9] * z + p[13]; w[14] = p[2] * x + p[6] * y + p[10] * z + p[14];
+}
+function run(T) {   // 回傳 false＝有人加了或拿掉零件，清單要重做
+  const { N, P, K, kind, C, lv } = T;
+  for (let i = 0, n = N.length; i < n; i++) {
+    const o = N[i], pi = P[i], up = i ? N[pi] : o.parent; if (i && o.parent !== up) return false;
+    if (kind[i] === 2) { if (o.updateMatrixWorld === UW || o.updateMatrixWorld === SW) return false; o.updateMatrixWorld(true); continue; }
+    if (o.children.length !== K[i] || (i && o.updateMatrixWorld !== (kind[i] ? SW : UW))) return false;
+    const c = i * S, w = o.matrixWorld.elements; let go = i ? lv[pi] : 2, fresh = false, move = false;   // go：0 不用算、1 只算位置、2 全部；fresh＝自己的矩陣這次已經重做
+    if (o.matrixAutoUpdate === false) go = 2;
+    else if (o.updateMatrix !== UM) { o.updateMatrix(); go = 2; fresh = true; }
+    else {
+      const p = o.position, q = o.quaternion, s = o.scale;
+      if (q._x !== C[c + 3] || q._y !== C[c + 4] || q._z !== C[c + 5] || q._w !== C[c + 6] || s.x !== C[c + 7] || s.y !== C[c + 8] || s.z !== C[c + 9]) {
+        C[c] = p.x; C[c + 1] = p.y; C[c + 2] = p.z; C[c + 3] = q._x; C[c + 4] = q._y; C[c + 5] = q._z; C[c + 6] = q._w; C[c + 7] = s.x; C[c + 8] = s.y; C[c + 9] = s.z; o.updateMatrix(); go = 2; fresh = true;
+      } else if (p.x !== C[c] || p.y !== C[c + 1] || p.z !== C[c + 2]) { C[c] = p.x; C[c + 1] = p.y; C[c + 2] = p.z; if (go < 1) go = 1; move = true; }
+    }
+    if (o.matrixAutoUpdate && !fresh && (w[0] !== C[c + 10] || w[1] !== C[c + 11] || w[2] !== C[c + 12] || w[4] !== C[c + 13] || w[5] !== C[c + 14] || w[6] !== C[c + 15] || w[12] !== C[c + 16] || w[13] !== C[c + 17] || w[14] !== C[c + 18])) { o.updateMatrix(); go = 2; }   // 中途被別人改過（連自己的矩陣一起重來）
+    else if (move) o.updateMatrix();
+    let l = 0;
+    if (go) {
+      if (go === 1) moveOnly(w, up.matrixWorld.elements, o.matrix.elements); else if (up) o.matrixWorld.multiplyMatrices(up.matrixWorld, o.matrix); else o.matrixWorld.copy(o.matrix);
+      o.matrixWorldNeedsUpdate = false;
+      if (w[0] !== C[c + 10] || w[1] !== C[c + 11] || w[2] !== C[c + 12] || w[4] !== C[c + 13] || w[5] !== C[c + 14] || w[6] !== C[c + 15]) { C[c + 10] = w[0]; C[c + 11] = w[1]; C[c + 12] = w[2]; C[c + 13] = w[4]; C[c + 14] = w[5]; C[c + 15] = w[6]; l = 2; }
+      if (w[12] !== C[c + 16] || w[13] !== C[c + 17] || w[14] !== C[c + 18]) { C[c + 16] = w[12]; C[c + 17] = w[13]; C[c + 18] = w[14]; if (!l) l = 1; }
+    }
+    lv[i] = l;
+    if (kind[i] === 1) {   // 有骨架的網格：跟內建一樣，另外要一份反矩陣
+      const b = o.bindMatrixInverse.elements, d = c + 19;
+      if (l || o.bindMode !== 'attached' || b[0] !== C[d] || b[1] !== C[d + 1] || b[2] !== C[d + 2] || b[5] !== C[d + 3] || b[12] !== C[d + 4] || b[13] !== C[d + 5] || b[14] !== C[d + 6]) {
+        if (o.bindMode === 'attached') o.bindMatrixInverse.copy(o.matrixWorld).invert(); else if (o.bindMode === 'detached') o.bindMatrixInverse.copy(o.bindMatrix).invert();
+        C[d] = b[0]; C[d + 1] = b[1]; C[d + 2] = b[2]; C[d + 3] = b[5]; C[d + 4] = b[12]; C[d + 5] = b[13]; C[d + 6] = b[14];
+      }
+    }
+  }
+  return true;
+}
+// 這個零件（跟底下全部）之後的 updateMatrixWorld 改用上面的算法
+export function fastTree(top) {
+  let T = null;
+  top.updateMatrixWorld = function () { for (let k = 0; k < 4; k++) { if (!T) T = build(top); if (run(T)) return; T = null; } UW.call(top, true); };
+  return top;
+}
+// 骨頭每次轉動，three.js 都會馬上換算一份角度（rotation，要算反三角函數），一張畫面上千次，平常沒有人看。
+//   改成有人來讀的時候才換算：讀到的一定是最新的、直接改角度也照樣有用 → 之後人物動作不管用 quaternion 還是 rotation 寫都對
+export function lazyRotation(o) {
+  const e = o.rotation, q = o.quaternion; q._onChange(() => {});
+  Object.defineProperty(o, 'rotation', { configurable: true, enumerable: true, get() { return e.setFromQuaternion(q, undefined, false); } });
+  return o;
+}
