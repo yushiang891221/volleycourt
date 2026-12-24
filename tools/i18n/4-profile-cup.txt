@@ -726,6 +726,7 @@ Lv{n} 以下 | Up to Lv{0} | Lv{0}以下
 比賽名稱 1～20 字、稱號最多 12 字 | Name: 1 to 20 characters. Title: up to 12 | 大会名は1～20文字、称号は12文字まで
 開賽時間要在 15 分鐘後到 30 天內 | Start time must be 15 minutes to 30 days from now | 開始は15分後から30日以内にしてください
 邀請碼不對 | Wrong invite code | 招待コードが違います
+邀請碼錯太多次，10 分鐘後再試 | Too many wrong codes, try again in 10 min | コードを間違えすぎました。10分後にもう一度
 有隊員那個時間已經報了別的比賽 | A teammate has another cup at that time | その時間に別の大会に出る選手がいます
 你那個時間已經報了別的比賽 | You have another cup at that time | その時間は別の大会に参加しています
 有隊員超過這場的最高等級 | A teammate is above the max level | 最高レベルを超える選手がいます

@@ -29,6 +29,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
   const bad = async (p, re) => assert.rejects(host({ name: '壞', starts_at: inMin(120), ...p }), re, JSON.stringify(p));
   await bad({ format: 'abc' }, /bad format/); await bad({ format: 'rr', max_teams: 8 }, /too many for round robin/); await bad({ rest_min: 90 }, /bad schedule/); await bad({ courts: 9 }, /bad schedule/); await bad({ wait_min: 1 }, /bad schedule/);
   await bad({ plan: { k0: inMin(60) } }, /bad plan/); await bad({ plan: { k1: inMin(400), k0: inMin(300) } }, /bad plan/); await bad({ plan: { x: inMin(400) } }, /bad plan/); await bad({ plan: { k0: '亂寫' } }, /bad plan/);
+  for (const k0 of ['261226', 'tomorrow', 'infinity', '2026-12-26', ' '.repeat(5000) + inMin(1500), inMin(1500).slice(0, -1), 20261226, null, {}]) await bad({ plan: { k0 } }, /bad plan/);
   await bad({ code: '中文碼' }, /bad code/); await bad({ min_lv: 20, max_lv: 10 }, /bad level/); await bad({ close_min: 200 }, /bad signup/); await bad({ checkin_min: 5 }, /bad checkin/); await bad({ starts_at: inMin(31 * 1440) }, /bad start/);
   // 修改：只改有送的；開賽時間改了、報名截止跟著移
   let e = await edit(c.id, { starts_at: inMin(24 * 60 * 20 + 60) }); assert.equal(min(e.starts_at, e.signup_until), 1440); assert.equal(e.rest_min, 15); assert.equal(e.code, 'AB12');
@@ -36,10 +37,15 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
   await edit(c.id, { code: 'AB12', max_lv: 2 });
   // 等級上限、邀請碼、撞期；邀請碼只有主辦看得到
   await assert.rejects(join(P[0], c.id, 0, 'AB12'), /level too high/); await edit(c.id, { max_lv: 50 });
-  await assert.rejects(join(P[0], c.id, 0), /wrong code/); await assert.rejects(join(P[0], c.id, 0, 'zzzz'), /wrong code/);
+  await assert.rejects(join(P[0], c.id, 0), /wrong code/); { const w = await join(P[0], c.id, 0, 'zzzz'); assert.equal(w.err, 'wrong code'); assert.equal(w.me, null, '沒有加入'); assert.equal(w.code, null); assert.equal(await coins(P[0]), 1000); }
   let v = await join(P[0], c.id, 0, 'ab12'); assert.equal(v.code, null, '一般人看不到邀請碼'); assert.equal(v.locked, true); assert.equal(await coins(P[0]), 900);
   assert.equal((await db.query('select n from public.cup_moves where cup_id = $1 and user_id = $2', [c.id, P[0]])).rows[0].n, 1, '邀請碼打錯不算次數');
   v = await join(P[0], c.id, 1); assert.equal(v.me.team, 1, '換隊不用再打邀請碼');
+  // 邀請碼 10 分鐘內猜錯 5 次就擋（猜對的也擋）、10 分鐘後再開；沒填不算；別人不受影響
+  for (let i = 0; i < 7; i++) await assert.rejects(join(P[9], c.id, 0), /wrong code/);
+  for (let i = 0; i < 5; i++) assert.equal((await join(P[9], c.id, 0, 'ZZZ' + i)).err, 'wrong code');
+  await assert.rejects(join(P[9], c.id, 0, 'AB12'), /too many tries/); await assert.rejects(db.as(P[9], 'select * from public.cup_code_tries'), /permission denied/, '玩家看不到、改不了次數'); await assert.rejects(one(P[9], "public.cup_code_ok($1, 'AB12', 'AB12')", [P[9]]), /permission denied/);
+  await db.query("update public.cup_code_tries set last_at = now() - interval '11 minutes' where user_id = $1", [P[9]]); assert.equal((await join(P[9], c.id, 0, 'ZZZZ')).err, 'wrong code'); v = await join(P[9], c.id, 0, 'AB12'); assert.equal(v.me.team, 0); assert.equal(v.err, undefined);
   const near = await host({ name: '撞期盃', starts_at: inMin(24 * 60 * 20 + 120) }); await assert.rejects(join(P[0], near.id, 0), /cup clash/); await join(P[1], near.id, 0);
   // 主辦移人、請出去、整隊退出
   await join(P[1], old.id, 0); await join(P[2], old.id, 0);
