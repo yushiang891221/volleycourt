@@ -12,7 +12,7 @@ function functions(file, names) {
 function client(ranked) {
   const sent = [], timers = [];
   const rules = { isHost: true, count: 2, flow: { phase: 'playing', round: 1, court: 'c', picks: [] } };
-  const c = { GUEST_SEAT: null /* 12-24 訪客房的座位（13-z-guest-room.js）：有登入的人＝null */, URLSearchParams, location: { search: ranked ? '?ranked=1' : '' }, performance: { now: () => 10000 }, console,
+  const c = { GUEST_SEAT: null /* 12-24 訪客房的座位（13-z-guest-room.js）：有登入的人＝null */, URLSearchParams, location: { search: ranked ? '?ranked=1' : '' }, performance: { now: () => c.clock }, clock: 10000, srvWaitSay() {} /* 等台北的那句話：verify-room-host-drop 檢查 */, console,
     NET: { tx: { kind: 'cf', publish: (t,d) => sent.push([t,d]) }, peers: new Map() }, VM: { on: false },
     ROOM: { isHost: true, host: 'p', snapshot: rules }, ROOM_UI: null, VB: {}, SRV_MODE: true,
     roomLaunched: -1, roomPlaced: -1, roomOpened: 1 /* 這一場是自己開的 */, state: { items: [{ id: 'c' }] },
@@ -43,7 +43,9 @@ function client(ranked) {
 }
 {
   const { c, rules, sent, timers } = client(false);
-  c.roomRulesChanged(rules); timers.shift()();
+  c.roomRulesChanged(rules); let said = 0;   // 12-25 使用者「時間拉長一點 再換房主」：等滿 15 秒；中間只多請一次
+  for (c.clock += 4000; !c.localStarts && c.clock < 40000; c.clock += 500) { timers.shift()?.(); if (!c.localStarts) said = c.clock - 10000; }
+  assert(said >= 14000 && said < 16500, '等到 15 秒才接手 ' + said); assert.equal(sent.filter(([t]) => t === 'srv-start').length, 2, '中間再請一次'); assert(sent.filter(([t]) => t === 'room-match-sync').length >= 3, '重送前先問有沒有開');
   assert.equal(c.localStarts, 1); assert(sent.some(([t]) => t === 'srv-stop'));
 }
 console.log('PASS ranked startup timeout, stalled referee, authoritative score, duplicate result, casual fallback');

@@ -793,6 +793,7 @@ export function createGameCore(S = {}) {
       return;
     }
     if (f.phase !== 'playing') return;
+    srvWaitSay(f.round);
     if (!rules.isHost && !VM.on && NET.tx) NET.tx.publish('room-match-sync', {});
     const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb'); if (!c) return;   /* 12-16 錯誤紀錄：球場代號每支手機載入時各自產生，選位是別人開的（代開、或我晚到接房主）就找不到 → 以前直接停在這裡，不上場也不請伺服器開賽＝比賽永遠不開 */
     // Place each participant once, before the engine distributes service positions.
@@ -813,17 +814,21 @@ export function createGameCore(S = {}) {
     /* 12-24 使用者「不是只有我 是所有人」：這場不是我開的（我接了房主、或重開網頁回來）而我還沒收到比賽 → 台北可能正在打，先問，不能叫它重開（比分會歸零） */
     if (rules.isHost && !netRanked() && roomLaunched !== f.round && roomOpened !== f.round && !VM.on && srvRoom() && NET.srvDown !== f.round) { srvAskFirst(f.round); return; }
     if (rules.isHost && roomLaunched !== f.round && typeof SRV_MODE !== 'undefined' && SRV_MODE && NET.srvDown !== f.round && NET.tx && /^cf/.test(NET.tx.kind || '')) {   /* B5：請伺服器開賽 */
-      roomLaunched = f.round; NET.srvFailed = false; const round = f.round, line = NET.tx.line?.();
+      roomLaunched = f.round; NET.srvFailed = false; const round = f.round, line = NET.tx.line?.(), began = performance.now(); let none = 0, ask = null;
+      const over = () => VM.on || NET.srvFailed || !ROOM?.isHost || roomLaunched !== round || ROOM.snapshot?.flow?.phase !== 'playing' || ROOM.snapshot.flow.round !== round;
       setTimeout(async function waitForJudge() {   /* 積分賽持續等伺服器；一般房間才允許本機接手 */
-        if (VM.on || NET.srvFailed || !ROOM?.isHost || roomLaunched !== round || ROOM.snapshot?.flow?.phase !== 'playing' || ROOM.snapshot.flow.round !== round) return;
+        if (over()) return;
         if (netRanked()) { srvJudgeStalled('等待伺服器開賽'); setTimeout(waitForJudge, 1500); return; }
         /* 12-24 我自己的連線不通（或中間斷過）：不是伺服器沒回應 → 不接手，連回來先問台北有沒有開 */
-        if (NET.tx?.alive) { const ok = await NET.tx.alive(1500) && NET.tx?.line?.() === line; if (VM.on || NET.srvFailed || !ROOM?.isHost || roomLaunched !== round || ROOM.snapshot?.flow?.phase !== 'playing' || ROOM.snapshot.flow.round !== round) return; if (!ok) { netStatus('連線不穩：等伺服器回應中', 'warn'); roomLaunched = -1; roomOpened = -1; srvAskFirst(round); return; } }
+        NET.tx?.publish('room-match-sync', {});   /* 已經開打的話，台北會再送一次開賽資料（不會重開） */
+        if (NET.tx?.alive) { const ok = await NET.tx.alive(1500) && NET.tx?.line?.() === line; if (over()) return; if (!ok) { netStatus('連線不穩：等伺服器回應中', 'warn'); roomLaunched = -1; roomOpened = -1; srvAskFirst(round); return; } }
+        /* 12-25 使用者「時間拉長一點 再換房主」：4 秒 → 15 秒。中間再請台北開一次，只在確定它沒開的時候：同一條連線照順序處理，問了三次、每次問一聲都有回，卻沒送開賽資料＝沒有這場（已經開打的不能重送，台北會從 0:0 重來） */
+        if (performance.now() - began < 15000) { if (++none === 3) NET.tx?.publish('srv-start', ask); setTimeout(waitForJudge, 500); return; }
         NET.srvDown = round; roomLaunched = -1; NET.tx?.publish('srv-stop', {}); netStatus('伺服器沒回應：這場改由房主電腦裁判', 'warn'); roomRulesChanged(ROOM.snapshot);   /* 只有這一場；下一場還是先請伺服器 */
       }, 4000);
       const seats = [f.picks.slice(0, rules.count), f.picks.slice(rules.count)].map(t => t.map(id => id || null));
       const names = {}; for (const id of seats.flat()) if (id) names[id] = id === vmMe() ? NET.name : NET.peers.get(id)?.n || '';   /* 伺服器不知道暱稱：開賽時一起給（播報、結算才不會寫「球友」） */
-      NET.tx.publish('srv-start', { c: { id: c.id, x: c.x, z: c.z, rot: c.rot }, sg: -1, six: rules.count !== 2, count: rules.count, seats, names, frameAck: 1, rules: { ...JSON.parse(JSON.stringify(rules)), map: MAPX.kind || '' } });   /* 沙灘地圖：伺服器裁判也不算牆、天花板 */
+      ask = { c: { id: c.id, x: c.x, z: c.z, rot: c.rot }, sg: -1, six: rules.count !== 2, count: rules.count, seats, names, frameAck: 1, rules: { ...JSON.parse(JSON.stringify(rules)), map: MAPX.kind || '' } }; NET.tx.publish('srv-start', ask);   /* 沙灘地圖：伺服器裁判也不算牆、天花板 */
       netStatus('比賽由台北伺服器裁判', 'ok');
       return;
     }
@@ -840,6 +845,17 @@ export function createGameCore(S = {}) {
     }
   }
   function srvRoom() { return typeof SRV_MODE !== 'undefined' && SRV_MODE && !!NET.tx && /^cf/.test(NET.tx.kind || ''); }
+  function srvWaitSay(round) {
+    const key = NET.room + ':' + round;   // 一場只看一次：打完、結算時房間還是「比賽中」，不能又冒出來
+    if (netRanked() || GUEST_SEAT || !srvRoom() || NET.waitKey === key || !ROOM?.snapshot?.flow.picks.includes(vmMe())) return; NET.waitKey = key;
+    const began = performance.now();
+    (function look() {
+      if (NET.waitKey !== key) return;
+      const f = ROOM?.snapshot?.flow, stay = !VM.on && !NET.srvFailed && f?.phase === 'playing' && f.round === round, show = stay && performance.now() - began > 2000 ? round : null;
+      if ((window.__srvWait ?? null) !== show) { window.__srvWait = show; ROOM_UI?.render(); }
+      if (stay) setTimeout(look, 300);
+    })();
+  }
   function srvAskFirst(round) {
     const now = performance.now(); if (now - roomAskT < 4000) return; roomAskT = now;
     let left = 3;
