@@ -378,6 +378,7 @@ export function setMatchReward(r, prog, perLevel = 500) {
 // 12-23 體驗場（沒登入）：不發經驗金幣，主按鈕換成去登入
 export function setTrialEnd(go) {
   const d = document.getElementById('mr-panel'), r = d?.querySelector('[data-reward]'), b = d?.querySelector('[data-close]'); if (!b) { go(); return; }
+  for (const x of d.querySelectorAll('.mr-like, .mr-friend')) x.remove();   // 12-24 對手可能是別的訪客：讚、加好友要登入，訪客不顯示
   if (r) r.innerHTML = '<small>登入後就能累積經驗和金幣</small>';
   b.textContent = '登入後繼續打'; b.onclick = go;
 }
