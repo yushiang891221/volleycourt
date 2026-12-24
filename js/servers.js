@@ -30,7 +30,7 @@ export async function probeServer(s, tries = 3) {
   const best = ok.slice(ok.length > 1 ? 1 : 0).reduce((a, b) => (b.ms < a.ms ? b : a));   // 第一次含建立連線的時間，有其他次就不算它
   return { online: true, ping: Math.round(best.ms), players: best.j.players | 0, rooms: best.j.rooms | 0 };
 }
-export const pingLevel = (ms) => (ms == null ? 'off' : ms < 20 ? 'good' : ms < 60 ? 'ok' : 'bad');   // 綠：20 毫秒內（台北實測約 5 ms）、橘：20～60、紅：超過 60（使用者 2026-11-16 定的）
+export const pingLevel = (ms) => (ms == null ? 'off' : ms < 20 ? 'good' : ms <= 100 ? 'ok' : 'bad');   // 綠：20 毫秒內（台北實測約 5 ms）、橘：20～100、紅：超過 100（使用者 2026-12-24 改，以前 60；綠色是 2026-11-16 定的）
 
 // ---------- 選伺服器頁面（12-23 起進遊戲不再問；清單有兩台以上時，從大廳「更多」按「換伺服器」打開） ----------
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
