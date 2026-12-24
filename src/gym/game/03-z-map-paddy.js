@@ -41,7 +41,7 @@ function paddyWater(nz) {
       vec3 rice = mix(vec3(0.035, 0.085, 0.012), vec3(0.15, 0.29, 0.035), clamp(hh / 0.75, 0.0, 1.0)) * (0.7 + 0.6 * bn), men = mix(vec3(0.2, 0.17, 0.1), mix(vec3(0.05, 0.055, 0.07), vec3(0.2, 0.16, 0.13), texture2D(nz, vec2(al * 0.4, hh * 0.3)).r), smoothstep(0.18, 0.3, hh));
       rc = mix(rc, mix(rice, men, bank), 1.0 - smoothstep(top - 0.1, top + 0.05, hh));
       float c0 = clamp(dot(-V, N), 0.0, 1.0), F = mix(0.13, 0.84, pow(1.0 - c0, 2.1)) * (1.0 - murk * 0.45) * (1.0 - hump * 0.6);
-      rc = mix(vec3(dot(rc, vec3(0.3, 0.59, 0.11))), rc, 0.62) * vec3(0.97, 0.94, 0.88);
+      rc = mix(vec3(dot(rc, vec3(0.3, 0.59, 0.11))), rc, 0.62) * vec3(0.98, 0.92, 0.82);
       vec3 mud = mix(vec3(0.185, 0.143, 0.092), vec3(0.32, 0.262, 0.185), mudN) * (0.72 + 0.56 * mudF); mud = mix(mud, vec3(0.2, 0.165, 0.115) * (0.6 + 0.8 * mudF), hump * 0.8) * (1.0 - murk * 0.28);
       gl_FragColor = vec4(mix(mud, rc, F), 1.0);${PADDY_END}` }));
   m.position.y = PADDY_WY; m.renderOrder = 5; m.raycast = () => {}; return m;
@@ -177,7 +177,7 @@ function paddySplashMesh() {
   const N = MAP_LITE ? 12 : 28, g = new THREE.PlaneGeometry(1, 1).translate(0, 0.42, 0); g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(N), 1).setUsage(THREE.DynamicDrawUsage));
   const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: paddySplashTex() } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: 'attribute float iA; varying vec2 u; varying float a; void main(){ u = uv; a = iA; vec3 o = instanceMatrix[3].xyz, d = cameraPosition - o; vec2 r = normalize(vec2(d.z, -d.x)); gl_Position = projectionMatrix * viewMatrix * vec4(o + vec3(r.x * position.x * instanceMatrix[0].x, position.y * instanceMatrix[1].y, r.y * position.x * instanceMatrix[0].x), 1.0); }',
-    fragmentShader: `uniform sampler2D map; varying vec2 u; varying float a; void main(){ vec4 t = texture2D(map, u); gl_FragColor = vec4(t.rgb, t.a * (1.0 - smoothstep(0.45, 1.0, a)));${PADDY_END}` }), N);
+    fragmentShader: `uniform sampler2D map; varying vec2 u; varying float a; void main(){ vec4 t = texture2D(map, u); gl_FragColor = vec4(t.rgb * vec3(0.5, 0.46, 0.41), min(1.0, t.a * 1.35) * (1.0 - smoothstep(0.45, 1.0, a)));${PADDY_END}` }), N);
   m.count = 0; m.frustumCulled = false; m.renderOrder = 7; m.raycast = () => {}; return (PADDY.sp = { m, N, list: [] });
 }
 function paddySplash(x, z, s, life = 0.42) { const P = PADDY.sp; if (!P) return; if (P.list.length >= P.N) P.list.shift(); P.list.push({ x, z, s, life, t: 0, f: fxRandom() < 0.5 ? -1 : 1 }); }
@@ -205,7 +205,7 @@ function paddyTick(dt) {
   let n = 0; const F = U.uF && U.uF.value, A = R.geometry.attributes.iTop;
   for (const av of LIVE_AVS) {
     if (n >= 14) break; if (now - av._drv > (av === TP.av ? 1000 : 200) || !av.g || !av.g.parent || !av.g.visible || av === TP.av && !tpActive()) continue;
-    const E = av.real && av.real.B && av.real.B.pelvis ? av.real.B.pelvis.matrixWorld.elements : null; if (!E || E[13] < -5) continue;
+    const E = av.real && av.real.B && av.real.B.pelvis ? av.real.B.pelvis.matrixWorld.elements : null; if (!E || E[13] < -5 || !av.real.root.visible) continue;   // 人還沒載好就不畫倒影
     const up = Math.max(0, E[13] - 0.98), low = clamp((0.75 - E[13]) / 0.4, 0, 1), x = E[12], z = E[14];   // 跳起來：倒影往下移一樣多；趴下：倒影變矮
     R.setMatrixAt(n, _pdM.compose(_pdP.set(x, PADDY_WY - up, z), _pdQ, _pdS.set(1 + low * 0.6, 1 - low * 0.75, 1))); _pdC.set(av.real.look?.jersey || '#E9EDF2'); A.setXYZ(n, _pdC.r, _pdC.g, _pdC.b);
     if (F) F[n].set(x, z, 0.5 + low * 0.4, 0.85 * Math.max(0, 1 - up * 5)); n++;
