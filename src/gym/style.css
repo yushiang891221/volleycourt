@@ -1443,3 +1443,4 @@ html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important
 /* 12-24 積分賽切到別的視窗、電腦先代打（13-z-away.js） */
 #away-note { position: absolute; left: 50%; top: 34%; z-index: 12; transform: translateX(-50%); padding: 10px 22px; border-radius: 8px; background: rgba(12, 20, 42, .82); color: #FFF4DF; font: 900 20px/1.3 'Noto Sans TC', system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
 #away-note[hidden] { display: none; }
+body:has(#away-note:not([hidden])) #room-flow { visibility: hidden; }   /* 代打時別再寫「等待所有球員進場」 */

@@ -1555,6 +1555,7 @@ html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important
 /* 12-24 積分賽切到別的視窗、電腦先代打（13-z-away.js） */
 #away-note { position: absolute; left: 50%; top: 34%; z-index: 12; transform: translateX(-50%); padding: 10px 22px; border-radius: 8px; background: rgba(12, 20, 42, .82); color: #FFF4DF; font: 900 20px/1.3 'Noto Sans TC', system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
 #away-note[hidden] { display: none; }
+body:has(#away-note:not([hidden])) #room-flow { visibility: hidden; }   /* 代打時別再寫「等待所有球員進場」 */
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden}.sitebar,#rail,.steps,.stage-top,.stage-hint,.co-badge,#w-plan,#zcard,#costcard,#gen,#insp,#outline,#wallmenu,#camtip{display:none!important}#app{display:block;height:100vh;min-height:0}#stage{width:100%;height:100vh;margin:0;border-radius:0}#canvas-host{width:100%;height:100%}</style>
 <link rel="stylesheet" href="css/ui-tune.css"><!-- 12-08 管理平台「介面調整」產生的（電腦／手機各元件大小位置），要放最後 -->
@@ -25253,7 +25254,8 @@ function vmBroadcast(force, msg, pt) {
 function vmOnNet(d, from) {
   if (netRanked() && ['start', 'end', 'result'].includes(d.e) && from !== 'srv') return;
   // 結算只收目前這場的裁判；本機接手後，舊伺服器的結果不能結束新比賽。
-  if (d.e === 'result' && (VM.host || from !== VM.hostId || (d.session && d.session !== VM.wire?.session))) return;
+  if (d.e === 'result' && (VM.host || from !== VM.hostId || (d.session && d.session !== (VM.wire?.session ?? (VM.subMe ? VM.subSes : null))))) return;   /* 12-24 電腦代打中打完：這時沒有 VM.wire，用被代打前那場的代號對，不然看不到結算、卡在空場地 */
+  if (d.e === 'result' && VM.subMe) { VM.subMe = false; clearTimeout(VM.backT); vmAwayNote(); }
   if (d.e === 'result' && d.id && VM.resultId === d.id) return;
   if (d.e === 'result' && from === 'srv' && Array.isArray(d.sc) && d.sc.length === 2) { VM.phase = 'over'; if (typeof toBtn === 'function') toBtn(); VM.resultId = d.id; VM.sc = vmNums2(d.sc) || VM.sc; if (vmNums2(d.sets)) VM.sets = vmNums2(d.sets); try { drawScore(); } catch (_) { /* 計分板還沒建好 */ } }   // 結算以伺服器的比分為準，左上角計分板也改成一樣（2026-11-20 使用者：畫面 5:5、結算卻判輸）
   if (d.e === 'result') { if (from === 'srv') VM.srvDone = true; /* 伺服器打完了：不要再當成伺服器斷線而改由房主接手開新的一場 */ if (!ROOM || from === ROOM.host || from === 'srv') vmGotResult(d); return; }   // WEB-010 戰績（B5：伺服器裁判的也收）   // WEB-010 戰績
@@ -25336,7 +25338,7 @@ function vmSubAi(id, name, say, look) {
   const t = VM.team[0].includes(id) ? 0 : VM.team[1].includes(id) ? 1 : -1; if (t < 0) return;
   name = typeof name === 'string' && name ? name.slice(0, 24) : `${vmName(id)}（電腦）`;
   if (id === vmMe()) {   // 12-10 使用者：自己被電腦代打（網頁卡住、切到背景太久）→ 不再送回大廳：先停掉這場，跟伺服器要比賽資料，伺服器換回自己打再重新開始
-    VM.subMe = true; toast('連線中斷：電腦先幫你打，連回來會自動換回你', 5000);
+    VM.subSes = VM.wire?.session ?? VM.subSes; VM.subMe = true; if (!vmAwayLeft()) toast('連線中斷：電腦先幫你打，連回來會自動換回你', 5000);   /* 12-24 是切到別的視窗就不寫斷線（vmAwayNote 會說） */
     vmStop(true); vmAskBack(); vmAwayNote();
     return;
   }
@@ -26651,15 +26653,19 @@ const TUT_COACH = {
 //   → 人不在的時候不回報（match-frame-ack）：伺服器照斷線那套，5 秒後電腦代打（host.mjs SUB_MS）；5 秒內回來等於沒事
 //   → 回來馬上要回自己的位置；人還沒回來之前不要（room-match-sync），不然會換來換去
 // 不在＝分頁藏起來；電腦再加「視窗失去焦點」（鍵盤滑鼠都不會進遊戲）。手機不看焦點。盃賽不做（有替補那一套）
-const AWAY = { back: -1e9, el: null, timer: 0 };
+const AWAY = { from: 0, tok: -1e9, back: -1e9, el: null, timer: 0 };   // from＝什麼時候離開的；tok＝剛回來、可以馬上換回一次
 function vmAway() {
   if (!netRanked() || CUP_WATCH || /[?&]cup=\d+/.test(location.search)) return false;
-  return document.hidden || (!coarse() && !document.hasFocus());
+  const away = document.hidden || (!coarse() && !document.hasFocus());   // 用 hasFocus 看，不看 blur：點到頁面裡的小框架不算離開
+  if (away && !AWAY.from) AWAY.from = performance.now();
+  return away;
 }
 // 送訊息的出口（07-net.js cfTransport）先問：這一則現在不要送？
 function vmAwayMute(t) { return (t === 'match-frame-ack' || (t === 'room-match-sync' && VM.subMe)) && vmAway(); }
-// 剛切回來要回位置：不是網頁卡住，不用等伺服器的「換回冷卻」（5～30 秒）
-function vmAwayFresh() { return !!VM.subMe && performance.now() - AWAY.back < 10000; }
+// 真的離開過、剛回來：第一次要回位置不用等伺服器的「換回冷卻」（5～30 秒）。只有一次，之後再問、網路斷線、網頁卡住都照原本的
+function vmAwayFresh() { if (!VM.subMe || performance.now() - AWAY.tok > 10000) return false; AWAY.tok = -1e9; return true; }
+// 被代打是因為離開（不是斷線）？手機整頁停住時，「被代打」的消息會等回來後才收到
+function vmAwayLeft() { return vmAway() || performance.now() - AWAY.tok < 10000; }
 function vmAwayNote() {   // 電腦在幫你打的時候，畫面中間留一句
   const show = !!VM.subMe && (vmAway() || performance.now() - AWAY.back < 4000);
   if (!AWAY.el) { if (!show) return; AWAY.el = document.createElement('div'); AWAY.el.id = 'away-note'; AWAY.el.setAttribute('role', 'status'); ($('stage') || document.body).append(AWAY.el); }
@@ -26667,8 +26673,12 @@ function vmAwayNote() {   // 電腦在幫你打的時候，畫面中間留一句
   AWAY.el.hidden = !show; clearTimeout(AWAY.timer); if (show) AWAY.timer = setTimeout(vmAwayNote, 500);
 }
 if (netRanked()) {
-  const back = () => setTimeout(() => { if (vmAway()) return; AWAY.back = performance.now(); if (VM.subMe) { VM.backAsk = 0; vmAskBack(); vmAwayNote(); } }, 0);
-  addEventListener('focus', back); document.addEventListener('visibilitychange', () => { if (!document.hidden) back(); });
+  const look = () => setTimeout(() => {
+    if (vmAway() || !AWAY.from) return;
+    const now = performance.now(), long = now - AWAY.from >= 4000; AWAY.from = 0; AWAY.back = now; if (long) AWAY.tok = now;
+    if (VM.subMe) { VM.backAsk = 0; vmAskBack(); vmAwayNote(); }
+  }, 0);
+  for (const k of ['focus', 'blur']) addEventListener(k, look); document.addEventListener('visibilitychange', look);
 }
 // ---------------------------------------------------------------- 排球小教室的 3D 場景（12-23 使用者）
 //   「做一個排球小教室 讓大家可以點進去上課 從輪轉開始介紹 搭配點選按鈕以及動畫」
