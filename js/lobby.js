@@ -302,9 +302,10 @@ function roomInvited(m){
 function enter(m){const q=new URLSearchParams({site:'bs-shenjing',room:m.code,mode:m.mode});if(m.host)q.set('host','1');VBLobby.carry(q);location.href=`gym.html?${q}`;}
 // 真的進到大廳（登入、取好暱稱之後）才連上大廳名單：被別處登入踢回首頁的分頁、還沒登入的人不會掛在在線名單上
 let client=null;
+const guest=()=>!!window.VBGuest?.on;   // 12-24 訪客（沒登入）：不連大廳、不讀寫帳號資料、不問暱稱（js/guest.js）
 window.VBPartyBridge = { ready:false, party:null, get online(){ return connected; }, get players(){ return connected ? players : []; }, send(m){ return !!client?.send(m); }, notify };
 const lobbyHello = status => ({name:nickname||'球友',status:status||'大廳中',title:window.PlayOneLobby?.getTitle?.()||''});
-function connectLobby(){if(client)return;startAccountList();client=VBLobby.connect({idle:5*60*1000,busy:()=>window.__mmShown==='匹配中'||!!window.__cupWait,   /* 12-23 切到背景 5 分鐘就離線，配對中、盃賽等候室除外 */ hello:()=>lobbyHello('大廳中'),onstate:state=>{
+function connectLobby(){if(client||guest())return;startAccountList();client=VBLobby.connect({idle:5*60*1000,busy:()=>window.__mmShown==='匹配中'||!!window.__cupWait,   /* 12-23 切到背景 5 分鐘就離線，配對中、盃賽等候室除外 */ hello:()=>lobbyHello('大廳中'),onstate:state=>{
  connected=state==='online';window.VBPartyBridge.ready=false;
  // socket 在 onstate 返回後送 hello；微任務確保 party-sync 排在 hello 後。
  if(connected)queueMicrotask(()=>{if(client?.send({k:'party-sync'})){window.VBPartyBridge.ready=true;dispatchEvent(new Event('vb-party-ready'));}});$('connection-status').textContent=({online:'已連線',connecting:'連線中…',offline:'連不上 · 自動重試中'})[state];$('connection-dot').dataset.state=state;renderRooms();renderPlayers();
@@ -345,7 +346,7 @@ window.VBRooms={get list(){return demo&&!connected?samples:rooms;},get connected
 // WEB-011 好友：底下按鈕開好友面板（在大廳的好友會亮綠點）、在線玩家清單上可以直接加好友
 window.VBOpenFriends = (name = null) => import('./friends.js').then(({ openFriendsPanel }) => openFriendsPanel(() => players.map(p => p.name), name)).catch(() => {});   // 12-19 私訊小卡「看訊息」直接打開那位好友
 $('friends-open').addEventListener('click', () => import('./friends.js').then(({ openFriendsPanel }) => openFriendsPanel(() => players.map(p => p.name))).catch(() => notify('好友載入失敗，請稍後重試')));
-addEventListener('vb-lobby-enter', () => import('./friends.js').then(({ startBadge }) => startBadge()).catch(() => {}), { once: true });
+addEventListener('vb-lobby-enter', () => guest() || import('./friends.js').then(({ startBadge }) => startBadge()).catch(() => {}), { once: true });
 /* 12-10 使用者：底下「成就系統」鈕拿掉（成就系統在「個人檔案」的分頁裡） */
 $('team-open').addEventListener('click', () => import('./character-panel.js').then(({ openTeamPanel }) => openTeamPanel()).catch(() => notify('球隊載入失敗，請稍後重試')));
 $('equip-open').addEventListener('click', () => import('./character-panel.js').then(({ openEquipPanel }) => openEquipPanel()).catch(() => notify('裝備載入失敗，請稍後重試')));
@@ -354,11 +355,11 @@ $('system-settings').addEventListener('click',()=>VBSettings.open());
 $('feedback-open').addEventListener('click',()=>import('./feedback.js').then(m=>m.openFeedback()).catch(()=>notify('建議信箱暫時無法開啟，請稍後再試')));
 $('mail-open').addEventListener('click',()=>import('./system-mail.js').then(m=>m.openSystemMail()).catch(()=>notify('系統郵件暫時無法開啟，請稍後再試')));
 $('about-open').addEventListener('click',()=>import('./about-game.js?v=1222').then(m=>m.openAboutGame()).catch(()=>notify('暫時無法開啟，請稍後再試')));
-const initMailBadge=()=>import('./system-mail.js').then(m=>m.initMailNotifications()).catch(()=>{});
+const initMailBadge=()=>guest()||import('./system-mail.js').then(m=>m.initMailNotifications()).catch(()=>{});
 if(globalThis.VBIntro?.entered)initMailBadge();else addEventListener('vb-lobby-enter',initMailBadge,{once:true});
 /* 12-17 邀請好友送噴漆（js/invite.js）：點 ?ref= 連結進來先記下；進大廳時記邀請人、玩完新手教學就回報 */
 import('./invite.js').then(m=>m.catchRef()).catch(()=>{});
-const initInvite=()=>import('./invite.js').then(m=>m.syncInvite()).catch(()=>{});
+const initInvite=()=>guest()||import('./invite.js').then(m=>m.syncInvite()).catch(()=>{});
 if(globalThis.VBIntro?.entered)initInvite();else addEventListener('vb-lobby-enter',initInvite,{once:true});
 addEventListener('vb-settings-change',()=>{nickname=VBSettings.values.nickname;send({k:'hello',name:nickname,status:'大廳中'});});
 // 2026-12-24 使用者：「只擋新的 也不提醒」：以前取的長名字、有符號的名字照用、不跳建議改名（名條上的字會壓窄塞進去）
@@ -385,6 +386,7 @@ $('tutorial-start').addEventListener('click',()=>{dismissTutorial();enterPractic
 $('tutorial-welcome').addEventListener('cancel',e=>{e.preventDefault();dismissTutorial();});
 $('nickname').addEventListener('close',()=>{if(nickname)offerTutorial();});
 function welcome(){
+ if(guest())return;
  const news=$('lobby-news');
  const askForNickname=()=>{if(!nickname)$('nickname').showModal();else offerTutorial();};
  let seen;
