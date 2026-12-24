@@ -1971,7 +1971,7 @@ import { markTrialDone, trialDone, keepRoom } from './js/guest-trial.js';   // 1
 import { guestPage, asGuest, guestName, blocked as guestBlocked, ask as guestAsk, login as guestLogin, LOGIN_TIP, LOCK_ICON, TRIAL_URL } from './js/guest.js';   // 12-24 訪客模式
 import { trialStep } from './js/trial-steps.js';   // 12-23 訪客試玩走到哪一步（done 在 markTrialDone 裡面送）
 import { ballSubstep, ballSubsteps, sandSink, sandDepth } from './engine/ball.js';   // B1：球的物理（伺服器共用）
-import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding } from './engine/rules.js';   // B2：排球規則（伺服器共用）
+import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding, netGate, netCross } from './engine/rules.js';   // B2：排球規則（伺服器共用）
 import { createAi } from './engine/ai.js';   // B3：AI 球員（伺服器共用）
 // 純畫面／聲音效果（粒子、音高、鏡頭晃動、腳步聲、環境動畫）用自己的亂數：比賽邏輯的 Math.random 不受畫面影響，伺服器（沒有畫面）跟網頁才會算出一樣的比賽
 // 比賽邏輯專用亂數（AI、發球、擦網、攔網結果…）：平常照 Math.random；設定種子（GAME_RNG.s）後每次算出一樣的比賽（伺服器與網頁比對用）
@@ -17634,6 +17634,44 @@ function smashLines(o, hot, S) {
   for (let i = 0; i < 46; i++) { const a = (i + fxRandom()) / 46 * Math.PI * 2, r = 0.6 + 0.34 * fxRandom(), w = 0.007 + 0.018 * fxRandom(), P = (t, q) => [320 + Math.cos(t) * 330 * q, 180 + Math.sin(t) * 190 * q]; c.fillStyle = hot && i % 3 === 0 ? '#FFD36A' : '#FFFFFF'; c.globalAlpha = 0.4 + 0.55 * fxRandom(); c.beginPath(); c.moveTo(...P(a, r)); c.lineTo(...P(a - w, 1.5)); c.lineTo(...P(a + w, 1.5)); c.fill(); }
   fxFade(el, o, 240, 0, 1.25); fxFade(dk, 0.85 * S, 160, 70);
 }
+// ---------------------------------------------------------------- 人不能穿過網子：每一格最後一關（12-25）
+// 使用者 12-25「常常會發生人穿過網子的問題 我覺得這個要嚴查」
+//   以前只有走路、跳、撲那一步會擋網子（05-walk.js collide），之後的「人撞人推開」、擊掌對準、別人和電腦的畫面補間都沒有再檢查。
+//   現在不管前面哪個功能挪人，畫之前都比一次「上一格在哪、這一格在哪」：從網子這邊到那邊就停在網子前（engine/rules.js netGate，伺服器的電腦球員同一套）
+//   柱子外側繞過去救球照舊；手過網攔球不受影響（只看腳站的位置）；換邊、站回發球位置這種直接放到定位的不算穿過去
+const NGATE = { me: null, JUMP: 0.9, HOLD: 0.15 };   // JUMP：一格最多走 0.35 m，超過這個＝被放到定位；HOLD：別人真的在對面了，等這麼久直接換過去（不從網子中間滑過去）
+const ngNets = () => solidSegs(false);
+// 自己：updateWalk 之後（送給別人之前）、還有這一格最後各檢查一次
+function netGateMe() {
+  const p = NGATE.me; let x = walk.x, z = walk.z;
+  if (p && !walk.sit && !CW.on) {
+    let q = null;
+    if (Math.hypot(x - p[0], z - p[1]) <= NGATE.JUMP) q = netGate(p[0], p[1], x, z, ngNets(), RADIUS);
+    else if (VM.on && VM.c && VM.phase !== 'over' && !vmIsPractice()) {   // 比賽中被放到定位：只能放在自己這半場
+      const t = vmTeamOf(vmMe()), sd = t < 0 ? 0 : vmSide(t), [lx, lz] = vmL(x, z), [px] = vmL(p[0], p[1]);
+      if (sd && lx * sd < 0 && px * sd > 0 && Math.abs(lz) < 5.5 && netCross(p[0], p[1], x, z, ngNets())) q = vmW(sd * RADIUS, lz);
+    }
+    if (q) { camera.position.x += q[0] - x; camera.position.z += q[1] - z; [x, z] = q; walk.x = x; walk.z = z; }
+  }
+  NGATE.me = [x, z];
+}
+// 別人、電腦球員（畫面上）：real＝他真正的位置（最新收到的那一筆）
+function netGateView(o, g, real, dt, nets) {
+  const p = o.ng || (o.ng = { x: g.x, z: g.z, t: 0 });
+  if (Math.hypot(g.x - p.x, g.z - p.z) < 3 && netCross(p.x, p.z, g.x, g.z, nets)) {
+    p.t = real && netCross(p.x, p.z, real[0], real[1], nets) ? p.t + dt : 0;
+    const q = p.t > NGATE.HOLD ? real : netGate(p.x, p.z, g.x, g.z, nets, 0.25);
+    if (p.t > NGATE.HOLD) { p.t = 0; o.netEx = o.netEz = 0; }
+    g.x = q[0]; g.z = q[1];
+  } else p.t = 0;
+  p.x = g.x; p.z = g.z;
+}
+function netGateStep(dt) {   // 這一格最後（14-loop.js）：人、電腦都挪完了，畫之前
+  if (RP.on || !walk.on) { NGATE.me = null; return; }
+  netGateMe(); const nets = ngNets();
+  for (const p2 of NET.peers.values()) if (p2.av && Number.isFinite(p2.x)) { const g = p2.av.g.position; netGateView(p2, g, p2.last && [p2.last.x, p2.last.z], dt, nets); p2.x = g.x; p2.z = g.z; }
+  if (VM.on) for (const a of VM.ai.values()) if (a.av) { const r = a.netBuf?.[a.netBuf.length - 1]; netGateView(a, a.av.g.position, VM.host ? vmW(a.x, a.z) : r && [r.x, r.z], dt, nets); }
+}
 // ---------------------------------------------------------------- 結算時全部的人圍圈一直擊掌（12-18）
 // 使用者 12-18「不要讓他們可以動就是讓所有角色在擊掌」：結算面板開著（12-18 起半透明、可以「看球場」）時
 //   1. 所有人都不能再走動（包括自己）
@@ -28754,7 +28792,7 @@ function drawFrame(force) {
   const now = performance.now(), rawDt = (now - lastT) / 1000, dt = Math.min(0.05, rawDt); lastT = now;   /* rawDt：沒限制的每格時間，給 watchPerf 判斷卡不卡 */
   if (mode === 'plan' || !state) return;
   const held = TRIAL && teachTick(dt);   /* 體驗場教學暫停：這一格只畫圖，什麼都不更新（13-z-trial-teach.js） */
-  if (RP.on) updateReplay(dt); else if (walk.on) { if (held) { /* 停著 */ } else { if (window.__rkOn) rkUpdate(dt); else updateWalk(dt); watchPerf(rawDt); } } else { if (moveEditCam(dt)) renderUntil = Math.max(renderUntil, now + 200); controls.update(); }
+  if (RP.on) updateReplay(dt); else if (walk.on) { if (held) { /* 停著 */ } else { if (window.__rkOn) rkUpdate(dt); else { updateWalk(dt); netGateMe(); } watchPerf(rawDt); } } else { if (moveEditCam(dt)) renderUntil = Math.max(renderUntil, now + 200); controls.update(); }
   frameNo++;
   ambTick();   /* 觀眾、DJ、練習 lo-fi（11-z-ambience.js） */
   const e = camera.matrixWorld.elements, pr = camera.projectionMatrix.elements;
@@ -28776,6 +28814,7 @@ function drawFrame(force) {
   vbTrailStep(dt);   /* 球的軌跡光帶 */
   moveFxStep(dt);   /* 每個動作自己的特效（07-z-move-fx.js） */
   if (walk.on && !held) { vmWireTick(); vm2Home(); }   /* 2 對 2 每球開始回到自己的位置 */
+  if (!held && !window.__rkOn) netGateStep(dt);   /* 12-25 人不能穿過網子：最後一關（07-z-net-gate.js） */
   const tp = walk.on && !CLS.on && tpBegin(dt);
   if (CLS.on) { if (TP.av) TP.av.g.visible = TP.ball.visible = false; hands.visible = false; clsFrame(dt); }   /* 12-23 排球小教室：自己的鏡頭（13-z-classroom.js） */
   if (walk.on) { fpHitStep(dt); vbChgPlace(); xhairPlace(); if (hands.visible) { fpArmLook(); fpRealArms(); } }   /* 第一人稱的手照自己的角色（只在畫面端做，伺服器不需要） */
