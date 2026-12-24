@@ -33,15 +33,3 @@ function drawRooms() {
   body.replaceChildren(bar, ul, foot); ul.scrollTop = top;
 }
 
-// ── 練習：在大廳先選好再進球館 ──────────────────────────────────
-const CARDS = [['tut', '新手教學', '六個基本動作', '#D8583A', { tutorial: 1 }], ['free', '自由練習', '一直打同一種球', '#2D55D0', { tutorial: 'free' }], ['atk', '挑戰模式', '一分鐘比分數', '#3A4C78', { tutorial: 'drill' }], ['class', '排球小教室', '輪轉、站位、規則', '#1E9489', { tutorial: 'class' }]];
-export function openPractice() {
-  const d = panel('l2-practice'), b = d.querySelector('.k-b'); let done = 0;
-  try { const s = JSON.parse(localStorage.getItem('vb.tutorial') || 'null'); done = Object.values(s?.done || {}).filter(Boolean).length; } catch {}
-  b.replaceChildren(...CARDS.map(([im, t, s, c, q]) => {
-    const k = btn('pr-card', null, () => { k.disabled = true; const p = new URLSearchParams({ site: 'bs-shenjing', practice: '1', ...q }); window.VBLobby?.carry?.(p); location.href = 'gym.html?' + p; });
-    k.style.setProperty('--c', c); const i = mk('span', 'pr-im'); i.style.backgroundImage = `url(assets/img/practice/${im}.webp)`; const x = mk('span', 'pr-tx'); x.append(mk('b', '', t), mk('small', '', s)); k.append(i, x);
-    if (im === 'tut' && done) k.append(mk('span', 'k-tag pr-n', done >= 6 ? '完成' : `${done} / 6`)); return k;
-  }));
-  if (!d.open) d.showModal();
-}

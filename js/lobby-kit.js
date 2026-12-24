@@ -21,7 +21,6 @@ const K = {
   '#room-dialog': ['開房間', 'teal', 'door', '#cancel', '', '', 'clay'],
   '#jersey-designer': ['設計球衣', 'clay', 'jersey', '[data-act=cancel]', '', '', ''],
   '#l2-rooms': ['自訂房間', 'teal', 'door', '', '', '', 'clay'],
-  '#l2-practice': ['練習', 'blue', 'ball', '', '', '', 'clay'],
 };
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const on = !!window.VBLobbyNew;
@@ -75,7 +74,7 @@ function seg(s) {
 // ── 12-24 使用者「全部介面點了不要整個畫面切 上下還是要在」：大面板只換中間，不蓋全畫面 ──
 //   用 show() 不用 showModal()：上面的功能列、下面的隊伍和聊天照樣按得到，按別顆就換過去。
 //   左邊「玩」的（房間、練習、比賽）放在四條海報右邊；其他的放在上下兩排中間（左右兩邊先滑出去）。
-const CENTER = '#l2-rooms, #l2-practice, #cup-panel, #room-dialog', de = document.documentElement, native = HTMLDialogElement.prototype.showModal;
+const CENTER = '#l2-rooms, #cup-panel, #room-dialog', de = document.documentElement, native = HTMLDialogElement.prototype.showModal;
 const isKit = (d) => Object.keys(K).some((s) => d.matches(s));
 let stack = [], hit = null;   // hit＝剛剛按的地方（從那個方向滑出來）
 export const topPanel = () => { stack = stack.filter((d) => d.open && d.isConnected); return stack[stack.length - 1] || null; };

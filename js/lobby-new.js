@@ -30,10 +30,10 @@ const DEMO = /^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname) ? +new URLS
 const root = mk('div'); root.id = 'l2';
 const me = btn('l2-me'); me.id = 'l2-me'; me.setAttribute('aria-label', '個人檔案');
 const top = mk('nav', 'l2-top'); top.setAttribute('aria-label', '功能');
-const modes = mk('div', 'l2-modes'), rank = mk('div', 'l2-rank'), side = mk('div', 'l2-side'), squad = mk('div', 'l2-squad'), bar = mk('div', 'l2-bar'), chat = mk('section', 'l2-chat');
+const modes = mk('div', 'l2-modes'), rank = mk('div', 'l2-rank'), prac = mk('div', 'l2-prac'), side = mk('div', 'l2-side'), squad = mk('div', 'l2-squad'), bar = mk('div', 'l2-bar'), chat = mk('section', 'l2-chat');
 rank.hidden = true; chat.setAttribute('aria-label', '聊天');
 const who = mk('div', 'l2-who'), live = mk('div', 'l2-live'), shade = mk('div', 'l2-shade'), shell = $('lobby-shell') || document.body;
-who.append(me, live); root.append(who, modes, rank, side, squad, bar, chat, top); shell.append(shade, root);
+who.append(me, live); root.append(who, modes, rank, prac, side, squad, bar, chat, top); shell.append(shade, root);
 // 名條旁邊：幾個人在線、延遲幾毫秒（12-24 使用者「名條旁邊放幾個人幾ping」；數字是 js/servers.js 的 #lobby-net，15 秒量一次）
 { const take = () => { const n = $('lobby-net'); if (n) live.append(n); return !!n; }; if (!take()) { const o = new MutationObserver(() => { if (take()) o.disconnect(); }); o.observe(shell, { childList: true }); o.observe(document.body, { childList: true }); } }
 // 點介面按鈕：沒開就開、已經開著就關（上下兩排一直都在，同一顆再按一次＝收起來）
@@ -90,11 +90,11 @@ const S = {
   cup: strip('cup', '比賽', '#FFB81C', INK, .44), free: strip('free', '練習', '#2D55D0', CR, .42),
 };
 Object.values(S).forEach((b, i) => { b.style.setProperty('--i', 3 - i); modes.append(b); });
-const open = (panel, ...a) => import('./lobby-panels.js?v=1224').then(m => m[panel](...a)).catch(() => toast('暫時無法開啟，請稍後再試'));
-S.rank.onclick = () => { shutAll(); pick = !pick || searching(); focus = null; drawRank(true); };
+const open = (panel, ...a) => import('./lobby-panels.js?v=1224d').then(m => m[panel](...a)).catch(() => toast('暫時無法開啟，請稍後再試'));
+const slide = k => () => { shutAll(); pick = pick === k ? '' : k; focus = null; drawRank(true); };   // 點了那條留在最上面，其他收走、項目從左邊滑出來；再點一次＝返回
+S.rank.onclick = slide('rank'); S.free.onclick = slide('free');
 S.room.onclick = flip(S.room, '#l2-rooms, #room-dialog', () => open('openRooms'));
 S.cup.onclick = flip(S.cup, '#cup-panel', () => (window.VBCup ? window.VBCup.open() : toast('比賽還在載入，請稍後再試')));
-S.free.onclick = flip(S.free, '#l2-practice', () => open('openPractice'));
 const sub = (k, t) => { const s = S[k].querySelector('small'); if (s.textContent !== t) s.textContent = t; };
 // 幾間房在等人（js/lobby.js renderRooms 發的）
 let rooms = [];
@@ -111,7 +111,7 @@ function when(ms) {   // 今天 20:00／明天 20:00／週六 20:00／1/10 19:30
 }
 
 // ── 積分賽：在左邊原地滑出 2 對 2、6 對 6 → 點哪個放大哪個 → 開始配對；配對中換成倒數（12-24 使用者定的順序）────────
-let pick = false, focus = null;
+let pick = '', focus = null;
 const big = Object.fromEntries(['2v2', '6v6'].map(k => { const b = strip(k, NAME[k], k === '2v2' ? '#D8583A' : '#FFB81C', k === '2v2' ? CR : INK, .47); b.classList.add('big'); b.onclick = () => zoom(k); return [k, b]; }));
 const go = btn('l2-btn l2-go', '開始配對'), ask = btn('l2-btn l2-ask', '邀請'), goBox = mk('div', 'l2-gob'); go.onclick = () => start(focus); goBox.append(go, ask);
 ask.onclick = () => { if (!canLead()) return toast('只有隊長可以邀請'); joined = true; drawRank(); api.openInvite(); };   // 先找朋友再配對：直接換到隊伍畫面
@@ -129,17 +129,28 @@ function start(k) {
   api.onStartMatch(k);
 }
 function drawRank(moved) {
-  root.classList.toggle('picking', pick); rank.dataset.f = focus || '';
-  rank.hidden = !pick; goBox.hidden = !focus; go.disabled = !canLead(); go.textContent = canLead() ? '開始配對' : '等隊長開始';
-  sub('rank', pick ? '返回' : '2 對 2、6 對 6');
+  root.dataset.pick = pick; rank.dataset.f = focus || '';
+  rank.hidden = pick !== 'rank'; prac.hidden = pick !== 'free'; goBox.hidden = !focus; go.disabled = !canLead(); go.textContent = canLead() ? '開始配對' : '等隊長開始';
+  sub('rank', pick === 'rank' ? '返回' : '2 對 2、6 對 6'); sub('free', pick === 'free' ? '返回' : '');
   for (const k of ['2v2', '6v6']) {
     const b = big[k], r = ratings?.[k]; b.setAttribute('aria-pressed', String(focus === k));
     b.classList.toggle('dim', canLead() && members.length > SIZE[k]);
     b.querySelector('small').textContent = r && placed(r) ? `${num(r.rating)} 分` : r ? '定級賽' : '';
   }
-  if (moved && pick) { rank.classList.remove('in'); void rank.offsetWidth; rank.classList.add('in'); }
+  if (moved && pick) { if (pick === 'free') drawPrac(); const el = pick === 'free' ? prac : rank; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); }
   drawBar();
 }
+
+// ── 練習：跟積分賽一樣在左邊滑出四條，點了直接進球館（12-24 使用者「點練習也要像積分賽滑出來顯示的方式」）──────────
+const PRAC = [['tut', '新手教學', '六個基本動作', '#D8583A', CR, { tutorial: 1 }], ['drill', '自由練習', '一直打同一種球', '#2D55D0', CR, { tutorial: 'free' }], ['atk', '挑戰模式', '一分鐘比分數', '#FFB81C', INK, { tutorial: 'drill' }], ['class', '排球小教室', '輪轉、站位、規則', '#1E9489', CR, { tutorial: 'class' }]];
+function drawPrac() {
+  let done = 0; try { done = Object.values(JSON.parse(localStorage.getItem('vb.tutorial') || 'null')?.done || {}).filter(Boolean).length; } catch {}
+  prac.replaceChildren(...PRAC.map(([im, t, s, cl, fg, q], i) => {
+    const b = strip('p-' + im, t, cl, fg, .52); b.style.setProperty('--n', i); b.querySelector('small').textContent = im === 'tut' && done ? (done >= 6 ? '完成' : `${done} / 6`) : s;
+    b.onclick = () => { b.disabled = true; const p = new URLSearchParams({ site: 'bs-shenjing', practice: '1', ...q }); window.VBLobby?.carry?.(p); location.href = 'gym.html?' + p; }; return b;
+  }));
+}
+addEventListener('pageshow', e => e.persisted && drawPrac());   // 從球館按上一頁回來，剛剛按的那條要能再按
 
 // ── 隊伍畫面（12-24 使用者「一開始都不要顯示，按開始配對後把左邊的面板收起來，顯示自己跟隊友，六個就上面三個下面三個，按退出隊伍再把面板拉回來」）──
 //   joined＝按過開始配對或邀請；有隊友時也是這個畫面（隊長的模式、開始配對都在下面那排）
@@ -151,13 +162,13 @@ const segs = ['2v2', '6v6'].map(k => { const b = btn('', NAME[k]); b.dataset.m =
 ai.className = 'l2-btn'; ai.type = 'button'; go2.onclick = () => start(mode); cancel.onclick = () => api.onCancelMatch(mode); ai.onclick = () => canLead() && api.onStartAI(mode);
 quit.onclick = () => {
   leaving = setTimeout(() => { leaving = 0; drawRank(); }, 4000);   // 先把面板拉回來，不等伺服器回；4 秒還沒離開就照實際的顯示
-  if (searching()) api.onCancelMatch(mode); if (partyId) api.leaveParty(); joined = false; pick = false; focus = null; note(''); settle(); drawRank();
+  if (searching()) api.onCancelMatch(mode); if (partyId) api.leaveParty(); joined = false; pick = ''; focus = null; note(''); settle(); drawRank();
 };
 bar.append(mmN, mmT, seg, go2, cancel, ai, quit);
 function drawBar() {
   const t = teaming(), on = searching(), sec = Math.max(0, Math.floor(Number(match.seconds) || 0)), was = root.classList.contains('teaming');
   if (t !== was) {
-    root.classList.toggle('teaming', t); de.classList.toggle('l2-teaming', t); modes.inert = rank.inert = t; squad.inert = bar.inert = !t; closeMate();
+    root.classList.toggle('teaming', t); de.classList.toggle('l2-teaming', t); modes.inert = rank.inert = prac.inert = t; squad.inert = bar.inert = !t; closeMate();
     if (t) { bodyReady = true; drawParty(); squad.classList.remove('in'); void squad.offsetWidth; squad.classList.add('in'); clearTimeout(drawBar.t); drawBar.t = setTimeout(() => squad.classList.remove('in'), 900); }
   }
   mmN.hidden = mmT.hidden = cancel.hidden = !on; seg.hidden = go2.hidden = on; ai.hidden = !on || !match.canAI; ai.disabled = go2.disabled = !canLead(); go2.textContent = canLead() ? '開始配對' : '等隊長開始';

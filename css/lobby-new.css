@@ -70,8 +70,8 @@ html.lb2 #lobby-shell > #lobby-net { display: none; }
 
 /* 點積分賽：積分賽那條留在上面（再按一次＝返回），其他三條往左滑出去，2 對 2、6 對 6 在原地滑出來；點哪個放大哪個 */
 #l2 .l2-modes .l2-card { transition: translate .3s cubic-bezier(.3,.8,.3,1), opacity .22s, visibility 0s, filter .18s; }
-#l2.picking .l2-modes .l2-card:not([data-k=rank]) { translate: calc(-60px - 100%) 0; opacity: 0; visibility: hidden; transition: translate .3s cubic-bezier(.5,0,.8,.5) calc((3 - var(--i)) * 35ms), opacity .3s calc((3 - var(--i)) * 35ms), visibility 0s .4s; }
-#l2.picking .l2-modes [data-k=rank] .o { background: var(--sun); } #l2.picking .l2-modes [data-k=rank] small::before { content: '‹ '; }
+#l2[data-pick=rank] .l2-modes .l2-card:not([data-k=rank]), #l2[data-pick=free] .l2-modes .l2-card:not([data-k=free]) { translate: calc(-60px - 100%) 0; opacity: 0; visibility: hidden; transition: translate .3s cubic-bezier(.5,0,.8,.5) calc((3 - var(--i)) * 35ms), opacity .3s calc((3 - var(--i)) * 35ms), visibility 0s .4s; }
+#l2[data-pick=rank] .l2-modes [data-k=rank] .o, #l2[data-pick=free] .l2-modes [data-k=free] .o { background: var(--sun); } #l2[data-pick=rank] .l2-modes [data-k=rank] small::before, #l2[data-pick=free] .l2-modes [data-k=free] small::before { content: '‹ '; }
 #l2 .l2-rank { --w: 404px; --h1: 146px; --h2: 146px; --g: 14px; --fs: 34px; --e: 3.4px; --dot: 9px; --x: 107px; --y: 234px; position: absolute; left: calc(var(--x) + var(--pl, 0px)); top: var(--y); width: 0; height: 0; }
 #l2 .l2-rank[data-f="2v2"] { --h1: 214px; --h2: 104px; } #l2 .l2-rank[data-f="6v6"] { --h1: 104px; --h2: 214px; }
 #l2 .l2-card.big { position: absolute; left: calc(var(--h1) * -.22); top: 0; --h: var(--h1); margin: 0; animation: none; transition: width .3s cubic-bezier(.2,.9,.3,1), height .3s cubic-bezier(.2,.9,.3,1), left .3s cubic-bezier(.2,.9,.3,1), top .3s cubic-bezier(.2,.9,.3,1), translate .14s, filter .25s; }
@@ -87,9 +87,15 @@ html.lb2 #lobby-shell > #lobby-net { display: none; }
 .l2-gob { position: absolute; z-index: 2; left: -10px; top: calc(var(--h1) - 66px); display: flex; gap: 6px; animation: l2-in .25s .12s backwards; } .l2-gob[hidden] { display: none; } #l2 .l2-rank[data-f="6v6"] .l2-gob { left: -36px; top: calc(var(--h1) + var(--g) + var(--h2) - 66px); }
 #l2 .l2-gob .l2-btn { height: 48px; padding: 0 20px; font-size: 20px; background: #101723; color: #FFF4DF; } #l2 .l2-gob .l2-go { min-width: 134px; } #l2 .l2-rank[data-f="2v2"] .l2-go { background: var(--sun); color: #101723; }
 
+/* 練習：那條往上移到最上面，四個項目在下面滑出來 */
+#l2[data-pick=free] .l2-modes [data-k=free] { z-index: 1; translate: 0 calc((var(--h) + var(--g)) * -3); }
+#l2 .l2-prac { --w: 404px; --h: 84px; --g: 12px; --fs: 28px; --e: 3.4px; --dot: 9px; position: absolute; left: 107px; top: 234px; width: 0; height: 0; } #l2 .l2-prac[hidden] { display: none; }
+#l2 .l2-prac .l2-card { position: absolute; margin: 0; left: calc((var(--n) * (var(--h) + var(--g)) + var(--h)) * -.22); top: calc(var(--n) * (var(--h) + var(--g))); animation: none; } #l2 .l2-prac.in .l2-card { animation: l2-out .36s cubic-bezier(.2,.9,.3,1) calc(var(--n) * 55ms + .1s) backwards; }
+#l2 .l2-prac .pw i { background-size: cover; } #l2 [data-k=p-tut] .pw i { background-image: url(../assets/img/practice/tut.webp); background-position: 0 11%; } #l2 [data-k=p-drill] .pw i { background-image: url(../assets/img/practice/free.webp); background-position: 0 30%; } #l2 [data-k=p-atk] .pw i { background-image: url(../assets/img/practice/atk.webp); background-position: 0 33%; } #l2 [data-k=p-class] .pw i { background-image: url(../assets/img/practice/class.webp); background-position: 0 38%; }
+
 /* 介面打開時：上面那排、下面的隊伍和聊天都留著，只換中間 */
-#l2 .l2-modes, #l2 .l2-rank, #l2 .l2-side { transition: translate .3s cubic-bezier(.3,.8,.3,1), opacity .22s; }
-html.lb2[data-kz=wide] :is(.l2-modes, .l2-rank) { translate: -560px 0; opacity: 0; pointer-events: none; } html.lb2:is([data-kz=wide], [data-kz=half]) .l2-side { translate: 200px 0; opacity: 0; pointer-events: none; }
+#l2 .l2-modes, #l2 .l2-rank, #l2 .l2-prac, #l2 .l2-side { transition: translate .3s cubic-bezier(.3,.8,.3,1), opacity .22s; }
+html.lb2[data-kz=wide] :is(.l2-modes, .l2-rank, .l2-prac) { translate: -560px 0; opacity: 0; pointer-events: none; } html.lb2:is([data-kz=wide], [data-kz=half]) .l2-side { translate: 200px 0; opacity: 0; pointer-events: none; }
 html.lb2:is([data-kz=center], [data-kz=half]) #l2 .l2-modes .l2-card:not([aria-current]) { filter: brightness(.62); } #l2 .l2-card[aria-current] { translate: 10px 0; } #l2 .l2-card[aria-current] .o { background: var(--sun); } @media (hover: hover) { html.lb2:is([data-kz=center], [data-kz=half]) #l2 .l2-modes .l2-card:hover { filter: none; } }
 #l2 .l2-ic[aria-current] { color: var(--sun); } #l2 .l2-ic[aria-current]::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: -8px; height: 4px; background: var(--sun); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 #l2 .l2-me[aria-current] .l2-name { color: var(--sun); } #l2 .l2-stk[aria-current] { scale: 1.1; } #l2 .l2-stk[aria-current] b { background: var(--sun); }
@@ -108,7 +114,7 @@ html.lb2:not(.m-touch) .l2-chat { transition: height .2s .08s; } html.lb2:not(.m
 
 
 /* 隊伍畫面：左邊的面板滑走，換成自己和隊友（六個＝上三下三），下面一排是配對的按鈕；按「退出隊伍」面板再滑回來 */
-#l2.teaming :is(.l2-modes, .l2-rank) { translate: -620px 0; opacity: 0; pointer-events: none; }
+#l2.teaming :is(.l2-modes, .l2-rank, .l2-prac) { translate: -620px 0; opacity: 0; pointer-events: none; }
 .l2-squad { --g: 14px; --h: 236px; --w: 363px; --sl: calc(var(--h) * .22); --e: 3.4px; --dot: 9px; --fs: 21px; position: absolute; left: 44px; top: 104px; width: 1070px; height: 486px; transition: translate .3s cubic-bezier(.3,.8,.3,1), opacity .22s; } .l2-squad[data-n="2"] { --h: 486px; --w: 480px; --fs: 30px; }
 #l2:not(.teaming) .l2-squad, html.kit-on .l2-squad { translate: 0 30px; opacity: 0; pointer-events: none; visibility: hidden; transition: translate .25s, opacity .2s, visibility 0s .25s; }
 #l2 .l2-m { position: absolute; width: var(--w); height: var(--h); left: calc(var(--c) * (var(--w) - var(--sl) + var(--g)) + var(--r) * (var(--h) + var(--g)) * .22); top: calc(var(--t) * (var(--h) + var(--g))); transition: translate .14s, filter .18s; } .l2-squad[data-n="2"] .l2-m { --r: 0 !important; }
@@ -182,6 +188,7 @@ html.lb2.m-touch #l2 .big .l2-cx { display: grid !important; place-items: center
 html.lb2.m-touch #l2 .l2-rank { --hh: calc(var(--m-h, 380px) - var(--mh) - 63px - 7px - 16px); --w: calc(var(--mw) + 34px); --g: 7px; --h1: calc(var(--hh) * .5 - 4px); --h2: var(--h1); --fs: 23px; --e: 2.3px; --dot: 6px; --pl: var(--m-pl, 0px); --x: calc(16px + var(--mh) * .66 + 3px); --y: calc(63px + var(--mh) + 7px); }
 html.lb2.m-touch #l2 .l2-rank[data-f="2v2"] { --h1: calc(var(--hh) * .66); --h2: calc(var(--hh) * .34 - 7px); } html.lb2.m-touch #l2 .l2-rank[data-f="6v6"] { --h2: calc(var(--hh) * .66); --h1: calc(var(--hh) * .34 - 7px); }
 html.lb2.m-touch #l2 .l2-card.big[aria-pressed=true] { --w: calc(var(--mw) + 76px); --fs: 26px; } html.lb2.m-touch #l2 .l2-card.big[aria-pressed=true] .tx { bottom: 42px; } html.lb2.m-touch #l2 .l2-rank:not([data-f=""]) .l2-card.big[aria-pressed=false] { --w: var(--mw); --fs: 18px; }
+html.lb2.m-touch #l2 .l2-prac { --g: 6px; --h: calc((var(--m-h, 380px) - var(--mh) - 63px - 7px - 16px - 18px) / 4); --w: calc(var(--mw) + 34px); --fs: 20px; --e: 2.3px; --dot: 6px; left: calc(16px + var(--mh) * .66 + 3px + var(--m-pl, 0px)); top: calc(63px + var(--mh) + 7px); } html.lb2.m-touch #l2 .l2-prac .tx { line-height: 1.12; }
 html.lb2.m-touch .l2-gob { left: -2px; top: calc(var(--h1) - 45px); gap: 4px; } html.lb2.m-touch #l2 .l2-rank[data-f="6v6"] .l2-gob { left: -20px; top: calc(var(--h1) + var(--g) + var(--h2) - 45px); } html.lb2.m-touch #l2 .l2-gob .l2-btn { height: 38px; padding: 0 13px; font-size: 16px; } html.lb2.m-touch #l2 .l2-gob .l2-go { min-width: 94px; }
 /* 手機開介面：上下兩排往外靠一點，中間留大一點 */
 html.lb2.m-touch.kit-on #l2 .l2-who { top: 4px; } html.lb2.m-touch.kit-on .l2-top { top: 4px; } html.lb2.m-touch.kit-on .l2-bar { bottom: 6px; } html.lb2.m-touch.kit-on .l2-chat:not(.big) { bottom: 3px; height: 50px; padding: 3px 9px; gap: 1px; } html.lb2.m-touch[data-kz=center] .l2-side { translate: 160px 0; opacity: 0; pointer-events: none; }
