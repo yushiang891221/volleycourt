@@ -36,6 +36,7 @@ const LIST = [
   'verify-classroom', 'verify-practice-entry' /* 12-24 練習模式每種入口都打得開 */,
   // 比賽、AI、規則
   'verify-ai-serve-net', 'verify-ai-takeover', 'verify-away-sub' /* 12-24 積分賽切到別的視窗：電腦先代打、回來馬上換回 */, 'verify-arena-ball', 'verify-beach-sand', 'verify-beach-walk', 'verify-snow-map', 'verify-floor-marks' /* 12-23 噴漆、體力圈不被地板蓋住 */, 'verify-block-landing', 'verify-recv-assist', 'verify-phone-set-run', 'verify-toss-overlap', 'verify-emote-serve', 'verify-easy-ai', 'verify-set-owner', 'verify-ai-three-reports', 'verify-ai-six-zones' /* 12-24 6 對 6 攔直線、守斜線 */, 'verify-ai-quick' /* 12-24 快攻只跳一次、打得到 */, 'verify-ai-touch-together' /* 12-24 隊友不會擠著同時碰球 */, 'verify-ai-human-mates' /* 12-23 電腦隊友補真人沒去的球、不撞真人 */, 'verify-second-save', 'verify-recv-grade', 'verify-ai-third-over', 'verify-point-log', 'verify-bot-look',
+  'verify-ai-mind',   // 12-24 2 對 2 電腦自己決定、不呆站
   'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
   'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-float', 'verify-serve-again', 'verify-serve-view', 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
@@ -92,7 +93,7 @@ const TOTAL_MS = 16 * 60000, dur = (ms) => (ms % 60000 ? (ms / 1000) + ' 秒' : 
 //   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
-const COST = { 'verify-ai-quick': 45, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-cup-flex-ui': 20, 'verify-title-music': 70, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
+const COST = { 'verify-ai-quick': 45, 'verify-ai-mind': 12, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-cup-flex-ui': 20, 'verify-title-music': 70, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
   'verify-manual-set-match': 12, 'verify-controls-ui': 11, 'verify-chat-week': 11, 'verify-ext-save': 9, 'verify-web020': 9, 'verify-srv-host': 7 }, COST_DEF = 1;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));

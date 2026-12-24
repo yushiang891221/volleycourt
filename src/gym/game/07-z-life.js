@@ -6,7 +6,7 @@
 //   自己、隊友、對手、電腦、別的真人都走 avDrive（07-net.js），所以都會做；第一人稱看自己時不做（鏡頭會跟著晃）
 // 12-24 使用者看過測試站：防守墊步「我沒有看到有湊效欸」、攔網「手會一直抖」→ 改好給他看過之前，正式站先不開（LIFE_TEST）
 const LIFE_TEST = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-const LIFE = { on: LIFE_TEST && !/[?&]nolife\b/.test(location.search), turn: false, react: false,   // 一次上一種：先上防守墊步，轉身追球、得分反應給使用者看過再打開
+const LIFE = { on: LIFE_TEST && !/[?&]nolife\b/.test(location.search), turn: true, react: true,   // 三種都開（只在測試站，見 LIFE_TEST）；使用者說哪一種不要就把那一種關掉
   air: new Map(), last: [-1e9, -1e9], bt: 9, n: { split: 0, turn: 0, react: 0 } };   // nolife＝拍前後對照用
 const SPL = { wait: 0.12, dip: 0.1, hop: 0.2, h: 0.11, hold: 0.8 };   // 對方離地後幾秒開始蹲、蹲多久、離地多久、跳多高（公尺）、壓低站多久
 const lifeEase = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
