@@ -38,10 +38,11 @@ html.po-hud #guest-quick { height: 76px; font-size: 30px; } html.po-hud #guest-q
   background: rgba(10,20,40,.95) !important; color: #FFF4DF !important; box-shadow: 0 14px 44px rgba(0,0,0,.55) !important; font: 900 17px/1.3 'Noto Sans TC', system-ui, sans-serif !important; text-align: center !important; }
 #guest-wait::before, #guest-wait::after { content: none !important; }
 #guest-wait::backdrop { background: rgba(6,12,26,.55) !important; }
-#guest-wait .gw-t { margin: 0; font-size: 24px; } #guest-wait .gw-me { margin: 4px 0 0; color: #C9D3E6; font-size: 16px; font-weight: 700; }
-#guest-wait .gw-n { margin: 14px 0 12px; font: 400 92px/1 Anton, sans-serif; color: #FFB81C; font-variant-numeric: tabular-nums; }
+#guest-wait .gw-t { margin: 0 !important; font-size: 24px !important; color: #FFF4DF !important; outline: none; } #guest-wait .gw-me { margin: 4px 0 0; color: #C9D3E6; font-size: 16px; font-weight: 700; }
+#guest-wait .gw-n { margin: 14px 0 12px; font: 400 92px/1 Anton, sans-serif; color: #FFB81C !important; font-variant-numeric: tabular-nums; }
 #guest-wait .gw-bar { height: 6px; margin: 0 0 22px; border-radius: 3px; background: rgba(255,244,223,.18); overflow: hidden; } #guest-wait .gw-bar i { display: block; height: 100%; background: #FFB81C; transform-origin: 0 50%; transition: transform 1s linear; }
 #guest-wait .gw-b { display: flex; gap: 12px; }
 #guest-wait button { all: unset; box-sizing: border-box; flex: 1; height: 52px; font: 900 19px/52px 'Noto Sans TC', system-ui, sans-serif; text-align: center; white-space: nowrap; cursor: pointer; background: rgba(255,244,223,.22); color: #FFF4DF; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 #guest-wait button.go { flex: 1.5; background: #FFB81C; color: #101723; } #guest-wait button:hover { filter: brightness(1.1); } #guest-wait button:focus-visible { text-decoration: underline; text-underline-offset: 5px; }
 #guest-wait.in .gw-b, #guest-wait.in .gw-bar { visibility: hidden; }
+html.m-touch #guest-wait { width: 340px !important; padding: 14px 20px 18px !important; } html.m-touch #guest-wait .gw-t { font-size: 19px !important; } html.m-touch #guest-wait .gw-me { margin: 0; font-size: 14px; } html.m-touch #guest-wait .gw-n { margin: 8px 0; font-size: 58px; } html.m-touch #guest-wait .gw-bar { margin-bottom: 14px; } html.m-touch #guest-wait button { height: 44px; font-size: 16px; line-height: 44px; }
