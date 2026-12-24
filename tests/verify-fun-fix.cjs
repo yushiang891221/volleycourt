@@ -11,14 +11,17 @@ const root = path.resolve(__dirname, '..'), read = (p) => fs.readFileSync(path.j
   const h = open('items');
   try {
     const ais = [...h.g.VM.ai.keys()], A = h.g.VM.ai.get(ais[0]), B = h.g.VM.ai.get(ais[1]), send = (d, id) => h.receive('fun-item', d, id); assert(A && B, '場上要有兩個電腦');
-    state(h, 'p1', 0, ['p1', 'p2']); send({ k: 'slip', by: ais[0] }, 'p2'); assert(!(A.down > 0), '不是房主送的不收');
-    state(h, 'p2', 0); assert.equal(h.owner, 'p1', '換房主次數沒變：不能自己說是房主'); state(h, 'p2', 1, ['p1', 'p2']); assert.equal(h.owner, 'p1', '名單第一個不是他：不算');
-    state(h, 'p2', 1); assert.equal(h.owner, 'p2', '原房主斷線，換 p2');
-    send({ k: 'slip', by: ais[0] }, 'p2'); assert(A.down > 0, '新房主說電腦踩到香蕉：要滑倒');
+    const quiet = (all, set = all) => { h.ownerAt -= all; h.ownerStAt -= set; };   // 假裝原房主多久沒送東西、多久沒送房間設定
+    state(h, 'p1', 2, ['p1', 'p2']); assert.equal(h.ownerTerm, 2, '開賽前就換過房主：照他自己說的次數記'); send({ k: 'slip', by: ais[0] }, 'p2'); assert(!(A.down > 0), '不是房主送的不收');
+    state(h, 'p2', 999999); send({ k: 'slip', by: ais[0] }, 'p2'); assert.equal(h.owner, 'p1', '房主還在：亂送很大的次數搶不走'); assert(!(A.down > 0));
+    h.ownerNext = null; quiet(3000); state(h, 'p2', 2); assert.equal(h.owner, 'p1', '次數沒變：不能自己說是房主'); state(h, 'p2', 3, ['p1', 'p2']); assert.equal(h.owner, 'p1', '名單第一個不是他：不算');
+    h.receive('st', { x: 0, z: 0, y: 0, yaw: 0, p: 0 }, 'p1'); state(h, 'p2', 3); assert.equal(h.owner, 'p1', '原房主剛斷：先記著'); quiet(2000);
+    send({ k: 'slip', by: ais[0] }, 'p2'); assert.equal(h.owner, 'p2', '原房主沒聲音了，換 p2'); assert(A.down > 0, '新房主說電腦踩到香蕉：要滑倒');
     send({ k: 'small', by: ais[1] }, 'p2'); assert(B.smallT > h.g.VM.t, '縮小有效'); send({ k: 'dash', by: ais[1] }, 'p2'); assert(B.dashT > h.g.VM.t, '衝刺鞋有效'); send({ k: 'pan', by: ais[1] }, 'p2'); assert(B.panT > h.g.VM.t, '平底鍋有效');
     state(h, 'p1', 0); assert.equal(h.owner, 'p2', '舊房主回來還以為自己是房主：搶不回去'); send({ k: 'pan', by: ais[1], off: 1 }, 'p1'); assert(B.panT > 0, '舊房主送的不收');
     for (const term of [NaN, -1, 1.5, '9', 1e9, undefined]) state(h, 'p1', term); h.receive('room-settings', null, 'p1'); h.receive('room-settings', { e: 'state', order: 'p1', term: 9 }, 'p1'); assert.equal(h.owner, 'p2', '怪資料不算');
-    state(h, 'p1', 2); assert.equal(h.owner, 'p1', 'p2 也走了，又換回 p1');
+    quiet(3000); state(h, 'p1', 4); assert.equal(h.owner, 'p1', 'p2 也走了，又換回 p1');
+    quiet(0, 13000); state(h, 'p3', 4); assert.equal(h.owner, 'p3', '兩個人同時接手：退掉的那個不再送設定，換成還在送的（沒下場的人也可以）');
   } finally { h.stop(); }
   const n = open('none'); try { state(n, 'p2', 5); assert.equal(n.owner, 'p1', '一般模式不動'); } finally { n.stop(); }
 
