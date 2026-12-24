@@ -4,6 +4,11 @@ const { makeDb } = require('./supabase-db.cjs');
 (async () => {
   const db = await makeDb();
   if (!db) { console.log('SKIP login-week-db（沒有 PGlite）'); return; }
+  // 082（12-24 使用者選「新手固定有」）：全部 SQL 依序跑完後，沒有截止日
+  assert.equal((await db.query(`select public.week_end() > date '9000-01-01' as r`)).rows[0].r, true, '082 之後沒有截止日');
+  const WEEK_END = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/ball-look.js'), 'utf8').match(/export const WEEK_END = '([^']+)'/)[1];
+  assert.equal((await db.query('select public.week_end()::text as r')).rows[0].r, WEEK_END, '網頁和資料庫的截止日要一樣');
+  const realEnd = (await db.query(`select pg_get_functiondef('public.week_end()'::regprocedure) as r`)).rows[0].r;
   // 12-08 管理平台可以改正式的任務表（supabase/041 之後），測試固定用 038 那一版、活動還沒結束，才不會跟著變
   await db.exec(`create or replace function public.week_plan() returns jsonb
 language sql immutable set search_path = '' as $$ select '[
@@ -86,8 +91,22 @@ language sql immutable set search_path = '' as $$ select '[
   await db.query(`update public.player_progress set week_claimed = array_append(week_claimed, 7) where user_id = $1`, [me]);
   await assert.rejects(() => tee(9), /bad tee/);
   assert.equal(await tee(1), 1); assert.equal(await tee(2), 1, '選過就不能換'); assert.equal(await tee(null), 1);
-  // 040：活動到 1/1（week_end）結束，之後不能領
+  // 082：過了 2027/1/1 才加入的新玩家，一樣從自己的第一天開始、領得到；領過的不能重領
+  const todayDef = (await db.query(`select pg_get_functiondef('public.team_today()'::regprocedure) as r`)).rows[0].r;
+  await db.exec(realEnd);
+  await db.exec(`create or replace function public.team_today() returns date language sql stable set search_path = '' as $$ select date '2027-03-01' $$`);
+  const late = await db.player('新來的', { coins: 0 }), lateClaim = (d) => db.as(late, 'select public.claim_week_day($1) as r', [d]).then((x) => x[0].r);
+  const lw = (await db.as(late, 'select public.login_week() as r'))[0].r;
+  assert.equal(lw.days[0].open, true); assert.equal(lw.days[1].open, false); assert.equal(lw.days[0].claimed, false);
+  await assert.rejects(() => lateClaim(1), /not yet/, '沒做完還是不能領（不是活動結束）');
+  await db.query(`insert into public.match_records(user_id, match_id, payload, exp_gain, coin_gain, created_at) values ($1, 'late-000001', $2::jsonb, 10, 3, timestamptz '2027-03-01 12:00+08')`, [late, JSON.stringify({ won: true, perf: { k: 3, a: 1 } })]);
+  assert.equal((await lateClaim(1)).ok, true, '1/1 之後也領得到');
+  assert.equal((await lateClaim(1)).dup, true, '領過的不能重領');
+  assert.equal((await db.query('select coins from public.player_progress where user_id = $1', [late])).rows[0].coins, 50, '金幣只加一次');
+  assert.equal((await claim(1)).dup, true, '舊玩家以前領過的，1/1 之後也不能重領');
+  await db.exec(todayDef);
+  // 040：之後要是再辦限時的（week_end 改回真的日期），過了就不能領
   await db.query(`create or replace function public.week_end() returns date language sql immutable set search_path = '' as $$ select date '2000-01-01' $$`);
   await assert.rejects(() => claim(4), /event over/);
-  console.log('PASS login-week-db: 只讀模式不寫入、七天任務照天打開、照比賽算、完成才能領、第 3 天拿到紅白藍球、第 2 天拿到噴漆、打開後一直累積、噴漆可放輪盤、娛樂模式和真人對戰有算、T 恤只能選一款、1/1 後不能領');
+  console.log('PASS login-week-db: 只讀模式不寫入、七天任務照天打開、照比賽算、完成才能領、第 3 天拿到紅白藍球、第 2 天拿到噴漆、打開後一直累積、噴漆可放輪盤、娛樂模式和真人對戰有算、T 恤只能選一款、沒有截止日（2027/3/1 才來的新玩家也領得到、不能重領）、設了截止日過了就不能領');
 })().catch((e) => { console.error(e); process.exit(1); });
