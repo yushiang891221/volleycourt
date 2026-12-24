@@ -54,7 +54,7 @@ const none = () => {};
 const api = window.PlayOneLobby = {
   getStance: () => '', setRemoteYaw: none, playRemoteEmote: none, onSelfPose: none, onSelfEmote: none, onSelfStance: none,   // 站姿、炫技只有舊的 3D 大廳有
   getTitle: () => P.ACHIEVEMENTS[(P.cachedProgress() || {}).title]?.title || '',
-  onStartMatch: none, onCancelMatch: none, onStartAI: none, openInvite: () => $('party-invite').showModal(),
+  onStartMatch: none, onCancelMatch: none, openInvite: () => $('party-invite').showModal(),
   setParty(v) {
     const had = members.length > 1; members = Array.isArray(v) ? v.filter(Boolean).map(m => ({ ...m })) : [];
     if (had && members.length < 2) joined = !!partyId;   // 隊友走了只剩自己：留在隊伍畫面；被請出隊伍：回到左邊的面板
@@ -157,22 +157,30 @@ addEventListener('pageshow', e => e.persisted && drawPrac());   // 從球館按�
 let joined = false, leaving = 0;
 const teaming = () => !leaving && (searching() || joined || members.length > 1);
 const settle = () => { if (leaving && !searching() && members.length < 2) { clearTimeout(leaving); leaving = 0; } };
-const mmN = mk('span', 'l2-mm-n'), mmT = mk('b', 'l2-mm-t'), seg = mk('div', 'l2-sg'), go2 = btn('l2-btn', '開始配對'), cancel = btn('l2-btn gy', '取消配對'), ai = $('match-ai'), quit = btn('l2-btn red', '退出隊伍');
+const mmN = mk('span', 'l2-mm-n'), mmT = mk('b', 'l2-mm-t'), seg = mk('div', 'l2-sg'), go2 = btn('l2-btn', '開始配對'), cancel = btn('l2-btn gy', '取消配對'), quit = btn('l2-btn red', '退出隊伍');
 const segs = ['2v2', '6v6'].map(k => { const b = btn('', NAME[k]); b.dataset.m = k; b.onclick = () => { if (k === mode) return; if (!canLead()) return toast('只有隊長可以換'); if (members.length > SIZE[k]) return toast(`隊伍有 ${members.length} 人，請選 6 對 6`); api.onMode(k); if (!partyId) setMode(k); }; seg.append(b); return b; });
-ai.className = 'l2-btn'; ai.type = 'button'; go2.onclick = () => start(mode); cancel.onclick = () => api.onCancelMatch(mode); ai.onclick = () => canLead() && api.onStartAI(mode);
+go2.onclick = () => start(mode); cancel.onclick = () => api.onCancelMatch(mode);
 quit.onclick = () => {
   leaving = setTimeout(() => { leaving = 0; drawRank(); }, 4000);   // 先把面板拉回來，不等伺服器回；4 秒還沒離開就照實際的顯示
   if (searching()) api.onCancelMatch(mode); if (partyId) api.leaveParty(); joined = false; pick = ''; focus = null; note(''); settle(); drawRank();
 };
-bar.append(mmN, mmT, seg, go2, cancel, ai, quit);
+bar.append(mmN, mmT, seg, go2, cancel, quit);
+// 揪團：js/lobby.js 連上伺服器後把按鈕放進聊天框 → 搬到「開始配對」和「退出隊伍」中間（12-24 使用者）；不是隊長、滿了、配對中不顯示
+function drawLfg() {
+  const b = $('lfg-post'); if (!b) return;
+  if (b.parentNode !== bar) { b.className = 'l2-btn l2-lfg'; go2.after(b); b.addEventListener('click', () => { setCh('lfg'); }); }   // 揪團卡出現在聊天的揪團那頁
+  b.hidden = searching() || !canLead() || members.length >= SIZE[mode];
+}
+new MutationObserver(drawLfg).observe($('chat'), { childList: true });
 function drawBar() {
   const t = teaming(), on = searching(), sec = Math.max(0, Math.floor(Number(match.seconds) || 0)), was = root.classList.contains('teaming');
   if (t !== was) {
     root.classList.toggle('teaming', t); de.classList.toggle('l2-teaming', t); modes.inert = rank.inert = prac.inert = t; squad.inert = bar.inert = !t; closeMate();
     if (t) { bodyReady = true; drawParty(); squad.classList.remove('in'); void squad.offsetWidth; squad.classList.add('in'); clearTimeout(drawBar.t); drawBar.t = setTimeout(() => squad.classList.remove('in'), 900); }
   }
-  mmN.hidden = mmT.hidden = cancel.hidden = !on; seg.hidden = go2.hidden = on; ai.hidden = !on || !match.canAI; ai.disabled = go2.disabled = !canLead(); go2.textContent = canLead() ? '開始配對' : '等隊長開始';
+  mmN.hidden = mmT.hidden = cancel.hidden = !on; seg.hidden = go2.hidden = on; go2.disabled = !canLead(); go2.textContent = canLead() ? '開始配對' : '等隊長開始';
   for (const b of segs) b.setAttribute('aria-pressed', String(b.dataset.m === mode));
+  drawLfg();
   if (on) { mmN.textContent = `${NAME[mode]} 配對中`; mmT.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
 }
 const noteEl = $('match-note'); noteEl.className = 'l2-note'; bar.append(noteEl);
@@ -338,10 +346,11 @@ async function drawBodies() {
 }
 
 // ── 右下聊天：大廳／房間（＝現在的隊伍）／球隊 ─────────────────────────
-const CH = [['lobby', '大廳'], ['party', '房間'], ['team', '球隊']], tabs = mk('div', 'l2-ct'), box = $('messages'), form = $('chat'), input = $('message'), sel = () => form.querySelector('select');
+const CH = [['lobby', '大廳'], ['lfg', '揪團'], ['party', '房間'], ['team', '球隊']], tabs = mk('div', 'l2-ct'), box = $('messages'), form = $('chat'), input = $('message'), sel = () => form.querySelector('select');
 tabs.setAttribute('role', 'tablist'); let ch = 'lobby'; const teamBox = mk('div', 'l2-team'); teamBox.setAttribute('role', 'log');
-for (const [k, name] of CH) { const b = btn('', name); b.dataset.ch = k; b.setAttribute('role', 'tab'); b.append(mk('i', 'l2-dot')); b.lastChild.hidden = true; b.onclick = e => { e.stopPropagation(); setCh(k); if (phone) setBig(true); }; tabs.append(b); }
-const hint = mk('p', 'l2-hint'), cx = btn('l2-cx'); cx.innerHTML = svg('x'); cx.setAttribute('aria-label', '收起來'); cx.onclick = e => { e.stopPropagation(); setBig(false); };
+for (const [k, name] of CH) { const b = btn('', name); b.dataset.ch = k; b.setAttribute('role', 'tab'); b.append(mk('i', 'l2-dot')); b.lastChild.hidden = true; b.onclick = e => { e.stopPropagation(); setCh(k); if (small()) setBig(true); }; tabs.append(b); }
+const hint = mk('p', 'l2-hint'), cx = btn('l2-cx'); cx.innerHTML = phone ? svg('x') : '<svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg>'; cx.setAttribute('aria-label', phone ? '收起來' : '展開聊天'); cx.onclick = e => { e.stopPropagation(); setBig(!chat.classList.contains('big')); };
+const small = () => phone || de.classList.contains('kit-on') || root.classList.contains('teaming');   // 這時聊天平常只有一句
 const body = mk('div', 'l2-cb'); body.append(box, teamBox, hint); chat.append(tabs, body, form, cx);
 input.placeholder = phone ? '輸入訊息' : '按 Enter 打字'; form.querySelector('button.orange').innerHTML = svg('send'); form.querySelector('button.orange').setAttribute('aria-label', '送出');
 const inParty = () => !!partyId && members.length > 1;
@@ -350,15 +359,26 @@ function setCh(k) {
   ch = k; chat.dataset.ch = k; tabs.querySelectorAll('button').forEach(b => { const on = b.dataset.ch === k; b.setAttribute('aria-selected', String(on)); if (on) b.lastChild.hidden = true; });
   const s = sel(); if (s) s.value = k === 'party' && inParty() ? 'party' : 'lobby';
   const no = k === 'party' ? !inParty() && '跟隊友組隊後，可以在這裡聊天' : k === 'team' && team.on === false && '加入球隊後，可以在這裡聊天'; hint.textContent = no || ''; hint.hidden = !no; input.disabled = !!no;
-  if (k === 'team') pullTeam(); bottom(); last();
+  if (k === 'team') pullTeam(); drawPosts(); bottom(); last();
 }
+// 揪團自己一頁（12-24 使用者「揪團的訊息要單獨一個，有未讀的新訊息就會跳紅色圈」）：過期（10 分鐘）的不顯示；看過哪一則記在裝置，自己發的不算未讀
+let lfgRead = +read('po.lfg.read', 0) || 0;
+function drawPosts() {
+  let open = 0, newest = 0; for (const p of box.querySelectorAll('p.lfg')) { const at = +p.dataset.at || 0; p.hidden = Date.now() - at >= 600e3; if (p.hidden) continue; open++; if (!p.dataset.mine) newest = Math.max(newest, at); }
+  if (ch === 'lfg') { if (newest > lfgRead && !document.hidden) save('po.lfg.read', String(lfgRead = newest)); hint.textContent = open ? '' : '現在沒有人揪團'; hint.hidden = !!open; }
+  tabs.querySelector('[data-ch=lfg]').lastChild.hidden = newest <= lfgRead;
+}
+setInterval(() => { if (!document.hidden) { drawPosts(); last(); } }, 15e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) drawPosts(); });
+const kindOf = p => (p.classList.contains('lfg') ? 'lfg' : p.classList.contains('party') ? 'party' : 'lobby');
 const mark = k => { if (k !== ch) tabs.querySelector(`[data-ch=${k}]`).lastChild.hidden = false; last(); };
 const lastLine = mk('p', 'l2-last'); body.append(lastLine);
-function last() { const src = ch === 'team' ? teamBox.lastElementChild : [...box.children].filter(p => p.classList.contains('chat-line') && p.classList.contains('party') === (ch === 'party')).pop() || (ch === 'lobby' ? box.querySelector('p.gm, p.notice') : null); lastLine.replaceChildren(...(src ? [...src.childNodes].filter(n => n.nodeName !== 'BUTTON').map(n => n.cloneNode(true)) : [])); if (!src && !hint.hidden) lastLine.textContent = hint.textContent; }
-function setBig(on) { if (!phone) return; chat.classList.toggle('big', on); if (on) bottom(); else input.blur(); last(); }
-chat.addEventListener('click', e => { if (phone && !chat.classList.contains('big') && !e.target.closest('button')) setBig(true); });
+function last() { const src = ch === 'team' ? teamBox.lastElementChild : [...box.children].filter(p => p.classList.contains('chat-line') && !p.hidden && kindOf(p) === ch).pop() || (ch === 'lobby' ? box.querySelector('p.gm, p.notice') : null); lastLine.replaceChildren(...(src ? [...src.childNodes].filter(n => n.nodeName !== 'BUTTON').map(n => n.cloneNode(true)) : [])); if (!src && !hint.hidden) lastLine.textContent = hint.textContent; }
+function setBig(on) { chat.classList.toggle('big', on); if (!phone) { cx.setAttribute('aria-expanded', String(on)); cx.setAttribute('aria-label', on ? '收起來' : '展開聊天'); } if (on) bottom(); else input.blur(); last(); }
+chat.addEventListener('click', e => { if (small() && !chat.classList.contains('big') && !e.target.closest('button')) setBig(true); });
+input.addEventListener('focus', () => { if (small() && !chat.classList.contains('big')) setBig(true); });   // 按 Enter 打字
+if (!phone) addEventListener('vb-kit', e => { if (e.detail) setBig(false); });   // 開別的介面時先收起來，不蓋住剛打開的
 document.addEventListener('pointerdown', e => { if (phone && chat.classList.contains('big') && !chat.contains(e.target)) setBig(false); }, true);
-new MutationObserver(recs => { for (const r of recs) for (const n of r.addedNodes) if (n.classList?.contains('chat-line') && globalThis.VBIntro?.entered && chatLive) mark(n.classList.contains('party') ? 'party' : 'lobby'); bottom(); last(); }).observe(box, { childList: true });
+new MutationObserver(recs => { for (const r of recs) for (const n of r.addedNodes) if (n.classList?.contains('chat-line') && globalThis.VBIntro?.entered && chatLive && kindOf(n) !== 'lfg') mark(kindOf(n)); drawPosts(); bottom(); last(); }).observe(box, { childList: true });
 new ResizeObserver(bottom).observe(body);   // 開介面時聊天縮成一行，要停在最新那句
 let chatLive = false; setTimeout(() => { chatLive = true; }, 6000);   // 剛進來補的舊留言不算新訊息
 form.addEventListener('submit', e => {
@@ -369,7 +389,7 @@ form.addEventListener('submit', e => {
 }, true);
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeMenu(); closeMate(); if (document.activeElement === input) input.blur(); setBig(false); return; }
-  if (e.key === 'Enter' && !e.isComposing && !root.closest('[inert]') && !document.querySelector('dialog:modal') && !e.target.closest?.('input, textarea, select, button, [contenteditable]')) { e.preventDefault(); input.focus(); }
+  if (e.key === 'Enter' && !e.isComposing && !root.closest('[inert]') && !document.querySelector('dialog:modal') && !e.target.closest?.('input, textarea, select, button, [contenteditable]')) { e.preventDefault(); if (ch === 'lfg') setCh('lobby'); input.focus(); }
 });
 addEventListener('vb-party-message', e => { if (e.detail.k !== 'party') return; const now = !!e.detail.id && (e.detail.members || []).length > 1; if (now !== setCh.was) { setCh.was = now; queueMicrotask(() => setCh(now ? 'party' : ch === 'party' ? 'lobby' : ch)); } });
 // 球隊聊天（跟比賽裡 js/room-chat.js 同一個頻道）：開著那頁 4 秒看一次、平常 90 秒，切到背景不讀

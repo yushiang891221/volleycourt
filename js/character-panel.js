@@ -8,7 +8,7 @@ import { decodeJersey, PALETTE, CUTS } from './jersey.js';
 import { BALLS, TEST_SITE, WEEK_ON, myBall, setMyBall, weekGot } from './ball-look.js';
 import { LIMITED_TEES } from './jersey-limited.js';
 import { SPRAYS, drawSpray, mySpray, setMySpray, ownedSprays } from './spray.js';
-import { emoIcon } from './emote-icons.js';
+import { emoIcon, WHEEL_RING, WHEEL_MOUSE } from './emote-icons.js';
 import { safeRenderer, idleRenderer } from './gl-safe.js';
 
 let editing = false;
@@ -307,7 +307,10 @@ export async function openEquipPanel() {
   const popShow = (k, pg = 0) => {
     popK = k; popPg = pg; pop.hidden = !k; if (!k) { pop.textContent = ''; return; }
     const w = P.myWheel(), nm = (x) => esc(P.wheelInfo(x).name), touch = document.documentElement.classList.contains('m-touch');
-    pop.innerHTML = `<div class="eqx-popbox" role="group" aria-label="炫技輪盤"><p>${emoIcon(k)}<b>${nm(k)}</b><span>放到哪一格</span></p><div class="eqx-wh">${[0, 1, 2, 3].map((i) => { const x = w[pg * 4 + i], me = x === k; return `<button type="button" class="eqx-ws s${i}${me ? ' me' : ''}${x ? '' : ' no'}" data-slot="${pg * 4 + i}">${x ? `${emoIcon(x)}<b>${nm(x)}</b>${me ? '<small>拿掉</small>' : ''}` : '<b>空</b>'}</button>`; }).join('')}<button type="button" class="eqx-pg" data-pg aria-label="換頁"><b>${pg + 1}/2</b><small>${touch ? '換頁' : 'T 換頁'}</small></button></div></div>`;
+    const pic = (x) => { const s = P.sprayOfWheel(x); return s ? `<img src="${(openEquipPanel._spr ||= {})[s] ||= drawSpray(s, 128).toDataURL()}" alt="">` : emoIcon(x); };
+    const cells = [0, 1, 2, 3].map((i) => w[pg * 4 + i]);
+    // 12-24 使用者：設定時看到的輪盤要跟比賽裡的一樣 → 同一張圓環底圖，四片扇形整片都點得到
+    pop.innerHTML = `<div class="eqx-popbox" role="group" aria-label="炫技輪盤"><p>${emoIcon(k)}<b>${nm(k)}</b><span>放到哪一格</span></p><div class="eqx-wh">${WHEEL_RING}${cells.map((x, i) => { const me = x === k; return `<button type="button" class="eqx-ws s${i}${me ? ' me' : ''}${x ? '' : ' no'}" data-slot="${pg * 4 + i}"${x ? ` aria-label="${nm(x)}"` : ''}><span>${x ? `${pic(x)}${P.sprayOfWheel(x) ? '' : `<b>${nm(x)}</b>`}${me ? '<small>拿掉</small>' : ''}` : '<b>空</b>'}</span></button>`; }).join('')}<button type="button" class="eqx-pg" data-pg aria-label="換頁">${touch ? '' : WHEEL_MOUSE}<b>${pg + 1}/2</b>${touch ? '<small>換頁</small>' : ''}</button></div></div>`;
   };
   const popFlip = () => { if (popK) popShow(popK, 1 - popPg); };
   // 這三個掛在面板上只掛一次（面板重開會重跑這個函式，換成這一次的）

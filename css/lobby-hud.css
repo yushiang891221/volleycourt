@@ -155,7 +155,6 @@ html.po-hud #start-match:hover { background: #FFC94A !important; }
 html.po-hud #start-match.mm-on { background: var(--po-clay, #D8583A) !important; color: #FFF4DF !important; font-size: 22px !important; letter-spacing: .06em; text-indent: 0; }
 html.po-hud #start-match.mm-on::after { display: none; }
 html.po-hud #start-match:disabled { filter: grayscale(.6) brightness(.8); }
-html.po-hud #match-ai:not([hidden]) { width: 100%; height: 44px; margin-top: 8px !important; border: 0 !important; border-radius: 0 !important; clip-path: var(--hud-cut); background: var(--hud-glass-2) !important; color: #FFF4DF !important; font-weight: 900; }
 
 /* 頭上名條：半透明、斜切 */
 html.po-hud .party-label { background: rgba(10, 18, 34, .62) !important; backdrop-filter: blur(6px); border: 0 !important; border-radius: 0 !important; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); padding: 4px 14px !important; }

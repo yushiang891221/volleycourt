@@ -103,7 +103,6 @@ export function installParty(api, { myLookCode, setMode }) {
   };
   api.onStartMatch = mode => { if (api.canLead()) send({ k:'mm-start', mode }); };
   api.onCancelMatch = () => send({ k:'mm-cancel' });
-  api.onStartAI = () => { if (api.canLead()) send({ k:'mm-ai-now' }); };
   // 大廳轉角色、炫技：同步給隊友（轉的時候最多每 0.2 秒送一次，放開時一定送最後的方向）
   let poseT = 0, poseLater = 0;
   api.onSelfPose = (yaw, final) => {
