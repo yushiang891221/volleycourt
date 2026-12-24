@@ -1436,7 +1436,12 @@ body.touch-ui .tc-card { top: 36%; } body.touch-ui .tc-card b { font-size: 20px;
 html[data-tc="move"] body.touch-ui .tc-joy { display: block; position: absolute; left: 13%; bottom: 14%; width: 108px; height: 108px; border-radius: 50%; border: 3px solid #F2B705; background: rgba(11,27,58,.45); }
 .tc-joy i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: #F2B705; animation: tcJoy 1.4s ease-in-out infinite; }
 @keyframes tcJoy { 0%, 20%, 100% { transform: none; } 55%, 80% { transform: translateY(-26px); } }
+html.tc-on .tgyro, html.tc-on #temo,   /* 12-24 開場 3 分鐘：教學時黃色只留該按的那一顆，教完或跳過就回來 */
 html.tc-on #wk-keys, html.tc-on #wk-act, html[data-tc] #wk-act, html.tc-hold .mp-tag, html.tc-on .vb-cue, html.tc-on .vb-ring, html[data-tc] #vm-call, html.tc-hold .wk-cross { visibility: hidden; }
 html[data-tc] body.touch-ui .vpad button.tb { opacity: .22 !important; filter: grayscale(.7) !important; }
 html[data-tc="bump"] body.touch-ui .vpad button.tb-bump, html[data-tc="set"] body.touch-ui .vpad button.tb-set, html[data-tc="spike"] body.touch-ui .vpad button.tb-spike, html[data-tc="block"] body.touch-ui .vpad button.tb-block, html[data-tc="jump"] body.touch-ui .vpad button.tb-jump { opacity: 1 !important; filter: brightness(1.15) !important; box-shadow: 0 0 0 5px #F2B705, 0 0 30px 10px rgba(242,183,5,.6); }
 html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important; filter: none !important; }
+/* 12-24 積分賽切到別的視窗、電腦先代打（07-z-away.js） */
+#away-note { position: absolute; left: 50%; top: 34%; z-index: 12; transform: translateX(-50%); padding: 10px 22px; border-radius: 8px; background: rgba(12, 20, 42, .82); color: #FFF4DF; font: 900 20px/1.3 'Noto Sans TC', system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+#away-note[hidden] { display: none; }
+body:has(#away-note:not([hidden])) #room-flow { visibility: hidden; }   /* 代打時別再寫「等待所有球員進場」 */

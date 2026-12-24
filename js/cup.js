@@ -11,7 +11,7 @@
 //   資料在 Supabase（supabase/058_cups.sql）；抽籤、開房、帶人進場、記結果由台北伺服器做（server/shared/cup.mjs）。
 //   省流量（12-17 使用者「這感覺會是一個很大的資料量 要盡量壓低」）：清單存在本機 3 分鐘（進大廳不重讀）；
 //     視窗開著：清單每 60 秒、一場每 30 秒帶版本號檢查（沒變只回一行）；伺服器說「有更新」只在視窗開著才讀；到了報到開放／截止／開賽才再讀。
-import { hasEmoji, EMOJI_NAME_MSG } from './profanity.js';
+import { hasEmoji, EMOJI_NAME_MSG, badSlur, NAME_MSG } from './profanity.js';
 import { podiumHtml, ensureCss as podiumCss, upgrade3d } from './cup-podium.js';   // 12-20 頒獎畫面
 import { PRE, THIRD, STALE, podiumOf, matchLabel, matchAt, allMatches, drawBracket, realFormat, groupCount, roundName, alive, nextOf, readyAt, forecast, lastActivity, bestOf, planRows, isDone } from './cup-rules.js';   // 12-24 賽程規則：跟台北共用一份
 import * as FX from './cup-flex.js';   // 12-24 休息、改天、循環／分組、主辦現場面板（supabase/081）
@@ -940,6 +940,7 @@ async function submitHost(f) {
   if (!(at > 0)) return bad('開賽時間不對');
   if (!(mt >= 2 && mt <= 16)) return bad('隊伍數 2～16');
   if (hasEmoji(v.cupname) || hasEmoji(v.cuptitle)) { msg = EMOJI_NAME_MSG; drawDlg(); return; }
+  if (badSlur(v.cupname) || badSlur(v.cuptitle)) { msg = NAME_MSG; drawDlg(); return; }
   const edit = view === 'edit' && cur, fx = sched ? FX.readForm(v) : null;
   if (!edit && !tester && !(v.co1 && v.co2)) return bad('要再找兩位一起主辦');
   if (fx?.format === 'rr' && mt > 6) return bad('循環賽最多 6 隊', 'plan');
