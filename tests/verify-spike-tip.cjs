@@ -42,9 +42,9 @@ let n = 0, fast = 0; for (let r = -30; r <= 24; r += 3) for (const dz of [-0.4, 
   if (a.km >= 115) { fast++; assert(!/揮太/.test(a.pop), '打得快就不要說：' + a.pop); }
 }
 assert(fast > 3);
-// 站別：正式站預設關、不放鈕；測試站預設開，記得住
+// 站別：正式站一律開（12-24 使用者說可以）、不放鈕；測試站預設開，記得住
 const init = V.slice(V.indexOf('(function spkTipInit'), V.indexOf('})();', V.indexOf('(function spkTipInit')) + 5);
 const site = (hostname, search = '', saved = null) => { const S = { on: false }; let btn = 0; new Function('SPKTIP', 'location', 'localStorage', 'document', 'testDock', 'addEventListener', init)(S, { hostname, search }, { getItem: () => saved, setItem() {} }, { body: {}, createElement: () => ({ style: {}, addEventListener() {} }) }, () => btn++, () => {}); return [S.on, btn]; };
-assert.deepEqual(site('playone.fyi'), [false, 0]); assert.deepEqual(site('playone.fyi', '?spt=1', '1'), [false, 0]); assert.deepEqual(site('private-test.volleycourt-static.pages.dev'), [true, 1]); assert.deepEqual(site('private-test.volleycourt-static.pages.dev', '', '0'), [false, 1]);
+assert.deepEqual(site('playone.fyi'), [true, 0]); assert.deepEqual(site('playone.fyi', '?spt=0', '0'), [true, 0]); assert.deepEqual(site('private-test.volleycourt-static.pages.dev'), [true, 1]); assert.deepEqual(site('private-test.volleycourt-static.pages.dev', '', '0'), [false, 1]);
 for (const f of ['en', 'ja']) { const d = fs.readFileSync(path.join(root, `js/i18n/${f}.js`), 'utf8'); for (const w of ['揮太早', '揮太晚']) assert(d.includes(`"${w}":`), f + ' 沒有 ' + w); }
 console.log(`PASS spike-tip：太早、太晚、揮空都說對，打得準不說；新舊 ${n} 球出手一模一樣`);

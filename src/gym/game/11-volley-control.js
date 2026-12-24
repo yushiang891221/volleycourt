@@ -1085,7 +1085,7 @@ function vbSpikeScore(b, H, C, chg, d) {
 // ---- 12-24 使用者「打球手感先改哪一個」選「扣球說太早太晚」：只多說原因，判定、時機、球速都不動
 //   打到了但時機沒抓好（上面第①項低於 min＝差 0.045 秒以上，球速最多剩八成）→ 跳字第二行的高度換成「揮太早／揮太晚」（紅字，跟舉球、接球沒打好同色）；時機好照舊寫高度
 //   揮空：球這一跳到過手邊才揮＝揮太晚；球還會掉到手邊＝揮太早；根本構不到就不說
-//   先放測試站比較：左邊「測試」裡的「扣球提示 新／舊」（存在這台裝置，網址 ?spt=0／1 也可以）；正式站先用舊的
+//   先放測試站比較：左邊「測試」裡的「扣球提示 新／舊」（存在這台裝置，網址 ?spt=0／1 也可以）；正式站用新的
 const SPKTIP = { on: false, min: 0.8 };
 (function spkTipInit() {
   let test = false, v = null;
@@ -1093,8 +1093,8 @@ const SPKTIP = { on: false, min: 0.8 };
     test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     const u = new URLSearchParams(location.search).get('spt') ?? localStorage.getItem('vbSpkTip'); if (/^[01]$/.test(u || '')) v = +u;
   } catch (e) { /* 沒有 localStorage 就用預設 */ }
+  SPKTIP.on = test ? v !== 0 : true;   // 12-24 使用者看過測試站說可以：正式站一律用新的，沒有切換鈕
   if (!test) return;
-  SPKTIP.on = v !== 0;
   if (typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
   const make = () => {
     const el = document.createElement('button'); el.type = 'button';
@@ -2408,10 +2408,17 @@ function vbMatePass(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有�
 }
 /* 12-18 使用者（手機）：「一傳到舉球中間沒有落點圈」→ 練習模式的拋球（自己拋起來要舉的球、專項舉球陪練傳過來的球）以前有藍色站位圈，12-17 藍圈拿掉後什麼都沒有 → 也畫白色落點圈。
    隊友一傳、練習拋球這兩種只畫圈（VB.land）：不放進 VB.target，所以不會亮「接球」鍵、不會提示按住接球、也不把人帶過去（這球是要舉的） */
+/* 12-24 使用者「剛發現多個練習模式都沒有落點圈」：以前只有舉球挑戰有圈，接發球、跑動舉球、接球挑戰、自己墊起來的球都沒有 → 只要是飛過來要你碰的球都畫，一樣只畫圈（VB.land）。
+   不傳球＝這種練習有沒有要碰的球；傳球＝這一顆要不要畫（還沒碰到、還沒落地）。攻擊有黃圈、發球有瞄準圈、攔網不用接 → 不在表裡。以後加新的練習：會飛過來的就加進這張表 */
+const DRILL_FEED = { set: 'bump', fset: 'bump', srecv: '', defense: 'spike' };   // 練習代號 → 飛過來時這顆球最後一下是什麼（發球沒有記號）
+function vbDrillFeed(b) {
+  const D = TUT_COACH.drill, k = D && DRILL_FEED[D.mode]; if (k === undefined) return false;
+  return !b || (b === TUT_COACH.ball && !TUT_COACH.settled && !b.mine && !b.floorHit && (b.lk || '') === k);
+}
 function vbAssist(inputMag, dt) {
   VB.target = null; VB.land = null;
-  const drill = !!TUT_COACH.drill, prac = !VM.on && !VB.npc && (!TUT_COACH.id || (drill && TUT_COACH.drill.mode === 'set'));   // 自由練習（沒開陪練）、專項舉球
-  if ((drill && !prac) || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;   // 專項要自行判讀球路與移位（舉球專項只畫傳過來的球）
+  const drill = !!TUT_COACH.drill, prac = !VM.on && !VB.npc && !TUT_COACH.id;   // prac＝自由練習的自己玩（沒開陪練）
+  if ((drill && !vbDrillFeed()) || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;
   if (walk.hold || walk.sit) return null;
   const ct = vbCourt(); if (!ct) return null;
   const sg = Math.sign(ct.lx) || 1, hold = typeof vbRcvHold === 'function' && vbRcvHold(), aM = VB.assistM > 0 ? VB.assistM : 0; let best = null, land = null;
@@ -2419,7 +2426,7 @@ function vbAssist(inputMag, dt) {
     /* 12-07 使用者：攔網 touch 過的球沒有落點提示、很難抓去哪接 → 攔網碰過的球（自己攔到的也算，攔網不算一次觸球）整個半場都提示，不自動帶身體 */
     /* 12-14 使用者：TOUCH OUT 的球都沒有落點 → 舉球後 4 秒內不畫的規則也擋到攔網碰過的球（舉球到攔網不到 2 秒）；最後一下是攔網就照畫，攔完又舉起來的照舊不畫。自己攔完還在空中也先畫出來 */
     const blk = b.lk === 'block' || (b.blkT && performance.now() - b.blkT < 5000 && !(b.setT > b.blkT)), mate = !blk && typeof vbMatePass === 'function' && vbMatePass(b),
-      feed = !blk && prac && (b.selfToss ? !b.lk : b.lk === 'bump' && !b.mine), far = blk || mate || feed;
+      feed = drill ? vbDrillFeed(b) : !blk && VB.npc ? !!b.lkNpc && !b.mine && !b.floorHit && b.lk !== 'set' /* 陪練對碰打過來、墊過來的（舉給你的有黃圈） */ : !blk && prac && (b.selfToss && !b.lk || b.lk === 'bump' && (!b.mine || !b.floorHit)), far = blk || mate || feed;
     if (drill && !feed) continue;
     if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || (!far && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000)))) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
     const bp = vbTruePos(b), keep = VB.target && VB.target.b === b, [cl] = toLocalOf(ct.c, bp.x, bp.z); if (Math.sign(cl) !== sg) b.oppT = performance.now();   /* keep：已經在提示的球，門檻放寬一點才消失（不會在邊界閃） */
@@ -2879,6 +2886,8 @@ async function vmGotResult(d) {
   const MR = my || ff || netRanked() ? await import('./js/match-result.js').catch(() => null) : null;   // 結算面板（等級、六角圖、長條圖、解說、排名）
   if (MR) { try { MR.showMatchResult({ won, final: multi ? `局數 ${d.sets[0]}：${d.sets[1]}${Array.isArray(d.setLog) && d.setLog.length > 1 ? `（${d.setLog.filter((x) => Array.isArray(x) && x.length === 2).map((x) => x.join(':')).join('、')}）` : ''}` : `${d.sc[0]}：${d.sc[1]}`, scoreLabel: ff ? `${ff.team === team ? '隊友' : '對手'}${ffWho}離開比賽（棄權）・比分` : netRanked() ? '最終比分（伺服器裁判）' : '最終比分', my, isMvp: mvp, rate: d.rate, perf: d.perf, mvp: d.mvp, bestLoser: d.bestLoser, teams: d.team, myTeam: team, me, nameOf: vmName, teamLabel: vmTeamLabel, spk, st: { k: hp.k | 0, b: hp.b | 0, a: hp.a | 0, as: hp.as | 0, rc: hp.rc | 0, fs: hp.fs | 0, t: hp.t | 0, e: hp.e | 0, sp: hp.sp | 0, bt: hp.bt | 0, sv: hp.sv | 0, es: hp.es | 0, eb: hp.eb | 0, st: hp.st | 0, sn: hp.sn | 0, sg: hp.sg | 0, sf: hp.sf | 0, av: hp.av | 0, op: hp.op | 0, kb: hp.kb | 0, bx: hp.bx | 0, ek: hp.ek | 0, et: hp.et | 0, em: hp.em | 0, ef: hp.ef | 0 } }); unlockMouse(); vmResultHlBtn(); } catch (x) { console.warn('結算面板', x); } }
   if (GUEST) { if (MR) MR.setTrialEnd({ home: trialHome, again: trialAgain, login: () => guestLogin('record'), tip: LOGIN_TIP }); else trialHome(); return; }   // 12-24 訪客（跟電腦打、訪客之間配對都是）：不記戰績、經驗、金幣，按鈕是「再打一場」「回大廳」
+  // 12-24 使用者選「照算」：代打到打完＝中途離開，贏了不加分、也不給經驗。伺服器不會送戰績來，不要等 20 秒再寫「記錄失敗」
+  if (d.subEnd) { MR?.setMatchRewardError(won && !/[?&]cup=\d+/.test(location.search) ? '電腦代打到打完，這場不加分也不給經驗' : '電腦代打到打完，這場不給經驗'); return; }
   try {
     const { recordMatch, recordMatchExtra, ACHIEVEMENTS, cachedProgress, EXP_PER_LEVEL } = await import('./js/progress.js');
     // 12-05 資安：伺服器裁判的比賽由伺服器記（經驗、金幣），這裡只等結果；只有自己電腦知道的完美接球、setter、浪子另外補（不給經驗金幣）

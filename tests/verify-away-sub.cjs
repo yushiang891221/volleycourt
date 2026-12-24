@@ -1,8 +1,8 @@
-// 12-24 使用者「要代打」：積分賽切到別的視窗，5 秒後電腦代打，回來馬上換回本人（src/gym/game/13-z-away.js）
+// 12-24 使用者「要代打」：積分賽切到別的視窗，5 秒後電腦代打，回來馬上換回本人（src/gym/game/07-z-away.js）
 // 一、人不在（分頁藏起來；電腦視窗失去焦點）才不回報；手機不看焦點；盃賽、觀眾、一般房間不做
 // 二、真的伺服器比賽（host.mjs）：切走 4 秒回來＝沒事；切走 5 秒＝代打；回來馬上換回，連續第二次也不用等冷卻
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { pathToFileURL } = require('node:url');
-const root = path.resolve(__dirname, '..'), src = fs.readFileSync(path.join(root, 'src/gym/game/13-z-away.js'), 'utf8');
+const root = path.resolve(__dirname, '..'), src = fs.readFileSync(path.join(root, 'src/gym/game/07-z-away.js'), 'utf8');
 let T = 1000;
 Object.defineProperty(globalThis, 'performance', { value: { now: () => T, timeOrigin: 0 }, configurable: true, writable: true });
 function page({ search = '?ranked=1', phone = false, watch = false } = {}) {
@@ -28,11 +28,13 @@ function page({ search = '?ranked=1', phone = false, watch = false } = {}) {
   for (const o of [{ search: '?room=abc' }, { search: '?ranked=1&cup=3' }, { watch: true }]) { const q = page(o); q.hidden = true; q.focus = false; assert(!q.vmAway(), '不做：' + JSON.stringify(o)); }
 }
 {   // 代打中打完：VM.wire 已經清掉，還是要收到結算（同一場的才收）
-  const { parse } = require('acorn'), m = fs.readFileSync(path.join(root, 'src/gym/game/13-match-6v6.js'), 'utf8'), fn = parse(m, { ecmaVersion: 'latest', sourceType: 'module', allowAwaitOutsideFunction: true }).body.find(n => n.id?.name === 'vmOnNet');
-  const run = (VM, d) => { const got = []; new Function('VM', 'netRanked', 'toBtn', 'vmNums2', 'drawScore', 'ROOM', 'vmGotResult', 'vmAwayNote', 'clearTimeout', 'd', m.slice(fn.start, fn.end) + "; vmOnNet(d, 'srv');")(VM, () => true, () => {}, x => x, () => {}, null, x => got.push(x), () => {}, () => {}, d); return got.length; };
+  const { parse } = require('node:module').createRequire(path.join(root, 'server/package.json'))('acorn'), m = fs.readFileSync(path.join(root, 'src/gym/game/13-match-6v6.js'), 'utf8'), fn = parse(m, { ecmaVersion: 'latest', sourceType: 'module', allowAwaitOutsideFunction: true }).body.find(n => n.id?.name === 'vmOnNet');
+  let last = null;
+  const run = (VM, d) => { const got = []; new Function('VM', 'netRanked', 'toBtn', 'vmNums2', 'drawScore', 'ROOM', 'vmGotResult', 'vmAwayNote', 'clearTimeout', 'd', m.slice(fn.start, fn.end) + "; vmOnNet(d, 'srv');")(VM, () => true, () => {}, x => x, () => {}, null, x => { last = x; got.push(x); }, () => {}, () => {}, d); return got.length; };
   const d = { e: 'result', id: 'r1', session: 's1', sc: [15, 9], team: [['p'], ['q']] }, V = o => ({ host: false, hostId: 'srv', wire: null, ...o });
-  const v = V({ subMe: true, subSes: 's1' }); assert.equal(run(v, d), 1, '代打中打完：開結算'); assert(!v.subMe && v.phase === 'over', '不再一直要回位置'); assert.equal(run(v, d), 0, '同一份結算只開一次');
-  assert.equal(run(V({ subMe: true, subSes: 's0' }), d), 0, '別場的結算不收'); assert.equal(run(V({ subSes: 's1' }), d), 0, '沒在代打、也沒有比賽：照舊不收'); assert.equal(run(V({ wire: { session: 's1' } }), d), 1, '人在場上：照舊');
+  const v = V({ subMe: true, subSes: 's1' }); assert.equal(run(v, d), 1, '代打中打完：開結算'); assert.equal(last.subEnd, true, '告訴結算「代打到打完」'); assert(!v.subMe && v.phase === 'over', '不再一直要回位置'); assert.equal(run(v, d), 0, '同一份結算只開一次');
+  assert.equal(run(V({ subMe: true, subSes: 's0' }), d), 0, '別場的結算不收'); assert.equal(run(V({ subSes: 's1' }), d), 0, '沒在代打、也沒有比賽：照舊不收'); assert.equal(run(V({ wire: { session: 's1' } }), d), 1, '人在場上：照舊'); assert(!last.subEnd, '人在場上打完：照常等經驗');
+  { const v2 = fs.readFileSync(path.join(root, 'src/gym/game/11-volley-control.js'), 'utf8'), a = v2.indexOf('if (d.subEnd)'), b = v2.indexOf('srvRewardWait(d.id)'); assert(a > 0 && a < b, '代打到打完：馬上寫原因，不等伺服器的戰績'); }
 }
 { const net = fs.readFileSync(path.join(root, 'src/gym/game/07-net.js'), 'utf8');
   assert(/publish: \(t, d\) => \{\s*netCount\(\);[^\n]*\n\s*if \(mainNet\) \{ if \(vmAwayMute\(t\)\) return; if \(t === 'room-match-sync' && vmAwayFresh\(\)\) d = \{ \.\.\.d, fresh: 1 \}; \}/.test(net), '送訊息的出口有先問 vmAwayMute');

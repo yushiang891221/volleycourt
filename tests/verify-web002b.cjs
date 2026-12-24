@@ -110,7 +110,8 @@ function setup({ hash = '', search = '', reduced = false, nickname = '', failure
   });
   await check('new account makes a character first; the title screen never asks for a server', async () => {
     const n = setup({ newAccount: true }); n.els.start.fire('click'); await flush(); n.tick(420); n.entered();
-    assert.deepEqual(n.edits, ['create']); assert.equal(n.local.get('po.guide.must'), '1'); assert.equal(n.counts().selects, 0, '12-23 使用者：開始遊戲不用選伺服器'); assert(!n.imports.includes('./servers.js'), '進大廳不等伺服器清單');
+    assert.deepEqual(n.edits, ['create']); assert.equal(n.local.get('po.guide.must'), '1', '還沒打過：打完第一場才介紹'); assert.equal(n.counts().selects, 0, '12-23 使用者：開始遊戲不用選伺服器'); assert(!n.imports.includes('./servers.js'), '進大廳不等伺服器清單');
+    const tried = setup({ newAccount: true }); tried.local.set('vb.trial.done', '1'); tried.els.start.fire('click'); await flush(); tried.tick(420); assert.equal(tried.local.get('po.guide.must'), '2', '當訪客時打完過：這次進大廳就介紹');
     const old = setup(); old.els.start.fire('click'); await flush(); old.tick(420); old.entered(); assert.deepEqual(old.edits, []);
     const first = setup({ savedServer: null }); first.els.start.fire('click'); await flush(); first.tick(420); first.entered(); assert.equal(first.counts().selects, 0, '第一次來、沒選過也不問');
     const none = setup({ servers: [] }); none.els.start.fire('click'); await flush(); none.tick(420); none.entered(); assert.equal(none.counts().selects, 0, '沒有伺服器清單就不問');

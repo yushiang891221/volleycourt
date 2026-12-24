@@ -26,7 +26,7 @@
           const { editAppearance } = await import('./character-panel.js');
           intro.close(); intro.hidden = true;
           await editAppearance('create');
-          try { localStorage.setItem('po.guide.must', '1'); } catch {}   // 12-07 新帳號：進大廳一定要看完功能介紹（js/lobby-guide.js）
+          try { localStorage.setItem('po.guide.must', localStorage.getItem('vb.trial.done') === '1' ? '2' : '1'); } catch {}   // 新帳號：12-24 起打完第一場才介紹功能（js/lobby-guide.js）；當訪客時打完過的，這次進大廳就看
         }
         creatorReady = true;
         // 12-23 使用者「開始遊戲那裏先改成不用選伺服器」：直接進大廳，連 js/servers.js pickServer 選的那台（選過的／清單第一台）
