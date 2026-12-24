@@ -149,6 +149,7 @@ export async function mountMatchLoading(root, { map = 'arena', mode = '', title 
     const av = makePlayer(decodeLook(look), own || teamKit(p.t), 1); await realReadyOf(av); if (dead) return;
     av.g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); av.g.rotation.y = p.t ? -0.22 : 0.22; sc.add(av.g);   // 稍微轉向中間，兩隊面對面
     av.g.updateMatrixWorld(true); syncReal(av, 1 / 30); av.g.updateMatrixWorld(true);
+    av.g.traverse((o) => { if (o.userData.of) o.visible = o.userData.of.visible; });   // 12-25 描邊：球場那邊每一格都照「離球場鏡頭多遠」開關描邊，會把這裡的也關掉 → 拍之前照本來的樣子打開
     const at = av.real?.B?.head?.getWorldPosition(new THREE.Vector3()) || new THREE.Vector3(0, 1.55, 0);
     cam.position.set(at.x, at.y + 0.06, at.z + 0.66); cam.lookAt(at.x, at.y + 0.045, at.z); cam.updateMatrixWorld(true);
     openGl(); gl.render(sc, cam); const c = p.cv.getContext('2d'); c.clearRect(0, 0, HEAD, HEAD); c.drawImage(gl.domElement, 0, 0, HEAD, HEAD); sc.remove(av.g); p.cv.classList.add('on');
@@ -159,7 +160,7 @@ export async function mountMatchLoading(root, { map = 'arena', mode = '', title 
       catch (e) { console.warn('[載入畫面頭像]', e); } finally { closeGl(); busy = null; }
     })();
   }
-  const setLook = (p, look) => { if (!p || !look || p.look === look || dead) return busy; p.look = look; todo.set(p, look); return drawHeads(); };
+  const setLook = (p, look) => { const key = look + '|' + JSON.stringify((!p?.info.me && p?.info.id && window.rankedPeerTj?.(p.info.id)) || 0); if (!p || !look || p.look === key || dead) return busy; p.look = key; todo.set(p, look); return drawHeads(); };   // 12-25 外觀一樣、球衣晚到也要重畫
   for (const p of people) setLook(p, p.info.look);
   const at = (t, k) => people.find((q) => q.t === t && q.k === k);
 

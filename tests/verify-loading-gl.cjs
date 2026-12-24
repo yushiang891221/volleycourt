@@ -63,11 +63,20 @@ let br, ws, prof;
     ok(new Set(a.filter((x) => x.rgb).map((x) => x.rgb.join())).size > n, `${nm}：每個人的頭像不一樣`);
     ok(await until('live() === 0', 10), `${nm}：畫完 3D 就還掉（還活著 ${await ev('live()')} 份）`); await shot(`${u.slice(3)}-${n}-1`);
     await ev('ml.setLook(1, 0, lk)'); const d = await ev('look()'); ok(d[n].n > 15 && JSON.stringify(d.filter((_, i) => i !== n)) === JSON.stringify(a.filter((_, i) => i !== n)), `${nm}：晚到的外觀補得上、別人的不變`); ok(await until('live() === 0', 10), '補完又還掉');
+    if (n === 2) {   // 12-25 外觀先到、自己的球衣晚到：同一個外觀也要重畫；都一樣就不重畫
+      await ev(`window.rankedPeerTj = () => 'j10049h707203'; window.glN = gls.length; ml.setLook(1, 0, lk)`); const j = await ev('look()'); ok(JSON.stringify(j[n]) !== JSON.stringify(d[n]), `${nm}：球衣晚到會重畫`);
+      const g1 = await ev('gls.length'); await ev('ml.setLook(1, 0, lk)'); ok(await ev('gls.length') === g1, `${nm}：外觀、球衣都沒變就不再開 3D`); await until('live() === 0', 10);
+    }
     await size(740, 360); await sl(300); ok(await ev(`[...document.querySelectorAll('.ml-plate,.ml-head,.ml-pct')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })`), '畫面大小變了：都還在畫面裡');
     await ev('ml.setLook(0, 0, lk); 1'); await until('live() > 0', 10); await ev('ml.destroy(); 1'); await sl(300); ok(await ev('live()') === 0 && await ev(`!document.querySelector('.ml')`), '正在畫的時候關掉：也全部還掉');
     const er = await ev('errs'); ok(!er.length, '沒有錯誤 ' + er.join('｜'));
   }
   if (!process.env.ONLY_FAIL) {
+    // 12-25 等太久先用電腦外觀頂替，真人的外觀到了要換回來（shell.html 等連線玩家外觀那一段）
+    { const sh = fs.readFileSync(path.join(root, 'src/gym/shell.html'), 'utf8'), body = sh.match(/wait = wait\.filter\(\(w\) => \{.*?return true; \}\);/)[0], got = []; let peer = null, late = false;
+      const step = new Function('wait', 'late', 'window', 'ml', 'A', body + 'return wait;'), w = { rankedPeerLook: (id, l) => (peer && (l || peer.tj !== undefined) ? peer.ch : null) }, run = (x) => step(x, late, w, { setLook: (t, k, c) => got.push(c) }, { aiLook: () => '電腦' });
+      let x = [[1, 0, 'a']]; x = run(x); const g0 = got.length; late = true; x = run(run(x)); const g1 = got.join(); peer = { ch: '真人' }; x = run(run(x)); const g2 = got.join(), n2 = x.length; peer.tj = null; x = run(x);
+      ok(g0 === 0 && g1 === '電腦' && g2 === '電腦,真人' && n2 === 1 && got.join() === '電腦,真人,真人' && x.length === 0, '等太久先頂替，真人到了換回來、球衣到了再補，之後不再等 ' + got.join()); }
     // 自訂房間：不放看板、不開 3D；連上才知道的場地、玩法會補上
     await open('/t-phone', 0); ok(await ev(`!document.querySelector('.ml-plate') && gls.length === 0 && document.querySelector('.ml-title').textContent === '自訂房間'`), '自訂房間：沒有看板、完全不開 3D');
     await ev(`ml.setRoom({ map: 'beach', fun: 'none' })`); ok(await ev(`document.querySelector('.ml-title').textContent === '一般模式' && document.querySelector('.ml-line').textContent.includes('沙灘') && document.querySelector('.ml-pic').src.endsWith('/beach.webp')`), '自訂房間：連上後換成房主選的沙灘');
