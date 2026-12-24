@@ -344,6 +344,9 @@ body.touch-ui .wk-toss { left: auto; right: calc(50% + 70px); } body.touch-ui .w
 .emo-menu[data-pick="0"] .s0 .a, .emo-menu[data-pick="1"] .s1 .a, .emo-menu[data-pick="2"] .s2 .a, .emo-menu[data-pick="3"] .s3 .a { stroke: #5FF0D8; stroke-width: 9; }
 .emo-menu[data-pick="0"] .s0 :is(.n, .p), .emo-menu[data-pick="1"] .s1 :is(.n, .p), .emo-menu[data-pick="2"] .s2 :is(.n, .p), .emo-menu[data-pick="3"] .s3 :is(.n, .p) { opacity: 1; }
 .emo-menu.off .ew-ring { filter: grayscale(1); }
+/* 12-25 回合進行中不能用的那幾格變暗 */
+.emo-menu[data-no~="0"] .s0 .f, .emo-menu[data-no~="1"] .s1 .f, .emo-menu[data-no~="2"] .s2 .f, .emo-menu[data-no~="3"] .s3 .f { fill: rgba(15,23,36,.72); }
+.emo-menu:not(.off) button.no .ew-c, .emo-menu:not(.off) .fan .no { opacity: .3; filter: grayscale(1); }
 .emo-menu button { min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: #fff; box-shadow: none; }
 .emo-menu button[data-emo] { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }   /* 整片扇形都點得到 */
 .emo-menu button[data-slot="0"] { clip-path: polygon(50% 50%, 0 0, 0 100%); --x: 18.5%; --y: 50%; } .emo-menu button[data-slot="1"] { clip-path: polygon(50% 50%, 100% 0, 100% 100%); --x: 81.5%; --y: 50%; }

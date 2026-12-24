@@ -456,6 +456,9 @@ body.touch-ui .wk-toss { left: auto; right: calc(50% + 70px); } body.touch-ui .w
 .emo-menu[data-pick="0"] .s0 .a, .emo-menu[data-pick="1"] .s1 .a, .emo-menu[data-pick="2"] .s2 .a, .emo-menu[data-pick="3"] .s3 .a { stroke: #5FF0D8; stroke-width: 9; }
 .emo-menu[data-pick="0"] .s0 :is(.n, .p), .emo-menu[data-pick="1"] .s1 :is(.n, .p), .emo-menu[data-pick="2"] .s2 :is(.n, .p), .emo-menu[data-pick="3"] .s3 :is(.n, .p) { opacity: 1; }
 .emo-menu.off .ew-ring { filter: grayscale(1); }
+/* 12-25 回合進行中不能用的那幾格變暗 */
+.emo-menu[data-no~="0"] .s0 .f, .emo-menu[data-no~="1"] .s1 .f, .emo-menu[data-no~="2"] .s2 .f, .emo-menu[data-no~="3"] .s3 .f { fill: rgba(15,23,36,.72); }
+.emo-menu:not(.off) button.no .ew-c, .emo-menu:not(.off) .fan .no { opacity: .3; filter: grayscale(1); }
 .emo-menu button { min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: #fff; box-shadow: none; }
 .emo-menu button[data-emo] { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }   /* 整片扇形都點得到 */
 .emo-menu button[data-slot="0"] { clip-path: polygon(50% 50%, 0 0, 0 100%); --x: 18.5%; --y: 50%; } .emo-menu button[data-slot="1"] { clip-path: polygon(50% 50%, 100% 0, 100% 100%); --x: 81.5%; --y: 50%; }
@@ -13333,9 +13336,24 @@ function emoTossed() {   // 這一球已經拋出去（同一球記住，拋完�
   if (!(server === vmMe() ? walk.serve || walk.jserve : vmTossOut(server) != null)) return false;   // 自己發球：開始拋的動作就算（手要拿來拋球）
   EMO.tossLock = { server, seq: VM.srvSeq }; return true;
 }
-function emoKeyBlocked(id) {
+// 12-25 使用者「想要讓扁人這個炫技可以在球賽進行中的時候使用」「要有分，有些炫技不行、有些可以」：回合進行中（球拋出去到落地）能用的只有這張表
+//   可以＝短的、不會定住自己；不行＝擊掌、嘲諷、噴漆、會走會跑或做很久的（閃身步、狗熊、浪子踢球、搖頭晃腦 3.2 秒不能動）
+const EMO_RALLY = new Set(['bonk', 'thumb', 'clap', 'cheer', 'fire', 'wall', 'crown']);
+function emoKeyBlocked(id, k) {
   const tossed = emoTossed();
-  return tossed && vmTeamOf(id) >= 0;
+  return tossed && vmTeamOf(id) >= 0 && !(k && EMO_RALLY.has(k));
+}
+const emoLive = () => VM.on && emoTossed();   // 回合進行中做的動作（live）：球拋出去不用停，但一打球就放掉
+function emoActing() { return !!(walk.air || walk.dive || walk.down > 0 || walk.recv || walk.swing || walk.setQ || walk.setAim || walk.ohQ || walk.jumpPrep || walk.spike || walk.charge || walk.serve || walk.jserve || walk.hold); }   // 自己正在打球（接、舉、扣、跳、撲、發）
+// 正要碰球的人：發球的人、正在打球的人、球 0.9 秒內會到身邊的人 → 不能打人也不能被打
+function emoHot(id) {
+  if (VM.phase === 'serve' && id === emoServer()) return true;
+  if (id === vmMe() && emoActing()) return true;
+  const a = VM.ai.get(id), p2 = NET.peers.get(id); if (a && (a.y > 0 || a.vy > 0 || a.swingT > 0.1 || a.appr || a.blk || a.run || a.ext || a.down > 0)) return true;
+  if (!a && p2 && (p2.pose || p2.y > 0.1)) return true;
+  const b = VM.ball && balls.includes(VM.ball) ? VM.ball : balls.find((q) => q.room), p = emoPos(id); if (!b || !p || b.rest > 0.3) return false;
+  for (let t = 0; t <= 0.9; t += 0.1) { const s = t * (VB.ts || 1), y = b.m.position.y + b.v.y * s - 4.9 * s * s; if (y > 0 && y < 3.2 && Math.hypot(b.m.position.x + b.v.x * s - p.x, b.m.position.z + b.v.z * s - p.z) < 1.3) return true; }
+  return false;
 }
 // 自己現在有沒有在做動作（擊掌、巴頭也算）
 function emoMineOn() {
@@ -13484,7 +13502,7 @@ function emoMenuOpen() {
 }
 function emoMenuFill() {
   const m = EMO.menu, menu = $('emo-menu'); clearTimeout(EMO.menuT); menu.querySelectorAll('button').forEach((b) => b.remove());
-  Object.assign(m, { dx: 0, dy: 0, pick: null, stay: false, w: m.all.slice(m.page * 4, m.page * 4 + 4) });
+  Object.assign(m, { dx: 0, dy: 0, pick: null, stay: false, no: null, w: m.all.slice(m.page * 4, m.page * 4 + 4) });
   m.w.forEach((k, i) => { if (!k) return; const b = document.createElement('button'), c = document.createElement('span'), t = document.createElement('b'), w = wheelInfo(k); b.type = 'button'; b.dataset.emo = k; b.dataset.slot = i; b.setAttribute('aria-label', w.name);
     c.className = w.spray ? 'ew-c spr' : 'ew-c'; if (w.spray) c.append(emoSprayPic(w.spray)); else c.innerHTML = emoIcon(k); t.textContent = w.name; c.append(t); b.append(c); menu.append(b); });
   menu.dataset.empty = [0, 1, 2, 3].filter((i) => !m.w[i]).join(' '); menu.dataset.pages = m.pages;
@@ -13495,7 +13513,11 @@ function emoMenuFill() {
 const EMO_MOUSE = '<svg viewBox="0 0 24 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5 12 2l4 3.5"/><rect x="5" y="9" width="14" height="22" rx="7"/><path d="M12 14v5" stroke-width="3"/><path d="M8 34.5 12 38l4-3.5"/></svg>';
 const emoPics = new Map();
 function emoSprayPic(id) { let c = emoPics.get(id); if (!c) emoPics.set(id, c = drawSpray(id, 160)); return c; }
-function emoMenuOff() { if (EMO.menu) $('emo-menu').classList.toggle('off', emoKeyBlocked(vmMe())); }   /* 球拋出去後不能用：整圈變灰 */
+function emoMenuOff() {   /* 球拋出去後不能用的那幾格變暗；全部不能用就整圈變灰 */
+  const m = EMO.menu; if (!m) return; const el = $('emo-menu'), no = m.w.map((k) => !!k && emoKeyBlocked(vmMe(), k)), key = no.map(Number).join('');
+  el.classList.toggle('off', no.some(Boolean) && m.w.every((k, i) => !k || no[i])); if (m.no === key) return; m.no = key;
+  el.dataset.no = no.map((x, i) => (x ? i : '')).filter((x) => x !== '').join(' '); for (const x of el.querySelectorAll('[data-emo], [data-n]')) x.classList.toggle('no', no[x.dataset.slot ?? x.dataset.n]);
+}
 function emoMenuPage() { const m = EMO.menu; if (!m || m.pages < 2) return false; m.page = 1 - m.page; emoMenuFill(); return true; }
 function emoMenuUp() { const m = EMO.menu; if (!m) return; if (m.pick || m.pages < 2) { emoMenuClose(true); return; } m.stay = true; clearTimeout(EMO.menuT); EMO.menuT = setTimeout(() => emoMenuClose(false), 4000); }   /* 放開 T */
 function emoMenuMove(dx, dy = 0) {
@@ -13518,10 +13540,10 @@ function emoDo(k) {
   if (sprayOfWheel(k)) { sprayDo(sprayOfWheel(k)); return; }   // 12-07 噴漆也在 T 輪盤
   if (Object.hasOwn(EMO_KEYS, k)) { emoKeyStart(k); return; }
   const me = vmMe(), now = performance.now();
-  if (emoKeyBlocked(me)) { toast('發球後到死球前不能用'); return; }   /* 12-23 使用者：所有動作球拋出去就停 */
+  if (emoKeyBlocked(me, k)) { toast('發球後到死球前不能用'); return; }   /* 12-23 使用者：所有動作球拋出去就停 */
   if (k === 'taunt') { walk.emote = { k: 'taunt', t0: now, until: now + 1600 }; toast('嘲諷！', 1100); if (NET.on) NET.tx.publish('emo', { e: 'taunt', id: me }); return; }
   if (k === 'bonk') { bonkDo(); return; }   // 12-16 巴隊友頭（07-z-bonk.js）
-  if (k !== 'hi5' && EMOTES[k]) { walk.emote = { k: 'up', hi5: 0, t0: now, until: now + 1100 }; toast(EMOTES[k].name, 1100); if (NET.on) NET.tx.publish('emo', { e: 'em', k, id: me }); return; }   // WEB-010 解鎖的表情：頭上冒圖示
+  if (k !== 'hi5' && EMOTES[k]) { if (emoLive() && emoHot(me)) return; walk.emote = { k: 'up', hi5: 0, t0: now, until: now + 1100, live: emoLive() }; toast(EMOTES[k].name, 1100); if (NET.on) NET.tx.publish('emo', { e: 'em', k, id: me }); return; }   // WEB-010 解鎖的表情：頭上冒圖示
   if (walk.hold) { toast('手上有球，先發球或放下球才能擊掌', 1400); return; }
   // 旁邊（3.5 m 內）有同隊的人正舉手等擊掌 → 回他；沒有就自己舉手邀請
   const mp = emoPos(me); let sid = me;
@@ -13641,8 +13663,8 @@ function emoAiDrop(a) { if (VM.host && (a.pose === 14 || a.pose === 15 || a.pose
 // 球拋出去：所有動作強制停（自己、電腦、每一組擊掌、巴頭）
 function emoStopAll(now) {
   for (const H of EMO.hi5.values()) if (H.stage !== 'off') { emoBusyMark(H.members, now); emoHi5Off(H, now); for (const id of H.members) { const a = VM.ai.get(id); if (a) emoAiDrop(a); } }
-  for (const [by, K] of [...BONK.on]) { if (now - K.t0 < K.at + BONK.TAIL) emoBusyMark([by], now); bonkEnd(by); }
-  if (walk.emote && emoTeam(vmMe()) !== -1) walk.emote = null;
+  for (const [by, K] of [...BONK.on]) { if (K.live) continue; if (now - K.t0 < K.at + BONK.TAIL) emoBusyMark([by], now); bonkEnd(by); }
+  if (walk.emote && !walk.emote.live && emoTeam(vmMe()) !== -1) walk.emote = null;
 }
 // 剛剛還在做動作的人（越位用：動作把人帶離站位，球一拋被強制停，不能算他站錯）
 function emoBusyMark(ids, now = performance.now()) { const M = EMO.busyT || (EMO.busyT = new Map()); for (const id of ids) M.set(id, now); }
@@ -13659,6 +13681,7 @@ function emoStep(dt) {
   const now = performance.now(), tossed = emoTossed();
   if (VM.on && VM.phase === 'serve' && !tossed) { const srv = emoServer(); for (const H of EMO.hi5.values()) emoHi5Leave(H, srv); if (srv !== vmMe()) bonkEnd(srv); }
   if (tossed) emoStopAll(now);
+  if (walk.emote?.live && emoActing()) walk.emote = null;   // 回合中：一打球就把手放下來
   if (EMO.later && (!VM.on || VM.phase === 'rally' || VM.phase === 'over' || now - EMO.later.t > 12000)) EMO.later = null;   // 加入的人「去站位」可能比「換發球」早到一點，所以不看是不是發球階段
   if (EMO.later && !emoMineOn()) { const L = EMO.later; EMO.later = null; L.go(); }
   for (const [sid, H] of EMO.hi5) {
@@ -14440,26 +14463,29 @@ function vmAwayNote() {   // 電腦在幫你打的時候，畫面中間留一句
 //   12-23 使用者「應該要每個部位都有感覺，被揍的人也要多點感受」：聲音、特效照部位不同；被打的人自己的畫面照部位頂一下（bonkCam，只在畫的那一下動鏡頭，瞄準和操作不變、0.4 秒內回正不來回晃）、那一側的畫面邊緣閃一下、手機震一下
 //   連線：送 emo { e: 'bonk', id: 打的人, t: 被打的人, h: 部位 }，每台照自己畫面上兩個人現在的位置畫（跟擊掌一樣），伺服器只轉送
 //   畫面：打的人 av._bonk、被打的人 av._bonkd（js/avatar-real.js bonkOnHand／bonkedHead，欄位說明在那邊）
-const BONK = { on: new Map(), R: 2.5, UP: 210, UP2: 370, DN: 100, STOP: 45, TAIL: 520, OUCH: 480, GAP: 0.7 };   // GAP＝自己兩肩中間離他頭多遠；UP＝站在旁邊時拳頭往後拉多久（ms）、UP2＝要走過去（2.5 m）時、DN＝揮出去多久、STOP＝打到時停一下、TAIL＝打到之後收手
+const BONK = { on: new Map(), R: 2.5, UP: 210, UP2: 370, DN: 100, STOP: 45, TAIL: 520, OUCH: 480, GAP: 0.7, RL: 1.2, CD: 3000 };   // GAP＝自己兩肩中間離他頭多遠；UP＝站在旁邊時拳頭往後拉多久（ms）、UP2＝要走過去（2.5 m）時、DN＝揮出去多久、STOP＝打到時停一下、TAIL＝打到之後收手；RL＝回合中多近才打得到、CD＝回合中多久才能再打一次（ms）
+// 12-25 使用者「想要讓扁人這個炫技可以在球賽進行中的時候使用」：回合中（K.live）不轉鏡頭、不定住電腦，一移動就不再帶著走，一打球或球快到了就馬上放掉
+function bonkFacing(p) { const dx = p.x - walk.x, dz = p.z - walk.z, d = Math.hypot(dx, dz) || 1; return (-Math.sin(walk.yaw) * dx - Math.cos(walk.yaw) * dz) / d > 0.25; }   // 在自己前面（左右各 75 度）
 function bonkDo() {
   const me = vmMe();
-  if (VM.on && !emoHi5Ok()) { toast('死球的時候才能揮拳', 1300); return; }
+  const live = emoLive(); if (VM.on && !live && !emoHi5Ok()) { toast('死球的時候才能揮拳', 1300); return; }
+  if (live && (emoHot(me) || performance.now() - (BONK.last ?? -1e9) < BONK.CD)) return;   // 先打球
   if (walk.hold) { toast('手上有球，先發球或放下球', 1300); return; }
   if (BONK.on.has(me) || walk.dive || walk.down > 0 || walk.air || walk.sit) return;
   const mp = emoPos(me); if (!mp) return;
-  let best = null, bd = BONK.R;
+  let best = null, bd = live ? BONK.RL : BONK.R;
   for (const id of [...(VM.on ? VM.ai.keys() : []), ...NET.peers.keys()]) {
     if (id === me || (VM.on && emoTeam(id) !== emoTeam(me))) continue;
-    const p = emoPos(id), d = p ? emoD(p, mp) : 99; if (d < bd && !emoNet(p, mp)) { bd = d; best = id; }
+    const p = emoPos(id), d = p ? emoD(p, mp) : 99; if (d < bd && !emoNet(p, mp) && !(live && (emoHot(id) || !bonkFacing(p)))) { bd = d; best = id; }
   }
   if (!best) { toast('旁邊沒有隊友', 1300); return; }
-  const h = bonkAim(best); bonkStart(me, best, h);
-  if (NET.on) NET.tx.publish('emo', { e: 'bonk', id: me, t: best, h });
+  const h = bonkAim(best); if (live) BONK.last = performance.now(); bonkStart(me, best, h, live);
+  if (NET.on) NET.tx.publish('emo', { e: 'bonk', id: me, t: best, h, v: live ? 1 : 0 });
 }
-function bonkStart(by, t, part = 'f') { if (by === t) return; bonkEnd(by); const p = emoPos(by), q = emoPos(t), up = BONK.UP + (BONK.UP2 - BONK.UP) * clamp(((p && q ? emoD(p, q) : BONK.R) - 0.6) / (BONK.R - 0.6), 0, 1); BONK.on.set(by, { by, t, part, t0: performance.now(), up, at: up + BONK.DN, hit: false, side: null }); }
+function bonkStart(by, t, part = 'f', live = false) { if (by === t) return; bonkEnd(by); const p = emoPos(by), q = emoPos(t), up = BONK.UP + (BONK.UP2 - BONK.UP) * clamp(((p && q ? emoD(p, q) : BONK.R) - 0.6) / (BONK.R - 0.6), 0, 1); BONK.on.set(by, { by, t, part, live, x: walk.x, z: walk.z, t0: performance.now(), up, at: up + BONK.DN, hit: false, side: null }); }
 function bonkNet(d, from) {
   if (typeof d.id !== 'string' || typeof d.t !== 'string' || (from && d.id !== from)) return;
-  if (!emoPos(d.id) || !emoPos(d.t)) return; bonkStart(d.id, d.t, ['l', 'r', 'b'].includes(d.h) ? d.h : 'f');
+  if (!emoPos(d.id) || !emoPos(d.t)) return; bonkStart(d.id, d.t, ['l', 'r', 'b'].includes(d.h) ? d.h : 'f', d.v === 1);
 }
 function bonkEnd(by) {
   const K = BONK.on.get(by); if (!K) return; BONK.on.delete(by);
@@ -14517,12 +14543,23 @@ function bonkCam(on) {
   else if (hit) { const g = (M.part === 'l' ? -fw : fw) >= 0 ? 1 : -1; camera.rotateY(0.17 * g * e * tp); camera.rotateZ(0.06 * g * e * tp); }   // 那邊肩膀往後＝身體往那邊轉
   camera.updateMatrixWorld();
 }
+// 回合中：打人的、被打的只要要打球了就放掉；打到之前走太遠＝沒打到
+function bonkFree(K, ts) {
+  if (emoHot(K.by) || emoHot(K.t)) return true;
+  const p = emoPos(K.by), q = emoPos(K.t); return !p || !q || (ts < K.at && emoD(p, q) > 1.6);
+}
+// 回合中靠過去：最多走 0.7 公尺、不轉鏡頭；自己在走就不帶
+function bonkStep1(K, q, sec) {
+  if (Math.hypot(...(walk.vel || [0, 0])) > 0.2) K.free = true; if (K.free) return;
+  const d = Math.hypot(q.x - K.x, q.z - K.z), m = d > 0.7 ? 0.7 / d : 1, t = emoKeep(walk, { x: K.x + (q.x - K.x) * m, z: K.z + (q.z - K.z) * m }), k = Math.min(1, EMO.dt / Math.max(EMO.dt, sec));
+  walk.x += (t.x - walk.x) * k; walk.z += (t.z - walk.z) * k;
+}
 function bonkStep() {
   if (!BONK.on.size) return;
   const now = performance.now(), me = vmMe(), s = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
   for (const [by, K] of [...BONK.on]) {
     const ts = now - K.t0;
-    if (ts > K.at + BONK.TAIL || emoTossed()) { bonkEnd(by); continue; }   // 球拋出去就馬上放手
+    if (ts > K.at + BONK.TAIL || (emoTossed() && !K.live) || (K.live && bonkFree(K, ts))) { bonkEnd(by); continue; }   // 球拋出去就馬上放手
     const a = emoAvOf(by), v = emoAvOf(K.t), bp = emoPos(by), hp0 = bonkAt(K.t, v, K.part), fc = bonkFace(K.t, v); if (!hp0 || !bp) { bonkEnd(by); continue; }
     if (ts < K.at || !K.hp) { K.hp = hp0; K.fc = fc; } const hp = K.hp, bd = K.fc, part = K.part, arm = part === 'l' || part === 'r';   // 打到之後拳頭照打到那一刻的位置揮過去，不跟著被打飛的頭
     // 兩肩中間：開始那一刻量好離站的位置差多少（量過：可以差 30 幾 cm），之後扭身體、往前壓就不會互相影響
@@ -14539,10 +14576,10 @@ function bonkStep() {
         if (!K.sd) { K.sd = r < 0 ? -1 : 1; if (over(side(K.sd)) > 0.05 && over(side(-K.sd)) < over(side(K.sd))) { K.sd = -K.sd; K.turn = true; } }   // 那一側會踩到網子：改從另一側打，選定就不換
         g = K.turn ? side(K.sd) : side(r < 0 ? -1 : 1);
       }
-      emoMove(me, at(g), { x: hp.x - o.x, z: hp.z - o.z }, Math.max(0.03, (K.up - 40 - ts) / 1000));
+      if (K.live) bonkStep1(K, at(g), Math.max(0.03, (K.up - 40 - ts) / 1000)); else emoMove(me, at(g), { x: hp.x - o.x, z: hp.z - o.z }, Math.max(0.03, (K.up - 40 - ts) / 1000));
     }
     // 被打的是電腦：死球時它會走回站位 → 打到之前先站住（電腦由主機／伺服器動，這裡只在自己這台跑電腦時有用）
-    { const ai = VM.ai.get(K.t); if (ai && VM.host) { if (ts < K.at + 120 && !(VM.phase === 'serve' && K.t === emoServer())) { if (!K.hold) K.hold = vmL(ai.av.g.position.x, ai.av.g.position.z); ai.hi5To = { x: K.hold[0], z: K.hold[1] }; } else if (K.hold) { ai.hi5To = null; K.hold = null; } } }
+    { const ai = VM.ai.get(K.t); if (ai && VM.host && !K.live) { if (ts < K.at + 120 && !(VM.phase === 'serve' && K.t === emoServer())) { if (!K.hold) K.hold = vmL(ai.av.g.position.x, ai.av.g.position.z); ai.hi5To = { x: K.hold[0], z: K.hold[1] }; } else if (K.hold) { ai.hi5To = null; K.hold = null; } } }
     if (!K.side) K.side = a && a.left ? 'l' : 'r';   // 用慣用手
     const out = new THREE.Vector3(f.z, 0, -f.x).multiplyScalar(K.side === 'l' ? 1 : -1);   // 出拳那一側
     const wind = s(ts / Math.min(170, K.up)), k = clamp((ts - K.up) / BONK.DN, 0, 1), go = k * k * (0.4 + 0.6 * k), aft = s((ts - K.at - BONK.STOP) / 110), back = s((ts - K.at - BONK.STOP - 110) / 300);
@@ -14566,7 +14603,7 @@ function bonkStep() {
       v._bonkd = t >= BONK.OUCH ? null : { h: c(50, 120), b: c(100, 150), a: c(130, 170), s: c(120, 170), st: t < 120 ? Math.sin(Math.PI * t / 120) : t > 230 ? Math.sin(Math.PI * clamp((t - 230) / (BONK.OUCH - 230), 0, 1)) * 0.5 : 0, d: K.d, part };
     }
     // 第一人稱（舊的手 ?fpb=0）也看得到自己的手；新的第一人稱直接看到自己的身體
-    if (by === me && !tpActive() && !walk.hold) { EMO.bonk = 1; EMO.mine = { w, back: 0, one: 1, [K.side]: { p, n: new THREE.Vector3(0, -1, 0), f: fd } }; pose = 'hi5'; hands.visible = true; EMO.fp = 1; if (ts < K.at + 200) walk.pitch += ((part === 'f' ? -0.06 : clamp(Math.atan2(hp.y - camera.position.y, Math.max(0.5, Math.hypot(hp.x - camera.position.x, hp.z - camera.position.z))), -0.75, 0)) - walk.pitch) * Math.min(1, EMO.dt * 8); }
+    if (by === me && !tpActive() && !walk.hold) { EMO.bonk = 1; EMO.mine = { w, back: 0, one: 1, [K.side]: { p, n: new THREE.Vector3(0, -1, 0), f: fd } }; pose = 'hi5'; hands.visible = true; EMO.fp = 1; if (ts < K.at + 200 && !K.live) walk.pitch += ((part === 'f' ? -0.06 : clamp(Math.atan2(hp.y - camera.position.y, Math.max(0.5, Math.hypot(hp.x - camera.position.x, hp.z - camera.position.z))), -0.75, 0)) - walk.pitch) * Math.min(1, EMO.dt * 8); }
   }
 }
 // 12-21 使用者「已經在比賽裡面了 但有一個沒來現在大家都在那邊等」：盃賽比賽房最多等 10 分鐘，主辦（或測試帳號）可以按「不等了，直接開打」
