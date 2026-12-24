@@ -165,6 +165,7 @@ function vmStop(silent) {
   if (VM.host && NET.on && !silent) NET.tx.publish('vm', { e: 'end' });
   for (const a of VM.ai.values()) { vmAiDrop(a); }
   VM.ai.clear(); VM.on = false; VM.host = false; VM.phase = 'idle'; VM.six = false; peerTagsAll();
+  vmStaRings();   /* 12-25 使用者「地上會留著體力圈但比賽已經結束了」：比賽一停就沒有每一格的更新，要在這裡收（每種結束都會走到這裡） */
   $('vm-hud').hidden = true; $('walk-ui').classList.remove('vm');
   if (!$('rk-menu').hidden && $('rk-menu').querySelector('[data-vm]')) $('rk-menu').hidden = true;
 }
