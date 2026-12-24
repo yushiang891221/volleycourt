@@ -758,7 +758,7 @@ export function createGameCore(S = {}) {
     }
   }
   let ROOM = null;
-  let ROOM_UI = null, roomLaunched = -1, roomPlaced = -1;
+  let ROOM_UI = null, roomLaunched = -1, roomPlaced = -1, roomOpened = -1, roomAskT = -1e9;
   let rankedPlacedOnCourt = false;
   function roomSideOf(id) {
     const p = id === vmMe() ? walk : NET.peers.get(id); if (!p) return null;
@@ -785,6 +785,7 @@ export function createGameCore(S = {}) {
     const f = rules.flow;
     if (f.phase === 'waiting' && netRanked() && VM.on && VM.hostId === 'srv' && VM.phase !== 'over') return;   /* 12-10：積分賽連回比賽時房間只剩自己（狀態是等待）：伺服器那場還在打，不要停 */
     if (f.phase === 'waiting') { if (rules.isHost && roomLaunched >= 0 && NET.tx) NET.tx.publish('srv-stop', {}); if (VM.on) vmStop(true); roomLaunched = -1; roomPlaced = -1; rankedPlacedOnCourt = false; mapRoomRule(rules); return; }   /* 結束比賽：也叫伺服器停掉那一場（不然它還在送資料，大家又自動跟上） */
+    if (f.phase === 'pick') roomOpened = rules.isHost ? f.round : -1;
     if (f.phase === 'pick' || f.phase === 'playing') vbWarmSeats(f.phase === 'pick' && f.ready.length >= rules.count * 2 ? f.ready : f.picks, rules.count);   // 12-12 開局卡頓：選位時就先準備電腦球員
     if (netRanked() && f.phase === 'pick') {
       const c = state.items.find(i => i.id === f.court) || state.items.find(i => i.type === 'vb');
@@ -809,11 +810,15 @@ export function createGameCore(S = {}) {
       }
     }
     if (rules.isHost && roomLaunched !== f.round && VM.on && VM.hostId === 'srv') { roomLaunched = f.round; return; }   /* 12-09：原房主斷線、我接房主時比賽已經在伺服器打了，不要再叫它開一場 */
+    /* 12-24 使用者「不是只有我 是所有人」：這場不是我開的（我接了房主、或重開網頁回來）而我還沒收到比賽 → 台北可能正在打，先問，不能叫它重開（比分會歸零） */
+    if (rules.isHost && !netRanked() && roomLaunched !== f.round && roomOpened !== f.round && !VM.on && srvRoom() && NET.srvDown !== f.round) { srvAskFirst(f.round); return; }
     if (rules.isHost && roomLaunched !== f.round && typeof SRV_MODE !== 'undefined' && SRV_MODE && NET.srvDown !== f.round && NET.tx && /^cf/.test(NET.tx.kind || '')) {   /* B5：請伺服器開賽 */
-      roomLaunched = f.round; NET.srvFailed = false; const round = f.round;
-      setTimeout(function waitForJudge() {   /* 積分賽持續等伺服器；一般房間才允許本機接手 */
+      roomLaunched = f.round; NET.srvFailed = false; const round = f.round, line = NET.tx.line?.();
+      setTimeout(async function waitForJudge() {   /* 積分賽持續等伺服器；一般房間才允許本機接手 */
         if (VM.on || NET.srvFailed || !ROOM?.isHost || roomLaunched !== round || ROOM.snapshot?.flow?.phase !== 'playing' || ROOM.snapshot.flow.round !== round) return;
         if (netRanked()) { srvJudgeStalled('等待伺服器開賽'); setTimeout(waitForJudge, 1500); return; }
+        /* 12-24 我自己的連線不通（或中間斷過）：不是伺服器沒回應 → 不接手，連回來先問台北有沒有開 */
+        if (NET.tx?.alive) { const ok = await NET.tx.alive(1500) && NET.tx?.line?.() === line; if (VM.on || NET.srvFailed || !ROOM?.isHost || roomLaunched !== round || ROOM.snapshot?.flow?.phase !== 'playing' || ROOM.snapshot.flow.round !== round) return; if (!ok) { netStatus('連線不穩：等伺服器回應中', 'warn'); roomLaunched = -1; roomOpened = -1; srvAskFirst(round); return; } }
         NET.srvDown = round; roomLaunched = -1; NET.tx?.publish('srv-stop', {}); netStatus('伺服器沒回應：這場改由房主電腦裁判', 'warn'); roomRulesChanged(ROOM.snapshot);   /* 只有這一場；下一場還是先請伺服器 */
       }, 4000);
       const seats = [f.picks.slice(0, rules.count), f.picks.slice(rules.count)].map(t => t.map(id => id || null));
@@ -834,17 +839,43 @@ export function createGameCore(S = {}) {
       if (rules.count !== 2) vm6Start(c,sg,{},seats); else vmStart(c,sg,null,[],seats);
     }
   }
+  function srvRoom() { return typeof SRV_MODE !== 'undefined' && SRV_MODE && !!NET.tx && /^cf/.test(NET.tx.kind || ''); }
+  function srvAskFirst(round) {
+    const now = performance.now(); if (now - roomAskT < 4000) return; roomAskT = now;
+    let left = 3;
+    const same = () => ROOM?.isHost && !VM.on && ROOM.snapshot?.flow?.phase === 'playing' && ROOM.snapshot.flow.round === round && roomOpened !== round;
+    (async function ask() {
+      if (!same()) return; roomAskT = performance.now();
+      NET.tx?.publish('room-match-sync', {});
+      const ok = NET.tx?.alive ? await NET.tx.alive(1500) : true;
+      if (!same()) return;
+      if (ok && --left <= 0) { roomAskT = -1e9; roomOpened = round; roomRulesChanged(ROOM.snapshot); return; }
+      setTimeout(ask, ok ? 100 : 1500);
+    })();
+  }
   function netRanked() { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('ranked') === '1'; }
   function srvJudgeStalled(why) {
+    if (!NET.srvStalled) NET.goneN = 0;
     NET.srvStalled = true;
     const now = performance.now();
-    if (now - (NET.stallAsk || 0) > 1500) { NET.stallAsk = now; const w = VM.wire; NET.tx?.publish('room-match-sync', { stalled: true, session: w?.session, frame: w?.order.frame, received: w?.received, rejected: w?.rejected, rxAge: w?.rxAt == null ? null : Math.round(now - w.rxAt) }); }
-    if (now - (NET.stallSay || 0) > 4000) { NET.stallSay = now; netStatus('連線中斷：等伺服器回應中（積分賽不會改由你的電腦裁判）', 'warn'); vmSay('連線不穩：等伺服器回應中', 'warn', 3000); console.warn('[伺服器裁判]', why); }
+    if (now - (NET.stallAsk || 0) > 1500) { NET.stallAsk = now; const w = VM.wire; NET.tx?.publish('room-match-sync', { stalled: true, session: w?.session, frame: w?.order.frame, received: w?.received, rejected: w?.rejected, rxAge: w?.rxAt == null ? null : Math.round(now - w.rxAt) }); if (!netRanked() && VM.on && w) srvGoneCheck(w); }
+    if (now - (NET.stallSay || 0) > 4000) { NET.stallSay = now; netStatus(netRanked() ? '連線中斷：等伺服器回應中（積分賽不會改由你的電腦裁判）' : '連線不穩：等伺服器回應中', 'warn'); vmSay('連線不穩：等伺服器回應中', 'warn', 3000); console.warn('[伺服器裁判]', why); }
+  }
+  function srvGoneCheck(w) {
+    if (!NET.tx?.alive) return;
+    NET.tx.alive(1400).then(ok => {
+      if (!NET.srvStalled || VM.wire !== w || !VM.on || VM.host) return;
+      NET.goneN = ok ? (NET.goneN || 0) + 1 : 0; if (NET.goneN < (NET.peers.size ? 20 : 6)) return;
+      NET.goneN = 0; NET.srvStalled = false; console.warn('[伺服器裁判] 這場已經不在伺服器上');
+      globalThis.errReport?.note('game', '一般房間：連線正常但伺服器上沒有這場，收回等待', { sc: String(VM.sc) });
+      netStatus('這場已經中斷，請重新準備', 'warn'); toast('這場已經中斷，請重新準備', 5000);
+      vmStop(true); if (ROOM?.isHost && ROOM.snapshot?.flow?.phase === 'playing') ROOM.end();
+    });
   }
   function srvJudgeFailed(why) {
     if (GUEST_SEAT) { guestJudgeFailed(why); return; }   // 12-24 訪客房：等一下，真的回不來就改跟電腦打（13-z-guest-room.js）
+    if (/超過 3 秒/.test(why)) { srvJudgeStalled(why); return; }   // 只是收不到：等，不停、不接手
     if (netRanked()) {   // 積分賽：伺服器真的出錯（開賽失敗、比賽途中出錯）就這場不算，回大廳；不在本機重開
-      if (/超過 3 秒/.test(why)) { srvJudgeStalled(why); return; }
       NET.srvFailed = true;
       if (VM.on && !VM.host && VM.hostId === 'srv') vmStop(true);
       netStatus('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 'warn'); toast('伺服器出錯：這場積分賽不計分，請回大廳重新配對', 6000); console.warn('[伺服器裁判]', why); globalThis.errReport?.note('game', '伺服器裁判出錯，積分賽不計分', { why: String(why).slice(0, 200) }); return;
@@ -3169,6 +3200,7 @@ export function createGameCore(S = {}) {
     if (from === 'srv' && ROOM && ROOM.snapshot?.flow?.phase !== 'playing' && d.e !== 'result' && !netRanked()) return;   /* 積分賽一律收伺服器的（連回比賽時房間可能只剩自己＝等待；伺服器打完才不會再送） */   /* 房間已經結束比賽：伺服器晚到的開賽、狀態都不收 */
     if (ROOM && (d.e === 'start' || d.e === 'end') && from !== ROOM.host && from !== 'srv') return;   /* B5：伺服器（srv）開的比賽也收 */
     if (d.e === 'start') {
+      if (VM.on && NET.srvStalled && !VM.host && from === 'srv' && VM.hostId === 'srv' && d.session && VM.wire && d.session !== VM.wire.session) { NET.srvStalled = false; vmStop(true); }   /* 12-24 收不到資料是因為台北已經換了一場（有人重開）：跟上新的那場 */
       if (VM.on) return;
       const c = state.items.find((i) => i.id === d.c) || (d.cw ? { id: d.c, type: 'vb', x: d.cw[0], z: d.cw[1], rot: d.cw[2] } : null); if (!c) return;
       mrecReset(''); VM.sb = null;   // 真正接受新比賽才清統計，重送開賽資料不清。

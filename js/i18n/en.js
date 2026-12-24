@@ -1097,6 +1097,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "積分賽需要伺服器裁判":"Ranked matches need the server",
 "連線中斷：等伺服器回應中（積分賽不會改由你的電腦裁判）":"Connection lost. Waiting for the server",
 "連線不穩：等伺服器回應中":"Unstable connection. Waiting for the server",
+"這場已經中斷，請重新準備":"This match was interrupted. Please ready up again",
 "連線不穩":"Unstable connection",
 "伺服器出錯：這場積分賽不計分，請回大廳重新配對":"Server error. This match will not count. Go back to the lobby and search again",
 "伺服器裁判出錯，積分賽不計分":"Server error. This match will not count",

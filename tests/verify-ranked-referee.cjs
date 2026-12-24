@@ -15,7 +15,7 @@ function client(ranked) {
   const c = { GUEST_SEAT: null /* 12-24 訪客房的座位（13-z-guest-room.js）：有登入的人＝null */, URLSearchParams, location: { search: ranked ? '?ranked=1' : '' }, performance: { now: () => 10000 }, console,
     NET: { tx: { kind: 'cf', publish: (t,d) => sent.push([t,d]) }, peers: new Map() }, VM: { on: false },
     ROOM: { isHost: true, host: 'p', snapshot: rules }, ROOM_UI: null, VB: {}, SRV_MODE: true,
-    roomLaunched: -1, roomPlaced: -1, state: { items: [{ id: 'c' }] },
+    roomLaunched: -1, roomPlaced: -1, roomOpened: 1 /* 這一場是自己開的 */, state: { items: [{ id: 'c' }] },
     renderRoomRules() {}, peerTagsAll() {}, vmMe: () => 'p', netStatus() {}, vmSay() {}, toast() {},
     mapRoomRule() {},   // 12-17 修檢查：房間規則變了會順便換場地（室內／沙灘，提交 560b4c9），只是換 3D 場景、跟裁判無關
     vbWarmSeats() {},   //   選位時先準備電腦球員模型（開局卡頓，提交 d57c134），只是畫面預熱
@@ -24,7 +24,7 @@ function client(ranked) {
     localStarts: 0, vmStop() { c.stops++; }, stops: 0, drawScore() { c.draws++; }, draws: 0,
     vmGotResult() { c.results++; }, results: 0 };
   vm.createContext(c);
-  vm.runInContext(functions('src/gym/game/07-net.js', ['roomRulesChanged', 'netRanked', 'srvJudgeStalled', 'srvJudgeFailed']), c);
+  vm.runInContext(functions('src/gym/game/07-net.js', ['roomRulesChanged', 'netRanked', 'srvRoom', 'srvJudgeStalled', 'srvGoneCheck', 'srvJudgeFailed']), c);
   vm.runInContext(functions('src/gym/game/13-match-6v6.js', ['vmOnNet', 'vmNums2']), c);   // 12-17 修檢查：結算比分先過 vmNums2 清理（資安，提交 d4f5b1e）
   return { c, rules, sent, timers };
 }
