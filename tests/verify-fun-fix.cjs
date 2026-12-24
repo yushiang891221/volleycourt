@@ -6,7 +6,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), path = re
 const root = path.resolve(__dirname, '..'), read = (p) => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
 (async () => {
   const { MatchHost } = await import(pathToFileURL(path.join(root, 'server/match/host.mjs')).href);
-  const open = (fun) => { const h = new MatchHost(() => {}); h.owner = 'p1'; h.start({ c: { id: 'c', x: 0, z: 0, rot: 0 }, sg: -1, six: false, seats: [['p1', null], ['p2', null]], rules: { fun } }); clearInterval(h.timer); return h; };
+  const open = (fun) => { const h = new MatchHost(() => {}); h.owner = 'p1'; h.start({ c: { id: 'c', x: 0, z: 0, rot: 0 }, sg: -1, six: false, seats: [['p1', null], ['p2', null]], rules: { fun } }); clearInterval(h.timer); h.itStat = null;   /* 不寫道具統計檔 */ return h; };
   const state = (h, id, term, order = [id]) => h.receive('room-settings', { e: 'state', order, term, flow: { phase: 'playing' } }, id);
   const h = open('items');
   try {
