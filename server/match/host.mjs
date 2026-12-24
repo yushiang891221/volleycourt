@@ -164,6 +164,7 @@ export class MatchHost {
     if (from === HOST_ID) return;
     if (this.subbed?.has(from)) {   // 電腦代打中：他送來的擊球、位置都不算；他要比賽資料＝連回來了 → 換回他打
       if (t !== 'room-match-sync') return;
+      if (this.result) { this.publish('vm', this.result); return; }   // 12-24 代打時比賽已經打完：他回來只補送結算（以前什麼都沒回，會停在空球場）
       if (!this.unsubAi(from, !!d?.fresh)) {
         // 12-11：還不能換回（剛換回又斷，要等久一點）→ 再告訴他一次「你現在是電腦代打」：網頁斷線時漏掉 e:'sub' 會以為自己還在打（擊球都不算），
         //   收到才會停下來、每 4 秒問一次（vmAskBack）。別人的網頁已經把他當電腦，收到不會怎樣
