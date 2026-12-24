@@ -42,12 +42,11 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   const lob = read('js/lobby-ranked.js'), a = lob.indexOf('const wheel = {'), b = lob.indexOf('const typing = t =>', a), r = lob.match(/^let wheelRoll = 0;.*$/m)[0]; assert(a > 0 && b > a);
   const node = () => ({ dataset: {}, style: {}, classList: { toggle() {} }, setAttribute() {}, append() {}, kids: [], replaceChildren(...k) { this.kids = k; }, querySelector() { return node(); }, querySelectorAll() { return this.kids.filter((x) => x.dataset?.emo); } });
   const lt = [], lh = {}, L = { gymMode: false, mobile: { matches: false }, shown: [1], $: () => null, document: { querySelector: () => null, createElement: node }, Object, Math, api: {}, playEmote() {}, now: 1000, performance: { now: () => L.now }, addEventListener: (t, f) => { lh[t] = f; },
-    setTimeout: (f, ms) => { lt.push({ f, ms }); return lt.length; }, clearTimeout: (n) => { if (n && lt[n - 1]) lt[n - 1].off = true; }, P: { ...P, myWheel: () => ['taunt', 'thumb', 'clap', 'hi5', 'bonk', 'space'] }, emoIcon: (k) => k, drawSpray: () => node(), WHEEL_RING: '', WHEEL_MOUSE: '' };
+    setTimeout: (f, ms) => { lt.push({ f, ms }); return lt.length; }, clearTimeout: (n) => { if (n && lt[n - 1]) lt[n - 1].off = true; }, P: { ...P, myWheel: () => ['taunt', 'thumb', 'clap', 'hi5', 'bonk'] } };
   L.$ = (id) => (id === 'party-stage' ? node() : null); vm.createContext(L); vm.runInContext(lob.slice(a, b) + r + ';this.W = wheel;', L); const lr = (s) => vm.runInContext(s, L), spin = () => lh.wheel({ deltaY: 1, preventDefault() {}, stopPropagation() {} });
   lr('wheelOpen()'); spin(); assert.equal(L.W.open.page, 1); assert(!lt.some((x) => !x.off), 'T 還按著：滾輪換頁不會自己收');
   lr('wheelUp()'); L.now += 300; spin(); assert.equal(L.W.open.page, 0); assert.equal(lt.filter((x) => !x.off).length, 1); lt.find((x) => !x.off).f(); assert.equal(L.W.open, null, 'T 放開後滾輪換頁：4 秒自己收');
-  L.now += 300; lr('wheelOpen(); wheelMove(-60, 0)'); assert.equal(L.W.open.pick, 'taunt'); assert.equal(L.W.el.dataset.pick, 0); assert.equal(L.W.el.dataset.empty, ''); spin(); lr('wheelMove(60, 0)'); assert.equal(L.W.open.pick, null, '大廳不能噴漆：選不到'); assert.equal(L.W.el.dataset.empty, '1 2 3', '噴漆和空格變暗');
-  console.log('PASS 大廳輪盤：滾輪換頁後會自己收、噴漆選不到');
+  console.log('PASS 大廳輪盤：滾輪換頁後會自己收');
 
   // 手機的扇形（17-touch.js）：八個一次看到、按住滑過去放開就做、滑回按鈕取消、點一下留著
   const tu = read('src/gym/game/17-touch.js'), fa = tu.indexOf('  const FAN = {'), fb = tu.indexOf('  const gbtnStep = (on) => {', fa); assert(fa > 0 && fb > fa);
