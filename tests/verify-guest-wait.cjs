@@ -3,11 +3,11 @@
 //   1. 倒數、名字、返回（不再排隊、可以再按）、Esc
 //   2. 「跟電腦打」、15 秒沒人、維修 → 去自己這台跟電腦打；第一場還沒打過 → 不排隊直接去（那場有教學）
 //   3. 來了另一個訪客 → 進同一間訪客房，座位的票不在網址裡
-//   4. FULL=1：兩個瀏覽器視窗都從大廳排隊，一路打到結算（要用顯示卡，約 4 分鐘，本機才跑）
+//   4. FULL=1：兩個瀏覽器視窗都從大廳排隊，一路打到結算，再按「再打一場」又遇到（要用顯示卡，約 4 分鐘，本機才跑）
 // 用法：node tests/verify-guest-wait.cjs（SHOT=資料夾 拍照；GPU=1 用顯示卡）。會開瀏覽器，本機要先拿 交接\重工作.lock
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
-const root = path.resolve(__dirname, '..'), SHOT = process.env.SHOT || '', FULL = !!process.env.FULL;
+const root = path.resolve(__dirname, '..'), SHOT = process.env.SHOT || '', FULL = !!process.env.FULL, LOG = SHOT && path.join(SHOT, 'server.log');
 const exe = (() => {
   const c = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].filter(Boolean).find((p) => fs.existsSync(p));
   if (c) return c;
@@ -31,12 +31,13 @@ const maint = (at) => fs.writeFileSync(path.join(dir, 'maint.json'), JSON.string
 const startRt = async () => {
   fs.writeFileSync(path.join(dir, 'lobby.json'), JSON.stringify({ next: 101, rooms: [], chats: [] })); fs.writeFileSync(path.join(dir, 'guest.json'), '{ "on": true, "perIp": 50, "skipBusy": true }'); out = '';
   rt = spawn(process.execPath, [path.join(root, 'server/rt/server.mjs')], { env: { ...process.env, PORT: String(RT), LOBBY_FILE: path.join(dir, 'lobby.json'), GUEST_FILE: path.join(dir, 'guest.json'), MAINT_FILE: path.join(dir, 'maint.json'), SUPABASE_SERVICE_ROLE_KEY: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
-  rt.stdout.on('data', (b) => out += b); rt.stderr.on('data', (b) => out += b); for (const t = Date.now(); !/listening/.test(out);) { assert(Date.now() - t < 20000, '伺服器沒開 ' + out); await sl(50); }
+  const got = (b) => { out += b; if (LOG) fs.appendFileSync(LOG, new Date().toISOString().slice(14, 23) + ' ' + b); }; rt.stdout.on('data', got); rt.stderr.on('data', got); for (const t = Date.now(); !/listening/.test(out);) { assert(Date.now() - t < 20000, '伺服器沒開 ' + out); await sl(50); }
 };
 const people = async () => (await (await fetch(`http://127.0.0.1:${RT}/status`)).json()).guests.people;
 const guest = () => new Promise((r, j) => { const w = new WS(`ws://127.0.0.1:${RT}/guest?id=t`, ['volleycourt', 'guest'], { origin: 'http://localhost', headers: { 'x-forwarded-for': '10.2.0.1' } }); w.got = []; w.on('message', (b) => { const s = String(b); if (s[0] === '{') w.got.push(JSON.parse(s)); }); w.once('open', () => r(w)); w.once('error', j); });
 
 (async () => {
+  if (SHOT) fs.mkdirSync(SHOT, { recursive: true });
   await new Promise((r) => web.listen(0, '127.0.0.1', r)); await startRt();
   const base = `http://127.0.0.1:${web.address().port}/`, prof = path.join(dir, 'prof'); let br = null; const tabs = [];
   try {
@@ -46,8 +47,8 @@ const guest = () => new Promise((r, j) => { const w = new WS(`ws://127.0.0.1:${R
     let port = 0, url = ''; for (const t0 = Date.now(); !url && Date.now() - t0 < 45000;) { await sl(250); try { port = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(); url = (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()).webSocketDebuggerUrl; } catch (_) { /* 還沒好 */ } }
     assert(url, '無畫面瀏覽器沒開起來');
     const link = async (u) => {
-      const ws = new WebSocket(u), pend = new Map(), T = { errs: [] }; let id = 0; await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-      ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') T.errs.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text || '').split('\n')[0].slice(0, 200)); else if (d.method === 'Page.javascriptDialogOpening') T.send('Page.handleJavaScriptDialog', { accept: true }); };
+      const ws = new WebSocket(u), pend = new Map(), T = { errs: [], log: [] }; let id = 0; await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+      ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') T.errs.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text || '').split('\n')[0].slice(0, 200)); else if (d.method === 'Runtime.consoleAPICalled') T.log.push(new Date().toISOString().slice(14, 23) + ' ' + d.params.args.map((x) => x.value ?? x.description ?? '').join(' ').slice(0, 300)); else if (d.method === 'Page.javascriptDialogOpening') T.send('Page.handleJavaScriptDialog', { accept: true }); };
       T.send = (method, params = {}) => new Promise((r, j) => { const i = ++id, tm = setTimeout(() => { pend.delete(i); j(new Error('瀏覽器 60 秒沒回應：' + method)); }, 60000); pend.set(i, (d) => { clearTimeout(tm); r(d); }); ws.send(JSON.stringify({ id: i, method, params })); });
       T.ev = async (expression) => { const r = await T.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result?.result?.value; };
       T.until = async (what, x, ms = 30000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { let v; try { v = await T.ev(x); } catch (_) { /* 換頁中 */ } if (v) return v; await sl(150); } throw new Error(`等不到：${what}　${JSON.stringify(await T.ev(`({ url: location.href, box: document.getElementById('guest-wait')?.innerText, sc: window.__gym?.vm?.sc })`).catch(() => ''))}　${T.errs.join('｜')}　${out.slice(-300)}`); };
@@ -67,10 +68,11 @@ const guest = () => new Promise((r, j) => { const w = new WS(`ws://127.0.0.1:${R
       return T;
     };
     const A = await person(), BOX = `document.getElementById('guest-wait')`, bots = `location.pathname.endsWith('/gym.html') && location.search === '?site=bs-shenjing&trial=1'`;
+    const fit = `(() => { const d = ${BOX}, r = d.getBoundingClientRect(), n = d.querySelectorAll('p, button'); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && d.scrollHeight <= d.clientHeight + 1 && [...n].every((x) => x.scrollWidth <= x.clientWidth + 1); })()`;
+    if (process.env.FULL !== 'only') {
     // ---- 1. 倒數、返回
     await A.lobby(); await A.press(); await A.until('等待畫面', `${BOX}?.open`); await A.until('排進去了', `+document.querySelector('#guest-wait .gw-n').textContent < 15`); await sl(400);
     assert.equal(await people(), 1); assert.match(await A.ev(`document.querySelector('.gw-me').textContent`), /^訪客\d{4}$/); assert.equal(await A.ev(`document.querySelector('.gw-me').textContent === VBGuest.name`), true, '號碼跟大廳一樣');
-    const fit = `(() => { const d = ${BOX}, r = d.getBoundingClientRect(), n = d.querySelectorAll('p, button'); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && d.scrollHeight <= d.clientHeight + 1 && [...n].every((x) => x.scrollWidth <= x.clientWidth + 1); })()`;
     assert(await A.ev(fit), '電腦：視窗要整個看得到'); await A.shot('1-電腦等待');
     await A.press(); assert.equal(await A.ev(`document.querySelectorAll('#guest-wait').length`), 1, '再按一次不會有兩個');
     await A.ev(`document.querySelector('#guest-wait .back').click()`); await A.until('關掉', `!${BOX}`); for (let i = 0; i < 40 && await people(); i++) await sl(50); assert.equal(await people(), 0, '返回後不再排隊');
@@ -85,14 +87,24 @@ const guest = () => new Promise((r, j) => { const w = new WS(`ws://127.0.0.1:${R
     // ---- 3. 配到人
     await A.lobby(); await A.open(); const w = await guest(); await A.until('進訪客房', `location.pathname.endsWith('/gym.html') && /^\\?site=bs-shenjing&trial=1&gr=G[0-9A-F]{20}$/.test(location.search)`);
     const mine = JSON.parse(await A.ev(`sessionStorage.getItem('vb.guest')`)), other = w.got.find((m) => m.k === 'gq-found'); assert.equal(mine.room, other.room); assert.notEqual(mine.me, other.me); assert(!(await A.ev('location.href')).includes(mine.key), '票不能在網址'); w.close(); ok('配到人，兩個進同一間');
+    }
     if (FULL) {
-      const B = await person(); await Promise.all([A.lobby(), B.lobby()]); await A.open(); await sl(1500); await B.open(); await sl(300); await A.shot('3-找到了');
+      const B = await person(); await Promise.all([A.lobby(), B.lobby()]); await A.open(); await sl(1500); await B.press();   // 一按就配到，等待畫面可能一閃就換頁
+      
       for (const T of [A, B]) { await T.until('換到比賽頁', `/gr=G/.test(location.search)`); await T.ev(`location.replace(location.href + '&debug')`); }   // debug 才看得到比賽內部；座位的票在分頁裡，換頁還是同一個座位
       const IN = `/gr=G/.test(location.search) && window.__gym?.vm?.on && document.getElementById('game-loading').hidden && __gym.vm.hostId === 'srv'`; await Promise.all([A.until('甲進場', IN, 150000), B.until('乙進場', IN, 150000)]); await sl(1500); await A.shot('4-甲進場'); await B.shot('4-乙進場');
       const who = (T) => T.ev(`(() => { const V = __gym.vm; return { room: new URLSearchParams(location.search).get('gr'), me: __gym.net.me, team: V.team.findIndex((t) => t.includes(__gym.net.me)), to: V.to }; })()`), a = await who(A), b = await who(B);
       assert.equal(a.room, b.room); assert.notEqual(a.team, b.team, '兩個訪客是對手'); assert.equal(a.to, 5);
-      const over = `__gym.vm.phase === 'over' && document.querySelector('#mr-panel [data-close]') && __gym.vm.sc.join(':')`, s = await Promise.all([A.until('甲打完', over, 300000), B.until('乙打完', over, 300000)]); assert.equal(s[0], s[1], '兩邊比分一樣'); assert.equal(Math.max(...s[0].split(':').map(Number)), 5); await sl(1500); await A.shot('5-甲結算'); await B.shot('5-乙結算');
+      const over = `__gym.vm.phase === 'over' && document.querySelector('#mr-panel [data-close]') && __gym.vm.sc.join(':')`, same = (T) => T.ev(`__gym.vm.hostId === 'srv' && __gym.net.on && /訪客\\d{4}/.test(document.getElementById('mr-panel').textContent)`), lag = `(() => { let t = performance.now(); window.__lag = []; const f = () => { const n = performance.now(); if (n - t > 700) window.__lag.push(Math.round(n - t)); t = n; requestAnimationFrame(f); }; f(); })()`; await A.ev(lag); await B.ev(lag); const s = await Promise.all([A.until('甲打完', over, 300000), B.until('乙打完', over, 300000)]); const lags = await Promise.all([A.ev('__lag'), B.ev('__lag')]); console.log('  畫面停頓超過 0.7 秒：甲', lags[0], '乙', lags[1]); if (SHOT) fs.writeFileSync(path.join(SHOT, 'pages.log'), '甲\n' + A.log.join('\n') + '\n乙\n' + B.log.join('\n'));
+      assert.deepEqual([await same(A), await same(B)], [true, true], '打到一半斷線，各自改跟電腦打了（要從頭到尾都是伺服器那一場，結算看得到對方）'); assert.equal(s[0], s[1], '兩邊比分一樣'); assert(Math.max(...s[0].split(':').map(Number)) >= 5, '先到 5 分（平手要贏 2 分）'); await sl(1500); await A.shot('5-甲結算'); await B.shot('5-乙結算');
       assert.deepEqual([...A.errs, ...B.errs], [], '網頁錯誤'); ok('兩個訪客從大廳排隊打到完：' + s[0]);
+      // 結算按「再打一場」：在結算上開同一個等待畫面；返回＝回到結算；兩個都按＝再遇到對方，進新的一間
+      const again = `document.querySelector('#mr-panel .mr-go').click()`, room1 = a.room, base = await people(); A.errs.length = B.errs.length = 0;   // base：打完還連在剛剛那間的人
+      await A.ev(again); await A.until('結算上的等待畫面', `${BOX}?.open && +document.querySelector('#guest-wait .gw-n').textContent < 15`); assert(await A.ev(fit), '結算上的等待畫面要整個看得到'); await A.shot('6-再打一場');
+      await A.ev(`document.querySelector('#guest-wait .back').click()`); await A.until('返回後還在結算', `!${BOX} && !!document.querySelector('#mr-panel [data-close]')?.getClientRects().length`); for (let i = 0; i < 40 && await people() > base; i++) await sl(50); assert(await people() <= base, '返回後不再排隊');
+      await A.ev(again); await A.until('甲又在排', `${BOX}?.open`); await B.ev(again); const NEW = `/gr=G/.test(location.search) && !location.search.includes('${room1}') && document.getElementById('game-loading')?.hidden && new URLSearchParams(location.search).get('gr')`;
+      const r2 = await Promise.all([A.until('甲第二場', NEW, 150000), B.until('乙第二場', NEW, 150000)]); assert.equal(r2[0], r2[1], '再打一場又遇到，要在同一間'); await sl(1500); await A.shot('7-第二場'); assert.deepEqual([...A.errs, ...B.errs], [], '再打一場：網頁錯誤');
+      ok('結算按「再打一場」：先找訪客、可以返回、兩個都按就再打一場');
     }
     // ---- 維修：排到一半鎖住也要改跟電腦打（伺服器 15 秒內讀到設定檔，所以重開一次讓它馬上生效）
     kill(rt); maint(new Date(Date.now() + 10 * 60e3).toISOString()); await startRt(); await A.lobby(); const t1 = Date.now(); await A.press(); await A.until('維修中：跟電腦打', bots, 10000); assert.equal(await people(), 0); ok(`維修中 ${((Date.now() - t1) / 1000).toFixed(1)} 秒改跟電腦打`);
