@@ -667,6 +667,7 @@ OK 繃 | Bandage | ばんそうこう
 按鍵提示 | Key hints | 操作ヒント
 比賽／陪練預設第三人稱 | Third person by default | 初期視点を三人称にする
 第一人稱廣角鏡頭 | Wide first-person lens | 一人称の広角レンズ
+新版球軌跡 | New ball trail | 新しいボールの軌跡
 顯示隊友耐力圈 | Show teammate stamina | 仲間のスタミナを表示
 顯示球員名牌 | Show name tags | 名札を表示
 練習按鍵面板 | Practice key panel | 練習の操作パネル

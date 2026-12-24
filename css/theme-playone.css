@@ -112,8 +112,6 @@ h2 .icon, .count { color: var(--po-sun); text-shadow: none; }
 .player { background: var(--pl-row); border: 1.5px solid var(--pl-line-2); border-radius: 5px; padding: 8px 10px; }
 .player:hover { border-color: var(--po-sun); }
 .player.self { background: linear-gradient(100deg, var(--po-clay) 0 6px, rgba(216,88,58,.3) 6px, rgba(216,88,58,.08)); border-color: var(--po-clay); box-shadow: none; }
-.player.offline { opacity: .55; background: rgba(8,18,41,.6); border-color: transparent; }
-.player.offline .state { color: var(--pl-dim); background: transparent; }
 .avatar { width: 28px; height: 28px; color: var(--po-cream); background: var(--po-blue); border: 1.5px solid var(--po-ink); border-radius: 4px; font-family: var(--pl-sport); font-weight: 400; }
 .self .avatar { color: var(--po-ink); background: var(--po-sun); border-color: var(--po-ink); }
 .player strong { color: var(--po-cream); font-weight: 900; } .self strong { color: var(--po-cream); }
