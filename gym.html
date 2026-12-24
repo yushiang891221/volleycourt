@@ -18295,7 +18295,7 @@ function openReplay() {
   for (const a of A.apex) { const sp = labelSprite(`最高 ${a.y.toFixed(1)} m`, '#5BC0EB', 0.8); sp.position.set(a.x, a.y + 0.35, a.z); sp.visible = false; RP.g.add(sp); RP.marks.push({ t: a.t, o: sp, life: 1.6 }); }
   // 畫面角落的資訊（錄進影片裡）
   const hcv = document.createElement('canvas'); hcv.width = 512; hcv.height = 160; RP.hudCv = hcv;
-  RP.hud = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hcv), depthTest: false, transparent: true })); RP.hud.renderOrder = 30; camera.add(RP.hud);
+  RP.hud = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hcv), depthTest: false, transparent: true })); RP.hud.renderOrder = 30; RP.hud.material.map.colorSpace = THREE.SRGBColorSpace; camera.add(RP.hud);
   $('rp').hidden = false; $('rp-time').max = A.dur.toFixed(2);
   $('rp-stats').innerHTML = `擊球 <b>${A.hits.length}</b> 次・最快 <b>${KMH(A.fast)}</b> km/h・最高 <b>${A.top.toFixed(1)}</b> m・過網 <b>${A.crossings}</b> 次・落地 <b>${A.bounces.length}</b> 次`;
   rpView(RP.view); rpSetPlay(true);
@@ -18808,7 +18808,7 @@ function hlOpen0(clips, rec) {
   ballsGroup.visible = false; hands.visible = false; rpCover(true); rpHideLive(); walk.paused = true;
   if (rec) {   // 影片裡沒有網頁上的字：用畫面角落的資訊框寫這球是誰得分
     const hcv = document.createElement('canvas'); hcv.width = 512; hcv.height = 120; RP.hudCv = hcv; RP.hudT = 0;
-    RP.hud = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hcv), depthTest: false, transparent: true })); RP.hud.renderOrder = 30; camera.add(RP.hud);
+    RP.hud = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hcv), depthTest: false, transparent: true })); RP.hud.renderOrder = 30; RP.hud.material.map.colorSpace = THREE.SRGBColorSpace; camera.add(RP.hud);   /* 12-25 牌子照寫的深藍畫（以前沒標顏色格式會變淺藍，是被角落陰影壓暗才看起來深） */
     const S = rpStream(renderer.domElement, true);   // 個人精華：配背景音樂
     RP.chunks = []; RP.recorder = new MediaRecorder(S.stream, { mimeType: S.type, videoBitsPerSecond: 6e6 });
     RP.recorder.ondataavailable = (e) => { if (e.data.size) RP.chunks.push(e.data); };
