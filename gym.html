@@ -11739,7 +11739,7 @@ async function cfTransport(room, cid, base) {
   };
   /* 12-25 換新連線：先接上新的，再關舊的。以前先關舊的，房間只有我一個真人（跟電腦打）時，伺服器看到沒人了就把比賽收掉，連回來那場已經不在
      新的接上時伺服器會自己把同一個人的舊連線換掉（4001，ws 已經不是它，不會當成被別的分頁頂掉）；試了 3 次還接不上就先關舊的 */
-  let old = null;
+  let old = null, bye = 1000;   // bye＝這頁要關的時候用哪個代碼：按離開 1000（伺服器馬上收房）、關網頁或重新整理 4010（留 20 秒）；正在接的新連線也要用同一個
   const dropOld = (why) => { const s = old; old = null; if (s) try { s.close(4000, why || 'swapped'); } catch (e) { /* ignore */ } };
   const swap = (why) => { dropOld(why); old = ws; ws = null; old.onmessage = null; reconnect(true); };
   /* 12-25 使用者「今天伺服器真的很不穩定一直發生斷線」：有些網路固定在連上約 300 秒時把連線切掉，每次停約 6 秒
@@ -11754,7 +11754,7 @@ async function cfTransport(room, cid, base) {
     const cur = ws, t0 = Date.now(); ahead = true; leaving = cur; let w = null;
     try { w = await open(); } catch (e) { aheadAt = Date.now(); }
     ahead = false;
-    if (closed) { try { w?.close(1000, 'bye'); } catch (e) { /* ignore */ } return; }
+    if (closed) { try { w?.close(bye, 'bye'); } catch (e) { /* ignore */ } return; }
     if (!w) { leaving = null; if (cur.readyState !== 1) { ws = null; reconnect(true); } return; }   // 新的接不上：舊的還活著就繼續用
     ws = w; tries = 0; keepAlive(); hello(); setTimeout(() => { if (cur.readyState === 1) try { cur.close(4000, 'swapped'); } catch (e) { /* ignore */ } }, 1000);   // 伺服器平常自己會關舊的；沒關到才由這裡關
     if (!swapAhead.said) { swapAhead.said = true; globalThis.errReport?.note('net', '網路固定時間會斷：死球時先換好新連線', { ms: Date.now() - t0 }); }
@@ -11772,7 +11772,7 @@ async function cfTransport(room, cid, base) {
     tries++; if (mainNet) netStatus('連線中斷，重新連線中…', 'busy');
     await new Promise((r) => setTimeout(r, now ? 0 : Math.min(5000, 600 * tries)));
     if (closed) { dropOld(); return; }
-    try { ws = await open(); dropOld(); if (closed) { ws.close(1000, 'bye'); return; } tries = 0; keepAlive(); hello(); } catch (e) { reconnect(); }
+    try { ws = await open(); dropOld(); if (closed) { ws.close(bye, 'bye'); return; } tries = 0; keepAlive(); hello(); } catch (e) { reconnect(); }
   };
   const keepAlive = () => {
     clearInterval(ping); born = lastMessage = Date.now(); lines++; let tick = 0;
@@ -11817,7 +11817,7 @@ async function cfTransport(room, cid, base) {
     enter: async (info) => { mine = info; if (!closed && ws?.readyState === 1) ws.send(JSON.stringify({ k: 'enter', d: info })); },
     members: async () => [...members.values()],
     onPresence: (fn) => { onPres = fn; },
-    close: (code = 1000) => { closed = true; clearInterval(ping); NET_VIS.pokes.delete(poke); dropOld('bye'); try { ws.close(code, code === 1000 ? 'bye' : 'page gone'); } catch (e) { /* ignore */ } },
+    close: (code = 1000) => { closed = true; bye = code; clearInterval(ping); NET_VIS.pokes.delete(poke); dropOld('bye'); try { ws.close(code, code === 1000 ? 'bye' : 'page gone'); } catch (e) { /* ignore */ } },
   };
 }
 // 連線設定：網站的 api/rt-config 回傳房間伺服器網址（Vercel 環境變數 RT_CF_URL）和先用哪一個（RT_PREFER：ably 預設／cf）
