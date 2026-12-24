@@ -31,7 +31,7 @@ export async function guestQueueUrl() {
   return u.href;
 }
 
-export function startGuestQueue({ onState = () => {}, onFound, onBots, url = guestQueueUrl, Socket = globalThis.WebSocket }) {
+export function startGuestQueue({ onState = () => {}, onFound, onBots, name = globalThis.VBGuest?.name, url = guestQueueUrl, Socket = globalThis.WebSocket }) {
   let ws = null, over = false, timer = 0;
   const end = (fn) => {
     if (over) return; over = true; clearTimeout(timer);
@@ -45,7 +45,8 @@ export function startGuestQueue({ onState = () => {}, onFound, onBots, url = gue
   Promise.resolve().then(url).then((href) => {
     if (over) return;
     ws = new Socket(href, ['volleycourt', 'guest']);
-    ws.onopen = () => { if (over) { ws.close(1000); return; } clearTimeout(timer); timer = setTimeout(() => bots('none'), GUEST_WAIT * 1000 + GRACE_MS); };
+    ws.onopen = () => { if (over) { ws.close(1000); return; } clearTimeout(timer); timer = setTimeout(() => bots('none'), GUEST_WAIT * 1000 + GRACE_MS);
+      const no = /^訪客(\d{4})$/.exec(name || '')?.[1]; if (no) ws.send(JSON.stringify({ k: 'gq-no', no })); };   // 大廳上的號碼跟比賽裡一樣（js/guest.js）；伺服器會再檢查
     ws.onmessage = (ev) => {
       if (over) return;
       let m; try { m = JSON.parse(ev.data); } catch { return; }

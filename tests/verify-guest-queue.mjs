@@ -44,6 +44,10 @@ for (const [n, want] of [[2, [1, 1]], [3, [2, 1]], [4, [2, 2]]]) assert.deepEqua
   assert.equal(S.matches.length, 0); assert.match(c.last.name, /^訪客\d{4}$/);
   const d = new Sock(); S.q.join(d); d.readyState = 2; S.step(1); assert.equal(S.matches.length, 0, '正在斷的不配');
 }
+{ // 號碼：帶大廳的四位數就用；不是四位數、別人正在用、第二次送的都不算
+  const S = setup(), a = S.add(), b = S.add(), c = S.add(); a.say({ k: 'gq-no', no: '4321' }); a.say({ k: 'gq-no', no: '1111' }); b.say({ k: 'gq-no', no: '4321' }); c.say({ k: 'gq-no', no: '罵人的話' });
+  S.step(1); const names = S.matches[0].teams.flat().map((p) => p.name); assert.ok(names.includes('訪客4321')); assert.ok(!names.includes('訪客1111')); assert.equal(new Set(names).size, 3); assert.ok(names.every((n) => /^訪客\d{4}$/.test(n)));
+}
 { // 維修鎖、關掉訪客配對：剛進來的、已經在排的都改跟電腦打；開房失敗也是
   const S = setup(), a = S.add(); S.why = '維修'; S.step(1); assert.deepEqual(a.last, { k: 'gq-bots', why: 'off' });
   assert.deepEqual(S.add().last, { k: 'gq-bots', why: 'off' }); assert.equal(S.q.size(), 0);
@@ -74,6 +78,8 @@ assert.deepEqual(await client((w) => { w.onerror(); w.onclose(); }), [['bots', '
 assert.deepEqual(await client((w) => { w.open(); w.close(); }), [['bots', 'offline']]);
 assert.deepEqual(await client((w, q) => { w.open(); q.playBots(); q.playBots(); assert.ok(w.sent.includes('{"k":"gq-cancel"}')); w.msg({ k: 'gq-found', room: 'R', me: 'a', key: 'K', plan: { count: 2 } }); }), [['bots', 'skip']]);
 assert.deepEqual(await client((w, q) => { w.open(); q.cancel(); w.msg({ k: 'gq-bots' }); }), []);
+await client((w) => { w.open(); assert.deepEqual(w.sent, ['{"k":"gq-no","no":"4321"}']); }, { name: '訪客4321' });
+await client((w) => { w.open(); assert.deepEqual(w.sent, []); }, { name: '自己打的名字' });
 assert.deepEqual(await client(() => {}, { url: async () => { throw new Error('沒有清單'); } }), [['bots', 'offline']]);
 console.log('verify-guest-queue 通過');
 process.exit(0);
