@@ -459,7 +459,7 @@ function staArc(n) {   // 40 小段排成 10 格，格跟格中間留縫
   return staArcGeo.get(n);
 }
 function vmStaRings() {
-  const my = VM.on && !RP.on ? vmTeamOf(vmMe()) : -1, seen = new Set();
+  const my = VM.on && VM.phase !== 'over' && !RP.on ? vmTeamOf(vmMe()) : -1, seen = new Set();
   if (my >= 0 && VBSettings.values.rings) for (const id of VM.team[my]) {
     if (id === vmMe()) continue;
     const a = VM.ai.get(id), p2 = a ? null : NET.peers.get(id), g = a ? a.av.g : p2 && p2.av ? p2.av.g : null, v = a ? a.sta ?? 1 : p2 ? p2.sta : null;
