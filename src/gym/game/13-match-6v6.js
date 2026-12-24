@@ -531,6 +531,7 @@ function vmOnNet(d, from) {
   if (from === 'srv' && ROOM && ROOM.snapshot?.flow?.phase !== 'playing' && d.e !== 'result' && !netRanked()) return;   /* 積分賽一律收伺服器的（連回比賽時房間可能只剩自己＝等待；伺服器打完才不會再送） */   /* 房間已經結束比賽：伺服器晚到的開賽、狀態都不收 */
   if (ROOM && (d.e === 'start' || d.e === 'end') && from !== ROOM.host && from !== 'srv') return;   /* B5：伺服器（srv）開的比賽也收 */
   if (d.e === 'start') {
+    if (VM.on && NET.srvStalled && !VM.host && from === 'srv' && VM.hostId === 'srv' && d.session && VM.wire && d.session !== VM.wire.session) { NET.srvStalled = false; vmStop(true); }   /* 12-24 收不到資料是因為台北已經換了一場（有人重開）：跟上新的那場 */
     if (VM.on) return;
     const c = state.items.find((i) => i.id === d.c) || (d.cw ? { id: d.c, type: 'vb', x: d.cw[0], z: d.cw[1], rot: d.cw[2] } : null); if (!c) return;
     mrecReset(''); VM.sb = null;   // 真正接受新比賽才清統計，重送開賽資料不清。
