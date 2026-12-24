@@ -189,6 +189,7 @@ function drawBar() {
   const t = teaming(), on = searching(), sec = Math.max(0, Math.floor(Number(match.seconds) || 0)), was = root.classList.contains('teaming');
   if (t !== was) {
     root.classList.toggle('teaming', t); de.classList.toggle('l2-teaming', t); modes.inert = rank.inert = prac.inert = t; squad.inert = bar.inert = !t; closeMate();
+    if (t && root.querySelector('.l2-chat.big') && document.activeElement !== input) setBig(false);   // 從揪團那頁按「加入」：聊天收起來，才看得到隊友（正在打字就不收）
     if (t) { bodyReady = true; drawParty(); squad.classList.remove('in'); void squad.offsetWidth; squad.classList.add('in'); clearTimeout(drawBar.t); drawBar.t = setTimeout(() => squad.classList.remove('in'), 900); }
   }
   mmN.hidden = mmT.hidden = cancel.hidden = !on; seg.hidden = go2.hidden = on; go2.disabled = !canLead(); go2.textContent = canLead() ? '開始配對' : '等隊長開始';

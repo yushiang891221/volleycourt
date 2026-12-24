@@ -163,7 +163,7 @@ function lfgLine(c,play){
  const lines=$('messages').querySelectorAll('.chat-line');if(lines.length>50)lines[0].remove();$('messages').scrollTop=$('messages').scrollHeight;
  if(!play||mine||!globalThis.VBIntro?.entered)return;
  $('room-alert')?.remove();clearTimeout(roomCardT);   // 右上小卡（跟有人開房一樣）
- const k=document.createElement('div');k.id='room-alert';k.className='room-alert';k.setAttribute('role','status');
+ const k=document.createElement('div');k.id='room-alert';k.className='room-alert ra-lfg';k.setAttribute('role','status');
  k.innerHTML='<span class="ra-mode"></span><span class="ra-t"><b></b><small></small></span>';
  k.querySelector('.ra-mode').textContent=mode.replace(/ /g,'');k.querySelector('b').textContent=`${c.name} 在揪團`;k.querySelector('small').textContent=`還缺 ${c.lfg.need} 人・按加入直接組隊`;
  const x=document.createElement('button');x.type='button';x.className='ra-x';x.textContent='✕';x.setAttribute('aria-label','關閉');x.onclick=()=>k.remove();

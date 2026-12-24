@@ -164,6 +164,7 @@ html.lb2 #friend-notices { left: 0 !important; right: 0 !important; top: 92px !i
 html.lb2 #friend-notices .friend-notice { padding: 14px 18px; background: rgba(12,20,42,.92); color: #FFF4DF; border: 0; border-radius: 4px; box-shadow: 0 8px 26px rgba(0,0,0,.45); font: 900 16px/1.5 'Noto Sans TC', sans-serif; }
 html.lb2 #friend-notices button { height: 38px; padding: 0 18px; background: rgba(255,244,223,.22); color: #FFF4DF; border: 0; border-radius: 0; box-shadow: none; font: 900 15px/1 'Noto Sans TC', sans-serif; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 html.lb2 #friend-notices button:first-of-type { background: #FFB81C; color: #101723; }
+html.lb2:has(#l2 .l2-chat.big[data-ch=lfg]) .room-alert.ra-lfg { display: none; }   /* 正在看揪團那頁：卡片已經在裡面，不再跳一張蓋住它 */
 html.lb2 .room-alert { top: 92px !important; right: 172px; background: rgba(12,20,42,.94); border: 0; border-radius: 4px; }
 
 /* ── 手機（820 寬；js/mobile-gate.js 縮放、--m-pl／--m-pr 是瀏海） ── */
