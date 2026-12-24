@@ -8,6 +8,7 @@ import { readLook, saveLook, readSexLooks, keepSexLook, SEX_LOOKS_KEY, readEquip
 import { decodeJersey } from './jersey.js';
 import { decodeLook, encodeEquip, decodeEquip } from './avatar-toy.js';
 import { trialStep } from './trial-steps.js';
+import { saveShopOwned } from './shop-own.js';
 
 const OWNER_KEY = 'vb.account.owner';
 let service = null, profile = null;
@@ -179,6 +180,7 @@ export async function loadSexLooks(svc = service, foreign = '') {   // svc 可�
     const now = decodeLook(readLook()); if (!now.real) return;
     const saved = await svc.myLooks(), key = now.real.sex ? 'm' : 'f';   // 另一個性別
     if (saved[key]) keepSexLook(saved[key]);   // 帳號裡有：用帳號的
+    if (saved.own) saveShopOwned(saved.own);   // 商店買過的（supabase/087 貼了才有）
     const up = takeExtras(saved, foreign);
     if (up || (!saved[key] && readSexLooks()[key === 'f' ? 1 : 0])) await uploadSexLooks(svc);   // 帳號還沒有：把這台電腦的傳上去
   } catch (e) { if (!e?.notReady) console.warn('[外觀] 讀取帳號裡的男女外觀失敗', e?.message); }
