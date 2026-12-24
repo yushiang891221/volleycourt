@@ -14,6 +14,7 @@ const TASK = {
   fun: (n) => `玩 ${n} 場娛樂模式`, pvp: (n) => `跟真人玩家對戰 ${n} 場`,   // 12-09 第 4～7 天（supabase/041）
 };
 // 12-07 第 1 天多送耳罩式耳機（6 色）、第 7 天多送限量黑 T（4 款字）：領過的天數記在本機，裝備面板照這個決定要不要出現（js/ball-look.js 的 weekGot）
+// 12-24 每日任務（supabase/084，使用者選「三個都開始」）：跟七天任務同一個面板、同一次讀回來；七天都領完的人只剩每日
 const EXTRA = { 1: { name: '耳罩式耳機', icon: 'phones' }, 7: { name: '限量 T 恤', icon: 'shirt' } };
 const icB = (k, tag = 'b', cls = '') => { const e = mk(tag, cls); e.innerHTML = uiIcon(k); return e; };   // 圖示
 const giftText = (g, day) => (EXTRA[day] ? `${EXTRA[day].name}＋` : '') + giftOnly(g);
@@ -21,32 +22,36 @@ const giftOnly = (g) => [g?.ball && (BALLS[g.ball]?.name || '新球'), g?.spray 
 const sprayImg = {}, sprayUrl = (k) => (sprayImg[k] ||= drawSpray(k, 128).toDataURL());
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-let state = null, pick = 0, btn, dlg, busy = false;
+let state = null, pick = 0, btn, dlg, busy = false, tab = '';
 // 12-24 使用者選「新手固定有」：沒有期限，每個人從第一次進大廳開始算七天，領過的不能重領，七天都領完按鈕就收起來。
 //   ball-look.js 的 WEEK_END 改回真的日期＝又變成限時活動（當天還能領，隔天起不顯示；資料庫的 week_end() 也要一起改）。測試站不擋，方便看流程
 const taipeiToday = () => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date()); } catch { return new Date().toISOString().slice(0, 10); } };
 const eventOver = () => !TEST_SITE && (state?.today || taipeiToday()) > WEEK_END;
 // 測試站：跟正式站同一個資料庫、同一個帳號 → 只用只讀模式，領獎只記在這台電腦（不加金幣、不寫進正式帳號）
 const TEST_KEY = 'vb.week.test.claimed';
+const DAILY_TEST_KEY = 'vb.daily.test';
+const testDaily = (day) => { try { const v = JSON.parse(localStorage.getItem(DAILY_TEST_KEY) || 'null'); return v?.day === day ? v.slots : []; } catch { return []; } };
 const testClaimed = () => { try { return JSON.parse(localStorage.getItem(TEST_KEY) || '[]'); } catch { return []; } };
 
 function css() {
   if (document.getElementById('login-week-css')) return;
-  const l = document.createElement('link'); l.id = 'login-week-css'; l.rel = 'stylesheet'; l.href = 'css/login-week.css?v=3'; document.head.append(l);
+  const l = document.createElement('link'); l.id = 'login-week-css'; l.rel = 'stylesheet'; l.href = 'css/login-week.css?v=4'; document.head.append(l);
 }
 
-function claimable(s = state) { return !!s?.days?.some((d) => d.open && d.done && !d.claimed); }
+const weekShown = () => !!state?.days && !eventOver() && !(WEEK_FOREVER && !TEST_SITE && state.days.every((d) => d.claimed));   // 七天那頁還要不要出現
+const weekReady = () => weekShown() && state.days.some((d) => d.open && d.done && !d.claimed);
+const dailyDone = (t) => t.have >= t.need, dailyReady = () => (state?.daily?.tasks || []).filter((t) => dailyDone(t) && !t.claimed);
+const claimable = () => weekReady() || dailyReady().length > 0;
 function refreshButton() {
   if (!btn) return;
-  btn.hidden = !state || eventOver() || (WEEK_FOREVER && !TEST_SITE && state.days.every((d) => d.claimed));
+  btn.hidden = !state || (!state.daily && !weekShown());
   btn.querySelector('.lw7-dot').hidden = !claimable();
-  const all = state?.days?.every((d) => d.claimed);
-  btn.classList.toggle('lw7-finished', !!all);
+  btn.classList.toggle('lw7-finished', !weekShown() && (state?.daily?.tasks || []).every((t) => t.claimed));
 }
 
 async function load() {
   try { const s = await weekApi('week', TEST_SITE); if (!s) return; state = s; } catch { return; }
-  if (TEST_SITE) { const got = testClaimed(); for (const d of state.days) d.claimed = got.includes(d.day); }
+  if (TEST_SITE) { const got = testClaimed(); for (const d of state.days) d.claimed = got.includes(d.day); const dg = testDaily(state.daily?.day); state.daily?.tasks.forEach((t, i) => { t.claimed = dg.includes(i + 1); }); }
   else { try { localStorage.setItem(WEEK_GOT_KEY, JSON.stringify(state.days.filter((d) => d.claimed).map((d) => d.day))); } catch {} }   // 裝備面板看這個決定耳機、限量 T 恤要不要出現
   if (!TEST_SITE && Array.isArray(state.sprays)) setOwnedSprays(state.sprays);   // 噴漆：照帳號裡有的
   if (!TEST_SITE && state.ball && state.ball !== myBall()) setMyBall(state.ball);   // 換電腦時照帳號裡的球（測試站以本機選的為準）
@@ -57,7 +62,19 @@ async function load() {
 
 function render() {
   const s = state; if (!s || !dlg) return;
-  const body = dlg.querySelector('.lw7-body'); body.replaceChildren();
+  const body = dlg.querySelector('.lw7-body'), week = weekShown(), daily = !!s.daily; body.replaceChildren();
+  if (!tab || (tab === 'daily' ? !daily : !week)) tab = daily && !(week && weekReady() && !dailyReady().length) ? 'daily' : 'week';
+  dlg.querySelector('#lw7-title').textContent = daily ? '任務' : '七天任務'; dlg.querySelector('.eyebrow').textContent = tab === 'daily' ? 'DAILY MISSIONS' : '7-DAY MISSIONS';
+  dlg.querySelector('.lw7-sub').textContent = (tab === 'daily' ? '半夜 12 點換新的' : WEEK_FOREVER ? '沒有期限，慢慢完成就好' : `限量活動，到 ${END_TEXT} 結束`) + (TEST_SITE ? '（測試站：只顯示進度，領取只記在這台電腦）' : '');
+  if (daily && week) {
+    const tabs = mk('div', 'lw7-tabs'); tabs.setAttribute('role', 'tablist');
+    for (const [k, name, dot] of [['daily', '每日', dailyReady().length > 0], ['week', '新手七天', weekReady()]]) {
+      const b = mk('button', 'lw7-tab' + (tab === k ? ' on' : ''), name); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(tab === k));
+      if (dot) b.append(mk('i')); b.onclick = () => { tab = k; render(); }; tabs.append(b);
+    }
+    body.append(tabs);
+  }
+  if (tab === 'daily') { body.append(dailyBox(s.daily)); return; }
   // 七天的格子
   const row = mk('div', 'lw7-days');
   s.days.forEach((d, i) => {
@@ -112,6 +129,27 @@ function render() {
     box.append(reset);
   }
   body.append(box);
+}
+
+// 每日任務：做完幾個領幾個，一次全領
+function dailyBox(D) {
+  const box = mk('div', 'lw7-tasks lw7-daily'), ul = mk('ul');
+  for (const t of D.tasks) {
+    const ok = dailyDone(t), li = mk('li', (ok ? 'ok' : '') + (t.claimed ? ' got' : '')), bar = mk('i'), track = mk('span', 'lw7-bar'), coin = mk('span', 'lw7-dc'); bar.style.width = `${Math.round(Math.min(1, t.have / t.need) * 100)}%`; track.append(bar);
+    coin.append(icB('coin', 'span'), mk('b', '', t.claimed ? '已領' : String(t.coins)));
+    li.append(mk('span', 'lw7-tick', ok ? '✓' : ''), mk('span', 'lw7-tn', (TASK[t.k] || (() => t.k))(t.need)), track, mk('span', 'lw7-tc', `${t.have} / ${t.need}`), coin); ul.append(li);
+  }
+  const left = D.tasks.filter((t) => !t.claimed), get = TEST_SITE && !dailyReady().length ? left : dailyReady(), sum = get.reduce((a, t) => a + t.coins, 0);
+  const b = mk('button', 'orange lw7-claim', !left.length ? '今天的都領完了' : !sum ? '做完就能領' : `${TEST_SITE ? '（測試站）' : ''}領取 ${sum} 金幣`); b.type = 'button'; b.disabled = busy || !sum;
+  b.onclick = async () => {
+    busy = true; b.disabled = true;
+    try {
+      if (TEST_SITE) { try { localStorage.setItem(DAILY_TEST_KEY, JSON.stringify({ day: D.day, slots: D.tasks.map((t, i) => (t.claimed || get.includes(t) ? i + 1 : 0)).filter(Boolean) })); } catch {} toast(`（測試站）領到 ${sum} 金幣，只記在這台電腦`); }
+      else { const r = await weekApi('daily'); toast(r?.coins ? `領到 ${r.coins} 金幣` : '已經領過了'); import('./progress.js').then((P) => P.loadProgress({ force: true })).catch(() => {}); }   // 金幣數字跟著更新
+    } catch (e) { toast(e.message || '領取失敗'); }
+    busy = false; await load(); render();
+  };
+  box.append(ul, b); return box;
 }
 
 // 領到耳機就先戴上霧白（音樂跟著換）；T 恤四款讓玩家自己挑
@@ -171,21 +209,21 @@ function open() {
     dlg = mk('dialog', 'lw7-dialog'); dlg.id = 'login-week'; dlg.setAttribute('aria-labelledby', 'lw7-title');
     const top = mk('div', 'lw7-top'); const h = mk('h2', '', '七天任務'); h.id = 'lw7-title';
     const x = mk('button', 'lw7-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', '關閉'); x.onclick = () => dlg.close();
-    top.append(mk('span', 'eyebrow', '7-DAY MISSIONS'), h, mk('p', 'lw7-sub', `${WEEK_FOREVER ? '沒有期限，慢慢完成就好' : `限量活動，到 ${END_TEXT} 結束`}${TEST_SITE ? '（測試站：只顯示進度，領取只記在這台電腦）' : ''}`), x);
+    top.append(mk('span', 'eyebrow', '7-DAY MISSIONS'), h, mk('p', 'lw7-sub', ''), x);
     const msg = mk('p', 'lw7-msg'); msg.hidden = true; msg.setAttribute('role', 'status');
     dlg.append(top, msg, mk('div', 'lw7-body'));
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
     document.body.append(dlg);
   }
-  render(); dlg.showModal(); load();
+  tab = ''; render(); dlg.showModal(); load();
 }
 
 function mount() {
   if (btn || window.VBGuest?.on) return;   // 訪客（沒登入）不讀任務；大廳的任務鍵由 js/guest-lobby.js 上鎖
   css();
-  btn = mk('button', 'lw7-btn'); btn.type = 'button'; btn.id = 'login-week-open'; btn.hidden = true; btn.title = '七天任務';
-  btn.append(icB('gift', 'span', 'lw7-ico'), mk('span', 'lw7-lbl', '七天任務'), mk('i', 'lw7-dot'));
-  btn.setAttribute('aria-label', '七天任務');
+  btn = mk('button', 'lw7-btn'); btn.type = 'button'; btn.id = 'login-week-open'; btn.hidden = true; btn.title = '任務';
+  btn.append(icB('gift', 'span', 'lw7-ico'), mk('span', 'lw7-lbl', '任務'), mk('i', 'lw7-dot'));
+  btn.setAttribute('aria-label', '任務');
   btn.onclick = open;
   document.body.append(btn);
   load();
