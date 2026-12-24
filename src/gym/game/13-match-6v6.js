@@ -605,7 +605,7 @@ function vmSubAi(id, name, say, look) {
   name = typeof name === 'string' && name ? name.slice(0, 24) : `${vmName(id)}（電腦）`;
   if (id === vmMe()) {   // 12-10 使用者：自己被電腦代打（網頁卡住、切到背景太久）→ 不再送回大廳：先停掉這場，跟伺服器要比賽資料，伺服器換回自己打再重新開始
     VM.subMe = true; toast('連線中斷：電腦先幫你打，連回來會自動換回你', 5000);
-    vmStop(true); vmAskBack();
+    vmStop(true); vmAskBack(); vmAwayNote();
     return;
   }
   // 12-11 使用者：「接管應該是要接管我的角色繼續玩」→ 代打的電腦用他自己的角色（外觀、球衣、暱稱），頭上寫「AI・暱稱」表示現在是電腦在打
@@ -615,7 +615,7 @@ function vmSubAi(id, name, say, look) {
   const nick = name.replace(/（電腦）$/, '');
   if (NET.peers.has(id)) netDropPeer(id);
   const a = vmMkAi(id, t, nick, c, ch, { keep: ch != null, tj }); a.wx = null; peerTagsAll();
-  if (say) vmSay(`${nick} 斷線，電腦先代打`, 'warn', 3000);
+  if (say) vmSay(`${nick} 暫時離開，電腦先代打`, 'warn', 3000);
 }
 // 跟伺服器說「我回來了」（room-match-sync）：伺服器把電腦換回我、重送開賽資料。切到背景時等回到畫面再要；最快 3 秒一次
 function vmAskBack() {

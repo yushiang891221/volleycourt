@@ -9,7 +9,7 @@ import fs from 'node:fs';
 if (!globalThis.VBMatchSync) { const mod = { exports: {} }; new Function('module', fs.readFileSync(new URL('../../js/match-sync.js', import.meta.url), 'utf8'))(mod); globalThis.VBMatchSync = mod.exports; }
 // 3～5 人制的站位（網頁是另外載入的 js/court-formations.js，會掛在 globalThis.CourtFormations）
 if (!globalThis.CourtFormations) new Function(fs.readFileSync(new URL('../../js/court-formations.js', import.meta.url), 'utf8'))();
-export const STUBS = ["guestJudgeFailed","toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vbPop","vmGradeShow","emoBubble","brkUi","toBtn","cupSeatMsg","cupGoBtn","cupGoMsg","cupCanRun","shareNote","bonkStep","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","netJumpAnchor","myLeft","peerTossSync","peerTossDraw","avTossHand","tossHandoff","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","hlSkipSeen","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx","emoHi5Hands","emoShXZ","emoHi5Fp","emoAvOf","moveFxHit"];
+export const STUBS = ["guestJudgeFailed","vmAwayNote","toast","sfx","mapStep","mapSwitch","mapRoomRule","vbHitStop","vmSay","vbImpact","vbBurst","vbFloorImpact","vbShake","vbScreenFlash","netBallHit","vmStop","vm6Menu","vmOpenMenu","unlockMouse","peerTagsAll","vmRenderAi","vbWallFx","vmTrailPush","vmMark","vmOut","netBallSound","netFxHit","netFxStep","ballShadowSync","updateTweens","updateDoors","updateWind","vbBlockFx","vbPop","vmGradeShow","emoBubble","brkUi","toBtn","cupSeatMsg","cupGoBtn","cupGoMsg","cupCanRun","shareNote","bonkStep","vmShout","labelSprite","vmServeHint","renderRoomRules","vm6RotToast","recHit","recEvent","vbFx","tutEv","makeAvatar","avDrive","renderUseBar","setMenuClose","setMenuPick","vbManualSetCancel","vbNpcToggle","netPeerPlayback","netJumpAnchor","myLeft","peerTossSync","peerTossDraw","avTossHand","tossHandoff","rkOnNet","refreshPeerAppearance","emoOnNet","avPoseOf","langziReceive","renderMpList","rkPeerAi","makeRacket","sqFromMotion","myPoseCode","rkAiState","hlOnPoint","hlReset","hlPanelBtn","hlSkipSeen","vmResultHlBtn","fpSetCup","fpCupAt","vbAudioEvent","ambTick","ambTouch","emoBubble","vbWarmSeats","vbWarmTake","vbWarmClear","vbWarmFx","emoHi5Hands","emoShXZ","emoHi5Fp","emoAvOf","moveFxHit"];
 // 伺服器上沒有網頁：DOM／畫布一律給「什麼都不做、怎麼用都不會壞」的假物件（three.js 建貼圖時也會用到 document）
 const dummy = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : k === 'length' ? 0 : k === 'then' ? undefined : dummy, apply: () => dummy, construct: () => dummy, set: () => true });
 if (!globalThis.document) globalThis.document = { createElementNS: () => dummy, createElement: () => dummy };
@@ -3238,7 +3238,7 @@ export function createGameCore(S = {}) {
     name = typeof name === 'string' && name ? name.slice(0, 24) : `${vmName(id)}（電腦）`;
     if (id === vmMe()) {   // 12-10 使用者：自己被電腦代打（網頁卡住、切到背景太久）→ 不再送回大廳：先停掉這場，跟伺服器要比賽資料，伺服器換回自己打再重新開始
       VM.subMe = true; toast('連線中斷：電腦先幫你打，連回來會自動換回你', 5000);
-      vmStop(true); vmAskBack();
+      vmStop(true); vmAskBack(); vmAwayNote();
       return;
     }
     // 12-11 使用者：「接管應該是要接管我的角色繼續玩」→ 代打的電腦用他自己的角色（外觀、球衣、暱稱），頭上寫「AI・暱稱」表示現在是電腦在打
@@ -3248,7 +3248,7 @@ export function createGameCore(S = {}) {
     const nick = name.replace(/（電腦）$/, '');
     if (NET.peers.has(id)) netDropPeer(id);
     const a = vmMkAi(id, t, nick, c, ch, { keep: ch != null, tj }); a.wx = null; peerTagsAll();
-    if (say) vmSay(`${nick} 斷線，電腦先代打`, 'warn', 3000);
+    if (say) vmSay(`${nick} 暫時離開，電腦先代打`, 'warn', 3000);
   }
   function vmAskBack() {
     if (!VM.subMe || !NET.on || !NET.tx) return;
@@ -4407,6 +4407,7 @@ export function createGameCore(S = {}) {
     stop() { if (!this.id) return; this.clearStep(); this.drill = null; this.id = null; this.court = null; this.paused = false; this.lastServe = -Infinity; },
     release() { unlockMouse(); walk.keys.clear(); }
   };
+  function vmAwayNote(...a) { return S.vmAwayNote ? S.vmAwayNote(...a) : undefined; }
   const GUEST_SEAT = S.GUEST_SEAT || null;
   function guestJudgeFailed(...a) { return S.guestJudgeFailed ? S.guestJudgeFailed(...a) : undefined; }
   const BRK_SEC = 30;

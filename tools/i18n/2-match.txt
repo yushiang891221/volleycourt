@@ -250,7 +250,9 @@ AI 隊友和對手同一個強度{} | AI teammates and opponents play at the sam
 這場取消（不計分） | Match cancelled (not counted) | 試合は中止です（記録なし）
 {}，回大廳 | {0*}. Back to the lobby | {0*}。ロビーに戻ります
 連線中斷：電腦先幫你打，連回來會自動換回你 | Connection lost. AI is playing for you until you are back | 接続が切れました。戻るまでAIが代わりにプレーします
-{} 斷線，電腦先代打 | {0} disconnected. AI steps in | {0} が切断。AIが代わりに入ります
+{} 暫時離開，電腦先代打 | {0} is away. AI steps in | {0} が離席。AIが代わりに入ります
+電腦先幫你打，點一下換你 | AI is playing for you. Click to take over | AIが代わりにプレー中。クリックで交代
+換你了 | Your turn | あなたの番です
 {} 回來了 | {0} is back | {0} が戻りました
 主機（{}）的遊戲畫面沒有在前景或斷線了：比賽暫停中 | The host is away. Match paused | ホストが離席中。一時停止しています
 主機的遊戲畫面沒有在前景或斷線了 | The host is away | ホストが離席中
