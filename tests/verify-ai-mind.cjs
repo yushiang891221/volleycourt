@@ -27,6 +27,11 @@ const SEED = +process.env.SEED || 4242, root = path.resolve(__dirname, '..'), DT
     for (let n = 0; n < 20; n++) { const G = game(SEED); for (let i = 0; i < at; i++) G.step(); G.g.GAME_RNG.s = 1000003 * (n + 1); G.step(); const m = __mind.of(G.V.ai.get(id)); assert(m && m.why, `「${s}」說不出理由`); (got[m.k] ||= { n: 0, why: m.why }).n++; }
     console.log(`${s}：` + Object.entries(got).map(([k, v]) => `${k} ${v.n}（${v.why}）`).join('、')); if (!process.env.SHOW) assert(Object.keys(got).length >= 3, `「${s}」重來 20 次只有 ${Object.keys(got).length} 種做法`);
   }
+  // ---- 比「高手」強的先照舊（12-24 量過會變弱）；高手以下才自己決定
+  for (const [lv, on] of [[1, 1], [3, 1], [3.4, 0], [4, 0], [5, 0]]) {
+    const G = game(SEED, lv); let n = 0; for (let i = 0; i < 60 * 20 && G.V.phase !== 'over'; i++) { G.step(); for (const a of G.V.ai.values()) if (__mind.of(a)) n++; }
+    assert.equal(n > 0, !!on, `強度 ${lv} 的電腦${on ? '沒有' : '不該'}自己決定`);
+  }
   // ---- 2、3 打幾場量
   const R = { home: 0, homeN: 0, sec: 0, still: 0, duty: 0, flip: 0 };
   for (const [seed, lv] of [[911, 1], [70001, 2], [5003, 3]]) {
