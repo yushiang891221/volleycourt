@@ -1,5 +1,5 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './auth-config.js';
-import { badName, NAME_MSG, badNickChars, NICK_MSG } from './profanity.js';
+import { badName, NAME_MSG, badNickChars, NICK_MSG, hasEmoji, EMOJI_NAME_MSG } from './profanity.js';
 
 export function authMode(url = SUPABASE_URL, key = SUPABASE_ANON_KEY) {
   if (!url.trim() || !key.trim()) throw new Error('登入設定不完整，請填寫專案網址與公開金鑰。');
@@ -9,15 +9,14 @@ export function authMode(url = SUPABASE_URL, key = SUPABASE_ANON_KEY) {
   return 'account';
 }
 
-// 表情符號：圖形符號（😱⭐⚽）、國旗、變體選擇字元、零寬連接字（拼成一個表情用的），跟 supabase/053 同一組範圍
-const EMOJI_NAME = /[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{E0000}-\u{E007F}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/u, EMOJI_MSG = '暱稱不能用表情符號';
+const EMOJI_MSG = '暱稱不能用表情符號';
 export function cleanNickname(value, max = 8) {   // 只有第一次取名才會走到這裡（12-24 使用者：取好就不准再改）；帳號裡以前取的名字（9～12 字、有符號）不經過這裡、照用
   if (typeof value !== 'string' || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value)) {
     throw new Error('暱稱不能包含控制字元或換行。');
   }
   const nickname = value.trim();
   if ([...nickname].length < 2 || [...nickname].length > max) throw new Error(`暱稱需要 2～${max} 字。`);
-  if (EMOJI_NAME.test(nickname)) throw new Error(EMOJI_MSG);   // 12-16 使用者截圖「emoji 名稱要擋」（資料庫 supabase/053 也會擋）
+  if (hasEmoji(nickname)) throw new Error(EMOJI_MSG);   // 12-16 使用者截圖「emoji 名稱要擋」（資料庫 supabase/053 也會擋）
   if (badNickChars(nickname)) throw new Error(NICK_MSG);   // 12-24 使用者「不能用符號」（資料庫 supabase/078 也會擋，字數 8 字也是）
   if (badName(nickname)) throw new Error(NAME_MSG);   // 12-11 髒話（js/profanity.js；資料庫 supabase/046 也會擋）
   return nickname;
@@ -59,7 +58,7 @@ export function teamError(error) {
   const m = (error && error.message) || '', code = error && error.code;
   if (code === 'PGRST202') return '球隊功能還沒開通（要先在 Supabase 執行 019_team_guild.sql）';
   const map = [['level', '要 Lv10 才能加入或建立球隊'], ['already in team', '你已經在一個球隊裡了'], ['cooldown', '離開球隊 24 小時內不能加入或建立別的球隊'],
-    ['coins', '金幣不夠'], ['bad name', '隊名要 2～12 字，不能有不適合的字'], ['name taken', '隊名已經有人用了'], ['no team', '找不到這個球隊（可能已經解散了）'],
+    ['coins', '金幣不夠'], ['emoji name', EMOJI_NAME_MSG], ['bad name', '隊名要 2～12 字，不能有不適合的字'], ['name taken', '隊名已經有人用了'], ['no team', '找不到這個球隊（可能已經解散了）'],
     ['full', '這個球隊滿了'], ['closed', '這個球隊沒有開放申請'], ['too many applications', '同時最多申請 5 個球隊'], ['not manager', '只有隊長、副隊長可以做這件事'],
     ['not owner', '只有隊長可以做這件事'], ['no permission', '你沒有權限對這位隊員這樣做'], ['too many vice', '副隊長最多 2 個'], ['bad role', '職位只能是副隊長或隊員'], ['not member', '這個人不是隊員'],
     ['no application', '找不到這個申請（可能已經處理過了）'], ['bad notice', '公告要 1～200 字，不能有不適合的字'], ['bad amount', '捐款金額不對'], ['not in team', '你還沒有球隊'],

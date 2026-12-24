@@ -42,10 +42,11 @@
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
 <link rel="stylesheet" href="css/about-game.css">
 <script>VBLobbyPick.ranked()</script>
-<link rel="stylesheet" href="css/title-screen.css?v=1224"><!-- 12-24 開始畫面：背景輪播影片（js/lobby-bg.js） -->
+<link rel="stylesheet" href="css/title-screen.css?v=1224b"><!-- 12-24 開始畫面：背景輪播影片（js/lobby-bg.js） -->
   <script type="importmap">{"imports":{"three":"/js/vendor/three-0.160.0/build/three.module.js","three/addons/":"/js/vendor/three-0.160.0/examples/jsm/"}}</script>
-  <script>VBLobbyPick.module()</script>   <!-- 要在 importmap 後面：Safari 遇到 importmap 前已經開始載的模組，整張對照表都不認（2026-11-24 手機「three」載不到） -->
   <script src="js/settings.js" defer></script>
+  <script src="js/bgm.js" defer></script><!-- 12-24 排在大廳程式前面：開始畫面早點有音樂 -->
+  <script>VBLobbyPick.module()</script>   <!-- 要在 importmap 後面：Safari 遇到 importmap 前已經開始載的模組，整張對照表都不認（2026-11-24 手機「three」載不到） -->
   <script src="js/lobby-client.js" defer></script>
   <script src="js/intro.js" defer></script>
   <script type="module" src="js/session-guard.js"></script>
@@ -55,7 +56,6 @@
   <link rel="stylesheet" href="css/room-options.css">
   <script src="js/room-options.js" defer></script>
   <script src="js/lobby-guide.js" defer></script>
-  <script src="js/bgm.js" defer></script>
   <script>VBLobbyPick.tail()</script>
   <link rel="stylesheet" href="css/ui-tune.css"><!-- 12-08 管理平台「介面調整」產生的（電腦／手機各元件大小位置），要放最後 -->
   <script src="js/ui-tune-items.js" defer></script><!-- 12-08 管理平台「介面調整」新增的文字／圖片 -->

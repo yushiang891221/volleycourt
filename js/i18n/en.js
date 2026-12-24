@@ -1,5 +1,7 @@
 /* 由 tools/build-i18n.cjs 產生，不要直接改；改 tools/i18n/*.txt */
 VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball with friends, right in your browser.",
+"開啟聲音":"Turn sound on",
+"關閉聲音":"Turn sound off",
 "點排球開始遊戲":"Tap the ball to start",
 "Play One｜遊戲大廳":"Play One | Lobby",
 "與球友一起上場，打好每一球。":"Step on the court together and make every ball count.",
@@ -43,6 +45,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "切換帳號":"Switch account",
 "登入設定不完整，請填寫專案網址與公開金鑰。":"Sign-in is not set up correctly.",
 "暱稱不能用表情符號":"Nicknames cannot contain emoji",
+"名字不能放表情符號":"Names cannot contain emoji",
 "名字取好就不能改了":"Your name can't be changed once it's set",
 "暱稱只能用文字和數字":"Nicknames can only use letters and numbers",
 "暱稱不能包含控制字元或換行。":"Nicknames cannot contain special characters or line breaks.",
