@@ -73,7 +73,10 @@ async function browser(policy, fn) {
   } finally { try { ws?.close(); } catch (_) { /* 已關 */ } if (br) kill(br); await sl(300); try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (_) { /* 留給系統清 */ } }
 }
 
-const HEAR = `VBBgm.level() > 0.09`, QUIET = `VBBgm.level() === 0`, BLANK = [60, 420];
+const HEAR = `VBBgm.level() > 0.09`, QUIET = `VBBgm.level() === 0`,
+  // 圖示要等聲音開關（Web Audio）真的醒了才換，比音量慢一點點：等它換好（最多 3 秒），沒換就算沒過
+  ICON = `!document.getElementById('ts-sound').classList.contains('off') && document.getElementById('ts-sound').getAttribute('aria-label') === '關閉聲音'`,
+  BLANK = [60, 420];
 const log = (m) => console.log('  過 ' + m);
 let base = '';
 (async () => {
@@ -81,8 +84,8 @@ let base = '';
   const song = (v) => (v === 'snow' ? 'snow-rock-dj.mp3' : 'lobby-theme.mp3');
   await browser('no-user-gesture-required', async (b) => {
     for (const ui of ['new', 'old']) {
-      await b.open('ui=' + ui); await b.until('一打開就有音樂', HEAR);
-      const s = await b.now(); assert.equal(s.off, false); assert.equal(s.label, '關閉聲音'); assert(s.intro);
+      await b.open('ui=' + ui); await b.until('一打開就有音樂', HEAR); await b.until('喇叭換成有聲音', ICON, 3000);
+      const s = await b.now(); assert(s.intro);
       assert(songs.length && songs.every((x) => x === song(ui === 'old' && s.venue)), `放錯歌 ${s.venue} ${songs}`); if (ui === 'old') assert(s.venue, '舊大廳要先知道背景');
       await b.shot('放行-' + ui); log(`瀏覽器放行、${ui === 'new' ? '新' : '舊'}開始畫面：一打開就有音樂`);
     }
@@ -93,17 +96,17 @@ let base = '';
     for (const ui of ['new', 'old']) {
       await b.open('ui=' + ui); await sl(1500);
       let s = await b.now(); assert.equal(s.level, 0); assert.equal(s.off, true); assert.equal(s.label, '開啟聲音'); assert.deepEqual(songs, [], '沒點之前不可以下載'); await b.shot('擋住-' + ui);
-      await b.click(BLANK); const ms = await b.until('點空白處出聲', HEAR); s = await b.now(); assert(s.intro, '點空白處不可以進遊戲'); assert.equal(s.off, false);
+      await b.click(BLANK); const ms = await b.until('點空白處出聲', HEAR); await b.until('喇叭換成有聲音', ICON, 3000); s = await b.now(); assert(s.intro, '點空白處不可以進遊戲');
       assert(songs.length && songs.every((x) => x === song(ui === 'old' && s.venue)), `放錯歌 ${s.venue} ${songs}`);
       log(`瀏覽器擋住、${ui === 'new' ? '新' : '舊'}開始畫面：沒點不下載，點空白處 ${ms} 毫秒到正常音量`);
     }
     await b.open('ui=new'); await sl(300); const ic = await b.at('#ts-sound');
-    await b.click(ic); await b.until('點喇叭出聲', HEAR); let s = await b.now(); assert(s.intro); assert.equal(s.off, false); assert.equal(s.mute, false);
+    await b.click(ic); await b.until('點喇叭出聲', HEAR); await b.until('喇叭換成有聲音', ICON, 3000); let s = await b.now(); assert(s.intro); assert.equal(s.mute, false);
     await b.click(ic); await b.until('再點一下靜音', QUIET); s = await b.now(); assert.equal(s.mute, true); assert.equal(s.off, true); assert(s.intro);
     songs = []; await b.send('Page.reload'); await sl(500); await b.until('重新打開', `document.readyState === 'complete' && !!document.getElementById('ts-sound')`); await sl(800);
     s = await b.now(); assert.equal(s.mute, true); assert.equal(s.off, true); assert.deepEqual(songs, []);
     await b.click(BLANK); await sl(500); assert.equal((await b.now()).level, 0, '靜音的人點空白處不可以出聲');
-    await b.click(ic); await b.until('點喇叭恢復', HEAR); assert.equal((await b.now()).mute, false);
+    await b.click(ic); await b.until('點喇叭恢復', HEAR); await b.until('喇叭換成有聲音', ICON, 3000); assert.equal((await b.now()).mute, false);
     log('喇叭：點了出聲、再點靜音、重新打開還是靜音、再點恢復，都不會進遊戲');
     await b.open('ui=new'); await b.ev(`VBSettings.session({ nameTags: true })`); await sl(400); assert.deepEqual(songs, []); assert.equal((await b.now()).level, 0);
 
@@ -121,8 +124,17 @@ let base = '';
       await b.open('ui=' + ui); await sl(800); assert.deepEqual(songs, []); await b.shot('手機-' + ui);
       await b.tap([60, 220]); await b.until('手機第一下就有聲音', HEAR, 8000); assert((await b.now()).intro);
     }
-    await b.open('ui=new'); await sl(300); await b.tap(await b.at('#ts-sound')); await b.until('手機點喇叭', HEAR, 8000); s = await b.now(); assert(s.intro); assert.equal(s.mute, false); await b.shot('手機-有聲音');
+    await b.open('ui=new'); await sl(300); await b.tap(await b.at('#ts-sound')); await b.until('手機點喇叭', HEAR, 8000); await b.until('喇叭換成有聲音', ICON, 3000); s = await b.now(); assert(s.intro); assert.equal(s.mute, false); await b.shot('手機-有聲音');
     log('手機：點一下空白處或喇叭就有聲音');
+
+    // 聲音開關醒得慢（假裝晚 0.8 秒）：圖示最後一定要跟聲音一致，不可以一直停在打叉
+    await b.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const C = window.AudioContext; window.AudioContext = class extends C {
+      constructor(...a) { super(...a); this.woke = false; this.addEventListener('statechange', (e) => { if (super.state === 'running' && !this.woke) { e.stopImmediatePropagation(); setTimeout(() => { this.woke = true; this.dispatchEvent(new Event('statechange')); }, 800); } }); }
+      get state() { const s = super.state; return s === 'running' && !this.woke ? 'suspended' : s; } }; }` });
+    for (const [who, store] of [['平常的人', {}], ['原本靜音的人', { 'vb.settings': JSON.stringify({ mute: true }) }]]) {
+      await b.open('ui=new', store); await sl(300); await b.tap(await b.at('#ts-sound')); await b.until(who + '點喇叭出聲', HEAR, 8000); await b.until(who + '：聲音醒得慢，喇叭還是要換', ICON, 3000); assert.equal((await b.now()).mute, false);
+    }
+    log('聲音醒得慢：喇叭圖示還是會換對');
   });
   console.log('開始畫面音樂檢查全部通過');
 })().then(() => { server.close(); process.exit(0); }, (e) => { console.error('沒過：' + (e.stack || e)); process.exit(1); });
