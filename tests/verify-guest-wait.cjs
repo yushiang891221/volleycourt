@@ -62,19 +62,19 @@ const guest = () => new Promise((r, j) => { const w = new WS(`ws://127.0.0.1:${R
       // 進大廳：第一場打過了、沒登入
       T.lobby = async (done = true) => { await T.send('Page.navigate', { url: base + 'privacy.html' }); await T.until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`); await T.ev(`sessionStorage.clear(); ${done ? `localStorage.setItem('vb.trial.done', '1')` : `localStorage.removeItem('vb.trial.done')`}`); T.errs = [];
         await T.send('Page.navigate', { url: base + 'index.html?pwa=skip#lobby' }); await T.until('訪客的大廳', `window.VBIntro?.entered && window.VBGuest?.on`, 60000); };
-      T.press = () => T.ev(`(async () => { const b = [...document.querySelectorAll('.l2-card[data-k=quick], [data-gquick]')].find((x) => x.getClientRects().length); if (b) b.click(); else (await import('/js/guest-wait.js')).guestQuick(); return !!b; })()`);
+      T.press = async () => { const b = `[...document.querySelectorAll('.l2-card[data-k=quick], [data-gquick]')].find((x) => x.getClientRects().length)`; await T.until('大廳的快速 2 對 2 按鈕', `!!${b}`); await T.ev(b + '.click()'); };
       T.open = async () => { await T.press(); await T.until('等待畫面', `document.getElementById('guest-wait')?.open && document.querySelector('#guest-wait .gw-n').textContent`); };
       return T;
     };
     const A = await person(), BOX = `document.getElementById('guest-wait')`, bots = `location.pathname.endsWith('/gym.html') && location.search === '?site=bs-shenjing&trial=1'`;
     // ---- 1. 倒數、返回
-    await A.lobby(); const real = await A.press(); await A.until('等待畫面', `${BOX}?.open`); await A.until('排進去了', `+document.querySelector('#guest-wait .gw-n').textContent < 15`); await sl(400);
+    await A.lobby(); await A.press(); await A.until('等待畫面', `${BOX}?.open`); await A.until('排進去了', `+document.querySelector('#guest-wait .gw-n').textContent < 15`); await sl(400);
     assert.equal(await people(), 1); assert.match(await A.ev(`document.querySelector('.gw-me').textContent`), /^訪客\d{4}$/); assert.equal(await A.ev(`document.querySelector('.gw-me').textContent === VBGuest.name`), true, '號碼跟大廳一樣');
     const fit = `(() => { const d = ${BOX}, r = d.getBoundingClientRect(), n = d.querySelectorAll('p, button'); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && d.scrollHeight <= d.clientHeight + 1 && [...n].every((x) => x.scrollWidth <= x.clientWidth + 1); })()`;
     assert(await A.ev(fit), '電腦：視窗要整個看得到'); await A.shot('1-電腦等待');
     await A.press(); assert.equal(await A.ev(`document.querySelectorAll('#guest-wait').length`), 1, '再按一次不會有兩個');
     await A.ev(`document.querySelector('#guest-wait .back').click()`); await A.until('關掉', `!${BOX}`); for (let i = 0; i < 40 && await people(); i++) await sl(50); assert.equal(await people(), 0, '返回後不再排隊');
-    await A.open(); await A.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await A.until('Esc 關掉', `!${BOX}`); assert(await A.ev(`location.pathname.endsWith('/index.html')`)); assert.deepEqual(A.errs, []); ok('倒數、返回、Esc' + (real ? '（按大廳的按鈕）' : '（大廳按鈕還沒接，直接叫）'));
+    await A.open(); await A.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await A.until('Esc 關掉', `!${BOX}`); assert(await A.ev(`location.pathname.endsWith('/index.html')`)); assert.deepEqual(A.errs, []); ok('按大廳的按鈕：倒數、返回、Esc');
     if (SHOT) { await A.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await A.send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', platform: 'Linux armv81' });
       for (const [w, h] of [[844, 390], [667, 330]]) { await A.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await A.lobby(); await A.open(); await sl(1200); await A.shot(`2-手機${w}`); assert(await A.ev(fit), `手機 ${w}×${h}：視窗要整個看得到`); }
       await A.send('Emulation.clearDeviceMetricsOverride'); await A.send('Emulation.setTouchEmulationEnabled', { enabled: false }); await A.send('Emulation.setUserAgentOverride', { userAgent: '' }); ok('手機大小'); }

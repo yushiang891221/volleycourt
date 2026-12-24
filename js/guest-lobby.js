@@ -24,9 +24,9 @@ const stop = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
 // 按 Enter 打字的快捷鍵：訪客沒有聊天
 addEventListener('keydown', (e) => { if (e.key === 'Enter' && isGuest() && globalThis.VBIntro?.entered && !document.querySelector('dialog[open]') && !e.target.closest?.('button, a, input, textarea, select')) e.stopImmediatePropagation(); }, true);
 
-// 快速 2 對 2：配對接好後由這裡換掉（比賽管理）；現在直接在自己這台跟電腦打
+// 快速 2 對 2：先找別的訪客，最多 15 秒，沒有就跟電腦打（js/guest-wait.js）；那個檔載不到也直接跟電腦打
 let going = false;
-export function quick() { if (going) return; going = true; location.href = TRIAL_URL; }
+export function quick() { if (going) return; going = true; import('./guest-wait.js').then((m) => { going = false; m.guestQuick(); }).catch(() => { location.href = TRIAL_URL; }); }
 addEventListener('pageshow', (e) => { if (e.persisted) going = false; });
 
 // ---- 畫鎖頭：小按鈕角落一顆；新大廳左邊的海報、聊天自己寫「登入後開放」
