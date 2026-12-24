@@ -332,13 +332,13 @@ function testDock(el) {
 //   放在「特效」鍵下面。只影響手機／平板畫面（電腦不下載減面工具）
 //   12-17 使用者用「全部」打 AI 局：「fps 有穩定在 37~45 左右、偶爾可以到 55」「這版檢查了沒問題的話可以先上」→ 正式站手機、平板預設「全部」；測試站預設也改「全部」
 (function lodToggleInit() {
-  let test = false, v = 3;   // 12-24 使用者選「先上測試站」：測試站預設第四段「更少」；正式站等他看過再換
+  let test = false, v = 3;   // 12-24 使用者選「先上測試站」：預設第四段「更少」；12-25 他說可以 → 正式站也是
   try {
     test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     const u = new URLSearchParams(location.search).get('lod') ?? localStorage.getItem('vbLod4'); if (/^[0-3]$/.test(u || '')) v = +u;
   } catch (e) { /* 沒有 localStorage 就用預設 */ }
   if (!(PHONE_VIEW || BIG_TOUCH)) return;
-  if (!test) { setRealLod(2); return; }
+  if (!test) { setRealLod(3); return; }   // 12-25 使用者說可以上正式站
   if (typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
   setRealLod(v);
   const make = () => {
