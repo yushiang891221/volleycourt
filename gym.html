@@ -12669,6 +12669,9 @@ function avDrive(av, P, k, sp = 0, air = false) {
   if (stW > 0.01 && stp.mov) av.gp = Math.PI / 2 + Math.PI * 2 * stp.ph;
   const g2 = B.gait, A = on * (0.36 + 0.36 * w) * g2 * (1 - stW), armA = on * (0.28 + 0.6 * w) * B.arm * (1 - stW * 0.65 * (1 - Math.abs(mvF))), ext = [0, 0];
   const dipA = air || fa > 0.01 || !av._br ? 0 : Math.acos(clamp(1 - av._br.dip / (av.g.scale.y || 1) / ((av.L1 || 0.44) + (av.L2 || 0.46)), 0.3, 1));   // A2：低球要蹲低多少 → 髖、膝多彎（大腿往前 a、膝蓋 2a，腳底不動、身體降低）
+  // 12-25 剛離地那一格整個人會突然高 9 公分、下一格又掉回來（起跳看起來先沉一下）：腳才離地 4 公分腳尖就整個壓下去、插進地板，下面「不陷進地板」就把人往上抬
+  //   → 腳尖照離地高度慢慢壓，離地 15 公分才壓到底
+  const toeH = clamp(Math.max(0, av.body.position.y) / 0.15, 0, 1), toeU = toeH * toeH * (3 - 2 * toeH);
   for (let i = 0; i < 2; i++) {
     const sx = i === 0 ? -1 : 1, ph = av.gp + i * Math.PI, s = Math.sin(ph), c = Math.cos(ph);
     const hipG = A * s + dipA;   // 往前擺為正
@@ -12681,7 +12684,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
     h.rotation.x = -(B.hip[i] + hipG); h.rotation.y = 0; /* 歸零：撲救貼地（avLimbUp）會把整條腿轉過去 */ kn.rotation.x = B.kn[i] + knG + 2 * dipA; h.rotation.z = sx * B.hab[i];
     const hh = -h.rotation.x, kk = kn.rotation.x; ext[i] = ((av.L1 || 0.44) * Math.cos(hh) + (av.L2 || 0.46) * Math.cos(hh - kk)) * Math.cos(B.hab[i]);
     if (av.feet) av.feet[i].rotation.z = -h.rotation.z;
-    if (av.feet) av.feet[i].rotation.x = air ? 0.45 : -(h.rotation.x + kn.rotation.x) * 0.9 + on * (1 - stW) * (0.2 + 0.4 * w) * Math.max(0, -s) * (c > 0 ? 1 : 0.35);   // 腳掌貼地；後腳離地前踮腳尖；空中腳尖朝下
+    if (av.feet) { const flat = -(h.rotation.x + kn.rotation.x) * 0.9; av.feet[i].rotation.x = air ? flat + (0.45 - flat) * toeU : flat + on * (1 - stW) * (0.2 + 0.4 * w) * Math.max(0, -s) * (c > 0 ? 1 : 0.35); }   // 腳掌貼地；後腳離地前踮腳尖；空中腳尖朝下（照離地高度慢慢壓，見 toeU）
   }
   if (av.feet) for (let i = 0; i < 2; i++) av.feet[i].rotation.x += B.ankle[i];
   // 身體：加速前傾、轉彎內倒（以腳底為軸）、骨盆扭轉；上身反向扭、往前傾；頭保持看前方

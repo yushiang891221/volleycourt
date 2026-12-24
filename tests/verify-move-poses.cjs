@@ -49,7 +49,7 @@ const PAGE = String.raw`(async () => {
   const isMain = (cb) => String(cb).includes('drawFrame('), D = { late: 0, step: 0, main: 0, drive: 0 }, t1 = Date.now();
   while (!F.q.some(isMain) && Date.now() - t1 < 60000) await sl(5);
   D.late = Date.now() - t1; if (!F.q.some(isMain)) return { err: '檢查本身的問題：換成假時鐘後 60 秒，遊戲主迴圈都沒有排進來（量不到，不是動作壞掉）' };
-  const step = (n, each) => { for (let i = 0; i < n; i++) { F.t += 1000 / 30; const q = F.q; F.q = []; D.step++; if (q.some(isMain)) D.main++; for (const cb of q) cb(F.t); if (g.TP.av && g.TP.av._rt === F.t) D.drive++; if (each) each(); } };
+  const step = (n, each, hz = 30) => { for (let i = 0; i < n; i++) { F.t += 1000 / hz; const q = F.q; F.q = []; D.step++; if (q.some(isMain)) D.main++; for (const cb of q) cb(F.t); if (g.TP.av && g.TP.av._rt === F.t) D.drive++; if (each) each(); } };
   const key = (code, down = true) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code === 'Space' ? ' ' : '', bubbles: true, cancelable: true }));
   walk.noLock = true; step(10);
   const av = g.TP.av, B = av.real.B, V = new g.THREE.Vector3(), V2 = new g.THREE.Vector3();
@@ -74,6 +74,13 @@ const PAGE = String.raw`(async () => {
       rec = []; const s0 = snap(), ok = fn(); step(15);
       out[(third ? 'tp' : 'fp') + '_' + k] = { ok: ok !== false, s0, rec, after: snap() };
     }
+  }
+  // 12-25 起跳、落地每一格都要順（落地原本就順，一起看著）：以前剛離地那一格整個人突然高 9 公分、下一格又掉回來（腳尖太早壓下去、插進地板被往上抬），看起來先沉一下。每秒 60 格才看得到
+  g.TP.manual = true; step(30); out.smooth = {};
+  const hipY = () => (wp(B.thigh_l, V).y + wp(B.thigh_r, V2).y) / 2;
+  for (const [k, code] of [['原地跳', 'Space'], ['攔網', 'KeyB']]) {
+    walk.x = x0; walk.z = z0; walk.yaw = yaw0; walk.vel = [0, 0]; walk.target = null; step(45);
+    rec = []; key(code); step(80, () => rec.push([walk.air ? 1 : 0, +hipY().toFixed(4)]), 60); key(code, false); step(15); out.smooth[k] = rec;
   }
   out.diag = { ...D, same: g.TP.av === av, lost: g.renderer.getContext().isContextLost() };
   return out;
@@ -182,6 +189,14 @@ const PAGE = String.raw`(async () => {
       check(over > 0.08, `${V}扣球：揮臂的手只比頭高 ${f2(over)} m`);
       console.log(`${V}扣球：頭最高 ${f2(max(h))} m、手最高 ${f2(hand)} m（比頭高 ${f2(over)} m）`);
     }
+  }
+  for (const [k, r] of Object.entries(res.smooth)) {   // 上升時髖不能往下掉、最後落地前不能往上彈（超過 1 公分）
+    const t0 = r.findIndex((x) => x[0]); let te = t0; while (te < r.length && r[te][0]) te++;
+    check(t0 >= 0 && te < r.length, `${k}：沒跳起來或沒落地（離地第 ${t0} 格、落地第 ${te} 格）`); if (t0 < 0 || te >= r.length) continue;
+    let sink = 0, pop = 0; for (let i = t0 + 1; i < t0 + 10; i++) sink = Math.max(sink, r[i - 1][1] - r[i][1]); for (let i = te - 9; i < te; i++) pop = Math.max(pop, r[i][1] - r[i - 1][1]);
+    check(sink < 0.01, `${k}：剛離地身體往下掉 ${(sink * 100).toFixed(1)} 公分，要一路往上`);
+    check(pop < 0.01, `${k}：快落地身體往上彈 ${(pop * 100).toFixed(1)} 公分，要一路往下`);
+    console.log(`${k}：離地後最多往下掉 ${(sink * 100).toFixed(1)} 公分、落地前最多往上彈 ${(pop * 100).toFixed(1)} 公分`);
   }
   check(dg.main === dg.step, `主迴圈漏了 ${dg.step - dg.main} 格`);
   check(dg.drive > dg.step * 0.9, `自己的人只更新了 ${dg.drive}/${dg.step} 格`);
