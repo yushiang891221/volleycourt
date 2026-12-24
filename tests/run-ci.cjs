@@ -107,13 +107,13 @@ for (const name of RUN) {
   if (!f) { bad++; console.log(`FAIL  ${name}：檔案不見了`); rows.push([name, '檔案不見了', 0]); continue; }
   const limit = SLOW[name] || DEF_MS, r = await runOne(f, name, limit), sec = r.sec, ok = !r.timedOut && r.code === 0;
   rows.push([name, ok ? '通過' : r.timedOut ? `超過 ${dur(limit)}沒跑完` : '失敗', sec]);
-  if (ok) { console.log(`PASS  ${name} (${sec.toFixed(1)}s)`); continue; }
+  if (ok) { console.log(`PASS  ${name} (${sec.toFixed(1)}s)`); for (const l of r.out.split('\n').filter((x) => x.startsWith('NOTE ')).slice(0, 2)) console.log(`::notice title=${name}::${l.slice(5, 400).trim()}`); continue; }
   bad++;
   const out = r.out.split('\n').filter((l) => l.trim() && !/^\s+at /.test(l));
   console.log(`::group::FAIL  ${name} (${sec.toFixed(1)}s)`); console.log(out.slice(-25).join('\n')); console.log('::endgroup::');
   // 錯誤標示多帶幾行（Node 的「哪一句判斷」在錯誤第二行以後；GitHub 不登入只看得到這個標示）
   const ei = Math.max(0, out.findIndex((l) => /FAIL|Error|錯誤/.test(l)));
-  let eTxt = out.slice(ei, ei + 8).map((l) => l.trim()).filter(Boolean).join('\n').slice(0, 900) || out.at(-1) || '';
+  let eTxt = out.slice(ei, ei + 20).map((l) => l.trim()).filter(Boolean).join('\n').slice(0, 1800) || out.at(-1) || '';
   if (r.timedOut) eTxt = `超過 ${dur(limit)}沒跑完，已整組砍掉（連它開的瀏覽器）。最後輸出：\n` + out.slice(-6).join('\n').slice(0, 700);
   console.log(`::error title=${name}::${eTxt.replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A')}`);
 }
