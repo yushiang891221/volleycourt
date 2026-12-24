@@ -79,14 +79,14 @@ html.m-touch .lw7-ico { font-size: 22px; }
   .lw7-tee { font-size: 13px; padding: 5px 4px 7px; }
 }
 
-/* 12-24 每日任務：上面兩個分頁、任務列最右邊是金幣 */
-.lw7-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.lw7-tab { position: relative; padding: 9px 6px; min-height: 40px; border: 2px solid #2b3a58; border-radius: 10px; background: #18233a; color: #FFF4DF; font: 900 15px/1.1 'Noto Sans TC', sans-serif; cursor: pointer; }
-.lw7-tab.on { border-color: var(--po-sun, #FFB81C); background: #22304d; }
-.lw7-tab i { position: absolute; top: -5px; right: -5px; width: 14px; height: 14px; border-radius: 50%; background: #FF4A3D; border: 2px solid #10182A; }
-.lw7-daily ul { margin-top: 0; gap: 10px; }
-.lw7-daily li { grid-template-columns: 22px 1fr 130px 48px 64px; padding: 10px 12px; border-radius: 10px; background: #22304d; font-size: 15px; }
+/* 12-24 每日任務：上面兩個分頁、任務列最右邊是金幣（舊大廳用；新大廳的樣式在 css/lobby-kit.css） */
+.lw7-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 18px 0; }
+.lw7-tabs[hidden] { display: none; }
+.lw7-tabs button { position: relative; padding: 9px 6px; min-height: 40px; border: 2px solid #2b3a58; border-radius: 10px; background: #18233a; color: #FFF4DF; font: 900 15px/1.1 'Noto Sans TC', sans-serif; cursor: pointer; }
+.lw7-tabs button[aria-selected=true] { border-color: var(--po-teal, #18B7A0); background: #22304d; }
+.lw7-tabs i { position: absolute; top: -5px; right: -5px; width: 12px; height: 12px; border-radius: 50%; background: #FF4A3D; }
+.lw7-tabs i[hidden] { display: none; }
+.lw7-daily li { grid-template-columns: 22px 1fr 130px 48px 64px; }
 .lw7-daily li.got { opacity: .55; }
-.lw7-dc { display: flex; align-items: center; justify-content: flex-end; gap: 5px; color: var(--po-sun, #FFB81C); font-weight: 900; }
-.lw7-dc svg, .lw7-dc img { width: 18px; height: 18px; }
-@media (max-width: 600px), (max-height: 480px) { .lw7-daily li { grid-template-columns: 18px 1fr 56px 40px 54px; gap: 6px; padding: 9px 8px; font-size: 13px; } }
+.lw7-dc { display: flex; align-items: center; justify-content: flex-end; gap: 5px; font-weight: 900; }
+@media (max-width: 600px), (max-height: 480px) { .lw7-daily li { grid-template-columns: 18px 1fr 56px 40px 54px; gap: 6px; } }
