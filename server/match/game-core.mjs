@@ -1851,6 +1851,8 @@ export function createGameCore(S = {}) {
       if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
     }
   }
+  function vmAwayLeft(...a) { return S.vmAwayLeft ? S.vmAwayLeft(...a) : undefined; }
+  function vmAwayNote(...a) { return S.vmAwayNote ? S.vmAwayNote(...a) : undefined; }
   const BONK = { on: new Map(), R: 2.5, UP: 210, UP2: 370, DN: 100, STOP: 45, TAIL: 520, OUCH: 480, GAP: 0.7 };
   function bonkEnd(by) {
     const K = BONK.on.get(by); if (!K) return; BONK.on.delete(by);
@@ -4408,8 +4410,6 @@ export function createGameCore(S = {}) {
     stop() { if (!this.id) return; this.clearStep(); this.drill = null; this.id = null; this.court = null; this.paused = false; this.lastServe = -Infinity; },
     release() { unlockMouse(); walk.keys.clear(); }
   };
-  function vmAwayLeft(...a) { return S.vmAwayLeft ? S.vmAwayLeft(...a) : undefined; }
-  function vmAwayNote(...a) { return S.vmAwayNote ? S.vmAwayNote(...a) : undefined; }
   const GUEST_SEAT = S.GUEST_SEAT || null;
   function guestJudgeFailed(...a) { return S.guestJudgeFailed ? S.guestJudgeFailed(...a) : undefined; }
   const BRK_SEC = 30;
