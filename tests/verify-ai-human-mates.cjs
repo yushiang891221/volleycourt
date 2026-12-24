@@ -60,7 +60,7 @@ const root = path.resolve(__dirname, '..'), D = path.join(root, 'server/match/')
     assert(r.bump / r.sec * 60 < 4, `${n} 對 ${n}：電腦隊友撞真人 ${(r.bump / r.sec * 60).toFixed(1)} 次／分鐘`); }
   { const r = sum([S[4], S[6]]); assert(r.spikes >= 80 && r.open / r.spikes < 0.05, `真人沒在網前時沒人攔 ${r.open}/${r.spikes}`); }
   { const r = sum([many(2, [0, 1, 0], true), many(4, [0, 2, 3], true)]); assert(r.chase >= 12, `真人跑去接太少 ${r.chase}`); assert(r.stolen / r.chase <= 0.2, `真人正在跑去接，電腦搶走 ${r.stolen}/${r.chase}`); console.log(`真人正在跑去接：${r.chase} 球，被電腦搶 ${r.stolen}`); }
-  { const B = sum([0, 1].flatMap((k) => [311, 977, 1801, 4099, 6007].map((q) => pipe(q + k, OH[k])))); console.log(`真人大砲在後排、守後中：電腦舉球 ${B.sets} 次，舉給他 ${B.back}，舉到別的位置 ${B.off}`);
+  { const B = sum([0, 1].flatMap((k) => [311, 977, 1801, 4099, 6007, 20011, 21720, 23429].map((q) => pipe(q + k, OH[k])))); console.log(`真人大砲在後排、守後中：電腦舉球 ${B.sets} 次，舉給他 ${B.back}，舉到別的位置 ${B.off}`);
     assert(B.back >= 10, `舉給後排真人太少 ${B.back}/${B.sets}`); assert(B.off / B.back < 0.05, `真人守後中，電腦卻舉到別的地方 ${B.off}/${B.back}`); }
   console.log('PASS 電腦隊友跟真人配合');
 })().catch((e) => { console.error(e); process.exit(1); });
