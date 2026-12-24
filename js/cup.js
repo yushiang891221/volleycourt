@@ -11,6 +11,7 @@
 //   資料在 Supabase（supabase/058_cups.sql）；抽籤、開房、帶人進場、記結果由台北伺服器做（server/shared/cup.mjs）。
 //   省流量（12-17 使用者「這感覺會是一個很大的資料量 要盡量壓低」）：清單存在本機 3 分鐘（進大廳不重讀）；
 //     視窗開著：清單每 60 秒、一場每 30 秒帶版本號檢查（沒變只回一行）；伺服器說「有更新」只在視窗開著才讀；到了報到開放／截止／開賽才再讀。
+import { hasEmoji, EMOJI_NAME_MSG } from './profanity.js';
 import { podiumOf, podiumHtml, ensureCss as podiumCss, matchLabel, upgrade3d } from './cup-podium.js';   // 12-20 頒獎畫面、「預賽 第 2 場」
 const CLOSE_MIN = 5, SEAT = 6;   // SEAT＝上場人數
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -885,6 +886,7 @@ async function submitHost(f) {
   const v = Object.fromEntries(new FormData(f)), at = new Date(v.starts_at), mt = Math.round(+v.max_teams);
   if (!(at > 0)) { msg = '開賽時間不對'; drawDlg(); return; }
   if (!(mt >= 2 && mt <= 16)) { msg = '隊伍數 2～16'; drawDlg(); return; }
+  if (hasEmoji(v.cupname) || hasEmoji(v.cuptitle)) { msg = EMOJI_NAME_MSG; drawDlg(); return; }
   const edit = view === 'edit' && cur;
   busy = true; msg = ''; drawDlg();
   try {

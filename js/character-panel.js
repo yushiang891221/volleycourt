@@ -179,7 +179,7 @@ export function livePreview(old, bg = '#0B362B') {   // bg＝null：透明底（
     dispose() { cancelAnimationFrame(raf); renderer.dispose(); renderer.forceContextLoss(); },
   };
 }
-// 球衣與裝備（三欄）：左＝角色預覽（可轉）、目前穿戴、玩家資料（可改暱稱）、調整外觀；右＝分類＋物品格；點炫技會跳出輪盤選位置
+// 球衣與裝備（三欄）：左＝角色預覽（可轉）、目前穿戴、玩家資料、調整外觀；右＝分類＋物品格；點炫技會跳出輪盤選位置
 //   護膝存在外觀裡（會同步到帳號）；帽子、眼鏡、項鍊、護腕存在這台電腦；球隊球衣要加入球隊才有
 const EQ_TABS = [['jersey', '球衣', '👕'], ['knee', '護膝', '🦵'], ['hat', '帽子', '🧢'], ['glasses', '眼鏡', '🕶️'], ['neck', '項鍊', '📿'], ['wrist', '護腕', '🎽'], ['band', '頭帶', '🎀'], ['sleeve', '袖套', '🦾'], ['tape', '膠帶', '🩹'], ['elbow', '護肘', '💪'], ['ankle', '護踝', '🦶'], ['shoe', '球鞋', '👟'], ['ball', '排球', '🏐'], ['spray', '炫技', '✨']].filter(([k]) => (k !== 'ball' && k !== 'spray') || WEEK_ON);   // 排球分頁跟著七天任務，正式站先不顯示
 // 12-16 分頁照部位分類、圖示改線條圖（使用者：分頁「全部擠在一起」「要用 icon 但不想用 emoji」「把類別分類好」）
@@ -224,7 +224,7 @@ export async function openEquipPanel() {
         <section class="eqx-left">
           <div class="eqx-stage">
             <canvas class="eqx-img" aria-label="目前穿戴的角色（按住拖曳可以轉）"></canvas><span class="eqx-drag">拖曳轉動・滾輪拉近拉遠・點兩下還原</span><div class="eqx-worn"><h4>目前穿戴</h4><ul></ul></div></div>
-          <div class="eqx-card"><div class="eqx-name"><input data-nick maxlength="8" aria-label="暱稱"><button type="button" data-rename>改名</button></div><p class="eqx-err" role="status"></p>
+          <div class="eqx-card"><div class="eqx-name"><b data-nick></b></div><p class="eqx-err" role="status"></p>
             <dl><dt>稱號</dt><dd data-title-now>—</dd><dt>球隊</dt><dd data-team>—</dd><dt>位置</dt><dd data-role>—</dd><dt>等級</dt><dd><span data-lv>Lv1</span><span class="eqx-bar"><i></i></span><small data-exp>0 / 500</small></dd></dl></div>
           <button type="button" class="orange eqx-look" data-edit-look>調整外觀（捏臉）</button>
         </section>
@@ -324,7 +324,7 @@ export async function openEquipPanel() {
   }
   popShow(null);
   const drawInfo = () => {
-    const nickEl = $q('[data-nick]'); if (document.activeElement !== nickEl) nickEl.value = (window.VBSettings && window.VBSettings.values.nickname) || '';
+    $q('[data-nick]').textContent = (window.VBSettings && window.VBSettings.values.nickname) || '';   // 12-24 使用者：名字取好就不准再改，這裡只顯示
     const exp = prog.exp | 0, lv = P.levelOf(exp), into = P.expInLevel(exp), t = prog.title && P.ACHIEVEMENTS[prog.title];
     $q('[data-pt]').textContent = P.achPoints(prog.achievements || []).toLocaleString(); $q('[data-coin]').textContent = (prog.coins | 0).toLocaleString();
     $q('[data-title-now]').textContent = t ? `「${t.title}」` : '未套用'; $q('[data-team]').textContent = team ? team.name : team === null ? '未加入' : '—';
@@ -369,11 +369,6 @@ export async function openEquipPanel() {
       popShow(null); if (!w.some(Boolean)) { setErr('輪盤至少要放 1 個動作'); return; }
       try { await P.setWheel(w); } catch (x) { setErr((x && x.message) || '輪盤存檔失敗'); }
       drawMid(); return;
-    }
-    if (b.hasAttribute('data-rename')) {
-      const v = $q('[data-nick]').value.trim(), bad = window.VBSettings && window.VBSettings.nicknameError(v);
-      if (bad) { setErr(bad); return; }
-      window.VBSettings.update({ nickname: v }); setErr('✓ 暱稱已更新'); return;   // 登入模式會自動存進帳號（暱稱撞名會提示）
     }
     if (b.hasAttribute('data-edit-look')) { d.close(); try { await editAppearance('edit'); } catch (x) { alert((x && x.message) || '外觀儲存失敗，請重試。'); } openEquipPanel(); }
   };

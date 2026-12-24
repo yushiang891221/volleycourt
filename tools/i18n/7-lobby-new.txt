@@ -58,7 +58,6 @@
 頭部 | Head | 頭
 手臂 | Arms | 腕
 腿腳 | Legs | 脚
-改名 | Rename | 変更
 版本 | Version | バージョン
 體育館 | Arena | アリーナ
 一局 15 分 | One set to 15 | 15点1セット

@@ -326,7 +326,7 @@ dialog { max-height: calc((100dvh - 36px) / var(--z, 1)); }
 .eqx-worn li > span:last-child { display: flex; flex-direction: column; min-width: 0; } .eqx-worn small { font-size: 10px; color: #9bafc0; } .eqx-worn b { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eqx-wi { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border-radius: 8px; border: 1px solid #2a3a52; background: linear-gradient(135deg, color-mix(in srgb, var(--t) 45%, #0b1220), #0b1220); font-size: 15px; }
 .eqx-card { border: 1px solid #22314a; border-radius: 12px; padding: 10px 12px; background: #0f1826; }
-.eqx-name { display: flex; gap: 8px; } .eqx-name input { flex: 1; min-width: 0; font: inherit; font-size: 16px; font-weight: 700; color: #fff; background: #0b1220; border: 1px solid #2c3b52; border-radius: 8px; padding: 6px 10px; }
+.eqx-name { display: flex; gap: 8px; } .eqx-name b { min-width: 0; font-size: 18px; line-height: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .eqx-name input { flex: 1; min-width: 0; font: inherit; font-size: 16px; font-weight: 700; color: #fff; background: #0b1220; border: 1px solid #2c3b52; border-radius: 8px; padding: 6px 10px; }
 .eqx-name button { padding: 6px 12px; border-radius: 8px; border: 1px solid #f99528; background: #2a1e15; color: #ffb363; font: inherit; font-size: 12px; cursor: pointer; }
 .eqx-err { margin: 4px 0 0; min-height: 16px; font-size: 11px; color: #ffb363; }
 .eqx-card dl { margin: 2px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 12px; } .eqx-card dt { color: #9bafc0; } .eqx-card dd { margin: 0; display: flex; align-items: center; gap: 8px; }

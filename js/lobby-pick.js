@@ -3,8 +3,8 @@
 (() => {
   'use strict';
   const KEY = 'po.lobby.ui', q = new URLSearchParams(location.search).get('ui');
-  // 正式站先維持舊版：使用者說可以上正式站時，把 OPEN 改成 true（測試站的網址跟 js/ball-look.js 的 TEST_SITE 同一套）
-  const OPEN = false, base = OPEN || /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'new' : 'old';
+  // 12-24 使用者「全上」：正式站也用新大廳。要退回舊大廳就把 OPEN 改回 false（測試站的網址跟 js/ball-look.js 的 TEST_SITE 同一套）
+  const OPEN = true, base = OPEN || /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'new' : 'old';
   let ui = base;
   try { if (q === 'old' || q === 'new') localStorage.setItem(KEY, q); ui = localStorage.getItem(KEY) || base; } catch { ui = q || base; }
   const isNew = ui !== 'old';
@@ -18,6 +18,6 @@
     head() { if (!isNew) document.write(css('css/lobby-mobile.css?v=1224') + '<script src="js/lobby-mobile.js" defer></scr' + 'ipt><script src="js/lobby-hud.js?v=1211a" defer></scr' + 'ipt>'); },
     ranked() { if (!isNew) document.write(css('css/lobby-ranked.css?v=1224b')); },
     module() { document.write(`<script type="module" src="js/${isNew ? 'lobby-new.js?v=1224g' : 'lobby-ranked.js?v=1224b'}"></scr` + 'ipt>'); },
-    tail() { document.write(isNew ? css('css/lobby-new.css?v=1224f') + css('css/lobby-kit.css?v=1224g') : css('css/lobby-hud.css?v=1224')); },
+    tail() { document.write(isNew ? css('css/lobby-new.css?v=1224f') + css('css/lobby-kit.css?v=1224h') : css('css/lobby-hud.css?v=1224')); },
   };
 })();
