@@ -32,6 +32,9 @@ const OK = [
 // 暱稱
 const BAD_NAME = ['幹你娘', '幹 你 娘', '小幹', '白痴王', 'Ｆ.U.C.K', 'fuck123', 'f u c k', '靠北哥', '王八蛋', 'ㄍㄋㄋ', '9487', '機掰', '雞巴人', 'SB', '屌你老母', 'nigger', 'N1GGA', 'n.i.g.g.a', 'ni99er'];
 const GOOD_NAME = ['小明', '幹部', '能幹哥', '排球少年', 'Ace王', '球場殺手', 'gg', '老司機', '死忠球迷', '幹嘛啦', 'Bass手', '阿操場', 'Niger', 'Nigeria'];
+// 12-24 使用者選「要擋」：拿身心障礙罵人的詞，只管名字（暱稱、隊名、房名、盃賽名稱），聊天照舊
+const SLUR_NAME = ['殘障', '殘障隊', '殘 障', '殘.障', '殘-_-障', '殘1障', 'ａ殘Ａ障', '残障', '残废', '殘廢', '腦殘哥', '脑残', '脑瘫', '智障', '弱智隊', '低能兒', '白癡', '智能不足', '啟智班', '启智班', '唐氏症', '瘸子', '聋子', '哑巴', '神經病', '神经病', '精神病'];
+const SLUR_OK_NAME = ['聽障排球隊', '視障朋友', '身障排球', '自閉一下', '無障礙', '心智障礙協會', '電腦癱瘓中', '低能量模式', '殘影', '殘響', '障礙王', '保障', '神經刀', '精神隊長', '啟智', '聾啞學校', '小明', '白吃白喝', '經典', '不殘的障壁'];
 
 async function serverCheck() {
   const fs = require('node:fs'), os = require('node:os'), { spawn } = require('node:child_process');
@@ -56,6 +59,9 @@ async function serverCheck() {
     ws.send(JSON.stringify({ k: 'create', name: '靠北⚽房🏐', mode: '2v2' }));
     await wait(m => JSON.stringify(m).includes('**房'), '打星號的房名');
     assert.doesNotMatch(JSON.stringify(got), /⚽|🏐/u, '房名的表情符號要拿掉（12-24）');
+    await new Promise(r => setTimeout(r, 1100));   // 留言每秒最多一則
+    ws.send(JSON.stringify({ k: 'chat', text: '殘障停車位在哪' }));
+    await wait(m => m.k === 'chat' && m.chat.text === '殘障停車位在哪', '聊天照舊（不打星號）');
     assert.ok(!JSON.stringify(got).includes('靠北'), '送出去的東西不能有房名原文');
     await new Promise(r => setTimeout(r, 1500));
     const saved = fs.readFileSync(file, 'utf8');
@@ -71,6 +77,10 @@ async function serverCheck() {
   for (const t of OK) assert.equal(P.maskText(t), t, `正常字「${t}」不該被改`);
   for (const n of BAD_NAME) assert.equal(P.badName(n), true, `暱稱「${n}」應該擋`);
   for (const n of GOOD_NAME) assert.equal(P.badName(n), false, `暱稱「${n}」不該擋`);
+  for (const n of SLUR_NAME) { assert.equal(P.badSlur(n), true, `名字「${n}」應該擋`); assert.equal(P.badName(n), true, `暱稱「${n}」應該擋`); assert.equal(P.badSlur(P.maskName(n)), false, `房名「${n}」台北存的要打星號：${P.maskName(n)}`); assert.match(P.maskName(n), /\*/); }
+  for (const n of SLUR_OK_NAME) { assert.equal(P.badSlur(n), false, `名字「${n}」不該擋`); assert.equal(P.maskName(n), n, `房名「${n}」不該變`); }
+  for (const t of ['殘障停車位', '他是啞巴', '你神經病喔']) assert.equal(P.maskText(t), t, `聊天「${t}」照舊`);
+  assert.equal(P.maskName('殘 障 A 隊'), '* * A 隊'); assert.equal(P.maskName('靠北殘障房'), '****房');
   assert.equal(P.maskText(null), null); assert.equal(P.badName(undefined), false);
   assert.equal(typeof globalThis.VBProfanity?.maskText, 'function', '要掛在 globalThis.VBProfanity 給一般 <script> 用');
   // 長訊息不會卡（防故意貼很長的東西拖慢）
@@ -90,13 +100,23 @@ async function serverCheck() {
     const r = (await db.query('select public.vb_bad_name($1) as b', [n])).rows[0].b;
     assert.equal(r, P.badName(n), `SQL 跟網頁對「${n}」的判斷不一樣（SQL ${r}）`);
   }
+  for (const n of [...SLUR_NAME, ...SLUR_OK_NAME, ...names]) assert.equal((await db.query('select public.vb_slur_name($1) as b', [n])).rows[0].b, P.badSlur(n), `083 跟網頁對「${n}」的判斷不一樣`);
+  assert.equal((await db.query(`select public.vb_bad_name('殘障朋友也歡迎') as b`)).rows[0].b, false, '盃賽介紹文不受影響');
   const id = await db.player('乾淨名字');
   const admin = (sql) => db.query(sql);   // 12-24 起玩家自己不能改名（supabase/078），這裡用管理員身分測髒話檢查
   await assert.rejects(admin(`update public.profiles set nickname = '幹你娘' where id = '${id}'`), /bad nickname/, '改成髒話要被擋');
   await admin(`update public.profiles set nickname = '幹部小明' where id = '${id}'`);
   await assert.rejects(db.query(`insert into auth.users(id) values (gen_random_uuid()) returning id`).then(r => db.query(`insert into public.profiles(id, nickname) values ($1, 'ｆｕｃｋ')`, [r.rows[0].id])), /bad nickname/, '新帳號取髒話要被擋');
+  // 083：暱稱、隊名、盃賽名稱都擋；以前取的不動、照樣能改別的
+  await assert.rejects(admin(`update public.profiles set nickname = '殘1障' where id = '${id}'`), /bad nickname/);
+  await assert.rejects(admin(`insert into public.teams(name, owner, code) values ('殘障 隊', '${id}', 'AAAAAA')`), /bad name/);
+  await admin(`insert into public.teams(name, owner, code) values ('聽障排球隊', '${id}', 'BBBBBB')`);
+  await assert.rejects(admin(`update public.teams set name = '脑 残' where owner = '${id}'`), /bad name/);
+  await db.exec(`alter table public.teams disable trigger vb_teams_slur_guard; update public.teams set name = '殘障舊隊' where owner = '${id}'; alter table public.teams enable trigger vb_teams_slur_guard; update public.teams set name = name, owner = owner where owner = '${id}'`);
+  const cup = (n, t) => admin(`insert into public.cups(name, title, starts_at, signup_until) values ('${n}', '${t}', now() + interval '1 day', now())`);
+  await assert.rejects(cup('殘障盃', '冠軍'), /bad words/); await assert.rejects(cup('週末盃', '智障王'), /bad words/); await cup('週末盃', '冠軍');
   // 舊名字（觸發器之前就取的）照樣能改外觀
-  await db.exec(`alter table public.profiles disable trigger vb_profiles_name_guard; update public.profiles set nickname = '白痴王' where id = '${id}'; alter table public.profiles enable trigger vb_profiles_name_guard;`);
+  await db.exec(`alter table public.profiles disable trigger vb_profiles_name_guard; alter table public.profiles disable trigger vb_profiles_slur_guard; update public.profiles set nickname = '白痴王' where id = '${id}'; alter table public.profiles enable trigger vb_profiles_name_guard; alter table public.profiles enable trigger vb_profiles_slur_guard;`);
   await db.as(id, `update public.profiles set appearance = null where id = '${id}'`);
   console.log(`SQL：${names.length} 個名字跟網頁判斷一樣；改名擋、新帳號擋、舊名字改外觀不擋`);
 })().catch(e => { console.error('✗', e.message); process.exit(1); });

@@ -4,7 +4,7 @@
 import { weekApi } from './progress.js';
 import { uiIcon } from './ui-icons.js';
 import { SPRAYS, drawSpray, setOwnedSprays, addOwnedSpray, setMySpray } from './spray.js';
-import { BALLS, TEST_SITE, WEEK_ON, WEEK_GOT_KEY, WEEK_END, WEEK_END_TEXT as END_TEXT, myBall, setMyBall } from './ball-look.js';
+import { BALLS, TEST_SITE, WEEK_ON, WEEK_GOT_KEY, WEEK_END, WEEK_END_TEXT as END_TEXT, WEEK_FOREVER, myBall, setMyBall } from './ball-look.js';
 import { readEquip, saveEquip, readTee, wearTee, TEE_KEY, readOwnTee, setOwnTee } from './appearance.js';
 import { LIMITED_TEES } from './jersey-limited.js';
 
@@ -22,7 +22,8 @@ const sprayImg = {}, sprayUrl = (k) => (sprayImg[k] ||= drawSpray(k, 128).toData
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 let state = null, pick = 0, btn, dlg, busy = false;
-// 12-07 使用者：七天任務是限量活動，只到 1/1（台北時間 1/1 當天還能領，1/2 起不顯示；資料庫也擋，supabase/040_week_end.sql）。測試站不擋，方便看流程
+// 12-24 使用者選「新手固定有」：沒有期限，每個人從第一次進大廳開始算七天，領過的不能重領，七天都領完按鈕就收起來。
+//   ball-look.js 的 WEEK_END 改回真的日期＝又變成限時活動（當天還能領，隔天起不顯示；資料庫的 week_end() 也要一起改）。測試站不擋，方便看流程
 const taipeiToday = () => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date()); } catch { return new Date().toISOString().slice(0, 10); } };
 const eventOver = () => !TEST_SITE && (state?.today || taipeiToday()) > WEEK_END;
 // 測試站：跟正式站同一個資料庫、同一個帳號 → 只用只讀模式，領獎只記在這台電腦（不加金幣、不寫進正式帳號）
@@ -37,7 +38,7 @@ function css() {
 function claimable(s = state) { return !!s?.days?.some((d) => d.open && d.done && !d.claimed); }
 function refreshButton() {
   if (!btn) return;
-  btn.hidden = !state || eventOver();
+  btn.hidden = !state || eventOver() || (WEEK_FOREVER && !TEST_SITE && state.days.every((d) => d.claimed));
   btn.querySelector('.lw7-dot').hidden = !claimable();
   const all = state?.days?.every((d) => d.claimed);
   btn.classList.toggle('lw7-finished', !!all);
@@ -170,7 +171,7 @@ function open() {
     dlg = mk('dialog', 'lw7-dialog'); dlg.id = 'login-week'; dlg.setAttribute('aria-labelledby', 'lw7-title');
     const top = mk('div', 'lw7-top'); const h = mk('h2', '', '七天任務'); h.id = 'lw7-title';
     const x = mk('button', 'lw7-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', '關閉'); x.onclick = () => dlg.close();
-    top.append(mk('span', 'eyebrow', '7-DAY MISSIONS'), h, mk('p', 'lw7-sub', `限量活動，到 ${END_TEXT} 結束${TEST_SITE ? '（測試站：只顯示進度，領取只記在這台電腦）' : ''}`), x);
+    top.append(mk('span', 'eyebrow', '7-DAY MISSIONS'), h, mk('p', 'lw7-sub', `${WEEK_FOREVER ? '沒有期限，慢慢完成就好' : `限量活動，到 ${END_TEXT} 結束`}${TEST_SITE ? '（測試站：只顯示進度，領取只記在這台電腦）' : ''}`), x);
     const msg = mk('p', 'lw7-msg'); msg.hidden = true; msg.setAttribute('role', 'status');
     dlg.append(top, msg, mk('div', 'lw7-body'));
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });

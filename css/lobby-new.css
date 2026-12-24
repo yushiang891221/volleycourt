@@ -62,13 +62,21 @@ html.lb2 #lobby-shell > #lobby-net { display: none; }
 .l2-card .tx b { font-weight: 900; } .l2-card .tx small { font-size: max(12px, calc(var(--fs) * .56)); font-weight: 700; letter-spacing: 0; } .l2-card .tx small:empty { display: none; }
 .l2-card > .l2-dot { right: -4px; top: -6px; width: calc(var(--fs) * .6); height: calc(var(--fs) * .6); }
 #l2 [data-k=rank] .pw i { background-image: url(../assets/img/lobby2/c-rank.webp); } #l2 [data-k=room] .pw i { background-image: url(../assets/img/lobby2/c-room.webp); }
-#l2 [data-k=cup] .pw i { background-image: url(../assets/img/lobby2/c-cup.webp); } #l2 [data-k=free] .pw i { background-image: url(../assets/img/lobby2/c-free.webp); }
+#l2 [data-k=cup] .pw i { background-image: url(../assets/img/lobby2/c-cup2.webp); } #l2 [data-k=free] .pw i { background-image: url(../assets/img/lobby2/c-free.webp); }
 @media (hover: hover) { #l2 .l2-card:hover { translate: 7px 0; filter: brightness(1.07); } #l2 .l2-card:hover .o { background: var(--sun); } }
 #l2 .l2-card:active { translate: 3px 0; filter: brightness(.94); }
 @keyframes l2-in { from { opacity: 0; translate: -26px 0; } }
 
+/* 12-24 最上面的積分賽最大最亮，其他三條小一點，整排總高不變（使用者要「一看就知道按哪裡」）。.lead＝登入的人才有；訪客照舊。--b、--bw、--bf＝原本的高、寬、字 */
+.l2-modes { --b: var(--h); --bw: var(--w); --bf: var(--fs); }
+#l2 .l2-modes.lead .l2-card { --h: calc(var(--b) * .86); --w: calc(var(--bw) * .86); --fs: calc(var(--bf) * .9); }
+#l2 .l2-modes.lead [data-k=rank] { --h: calc(var(--b) * 1.42); --w: calc(var(--bw) * 1.22); --fs: calc(var(--bf) * 1.45); --e: 4.2px; filter: drop-shadow(0 0 16px rgba(255,184,28,.45)); } #l2 .l2-modes.lead [data-k=rank] .o { background: var(--sun); } #l2 .l2-modes.lead [data-k=rank] .tx small { font-size: max(12px, calc(var(--fs) * .42)); }
+html.lb2.m-touch[data-kz=center] #l2 .l2-modes.lead [data-k=rank] { --w: calc(var(--bw) * 1.14); }   /* 手機中間滑出房間列表時讓一點，色帶才不會壓到 */
+#l2[data-pick=rank] .l2-modes.lead [data-k=rank], #l2[data-pick=free] .l2-modes.lead [data-k=free] { --h: var(--b); --w: var(--bw); --fs: var(--bf); --e: 3.4px; }   /* 點開後縮回原本大小，下面才放得下 2 對 2、6 對 6 */
+@media (hover: hover) { #l2 .l2-modes.lead [data-k=rank]:hover { filter: drop-shadow(0 0 16px rgba(255,184,28,.45)) brightness(1.07); } }
+
 /* 點積分賽：積分賽那條留在上面（再按一次＝返回），其他三條往左滑出去，2 對 2、6 對 6 在原地滑出來；點哪個放大哪個 */
-#l2 .l2-modes .l2-card { transition: translate .3s cubic-bezier(.3,.8,.3,1), opacity .22s, visibility 0s, filter .18s; }
+#l2 .l2-modes .l2-card { transition: translate .3s cubic-bezier(.3,.8,.3,1), opacity .22s, visibility 0s, filter .18s, width .3s cubic-bezier(.2,.9,.3,1), height .3s cubic-bezier(.2,.9,.3,1); }
 #l2[data-pick=rank] .l2-modes .l2-card:not([data-k=rank]), #l2[data-pick=free] .l2-modes .l2-card:not([data-k=free]) { translate: calc(-60px - 100%) 0; opacity: 0; visibility: hidden; transition: translate .3s cubic-bezier(.5,0,.8,.5) calc((3 - var(--i)) * 35ms), opacity .3s calc((3 - var(--i)) * 35ms), visibility 0s .4s; }
 #l2[data-pick=rank] .l2-modes [data-k=rank] .o, #l2[data-pick=free] .l2-modes [data-k=free] .o { background: var(--sun); } #l2[data-pick=rank] .l2-modes [data-k=rank] small::before, #l2[data-pick=free] .l2-modes [data-k=free] small::before { content: '‹ '; }
 #l2 .l2-rank { --w: 404px; --h1: 146px; --h2: 146px; --g: 14px; --fs: 34px; --e: 3.4px; --x: 107px; --y: 234px; position: absolute; left: calc(var(--x) + var(--pl, 0px)); top: var(--y); width: 0; height: 0; }
@@ -87,7 +95,7 @@ html.lb2 #lobby-shell > #lobby-net { display: none; }
 #l2 .l2-gob .l2-btn { height: 48px; padding: 0 20px; font-size: 20px; background: #101723; color: #FFF4DF; } #l2 .l2-gob .l2-go { min-width: 134px; } #l2 .l2-rank[data-f="2v2"] .l2-go { background: var(--sun); color: #101723; }
 
 /* 練習：那條往上移到最上面，四個項目在下面滑出來 */
-#l2[data-pick=free] .l2-modes [data-k=free] { z-index: 1; translate: 0 calc((var(--h) + var(--g)) * var(--up, -3)); }
+#l2[data-pick=free] .l2-modes [data-k=free] { z-index: 1; translate: 0 calc((var(--h) + var(--g)) * var(--up, -3)); } #l2[data-pick=free] .l2-modes.lead [data-k=free] { translate: 0 calc(var(--b) * -3.14 - var(--g) * 3); }
 #l2 .l2-prac { --w: 404px; --h: 84px; --g: 12px; --fs: 28px; --e: 3.4px; position: absolute; left: 107px; top: 234px; width: 0; height: 0; } #l2 .l2-prac[hidden] { display: none; }
 #l2 .l2-prac .l2-card { position: absolute; margin: 0; left: calc((var(--n) * (var(--h) + var(--g)) + var(--h)) * -.22); top: calc(var(--n) * (var(--h) + var(--g))); animation: none; } #l2 .l2-prac.in .l2-card { animation: l2-out .36s cubic-bezier(.2,.9,.3,1) calc(var(--n) * 55ms + .1s) backwards; }
 #l2 [data-k=p-tut] .pw i { background-image: url(../assets/img/lobby2/c-tut.webp); } #l2 [data-k=p-drill] .pw i { background-image: url(../assets/img/lobby2/c-drill.webp); } #l2 [data-k=p-atk] .pw i { background-image: url(../assets/img/lobby2/c-atk.webp); } #l2 [data-k=p-class] .pw i { background-image: url(../assets/img/lobby2/c-class.webp); }

@@ -55,8 +55,9 @@ export const BALLS = {
 export const TEST_SITE = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 // 12-06 使用者：七天任務（和換球分頁）先只開在測試站，正式站還不要；要上正式站時改成 true
 // 12-08 七天任務截止日（台北時間，當天還能領）集中在這裡；管理平台「內容庫 → 七天任務」會改這行，資料庫那邊是 public.week_end()
-export const WEEK_END = '2027-01-01', WEEK_END_TEXT = WEEK_END.slice(5).split('-').map(Number).join('/');
-export const WEEK_ON = true;   // 12-07 使用者：正式站一起開放（活動到 1/1，js/login-week.js 的 WEEK_END 之後自己不顯示）
+// 12-24 使用者選「新手固定有」：不再有截止日（9999 年＝沒有期限，supabase/082）；之後要再辦限時的，改回真的日期，期限的字會自己出現
+export const WEEK_END = '9999-12-31', WEEK_END_TEXT = WEEK_END.slice(5).split('-').map(Number).join('/'), WEEK_FOREVER = WEEK_END >= '9999';
+export const WEEK_ON = true;   // 12-07 使用者：正式站一起開放
 // 12-07 七天任務領過哪幾天（裝備面板：第 1 天的耳機、第 7 天的限量 T 恤，領過才出現）：測試站＝本機記的、正式站＝上次從帳號讀回來的
 export const WEEK_GOT_KEY = 'vb.week.got', WEEK_TEST_KEY = 'vb.week.test.claimed';
 export function weekGot(day) { if (!WEEK_ON) return false; try { return JSON.parse(localStorage.getItem(TEST_SITE ? WEEK_TEST_KEY : WEEK_GOT_KEY) || '[]').includes(day); } catch { return false; } }
