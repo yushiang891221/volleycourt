@@ -50,3 +50,7 @@
 大廳、房間、球隊三個聊天室。 | Lobby, room and team chat. | ロビー・ルーム・チームのチャット。
 等級、金幣、段位和讚。點一下看個人檔案。 | Level, coins, rank and likes. Tap to see your profile. | レベル、コイン、ランク、いいね。押すとプロフィールが開きます。
 返回 | Back | 戻る
+退出隊伍 | Leave | 退出
+取消配對 | Cancel | キャンセル
+尋找中 | Searching | 検索中
+只有隊長可以換 | Only the leader can change this | リーダーだけが変更できます

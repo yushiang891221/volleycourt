@@ -30,10 +30,10 @@ const DEMO = /^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname) ? +new URLS
 const root = mk('div'); root.id = 'l2';
 const me = btn('l2-me'); me.id = 'l2-me'; me.setAttribute('aria-label', '個人檔案');
 const top = mk('nav', 'l2-top'); top.setAttribute('aria-label', '功能');
-const modes = mk('div', 'l2-modes'), rank = mk('div', 'l2-rank'), side = mk('div', 'l2-side'), party = mk('div', 'l2-party'), chat = mk('section', 'l2-chat');
+const modes = mk('div', 'l2-modes'), rank = mk('div', 'l2-rank'), side = mk('div', 'l2-side'), squad = mk('div', 'l2-squad'), bar = mk('div', 'l2-bar'), chat = mk('section', 'l2-chat');
 rank.hidden = true; chat.setAttribute('aria-label', '聊天');
 const who = mk('div', 'l2-who'), live = mk('div', 'l2-live'), shade = mk('div', 'l2-shade'), shell = $('lobby-shell') || document.body;
-who.append(me, live); root.append(who, modes, rank, side, party, chat, top); shell.append(shade, root);
+who.append(me, live); root.append(who, modes, rank, side, squad, bar, chat, top); shell.append(shade, root);
 // 名條旁邊：幾個人在線、延遲幾毫秒（12-24 使用者「名條旁邊放幾個人幾ping」；數字是 js/servers.js 的 #lobby-net，15 秒量一次）
 { const take = () => { const n = $('lobby-net'); if (n) live.append(n); return !!n; }; if (!take()) { const o = new MutationObserver(() => { if (take()) o.disconnect(); }); o.observe(shell, { childList: true }); o.observe(document.body, { childList: true }); } }
 // 點介面按鈕：沒開就開、已經開著就關（上下兩排一直都在，同一顆再按一次＝收起來）
@@ -55,7 +55,11 @@ const api = window.PlayOneLobby = {
   getStance: () => '', setRemoteYaw: none, playRemoteEmote: none, onSelfPose: none, onSelfEmote: none, onSelfStance: none,   // 站姿、炫技只有舊的 3D 大廳有
   getTitle: () => P.ACHIEVEMENTS[(P.cachedProgress() || {}).title]?.title || '',
   onStartMatch: none, onCancelMatch: none, onStartAI: none, openInvite: () => $('party-invite').showModal(),
-  setParty(v) { members = Array.isArray(v) ? v.filter(Boolean).map(m => ({ ...m })) : []; drawParty(); drawRank(); },
+  setParty(v) {
+    const had = members.length > 1; members = Array.isArray(v) ? v.filter(Boolean).map(m => ({ ...m })) : [];
+    if (had && members.length < 2) joined = !!partyId;   // 隊友走了只剩自己：留在隊伍畫面；被請出隊伍：回到左邊的面板
+    settle(); drawParty(); drawRank();
+  },
   setPartyInfo(v) { partyId = v.id; if (v.id) setMode(v.mode); },
   getMode: () => mode, canLead, onMode: v => setMode(v),
   setMates(m) { if (!m || !Array.isArray(m.mates) || m.mode !== mode || !aiOn) return; aiReal = { seed: aiSeed, list: m.mates.slice(0, 5) }; if (aiCount) drawParty(); },
@@ -66,8 +70,8 @@ const api = window.PlayOneLobby = {
     const was = searching(); match = { ...v, state: v?.state === 'searching' ? 'searching' : 'idle' };
     if (searching() && SIZE[match.mode] && !partyId) setMode(match.mode);
     $('start-match').classList.toggle('mm-on', searching());   // js/lobby-party.js「跟隊友繼續」看這個
-    note(searching() ? '' : match.note || match.reason || '');
-    if (searching()) { pick = true; focus = mode; } else if (was) { pick = false; focus = null; }
+    const why = match.note || match.reason || ''; note(searching() || (members.length < 2 && why.startsWith(nick())) ? '' : why);   // 自己一個人取消的不用再寫一次
+    if (searching() && !leaving) joined = true; settle();   // 剛按退出、伺服器還沒收到前的那一秒不算
     drawRank(was !== searching()); aiJoin(Math.max(0, Math.floor(Number(match.seconds) || 0)));
   },
 };
@@ -109,12 +113,9 @@ function when(ms) {   // 今天 20:00／明天 20:00／週六 20:00／1/10 19:30
 // ── 積分賽：在左邊原地滑出 2 對 2、6 對 6 → 點哪個放大哪個 → 開始配對；配對中換成倒數（12-24 使用者定的順序）────────
 let pick = false, focus = null;
 const big = Object.fromEntries(['2v2', '6v6'].map(k => { const b = strip(k, NAME[k], k === '2v2' ? '#D8583A' : '#FFB81C', k === '2v2' ? CR : INK, .47); b.classList.add('big'); b.onclick = () => zoom(k); return [k, b]; }));
-const go = btn('l2-btn l2-go', '開始配對'); go.onclick = () => start(focus);
-const mm = mk('div', 'l2-mm'), mmT = mk('b', 'l2-mm-t'), mmN = mk('span', 'l2-mm-n'), mmB = mk('div', 'l2-mm-b'), cancel = btn('l2-btn gy', '取消'), ai = $('match-ai');
-ai.className = 'l2-btn'; ai.type = 'button'; cancel.onclick = () => api.onCancelMatch(mode); ai.onclick = () => canLead() && api.onStartAI(mode);
-mmB.append(cancel, ai); mm.append(mmN, mmT, mmB); mm.hidden = true;
-rank.append(big['2v2'], big['6v6'], go, mm);
-function closePick() { if (!pick || searching()) return; pick = false; focus = null; drawRank(true); }
+const go = btn('l2-btn l2-go', '開始配對'), ask = btn('l2-btn l2-ask', '邀請'), goBox = mk('div', 'l2-gob'); go.onclick = () => start(focus); goBox.append(go, ask);
+ask.onclick = () => { if (!canLead()) return toast('只有隊長可以邀請'); joined = true; drawRank(); api.openInvite(); };   // 先找朋友再配對：直接換到隊伍畫面
+rank.append(big['2v2'], big['6v6'], goBox);
 function zoom(k) {
   if (searching()) return;
   if (canLead() && members.length > SIZE[k]) return toast(`隊伍有 ${members.length} 人，請選 6 對 6`);
@@ -128,19 +129,42 @@ function start(k) {
   api.onStartMatch(k);
 }
 function drawRank(moved) {
-  const on = searching(), sec = Math.max(0, Math.floor(Number(match.seconds) || 0));
-  root.classList.toggle('picking', pick); root.classList.toggle('matching', on); rank.dataset.f = focus || '';
-  rank.hidden = !pick; mm.hidden = !on; go.hidden = !focus || on; go.disabled = !canLead(); go.textContent = canLead() ? '開始配對' : '等隊長開始';
-  sub('rank', on ? '配對中' : pick ? '返回' : '2 對 2、6 對 6');
+  root.classList.toggle('picking', pick); rank.dataset.f = focus || '';
+  rank.hidden = !pick; goBox.hidden = !focus; go.disabled = !canLead(); go.textContent = canLead() ? '開始配對' : '等隊長開始';
+  sub('rank', pick ? '返回' : '2 對 2、6 對 6');
   for (const k of ['2v2', '6v6']) {
-    const b = big[k], r = ratings?.[k]; b.hidden = on && k !== mode; b.setAttribute('aria-pressed', String(focus === k));
-    b.classList.toggle('dim', !on && canLead() && members.length > SIZE[k]);
+    const b = big[k], r = ratings?.[k]; b.setAttribute('aria-pressed', String(focus === k));
+    b.classList.toggle('dim', canLead() && members.length > SIZE[k]);
     b.querySelector('small').textContent = r && placed(r) ? `${num(r.rating)} 分` : r ? '定級賽' : '';
   }
-  if (on) { mmN.textContent = `${NAME[mode]} 配對中`; mmT.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; ai.hidden = !match.canAI; ai.disabled = !canLead(); }
   if (moved && pick) { rank.classList.remove('in'); void rank.offsetWidth; rank.classList.add('in'); }
+  drawBar();
 }
-const noteEl = $('match-note'); noteEl.className = 'l2-note';
+
+// ── 隊伍畫面（12-24 使用者「一開始都不要顯示，按開始配對後把左邊的面板收起來，顯示自己跟隊友，六個就上面三個下面三個，按退出隊伍再把面板拉回來」）──
+//   joined＝按過開始配對或邀請；有隊友時也是這個畫面（隊長的模式、開始配對都在下面那排）
+let joined = false, leaving = 0;
+const teaming = () => !leaving && (searching() || joined || members.length > 1);
+const settle = () => { if (leaving && !searching() && members.length < 2) { clearTimeout(leaving); leaving = 0; } };
+const mmN = mk('span', 'l2-mm-n'), mmT = mk('b', 'l2-mm-t'), seg = mk('div', 'l2-sg'), go2 = btn('l2-btn', '開始配對'), cancel = btn('l2-btn gy', '取消配對'), ai = $('match-ai'), quit = btn('l2-btn red', '退出隊伍');
+const segs = ['2v2', '6v6'].map(k => { const b = btn('', NAME[k]); b.dataset.m = k; b.onclick = () => { if (k === mode) return; if (!canLead()) return toast('只有隊長可以換'); if (members.length > SIZE[k]) return toast(`隊伍有 ${members.length} 人，請選 6 對 6`); api.onMode(k); if (!partyId) setMode(k); }; seg.append(b); return b; });
+ai.className = 'l2-btn'; ai.type = 'button'; go2.onclick = () => start(mode); cancel.onclick = () => api.onCancelMatch(mode); ai.onclick = () => canLead() && api.onStartAI(mode);
+quit.onclick = () => {
+  leaving = setTimeout(() => { leaving = 0; drawRank(); }, 4000);   // 先把面板拉回來，不等伺服器回；4 秒還沒離開就照實際的顯示
+  if (searching()) api.onCancelMatch(mode); if (partyId) api.leaveParty(); joined = false; pick = false; focus = null; note(''); settle(); drawRank();
+};
+bar.append(mmN, mmT, seg, go2, cancel, ai, quit);
+function drawBar() {
+  const t = teaming(), on = searching(), sec = Math.max(0, Math.floor(Number(match.seconds) || 0)), was = root.classList.contains('teaming');
+  if (t !== was) {
+    root.classList.toggle('teaming', t); de.classList.toggle('l2-teaming', t); modes.inert = rank.inert = t; squad.inert = bar.inert = !t; closeMate();
+    if (t) { bodyReady = true; drawParty(); squad.classList.remove('in'); void squad.offsetWidth; squad.classList.add('in'); clearTimeout(drawBar.t); drawBar.t = setTimeout(() => squad.classList.remove('in'), 900); }
+  }
+  mmN.hidden = mmT.hidden = cancel.hidden = !on; seg.hidden = go2.hidden = on; ai.hidden = !on || !match.canAI; ai.disabled = go2.disabled = !canLead(); go2.textContent = canLead() ? '開始配對' : '等隊長開始';
+  for (const b of segs) b.setAttribute('aria-pressed', String(b.dataset.m === mode));
+  if (on) { mmN.textContent = `${NAME[mode]} 配對中`; mmT.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
+}
+const noteEl = $('match-note'); noteEl.className = 'l2-note'; bar.append(noteEl);
 function note(t) { noteEl.textContent = t; }
 
 // ── 右邊三張貼紙 ─────────────────────────────────────────
@@ -180,7 +204,7 @@ const T = [
   ['news', '公告', 'news-open', b => b?.classList.contains('news-has-unread')],
   ['set', '設定', 'system-settings', () => false],
 ].map(([k, name, id, dot], i) => {
-  const b = btn('l2-ic'); b.innerHTML = svg(k); b.append(mk('span', '', name), mk('i', 'l2-dot')); b.lastChild.hidden = true;
+  const b = btn('l2-ic'); b.dataset.l2 = k; b.innerHTML = svg(k); b.append(mk('span', '', name), mk('i', 'l2-dot')); b.lastChild.hidden = true;
   const f = flip(b, { task: '#login-week', mail: '#system-mail', fr: '#friends-panel', news: '#lobby-news', set: '.vb-settings' }[k], () => $(id)?.click()); b.onclick = () => { closeMenu(); f(); }; return { b, id, i, dot };
 });
 const more = btn('l2-ic'); more.innerHTML = svg('more'); more.append(mk('span', '', '選單'), mk('i', 'l2-dot')); more.lastChild.hidden = true; more.setAttribute('aria-expanded', 'false');
@@ -196,7 +220,7 @@ function closeMenu() { if (menu.hidden) return; menu.hidden = true; more.setAttr
 more.onclick = () => { menu.hidden = !menu.hidden; more.setAttribute('aria-expanded', String(!menu.hidden)); };
 document.addEventListener('pointerdown', e => {
   if (!e.target.closest('.l2-menu') && !more.contains(e.target)) closeMenu();
-  if (mate && !e.target.closest('.l2-mate')) closeMate(e.target.closest('.l2-p'));
+  if (mate && !e.target.closest('.l2-mate')) closeMate(e.target.closest('.l2-m'));
 }, true);
 let shownOrder = '';
 function dots() {   // 只更新紅點，不換位置（看著的時候不要跳）
@@ -215,8 +239,8 @@ function sortTop() {   // 回到大廳（進來、關掉介面、切回分頁）
 document.addEventListener('close', e => { if (e.target.tagName !== 'DIALOG') return; if (!document.querySelector('dialog[open]')) sortTop();   /* 換到另一個介面時不重排，全部關掉才排 */ if (e.target.id === 'equip-panel') { drawMe(); drawParty(); drawJersey(); } }, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('dialog[open]')) sortTop(); });
 
-// ── 下面：自己＋隊友＋邀請 ──────────────────────────────────
-const COLORS = ['#D8583A', '#1E9489', '#2D55D0', '#8E4EC6', '#C77F1A', '#3F7F3A'];
+// ── 隊伍畫面的卡：自己＋隊友＋空位 ──────────────────────────────
+const COLORS = ['#D8583A', '#1E9489', '#2D55D0', '#FFB81C', '#D8583A', '#1E9489'];
 function stats(m, i, tier) {   // 段位＋分數、護盾＋讚
   const r = mk('span', 'l2-r2'), r3 = mk('span', 'l2-r3');
   if (m.online === false) { r.append(mk('span', 'off', '斷線中')); return [r]; }
@@ -232,22 +256,22 @@ function drawParty() {
   if (!root.isConnected) return; closeMate();
   const cap = SIZE[mode], self = { id: 'self', isLeader: !members.length, ...rating, ...members[0], name: nick() };
   list = [self, ...members.slice(1, 6)]; for (let k = 0; k < aiCount && list.length < cap; k++) list.push(aiMate(k));
-  party.classList.toggle('many', list.length > 3); party.replaceChildren(noteEl);
-  list.forEach((m, i) => {
-    const b = btn('l2-p'), av = mk('span', 'l2-av', [...(m.name || '球')][0]), t = mk('span', 'l2-pt'), n = mk('span', 'l2-r1'), nm = mk('b', 'l2-name', m.name || '球友');
-    nm.dataset.raw = ''; av.dataset.raw = ''; av.style.background = COLORS[i % 6]; if (m.online === false) b.classList.add('gone');
-    if (m.isLeader && list.length > 1 && !m.ai) { const c = mk('i', 'l2-crown'); c.innerHTML = svg('crown'); c.title = '隊長'; av.append(c); }
-    if (i === 0 || !m.ai) head(av, i ? m.look : myLookCode(), i ? m.tj : undefined, !i);
-    n.append(nm); if (!m.ai) { const ic = devIcon(i ? m.dv : devKind()); if (ic) n.append(ic); }
-    const tier = m.ai ? '電腦' : i ? m.tier : placed(m) && (m.tier || tierOf(m.rating)); t.append(n, ...stats(m, i, tier)); b.append(av, t); b.onclick = () => (mate?.i === i ? closeMate() : openMate(b, m, i)); party.append(b);
-  });
-  if (list.length < 6 && !searching() && !aiCount) {
-    const b = btn('l2-inv'); b.append(mk('i', '', '＋'), mk('span', '', '邀請')); b.classList.toggle('dim', !canLead());
-    b.onclick = () => { if (!canLead()) return toast('只有隊長可以邀請'); if (list.length >= SIZE[mode]) api.onMode('6v6'); api.openInvite(); };   // 2 對 2 滿了還要找人：換成 6 對 6 的隊伍
-    party.append(b);
+  const n = Math.max(cap, list.length) > 2 ? 6 : 2, on = searching(); squad.dataset.n = n; squad.replaceChildren();
+  for (let i = 0; i < n; i++) {
+    const m = list[i], b = btn('l2-m'), o = mk('span', 'o'), nn = mk('span', 'n'), bd = mk('span', 'bd'); o.append(nn); nn.append(bd); b.append(o);
+    b.style.cssText = `--c:${n > 2 ? i % 3 : i};--r:${n > 2 && i > 2 ? 0 : 1};--t:${n > 2 && i > 2 ? 1 : 0};--i:${i};--cl:${COLORS[i]};--fg:${COLORS[i] === '#FFB81C' ? INK : CR}`;
+    if (!m) {
+      b.classList.add('e'); b.append(...(on ? [mk('b', 'fd', '尋找中')] : [mk('i', '', '＋'), mk('b', '', '邀請')])); b.disabled = on; b.classList.toggle('dim', !on && !canLead());
+      b.onclick = () => { if (!canLead()) return toast('只有隊長可以邀請'); api.openInvite(); }; squad.append(b); continue;
+    }
+    const t = mk('span', 'l2-pt'), r1 = mk('span', 'l2-r1'), nm = mk('b', 'l2-name', m.name || '球友'); nm.dataset.raw = ''; if (m.online === false) b.classList.add('gone');
+    if (m.isLeader && list.length > 1 && !m.ai) { const c = mk('i', 'l2-crown'); c.innerHTML = svg('crown'); c.title = '隊長'; r1.append(c); }
+    body3(bd, i ? m.look : myLookCode(), i ? m.tj : undefined, !i, m.ai);
+    r1.append(nm); if (!m.ai) { const ic = devIcon(i ? m.dv : devKind()); if (ic) r1.append(ic); }
+    const tier = m.ai ? '電腦' : i ? m.tier : placed(m) && (m.tier || tierOf(m.rating)); t.append(r1, ...stats(m, i, tier)); b.append(t); b.onclick = () => (mate?.i === i ? closeMate() : openMate(b, m, i)); squad.append(b);
   }
 }
-// 點隊友：小卡（段位、護盾、讚、個人檔案、請出隊伍）；點自己：個人檔案、離開隊伍
+// 點隊友：小卡（段位、護盾、讚、個人檔案、請出隊伍）；點自己：個人檔案
 let mate = null;
 function closeMate(keep) { if (!mate || (keep && keep === mate.b)) return; mate.el.remove(); mate = null; }
 function openMate(b, m, i) {
@@ -256,9 +280,9 @@ function openMate(b, m, i) {
   el.append(n); const tier = i ? m.tier : placed(m) && (m.tier || tierOf(m.rating)); if (tier) el.append(mk('span', 'l2-tier', tier)); el.append(...stats(m, i));
   if (!i && placed(m)) { const k = TIERS.reduce((j, t, x) => (m.rating >= t.min ? x : j), 0), nx = TIERS[k + 1]; if (nx) el.append(mk('small', 'l2-next', `再 ${nx.min - m.rating} 分升「${nx.name}」`)); }
   const pf = btn('l2-btn gy', '個人檔案'); pf.onclick = () => { closeMate(); import('./public-profile.js').then(x => x.openPublicProfile(i ? m.name : nick())); }; el.append(pf);
-  if (partyId && (i === 0 || canLead())) { const k = btn('l2-btn red', i ? '請出隊伍' : '離開隊伍'); k.onclick = () => { closeMate(); i ? api.kickMember(m.id) : api.leaveParty(); }; el.append(k); }
-  party.append(el); mate = { el, b, i };
-  const x = Math.max(0, Math.min(b.offsetLeft, party.offsetWidth - el.offsetWidth)); el.style.left = `${x}px`;
+  if (partyId && i && canLead()) { const k = btn('l2-btn red', '請出隊伍'); k.onclick = () => { closeMate(); api.kickMember(m.id); }; el.append(k); }
+  squad.append(el); mate = { el, b, i };
+  el.style.left = `${b.offsetLeft + (b.offsetWidth - el.offsetWidth) / 2}px`; el.style.top = `${Math.max(0, Math.min(b.offsetTop + (b.offsetHeight - el.offsetHeight) / 2, squad.offsetHeight - el.offsetHeight))}px`;
 }
 // 電腦隊友：補人前 10 秒一個一個出現（真正跟誰打以伺服器配到的為準），名字跟伺服器要
 const BOT_NAMES = ['椅子', '小柚子', '排球菜鳥', '羅解', '晴天', '小胖', '摳PP', '米粒', '來一克', '咖啡', 'Jolin', '潔西卡', '布丁', 'Andy', '你多惠', '小雨', '熊大', '牛奶糖', '札克', 'Joe曼', '跳跳', '小魚', '來陰的', 'Thomas'];
@@ -275,31 +299,31 @@ function aiJoin(sec) {
   if (!on) aiOn = false;
   if (n !== aiCount || on !== aiJoin.on) { aiCount = n; aiJoin.on = on; drawParty(); }
 }
-// 頭像：先寫第一個字；進大廳幾秒、電腦閒下來才用 3D 畫一次，畫好存在這台（不拖慢進大廳）
-const HEADS = 'po.heads'; let heads = {}, headReady = false; const waiting = new Map();
-try { heads = JSON.parse(localStorage.getItem(HEADS) || '{}') || {}; } catch { heads = {}; }
-function head(av, look, tj, mine) {
-  if (!look) return; const key = look + '|' + JSON.stringify(mine ? readWornJersey() || 0 : tj || 0), put = src => { if (!av.isConnected && !waiting.has(av)) return; const im = new Image(); im.alt = ''; im.src = src; av.append(im); av.classList.add('pic'); };
-  if (heads[key]) { requestAnimationFrame(() => put(heads[key])); return; }
-  waiting.set(av, { key, look, tj, mine, put }); if (headReady) drawHeads();
+// 半身照：先放剪影；進大廳幾秒、電腦閒下來才用 3D 畫一次，畫好存在這台（不拖慢進大廳）。手機上電腦隊友只放剪影：快開打了，別再多載五個人的模型
+const BODIES = 'po.bodies.v1', PX = phone ? 340 : 480; let bodies = {}, bodyReady = false; const waiting = new Map(), WHO = '<svg viewBox="0 0 100 100"><path d="M50 14c12 0 19 9 19 21 0 9-4 17-10 21 0 5 3 7 10 9 14 4 21 12 21 35H10c0-23 7-31 21-35 7-2 10-4 10-9-6-4-10-12-10-21 0-12 7-21 19-21z"/></svg>';
+try { bodies = JSON.parse(localStorage.getItem(BODIES) || '{}') || {}; localStorage.removeItem('po.heads'); } catch { bodies = {}; }
+function body3(bd, look, tj, mine, bot) {
+  bd.innerHTML = WHO; if (!look || (bot && phone)) return; const key = look + '|' + JSON.stringify(mine ? readWornJersey() || 0 : tj || 0), put = src => { const im = new Image(); im.alt = ''; im.src = src; bd.replaceChildren(im); };
+  if (bodies[key]) return put(bodies[key]);
+  waiting.set(bd, { key, look, tj, mine, put }); if (bodyReady) drawBodies();
 }
-let headBusy = false;
-async function drawHeads() {
-  if (headBusy) return; headBusy = true;
+let bodyBusy = false;
+async function drawBodies() {
+  if (bodyBusy) return; bodyBusy = true;
   try {
     const [{ preview }, { wornFromNet }] = await Promise.all([import('./character-panel.js'), import('./appearance.js')]);
-    for (const [av, h] of [...waiting]) {
-      waiting.delete(av); if (!av.isConnected || searching() || document.hidden) continue;
-      if (!heads[h.key]) {
-        const im = new Image(); await preview(im, h.look, { w: 128, h: 128, head: true, bg: 'clear', offscreen: true, ...(h.mine ? {} : { jersey: wornFromNet(h.tj) || 'orange' }) });
+    while (waiting.size && !document.hidden) {
+      const [bd, h] = waiting.entries().next().value; waiting.delete(bd); if (!bd.isConnected) continue;
+      if (!bodies[h.key]) {
+        const im = new Image(); await preview(im, h.look, { w: PX, h: PX, bust: true, bg: 'clear', offscreen: true, ...(h.mine ? {} : { jersey: wornFromNet(h.tj) || 'orange' }) });
         if (!im.src) continue; await im.decode().catch(none);
-        const c = document.createElement('canvas'); c.width = c.height = 128; c.getContext('2d').drawImage(im, 0, 0, 128, 128);
-        const keys = Object.keys(heads); while (keys.length > 11) delete heads[keys.shift()];
-        heads[h.key] = c.toDataURL('image/webp', .85); save(HEADS, JSON.stringify(heads));
+        const c = document.createElement('canvas'); c.width = c.height = PX; c.getContext('2d').drawImage(im, 0, 0, PX, PX);
+        const keys = Object.keys(bodies); while (keys.length > 8) delete bodies[keys.shift()];
+        bodies[h.key] = c.toDataURL('image/webp', .85); save(BODIES, JSON.stringify(bodies));
       }
-      h.put(heads[h.key]);
+      h.put(bodies[h.key]);
     }
-  } catch (e) { console.warn('[大廳頭像]', e); } finally { headBusy = false; }
+  } catch (e) { console.warn('[大廳半身照]', e); } finally { bodyBusy = false; }
 }
 
 // ── 右下聊天：大廳／房間（＝現在的隊伍）／球隊 ─────────────────────────
@@ -372,7 +396,7 @@ addEventListener('vb-look-change', () => { drawParty(); drawJersey(); });
 addEventListener('vb-progress-change', () => { drawMe(); drawParty(); });
 function entered() {
   drawMe(); drawParty(); P.loadProgress({ fresh: 5 * 60e3 }).then(drawMe, none); sortTop(); pullTeam(true);
-  setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { headReady = true; drawHeads(); }), phone ? 6000 : 3000);
+  setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { bodyReady = true; drawBodies(); }), phone ? 6000 : 3000);
 }
 if (globalThis.VBIntro?.entered) entered(); else addEventListener('vb-lobby-enter', entered, { once: true });
 installParty(api, { myLookCode, setMode });

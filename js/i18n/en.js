@@ -3150,4 +3150,8 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "任務、郵件、好友、公告和設定。有新消息會亮紅點，排到前面。":"Missions, mail, friends, news and settings. New items show a red dot and move forward.",
 "大廳、房間、球隊三個聊天室。":"Lobby, room and team chat.",
 "等級、金幣、段位和讚。點一下看個人檔案。":"Level, coins, rank and likes. Tap to see your profile.",
-"返回":"Back"});
+"返回":"Back",
+"退出隊伍":"Leave",
+"取消配對":"Cancel",
+"尋找中":"Searching",
+"只有隊長可以換":"Only the leader can change this"});
