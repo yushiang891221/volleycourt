@@ -1594,8 +1594,8 @@ body:has(#away-note:not([hidden])) #room-flow { visibility: hidden; }   /* 代�
 </div>
 <script>
 // 出錯時直接顯示在畫面左下角（方便截圖回報；同一個錯誤只列一次）
-(() => { const seen = new Set(), NL = String.fromCharCode(10); const show = (msg) => { if (seen.has(msg) || seen.size > 4) return; seen.add(msg); let box = document.getElementById('err-box'); if (!box) { box = document.createElement('div'); box.id = 'err-box'; box.style.cssText = 'position:fixed;left:10px;bottom:60px;z-index:99999;max-width:min(90vw,720px);background:#3a0d12f0;color:#fff;border:2px solid #ff6b6b;border-radius:8px;padding:8px 12px;font:12px/1.5 monospace;white-space:pre-wrap;pointer-events:auto'; box.title = '點一下關閉'; box.onclick = () => box.remove(); document.body.appendChild(box); box.textContent = '遊戲出錯（請截圖回報）'; } box.textContent += NL + msg; };
-  addEventListener('error', (e) => { if (e.message) show(e.message + '  @行 ' + e.lineno + ':' + e.colno + (e.error && e.error.stack ? NL + String(e.error.stack).split(NL).slice(1, 4).join(NL) : '')); });
+(() => { window.__notOurs = (e) => /_AutofillCallbackHandler|webkit\.messageHandlers|sendDataToNative/.test((e && e.message || '') + ' ' + (e && e.error && e.error.stack || ''));   /* 12-24 錯誤紀錄：手機瀏覽器（自動填入、FB／IG 內建）塞進頁面的程式自己出錯，不是遊戲的 → 不當成進場失敗，也不顯示紅字 */ const seen = new Set(), NL = String.fromCharCode(10); const show = (msg) => { if (seen.has(msg) || seen.size > 4) return; seen.add(msg); let box = document.getElementById('err-box'); if (!box) { box = document.createElement('div'); box.id = 'err-box'; box.style.cssText = 'position:fixed;left:10px;bottom:60px;z-index:99999;max-width:min(90vw,720px);background:#3a0d12f0;color:#fff;border:2px solid #ff6b6b;border-radius:8px;padding:8px 12px;font:12px/1.5 monospace;white-space:pre-wrap;pointer-events:auto'; box.title = '點一下關閉'; box.onclick = () => box.remove(); document.body.appendChild(box); box.textContent = '遊戲出錯（請截圖回報）'; } box.textContent += NL + msg; };
+  addEventListener('error', (e) => { if (e.message && !window.__notOurs(e)) show(e.message + '  @行 ' + e.lineno + ':' + e.colno + (e.error && e.error.stack ? NL + String(e.error.stack).split(NL).slice(1, 4).join(NL) : '')); });
   addEventListener('unhandledrejection', (e) => show('Promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason))); })();
 </script>
 <script>
@@ -1694,6 +1694,7 @@ body:has(#away-note:not([hidden])) #room-flow { visibility: hidden; }   /* 代�
     window.entryFail('3D 畫面開不起來：請把瀏覽器整個關掉，再重新打開', { why });
   };
   addEventListener('error', (e) => { if (/Importing module .* is not found/.test(e && e.message || '')) try { sessionStorage.setItem('vb.noML', '1'); } catch (er) { /* 記不住就算了 */ }   /* 12-17：模組同時載入出錯，重試時不用新載入畫面（見下面 match-loading） */
+    if (window.__notOurs(e) || /請先登入。$/.test(e && e.message || '')) return;   /* 沒登入：已經在跳去登入畫面，不是載入失敗 */
     if (!$('game-loading').hidden && !window.__glTrouble?.()) { if (/creating WebGL context/i.test(e && e.message || '')) noGlFail(); else window.entryFail(); } });   /* 12-16 iPhone 載入失敗：載入中被收回 WebGL，three.js 畫圖丟的錯不算（02-render-setup 會等它還回來、4 秒沒還就重新載入） */
 })();
 </script>
