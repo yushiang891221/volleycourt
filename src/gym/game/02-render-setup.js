@@ -207,7 +207,11 @@ function liveHandBalls() {
 function vbDirect() { return PHONE_DIRECT && !gtao.enabled && !lensPass.enabled; }
 function vbWarmRT() { return vbDirect() ? null : composer.readBuffer; }   // 預先準備材質要照真正的畫法（畫到螢幕和畫到暫存畫面是兩種畫法）
 function vbDraw() {
-  if (!vbDirect()) { const h0 = phoneLightOn(); try { composer.render(); } finally { phoneLightOff(h0); } return; }
+  if (!vbDirect()) {
+    /* 12-25 使用者「回放會看到球上面有一片」：角落陰影比賽中是關的，打完回到房間又打開，這時做精華影片，背景看台的陰影會整塊蓋到球和光尾上（半透明的光尾不在它的計算裡）→ 回放一律不算，跟比賽中一樣 */
+    const h0 = phoneLightOn(), ao = gtao.enabled; if (RP.on) gtao.enabled = false;
+    try { composer.render(); } finally { gtao.enabled = ao; phoneLightOff(h0); } return;
+  }
   const ex = renderer.toneMappingExposure, dim = typeof funDimPass !== 'undefined' && funDimPass.enabled ? funDimPass.uniforms.k.value : 1;
   renderer.toneMappingExposure = ex * dim; renderer.setRenderTarget(null);
   const h0 = phoneLightOn();

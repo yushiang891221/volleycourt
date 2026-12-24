@@ -621,6 +621,7 @@ function netBallSound(ball, kind, quality, position) {
   sfx(kind, quality, position);
 }
 function sfx(kind, q = 1, pos) {
+  if (RP.on && !RP.own && RP.recorder && RP.recorder.state === 'recording') return;   /* 12-25 正在錄回放影片：現場別人打球的聲音不要錄進去 */
   hlSound(kind, q, pos);   /* 得分精華要照當時的聲音放 */
   if (SFX_TOUCH.has(kind)) ambTouch(kind, q);   /* 觀眾反應：算回合長度、救起扣球（11-z-ambience.js） */
   if ((kind === 'net' || kind === 'tape') && typeof funNetGlow === 'function') funNetGlow(pos, q, kind === 'tape');   /* 關燈模式：撞網網子亮起來（07-z-fun-mode.js）；自己、連線、伺服器、重播的撞網聲都走這裡 */

@@ -54,8 +54,9 @@ function inkBuild(T, m, now, replay) {
   const geo = m.geometry, pa = geo.attributes.position.array, ia = geo.attributes.ink.array, cam = camera.position, W = TRAIL.haloR * 0.86, D = INK_D;   /* 12-24 使用者「切平球這樣很怪、延伸超過球的範圍不順暢」：以前比光圈寬，接球那頭是平的一截、上下多兩個角；改成比光圈（0.9）窄一點，切口整個藏在光圈和球後面 */
   D[0] = P[0].s ?? 0; for (let i = 1; i < n; i++) D[i] = P[i].s ?? D[i - 1] + P[i].p.distanceTo(P[i - 1].p);
   // 圖案大小在碰球那一刻照離鏡頭多遠決定，之後不變（飛到一半變大小會閃）；太遠還畫小點會糊成一片
-  if (T.inkK === undefined) T.inkK = (TRAIL.haloR / 0.171) * clamp(P[0].p.distanceTo(cam) / 7, 1, 1.7);
-  if (T.inkN === undefined) T.inkN = P[0].p.distanceTo(cam) < 9 ? 2 : 1;   // 網點排幾排：近的 5 排、遠的 3 排
+  const zoom = replay ? Math.tan((camera.fov * Math.PI) / 360) / Math.tan((LENS.base * Math.PI) / 360) : 1;   // 回放的鏡頭拉得比較近：換算成比賽中看起來一樣大的距離
+  if (T.inkK === undefined) T.inkK = (TRAIL.haloR / 0.171) * clamp(P[0].p.distanceTo(cam) * zoom / 7, 1, 1.7);
+  if (T.inkN === undefined) T.inkN = P[0].p.distanceTo(cam) * zoom < 9 ? 2 : 1;   // 網點排幾排：近的 5 排、遠的 3 排
   for (const mt of [m.material, m.userData.xray?.material]) if (mt) { mt.uniforms.C.value.copy(T.col); mt.uniforms.W.value = W; mt.uniforms.H.value.set(P[n - 1].p.x, P[n - 1].p.y, P[n - 1].p.z, D[n - 1]); mt.uniforms.Z.value = D[0]; mt.uniforms.R.value = T.noHalo ? 0 : TRAIL.haloR * 0.66; mt.uniforms.N.value = T.inkN; mt.uniforms.K.value = T.inkK; mt.uniforms.S.value = T.style; mt.uniforms.A.value = mt === m.material ? 1 : 0.35; }
   for (let i = 0; i < n; i++) {
     const q = P[i].p; TR_D.subVectors(P[Math.min(n - 1, i + 1)].p, P[Math.max(0, i - 1)].p); TR_V.subVectors(cam, q); TR_S.crossVectors(TR_D, TR_V);
