@@ -58,7 +58,7 @@ const extra = {
   '#room-dialog'(d) {
     const more = mk('button', 'k-more', '更多設定'); more.type = 'button'; more.onclick = () => { const o = d.classList.toggle('k-open'); more.textContent = o ? '收起' : '更多設定'; };
     d.querySelector('#room-opts')?.after(more);
-    const name = d.querySelector('#room-name'), who = () => window.VBSettings?.values.nickname || '球友'; name.placeholder = '房間名稱'; const pw = d.querySelector('#password'); if (pw) pw.placeholder = '密碼（可不填）';
+    const name = d.querySelector('#room-name'), who = () => { const n = window.VBSettings?.values.nickname || '', P = globalThis.VBProfanity; return (P ? P.stripEmoji(n) : n) || '球友'; }; name.placeholder = '房間名稱'; const pw = d.querySelector('#password'); if (pw) pw.placeholder = '密碼（可不填）';
     d._onOpen = () => { if (!name.value.trim()) name.value = `${who()}的房間`.slice(0, 30); };
   },
 };

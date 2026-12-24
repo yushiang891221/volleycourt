@@ -21,6 +21,7 @@ const { makeDb } = require('./supabase-db.cjs');
   assert.equal(await coins(poor), 999, '沒建成不能扣錢');
   await fails(cap, 'create_team', ['幹你'], 'bad name');
   await fails(cap, 'create_team', ['A'], 'bad name');
+  for (const n of ['台北⚽', '😱😱', '❤️隊', '★星星隊']) await fails(cap, 'create_team', [n], 'emoji name');   // 12-24 名字不能有表情符號（supabase/079）
   const t = await call(cap, 'create_team', ['台北排球']);
   assert.equal(t.name, '台北排球'); assert.equal(await coins(cap), 500, '建隊扣 1000 金幣');
   await fails(cap, 'create_team', ['第二隊'], 'already in team');
@@ -113,6 +114,9 @@ const { makeDb } = require('./supabase-db.cjs');
   await call(p2, 'leave_team');   // 隊長離開：交給最早加入的副隊長
   my = await call(cap, 'my_team'); assert.equal(my.myRole, 'owner', '副隊長裡最早加入的接隊長');
   await fails(p2, 'create_team', ['新隊'], 'cooldown');
+  await fails(cap, 'set_team_name', ['台北排球🏐'], 'emoji name');
+  await db.query("alter table public.teams disable trigger vb_teams_emoji_guard"); await db.query("update public.teams set name = '舊隊⚽' where id = $1", [t.id]); await db.query("alter table public.teams enable trigger vb_teams_emoji_guard");
+  await db.query("update public.teams set name = name, exp = exp where id = $1", [t.id]);   // 以前取的名字：不改、不擋別的功能
   await call(cap, 'set_team_name', ['台北排球隊']);
   await fails(p0, 'set_team_name', ['亂改'], 'not owner');
   await fails(p0, 'disband_team', [], 'not owner');

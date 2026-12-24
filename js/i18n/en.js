@@ -43,6 +43,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "切換帳號":"Switch account",
 "登入設定不完整，請填寫專案網址與公開金鑰。":"Sign-in is not set up correctly.",
 "暱稱不能用表情符號":"Nicknames cannot contain emoji",
+"名字不能放表情符號":"Names cannot contain emoji",
 "名字取好就不能改了":"Your name can't be changed once it's set",
 "暱稱只能用文字和數字":"Nicknames can only use letters and numbers",
 "暱稱不能包含控制字元或換行。":"Nicknames cannot contain special characters or line breaks.",
