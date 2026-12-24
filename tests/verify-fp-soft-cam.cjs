@@ -5,7 +5,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const F = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-z-fp-body.js'), 'utf8');
 const fn = (n) => { const i = F.indexOf(`function ${n}(`); assert(i >= 0, '找不到 ' + n); return F.slice(i, F.indexOf(n === 'fpbSoftPos' ? '\n}' : '\n', i) + (n === 'fpbSoftPos' ? 2 : 0)); };
 assert(/fpbSpring\(FPB_SF\.ts, FPB_SF\.tv, want \+ fd/.test(F) && /if \(FPV_SOFT\) fpbSoftPos\(app, cam0, E, ffx, ffz, dt\)/.test(F), '鏡頭沒有接上變順的算法');
-assert(/FPV_SOFT \|\| \(FPV_SOFT_BLK && \(\(walk\.air && walk\.air\.block\) \|\| FPBODY\.bk > 0\.005\)\)/.test(F), '攔網的開關只能管攔網，不能連撲球、接球一起打開');
+assert(/FPV_SOFT_SPK && below && walk\.swing/.test(F), '扣完還在空中要有自己的開關，不能跟撲球、接球綁在一起');
 assert(!/walk\.(pitch|yaw|low|x|z) ?[-+]?= /.test(fn('fpbSoftPos')), '只能動畫面，不能動瞄準和位置');
 for (const fps of [30, 60, 144]) {
   const c = { Math, clamp: (v, a, b) => Math.min(b, Math.max(a, v)), walk: { air: null, dive: null, down: 0, recv: null, crouch: false } };
