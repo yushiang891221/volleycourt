@@ -2840,6 +2840,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "比賽名稱 1～20 字、稱號最多 12 字":"Name: 1 to 20 characters. Title: up to 12",
 "開賽時間要在 15 分鐘後到 30 天內":"Start time must be 15 minutes to 30 days from now",
 "邀請碼不對":"Wrong invite code",
+"邀請碼錯太多次，10 分鐘後再試":"Too many wrong codes, try again in 10 min",
 "有隊員那個時間已經報了別的比賽":"A teammate has another cup at that time",
 "你那個時間已經報了別的比賽":"You have another cup at that time",
 "有隊員超過這場的最高等級":"A teammate is above the max level",

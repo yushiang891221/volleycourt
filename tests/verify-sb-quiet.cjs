@@ -28,5 +28,16 @@ globalThis.__svc = { signedIn: async () => 'u1', progress: async () => { reads++
   assert.ok(/SYNC_MS = 3 \* 3600e3/.test(af) && /ls\.del\('vb\.account\.synced'\)/.test(sg), '完整同步 3 小時、被踢清掉');
   assert.ok(/now \+ 3600000/.test(fs.readFileSync(path.join(root, 'server/shared/verify-player.mjs'), 'utf8')), '台北通行證記到到期');
   console.log('PASS 大廳不讀離線帳號名單、完整同步 3 小時（被踢清掉）、台北通行證記到到期');
+  // 12-24 假的、過期的通行證：台北自己就擋掉，不去問資料庫；真的照舊問一次、記著
+  const real = globalThis.fetch; let asks = 0;
+  globalThis.fetch = async () => { asks++; return new Response(JSON.stringify({ id: 'u9', identities: [{ provider: 'google' }] }), { status: 200 }); };
+  const { verifiedPlayer } = await import('file:///' + path.join(root, 'server/shared/verify-player.mjs').replace(/\\/g, '/'));
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url'), jwt = (exp) => `${b64({ alg: 'HS256' })}.${b64({ exp })}.sig`, sec = Math.floor(Date.now() / 1000);
+  for (const t of ['a.b.c', 'dev.local.token', jwt(undefined), jwt('x'), jwt(sec - 3600)]) assert.strictEqual(await verifiedPlayer(t), null);
+  assert.strictEqual(asks, 0, '假的、過期的通行證不問資料庫');
+  const good = jwt(sec + 3000); assert.strictEqual(await verifiedPlayer(good), 'u9'); assert.strictEqual(await verifiedPlayer(good), 'u9'); assert.strictEqual(asks, 1, '真的只問一次');
+  assert.strictEqual(await verifiedPlayer(jwt(sec - 20)), 'u9'); assert.strictEqual(asks, 2, '剛過期 20 秒（兩邊時鐘差一點）：照舊交給資料庫判斷');
+  globalThis.fetch = real;
+  console.log('PASS 假的、過期的通行證台北自己擋掉，不問資料庫');
   fs.rmSync(dir, { recursive: true, force: true });
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
