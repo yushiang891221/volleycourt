@@ -1,6 +1,7 @@
--- 087（2026-12-25，使用者 12-24 選「三個都開始」）：金幣商店。【還沒貼：等使用者挑完 12 件外觀，編號和價格定了再貼】
+-- 087（2026-12-25，使用者選好 4 件）：金幣商店。
 --   只用金幣買外觀，不抽獎、不收真錢、不影響強弱；原本免費的照樣免費。
---   每週一（台灣時間）換一批，一批一批輪流，換掉的會再回來。買過就一直是你的，不在架上也能戴。
+--   現在只有一批（4 件），所以一直都賣。以後加第 2 批（batch 2），就會變成每週一（台灣時間）輪流換，換掉的會再回來。
+--   買過就一直是你的，不在架上也能戴。
 --   配件（kind=eq）＝配件代碼第 pos 個字是 code（js/avatar-toy.js encodeEquip；e 算第 1 個）；噴漆（kind=spray）買了就加進 player_progress.sprays，輪盤照舊能用。
 --   沒買的配件，存外觀和讀外觀都會拿掉（跟耳機一樣）。
 --   要先執行過 038、084、086。在 Supabase → SQL Editor 貼上整段執行一次即可（可重複執行）。注意：貼過 087 之後不要再貼 086，會把「沒買的拿掉」蓋回去。
@@ -31,18 +32,10 @@ revoke all on public.shop_items, public.shop_owned from public, anon, authentica
 
 -- 商品：改價格、換批、加新的只改這裡
 insert into public.shop_items(id, kind, pos, code, spray, price, batch, sort) values
-  ('wrist3',       'eq',    5,  '3', null,       100, 1, 1),   -- 彩條護腕
-  ('band6',        'eq',    7,  '6', null,       200, 1, 2),   -- 閃電頭帶
-  ('sleeve5',      'eq',    8,  '5', null,       400, 1, 3),   -- 漸層袖套（雙手）
-  ('shoe12',       'eq',    12, 'c', null,       400, 1, 4),   -- 夜光球鞋
-  ('spraypaw',     'spray', null, null, 'paw',      100, 1, 5),   -- 貓掌
-  ('sprayfireball','spray', null, null, 'fireball', 200, 1, 6),   -- 火球
-  ('band5',        'eq',    7,  '5', null,       100, 2, 1),   -- 復古條紋頭帶
-  ('glasses4',     'eq',    3,  '4', null,       200, 2, 2),   -- 藍鏡面墨鏡
-  ('shoe11',       'eq',    12, 'b', null,       200, 2, 3),   -- 櫻花粉球鞋
-  ('sleeve6',      'eq',    8,  '6', null,       400, 2, 4),   -- 火焰袖套（雙手）
-  ('spraybolt',    'spray', null, null, 'bolt',     100, 2, 5),   -- 閃電
-  ('spraytrophy',  'spray', null, null, 'trophy',   400, 2, 6)    -- 獎盃（crown 這個代號 js/spray.js 早就有舊圖，不能用）
+  ('band6',    'eq', 7,  '6', null, 200, 1, 1),   -- 閃電頭帶
+  ('glasses4', 'eq', 3,  '4', null, 200, 1, 2),   -- 藍鏡面墨鏡
+  ('shoe11',   'eq', 12, 'b', null, 200, 1, 3),   -- 櫻花粉球鞋
+  ('shoe12',   'eq', 12, 'c', null, 400, 1, 4)    -- 夜光球鞋
 on conflict (id) do update set kind = excluded.kind, pos = excluded.pos, code = excluded.code, spray = excluded.spray, price = excluded.price, batch = excluded.batch, sort = excluded.sort;
 
 -- 某一天賣第幾批（週一換）。2026-12-21 是週一
@@ -56,14 +49,14 @@ $$;
 create or replace function public.shop_mine(uid uuid) returns text[]
 language sql stable set search_path = '' as $$ select coalesce(array_agg(item order by item), '{}') from public.shop_owned where user_id = uid $$;
 
--- 打開商店：這週的商品、我有的、我的金幣、下次換的日子
+-- 打開商店：現在賣的商品、我有的、我的金幣、下次換的日子（只有一批時沒有）
 create or replace function public.my_shop() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare uid uuid := auth.uid(); today date := public.team_today(); own text[];
 begin
   if uid is null then raise exception 'not signed in' using errcode = '28000'; end if;
   own := public.shop_mine(uid);
-  return jsonb_build_object('today', today, 'next', today + 8 - extract(isodow from today)::int, 'coins', coalesce((select coins from public.player_progress where user_id = uid), 0), 'own', to_jsonb(own),
+  return jsonb_build_object('today', today, 'next', case when (select count(distinct batch) from public.shop_items where batch > 0) > 1 then today + 8 - extract(isodow from today)::int end, 'coins', coalesce((select coins from public.player_progress where user_id = uid), 0), 'own', to_jsonb(own),
     'items', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'price', price, 'own', id = any(own)) order by sort, id) from public.shop_items where batch = public.shop_batch(today)), '[]'::jsonb));
 end; $$;
 
@@ -145,5 +138,5 @@ revoke all on function public.ops_shop_stats() from public, anon, authenticated;
 grant execute on function public.ops_shop_stats() to service_role;
 commit;
 
--- 執行完應該看到：全部商品 12、這週在賣 6
-select count(*) as "全部商品", count(*) filter (where batch = public.shop_batch(public.team_today())) as "這週在賣" from public.shop_items;
+-- 執行完應該看到：全部商品 4、現在在賣 4
+select count(*) as "全部商品", count(*) filter (where batch = public.shop_batch(public.team_today())) as "現在在賣" from public.shop_items;

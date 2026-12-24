@@ -37,7 +37,7 @@ const run = (s) => vm.runInContext(s, ctx);
 
   // 帳號同步：帳號有就用帳號的；帳號沒有就上傳；功能沒開（030 還沒執行）或斷線都不會出錯
   const src = read('js/account-flow.js'), a = src.indexOf('export async function loadSexLooks'), b = src.indexOf('// ---- 個人球衣 J3');
-  vm.runInContext('let service = null;\n' + strip(src.slice(a, b)), ctx);
+  vm.runInContext(strip(read('js/shop-own.js')).replace('const read =', 'const readShop =').replaceAll('read(SHOP', 'readShop(SHOP').replace('const owner =', 'var owner =') + '\nlet service = null;\n' + strip(src.slice(a, b)), ctx);
   ctx.sent = []; ctx.M = M; store.delete('vb.settings.looks');
   await run('loadSexLooks({ myLooks: async () => ({ m: M, f: null }), setMyLooks: async (...x) => { sent.push(x); } })');
   assert.deepEqual([...run('readSexLooks()')], [M, F]); assert.equal(ctx.sent.length, 0); assert.equal(run('readLook()'), F);
@@ -64,6 +64,11 @@ const run = (s) => vm.runInContext(s, ctx);
     run("saveEquip({ glasses: 1 })"); await login(c2); assert.equal(c2.equip, 'e0100'); store.set('vb.account.owner', '甲'); await login(c1, '乙'); assert.equal(eqNow(), 'e1200', '換回甲：他戴的還給他'); assert.equal(c1.equip, 'e1200');
     store.set('vb.account.owner', '乙'); await login(c2, '甲'); assert.equal(eqNow(), 'e0100'); c1.equip = ''; store.set('vb.account.owner', '甲'); await login(c1, '乙'); assert.equal(eqNow(), '', '帳號裡有存過就用帳號的，不拿舊的蓋掉'); }
   { const c = cloud(); c.on = false; on(device('丙', 'e1200', three)); await login(c); assert.equal(eqNow(), 'e1200'); assert.equal(store.has('vb.looks.synced'), false, '沒貼 086：照舊只存這台'); c.on = true; await login(c); assert.equal(c.equip, 'e1200', '貼好之後自動補上去'); assert.deepEqual(c.mine, three); }
+  { // 12-25 商店（087）：讀回來先記買過哪些；測試站假裝買的戴在這台、不存進帳號；真的買了才存
+    const c = cloud(), svc = c.svc, my = svc.myLooks; svc.myLooks = async () => ({ ...(await my()), own: ['band6'] }); on(device('甲', 'e0100')); await login(c); assert.equal(run('shopOpen()'), true); assert.equal(run("ownsShop('band6')"), true);
+    run("var B0 = EQUIP.band.items.slice(), S0 = EQUIP.shoe.items.slice(); for (let i = B0.length; i < 7; i++) EQUIP.band.items[i] = 'x'; for (let i = S0.length; i < 13; i++) EQUIP.shoe.items[i] = 'x'; saveTestShop(['shoe12'], 400); saveEquip({ glasses: 1, band: 6, shoe: 12 })");
+    assert.equal(run("canWear('shoe', 12)"), true); await login(c); assert.equal(c.equip, 'e010006', '買過的存、假裝買的不存'); const n = c.n; assert.equal(run('extrasDirty()'), false, '不會一直重存'); await login(c); assert.equal(c.n, n); assert.equal(eqNow(), 'e0100060000c', '這台還戴著');
+    run('EQUIP.band.items = B0; EQUIP.shoe.items = S0'); }
   { // 造型間第一次打開會自動先塞格子（js/look-draft.js firstMine，saveMine 第二個參數 false）：那份不能蓋掉別台存好的
     const ld = read('js/look-draft.js'); run("var MINE_KEY2 = 'vb.look.mine';" + ld.match(/^export function saveMine.*$/m)[0].replace('export ', '').replace('MINE_KEY', 'MINE_KEY2') + '\n' + ld.match(/^const owner = .*$/m)[0].replace('const owner', 'var owner'));
     const auto = [{ l: M, e: '', k: { t: 'orange' } }, null, null], fill = (tell) => { ctx.list = auto; run(`saveMine(list, ${tell})`); assert.ok(listNow()); };
