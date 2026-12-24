@@ -18,9 +18,9 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   console.log('PASS 伺服器裁判：雪地沒有牆、落地陷進雪裡');
 
   assert.match(read('js/room-options.js'), /\['snow', '雪地'\]/, '房間場地選單有雪地');
-  assert.match(read('js/room-settings.js'), /MAPS=\['','beach','snow'\]/, '房間設定收得進雪地');
+  assert.match(read('js/room-settings.js'), /MAPS=\['','beach','snow','paddy'\]/, '房間設定收得進雪地');
   const scene = read('src/gym/game/03-z-map-scene.js');
-  assert.match(scene, /MAP_KINDS = new Set\(\['beach', 'snow'\]\)/, '換場地認得雪地');
+  assert.match(scene, /MAP_KINDS = new Set\(\['beach', 'snow', 'paddy'\]\)/, '換場地認得雪地');
   console.log('PASS 自訂房間：可以選雪地');
 
   // 雪面高度：把需要的函式拿出來單獨跑
@@ -34,7 +34,7 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   assert(ctx.snowLandY(70, 0) > 1, '遠處有雪丘');
   console.log(`PASS 雪面：球場裡比鞋底高 ${(lo * 100).toFixed(1)}～${(hi * 100).toFixed(1)} cm`);
 
-  assert.match(scene, /SN && MAP_LITE \? `sh = smoothstep/, '手機雪地不找坑邊影子');
+  assert.match(scene, /SN && MAP_LITE \? 'smoothstep/, '手機雪地不找坑邊影子');
   assert.match(scene, /if \(snow && MAP_LITE && \+\+HF\.fr % 4\) return;/, '手機雪痕每 4 格才傳一次');
   assert.match(scene, /st = MAP_LITE \? \(sn \? 0\.75 : 0\.6\)/, '手機雪地地面格子比沙灘粗');
   assert.match(read('src/gym/game/03-z-map-snow.js'), /N = MAP_LITE \? 500 : 1600/, '手機雪花少');

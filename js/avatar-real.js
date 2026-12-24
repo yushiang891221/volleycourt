@@ -8,6 +8,7 @@ import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import { REAL_HEADS, REAL_FACES, REAL_HAIRS, REAL_EYES, REAL_BROWS, headRef, realRenderLook } from './real-look.js';
 import { VROID_MORPHS } from './vroid-morphs.js';
 import { loadGlb } from './glb-fetch.js';
+import { fastTree, lazyRotation } from './fast-tree.js';
 import { loadMocap, mocapStep, loadAct, actStep, headLook } from './avatar-mocap.js';
 import { buildTail } from './hair-tail.js';
 import { paintShoe } from './shoe-look.js';
@@ -1557,11 +1558,23 @@ function wearCut(T, parts, top) {
   const C = T.cuts[top] || T.cuts[1];
   for (const [n, g] of [['jersey', C.jersey], ['Human', C.human], ['shorts', C.shorts]]) if (parts[n]) parts[n].geometry = g;
 }
+// 12-24 使用者「手機 FPS 穩定 50～55、不會發燙」：複製人物時身體、球衣、球褲、鞋子各拿到一份一模一樣的骨架 → 每張畫面同樣的 57 根骨頭算四次、送顯示卡四次。
+//   骨頭和綁定姿勢完全相同的共用一份（有一點不同就照舊各用各的），動作、外觀一個像素都不變
+export function shareSkeletons(root) {
+  const L = [];
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh) return; const s = o.skeleton;
+    const same = L.find((k) => k === s || k.bones.length === s.bones.length && k.bones.every((b, i) => b === s.bones[i]) && k.boneInverses.every((m, i) => m === s.boneInverses[i] || m.equals(s.boneInverses[i])));
+    if (!same) L.push(s); else if (same !== s) o.bind(same, o.bindMatrix);
+  });
+  return L.length;
+}
 export function makeReal(L, prep = false) {   // prep＝遊戲裡的人物：顯示前先把材質、貼圖準備好（setRealPace 給的 prep）
   const T = TPL[L.sx]; if (!T) return null;
-  const root = cloneSkeleton(T.root), parts = {}; let skel = null;
+  const root = cloneSkeleton(T.root), parts = {}; shareSkeletons(root); let skel = null;
   root.traverse(o => { if (o.isMesh) { parts[o.name] = o; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; if (o.skeleton) skel = o.skeleton; } });
   const R = { T, root, parts, skel, B: boneMap(skel), look: L, winter: WINTER }; RC_ALL.set(root, rcN); halfShoulderLink(R.B);
+  fastTree(root); for (const b of skel.bones) lazyRotation(b);   // 12-24 省計算：位置只重算有變的骨頭；角度（rotation）有人讀才換算。加零件、換零件會自己跟上（js/fast-tree.js）
   for (const b of skel.bones) b.userData.rest = T.B[b.name].userData.rest.clone();   // 複製時 userData 走 JSON，四元數會壞掉 → 從模板重拿
   const top = L.top;
   wearCut(T, parts, L.top);
@@ -2009,6 +2022,7 @@ function driveReal0(av, dt) {
   //   → 整個攔網過程：聳肩＋兩手往上 10 cm，兩手腕固定距 BLK_GAP（掌心內緣約 18 cm，比球小）；球靠近時整組手移到球朝自己那一面（07-net.js realStepBall 預測的碰球點）
   //   只動畫面，攔網判定不變
   { const bw = R.bkW = (R.bkW || 0) + ((tk === 'block' ? 1 : 0) - (R.bkW || 0)) * Math.min(1, dt * 12);
+    if (bw <= 0.01) R.bkO = null;
     if (bw > 0.01) {
       const lift = bw * BLK_LIFT * ds * sstep(0.1, 0.6, jy);   // 手臂本來就快打直了，只抬手高不了多少 → 空中整個人再往上一點（BLK_LIFT），落地前降回來
       if (lift > 1e-4) { root.position.y += lift / gs; root.updateMatrixWorld(true); }
@@ -2017,14 +2031,16 @@ function driveReal0(av, dt) {
         rotWorld(cl, fw, 0.22 * bw); cl.updateMatrixWorld(true); if (wpos(B['upperarm_' + sd]).y < y0) { cl.quaternion.copy(q0); rotWorld(cl, fw, -0.22 * bw); cl.updateMatrixWorld(true); }
       }
       const SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r), side = SL.clone().sub(SR).setY(0).normalize();
-      const C = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).add(V(0, BLK_HAND * ds, 0)), sw = tk === 'block' && av._stepB ? Math.min(1, av._stepW || 0) : 0;
+      const C = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).add(V(0, BLK_HAND * ds, 0)), sw = tk === 'block' && av._stepB ? Math.min(1, av._stepW || 0) : 0, bo = R.bkO || (R.bkO = [0, 0]); let ox = 0, oy = 0;
       if (sw > 0.01) {
         const mid = SL.clone().add(SR).multiplyScalar(0.5), toMe = mid.clone().sub(av._stepB).setY(0); if (toMe.lengthSq() < 1e-6) toMe.copy(side).cross(V(0, 1, 0)); toMe.normalize();
         // 12-11 使用者「攔網動作感覺會刻意去找那顆球」：以前整組手（還有身體）跟著球跑 → 手先擺好封網，球快到才順著球的方向挪一點（左右最多 15 cm、上下 8 cm），不往球伸過去
         const D = av._stepB.clone().addScaledVector(toMe, (0.105 + 0.05) * ds).add(V(0, -0.06 * ds, 0)).sub(C), lat = D.dot(side), dy = D.y;
         const k = sw * sw * (3 - 2 * sw);
-        C.addScaledVector(side, Math.max(-0.15, Math.min(0.15, lat)) * ds * k); C.y += Math.max(-0.08, Math.min(0.08, dy)) * ds * k;
+        ox = Math.max(-0.15, Math.min(0.15, lat)) * k; oy = Math.max(-0.08, Math.min(0.08, dy)) * k;
       }
+      // 12-24 使用者「手會一直抖」：預測的碰球點一格一格跳、球一過去就沒有 → 手跟著一格跳 15 公分。改成順順地移過去、順順地回來
+      { const f = 1 - Math.exp(-dt * 16); bo[0] += (ox - bo[0]) * f; bo[1] += (oy - bo[1]) * f; C.addScaledVector(side, bo[0] * ds); C.y += bo[1] * ds; }
       for (const sd of ['r', 'l']) {
         const sx = sd === 'l' ? 1 : -1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = sx > 0 ? SL : SR;
         const tgt = C.clone().addScaledVector(side, sx * BLK_GAP / 2 * ds), pole = S.clone().addScaledVector(side, sx * 0.4).add(V(0, -0.3, 0));
@@ -2431,7 +2447,7 @@ export function attachReal(av, look, kitArg, ds = 1, prep = false, hidden = fals
   if (!realReady()) return null;
   const t0 = performance.now(), R = makeReal(realLookOf(look, kitArg), prep); globalThis.vbPerfJob?.('人物', performance.now() - t0); if (!R) return null;   /* 12-15 開局卡頓紀錄 */
   if (!hidden) hideToy(av);
-  R.ds = ds; av.real = R; R.av = av; av.g.add(R.root);
+  R.ds = ds; av.real = R; R.av = av; av.g.add(R.root); fastTree(av.g);
   return R;
 }
 // 大廳、建角色畫面的人比例：縮成跟原本公仔差不多高（約 1.35 公尺），原本的鏡頭、名牌位置都不用改

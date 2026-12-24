@@ -25,12 +25,13 @@ const LIST = [
   // 第一人稱看不穿身體 verify-fp-clip 不放這裡（使用者 12-17「這部分的檢查讓你直接檢查」：GitHub 沒顯示卡，畫 3D 要 4 分多、整輪從 3 分變 7 分）
   //   → 角色線改到 11-z-fp-body.js、avatar-real.js、動作（act.json）、球衣／配件時，自己在本機跑 node tests/verify-fp-clip.cjs（約 1.5 分鐘）
   // 12-24 第一人稱扣完球落地，畫面不再一格往上彈 12 度（不開瀏覽器）
-  'verify-fp-land-ease',
+  'verify-fp-land-ease', 'verify-fp-soft-cam' /* 撲球、接球鏡頭慢慢起步慢慢停 */,
   // 介面：無畫面 Chrome 開新手教學面板、按鍵說明、窄畫面，量位置和大小（約 3 秒；12-17 改成 Linux 也找得到瀏覽器）
   'verify-controls-ui',
   'verify-lobby-bg-play',   // 12-24 背景影片一邊下載一邊播、只下載一次
   'verify-lobby-bg',   // 12-24 大廳背景影片：檔案都在、播不了會往下退
   'verify-arena-newyear',   // 12-24 體育館過年換裝：照台灣日期換上、收掉，得分才灑紙花
+  'verify-paddy-map',   // 12-24 水田：腳陷水裡、球不彈、正式站先看不到
   // 12-23 排球小教室：教的站位、輪轉、小測驗跟比賽同一套（不開瀏覽器）。真的走完一課：本機跑 node tests/verify-classroom-3d.cjs
   'verify-classroom', 'verify-practice-entry' /* 12-24 練習模式每種入口都打得開 */,
   // 比賽、AI、規則
@@ -38,7 +39,7 @@ const LIST = [
   'verify-ai-mind',   // 12-24 2 對 2 電腦自己決定、不呆站
   'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
-  'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-float', 'verify-serve-again', 'verify-serve-view', 'verify-free-drills', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
+  'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-float', 'verify-serve-again', 'verify-serve-view', 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
   'verify-spike-tip',   // 12-24 扣球說太早太晚
   'verify-sim-touch', 'verify-sleeves', 'verify-solo-1v1', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
   // 12-17 修好加回來的（程式改了、檢查沒跟著改）
@@ -57,7 +58,7 @@ const LIST = [
   'verify-guest-queue',   // 12-24 訪客專用配對：跟積分賽分開、15 秒沒人改跟電腦打
   'verify-web002-state', 'verify-web002b', 'verify-web004', 'verify-web005e', 'verify-web014', 'verify-web016', 'verify-web028b', 'verify-chat-week',
   // 資料庫（PGlite 測試資料庫，要先 cd server && npm ci）
-  'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-heartbeat-3min', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-nickname-emoji-db', 'verify-nickname-rule-db',
+  'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-heartbeat-3min', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-daily-missions-db', 'verify-daily-claim', 'verify-nickname-emoji-db', 'verify-nickname-rule-db',
   'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db', 'verify-cups-flex-db', 'verify-cups-flow-db',
   'verify-emote-wheel',   // 12-24 炫技輪盤 8 格兩頁
   'verify-crash-mark', 'verify-loading-gl',   // 12-23 手機當掉：疑似閃退只在真的閃退時記、載入畫面畫完就還 3D
@@ -65,6 +66,8 @@ const LIST = [
   'verify-trial-steps',   // 12-23 訪客試玩走到哪一步（supabase/076、/api/trial、js/trial-steps.js）
   'verify-log-country',   // 12-23 比賽順暢度記兩碼國家、各國延遲查詢
   'verify-phone-dead-60',   // 12-23 手機死球、等發球、拋球、重播 60 張；載東西頓一下不會降畫質
+  // 12-24 電腦手機省計算（使用者「FPS 穩定 50～55、畫面不變差」）：名牌、骨架共用、人物位置只重算有動的（人物加零件也要對）、最後一段合成一趟、沙地坑影先算好
+  'verify-label-layer', 'verify-share-skeleton', 'verify-fast-tree', 'verify-post-final', 'verify-sand-shade',
   'verify-touch-late',   // 12-22 手機按鍵晚到多記：哪顆鍵、貼邊、遊戲閒忙、另一指、主畫面
   'verify-i18n',   // 12-23 日文、英文介面：對照表格式、中文玩家不受影響、名字聊天不翻；沒翻的只列數量不擋
   'verify-face-mark',   // 12-23 臉上小特徵：外觀代碼來回、舊代碼不變、每一種都有圖

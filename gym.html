@@ -2003,13 +2003,11 @@ const LOBBY_MODE = new URLSearchParams(location.search).get('lobby') === '1';   
 const GAME_ONLY = true; // Fixed venue; editor code remains isolated from gameplay.
 const CREATOR_SHOT = new URLSearchParams(location.search).get('shot') === 'creator';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { CSS2DRenderer, CSS2DObject } from './js/label-layer.js';   // 12-24 名牌不再每張翻整個場景
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { FinalPass } from './js/post-final.js';   // 12-24 廣角、變暗、色調、邊緣平滑合成一段
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -2339,7 +2337,7 @@ const host = $('canvas-host');
    後製每張要多寫一張半精度暫存畫面＋轉色＋SMAA 三次，共約 4 次全畫面；手機顯示卡的多重取樣反鋸齒（antialias）幾乎不花力氣，邊一樣平順、不會糊 */
 const PHONE_DIRECT = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
 const renderer = new THREE.WebGLRenderer({ antialias: PHONE_DIRECT });
-if (matchMedia('(pointer: coarse)').matches) {   // 12-17 手機光影減少第 1 項（說明在下面 PHONE_LIGHT）
+{   // 12-17 手機光影減少第 1 項（說明在下面 PHONE_LIGHT）；12-24 電腦也用
   const a = 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );', c = THREE.ShaderChunk.lights_fragment_maps;
   if (c.includes(a)) THREE.ShaderChunk.lights_fragment_maps = c.replace(a, 'radiance += material.roughness > 0.6 ? iblIrradiance * RECIPROCAL_PI : getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );');
 }
@@ -2485,22 +2483,13 @@ gtao.blendIntensity = 0.9;
   const ov = gtao.overrideVisibility.bind(gtao);
   gtao.overrideVisibility = function () { ov(); this.scene.traverse((o) => { if (o.isMesh && o.material && o.material.transparent && !o.material.depthWrite) o.visible = false; }); };
 }
-const smaa = new SMAAPass(1, 1);
 composer.addPass(new RenderPass(scene, camera));
 composer.addPass(gtao);
 /* 2026-12-07 使用者：泛光（亮處暈開）整個拿掉——手機每張畫面多畫約 10 次、看不太出差別，畫面也比較清楚 */
 // 第一人稱廣角鏡頭（像運動攝影機）：先用更大的視角畫，再把畫面往中間收——中間的大小跟原本一樣、邊緣看得更多又不會被拉長
 //   四個角維持在原位（不會出現黑邊）；LENS.k＝收的程度，0＝關（每一格在 14-loop 依視角算）
 const LENS = { k: 0, base: 95 };   // base＝中間要看起來像幾度的一般鏡頭
-const lensPass = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, k: { value: 0 }, aspect: { value: 1 } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform sampler2D tDiffuse; uniform float k; uniform float aspect; varying vec2 vUv; ' +
-    'void main(){ vec2 p = vUv * 2.0 - 1.0; float r2 = (p.x * p.x * aspect * aspect + p.y * p.y) / (aspect * aspect + 1.0); ' +
-    '  vec2 s = p * (1.0 + k * r2) / (1.0 + k); gl_FragColor = texture2D(tDiffuse, s * 0.5 + 0.5); }',
-});
-lensPass.enabled = false;
-composer.addPass(lensPass);
+const lensPass = { enabled: false, k: 0, aspect: 1 };   // 12-24 併進最後一段一起算（js/post-final.js），這裡只記開沒開
 // 一般鏡頭算出來的螢幕座標（-1～1）→ 廣角鏡頭畫出來的位置（名牌、球的提示圈、蓄力條用）
 function lensNdc(v) {
   const k = LENS.k; if (k <= 0) return v;
@@ -2512,13 +2501,10 @@ function lensUpdate() {
   const fp = walk.on && !CLS.on && !window.__rkOn && (RP.on ? RP.view === 'cam' : !(typeof tpActive === 'function' && tpActive())) && VBSettings.values.lens !== false && !PHONE_DIRECT;   /* 12-17 手機不走後製：不做廣角收邊（不然第一人稱、第三人稱切換時材質要整批重新準備，會頓） */
   const base = LENS.base + (fp && typeof FP_NW !== 'undefined' ? FP_NW.v : 0);   /* 12-17 網前、攔網：中間也跟著放寬（11-z-fp-body.js fpNetWide） */
   const half = (camera.fov * Math.PI) / 360, k = fp && camera.fov > base ? Math.tan(half) / Math.tan((base * Math.PI) / 360) - 1 : 0;
-  LENS.k = k; lensPass.enabled = k > 0.005; lensPass.uniforms.k.value = k; lensPass.uniforms.aspect.value = camera.aspect;
+  LENS.k = k; lensPass.enabled = k > 0.005; lensPass.k = k; lensPass.aspect = camera.aspect;
 }
-// 很飽和的顏色（例如排球的黃色）經過 AgX 會有一點負值，轉成螢幕顏色時負數開次方＝無效數字（NaN），SMAA 再把它擴散成球邊的綠色鋸齒：
-//   在 AgX 之後、轉成螢幕顏色之前把負值改成 0（大廳、監視器小視窗不經過這裡，同樣的保護在 js/ball-look.js）
-const outputPass = new OutputPass();
-{ const fs0 = outputPass.material.fragmentShader; outputPass.material.fragmentShader = fs0.replace('#ifdef SRGB_TRANSFER', 'gl_FragColor.rgb = max( gl_FragColor.rgb, vec3( 0.0 ) );\n\t\t\t#ifdef SRGB_TRANSFER'); if (outputPass.material.fragmentShader === fs0) console.warn('[畫面] OutputPass 的負值保護沒有套上（three.js 改版了？）'); }
-composer.addPass(outputPass);
+// 最後一段：廣角、關燈變暗、色調、邊緣平滑（12-24 合成一個，電腦內建顯示晶片省一半以上，js/post-final.js）
+const smaa = new FinalPass(() => ({ k: lensPass.enabled ? lensPass.k : 0, aspect: lensPass.aspect, dim: funDimPass.enabled ? funDimPass.uniforms.k.value : 1 }));
 composer.addPass(smaa);
 // 畫面程式（shader）編譯好就留著：three.js 在最後一個用到它的材質丟掉時會一起刪掉，擊球光帶、粒子、重播的球每次出現都要重新編譯，打球中會頓 40～50 毫秒（2026-11-30）
 //   種類固定、數量不多，多記一次使用次數就不會被刪
@@ -2569,7 +2555,7 @@ function renderScene() {
   if (renderer.getContext().isContextLost()) return;   /* 12-10 被收回時不畫（重播錄影、拍照也走這裡） */
   const rp = RP.on, hv = hands.visible, held = walk.hold && walk.hold.parent === camera ? walk.hold : null, bv = held && held.visible;
   const lb = rp ? liveHandBalls() : null; if (rp) { hands.visible = false; if (held) held.visible = false; for (const m of lb) m.visible = false; }
-  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); try { olCull(camera, renderer.domElement.height); if (PHONE_VIEW) realCull(camera, renderer.domElement.height, !rp && walk.on && !(typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE));   /* 第三個：可以換簡化人物（比賽、練習中；重播、大廳不換） */ } catch (e) { /* 描邊、畫面外的人省略出錯不能影響畫面 */ } if (!rp && typeof smashCam === 'function') smashCam(true); if (!rp && typeof bonkCam === 'function') bonkCam(true); vbDraw(); pinPrograms(); finishPrograms(); } finally { if (typeof VIEW_SNAP !== 'undefined') { VIEW_SNAP.inv.copy(camera.matrixWorldInverse); VIEW_SNAP.pm.copy(camera.projectionMatrix); VIEW_SNAP.pos.copy(camera.position); VIEW_SNAP.fov = camera.fov; VIEW_SNAP.f = frameNo; }   /* 這一格畫面是用哪個鏡頭畫的（下面會把前傾、跟頭、重扣震動還原）：畫面上的時機圈照這個算 */ realUncull(); if (typeof bonkCam === 'function') bonkCam(false); if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
+  try { if (!rp && typeof hsSwap === 'function') hsSwap(true); realSync(); try { olCull(camera, renderer.domElement.height); /* 12-24 電腦也省；哪天又打開影子就不省（畫面外的人影子可能在畫面裡） */ if (!renderer.shadowMap.enabled) realCull(camera, renderer.domElement.height, PHONE_VIEW && !rp && walk.on && !(typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE));   /* 第三個：可以換簡化人物（比賽、練習中；重播、大廳不換） */ } catch (e) { /* 描邊、畫面外的人省略出錯不能影響畫面 */ } if (!rp && typeof smashCam === 'function') smashCam(true); if (!rp && typeof bonkCam === 'function') bonkCam(true); vbDraw(); pinPrograms(); finishPrograms(); } finally { if (typeof VIEW_SNAP !== 'undefined') { VIEW_SNAP.inv.copy(camera.matrixWorldInverse); VIEW_SNAP.pm.copy(camera.projectionMatrix); VIEW_SNAP.pos.copy(camera.position); VIEW_SNAP.fov = camera.fov; VIEW_SNAP.f = frameNo; }   /* 這一格畫面是用哪個鏡頭畫的（下面會把前傾、跟頭、重扣震動還原）：畫面上的時機圈照這個算 */ realUncull(); if (typeof bonkCam === 'function') bonkCam(false); if (typeof smashCam === 'function') smashCam(false); if (typeof hsSwap === 'function') hsSwap(false); if (rp) { hands.visible = hv; if (held) held.visible = bv; for (const m of lb) m.visible = true; } if (walk.blApp) { camera.position.sub(walk.blApp); walk.blApp = null; camera.updateMatrixWorld(true); } }   /* 第一人稱接球／舉球前傾只畫這一格（05-walk.js） */
 }
 // 2026-12-05 使用者：畫面糊糊的 → 手機省電也用 1.25 倍（以前 1 倍，手機 3 倍螢幕只畫三分之一）；比賽中照畫質，不再強制 1 倍（卡的時候 watchPerf 才降）
 var PHONE_VIEW = matchMedia('(pointer: coarse)').matches;
@@ -2584,9 +2570,17 @@ if (PHONE_VIEW || !SHADOWS_ON) { sun.castShadow = false; renderer.shadowMap.enab
       → 直接用已經查好的環境漫射光（少一次查圖＋一堆計算）；光滑的（球、亮面地板、看台、標竿）照舊。本機比對：沙灘最多差 3／255、體育館 1、練球室 7（看不出來）
    2. 補光（另一側的淡淡藍白光，沙灘 0.3、體育館 0.45、練球室 0.15）每個像素都要算一次光的公式 → 拿掉，天空光加亮同樣的量（天空光幾乎不花力氣）。
       本機比對三張地圖：有變的像素最多差 11／255，差超過 6 的：沙灘 0.07～0.16%、練球室 0.11%、體育館 0.54% */
-const PHONE_LIGHT = PHONE_VIEW;
+/* 12-24 使用者「電腦跟手機都要做到」：電腦慢的幾乎都是內建顯示晶片 → 電腦也用這兩項（差別小到看不出來，12-22 使用者說過光影可以為了效能拿掉） */
+const PHONE_LIGHT = true;
 if (PHONE_LIGHT) fill.visible = false;   // 第 1 項在檔案最上面（要在任何材質編譯之前）
 const prFor = (q) => Math.min(window.devicePixelRatio || 1, BIG_TOUCH ? 1 : PHONE_VIEW ? (q === 'high' ? 2 : 1.6) : q === 'high' ? 1.5 : 1);   // 12-14 使用者：手機遠鏡頭看起來好糊 → 高 2 倍、省電 1.6 倍（以前 1.5／1.25）
+/* 12-24 使用者「手機 FPS 穩定 50～55、不會發燙」：three.js 照材質編號排畫的順序，十二個人的皮膚、球衣、球褲、鞋子輪流換畫法，每換一次光線、鏡頭都要重送 →
+   把人物排在最前面、同一種畫法的排在一起畫（電腦、手機都是）：被人擋住的地板、背景就不用算顏色（電腦內建顯示晶片每張再省約 1 毫秒）。不透明的東西誰先畫結果都一樣，
+   三張地圖逐點比過 0 差別（場地維持原本的順序，地上的線、色塊疊法不變） */
+{
+  const props = renderer.properties, who = (r) => (r.object.isSkinnedMesh || r.material.isMeshToonMaterial ? 1 : 0), prog = (r) => props.get(r.material).currentProgram?.id ?? 0;
+  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || who(b) - who(a) || (who(a) ? prog(a) - prog(b) : 0) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
+}
 let gameLowRes = GL_LOW;   // 12-16：被收回過的分頁整頁都用 1 倍
 function applyQuality(save) {
   /* 12-17 使用者「有人在比賽中改畫質直接當掉」：以前比賽中改畫質也照比賽外的做法 → 手機解析度一下跳到最高（降過畫質的從 1 倍跳 2 倍＝4 倍像素），
@@ -4392,9 +4386,10 @@ function computeChecks() {
 const ARENA_NY_DAYS = [['2027-01-28', '2027-02-21']];   // 頭尾都算：初一 2/6 前九天～元宵 2/20 隔天
 const ARENA_NY_C = { red: '#B3161B', deep: '#7E0C12', gold: '#FFCB57', cream: '#FFF1CF' };
 function arenaNyDay(ms) { const d = new Date(ms + 8 * 3600e3).toISOString().slice(0, 10); return ARENA_NY_DAYS.some(([a, b]) => d >= a && d <= b); }
+const ARENA_NY_LIVE = false;   // 12-24 使用者看過測試站「這個先不能上正式 因為還沒過年」：1 月下旬問過他，他說可以才改成 true（那時照上面的日期自動換上、收掉）
 const ARENA_NY_ON = (() => {
   const pv = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$/.test(location.hostname), lo = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), q = pv || lo ? new URLSearchParams(location.search).get('ny') : null;
-  return q === '1' || (q !== '0' && (pv || arenaNyDay(Date.now())));
+  return q === '1' || (q !== '0' && (pv || (ARENA_NY_LIVE && arenaNyDay(Date.now()))));
 })();
 // 看板（big＝場邊擋板、不是 big＝二樓燈帶）：尺寸跟平常的一樣，直接換圖
 function arenaNyLed(h, big) {
@@ -4607,6 +4602,11 @@ function arenaFloor() {
   const mat = new THREE.MeshStandardMaterial({ map: arenaMatTex(), vertexColors: true, roughness: 0.5, envMapIntensity: 0.12, normalMap: phTex('smooth_concrete_floor', 'nor', ARENA_MAT / 2, ARENA_MAT / 2), normalScale: new THREE.Vector2(0.25, 0.25), transparent: !MAP_LITE });
   const m = new THREE.Mesh(geo, mat), g = new THREE.Group(); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; m.receiveShadow = true; m.raycast = () => {}; g.add(m);
   if (MAP_LITE) return g;
+  {   // 12-24 電腦省顯示晶片：地板只有遠處、靠牆那圈要半透明（透出底下的燈帶倒影），球場和周圍 1 公尺本來就完全不透明 → 分成兩塊，中間那塊照不透明的畫（算出來的顏色一樣，不用再跟底下混一次）
+    const I = geo.index.array, solid = [], rest = []; for (let i = 0; i < I.length; i += 3) (Math.min(C[I[i] * 3], C[I[i + 1] * 3], C[I[i + 2] * 3]) >= 0.98 ? solid : rest).push(I[i], I[i + 1], I[i + 2]);
+    const g2 = new THREE.BufferGeometry(); for (const k in geo.attributes) g2.setAttribute(k, geo.attributes[k]); g2.setIndex(solid); geo.setIndex(rest);
+    const mid = new THREE.Mesh(g2, mat.clone()); mid.material.transparent = false; mid.rotation.copy(m.rotation); mid.position.copy(m.position); mid.receiveShadow = true; mid.raycast = () => {}; g.add(mid);
+  }
   mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  diffuseColor.a = 1.0 - (1.0 - smoothstep(0.55, 0.98, vColor.r)) * (0.02 + 0.38 * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0));'); };
   mat.customProgramCacheKey = () => 'arenaMat'; m.renderOrder = -10;   // 透明物件裡最先畫，腳下的圈圈、影子才不會被蓋掉
   const L = arenaBuf(), path = arenaPath(), hi = new THREE.Color('#FFFFFF');
@@ -4843,6 +4843,243 @@ function fanPerson(list, m, o) {
     if (W) add(ball(...H, 0.05, 0.055, 0.05, o.crowd ? 4 : seg + 2, o.crowd ? 3 : seg), o.santa ? '#1C1614' : pick(['#C21F2B', '#1E7A46', '#3A2A22', '#F4F1EC']));   // 手套
   }
 }
+// ---------------------------------------------------------------- 水田（2026-12-24 使用者：「像可能都有那種水田…大家在泥巴裡面去打排球」「旁邊可以做像二林水田盃的場景」
+//   「不會穿鞋子在這裡打，腳本來就會陷在水裡面，然後跑起來會有泥水潑起來」「不要水田那個旗子」）
+// 跟沙灘同一套（03-z-map-scene.js）：球館資料照舊，只藏起來換景；沒有牆、沒有屋頂；球落地停在泥水裡不彈（BALL_OPEN.sand＋wet）
+// 腳陷在水裡：人、球、網子的高度都不動（碰球、跳的高度跟別的場地一樣），是把水面畫高 11 公分蓋過腳踝。
+//   水面最後才畫、不寫深度：蓋得住腳，但地上的圈圈、噴漆、影子（離地 1～3 公分）照樣看得到，不用一個一個抬高
+// 配置：兩邊是田埂（世界 +x 端線後、+z 邊線外）站觀眾，另外兩邊是稻子；東西照球場局部座標寫，整組轉 180 度
+// 手機（MAP_LITE）：天空小一半、觀眾六成、稻子稀一點、水上沒有一圈圈的波、水滴少
+const PADDY_ON = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 還沒開放：只有測試站、本機的網址 ?map=paddy 有用；開放時跟 js/room-settings.js 的 PADDY_ON 一起改
+const PADDY_WY = 0.11, PADDY_OX = 17.2, PADDY_OZ = 12.2, PADDY_BANK = 0.19;   // 水面高度、泥水半長半寬、田埂高度
+const PADDY_SUN = new THREE.Vector3(0.455, 0.682, 0.573);   // 跟天空那張圖的太陽同一個方向
+const PADDY = { u: null, sp: null, rf: null, steps: [], t: 0 };
+const paddyImg = (n, set) => { const t = texLoader.load(`assets/img/paddy/${n}${MAP_LITE && n !== 'rice' ? '-s' : ''}.webp`, (x) => { set?.(x); window.wakeRender?.(800); }); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const PADDY_VS = 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }';
+const PADDY_END = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
+
+// 泥的深淺、水面的斜度：先算好存成一張會重複的圖（手機每個點只要查幾次圖，不用現算雜訊）
+function paddyNoiseTex() {
+  const N = 256, norm = (h) => { let a = 9, b = -9; for (const v of h) { a = Math.min(a, v); b = Math.max(b, v); } return h.map((v) => (v - a) / (b - a)); };
+  const A = norm(mapTileNoise(N, [[4, 0.5], [8, 0.27], [16, 0.14], [32, 0.09]], 21)), B = norm(mapTileNoise(N, [[16, 0.45], [32, 0.3], [64, 0.25]], 22)), H = norm(mapTileNoise(N, [[6, 0.6], [12, 0.3], [24, 0.1]], 23)), d = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, dx = H[y * N + (x + 1) % N] - H[i], dy = H[((y + 1) % N) * N + x] - H[i]; d[i * 4] = A[i] * 255; d[i * 4 + 1] = B[i] * 255; d[i * 4 + 2] = clamp(128 + dx * 2600, 0, 255); d[i * 4 + 3] = clamp(128 + dy * 2600, 0, 255); }
+  const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+// 泥水：越平著看越像鏡子（倒映天空、稻子、田埂上的人），低頭看是黃褐色的泥
+function paddyWater(nz) {
+  const NF = MAP_LITE ? 0 : 14, U = PADDY.u = { sky: { value: paddyImg('reflect') }, nz: { value: nz }, uO: { value: new THREE.Vector2(PADDY_OX, PADDY_OZ) }, uT: { value: 0 }, ...(NF ? { uF: { value: Array.from({ length: NF }, () => new THREE.Vector4()) } } : {}) };
+  U.sky.value.wrapS = THREE.RepeatWrapping;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(PADDY_OX * 2 + 2, PADDY_OZ * 2 + 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, depthWrite: false, vertexShader: PADDY_VS, fragmentShader: `
+    uniform sampler2D sky, nz; uniform vec2 uO; uniform float uT; ${NF ? `uniform vec4 uF[${NF}];` : ''} varying vec3 w;
+    vec3 sk(vec3 d){ return texture2D(sky, vec2(atan(d.z, d.x) * 0.15915494 + 0.5, asin(clamp(d.y, -1.0, 1.0)) * 0.31830989 + 0.5), 1.0).rgb; }
+    void main(){
+      vec3 V = normalize(w - cameraPosition); vec2 p = w.xz;
+      vec4 a = texture2D(nz, p * 0.09), b = texture2D(nz, p * 0.31 + 0.37), c = texture2D(nz, p * 0.17 + uT * vec2(0.005, 0.0035)), e = texture2D(nz, p * 0.83 - uT * vec2(0.011, 0.008));
+      float mudN = a.r, mudF = b.g, hump = smoothstep(0.68, 0.86, texture2D(nz, p * 0.13 + 0.61).r), murk = 0.0;
+      vec2 s = (c.ba - 0.5) * 0.045 + (e.ba - 0.5) * 0.022;
+      ${NF ? `for (int i = 0; i < ${NF}; i++) { if (uF[i].w <= 0.0) continue; vec2 d = p - uF[i].xy; float l = length(d), env = exp(-l * l / (uF[i].z * uF[i].z)) * uF[i].w; s += d / max(l, 0.02) * sin(l * 24.0 - uT * 9.0) * env * 0.13; murk = max(murk, env); }` : ''}
+      vec3 N = normalize(vec3(s.x, 1.0, s.y)), R = reflect(V, N); R.y = abs(R.y) + 0.004;
+      vec3 rc = sk(normalize(R));
+      vec2 sg = sign(R.xz), t2 = (uO - p * sg) / (abs(R.xz) + 1e-5); float t = min(t2.x, t2.y), hh = R.y * t; vec2 hit = p + R.xz * t;
+      float bank = t2.x < t2.y ? step(0.0, R.x) : step(0.0, R.z), al = t2.x < t2.y ? hit.y : hit.x, bn = texture2D(nz, hit * 0.21).g;
+      float who = texture2D(nz, vec2(al * 0.11, 0.3)).g, top = mix(0.6 + 0.2 * bn, mix(0.22, 1.72, smoothstep(0.5, 0.56, who)), bank);
+      vec3 rice = mix(vec3(0.035, 0.085, 0.012), vec3(0.15, 0.29, 0.035), clamp(hh / 0.75, 0.0, 1.0)) * (0.7 + 0.6 * bn), men = mix(vec3(0.2, 0.17, 0.1), mix(vec3(0.05, 0.055, 0.07), vec3(0.2, 0.16, 0.13), texture2D(nz, vec2(al * 0.4, hh * 0.3)).r), smoothstep(0.18, 0.3, hh));
+      rc = mix(rc, mix(rice, men, bank), 1.0 - smoothstep(top - 0.1, top + 0.05, hh));
+      float c0 = clamp(dot(-V, N), 0.0, 1.0), F = mix(0.13, 0.84, pow(1.0 - c0, 2.1)) * (1.0 - murk * 0.45) * (1.0 - hump * 0.6);
+      rc = mix(vec3(dot(rc, vec3(0.3, 0.59, 0.11))), rc, 0.62) * vec3(0.98, 0.92, 0.82);
+      vec3 mud = mix(vec3(0.185, 0.143, 0.092), vec3(0.32, 0.262, 0.185), mudN) * (0.72 + 0.56 * mudF); mud = mix(mud, vec3(0.2, 0.165, 0.115) * (0.6 + 0.8 * mudF), hump * 0.8) * (1.0 - murk * 0.28);
+      gl_FragColor = vec4(mix(mud, rc, F), 1.0);${PADDY_END}` }));
+  m.position.y = PADDY_WY; m.renderOrder = 5; m.raycast = () => {}; return m;
+}
+// 外面的田：一塊一塊、中間有田埂，遠的淡掉
+function paddyLand(nz) {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(400, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { nz: { value: nz } }, depthWrite: false, vertexShader: PADDY_VS, fragmentShader: `
+    uniform sampler2D nz; varying vec3 w; float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    void main(){ vec2 p = w.xz, cell = vec2(46.0, 31.0), q = p + cell * 0.5, id = floor(q / cell), f = (fract(q / cell) - 0.5) * cell, e = cell * 0.5 - abs(f); float d = length(p), rd = min(e.x, e.y);
+      vec3 a = mix(vec3(0.085, 0.19, 0.022), vec3(0.17, 0.27, 0.035), h2(id + 3.0)); a *= mix(0.55 + 0.6 * texture2D(nz, p * 0.3).g + 0.2 * (0.5 + 0.5 * sin(p.x * 20.0)), 0.95, smoothstep(15.0, 60.0, d)); a *= 0.82 + 0.36 * texture2D(nz, p * 0.02).r;
+      a = mix(mix(vec3(0.17, 0.17, 0.06), vec3(0.24, 0.19, 0.1), texture2D(nz, p * 0.12).g), a, smoothstep(0.35, 0.7, rd)); a = mix(a, vec3(0.17, 0.27, 0.105), smoothstep(40.0, 260.0, d) * 0.95); gl_FragColor = vec4(a, 1.0);${PADDY_END}` }));
+  m.position.y = -0.06; m.renderOrder = -21; m.raycast = () => {}; return m;
+}
+// 遠處一圈：矮樹、檳榔樹、農舍、電線桿（一條長圖）
+function paddyRing() {
+  const n = 96, R = 120, tH = R * 2 * Math.PI * 256 / 8192, P = [], U = [], I = [];
+  for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * Math.PI * 2; for (const [y, v] of [[-tH * 14 / 256, 0], [tH * 242 / 256, 1]]) { P.push(Math.cos(a) * R, y, Math.sin(a) * R); U.push(i / n, v); } if (i) { const k = i * 2; I.push(k - 2, k - 1, k, k, k - 1, k + 1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
+  const t = paddyImg('ring'); t.anisotropy = 8; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.4, side: THREE.DoubleSide, fog: false })); m.raycast = () => {}; return m;
+}
+// 稻子：一排一排的卡片；田埂和隔壁那塊比賽田不長（PADDY_BARE：球場局部座標 x0, x1, z0, z1）
+const PADDY_BARE = [[-22.6, -16.9, -19, 19], [-19, 19, -14.9, -12], [-41, -25.5, -8.5, 7]];
+function paddyRice() {
+  const P = [], U = [], C = [], I = [], r = rnd32(9), OX = PADDY_OX, OZ = PADDY_OZ, far = MAP_LITE ? 20 : 30; let d = 0.02, n = 0;
+  const card = (ax, az, bx, bz, h) => {
+    const mx = -(ax + bx) / 2, mz = -(az + bz) / 2; if (PADDY_BARE.some((q) => mx > q[0] && mx < q[1] && mz > q[2] && mz < q[3])) return;
+    const k = P.length / 3, u = r(), len = Math.hypot(bx - ax, bz - az) / 2.4, s = 0.82 + r() * 0.3, jx = (r() - 0.5) * 0.1, jz = (r() - 0.5) * 0.1;
+    P.push(ax + jx, -0.05, az + jz, bx + jx, -0.05, bz + jz, bx + jx + 0.05, h, bz + jz + 0.05, ax + jx + 0.05, h, az + jz + 0.05); U.push(u, 0, u + len, 0, u + len, 1, u, 1); for (let i = 0; i < 4; i++) C.push(s, s, s); I.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  };
+  while (d < far) {
+    const X = OX + d, Z = OZ + d, nx = Math.ceil(2 * X / 2.2), nz = Math.ceil(2 * Z / 2.2);
+    for (const s of [-1, 1]) { for (let i = 0; i < nx; i++) card(-X + 2 * X * i / nx, s * Z, -X + 2 * X * (i + 1) / nx, s * Z, 0.68 + r() * 0.14); for (let i = 0; i < nz; i++) card(s * X, -Z + 2 * Z * i / nz, s * X, -Z + 2 * Z * (i + 1) / nz, 0.68 + r() * 0.14); }
+    n++; d += MAP_LITE ? 0.3 + n * 0.08 : 0.2 + n * 0.035;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+  const t = paddyImg('rice'); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, vertexColors: true, alphaTest: 0.35, side: THREE.DoubleSide, fog: false })); m.raycast = () => {}; return m;
+}
+// 站著的觀眾：六種姿勢，同一種一次畫完；膚色、衣服每個人不一樣（做法同 fanCrowd）。spots：{ x, y, z, ry, top, low, v }
+function paddyCrowd(spots) {
+  const POSE = [[0, 0, 1], [1, 0, 0], [0, 2, 0], [1, 4, 1], [0, 5, 1], [1, 3, 0]], r = rnd32(171), pick = (a) => a[Math.floor(r() * a.length)], mat = fanCrowdMat(), out = [];   // 女、手勢、長褲
+  const TOP = ['#1E2126', '#2B3550', '#E8E3D8', '#2F6FB5', '#C94F33', '#5E6B4A', '#8A8F98', '#D9A441', '#B45A78', '#22383A'], LOW = ['#22262E', '#33415E', '#5A5348', '#1A1C20'];
+  const by = POSE.map(() => []); for (const p of spots) by[p.v ?? pick([0, 0, 1, 1, 1, 2, 3, 4, 5, 5])].push(p);
+  by.forEach((list, v) => {
+    if (!list.length) return; const [fem, arm, pants] = POSE[v], parts = [], n = list.length, im0 = new THREE.Color();
+    fanPerson(parts, new THREE.Matrix4(), { r: rnd32(180 + v * 7), s: 1, seg: MAP_LITE ? 3 : 5, pants: !!pants, fem: !!fem, arm, skin: '#FE0001', hair: '#FE0002', top: '#FE0003', low: '#FE0004', hat: '#FE0005', parts: FAN_PARTS });
+    const geo = mergeGeometries(parts, false), im = new THREE.InstancedMesh(geo, mat, n), cols = [0, 1, 2, 3, 4].map(() => new Float32Array(n * 3));
+    list.forEach((p, i) => { im.setMatrixAt(i, mapM4(p.x, p.y, p.z, p.ry, 0, 0, 0.93 + r() * 0.12)); [pick(FAN_SKIN), pick(FAN_HAIR), p.top || pick(TOP), p.low || pick(LOW), pick(TOP)].forEach((h, k) => { im0.set(h); cols[k].set([im0.r, im0.g, im0.b], i * 3); }); });
+    ['iSkin', 'iHair', 'iTop', 'iLow', 'iHat'].forEach((a, k) => geo.setAttribute(a, new THREE.InstancedBufferAttribute(cols[k], 3)));
+    im.castShadow = !MAP_LITE; im.receiveShadow = true; im.raycast = () => {}; im.computeBoundingSphere(); out.push(im);
+  });
+  return out;
+}
+const paddyBar = (S, a, b, rad, col, seg = 7) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A); S.push(mapCol(new THREE.CylinderGeometry(rad, rad, d.length(), seg), col, new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1)))); };
+// 田埂上的比賽現場（學二林水田排球賽的場面；字都是我們自己的）
+function paddyScene() {
+  const g = new THREE.Group(), S = [], who = [], r = rnd32(41), Y = PADDY_BANK; g.rotation.y = Math.PI;
+  const face = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z)) + (r() - 0.5) * 0.5, man = (x, y, z, tx, tz, o = {}) => who.push({ x, y, z, ry: face(x, z, tx, tz), ...o }), staff = { top: '#2F86D6', low: '#22262E', v: 0 }, skip = () => MAP_LITE && r() < 0.4;
+  { const tx = canvasTex(512, 128, (k, W, H) => { const q = rnd32(6); k.fillStyle = '#8C7A58'; k.fillRect(0, 0, W, H); for (let i = 0; i < 5200; i++) { const y = q() * H, gr = q() < Math.pow(Math.abs(y / H - 0.5) * 2, 2.2) * 1.3; k.fillStyle = gr ? `rgba(${70 + q() * 50 | 0},${105 + q() * 45 | 0},${34 + q() * 20 | 0},0.75)` : `rgba(${105 + q() * 60 | 0},${90 + q() * 50 | 0},${60 + q() * 40 | 0},0.35)`; k.fillRect(q() * W, y, 2 + q() * 7, 1.5 + q() * 3); } });   // 土路，兩邊有草
+    const M = new THREE.MeshStandardMaterial({ map: tx, roughness: 0.95, envMapIntensity: 0.3 });
+    for (const [x, z, len, w, ry] of [[-19.9, 0, 38, 4.6, Math.PI / 2], [0, -13.6, 35.2, 2.2, 0]]) { const G = new THREE.BoxGeometry(len, 0.34, w), U = G.attributes.uv; for (let i = 8; i < 12; i++) U.setX(i, U.getX(i) * len / 7); const m = new THREE.Mesh(G, M); m.rotation.y = ry; m.position.set(x, Y - 0.17, z); m.receiveShadow = true; m.raycast = () => {}; g.add(m); } }
+  // 觀眾三三兩兩，工作人員穿藍背心
+  for (let z = -11; z < 13; z += 0.8 + r() * 1.7) for (let i = 0, n = 1 + (r() * 4 | 0); i < n && z < 13; i++) { if (!skip()) man(-18.1 - r() * 0.9, Y, z, -4, z * 0.4); if (r() < 0.4 && !skip()) man(-19.2 - r() * 0.5, Y, z + 0.3, -4, z * 0.4); z += 0.62 + r() * 0.3; }
+  for (let x = -15.5; x < 15; x += 0.9 + r() * 2) for (let i = 0, n = 1 + (r() * 4 | 0); i < n && x < 15; i++) { if (Math.abs(x) > 1.6 && !skip()) man(x, Y, -13.1 - r() * 0.7, x * 0.4, 0); x += 0.62 + r() * 0.35; }
+  for (const [x, z] of [[-1.15, -12.9], [1.3, -12.8], [-18, 6.9]]) man(x, Y, z, 0, 0, staff);
+  // 裁判坐在白色鋁梯上，紅色遮陽傘
+  { const z = -9.7, w = 0.36, al = '#DDE2E6';
+    for (const s of [-1, 1]) { paddyBar(S, [s * w * 1.35, -0.1, z + 0.62], [s * w * 0.8, 2.05, z + 0.12], 0.026, al); paddyBar(S, [s * w * 1.35, -0.1, z - 0.75], [s * w * 0.8, 2.05, z - 0.14], 0.026, '#C9CFD4'); }
+    for (let i = 0; i < 6; i++) { const t = (i + 0.7) / 6.6, q = w * (1.35 - 0.55 * t); paddyBar(S, [-q, 2.15 * t - 0.1, z + 0.62 - 0.5 * t], [q, 2.15 * t - 0.1, z + 0.62 - 0.5 * t], 0.022, al); }
+    mapBox(S, 0.72, 0.06, 0.5, '#E3E7EA', 0, 2.06, z); fanPerson(S, mapM4(0, 1.6, z + 0.02, Math.PI), { r, s: 1, sit: true, pants: true, arm: 0, top: '#2F86D6', low: '#22262E' });
+    paddyBar(S, [0.42, 1.9, z - 0.2], [0.42, 4.05, z - 0.2], 0.02, '#D8DCE0');
+    for (let i = 0; i < 8; i++) S.push(mapCol(new THREE.ConeGeometry(1.15, 0.42, 1, 1, true, i * Math.PI / 4, Math.PI / 4), i % 2 ? '#D83A36' : '#F0B9A8', mapM4(0.42, 3.95, z - 0.2))); }
+  // 棚子兩頂（報名、休息）
+  for (const [x, z, col] of [[-21.2, -7.6, '#2E78C2'], [-21.2, -4.2, '#F2F1EA']]) {
+    for (const a of [-1.5, 1.5]) for (const b of [-1.5, 1.5]) mapCyl(S, 0.025, 0.025, 2.3, '#D5D9DD', x + a, Y, z + b, 6);
+    S.push(mapCol(new THREE.ConeGeometry(2.25, 0.85, 4, 1, true).rotateY(Math.PI / 4), col, mapM4(x, Y + 2.95, z))); mapBox(S, 3.18, 0.26, 3.18, col, x, Y + 2.42, z); mapBox(S, 0.7, 0.05, 2.4, '#E9E6DC', x + 0.9, Y + 0.74, z);
+    for (const b of [-1, 1]) mapBox(S, 0.05, 0.72, 0.05, '#9AA0A6', x + 0.9, Y + 0.37, z + b); for (const b of [-0.6, 0.5]) man(x + 0.1, Y, z + b, 0, 0, { v: 0 });
+  }
+  // 直立旗：只寫我們自己的字
+  { const words = [['PLAY ONE', '#2C9C90', '#FFF4DF'], ['PLAY ONE', '#E4532B', '#FFF4DF'], ['加油', '#FFC53A', '#0E1A33']], F = [];
+    const tex = canvasTex(384, 512, (k) => words.forEach(([w, bg, fg], i) => { k.fillStyle = bg; k.fillRect(i * 128, 0, 128, 512); k.fillStyle = fg; k.textAlign = 'center'; k.textBaseline = 'middle'; if (/[A-Z]/.test(w)) { k.save(); k.translate(i * 128 + 64, 256); k.rotate(Math.PI / 2); k.font = 'italic 900 88px "Anton","Arial Black",sans-serif'; k.fillText(w, 0, 6, 440); k.restore(); } else { k.font = '900 98px "Noto Sans TC","Microsoft JhengHei",sans-serif'; [...w].forEach((s, j) => k.fillText(s, i * 128 + 64, 36 + 440 / w.length * (j + 0.5))); } }));
+    [[-17.75, -9.8, 1], [-17.75, -1.4, 1], [-17.75, 9.2, 1], [-11.5, -14.3, 0], [-4.6, -14.3, 0], [6.2, -14.3, 0], [13, -14.3, 0]].forEach(([x, z, side], i) => { mapCyl(S, 0.02, 0.026, 3.7, '#E6E8EA', x, Y, z, 6); const G = new THREE.PlaneGeometry(0.62, 2.5, 6, 1), U = G.attributes.uv, p = G.attributes.position; for (let j = 0; j < U.count; j++) { p.setZ(j, Math.sin((p.getX(j) + 0.31) * 7 + i) * 0.05); U.setX(j, (U.getX(j) + i % 3) / 3); } G.translate(0.33, 0, 0); G.computeVertexNormals(); F.push(G.applyMatrix4(mapM4(x, Y + 2.4, z, side ? Math.PI / 2 : 0))); });
+    const m = new THREE.Mesh(mergeGeometries(F, false), new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.9 })); m.castShadow = !MAP_LITE; m.raycast = () => {}; g.add(m); }
+  // 燈泡串
+  { const poles = [[-20.9, 15], [-20.9, 5], [-20.9, -10.8], [-16.2, -14.7], [-5.5, -14.7], [5.5, -14.7], [16, -14.7]], pts = []; for (const [x, z] of poles) mapCyl(S, 0.04, 0.055, 4.3, '#7A6248', x, Y, z, 7);
+    for (let i = 1; i < poles.length; i++) { const [ax, az] = poles[i - 1], [bx, bz] = poles[i]; let pv = null; for (let k = 0; k <= 14; k++) { const t = k / 14, q = [ax + (bx - ax) * t, Y + 4.2 - 2.4 * t * (1 - t), az + (bz - az) * t]; if (pv) pts.push(...pv, ...q); if (k % 2) S.push(mapCol(new THREE.SphereGeometry(0.07, 6, 4), '#FFF3D0', mapM4(q[0], q[1] - 0.12, q[2]))); pv = q; } }
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); const l = new THREE.LineSegments(G, new THREE.LineBasicMaterial({ color: '#2A2A2A' })); l.raycast = () => {}; g.add(l); }
+  // 木頭鞦韆、橘色水桶
+  { const x = -24.2, z = 10.5, W = '#8A6A44'; for (const s of [-1.4, 1.4]) for (const q of [-0.8, 0.8]) paddyBar(S, [x + q, 0, z + s], [x, 3, z + s], 0.065, W); mapBox(S, 0.12, 0.12, 3.2, W, x, 3, z); for (const s of [-0.4, 0.4]) mapBox(S, 0.02, 2.2, 0.02, '#D8CDB4', x, 1.9, z + s); mapBox(S, 0.3, 0.05, 1, '#A07C50', x, 0.8, z); }
+  for (const [x, z] of [[-18.4, 13.2], [-18.7, 13.8], [9.2, -13.9], [9.8, -13.7]]) { mapCyl(S, 0.26, 0.2, 0.42, '#E0672E', x, Y, z, 12); mapCyl(S, 0.24, 0.24, 0.02, '#7D6F5A', x, Y + 0.4, z, 12); }
+  // 旁邊那塊田也在比賽
+  { const x = -33.2, w = new THREE.Mesh(new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#8C8170', roughness: 0.2, envMapIntensity: 0.9 })); w.position.set(x, 0, -0.8); w.raycast = () => {}; g.add(w);
+    for (const z of [-5.4, 3.8]) mapCyl(S, 0.035, 0.035, 2.5, '#A9AEB2', x, 0, z, 7); for (const y of [2.36, 1.5]) mapBox(S, 0.02, 0.07, 9.2, '#F2C81E', x, y, -0.8);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 0.8), new THREE.MeshBasicMaterial({ color: '#E8E8E0', transparent: true, opacity: 0.22, side: THREE.DoubleSide })); m.rotation.y = Math.PI / 2; m.position.set(x, 1.93, -0.8); m.raycast = () => {}; g.add(m);
+    for (const [a, b, v] of [[-3, -3, 4], [-5, 1, 1], [-2, 2.4, 3], [1, -1, 3], [3, 2, 4], [5, -3.4, 1], [3.4, -4.6, 1]]) man(x + a, -0.08, -0.8 + b, x, -0.8, { v, top: a < 0 ? '#2B3038' : '#4E4538', low: '#2A2622' }); }
+  const m = new THREE.Mesh(mergeGeometries(S, false), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, envMapIntensity: 0.5, side: THREE.DoubleSide })); m.castShadow = !MAP_LITE; m.receiveShadow = true; m.raycast = () => {};
+  g.add(m, ...paddyCrowd(who)); return g;
+}
+// 場線：黃色浮條一節一節；鐵管球柱、拉繩、木樁（館裡那兩支藍色球柱由 paddyPosts 藏起來）；三米線：邊線外各一顆橘色浮球
+function paddyMarks(it) {
+  const r = (it.rot || 0) * Math.PI / 180, B = mapM4(it.x, 0, it.z, r), S = [], g = new THREE.Group(), rnd = rnd32(37), [pw, pd] = PLAY.vb, hx = pw / 2, hz = pd / 2;
+  const row = (L, at, along) => { const n = Math.round(L / 1.8), q = L / n; for (let i = 0; i < n; i++) { const u = -L / 2 + q * (i + 0.5), j = (rnd() - 0.5) * 0.05; S.push(mapCol(new THREE.CapsuleGeometry(0.055, q - 0.2, 3, 8), '#EBC52E', along ? mapM4(u, PADDY_WY, at + j, 0, 0, Math.PI / 2) : mapM4(at + j, PADDY_WY, u, 0, Math.PI / 2))); } };
+  for (const s of [-1, 1]) {
+    row(pw, s * hz, true); row(pd, s * hx, false); for (const x of [-3, 3]) S.push(mapCol(new THREE.SphereGeometry(0.13, 12, 8), '#FF7A2F', mapM4(x, PADDY_WY + 0.03, s * (hz + 0.4))));
+    const z = s * (hz + 0.55); mapCyl(S, 0.036, 0.036, 2.75, '#B4BABF', 0, -0.15, z, 12); mapCyl(S, 0.046, 0.046, 0.05, '#7E858B', 0, 2.56, z, 12); for (const y of [1.02, 2.05]) mapCyl(S, 0.043, 0.043, 0.09, '#F2C81E', 0, y, z, 12);
+    for (const q of [-1.5, 1.5]) { paddyBar(S, [0, 2.5, z], [q, 0, z + s * 1.9], 0.009, '#E9C93A', 5); mapCyl(S, 0.03, 0.025, 0.3, '#8A6A44', q, -0.05, z + s * 1.95, 6); }
+  }
+  const m = new THREE.Mesh(mergeGeometries(S, false).applyMatrix4(B), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, envMapIntensity: 0.7 })); m.castShadow = !MAP_LITE; m.receiveShadow = true; m.raycast = () => {}; g.add(m); return g;
+}
+function paddyPosts(net) {   // net＝球場那組：兩邊球柱、軟墊（網子外側、細細的那幾件）不畫
+  net.updateMatrixWorld(true); const inv = net.matrixWorld.clone().invert(), M = new THREE.Matrix4(), b = new THREE.Box3();
+  net.traverse((o) => { if (!o.isMesh || !o.geometry) return; o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)); if (Math.abs(b.max.z + b.min.z) / 2 > 4.75 && b.max.x - b.min.x < 1.4 && b.max.z - b.min.z < 1.4) o.visible = false; });
+}
+// 人的倒影：每個人一張糊糊的卡片，倒著立在水面下、跟著鏡頭轉；全部的人一次畫。水面畫完才畫、前面有人擋著就看不到
+function paddyMirror() {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const z = cv.getContext('2d'); z.filter = 'blur(3px)'; z.fillStyle = '#C79A7A'; z.fillRect(46, 0, 14, 110); z.fillRect(68, 0, 14, 110); z.fillStyle = '#17181C'; z.fillRect(42, 82, 44, 44); z.fillStyle = '#FFFFFF'; z.fillRect(38, 118, 52, 80); z.fillStyle = '#C79A7A'; z.fillRect(26, 124, 12, 70); z.fillRect(90, 124, 12, 70); z.beginPath(); z.ellipse(64, 218, 14, 18, 0, 0, 7); z.fill(); z.fillStyle = '#2A1C14'; z.beginPath(); z.ellipse(64, 226, 15, 14, 0, 0, 7); z.fill();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; const N = 14, g = new THREE.PlaneGeometry(1.05, 1.95).translate(0, -0.975, 0); g.setAttribute('iTop', new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: t } }, side: THREE.DoubleSide, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,   // 不是「半透明」那一批：要在圈圈、影子前面畫
+    vertexShader: 'attribute vec3 iTop; varying vec2 u; varying vec3 k; varying float s; void main(){ u = uv; k = iTop; vec3 o = instanceMatrix[3].xyz, d = cameraPosition - o; vec2 r = normalize(vec2(d.z, -d.x)); s = o.x + o.z; gl_Position = projectionMatrix * viewMatrix * vec4(o + vec3(r.x * position.x * instanceMatrix[0].x, position.y * instanceMatrix[1].y, r.y * position.x * instanceMatrix[0].x), 1.0); }',
+    fragmentShader: `uniform sampler2D map; varying vec2 u; varying vec3 k; varying float s; void main(){ float d = 1.0 - u.y; vec2 q = vec2(u.x + sin(d * 46.0 + s * 3.0) * 0.035 * (0.3 + d) + sin(d * 19.0) * 0.02 * d, d); vec4 t = texture2D(map, q); float a = t.a * 0.62 * (1.0 - d * 0.45); if (a < 0.01) discard; float j = smoothstep(0.45, 0.48, q.y) * (1.0 - smoothstep(0.75, 0.78, q.y)) * (1.0 - smoothstep(0.19, 0.22, abs(q.x - 0.5))); gl_FragColor = vec4(mix(t.rgb, k, j) * 0.62, a);${PADDY_END}` }), N);
+  m.count = 0; m.frustumCulled = false; m.renderOrder = 6; m.raycast = () => {}; return (PADDY.rf = m);
+}
+// 踩出來的水花：一張畫好的圖（泥水往兩邊甩、尾端斷成水滴），最多同時幾朵、一次畫完
+function paddySplashTex() {
+  const N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), r = rnd32(12), bx = 256, by = 470, G = c.createRadialGradient(bx, by, 4, bx, by, 190); G.addColorStop(0, 'rgba(150,132,108,0.6)'); G.addColorStop(1, 'rgba(150,132,108,0)'); c.fillStyle = G; c.beginPath(); c.ellipse(bx, by, 190, 40, 0, 0, 7); c.fill(); c.lineCap = 'round';
+  for (let i = 0; i < 150; i++) {
+    const a = -Math.PI / 2 + (r() - 0.5) * 2.5, v = 90 + Math.pow(r(), 1.4) * 330, w0 = 2.5 + r() * 9, tone = r(), x0 = bx + (r() - 0.5) * 120, br = 0.35 + r() * 0.4, col = tone < 0.3 ? '208,198,180' : tone < 0.75 ? '140,122,98' : '104,88,68', P = Array.from({ length: 15 }, (_, k) => [x0 + Math.cos(a) * v * k / 14, by + Math.sin(a) * v * k / 14 + v * 0.5 * (k / 14) ** 2]);
+    for (let k = 1; k < 15 && k / 14 <= br; k++) { const t = k / 14; c.strokeStyle = `rgba(${col},${0.8 - t * 0.5})`; c.lineWidth = w0 * (1 - t / br * 0.75); c.beginPath(); c.moveTo(...P[k - 1]); c.lineTo(...P[k]); c.stroke(); }
+    for (let k = 0; k < 4; k++) { const j = Math.min(13, (br + r() * (1 - br)) * 14 | 0), s = 1.2 + r() * r() * 6; c.fillStyle = `rgba(${col},0.9)`; c.beginPath(); c.ellipse(P[j][0] + (r() - 0.5) * 16, P[j][1] + (r() - 0.5) * 16, s, s * 1.25, a, 0, 7); c.fill(); c.fillStyle = 'rgba(240,236,226,0.55)'; c.beginPath(); c.arc(P[j][0], P[j][1] - s * 0.3, s * 0.35, 0, 7); c.fill(); }
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function paddySplashMesh() {
+  const N = MAP_LITE ? 12 : 28, g = new THREE.PlaneGeometry(1, 1).translate(0, 0.42, 0); g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(N), 1).setUsage(THREE.DynamicDrawUsage));
+  const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: paddySplashTex() } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: 'attribute float iA; varying vec2 u; varying float a; void main(){ u = uv; a = iA; vec3 o = instanceMatrix[3].xyz, d = cameraPosition - o; vec2 r = normalize(vec2(d.z, -d.x)); gl_Position = projectionMatrix * viewMatrix * vec4(o + vec3(r.x * position.x * instanceMatrix[0].x, position.y * instanceMatrix[1].y, r.y * position.x * instanceMatrix[0].x), 1.0); }',
+    fragmentShader: `uniform sampler2D map; varying vec2 u; varying float a; void main(){ vec4 t = texture2D(map, u); gl_FragColor = vec4(t.rgb * vec3(0.5, 0.46, 0.41), min(1.0, t.a * 1.35) * (1.0 - smoothstep(0.45, 1.0, a)));${PADDY_END}` }), N);
+  m.count = 0; m.frustumCulled = false; m.renderOrder = 7; m.raycast = () => {}; return (PADDY.sp = { m, N, list: [] });
+}
+function paddySplash(x, z, s, life = 0.42) { const P = PADDY.sp; if (!P) return; if (P.list.length >= P.N) P.list.shift(); P.list.push({ x, z, s, life, t: 0, f: fxRandom() < 0.5 ? -1 : 1 }); }
+const paddyRing2 = (x, z, r, al = 0.5) => { if (typeof mfxAdd === 'function') mfxAdd(1, x, PADDY_WY + 0.01, z, { s0: 0.08, s1: r, life: 0.6, col: '#D9CFBC', al, w: 0.05 }); };
+// 一步：走路小小一圈，跑起來（上一步離現在很近）潑高；手機只有水花、不噴水滴
+function paddyStep(x, z, foot) {
+  const now = performance.now(), L = PADDY.steps; while (L.length && now - L[0][2] > 600) L.shift();
+  const run = L.some((q) => now - q[2] < 420 && Math.hypot(q[0] - x, q[1] - z) > 0.45 && Math.hypot(q[0] - x, q[1] - z) < 2.2); L.push([x, z, now]);
+  const p = SAND.a.set(x, PADDY_WY, z), d = p.distanceTo(camera.position), k = run ? 1 : 0.45; if (d > (MAP_LITE ? 14 : 24)) return;
+  paddySplash(x, z, (0.62 + fxRandom() * 0.25) * k); if (!MAP_LITE || run) paddyRing2(x, z, 0.35 + 0.35 * k, 0.4);
+  if (run && !MAP_LITE && SAND.parts.length < 24 && d < 10) mapSandBurst(x, PADDY_WY, z, 9, 0.9, 2.1, 0, 0, 0, 0.035);
+  if (now - SAND.sndT > 45 && d < 14) { SAND.sndT = now; sfx('step', (run ? 0.7 : 0.4) + fxRandom() * 0.3, p.clone()); }
+}
+function paddyHit(p, k, n) {   // 球砸進泥水
+  const s = 0.7 + 1.1 * k + 0.5 * n; paddySplash(p.x, p.z, s, 0.5); paddySplash(p.x + 0.06, p.z + 0.04, s * 0.7, 0.42); for (const q of [0.5, 0.95]) paddyRing2(p.x, p.z, q * (0.8 + k), 0.6);
+  mapSandBurst(p.x, PADDY_WY, p.z, Math.round((40 + 90 * k) * (MAP_LITE ? 0.3 : 1)), 0.9 + 1.8 * k, 2 + 3 * k, 0, 0, 0, 0.05);
+}
+function paddyDive(x, z, dx, dz) {   // 人撲進泥水：往前掀一大片，兩邊也濺起來
+  for (const [f, s, k] of [[0.75, 0, 1.5], [0.45, 0.45, 1.15], [0.45, -0.45, 1.15], [-0.2, 0.4, 0.8], [-0.2, -0.4, 0.8]]) paddySplash(x + dx * f - dz * s, z + dz * f + dx * s, k, 0.6);
+  paddyRing2(x, z, 1.7, 0.6); mapSandBurst(x + dx * 0.5, PADDY_WY, z + dz * 0.5, MAP_LITE ? 40 : 150, 1.3, 3.2, dx, dz, 2.6, 0.055);
+}
+const _pdM = new THREE.Matrix4(), _pdQ = new THREE.Quaternion(), _pdP = new THREE.Vector3(), _pdS = new THREE.Vector3(), _pdC = new THREE.Color();
+function paddyTick(dt) {
+  const U = PADDY.u, R = PADDY.rf, P = PADDY.sp, now = performance.now(); if (!U) return; U.uT.value = (U.uT.value + dt) % 2000;
+  let n = 0; const F = U.uF && U.uF.value, A = R.geometry.attributes.iTop;
+  for (const av of LIVE_AVS) {
+    if (n >= 14) break; if (now - av._drv > (av === TP.av ? 1000 : 200) || !av.g || !av.g.parent || !av.g.visible || av === TP.av && !tpActive()) continue;
+    const E = av.real && av.real.B && av.real.B.pelvis ? av.real.B.pelvis.matrixWorld.elements : null; if (!E || E[13] < -5 || !av.real.root.visible) continue;   // 人還沒載好就不畫倒影
+    const up = Math.max(0, E[13] - 0.98), low = clamp((0.75 - E[13]) / 0.4, 0, 1), x = E[12], z = E[14];   // 跳起來：倒影往下移一樣多；趴下：倒影變矮
+    R.setMatrixAt(n, _pdM.compose(_pdP.set(x, PADDY_WY - up, z), _pdQ, _pdS.set(1 + low * 0.6, 1 - low * 0.75, 1))); _pdC.set(av.real.look?.jersey || '#E9EDF2'); A.setXYZ(n, _pdC.r, _pdC.g, _pdC.b);
+    if (F) F[n].set(x, z, 0.5 + low * 0.4, 0.85 * Math.max(0, 1 - up * 5)); n++;
+  }
+  if (F) for (let i = n; i < F.length; i++) F[i].w = 0;
+  R.count = n; if (n) { R.instanceMatrix.needsUpdate = true; A.needsUpdate = true; }
+  P.list = P.list.filter((q) => (q.t += dt / q.life) < 1); const a = P.m.geometry.attributes.iA;
+  P.list.forEach((q, i) => { const e = q.t < 0.35 ? 1 - (1 - q.t / 0.35) ** 2 : 1, y = e * (1 - 0.45 * Math.max(0, q.t - 0.35) ** 1.5); P.m.setMatrixAt(i, _pdM.compose(_pdP.set(q.x, PADDY_WY - 0.02, q.z), _pdQ, _pdS.set(q.s * q.f * (0.55 + 0.6 * q.t), q.s * (0.3 + 0.7 * y), 1))); a.setX(i, q.t); });
+  P.m.count = P.list.length; if (P.list.length) { P.m.instanceMatrix.needsUpdate = true; a.needsUpdate = true; }
+}
+function paddyBuild() {
+  const g = new THREE.Group(), nz = paddyNoiseTex(); g.userData.mapScene = true; MAPX.softKind = 'paddy'; PADDY.steps.length = 0;
+  g.add(paddyLand(nz), paddyRing(), paddyRice(), paddyScene(), paddyWater(nz), paddyMirror(), paddySplashMesh().m); return g;
+}
+function paddyLight() {
+  if (!MAPX.sky) { const t = paddyImg('sky', () => { if (MAPX.kind !== 'paddy' || MAPX.sky !== t) return; MAPX.env = null; mapLight(true); }); t.mapping = THREE.EquirectangularReflectionMapping; MAPX.sky = t; }
+  const ok = MAPX.sky.image?.width; scene.background = ok ? MAPX.sky : new THREE.Color('#B9D2E8');   // 天空圖還沒到：先用天空的顏色
+  if (ok && !MAPX.env) { const pm = new THREE.PMREMGenerator(renderer); MAPX.env = pm.fromEquirectangular(MAPX.sky).texture; pm.dispose(); }
+  if (MAPX.env) scene.environment = MAPX.env;
+  scene.fog = new THREE.Fog('#CFE0EC', 200, 700);
+  hemi.color.set('#CFE2F6'); hemi.groundColor.set('#8E8468'); hemi.intensity = 1.15; sun.color.set('#FFF0D8'); sun.intensity = 2.7; sun.position.copy(PADDY_SUN).multiplyScalar(70);
+  fill.intensity = 0.35; ground.visible = false; BALL_OPEN.on = BALL_OPEN.sand = BALL_OPEN.wet = true;
+}
+// 走得到的範圍：泥水裡（田埂、稻子不上去）；裁判梯會擋
+function paddyWalkClamp(x, z) {
+  x = clamp(x, -17, 17); z = clamp(z, -12, 12); const hx = 0.5 + RADIUS * 0.8, hz = 0.75 + RADIUS * 0.8, v = z - 9.75;
+  if (Math.abs(x) < hx && Math.abs(v) < hz) { if (hx - Math.abs(x) < hz - Math.abs(v)) x = Math.sign(x || 1) * hx; else z = 9.75 + Math.sign(v || 1) * hz; }
+  return [x, z];
+}
 // ---------------------------------------------------------------- 比賽地圖（2026-12-11 使用者：「比賽地圖 想要做沙灘上、草地上、田裡面的地圖」「先從沙灘上的」）
 // 球館照樣建（物理、牆、站位、伺服器都不變），開了地圖就把館的牆、天花、館內擺設藏起來，換成戶外場景。
 // 球的物理照舊有「牆」（館的外圍 34×27 m）和 9 m 天花板；使用者：「不用圍起來」→ 牆的位置什麼都不放（球很少飛那麼遠）。
@@ -4851,14 +5088,14 @@ const MAPX = { kind: null, g: null, save: null, t: 0, sea: null, seaU: null, san
 const MAP_HIDE = new Set(['water', 'speaker', 'clock', 'plant', 'camera', 'scoreboard']);   // 室內才有的擺設；網、板凳、球車、垃圾桶留著
 const MAP_SUN = new THREE.Vector3(-0.62, 0.3, -0.62).normalize();   // 下午偏晚的太陽（12-11 使用者：照熱帶海灘照片，但加一點點夕陽、不能太黃）：仰角約 19 度（12-11 使用者：夕陽不夠多 → 再低一點、再暖一點）
 // 沙灘沒有牆、沒有屋頂：球不撞牆、不撞天花板（06-interact.js updateBalls；伺服器裁判由開賽規則 map 帶過去）
-const BALL_OPEN = { on: false, sand: false };   // on＝沒有牆、沒有屋頂（沙灘、大型體育館）；sand＝地上是沙，落地陷進去不彈（只有沙灘）
+const BALL_OPEN = { on: false, sand: false, wet: false };   // on＝沒有牆、沒有屋頂（沙灘、大型體育館）；sand＝地上是沙，落地陷進去不彈（只有沙灘）；wet＝水田（12-24）：一樣不彈，但只陷一點點（水面比地面高，陷太深球會整顆不見）
 const CART_ON = new URLSearchParams(location.search).has('practice');   // 球車只有練習模式才出現（2026-12-14 使用者）；比賽、等人的房間、大廳都沒有
 const mapHidden = (type) => (type === 'ballcart' && !CART_ON) || (BALL_OPEN.on && (BALL_OPEN.sand ? MAP_HIDE : ARENA_HIDE).has(type));   // 藏起來的擺設：不擋人、也點不到
 // 手機省電版（12-11 使用者：手機不要求太細節，例如踩沙噴沙）：遠景面數更少、岩石不算細碎凹凸、不噴踩沙、球不沾沙、噴沙量少一半以上
 const MAP_LITE = typeof PHONE_VIEW !== 'undefined' && PHONE_VIEW;
 const MAP_SUN_SKY = MAP_SUN;
 // 地上是軟的（會被踩出痕跡、球落地陷進去不彈）：沙灘、聖誕雪地（2026-12-21，03-z-map-snow.js）
-const mapSoft = (k = MAPX.kind) => k === 'beach' || k === 'snow', MAP_KINDS = new Set(['beach', 'snow']);
+const mapSoft = (k = MAPX.kind) => k === 'beach' || k === 'snow' || k === 'paddy', MAP_KINDS = new Set(['beach', 'snow', 'paddy']), mapBare = (k) => k === 'beach' || k === 'paddy';   // 水田（12-24，03-z-map-paddy.js）；mapBare＝大家打赤腳
 // 用哪張地圖：網址 ?map=beach／?map=gym 直接指定（測試用）；積分賽（ranked=1）用房間代碼抽——同一場的人代碼一樣，抽到的就一樣，
 //   不用多傳任何訊息、伺服器也不用改（2026-12-11 使用者：「積分賽隨機抽」）。其他模式照舊是室內球館
 const MAP_POOL = ['', 'beach', 'snow'];   // 12-22 使用者「加進去」：雪地也進積分賽輪替（三張平均；盃賽照舊固定大型體育館，見 mapPicked）。''＝室內（2026-12-14 起室內＝大型體育館 'arena'，03-z-map-arena.js；網址 ?map=gym 可以叫回原本的球館）
@@ -4870,12 +5107,12 @@ function mapWanted() {
 const mapIndoor = () => (new URLSearchParams(location.search).get('map') === 'gym' || LOBBY_MODE || CART_ON ? '' : 'arena');   // 室內用哪個館：比賽＝大型體育館；練習模式＝木地板練球室（原本的球館，2026-12-14 使用者「做個木地板的練球室，練習就會去那裏，格局可以用原本的地圖」）
 function mapPicked() {
   const q = new URLSearchParams(location.search), k = q.get('map');
-  if (k === 'beach' || k === 'snow' || k === 'arena' || k === 'gym') return k === 'gym' ? '' : k;
+  if (k === 'beach' || k === 'snow' || k === 'arena' || k === 'gym' || k === 'paddy' && PADDY_ON) return k === 'gym' ? '' : k;
   if (q.get('ranked') === '1' && /^\d+$/.test(q.get('cup') || '')) return 'arena';   /* 12-21 使用者「盃賽場地應該是固定的吧」「大體育館那個」：盃賽（選手、觀眾網址都帶 cup＝編號）一律大型體育館，不抽沙灘 */
   if (q.get('ranked') === '1' && q.get('room')) return mapRoomPick(q.get('room')) || mapIndoor();
   return mapIndoor();
 }
-setRealBarefoot(mapWanted() === 'beach'); setRealWinter(mapWanted() === 'snow');   // 沙灘：大家打赤腳、不穿襪子（js/avatar-real.js）
+setRealBarefoot(mapBare(mapWanted())); setRealWinter(mapWanted() === 'snow');   // 沙灘：大家打赤腳、不穿襪子（js/avatar-real.js）
 // 自訂房間的一般模式：房主選場地（12-12 使用者「自訂模式的一般模式也要可以選圖」）。房間設定 rules.map（'' 室內／'beach'），娛樂模式一律室內；
 //   積分賽照舊用房號抽（mapWanted）、網址 ?map= 指定的照網址。只在沒有比賽進行時換（比賽中進來的觀眾等這場打完才換）
 function mapRoomRule(rules) {
@@ -4886,8 +5123,8 @@ function mapRoomRule(rules) {
 }
 // 中途換場地：拆掉現在的戶外場景、燈光換回室內，再照新場地重建（renderItems → mapAfterBuild）；場上的人換赤腳／穿回鞋
 function mapSoftReset() {
-  MAPX.softKind = null; MAPX.gnd = null; MAPX.sandMat = MAPX.sandU = null; MAPX.sky = MAPX.env = null; MAPX.htTex = MAPX.htGTex = null;
-  for (const t of [HF.tex, HF.gtex]) t?.dispose(); HF.tex = HF.gtex = null; HF.h = null; HF.rects.length = 0;
+  MAPX.softKind = null; MAPX.gnd = null; MAPX.sandMat = MAPX.sandU = null; MAPX.sky = MAPX.env = null; MAPX.htTex = null;
+  HF.tex?.dispose(); HF.tex = null; HF.h = null; HF.rects.length = 0;
 }
 function mapSwitch(kind) {
   kind = MAP_KINDS.has(kind) ? kind : mapIndoor();
@@ -4904,7 +5141,7 @@ function mapSwitch(kind) {
   mapLight(false); buildingGroup.visible = true; zonesGroup.visible = true;
   MAPX.kind = kind; MAPX.ballSand = 0;
   for (const b of balls) { const m = b.m.userData.sandM; if (m) { b.m.remove(m); b.m.userData.sandM = null; } }
-  setRealBarefoot(kind === 'beach'); for (const av of REAL_AVS) realSetBare(av, kind === 'beach');
+  setRealBarefoot(mapBare(kind)); for (const av of REAL_AVS) realSetBare(av, mapBare(kind));
   setRealWinter(kind === 'snow'); for (const av of REAL_AVS) realSetWinter(av, kind === 'snow');   // 雪地冬裝：長袖＋緊身褲
   renderItems();   // 小地圖每格照 MAPX.kind 畫，不用另外通知
   if (WARM.done) { WARM.done = false; setTimeout(() => { try { vbWarmFx(); } catch (e) { console.warn('[預先準備]', e); } }, 200); }   // 換了光、霧：畫法不一樣，再先準備一次（12-12 開局卡頓）
@@ -5057,6 +5294,7 @@ const MAP_SOLID = [];   // 中心 x、z，半寬、半深（12-22 使用者「�
 function mapWalkClamp(x, z) {
   if (!BALL_OPEN.sand) return arenaClamp(x, z);
   if (MAPX.kind === 'snow') return snowWalkClamp(x, z);
+  if (MAPX.kind === 'paddy') return paddyWalkClamp(x, z);
   x = clamp(x, -(MAP_SHORE_X - 0.5), MAP_SHORE_X - 0.5); z = clamp(z, MAP_SHORE0 + 0.5, 20);
   const sx = Math.sign(x) || 1, cx = sx * (MAP_SHORE_X - MAP_SHORE_R), cz = MAP_SHORE0 + MAP_SHORE_R, r = MAP_SHORE_R - 0.5, dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
   if (dx * sx > 0 && dz < 0 && d > r) { x = cx + dx * r / d; z = cz + dz * r / d; }   // 兩邊海岸轉角是圓的
@@ -5086,6 +5324,7 @@ function mapLandY(x, z) {
 }
 function mapGroundY(x, z) {
   if (MAPX.kind === 'snow') return snowLandY(x, z);
+  if (MAPX.kind === 'paddy') return PADDY_WY;
   const d = mapShoreD(x, z);
   if (d < 0) return MAP_SEA_Y + 0.03 + d * 0.08;   // 海底：越往外越深
   const berm = 0.22 * Math.exp(-(((d - 6.5) / 2.5) ** 2)) * hfSm(Math.hypot(Math.max(0, Math.abs(x) - 12.5), Math.max(0, Math.abs(z) - 7.5)) / 3);
@@ -5103,24 +5342,55 @@ function mapSandColor(x, z, col, i) {
 // 場地附近 36×22 m、每格 2.5 cm（更外面用一張重複鋪的踩痕圖），記「沙面比原本高／低多少」：腳印、球坑、撲救拖痕真的壓下去、旁邊擠起來一圈
 // 沙的材質照這張圖算每一點的斜度 → 向著太陽的一面亮、背光的一面暗（像真的凹痕），凹越深顏色也暗一點
 // 一開始就有很多舊的、被風吹軟的踩痕；新的痕跡大約兩分鐘慢慢被吹回原樣。只改畫面，人和球的物理照舊
-const HF = { x0: -18, z0: -11, res: 0.025, W: 1440, H: 880, lo: -0.11, span: 0.16, h: null, base: null, u8: null, buf: null, tex: null, rects: [], row: 0, fr: 0 };
+const HF = { x0: -18, z0: -11, res: 0.025, W: 1440, H: 880, lo: -0.11, span: 0.16, h: null, base: null, g8: null, gbuf: null, tex: null, rects: [], row: 0, fr: 0 };
 const hfEnc = (v) => { const q = Math.round((v - HF.lo) / HF.span * 255); return q < 0 ? 0 : q > 255 ? 255 : q; };
-/* 12-17 使用者選「沙地再減輕」：手機的沙面光影（斜度）以前每個點讀 4 次高度自己算，改成高度圖一改就先算好斜度存成一張圖（左右、前後兩個值），
-   畫的時候讀 1 次。斜度最大 ±1.5（坑邊、腳印也不超過），一格 0.012 */
+/* 12-17 使用者選「沙地再減輕」：手機的沙面光影（斜度）以前每個點讀 4 次高度自己算，改成高度圖一改就先算好斜度存成一張圖，畫的時候讀 1 次。
+   12-24 使用者「電腦跟手機都要做到」（FPS 穩定、畫面不變差）：沙子占沙灘、雪地大半個畫面，每個點還要往太陽方向找 8 次（手機 4 次）有沒有被坑邊擋住 →
+   坑影也先算好，跟斜度、高度一起放一張圖，電腦手機都是讀 1 次就有全部。四個值：左右斜度、前後斜度、坑影、高度。斜度最大 ±1.5（坑邊、腳印也不超過） */
 const HG_MAX = 1.5, hgEnc = (g) => { const q = Math.round(127.5 + g / HG_MAX * 127.5); return q < 0 ? 0 : q > 255 ? 255 : q; };
-function hgFill(A, W, H, res, G, i0, j0, i1, j1, wrap) {
-  for (let j = j0; j <= j1; j++) {
-    const jd = wrap ? (j - 1 + H) % H : Math.max(0, j - 1), ju = wrap ? (j + 1) % H : Math.min(H - 1, j + 1), dz = wrap ? 2 * res : (ju - jd) * res;
-    for (let i = i0; i <= i1; i++) {
-      const il = wrap ? (i - 1 + W) % W : Math.max(0, i - 1), ir = wrap ? (i + 1) % W : Math.min(W - 1, i + 1), dx = wrap ? 2 * res : (ir - il) * res, n = (j * W + i) * 2;
-      G[n] = hgEnc((A[j * W + ir] - A[j * W + il]) / dx); G[n + 1] = hgEnc((A[ju * W + i] - A[jd * W + i]) / dz);
+// 往太陽方向看哪幾格、每格太陽光線高多少（最遠 14 公分）：[左右幾格, 前後幾格, 高多少]
+function hgSun(res) {
+  const L = MAPX.kind === 'snow' ? SNOW_SUN : MAP_SUN, h = Math.hypot(L.x, L.z), out = [], seen = new Set(['0,0']);
+  for (let k = 1; k <= 8; k++) {
+    const d = (k * 0.006 + k * k * 0.0015) / res, a = Math.round(L.x / h * d), b = Math.round(L.z / h * d), key = a + ',' + b;
+    if (!seen.has(key)) { seen.add(key); out.push([a, b, Math.hypot(a, b) * res * L.y / h]); }
+  }
+  return out;
+}
+const HG_REACH = 6;   // 一格的坑影最多看到 6 格外：高度改了，旁邊這麼多格也要重算
+function hgFill(A, W, H, res, G, i0, j0, i1, j1, wrap, tall = 1) {   // tall：坑影照幾倍高度算（球場外的坑淡一點）
+  const S = hgSun(res), n8 = S.length, R = HG_REACH;
+  // 中間（四周都有格子）的走快的：先把「往太陽方向第幾格」換成編號差，不用每格檢查有沒有超出去。手機每 3 張就要重算一條，這段要很快
+  const D = S.map((q) => q[1] * W + q[0]), L = S.map((q) => q[2]), kg = 127.5 / HG_MAX / (2 * res), kh = 255 / HF.span, lo = HF.lo, i2 = Math.max(i0, R), i3 = Math.min(i1, W - 1 - R);
+  const cell = (i, j) => {
+    const il = wrap ? (i - 1 + W) % W : Math.max(0, i - 1), ir = wrap ? (i + 1) % W : Math.min(W - 1, i + 1), jd = wrap ? (j - 1 + H) % H : Math.max(0, j - 1), ju = wrap ? (j + 1) % H : Math.min(H - 1, j + 1);
+    const dx = wrap ? 2 * res : (ir - il) * res, dz = wrap ? 2 * res : (ju - jd) * res, n = (j * W + i) * 4, c = A[j * W + i];
+    let up = 0;   // 擋住的東西比光線高多少（公尺），5 公釐以上就是全暗
+    for (let k = 0; k < n8; k++) {
+      const q = S[k]; let a = i + q[0], b = j + q[1];
+      if (wrap) { a = (a + W) % W; b = (b + H) % H; } else if (a < 0 || b < 0 || a >= W || b >= H) continue;
+      const d = (A[b * W + a] - c) * tall - q[2]; if (d > up) up = d;
     }
+    const t = up >= 0.005 ? 1 : up / 0.005;
+    G[n] = hgEnc((A[j * W + ir] - A[j * W + il]) / dx); G[n + 1] = hgEnc((A[ju * W + i] - A[jd * W + i]) / dz); G[n + 2] = (255 * t * t * (3 - 2 * t) + 0.5) | 0; G[n + 3] = hfEnc(c);
+  };
+  for (let j = j0; j <= j1; j++) {
+    if (j < R || j > H - 1 - R || i2 > i3) { for (let i = i0; i <= i1; i++) cell(i, j); continue; }
+    for (let i = i0; i < i2; i++) cell(i, j);
+    for (let i = i2, p = j * W + i2, n = p * 4; i <= i3; i++, p++, n += 4) {
+      const c = A[p]; let up = 0, v = 0;
+      for (let k = 0; k < n8; k++) { const d = (A[p + D[k]] - c) * tall - L[k]; if (d > up) up = d; }
+      if (up >= 0.005) v = 255; else if (up > 0) { const t = up * 200; v = (255 * t * t * (3 - 2 * t) + 0.5) | 0; }
+      const gx = 128 + (A[p + 1] - A[p - 1]) * kg, gz = 128 + (A[p + W] - A[p - W]) * kg, h = 0.5 + (c - lo) * kh;   // 四捨五入到 0～255
+      G[n] = gx < 0 ? 0 : gx > 255 ? 255 : gx; G[n + 1] = gz < 0 ? 0 : gz > 255 ? 255 : gz; G[n + 2] = v; G[n + 3] = h < 0 ? 0 : h > 255 ? 255 : h;
+    }
+    for (let i = i3 + 1; i <= i1; i++) cell(i, j);
   }
 }
 const hgTex = (G, W, H, wrap) => {
-  const t = new THREE.DataTexture(G, W, H, THREE.RGFormat, THREE.UnsignedByteType);
-  t.unpackAlignment = 1; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
-  t.anisotropy = Math.min(2, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(G, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
+  if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+  t.anisotropy = Math.min(MAP_LITE ? 2 : 4, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t;
 };
 function hfAt(x, z) {
   const i = Math.floor((x - HF.x0) / HF.res), j = Math.floor((z - HF.z0) / HF.res);
@@ -5198,7 +5468,6 @@ function hfMarksRebuild(lines) {
 function hfInit() {
   if (HF.tex) return;
   const { W, H, res, x0, z0 } = HF, A = (HF.h = new Float32Array(W * H)), r = rnd32(123);
-  HF.u8 = new Uint8Array(W * H); HF.buf = new Uint8Array(W * H);
   for (let j = 0; j < H; j++) {
     const z = z0 + (j + 0.5) * res;
     for (let i = 0; i < W; i++) {
@@ -5212,15 +5481,10 @@ function hfInit() {
   for (let n = 0; n < 5200; n++) { const [x, z] = n < 3600 ? any() : inCourt(); hfBlob(x, z, 0.09 + r() * 0.11, 0.12 + r() * 0.15, r() * 6.28, 0.014 + r() * 0.036); }
   for (let n = 0; n < 3500; n++) { const [x, z] = n < 1500 ? any() : inCourt(); hfFoot(x, z, r() * 6.28, r() < 0.5 ? 1 : -1, 0.01 + r() * 0.026, true); } }
   HF.base = A.slice(); HF.base0 = A.slice(); HF.rects.length = 0;
-  for (let i = 0; i < W * H; i++) HF.u8[i] = hfEnc(A[i]);
-  const t = new THREE.DataTexture(HF.u8, W, H, THREE.RedFormat, THREE.UnsignedByteType);
-  t.unpackAlignment = 1; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
-  t.anisotropy = Math.min(PHONE_VIEW ? 2 : 4, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
-  HF.tex = t;
-  if (MAP_LITE) { HF.g8 = new Uint8Array(W * H * 2); HF.gbuf = new Uint8Array(W * H * 2); hgFill(A, W, H, res, HF.g8, 0, 0, W - 1, H - 1, false); HF.gtex = hgTex(HF.g8, W, H, false); }
+  HF.g8 = new Uint8Array(W * H * 4); HF.gbuf = new Uint8Array(W * H * 4); hgFill(A, W, H, res, HF.g8, 0, 0, W - 1, H - 1, false); HF.tex = hgTex(HF.g8, W, H, false);
 }
 // 高度圖外面整片沙灘：一張 12.8 m 見方、可以無縫重複鋪的踩痕圖（跟上面同一種坑）
-const HT_SIZE = 12.8;
+const HT_SIZE = 12.8, HT_TALL = 0.6;   /* 12-22 場外的坑淡一點 */
 function hfTileTex() {
   const N = 512, res = HT_SIZE / N, T = new Float32Array(N * N), r = rnd32(321);
   const blob = (cx, cz, rx, rz, rot, D) => {
@@ -5232,12 +5496,7 @@ function hfTileTex() {
   };
   if (MAPX.kind === 'snow') { const d = mapTileNoise(N, [[4, 0.6], [16, 0.3], [64, 0.1]], 331); for (let i = 0; i < N * N; i++) T[i] = 0.03 * (d[i] - 0.5); for (let n = 0; n < 140; n++) blob(r() * HT_SIZE, r() * HT_SIZE, 0.07 + r() * 0.05, 0.11 + r() * 0.07, r() * 6.28, 0.015 + r() * 0.025); }   // 雪：風吹的平緩起伏＋一點舊腳印
   else for (let n = 0; n < 760; n++) blob(r() * HT_SIZE, r() * HT_SIZE, 0.09 + r() * 0.11, 0.12 + r() * 0.15, r() * 6.28, 0.012 + r() * 0.032);
-  const u8 = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) u8[i] = hfEnc(T[i]);
-  if (MAP_LITE) { const G = new Uint8Array(N * N * 2); hgFill(T, N, N, res, G, 0, 0, N - 1, N - 1, true); MAPX.htGTex = hgTex(G, N, N, true); }
-  const t = new THREE.DataTexture(u8, N, N, THREE.RedFormat, THREE.UnsignedByteType);
-  t.unpackAlignment = 1; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
-  t.anisotropy = Math.min(PHONE_VIEW ? 2 : 4, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
-  return t;
+  const G = new Uint8Array(N * N * 4); hgFill(T, N, N, res, G, 0, 0, N - 1, N - 1, true, HT_TALL); return hgTex(G, N, N, true);
 }
 // 每一格：慢慢吹平一小段（每 3 格處理 18 列，約 2 秒一輪、兩分鐘左右淡一半），改過的範圍上傳到顯示卡（只傳那一塊）
 function hfFlush() {
@@ -5248,84 +5507,63 @@ function hfFlush() {
   if (!snow && ++HF.fr % 3 === 0) {
     const j0 = HF.row, j1 = Math.min(H - 1, j0 + 17); HF.row = j1 + 1 >= H ? 0 : j1 + 1;
     for (let i = j0 * W, e = (j1 + 1) * W; i < e; i++) A[i] += (B[i] - A[i]) * 0.02;
-    HF.rects.push([0, j0, W - 1, j1]);
+    HF.rects.push([0, j0, W - 1, j1, 1]);   // 1＝只是慢慢吹平一點點（一次 2%），旁邊那幾列等輪到它再算就好
   }
   if (!HF.rects.length) return;
   const list = HF.rects; HF.rects = [];
   HF.tex.generateMipmaps = false;
-  list.forEach(([i0, j0, i1, j1], n) => {
-    const w = i1 - i0 + 1, h = j1 - j0 + 1, buf = HF.buf;
-    for (let j = 0; j < h; j++) { const row = (j0 + j) * W; for (let i = 0; i < w; i++) { const v = hfEnc(A[row + i0 + i]); HF.u8[row + i0 + i] = v; buf[j * w + i] = v; } }
+  list.forEach(([i0, j0, i1, j1, soft], n) => {   // 改過的範圍外加幾圈（旁邊那格的斜度、坑影也變了）
+    const E = soft ? 0 : HG_REACH, a0 = Math.max(0, i0 - E), b0 = Math.max(0, j0 - E), a1 = Math.min(W - 1, i1 + E), b1 = Math.min(H - 1, j1 + E), w = a1 - a0 + 1, h = b1 - b0 + 1, G = HF.g8, gb = HF.gbuf;
+    hgFill(A, W, H, HF.res, G, a0, b0, a1, b1, false);
+    for (let j = 0; j < h; j++) gb.set(G.subarray(((b0 + j) * W + a0) * 4, ((b0 + j) * W + a1 + 1) * 4), j * w * 4);
     if (n === list.length - 1) HF.tex.generateMipmaps = true;   // 最後一塊傳完才重算縮小圖
-    renderer.copyTextureToTexture(new THREE.Vector2(i0, j0), { isDataTexture: true, image: { width: w, height: h, data: buf.subarray(0, w * h) } }, HF.tex);
-    if (HF.gtex) {   // 斜度圖：改過的範圍外加一圈（旁邊那格的斜度也變了）
-      const a0 = Math.max(0, i0 - 1), b0 = Math.max(0, j0 - 1), a1 = Math.min(W - 1, i1 + 1), b1 = Math.min(H - 1, j1 + 1), gw = a1 - a0 + 1, gh = b1 - b0 + 1, G = HF.g8, gb = HF.gbuf;
-      hgFill(A, W, H, HF.res, G, a0, b0, a1, b1, false);
-      for (let j = 0; j < gh; j++) gb.set(G.subarray(((b0 + j) * W + a0) * 2, ((b0 + j) * W + a1 + 1) * 2), j * gw * 2);
-      HF.gtex.generateMipmaps = n === list.length - 1;
-      renderer.copyTextureToTexture(new THREE.Vector2(a0, b0), { isDataTexture: true, image: { width: gw, height: gh, data: gb.subarray(0, gw * gh * 2) } }, HF.gtex);
-    }
+    renderer.copyTextureToTexture(new THREE.Vector2(a0, b0), { isDataTexture: true, image: { width: w, height: h, data: gb.subarray(0, w * h * 4) } }, HF.tex);
   });
 }
 function mapSandMat(sand) {
   if (MAPX.sandMat) return MAPX.sandMat;
   const m = new THREE.MeshStandardMaterial({ map: sand.map, normalMap: sand.nor, normalScale: new THREE.Vector2(0.75, 0.75), vertexColors: true, roughness: 0.96, envMapIntensity: 0.3 });
-  const U = { uHF: { value: HF.tex }, uHT: { value: MAPX.htTex || (MAPX.htTex = hfTileTex()) }, uHFG: { value: HF.gtex || HF.tex }, uHTG: { value: MAPX.htGTex || MAPX.htTex }, uHFb: { value: new THREE.Vector4(HF.x0, HF.z0, 1 / (HF.W * HF.res), 1 / (HF.H * HF.res)) }, uHFk: { value: new THREE.Vector2(HF.lo, HF.span) }, uSunL: { value: MAP_SUN }, uLn: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uLnW: { value: 0.06 } };
+  const U = { uHF: { value: HF.tex }, uHT: { value: MAPX.htTex || (MAPX.htTex = hfTileTex()) }, uHFb: { value: new THREE.Vector4(HF.x0, HF.z0, 1 / (HF.W * HF.res), 1 / (HF.H * HF.res)) }, uLn: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uLnW: { value: 0.06 } };
   MAPX.sandU = U;
   /* 12-17 使用者「怎麼讓手機更不燙」選「球場裡看不出差別的東西再簡化」：沙地每個像素都要往太陽方向看 8 次有沒有被坑邊擋住（約 26 次讀貼圖），
-     沙子占沙灘畫面大半 → 手機改看 4 次、照樣看到一樣遠（坑影形狀差不多）；坑影、起伏的光影只畫到 28 m（電腦 40 m，手機上遠處的坑本來就小到看不清） */
+     沙子占沙灘畫面大半 → 12-24 先算好放進圖裡（hgFill），畫的時候讀 1 次；手機坑影、起伏的光影只畫到 28 m（電腦 40 m，手機上遠處的坑本來就小到看不清） */
   const SN = MAPX.kind === 'snow';
   if (SN) { m.roughness = 0.82; m.envMapIntensity = 0.45; m.normalScale.set(0.5, 0.5); }
-  m.customProgramCacheKey = () => 'mapSand2' + (MAP_LITE ? 'L3' : '') + (SN ? 'S' : '');
+  m.customProgramCacheKey = () => 'mapSand3' + (MAP_LITE ? 'L' : '') + (SN ? 'S' : '');
   m.onBeforeCompile = (sh) => {   // 高度 → 斜度改法線（光影）＋往太陽方向看有沒有被坑邊擋住（坑裡的影子，像照片那樣）
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec2 vSW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSW = (modelMatrix * vec4(transformed, 1.0)).xz;');
     sh.fragmentShader = `uniform sampler2D uHF;
 uniform sampler2D uHT;
-uniform sampler2D uHFG;
-uniform sampler2D uHTG;
 uniform vec4 uHFb;
-uniform vec2 uHFk;
-uniform vec3 uSunL;
 uniform vec4 uLn[4];
 uniform float uLnW;
 varying vec2 vSW;
 float lnDist(vec2 p, vec4 l) { vec2 a = l.xy, b = l.zw, ab = b - a; float L2 = dot(ab, ab); if (L2 < 1e-4) return 1e3; float t = clamp(dot(p - a, ab) / L2, 0.0, 1.0); return length(p - a - ab * t); }
 ${SN ? 'float shoreD(vec2 p) { return 99.0; }' : MAP_SHORE_GLSL}
-// 這一點的沙面高低（公尺）：場地附近用會變的高度圖，外面用重複鋪的踩痕圖（tf＝外面要不要有坑：太遠、靠海的不要）
-float hAt(vec2 w, vec2 gx, vec2 gy, float tf) {
+// 這一點的沙面：左右斜度、前後斜度、坑影、高低（公尺）。場地附近用會變的那張，外面用重複鋪的踩痕圖（tf＝外面要不要有坑：太遠、靠海的不要）
+vec4 sandAt(vec2 w, vec2 gx, vec2 gy, float tf) {
   vec2 uv = (w - uHFb.xy) * uHFb.zw, ed = min(uv, 1.0 - uv);
-  float e = smoothstep(0.0, 0.05, min(ed.x, ed.y)), a = 0.0;
-  if (e > 0.0) a = textureGrad(uHF, uv, gx * uHFb.zw, gy * uHFb.zw).r * uHFk.y + uHFk.x;
-  if (e >= 1.0) return a;   // 12-17 球場附近（高度圖裡面）外面那張用不到：以前每次都讀兩張（每個點約 18 次），跟算出來的完全一樣，只是不白讀
+  float e = smoothstep(0.0, 0.05, min(ed.x, ed.y)); vec4 a = vec4(0.0);
+  const vec4 K = vec4(${(2 * HG_MAX).toFixed(1)}, ${(2 * HG_MAX).toFixed(1)}, 1.0, ${HF.span.toFixed(3)}), B = vec4(${(-HG_MAX).toFixed(1)}, ${(-HG_MAX).toFixed(1)}, 0.0, ${HF.lo.toFixed(3)});
+  if (e > 0.0) a = textureGrad(uHF, uv, gx * uHFb.zw, gy * uHFb.zw) * K + B;
+  if (e >= 1.0) return a;   // 12-17 球場附近外面那張用不到，不白讀
   if (tf <= 0.0) return a * e;
-  float b = textureGrad(uHT, w * ${(1 / HT_SIZE).toFixed(6)}, gx * ${(1 / HT_SIZE).toFixed(6)}, gy * ${(1 / HT_SIZE).toFixed(6)}).r * uHFk.y + uHFk.x;
-  return mix(b * tf, a, e);
-}
-// 這一點的斜度（左右、前後）：手機讀先算好的斜度圖，跟上面一樣場地附近用高度圖那張、外面用重複鋪的
-vec2 gAt(vec2 w, vec2 gx, vec2 gy, float tf) {
-  vec2 uv = (w - uHFb.xy) * uHFb.zw, ed = min(uv, 1.0 - uv);
-  float e = smoothstep(0.0, 0.05, min(ed.x, ed.y)); vec2 a = vec2(0.0);
-  if (e > 0.0) a = (textureGrad(uHFG, uv, gx * uHFb.zw, gy * uHFb.zw).rg - 0.5) * ${(2 * HG_MAX).toFixed(1)};
-  if (e >= 1.0) return a;
-  if (tf <= 0.0) return a * e;
-  vec2 b = (textureGrad(uHTG, w * ${(1 / HT_SIZE).toFixed(6)}, gx * ${(1 / HT_SIZE).toFixed(6)}, gy * ${(1 / HT_SIZE).toFixed(6)}).rg - 0.5) * ${(2 * HG_MAX).toFixed(1)};
-  return mix(b * tf, a, e);
+  const float T = ${(1 / HT_SIZE).toFixed(6)};
+  return mix((textureGrad(uHT, w * T, gx * T, gy * T) * K + B) * vec4(tf, tf, tf / ${HT_TALL.toFixed(1)}, tf), a, e);
 }
 ` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
       vec2 hGx = dFdx(vSW) * 0.3, hGy = dFdy(vSW) * 0.3;   // 取清楚一點的那層（斜著看遠處不會糊掉）
       float hCam = length(vSW - cameraPosition.xz), hTf = (1.0 - smoothstep(22.0, 38.0, length(vSW))) * smoothstep(1.0, 5.0, shoreD(vSW)) * 0.6   /* 12-22 場外的坑淡一點、只到球場附近（遠處的沙不是滿地坑洞） */, hNear = 1.0 - smoothstep(${MAP_LITE ? '10.0, 28.0' : '14.0, 40.0'}, hCam);
-      float hC = hAt(vSW, hGx, hGy, hTf);
-      { vec2 sd = normalize(uSunL.xz); float tanE = uSunL.y / length(uSunL.xz), sh = 0.0;
-        ${SN && MAP_LITE ? `sh = smoothstep(0.004, 0.05, -hC) * 0.75; /* 手機雪地：不往太陽方向找坑邊，凹越深越藍（雪坑本來就是藍藍的） */ if (hNear < -1.0) for (int k = 1; k <= 1; k++)` : `if (hNear > 0.0) for (int k = 1; k <= ${MAP_LITE ? 4 : 8}; k++)`} { float s = float(k) * ${MAP_LITE ? '0.012' : '0.006'} + float(k * k) * ${MAP_LITE ? '0.006' : '0.0015'}; sh = max(sh, smoothstep(0.0, 0.005, hAt(vSW + sd * s, hGx, hGy, hTf) - hC - s * tanE)); }
+      vec4 sS = sandAt(vSW, hGx, hGy, hTf); float hC = sS.w;
+      { float sh = ${SN && MAP_LITE ? 'smoothstep(0.004, 0.05, -hC) * 0.75' /* 手機雪地：凹越深越藍（雪坑本來就是藍藍的） */ : 'sS.z'};
         ${SN ? `sh = max(sh, smoothstep(0.01, 0.06, -hC) * 0.55);   // 雪：深的坑底照不到光，偏藍
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.74, 0.95), sh * max(hNear, 0.5) * 0.85) * (1.0 + clamp(hC * 2.0, -0.08, 0.03));` : `diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.7, 0.84), sh * hNear * 0.8) * (1.0 + clamp(hC * 3.0, -0.12, 0.04));`}
         float ld = min(min(lnDist(vSW, uLn[0]), lnDist(vSW, uLn[1])), min(lnDist(vSW, uLn[2]), lnDist(vSW, uLn[3])));
         diffuseColor.rgb *= mix(vec3(1.0), ${SN ? 'vec3(0.8, 0.86, 0.97)' : 'vec3(0.72, 0.66, 0.58)'}, exp(-pow(ld / (uLnW * 1.1), 2.0))); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { ${MAP_LITE ? 'vec2 hgr = gAt(vSW, hGx, hGy, hTf); vec3 hg = vec3(-hgr.x, 0.0, -hgr.y) * 2.2' : `float hl = hAt(vSW - vec2(0.02, 0.0), hGx, hGy, hTf), hr = hAt(vSW + vec2(0.02, 0.0), hGx, hGy, hTf), hd = hAt(vSW - vec2(0.0, 0.02), hGx, hGy, hTf), hu = hAt(vSW + vec2(0.0, 0.02), hGx, hGy, hTf);
-        vec3 hg = vec3(hl - hr, 0.0, hd - hu) * (2.2 / 0.04)`} * (0.4 + 0.6 * hNear);
+      { vec3 hg = vec3(-sS.x, 0.0, -sS.y) * 2.2 * (0.4 + 0.6 * hNear);
         normal = normalize(normal + mat3(viewMatrix) * hg); }`);
   };
   // 貼圖用世界座標鋪（大地面、場地細沙兩塊接得起來）：uv 直接算成 x／2.5、z／2.5
@@ -5667,16 +5905,24 @@ function mapArchGeo() {
 }
 const MAP_KARST = [[-278, -42, 120, 34, 1.3], [-288, 2, 150, 40, 2.9], [-272, 42, 110, 32, 4.1], [-318, -62, 95, 30, 5.7], [-322, 32, 130, 38, 7.2], [-260, -78, 72, 22, 8.4], [-342, -12, 140, 45, 9.6]];   // 沙灘盡頭（-x）一整座石灰岩（mapBuildCliffs 轉到海那一側）大山（12-11 使用者照片：山壁要這麼大）：x、z、高、粗、亂數；離球場 250 m 以上（照片：遠遠的沙灘盡頭）
 // 岩石材質：用世界座標的立體雜訊推出細碎凹凸（打光有一點一點的陰影）、顏色深淺不均，遠看才像真的石頭
+// 12-24 岩石的雜訊：以前每個點要現算 190 多次亂數（內建顯示晶片光這座山就 3 毫秒）→ 電腦改成查一張 32×32×32 的亂數方塊，一樣的內插、一樣的粗細
+function mapRockNoise() {
+  if (MAPX.rkTex) return MAPX.rkTex;
+  const N = 32, a = new Uint8Array(N * N * N), r = rnd32(77); for (let i = 0; i < a.length; i++) a[i] = r() * 256;
+  const t = new THREE.Data3DTexture(a, N, N, N); t.format = THREE.RedFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  return (MAPX.rkTex = t);
+}
 function mapRockMat() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, envMapIntensity: 0.5 });
-  m.customProgramCacheKey = () => MAP_LITE ? 'mapRockL' : 'mapRock1';
+  m.customProgramCacheKey = () => MAP_LITE ? 'mapRockL' : 'mapRock2';
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = 'varying vec3 vRW;\nvarying vec3 vRN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRW = (modelMatrix * vec4(transformed, 1.0)).xyz; vRN = normalize(mat3(modelMatrix) * objectNormal);');
+    if (!MAP_LITE) sh.uniforms.uRk = { value: mapRockNoise() };
     sh.fragmentShader = `varying vec3 vRW;
 varying vec3 vRN;
-float rkH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float rkN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(rkH(i), rkH(i + vec3(1, 0, 0)), f.x), mix(rkH(i + vec3(0, 1, 0)), rkH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(rkH(i + vec3(0, 0, 1)), rkH(i + vec3(1, 0, 1)), f.x), mix(rkH(i + vec3(0, 1, 1)), rkH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+${MAP_LITE ? '' : 'precision highp sampler3D;\nuniform sampler3D uRk;\n'}float rkH(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+${MAP_LITE ? `float rkN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(rkH(i), rkH(i + vec3(1, 0, 0)), f.x), mix(rkH(i + vec3(0, 1, 0)), rkH(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(rkH(i + vec3(0, 0, 1)), rkH(i + vec3(1, 0, 1)), f.x), mix(rkH(i + vec3(0, 1, 1)), rkH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }` : 'float rkN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return texture(uRk, (mod(i, 32.0) + f + 0.5) / 32.0).r; }'}
 float rkF(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * rkN(p); p = p * 2.07 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
 ` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -5810,6 +6056,7 @@ function mapLight(on) {
     if (!MAPX.save) MAPX.save = { bg: scene.background, env: scene.environment, fog: scene.fog, hemi: [hemi.color.getHex(), hemi.groundColor.getHex(), hemi.intensity], sun: [sun.color.getHex(), sun.intensity, sun.position.clone()], fill: fill.intensity };
     if (MAPX.kind === 'arena') { arenaLight(); return; }
     if (MAPX.kind === 'snow') { snowLight(); return; }
+    if (MAPX.kind === 'paddy') { paddyLight(); return; }
     const sky = MAPX.sky || (MAPX.sky = mapSkyTex());
     scene.background = sky;
     if (!MAPX.env) { const pm = new THREE.PMREMGenerator(renderer); MAPX.env = pm.fromEquirectangular(sky).texture; pm.dispose(); }
@@ -5822,7 +6069,7 @@ function mapLight(on) {
   } else if (MAPX.save) {
     const s = MAPX.save; scene.background = s.bg; scene.environment = s.env; scene.fog = s.fog;
     hemi.color.setHex(s.hemi[0]); hemi.groundColor.setHex(s.hemi[1]); hemi.intensity = s.hemi[2];
-    sun.color.setHex(s.sun[0]); sun.intensity = s.sun[1]; sun.position.copy(s.sun[2]); fill.intensity = s.fill; ground.visible = true; MAPX.save = null; BALL_OPEN.on = BALL_OPEN.sand = false;
+    sun.color.setHex(s.sun[0]); sun.intensity = s.sun[1]; sun.position.copy(s.sun[2]); fill.intensity = s.fill; ground.visible = true; MAPX.save = null; BALL_OPEN.on = BALL_OPEN.sand = BALL_OPEN.wet = false;
   }
 }
 // 場線（使用者：「沙灘上的界外線有一點違和」）：不畫在地上，改成真的藍色織帶——5 cm 寬、壓在沙上跟著起伏、一點點彎，四個角有固定釘
@@ -5861,7 +6108,7 @@ function mapAfterBuild() {
   if (!kind) return;
   if (typeof BATCH !== 'undefined' && BATCH.on) batchOff();   // 下一格會照新的顯示狀態重新合併
   if (kind === 'arena') { arenaAfterBuild(); return; }
-  if (!MAPX.g) { MAPX.g = kind === 'snow' ? snowBuild() : mapBuildBeach(); scene.add(MAPX.g); mapLight(true); }
+  if (!MAPX.g) { MAPX.g = kind === 'snow' ? snowBuild() : kind === 'paddy' ? paddyBuild() : mapBuildBeach(); scene.add(MAPX.g); mapLight(true); }
   buildingGroup.visible = false; zonesGroup.visible = false;
   const keep = new Set(); let changed = false;
   for (const it of state.items) {
@@ -5870,8 +6117,9 @@ function mapAfterBuild() {
     if (CAT[it.type]?.court !== 'vb') continue;
     g.traverse((o) => { if (o.userData.ink || o.userData.courtFloor) o.visible = false; });   // 室內球場的地板和外圍描邊線
     g.traverse((o) => { if (!o.isMesh || !o.castShadow) return; if (o.userData.antenna) { o.castShadow = false; return; } o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox, sx = (b.max.x - b.min.x) * o.scale.x, sy = (b.max.y - b.min.y) * o.scale.y, sz = (b.max.z - b.min.z) * o.scale.z; if (Math.max(sx, sz) < 0.06 && sy > 0.8) o.castShadow = false; });   // 標誌桿這種細長的不投影：沙灘太陽低，影子是一條長直線劃過球場
+    if (kind === 'paddy') paddyPosts(g);   // 水田：球柱換成鐵管
     const key = `${it.id}|${it.x}|${it.z}|${it.rot}`; keep.add(key);
-    if (!MAPX.marks.has(key)) { const m = mapCourtMarks(it); MAPX.g.add(m); MAPX.marks.set(key, m); changed = true; }
+    if (!MAPX.marks.has(key)) { const m = kind === 'paddy' ? paddyMarks(it) : mapCourtMarks(it); MAPX.g.add(m); MAPX.marks.set(key, m); changed = true; }
   }
   for (const [k, m] of MAPX.marks) if (!keep.has(k)) { MAPX.g.remove(m); m.traverse((o) => o.geometry?.dispose()); MAPX.marks.delete(k); changed = true; }
   if (changed) hfMarksRebuild([...MAPX.marks.values()].flatMap((m) => m.userData.hfLines || []));
@@ -5880,6 +6128,7 @@ function mapStep(dt) {
   if (mapSoft()) { mapBallSandTick(); mapMoundTick(dt); }
   if (!MAPX.g) return;
   if (MAPX.kind === 'arena') { arenaTick(dt); return; }
+  if (MAPX.kind === 'paddy') { const now = performance.now(); paddyTick(dt); mapSandTick(now); mapSandParts(dt); return; }
   if (MAPX.kind === 'snow') { MAPX.t += dt; snowTick(dt, MAPX.t); const now = performance.now(); mapSandTick(now); mapSandParts(dt); return; }
   MAPX.t += dt;
   if (MAPX.seaU) { MAPX.seaU.uT.value = MAPX.t; MAPX.seaU.uSunV.value.copy(MAP_SUN_SKY).transformDirection(camera.matrixWorldInverse); }
@@ -5894,7 +6143,7 @@ const MAP_SAND_SND = new Set(['floor', 'land', 'squeak', 'step', 'slide']);
 // 噴起來的沙粒：每顆有自己的速度，掉回地面就停住、整團 1 秒內淡掉
 function mapSandBurst(x, y, z, n, spd, up, dx = 0, dz = 0, push = 0, size = 0.07, dark = 0) {
   if (!SAND.dot) { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'), gr = g.createRadialGradient(8, 8, 1, 8, 8, 8); gr.addColorStop(0, '#fff'); gr.addColorStop(0.7, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 16, 16); SAND.dot = new THREE.CanvasTexture(c); }
-  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), V = new Float32Array(n * 3), cols = (MAPX.kind === 'snow' ? [[0.97, 0.98, 1], [0.86, 0.9, 0.97], [1, 1, 1]] : [[0.82, 0.7, 0.5], [0.72, 0.6, 0.42], [0.9, 0.8, 0.62]]).map((c) => dark ? [c[0] * 0.5, c[1] * 0.4, c[2] * 0.29] : c);   /* dark＝翻上來的濕沙，跟地面分得開 */
+  const P = new Float32Array(n * 3), C = new Float32Array(n * 3), V = new Float32Array(n * 3), wet = MAPX.kind === 'paddy', cols = (wet ? [[0.42, 0.35, 0.26], [0.28, 0.22, 0.15], [0.66, 0.6, 0.5]] : MAPX.kind === 'snow' ? [[0.97, 0.98, 1], [0.86, 0.9, 0.97], [1, 1, 1]] : [[0.82, 0.7, 0.5], [0.72, 0.6, 0.42], [0.9, 0.8, 0.62]]).map((c) => dark && !wet ? [c[0] * 0.5, c[1] * 0.4, c[2] * 0.29] : c);   /* dark＝翻上來的濕沙，跟地面分得開 */
   for (let i = 0; i < n; i++) {
     const a = fxRandom() * Math.PI * 2, s = spd * (0.3 + fxRandom() * 0.8), k = cols[i % 3], pu = push * (0.4 + fxRandom() * 0.9);
     P[i * 3] = x + (fxRandom() - 0.5) * 0.1; P[i * 3 + 1] = y; P[i * 3 + 2] = z + (fxRandom() - 0.5) * 0.1;
@@ -5906,13 +6155,14 @@ function mapSandBurst(x, y, z, n, spd, up, dx = 0, dz = 0, push = 0, size = 0.07
   MAPX.g.add(m); SAND.parts.push({ m, V, t: 0 });
 }
 function mapSandParts(dt) {
+  const G0 = MAPX.kind === 'paddy' ? PADDY_WY : 0.012;   // 掉到哪裡停：水田是水面
   SAND.parts = SAND.parts.filter((q) => {
     q.t += dt; const a = q.m.geometry.attributes.position, p = a.array, V = q.V;
     for (let i = 0; i < V.length; i += 3) {
-      if (p[i + 1] <= 0.012 && V[i + 1] <= 0) continue;   // 已經掉回沙上
+      if (p[i + 1] <= G0 && V[i + 1] <= 0) continue;   // 已經掉回沙上
       V[i + 1] -= 9.8 * dt; V[i] *= 1 - dt * 0.8; V[i + 2] *= 1 - dt * 0.8;
       p[i] += V[i] * dt; p[i + 1] += V[i + 1] * dt; p[i + 2] += V[i + 2] * dt;
-      if (p[i + 1] < 0.012) { p[i + 1] = 0.012; V[i + 1] = 0; }
+      if (p[i + 1] < G0) { p[i + 1] = G0; V[i + 1] = 0; }
     }
     a.needsUpdate = true; q.m.material.opacity = Math.min(1, 2.5 * (1 - q.t / 1.1));
     if (q.t > 1.1) { MAPX.g.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); return false; }
@@ -5923,6 +6173,7 @@ function mapSandParts(dt) {
 //   12-14 使用者「把球釘進沙灘中」：n＝釘多深（0～1），重扣再往前上方掀起一片沙
 function mapNail(b) { return b.fallV ? clamp((sandDepth(b.fallV, b.fallD ? Math.hypot(b.fallD[0], b.fallD[1]) : 0) - 0.035) / 0.055, 0, 1) : 0; }
 function mapSandHit(p, k, n = 0, d = null) {
+  if (MAPX.kind === 'paddy') { paddyHit(p, k, n); return; }
   if (n > 0.1) {
     const s = d ? Math.hypot(d[0], d[1]) : 0, ux = s > 1 ? d[0] / s : 0, uz = s > 1 ? d[1] / s : 0, q = MAP_LITE ? 0.35 : 1;
     mapSandBurst(p.x + ux * 0.08, 0.04, p.z + uz * 0.08, Math.round(150 * n * q), 0.5 + 0.5 * n, 2.6 + 2.4 * n, ux, uz, 1.2 + 2.2 * n, 0.07);   // 往球飛的方向掀起來
@@ -5973,6 +6224,7 @@ function mapMoundTick(dt) {
 }
 // 12-13 開局卡頓：噴沙、沙堆、球上的沙，以前都是第一次碰地／碰球才準備畫法（手機頓 0.3 秒）→ 各做一個給 vbWarmFx 先編譯、先畫過（真的做一次再從清單拿出來，跟比賽用的一模一樣）
 function mapWarmList() {
+  if (MAPX.kind === 'paddy' && MAPX.g) { mapSandBurst(0, 0, 0, 2, 0, 0); const m = SAND.parts.pop().m; m.removeFromParent(); return [m]; }
   if (!mapSoft() || !MAPX.g || !MAPX.sandMat) return [];
   const out = [];
   mapSandBurst(0, 0, 0, 2, 0, 0); out.push(SAND.parts.pop().m);
@@ -5982,7 +6234,7 @@ function mapWarmList() {
   return out;
 }
 function mapBallSandTick() {
-  if (MAP_LITE || MAPX.kind === 'snow') return;
+  if (MAP_LITE || MAPX.kind !== 'beach') return;
   if (!SAND.ballMat) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'), r = rnd32(77);
     for (let i = 0; i < 2200; i++) { const y = 128 * (0.5 + Math.asin(r() * 2 - 1) / Math.PI); g.fillStyle = ['#CDB48C', '#B89C72', '#E2D2B2'][i % 3]; g.globalAlpha = 0.7 + r() * 0.3; g.beginPath(); g.arc(r() * 256, y, 0.7 + r() * 1.6, 0, Math.PI * 2); g.fill(); }
@@ -5997,7 +6249,7 @@ function mapBallSandTick() {
 }
 // 碰到球（舉球、扣球、接球…）：沙從球上抖下來（第一人稱貼著球看得到），球上的沙少一點
 function mapBallTouch(b, kind) {
-  if (MAP_LITE || MAPX.kind === 'snow') return;
+  if (MAP_LITE || MAPX.kind !== 'beach') return;
   const s = MAPX.ballSand || 0, p = b.m.position, n = Math.round(10 + 50 * s) + (kind === 'spike' ? 12 : 0);
   mapSandBurst(p.x, p.y - 0.05, p.z, n, 0.35, 0.5, 0, 0, 0, 0.025);
   MAPX.ballSand = s * 0.82;
@@ -6005,6 +6257,7 @@ function mapBallTouch(b, kind) {
 // 撲救：身體貼到沙上那一刻，往撲出去的方向噴一大片沙＋身體底下壓出一道拖痕
 function mapSandDive(x, z, dx, dz) {
   const L = Math.hypot(dx, dz); if (L < 1e-3) { dx = 0; dz = -1; } else { dx /= L; dz /= L; }   /* 方向一定要有：0 的話 hfDrag 會把整塊 2.4 m 正方形壓下去（12-14 使用者：地圖上怎麼會有一個正方形） */
+  if (MAPX.kind === 'paddy') { paddyDive(x, z, dx, dz); return; }
   hfDrag(x, z, dx, dz);
   // 12-14 使用者「撲下去沙子沒有噴起來」：以前全噴在胸口正前面，從背後看被身體擋住 → 胸口往前掀一大片，再從身體兩邊往外、往上翻
   const q = MAP_LITE ? 0.35 : 1;
@@ -6017,6 +6270,7 @@ function mapSandDive(x, z, dx, dz) {
 }
 function mapSandStep(x, z, yaw, foot, exact) {
   const ox = exact ? 0 : Math.cos(yaw) * 0.12 * foot, oz = exact ? 0 : -Math.sin(yaw) * 0.12 * foot;
+  if (MAPX.kind === 'paddy') { paddyStep(x + ox, z + oz, foot); return; }
   const sn = MAPX.kind === 'snow'; hfFoot(x + ox, z + oz, yaw, foot > 0 ? -1 : 1, sn ? 0.055 + fxRandom() * 0.015 : 0.025 + fxRandom() * 0.012, false);   // 12-21 使用者「雪地要厚 踩進去會有陷下去的感覺」：腳印 5.5～7 cm 深
   const now = performance.now(), p = SAND.a.set(x + ox, 0.05, z + oz);
   if (!MAP_LITE && SAND.parts.length < 40 && p.distanceTo(camera.position) < 9) mapSandBurst(p.x, 0.03, p.z, 7, 0.35, 0.9, 0, 0, 0, 0.045);   // 跑步踢起一點沙
@@ -6036,7 +6290,7 @@ function mapDiveTrack(key, av, on, now) {
 // 身上沾的沙（12-14 使用者：同一球內越打越多）：撲到沙上一次沾一大片，跑跳慢慢沾一點；下一球發球前 1.5 秒內拍掉。key＝'me' 或人物
 const BODY_SAND = new Map();
 function mapBodySand(key, av, now) {
-  if (MAP_LITE || MAPX.kind === 'snow') return 0;
+  if (MAP_LITE || MAPX.kind !== 'beach') return 0;
   let q = BODY_SAND.get(key); if (!q) BODY_SAND.set(key, (q = { v: 0, done: false, t: now }));
   const dt = Math.min(0.1, (now - q.t) / 1000), dv = SAND.dives.get(key === 'me' && av ? av : key); q.t = now;
   if (dv && dv.done && !q.done && now - (q.at || 0) > 1200) { q.v = Math.min(0.62, q.v + 0.2); q.at = now; } q.done = !!(dv && dv.done);
@@ -6082,6 +6336,13 @@ function mapSandSfx(ac, kind, q, vol, pan) {
     else if (kind === 'land') { noise(0.16, 'bandpass', 2600, 1.2, 0.7, t, 1300); noise(0.12, 'lowpass', 600, 0.7, 0.5); }
     else if (kind === 'step') { const f = 2200 * (0.85 + fxRandom() * 0.3); noise(0.06, 'bandpass', f, 1.6, 0.45 * p, t, f * 0.6); noise(0.07, 'bandpass', f * 0.7, 1.4, 0.35 * p, t + 0.035, f * 0.45); noise(0.07, 'lowpass', 380, 0.7, 0.4 * p); }
     else if (kind === 'slide') { noise(0.55, 'bandpass', 2400, 0.9, 0.22, t, 700); noise(0.2, 'lowpass', 450, 0.7, 0.35); thump(60, 0.08, 0.25); }
+    return true;
+  }
+  if (MAPX.kind === 'paddy') {   // 泥水：嘩啦一聲＋水珠掉回去的細聲，底下一點悶悶的泥
+    if (kind === 'floor') { noise(0.3, 'bandpass', 1500, 0.6, 1.1 * p, t, 500); noise(0.35, 'highpass', 3200, 0.7, 0.28 * p, t + 0.05); noise(0.14, 'lowpass', 500, 0.7, 1.1 * p); thump(90, 0.1, 0.8 * p); }
+    else if (kind === 'land') { noise(0.26, 'bandpass', 1200, 0.7, 0.8, t, 450); noise(0.25, 'highpass', 3000, 0.7, 0.16, t + 0.05); noise(0.13, 'lowpass', 420, 0.7, 0.6); }
+    else if (kind === 'step') { const f = 1000 * (0.8 + fxRandom() * 0.5); noise(0.13, 'bandpass', f, 0.9, 0.5 * p, t, f * 0.45); noise(0.1, 'highpass', 3400, 0.7, 0.1 * p, t + 0.05); noise(0.07, 'bandpass', 420, 2.2, 0.45 * p, t + 0.02, 760); }
+    else if (kind === 'slide') { noise(0.6, 'bandpass', 1300, 0.6, 0.55, t, 420); noise(0.5, 'highpass', 2800, 0.7, 0.18, t + 0.06); thump(65, 0.09, 0.35); }
     return true;
   }
   if (kind === 'floor') { noise(0.2, 'lowpass', 1000, 0.7, 1.4 * p); noise(0.3, 'bandpass', 2600, 0.8, 0.4 * p, t + 0.01, 1100); thump(85, 0.1, 1.0 * p); }   // 悶悶的「噗」＋沙灑開的沙沙
@@ -6250,7 +6511,6 @@ function snowLight() {
   sun.color.set('#CFDDFF'); sun.intensity = 1.55; sun.position.copy(SNOW_SUN);
   fill.intensity = 0.3; ground.visible = false;
   BALL_OPEN.on = BALL_OPEN.sand = true;
-  if (MAPX.sandU) MAPX.sandU.uSunL.value = SNOW_SUN.clone().normalize();   // 雪坑的影子照這個光算
 }
 // ---- 走得到的範圍：擋住看得到的東西（看台、聖誕樹、雪橇、雪人、木屋）
 const SNOW_SOLID = [[0, 18.5, 1.5, 1.5], [0, -20, 3.4, 3.4], [-6.1, -17.6, 2.9, 0.75], [-10.4, -16.4, 0.3, 0.3], [0, -16.3, 4.5, 0.15], [5.9, -16.8, 0.65, 0.35], [-2.8, -17.2, 0.3, 0.3], [-20.6, -11.2, 0.3, 0.3], [21.05, 12.6, 0.5, 0.4], [-22, 4, 0.3, 0.3], [-13, -16.4, 0.15, 0.15], [13, -16.4, 0.15, 0.15], [-20, -16.4, 0.15, 0.15], [20, -16.4, 0.15, 0.15], [21, -9.5, 0.6, 0.6], [-21.5, 7.5, 0.6, 0.6], [9, -17, 0.6, 0.6], [22.5, 10, 0.6, 0.6], [-23, -12, 0.9, 0.9], [23.5, -14, 0.9, 0.9], [-23.5, 13.5, 0.9, 0.9], [23.5, 13.5, 0.9, 0.9], [-10, -20.5, 0.15, 0.15], [10, -20.5, 0.15, 0.15]];   // 最後兩個：燈帶的細桿
@@ -9696,6 +9956,7 @@ function ballArrowStep() {
 // 12-24 第一人稱扣完球落地，畫面會瞬間往上彈：扣球在空中時鏡頭自動低最多 12 度（walk.air.camOff，打到球後一直留著），落地那一格整個拿掉
 //   → 瞄的方向（walk.pitch）照舊馬上回去、判定不變，只有畫面用 0.35 秒慢慢回來；空中揮空後突然換角度也一樣接順
 const LAND_EASE = 0.35;
+const LAND_EASE_ON = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 使用者還沒說可以上正式站，先只在測試站
 function walkLandEase(dt) {
   const co = (walk.air && walk.air.camOff) || 0, dc = co - (walk.leP || 0), L = walk.le || (walk.le = { a: 0, t: 1, v: 0 }); walk.leP = co;
   L.t = Math.min(1, L.t + dt / LAND_EASE); L.v = L.a * (1 - L.t * L.t * (3 - 2 * L.t));
@@ -9811,7 +10072,7 @@ function updateWalk(dt) {
     else if (pose === 'set' && (walk.setAim || walk.setQ)) { const sb = walk.setQ && walk.setQ.b ? walk.setQ.b : (vbManualSetBall() || {}).b;
       if (sb && sb.v.y <= 0.5 && sb.m.position.distanceTo(camera.position) < 1.4) { const dx = sb.m.position.x - walk.x, dz = sb.m.position.z - walk.z, hd = Math.hypot(dx, dz); if (hd > 0.01) { tl = clamp(hd - 0.35, 0, 0.25); walk.blX = dx / hd; walk.blZ = dz / hd; walk.blY = 0; } } }
     walk.blL = (walk.blL || 0) + (tl - (walk.blL || 0)) * Math.min(1, dt * (tl > (walk.blL || 0) ? 30 : 4)); }   // 鏡頭在判定（vbUpdate）之後才挪，判定照舊用沒前傾的位置
-  const bl = vbBackLook(dt), le = walkLandEase(dt);
+  const bl = vbBackLook(dt), le = LAND_EASE_ON ? walkLandEase(dt) : 0;
   camera.rotation.order = 'YXZ'; camera.rotation.set(walk.pitch + FP_HIT.pitch + le + (bl ? bl.pitch : 0) + (walk.fdP || 0), walk.yaw, FP_HIT.roll + (bl ? bl.roll : 0));   /* FP_HIT＝自己碰到球時鏡頭頓一下、bl＝背舉出手後仰頭看球（瞄準照 walk.pitch，不受影響） */
   if (performance.now() - walk.lastZ > 180) { walk.lastZ = performance.now(); updateZoneCard(); }
   if (performance.now() - walk.lastF > 90) { walk.lastF = performance.now(); updateFocus(); }
@@ -10225,7 +10486,7 @@ function renderCamView(now) {
   avatar.position.set(walk.x, walk.sit ? walk.sit.eye - 1.6 : 0, walk.z); avatar.rotation.y = walk.yaw + Math.PI; avatar.visible = true;
   const hv = hands.visible; hands.visible = false;
   const src = renderer.domElement; camView.cam.aspect = src.width / src.height; camView.cam.updateProjectionMatrix();
-  realSync(); renderer.render(scene, camView.cam);
+  realSync(); { const h0 = phoneLightOn(); try { renderer.render(scene, camView.cam); } finally { phoneLightOff(h0); } }
   // 從整張畫面裁出 16:9 放進小視窗
   const cv = $('cv-canvas'), ctx = cv.getContext('2d'), sw = Math.min(src.width, (src.height * 16) / 9), sh = (sw * 9) / 16;
   ctx.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, cv.width, cv.height);
@@ -11246,7 +11507,7 @@ function vmExtSync(x) {
 const BALL_WORLD = { R: BALL_R, H: 9, segs: [], nets: [], toLocal: toLocalOf, netTop: 2.43, netRoll: k => vbNetRoll(k), now: () => performance.now(), midpoint: false, sand: false };
 // 沙灘、連線時別人負責的球：照回報的落點直接陷進沙裡停住（木地板是照回報的速度彈起來）
 //   hit＝往下的速度、d＝水平速度 [x, z]（落地那一刻的；越重插越深，噴沙和沙堆也照這個）
-function ballSandLand(b, hit, d) { b.fallV = hit; b.fallD = d || null; b.sink = 0; b.m.position.y = BALL_R - sandSink(b, hit, d ? Math.hypot(d[0], d[1]) : 0); b.v.set(0, 0, 0); b.acc = null; b.float = null; }
+function ballSandLand(b, hit, d) { b.fallV = hit; b.fallD = d || null; b.sink = 0; b.m.position.y = BALL_R - sandSink(b, hit, d ? Math.hypot(d[0], d[1]) : 0, BALL_OPEN.wet ? 0.3 : 1); b.v.set(0, 0, 0); b.acc = null; b.float = null; }
 const BALL_HOOKS = {
   floorWait(b, p) {   /* WEB-023：別人負責的球先落地，停住等回報 */
     if (!(NET.on && b.room && !NET.ownBall && !b.floorReport && !b.waitFloor && b.v.y < 0)) return false;
@@ -11290,7 +11551,7 @@ function updateBalls(dt) {
     const flightDt = dt + catchup;
     const steps = ballSubsteps(b.v.length(), flightDt * VB.ts, catchup ? 512 : 96), h = (flightDt * VB.ts) / steps;
     BALL_WORLD.H = H; BALL_WORLD.segs = BALL_OPEN.on && !BALL_OPEN.sand && b.m.position.y < 1.1 ? ARENA_SEGS : segs;   /* 大型體育館：場邊擋板只有 1 m 高，高的球飛進觀眾席 */ BALL_WORLD.nets = netCourts; BALL_WORLD.netTop = NETS[state.net].h;
-    BALL_WORLD.sand = BALL_OPEN.sand;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
+    BALL_WORLD.sand = BALL_OPEN.wet ? 0.3 : BALL_OPEN.sand;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
     BALL_WORLD.midpoint = VM.on && VM.wire && b === VM.ball;
     for (let k = 0; k < steps; k++) if (!ballSubstep(b, b.m.position, h, BALL_WORLD, BALL_HOOKS)) break;   /* B1：球的物理在 engine/ball.js（伺服器共用） */
     if (b.err) netSmoothBall(b, dt, netCourts);
@@ -12447,7 +12708,7 @@ function avGroundChains(av) {
   const P = av._gp || (av._gp = avGroundPts(av)), pick = (os) => P.map((p, i) => (os.includes(p[0]) ? i : -1)).filter((i) => i >= 0);
   return { all: P.map((_, i) => i), torso: pick([av.spine, av.root, av.head]), limbs: [0, 1].flatMap((i) => [[av.arms[i], pick([av.arms[i], av.elbows[i], av.hands[i]])], [av.legs[i], pick([av.legs[i], av.knees[i], av.feet[i]].filter(Boolean))]]) };
 }
-function avLowest(av, idx, out) { let m = Infinity; for (const i of idx) { const [o, x, y, z] = av._gp[i]; GP_V.set(x, y, z); o.localToWorld(GP_V); if (GP_V.y < m) { m = GP_V.y; if (out) out.copy(GP_V); } } return m; }
+function avLowest(av, idx, out) { let m = Infinity; for (const i of idx) { const [o, x, y, z] = av._gp[i]; GP_V.set(x, y, z).applyMatrix4(o.matrixWorld); if (GP_V.y < m) { m = GP_V.y; if (out) out.copy(GP_V); } } return m; }
 // 一隻手／腳穿進地板：整節以肩膀（髖）為軸轉，讓最低點剛好在地板上（水平方向不變，像手腳平貼在地上）
 function avLimbUp(av, bone, idx, gy) {
   for (let it = 0; it < 3; it++) {
@@ -12615,7 +12876,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
   if (DK) avGroundSolve(av, DK, fa);   // 撲救：照關鍵格指定的部位貼地（往上、往下都會），手腳不再把人撐高
   else {
     const gy = av.g.getWorldPosition(GP_V).y; let minY = Infinity;
-    for (const [o, x, y, z] of av._gp || (av._gp = avGroundPts(av))) { GP_V.set(x, y, z); o.localToWorld(GP_V); if (GP_V.y < minY) minY = GP_V.y; }
+    for (const [o, x, y, z] of av._gp || (av._gp = avGroundPts(av))) { GP_V.set(x, y, z).applyMatrix4(o.matrixWorld); if (GP_V.y < minY) minY = GP_V.y; }   /* 12-24 省計算：上面剛整個算過位置，直接用，不要每個點都從頭往上再算一次（結果一樣） */
     if (minY < gy + 0.022) { R.position.y += (gy + 0.022 - minY) / (av.g.scale.y || 1); R.updateMatrixWorld(true); }   // 場地表面比 0 高一點（最多約 2.2 cm）
   }
   av._tk = P.touch && fa < 0.5 ? P.touch : null; av._setBk = av._tk === 'set' && (P.head?.[0] || 0) < -0.5; av._setPs = av._tk === 'set' && P.el[0] < 0.6; /* 背舉、推出去（realOneSet 用） */ av._reachW = 0; av._drv = performance.now(); LIVE_AVS.add(av);   /* 擊球瞬間鎖定（touchPass）要知道誰在場上、正在做什麼動作 */
@@ -12721,6 +12982,7 @@ function avTouch(av, kind, noBody = false) {
       av._bodyT = av._bodyKeep = { z: clamp(Math.asin(clamp(D.z / h, -1, 1)), -A, A), x: clamp(-Math.asin(clamp(D.x / h, -1, 1)), -A, A), dip: kind === 'spike' || kind === 'block' ? 0 : clamp(-D.y, 0, BODY_REACH.dip), up: kind === 'bump' ? 0 : clamp(D.y, 0, BODY_REACH.up) };
     }
   }
+  if (kind === 'block' && TCH_CFG.block.still) return;   // 12-24 使用者「手會一直抖」：球很快，一兩格就把手拉下去 50 公分碰球、球走了又彈回來。攔網手擺好就好，只順著球挪一點（js/avatar-real.js 3b）
   let w = clamp(1 - ex / band, 0, 1); w = w * w * (3 - 2 * w); if (w < 0.01) return;
   if (kind === 'set') (av._reachB || (av._reachB = new THREE.Vector3())).copy(av === TP.av ? fpbSetTarget(av, TCH.B) : TCH.B);   /* 舉球：新角色的手直接對準真正的球（js/avatar-real.js） */   /* 12-17 第一人稱看自己的身體：自己的手先擺到會碰到球的那一點等球（11-z-fp-body.js） */
   av._reachW = Math.max(av._reachW || 0, w);   /* 新角色（js/avatar-real.js）照這個比重把手對準公仔的手；球不在旁邊時手照姿勢本身擺 */
@@ -12786,9 +13048,9 @@ function touchPass() {
     const ub = (now - L.t0) / 1000 * (VB.ts || 1) / L.tau;   // 球的時間（房間球速放慢時球的時間也慢）
     if ((u >= 1 && ub >= 1) || !LIVE_AVS.has(L.av)) { U.lock = null; continue; }
     const sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-    if (u < 1) avReachTo(L.av, kd, L.C, 1 - sm(((now - L.t0) / 1000 / 0.1 - 0.55) / 0.45));   // 手只在擊球點停 0.1 秒（跟以前一樣），之後交給跟隨動作（avKick）
+    if (u < 1 && !(kd === 'block' && TCH_CFG.block.still)) avReachTo(L.av, kd, L.C, 1 - sm(((now - L.t0) / 1000 / 0.1 - 0.55) / 0.45));   // 手只在擊球點停 0.1 秒（跟以前一樣），之後交給跟隨動作（avKick）
     // 球心：先在「剛好貼著手」的位置（擊球點＋手還差的距離），再照球的時間等速接回真正的位置
-    if (!L.off) { L.off = kd === 'bump' && L.av.real ? realBumpSlide(L.av, p) : TCH.V.copy(L.C).add(TCH.P).sub(p).clone(); if (L.off.length() > 0.08 && !(kd === 'bump' && L.av.real)) L.off.setLength(0.08); }   /* 12-10：真人模型墊球是手平台去貼球（bumpOnBall），球只沿著前臂挪到中段（快球一格飛 20 cm，碰到時可能已經滑到手肘） */   // 2026-11-23：畫面上最多把球挪 8 cm 貼到手上，不會看到球被硬拉過去
+    if (!L.off) { L.off = kd === 'block' && TCH_CFG.block.still ? new THREE.Vector3() : kd === 'bump' && L.av.real ? realBumpSlide(L.av, p) : TCH.V.copy(L.C).add(TCH.P).sub(p).clone(); if (L.off.length() > 0.08 && !(kd === 'bump' && L.av.real)) L.off.setLength(0.08); }   /* 12-10：真人模型墊球是手平台去貼球（bumpOnBall），球只沿著前臂挪到中段（快球一格飛 20 cm，碰到時可能已經滑到手肘） */   // 2026-11-23：畫面上最多把球挪 8 cm 貼到手上，不會看到球被硬拉過去
     const hold = TCH.V.copy(L.off).multiplyScalar(Math.max(0, 1 - ub)); U.pull = { x: hold.x, y: hold.y, z: hold.z, w: 1, t: now };
   }
 }
@@ -14387,10 +14649,10 @@ function footShPut(x, z, dx, dz, L, r, e, k) {
   F.mesh.setMatrixAt(F.n, F.m4); F.p.setXYZW(F.n, L, r, e, k); F.n++;
 }
 function footShAdd(av) {
-  const B = av.real && av.real.B; if (!B || !B.foot_l || !B.ball_l || !B.pelvis || !B.spine_03 || mapSoft() && renderer.shadowMap.enabled || FUN.mode === 'dark') return;   /* 12-17 手機沒有即時陰影：沙灘也畫 */
+  const B = av.real && av.real.B; if (!B || !B.foot_l || !B.ball_l || !B.pelvis || !B.spine_03 || mapSoft() && renderer.shadowMap.enabled && MAPX.kind !== 'paddy' /* 水面不接即時陰影，一律畫 */ || FUN.mode === 'dark') return;   /* 12-17 手機沒有即時陰影：沙灘也畫 */
   if (av.g.matrixWorld.elements[13] < -5) return;   /* 12-18 使用者「每次開局都會有隱形人的腳步在網子前面走來走去」：開局前在地板下 50 公尺預先準備的球員（vbWarmMatch／vbWarmPeople／vbWarmMe）影子高度寫死在地面，畫在場中間（0,0）＝網子前 → 人在地板下就不畫 */
   const F = FOOT_SH, A = F.a, C = F.b; if (!F.mesh) footShMesh();
-  for (const s of ['_l', '_r']) {
+  if (MAPX.kind !== 'paddy') for (const s of ['_l', '_r']) {   /* 水田：腳在水面下，腳底那兩塊不畫（會浮在水上像黑條） */
     A.setFromMatrixPosition(B['foot' + s].matrixWorld); C.setFromMatrixPosition(B['ball' + s].matrixWorld);
     const dx = C.x - A.x, dz = C.z - A.z, n = Math.hypot(dx, dz) || 1, h = Math.max(0, Math.min(C.y - 0.046, A.y - 0.1));   // h＝鞋底離地多高
     footShPut(A.x + dx * 0.5 + dx / n * 0.02, A.z + dz * 0.5 + dz / n * 0.02, dx, dz, Math.min(n, 0.2) * 0.5 + 0.04, 0.03, 0.055 + h * 0.5, 0.72 * Math.exp(-h * 9));
@@ -14401,6 +14663,7 @@ function footShAdd(av) {
 }
 function footShDone() {
   const F = FOOT_SH; if (!F.mesh) return;
+  F.mesh.position.y = MAPX.kind === 'paddy' ? PADDY_WY : 0;   /* 水田：影子在水面上 */
   F.mesh.count = F.n; F.mesh.visible = F.n > 0; if (F.n) { F.mesh.instanceMatrix.needsUpdate = true; F.p.needsUpdate = true; } F.n = 0;
 }
 // ---- 道具模式（2026-12-07 使用者）：自訂房間房主選「道具」。每一球每人隨機拿 1 個（AI 也有）；死球（有人得分）就整個重來：手上、場上、飛行中的道具全部清掉再重抽
@@ -16080,13 +16343,7 @@ function funModeChanged(rules) {
 //   three.js 0.160 的 AgX 色調也不吃 toneMappingExposure，所以不能用曝光）。在泛光之後、色調處理之前乘，球的發光暈開也一起算進去
 //   球的自發光、球旁的點光源再按比例調高 → 只有球和球附近是亮的；名條、介面是網頁元素不受影響
 const DARK = { k: 0.017, glow: 44, light: 88, line: 10 };   /* 12-07 使用者：再暗一點點（0.025→0.017，球、光、線按比例補回） */   /* AgX 會把暗部拉亮，k 要很小才像關燈 */
-const funDimPass = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, k: { value: 1 } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform sampler2D tDiffuse; uniform float k; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(c.rgb * k, c.a); }',
-});
-funDimPass.enabled = false;
-composer.insertPass(funDimPass, composer.passes.indexOf(outputPass));
+const funDimPass = { enabled: false, uniforms: { k: { value: 1 } } };   // 12-24 併進最後一段一起乘（js/post-final.js），不用多一趟
 function funDark(on) {
   if (on) {
     FUN.save = { bg: scene.background, ball: { e: ballMat.emissive.getHex(), map: ballMat.emissiveMap, i: ballMat.emissiveIntensity }, hot: { e: ballHot.emissive.getHex(), map: ballHot.emissiveMap, i: ballHot.emissiveIntensity } };
@@ -16804,14 +17061,16 @@ function funClothTick() {
 //                        3. 得分、失分後人物自己有小反應
 // 只動畫面：每台自己照球和人的位置算，判定、移動速度、連線資料都不變，伺服器（台北）不用換。
 //   自己、隊友、對手、電腦、別的真人都走 avDrive（07-net.js），所以都會做；第一人稱看自己時不做（鏡頭會跟著晃）
-const LIFE = { on: !/[?&]nolife\b/.test(location.search), turn: false, react: false,   // 一次上一種：先上防守墊步，轉身追球、得分反應給使用者看過再打開
+// 12-24 使用者看過測試站：防守墊步「我沒有看到有湊效欸」、攔網「手會一直抖」→ 改好給他看過之前，正式站先不開（LIFE_TEST）
+const LIFE_TEST = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const LIFE = { on: LIFE_TEST && !/[?&]nolife\b/.test(location.search), turn: false, react: false,   // 一次上一種：先上防守墊步，轉身追球、得分反應給使用者看過再打開
   air: new Map(), last: [-1e9, -1e9], bt: 9, n: { split: 0, turn: 0, react: 0 } };   // nolife＝拍前後對照用
-const SPL = { wait: 0.12, dip: 0.1, hop: 0.17, h: 0.055, hold: 0.62 };   // 對方離地後幾秒開始蹲、蹲多久、離地多久、跳多高（公尺）、壓低站多久
+const SPL = { wait: 0.12, dip: 0.1, hop: 0.2, h: 0.11, hold: 0.8 };   // 對方離地後幾秒開始蹲、蹲多久、離地多久、跳多高（公尺）、壓低站多久
 const lifeEase = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 function lifeHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }   // 同一個人、同一分，每台算出來一樣 → 兩邊畫面做一樣的反應
 AVP.splDip = { ...AVP.ready, hip: [0.5, 0.5], kn: [0.92, 0.92], hab: [0.12, 0.12], sp: 0.42 };
-AVP.splAir = { ...AVP.ready, sh: [[-0.7, 0.34], [-0.7, 0.34]], el: [0.8, 0.8], hip: [0.42, 0.42], kn: [0.62, 0.62], hab: [0.3, 0.3], sp: 0.34 };
-AVP.splLow = { ...AVP.ready, sh: [[-0.68, 0.3], [-0.68, 0.3]], el: [0.78, 0.78], hip: [0.95, 0.95], kn: [1.42, 1.42], hab: [0.33, 0.33], sp: 0.6 };
+AVP.splAir = { ...AVP.ready, sh: [[-0.7, 0.34], [-0.7, 0.34]], el: [0.8, 0.8], hip: [0.42, 0.42], kn: [0.62, 0.62], hab: [0.38, 0.38], sp: 0.34 };
+AVP.splLow = { ...AVP.ready, sh: [[-0.72, 0.42], [-0.72, 0.42]], el: [0.72, 0.72], hip: [1.1, 1.1], kn: [1.66, 1.66], hab: [0.42, 0.42], sp: 0.66 };
 // 反應：[離開始幾秒, 姿勢]；得分三種、失分三種
 const RX = (o) => ({ ...AVP.idle, arm: 0, ...o });
 const RX_FIST0 = RX({ sh: [[-1.15, 0.2], [-0.1, 0.14]], el: [1.75, 0.45], sp: 0.02 }), RX_FIST1 = RX({ sh: [[-0.35, 0.16], [-0.1, 0.14]], el: [1.95, 0.45], sp: 0.2, hip: [0.2, 0.2], kn: [0.36, 0.36], head: [0.05, 0] });
@@ -16832,6 +17091,13 @@ const LIFE_RX = {
     [[0, RX_SHK(0)], [0.2, RX_SHK(0.4)], [0.5, RX_SHK(-0.4)], [0.8, RX_SHK(0.32)], [1.1, RX_SHK(0)], [1.3, RX_SHK(0)]],
   ],
 };
+LIFE.rx = LIFE_RX;
+// 人在畫面上的位置（球場座標）。不能用 vmPos：連線時電腦的 a.x、a.z 停在開場那一點，只有本機當主機才會動（12-24 使用者「我沒有看到有湊效」就是這個）
+function lifePos(id) { if (id === vmMe()) return vmL(walk.x, walk.z); const av = emoAvOf(id); return av ? vmL(av.g.position.x, av.g.position.z) : null; }
+function lifeSplit(team, now, wait) {   // 這一隊沒在網前的人一起墊步
+  for (const o of VM.team[team]) { const av = o && emoAvOf(o), w = o && lifePos(o); if (!av || !w || Math.abs(w[0]) < 1.5) continue;
+    av._spl = now + (wait + 0.07 * lifeHash(o)) * 1000; }   // 每個人差一點點，不會像機器人同時跳
+}
 // 每格一次（vmRenderAi 開頭）：看對方有沒有人跳起來要打、球還有多久掉下來、反應該不該停
 function lifeTick() {
   if (!LIFE.on || !VM.on) return;
@@ -16839,6 +17105,7 @@ function lifeTick() {
   LIFE.stop = emoTossed() || !(VM.phase === 'dead' || VM.phase === 'serve');   // 球拋起來、比賽中：反應一定停
   for (const p2 of NET.peers.values()) if (p2.av) p2.av._lfp = p2;   // 別的真人：轉身追球在 lifePose 裡轉（netTick 會打包進伺服器核心，不在那裡接）
   LIFE.bt = 9; LIFE.bs = 0;
+  const ph0 = LIFE.ph; LIFE.ph = VM.phase; if (ph0 === 'serve' && VM.phase === 'rally') { const t = vmTeamOf(VM.srvId); if (t >= 0) { LIFE.last[t] = now; lifeSplit(1 - t, now, 0); } }   // 對方把球發出來那一刻，接發球的人也墊一下
   if (VM.phase !== 'rally' || !b) { LIFE.air.clear(); return; }
   const B = vmBallL(b), h = B.y - 1.1, d = B.vy * B.vy + 2 * B.g * h; if (d >= 0 && B.g > 0) LIFE.bt = Math.max(0, (B.vy + Math.sqrt(d)) / B.g) / (VB.ts || 1);
   { const tb = LIFE.bt * (VB.ts || 1), x = B.x + B.vx * tb; LIFE.bs = Math.sign(x); [LIFE.lx, LIFE.lz] = vmW(x, B.z + B.vz * tb); }   // 球會掉在哪（場地座標）
@@ -16847,12 +17114,19 @@ function lifeTick() {
     const a = VM.ai.get(id), p2 = a ? null : NET.peers.get(id), me = id === vmMe();
     const up = me ? !!walk.air && !walk.air.block && !walk.setAim && !walk.setQ : a ? a.y > 0.05 && [4, 5, 29, 30].includes(a.pose) : !!p2 && p2.y > 0.05 && [4, 5, 29, 30].includes(p2.pose);
     const was = LIFE.air.get(id); LIFE.air.set(id, up); if (!up || was) continue;
-    const q = vmPos(id), sd = vmSide(t); if (!q || B.x * sd < -0.3 || Math.hypot(B.x - q.x, B.z - q.z) > 2.6 || B.y < 2 || now - LIFE.last[t] < 900) continue;   // 球要在他那邊、在他附近的高處
-    LIFE.last[t] = now;
-    for (const o of VM.team[1 - t]) { const av = o && emoAvOf(o), w = o && vmPos(o); if (!av || !w || Math.abs(w.x) < 1.5) continue;   // 網前準備攔網的人不做
-      av._spl = now + (SPL.wait + 0.07 * lifeHash(o)) * 1000; }   // 每個人差一點點，不會像機器人同時跳
+    const q = lifePos(id), sd = vmSide(t); if (!q || B.x * sd < -0.3 || Math.hypot(B.x - q[0], B.z - q[1]) > 2.6 || B.y < 2 || now - LIFE.last[t] < 900) continue;   // 球要在他那邊、在他附近的高處
+    LIFE.last[t] = now; lifeSplit(1 - t, now, SPL.wait);
   }
 }
+// 練習模式（12-24 使用者「練習模式接扣的時候沒有這件事」）：只有自己一個人守，第三人稱看得到
+//   接扣：網前的人 0.95 秒後扣到球 → 算好在扣到那一刻落地；接發球、教學：球被打過來那一刻做
+function lifeSolo(av) {
+  if (!LIFE.on || VM.on || !walk.on) return; const now = performance.now(), d = TUT_COACH.drill, b = d && d.mode === 'defense' && d.strike ? TUT_COACH.ball : null;
+  if (b && LIFE.sb !== b) { LIFE.sb = b; av._spl = now + (0.95 - SPL.dip - SPL.hop) * 1000; LIFE.sAt = now + 1600; }
+  for (const q of balls) { const h = Math.hypot(q.v.x, q.v.z), h0 = q._lh ?? h; q._lh = h; if (h < 9 || h - h0 < 4 || now < (LIFE.sAt || 0)) continue;
+    const dx = walk.x - q.m.position.x, dz = walk.z - q.m.position.z, r = Math.hypot(dx, dz); if (r > 3.5 && dx * q.v.x + dz * q.v.z > 0.8 * r * h) { av._spl = now; LIFE.sAt = now + 1000; } }
+}
+// 得分後約 0.9 秒畫面就換成精華，所以一得分馬上做
 // 得分那一刻（09-replay.js hlOnPoint：主機和加入的人都會跑到）
 function lifeOnPoint(win, by) {
   if (!LIFE.on || !LIFE.react || !VM.on || VM.phase === 'over') return;
@@ -16860,7 +17134,7 @@ function lifeOnPoint(win, by) {
   for (const t of [0, 1]) for (const id of VM.team[t]) {
     const av = id && emoAvOf(id); if (!av) continue; av._spl = null;
     const r = lifeHash(`${id}|${key}`), r2 = lifeHash(`${key}|${id}`); if (id !== by && r2 < 0.3) { av._rx = null; continue; }   // 三成的人不做：不會每一分全場都一樣
-    av._rx = { K: LIFE_RX[t === win ? 'win' : 'lose'][id === by ? (r < 0.5 ? 0 : 1) : Math.min(2, Math.floor(r * 3))], t0: now + 250 + r2 * 450, me: id === vmMe() || !VM.ai.has(id) }; LIFE.n.react++;
+    av._rx = { K: LIFE_RX[t === win ? 'win' : 'lose'][id === by ? (r < 0.5 ? 0 : 1) : Math.min(2, Math.floor(r * 3))], t0: now + 40 + r2 * 160, me: id === vmMe() || !VM.ai.has(id) }; LIFE.n.react++;
   }
 }
 // avDrive 選好姿勢之後：本來只是站著（或預備）的人才換；有在做別的動作一律不動
@@ -16873,11 +17147,11 @@ function lifePose(av, P, sp, air) {
     const X = av._rx, t = (now - X.t0) / 1000, K = X.K, end = K[K.length - 1][0];
     if (LIFE.stop || !idle || t > end + 0.35 || (t > 0 && sp > (X.me ? 0.6 : 2.4))) av._rx = null;   // 真人一移動就停；電腦慢慢走回位置時手可以繼續
     else if (t > 0) { let i = 0; while (i < K.length - 1 && t >= K[i + 1][0]) i++; const a = K[i], b = K[Math.min(i + 1, K.length - 1)], u = a === b ? 1 : (t - a[0]) / (b[0] - a[0]);
-      return { ...avMix(P, avMix(a[1], b[1], lifeEase(u)), lifeEase(t / 0.22) * (1 - lifeEase((t - end) / 0.35))), kf: 1 }; }
+      return { ...avMix(P, avMix(a[1], b[1], lifeEase(u)), lifeEase(t / 0.16) * (1 - lifeEase((t - end) / 0.35))), kf: 1 }; }
   }
   if (av._spl) {
     const t = (now - av._spl) / 1000, t1 = SPL.dip, t2 = t1 + SPL.hop, t3 = t2 + SPL.hold;
-    if (VM.phase !== 'rally' || !idle || t > t3 + 0.25 || sp > (t < t2 ? 1.3 : 1)) { av._spl = null; return P; }   // 要跑就馬上跑
+    if ((VM.on && VM.phase !== 'rally') || !idle || t > t3 + 0.25 || sp > (t < t2 ? 2.4 : 1.5)) { av._spl = null; return P; }   // 要跑就馬上跑
     if (t <= 0) return P;
     if (t < t1) return { ...avMix(P, AVP.splDip, lifeEase(t / t1)), kf: 1 };
     if (t < t2) { const u = (t - t1) / SPL.hop; av._hop = SPL.h * 4 * u * (1 - u); if (!av._splN || av._splN !== av._spl) { av._splN = av._spl; LIFE.n.split++; } return { ...avMix(AVP.splDip, AVP.splAir, lifeEase(u * 1.4)), kf: 1 }; }
@@ -16892,7 +17166,7 @@ function lifeTurn(av, ry, vx, vz, busy, team) {
   const gx = LIFE.lx - av.g.position.x, gz = LIFE.lz - av.g.position.z, gd = Math.hypot(gx, gz);   // 球離他還多遠；要真的往那裡跑（隊友補位、小碎步不轉）
   const ok = gd > (on ? 0.9 : 2.5) && (gx * vx + gz * vz) > gd * sp * (on ? 0.5 : 0.8) && LIFE.bs === vmSide(team) && LIFE.bt > (on ? 0.5 : 0.75) && sp > (on ? 1.8 : 2.6) && Math.abs(rel) > (on ? 1.2 : 1.9);
   if (!ok) { av._chs = 0; return 0; }
-  if (!av._chs) av._chs = now + 90;   // 連續往後跑 0.09 秒才轉，免得抖
+  if (!av._chs) av._chs = now + 150;   // 連續往後跑 0.15 秒才轉，免得抖
   if (now <= av._chs) return 0;
   if (av._chn !== av._chs) { av._chn = av._chs; LIFE.n.turn++; }
   return rel;
@@ -17409,6 +17683,7 @@ const TMAP_R = { x0: -3, x1: 11, z: 6.2 };   // 離網距離：對面 3 m ～ �
 const TMAP_COL = { free: '#1F6F6B', court: '#D3643A', far: 'rgba(8,14,24,.42)', line: 'rgba(255,255,255,.92)', mate: '#F2B705', me: '#FFFFFF', ball: '#FFF06A' };
 // 沙灘地圖（12-11 使用者：小地圖也要換成沙灘版）：外圍深一點的沙、場內淺沙、藍色織帶場線、三米線是挖出來的溝、網柱藍色；沙子有細細的顆粒
 const TMAP_SNOW = { free: '#E4EBF3', court: '#F4F7FB', far: 'rgba(20,32,52,.24)', line: '#2F6FD6', l3: 'rgba(90,110,140,.7)', post: '#1E62C8' };   // 聖誕雪地：白白的雪、藍色織帶
+const TMAP_PADDY = { free: '#8E7C5F', court: '#A5926F', far: 'rgba(30,20,8,.28)', line: '#F2D03A', l3: 'rgba(255,140,60,.8)', post: '#D5DADE' };   // 水田：泥水、黃色浮條
 const TMAP_BEACH = { free: '#DCCBA8', court: '#ECDDBE', far: 'rgba(40,28,10,.26)', line: '#2F6FD6', l3: 'rgba(92,66,32,.75)', post: '#1E62C8' };
 function tmapSand() {
   if (TMAP.sand) return TMAP.sand;
@@ -17483,9 +17758,9 @@ function tmapTick() {
   const X = (lz) => (-s * lz + TMAP_R.z) * k, Y = (lx) => (s * lx - TMAP_R.x0) * k;
   const toL = (dx, dz) => [dx * Math.cos(rot) - dz * Math.sin(rot), dx * Math.sin(rot) + dz * Math.cos(rot)];
   // 12-17 使用者「降熱度又提升 FPS」：地板、球場、沙紋、線、網子每次都一樣 → 畫一次存起來，之後每次貼上去（畫面一樣，少十幾次填色＋沙紋）
-  const beach = typeof MAPX !== 'undefined' && mapSoft(), C = beach ? (MAPX.kind === 'snow' ? TMAP_SNOW : TMAP_BEACH) : TMAP_COL;
+  const beach = typeof MAPX !== 'undefined' && mapSoft(), C = beach ? (MAPX.kind === 'snow' ? TMAP_SNOW : MAPX.kind === 'paddy' ? TMAP_PADDY : TMAP_BEACH) : TMAP_COL;
   const cl = X(4.5 * s) < X(-4.5 * s) ? X(4.5 * s) : X(-4.5 * s), cw = 9 * k, cloth = typeof FUN !== 'undefined' && FUN.mode === 'cloth';
-  const bk = [beach, s, cloth, w, h, pr, TMAP.cv.width, TMAP.cv.height].join();
+  const bk = [beach && MAPX.kind, s, cloth, w, h, pr, TMAP.cv.width, TMAP.cv.height].join();
   if (TMAP.bgK !== bk) {
     const bg = TMAP.bg || (TMAP.bg = document.createElement('canvas')); bg.width = TMAP.cv.width; bg.height = TMAP.cv.height;
     tmapBg(bg.getContext('2d'), { X, Y, k, s, pr, w, h, beach, C, cl, cw, cloth }); TMAP.bgK = bk;
@@ -19291,7 +19566,7 @@ async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0
     // 用遊戲的畫布直接畫一張（顏色跟遊戲裡一樣），畫完馬上讀出來再把大小換回去
     const sz = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio();
     renderer.setPixelRatio(1); renderer.setSize(W, H, false);
-    scene.updateMatrixWorld(true); renderer.render(scene, cam);
+    scene.updateMatrixWorld(true); { const h0 = phoneLightOn(); try { renderer.render(scene, cam); } finally { phoneLightOff(h0); } }
     const out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(renderer.domElement, 0, 0, W, H);
     renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false);
     outs.push(out);
@@ -21097,7 +21372,7 @@ function vbSpikeScore(b, H, C, chg, d) {
 // ---- 12-24 使用者「打球手感先改哪一個」選「扣球說太早太晚」：只多說原因，判定、時機、球速都不動
 //   打到了但時機沒抓好（上面第①項低於 min＝差 0.045 秒以上，球速最多剩八成）→ 跳字第二行的高度換成「揮太早／揮太晚」（紅字，跟舉球、接球沒打好同色）；時機好照舊寫高度
 //   揮空：球這一跳到過手邊才揮＝揮太晚；球還會掉到手邊＝揮太早；根本構不到就不說
-//   先放測試站比較：左邊「測試」裡的「扣球提示 新／舊」（存在這台裝置，網址 ?spt=0／1 也可以）；正式站先用舊的
+//   先放測試站比較：左邊「測試」裡的「扣球提示 新／舊」（存在這台裝置，網址 ?spt=0／1 也可以）；正式站用新的
 const SPKTIP = { on: false, min: 0.8 };
 (function spkTipInit() {
   let test = false, v = null;
@@ -21105,8 +21380,8 @@ const SPKTIP = { on: false, min: 0.8 };
     test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     const u = new URLSearchParams(location.search).get('spt') ?? localStorage.getItem('vbSpkTip'); if (/^[01]$/.test(u || '')) v = +u;
   } catch (e) { /* 沒有 localStorage 就用預設 */ }
+  SPKTIP.on = test ? v !== 0 : true;   // 12-24 使用者看過測試站說可以：正式站一律用新的，沒有切換鈕
   if (!test) return;
-  SPKTIP.on = v !== 0;
   if (typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
   const make = () => {
     const el = document.createElement('button'); el.type = 'button';
@@ -22420,10 +22695,17 @@ function vbMatePass(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有�
 }
 /* 12-18 使用者（手機）：「一傳到舉球中間沒有落點圈」→ 練習模式的拋球（自己拋起來要舉的球、專項舉球陪練傳過來的球）以前有藍色站位圈，12-17 藍圈拿掉後什麼都沒有 → 也畫白色落點圈。
    隊友一傳、練習拋球這兩種只畫圈（VB.land）：不放進 VB.target，所以不會亮「接球」鍵、不會提示按住接球、也不把人帶過去（這球是要舉的） */
+/* 12-24 使用者「剛發現多個練習模式都沒有落點圈」：以前只有舉球挑戰有圈，接發球、跑動舉球、接球挑戰、自己墊起來的球都沒有 → 只要是飛過來要你碰的球都畫，一樣只畫圈（VB.land）。
+   不傳球＝這種練習有沒有要碰的球；傳球＝這一顆要不要畫（還沒碰到、還沒落地）。攻擊有黃圈、發球有瞄準圈、攔網不用接 → 不在表裡。以後加新的練習：會飛過來的就加進這張表 */
+const DRILL_FEED = { set: 'bump', fset: 'bump', srecv: '', defense: 'spike' };   // 練習代號 → 飛過來時這顆球最後一下是什麼（發球沒有記號）
+function vbDrillFeed(b) {
+  const D = TUT_COACH.drill, k = D && DRILL_FEED[D.mode]; if (k === undefined) return false;
+  return !b || (b === TUT_COACH.ball && !TUT_COACH.settled && !b.mine && !b.floorHit && (b.lk || '') === k);
+}
 function vbAssist(inputMag, dt) {
   VB.target = null; VB.land = null;
-  const drill = !!TUT_COACH.drill, prac = !VM.on && !VB.npc && (!TUT_COACH.id || (drill && TUT_COACH.drill.mode === 'set'));   // 自由練習（沒開陪練）、專項舉球
-  if ((drill && !prac) || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;   // 專項要自行判讀球路與移位（舉球專項只畫傳過來的球）
+  const drill = !!TUT_COACH.drill, prac = !VM.on && !VB.npc && !TUT_COACH.id;   // prac＝自由練習的自己玩（沒開陪練）
+  if ((drill && !vbDrillFeed()) || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;
   if (walk.hold || walk.sit) return null;
   const ct = vbCourt(); if (!ct) return null;
   const sg = Math.sign(ct.lx) || 1, hold = typeof vbRcvHold === 'function' && vbRcvHold(), aM = VB.assistM > 0 ? VB.assistM : 0; let best = null, land = null;
@@ -22431,7 +22713,7 @@ function vbAssist(inputMag, dt) {
     /* 12-07 使用者：攔網 touch 過的球沒有落點提示、很難抓去哪接 → 攔網碰過的球（自己攔到的也算，攔網不算一次觸球）整個半場都提示，不自動帶身體 */
     /* 12-14 使用者：TOUCH OUT 的球都沒有落點 → 舉球後 4 秒內不畫的規則也擋到攔網碰過的球（舉球到攔網不到 2 秒）；最後一下是攔網就照畫，攔完又舉起來的照舊不畫。自己攔完還在空中也先畫出來 */
     const blk = b.lk === 'block' || (b.blkT && performance.now() - b.blkT < 5000 && !(b.setT > b.blkT)), mate = !blk && typeof vbMatePass === 'function' && vbMatePass(b),
-      feed = !blk && prac && (b.selfToss ? !b.lk : b.lk === 'bump' && !b.mine), far = blk || mate || feed;
+      feed = drill ? vbDrillFeed(b) : !blk && VB.npc ? !!b.lkNpc && !b.mine && !b.floorHit && b.lk !== 'set' /* 陪練對碰打過來、墊過來的（舉給你的有黃圈） */ : !blk && prac && (b.selfToss && !b.lk || b.lk === 'bump' && (!b.mine || !b.floorHit)), far = blk || mate || feed;
     if (drill && !feed) continue;
     if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || (!far && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000)))) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
     const bp = vbTruePos(b), keep = VB.target && VB.target.b === b, [cl] = toLocalOf(ct.c, bp.x, bp.z); if (Math.sign(cl) !== sg) b.oppT = performance.now();   /* keep：已經在提示的球，門檻放寬一點才消失（不會在邊界閃） */
@@ -23079,6 +23361,9 @@ function myAvPose() {
 //   按住背舉時鏡頭平順滑到身體右前上方、斜看身後（看得到自己、球路、攻擊點），推球後再停 0.8 秒讓你看球飛，再平順滑回眼睛
 //   只動畫面用的鏡頭（跟第三人稱一樣只在畫這一格時移過去），判定、瞄準方向都照第一人稱
 const BK_HOLD = 800;
+// 12-24 第一人稱量到：畫自己身體以後，滑出去的前三成被「鏡頭跟頭」拉回頭裡 → 停住 0.13 秒再一格跳 1 公尺，滑回來也一格跳 88 公分，不是使用者要的平順
+//   → 一開始滑就先收起自己的身體（離頭太近會看到頭裡面，滑出三成才畫，跟以前一樣），從眼睛現在的位置（跟頭那一點差距也算）開始滑
+const BK_SMOOTH = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 使用者還沒說可以上正式站，先只在測試站
 function tpBackStep(dt) {
   const a = walk.setAim, now = performance.now(), tp = tpActive();
   if (!tp && a && a.back && VBSettings.values.setLook !== false) TP.bkT = now;   // 12-07：設定「背舉視角轉移」關掉＝按住背舉時鏡頭也不移
@@ -23088,7 +23373,8 @@ function tpBackStep(dt) {
   const k = TP.bk; return tp ? 0 : k * k * (3 - 2 * k);   // 頭尾放慢（smoothstep）
 }
 function tpBegin(dt) {
-  const tp = tpActive(), bk = tpBackStep(dt), fb = !tp && bk <= 0.3 && fpbWant(), on = tp || bk > 0.001 || fb; $('walk-ui').classList.toggle('tp', tp);   /* fb：第一人稱也畫自己的身體（11-z-fp-body.js） */
+  const tp = tpActive(), bk = tpBackStep(dt), fb = !tp && bk <= (BK_SMOOTH ? 0 : 0.3) && fpbWant(), on = tp || bk > 0.001 || fb; $('walk-ui').classList.toggle('tp', tp);   /* fb：第一人稱也畫自己的身體（11-z-fp-body.js） */
+  if (FPBODY.act && !fb) (TP.bkO || (TP.bkO = new THREE.Vector3())).copy(FPBODY.app);   /* 眼睛跟頭差多少，背舉鏡頭從那裡開始滑 */
   FPBODY.act = fb;
   if (!on) { if (TP.av) { TP.av.g.visible = false; TP.ball.visible = false; } return false; }
   const kit = teamKit(VM.on ? vmTeamOf(vmMe()) : -1);
@@ -23100,6 +23386,7 @@ function tpBegin(dt) {
   av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = (walk.bodyYaw ?? walk.yaw) + Math.PI; /* 撲救倒地時身體方向鎖住 */ av.g.rotation.x = 0; av.fall = (walk.dive && walk.dive.t > 0.06) || walk.down > 0 ? { a: 1, d: walk.diveDir || 0, fish: walk.diveFish === 'slip' ? 'slip' : !!walk.diveFish, t: walk.diveFish === 'slip' ? (performance.now() - (walk.slipT0 || 0)) / 1000 : walk.dive ? walk.dive.t : 0.45 + ((walk.down0 || 0.75) - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
   const v = walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
   if (VM.on) lifeFace(av, dt, v[0], v[1], fb || !!walk.air || !!av.fall || !!walk.recv || !!walk.setAim || !!walk.setQ || !!walk.swing || !!walk.jumpPrep || !!walk.emote, vmTeamOf(vmMe()));   // 第三人稱：轉身追球
+  else lifeSolo(av);   // 練習模式：防守墊步
   avDrive(av, ...myAvPose(), sp, air > 0.05);
   { const js = walk.jserve, b = js && js.ball; av._srvBall = null;   // 12-10 發球（第三人稱）：球掉到手邊、或按下打的那一下，揮臂手伸到球後面（js/avatar-real.js spikeOnBall）；打出去後 0.15 秒手還跟著球
     if (b && !js.hit && js.t > 0.3) { const P = b.position, S = av.arms ? av.arms[av.left ? 1 : 0].getWorldPosition(new THREE.Vector3()) : null; if (S && (walk.swing || (P.y < S.y + 1.9 && P.y > S.y + 0.3 && Math.hypot(P.x - S.x, P.z - S.z) < 1.0 && js.v0 && js.v0.y - 9.8 * (js.t - JS_REL) < 0))) av._srvBall = b; }
@@ -23116,7 +23403,8 @@ function tpBegin(dt) {
     C.x = clamp(C.x, Math.min(...xs) + 0.3, Math.max(...xs) - 0.3); C.z = clamp(C.z, Math.min(...zs) + 0.3, Math.max(...zs) - 0.3);
     const L = P0.clone().addScaledVector(fh, -2.0); L.y = 2.6 + air;
     const m4 = new THREE.Matrix4().lookAt(C, L, camera.up), qB = new THREE.Quaternion().setFromRotationMatrix(m4);
-    camera.position.lerpVectors(E, C, bk); camera.quaternion.copy(TP.saved.q).slerp(qB, bk); camera.updateMatrixWorld(true);
+    const from = E.clone(); if (BK_SMOOTH && !fb && fpbWant()) { hands.visible = false; if (TP.bkO) from.add(TP.bkO); }   /* 不能改 E：畫完要還原成它，判定照它 */
+    camera.position.lerpVectors(from, C, bk); camera.quaternion.copy(TP.saved.q).slerp(qB, bk); camera.updateMatrixWorld(true);
     return true;
   }
   hands.visible = false; if (walk.hold) walk.hold.visible = false;
@@ -23802,7 +24090,10 @@ const FP_NET_WIDE = 10; var FP_NW = { v: 0, t: 0 };   // var：02-render-setup.j
 // 12-18 使用者「攔網的視角可以再離網子遠一點 然後看到兩隻手嗎」「接球的視角可以再稍微廣一點點然後高一點」「攻擊可能也要再廣一點點 不然舉出來的高球沒有在視野裡」
 //   → 攔網鏡頭往後退 FPB_BLK_BACK（不再加寬：試過加寬 6～10 度，畫面邊緣反而多看到肩膀、袖套裡面）；接球放寬 FP_RCV_WIDE 度、鏡頭高 FPB_RCV_UP；助跑起跳到扣完放寬 FP_ATK_WIDE 度（只畫面，判定、別人看到的都不變）
 // 12-24 使用者選「攔網時兩隻手要更清楚」：退 10 → 20 公分、手放在畫面上半 60% 以內（以前 80%，往前看只剩手指尖在上緣）。試過退 30 公分：會看到自己胸口
-const FPB_BLK_BACK = 0.2, FPB_BLK_TOP = 0.6, FP_RCV_WIDE = 9, FP_ATK_WIDE = 8, FPB_RCV_UP = 0.12;
+//   12-24 使用者看過測試站「手會一直抖」：修好給他看過之前，正式站照舊（10 公分、80%）
+const FPB_BLK_NEW = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+if (FPB_BLK_NEW) TCH_CFG.block.still = true;   // 攔網手不被球拉走、攔死震動變小（07-net.js、12-match-2v2.js）：使用者說可以後跟上面一起拿掉開關
+const FPB_BLK_BACK = FPB_BLK_NEW ? 0.2 : 0.1, FPB_BLK_TOP = FPB_BLK_NEW ? 0.6 : 0.8, FP_RCV_WIDE = 9, FP_ATK_WIDE = 8, FPB_RCV_UP = 0.12;
 function fpNetWide() {
   let want = 0;
   if (!walk.on || RP.on || walk.hold || walk.sit || (typeof tpActive === 'function' && tpActive())) want = 0;
@@ -23820,6 +24111,7 @@ function fpNetWide() {
 const FPB_AC = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), p: new THREE.Vector3(), q: new THREE.Vector3(), r: new THREE.Vector3(), w: new THREE.Vector3(), ax: new THREE.Vector3() };
 const FPB_FWD = [0, 0.17];   // 鏡頭至少在眼睛前面幾公尺（往前看、往下看到底；12-17 第三輪；往前看不移：攔網手在頭頂前面一點，鏡頭往前會跑到手前面、看不到手）
 const FPB_CLEAR = [0.23, 0.18];   // 骨頭中心線離眼睛至少幾公尺（上臂、前臂；上臂約 6 cm 粗、前臂 4 cm → 表面離眼睛約 12～13 cm）
+const FPB_BLK_EL = 0.4;   // 攔網手舉好後在眼睛上方幾弧度（實測）
 function fpbArmClear(B, C) {
   const T = FPB_AC;
   for (const sd of ['l', 'r']) {
@@ -23886,13 +24178,33 @@ function fpbHsPut(av, G) {
 // 自己的人擺好動作之後（07-net.js realSync，driveReal 之後、畫之前）：藏頭、這一格畫面的鏡頭放到自己眼睛的位置
 //   人不挪：人照第三人稱、別人看到的位置畫，接球、扣球時手去找球的計算才對得上（挪人會讓手碰不到球）
 //   鏡頭跟著頭：接球蹲低前傾時頭會往前、往下 30～60 cm，鏡頭跟著過去才看得到自己的前臂；跟接球前傾 walk.blApp 一樣只畫這一格、畫完移回來，判定、瞄準照原本的鏡頭
+// 12-24 使用者「撲球跟蹲下去接球的視角會突然拉很多 沒有平滑」。量到：一按下去下一格就用最快速度往下拉（一格 6～7 度）；撲出去那格高度直接掉 20 公分；撲球時鏡頭先衝 27 公分、停住、再往前
+//   → 角度、高度改成慢慢起步、慢慢停（彈簧，不會晃過頭）；往後縮的時候慢慢縮。只有畫面，瞄準、判定、別人看到的都不變
+//   高度最多比眼睛高 FPB_SOFT_UP（上面沒有身體，不會破圖）、不會比眼睛低 5 公分以上（會看到脖子裡面）
+const FPV_SOFT = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 使用者還沒說可以上正式站，先只在測試站
+const FPB_SOFT_UP = 0.6, FPB_SF = { d: 0, dv: 0, ts: 0, tv: 0, y: null, yv: 0, ly: 0, f: 0, hold: 0 };
+function fpbSpring(x, v, to, w, dt) { const d = x - to, k = (v + w * d) * dt, e = Math.exp(-w * dt); return [to + (d + k) * e, (v - w * k) * e]; }   // 回傳 [位置, 速度]；每秒幾格都一樣
+// 攔網貼著網子起跳、落地：手甩過去會碰到網子，整個人被推開 40 公分左右再回來（手才不會穿網）→ 鏡頭跟著頭一格彈 45 公分。改成鏡頭慢慢往後（留在頭前面沒有身體，不會破圖）；頭回來時最多只慢 6 公分
+function fpbSoftBack(d, dt) { const S = FPB_SF; [S.d, S.dv] = fpbSpring(S.d, S.dv, d, 12, dt); if (S.d > d + 0.06) { S.d = d + 0.06; S.dv = 0; } return S.d = Math.max(0, S.d); }
+function fpbSoftPos(app, cam0, E, ffx, ffz, dt) {
+  const S = FPB_SF, on = walk.dive || walk.down > 0 || walk.recv || walk.crouch, y = cam0.y + app.y, f = app.x * ffx + app.z * ffz;
+  S.hold = walk.air ? 0 : on ? 0.6 : Math.max(0, S.hold - dt);
+  if (S.hold > 0) {
+    if (S.y == null) { S.y = S.ly; S.yv = 0; }
+    const y0 = S.y; [S.y, S.yv] = fpbSpring(S.y, S.yv, y, 20, dt);
+    const c = clamp(S.y, E.y - 0.05, Math.max(y, E.y + FPB_SOFT_UP)); if (c !== S.y) { S.y = c; S.yv = (c - y0) / dt; }
+    S.f = f < S.f ? Math.min(f + 0.3, f + (S.f - f) * Math.exp(-dt * 5)) : f;
+    app.y = S.y - cam0.y; app.x += (S.f - f) * ffx; app.z += (S.f - f) * ffz;
+  } else { S.y = null; S.f = f; }
+  S.ly = cam0.y + app.y;
+}
 function fpbAfter(av) {
   const B = av.real && av.real.B; if (!B || !B.head) return;
   const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (FPBODY.t || now)) / 1000)); FPBODY.t = now;
   if (walk.setQ || walk.ohQ || skill.mode) FPBODY.setT = performance.now();
   if (!FPBODY.act || !walk.setQ) av._fpbLow = false;   // js/avatar-real.js 舉球：低球手跟著球往下（fpbSetTarget 只在舉得到時打開）
   fpcSwap(av, FPBODY.act); FPC.r.value = 0; FPC.ra.value = 0;
-  if (!FPBODY.act) { FPBODY.o.set(0, 0, 0); FPBODY.tilt = 0; FPBODY.fresh = true; FPB_K.p.set(0, 0, 0); FPB_K.v.set(0, 0, 0); return; }
+  if (!FPBODY.act) { FPBODY.o.set(0, 0, 0); FPBODY.tilt = 0; FPB_SF.ts = FPB_SF.tv = FPB_SF.hold = FPB_SF.d = FPB_SF.dv = 0; FPB_SF.y = null; FPBODY.fresh = true; FPB_K.p.set(0, 0, 0); FPB_K.v.set(0, 0, 0); return; }
   // 眼睛：頭的關節（脖子上端）往頭頂方向 7.5 cm、往臉的方向 8.5 cm
   const E = FPBODY.e, cam0 = FPBODY.c.copy(camera.position);
   if (walk.blApp) cam0.sub(walk.blApp);   // 接球、舉球前傾那一下：新的手改由身體自己前傾，不另外移鏡頭
@@ -23928,7 +24240,8 @@ function fpbAfter(av) {
   av.g.updateMatrixWorld(true); fpbHsPut(av, hs);
   fpbKickStep(dt); fpbKickArms(B);   // 碰球那一下手被球推一下
   const app = FPBODY.app.copy(FPBODY.o);
-  { const ah2 = (E.x - cam0.x - app.x) * ffx + (E.z - cam0.z - app.z) * ffz; if (ah2 < FPBODY.bk) { app.x -= (FPBODY.bk - ah2) * ffx; app.z -= (FPBODY.bk - ah2) * ffz; } app.y += FPBODY.ru; }   // 加在這一格（不加進 FPBODY.o，不然每格疊上去）
+  { const ah2 = (E.x - cam0.x - app.x) * ffx + (E.z - cam0.z - app.z) * ffz; const d0 = Math.max(0, FPBODY.bk - ah2), d = FPV_SOFT ? fpbSoftBack(d0, dt) : d0; if (d > 0) { app.x -= d * ffx; app.z -= d * ffz; } app.y += FPBODY.ru; }   // 加在這一格（不加進 FPBODY.o，不然每格疊上去）
+  if (FPV_SOFT) fpbSoftPos(app, cam0, E, ffx, ffz, dt);
   camera.position.copy(cam0).add(app); walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
   fpbArmClear(B, camera.position);   // 手臂離眼睛太近：從肩膀往外轉開（只畫面）
   // 接、舉、扣、攔、撲、發球時，自己的兩隻手一定要在畫面裡：手跑出畫面上下緣就把這一格的畫面往那邊轉一點（只畫面；每格 05-walk.js 會照視線重設鏡頭方向）
@@ -23940,12 +24253,15 @@ function fpbAfter(av) {
     const p = camera.rotation.x, half = (camera.fov * Math.PI) / 360;
     const below = H.y < camera.position.y - 0.2, fw2 = below ? Math.max(0.1, fwd) : fwd;   // 手在正下方（接球往前探）：往下看；手在旁邊或後面又比眼睛高（撲救、舉球）：轉畫面也看不到
     const elev2 = Math.atan2(H.y - camera.position.y, fw2);
-    if (fw2 < 0.1) want = 0;
+    if (walk.air && walk.air.block && FPB_BLK_TOP < 0.8) want = Math.max(0, FPB_BLK_EL - half * FPB_BLK_TOP - p);   // 12-24 使用者「手會一直抖」：攔網時鏡頭不追著手轉（手往上伸、落地時畫面跟著上下晃），照手舉好後的固定高度算一次
+    else if (fw2 < 0.1 || (FPV_SOFT && below && walk.swing && walk.air && !walk.air.block)) want = 0;   /* 扣完手已經放下：不要把畫面往下拉去找手（量到拉 28 度，看不到球飛去哪） */
     else if (elev2 < p - half * 0.72) want = elev2 + half * 0.72 - p; else { const top = walk.air && walk.air.block ? FPB_BLK_TOP : 0.8; if (elev2 > p + half * top) want = elev2 - half * top - p; }
     want = clamp(want, -0.7, 0.4);
   }
   const tossOut = walk.jserve && !walk.jserve.hit && walk.jserve.t >= JS_REL;
-  FPBODY.tilt += (want - FPBODY.tilt) * (1 - Math.exp(-dt * (tossOut ? 30 : 10)));
+  if (FPV_SOFT && !(walk.air && walk.air.block)) {   // 跟撲救往前栽（walk.fdP）加起來一起變順，不然兩個各拉各的，頭會點兩下
+    const fd = walk.fdP || 0; [FPB_SF.ts, FPB_SF.tv] = fpbSpring(FPB_SF.ts, FPB_SF.tv, want + fd, tossOut ? 22 : 10, dt); FPBODY.tilt = FPB_SF.ts - fd;
+  } else { FPBODY.tilt += (want - FPBODY.tilt) * (1 - Math.exp(-dt * (tossOut ? 30 : 10))); FPB_SF.ts = FPBODY.tilt + (walk.fdP || 0); FPB_SF.tv = 0; }
   if (Math.abs(FPBODY.tilt) > 0.001) camera.rotation.x += FPBODY.tilt;
   camera.updateMatrixWorld(true);
   FPC.c.value.copy(camera.position); FPC.r.value = 0; FPC.ra.value = 0; FPC.n.value = FPC.N; FPC.nc.value = FPC.NC; FPC.no.value = FPC.NO;   // 12-17 第三輪：不再挖眼睛以下（鏡頭改到眼睛前面）；鏡頭旁的保險只切 5 cm（跟鏡頭近平面一樣）：以前切 7～10 cm 會把拉弓時貼在臉旁的袖子切開、露出裡面那一面（使用者「這個很明顯吧」：肩膀袖子碎成尖角）
@@ -24363,7 +24679,7 @@ function vmRoomClamp(lx, lz) {
     const { w, d } = sizeOf(it), [u, v] = toLocalOf(it, x, z), hx = w / 2 + 0.26, hz = d / 2 + 0.26;
     if (Math.abs(u) < hx && Math.abs(v) < hz) [x, z] = hx - Math.abs(u) < hz - Math.abs(v) ? toWorldOf(it, Math.sign(u || 1) * hx, v) : toWorldOf(it, u, Math.sign(v || 1) * hz);
   }
-  if (BALL_OPEN.on) return BALL_OPEN.sand ? vmL(clamp(x, -19, 19), clamp(z, -15.5, 13.8)) : vmL(...arenaClamp(x, z, 0.5));
+  if (BALL_OPEN.on) return BALL_OPEN.wet ? vmL(clamp(x, -17, 17), clamp(z, -12, 12)) /* 水田：田埂和稻子不上去 */ : BALL_OPEN.sand ? vmL(clamp(x, -19, 19), clamp(z, -15.5, 13.8)) : vmL(...arenaClamp(x, z, 0.5));
   const B = hallBounds(); return vmL(clamp(x, B.x0 + 0.4, B.x1 - 0.4), clamp(z, B.z0 + 0.4, B.z1 - 0.4));
 }
 // 每個人在球場座標裡的位置
@@ -24780,7 +25096,7 @@ function vbBlockFx(pos, type, mine = false) {
   scene.add(g);
   if (!mine && typeof vbPop === 'function') vbPop(VB_BLOCK_WORD[type] || 'One Touch', '', pos.clone());
   vbBurst(pos, col, n, type === 'stuff' ? 3.6 : 2.4); if (type === 'stuff' || type === 'out') vbBurst(pos, '#FFFFFF', 10, 1.6);
-  if (type === 'stuff' && pos.distanceTo(camera.position) < 10) vbShake(0.32, 0.11);
+  if (type === 'stuff' && pos.distanceTo(camera.position) < 10) vbShake(0.32, TCH_CFG.block.still && FPBODY.act && walk.air && walk.air.block ? 0.035 : 0.11);   // 12-24 使用者「手會一直抖」：自己第一人稱攔網，手就在眼前，震小一點
   const t0 = performance.now();
   (function anim() {
     const k = (performance.now() - t0) / 1100; if (k >= 1 || !g.parent) { vmFxDrop(g); return; }
@@ -25749,10 +26065,11 @@ function vmTouchNum(n) {
   const b = VM.ball && balls.includes(VM.ball) ? VM.ball : balls.find((x) => !x.langzi); if (!b || !camera) return;
   const at = b.m.position.clone(), el = document.createElement('div'); el.className = 'vm-tn'; el.textContent = String(n);
   document.body.appendChild(el);
-  const t0 = performance.now(), v = new THREE.Vector3();
+  const t0 = performance.now(), v = new THREE.Vector3(); let cv = null, cw = 0, ch = 0;
   const step = () => {
     const f = (performance.now() - t0) / 900; if (f >= 1 || !el.isConnected) { el.remove(); return; }
-    v.copy(at); v.y += 0.25 + f * 0.35; const p = lensNdc(v.project(camera)), cv = renderer.domElement.getBoundingClientRect();
+    if (!cv || cw !== innerWidth || ch !== innerHeight) { cv = renderer.domElement.getBoundingClientRect(); cw = innerWidth; ch = innerHeight; }   /* 12-24 每張都量畫布位置會逼網頁當場重新排版 → 0.9 秒裡量一次就好，轉方向才重量 */
+    v.copy(at); v.y += 0.25 + f * 0.35; const p = lensNdc(v.project(camera));
     if (p.z > 1 || p.z < -1) el.style.opacity = '0';
     else { el.style.left = (cv.left + (p.x + 1) / 2 * cv.width) + 'px'; el.style.top = (cv.top + (1 - p.y) / 2 * cv.height) + 'px'; el.style.opacity = String(f < 0.7 ? 1 : (1 - f) / 0.3); }
     requestAnimationFrame(step);
@@ -28386,6 +28703,7 @@ function start(hot) {
 // 除錯用：網址加 ?debug 才會開放（截圖檢查鏡頭）
 if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, LIFE, get ok() { return OK1; }, get okMark() { return okMark(); }, okAimAdd: (x, y) => okAimAdd(x, y), get okAiming() { return okAiming(); }, get okCam() { return OK_CAM; }, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get EMO() { return EMO; }, vmMe: () => vmMe(), get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
 if (window.__gym) Object.assign(window.__gym, { hemi, sun, fill, MAPX, REAL_AVS, get batch() { return BATCH; }, get rp() { return RP; } });   /* 12-22 拍大廳背景照片用（volleygame/大廳背景/shot.cjs 的 __X） */
+if (window.__gym) Object.assign(window.__gym, { composer, smaa, lensPass, LENS, gtao, funDimPass, buildingGroup, get phoneView() { return PHONE_VIEW; } });   /* 12-24 偵錯：量顯示晶片每一段花多少 */
 if (window.__gym) Object.assign(window.__gym, { warmSeats: (...q) => vbWarmSeats(...q), batchOn, batchOff, BATCH, rpPool: RP_POOL, avDrive, avPoseOf, AVP, newBallMesh, get RP() { return RP; } });   /* 偵錯：量手和球的距離 */
 if (window.__gym) Object.assign(window.__gym, { vbDive: () => vbDive(), get VB() { return VB; }, get pose() { return pose; }, get hands() { return hands; }, get TP() { return TP; } });   /* 偵錯：撲救後手有沒有收回 */
 if (window.__gym) Object.assign(window.__gym, { mapSwitch, funModeChanged, funRipple, funNoEntry, funServeCd, funNetGlow, funBoard, vbFxTrack, get SB() { return SB; }, get STEPS() { return STEPS; }, get FISH() { return FISH; }, funFish, get SETP() { return SETP; }, get SHIELD() { return SHIELD; }, get LIVE_AVS() { return LIVE_AVS; }, get FUN() { return FUN; } });   /* 偵錯：娛樂模式、關燈地板波紋（07-z-fun-mode.js） */

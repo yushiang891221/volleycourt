@@ -1050,7 +1050,7 @@ function avGroundChains(av) {
   const P = av._gp || (av._gp = avGroundPts(av)), pick = (os) => P.map((p, i) => (os.includes(p[0]) ? i : -1)).filter((i) => i >= 0);
   return { all: P.map((_, i) => i), torso: pick([av.spine, av.root, av.head]), limbs: [0, 1].flatMap((i) => [[av.arms[i], pick([av.arms[i], av.elbows[i], av.hands[i]])], [av.legs[i], pick([av.legs[i], av.knees[i], av.feet[i]].filter(Boolean))]]) };
 }
-function avLowest(av, idx, out) { let m = Infinity; for (const i of idx) { const [o, x, y, z] = av._gp[i]; GP_V.set(x, y, z); o.localToWorld(GP_V); if (GP_V.y < m) { m = GP_V.y; if (out) out.copy(GP_V); } } return m; }
+function avLowest(av, idx, out) { let m = Infinity; for (const i of idx) { const [o, x, y, z] = av._gp[i]; GP_V.set(x, y, z).applyMatrix4(o.matrixWorld); if (GP_V.y < m) { m = GP_V.y; if (out) out.copy(GP_V); } } return m; }
 // 一隻手／腳穿進地板：整節以肩膀（髖）為軸轉，讓最低點剛好在地板上（水平方向不變，像手腳平貼在地上）
 function avLimbUp(av, bone, idx, gy) {
   for (let it = 0; it < 3; it++) {
@@ -1218,7 +1218,7 @@ function avDrive(av, P, k, sp = 0, air = false) {
   if (DK) avGroundSolve(av, DK, fa);   // 撲救：照關鍵格指定的部位貼地（往上、往下都會），手腳不再把人撐高
   else {
     const gy = av.g.getWorldPosition(GP_V).y; let minY = Infinity;
-    for (const [o, x, y, z] of av._gp || (av._gp = avGroundPts(av))) { GP_V.set(x, y, z); o.localToWorld(GP_V); if (GP_V.y < minY) minY = GP_V.y; }
+    for (const [o, x, y, z] of av._gp || (av._gp = avGroundPts(av))) { GP_V.set(x, y, z).applyMatrix4(o.matrixWorld); if (GP_V.y < minY) minY = GP_V.y; }   /* 12-24 省計算：上面剛整個算過位置，直接用，不要每個點都從頭往上再算一次（結果一樣） */
     if (minY < gy + 0.022) { R.position.y += (gy + 0.022 - minY) / (av.g.scale.y || 1); R.updateMatrixWorld(true); }   // 場地表面比 0 高一點（最多約 2.2 cm）
   }
   av._tk = P.touch && fa < 0.5 ? P.touch : null; av._setBk = av._tk === 'set' && (P.head?.[0] || 0) < -0.5; av._setPs = av._tk === 'set' && P.el[0] < 0.6; /* 背舉、推出去（realOneSet 用） */ av._reachW = 0; av._drv = performance.now(); LIVE_AVS.add(av);   /* 擊球瞬間鎖定（touchPass）要知道誰在場上、正在做什麼動作 */
@@ -1324,6 +1324,7 @@ function avTouch(av, kind, noBody = false) {
       av._bodyT = av._bodyKeep = { z: clamp(Math.asin(clamp(D.z / h, -1, 1)), -A, A), x: clamp(-Math.asin(clamp(D.x / h, -1, 1)), -A, A), dip: kind === 'spike' || kind === 'block' ? 0 : clamp(-D.y, 0, BODY_REACH.dip), up: kind === 'bump' ? 0 : clamp(D.y, 0, BODY_REACH.up) };
     }
   }
+  if (kind === 'block' && TCH_CFG.block.still) return;   // 12-24 使用者「手會一直抖」：球很快，一兩格就把手拉下去 50 公分碰球、球走了又彈回來。攔網手擺好就好，只順著球挪一點（js/avatar-real.js 3b）
   let w = clamp(1 - ex / band, 0, 1); w = w * w * (3 - 2 * w); if (w < 0.01) return;
   if (kind === 'set') (av._reachB || (av._reachB = new THREE.Vector3())).copy(av === TP.av ? fpbSetTarget(av, TCH.B) : TCH.B);   /* 舉球：新角色的手直接對準真正的球（js/avatar-real.js） */   /* 12-17 第一人稱看自己的身體：自己的手先擺到會碰到球的那一點等球（11-z-fp-body.js） */
   av._reachW = Math.max(av._reachW || 0, w);   /* 新角色（js/avatar-real.js）照這個比重把手對準公仔的手；球不在旁邊時手照姿勢本身擺 */
@@ -1389,9 +1390,9 @@ function touchPass() {
     const ub = (now - L.t0) / 1000 * (VB.ts || 1) / L.tau;   // 球的時間（房間球速放慢時球的時間也慢）
     if ((u >= 1 && ub >= 1) || !LIVE_AVS.has(L.av)) { U.lock = null; continue; }
     const sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-    if (u < 1) avReachTo(L.av, kd, L.C, 1 - sm(((now - L.t0) / 1000 / 0.1 - 0.55) / 0.45));   // 手只在擊球點停 0.1 秒（跟以前一樣），之後交給跟隨動作（avKick）
+    if (u < 1 && !(kd === 'block' && TCH_CFG.block.still)) avReachTo(L.av, kd, L.C, 1 - sm(((now - L.t0) / 1000 / 0.1 - 0.55) / 0.45));   // 手只在擊球點停 0.1 秒（跟以前一樣），之後交給跟隨動作（avKick）
     // 球心：先在「剛好貼著手」的位置（擊球點＋手還差的距離），再照球的時間等速接回真正的位置
-    if (!L.off) { L.off = kd === 'bump' && L.av.real ? realBumpSlide(L.av, p) : TCH.V.copy(L.C).add(TCH.P).sub(p).clone(); if (L.off.length() > 0.08 && !(kd === 'bump' && L.av.real)) L.off.setLength(0.08); }   /* 12-10：真人模型墊球是手平台去貼球（bumpOnBall），球只沿著前臂挪到中段（快球一格飛 20 cm，碰到時可能已經滑到手肘） */   // 2026-11-23：畫面上最多把球挪 8 cm 貼到手上，不會看到球被硬拉過去
+    if (!L.off) { L.off = kd === 'block' && TCH_CFG.block.still ? new THREE.Vector3() : kd === 'bump' && L.av.real ? realBumpSlide(L.av, p) : TCH.V.copy(L.C).add(TCH.P).sub(p).clone(); if (L.off.length() > 0.08 && !(kd === 'bump' && L.av.real)) L.off.setLength(0.08); }   /* 12-10：真人模型墊球是手平台去貼球（bumpOnBall），球只沿著前臂挪到中段（快球一格飛 20 cm，碰到時可能已經滑到手肘） */   // 2026-11-23：畫面上最多把球挪 8 cm 貼到手上，不會看到球被硬拉過去
     const hold = TCH.V.copy(L.off).multiplyScalar(Math.max(0, 1 - ub)); U.pull = { x: hold.x, y: hold.y, z: hold.z, w: 1, t: now };
   }
 }

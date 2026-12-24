@@ -711,10 +711,11 @@ function vmTouchNum(n) {
   const b = VM.ball && balls.includes(VM.ball) ? VM.ball : balls.find((x) => !x.langzi); if (!b || !camera) return;
   const at = b.m.position.clone(), el = document.createElement('div'); el.className = 'vm-tn'; el.textContent = String(n);
   document.body.appendChild(el);
-  const t0 = performance.now(), v = new THREE.Vector3();
+  const t0 = performance.now(), v = new THREE.Vector3(); let cv = null, cw = 0, ch = 0;
   const step = () => {
     const f = (performance.now() - t0) / 900; if (f >= 1 || !el.isConnected) { el.remove(); return; }
-    v.copy(at); v.y += 0.25 + f * 0.35; const p = lensNdc(v.project(camera)), cv = renderer.domElement.getBoundingClientRect();
+    if (!cv || cw !== innerWidth || ch !== innerHeight) { cv = renderer.domElement.getBoundingClientRect(); cw = innerWidth; ch = innerHeight; }   /* 12-24 每張都量畫布位置會逼網頁當場重新排版 → 0.9 秒裡量一次就好，轉方向才重量 */
+    v.copy(at); v.y += 0.25 + f * 0.35; const p = lensNdc(v.project(camera));
     if (p.z > 1 || p.z < -1) el.style.opacity = '0';
     else { el.style.left = (cv.left + (p.x + 1) / 2 * cv.width) + 'px'; el.style.top = (cv.top + (1 - p.y) / 2 * cv.height) + 'px'; el.style.opacity = String(f < 0.7 ? 1 : (1 - f) / 0.3); }
     requestAnimationFrame(step);

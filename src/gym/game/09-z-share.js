@@ -165,7 +165,7 @@ async function shareShot(c, W = 720, H = 1280, mode = 'std', n = 0) {   // n＞0
     // 用遊戲的畫布直接畫一張（顏色跟遊戲裡一樣），畫完馬上讀出來再把大小換回去
     const sz = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio();
     renderer.setPixelRatio(1); renderer.setSize(W, H, false);
-    scene.updateMatrixWorld(true); renderer.render(scene, cam);
+    scene.updateMatrixWorld(true); { const h0 = phoneLightOn(); try { renderer.render(scene, cam); } finally { phoneLightOff(h0); } }
     const out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d').drawImage(renderer.domElement, 0, 0, W, H);
     renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false);
     outs.push(out);
