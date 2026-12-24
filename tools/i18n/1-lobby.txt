@@ -249,7 +249,7 @@ ping（毫秒） | ping (ms) | ping（ミリ秒）
 暫時無法開啟，請稍後再試 | Not available now. Please try again later | いまは開けません。あとでお試しください
 瀏覽器無法儲存暱稱 | Your browser could not save the nickname | ブラウザにニックネームを保存できませんでした
 {}：即將開放 | {0*}: coming soon | {0*}：近日公開
-球衣 | Locker | 衣装
+球衣 | Jersey | ユニフォーム
 排行 | Rank | 順位
 聊天 | Chat | チャット
 在線 | Online | 人数
@@ -840,15 +840,15 @@ Google 帳號 | Google account | Googleアカウント
 捲髮 | Curly | くせ毛
 旁分短髮 | Side part short | 横分けショート
 齊瀏海雙馬尾 | Twin tails, blunt bangs | ぱっつんツインテール
-旁分長直髮 | Side part long | 横分けロング
+旁分長直髮 | Side part | 横分けロング
 雙馬尾瀏海鮑伯 | Twin tail bob | ツインテールボブ
-旁分側馬尾 | Side part side tail | 横分けサイドテール
-低馬尾 | Low ponytail | 低めポニーテール
-高馬尾 | High ponytail | 高めポニーテール
+旁分側馬尾 | Swept tail | 横分け結び
+低馬尾 | Low tail | 低め結び
+高馬尾 | High tail | 高め結び
 丸子頭 | Bun | お団子
 麻花辮 | Braids | 三つ編み
-運動短髮 | Sporty short | スポーツショート
-低雙馬尾 | Low twin tails | 低めツインテール
+運動短髮 | Sporty | スポーツ短髪
+低雙馬尾 | Low twins | 低めツイン
 不戴 | None | なし
 黑色護膝 | Black | 黒
 白色護膝 | White | 白

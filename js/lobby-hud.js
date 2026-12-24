@@ -32,7 +32,7 @@
   const icon = (key, label, svg) => { const b = mk('button', 'hud-btn', `${svg || `<span data-icon="${key}"></span>`}<small>${label}</small>`); b.type = 'button'; b.title = label; return b; };
   // 原本在下方功能列的按鈕直接搬上來（id、功能不變）
   const take = (id, label) => { const b = $(id); if (!b) return null; b.classList.add('hud-btn'); const ic = b.querySelector('[data-icon]')?.outerHTML || ''; const badge = b.querySelector('.fr-badge, .mail-unread-badge'); if (badge) badge.classList.add('fr-badge'); b.innerHTML = `${ic}<small>${label}</small>`; if (badge) b.appendChild(badge); b.title = label; return b; };
-  const friends = take('friends-open', '好友'), equip = take('equip-open', '球衣'), rank = take('rank-open', '排行');
+  const friends = take('friends-open', '好友'), equip = take('equip-open', '造型'), rank = take('rank-open', '排行');
   const chatBtn = icon('chat', '聊天'); chatBtn.insertAdjacentHTML('beforeend', '<i hidden></i>');
   const players = icon('users', '在線'); players.insertAdjacentHTML('beforeend', '<b id="hud-pc">0</b>');
   // 12-16 使用者「把設定放進更多」：上方換成郵件（有未讀直接在圖示上顯示數字），設定留在「更多」裡

@@ -14,7 +14,7 @@ const K = {
   '#about-game': ['關於遊戲', 'teal', 'info', '.ag-close', '', '', 'clay'],
   '#feedback-panel': ['匿名建議', 'clay', 'pen', '[data-close]', '', '', 'blue'],
   '#cup-panel': ['', 'sun', 'cup', '.cup-x', '', '.cup-back,h2', ''],
-  '#equip-panel': ['球衣', 'clay', 'jersey', '.eqx-back', '', '.eqx-money', ''],
+  '#equip-panel': ['造型', 'clay', 'jersey', '.lr-x', '', '.lr-tools', ''],
   '#team-hub': ['球隊', 'teal', 'team', '.th-back', '.th-tabs', '', ''],
   '#rank-board': ['排行', 'sun', 'rank', 'form button', '', '.rb-scopes', ''],
   '#party-invite': ['邀請隊友', 'teal', 'fr', '.pi-x', '.pi-tabs', '', 'clay'],
@@ -78,10 +78,12 @@ const CENTER = '#l2-rooms, #room-dialog', de = document.documentElement, native 
 const isKit = (d) => Object.keys(K).some((s) => d.matches(s));
 let stack = [], hit = null;   // hit＝剛剛按的地方（從那個方向滑出來）
 export const topPanel = () => { stack = stack.filter((d) => d.open && d.isConnected); return stack[stack.length - 1] || null; };
-export const shut = (d) => { d.querySelector(':scope > .k-h .k-x')?.click(); if (d.open) d.close(); };
-export const shutAll = () => { for (topPanel(); stack.length;) { const o = stack.pop(); if (o.open) shut(o); } };
+// 造型間有東西還沒儲存：先問，不關（面板自己的 _dirty／_ask，js/look-room.js）；then＝問完要接著做的事
+const asked = (then) => { topPanel(); const g = stack.find((o) => o._dirty?.()); if (g) g._ask(then); return !!g; };
+export const shut = (d) => { if (d._dirty?.()) { d._ask(); return; } d.querySelector(':scope > .k-h .k-x')?.click(); if (d.open) d.close(); };
+export const shutAll = (then = null) => { if (asked(then)) return false; for (topPanel(); stack.length;) { const o = stack.pop(); if (o.open) shut(o); } return true; };
 function put(d) {
-  if (d.open) return; dress(d);
+  if (d.open) return; if (!hit?.dlg?.open && asked(() => put(d))) return; dress(d);
   if (!hit?.dlg?.open) for (topPanel(); stack.length;) { const o = stack.pop(); if (o.open && o !== d) shut(o); }   // 從面板裡面開的（例如球衣 → 設計球衣）疊在上面，關掉會回到原本那個
   d.style.setProperty('--fx', `${hit ? Math.round((hit.x / innerWidth - .5) * 300) : 0}px`); d.style.setProperty('--fy', `${hit ? Math.round((hit.y / innerHeight - .5) * 150) : 30}px`);
   stack.push(d); d.show(); refresh();

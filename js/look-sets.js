@@ -5,7 +5,7 @@ import { normReal, encodeReal, REAL_DEFAULTS } from './real-look.js';
 import { LOOK_KEY, SEX_LOOKS_KEY, EQUIP_KEY, TEAM_JERSEY_KEY, TEAM_WEAR_KEY, TEE_KEY, BASIC_KIT_KEY, BASIC_JERSEYS, readLook, readSexLooks, saveLook, readEquip, saveEquip, readWornJersey, readBasicKit, readTeamWear, wearBasicJersey, fitEquip } from './appearance.js';
 
 const M = (name, id, kit, look, eq) => ({ name, id, kit, eq, look: { ...REAL_DEFAULTS[0], ...look, sex: 0, top: 1 } }), F = (name, id, kit, look, eq) => ({ name, id, kit, eq, look: { ...REAL_DEFAULTS[1], ...look, sex: 1, top: 1 } });
-// mark：1 痣 2 腮紅 3 眼影 4 OK 繃 5 鼻貼 6 臉彩。小圖是拍好的照片（assets/img/look-sets/編號.webp），改了造型要重拍
+// mark：1 痣 2 腮紅 3 眼影 4 OK 繃 5 鼻貼 6 臉彩。小圖是拍好的全身照（assets/img/look-sets/編號-full.webp），改了造型要重拍
 export const LOOK_SETS = [
   M('清爽', 'm1', 'orange', { skin: 1, hair: 15, hairColor: 2, eye: 3, face: 2, brow: 3, sock: 2, mark: 1 }, { tape: 1, shoe: 10 }),
   M('街頭', 'm2', 'blue', { skin: 2, hair: 16, hairColor: 0, eye: 16, face: 5, brow: 10, sock: 3, sockColor: 1, knee: 0, mark: 4 }, { neck: 1, wrist: 2, shoe: 6 }),
@@ -16,7 +16,7 @@ export const LOOK_SETS = [
   F('帥氣', 'f3', 'orange', { skin: 1, hair: 25, hairColor: 0, eyeColor: 5, eye: 12, face: 2, brow: 10, sock: 2, sockColor: 1, mark: 3 }, { sleeve: 2, shoe: 6 }),
   F('活力', 'f4', 'blue', { skin: 3, hair: 26, hairColor: 4, eye: 15, face: 1, brow: 4, sock: 2, mark: 5 }, { tape: 1, wrist: 1, shoe: 9 }),
 ];
-export const setImg = (s) => `assets/img/look-sets/${s.id}.webp`;
+export const setImg = (s) => `assets/img/look-sets/${s.id}-full.webp`;
 const realOfNow = () => normReal(decodeLook(readLook()).real);
 const same = (L, s) => encodeReal({ ...L, num: 0, hand: 0 }) === encodeReal({ ...s.look, num: 0, hand: 0 });
 const onlyFree = (eq, owned) => { const o = { ...eq }; if (!owned.phones) o.phones = 0; return o; };   // 還沒解鎖的不會因為套用造型就拿到（以後造型裡放了耳機也一樣）

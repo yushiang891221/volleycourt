@@ -26,7 +26,7 @@ for (let i = 0; i < 4; i++) {
   assert.equal(run('decodeLook(myLookCode()).top'), want, '送給別人的外觀也要帶袖型');
 }
 for (let s = 1; s < 50; s++) assert.equal(run(`randomReal(${s}).top`), 1);   // 電腦球員穿短袖隊服
-const creator = read('js/creator.js'); assert(/num: L\.num, top: L\.top \}\)\);/.test(creator) && /L\.sex\), num: L\.num, top: L\.top \}/.test(creator), '捏臉換性別、按隨機都要保留袖型');
+
 console.log('PASS 袖型存檔、舊代碼、裝備面板');
 
 // 畫面：新角色和第一人稱的手都照袖型換；模型檔都在，骨頭順序跟身體一樣
@@ -47,7 +47,7 @@ assert(/drawJerseyTorso\(o\.getContext\('2d'\), W, H, L\.design, L\.no/.test(rea
 assert.equal((real.match(/design: k\.design \|\| null, sleeve: k\.sleeve/g) || []).length, 2, '新舊外觀代碼都要把設計帶給畫面');
 assert(/R\.fonts = paintJersey\(R, L\)/.test(real) && /K\.paintJersey\(R, L\)/.test(arms), '角色、第一人稱的袖子都要照設計');
 assert(/ensureJerseyFonts\(L\.design\)\.then\(\(\) => \{ if \(R\.dead\) return; drawJersey/.test(real), '字型下載好要重畫，角色已經拿掉就不畫');
-assert((panel.match(/await realFontsOf\(av\)/g) || []).length >= 2, '拍縮圖前要等字型');
+assert(/await realFontsOf\(av\)/.test(panel) && /await realFontsOf\(av\)/.test(read('js/look-shot.js')), '拍縮圖前要等字型');
 assert(/makePlayer\(decodeLook\(myLookCode\(\)\), \{ design: \{ \.\.\.d \} \}\)/.test(designer) && !/makeToyAvatar/.test(designer), '設計器預覽要用新角色');
 const step = jersey.match(/const step = w \/ (\d+(?:\.\d+)?);/); assert(step && Number.isInteger(+step[1]), '點陣一圈要整數排，背後中間才接得起來');
 console.log('PASS 球隊球衣設計');

@@ -33,6 +33,6 @@ for (let i = 1; i < DRAW.length; i++) {
   assert.ok(box[0] > -SPAN / 2 + 0.03 && box[2] < SPAN / 2 - 0.03 && box[1] > -SPAN * EY + 0.03 && box[3] < SPAN * (1 - EY) - 0.03, `${names[i]} 太靠近圖的邊：${box.map((v) => v.toFixed(2))}`);
 }
 const real = read('js/avatar-real.js'); assert.ok(real.indexOf('faceMark(gf, L.mark)') < real.indexOf('for (const g of groups.values()) patchLit(g);') && real.includes('faceMark(gf, L.mark)'), '要在 patchLit 之前上');
-const cr = read('js/creator.js'); assert.ok(/k: 'mark', name: '臉上特徵'/.test(cr) && /mark: REAL_OPTIONS\.mark/.test(cr), '捏臉要有這一類');
+const cr = read('js/look-room.js'); assert.ok(/\['mark', '特徵'\]/.test(cr) && /REAL_OPTIONS\.mark\.map/.test(cr), '造型間要有這一類');
 const zh = new Set(require('../tools/build-i18n.cjs').read().rows.map((r) => r[0])); for (const n of [...names, '臉上特徵']) assert.ok(zh.has(n), '沒有翻譯：' + n);
 console.log('PASS 臉上小特徵：代碼來回、舊代碼不變、六種都有圖和翻譯、電腦球員不變');

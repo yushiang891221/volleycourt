@@ -389,7 +389,7 @@ export async function openTeamHub({ api, progress } = {}) {
       rename: () => run(async () => { const n = v('#th-rename').trim(); if (hasEmoji(n)) throw new Error(EMOJI_NAME_MSG); if (badSlur(n)) throw new Error(NAME_MSG); await call('rename', n); await reload(); }, '✓ 隊名已更改'),
       designJ: () => run(async () => {
         const i = +id, { openJerseyDesigner } = await import('./jersey-designer.js'), list = [...(team.jerseys || [])];
-        const code = await openJerseyDesigner({ code: list[i], slot: i, title: `設計球隊球衣 ${i + 1}`, note: `「${team.name}」的球衣・隊員在球衣與裝備選穿；退隊後留下當紀念`, saveLabel: '存成球隊球衣' });
+        const code = await openJerseyDesigner({ code: list[i], slot: i, title: `設計球隊球衣 ${i + 1}`, note: `「${team.name}」的球衣・隊員在造型選穿；退隊後留下當紀念`, saveLabel: '存成球隊球衣' });
         if (!code) return; list[i] = code; await call('jerseys', list); await reload(); say('✓ 球隊球衣已存檔', true);
       }),
       dropJ: () => run(async () => { if (!confirm(`刪除球隊球衣 ${+id + 1}？正在穿的隊員會換回基本球衣。`)) return false; const list = [...team.jerseys]; list.splice(+id, 1); await call('jerseys', list); await reload(); }, '已刪除'),
