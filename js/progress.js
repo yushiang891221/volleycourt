@@ -79,31 +79,31 @@ export const ACHIEVEMENTS = {
 // 成就中心：成就整理成「系列」，每個系列有一到多階（照順序）；每階給成就點數
 export const ACH_POINTS = { cannon1: 10, cannon2: 30, cannon3: 60, setter: 30, wall: 30, server: 25, libero1: 15, libero2: 40, libero3: 80, pro1: 20, pro10: 60, streak5: 25, cb1: 20, cb5: 30, cb10: 45, cb15: 60, cb30: 100, iron1: 15, iron2: 40, iron3: 80, line1: 15, line2: 40, line3: 80, save1: 15, save2: 40, save3: 80, magic1: 20, magic2: 40, magic3: 80, self1: 20, self2: 40, self3: 80, cannon4: 120, cannon5: 200, libero4: 120, libero5: 200, iron4: 120, iron5: 200, assist1: 10, assist2: 40, assist3: 80, assist4: 120, assist5: 200, quick1: 20, quick2: 40, quick3: 80, sky1: 15, sky2: 40, sky3: 80 };
 export const ACH_CATS = [['all', '全部項目'], ['atk', '扣球進攻系列'], ['def', '防守與舉球系列'], ['pro', '企聯特訓系列'], ['mind', '心態系列'], ['special', '特殊成就'], ['role', '位置']];
-export const ACH_SERIES = [
-  { id: 'tutorial', cat: 'special', icon: '📘', name: '完成新手教學', desc: '完成全部六段新手教學', tiers: ['tutorial'] },
-  { id: 'langzi', cat: 'special', icon: '🦶', name: '花鼓燈浪子', desc: '用浪子踢球把地上的球踢飛', hidden: true, tiers: ['langzi'] },
-  { id: 'oh', cat: 'role', icon: '🏐', name: '攻擊手', desc: '六人制擔任攻擊手（大砲）累積勝場', tiers: ['oh10', 'oh100', 'oh500', 'oh1000'] },
-  { id: 's', cat: 'role', icon: '🎯', name: '舉球員', desc: '六人制擔任舉球員累積勝場', tiers: ['s10', 's100', 's500', 's1000'] },
-  { id: 'mb', cat: 'role', icon: '🧱', name: '中間手', desc: '六人制擔任中間手累積勝場', tiers: ['mb10', 'mb100', 'mb500', 'mb1000'] },
-  { id: 'opp', cat: 'role', icon: '⚔️', name: '對角球員', desc: '六人制擔任對角球員（舉對）累積勝場', tiers: ['opp10', 'opp100', 'opp500', 'opp1000'] },
-  { id: 'cannon', cat: 'atk', icon: '🏐', name: '重砲手精神（大砲扣球累計）', desc: '在大砲（OH）位置扣球得分累計 100～5000 分（快攻、吊球不算）', tiers: ['cannon1', 'cannon2', 'cannon3', 'cannon4', 'cannon5'] },
-  { id: 'line', cat: 'atk', icon: '📏', name: '直線魔人（直線得分）', desc: '貼著邊線扣直線拿分', tiers: ['line1', 'line2', 'line3'] },
-  { id: 'sky', cat: 'atk', icon: '☄️', name: '天空打點（三米內得分）', desc: '從高處往下壓，扣進對方三米線內', tiers: ['sky1', 'sky2', 'sky3'] },
-  { id: 'quick', cat: 'atk', icon: '⚡', name: '影子排球員（快攻得分）', desc: '攔中打快攻，球直接落地得分', tiers: ['quick1', 'quick2', 'quick3'] },
-  { id: 'server', cat: 'atk', icon: '🚀', name: '發球機器（發球得分）', desc: '用發球直接拿下 50 分', tiers: ['server'] },
-  { id: 'assist', cat: 'def', icon: '🍽️', name: '請享用吧！（舉球助攻）', desc: '舉得漂亮，讓攻擊手盡情打下來得分', tiers: ['assist1', 'assist2', 'assist3', 'assist4', 'assist5'] },
-  { id: 'libero', cat: 'def', icon: '🛡️', name: '守護神領域（完美接球）', desc: '一球一球接到位，打造後場鐵壁', tiers: ['libero1', 'libero2', 'libero3', 'libero4', 'libero5'] },
-  { id: 'setter', cat: 'def', icon: '🎯', name: '場上指揮官（精準舉球）', desc: '一局舉 10 球以上都沒有連擊或持球', tiers: ['setter'] },
-  { id: 'iron', cat: 'def', icon: '🛡', name: '銅牆鐵壁（攔網累計）', desc: '攔網得分從 100 分到 1000 分', tiers: ['iron1', 'iron2', 'iron3', 'iron4', 'iron5'] },
-  { id: 'save', cat: 'def', icon: '🤸', name: '飛身救球（場外救回）', desc: '把接噴、touch out 飛到場外很遠的球救回來', tiers: ['save1', 'save2', 'save3'] },
-  { id: 'magic', cat: 'special', icon: '🎩', name: '魔術師（二次進攻）', desc: '第二下觸球就直接吊過網得分', tiers: ['magic1', 'magic2', 'magic3'] },
-  { id: 'selfspike', cat: 'special', icon: '😤', name: '我自己來好了（舉球自己扣）', desc: '第二下觸球直接自己扣球得分', tiers: ['self1', 'self2', 'self3'] },
-  { id: 'wall', cat: 'special', icon: '🧱', name: '禁止通行（連續攔網）', desc: '同一球之內攔網碰到球 10 次', tiers: ['wall'] },
-  { id: 'pro', cat: 'pro', icon: '👑', name: '企聯特訓與魔性挑戰', desc: '擊敗最高難度的企聯 AI', tiers: ['pro1', 'pro10'] },
-  { id: 'streak', cat: 'pro', icon: '🔥', name: '氣勢如虹（連勝）', desc: '開房比賽連續贏 5 場', tiers: ['streak5'] },
-  { id: 'comeback', cat: 'mind', icon: '💪', name: '絕處逢生（逆轉勝）', desc: '對方到局末點、我方落後 5 分以上，最後逆轉拿下這局', tiers: ['cb1', 'cb5', 'cb10', 'cb15', 'cb30'] },
+export const ACH_SERIES = [   // 圖示照 id 畫在 js/art-icons.js 的 ACH，加新系列要補一個
+  { id: 'tutorial', cat: 'special', name: '完成新手教學', desc: '完成全部六段新手教學', tiers: ['tutorial'] },
+  { id: 'langzi', cat: 'special', name: '花鼓燈浪子', desc: '用浪子踢球把地上的球踢飛', hidden: true, tiers: ['langzi'] },
+  { id: 'oh', cat: 'role', name: '攻擊手', desc: '六人制擔任攻擊手（大砲）累積勝場', tiers: ['oh10', 'oh100', 'oh500', 'oh1000'] },
+  { id: 's', cat: 'role', name: '舉球員', desc: '六人制擔任舉球員累積勝場', tiers: ['s10', 's100', 's500', 's1000'] },
+  { id: 'mb', cat: 'role', name: '中間手', desc: '六人制擔任中間手累積勝場', tiers: ['mb10', 'mb100', 'mb500', 'mb1000'] },
+  { id: 'opp', cat: 'role', name: '對角球員', desc: '六人制擔任對角球員（舉對）累積勝場', tiers: ['opp10', 'opp100', 'opp500', 'opp1000'] },
+  { id: 'cannon', cat: 'atk', name: '重砲手精神（大砲扣球累計）', desc: '在大砲（OH）位置扣球得分累計 100～5000 分（快攻、吊球不算）', tiers: ['cannon1', 'cannon2', 'cannon3', 'cannon4', 'cannon5'] },
+  { id: 'line', cat: 'atk', name: '直線魔人（直線得分）', desc: '貼著邊線扣直線拿分', tiers: ['line1', 'line2', 'line3'] },
+  { id: 'sky', cat: 'atk', name: '天空打點（三米內得分）', desc: '從高處往下壓，扣進對方三米線內', tiers: ['sky1', 'sky2', 'sky3'] },
+  { id: 'quick', cat: 'atk', name: '影子排球員（快攻得分）', desc: '攔中打快攻，球直接落地得分', tiers: ['quick1', 'quick2', 'quick3'] },
+  { id: 'server', cat: 'atk', name: '發球機器（發球得分）', desc: '用發球直接拿下 50 分', tiers: ['server'] },
+  { id: 'assist', cat: 'def', name: '請享用吧！（舉球助攻）', desc: '舉得漂亮，讓攻擊手盡情打下來得分', tiers: ['assist1', 'assist2', 'assist3', 'assist4', 'assist5'] },
+  { id: 'libero', cat: 'def', name: '守護神領域（完美接球）', desc: '一球一球接到位，打造後場鐵壁', tiers: ['libero1', 'libero2', 'libero3', 'libero4', 'libero5'] },
+  { id: 'setter', cat: 'def', name: '場上指揮官（精準舉球）', desc: '一局舉 10 球以上都沒有連擊或持球', tiers: ['setter'] },
+  { id: 'iron', cat: 'def', name: '銅牆鐵壁（攔網累計）', desc: '攔網得分從 100 分到 1000 分', tiers: ['iron1', 'iron2', 'iron3', 'iron4', 'iron5'] },
+  { id: 'save', cat: 'def', name: '飛身救球（場外救回）', desc: '把接噴、touch out 飛到場外很遠的球救回來', tiers: ['save1', 'save2', 'save3'] },
+  { id: 'magic', cat: 'special', name: '魔術師（二次進攻）', desc: '第二下觸球就直接吊過網得分', tiers: ['magic1', 'magic2', 'magic3'] },
+  { id: 'selfspike', cat: 'special', name: '我自己來好了（舉球自己扣）', desc: '第二下觸球直接自己扣球得分', tiers: ['self1', 'self2', 'self3'] },
+  { id: 'wall', cat: 'special', name: '禁止通行（連續攔網）', desc: '同一球之內攔網碰到球 10 次', tiers: ['wall'] },
+  { id: 'pro', cat: 'pro', name: '企聯特訓與魔性挑戰', desc: '擊敗最高難度的企聯 AI', tiers: ['pro1', 'pro10'] },
+  { id: 'streak', cat: 'pro', name: '氣勢如虹（連勝）', desc: '開房比賽連續贏 5 場', tiers: ['streak5'] },
+  { id: 'comeback', cat: 'mind', name: '絕處逢生（逆轉勝）', desc: '對方到局末點、我方落後 5 分以上，最後逆轉拿下這局', tiers: ['cb1', 'cb5', 'cb10', 'cb15', 'cb30'] },
 ];
-export function achVisible(item, unlocked) { return item.hidden && !unlocked ? { ...item, name: '???', title: '???', desc: '隱藏成就', icon: '❔' } : item; }
+export function achVisible(item, unlocked) { return item.hidden && !unlocked ? { ...item, name: '???', title: '???', desc: '隱藏成就', icon: 'hidden' } : item; }
 export const achPoints = (got = []) => got.reduce((n, k) => n + (ACH_POINTS[k] || 0), 0);
 // 成就目前的進度（顯示用）：[現在, 目標]；一場內完成的成就沒有累計進度
 export function achProgress(key, p = {}) {
@@ -122,22 +122,23 @@ export function achProgress(key, p = {}) {
   return { cannon1: [p.cannon_kills | 0, 100], cannon2: [p.cannon_kills | 0, 500], cannon3: [p.cannon_kills | 0, 1000], cannon4: [p.cannon_kills | 0, 3000], cannon5: [p.cannon_kills | 0, 5000], server: [p.aces | 0, 50], libero1: [p.perfects | 0, 100], libero2: [p.perfects | 0, 500], libero3: [p.perfects | 0, 1000], libero4: [p.perfects | 0, 3000], libero5: [p.perfects | 0, 5000], assist1: [p.assists | 0, 1], assist2: [p.assists | 0, 500], assist3: [p.assists | 0, 1000], assist4: [p.assists | 0, 3000], assist5: [p.assists | 0, 5000], magic1: [p.dumps | 0, 10], magic2: [p.dumps | 0, 50], magic3: [p.dumps | 0, 200], self1: [p.self_spikes | 0, 10], self2: [p.self_spikes | 0, 50], self3: [p.self_spikes | 0, 200], pro1: [w5, 1], pro10: [w5, 10], streak5: [p.streak | 0, 5], cb1: [p.comebacks | 0, 1], cb5: [p.comebacks | 0, 5], cb10: [p.comebacks | 0, 10], cb15: [p.comebacks | 0, 15], cb30: [p.comebacks | 0, 30], line1: [p.kills_line | 0, 30], line2: [p.kills_line | 0, 150], line3: [p.kills_line | 0, 500], sky1: [p.kills_steep | 0, 30], sky2: [p.kills_steep | 0, 150], sky3: [p.kills_steep | 0, 500], quick1: [p.quicks | 0, 1], quick2: [p.quicks | 0, 50], quick3: [p.quicks | 0, 200], save1: [p.saves_far | 0, 10], save2: [p.saves_far | 0, 50], save3: [p.saves_far | 0, 200], iron1: [p.blocks | 0, 100], iron2: [p.blocks | 0, 500], iron3: [p.blocks | 0, 1000], iron4: [p.blocks | 0, 3000], iron5: [p.blocks | 0, 5000] }[key] || null;
 }
 // 表情／動作（T 輪盤）：hi5、taunt 一開始就有；其他照等級或成就解鎖
-export const EMOTES = {
-  langzi: { name: '浪子踢球', icon: '🦶', mail: true },
-  hi5: { name: '擊掌', icon: '🙌' },
-  taunt: { name: '嘲諷', icon: '😜' },
-  bonk: { name: '揮拳', icon: '👊' },   // 12-16 巴頭 → 12-23 改成揮一拳：死球時打旁邊的隊友（src/gym/game/07-z-bonk.js），只有好玩；代號不改，輪盤已經放的人照樣有
-  shanshen: { name: '閃身步', icon: '💨', mail: true },
-  gouxiong: { name: '狗熊哆嗦毛', icon: '🐻', mail: true },
-  yaotou: { name: '搖頭晃腦', icon: '🤪', mail: true },
-  thumb: { name: '比讚', icon: '👍' },
-  clap: { name: '拍手', icon: '👏' },
-  cheer: { name: '歡呼', icon: '🎉', lv: 5 },
-  fire: { name: '火力全開', icon: '🔥', ach: 'cannon1' },
-  wall: { name: '推牆', icon: '🧱', ach: 'wall' },
-  crown: { name: '王者', icon: '👑', ach: 'pro1' },
+export const EMOTES = {   // 圖示在 js/emote-icons.js
+  langzi: { name: '浪子踢球', mail: true },
+  hi5: { name: '擊掌' },
+  taunt: { name: '嘲諷' },
+  bonk: { name: '揮拳' },   // 12-16 巴頭 → 12-23 改成揮一拳：死球時打旁邊的隊友（src/gym/game/07-z-bonk.js），只有好玩；代號不改，輪盤已經放的人照樣有
+  shanshen: { name: '閃身步', mail: true },
+  gouxiong: { name: '狗熊哆嗦毛', mail: true },
+  yaotou: { name: '搖頭晃腦', mail: true },
+  thumb: { name: '比讚' },
+  clap: { name: '拍手' },
+  cheer: { name: '歡呼', lv: 5 },
+  fire: { name: '火力全開', ach: 'cannon1' },
+  wall: { name: '推牆', ach: 'wall' },
+  crown: { name: '王者', ach: 'pro1' },
 };
 export const DEFAULT_WHEEL = ['taunt', 'thumb', 'clap', 'hi5'];
+export const WHEEL_MAX = 8;   // 12-24 使用者：輪盤 8 格，一頁 4 格（左、右、上、下）、共兩頁
 export function emoteUnlocked(key, prog) {
   const e = EMOTES[key]; if (!e) return false;
   if (e.mail) return !!prog?.welcome_mail_claimed_at;
@@ -166,18 +167,25 @@ export function cacheProgress(p) {
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {}
   try { dispatchEvent(new Event('vb-progress-change')); } catch {}
 }
-// 12-07 使用者：噴漆也用 T 輪盤（跟動作共用 4 格，Z 鍵拿掉）。輪盤代號＝'sp'＋噴漆代號（動作沒有 sp 開頭的）
+// 12-07 使用者：噴漆也用 T 輪盤（跟動作共用格子，Z 鍵拿掉）。輪盤代號＝'sp'＋噴漆代號（動作沒有 sp 開頭的）
 export const sprayOfWheel = (k) => (typeof k === 'string' && k.startsWith('sp') && SPRAYS[k.slice(2)] ? k.slice(2) : null);
-export const wheelInfo = (k) => { const s = sprayOfWheel(k); return s ? { icon: '🎨', name: SPRAYS[s].name, spray: s } : EMOTES[k] ? { icon: EMOTES[k].icon, name: EMOTES[k].name } : null; };
+export const wheelInfo = (k) => { const s = sprayOfWheel(k); return s ? { name: SPRAYS[s].name, spray: s } : EMOTES[k] ? { name: EMOTES[k].name } : null; };
 export const wheelOk = (k, p) => { const s = sprayOfWheel(k); return s ? ownedSprays().includes(s) : !!EMOTES[k] && emoteUnlocked(k, p); };
 // 測試站（跟正式站同一個帳號）：輪盤只存在這台電腦，不寫進正式帳號
 const WHEEL_TEST = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname), WHEEL_TEST_KEY = 'vb.wheel.test';
+// 輪盤整理：第 0～3 個＝第一頁、4～7＝第二頁；空格是 null（存進資料庫是空字串，supabase/077）、同一招只留第一個、最後面的空格不留
+function wheelFix(list, p) {
+  const seen = new Set(), w = (Array.isArray(list) ? list : []).slice(0, WHEEL_MAX).map((k) => (wheelOk(k, p) && !seen.has(k) ? (seen.add(k), k) : null));
+  while (w.length && !w[w.length - 1]) w.pop();
+  return w;
+}
+export const wheelPages = (w) => (w.slice(4).some(Boolean) ? 2 : 1);
 export function myWheel() {
   // 炫技權限只採用這次工作階段載入的帳號資料；舊版共用快取可能屬於另一個帳號。
   const p = currentProgressOwner ? cachedProgress() : null;
   let saved = Array.isArray(p?.wheel) && p.wheel.length ? p.wheel : DEFAULT_WHEEL;
   if (WHEEL_TEST) { try { const t = JSON.parse(localStorage.getItem(WHEEL_TEST_KEY) || 'null'); if (Array.isArray(t) && t.length) saved = t; } catch {} }
-  const allowed = saved.filter((k) => wheelOk(k, p)).slice(0, 4);
+  const allowed = wheelFix(saved, p);
   return allowed.length ? allowed : DEFAULT_WHEEL;
 }
 // 12-17 盃賽稱號（supabase/058）：冠軍拿到成就代碼 cup編號，上面的表沒有 → 從資料庫查盃賽名＋稱號字、存在這台裝置。
@@ -222,10 +230,10 @@ export async function setWheel(w) {
   const s = await svc();
   if (s) currentProgressOwner = await s.signedIn() || null;
   else currentProgressOwner = null;
-  const p = cachedProgress() || {}, safe = [...new Set(Array.isArray(w) ? w : [])].filter((k) => wheelOk(k, p)).slice(0, 4);
+  const p = cachedProgress() || {}, safe = wheelFix(w, p);
   p.wheel = safe.length ? safe : DEFAULT_WHEEL;
   if (WHEEL_TEST) { try { localStorage.setItem(WHEEL_TEST_KEY, JSON.stringify(p.wheel)); } catch {} try { dispatchEvent(new Event('vb-progress-change')); } catch {} return; }
-  if (s) { try { await s.setWheel(p.wheel); } catch (error) { if (error?.code !== 'PGRST202') throw error; } }
+  if (s) { try { await s.setWheel(p.wheel.map((k) => k || '')); } catch (error) { if (error?.code !== 'PGRST202') throw error; } }
   cacheProgress(p);
 }
 export async function claimWelcomeMail() {

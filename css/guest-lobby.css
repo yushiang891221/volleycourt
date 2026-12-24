@@ -1,0 +1,34 @@
+/* 12-24 訪客看到的大廳（js/guest-lobby.js），沒登入才載。鎖頭一律線條圖示、不用 emoji */
+.g-lk { position: absolute; z-index: 3; right: 2px; top: -4px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #101723; color: #FFB81C; font-size: 12px; pointer-events: none; box-shadow: 0 0 0 1.5px rgba(255,244,223,.55); }
+#l2 .g-lk svg, .g-lk svg, html.lb2.guest #l2 .l2-ic .g-lk svg { width: 1em; height: 1em; filter: none; stroke-width: 2.8; }
+
+/* 新大廳：左邊五條，能玩的兩條在最上面 */
+html.guest .l2-modes { --up: -1; }
+html.lb2.guest:not(.m-touch) .l2-modes { --h: 84px; --g: 12px; top: 112px; } html.lb2.guest:not(.m-touch) #l2 .l2-prac { top: 212px; }
+#l2 .l2-card.lk { filter: saturate(.35) brightness(.62); } #l2 .l2-card.lk:hover { filter: saturate(.5) brightness(.78); }
+#l2 .l2-card .tx small svg { width: 1.05em; height: 1.05em; margin-right: 4px; vertical-align: -.12em; stroke-width: 2.6; }
+#l2 [data-k=quick] .pw i { background-image: url(../assets/img/lobby2/c-2v2.webp); }
+html.guest .l2-live { display: none !important; }
+html.guest #l2 :is(.l2-ic, .l2-stk):has(> .g-lk) { opacity: .78; }
+html.guest #l2 .l2-stk > .g-lk { right: 8px; top: 2px; width: 30px; height: 30px; font-size: 18px; } html.guest #l2 .l2-mi > .g-lk { right: -5px; top: -7px; }
+html.guest #l2 .l2-slk { justify-self: center; margin-top: 4px; font-size: 14px; color: #FFF4DF; white-space: nowrap; }
+html.guest #l2 .l2-chat { display: flex; flex-direction: row; align-items: center; gap: 12px; width: auto !important; height: 48px !important; padding: 0 18px; cursor: pointer; } html.guest #l2 .l2-chat > :not(.l2-gchat) { display: none !important; }
+.l2-gchat { display: flex; align-items: center; gap: 9px; font-size: 16px; white-space: nowrap; } .l2-gchat small { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; color: #C9D3E6; } .l2-gchat svg { color: var(--sun); }
+#l2 .l2-in { padding: 1px 12px; border-radius: 3px; background: var(--sun); color: var(--ink); font-size: 15px; line-height: 1.6; text-shadow: none; }
+.l2-lv.g svg { width: 30px; height: 30px; }
+html.lb2.m-touch.guest { --mh: clamp(40px, calc((var(--m-h, 380px) - 78px) / 5 - 6px), 62px); --mw: clamp(218px, calc(var(--mh) * 4.6), 290px); }
+html.lb2.m-touch.guest .l2-modes { --g: 6px; --fs: calc(var(--h) * .36); }
+html.lb2.m-touch.guest #l2 .l2-chat { height: 38px !important; padding: 0 13px; } html.lb2.m-touch .l2-gchat { font-size: 14px; } html.lb2.m-touch .l2-gchat small { font-size: 12.5px; }
+html.lb2.m-touch.guest #l2 .l2-stk > .g-lk { width: 24px; height: 24px; font-size: 14px; right: 2px; } html.lb2.m-touch.guest #l2 .l2-slk { font-size: 11.5px; margin-top: 0; } html.lb2.m-touch .g-lk { width: 17px; height: 17px; font-size: 10px; }
+html.lb2.m-touch #l2 .l2-in { font-size: 12.5px; padding: 0 9px; } html.lb2.m-touch .l2-lv.g svg { width: 22px; height: 22px; }
+
+
+/* 舊大廳 */
+html.guest:not(.lb2) :is(.hud-btn, .m-tb-btn, .hud-card, .lobby-tabs button, footer button, #m-invite, .hud-chat-fold):has(> .g-lk) { position: relative; }
+html.guest:not(.lb2) .hud-chat-fold:has(> .g-lk) { position: fixed; }
+html.guest:not(.lb2) #start-match, html.guest:not(.lb2) #match-note, html.guest:not(.lb2) .status, html.guest:not(.lb2) :is(#lobby-net, .party-label, #mc-mine), html.guest:not(.lb2) #lobby-shell .chat { display: none !important; }
+html.guest:not(.lb2) .g-lk { right: 2px; top: 2px; } html.guest.m-touch:not(.lb2) :is(.m-tb-btn, .lobby-tabs button, #m-invite) > .g-lk { width: 15px; height: 15px; font-size: 9px; right: 0; top: 0; } html.guest:not(.lb2) .hud-card > .g-lk { right: 8px; top: 8px; width: 28px; height: 28px; font-size: 17px; } html.guest:not(.lb2) .hud-card:has(> .g-lk) { filter: saturate(.35) brightness(.7) !important; }
+html.guest:not(.lb2) :is(.hud-btn, .m-tb-btn) > :is(i, b, .fr-badge) { display: none !important; }
+#guest-quick { width: 100%; min-height: 48px; margin: 10px 0 0; border: 0; background: #FFB81C; color: #101723; font: 900 24px/1 'Noto Sans TC', system-ui, sans-serif; letter-spacing: .06em; cursor: pointer; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+html.po-hud #guest-quick { height: 76px; font-size: 30px; } html.po-hud #guest-quick:hover { background: #FFC94A; }
+.g-me { display: flex; align-items: center; gap: 12px; height: 100%; padding: 0 14px; border: 0; background: none; color: #FFF4DF; font: 900 18px/1 'Noto Sans TC', system-ui, sans-serif; white-space: nowrap; cursor: pointer; } .g-me span { padding: 5px 12px; border-radius: 3px; background: #FFB81C; color: #101723; font-size: 15px; }

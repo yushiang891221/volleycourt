@@ -1,5 +1,7 @@
 import { authMode, getAccountService } from './auth.js';
 import { claimWelcomeMail, loadProgress } from './progress.js';
+import { uiIcon } from './ui-icons.js';
+import { emoIcon } from './emote-icons.js';
 import { THREADS_URL, FOLLOW_SPRAY, goFollow, followBack, onFollowBack, followClaimed, claimFollowSpray } from './follow-gift.js';
 import { INVITE_SPRAY, inviteInfo } from './invite.js';
 
@@ -24,17 +26,17 @@ function ensureDialog() {
   dialog = document.createElement('dialog');
   dialog.id = 'system-mail';
   dialog.setAttribute('aria-labelledby', 'system-mail-title');
-  dialog.innerHTML = `<header class="sm-top"><span aria-hidden="true">✉️</span><h2 id="system-mail-title">系統郵件</h2><button type="button" class="sm-close" aria-label="關閉">×</button></header>
+  dialog.innerHTML = `<header class="sm-top"><span aria-hidden="true">${uiIcon('mail')}</span><h2 id="system-mail-title">系統郵件</h2><button type="button" class="sm-close" aria-label="關閉">×</button></header>
     <div class="sm-tabs" role="tablist" aria-label="郵件分類"><button type="button" role="tab" aria-selected="true">系統郵件</button></div>
     <div class="sm-layout"><nav class="sm-list" aria-label="郵件列表">
-      <button type="button" class="sm-row" data-mail="invite-mybad"><span class="sm-envelope" aria-hidden="true">✉</span><span><b>邀請好友送噴漆</b><small>PLAY ONE</small></span><span class="sm-unread-tag" data-unread-for="invite-mybad" hidden>未讀</span><span class="sm-read-tag" data-read-for="invite-mybad" hidden>已讀</span><time>12/17</time></button>
-      <button type="button" class="sm-row" data-mail="follow-qmark"><span class="sm-envelope" aria-hidden="true">📣</span><span><b>社群帳號上線啦！</b><small>PLAY ONE</small></span><span class="sm-unread-tag" data-unread-for="follow-qmark" hidden>未讀</span><span class="sm-read-tag" data-read-for="follow-qmark" hidden>已讀</span><time>12/16</time></button>
-      <button type="button" class="sm-row" data-mail="maintenance-2026-12-03" aria-current="true"><span class="sm-envelope" aria-hidden="true">📢</span><span><b>伺服器維護公告</b><small>系統通知</small></span><span class="sm-unread-tag" data-unread-for="maintenance-2026-12-03" hidden>未讀</span><span class="sm-read-tag" data-read-for="maintenance-2026-12-03" hidden>已讀</span><time>12/03</time></button>
-      <button type="button" class="sm-row" data-mail="welcome"><span class="sm-envelope" aria-hidden="true">✉</span><span><b>歡迎加入 Play One</b><small>系統郵件</small></span><span class="sm-unread-tag" data-unread-for="welcome" hidden>未讀</span><span class="sm-read-tag" data-read-for="welcome" hidden>已讀</span><time>今天</time></button>
+      <button type="button" class="sm-row" data-mail="invite-mybad"><span class="sm-envelope" aria-hidden="true">${uiIcon('mail')}</span><span><b>邀請好友送噴漆</b><small>PLAY ONE</small></span><span class="sm-unread-tag" data-unread-for="invite-mybad" hidden>未讀</span><span class="sm-read-tag" data-read-for="invite-mybad" hidden>已讀</span><time>12/17</time></button>
+      <button type="button" class="sm-row" data-mail="follow-qmark"><span class="sm-envelope" aria-hidden="true">${uiIcon('mega')}</span><span><b>社群帳號上線啦！</b><small>PLAY ONE</small></span><span class="sm-unread-tag" data-unread-for="follow-qmark" hidden>未讀</span><span class="sm-read-tag" data-read-for="follow-qmark" hidden>已讀</span><time>12/16</time></button>
+      <button type="button" class="sm-row" data-mail="maintenance-2026-12-03" aria-current="true"><span class="sm-envelope" aria-hidden="true">${uiIcon('mega')}</span><span><b>伺服器維護公告</b><small>系統通知</small></span><span class="sm-unread-tag" data-unread-for="maintenance-2026-12-03" hidden>未讀</span><span class="sm-read-tag" data-read-for="maintenance-2026-12-03" hidden>已讀</span><time>12/03</time></button>
+      <button type="button" class="sm-row" data-mail="welcome"><span class="sm-envelope" aria-hidden="true">${uiIcon('mail')}</span><span><b>歡迎加入 Play One</b><small>系統郵件</small></span><span class="sm-unread-tag" data-unread-for="welcome" hidden>未讀</span><span class="sm-read-tag" data-read-for="welcome" hidden>已讀</span><time>今天</time></button>
     </nav>
       <article class="sm-detail" data-mail-detail="maintenance-2026-12-03"><p class="sm-kicker">PLAY ONE · 系統通知</p><h3>伺服器維護公告</h3><p>近期遊玩人數增加，為提升服務穩定度與遊戲體驗，遊戲將於今天（12/3）19:00 起暫停服務並進行部分功能維護與伺服器效能提升。維護期間將無法登入或遊玩，恢復時間另行公告。造成大家不便，真的很抱歉。</p></article>
       <article class="sm-detail" data-mail-detail="welcome" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>歡迎加入 Play One！</h3><p>感謝你註冊並加入球館，送你四個炫技。</p>
-        <ul class="sm-rewards">${REWARDS.map(([key, name]) => `<li><span>${({ gouxiong: '🐻', yaotou: '🤪', shanshen: '💨', langzi: '🦶' })[key]}</span>${name}</li>`).join('')}</ul>
+        <ul class="sm-rewards">${REWARDS.map(([key, name]) => `<li><span>${emoIcon(key)}</span>${name}</li>`).join('')}</ul>
         <p class="sm-status" role="status" aria-live="polite"></p><div class="sm-actions"><button type="button" class="sm-claim">領取炫技</button></div></article>
       <article class="sm-detail" data-mail-detail="invite-mybad" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>邀請好友送噴漆</h3>
         <div class="sm-fq-row"><p>邀請 1 位好友用你的連結加入<br>玩完新手教學，送你「我的我的」</p><span class="sm-fq-img" aria-hidden="true"></span></div>
@@ -43,7 +45,7 @@ function ensureDialog() {
       <article class="sm-detail" data-mail-detail="follow-qmark" hidden><p class="sm-kicker">PLAY ONE · SYSTEM</p><h3>PLAY ONE 社群帳號上線啦！</h3>
         <div class="sm-fq-row"><a class="sm-fq-acct" href="${THREADS_URL}" target="_blank" rel="noopener noreferrer"><img src="assets/img/social/threads-avatar.webp?v=1" alt="PLAY ONE 的脆頭貼" width="64" height="64"><span><small>Threads</small><b>@playone.fyi</b></span></a><span class="sm-fq-img" aria-hidden="true"></span></div>
         <p>追蹤 Threads 領取噴漆<br>一起問號隊友吧？？？</p>
-        <p class="sm-status" role="status" aria-live="polite"></p><div class="sm-actions sm-fq-actions"><a class="sm-claim sm-fq-go" href="${THREADS_URL}" target="_blank" rel="noopener noreferrer">前往脆追蹤 ↗</a><button type="button" class="sm-claim sm-fq-claim" disabled>領取噴漆</button></div></article></div>`;
+        <p class="sm-status" role="status" aria-live="polite"></p><div class="sm-actions sm-fq-actions"><a class="sm-claim sm-fq-go" href="${THREADS_URL}" target="_blank" rel="noopener noreferrer">前往脆追蹤</a><button type="button" class="sm-claim sm-fq-claim" disabled>領取噴漆</button></div></article></div>`;
   document.body.append(dialog);
   // 12-16 使用者：手機看不到下面兩個按鍵：手機版 css/lobby-mobile.css 的 html.m-touch footer（大廳選單）會把所有 footer 移走藏起來 → 按鈕列改用 div；
   //   另外視窗太矮時信的內容自己捲動、按鈕貼在下面；樣式放這裡跟著程式一起更新

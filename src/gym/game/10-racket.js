@@ -426,7 +426,7 @@ function rkOver(won) {
   if (!RK.on) return;
   RK.phase = 'over';
   const st = RK.st, a = st.sc[RK.my > 0 ? 0 : 1], b = st.sc[RK.my > 0 ? 1 : 0], m = $('rk-menu');
-  m.innerHTML = `<div class="rk-box"><h3>${won ? '🏆 你贏了！' : '這局輸了'}</h3><p class="rk-final">${a}：${b}</p><p>${won ? '' : '再來一場？'}對手：${esc(RK.P[-RK.my].name)}</p><div class="rk-btns">${RK.netOp ? '' : '<button type="button" class="primary" data-rkm="again">再一場</button>'}<button type="button" data-rkm="quit">離開對戰</button></div></div>`;
+  m.innerHTML = `<div class="rk-box"><h3>${won ? '你贏了！' : '這局輸了'}</h3><p class="rk-final">${a}：${b}</p><p>${won ? '' : '再來一場？'}對手：${esc(RK.P[-RK.my].name)}</p><div class="rk-btns">${RK.netOp ? '' : '<button type="button" class="primary" data-rkm="again">再一場</button>'}<button type="button" data-rkm="quit">離開對戰</button></div></div>`;
   m.hidden = false;
 }
 // ---- 每一格
@@ -553,7 +553,7 @@ function rkOpenMenu(it) {
   const c = (it && rkCourtNear(walk.x, walk.z, it)) || rkCourtNear(walk.x, walk.z); if (!c) { toast('站到羽球場或匹克球場上再開打'); return; }
   RK.menuC = c; const bd = c.k === 'bd', m = $('rk-menu');
   if (RK.opt.assist == null) RK.opt.assist = coarse();   // 手機上跑位比較難，預設開擊球輔助
-  m.innerHTML = `<div class="rk-box"><h3>${bd ? '🏸' : '🥒'} ${esc(rkLabel(c))}・單打</h3>
+  m.innerHTML = `<div class="rk-box"><h3>${esc(rkLabel(c))}・單打</h3>
     <p class="rk-sub">對手程度</p><div class="rk-seg">${[1, 2, 3].map((l) => `<button type="button" data-lv="${l}" aria-pressed="${RK.opt.lv === l}">${RK_LV[l].name}</button>`).join('')}</div>
     ${bd ? `<p class="rk-sub">打到幾分</p><div class="rk-seg">${[11, 21].map((n) => `<button type="button" data-to="${n}" aria-pressed="${RK.opt.to === n}">${n} 分</button>`).join('')}</div>` : '<p class="rk-sub">規則：11 分、換發球制（只有發球方得分）、雙彈跳、廚房內不能截擊</p>'}
     <label class="rk-chk"><input type="checkbox" id="rk-assist"${RK.opt.assist ? ' checked' : ''}> 擊球輔助（沒按方向時自動跑到站位圈、擊球範圍變大）</label>

@@ -14,9 +14,9 @@ const all = files.map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('');
 const ast = acorn.parse(all, { ecmaVersion: 'latest', sourceType: 'module', allowAwaitOutsideFunction: true });
 
 // 畫面、音效、提示、連線：伺服器不需要，換成空殼（S.名字 有提供就用 S 的）。戰績（vmSendResult、vmPerfTouch、vmPerfPoint）要留：B5 伺服器當裁判時由伺服器送結果
-const STUB = `toast sfx mapStep mapSwitch mapRoomRule vbHitStop vmSay vbImpact vbBurst vbFloorImpact vbShake vbScreenFlash netBallHit vmStop vm6Menu vmOpenMenu unlockMouse peerTagsAll
+const STUB = `guestJudgeFailed toast sfx mapStep mapSwitch mapRoomRule vbHitStop vmSay vbImpact vbBurst vbFloorImpact vbShake vbScreenFlash netBallHit vmStop vm6Menu vmOpenMenu unlockMouse peerTagsAll
 vmRenderAi vbWallFx vmTrailPush vmMark vmOut netBallSound netFxHit netFxStep ballShadowSync updateTweens updateDoors updateWind vbBlockFx vbPop
-vmGradeShow brkUi toBtn cupSeatMsg cupGoBtn cupGoMsg cupCanRun shareNote bonkStep vmShout labelSprite vmServeHint renderRoomRules vm6RotToast recHit recEvent vbFx tutEv
+vmGradeShow emoBubble brkUi toBtn cupSeatMsg cupGoBtn cupGoMsg cupCanRun shareNote bonkStep vmShout labelSprite vmServeHint renderRoomRules vm6RotToast recHit recEvent vbFx tutEv
 makeAvatar avDrive renderUseBar setMenuClose setMenuPick vbManualSetCancel vbNpcToggle
 netPeerPlayback netJumpAnchor myLeft peerTossSync peerTossDraw avTossHand tossHandoff rkOnNet refreshPeerAppearance emoOnNet avPoseOf langziReceive renderMpList rkPeerAi makeRacket sqFromMotion myPoseCode rkAiState hlOnPoint hlReset hlPanelBtn hlSkipSeen vmResultHlBtn fpSetCup fpCupAt vbAudioEvent ambTick ambTouch emoBubble vbWarmSeats vbWarmTake vbWarmClear vbWarmFx emoHi5Hands emoShXZ emoHi5Fp emoAvOf moveFxHit`.split(/\s+/);
 // 一開始就碰到畫面的頂層變數：換成伺服器版本（S.名字 或下面的預設值）
@@ -25,6 +25,8 @@ const REPLACE = {
   host: '{ appendChild() {}, clientWidth: 1280, clientHeight: 720 }',
   $: '(() => dummy)',
   TRIAL: 'false',   // 12-23 體驗場只在網頁跑
+  GUEST: 'false', GUEST_PAGE: "''",   // 12-24 訪客模式只在網頁跑
+  GUEST_SEAT: 'null',   // 12-24 訪客房的座位只在網頁用
   gameAccount: 'null',   // 12-19 挑戰模式送分數（TUT_COACH.chSubmit）用到網頁帳號；伺服器不送，給空的（原本要在最外層 await 等網路）
 };
 // 空殼要回傳東西的（AI 的人形：伺服器只要位置，用空的 three.js 群組代替）

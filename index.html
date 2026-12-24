@@ -9,9 +9,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <script>/* 本機調整手機按鍵用（tools/touch-tune.html、管理平台介面調整）：只有 localhost＋?touchsim 才假裝是觸控手機 */if(/^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname)&&/[?&]touchsim/.test(location.search)){const mm=matchMedia.bind(window),no=()=>{};window.matchMedia=q=>/pointer:[ ]*coarse/.test(q)?{matches:true,media:q,onchange:null,addEventListener:no,removeEventListener:no,addListener:no,removeListener:no}:mm(q);}</script>
   <script src="js/mobile-gate.js" data-fit="820" data-fit-h="360"></script>
-  <link rel="stylesheet" href="css/lobby-mobile.css?v=1211d">
-  <script src="js/lobby-mobile.js" defer></script>
-  <script src="js/lobby-hud.js?v=1211a" defer></script><!-- 12-11 電腦版大廳：3D 鋪滿、東西半透明浮在上面（css/lobby-hud.css） -->
+  <script src="js/lobby-pick.js?v=1224n"></script><!-- 12-24 新大廳／舊大廳（?lobby=old）二選一 -->
+  <script>VBLobbyPick.head()</script>
   <title>Play One｜遊戲大廳</title>
   <!-- 12-09 貼網址時的預覽（LINE、Discord、FB、IG 等）：圖要 1200×630、網址要完整 https -->
   <meta name="description" content="開網頁就能玩，和朋友一起打排球。">
@@ -35,34 +34,35 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/lobby.css?v=1209b">
+  <link rel="stylesheet" href="css/lobby.css?v=1224c">
   <link rel="stylesheet" href="css/lobby-more.css?v=1210b">
   <link rel="stylesheet" href="css/settings.css">
   <link rel="stylesheet" href="css/intro.css">
 <link rel="stylesheet" href="css/theme-playone.css">
 <link rel="stylesheet" href="css/theme-playone-dialogs.css">
 <link rel="stylesheet" href="css/about-game.css">
-<link rel="stylesheet" href="css/lobby-ranked.css?v=1211e">
-<link rel="stylesheet" href="css/title-screen.css?v=1214a"><!-- 12-14 開始畫面：左球館右沙灘、第一人稱 -->
+<script>VBLobbyPick.ranked()</script>
+<link rel="stylesheet" href="css/title-screen.css?v=1224b"><!-- 12-24 開始畫面：背景輪播影片（js/lobby-bg.js） -->
   <script type="importmap">{"imports":{"three":"/js/vendor/three-0.160.0/build/three.module.js","three/addons/":"/js/vendor/three-0.160.0/examples/jsm/"}}</script>
-  <script type="module" src="js/lobby-ranked.js?v=1218"></script>   <!-- 要在 importmap 後面：Safari 遇到 importmap 前已經開始載的模組，整張對照表都不認（2026-11-24 手機「three」載不到） -->
   <script src="js/settings.js" defer></script>
+  <script src="js/bgm.js" defer></script><!-- 12-24 排在大廳程式前面：開始畫面早點有音樂 -->
+  <script>VBLobbyPick.module()</script>   <!-- 要在 importmap 後面：Safari 遇到 importmap 前已經開始載的模組，整張對照表都不認（2026-11-24 手機「three」載不到） -->
   <script src="js/lobby-client.js" defer></script>
   <script src="js/intro.js" defer></script>
   <script type="module" src="js/session-guard.js"></script>
   <script type="module" src="js/account-line.js"></script>
   <script type="module">import { mountServerBadge } from './js/servers.js'; mountServerBadge(document.getElementById('server-pick'));</script>
-  <script src="js/lobby.js?v=1212a" defer></script>
+  <script src="js/lobby.js?v=1224e" defer></script>
   <link rel="stylesheet" href="css/room-options.css">
   <script src="js/room-options.js" defer></script>
   <script src="js/lobby-guide.js" defer></script>
-  <script src="js/bgm.js" defer></script>
-  <link rel="stylesheet" href="css/lobby-hud.css?v=1211a">
+  <script>VBLobbyPick.tail()</script>
   <link rel="stylesheet" href="css/ui-tune.css"><!-- 12-08 管理平台「介面調整」產生的（電腦／手機各元件大小位置），要放最後 -->
   <script src="js/ui-tune-items.js" defer></script><!-- 12-08 管理平台「介面調整」新增的文字／圖片 -->
   <script src="js/maint-banner.js?v=1211t" defer></script><!-- 12-10 維護倒數（過了時間自己不顯示） -->
 </head>
 <body class="intro-active">
+<script src="js/lobby-bg.js?v=1224e"></script>
 <dialog id="intro" aria-labelledby="intro-title" aria-describedby="intro-subtitle">
   <section class="intro-content" id="intro-content">
     <div class="ts-bg" aria-hidden="true"></div>
@@ -104,7 +104,7 @@
 <section id="home-page">
 <div id="my-summary" aria-label="我的角色資料"></div>
 <div id="party-stage"><canvas aria-label="角色預覽，拖曳旋轉"></canvas><div id="party-slots"></div><span class="stage-hint">拖曳轉角色 · 點兩下轉回正面 · 按住 T 炫技 · 隊友看得到</span></div>
-<section class="match-card panel"><span class="eyebrow">RANKED PLAY</span><h2>積分賽</h2><div class="mode-options"><button data-mode="2v2">2 對 2</button><button data-mode="6v6">6 對 6</button><button disabled>娛樂模式 · 即將推出</button></div><p id="match-note" role="status"></p><button id="start-match" class="orange">開始配對</button><button id="match-ai" hidden>直接用 AI 開打</button></section>
+<section class="match-card panel"><span class="eyebrow">RANKED PLAY</span><h2>積分賽</h2><div class="mode-options"><button data-mode="2v2">2 對 2</button><button data-mode="6v6">6 對 6</button><button disabled>娛樂模式 · 即將推出</button></div><p id="match-note" role="status"></p><button id="start-match" class="orange">開始配對</button></section>
 </section>
   <aside class="players panel" aria-labelledby="players-title">
     <div class="panel-head"><h2 id="players-title"><span data-icon="users"></span>玩家名單</h2><span class="online-count" id="player-count">0 人</span></div>
@@ -151,7 +151,7 @@
   <div class="buttons"><button type="button" id="tutorial-dismiss">略過，進入大廳</button><button type="button" class="orange" id="tutorial-start" autofocus>進入新手教學 →</button></div>
 </dialog>
 <dialog id="lobby-news" aria-labelledby="lobby-news-title">
-  <h2 id="lobby-news-title"><span aria-hidden="true">📣</span> 大廳公告</h2>
+  <h2 id="lobby-news-title">大廳公告</h2>
   <h3 data-cover="assets/img/news/block3-1218.webp" data-tt="計分板換新、三摳！|12/18 更新">計分板換新、三摳！12/18 更新</h3>
   <p><b>積分賽改版</b>：一場最多加減 35 分，打得好加更多；先幫你找真人、分數接近的同場；打完可以幫隊友、對手點讚。</p>
   <p><b>比賽更有感</b>：新計分板（左橘隊、右白隊、有局數燈）；攔網、接球、舉球會跳字，扣球顯示時速和打點；雙人、三人攔網出現蜂巢護盾和「雙摳！」「三摳！」。</p>
@@ -168,7 +168,7 @@
     <li>界內界外的旗子換新樣子</li>
     <li>伺服器維修前會先暫停排位，讓打到一半的比賽打完</li>
   </ul>
-  <h3 data-cover="assets/img/news/arena-1215.webp" data-tt="體育館登場！|12/15 更新"><span aria-hidden="true">🏟️</span> 體育館登場！12/15 更新</h3>
+  <h3 data-cover="assets/img/news/arena-1215.webp" data-tt="體育館登場！|12/15 更新">體育館登場！12/15 更新</h3>
   <p><b>大型體育館</b>：室內比賽搬進全新的大場館，燈光打在球場上，四周坐滿觀眾。練習也換到木地板練球室。</p>
   <p><b>扣球更有感</b>：助跑起跳會在空中拉弓，重扣有新的特效、鏡頭和重擊聲，室內和沙灘的擊球聲也不一樣。</p>
   <p><b>左撇子來了</b>：到捏臉的「慣用手」就能換成左手扣球、發球。</p>
@@ -183,7 +183,7 @@
     <li>修正精華播完隊友飄在空中、場上多出一顆球</li>
     <li>修正 iPhone 轉橫時下方空一條</li>
   </ul>
-  <h3 data-cover="assets/img/news/beach-1214.webp" data-tt="沙灘開打！|12 月更新"><span aria-hidden="true">🏖️</span> 沙灘開打！12 月更新</h3>
+  <h3 data-cover="assets/img/news/beach-1214.webp" data-tt="沙灘開打！|12 月更新">沙灘開打！12 月更新</h3>
   <div class="news-hot"><i aria-hidden="true"></i><div>
     <p><b>手機：「接」變成最大顆</b></p>
     <p>接球換到右下角最大的位置，更好按。扣在中間、舉在上面、攔在最左邊；自己發球時，最大顆還是「發」。</p>
@@ -204,17 +204,17 @@
     <li>改善開局卡頓、看別人扣球瞬移、發球沒球</li>
     <li>頭髮會甩動，球衣更自然</li>
   </ul>
-  <h3 data-cover="assets/img/news/fun-modes.webp"><span aria-hidden="true">🎉</span> 娛樂模式上線</h3>
+  <h3 data-cover="assets/img/news/fun-modes.webp">娛樂模式上線</h3>
   <p>開房間時，房主可以選擇娛樂模式，跟朋友打一場不一樣的排球！</p>
   <p><b>關燈</b>：球場全暗，只剩發光的球和地板燈光。</p>
   <p><b>黑布</b>：網子蓋上黑布，看不到對面，只能用第一人稱。</p>
   <p><b>道具</b>：香蕉、水球、平底鍋、護盾，邊打球邊整對手。</p>
-  <h3><span aria-hidden="true">🌐</span> 網址更新</h3>
+  <h3>網址更新</h3>
   <p>遊戲正式網址已更新為 <a href="https://playone.fyi">PLAYONE.FYI</a>。請更新書籤，之後都從新網址進入遊戲。</p>
-  <h3><span aria-hidden="true">🛠️</span> 維護公告</h3>
+  <h3>維護公告</h3>
   <p>近期遊玩人數增加，為提升服務穩定度與遊戲體驗，遊戲將於今天（12/3）19:00 起暫停服務並進行部分功能維護與伺服器效能提升。維護期間將無法登入或遊玩，恢復時間另行公告。造成大家不便，真的很抱歉。</p>
-  <h3><span aria-hidden="true">💬</span> 作者想跟大家說的話</h3>
-  <p>感謝大家進來遊玩這個遊戲!有任何建議或是發現的蟲子<span aria-hidden="true">🐛</span>都非常期望大家能給予回饋</p>
+  <h3>作者想跟大家說的話</h3>
+  <p>感謝大家進來遊玩這個遊戲!有任何建議或是發現的蟲子都非常期望大家能給予回饋</p>
   <p>目前遊玩伺服器是屬於測試性質的還未上架到功能健全的伺服器，期望大家給予更多支持以向前邁進！</p>
   <form method="dialog" class="buttons"><button class="orange" autofocus>知道了，進入大廳</button></form>
 </dialog>

@@ -1003,18 +1003,18 @@ async function generateFromSite(id, opts = {}) {
     generateFromSite(id, { fresh: true });
   });
   const memo = document.createElement('span'); memo.className = 'memo';
-  if (site.links && site.links.length) { const a0 = document.createElement('a'); a0.href = site.links[0][1]; a0.target = '_blank'; a0.rel = 'noopener'; a0.textContent = '物件連結 ↗'; a0.style.fontSize = '12px'; row.append(a0); }
-  const olb = document.createElement('button'); olb.type = 'button'; olb.textContent = state.building.poly ? '🛰 調整建物外框' : '🛰 描真實建物外框'; olb.addEventListener('click', () => window.openOutline && window.openOutline());
+  if (site.links && site.links.length) { const a0 = document.createElement('a'); a0.href = site.links[0][1]; a0.target = '_blank'; a0.rel = 'noopener'; a0.textContent = '物件連結'; a0.style.fontSize = '12px'; row.append(a0); }
+  const olb = document.createElement('button'); olb.type = 'button'; olb.textContent = state.building.poly ? '調整建物外框' : '描真實建物外框'; olb.addEventListener('click', () => window.openOutline && window.openOutline());
   row.prepend(back); row.append(olb, regen); info.append(b, sp, sp2, memo, row); renderPlan();
-  const showMemo = (t) => { memo.textContent = t ? `💾 這個場館有自己的記憶：改過的配置會自動存起來，下次進來接著用（上次存：${new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}）` : '💾 這個場館有自己的記憶：改過的配置會自動存起來，下次進來接著用'; };
+  const showMemo = (t) => { memo.textContent = t ? `這個場館有自己的記憶：改過的配置會自動存起來，下次進來接著用（上次存：${new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}）` : '這個場館有自己的記憶：改過的配置會自動存起來，下次進來接著用'; };
   window.__hallMemo = showMemo;
   if (!opts.fresh) {
-    showMemo(null); shareStatus('☁️ 讀取共用配置中…', 'busy');
+    showMemo(null); shareStatus('讀取共用配置中…', 'busy');
     const rec = await pullShared(id);
     if (rec && rec.data && (!mem || !mem.savedAt || rec.savedAt >= mem.savedAt)) {
       window.__generating = false; applyShared(id, rec); toast(`已載入「${site.name}」大家共用的配置`); renderCostCard(); return;
     }
-    if (share.mode === 'off') shareStatus('💾 這個場館的配置存在這台裝置（共用功能還沒開啟）', '');
+    if (share.mode === 'off') shareStatus('這個場館的配置存在這台裝置（共用功能還沒開啟）', '');
     if (mem && share.mode === 'on') { share.known = mem.savedAt; }
   }
   if (mem) {
@@ -1119,7 +1119,7 @@ function applyShared(id, rec, quiet) {
   window.__applyingShared = true; fullRefresh(); window.__applyingShared = false;
   if (!quiet) frameView('bird');
   pv.fitted = false; renderPlan();
-  shareStatus(`☁️ 共用中：大家看到的是同一份（最新：${hm(rec.savedAt)}）`, 'ok');
+  shareStatus(`共用中：大家看到的是同一份（最新：${hm(rec.savedAt)}）`, 'ok');
 }
 function queueShared() {}
 async function pushShared() {}
@@ -2091,7 +2091,7 @@ function renderLayers() {
       <i class="ly-sw" style="${sw(c)}"></i>
       <span class="ly-n">${esc(labelOf(c))}<small>${SPORT[k]}${c.mode === 'lines' ? '・只畫線' : ''}${ex ? `＋${esc(ex)}線` : ''}${c.use ? `・架${c.use === 'none' ? '：收起來' : SPORT[c.use] + '網'}` : ''}</small></span>
       <button type="button" data-lyact="up" title="往上一層"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-lyact="down" title="往下一層"${i === list.length - 1 ? ' disabled' : ''}>▼</button>
-      <button type="button" data-lyact="lock" aria-pressed="${!!c.locked}" title="${c.locked ? '解除鎖定' : '鎖定（不會被拖到）'}">${c.locked ? '🔒' : '🔓'}</button></div>`;
+      <button type="button" data-lyact="lock" aria-pressed="${!!c.locked}" title="${c.locked ? '解除鎖定' : '鎖定（不會被拖到）'}">${uiIcon(c.locked ? 'lock' : 'unlock')}</button></div>`;
   }).join('');
 }
 $('layers').addEventListener('click', (e) => {
@@ -2426,7 +2426,7 @@ function renderZoneSel() {
       <label class="field" for="is-name"><span>名稱</span><input id="is-name" type="text" maxlength="20" value="${esc(it.label || '')}" placeholder="${esc(def.label)}"></label>
       ${def.court ? `<div class="seg" role="group" aria-label="畫法"><button type="button" data-mode="solid" aria-pressed="${it.mode !== 'lines'}">整片上色</button><button type="button" data-mode="lines" aria-pressed="${it.mode === 'lines'}">只畫線</button></div>${it.mode !== 'lines' ? `<div id="is-comp">${compositeHtml(it, 'ix')}</div><div class="colors" id="is-colors">${courtColorHtml(it)}</div>` : ''}` : ''}
       <div class="grid2"><label class="field" for="is-x"><span>位置 X（m）</span><input id="is-x" type="number" step="0.05" value="${f2(it.x)}"${it.locked ? ' disabled' : ''}></label><label class="field" for="is-z"><span>位置 Y（m）</span><input id="is-z" type="number" step="0.05" value="${f2(it.z)}"${it.locked ? ' disabled' : ''}></label></div>
-      <div class="nudge" role="group" aria-label="微調位置"><span>微調</span><button type="button" data-nd="-1,0" aria-label="往左"${it.locked ? ' disabled' : ''}>◀</button><button type="button" data-nd="0,-1" aria-label="往上"${it.locked ? ' disabled' : ''}>▲</button><button type="button" data-nd="0,1" aria-label="往下"${it.locked ? ' disabled' : ''}>▼</button><button type="button" data-nd="1,0" aria-label="往右"${it.locked ? ' disabled' : ''}>▶</button><select id="is-nstep" aria-label="每次移動多少"><option value="0.01">1 cm</option><option value="0.05" selected>5 cm</option><option value="0.1">10 cm</option><option value="0.5">50 cm</option></select></div>
+      <div class="nudge" role="group" aria-label="微調位置"><span>微調</span><button type="button" data-nd="-1,0" aria-label="往左"${it.locked ? ' disabled' : ''}>${uiIcon('left')}</button><button type="button" data-nd="0,-1" aria-label="往上"${it.locked ? ' disabled' : ''}>▲</button><button type="button" data-nd="0,1" aria-label="往下"${it.locked ? ' disabled' : ''}>▼</button><button type="button" data-nd="1,0" aria-label="往右"${it.locked ? ' disabled' : ''}>${uiIcon('right')}</button><select id="is-nstep" aria-label="每次移動多少"><option value="0.01">1 cm</option><option value="0.05" selected>5 cm</option><option value="0.1">10 cm</option><option value="0.5">50 cm</option></select></div>
       <label class="field" for="is-rotdeg"><span>角度（°）・拖平面圖上的圓點也能轉</span><input id="is-rotdeg" type="number" step="0.1" value="${f2(it.rot)}"${it.locked ? ' disabled' : ''}></label>
       <div class="btn-row"><button type="button" id="is-lock" class="${it.locked ? 'primary' : ''}">${it.locked ? '解除鎖定' : '鎖定'}</button><button type="button" id="is-rot"${it.locked ? ' disabled' : ''}>旋轉 90°</button><button type="button" id="is-alignw"${it.locked ? ' disabled' : ''}>對齊外牆</button><button type="button" id="is-dup">複製</button><button type="button" class="danger" id="is-del"${it.locked ? ' disabled' : ''}>刪除</button></div>
       ${it.locked ? '<p class="lock-note">已鎖定：不能拖曳、旋轉或刪除。按「解除鎖定」後才能在平面圖上拖。</p>' : ''}</div>`;

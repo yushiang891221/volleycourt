@@ -4,7 +4,7 @@ const fs = require('node:fs'), path = require('node:path');
 const req = require('node:module').createRequire(path.join(__dirname, '../server/package.json'));
 const SQL_DIR = path.join(__dirname, '../supabase');
 function loadPglite() { try { return req('@electric-sql/pglite').PGlite; } catch { return null; } }
-async function makeDb() {
+async function makeDb({ upto = Infinity } = {}) {   // upto：只跑到第幾號（測舊檔重貼用）
   const PGlite = loadPglite();
   if (!PGlite) return null;   // 沒裝（cd server && npm install）就略過
   const db = new PGlite();
@@ -16,7 +16,7 @@ async function makeDb() {
     grant usage on schema auth to anon, authenticated; grant usage on schema public to anon, authenticated;
     grant execute on function auth.uid() to anon, authenticated;
   `);
-  for (const f of fs.readdirSync(SQL_DIR).filter((f) => /^\d+_.*\.sql$/.test(f)).sort()) {
+  for (const f of fs.readdirSync(SQL_DIR).filter((f) => /^\d+_.*\.sql$/.test(f) && parseInt(f, 10) <= upto).sort()) {
     try { await db.exec(fs.readFileSync(path.join(SQL_DIR, f), 'utf8')); } catch (e) { throw new Error(`${f}：${e.message}`); }
   }
   // 以某個玩家身分執行一句 SQL（失敗會丟出資料庫的錯誤訊息）

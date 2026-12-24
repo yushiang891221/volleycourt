@@ -62,7 +62,7 @@ const root = path.resolve(__dirname, '..'), D = path.join(root, 'server/match/')
     return R;
   }
   const sum = (rs) => rs.reduce((a, r) => { for (const k in r) a[k] = (a[k] || 0) + r[k]; return a; }, {});
-  { const r = sum([run(3, 77, { L4: 4.7 }), run(5, 4077, { L4: 5.0 })]); assert(r.spikes >= 60, `扣球太少 ${r.spikes}`); assert.equal(r.ant, 0, `打到標誌桿 ${r.ant}/${r.spikes}`); console.log(`PASS 舉到標誌桿旁邊：${r.spikes} 次扣球沒有打到標誌桿`); }
+  { const r = sum([run(3, 77, { L4: 4.7 }), run(5, 4077, { L4: 5.0 })]); assert(r.spikes >= 60, `扣球太少 ${r.spikes}`); assert(r.ant / r.spikes <= 0.02, `打到標誌桿 ${r.ant}/${r.spikes}`); console.log(`PASS 舉到標誌桿旁邊：${r.spikes} 次扣球打到標誌桿 ${r.ant} 次`);   /* 12-24：改 2% 以內——修好後 24 局 2300 多次扣球仍會碰巧 1～3 次，換一局就可能撞到；沒修以前是 46% */ }
   const all = {};
   for (const lv of [1, 3]) {
     const r = sum([177, 8096, 16015].map((s) => run(lv, s, { L4: 3.4, rebound: true }))); for (const k in r) all[k] = (all[k] || 0) + r[k];

@@ -19,14 +19,14 @@ function vm6Menu(c, sg) {
   VM.menu = { c, sg, asg, mate: null, opps: [] };
   const roleBtns = (cur, attr) => ['S', 'OPP', 'OH', 'MB'].map((r) => `<button type="button" ${attr(r)} aria-pressed="${cur === r}">${V6_NAME[r]}</button>`).join('');
   const m = $('rk-menu');
-  m.innerHTML = `<div class="rk-box"><h3>🏐 6 對 6 室內排球</h3>
+  m.innerHTML = `<div class="rk-box"><h3>6 對 6 室內排球</h3>
     <div class="rk-seg"><button type="button" data-vmmode="2">2 對 2 沙排</button><button type="button" data-vmmode="6" aria-pressed="true">6 對 6 室內</button></div>
     <p class="rk-sub">你的位置（每隊：1 舉球、1 舉對、2 主攻、2 中間手）</p><div class="rk-seg">${roleBtns(VM_OPT.role, (r) => `data-vmrole="${r}"`)}</div>
     ${peers.length ? `<p class="rk-sub">房間裡的朋友</p>${peers.map((p2) => `<div class="vm6-peer"><span>${esc(p2.n)}</span><div class="rk-seg">${[[0, '我方'], [1, '對方'], [-1, '不參加']].map(([v, l]) => `<button type="button" data-vmpt="${p2.id}|${v}" aria-pressed="${asg[p2.id].team === v}">${l}</button>`).join('')}</div>${asg[p2.id].team >= 0 ? `<div class="rk-seg">${roleBtns(asg[p2.id].role, (r) => `data-vmpr="${p2.id}|${r}"`)}</div>` : ''}</div>`).join('')}` : `<p class="rk-sub">要跟朋友打：先開「多人連線」進同一個房間，再按一次這個按鈕就能幫每個人選隊伍和位置</p>`}
     <p class="rk-sub">局數</p><div class="rk-seg">${[[1, '一局'], [3, '三戰兩勝'], [5, '五戰三勝']].map(([n, l]) => `<button type="button" data-vmsets="${n}" aria-pressed="${VM_OPT.sets === n}">${l}</button>`).join('')}</div>
     <p class="rk-sub">每局幾分（決勝局 15 分）</p><div class="rk-seg">${[15, 20, 25].map((n) => `<button type="button" data-vmto6="${n}" aria-pressed="${VM_OPT.to6 === n}">${n} 分</button>`).join('')}</div>
     <p class="rk-sub">AI 強度（隊友和對手一樣）</p><div class="rk-seg">${vmLvChoices().map((k) => `<button type="button" data-vmlv="${k}" aria-pressed="${VM_OPT.lv === k}">${VM_LEVELS[k].name}</button>`).join('')}</div>
-    <div class="rk-btns"><button type="button" class="primary" data-vm="go6">開始 6 對 6</button><button type="button" data-vm="sta">⚙️ 體力設定</button><button type="button" data-vm="close">取消</button></div></div>`;
+    <div class="rk-btns"><button type="button" class="primary" data-vm="go6">開始 6 對 6</button><button type="button" data-vm="sta">體力設定</button><button type="button" data-vm="close">取消</button></div></div>`;
   m.hidden = false; unlockMouse();
 }
 function vm6Start(c, sg, asg = {}, seats = null) {
@@ -608,7 +608,7 @@ function vmSubAi(id, name, say, look) {
     vmStop(true); vmAskBack();
     return;
   }
-  // 12-11 使用者：「接管應該是要接管我的角色繼續玩」→ 代打的電腦用他自己的角色（外觀、球衣、暱稱），頭上 🤖 表示現在是電腦在打
+  // 12-11 使用者：「接管應該是要接管我的角色繼續玩」→ 代打的電腦用他自己的角色（外觀、球衣、暱稱），頭上寫「AI・暱稱」表示現在是電腦在打
   //   外觀先用畫面上他本人的、再用斷線前記下的（NET.looks）、最後用伺服器送來的（晚進來的人）
   const p = NET.peers.get(id), was = NET.looks?.get(id), srv = look && typeof look === 'object' ? look : null;
   const ch = p?.ch ?? was?.ch ?? (srv && srv.ch != null ? normalizeLook(srv.ch) : null), tj = p?.tj ?? was?.tj ?? srv?.tj ?? null, c = p?.c || was?.c || '#8B8D98';
@@ -723,7 +723,7 @@ $('w-end').addEventListener('click', () => { if (VM.on) $('vm-x').click(); });
 // 體力設定：每個動作耗幾 %、專職少耗幾 %、每秒回幾 %
 function vmStaMenu() {
   const row = (k) => `<label class="sta-row"><span>${STA_LBL[k]}</span><input type="number" min="0" max="${k === 'spec' ? 90 : 100}" step="0.5" data-stak="${k}" value="${STA_CFG[k]}"><i>%</i></label>`;
-  $('rk-menu').innerHTML = `<div class="rk-box"><h3>⚙️ 體力設定</h3>
+  $('rk-menu').innerHTML = `<div class="rk-box"><h3>體力設定</h3>
     <p class="rk-sub">每個動作耗掉多少體力（%）</p><div class="sta-grid">${['sprint', 'jump', 'jserve', 'block', 'spike', 'hit', 'serve', 'tip', 'set', 'bump', 'dive'].map(row).join('')}</div>
     <p class="rk-sub">6 對 6 專職：做自己位置專長的動作少耗（舉球：舉球、二次球；大砲：扣、起跳、接球、撲救；舉對：扣、起跳、攔網；攔中：攔網、起跳、扣）</p><div class="sta-grid">${row('spec')}</div>
     <p class="rk-sub">回復（停下來 0.8 秒後開始回）</p><div class="sta-grid">${['regMove', 'regStill', 'regDead'].map(row).join('')}</div>
@@ -764,8 +764,9 @@ function tutAutoOpen() {   // 進練習模式：等「進入球館中…」載�
   const cover = $('game-loading');
   if (!window.VBTutorial || !walk.on || (cover && !cover.hidden)) { clearTimeout(tutAutoOpen.t); tutAutoOpen.t = setTimeout(tutAutoOpen, 300); return; }
   tutAutoOpen.done = true;
-  if (new URLSearchParams(location.search).get('tutorial') === '1') window.VBTutorial.startFull();
-  else window.VBTutorial.open();
+  const tut = new URLSearchParams(location.search).get('tutorial');
+  if (tut === '1') window.VBTutorial.startFull();
+  else window.VBTutorial.go(tut);
 }
 function tutEv(name, data, ball) {
   const tutorial = window.VBTutorial;
@@ -1112,8 +1113,16 @@ const TUT_COACH = {
   // 舉球練習（12-24 使用者「就是拋 然後讓玩家去跑動然後舉自己想舉的 球不能餵太固定在同個位置」）：
   //   落點照你現在站的地方算，近（0.8～1.8 m）四成、遠（1.8～3.6 m）六成，跟上一球至少差 1 m，不出網前 1～6 m、左右 3.8 m
   //   飛行時間照距離給（反應 0.45 秒＋平常跑 2.6 m/s 跑得到），再加一點亂數 → 遠的球比較高
+  //   12-24 使用者「因為球也沒有拋很貼的」「4球大概1球吧」：每四球有一球貼網（第幾球不固定），練貼網跳起來單手舉。
+  //     跳起來的手高（約 2.8 m）離網 0.5 m 上下、站著的手高 0.2 m 左右：拋高一點、掉得比較直，才不會還沒舉就掛網
   fsetSpot() {
     const d = this.drill, cl = (v, a, b) => Math.max(a, Math.min(b, v)), [px, pz] = toLocalOf(this.court, walk.x, walk.z), x0 = cl(px * this.sg, 1, 6), z0 = cl(pz, -3.8, 3.8);
+    const i = d.feeds = (d.feeds ?? -1) + 1; if (i % 4 === 0) d.tightAt = Math.floor(Math.random() * 4);
+    if (i % 4 === d.tightAt) {
+      const x = 0.17 + Math.random() * 0.07; let z = 0;
+      for (let k = 0; k < 40; k++) { z = cl(z0 + (Math.random() - 0.5) * 4, -3, 3); if (!d.last || Math.hypot(x - d.last[0], z - d.last[1]) >= 1) break; }
+      d.last = [x, z]; return { p: this.world(x, z, 2.1), T: 2 };
+    }
     let x = 0, z = 0, r = 0;
     for (let k = 0; k < 40; k++) {
       const a = Math.random() * Math.PI * 2; r = Math.random() < 0.4 ? 0.8 + Math.random() : 1.8 + Math.random() * 1.8; x = x0 + Math.cos(a) * r; z = z0 + Math.sin(a) * r;

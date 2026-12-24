@@ -2,31 +2,13 @@
 //   大廳盃賽面板（js/cup.js）和比賽頁（決賽打完，src/gym/game/07-net.js 收 ranked-result）共用：
 //   matchLabel＝「預賽 第 2 場」這種名稱（只算真的有打的場，輪空不算）；podiumOf＝從賽程表算出冠軍、亞軍、季軍（準決賽輸的兩隊並列）；
 //   podiumHtml／showPodium＝頒獎畫面（頒獎台：亞軍左、冠軍中間最高、季軍右，隊名、隊員、冠軍稱號，金色彩帶）
+//   12-24 輪名、名次搬到 js/cup-rules.js（跟台北共用一份）
+import { roundName, matchLabel, podiumOf } from './cup-rules.js';
+export { roundName, matchLabel, podiumOf };
 export const TC = ['#E4572E', '#2E86DE', '#17A589', '#F2B134', '#8E5BD8', '#E84393', '#20B2C9', '#7FB33A'];
 export const tc = (i) => TC[((i % TC.length) + TC.length) % TC.length];
 export const L = (i) => String.fromCharCode(65 + i);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-
-// 輪名（跟台北 server/shared/cup.mjs 的 roundName 一樣）：最後一輪決賽、倒數第二準決賽、第一輪預賽、中間複賽
-export function roundName(r, R) { const k = R - 1 - r; return k === 0 ? '決賽' : k === 1 ? '準決賽' : r === 0 ? '預賽' : '複賽'; }
-// 「預賽 第 2 場」：同一輪有兩場以上（不算輪空）才加第幾場；決賽就是「決賽」
-export function matchLabel(br, r, i) {
-  const rd = br?.rounds?.[r]; if (!rd) return '';
-  const name = roundName(r, br.rounds.length), real = rd.filter((m) => m.st !== 'bye');
-  if (real.length < 2) return name;
-  const k = rd.slice(0, i + 1).filter((m) => m.st !== 'bye').length;
-  return `${name} 第 ${k} 場`;
-}
-
-// 名次：[{ p: 1|2|3, t: 隊伍代號 }]；季軍＝準決賽輸的隊（打過才算，輪空、不戰也算輸的那隊）
-export function podiumOf(br) {
-  const R = br?.rounds?.length || 0, f = R ? br.rounds[R - 1][0] : null;
-  if (!f || f.st !== 'done' || !(f.w >= 0)) return [];
-  const lose = (m) => (m.w === m.a ? m.b : m.a), out = [{ p: 1, t: f.w }];
-  if (lose(f) >= 0) out.push({ p: 2, t: lose(f) });
-  if (R >= 2) for (const m of br.rounds[R - 2]) if (m.st === 'done' && lose(m) >= 0) out.push({ p: 3, t: lose(m) });
-  return out;
-}
 
 const TRO = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.2h6v3.6a3 3 0 0 1-6 0zM5 3.6H2.6a2.4 2.4 0 0 0 2.6 3M11 3.6h2.4a2.4 2.4 0 0 1-2.6 3M8 8.8v3M5.6 14h4.8M6.4 11.8h3.2"/></svg>';
 const PLACE = { 1: '冠軍', 2: '亞軍', 3: '季軍' };

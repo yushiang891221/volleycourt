@@ -1,5 +1,5 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './auth-config.js';
-import { badName, NAME_MSG } from './profanity.js';
+import { badName, NAME_MSG, badNickChars, NICK_MSG, hasEmoji, EMOJI_NAME_MSG } from './profanity.js';
 
 export function authMode(url = SUPABASE_URL, key = SUPABASE_ANON_KEY) {
   if (!url.trim() || !key.trim()) throw new Error('登入設定不完整，請填寫專案網址與公開金鑰。');
@@ -9,15 +9,15 @@ export function authMode(url = SUPABASE_URL, key = SUPABASE_ANON_KEY) {
   return 'account';
 }
 
-// 表情符號：圖形符號（😱⭐⚽）、國旗、變體選擇字元、零寬連接字（拼成一個表情用的），跟 supabase/053 同一組範圍
-const EMOJI_NAME = /[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{E0000}-\u{E007F}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/u, EMOJI_MSG = '暱稱不能用表情符號';
-export function cleanNickname(value, max = 12) {   // 新取暱稱的地方傳 8（2026-12-06）；帳號裡以前的 9～12 字照用
+const EMOJI_MSG = '暱稱不能用表情符號';
+export function cleanNickname(value, max = 8) {   // 只有第一次取名才會走到這裡（12-24 使用者：取好就不准再改）；帳號裡以前取的名字（9～12 字、有符號）不經過這裡、照用
   if (typeof value !== 'string' || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value)) {
     throw new Error('暱稱不能包含控制字元或換行。');
   }
   const nickname = value.trim();
   if ([...nickname].length < 2 || [...nickname].length > max) throw new Error(`暱稱需要 2～${max} 字。`);
-  if (EMOJI_NAME.test(nickname)) throw new Error(EMOJI_MSG);   // 12-16 使用者截圖「emoji 名稱要擋」（資料庫 supabase/053 也會擋）
+  if (hasEmoji(nickname)) throw new Error(EMOJI_MSG);   // 12-16 使用者截圖「emoji 名稱要擋」（資料庫 supabase/053 也會擋）
+  if (badNickChars(nickname)) throw new Error(NICK_MSG);   // 12-24 使用者「不能用符號」（資料庫 supabase/078 也會擋，字數 8 字也是）
   if (badName(nickname)) throw new Error(NAME_MSG);   // 12-11 髒話（js/profanity.js；資料庫 supabase/046 也會擋）
   return nickname;
 }
@@ -43,6 +43,9 @@ export function migrationPatch(profile, local = {}) {
 function publicError(error) {
   if (error?.code === '23505') return new Error('這個暱稱已有人使用，請換一個。');
   if (/emoji nickname/.test(error?.message || '')) return new Error(EMOJI_MSG);   // supabase/053
+  if (/locked nickname/.test(error?.message || '')) return new Error('名字取好就不能改了');   // supabase/078
+  if (/symbol nickname/.test(error?.message || '')) return new Error(NICK_MSG);   // supabase/078
+  if (/long nickname/.test(error?.message || '')) return new Error('暱稱需要 2～8 字。');   // supabase/078
   if (/bad nickname/.test(error?.message || '')) return new Error(NAME_MSG);   // supabase/046 擋下的髒話暱稱
   if (error?.code === '23514') return new Error('帳號資料庫還不收新角色的外觀（請管理員執行 supabase/028_real_appearance.sql）。');
   if (error) console.warn('[帳號] 儲存失敗', error.code, error.message);
@@ -55,11 +58,11 @@ export function teamError(error) {
   const m = (error && error.message) || '', code = error && error.code;
   if (code === 'PGRST202') return '球隊功能還沒開通（要先在 Supabase 執行 019_team_guild.sql）';
   const map = [['level', '要 Lv10 才能加入或建立球隊'], ['already in team', '你已經在一個球隊裡了'], ['cooldown', '離開球隊 24 小時內不能加入或建立別的球隊'],
-    ['coins', '金幣不夠'], ['bad name', '隊名要 2～12 字，不能有不適合的字'], ['name taken', '隊名已經有人用了'], ['no team', '找不到這個球隊（可能已經解散了）'],
+    ['coins', '金幣不夠'], ['emoji name', EMOJI_NAME_MSG], ['bad name', '隊名要 2～12 字，不能有不適合的字'], ['name taken', '隊名已經有人用了'], ['no team', '找不到這個球隊（可能已經解散了）'],
     ['full', '這個球隊滿了'], ['closed', '這個球隊沒有開放申請'], ['too many applications', '同時最多申請 5 個球隊'], ['not manager', '只有隊長、副隊長可以做這件事'],
     ['not owner', '只有隊長可以做這件事'], ['no permission', '你沒有權限對這位隊員這樣做'], ['too many vice', '副隊長最多 2 個'], ['bad role', '職位只能是副隊長或隊員'], ['not member', '這個人不是隊員'],
     ['no application', '找不到這個申請（可能已經處理過了）'], ['bad notice', '公告要 1～200 字，不能有不適合的字'], ['bad amount', '捐款金額不對'], ['not in team', '你還沒有球隊'],
-    ['bad jersey', '球衣的款式或文字不符合規定'], ['too many jerseys', '球衣件數超過球隊等級可以設計的數量'], ['bad chat', '訊息要 1～200 字，不能有不適合的字'], ['shop locked', '球隊商店要球隊 Lv2 才開放'], ['war locked', '球隊戰要球隊 Lv3 才開放'], ['in war', '你們正在打一場球隊戰，先回報結果'], ['no war', '現在沒有進行中的球隊戰'], ['bad report', '回報內容不對'], ['max owned', '這個已經買到上限了'], ['bad item', '沒有這個商品'], ['funds', '球隊資金不夠'], ['too fast', '說太快了，等一下再送'], ['bad wear', '這件球衣已經不在了'], ['not signed in', '尚未登入或登入已失效']];
+    ['bad jersey', '球衣的款式或文字不符合規定'], ['too many jerseys', '球衣件數超過球隊等級可以設計的數量'], ['bad chat', '訊息要 1～200 字，不能有不適合的字'], ['shop locked', '球隊商店要球隊 Lv2 才開放'], ['war locked', '球隊戰要球隊 Lv3 才開放'], ['in war', '你們正在打一場球隊戰，先回報結果'], ['no war', '現在沒有進行中的球隊戰'], ['bad report', '回報內容不對'], ['bad crest', '這個隊徽不能用，重新選一次零件'], ['same crest', '跟現在的設計一樣，沒有扣錢'], ['max owned', '這個已經買到上限了'], ['bad item', '沒有這個商品'], ['funds', '球隊資金不夠'], ['too fast', '說太快了，等一下再送'], ['bad wear', '這件球衣已經不在了'], ['not signed in', '尚未登入或登入已失效']];
   const hit = map.find(([k]) => m.includes(k));
   return hit ? hit[1] : `球隊操作失敗（${m.slice(0, 60)}）`;
 }
@@ -178,15 +181,19 @@ export function createAccountService(client) {
     async cup(op, id, arg) {   // 12-17 辦比賽（supabase/058）：list 比賽清單、get 一場、join 加入／換隊（arg＝隊伍）、leave 退出、checkin 報到、
       //   host 發起辦比賽（arg＝表單）、yes／no 被邀請的主辦同意／拒絕、quit 主辦退出（整場取消、全退）
       await userId();
-      const R = { get: ['cup_get', { p_id: id, p_ver: arg ?? null }], join: ['cup_join', { p_id: id, p_team: arg }], leave: ['cup_leave', { p_id: id }], checkin: ['cup_checkin', { p_id: id }],
+      const R = { get: ['cup_get', { p_id: id, p_ver: arg ?? null }], join: ['cup_join', { p_id: id, p_team: arg?.t ?? arg, ...(arg?.code ? { p_code: arg.code } : {}) }], leave: ['cup_leave', { p_id: id }], checkin: ['cup_checkin', { p_id: id }],
         host: ['cup_host', { p: arg }], yes: ['cup_host_answer', { p_id: id, p_yes: true }], no: ['cup_host_answer', { p_id: id, p_yes: false }], quit: ['cup_host_quit', { p_id: id }], me: ['cup_me', {}], kick: ['cup_kick_unchecked', { p_id: id }], go: ['cup_start_now', { p_id: id }], edit: ['cup_edit', { p_id: id, p: arg }], fake: ['cup_fake', { p_id: id, p_team: arg?.t, p_n: arg?.n }],
-        tpick: ['cup_team_pick', { p_id: id }], team: ['cup_team_join', { p_id: id, p_users: arg }], tleave: ['cup_team_leave', { p_id: id }] }[op] || ['cup_list', {}];   // 12-22 球隊報名（supabase/071）
+        tpick: ['cup_team_pick', { p_id: id }], team: ['cup_team_join', { p_id: id, p_users: arg?.users ?? arg, ...(arg?.code ? { p_code: arg.code } : {}) }],
+        plan: ['cup_plan', { p_id: id, p: arg }], stop: ['cup_stop', { p_id: id, p_why: arg || '' }], put: ['cup_put', { p_id: id, p_name: arg?.name, p_team: arg?.t ?? null }], drop: ['cup_drop_team', { p_id: id, p_team: arg }],   // 12-24 主辦工具（supabase/081）
+        tleave: ['cup_team_leave', { p_id: id }] }[op] || ['cup_list', {}];   // 12-22 球隊報名（supabase/071）
       const { data, error } = await client.rpc(R[0], R[1]);
       if (error) {
         const m = error.message || '', who = (m.match(/: (.+)$/) || [])[1] || '';
         const say = error.code === 'PGRST202' ? '比賽功能還沒開通' : m.includes('host level too low') ? '10 等以上才能辦比賽' : m.includes('co-host level too low') ? `${who} 還沒 10 等`
           : m.includes('co-host not found') ? `找不到「${who}」` : m.includes('need two co-hosts') ? '要再找兩位一起主辦' : m.includes('already hosting') ? '你已經在辦一場比賽了'
-          : m.includes('bad about') ? '比賽說明最多 200 字' : m.includes('bad words') ? '名稱或說明有不能用的字' : m.includes('bad name') ? '比賽名稱 1～20 字、稱號最多 12 字' : m.includes('bad start') ? '開賽時間要在 15 分鐘後到 7 天內'
+          : m.includes('bad about') ? '比賽說明最多 200 字' : m.includes('bad words') ? '名稱或說明有不能用的字' : m.includes('bad name') ? '比賽名稱 1～20 字、稱號最多 12 字' : m.includes('bad start') ? '開賽時間要在 15 分鐘後到 30 天內'
+          : m.includes('wrong code') ? '邀請碼不對' : m.includes('bad code') ? '邀請碼 4～12 個英文或數字' : m.includes('member clash') ? '有隊員那個時間已經報了別的比賽' : m.includes('cup clash') ? '你那個時間已經報了別的比賽' : m.includes('member level too high') ? '有隊員超過這場的最高等級'
+          : m.includes('level too high') ? '你的等級超過這場的最高等級' : m.includes('too many for round robin') ? '循環賽最多 6 隊' : m.includes('bad plan') ? '改天的時間要一輪比一輪晚，而且還沒過' : m.includes('bad signup') ? '報名截止的時間已經過了' : m.includes('bad notice') ? '公告最多 100 字' : m.includes('bad schedule') || m.includes('bad format') || m.includes('bad checkin') ? '賽程設定不對'
           : m.includes('team cup') ? '這場是球隊賽：請隊長或副隊長幫球隊報名' : m.includes('solo cup') ? '這場是個人賽：點一隊加入' : m.includes('not team manager') ? '只有球隊的隊長或副隊長可以幫球隊報名'
           : m.includes('not team member') ? '只能勾自己球隊的隊員' : m.includes('member level too low') ? '有隊員等級不夠這場的參加等級' : m.includes('member in other team') ? '有隊員已經在別隊報名了' : m.includes('bad roster') ? '人數不對：至少 1 人，最多這場的每隊上限'
           : m.includes('roster in use') ? '有隊伍的人數已經超過，每隊人數不能改這麼少' : m.includes('mode locked') ? '已經有人報名，不能換報名方式' : m.includes('cup full') ? '隊伍已經滿了' : m.includes('bad mode') ? '報名方式不對'
@@ -308,7 +315,7 @@ export function createAccountService(client) {
         donate: ['donate_coins', { p_amount: arg }], history: ['my_team_history'],
         jerseys: ['set_team_jerseys', { p_list: arg }], wear: ['set_team_wear', { p_idx: arg }], myWear: ['my_team_wear'],
         chat: ['team_chat_since', { p_after: arg || 0 }], say: ['send_team_chat', { p_body: arg }],
-        buy: ['team_buy', { p_item: a.item, p_arg: a.arg ?? null }], badge: ['set_team_badge', { p_badge: arg ?? null }],
+        buy: ['team_buy', { p_item: a.item, p_arg: a.arg ?? null }], badge: ['set_team_badge', { p_badge: arg ?? null }], crest: ['set_team_crest', { p_crest: arg }],
         warStatus: ['war_status'], warQueue: ['war_join_queue'], warLeave: ['war_leave_queue'], warReport: ['war_report', { p_won: !!arg }],
       }[op];
       if (!call) throw new Error('不認得的球隊操作：' + op);

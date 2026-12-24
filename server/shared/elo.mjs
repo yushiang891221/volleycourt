@@ -48,11 +48,14 @@ export function rankedChanges({ teams, n, lv, winner, left = [], sets = null, sc
 // 2026-12-12 使用者「加扣分要看表現還有牌位」：牌位（分數）差上面 Elo 已經在算；這裡加「表現」——
 //   這場評分（rate[id].rt，0～100）跟自己隊上（含電腦隊友）平均比：差 5 分以內照常；高出越多贏了多加、輸了少扣，低越多反過來，到差 25 分封頂 ±50%（12-16 以前 ±30%）
 //   1 打 1（隊上只有自己）沒得比，照常
-export const PERF_MAX = 0.5, PERF_SPAN = 25, PERF_DEAD = 5;
-export function perfFactor(rt, teamAvg) {
+//   2026-12-24 使用者「2 對 2 打得好要多加分嗎？→ 要」：2 對 2 的平均只有兩個人，差距等於先被砍一半（12-16～24 的 3388 場，兩個真人同隊約六成加減一樣）
+//     → 2 對 2 差 2.5 分（跟隊友差 5 分）就開始算、差 20 分（跟隊友差 40 分）封頂；上限 ±50%、一局 15～35 不變。跟隊友差 20 分：約 ±5 分（以前 ±3）
+//     兩個真人一加一減剛好抵銷，整體分數不膨脹。隊友是電腦：只放大打得好的（拿實際場次估每場多約 0.2 分）；打得比電腦差照舊，不讓新手輸更多
+export const PERF_MAX = 0.5, PERF_SPAN = 25, PERF_DEAD = 5, PERF_SPAN2 = 20, PERF_DEAD2 = 2.5;
+export function perfFactor(rt, teamAvg, { n = 6, botMate = false } = {}) {
   if (!Number.isFinite(rt) || !Number.isFinite(teamAvg)) return 0;
-  const a = Math.abs(rt - teamAvg);
-  return a <= PERF_DEAD ? 0 : Math.sign(rt - teamAvg) * Math.min(1, (a - PERF_DEAD) / (PERF_SPAN - PERF_DEAD)) * PERF_MAX;
+  const up = rt > teamAvg, two = n === 2 && (up || !botMate), dead = two ? PERF_DEAD2 : PERF_DEAD, span = two ? PERF_SPAN2 : PERF_SPAN, a = Math.abs(rt - teamAvg);
+  return a <= dead ? 0 : (up ? 1 : -1) * Math.min(1, (a - dead) / (span - dead)) * PERF_MAX;
 }
 export function perfDelta(delta, won, f) {
   if (!f || !delta) return delta;

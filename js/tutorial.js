@@ -279,8 +279,8 @@
           + '<div class="pt-cards">'
           + card('lessons', 'clay', 'tut', '新手教學', '六段基本操作', `<em class="pt-badge">${doneCount}/${sections.length}</em>`)
           + card('freeMenu', 'teal', 'free', '自由練習', '攻擊、舉球、接發球、發球')
-          + card('setup', 'blue', 'drill', '挑戰模式', '一分鐘挑戰・排行榜')
-          + (root.VBClassStage ? card('classroom', 'sun', 'class', '排球小教室', '輪轉、位置、防守、球路、規則') : '')   // 12-23 使用者「做一個排球小教室」：場景在 13-z-classroom.js、畫面在 js/classroom.js
+          + (root.VBGuest?.blocked('challenge') ? card('setup', 'blue', 'drill', '挑戰模式', root.VBGuest.LOCK_TEXT, `<em class="pt-badge">${root.VBGuest.LOCK_ICON}</em>`) : card('setup', 'blue', 'drill', '挑戰模式', '一分鐘挑戰・排行榜'))   // 12-24 訪客鎖住：成績要寫排行榜
+          + (root.VBClassStage ? card('classroom', 'sun', 'class', '排球小教室', '輪轉、防守、球路、規則') : '')   // 12-23 使用者「做一個排球小教室」：場景在 13-z-classroom.js、畫面在 js/classroom.js
           + '</div>');
         return;
       }
@@ -289,7 +289,7 @@
         ? full && next?.enabled
           ? `<p>這段完成！馬上進入下一段：${next.name}</p><button data-action="next">現在就開始</button> <button data-action="stop">離開教學</button>`
           : `<p>這段完成！${view().allDone ? '恭喜！六段教學全部完成。' : ''}</p>${!full && next?.enabled ? `<button data-start="${next.id}">下一段</button>` : ''} <button data-action="open">回選單</button> <button data-action="stop">自由練習</button>`
-        : `<p>${highlight(instruction())}</p><p role="status">${phase === 'success' ? skipped ? '已略過這步' : '做到了！' + (section?.id === 'block' ? ' ' + T(hint) : '') : T(hint)}</p>${touch()?'<button data-action="cue">💡 提示</button> ':''}<button data-action="skip">略過這步</button> <button data-action="stop">離開教學</button>`;
+        : `<p>${highlight(instruction())}</p><p role="status">${phase === 'success' ? skipped ? '已略過這步' : '做到了！' + (section?.id === 'block' ? ' ' + T(hint) : '') : T(hint)}</p>${touch()?'<button data-action="cue">提示</button> ':''}<button data-action="skip">略過這步</button> <button data-action="stop">離開教學</button>`;
       const head = full && section ? `新手教學 第 ${sections.indexOf(section) + 1}／${sections.length} 段・` : '';
       const markup = `<strong>${head}${T(section?.name || '')} ${step + 1}／${section?.count || 0}</strong>${body}`;
       panel.dataset.phase = phase;
@@ -326,11 +326,12 @@
     function stop() {
       clearTimeout(nextTimer); coach.stop?.(); section = null; phase = 'closed'; target = null; previous = null; snapshot = null; render();
     }
+    let quick = {};   // 直接進某一項練習（go）；下面 mount 組好選單才填，沒填到就開練習選單
     function open() { full = false; stop(); phase = 'menu'; coach.release?.(); render(); }
     function reset() { stop(); persist(); saved = empty(); persist(); open(); }
     function missHint() {   // 每段自己的失敗提示（按鍵照玩家設定）
       const id = section?.id;
-      if (id === 'recv') return step === 3 ? `球快掉到地上時才按住 ${key('shift')} 再按 ${key('v')} 撲過去，太早撲會撲空。` : (touch() && settings()?.values?.assist > 0 && step >= 1 ? '按住接球會自己跑過去，跑到了等球亮起來再放開。' : '等球靠近身體、亮起來再按，先看落點站好。');   // 12-22 接球輔助（比賽核心 95913dd：按住接球才自動跑，距離照設定；12-22 電腦版拿掉輔助，只手機提示）
+      if (id === 'recv') return step === 3 ? `球快掉到地上時才按住 ${key('shift')} 再按 ${key('v')} 撲過去，太早撲會撲空。` : (touch() && step >= 1 ? '按住接球會自己跑過去，跑到了等球亮起來再放開。' : '等球靠近身體、亮起來再按，先看落點站好。');   // 12-22 接球輔助（比賽核心 95913dd：按住接球才自動跑，12-24 起手機一律開、固定 5 公尺；12-22 電腦版拿掉輔助，只手機提示）
       if (id === 'set') return '照「'+(route()?.[2]||'')+'」的方向看過去，力道條到亮色區塊、球到手上時放開 '+key('sf')+'／'+key('oh')+'。';
       if (id === 'atk') return '等球掉到頭頂前上方再起跳，起跳後再按左鍵。';
       if (id === 'block') return `看教練：他一起跳你就按 ${key('b')}，跟他同時跳，手才來得及舉到網上。`;
@@ -689,7 +690,7 @@
         +'body.touch-ui .vpad button.tut-glow{box-shadow:0 0 0 .6vh #ffd34e,0 0 3vh 1vh #ffd34ecc!important;animation:vbTutGlow 1s ease-in-out infinite}'
         +'@keyframes vbTutGlow{50%{box-shadow:0 0 0 .3vh #ffd34e,0 0 1.2vh .3vh #ffd34e66}}'
         +'body.touch-ui .vpad button.tut-press{filter:brightness(1.6);box-shadow:0 0 0 .8vh #fff,0 0 4vh 1.5vh #fff!important;animation:none}'
-        +'body.touch-ui .vpad button.tut-press::after{content:"👆";position:absolute;right:-1.5vh;bottom:-3.5vh;font-size:7vh;line-height:1;pointer-events:none;filter:drop-shadow(0 0 .6vh #000)}';
+        +'body.touch-ui .vpad button.tut-press::after{content:"▲";color:#fff;position:absolute;right:-1.5vh;bottom:-3.5vh;font-size:7vh;line-height:1;pointer-events:none;filter:drop-shadow(0 0 .6vh #000)}';
       dots=document.createElement('div');dots.className='vb-tut-progress';dots.setAttribute('aria-label','本項練習完成次數');
       hud = document.createElement('div'); hud.className = 'pt-ch'; hud.hidden = true;
       for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup']) hud.addEventListener(type, (e) => { if (e.target.closest('button')) e.stopPropagation(); });
@@ -715,7 +716,7 @@
         if (target.name === 'setType') setType = target.value;
         if (target.name === 'interval' && target.validity.valid) interval = target.valueAsNumber;
       });
-      const setup = () => { stop(); coach.release?.(); phase = 'setup'; render(); };
+      const setup = () => { if (root.VBGuest?.ask('challenge')) return; stop(); coach.release?.(); phase = 'setup'; render(); };
       const beginDrill = () => {
         coach.stop?.(); result = null; freeRun = false;
         const ok = coach.startChallenge ? coach.startChallenge(CHG[drill][0]) : coach.startDrill(drill, setType, interval);
@@ -736,6 +737,7 @@
         if (classroom.busy) return; classroom.busy = true;
         const s = document.createElement('script'); s.src = 'js/classroom.js'; s.onload = () => { classroom.busy = false; go(); }; s.onerror = () => { classroom.busy = false; s.remove(); }; document.head.append(s);
       };
+      quick = { free: freeMenu, drill: setup, class: classroom };
       const actions = { open, classroom, lessons, setup, beginDrill, stop: quit, freeMenu, beginFree, full: startFull, next: nextSection, reset, exit: () => document.querySelector('#w-exit')?.click(), skip: () => succeed(true), cue: () => { const [ic,t]=cueOf(); showCue(t,ic,3200); if(phase==='running')coach.demo?.(section.id, step); } };
       const click = event => {
         event.stopPropagation();
@@ -750,9 +752,10 @@
         else actions[b?.dataset.action]?.();
       };
       menu.addEventListener('click', click); panel.addEventListener('click', click); hud.addEventListener('click', click);
-      root.addEventListener?.('vb-settings-change', render); render();
+      root.addEventListener?.('vb-settings-change', render); root.addEventListener?.('vb-guest', render); render();
     }
-    return { open, start: startOne, startFull, stop: quit, reset, emit, frame, mount, skip: () => succeed(true), view,
+    return { open, start: startOne, startFull, go: k => (Object.hasOwn(quick, k) ? quick[k] : open)(),   /* 12-24 新大廳先選好練什麼 */
+      stop: quit, reset, emit, frame, mount, skip: () => succeed(true), view,
       get active() { return phase === 'running' || phase === 'success' || phase === 'drill'; },
       progress: () => copy(saved), sections: copy(sections) };
   }

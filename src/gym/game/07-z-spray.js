@@ -111,6 +111,7 @@ function sprayOnNet(d, from) {
 }
 // 每格：15 秒後 1.5 秒淡掉
 function sprayStep() {
+  emoMenuOff();   // T 輪盤開著時：能不能用（放這裡，伺服器那份就不會帶到）
   if (!SPRAY.list.size) return;
   const now = performance.now();
   for (const s of [...SPRAY.list.values()]) {

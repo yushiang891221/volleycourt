@@ -13,7 +13,7 @@
     const game = !!document.getElementById('w-exit'), stay = Math.min(16000, 9000 + text.length * 120);
     const font = '"Noto Sans TC", "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif';
     const el = document.createElement('div'); el.id = 'vb-notice'; el.setAttribute('role', 'status');
-    const tag = document.createElement('b'), msg = document.createElement('span'); tag.textContent = '📢 公告'; msg.textContent = text;
+    const tag = document.createElement('b'), msg = document.createElement('span'); tag.textContent = '公告'; msg.textContent = text;
     Object.assign(el.style, { position: 'fixed', left: '50%', right: 'auto', bottom: 'auto', top: 'calc(env(safe-area-inset-top, 0px) + 17vh)', margin: '0', padding: '0', overflow: 'visible', transform: 'translateX(-50%)', transformOrigin: '50% 0', zIndex: '2147483000',
       display: 'flex', alignItems: 'stretch', boxSizing: 'border-box', width: 'max-content', maxWidth: 'min(88vw, 820px)', background: '#FFB81C', color: '#0B1B3A', border: '3px solid #0B1B3A',
       boxShadow: '0 0 0 3px #FFB81C, 0 12px 34px rgba(0,0,0,.5)', pointerEvents: 'none', transition: 'transform .45s, opacity .45s' });
@@ -77,6 +77,7 @@
     async function start(){
       if(stopped||nap)return;const g=++gen;onstate('connecting');
       try{
+        await window.VBGuest?.ready;if(window.VBGuest?.on){stopped=true;onstate('guest');return;}   /* 12-24 訪客不連有帳號的人的大廳（在線名單、聊天、房間） */
         const url=await endpoint();const {getAccountService}=await import('./auth.js');
         const token=await (await getAccountService()).accessToken();
         if(stopped||nap||g!==gen)return;ws=new WebSocket(url, ['volleycourt', token]);

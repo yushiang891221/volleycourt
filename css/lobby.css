@@ -88,8 +88,6 @@ h2 .icon, .count { color: #f3a24b; }
 .player-list { flex: 1; min-height: 0; background: #0a101b; padding: 6px; border: 1px solid #202d40; display: flex; flex-direction: column; gap: 6px; overflow: auto; }
 .player { border: 1px solid #263248; background: #101827; border-radius: 3px; padding: 11px 9px; display: flex; gap: 9px; align-items: center; flex-shrink: 0; }
 .player.self { border-color: #79502b; background: #2a1e19; box-shadow: inset 2px 0 #f39227; }
-.player.offline { opacity: .65; }
-.player.offline .state { color: #a3adba; background: #252d38; border-color: #45505f; }
 .avatar { width: 30px; height: 30px; color: #b3c9df; background: #28394d; display: grid; place-items: center; border-radius: 50%; flex-shrink: 0; }
 .self .avatar { color: #ffd092; background: #684328; }
 .player-identity { min-width: 0; flex: 1; }
@@ -267,7 +265,7 @@ main { grid-template-columns: minmax(200px, 0.75fr) minmax(0, 2.5fr) minmax(260p
 .ach-detail { padding: 18px 20px; border-right: 1px solid #22314a; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
 .ach-right { padding: 18px 20px; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
 .ach-hero { text-align: center; padding: 18px; border: 1px solid #f9952888; border-radius: 12px; background: radial-gradient(circle at 50% 0, #2a2418, #141d2c 70%); }
-.ach-hero-ic { font-size: 46px; } .ach-hero h3 { margin: 6px 0 4px; color: #ffb363; font-size: 18px; } .ach-hero p { margin: 0 0 12px; color: #b8c4d6; font-size: 13px; }
+.ach-hero-ic { font-size: 92px; line-height: 1; } .ach-hero h3 { margin: 6px 0 4px; color: #ffb363; font-size: 18px; } .ach-hero p { margin: 0 0 12px; color: #b8c4d6; font-size: 13px; }
 .ach-hero-pr { display: flex; justify-content: space-between; font-size: 12px; color: #c5d2e2; margin-bottom: 5px; } .ach-hero-pr b { color: #ffb363; }
 .ach-bar { height: 7px; background: #0b1220; border-radius: 4px; overflow: hidden; } .ach-bar.big { height: 10px; } .ach-bar i { display: block; height: 100%; background: linear-gradient(90deg, #f39227, #ffd092); }
 .ach-tiers-h { display: flex; justify-content: space-between; font-size: 12px; color: #9bafc0; } .ach-tiers-h b { color: #ffb363; }
@@ -291,7 +289,7 @@ main { grid-template-columns: minmax(200px, 0.75fr) minmax(0, 2.5fr) minmax(260p
 .ach-series { display: flex; flex-direction: column; gap: 10px; }
 .ach-s { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 16px; border: 1px solid #2a3a52; border-radius: 12px; background: #141f30; color: inherit; font: inherit; cursor: pointer; }
 .ach-s:hover { border-color: #4c607b; } .ach-s.on { border-color: #f99528; box-shadow: 0 0 0 1px #f9952855, 0 0 18px #f9952822; }
-.ach-s-ic { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; background: #0b1220; border: 1px solid #2a3a52; font-size: 22px; flex-shrink: 0; }
+.ach-s-ic { width: 46px; height: 46px; display: grid; place-items: center; font-size: 46px; line-height: 1; flex-shrink: 0; }
 .ach-s-tx { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; } .ach-s-tx b { font-size: 14px; } .ach-s-tx small { font-size: 12px; color: #9bafc0; }
 .ach-s-b { font-size: 11px; color: #e5edf7; background: #0b1220; border: 1px solid #2c3b52; border-radius: 6px; padding: 3px 8px; white-space: nowrap; }
 .ach-s.done .ach-s-b { color: #3dd68c; border-color: #1f6b47; background: #123326; }
@@ -313,7 +311,7 @@ dialog { max-height: calc((100dvh - 36px) / var(--z, 1)); }
 .eqx-top h2 { margin: 0; font-size: 20px; color: #fff; flex: 1; }
 .eqx-back { background: transparent; border: 0; color: #e5edf7; font-size: 22px; cursor: pointer; padding: 0 6px; }
 .eqx-money { display: flex; gap: 10px; } .eqx-money span { padding: 6px 14px; border: 1px solid #2c3b52; border-radius: 10px; background: #121d2e; font-size: 13px; color: #c5d2e2; } .eqx-money b { color: #fff; }
-.eqx-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.45fr 0.95fr; gap: 14px; padding: 14px; }
+.eqx-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 2fr; gap: 14px; padding: 14px; }
 .eqx-cols > section { min-height: 0; border: 1px solid #22314a; border-radius: 14px; background: #121c2b; padding: 12px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
 .eqx-stage { position: relative; flex: 1; min-height: 0; display: flex; gap: 10px; border-radius: 12px; background: radial-gradient(circle at 40% 30%, #1d2c44, #0f1826 70%); overflow: hidden; }
 .eqx-img { flex: 1; min-width: 0; height: 100%; object-fit: contain; }
@@ -326,7 +324,7 @@ dialog { max-height: calc((100dvh - 36px) / var(--z, 1)); }
 .eqx-worn li > span:last-child { display: flex; flex-direction: column; min-width: 0; } .eqx-worn small { font-size: 10px; color: #9bafc0; } .eqx-worn b { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eqx-wi { width: 30px; height: 30px; flex-shrink: 0; display: grid; place-items: center; border-radius: 8px; border: 1px solid #2a3a52; background: linear-gradient(135deg, color-mix(in srgb, var(--t) 45%, #0b1220), #0b1220); font-size: 15px; }
 .eqx-card { border: 1px solid #22314a; border-radius: 12px; padding: 10px 12px; background: #0f1826; }
-.eqx-name { display: flex; gap: 8px; } .eqx-name input { flex: 1; min-width: 0; font: inherit; font-size: 16px; font-weight: 700; color: #fff; background: #0b1220; border: 1px solid #2c3b52; border-radius: 8px; padding: 6px 10px; }
+.eqx-name { display: flex; gap: 8px; } .eqx-name b { min-width: 0; font-size: 18px; line-height: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .eqx-name input { flex: 1; min-width: 0; font: inherit; font-size: 16px; font-weight: 700; color: #fff; background: #0b1220; border: 1px solid #2c3b52; border-radius: 8px; padding: 6px 10px; }
 .eqx-name button { padding: 6px 12px; border-radius: 8px; border: 1px solid #f99528; background: #2a1e15; color: #ffb363; font: inherit; font-size: 12px; cursor: pointer; }
 .eqx-err { margin: 4px 0 0; min-height: 16px; font-size: 11px; color: #ffb363; }
 .eqx-card dl { margin: 2px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 12px; } .eqx-card dt { color: #9bafc0; } .eqx-card dd { margin: 0; display: flex; align-items: center; gap: 8px; }
@@ -365,6 +363,21 @@ dialog { max-height: calc((100dvh - 36px) / var(--z, 1)); }
 .eqx-wheel { width: 210px; height: 210px; }
 .eqx-slot { width: 70px; margin-left: -35px; gap: 1px; line-height: 1.15; }
 .eqx-slot.s0 { left: 19%; top: 37%; } .eqx-slot.s1 { left: 81%; top: 37%; } .eqx-slot.s2 { left: 50%; top: 5%; } .eqx-slot.s3 { left: 50%; top: 69%; }
+/* 12-24 炫技輪盤：點炫技跳出來，跟比賽裡一樣的圓形（比賽的在 src/gym/style.css .emo-menu）：左、右、上、下四片，中間換頁（js/character-panel.js popShow）。新舊大廳共用 */
+#equip-panel .eqx-pop { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; background: rgba(8,13,24,.86); container-type: size; } #equip-panel .eqx-pop[hidden] { display: none; }
+#equip-panel .eqx-popbox p { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 12px; color: #FFF4DF; font-size: 20px; line-height: 1.2; white-space: nowrap; } #equip-panel .eqx-popbox p svg { width: 28px; height: 28px; color: #FFB81C; } #equip-panel .eqx-popbox p b { color: #FFB81C; }
+#equip-panel .eqx-wh { position: relative; width: 230px; width: min(400px, 100cqh - 64px); aspect-ratio: 1; margin: 0 auto; color: #fff; }
+#equip-panel .ew-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } #equip-panel .ew-ring .f { fill: rgba(58,76,110,.62); stroke: rgba(255,244,223,.5); stroke-width: 1.6; } #equip-panel .ew-ring .a { fill: none; stroke: rgba(255,244,223,.75); stroke-width: 2.4; } #equip-panel .ew-ring .n { fill: none; stroke: #FFF4DF; stroke-width: 6; opacity: 0; } #equip-panel .ew-ring .p { fill: #FFF4DF; opacity: 0; }
+#equip-panel .eqx-wh:has(.s0.no) .ew-ring .s0 .f { fill: rgba(30,42,64,.5); } #equip-panel .eqx-wh:has(button.s0:is(:hover, :focus-visible)) .ew-ring .s0 .f, #equip-panel .eqx-wh:has(button.s0.me) .ew-ring .s0 .f { fill: rgba(23,179,163,.78); } #equip-panel .eqx-wh:has(button.s0:is(:hover, :focus-visible)) .ew-ring .s0 .a { stroke: #5FF0D8; stroke-width: 9; } #equip-panel .eqx-wh:has(button.s0:is(:hover, :focus-visible)) .ew-ring .s0 :is(.n, .p) { opacity: 1; }
+#equip-panel .eqx-wh:has(.s1.no) .ew-ring .s1 .f { fill: rgba(30,42,64,.5); } #equip-panel .eqx-wh:has(button.s1:is(:hover, :focus-visible)) .ew-ring .s1 .f, #equip-panel .eqx-wh:has(button.s1.me) .ew-ring .s1 .f { fill: rgba(23,179,163,.78); } #equip-panel .eqx-wh:has(button.s1:is(:hover, :focus-visible)) .ew-ring .s1 .a { stroke: #5FF0D8; stroke-width: 9; } #equip-panel .eqx-wh:has(button.s1:is(:hover, :focus-visible)) .ew-ring .s1 :is(.n, .p) { opacity: 1; }
+#equip-panel .eqx-wh:has(.s2.no) .ew-ring .s2 .f { fill: rgba(30,42,64,.5); } #equip-panel .eqx-wh:has(button.s2:is(:hover, :focus-visible)) .ew-ring .s2 .f, #equip-panel .eqx-wh:has(button.s2.me) .ew-ring .s2 .f { fill: rgba(23,179,163,.78); } #equip-panel .eqx-wh:has(button.s2:is(:hover, :focus-visible)) .ew-ring .s2 .a { stroke: #5FF0D8; stroke-width: 9; } #equip-panel .eqx-wh:has(button.s2:is(:hover, :focus-visible)) .ew-ring .s2 :is(.n, .p) { opacity: 1; }
+#equip-panel .eqx-wh:has(.s3.no) .ew-ring .s3 .f { fill: rgba(30,42,64,.5); } #equip-panel .eqx-wh:has(button.s3:is(:hover, :focus-visible)) .ew-ring .s3 .f, #equip-panel .eqx-wh:has(button.s3.me) .ew-ring .s3 .f { fill: rgba(23,179,163,.78); } #equip-panel .eqx-wh:has(button.s3:is(:hover, :focus-visible)) .ew-ring .s3 .a { stroke: #5FF0D8; stroke-width: 9; } #equip-panel .eqx-wh:has(button.s3:is(:hover, :focus-visible)) .ew-ring .s3 :is(.n, .p) { opacity: 1; }
+#equip-panel .eqx-wh button { all: unset; box-sizing: border-box; position: absolute; cursor: pointer; font: 800 16px/1.1 'Noto Sans TC', sans-serif; text-shadow: 0 1px 3px rgba(0,0,0,.75); } #equip-panel .eqx-wh button.eqx-ws { inset: 0; border-radius: 50%; }
+#equip-panel .eqx-wh button.s0 { clip-path: polygon(50% 50%, 0 0, 0 100%); --x: 18.5%; --y: 50%; } #equip-panel .eqx-wh button.s1 { clip-path: polygon(50% 50%, 100% 0, 100% 100%); --x: 81.5%; --y: 50%; } #equip-panel .eqx-wh button.s2 { clip-path: polygon(50% 50%, 0 0, 100% 0); --x: 50%; --y: 18.5%; } #equip-panel .eqx-wh button.s3 { clip-path: polygon(50% 50%, 0 100%, 100% 100%); --x: 50%; --y: 81.5%; }
+#equip-panel .eqx-ws span { position: absolute; left: var(--x); top: var(--y); translate: -50% -50%; width: 34%; display: flex; flex-direction: column; align-items: center; gap: 4px; white-space: nowrap; } #equip-panel .eqx-ws svg { width: 46%; height: auto; } #equip-panel .eqx-ws img { width: 48%; height: auto; } #equip-panel .eqx-ws small { padding: 2px 8px; border-radius: 3px; background: #FFF4DF; color: #101723; font-size: 12px; text-shadow: none; } #equip-panel .eqx-wh button.eqx-ws.no { color: rgba(255,244,223,.65); }
+#equip-panel .eqx-wh button.eqx-pg { left: 50%; top: 50%; translate: -50% -50%; width: 29%; height: 29%; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: rgba(15,23,36,.7); color: #FFF4DF; } #equip-panel .eqx-pg svg { width: auto; height: 50%; } #equip-panel .eqx-pg small { font-size: 12px; } #equip-panel .eqx-wh button.eqx-pg:is(:hover, :focus-visible) { color: #FFB81C; }
+#equip-panel .eqx-slotmark { white-space: nowrap; }
+html.m-touch #equip-panel .eqx-wh { width: 230px; width: min(300px, 100cqh - 34px); } html.m-touch #equip-panel .eqx-wh button { font-size: 13px; } html.m-touch #equip-panel .eqx-popbox p { margin-bottom: 6px; font-size: 16px; } html.m-touch #equip-panel .eqx-popbox p svg { width: 22px; height: 22px; } html.m-touch #equip-panel .eqx-ws span { gap: 1px; } html.m-touch #equip-panel .eqx-ws svg { width: 32%; }
 /* 裝備面板：即時預覽（拖曳旋轉） */
 .eqx-stage canvas.eqx-img { display: block; width: 100%; height: 100%; flex: 1; min-width: 0; }
 .eqx-drag { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 11px; color: #9bafc0; background: #0b1220aa; padding: 3px 10px; border-radius: 10px; pointer-events: none; white-space: nowrap; }

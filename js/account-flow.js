@@ -1,6 +1,8 @@
 // 登入閘門與帳號同步。
 // 流程：開始遊戲 → 沒登入顯示 Google 登入 → 登入後把本機暱稱／外觀帶進帳號 → 沒暱稱先取暱稱 → 沒外觀進捏臉 → 大廳
 import { getAccountService, authMode, cleanNickname } from './auth.js';
+import { asGuest, guestName, isGuestName, dropBack } from './guest.js';
+import { roomWaiting, takeRoom } from './guest-trial.js';
 import { realToR1 } from './real-look.js';
 import { readLook, saveLook, readSexLooks, keepSexLook, SEX_LOOKS_KEY, normalizeLook, readMyJerseys, saveMyJerseys, MY_JERSEYS_KEY, MY_JERSEY_MAX, readTeamWear, wearTeamJersey } from './appearance.js';
 import { decodeJersey } from './jersey.js';
@@ -26,6 +28,7 @@ const CSS = `
 .acct-box button{width:100%;height:46px;border:0;border-radius:10px;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
 .acct-google{background:#fff;color:#1f2937;display:flex;align-items:center;justify-content:center;gap:10px}
 .acct-google:disabled{opacity:.6;cursor:wait}
+.acct-box .acct-skip{background:none;color:#e8eef8;border:1px solid #3a4a63;margin-top:10px}
 .acct-orange{background:#F07C24;color:#fff;margin-top:10px}
 .acct-box input{width:100%;box-sizing:border-box;height:44px;border-radius:10px;border:1px solid #3a4a63;background:#0e1828;color:#fff;padding:0 12px;font:inherit;font-size:16px}
 .acct-err{min-height:22px;margin-top:10px;color:#ff9c8a;font-size:14px}
@@ -40,28 +43,30 @@ const GOOGLE_ICON = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden
 
 // Google 不讓 App 裡面的瀏覽器登入（403 disallowed_useragent）：先講要改用哪個瀏覽器。手機進遊戲前 js/mobile-gate.js 已經會請人改開外部瀏覽器，這裡是最後一道
 const inAppBrowser = () => /\bLine\/|FBAN|FBAV|FB_IAB|Instagram|MicroMessenger|Messenger|Threads|Barcelona|; wv\)/i.test(navigator.userAgent);
+// 12-24 使用者「不登入也能玩」：下面有「先不登入」；按了回 'guest'
 function loginScreen(message = inAppBrowser() ? '這裡不能登入 Google，請改用 Safari 或 Chrome 打開' : '') {
-  return new Promise(() => {   // 按下去會轉到 Google，回來後頁面重新載入，所以這個 Promise 不會結束
+  return new Promise((resolve) => {   // 按 Google 會轉過去，回來後頁面重新載入，所以只有按「先不登入」才會結束
     const el = panel(`<span class="eyebrow">LET'S PLAY</span><h2>登入開始打球</h2><p>登入後，你的角色外觀和暱稱會存在帳號裡，換電腦也能用。</p>
-      <button class="acct-google" data-g>${GOOGLE_ICON}使用 Google 登入</button><div class="acct-err" role="status">${message}</div>
+      <button class="acct-google" data-g>${GOOGLE_ICON}使用 Google 登入</button><button type="button" class="acct-skip" data-skip>先不登入</button><div class="acct-err" role="status">${message}</div>
       <small class="acct-legal">登入即表示你同意我們依 <a href="privacy.html" target="_blank" rel="noopener">隱私權政策</a> 處理你的資料。</small>`);
     const btn = el.querySelector('[data-g]'), err = el.querySelector('.acct-err');
+    el.querySelector('[data-skip]').onclick = () => { el.remove(); dropBack(); resolve('guest'); };
     const test = window.__vbGuestTest; if (test?.on) test.bar(el);   // 測試站的訪客測試：這裡就是終點；按登入＝結束測試，回到這台真正的登入狀態
     btn.onclick = async () => {
       if (test?.on) { test.end('#lobby'); return; }
       btn.disabled = true; err.textContent = '正在前往 Google…';
-      try { const back = new URL(location.href); back.hash = ''; await service.signIn(back.href); }
+      try { const back = new URL(location.href); back.hash = ''; back.searchParams.delete('login'); await service.signIn(back.href); }
       catch (e) { btn.disabled = false; err.textContent = (e && e.message) || 'Google 登入未能開始，請重試。'; }
     };
   });
 }
 
-function nicknameScreen(hint = '') {
+function nicknameScreen() {
   return new Promise(resolve => {
-    const el = panel(`<span class="eyebrow">WELCOME TO THE COURT</span><h2>取一個暱稱</h2><p>球友會在球場上看到這個名字（2～8 個字）。</p>
-      <form><input maxlength="8" autocomplete="nickname" placeholder="你的暱稱" value=""><button class="acct-orange">確定</button></form><div class="acct-err" role="status">${hint}</div>`);
+    const el = panel(`<span class="eyebrow">WELCOME TO THE COURT</span><h2>取一個暱稱</h2><p>球友會在球場上看到這個名字（2～8 個字），取好就不能改。</p>
+      <form><input maxlength="8" autocomplete="nickname" placeholder="你的暱稱" value=""><button class="acct-orange">確定</button></form><div class="acct-err" role="status"></div>`);
     const input = el.querySelector('input'), err = el.querySelector('.acct-err'), btn = el.querySelector('button');
-    input.value = (window.VBSettings && window.VBSettings.values.nickname) || ''; input.focus();
+    input.value = (window.VBSettings && window.VBSettings.values.nickname) || ''; if (isGuestName(input.value)) input.value = ''; input.focus();
     el.querySelector('form').onsubmit = async e => {
       e.preventDefault(); btn.disabled = true; err.textContent = '';
       try { profile = await service.save({ nickname: cleanNickname(input.value, 8) }); cacheNickname(profile.nickname); el.remove(); resolve(); }
@@ -83,12 +88,35 @@ function cacheNickname(name) {
 let syncing = false;
 
 // ---- 閘門：intro 進大廳前呼叫 ----
-export async function accountGate() {
+//   沒登入：回 'guest'（訪客的大廳）。下面這些人先看到登入畫面，一樣可以按「先不登入」：
+//   按了「使用 Google 登入」或鎖住的功能、組隊／房間連結、別處登入被踢、刪除帳號、Google 登入失敗回來、這台登入過帳號的人
+const SKIP = 'vb.guest.skip', NEED = ['login', 'party', 'room', 'kicked', 'deleted', 'code', 'error'];
+function enterGuest() {
+  asGuest(); window.VBSettings?.session?.({ nickname: guestName() });   // 只在這一頁用，不存成他的暱稱
+  const q = new URLSearchParams(location.search);   // 重新整理不要又跳登入
+  if (NEED.some((k) => q.has(k))) { for (const k of [...NEED, 'error_code', 'error_description', 'state']) q.delete(k); history.replaceState(null, '', location.pathname + (String(q) ? '?' + q : '') + location.hash); }
+  return 'guest';
+}
+const skipped = () => { try { return sessionStorage.getItem(SKIP) === '1'; } catch { return false; } };
+async function askSkip() {   // 顯示登入畫面，等到他按「先不登入」
+  if (window.__vbNeedApp) { window.__vbNeedApp(); await new Promise(() => {}); }   // 手機瀏覽器：要登入先請他加到主畫面（js/mobile-gate.js），那一頁自己有回來的按鈕
+  await loginScreen(); try { sessionStorage.setItem(SKIP, '1'); } catch { /* 不能存：下次再問 */ } takeRoom();
+}
+export async function askLogin() {   // 訪客在大廳按了鎖住的功能（js/guest.js login）
+  if (document.querySelector('.acct')) return;
+  service = service || await getAccountService(); const top = [...document.querySelectorAll('dialog[open]')].pop(); top?.close?.();   // 大視窗會蓋住登入畫面
+  await askSkip();
+}
+export async function accountGate({ login = false } = {}) {
   for (;;) {
     try {
       service = service || await getAccountService();
       const uid = await service.signedIn();
-      if (!uid || !await service.accessToken().catch(() => null)) { await loginScreen(); continue; }
+      if (!uid || !await service.accessToken().catch(() => null)) {
+        const q = new URLSearchParams(location.search);
+        if (login || NEED.some((k) => q.has(k)) || roomWaiting() || (store.get(OWNER_KEY) && !skipped())) await askSkip();
+        return enterGuest();
+      }
       const owner = store.get(OWNER_KEY);
       // 12-11 省資料庫流量：這個分頁 30 分鐘內完整同步過（打完比賽回大廳）→ 不再重讀帳號、男女外觀、球隊球衣；同帳號檢查照常
       const quick = recentSync(uid);
@@ -97,10 +125,10 @@ export async function accountGate() {
         try { const g = await import('./session-guard.js'); if (g.hasClaim()) g.watch(); else await g.claim(); } catch {}
         return 'account';
       }
-      const local = { owner: owner || uid, nickname: window.VBSettings && window.VBSettings.values.nickname, appearance: readLook() };
+      const local = { owner: owner || uid, appearance: readLook() };   // 12-24 名字取好就不能改：這台電腦存的名字不自動帶進帳號，只先填在取名畫面讓他確認
       const r = await service.migrate(local); profile = r.profile;
       store.set(OWNER_KEY, uid); if (!owner) trialStep('login');   // 體驗過的裝置第一次登入（沒體驗過的由 trial-steps.js 擋掉）
-      if (!profile.nickname) await nicknameScreen(r.nicknameConflict ? '這個暱稱已有人使用，請換一個。' : '');
+      if (!profile.nickname) await nicknameScreen();
       else cacheNickname(profile.nickname);
       if (owner && owner !== uid) store.del(SEX_LOOKS_KEY);   // 這台電腦存的男女外觀是別的帳號的：不要帶進來
       // 外觀：帳號有就用帳號的（覆蓋本機），沒有就讓 intro 開捏臉畫面
@@ -188,13 +216,12 @@ export async function syncTeamWear(svc = service) {
 addEventListener('vb-team-change', () => { syncTeamWear().catch(() => {}); });
 
 let watching = false;
-function watchNickname() {   // 設定裡改暱稱 → 同步到帳號
+function watchNickname() {   // 12-24 使用者：名字取好就不准再改 → 這台電腦的名字跟帳號不一樣就換回帳號的
   if (watching) return; watching = true;
-  addEventListener('vb-settings-change', async () => {
+  addEventListener('vb-settings-change', () => {
     const name = window.VBSettings && window.VBSettings.values.nickname;
-    if (syncing || !service || !profile || !name || name === profile.nickname) return;
-    try { profile = await service.save({ nickname: name }); rememberSync(); }
-    catch (e) { cacheNickname(profile.nickname); alert((e && e.message) || '暱稱儲存失敗'); }
+    if (syncing || !profile?.nickname || name === profile.nickname) return;
+    cacheNickname(profile.nickname);
   });
 }
 

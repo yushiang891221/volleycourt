@@ -145,7 +145,7 @@ function vbFxTrack(b, kind, x, z, y) {
 }
 function vbImpact(b, kind, q = 1) {
   vbFxTrack(b, kind, b.m.position.x, b.m.position.z, b.m.position.y);   /* 關燈模式：球被攔回扣球那邊＝攔網那一點下方的地板亮禁止通行（07-z-fun-mode.js） */
-  vbTrailStart(b, q);
+  vbTrailStart(b, q, kind);
   const own = typeof moveFxHit === 'function' && moveFxHit(kind, q, b.m.position, b.v, b), fk = own ? MFX.shk : 1;   /* 12-14 每個動作自己的特效（07-z-move-fx.js）；關掉時照舊噴小光點 */
   if (!own) vbBurst(b.m.position, q >= 0.88 ? '#F2B705' : '#FFFFFF', kind === 'spike' ? 22 : 13, kind === 'spike' ? 3.4 : 2);
   b.squash = 0.12; sfx(kind, q, b.m.position);
@@ -337,16 +337,21 @@ function vbTrailMesh(add, cap) {
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, alphaMap: vbTrailTex(), depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
   m.frustumCulled = false; m.renderOrder = add ? 13 : 12; m.visible = false; m.userData.noPick = true; m.userData.cap = n; scene.add(m); return m;
 }
-function vbTrailStart(b, q) {
+function vbTrailStart(b, q, kind) {
   if (!b || !b.m) return;
   b.trQ = q;   /* 12-17 跳字的評價照這個（跟光帶顏色同一個數） */
   const now = performance.now();
   for (const T of TRAIL.list) if (T.b === b) { vbTrailEnd(T, 3.5); T.halo.visible = false; T.noHalo = true; }   // 同一顆球再被碰到：舊的快速淡掉，光圈換新的
-  const col = vbTrailColor(q);
-  TRAIL.list.push({ b, col, pts: [{ p: vbTrailAt(b.m.position), t: now }], live: true, fade: 1, rate: 2, t0: now, glow: vbTrailMesh(), core: vbTrailMesh(true), halo: vbHaloSprite(col) });
-  TRAIL.list[TRAIL.list.length - 1].halo.userData.ballMesh = b.m;
-  { const T = TRAIL.list[TRAIL.list.length - 1]; vbXray(T.glow, 0.35); vbXray(T.core, 0.35); vbXray(T.halo, 1).material.map = vbHaloRingTex(); }   /* 光帶被擋住的那一段淡淡畫出來；光圈被擋住照樣整圈 */
+  const T = { b, q, kind, pts: [{ p: vbTrailAt(b.m.position), t: now, s: 0 }], live: true, fade: 1, rate: 2, t0: now };
+  TRAIL.list.push(T); vbTrailDress(T);
   while (TRAIL.list.length > 12) vbTrailDrop(TRAIL.list[0]);
+}
+// 做出這條光帶要畫的東西（設定切換樣式時舊的收掉、照同一條路重做）
+function vbTrailDress(T) {
+  if (T.glow) for (const o of [T.glow, T.core, T.halo]) { scene.remove(o); if (o !== T.halo) o.geometry.dispose(); o.material.dispose(); vbXrayDrop(o); }
+  const style = T.style = inkStyle(T.kind), col = T.col = style ? inkCol(vbTrailColor(T.q)) : vbTrailColor(T.q);   /* style：新樣式（11-z-trail-ink.js）；0＝這裡原本的光帶 */
+  T.glow = style ? inkMesh() : vbTrailMesh(); T.core = vbTrailMesh(true); T.halo = vbHaloSprite(col); T.halo.userData.ballMesh = T.b.m; if (style) T.halo.material.map = inkHaloTex(style);
+  vbXray(T.glow, 0.35); vbXray(T.core, 0.35); vbXray(T.halo, 1).material.map = vbHaloRingTex();   /* 光帶被擋住的那一段淡淡畫出來；光圈被擋住照樣整圈 */
 }
 function vbTrailEnd(T, rate) { if (T.live) { T.live = false; T.rate = rate; } }
 function vbTrailDrop(T) {
@@ -368,7 +373,7 @@ function vbTrailStep(dt) {
       else {
         const last = P[P.length - 1];
         const hp0 = vbTrailHead(b);
-        if (P.length < 2 || last.p.distanceTo(P[P.length - 2].p) >= TRAIL.step) P.push({ p: hp0, t: now }); else { last.p.copy(hp0); last.t = now; }
+        if (P.length < 2 || last.p.distanceTo(P[P.length - 2].p) >= TRAIL.step) P.push({ p: hp0, t: now, s: last.s + hp0.distanceTo(last.p) }); else { last.p.copy(hp0); last.t = now; if (P.length > 1) last.s = P[P.length - 2].s + hp0.distanceTo(P[P.length - 2].p); }
         if (P.length > TRAIL.max) P.shift();
         if ((p.y <= BALL_R + 0.03 && now - T.t0 > 150) || b.rest > 0.05 || now - T.t0 > 7000) vbTrailEnd(T, 2.2);   // 落地／停住／飛太久
       }
@@ -381,6 +386,7 @@ function vbTrailStep(dt) {
   }
 }
 function vbTrailBuild(T, m, W, A, white, now, replay) {   // replay＝重播自己畫的光帶（現場的光帶在重播時藏起來）
+  if (T.style) { if (m.userData.ink) inkBuild(T, m, now, replay); else m.visible = false; return; }
   const P = T.pts, n = Math.min(P.length, m.userData.cap || TRAIL.max), geo = m.geometry, cam = camera.position;
   m.visible = (replay || !RP.on) && n >= 2; if (!m.visible) return;
   const pa = geo.attributes.position.array, ca = geo.attributes.color.array, c = T.col;
@@ -452,9 +458,10 @@ function vbWarmFx() {
   if (WARM.done || (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE)) return; WARM.done = true;
   const wt0 = performance.now();   /* 12-15 開局卡頓紀錄：這次同步做了多久 */
   const far = new THREE.Vector3(0, -50, 0), show = [];
-  const glow = vbTrailMesh(), core = vbTrailMesh(true), halo = vbHaloSprite(new THREE.Color('#FFFFFF'));
-  for (const m of [glow, core]) { m.geometry.setDrawRange(0, 6); }
-  for (const m of [glow, core, halo]) { m.position.copy(far); m.visible = true; show.push(m); WARM.keep.push(m); }
+  const glow = vbTrailMesh(), core = vbTrailMesh(true), halo = vbHaloSprite(new THREE.Color('#FFFFFF')), ink = inkMesh(8);   /* 新舊兩種軌跡都準備：設定隨時可以切換 */
+  for (const st of [1, 4]) renderer.initTexture(inkHaloTex(st));
+  for (const m of [glow, core, ink]) { m.geometry.setDrawRange(0, 6); }
+  for (const m of [glow, core, ink, halo]) { m.position.copy(far); m.visible = true; show.push(m); WARM.keep.push(m); }
   vbRingsMake(); for (const m of [VB.ringLand, VB.ringSet, VB.ringPass]) { m.visible = true; show.push(m); }   // 地上的圈、發亮的球（以前另外同步編譯，而且編的是直接畫到螢幕的畫法，用不到）
   const ballW = [ballHot, ballMat, vbXrayBallMat()].map((mt) => { const b = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 12, 8), mt); b.position.copy(far); scene.add(b); show.push(b); WARM.keep.push(b); return b; });   // 12-15：一般的球也要（開賽前場上常常沒有球，第一顆球出來那格才編譯＋第一次畫）
   { const P = vbManualSetPathMake(); P.g.visible = true; show.push(P.g); }   // 按住 Q／E 時的舉球路線、落點圈（done 會再藏起來，之後照常由舉球開關）
@@ -465,7 +472,7 @@ function vbWarmFx() {
   try { if (!armL.cur) { const p0 = pose; pose = 'hold'; applyPose(0, true); pose = p0; } fpArmLook(); fpRealArms(); } catch (e) { console.warn('[預先準備] 手', e); }
   hands.visible = true;
   const aim = vbAimMake(), sand = mapWarmList(); aim.visible = true; show.push(aim); for (const m of sand) { m.position.copy(far); scene.add(m); show.push(m); WARM.keep.push(m); }
-  const done = () => { hands.visible = hv; for (const m of show) m.visible = false; vbWarmDraw([VB.ringLand, VB.ringSet, VB.ringPass, ...aim.children, halo, glow, core, ...sand, ...ballW]); };
+  const done = () => { hands.visible = hv; for (const m of show) m.visible = false; vbWarmDraw([VB.ringLand, VB.ringSet, VB.ringPass, ...aim.children, halo, glow, core, ink, ...sand, ...ballW]); };
   try {
     // 要照遊戲真正的畫法準備：場景是先畫到後製用的暫存畫面（composer），不是直接畫到螢幕，兩種的畫法不一樣
     const rt = renderer.getRenderTarget(); renderer.setRenderTarget(vbWarmRT());
@@ -1835,7 +1842,7 @@ function vbManualSetAssist(p, shot, recv = false) {
   return { yaw: S.yaw, speed: shot.speed, angle: S.angle, spot: S.s, dy: 0, dv: 0, low: false, lv: 0.15, hit: true, steep: true, bands: [band, ...fix.bands.filter((b) => b.name !== S.s.name)] };
 }
 function vbManualSetAim(p, shot, recv) {
-  const deg = Math.PI / 180, bands = []; let best = null, low = false;
+  const deg = Math.PI / 180, bands = []; let best = null, side = null, low = false;
   // 2026-12-05 使用者：手機新手教學舉球怎麼舉都失敗 → 手機一根手指要同時按住集氣、拖曳瞄準、抓放開時機，力道很難剛好；
   //   手機在練習（不是比賽）時：方向容許 ±15°（原本 8°）、力道自動補到需要的（±60%，原本 15%）
   //   12-15 使用者：「手機判斷範圍要大一點」「感覺沒有提升整體的寬鬆」→ 比賽裡也一樣放寬（以前只有練習）
@@ -1849,9 +1856,13 @@ function vbManualSetAim(p, shot, recv) {
     const dv = need.speed / shot.speed - 1;
     if (Math.abs(dy) <= Math.max(12, ly) * deg && need.speed >= 4.1 && need.speed <= 11.5) bands.push({ name: s.name, speed: need.speed });
     if (Math.abs(dy) > (ly + 12) * deg || Math.abs(dv) > lv + 0.2) continue;
-    const score = (Math.abs(dy) / (ly * deg) + Math.abs(dv) / lv) * (s.id ? 0.6 : 1);   // 兩個點差不多近：先給已經跳起來的人
-    if (!best || score < best.score) best = { s, dy, dv, score, ly: ly * deg, lv };
+    const score = Math.abs(dy) / (ly * deg) + Math.abs(dv) / lv, off = Math.abs(dy) / (8 * deg) + Math.abs(dv) / 0.15, o = { s, dy, dv, score, off, ly: ly * deg, lv };   // off＝不管容許多寬，實際差多少
+    if (!best || score < best.score) best = o;
+    if (/^[42] 號位$/.test(s.name) && Math.abs(dy) <= o.ly && Math.abs(dv) <= lv && (!side || off < side.off)) side = o;
   }
+  // 12-24 使用者「舉給長攻但是快攻剛好可以打就把球打掉」：中間手起跳的地方常常跟 4 號位同一個方向、需要的力道也差不多（出手 63 度時幾乎一樣），以前一律算給跳起來的人
+  //   → 兩邊的球也對得準時算給兩邊；瞄中間手明顯比較準才算快攻
+  if (VM.on && !recv && best && best.s.kind === 'quick' && side && best.off + 0.5 > side.off) best = side;
   if (!best) return { yaw: shot.yaw, speed: shot.speed, spot: null, hit: false, bands, low };
   return { yaw: shot.yaw + clamp(best.dy, -best.ly, best.ly), speed: shot.speed * (1 + clamp(best.dv, -best.lv, best.lv)), spot: best.s, dy: best.dy, dv: best.dv, low, lv: best.lv,
     hit: Math.abs(best.dy) <= best.ly + 1e-6 && Math.abs(best.dv) <= best.lv + 1e-6, bands };
@@ -1917,7 +1928,7 @@ function vbManualSetMove(vx, vz) {
   return [ux * sp, uz * sp];
 }
 /* 12-22 使用者「先做a,b 只給手機」A：輪到你舉球（或按住舉）就自動跑到球下：落點 7 m 內才起跑（說好 5 m；實測 2 對 2 隊友一傳離舉球的人 4.6～5.8 m，5 m 一半不跑 → 7 m）、一般跑速 2.6 m/s、0.15 秒加到跑速、最後 0.5 m 慢慢減速；
-   推搖桿超過 3 成＝這一球都聽玩家的（跟手機接球輔助同一套）。手機接球輔助設「關」也一起關（共用 VB.assist，使用者這次不分開） */
+   推搖桿超過 3 成＝這一球都聽玩家的（跟手機接球輔助同一套）。12-24 起手機接球輔助不能關，這個也一律開 */
 const SET_RUN_M = 7;
 function vbSetRun(L, vx, vz) {
   if (!L || (VB.srun && VB.srun.b !== L.b)) VB.srun = null;
@@ -2041,7 +2052,7 @@ function vbDoManualSet(b, shot) {
   if (sideSpray) { const sd = Math.sign(right) || 1, sp = 2.5 + gameRandom() * 2; velocity.set(-fz * sd * sp - fx * 1.2, 4.5 + gameRandom() * 1.5, fx * sd * sp - fz * 1.2); }   // 往偏的那一邊（帶一點往後）噴走
   vbMine(b); walk.turn = null; pose = shot.back ? 'setBackOut' : 'setPush'; hands.visible = true; walk.flash = shot.back ? 0.85 : 0.5; walk.backLook = shot.back && VBSettings.values.cameraAssist !== false ? { t: 0, b, off: 0 } : null; skill.dip = 0.05; staPay(kind === 'set' ? 'set' : 'overhead');
   const pf = clamp((0.62 - q0) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1), fault = kind === 'set' && gameRandom() < pf ? (err > 0.06 ? 'held' : 'double') : null;
-  b.spike = null; b.setFault = fault; b.setTo = kind === 'set' && fix.spot && fix.spot.id ? fix.spot.id : null;   /* setTo＝快攻瞄的是誰。這兩個都要在 vbLaunch 之前記：擊球資料就是在裡面送給裁判的 */
+  b.spike = null; b.setFault = fault; b.setTo = kind === 'set' && fix.hit && fix.spot && fix.spot.id ? fix.spot.id : null;   /* setTo＝快攻瞄的是誰（12-24：真的對準他才算，沒對準就照落點找人）。這兩個都要在 vbLaunch 之前記：擊球資料就是在裡面送給裁判的 */
   let g = q; if (recv && ct && !vbPep() && typeof vbRecvGrade === 'function') g = vbRecvGrade(ct, cp, velocity, vin);   /* 上手接球同一套：看有沒有到位、弧度 */
   vbLaunch(b, cp, velocity, 'set', g); if (kind === 'set') vbMarkSet(b);
   recHit({ x: cp.x, y: cp.y, z: cp.z, v: velocity.length(), kind: 'set' });
@@ -2318,7 +2329,7 @@ function vbBlockTest(b, h) {
   const word = vbBlockApply(b, kind, lx, lz, hz, plane, sg, Math.sin(r), Math.cos(r), Math.cos(r), -Math.sin(r), pow, funPanK() > 1); if (word === PAN_WORD) kind = 'pan';   /* 平底鍋：球彈回去、不穿過鍋子 */
   tutEv('block', { kind, aim: walk.blkAim || 0, mate: TUT_COACH.together() }, b);
   vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); if (kind === 'stuff') vbHitStop(b, 1);   /* 12-11 擊中停頓：自己攔死才停 */ vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind], true);
-  toast({ stuff: '攔網成功！🧱', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
+  toast({ stuff: '攔網成功！', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
   b.spike = null; vbMine(b); b.blkT = performance.now();
   /* 12-17 使用者：攔死「Monster Block !」、第二行擋下的球速；12-23：碰到＝One Touch !、打手出界＝Touch Out、被打穿＝打穿（後兩種沒擋下來，只寫球速）；使用者「不要驚嘆號」 */
   if (kind !== 'pan' && typeof vbPop === 'function') { const w = VB_BLOCK_WORD[word === '碰手了！' ? 'touch' : kind]; vbPop(w || 'One Touch', `${!w || kind === 'stuff' ? '擋下 ' : ''}<b class="sp-k">${vinK}</b><small>km/h</small>`, p.clone(), vinK); }
@@ -2383,12 +2394,11 @@ function vbAssist(inputMag, dt) {
   return typeof vbRcvRun === 'function' ? vbRcvRun(best, inputMag, dt) : null;   // （自動檢查只抽出 vbAssist 時沒有 vbRcvRun）
 }
 /* 12-22 接球輔助改版（使用者：「無論老手新手都可以開 又不會覺得視角或是人物位移一直被強拉」；選「預設 5 公尺」「舊的輔助拿掉」；規格 競品研究/規格_接球輔助.md）
-   - 只有按住接球（電腦 V、手機接球鈕）才自動跑到落點；落點在設定距離（VB.assistM：關／3／5／7／10 m）內才跑。舊的「沒按也每秒 1.3 m 帶過去、推方向只減半」拿掉。
+   - 只有按住接球（電腦 V、手機接球鈕）才自動跑到落點；落點在設定距離（VB.assistM：手機固定 5 m；電腦預設關、打開也是 5 m）內才跑。舊的「沒按也每秒 1.3 m 帶過去、推方向只減半」拿掉。
    - 這一球推過方向超過 3 成＝整球聽玩家的，放開也不再接手；換一球才重算（VB.rcv 跟著 VB.target 的球）。
    - 只移動身體、不轉鏡頭；0.15 秒加到跑速、最後 0.5 m 慢慢減速；跑速＝一般跑步 2.6 m/s（自己衝刺 4.9 比較快）。
    - 球 0.5 秒內到：最多再多滑 0.5 m 對準前臂平台。接得好不好照舊看手臂角度和時機。
    - 接球時機（手臂抬起角度）從跑到位（離平台 25 cm 內）才開始算，不是從按下（使用者 12-22 選） */
-const vbAssistM = (v) => v === false ? 0 : typeof v === 'number' && isFinite(v) ? Math.min(10, Math.max(0, v)) : 5;   // 舊存檔 true＝5 m、false＝關
 function vbRcvHold() { return !!(walk.recv && walk.recv.hold && !walk.recv.dive) && !walk.air && !walk.dive && !(walk.down > 0); }
 const RCV_RUN = 2.6;
 function vbRcvRun(best, inputMag, dt) {
@@ -2828,15 +2838,15 @@ async function vmGotResult(d) {
   const ff = d.forfeit && typeof d.forfeit === 'object' && d.forfeit.id !== me ? d.forfeit : null, ffWho = ff ? String(ff.name || vmName(ff.id) || '').slice(0, 24) : '';
   const MR = my || ff || netRanked() ? await import('./js/match-result.js').catch(() => null) : null;   // 結算面板（等級、六角圖、長條圖、解說、排名）
   if (MR) { try { MR.showMatchResult({ won, final: multi ? `局數 ${d.sets[0]}：${d.sets[1]}${Array.isArray(d.setLog) && d.setLog.length > 1 ? `（${d.setLog.filter((x) => Array.isArray(x) && x.length === 2).map((x) => x.join(':')).join('、')}）` : ''}` : `${d.sc[0]}：${d.sc[1]}`, scoreLabel: ff ? `${ff.team === team ? '隊友' : '對手'}${ffWho}離開比賽（棄權）・比分` : netRanked() ? '最終比分（伺服器裁判）' : '最終比分', my, isMvp: mvp, rate: d.rate, perf: d.perf, mvp: d.mvp, bestLoser: d.bestLoser, teams: d.team, myTeam: team, me, nameOf: vmName, teamLabel: vmTeamLabel, spk, st: { k: hp.k | 0, b: hp.b | 0, a: hp.a | 0, as: hp.as | 0, rc: hp.rc | 0, fs: hp.fs | 0, t: hp.t | 0, e: hp.e | 0, sp: hp.sp | 0, bt: hp.bt | 0, sv: hp.sv | 0, es: hp.es | 0, eb: hp.eb | 0, st: hp.st | 0, sn: hp.sn | 0, sg: hp.sg | 0, sf: hp.sf | 0, av: hp.av | 0, op: hp.op | 0, kb: hp.kb | 0, bx: hp.bx | 0, ek: hp.ek | 0, et: hp.et | 0, em: hp.em | 0, ef: hp.ef | 0 } }); unlockMouse(); vmResultHlBtn(); } catch (x) { console.warn('結算面板', x); } }
-  if (TRIAL) { if (MR) MR.setTrialEnd(trialHome); else trialHome(); return; }   // 體驗場：不記戰績、經驗、金幣，按鈕換成「登入後繼續打」
+  if (GUEST) { if (MR) MR.setTrialEnd({ home: trialHome, again: trialAgain, login: () => guestLogin('record'), tip: LOGIN_TIP }); else trialHome(); return; }   // 12-24 訪客（跟電腦打、訪客之間配對都是）：不記戰績、經驗、金幣，按鈕是「再打一場」「回大廳」
   try {
     const { recordMatch, recordMatchExtra, ACHIEVEMENTS, cachedProgress, EXP_PER_LEVEL } = await import('./js/progress.js');
     // 12-05 資安：伺服器裁判的比賽由伺服器記（經驗、金幣），這裡只等結果；只有自己電腦知道的完美接球、setter、浪子另外補（不給經驗金幣）
     const r = d.rec === 'srv' ? await srvRewardWait(d.id).then(async (x) => { if (!x.ok) throw new Error(x.why === 'daily' ? '今天記錄的場數到上限了' : '戰績記錄失敗（伺服器）'); const ex = x.r && !x.r.dup ? await recordMatchExtra(d.id, { p: perf.p, clean: perf.clean, lk: perf.lk }).catch(() => null) : null; return x.r && ex?.new?.length ? { ...x.r, new: [...(x.r.new || []), ...ex.new] } : x.r; }) : await recordMatch({ id: d.id, level: [3, 4, 5].includes(d.lv) ? d.lv : 3, human: !!d.human, won, sets, points: [15, 20, 25].includes(d.pts) ? d.pts : 25, seconds: clamp(d.sec | 0, 60, 4 * 3600), perf });
     if (MR) { if (!r) MR.setMatchReward(null); else if (r.dup) MR.setMatchRewardError('這場已經記過了'); else MR.setMatchReward(r, cachedProgress(), EXP_PER_LEVEL); }
     if (!r || r.dup) return;
-    if (!MR) toast(`${won ? '🏆 贏了！' : '比賽結束'}${my ? `　評分 ${my.gr}・${my.rt}` : ''}${mvp ? '　⭐MVP' : ''}　+${r.exp} 經驗　+${r.coins} 金幣${r.levelUp ? `　⬆ 升到 Lv${r.level}！` : ''}`, 5200);
-    (r.new || []).forEach((k, i) => setTimeout(() => toast(`🎖 解鎖成就「${ACHIEVEMENTS[k]?.name || k}」・可以套用稱號「${ACHIEVEMENTS[k]?.title || ''}」`, 3600), 4400 + i * 3800));
+    if (!MR) toast(`${won ? '贏了！' : '比賽結束'}${my ? `　評分 ${my.gr}・${my.rt}` : ''}${mvp ? '　MVP' : ''}　+${r.exp} 經驗　+${r.coins} 金幣${r.levelUp ? `　升到 Lv${r.level}！` : ''}`, 5200);
+    (r.new || []).forEach((k, i) => setTimeout(() => toast(`解鎖成就「${ACHIEVEMENTS[k]?.name || k}」・可以套用稱號「${ACHIEVEMENTS[k]?.title || ''}」`, 3600), 4400 + i * 3800));
   } catch (e) { if (MR) MR.setMatchRewardError((e && e.message) || '戰績記錄失敗'); toast((e && e.message) || '戰績記錄失敗', 2600); }
 }
 // 12-05：等伺服器私下傳來這場的戰績（match-reward）；先到的先存著，最多等 20 秒

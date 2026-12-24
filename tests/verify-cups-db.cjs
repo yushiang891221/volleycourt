@@ -1,7 +1,8 @@
 // 12-17 辦比賽（supabase/058）：管理員開盃賽、玩家加入 A/B/C… 隊／換隊／退出／報到、伺服器寫賽程表／記結果、冠軍隊拿稱號＋獎盃；玩家不能自己寫
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { makeDb } = require('./supabase-db.cjs');
 (async () => {
-  const db = await makeDb(); if (!db) { console.log('SKIP 沒有 PGlite（cd server && npm install）'); return; }
+  const db = await makeDb({ upto: 80 });   // 這支會重貼 058～071 的舊檔；081（12-24 彈性安排）在 verify-cups-flex-db.cjs
+  if (!db) { console.log('SKIP 沒有 PGlite（cd server && npm install）'); return; }
   await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/059_cup_testers.sql'), 'utf8'));   // 12-19：makeDb 已跑到 063（只給測試帳號辦）→ 先換回 059 的辦比賽規則測一般玩家，最後 063 那段再換回來
   await db.exec('grant usage on schema public to service_role');
   const srv = async (sql, params) => { await db.exec('begin; set local role service_role;'); try { const r = await db.query(sql, params); await db.exec('commit'); return r.rows; } catch (e) { await db.exec('rollback'); throw e; } };

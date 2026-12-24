@@ -12,7 +12,7 @@
 <script type="importmap" id="app-importmap">{"imports":{"three":"/js/vendor/three-0.160.0/build/three.module.js","three/addons/":"/js/vendor/three-0.160.0/examples/jsm/"}}</script><!-- 一定要在所有 module 前面：Safari 18.3 以前，importmap 前已經有模組在載就整張都不認 →「three 找不到」、進不了球館（12-11 髒話過濾插在前面，舊 iPhone／iPad 全進不來） -->
 <script type="module" src="js/profanity.js"></script><!-- 12-11 髒話過濾（window.VBProfanity：聊天打星號、暱稱擋下） -->
 <script src="js/match-sync.js"></script>
-<link rel="stylesheet" href="css/room-chat.css?v=1210">
+<link rel="stylesheet" href="css/room-chat.css?v=1224">
 <script src="js/settings.js"></script>
 <script src="js/room-settings.js"></script>
 <script src="js/court-formations.js"></script>
@@ -39,7 +39,7 @@
 html{background:#0b1220}#plan-host{display:none!important}
 #game-loading{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:#0b1220;color:#e9eef7;transition:opacity .3s;font-family:'Noto Sans TC',sans-serif}
 #game-loading.done{opacity:0;pointer-events:none}#game-loading[hidden]{display:none}#game-loading .entry-box{width:min(420px,80vw)}#game-loading .entry-box h1{font-size:28px;color:#f5a268}#game-loading .entry-box small{color:#61cdb8;letter-spacing:3px}#game-loading .entry-box progress{width:100%;height:8px;accent-color:#ed9458}#game-loading .entry-box p{color:#a3b4ca}#game-loading .entry-box a{color:#f5a268}
-#ml-root{display:none;position:absolute;inset:0;z-index:5}html.ml-entry #game-loading:not(.done) #ml-root{display:block}html.ml-entry #game-loading:not(.done)>:not(#ml-root):not(#entry-fail){display:none!important}
+#ml-root{display:none;position:absolute;inset:0;z-index:5}html.ml-entry #game-loading{background:#0B1424}html.ml-entry #game-loading:not(.done) #ml-root{display:block}html.ml-entry #game-loading:not(.done)>:not(#ml-root):not(#entry-fail){display:none!important}
 #entry-fail{position:absolute;left:50%;top:50%;z-index:9;transform:translate(-50%,-50%);box-sizing:border-box;width:max-content;max-width:min(86vw,520px);margin:0;padding:16px 22px;background:#101723;border:3px solid #FFF4DF;color:#FFF4DF;font:900 18px/1.5 'Noto Sans TC','Microsoft JhengHei',sans-serif;text-align:center}#entry-fail[hidden]{display:none}#entry-fail:not([hidden])~.entry-box>:not(a){visibility:hidden}
 #ml-root .ml-back{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:9;padding:6px 12px;background:rgba(16,23,35,.82);color:#FFF4DF;border:1px solid rgba(255,244,223,.8);font:700 13px 'Noto Sans TC',sans-serif;text-decoration:none}
 #ranked-loading{display:none;position:absolute;inset:0;overflow:hidden;background:#07152e;color:#fff4df;font-family:'Noto Sans TC',sans-serif}
@@ -446,9 +446,38 @@ html.phone-walk .app[data-mode="walk"] .toast { top: calc(max(8px, env(safe-area
 body.touch-ui .wk-toss { left: auto; right: calc(50% + 70px); } body.touch-ui .wk-toss :is(.c-spin, .c-float, .c-tap) { left: auto; right: 38px; transform-origin: 100% 50%; }
 @media (max-height: 480px) { .wk-chg { width: 28px; height: 130px; } .cg-a em { left: 38px; font-size: 14px; } .wk-chg.lf .cg-ok, .wk-chg.lf .cg-ov { right: 34px; } }
 .walk-ui.rk .wk-chg { display: none !important; }
-.emo-menu { position: absolute; left: 50%; top: calc(50% - 96px); width: 0; height: 0; z-index: 12; }
-.emo-menu button { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
-.emo-menu button[data-slot="0"] { left: -110px; top: 0; } .emo-menu button[data-slot="1"] { left: 110px; top: 0; } .emo-menu button[data-slot="2"] { left: 0; top: -72px; } .emo-menu button[data-slot="3"] { left: 0; top: 72px; }
+/* 12-24 使用者「電腦遊戲中噴漆選單想要長這樣，然後中間有滾輪提示可以換頁」：電腦＝四格扇形的圓輪盤（底圖在 shell.html 的 .ew-ring），手機是扇形 */
+.emo-menu { --d: clamp(270px, 42vh, 460px); position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); z-index: 12; }
+.ew-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(0 2px 10px rgba(0,0,0,.3)); }
+.ew-ring .f { fill: rgba(15,23,36,.46); stroke: rgba(255,244,223,.5); stroke-width: 1.6; } .ew-ring .a { fill: none; stroke: rgba(255,244,223,.75); stroke-width: 2.4; }
+.ew-ring .n { fill: none; stroke: #FFF4DF; stroke-width: 6; opacity: 0; } .ew-ring .p { fill: #FFF4DF; opacity: 0; }
+.emo-menu[data-empty~="0"] .s0 .f, .emo-menu[data-empty~="1"] .s1 .f, .emo-menu[data-empty~="2"] .s2 .f, .emo-menu[data-empty~="3"] .s3 .f { fill: rgba(15,23,36,.68); }
+.emo-menu[data-pick="0"] .s0 .f, .emo-menu[data-pick="1"] .s1 .f, .emo-menu[data-pick="2"] .s2 .f, .emo-menu[data-pick="3"] .s3 .f { fill: rgba(23,179,163,.78); }
+.emo-menu[data-pick="0"] .s0 .a, .emo-menu[data-pick="1"] .s1 .a, .emo-menu[data-pick="2"] .s2 .a, .emo-menu[data-pick="3"] .s3 .a { stroke: #5FF0D8; stroke-width: 9; }
+.emo-menu[data-pick="0"] .s0 :is(.n, .p), .emo-menu[data-pick="1"] .s1 :is(.n, .p), .emo-menu[data-pick="2"] .s2 :is(.n, .p), .emo-menu[data-pick="3"] .s3 :is(.n, .p) { opacity: 1; }
+.emo-menu.off .ew-ring { filter: grayscale(1); }
+.emo-menu button { min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: #fff; box-shadow: none; }
+.emo-menu button[data-emo] { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; }   /* 整片扇形都點得到 */
+.emo-menu button[data-slot="0"] { clip-path: polygon(50% 50%, 0 0, 0 100%); --x: 18.5%; --y: 50%; } .emo-menu button[data-slot="1"] { clip-path: polygon(50% 50%, 100% 0, 100% 100%); --x: 81.5%; --y: 50%; }
+.emo-menu button[data-slot="2"] { clip-path: polygon(50% 50%, 0 0, 100% 0); --x: 50%; --y: 18.5%; } .emo-menu button[data-slot="3"] { clip-path: polygon(50% 50%, 0 100%, 100% 100%); --x: 50%; --y: 81.5%; }
+.ew-c { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px; transition: transform .1s; }
+.ew-c svg { width: calc(var(--d) * .17); height: calc(var(--d) * .17); filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); } .ew-c canvas { width: calc(var(--d) * .25); height: calc(var(--d) * .25); filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
+.ew-c.spr b { display: none; }   /* 噴漆只放圖案 */
+.ew-c b { font-weight: 800; font-size: clamp(13px, calc(var(--d) * .042), 18px); line-height: 1.1; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.75); }
+.emo-menu button.on .ew-c { transform: translate(-50%, -50%) scale(1.1); }
+.emo-menu button.emo-pg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 29%; height: 29%; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: rgba(15,23,36,.55); color: #FFF4DF; font-weight: 800; font-size: 14px; line-height: 1; }
+.emo-pg svg { width: auto; height: 52%; }
+.ew-x { position: absolute; left: 50%; top: calc(100% + 14px); transform: translateX(-50%); margin: 0; display: flex; align-items: center; gap: 7px; white-space: nowrap; color: #FFF4DF; font-weight: 800; font-size: 14px; text-shadow: 0 1px 3px rgba(0,0,0,.75); }
+.ew-x kbd { padding: 2px 7px; border: 2px solid rgba(255,244,223,.8); border-radius: 4px; background: rgba(15,23,36,.6); color: #FFF4DF; font: inherit; font-size: 13px; }
+.emo-menu.off .ew-c { opacity: .45; filter: grayscale(1); }
+body:not(.touch-ui) .walk-ui:has(.emo-menu[data-pages="2"]:not([hidden])) .wk-cross { visibility: hidden; }   /* 中間要放滾輪提示 */
+body:has(#emo-menu:not([hidden])) .label-layer, body:not(.touch-ui) .walk-ui:has(#emo-menu:not([hidden])) #room-flow { visibility: hidden; }   /* 輪盤開著：名牌、準備框先藏起來，不要蓋住格子 */
+/* 手機：從「炫技」鍵往右下打開的扇形（17-touch.js） */
+body.touch-ui .emo-menu { inset: 0; width: auto; height: auto; margin: 0; pointer-events: none; } body.touch-ui :is(.ew-ring, .ew-x) { display: none; } .tview.temo { touch-action: none; }
+.fan svg { overflow: visible; } .fan > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .fan .f { fill: rgba(15,23,36,.62); stroke: rgba(255,244,223,.55); stroke-width: 1.3; } .fan .a { fill: none; stroke: none; } .fan g.on .f { fill: rgba(23,179,163,.88); } .fan g.on .a { stroke: #5FF0D8; stroke-width: 6; }
+.fan span { position: absolute; transform: translate(-50%, -50%); line-height: 0; color: #fff; transition: transform .08s; } .fan span.on { transform: translate(-50%, -50%) scale(1.15); } .fan span svg { width: 36px; height: 36px; } .fan span canvas { width: 42px; height: 42px; }
+.fan b { position: absolute; transform: translateY(-50%); padding: 7px 12px; border-radius: 8px; background: rgba(23,179,163,.92); color: #fff; font-weight: 800; font-size: 18px; line-height: 1; white-space: nowrap; } .fan b[hidden] { display: none; }
+.emo-menu.off .fan { opacity: .55; filter: grayscale(1); }
 .emo-menu[hidden], .set-wheel[hidden] { display: none !important; }
 /* 舉球轉盤：選項平均分在一圈 360 度上，滑鼠往哪個方向拖就選哪個 */
 .set-wheel { position: absolute; left: 50%; top: 50%; width: 230px; height: 230px; margin: -115px 0 0 -115px; border-radius: 50%; z-index: 12; box-shadow: 0 0 0 2px rgba(255,255,255,.35), 0 6px 24px rgba(0,0,0,.35); }
@@ -456,11 +485,8 @@ body.touch-ui .wk-toss { left: auto; right: calc(50% + 70px); } body.touch-ui .w
 .set-wheel .sw-opt { position: absolute; transform: translate(-50%, -50%); max-width: 104px; padding: 6px 9px; border-radius: 10px; background: rgba(15,23,36,.85); color: #fff; font-weight: 800; font-size: 14px; text-align: center; line-height: 1.2; cursor: pointer; border: 2px solid transparent; }
 .set-wheel .sw-opt.on { background: #F2B705; color: #1B2638; border-color: #fff; }
 .walk-ui.rk .set-wheel { display: none !important; }
-.emo-menu button { min-height: 0; padding: 9px 16px; border-radius: 14px; border: 2px solid rgba(255,255,255,.35); background: rgba(15,23,36,.82); color: #fff; font-weight: 800; font-size: 15px; }
-.emo-menu button.on { background: #F2B705; border-color: #F2B705; color: #1B2638; transform: scale(1.08); }
-.emo-menu i { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(27,38,56,.6); pointer-events: none; }
 .walk-ui.rk .emo-menu { display: none !important; }
-.emo-b { margin-right: 4px; font-size: 16px; }
+.emo-b { margin-right: 4px; font-size: 16px; } .emo-b svg { width: 1.9em; height: 1.9em; vertical-align: -.6em; }
 .wk-cross.on { opacity: 1; transform: scale(1.12); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9.5' stroke='rgba(20,28,40,.55)' stroke-width='3.4'/%3E%3Cg stroke='rgba(20,28,40,.35)' stroke-width='2.4'%3E%3Cpath d='M12 12C12.4 8.2 10.4 4.9 6.7 3.9' transform='rotate(0 12 12)'/%3E%3Cpath d='M12 12C12.4 8.2 10.4 4.9 6.7 3.9' transform='rotate(120 12 12)'/%3E%3Cpath d='M12 12C12.4 8.2 10.4 4.9 6.7 3.9' transform='rotate(240 12 12)'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='9.5' stroke='%23F2B705' stroke-width='1.6'/%3E%3Cg stroke='%23F2B705' stroke-width='1.2' opacity='.9'%3E%3Cpath d='M12 12C12.4 8.2 10.4 4.9 6.7 3.9' transform='rotate(0 12 12)'/%3E%3Cpath d='M12 12C12.4 8.2 10.4 4.9 6.7 3.9' transform='rotate(120 12 12)'/%3E%3Cpath d='M12 12C12.4 8.2 10.4 4.9 6.7 3.9' transform='rotate(240 12 12)'/%3E%3C/g%3E%3C/svg%3E"); }
 .wk-act { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: rgba(27,38,56,.88); color: #fff; border: 1px solid #F2B705; font-size: 14px; font-weight: 700; }
 .camview { position: absolute; top: 56px; right: max(12px, env(safe-area-inset-right, 0px)); width: min(340px, 46%); background: #1B2638; border: 1px solid #F2B705; border-radius: 10px; padding: 6px; display: flex; flex-direction: column; gap: 4px; z-index: 10; }
@@ -483,8 +509,10 @@ body.touch-ui .wk-toss { left: auto; right: calc(50% + 70px); } body.touch-ui .w
 .mp-list li { display: flex; align-items: center; gap: 6px; } .mp-list i { width: 10px; height: 10px; border-radius: 50%; }
 .mp .hint { color: #AEB8C6; margin: 0; font-size: 12px; line-height: 1.5; }
 .mp-tag { background: rgba(27,38,56,.85); color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+/* 12-24 使用者「隊友名條可以再縮嗎，透明然後短一點、字小一點」：底只剩淡淡一層、字加深色邊才看得清楚；長度用字的倍數算，換字級不用再改 setTagText */
 /* 2026-12-06 使用者：名條固定長度（字少也不縮短），比以前長一點；名字最多 8 個字（js 裁），太長的前綴用 … 收掉；喊話泡泡不受影響 */
-.mp-tag:not(.mp-shout) { box-sizing: border-box; width: 148px; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+.mp-tag:not(.mp-shout) { box-sizing: border-box; width: 10.8em; padding: 1px .5em; font-size: 10px; font-weight: 700; background: rgba(27,38,56,.22); text-shadow: 0 0 2px rgba(15,23,36,.95), 0 1px 2px rgba(15,23,36,.9); text-align: center; overflow: hidden; text-overflow: ellipsis; }
+body.touch-ui .mp-tag:not(.mp-shout) { font-size: 9px; }
 /* CSS2DRenderer writes inline display; visibility keeps this preference independent. */
 .hide-nametags .mp-tag:not(.mp-shout) { visibility: hidden; }
 .co-badge { position: absolute; left: 12px; top: 58px; z-index: 6; background: rgba(27,38,56,.9); color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid #F2B705; max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -838,7 +866,7 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .vm-sb { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); padding: 5px 6px 5px 12px; gap: 10px; }
 .vm-sb #vm-title { color: var(--po-sun); font-weight: 900; }
 .vm-sb span { font-weight: 900; font-size: 14px; color: var(--po-cream); }
-.vm-sb span.srv::after { content: ' 🏐'; color: inherit; }
+.vm-sb span.srv::after { content: ' ' var(--ic-ball); color: inherit; }
 .vm-sb em#vm-sc { display: inline-flex; align-items: stretch; gap: 0; min-width: 0; border-radius: 0; overflow: hidden; font: inherit; border: 2px solid var(--po-ink); box-shadow: 3px 3px 0 var(--po-ink); }
 .vm-sb em#vm-sc i { font-family: var(--pl-sport); font-style: normal; font-weight: 400; font-size: 30px; line-height: 1; padding: 5px 12px; min-width: 54px; text-align: center; color: var(--po-cream); text-shadow: 2px 2px 0 rgba(16,23,35,.55); }
 .vm-sb em#vm-sc i.sa { background: var(--po-dots), var(--po-clay); } .vm-sb em#vm-sc i.sb { background: var(--po-dots), var(--po-teal); }
@@ -898,7 +926,6 @@ body.touch-ui .vpad button.tb.on::after { content: ""; position: absolute; inset
 .tmenu[hidden] { display: none; }
 .tview { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 52px); height: 44px; min-height: 0; padding: 0 12px; border-radius: 12px; font-size: 15px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; } .tview[hidden] { display: none; } body.lobby-mode .tview { display: none !important; }
 .tview.temo { right: auto; left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px)); top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px); width: 42px; height: 42px; padding: 0; border-radius: 50%; background: rgba(11,27,58,.85); border: 2px solid #FFF4DF; font-size: 13px; font-weight: 800; line-height: 1; } body.lobby-mode .temo { display: none !important; }   /* 12-16 手機炫技鍵：左上對話鍵正下方，同樣圓鈕 */
-body.touch-ui .emo-menu { top: 50%; } body.touch-ui .emo-menu i { display: none; }   /* 手機：輪盤往下放（上面那格不被「準備」蓋住），不畫游標點 */
 .tspray { right: calc(max(10px, env(safe-area-inset-right, 0px)) + 120px); font-size: 20px; padding: 0 10px; } body.lobby-mode .tspray { display: none !important; }
 .tgyro { position: absolute; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 74px); right: max(10px, env(safe-area-inset-right, 0px)); height: 36px; min-height: 0; padding: 0 14px; border-radius: 12px; font-size: 14px; font-weight: 800; background: rgba(242,183,5,.92); color: #1B2638; border: 0; z-index: 30; }
 .tgyro[hidden] { display: none; }
@@ -1180,6 +1207,9 @@ body:not(.touch-ui) .walk-ui .walk-top:not(.open), #w-host[hidden] { display: no
 .walk-ui .walk-top { top: 68px; right: max(14px, env(safe-area-inset-right, 0px)); left: auto !important; z-index: 22; width: 230px; flex-direction: column; flex-wrap: nowrap !important; gap: 0 !important; padding: 6px 0;
   background: rgba(11,27,58,.95); border: 1px solid rgba(255,244,223,.14); border-top: 3px solid #FFB81C; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
 .walk-ui .walk-top button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 18px; font-size: 15px; font-weight: 500; letter-spacing: .5px; color: #FFF4DF; cursor: pointer; }
+/* 線條圖示（遊戲裡不准用 emoji）：發球的球、設定、回大廳 */
+:root { --ic-ball: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%23FFB81C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9.5'/><path d='M12 12 6 5.4M12 12l9-1M12 12l-3 8.5M9 3.5c4 1 7 4 8 8M3.5 15c4 1 8-1 10-4'/></svg>"); --ic-set: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23FFB81C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='3'/><circle cx='12' cy='12' r='6.8'/><path d='M12 2.5v2.7M12 18.8v2.7M2.5 12h2.7M18.8 12h2.7M5.3 5.3l1.9 1.9M16.8 16.8l1.9 1.9M18.7 5.3l-1.9 1.9M7.2 16.8l-1.9 1.9'/></svg>"); --ic-out: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23FFB81C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M13.5 4H5v16h8.5M10 12h11M17.5 8.5 21 12l-3.5 3.5'/></svg>"); }
+.walk-ui .walk-top #w-settings::before { content: var(--ic-set) !important; } .walk-ui .walk-top #w-exit::before { content: var(--ic-out) !important; }
 .walk-ui .walk-top button::before { content: attr(data-ic); width: 18px; text-align: center; color: #FFB81C; font-size: 15px; }
 .walk-ui .walk-top button:hover, .walk-ui .walk-top button:focus-visible { background: rgba(255,184,28,.13); box-shadow: inset 3px 0 0 #FFB81C; }
 .walk-ui .walk-top #w-exit { margin-top: 5px; border-top: 1px solid rgba(255,244,223,.12); color: #ff8a6e; }
@@ -1251,7 +1281,7 @@ html body .vm-sb .vm-msg.vm-msg { position: static !important; transform: none !
 @keyframes vmScFlash { 0% { box-shadow: inset 0 0 0 3px #FFB81C; filter: brightness(1.5); } 100% { box-shadow: inset 0 0 0 0 transparent; filter: none; } }
 /* 發球倒數：寫在計分板發球那隊的 🏐 後面，最後 3 秒變紅 */
 .vm-cd { display: none !important; }
-body .vm-sb span.srv[data-cd]::after { content: ' 🏐 ' attr(data-cd); color: #FFB81C; font-family: Anton, sans-serif; }
+body .vm-sb span.srv[data-cd]::after { content: ' ' var(--ic-ball) ' ' attr(data-cd); color: #FFB81C; font-family: Anton, sans-serif; }
 body .vm-sb span.srv.hurry[data-cd]::after { color: #FF8A6E; }
 /* 手機計分板縮小（原本分數 30px 太擋） */
 body.touch-ui .vm-hud .vm-sb { padding: 2px 4px 2px 7px; gap: 5px; border-width: 1.5px; box-shadow: 2px 2px 0 rgba(16,23,35,.5); }
@@ -1386,7 +1416,7 @@ body.one-key.touch-ui .vpad button.tb[data-fb="bad"] { box-shadow: 0 0 0 6px rgb
   body.one-key.touch-ui.bump-big .vpad button.tb-set { --dx: calc(var(--pad-u) * .1); --dy: calc(var(--pad-u) * -1.8); }
   body.one-key.touch-ui.bump-big .vpad button.tb-block { --dx: calc(var(--pad-u) * -1.95); --dy: calc(var(--pad-u) * .2); }
 }
-body.one-key .walk-ui.tp .mp-tag:not(.mp-shout), body.one-key .mp-tag:not(.mp-shout) { width: 84px; font-size: 9px; padding: 1px 5px; opacity: .75; }   /* 名牌縮小，不擋到人和球 */
+body.one-key .mp-tag:not(.mp-shout) { font-size: 8.5px; opacity: .85; }   /* 名牌縮小，不擋到人和球 */
 /* 扣、舉瞄準：四個箭頭＝可以往哪滑，小白點＝現在瞄哪裡（地上的圈跟著動） */
 body.one-key.touch-ui .vpad button.tb > .okdot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; border-radius: 50%; background: #FFF4DF; border: 4px solid #101723; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; }
 body.one-key.touch-ui .vpad button.tb.okaim > .okdot { opacity: 1; }
@@ -1427,7 +1457,7 @@ body:not(.touch-ui) .vm-sb em#vm-sc i { width: 42px; min-width: 0; box-sizing: b
 body:not(.touch-ui) .vm-sb span#vm-a::after { content: none !important; }
 body:not(.touch-ui) .vm-sb span#vm-a::before, body:not(.touch-ui) .vm-sb span#vm-b::after { content: '' !important; display: inline-block; width: 1.4em; text-align: center; vertical-align: middle; white-space: nowrap; color: #FFB81C; font-family: Anton, sans-serif; }
 body:not(.touch-ui) .vm-sb span#vm-a::before { margin-right: .25em; } body:not(.touch-ui) .vm-sb span#vm-b::after { margin-left: .25em; }
-body:not(.touch-ui) .vm-sb span#vm-a.srv::before, body:not(.touch-ui) .vm-sb span#vm-b.srv::after { content: '🏐' !important; }
+body:not(.touch-ui) .vm-sb span#vm-a.srv::before, body:not(.touch-ui) .vm-sb span#vm-b.srv::after { content: var(--ic-ball) !important; }
 body:not(.touch-ui) .vm-sb span#vm-a.srv[data-cd]::before, body:not(.touch-ui) .vm-sb span#vm-b.srv[data-cd]::after { content: attr(data-cd) !important; }
 body:not(.touch-ui) .vm-sb span.srv.hurry::before, body:not(.touch-ui) .vm-sb span.srv.hurry::after { color: #FF8A6E; }
 body.touch-ui .vm-sb em#vm-sc i { width: 36px; min-width: 0; box-sizing: border-box; padding-left: 0; padding-right: 0; }
@@ -1485,7 +1515,7 @@ body.touch-ui .vpad button.tb.hitok::before { content: ""; position: absolute; i
 .vc-list button.talk { background: #1D8F7A; color: #fff; }
 .vc-list .vc-x, .vc-list button.mute .vc-w { display: none; }
 .vc-list button.mute .vc-x { display: inline; color: #D8583A; }
-.mp-tag.vc-talk { background: #1D8F7A; box-shadow: 0 0 0 2px #5FD3C5; }   /* 隊友講話時頭上名條變綠 */
+.mp-tag.vc-talk:not(.mp-shout) { background: #1D8F7A; box-shadow: 0 0 0 2px #5FD3C5; }   /* 隊友講話時頭上名條變綠 */
 @media (pointer: coarse) { .walk-ui > .vc { top: 30%; } .walk-ui .vc > button { width: 40px; height: 40px; } }   /* 手機兩顆都大一點，好按 */
 /* 12-22 使用者「FPS顯示可以改右上或是不會擋到元件的地方嗎」：以前在正上方中間蓋住記分板。電腦版放右上 ☰ 左邊；
    手機右上有視角、☰、跳，放不下 → 左上小地圖下面（字小一點；框本來就點不到，不擋搖桿） */
@@ -1556,7 +1586,7 @@ html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important
 </div>
 <script>
 // 出錯時直接顯示在畫面左下角（方便截圖回報；同一個錯誤只列一次）
-(() => { const seen = new Set(), NL = String.fromCharCode(10); const show = (msg) => { if (seen.has(msg) || seen.size > 4) return; seen.add(msg); let box = document.getElementById('err-box'); if (!box) { box = document.createElement('div'); box.id = 'err-box'; box.style.cssText = 'position:fixed;left:10px;bottom:60px;z-index:99999;max-width:min(90vw,720px);background:#3a0d12f0;color:#fff;border:2px solid #ff6b6b;border-radius:8px;padding:8px 12px;font:12px/1.5 monospace;white-space:pre-wrap;pointer-events:auto'; box.title = '點一下關閉'; box.onclick = () => box.remove(); document.body.appendChild(box); box.textContent = '⚠ 遊戲出錯（請截圖回報）'; } box.textContent += NL + msg; };
+(() => { const seen = new Set(), NL = String.fromCharCode(10); const show = (msg) => { if (seen.has(msg) || seen.size > 4) return; seen.add(msg); let box = document.getElementById('err-box'); if (!box) { box = document.createElement('div'); box.id = 'err-box'; box.style.cssText = 'position:fixed;left:10px;bottom:60px;z-index:99999;max-width:min(90vw,720px);background:#3a0d12f0;color:#fff;border:2px solid #ff6b6b;border-radius:8px;padding:8px 12px;font:12px/1.5 monospace;white-space:pre-wrap;pointer-events:auto'; box.title = '點一下關閉'; box.onclick = () => box.remove(); document.body.appendChild(box); box.textContent = '遊戲出錯（請截圖回報）'; } box.textContent += NL + msg; };
   addEventListener('error', (e) => { if (e.message) show(e.message + '  @行 ' + e.lineno + ':' + e.colno + (e.error && e.error.stack ? NL + String(e.error.stack).split(NL).slice(1, 4).join(NL) : '')); });
   addEventListener('unhandledrejection', (e) => show('Promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason))); })();
 </script>
@@ -1754,7 +1784,7 @@ html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important
     <div class="steps" role="tablist" aria-label="規劃流程">
       <button type="button" role="tab" id="m-plan" aria-selected="true"><i>01</i>平面圖規劃</button>
       <button type="button" role="tab" id="m-3d" aria-selected="false"><i>02</i>加入 3D 元件</button>
-      <button type="button" role="tab" id="m-walk" class="go" aria-selected="false"><i>▶</i>進入導覽</button>
+      <button type="button" role="tab" id="m-walk" class="go" aria-selected="false"><i>›</i>進入導覽</button>
     </div>
     <div class="plan-tools mode-plan">
       <div class="seg" role="group" aria-label="工具">
@@ -1791,15 +1821,15 @@ html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important
     <div class="co-badge" id="co-badge" hidden></div>
     <p class="stage-hint mode-3d">按住元件直接拖曳移動（球場要先點一下選取）｜拖曳空白處轉視角、右鍵拖曳平移｜<b>WASD 移動、Q／E 下降上升、Shift 加速</b>｜R 旋轉、L 鎖定、Delete 刪除、Ctrl+Z 復原</p>
     <div class="walk-ui" id="walk-ui" hidden>
-      <button type="button" class="w-menu" id="w-menu" aria-label="選單" aria-expanded="false"><b></b></button><div class="walk-top" id="walk-top"><button type="button" id="w-host" data-ic="♛" hidden>房主設定</button><button type="button" id="w-list" data-ic="≡">房間玩家<small id="w-list-n"></small></button><button type="button" id="w-settings" data-ic="⚙︎">設定</button><button type="button" id="w-end" data-ic="■" hidden>結束比賽</button><button type="button" id="w-exit" data-ic="⏏︎">回大廳</button></div>
+      <button type="button" class="w-menu" id="w-menu" aria-label="選單" aria-expanded="false"><b></b></button><div class="walk-top" id="walk-top"><button type="button" id="w-host" data-ic="♛" hidden>房主設定</button><button type="button" id="w-list" data-ic="≡">房間玩家<small id="w-list-n"></small></button><button type="button" id="w-settings">設定</button><button type="button" id="w-end" data-ic="■" hidden>結束比賽</button><button type="button" id="w-exit">回大廳</button></div>
       <div class="room-info"><strong id="room-title">練習模式</strong><p id="room-status">單人練習 · 你是房主</p><details><summary id="room-count">1 / 20 人 · 名單</summary><ul id="room-list"></ul></details></div>
       <div id="room-panel" hidden><label class="room-size">每隊人數 <output id="room-size-value">2 對 2</output><input id="room-size" type="range" min="1" max="6" step="1" value="2"><span id="room-size-note"></span></label><button id="room-close" type="button">完成</button></div>
       <div id="room-flow"><button id="room-ready" type="button">準備</button> <button id="room-start" type="button" hidden>開始遊戲</button><p id="room-flow-note">按準備</p><p id="room-ready-list"></p></div>
       <div class="wk-keys" id="wk-keys" aria-label="鍵盤操作配置"><div><span><kbd data-key="sf">Q</kbd><small>上手／正舉</small></span><span><kbd data-key="w">W</kbd><small>前進</small></span><span><kbd data-key="oh">E</kbd><small>背舉</small></span><span><kbd data-key="b">B</kbd><small>攔網</small></span></div><div><span><kbd data-key="a">A</kbd><small>左移</small></span><span><kbd data-key="s">S</kbd><small>後退</small></span><span><kbd data-key="d">D</kbd><small>右移</small></span><span><kbd data-key="interact">F</kbd><small>互動</small></span></div><div><span><kbd data-key="shift">Shift</kbd><small>衝刺</small></span><span><kbd data-key="crouch">Ctrl</kbd><small>蹲下</small></span><span><kbd data-key="v">V</kbd><small>接球</small></span><span><kbd data-key=" ">空白</kbd><small>跳躍</small></span></div><p>左鍵：拿球／扣球／發球區發球<br>舉球：按住 <kbd data-key="sf">Q</kbd>／<kbd data-key="oh">E</kbd>，越久越大力，球到手上放開</p></div>
-      <p class="walk-help" id="walk-help"><kbd data-key="w">W</kbd><kbd data-key="a">A</kbd><kbd data-key="s">S</kbd><kbd data-key="d">D</kbd> 移動 · <kbd data-key="shift">Shift</kbd> 衝刺 · <kbd data-key="crouch">Ctrl</kbd> 蹲下<br><kbd data-key="v">V</kbd> 接球 · <kbd data-key="b">B</kbd> 攔網 · <kbd data-key=" ">空白</kbd> 跳躍<br>按住 <kbd data-key="sf">Q</kbd> 正舉／上手接球、<kbd data-key="oh">E</kbd> 背舉：按越久越大力，球到手上時放開<br>左鍵：空手拿球（練習）／攻擊來球；持球扣出；站在底線後的發球區才發球<br>右鍵：吊球／發球區飄球 · <kbd data-key="interact">F</kbd> 場景互動 · <kbd data-key="f">X</kbd> 拋給隊友<br><kbd data-key="p">P</kbd> 切換視角 · <kbd data-key="ready">H</kbd> 準備 · Enter 聊天<br>Esc 放開滑鼠；右上角 ⚙ 可查看與調整鍵位</p>
+      <p class="walk-help" id="walk-help"><kbd data-key="w">W</kbd><kbd data-key="a">A</kbd><kbd data-key="s">S</kbd><kbd data-key="d">D</kbd> 移動 · <kbd data-key="shift">Shift</kbd> 衝刺 · <kbd data-key="crouch">Ctrl</kbd> 蹲下<br><kbd data-key="v">V</kbd> 接球 · <kbd data-key="b">B</kbd> 攔網 · <kbd data-key=" ">空白</kbd> 跳躍<br>按住 <kbd data-key="sf">Q</kbd> 正舉／上手接球、<kbd data-key="oh">E</kbd> 背舉：按越久越大力，球到手上時放開<br>左鍵：空手拿球（練習）／攻擊來球；持球扣出；站在底線後的發球區才發球<br>右鍵：吊球／發球區飄球 · <kbd data-key="interact">F</kbd> 場景互動 · <kbd data-key="f">X</kbd> 拋給隊友<br><kbd data-key="p">P</kbd> 切換視角 · <kbd data-key="ready">H</kbd> 準備 · Enter 聊天<br>Esc 放開滑鼠；右上角「設定」可查看與調整鍵位</p>
       <div class="wk-cross" id="wk-cross" aria-hidden="true"></div>
       <div class="set-wheel" id="set-menu" hidden><i id="set-cur"></i></div>
-      <div class="emo-menu" id="emo-menu" hidden><i id="emo-cur"></i></div>
+      <div class="emo-menu" id="emo-menu" hidden><svg class="ew-ring" viewBox="0 0 400 400" aria-hidden="true"><g class="s0" transform="rotate(270 200 200)"><path class="f" d="M156.2 156.2 65.6 65.6A190 190 0 0 1 334.4 65.6L243.8 156.2A62 62 0 0 0 156.2 156.2Z"/><path class="a" d="M65.6 65.6A190 190 0 0 1 334.4 65.6"/><path class="n" d="M156.2 156.2A62 62 0 0 1 243.8 156.2"/><path class="p" d="M191 127 200 117l9 10Z"/></g><g class="s1" transform="rotate(90 200 200)"><path class="f" d="M156.2 156.2 65.6 65.6A190 190 0 0 1 334.4 65.6L243.8 156.2A62 62 0 0 0 156.2 156.2Z"/><path class="a" d="M65.6 65.6A190 190 0 0 1 334.4 65.6"/><path class="n" d="M156.2 156.2A62 62 0 0 1 243.8 156.2"/><path class="p" d="M191 127 200 117l9 10Z"/></g><g class="s2" transform="rotate(0 200 200)"><path class="f" d="M156.2 156.2 65.6 65.6A190 190 0 0 1 334.4 65.6L243.8 156.2A62 62 0 0 0 156.2 156.2Z"/><path class="a" d="M65.6 65.6A190 190 0 0 1 334.4 65.6"/><path class="n" d="M156.2 156.2A62 62 0 0 1 243.8 156.2"/><path class="p" d="M191 127 200 117l9 10Z"/></g><g class="s3" transform="rotate(180 200 200)"><path class="f" d="M156.2 156.2 65.6 65.6A190 190 0 0 1 334.4 65.6L243.8 156.2A62 62 0 0 0 156.2 156.2Z"/><path class="a" d="M65.6 65.6A190 190 0 0 1 334.4 65.6"/><path class="n" d="M156.2 156.2A62 62 0 0 1 243.8 156.2"/><path class="p" d="M191 127 200 117l9 10Z"/></g></svg><p class="ew-x"><kbd>右鍵</kbd><span>取消</span></p></div>
       <div id="set-charge" class="set-charge" hidden><strong id="set-charge-title">正面舉球</strong><div class="set-charge-track"><i id="set-charge-fill"></i><span id="set-charge-bands"></span></div><small id="set-charge-note">按越久越大力，球到手上時放開</small></div>
       <div class="wk-chg" id="wk-chg" hidden aria-hidden="true"><div class="cg-a"><em class="cg-t">力道</em><div class="cg-b"><b id="wk-chg-f"></b><i class="sw"></i><i class="sp" hidden></i><i class="ov"></i></div><em class="cg-ok" id="wk-chg-ok">完美</em><em class="cg-ov">過猛</em></div></div>
       <button type="button" class="wk-act" id="wk-act" hidden><kbd data-key="interact">F</kbd><span id="wk-act-t"></span></button>
@@ -1807,12 +1837,12 @@ html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important
       <div class="wk-combo" id="wk-combo" hidden></div>
       <div class="rp" id="rp" hidden>
         <div class="rp-stats" id="rp-stats"></div>
-        <div class="rp-bar"><button type="button" id="rp-play">⏸</button><input type="range" id="rp-time" min="0" max="1" step="0.01" value="0" aria-label="時間"><span id="rp-clock"></span>
+        <div class="rp-bar"><button type="button" id="rp-play" aria-label="暫停"></button><input type="range" id="rp-time" min="0" max="1" step="0.01" value="0" aria-label="時間"><span id="rp-clock"></span>
           <span class="seg"><button type="button" data-rps="0.5">0.5×</button><button type="button" data-rps="1" aria-pressed="true">1×</button><button type="button" data-rps="2">2×</button></span>
           <span class="seg"><button type="button" data-rpv="cam">攝影機</button><button type="button" data-rpv="top">俯視</button><button type="button" data-rpv="follow">跟著球</button></span>
           <button type="button" id="rp-dl">下載影片</button><button type="button" id="rp-x">關閉（Esc）</button></div>
       </div>
-      <div class="camview" id="camview" hidden><canvas id="cv-canvas" width="640" height="360"></canvas><div class="cv-row"><b id="cv-name"></b><button type="button" id="cv-rec">● 錄影</button><button type="button" id="cv-play" disabled>▶ 球路回放</button><button type="button" id="cv-snap">拍照</button><button type="button" id="cv-big">放大</button><button type="button" id="cv-x" aria-label="關閉">✕</button></div></div>
+      <div class="camview" id="camview" hidden><canvas id="cv-canvas" width="640" height="360"></canvas><div class="cv-row"><b id="cv-name"></b><button type="button" id="cv-rec">● 錄影</button><button type="button" id="cv-play" disabled>球路回放</button><button type="button" id="cv-snap">拍照</button><button type="button" id="cv-big">放大</button><button type="button" id="cv-x" aria-label="關閉">✕</button></div></div>
       <div class="wk-lock" id="wk-lock" hidden></div>
       <div class="vmodal" id="pmodal" hidden><div class="vbox"><img id="pimg" alt="智慧球場攝影機拍到的你"><div class="vrow"><b>智慧球場攝影機</b><a id="pdl" class="btn" download="智慧球場.jpg">下載照片</a><button type="button" id="pclose">關閉（Esc）</button></div></div></div>
       <div class="wk-use" id="wk-use" hidden></div>
@@ -1820,8 +1850,8 @@ html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important
       <div class="vb-keycue" id="vb-keycue" hidden></div>
       <div class="sta" id="sta" hidden><div class="sta-a"><b>體力</b><div class="sta-b"><u></u><i></i><s></s></div></div></div>
       <div class="vb-ring" id="vb-ring" hidden></div>
-      <div class="vm-hud" id="vm-hud" hidden><div class="vm-sb"><b id="vm-title">🏖️ 2 對 2</b><span id="vm-a">橘隊</span><i class="vm-sl" id="vm-la"></i><em id="vm-sc">0：0</em><i class="vm-sl" id="vm-lb"></i><span id="vm-b">白隊</span><small id="vm-tc">先到 7 分</small><div class="vm-msg" id="vm-msg" hidden></div><button type="button" id="vm-x">離開</button></div><div class="vm-call" id="vm-call" hidden></div><div class="vm-grade" id="vm-grade" hidden></div><div class="vm-cd" id="vm-cd" hidden></div></div>
-      <div class="rk-hud" id="rk-hud" hidden><div class="rk-top"><span id="rk-a"></span><b id="rk-sc">0：0</b><span id="rk-b"></span><button type="button" id="rk-rec">● 錄影</button><button type="button" id="rk-play" disabled>▶ 回放</button><button type="button" id="rk-x">離開對戰</button></div><div class="rk-msg" id="rk-msg" hidden></div><p class="rk-tip" id="rk-tip"></p></div>
+      <div class="vm-hud" id="vm-hud" hidden><div class="vm-sb"><b id="vm-title">2 對 2</b><span id="vm-a">橘隊</span><i class="vm-sl" id="vm-la"></i><em id="vm-sc">0：0</em><i class="vm-sl" id="vm-lb"></i><span id="vm-b">白隊</span><small id="vm-tc">先到 7 分</small><div class="vm-msg" id="vm-msg" hidden></div><button type="button" id="vm-x">離開</button></div><div class="vm-call" id="vm-call" hidden></div><div class="vm-grade" id="vm-grade" hidden></div><div class="vm-cd" id="vm-cd" hidden></div></div>
+      <div class="rk-hud" id="rk-hud" hidden><div class="rk-top"><span id="rk-a"></span><b id="rk-sc">0：0</b><span id="rk-b"></span><button type="button" id="rk-rec">● 錄影</button><button type="button" id="rk-play" disabled>回放</button><button type="button" id="rk-x">離開對戰</button></div><div class="rk-msg" id="rk-msg" hidden></div><p class="rk-tip" id="rk-tip"></p></div>
       <div class="rk-pad" id="rk-pad" hidden><button type="button" class="soft" data-rk="soft">軟</button><button type="button" class="lob" data-rk="lob">挑</button><button type="button" class="main" data-rk="drive">抽</button><button type="button" class="jump" data-rk="jump">跳<small>空白</small></button></div>
       <div class="rk-menu" id="rk-menu" hidden></div>
       <div class="zcard out" id="zcard" aria-live="polite"><div class="zc-k"><span id="zc-k"></span><span id="zc-n"></span></div><h3 id="zc-t"></h3><p id="zc-d"></p><dl id="zc-dl"></dl></div>
@@ -1842,13 +1872,13 @@ html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important
     <div class="insp" id="insp" hidden aria-hidden="true">
       <div class="scrim" id="insp-scrim"></div><div class="block" id="insp-block"></div><div class="ring"></div><div class="tagname" id="insp-tag"></div><div class="hint">拖曳 360° 旋轉・滾輪縮放・Esc 關閉</div>
       <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="insp-title">
-        <div class="sh-head"><div><div class="kind" id="insp-kind"></div><h2 id="insp-title"></h2></div><span class="grow"></span><span class="tot" id="insp-total"></span><a class="newtab" id="insp-new" href="#" target="_blank" rel="noopener">新分頁開啟 ↗</a><button type="button" class="x" id="insp-x" aria-label="關閉">×</button></div>
+        <div class="sh-head"><div><div class="kind" id="insp-kind"></div><h2 id="insp-title"></h2></div><span class="grow"></span><span class="tot" id="insp-total"></span><a class="newtab" id="insp-new" href="#" target="_blank" rel="noopener">新分頁開啟</a><button type="button" class="x" id="insp-x" aria-label="關閉">×</button></div>
         <div class="pick" id="insp-pick" hidden><button type="button" class="pk-toggle" aria-expanded="true">場景設備 <i>▾</i></button><div class="pk-body"></div></div>
         <div class="sh-body"><div class="loading"><div><i></i>載入中…</div></div><iframe id="insp-frame" title="物件詳細內容"></iframe></div>
       </section>
     </div>
     <div class="outline" id="outline" hidden role="dialog" aria-modal="true" aria-labelledby="ol-title"><div class="ol-card">
-      <div class="ol-head"><h3 id="ol-title">描建物外框</h3><input id="ol-addr" class="ol-addr" placeholder="輸入確切地址，例：新竹縣竹東鎮○○路○段○號" maxlength="80" aria-label="地址"><button type="button" class="pri" id="ol-find">📍 用地址抓建物</button><button type="button" id="ol-clear">清除重描</button><a class="ol-link" id="ol-ge" target="_blank" rel="noopener">在 Google Earth 量高度 ↗</a><a class="ol-link" href="https://3dmaps.nlsc.gov.tw/FrontMap/" target="_blank" rel="noopener">國土測繪 3D 地圖 ↗</a><button type="button" id="ol-close" aria-label="關閉">×</button></div>
+      <div class="ol-head"><h3 id="ol-title">描建物外框</h3><input id="ol-addr" class="ol-addr" placeholder="輸入確切地址，例：新竹縣竹東鎮○○路○段○號" maxlength="80" aria-label="地址"><button type="button" class="pri" id="ol-find">用地址抓建物</button><button type="button" id="ol-clear">清除重描</button><a class="ol-link" id="ol-ge" target="_blank" rel="noopener">在 Google Earth 量高度</a><a class="ol-link" href="https://3dmaps.nlsc.gov.tw/FrontMap/" target="_blank" rel="noopener">國土測繪 3D 地圖</a><button type="button" id="ol-close" aria-label="關閉">×</button></div>
       <div id="ol-map"></div>
       <div class="ol-foot"><span id="ol-info"></span><label>淨高（樑下）<input id="ol-h" type="number" min="4" max="15" step="0.1"> m</label><label>屋頂外觀高度（選填）<input id="ol-roof" type="number" min="0" max="40" step="0.1"> m</label><span style="flex:1"></span><button type="button" class="pri" id="ol-ok" disabled>用這個外框生成球館</button><span id="ol-osm"></span></div>
     </div></div>
@@ -1874,8 +1904,9 @@ html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important
      遊戲本體跟著載不起來 → 每次都「球館載入失敗」。舊 Safari（16 以前）不用新載入畫面；其他瀏覽器出過一次這種錯，這個分頁之後也不用 */
   let noMl = false; try { noMl = sessionStorage.getItem('vb.noML') === '1'; } catch (e) { /* 讀不到就照常 */ }
   if (noMl || /(?:iPhone|iPad|iPod).* OS 1[0-6]_\d|Version\/1[0-6][.\d]* (?:Mobile\/\w+ )?Safari/.test(navigator.userAgent)) { giveUp('舊 Safari'); return; }
+  let roomInit = null; try { const o = JSON.parse(sessionStorage.getItem('vb.roomInit') || 'null'); if (params.get('host') === '1' && Date.now() - o?.at < 5 * 60e3) roomInit = o; } catch (e) { /* 讀不到就等連上 */ }   /* 12-24 自己開的房間：場地、玩法先知道（js/room-flow-ui.js 套用後會清掉，所以一開始就讀） */
   (async () => {
-    const [{ mountMatchLoading, loadingTips }, A] = await Promise.all([import('./js/match-loading.js'), import('./js/appearance.js')]);
+    const [{ mountMatchLoading, loadingTips, loadingMap, mapName, roomLoading }, A] = await Promise.all([import('./js/match-loading.js'), import('./js/appearance.js')]);
     const myLook = A.readLook() ? A.myLookCode() : A.normalizeLook(A.readLook());
     const myName = [...(window.VBSettings?.values?.nickname || '球友')].slice(0, 12).join('');
     let opts, wait = [], devWait = [];   // wait：還不知道外觀的連線玩家 [隊, 第幾個, id]
@@ -1890,14 +1921,15 @@ html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important
         if (!look) wait.push([t, k, id]);
         if (!bot && id !== me) devWait.push([t, k, id]);   /* 12-18 名條旁的裝置圖示：連上之後從遊戲拿（rankedPeerDev） */
         const cupTeam = plan.cup && Number.isInteger(plan.cup.teams?.[tt]) ? `${String.fromCharCode(65 + plan.cup.teams[tt])} 隊` : '';   /* 12-21 盃賽：名條寫第幾隊，不寫天梯段位、分數（盃賽不算積分） */
-        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: cupTeam || info.tier || (bot || placed >= 10 ? rankFor(rating) : `開啟天梯模式 ${placed}/10`), rating: !cupTeam && Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
+        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: cupTeam || info.tier || (bot || placed >= 10 ? rankFor(rating) : `定級賽 ${placed}/10`), rating: !cupTeam && (bot || placed >= 10) && Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
       }));
-      opts = { teams, tips: loadingTips('ranked'), ...(plan.cup ? { title: String(plan.cup.round || '盃賽').slice(0, 16) } : {}) };   /* 12-21 盃賽：中間那條寫場次（決賽、準決賽…），不寫 6 VS 6 */
+      const map = loadingMap(params);
+      opts = { teams, map, tips: loadingTips('ranked'), ...(plan.cup ? { mode: '大型盃賽', title: String(plan.cup.round || '盃賽').slice(0, 16), line: [mapName(map)] } : { mode: '積分賽', title: n > 2 ? '6 對 6' : '2 對 2', line: [mapName(map), '一局 15 分'] }) };   /* 12-21 盃賽：中間寫場次（決賽、準決賽…） */
     } else {
-      const you = { name: myName, look: myLook, me: true };
+      const code = (params.get('room') || '').replace(/[^\w-]/g, '').slice(0, 12), map = loadingMap(params);
       opts = params.has('room')
-        ? { solo: true, teams: [[you]], title: '自訂房間', sub: `房號<b>${(params.get('room') || '—').replace(/[^\w-]/g, '').slice(0, 12)}</b>`, tips: loadingTips('room') }
-        : { solo: true, teams: [[you]], ...(params.get('trial') === '1' ? { title: '體驗賽', tips: loadingTips('practice') } : params.get('tutorial') === '1' ? { title: '新手教學' } : { title: '練習模式', tips: loadingTips('practice') }) };
+        ? { solo: true, code: code || '—', ...roomLoading(code || '—', roomInit || window.__mlRoom), tips: loadingTips('room') }
+        : { solo: true, map, ...(params.get('trial') === '1' ? { title: '體驗賽', tips: loadingTips('practice') } : params.get('tutorial') === '1' ? { title: '新手教學' } : { title: '練習模式', tips: loadingTips('practice') }) };
     }
     const ml = await mountMatchLoading(document.getElementById('ml-root'), opts);
     if (window.__mlDone) { ml.destroy(); return; }
@@ -1921,10 +1953,13 @@ import { makeRealArms, poseRealArms, disposeRealArms, addHandDetail } from './js
 import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
 import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07）
+import { emoIcon } from './js/emote-icons.js';   // T 輪盤的線條圖示
+import { uiIcon } from './js/ui-icons.js';   // 其他線條圖示（遊戲裡不准用 emoji）
 import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪一台   // 個人球衣 J4：別人送來的球衣代碼
-import { myTitle, myWheel, EMOTES, loadProgress, wheelInfo, sprayOfWheel, teamApi } from './js/progress.js';   // WEB-010：稱號、T 輪盤
+import { myTitle, myWheel, wheelPages, EMOTES, loadProgress, wheelInfo, sprayOfWheel, teamApi } from './js/progress.js';   // WEB-010：稱號、T 輪盤
 import { getAccountService } from './js/auth.js';
-import { trialAllowed, markTrialDone, keepRoom } from './js/guest-trial.js';   // 12-23 沒登入先體驗一場 2 對 2
+import { markTrialDone, trialDone, keepRoom } from './js/guest-trial.js';   // 12-23 沒登入先體驗一場 2 對 2
+import { guestPage, asGuest, guestName, blocked as guestBlocked, ask as guestAsk, login as guestLogin, LOGIN_TIP, LOCK_ICON, TRIAL_URL } from './js/guest.js';   // 12-24 訪客模式
 import { trialStep } from './js/trial-steps.js';   // 12-23 訪客試玩走到哪一步（done 在 markTrialDone 裡面送）
 import { ballSubstep, ballSubsteps, sandSink, sandDepth } from './engine/ball.js';   // B1：球的物理（伺服器共用）
 import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding } from './engine/rules.js';   // B2：排球規則（伺服器共用）
@@ -1937,18 +1972,20 @@ const fxRandom = (() => { let s = 1234567; return () => ((s = (s * 16807) % 2147
 const siteAccount = await getAccountService();
 // 開發模式：只有在本機（localhost）網址加 &dev 才能不登入進練習房，方便測試；正式網站一律要登入
 const DEV_LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('dev');
-// 體驗場（13-z-trial.js）：沒登入、網址剛好是 ?site=…&trial=1、這台還沒體驗過才算；帳號換成什麼都做不了的空殼，不會連線、不會寫資料庫
-const TRIAL = !DEV_LOCAL && trialAllowed() && !(await siteAccount.accessToken().catch(() => null));
-const gameAccount = TRIAL ? { signedIn: async () => null, accessToken: async () => { throw new Error('請先登入。'); }, rpc: async () => { throw new Error('請先登入。'); } } : siteAccount;
+// 12-24 訪客（沒登入）：網址要剛好是訪客可以開的（js/guest.js guestPage）；帳號換成什麼都做不了的空殼，不會寫資料庫
+//   GUEST_PAGE：'trial' 訪客的 2 對 2（＝TRIAL，13-z-trial.js：跟電腦打，或配到別的訪客）、'practice' 練習和小教室、'lobby' 大廳背景；有登入的人是 ''
+const GUEST_PAGE = DEV_LOCAL || await siteAccount.accessToken().catch(() => null) ? '' : guestPage(), GUEST = !!GUEST_PAGE, TRIAL = GUEST_PAGE === 'trial';
+if (GUEST) { asGuest(); VBSettings.session?.({ nickname: guestName() }); }
+const gameAccount = GUEST ? { signedIn: async () => null, accessToken: async () => { throw new Error('請先登入。'); }, rpc: async () => { throw new Error('請先登入。'); } } : siteAccount;
 if (TRIAL) trialStep('open');
 if (TRIAL) for (const t of ['keydown', 'pointerdown']) addEventListener(t, (e) => teachInput(e), true);   // 體驗場教學：最早掛，輪到教的那一下先收到（13-z-trial-teach.js）
-try { if (!DEV_LOCAL && !TRIAL) await gameAccount.accessToken(); if (!TRIAL && new URLSearchParams(location.search).has('trial')) throw new Error('已登入或體驗過'); } catch {
+try { if (!DEV_LOCAL && !GUEST) await gameAccount.accessToken(); if (!GUEST && new URLSearchParams(location.search).has('trial')) throw new Error('有登入的人不進訪客的場'); } catch {
   if (new URLSearchParams(location.search).get('lobby') === '1') throw new Error('大廳球館：還沒登入');   /* 放在大廳背景時不要跳頁（不然大廳裡又套一個大廳） */
   keepRoom();   /* 點房間網址進來但還沒登入：登入後接回那個房間 */
   location.replace('index.html#lobby');
   throw new Error('請先登入。');
 }
-if (!TRIAL) try { await loadProgress({ fresh: 10 * 60e3 }); } catch {   /* 12-11 省資料庫流量：大廳 10 分鐘內讀過就用那份 */ /* 解鎖動作在本機載入失敗時維持鎖定；免費預設動作照常可用。 */ }
+if (!GUEST) try { await loadProgress({ fresh: 10 * 60e3 }); } catch {   /* 12-11 省資料庫流量：大廳 10 分鐘內讀過就用那份 */ /* 解鎖動作在本機載入失敗時維持鎖定；免費預設動作照常可用。 */ }
 await preloadAvatars(); // 首次建立玩家／AI 之前等待；失敗由模型模組回退。
 // 新角色：預設就用（2026-11-24 起全部換新角色）；網址 ?real=0 是開發用的退路（舊公仔）。載入失敗也退回公仔
 const REAL_ON = new URLSearchParams(location.search).get('real') !== '0' && await preloadReal();
@@ -4343,6 +4380,91 @@ function computeChecks() {
   if (solidCourts.length && rest / PING < 40) warns.push({ id: null, level: 'note', text: `球場以外只剩約 ${fmt1(rest / PING)} 坪，休息區、廁所、櫃台會很擠（建議 40 坪以上）` });
   return { warns, area, courtArea, rest, courts };
 }
+// ---------------------------------------------------------------- 體育館過年換裝（2026-12-24 使用者選「體育館換裝」）
+// 只換看得到的東西：場邊看板和二樓燈帶換紅金色、屋頂鋼架掛燈籠、大記分板加紅金框、得分灑紅金紙花。地板、燈光、觀眾、球怎麼彈都不動。
+// 照台灣日期自動換上、自動收掉；日期寫死（電腦內建的農曆會把 2027 初一算成 2/7，香港天文台是 2/6）。
+// 省效能：全部多 4 次繪製；紙花在顯示卡裡算，平常不畫。測試站一直開著給使用者看，本機要加 ?ny=1。
+const ARENA_NY_DAYS = [['2027-01-28', '2027-02-21']];   // 頭尾都算：初一 2/6 前九天～元宵 2/20 隔天
+const ARENA_NY_C = { red: '#B3161B', deep: '#7E0C12', gold: '#FFCB57', cream: '#FFF1CF' };
+function arenaNyDay(ms) { const d = new Date(ms + 8 * 3600e3).toISOString().slice(0, 10); return ARENA_NY_DAYS.some(([a, b]) => d >= a && d <= b); }
+const ARENA_NY_ON = (() => {
+  const pv = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$/.test(location.hostname), lo = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), q = pv || lo ? new URLSearchParams(location.search).get('ny') : null;
+  return q === '1' || (q !== '0' && (pv || arenaNyDay(Date.now())));
+})();
+// 看板（big＝場邊擋板、不是 big＝二樓燈帶）：尺寸跟平常的一樣，直接換圖
+function arenaNyLed(h, big) {
+  return canvasTex(2048, h, (c, W, H) => {
+    const { red, deep, gold, cream } = ARENA_NY_C, zh = (px) => `900 ${px}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`, en = (px) => `italic 900 ${px}px "Anton", "Arial Black", sans-serif`;
+    const T = big ? [['PLAY ONE', gold, deep, 1], ['新春盃', red, gold], ['PLAY ONE', deep, cream, 1], ['恭賀新禧', red, gold]] : [['新春盃', deep, gold], ['PLAY ONE', deep, cream, 1], ['恭賀新禧', deep, gold], ['PLAY ONE', deep, cream, 1]];
+    c.fillStyle = red; c.fillRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle';
+    T.forEach(([, bg], i) => { const x = i * 512, k = big ? H * 0.35 : 0; c.fillStyle = bg; c.beginPath(); c.moveTo(x + k, 0); c.lineTo(x + 512 + k, 0); c.lineTo(x + 512 - k, H); c.lineTo(x - k, H); c.fill(); });
+    T.forEach(([t, , fg, e], i) => {
+      const x = i * 512; c.fillStyle = fg; c.font = e ? en(Math.round(H * 0.64)) : zh(Math.round(H * 0.62)); c.fillText(t, x + 256, H * 0.54, 400);
+      if (big && !e) { c.strokeStyle = 'rgba(255,203,87,0.75)'; c.lineWidth = 4; for (const q of [66, 410]) { const s = H * 0.36, a = x + q, y = H * 0.32; c.beginPath(); c.moveTo(a, y + s); c.lineTo(a, y); c.lineTo(a + s, y); c.lineTo(a + s, y + s * 0.72); c.lineTo(a + s * 0.36, y + s * 0.72); c.lineTo(a + s * 0.36, y + s * 0.38); c.lineTo(a + s * 0.68, y + s * 0.38); c.stroke(); } }   // 回字紋
+    });
+    const b = Math.max(3, H * 0.05); c.fillStyle = gold; c.fillRect(0, 0, W, b); c.fillRect(0, H - b, W, b);
+    c.fillStyle = 'rgba(0,0,0,0.16)'; for (let x = 0; x < W; x += 8) c.fillRect(x, 0, 1, H);
+  });
+}
+// 掛在屋頂下面的東西（跟屋頂一起收起來）：燈籠最低離地 11.7 公尺，打不到；場地正中間不掛
+function arenaNyRoof() {
+  const g = new THREE.Group(), at = [], P = [], up = 15.2, big = MAP_LITE ? [12, 8] : [20, 14];
+  for (const z of [-9.6, 9.6]) for (let i = 0; i < 9; i++) at.push([-15 + 3.75 * i, i % 2 ? 13.7 : 12.9, z]);
+  for (const x of [-17, 17]) for (let i = 0; i < 6; i++) at.push([x, i % 2 ? 13.7 : 12.9, -9 + 3.6 * i]);
+  const lg = new THREE.SphereGeometry(0.62, ...big).scale(1, 0.8, 1), p = lg.attributes.position, C = [];
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 0.5, k = (1 - y * y * 0.5) * (0.84 + 0.16 * Math.cos(Math.atan2(p.getZ(i), p.getX(i)) * 10)); C.push(1.05 * k, 0.13 * k * (1.35 - Math.abs(y)), 0.04 * k); }
+  lg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  const lan = new THREE.InstancedMesh(lg, new THREE.MeshBasicMaterial({ vertexColors: true }), at.length), glow = [];
+  at.forEach(([x, y, z], i) => {
+    lan.setMatrixAt(i, mapM4(x, y, z)); glow.push(x, y, z);
+    for (const s of [0.45, -0.55]) mapCyl(P, 0.26, 0.26, 0.1, '#D9A23C', x, y + s, z, 10);
+    mapCyl(P, 0.03, 0.09, 0.62, '#E2451D', x, y - 1.17, z, 6); mapBox(P, 0.025, up - y - 0.55, 0.025, '#4A382C', x, (up + y + 0.55) / 2, z);
+  });
+  for (const y of [14, 11.2]) { mapBox(P, 5.5, 0.34, 5.5, '#8E1016', 0, y, 0); for (const s of [-0.17, 0.17]) mapBox(P, 5.56, 0.07, 5.56, '#B8862B', 0, y + s, 0); }   // 大記分板上下的框
+  const halo = canvasTex(128, 128, (c) => { const q = c.createRadialGradient(64, 64, 2, 64, 64, 64); for (let i = 0; i <= 10; i++) { const u = i / 10; q.addColorStop(u, `rgba(255,90,40,${(0.7 * Math.pow(1 - u, 2.4)).toFixed(4)})`); } c.fillStyle = q; c.fillRect(0, 0, 128, 128); });
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(glow, 3));
+  g.add(lan, new THREE.Mesh(mergeGeometries(P, false), new THREE.MeshBasicMaterial({ vertexColors: true })), new THREE.Points(pg, new THREE.PointsMaterial({ map: halo, size: 4, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending })));
+  lan.computeBoundingSphere(); for (const o of g.children) o.raycast = () => {};
+  return g;
+}
+// 得分的紙花：從上面飄下來、躺在地上再淡掉；下一球一開打就馬上收掉，不擋球
+const ARENA_NY_FALL = 6.5;   // 秒
+function arenaNyPaper() {
+  const n = MAP_LITE ? 160 : 420, r = rnd32(31), G = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(0.075, 0.13), A = new Float32Array(n * 4), B = new Float32Array(n * 4), C = new Float32Array(n * 3), col = new THREE.Color();
+  G.index = q.index; G.setAttribute('position', q.attributes.position); G.instanceCount = n;
+  for (let i = 0; i < n; i++) {
+    A.set([(r() - 0.5) * 25, 6.5 + r() * 4, (r() - 0.5) * 17, r() * 0.9], i * 4); B.set([1.7 + r() * 1.1, r() * 6.283, 3 + r() * 5, r() * 6.283], i * 4);   // 位置、晚多久；落下快慢、相位、翻轉快慢、方向
+    const t = r(); col.set(t < 0.52 ? '#D8201C' : t < 0.92 ? '#F2B733' : '#FFF0C8').multiplyScalar(0.72 + 0.28 * r()); C.set([col.r, col.g, col.b], i * 3);
+  }
+  G.setAttribute('aP', new THREE.InstancedBufferAttribute(A, 4)); G.setAttribute('aV', new THREE.InstancedBufferAttribute(B, 4)); G.setAttribute('aC', new THREE.InstancedBufferAttribute(C, 3));
+  const m = new THREE.Mesh(G, new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uA: { value: 1 } },
+    vertexShader: `attribute vec4 aP, aV; attribute vec3 aC; uniform float uT; varying vec3 vC; varying float vS;
+      void main() {
+        float t = max(0.0, uT - aP.w), y = aP.y - aV.x * t, on = step(0.0001, t), land = aP.y / aV.x, f = min(t, land), a = aV.z * f + aV.y, g = smoothstep(0.25, 0.0, y);
+        vec3 p = position; float b = mix(a, 1.5708, g), s = sin(b), c = cos(b);
+        p = vec3(p.x, p.y * c, p.y * s); float w = aV.w + f * 0.7; p = vec3(p.x * cos(w) - p.z * sin(w), p.y, p.x * sin(w) + p.z * cos(w));
+        p += vec3(aP.x + sin(f * 1.9 + aV.y) * 0.35, max(y, 0.02), aP.z + cos(f * 1.6 + aV.w) * 0.35);
+        vC = aC; vS = 0.75 + 0.25 * abs(s); gl_Position = on * (projectionMatrix * modelViewMatrix * vec4(p, 1.0));
+      }`,
+    fragmentShader: `uniform float uA; varying vec3 vC; varying float vS;
+      void main() { gl_FragColor = vec4(vC * vS, uA);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` }));
+  m.frustumCulled = false; m.visible = false; m.raycast = () => {}; m.renderOrder = 4;
+  ARENA.ny = { m, t: -1, a: 1, sum: null }; return m;
+}
+function arenaNyTick(dt) {
+  const N = ARENA.ny; if (!N) return;
+  const sum = VM.on && VM.sc ? VM.sc[0] + VM.sc[1] : null;
+  if (sum !== null && N.sum !== null && sum === N.sum + 1) { N.t = 0; N.a = 1; }   // 剛好多一分才灑；中途加入、重新開局不灑
+  N.sum = sum; if (N.t < 0) return;
+  N.t += dt; if (VM.phase === 'rally' || !VM.on) N.a -= dt * 4;
+  const a = Math.min(N.a, (ARENA_NY_FALL - N.t) / 0.8);
+  if (a <= 0) { N.t = -1; N.m.visible = false; return; }
+  N.m.visible = true; N.m.material.uniforms.uT.value = N.t; N.m.material.uniforms.uA.value = Math.min(1, a);
+}
 // ---------------------------------------------------------------- 大型體育館（2026-12-14 使用者：「把現在的室內球館改成那種大型體育館裏面，四周是暗的球場是亮的，四周有 1、2F 觀眾席」「牆壁也拿掉像沙灘一樣」）
 // 跟沙灘同一套做法（03-z-map-scene.js）：球館資料照舊，只藏起來換景；球沒有牆、沒有天花板（BALL_OPEN.on），落地照室內彈（BALL_OPEN.sand＝false）。
 // 省效能：看台、觀眾、屋頂都不吃場上的燈——亮度直接算進顏色（離球場越遠越暗），整個場景不到 20 次繪製；觀眾是一排一排的貼圖，不是一個一個的人。
@@ -4440,6 +4562,7 @@ function arenaCrowdTex(seat = () => ['#1B3A78', '#2450A0', '#16305F']) {   // se
 }
 // 場邊 LED 擋板、二樓前緣的燈帶
 function arenaLedTex(h, big) {
+  if (ARENA_NY_ON) return arenaNyLed(h, big);   // 過年換裝（03-z-map-arena-ny.js）
   return canvasTex(2048, h, (c, W, H) => {
     c.fillStyle = ARENA_C.navy; c.fillRect(0, 0, W, H);
     const F = (px) => `italic 900 ${px}px "Anton", "Arial Black", "Noto Sans TC", "Microsoft JhengHei", sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'center';
@@ -4570,7 +4693,7 @@ function arenaRoof() {
   for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), bm), a = (i * Math.PI) / 2; m.position.set(Math.sin(a) * 2.6, 0, Math.cos(a) * 2.6); m.rotation.y = a; m.raycast = () => {}; B.add(m); }
   for (const [w, h, y] of [[5.4, 0.3, 1.4], [5.4, 0.3, -1.4], [5.1, 2.6, 0]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), dk); m.position.y = y; m.raycast = () => {}; B.add(m); }
   for (const [x, z] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 4.5, 5), dk); m.position.set(x, 3.6, z); m.raycast = () => {}; B.add(m); }
-  g.add(B); ARENA.key = ''; return g;
+  g.add(B); if (ARENA_NY_ON) g.add(arenaNyRoof()); ARENA.key = ''; return g;
 }
 // 球員通道：出入口那一邊，一樓看台中間的黑色門洞
 function arenaTunnel() {
@@ -4581,7 +4704,7 @@ function arenaTunnel() {
 }
 function arenaBuild() {
   const g = new THREE.Group(); g.userData.mapScene = true; ARENA.roof = arenaRoof();
-  g.add(arenaFloor(), arenaStands(), ARENA.roof, arenaTunnel()); if (ARENA.lampMirror) { g.add(ARENA.lampMirror); ARENA.lampMirror = null; } return g;
+  g.add(arenaFloor(), arenaStands(), ARENA.roof, arenaTunnel()); if (ARENA.lampMirror) { g.add(ARENA.lampMirror); ARENA.lampMirror = null; } if (ARENA_NY_ON) g.add(arenaNyPaper()); return g;
 }
 function arenaBoardDraw(d) {
   const { cv, tex } = ARENA.board, c = cv.getContext('2d'), F = (w, px) => `${w} ${px}px "Arial Black", "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
@@ -4597,6 +4720,7 @@ function arenaBoardDraw(d) {
 function arenaTick(dt) {
   ARENA.t += dt; if (ARENA.ribbon) ARENA.ribbon.offset.x = (ARENA.t * 0.012) % 1;
   if (ARENA.roof) ARENA.roof.visible = camera.position.y < 11;
+  if (ARENA_NY_ON) arenaNyTick(dt);
   if (ARENA.board) {
     const d = VM.on ? { names: [vmTeamLabel(0), vmTeamLabel(1)], sc: [...(VM.sc || [0, 0])], sets: typeof vmMulti === 'function' && vmMulti() ? [...(VM.sets || [0, 0])] : null } : null, k = JSON.stringify(d);
     if (k !== ARENA.key) { ARENA.key = k; arenaBoardDraw(d); }
@@ -4750,6 +4874,7 @@ setRealBarefoot(mapWanted() === 'beach'); setRealWinter(mapWanted() === 'snow');
 // 自訂房間的一般模式：房主選場地（12-12 使用者「自訂模式的一般模式也要可以選圖」）。房間設定 rules.map（'' 室內／'beach'），娛樂模式一律室內；
 //   積分賽照舊用房號抽（mapWanted）、網址 ?map= 指定的照網址。只在沒有比賽進行時換（比賽中進來的觀眾等這場打完才換）
 function mapRoomRule(rules) {
+  if (rules && !netRanked()) { window.__mlRoom = { map: rules.map, fun: rules.fun }; window.__ml?.setRoom?.(window.__mlRoom); }   // 12-24 載入畫面還在的話，換成房主選的場地、玩法
   if (!rules || netRanked() || new URLSearchParams(location.search).has('map')) return;
   const want = (rules.fun || 'none') === 'none' && MAP_KINDS.has(rules.map) ? rules.map : mapIndoor();
   if (want !== (MAPX.kind ?? '') && !VM.on) mapSwitch(want);
@@ -7672,18 +7797,18 @@ async function generateFromSite(id, opts = {}) {
     generateFromSite(id, { fresh: true });
   });
   const memo = document.createElement('span'); memo.className = 'memo';
-  if (site.links && site.links.length) { const a0 = document.createElement('a'); a0.href = site.links[0][1]; a0.target = '_blank'; a0.rel = 'noopener'; a0.textContent = '物件連結 ↗'; a0.style.fontSize = '12px'; row.append(a0); }
-  const olb = document.createElement('button'); olb.type = 'button'; olb.textContent = state.building.poly ? '🛰 調整建物外框' : '🛰 描真實建物外框'; olb.addEventListener('click', () => window.openOutline && window.openOutline());
+  if (site.links && site.links.length) { const a0 = document.createElement('a'); a0.href = site.links[0][1]; a0.target = '_blank'; a0.rel = 'noopener'; a0.textContent = '物件連結'; a0.style.fontSize = '12px'; row.append(a0); }
+  const olb = document.createElement('button'); olb.type = 'button'; olb.textContent = state.building.poly ? '調整建物外框' : '描真實建物外框'; olb.addEventListener('click', () => window.openOutline && window.openOutline());
   row.prepend(back); row.append(olb, regen); info.append(b, sp, sp2, memo, row); renderPlan();
-  const showMemo = (t) => { memo.textContent = t ? `💾 這個場館有自己的記憶：改過的配置會自動存起來，下次進來接著用（上次存：${new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}）` : '💾 這個場館有自己的記憶：改過的配置會自動存起來，下次進來接著用'; };
+  const showMemo = (t) => { memo.textContent = t ? `這個場館有自己的記憶：改過的配置會自動存起來，下次進來接著用（上次存：${new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}）` : '這個場館有自己的記憶：改過的配置會自動存起來，下次進來接著用'; };
   window.__hallMemo = showMemo;
   if (!opts.fresh) {
-    showMemo(null); shareStatus('☁️ 讀取共用配置中…', 'busy');
+    showMemo(null); shareStatus('讀取共用配置中…', 'busy');
     const rec = await pullShared(id);
     if (rec && rec.data && (!mem || !mem.savedAt || rec.savedAt >= mem.savedAt)) {
       window.__generating = false; applyShared(id, rec); toast(`已載入「${site.name}」大家共用的配置`); renderCostCard(); return;
     }
-    if (share.mode === 'off') shareStatus('💾 這個場館的配置存在這台裝置（共用功能還沒開啟）', '');
+    if (share.mode === 'off') shareStatus('這個場館的配置存在這台裝置（共用功能還沒開啟）', '');
     if (mem && share.mode === 'on') { share.known = mem.savedAt; }
   }
   if (mem) {
@@ -7788,7 +7913,7 @@ function applyShared(id, rec, quiet) {
   window.__applyingShared = true; fullRefresh(); window.__applyingShared = false;
   if (!quiet) frameView('bird');
   pv.fitted = false; renderPlan();
-  shareStatus(`☁️ 共用中：大家看到的是同一份（最新：${hm(rec.savedAt)}）`, 'ok');
+  shareStatus(`共用中：大家看到的是同一份（最新：${hm(rec.savedAt)}）`, 'ok');
 }
 function queueShared() {}
 async function pushShared() {}
@@ -8760,7 +8885,7 @@ function renderLayers() {
       <i class="ly-sw" style="${sw(c)}"></i>
       <span class="ly-n">${esc(labelOf(c))}<small>${SPORT[k]}${c.mode === 'lines' ? '・只畫線' : ''}${ex ? `＋${esc(ex)}線` : ''}${c.use ? `・架${c.use === 'none' ? '：收起來' : SPORT[c.use] + '網'}` : ''}</small></span>
       <button type="button" data-lyact="up" title="往上一層"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" data-lyact="down" title="往下一層"${i === list.length - 1 ? ' disabled' : ''}>▼</button>
-      <button type="button" data-lyact="lock" aria-pressed="${!!c.locked}" title="${c.locked ? '解除鎖定' : '鎖定（不會被拖到）'}">${c.locked ? '🔒' : '🔓'}</button></div>`;
+      <button type="button" data-lyact="lock" aria-pressed="${!!c.locked}" title="${c.locked ? '解除鎖定' : '鎖定（不會被拖到）'}">${uiIcon(c.locked ? 'lock' : 'unlock')}</button></div>`;
   }).join('');
 }
 $('layers').addEventListener('click', (e) => {
@@ -9095,7 +9220,7 @@ function renderZoneSel() {
       <label class="field" for="is-name"><span>名稱</span><input id="is-name" type="text" maxlength="20" value="${esc(it.label || '')}" placeholder="${esc(def.label)}"></label>
       ${def.court ? `<div class="seg" role="group" aria-label="畫法"><button type="button" data-mode="solid" aria-pressed="${it.mode !== 'lines'}">整片上色</button><button type="button" data-mode="lines" aria-pressed="${it.mode === 'lines'}">只畫線</button></div>${it.mode !== 'lines' ? `<div id="is-comp">${compositeHtml(it, 'ix')}</div><div class="colors" id="is-colors">${courtColorHtml(it)}</div>` : ''}` : ''}
       <div class="grid2"><label class="field" for="is-x"><span>位置 X（m）</span><input id="is-x" type="number" step="0.05" value="${f2(it.x)}"${it.locked ? ' disabled' : ''}></label><label class="field" for="is-z"><span>位置 Y（m）</span><input id="is-z" type="number" step="0.05" value="${f2(it.z)}"${it.locked ? ' disabled' : ''}></label></div>
-      <div class="nudge" role="group" aria-label="微調位置"><span>微調</span><button type="button" data-nd="-1,0" aria-label="往左"${it.locked ? ' disabled' : ''}>◀</button><button type="button" data-nd="0,-1" aria-label="往上"${it.locked ? ' disabled' : ''}>▲</button><button type="button" data-nd="0,1" aria-label="往下"${it.locked ? ' disabled' : ''}>▼</button><button type="button" data-nd="1,0" aria-label="往右"${it.locked ? ' disabled' : ''}>▶</button><select id="is-nstep" aria-label="每次移動多少"><option value="0.01">1 cm</option><option value="0.05" selected>5 cm</option><option value="0.1">10 cm</option><option value="0.5">50 cm</option></select></div>
+      <div class="nudge" role="group" aria-label="微調位置"><span>微調</span><button type="button" data-nd="-1,0" aria-label="往左"${it.locked ? ' disabled' : ''}>${uiIcon('left')}</button><button type="button" data-nd="0,-1" aria-label="往上"${it.locked ? ' disabled' : ''}>▲</button><button type="button" data-nd="0,1" aria-label="往下"${it.locked ? ' disabled' : ''}>▼</button><button type="button" data-nd="1,0" aria-label="往右"${it.locked ? ' disabled' : ''}>${uiIcon('right')}</button><select id="is-nstep" aria-label="每次移動多少"><option value="0.01">1 cm</option><option value="0.05" selected>5 cm</option><option value="0.1">10 cm</option><option value="0.5">50 cm</option></select></div>
       <label class="field" for="is-rotdeg"><span>角度（°）・拖平面圖上的圓點也能轉</span><input id="is-rotdeg" type="number" step="0.1" value="${f2(it.rot)}"${it.locked ? ' disabled' : ''}></label>
       <div class="btn-row"><button type="button" id="is-lock" class="${it.locked ? 'primary' : ''}">${it.locked ? '解除鎖定' : '鎖定'}</button><button type="button" id="is-rot"${it.locked ? ' disabled' : ''}>旋轉 90°</button><button type="button" id="is-alignw"${it.locked ? ' disabled' : ''}>對齊外牆</button><button type="button" id="is-dup">複製</button><button type="button" class="danger" id="is-del"${it.locked ? ' disabled' : ''}>刪除</button></div>
       ${it.locked ? '<p class="lock-note">已鎖定：不能拖曳、旋轉或刪除。按「解除鎖定」後才能在平面圖上拖。</p>' : ''}</div>`;
@@ -9364,7 +9489,7 @@ function applyPersonalSettings() {
   applyNameTags();
   const p = VBSettings.values;
   if (quality !== p.quality) { quality = p.quality; perf.n = 0; perf.sum = 0; applyQuality(false); }
-  VB.assistM = PHONE_VIEW ? vbAssistM(p.assist) : vbAssistM(p.assistPc || 0); VB.assist = !PHONE_VIEW || VB.assistM > 0; SFX.on = !p.mute;   /* 12-23 使用者「加，預設關」：電腦版設定裡可以自己打開（assistPc，跟手機同一套 vbRcvRun），蓋過 12-22 的「完全拿掉」；沒開時照 12-22：電腦版按住 V 不自動跑；碰球範圍放寬、助跑修正、舉球帶位這些電腦版照舊開著（跟拿掉前一樣，以前設過「關」的也回到開） */   /* 12-22 接球輔助改成距離（關／3／5／7／10 m，預設 5）；舊存檔 true＝5、false＝關。VB.assist 照舊當「輔助開著」（碰球範圍放寬那些） */
+  VB.assistM = PHONE_VIEW || p.assistPc ? 5 : 0; SFX.on = !p.mute;   /* 12-24 使用者「接球輔助就統一一個不要讓玩家選」「都五公尺」「電腦預設關」：手機一律 5 公尺、電腦設定裡一個開關（assistPc，預設關）。VB.assist（碰球範圍放寬、助跑修正、舉球帶位）一律開著，不再跟著這個關 */
   if (SFX.bus) SFX.bus.out.gain.value = sfxOutGain();
   if (walk.on) { camera.fov = walkFov(); camera.updateProjectionMatrix(); }
   if (applyPersonalSettings.third !== p.third) { TP.manual = null; applyPersonalSettings.third = p.third; }
@@ -9555,7 +9680,7 @@ function ballArrowStep() {
     show = behind || Math.abs(x) > 0.98 || Math.abs(y) > 0.96;
   }
   if (!show) { if (ballArrowEl) ballArrowEl.hidden = true; return; }
-  if (!ballArrowEl) { ballArrowEl = document.createElement('div'); ballArrowEl.id = 'ball-arrow'; ballArrowEl.innerHTML = '<span>🏐</span><i></i>'; ballArrowEl.style.cssText = 'position:fixed;z-index:30;width:40px;height:40px;margin:-20px 0 0 -20px;pointer-events:none;display:grid;place-items:center;font-size:20px;filter:drop-shadow(0 1px 2px #000)'; ballArrowEl.lastChild.style.cssText = 'position:absolute;inset:0;'; document.body.appendChild(ballArrowEl); }
+  if (!ballArrowEl) { ballArrowEl = document.createElement('div'); ballArrowEl.id = 'ball-arrow'; ballArrowEl.innerHTML = `<span>${uiIcon('ball')}</span><i></i>`; ballArrowEl.style.cssText = 'position:fixed;z-index:30;width:40px;height:40px;margin:-20px 0 0 -20px;pointer-events:none;display:grid;place-items:center;font-size:20px;line-height:1;color:#FFF4DF;filter:drop-shadow(0 1px 2px #000)'; ballArrowEl.lastChild.style.cssText = 'position:absolute;inset:0;'; document.body.appendChild(ballArrowEl); }
   const R = renderer.domElement.getBoundingClientRect(), m = Math.max(Math.abs(x) / 0.88, Math.abs(y) / 0.8, 1e-6);
   const ex = x / m, ey = y / m, ang = Math.atan2(-y, x);
   ballArrowEl.hidden = false;
@@ -9706,7 +9831,7 @@ function updateWalk(dt) {
     rows.push({ id: meId, n: NET.on ? NET.name : (VBSettings.values.nickname || '球友'), c: NET.on ? netColor(NET.color) : '#FFB81C', me: true });
     if (NET.on) for (const [id, p2] of NET.peers) rows.push({ id, n: p2.n || '球友', c: netColor(p2.c) });
     $('rp-n').textContent = `${rows.length} / ${NET_MAX} 人`;
-    $('rp-list').innerHTML = rows.map((r) => `<li><button type="button" data-n="${esc(r.n)}"${r.me ? ' disabled' : ''}><i style="background:${r.c}"></i><span>${esc(r.n)}</span>${r.me ? '<em>你</em>' : ''}${(r.me ? isRoomHost() : r.id === host) ? '<em>房主</em>' : ''}${r.me ? '' : '<b>›</b>'}</button></li>`).join('');
+    $('rp-list').innerHTML = rows.map((r) => `<li><button type="button" data-n="${esc(r.n)}"${r.me || GUEST ? ' disabled' : ''}><i style="background:${r.c}"></i><span>${esc(r.n)}</span>${r.me ? '<em>你</em>' : ''}${(r.me ? isRoomHost() : r.id === host) ? '<em>房主</em>' : ''}${r.me || GUEST ? '' : '<b>›</b>'}</button></li>`).join('');
   };
   const rpClose = () => { clearInterval(rpTimer); if (dlg.open) dlg.close(); };
   $('w-list').addEventListener('click', () => { walk.keys.clear(); unlockMouse(); rpRender(); if (!dlg.open) dlg.showModal(); clearInterval(rpTimer); rpTimer = setInterval(rpRender, 2000); });
@@ -11114,7 +11239,7 @@ const BALL_HOOKS = {
     p.y = BALL_R; b.waitFloor = { t: performance.now(), v: b.v.clone() }; b.v.set(0, 0, 0); b.err = null; b.acc = null; b.float = null; return true;
   },
   floorLand(b, p) {
-    if (b.spike) { const [lx, lz] = toLocalOf(b.spike.c, p.x, p.z), inside = Math.sign(lx) === -b.spike.sg && Math.abs(lx) <= 9 && Math.abs(lz) <= 4.5; toast(b.serve ? (inside ? '發球進了！Ace 🏐' : '發球出界（或沒過網）') : (inside ? '漂亮！扣球得分 🏐' : '可惜，出界了')); b.spike = null; }
+    if (b.spike) { const [lx, lz] = toLocalOf(b.spike.c, p.x, p.z), inside = Math.sign(lx) === -b.spike.sg && Math.abs(lx) <= 9 && Math.abs(lz) <= 4.5; toast(b.serve ? (inside ? '發球進了！Ace' : '發球出界（或沒過網）') : (inside ? '漂亮！扣球得分' : '可惜，出界了')); b.spike = null; }
     if (b.v.y < -2.5 && performance.now() - SFX.floorT > 120) { SFX.floorT = performance.now(); netBallSound(b, 'floor', Math.min(1, -b.v.y / 9), p); }
     if (b.v.y < -2.5 && BALL_OPEN.sand) { b.fallV = -b.v.y; b.fallD = [b.v.x, b.v.z]; }   /* 沙灘：落地那一刻的速度，噴沙和沙堆用 */
     if (b.v.y < -2.5 && typeof vbFloorImpact === 'function') vbFloorImpact(b, p, -b.v.y);
@@ -11390,6 +11515,7 @@ function srvJudgeStalled(why) {
   if (now - (NET.stallSay || 0) > 4000) { NET.stallSay = now; netStatus('連線中斷：等伺服器回應中（積分賽不會改由你的電腦裁判）', 'warn'); vmSay('連線不穩：等伺服器回應中', 'warn', 3000); console.warn('[伺服器裁判]', why); }
 }
 function srvJudgeFailed(why) {
+  if (GUEST_SEAT) { guestJudgeFailed(why); return; }   // 12-24 訪客房：等一下，真的回不來就改跟電腦打（13-z-guest-room.js）
   if (netRanked()) {   // 積分賽：伺服器真的出錯（開賽失敗、比賽途中出錯）就這場不算，回大廳；不在本機重開
     if (/超過 3 秒/.test(why)) { srvJudgeStalled(why); return; }
     NET.srvFailed = true;
@@ -11437,7 +11563,7 @@ if (globalThis.errReport) globalThis.errReport.ctx = () => ({ room: NET.on ? 1 :
 // 某個人傳過來的訊息大概晚了幾秒到（量出來的一半來回時間＋一格畫面；還沒量到先當 0.1 秒）
 const netLat = (id) => clamp(((NET.lat.get(id) ?? 100) + 16) / 1000, 0.02, 0.35);
 const NET_MAX = 20;
-(LOBBY_MODE || TRIAL ? null : window.VBGameLobby)?.start(   /* 大廳模式：上層的大廳已經連著，不要再算一次人 */() => ({
+(LOBBY_MODE || GUEST ? null : window.VBGameLobby)?.start(   /* 大廳模式：上層的大廳已經連著，不要再算一次人 */() => ({
   name: VBSettings.values.nickname || '球友',
   practice: new URLSearchParams(location.search).has('practice'),
   active: NET.on, code: NET.room, isHost: !!ROOM?.isHost,
@@ -11512,12 +11638,13 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 const netQuiet = () => typeof document !== 'undefined' && (document.hidden || Date.now() - NET_VIS.shown < 15000);
 // Cloudflare 房間伺服器（rt-worker/）：WebSocket 直接連，伺服器只轉發；斷線自動重連（最多 8 次、約 20 秒），重連後重新報到、補上這段時間進出的人
 async function cfTransport(room, cid, base) {
-  const url = base + '/room/' + encodeURIComponent(room) + '?id=' + encodeURIComponent(cid) + '&b=1', members = new Map(), mainNet = cid === NET.me;
+  const guest = GUEST_SEAT;   // 12-24 訪客房：走自己的網址、用座位的票，沒有登入通行證
+  const url = base + (guest ? '/guest-room/' : '/room/') + encodeURIComponent(room) + '?id=' + encodeURIComponent(cid) + '&b=1', members = new Map(), mainNet = cid === NET.me;
   let ws = null, onMsg = null, onPres = null, mine = null, closed = false, tries = 0, ping = 0, lastMessage = Date.now();
   // 12-15 錯誤紀錄「比賽連線斷了 1008（rate limit）」：伺服器一秒收到超過 160 則就斷線（超過 80 則的本來就丟掉不轉）→ 一秒超過 70 則的先不送，不會被斷線；記一次是哪幾種送太快
   const burst = { t: 0, n: 0, drop: {}, noted: false };
   const open = async () => {
-    const token = typeof DEV_LOCAL !== 'undefined' && DEV_LOCAL ? 'dev.local.token' : await gameAccount.accessToken();   /* 本機開發（localhost＋&dev）用測試通行證，只有開了 ALLOW_DEV_TOKEN 的本機伺服器收 */
+    const token = guest ? guest.key : typeof DEV_LOCAL !== 'undefined' && DEV_LOCAL ? 'dev.local.token' : await gameAccount.accessToken();   /* 本機開發（localhost＋&dev）用測試通行證，只有開了 ALLOW_DEV_TOKEN 的本機伺服器收 */
     return new Promise((ok, bad) => {
     const w = new WebSocket(url, ['volleycourt', token]); let done = false;
     const to = setTimeout(() => { if (!done) { done = true; try { w.close(); } catch (e) { /* ignore */ } bad(new Error('timeout')); } }, 6000);
@@ -11536,6 +11663,7 @@ async function cfTransport(room, cid, base) {
     };
     w.onclose = (e) => {
       if (mainNet && CUP_WATCH && (e.code === 4003 || e.code === 4004 || e.code === 4029)) { closed = true; clearInterval(ping); cwGone(e.code); }   // 12-18 盃賽觀眾：比賽結束、觀眾席滿了 → 不重連，告訴他、回大廳
+      if (guest && (e.code === 4003 || e.code === 4004)) { closed = true; clearInterval(ping); }   // 12-24 訪客房收掉了：不用重連（還在打的話 guestJudgeFailed 會改跟電腦打）
       if (e.code === 4001 && w === ws) {
         closed = true; clearInterval(ping);
         if (mainNet) { NET.srvFailed = true; if (VM.on) vmStop(true); netStatus('已在其他分頁連線，這個分頁已停止重連；請使用最新開啟的遊戲分頁', 'warn'); }
@@ -12686,8 +12814,8 @@ function avPoseOf(code, t = 0.5, ready = false) {
 function setTagText(el, text) {   /* 2026-12-06 使用者：名條固定長度；放不下的（以前取的 9～12 字暱稱）把字壓窄塞進去，不截字 */
   el.replaceChildren(); const s = document.createElement('span'); s.textContent = text; el.append(s);
   const c = setTagText.c || (setTagText.c = document.createElement('canvas').getContext('2d')); c.font = "12px 'Noto Sans TC', 'Microsoft JhengHei', sans-serif";
-  const w = c.measureText(text).width * 1.04, room = 132;   /* 名條寬 148 扣左右留白 */
-  if (w > room) { s.style.cssText = `display:inline-block;width:${w}px;transform:scaleX(${room / w});transform-origin:left center`; el.style.textOverflow = 'clip'; } else el.style.textOverflow = '';
+  const w = c.measureText(text).width * 1.04 / 12, room = 9.8;   /* 都用「幾個字寬」算：名條 10.8 個字、扣左右留白各半個（style.css .mp-tag） */
+  if (w > room) { s.style.cssText = `display:inline-block;width:${w}em;transform:scaleX(${room / w});transform-origin:left center`; el.style.textOverflow = 'clip'; } else el.style.textOverflow = '';
 }
 function peerTag(p2) { const tag = VM.on && VM.six && VM.role && VM.role[p2.id] ? `${V6_TAG[VM.role[p2.id]]}・${p2.n}` : p2.n; return tag + (ROOM?.snapshot.flow.ready.includes(p2.id) && ROOM.snapshot.flow.phase !== 'playing' ? uiT(' · 準備') : ''); }
 function peerTagsAll() { for (const p2 of NET.peers.values()) if (p2.tag) setTagText(p2.tag.element, peerTag(p2)); }
@@ -12717,7 +12845,7 @@ function netDropPeer(id) {
   NET.peers.delete(id); if (ROOM) ROOM.leave(id); toast(`${p2.n} 離開了`);
 }
 // 姿勢代碼：0 一般、1 拿球、2 舉球、3 墊球、4 攻擊／發球
-// ---- T：互動——按住 T 叫出選單（游標往左＝擊掌、往右＝嘲諷），放開 T 或點一下確定
+// ---- T：互動——按住 T 叫出選單（左、右、上、下四格，8 格分兩頁），放開 T 或點一下確定
 //   擊掌：先舉手邀請（最多 2.5 秒）；身邊 3.5 m 內的隊友這段時間也按 T 選擊掌；死球時自己半場的 AI 隊友會跑過來
 //     → 大家往中間靠，手掌對手掌拍（兩個人面對面；三個人以上圍一圈，左右手各拍旁邊的人）；旁邊沒人回就放下手
 //   嘲諷：對對面挺胸比「來啊」，名條上冒表情（大家都看得到）
@@ -13008,29 +13136,54 @@ function emoKeyPeer(peer, now) {
 const emoTeam = (id) => (VM.on ? vmTeamOf(id) : 'all');
 const emoName = (id) => (VM.names && VM.names[id]) || (NET.peers.get(id) || {}).n || '隊友';
 const emoD = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+// 12-24 使用者：輪盤 8 格＝兩頁，叫出來後按 T 換頁（按住 T 滾滑鼠滾輪也行）。放開 T 時有指到就做、沒指到就留 4 秒等換頁；只有一頁時跟以前一樣放開就關
 function emoMenuOpen() {
-  if (EMO.menu || walk.dive || walk.down > 0 || walk.sit || walk.paused || window.__rkOn) return;
-  // WEB-010：T 輪盤四格（左、右、上、下），放的是玩家在「球衣與裝備 → 動作與表情」選的
-  const w = myWheel(), menu = $('emo-menu'); menu.querySelectorAll('button').forEach((b) => b.remove());
-  w.forEach((k, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.emo = k; b.dataset.slot = i; b.textContent = `${wheelInfo(k).icon} ${wheelInfo(k).name}`; menu.append(b); });
-  EMO.menu = { dx: 0, dy: 0, pick: null, w }; menu.hidden = false; emoMenuDraw();
+  if (EMO.menu) { if (!emoMenuPage()) emoMenuClose(false); return; }
+  if (walk.dive || walk.down > 0 || walk.sit || walk.paused || window.__rkOn) return;
+  if (EMO.fan && EMO.fan()) return;   // 手機：扇形（17-touch.js）
+  // WEB-010：T 輪盤一頁四格（左、右、上、下），放的是玩家在「球衣與裝備 → 炫技」選的
+  const all = myWheel(); EMO.menu = { all, pages: wheelPages(all), page: all.slice(0, 4).some(Boolean) ? 0 : 1 }; $('emo-menu').hidden = false; emoMenuFill();
 }
+function emoMenuFill() {
+  const m = EMO.menu, menu = $('emo-menu'); clearTimeout(EMO.menuT); menu.querySelectorAll('button').forEach((b) => b.remove());
+  Object.assign(m, { dx: 0, dy: 0, pick: null, stay: false, w: m.all.slice(m.page * 4, m.page * 4 + 4) });
+  m.w.forEach((k, i) => { if (!k) return; const b = document.createElement('button'), c = document.createElement('span'), t = document.createElement('b'), w = wheelInfo(k); b.type = 'button'; b.dataset.emo = k; b.dataset.slot = i; b.setAttribute('aria-label', w.name);
+    c.className = w.spray ? 'ew-c spr' : 'ew-c'; if (w.spray) c.append(emoSprayPic(w.spray)); else c.innerHTML = emoIcon(k); t.textContent = w.name; c.append(t); b.append(c); menu.append(b); });
+  menu.dataset.empty = [0, 1, 2, 3].filter((i) => !m.w[i]).join(' '); menu.dataset.pages = m.pages;
+  if (m.pages > 1) { const b = document.createElement('button'); b.type = 'button'; b.className = 'emo-pg'; b.dataset.page = `${m.page + 1}/2`; b.setAttribute('aria-label', '換頁'); b.innerHTML = EMO_MOUSE + `<span>${m.page + 1}/2</span>`; menu.append(b); }
+  emoMenuOff(); emoMenuDraw();
+}
+// 滾輪圖示（中間換頁提示）；噴漆縮圖畫一次就留著
+const EMO_MOUSE = '<svg viewBox="0 0 24 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5 12 2l4 3.5"/><rect x="5" y="9" width="14" height="22" rx="7"/><path d="M12 14v5" stroke-width="3"/><path d="M8 34.5 12 38l4-3.5"/></svg>';
+const emoPics = new Map();
+function emoSprayPic(id) { let c = emoPics.get(id); if (!c) emoPics.set(id, c = drawSpray(id, 160)); return c; }
+function emoMenuOff() { if (EMO.menu) $('emo-menu').classList.toggle('off', emoKeyBlocked(vmMe())); }   /* 球拋出去後不能用：整圈變灰 */
+function emoMenuPage() { const m = EMO.menu; if (!m || m.pages < 2) return false; m.page = 1 - m.page; emoMenuFill(); return true; }
+function emoMenuUp() { const m = EMO.menu; if (!m) return; if (m.pick || m.pages < 2) { emoMenuClose(true); return; } m.stay = true; clearTimeout(EMO.menuT); EMO.menuT = setTimeout(() => emoMenuClose(false), 4000); }   /* 放開 T */
 function emoMenuMove(dx, dy = 0) {
-  const m = EMO.menu; if (!m) return; m.dx = clamp(m.dx + dx, -90, 90); m.dy = clamp(m.dy + dy, -70, 70);
+  const m = EMO.menu; if (!m) return; m.dx += dx; m.dy += dy; const far = Math.hypot(m.dx, m.dy) / 56; if (far > 1) { m.dx /= far; m.dy /= far; }   /* 停在圓裡：往反方向撥一下就換到對面那格 */
   const ax = Math.abs(m.dx), ay = Math.abs(m.dy), slot = Math.max(ax, ay) < 25 ? -1 : ax >= ay ? (m.dx < 0 ? 0 : 1) : (m.dy < 0 ? 2 : 3);
   m.pick = slot >= 0 ? m.w[slot] || null : null; emoMenuDraw();
 }
-function emoMenuDraw() { const m = EMO.menu; if (!m) return; $('emo-cur').style.transform = `translate(${m.dx}px, ${m.dy}px)`; for (const el of $('emo-menu').querySelectorAll('[data-emo]')) el.classList.toggle('on', el.dataset.emo === m.pick); }
-function emoMenuClose(ok) { const m = EMO.menu; if (!m) return; EMO.menu = null; $('emo-menu').hidden = true; if (ok && m.pick) emoDo(m.pick); }
+function emoMenuDraw() { const m = EMO.menu; if (!m) return; $('emo-menu').dataset.pick = m.pick ? m.w.indexOf(m.pick) : ''; for (const el of $('emo-menu').querySelectorAll('[data-emo]')) el.classList.toggle('on', el.dataset.emo === m.pick); }
+function emoMenuClose(ok) { const m = EMO.menu; if (!m) return; clearTimeout(EMO.menuT); EMO.menu = null; $('emo-menu').hidden = true; if (ok && m.pick) emoDo(m.pick); }
+{
+  let rolled = 0;
+  addEventListener('wheel', (e) => { if (!EMO.menu || EMO.menu.pages < 2 || !e.deltaY) return; e.preventDefault(); e.stopPropagation(); if (performance.now() - rolled < 180) return; rolled = performance.now(); const stay = EMO.menu.stay; emoMenuPage(); if (stay) emoMenuUp();   /* T 已經放開：換頁後照樣 4 秒自己收 */ }, { passive: false, capture: true });
+  addEventListener('keydown', (e) => { if (EMO.menu?.stay && [' ', 'b', 'v', 'f', 'sf', 'oh'].includes(VBSettings.key(e))) emoMenuClose(false); }, true);   // 輪盤留著時按了打球的鍵：先收起來
+  addEventListener('blur', () => emoMenuClose(false)); document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) emoMenuClose(false); });
+  // 沒鎖定滑鼠時直接點（手機在 17-touch.js 接）
+  $('emo-menu').addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); if (!b || !EMO.menu) return; e.preventDefault(); e.stopPropagation(); if (e.button === 2) emoMenuClose(false); else if (b.dataset.emo) { EMO.menu.pick = b.dataset.emo; emoMenuClose(true); } else emoMenuPage(); });
+}
 function emoDo(k) {
   if (!myWheel().includes(k)) return;
   if (sprayOfWheel(k)) { sprayDo(sprayOfWheel(k)); return; }   // 12-07 噴漆也在 T 輪盤
   if (Object.hasOwn(EMO_KEYS, k)) { emoKeyStart(k); return; }
   const me = vmMe(), now = performance.now();
   if (emoKeyBlocked(me)) { toast('發球後到死球前不能用'); return; }   /* 12-23 使用者：所有動作球拋出去就停 */
-  if (k === 'taunt') { walk.emote = { k: 'taunt', t0: now, until: now + 1600 }; toast('😜 嘲諷！', 1100); if (NET.on) NET.tx.publish('emo', { e: 'taunt', id: me }); return; }
+  if (k === 'taunt') { walk.emote = { k: 'taunt', t0: now, until: now + 1600 }; toast('嘲諷！', 1100); if (NET.on) NET.tx.publish('emo', { e: 'taunt', id: me }); return; }
   if (k === 'bonk') { bonkDo(); return; }   // 12-16 巴隊友頭（07-z-bonk.js）
-  if (k !== 'hi5' && EMOTES[k]) { walk.emote = { k: 'up', hi5: 0, t0: now, until: now + 1100 }; toast(`${EMOTES[k].icon} ${EMOTES[k].name}`, 1100); if (NET.on) NET.tx.publish('emo', { e: 'em', k, id: me }); return; }   // WEB-010 解鎖的表情：頭上冒圖示
+  if (k !== 'hi5' && EMOTES[k]) { walk.emote = { k: 'up', hi5: 0, t0: now, until: now + 1100 }; toast(EMOTES[k].name, 1100); if (NET.on) NET.tx.publish('emo', { e: 'em', k, id: me }); return; }   // WEB-010 解鎖的表情：頭上冒圖示
   if (walk.hold) { toast('手上有球，先發球或放下球才能擊掌', 1400); return; }
   // 旁邊（3.5 m 內）有同隊的人正舉手等擊掌 → 回他；沒有就自己舉手邀請
   const mp = emoPos(me); let sid = me;
@@ -13047,9 +13200,9 @@ function emoHi5Join(sid, id, team) {
   if (id !== sid && !VM.ai.has(id)) { const p = emoPos(id), q = emoPos(sid); if (!p || !q || emoD(p, q) > EMO.R + 0.6) return; }   // 離太遠的不算（電腦隊友會自己跑過來）
   if (id !== sid) { const own = EMO.hi5.get(id); if (own && own.stage === 'wait') { emoHi5Off(own, now); EMO.hi5.delete(id); } }   // 自己原本也在等人：改加入別人那一組
   H.members.add(id); H.last = now; const left = H.t0 + EMO.WIN - now;
-  if (id === vmMe()) { walk.emote = { k: 'up', t0: now, until: now + left }; toast(id === sid ? '🙌 舉手等旁邊的隊友按 T 回擊掌…' : '🙌 回擊掌！', 1400); return; }
+  if (id === vmMe()) { walk.emote = { k: 'up', t0: now, until: now + left }; toast(id === sid ? '舉手等旁邊的隊友按 T 回擊掌…' : '回擊掌！', 1400); return; }
   const a = VM.ai.get(id); if (a) { a.pose = 14; a.swingT = left / 1000 + 0.1; }
-  emoBubble(id, '🙌');
+  emoBubble(id, 'hi5');
   if (id === sid && !a && emoTeam(vmMe()) === team) { const mp = emoPos(vmMe()), q = emoPos(id); toast(mp && q && emoD(mp, q) <= EMO.R ? `${emoName(id)} 想擊掌：按住 T 往左回擊掌` : `${emoName(id)} 想擊掌：走到他旁邊按 T`, 1600); }
 }
 // AI 隊友（主機、伺服器決定）：死球到拋球前，9 m 內（自己半場）的都會跑過來一起擊掌（12-14 使用者「沒有多人擊掌」：以前要剛好站在 2.5 m 內才回，場上大家隔 3 m 以上，幾乎湊不到人）
@@ -13163,7 +13316,7 @@ function emoStep(dt) {
       const lead = H.by === vmMe(), near = () => [...H.members].every((id) => { if (!VM.ai.has(id)) return true; const p = emoPos(id); return p && c && emoD(p, c) < 1.8; });
       if (lead && H.members.size > 1 && now - H.last > 250 && (now - H.t0 > 600 || near()) && (now - H.t0 > 1500 || !emoHi5Humans(H))) { const m = [...H.members]; if (NET.on) NET.tx.publish('emo', { e: 'hi5go', s: sid, id: sid, m }); emoHi5Go(H, m); continue; }
       if (now < H.t0 + EMO.WIN + (lead ? 0 : 400)) continue;
-      if (H.members.size < 2) { if (mine) { walk.emote = null; toast('旁邊沒人回擊掌…😅', 1500); } emoHi5Off(H, now); continue; }
+      if (H.members.size < 2) { if (mine) { walk.emote = null; toast('旁邊沒人回擊掌', 1500); } emoHi5Off(H, now); continue; }
       { const m = [...H.members]; if (lead && NET.on) NET.tx.publish('emo', { e: 'hi5go', s: sid, id: sid, m }); emoHi5Go(H, m); }
     } else if (H.stage === 'gather' || H.stage === 'slap') {
       for (const [id, q] of H.to) emoMove(id, q, H.C, (H.tS - 220 - now) / 1000);
@@ -13172,7 +13325,7 @@ function emoStep(dt) {
         H.stage = 'slap'; for (const id of H.ring) emoSet(id, 'slap', 0.65);
         for (const p of H.pts || []) vbBurst(p, '#F2B705', H.ring.length > 2 ? 12 : 14, 2.4);
         sfx('block', 0.8, new THREE.Vector3(H.C.x, 1.75, H.C.z));
-        if (H.ring.includes(vmMe())) toast(`擊掌！🙌 ×${H.ring.length}`, 1500);
+        if (H.ring.includes(vmMe())) toast(`擊掌 ×${H.ring.length}`, 1500);
       }
       if (H.stage === 'slap' && now > H.tS + 680) emoHi5Off(H, now);
     } else if (now > H.end + 3000) EMO.hi5.delete(sid);
@@ -13209,7 +13362,7 @@ function chatBubbleStep() {
 }
 RoomChat.configure({
   online: () => NET.on,
-  enabled: () => !LOBBY_MODE,   // 大廳背景的球館不放聊天
+  enabled: () => !LOBBY_MODE && !GUEST,   // 大廳背景的球館不放聊天；12-24 訪客不能聊天
   available: () => walk.on && !walk.paused && !VBSettings.isOpen,
   inMatch: () => VM.on || !!(window.VBTutorial && ['running', 'success', 'complete'].includes(window.VBTutorial.view().phase)),   /* 12-10 使用者：比賽中完全不顯示（教學中也不顯示）；12-11 練習模式的選單、拋球練習（menu／setup／drill／lessons）不算教學，可以聊天 */
   matchChat: () => NET.on && VM.on,   /* 12-16 自訂房比賽中可以打字（只房間頻道、不冒泡泡）；積分賽只有隊伍頻道（下面 teamOnly） */
@@ -13228,10 +13381,10 @@ RoomChat.configure({
   release: () => { walk.keys.clear(); updateLockHint(); },
   bubble: chatBubble
 });
-function emoBubble(id, txt) {
+function emoBubble(id, k) {   /* k＝炫技代號；both＝兩個人同時碰到球 */
   const a = VM.ai.get(id), p2 = NET.peers.get(id), el = (a && a.tag && a.tag.element) || (p2 && p2.tag && p2.tag.element); if (!el) return;
   let b = el.querySelector('.emo-b'); if (!b) { b = document.createElement('span'); b.className = 'emo-b'; el.prepend(b); }
-  b.textContent = txt; clearTimeout(b._t); b._t = setTimeout(() => b.remove(), 2200);
+  b.innerHTML = k === 'both' ? uiIcon('both') : emoIcon(k); clearTimeout(b._t); b._t = setTimeout(() => b.remove(), 2200);
 }
 // 擊掌的連線訊息：網頁和台北伺服器（電腦隊友由它控制）都要跑
 function emoHi5Net(d, from) {
@@ -13248,8 +13401,8 @@ function emoHi5Net(d, from) {
 function emoOnNet(d, from) {
   if (d.e === 'bonk') { bonkNet(d, from); return; }   // 12-16 巴頭（07-z-bonk.js）
   if (d.e === 'em' && Object.hasOwn(EMO_KEYS, d.k)) { emoKeyReceive({ ...d, id: from || d.id }); return; }
-  if (d.e === 'taunt') { emoBubble(d.id, '😜'); if (VM.on && emoTeam(d.id) >= 0 && emoTeam(d.id) !== emoTeam(vmMe())) toast(`${emoName(d.id)} 在嘲諷你們 😜`, 1400); }
-  else if (d.e === 'em' && EMOTES[d.k]) emoBubble(d.id, EMOTES[d.k].icon);   // WEB-010
+  if (d.e === 'taunt') { emoBubble(d.id, 'taunt'); if (VM.on && emoTeam(d.id) >= 0 && emoTeam(d.id) !== emoTeam(vmMe())) toast(`${emoName(d.id)} 在嘲諷你們`, 1400); }
+  else if (d.e === 'em' && EMOTES[d.k]) emoBubble(d.id, d.k);   // WEB-010
 }
 function emoPose(k, t) {
   if (k === 'slap') return AVP.hi5Hit;
@@ -14185,7 +14338,7 @@ function footShDone() {
 //   水球：落地炸開，SPLASH_R 內的人畫面糊一大片水 WET_MS；香蕉：落地留 BANANA_MS，踩到滑倒；護盾：擋掉下一個打到自己的道具；平底鍋：PAN_MS 內攔網變寬
 //   每台電腦只判斷「自己」有沒有被打到（AI 由房主判斷），打到了再廣播給大家看特效；訊息 fun-item 伺服器只轉送，不用改伺服器
 const IT_KINDS = ['water', 'shield', 'banana', 'pan'], IT_AI_KINDS = ['water', 'shield', 'banana'];
-const IT_ICON = { water: '💧', shield: '🛡️', banana: '🍌', pan: '🍳' };
+const IT_ICON = {};   // 道具的圖畫在 07-z-fun-items2.js（IT_SVG）
 const IT_PAN_K = 1.7, IT_GRIP_R = 0.015;   // 平底鍋放大倍數（12-07 使用者：不夠大）
 const IT_MAX = 1, IT_TS = 0.7, IT_CLEAR = 0.7, BANANA_MS = 20000, PAN_MS = 8000, WET_MS = 6000, SLIP_MS = 2800, SHIELD_MS = 10000, SPLASH_R = 1.6;   /* 12-07 使用者：水球落地炸開，小範圍內的人都噴到 */   /* 12-07 使用者：隊友一直被泡泡包著 → 護盾只撐 10 秒 */
 const IT = { slip: new Map(), aiLast: new Map(), have: [], touch: 0, setKey: null, hold: null, shield: 0, pan: 0, wetT: 0, seq: 0, f: -1, t: 0, sig: '', el: null,
@@ -15560,7 +15713,7 @@ function itRollTick(now) {
   const r = IT2.roll, q = !r && IT2.q && !IT.have.length;
   if (r) {
     const H = s.clientHeight || 48;
-    if (s.dataset.r !== String(r.t0)) { s.dataset.r = String(r.t0); s.classList.remove('q', 'empty'); s.classList.add('roll'); s.innerHTML = '<div class="fi-reel">' + r.reel.map((k) => `<i style="height:${H}px">${IT_ICON[k] || '❔'}</i>`).join('') + '</div>'; }
+    if (s.dataset.r !== String(r.t0)) { s.dataset.r = String(r.t0); s.classList.remove('q', 'empty'); s.classList.add('roll'); s.innerHTML = '<div class="fi-reel">' + r.reel.map((k) => `<i style="height:${H}px">${IT_ICON[k] || '?'}</i>`).join('') + '</div>'; }
     const rl = s.firstElementChild; if (rl) rl.style.transform = `translateY(${(-r.pos * H).toFixed(1)}px)`;
   } else if (s.classList.contains('roll')) { s.classList.remove('roll'); delete s.dataset.r; IT.sig = ''; }
   else if (q) { if (!s.classList.contains('q')) { s.classList.add('q'); s.classList.remove('empty'); s.textContent = '?'; } }
@@ -17062,6 +17215,7 @@ function sprayOnNet(d, from) {
 }
 // 每格：15 秒後 1.5 秒淡掉
 function sprayStep() {
+  emoMenuOff();   // T 輪盤開著時：能不能用（放這裡，伺服器那份就不會帶到）
   if (!SPRAY.list.size) return;
   const now = performance.now();
   for (const s of [...SPRAY.list.values()]) {
@@ -17213,7 +17367,7 @@ const vcLocal = () => !!(NET.tx && !NET.tx.kind && new URLSearchParams(location.
 const vcLink = () => NET.on && !!NET.tx && (/^cf/.test(NET.tx.kind || '') || vcLocal());
 const vcTeams = () => (window.__gym && window.__vcTeams) || (VM.on ? VM.team : null);   // __vcTeams：除錯網址（&debug）測試用，兩個分頁不用真的開一場
 const vcMyTeam = () => { const T = vcTeams(); return !T ? -1 : T[0].includes(NET.me) ? 0 : T[1].includes(NET.me) ? 1 : -1; };
-function vcCan() { return !LOBBY_MODE && !CUP_WATCH && typeof RTCPeerConnection === 'function' && vcLink() && vcMyTeam() >= 0; }
+function vcCan() { return !LOBBY_MODE && !GUEST && !CUP_WATCH && typeof RTCPeerConnection === 'function' && vcLink() && vcMyTeam() >= 0; }
 function vcMates() {
   const t = vcMyTeam(); if (t < 0 || !VC.info) return [];
   return vcTeams()[t].filter((id) => id !== NET.me && NET.peers.has(id) && (!VC.info.mates || VC.info.mates.has(id)));
@@ -17549,7 +17703,7 @@ function coRender() {
   const el = $('co-badge'); if (!el) return;
   const names = [...CO.peers.values()].map((p2) => p2.n);
   el.hidden = !CO.on || !names.length;
-  el.innerHTML = `<b>👥 ${names.length + 1} 人一起編輯</b>：你、${names.map(esc).join('、')}`;
+  el.innerHTML = `<b>${names.length + 1} 人一起編輯</b>：你、${names.map(esc).join('、')}`;
 }
 async function coStart() {
   if (GAME_ONLY) return;
@@ -17583,9 +17737,9 @@ function recUI() {
   }
 }
 function recToggle(src) {
-  if (REC.on) { REC.on = false; recUI(); toast(`錄好了（${(REC.frames.length / 30).toFixed(1)} 秒）：按「▶ 球路回放」看球路`); return; }
+  if (REC.on) { REC.on = false; recUI(); toast(`錄好了（${(REC.frames.length / 30).toFixed(1)} 秒）：按「球路回放」看球路`); return; }
   const cam = camView.cam;
-  if (!cam && src === 'rk') { REC.on = true; REC.t0 = performance.now(); REC.last = 0; REC.frames = []; REC.events = []; REC.ids.clear(); REC.nid = 0; REC.cam = null; recUI(); toast('開始錄球路（最多 3 分鐘）：打完按「■ 停止」，再按「▶ 回放」'); return; }
+  if (!cam && src === 'rk') { REC.on = true; REC.t0 = performance.now(); REC.last = 0; REC.frames = []; REC.events = []; REC.ids.clear(); REC.nid = 0; REC.cam = null; recUI(); toast('開始錄球路（最多 3 分鐘）：打完按「■ 停止」，再按「回放」'); return; }
   if (!cam) { toast('先打開一支智慧球場攝影機'); return; }
   REC.on = true; REC.t0 = performance.now(); REC.last = 0; REC.frames = []; REC.events = []; REC.ids.clear(); REC.nid = 0;
   REC.cam = { p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov };
@@ -17760,7 +17914,7 @@ function closeReplay() {
   walk.paused = walkPauseWant(); $('rp').hidden = true; camera.fov = walkFov();   /* 12-17 不直接放開：設定可能還開著（05-walk.js walkPauseWant） */ camera.updateProjectionMatrix();
   if (ceilingGroup) ceilingGroup.visible = true; if (typeof applyOverhead === 'function') applyOverhead();
 }
-function rpSetPlay(on) { RP.playing = on; $('rp-play').textContent = on ? '⏸' : '▶'; }
+function rpSetPlay(on) { RP.playing = on; $('rp-play').innerHTML = uiIcon(on ? 'pause' : 'play'); $('rp-play').setAttribute('aria-label', on ? '暫停' : '播放'); }
 function rpView(v) { RP.view = v; RP.followJump = true; for (const b of document.querySelectorAll('[data-rpv]')) setPressed(b, b.dataset.rpv === v); }
 function rpFrameAt(t) { const F = RP.F || REC.frames; let lo = 0, hi = F.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (F[m].t <= t) lo = m; else hi = m - 1; } return [F[lo], F[Math.min(F.length - 1, lo + 1)]]; }
 // 重播的聲音（2026-11-18 使用者回報精華沒有聲音）：播到擊球那一刻放擊球聲、球落地放落地聲；往回拉進度條不補放
@@ -17846,8 +18000,10 @@ function updateReplay(dt) {
     const T = A.tracks.get(id) || [], hit = A.hits.filter((h0) => h0.t <= RP.t && h0.t > RP.t - 2 && T.some((p0) => Math.abs(p0.t - h0.t) < 0.05 && Math.hypot(p0.x - h0.x, p0.y - h0.y, p0.z - h0.z) < 0.6)).pop();
     const from = Math.max(RP.t - 2, hit ? hit.t : -1);
     let tr = RP.trails.get(id);
-    if (!tr) { const col = vbTrailColor(1); tr = { glow: vbTrailMesh(false, RP_TRAIL_CAP), core: vbTrailMesh(true, RP_TRAIL_CAP), halo: vbHaloSprite(col), T: { pts: [], col, fade: 1 } }; RP.g.add(tr.glow, tr.core, tr.halo); RP.trails.set(id, tr); }
+    if (tr && !!tr.glow.userData.ink !== inkOn()) { for (const mm of [tr.glow, tr.core, tr.halo]) { RP.g.remove(mm); if (mm !== tr.halo) mm.geometry.dispose(); mm.material.dispose(); } tr = null; }   /* 重播中換了設定 */
+    if (!tr) { const col = inkOn() ? inkCol(vbTrailColor(1)) : vbTrailColor(1); tr = { glow: inkOn() ? inkMesh(RP_TRAIL_CAP) : vbTrailMesh(false, RP_TRAIL_CAP), core: vbTrailMesh(true, RP_TRAIL_CAP), halo: vbHaloSprite(col), T: { pts: [], col, fade: 1 } }; RP.g.add(tr.glow, tr.core, tr.halo); RP.trails.set(id, tr); }
     // 光帶：沿著曲線每 6 cm 左右一點（一段最多切 16 份），點數超過上限就整體放寬間距
+    if (tr.glow.userData.ink && T.length && T[0].cd === undefined) { T[0].cd = 0; for (let i = 1; i < T.length; i++) T[i].cd = T[i - 1].cd + Math.hypot(T[i].x - T[i - 1].x, T[i].y - T[i - 1].y, T[i].z - T[i - 1].z); }   /* 沿路公尺：新樣式的圖案要黏在空中 */
     const out = [], i0 = Math.max(0, rpTrackIdx(T, from)), i1 = rpTrackIdx(T, RP.t);
     if (i1 >= 0) {
       let segs = 0; for (let i = i0; i < i1; i++) segs += clamp(Math.ceil(Math.hypot(T[i + 1].x - T[i].x, T[i + 1].y - T[i].y, T[i + 1].z - T[i].z) / 0.06), 1, 16);
@@ -17856,11 +18012,11 @@ function updateReplay(dt) {
         if (T[i].t < from || T[i].held || T[i + 1].held) continue;
         if (T[i + 1].cut) { out.length = 0; continue; }   /* 斷掉（瞬間換位置）：光帶從斷點之後重新開始 */
         const nn = Math.max(1, Math.round(clamp(Math.ceil(Math.hypot(T[i + 1].x - T[i].x, T[i + 1].y - T[i].y, T[i + 1].z - T[i].z) / 0.06), 1, 16) * sc));
-        for (let s2 = 0; s2 < nn; s2++) { const u = s2 / nn; out.push({ p: vbTrailAt(rpCurve(T, i, u, new THREE.Vector3())), t: (T[i].t + (T[i + 1].t - T[i].t) * u) * 1000 }); }
+        for (let s2 = 0; s2 < nn; s2++) { const u = s2 / nn; out.push({ p: vbTrailAt(rpCurve(T, i, u, new THREE.Vector3())), t: (T[i].t + (T[i + 1].t - T[i].t) * u) * 1000, s: T[i].cd + (T[i + 1].cd - T[i].cd) * u }); }
       }
-      if (out.length) out.push({ p: vbTrailAt(m.position), t: RP.t * 1000 });
+      if (out.length) { const p = vbTrailAt(m.position), l = out[out.length - 1]; out.push({ p, t: RP.t * 1000, s: l.s === undefined ? undefined : l.s + p.distanceTo(l.p) }); }
     }
-    tr.T.pts = out;
+    tr.T.pts = out; tr.T.style = tr.glow.userData.ink ? inkStyle(hit && hit.kind) || 1 : 0; if (tr.T.style) tr.halo.material.map = inkHaloTex(tr.T.style);
     // 光圈：重播也畫（以前重播沒有光圈，光帶前端是平平切掉的一截，看起來不是圓的）
     tr.halo.visible = out.length > 1; if (tr.halo.visible) { tr.halo.position.copy(out[out.length - 1].p); tr.halo.scale.setScalar(2 * TRAIL.haloR * ballFarK(tr.halo.position.distanceTo(camera.position))); tr.halo.material.opacity = clamp((tr.halo.position.distanceTo(camera.position) - 0.5) / 1.5, 0, 1) * 0.9; }
     vbTrailBuild(tr.T, tr.glow, TRAIL.haloR, 0.85, 0, RP.t * 1000, true);
@@ -18323,7 +18479,7 @@ function hlTagShow() {
   if (!HL.tag.dataset.tap) { HL.tag.dataset.tap = '1'; HL.tag.addEventListener('pointerdown', (e) => { if (!RP.hl || !RP.hl.rec || !e.target.closest('.hl-x')) return; e.preventDefault(); e.stopPropagation(); hlSkip(true); }); }
   HL.tag.classList.toggle('rec', !!H.rec);
   /* 12-23 使用者「我覺得不用這個bar整個拿掉」：比賽中播精華不放橫條（樣式表把沒有 rec 的藏起來）；只有做下載影片時留著，看第幾球、按 ✕ 取消 */
-  HL.tag.innerHTML = H.rec ? `<b>REPLAY</b>🎬 第 ${H.segs.indexOf(s) + 1}／${H.segs.length} 球<small>Esc 取消</small><i class="hl-x">✕</i>` : '';
+  HL.tag.innerHTML = H.rec ? `<b>REPLAY</b> 第 ${H.segs.indexOf(s) + 1}／${H.segs.length} 球<small>Esc 取消</small><i class="hl-x">✕</i>` : '';
   HL.tag.hidden = false;
 }
 // ---- 鏡頭（第三人稱、照球場方向擺）：擊球前在得分者身後斜上方；擊球前後（慢動作）切到網子側邊、跟他同高近看；擊球後拉回後方跟球到落地
@@ -18538,7 +18694,7 @@ function hlButton(show) {
     HL.btn.addEventListener('click', (e) => { const k = e.target.closest('[data-hl]')?.dataset.hl; if (k === 'x') hlButton(false); else if (k === 'dl') hlDownload(); });
     document.body.appendChild(HL.btn);
   }
-  HL.btn.querySelector('[data-hl="dl"]').textContent = `🎬 下載我的得分精華（${HL.mine.length} 球）`;
+  HL.btn.querySelector('[data-hl="dl"]').textContent = `下載我的得分精華（${HL.mine.length} 球）`;
   HL.btn.hidden = false;
 }
 // after：做完（或取消）之後要做的事（結算面板：把面板叫回來）；回傳 true＝開始做了
@@ -18554,7 +18710,7 @@ function hlPanelBtn(box, panel) {
   if (!box || !panel || !HL.mine.length || box.querySelector('[data-hldl]')) return;
   const b = document.createElement('button'); b.type = 'button'; b.dataset.hldl = '1';
   b.style.cssText = 'background:#FFB81C;color:#101723;border:2px solid #101723;font-weight:900;margin-right:auto';
-  b.textContent = `🎬 下載我的得分精華（${HL.mine.length} 球）`;
+  b.textContent = `下載我的得分精華（${HL.mine.length} 球）`;
   b.addEventListener('click', () => { if (hlDownload(() => { panel.hidden = false; })) panel.hidden = true; });
   box.prepend(b);
   hlButton(false);
@@ -18624,10 +18780,10 @@ function renderUseBar(c) {
   bar.dataset.id = c ? c.id : '';
   // 第一次站上羽球場／匹克球場：提示入口在哪
   if (rc && !walk.rkHint) walk.rkHint = new Set();
-  if (rc && !walk.rkHint.has(rc.k)) { walk.rkHint.add(rc.k); toast(`這裡可以打${SPORT[rc.k]}：按上方的「${rc.k === 'bd' ? '🏸' : '🥒'} 開打${SPORT[rc.k]}」，跟 AI 或朋友對打`, 3500); }
+  if (rc && !walk.rkHint.has(rc.k)) { walk.rkHint.add(rc.k); toast(`這裡可以打${SPORT[rc.k]}：按上方的「開打${SPORT[rc.k]}」，跟 AI 或朋友對打`, 3500); }
   bar.innerHTML = (comp ? `<span>${esc(labelOf(c))}要打</span>${[def.court, ...c.extra].map((k) => `<button type="button" data-use="${k}" aria-pressed="${use === k}"><i style="background:${k === def.court ? '#fff' : EXTRA_COL[k]}"></i>${SPORT[k]}</button>`).join('')}<button type="button" data-use="none" aria-pressed="${use === 'none'}">收起來</button>` : racket ? `<span>${esc(rkLabel(rc))}</span>` : '')
-    + (racket ? `<button type="button" class="rk-go" data-rkopen="1">${rc.k === 'bd' ? '🏸' : '🥒'} 開打${SPORT[rc.k]}</button>` : '')
-    + (vbc ? `<button type="button" data-npc="set" aria-pressed="${VB.npc?.mode === 'set'}" title="他站在網前，你把球拋給他（F）或接到網前（V），他舉給你攻擊">🙋 陪練舉球</button><button type="button" data-npc="pepper" aria-pressed="${VB.npc?.mode === 'pepper'}" title="兩個人對碰：你拋給他、他墊給你；你舉給他他就打你、你扣他他就接起來給你">🤝 陪練對碰</button>${VB.npc ? '<button type="button" data-npc="off">收工</button>' : ''}<button type="button" class="rk-go" data-vmopen="2" title="2 對 2 沙排：你＋隊友（真人或 AI）對兩個人">🏖️ 2 對 2</button><button type="button" class="rk-go" data-vmopen="6" title="6 對 6 室內：選位置、照輪轉表輪轉、正式規則">🏐 6 對 6</button>` : '');
+    + (racket ? `<button type="button" class="rk-go" data-rkopen="1">開打${SPORT[rc.k]}</button>` : '')
+    + (vbc ? `<button type="button" data-npc="set" aria-pressed="${VB.npc?.mode === 'set'}" title="他站在網前，你把球拋給他（F）或接到網前（V），他舉給你攻擊">陪練舉球</button><button type="button" data-npc="pepper" aria-pressed="${VB.npc?.mode === 'pepper'}" title="兩個人對碰：你拋給他、他墊給你；你舉給他他就打你、你扣他他就接起來給你">陪練對碰</button>${VB.npc ? '<button type="button" data-npc="off">收工</button>' : ''}<button type="button" class="rk-go" data-vmopen="2" title="2 對 2 沙排：你＋隊友（真人或 AI）對兩個人">2 對 2</button><button type="button" class="rk-go" data-vmopen="6" title="6 對 6 室內：選位置、照輪轉表輪轉、正式規則">6 對 6</button>` : '');
   bar.hidden = false;
 }
 function setCourtUse(c, k) {
@@ -18661,14 +18817,14 @@ addEventListener('keydown', (e) => {
   if (k === 'v' && !e.repeat && !e.metaKey) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbReceive(); return; }   // 接球：V（按住 Shift＝撲救）
   if (k === ' ') { e.preventDefault(); walk.keys.add(' '); if (!e.repeat) { if (walk.hold && vbAtServeLine()) vbTossStart('space'); else vbJump('attack', true); } return; }
   if (k === 'b' && !e.repeat) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbJump('block'); return; }
-  if (k === 't') { e.preventDefault(); if (!e.repeat) emoMenuOpen(); return; }   // 互動選單：按住 T，游標往左擊掌、往右嘲諷，放開確定
+  if (k === 't') { e.preventDefault(); if (!e.repeat) emoMenuOpen(); return; }   // 互動選單：按住 T 指一格、放開確定；開著再按 T＝換頁
   if (k === 'p' && !e.repeat) { e.preventDefault(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TP.manual = !tpActive(); toast(TP.manual ? '第三人稱：看得到自己和球（P 換回第一人稱）' : '第一人稱（P 換成第三人稱）', 1800); return; }
   if (k === 'f' && !e.repeat) { e.preventDefault(); passToFacing(); return; }
 
   if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) { e.preventDefault(); walk.keys.add(k); }
 }, true);
 addEventListener('blur', () => { walk.crouch = false; vbManualSetCancel(); });
-addEventListener('keyup', (e) => { const k = VBSettings.key(e); if (walk.setAim && !walk.setAim.shot && k === (walk.setAim.back ? 'oh' : 'sf')) vbManualSetRelease();   /* 放開 Q／E＝推球 */ if (k === 'crouch' || e.key === 'Control') walk.crouch = false; if (k === 't') emoMenuClose(true); if (k === 'v' && typeof vbReceiveEnd === 'function') vbReceiveEnd(); if (k === ' ') vbTossRelease('space'); if (k === ' ' && typeof vbJumpRelease === 'function') vbJumpRelease(); walk.keys.delete(k); });
+addEventListener('keyup', (e) => { const k = VBSettings.key(e); if (walk.setAim && !walk.setAim.shot && k === (walk.setAim.back ? 'oh' : 'sf')) vbManualSetRelease();   /* 放開 Q／E＝推球 */ if (k === 'crouch' || e.key === 'Control') walk.crouch = false; if (k === 't') emoMenuUp(); if (k === 'v' && typeof vbReceiveEnd === 'function') vbReceiveEnd(); if (k === ' ') vbTossRelease('space'); if (k === ' ' && typeof vbJumpRelease === 'function') vbJumpRelease(); walk.keys.delete(k); });
 addEventListener('blur', () => walk.keys.clear());
 addEventListener('blur', () => vbReceiveEnd());   // 視窗失焦：當作放開 V
 // 按鍵、滑鼠鍵卡住的保險（2026-11-18 使用者：Ctrl＋右鍵卡住後角色自己一直往右走）
@@ -18742,7 +18898,7 @@ const vbClickOK = () => !roomSpectator() && (VM.on || !!VB.npc || !!vbCourt());
 renderer.domElement.addEventListener('contextmenu', (e) => { if (walk.on) e.preventDefault(); });
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (RP.hl && e.button === 0) { e.preventDefault(); hlSkip(false); return; }   // 得分精華：點一下跳過
-  if (EMO.menu) { e.preventDefault(); emoMenuClose(true); return; }   // 互動選單：點一下確定
+  if (EMO.menu) { e.preventDefault(); emoMenuClose(e.button !== 2); return; }   // 互動選單：左鍵確定、右鍵取消
   if (SETM.m) { e.preventDefault(); setMenuClose(true); return; }   // 舉球轉盤：點一下＝選亮著的（沒亮＝預設）
   if (walk.on && !window.__rkOn && (e.button === 0 || e.button === 2) && locked() && vbClickOK() && !walk.paused && !walk.sit) { e.preventDefault(); vbPrimaryDown(e.button === 2); return; }
   if (!walk.on || e.button !== 0 || window.__rkOn) return;
@@ -18786,10 +18942,6 @@ function vbPointerRelease() { if (vbTossRelease('mouse')) return; const g = walk
 addEventListener('pointerup', (e) => { if (e.button === 0 || e.button === 2) vbPointerRelease(); });
 // 左右鍵一起按時瀏覽器只送一次放開（另一鍵的放開收不到）：滑鼠一動就照「現在真的按著哪些鍵」對一次；Ctrl 也一樣
 addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (walk.chargeArm || walk.charge || walk.tossChg?.src === 'mouse') && !(e.buttons & 3)) vbPointerRelease(); if (walk.crouch && walk.crouchCtrl && !e.ctrlKey) walk.crouch = false; });
-for (const el of document.querySelectorAll('#emo-menu [data-emo]')) {   // 沒鎖定滑鼠時：直接指、點選單
-  el.addEventListener('pointerenter', () => { if (EMO.menu) { EMO.menu.pick = el.dataset.emo; emoMenuDraw(); } });
-  el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (EMO.menu) { EMO.menu.pick = el.dataset.emo; emoMenuClose(true); } });
-}
 addEventListener('pointercancel', () => { vbManualSetCancel(); walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); });
 addEventListener('blur', () => { walk.charge = null; walk.chargeArm = null; walk.chargeArmGround = false; vbChgHud(); });
 renderer.domElement.addEventListener('pointercancel', (e) => { if (walk.look && walk.look.id === e.pointerId) walk.look = null; });
@@ -19485,7 +19637,7 @@ function rkOver(won) {
   if (!RK.on) return;
   RK.phase = 'over';
   const st = RK.st, a = st.sc[RK.my > 0 ? 0 : 1], b = st.sc[RK.my > 0 ? 1 : 0], m = $('rk-menu');
-  m.innerHTML = `<div class="rk-box"><h3>${won ? '🏆 你贏了！' : '這局輸了'}</h3><p class="rk-final">${a}：${b}</p><p>${won ? '' : '再來一場？'}對手：${esc(RK.P[-RK.my].name)}</p><div class="rk-btns">${RK.netOp ? '' : '<button type="button" class="primary" data-rkm="again">再一場</button>'}<button type="button" data-rkm="quit">離開對戰</button></div></div>`;
+  m.innerHTML = `<div class="rk-box"><h3>${won ? '你贏了！' : '這局輸了'}</h3><p class="rk-final">${a}：${b}</p><p>${won ? '' : '再來一場？'}對手：${esc(RK.P[-RK.my].name)}</p><div class="rk-btns">${RK.netOp ? '' : '<button type="button" class="primary" data-rkm="again">再一場</button>'}<button type="button" data-rkm="quit">離開對戰</button></div></div>`;
   m.hidden = false;
 }
 // ---- 每一格
@@ -19612,7 +19764,7 @@ function rkOpenMenu(it) {
   const c = (it && rkCourtNear(walk.x, walk.z, it)) || rkCourtNear(walk.x, walk.z); if (!c) { toast('站到羽球場或匹克球場上再開打'); return; }
   RK.menuC = c; const bd = c.k === 'bd', m = $('rk-menu');
   if (RK.opt.assist == null) RK.opt.assist = coarse();   // 手機上跑位比較難，預設開擊球輔助
-  m.innerHTML = `<div class="rk-box"><h3>${bd ? '🏸' : '🥒'} ${esc(rkLabel(c))}・單打</h3>
+  m.innerHTML = `<div class="rk-box"><h3>${esc(rkLabel(c))}・單打</h3>
     <p class="rk-sub">對手程度</p><div class="rk-seg">${[1, 2, 3].map((l) => `<button type="button" data-lv="${l}" aria-pressed="${RK.opt.lv === l}">${RK_LV[l].name}</button>`).join('')}</div>
     ${bd ? `<p class="rk-sub">打到幾分</p><div class="rk-seg">${[11, 21].map((n) => `<button type="button" data-to="${n}" aria-pressed="${RK.opt.to === n}">${n} 分</button>`).join('')}</div>` : '<p class="rk-sub">規則：11 分、換發球制（只有發球方得分）、雙彈跳、廚房內不能截擊</p>'}
     <label class="rk-chk"><input type="checkbox" id="rk-assist"${RK.opt.assist ? ' checked' : ''}> 擊球輔助（沒按方向時自動跑到站位圈、擊球範圍變大）</label>
@@ -19827,7 +19979,7 @@ function vbFxTrack(b, kind, x, z, y) {
 }
 function vbImpact(b, kind, q = 1) {
   vbFxTrack(b, kind, b.m.position.x, b.m.position.z, b.m.position.y);   /* 關燈模式：球被攔回扣球那邊＝攔網那一點下方的地板亮禁止通行（07-z-fun-mode.js） */
-  vbTrailStart(b, q);
+  vbTrailStart(b, q, kind);
   const own = typeof moveFxHit === 'function' && moveFxHit(kind, q, b.m.position, b.v, b), fk = own ? MFX.shk : 1;   /* 12-14 每個動作自己的特效（07-z-move-fx.js）；關掉時照舊噴小光點 */
   if (!own) vbBurst(b.m.position, q >= 0.88 ? '#F2B705' : '#FFFFFF', kind === 'spike' ? 22 : 13, kind === 'spike' ? 3.4 : 2);
   b.squash = 0.12; sfx(kind, q, b.m.position);
@@ -20019,16 +20171,21 @@ function vbTrailMesh(add, cap) {
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, alphaMap: vbTrailTex(), depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
   m.frustumCulled = false; m.renderOrder = add ? 13 : 12; m.visible = false; m.userData.noPick = true; m.userData.cap = n; scene.add(m); return m;
 }
-function vbTrailStart(b, q) {
+function vbTrailStart(b, q, kind) {
   if (!b || !b.m) return;
   b.trQ = q;   /* 12-17 跳字的評價照這個（跟光帶顏色同一個數） */
   const now = performance.now();
   for (const T of TRAIL.list) if (T.b === b) { vbTrailEnd(T, 3.5); T.halo.visible = false; T.noHalo = true; }   // 同一顆球再被碰到：舊的快速淡掉，光圈換新的
-  const col = vbTrailColor(q);
-  TRAIL.list.push({ b, col, pts: [{ p: vbTrailAt(b.m.position), t: now }], live: true, fade: 1, rate: 2, t0: now, glow: vbTrailMesh(), core: vbTrailMesh(true), halo: vbHaloSprite(col) });
-  TRAIL.list[TRAIL.list.length - 1].halo.userData.ballMesh = b.m;
-  { const T = TRAIL.list[TRAIL.list.length - 1]; vbXray(T.glow, 0.35); vbXray(T.core, 0.35); vbXray(T.halo, 1).material.map = vbHaloRingTex(); }   /* 光帶被擋住的那一段淡淡畫出來；光圈被擋住照樣整圈 */
+  const T = { b, q, kind, pts: [{ p: vbTrailAt(b.m.position), t: now, s: 0 }], live: true, fade: 1, rate: 2, t0: now };
+  TRAIL.list.push(T); vbTrailDress(T);
   while (TRAIL.list.length > 12) vbTrailDrop(TRAIL.list[0]);
+}
+// 做出這條光帶要畫的東西（設定切換樣式時舊的收掉、照同一條路重做）
+function vbTrailDress(T) {
+  if (T.glow) for (const o of [T.glow, T.core, T.halo]) { scene.remove(o); if (o !== T.halo) o.geometry.dispose(); o.material.dispose(); vbXrayDrop(o); }
+  const style = T.style = inkStyle(T.kind), col = T.col = style ? inkCol(vbTrailColor(T.q)) : vbTrailColor(T.q);   /* style：新樣式（11-z-trail-ink.js）；0＝這裡原本的光帶 */
+  T.glow = style ? inkMesh() : vbTrailMesh(); T.core = vbTrailMesh(true); T.halo = vbHaloSprite(col); T.halo.userData.ballMesh = T.b.m; if (style) T.halo.material.map = inkHaloTex(style);
+  vbXray(T.glow, 0.35); vbXray(T.core, 0.35); vbXray(T.halo, 1).material.map = vbHaloRingTex();   /* 光帶被擋住的那一段淡淡畫出來；光圈被擋住照樣整圈 */
 }
 function vbTrailEnd(T, rate) { if (T.live) { T.live = false; T.rate = rate; } }
 function vbTrailDrop(T) {
@@ -20050,7 +20207,7 @@ function vbTrailStep(dt) {
       else {
         const last = P[P.length - 1];
         const hp0 = vbTrailHead(b);
-        if (P.length < 2 || last.p.distanceTo(P[P.length - 2].p) >= TRAIL.step) P.push({ p: hp0, t: now }); else { last.p.copy(hp0); last.t = now; }
+        if (P.length < 2 || last.p.distanceTo(P[P.length - 2].p) >= TRAIL.step) P.push({ p: hp0, t: now, s: last.s + hp0.distanceTo(last.p) }); else { last.p.copy(hp0); last.t = now; if (P.length > 1) last.s = P[P.length - 2].s + hp0.distanceTo(P[P.length - 2].p); }
         if (P.length > TRAIL.max) P.shift();
         if ((p.y <= BALL_R + 0.03 && now - T.t0 > 150) || b.rest > 0.05 || now - T.t0 > 7000) vbTrailEnd(T, 2.2);   // 落地／停住／飛太久
       }
@@ -20063,6 +20220,7 @@ function vbTrailStep(dt) {
   }
 }
 function vbTrailBuild(T, m, W, A, white, now, replay) {   // replay＝重播自己畫的光帶（現場的光帶在重播時藏起來）
+  if (T.style) { if (m.userData.ink) inkBuild(T, m, now, replay); else m.visible = false; return; }
   const P = T.pts, n = Math.min(P.length, m.userData.cap || TRAIL.max), geo = m.geometry, cam = camera.position;
   m.visible = (replay || !RP.on) && n >= 2; if (!m.visible) return;
   const pa = geo.attributes.position.array, ca = geo.attributes.color.array, c = T.col;
@@ -20134,9 +20292,10 @@ function vbWarmFx() {
   if (WARM.done || (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE)) return; WARM.done = true;
   const wt0 = performance.now();   /* 12-15 開局卡頓紀錄：這次同步做了多久 */
   const far = new THREE.Vector3(0, -50, 0), show = [];
-  const glow = vbTrailMesh(), core = vbTrailMesh(true), halo = vbHaloSprite(new THREE.Color('#FFFFFF'));
-  for (const m of [glow, core]) { m.geometry.setDrawRange(0, 6); }
-  for (const m of [glow, core, halo]) { m.position.copy(far); m.visible = true; show.push(m); WARM.keep.push(m); }
+  const glow = vbTrailMesh(), core = vbTrailMesh(true), halo = vbHaloSprite(new THREE.Color('#FFFFFF')), ink = inkMesh(8);   /* 新舊兩種軌跡都準備：設定隨時可以切換 */
+  for (const st of [1, 4]) renderer.initTexture(inkHaloTex(st));
+  for (const m of [glow, core, ink]) { m.geometry.setDrawRange(0, 6); }
+  for (const m of [glow, core, ink, halo]) { m.position.copy(far); m.visible = true; show.push(m); WARM.keep.push(m); }
   vbRingsMake(); for (const m of [VB.ringLand, VB.ringSet, VB.ringPass]) { m.visible = true; show.push(m); }   // 地上的圈、發亮的球（以前另外同步編譯，而且編的是直接畫到螢幕的畫法，用不到）
   const ballW = [ballHot, ballMat, vbXrayBallMat()].map((mt) => { const b = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 12, 8), mt); b.position.copy(far); scene.add(b); show.push(b); WARM.keep.push(b); return b; });   // 12-15：一般的球也要（開賽前場上常常沒有球，第一顆球出來那格才編譯＋第一次畫）
   { const P = vbManualSetPathMake(); P.g.visible = true; show.push(P.g); }   // 按住 Q／E 時的舉球路線、落點圈（done 會再藏起來，之後照常由舉球開關）
@@ -20147,7 +20306,7 @@ function vbWarmFx() {
   try { if (!armL.cur) { const p0 = pose; pose = 'hold'; applyPose(0, true); pose = p0; } fpArmLook(); fpRealArms(); } catch (e) { console.warn('[預先準備] 手', e); }
   hands.visible = true;
   const aim = vbAimMake(), sand = mapWarmList(); aim.visible = true; show.push(aim); for (const m of sand) { m.position.copy(far); scene.add(m); show.push(m); WARM.keep.push(m); }
-  const done = () => { hands.visible = hv; for (const m of show) m.visible = false; vbWarmDraw([VB.ringLand, VB.ringSet, VB.ringPass, ...aim.children, halo, glow, core, ...sand, ...ballW]); };
+  const done = () => { hands.visible = hv; for (const m of show) m.visible = false; vbWarmDraw([VB.ringLand, VB.ringSet, VB.ringPass, ...aim.children, halo, glow, core, ink, ...sand, ...ballW]); };
   try {
     // 要照遊戲真正的畫法準備：場景是先畫到後製用的暫存畫面（composer），不是直接畫到螢幕，兩種的畫法不一樣
     const rt = renderer.getRenderTarget(); renderer.setRenderTarget(vbWarmRT());
@@ -21517,7 +21676,7 @@ function vbManualSetAssist(p, shot, recv = false) {
   return { yaw: S.yaw, speed: shot.speed, angle: S.angle, spot: S.s, dy: 0, dv: 0, low: false, lv: 0.15, hit: true, steep: true, bands: [band, ...fix.bands.filter((b) => b.name !== S.s.name)] };
 }
 function vbManualSetAim(p, shot, recv) {
-  const deg = Math.PI / 180, bands = []; let best = null, low = false;
+  const deg = Math.PI / 180, bands = []; let best = null, side = null, low = false;
   // 2026-12-05 使用者：手機新手教學舉球怎麼舉都失敗 → 手機一根手指要同時按住集氣、拖曳瞄準、抓放開時機，力道很難剛好；
   //   手機在練習（不是比賽）時：方向容許 ±15°（原本 8°）、力道自動補到需要的（±60%，原本 15%）
   //   12-15 使用者：「手機判斷範圍要大一點」「感覺沒有提升整體的寬鬆」→ 比賽裡也一樣放寬（以前只有練習）
@@ -21531,9 +21690,13 @@ function vbManualSetAim(p, shot, recv) {
     const dv = need.speed / shot.speed - 1;
     if (Math.abs(dy) <= Math.max(12, ly) * deg && need.speed >= 4.1 && need.speed <= 11.5) bands.push({ name: s.name, speed: need.speed });
     if (Math.abs(dy) > (ly + 12) * deg || Math.abs(dv) > lv + 0.2) continue;
-    const score = (Math.abs(dy) / (ly * deg) + Math.abs(dv) / lv) * (s.id ? 0.6 : 1);   // 兩個點差不多近：先給已經跳起來的人
-    if (!best || score < best.score) best = { s, dy, dv, score, ly: ly * deg, lv };
+    const score = Math.abs(dy) / (ly * deg) + Math.abs(dv) / lv, off = Math.abs(dy) / (8 * deg) + Math.abs(dv) / 0.15, o = { s, dy, dv, score, off, ly: ly * deg, lv };   // off＝不管容許多寬，實際差多少
+    if (!best || score < best.score) best = o;
+    if (/^[42] 號位$/.test(s.name) && Math.abs(dy) <= o.ly && Math.abs(dv) <= lv && (!side || off < side.off)) side = o;
   }
+  // 12-24 使用者「舉給長攻但是快攻剛好可以打就把球打掉」：中間手起跳的地方常常跟 4 號位同一個方向、需要的力道也差不多（出手 63 度時幾乎一樣），以前一律算給跳起來的人
+  //   → 兩邊的球也對得準時算給兩邊；瞄中間手明顯比較準才算快攻
+  if (VM.on && !recv && best && best.s.kind === 'quick' && side && best.off + 0.5 > side.off) best = side;
   if (!best) return { yaw: shot.yaw, speed: shot.speed, spot: null, hit: false, bands, low };
   return { yaw: shot.yaw + clamp(best.dy, -best.ly, best.ly), speed: shot.speed * (1 + clamp(best.dv, -best.lv, best.lv)), spot: best.s, dy: best.dy, dv: best.dv, low, lv: best.lv,
     hit: Math.abs(best.dy) <= best.ly + 1e-6 && Math.abs(best.dv) <= best.lv + 1e-6, bands };
@@ -21599,7 +21762,7 @@ function vbManualSetMove(vx, vz) {
   return [ux * sp, uz * sp];
 }
 /* 12-22 使用者「先做a,b 只給手機」A：輪到你舉球（或按住舉）就自動跑到球下：落點 7 m 內才起跑（說好 5 m；實測 2 對 2 隊友一傳離舉球的人 4.6～5.8 m，5 m 一半不跑 → 7 m）、一般跑速 2.6 m/s、0.15 秒加到跑速、最後 0.5 m 慢慢減速；
-   推搖桿超過 3 成＝這一球都聽玩家的（跟手機接球輔助同一套）。手機接球輔助設「關」也一起關（共用 VB.assist，使用者這次不分開） */
+   推搖桿超過 3 成＝這一球都聽玩家的（跟手機接球輔助同一套）。12-24 起手機接球輔助不能關，這個也一律開 */
 const SET_RUN_M = 7;
 function vbSetRun(L, vx, vz) {
   if (!L || (VB.srun && VB.srun.b !== L.b)) VB.srun = null;
@@ -21723,7 +21886,7 @@ function vbDoManualSet(b, shot) {
   if (sideSpray) { const sd = Math.sign(right) || 1, sp = 2.5 + gameRandom() * 2; velocity.set(-fz * sd * sp - fx * 1.2, 4.5 + gameRandom() * 1.5, fx * sd * sp - fz * 1.2); }   // 往偏的那一邊（帶一點往後）噴走
   vbMine(b); walk.turn = null; pose = shot.back ? 'setBackOut' : 'setPush'; hands.visible = true; walk.flash = shot.back ? 0.85 : 0.5; walk.backLook = shot.back && VBSettings.values.cameraAssist !== false ? { t: 0, b, off: 0 } : null; skill.dip = 0.05; staPay(kind === 'set' ? 'set' : 'overhead');
   const pf = clamp((0.62 - q0) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1), fault = kind === 'set' && gameRandom() < pf ? (err > 0.06 ? 'held' : 'double') : null;
-  b.spike = null; b.setFault = fault; b.setTo = kind === 'set' && fix.spot && fix.spot.id ? fix.spot.id : null;   /* setTo＝快攻瞄的是誰。這兩個都要在 vbLaunch 之前記：擊球資料就是在裡面送給裁判的 */
+  b.spike = null; b.setFault = fault; b.setTo = kind === 'set' && fix.hit && fix.spot && fix.spot.id ? fix.spot.id : null;   /* setTo＝快攻瞄的是誰（12-24：真的對準他才算，沒對準就照落點找人）。這兩個都要在 vbLaunch 之前記：擊球資料就是在裡面送給裁判的 */
   let g = q; if (recv && ct && !vbPep() && typeof vbRecvGrade === 'function') g = vbRecvGrade(ct, cp, velocity, vin);   /* 上手接球同一套：看有沒有到位、弧度 */
   vbLaunch(b, cp, velocity, 'set', g); if (kind === 'set') vbMarkSet(b);
   recHit({ x: cp.x, y: cp.y, z: cp.z, v: velocity.length(), kind: 'set' });
@@ -22000,7 +22163,7 @@ function vbBlockTest(b, h) {
   const word = vbBlockApply(b, kind, lx, lz, hz, plane, sg, Math.sin(r), Math.cos(r), Math.cos(r), -Math.sin(r), pow, funPanK() > 1); if (word === PAN_WORD) kind = 'pan';   /* 平底鍋：球彈回去、不穿過鍋子 */
   tutEv('block', { kind, aim: walk.blkAim || 0, mate: TUT_COACH.together() }, b);
   vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); if (kind === 'stuff') vbHitStop(b, 1);   /* 12-11 擊中停頓：自己攔死才停 */ vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind], true);
-  toast({ stuff: '攔網成功！🧱', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
+  toast({ stuff: '攔網成功！', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
   b.spike = null; vbMine(b); b.blkT = performance.now();
   /* 12-17 使用者：攔死「Monster Block !」、第二行擋下的球速；12-23：碰到＝One Touch !、打手出界＝Touch Out、被打穿＝打穿（後兩種沒擋下來，只寫球速）；使用者「不要驚嘆號」 */
   if (kind !== 'pan' && typeof vbPop === 'function') { const w = VB_BLOCK_WORD[word === '碰手了！' ? 'touch' : kind]; vbPop(w || 'One Touch', `${!w || kind === 'stuff' ? '擋下 ' : ''}<b class="sp-k">${vinK}</b><small>km/h</small>`, p.clone(), vinK); }
@@ -22065,12 +22228,11 @@ function vbAssist(inputMag, dt) {
   return typeof vbRcvRun === 'function' ? vbRcvRun(best, inputMag, dt) : null;   // （自動檢查只抽出 vbAssist 時沒有 vbRcvRun）
 }
 /* 12-22 接球輔助改版（使用者：「無論老手新手都可以開 又不會覺得視角或是人物位移一直被強拉」；選「預設 5 公尺」「舊的輔助拿掉」；規格 競品研究/規格_接球輔助.md）
-   - 只有按住接球（電腦 V、手機接球鈕）才自動跑到落點；落點在設定距離（VB.assistM：關／3／5／7／10 m）內才跑。舊的「沒按也每秒 1.3 m 帶過去、推方向只減半」拿掉。
+   - 只有按住接球（電腦 V、手機接球鈕）才自動跑到落點；落點在設定距離（VB.assistM：手機固定 5 m；電腦預設關、打開也是 5 m）內才跑。舊的「沒按也每秒 1.3 m 帶過去、推方向只減半」拿掉。
    - 這一球推過方向超過 3 成＝整球聽玩家的，放開也不再接手；換一球才重算（VB.rcv 跟著 VB.target 的球）。
    - 只移動身體、不轉鏡頭；0.15 秒加到跑速、最後 0.5 m 慢慢減速；跑速＝一般跑步 2.6 m/s（自己衝刺 4.9 比較快）。
    - 球 0.5 秒內到：最多再多滑 0.5 m 對準前臂平台。接得好不好照舊看手臂角度和時機。
    - 接球時機（手臂抬起角度）從跑到位（離平台 25 cm 內）才開始算，不是從按下（使用者 12-22 選） */
-const vbAssistM = (v) => v === false ? 0 : typeof v === 'number' && isFinite(v) ? Math.min(10, Math.max(0, v)) : 5;   // 舊存檔 true＝5 m、false＝關
 function vbRcvHold() { return !!(walk.recv && walk.recv.hold && !walk.recv.dive) && !walk.air && !walk.dive && !(walk.down > 0); }
 const RCV_RUN = 2.6;
 function vbRcvRun(best, inputMag, dt) {
@@ -22510,15 +22672,15 @@ async function vmGotResult(d) {
   const ff = d.forfeit && typeof d.forfeit === 'object' && d.forfeit.id !== me ? d.forfeit : null, ffWho = ff ? String(ff.name || vmName(ff.id) || '').slice(0, 24) : '';
   const MR = my || ff || netRanked() ? await import('./js/match-result.js').catch(() => null) : null;   // 結算面板（等級、六角圖、長條圖、解說、排名）
   if (MR) { try { MR.showMatchResult({ won, final: multi ? `局數 ${d.sets[0]}：${d.sets[1]}${Array.isArray(d.setLog) && d.setLog.length > 1 ? `（${d.setLog.filter((x) => Array.isArray(x) && x.length === 2).map((x) => x.join(':')).join('、')}）` : ''}` : `${d.sc[0]}：${d.sc[1]}`, scoreLabel: ff ? `${ff.team === team ? '隊友' : '對手'}${ffWho}離開比賽（棄權）・比分` : netRanked() ? '最終比分（伺服器裁判）' : '最終比分', my, isMvp: mvp, rate: d.rate, perf: d.perf, mvp: d.mvp, bestLoser: d.bestLoser, teams: d.team, myTeam: team, me, nameOf: vmName, teamLabel: vmTeamLabel, spk, st: { k: hp.k | 0, b: hp.b | 0, a: hp.a | 0, as: hp.as | 0, rc: hp.rc | 0, fs: hp.fs | 0, t: hp.t | 0, e: hp.e | 0, sp: hp.sp | 0, bt: hp.bt | 0, sv: hp.sv | 0, es: hp.es | 0, eb: hp.eb | 0, st: hp.st | 0, sn: hp.sn | 0, sg: hp.sg | 0, sf: hp.sf | 0, av: hp.av | 0, op: hp.op | 0, kb: hp.kb | 0, bx: hp.bx | 0, ek: hp.ek | 0, et: hp.et | 0, em: hp.em | 0, ef: hp.ef | 0 } }); unlockMouse(); vmResultHlBtn(); } catch (x) { console.warn('結算面板', x); } }
-  if (TRIAL) { if (MR) MR.setTrialEnd(trialHome); else trialHome(); return; }   // 體驗場：不記戰績、經驗、金幣，按鈕換成「登入後繼續打」
+  if (GUEST) { if (MR) MR.setTrialEnd({ home: trialHome, again: trialAgain, login: () => guestLogin('record'), tip: LOGIN_TIP }); else trialHome(); return; }   // 12-24 訪客（跟電腦打、訪客之間配對都是）：不記戰績、經驗、金幣，按鈕是「再打一場」「回大廳」
   try {
     const { recordMatch, recordMatchExtra, ACHIEVEMENTS, cachedProgress, EXP_PER_LEVEL } = await import('./js/progress.js');
     // 12-05 資安：伺服器裁判的比賽由伺服器記（經驗、金幣），這裡只等結果；只有自己電腦知道的完美接球、setter、浪子另外補（不給經驗金幣）
     const r = d.rec === 'srv' ? await srvRewardWait(d.id).then(async (x) => { if (!x.ok) throw new Error(x.why === 'daily' ? '今天記錄的場數到上限了' : '戰績記錄失敗（伺服器）'); const ex = x.r && !x.r.dup ? await recordMatchExtra(d.id, { p: perf.p, clean: perf.clean, lk: perf.lk }).catch(() => null) : null; return x.r && ex?.new?.length ? { ...x.r, new: [...(x.r.new || []), ...ex.new] } : x.r; }) : await recordMatch({ id: d.id, level: [3, 4, 5].includes(d.lv) ? d.lv : 3, human: !!d.human, won, sets, points: [15, 20, 25].includes(d.pts) ? d.pts : 25, seconds: clamp(d.sec | 0, 60, 4 * 3600), perf });
     if (MR) { if (!r) MR.setMatchReward(null); else if (r.dup) MR.setMatchRewardError('這場已經記過了'); else MR.setMatchReward(r, cachedProgress(), EXP_PER_LEVEL); }
     if (!r || r.dup) return;
-    if (!MR) toast(`${won ? '🏆 贏了！' : '比賽結束'}${my ? `　評分 ${my.gr}・${my.rt}` : ''}${mvp ? '　⭐MVP' : ''}　+${r.exp} 經驗　+${r.coins} 金幣${r.levelUp ? `　⬆ 升到 Lv${r.level}！` : ''}`, 5200);
-    (r.new || []).forEach((k, i) => setTimeout(() => toast(`🎖 解鎖成就「${ACHIEVEMENTS[k]?.name || k}」・可以套用稱號「${ACHIEVEMENTS[k]?.title || ''}」`, 3600), 4400 + i * 3800));
+    if (!MR) toast(`${won ? '贏了！' : '比賽結束'}${my ? `　評分 ${my.gr}・${my.rt}` : ''}${mvp ? '　MVP' : ''}　+${r.exp} 經驗　+${r.coins} 金幣${r.levelUp ? `　升到 Lv${r.level}！` : ''}`, 5200);
+    (r.new || []).forEach((k, i) => setTimeout(() => toast(`解鎖成就「${ACHIEVEMENTS[k]?.name || k}」・可以套用稱號「${ACHIEVEMENTS[k]?.title || ''}」`, 3600), 4400 + i * 3800));
   } catch (e) { if (MR) MR.setMatchRewardError((e && e.message) || '戰績記錄失敗'); toast((e && e.message) || '戰績記錄失敗', 2600); }
 }
 // 12-05：等伺服器私下傳來這場的戰績（match-reward）；先到的先存著，最多等 20 秒
@@ -23829,6 +23991,84 @@ function vbSpikeAim() {
   m.rotation.z = performance.now() / 2600; m.scale.setScalar(s);
   g.position.set(a.tx, 0.025, a.tz); vbTiltToCam(g, a.tx, a.tz, 0.5 * s, 0.025); g.visible = true;
 }
+// ---------------------------------------------------------------- 球軌跡的新樣式（12-24 使用者：光束加尾巴「還是沒有好看特別的感覺都跟大部分的遊戲一樣」→ 看了四種後「1、4試試看」）
+//   1 海報網點：印刷圓點加黑邊，留在球飛過的地方，越舊的點越小；4 筆刷揮痕：像用筆刷甩出去的一筆，尾巴斷開分岔（兩邊和光圈的黑線 12-24 使用者說不要，拿掉）
+//   顏色照舊（vbTrailColor：金／綠／紅），長度縮短：最多 LIFE 秒、LEN 公尺（先到的算）
+//   12-24 使用者選「混搭」：扣球（跳發也算）筆刷、其他網點；設定「畫面」裡的「新版球軌跡」關掉＝原本的光帶（11-volley-control.js），比賽中、重播中切換馬上換
+const INK = { LIFE: 0.6, LEN: 4.6 };
+const inkOn = () => VBSettings.values.trailInk !== false;
+const inkStyle = (kind) => (!inkOn() ? 0 : kind === 'spike' ? 4 : 1);
+addEventListener('vb-settings-change', () => { for (const T of TRAIL.list.slice()) if (!!T.style !== inkOn()) { if (T.live) vbTrailDress(T); else vbTrailDrop(T); } });   // 正在飛的那顆也換，不用等下一次碰球
+// 場館的色調（AgX）會把亮色洗白，金色變米色：先加濃再壓暗一點，畫面上才是原本說好的金／綠／紅。手機直接畫、沒有那一層，不用調
+function inkCol(col) {
+  if (PHONE_DIRECT) return col;
+  const l = 0.2126 * col.r + 0.7152 * col.g + 0.0722 * col.b, f = (v) => Math.max(0, l + (v - l) * 1.7) * 0.8; return new THREE.Color().setRGB(f(col.r), f(col.g), f(col.b), THREE.LinearSRGBColorSpace);
+}
+function inkMesh(cap) {
+  const n = cap || TRAIL.max, geo = new THREE.BufferGeometry(), I = new Uint16Array((n - 1) * 6);
+  for (let i = 0; i < n - 1; i++) I.set([2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2], i * 6);
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('ink', new THREE.BufferAttribute(new Float32Array(n * 8), 4).setUsage(THREE.DynamicDrawUsage));   // 沿路公尺、橫向 −1～1、新舊 1～0、透明度
+  geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.setDrawRange(0, 0);
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    uniforms: { H: { value: new THREE.Vector4() }, R: { value: 0 }, Z: { value: 0 }, N: { value: 2 }, C: { value: new THREE.Color() }, W: { value: 0.2 }, K: { value: 1 }, S: { value: 1 }, A: { value: 1 } },
+    vertexShader: 'attribute vec4 ink; uniform vec4 H; varying vec4 vI; varying vec3 vP, vH; void main() { vI = ink; vP = (modelViewMatrix * vec4(position, 1.0)).xyz; vH = (modelViewMatrix * vec4(H.xyz, 1.0)).xyz; gl_Position = projectionMatrix * vec4(vP, 1.0); }',
+    fragmentShader: `uniform vec3 C; uniform float W, K, S, A, N, R, Z; uniform vec4 H; varying vec4 vI; varying vec3 vP, vH;
+      const vec3 INKC = vec3(0.005, 0.009, 0.017), CREAM = vec3(1.0, 0.905, 0.738);
+      void main() {
+        float s = vI.x / K, v = vI.y, u = vI.z; vec4 o;
+        { float q = max(0.0, W - (vI.x - Z)); if (q * q + v * v * W * W > W * W) discard; }   // 起點（碰到球的地方）收成圓的
+        if (R > 0.0) { if (length(cross(normalize(vP), vH)) < R) discard; }   // 光圈還在：不疊到球身上
+        else { float q = max(0.0, W - (H.w - vI.x)); if (q * q + v * v * W * W > W * W) discard; }   // 球被下一個人碰走、光圈收掉了：露出來的那頭收成圓的
+        if (S < 2.0) {   // 海報網點：錯開排的圓點，黑邊
+          float c = W / (N + 0.7); vec2 p = vec2(vI.x, v * W); float row = floor(p.y / c + 0.5); if (abs(row) > N + 0.5) discard;   // 剛好排滿整條，邊上不會有切半的點
+          p.x += mod(abs(row), 2.0) * c * 0.5; vec2 g = (fract(vec2(p.x / c, p.y / c + 0.5)) - 0.5) * c; float k = smoothstep(0.0, 1.0, u) * (1.0 - 0.35 * abs(v)); if (k < 0.12) discard;
+          float r = c * 0.78 * k, b = c * 0.15, d = length(g), aa = max(length(vec2(dFdx(vI.x), dFdy(vI.x))), 0.002);
+          float e = 1.0 - smoothstep(r + b - aa, r + b + aa, d), f = 1.0 - smoothstep(r - aa, r + aa, d);
+          o = vec4(mix(INKC, C, f), max(e * 0.95, f) * smoothstep(0.0, 0.18, u));
+        } else {   // 筆刷揮痕：九撮筆毛，每一撮收在不同的地方，中間偶爾斷一下
+          float col = (v * 0.5 + 0.5) * 9.0, id = min(floor(col), 8.0), h = fract(sin(id * 91.7) * 4375.5), end = 0.05 + 0.62 * h;
+          float dry = fract(sin(floor(s * 9.0 + h * 7.0) + id * 13.0) * 917.3);
+          float gap = smoothstep(0.42, 0.5, abs(fract(col) - 0.5)) * (1.0 - smoothstep(0.55, 0.95, u));
+          float a = smoothstep(end, end + 0.06, u) * (1.0 - gap) * (dry < 0.32 * (1.0 - u) ? 0.0 : 1.0);
+          o = vec4(id == 2.0 || id == 6.0 ? mix(C, CREAM, 0.75) : C, a);
+        }
+        gl_FragColor = vec4(o.rgb, o.a * vI.w * A); if (gl_FragColor.a < 0.004) discard;
+        #include <colorspace_fragment>
+      }`,
+  }));
+  m.frustumCulled = false; m.renderOrder = 12; m.visible = false; m.userData.noPick = true; m.userData.cap = n; m.userData.ink = true; scene.add(m); return m;
+}
+const INK_D = new Float32Array(1024);
+// T.style＝1／4；點上有 s（沿路公尺）就用它，沒有就從頭加：圖案要黏在空中，不能跟著球滑
+function inkBuild(T, m, now, replay) {
+  const P = T.pts, n = Math.min(P.length, m.userData.cap); m.visible = (replay || !RP.on) && n >= 2; if (!m.visible) return;
+  const geo = m.geometry, pa = geo.attributes.position.array, ia = geo.attributes.ink.array, cam = camera.position, W = TRAIL.haloR * 0.86, D = INK_D;   /* 12-24 使用者「切平球這樣很怪、延伸超過球的範圍不順暢」：以前比光圈寬，接球那頭是平的一截、上下多兩個角；改成比光圈（0.9）窄一點，切口整個藏在光圈和球後面 */
+  D[0] = P[0].s ?? 0; for (let i = 1; i < n; i++) D[i] = P[i].s ?? D[i - 1] + P[i].p.distanceTo(P[i - 1].p);
+  // 圖案大小在碰球那一刻照離鏡頭多遠決定，之後不變（飛到一半變大小會閃）；太遠還畫小點會糊成一片
+  if (T.inkK === undefined) T.inkK = (TRAIL.haloR / 0.171) * clamp(P[0].p.distanceTo(cam) / 7, 1, 1.7);
+  if (T.inkN === undefined) T.inkN = P[0].p.distanceTo(cam) < 9 ? 2 : 1;   // 網點排幾排：近的 5 排、遠的 3 排
+  for (const mt of [m.material, m.userData.xray?.material]) if (mt) { mt.uniforms.C.value.copy(T.col); mt.uniforms.W.value = W; mt.uniforms.H.value.set(P[n - 1].p.x, P[n - 1].p.y, P[n - 1].p.z, D[n - 1]); mt.uniforms.Z.value = D[0]; mt.uniforms.R.value = T.noHalo ? 0 : TRAIL.haloR * 0.66; mt.uniforms.N.value = T.inkN; mt.uniforms.K.value = T.inkK; mt.uniforms.S.value = T.style; mt.uniforms.A.value = mt === m.material ? 1 : 0.35; }
+  for (let i = 0; i < n; i++) {
+    const q = P[i].p; TR_D.subVectors(P[Math.min(n - 1, i + 1)].p, P[Math.max(0, i - 1)].p); TR_V.subVectors(cam, q); TR_S.crossVectors(TR_D, TR_V);
+    const L = TR_S.length(), Lr = L / ((TR_D.length() * TR_V.length()) || 1);   /* 寬度方向要連續：跟 vbTrailBuild 一樣 */
+    if (Lr > 0.12) { TR_S.multiplyScalar(1 / L); if (i > 0 && TR_S.dot(TR_P) < 0) TR_S.negate(); } else if (i > 0) TR_S.copy(TR_P); else if (L > 1e-6) TR_S.multiplyScalar(1 / L); else TR_S.set(0, 1, 0);
+    TR_P.copy(TR_S);
+    const u = clamp(1 - Math.max((now - P[i].t) / 1000 / INK.LIFE, (D[n - 1] - D[i]) / INK.LEN), 0, 1) * (0.4 + 0.6 * T.fade), w = W * (0.55 + 0.45 * u), al = T.fade * clamp((TR_V.length() - 0.5) / 1.5, 0, 1);
+    pa[i * 6] = q.x + TR_S.x * w; pa[i * 6 + 1] = q.y + TR_S.y * w; pa[i * 6 + 2] = q.z + TR_S.z * w;
+    pa[i * 6 + 3] = q.x - TR_S.x * w; pa[i * 6 + 4] = q.y - TR_S.y * w; pa[i * 6 + 5] = q.z - TR_S.z * w;
+    ia.set([D[i], 1, u, al, D[i], -1, u, al], i * 8);
+  }
+  geo.attributes.position.needsUpdate = geo.attributes.ink.needsUpdate = true; geo.setDrawRange(0, (n - 1) * 6);
+}
+// 光圈：網點外面多一圈黑邊（同一個畫風），筆刷沒有黑邊
+function inkHaloTex(style) {
+  const key = style === 4 ? 'halo4' : 'halo1'; if (INK[key]) return INK[key];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [s, v, a] of style !== 4 ? [[0, 255, 0.2], [0.58, 255, 0.3], [0.63, 255, 1], [0.84, 255, 1], [0.87, 12, 1], [0.96, 12, 1], [1, 12, 0]] : [[0, 255, 0.2], [0.58, 255, 0.3], [0.63, 255, 1], [0.9, 255, 1], [0.95, 255, 0], [1, 255, 0]]) g.addColorStop(s, `rgba(${v},${v},${v},${a})`);
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128); return (INK[key] = new THREE.CanvasTexture(c));
+}
 // ---------------------------------------------------------------- 2 對 2 沙排模式：你們（兩個玩家，或你＋AI 隊友）對 AI 隊，先到 7 分（要贏 2 分，最多打到 9 分）
 // 開局的人負責比賽：跑 AI、判界內／OUT／四次觸球、計分，再把比分和 AI 位置廣播給房間裡的人（隊友照常用自己的按鍵打）
 // 判定：球落在哪一邊的場內，那一邊失分；落在界外（OUT）＝最後碰球的那一隊失分；同一隊碰超過 3 次也失分
@@ -23920,7 +24160,7 @@ function vmPos(id) {
 const vmName = (id) => (id === vmMe() ? '你' : VM.names[id] || (NET.peers.get(id) || {}).n || '隊友');
 // ---- 開局
 function vmOpenMenu(c) {
-  if (TRIAL) return;   // 體驗場只有一場，不能自己再開
+  if (TRIAL) return;   // 體驗場一頁一場，再打一場在結算面板
   if (ROOM) { roomReady(); return; }
   if (VM_OPT.mode === '6') vbWarmSeats(null, 6); else vbWarmMatch([['aiT', 0], ['ai1', 1], ['ai2', 1]]);   // 開選單時先準備電腦球員（12-12 開局卡頓）
   const ct = courtAt(walk.x, walk.z, true); if (!ct || ct.c.id !== c.id) { toast('站到排球場上再開打'); return; }
@@ -23929,12 +24169,12 @@ function vmOpenMenu(c) {
   const mates = onSide(sg), opps = onSide(-sg).slice(0, 2);
   VM.menu = { c, sg, mate: mates[0] || null, opps };
   const oppTxt = opps.length ? `${opps.map((q) => esc(q.n)).join('＋')}${opps.length < 2 ? '＋AI' : ''}` : 'AI 隊', m = $('rk-menu');
-  m.innerHTML = `<div class="rk-box"><h3>🏖️ 2 對 2 沙排</h3>
+  m.innerHTML = `<div class="rk-box"><h3>2 對 2 沙排</h3>
     <div class="rk-seg"><button type="button" data-vmmode="2" aria-pressed="true">2 對 2 沙排</button><button type="button" data-vmmode="6">6 對 6 室內</button></div>
     <p class="rk-sub">${NET.on ? `你這半場：<b style="color:#fff">你${mates[0] ? '、' + esc(mates[0].n) : ''}</b>　對面半場：<b style="color:#fff">${opps.length ? opps.map((q) => esc(q.n)).join('、') : '沒有人'}</b>` : '要跟朋友打：先開「多人連線」、進同一個房間，隊友站你這半場、對手站對面半場，再按一次這個按鈕'}</p>
     <p class="rk-sub">打到幾分</p><div class="rk-seg">${[7, 11, 15, 21, 25].map((n) => `<button type="button" data-vmto="${n}" aria-pressed="${VM_OPT.to === n}">${n} 分</button>`).join('')}</div>
     <p class="rk-sub">AI 強度（隊友和對手一樣）</p><div class="rk-seg">${vmLvChoices().map((k) => `<button type="button" data-vmlv="${k}" aria-pressed="${VM_OPT.lv === k}">${VM_LEVELS[k].name}</button>`).join('')}</div>
-    <div class="rk-btns">${mates[0] || opps.length ? `<button type="button" class="primary" data-vm="go">開始：你＋${mates[0] ? esc(mates[0].n) : 'AI'} 對 ${oppTxt}</button>` : ''}<button type="button"${mates[0] || opps.length ? '' : ' class="primary"'} data-vm="goai">開始：你＋AI 對 AI 隊</button><button type="button" data-vm="sta">⚙️ 體力設定</button><button type="button" data-vm="close">取消</button></div></div>`;
+    <div class="rk-btns">${mates[0] || opps.length ? `<button type="button" class="primary" data-vm="go">開始：你＋${mates[0] ? esc(mates[0].n) : 'AI'} 對 ${oppTxt}</button>` : ''}<button type="button"${mates[0] || opps.length ? '' : ' class="primary"'} data-vm="goai">開始：你＋AI 對 AI 隊</button><button type="button" data-vm="sta">體力設定</button><button type="button" data-vm="close">取消</button></div></div>`;
   m.hidden = false; unlockMouse();
 }
 function vmStart(c, sg, mateId, opps = [], seats = null) {
@@ -23972,10 +24212,12 @@ function vmBotBids() { const o = {}; for (const id of VM.ai.keys()) if (typeof V
 function vmPickChar(used) {
   const code = aiLook(used.size); used.add(code); return code;
 }
+// 2026-12-09 使用者：要看得出是電腦；12-24「不要放那個emoji」→ 名牌寫 AI。名字本來就是「AI」「AI 隊友」「AI・舉球」的不重複加（真人暱稱剛好 AI 開頭、由電腦代打的照樣加）
+function vmBotTag(name) { return /^AI($|[・ ])/.test(name) ? name : `AI・${name}`; }
 function vmMkAi(id, team, name, color, ch, opt) {
   const bot = vmIsPractice() ? null : VM_BOTS[id]; if (bot && typeof bot.name === 'string') name = bot.name.slice(0, 16);
   if (!opt?.keep) ch = aiLook(bot && typeof bot.bid === 'string' ? bot.bid : id); VM.chars[id] = ch;   // 積分賽：外觀照 AI 帳號（跟排隊畫面一樣）；opt.keep＝真人斷線由電腦代打，用他自己的角色（12-11）
-  const av = (!opt && vbWarmTake(id, ch, team)) || makeAvatar(color, ch, team, opt?.keep ? tjOk(opt.tj) : undefined, true), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, `🤖 ${name}`);   // 2026-12-09 使用者：要看得出是電腦
+  const av = (!opt && vbWarmTake(id, ch, team)) || makeAvatar(color, ch, team, opt?.keep ? tjOk(opt.tj) : undefined, true), el = document.createElement('div'); el.className = 'mp-tag'; setTagText(el, vmBotTag(name));
   const tag = new CSS2DObject(el); tag.position.set(0, 2.05, 0); av.g.add(tag); scene.add(av.g);
   const side = vmSide(team), a = { id, team, name, color, ch, av, tag, x: side * 6, z: id === 'ai2' ? -2 : 2, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: side * 6, tz: 0 };
   if (bot && Number.isFinite(bot.lv)) a.lv = Math.max(0.6, Math.min(5, bot.lv));
@@ -24161,7 +24403,7 @@ function vmOnTouch(b, id, kind) {
   if (res.ignored) return;
   if (res.setFaultUsed) b.setFault = null;
   if (res.sim && typeof toast === 'function') toast(`${vmName(id)}和${vmName(simMate)}同時碰球`, 1400);
-  if (res.sim && typeof emoBubble === 'function') { emoBubble(id, '🤝'); emoBubble(simMate, '🤝'); }   /* 12-11：兩個人頭上都跳 🤝（不分先後，下一球誰接都可以） */
+  if (res.sim && typeof emoBubble === 'function') { emoBubble(id, 'both'); emoBubble(simMate, 'both'); }   /* 12-11：兩個人頭上都跳 🤝（不分先後，下一球誰接都可以） */
   if (res.fault) { vmPoint(1 - team, FAULT_TEXT[res.fault](vmName(id))); return; }
   const block = res.block;
   if (block) { VM.poss[team] = null; if (res.sameTeamBlock) return; }
@@ -24267,7 +24509,7 @@ function vmMulti() { return !!VM.six || (VM.bestOf || 1) > 1; }
 function vmTeamLabel(t) { return t ? '白隊' : '橘隊'; }
 function vmPointMsg(win, why) { return `${why}・${vmTeamLabel(win)}得分　${VM.sc[0]}：${VM.sc[1]}`; }
 function vmOver() {
-  if (TRIAL) { markTrialDone(); VM.phase = 'over'; vmSendResult(); return; }   // 體驗場打完：記在這台裝置，下一場要登入
+  if (TRIAL) { markTrialDone(); VM.phase = 'over'; vmSendResult(); return; }   // 體驗場打完：記在這台裝置，下一場起不教
   vmSendResult();   // WEB-010 戰績（開房比賽才送）
   // 練習房也有 ROOM（練習模式），但練習沒有開房的評分面板：照樣結束這場（回到準備），再顯示比分框（2026-11-18 使用者回報結算面板不見了）
   if (ROOM && !vmIsPractice()) { if (ROOM.isHost) { toast(`比賽結束 ${VM.sc[0]}：${VM.sc[1]}，請重新準備`,4000); ROOM.end(); } return; }
@@ -24275,7 +24517,7 @@ function vmOver() {
   const inRoom = !!ROOM;   // 先記好比分、隊名：結束這場（ROOM.end）會把比賽收掉
   if (inRoom) { if (ROOM.isHost) ROOM.end(); } else { VM.phase = 'over'; vmBroadcast(true); }
   const btns = inRoom ? '<button type="button" class="primary" data-vm="close">確定</button>' : `${VM.host ? '<button type="button" class="primary" data-vm="again">再一局</button>' : ''}<button type="button" data-vm="quit">離開比賽</button>`;
-  m.innerHTML = `<div class="rk-box"><h3>${won ? '🏆 你們贏了！' : `${esc(winLabel)}贏了`}</h3><p class="rk-final">${multi ? `局數 ${sets[0]}：${sets[1]}` : `${sc[0]}：${sc[1]}`}</p>${multi ? `<p class="rk-sub" style="text-align:center">最後一局 ${sc[0]}：${sc[1]}</p>` : ''}<div class="rk-btns">${btns}</div></div>`;
+  m.innerHTML = `<div class="rk-box"><h3>${won ? '你們贏了！' : `${esc(winLabel)}贏了`}</h3><p class="rk-final">${multi ? `局數 ${sets[0]}：${sets[1]}` : `${sc[0]}：${sc[1]}`}</p>${multi ? `<p class="rk-sub" style="text-align:center">最後一局 ${sc[0]}：${sc[1]}</p>` : ''}<div class="rk-btns">${btns}</div></div>`;
   m.hidden = false; unlockMouse();
   if (typeof hlPanelBtn === 'function') hlPanelBtn(m.querySelector('.rk-btns'), m);   // 得分精華下載
 }
@@ -24592,14 +24834,14 @@ function vm6Menu(c, sg) {
   VM.menu = { c, sg, asg, mate: null, opps: [] };
   const roleBtns = (cur, attr) => ['S', 'OPP', 'OH', 'MB'].map((r) => `<button type="button" ${attr(r)} aria-pressed="${cur === r}">${V6_NAME[r]}</button>`).join('');
   const m = $('rk-menu');
-  m.innerHTML = `<div class="rk-box"><h3>🏐 6 對 6 室內排球</h3>
+  m.innerHTML = `<div class="rk-box"><h3>6 對 6 室內排球</h3>
     <div class="rk-seg"><button type="button" data-vmmode="2">2 對 2 沙排</button><button type="button" data-vmmode="6" aria-pressed="true">6 對 6 室內</button></div>
     <p class="rk-sub">你的位置（每隊：1 舉球、1 舉對、2 主攻、2 中間手）</p><div class="rk-seg">${roleBtns(VM_OPT.role, (r) => `data-vmrole="${r}"`)}</div>
     ${peers.length ? `<p class="rk-sub">房間裡的朋友</p>${peers.map((p2) => `<div class="vm6-peer"><span>${esc(p2.n)}</span><div class="rk-seg">${[[0, '我方'], [1, '對方'], [-1, '不參加']].map(([v, l]) => `<button type="button" data-vmpt="${p2.id}|${v}" aria-pressed="${asg[p2.id].team === v}">${l}</button>`).join('')}</div>${asg[p2.id].team >= 0 ? `<div class="rk-seg">${roleBtns(asg[p2.id].role, (r) => `data-vmpr="${p2.id}|${r}"`)}</div>` : ''}</div>`).join('')}` : `<p class="rk-sub">要跟朋友打：先開「多人連線」進同一個房間，再按一次這個按鈕就能幫每個人選隊伍和位置</p>`}
     <p class="rk-sub">局數</p><div class="rk-seg">${[[1, '一局'], [3, '三戰兩勝'], [5, '五戰三勝']].map(([n, l]) => `<button type="button" data-vmsets="${n}" aria-pressed="${VM_OPT.sets === n}">${l}</button>`).join('')}</div>
     <p class="rk-sub">每局幾分（決勝局 15 分）</p><div class="rk-seg">${[15, 20, 25].map((n) => `<button type="button" data-vmto6="${n}" aria-pressed="${VM_OPT.to6 === n}">${n} 分</button>`).join('')}</div>
     <p class="rk-sub">AI 強度（隊友和對手一樣）</p><div class="rk-seg">${vmLvChoices().map((k) => `<button type="button" data-vmlv="${k}" aria-pressed="${VM_OPT.lv === k}">${VM_LEVELS[k].name}</button>`).join('')}</div>
-    <div class="rk-btns"><button type="button" class="primary" data-vm="go6">開始 6 對 6</button><button type="button" data-vm="sta">⚙️ 體力設定</button><button type="button" data-vm="close">取消</button></div></div>`;
+    <div class="rk-btns"><button type="button" class="primary" data-vm="go6">開始 6 對 6</button><button type="button" data-vm="sta">體力設定</button><button type="button" data-vm="close">取消</button></div></div>`;
   m.hidden = false; unlockMouse();
 }
 function vm6Start(c, sg, asg = {}, seats = null) {
@@ -25181,7 +25423,7 @@ function vmSubAi(id, name, say, look) {
     vmStop(true); vmAskBack();
     return;
   }
-  // 12-11 使用者：「接管應該是要接管我的角色繼續玩」→ 代打的電腦用他自己的角色（外觀、球衣、暱稱），頭上 🤖 表示現在是電腦在打
+  // 12-11 使用者：「接管應該是要接管我的角色繼續玩」→ 代打的電腦用他自己的角色（外觀、球衣、暱稱），頭上寫「AI・暱稱」表示現在是電腦在打
   //   外觀先用畫面上他本人的、再用斷線前記下的（NET.looks）、最後用伺服器送來的（晚進來的人）
   const p = NET.peers.get(id), was = NET.looks?.get(id), srv = look && typeof look === 'object' ? look : null;
   const ch = p?.ch ?? was?.ch ?? (srv && srv.ch != null ? normalizeLook(srv.ch) : null), tj = p?.tj ?? was?.tj ?? srv?.tj ?? null, c = p?.c || was?.c || '#8B8D98';
@@ -25296,7 +25538,7 @@ $('w-end').addEventListener('click', () => { if (VM.on) $('vm-x').click(); });
 // 體力設定：每個動作耗幾 %、專職少耗幾 %、每秒回幾 %
 function vmStaMenu() {
   const row = (k) => `<label class="sta-row"><span>${STA_LBL[k]}</span><input type="number" min="0" max="${k === 'spec' ? 90 : 100}" step="0.5" data-stak="${k}" value="${STA_CFG[k]}"><i>%</i></label>`;
-  $('rk-menu').innerHTML = `<div class="rk-box"><h3>⚙️ 體力設定</h3>
+  $('rk-menu').innerHTML = `<div class="rk-box"><h3>體力設定</h3>
     <p class="rk-sub">每個動作耗掉多少體力（%）</p><div class="sta-grid">${['sprint', 'jump', 'jserve', 'block', 'spike', 'hit', 'serve', 'tip', 'set', 'bump', 'dive'].map(row).join('')}</div>
     <p class="rk-sub">6 對 6 專職：做自己位置專長的動作少耗（舉球：舉球、二次球；大砲：扣、起跳、接球、撲救；舉對：扣、起跳、攔網；攔中：攔網、起跳、扣）</p><div class="sta-grid">${row('spec')}</div>
     <p class="rk-sub">回復（停下來 0.8 秒後開始回）</p><div class="sta-grid">${['regMove', 'regStill', 'regDead'].map(row).join('')}</div>
@@ -25337,8 +25579,9 @@ function tutAutoOpen() {   // 進練習模式：等「進入球館中…」載�
   const cover = $('game-loading');
   if (!window.VBTutorial || !walk.on || (cover && !cover.hidden)) { clearTimeout(tutAutoOpen.t); tutAutoOpen.t = setTimeout(tutAutoOpen, 300); return; }
   tutAutoOpen.done = true;
-  if (new URLSearchParams(location.search).get('tutorial') === '1') window.VBTutorial.startFull();
-  else window.VBTutorial.open();
+  const tut = new URLSearchParams(location.search).get('tutorial');
+  if (tut === '1') window.VBTutorial.startFull();
+  else window.VBTutorial.go(tut);
 }
 function tutEv(name, data, ball) {
   const tutorial = window.VBTutorial;
@@ -25685,8 +25928,16 @@ const TUT_COACH = {
   // 舉球練習（12-24 使用者「就是拋 然後讓玩家去跑動然後舉自己想舉的 球不能餵太固定在同個位置」）：
   //   落點照你現在站的地方算，近（0.8～1.8 m）四成、遠（1.8～3.6 m）六成，跟上一球至少差 1 m，不出網前 1～6 m、左右 3.8 m
   //   飛行時間照距離給（反應 0.45 秒＋平常跑 2.6 m/s 跑得到），再加一點亂數 → 遠的球比較高
+  //   12-24 使用者「因為球也沒有拋很貼的」「4球大概1球吧」：每四球有一球貼網（第幾球不固定），練貼網跳起來單手舉。
+  //     跳起來的手高（約 2.8 m）離網 0.5 m 上下、站著的手高 0.2 m 左右：拋高一點、掉得比較直，才不會還沒舉就掛網
   fsetSpot() {
     const d = this.drill, cl = (v, a, b) => Math.max(a, Math.min(b, v)), [px, pz] = toLocalOf(this.court, walk.x, walk.z), x0 = cl(px * this.sg, 1, 6), z0 = cl(pz, -3.8, 3.8);
+    const i = d.feeds = (d.feeds ?? -1) + 1; if (i % 4 === 0) d.tightAt = Math.floor(Math.random() * 4);
+    if (i % 4 === d.tightAt) {
+      const x = 0.17 + Math.random() * 0.07; let z = 0;
+      for (let k = 0; k < 40; k++) { z = cl(z0 + (Math.random() - 0.5) * 4, -3, 3); if (!d.last || Math.hypot(x - d.last[0], z - d.last[1]) >= 1) break; }
+      d.last = [x, z]; return { p: this.world(x, z, 2.1), T: 2 };
+    }
     let x = 0, z = 0, r = 0;
     for (let k = 0; k < 40; k++) {
       const a = Math.random() * Math.PI * 2; r = Math.random() < 0.4 ? 0.8 + Math.random() : 1.8 + Math.random() * 1.8; x = x0 + Math.cos(a) * r; z = z0 + Math.sin(a) * r;
@@ -26951,6 +27202,51 @@ Object.assign(globalThis.VBClassStage, {
     const [lx, lz] = toLocalOf(CLS.c, p.x, p.z), d = lx * CLS.sg, L = lz * CLS.sg; return Math.abs(d) < 11 && Math.abs(L) < 6.2 ? [d, L] : null;
   },
 });
+// ---------------------------------------------------------------- 訪客房（12-24 使用者：不登入也能玩，但只有訪客之間自己配對）
+// 配對成功的網址是 gym.html?site=…&trial=1&gr=房號。伺服器（server/rt/guest-rooms.mjs）自己開賽、當裁判，這邊只負責進場、打球：
+//   沒有房主、房間設定、聊天、語音（ROOM 一直是 null）。任何一步不行（連不上、對方沒來、伺服器出錯、斷線太久）都改在自己這台跟電腦打，不跳錯誤
+// 座位和票在 sessionStorage（js/guest-queue.js 存的，不放網址）；讀不到、對不上就當作自己跟電腦打
+const GUEST_SEAT = TRIAL ? (() => { try { const code = new URLSearchParams(location.search).get('gr'), s = JSON.parse(sessionStorage.getItem('vb.guest') || 'null'); return code && s && s.room === code && /^g[0-9a-f]{12}$/.test(s.me) && /^[\w-]{20,60}$/.test(s.key) && Array.isArray(s.plan?.picks) && s.plan.picks.includes(s.me) ? s : null; } catch { return null; } })() : null;
+const GUEST_ROOM = { done: null, off: false, since: 0, seen: -1e9, said: 0 };
+const guestCourt = () => state.items.find((i) => i.id === roomMainCourt());
+async function guestRoomJoin() {   // 回 true＝伺服器開賽了
+  const G = GUEST_SEAT, c = guestCourt(); if (!c) return false;
+  entryProgress(90, '等另一位訪客進場');
+  try {
+    const rt = await rtConfig(), base = rt.servers?.[0]?.url || rt.cf; if (!base) return false;   // 跟排隊同一台：一律清單第一台（js/guest-queue.js）
+    NET.me = G.me; NET.name = String(G.plan.names?.[G.me] || '訪客');
+    const tx = NET.tx = await cfTransport(G.room, G.me, base); NET.room = G.room; NET.on = true; NET.peers.clear();
+    tx.subscribe((t, d, f) => { if (t === 'guest-solo') { if (f === SRV_ID) GUEST_ROOM.done?.(false); } else if (t !== 'chat' && t !== 'room-settings') { if (t === 'vm' && d.e === 'start') d.c = c.id; netOnMessage(t, d, f); } });   // 伺服器不知道這一頁給球場的編號
+    tx.onPresence((a, id, d) => { if (id === NET.me) return; if (a === 'leave') netDropPeer(id); else netPeer(id, d); });
+    for (const m of await tx.members()) if (m.id !== NET.me) netPeer(m.id, m);
+    rankedPlacedOnCourt = false; rankedPlaceOnCourt(c, { picks: G.plan.picks, count: G.plan.count });
+    await tx.enter({ dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });
+    tx.publish('room-match-sync', { fresh: 1 });   // 重新整理回來、或別人先開打了：直接要開賽資料
+    const ok = await new Promise((res) => {   // 伺服器最多等 40 秒就會開打，或叫我自己打
+      const t0 = Date.now(), iv = setInterval(() => { if (VM.on && VM.hostId === SRV_ID) end(true); else if (GUEST_ROOM.off || Date.now() - t0 > 50000) end(false); }, 100), end = (v) => { clearInterval(iv); GUEST_ROOM.done = null; res(v); };
+      GUEST_ROOM.done = end;
+    });
+    if (ok) return true;
+  } catch (e) { console.info('[訪客房] 進不去，改跟電腦打', e && e.message); }
+  guestRoomLeave(); return false;
+}
+function guestRoomLeave() { GUEST_ROOM.off = true; if (VM.on) vmStop(true); if (NET.on) netLeave(true); else { try { NET.tx?.close(); } catch (e) { /* 還沒連上 */ } NET.tx = null; } }
+function guestRoomBegin() { window.__mrFriends = []; VBSettings.session?.({ nameTags: false }); }   // 名牌照體驗場預設關（結算不讀好友）
+// 伺服器 3 秒沒消息：先等它回來（連線會自己重連），再 8 秒還沒有就收掉，重新開一場跟電腦打
+//   從「發現沒消息」開始算，不看上次收到的時間：手機切去別的 App 再回來、畫面卡住很久，回來那一刻資料還沒處理到，不能當成斷線
+function guestJudgeFailed(why) {
+  if (GUEST_ROOM.off || VM.srvDone) return;
+  const now = performance.now(), w = VM.wire, L = GUEST_ROOM;
+  if (/超過 3 秒/.test(why) && w) {
+    if (now - L.seen > 1000) { L.since = now; L.said = 0; } L.seen = now;
+    if (now - L.since < 8000) {
+      if (now - L.said > 1500) { L.said = now; NET.tx?.publish('room-match-sync', { stalled: true, session: w.session, frame: w.order.frame }); vmSay('連線不穩，等一下', 'warn', 1500); }
+      return;
+    }
+  }
+  console.info('[訪客房]', why); if (L.done) { L.done(false); return; }   // 還在進場
+  guestRoomLeave(); toast('連線斷了，改成跟電腦打', 3000); trialStart();
+}
 // ---------------------------------------------------------------- 局間休息（12-21）
 // 使用者「局與局之間停 30 秒，畫面中間倒數。這段時間可以打字，也可以重選自己隊上的位置。兩隊都按「準備好了」就提早開始」
 //   多局的比賽（三戰兩勝、五戰三勝）一局打完：主機（伺服器或開房的人）先不換局，停 BRK_SEC 秒；
@@ -27405,11 +27701,16 @@ function teachInput(e) {
   if (act !== want) return;   // 按錯：不算、不扣分，繼續等
   if (T.clock.held) teachHit();   // 還沒停就先按：不算，球到面前一定會停（不然亂按的人一次都不會停）
 }
-// ---------------------------------------------------------------- 體驗場（12-23 使用者：沒登入先體驗一場 2 對 2，想玩下一場才要登入）
+// ---------------------------------------------------------------- 體驗場（沒登入，在自己這台跟電腦打 2 對 2；12-24 起不限場數，第一場才教）
 // 開始畫面按「開始遊戲」→ gym.html?site=…&trial=1（守門在 00-imports-setup.js、js/guest-trial.js）
 // 你＋電腦隊友 對 兩個電腦，全部在自己這台跑：不連大廳、不連房間、不記戰績
 const TRIAL_RULES = { to: 5, lv: 1, mate: 2 };   // 先到 5 分（約 2～3 分鐘）、對手「新手」、隊友強一級（接得到球，新玩家才有球可以打）
-function trialHome() { window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }   // 沒登入的人到大廳前會先看到登入畫面
+function trialHome() { window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }
+// 12-24 結算按「再打一場」：先找別的訪客，最多 15 秒，沒有就跟電腦打（使用者選的）；按「返回」回到結算。跟大廳的「快速 2 對 2」同一個等待畫面
+function trialAgain() {
+  const leave = (url) => { window.__leavingOk = true; location.href = url; };
+  import('./js/guest-wait.js').then((m) => m.guestQuick({ leave })).catch(() => leave(TRIAL_URL));
+}
 function trialStart() {
   const c = state.items.find((i) => i.id === roomMainCourt()), sg = -1; if (!c) { entryFail?.('找不到球場，請重新整理'); return; }
   window.__mrFriends = [];   // 結算不去讀好友名單
@@ -27422,7 +27723,7 @@ function trialStart() {
   for (const a of VM.ai.values()) a.slow = a.team === 1;   // 12-23 使用者：對面電腦打的球改到最慢，訪客自己打的照常（engine/ai.js AI_SLOW_SPK）；隊友也慢的話得不了分、一場從 4 分拖到 5.5 分鐘，所以隊友照常
   VM.srvTeam = VM.firstSrv = 1; VM.srvIdx[0] = 1; vmDropHeld(); vmSetupServe();   // 第一球對面發：先學走位、接球；我們拿到發球權時先輪到玩家發
   VBSettings.session?.({ nameTags: false });   // 12-23 使用者「訪客模式一進去就預設不要有名牌不然會擋到視野」：只有這一場，不存；想看可以到設定打開
-  teachStart();   // 邊打邊教（13-z-trial-teach.js）。每次進來都教（12-23 使用者「暫停等訪客按按鍵的機制又沒了」：以前學會一次就記住，沒打完再進來就完全不停）
+  if (!trialDone()) teachStart();   // 邊打邊教（13-z-trial-teach.js）。12-24：這台裝置打完過一場就不再教。還沒打完過的每次進來都教（12-23 使用者「暫停等訪客按按鍵的機制又沒了」：以前學會一次就記住，沒打完再進來就完全不停）
 }
 if (TRIAL) {
   document.documentElement.classList.add('trial');   // 藏掉用不到的按鈕（房間玩家、結束比賽）：style.css
@@ -27859,7 +28160,7 @@ if (window.__gym) Object.assign(window.__gym, { hemi, sun, fill, MAPX, REAL_AVS,
 if (window.__gym) Object.assign(window.__gym, { warmSeats: (...q) => vbWarmSeats(...q), batchOn, batchOff, BATCH, rpPool: RP_POOL, avDrive, avPoseOf, AVP, newBallMesh, get RP() { return RP; } });   /* 偵錯：量手和球的距離 */
 if (window.__gym) Object.assign(window.__gym, { vbDive: () => vbDive(), get VB() { return VB; }, get pose() { return pose; }, get hands() { return hands; }, get TP() { return TP; } });   /* 偵錯：撲救後手有沒有收回 */
 if (window.__gym) Object.assign(window.__gym, { mapSwitch, funModeChanged, funRipple, funNoEntry, funServeCd, funNetGlow, funBoard, vbFxTrack, get SB() { return SB; }, get STEPS() { return STEPS; }, get FISH() { return FISH; }, funFish, get SETP() { return SETP; }, get SHIELD() { return SHIELD; }, get LIVE_AVS() { return LIVE_AVS; }, get FUN() { return FUN; } });   /* 偵錯：娛樂模式、關燈地板波紋（07-z-fun-mode.js） */
-if (window.__gym) Object.assign(window.__gym, { BONK, bonkStart });   /* 偵錯：揮拳（07-z-bonk.js），讓別人打自己 */
+if (window.__gym) Object.assign(window.__gym, { BONK, bonkStart, TRAIL, vbTrailStep, vbTrailClear });   /* 偵錯：揮拳（07-z-bonk.js），讓別人打自己 */
 if (window.__gym) Object.assign(window.__gym, { AMB, vbAudioEvent, ambScoreState, ambWant, ambPlay, ambMusic, sfx, get SFX() { return SFX; } });   /* 偵錯：氣氛音效（11-z-ambience.js） */
 if (window.__gym) Object.assign(window.__gym, { get MAPX() { return MAPX; }, get SAND() { return SAND; }, get HF() { return HF; }, mapRoomPick, mapSandHit, mapSandDive, mapSandStep });   /* 偵錯：比賽地圖（03-z-map-scene.js） */
 if (window.__gym) Object.assign(window.__gym, { MFX, MFX2, SMASH, vbImpact, vbHitStop, newBallMesh, ballsGroup, mapSandDive, vbAttack, VM2H, BODY_SAND, FP_REAL, vmPoint, VBSettings, moveFxHit, mfxTakeoff, mfxLand, mfxSlide });   /* 偵錯：動作特效（07-z-move-fx.js） */
@@ -27868,12 +28169,12 @@ if (window.__gym) Object.assign(window.__gym, { TUT_COACH, get VB() { return VB;
 // 自由規劃：大家共用一份放在網路上；網路上比較新就換上，這台比較新就傳上去
 async function syncFreePlan() {
   let local = null; try { local = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) { local = null; }
-  shareStatus('☁️ 讀取網路上的版本中…', 'busy');
+  shareStatus('讀取網路上的版本中…', 'busy');
   const rec = await pullShared('free-plan');
   if (rec && rec.data && (!local || !local.savedAt || rec.savedAt > local.savedAt)) { applyShared('free-plan', rec, true); toast(`已載入網路上最新的自由規劃（${hm(rec.savedAt)}）`); }
-  else if (share.mode === 'off') shareStatus('💾 存在這台裝置（雲端共用還沒開啟）', '');
+  else if (share.mode === 'off') shareStatus('存在這台裝置（雲端共用還沒開啟）', '');
   else if (local) { share.known = rec ? rec.savedAt : null; queueShared('free-plan'); }
-  else { share.known = null; shareStatus('☁️ 共用中：改動會自動存到網路上，大家看到同一份', 'ok'); }
+  else { share.known = null; shareStatus('共用中：改動會自動存到網路上，大家看到同一份', 'ok'); }
 }
 async function loadVenue(id, fresh) {
   let all = null; try { all = await fetch('assets/data/venues.json', { cache: 'no-store' }).then((r) => r.json()); } catch (e) { /* ignore */ }
@@ -27897,20 +28198,20 @@ async function loadVenue(id, fresh) {
     <span>${e(v.layoutNote)}查不到的：${e(v.unknown.join('、'))}。</span>
     <span>${mine ? `目前顯示改過的版本（${new Date(mine.savedAt).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} 存）。` : '你在這裡的改動會自動存到網路上，大家看到同一份。'}</span>
     <span class="memo"></span>
-    <div class="row">${v.sources.map(([t, u]) => `<a href="${e(u)}" target="_blank" rel="noopener">${e(t)} ↗</a>`).join('')}</div>
-    <div class="row"><a href="index.html#lobby">← 回地圖</a><button type="button" class="primary" id="venue-walk">▶ 走進去看</button><button type="button" id="venue-reset"${mine ? '' : ' hidden'}>回到相片版本</button></div>`;
+    <div class="row">${v.sources.map(([t, u]) => `<a href="${e(u)}" target="_blank" rel="noopener">${e(t)}</a>`).join('')}</div>
+    <div class="row"><a href="index.html#lobby">← 回地圖</a><button type="button" class="primary" id="venue-walk">走進去看</button><button type="button" id="venue-reset"${mine ? '' : ' hidden'}>回到相片版本</button></div>`;
   $('venue-walk').addEventListener('click', () => setMode('walk'));
   $('venue-reset').addEventListener('click', async () => { keepHistory(VENUE_KEY(id), true); try { localStorage.removeItem(VENUE_KEY(id)); } catch (er) { /* ignore */ } await loadVenue(id, true); saveDraftSoon(); toast('已回到相片版本（也同步到網路上）；剛才的版本留在「找回之前的版本」裡'); });
   if (fresh) return;
   toast(`已載入「${v.name}」的示意模型，按「進入導覽」可以走進去`);
   // 雲端：網路上的版本比這台新就換上；這台改過、網路上沒有或比較舊，就把這台的傳上去
-  shareStatus('☁️ 讀取網路上的版本中…', 'busy');
+  shareStatus('讀取網路上的版本中…', 'busy');
   const cid = 'venue-' + id, rec = await pullShared(cid);
   if (window.__venueId !== id) return;
   if (rec && rec.data && (!mine || !mine.savedAt || rec.savedAt > mine.savedAt)) { applyShared(cid, rec, true); $('venue-reset').hidden = false; toast(`已載入「${v.name}」網路上最新的版本（${hm(rec.savedAt)}）`); }
-  else if (share.mode === 'off') shareStatus('💾 存在這台裝置（雲端共用還沒開啟）', '');
+  else if (share.mode === 'off') shareStatus('存在這台裝置（雲端共用還沒開啟）', '');
   else if (mine) { share.known = rec ? rec.savedAt : null; queueShared(cid); }
-  else { share.known = null; shareStatus('☁️ 共用中：改動會自動存到網路上，大家看到同一份', 'ok'); }
+  else { share.known = null; shareStatus('共用中：改動會自動存到網路上，大家看到同一份', 'ok'); }
 }
 
 // WEB-003B: small teams share the existing indoor scoring and ball/AI actions.
@@ -27978,9 +28279,10 @@ if (SITE_ID && location.search) {
       await new Promise(requestAnimationFrame); drawFrame(true);
       window.entryRankedReady?.();
     } else {
+      const guestIn = GUEST_SEAT ? await guestRoomJoin() : false;   // 12-24 訪客之間配對：等另一位訪客進場、伺服器開賽；進不去就跟電腦打
       entryProgress(100, '準備完成'); await new Promise(requestAnimationFrame);
       await window.entryRankedReady?.();
-      if (TRIAL) trialStart();
+      if (guestIn) guestRoomBegin(); else if (TRIAL) trialStart();
     }
   }).catch((e) => { console.error(e); entryFail(e?.message, e?.diag); });
 }
@@ -28100,27 +28402,59 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   vbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   vbtn.addEventListener('click', (e) => { e.stopPropagation(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TOUCH.view = Date.now(); TP.manual = !tpActive(); toast(TP.manual ? '第三人稱' : '第一人稱', 1200); });
   // 噴漆（12-07）：右上「視角」左邊；比賽中只有死球能噴（sprayDo 會提示）
-  const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'tview tspray'; sbtn.id = 'tspray'; sbtn.hidden = true; sbtn.style.display = 'none';   /* 12-07 噴漆改在 T 輪盤，這顆不再顯示 */ sbtn.textContent = '🎨'; sbtn.setAttribute('aria-label', '噴漆'); $('tmenu').after(sbtn);
+  const sbtn = document.createElement('button'); sbtn.type = 'button'; sbtn.className = 'tview tspray'; sbtn.id = 'tspray'; sbtn.hidden = true; sbtn.style.display = 'none';   /* 12-07 噴漆改在 T 輪盤，這顆不再顯示 */ sbtn.innerHTML = uiIcon('can'); sbtn.setAttribute('aria-label', '噴漆'); $('tmenu').after(sbtn);
   sbtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   sbtn.addEventListener('click', (e) => { e.stopPropagation(); sprayDo(); });
   // 12-16 使用者「手機還沒有可以用炫技的地方」：左上對話鍵下面一顆「炫技」＝電腦按住 T 的輪盤；點一下打開、點選項就做，點別的地方關掉
   const ebtn = document.createElement('button'); ebtn.type = 'button'; ebtn.className = 'tview temo'; ebtn.id = 'temo'; ebtn.hidden = true; ebtn.textContent = '炫技'; ebtn.setAttribute('aria-label', '炫技動作'); $('tmenu').after(ebtn);
-  ebtn.addEventListener('pointerdown', (e) => e.stopPropagation());
   // 12-16 使用者「左上角 icon 會導致小地圖被擋住，放在地圖的右邊、不要用圖、寫炫技」：有隊友小地圖時貼在地圖右邊、跟地圖上緣對齊
   setInterval(() => { if (ebtn.hidden) return; const m = document.getElementById('team-map'), r = m && !m.hidden && m.offsetParent ? m.getBoundingClientRect() : null;
     const fab = document.querySelector('.walk-ui > .rc-fab'), fo = !!(fab && !fab.hidden);   /* 12-16 自訂房比賽中 💬 也會出現：有地圖時 💬 貼地圖右邊、炫技在它下面 */
     const l = r ? Math.round(r.right + 8) + 'px' : '', tp = r ? Math.round(r.top + (fo ? 52 : 0)) + 'px' : ''; if (ebtn.style.left !== l) ebtn.style.left = l; if (ebtn.style.top !== tp) ebtn.style.top = tp;
     if (fab) { const fl = r ? l : '', ft = r ? Math.round(r.top) + 'px' : ''; if (fab.style.left !== fl) fab.style.left = fl; if (fab.style.top !== ft) fab.style.top = ft; } }, 400);
-  ebtn.addEventListener('click', (e) => { e.stopPropagation(); if (EMO.menu) { emoMenuClose(false); return; } emoMenuOpen(); if (!EMO.menu) toast('現在不能炫技', 1200); });
-  document.addEventListener('pointerdown', (e) => {
-    if (!EMO.menu || !document.body.classList.contains('touch-ui') || (e.target.closest && e.target.closest('#temo'))) return;
-    const op = e.target.closest && e.target.closest('#emo-menu [data-emo]');   // 選單按鈕每次打開重做，綁不到事件：這裡統一接
-    e.stopPropagation(); e.preventDefault(); if (op) EMO.menu.pick = op.dataset.emo; emoMenuClose(!!op);
+  // 12-24 使用者「按炫技按下去然後也延伸出一個圓圈，可以直接滑到炫技上」「八個怎麼放得下」「好就這樣」：按鈕靠左上角，畫不了整圈 → 往右下打開扇形，內外兩圈、八個一次看到。
+  //   按住滑到那格放開就做、滑回按鈕放開＝取消；點一下＝扇形留著，再點一格就做、點別的地方關掉
+  const FAN = { R0: 40, R1: 112, R2: 184, ONE: 126, A0: -4, A1: 96, id: null };   // 每格至少 44 點寬（手機按鈕的建議下限）
+  const fanAt = (x, y) => {   // 手指在哪一格：角度、距離都多給一點，滑超過邊緣還是算
+    const f = EMO.menu && EMO.menu.fan; if (!f) return -1;
+    const dx = x - f.cx, dy = y - f.cy, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) * 180 / Math.PI; if (r < FAN.R0 || r > f.R + 50 || a < FAN.A0 - 16 || a > FAN.A1 + 16) return -1;
+    const out = f.rings.length > 1 && r >= FAN.R1, g = f.rings[out ? 1 : 0], k = clamp(Math.floor((a - FAN.A0) / (FAN.A1 - FAN.A0) * g.n), 0, g.n - 1); return g.at + k;
+  };
+  const fanPick = (i) => {
+    const m = EMO.menu, k = (m && m.w[i]) || null; if (!m || k === m.pick) return; m.pick = k; if (k) buzz();
+    m.fan.el.querySelectorAll('[data-n]').forEach((x) => x.classList.toggle('on', +x.dataset.n === i)); m.fan.name.textContent = k ? wheelInfo(k).name : ''; m.fan.name.hidden = !k;
+  };
+  EMO.fan = () => {
+    if (!document.body.classList.contains('touch-ui')) return false;
+    const w = myWheel().filter(Boolean), n = w.length, b = ebtn.getBoundingClientRect(), menu = $('emo-menu'), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    const inn = n <= 5 ? 2 : 3, rings = n <= 3 ? [{ r0: FAN.R0, r1: FAN.ONE, n, at: 0 }] : [{ r0: FAN.R0, r1: FAN.R1, n: inn, at: 0 }, { r0: FAN.R1, r1: FAN.R2, n: n - inn, at: inn }], R = rings.at(-1).r1;
+    const pt = (r, a) => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)].map((v) => v.toFixed(1)).join(' ');
+    menu.querySelectorAll('button, .fan').forEach((x) => x.remove());
+    const el = document.createElement('div'), name = document.createElement('b'); el.className = 'fan'; let svg = '';
+    for (const g of rings) for (let i = 0; i < g.n; i++) {
+      const a0 = FAN.A0 + (FAN.A1 - FAN.A0) * i / g.n, a1 = FAN.A0 + (FAN.A1 - FAN.A0) * (i + 1) / g.n, arc = `A${g.r1} ${g.r1} 0 0 1 ${pt(g.r1, a1)}`;
+      svg += `<g data-n="${g.at + i}"><path class="f" d="M${pt(g.r0, a0)}L${pt(g.r1, a0)}${arc}L${pt(g.r0, a1)}A${g.r0} ${g.r0} 0 0 0 ${pt(g.r0, a0)}Z"/><path class="a" d="M${pt(g.r1, a0)}${arc}"/></g>`;
+    }
+    el.innerHTML = `<svg aria-hidden="true">${svg}</svg>`;
+    w.forEach((k, i) => { const g = rings.find((q) => i < q.at + q.n), c = document.createElement('span'), s = wheelInfo(k), [x, y] = pt((g.r0 + g.r1) / 2, FAN.A0 + (FAN.A1 - FAN.A0) * (i - g.at + 0.5) / g.n).split(' '); c.dataset.n = i; c.style.left = x + 'px'; c.style.top = y + 'px'; if (s.spray) c.append(emoSprayPic(s.spray)); else c.innerHTML = emoIcon(k); el.append(c); });
+    name.style.left = cx + R + 24 + 'px'; name.style.top = cy + 64 + 'px'; name.hidden = true; el.append(name); menu.append(el);
+    EMO.menu = { all: w, w, pages: 1, page: 0, pick: null, fan: { cx, cy, R, rings, el, name } }; menu.hidden = false; emoMenuOff(); return true;
+  };
+  ebtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation(); if (FAN.id !== null && EMO.menu) return; const was = !!EMO.menu; if (!was) emoMenuOpen(); if (!EMO.menu) { toast('現在不能炫技', 1200); return; }
+    Object.assign(FAN, { id: e.pointerId, was, slid: false }); try { ebtn.setPointerCapture(e.pointerId); } catch (er) { /* 手指已經放開 */ }
+  });
+  ebtn.addEventListener('pointermove', (e) => { const m = EMO.menu; if (e.pointerId !== FAN.id || !m || !m.fan) return; if (Math.hypot(e.clientX - m.fan.cx, e.clientY - m.fan.cy) > FAN.R0) FAN.slid = true; fanPick(fanAt(e.clientX, e.clientY)); });
+  const fanUp = (e) => { if (e.pointerId !== FAN.id) return; FAN.id = null; const m = EMO.menu; if (!m) return; if (e.type === 'pointerup' && m.pick) emoMenuClose(true); else if (e.type !== 'pointerup' || FAN.slid || FAN.was) emoMenuClose(false); };
+  ebtn.addEventListener('pointerup', fanUp); ebtn.addEventListener('pointercancel', fanUp); ebtn.addEventListener('click', (e) => e.stopPropagation());
+  document.addEventListener('pointerdown', (e) => {   // 扇形留著時：點一格就做、點別的地方關掉
+    if (!EMO.menu || !EMO.menu.fan || (e.target.closest && e.target.closest('#temo'))) return;
+    e.stopPropagation(); e.preventDefault(); fanPick(fanAt(e.clientX, e.clientY)); emoMenuClose(true);
   }, true);
   const gbtnStep = (on) => {
     // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）
     const show = on && VBSettings.values.gyroLook !== false && !document.body.classList.contains('touch-more') && (GYRO.perm === 'ask' || (GYRO.perm === 'no' && !GYRO.noHide)) && !gyroLive();
-    if (gbtn.hidden !== !show) gbtn.hidden = !show; if (show) { const t = GYRO.perm === 'no' ? '陀螺儀被拒絕：關掉 App 重開再按允許' : '📱 開啟陀螺儀'; if (gbtn.textContent !== uiT(t)) gbtn.textContent = t; }   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
+    if (gbtn.hidden !== !show) gbtn.hidden = !show; if (show) { const t = GYRO.perm === 'no' ? '陀螺儀被拒絕：關掉 App 重開再按允許' : '開啟陀螺儀'; if (gbtn.textContent !== uiT(t)) gbtn.textContent = t; }   /* 12-17 一樣就不重寫（每格重寫字會重排版面） */
   };
   addEventListener('pointerdown', () => { GYRO.tap = performance.now(); }, true);
   addEventListener('devicemotion', (e) => {

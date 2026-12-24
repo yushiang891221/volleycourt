@@ -27,8 +27,6 @@ const paths = {
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.user}</svg>`;
 document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
 ﻿let nickname=VBSettings.values.nickname, rooms=[], players=[], roomPage=0, playerPage=0, connected=false, selectedRoom=null;
-const ACCOUNT_PAGE_SIZE=24;   /* 12-16 省 Supabase 流量：一次 100 人（約 9 KB，6 小時 1200 多次＝資料量最大的一項）→ 24 人（一頁只顯示 8 人，在線的又排前面，大多用不到後面）；往後翻才讀下一批 */
-let accountChunks=new Map(), accountTotal=null, accountFailures=new Map(), accountRequests=new Map(), accountUnavailable=false, accountListStarted=false, accountTimer=null;
 let sound=false, audioContext;
 const demo=new URLSearchParams(location.search).get('demo')==='1';
 const samples=Array.from({length:8},(_,i)=>({no:101+i,name:`開發示範練球室 ${i+1}`,mode:i%2?'6v6':'2v2',count:i+1,max:20,status:i%3?'waiting':'playing',locked:i===2,latency:20+i}));
@@ -36,6 +34,7 @@ function notify(message){
  $('toast').textContent=message;$('toast').hidden=false;clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').hidden=true,4000);
  // Native dialogs occupy the top layer; display errors inside them too.
  for(const dialog of document.querySelectorAll('dialog[open]')){
+  if(!dialog.matches(':modal'))continue;   // 12-24 新大廳的介面不蓋全畫面，上面的提示看得到，不用再寫一次
   let error=dialog.querySelector('.form-error');
   if(!error){const host=dialog.querySelector('form')||dialog.querySelector('.pi-main');if(!host)continue;error=document.createElement('p');error.className='form-error';error.setAttribute('role','alert');host.append(error);}   /* 12-07：邀請隊友視窗沒有 form，以前這裡出錯 → 顯示成「組隊畫面更新失敗」 */
   error.textContent=message;
@@ -46,76 +45,8 @@ function page(prefix,index,total,size){
  $(prefix+'-page').textContent=`${current+1} / ${pages}`;
  $(prefix+'-prev').disabled=current===0;$(prefix+'-next').disabled=current===pages-1;return current;
 }
-function offlineStatus(lastSeen, now=Date.now()){
- if(!lastSeen || !Number.isFinite(Date.parse(lastSeen)))return '離線';
- const minutes=Math.max(0,Math.floor((now-Date.parse(lastSeen))/60000));
- return '離線・'+(minutes<5?'剛剛':minutes<60?`${minutes} 分鐘前`:minutes<1440?`${Math.floor(minutes/60)} 小時前`:`${Math.floor(minutes/1440)} 天前`);
-}
-function mergePlayers(online, accounts, selfId, selfName, now=Date.now()){
- const onlineByName=new Map(online.map(p=>[p.name,p]));
- return (accounts||[]).map(a=>{
-  const active=onlineByName.get(a.nickname);
-  return active
-   ? {...active,last_seen_at:a.last_seen_at||active.last_seen_at,offline:false,self:active.id===selfId||a.nickname===selfName}
-   : {name:a.nickname,last_seen_at:a.last_seen_at,status:offlineStatus(a.last_seen_at,now),offline:true,self:a.nickname===selfName};
- });
-}
-function loadAccountPage(offset,force=false){
- if(!accountListStarted)return;
- if(accountRequests.has(offset))return accountRequests.get(offset);
- if(!force&&accountChunks.has(offset))return;
- const failedAt=accountFailures.get(offset)||0;
- if(!force&&Date.now()-failedAt<30000)return;
- const request=(async()=>{
-  try{
-   const {getAccountService}=await import('./auth.js');
-   const service=await getAccountService();
-   const rows=service?await service.rpc('lobby_accounts_page',{p_limit:ACCOUNT_PAGE_SIZE,p_offset:offset}):[];
-   const totalRow=Array.isArray(rows)?rows.find(row=>row.total_count!==null&&row.total_count!==undefined):null;
-   if(totalRow)accountTotal=Math.max(0,Number(totalRow.total_count)||0);
-   const pageRows=Array.isArray(rows)?rows.filter(row=>row.nickname):[];
-   accountChunks.delete(offset);accountChunks.set(offset,{rows:pageRows,loadedAt:Date.now()});
-   while(accountChunks.size>30)accountChunks.delete(accountChunks.keys().next().value);
-   accountFailures.delete(offset);accountUnavailable=false;
-   try{const c=JSON.parse(sessionStorage.getItem(ACCOUNT_CACHE)||'{}');c[offset]={rows:pageRows,at:Date.now()};c.total=accountTotal;sessionStorage.setItem(ACCOUNT_CACHE,JSON.stringify(c));}catch{}   /* 12-11 存在這個分頁：打完比賽回大廳 5 分鐘內不重讀 */
-   if(accountTotal!==null)playerPage=Math.min(playerPage,Math.max(0,Math.ceil((accountTotal+players.length)/playersPerPage)-1));
-  }catch{
-   accountFailures.set(offset,Date.now());accountUnavailable=true;
-  }finally{
-   accountRequests.delete(offset);
-   if(accountListStarted)renderPlayers();
-  }
- })();
- accountRequests.set(offset,request);
- return request;
-}
-function refreshAccounts(auto){
- if(auto&&(document.hidden||!$('players')?.offsetParent))return;
- refreshAccounts.at=Date.now();   /* 12-07 省資料庫流量：分頁在背景、名單沒顯示（手機切到別的分頁）就不自動更新；回來時再補 */
- const first=Math.max(0,playerPage*playersPerPage-players.length),end=accountTotal===null?first+1:Math.min(accountTotal,first+playersPerPage),offsets=new Set();   /* 名單前面先列在線的人 */
- for(let i=first;i<end;){const offset=Math.floor(i/ACCOUNT_PAGE_SIZE)*ACCOUNT_PAGE_SIZE;offsets.add(offset);i=offset+ACCOUNT_PAGE_SIZE;}
- return Promise.all([...offsets].map(offset=>loadAccountPage(offset,true)));
-}
-/* 12-11 省資料庫流量：名單（一次 100 人）每回大廳都重讀 → 這個分頁 5 分鐘內讀過就先用存著的，之後照常每 10 分鐘更新 */
-const ACCOUNT_CACHE='vb.lobby.accounts2';   /* 12-16 一批人數改了：換新名字，不拿舊的 100 人那份 */
-function restoreAccounts(){
- try{
-  const c=JSON.parse(sessionStorage.getItem(ACCOUNT_CACHE)||'null'),first=c&&c[0];
-  if(!first||!Array.isArray(first.rows)||Date.now()-first.at>5*60*1000)return false;
-  for(const [k,v] of Object.entries(c))if(/^\d+$/.test(k)&&Array.isArray(v?.rows)&&Date.now()-v.at<5*60*1000)accountChunks.set(+k,{rows:v.rows,loadedAt:v.at});
-  if(Number.isFinite(c.total))accountTotal=c.total;
-  refreshAccounts.at=first.at;renderPlayers();return true;
- }catch{return false;}
-}
-function startAccountList(){
- if(accountListStarted)return;
- accountListStarted=true;
- import('./last-seen.js').then(({startLastSeen})=>startLastSeen()).catch(()=>{});
- if(!restoreAccounts())refreshAccounts();
- accountTimer=setInterval(()=>refreshAccounts(true),10*60*1000);   /* 12-07 使用者：名單更新再放慢，10 分鐘一次（按重新整理照樣馬上更新） */
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-(refreshAccounts.at||0)>10*60*1000)refreshAccounts(true);});
- setInterval(renderPlayers,60*1000);
-}
+/* 12-24 使用者：「只列在線的就好」：拿掉離線帳號名單（連同每 10 分鐘向資料庫讀的那段）；最後上線時間照樣回報 */
+function startPresence(){import('./last-seen.js').then(({startLastSeen})=>startLastSeen()).catch(()=>{});}
 let playersPerPage=8,playerRowH=0,playerListH=0;
 function fitPlayerPage(){
  const list=$('players'), rows=list.querySelectorAll('.player');
@@ -127,7 +58,9 @@ function fitPlayerPage(){
  if(!playerRowH)return;
  const css=getComputedStyle(list), gap=parseFloat(css.rowGap)||0;
  const height=list.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom);
- const size=Math.max(1,Math.floor((height+gap)/(playerRowH+gap)));
+ /* 12-24 使用者：「怎麼一頁3個人」：好友面板的「在線」排成兩欄，以前只當一欄算 → 乘上實際欄數 */
+ const cols=css.display==='grid'?Math.max(1,css.gridTemplateColumns.split(' ').length):1;
+ const size=cols*Math.max(1,Math.floor((height+gap)/(playerRowH+gap)));
  if(size===playersPerPage)return;
  playerPage=Math.floor(playerPage*playersPerPage/size);
  playersPerPage=size;
@@ -135,36 +68,20 @@ function fitPlayerPage(){
 }
 function renderPlayers(){
  const list=$('players');list.replaceChildren();
- /* 12-07 使用者：在線的人要排最上面（分批載入後只照資料庫最後上線時間排，在線的會夾在離線中間）→ 先列在線（自己第一），再列帳號名單裡不在線的 */
- const on=[...players].sort((a,b)=>Number(b.id===VBLobby.id)-Number(a.id===VBLobby.id)||a.name.localeCompare(b.name)),onNames=new Set(on.map(p=>p.name)),nOn=on.length;
- /* 12-07 修正：帳號名單本來就含在線的人（照最後上線排，通常就在最前面），以前直接按位置切、遇到在線的就拿掉 → 第一頁只剩在線的人、總數也重複算。
-    改成：照順序走帳號名單、跳過在線的，取這一頁需要的第幾到第幾個離線帳號；還沒載到的那批先去載，載好會再畫一次 */
- let dup=0;for(const [,c] of accountChunks)for(const r of c.rows||[])if(onNames.has(r.nickname))dup++;
- const total=nOn+Math.max(0,(accountTotal??0)-dup);
- playerPage=page('players',playerPage,total,playersPerPage);
- const first=playerPage*playersPerPage,end=accountTotal===null?first+playersPerPage:Math.min(total,first+playersPerPage);
- const o0=Math.max(0,first-nOn),o1=Math.max(0,end-nOn),offsets=new Set(),visibleRows=[];
- for(let i=0,k=0;k<o1&&(accountTotal===null||i<accountTotal);i++){
-  const offset=Math.floor(i/ACCOUNT_PAGE_SIZE)*ACCOUNT_PAGE_SIZE,chunk=accountChunks.get(offset);
-  if(!chunk){offsets.add(offset);break;}
-  const row=chunk.rows[i-offset];if(!row){if(chunk.rows.length<ACCOUNT_PAGE_SIZE)break;continue;}
-  if(onNames.has(row.nickname))continue;
-  if(k>=o0)visibleRows.push(row);k++;
- }
- if(o1>0&&!accountChunks.size)offsets.add(0);
- if(accountListStarted)for(const offset of offsets)if(!accountChunks.has(offset)&&!accountRequests.has(offset))loadAccountPage(offset);
- const pageUnavailable=[...offsets].some(offset=>accountFailures.has(offset)&&!accountChunks.has(offset));
- const all=on.slice(first,Math.min(end,nOn)).map(p=>({...p,offline:false,self:p.id===VBLobby.id})).concat(mergePlayers([],visibleRows,VBLobby.id,nickname));
+ /* 自己第一，其他照名字 */
+ const on=[...players].sort((a,b)=>Number(b.id===VBLobby.id)-Number(a.id===VBLobby.id)||a.name.localeCompare(b.name));
+ playerPage=page('players',playerPage,on.length,playersPerPage);
+ const first=playerPage*playersPerPage,all=on.slice(first,first+playersPerPage).map(p=>({...p,self:p.id===VBLobby.id}));
  for(const p of all){
-  const row=document.createElement('div');row.className='player'+(p.self?' self':'')+(p.offline?' offline':'');
+  const row=document.createElement('div');row.className='player'+(p.self?' self':'');
   row.innerHTML=`<span class="avatar">${icon('user')}</span><div class="player-identity"><strong></strong><div class="player-level"></div></div><span class="state"></span>`;
   const label=p.name+(p.self?'（你）':'');row.querySelector('strong').textContent=label;row.querySelector('strong').title=p.self?'點一下看自己的個人檔案':'點一下查看更多';row.querySelector('strong').dataset.player=p.name;/* 12-09 使用者：大廳點自己也能看個人檔案 */
   row.querySelector('.player-level').textContent=p.no?`NO.${p.no}`:'';
   const state=row.querySelector('.state');state.textContent=p.status;
   state.classList.toggle('busy',p.status==='比賽中');state.classList.toggle('practice',p.status==='練習中');state.classList.toggle('in-room',p.status==='房間中');state.classList.toggle('matching',p.status==='匹配中');list.append(row);
  }
- $('player-count').textContent=accountTotal===null?(accountUnavailable?`在線 ${players.length} 人`:`在線 ${players.length} 人・名單載入中`):`在線 ${players.length} 人・共 ${accountTotal} 人`;
- $('player-note').textContent=pageUnavailable?'名單載入失敗，請點重新整理重試':connected?'':'正在重新連線，名單可能尚未更新';
+ $('player-count').textContent=`在線 ${players.length} 人`;
+ $('player-note').textContent=connected?'':'正在重新連線，名單可能尚未更新';
  fitPlayerPage();
 }
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(fitPlayerPage).observe($('players'));
@@ -185,6 +102,7 @@ function fitRoomRows(){
 }
 if(typeof ResizeObserver!=='undefined'){const ro=new ResizeObserver(()=>fitRoomRows());ro.observe($('rooms'));const watchChat=()=>{const c=document.querySelector('#lobby-shell .chat');if(c)ro.observe(c);else setTimeout(watchChat,1000);};watchChat();}
 function renderRooms(){
+ if(window.VBLobbyNew){dispatchEvent(new CustomEvent('vb-rooms',{detail:{rooms:demo&&!connected?samples:rooms,connected}}));return;}   /* 12-24 新大廳自己畫（js/lobby-panels.js） */
  const target=$('rooms');target.replaceChildren();
  const all=(demo&&!connected?samples:rooms).filter(r=>$('filter').value==='all'||r.mode===$('filter').value);
  const per=document.documentElement.classList.contains('m-touch')?4:roomRowsN*2;   /* 12-16 使用者：手機版好擠、房間名稱被壓 → 手機一頁 4 間（2×2），卡片高一點；電腦版照空間放幾排（fitRoomRows） */
@@ -225,7 +143,7 @@ const partyChat=(()=>{let pid=null,log=[],last=0;const sel=()=>$('chat').querySe
 function appendChat(c,play=false){
  const bad=globalThis.VBProfanity;if(bad)c={...c,name:bad.maskText(c.name),text:bad.maskText(c.text)};   /* 12-11 髒話打星號（js/profanity.js） */
  if(c.lfg)return lfgLine(c,play);
- const ann=!!c.gm&&c.text.startsWith('【公告】'),p=document.createElement('p');p.className='chat-line'+(ann?' gm':'');p.textContent=ann?`📢 公告：${c.text.slice(4)}`:`[大廳] ${c.name}：${c.text}`;$('messages').append(p);   /* 12-11 gm＝伺服器認出的管理員帳號（server.mjs VOLLEY_ADMINS），顯眼樣式；12-14 使用者：只有「/公告」發的才顯眼，管理員一般打字跟大家一樣 */
+ const ann=!!c.gm&&c.text.startsWith('【公告】'),p=document.createElement('p');p.className='chat-line'+(ann?' gm':'');p.textContent=ann?`公告：${c.text.slice(4)}`:`[大廳] ${c.name}：${c.text}`;$('messages').append(p);   /* 12-11 gm＝伺服器認出的管理員帳號（server.mjs VOLLEY_ADMINS），顯眼樣式；12-14 使用者：只有「/公告」發的才顯眼，管理員一般打字跟大家一樣 */
  const lines=$('messages').querySelectorAll('.chat-line');if(lines.length>50)lines[0].remove();$('messages').scrollTop=$('messages').scrollHeight;
  if(play)ding();
 }
@@ -241,11 +159,11 @@ function lfgButton(on){
 function lfgLine(c,play){
  const mode=c.lfg.mode==='6v6'?'6 對 6':'2 對 2',mine=c.name===nickname,fresh=Date.now()-(c.at||0)<LFG_MS;
  const go=cls=>{const b=document.createElement('button');b.type='button';if(cls)b.className=cls;b.textContent='加入';b.onclick=()=>{$('room-alert')?.remove();if(Date.now()-(c.at||0)>=LFG_MS)return notify('這個揪團已經過期了');window.VBLfg?.join(c.lfg.code);};return b;};
- const p=document.createElement('p');p.className='chat-line room-open lfg';p.textContent=`[揪團] ${c.name} 找人打 ${mode}，還缺 ${c.lfg.need} 人`;if(!mine&&fresh)p.append(go());$('messages').append(p);
+ const p=document.createElement('p');p.className='chat-line room-open lfg';p.dataset.at=c.at||Date.now();if(mine)p.dataset.mine='1';p.textContent=`[揪團] ${c.name} 找人打 ${mode}，還缺 ${c.lfg.need} 人`;if(!mine&&fresh)p.append(go());$('messages').append(p);
  const lines=$('messages').querySelectorAll('.chat-line');if(lines.length>50)lines[0].remove();$('messages').scrollTop=$('messages').scrollHeight;
  if(!play||mine||!globalThis.VBIntro?.entered)return;
  $('room-alert')?.remove();clearTimeout(roomCardT);   // 右上小卡（跟有人開房一樣）
- const k=document.createElement('div');k.id='room-alert';k.className='room-alert';k.setAttribute('role','status');
+ const k=document.createElement('div');k.id='room-alert';k.className='room-alert ra-lfg';k.setAttribute('role','status');
  k.innerHTML='<span class="ra-mode"></span><span class="ra-t"><b></b><small></small></span>';
  k.querySelector('.ra-mode').textContent=mode.replace(/ /g,'');k.querySelector('b').textContent=`${c.name} 在揪團`;k.querySelector('small').textContent=`還缺 ${c.lfg.need} 人・按加入直接組隊`;
  const x=document.createElement('button');x.type='button';x.className='ra-x';x.textContent='✕';x.setAttribute('aria-label','關閉');x.onclick=()=>k.remove();
@@ -300,9 +218,10 @@ function roomInvited(m){
 function enter(m){const q=new URLSearchParams({site:'bs-shenjing',room:m.code,mode:m.mode});if(m.host)q.set('host','1');VBLobby.carry(q);location.href=`gym.html?${q}`;}
 // 真的進到大廳（登入、取好暱稱之後）才連上大廳名單：被別處登入踢回首頁的分頁、還沒登入的人不會掛在在線名單上
 let client=null;
+const guest=()=>!!window.VBGuest?.on;   // 12-24 訪客（沒登入）：不連大廳、不讀寫帳號資料、不問暱稱（js/guest.js）
 window.VBPartyBridge = { ready:false, party:null, get online(){ return connected; }, get players(){ return connected ? players : []; }, send(m){ return !!client?.send(m); }, notify };
 const lobbyHello = status => ({name:nickname||'球友',status:status||'大廳中',title:window.PlayOneLobby?.getTitle?.()||''});
-function connectLobby(){if(client)return;startAccountList();client=VBLobby.connect({idle:5*60*1000,busy:()=>window.__mmShown==='匹配中'||!!window.__cupWait,   /* 12-23 切到背景 5 分鐘就離線，配對中、盃賽等候室除外 */ hello:()=>lobbyHello('大廳中'),onstate:state=>{
+function connectLobby(){if(client||guest())return;startPresence();client=VBLobby.connect({idle:5*60*1000,busy:()=>window.__mmShown==='匹配中'||!!window.__cupWait,   /* 12-23 切到背景 5 分鐘就離線，配對中、盃賽等候室除外 */ hello:()=>lobbyHello('大廳中'),onstate:state=>{
  connected=state==='online';window.VBPartyBridge.ready=false;
  // socket 在 onstate 返回後送 hello；微任務確保 party-sync 排在 hello 後。
  if(connected)queueMicrotask(()=>{if(client?.send({k:'party-sync'})){window.VBPartyBridge.ready=true;dispatchEvent(new Event('vb-party-ready'));}});$('connection-status').textContent=({online:'已連線',connecting:'連線中…',offline:'連不上 · 自動重試中'})[state];$('connection-dot').dataset.state=state;renderRooms();renderPlayers();
@@ -337,11 +256,13 @@ function connectLobby(){if(client)return;startAccountList();client=VBLobby.conne
  if(m.k==='chat')appendChat(m.chat,true);if(m.k==='error')notify(m.reason);if(m.k==='joined')enter(m);if(m.k==='room-invited')roomInvited(m);
 }});}
 if(globalThis.VBIntro?.entered)connectLobby();else addEventListener('vb-lobby-enter',connectLobby,{once:true});
-function send(m){if(!client||!client.send(m))notify('大廳尚未連線，請稍後再試');}
+function send(m){if(guest())return;if(!client||!client.send(m))notify('大廳尚未連線，請稍後再試');}
+// 12-24 新大廳的「自訂房間」面板用（js/lobby-panels.js）
+window.VBRooms={get list(){return demo&&!connected?samples:rooms;},get connected(){return connected;},join(r){if(demo&&!connected)return notify('這是示範房間');if(r.locked){selectedRoom=r.no;$('join-password').value='';$('password-dialog').showModal();}else send({k:'join',no:r.no});},quick:mode=>send({k:'quick',mode:mode||'all'}),refresh:()=>send({k:'refresh'})};
 // WEB-011 好友：底下按鈕開好友面板（在大廳的好友會亮綠點）、在線玩家清單上可以直接加好友
 window.VBOpenFriends = (name = null) => import('./friends.js').then(({ openFriendsPanel }) => openFriendsPanel(() => players.map(p => p.name), name)).catch(() => {});   // 12-19 私訊小卡「看訊息」直接打開那位好友
 $('friends-open').addEventListener('click', () => import('./friends.js').then(({ openFriendsPanel }) => openFriendsPanel(() => players.map(p => p.name))).catch(() => notify('好友載入失敗，請稍後重試')));
-addEventListener('vb-lobby-enter', () => import('./friends.js').then(({ startBadge }) => startBadge()).catch(() => {}), { once: true });
+addEventListener('vb-lobby-enter', () => guest() || import('./friends.js').then(({ startBadge }) => startBadge()).catch(() => {}), { once: true });
 /* 12-10 使用者：底下「成就系統」鈕拿掉（成就系統在「個人檔案」的分頁裡） */
 $('team-open').addEventListener('click', () => import('./character-panel.js').then(({ openTeamPanel }) => openTeamPanel()).catch(() => notify('球隊載入失敗，請稍後重試')));
 $('equip-open').addEventListener('click', () => import('./character-panel.js').then(({ openEquipPanel }) => openEquipPanel()).catch(() => notify('裝備載入失敗，請稍後重試')));
@@ -350,16 +271,14 @@ $('system-settings').addEventListener('click',()=>VBSettings.open());
 $('feedback-open').addEventListener('click',()=>import('./feedback.js').then(m=>m.openFeedback()).catch(()=>notify('建議信箱暫時無法開啟，請稍後再試')));
 $('mail-open').addEventListener('click',()=>import('./system-mail.js').then(m=>m.openSystemMail()).catch(()=>notify('系統郵件暫時無法開啟，請稍後再試')));
 $('about-open').addEventListener('click',()=>import('./about-game.js?v=1222').then(m=>m.openAboutGame()).catch(()=>notify('暫時無法開啟，請稍後再試')));
-const initMailBadge=()=>import('./system-mail.js').then(m=>m.initMailNotifications()).catch(()=>{});
+const initMailBadge=()=>guest()||import('./system-mail.js').then(m=>m.initMailNotifications()).catch(()=>{});
 if(globalThis.VBIntro?.entered)initMailBadge();else addEventListener('vb-lobby-enter',initMailBadge,{once:true});
 /* 12-17 邀請好友送噴漆（js/invite.js）：點 ?ref= 連結進來先記下；進大廳時記邀請人、玩完新手教學就回報 */
 import('./invite.js').then(m=>m.catchRef()).catch(()=>{});
-const initInvite=()=>import('./invite.js').then(m=>m.syncInvite()).catch(()=>{});
+const initInvite=()=>guest()||import('./invite.js').then(m=>m.syncInvite()).catch(()=>{});
 if(globalThis.VBIntro?.entered)initInvite();else addEventListener('vb-lobby-enter',initInvite,{once:true});
-addEventListener('vb-settings-change',()=>{nickname=VBSettings.values.nickname;send({k:'hello',name:nickname,status:'大廳中'});longNameHint();});
-// 2026-12-06 使用者：暱稱改成最多 8 個字；以前取超過 8 個字的照用（名條上的字壓窄塞進去），進大廳提示一次建議改名
-function longNameHint(){if([...(nickname||'')].length<=8||!globalThis.VBIntro?.entered)return;try{if(sessionStorage.getItem('vb.longNameHint'))return;sessionStorage.setItem('vb.longNameHint','1');}catch{}setTimeout(()=>notify(`暱稱「${nickname}」超過 8 個字，名條上的字會被壓窄；建議到「球衣與裝備」改成 8 個字以內`),2500);}
-if(globalThis.VBIntro?.entered)longNameHint();else addEventListener('vb-lobby-enter',longNameHint,{once:true});
+addEventListener('vb-settings-change',()=>{nickname=VBSettings.values.nickname;send({k:'hello',name:nickname,status:'大廳中'});});
+// 2026-12-24 使用者：「只擋新的 也不提醒」：以前取的長名字、有符號的名字照用、不跳建議改名（名條上的字會壓窄塞進去）
 let tutorialWelcomeHandled=false;
 function offerTutorial(){
  if(tutorialWelcomeHandled)return;
@@ -383,6 +302,7 @@ $('tutorial-start').addEventListener('click',()=>{dismissTutorial();enterPractic
 $('tutorial-welcome').addEventListener('cancel',e=>{e.preventDefault();dismissTutorial();});
 $('nickname').addEventListener('close',()=>{if(nickname)offerTutorial();});
 function welcome(){
+ if(guest())return;
  const news=$('lobby-news');
  const askForNickname=()=>{if(!nickname)$('nickname').showModal();else offerTutorial();};
  let seen;
@@ -398,10 +318,10 @@ $('nickname').addEventListener('cancel',e=>e.preventDefault());
 $('name-form').addEventListener('submit',e=>{e.preventDefault();nickname=$('name').value.trim();const error=VBSettings.nicknameError(nickname);if(error){$('name').setCustomValidity(error);$('name').reportValidity();return;}if(!VBSettings.update({nickname}))notify('瀏覽器無法儲存暱稱');send({k:'hello',name:nickname,status:'大廳中'});$('nickname').close();});
 $('name').addEventListener('input',()=>$('name').setCustomValidity(''));
 addEventListener('vb-progress-change',()=>{if(client)client.send({k:'hello',...lobbyHello(window.__mmShown||'大廳中')});});
- $('filter').addEventListener('change',()=>{roomPage=0;renderRooms();});$('refresh').addEventListener('click',()=>{send({k:'refresh'});refreshAccounts();});
+ $('filter').addEventListener('change',()=>{roomPage=0;renderRooms();});$('refresh').addEventListener('click',()=>{send({k:'refresh'});});
 for(const [prefix,render] of [['rooms',renderRooms],['players',renderPlayers]])for(const [direction,step] of [['prev',-1],['next',1]])$(prefix+'-'+direction).addEventListener('click',()=>{if(prefix==='rooms')roomPage+=step;else playerPage+=step;render();});
 $('create').addEventListener('click',()=>$('room-dialog').showModal());$('cancel').addEventListener('click',()=>$('room-dialog').close());
-$('room-form').addEventListener('submit',e=>{e.preventDefault();send({k:'create',name:$('room-name').value.trim(),mode:$('mode').value,password:$('password').value});$('password').value='';});
+$('room-form').addEventListener('submit',e=>{e.preventDefault();const P=globalThis.VBProfanity;if(P?.hasEmoji($('room-name').value)){notify(P.EMOJI_NAME_MSG);return;}   /* 12-24 房名不能有表情符號（台北也會拿掉） */ send({k:'create',name:$('room-name').value.trim(),mode:$('mode').value,password:$('password').value});$('password').value='';});
 $('password-form').addEventListener('submit',e=>{e.preventDefault();send({k:'join',no:selectedRoom,password:$('join-password').value});$('join-password').value='';});$('password-cancel').addEventListener('click',()=>$('password-dialog').close());
 $('practice').addEventListener('click',()=>enterPractice());
 $('quick').addEventListener('click',()=>send({k:'quick',mode:$('filter').value}));

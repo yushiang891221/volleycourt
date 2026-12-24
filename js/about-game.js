@@ -48,8 +48,8 @@ const SOCIAL = [
 // 12-22 使用者（宣傳線轉）「LINE 社群放進遊戲裡」→ 大廳上方（js/lobby-hud.js、js/lobby-mobile.js）＋這裡首頁；點了另開新分頁。網址三處要一起改
 export const LINE_GROUP = 'https://line.me/ti/g2/CdxbsO3Ci1huLrYHM_twWUVyFrNpxQ4ceb4NZA';
 const LINE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9L9.5 22l4.3-3.2C18.6 18 22 14.8 22 11c0-4.4-4.5-8-10-8z"/></svg>';
-const lineHtml = `<div class="ag-social ag-line-row"><a class="ag-sns ag-line" href="${LINE_GROUP}" target="_blank" rel="noopener noreferrer"><span class="ag-sns-ic" aria-hidden="true">${LINE_SVG}</span><span class="ag-sns-txt"><small>LINE 社群</small><b>PLAYONE排球遊戲</b></span><i aria-hidden="true">↗</i></a></div>`;   // 放在「追蹤送噴漆」下面：點 LINE 不算追蹤脆
-const socialHtml = (list) => `<div class="ag-social">${list.map((s) => `<a class="ag-sns" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><span class="ag-sns-ic" aria-hidden="true">@</span><span class="ag-sns-txt"><small>${esc(s.name)}</small><b>${esc(s.handle)}</b></span><i aria-hidden="true">↗</i></a>`).join('')}</div><p class="ag-gift"><span class="ag-gift-img" aria-hidden="true"></span><span class="ag-gift-txt">追蹤送「問號」噴漆，到系統郵件領</span></p>`+ lineHtml;
+const lineHtml = `<div class="ag-social ag-line-row"><a class="ag-sns ag-line" href="${LINE_GROUP}" target="_blank" rel="noopener noreferrer"><span class="ag-sns-ic" aria-hidden="true">${LINE_SVG}</span><span class="ag-sns-txt"><small>LINE 社群</small><b>PLAYONE排球遊戲</b></span><i aria-hidden="true">${uiIcon('out')}</i></a></div>`;   // 放在「追蹤送噴漆」下面：點 LINE 不算追蹤脆
+const socialHtml = (list) => `<div class="ag-social">${list.map((s) => `<a class="ag-sns" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><span class="ag-sns-ic" aria-hidden="true">@</span><span class="ag-sns-txt"><small>${esc(s.name)}</small><b>${esc(s.handle)}</b></span><i aria-hidden="true">${uiIcon('out')}</i></a>`).join('')}</div><p class="ag-gift"><span class="ag-gift-img" aria-hidden="true"></span><span class="ag-gift-txt">追蹤送「問號」噴漆，到系統郵件領</span></p>`+ lineHtml;
 // 12-16 使用者：點脆追蹤送「問號」噴漆，改成寄系統郵件領（js/follow-gift.js）：這裡點脆也算去過脆，回到遊戲後信裡就能領
 const FOLLOW_SPRAY = 'qmark';
 async function paintGift(box) {
@@ -60,13 +60,14 @@ async function paintGift(box) {
   if (await followClaimed(owner)) { box.classList.add('got'); box.querySelector('.ag-gift-txt').textContent = '已拿到「問號」噴漆'; }
 }
 import { CHANGELOG } from './changelog.js?v=1216a';
+import { uiIcon } from './ui-icons.js';
 const logHtml = (list) => `<ol class="ag-log">${list.map((e) => `<li><b>${esc(e.d)}</b><ul>${e.t.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')}</ol>`;
 const PAGES = [
-  { id: 'home', icon: '🏠', title: '首頁', kicker: 'PLAY ONE', body: [], social: SOCIAL },
-  { id: 'story', icon: '💡', title: '創作想法', kicker: 'PLAY ONE · 創作想法', body: [], story: STORY },   // 12-12 先藏起來；12-16 使用者給了圖和字，放回來
-  { id: 'promo', icon: '🎬', title: '宣傳影片', kicker: 'PLAY ONE · 宣傳影片', body: [], links: PROMO_LINKS },
-  { id: 'log', icon: '📝', title: '更新紀錄', kicker: 'PLAY ONE · 更新紀錄', body: [], log: CHANGELOG },   // 12-16 使用者：關於遊戲新增更新紀錄（內容在 js/changelog.js）
-  { id: 'support', icon: '🤝', title: '贊助資訊', kicker: 'PLAY ONE · 贊助', body: [], hidden: true },
+  { id: 'home', icon: 'home', title: '首頁', kicker: 'PLAY ONE', body: [], social: SOCIAL },
+  { id: 'story', icon: 'bulb', title: '創作想法', kicker: 'PLAY ONE · 創作想法', body: [], story: STORY },   // 12-12 先藏起來；12-16 使用者給了圖和字，放回來
+  { id: 'promo', icon: 'film', title: '宣傳影片', kicker: 'PLAY ONE · 宣傳影片', body: [], links: PROMO_LINKS },
+  { id: 'log', icon: 'note', title: '更新紀錄', kicker: 'PLAY ONE · 更新紀錄', body: [], log: CHANGELOG },   // 12-16 使用者：關於遊戲新增更新紀錄（內容在 js/changelog.js）
+  { id: 'support', icon: 'heart', title: '贊助資訊', kicker: 'PLAY ONE · 贊助', body: [], hidden: true },
 ].filter((p) => !p.hidden);
 let dialog;
 // 樣式也帶版本號（index.html 裡的 about-game.css 會被瀏覽器存 4 小時，改版後舊樣式蓋不掉）
@@ -81,8 +82,8 @@ function ensureDialog() {
   dialog = document.createElement('dialog');
   dialog.id = 'about-game';
   dialog.setAttribute('aria-labelledby', 'about-game-title');
-  dialog.innerHTML = `<header class="ag-top"><span aria-hidden="true">🏐</span><h2 id="about-game-title">關於遊戲</h2><button type="button" class="ag-close" aria-label="關閉">×</button></header>
-    <div class="ag-layout"><nav class="ag-list" aria-label="關於遊戲">${PAGES.map((p) => `<button type="button" class="ag-row" data-page="${p.id}"><span class="ag-ic" aria-hidden="true">${p.icon}</span><b>${esc(p.title)}</b>${p.id === 'story' && !storySeen() ? '<i class="ag-new" aria-label="還沒看過"></i>' : ''}</button>`).join('')}</nav>
+  dialog.innerHTML = `<header class="ag-top"><span aria-hidden="true">${uiIcon('ball')}</span><h2 id="about-game-title">關於遊戲</h2><button type="button" class="ag-close" aria-label="關閉">×</button></header>
+    <div class="ag-layout"><nav class="ag-list" aria-label="關於遊戲">${PAGES.map((p) => `<button type="button" class="ag-row" data-page="${p.id}"><span class="ag-ic" aria-hidden="true">${uiIcon(p.icon)}</span><b>${esc(p.title)}</b>${p.id === 'story' && !storySeen() ? '<i class="ag-new" aria-label="還沒看過"></i>' : ''}</button>`).join('')}</nav>
     ${PAGES.map((p) => `<article class="ag-detail" data-page-detail="${p.id}" hidden><p class="ag-kicker">${esc(p.kicker)}</p><h3>${esc(p.title)}</h3>${p.body.map((t) => `<p>${esc(t)}</p>`).join('')}${p.social ? socialHtml(p.social) : ''}${(p.links || []).length ? `<div class="ag-videos">${p.links.filter((l) => ytOk(l.yt)).map(ytCard).join('')}</div>` : ''}${(p.log || []).length ? logHtml(p.log) : ''}${(p.story || []).length ? storyHtml(p.story) : ''}${p.body.length || (p.links || []).length || (p.story || []).length || (p.social || []).length || (p.log || []).length ? '' : '<p class="ag-soon">準備中，敬請期待</p>'}</article>`).join('')}</div>`;
   document.body.append(dialog);
   dialog.querySelector('.ag-close').addEventListener('click', () => dialog.close());

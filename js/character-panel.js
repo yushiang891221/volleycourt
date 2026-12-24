@@ -8,6 +8,9 @@ import { decodeJersey, PALETTE, CUTS } from './jersey.js';
 import { BALLS, TEST_SITE, WEEK_ON, myBall, setMyBall, weekGot } from './ball-look.js';
 import { LIMITED_TEES } from './jersey-limited.js';
 import { SPRAYS, drawSpray, mySpray, setMySpray, ownedSprays } from './spray.js';
+import { emoIcon, WHEEL_RING, WHEEL_MOUSE } from './emote-icons.js';
+import { uiIcon } from './ui-icons.js';
+import { artIcon } from './art-icons.js';
 import { safeRenderer, idleRenderer } from './gl-safe.js';
 
 let editing = false;
@@ -69,6 +72,9 @@ async function previewDraw(img, code, opt, getR) {
     target.y += 0.015;
     camera.position.set(target.x, target.y + 0.02, target.z + 0.52);
     camera.lookAt(target);
+  }
+  else if (opt.bust) {   // 12-24 新大廳隊伍畫面：腰以上，跟著頭的高度（高矮不同都在同一個位置）
+    const y = (av.real?.B?.head?.getWorldPosition(new THREE.Vector3()).y || 1.3) - .2; camera.position.set(.3, y + .03, 1.5); camera.lookAt(0, y, 0);
   }
   else if (opt.tight) { camera.position.set(.25, 1.0, 2.65); camera.lookAt(0, .8, 0); } else { camera.position.set(.35, 1.0, 2.95); camera.lookAt(0, .78, 0); }   // tight＝裝備面板的大預覽；head＝天梯用大頭照
   previewR.render(scene, camera); img.src = previewR.domElement.toDataURL();
@@ -175,9 +181,9 @@ export function livePreview(old, bg = '#0B362B') {   // bg＝null：透明底（
     dispose() { cancelAnimationFrame(raf); renderer.dispose(); renderer.forceContextLoss(); },
   };
 }
-// 球衣與裝備（三欄）：左＝角色預覽（可轉）、目前穿戴、玩家資料（可改暱稱）、調整外觀；中＝分類＋物品格；右＝稱號、T 輪盤動作
+// 球衣與裝備（三欄）：左＝角色預覽（可轉）、目前穿戴、玩家資料、調整外觀；右＝分類＋物品格；點炫技會跳出輪盤選位置
 //   護膝存在外觀裡（會同步到帳號）；帽子、眼鏡、項鍊、護腕存在這台電腦；球隊球衣要加入球隊才有
-const EQ_TABS = [['jersey', '球衣', '👕'], ['knee', '護膝', '🦵'], ['hat', '帽子', '🧢'], ['glasses', '眼鏡', '🕶️'], ['neck', '項鍊', '📿'], ['wrist', '護腕', '🎽'], ['band', '頭帶', '🎀'], ['sleeve', '袖套', '🦾'], ['tape', '膠帶', '🩹'], ['elbow', '護肘', '💪'], ['ankle', '護踝', '🦶'], ['shoe', '球鞋', '👟'], ['ball', '排球', '🏐'], ['spray', '炫技', '✨']].filter(([k]) => (k !== 'ball' && k !== 'spray') || WEEK_ON);   // 排球分頁跟著七天任務，正式站先不顯示
+const EQ_TABS = [['jersey', '球衣'], ['knee', '護膝'], ['hat', '帽子'], ['glasses', '眼鏡'], ['neck', '項鍊'], ['wrist', '護腕'], ['band', '頭帶'], ['sleeve', '袖套'], ['tape', '膠帶'], ['elbow', '護肘'], ['ankle', '護踝'], ['shoe', '球鞋'], ['ball', '排球'], ['spray', '炫技']].filter(([k]) => (k !== 'ball' && k !== 'spray') || WEEK_ON);   // 排球分頁跟著七天任務，正式站先不顯示
 // 12-16 分頁照部位分類、圖示改線條圖（使用者：分頁「全部擠在一起」「要用 icon 但不想用 emoji」「把類別分類好」）
 //   EQ_TABS／tabsNow 還是一格一格的部位（目前穿戴清單用）；上面的分頁改用 EQ_GROUPS，一個分頁裡分段列出
 const SVG = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -194,33 +200,14 @@ const PART_GROUP = { jersey: 'jersey', hat: 'head', glasses: 'head', neck: 'head
 const partIcon = (k) => GROUP_ICON[PART_GROUP[k]] || GROUP_ICON.jersey;
 const ICON_LOCK = SVG('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>');
 const ICON_NONE = SVG('<circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/>');
-const ICON_CAN = SVG('<rect x="7" y="9" width="8" height="12" rx="1.5"/><path d="M9 9V6h4v3M11 6V4h3M17.5 4h.01M19.5 2.5h.01M19.5 6h.01M17.5 7.5h.01"/>');
-const EMO_ICON = {
-  langzi: SVG('<path d="M6 3l2 9-3 6h6"/><circle cx="17" cy="15" r="4"/><path d="M14.5 12.5c1.5 1.5 3.5 2 5.5 1.5"/>'),
-  hi5: SVG('<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M11 10V4a1.5 1.5 0 0 1 3 0v7"/><path d="M14 10.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5a6 6 0 0 1-4.6-2.2L3 14.5a1.6 1.6 0 0 1 2.4-2L8 15"/>'),
-  taunt: SVG('<circle cx="12" cy="12" r="9"/><path d="M8.5 9.5h.01M15.5 9.5h.01"/><path d="M8 14h8"/><path d="M10.5 14v2a1.5 1.5 0 0 0 3 0v-2"/>'),
-  bonk: SVG('<path d="M7 14V7.5a1.5 1.5 0 0 1 3 0V12"/><path d="M10 11V5.5a1.5 1.5 0 0 1 3 0v6"/><path d="M13 11.5V7a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.5a5.5 5.5 0 0 1-4.2-2L3 16a1.5 1.5 0 0 1 2.3-1.9L7 16"/><path d="M18.5 4.5 21 3M19.5 8H22"/>'),
-  shanshen: SVG('<circle cx="15" cy="4.5" r="2"/><path d="M13 8l-3 4 3 2.5-1.5 5.5"/><path d="M10 12l-3.5 1M13 8l3.5 2.5 2.5-.5"/><path d="M2 9h4M1 13h3M2 17h4"/>'),
-  gouxiong: SVG('<circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="6.5" r="2.5"/><circle cx="12" cy="13" r="7.5"/><path d="M10 12h.01M14 12h.01"/><ellipse cx="12" cy="16" rx="2.5" ry="1.8"/>'),
-  yaotou: SVG('<circle cx="12" cy="12" r="7"/><path d="M9.5 11h.01M14.5 11h.01M10 14.5c1.2.8 2.8.8 4 0"/><path d="M2.5 9.5c-.7 1.6-.7 3.4 0 5M21.5 9.5c.7 1.6.7 3.4 0 5"/>'),
-  thumb: SVG('<path d="M7 11v9H4v-9z"/><path d="M7 11l4-7c1.3 0 2.3 1 2 2.3L12.5 10H18a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 16.8 20H7"/>'),
-  clap: SVG('<path d="M9 12.5 5.5 9a1.4 1.4 0 0 1 2-2l3.5 3.5"/><path d="M8 7.5 6.5 6a1.4 1.4 0 0 1 2-2l5 5"/><path d="M11.5 6.5a1.4 1.4 0 0 1 2-2l4 4a6 6 0 0 1-8.5 8.5L4.5 12.5a1.4 1.4 0 0 1 2-2"/><path d="M18 2.5l.8-1.5M20.5 4.5 22 4"/>'),
-  cheer: SVG('<path d="M4 20l4.5-11 6.5 6.5z"/><path d="M14 4v2M19 9h2M17.5 5.5 19 4M12.5 9.5c1-1.5 2.5-2 4-1.5"/>'),
-  fire: SVG('<path d="M12 21a6 6 0 0 0 6-6c0-3.5-2.5-5.5-3.5-8.5-1 2-2 2.8-3 3 0-2.5-.5-4.5-2.5-6.5 0 3.5-3 5.5-3 9.5a6 6 0 0 0 6 6.5"/><path d="M12 21a2.5 2.5 0 0 1-2.5-2.5c0-1.5 1.5-2.5 2.5-4 1 1.5 2.5 2.5 2.5 4A2.5 2.5 0 0 1 12 21"/>'),
-  wall: SVG('<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 9.7h18M3 14.3h18M9 5v4.7M15 5v4.7M6 9.7v4.6M12 9.7v4.6M18 9.7v4.6M9 14.3V19M15 14.3V19"/>'),
-  crown: SVG('<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/><path d="M5 19h14"/>'),
-};
-const emoIcon = (k) => (typeof k === 'string' && k.startsWith('sp') ? ICON_CAN : EMO_ICON[k] || EMO_ICON.hi5);
 const itemIcon = (it) => (it.lock ? ICON_LOCK : /^不/.test(it.name || '') ? ICON_NONE : partIcon(it.k));
 const ICON_MEDAL = SVG('<circle cx="12" cy="15" r="6"/><path d="M8.5 10 6 3h4l2 4.5L14 3h4l-2.5 7"/><path d="M12 12.5v5"/>'), ICON_COIN = SVG('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><path d="M12 9.5v5"/>');
 const EQ_GROUPS = [['jersey', '球衣', ['jersey']], ['head', '頭部', ['@head', 'glasses', 'neck']], ['arm', '手臂', ['sleeve', 'elbow', 'wrist', 'tape']], ['leg', '腿腳', ['knee', 'ankle', 'shoe']], ['ball', '排球', ['ball']], ['spray', '炫技', ['spray']]]
   .filter(([k]) => (k !== 'ball' && k !== 'spray') || WEEK_ON);
 // 12-07 耳機分頁：七天任務第 1 天領過才出現（沒領過連分頁都不顯示）
-const PHONES_TAB = ['phones', '耳機', '🎧'], tabsNow = () => [...EQ_TABS, ...(weekGot(1) ? [PHONES_TAB] : [])];
-const ITEM_ICON = { phones: ['🚫', '🎧', '🎧', '🎧', '🎧', '🎧', '🎧'], knee: ['⬛', '⬜', '🚫'], hat: ['🚫', '🧢', '🧢'], glasses: ['🚫', '👓', '👓', '🕶️'], neck: ['🚫', '⚪', '🟡'], wrist: ['🚫', '⬜', '⬛'], band: ['🚫', '⬜', '⬛', '🟥', '🟦'], sleeve: ['🚫', '⬜', '⬛', '⬜', '⬛'], tape: ['🚫', '⬜', '🟫'], elbow: ['🚫', '⬛', '⬜'], ankle: ['🚫', '⬛', '⬜'], shoe: Array(11).fill('👟') };
+const PHONES_TAB = ['phones', '耳機'], tabsNow = () => [...EQ_TABS, ...(weekGot(1) ? [PHONES_TAB] : [])];
 const ITEM_TINT = { phones: ['', '#DCD9D2', '#2E3D5C', '#262629', '#D8C2C4', '#8D9783', '#C3B4DA'], knee: ['#1c1c21', '#f2f2ee', ''], hat: ['', '#22252b', '#f2f2ee'], glasses: ['', '#1c1e24', '#d4af5a', '#14171c'], neck: ['', '#d9dde3', '#e8b94a'], wrist: ['', '#f4f4f0', '#22252b'], band: ['', '#f4f4f0', '#24262c', '#d3263a', '#2650b8'], sleeve: ['', '#f4f4f0', '#24262c', '#f4f4f0', '#24262c'], tape: ['', '#f6f6f2', '#e7c3a0'], elbow: ['', '#24262c', '#f4f4f0'], ankle: ['', '#24262c', '#f4f4f0'], shoe: ['#d8d6d0', '#2A2B30', '#A9ADB5', '#E0262E', '#1F5A5E', '#C9A24A', '#202125', '#1B2A55', '#D7262E', '#E3F23A', '#2350C8'] };
 const dayText = (t) => { const x = new Date(t); return isNaN(x) ? '?' : x.toLocaleDateString('zh-TW'); };
-const SLEEVE_ICON = ['👕', '🥋', '🩱', '🎽'];   // 短袖、長袖、短版、無袖
 // 12-16 省 Supabase 流量：換球衣、護膝一直點，以前每點一下就存一次帳號（profiles＋男女外觀兩次）→ 停手 1 秒才存最後那次
 let syncT = 0;
 const syncLook = (onErr) => { clearTimeout(syncT); syncT = setTimeout(async () => { try { const { syncAppearance } = await import('./account-flow.js'); await syncAppearance(); } catch (x) { onErr?.(x); } }, 1000); };
@@ -232,21 +219,17 @@ export async function openEquipPanel() {
     d = document.createElement('dialog'); d.id = 'equip-panel'; d.setAttribute('aria-labelledby', 'equip-title');
     d.innerHTML = `<form method="dialog">
       <header class="eqx-top"><button class="eqx-back" aria-label="關閉">←</button><h2 id="equip-title">球衣與裝備</h2><div class="eqx-money"><span title="成就點數">${ICON_MEDAL}<b data-pt>0</b> PT</span><span title="金幣">${ICON_COIN}<b data-coin>0</b></span></div></header>
-      <nav class="eqx-mtabs" role="tablist" aria-label="球衣與裝備分頁" hidden><button type="button" role="tab" data-mt="left" aria-selected="true">角色</button><button type="button" role="tab" data-mt="mid" aria-selected="false">裝備</button><button type="button" role="tab" data-mt="right" aria-selected="false">稱號與輪盤</button></nav>
+      <nav class="eqx-mtabs" role="tablist" aria-label="球衣與裝備分頁" hidden><button type="button" role="tab" data-mt="left" aria-selected="true">角色</button><button type="button" role="tab" data-mt="mid" aria-selected="false">裝備</button></nav>
       <div class="eqx-cols">
         <section class="eqx-left">
           <div class="eqx-stage">
             <canvas class="eqx-img" aria-label="目前穿戴的角色（按住拖曳可以轉）"></canvas><span class="eqx-drag">拖曳轉動・滾輪拉近拉遠・點兩下還原</span><div class="eqx-worn"><h4>目前穿戴</h4><ul></ul></div></div>
-          <div class="eqx-card"><div class="eqx-name"><input data-nick maxlength="8" aria-label="暱稱"><button type="button" data-rename>改名</button></div><p class="eqx-err" role="status"></p>
+          <div class="eqx-card"><div class="eqx-name"><b data-nick></b></div><p class="eqx-err" role="status"></p>
             <dl><dt>稱號</dt><dd data-title-now>—</dd><dt>球隊</dt><dd data-team>—</dd><dt>位置</dt><dd data-role>—</dd><dt>等級</dt><dd><span data-lv>Lv1</span><span class="eqx-bar"><i></i></span><small data-exp>0 / 500</small></dd></dl></div>
           <button type="button" class="orange eqx-look" data-edit-look>調整外觀（捏臉）</button>
         </section>
         <section class="eqx-mid"><nav class="eqx-tabs" role="tablist"></nav><div class="eqx-grid"></div><p class="eq-note eqx-hint"></p></section>
-        <section class="eqx-right">
-          <!-- 12-10 使用者：玩家稱號搬到「個人檔案 → 主頁」（js/public-profile.js） -->
-          <div class="eqx-box"><h3>炫技輪盤（T）</h3><div class="eqx-wheel"></div></div>
-        </section>
-      </div></form>`;
+      </div></form><div class="eqx-pop" hidden></div>`;
     document.body.append(d);
   }
   const $q = (sel) => d.querySelector(sel), P = await import('./progress.js');
@@ -255,7 +238,8 @@ export async function openEquipPanel() {
     d.dataset.mt = 'left';
     d.querySelector('.eqx-mtabs').addEventListener('click', (e) => { const b = e.target.closest('[data-mt]'); if (!b) return; d.dataset.mt = b.dataset.mt; for (const x of d.querySelectorAll('[data-mt]')) x.setAttribute('aria-selected', String(x === b)); d._live?.redraw?.(); });
   }
-  let slotPick = -1;   // 12-07 輪盤：先點一格（0 左、1 右、2 上、3 下），再到「炫技」分頁點要放的動作
+  // 12-24 使用者：不用另外放一個輪盤、先點位置再點炫技；直接點炫技就跳出輪盤，點哪一格就換上去。8 格＝兩頁，按 T（或滾輪、點中間）換頁
+  const pop = $q('.eqx-pop'); let popK = null, popPg = 0;
   let tab = 'jersey', ang = 0, prog = P.cachedProgress() || {}, team = undefined, history = [];
   const setErr = (t) => { $q('.eqx-err').textContent = t || ''; };
   if (!d._live) { d._live = livePreview($q('.eqx-img'), null);   /* 12-06：透明底，後面是橘底網點＋米白大圓（css/theme-playone-dialogs.css） */ d.addEventListener('close', () => { d._live?.dispose(); d._live = null; }, { once: true }); }   // 關面板就釋放 WebGL，下次開再建（換新畫布）
@@ -265,23 +249,23 @@ export async function openEquipPanel() {
       // 0～3 基本球衣（短袖、長袖、短版、無袖）、10＋n 目前球隊的第 n 件（可以穿）、100＋k 紀念球衣（待過的球隊，不能穿）
       // 200＋n 限量 T 恤（七天任務第 7 天，領過才出現）
       const worn = readTeamWear(), top = decodeLook(readLook()).top, tee = worn ? -1 : readTee();
-      const own = readOwnTee(), tees = weekGot(7) ? LIMITED_TEES.map((t, n) => ({ i: 200 + n, shot: { at: 'torso', tee: n }, name: `限量 T 恤・${t.text}`, icon: '👕', tint: '#121212', on: tee === n })).filter((t, n) => own < 0 || n === own) : [];   // 12-11 四款只能選一款：選過就只剩那款
-      const basic = BASIC_JERSEYS.map((b, n) => ({ i: n, name: b.name, icon: SLEEVE_ICON[n], tint: '#F07C24', on: !worn && tee < 0 && top === b.top, shot: { at: 'torso', top: b.top } }));
-      const mine = ((team && team.jerseys) || []).map((c, n) => { const dd = decodeJersey(c); return dd && { i: 10 + n, shot: { at: 'torso', design: c }, name: `${team.name}・球衣 ${n + 1}（${CUTS[dd.cut]}）`, icon: SLEEVE_ICON[dd.cut], tint: PALETTE[dd.body], on: !!worn && worn.idx === n && worn.code === c }; }).filter(Boolean);
+      const own = readOwnTee(), tees = weekGot(7) ? LIMITED_TEES.map((t, n) => ({ i: 200 + n, shot: { at: 'torso', tee: n }, name: `限量 T 恤・${t.text}`, tint: '#121212', on: tee === n })).filter((t, n) => own < 0 || n === own) : [];   // 12-11 四款只能選一款：選過就只剩那款
+      const basic = BASIC_JERSEYS.map((b, n) => ({ i: n, name: b.name, tint: '#F07C24', on: !worn && tee < 0 && top === b.top, shot: { at: 'torso', top: b.top } }));
+      const mine = ((team && team.jerseys) || []).map((c, n) => { const dd = decodeJersey(c); return dd && { i: 10 + n, shot: { at: 'torso', design: c }, name: `${team.name}・球衣 ${n + 1}（${CUTS[dd.cut]}）`, tint: PALETTE[dd.body], on: !!worn && worn.idx === n && worn.code === c }; }).filter(Boolean);
       const keep = [];
-      history.forEach((h, k) => (h.jerseys || []).forEach((c, n) => { const dd = decodeJersey(c); if (dd) keep.push({ i: 100 + keep.length, shot: { at: 'torso', design: c }, name: `紀念｜${h.team}・球衣 ${n + 1}`, icon: SLEEVE_ICON[dd.cut], tint: PALETTE[dd.body], on: false, lock: `${dayText(h.joined)}～${dayText(h.left)} 待在這隊` }); }));
+      history.forEach((h, k) => (h.jerseys || []).forEach((c, n) => { const dd = decodeJersey(c); if (dd) keep.push({ i: 100 + keep.length, shot: { at: 'torso', design: c }, name: `紀念｜${h.team}・球衣 ${n + 1}`, tint: PALETTE[dd.body], on: false, lock: `${dayText(h.joined)}～${dayText(h.left)} 待在這隊` }); }));
       return [...basic, ...tees, ...mine, ...keep];
     }
     if (k === 'spray') {   // 12-07 噴漆：8 張內建都能用，選的存在這台裝置
       const cur = mySpray(), own = ownedSprays(), shots = (openEquipPanel._spr ||= {});
-      return Object.entries(SPRAYS).map(([key, s], i) => ({ i, key, name: s.name, icon: '🎨', img: shots[key] ||= drawSpray(key, 128).toDataURL(), on: cur === key, lock: own.includes(key) ? '' : s.from }));
+      return Object.entries(SPRAYS).map(([key, s], i) => ({ i, key, name: s.name, img: shots[key] ||= drawSpray(key, 128).toDataURL(), on: cur === key, lock: own.includes(key) ? '' : s.from }));
     }
     if (k === 'ball') {   // 12-06 球款：擁有的才能換（測試站全部都能換，只存在這台電腦）
       const own = prog.balls || ['classic'], cur = myBall();
       return Object.entries(BALLS).map(([key, b], i) => ({ i, key, name: b.name, img: b.img, on: cur === key, lock: TEST_SITE || own.includes(key) ? '' : b.from, owned: own.includes(key) }));
     }
     const L = decodeLook(readLook()), eq = fitEquip(readEquip(), L), list = k === 'knee' ? OPTIONS.knee : EQUIP[k].items, cur = k === 'knee' ? L.knee : eq[k] | 0;
-    return list.map((name, i) => ({ i, name, icon: ITEM_ICON[k][i], tint: ITEM_TINT[k][i], on: cur === i, lock: k === 'knee' && L.pants === 1 ? '穿長褲時不戴護膝' : L.top === 2 && LONG_ARM_OFF.includes(k) && i > 0 ? '穿長袖球衣時不戴' : '', shot: { at: k, item: k, value: i } }));
+    return list.map((name, i) => ({ i, name, tint: ITEM_TINT[k][i], on: cur === i, lock: k === 'knee' && L.pants === 1 ? '穿長褲時不戴護膝' : L.top === 2 && LONG_ARM_OFF.includes(k) && i > 0 ? '穿長袖球衣時不戴' : '', shot: { at: k, item: k, value: i } }));
   };
   const drawWorn = () => {
     const need = [];
@@ -294,6 +278,7 @@ export async function openEquipPanel() {
   };
   const drawMid = () => {
     if (!EQ_GROUPS.some(([k]) => k === tab)) tab = 'jersey';
+    d.dataset.eq = tab;   // 12-24 新大廳：輪盤只在「炫技」分頁出現（css/lobby-kit.css）
     $q('.eqx-tabs').innerHTML = EQ_GROUPS.map(([k, name]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${GROUP_ICON[k]}<span>${name}</span></button>`).join('');
     const parts = EQ_GROUPS.find(([k]) => k === tab)[2], slotName = (k) => (tabsNow().find(([s]) => s === k) || [])[1] || k;
     const secs = parts.flatMap((k) => {
@@ -307,32 +292,50 @@ export async function openEquipPanel() {
     $q('.eqx-grid').classList.toggle('eqx-mix', tab === 'spray' || secs.length > 1);   // 有分段時標題列不撐成一格高
     $q('.eqx-grid').innerHTML = secs.map((s) => (secs.length > 1 ? `<h4 class="eqx-sec">${esc(s.title)}</h4>` : '') + s.items.map((it) => { const u = shotCached(it.shot); return `<button type="button" class="eqx-item${it.on ? ' on' : ''}${it.lock ? ' lock' : ''}${u ? ' has-shot' : ''}" data-k="${it.k}" data-i="${it.i}"${it.lock ? ' disabled' : ''}><img class="eqx-shot" alt=""${u ? ` src="${u}"` : ' hidden'}><span class="eqx-ii" style="--t:${it.tint || '#1d2a3d'}">${it.img ? `<img class="eqx-ball" src="${it.img}" alt=""${it.lock ? ' style="filter:grayscale(1);opacity:.5"' : ''}>` : itemIcon(it)}</span><b>${esc(it.name)}</b>${it.on ? '<i class="eqx-check">✓</i>' : ''}${it.lock ? `<small>${esc(it.lock)}</small>` : ''}</button>`; }).join('')).join('');
     if (tab === 'spray') {   // 12-07 使用者：「炫技」分頁＝噴漆（Z）＋T 輪盤的動作，點動作放進／拿出輪盤
-      const w = P.myWheel(), SLOT = ['左', '右', '上', '下'];
-      const emos = emoList().map(({ k, e, ok, title }) => { const at = w.indexOf(k); return `<button type="button" class="eqx-item eqx-emo${at >= 0 ? ' on' : ''}${ok ? '' : ' lock'}" data-emo="${k}" aria-pressed="${at >= 0}"${ok ? '' : ' disabled'} title="${title}"><span class="eqx-ii" style="--t:#1d2a3d">${ok ? emoIcon(k) : ICON_LOCK}</span><b>${esc(e.name)}</b>${at >= 0 ? `<i class="eqx-check eqx-slotmark">${SLOT[at]}</i>` : ''}${ok ? '' : `<small>${esc(title)}</small>`}</button>`; }).join('');
-      const own = ownedSprays(), sprs = Object.entries(SPRAYS).map(([key, sp]) => { const wk = 'sp' + key, at = w.indexOf(wk), ok = own.includes(key); return `<button type="button" class="eqx-item eqx-emo eqx-spr${at >= 0 ? ' on' : ''}${ok ? '' : ' lock'}" data-emo="${wk}" aria-pressed="${at >= 0}"${ok ? '' : ' disabled'}><span class="eqx-ii" style="--t:#1d2a3d"><img class="eqx-ball" src="${(openEquipPanel._spr ||= {})[key] ||= drawSpray(key, 128).toDataURL()}" alt=""${ok ? '' : ' style="filter:grayscale(1);opacity:.5"'}></span><b>${esc(sp.name)}</b>${at >= 0 ? `<i class="eqx-check eqx-slotmark">${SLOT[at]}</i>` : ''}${ok ? '' : `<small>${esc(sp.from || '')}</small>`}</button>`; }).join('');
+      const w = P.myWheel(), SLOT = ['左', '右', '上', '下'], mark = (at) => (at > 3 ? '2 ' : '') + `<span>${SLOT[at % 4]}</span>`;
+      const emos = emoList().map(({ k, e, ok, title }) => { const at = w.indexOf(k); return `<button type="button" class="eqx-item eqx-emo${at >= 0 ? ' on' : ''}${ok ? '' : ' lock'}" data-emo="${k}" aria-pressed="${at >= 0}"${ok ? '' : ' disabled'} title="${title}"><span class="eqx-ii" style="--t:#1d2a3d">${ok ? emoIcon(k) : ICON_LOCK}</span><b>${esc(e.name)}</b>${at >= 0 ? `<i class="eqx-check eqx-slotmark">${mark(at)}</i>` : ''}${ok ? '' : `<small>${esc(howShort(title))}</small>`}</button>`; }).join('');
+      const own = ownedSprays(), sprs = Object.entries(SPRAYS).map(([key, sp]) => { const wk = 'sp' + key, at = w.indexOf(wk), ok = own.includes(key); return `<button type="button" class="eqx-item eqx-emo eqx-spr${at >= 0 ? ' on' : ''}${ok ? '' : ' lock'}" data-emo="${wk}" aria-pressed="${at >= 0}"${ok ? '' : ' disabled'}><span class="eqx-ii" style="--t:#1d2a3d"><img class="eqx-ball" src="${(openEquipPanel._spr ||= {})[key] ||= drawSpray(key, 128).toDataURL()}" alt=""${ok ? '' : ' style="filter:grayscale(1);opacity:.5"'}></span><b>${esc(sp.name)}</b>${at >= 0 ? `<i class="eqx-check eqx-slotmark">${mark(at)}</i>` : ''}${ok ? '' : `<small>${esc(howShort(sp.from || ''))}</small>`}</button>`; }).join('');
       $q('.eqx-grid').innerHTML = `<h4 class="eqx-sec">噴漆</h4>${sprs}<h4 class="eqx-sec">動作</h4>${emos}`;
     }
-    $q('.eqx-hint').innerHTML = tab === 'jersey' ? '' : tab === 'spray' ? `${TEST_SITE ? '（測試站：三款都先給你試用）' : ''}` : tab === 'knee' ? '護膝會存在帳號裡。' : tab === 'phones' ? '' : tab === 'arm' ? '袖套不能跟護肘、護腕一起戴。' : tab === 'ball' ? `換球只會改你自己畫面上的球（比賽、練習、大廳都是）。新的球從「七天任務」拿。${TEST_SITE ? '（測試站：全部的球都先給你試用）' : ''}` : '之後商店買到的配件也會出現在這裡。';
+    $q('.eqx-hint').innerHTML = tab === 'jersey' ? '' : tab === 'spray' ? `${TEST_SITE ? '（測試站：三款都先給你試用）' : ''}` : tab === 'knee' ? '護膝會存在帳號裡。' : tab === 'phones' ? '' : tab === 'arm' ? '袖套不能跟護肘、護腕一起戴。' : tab === 'ball' ? `換球只會改你自己畫面上的球（比賽、練習、大廳都是）。新的球從「七天任務」拿。${TEST_SITE ? '（測試站：全部的球都先給你試用）' : ''}` : '';
   };
+  const howShort = (t) => String(t).replace(/^成就「(.+)」解鎖$/, '$1');   // 12-24 使用者「不要讓字換行」：格子窄，只寫成就名字
   const emoList = () => {
     const mailDate = prog.welcome_mail_claimed_at ? new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(prog.welcome_mail_claimed_at)) : '';
     return Object.entries(P.EMOTES).filter(([k, e]) => !e.mail || P.emoteUnlocked(k, prog)).map(([k, e]) => ({ k, e, ok: P.emoteUnlocked(k, prog), title: e.mail ? `${mailDate} 領取` : e.lv ? `Lv${e.lv} 解鎖` : e.ach ? `成就「${P.ACHIEVEMENTS[e.ach].name}」解鎖` : '一開始就有' }));
   };
-  const drawRight = () => {
-    const w = P.myWheel(), slots = ['左', '右', '上', '下'];
-    $q('.eqx-wheel').innerHTML = `<div class="eqx-hub">T</div>${slots.map((t, i) => `<button type="button" class="eqx-slot s${i}${slotPick === i ? ' pick' : ''}" data-slot="${i}" aria-pressed="${slotPick === i}" title="點這格，再到「炫技」分頁選動作"><small>${t}</small><b>${w[i] && P.wheelInfo(w[i]) ? emoIcon(w[i]) : '＋'}</b><span>${w[i] ? P.wheelInfo(w[i]).name : '空'}</span></button>`).join('')}`;
+  const popShow = (k, pg = 0) => {
+    popK = k; popPg = pg; pop.hidden = !k; if (!k) { pop.textContent = ''; return; }
+    const w = P.myWheel(), nm = (x) => esc(P.wheelInfo(x).name), touch = document.documentElement.classList.contains('m-touch');
+    const pic = (x) => { const s = P.sprayOfWheel(x); return s ? `<img src="${(openEquipPanel._spr ||= {})[s] ||= drawSpray(s, 128).toDataURL()}" alt="">` : emoIcon(x); };
+    const cells = [0, 1, 2, 3].map((i) => w[pg * 4 + i]);
+    // 12-24 使用者：設定時看到的輪盤要跟比賽裡的一樣 → 同一張圓環底圖，四片扇形整片都點得到
+    pop.innerHTML = `<div class="eqx-popbox" role="group" aria-label="炫技輪盤"><p>${emoIcon(k)}<b>${nm(k)}</b><span>放到哪一格</span></p><div class="eqx-wh">${WHEEL_RING}${cells.map((x, i) => { const me = x === k; return `<button type="button" class="eqx-ws s${i}${me ? ' me' : ''}${x ? '' : ' no'}" data-slot="${pg * 4 + i}"${x ? ` aria-label="${nm(x)}"` : ''}><span>${x ? `${pic(x)}${P.sprayOfWheel(x) ? '' : `<b>${nm(x)}</b>`}${me ? '<small>拿掉</small>' : ''}` : '<b>空</b>'}</span></button>`; }).join('')}<button type="button" class="eqx-pg" data-pg aria-label="換頁">${touch ? '' : WHEEL_MOUSE}<b>${pg + 1}/2</b>${touch ? '<small>換頁</small>' : ''}</button></div></div>`;
   };
+  const popFlip = () => { if (popK) popShow(popK, 1 - popPg); };
+  // 這三個掛在面板上只掛一次（面板重開會重跑這個函式，換成這一次的）
+  d._pop = { open: () => !!popK, flip: popFlip, close: () => popShow(null) };
+  if (!d._popOn) {
+    d._popOn = true;
+    d.addEventListener('keydown', (e) => { if (!d._pop.open() || e.code !== 'KeyT' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; e.preventDefault(); d._pop.flip(); });
+    let rolled = 0; d.addEventListener('wheel', (e) => { if (!d._pop.open() || !e.deltaY) return; e.preventDefault(); if (performance.now() - rolled < 220) return; rolled = performance.now(); d._pop.flip(); }, { passive: false });
+    d.addEventListener('cancel', (e) => { if (e.target === d && d._pop.open()) { e.preventDefault(); d._pop.close(); } });   // Esc 先關輪盤
+    d.addEventListener('close', () => d._pop.close());
+  }
+  popShow(null);
   const drawInfo = () => {
-    const nickEl = $q('[data-nick]'); if (document.activeElement !== nickEl) nickEl.value = (window.VBSettings && window.VBSettings.values.nickname) || '';
+    $q('[data-nick]').textContent = (window.VBSettings && window.VBSettings.values.nickname) || '';   // 12-24 使用者：名字取好就不准再改，這裡只顯示
     const exp = prog.exp | 0, lv = P.levelOf(exp), into = P.expInLevel(exp), t = prog.title && P.ACHIEVEMENTS[prog.title];
     $q('[data-pt]').textContent = P.achPoints(prog.achievements || []).toLocaleString(); $q('[data-coin]').textContent = (prog.coins | 0).toLocaleString();
     $q('[data-title-now]').textContent = t ? `「${t.title}」` : '未套用'; $q('[data-team]').textContent = team ? team.name : team === null ? '未加入' : '—';
     $q('[data-role]').textContent = ROLE_NAME[(() => { try { return JSON.parse(localStorage.getItem('vb.vmopt') || '{}').role; } catch { return ''; } })()] || '大砲（主攻）';
     $q('[data-lv]').textContent = `Lv${lv}`; $q('.eqx-bar i').style.width = `${(into / P.EXP_PER_LEVEL) * 100}%`; $q('[data-exp]').textContent = `${into} / ${P.EXP_PER_LEVEL}`;
   };
-  const drawAll = () => { drawStage(); drawWorn(); drawMid(); drawRight(); drawInfo(); };
+  const drawAll = () => { drawStage(); drawWorn(); drawMid(); drawInfo(); };
   d.onclick = async (e) => {
+    if (e.target === pop) { popShow(null); return; }   // 點輪盤外面＝不放了
     const b = e.target.closest('button'); if (!b || b.disabled) return;
+    if (b.hasAttribute('data-pg')) { popFlip(); return; }
     if (b.dataset.tab) { tab = b.dataset.tab; drawMid(); return; }
     if (b.dataset.k) {
       const k = b.dataset.k, i = +b.dataset.i; setErr('');
@@ -354,29 +357,18 @@ export async function openEquipPanel() {
       else saveEquip(wearEquip(readEquip(), k, i));   // 12-16 搭配規則：衝突的自動拿掉（js/appearance.js EQ_CLASH）
       drawStage(); drawWorn(); drawMid(); return;
     }
-    if (b.dataset.slot != null) {   // 先選輪盤的一格（空格一律從第一個空的開始放，輪盤不留洞）
-      const w = P.myWheel(); let n = +b.dataset.slot; if (n > w.length) n = w.length;
-      slotPick = slotPick === n ? -1 : n; tab = 'spray';
-      setErr(slotPick >= 0 ? `選一個動作放進輪盤「${['左', '右', '上', '下'][n]}」（再點一次同一個動作＝拿掉）` : '');
-      if (slotPick >= 0 && d.dataset.mt === 'right') d.querySelector('[data-mt="mid"]')?.click();   // 手機：跳到裝備欄的「炫技」分頁
-      drawRight(); drawMid(); return;
-    }
-    if (b.dataset.emo) {
+    if (b.dataset.emo) {   // 點炫技 → 跳出輪盤：已經放了就翻到它那頁，沒放就翻到有空格的那頁
       const k = b.dataset.emo; if (!P.wheelOk(k, prog)) { setErr('這個炫技還沒解鎖'); return; }
-      if (slotPick < 0) { setErr('先點右邊輪盤的一格（左／右／上／下），再選要放的動作'); return; }
-      const w = P.myWheel().slice(), n = Math.min(slotPick, w.length), at = w.indexOf(k);
-      if (at === n) w.splice(n, 1);   // 點同一個＝拿掉這格
-      else if (n >= w.length) { if (at >= 0) w.splice(at, 1); w.push(k); }
-      else if (at >= 0) { w[at] = w[n]; w[n] = k; }   // 已經在別格：兩格交換
-      else w[n] = k;
-      if (!w.length) { setErr('輪盤至少要放 1 個動作'); return; }
-      try { await P.setWheel(w); } catch (x) { setErr((x && x.message) || '輪盤存檔失敗'); return; }
-      setErr(at === n ? '✓ 已拿掉這格' : `✓ 已放進輪盤「${['左', '右', '上', '下'][Math.min(n, w.length - 1)]}」`); slotPick = -1; drawRight(); drawMid(); return;
+      const w = P.myWheel(), at = w.indexOf(k), free = [0, 1, 2, 3, 4, 5, 6, 7].findIndex((i) => !w[i]);
+      setErr(''); popShow(k, (at >= 0 ? at : Math.max(0, free)) > 3 ? 1 : 0); return;
     }
-    if (b.hasAttribute('data-rename')) {
-      const v = $q('[data-nick]').value.trim(), bad = window.VBSettings && window.VBSettings.nicknameError(v);
-      if (bad) { setErr(bad); return; }
-      window.VBSettings.update({ nickname: v }); setErr('✓ 暱稱已更新'); return;   // 登入模式會自動存進帳號（暱稱撞名會提示）
+    if (b.dataset.slot != null && popK) {
+      const k = popK, n = +b.dataset.slot, old = P.myWheel(), w = Array.from({ length: P.WHEEL_MAX }, (_, i) => old[i] || null), at = w.indexOf(k);
+      if (at === n) w[n] = null;   // 點自己那格＝拿掉
+      else { if (at >= 0) w[at] = w[n]; w[n] = k; }   // 已經在別格：兩格交換
+      popShow(null); if (!w.some(Boolean)) { setErr('輪盤至少要放 1 個動作'); return; }
+      try { await P.setWheel(w); } catch (x) { setErr((x && x.message) || '輪盤存檔失敗'); }
+      drawMid(); return;
     }
     if (b.hasAttribute('data-edit-look')) { d.close(); try { await editAppearance('edit'); } catch (x) { alert((x && x.message) || '外觀儲存失敗，請重試。'); } openEquipPanel(); }
   };
@@ -387,7 +379,7 @@ export async function openEquipPanel() {
   try { team = await P.teamApi('mine'); } catch { team = null; }
   try { history = (await P.teamApi('history')) || []; } catch { history = []; }
   { const w = readTeamWear(), now = w && team && team.jerseys && team.jerseys[w.idx]; if (w && now !== w.code) { wearTeamJersey(now ? w.idx : -1, now); if (d.open) drawStage(); } }   // 球隊改了那件：換成新的；不在球隊或那件被刪了：換回基本球衣
-  if (d.open) { drawWorn(); drawMid(); drawRight(); drawInfo(); }
+  if (d.open) { drawWorn(); drawMid(); drawInfo(); }
 }
 
 // WEB-010 成就系統：左＝選中系列的詳情與每一階進度；右＝名字框（等級、成就點數、稱號）、分類分頁、系列清單（開房比賽才會累積）
@@ -412,13 +404,13 @@ export async function mountAchievements(d, other = null) {
   };
   const drawMe = () => {
     const nick = other ? other.nickname : (window.VBSettings && window.VBSettings.values.nickname) || '球友', lv = P.levelOf(prog.exp), t = prog.title && P.ACHIEVEMENTS[prog.title];
-    d.querySelector('.ach-me').innerHTML = `<div class="ach-me-ic">🏐</div><div class="ach-me-tx"><b>${esc(nick)}</b><span>Lv${lv}・總成就點數 ${P.achPoints(got())} PT・已解鎖 ${got().length} / ${Object.keys(P.ACHIEVEMENTS).length}</span></div>${t ? `<span class="ach-badge">${esc(t.title)}</span>` : '<span class="ach-badge off">未套用稱號</span>'}`;
+    d.querySelector('.ach-me').innerHTML = `<div class="ach-me-ic">${uiIcon('ball')}</div><div class="ach-me-tx"><b>${esc(nick)}</b><span>Lv${lv}・總成就點數 ${P.achPoints(got())} PT・已解鎖 ${got().length} / ${Object.keys(P.ACHIEVEMENTS).length}</span></div>${t ? `<span class="ach-badge">${esc(t.title)}</span>` : '<span class="ach-badge off">未套用稱號</span>'}`;
   };
   const drawCats = () => { d.querySelector('.ach-cats').innerHTML = P.ACH_CATS.map(([k, name]) => `<button type="button" role="tab" data-cat="${k}" aria-selected="${cat === k}">${name}${k === 'all' ? `（${P.ACH_SERIES.length}）` : ''}</button>`).join(''); };
   const drawList = () => {
     d.querySelector('.ach-series').innerHTML = P.ACH_SERIES.filter((S) => cat === 'all' || S.cat === cat).map((S) => {
       const pr = seriesPr(S); S = P.achVisible(S, pr.done > 0);
-      return `<button type="button" class="ach-s${S.id === sel ? ' on' : ''}${pr.done === pr.total ? ' done' : ''}" data-s="${S.id}"><span class="ach-s-ic">${S.icon}</span><span class="ach-s-tx"><b>${esc(S.name)}</b><small>${esc(S.desc)}</small></span><span class="ach-s-b">${pr.badge}</span><span class="ach-s-ar">${S.id === sel ? '◀' : '›'}</span></button>`;
+      return `<button type="button" class="ach-s${S.id === sel ? ' on' : ''}${pr.done === pr.total ? ' done' : ''}" data-s="${S.id}"><span class="ach-s-ic">${artIcon('ach', S.id)}</span><span class="ach-s-tx"><b>${esc(S.name)}</b><small>${esc(S.desc)}</small></span><span class="ach-s-b">${pr.badge}</span><span class="ach-s-ar">${S.id === sel ? '‹' : '›'}</span></button>`;
     }).join('');
   };
   const drawDetail = () => {
@@ -428,7 +420,7 @@ export async function mountAchievements(d, other = null) {
       const foot = P.ACHIEVEMENTS[k].hidden && !t.ok ? '' : t.ok ? '<div class="ach-t-done">✓ 已達成</div>' : other ? '<div class="ach-t-one">尚未達成</div>' : t.one ? '<div class="ach-t-one">一場比賽內達成就解鎖</div>' : `<div class="ach-t-pr"><span>進度：${t.cur} / ${t.need}</span><span>${pct}%</span></div><div class="ach-bar"><i style="width:${pct}%"></i></div>`;
       return `<div class="ach-t${t.ok ? ' ok' : ''}"><div class="ach-t-h"><span class="ach-t-n">${i + 1}</span><b>${esc(a.name)}</b>${a.title ? `<span class="ach-badge sm">稱號「${esc(a.title)}」</span>` : ''}</div><p>${esc(a.desc)}${k === 'tutorial' ? '' : `・${P.ACH_POINTS[k] || 0} PT`}</p>${foot}</div>`;
     }).join('');
-    d.querySelector('.ach-detail').innerHTML = `<div class="ach-hero"><div class="ach-hero-ic">${S.icon}</div><h3>${esc(S.name)}</h3><p>${esc(S.desc)}</p><div class="ach-hero-pr"><span>項目總進度</span><b>${pr.pct}%</b></div><div class="ach-bar big"><i style="width:${pr.pct}%"></i></div></div><div class="ach-tiers-h"><span>階梯式成就進度（點右邊切換項目）</span><b>已達成 ${pr.done} / ${pr.total}</b></div><div class="ach-tiers">${tiers}</div>`;
+    d.querySelector('.ach-detail').innerHTML = `<div class="ach-hero"><div class="ach-hero-ic">${artIcon('ach', S.id)}</div><h3>${esc(S.name)}</h3><p>${esc(S.desc)}</p><div class="ach-hero-pr"><span>項目總進度</span><b>${pr.pct}%</b></div><div class="ach-bar big"><i style="width:${pr.pct}%"></i></div></div><div class="ach-tiers-h"><span>階梯式成就進度（點右邊切換項目）</span><b>已達成 ${pr.done} / ${pr.total}</b></div><div class="ach-tiers">${tiers}</div>`;
   };
   const drawAll = () => { drawMe(); drawCats(); drawList(); drawDetail(); };
   d.querySelector('.ach-cats').onclick = (e) => {
@@ -488,7 +480,7 @@ export function mountCharacterCard(card) {
     const P = await import('./progress.js'); prog = prog || P.cachedProgress() || {};
     const exp = prog.exp | 0, lv = P.levelOf(exp), into = P.expInLevel(exp), st = prog.stats || {}, w = st.w || {}, l = st.l || {};
     card.querySelector('.me-lvn').textContent = `Lv${lv}`; card.querySelector('.me-bar i').style.width = `${(into / P.EXP_PER_LEVEL) * 100}%`;
-    card.querySelector('.me-exp').textContent = `${into} / ${P.EXP_PER_LEVEL}`; card.querySelector('.me-coins').textContent = `🪙 ${prog.coins | 0}　⏱ 遊玩 ${((prog.play_seconds | 0) / 3600).toFixed(1)} 小時`;
+    card.querySelector('.me-exp').textContent = `${into} / ${P.EXP_PER_LEVEL}`; card.querySelector('.me-coins').innerHTML = `${uiIcon('coin')} ${prog.coins | 0}　${uiIcon('clock')} 遊玩 ${((prog.play_seconds | 0) / 3600).toFixed(1)} 小時`;
     card.querySelector('.me-title').textContent = prog.title && P.ACHIEVEMENTS[prog.title] ? `「${P.ACHIEVEMENTS[prog.title].title}」` : '';
     statsEl.innerHTML = P.STAT_KEYS.map(([k, name]) => { const a = w[k] | 0, b = l[k] | 0; return `<tr><td>${name}</td><td>${a}</td><td>${b}</td><td>${a + b ? Math.round((a / (a + b)) * 100) + '%' : '—'}</td></tr>`; }).join('');
   };

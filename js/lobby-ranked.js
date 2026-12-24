@@ -6,6 +6,8 @@ import { preloadAvatars, hasAvatarAsset, decodeLook } from './avatar-toy.js';
 import { preloadHeadsFor } from './avatar-real.js';
 import { myLookCode, aiLook } from './appearance.js';
 import * as P from './progress.js';
+import { emoIcon } from './emote-icons.js';
+import { uiIconEl } from './ui-icons.js';
 import { devIcon, devKind } from './device-icon.js';   // 12-18 組隊名牌旁的裝置圖示
 import { installParty } from './lobby-party.js';
 import { tierOf, TIERS } from './ranks.js';
@@ -46,7 +48,6 @@ const api = window.PlayOneLobby = {
   getTitle: () => { const prog = P.cachedProgress() || {}; return P.ACHIEVEMENTS[prog.title]?.title || ''; },
   onStartMatch: () => notice('配對功能即將開放'),
   onCancelMatch: () => notice('配對功能即將開放'),
-  onStartAI: () => notice('配對功能即將開放'),
   openInvite: () => $('party-invite').showModal(),
   setParty(value) { members = Array.isArray(value) ? value.filter(Boolean).map(m => ({ ...m })) : []; renderParty(); },
   setPartyInfo(value) { partyId = value.id; if (value.id) setMode(value.mode); },
@@ -62,7 +63,7 @@ const api = window.PlayOneLobby = {
     const sec = Math.max(0, Math.floor(Number(match.seconds) || 0));
     $('start-match').textContent = match.state === 'searching' ? `配對中 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} · 取消` : '開始配對';
     $('start-match').classList.toggle('mm-on', match.state === 'searching');   // 12-11 手機「配對中 0:05 · 取消」字比按鈕寬 → css/lobby-mobile.css 配對中縮小
-    notice(match.note || match.reason || ''); $('match-ai').hidden = match.state !== 'searching' || !match.canAI;
+    notice(match.note || match.reason || '');
     updateControls(); aiJoin(sec);
   }
 };
@@ -76,7 +77,6 @@ document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => selectPa
 $('tab-team').onclick = () => $('team-open').click();
 $('rank-open').onclick = () => import('./leaderboard.js?v=1216l').then(m => m.openLeaderboard(mode)).catch(() => notice('排行榜載入失敗，請重新整理'));   // WEB-031   // 球隊放上方分頁；底下的球隊鈕藏起來，沿用它的開啟程式
 $('start-match').onclick = () => match.state === 'searching' ? api.onCancelMatch(mode) : canLead() && api.onStartMatch(mode);
-$('match-ai').onclick = () => canLead() && api.onStartAI(mode);
 let ratings = null, myLikes = null;   // 12-16 自己的讚數（伺服器進大廳時送 likes）
 function setMode(value) {
   mode = value; save('po.lobby.mode', mode);
@@ -101,7 +101,6 @@ function updateControls() {
   $('start-match').disabled = !leader && match.state !== 'searching';
   if (!leader && match.state !== 'searching') $('start-match').textContent = '等隊長開始';
   else if (match.state !== 'searching') $('start-match').textContent = '開始配對';
-  $('match-ai').disabled = !leader;
   $('party-link').disabled = !leader;
 }
 function renderParty() {
@@ -337,29 +336,40 @@ setInterval(() => {
 let shown = [];
 function bubble(i, e) {
   const label = document.querySelector(`.party-slot.slot-${i} .party-label`); const em = P.EMOTES[e]; if (!label || !em) return;
-  const b = document.createElement('span'); b.className = 'party-emo'; b.textContent = `${em.icon} ${em.name}`; label.append(b); setTimeout(() => b.remove(), 1600);
+  const b = document.createElement('span'); b.className = 'party-emo'; b.innerHTML = `${emoIcon(e)} ${em.name}`; label.append(b); setTimeout(() => b.remove(), 1600);
 }
 function playEmote(i, e) { if (!P.EMOTES[e]) return; preview?.playEmote(i, e, 1); bubble(i, e); }
 api.setRemoteYaw = (id, yaw) => { const i = shown.findIndex((m, n) => n > 0 && m.id === id); if (i > 0) preview?.setYaw(i, yaw); };
 api.playRemoteEmote = (id, e) => { const i = shown.findIndex((m, n) => n > 0 && m.id === id); if (i > 0) playEmote(i, e); };
-const wheel = { el: null, open: null };
+// 12-24 使用者：輪盤 8 格＝兩頁。放開 T 時有指到就做、沒指到就留著，再按 T（或滾輪）換頁；只有一頁時跟以前一樣放開就關
+const wheel = { el: null, open: null, t: 0 };
 function wheelOpen() {
-  if (gymMode || wheel.open || mobile.matches || $('home-page')?.hidden || document.querySelector('dialog[open]') || !shown.length) return;
-  const keys = P.myWheel(); if (!keys.length) return;
+  if (wheel.open) { if (wheel.open.pages > 1) wheelPage(); else wheelClose(false); return; }
+  if (gymMode || mobile.matches || $('home-page')?.hidden || document.querySelector('dialog[open]') || !shown.length) return;
+  const all = P.myWheel(); if (!all.length) return;
   if (!wheel.el) { wheel.el = document.createElement('div'); wheel.el.id = 'lobby-wheel'; wheel.el.setAttribute('aria-label', '炫技輪盤'); $('party-stage').append(wheel.el); }
-  wheel.el.replaceChildren(...keys.map((k, i) => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.dataset.emo = k; b.dataset.slot = i; const w = P.wheelInfo(k); b.textContent = `${w.icon} ${w.name}`; if (w.spray) b.title = '噴漆要在球館裡用'; return b; }), Object.assign(document.createElement('i'), { className: 'lw-cur' }));
-  wheel.open = { dx: 0, dy: 0, pick: null, keys }; wheel.el.hidden = false; wheelDraw();
+  wheel.open = { all, pages: P.wheelPages(all), page: all.slice(0, 4).some(Boolean) ? 0 : 1 }; wheel.el.hidden = false; wheelFill();
 }
+function wheelFill() {
+  const m = wheel.open; clearTimeout(wheel.t); Object.assign(m, { dx: 0, dy: 0, pick: null, stay: false, keys: m.all.slice(m.page * 4, m.page * 4 + 4) });
+  wheel.el.replaceChildren(...m.keys.flatMap((k, i) => { if (!k) return []; const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.dataset.emo = k; b.dataset.slot = i; const w = P.wheelInfo(k); b.innerHTML = `${emoIcon(k)} ${w.name}`; if (w.spray) b.title = '噴漆要在球館裡用'; return [b]; }),
+    ...(m.pages > 1 ? [Object.assign(document.createElement('span'), { className: 'lw-pg', textContent: `${m.page + 1}/2` })] : []), Object.assign(document.createElement('i'), { className: 'lw-cur' }));
+  wheelDraw();
+}
+function wheelPage() { wheel.open.page = 1 - wheel.open.page; wheelFill(); }
 function wheelMove(dx, dy) {   // 跟遊戲 emoMenuMove 一樣：離中心 25 以內不選，看左右／上下哪個移比較多
   const m = wheel.open; if (!m) return; m.dx = Math.max(-90, Math.min(90, m.dx + dx)); m.dy = Math.max(-70, Math.min(70, m.dy + dy));
   const ax = Math.abs(m.dx), ay = Math.abs(m.dy), slot = Math.max(ax, ay) < 25 ? -1 : ax >= ay ? (m.dx < 0 ? 0 : 1) : (m.dy < 0 ? 2 : 3);
   m.pick = slot >= 0 ? m.keys[slot] || null : null; wheelDraw();
 }
-function wheelDraw() { const m = wheel.open; if (!m) return; wheel.el.querySelector('.lw-cur').style.transform = `translate(${m.dx}px, ${m.dy}px)`; for (const b of wheel.el.querySelectorAll('[data-emo]')) b.classList.toggle('on', b.dataset.emo === m.pick); }
-function wheelClose(ok) { const m = wheel.open; if (!m) return; wheel.open = null; wheel.el.hidden = true; if (ok && m.pick && !P.sprayOfWheel(m.pick)) { playEmote(0, m.pick); api.onSelfEmote?.(m.pick); } }
+function wheelDraw() { const m = wheel.open; if (!m) return; const c = wheel.el.querySelector('.lw-cur'); c.style.transform = `translate(${m.dx}px, ${m.dy}px)`; c.hidden = m.pages > 1 && Math.hypot(m.dx, m.dy) < 14; for (const b of wheel.el.querySelectorAll('[data-emo]')) b.classList.toggle('on', b.dataset.emo === m.pick); }
+function wheelClose(ok) { const m = wheel.open; if (!m) return; clearTimeout(wheel.t); wheel.open = null; wheel.el.hidden = true; if (ok && m.pick && !P.sprayOfWheel(m.pick)) { playEmote(0, m.pick); api.onSelfEmote?.(m.pick); } }
+function wheelUp() { const m = wheel.open; if (!m) return; if (m.pick || m.pages < 2) { wheelClose(true); return; } m.stay = true; clearTimeout(wheel.t); wheel.t = setTimeout(() => wheelClose(false), 4000); }
 const typing = t => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 addEventListener('keydown', e => { if (e.code !== 'KeyT' || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return; e.preventDefault(); if (!e.repeat) wheelOpen(); });
-addEventListener('keyup', e => { if (e.code === 'KeyT') wheelClose(true); });
+addEventListener('keyup', e => { if (e.code === 'KeyT') wheelUp(); });
+addEventListener('pointerdown', e => { if (!wheel.open) return; e.preventDefault(); e.stopPropagation(); wheelClose(true); }, true);   // 點一下＝做指到的那個（沒指到就關掉）
+let wheelRoll = 0; addEventListener('wheel', e => { if (!wheel.open || wheel.open.pages < 2 || !e.deltaY) return; e.preventDefault(); e.stopPropagation(); if (performance.now() - wheelRoll < 180) return; wheelRoll = performance.now(); const stay = wheel.open.stay; wheelPage(); if (stay) wheelUp(); /* T 已經放開：換頁後照樣 4 秒自己收 */ }, { passive: false, capture: true });
 addEventListener('mousemove', e => { if (wheel.open) wheelMove(e.movementX, e.movementY); });
 addEventListener('blur', () => wheelClose(false));
 function summary(prog = P.cachedProgress() || {}) {
@@ -370,14 +380,15 @@ function summary(prog = P.cachedProgress() || {}) {
   lv.append(mk('b', '', String(P.levelOf(prog.exp || 0)))); fill.style.width = Math.min(100, exp / P.EXP_PER_LEVEL * 100) + '%';
   const track = mk('span', 'ms-bar'); track.append(fill); bar.append(track, mk('em', '', `經驗 ${exp} / ${P.EXP_PER_LEVEL}`));
   main.append(mk('span', 'ms-name', nick()), mk('span', 'ms-title', title), bar);
-  el.replaceChildren(lv, main, mk('span', 'ms-coin', `🪙 ${prog.coins || 0}`));
+  const coin = mk('span', 'ms-coin'); coin.append(uiIconEl('coin'), ' ', mk('b', '', String(prog.coins || 0)));
+  el.replaceChildren(lv, main, coin);
   // 12-11 使用者：經驗、金幣增加時數字跳上去（從上一次的數字數上來，經驗條也慢慢長）
   const was = summary.last; summary.last = { exp, coins: prog.coins || 0, lv: P.levelOf(prog.exp || 0) };
   if (was && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const count = (node, from, to, fmt) => { if (!(to > from)) return; const t0 = performance.now(), D = 900; node.classList.add('hud-pop');
       const step = (t) => { const k = Math.min(1, (t - t0) / D), e = 1 - (1 - k) ** 3; node.textContent = fmt(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(step); else node.classList.remove('hud-pop'); }; requestAnimationFrame(step); };
     if (was.lv === summary.last.lv) { count(bar.querySelector('em'), was.exp, exp, (v) => `經驗 ${v} / ${P.EXP_PER_LEVEL}`); if (exp > was.exp) { fill.style.width = Math.min(100, was.exp / P.EXP_PER_LEVEL * 100) + '%'; requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = Math.min(100, exp / P.EXP_PER_LEVEL * 100) + '%'; })); } }
-    count(el.querySelector('.ms-coin'), was.coins, summary.last.coins, (v) => `🪙 ${v}`);
+    count(coin.querySelector('b'), was.coins, summary.last.coins, String);
   }
 }
 if (demo === '2' || demo === '6') members = Array.from({ length: Number(demo) }, (_, i) => ({ id: `demo-${i}`, name: i ? ['小晴', '阿哲', '小宇', '可可', '阿凱'][i - 1] : nick(), rating: 1000 + i * 650, tier: ['新手', '新手', '野場小白', '野場小白', '野場NPC', '野場NPC'][i], isLeader: i === 0, look: myLookCode() }));

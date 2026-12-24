@@ -98,6 +98,18 @@ const root = path.resolve(__dirname, '..');
     assert(!F.h.paused && !F.subs.length, '伺服器自己卡 4 秒：不暫停、不換人');
     F.h.stop();
   }
+  // 六、12-24 代打時比賽打完，他打完才回來：補送結算、不換回本人（打完時還是電腦代打）
+  {
+    const G = make(); let i = 0;
+    for (; i < 60 * 60 * 40 && G.h.running && !G.h.result; i++) { T += step; G.h.frameAcks?.set('p1', T); G.h.tick(); }
+    assert(G.h.result && G.h.subbed.has('p2'), '打完時 p2 還是電腦代打');
+    for (const d of [{}, { fresh: 1 }]) {
+      const n = G.out.length; G.h.receive('room-match-sync', d, 'p2'); const got = G.out.slice(n);
+      assert(got.length === 1 && got[0][0] === 'vm' && got[0][1].e === 'result' && got[0][1].id === G.h.result.id, '打完才回來：只補送結算 ' + JSON.stringify(got.map(([t, x]) => [t, x.e])));
+    }
+    assert(G.h.subbed.has('p2') && !G.backs.length, '不換回本人');
+    G.h.stop();
+  }
   console.log(`PASS ai-takeover：一個人斷線不暫停、全部斷線才暫停、5 秒電腦代打、連回來換回本人、打完 ${result[1].sc}（代打跑了 ${Math.round(moved)} m）；棄權直接判輸 ${d.sc}（${Math.round((T - t1) / 1000)} 秒）`);
   process.exit(0);
 })().catch(e => { console.error('FAIL ai-takeover', e); process.exit(1); });

@@ -1,19 +1,25 @@
-/* 開始畫面（2026-12-14 使用者）：左體育館（12-15 從舊球館換成現在的場地）右沙灘、自己是 6 號位第一人稱，「開始遊戲」只有字、放在兩手中間
-   底圖 assets/img/title/split-*.webp 是 2592×1080：高度撐滿、左右置中裁切，所以 16:9、長型手機都填滿，按鈕永遠對準兩手。
-   換底圖：做法在 D:\開排球場\volleygame\開始畫面\做法；同檔名換圖要把下面的 ?v= 加 1
-   --u＝底圖的 1 像素；--t＝標題和按鈕的 1 像素（視窗太窄時縮小，不會超出去） */
+/* 開始畫面：標題、「開始遊戲」只有字（2026-12-14 使用者）；背景 12-24 起是輪播影片
+   --u＝畫面高度的 1/1080；--t＝標題和按鈕的 1 像素（視窗太窄時縮小，不會超出去） */
 #intro { container-type: size; height: max(100dvh / var(--z, 1), var(--m-vh, 0px)); }   /* --m-vh＝iPhone 高度回報太矮時，螢幕真正的高度（js/mobile-gate.js 的 tallStep） */
 #intro .intro-content { --u: calc(100dvh / 1080); --t: var(--u); display: block; position: absolute; inset: 0; height: auto; zoom: 1 !important; }   /* 手機 js/mobile-gate.js 會把內容縮小一點，這裡不用縮 */
 @supports (width: 1cqh) { #intro .intro-content { --u: calc(100cqh / 1080); --t: min(100cqh / 1080, 96cqw / 1010); } }
 #intro .intro-content::before { content: none; }
-.ts-bg { position: absolute; inset: 0; background: url(../assets/img/title/split-1080.webp?v=2) 50% 50% / auto 100% no-repeat; }
-.ts-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 75% 75% at 50% 52%, transparent 62%, rgba(11, 18, 32, .4)); }
-@media (min-height: 1120px), (min-height: 620px) and (min-resolution: 1.5dppx) { .ts-bg { background-image: url(../assets/img/title/split-1440.webp?v=2); } }
+/* 12-24 使用者「開始遊戲的地方進去一樣開始輪播影片」：背景是 js/lobby-bg.js 的 #lb-bg（大廳同一層，進大廳不會斷），這裡只壓暗上下 */
+#lb-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #0B1424; pointer-events: none; }
+#lb-bg .lb-l { position: absolute; inset: 0; background: 50% 50% / cover no-repeat; opacity: 0; transition: opacity 1.1s linear; }
+#lb-bg video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s linear; }
+#lb-bg .on { opacity: 1; }
+html.lb2 #intro, html.lb2 #intro::backdrop { background: none; }
+html.lb2 .ts-bg { position: absolute; inset: 0; background: linear-gradient(rgba(8,16,36,.5), rgba(8,16,36,0) 34%, rgba(8,16,36,0) 58%, rgba(8,16,36,.55)); }
+/* 正式站還沒開新大廳（js/lobby-pick.js 的 OPEN）：照原本的左體育館右沙灘 */
+html:not(.lb2) .ts-bg { position: absolute; inset: 0; background: url(../assets/img/title/split-1080.webp?v=2) 50% 50% / auto 100% no-repeat; }
+html:not(.lb2) .ts-bg::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 75% 75% at 50% 52%, transparent 62%, rgba(11, 18, 32, .4)); }
+@media (min-height: 1120px), (min-height: 620px) and (min-resolution: 1.5dppx) { html:not(.lb2) .ts-bg { background-image: url(../assets/img/title/split-1440.webp?v=2); } }
 /* 比底圖還寬的超寬螢幕：兩側用同一張圖糊掉補滿 */
 @container (min-aspect-ratio: 12/5) {
-  .ts-bg { background: none; }
-  .ts-bg::before { content: ''; position: absolute; inset: -40px; background: url(../assets/img/title/split-1080.webp?v=2) 50% 50% / cover; filter: blur(22px) brightness(.8); }
-  .ts-bg::after { background: url(../assets/img/title/split-1440.webp?v=2) 50% 50% / auto 100% no-repeat; -webkit-mask: linear-gradient(90deg, transparent calc(50% - 120cqh), #000 calc(50% - 104cqh), #000 calc(50% + 104cqh), transparent calc(50% + 120cqh)); mask: linear-gradient(90deg, transparent calc(50% - 120cqh), #000 calc(50% - 104cqh), #000 calc(50% + 104cqh), transparent calc(50% + 120cqh)); }
+  html:not(.lb2) .ts-bg { background: none; }
+  html:not(.lb2) .ts-bg::before { content: ''; position: absolute; inset: -40px; background: url(../assets/img/title/split-1080.webp?v=2) 50% 50% / cover; filter: blur(22px) brightness(.8); }
+  html:not(.lb2) .ts-bg::after { background: url(../assets/img/title/split-1440.webp?v=2) 50% 50% / auto 100% no-repeat; -webkit-mask: linear-gradient(90deg, transparent calc(50% - 120cqh), #000 calc(50% - 104cqh), #000 calc(50% + 104cqh), transparent calc(50% + 120cqh)); mask: linear-gradient(90deg, transparent calc(50% - 120cqh), #000 calc(50% - 104cqh), #000 calc(50% + 104cqh), transparent calc(50% + 120cqh)); }
 }
 
 /* 標題：PLAY＋球（當 O，會慢慢轉，點了也會開始）＋NE */
@@ -43,9 +49,17 @@
 #intro .site-migration-notice { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: max-content; padding: 4px 12px; font-size: 12px; }   /* 只有從舊網址進來才顯示（js/intro.js） */
 
 /* 12-23 沒登入時「開始遊戲」下面的登入入口（js/intro.js 加的 #ts-login）：開始遊戲＝先體驗一場，老玩家從這裡登入 */
-#intro #ts-login { position: absolute; left: 50%; top: calc(1016 * var(--u)); transform: translate(-50%, -50%); min-width: 0; min-height: 0; margin: 0; padding: .42em 1em; border: 0; border-radius: 0; box-shadow: none; background: #101723; color: #FFF4DF; font: 700 max(calc(26 * var(--t)), 13px)/1.2 'Noto Sans TC', system-ui, sans-serif; letter-spacing: .04em; white-space: nowrap; clip-path: polygon(.4em 0, 100% 0, calc(100% - .4em) 100%, 0 100%); }
+#intro #ts-login { position: absolute; left: 50%; top: calc(1016 * var(--u)); transform: translate(-50%, -50%); min-width: 0; min-height: 0; margin: 0; padding: .42em 1em; border: 0; border-radius: 0; box-shadow: none; background: #101723; color: #FFF4DF; font: 700 max(calc(26 * var(--t)), calc(13px / var(--z, 1)))/1.2 'Noto Sans TC', system-ui, sans-serif; letter-spacing: .04em; white-space: nowrap; clip-path: polygon(.4em 0, 100% 0, calc(100% - .4em) 100%, 0 100%); }
 #intro #ts-login:hover { color: var(--po-sun, #FFB81C); }
 #intro #ts-login:focus-visible { outline: none; color: var(--po-sun, #FFB81C); }
 /* 12-23 語言選單（js/i18n.js 加的） */
-#intro #ts-lang { position: absolute; right: max(16px, env(safe-area-inset-right)); top: 14px; width: auto; min-width: 0; min-height: 36px; margin: 0; padding: 4px 10px; border: 1px solid rgba(255,255,255,.35); border-radius: 4px; background: rgba(16,23,35,.78); color: #FFF4DF; font: 700 14px/1.4 'Noto Sans TC', sans-serif; cursor: pointer; z-index: 3; }
+#intro #ts-lang { position: absolute; right: calc(max(16px, env(safe-area-inset-right)) + 44px); top: 14px; width: auto; min-width: 0; min-height: 36px; margin: 0; padding: 4px 10px; border: 1px solid rgba(255,255,255,.35); border-radius: 4px; background: rgba(16,23,35,.78); color: #FFF4DF; font: 700 14px/1.4 'Noto Sans TC', sans-serif; cursor: pointer; z-index: 3; }
 #intro #ts-lang:focus-visible { outline: 2px solid var(--po-sun, #FFB81C); }
+/* 12-24 喇叭（js/bgm.js 加的）：有聲音＝音波，沒聲音＝打叉 */
+#intro #ts-sound { position: absolute; right: max(16px, env(safe-area-inset-right)); top: 14px; width: 36px; min-width: 0; height: 36px; min-height: 0; margin: 0; padding: 0; display: grid; place-items: center; overflow: visible; border: 1px solid rgba(255,255,255,.35); border-radius: 4px; box-shadow: none; clip-path: none; transform: none; background: rgba(16,23,35,.78); color: #FFF4DF; cursor: pointer; z-index: 3; }
+#intro #ts-sound::before { content: ''; position: absolute; inset: -12px -14px -12px -4px; }   /* 手指好按：看不見的範圍放大，不蓋到語言選單 */
+#intro #ts-sound svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#intro #ts-sound .no, #intro #ts-sound.off .on { display: none; }
+#intro #ts-sound.off .no { display: inline; }
+#intro #ts-sound:hover { color: var(--po-sun, #FFB81C); }
+#intro #ts-sound:focus-visible { outline: 2px solid var(--po-sun, #FFB81C); }

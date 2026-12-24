@@ -2,6 +2,8 @@
 # {} 任何字、{n} 數字；譯文用 {0}{1} 放回去，{0*} 表示放回去的字也要翻
 ## 開始畫面
 開網頁就能玩，和朋友一起打排球。 | Play volleyball with friends, right in your browser. | ブラウザですぐ遊べる、友だちとバレーボール。
+開啟聲音 | Turn sound on | 音を出す
+關閉聲音 | Turn sound off | 音を消す
 點排球開始遊戲 | Tap the ball to start | ボールを押してスタート
 Play One｜遊戲大廳 | Play One | Lobby | Play One｜ロビー
 與球友一起上場，打好每一球。 | Step on the court together and make every ball count. | 仲間とコートへ。一球一球を大切に。
@@ -30,7 +32,7 @@ Play One｜遊戲大廳 | Play One | Lobby | Play One｜ロビー
 Google 登入未能開始，請重試。 | Google sign-in could not start. Please try again. | Googleログインを開始できませんでした。もう一度お試しください。
 Google 登入未能開始，請確認網路後重試。 | Google sign-in could not start. Check your connection and try again. | Googleログインを開始できませんでした。通信状況を確認してもう一度お試しください。
 取一個暱稱 | Choose a nickname | ニックネームを決めよう
-球友會在球場上看到這個名字（2～8 個字）。 | Other players will see this name on the court (2–8 characters). | コートで表示される名前です（2～8文字）。
+球友會在球場上看到這個名字（2～8 個字），取好就不能改。 | Other players will see this name on the court (2–8 characters). You can't change it later. | コートで表示される名前です（2～8文字）。あとから変更できません。
 確定 | OK | OK
 儲存失敗，請重試。 | Could not save. Please try again. | 保存できませんでした。もう一度お試しください。
 連不上帳號服務 | Cannot reach the account service | アカウントサービスに接続できません
@@ -46,6 +48,9 @@ Google 登入未能開始，請確認網路後重試。 | Google sign-in could n
 切換帳號 | Switch account | アカウント切替
 登入設定不完整，請填寫專案網址與公開金鑰。 | Sign-in is not set up correctly. | ログイン設定が正しくありません。
 暱稱不能用表情符號 | Nicknames cannot contain emoji | ニックネームに絵文字は使えません
+名字不能放表情符號 | Names cannot contain emoji | 名前に絵文字は使えません
+名字取好就不能改了 | Your name can't be changed once it's set | 名前は一度決めると変更できません
+暱稱只能用文字和數字 | Nicknames can only use letters and numbers | ニックネームは文字と数字だけ使えます
 暱稱不能包含控制字元或換行。 | Nicknames cannot contain special characters or line breaks. | ニックネームに制御文字や改行は使えません。
 暱稱不能包含控制字元 | Nicknames cannot contain special characters | ニックネームに制御文字は使えません
 暱稱需要 2～{n} 字。 | Nicknames must be 2–{0} characters. | ニックネームは2～{0}文字です。
@@ -74,7 +79,7 @@ ping（毫秒） | ping (ms) | ping（ミリ秒）
 量測中 | Checking | 測定中
 目前人數 | Players | 人数
 找不到伺服器清單，請稍後再試。 | Could not load the server list. Please try again later. | サーバー一覧を取得できません。しばらくしてからお試しください。
-⚠️ 伺服器都連不上，自動重試中 | No server is responding. Retrying automatically | サーバーに接続できません。自動で再試行しています
+伺服器都連不上，自動重試中 | No server is responding. Retrying automatically | サーバーに接続できません。自動で再試行しています
 選擇伺服器 | Choose a server | サーバーを選択
 進入{} | Enter {0*} | {0*}に入る
 {n} 人在線 | {0} online | {0}人オンライン
@@ -134,7 +139,6 @@ ping（毫秒） | ping (ms) | ping（ミリ秒）
 {n} 對 {n} | {0}v{1} | {0}対{1}
 娛樂模式 · 即將推出 | Fun Modes · Coming soon | おたのしみ · 近日公開
 開始配對 | Find Match | 対戦開始
-直接用 AI 開打 | Play vs AI now | AIとすぐ対戦
 玩家名單 | Players | プレイヤー一覧
 {n} 人 | {0} players | {0}人
 正在取得在線名單 | Loading players | 一覧を取得中
@@ -220,7 +224,7 @@ ping（毫秒） | ping (ms) | ping（ミリ秒）
 你 | You | あなた
 [大廳] | [Lobby] | [ロビー]
 [隊伍] | [Party] | [パーティー]
-📢 公告： | Notice: | お知らせ：
+公告： | Notice: | お知らせ：
 隊伍 | Party | パーティー
 每秒最多發送一則 | One message per second | 送信は1秒に1回までです
 揪團 | Find players | 募集
@@ -243,7 +247,6 @@ ping（毫秒） | ping (ms) | ping（ミリ秒）
 建議信箱暫時無法開啟，請稍後再試 | Feedback is not available now. Please try again later | ご意見箱を開けません。あとでお試しください
 系統郵件暫時無法開啟，請稍後再試 | Mail is not available now. Please try again later | メールを開けません。あとでお試しください
 暫時無法開啟，請稍後再試 | Not available now. Please try again later | いまは開けません。あとでお試しください
-暱稱「{}」超過 8 個字，名條上的字會被壓窄；建議到「球衣與裝備」改成 8 個字以內 | Your nickname "{0}" is over 8 characters and will look squeezed. You can shorten it in "Locker" | ニックネーム「{0}」は8文字を超えているため、名札の文字が細くなります。「衣装」で8文字以内に変えられます
 瀏覽器無法儲存暱稱 | Your browser could not save the nickname | ブラウザにニックネームを保存できませんでした
 {}：即將開放 | {0*}: coming soon | {0*}：近日公開
 球衣 | Locker | 衣装
@@ -255,6 +258,8 @@ ping（毫秒） | ping (ms) | ping（ミリ秒）
 更多 | More | その他
 LINE 社群 | LINE group | LINEコミュニティ
 收起來 | Hide | しまう
+展開聊天 | Expand chat | チャットを開く
+現在沒有人揪團 | No one is looking for players | 今は募集がありません
 打開留言板 | Open chat | チャットを開く
 收起留言板 | Close chat | チャットを閉じる
 還沒看過創作想法 | New: the idea behind the game | 新着：制作の思い
@@ -448,7 +453,7 @@ AI 強度 | AI level | AI
 看積分賽的排名，跟大家比一比。 | See how you rank against everyone. | ランクマッチの順位を見られます。
 公告、成就、裝備、好友、球隊、排行榜都在這裡。 | News, achievements, locker, friends, team and leaderboard are here. | お知らせ、実績、衣装、フレンド、チーム、ランキングはここです。
 匿名留言給作者，每週可領 500 金幣。 | Send the maker an anonymous note. Get 500 coins every week. | 作者に匿名で意見を送れます。毎週500コインもらえます。
-👋 歡迎來到 Play One | Welcome to Play One | Play Oneへようこそ
+歡迎來到 Play One | Welcome to Play One | Play Oneへようこそ
 花一點時間認識大廳的 {n} 個功能吧！點畫面任何地方就會換下一個。 | Here is a quick look at {0} things in the lobby. Tap anywhere to go on. | ロビーの{0}つの機能を紹介します。画面を押すと次へ進みます。
 開始介紹 | Start | はじめる
 上一步 | Back | 戻る
@@ -456,12 +461,12 @@ AI 強度 | AI level | AI
 下一步 | Next | 次へ
 大廳功能介紹 | Lobby tour | ロビーの紹介
 ## 跑馬燈
-🎉 歡迎新球員 | Welcome, | ようこそ
+歡迎新球員 | Welcome, | ようこそ
 加入 Play One | , to Play One | さん
-🛡️ 球隊「 | Team " | チーム「
+球隊「 | Team " | チーム「
 」成立了！隊長 | " was formed! Leader: | 」が誕生！リーダー：
 」升到 Lv{n} | " reached Lv{0} | 」がLv{0}になりました
-⚔️ 球隊戰：「 | Team battle: " | チーム戦：「
+球隊戰：「 | Team battle: " | チーム戦：「
 」擊敗「{}」 | " beat "{0}" | 」が「{0}」に勝利
 在真人對戰拿下勝利 | won against real players | さんが対人戦で勝利
 在{}難度拿下勝利 | won on {0*} level | さんが{0*}レベルで勝利
@@ -636,6 +641,8 @@ OK 繃 | Bandage | ばんそうこう
 動作 | Pose | 動き
 角色載入中… | Loading character… | キャラクターを読み込み中…
 左 | Left | 左
+上 | Up | 上
+下 | Down | 下
 右 | Right | 右
 ## 設定
 設定 | Settings | 設定
@@ -659,11 +666,12 @@ OK 繃 | Bandage | ばんそうこう
 落點圈 | Landing marker | 落下点マーク
 按鍵提示 | Key hints | 操作ヒント
 比賽／陪練預設第三人稱 | Third person by default | 初期視点を三人称にする
-第一人稱廣角鏡頭（像運動攝影機，看得更廣） | Wide first-person lens | 一人称の広角レンズ
+第一人稱廣角鏡頭 | Wide first-person lens | 一人称の広角レンズ
+新版球軌跡 | New ball trail | 新しいボールの軌跡
 顯示隊友耐力圈 | Show teammate stamina | 仲間のスタミナを表示
 顯示球員名牌 | Show name tags | 名札を表示
-顯示按鍵面板（練習房左下角） | Show key panel (practice) | 操作パネルを表示（練習）
-轉動手機轉視角（陀螺儀） | Turn phone to look (gyro) | スマホの傾きで視点操作（ジャイロ）
+練習按鍵面板 | Practice key panel | 練習の操作パネル
+轉動手機轉視角 | Tilt phone to look | 傾けて視点操作
 陀螺儀靈敏度 | Gyro sensitivity | ジャイロ感度
 顯示模式 | Display mode | 表示モード
 進入全螢幕 | Full screen | 全画面にする
@@ -701,7 +709,6 @@ OK 繃 | Bandage | ばんそうこう
 比賽語音講話方式 | Voice chat | ボイスチャット
 按鍵（按住講話） | Push to talk | 押して話す
 自動感應（有聲音就送） | Voice activated | 自動で送信
-暱稱（2～8 字） | Nickname (2–8 characters) | ニックネーム（2～8文字）
 還原所有設定 | Reset all settings | 設定をすべて初期化
 帳號 | Account | アカウント
 Google 帳號 | Google account | Googleアカウント
@@ -863,3 +870,8 @@ Google 帳號 | Google account | Googleアカウント
 扣球拉弓 | Wind up | 振りかぶり
 扣球 | Spike | スパイク
 發球 | Serve | サーブ
+登入後開放 | Sign in to unlock | ログインで開放
+快速 2 對 2 | Quick 2v2 | クイック2対2
+不用登入，馬上打 | Play now, no sign-in | ログイン不要ですぐ対戦
+登入可以存紀錄、打積分 | Sign in to save your record and play ranked | ログインすると記録の保存とランクマッチができます
+登入 | Sign in | ログイン

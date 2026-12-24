@@ -134,4 +134,29 @@ export function badName(name) {
 }
 export const NAME_MSG = '這個名字不能用';
 
-globalThis.VBProfanity = { maskText, hasBad, badName, NAME_MSG };
+// 名字不能有表情符號（12-24 使用者「介面不能有 玩家要打字那些當然可以 名字不行」）：暱稱、隊名、房名、盃賽名稱；聊天照常可以打。
+//   範圍跟資料庫的 vb_emoji_name（supabase/053）同一組：圖形符號、國旗、變體選擇字元、零寬連接字、鍵帽
+const EMOJI = '[\\u{1F000}-\\u{1FAFF}\\u{2300}-\\u{23FF}\\u{2600}-\\u{27BF}\\u{2B00}-\\u{2BFF}\\u{E0000}-\\u{E007F}\\u{FE00}-\\u{FE0F}\\u{200D}\\u{20E3}]', EMOJI_RE = new RegExp(EMOJI, 'u'), EMOJI_ALL = new RegExp(EMOJI, 'gu');
+export const hasEmoji = t => typeof t === 'string' && EMOJI_RE.test(t);
+export const stripEmoji = t => typeof t === 'string' ? t.replace(EMOJI_ALL, '').trim() : '';
+export const EMOJI_NAME_MSG = '名字不能放表情符號';
+
+// 暱稱能用的字（2026-12-24 使用者：「名字都要限制在8個字不能用符號不能髒話這樣」）：只列「可以用的文字和數字」，沒列到的
+//   （_ . ~ - *、【】「」、全形標點、箭頭、方塊、表情、看不見的空白字 U+3164…）一律擋；用列舉可以用的，才不會每次冒出新符號又要補。
+//   空格也不行（使用者 12-24「不行有空格」；前後的空格網頁會先去掉）。資料庫 supabase/078 是同一份範圍，tests/verify-nickname-rule-db.cjs 會逐字比對。
+export const NICK_CHARS = [
+  [0x30, 0x39], [0x41, 0x5a], [0x61, 0x7a],   // 數字、英文
+  [0xc0, 0xd6], [0xd8, 0xf6], [0xf8, 0x1bf], [0x1c4, 0x24f], [0x1e00, 0x1eff],   // 帶音標的拉丁字母（é、ñ、越南文）
+  [0x386, 0x386], [0x388, 0x3ce], [0x400, 0x481], [0x48a, 0x52f],   // 希臘文、俄文
+  [0xe01, 0xe3a], [0xe40, 0xe4e], [0xe50, 0xe59],   // 泰文
+  [0x3005, 0x3005], [0x3007, 0x3007], [0x3041, 0x3096], [0x309d, 0x309e], [0x30a1, 0x30fa], [0x30fc, 0x30fe],   // 々〇、平假名、片假名
+  [0x3105, 0x312f], [0x31a0, 0x31bf], [0x3131, 0x3163], [0xac00, 0xd7a3],   // 注音、韓文
+  [0x3400, 0x4dbf], [0x4e00, 0x9fff], [0xf900, 0xfaff], [0x20000, 0x323af],   // 中文（含罕用字）
+  [0xff10, 0xff19], [0xff21, 0xff3a], [0xff41, 0xff5a], [0xff66, 0xff9f]   // 全形英數、半形片假名
+];
+const NICK_CLASS = '[' + NICK_CHARS.map(([a, b]) => `\\u{${a.toString(16)}}-\\u{${b.toString(16)}}`).join('') + ']+';
+const NICK_RE = new RegExp(`^${NICK_CLASS}$`, 'u');
+export const badNickChars = name => typeof name === 'string' && !NICK_RE.test(name);
+export const NICK_MSG = '暱稱只能用文字和數字';
+
+globalThis.VBProfanity = { maskText, hasBad, badName, NAME_MSG, badNickChars, NICK_MSG, hasEmoji, stripEmoji, EMOJI_NAME_MSG };

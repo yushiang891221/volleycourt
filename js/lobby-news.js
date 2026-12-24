@@ -40,7 +40,7 @@ const markRead = (id) => { try { localStorage.setItem(READ_KEY, JSON.stringify([
 // 七天登入禮物活動（只在七天任務開著、活動還沒結束時出現）
 function weekItem() {
   if (!WEEK_ON || (!TEST_SITE && taipeiToday() > WEEK_END)) return null;
-  const h = mk('h3', '', '<span aria-hidden="true">🎁</span> 七天登入禮物活動');
+  const h = mk('h3', '', '七天登入禮物活動');
   const body = [
     mk('p', '', '為了感謝大家遊玩 Play One，我們準備了七天登入禮物，送給每一位來打球的你！'),
     mk('p', '', `<b>限量活動，到 ${WEEK_END_TEXT} 結束。</b>`),

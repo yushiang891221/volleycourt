@@ -66,6 +66,14 @@ language sql immutable set search_path = '' as $$ select '[
   await assert.rejects(() => db.as(me, `select public.set_wheel(array['spblock','hi5'])`), /locked emote/);
   await db.as(me, `select public.set_wheel(array['space','hi5'])`);
   assert.deepEqual((await db.query('select wheel from public.player_progress where user_id = $1', [me])).rows[0].wheel, ['space', 'hi5']);
+  // 077：輪盤 8 格（兩頁）、中間可以有空格；超過 8 格、重複、沒解鎖的不行
+  const w8 = ['taunt', '', 'thumb', 'clap', '', 'bonk', 'hi5', 'space'];
+  await db.as(me, 'select public.set_wheel($1)', [w8]);
+  assert.deepEqual((await db.query('select wheel from public.player_progress where user_id = $1', [me])).rows[0].wheel, w8);
+  await assert.rejects(() => db.as(me, 'select public.set_wheel($1)', [[...w8, '']]), /bad wheel/);
+  await assert.rejects(() => db.as(me, `select public.set_wheel(array['hi5','','hi5'])`), /bad wheel/);
+  await assert.rejects(() => db.as(me, `select public.set_wheel(array['hi5',null])`), /bad wheel/);
+  await assert.rejects(() => db.as(me, `select public.set_wheel(array['hi5','','crown'])`), /locked emote/);
   // 041：娛樂模式（fun＝dark／cloth／items）和跟真人對戰（vh）照伺服器記的 perf 算
   const met0 = (await db.query(`select public.week_metrics($1, current_date - 30) as r`, [me])).rows[0].r;
   await match({ fun: 'items', vh: true }); await match({ fun: 'dark' }); await match({ fun: 'none', vh: false });

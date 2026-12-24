@@ -44,8 +44,12 @@ const PAGE = String.raw`(async () => {
   await sl(2000);
   const g = window.__gym, walk = g.walk, F = { q: [], t: performance.now() };
   performance.now = () => F.t; window.requestAnimationFrame = (cb) => { F.q.push(cb); return F.q.length; };
-  await sl(100);
-  const step = (n, each) => { for (let i = 0; i < n; i++) { F.t += 1000 / 30; const q = F.q; F.q = []; for (const cb of q) cb(F.t); if (each) each(); } };
+  // 12-24 GitHub 第 589、593 次失敗：以前換時鐘後固定等 0.1 秒就開始量。那台一格畫超過 0.1 秒時，遊戲主迴圈（14-loop.js 的 tick）還沒排進假時鐘，
+  //   後面每一格都是空跑 → 人一直站著（頭停在 1.64 m），看起來像動作壞了。改成認主迴圈本身：看到它排進來才開始量；等了多久、跑了幾格、人有沒有更新都記下來
+  const isMain = (cb) => String(cb).includes('drawFrame('), D = { late: 0, step: 0, main: 0, drive: 0 }, t1 = Date.now();
+  while (!F.q.some(isMain) && Date.now() - t1 < 60000) await sl(5);
+  D.late = Date.now() - t1; if (!F.q.some(isMain)) return { err: '檢查本身的問題：換成假時鐘後 60 秒，遊戲主迴圈都沒有排進來（量不到，不是動作壞掉）' };
+  const step = (n, each) => { for (let i = 0; i < n; i++) { F.t += 1000 / 30; const q = F.q; F.q = []; D.step++; if (q.some(isMain)) D.main++; for (const cb of q) cb(F.t); if (g.TP.av && g.TP.av._rt === F.t) D.drive++; if (each) each(); } };
   const key = (code, down = true) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code === 'Space' ? ' ' : '', bubbles: true, cancelable: true }));
   walk.noLock = true; step(10);
   const av = g.TP.av, B = av.real.B, V = new g.THREE.Vector3(), V2 = new g.THREE.Vector3();
@@ -71,6 +75,7 @@ const PAGE = String.raw`(async () => {
       out[(third ? 'tp' : 'fp') + '_' + k] = { ok: ok !== false, s0, rec, after: snap() };
     }
   }
+  out.diag = { ...D, same: g.TP.av === av, lost: g.renderer.getContext().isContextLost() };
   return out;
 })()`;
 
@@ -131,6 +136,10 @@ const PAGE = String.raw`(async () => {
   }
   assert(res && !res.err, res ? res.err : '量測沒有結果');
 
+  // 失敗時第一行先印這個（GitHub 不登入只看得到前面幾行）：分得出是檢查沒接上、3D 畫面被收回、人被換掉，還是動作真的沒做
+  const dg = res.diag, camLow = Math.min(...res.fp_dive.rec.map((s) => s[4]));
+  const diag = `主迴圈等 ${dg.late} ms 接上、跑了 ${dg.main}/${dg.step} 格、自己的人更新 ${dg.drive} 格、${dg.same ? '人沒換過' : '量到一半人被換掉'}、3D 畫面${dg.lost ? '被收回' : '正常'}、第一人稱撲救鏡頭最低 ${camLow.toFixed(2)} m`;
+
   // ---- 判斷（每格 [頭, 左手, 右手, 兩手距離, 鏡頭] 的高度，公尺）
   const fails = [], f2 = (x) => x.toFixed(2);
   const check = (cond, msg) => { if (!cond) fails.push(msg); };
@@ -174,8 +183,11 @@ const PAGE = String.raw`(async () => {
       console.log(`${V}扣球：頭最高 ${f2(max(h))} m、手最高 ${f2(hand)} m（比頭高 ${f2(over)} m）`);
     }
   }
+  check(dg.main === dg.step, `主迴圈漏了 ${dg.step - dg.main} 格`);
+  check(dg.drive > dg.step * 0.9, `自己的人只更新了 ${dg.drive}/${dg.step} 格`);
   if (errs.length) fails.push(`網頁有程式錯誤 ${errs.length} 個：${[...new Set(errs)].slice(0, 3).join('｜')}`);
-  if (fails.length) { console.error('FAIL 動作沒做出來：\n  - ' + fails.join('\n  - ')); process.exit(1); }
+  if (fails.length) { console.error('FAIL 動作沒做出來（' + diag + '）：\n  - ' + fails.join('\n  - ')); process.exit(1); }
+  console.log((dg.late > 100 ? 'NOTE ' : '') + diag);   // 超過 0.1 秒＝照以前的寫法這次會誤判；NOTE 開頭的 run-ci 會標在 GitHub 上
   console.log('PASS 撲救、接球、舉球、攔網、扣球：第三人稱、第一人稱的頭和手都在該在的位置');
   setTimeout(() => process.exit(0), 700);
 })().catch((e) => { console.error(e); process.exit(1); });

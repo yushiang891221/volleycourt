@@ -49,7 +49,6 @@ html.m-touch .mode-options button:disabled { min-height: 22px !important; font-s
 html.m-touch #match-note:not(:empty) { margin: 4px 0 0; font-size: 11px !important; }
 html.m-touch #start-match { min-height: 44px !important; margin-top: 6px; font-size: 19px !important; font-weight: 900; letter-spacing: .06em; }
 html.m-touch #start-match.mm-on { font-size: 14px !important; letter-spacing: 0; white-space: nowrap; padding-left: 4px !important; padding-right: 4px !important; }   /* 12-11 配對中字比按鈕寬（使用者截圖） */
-html.m-touch #match-ai { min-height: 34px !important; font-size: 13px !important; }
 /* 隊友卡片：放右邊一直列（左下讓給開始鍵） */
 html.m-touch #party-slots.mobile-party { align-items: flex-end !important; padding-right: calc(var(--m-pr, 0px) + 10px) !important; justify-content: flex-start !important; }
 html.m-touch #party-slots.mobile-party .party-slot:not(.slot-0) { width: 134px !important; min-height: 0 !important; }   /* 12-11 隊友卡片 110→134：8 個字暱稱、「2300 分 · 野場小白」不被截 */
@@ -245,7 +244,7 @@ html.m-touch #ach-panel.m-full .ach-cats { grid-row: 2; grid-column: 1; width: a
 html.m-touch #ach-panel.m-full .ach-series { grid-row: 2; grid-column: 2; min-height: 0; overflow-y: auto !important; }
 html.m-touch #ach-panel.m-full .ach-detail { order: 2; min-height: 0; overflow-y: auto !important; padding: 6px !important; }
 html.m-touch #ach-panel.m-full .ach-hero { padding: 8px !important; min-height: 0 !important; height: auto !important; }
-html.m-touch #ach-panel.m-full .ach-hero-ic { font-size: 26px !important; line-height: 1.1 !important; height: auto !important; margin: 0 !important; }
+html.m-touch #ach-panel.m-full .ach-hero-ic { font-size: 48px !important; line-height: 1.1 !important; height: auto !important; margin: 0 !important; }
 html.m-touch #ach-panel.m-full .ach-hero h3 { font-size: 14px !important; margin: 2px 0 !important; }
 html.m-touch #ach-panel.m-full .ach-hero p { font-size: 11px !important; margin: 0 0 4px !important; }
 html.m-touch dialog.m-full > form:only-child > header, html.m-touch dialog.m-full > form:only-child > nav, html.m-touch dialog.m-full > header { flex: none !important; }

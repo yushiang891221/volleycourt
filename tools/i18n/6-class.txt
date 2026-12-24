@@ -64,7 +64,7 @@
 這球誰去接、怎麼補位 | Who takes the ball, how to cover | 誰が取るか、どう穴を埋めるか
 舉球、扣球、發球怎麼飛 | How sets, spikes and serves fly | トス・スパイク・サーブの軌道
 什麼會被吹犯規、怎麼算贏 | What gets called and how to win | 反則になるプレーと勝ち方
-輪轉、位置、防守、球路、規則 | Rotation, positions, defense, shots, rules | ローテーション・位置・守備・球筋・ルール
+輪轉、防守、球路、規則 | Rotation, defense, shots | ローテ・守備・球筋
 防守範圍 | Defense areas | 守備範囲
 球路 | Shots | 球筋
 規則 | Rules | ルール

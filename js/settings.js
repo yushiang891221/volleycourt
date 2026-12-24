@@ -12,7 +12,7 @@
   ];
   const defaultKeys = () => Object.fromEntries(bindings.map(([a,,k]) => [a,k]));
   const OK_OPEN = false;   // 12-14 手機簡單操作只在測試站（跟 11-y-one-key.js 的 OK_OPEN 一起改）
-  const defaults = () => ({ assist:5, assistPc:0, cameraAssist:true, landing:true, cues:true, third:true, rings:true, showFps:false, nameTags:true, keyPanel:true, bloom:true, gyroLook:true, lens:true, setLook:true, oneKey:true,
+  const defaults = () => ({ assistPc:false, cameraAssist:true, landing:true, cues:true, third:true, rings:true, showFps:false, nameTags:true, keyPanel:true, bloom:true, gyroLook:true, lens:true, setLook:true, oneKey:true, trailInk:true,
     quality: matchMedia('(pointer: coarse)').matches || innerWidth < 900 ? 'low' : 'high', fov:85,
     sensitivity:1, gyroSens:1, swap:[false,false,false], volume:100, sfx:100, crowd:100, music:100, mute:false, nickname:'', btnLang:'zh', mapSize:100, talkMode:'key', controlVersion:5, setFast:11, setSlow:5.5, setCharge:.9, keys:defaultKeys() });
   const read = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
@@ -39,11 +39,10 @@
       delete keys.oh;   // 背舉鍵交給下面「補沒存到的鍵」統一處理：E 沒被占就拿 E，被占了才找空鍵（12-17：以前在這裡先挑，會搶走別的動作的預設鍵，後面的鍵一路往後挪）
       raw={...raw,keys};
     }
-    /* 12-22 使用者決定（競品分析轉）：接球輔助＝按住接球自己跑過去的距離（公尺）0 關／3／5／7／10，預設 5；舊存檔 true→5、false→0 */
-    if (raw.assist===true) v.assist=5; else if (raw.assist===false) v.assist=0; else if ([0,3,5,7,10].includes(raw.assist)) v.assist=raw.assist;
-    /* 12-23 使用者「加，預設關」：電腦版另外用 assistPc（預設 0＝關），不讀 assist——電腦玩家的舊存檔裡 assist 可能早就是 5，共用會一更新就變成開 */
-    if ([0,3,5,7,10].includes(raw.assistPc)) v.assistPc=raw.assistPc;
-    for (const k of ['cameraAssist','landing','cues','third','rings','mute','showFps','nameTags','keyPanel','bloom','gyroLook','lens','setLook','oneKey']) if (typeof raw[k]==='boolean') v[k]=raw[k];
+    /* 12-24 使用者「接球輔助就統一一個不要讓玩家選」「都五公尺」「電腦預設關」：距離固定 5 公尺（05-walk.js）；手機一律開、設定裡沒有這一項；電腦只留開關 assistPc，預設關。
+       舊存檔：電腦以前選過 3／5／7／10 的＝開、0＝關；手機以前的 assist 不再讀 */
+    if (typeof raw.assistPc==='number') v.assistPc=raw.assistPc>0; else if (typeof raw.assistPc==='boolean') v.assistPc=raw.assistPc;
+    for (const k of ['cameraAssist','landing','cues','third','rings','mute','showFps','nameTags','keyPanel','bloom','gyroLook','lens','setLook','oneKey','trailInk']) if (typeof raw[k]==='boolean') v[k]=raw[k];
     for (const [k,min,max] of [['sensitivity',.1,5],['gyroSens',.3,3],['volume',0,100],['sfx',0,100],['crowd',0,100],['music',0,100],['mapSize',60,150]]) if (Number.isFinite(raw[k])) v[k]=Math.max(min,Math.min(max,raw[k]));
     for (const [k,min,max] of [['setFast',8,14],['setSlow',4,7],['setCharge',.4,1.6]]) if (Number.isFinite(raw[k])) v[k]=Math.max(min,Math.min(max,raw[k]));
     if (['high','low'].includes(raw.quality)) v.quality=raw.quality;
@@ -71,7 +70,7 @@
     return v;
   }
   function validCode(c) { return typeof c==='string' && /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Shift|Control|Space|Bracket(Left|Right)|Backquote|Minus|Equal|Backslash|Semicolon|Quote|Comma|Period|Slash|Tab|Enter|Backspace|Delete|Home|End|PageUp|PageDown|Numpad[0-9])$/.test(c); }
-  function nicknameError(n, max=8) {   /* 2026-12-06 使用者：新取、改名最多 8 字；以前取的 9～12 字照用（讀取時放寬到 12） */ return /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(n) ? '暱稱不能包含控制字元' : [...n.trim()].length<2 || [...n.trim()].length>max ? `暱稱需要 2～${max} 字` : max<=8 && window.VBProfanity?.badName(n.trim()) ? window.VBProfanity.NAME_MSG : ''; }   /* 12-11 髒話暱稱擋下（讀舊名字傳 12，不擋） */
+  function nicknameError(n, max=8) {   /* 2026-12-06 使用者：新取、改名最多 8 字；以前取的 9～12 字照用（讀取時放寬到 12） */ return /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(n) ? '暱稱不能包含控制字元' : [...n.trim()].length<2 || [...n.trim()].length>max ? `暱稱需要 2～${max} 字` : max<=8 && window.VBProfanity?.badNickChars(n.trim()) ? window.VBProfanity.NICK_MSG : max<=8 && window.VBProfanity?.badName(n.trim()) ? window.VBProfanity.NAME_MSG : ''; }   /* 12-11 髒話、12-24 符號擋下（讀舊名字傳 12，不擋） */
   let raw; try { raw=JSON.parse(read('vb.settings')); } catch (_) {}
   if (!raw || typeof raw!=='object' || Array.isArray(raw)) raw={ quality:read('vb.quality'), fov:Number(read('vb.fov'))||80, mute:read('vb.sfx')==='0' };
   raw.nickname=read('vb.mp.name') || raw.nickname;
@@ -123,19 +122,20 @@
     /* 12-23 日文、英文介面：先只有大廳這頁載 js/i18n.js，比賽頁翻好之前不出現 */
     const I=window.VBI18n, langRow=I?'<label class="settings-row"><span>語言</span><select data-lang data-raw>'+Object.entries(I.LANGS).map(([k,n])=>`<option value="${k}"${k===I.lang?' selected':''}>${n}</option>`).join('')+'</select></label>':'';
     const pages=[
-      ['遊戲',langRow+'<label class="settings-row"><span>接球輔助</span><select data-pref="'+(matchMedia('(pointer: coarse)').matches?'assist':'assistPc')+'"><option value="0">關</option><option value="3">3 公尺</option><option value="5">5 公尺</option><option value="7">7 公尺</option><option value="10">10 公尺</option></select></label>'+check('cameraAssist','視角輔助')+check('setLook','背舉視角轉移')+check('landing','落點圈')+check('cues','按鍵提示')+check('third','比賽／陪練預設第三人稱')+check('lens','第一人稱廣角鏡頭（像運動攝影機，看得更廣）')+check('rings','顯示隊友耐力圈')+check('nameTags','顯示球員名牌')+check('keyPanel','顯示按鍵面板（練習房左下角）')+(matchMedia('(pointer: coarse)').matches?check('gyroLook','轉動手機轉視角（陀螺儀）')+slider('gyroSens','陀螺儀靈敏度',.3,3,.1):'')],
-      ['畫面','<div class="settings-row"><span>顯示模式</span><button data-fullscreen>進入全螢幕</button></div><label class="settings-row"><span>畫質</span><select data-pref="quality"><option value="high">高</option><option value="low">省電</option></select></label>'+slider('mapSize','小地圖大小',60,150,10)+check('showFps','顯示 FPS（畫面右上角）')+'<p>視野固定 85°；蹲下時平滑擴大到 100°。</p>'],
+      ['遊戲',langRow+(matchMedia('(pointer: coarse)').matches?'':check('assistPc','接球輔助'))+check('cameraAssist','視角輔助')+check('setLook','背舉視角轉移')+check('landing','落點圈')+check('cues','按鍵提示')+check('third','比賽／陪練預設第三人稱')+check('lens','第一人稱廣角鏡頭')+check('rings','顯示隊友耐力圈')+check('nameTags','顯示球員名牌')+check('keyPanel','練習按鍵面板')+(matchMedia('(pointer: coarse)').matches?check('gyroLook','轉動手機轉視角')+slider('gyroSens','陀螺儀靈敏度',.3,3,.1):'')],
+      ['畫面','<div class="settings-row"><span>顯示模式</span><button data-fullscreen>進入全螢幕</button></div><label class="settings-row"><span>畫質</span><select data-pref="quality"><option value="high">高</option><option value="low">省電</option></select></label>'+slider('mapSize','小地圖大小',60,150,10)+check('trailInk','新版球軌跡')+check('showFps','顯示 FPS（畫面右上角）')+'<p>視野固定 85°；蹲下時平滑擴大到 100°。</p>'],
       ['控制',(matchMedia('(pointer: coarse)').matches?'<div class="settings-row"><span>手機按鍵位置與大小</span><button type="button" data-touch-layout>調整按鍵</button></div><label class="settings-row"><span>按鍵文字</span><select data-pref="btnLang"><option value="zh">中文</option><option value="en">英文</option></select></label>'+(OK_OPEN?check('oneKey','簡單操作（四顆鍵）'):'')+'<div class="settings-row"><span>按鍵位置回到預設</span><button type="button" data-touch-reset>重設</button></div><p>按「調整按鍵位置」後拖曳每顆鍵到順手的位置，按「完成」存起來（只存在這支手機）。要在球館裡才能調。</p>':'')+keyboard+'<div class="hotkey-editor"><strong>熱鍵設置</strong><p>點已配置的鍵後，直接按新鍵；或點鍵盤上的按鍵，選擇動作後套用。重複鍵位會互換。</p><span data-hotkey-target>尚未選擇按鍵</span> <select data-hotkey-action>'+bindings.filter(([a])=>a!=='e').map(([a,label])=>'<option value="'+a+'">'+label+'</option>').join('')+'</select> <button type="button" data-hotkey-apply>套用到選取鍵</button></div>'+slider('sensitivity','滑鼠靈敏度',.1,5,.05)+'<details><summary>進階改鍵</summary><p>點按鍵，再按新鍵；重複時互換。Esc 取消。</p><div class="settings-bindings">'+bindings.map(([a,t])=>`<div class="settings-row"><span>${t}</span><button data-bind="${a}"></button></div>`).join('')+'<div class="settings-row"><span>聊天（房間中，固定按鍵）</span><span>Enter</span></div></div></details><button data-reset-keys>全部還原預設按鍵</button>'],
       ['音效',slider('volume','主音量',0,100,1)+slider('sfx','擊球等音效',0,100,1)+slider('crowd','觀眾與球館環境',0,100,1)+slider('music','音樂（大廳、比賽 DJ、練習）',0,100,1)+check('mute','靜音')+'<label class="settings-row"><span>比賽語音講話方式</span><select data-pref="talkMode"><option value="key">按鍵（按住講話）</option><option value="auto">自動感應（有聲音就送）</option></select></label>'],
-      ['其他','<label class="settings-row"><span>暱稱（2～8 字）</span><input data-pref="nickname" maxlength="48" autocomplete="off"></label><button data-reset>還原所有設定</button><div class="settings-account" data-account hidden><h3>帳號</h3><div class="settings-row"><span data-who>目前登入：—</span><button data-switch>切換帳號</button></div><div class="settings-row"><span>登出這個 Google 帳號</span><button data-logout>登出</button></div><div class="settings-row"><span>永久刪除帳號、暱稱和角色外觀（無法復原）・<a href="privacy.html" target="_blank" rel="noopener">隱私權政策</a></span><button data-delete-account class="settings-danger">刪除帳號</button></div><p class="settings-account-err" role="status"></p></div>']
+      ['其他','<button data-reset>還原所有設定</button><div class="settings-account" data-account hidden><h3>帳號</h3><div class="settings-row"><span data-who>目前登入：—</span><button data-switch>切換帳號</button></div><div class="settings-row"><span>登出這個 Google 帳號</span><button data-logout>登出</button></div><div class="settings-row"><span>永久刪除帳號、暱稱和角色外觀（無法復原）・<a href="privacy.html" target="_blank" rel="noopener">隱私權政策</a></span><button data-delete-account class="settings-danger">刪除帳號</button></div><p class="settings-account-err" role="status"></p></div>']
     ];
     dialog.innerHTML='<header><div><small>SETTINGS</small><h2 id="settings-title">設定</h2></div><button data-close aria-label="關閉設定">✕</button></header><nav role="tablist" aria-label="設定分頁">'+pages.map(([t],i)=>`<button role="tab" id="settings-tab-${i}" aria-controls="settings-page-${i}" aria-selected="${i===0}" data-tab="${i}">${t}</button>`).join('')+'</nav><div class="settings-pages">'+pages.map(([,body],i)=>`<section role="tabpanel" id="settings-page-${i}" aria-labelledby="settings-tab-${i}" ${i?'hidden':''}>${body}</section>`).join('')+'</div><footer><span class="settings-note" role="status">變更立即生效</span>'+(window.PLAYONE_VER?'<small class="settings-ver" style="margin-left:auto;margin-right:12px;opacity:.6;font-size:12px;white-space:nowrap">版本 v'+window.PLAYONE_VER+'</small>':'')+'<button data-close>完成</button></footer>';
     document.body.append(dialog);
     // 帳號（登入模式才顯示）：登出、刪除帳號
-    import('./account-flow.js').then(async m=>{ if(!m.accountEnabled()) return; dialog.querySelector('[data-account]').hidden=false; const me=await m.accountInfo(); const w=dialog.querySelector('[data-who]'); w.textContent=me?`目前登入：${me.email||me.name||'Google 帳號'}`:'目前沒有登入'; }).catch(()=>{});
+    import('./account-flow.js').then(async m=>{ if(!m.accountEnabled()) return; dialog.querySelector('[data-account]').hidden=false; const me=await m.accountInfo(); const w=dialog.querySelector('[data-who]'); w.textContent=me?`目前登入：${me.email||me.name||'Google 帳號'}`:'目前沒有登入'; if(!me) { const s=dialog.querySelector('[data-switch]'); s.textContent='使用 Google 登入'; s.toggleAttribute('data-guest-login',true); s.removeAttribute('data-switch'); dialog.querySelectorAll('[data-logout],[data-delete-account]').forEach(x=>x.closest('.settings-row').remove()); } /* 12-24 訪客：只留登入 */ }).catch(()=>{});
     dialog.addEventListener('click',async e=>{
       const b=e.target.closest('button'); if(!b)return;
       const accErr=dialog.querySelector('.settings-account-err');
+      if(b.hasAttribute('data-guest-login')) { dialog.close?.(); (await import('./guest.js')).login(); return; }
       if(b.hasAttribute('data-switch')) { b.disabled=true; try { await (await import('./account-flow.js')).switchAccount(); } catch(err) { accErr.textContent=(err&&err.message)||'切換帳號失敗'; b.disabled=false; } return; }
       if(b.hasAttribute('data-logout')) { try { await (await import('./account-flow.js')).signOut(); } catch(err) { accErr.textContent=(err&&err.message)||'登出失敗'; } return; }
       if(b.hasAttribute('data-delete-account')) {
@@ -164,8 +164,8 @@
       if(b.hasAttribute('data-fullscreen')) try { if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen(); }catch(_){dialog.querySelector('.settings-note').textContent='瀏覽器未允許全螢幕';}
       render();
     });
-    const change=e=>{const el=e.target,k=el.dataset.pref;if(el.hasAttribute('data-lang')){if(e.type==='change')window.VBI18n?.set(el.value);return;}if(!k)return;if(k==='nickname'){const err=nicknameError(el.value);if(err){dialog.querySelector('.settings-note').textContent=err;render();return;}}
-      update({[k]:el.type==='checkbox'?el.checked:el.type==='range'||k==='assist'||k==='assistPc'?Number(el.value):el.value}); if(el.type==='range'){el.nextElementSibling.textContent=values[k];fill(el);}};
+    const change=e=>{const el=e.target,k=el.dataset.pref;if(el.hasAttribute('data-lang')){if(e.type==='change')window.VBI18n?.set(el.value);return;}if(!k)return;   /* 12-24 使用者：名字取好就不准再改，設定裡的暱稱欄拿掉 */
+      update({[k]:el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value}); if(el.type==='range'){el.nextElementSibling.textContent=values[k];fill(el);}};
     dialog.addEventListener('change',change); dialog.addEventListener('input',e=>{if(e.target.type==='range')change(e);});
     dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
     dialog.addEventListener('keydown',e=>{if(capture && !/SELECT|INPUT/.test(e.target.tagName)){e.preventDefault();e.stopPropagation();if(e.key==='Escape')capture='';else if(bind(capture,code(e)))capture='';else dialog.querySelector('.settings-note').textContent='此鍵保留給瀏覽器，請選其他鍵';render();}});
