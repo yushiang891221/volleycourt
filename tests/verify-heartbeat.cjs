@@ -56,7 +56,7 @@ const svc = (mode) => ({ signedIn: async () => 'u1', onlinePing: async () => { c
   const au = read('js/auth.js');
   assert.ok(/cacheable = op === 'mine' \|\| op === 'myWear'/.test(au) && /addEventListener\('vb-team-change', clearTeamCache\)/.test(au), '球隊暫存＋有變動清掉');
   assert.ok(/call\('mine', 'fresh'\)/.test(read('js/team-panel.js')), '球隊頁打開一定重讀');
-  assert.ok(/syncT = setTimeout\(/.test(read('js/character-panel.js')), '換裝停手 1 秒才存');
+  assert.ok(/syncT = setTimeout\(/.test(read('js/look-room.js')) && !/syncAppearance/.test(read('js/look-draft.js')), '造型間按儲存才存一次');
   console.log('PASS 其他檔看到心跳就不自己查；台北積分快取、球隊暫存、換裝合併存檔都在');
   fs.rmSync(dir, { recursive: true, force: true });
 })().catch(e => { console.error('FAIL', e); process.exit(1); });

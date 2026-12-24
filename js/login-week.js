@@ -108,8 +108,8 @@ function render() {
         toast(`（測試站）領到「${giftText(d.gift, d.day)}」——只記在這台電腦，不會進正式帳號${extraTip(d.day)}`); busy = false; await load(); if (d.day === 7) pickTee(); return;
       }
       const r = await weekApi('claim', d.day);
-      if (r?.gift?.ball) { await weekApi('ball', r.gift.ball).catch(() => {}); setMyBall(r.gift.ball); toast(`拿到「${BALLS[r.gift.ball]?.name}」！已經換上，可以到「球衣與裝備 → 排球」換球`); }
-      else if (r?.gift?.spray) { addOwnedSpray(r.gift.spray); setMySpray(r.gift.spray); toast(`拿到${giftText(r.gift)}！遊戲中按 T（手機「炫技」）噴，可到「球衣與裝備 → 噴漆」換`); }
+      if (r?.gift?.ball) { await weekApi('ball', r.gift.ball).catch(() => {}); setMyBall(r.gift.ball); toast(`拿到「${BALLS[r.gift.ball]?.name}」！已經換上，可以到「造型 → 排球」換球`); }
+      else if (r?.gift?.spray) { addOwnedSpray(r.gift.spray); setMySpray(r.gift.spray); toast(`拿到${giftText(r.gift)}！遊戲中按 T（手機「炫技」）噴，可到「造型 → 炫技 → 噴漆」換`); }
       else if (r?.gift?.coins) toast(`領到 ${giftText(r.gift, d.day)}${extraTip(d.day)}`);
       if (d.day === 7) setTimeout(pickTee, 0);
       if (EXTRA[d.day]) { try { localStorage.setItem(WEEK_GOT_KEY, JSON.stringify([...new Set([...JSON.parse(localStorage.getItem(WEEK_GOT_KEY) || '[]'), d.day])])); } catch {} }

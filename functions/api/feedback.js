@@ -6,7 +6,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../../js/auth-config.js';
 import { verifiedPlayer } from '../../server/shared/verify-player.mjs';
 import mail from '../../server/shared/feedback-mail.cjs';
-import { DEVICES, MODES, SCREENS, STARS, MAX_TEXT, composeFeedback } from '../../js/feedback-options.js';
+import { DEVICES, MODES, SCREENS, OLD_SCREENS, STARS, MAX_TEXT, composeFeedback } from '../../js/feedback-options.js';
 
 const reply = (status, body) => new Response(JSON.stringify(body), {
   status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
@@ -28,7 +28,7 @@ export async function onRequest({ request, env }) {
     // 12-10 新版面板會帶評分 1～5、裝置（都必填）、模式、介面；舊版網頁（還沒重新整理）只送 body，照舊收
     if (body?.device !== undefined) {
       const list = (v, ok) => Array.isArray(v) && v.length <= ok.length && v.every(x => ok.includes(x)) ? [...new Set(v)] : null;
-      const modes = list(body.modes ?? [], MODES), screens = list(body.screens ?? [], SCREENS);
+      const modes = list(body.modes ?? [], MODES), screens = list(body.screens ?? [], [...SCREENS, ...OLD_SCREENS]);
       if (!Number.isInteger(body.rating) || body.rating < 1 || body.rating > STARS) return reply(400, { error: '請點星星給遊戲評分。' });
       if (!DEVICES.includes(body.device) || !modes || !screens) return reply(400, { error: '請選擇遊玩裝置。' });
       if ([...text].length < 10 || [...text].length > MAX_TEXT) return reply(400, { error: `描述請填寫 10～${MAX_TEXT} 字。` });
