@@ -4,7 +4,7 @@
 // 12-21 使用者「球隊的頁面也要做成全部單獨的頁面」「應該是要改成自己一個像是比賽那樣」：整頁（背景＝木地板練球室＝球隊的主場），左邊大卡＝隊徽／隊名／等級／資金／捐款，右邊分頁；介面不放 emoji（隊徽本身除外）
 // openTeamHub({ api, progress }) 的 api／progress 可以換成假的（檢查用）
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-import { maskText, hasEmoji, EMOJI_NAME_MSG } from './profanity.js';   // 12-11 聊天髒話打星號
+import { maskText, hasEmoji, EMOJI_NAME_MSG, badSlur, NAME_MSG } from './profanity.js';   // 12-11 聊天髒話打星號
 export const TEAM_CREATE_COST = 1000, TEAM_LEVEL_REQ = 3, TEAM_CREATE_LV = 5;   // 12-21 加入 Lv3、創立 Lv5（supabase/068），金幣不變
 export const TEAM_LEVELS = [   // 跟 019 SQL 的 team_level／team_cap 一樣
   { lv: 1, exp: 0, cap: 10, jerseys: 1, open: '公佈欄、聊天室、球衣 1 件' },
@@ -354,7 +354,7 @@ export async function openTeamHub({ api, progress } = {}) {
     const op = b.dataset.op; if (!op) return; e.preventDefault();
     const id = b.dataset.id, name = b.dataset.name, v = (sel) => ($q(sel) || {}).value || '';
     const act = {
-      create: () => run(async () => { const n = v('#th-name').trim(); if ([...n].length < 2) throw new Error('隊名要 2～12 字'); if (hasEmoji(n)) throw new Error(EMOJI_NAME_MSG); if (!confirm(`花 ${TEAM_CREATE_COST.toLocaleString()} 金幣創立「${n}」？`)) return false; await call('create', n); tab = 'home'; draft = ''; await reload(); }, '✓ 球隊創立好了！'),
+      create: () => run(async () => { const n = v('#th-name').trim(); if ([...n].length < 2) throw new Error('隊名要 2～12 字'); if (hasEmoji(n)) throw new Error(EMOJI_NAME_MSG); if (badSlur(n)) throw new Error(NAME_MSG); if (!confirm(`花 ${TEAM_CREATE_COST.toLocaleString()} 金幣創立「${n}」？`)) return false; await call('create', n); tab = 'home'; draft = ''; await reload(); }, '✓ 球隊創立好了！'),
       focusName: () => { $q('#th-name')?.focus(); },
       search: () => run(async () => { query = v('#th-q').trim(); await loadList(); draw(); }),
       allTeams: () => run(async () => { query = ''; await loadList(); draw(); }),
@@ -386,7 +386,7 @@ export async function openTeamHub({ api, progress } = {}) {
       demote: () => run(async () => { await call('role', { user: id, role: 'member' }); await reload(); }, `✓ ${name} 改為隊員`),
       transfer: () => run(async () => { if (!confirm(`把隊長轉讓給 ${name}？你會變成副隊長。`)) return false; await call('transfer', id); await reload(); }, `✓ ${name} 是新的隊長`),
       kick: () => run(async () => { if (!confirm(`把 ${name} 移出球隊？`)) return false; await call('kick', id); await reload(); }, `已把 ${name} 移出球隊`),
-      rename: () => run(async () => { const n = v('#th-rename').trim(); if (hasEmoji(n)) throw new Error(EMOJI_NAME_MSG); await call('rename', n); await reload(); }, '✓ 隊名已更改'),
+      rename: () => run(async () => { const n = v('#th-rename').trim(); if (hasEmoji(n)) throw new Error(EMOJI_NAME_MSG); if (badSlur(n)) throw new Error(NAME_MSG); await call('rename', n); await reload(); }, '✓ 隊名已更改'),
       designJ: () => run(async () => {
         const i = +id, { openJerseyDesigner } = await import('./jersey-designer.js'), list = [...(team.jerseys || [])];
         const code = await openJerseyDesigner({ code: list[i], slot: i, title: `設計球隊球衣 ${i + 1}`, note: `「${team.name}」的球衣・隊員在球衣與裝備選穿；退隊後留下當紀念`, saveLabel: '存成球隊球衣' });

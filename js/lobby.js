@@ -321,7 +321,7 @@ addEventListener('vb-progress-change',()=>{if(client)client.send({k:'hello',...l
  $('filter').addEventListener('change',()=>{roomPage=0;renderRooms();});$('refresh').addEventListener('click',()=>{send({k:'refresh'});});
 for(const [prefix,render] of [['rooms',renderRooms],['players',renderPlayers]])for(const [direction,step] of [['prev',-1],['next',1]])$(prefix+'-'+direction).addEventListener('click',()=>{if(prefix==='rooms')roomPage+=step;else playerPage+=step;render();});
 $('create').addEventListener('click',()=>$('room-dialog').showModal());$('cancel').addEventListener('click',()=>$('room-dialog').close());
-$('room-form').addEventListener('submit',e=>{e.preventDefault();const P=globalThis.VBProfanity;if(P?.hasEmoji($('room-name').value)){notify(P.EMOJI_NAME_MSG);return;}   /* 12-24 房名不能有表情符號（台北也會拿掉） */ send({k:'create',name:$('room-name').value.trim(),mode:$('mode').value,password:$('password').value});$('password').value='';});
+$('room-form').addEventListener('submit',e=>{e.preventDefault();const P=globalThis.VBProfanity;if(P?.hasEmoji($('room-name').value)){notify(P.EMOJI_NAME_MSG);return;}if(P?.badSlur($('room-name').value)){notify(P.NAME_MSG);return;}   /* 12-24 房名不能有表情符號（台北也會拿掉） */ send({k:'create',name:$('room-name').value.trim(),mode:$('mode').value,password:$('password').value});$('password').value='';});
 $('password-form').addEventListener('submit',e=>{e.preventDefault();send({k:'join',no:selectedRoom,password:$('join-password').value});$('join-password').value='';});$('password-cancel').addEventListener('click',()=>$('password-dialog').close());
 $('practice').addEventListener('click',()=>enterPractice());
 $('quick').addEventListener('click',()=>send({k:'quick',mode:$('filter').value}));

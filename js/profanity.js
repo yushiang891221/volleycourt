@@ -1,6 +1,6 @@
 // 髒話過濾（2026-12-11 使用者）：網頁和台北伺服器共用這一份；Supabase 的暱稱檢查由 tools/gen-profanity-sql.mjs 從這份產生 SQL。
 //   聊天：髒話那幾個字換成 *（其他字照常）→ maskText
-//   暱稱：含髒話就擋 → badName
+//   暱稱：含髒話就擋 → badName；隊名、房名、盃賽名稱另外擋罵人的身心障礙用詞 → badSlur
 // 擋得到的繞過寫法：中間夾空白／符號／英文數字（中文字之間最多 3 個）、全形半形（NFKC）、大小寫、重複字（幹幹幹、fuuuck）、
 //   簡體／異體字（VARIANTS）、注音、英文 leet（sh1t、a$$、ni99er）。單一個英文字母中間的空白（f u c k）也算夾字。
 // 誤殺處理：ALLOW 裡的正常詞（幹部、幹嘛、樹幹、死角、三小時…）先換成佔位字，不算髒話。
@@ -130,8 +130,28 @@ export const hasBad = text => typeof text === 'string' && maskText(text) !== tex
 // 暱稱：空白全部拿掉再看（「幹 你 娘」「f u c k」都擋）
 export function badName(name) {
   if (typeof name !== 'string' || !name) return false;
-  try { return hits(allowOut(prep(name, true).n)).length > 0 || hasBad(name); } catch (_) { return false; }
+  try { return hits(allowOut(prep(name, true).n)).length > 0 || hasBad(name) || badSlur(name); } catch (_) { return false; }
 }
+
+// 只管名字的字（2026-12-24 使用者選「要擋」）：拿身心障礙罵人的詞。暱稱、隊名、房名、盃賽名稱都擋；聊天、盃賽介紹文照舊。
+//   「聽障、視障、身障、肢障、自閉」故意不擋：真的有聽障排球隊這種正當名字。資料庫是 supabase/083（tools/gen-slur-sql.mjs 從這裡產生）。
+export const SLUR = ['殘障', '殘廢', '殘疾', '智殘', '腦殘', '腦癱', '智障', '智缺', '弱智', '低能', '白痴', '智能不足', '智能障礙', '啟智班', '唐氏症', '瘸子', '跛子', '聾子', '啞巴', '瞎子', '神經病', '精神病'];
+export const SLUR_ALLOW = ['心智障', '電腦癱', '低能見度', '低能量', '低能耗'];
+export const SLUR_VARIANTS = { ...VARIANTS, '瘫': '癱', '启': '啟', '啓': '啟', '聋': '聾', '哑': '啞', '瘂': '啞', '经': '經', '残': '殘' };
+const SLUR_SRC = SLUR.map(w => pat(w, JC, false)).join('|'), SLUR_RE = new RegExp(SLUR_SRC, 'g'), SLUR_OK = new RegExp(SLUR_ALLOW.join('|'), 'g');
+const slurPrep = chars => chars.map(c => { const n = normChar(c); return SLUR_VARIANTS[n] || n; }).join('').replace(SLUR_OK, m => PLACE.repeat(m.length));
+export function badSlur(name) {
+  if (typeof name !== 'string' || !name) return false;
+  try { return slurPrep([...name].filter(c => !/\s/.test(c))).search(SLUR_RE) >= 0; } catch (_) { return false; }
+}
+// 台北伺服器存房名用：髒話和上面這些字都換成 *（網頁會先擋，這裡是防改網頁送出來的）
+export function maskName(name) {
+  const t = maskText(name); if (!badSlur(t)) return t;
+  const chars = [...t], keep = chars.map((c, i) => i).filter(i => !/\s/.test(chars[i])), s = slurPrep(keep.map(i => chars[i]));
+  for (const m of s.matchAll(SLUR_RE)) for (let i = m.index; i < m.index + m[0].length; i++) chars[keep[i]] = '*';
+  return chars.join('');
+}
+export const slurSqlParts = () => { const from = Object.keys(SLUR_VARIANTS); return { from: from.join(''), to: from.map(k => SLUR_VARIANTS[k]).join(''), allow: SLUR_ALLOW.join('|'), bad: SLUR_SRC, place: PLACE }; };
 export const NAME_MSG = '這個名字不能用';
 
 // 名字不能有表情符號（12-24 使用者「介面不能有 玩家要打字那些當然可以 名字不行」）：暱稱、隊名、房名、盃賽名稱；聊天照常可以打。
@@ -159,4 +179,4 @@ const NICK_RE = new RegExp(`^${NICK_CLASS}$`, 'u');
 export const badNickChars = name => typeof name === 'string' && !NICK_RE.test(name);
 export const NICK_MSG = '暱稱只能用文字和數字';
 
-globalThis.VBProfanity = { maskText, hasBad, badName, NAME_MSG, badNickChars, NICK_MSG, hasEmoji, stripEmoji, EMOJI_NAME_MSG };
+globalThis.VBProfanity = { maskText, hasBad, badName, badSlur, NAME_MSG, badNickChars, NICK_MSG, hasEmoji, stripEmoji, EMOJI_NAME_MSG };
