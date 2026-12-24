@@ -1,7 +1,7 @@
 'use strict';
 // 12-24 使用者「還是要變成不登入也能玩」（取代 12-23「玩 1 場後想玩下一場一定要用 Google 帳號」）「沒登入進去就先讓他直接體驗一場 2vs2」
 //   無畫面瀏覽器真的走一遍（外面的網路全部擋掉，只記下有沒有人想連）：
-//   1. 沒登入按「開始遊戲」→ 第一場 → 打完 → 登入畫面 → 「先不登入」→ 訪客的大廳；全程沒有連資料庫、台北、大廳
+//   1. 沒登入按「開始遊戲」→ 體驗場 → 打完 → 「再打一場」→ 第二場不教；結算有一句登入提醒、可以回大廳；體驗場全程沒有連資料庫、台北、大廳
 //   2. 打過一場：再按開始到訪客的大廳，不用登入；直接開網址還能再打、能練習；按鎖住的功能到登入
 //   3. 沒登入改網址進不了別的模式；房間、組隊連結的代碼還在
 //   4. 已經登入的人：沒有多的按鈕、不會被帶去體驗場、練習照樣進得去
@@ -65,7 +65,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     if (MOBILE) { await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 2, mobile: true, screenOrientation: { type: 'landscapePrimary', angle: 90 } }); await send('Emulation.setTouchEmulationEnabled', { enabled: true }); }
     const PWA = MOBILE ? '&pwa=skip' : '';   // 手機要先加到主畫面才進得來：本機檢查跳過那一頁
     // store＝這台裝置原本存的東西（每一段都從乾淨的裝置開始）
-    const fresh = async (store = {}) => { await send('Page.navigate', { url: base + 'privacy.html' }); await until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`); await ev(`localStorage.clear(); sessionStorage.clear(); for (const [k, v] of Object.entries(${JSON.stringify(store)})) localStorage.setItem(k, v)`); if (PWA) await ev(`sessionStorage.setItem('vb.pwa.skip', '1')`); outside = []; errs = []; };
+    const fresh = async (store = {}) => { for (let n = 1; ; n++) try { await send('Page.navigate', { url: base + 'privacy.html' }); await until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`, 8000); break; } catch (e) { if (n >= 4) throw e; }   /* 上一頁是 3D 場、電腦又忙時會沒回應：再換一次（同 verify-guest-phone） */  await ev(`localStorage.clear(); sessionStorage.clear(); for (const [k, v] of Object.entries(${JSON.stringify(store)})) localStorage.setItem(k, v)`); if (PWA) await ev(`sessionStorage.setItem('vb.pwa.skip', '1')`); outside = []; errs = []; };
     const dev = MOBILE ? 'phone' : 'pc', walked = async (want, what) => { for (const t0 = Date.now(); steps.length < want.length && Date.now() - t0 < 15000;) await sl(200); await sl(500);   /* 沒有顯示卡時一格要好幾百毫秒；等夠了再多等半秒，看有沒有多送 */ assert.deepEqual(steps, want.map((s) => s + ':' + dev), '試玩紀錄：' + what); };
     const go = async (u) => { await send('Page.navigate', { url: base + u }); await sl(300); };
     const LOGIN = `location.pathname.endsWith('/index.html') && !!document.querySelector('.acct-google')`;
@@ -185,27 +185,29 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     if (process.env.FULL) { let sc = ''; const tm = setInterval(async () => { try { const s = await ev(`__gym.vm.sc.join('：')`); if (s !== sc) { sc = s; console.log(`  ${Math.round((Date.now() - T0) / 1000)} 秒　${s}`); } } catch (_) { /* 換頁中 */ } }, 1000); await until('整場打完', `!!document.querySelector('#mr-panel [data-close]')`, 600000); clearInterval(tm); console.log('整場打完：' + await ev(`__gym.vm.sc.join('：')`)); }
     else await ev(`(() => { const V = __gym.vm; V.sc[0] = V.to - 1; V.sc[1] = 3; V.phase = 'rally'; V.touch = { team: 0, n: 1, last: 'me' }; __gym.vmPoint(0, '球落地', 'land'); })()`);
     for (let i = 0; i < 400 && !await ev(`!!document.querySelector('#mr-panel [data-close]') && !document.getElementById('mr-panel').hidden`); i++) { await ev(`for (let i = 0; i < 3; i++) __gym.step(0.05)`); await sl(50); }
-    const end = await ev(`({ btn: document.querySelector('#mr-panel [data-close]')?.textContent, reward: document.querySelector('#mr-panel [data-reward]')?.textContent, done: localStorage.getItem('vb.trial.done'), like: document.querySelectorAll('#mr-panel [data-like], #mr-panel [data-friend]').length })`);
+    const end = await ev(`({ btn: [...document.querySelectorAll('#mr-panel .mr-go, #mr-panel .mr-leave')].map((b) => b.textContent), reward: document.querySelector('#mr-panel [data-reward]')?.textContent, done: localStorage.getItem('vb.trial.done'), like: document.querySelectorAll('#mr-panel [data-like], #mr-panel [data-friend]').length })`);
     await sl(SHOT ? 1500 : 300); await shot('4-結算');
-    assert.deepEqual(end, { btn: '登入後繼續打', reward: '登入後就能累積經驗和金幣', done: '1', like: 0 });
+    assert.deepEqual(end, { btn: ['再打一場', '回大廳'], reward: '登入可以存紀錄、打積分登入', done: '1', like: 0 });
     const wrote = outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u));
     assert.deepEqual(wrote, [], '體驗場不能連資料庫、台北、大廳'); await walked(['open', 'start', ...(TEACH ? ['taught'] : []), 'done'], '打完（沒教完就打完不算按跳過）');
     assert.deepEqual(errs, [], '體驗場有網頁錯誤');
     ok('體驗場開得起來、打得完，沒有連資料庫也沒有連伺服器');
-    await ev(`document.querySelector('#mr-panel [data-close]').click()`);
-    await until('結算後到登入畫面', LOGIN); await sl(300); await shot('5-登入');
-    outside = []; errs = []; await ev(`document.querySelector('.acct-skip').click()`); await until('先不登入到訪客大廳', LOBBY); await sl(SHOT ? 5000 : 2500); await shot('6-訪客大廳');
+    await ev(`document.querySelector('#mr-panel .mr-go').click()`);   // 12-24 訪客不限場數：再打一場直接開，第二場起不教
+    await until('再打一場', `location.search === '?site=bs-shenjing&trial=1' && !window.__gym && !!document.querySelector('.scorebug, #vm-score, #walk-ui') && document.getElementById('game-loading')?.hidden`, 150000);
+    assert.deepEqual(await ev(`[!!document.getElementById('teach'), /tc-/.test(document.documentElement.className)]`), [false, false], '第二場起不教'); await sl(300); await shot('5-第二場');
+    ok('結算按「再打一場」直接開下一場，不再教');
+    outside = []; errs = []; await ev(`document.getElementById('vm-x').click()`); await until('離開到訪客大廳', LOBBY); await sl(SHOT ? 5000 : 2500); await shot('6-訪客大廳');
     const guestLobby = async (what) => {
       const s = await ev(`[/^訪客\\d{4}$/.test(VBSettings.values.nickname), JSON.parse(localStorage.getItem('vb.settings') || '{}').nickname || '', location.search]`);
       assert.deepEqual(s, [true, '', ''], what + '：名字是「訪客」加號碼、不存進設定、網址乾淨');
       assert.deepEqual(outside.filter((u) => /^WS|^(POST|PATCH|PUT|DELETE) /.test(u)), [], what + '：訪客不能連大廳、不能寫資料庫'); assert.deepEqual(errs, [], what + '：網頁錯誤');
     };
-    await guestLobby('先不登入');
-    ok('結算按「登入後繼續打」到登入畫面；按「先不登入」到訪客的大廳');
+    await guestLobby('離開比賽');
+    ok('離開比賽到訪客的大廳');
 
     // ---- 2. 體驗過了
     await go('index.html'); await until('開始畫面', INTRO); outside = []; errs = []; await ev(`document.getElementById('start').click()`); await until('再按開始到訪客大廳', LOBBY); await sl(1500); await guestLobby('再按開始');
-    assert.deepEqual(await ev(`[document.querySelectorAll('.g-lk').length > 3, !!document.querySelector('[data-gquick]'), !!document.querySelector('dialog:modal')]`), [true, true, false], '訪客大廳要有鎖頭、有快速 2 對 2、不要一進來就跳視窗'); await shot('6-再按開始的大廳');
+    assert.deepEqual(await ev(`[document.querySelectorAll('.g-lk').length > 3, !!document.querySelector('[data-gquick]'), !!document.querySelector('dialog:modal')]`), [true, true, false], '訪客大廳要有鎖頭、有快速 2 對 2、不要一進來就跳視窗'); await shot('6-再按開始的大廳'); await ev(`VBSettings.update({ volume: 40 })`); await sl(300); assert.equal(await ev(`/大廳尚未連線/.test(document.body.innerText)`), false, '訪客改設定不能跳「大廳尚未連線」');
     await ev(`document.querySelector('.l2-card[data-k=rank]').click()`); await until('按鎖住的積分賽要登入', LOGIN); assert.match(await ev(`sessionStorage.getItem('vb.guest.back')`), /ranked/); await ev(`document.querySelector('.acct-skip').click()`); await until('不登入就留在大廳', LOBBY); assert.equal(await ev(`sessionStorage.getItem('vb.guest.back')`), null, '不登入就不用記剛剛按的');
     const GYM = `location.pathname.endsWith('/gym.html') && !!window.__siteId`;
     await go('gym.html?site=bs-shenjing&trial=1&debug' + PWA); await until('打過還能再打', `${GYM} && window.__gym?.vm?.on`, 150000);

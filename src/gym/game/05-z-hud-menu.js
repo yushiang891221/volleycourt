@@ -23,7 +23,7 @@
     rows.push({ id: meId, n: NET.on ? NET.name : (VBSettings.values.nickname || '球友'), c: NET.on ? netColor(NET.color) : '#FFB81C', me: true });
     if (NET.on) for (const [id, p2] of NET.peers) rows.push({ id, n: p2.n || '球友', c: netColor(p2.c) });
     $('rp-n').textContent = `${rows.length} / ${NET_MAX} 人`;
-    $('rp-list').innerHTML = rows.map((r) => `<li><button type="button" data-n="${esc(r.n)}"${r.me ? ' disabled' : ''}><i style="background:${r.c}"></i><span>${esc(r.n)}</span>${r.me ? '<em>你</em>' : ''}${(r.me ? isRoomHost() : r.id === host) ? '<em>房主</em>' : ''}${r.me ? '' : '<b>›</b>'}</button></li>`).join('');
+    $('rp-list').innerHTML = rows.map((r) => `<li><button type="button" data-n="${esc(r.n)}"${r.me || GUEST ? ' disabled' : ''}><i style="background:${r.c}"></i><span>${esc(r.n)}</span>${r.me ? '<em>你</em>' : ''}${(r.me ? isRoomHost() : r.id === host) ? '<em>房主</em>' : ''}${r.me || GUEST ? '' : '<b>›</b>'}</button></li>`).join('');
   };
   const rpClose = () => { clearInterval(rpTimer); if (dlg.open) dlg.close(); };
   $('w-list').addEventListener('click', () => { walk.keys.clear(); unlockMouse(); rpRender(); if (!dlg.open) dlg.showModal(); clearInterval(rpTimer); rpTimer = setInterval(rpRender, 2000); });

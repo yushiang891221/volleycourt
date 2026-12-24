@@ -340,7 +340,7 @@ function connectLobby(){if(client||guest())return;startAccountList();client=VBLo
  if(m.k==='chat')appendChat(m.chat,true);if(m.k==='error')notify(m.reason);if(m.k==='joined')enter(m);if(m.k==='room-invited')roomInvited(m);
 }});}
 if(globalThis.VBIntro?.entered)connectLobby();else addEventListener('vb-lobby-enter',connectLobby,{once:true});
-function send(m){if(!client||!client.send(m))notify('大廳尚未連線，請稍後再試');}
+function send(m){if(guest())return;if(!client||!client.send(m))notify('大廳尚未連線，請稍後再試');}
 // 12-24 新大廳的「自訂房間」面板用（js/lobby-panels.js）
 window.VBRooms={get list(){return demo&&!connected?samples:rooms;},get connected(){return connected;},join(r){if(demo&&!connected)return notify('這是示範房間');if(r.locked){selectedRoom=r.no;$('join-password').value='';$('password-dialog').showModal();}else send({k:'join',no:r.no});},quick:mode=>send({k:'quick',mode:mode||'all'}),refresh:()=>send({k:'refresh'})};
 // WEB-011 好友：底下按鈕開好友面板（在大廳的好友會亮綠點）、在線玩家清單上可以直接加好友
