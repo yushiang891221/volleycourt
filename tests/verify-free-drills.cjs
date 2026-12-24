@@ -47,17 +47,20 @@ for (const [id, want] of [['1-high', 1], ['1-flat', 1], ['2-quick', 0], ['2-high
 }
 // ---- 跑動舉球（原本叫定點舉球，12-24 使用者改名）：每球拋到不同地方，而且跑得到；想舉哪就舉哪，舉起來就算，只寫舉到幾號位；沒舉到也會繼續給球
 for (const side of [1, -1]) {
-  const f = free(37, side), c = f.c, T = c.coach; T.startDrill('fset', '0-fset', 3); const at = [], far = [];
-  const play = (hit) => { const n = T.drill.n; let t0 = null, set = false, from = null, k = 0;
+  const f = free(37, side), c = f.c, T = c.coach; T.startDrill('fset', '0-fset', 3); const at = [], far = [], tight = [];
+  const play = (hit) => { const n = T.drill.n; let t0 = null, set = false, from = null, k = 0, up = null;
     for (let i = 0; i < 60 * 14 && T.drill.n === n; i++) { f.tick(1 / 60, () => T.frame()); const b = T.settled ? null : T.ball;
       if (b && t0 === null) { t0 = i; from = loc(c, [c.walk.x, c.walk.z]); }
+      if (b && up === null && b.v.y < 0 && b.m.position.y < 2.8) up = loc(c, [b.m.position.x, b.m.position.z])[0] * side;   // 跳起來的手高
       if (b && !set && b.v.y < 0 && b.m.position.y < 2.2) { set = true; const p = [b.m.position.x, b.m.position.z], [x, z] = loc(c, p), r = Math.hypot(x - from[0], z - from[1]), s = (i - t0) / 60;
-        assert(x * side > 0.8 && x * side < 6.2 && Math.abs(z) < 4, `落在自己這邊場內（${(x * side).toFixed(1)}, ${z.toFixed(1)}）`); assert((s - 0.3) * 2.6 + 0.6 >= r, `平常跑步跑得到：${r.toFixed(1)} m、${s.toFixed(2)} 秒`);
+        const net = x * side < 0.6; tight.push(net); if (net) assert(up > 0.3 && up < 0.6 && x * side > 0.12, `貼網球：跳起來碰球時離網 ${up.toFixed(2)} m、站著的高度還沒碰到網（${(x * side).toFixed(2)} m）`);   // 12-24 使用者「4球大概1球吧」
+        assert((net || x * side > 0.8) && x * side < 6.2 && Math.abs(z) < 4, `落在自己這邊場內（${(x * side).toFixed(1)}, ${z.toFixed(1)}）`); assert((s - 0.3) * 2.6 + 0.6 >= r, `平常跑步跑得到：${r.toFixed(1)} m、${s.toFixed(2)} 秒`);
         if (at.length) { const q = at[at.length - 1]; assert(Math.hypot(x - q[0], z - q[1]) > 0.8, '跟上一球不同地方'); } at.push([x, z]); far.push(r); [c.walk.x, c.walk.z] = p; if (hit) hit(b); } }
     assert.equal(T.drill.n, n + 1, '一球只算一次'); };
   const to = (depth, L) => (b) => { const p = b.m.position.clone(), a = T.world(depth, L * side), t = 1.2; c.vbLaunch(b, p, new p.constructor((a.x - p.x) / t, (2.95 - p.y) / t + 4.9 * t, (a.z - p.z) / t), 'set'); T.event('set', {}, b); };
   for (const [depth, L, name] of [[1, 3.3, '4 號位'], [1, 0, '3 號位'], [1, -3.3, '2 號位'], [3, 3, '後排 5 號位'], [3, 0, '後排 6 號位'], [3, -3, '後排 1 號位']]) { play(to(depth, L)); assert.equal(T.drill.note, '舉到 ' + name); }
   assert.equal(T.drill.ok, 6, '舉到哪都算'); play(null); assert.equal(T.drill.ok, 6, '沒舉到不算'); for (let k = 0; k < 12; k++) play(null);
+  for (let k = 0; k + 4 <= tight.length; k += 4) assert.equal(tight.slice(k, k + 4).filter(Boolean).length, 1, '每四球剛好一球貼網：' + tight.map(Number).join(''));
   assert(Math.max(...far) > 2 && Math.min(...far) < 2, '近的遠的都有：' + far.map((r) => r.toFixed(1))); T.stop(); assert.equal(T.objects.length, 0); assert.equal(c.balls.length, 0);
 }
 // ---- 選單真的叫得到；發球數字跟比賽的電腦同一組；挑戰照舊沒有快攻以外的改動
