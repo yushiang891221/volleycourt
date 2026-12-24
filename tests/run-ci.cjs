@@ -65,6 +65,7 @@ const LIST = [
   'verify-log-country',   // 12-23 比賽順暢度記兩碼國家、各國延遲查詢
   'verify-phone-dead-60',   // 12-23 手機死球、等發球、拋球、重播 60 張；載東西頓一下不會降畫質
   // 12-24 電腦手機省計算（使用者「FPS 穩定 50～55、畫面不變差」）：名牌、骨架共用、人物位置只重算有動的（人物加零件也要對）、最後一段合成一趟、沙地坑影先算好
+  'verify-ai-mind',   // 12-24 2 對 2 電腦自己決定、不呆站
   'verify-label-layer', 'verify-share-skeleton', 'verify-fast-tree', 'verify-post-final', 'verify-sand-shade',
   'verify-touch-late',   // 12-22 手機按鍵晚到多記：哪顆鍵、貼邊、遊戲閒忙、另一指、主畫面
   'verify-i18n',   // 12-23 日文、英文介面：對照表格式、中文玩家不受影響、名字聊天不翻；沒翻的只列數量不擋
@@ -90,7 +91,7 @@ const TOTAL_MS = 16 * 60000, dur = (ms) => (ms % 60000 ? (ms / 1000) + ' 秒' : 
 //   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
-const COST = { 'verify-ai-quick': 45, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-cup-flex-ui': 20, 'verify-title-music': 70, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
+const COST = { 'verify-ai-quick': 45, 'verify-ai-mind': 12, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-cup-flex-ui': 20, 'verify-title-music': 70, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
   'verify-manual-set-match': 12, 'verify-controls-ui': 11, 'verify-chat-week': 11, 'verify-ext-save': 9, 'verify-web020': 9, 'verify-srv-host': 7 }, COST_DEF = 1;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));
