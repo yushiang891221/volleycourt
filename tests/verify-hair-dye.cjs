@@ -14,6 +14,9 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   r = run(4); assert(r.back[2] === 0 && r.back[3] > 0.95 && r.bang[0] === 0, '內層染只染朝內那面的下半段');
   assert(/\+dye$/.test(r.m.material.customProgramCacheKey()), '染髮的著色程式要另外一支，不能蓋到沒染的');
   const av = read('js/avatar-real.js'); assert(/if \(L\.dye\) \{[^\n]*hairDye\(/.test(av), '沒染的人不能進來');
+  // 手機遠處換成三角形少的那份：每一種頂點資料（含染髮的 hd）都要帶過去，而且染髮在「交給顯示卡準備」之前就套好，不然遠處變沒染、進場會停一下
+  assert(/for \(const k in geo\.attributes\) ng\.setAttribute\(k, geo\.attributes\[k\]\)/.test(av), '簡化版要帶著染髮資料');
+  assert(/attachHead\(R, L\)\.catch\([^\n]*?\.then\(\(\) => \(prep && PACE\.prep/.test(av) && av.indexOf('hairDye([') > av.indexOf('function attachHead('), '染髮要在準備上場之前套好');
   const R = await import(pathToFileURL(path.join(root, 'js/real-look.js')).href);
   assert(R.dyeOk(1, 3, 2)); assert(R.dyeOk(0, 0, 1) && !R.dyeOk(0, 1, 1)); R.DYE_OFF[1][3] = [2]; assert(!R.dyeOk(1, 3, 2) && R.dyeOk(1, 3, 1), '挑掉的組合當沒染');
   assert(!R.dyeOk(1, 3, 0));

@@ -108,7 +108,7 @@ T 換頁 | T: next page | Tで次へ
 玩 {n} 場娛樂模式 | Play {0} fun-mode matches | お楽しみモード{0}試合
 跟真人玩家對戰 {n} 場 | Play {0} matches vs people | 人と{0}試合対戦
 ## 造型間
-造型 | Style | スタイル
+造型 | Style | コーデ
 復原 | Undo | 元に戻す
 全身 | Full body | 全身
 頭髮 | Hair | 髪
