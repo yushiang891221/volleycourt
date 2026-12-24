@@ -869,3 +869,8 @@ Google 帳號 | Google account | Googleアカウント
 扣球拉弓 | Wind up | 振りかぶり
 扣球 | Spike | スパイク
 發球 | Serve | サーブ
+登入後開放 | Sign in to unlock | ログインで開放
+快速 2 對 2 | Quick 2v2 | クイック2対2
+不用登入，馬上打 | Play now, no sign-in | ログイン不要ですぐ対戦
+登入可以存紀錄、打積分 | Sign in to save your record and play ranked | ログインすると記録の保存とランクマッチができます
+登入 | Sign in | ログイン

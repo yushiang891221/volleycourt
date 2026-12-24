@@ -29,6 +29,7 @@ const saved = () => { try { return Object.keys(localStorage).some((k) => /^sb-.*
 let on = !DEV && !saved();
 
 export const isGuest = () => on;
+export function asGuest() { if (!on) { on = true; mark(); } }   // 已經確定用訪客身分進來（登入畫面按「先不登入」、比賽頁守門）
 export const blocked = (key) => on && !Object.hasOwn(GUEST_OPEN, key);
 export function ask(key) { if (!blocked(key)) return false; login(key); return true; }
 
@@ -54,20 +55,18 @@ export const guestReady = (async () => {
 })();
 
 // ---- 比賽頁守門：訪客可以開哪些網址。網址要剛剛好，多帶任何別的參數（ranked、watch、cup、host…）一律不行 → 改網址進不了別的模式
-//   trial＝在自己這台跟電腦打 2 對 2、practice＝練習、lobby＝大廳背景的球館、match＝訪客之間配對的房間；'' ＝不行，要登入
-const MORE = LOCAL ? ['site', 'debug', 'touchsim', 'pwa', 'real', 'lobby'] : ['site', 'openExternalBrowser'];
+//   trial＝2 對 2（在自己這台跟電腦打；多帶 gr＝訪客房號的是配到別的訪客，讀不到座位就變成跟電腦打）、practice＝練習、lobby＝大廳背景的球館；'' ＝不行，要登入
+const MORE = LOCAL ? ['site', 'debug', 'touchsim', 'pwa', 'real', 'lobby', 'cf'] : ['site', 'openExternalBrowser'];
 const TUT = { 1: 'tutorial', free: 'drill', class: 'class' };   // 挑戰模式（drill）要登入
-export const GUEST_ROOM = /^gst-[a-z0-9]{6,32}$/;   // 訪客房間的代號一律這樣開頭，跟有帳號的人的房間分得開；台北也要照這個擋
+const ROOM = /^G[0-9A-F]{20}$/;   // 訪客房號（server/rt/guest-rooms.mjs 開的）；真正的守門在台北：要有座位的票，走另一條網址
 export function guestPage(search = location.search) {
   const q = new URLSearchParams(search), only = (...keys) => [...q.keys()].every((k) => keys.includes(k) || MORE.includes(k)) && new Set(q.keys()).size === [...q.keys()].length;
-  if (q.get('trial') === '1' && only('trial')) return 'trial';
+  if (q.get('trial') === '1' && only('trial', 'gr') && (!q.has('gr') || ROOM.test(q.get('gr')))) return 'trial';
   if (q.get('practice') === '1' && only('practice', 'tutorial') && (!q.has('tutorial') || Object.hasOwn(TUT, q.get('tutorial')))) return 'practice';
-  if (q.get('guest') === '1' && GUEST_ROOM.test(q.get('room') || '') && only('guest', 'room')) return 'match';
   if (q.get('lobby') === '1' && [...q.keys()].every((k) => k === 'site' || k === 'lobby')) return 'lobby';
   return '';
 }
 export const TRIAL_URL = 'gym.html?site=bs-shenjing&trial=1';
-export const guestMatchUrl = (room) => 'gym.html?' + new URLSearchParams({ site: 'bs-shenjing', guest: '1', room });
 
 // ---- 去登入、登入後接回來
 const BACK = 'vb.guest.back', BACK_MS = 30 * 60e3;

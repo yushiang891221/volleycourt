@@ -42,6 +42,7 @@ function css() {
 .mr-reward { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 14px; } .mr-reward b { white-space: nowrap; }
 .mr-reward .lv { flex: 1; } .mr-reward .lv i { display: block; height: 6px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 4px; } .mr-reward .lv i span { display: block; height: 100%; background: #6FB7FF; transition: width .8s; }
 .mr-reward small { color: #B8C2D0; }
+.mr-reward .mr-login { min-height: 0; padding: 7px 18px; border: 1px solid rgba(94,224,200,.55); border-radius: 15px; background: rgba(94,224,200,.1); color: #5EE0C8; font: inherit; font-weight: 800; cursor: pointer; }
 .mr-rank { display: flex; flex-direction: column; gap: 14px; } .mr-rank h5 { color: #B8C2D0; letter-spacing: .12em; } .mr-rank h5.mr-mine { color: #F2B705; }
 .mr-rank div.row { display: flex; align-items: center; gap: 8px; margin-top: 3px; padding: 5px 8px; background: rgba(255,255,255,.05); font-size: 13.5px; cursor: pointer; }
 .mr-rank div.row.me { background: rgba(242,183,5,.16); } .mr-rank div.row:hover { background: rgba(255,255,255,.1); } .mr-rank div.row.me:hover { background: rgba(242,183,5,.26); }
@@ -215,11 +216,11 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
         ${barsHtml(r)}
         ${s ? `${statsHtml(s, r.g)}
         <div class="mr-say">${commentary(r, s, top, win)}</div>` : ''}`; };
-  const canLike = (LIKE_ALL || (typeof location !== 'undefined' && /[?&]ranked=1(&|$)/.test(location.search || ''))) && typeof window.VBLike === 'function';   // 對電腦沒有按鈕
+  const canLike = !guest() && (LIKE_ALL || (typeof location !== 'undefined' && /[?&]ranked=1(&|$)/.test(location.search || ''))) && typeof window.VBLike === 'function';   // 對電腦沒有按鈕
   likes = canLike ? { me, nameOf, sent: new Set(), wait: new Map(), d } : null;
   const likeBtn = (id, k) => (likes && id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-like" data-like="${k}" data-lid="${esc(id)}" aria-label="幫 ${esc(nameOf(id))} 點讚" title="點讚"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H3V10zm0 0 4-8a2.4 2.4 0 0 1 3 2.9L13 10h6.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.8 21H7"/></svg></button>` : '');
   // 12-16 使用者「打完跟真人的比賽，加『再一起打一場』『加好友』」：每個真人旁邊一顆「＋好友」（積分賽、自訂房都有；按了才讀好友資料，不多花流量）
-  const friendBtn = (id, k) => (id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-friend" data-friend="${k}" hidden aria-label="加 ${esc(nameOf(id))} 好友" title="加好友">＋好友</button>` : '');
+  const friendBtn = (id, k) => (!guest() && id !== me && !/^ai/.test(id) ? `<button type="button" class="mr-friend" data-friend="${k}" hidden aria-label="加 ${esc(nameOf(id))} 好友" title="加好友">＋好友</button>` : '');
   const rows = (t) => (teams[t] || []).filter((id) => rate[id]).sort((a, b) => rate[b].rt - rate[a].rt).map((id) => { const k = who.push(id) - 1; return `<div class="row${id === me ? ' me on' : ''}" role="button" tabindex="0" data-who="${k}"><span class="g" style="--gc:${GRADE_COL[rate[id].gr]}">${rate[id].gr}</span><span class="n">${esc(nameOf(id))}${id === mvp ? '<span class="mr-tag">MVP</span>' : ''}${id === bestLoser ? '<span class="mr-best-loser">敗方最佳</span>' : ''}</span>${/^ai/.test(id) ? '<span class="mr-ai" title="電腦球員（不能點讚、加好友）">AI</span>' : ''}${likeBtn(id, k)}${friendBtn(id, k)}<span class="s">${rate[id].rt}</span></div>`; }).join('');
   d.innerHTML = `<div class="mr-box${won ? '' : ' lost'}" role="dialog" aria-modal="true" aria-labelledby="mr-t">
     <div class="mr-head">${headHtml(me)}</div>
@@ -236,7 +237,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
   renderRanked();
   d.hidden = false;
   // 12-16 使用者「已經是好友就不要再顯示加好友」「好友默契值，一起玩就累積」：先藏＋好友，讀到好友名單後：好友換成「默契 +3／+1」（同隊 3、對手 1，見 supabase/052），不是好友才露出＋好友；沒登入就都不露
-  (window.__mrFriends ? Promise.resolve(window.__mrFriends) : import('./friends.js').then((m) => m.friendNames())).then((fr) => {   /* __mrFriends：只給測試塞假好友名單 */ if (!d.isConnected) return; const F = new Map(fr.map((x) => [x.n, x.aff]));
+  (guest() ? Promise.resolve([]) : window.__mrFriends ? Promise.resolve(window.__mrFriends) : import('./friends.js').then((m) => m.friendNames())).then((fr) => {   /* __mrFriends：只給測試塞假好友名單 */ if (!d.isConnected) return; const F = new Map(fr.map((x) => [x.n, x.aff]));
     d.querySelectorAll('[data-friend]').forEach((b) => { const id = who[+b.dataset.friend], nm = id && nameOf(id); if (!F.has(nm)) { b.hidden = false; return; }
       const s = document.createElement('span'); s.className = 'mr-aff'; s.textContent = '默契 +' + ((teams[myTeam] || []).includes(id) ? 3 : 1); s.title = '好友默契值（一起打就會累積）'; b.replaceWith(s); }); }).catch(() => {});
   const view = (id) => {
@@ -309,6 +310,7 @@ export function showMatchResult({ won, final, scoreLabel = '最終比分', spk =
 //   12-22 使用者「每個模式都可以按但是一天只能對一個人按一次」「對同一個人只能按一次」：同一個人一天一次。
 //   等伺服器回 like-ok 才亮「已讚」；回 like-ok 帶 no＝沒算（today 今天讚過了、login 有人沒登入），只回給按的人
 let likes = null;
+const guest = () => !!globalThis.VBGuest?.on;   // 12-24 訪客（沒登入，js/guest.js）：不能點讚、加好友
 const LIKE_ALL = true;   // 12-22 使用者「讚是每個模式都可以按」：12-23 00:05 資料庫 074 和台北 b4e9122 都換好了才打開
 function toast(text) { const n = document.createElement('div'); n.className = 'mr-liked'; n.textContent = text; document.body.append(n); setTimeout(() => n.remove(), 3200); }
 function likeMark(id, text = '已讚') {
@@ -375,11 +377,11 @@ export function setMatchReward(r, prog, perLevel = 500) {
   el.innerHTML = `<b>+${r.exp} 經驗</b><b>+${r.coins} 金幣</b><div class="lv"><small>Lv${lv}${r.levelUp ? '　升級了！' : ''}　${inLv} / ${perLevel}</small><i><span style="width:0%"></span></i></div>`;
   requestAnimationFrame(() => { const b = el.querySelector('.lv span'); if (b) b.style.width = `${(inLv / perLevel) * 100}%`; });
 }
-// 12-23 體驗場（沒登入）：不發經驗金幣，主按鈕換成去登入
-export function setTrialEnd(go) {
-  const d = document.getElementById('mr-panel'), r = d?.querySelector('[data-reward]'), b = d?.querySelector('[data-close]'); if (!b) { go(); return; }
-  for (const x of d.querySelectorAll('.mr-like, .mr-friend')) x.remove();   // 12-24 對手可能是別的訪客：讚、加好友要登入，訪客不顯示
-  if (r) r.innerHTML = '<small>登入後就能累積經驗和金幣</small>';
-  b.textContent = '登入後繼續打'; b.onclick = go;
+// 12-24 訪客（沒登入）打完：可以再打一場、回大廳；經驗金幣那一格換成一句登入提醒，不強迫（12-23 是打完一場就要登入）
+export function setTrialEnd({ home, again, login, tip }) {
+  const d = document.getElementById('mr-panel'), r = d?.querySelector('[data-reward]'), b = d?.querySelector('[data-close]'); if (!b) { home(); return; }
+  if (r) { r.innerHTML = `<small>${esc(tip)}</small><button type="button" class="mr-login">登入</button>`; r.querySelector('button').onclick = login; }
+  const go = document.createElement('button'); go.type = 'button'; go.className = 'mr-go'; go.textContent = '再打一場'; go.onclick = again; b.before(go);
+  b.textContent = '回大廳'; b.className = 'mr-leave'; b.onclick = home;
 }
 export function setMatchRewardError(msg) { const el = document.querySelector('#mr-panel [data-reward]'); if (el) el.innerHTML = `<small>${esc(msg)}</small>`; }

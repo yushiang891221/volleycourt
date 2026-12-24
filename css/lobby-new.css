@@ -87,7 +87,7 @@ html.lb2 #lobby-shell > #lobby-net { display: none; }
 #l2 .l2-gob .l2-btn { height: 48px; padding: 0 20px; font-size: 20px; background: #101723; color: #FFF4DF; } #l2 .l2-gob .l2-go { min-width: 134px; } #l2 .l2-rank[data-f="2v2"] .l2-go { background: var(--sun); color: #101723; }
 
 /* 練習：那條往上移到最上面，四個項目在下面滑出來 */
-#l2[data-pick=free] .l2-modes [data-k=free] { z-index: 1; translate: 0 calc((var(--h) + var(--g)) * -3); }
+#l2[data-pick=free] .l2-modes [data-k=free] { z-index: 1; translate: 0 calc((var(--h) + var(--g)) * var(--up, -3)); }
 #l2 .l2-prac { --w: 404px; --h: 84px; --g: 12px; --fs: 28px; --e: 3.4px; position: absolute; left: 107px; top: 234px; width: 0; height: 0; } #l2 .l2-prac[hidden] { display: none; }
 #l2 .l2-prac .l2-card { position: absolute; margin: 0; left: calc((var(--n) * (var(--h) + var(--g)) + var(--h)) * -.22); top: calc(var(--n) * (var(--h) + var(--g))); animation: none; } #l2 .l2-prac.in .l2-card { animation: l2-out .36s cubic-bezier(.2,.9,.3,1) calc(var(--n) * 55ms + .1s) backwards; }
 #l2 [data-k=p-tut] .pw i { background-image: url(../assets/img/lobby2/c-tut.webp); } #l2 [data-k=p-drill] .pw i { background-image: url(../assets/img/lobby2/c-drill.webp); } #l2 [data-k=p-atk] .pw i { background-image: url(../assets/img/lobby2/c-atk.webp); } #l2 [data-k=p-class] .pw i { background-image: url(../assets/img/lobby2/c-class.webp); }

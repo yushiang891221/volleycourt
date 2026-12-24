@@ -25,6 +25,7 @@ const REPLACE = {
   host: '{ appendChild() {}, clientWidth: 1280, clientHeight: 720 }',
   $: '(() => dummy)',
   TRIAL: 'false',   // 12-23 體驗場只在網頁跑
+  GUEST: 'false', GUEST_PAGE: "''",   // 12-24 訪客模式只在網頁跑
   GUEST_SEAT: 'null',   // 12-24 訪客房的座位只在網頁用
   gameAccount: 'null',   // 12-19 挑戰模式送分數（TUT_COACH.chSubmit）用到網頁帳號；伺服器不送，給空的（原本要在最外層 await 等網路）
 };

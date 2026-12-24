@@ -131,10 +131,11 @@
     dialog.innerHTML='<header><div><small>SETTINGS</small><h2 id="settings-title">設定</h2></div><button data-close aria-label="關閉設定">✕</button></header><nav role="tablist" aria-label="設定分頁">'+pages.map(([t],i)=>`<button role="tab" id="settings-tab-${i}" aria-controls="settings-page-${i}" aria-selected="${i===0}" data-tab="${i}">${t}</button>`).join('')+'</nav><div class="settings-pages">'+pages.map(([,body],i)=>`<section role="tabpanel" id="settings-page-${i}" aria-labelledby="settings-tab-${i}" ${i?'hidden':''}>${body}</section>`).join('')+'</div><footer><span class="settings-note" role="status">變更立即生效</span>'+(window.PLAYONE_VER?'<small class="settings-ver" style="margin-left:auto;margin-right:12px;opacity:.6;font-size:12px;white-space:nowrap">版本 v'+window.PLAYONE_VER+'</small>':'')+'<button data-close>完成</button></footer>';
     document.body.append(dialog);
     // 帳號（登入模式才顯示）：登出、刪除帳號
-    import('./account-flow.js').then(async m=>{ if(!m.accountEnabled()) return; dialog.querySelector('[data-account]').hidden=false; const me=await m.accountInfo(); const w=dialog.querySelector('[data-who]'); w.textContent=me?`目前登入：${me.email||me.name||'Google 帳號'}`:'目前沒有登入'; }).catch(()=>{});
+    import('./account-flow.js').then(async m=>{ if(!m.accountEnabled()) return; dialog.querySelector('[data-account]').hidden=false; const me=await m.accountInfo(); const w=dialog.querySelector('[data-who]'); w.textContent=me?`目前登入：${me.email||me.name||'Google 帳號'}`:'目前沒有登入'; if(!me) { const s=dialog.querySelector('[data-switch]'); s.textContent='使用 Google 登入'; s.toggleAttribute('data-guest-login',true); s.removeAttribute('data-switch'); dialog.querySelectorAll('[data-logout],[data-delete-account]').forEach(x=>x.closest('.settings-row').remove()); } /* 12-24 訪客：只留登入 */ }).catch(()=>{});
     dialog.addEventListener('click',async e=>{
       const b=e.target.closest('button'); if(!b)return;
       const accErr=dialog.querySelector('.settings-account-err');
+      if(b.hasAttribute('data-guest-login')) { dialog.close?.(); (await import('./guest.js')).login(); return; }
       if(b.hasAttribute('data-switch')) { b.disabled=true; try { await (await import('./account-flow.js')).switchAccount(); } catch(err) { accErr.textContent=(err&&err.message)||'切換帳號失敗'; b.disabled=false; } return; }
       if(b.hasAttribute('data-logout')) { try { await (await import('./account-flow.js')).signOut(); } catch(err) { accErr.textContent=(err&&err.message)||'登出失敗'; } return; }
       if(b.hasAttribute('data-delete-account')) {
