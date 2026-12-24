@@ -12,7 +12,7 @@ import { tierOf, TIERS } from './ranks.js';
 import './login-week.js';
 import './lobby-news.js?v=1218';
 import { svg, jersey, STICKERS } from './lobby-art.js';
-import './lobby-kit.js';
+import { shut, shutAll } from './lobby-kit.js';
 
 const $ = id => document.getElementById(id), de = document.documentElement;
 const read = (k, f) => { try { return localStorage.getItem(k) || f; } catch { return f; } };
@@ -32,8 +32,14 @@ const me = btn('l2-me'); me.id = 'l2-me'; me.setAttribute('aria-label', '個人�
 const top = mk('nav', 'l2-top'); top.setAttribute('aria-label', '功能');
 const modes = mk('div', 'l2-modes'), rank = mk('div', 'l2-rank'), side = mk('div', 'l2-side'), party = mk('div', 'l2-party'), chat = mk('section', 'l2-chat');
 rank.hidden = true; chat.setAttribute('aria-label', '聊天');
-root.append(mk('div', 'l2-shade'), me, modes, rank, side, party, chat, top);
-($('lobby-shell') || document.body).append(root);
+const who = mk('div', 'l2-who'), live = mk('div', 'l2-live'), shade = mk('div', 'l2-shade'), shell = $('lobby-shell') || document.body;
+who.append(me, live); root.append(who, modes, rank, side, party, chat, top); shell.append(shade, root);
+// 名條旁邊：幾個人在線、延遲幾毫秒（12-24 使用者「名條旁邊放幾個人幾ping」；數字是 js/servers.js 的 #lobby-net，15 秒量一次）
+{ const take = () => { const n = $('lobby-net'); if (n) live.append(n); return !!n; }; if (!take()) { const o = new MutationObserver(() => { if (take()) o.disconnect(); }); o.observe(shell, { childList: true }); o.observe(document.body, { childList: true }); } }
+// 點介面按鈕：沒開就開、已經開著就關（上下兩排一直都在，同一顆再按一次＝收起來）
+const opener = []; const flip = (b, sel, go) => { opener.push([b, sel]); return () => { const d = [...document.querySelectorAll(sel)].find(x => x.open); d ? shutAll() : go(); }; };
+addEventListener('vb-kit', e => { for (const [b, sel] of opener) e.detail?.matches(sel) ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'); });
+shade.onclick = () => { const d = document.querySelector('dialog[data-kit][open]:not(.k-under)'); if (d && !document.querySelector('dialog:modal')) shut(d); };
 
 // ── 狀態 ───────────────────────────────────────────────
 let mode = DEMO === 6 ? '6v6' : read('po.lobby.mode', '2v2'); if (!SIZE[mode]) mode = '2v2';
@@ -61,7 +67,7 @@ const api = window.PlayOneLobby = {
     if (searching() && SIZE[match.mode] && !partyId) setMode(match.mode);
     $('start-match').classList.toggle('mm-on', searching());   // js/lobby-party.js「跟隊友繼續」看這個
     note(searching() ? '' : match.note || match.reason || '');
-    if (searching()) { pick = true; } else if (was) { pick = false; }
+    if (searching()) { pick = true; focus = mode; } else if (was) { pick = false; focus = null; }
     drawRank(was !== searching()); aiJoin(Math.max(0, Math.floor(Number(match.seconds) || 0)));
   },
 };
@@ -79,13 +85,12 @@ const S = {
   rank: strip('rank', '積分賽', '#D8583A', CR, .5), room: strip('room', '自訂房間', '#1E9489', CR, .47),
   cup: strip('cup', '比賽', '#FFB81C', INK, .44), free: strip('free', '練習', '#2D55D0', CR, .42),
 };
-S.rank.querySelector('small').textContent = '2 對 2、6 對 6';
 Object.values(S).forEach((b, i) => { b.style.setProperty('--i', 3 - i); modes.append(b); });
 const open = (panel, ...a) => import('./lobby-panels.js?v=1224').then(m => m[panel](...a)).catch(() => toast('暫時無法開啟，請稍後再試'));
-S.rank.onclick = () => { pick = !pick || searching(); drawRank(true); };
-S.room.onclick = () => { closePick(); open('openRooms'); };
-S.cup.onclick = () => { closePick(); window.VBCup ? window.VBCup.open() : toast('比賽還在載入，請稍後再試'); };
-S.free.onclick = () => { closePick(); open('openPractice'); };
+S.rank.onclick = () => { shutAll(); pick = !pick || searching(); focus = null; drawRank(true); };
+S.room.onclick = flip(S.room, '#l2-rooms, #room-dialog', () => open('openRooms'));
+S.cup.onclick = flip(S.cup, '#cup-panel', () => (window.VBCup ? window.VBCup.open() : toast('比賽還在載入，請稍後再試')));
+S.free.onclick = flip(S.free, '#l2-practice', () => open('openPractice'));
 const sub = (k, t) => { const s = S[k].querySelector('small'); if (s.textContent !== t) s.textContent = t; };
 // 幾間房在等人（js/lobby.js renderRooms 發的）
 let rooms = [];
@@ -101,15 +106,20 @@ function when(ms) {   // 今天 20:00／明天 20:00／週六 20:00／1/10 19:30
   return day <= 0 ? `今天 ${hm}` : day === 1 ? `明天 ${hm}` : day < 7 ? `週${'日一二三四五六'[d.getDay()]} ${hm}` : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
 }
 
-// ── 積分賽：選 2 對 2／6 對 6 就開始配對；配對中換成倒數 ─────────────────
-let pick = false;
-const back = btn('l2-back'); back.innerHTML = svg('back'); back.append(mk('span', '', '積分賽')); back.onclick = () => closePick();
-const big = Object.fromEntries(['2v2', '6v6'].map(k => { const b = strip(k, NAME[k], k === '2v2' ? '#D8583A' : '#FFB81C', k === '2v2' ? CR : INK, .4); b.classList.add('big'); b.onclick = () => start(k); return [k, b]; }));
+// ── 積分賽：在左邊原地滑出 2 對 2、6 對 6 → 點哪個放大哪個 → 開始配對；配對中換成倒數（12-24 使用者定的順序）────────
+let pick = false, focus = null;
+const big = Object.fromEntries(['2v2', '6v6'].map(k => { const b = strip(k, NAME[k], k === '2v2' ? '#D8583A' : '#FFB81C', k === '2v2' ? CR : INK, .47); b.classList.add('big'); b.onclick = () => zoom(k); return [k, b]; }));
+const go = btn('l2-btn l2-go', '開始配對'); go.onclick = () => start(focus);
 const mm = mk('div', 'l2-mm'), mmT = mk('b', 'l2-mm-t'), mmN = mk('span', 'l2-mm-n'), mmB = mk('div', 'l2-mm-b'), cancel = btn('l2-btn gy', '取消'), ai = $('match-ai');
 ai.className = 'l2-btn'; ai.type = 'button'; cancel.onclick = () => api.onCancelMatch(mode); ai.onclick = () => canLead() && api.onStartAI(mode);
 mmB.append(cancel, ai); mm.append(mmN, mmT, mmB); mm.hidden = true;
-rank.append(back, big['2v2'], big['6v6'], mm);
-function closePick() { if (!pick || searching()) return; pick = false; drawRank(true); }
+rank.append(big['2v2'], big['6v6'], go, mm);
+function closePick() { if (!pick || searching()) return; pick = false; focus = null; drawRank(true); }
+function zoom(k) {
+  if (searching()) return;
+  if (canLead() && members.length > SIZE[k]) return toast(`隊伍有 ${members.length} 人，請選 6 對 6`);
+  focus = k; if (canLead() && k !== mode) { api.onMode(k); if (!partyId) setMode(k); } drawRank();
+}
 function start(k) {
   if (searching()) return;
   if (!canLead()) return toast('等隊長開始配對');
@@ -119,12 +129,13 @@ function start(k) {
 }
 function drawRank(moved) {
   const on = searching(), sec = Math.max(0, Math.floor(Number(match.seconds) || 0));
-  root.classList.toggle('picking', pick); root.classList.toggle('matching', on);
-  rank.hidden = !pick; back.hidden = on; mm.hidden = !on;
+  root.classList.toggle('picking', pick); root.classList.toggle('matching', on); rank.dataset.f = focus || '';
+  rank.hidden = !pick; mm.hidden = !on; go.hidden = !focus || on; go.disabled = !canLead(); go.textContent = canLead() ? '開始配對' : '等隊長開始';
+  sub('rank', on ? '配對中' : pick ? '返回' : '2 對 2、6 對 6');
   for (const k of ['2v2', '6v6']) {
-    const b = big[k], r = ratings?.[k]; b.hidden = on;
-    b.classList.toggle('dim', !canLead() || members.length > SIZE[k]);
-    b.querySelector('small').textContent = !canLead() ? '等隊長開始' : r && placed(r) ? `${num(r.rating)} 分` : '';
+    const b = big[k], r = ratings?.[k]; b.hidden = on && k !== mode; b.setAttribute('aria-pressed', String(focus === k));
+    b.classList.toggle('dim', !on && canLead() && members.length > SIZE[k]);
+    b.querySelector('small').textContent = r && placed(r) ? `${num(r.rating)} 分` : r ? '定級賽' : '';
   }
   if (on) { mmN.textContent = `${NAME[mode]} 配對中`; mmT.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; ai.hidden = !match.canAI; ai.disabled = !canLead(); }
   if (moved && pick) { rank.classList.remove('in'); void rank.offsetWidth; rank.classList.add('in'); }
@@ -135,7 +146,7 @@ function note(t) { noteEl.textContent = t; }
 // ── 右邊三張貼紙 ─────────────────────────────────────────
 const openEquip = btn('l2-stk'), openTeam = btn('l2-stk'), openRank = btn('l2-stk');
 for (const [b, t, id, r] of [[openEquip, '球衣', 'equip-open', -6], [openTeam, '球隊', 'team-open', 5], [openRank, '排行', '', 4]]) {
-  b.style.setProperty('--r', `${r}deg`); b.append(mk('span', 'art'), mk('b', '', t)); b.onclick = () => { closePick(); id ? $(id).click() : $('rank-open').click(); }; side.append(b);
+  b.style.setProperty('--r', `${r}deg`); b.append(mk('span', 'art'), mk('b', '', t)); b.onclick = flip(b, { 'equip-open': '#equip-panel', 'team-open': '#team-hub' }[id] || '#rank-board', () => $(id || 'rank-open').click()); side.append(b);
 }
 $('rank-open').onclick = () => import('./leaderboard.js?v=1216l').then(m => m.openLeaderboard(mode)).catch(() => toast('排行榜載入失敗，請重新整理'));
 openTeam.firstChild.innerHTML = STICKERS.team; openRank.firstChild.innerHTML = STICKERS.rank;
@@ -158,7 +169,7 @@ function drawMe() {
   const lk = myLikes ?? 0; if (lk > 0) b.append(badge('like', lk, 'like'));
   const box = mk('span', 'l2-rows'); box.append(a, b); me.replaceChildren(lv, box);
 }
-me.onclick = () => $('profile-open').click();
+me.onclick = flip(me, '#profile-panel', () => $('profile-open').click());
 
 // ── 右上：任務第一顆，其他有紅點的往前排；＋選單 ─────────────────────
 const seenStory = () => read('po.seen.story', '') === '1';
@@ -170,7 +181,7 @@ const T = [
   ['set', '設定', 'system-settings', () => false],
 ].map(([k, name, id, dot], i) => {
   const b = btn('l2-ic'); b.innerHTML = svg(k); b.append(mk('span', '', name), mk('i', 'l2-dot')); b.lastChild.hidden = true;
-  b.onclick = () => { closeMenu(); $(id)?.click(); }; return { b, id, i, dot };
+  const f = flip(b, { task: '#login-week', mail: '#system-mail', fr: '#friends-panel', news: '#lobby-news', set: '.vb-settings' }[k], () => $(id)?.click()); b.onclick = () => { closeMenu(); f(); }; return { b, id, i, dot };
 });
 const more = btn('l2-ic'); more.innerHTML = svg('more'); more.append(mk('span', '', '選單'), mk('i', 'l2-dot')); more.lastChild.hidden = true; more.setAttribute('aria-expanded', 'false');
 top.append(...T.map(t => t.b), more);
@@ -182,7 +193,7 @@ if (!de.requestFullscreen) mb[3].remove();
 const aboutDot = mk('i', 'l2-dot'); mb[1].append(aboutDot);
 const net = mk('div', 'l2-net'); menu.append(net); { const p = $('server-pick'); if (p) net.append(p); }
 function closeMenu() { if (menu.hidden) return; menu.hidden = true; more.setAttribute('aria-expanded', 'false'); }
-more.onclick = () => { menu.hidden = !menu.hidden; more.setAttribute('aria-expanded', String(!menu.hidden)); const n = $('lobby-net'); if (n && n.parentElement !== net) net.prepend(n); };
+more.onclick = () => { menu.hidden = !menu.hidden; more.setAttribute('aria-expanded', String(!menu.hidden)); };
 document.addEventListener('pointerdown', e => {
   if (!e.target.closest('.l2-menu') && !more.contains(e.target)) closeMenu();
   if (mate && !e.target.closest('.l2-mate')) closeMate(e.target.closest('.l2-p'));
@@ -201,7 +212,7 @@ function sortTop() {   // 回到大廳（進來、關掉介面、切回分頁）
   for (const id of ['mail-open', 'friends-open', 'news-open']) if ($(id)) o.observe($(id), opt);
   const w = new MutationObserver(() => { const b = $('login-week-open'); if (b) { w.disconnect(); o.observe(b, opt); sortTop(); } }); w.observe(document.body, { childList: true });
 }
-document.addEventListener('close', e => { if (e.target.tagName !== 'DIALOG') return; sortTop(); if (e.target.id === 'equip-panel') { drawMe(); drawParty(); drawJersey(); } }, true);
+document.addEventListener('close', e => { if (e.target.tagName !== 'DIALOG') return; if (!document.querySelector('dialog[open]')) sortTop();   /* 換到另一個介面時不重排，全部關掉才排 */ if (e.target.id === 'equip-panel') { drawMe(); drawParty(); drawJersey(); } }, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.querySelector('dialog[open]')) sortTop(); });
 
 // ── 下面：自己＋隊友＋邀請 ──────────────────────────────────
@@ -308,11 +319,12 @@ function setCh(k) {
 }
 const mark = k => { if (k !== ch) tabs.querySelector(`[data-ch=${k}]`).lastChild.hidden = false; last(); };
 const lastLine = mk('p', 'l2-last'); body.append(lastLine);
-function last() { if (!phone) return; const src = ch === 'team' ? teamBox.lastElementChild : [...box.children].filter(p => p.classList.contains('chat-line') && p.classList.contains('party') === (ch === 'party')).pop() || (ch === 'lobby' ? box.querySelector('p.gm, p.notice') : null); lastLine.replaceChildren(...(src ? [...src.childNodes].filter(n => n.nodeName !== 'BUTTON').map(n => n.cloneNode(true)) : [])); if (!src && !hint.hidden) lastLine.textContent = hint.textContent; }
+function last() { const src = ch === 'team' ? teamBox.lastElementChild : [...box.children].filter(p => p.classList.contains('chat-line') && p.classList.contains('party') === (ch === 'party')).pop() || (ch === 'lobby' ? box.querySelector('p.gm, p.notice') : null); lastLine.replaceChildren(...(src ? [...src.childNodes].filter(n => n.nodeName !== 'BUTTON').map(n => n.cloneNode(true)) : [])); if (!src && !hint.hidden) lastLine.textContent = hint.textContent; }
 function setBig(on) { if (!phone) return; chat.classList.toggle('big', on); if (on) bottom(); else input.blur(); last(); }
 chat.addEventListener('click', e => { if (phone && !chat.classList.contains('big') && !e.target.closest('button')) setBig(true); });
 document.addEventListener('pointerdown', e => { if (phone && chat.classList.contains('big') && !chat.contains(e.target)) setBig(false); }, true);
 new MutationObserver(recs => { for (const r of recs) for (const n of r.addedNodes) if (n.classList?.contains('chat-line') && globalThis.VBIntro?.entered && chatLive) mark(n.classList.contains('party') ? 'party' : 'lobby'); bottom(); last(); }).observe(box, { childList: true });
+new ResizeObserver(bottom).observe(body);   // 開介面時聊天縮成一行，要停在最新那句
 let chatLive = false; setTimeout(() => { chatLive = true; }, 6000);   // 剛進來補的舊留言不算新訊息
 form.addEventListener('submit', e => {
   if (ch === 'party' && !inParty()) { e.preventDefault(); e.stopImmediatePropagation(); return; }
@@ -322,7 +334,7 @@ form.addEventListener('submit', e => {
 }, true);
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeMenu(); closeMate(); if (document.activeElement === input) input.blur(); setBig(false); return; }
-  if (e.key === 'Enter' && !e.isComposing && !root.closest('[inert]') && !document.querySelector('dialog[open]') && !e.target.closest?.('input, textarea, select, button, [contenteditable]')) { e.preventDefault(); input.focus(); }
+  if (e.key === 'Enter' && !e.isComposing && !root.closest('[inert]') && !document.querySelector('dialog:modal') && !e.target.closest?.('input, textarea, select, button, [contenteditable]')) { e.preventDefault(); input.focus(); }
 });
 addEventListener('vb-party-message', e => { if (e.detail.k !== 'party') return; const now = !!e.detail.id && (e.detail.members || []).length > 1; if (now !== setCh.was) { setCh.was = now; queueMicrotask(() => setCh(now ? 'party' : ch === 'party' ? 'lobby' : ch)); } });
 // 球隊聊天（跟比賽裡 js/room-chat.js 同一個頻道）：開著那頁 4 秒看一次、平常 90 秒，切到背景不讀
@@ -342,10 +354,6 @@ async function pullTeam(force) {
 }
 setInterval(() => { if (globalThis.VBIntro?.entered && Date.now() - team.at > (ch === 'team' ? 3900 : 89e3)) pullTeam(); }, 1000);
 addEventListener('vb-team-change', () => { team.on = null; team.last = 0; teamBox.replaceChildren(); pullTeam(true); });
-
-// ── 連不上時上面中間寫一行（連上就不顯示）──────────────────────────
-const off = mk('div', 'l2-off', '連線中斷，重試中'); off.hidden = true; root.append(off);
-new MutationObserver(() => { off.hidden = $('connection-dot').dataset.state !== 'offline'; }).observe($('connection-dot'), { attributes: true, attributeFilter: ['data-state'] });
 
 // ── 按鈕聲：很小聲的「嗒」（照設定的音量、靜音）────────────────────────
 let ac = null;

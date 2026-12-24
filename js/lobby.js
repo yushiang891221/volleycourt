@@ -36,6 +36,7 @@ function notify(message){
  $('toast').textContent=message;$('toast').hidden=false;clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').hidden=true,4000);
  // Native dialogs occupy the top layer; display errors inside them too.
  for(const dialog of document.querySelectorAll('dialog[open]')){
+  if(!dialog.matches(':modal'))continue;   // 12-24 新大廳的介面不蓋全畫面，上面的提示看得到，不用再寫一次
   let error=dialog.querySelector('.form-error');
   if(!error){const host=dialog.querySelector('form')||dialog.querySelector('.pi-main');if(!host)continue;error=document.createElement('p');error.className='form-error';error.setAttribute('role','alert');host.append(error);}   /* 12-07：邀請隊友視窗沒有 form，以前這裡出錯 → 顯示成「組隊畫面更新失敗」 */
   error.textContent=message;

@@ -7,16 +7,18 @@ html.lb2 body::before, html.lb2 body::after { content: none !important; }
 html.lb2 #lobby-shell { position: static; }
 
 #l2 { --cream: #FFF4DF; --ink: #101723; --sun: #FFB81C; --pad: rgba(10,20,40,.66);
-  position: fixed; inset: 0; z-index: 1; color: var(--cream); font-family: 'Noto Sans TC', system-ui, sans-serif; font-weight: 900; text-shadow: 0 1px 4px rgba(0,0,0,.6); -webkit-user-select: none; user-select: none; }
+  position: fixed; inset: 0; z-index: 3; pointer-events: none; color: var(--cream); font-family: 'Noto Sans TC', system-ui, sans-serif; font-weight: 900; text-shadow: 0 1px 4px rgba(0,0,0,.6); -webkit-user-select: none; user-select: none; }
 #l2 [hidden] { display: none !important; }
 #l2 button { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #l2 button:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
 #l2 svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-#l2 > .l2-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(8,16,36,.72), rgba(8,16,36,.12) 40%, rgba(8,16,36,.08) 68%, rgba(8,16,36,.6)), linear-gradient(180deg, rgba(8,16,36,.6), rgba(8,16,36,0) 26%, rgba(8,16,36,0) 74%, rgba(8,16,36,.5)); }
+#l2 > * { pointer-events: auto; }
+.l2-shade { position: fixed; inset: 0; z-index: 1; background: linear-gradient(90deg, rgba(8,16,36,.72), rgba(8,16,36,.12) 40%, rgba(8,16,36,.08) 68%, rgba(8,16,36,.6)), linear-gradient(180deg, rgba(8,16,36,.6), rgba(8,16,36,0) 26%, rgba(8,16,36,0) 74%, rgba(8,16,36,.5)); }
 .l2-dot { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #ff5a4d; box-shadow: 0 0 0 2px #10203a; }
 
 /* 左上：我 */
-#l2 .l2-me { position: absolute; left: 36px; top: 24px; display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+#l2 .l2-who { position: absolute; left: 36px; top: 24px; display: flex; align-items: center; gap: 26px; }
+#l2 .l2-me { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
 .l2-lv { position: relative; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; font: 400 27px/1 Anton, sans-serif; color: var(--sun); isolation: isolate; }
 .l2-lv::before { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: 50%; background: conic-gradient(var(--sun) var(--p, 0%), rgba(255,184,28,.28) 0); }
 .l2-lv::after { content: ''; position: absolute; inset: 3px; z-index: -1; border-radius: 50%; background: #14203c; }
@@ -37,12 +39,15 @@ html.lb2 #lobby-shell { position: static; }
 .l2-menu { position: absolute; right: 26px; top: 88px; z-index: 6; width: 284px; padding: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: rgba(10,20,40,.86); border-radius: 9px; backdrop-filter: blur(14px); }
 #l2 .l2-mi { position: relative; display: flex; align-items: center; gap: 9px; padding: 11px 12px; font-size: 15.5px; background: rgba(255,244,223,.1); border-radius: 6px; white-space: nowrap; } #l2 .l2-mi:hover { background: rgba(255,244,223,.2); }
 #l2 .l2-mi svg { width: 21px; height: 21px; } .l2-mi .l2-dot { right: 7px; top: 7px; box-shadow: none; width: 9px; height: 9px; }
-.l2-net { grid-column: 1 / 3; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; font-size: 13px; font-weight: 700; color: #C9D3E6; }
-#l2 .l2-net #lobby-net { position: static; display: flex; align-items: center; gap: 7px; padding: 0; margin: 0; background: none; border: 0; box-shadow: none; transform: none; color: inherit; font: inherit; }
-.l2-net #lobby-net i { width: 8px; height: 8px; border-radius: 50%; background: #FFB81C; } .l2-net #lobby-net[data-state=online] i { background: #35d98a; } .l2-net #lobby-net[data-state=offline] i { background: #ff5a4d; } .l2-net #lobby-net b { font-weight: 700; opacity: .8; }
+/* 名條旁邊：幾人在線、延遲 */
+.l2-live { font-size: 16px; white-space: nowrap; } .l2-live:empty { display: none; }
+#l2 .l2-live #lobby-net { position: static; display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 3px 9px; margin: 0; padding: 0 0 0 20px; background: none; border: 0; border-left: 2px solid rgba(255,244,223,.3); border-radius: 0; box-shadow: none; transform: none; color: inherit; font: inherit; line-height: 1.35; pointer-events: none; }
+.l2-live #lobby-net i { width: 10px; height: 10px; border-radius: 50%; background: #FFB81C; } .l2-live #lobby-net[data-state=online] i { background: #35d98a; } .l2-live #lobby-net[data-state=offline] i { background: #ff5a4d; }
+#l2 .l2-live #lobby-net[data-state=offline] span { padding: 2px 10px; background: #D8583A; border-radius: 4px; }
+#l2 .l2-live #lobby-net b { grid-column: 2; font-weight: 900; } #l2 .l2-live #lobby-net b[hidden] { display: none; } .l2-live .lv-good { color: #6FE0D2; } .l2-live .lv-ok { color: #FFB81C; } .l2-live .lv-bad { color: #FF9C8A; }
+.l2-net { grid-column: 1 / 3; display: flex; align-items: center; font-size: 13px; font-weight: 700; color: #C9D3E6; } .l2-net:not(:has(> :not([hidden]))) { display: none; }
 #l2 .l2-net #server-pick { font-size: 13px; padding: 4px 8px; background: rgba(255,244,223,.12); border-radius: 4px; }
 html.lb2 #lobby-shell > #lobby-net { display: none; }
-.l2-off { position: absolute; left: 50%; top: 28px; transform: translateX(-50%); padding: 6px 18px; font-size: 15px; background: #D8583A; border-radius: 4px; }
 
 /* 斜切海報（左邊四條、積分賽兩張） */
 .l2-modes { --w: 352px; --h: 92px; --g: 14px; --fs: 31px; --e: 3.4px; --dot: 9px; --st: calc((var(--h) + var(--g)) * .22); position: absolute; left: 40px; top: 128px; }
@@ -61,21 +66,37 @@ html.lb2 #lobby-shell > #lobby-net { display: none; }
 .l2-card[data-k=free] .pw i { background-image: url(../assets/img/practice/free.webp); background-size: 129% auto; background-position: 100% 23%; }
 @media (hover: hover) { #l2 .l2-card:hover { translate: 7px 0; filter: brightness(1.07); } #l2 .l2-card:hover .o { background: var(--sun); } }
 #l2 .l2-card:active { translate: 3px 0; filter: brightness(.94); }
-.picking .l2-modes .l2-card:not([data-k=rank]) { filter: brightness(.42); }
-.picking .l2-modes [data-k=rank] { filter: drop-shadow(0 0 14px rgba(255,184,28,.75)); } .picking .l2-modes [data-k=rank] .o { background: var(--sun); }
 @keyframes l2-in { from { opacity: 0; translate: -26px 0; } }
 
-.l2-rank { position: absolute; left: calc(40px + 3 * 23.3px + 372px); top: 112px; display: flex; --e: 3.4px; --dot: 9px; }
-#l2 .l2-back { display: none; }
-#l2 .l2-card.big { --w: 280px; --h: 200px; --sl: 28px; --fs: 32px; --cut: 0 !important; margin: 0 -22px 0 0; animation: none; }
-.l2-rank.in .l2-card.big { animation: l2-in .26s cubic-bezier(.2,.9,.3,1) backwards; } .l2-rank.in .l2-card.big + .big { animation-delay: 60ms; }
-.l2-card.big .pw { left: 0; top: 58px; clip-path: none; } .l2-card.big .pw i { left: 0; top: 3.4px; clip-path: none; }
-.l2-card.big .tx { bottom: auto; height: 58px; left: 48px; right: 26px; max-width: none; flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; } .l2-card.big .tx small { font-size: 16px; }
-.l2-card[data-k="2v2"] .pw i { background-image: url(../assets/img/lobby2/r2.webp); background-size: 104% auto; background-position: 40% 24%; }
-.l2-card[data-k="6v6"] .pw i { background-image: url(../assets/img/lobby2/r6.webp); background-size: 104% auto; background-position: 40% 43%; }
-#l2 .l2-card.dim { filter: brightness(.5); }
+/* 點積分賽：積分賽那條留在上面（再按一次＝返回），其他三條往左滑出去，2 對 2、6 對 6 在原地滑出來；點哪個放大哪個 */
+#l2 .l2-modes .l2-card { transition: translate .3s cubic-bezier(.3,.8,.3,1), opacity .22s, visibility 0s, filter .18s; }
+#l2.picking .l2-modes .l2-card:not([data-k=rank]) { translate: calc(-60px - 100%) 0; opacity: 0; visibility: hidden; transition: translate .3s cubic-bezier(.5,0,.8,.5) calc((3 - var(--i)) * 35ms), opacity .3s calc((3 - var(--i)) * 35ms), visibility 0s .4s; }
+#l2.picking .l2-modes [data-k=rank] .o { background: var(--sun); } #l2.picking:not(.matching) .l2-modes [data-k=rank] small::before { content: '‹ '; }
+#l2 .l2-rank { --w: 404px; --h1: 146px; --h2: 146px; --g: 14px; --fs: 34px; --e: 3.4px; --dot: 9px; --x: 107px; --y: 234px; position: absolute; left: calc(var(--x) + var(--pl, 0px)); top: var(--y); width: 0; height: 0; }
+#l2 .l2-rank[data-f="2v2"] { --h1: 214px; --h2: 104px; } #l2 .l2-rank[data-f="6v6"] { --h1: 104px; --h2: 214px; }
+#l2 .l2-card.big { position: absolute; left: calc(var(--h1) * -.22); top: 0; --h: var(--h1); margin: 0; animation: none; transition: width .3s cubic-bezier(.2,.9,.3,1), height .3s cubic-bezier(.2,.9,.3,1), left .3s cubic-bezier(.2,.9,.3,1), top .3s cubic-bezier(.2,.9,.3,1), translate .14s, filter .25s; }
+#l2 .l2-card.big[data-k="6v6"] { --h: var(--h2); top: calc(var(--h1) + var(--g)); left: calc((var(--h1) + var(--g) + var(--h2)) * -.22); }
+#l2 .l2-card.big :is(.o, .n, .pw, .pw i) { transition: clip-path .3s cubic-bezier(.2,.9,.3,1), background-color .15s, scale .3s; }
+#l2 .l2-rank.in .l2-card.big { animation: l2-out .36s cubic-bezier(.2,.9,.3,1) .1s backwards; } #l2 .l2-rank.in .l2-card.big[data-k="6v6"] { animation-delay: .17s; }
+@keyframes l2-out { from { opacity: 0; translate: -300px 0; } }
+#l2 .l2-card.big[aria-pressed=true] { --w: 470px; --fs: 40px; filter: drop-shadow(0 0 16px rgba(255,184,28,.55)); } #l2 .l2-card.big[aria-pressed=true] .o { background: var(--sun); } #l2 .l2-card.big[aria-pressed=true] .pw i { scale: 1.08; } #l2 .l2-card.big[aria-pressed=true] .tx { bottom: 66px; }
+#l2 .l2-rank:not([data-f=""]) .l2-card.big[aria-pressed=false] { --w: 352px; --fs: 27px; filter: brightness(.55); } #l2 .l2-card.big .tx { transition: bottom .3s; } #l2 .l2-card.big .tx b { white-space: nowrap; }
+#l2 .l2-card[data-k="2v2"] .pw i { background-image: url(../assets/img/lobby2/r2.webp); background-size: 166% auto; background-position: 0 14%; }
+#l2 .l2-card[data-k="6v6"] .pw i { background-image: url(../assets/img/lobby2/r6.webp); background-size: cover; background-position: 40% 43%; }
+#l2 .l2-card.big.dim { filter: brightness(.4); }
+#l2 .l2-btn.l2-go { position: absolute; z-index: 2; left: -10px; top: calc(var(--h1) - 66px); height: 48px; min-width: 176px; font-size: 20px; background: #101723; color: #FFF4DF; animation: l2-in .25s .12s backwards; } #l2 .l2-rank[data-f="6v6"] .l2-go { left: -36px; top: calc(var(--h1) + var(--g) + var(--h2) - 66px); } #l2 .l2-rank[data-f="2v2"] .l2-go { background: var(--sun); color: #101723; }
+#l2.matching .l2-rank { --h1: 104px !important; --h2: 104px !important; } #l2.matching .l2-card.big { top: 0; left: calc(var(--h) * -.22); --w: 420px; } #l2.matching .l2-card.big .tx { bottom: 0; }
+
+/* 介面打開時：上面那排、下面的隊伍和聊天都留著，只換中間 */
+#l2 .l2-modes, #l2 .l2-rank, #l2 .l2-side { transition: translate .3s cubic-bezier(.3,.8,.3,1), opacity .22s; }
+html.lb2[data-kz=wide] :is(.l2-modes, .l2-rank) { translate: -560px 0; opacity: 0; pointer-events: none; } html.lb2:is([data-kz=wide], [data-kz=half]) .l2-side { translate: 200px 0; opacity: 0; pointer-events: none; }
+html.lb2:is([data-kz=center], [data-kz=half]) #l2 .l2-modes .l2-card:not([aria-current]) { filter: brightness(.62); } #l2 .l2-card[aria-current] { translate: 10px 0; } #l2 .l2-card[aria-current] .o { background: var(--sun); } @media (hover: hover) { html.lb2:is([data-kz=center], [data-kz=half]) #l2 .l2-modes .l2-card:hover { filter: none; } }
+#l2 .l2-ic[aria-current] { color: var(--sun); } #l2 .l2-ic[aria-current]::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: -8px; height: 4px; background: var(--sun); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+#l2 .l2-me[aria-current] .l2-name { color: var(--sun); } #l2 .l2-stk[aria-current] { scale: 1.1; } #l2 .l2-stk[aria-current] b { background: var(--sun); }
+html.lb2:not(.m-touch) .l2-chat { transition: height .2s .08s; } html.lb2:not(.m-touch).kit-on .l2-chat:not(:hover, :focus-within) { height: 80px; overflow: hidden; } html.lb2:not(.m-touch).kit-on .l2-chat { background: rgba(10,20,40,.8); } html.lb2:not(.m-touch).kit-on .l2-chat:not(:hover, :focus-within) :is(#messages, .l2-team, .l2-hint) { display: none !important; } html.lb2:not(.m-touch).kit-on #l2 .l2-chat:not(:hover, :focus-within) .l2-last { display: block !important; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .l2-last b { margin-right: 8px; color: #7FE0D2; } html.lb2:not(.m-touch).kit-on .l2-chat:not(:hover, :focus-within) #chat { height: 0; margin-top: -8px; opacity: 0; overflow: hidden; } html.lb2:not(.m-touch).kit-on .l2-chat:is(:hover, :focus-within) { background: rgba(10,20,40,.94); }
+
 /* 配對中 */
-.l2-mm { position: relative; width: 420px; min-height: 176px; padding: 18px 44px 18px 52px; display: flex; flex-direction: column; gap: 6px; isolation: isolate; }
+.l2-mm { position: absolute; left: -76px; top: calc(var(--h1) + var(--g)); width: 420px; min-height: 176px; padding: 18px 44px 18px 52px; display: flex; flex-direction: column; gap: 6px; isolation: isolate; }
 .l2-mm::before, .l2-mm::after { content: ''; position: absolute; inset: 0; z-index: -2; background: var(--sun); clip-path: polygon(38px 0, 100% 0, calc(100% - 38px) 100%, 0 100%); }
 .l2-mm::after { z-index: -1; background: rgba(12,20,42,.93); clip-path: polygon(41px 3px, calc(100% - 4px) 3px, calc(100% - 41px) calc(100% - 3px), 4px calc(100% - 3px)); }
 .l2-mm-n { font-size: 20px; } .l2-mm-t { font: 400 58px/1.05 Anton, sans-serif; color: var(--sun); letter-spacing: .02em; font-variant-numeric: tabular-nums; } .l2-mm-b { display: flex; gap: 10px; margin-top: 4px; }
@@ -133,13 +154,13 @@ html.lb2 .room-alert { top: 92px !important; right: 172px; background: rgba(12,2
 
 /* ── 手機（820 寬；js/mobile-gate.js 縮放、--m-pl／--m-pr 是瀏海） ── */
 html.lb2.m-touch #l2 { padding: 0; }
-html.lb2.m-touch #l2 .l2-me { left: calc(var(--m-pl, 0px) + 18px); top: 9px; gap: 9px; }
+html.lb2.m-touch #l2 .l2-who { left: calc(var(--m-pl, 0px) + 18px); top: 9px; gap: 12px; } html.lb2.m-touch #l2 .l2-me { gap: 9px; } html.lb2.m-touch .l2-live { font-size: 12.5px; } html.lb2.m-touch #l2 .l2-live #lobby-net { padding-left: 11px; gap: 1px 6px; } html.lb2.m-touch .l2-live #lobby-net i { width: 8px; height: 8px; }
 html.lb2.m-touch .l2-lv { width: 42px; height: 42px; font-size: 19px; } html.lb2.m-touch .l2-rows { gap: 2px; }
 html.lb2.m-touch .l2-me .l2-r1 { font-size: 16px; gap: 9px; } html.lb2.m-touch .l2-me .l2-r2 { font-size: 15.5px; gap: 8px; } html.lb2.m-touch .l2-tier { font-size: 11.5px; padding: 0 7px; } html.lb2.m-touch .l2-st.coin { font-size: 13px; }
 html.lb2.m-touch .l2-top { right: calc(var(--m-pr, 0px) + 12px); top: 9px; gap: 2px; } html.lb2.m-touch #l2 .l2-ic { min-width: 47px; min-height: 46px; padding: 1px 2px; gap: 2px; font-size: 12px; align-content: start; } html.lb2.m-touch #l2 .l2-ic svg { width: 23px; height: 23px; } html.lb2.m-touch .l2-ic .l2-dot { right: 7px; top: -2px; width: 10px; height: 10px; }
 html.lb2.m-touch .l2-menu { right: calc(var(--m-pr, 0px) + 12px); top: 62px; }
-html.lb2.m-touch .l2-off { top: 62px; left: 50%; font-size: 13px; padding: 4px 12px; }
-html.lb2.m-touch .l2-modes { --h: clamp(49px, calc((var(--m-h, 380px) - 134px) / 4 - 7px), 74px); --w: clamp(218px, calc(var(--h) * 4.35), 320px); --g: 7px; --fs: calc(var(--h) * .39); --e: 2.3px; --dot: 6px; left: calc(var(--m-pl, 0px) + 16px); top: 63px; }
+html.lb2.m-touch { --mh: clamp(49px, calc((var(--m-h, 380px) - 134px) / 4 - 7px), 74px); --mw: clamp(218px, calc(var(--mh) * 4.35), 320px); }
+html.lb2.m-touch .l2-modes { --h: var(--mh); --w: var(--mw); --g: 7px; --fs: calc(var(--h) * .39); --e: 2.3px; --dot: 6px; left: calc(var(--m-pl, 0px) + 16px); top: 63px; }
 html.lb2.m-touch .l2-card .tx small { font-size: max(11.5px, calc(var(--fs) * .6)); } html.lb2.m-touch .l2-card.big .tx small { font-size: 13px; }
 html.lb2.m-touch .l2-card:not(.big) .n, html.lb2.m-touch .l2-card.big .n { background-image: radial-gradient(circle, rgba(16,23,35,.17) 1.1px, transparent 1.4px); background-color: var(--cl); }
 html.lb2.m-touch .l2-side { right: calc(var(--m-pr, 0px) + 14px); top: 66px; gap: 3px; --a: clamp(52px, calc((var(--m-h, 380px) - 140px) / 3 - 18px), 84px); --f: 14.5px; } html.lb2.m-touch #l2 .l2-stk { width: 84px; }
@@ -154,15 +175,17 @@ html.lb2.m-touch #l2 .l2-ct button { min-width: 50px; height: 24px; padding: 0 9
 html.lb2.m-touch .l2-chat:not(.big) :is(#messages, .l2-team, .l2-hint, #chat) { display: none !important; } html.lb2.m-touch #l2 .l2-chat:not(.big) .l2-last { display: block !important; margin: 0; font-size: 13px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } html.lb2.m-touch .l2-last b { margin-right: 8px; color: #7FE0D2; }
 html.lb2.m-touch .l2-chat.big { top: 62px; bottom: 9px; width: 372px; height: auto; padding: 10px 12px; background: rgba(10,20,40,.93); } html.lb2.m-touch #l2 .big .l2-ct button { height: 32px; line-height: 32px; min-width: 66px; font-size: 15px; }
 html.lb2.m-touch #l2 .big .l2-cx { display: grid !important; place-items: center; position: absolute; right: 8px; top: 8px; width: 36px; height: 36px; font-size: 22px; } html.lb2.m-touch #l2 .big #chat { height: 42px; flex: none; } html.lb2.m-touch #l2 #chat #message { font-size: 16px; line-height: 42px; } html.lb2.m-touch #l2 #chat button { height: 36px; min-width: 38px; }
-/* 手機點積分賽：左邊四條換成兩張＋返回 */
-html.lb2.m-touch .picking .l2-modes, html.lb2.m-touch .picking.l2-modes { display: none; }
-html.lb2.m-touch .l2-rank { left: calc(var(--m-pl, 0px) + 16px); top: 60px; flex-direction: column; --e: 2.3px; --dot: 6px; }
-html.lb2.m-touch #l2 .l2-back { display: flex; align-items: center; gap: 8px; margin-left: 30px; height: 44px; font-size: 21px; } html.lb2.m-touch #l2 .l2-back svg { width: 27px; height: 27px; stroke-width: 2.6; }
-html.lb2.m-touch #l2 .l2-card.big { --w: 268px; --h: 82px; --sl: 18px; --fs: 26px; --cut: .42 !important; margin: 0 0 8px 18px; } html.lb2.m-touch #l2 .l2-card.big + .big { margin-left: 0; }
-html.lb2.m-touch .l2-card.big .pw { left: 42%; top: 0; clip-path: polygon(var(--sl) 0, 100% 0, 100% 100%, 0 100%); } html.lb2.m-touch .l2-card.big .pw i { left: var(--e); top: 0; clip-path: polygon(var(--sl) 0, 100% 0, 100% 100%, 0 100%); }
-html.lb2.m-touch .l2-card.big .tx { left: 32px; height: auto; bottom: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; } html.lb2.m-touch .l2-card[data-k="2v2"] .pw i { background-size: 106% auto; background-position: 40% 14%; } html.lb2.m-touch .l2-card[data-k="6v6"] .pw i { background-size: 150% auto; background-position: 5% 33%; }
-html.lb2.m-touch .l2-mm { width: 316px; min-height: 150px; margin-top: 18px; padding: 14px 34px 14px 44px; gap: 2px; } html.lb2.m-touch .l2-mm-n { font-size: 17px; } html.lb2.m-touch .l2-mm-t { font-size: 46px; } html.lb2.m-touch #l2 .l2-btn { height: 40px; padding: 0 16px; font-size: 15px; }
-html.lb2.m-touch #toast { top: 62px; font-size: 15px; } html.lb2.m-touch .room-alert { right: calc(var(--m-pr, 0px) + 112px); }
+/* 手機點積分賽：跟電腦一樣，原地滑出兩張 */
+html.lb2.m-touch #l2 .l2-rank { --hh: calc(var(--m-h, 380px) - var(--mh) - 63px - 7px - 66px); --w: calc(var(--mw) + 34px); --g: 7px; --h1: calc(var(--hh) * .5 - 4px); --h2: var(--h1); --fs: 23px; --e: 2.3px; --dot: 6px; --pl: var(--m-pl, 0px); --x: calc(16px + var(--mh) * .66 + 3px); --y: calc(63px + var(--mh) + 7px); }
+html.lb2.m-touch #l2 .l2-rank[data-f="2v2"] { --h1: calc(var(--hh) * .66); --h2: calc(var(--hh) * .34 - 7px); } html.lb2.m-touch #l2 .l2-rank[data-f="6v6"] { --h2: calc(var(--hh) * .66); --h1: calc(var(--hh) * .34 - 7px); }
+html.lb2.m-touch #l2 .l2-card.big[aria-pressed=true] { --w: calc(var(--mw) + 76px); --fs: 26px; } html.lb2.m-touch #l2 .l2-card.big[aria-pressed=true] .tx { bottom: 42px; } html.lb2.m-touch #l2 .l2-rank:not([data-f=""]) .l2-card.big[aria-pressed=false] { --w: var(--mw); --fs: 18px; }
+html.lb2.m-touch #l2 .l2-go { left: -2px; top: calc(var(--h1) - 45px); height: 38px; min-width: 126px; padding: 0 14px; font-size: 16px; } html.lb2.m-touch #l2 .l2-rank[data-f="6v6"] .l2-go { left: -20px; top: calc(var(--h1) + var(--g) + var(--h2) - 45px); }
+html.lb2.m-touch #l2.matching .l2-card.big { display: none; } html.lb2.m-touch .l2-mm { left: -34px; top: 0; }
+/* 手機開介面：上下兩排往外靠一點，中間留大一點 */
+html.lb2.m-touch.kit-on #l2 .l2-who { top: 4px; } html.lb2.m-touch.kit-on .l2-top { top: 4px; } html.lb2.m-touch.kit-on .l2-party { bottom: 3px; } html.lb2.m-touch.kit-on .l2-chat:not(.big) { bottom: 3px; height: 50px; padding: 3px 9px; gap: 1px; } html.lb2.m-touch[data-kz=center] .l2-side { translate: 160px 0; opacity: 0; pointer-events: none; }
+html.lb2.m-touch #l2 .l2-ic[aria-current]::after { bottom: -1px; height: 3px; }
+html.lb2.m-touch .l2-mm { width: 316px; min-height: 146px; padding: 14px 34px 14px 44px; gap: 2px; } html.lb2.m-touch .l2-mm-n { font-size: 17px; } html.lb2.m-touch .l2-mm-t { font-size: 46px; } html.lb2.m-touch #l2 .l2-btn { height: 40px; padding: 0 16px; font-size: 15px; }
+html.lb2.m-touch #toast { top: 62px; font-size: 15px; } html.lb2.m-touch.kit-on #toast { top: auto; bottom: 64px; } html.lb2.m-touch .room-alert { right: calc(var(--m-pr, 0px) + 112px); }
 
 /* 英文、日文字比較長 */
 html.lb2:is([lang=en], [lang=ja]) .l2-card .tx { font-size: calc(var(--fs) * .8); } html.lb2:is([lang=en], [lang=ja]) .l2-card .tx small { font-size: max(11px, calc(var(--fs) * .46)); }

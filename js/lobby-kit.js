@@ -19,7 +19,7 @@ const K = {
   '#rank-board': ['排行', 'sun', 'rank', 'form button', '', '.rb-scopes', ''],
   '#party-invite': ['邀請隊友', 'teal', 'fr', '.pi-x', '.pi-tabs', '', 'clay'],
   '#room-dialog': ['開房間', 'teal', 'door', '#cancel', '', '', 'clay'],
-  '#jersey-designer': ['設計球衣', 'clay', 'jersey', '', '', '', ''],
+  '#jersey-designer': ['設計球衣', 'clay', 'jersey', '[data-act=cancel]', '', '', ''],
   '#l2-rooms': ['自訂房間', 'teal', 'door', '', '', '', 'clay'],
   '#l2-practice': ['練習', 'blue', 'ball', '', '', '', 'clay'],
 };
@@ -72,12 +72,36 @@ function seg(s) {
   draw(); s.after(g); s._kit = draw;
 }
 
+// ── 12-24 使用者「全部介面點了不要整個畫面切 上下還是要在」：大面板只換中間，不蓋全畫面 ──
+//   用 show() 不用 showModal()：上面的功能列、下面的隊伍和聊天照樣按得到，按別顆就換過去。
+//   左邊「玩」的（房間、練習、比賽）放在四條海報右邊；其他的放在上下兩排中間（左右兩邊先滑出去）。
+const CENTER = '#l2-rooms, #l2-practice, #cup-panel, #room-dialog', de = document.documentElement, native = HTMLDialogElement.prototype.showModal;
+const isKit = (d) => Object.keys(K).some((s) => d.matches(s));
+let stack = [], hit = null;   // hit＝剛剛按的地方（從那個方向滑出來）
+export const topPanel = () => { stack = stack.filter((d) => d.open && d.isConnected); return stack[stack.length - 1] || null; };
+export const shut = (d) => { d.querySelector(':scope > .k-h .k-x')?.click(); if (d.open) d.close(); };
+export const shutAll = () => { for (topPanel(); stack.length;) { const o = stack.pop(); if (o.open) shut(o); } };
+function put(d) {
+  if (d.open) return; dress(d);
+  if (!hit?.dlg?.open) for (topPanel(); stack.length;) { const o = stack.pop(); if (o.open && o !== d) shut(o); }   // 從面板裡面開的（例如球衣 → 設計球衣）疊在上面，關掉會回到原本那個
+  d.style.setProperty('--fx', `${hit ? Math.round((hit.x / innerWidth - .5) * 300) : 0}px`); d.style.setProperty('--fy', `${hit ? Math.round((hit.y / innerHeight - .5) * 150) : 30}px`);
+  stack.push(d); d.show(); refresh();
+}
 const refresh = () => {
-  let big = false;
-  for (const d of document.querySelectorAll('dialog[open]')) { dress(d); d._onOpen?.(); d.querySelectorAll('select[data-kit]').forEach((s) => s._kit?.()); if (d.dataset.kit) big = true; }
-  document.documentElement.classList.toggle('kit-on', big);   // 大面板開著：後面的大廳按鈕先藏起來，只留背景
+  for (const d of document.querySelectorAll('dialog[open]')) { dress(d); d._onOpen?.(); d.querySelectorAll('select[data-kit]').forEach((s) => s._kit?.()); }
+  const t = topPanel(), small = de.classList.contains('m-touch'), kind = (d) => (!d.matches(CENTER) || (small && d.matches('#cup-panel, #room-dialog')) ? 'wide' : d.id === 'cup-panel' ? 'half' : 'center'), z = t ? kind(t) : '';   // half＝比賽：賽程比較寬，右邊三張貼紙讓開
+  for (const d of stack) { d.classList.toggle('k-under', d !== t); d.dataset.zone = kind(d); }
+  de.classList.toggle('kit-on', !!t); if (z) de.dataset.kz = z; else delete de.dataset.kz;
+  if (refresh.t !== t) { refresh.t = t; dispatchEvent(new CustomEvent('vb-kit', { detail: t })); }
 };
 if (on) {
+  HTMLDialogElement.prototype.showModal = function () { if (isKit(this) && !document.querySelector('dialog:modal')) put(this); else native.call(this); };   // 開始畫面、輸入暱稱這種全畫面視窗還開著：照原本的方式疊在它上面
+  addEventListener('pointerdown', (e) => { hit = { x: e.clientX, y: e.clientY, dlg: e.target.closest?.('dialog[data-kit]') }; }, true);
+  addEventListener('keydown', (e) => {   // Esc 關掉最上面那個（原本是瀏覽器做的）
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector('dialog:modal') || e.target.closest?.('.l2-chat')) return;
+    const d = topPanel(); if (d && d.dispatchEvent(new Event('cancel', { cancelable: true })) && d.open) shut(d);
+  });
+  document.addEventListener('close', refresh, true);
   new MutationObserver((rs) => { if (rs.some((r) => r.target.tagName === 'DIALOG' || r.removedNodes.length)) refresh(); }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
   new MutationObserver((rs) => { for (const r of rs) for (const n of r.addedNodes) if (n.tagName === 'DIALOG') dress(n); refresh(); }).observe(document.body, { childList: true });
   addEventListener('vb-settings-change', () => document.querySelectorAll('dialog[open] select[data-kit]').forEach((s) => s._kit?.()));
