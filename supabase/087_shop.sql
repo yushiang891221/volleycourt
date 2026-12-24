@@ -42,7 +42,7 @@ insert into public.shop_items(id, kind, pos, code, spray, price, batch, sort) va
   ('shoe11',       'eq',    12, 'b', null,       200, 2, 3),   -- 櫻花粉球鞋
   ('sleeve6',      'eq',    8,  '6', null,       400, 2, 4),   -- 火焰袖套（雙手）
   ('spraybolt',    'spray', null, null, 'bolt',     100, 2, 5),   -- 閃電
-  ('spraycrown',   'spray', null, null, 'crown',    400, 2, 6)    -- 皇冠
+  ('spraytrophy',  'spray', null, null, 'trophy',   400, 2, 6)    -- 獎盃（crown 這個代號 js/spray.js 早就有舊圖，不能用）
 on conflict (id) do update set kind = excluded.kind, pos = excluded.pos, code = excluded.code, spray = excluded.spray, price = excluded.price, batch = excluded.batch, sort = excluded.sort;
 
 -- 某一天賣第幾批（週一換）。2026-12-21 是週一
