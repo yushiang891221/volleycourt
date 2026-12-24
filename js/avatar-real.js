@@ -1722,6 +1722,7 @@ function footStep(av, R, dt, gs) {
   if (st.mov && fwdK > 0 && v * Tc > 2 * stepMx) { const q = 1 + ((2 * stepMx) / (v * Tc) - 1) * fwdK; Tc *= q; Ts *= q; }
   duty = Ts / Tc; st.Tc = Tc; st.Ts = Ts; st.reach = reach;   // 量測用
   const was = st.mov; st.mov = st.mov ? v > 0.22 : v > 0.4;
+  if (av._hop > 0 && !st.mov) for (const f of st.f) { f.p = null; f.sw = null; f.tv = null; }   // 12-24 防守墊步：兩腳一起離地、一起張開落地（07-z-life.js）
   for (const [j, f] of st.f.entries()) if (!f.p) { f.p = H[j].clone(); f.yaw = yaw; }
   // 跑步（往前、速度大）：腳先往後上收（腳跟踢高）、再往前送，跑越快抬越高（12-08 使用者：大步快走腳貼地滑、像沒骨頭）
   const lift = (f, T, h) => { f.tgt = null; f.sw = { a: f.p.clone(), a0: f.ank ? f.ank.clone() : null, t: 0, T, h: h + runK * ds * 0.22 * runV ** 1.2 + walkK * ds * 0.04, run: Math.max(runK, 0.6 * walkK), wk: walkK, y0: Math.max(-1.1, Math.min(1.1, wrapA(f.yaw - yawB))) }; };
@@ -2118,6 +2119,7 @@ function driveReal0(av, dt) {
   if (OBST) netPush(R, g, ds);
   footStep(av, R, dt, gs);   // 腳步：踩地的腳釘住、照移動方向跨步（貼地、網子推開之後才放腳）
   mocapStep(av, R, dt);   // 一般姿勢移動時改用真人動捕（2026-12-09）
+  if (av._hop > 0) { root.position.y += av._hop * ds / gs; root.updateMatrixWorld(true); }   // 12-24 防守墊步離地幾公分，只動畫面
   actStep(av, R, dt, (na) => { root.updateMatrixWorld(true); return lowest(R, ds, na); }, (w, D, fy, bf, F0, sgn) => diveBump(R, root, w, D, av, fy, bf, F0, sgn));   // 撲救改用真人動捕（12-09）
   tossOnBall(av, R, dt, ds);
   hi5OnHand(av, R, ds);
