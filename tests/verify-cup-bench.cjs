@@ -41,7 +41,7 @@ const root = path.resolve(__dirname, '..');
   assert(/t: 'cup-in'/.test(swap) && /t: 'cup-bench'/.test(swap) && /o\.meta\.replaced = true; set\.delete\(o\)/.test(swap), '叫替補進場、換下來的人改觀眾（不算中途離開、先移出房間）');
   assert(/h\.subbed/.test(fill) && /'drop'/.test(fill) && /!o\.meta\.w/.test(fill), '只換斷線被代打、本人沒連著的座位');
   assert(/!o\.meta\?\.w/.test(list) && /in: benchWs/.test(list), '替補名單只送場上的人、帶誰在觀眾席');
-  assert(/h\.onSub = id => \{[^\n]*rk\?\.cup\) setTimeout\(\(\) => cupBenchFill\(name\)/.test(sv), '有人被電腦代打：看有沒有替補可以換上');
+  assert(/h\.onSub = \(id, why\) => \{[^\n]*rk\?\.cup\) setTimeout\(\(\) => cupBenchFill\(name\)/.test(sv), '有人被電腦代打：看有沒有替補可以換上');
   assert(/if \(watch && rk\?\.cup\?\.bench\?\.some\([^\n]*cupBenchFill\(name\); cupBenchList\(name\)/.test(sv), '替補進觀眾席：補斷線的座位、更新名單');
   assert(/rk\.cup\?\.bench\?\.some\(t => t\.some\(x => x\.player === player\)\)\) try \{ ws\.send\(JSON\.stringify\(\{ k: 'm', t: 'cup-bench'/.test(sv), '被換下的人用舊比賽頁連回來：叫他改成觀眾');
   const wline = sv.indexOf("if (me.w) { if (m.k === 'm' && m.t === 'room-match-sync')"), sline = sv.indexOf("m.t === 'cup-sub') { cupSubMsg(name, ws, m.d)");
