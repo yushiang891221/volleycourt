@@ -23,6 +23,9 @@ import { createMaint } from '../shared/maint.mjs';
 import { accessJwtOk } from '../shared/ops-auth.mjs';
 import { SUPABASE_URL } from '../../js/auth-config.js';
 import { keepAlive } from '../shared/heartbeat.mjs';
+import { createGuestGate, guestIp } from '../shared/guest-gate.mjs';   // 12-24 訪客模式：不登入的人走自己的網址、自己的房間，跟下面的 rooms、hosts、rankedRooms 完全分開
+import { createGuestRooms, GUEST_CODE } from './guest-rooms.mjs';
+import { createGuestQueue } from '../shared/guest-queue.mjs';
 import { cardFor, STYLES } from '../../engine/ai-brain.js';
 import { voiceAllowed, voiceMates, voiceGroups, createIce, cleanSignal } from '../shared/voice.mjs';   // 12-21 比賽語音：只牽線＋發轉接通行證，聲音不經過台北
 
@@ -53,15 +56,16 @@ const hosts = new Map();
 const LAG = { at: performance.now(), max: 0, l20: 0, l50: 0, l100: 0, cpu: process.cpuUsage(), t0: Date.now() };
 setInterval(() => {
   const now = performance.now(), late = now - LAG.at - 50; LAG.at = now;
-  if (late > LAG.max) LAG.max = late; if (late > 20) LAG.l20++; if (late > 50) LAG.l50++; if (late > 100) LAG.l100++;
+  if (late > LAG.max) LAG.max = late; if (late > 20) LAG.l20++; if (late > 50) LAG.l50++; if (late > 100) { LAG.l100++; LAG.busyAt = Date.now(); }   // busyAt：剛卡過就先不開訪客場
 }, 50).unref();
 setInterval(() => {
   const run = [...hosts.values()].filter(h => h.running), cpu = process.cpuUsage(LAG.cpu), ms = Date.now() - LAG.t0;
-  if (run.length) console.log('[效能]', JSON.stringify({ matches: run.length, six: run.filter(h => h.g?.VM?.six).length, max: Math.round(LAG.max), l20: LAG.l20, l50: LAG.l50, l100: LAG.l100, cpu: Math.round((cpu.user + cpu.system) / 10 / ms) }));
+  const guests = guestRooms.playing();
+  if (run.length || guests) console.log('[效能]', JSON.stringify({ matches: run.length, ...(guests ? { guests } : {}), six: run.filter(h => h.g?.VM?.six).length, max: Math.round(LAG.max), l20: LAG.l20, l50: LAG.l50, l100: LAG.l100, cpu: Math.round((cpu.user + cpu.system) / 10 / ms) }));
   Object.assign(LAG, { max: 0, l20: 0, l50: 0, l100: 0, cpu: process.cpuUsage(), t0: Date.now() });
 }, 300e3).unref();
 // AI 天梯（2026-12-02）：有比賽在打就不在背景模擬
-const ladder = createBotLadder({ busy: () => hosts.size > 0 }); ladder.start();   // 房號 → MatchHost（B5：伺服器當房主，網頁加 &srv=1 才會用到）
+const ladder = createBotLadder({ busy: () => hosts.size > 0 || guestRooms.playing() > 0 }); ladder.start();   // 房號 → MatchHost（B5：伺服器當房主，網頁加 &srv=1 才會用到）
 // 12-05 資安：玩家送來的名字、顏色、稱號先清乾淨再轉給別人（網頁也會再檢查一次）：顏色只收 #RRGGBB，文字去掉控制字元與 < >、限長度
 const CTRL = /[\u0000-\u001f\u007f<>]/g;
 function cleanPeer(d) {
@@ -972,7 +976,7 @@ const server = http.createServer((req, res) => {
   if (req.url === '/status') {
     const who = onlineNow();
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': 'no-store' });
-    res.end(JSON.stringify({ ok: true, players: who.size, rooms: rooms.size, t: Date.now() })); return;
+    res.end(JSON.stringify({ ok: true, players: who.size, rooms: rooms.size, guests: { people: guestGate.people(), rooms: guestRooms.size(), off: guestGate.closed() }, t: Date.now() })); return;
   }
   // 12-15 使用者「可以讓手機監控也可以回訊息嗎」：監控頁送 POST /ops/chat { text }（網站函式轉過來，驗法跟 /ops 一樣）
   //   → 用管理員自己的遊戲暱稱發到大廳留言，跟在遊戲裡打字一樣；開頭打「/公告 內容」就是全模式公告
@@ -1014,13 +1018,39 @@ const server = http.createServer((req, res) => {
   }
   res.writeHead(404, { 'content-type': 'text/plain' }); res.end('volleycourt rt');
 });
-const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_BYTES * 2, perMessageDeflate: { threshold: 512, serverMaxWindowBits: 13, zlibDeflateOptions: { level: 6, memLevel: 7 }, serverNoContextTakeover: false },   /* 12-05：比賽畫面是 JSON，壓縮後流量少一半以上；訊息數不變。12-20 視窗 2KB→8KB、壓縮 3→6 級（使用者「好」，台北照流量扣錢）：本機 6 對 6 比賽資料少一半，每條連線多約 24KB 記憶體。不可設 clientMaxWindowBits：iPhone Safari／Firefox 沒帶這個參數會被回 400、整個大廳連不上 */ handleProtocols: () => 'volleycourt' });
+const DEFLATE = { threshold: 512, serverMaxWindowBits: 13, zlibDeflateOptions: { level: 6, memLevel: 7 }, serverNoContextTakeover: false };   /* 12-05：比賽畫面是 JSON，壓縮後流量少一半以上；訊息數不變。12-20 視窗 2KB→8KB、壓縮 3→6 級（使用者「好」，台北照流量扣錢）：本機 6 對 6 比賽資料少一半，每條連線多約 24KB 記憶體。不可設 clientMaxWindowBits：iPhone Safari／Firefox 沒帶這個參數會被回 400、整個大廳連不上 */
+const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_BYTES * 2, perMessageDeflate: DEFLATE, handleProtocols: () => 'volleycourt' });
+// ---- 12-24 訪客模式：/guest（排隊，server/shared/guest-queue.mjs）、/guest-room/房號（比賽，要有那個座位的票）。
+//   訪客沒有登入通行證，所以不經過 verifiedPlayer；/lobby、/room 照舊一定要登入，訪客進不去。有帳號的人也進不了訪客房（/room/ 遇到訪客房號直接擋）
+const gwss = new WebSocketServer({ noServer: true, maxPayload: MAX_BYTES, perMessageDeflate: DEFLATE, handleProtocols: () => 'volleycourt' });
+const guestLog = (...a) => console.log('[訪客]', ...a.map(x => typeof x === 'string' ? x.replace(/^\[訪客\] ?/, '') : x));
+const guestGate = createGuestGate({ log: guestLog, locked: () => maint.rankedLock(),
+  load: () => ({ matches: [...hosts.values()].filter(h => h.running).length, busy: Date.now() - (LAG.busyAt || 0) < 60e3 }) });
+const guestRooms = createGuestRooms({ gate: guestGate, log: guestLog });
+const guestQueue = createGuestQueue({ openRoom: m => guestRooms.open(m.teams), locked: () => guestGate.closed(), log: guestLog });
+function guestUpgrade(req, socket, head, url, reject) {
+  const origin = req.headers.origin || '', ip = guestIp(req), room = url.pathname !== '/guest';
+  if (ALLOWED.length && !ALLOWED.includes(origin) && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return reject(403, 'Forbidden');
+  const [protocol, key] = String(req.headers['sec-websocket-protocol'] || '').split(',').map(v => v.trim());
+  if (protocol !== 'volleycourt') return reject(400, 'Bad Request');
+  const code = url.pathname.slice('/guest-room/'.length), me = url.searchParams.get('id') || '';
+  const why = guestGate.admit(ip) || (room ? null : guestGate.closed()); if (why) return reject(why === 'off' || why === 'maint' ? 503 : 429, 'Unavailable');
+  if (room && !guestRooms.seatOk(code, me, key)) return reject(403, 'Forbidden');   // 房間不在、不是這個座位、票不對
+  gwss.handleUpgrade(req, socket, head, ws => {
+    guestGate.enter(ip); ws.on('close', () => guestGate.leave(ip)); ws.on('error', () => {});
+    if (room) { guestRooms.join(ws, code, me); return; }
+    ws.meta = { ip }; let t = 0, n = 0; ws.on('message', () => { const now = Date.now(); if (now - t > 10000) { t = now; n = 0; } if (++n > 30) ws.close(1008, 'rate limit'); });   // 排隊用不到幾則
+    guestQueue.join(ws);
+  });
+}
 server.on('upgrade', async (req, socket, head) => {
   const reject = (code, text) => { socket.write(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\n\r\n`); socket.destroy(); };
   try {
     const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/guest' || url.pathname.startsWith('/guest-room/')) return guestUpgrade(req, socket, head, url, reject);
     const m = url.pathname.match(/^\/room\/([A-Za-z0-9_-]{1,64})$/), lobby = url.pathname === '/lobby';
     if (!m && !lobby) return reject(404, 'Not Found');
+    if (m && GUEST_CODE.test(m[1])) return reject(403, 'Forbidden');   // 訪客房號不能當一般房間用
     const origin = req.headers.origin || '';
     if (ALLOWED.length && !ALLOWED.includes(origin) && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return reject(403, 'Forbidden');
     const id = (url.searchParams.get('id') || '').replace(/[^\w-]/g, '').slice(0, 40);
@@ -1040,5 +1070,5 @@ server.on('upgrade', async (req, socket, head) => {
     } else wss.handleUpgrade(req, socket, head, ws => roomJoin(ws, m[1], id, player, url.searchParams.get('b') === '1'));
   } catch (e) { console.warn('upgrade failed', e.message); reject(500, 'Internal Server Error'); }
 });
-keepAlive(wss);
+keepAlive(wss); keepAlive(gwss);
 server.listen(PORT, '127.0.0.1', () => console.log('volleycourt rt listening on', PORT));
