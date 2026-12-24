@@ -3074,6 +3074,9 @@ function myAvPose() {
 //   按住背舉時鏡頭平順滑到身體右前上方、斜看身後（看得到自己、球路、攻擊點），推球後再停 0.8 秒讓你看球飛，再平順滑回眼睛
 //   只動畫面用的鏡頭（跟第三人稱一樣只在畫這一格時移過去），判定、瞄準方向都照第一人稱
 const BK_HOLD = 800;
+// 12-24 第一人稱量到：畫自己身體以後，滑出去的前三成被「鏡頭跟頭」拉回頭裡 → 停住 0.13 秒再一格跳 1 公尺，滑回來也一格跳 88 公分，不是使用者要的平順
+//   → 一開始滑就先收起自己的身體（離頭太近會看到頭裡面，滑出三成才畫，跟以前一樣），從眼睛現在的位置（跟頭那一點差距也算）開始滑
+const BK_SMOOTH = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 使用者還沒說可以上正式站，先只在測試站
 function tpBackStep(dt) {
   const a = walk.setAim, now = performance.now(), tp = tpActive();
   if (!tp && a && a.back && VBSettings.values.setLook !== false) TP.bkT = now;   // 12-07：設定「背舉視角轉移」關掉＝按住背舉時鏡頭也不移
@@ -3083,7 +3086,8 @@ function tpBackStep(dt) {
   const k = TP.bk; return tp ? 0 : k * k * (3 - 2 * k);   // 頭尾放慢（smoothstep）
 }
 function tpBegin(dt) {
-  const tp = tpActive(), bk = tpBackStep(dt), fb = !tp && bk <= 0.3 && fpbWant(), on = tp || bk > 0.001 || fb; $('walk-ui').classList.toggle('tp', tp);   /* fb：第一人稱也畫自己的身體（11-z-fp-body.js） */
+  const tp = tpActive(), bk = tpBackStep(dt), fb = !tp && bk <= (BK_SMOOTH ? 0 : 0.3) && fpbWant(), on = tp || bk > 0.001 || fb; $('walk-ui').classList.toggle('tp', tp);   /* fb：第一人稱也畫自己的身體（11-z-fp-body.js） */
+  if (FPBODY.act && !fb) (TP.bkO || (TP.bkO = new THREE.Vector3())).copy(FPBODY.app);   /* 眼睛跟頭差多少，背舉鏡頭從那裡開始滑 */
   FPBODY.act = fb;
   if (!on) { if (TP.av) { TP.av.g.visible = false; TP.ball.visible = false; } return false; }
   const kit = teamKit(VM.on ? vmTeamOf(vmMe()) : -1);
@@ -3111,7 +3115,8 @@ function tpBegin(dt) {
     C.x = clamp(C.x, Math.min(...xs) + 0.3, Math.max(...xs) - 0.3); C.z = clamp(C.z, Math.min(...zs) + 0.3, Math.max(...zs) - 0.3);
     const L = P0.clone().addScaledVector(fh, -2.0); L.y = 2.6 + air;
     const m4 = new THREE.Matrix4().lookAt(C, L, camera.up), qB = new THREE.Quaternion().setFromRotationMatrix(m4);
-    camera.position.lerpVectors(E, C, bk); camera.quaternion.copy(TP.saved.q).slerp(qB, bk); camera.updateMatrixWorld(true);
+    const from = E.clone(); if (BK_SMOOTH && !fb && fpbWant()) { hands.visible = false; if (TP.bkO) from.add(TP.bkO); }   /* 不能改 E：畫完要還原成它，判定照它 */
+    camera.position.lerpVectors(from, C, bk); camera.quaternion.copy(TP.saved.q).slerp(qB, bk); camera.updateMatrixWorld(true);
     return true;
   }
   hands.visible = false; if (walk.hold) walk.hold.visible = false;

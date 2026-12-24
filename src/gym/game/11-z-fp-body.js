@@ -119,13 +119,31 @@ function fpbHsPut(av, G) {
 // 自己的人擺好動作之後（07-net.js realSync，driveReal 之後、畫之前）：藏頭、這一格畫面的鏡頭放到自己眼睛的位置
 //   人不挪：人照第三人稱、別人看到的位置畫，接球、扣球時手去找球的計算才對得上（挪人會讓手碰不到球）
 //   鏡頭跟著頭：接球蹲低前傾時頭會往前、往下 30～60 cm，鏡頭跟著過去才看得到自己的前臂；跟接球前傾 walk.blApp 一樣只畫這一格、畫完移回來，判定、瞄準照原本的鏡頭
+// 12-24 使用者「撲球跟蹲下去接球的視角會突然拉很多 沒有平滑」。量到：一按下去下一格就用最快速度往下拉（一格 6～7 度）；撲出去那格高度直接掉 20 公分；撲球時鏡頭先衝 27 公分、停住、再往前
+//   → 角度、高度改成慢慢起步、慢慢停（彈簧，不會晃過頭）；往後縮的時候慢慢縮。只有畫面，瞄準、判定、別人看到的都不變
+//   高度最多比眼睛高 FPB_SOFT_UP（上面沒有身體，不會破圖）、不會比眼睛低 5 公分以上（會看到脖子裡面）
+const FPV_SOFT = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 使用者還沒說可以上正式站，先只在測試站
+const FPB_SOFT_UP = 0.6, FPB_SF = { ts: 0, tv: 0, y: null, yv: 0, ly: 0, f: 0, hold: 0 };
+function fpbSpring(x, v, to, w, dt) { const d = x - to, k = (v + w * d) * dt, e = Math.exp(-w * dt); return [to + (d + k) * e, (v - w * k) * e]; }   // 回傳 [位置, 速度]；每秒幾格都一樣
+function fpbSoftPos(app, cam0, E, ffx, ffz, dt) {
+  const S = FPB_SF, on = walk.dive || walk.down > 0 || walk.recv || walk.crouch, y = cam0.y + app.y, f = app.x * ffx + app.z * ffz;
+  S.hold = walk.air ? 0 : on ? 0.6 : Math.max(0, S.hold - dt);
+  if (S.hold > 0) {
+    if (S.y == null) { S.y = S.ly; S.yv = 0; }
+    const y0 = S.y; [S.y, S.yv] = fpbSpring(S.y, S.yv, y, 20, dt);
+    const c = clamp(S.y, E.y - 0.05, Math.max(y, E.y + FPB_SOFT_UP)); if (c !== S.y) { S.y = c; S.yv = (c - y0) / dt; }
+    S.f = f < S.f ? Math.min(f + 0.3, f + (S.f - f) * Math.exp(-dt * 5)) : f;
+    app.y = S.y - cam0.y; app.x += (S.f - f) * ffx; app.z += (S.f - f) * ffz;
+  } else { S.y = null; S.f = f; }
+  S.ly = cam0.y + app.y;
+}
 function fpbAfter(av) {
   const B = av.real && av.real.B; if (!B || !B.head) return;
   const now = performance.now(), dt = Math.min(0.1, Math.max(0.001, (now - (FPBODY.t || now)) / 1000)); FPBODY.t = now;
   if (walk.setQ || walk.ohQ || skill.mode) FPBODY.setT = performance.now();
   if (!FPBODY.act || !walk.setQ) av._fpbLow = false;   // js/avatar-real.js 舉球：低球手跟著球往下（fpbSetTarget 只在舉得到時打開）
   fpcSwap(av, FPBODY.act); FPC.r.value = 0; FPC.ra.value = 0;
-  if (!FPBODY.act) { FPBODY.o.set(0, 0, 0); FPBODY.tilt = 0; FPBODY.fresh = true; FPB_K.p.set(0, 0, 0); FPB_K.v.set(0, 0, 0); return; }
+  if (!FPBODY.act) { FPBODY.o.set(0, 0, 0); FPBODY.tilt = 0; FPB_SF.ts = FPB_SF.tv = FPB_SF.hold = 0; FPB_SF.y = null; FPBODY.fresh = true; FPB_K.p.set(0, 0, 0); FPB_K.v.set(0, 0, 0); return; }
   // 眼睛：頭的關節（脖子上端）往頭頂方向 7.5 cm、往臉的方向 8.5 cm
   const E = FPBODY.e, cam0 = FPBODY.c.copy(camera.position);
   if (walk.blApp) cam0.sub(walk.blApp);   // 接球、舉球前傾那一下：新的手改由身體自己前傾，不另外移鏡頭
@@ -162,6 +180,7 @@ function fpbAfter(av) {
   fpbKickStep(dt); fpbKickArms(B);   // 碰球那一下手被球推一下
   const app = FPBODY.app.copy(FPBODY.o);
   { const ah2 = (E.x - cam0.x - app.x) * ffx + (E.z - cam0.z - app.z) * ffz; if (ah2 < FPBODY.bk) { app.x -= (FPBODY.bk - ah2) * ffx; app.z -= (FPBODY.bk - ah2) * ffz; } app.y += FPBODY.ru; }   // 加在這一格（不加進 FPBODY.o，不然每格疊上去）
+  if (FPV_SOFT) fpbSoftPos(app, cam0, E, ffx, ffz, dt);
   camera.position.copy(cam0).add(app); walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
   fpbArmClear(B, camera.position);   // 手臂離眼睛太近：從肩膀往外轉開（只畫面）
   // 接、舉、扣、攔、撲、發球時，自己的兩隻手一定要在畫面裡：手跑出畫面上下緣就把這一格的畫面往那邊轉一點（只畫面；每格 05-walk.js 會照視線重設鏡頭方向）
@@ -173,12 +192,14 @@ function fpbAfter(av) {
     const p = camera.rotation.x, half = (camera.fov * Math.PI) / 360;
     const below = H.y < camera.position.y - 0.2, fw2 = below ? Math.max(0.1, fwd) : fwd;   // 手在正下方（接球往前探）：往下看；手在旁邊或後面又比眼睛高（撲救、舉球）：轉畫面也看不到
     const elev2 = Math.atan2(H.y - camera.position.y, fw2);
-    if (fw2 < 0.1) want = 0;
+    if (fw2 < 0.1 || (FPV_SOFT && below && walk.swing && walk.air && !walk.air.block)) want = 0;   /* 扣完手已經放下：不要把畫面往下拉去找手（量到拉 28 度，看不到球飛去哪） */
     else if (elev2 < p - half * 0.72) want = elev2 + half * 0.72 - p; else { const top = walk.air && walk.air.block ? FPB_BLK_TOP : 0.8; if (elev2 > p + half * top) want = elev2 - half * top - p; }
     want = clamp(want, -0.7, 0.4);
   }
   const tossOut = walk.jserve && !walk.jserve.hit && walk.jserve.t >= JS_REL;
-  FPBODY.tilt += (want - FPBODY.tilt) * (1 - Math.exp(-dt * (tossOut ? 30 : 10)));
+  if (FPV_SOFT && !(walk.air && walk.air.block)) {   // 跟撲救往前栽（walk.fdP）加起來一起變順，不然兩個各拉各的，頭會點兩下
+    const fd = walk.fdP || 0; [FPB_SF.ts, FPB_SF.tv] = fpbSpring(FPB_SF.ts, FPB_SF.tv, want + fd, tossOut ? 22 : 10, dt); FPBODY.tilt = FPB_SF.ts - fd;
+  } else { FPBODY.tilt += (want - FPBODY.tilt) * (1 - Math.exp(-dt * (tossOut ? 30 : 10))); FPB_SF.ts = FPBODY.tilt + (walk.fdP || 0); FPB_SF.tv = 0; }
   if (Math.abs(FPBODY.tilt) > 0.001) camera.rotation.x += FPBODY.tilt;
   camera.updateMatrixWorld(true);
   FPC.c.value.copy(camera.position); FPC.r.value = 0; FPC.ra.value = 0; FPC.n.value = FPC.N; FPC.nc.value = FPC.NC; FPC.no.value = FPC.NO;   // 12-17 第三輪：不再挖眼睛以下（鏡頭改到眼睛前面）；鏡頭旁的保險只切 5 cm（跟鏡頭近平面一樣）：以前切 7～10 cm 會把拉弓時貼在臉旁的袖子切開、露出裡面那一面（使用者「這個很明顯吧」：肩膀袖子碎成尖角）
