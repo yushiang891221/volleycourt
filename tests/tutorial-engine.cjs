@@ -96,7 +96,7 @@ function engine() {
     THREE: { Vector3: Vector, Mesh: Object3D, RingGeometry: Geometry, BoxGeometry:Geometry, PlaneGeometry:Geometry, Group:Object3D, BufferGeometry:Geometry, Line:Object3D, LineDashedMaterial:class{dispose(){}}, MeshStandardMaterial:class{dispose(){}}, MeshBasicMaterial: class { dispose() {} } },
     walk, state: { items: [court], building: { H: 12 }, net: 'men' }, CAT: { vb: { court: 'vb' } },
     camera: new Object3D(), scene: new Object3D(), ballsGroup: new Object3D(), balls: [],
-    VM: { on: false }, NET: { on: false }, VB: { ts: 0.7, assist: true, dt: 1 / 60 },
+    VM: { on: false }, NET: { on: false }, netRanked: () => false, VB: { ts: 0.7, assist: true, dt: 1 / 60 },   /* netRanked：13-z-away.js 一載入就會問，練習不是積分賽 */
     VBSettings: { values: { cameraAssist: true } },
     EYE: 1.62, BALL_R: 0.105, JUMP_G: 8.4, JS_REL: 0.42, JS_GO: 0.5, JS_UP: 1.5, NETS: { men: { h: 2.43 } },
     VB_REACH: { atk: 1, recv: 0.95, set: 0.9 }, SETM: {}, SET_DEF: { 1: 'high', 2: 'quick', 3: 'high' },
