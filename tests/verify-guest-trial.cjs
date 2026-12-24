@@ -241,8 +241,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await go('gym.html?site=bs-shenjing&trial=1'); await until('登入的人開體驗場網址要回大廳', `location.pathname.endsWith('/index.html') && location.hash === '#lobby'`);
     await go('gym.html?site=bs-shenjing&practice=1&debug' + PWA); await until('登入的人練習照樣進得去', `location.pathname.endsWith('/gym.html') && window.__siteId`, 90000);
     // 訪客按了積分賽才登入：回來直接打開積分賽（這個分頁剛同步過帳號，不用連資料庫）
-    const look = (await ev(`import('/js/appearance.js').then((m) => m.myLookCode())`));
-    await fresh({ ...login, 'vb.settings.look': look, 'vb.trial.done': '1', 'vb.guide.lobby': '1' }); await ev(`sessionStorage.setItem('vb.account.synced', JSON.stringify({ uid: '${uid}', at: Date.now(), profile: { id: '${uid}', nickname: '測試員', appearance: 'r1aaaaaaaaa00' } })); sessionStorage.setItem('vb.guest.back', JSON.stringify({ key: 'ranked', at: Date.now() }))`);
+    const look = 'r100000000000';   // 捏過角色的存檔格式（不是這種會先打開捏臉）
+    await fresh({ ...login, 'vb.settings.look': look, 'vb.trial.done': '1', 'vb.guide.lobby': '1' }); await ev(`sessionStorage.setItem('vb.account.synced', JSON.stringify({ uid: '${uid}', at: Date.now(), profile: { id: '${uid}', nickname: '測試員', appearance: '${look}' } })); sessionStorage.setItem('vb.guest.back', JSON.stringify({ key: 'ranked', at: Date.now() }))`);
     await go('index.html#lobby'); await until('登入的人進大廳', `window.VBIntro?.entered === true && !VBGuest.on`); assert.equal(await ev(`document.querySelectorAll('.g-lk').length`), 0, '登入的人不能看到鎖頭'); assert.equal(await ev(`VBSettings.values.nickname`), '測試員');
     await ev(`window.__cl = setInterval(() => document.querySelector('dialog:modal')?.close(), 200)`); await until('登入回來打開積分賽', `[...document.querySelectorAll('.big')].some((e) => e.offsetWidth && /2 對 2/.test(e.textContent))`, 15000).catch(async (e) => { await shot('8-登入回來'); throw e; }); await shot('8-登入回來'); await ev(`clearInterval(window.__cl)`);
     // 體驗過的裝置第一次登入（帳號資料用假的）：只算一次；本來就登入過的裝置不算
