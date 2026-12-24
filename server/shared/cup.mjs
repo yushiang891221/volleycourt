@@ -37,6 +37,7 @@ export function createCups(deps) {
   const dirty = new Map();         // 盃賽編號 → 還沒存成功的狀態（drawn／playing／done 的參數），下次讀盃賽時再存
   const came = new Map();          // 盃賽編號 → Map(隊伍 → Set(帳號))：真的有上場的人（拿獎盃用）。12-24 分好幾天打，中間伺服器會重開 → 也存進賽程表 br.came（隊伍 → 那隊名單第幾個，不放帳號：賽程表玩家看得到）
   const cups = new Map();          // 盃賽編號 → 最近讀到的盃賽（名單、規則）
+  const ended = new Set();         // 已經存成打完的：讀清單途中決賽剛好打完，手上那份舊清單還寫著比賽中，不能照它把賽程表裝回來
   let list = [], busy = false, lastAt = 0;
   const at = c => Date.parse(c.starts_at), mins = m => m * 60e3;
   const info = c => ({ id: c.id, name: c.name, starts_at: c.starts_at });
@@ -55,8 +56,9 @@ export function createCups(deps) {
   const tname = (c, t) => (ents.get(c.id) || []).find(e => e.team === t && e.sq)?.sq || `${letter(t)} 隊`;
 
   async function save(c, status) {
+    if (ended.has(c.id)) return true;
     const args = status === 'done' ? finishArgs(c) : { p_id: c.id, p_status: status, p_bracket: brk.get(c.id) };
-    try { await deps.rpc(status === 'done' ? 'cup_finish' : 'cup_set_bracket', args); dirty.delete(c.id); if (status === 'done') { brk.delete(c.id); came.delete(c.id); ents.delete(c.id); } return true; }
+    try { await deps.rpc(status === 'done' ? 'cup_finish' : 'cup_set_bracket', args); dirty.delete(c.id); if (status === 'done') { ended.add(c.id); brk.delete(c.id); came.delete(c.id); ents.delete(c.id); } return true; }
     catch (e) { dirty.set(c.id, status); console.warn('[盃賽]', c.id, '存賽程表失敗，下次再存', e && e.message); return false; }
   }
   function finishArgs(c) {
@@ -107,6 +109,7 @@ export function createCups(deps) {
   }
 
   async function step(c) {
+    if (ended.has(c.id)) return;
     const t = now(), start = at(c);
     cups.set(c.id, c);
     if (dirty.has(c.id)) { const d = dirty.get(c.id); if (!(await save(c, d)) || d === 'done') return; }   // 補記完就結束（12-24：以前會接著往下做，決賽房間已經收掉的話會重開決賽）
@@ -154,6 +157,8 @@ export function createCups(deps) {
       const { r, i, m } = x;
       if (m.st === 'play' && !deps.hasRoom(m.room)) {
         // 房間不見（伺服器重開）：剛開不久就重開；停了很久（隊員多半走了）→ 有主辦的先暫停等主辦按繼續，不要半夜開打全部算棄賽
+        //   沒貼 081 的資料庫（沒有 rest_min）主辦沒有「繼續」可以按 → 照以前整場取消、退報名費，不要停在那裡
+        if (t - (m.at || 0) > LOST_MAX && c.rest_min == null) { await deps.rpc('cup_cancel', { p_id: c.id, p_why: '比賽中斷' }); drop(c.id, '比賽中斷，這場盃賽取消了'); log(c.id, '取消：比賽中斷'); return; }
         if (t - (m.at || 0) > LOST_MAX && c.host) {
           reset(m); if (!br.hold) br.hold = { until: 0, why: '伺服器中斷過', at: t }; changed = true;
           log(c.id, '伺服器中斷過，暫停等主辦', matchLabel(br, r, i)); continue;
@@ -196,18 +201,22 @@ export function createCups(deps) {
   }
 
   async function tick(force = false) {
-    if (busy) return; const t = now();
+    if (busy) return; const t = now(); let near = false, soon = true;
+    try {   // 算「多久讀一次」出錯（某一場的資料怪怪的）不能讓全部盃賽停住：照每分鐘讀
     // 有盃賽快到關鍵時間（報到開放、提醒、截止、開賽）的前後、或有比賽在等下一場：每 15 秒；
     //   有比賽在打、或 45 分鐘內要開放報到：每分鐘；都沒有：5 分鐘（玩家辦的比賽最快 15 分鐘後開賽、報到前 30 分鐘開放，5 分鐘來得及）
     //   12-24 分好幾天打的：下一場還很久就 5 分鐘讀一次
     const nexts = [...brk].flatMap(([id, br]) => { const c = cups.get(id); return c ? allMatches(br).map(x => readyAt(c, br, x)).filter(v => v != null && v !== Infinity) : []; });
-    const near = list.some(c => [c.checkin_min, REMIND_MIN, CLOSE_MIN, 0].some(m => Math.abs(at(c) - mins(m) - t) < 90e3))
+    near = list.some(c => [c.checkin_min, REMIND_MIN, CLOSE_MIN, 0].some(m => Math.abs(at(c) - mins(m) - t) < 90e3))
       || nexts.some(v => v - t < 90e3 || SOON.some(n => Math.abs(v - mins(n) - t) < 45e3));
-    const soon = [...brk.values()].some(br => allMatches(br).some(x => x.m.st === 'play')) || nexts.some(v => v - t < mins(45)) || list.some(c => ((c.status === 'open' || c.status === 'draft') && !brk.has(c.id) || at(c) > t) && at(c) - mins(c.checkin_min) - t < mins(45));
+    soon = [...brk.values()].some(br => allMatches(br).some(x => x.m.st === 'play')) || nexts.some(v => v - t < mins(45)) || list.some(c => ((c.status === 'open' || c.status === 'draft') && !brk.has(c.id) || at(c) > t) && at(c) - mins(c.checkin_min) - t < mins(45));
+    } catch (e) { console.warn('[盃賽] 算下次讀的時間失敗', e && e.message); }
     if (!force && t - lastAt < (near ? 15e3 : soon ? 60e3 : 300e3)) return;
     busy = true; lastAt = t;
     try {
-      list = await deps.rpc('cup_server_list', {}) || [];
+      const got = await deps.rpc('cup_server_list', {});
+      if (!Array.isArray(got)) throw new Error('清單格式不對');   // 沒讀到清單 ≠ 全部取消：這次不做，下次再讀
+      list = got.filter(c => c && Number.isInteger(c.id) && !ended.has(c.id));
       // 清單上不見了（主辦取消）：還在打的房間請大家回大廳。只看 081 之後的清單——舊的清單開賽 6 小時後就不列，不能當作取消
       for (const id of [...brk.keys()]) if (!list.some(c => c.id === id) && !dirty.has(id) && cups.get(id)?.rest_min != null) { log(id, '主辦取消了'); drop(id, '主辦取消了這場盃賽'); }
       for (const id of ents.keys()) if (!list.some(c => c.id === id)) ents.delete(id);   // 取消、打完的不再記
@@ -299,7 +308,7 @@ export function createCups(deps) {
         else { const at0 = m.at; delete m.ff; delete m.go; delete m.fake; Object.assign(m, { w: x.w, st: 'done', adj: 1, at: at0 || t, end: t }); }
         advance(br);
       } else if (op === 'out') {
-        const T = x.t; if (!allMatches(br).some(y => y.m.a === T || y.m.b === T)) return { err: '沒有這一隊' };
+        const T = x.t; if (!(Number.isInteger(T) && T >= 0) || !allMatches(br).some(y => y.m.a === T || y.m.b === T)) return { err: '沒有這一隊' };
         if (!alive(br, T)) return { err: '這隊已經沒有比賽了' };
         (br.wd ||= []).push(T);
         for (const y of allMatches(br)) if (y.m.st === 'play' && (y.m.a === T || y.m.b === T)) {

@@ -144,7 +144,7 @@ assert.equal(S4.cur()[0].status, 'drawn'); assert.equal(JSON.stringify(S4.cur()[
 
 // ---- 房間不見超過 90 分鐘（12-24 以前是取消整場）：有主辦的先暫停等主辦按繼續；沒有主辦的官方比賽直接重開 ----
 {
-  const mk = (over) => setup(() => [mkCup({ status: 'playing', entries: ENT, bracket: { size: 2, out: [], rounds: [[{ a: 0, b: 1, st: 'play', room: 'GONE', at: T0 }]] }, ...over })]);
+  const mk = (over) => setup(() => [mkCup({ status: 'playing', rest_min: 1, entries: ENT, bracket: { size: 2, out: [], rounds: [[{ a: 0, b: 1, st: 'play', room: 'GONE', at: T0 }]] }, ...over })]);
   const S5 = mk({ host: 'x' }); clock = T0 + 91 * MIN; await S5.cups.tick(true);
   assert.ok(!S5.calls.some(([fn]) => fn === 'cup_cancel')); assert.equal(S5.rooms.size, 0, '暫停中不開房');
   assert.equal(S5.cur()[0].bracket.hold.until, 0); assert.equal(S5.cur()[0].bracket.rounds[0][0].st, 'wait');
@@ -395,6 +395,21 @@ const label = (S, x) => RU.matchLabel(S.cups.bracketOf(7), x.r, x.i);
 }
 { // 主辦在比賽中取消整場：還在打的房間請大家回大廳
   const S = await begin(4); let gone = false; const rpc = S.deps.rpc; S.deps.rpc = async (fn, a) => (fn === 'cup_server_list' && gone ? [] : rpc(fn, a)); gone = true; await S.cups.run(7, 'sync'); assert.equal(S.closed.length, 2); assert.equal(S.cups.bracketOf(7), undefined);
+}
+{ // 12-24 檢查：讀清單途中決賽剛好打完 → 手上的舊清單不能把賽程表裝回來、也不能誤報「主辦取消了」
+  const S = await begin(2), rpc = S.deps.rpc; let open; const gate = new Promise((r) => { open = r; });
+  S.deps.rpc = async (fn, a) => { const v = await rpc(fn, a); if (fn === 'cup_server_list') await gate; return v; };
+  const p = S.cups.tick(true); await win(S, playing(S)[0]); assert.equal(S.calls.filter(([fn]) => fn === 'cup_finish').length, 1); open(); await p; S.deps.rpc = rpc;
+  assert.equal(S.cups.bracketOf(7), undefined); const n = S.closed.length, k = S.rooms.size; clock += 61e3; await S.cups.tick(true); assert.equal(S.closed.length, n, '沒有誤報取消'); assert.equal(S.rooms.size, k, '沒有重開決賽');
+}
+{ // 清單讀壞（不是陣列、裡面有空的、時間怪怪的）：不丟錯、不當成全部取消，下次照常
+  const S = await begin(4), rpc = S.deps.rpc, br = S.cups.bracketOf(7);
+  for (const bad of [null, {}, 'x', 5]) { S.deps.rpc = async (fn, a) => (fn === 'cup_server_list' ? bad : rpc(fn, a)); clock += 61e3; await S.cups.tick(true); assert.equal(S.closed.length, 0); assert.equal(S.cups.bracketOf(7), br); }
+  S.deps.rpc = async (fn, a) => (fn === 'cup_server_list' ? [null, {}, ...(await rpc(fn, a))] : rpc(fn, a)); await S.cups.tick(true); await S.cups.tick(); assert.equal(S.closed.length, 0); assert.equal(S.cups.bracketOf(7), br);
+  for (const t of [-1, 1.5, undefined, 99]) assert.match((await S.cups.run(7, 'out', { t })).err, /沒有這一隊/); assert.equal(br.wd, undefined);
+}
+{ // 開打超過 90 分鐘才發現房間不見：有 081 → 暫停等主辦；沒貼 081（主辦沒有「繼續」可以按）→ 照以前取消、退報名費
+  for (const rest of [1, undefined]) { const S = await begin(4, { rest_min: rest, host: U(0) }); S.rooms.clear(); clock += 100 * MIN; await S.cups.tick(true); const br = S.cups.bracketOf(7), stop = S.calls.filter(([fn]) => fn === 'cup_cancel'); assert.equal(S.rooms.size, 0); if (rest) { assert.ok(br.hold); assert.equal(stop.length, 0); } else { assert.equal(br, undefined); assert.equal(stop.length, 1); assert.equal(stop[0][1].p_why, '比賽中斷'); } }
 }
 { // 還沒貼 081：清單沒有新欄位 → 跟以前一樣（單淘汰、休息 1 分鐘、等 10 分鐘、不會把不在清單上的當取消）
   const S = await begin(4, { rest_min: undefined, host: undefined }); assert.equal(S.rooms.values().next().value.m.wait, 10 * MIN); for (const x of playing(S)) await win(S, x); clock += 61e3; await S.cups.tick(true); assert.equal(playing(S).length, 1); assert.equal(RU.podiumOf(S.cups.bracketOf(7)).length, 0);
