@@ -57,21 +57,23 @@ export const EQUIP = {
   phones: { name: '耳機', items: ['不戴', '耳機（霧白）', '耳機（午夜藍）', '耳機（曜石黑）', '耳機（煙燻粉）', '耳機（鼠尾草綠）', '耳機（薰衣草紫）'] },   // 12-07 七天任務第 1 天；顏色順序跟 avatar-real.js 的 PHONE_COLORS 一樣
   band: { name: '頭帶', items: ['不戴', '運動頭帶（白）', '運動頭帶（黑）', '運動頭帶（紅）', '運動頭帶（藍）'] },
   sleeve: { name: '袖套', items: ['不戴', '單手袖套（白）', '單手袖套（黑）', '雙手袖套（白）', '雙手袖套（黑）'] },   // 單手＝慣用手
-  tape: { name: '手指膠帶', items: ['不貼', '白色膠帶', '膚色膠帶'] },
+  tape: { name: '手指膠帶', items: ['不貼', '白色膠帶'] },
   elbow: { name: '護肘', items: ['不戴', '護肘（黑）', '護肘（白）'] },
-  ankle: { name: '護踝', items: ['不戴', '護踝（黑）', '護踝（白）'] },
+  ankle: { name: '護踝', items: ['不戴', '護踝（黑）'] },
   shoe: { name: '球鞋', items: ['基本款', '經典・白黑', '白銀', '白紅・黑口', '白灰・青底', '白金', '全黑', '海軍藍・生膠底', '紅白', '螢光黃・黑', '白藍'] },   // 12-15 球鞋款式（js/shoe-look.js 畫）
 };
 const EQ_KEYS = Object.keys(EQUIP);
+// 12-24 使用者拿掉膚色膠帶（看不出來）、白護踝（跟白襪一樣）：舊代碼的 2 換成 1，不會變成沒戴；這兩個編號以後不要再用
+const EQ_TO = { tape: { 2: 1 }, ankle: { 2: 1 } }, eqNum = (k, n) => { n = EQ_TO[k]?.[n] ?? n; return n > 0 && n < EQUIP[k].items.length ? n : 0; };
 function equipSuffix(eq) {
   if (!eq) return '';
-  const d = EQ_KEYS.map((k) => { const n = eq[k] | 0; return n > 0 && n < EQUIP[k].items.length ? n : 0; });
+  const d = EQ_KEYS.map((k) => eqNum(k, eq[k] | 0));
   while (d.length > 4 && !d[d.length - 1]) d.pop();   // 第 5 碼起（耳機）沒戴就不寫，舊的 4 碼代碼不變
   return d.some(Boolean) ? '~e' + d.map((n) => n.toString(36)).join('') : '';
 }
 export function decodeEquip(s) {
   if (typeof s !== 'string' || !/^e[0-9a-z]{4,16}$/.test(s)) return null;
-  const eq = {}; EQ_KEYS.forEach((k, i) => { const n = s[1 + i] ? parseInt(s[1 + i], 36) : 0; eq[k] = n < EQUIP[k].items.length ? n : 0; });
+  const eq = {}; EQ_KEYS.forEach((k, i) => { eq[k] = eqNum(k, s[1 + i] ? parseInt(s[1 + i], 36) : 0); });
   return eq;
 }
 export const encodeEquip = (eq) => equipSuffix(eq).slice(1);

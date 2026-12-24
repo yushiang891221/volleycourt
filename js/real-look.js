@@ -43,7 +43,7 @@ export const REAL_FACES = {
     { n: '娃娃臉', head: 4, p: { chin: -0.24, ey: -0.008, eg: 0.004, cheek: 0.08 } },
     { n: '長臉', head: 5, p: { jaw: -0.1, chin: 0.18, ey: 0.003 } },
     null,
-    { n: '貓耳臉型', head: 7, p: { chin: -0.08 } },
+    { to: 0, head: 7 },   // 7 貓耳臉型：12-24 使用者選「都拿掉」（耳朵歪、臉上有怪花紋）→ 標準；head 留著＝舊代碼的「跟臉型」眼睛、眉毛不變
     { n: '尖下巴', head: 0, p: { jaw: -0.34, chin: 0.13 } },
     { n: '方臉', head: 3, p: { jaw: 0.3, cheek: 0.05 } },
     { n: '眼距寬', head: 1, p: { eg: 0.009, chin: -0.06 } },
@@ -52,11 +52,12 @@ export const REAL_FACES = {
 };
 // 眼型（男女共用）：src＝用哪顆頭的眼睛（眼白、瞳孔、眼線、睫毛一整組）＋形狀；0＝舊代碼的「跟臉型」，讀進來就換成那張臉原本的眼睛（normReal），選單不顯示 → 換臉型不會動到眼睛
 //   es 大小、ew/eh 寬/高、et 眼尾（+上揚 −下垂）
+// 12-24 使用者在管理網頁選「都拿掉」8 個樣式：to＝讀到舊代碼換成最像的那款，選單不顯示（10 神秘眼 → 圓亮眼，同一顆頭的眼睛）
 export const REAL_EYES = [
   { n: '跟臉型', src: null },
   { n: '清秀眼', src: 'm0' }, { n: '平靜眼', src: 'm1' }, { n: '少年眼', src: 'm2' },
   { n: '圓亮眼', src: 'f0' }, { n: '水汪汪', src: 'f1' }, { n: '細緻眼', src: 'f2' }, { n: '溫婉眼', src: 'f3' },
-  { n: '大眼睛', src: 'f4' }, { n: '簡約眼', src: 'f5' }, { n: '神秘眼', src: 'f6' }, { n: '貓咪眼', src: 'f7' },
+  { n: '大眼睛', src: 'f4' }, { n: '簡約眼', src: 'f5' }, { to: 4 }, { n: '貓咪眼', src: 'f7' },
   { n: '鳳眼', src: 'm0', p: { et: 0.22, eh: 0.78, ew: 1.06 } }, { n: '下垂眼', src: 'f3', p: { et: -0.2 } },
   { n: '細長眼', src: 'f5', p: { eh: 0.7, ew: 1.12 } }, { n: '大圓眼', src: 'f4', p: { es: 1.14, eh: 1.14 } },
   { n: '銳利眼', src: 'm1', p: { et: 0.18, eh: 0.75 } }, { n: '杏眼', src: 'f0', p: { et: 0.1, ew: 1.06, eh: 0.92 } },
@@ -77,25 +78,25 @@ export const REAL_BROWS = [
 // 2026-11-30（使用者：髮型要照男女分開，不要胡亂搭配）：to＝不再使用的款式（男生套到女生髮型那些），讀到舊代碼就換成 to 那款，選單也不顯示
 export const REAL_HAIRS = {
   m: [
-    { n: '碎瀏海', a: 'm0' }, { n: '寸頭', a: 'm1', tail: 'buzz' }, { n: '層次短髮', a: 'm2' },   // 1：12-15 短平頭（只有頭皮）改成有一層短髮的寸頭
+    { n: '碎瀏海', a: 'm0' }, { n: '寸頭', a: 'm1', tail: 'buzz' }, { to: 0 },   // 1：12-15 短平頭（只有頭皮）改成有一層短髮的寸頭
     { to: 15 }, { to: 16 }, { to: 22 }, { to: 22 },   // 5、6 原本轉到 9；9 改轉 22（12-15），這裡直接指過去
     { to: 16 }, { to: 16 },
-    { to: 22 }, { to: 15 }, { to: 2 }, { to: 2 },   // 9 旁分短髮（女生瀏海＋頭皮，太薄）→ 12-15 新做的旁分短髮
+    { to: 22 }, { to: 15 }, { to: 0 }, { to: 0 },   // 2、11、12 層次短髮（後面翹尖角、有接縫）12-24 使用者拿掉 → 碎瀏海；9 旁分短髮（女生瀏海＋頭皮，太薄）→ 12-15 新做的旁分短髮
     { to: 15 }, { to: 16 },
     { n: '自然瀏海', a: 'm1', tail: 'fringe' }, { n: '中分', a: 'm1', tail: 'part' }, { to: 16 },   // 17 後梳油頭：12-16 使用者「17 20 21 23 都不要」（男生髮型差不多的拿掉）→ 中分
     { n: '刺蝟頭', a: 'm1', tail: 'spiky' }, { n: '捲髮', a: 'm1', tail: 'curly' }, { to: 22 }, { to: 15 },   // 20 逗號瀏海 → 旁分短髮；21 兩側推短 → 自然瀏海
     { n: '旁分短髮', a: 'm1', tail: 'sidepart' }, { to: 15 },   // 23 狼尾 → 自然瀏海
   ],
   f: [
-    { n: '鮑伯', a: 'f0' }, { n: '蓬鬆短髮', a: 'f1' }, { n: '長髮側馬尾', a: 'f2' }, { n: '齊瀏海長直髮', a: 'f3' },
-    { n: '雙馬尾（貓耳）', a: 'f4' }, { to: 6 }, { n: '短鮑伯', a: 'f6' }, { n: '短髮（髮夾）', a: 'f7' },
+    { n: '鮑伯', a: 'f0' }, { to: 7 }, { n: '長髮側馬尾', a: 'f2' }, { n: '齊瀏海長直髮', a: 'f3' },
+    { n: '雙馬尾（貓耳）', a: 'f4' }, { to: 0 }, { to: 0 }, { n: '短髮（髮夾）', a: 'f7' },
     // 12-16 使用者「把幾乎一樣的拿掉」：10 齊瀏海鮑伯 → 鮑伯；11、16 側馬尾 → 長髮側馬尾；12、14、19 長直髮 → 齊瀏海長直髮；13 → 齊瀏海雙馬尾
     { to: 7 }, { to: 7 }, { to: 0 }, { to: 2 },
     { to: 3 }, { to: 15 }, { to: 3 },
     { n: '齊瀏海雙馬尾', f: 'f3', b: 'f4' }, { to: 2 }, { n: '旁分長直髮', f: 'f7', b: 'f3' },
-    { n: '旁分雙馬尾', f: 'f7', b: 'f4' },
+    { to: 4 },   // 12-24 使用者拿掉：1 蓬鬆短髮 → 短髮（髮夾）；6 短鮑伯 → 鮑伯；18 旁分雙馬尾 → 雙馬尾（貓耳）
     { to: 3 }, { n: '雙馬尾瀏海鮑伯', f: 'f4', b: 'f0' }, { n: '旁分側馬尾', f: 'f7', b: 'f2' },
-    { to: 0 }, { to: 1 },   // 22 原本轉到 10（12-16 拿掉）→ 直接指 0
+    { to: 0 }, { to: 7 },   // 22 原本轉到 10（12-16 拿掉）→ 直接指 0
     { n: '低馬尾', a: 'f5', tail: 'low' }, { n: '高馬尾', f: 'f2', b: 'f5', tail: 'high' },
     { n: '丸子頭', f: 'f2', b: 'f5', tail: 'bun' }, { n: '麻花辮', a: 'f5', tail: 'braid' }, { n: '運動短髮', a: 'f5', tail: 'pixie' }, { n: '低雙馬尾', a: 'f5', tail: 'twin' },
   ],
@@ -137,10 +138,10 @@ export function normReal(L) {
   if (L && typeof L === 'object') {
     for (const k of ['skin', 'hairColor', 'eyeColor', 'knee', 'sock', 'sockColor', 'browColor']) { const n = L[k] | 0; if (n >= 0 && n < REAL_OPTIONS[k].length) o[k] = n; }
     const sx = realSx(o), f = L.face | 0, h = L.hair | 0, e = L.eye | 0, b = L.brow | 0;
-    o.face = REAL_FACES[sx][f] ? f : faceList(o.sex)[0][1];
+    const F0 = REAL_FACES[sx][f] ? f : faceList(o.sex)[0][1]; o.face = REAL_FACES[sx][F0].to ?? F0;
     o.hair = REAL_HAIRS[sx][h] ? REAL_HAIRS[sx][h].to ?? h : 0;
-    o.eye = REAL_EYES[e] && e > 0 ? e : ownOf(REAL_EYES, sx, o.face);
-    o.brow = REAL_BROWS[b] && b > 0 ? b : ownOf(REAL_BROWS, sx, o.face);
+    o.eye = REAL_EYES[e] && e > 0 ? REAL_EYES[e].to ?? e : ownOf(REAL_EYES, sx, F0);
+    o.brow = REAL_BROWS[b] && b > 0 ? b : ownOf(REAL_BROWS, sx, F0);
     const n = L.num | 0; o.num = n >= 0 && n <= 99 ? n : 10;
     if (Number.isInteger(L.top) && L.top >= 0 && L.top < 4) o.top = L.top;
     o.hand = L.hand === 1 ? 1 : 0;
