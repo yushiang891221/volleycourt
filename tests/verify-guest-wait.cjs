@@ -87,6 +87,7 @@ const guest = () => new Promise((r, j) => { const w = new WS(`ws://127.0.0.1:${R
     const mine = JSON.parse(await A.ev(`sessionStorage.getItem('vb.guest')`)), other = w.got.find((m) => m.k === 'gq-found'); assert.equal(mine.room, other.room); assert.notEqual(mine.me, other.me); assert(!(await A.ev('location.href')).includes(mine.key), '票不能在網址'); w.close(); ok('配到人，兩個進同一間');
     if (FULL) {
       const B = await person(); await Promise.all([A.lobby(), B.lobby()]); await A.open(); await sl(1500); await B.open(); await sl(300); await A.shot('3-找到了');
+      for (const T of [A, B]) { await T.until('換到比賽頁', `/gr=G/.test(location.search)`); await T.ev(`location.replace(location.href + '&debug')`); }   // debug 才看得到比賽內部；座位的票在分頁裡，換頁還是同一個座位
       const IN = `/gr=G/.test(location.search) && window.__gym?.vm?.on && document.getElementById('game-loading').hidden && __gym.vm.hostId === 'srv'`; await Promise.all([A.until('甲進場', IN, 150000), B.until('乙進場', IN, 150000)]); await sl(1500); await A.shot('4-甲進場'); await B.shot('4-乙進場');
       const who = (T) => T.ev(`(() => { const V = __gym.vm; return { room: new URLSearchParams(location.search).get('gr'), me: __gym.net.me, team: V.team.findIndex((t) => t.includes(__gym.net.me)), to: V.to }; })()`), a = await who(A), b = await who(B);
       assert.equal(a.room, b.room); assert.notEqual(a.team, b.team, '兩個訪客是對手'); assert.equal(a.to, 5);

@@ -12,7 +12,7 @@ export function guestQuick({ start = startGuestQueue, leave = go } = {}) {
   if (dlg || leaving) return;
   if (!trialDone()) { leave(TRIAL_URL); return; }
   const d = dlg = document.createElement('dialog'); d.id = 'guest-wait'; d.setAttribute('aria-labelledby', 'gw-t');
-  d.innerHTML = '<p class="gw-t" id="gw-t" role="status">正在找別的訪客</p><p class="gw-me"></p><p class="gw-n"></p><div class="gw-bar"><i></i></div><div class="gw-b"><button type="button" class="back">返回</button><button type="button" class="go">跟電腦打</button></div>';
+  d.innerHTML = '<p class="gw-t" id="gw-t" role="status" tabindex="-1" autofocus>正在找別的訪客</p><p class="gw-me"></p><p class="gw-n"></p><div class="gw-bar"><i></i></div><div class="gw-b"><button type="button" class="back">返回</button><button type="button" class="go">跟電腦打</button></div>';
   const $ = (s) => d.querySelector(s), num = $('.gw-n'), bar = $('.gw-bar i');
   const left = (n) => { const v = Math.max(0, Math.min(GUEST_WAIT, Number.isFinite(n) ? n : 0)); num.textContent = v; bar.style.transform = `scaleX(${v / GUEST_WAIT})`; };
   const enter = (text, url) => { d.classList.add('in'); $('.gw-t').textContent = text; num.textContent = 'GO'; leave(url); };
@@ -20,7 +20,7 @@ export function guestQuick({ start = startGuestQueue, leave = go } = {}) {
   $('.back').onclick = () => d.close(); $('.go').onclick = () => q?.playBots();
   d.addEventListener('cancel', (e) => { if (d.classList.contains('in')) e.preventDefault(); });   // Esc＝返回；已經在進場就不能取消
   d.addEventListener('close', () => { q?.cancel(); q = null; if (dlg === d) dlg = null; d.remove(); });
-  document.body.append(d); d.showModal(); $('.go').focus({ preventScroll: true });
+  document.body.append(d); d.showModal();
   q = start({
     name: guestName(),
     onState: (s) => { if (s.name) $('.gw-me').textContent = s.name; left(s.left); },   // 號碼跟別人重複時伺服器會換一個
