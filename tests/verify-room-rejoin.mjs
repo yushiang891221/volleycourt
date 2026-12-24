@@ -14,6 +14,7 @@ function join(room, id, who, re = 1) {
     ws.on('message', m => { m = String(m); if (m === 'pong') return; m = JSON.parse(m); c.got.push(m); if (m.k === 'as') c.id = m.id; if (m.k === 'hello') { c.ms = Date.now() - c.t0; c.hello = m.members.map(x => x.id); ws.send(JSON.stringify({ k: 'enter', d: { n: '球員' } })); setTimeout(() => ok(c), 60); } }); });
 }
 const start = (c, a, b) => c.send('srv-start', { c: { id: 'c', x: 0, z: 0, rot: 0 }, sg: -1, six: false, count: 2, seats: [[a, null], [b, null]], names: {}, rules: { speed: .7, count: 2, lv: 2, to: 15 } });
+const sess = c => c.got.filter(m => m.t === 'vm' && m.d?.e === 'start').at(-1)?.d.session, frame = c => c.got.filter(m => m.t === 'match-frame').at(-1)?.d.frame, gone = r => log.includes(r + ' tick perf');
 const team = c => c.got.filter(m => m.t === 'vm' && m.d?.e === 'start').at(-1)?.d.team.flat();
 try {
   for (let i = 0; i < 100 && !log.includes('listening'); i++) await wait(100); assert.ok(log.includes('listening'), log);
@@ -53,12 +54,37 @@ try {
       const a = await join('HHH', 'polo8', 15); start(a, 'polo8', null); await wait(300); a.dead(); const c = await join('HHH', 'pnew8', 15); assert.equal(c.id, 'polo8'); c.send('room-match-sync', { fresh: 1 }); await wait(400);
       assert.ok(team(c)?.includes('polo8')); const n = c.got.filter(m => m.t === 'match-frame').length; await wait(600); assert.ok(c.got.filter(m => m.t === 'match-frame').length > n, '比賽畫面還在送');
     },
+    async '只有他一個真人，網路斷了（連線也斷）：比賽停住，用新代號回來是同一場、同座位，也拿得到這場的設定'() {
+      const a = await join('JJJ', 'pone1', 18), rs = { e: 'state', order: ['pone1'], speed: .7, count: 2, lv: 2, to: 15, bestOf: 1, revision: 5, term: 0, flow: { phase: 'playing', ready: ['pone1'], picks: ['pone1', null, null, null], court: 'c', deadline: 0, round: 1 } };
+      a.send('room-settings', rs); start(a, 'pone1', null); await wait(700); const ses = sess(a), f0 = frame(a); assert.ok(ses && f0 > 0); a.ws.terminate(); await wait(3000);
+      const c = await join('JJJ', 'pone2', 18); assert.equal(c.id, 'pone1'); assert.deepEqual(c.got.find(m => m.k === 'as').rs, rs); c.send('room-match-sync', { fresh: 1 }); await wait(500);
+      assert.equal(sess(c), ses, '同一場'); assert.ok(frame(c) > f0 && frame(c) - f0 < 90, '沒人的 3 秒比賽要停住：' + f0 + '→' + frame(c)); const f1 = frame(c); await wait(500); assert.ok(frame(c) > f1, '接著打');
+    },
+    async '斷、回、又斷：從最後一次重算 20 秒；沒回來就收乾淨'() {
+      let a = await join('KKK', 'pone3', 19); start(a, 'pone3', null); await wait(300); a.ws.terminate(); await wait(9000); a = await join('KKK', 'pone3', 19, 0); await wait(300); a.ws.terminate();
+      await wait(14000); assert.ok(log.includes('KKK match start') && !gone('KKK'), '第一次斷線算起 23 秒，第二次才 14 秒：還要留著'); await wait(7500); const c = await join('KKK', 'pone4', 19); assert.equal(c.id, 'pone4', '超過 20 秒：那場已經收掉');
+    },
+    async '自己按離開：馬上收，不留'() {
+      const a = await join('LLL', 'pone5', 20); start(a, 'pone5', null); await wait(300); a.ws.close(1000, 'bye'); await wait(300); const c = await join('LLL', 'pone6', 20); assert.equal(c.id, 'pone6');
+    },
+    async '一個斷線、另一個接著按離開：斷線的那個還在 20 秒內，比賽要留給他'() {
+      const a = await join('MMM', 'pone7', 21), b = await join('MMM', 'pbob7', 22); start(a, 'pone7', 'pbob7'); await wait(300); a.ws.terminate(); await wait(500); b.ws.close(1000, 'bye'); await wait(500); const c = await join('MMM', 'pone8', 21); assert.equal(c.id, 'pone7');
+    },
+    async '留著的時候別人進來：不會看到空比賽一直跑，時間到只收比賽、不踢他'() {
+      const a = await join('NNN', 'pone9', 23); start(a, 'pone9', null); await wait(300); a.ws.terminate(); await wait(300); const z = await join('NNN', 'pzed9', 24); assert.equal(z.id, 'pzed9'); await wait(20500);
+      assert.deepEqual(z.codes, []); assert.ok(log.includes('NNN 打球的人沒回來，收掉那場')); const c = await join('NNN', 'pone0', 23); assert.equal(c.id, 'pone0');
+    },
     async '聊天：轉給別人，伺服器不出錯'() {
       const a = await join('III', 'pcha1', 16), b = await join('III', 'pcha2', 17); start(a, 'pcha1', 'pcha2'); await wait(300); a.send('chat', { text: 'hi' }); await wait(200); assert.ok(b.got.some(m => m.t === 'chat'));
     },
   };
   const bad = []; await Promise.all(Object.entries(S).map(async ([n, f]) => { try { await f(); console.log('通過', n); } catch (e) { bad.push(n); console.log('沒過', n, e && e.message); } }));
   assert.deepEqual(bad, []); assert.ok(!/RoomChat|receive error|match error|進房失敗|TypeError|ReferenceError/.test(log), log.slice(-1500));
+  { // 網頁：用伺服器留的設定回到「比賽中」，自己是房主、座位還在；別的階段、已經有房主時不動
+    const out = [], w = {}; vm.runInNewContext(fs.readFileSync(path.join(root, 'js/room-settings.js'), 'utf8'), { window: w, setTimeout, clearTimeout, setInterval, clearInterval, Date, JSON, Math });
+    const mk = () => w.createRoomSettings({ id: 'pone1', creator: true, send: d => out.push(d), changed() {}, keepPlaying: () => true }), rs = { e: 'state', order: ['pone1'], speed: .7, count: 2, lv: 2, to: 15, bestOf: 3, map: 'beach', revision: 5, term: 1, flow: { phase: 'playing', ready: ['pone1', 'pgone'], picks: ['pone1', null, 'pgone', null], court: 'c', deadline: 0, round: 4 } };
+    let R = mk(); R.start(); assert.equal(R.resume({ ...rs, flow: { ...rs.flow, phase: 'waiting' } }), false); assert.equal(R.resume(rs), true); const s = R.snapshot; assert.ok(s.isHost); assert.deepEqual([...s.order], ['pone1']); assert.equal(s.flow.phase, 'playing'); assert.equal(s.flow.round, 4); assert.deepEqual([...s.flow.picks], ['pone1', null, 'pgone', null]); assert.equal(s.to, 15); assert.equal(s.bestOf, 3); assert.equal(s.map, 'beach'); assert.equal(out.at(-1).term, 2); assert.equal(R.resume(rs), false); assert.equal(R.end(), true, '房主照樣能結束'); R.close(); console.log('通過 網頁用伺服器留的設定回到比賽中');
+  }
   { // 網頁：伺服器還他代號時照著改，之後自己重連都用那個代號、不再要 re
     const src = fs.readFileSync(path.join(root, 'src/gym/game/07-net.js'), 'utf8').replace(/\r\n/g, '\n'), i = src.indexOf('async function cfTransport('), j = src.indexOf('\n}\n', i) + 3, urls = [], socks = [];
     class W { constructor(u) { urls.push(u); socks.push(this); this.readyState = 1; setTimeout(() => { if (socks.length === 1) this.onmessage({ data: '{"k":"as","id":"pold9"}' }); this.onmessage({ data: '{"k":"hello","members":[]}' }); }, 5); } send() {} close() {} }
