@@ -1122,6 +1122,8 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "{} 暫時離開，電腦先代打":"{0} is away. AI steps in",
 "電腦先幫你打，點一下換你":"AI is playing for you. Click to take over",
 "換你了":"Your turn",
+"電腦代打到打完，這場不加分也不給經驗":"AI finished the match for you. No points or EXP",
+"電腦代打到打完，這場不給經驗":"AI finished the match for you. No EXP",
 "{} 回來了":"{0} is back",
 "主機（{}）的遊戲畫面沒有在前景或斷線了：比賽暫停中":"The host is away. Match paused",
 "主機的遊戲畫面沒有在前景或斷線了":"The host is away",
