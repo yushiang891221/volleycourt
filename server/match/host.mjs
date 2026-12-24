@@ -62,6 +62,7 @@ export class MatchHost {
     a.vx = 0; a.vz = 0; a.tx = a.x; a.tz = a.z;
   }
   start(d) {
+    this.ownerAt = this.ownerStAt = performance.now(); this.ownerNext = null;
     this.result = null; this.fun = d && d.rules && typeof d.rules.fun === 'string' ? d.rules.fun : null;   // 娛樂模式（道具模式才收 fun-item）
     const g = this.g, st = g.state;
     if (!d || !d.c || !Array.isArray(d.seats) || d.seats.length !== 2) throw new Error('開賽資料不完整');
@@ -168,12 +169,23 @@ export class MatchHost {
     const six = !!this.g.VM.six, real = [...(this.g.VM.team?.[0] || []), ...(this.g.VM.team?.[1] || [])].filter(id => id && !this.g.VM.ai.has(id)).length;
     this.log('tick perf', JSON.stringify({ six, real, n: P.n, avg: +(P.sum / P.n).toFixed(2), max: Math.round(P.max), c10: P.c10, c30: P.c30, gapMax: Math.round(P.gapMax), g50: P.g50, g100: P.g100 }));
   }
+  // 12-25 房主斷線比賽照打（換下一位當房主），電腦的道具改由新房主那台算 → 這裡也要跟著換人，不然新房主送的都不收（電腦踩香蕉不倒、鞋子鍋子沒用）。只影響道具模式
+  //   term＝這間房換過幾次房主（js/room-settings.js）。房間設定誰都能送，所以只有原房主真的不在了才換：
+  //   1. term 比較大，而且原房主 1.5 秒沒送任何東西（在場的人每秒送十幾次位置）　2. 原房主 12 秒沒送房間設定（房主每 5 秒送一次；他回來但已經不是房主、或兩個人同時接手退掉的那個，都會停送）
+  //   不看他有沒有座位：沒下場的人也會接到房主，電腦的道具一樣是他那台在算
+  ownerSays(id, term) {
+    const now = performance.now();
+    if (id === this.owner) { this.ownerTerm = Math.max(this.ownerTerm ?? 0, term); this.ownerStAt = now; return; }
+    if (!this.owner) return;
+    if ((term > (this.ownerTerm ?? 0) && now - this.ownerAt > 1500) || now - this.ownerStAt > 12000) { this.owner = id; this.ownerTerm = term; this.ownerAt = this.ownerStAt = now; this.ownerNext = null; } else this.ownerNext = { id, term };
+  }
   // 房裡的人送來的訊息（擊球請求、位置、量延遲…）
   receive(t, d, from) {   // 怪資料：那一則不算，比賽照打（12-24；紀錄 10 秒最多一行，免得被灌爆）
     try { this.receiveMsg(t, t === 'st' ? cleanSt(d) : d, from); } catch (e) { if (!(Date.now() - this.badAt < 10000)) { this.badAt = Date.now(); this.log('receive error', String(t).slice(0, 20), from, e && e.message); } }
   }
   receiveMsg(t, d, from) {
     if (from === HOST_ID || t === 'chat') return;   // 聊天跟裁判無關（server.mjs 已經轉給大家）；以前交給比賽核心會記「RoomChat is not defined」
+    if (from === this.owner) this.ownerAt = performance.now();
     if (this.subbed?.has(from)) {   // 電腦代打中：他送來的擊球、位置都不算；他要比賽資料＝連回來了 → 換回他打
       if (t !== 'room-match-sync') return;
       if (this.result) { this.publish('vm', this.result); return; }   // 12-24 代打時比賽已經打完：他回來只補送結算（以前什麼都沒回，會停在空球場）
@@ -202,17 +214,12 @@ export class MatchHost {
       if (this.g.VM.on && this.g.VM.startData) { this.publish('vm', this.g.VM.startData); this.g.NET.forceSt = true; if (this.g.VM.wire) this.g.VM.wire.dirty = true; this.serveAgain(from); }
       return;
     }
-    // 12-25 房主斷線比賽照打（換下一位當房主），電腦的道具改由新房主那台算 → 這裡也要跟著換人，不然新房主送的都不收（電腦踩香蕉不倒、鞋子鍋子沒用）
-    //   term＝這間房換過幾次房主（js/room-settings.js）：比較大的才是現在的，斷線又回來的舊房主搶不回去
-    if (t === 'room-settings') {
-      if (this.fun === 'items' && d?.e === 'state' && Array.isArray(d.order) && d.order[0] === from && Number.isInteger(d.term) && d.term >= 0 && d.term < 1e6) {
-        if (from === this.owner) this.ownerTerm = Math.max(this.ownerTerm ?? 0, d.term); else if (this.owner && d.term > (this.ownerTerm ?? 0)) { this.owner = from; this.ownerTerm = d.term; }
-      }
-    }
+    if (t === 'room-settings' && this.fun === 'items' && d?.e === 'state' && Array.isArray(d.order) && d.order[0] === from && Number.isInteger(d.term) && d.term >= 0 && d.term < 1e6) this.ownerSays(from, d.term);
     if (this.paused && !['st', 'ping', 'pong'].includes(t)) return;
     // 道具模式（2026-12-07 使用者：電腦踩到香蕉要真的滑倒）：房主那台判斷電腦踩到香蕉會送 fun-item slip →
     //   伺服器讓那個電腦躺 2.8 秒（engine/ai.js a.down：不能動、不能碰球）。只收開賽的房主送的、道具模式才收、同一個電腦 4 秒內只算一次
     if (t === 'fun-item') {
+      if (from !== this.owner && this.ownerNext?.id === from) this.ownerSays(from, this.ownerNext.term);   // 剛接手時原房主才斷不久，還沒換：他用到道具時再看一次
       this.itNote(d, from);
       // 電腦被道具打到、電腦用磁鐵（2026-12-08 使用者：伺服器裁判時效果要跟單機一樣）：房主那台判斷／決定後送 by＝電腦的訊息，伺服器照著做
       const VM = this.g.VM, aiBy = this.fun === 'items' && d && typeof d.by === 'string' && VM.ai.has(d.by) && (!this.owner || from === this.owner) ? VM.ai.get(d.by) : null;
