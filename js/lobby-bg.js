@@ -5,9 +5,9 @@
 (() => {
   'use strict';
   if (window.VBLobbyNew === false) return;   // 舊大廳（正式站現在、?ui=old）照原本的開始畫面，不載影片
-  const VER = 2, DIR = 'assets/video/lobby/', KEY = 'po.lobby.bg';
-  // 12-24 使用者「錄好了先給我看」：影片他看過同意前先輪原本大廳的三張底圖。同意後把影片放進 DIR、VIDEO 改成 true
-  const VIDEO = false;
+  const VER = 3, DIR = 'assets/video/lobby/', KEY = 'po.lobby.bg';
+  // 12-24 使用者看過五部影片後說「可以，放進大廳」。要退回原本大廳的三張底圖就改成 false
+  const VIDEO = true;
   const CLIPS = !VIDEO ? [['arena', 'arena'], ['beach', 'beach'], ['snow', 'snow']] : [['hall3', 'arena'], ['hall1', 'arena'], ['beach1', 'beach'], ['snow3', 'snow'], ['beachtop', 'beach']];
   const de = document.documentElement, phone = de.classList.contains('m-touch') || matchMedia('(pointer: coarse)').matches;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches || !!navigator.connection?.saveData;
