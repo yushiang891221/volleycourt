@@ -9,6 +9,8 @@ export async function verifiedPlayer(token) {
   if (!token || token.length > 16384 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) return null;
   const now = Date.now(), hit = seen.get(token);
   if (hit && hit.until > now) return hit.id;
+  // 12-24 亂編的、過期超過 1 分鐘的通行證，這裡就看得出來，不用去問 Supabase（12-24 一天被問了 3500 多次，全是假的；有人故意灌也不會拖到資料庫）
+  if (!(expOf(token) > now - 60000)) return null;
   const response = await fetch(SUPABASE_URL + '/auth/v1/user', {
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + token },
     redirect: 'manual', signal: AbortSignal.timeout(5000)
