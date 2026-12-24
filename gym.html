@@ -11421,6 +11421,7 @@ function srvJudgeStalled(why) {
   if (now - (NET.stallSay || 0) > 4000) { NET.stallSay = now; netStatus('連線中斷：等伺服器回應中（積分賽不會改由你的電腦裁判）', 'warn'); vmSay('連線不穩：等伺服器回應中', 'warn', 3000); console.warn('[伺服器裁判]', why); }
 }
 function srvJudgeFailed(why) {
+  if (GUEST_SEAT) { guestJudgeFailed(why); return; }   // 12-24 訪客房：等一下，真的回不來就改跟電腦打（13-z-guest-room.js）
   if (netRanked()) {   // 積分賽：伺服器真的出錯（開賽失敗、比賽途中出錯）就這場不算，回大廳；不在本機重開
     if (/超過 3 秒/.test(why)) { srvJudgeStalled(why); return; }
     NET.srvFailed = true;
@@ -11543,12 +11544,13 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 const netQuiet = () => typeof document !== 'undefined' && (document.hidden || Date.now() - NET_VIS.shown < 15000);
 // Cloudflare 房間伺服器（rt-worker/）：WebSocket 直接連，伺服器只轉發；斷線自動重連（最多 8 次、約 20 秒），重連後重新報到、補上這段時間進出的人
 async function cfTransport(room, cid, base) {
-  const url = base + '/room/' + encodeURIComponent(room) + '?id=' + encodeURIComponent(cid) + '&b=1', members = new Map(), mainNet = cid === NET.me;
+  const guest = GUEST_SEAT;   // 12-24 訪客房：走自己的網址、用座位的票，沒有登入通行證
+  const url = base + (guest ? '/guest-room/' : '/room/') + encodeURIComponent(room) + '?id=' + encodeURIComponent(cid) + '&b=1', members = new Map(), mainNet = cid === NET.me;
   let ws = null, onMsg = null, onPres = null, mine = null, closed = false, tries = 0, ping = 0, lastMessage = Date.now();
   // 12-15 錯誤紀錄「比賽連線斷了 1008（rate limit）」：伺服器一秒收到超過 160 則就斷線（超過 80 則的本來就丟掉不轉）→ 一秒超過 70 則的先不送，不會被斷線；記一次是哪幾種送太快
   const burst = { t: 0, n: 0, drop: {}, noted: false };
   const open = async () => {
-    const token = typeof DEV_LOCAL !== 'undefined' && DEV_LOCAL ? 'dev.local.token' : await gameAccount.accessToken();   /* 本機開發（localhost＋&dev）用測試通行證，只有開了 ALLOW_DEV_TOKEN 的本機伺服器收 */
+    const token = guest ? guest.key : typeof DEV_LOCAL !== 'undefined' && DEV_LOCAL ? 'dev.local.token' : await gameAccount.accessToken();   /* 本機開發（localhost＋&dev）用測試通行證，只有開了 ALLOW_DEV_TOKEN 的本機伺服器收 */
     return new Promise((ok, bad) => {
     const w = new WebSocket(url, ['volleycourt', token]); let done = false;
     const to = setTimeout(() => { if (!done) { done = true; try { w.close(); } catch (e) { /* ignore */ } bad(new Error('timeout')); } }, 6000);
@@ -11567,6 +11569,7 @@ async function cfTransport(room, cid, base) {
     };
     w.onclose = (e) => {
       if (mainNet && CUP_WATCH && (e.code === 4003 || e.code === 4004 || e.code === 4029)) { closed = true; clearInterval(ping); cwGone(e.code); }   // 12-18 盃賽觀眾：比賽結束、觀眾席滿了 → 不重連，告訴他、回大廳
+      if (guest && (e.code === 4003 || e.code === 4004)) { closed = true; clearInterval(ping); }   // 12-24 訪客房收掉了：不用重連（還在打的話 guestJudgeFailed 會改跟電腦打）
       if (e.code === 4001 && w === ws) {
         closed = true; clearInterval(ping);
         if (mainNet) { NET.srvFailed = true; if (VM.on) vmStop(true); netStatus('已在其他分頁連線，這個分頁已停止重連；請使用最新開啟的遊戲分頁', 'warn'); }
@@ -27016,6 +27019,47 @@ Object.assign(globalThis.VBClassStage, {
     const [lx, lz] = toLocalOf(CLS.c, p.x, p.z), d = lx * CLS.sg, L = lz * CLS.sg; return Math.abs(d) < 11 && Math.abs(L) < 6.2 ? [d, L] : null;
   },
 });
+// ---------------------------------------------------------------- 訪客房（12-24 使用者：不登入也能玩，但只有訪客之間自己配對）
+// 配對成功的網址是 gym.html?site=…&trial=1&gr=房號。伺服器（server/rt/guest-rooms.mjs）自己開賽、當裁判，這邊只負責進場、打球：
+//   沒有房主、房間設定、聊天、語音（ROOM 一直是 null）。任何一步不行（連不上、對方沒來、伺服器出錯、斷線太久）都改在自己這台跟電腦打，不跳錯誤
+// 座位和票在 sessionStorage（js/guest-queue.js 存的，不放網址）；讀不到、對不上就當作自己跟電腦打
+const GUEST_SEAT = TRIAL ? (() => { try { const code = new URLSearchParams(location.search).get('gr'), s = JSON.parse(sessionStorage.getItem('vb.guest') || 'null'); return code && s && s.room === code && /^g[0-9a-f]{12}$/.test(s.me) && /^[\w-]{20,60}$/.test(s.key) && Array.isArray(s.plan?.picks) && s.plan.picks.includes(s.me) ? s : null; } catch { return null; } })() : null;
+const GUEST_ROOM = { done: null, lost: 0, off: false };
+const guestCourt = () => state.items.find((i) => i.id === roomMainCourt());
+async function guestRoomJoin() {   // 回 true＝伺服器開賽了
+  const G = GUEST_SEAT, c = guestCourt(); if (!c) return false;
+  entryProgress(90, '等另一位訪客進場');
+  try {
+    const rt = await rtConfig(), base = rt.servers?.[0]?.url || rt.cf; if (!base) return false;   // 跟排隊同一台：一律清單第一台（js/guest-queue.js）
+    NET.me = G.me; NET.name = String(G.plan.names?.[G.me] || '訪客');
+    const tx = NET.tx = await cfTransport(G.room, G.me, base); NET.room = G.room; NET.on = true; NET.peers.clear();
+    tx.subscribe((t, d, f) => { if (t === 'guest-solo') { if (f === SRV_ID) GUEST_ROOM.done?.(false); } else if (t !== 'chat' && t !== 'room-settings') { if (t === 'vm' && d.e === 'start') d.c = c.id; netOnMessage(t, d, f); } });   // 伺服器不知道這一頁給球場的編號
+    tx.onPresence((a, id, d) => { if (id === NET.me) return; if (a === 'leave') netDropPeer(id); else netPeer(id, d); });
+    for (const m of await tx.members()) if (m.id !== NET.me) netPeer(m.id, m);
+    rankedPlacedOnCourt = false; rankedPlaceOnCourt(c, { picks: G.plan.picks, count: G.plan.count });
+    await tx.enter({ dv: matchMedia('(pointer: coarse)').matches ? (Math.min(screen.width, screen.height) < 700 ? 'phone' : 'tablet') : 'pc' });
+    tx.publish('room-match-sync', { fresh: 1 });   // 重新整理回來、或別人先開打了：直接要開賽資料
+    const ok = await new Promise((res) => {   // 伺服器最多等 40 秒就會開打，或叫我自己打
+      const t0 = Date.now(), iv = setInterval(() => { if (VM.on && VM.hostId === SRV_ID) end(true); else if (GUEST_ROOM.off || Date.now() - t0 > 50000) end(false); }, 100), end = (v) => { clearInterval(iv); GUEST_ROOM.done = null; res(v); };
+      GUEST_ROOM.done = end;
+    });
+    if (ok) return true;
+  } catch (e) { console.info('[訪客房] 進不去，改跟電腦打', e && e.message); }
+  guestRoomLeave(); return false;
+}
+function guestRoomLeave() { GUEST_ROOM.off = true; if (VM.on) vmStop(true); if (NET.on) netLeave(true); else { try { NET.tx?.close(); } catch (e) { /* 還沒連上 */ } NET.tx = null; } }
+function guestRoomBegin() { window.__mrFriends = []; VBSettings.session?.({ nameTags: false }); }   // 名牌照體驗場預設關（結算不讀好友）
+// 伺服器 3 秒沒消息：先等它回來（連線會自己重連），10 秒還沒有就收掉，重新開一場跟電腦打
+function guestJudgeFailed(why) {
+  if (GUEST_ROOM.off || VM.srvDone) return;
+  const now = performance.now(), w = VM.wire;
+  if (/超過 3 秒/.test(why) && w && now - (w.rxAt || w.startAt || now) < 10000) {
+    if (now - GUEST_ROOM.lost > 1500) { GUEST_ROOM.lost = now; NET.tx?.publish('room-match-sync', { stalled: true, session: w.session, frame: w.order.frame }); vmSay('連線不穩，等一下', 'warn', 1500); }
+    return;
+  }
+  console.info('[訪客房]', why); if (GUEST_ROOM.done) { GUEST_ROOM.done(false); return; }   // 還在進場
+  guestRoomLeave(); toast('連線斷了，改成跟電腦打', 3000); trialStart();
+}
 // ---------------------------------------------------------------- 局間休息（12-21）
 // 使用者「局與局之間停 30 秒，畫面中間倒數。這段時間可以打字，也可以重選自己隊上的位置。兩隊都按「準備好了」就提早開始」
 //   多局的比賽（三戰兩勝、五戰三勝）一局打完：主機（伺服器或開房的人）先不換局，停 BRK_SEC 秒；
@@ -28043,9 +28087,10 @@ if (SITE_ID && location.search) {
       await new Promise(requestAnimationFrame); drawFrame(true);
       window.entryRankedReady?.();
     } else {
+      const guestIn = GUEST_SEAT ? await guestRoomJoin() : false;   // 12-24 訪客之間配對：等另一位訪客進場、伺服器開賽；進不去就跟電腦打
       entryProgress(100, '準備完成'); await new Promise(requestAnimationFrame);
       await window.entryRankedReady?.();
-      if (TRIAL) trialStart();
+      if (guestIn) guestRoomBegin(); else if (TRIAL) trialStart();
     }
   }).catch((e) => { console.error(e); entryFail(e?.message, e?.diag); });
 }

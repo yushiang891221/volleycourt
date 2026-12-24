@@ -112,9 +112,10 @@ if (SITE_ID && location.search) {
       await new Promise(requestAnimationFrame); drawFrame(true);
       window.entryRankedReady?.();
     } else {
+      const guestIn = GUEST_SEAT ? await guestRoomJoin() : false;   // 12-24 訪客之間配對：等另一位訪客進場、伺服器開賽；進不去就跟電腦打
       entryProgress(100, '準備完成'); await new Promise(requestAnimationFrame);
       await window.entryRankedReady?.();
-      if (TRIAL) trialStart();
+      if (guestIn) guestRoomBegin(); else if (TRIAL) trialStart();
     }
   }).catch((e) => { console.error(e); entryFail(e?.message, e?.diag); });
 }
