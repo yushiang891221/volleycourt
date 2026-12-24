@@ -8,7 +8,8 @@
 //     - 往前、往上看時有紅色＝手臂被切開、或補色害別處露出裡面那一面（實心造成的新穿模）
 //     - 往前、往上看時自己佔太多畫面＝手臂、袖套整片擋住
 //     - 第一人稱時球衣要有補底；切回第三人稱要整個換回原本的材質
-//   用法：node tests/verify-fp-clip.cjs        （要有 Chrome 或 Edge，CHROME_PATH 可以指定）
+//   用法：node tests/verify-fp-clip.cjs        （要有 Chrome 或 Edge，CHROME_PATH 可以指定）三種穿搭都跑
+//   12-24 起 GitHub 跑（使用者「畫面在排隊的 等太久了」）：拆成 verify-fp-clip-1～3 各一種穿搭，分到不同台同時跑；本機不用排隊跑。FPCLIP_LOOK=0～2 只跑那一種
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
 
@@ -38,6 +39,7 @@ const server = http.createServer((q, r) => {
 });
 
 
+const ONE = process.env.FPCLIP_LOOK, L0 = ONE ? +ONE : 0, L1 = ONE ? L0 + 1 : +process.env.FPCLIP_LOOKS || 3;   // 跑第幾種到第幾種穿搭
 // 門檻（佔 320×180 原始畫面的 %；實際量到的數字見檢查輸出）
 const LIM = { outline: 1.5, inside: 1.0, cover: 30, insideDown: 2, seeSelf: 3, blkCover: 52, blkInside: 2.5 };   // 12-18 攔網鏡頭退 10 cm（使用者「攔網的視角可以再離網子遠一點 然後看到兩隻手嗎」）：兩隻手整隻進畫面本來就佔 45～49 %；畫面下緣兩角看得到袖套上緣一點點（已塗袖套的顏色）最多 2 %   // 12-18 往下看看得到自己的身體（使用者「還是想看到身體」）：往下看時裡面那一面上限 insideDown（本機最多 0.95）、站著往下看自己至少 seeSelf（本機最少 5.29）   // inside：切口已塗自己的顏色，只防大片；GitHub（Linux）比本機多約 1.4 倍（12-17 攔網 0.52 vs 0.38）
 
@@ -49,15 +51,18 @@ const PAGE = String.raw`(async () => {
   if (!window.__fpb || !window.__fpb.C || !window.__fpb.C.dbg) return { err: '遊戲沒有第一人稱分色開關（__fpb.C.dbg）：這個版本不能量' };
   for (let i = 0; i < 20; i++) { const b = [...document.querySelectorAll('button')].find((x) => ['free', 'freeMenu'].includes(x.dataset.action) || x.textContent.includes('開始自由練習')); if (b) { b.click(); document.querySelector('[data-action=beginFree]')?.click(); break; } await sl(250); }   // 先關練習選單，跟真的玩一樣
   await sl(2000);
-  const g = window.__gym, walk = g.walk, T = g.THREE, F = { q: [], t: performance.now() }, C = window.__fpb.C;
+  const g = window.__gym, walk = g.walk, T = g.THREE, F = { q: [], t: Math.max(600000, performance.now()) /* 從固定的時間開始：晃動、呼吸的相位每次一樣 */ }, C = window.__fpb.C;
   performance.now = () => F.t; window.requestAnimationFrame = (cb) => { F.q.push(cb); return F.q.length; };
   // 12-24 認遊戲主迴圈（14-loop.js 的 tick）排進假時鐘才開始量；以前固定等 0.1 秒，電腦慢一點就全是空跑（原因見 verify-move-poses.cjs）
   { const main = () => F.q.some((cb) => String(cb).includes('drawFrame(')), t1 = Date.now(); while (!main() && Date.now() - t1 < 60000) await sl(5); if (!main()) return { err: '檢查本身的問題：換成假時鐘後 60 秒，遊戲主迴圈都沒有排進來' }; }
   // 量：自己的角色另外畫一張 320×180（只畫自己、分色：外面綠、切口／裡面紅、描邊藍），算各佔畫面幾 %
   const RT = new T.WebGLRenderTarget(320, 180), PX = new Uint8Array(320 * 180 * 4), r = g.renderer, o = r.render, M = { want: false, last: null };
+  const FULL = __FULL__;   // 12-24 沒有要量的那些格不畫（只把位置算好）、全畫面效果也不畫：這支只看分色圖，GitHub 沒有顯示卡，全畫要慢好幾倍。FPCLIP_FULL=1 照舊每格都畫
   r.render = function (sc, cam) {
+    const main = sc === g.scene && cam === g.camera;
+    if (!FULL && !(main && M.want)) { if (main) { sc.updateMatrixWorld(); if (!cam.parent) cam.updateMatrixWorld(); } return; }
     o.apply(this, arguments);
-    if (!M.want || sc !== g.scene || cam !== g.camera) return; M.want = false;   // 只量主畫面那一次（小地圖等也會畫同一個場景）
+    if (!M.want || !main) return; M.want = false;   // 只量主畫面那一次（小地圖等也會畫同一個場景）
     const av = g.TP.av, ms = []; av.g.traverse((m) => { if (m.isMesh) { ms.push([m, m.layers.mask]); m.layers.enable(7); } });
     const cm = cam.layers.mask, prt = r.getRenderTarget(), pc = new T.Color(), pa = r.getClearAlpha(); r.getClearColor(pc);
     const bg = sc.background, fog = sc.fog; sc.background = null; sc.fog = null; cam.layers.set(7); C.dbg.value = 1;
@@ -70,13 +75,14 @@ const PAGE = String.raw`(async () => {
   const step = (n, each) => { for (let i = 0; i < n; i++) { F.t += 1000 / 30; const q = F.q; F.q = []; for (const cb of q) cb(F.t); if (each) each(i); } };
   const meas = () => { M.want = true; M.last = null; step(1); return M.last; };
   const key = (code, down = true) => window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code === 'Space' ? ' ' : '', bubbles: true, cancelable: true }));
+  { let s = 12345; Math.random = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }   // 亂數固定，每次量到的才一樣
   walk.noLock = true; g.TP.manual = false; step(30);
   const AR = await import('/js/avatar-real.js');
   const relook = async (patch) => { const av = g.TP.av, old = av.real; av.g.remove(old.root); old.dead = true; const R2 = AR.attachReal(av, { ...av.look, ...patch }, av.kit, old.ds); await R2.ready; step(10); };
   const x0 = walk.x, z0 = walk.z, yaw0 = walk.yaw, out = {};
   const reset = (x, pitch) => { walk.x = x; walk.z = 0; walk.yaw = -Math.PI / 2; walk.pitch = pitch; walk.vel = [0, 0]; walk.target = null; walk.blkAim = 0; step(15, () => { walk.pitch = pitch; }); };
   const LOOKS = { 女生白袖套: { sex: 1, top: 1, eq: { sleeve: 3 } }, 男生長袖: { sex: 0, top: 2, eq: {} }, 男生黑袖套護肘: { sex: 0, top: 0, eq: { sleeve: 2, elbow: 2, tape: 1 } } };
-  for (const [ln, look] of Object.entries(LOOKS).slice(0, __NLOOK__)) {
+  for (const [ln, look] of Object.entries(LOOKS).slice(__LOOK0__, __LOOK1__)) {
     await relook(look); const rec = (k, v) => { if (v) (out[ln + '｜' + k] = out[ln + '｜' + k] || []).push(v); };
     for (const p of [-1.5, -1.1, -0.7, -0.4, 0, 0.8]) { reset(-3, p); rec('站著看 ' + p, meas()); }
     for (const p of [-0.8, 0]) { reset(-5, p); key('KeyV'); for (let i = 0; i < 6; i++) { step(2, () => { walk.pitch = p; }); rec('接球 ' + p, meas()); } key('KeyV', false); step(10); }
@@ -150,7 +156,7 @@ const PAGE = String.raw`(async () => {
     //   → 版面固定 1280×720、像素比 0.5（實際畫 640×360 個點，CPU 不會變重）
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 0.5, mobile: false });
     await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/gym.html?site=bs-shenjing&practice=1&dev&debug&fpb=1` });
-    const r = await send('Runtime.evaluate', { expression: PAGE.replace('__NLOOK__', String(+process.env.FPCLIP_LOOKS || 3)), awaitPromise: true, returnByValue: true, timeout: 900000 });
+    const r = await send('Runtime.evaluate', { expression: PAGE.replace('__LOOK0__', String(L0)).replace('__LOOK1__', String(L1)).replace('__FULL__', process.env.FPCLIP_FULL ? 'true' : 'false'), awaitPromise: true, returnByValue: true, timeout: 900000 });
     if (r.result?.exceptionDetails) throw new Error('網頁裡的量測程式出錯：' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text));
     res = r.result?.result?.value;
   } finally {
@@ -181,7 +187,7 @@ const PAGE = String.raw`(async () => {
   if (process.env.FPCLIP_DUMP) for (const [k, rows] of Object.entries(res)) if (k.includes(process.env.FPCLIP_DUMP)) console.log(k, JSON.stringify(rows));   // 除錯：印出某幾種情況每一格的原始數字
   for (const [k, w] of Object.entries(worst)) console.log(`${k}（${w.n} 格）：描邊最多 ${f(w.b)} %、往前看時裡面最多 ${f(w.r)} %、自己最多 ${f(w.g)} %` + (w.gd < 99 ? `、往下看時裡面最多 ${f(w.rd)} %、看得到自己最少 ${f(w.gd)} %` : ''));
   const tp = res.__tp; if (!tp || tp.fpcMat || tp.lid || tp.fpcOn) fails.push(`切回第三人稱沒有換回原本的樣子：${JSON.stringify(tp)}`);
-  if (Object.keys(worst).length < (+process.env.FPCLIP_LOOKS || 3) * 15) fails.push(`量到的情況太少（${Object.keys(worst).length}），有動作沒做出來`);
+  if (Object.keys(worst).length < (L1 - L0) * 15) fails.push(`量到的情況太少（${Object.keys(worst).length}），有動作沒做出來`);
   if (errs.length) fails.push(`網頁有程式錯誤 ${errs.length} 個：${[...new Set(errs)].slice(0, 3).join('｜')}`);
   if (fails.length) { console.error('FAIL 第一人稱看得到身體裡面：\n  - ' + [...new Set(fails)].slice(0, 40).join('\n  - ')); process.exit(1); }
   console.log('PASS 第一人稱：所有動作、視角、穿搭都看不到身體裡面，手臂不會整片擋住畫面；第三人稱照舊');
