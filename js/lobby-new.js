@@ -90,7 +90,7 @@ const S = {
   cup: strip('cup', '比賽', '#FFB81C', INK, .44), free: strip('free', '練習', '#2D55D0', CR, .42),
 };
 Object.values(S).forEach((b, i) => { b.style.setProperty('--i', 3 - i); modes.append(b); });
-const open = (panel, ...a) => import('./lobby-panels.js?v=1224d').then(m => m[panel](...a)).catch(() => toast('暫時無法開啟，請稍後再試'));
+const open = (panel, ...a) => import('./lobby-panels.js?v=1224e').then(m => m[panel](...a)).catch(() => toast('暫時無法開啟，請稍後再試'));
 const slide = k => () => { shutAll(); pick = pick === k ? '' : k; focus = null; drawRank(true); };   // 點了那條留在最上面，其他收走、項目從左邊滑出來；再點一次＝返回
 S.rank.onclick = slide('rank'); S.free.onclick = slide('free');
 S.room.onclick = flip(S.room, '#l2-rooms, #room-dialog', () => open('openRooms'));
