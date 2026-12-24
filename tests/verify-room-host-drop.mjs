@@ -15,7 +15,7 @@ const until = async (f, what, ms = 8000) => { for (const t = Date.now(); Date.no
 const req = createRequire(path.join(root, 'server/package.json')); let WS, acorn;
 try { WS = req('ws'); acorn = req('acorn'); } catch { console.log('（沒有 server 的套件，略過）'); process.exit(process.env.CI ? 1 : 0); }
 const net = read('src/gym/game/07-net.js'), body = acorn.parse(net, { ecmaVersion: 'latest', sourceType: 'module', allowAwaitOutsideFunction: true }).body;
-const want = ['roomRulesChanged', 'netRanked', 'srvRoom', 'srvAskFirst', 'srvJudgeStalled', 'srvGoneCheck', 'srvJudgeFailed', 'cfTransport', 'NET_VIS', 'netQuiet'];
+const want = ['roomRulesChanged', 'netRanked', 'srvRoom', 'srvWaitSay', 'srvAskFirst', 'srvJudgeStalled', 'srvGoneCheck', 'srvJudgeFailed', 'cfTransport', 'NET_VIS', 'netQuiet'];
 const code = body.filter(n => want.includes(n.id?.name) || n.type === 'VariableDeclaration' && n.declarations.some(d => want.includes(d.id.name))).map(n => net.slice(n.start, n.end)).join('\n');
 const keep = net.match(/keepPlaying: (\(\) => .*?),   \/\*/)[1], settings = read('js/room-settings.js');
 
@@ -27,7 +27,7 @@ const all = [], bye = c => { for (const p of all) p.quit(); srv.kill(); setTimeo
 
 // 一個人的網頁。line：'ok' 正常、'lag' 塞住（收送都先扣著，好了再一起到）、'cut' 斷掉（伺服器看到他離開，新的也連不上）
 function page(room, id, { creator = false, load = 0 } = {}) {
-  const P = { id, line: 'ok', socks: new Set(), held: [], local: 0, frames: 0, sent: [], says: [], sc: null, ses: null, first: null, down: false };
+  const P = { id, line: 'ok', socks: new Set(), held: [], local: 0, frames: 0, sent: [], says: [], sc: null, ses: null, first: null, lose: 0 };
   class Sock {
     constructor(u, pr) { this.readyState = 0; P.socks.add(this); if (P.line === 'cut') { setTimeout(() => { this.readyState = 3; this.onclose?.({ code: 1006 }); }, 60); return; }
       const w = this.w = new WS(u, pr, { origin: 'http://localhost' }); w.on('open', () => { this.readyState = 1; }); w.on('message', m => this.pass(() => this.onmessage?.({ data: String(m) }))); w.on('close', c => { if (this.dead) return; this.readyState = 3; this.onclose?.({ code: c }); }); w.on('error', () => {}); }
@@ -55,7 +55,7 @@ function page(room, id, { creator = false, load = 0 } = {}) {
   };
   P.open = async () => {
     const tx = c.NET.tx = await c.cfTransport(room, id, 'ws://127.0.0.1:' + port); c.NET.tx.kind = 'cf';
-    const pub = tx.publish; tx.publish = (t, d) => { P.sent.push(t); pub(t, d); };
+    const pub = tx.publish; tx.publish = (t, d) => { P.sent.push(t); if (t === 'srv-start' && P.lose-- > 0) return; pub(t, d); };
     tx.subscribe(got); tx.onPresence((a, who, d) => { if (who === id) return; if (a === 'leave') { c.NET.peers.delete(who); c.ROOM?.leave(who); } else { c.NET.peers.set(who, { n: who }); c.ROOM?.join(who); } });
     const others = await tx.members();
     c.ROOM = c.createRoomSettings({ id, creator, count: 2, mainCourt: () => 'c1', courtOf: () => 'c1', sideOf: () => null, keepPlaying: c.__keep, send: d => tx.publish('room-settings', JSON.parse(JSON.stringify(d))), changed: r => { if (c.ROOM) c.roomRulesChanged(r); } });
@@ -111,10 +111,25 @@ try {
     a.cut(); await sl(2500); a.back(); await until(() => !a.c.VM.on && a.R.snapshot.flow.phase === 'waiting' || a.on && !a.c.NET.srvStalled && a.frames && performance.now() - a.c.VM.wire.rxAt < 300, '一個人斷線回來：接著打，或收回等待', 25000); assert.equal(a.local, 0);
     console.log('PASS 開賽時房主自己斷線不接手；一個人的房間斷線不會永遠停著'); a.quit();
   }
+  {   // 12-25 使用者「時間拉長一點 再換房主」：開賽時台北沒回應，等滿 15 秒才換房主；等的時候大家看得到一句話
+    const solo = async (id, lose) => { const p = await page('HF' + id + Date.now().toString(36).toUpperCase(), id, { creator: true }).open(); await until(() => p.R.isHost, '房主'); p.lose = lose; p.R.toggleReady(); p.R.begin(); p.R.pick(0); await until(() => p.R.snapshot.flow.phase === 'playing', '進入比賽', 7000); p.t0 = performance.now(); return p; };
+    const n0 = starts(), [a, b, d] = await Promise.all([solo('late1', 1), solo('dead1', 99), solo('lag01', 0).then(p => p)]);
+    // 三個人各一間：a 第一次請開賽掉了（台北沒收到）、b 台北一直沒回應、d 照常
+    await until(() => d.on, '照常的馬上開打', 3000); assert.equal(d.c.window.__srvWait ?? null, null, '很快開打的不出現那句話');
+    await until(() => a.c.window.__srvWait === 1 && b.c.window.__srvWait === 1, '等超過 2 秒出現那句話', 4000); assert.equal(a.local + b.local, 0);
+    await until(() => a.on, '台北沒收到：中間再請一次就由台北開打', 12000); assert(performance.now() - a.t0 < 13000); await until(() => (a.c.window.__srvWait ?? null) === null, '開打就收掉'); assert.equal(a.local, 0);
+    await sl(Math.max(0, 13500 - (performance.now() - b.t0))); assert.equal(b.local, 0, '13 秒還不能換房主'); await until(() => b.local === 1, '15 秒左右換房主', 6000); assert(b.sent.includes('srv-stop')); assert.equal(starts(), n0 + 2, '台北只開了該開的兩場');
+    console.log('PASS 開賽台北沒回應：等 15 秒才換房主，中間再請一次，畫面留一句話'); for (const q of [a, b, d]) q.quit();
+  }
+  {   // 開賽那一刻資料塞住 9 秒（台北其實開了）：不重開、不接手
+    const p = await page('HG' + Date.now().toString(36).toUpperCase(), 'slow1', { creator: true }).open(); await until(() => p.R.isHost, '房主'); const n0 = starts(); p.R.toggleReady(); p.R.begin(); p.R.pick(0); await until(() => p.sent.includes('srv-start'), '請台北開賽', 7000); p.lag(); await sl(9000); p.back();
+    await until(() => p.on, '資料來了就由台北開打', 15000); await sl(5000); assert.equal(p.local, 0); assert.equal(starts(), n0 + 1, '沒有重開'); await flowing([p], '塞住之後'); console.log('PASS 開賽時塞住 9 秒：還是台北那一場，沒有重開'); p.quit();
+  }
   {   // 台北真的說出錯：照舊由房主接手
     const G = await room4(), [a, ...o] = G.p; for (const q of G.p) q.c.srvJudgeFailed('比賽途中出錯'); assert.equal(a.local, 1, '房主接手'); assert(o.every(q => q.local === 0)); console.log('PASS 伺服器回報出錯：照舊由房主接手'); for (const q of G.p) q.quit();
   }
   assert(/if \(VM\.on && NET\.srvStalled && !VM\.host && from === 'srv'[^\n]*d\.session !== VM\.wire\.session\)/.test(read('src/gym/game/13-match-6v6.js')), '收不到是因為換了一場：跟上新的');
-  for (const f of ['en', 'ja']) assert(read(`js/i18n/${f}.js`).includes('"這場已經中斷，請重新準備":'), f + ' 有翻譯');
+  for (const f of ['en', 'ja']) for (const s of ['這場已經中斷，請重新準備', '等台北伺服器回應']) assert(read(`js/i18n/${f}.js`).includes(`"${s}":`), f + ' 有翻譯 ' + s);
+  assert(/const wait=f\.phase==='playing'&&window\.__srvWait===f\.round;/.test(read('js/room-flow-ui.js')) && /wait\?'等台北伺服器回應'/.test(read('js/room-flow-ui.js')), '準備列顯示那句話');
   console.log('PASS room-host-drop'); bye(0);
 } catch (e) { console.error('沒過', e); console.error(out.slice(-1500)); bye(1); }
