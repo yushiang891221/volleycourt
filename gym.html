@@ -20884,7 +20884,8 @@ function vbChgPlace() {
 }
 function vbSwingStep(dt) {
   vbChargeStep(dt);
-  const s = walk.swing; if (!s) return;
+  const s = walk.swing; if (!s) { if (SPKTIP.on) vbSpikeNear(); return; }
+  if (s.air === undefined) { s.air = !!walk.air; if (SPKTIP.on && s.air && !s.tip) s.when = walk.air.near ? '揮太晚' : vbSpikeSoon() ? '揮太早' : ''; }   // when＝萬一揮空要說哪一句
   s.t += dt;
   if (!s.done) {
     const H = vbHand(), R = VB_REACH.atk * (VB.assist ? 1.12 : 1); let best = null;
@@ -20892,7 +20893,7 @@ function vbSwingStep(dt) {
     // 提早按也可以：0.6 秒內球進到手邊，在離手最近的那一下揮（下一格就會變遠＝現在打，不會讓球跑過手再拉回來）
     if (best && ((s.prev != null && best.d > s.prev + 1e-3) || best.dn >= best.d - 1e-4 || s.t > 0.6)) { vbHitAttack(best.b, best.d, s.tip, s.chg); s.done = true; s.doneT = s.t; pose = 'swing'; }
     else if (best) s.prev = best.d;
-    else if (s.t > 0.62) { tutEv('whiff', {}); s.done = true; s.doneT = s.t; pose = 'swing'; if (balls.some((b) => b.m.position.distanceTo(H) < 2.4)) toast('揮空了：等「攻擊！」出現（球會發亮）再按左鍵', 1500); }
+    else if (s.t > 0.62) { tutEv('whiff', {}); s.done = true; s.doneT = s.t; pose = 'swing'; if (s.when) vbPop(`<span style="color:${VB_GRADE[2][1]}">${s.when}</span>`, '', H.clone()); if (balls.some((b) => b.m.position.distanceTo(H) < 2.4)) toast('揮空了：等「攻擊！」出現（球會發亮）再按左鍵', 1500); }
   }
   if (s.done && s.t > s.doneT + 0.3) { walk.swing = null; if (walk.air) walk.air.swung = true;   /* 這一跳已經揮過：落地前維持收手，不再擺拉弓（2026-11-30 使用者：扣完球又拉弓一次） */ pose = walk.air && walk.air.block ? 'block' : 'hold'; hands.visible = !!walk.hold || !!(walk.air && walk.air.block); }
 }
@@ -20927,7 +20928,45 @@ function vbSpikeScore(b, H, C, chg, d) {
   const approach = Math.min(a.plain ? 0.7 : 1, 0.55 + 0.45 * clamp((a.hs || 0) / 3.9, 0, 1));
   const charge = chg == null || !C ? 0.8 : C.zone === 'sweet' || C.zone === 'super' ? 1 : C.zone === 'late' ? 0.9 : C.zone === 'over' ? 0.6 : clamp(0.5 + 0.45 * chg / CHG.sw0, 0, 0.95);
   const P = timing * palm * apex * approach * charge;
-  return { P, kmh: SPK_KMH.lo + SPK_KMH.span * P * P, f: [timing, palm, apex, approach, charge].map((x) => +x.toFixed(2)), off: +off.toFixed(3) };
+  return { P, kmh: SPK_KMH.lo + SPK_KMH.span * P * P, f: [timing, palm, apex, approach, charge].map((x) => +x.toFixed(2)), off: +off.toFixed(3), when: timing < SPKTIP.min ? (wait >= -bt ? '揮太早' : '揮太晚') : '' };
+}
+// ---- 12-24 使用者「打球手感先改哪一個」選「扣球說太早太晚」：只多說原因，判定、時機、球速都不動
+//   打到了但時機沒抓好（上面第①項低於 min＝差 0.045 秒以上，球速最多剩八成）→ 跳字第二行的高度換成「揮太早／揮太晚」（紅字，跟舉球、接球沒打好同色）；時機好照舊寫高度
+//   揮空：球這一跳到過手邊才揮＝揮太晚；球還會掉到手邊＝揮太早；根本構不到就不說
+//   先放測試站比較：左邊「測試」裡的「扣球提示 新／舊」（存在這台裝置，網址 ?spt=0／1 也可以）；正式站先用舊的
+const SPKTIP = { on: false, min: 0.8 };
+(function spkTipInit() {
+  let test = false, v = null;
+  try {
+    test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    const u = new URLSearchParams(location.search).get('spt') ?? localStorage.getItem('vbSpkTip'); if (/^[01]$/.test(u || '')) v = +u;
+  } catch (e) { /* 沒有 localStorage 就用預設 */ }
+  if (!test) return;
+  SPKTIP.on = v !== 0;
+  if (typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
+  const make = () => {
+    const el = document.createElement('button'); el.type = 'button';
+    el.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:calc(42% + 184px);z-index:60;padding:5px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638cc;color:#F2B705;font:700 13px system-ui,sans-serif;cursor:pointer';
+    const show = () => { el.textContent = '扣球提示 ' + (SPKTIP.on ? '新' : '舊'); };
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); SPKTIP.on = !SPKTIP.on; try { localStorage.setItem('vbSpkTip', SPKTIP.on ? '1' : '0'); } catch (er) { /* ignore */ } show(); });
+    el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+    show(); testDock(el);
+  };
+  if (document.body) make(); else addEventListener('DOMContentLoaded', make);
+})();
+const vbSpikeBalls = () => balls.filter((b) => !(b.rest > 0.3 || (b.mine && performance.now() - b.mineT < 250) || (VM.on && (b.floorHit || !vbOwnSide(b)))));   // 跟揮臂找球同一個條件
+function vbSpikeNear() {   // 跳起來還沒揮：球到過手邊就記下來
+  const a = walk.air; if (!a || a.block || a.near || walk.jserve) return;
+  const H = vbHand(), R = VB_REACH.atk * (VB.assist ? 1.12 : 1);
+  if (vbSpikeBalls().some((b) => b.m.position.distanceTo(H) < R)) a.near = true;
+}
+function vbSpikeSoon() {   // 揮臂那一刻：照球現在飛的路線，1.2 秒內會不會到這一跳手構得到的地方（會＝只是太早揮）
+  const a = walk.air, H = vbHand(), R = VB_REACH.atk * (VB.assist ? 1.12 : 1), ts = VB.ts || 1, g = a.g || JUMP_G, vy = a.vy || 0;
+  const hy = H.y + (vy > 0 ? (vy * vy) / (2 * g) : 0), land = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * (a.y || 0)))) / g;
+  return vbSpikeBalls().some(({ m: { position: p }, v }) => {
+    for (let t = 0; t < 1.2; t += 1 / 60) { const b = t * ts, k = Math.min(t, land); if (Math.hypot(p.x + v.x * b - H.x - (a.vx || 0) * k, p.y + v.y * b - 4.9 * b * b - hy, p.z + v.z * b - H.z - (a.vz || 0) * k) < R) return true; }
+    return false;
+  });
 }
 // 擊球後跳出「時速＋打點」（12-17 使用者附遊戲傷害數字截圖：「扣球的時候高度跟球速像是跳出在畫面」；以前是角落淡淡的小字）
 //   使用者「不要好幾個，就顯示一個，不要那麼大」「用黃色的就好」「黃色字不用底」「有一點無趣、不要寫打點、字體換好看一點的」→
@@ -20958,9 +20997,10 @@ function vbPop(l1, l2, at = null, kmh = null, col = '') {
   k.textContent = '0'; requestAnimationFrame(up);
 }
 function vbSpikeShow(kmh, h, S, at = null) {
+  const why = SPKTIP.on ? S.when : '';
   if (window.__gym) window.__gym.lastSpk = { ...S, P: +S.P.toFixed(3), kmh, h: +h.toFixed(2) };
   const m = MREC.spk || (MREC.spk = { k: 0, h: 0 }); m.k = Math.max(m.k, kmh); m.h = Math.max(m.h, +h.toFixed(2));
-  vbPop(`<b class="sp-k">${kmh}</b><small>km/h</small>`, `${h.toFixed(2)}<small>m</small>`, at, kmh);
+  vbPop(`<b class="sp-k">${kmh}</b><small>km/h</small>`, why || `${h.toFixed(2)}<small>m</small>`, at, kmh, why ? VB_GRADE[2][1] : '');
 }
 // 12-17 使用者：舉球、接球也跳字，第二行寫「Bad X／Nice／Chance !」，而且「要對照真正球出來的軌跡紅色綠色黃色，不要不一致」
 //   → 評價直接用這一下光帶的品質 b.trQ（vbTrailColor 同一組門檻：0.88 以上黃＝Chance !、0.6 以上綠＝Nice、其他紅＝Bad X），字也是同一個顏色
