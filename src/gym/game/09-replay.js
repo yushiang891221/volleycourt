@@ -273,7 +273,7 @@ function updateReplay(dt) {
     const T = A.tracks.get(id) || [], hit = A.hits.filter((h0) => h0.t <= RP.t && h0.t > RP.t - 2 && T.some((p0) => Math.abs(p0.t - h0.t) < 0.05 && Math.hypot(p0.x - h0.x, p0.y - h0.y, p0.z - h0.z) < 0.6)).pop();
     const from = Math.max(RP.t - 2, hit ? hit.t : -1);
     let tr = RP.trails.get(id);
-    if (!tr) { const col = INK.mode ? inkCol(vbTrailColor(1)) : vbTrailColor(1); tr = { glow: INK.mode ? inkMesh(RP_TRAIL_CAP) : vbTrailMesh(false, RP_TRAIL_CAP), core: vbTrailMesh(true, RP_TRAIL_CAP), halo: vbHaloSprite(col), T: { pts: [], col, fade: 1 } }; if (INK.mode) tr.halo.material.map = inkHaloTex(); RP.g.add(tr.glow, tr.core, tr.halo); RP.trails.set(id, tr); }
+    if (!tr) { const col = INK.mode ? inkCol(vbTrailColor(1)) : vbTrailColor(1); tr = { glow: INK.mode ? inkMesh(RP_TRAIL_CAP) : vbTrailMesh(false, RP_TRAIL_CAP), core: vbTrailMesh(true, RP_TRAIL_CAP), halo: vbHaloSprite(col), T: { pts: [], col, fade: 1 } }; RP.g.add(tr.glow, tr.core, tr.halo); RP.trails.set(id, tr); }
     // 光帶：沿著曲線每 6 cm 左右一點（一段最多切 16 份），點數超過上限就整體放寬間距
     if (tr.glow.userData.ink && T.length && T[0].cd === undefined) { T[0].cd = 0; for (let i = 1; i < T.length; i++) T[i].cd = T[i - 1].cd + Math.hypot(T[i].x - T[i - 1].x, T[i].y - T[i - 1].y, T[i].z - T[i - 1].z); }   /* 沿路公尺：新樣式的圖案要黏在空中 */
     const out = [], i0 = Math.max(0, rpTrackIdx(T, from)), i1 = rpTrackIdx(T, RP.t);
@@ -288,7 +288,7 @@ function updateReplay(dt) {
       }
       if (out.length) { const p = vbTrailAt(m.position), l = out[out.length - 1]; out.push({ p, t: RP.t * 1000, s: l.s === undefined ? undefined : l.s + p.distanceTo(l.p) }); }
     }
-    tr.T.pts = out; tr.T.style = tr.glow.userData.ink ? inkStyle(hit && hit.kind) || 1 : 0;
+    tr.T.pts = out; tr.T.style = tr.glow.userData.ink ? inkStyle(hit && hit.kind) || 1 : 0; if (tr.T.style) tr.halo.material.map = inkHaloTex(tr.T.style);
     // 光圈：重播也畫（以前重播沒有光圈，光帶前端是平平切掉的一截，看起來不是圓的）
     tr.halo.visible = out.length > 1; if (tr.halo.visible) { tr.halo.position.copy(out[out.length - 1].p); tr.halo.scale.setScalar(2 * TRAIL.haloR * ballFarK(tr.halo.position.distanceTo(camera.position))); tr.halo.material.opacity = clamp((tr.halo.position.distanceTo(camera.position) - 0.5) / 1.5, 0, 1) * 0.9; }
     vbTrailBuild(tr.T, tr.glow, TRAIL.haloR, 0.85, 0, RP.t * 1000, true);

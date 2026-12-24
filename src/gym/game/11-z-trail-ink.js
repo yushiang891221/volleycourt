@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------- 球軌跡的新樣式（12-24 使用者：光束加尾巴「還是沒有好看特別的感覺都跟大部分的遊戲一樣」→ 看了四種後「1、4試試看」）
-//   1 海報網點：印刷圓點加黑邊，留在球飛過的地方，越舊的點越小；4 筆刷揮痕：像用筆刷甩出去的一筆，尾巴斷開分岔
+//   1 海報網點：印刷圓點（黑邊 12-24 使用者「網點兩邊的黑線不要呢」拿掉，光圈的也是），留在球飛過的地方，越舊的點越小；4 筆刷揮痕：像用筆刷甩出去的一筆，尾巴斷開分岔
 //   顏色照舊（vbTrailColor：金／綠／紅），長度縮短：最多 LIFE 秒、LEN 公尺（先到的算）
 //   先只在測試站給使用者切換比較（左邊「測試」裡的「軌跡 網點／筆刷／混搭／舊」，混搭＝扣球筆刷、其他網點；網址 ?trail=1／4／5／0 也可以），正式站照舊；選定後拿掉切換和舊樣式
 const INK = { LIFE: 0.6, LEN: 4.6, mode: 0, NAMES: { 1: '網點', 4: '筆刷', 5: '混搭', 0: '舊' } };
@@ -40,12 +40,11 @@ function inkMesh(cap) {
       const vec3 INKC = vec3(0.005, 0.009, 0.017), CREAM = vec3(1.0, 0.905, 0.738);
       void main() {
         float s = vI.x / K, v = vI.y, u = vI.z; vec4 o;
-        if (S < 2.0) {   // 海報網點：錯開排的圓點，黑邊
+        if (S < 2.0) {   // 海報網點：錯開排的圓點
           float c = 0.085; vec2 p = vec2(s, v * W / K); float row = floor(p.y / c + 0.5); p.x += mod(abs(row), 2.0) * c * 0.5;
           vec2 g = (fract(vec2(p.x / c, p.y / c + 0.5)) - 0.5) * c; float k = smoothstep(0.0, 1.0, u) * (1.0 - 0.35 * abs(v)); if (k < 0.12) discard;
           float r = c * 0.78 * k, d = length(g), aa = max(length(vec2(dFdx(vI.x), dFdy(vI.x))) / K, 0.002);
-          float e = 1.0 - smoothstep(r + 0.013 - aa, r + 0.013 + aa, d), f = 1.0 - smoothstep(r - aa, r + aa, d);
-          o = vec4(mix(INKC, C, f), max(e * 0.95, f) * smoothstep(0.0, 0.18, u));
+          o = vec4(C, (1.0 - smoothstep(r - aa, r + aa, d)) * smoothstep(0.0, 0.18, u));
         } else {   // 筆刷揮痕：九撮筆毛，每一撮收在不同的地方，中間偶爾斷一下
           float col = (v * 0.5 + 0.5) * 9.0, id = min(floor(col), 8.0), h = fract(sin(id * 91.7) * 4375.5), end = 0.05 + 0.62 * h;
           float dry = fract(sin(floor(s * 9.0 + h * 7.0) + id * 13.0) * 917.3);
@@ -80,10 +79,10 @@ function inkBuild(T, m, now, replay) {
   }
   geo.attributes.position.needsUpdate = geo.attributes.ink.needsUpdate = true; geo.setDrawRange(0, (n - 1) * 6);
 }
-// 光圈：外面多一圈黑邊（跟網點、筆刷同一個畫風）
-function inkHaloTex() {
-  if (INK.halo) return INK.halo;
+// 光圈：筆刷外面多一圈黑邊（同一個畫風），網點沒有黑邊
+function inkHaloTex(style) {
+  const key = style === 4 ? 'halo4' : 'halo1'; if (INK[key]) return INK[key];
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-  for (const [s, v, a] of [[0, 255, 0.2], [0.58, 255, 0.3], [0.63, 255, 1], [0.84, 255, 1], [0.87, 12, 1], [0.96, 12, 1], [1, 12, 0]]) g.addColorStop(s, `rgba(${v},${v},${v},${a})`);
-  x.fillStyle = g; x.fillRect(0, 0, 128, 128); return (INK.halo = new THREE.CanvasTexture(c));
+  for (const [s, v, a] of style === 4 ? [[0, 255, 0.2], [0.58, 255, 0.3], [0.63, 255, 1], [0.84, 255, 1], [0.87, 12, 1], [0.96, 12, 1], [1, 12, 0]] : [[0, 255, 0.2], [0.58, 255, 0.3], [0.63, 255, 1], [0.9, 255, 1], [0.95, 255, 0], [1, 255, 0]]) g.addColorStop(s, `rgba(${v},${v},${v},${a})`);
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128); return (INK[key] = new THREE.CanvasTexture(c));
 }
