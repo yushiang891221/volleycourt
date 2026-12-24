@@ -44,7 +44,7 @@ export function startGuestQueue({ onState = () => {}, onFound, onBots, url = gue
   onState({ left: GUEST_WAIT, n: 1, name: '' });
   Promise.resolve().then(url).then((href) => {
     if (over) return;
-    ws = new Socket(href, ['volleycourt-guest']);
+    ws = new Socket(href, ['volleycourt', 'guest']);
     ws.onopen = () => { if (over) { ws.close(1000); return; } clearTimeout(timer); timer = setTimeout(() => bots('none'), GUEST_WAIT * 1000 + GRACE_MS); };
     ws.onmessage = (ev) => {
       if (over) return;
