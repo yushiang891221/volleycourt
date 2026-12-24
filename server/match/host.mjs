@@ -97,9 +97,17 @@ export class MatchHost {
   // 12-24 效能錯誤查到：暫停那段、收訊息那段沒有保護，一則怪資料就讓整台伺服器當掉、所有房間一起斷 → 出錯只收掉這一場
   tick() { try { this.tickOnce(); } catch (e) { this.fail(e); } }
   fail(e) { this.log('match error', e && e.stack || e); this.stop(); this.publish('srv-fail', { why: String(e && e.message || e).slice(0, 200) }); }   // 叫大家改回房主電腦裁判
+  // 12-25 房裡暫時沒人（網路斷了，server.mjs 留 20 秒）：比賽停在原地；回來時跟暫停一樣，把用時鐘算的時間往後挪，接著打
+  rest() { this.hold ||= performance.now(); }
+  wake() {
+    if (!this.hold) return; const ms = performance.now() - this.hold, V = this.g.VM; this.hold = 0;
+    for (const key of ['whT', 'srvDl']) if (Number.isFinite(V[key])) V[key] += ms;
+    this.last = performance.now(); if (V.wire) V.wire.dirty = true;
+  }
   tickOnce() {
     const now = performance.now(); let dt = (now - this.last) / 1000; this.last = now;
     this.tickPerf(now, dt);
+    if (this.hold) return;
     // 12-22 伺服器自己卡住（兩格隔超過 1 秒）：這段時間大家都不可能回畫格 → 回報時間往後挪，不算他們斷線
     if (dt > 1 && this.frameAcks) { const gap = dt * 1000 - TICK; for (const [id, at] of this.frameAcks) this.frameAcks.set(id, at + gap); for (const [id, at] of this.missAt || []) this.missAt.set(id, at + gap); }
     dt = Math.min(0.05, Math.max(0, dt));
@@ -165,7 +173,7 @@ export class MatchHost {
     try { this.receiveMsg(t, t === 'st' ? cleanSt(d) : d, from); } catch (e) { if (!(Date.now() - this.badAt < 10000)) { this.badAt = Date.now(); this.log('receive error', String(t).slice(0, 20), from, e && e.message); } }
   }
   receiveMsg(t, d, from) {
-    if (from === HOST_ID) return;
+    if (from === HOST_ID || t === 'chat') return;   // 聊天跟裁判無關（server.mjs 已經轉給大家）；以前交給比賽核心會記「RoomChat is not defined」
     if (this.subbed?.has(from)) {   // 電腦代打中：他送來的擊球、位置都不算；他要比賽資料＝連回來了 → 換回他打
       if (t !== 'room-match-sync') return;
       if (this.result) { this.publish('vm', this.result); return; }   // 12-24 代打時比賽已經打完：他回來只補送結算（以前什麼都沒回，會停在空球場）

@@ -111,7 +111,14 @@
     /* 12-16 使用者「配對到了但沒辦法打，剩兩個人在裡面」：配對指定開場的人一直沒進房（連不上），其他人照 12-02 規則不能自己選房主 → 沒人開場、大家卡在等待；
        12-10 的「15 秒沒來就代開」也要先是房主才會動。→ 進房 15 秒還沒有房主就照平常規則選一個（開場的人晚到，他送的設定大家照樣收） */
     function start(){const began=Date.now();send({e:'hello',...members.get(id),request:true});timer=setTimeout(()=>{if(!settled && (!preferredHost || preferredHost===id))elect();},1200);retry=setInterval(()=>{if(!settled && Date.now()-began>=15000)elect();if(settled && host()===id && flow.phase==='pick' && flow.deadline && Date.now()>=flow.deadline)finishPick();if(Date.now()-beat>=5000){beat=Date.now();if(settled && host()===id)state();else if(!settled)send({e:'hello',...members.get(id),request:true});}},250);}
-    return {start,receive,join,leave,get host(){return host();},get isHost(){return settled && host()===id;},get speed(){return speed;},
+    /* 12-25 房裡只有我一個真人，當掉重開網頁：伺服器還留著那場，把房主最後一次送的設定和座位還給我 → 回到「比賽中」，接著跟伺服器要比賽資料。
+       當成房主 srv 剛送完設定就離開：檢查規則、換房主都走原本那一套 */
+    function resume(d){
+      if(settled||!d||d.flow?.phase!=='playing')return false;
+      receive({...d,e:'state',order:['srv',id]},'srv');if(host()!=='srv')return false;
+      leave('srv');return true;
+    }
+    return {start,receive,join,leave,resume,get host(){return host();},get isHost(){return settled && host()===id;},get speed(){return speed;},
       get snapshot(){return snapshot();},get count(){return count;},
       setCount(n){if(!settled||host()!==id||flow.phase!=='waiting'||!Number.isInteger(n)||n<1||n>6)return false;count=n;flow.ready=flow.ready.slice(0,2*n);commit();return true;},
       setLevel(n){if(!settled||host()!==id||flow.phase!=='waiting'||!validLv(n))return false;lv=n;commit();return true;},

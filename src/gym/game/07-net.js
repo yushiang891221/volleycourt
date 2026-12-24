@@ -205,7 +205,7 @@ function renderRoomRules() {
   if (!NET.on) { $('room-list').textContent = (VBSettings.values.nickname || '球友') + '（你・房主）'; }
   else $('room-title').textContent = '房間 ' + NET.room + (host ? ' · 你是房主' : ROOM && ROOM.host ? ' · 房主：' + (NET.peers.get(ROOM.host)?.n || '球友') : ' · 確認房主中…');
 }
-addEventListener('pagehide', () => netLeave(true));
+addEventListener('pagehide', () => { NET.pageGone = true; netLeave(true); NET.pageGone = false; });   // 12-25 重新整理、關掉網頁（不是按離開）：跟伺服器說清楚，只剩他一個真人時比賽留 20 秒
 // B5：伺服器當房主。開賽一律請台北伺服器開（房主網址加 &srv=0 才不用；伺服器 4 秒沒開賽，這一場就自動改回房主電腦裁判，並請伺服器停掉）（伺服器的代號是 srv），大家都當加入者照伺服器的結果顯示；
 // 加入者不用改網址：收到 srv 送來的開賽就跟上（房間伺服器不讓任何人用 srv 這個代號連進來，假冒不了）
 const SRV_ID = 'srv';
@@ -292,14 +292,16 @@ const netQuiet = () => typeof document !== 'undefined' && (document.hidden || Da
 // Cloudflare 房間伺服器（rt-worker/）：WebSocket 直接連，伺服器只轉發；斷線自動重連（最多 8 次、約 20 秒），重連後重新報到、補上這段時間進出的人
 async function cfTransport(room, cid, base) {
   const guest = GUEST_SEAT;   // 12-24 訪客房：走自己的網址、用座位的票，沒有登入通行證
-  const url = base + (guest ? '/guest-room/' : '/room/') + encodeURIComponent(room) + '?id=' + encodeURIComponent(cid) + '&b=1', members = new Map(), mainNet = cid === NET.me;
+  const members = new Map(), mainNet = cid === NET.me; let joined = false, back = false;
+  // re＝第一次進房：伺服器認得出是剛斷線、當掉的同一個人，就把原本的代號還給他（送 as），座位跟著回來，場上不會有兩個他
+  const url = () => base + (guest ? '/guest-room/' : '/room/') + encodeURIComponent(room) + '?id=' + encodeURIComponent(cid) + '&b=1' + (mainNet && !guest && !joined ? '&re=1' : '');
   let lines = 0, ws = null, onMsg = null, onPres = null, mine = null, closed = false, tries = 0, ping = 0, lastMessage = Date.now();
   // 12-15 錯誤紀錄「比賽連線斷了 1008（rate limit）」：伺服器一秒收到超過 160 則就斷線（超過 80 則的本來就丟掉不轉）→ 一秒超過 70 則的先不送，不會被斷線；記一次是哪幾種送太快
   const burst = { t: 0, n: 0, drop: {}, noted: false };
   const open = async () => {
     const token = guest ? guest.key : typeof DEV_LOCAL !== 'undefined' && DEV_LOCAL ? 'dev.local.token' : await gameAccount.accessToken();   /* 本機開發（localhost＋&dev）用測試通行證，只有開了 ALLOW_DEV_TOKEN 的本機伺服器收 */
     return new Promise((ok, bad) => {
-    const w = new WebSocket(url, ['volleycourt', token]); let done = false;
+    const w = new WebSocket(url(), ['volleycourt', token]); let done = false;
     const to = setTimeout(() => { if (!done) { done = true; try { w.close(); } catch (e) { /* ignore */ } bad(new Error('timeout')); } }, 6000);
     w.onmessage = (e) => {
       lastMessage = Date.now();
@@ -308,6 +310,7 @@ async function cfTransport(room, cid, base) {
       if (m.k === 'm') { const t0 = performance.now(); onMsg && onMsg(m.t, m.d, m.f); const d = performance.now() - t0; if (d >= 30) globalThis.vbPerfJob?.('收' + m.t, d); return; }   /* 12-15 開局卡頓紀錄：哪種資料處理很久 */
       if (m.k === 'mb') { if (onMsg && Array.isArray(m.m)) for (const x of m.m) if (Array.isArray(x)) onMsg('st', x[1], x[0]); return; }   // 12-07：伺服器把同房大家的位置合成一包（6 打 6 減少訊息數）
       if (m.k === 'p') { if (m.a === 'leave') members.delete(m.id); else members.set(m.id, { id: m.id, ...(m.d || {}) }); onPres && onPres(m.a, m.id, m.d || {}); return; }
+      if (m.k === 'as') { if (!done && mainNet && /^[\w-]{1,40}$/.test(m.id)) { cid = NET.me = m.id; back = m.rs || true; } return; }
       if (m.k === 'hello') {
         const before = new Set(members.keys()); members.clear(); for (const x of m.members) members.set(x.id, x);
         if (!done) { done = true; clearTimeout(to); ok(w); return; }
@@ -355,7 +358,9 @@ async function cfTransport(room, cid, base) {
       if (++tick % 4 === 0 && ws.readyState === 1) ws.send('ping');
     }, 1000);
   };
-  ws = await open(); keepAlive();
+  // 12-25 自訂房間第一次進房逾時就馬上再連一次：載入時畫面卡住，伺服器回了也來不及看；斷線再進來時伺服器還要先敲舊連線（最多 2.5 秒），第二次就不用等了
+  try { ws = await open(); } catch (e) { if (e?.message !== 'timeout' || !mainNet || guest || netRanked()) throw e; ws = await open(); }
+  joined = true; keepAlive();
   const poke = () => {   // 切回來：馬上問一聲，2 秒內沒任何回音＝連線其實已經死了，直接換
     if (closed || !ws || ws.readyState !== 1 || Date.now() - lastMessage < 2500) return;
     const asked = Date.now(); try { ws.send('ping'); } catch (e) { /* 送不出去就等下面換新的 */ }
@@ -363,7 +368,7 @@ async function cfTransport(room, cid, base) {
   };
   NET_VIS.pokes.add(poke);
   return {
-    kind: 'cf',
+    kind: 'cf', back,   // back＝斷線再進來，拿回了原本的代號
     line: () => lines,   // 第幾條連線（斷線重連過就會變）
     alive: (ms) => new Promise((res) => {   // 連線現在通不通：問一聲，ms 內有任何回音
       const s = ws, t0 = Date.now(); if (closed || s?.readyState !== 1) { setTimeout(() => res(false), ms); return; }
@@ -381,7 +386,7 @@ async function cfTransport(room, cid, base) {
     enter: async (info) => { mine = info; if (!closed && ws?.readyState === 1) ws.send(JSON.stringify({ k: 'enter', d: info })); },
     members: async () => [...members.values()],
     onPresence: (fn) => { onPres = fn; },
-    close: () => { closed = true; clearInterval(ping); NET_VIS.pokes.delete(poke); dropOld('bye'); try { ws.close(1000, 'bye'); } catch (e) { /* ignore */ } },
+    close: (code = 1000) => { closed = true; clearInterval(ping); NET_VIS.pokes.delete(poke); dropOld('bye'); try { ws.close(code, code === 1000 ? 'bye' : 'page gone'); } catch (e) { /* ignore */ } },
   };
 }
 // 連線設定：網站的 api/rt-config 回傳房間伺服器網址（Vercel 環境變數 RT_CF_URL）和先用哪一個（RT_PREFER：ably 預設／cf）
@@ -449,6 +454,8 @@ async function netJoin(room) {
   for (const m of others) netPeer(m.id, m);
   netStatus(`已進入房間 ${room}（${others.length + 1}/${NET_MAX} 人）${tx.kind === 'cf' || tx.kind === 'ably' ? '' : '・備用線路（跟走主線路的人看不到彼此）'}`, 'ok');
   ROOM.start();
+  if (tx.back?.flow && !others.length) ROOM.resume?.(tx.back);   // 12-25 房裡只有我一個真人：沒人能告訴我這場的設定，用伺服器留的
+  if (tx.back) NET.tx.publish('room-match-sync', { fresh: 1 });   // 12-24 自訂房間比賽打到一半回來：跟伺服器要開賽資料，回自己的位置接著打
   if (CUP_WATCH) { cwStart(); NET.tx.publish('room-match-sync', {}); netStatus(`觀眾席・房間 ${room}`, 'ok'); return; }   // 12-18 盃賽觀眾：坐觀眾席、只要開賽資料（07-z-cup-watch.js）
   if (new URLSearchParams(location.search).get('ranked') === '1') {
     let saved;
@@ -513,7 +520,7 @@ function netLeave(quiet) {
   window.VBGameLobby?.leave();
   if (!NET.on) return;
   if (ROOM) { ROOM.close(); ROOM = null; } ROOM_VIEW.rule = 'free'; funModeChanged(null); if (!netRanked() && !new URLSearchParams(location.search).has('map')) mapSwitch('');
-  try { NET.tx.close(); } catch (e) { /* ignore */ }
+  try { NET.tx.close(NET.pageGone ? 4010 : 1000); } catch (e) { /* ignore */ }
   for (const id of [...NET.peers.keys()]) netDropPeer(id);
   NET.on = false; NET.tx = null; NET.ownBall = false;
   renderMpList();
