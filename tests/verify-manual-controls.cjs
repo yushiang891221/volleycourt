@@ -178,6 +178,7 @@ console.log('PASS actual contact: front/back, power, single touch and feedback')
   c.vbDoManualSet(b,shot(c,.4,.12));assert.equal(f.sent.fault,'held','the referee receives the fault with the launch');assert.equal(f.sent.kind,'set');assert.equal(b.setFault,'held');assert.equal(c.MREC.local.sets[1].f,1);
   assert.equal(f.sent.to,null,'not a quick: no target sent');
   ({f,c,b}=make(true,false));c.vbManualSetAssist=()=>({yaw:0,speed:6,hit:true,spot:{name:'快攻',kind:'quick',id:'ai9',x:0,y:3,z:0},bands:[]});c.vbDoManualSet(b,shot(c,.4,0));assert.equal(f.sent.to,'ai9','the referee is told who the quick is for');
+  ({f,c,b}=make(true,false));c.vbManualSetAssist=()=>({yaw:0,speed:6,hit:false,spot:{name:'快攻',kind:'quick',id:'ai9',x:0,y:3,z:0},bands:[]});c.vbDoManualSet(b,shot(c,.4,0));assert.equal(f.sent.to,null,'沒對準跳起來的人，不能記成給他');
   ({f,c,b}=make(false,false));c.gameRandom=()=>0;c.vbDoManualSet(b,shot(c,.4,.12));assert.equal(f.sent.fault,null,'first ball may be doubled');assert.equal(Object.keys(c.MREC.local.sets).length,0);
   ({f,c,b}=make(false,true));assert.equal(c.vbManualSetPhase(b),'over');const yaw=c.walk.yaw=Math.PI/2;   // 面向 -x＝對面
   c.vbDoManualSet(b,shot(c,0,0));assert.equal(c.walk.yaw,yaw,'aim direction is restored');
@@ -222,6 +223,11 @@ console.log('PASS actual contact: front/back, power, single touch and feedback')
     let f=c.vbManualSetAssist(p,{yaw:yaw+14*deg,angle:60*deg,speed:need.speed/1.22});assert(f.hit);assert.equal(f.spot.id,'ai1');assert(Math.abs(f.speed-need.speed)<1e-9);
     f=c.vbManualSetAssist(p,{yaw:yaw+18*deg,angle:60*deg,speed:need.speed});assert(!(f.hit&&f.spot.id));
     f=c.vbManualSetAssist(p,{yaw,angle:38*deg,speed:6});assert.equal(f.low,true);
+  }
+  {   // 12-24 使用者「舉給長攻但是快攻剛好可以打就把球打掉」：4 號位也對得準就算 4 號位；力道明顯是快攻才給跳起來的人
+    const p=new Vector(1.5,1.95,.25),S=[...c.vbManualSetSpots(false)],o=S.find(s=>s.name==='4 號位'),m=S.find(s=>s.id),at=(s,a,k,y=0)=>{const d=Math.hypot(s.x-p.x,s.z-p.z);return c.vbManualSetAssist(p,{yaw:Math.atan2(-(s.x-p.x),-(s.z-p.z))+y*deg,angle:a*deg,speed:c.vbManualSetNeed(d,s.y-p.y,a*deg).speed*k});};
+    for(const a of [63,68])for(const k of [.93,1,1.07])for(const y of [-3,0,3]){const f=at(o,a,k,y);assert(f.hit&&f.spot.name==='4 號位',`${a} 度舉 4 號位變成 ${f.spot&&f.spot.name}`);}
+    for(const k of [.93,1,1.07])for(const y of [-3,0,3]){const f=at(m,68,k,y);assert(f.hit&&f.spot.id==='ai1','真的舉快攻要給跳起來的人');}
   }
   peer.y=.6;assert.equal(c.vbManualSetJumpers(ct).length,2);peer.pose=9;assert.equal(c.vbManualSetJumpers(ct).length,1);
   ai.blk={};assert.equal(c.vbManualSetJumpers(ct).length,0);ai.blk=null;

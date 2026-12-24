@@ -1082,7 +1082,7 @@ export function createAi(G) {
     const mbAir = mb && (G.VM.ai.has(mb) ? G.VM.ai.get(mb).y > 0.02 || G.VM.ai.get(mb).vy > 0 : !!vmHumQuick(mb));   // 快攻要中間手先跳：舉球那一刻已經在空中才舉
     if (oh) opt.push([1, oh, 4]);
     if (mb && good && mbAir && !low) opt.push([2, mb, G.VM.ai.has(mb) ? 9 : 4]);   // low＝低手墊舉的高球：不給已經跳起來打快攻的人（他得落地再跳一次，12-24 使用者「只要跳一次就好」）
-    if (mb && good && !mbAir && !Pg.qkJ && G.VM.ai.has(mb)) opt.push([6, mb, 1.5]);   // 6＝3 號位高球（中間手沒先跳時）
+    if (mb && good && !mbAir && !Pg.qkJ) opt.push([6, mb, 1.5]);   // 6＝3 號位高球（中間手沒先跳時）；12-24 使用者「要」：真人中間手沒先跳也舉給他
     if (opp) opt.push([3, opp, 3]);
     /* 12-24 使用者「路人玩家打大砲，在後排負責守後中，結果電腦舉球舉後排大砲，那裏是沒有人打的」「你要看真人玩家負責的是甚麼位置」：
        大砲輪到 5 號位那一輪，「後排左邊」是照輪轉位置挑人 → 挑到守後中的大砲，球卻舉到左邊 → 後排舉哪裡一律照他負責的位置（vm6BackSet） */

@@ -1835,7 +1835,7 @@ function vbManualSetAssist(p, shot, recv = false) {
   return { yaw: S.yaw, speed: shot.speed, angle: S.angle, spot: S.s, dy: 0, dv: 0, low: false, lv: 0.15, hit: true, steep: true, bands: [band, ...fix.bands.filter((b) => b.name !== S.s.name)] };
 }
 function vbManualSetAim(p, shot, recv) {
-  const deg = Math.PI / 180, bands = []; let best = null, low = false;
+  const deg = Math.PI / 180, bands = []; let best = null, side = null, low = false;
   // 2026-12-05 使用者：手機新手教學舉球怎麼舉都失敗 → 手機一根手指要同時按住集氣、拖曳瞄準、抓放開時機，力道很難剛好；
   //   手機在練習（不是比賽）時：方向容許 ±15°（原本 8°）、力道自動補到需要的（±60%，原本 15%）
   //   12-15 使用者：「手機判斷範圍要大一點」「感覺沒有提升整體的寬鬆」→ 比賽裡也一樣放寬（以前只有練習）
@@ -1849,9 +1849,13 @@ function vbManualSetAim(p, shot, recv) {
     const dv = need.speed / shot.speed - 1;
     if (Math.abs(dy) <= Math.max(12, ly) * deg && need.speed >= 4.1 && need.speed <= 11.5) bands.push({ name: s.name, speed: need.speed });
     if (Math.abs(dy) > (ly + 12) * deg || Math.abs(dv) > lv + 0.2) continue;
-    const score = (Math.abs(dy) / (ly * deg) + Math.abs(dv) / lv) * (s.id ? 0.6 : 1);   // 兩個點差不多近：先給已經跳起來的人
-    if (!best || score < best.score) best = { s, dy, dv, score, ly: ly * deg, lv };
+    const score = Math.abs(dy) / (ly * deg) + Math.abs(dv) / lv, off = Math.abs(dy) / (8 * deg) + Math.abs(dv) / 0.15, o = { s, dy, dv, score, off, ly: ly * deg, lv };   // off＝不管容許多寬，實際差多少
+    if (!best || score < best.score) best = o;
+    if (/^[42] 號位$/.test(s.name) && Math.abs(dy) <= o.ly && Math.abs(dv) <= lv && (!side || off < side.off)) side = o;
   }
+  // 12-24 使用者「舉給長攻但是快攻剛好可以打就把球打掉」：中間手起跳的地方常常跟 4 號位同一個方向、需要的力道也差不多（出手 63 度時幾乎一樣），以前一律算給跳起來的人
+  //   → 兩邊的球也對得準時算給兩邊；瞄中間手明顯比較準才算快攻
+  if (VM.on && !recv && best && best.s.kind === 'quick' && side && best.off + 0.5 > side.off) best = side;
   if (!best) return { yaw: shot.yaw, speed: shot.speed, spot: null, hit: false, bands, low };
   return { yaw: shot.yaw + clamp(best.dy, -best.ly, best.ly), speed: shot.speed * (1 + clamp(best.dv, -best.lv, best.lv)), spot: best.s, dy: best.dy, dv: best.dv, low, lv: best.lv,
     hit: Math.abs(best.dy) <= best.ly + 1e-6 && Math.abs(best.dv) <= best.lv + 1e-6, bands };
@@ -2041,7 +2045,7 @@ function vbDoManualSet(b, shot) {
   if (sideSpray) { const sd = Math.sign(right) || 1, sp = 2.5 + gameRandom() * 2; velocity.set(-fz * sd * sp - fx * 1.2, 4.5 + gameRandom() * 1.5, fx * sd * sp - fz * 1.2); }   // 往偏的那一邊（帶一點往後）噴走
   vbMine(b); walk.turn = null; pose = shot.back ? 'setBackOut' : 'setPush'; hands.visible = true; walk.flash = shot.back ? 0.85 : 0.5; walk.backLook = shot.back && VBSettings.values.cameraAssist !== false ? { t: 0, b, off: 0 } : null; skill.dip = 0.05; staPay(kind === 'set' ? 'set' : 'overhead');
   const pf = clamp((0.62 - q0) * 1.6, 0, 0.6) * (vbMyRole() === 'OPP' ? 0.3 : 1), fault = kind === 'set' && gameRandom() < pf ? (err > 0.06 ? 'held' : 'double') : null;
-  b.spike = null; b.setFault = fault; b.setTo = kind === 'set' && fix.spot && fix.spot.id ? fix.spot.id : null;   /* setTo＝快攻瞄的是誰。這兩個都要在 vbLaunch 之前記：擊球資料就是在裡面送給裁判的 */
+  b.spike = null; b.setFault = fault; b.setTo = kind === 'set' && fix.hit && fix.spot && fix.spot.id ? fix.spot.id : null;   /* setTo＝快攻瞄的是誰（12-24：真的對準他才算，沒對準就照落點找人）。這兩個都要在 vbLaunch 之前記：擊球資料就是在裡面送給裁判的 */
   let g = q; if (recv && ct && !vbPep() && typeof vbRecvGrade === 'function') g = vbRecvGrade(ct, cp, velocity, vin);   /* 上手接球同一套：看有沒有到位、弧度 */
   vbLaunch(b, cp, velocity, 'set', g); if (kind === 'set') vbMarkSet(b);
   recHit({ x: cp.x, y: cp.y, z: cp.z, v: velocity.length(), kind: 'set' });
