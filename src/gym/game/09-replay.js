@@ -273,7 +273,8 @@ function updateReplay(dt) {
     const T = A.tracks.get(id) || [], hit = A.hits.filter((h0) => h0.t <= RP.t && h0.t > RP.t - 2 && T.some((p0) => Math.abs(p0.t - h0.t) < 0.05 && Math.hypot(p0.x - h0.x, p0.y - h0.y, p0.z - h0.z) < 0.6)).pop();
     const from = Math.max(RP.t - 2, hit ? hit.t : -1);
     let tr = RP.trails.get(id);
-    if (!tr) { const col = INK.mode ? inkCol(vbTrailColor(1)) : vbTrailColor(1); tr = { glow: INK.mode ? inkMesh(RP_TRAIL_CAP) : vbTrailMesh(false, RP_TRAIL_CAP), core: vbTrailMesh(true, RP_TRAIL_CAP), halo: vbHaloSprite(col), T: { pts: [], col, fade: 1 } }; RP.g.add(tr.glow, tr.core, tr.halo); RP.trails.set(id, tr); }
+    if (tr && !!tr.glow.userData.ink !== inkOn()) { for (const mm of [tr.glow, tr.core, tr.halo]) { RP.g.remove(mm); if (mm !== tr.halo) mm.geometry.dispose(); mm.material.dispose(); } tr = null; }   /* 重播中換了設定 */
+    if (!tr) { const col = inkOn() ? inkCol(vbTrailColor(1)) : vbTrailColor(1); tr = { glow: inkOn() ? inkMesh(RP_TRAIL_CAP) : vbTrailMesh(false, RP_TRAIL_CAP), core: vbTrailMesh(true, RP_TRAIL_CAP), halo: vbHaloSprite(col), T: { pts: [], col, fade: 1 } }; RP.g.add(tr.glow, tr.core, tr.halo); RP.trails.set(id, tr); }
     // 光帶：沿著曲線每 6 cm 左右一點（一段最多切 16 份），點數超過上限就整體放寬間距
     if (tr.glow.userData.ink && T.length && T[0].cd === undefined) { T[0].cd = 0; for (let i = 1; i < T.length; i++) T[i].cd = T[i - 1].cd + Math.hypot(T[i].x - T[i - 1].x, T[i].y - T[i - 1].y, T[i].z - T[i - 1].z); }   /* 沿路公尺：新樣式的圖案要黏在空中 */
     const out = [], i0 = Math.max(0, rpTrackIdx(T, from)), i1 = rpTrackIdx(T, RP.t);

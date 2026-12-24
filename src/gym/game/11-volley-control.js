@@ -342,12 +342,16 @@ function vbTrailStart(b, q, kind) {
   b.trQ = q;   /* 12-17 跳字的評價照這個（跟光帶顏色同一個數） */
   const now = performance.now();
   for (const T of TRAIL.list) if (T.b === b) { vbTrailEnd(T, 3.5); T.halo.visible = false; T.noHalo = true; }   // 同一顆球再被碰到：舊的快速淡掉，光圈換新的
-  const style = inkStyle(kind), col = style ? inkCol(vbTrailColor(q)) : vbTrailColor(q);   /* style：新樣式（11-z-trail-ink.js）；0＝這裡原本的光帶 */
-  TRAIL.list.push({ b, col, style, pts: [{ p: vbTrailAt(b.m.position), t: now, s: 0 }], live: true, fade: 1, rate: 2, t0: now, glow: style ? inkMesh() : vbTrailMesh(), core: vbTrailMesh(true), halo: vbHaloSprite(col) });
-  TRAIL.list[TRAIL.list.length - 1].halo.userData.ballMesh = b.m;
-  if (style) TRAIL.list[TRAIL.list.length - 1].halo.material.map = inkHaloTex(style);
-  { const T = TRAIL.list[TRAIL.list.length - 1]; vbXray(T.glow, 0.35); vbXray(T.core, 0.35); vbXray(T.halo, 1).material.map = vbHaloRingTex(); }   /* 光帶被擋住的那一段淡淡畫出來；光圈被擋住照樣整圈 */
+  const T = { b, q, kind, pts: [{ p: vbTrailAt(b.m.position), t: now, s: 0 }], live: true, fade: 1, rate: 2, t0: now };
+  TRAIL.list.push(T); vbTrailDress(T);
   while (TRAIL.list.length > 12) vbTrailDrop(TRAIL.list[0]);
+}
+// 做出這條光帶要畫的東西（設定切換樣式時舊的收掉、照同一條路重做）
+function vbTrailDress(T) {
+  if (T.glow) for (const o of [T.glow, T.core, T.halo]) { scene.remove(o); if (o !== T.halo) o.geometry.dispose(); o.material.dispose(); vbXrayDrop(o); }
+  const style = T.style = inkStyle(T.kind), col = T.col = style ? inkCol(vbTrailColor(T.q)) : vbTrailColor(T.q);   /* style：新樣式（11-z-trail-ink.js）；0＝這裡原本的光帶 */
+  T.glow = style ? inkMesh() : vbTrailMesh(); T.core = vbTrailMesh(true); T.halo = vbHaloSprite(col); T.halo.userData.ballMesh = T.b.m; if (style) T.halo.material.map = inkHaloTex(style);
+  vbXray(T.glow, 0.35); vbXray(T.core, 0.35); vbXray(T.halo, 1).material.map = vbHaloRingTex();   /* 光帶被擋住的那一段淡淡畫出來；光圈被擋住照樣整圈 */
 }
 function vbTrailEnd(T, rate) { if (T.live) { T.live = false; T.rate = rate; } }
 function vbTrailDrop(T) {
@@ -454,9 +458,10 @@ function vbWarmFx() {
   if (WARM.done || (typeof LOBBY_MODE !== 'undefined' && LOBBY_MODE)) return; WARM.done = true;
   const wt0 = performance.now();   /* 12-15 開局卡頓紀錄：這次同步做了多久 */
   const far = new THREE.Vector3(0, -50, 0), show = [];
-  const glow = vbTrailMesh(), core = vbTrailMesh(true), halo = vbHaloSprite(new THREE.Color('#FFFFFF'));
-  for (const m of [glow, core]) { m.geometry.setDrawRange(0, 6); }
-  for (const m of [glow, core, halo]) { m.position.copy(far); m.visible = true; show.push(m); WARM.keep.push(m); }
+  const glow = vbTrailMesh(), core = vbTrailMesh(true), halo = vbHaloSprite(new THREE.Color('#FFFFFF')), ink = inkMesh(8);   /* 新舊兩種軌跡都準備：設定隨時可以切換 */
+  for (const st of [1, 4]) renderer.initTexture(inkHaloTex(st));
+  for (const m of [glow, core, ink]) { m.geometry.setDrawRange(0, 6); }
+  for (const m of [glow, core, ink, halo]) { m.position.copy(far); m.visible = true; show.push(m); WARM.keep.push(m); }
   vbRingsMake(); for (const m of [VB.ringLand, VB.ringSet, VB.ringPass]) { m.visible = true; show.push(m); }   // 地上的圈、發亮的球（以前另外同步編譯，而且編的是直接畫到螢幕的畫法，用不到）
   const ballW = [ballHot, ballMat, vbXrayBallMat()].map((mt) => { const b = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 12, 8), mt); b.position.copy(far); scene.add(b); show.push(b); WARM.keep.push(b); return b; });   // 12-15：一般的球也要（開賽前場上常常沒有球，第一顆球出來那格才編譯＋第一次畫）
   { const P = vbManualSetPathMake(); P.g.visible = true; show.push(P.g); }   // 按住 Q／E 時的舉球路線、落點圈（done 會再藏起來，之後照常由舉球開關）
@@ -467,7 +472,7 @@ function vbWarmFx() {
   try { if (!armL.cur) { const p0 = pose; pose = 'hold'; applyPose(0, true); pose = p0; } fpArmLook(); fpRealArms(); } catch (e) { console.warn('[預先準備] 手', e); }
   hands.visible = true;
   const aim = vbAimMake(), sand = mapWarmList(); aim.visible = true; show.push(aim); for (const m of sand) { m.position.copy(far); scene.add(m); show.push(m); WARM.keep.push(m); }
-  const done = () => { hands.visible = hv; for (const m of show) m.visible = false; vbWarmDraw([VB.ringLand, VB.ringSet, VB.ringPass, ...aim.children, halo, glow, core, ...sand, ...ballW]); };
+  const done = () => { hands.visible = hv; for (const m of show) m.visible = false; vbWarmDraw([VB.ringLand, VB.ringSet, VB.ringPass, ...aim.children, halo, glow, core, ink, ...sand, ...ballW]); };
   try {
     // 要照遊戲真正的畫法準備：場景是先畫到後製用的暫存畫面（composer），不是直接畫到螢幕，兩種的畫法不一樣
     const rt = renderer.getRenderTarget(); renderer.setRenderTarget(vbWarmRT());

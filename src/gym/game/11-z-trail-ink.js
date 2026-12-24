@@ -1,26 +1,11 @@
 // ---------------------------------------------------------------- 球軌跡的新樣式（12-24 使用者：光束加尾巴「還是沒有好看特別的感覺都跟大部分的遊戲一樣」→ 看了四種後「1、4試試看」）
 //   1 海報網點：印刷圓點加黑邊，留在球飛過的地方，越舊的點越小；4 筆刷揮痕：像用筆刷甩出去的一筆，尾巴斷開分岔（兩邊和光圈的黑線 12-24 使用者說不要，拿掉）
 //   顏色照舊（vbTrailColor：金／綠／紅），長度縮短：最多 LIFE 秒、LEN 公尺（先到的算）
-//   先只在測試站給使用者切換比較（左邊「測試」裡的「軌跡 網點／筆刷／混搭／舊」，混搭＝扣球筆刷、其他網點；網址 ?trail=1／4／5／0 也可以），正式站照舊；選定後拿掉切換和舊樣式
-const INK = { LIFE: 0.6, LEN: 4.6, mode: 0, NAMES: { 1: '網點', 4: '筆刷', 5: '混搭', 0: '舊' } };
-(function inkInit() {
-  let test = false, v = null;
-  try {
-    test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-    const u = new URLSearchParams(location.search).get('trail') ?? localStorage.getItem('vbTrail'); if (/^[0145]$/.test(u || '')) v = +u;
-  } catch (e) { /* 沒有 localStorage 就用預設 */ }
-  if (!test) return; INK.mode = v ?? 1;
-  if (typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
-  const make = () => {
-    const el = document.createElement('button'), L = [1, 4, 5, 0], show = () => { el.textContent = '軌跡 ' + INK.NAMES[INK.mode]; }; el.type = 'button';
-    el.style.cssText = 'position:fixed;left:max(8px,calc(env(safe-area-inset-left,0px) + 8px));top:calc(42% + 76px);z-index:60;padding:5px 9px;border-radius:8px;border:1px solid #ffffff55;background:#1B2638cc;color:#F2B705;font:700 13px system-ui,sans-serif;cursor:pointer';
-    el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); INK.mode = L[(L.indexOf(INK.mode) + 1) % L.length]; try { localStorage.setItem('vbTrail', String(INK.mode)); } catch (er) { /* ignore */ } vbTrailClear(); show(); });
-    el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
-    show(); testDock(el);
-  };
-  if (document.body) make(); else addEventListener('DOMContentLoaded', make);
-})();
-const inkStyle = (kind) => (INK.mode === 5 ? (kind === 'spike' ? 4 : 1) : INK.mode);
+//   12-24 使用者選「混搭」：扣球（跳發也算）筆刷、其他網點；設定「畫面」裡的「新版球軌跡」關掉＝原本的光帶（11-volley-control.js），比賽中、重播中切換馬上換
+const INK = { LIFE: 0.6, LEN: 4.6 };
+const inkOn = () => VBSettings.values.trailInk !== false;
+const inkStyle = (kind) => (!inkOn() ? 0 : kind === 'spike' ? 4 : 1);
+addEventListener('vb-settings-change', () => { for (const T of TRAIL.list.slice()) if (!!T.style !== inkOn()) { if (T.live) vbTrailDress(T); else vbTrailDrop(T); } });   // 正在飛的那顆也換，不用等下一次碰球
 // 場館的色調（AgX）會把亮色洗白，金色變米色：先加濃再壓暗一點，畫面上才是原本說好的金／綠／紅。手機直接畫、沒有那一層，不用調
 function inkCol(col) {
   if (PHONE_DIRECT) return col;
@@ -34,12 +19,13 @@ function inkMesh(cap) {
   geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.setDrawRange(0, 0);
   const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
-    uniforms: { H: { value: new THREE.Vector4() }, R: { value: 0 }, N: { value: 2 }, C: { value: new THREE.Color() }, W: { value: 0.2 }, K: { value: 1 }, S: { value: 1 }, A: { value: 1 } },
+    uniforms: { H: { value: new THREE.Vector4() }, R: { value: 0 }, Z: { value: 0 }, N: { value: 2 }, C: { value: new THREE.Color() }, W: { value: 0.2 }, K: { value: 1 }, S: { value: 1 }, A: { value: 1 } },
     vertexShader: 'attribute vec4 ink; uniform vec4 H; varying vec4 vI; varying vec3 vP, vH; void main() { vI = ink; vP = (modelViewMatrix * vec4(position, 1.0)).xyz; vH = (modelViewMatrix * vec4(H.xyz, 1.0)).xyz; gl_Position = projectionMatrix * vec4(vP, 1.0); }',
-    fragmentShader: `uniform vec3 C; uniform float W, K, S, A, N, R; uniform vec4 H; varying vec4 vI; varying vec3 vP, vH;
+    fragmentShader: `uniform vec3 C; uniform float W, K, S, A, N, R, Z; uniform vec4 H; varying vec4 vI; varying vec3 vP, vH;
       const vec3 INKC = vec3(0.005, 0.009, 0.017), CREAM = vec3(1.0, 0.905, 0.738);
       void main() {
         float s = vI.x / K, v = vI.y, u = vI.z; vec4 o;
+        { float q = max(0.0, W - (vI.x - Z)); if (q * q + v * v * W * W > W * W) discard; }   // 起點（碰到球的地方）收成圓的
         if (R > 0.0) { if (length(cross(normalize(vP), vH)) < R) discard; }   // 光圈還在：不疊到球身上
         else { float q = max(0.0, W - (H.w - vI.x)); if (q * q + v * v * W * W > W * W) discard; }   // 球被下一個人碰走、光圈收掉了：露出來的那頭收成圓的
         if (S < 2.0) {   // 海報網點：錯開排的圓點，黑邊
@@ -70,7 +56,7 @@ function inkBuild(T, m, now, replay) {
   // 圖案大小在碰球那一刻照離鏡頭多遠決定，之後不變（飛到一半變大小會閃）；太遠還畫小點會糊成一片
   if (T.inkK === undefined) T.inkK = (TRAIL.haloR / 0.171) * clamp(P[0].p.distanceTo(cam) / 7, 1, 1.7);
   if (T.inkN === undefined) T.inkN = P[0].p.distanceTo(cam) < 9 ? 2 : 1;   // 網點排幾排：近的 5 排、遠的 3 排
-  for (const mt of [m.material, m.userData.xray?.material]) if (mt) { mt.uniforms.C.value.copy(T.col); mt.uniforms.W.value = W; mt.uniforms.H.value.set(P[n - 1].p.x, P[n - 1].p.y, P[n - 1].p.z, D[n - 1]); mt.uniforms.R.value = T.noHalo ? 0 : TRAIL.haloR * 0.66; mt.uniforms.N.value = T.inkN; mt.uniforms.K.value = T.inkK; mt.uniforms.S.value = T.style; mt.uniforms.A.value = mt === m.material ? 1 : 0.35; }
+  for (const mt of [m.material, m.userData.xray?.material]) if (mt) { mt.uniforms.C.value.copy(T.col); mt.uniforms.W.value = W; mt.uniforms.H.value.set(P[n - 1].p.x, P[n - 1].p.y, P[n - 1].p.z, D[n - 1]); mt.uniforms.Z.value = D[0]; mt.uniforms.R.value = T.noHalo ? 0 : TRAIL.haloR * 0.66; mt.uniforms.N.value = T.inkN; mt.uniforms.K.value = T.inkK; mt.uniforms.S.value = T.style; mt.uniforms.A.value = mt === m.material ? 1 : 0.35; }
   for (let i = 0; i < n; i++) {
     const q = P[i].p; TR_D.subVectors(P[Math.min(n - 1, i + 1)].p, P[Math.max(0, i - 1)].p); TR_V.subVectors(cam, q); TR_S.crossVectors(TR_D, TR_V);
     const L = TR_S.length(), Lr = L / ((TR_D.length() * TR_V.length()) || 1);   /* 寬度方向要連續：跟 vbTrailBuild 一樣 */
