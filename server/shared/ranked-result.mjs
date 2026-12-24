@@ -19,7 +19,7 @@ export async function settleRanked({ code, rk, d, present, skip = null, ratingsO
   const aiIds = Array.isArray(d.team) ? d.team.map(t => (Array.isArray(t) ? t : []).filter(id => /^ai/.test(id))) : [[], []];
   const aiR = aiIds.map(t => t.map(id => botRating(id)).filter(Number.isFinite));
   const rtOf = id => Number(d.rate?.[id]?.rt), teamRt = t => { const v = (Array.isArray(d.team?.[t]) ? d.team[t] : []).map(rtOf).filter(Number.isFinite); return v.length > 1 ? v.reduce((s, x) => s + x, 0) / v.length : NaN; };
-  const perfOf = player => { const p = teams.flat().find(x => x.player === player); return p ? perfFactor(rtOf(p.id), teamRt(teamOf(p.id))) : 0; };
+  const perfOf = player => { const p = teams.flat().find(x => x.player === player); return p ? perfFactor(rtOf(p.id), teamRt(teamOf(p.id)), { n, botMate: aiIds[teamOf(p.id)].length > 0 }) : 0; };   // n＝2：2 對 2 門檻減半（elo.mjs）
   const changes = rankedChanges({ teams, n, lv: pl.lv, winner, left, sets: multi ? A : null, sc: multi ? null : A, aiRatings: aiR })
     .map(c => { const f = left.includes(c.player) ? 0 : perfOf(c.player); return f ? { ...c, base: c.delta, delta: perfDelta(c.delta, c.won, f), after: Math.max(0, c.before + perfDelta(c.delta, c.won, f)), perf: f } : { ...c, base: c.delta }; })   // 2026-12-12 表現：跟隊上平均比（base＝表現加成前，12-16 結算畫面拆開寫）
     .map(c => applyShields(c, ratings.get(c.player), left.includes(c.player)))   // 2026-12-07 保段盾牌
