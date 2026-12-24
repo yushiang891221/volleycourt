@@ -1917,7 +1917,7 @@ function vbManualSetMove(vx, vz) {
   return [ux * sp, uz * sp];
 }
 /* 12-22 使用者「先做a,b 只給手機」A：輪到你舉球（或按住舉）就自動跑到球下：落點 7 m 內才起跑（說好 5 m；實測 2 對 2 隊友一傳離舉球的人 4.6～5.8 m，5 m 一半不跑 → 7 m）、一般跑速 2.6 m/s、0.15 秒加到跑速、最後 0.5 m 慢慢減速；
-   推搖桿超過 3 成＝這一球都聽玩家的（跟手機接球輔助同一套）。手機接球輔助設「關」也一起關（共用 VB.assist，使用者這次不分開） */
+   推搖桿超過 3 成＝這一球都聽玩家的（跟手機接球輔助同一套）。12-24 起手機接球輔助不能關，這個也一律開 */
 const SET_RUN_M = 7;
 function vbSetRun(L, vx, vz) {
   if (!L || (VB.srun && VB.srun.b !== L.b)) VB.srun = null;
@@ -2383,12 +2383,11 @@ function vbAssist(inputMag, dt) {
   return typeof vbRcvRun === 'function' ? vbRcvRun(best, inputMag, dt) : null;   // （自動檢查只抽出 vbAssist 時沒有 vbRcvRun）
 }
 /* 12-22 接球輔助改版（使用者：「無論老手新手都可以開 又不會覺得視角或是人物位移一直被強拉」；選「預設 5 公尺」「舊的輔助拿掉」；規格 競品研究/規格_接球輔助.md）
-   - 只有按住接球（電腦 V、手機接球鈕）才自動跑到落點；落點在設定距離（VB.assistM：關／3／5／7／10 m）內才跑。舊的「沒按也每秒 1.3 m 帶過去、推方向只減半」拿掉。
+   - 只有按住接球（電腦 V、手機接球鈕）才自動跑到落點；落點在設定距離（VB.assistM：手機固定 5 m；電腦預設關、打開也是 5 m）內才跑。舊的「沒按也每秒 1.3 m 帶過去、推方向只減半」拿掉。
    - 這一球推過方向超過 3 成＝整球聽玩家的，放開也不再接手；換一球才重算（VB.rcv 跟著 VB.target 的球）。
    - 只移動身體、不轉鏡頭；0.15 秒加到跑速、最後 0.5 m 慢慢減速；跑速＝一般跑步 2.6 m/s（自己衝刺 4.9 比較快）。
    - 球 0.5 秒內到：最多再多滑 0.5 m 對準前臂平台。接得好不好照舊看手臂角度和時機。
    - 接球時機（手臂抬起角度）從跑到位（離平台 25 cm 內）才開始算，不是從按下（使用者 12-22 選） */
-const vbAssistM = (v) => v === false ? 0 : typeof v === 'number' && isFinite(v) ? Math.min(10, Math.max(0, v)) : 5;   // 舊存檔 true＝5 m、false＝關
 function vbRcvHold() { return !!(walk.recv && walk.recv.hold && !walk.recv.dive) && !walk.air && !walk.dive && !(walk.down > 0); }
 const RCV_RUN = 2.6;
 function vbRcvRun(best, inputMag, dt) {

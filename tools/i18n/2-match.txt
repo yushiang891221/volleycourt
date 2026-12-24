@@ -106,7 +106,6 @@ Play One｜球館 | Play One | Play One
 衝刺中按接球鍵就會撲救 | Press Pass while sprinting to dive | ダッシュ中に「レシーブ」でフライング
 按住攔網鍵起跳，左右拖移動雙手 | Hold Block to jump, drag sideways to move your hands | 「ブロック」長押しでジャンプ、左右ドラッグで手を動かす
 設定裡可以調按鍵位置和大小 | You can move and resize the buttons in Settings | ボタンの位置と大きさは設定で変えられます
-設定裡可以改接球輔助的距離 | You can change the pass assist range in Settings | レシーブ補助の距離は設定で変えられます
 開啟陀螺儀後，轉手機就能轉視角 | With gyro on, turn your phone to look around | ジャイロをオンにすると、スマホの傾きで見回せます
 按住 {} 集氣，放開把球推出去 | Hold {0} to charge, let go to push the ball | {0} を長押しでため、離してボールを送る
 按住 {} 是背舉，往身後推 | Hold {0} for a back set | {0} 長押しでバックトス
