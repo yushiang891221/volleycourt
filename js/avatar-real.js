@@ -2040,7 +2040,7 @@ function driveReal0(av, dt) {
         ox = Math.max(-0.15, Math.min(0.15, lat)) * k; oy = Math.max(-0.08, Math.min(0.08, dy)) * k;
       }
       // 12-24 使用者「手會一直抖」：預測的碰球點一格一格跳、球一過去就沒有 → 手跟著一格跳 15 公分。改成順順地移過去、順順地回來
-      { const f = globalThis.__rawBlk ? 1 : 1 - Math.exp(-dt * 16); bo[0] += (ox - bo[0]) * f; bo[1] += (oy - bo[1]) * f; C.addScaledVector(side, bo[0] * ds); C.y += bo[1] * ds; }
+      { const f = 1 - Math.exp(-dt * 16); bo[0] += (ox - bo[0]) * f; bo[1] += (oy - bo[1]) * f; C.addScaledVector(side, bo[0] * ds); C.y += bo[1] * ds; }
       for (const sd of ['r', 'l']) {
         const sx = sd === 'l' ? 1 : -1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = sx > 0 ? SL : SR;
         const tgt = C.clone().addScaledVector(side, sx * BLK_GAP / 2 * ds), pole = S.clone().addScaledVector(side, sx * 0.4).add(V(0, -0.3, 0));
