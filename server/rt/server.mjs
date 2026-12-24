@@ -24,7 +24,7 @@ import { accessJwtOk } from '../shared/ops-auth.mjs';
 import { SUPABASE_URL } from '../../js/auth-config.js';
 import { keepAlive } from '../shared/heartbeat.mjs';
 import { createGuestGate, guestIp } from '../shared/guest-gate.mjs';   // 12-24 訪客模式：不登入的人走自己的網址、自己的房間，跟下面的 rooms、hosts、rankedRooms 完全分開
-import { createGuestRooms, GUEST_CODE } from './guest-rooms.mjs';
+import { createGuestRooms, GUEST_CODE, alive } from './guest-rooms.mjs';
 import { createGuestQueue } from '../shared/guest-queue.mjs';
 import { cardFor, STYLES } from '../../engine/ai-brain.js';
 import { voiceAllowed, voiceMates, voiceGroups, createIce, cleanSignal } from '../shared/voice.mjs';   // 12-21 比賽語音：只牽線＋發轉接通行證，聲音不經過台北
@@ -131,16 +131,17 @@ function roomJoin(ws, name, id, player, b = false) {
   ws.send(JSON.stringify({ k: 'hello', members: others.map(o => o.meta).filter(a => a.d).map(a => ({ id: a.id, ...a.d })) }));
   if (rk?.go && !rk.goFf && !rk.started) ws.send(JSON.stringify({ k: 'm', t: 'cup-go', d: {}, f: HOST_ID }));   // 主辦按過不等了：晚進來、重新整理的人也不用再等
   if (watch && rk?.cup?.bench?.some(t => t.some(x => x.player === player))) setTimeout(() => { cupBenchFill(name); cupBenchList(name); }, 0);   // 12-22 替補進觀眾席：有斷線的座位就換他上、場上的人看得到他
-  ws.on('message', (raw, binary) => {
+  ws.on('message', safeMsg((raw, binary) => {
     if (binary) return;
     const msg = raw.toString();
-    if (msg === 'ping') { ws.send('pong'); return; }
+    if (msg === 'ping') { pong(ws); return; }
     if (msg.length > MAX_BYTES) return;
     const now = Date.now(), me = ws.meta;
     if (now - me.t > 1000) { me.t = now; me.n = 0; }
     if (++me.n > MAX_RATE * 2) { ws.close(1008, 'rate limit'); return; }
     if (me.n > MAX_RATE) return;
     let m; try { m = JSON.parse(msg); } catch (_) { return; }
+    if (!m || typeof m !== 'object') return;
     if (m.k === 'm' && m.t === 'cup-go') { cupGo(name, set, ws); return; }   // 12-21 盃賽主辦「不等了，直接開打」（選手、觀眾都可以按，伺服器查是不是主辦）
     if (me.w) { if (m.k === 'm' && m.t === 'room-match-sync') watchSync(name, ws); return; }   // 觀眾只收：送來的都不轉給別人，只回他要的開賽資料
     if (m.k === 'm' && m.t === 'cup-sub') { cupSubMsg(name, ws, m.d); return; }   // 12-22 盃賽替補：局間休息、暫停中「換某某上場」
@@ -211,7 +212,7 @@ function roomJoin(ws, name, id, player, b = false) {
       const h = hosts.get(name); if (h && (h.running || m.t === 'room-match-sync')) h.receive(m.t, m.d, me.id);
       if (m.t === 'room-match-sync' && m.d?.stalled && ws.bufferedAmount > 0) console.log('[比賽]', name, '收不到資料時伺服器還沒送出去的量', me.id, ws.bufferedAmount);   // 12-10 查手機下行卡住：是伺服器塞住還是路上掉包
     }
-  });
+  }));
   ws.on('close', (code) => {
     set.delete(ws);
     const me = ws.meta;
@@ -599,7 +600,7 @@ const L = {
     this.send(ws, { k: 'state', players: this.players(), rooms: this.publicRooms(), chats: this.data.chats, dm: 1, lfg: 1 });   // dm:1＝支援好友私訊通知（dm-ping），舊版沒有、網頁就不送
     if (this.data.notice && Date.now() - this.data.notice.at < 180e3) this.send(ws, { k: 'notice', notice: this.data.notice });   // 12-11 3 分鐘內的公告補給剛連上的人
     { const mi = maint.info(); if (mi) this.send(ws, { k: 'maint', maint: mi }); }   // 12-18 維修倒數（大廳右上）
-    ws.on('message', (raw, binary) => { const s = raw.toString(); if (s === 'ping') { ws.send('pong'); return; } this.message(ws, binary ? null : s); });
+    ws.on('message', safeMsg((raw, binary) => { const s = raw.toString(); if (s === 'ping') { pong(ws); return; } this.message(ws, binary ? null : s); }));
     ws.on('close', () => { this.socks.delete(ws); parties.bye(ws); this.bye(ws); cupWait.bye(ws); });
   },
   message(ws, raw) {
@@ -1018,11 +1019,20 @@ const server = http.createServer((req, res) => {
   }
   res.writeHead(404, { 'content-type': 'text/plain' }); res.end('volleycourt rt');
 });
+// 12-24 效能錯誤：一條連線的怪資料只能影響他自己，不能讓整台當掉
+//   safeMsg：處理訊息時出錯 → 那一則不算（紀錄 10 秒最多一行）；pong：網頁幾秒才送一次 ping，一秒超過 10 次不回、超過 200 次或不收回覆就斷
+let badMsgAt = 0;
+const safeMsg = f => (raw, binary) => { try { f(raw, binary); } catch (e) { if (Date.now() - badMsgAt > 10000) { badMsgAt = Date.now(); console.warn('[連線] 看不懂的訊息', e && e.stack || e); } } };
+function pong(ws) {
+  const now = Date.now(); if (now - (ws.pingAt || 0) > 1000) { ws.pingAt = now; ws.pingN = 0; }
+  if (++ws.pingN > 200) { ws.terminate(); return; }
+  if (ws.pingN <= 10 && ws.readyState === 1 && alive(ws)) ws.send('pong');
+}
 const DEFLATE = { threshold: 512, serverMaxWindowBits: 13, zlibDeflateOptions: { level: 6, memLevel: 7 }, serverNoContextTakeover: false };   /* 12-05：比賽畫面是 JSON，壓縮後流量少一半以上；訊息數不變。12-20 視窗 2KB→8KB、壓縮 3→6 級（使用者「好」，台北照流量扣錢）：本機 6 對 6 比賽資料少一半，每條連線多約 24KB 記憶體。不可設 clientMaxWindowBits：iPhone Safari／Firefox 沒帶這個參數會被回 400、整個大廳連不上 */
-const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_BYTES * 2, perMessageDeflate: DEFLATE, handleProtocols: () => 'volleycourt' });
+const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_BYTES * 2, perMessageDeflate: DEFLATE, autoPong: false, handleProtocols: () => 'volleycourt' });
 // ---- 12-24 訪客模式：/guest（排隊，server/shared/guest-queue.mjs）、/guest-room/房號（比賽，要有那個座位的票）。
 //   訪客沒有登入通行證，所以不經過 verifiedPlayer；/lobby、/room 照舊一定要登入，訪客進不去。有帳號的人也進不了訪客房（/room/ 遇到訪客房號直接擋）
-const gwss = new WebSocketServer({ noServer: true, maxPayload: MAX_BYTES, perMessageDeflate: DEFLATE, handleProtocols: () => 'volleycourt' });
+const gwss = new WebSocketServer({ noServer: true, maxPayload: MAX_BYTES, perMessageDeflate: DEFLATE, autoPong: false /* 網頁不會送內建 ping，不回 */, handleProtocols: () => 'volleycourt' });
 const guestLog = (...a) => console.log('[訪客]', ...a.map(x => typeof x === 'string' ? x.replace(/^\[訪客\] ?/, '') : x));
 const guestGate = createGuestGate({ log: guestLog, locked: () => maint.rankedLock(),
   load: () => ({ matches: [...hosts.values()].filter(h => h.running).length, busy: Date.now() - (LAG.busyAt || 0) < 60e3 }) });
@@ -1039,11 +1049,13 @@ function guestUpgrade(req, socket, head, url, reject) {
   gwss.handleUpgrade(req, socket, head, ws => {
     guestGate.enter(ip); ws.on('close', () => guestGate.leave(ip)); ws.on('error', () => {});
     if (room) { guestRooms.join(ws, code, me); return; }
-    ws.meta = { ip }; let t = 0, n = 0; ws.on('message', () => { const now = Date.now(); if (now - t > 10000) { t = now; n = 0; } if (++n > 30) ws.close(1008, 'rate limit'); });   // 排隊用不到幾則
+    ws.meta = { ip }; let t = 0, n = 0; const count = () => { const now = Date.now(); if (now - t > 10000) { t = now; n = 0; } if (++n > 30) ws.terminate(); };   // 排隊用不到幾則
+    for (const e of ['message', 'ping', 'pong']) ws.on(e, count);
     guestQueue.join(ws);
   });
 }
 server.on('upgrade', async (req, socket, head) => {
+  socket.on('error', () => {});   // 12-24 握手中途（例如正在查登入）對方斷線：沒接住會讓整台當掉
   const reject = (code, text) => { socket.write(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\n\r\n`); socket.destroy(); };
   try {
     const url = new URL(req.url, 'http://x');
@@ -1066,8 +1078,8 @@ server.on('upgrade', async (req, socket, head) => {
     if (lobby) {
       const t = url.searchParams.get('token');
       if (!/^[\w-]{8,40}$/.test(id) || !/^[\w-]{24,80}$/.test(t || '')) return reject(400, 'Bad Request');
-      wss.handleUpgrade(req, socket, head, ws => L.join(ws, id, t, player, url.searchParams.get('pd') === '1'));
-    } else wss.handleUpgrade(req, socket, head, ws => roomJoin(ws, m[1], id, player, url.searchParams.get('b') === '1'));
+      wss.handleUpgrade(req, socket, head, ws => { ws.on('error', () => {}); L.join(ws, id, t, player, url.searchParams.get('pd') === '1'); });   // 超大訊息、斷線的錯誤要接住
+    } else wss.handleUpgrade(req, socket, head, ws => { ws.on('error', () => {}); roomJoin(ws, m[1], id, player, url.searchParams.get('b') === '1'); });
   } catch (e) { console.warn('upgrade failed', e.message); reject(500, 'Internal Server Error'); }
 });
 keepAlive(wss); keepAlive(gwss);

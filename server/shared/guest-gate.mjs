@@ -28,7 +28,7 @@ export function createGuestGate({ file = process.env.GUEST_FILE || '/etc/volleyc
     let raw = null; on = true; cfg = { ...DEF, skipBusy: false };
     try { raw = read(file); } catch (e) { if (e && e.code && e.code !== 'ENOENT') on = false; }
     if (raw != null) try {
-      const j = JSON.parse(raw); if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('格式');
+      const j = JSON.parse(raw.replace(/^\uFEFF/, '')); if (!j || typeof j !== 'object' || Array.isArray(j)) throw new Error('格式');
       on = !('on' in j) || j.on === true;
       cfg.skipBusy = j.skipBusy === true;   // 測試用：慢的機器（GitHub）不看忙不忙
       for (const k of Object.keys(DEF)) if (Number.isInteger(j[k]) && j[k] >= 0) cfg[k] = Math.min(MAX[k], j[k]);

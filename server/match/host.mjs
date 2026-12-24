@@ -16,6 +16,13 @@ const BACK_GRACE = 5000;   // 換回來後多給 5 秒載入（網頁還沒開�
 const FUN_LOG = new URL('../../logs/fun-items.jsonl', import.meta.url);
 const FUN_KINDS = ['water', 'banana', 'ice', 'smoke', 'shrink', 'shield', 'pan', 'dash', 'spring', 'magnet'];
 
+// 位置裡要拿來算的欄位：手上的球 b 要三個有限數字、拋球 tp 要八個，不是就當沒有（12-24；以前 b:{} 會讓整台當掉）
+const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
+function cleanSt(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return {};
+  if ((d.b == null || nums(d.b, 3)) && (d.tp === undefined || nums(d.tp, 8))) return d;
+  const o = { ...d }; if (o.b != null && !nums(o.b, 3)) o.b = null; if (!nums(o.tp, 8)) delete o.tp; return o;
+}
 export class MatchHost {
   // publish(t, d)：把訊息送給房間裡所有人（寄件人是 srv）
   constructor(publish, log = () => {}) {
@@ -86,7 +93,10 @@ export class MatchHost {
     clearInterval(this.timer); this.timer = setInterval(() => this.tick(), TICK);
     this.log('match start', JSON.stringify({ six: !!d.six, seats }));
   }
-  tick() {
+  // 12-24 效能錯誤查到：暫停那段、收訊息那段沒有保護，一則怪資料就讓整台伺服器當掉、所有房間一起斷 → 出錯只收掉這一場
+  tick() { try { this.tickOnce(); } catch (e) { this.fail(e); } }
+  fail(e) { this.log('match error', e && e.stack || e); this.stop(); this.publish('srv-fail', { why: String(e && e.message || e).slice(0, 200) }); }   // 叫大家改回房主電腦裁判
+  tickOnce() {
     const now = performance.now(); let dt = (now - this.last) / 1000; this.last = now;
     this.tickPerf(now, dt);
     // 12-22 伺服器自己卡住（兩格隔超過 1 秒）：這段時間大家都不可能回畫格 → 回報時間往後挪，不算他們斷線
@@ -125,7 +135,7 @@ export class MatchHost {
     }
     if (this.itStat) this.itTrack();
     const t0 = performance.now();
-    try { this.g.hostStep(dt); } catch (e) { this.log('match error', e && e.stack || e); this.stop(); this.publish('srv-fail', { why: String(e && e.message || e).slice(0, 200) }); }   // 比賽途中出錯：叫大家改回房主電腦裁判
+    try { this.g.hostStep(dt); } catch (e) { this.fail(e); }   // 比賽途中出錯
     if (this.g.VM.phase === 'over' || !this.g.VM.on) {
       // 2026-11-20：每一格是先送狀態、再更新比賽，打完那一格的「結束」以前沒送出去就停了 → 網頁以為伺服器斷線、房主電腦在背景自動開一局。停之前強制送最後一次
       try { const g = this.g; g.NET.forceSt = true; if (g.VM.wire) g.VM.wire.dirty = true; g.netTick(0, performance.now()); if (g.vmWireTick) g.vmWireTick(); } catch (e) { this.log('final state error', e && e.message); }
@@ -147,7 +157,10 @@ export class MatchHost {
     this.log('tick perf', JSON.stringify({ six, real, n: P.n, avg: +(P.sum / P.n).toFixed(2), max: Math.round(P.max), c10: P.c10, c30: P.c30, gapMax: Math.round(P.gapMax), g50: P.g50, g100: P.g100 }));
   }
   // 房裡的人送來的訊息（擊球請求、位置、量延遲…）
-  receive(t, d, from) {
+  receive(t, d, from) {   // 怪資料：那一則不算，比賽照打（12-24；紀錄 10 秒最多一行，免得被灌爆）
+    try { this.receiveMsg(t, t === 'st' ? cleanSt(d) : d, from); } catch (e) { if (!(Date.now() - this.badAt < 10000)) { this.badAt = Date.now(); this.log('receive error', String(t).slice(0, 20), from, e && e.message); } }
+  }
+  receiveMsg(t, d, from) {
     if (from === HOST_ID) return;
     if (this.subbed?.has(from)) {   // 電腦代打中：他送來的擊球、位置都不算；他要比賽資料＝連回來了 → 換回他打
       if (t !== 'room-match-sync') return;
@@ -207,6 +220,8 @@ export class MatchHost {
   }
   // 除錯：擊球請求為什麼被拒（DEBUG_CLAIM=1 時才印）
   debugClaim(d, from) {
+    if (Date.now() - (this.clAt || 0) > 60000) { this.clAt = Date.now(); this.clN = 0; } if (++this.clN > 60) return;   // 一場一分鐘最多記 60 筆
+    if (!Array.isArray(d?.ball?.p)) { this.log('claim', JSON.stringify({ from, bad: '沒有球的位置' })); return; }
     const g = this.g, w = g.VM.wire, now = performance.now(), peer = g.NET.peers.get(from)?.last;
     const at = Math.min(now, Math.max(now - 900, d.at));
     const hist = w ? w.history.filter(h => h.seq === d.base && Math.abs(h.at - at) < 150 && !h.floor) : [];
