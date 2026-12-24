@@ -20,6 +20,9 @@ export const SHOE_STYLES = [
   { n: '紅白', g: 'curve1', c: { up: '#D7262E', mesh: '#C92028', g: '#F6F6F4', gl: '#D7262E', heel: '#B81E25', col: '#1E1F24', mid: '#F6F6F4', plate: '#1E1F24', sole: '#1E1F24', lace: '#F6F6F4', dot: '#F6F6F4' } },
   { n: '螢光黃・黑', g: 'curve', c: { up: '#E3F23A', mesh: '#D6E62E', g: '#1E1F24', gl: '#E3F23A', heel: '#1E1F24', col: '#1E1F24', mid: '#F3F3F1', plate: '#1E1F24', sole: '#1E1F24', lace: '#1E1F24', dot: '#1E1F24' } },
   { n: '白藍', g: 'curve', c: { up: '#F5F6F8', mesh: '#E3E7EE', g: '#2350C8', gl: '#F5F6F8', heel: '#D3DBEA', col: '#1A2C66', mid: '#F3F4F6', plate: '#2350C8', sole: '#2350C8', lace: '#F5F6F8', dot: '#2350C8' } },
+  // 12-25 商店賣的兩雙（使用者挑的）
+  { n: '櫻花粉', g: 'curve', c: { up: '#FBEFF2', mesh: '#F6DCE4', g: '#F27FA5', gl: '#FFFFFF', heel: '#F7BFD0', col: '#D9557F', mid: '#FFFFFF', plate: '#F27FA5', sole: '#F9A9C0', lace: '#FFFFFF', dot: '#D9557F' } },
+  { n: '夜光', g: 'curve', c: { up: '#17181D', mesh: '#22242B', g: '#5BFFB0', gl: '#17181D', heel: '#101115', col: '#5BFFB0', mid: '#23252C', plate: '#5BFFB0', sole: '#5BFFB0', lace: '#5BFFB0', dot: '#5BFFB0' } },
 ];
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
