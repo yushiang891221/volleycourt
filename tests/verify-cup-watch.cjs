@@ -145,6 +145,11 @@ const root = path.resolve(__dirname, '..');
     assert.match(sv, /m\.k === 'cup-chat'/); assert.match(sv, /cupWait\.chat\(ws, Number\(m\.id\), maskText\(text\)\)/); assert.match(sv, /cups\.teamOf\(id, p\.player\)\.then\(t => \{ if \(t != null\) cupWait\.setTeam\(ws, id, t\)/);
     assert.match(cup, /if \(m\.e === 'onair'\) \{ onAir\(m\); return; \}/); assert.match(cup, /\.oa-go'\)\.onclick = \(\) => \{ el\.remove\(\); watchRoom\(id, room\); \}/);
     assert.match(cup, /k: 'cup-chat', id: wait\.id, text/); assert.match(cup, /if \(m\.e === 'chat'\)/);
+    // 12-24 主辦重打、改判關掉的房間（cancelled）：按「回到比賽」、重新整理大廳都不能帶回舊房間；定時處理出錯不能讓伺服器結束
+    { const cut = (n) => { const i = sv.indexOf('function ' + n + '('); assert.ok(i > 0); return sv.slice(i, sv.indexOf('\n}\n', i) + 2); }, sent = [], mkRk = (o) => ({ cup: { id: 5 }, byId: new Map([['a', 'P1']]), plan: { picks: ['a'], count: 6, host: 'a', ids: [] }, at: 0, ...o });
+      const rooms5 = new Map([['OLD', mkRk({ cancelled: true })], ['NEW', mkRk({})]]), hosts5 = new Map([['OLD', { running: true, g: { VM: { on: true, phase: 'rally' } } }], ['NEW', { running: true, g: { VM: { on: true, phase: 'rally' } } }]]);
+      const F = new Function('rankedRooms', 'hosts', 'rooms', 'L', 'console', cut('cupEnter') + cut('rankedActiveFor') + 'return { cupEnter, rankedActiveFor };')(rooms5, hosts5, new Map(), { send: (w, m) => sent.push(m.room || m.reason) }, { log() {} }), ws5 = { meta: { player: 'P1' } };
+      F.cupEnter(ws5); F.rankedActiveFor(ws5); assert.deepEqual(sent, ['NEW', 'NEW']); rooms5.delete('NEW'); F.cupEnter(ws5); F.rankedActiveFor(ws5); assert.deepEqual(sent.slice(2), ['比賽已經結束']); assert.match(sv, /setInterval\(\(\) => cups\.tick\(\)\.catch\(/); }
     // 12-21 主辦「不等了，直接開打」：選手、觀眾都能送（伺服器查 cup_can_run）；有隊整隊沒來＝不放行開賽、等判棄賽；比賽頁收到就不再等
     const net7 = fs.readFileSync(path.join(__dirname, '../src/gym/game/07-net.js'), 'utf8'), go = fs.readFileSync(path.join(__dirname, '../src/gym/game/07-z-cup-go.js'), 'utf8');
     assert.ok(sv.indexOf("m.t === 'cup-go') { cupGo(name, set, ws)") > 0 && sv.indexOf("m.t === 'cup-go') { cupGo(name, set, ws)") < sv.indexOf('if (me.w) {'), '觀眾也能按（在觀眾只收那行前面）');

@@ -79,6 +79,8 @@ begin
   if exists (select 1 from jsonb_object_keys(p_plan) x where x not in ('p2', 'p3', 'p4', 'p5', 'ko', 'k2', 'k1', 'k0')) then return false; end if;
   foreach k in array array['p2', 'p3', 'p4', 'p5', 'ko', 'k2', 'k1', 'k0'] loop
     if p_plan ? k then
+      -- 只收完整的時間（年-月-日T時:分…＋時區）：「261226」這種資料庫看得懂、網頁和台北會算成別的年份
+      if jsonb_typeof(p_plan->k) <> 'string' or (p_plan->>k) !~ '^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]{1,6})?)?(Z|[+-][0-9]{2}:[0-9]{2})$' then return false; end if;
       v := (p_plan->>k)::timestamptz;
       if v is null or v <= last or v > p_start + interval '30 days' then return false; end if;
       last := v;
@@ -225,6 +227,30 @@ end; $$;
 revoke all on function public.cup_edit(bigint, jsonb) from public, anon;
 grant execute on function public.cup_edit(bigint, jsonb) to authenticated;
 
+-- 邀請碼：10 分鐘內猜錯 5 次就先擋住（算帳號，不分哪一場）。猜錯要記下來，所以回 false、不丟錯誤（丟錯誤會連次數一起退掉）；沒填不算
+create table if not exists public.cup_code_tries (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  n integer not null default 0,
+  last_at timestamptz not null default now()
+);
+alter table public.cup_code_tries enable row level security;
+revoke all on public.cup_code_tries from public, anon, authenticated;
+create or replace function public.cup_code_ok(uid uuid, p_want text, p_got text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare m public.cup_code_tries; g text := upper(btrim(coalesce(p_got, '')));
+begin
+  if p_want is null then return true; end if;
+  if g = '' then raise exception 'wrong code'; end if;
+  insert into public.cup_code_tries(user_id) values (uid) on conflict (user_id) do nothing;
+  select * into m from public.cup_code_tries where user_id = uid for update;
+  if m.last_at <= now() - interval '10 minutes' then m.n := 0; end if;
+  if m.n >= 5 then raise exception 'too many tries'; end if;
+  if g = p_want then return true; end if;
+  update public.cup_code_tries set n = m.n + 1, last_at = now() where user_id = uid;
+  return false;
+end; $$;
+revoke all on function public.cup_code_ok(uuid, text, text) from public, anon, authenticated;
+
 -- 個人加入（照 071，多：邀請碼、等級上限、撞期）
 drop function if exists public.cup_join(bigint, integer);
 create or replace function public.cup_join(p_id bigint, p_team integer, p_code text default null) returns jsonb
@@ -244,7 +270,7 @@ begin
   if cur = p_team then return public.cup_view(c, uid); end if;
   if (select count(*) from public.cup_entries where cup_id = p_id and team = p_team) + (select count(*) from public.cup_fakes where cup_id = p_id and team = p_team) >= c.roster then raise exception 'team full'; end if;
   if cur is null then
-    if c.code is not null and upper(btrim(coalesce(p_code, ''))) <> c.code then raise exception 'wrong code'; end if;
+    if not public.cup_code_ok(uid, c.code, p_code) then return public.cup_view(c, uid) || jsonb_build_object('err', 'wrong code'); end if;
     if not tester and exists (select 1 from public.cup_entries e join public.cups x on x.id = e.cup_id where e.user_id = uid and e.cup_id <> p_id and x.status in ('open', 'drawn', 'playing')
       and x.starts_at between c.starts_at - interval '2 hours' and c.starts_at + interval '2 hours') then raise exception 'cup clash'; end if;
     if not tester then perform public.cup_move(p_id, uid); end if;
@@ -281,7 +307,7 @@ begin
   if not tester and exists (select 1 from unnest(p_users) x where public.cup_lv(x) > c.max_lv) then raise exception 'member level too high'; end if;
   select slot into sl from public.cup_squads where cup_id = p_id and team_id = tid for update;
   if exists (select 1 from public.cup_entries e where e.cup_id = p_id and e.user_id = any(p_users) and e.team is distinct from sl) then raise exception 'member in other team'; end if;
-  if sl is null and c.code is not null and upper(btrim(coalesce(p_code, ''))) <> c.code then raise exception 'wrong code'; end if;
+  if sl is null and not public.cup_code_ok(uid, c.code, p_code) then return public.cup_view(c, uid) || jsonb_build_object('err', 'wrong code'); end if;
   if not tester and exists (select 1 from public.cup_entries e join public.cups x on x.id = e.cup_id where e.user_id = any(p_users) and e.cup_id <> p_id and x.status in ('open', 'drawn', 'playing')
     and x.starts_at between c.starts_at - interval '2 hours' and c.starts_at + interval '2 hours') then raise exception 'member clash'; end if;
   if sl is not null and (select count(*) from public.cup_fakes where cup_id = p_id and team = sl) + n > c.roster then raise exception 'team full'; end if;
