@@ -53,8 +53,9 @@ async function serverCheck() {
     ws.send(JSON.stringify({ k: 'chat', text: '幹你娘 好球' }));
     const c = await wait(m => m.k === 'chat', '大廳留言');
     assert.equal(c.chat.text, '*** 好球', '伺服器轉發的大廳留言要打星號');
-    ws.send(JSON.stringify({ k: 'create', name: '靠北房', mode: '2v2' }));
+    ws.send(JSON.stringify({ k: 'create', name: '靠北⚽房🏐', mode: '2v2' }));
     await wait(m => JSON.stringify(m).includes('**房'), '打星號的房名');
+    assert.doesNotMatch(JSON.stringify(got), /⚽|🏐/u, '房名的表情符號要拿掉（12-24）');
     assert.ok(!JSON.stringify(got).includes('靠北'), '送出去的東西不能有房名原文');
     await new Promise(r => setTimeout(r, 1500));
     const saved = fs.readFileSync(file, 'utf8');
