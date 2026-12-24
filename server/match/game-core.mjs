@@ -2697,7 +2697,7 @@ export function createGameCore(S = {}) {
     // 只有比賽球算：發球階段只認輪到的人發出去的那一下；開打之後別顆球（有人手上本來拿著的、場外的）碰到、落地都不算
     if (!touchCounts(VM, id, kind, VM.phase === 'serve' ? vmServer() : null)) return;   /* B2：規則判定在 engine/rules.js */
     VM.steer?.(b, id, kind);   // 體驗場教學：電腦這一下的球改送到要教的地方
-    if (TRIAL && id === vmMe()) teachFree(kind);
+    VM.freeHit?.(id, kind);   // 體驗場教完或跳過後，自己第一次碰到球（13-z-trial-teach.js）
     if (VM.wire) {
       VM.wire.dirty = true;
       // 2026-12-02 使用者：聽不到別人接球——電腦碰球以前只改上一個事件的 actor（序號沒變，大家當成已經播過），改成給一個新事件（n 區分，不動 seq）
@@ -4507,7 +4507,6 @@ export function createGameCore(S = {}) {
   }
   function toBtn(...a) { return S.toBtn ? S.toBtn(...a) : undefined; }
   var TEACH = null;
-  function teachFree(kind) { const T = TEACH; if (T && !T.on && !T.freed && (T.learned || T.quit) && kind !== 'serve') { T.freed = true; trialStep('free'); } }
   function teachOver() { const T = TEACH; if (T?.learned) trialStep('doneT'); else if (T?.quit) trialStep('doneS'); }
   function trialHome() { window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }
   function trialAgain() {
