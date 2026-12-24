@@ -37,7 +37,7 @@ const LIST = [
   'verify-ai-serve-net', 'verify-ai-takeover', 'verify-away-sub' /* 12-24 積分賽切到別的視窗：電腦先代打、回來馬上換回 */, 'verify-arena-ball', 'verify-beach-sand', 'verify-beach-walk', 'verify-snow-map', 'verify-floor-marks' /* 12-23 噴漆、體力圈不被地板蓋住 */, 'verify-block-landing', 'verify-recv-assist', 'verify-phone-set-run', 'verify-toss-overlap', 'verify-emote-serve', 'verify-easy-ai', 'verify-set-owner', 'verify-ai-three-reports', 'verify-ai-six-zones' /* 12-24 6 對 6 攔直線、守斜線 */, 'verify-ai-quick' /* 12-24 快攻只跳一次、打得到 */, 'verify-ai-touch-together' /* 12-24 隊友不會擠著同時碰球 */, 'verify-ai-human-mates' /* 12-23 電腦隊友補真人沒去的球、不撞真人 */, 'verify-second-save', 'verify-recv-grade', 'verify-ai-third-over', 'verify-point-log', 'verify-bot-look',
   'verify-engine-ai', 'verify-engine-ball', 'verify-ext-save', 'verify-gyro-axes', 'verify-hall-fixed', 'verify-hi5-offcourt', 'verify-highlight-cut',
   'verify-jersey', 'verify-jump-serve', 'verify-landing-ring', 'verify-left-hand', 'verify-manual-set-match', 'verify-pass-ring', 'verify-peer-jump',
-  'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-float', 'verify-serve-again', 'verify-serve-view', 'verify-free-drills', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
+  'verify-peer-smooth', 'verify-replay-balls', 'verify-replay-float', 'verify-serve-again', 'verify-serve-view', 'verify-free-drills', 'verify-practice-rings', 'verify-serve-toss-net', 'verify-set-high', 'verify-sex-looks',
   'verify-spike-tip',   // 12-24 扣球說太早太晚
   'verify-sim-touch', 'verify-sleeves', 'verify-solo-1v1', 'verify-tutorial-physics', 'verify-tutorial-v3', 'verify-wheel-backrow',
   // 12-17 修好加回來的（程式改了、檢查沒跟著改）
