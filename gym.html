@@ -15895,7 +15895,7 @@ function itSmokeWall(f) {
     const l = new THREE.Mesh(IT2_PUFF, line); l.scale.setScalar(1.05); m.add(l);
     m.scale.setScalar(0.01); g.add(m); puffs.push({ m, r, y, d: Math.abs(lz - z0) / 9.4 * 0.5 + row * 0.04, ph: Math.random() * 6.28, v: new THREE.Vector3() });
   }
-  scene.add(g); IT2.smoke = { g, mats: [...mats, line], puffs, t0: performance.now(), broke: 0 }; IT2.ballLx = null;
+  scene.add(g); IT2.smoke = { g, mats: [...mats, line], puffs, t0: performance.now(), broke: 0, lx: cx }; IT2.ballLx = null;
   itPoof(f.T, '#FFFFFF', 8, 0.35, 2, 0.6); itSfx('smoke', f.T);
 }
 function itSmokeGone(now) { const s = IT2.smoke; if (!s) return; scene.remove(s.g); s.mats.forEach((m) => m.dispose()); IT2.smoke = null; }
@@ -17234,6 +17234,22 @@ function funClothTick() {
   }
 }
 { const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { if (prev) prev.apply(this, a); funDarkFollow(); funClothTick(); funServeCd(); funBoard(); funSteps(); }; }
+// 12-25 「球被擋住也淡淡畫出來」（11-volley-control.js vbXray，12-17）會透過黑布、煙牆看到對面的球 → 這兩樣就是要擋球，隔著它們的不畫；被自己這邊的人擋住照樣畫
+function funVeil(p) {   // 鏡頭和這個位置中間隔著黑布或還沒散的煙牆
+  if (!VM.c) return false;
+  const [cx] = toLocalOf(VM.c, camera.position.x, camera.position.z), [px] = toLocalOf(VM.c, p.x, p.z);
+  if (FUN.mode === 'cloth') return cx * px < 0;
+  const s = FUN.mode === 'items' && IT2.smoke; return !!s && !s.broke && (cx - s.lx) * (px - s.lx) < 0;
+}
+function funVeilStep() {
+  const on = FUN.mode === 'cloth' || (FUN.mode === 'items' && !!IT2.smoke && !IT2.smoke.broke);
+  if (on) for (const b of balls) { const g = b.m && b.m.userData.xrayBall; if (g && g.visible && funVeil(b.m.position)) g.visible = false; }
+  for (const T of TRAIL.list) {   // 光帶可能一半在對面：有布或煙的時候整條都不透
+    for (const o of [T.glow, T.core]) { const g = o && o.userData.xray; if (g) g.visible = !on; }
+    const h = T.halo && T.halo.userData.xray; if (h) h.visible = !(on && funVeil(T.b.m.position));
+  }
+}
+{ const prev = vbTrailStep; vbTrailStep = function (dt) { prev(dt); funVeilStep(); }; }
 // ---------------------------------------------------------------- 沒碰球的人也像真的在打球（12-24）
 // 使用者 12-24 選「都要」：1. 對方扣球前，防守的人小跳一下、分腿壓低站穩（防守墊步）
 //                        2. 球飛到身後很遠：轉身跑過去，到位再轉回來（轉身追球）

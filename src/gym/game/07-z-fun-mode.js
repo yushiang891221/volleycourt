@@ -730,3 +730,19 @@ function funClothTick() {
   }
 }
 { const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { if (prev) prev.apply(this, a); funDarkFollow(); funClothTick(); funServeCd(); funBoard(); funSteps(); }; }
+// 12-25 「球被擋住也淡淡畫出來」（11-volley-control.js vbXray，12-17）會透過黑布、煙牆看到對面的球 → 這兩樣就是要擋球，隔著它們的不畫；被自己這邊的人擋住照樣畫
+function funVeil(p) {   // 鏡頭和這個位置中間隔著黑布或還沒散的煙牆
+  if (!VM.c) return false;
+  const [cx] = toLocalOf(VM.c, camera.position.x, camera.position.z), [px] = toLocalOf(VM.c, p.x, p.z);
+  if (FUN.mode === 'cloth') return cx * px < 0;
+  const s = FUN.mode === 'items' && IT2.smoke; return !!s && !s.broke && (cx - s.lx) * (px - s.lx) < 0;
+}
+function funVeilStep() {
+  const on = FUN.mode === 'cloth' || (FUN.mode === 'items' && !!IT2.smoke && !IT2.smoke.broke);
+  if (on) for (const b of balls) { const g = b.m && b.m.userData.xrayBall; if (g && g.visible && funVeil(b.m.position)) g.visible = false; }
+  for (const T of TRAIL.list) {   // 光帶可能一半在對面：有布或煙的時候整條都不透
+    for (const o of [T.glow, T.core]) { const g = o && o.userData.xray; if (g) g.visible = !on; }
+    const h = T.halo && T.halo.userData.xray; if (h) h.visible = !(on && funVeil(T.b.m.position));
+  }
+}
+{ const prev = vbTrailStep; vbTrailStep = function (dt) { prev(dt); funVeilStep(); }; }
