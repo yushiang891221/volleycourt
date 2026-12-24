@@ -115,6 +115,12 @@ function setup({ hash = '', search = '', reduced = false, nickname = '', failure
     const first = setup({ savedServer: null }); first.els.start.fire('click'); await flush(); first.tick(420); first.entered(); assert.equal(first.counts().selects, 0, '第一次來、沒選過也不問');
     const none = setup({ servers: [] }); none.els.start.fire('click'); await flush(); none.tick(420); none.entered(); assert.equal(none.counts().selects, 0, '沒有伺服器清單就不問');
   });
+  await check('第一次上場的提示：全新的人會看到；打過訪客第一場、看過提示、教學畢業的人不會', async () => {
+    for (const [k, want] of [['', true], ['vb.trial.done', false], ['vb.tutorial.welcome', false], ['vb.tutorial.graduated', false]]) {
+      const h = setup({ nickname: '球友', newsSeen: true }); if (k) h.local.set(k, '1');
+      h.context.dispatchEvent({ type: 'vb-lobby-enter' }); assert.equal(!!h.els['tutorial-welcome'].open, want, k || '全新');
+    }
+  });
   await check('#lobby and login return bypass the intro, preserve first-visit nickname; plain URL always shows intro', async () => {
     for (const nickname of ['', '球友']) {
       const h = setup({ hash: '#lobby', nickname, newsSeen: true }); await flush(); h.entered(); assert.equal(!!h.els.nickname.open, !nickname);
