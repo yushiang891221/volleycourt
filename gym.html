@@ -23902,8 +23902,10 @@ function fpbHsPut(av, G) {
 //   → 角度、高度改成慢慢起步、慢慢停（彈簧，不會晃過頭）；往後縮的時候慢慢縮。只有畫面，瞄準、判定、別人看到的都不變
 //   高度最多比眼睛高 FPB_SOFT_UP（上面沒有身體，不會破圖）、不會比眼睛低 5 公分以上（會看到脖子裡面）
 const FPV_SOFT = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 使用者還沒說可以上正式站，先只在測試站
-const FPB_SOFT_UP = 0.6, FPB_SF = { ts: 0, tv: 0, y: null, yv: 0, ly: 0, f: 0, hold: 0 };
+const FPB_SOFT_UP = 0.6, FPB_SF = { d: 0, dv: 0, ts: 0, tv: 0, y: null, yv: 0, ly: 0, f: 0, hold: 0 };
 function fpbSpring(x, v, to, w, dt) { const d = x - to, k = (v + w * d) * dt, e = Math.exp(-w * dt); return [to + (d + k) * e, (v - w * k) * e]; }   // 回傳 [位置, 速度]；每秒幾格都一樣
+// 攔網貼著網子起跳、落地：手甩過去會碰到網子，整個人被推開 40 公分左右再回來（手才不會穿網）→ 鏡頭跟著頭一格彈 45 公分。改成鏡頭慢慢往後（留在頭前面沒有身體，不會破圖）；頭回來時最多只慢 6 公分
+function fpbSoftBack(d, dt) { const S = FPB_SF; [S.d, S.dv] = fpbSpring(S.d, S.dv, d, 12, dt); if (S.d > d + 0.06) { S.d = d + 0.06; S.dv = 0; } return S.d = Math.max(0, S.d); }
 function fpbSoftPos(app, cam0, E, ffx, ffz, dt) {
   const S = FPB_SF, on = walk.dive || walk.down > 0 || walk.recv || walk.crouch, y = cam0.y + app.y, f = app.x * ffx + app.z * ffz;
   S.hold = walk.air ? 0 : on ? 0.6 : Math.max(0, S.hold - dt);
@@ -23922,7 +23924,7 @@ function fpbAfter(av) {
   if (walk.setQ || walk.ohQ || skill.mode) FPBODY.setT = performance.now();
   if (!FPBODY.act || !walk.setQ) av._fpbLow = false;   // js/avatar-real.js 舉球：低球手跟著球往下（fpbSetTarget 只在舉得到時打開）
   fpcSwap(av, FPBODY.act); FPC.r.value = 0; FPC.ra.value = 0;
-  if (!FPBODY.act) { FPBODY.o.set(0, 0, 0); FPBODY.tilt = 0; FPB_SF.ts = FPB_SF.tv = FPB_SF.hold = 0; FPB_SF.y = null; FPBODY.fresh = true; FPB_K.p.set(0, 0, 0); FPB_K.v.set(0, 0, 0); return; }
+  if (!FPBODY.act) { FPBODY.o.set(0, 0, 0); FPBODY.tilt = 0; FPB_SF.ts = FPB_SF.tv = FPB_SF.hold = FPB_SF.d = FPB_SF.dv = 0; FPB_SF.y = null; FPBODY.fresh = true; FPB_K.p.set(0, 0, 0); FPB_K.v.set(0, 0, 0); return; }
   // 眼睛：頭的關節（脖子上端）往頭頂方向 7.5 cm、往臉的方向 8.5 cm
   const E = FPBODY.e, cam0 = FPBODY.c.copy(camera.position);
   if (walk.blApp) cam0.sub(walk.blApp);   // 接球、舉球前傾那一下：新的手改由身體自己前傾，不另外移鏡頭
@@ -23958,7 +23960,7 @@ function fpbAfter(av) {
   av.g.updateMatrixWorld(true); fpbHsPut(av, hs);
   fpbKickStep(dt); fpbKickArms(B);   // 碰球那一下手被球推一下
   const app = FPBODY.app.copy(FPBODY.o);
-  { const ah2 = (E.x - cam0.x - app.x) * ffx + (E.z - cam0.z - app.z) * ffz; if (ah2 < FPBODY.bk) { app.x -= (FPBODY.bk - ah2) * ffx; app.z -= (FPBODY.bk - ah2) * ffz; } app.y += FPBODY.ru; }   // 加在這一格（不加進 FPBODY.o，不然每格疊上去）
+  { const ah2 = (E.x - cam0.x - app.x) * ffx + (E.z - cam0.z - app.z) * ffz; const d0 = Math.max(0, FPBODY.bk - ah2), d = FPV_SOFT ? fpbSoftBack(d0, dt) : d0; if (d > 0) { app.x -= d * ffx; app.z -= d * ffz; } app.y += FPBODY.ru; }   // 加在這一格（不加進 FPBODY.o，不然每格疊上去）
   if (FPV_SOFT) fpbSoftPos(app, cam0, E, ffx, ffz, dt);
   camera.position.copy(cam0).add(app); walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
   fpbArmClear(B, camera.position);   // 手臂離眼睛太近：從肩膀往外轉開（只畫面）

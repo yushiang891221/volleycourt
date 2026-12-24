@@ -3,12 +3,12 @@
 //   角度：目標一下子變 40 度，第一格不能衝、不能晃過頭、半秒內到九成；高度：撲救那格掉 20 公分，畫面要慢慢下去，不會比眼睛低 5 公分以上、也不會高過上限
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), assert = require('node:assert/strict');
 const F = fs.readFileSync(path.join(__dirname, '../src/gym/game/11-z-fp-body.js'), 'utf8');
-const fn = (n) => { const i = F.indexOf(`function ${n}(`); assert(i >= 0, '找不到 ' + n); return F.slice(i, F.indexOf(n === 'fpbSpring' ? '\n' : '\n}', i) + (n === 'fpbSpring' ? 0 : 2)); };
+const fn = (n) => { const i = F.indexOf(`function ${n}(`); assert(i >= 0, '找不到 ' + n); return F.slice(i, F.indexOf(n === 'fpbSoftPos' ? '\n}' : '\n', i) + (n === 'fpbSoftPos' ? 2 : 0)); };
 assert(/fpbSpring\(FPB_SF\.ts, FPB_SF\.tv, want \+ fd/.test(F) && /if \(FPV_SOFT\) fpbSoftPos\(app, cam0, E, ffx, ffz, dt\)/.test(F), '鏡頭沒有接上變順的算法');
 assert(!/walk\.(pitch|yaw|low|x|z) ?[-+]?= /.test(fn('fpbSoftPos')), '只能動畫面，不能動瞄準和位置');
 for (const fps of [30, 60, 144]) {
   const c = { Math, clamp: (v, a, b) => Math.min(b, Math.max(a, v)), walk: { air: null, dive: null, down: 0, recv: null, crouch: false } };
-  vm.createContext(c); vm.runInContext(F.match(/const FPB_SOFT_UP = .+/)[0].replace('const', 'var') + '\n' + fn('fpbSpring') + '\n' + fn('fpbSoftPos'), c);
+  vm.createContext(c); vm.runInContext(F.match(/const FPB_SOFT_UP = .+/)[0].replace('const', 'var') + '\n' + fn('fpbSpring') + '\n' + fn('fpbSoftBack') + '\n' + fn('fpbSoftPos'), c);
   const dt = 1 / fps; let x = 0, v = 0, first = 0, worst = 0, t90 = 0, over = 0;
   for (let i = 0; i < fps * 2; i++) { const p = x; [x, v] = c.fpbSpring(x, v, 40, 10, dt); if (!i) first = x; worst = Math.max(worst, x - p); over = Math.max(over, x - 40); if (!t90 && x > 36) t90 = (i + 1) * dt; }
   assert(first < 0.05 * 40 * (60 / fps) ** 2, `${fps} 張：第一格就轉 ${first.toFixed(2)} 度`); assert(worst < 2.6 * 60 / fps, `${fps} 張：一格轉 ${worst.toFixed(2)} 度`); assert(over < 0.01, '晃過頭'); assert(t90 < 0.5, '太慢，半秒還沒到');
@@ -21,6 +21,11 @@ for (const fps of [30, 60, 144]) {
     if (py != null) { drop = Math.max(drop, py - y); rawDrop = Math.max(rawDrop, pr - e); } py = y; pr = e; }
   assert(Math.abs(y - 1.82) < 0.01, '站起來後沒有回到原本高度');
   assert(drop < rawDrop * 0.85, '撲救高度沒有變順');
+  // 攔網起跳：頭被推開 43 公分再 4 格（1/60 秒）退回來，之後鏡頭要在眼睛後面 20 公分
+  const push = (t) => t < 0.1 ? 0 : t < 0.117 ? 0.43 : t < 0.133 ? 0.27 : t < 0.15 ? 0.12 : t < 0.167 ? 0.04 : Math.min(0.2, (t - 0.167) * 2); let bp = 0, jump = 0, lag = 0, d = 0;
+  for (let i = 0; i < fps * 1.2; i++) { const t = i * dt, d0 = push(t); d = c.fpbSoftBack(d0, dt); jump = Math.max(jump, Math.abs(d - bp)); lag = Math.max(lag, d - d0); bp = d; }
+  assert(jump < 0.065 * 60 / fps, `攔網起跳鏡頭一格彈 ${(jump * 100).toFixed(1)} 公分`); assert(lag < 0.0601, '鏡頭落在頭後面太多，會看到自己的背'); assert(Math.abs(d - 0.2) < 0.01, '攔網鏡頭最後沒有退到定位');
+  console.log(`   攔網起跳一格最多彈 43 → ${(jump * 100).toFixed(1)} 公分`);
   console.log(`${fps} 張：轉 40 度第一格 ${first.toFixed(2)}、最快一格 ${worst.toFixed(2)} 度、${t90.toFixed(2)} 秒到九成；撲救最快一格降 ${(rawDrop * 100).toFixed(1)} → ${(drop * 100).toFixed(1)} 公分`);
 }
 console.log('PASS 第一人稱撲球、接球鏡頭慢慢起步慢慢停，瞄準不變');
