@@ -389,6 +389,7 @@ VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball 
 "室內":"Indoor",
 "沙灘":"Beach",
 "雪地":"Snow",
+"水田":"Rice paddy",
 "比賽視角":"Camera",
 "自由":"Free",
 "第一人稱":"1st person",

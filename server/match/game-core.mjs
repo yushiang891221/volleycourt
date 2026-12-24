@@ -294,10 +294,10 @@ export function createGameCore(S = {}) {
   })();
   const MAPX = { kind: null, g: null, save: null, t: 0, sea: null, seaU: null, sandMat: null, marks: new Map() };
   const MAP_HIDE = new Set(['water', 'speaker', 'clock', 'plant', 'camera', 'scoreboard']);
-  const BALL_OPEN = { on: false, sand: false };
+  const BALL_OPEN = { on: false, sand: false, wet: false };
   const CART_ON = new URLSearchParams(location.search).has('practice');
   const mapHidden = (type) => (type === 'ballcart' && !CART_ON) || (BALL_OPEN.on && (BALL_OPEN.sand ? MAP_HIDE : ARENA_HIDE).has(type));
-  const mapSoft = (k = MAPX.kind) => k === 'beach' || k === 'snow';
+  const mapSoft = (k = MAPX.kind) => k === 'beach' || k === 'snow' || k === 'paddy';
   function mapRoomRule(...a) { return S.mapRoomRule ? S.mapRoomRule(...a) : undefined; }
   function mapMeshY(x, z) {
     const G = MAPX.gnd; if (!G || !mapSoft()) return 0;
@@ -698,7 +698,7 @@ export function createGameCore(S = {}) {
     if (VM.ext && !was) vmExtSay(VM.ext);
   }
   const BALL_WORLD = { R: BALL_R, H: 9, segs: [], nets: [], toLocal: toLocalOf, netTop: 2.43, netRoll: k => vbNetRoll(k), now: () => performance.now(), midpoint: false, sand: false };
-  function ballSandLand(b, hit, d) { b.fallV = hit; b.fallD = d || null; b.sink = 0; b.m.position.y = BALL_R - sandSink(b, hit, d ? Math.hypot(d[0], d[1]) : 0); b.v.set(0, 0, 0); b.acc = null; b.float = null; }
+  function ballSandLand(b, hit, d) { b.fallV = hit; b.fallD = d || null; b.sink = 0; b.m.position.y = BALL_R - sandSink(b, hit, d ? Math.hypot(d[0], d[1]) : 0, BALL_OPEN.wet ? 0.3 : 1); b.v.set(0, 0, 0); b.acc = null; b.float = null; }
   const BALL_HOOKS = {
     floorWait(b, p) {   /* WEB-023：別人負責的球先落地，停住等回報 */
       if (!(NET.on && b.room && !NET.ownBall && !b.floorReport && !b.waitFloor && b.v.y < 0)) return false;
@@ -742,7 +742,7 @@ export function createGameCore(S = {}) {
       const flightDt = dt + catchup;
       const steps = ballSubsteps(b.v.length(), flightDt * VB.ts, catchup ? 512 : 96), h = (flightDt * VB.ts) / steps;
       BALL_WORLD.H = H; BALL_WORLD.segs = BALL_OPEN.on && !BALL_OPEN.sand && b.m.position.y < 1.1 ? ARENA_SEGS : segs;   /* 大型體育館：場邊擋板只有 1 m 高，高的球飛進觀眾席 */ BALL_WORLD.nets = netCourts; BALL_WORLD.netTop = NETS[state.net].h;
-      BALL_WORLD.sand = BALL_OPEN.sand;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
+      BALL_WORLD.sand = BALL_OPEN.wet ? 0.3 : BALL_OPEN.sand;   /* 沙灘：落地陷進沙裡不彈（engine/ball.js） */
       BALL_WORLD.midpoint = VM.on && VM.wire && b === VM.ball;
       for (let k = 0; k < steps; k++) if (!ballSubstep(b, b.m.position, h, BALL_WORLD, BALL_HOOKS)) break;   /* B1：球的物理在 engine/ball.js（伺服器共用） */
       if (b.err) netSmoothBall(b, dt, netCourts);
@@ -2551,7 +2551,7 @@ export function createGameCore(S = {}) {
       const { w, d } = sizeOf(it), [u, v] = toLocalOf(it, x, z), hx = w / 2 + 0.26, hz = d / 2 + 0.26;
       if (Math.abs(u) < hx && Math.abs(v) < hz) [x, z] = hx - Math.abs(u) < hz - Math.abs(v) ? toWorldOf(it, Math.sign(u || 1) * hx, v) : toWorldOf(it, u, Math.sign(v || 1) * hz);
     }
-    if (BALL_OPEN.on) return BALL_OPEN.sand ? vmL(clamp(x, -19, 19), clamp(z, -15.5, 13.8)) : vmL(...arenaClamp(x, z, 0.5));
+    if (BALL_OPEN.on) return BALL_OPEN.wet ? vmL(clamp(x, -17, 17), clamp(z, -12, 12)) /* 水田：田埂和稻子不上去 */ : BALL_OPEN.sand ? vmL(clamp(x, -19, 19), clamp(z, -15.5, 13.8)) : vmL(...arenaClamp(x, z, 0.5));
     const B = hallBounds(); return vmL(clamp(x, B.x0 + 0.4, B.x1 - 0.4), clamp(z, B.z0 + 0.4, B.z1 - 0.4));
   }
   function vmClaim(id) {

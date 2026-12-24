@@ -18,9 +18,9 @@ const root = path.resolve(__dirname, '..'), url = (f) => pathToFileURL(path.join
   console.log('PASS 伺服器裁判：雪地沒有牆、落地陷進雪裡');
 
   assert.match(read('js/room-options.js'), /\['snow', '雪地'\]/, '房間場地選單有雪地');
-  assert.match(read('js/room-settings.js'), /MAPS=\['','beach','snow'\]/, '房間設定收得進雪地');
+  assert.match(read('js/room-settings.js'), /MAPS=\['','beach','snow','paddy'\]/, '房間設定收得進雪地');
   const scene = read('src/gym/game/03-z-map-scene.js');
-  assert.match(scene, /MAP_KINDS = new Set\(\['beach', 'snow'\]\)/, '換場地認得雪地');
+  assert.match(scene, /MAP_KINDS = new Set\(\['beach', 'snow', 'paddy'\]\)/, '換場地認得雪地');
   console.log('PASS 自訂房間：可以選雪地');
 
   // 雪面高度：把需要的函式拿出來單獨跑

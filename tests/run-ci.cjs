@@ -28,6 +28,7 @@ const LIST = [
   'verify-lobby-bg-play',   // 12-24 背景影片一邊下載一邊播、只下載一次
   'verify-lobby-bg',   // 12-24 大廳背景影片：檔案都在、播不了會往下退
   'verify-arena-newyear',   // 12-24 體育館過年換裝：照台灣日期換上、收掉，得分才灑紙花
+  'verify-paddy-map',   // 12-24 水田：腳陷水裡、球不彈、正式站先看不到
   // 12-23 排球小教室：教的站位、輪轉、小測驗跟比賽同一套（不開瀏覽器）。真的走完一課：本機跑 node tests/verify-classroom-3d.cjs
   'verify-classroom', 'verify-practice-entry' /* 12-24 練習模式每種入口都打得開 */,
   // 比賽、AI、規則
