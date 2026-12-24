@@ -66,5 +66,12 @@ try {
     vm.runInNewContext(src.slice(i, j) + ';globalThis.go = cfTransport', ctx); const tx = await ctx.go('R', 'pnew9', 'ws://x');
     assert.equal(ctx.NET.me, 'pold9'); assert.equal(tx.back, true); assert.match(urls[0], /id=pnew9&b=1&re=1$/); socks[0].onclose({ code: 1006 }); await wait(900); assert.match(urls[1], /id=pold9&b=1$/); tx.close(); console.log('通過 網頁拿回原本代號、重連照用');
   }
+  for (const [name, ranked, silent, want] of [['第一次逾時：馬上再連一次就進得去', false, 1, 2], ['兩次都逾時：照舊當成連不上，不會一直試', false, 9, 2], ['積分賽逾時：照舊由外面重試，這裡不多連', true, 9, 1]]) {
+    const src = fs.readFileSync(path.join(root, 'src/gym/game/07-net.js'), 'utf8').replace(/\r\n/g, '\n'), i = src.indexOf('async function cfTransport('), j = src.indexOf('\n}\n', i) + 3, urls = [];
+    class W { constructor(u) { urls.push(u); this.readyState = 1; if (urls.length > silent) setTimeout(() => { this.onmessage({ data: '{"k":"as","id":"pold9"}' }); this.onmessage({ data: '{"k":"hello","members":[]}' }); }, 5); } send() {} close() {} }
+    const ctx = { WebSocket: W, GUEST_SEAT: null, DEV_LOCAL: true, CUP_WATCH: false, NET: { me: 'pnew9' }, VM: {}, NET_VIS: { pokes: new Set() }, netQuiet: () => true, netRanked: () => ranked, netStatus() {}, netCount() {}, vmAwayMute: () => false, vmAwayFresh: () => false, renderMpList() {}, setTimeout: (f, ms) => setTimeout(f, ms === 6000 ? 60 : ms), clearTimeout, setInterval, clearInterval, console, encodeURIComponent, Date, performance };
+    vm.runInNewContext(src.slice(i, j) + ';globalThis.go = cfTransport', ctx); const tx = await ctx.go('R', 'pnew9', 'ws://x').catch(e => e.message);
+    if (silent === 1) { assert.equal(ctx.NET.me, 'pold9'); tx.close(); } else assert.equal(tx, 'timeout'); assert.equal(urls.length, want, name); assert.ok(urls.every(u => /&re=1$/.test(u))); console.log('通過', name);
+  }
   console.log('自訂房間斷線再進來：全部通過');
 } catch (e) { console.error(e); process.exitCode = 1; } finally { all.forEach(w => w.terminate()); srv.kill(); await wait(300); try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* 忽略 */ } process.exit(); }

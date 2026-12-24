@@ -369,7 +369,9 @@ async function cfTransport(room, cid, base) {
       if (++tick % 4 === 0 && ws.readyState === 1) ws.send('ping');
     }, 1000);
   };
-  ws = await open(); joined = true; keepAlive();
+  // 12-25 自訂房間第一次進房逾時就馬上再連一次：載入時畫面卡住，伺服器回了也來不及看；斷線再進來時伺服器還要先敲舊連線（最多 2.5 秒），第二次就不用等了
+  try { ws = await open(); } catch (e) { if (e?.message !== 'timeout' || !mainNet || guest || netRanked()) throw e; ws = await open(); }
+  joined = true; keepAlive();
   const poke = () => {   // 切回來：馬上問一聲，2 秒內沒任何回音＝連線其實已經死了，直接換
     if (closed || !ws || ws.readyState !== 1 || Date.now() - lastMessage < 2500) return;
     const asked = Date.now(); try { ws.send('ping'); } catch (e) { /* 送不出去就等下面換新的 */ }

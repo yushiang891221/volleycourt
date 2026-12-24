@@ -24,7 +24,7 @@ async function page(name) {
   const send = (method, params = {}) => new Promise((r) => { const i = ++id, t = setTimeout(() => { pend.delete(i); r({ slow: true }); }, 30000); pend.set(i, (d) => { clearTimeout(t); r(d); }); ws.send(JSON.stringify({ id: i, method, params })); }), ev = async (x) => (await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result?.result?.value;
   const until = async (what, x, ms = 60000) => { step = name + ' ' + what; console.log(new Date().toISOString().slice(14, 19), step); for (const t = Date.now(); Date.now() - t < ms; await sl(250)) { const v = await ev(x); if (v) return v; } throw new Error(`${name} 等不到：${what} ` + JSON.stringify(await ev(`({ st: document.getElementById('room-status')?.textContent, on: window.__gym?.net?.on, me: window.__gym?.net?.me, vm: window.__gym?.vm?.on, peers: [...(window.__gym?.net?.peers?.keys() || [])], fail: document.getElementById('entry-fail')?.textContent?.slice(0, 80) })`)) + ' ' + errs.slice(-3) + ' ' + out.slice(-300)); };
   const state = async () => ({ name, now: (await ev(`JSON.stringify({ st: document.getElementById('room-status')?.textContent, on: window.__gym?.net?.on, vm: window.__gym?.vm?.on, load: document.getElementById('entry-stage')?.textContent })`)) || '網頁 30 秒沒回應（當住）', errs: errs.slice(-3) }); all.push({ state });
-  await send('Runtime.enable'); await send('Page.enable'); return { ev, until, errs, go: (u) => send('Page.navigate', { url: u }), blank: () => send('Page.navigate', { url: 'about:blank' }) };
+  await send('Runtime.enable'); await send('Page.enable'); return { ev, until, errs, die: () => { kill(br); all.splice(all.findIndex((x) => x.state === state), 1); }, go: (u) => send('Page.navigate', { url: u }) };
 }
 const tok = (n) => 'a.' + Buffer.from(JSON.stringify({ sub: '00000000-0000-4000-8000-00000000000' + n, exp: Math.floor(Date.now() / 1000) + 3000 })).toString('base64url') + '.b';
 (async () => {
@@ -34,14 +34,15 @@ const tok = (n) => 'a.' + Buffer.from(JSON.stringify({ sub: '00000000-0000-4000-
     const rt = spawn(process.execPath, ['--import', pathToFileURL(path.join(dir, 'pre.mjs')).href, path.join(root, 'server/rt/server.mjs')], { env }); kids.push(rt); rt.stdout.on('data', (b) => out += b); rt.stderr.on('data', (b) => out += b);
     await new Promise((r) => web.listen(0, '127.0.0.1', r)); await new Promise((r) => wire.listen(0, '127.0.0.1', r));
     const url = (n, port, host) => `http://127.0.0.1:${web.address().port}/gym.html?site=bs-shenjing&dev&debug&room=REJOIN&mode=2v2${host ? '&host=1' : ''}&cf=${encodeURIComponent('ws://127.0.0.1:' + port)}&tk=${encodeURIComponent(tok(n))}`;
-    const [a, b] = await Promise.all([page('甲'), page('乙')]), IN = `window.__gym?.net?.on && window.__gym.net.me`;
+    let [a, b] = await Promise.all([page('甲'), page('乙')]), IN = `window.__gym?.net?.on && window.__gym.net.me`;
     await a.go(url(1, wire.address().port, true)); const old = await a.until('甲進房', IN, 150000); await b.go(url(2, RT)); const you = await b.until('乙進房', IN, 150000);
     await Promise.all([a.until('甲看到乙', `__gym.net.peers.has('${you}')`), b.until('乙看到甲', `__gym.net.peers.has('${old}')`)]); await sl(2500);
     await a.ev('__gym.roomReady()'); await sl(500); await b.ev('__gym.roomReady()'); await sl(1500); await a.ev('__gym.roomStart()');
     const slot = (k) => `(() => { const e = document.querySelector('[data-slot="${k}"]'); if (!e || e.disabled) return false; e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })); return true; })()`;
-    await a.until('甲選位', slot(0)); await b.until('乙選位', slot(2));
+    await Promise.all([a.until('甲選位', slot(0)), b.until('乙選位', slot(2))]);
     for (const [p, w] of [[a, '甲'], [b, '乙']]) await p.until(w + '開打', `__gym.vm.on && __gym.vm.hostId === 'srv'`); console.log('過：兩個網頁都開打，伺服器當裁判'); await sl(2000);
-    freeze(); await a.blank(); assert(await b.ev(`__gym.net.peers.has('${old}')`), '剛斷的時候舊的還在（重現問題的狀況）');
+    freeze(); a.die();   // 線路先凍住再關掉瀏覽器：伺服器不會知道他走了，跟當掉一樣
+    a = await page('甲又'); assert(await b.ev(`__gym.net.peers.has('${old}')`), '剛斷的時候舊的還在（重現問題的狀況）');
     lines.length = 0; await a.go(url(1, wire.address().port, true)); await a.until('甲重新進房', IN, 150000); assert.equal(await a.ev('__gym.net.me'), old, '拿回原本的代號');
     await a.until('甲接回比賽', `__gym.vm.on && __gym.vm.hostId === 'srv' && __gym.vm.team.flat().includes('${old}')`); await b.until('乙看到甲回來', `__gym.net.peers.has('${old}')`); await sl(3000);
     const s = await b.ev(`({ peers: [...__gym.net.peers.keys()], on: __gym.vm.on, host: __gym.vm.hostId, team: __gym.vm.team.flat() })`), m = await a.ev(`({ on: __gym.vm.on, sub: !!__gym.vm.subMe, ai: __gym.vm.ai.has(__gym.net.me), team: __gym.vm.team.flat() })`);
