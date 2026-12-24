@@ -145,7 +145,7 @@ function vbFxTrack(b, kind, x, z, y) {
 }
 function vbImpact(b, kind, q = 1) {
   vbFxTrack(b, kind, b.m.position.x, b.m.position.z, b.m.position.y);   /* 關燈模式：球被攔回扣球那邊＝攔網那一點下方的地板亮禁止通行（07-z-fun-mode.js） */
-  vbTrailStart(b, q);
+  vbTrailStart(b, q, kind);
   const own = typeof moveFxHit === 'function' && moveFxHit(kind, q, b.m.position, b.v, b), fk = own ? MFX.shk : 1;   /* 12-14 每個動作自己的特效（07-z-move-fx.js）；關掉時照舊噴小光點 */
   if (!own) vbBurst(b.m.position, q >= 0.88 ? '#F2B705' : '#FFFFFF', kind === 'spike' ? 22 : 13, kind === 'spike' ? 3.4 : 2);
   b.squash = 0.12; sfx(kind, q, b.m.position);
@@ -337,14 +337,15 @@ function vbTrailMesh(add, cap) {
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, alphaMap: vbTrailTex(), depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
   m.frustumCulled = false; m.renderOrder = add ? 13 : 12; m.visible = false; m.userData.noPick = true; m.userData.cap = n; scene.add(m); return m;
 }
-function vbTrailStart(b, q) {
+function vbTrailStart(b, q, kind) {
   if (!b || !b.m) return;
   b.trQ = q;   /* 12-17 跳字的評價照這個（跟光帶顏色同一個數） */
   const now = performance.now();
   for (const T of TRAIL.list) if (T.b === b) { vbTrailEnd(T, 3.5); T.halo.visible = false; T.noHalo = true; }   // 同一顆球再被碰到：舊的快速淡掉，光圈換新的
-  const col = vbTrailColor(q);
-  TRAIL.list.push({ b, col, pts: [{ p: vbTrailAt(b.m.position), t: now }], live: true, fade: 1, rate: 2, t0: now, glow: vbTrailMesh(), core: vbTrailMesh(true), halo: vbHaloSprite(col) });
+  const style = inkStyle(kind), col = style ? inkCol(vbTrailColor(q)) : vbTrailColor(q);   /* style：新樣式（11-z-trail-ink.js）；0＝這裡原本的光帶 */
+  TRAIL.list.push({ b, col, style, pts: [{ p: vbTrailAt(b.m.position), t: now, s: 0 }], live: true, fade: 1, rate: 2, t0: now, glow: style ? inkMesh() : vbTrailMesh(), core: vbTrailMesh(true), halo: vbHaloSprite(col) });
   TRAIL.list[TRAIL.list.length - 1].halo.userData.ballMesh = b.m;
+  if (style) TRAIL.list[TRAIL.list.length - 1].halo.material.map = inkHaloTex();
   { const T = TRAIL.list[TRAIL.list.length - 1]; vbXray(T.glow, 0.35); vbXray(T.core, 0.35); vbXray(T.halo, 1).material.map = vbHaloRingTex(); }   /* 光帶被擋住的那一段淡淡畫出來；光圈被擋住照樣整圈 */
   while (TRAIL.list.length > 12) vbTrailDrop(TRAIL.list[0]);
 }
@@ -368,7 +369,7 @@ function vbTrailStep(dt) {
       else {
         const last = P[P.length - 1];
         const hp0 = vbTrailHead(b);
-        if (P.length < 2 || last.p.distanceTo(P[P.length - 2].p) >= TRAIL.step) P.push({ p: hp0, t: now }); else { last.p.copy(hp0); last.t = now; }
+        if (P.length < 2 || last.p.distanceTo(P[P.length - 2].p) >= TRAIL.step) P.push({ p: hp0, t: now, s: last.s + hp0.distanceTo(last.p) }); else { last.p.copy(hp0); last.t = now; if (P.length > 1) last.s = P[P.length - 2].s + hp0.distanceTo(P[P.length - 2].p); }
         if (P.length > TRAIL.max) P.shift();
         if ((p.y <= BALL_R + 0.03 && now - T.t0 > 150) || b.rest > 0.05 || now - T.t0 > 7000) vbTrailEnd(T, 2.2);   // 落地／停住／飛太久
       }
@@ -381,6 +382,7 @@ function vbTrailStep(dt) {
   }
 }
 function vbTrailBuild(T, m, W, A, white, now, replay) {   // replay＝重播自己畫的光帶（現場的光帶在重播時藏起來）
+  if (T.style) { if (m.userData.ink) inkBuild(T, m, now, replay); else m.visible = false; return; }
   const P = T.pts, n = Math.min(P.length, m.userData.cap || TRAIL.max), geo = m.geometry, cam = camera.position;
   m.visible = (replay || !RP.on) && n >= 2; if (!m.visible) return;
   const pa = geo.attributes.position.array, ca = geo.attributes.color.array, c = T.col;
