@@ -114,6 +114,17 @@ const mf = (files) => Object.fromEntries(Object.entries(files).map(([k, v]) => [
     t.type = 'text/html'; t.files['/js/vendor/zz-1.0/x.js'] = '<html>'; await t.load(['/js/vendor/zz-1.0/x.js']);
     ok(![...t.store.keys()].some((k) => k.includes('zz-1.0')), 'js/vendor：回來的是網頁（不是程式）就不存');
   }
+  {
+    // js/vendor 存在玩家裝置就一直用 → 同一個路徑的內容一個字都不能改。要改套件：換資料夾版本號（three-0.160.1），再把新檔加進 vendor-hash.json
+    //   只有新增檔案時才跑：node tests/verify-sw-code-cache.cjs --add（舊檔的指紋不會被改掉）
+    const root = path.join(__dirname, '..'), F = path.join(__dirname, 'vendor-hash.json'), want = fs.existsSync(F) ? JSON.parse(fs.readFileSync(F, 'utf8')) : {}, now = {};
+    (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(js|mjs|wasm)$/.test(e.name)) { const b = fs.readFileSync(p); now[path.relative(root, p).replace(/\\/g, '/')] = h16(e.name.endsWith('.wasm') ? b : b.toString('utf8').replace(/\r\n/g, '\n')); } } })(path.join(root, 'js/vendor'));
+    if (process.argv.includes('--add')) { for (const k of Object.keys(now).sort()) want[k] ||= now[k]; for (const k of Object.keys(want)) if (!now[k]) delete want[k]; fs.writeFileSync(F, JSON.stringify(want, null, 1) + '\n'); }
+    const changed = Object.keys(now).filter((k) => want[k] && want[k] !== now[k]), fresh = Object.keys(now).filter((k) => !want[k]);
+    ok(!changed.length && Object.keys(now).length > 20, 'js/vendor：沒有原地改過的檔（要改就換資料夾版本號，不然玩家一直拿舊的）' + changed.join('、'));
+    ok(!fresh.length, 'js/vendor：新檔都登記了（跑 --add）' + fresh.join('、'));
+    ok(Object.keys(now).every((k) => /^js\/vendor\/[^/]+-\d[\d.]*\//.test(k)), 'js/vendor：每個套件資料夾都帶版本號');
+  }
   console.log(`\n${pass} 過、${fail} 沒過`);
   process.exit(fail ? 1 : 0);
 })();
