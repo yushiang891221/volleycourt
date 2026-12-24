@@ -10,14 +10,21 @@ export const GUEST_CODE = /^G[0-9A-F]{20}$/;
 // 跟體驗場一樣（src/gym/game/13-z-trial.js TRIAL_RULES）：先到 5 分、對手新手、隊友強一級；球場位置是 bs-shenjing 的球場（tests/verify-guest-net 會核對）
 export const GUEST_RULES = { to: 5, lv: 1, mate: 2, count: 2, map: 'arena' };
 export const GUEST_COURT = { id: 'guest', x: 0, z: 0, rot: 180 };
-const WAIT_MS = 40e3, EMPTY_MS = 15e3, OVER_MS = 60e3, MAX_MS = 15 * 60e3, MAX_BYTES = 6144, RATE = 80;
+const WAIT_MS = 40e3, EMPTY_MS = 15e3, OVER_MS = 60e3, MAX_MS = 15 * 60e3, MAX_BYTES = 3072;
+// 流量上限（12-24 效能錯誤：以前每秒 80 則、每則 6 KB，24 個人能灌出每秒 30 MB，台北照流量扣錢）
+//   真的打球最多：位置每秒 17 則、每則約 300 字（每 4 秒一則帶球衣，球衣不轉），其他每秒幾則。超過的不收、不轉；一直灌就斷線：額度 CUT 則、每秒補 REFILL 則（手機卡幾秒再一次補送不會被誤斷）
+//   每種 [每秒幾則, 轉出去最長幾個字]；一個人一秒最多轉出 OUT 個字
+const CUT = 300, REFILL = 60, OUT = 12000, CAP = { st: [24, 800], ball: [12, 500], 'ball-sound': [8, 300], emo: [8, 400], 'hl-skip': [2, 40], ping: [5, 60], pong: [5, 120],
+  'match-claim': [12, 1500], 'match-frame-ack': [5, 200], 'room-match-sync': [4, 400], vm: [4, 600] };
+export const SLOW_BYTES = 1 << 20;   // 對方不收資料、伺服器替他堆了 1 MB → 直接斷（不然記憶體一直長）
+export function alive(ws) { if (!(ws.bufferedAmount > SLOW_BYTES)) return true; ws.terminate(); return false; }
 const PASS = new Set(['st', 'ball', 'ball-sound', 'emo', 'hl-skip', 'ping', 'pong']);                      // 轉給同房的人，也給裁判
 const HOST_ONLY = new Set(['match-claim', 'match-frame-ack', 'room-match-sync']), VM_OK = new Set(['srvMiss', 'noBall']);   // 只給裁判
 const obj = d => !!d && typeof d === 'object' && !Array.isArray(d);
 
 export function createGuestRooms({ gate, log = () => {}, now = Date.now, waitMs = WAIT_MS, emptyMs = EMPTY_MS } = {}) {
   const rooms = new Map();   // 房號 → { code, seats: Map(座位代號 → { key, name, team }), set, ips, h, st: 'wait'|'play'|'over' }
-  const raw = (set, from, s) => { for (const ws of set) if (ws !== from && ws.readyState === 1) { try { ws.send(s); } catch (_) { /* 已斷 */ } } };
+  const raw = (set, from, s) => { for (const ws of set) if (ws !== from && ws.readyState === 1 && alive(ws)) { try { ws.send(s); } catch (_) { /* 已斷 */ } } };
   const cast = (r, from, t, d, f) => raw(r.set, from, JSON.stringify({ k: 'm', t, d, f }));
 
   // teams＝[[{ player, name, ip }…], […]]（兩隊的真人，各最多 2 個，guest-queue.mjs 給的）。回 { code, forPlayer(player) → 進場資料 }；名額滿、關掉就丟錯誤
@@ -82,16 +89,18 @@ export function createGuestRooms({ gate, log = () => {}, now = Date.now, waitMs 
   function join(ws, code, me) {
     const r = rooms.get(code), seat = r?.seats.get(me); if (!seat) return ws.close(4003, 'no seat');
     const old = [...r.set].find(o => o.meta.id === me); if (old) { old.meta.replaced = true; r.set.delete(old); old.close(4001, 'replaced'); }
-    const m0 = ws.meta = { id: me, name: seat.name, d: null, t: 0, n: 0 }, others = [...r.set]; r.set.add(ws);
+    const m0 = ws.meta = { id: me, name: seat.name, d: null, t: 0, left: CUT, lt: now(), out: 0, by: {} }, others = [...r.set]; r.set.add(ws);
     ws.send(JSON.stringify({ k: 'hello', members: others.filter(o => o.meta.d).map(o => ({ id: o.meta.id, ...o.meta.d })) }));
+    // 先算次數再處理：什麼都算（文字、二進位、內建的 ping），灌太多馬上斷，不等對方說好
+    const count = () => { const t = now(); if (t - m0.t > 1000) { m0.t = t; m0.out = 0; m0.by = {}; } m0.left = Math.min(CUT, m0.left + (t - m0.lt) * REFILL / 1000) - 1; m0.lt = t; if (m0.left < 0) { ws.terminate(); return false; } return ws.readyState === 1; };
+    ws.on('ping', count); ws.on('pong', count);
     ws.on('message', (data, binary) => {
-      if (binary) return; const msg = data.toString(); if (msg === 'ping') { ws.send('pong'); return; }
-      const t = now(); if (t - m0.t > 1000) { m0.t = t; m0.n = 0; }
-      if (++m0.n > RATE * 2) { ws.close(1008, 'rate limit'); return; }
-      if (m0.n > RATE || msg.length > MAX_BYTES) return;
+      if (!count() || binary || data.length > MAX_BYTES) return;
+      const msg = data.toString(); if (msg === 'ping') { if ((m0.by._ = (m0.by._ || 0) + 1) <= 5 && alive(ws)) ws.send('pong'); return; }
       let m; try { m = JSON.parse(msg); } catch (_) { return; }
       if (!obj(m)) return;
       if (m.k === 'enter') {
+        if (m0.d && now() - m0.at < 1000) return; m0.at = now();
         m0.d = { n: seat.name, c: seat.team ? '#E5484D' : '#3E63DD', dv: ['phone', 'tablet', 'pc'].includes(m.d?.dv) ? m.d.dv : 'pc' };
         raw(r.set, ws, JSON.stringify({ k: 'p', a: 'enter', id: me, d: m0.d }));
         if (r.st === 'wait' && [...r.seats.keys()].every(id => [...r.set].some(o => o.meta.id === id && o.meta.d))) start(r);
@@ -99,10 +108,12 @@ export function createGuestRooms({ gate, log = () => {}, now = Date.now, waitMs 
       }
       if (m.k !== 'm' || typeof m.t !== 'string' || !obj(m.d)) return;
       if (m.t === 'vm' ? !VM_OK.has(m.d.e) : !PASS.has(m.t) && !HOST_ONLY.has(m.t)) return;
+      const cap = CAP[m.t]; if ((m0.by[m.t] = (m0.by[m.t] || 0) + 1) > cap[0]) return;
       let d = m.d;
       if (m.t === 'st') { d = { ...d, n: seat.name, c: m0.d?.c }; delete d.tj; delete d.tt; delete d.vm; }
+      const len = JSON.stringify(d).length; if (len > cap[1]) return;
       const h = r.h, sub = h?.running && h.subbed?.has(me);
-      if (PASS.has(m.t) && !sub) cast(r, ws, m.t, d, me);   // 電腦代打中：他的動作不轉給別人
+      if (PASS.has(m.t) && !sub && (m0.out += len) <= OUT) cast(r, ws, m.t, d, me);   // 電腦代打中：他的動作不轉給別人
       if (h && (h.running || m.t === 'room-match-sync')) h.receive(m.t, d, me);
     });
     ws.on('close', () => {
