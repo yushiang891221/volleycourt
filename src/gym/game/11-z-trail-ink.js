@@ -34,17 +34,19 @@ function inkMesh(cap) {
   geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.setDrawRange(0, 0);
   const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
-    uniforms: { C: { value: new THREE.Color() }, W: { value: 0.2 }, K: { value: 1 }, S: { value: 1 }, A: { value: 1 } },
-    vertexShader: 'attribute vec4 ink; varying vec4 vI; void main() { vI = ink; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 C; uniform float W, K, S, A; varying vec4 vI;
+    uniforms: { H: { value: new THREE.Vector4() }, R: { value: 0 }, N: { value: 2 }, C: { value: new THREE.Color() }, W: { value: 0.2 }, K: { value: 1 }, S: { value: 1 }, A: { value: 1 } },
+    vertexShader: 'attribute vec4 ink; uniform vec4 H; varying vec4 vI; varying vec3 vP, vH; void main() { vI = ink; vP = (modelViewMatrix * vec4(position, 1.0)).xyz; vH = (modelViewMatrix * vec4(H.xyz, 1.0)).xyz; gl_Position = projectionMatrix * vec4(vP, 1.0); }',
+    fragmentShader: `uniform vec3 C; uniform float W, K, S, A, N, R; uniform vec4 H; varying vec4 vI; varying vec3 vP, vH;
       const vec3 INKC = vec3(0.005, 0.009, 0.017), CREAM = vec3(1.0, 0.905, 0.738);
       void main() {
         float s = vI.x / K, v = vI.y, u = vI.z; vec4 o;
+        if (R > 0.0) { if (length(cross(normalize(vP), vH)) < R) discard; }   // 光圈還在：不疊到球身上
+        else { float q = max(0.0, W - (H.w - vI.x)); if (q * q + v * v * W * W > W * W) discard; }   // 球被下一個人碰走、光圈收掉了：露出來的那頭收成圓的
         if (S < 2.0) {   // 海報網點：錯開排的圓點，黑邊
-          float c = 0.085; vec2 p = vec2(s, v * W / K); float row = floor(p.y / c + 0.5); p.x += mod(abs(row), 2.0) * c * 0.5;
-          vec2 g = (fract(vec2(p.x / c, p.y / c + 0.5)) - 0.5) * c; float k = smoothstep(0.0, 1.0, u) * (1.0 - 0.35 * abs(v)); if (k < 0.12) discard;
-          float r = c * 0.78 * k, d = length(g), aa = max(length(vec2(dFdx(vI.x), dFdy(vI.x))) / K, 0.002);
-          float e = 1.0 - smoothstep(r + 0.013 - aa, r + 0.013 + aa, d), f = 1.0 - smoothstep(r - aa, r + aa, d);
+          float c = W / (N + 0.7); vec2 p = vec2(vI.x, v * W); float row = floor(p.y / c + 0.5); if (abs(row) > N + 0.5) discard;   // 剛好排滿整條，邊上不會有切半的點
+          p.x += mod(abs(row), 2.0) * c * 0.5; vec2 g = (fract(vec2(p.x / c, p.y / c + 0.5)) - 0.5) * c; float k = smoothstep(0.0, 1.0, u) * (1.0 - 0.35 * abs(v)); if (k < 0.12) discard;
+          float r = c * 0.78 * k, b = c * 0.15, d = length(g), aa = max(length(vec2(dFdx(vI.x), dFdy(vI.x))), 0.002);
+          float e = 1.0 - smoothstep(r + b - aa, r + b + aa, d), f = 1.0 - smoothstep(r - aa, r + aa, d);
           o = vec4(mix(INKC, C, f), max(e * 0.95, f) * smoothstep(0.0, 0.18, u));
         } else {   // 筆刷揮痕：九撮筆毛，每一撮收在不同的地方，中間偶爾斷一下
           float col = (v * 0.5 + 0.5) * 9.0, id = min(floor(col), 8.0), h = fract(sin(id * 91.7) * 4375.5), end = 0.05 + 0.62 * h;
@@ -63,11 +65,12 @@ const INK_D = new Float32Array(1024);
 // T.style＝1／4；點上有 s（沿路公尺）就用它，沒有就從頭加：圖案要黏在空中，不能跟著球滑
 function inkBuild(T, m, now, replay) {
   const P = T.pts, n = Math.min(P.length, m.userData.cap); m.visible = (replay || !RP.on) && n >= 2; if (!m.visible) return;
-  const geo = m.geometry, pa = geo.attributes.position.array, ia = geo.attributes.ink.array, cam = camera.position, W = TRAIL.haloR * 1.15, D = INK_D;
+  const geo = m.geometry, pa = geo.attributes.position.array, ia = geo.attributes.ink.array, cam = camera.position, W = TRAIL.haloR * 0.86, D = INK_D;   /* 12-24 使用者「切平球這樣很怪、延伸超過球的範圍不順暢」：以前比光圈寬，接球那頭是平的一截、上下多兩個角；改成比光圈（0.9）窄一點，切口整個藏在光圈和球後面 */
   D[0] = P[0].s ?? 0; for (let i = 1; i < n; i++) D[i] = P[i].s ?? D[i - 1] + P[i].p.distanceTo(P[i - 1].p);
   // 圖案大小在碰球那一刻照離鏡頭多遠決定，之後不變（飛到一半變大小會閃）；太遠還畫小點會糊成一片
   if (T.inkK === undefined) T.inkK = (TRAIL.haloR / 0.171) * clamp(P[0].p.distanceTo(cam) / 7, 1, 1.7);
-  for (const mt of [m.material, m.userData.xray?.material]) if (mt) { mt.uniforms.C.value.copy(T.col); mt.uniforms.W.value = W; mt.uniforms.K.value = T.inkK; mt.uniforms.S.value = T.style; mt.uniforms.A.value = mt === m.material ? 1 : 0.35; }
+  if (T.inkN === undefined) T.inkN = P[0].p.distanceTo(cam) < 9 ? 2 : 1;   // 網點排幾排：近的 5 排、遠的 3 排
+  for (const mt of [m.material, m.userData.xray?.material]) if (mt) { mt.uniforms.C.value.copy(T.col); mt.uniforms.W.value = W; mt.uniforms.H.value.set(P[n - 1].p.x, P[n - 1].p.y, P[n - 1].p.z, D[n - 1]); mt.uniforms.R.value = T.noHalo ? 0 : TRAIL.haloR * 0.66; mt.uniforms.N.value = T.inkN; mt.uniforms.K.value = T.inkK; mt.uniforms.S.value = T.style; mt.uniforms.A.value = mt === m.material ? 1 : 0.35; }
   for (let i = 0; i < n; i++) {
     const q = P[i].p; TR_D.subVectors(P[Math.min(n - 1, i + 1)].p, P[Math.max(0, i - 1)].p); TR_V.subVectors(cam, q); TR_S.crossVectors(TR_D, TR_V);
     const L = TR_S.length(), Lr = L / ((TR_D.length() * TR_V.length()) || 1);   /* 寬度方向要連續：跟 vbTrailBuild 一樣 */
