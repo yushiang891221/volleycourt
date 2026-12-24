@@ -1,7 +1,12 @@
 # 手機訪客直接體驗（js/mobile-gate.js 的教學頁）。格式同 1-lobby.txt
 用瀏覽器打開，直接玩一場 | Open in your browser and play a match right away | ブラウザで開けば、すぐ1試合遊べます
 加到主畫面，登入繼續打 | Add to your home screen, then sign in to keep playing | ホーム画面に追加し、ログインして続けよう
-先體驗一場 | Try a match | お試しで1試合
+先不登入 | Not now | あとで
+先不登入，繼續玩 | Keep playing without signing in | ログインせずに続ける
+先不登入，直接玩 | Play without signing in | ログインせずに遊ぶ
+登入後開放 | Sign in to unlock | ログインで解放
+登入可以存紀錄、打積分 | Sign in to save records and play ranked | ログインすると記録が残り、ランク戦も遊べます
+訪客{n} | Guest {0} | ゲスト{0}
 在瀏覽器打開後，按 | In your browser, press | ブラウザで開いたら
 「開始遊戲」 | "Play" | 「スタート」
 就能直接玩一場 | to play a match right away | を押すとすぐ1試合遊べます

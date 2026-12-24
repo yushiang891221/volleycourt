@@ -3,25 +3,26 @@
   const $ = id => document.getElementById(id);
   const intro = $('intro'), motion = matchMedia('(prefers-reduced-motion: reduce)');
   const state = window.VBIntro = { entered: false };
+  import('./guest.js').catch(() => {});   // 12-24 訪客模式：掛上 window.VBGuest（哪些功能鎖住）
   let creatorReady = false;
   let stage = 'intro', spinFrame = 0, stopSpike, deadline;
 
-  async function enterLobby(immediate = false) {
+  let account = false;
+  async function enterLobby(immediate = false, login = false) {
     if (stage === 'leaving' || stage === 'lobby' || stage === 'creator') return;
-    if (window.__vbNeedApp) { window.__vbNeedApp(); return; }   // 12-23 手機瀏覽器裡的訪客：要登入了，先請他加到主畫面（js/mobile-gate.js）
     if (!creatorReady) {
       stage = 'creator'; clearTimeout(deadline); cancelAnimationFrame(spinFrame);
       stopSpike?.(); stopSpike = null;
       try {
         intro.close(); intro.hidden = true;
         const { accountGate } = await import('./account-flow.js');
-        await accountGate();
+        account = await accountGate({ login }) !== 'guest';   // 12-24 沒登入也進大廳（訪客），鎖住的功能看 js/guest.js
         if (/[?&](code|error|error_description)=/.test(location.search)) {   // 只拿掉 Google 帶回來的，組隊連結的代碼留著（以前整段清掉）
           const q = new URLSearchParams(location.search); for (const k of ['code', 'state', 'error', 'error_code', 'error_description']) q.delete(k);
           history.replaceState(null, '', location.pathname + (String(q) ? '?' + q : ''));
         }
         const { needsCreator } = await import('./appearance.js');
-        if (needsCreator()) {
+        if (account && needsCreator()) {
           const { editAppearance } = await import('./character-panel.js');
           intro.close(); intro.hidden = true;
           await editAppearance('create');
@@ -30,7 +31,7 @@
         creatorReady = true;
         // 12-23 使用者「開始遊戲那裏先改成不用選伺服器」：直接進大廳，連 js/servers.js pickServer 選的那台（選過的／清單第一台）
         // 沒登入時點了房間網址：登入完接回那個房間
-        const room = await import('./guest-trial.js').then(m => m.takeRoom()).catch(() => null);
+        const room = account && await import('./guest-trial.js').then(m => m.takeRoom()).catch(() => null);
         if (room) { location.href = room; return; }
       } catch (err) {
         console.error('[進大廳] 失敗', err);   /* 看得到真正的原因 */
@@ -55,11 +56,12 @@
       stage = 'lobby'; state.entered = true;
       $('create').focus({ preventScroll: true });
       dispatchEvent(new Event('vb-lobby-enter'));
+      if (account) import('./guest.js').then(m => { const key = m.takeBack(); if (key) dispatchEvent(new CustomEvent('vb-guest-back', { detail: key })); }).catch(() => {});   // 訪客按了鎖住的功能才登入：接回那一頁
     };
     if (immediate || motion.matches) finish(); else setTimeout(finish, 420);
   }
 
-  // 12-23 使用者：沒登入的人按「開始遊戲」先直接體驗一場 2 對 2，玩過才要登入（js/guest-trial.js）；查不到就照舊走登入
+  // 沒登入的人第一次按「開始遊戲」先直接打一場 2 對 2（有教學），打過就進訪客的大廳（js/guest-trial.js）
   let offer = null, starting = false;
   const guest = () => (offer ||= import('./guest-trial.js').then(m => m.trialOffer()).catch(() => ({ guest: false, url: null })));
   async function start() {
@@ -76,7 +78,7 @@
       let b = $('ts-login'); if (b) b.hidden = !o.guest;
       if (b || !o.guest) return;
       b = document.createElement('button'); b.type = 'button'; b.id = 'ts-login'; b.textContent = '使用 Google 登入';
-      b.addEventListener('click', () => enterLobby()); $('intro-content').append(b);
+      b.addEventListener('click', () => enterLobby(false, true)); $('intro-content').append(b);
     });
   }
 

@@ -1,8 +1,8 @@
 'use strict';
-// 12-23 使用者「讓大家先以訪客模式先玩，玩 1 場後想玩下一場一定要用 Google 帳號」「沒登入進去就先讓他直接體驗一場 2vs2」
+// 12-24 使用者「還是要變成不登入也能玩」（取代 12-23「玩 1 場後想玩下一場一定要用 Google 帳號」）「沒登入進去就先讓他直接體驗一場 2vs2」
 //   無畫面瀏覽器真的走一遍（外面的網路全部擋掉，只記下有沒有人想連）：
-//   1. 沒登入按「開始遊戲」→ 體驗場 → 打完 → 「登入後繼續打」→ 登入畫面；體驗場全程沒有連資料庫、台北、大廳
-//   2. 體驗過：再按開始、直接開網址都要登入；中途離開不算用掉
+//   1. 沒登入按「開始遊戲」→ 第一場 → 打完 → 登入畫面 → 「先不登入」→ 訪客的大廳；全程沒有連資料庫、台北、大廳
+//   2. 打過一場：再按開始到訪客的大廳，不用登入；直接開網址還能再打、能練習；按鎖住的功能到登入
 //   3. 沒登入改網址進不了別的模式；房間、組隊連結的代碼還在
 //   4. 已經登入的人：沒有多的按鈕、不會被帶去體驗場、練習照樣進得去
 // 用法：node tests/verify-guest-trial.cjs   （SHOT=資料夾 可以順便拍照；MOBILE=1 用手機橫放尺寸；GPU=1 用顯示卡；FULL=1 整場打完；TEACH=1 連教學一起走，單獨跑教學用 verify-guest-teach.cjs）
@@ -69,6 +69,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     const dev = MOBILE ? 'phone' : 'pc', walked = async (want, what) => { for (const t0 = Date.now(); steps.length < want.length && Date.now() - t0 < 15000;) await sl(200); await sl(500);   /* 沒有顯示卡時一格要好幾百毫秒；等夠了再多等半秒，看有沒有多送 */ assert.deepEqual(steps, want.map((s) => s + ':' + dev), '試玩紀錄：' + what); };
     const go = async (u) => { await send('Page.navigate', { url: base + u }); await sl(300); };
     const LOGIN = `location.pathname.endsWith('/index.html') && !!document.querySelector('.acct-google')`;
+    const LOBBY = `location.pathname.endsWith('/index.html') && window.VBIntro?.entered === true && !document.querySelector('.acct') && window.VBGuest?.on === true`;   // 訪客的大廳
     const INTRO = `location.pathname.endsWith('/index.html') && document.readyState === 'complete' && window.VBIntro && document.getElementById('intro').open`;
     const ok = (t) => console.log('過：' + t);
 
@@ -193,25 +194,34 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     ok('體驗場開得起來、打得完，沒有連資料庫也沒有連伺服器');
     await ev(`document.querySelector('#mr-panel [data-close]').click()`);
     await until('結算後到登入畫面', LOGIN); await sl(300); await shot('5-登入');
-    ok('結算按「登入後繼續打」到登入畫面');
+    outside = []; errs = []; await ev(`document.querySelector('.acct-skip').click()`); await until('先不登入到訪客大廳', LOBBY); await sl(SHOT ? 5000 : 2500); await shot('6-訪客大廳');
+    const guestLobby = async (what) => {
+      const s = await ev(`[/^訪客\\d{4}$/.test(VBSettings.values.nickname), JSON.parse(localStorage.getItem('vb.settings') || '{}').nickname || '', location.search]`);
+      assert.deepEqual(s, [true, '', ''], what + '：名字是「訪客」加號碼、不存進設定、網址乾淨');
+      assert.deepEqual(outside.filter((u) => /^WS|^(POST|PATCH|PUT|DELETE) /.test(u)), [], what + '：訪客不能連大廳、不能寫資料庫'); assert.deepEqual(errs, [], what + '：網頁錯誤');
+    };
+    await guestLobby('先不登入');
+    ok('結算按「登入後繼續打」到登入畫面；按「先不登入」到訪客的大廳');
 
     // ---- 2. 體驗過了
-    await go('index.html'); await until('開始畫面', INTRO); await ev(`document.getElementById('start').click()`); await until('再按開始要登入', LOGIN);
-    await go('gym.html?site=bs-shenjing&trial=1'); await until('直接開體驗場網址要登入', LOGIN);
-    ok('體驗過：再按開始、重新整理、直接開網址都要登入');
+    await go('index.html'); await until('開始畫面', INTRO); outside = []; errs = []; await ev(`document.getElementById('start').click()`); await until('再按開始到訪客大廳', LOBBY); await sl(1500); await guestLobby('再按開始');
+    assert.equal(await ev(`VBGuest.ask('quick')`), false); assert.equal(await ev(`VBGuest.ask('ranked')`), true); await until('按鎖住的功能要登入', LOGIN); await ev(`document.querySelector('.acct-skip').click()`); await until('不登入就留在大廳', LOBBY); assert.equal(await ev(`sessionStorage.getItem('vb.guest.back')`), null, '不登入就不用記剛剛按的');
+    const GYM = `location.pathname.endsWith('/gym.html') && !!window.__siteId`;
+    await go('gym.html?site=bs-shenjing&trial=1&debug' + PWA); await until('打過還能再打', `${GYM} && window.__gym?.vm?.on`, 150000);
+    outside = []; errs = []; await go('gym.html?site=bs-shenjing&practice=1&debug' + PWA); await until('訪客能練習', `${GYM} && window.__gym?.walk?.on`, 150000); await sl(1000); await shot('7-訪客練習');
+    assert.match(await ev(`VBSettings.values.nickname`), /^訪客\d{4}$/); assert.deepEqual(outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u)), [], '訪客練習不能連資料庫、台北、大廳'); assert.deepEqual(errs, [], '訪客練習有網頁錯誤');
+    ok('打過一場：到訪客的大廳、還能再打、能練習；按鎖住的功能才要登入');
 
     // ---- 3. 沒登入改網址
-    for (const q of ['practice=1', 'trial=1&practice=1']) { await fresh(); await go('gym.html?site=bs-shenjing&' + q); await until(q + ' 要登入', LOGIN); }
-    await fresh();   // 其他組合直接問守門的規則（每種都真的開一次比賽頁太慢）；第二個參數 false＝照正式站的規則
-    const gate = await ev(`import('/js/guest-trial.js').then((m) => ['trial=1', 'trial=1&mode=6v6', 'trial=1&ranked=1&room=abc', 'trial=1&room=abc', 'trial=1&trial=1', 'trial=2', 'trial=1&tutorial=1', 'trial=1&map=beach', 'trial=1&lobby=1', 'trial=1&watch=1', 'trial=1&cup=3', 'trial=1&debug', 'trial=1&dev', 'x=1', ''].filter((q) => m.trialAllowed('?site=bs-shenjing&' + q, false)))`);
-    assert.deepEqual(gate, ['trial=1'], '只有剛剛好是體驗場的網址才放行');
+    for (const q of ['practice=1&tutorial=drill', 'trial=1&practice=1', 'ranked=1&room=abc&me=1']) { await fresh(); await go('gym.html?site=bs-shenjing&' + q); await until(q + ' 不能進，回訪客大廳', LOBBY); }   // 每種網址的規則在 verify-guest-lock.cjs
     await fresh(); await go('gym.html?site=bs-shenjing&trial=1&room=AB12&mode=2v2&host=1'); await until('房間網址要登入', LOGIN);
     assert.equal(JSON.parse(await ev(`sessionStorage.getItem('vb.afterLogin')`)).q, 'site=bs-shenjing&room=AB12&mode=2v2', '房間代碼要留著');
+    await ev(`document.querySelector('.acct-skip').click()`); await until('不登入就不進那個房間', LOBBY); assert.equal(await ev(`sessionStorage.getItem('vb.afterLogin')`), null);
     await fresh(); await go('index.html?party=PQRS'); await until('開始畫面', INTRO); await ev(`document.getElementById('start').click()`); await until('組隊連結要登入', LOGIN);
     assert.equal(await ev(`new URLSearchParams(location.search).get('party')`), 'PQRS', '組隊代碼要留著');
-    await fresh({ 'vb.account.owner': 'u1' }); await go('index.html'); await until('開始畫面', INTRO); await ev(`document.getElementById('start').click()`); await until('登入過的裝置要登入', LOGIN);
+    await fresh({ 'vb.account.owner': 'u1' }); await go('index.html'); await until('開始畫面', INTRO); await ev(`document.getElementById('start').click()`); await until('登入過的裝置先看到登入', LOGIN); await ev(`document.querySelector('.acct-skip').click()`); await until('一樣可以不登入', LOBBY); await go('index.html#lobby'); await ev('location.reload()'); await sl(500); await until('重新整理不再問', LOBBY);
     await fresh(); await go('index.html'); await until('登入入口', `document.getElementById('ts-login')`); await ev(`document.getElementById('ts-login').click()`); await until('登入入口開登入畫面', LOGIN);
-    ok('沒登入改網址進不了別的模式；房間、組隊代碼還在；老玩家直接到登入');
+    ok('沒登入改網址進不了別的模式；房間、組隊代碼還在；老玩家先看到登入，可以跳過');
 
     // ---- 4. 已經登入（假的登入資料，外面網路是擋掉的）
     const uid = '11111111-2222-4333-8444-555555555555', b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url'), exp = Math.floor(Date.now() / 1000) + 86400;
