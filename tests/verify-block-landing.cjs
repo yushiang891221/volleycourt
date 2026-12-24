@@ -23,5 +23,6 @@ assert(!run({ setT: now - 300, lk: 'spike', oppT: now - 100, mine: true }, { x: 
 const toss = run({ selfToss: true, mine: true }); assert(toss.land && !toss.ring && !toss.pull, '練習自己拋起來的球：有圈、不亮接球、不帶身體');
 const feed = run({ lk: 'bump', mine: false }); assert(feed.land && !feed.ring && !feed.pull, '練習傳過來的球：有圈、不亮接球、不帶身體');
 assert(!run({ selfToss: true, lk: 'set', mine: true }).land, '自己舉出去以後就不畫');
-assert(!run({ lk: 'bump', mine: true }).land, '自己墊的球不畫');
+const own = run({ lk: 'bump', mine: true }); assert(own.land && !own.ring && !own.pull, '自由練習自己墊起來的球：也有圈（12-24 使用者「多個練習模式都沒有落點圈」）');
+assert(!run({ lk: 'bump', mine: true, floorHit: [1, 1] }).land, '落地彈起來的不畫');
 console.log('PASS 攔網碰過的球有落點圈（自己攔、隊友攔、還在空中），舉球照舊沒有');
