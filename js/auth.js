@@ -181,15 +181,19 @@ export function createAccountService(client) {
     async cup(op, id, arg) {   // 12-17 辦比賽（supabase/058）：list 比賽清單、get 一場、join 加入／換隊（arg＝隊伍）、leave 退出、checkin 報到、
       //   host 發起辦比賽（arg＝表單）、yes／no 被邀請的主辦同意／拒絕、quit 主辦退出（整場取消、全退）
       await userId();
-      const R = { get: ['cup_get', { p_id: id, p_ver: arg ?? null }], join: ['cup_join', { p_id: id, p_team: arg }], leave: ['cup_leave', { p_id: id }], checkin: ['cup_checkin', { p_id: id }],
+      const R = { get: ['cup_get', { p_id: id, p_ver: arg ?? null }], join: ['cup_join', { p_id: id, p_team: arg?.t ?? arg, ...(arg?.code ? { p_code: arg.code } : {}) }], leave: ['cup_leave', { p_id: id }], checkin: ['cup_checkin', { p_id: id }],
         host: ['cup_host', { p: arg }], yes: ['cup_host_answer', { p_id: id, p_yes: true }], no: ['cup_host_answer', { p_id: id, p_yes: false }], quit: ['cup_host_quit', { p_id: id }], me: ['cup_me', {}], kick: ['cup_kick_unchecked', { p_id: id }], go: ['cup_start_now', { p_id: id }], edit: ['cup_edit', { p_id: id, p: arg }], fake: ['cup_fake', { p_id: id, p_team: arg?.t, p_n: arg?.n }],
-        tpick: ['cup_team_pick', { p_id: id }], team: ['cup_team_join', { p_id: id, p_users: arg }], tleave: ['cup_team_leave', { p_id: id }] }[op] || ['cup_list', {}];   // 12-22 球隊報名（supabase/071）
+        tpick: ['cup_team_pick', { p_id: id }], team: ['cup_team_join', { p_id: id, p_users: arg?.users ?? arg, ...(arg?.code ? { p_code: arg.code } : {}) }],
+        plan: ['cup_plan', { p_id: id, p: arg }], stop: ['cup_stop', { p_id: id, p_why: arg || '' }], put: ['cup_put', { p_id: id, p_name: arg?.name, p_team: arg?.t ?? null }], drop: ['cup_drop_team', { p_id: id, p_team: arg }],   // 12-24 主辦工具（supabase/081）
+        tleave: ['cup_team_leave', { p_id: id }] }[op] || ['cup_list', {}];   // 12-22 球隊報名（supabase/071）
       const { data, error } = await client.rpc(R[0], R[1]);
       if (error) {
         const m = error.message || '', who = (m.match(/: (.+)$/) || [])[1] || '';
         const say = error.code === 'PGRST202' ? '比賽功能還沒開通' : m.includes('host level too low') ? '10 等以上才能辦比賽' : m.includes('co-host level too low') ? `${who} 還沒 10 等`
           : m.includes('co-host not found') ? `找不到「${who}」` : m.includes('need two co-hosts') ? '要再找兩位一起主辦' : m.includes('already hosting') ? '你已經在辦一場比賽了'
-          : m.includes('bad about') ? '比賽說明最多 200 字' : m.includes('bad words') ? '名稱或說明有不能用的字' : m.includes('bad name') ? '比賽名稱 1～20 字、稱號最多 12 字' : m.includes('bad start') ? '開賽時間要在 15 分鐘後到 7 天內'
+          : m.includes('bad about') ? '比賽說明最多 200 字' : m.includes('bad words') ? '名稱或說明有不能用的字' : m.includes('bad name') ? '比賽名稱 1～20 字、稱號最多 12 字' : m.includes('bad start') ? '開賽時間要在 15 分鐘後到 30 天內'
+          : m.includes('wrong code') ? '邀請碼不對' : m.includes('bad code') ? '邀請碼 4～12 個英文或數字' : m.includes('member clash') ? '有隊員那個時間已經報了別的比賽' : m.includes('cup clash') ? '你那個時間已經報了別的比賽' : m.includes('member level too high') ? '有隊員超過這場的最高等級'
+          : m.includes('level too high') ? '你的等級超過這場的最高等級' : m.includes('too many for round robin') ? '循環賽最多 6 隊' : m.includes('bad plan') ? '改天的時間要一輪比一輪晚，而且還沒過' : m.includes('bad signup') ? '報名截止的時間已經過了' : m.includes('bad notice') ? '公告最多 100 字' : m.includes('bad schedule') || m.includes('bad format') || m.includes('bad checkin') ? '賽程設定不對'
           : m.includes('team cup') ? '這場是球隊賽：請隊長或副隊長幫球隊報名' : m.includes('solo cup') ? '這場是個人賽：點一隊加入' : m.includes('not team manager') ? '只有球隊的隊長或副隊長可以幫球隊報名'
           : m.includes('not team member') ? '只能勾自己球隊的隊員' : m.includes('member level too low') ? '有隊員等級不夠這場的參加等級' : m.includes('member in other team') ? '有隊員已經在別隊報名了' : m.includes('bad roster') ? '人數不對：至少 1 人，最多這場的每隊上限'
           : m.includes('roster in use') ? '有隊伍的人數已經超過，每隊人數不能改這麼少' : m.includes('mode locked') ? '已經有人報名，不能換報名方式' : m.includes('cup full') ? '隊伍已經滿了' : m.includes('bad mode') ? '報名方式不對'

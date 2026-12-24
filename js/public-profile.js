@@ -136,7 +136,7 @@ function homePage(data, online, self, P, character, avatars) {
   info.append(id, exp, big, stats);
   if (Array.isArray(data.cups) && data.cups.length) {   // 12-17 盃賽獎盃：盃名＋冠軍／亞軍
     const cupBox = el('section', 'pf-cups'); cupBox.append(el('h3', '', '獎盃'));
-    for (const c of data.cups.slice(0, 6)) { const r = el('p', c.place === 1 ? 'pf-cup gold' : 'pf-cup'); r.append(el('span', '', c.place === 1 ? '冠軍' : '亞軍'), el('b', '', String(c.name || '盃賽'))); cupBox.append(r); }
+    for (const c of data.cups.slice(0, 6)) { const r = el('p', c.place === 1 ? 'pf-cup gold' : 'pf-cup'); r.append(el('span', '', c.place === 1 ? '冠軍' : c.place === 3 ? '季軍' : '亞軍'), el('b', '', String(c.name || '盃賽'))); cupBox.append(r); }
     info.append(cupBox);
   }
   if (self) info.append(titlePicker(P, data, setBadge));

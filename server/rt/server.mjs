@@ -156,7 +156,7 @@ function roomJoin(ws, name, id, player, b = false) {
         if (rk && rk.started) { hosts.get(name)?.receive('room-match-sync', {}, me.id); return; }
         if (rk && rk.cancelled) return;
         // 12-20 盃賽：等所有人進場最多 10 分鐘（人到齊就開；比賽頁也會等，這裡擋掉提早的開賽請求）
-        if (rk?.cup && !rk.started && !(rk.go && !rk.goFf) && Date.now() - rk.at < CUP_WAIT && !rk.plan.picks.every(id => !id || [...set].some(o => o.readyState === 1 && o.meta?.id === id && !o.meta.w))) return;
+        if (rk?.cup && !rk.started && !(rk.go && !rk.goFf) && Date.now() - rk.at < (rk.cup.wait || CUP_WAIT) && !rk.plan.picks.every(id => !id || [...set].some(o => o.readyState === 1 && o.meta?.id === id && !o.meta.w))) return;
         // 12-18 使用者「人都走光了…我就會被帶進一個2 VS 2全都是AI的賽局裡」（選「取消這場回大廳」）：再一起打一場，有一邊按了再打的人一個都沒進來
         //   → 開打後他們由電腦代打，剩下的人變成自己打全電腦、還照算分（12-15～12-18 140 場有 11 場）→ 這場取消、不計分，進來的人回大廳
         if (rk && rk.rematch) { const here = id => [...set].some(o => o.readyState === 1 && o.meta.id === id), n = rk.plan.count, side = [0, 1].map(t => rk.plan.picks.slice(t * n, (t + 1) * n).filter(Boolean));
@@ -649,6 +649,7 @@ const L = {
       if (!allow('cupc:' + p.player, 20) || now - (p.cupChatAt || 0) < 800) return fail('說太快了，等一下再說');
       p.cupChatAt = now; cupWait.chat(ws, Number(m.id), maskText(text)); return;
     }
+    if (m.k === 'cup-run') { if (allow('cuprun:' + p.player, 20)) cupRun(ws, m); return; }   // 12-24 盃賽主辦工具：暫停／繼續、現在開打、重打、改判、判退賽
     if (m.k === 'cup-enter') { if (allow('cup:' + p.player, 20)) cupEnter(ws); return; }   // 12-17 盃賽：從大廳比賽卡回到比賽
     if (typeof m.k === 'string' && m.k.startsWith('mm-')) {   // WEB-029 快速配對（server/shared/matchmaker.mjs）
       if (!allow('mm:' + p.player, 60)) return this.send(ws, { k: 'mm-error', reason: '操作太頻繁，請稍後再試' });
@@ -815,8 +816,8 @@ function openRankedRoom(match, extra = null) {   // extra（12-17 盃賽）：{ 
 function openCupRoom(cup, teams, m) {
   const all = teams.flat(), avg = all.length ? all.reduce((v, p) => v + p.rating, 0) / all.length : 500;
   const room = openRankedRoom({ mode: '6v6', n: 6, teams, keys: [], lv: aiLevelFor(avg), ai: [6 - teams[0].length, 6 - teams[1].length] },
-    { plan: { to: cup.score_to, bestOf: cup.best_of, cup: { id: cup.id, name: cup.name, round: m.round, teams: m.teams, ...(Array.isArray(m.tn) ? { tn: m.tn } : {}), at: Date.now(), wait: CUP_WAIT } },   // at＋wait：比賽頁等人最多到這時候；tn＝隊名（12-22 球隊賽寫球隊名字）
-      cup: { id: cup.id, name: cup.name, title: cup.title, m: { r: m.r, i: m.i }, bench: Array.isArray(m.bench) ? m.bench : [[], []] } });   // bench：兩隊的替補（12-22，071 每隊 6～8 人）
+    { plan: { to: cup.score_to, bestOf: m.bo || cup.best_of, cup: { id: cup.id, name: cup.name, round: m.round, teams: m.teams, ...(Array.isArray(m.tn) ? { tn: m.tn } : {}), at: Date.now(), wait: m.wait || CUP_WAIT } },   // at＋wait：比賽頁等人最多到這時候；tn＝隊名（12-22 球隊賽寫球隊名字）
+      cup: { id: cup.id, name: cup.name, title: cup.title, wait: m.wait || CUP_WAIT, m: { r: m.r, i: m.i }, bench: Array.isArray(m.bench) ? m.bench : [[], []] } });   // bench：兩隊的替補（12-22，071 每隊 6～8 人）
   // 12-18 觀看畫面開著的人：告訴他房號（他自己決定要不要進去，同時好幾場就進第一場、之後可以在賽程表換）
   const live = { k: 'cup', e: 'live', cup: { id: cup.id, name: cup.name }, room: room.code, r: m.r, i: m.i, round: m.round, teams: m.teams };
   for (const ws of cupWait.watchers(cup.id)) L.send(ws, live);
@@ -858,6 +859,15 @@ const cups = createCups({
   push: (player, msg) => { for (const ws of L.sockets()) if (ws.meta.player === player) L.send(ws, msg); },
 });
 if (canWrite()) setInterval(() => cups.tick(), 15e3).unref();
+// 12-24 使用者「考慮到主辦方須顧慮的多種面向 來把盃賽系統完善」：大廳盃賽頁的主辦工具（js/cup.js）→ 查 cup_can_run（這場的主辦、或測試員）→ cup.mjs 的 run 改賽程表 → 回一行結果
+function cupRun(ws, m) {
+  const pl = ws.meta?.player, id = Number(m.id), op = String(m.op || '').slice(0, 10), int = v => (Number.isInteger(v) ? v : undefined);
+  const reply = d => { if (ws.readyState === 1) L.send(ws, { k: 'cup', e: 'run', cup: { id }, op, ...d }); };
+  if (!pl || !Number.isInteger(id) || id <= 0) return;
+  Promise.resolve(cupRpc('cup_can_run', { p_id: id, p_user: pl })).then(ok => (ok === true
+    ? cups.run(id, op, { r: int(m.r), i: int(m.i), w: int(m.w), t: int(m.t), min: int(m.min), until: int(m.until), why: maskText(clean(m.why || '')) }) : { err: '只有這場的主辦可以按' }))
+    .then(reply).catch(e => { console.warn('[盃賽] 主辦工具失敗', id, op, e && e.message); reply({ err: '現在連不上，等一下再按' }); });
+}
 // ---------------------------------------------------------------- 12-22 盃賽替補（supabase/071 每隊 6～8 人；使用者「局間可換＋斷線先替補」）
 //   rk.cup.bench[t]＝第 t 隊（房間裡的隊伍 0／1）的替補 [{ player, name }]；替補要在觀眾席（wch 觀眾、帳號在替補名單上）才能上場
 //   換人＝座位代號不變、換成替補的帳號：電腦先接手（subAi）→ rk.byId 改成替補 → 叫替補的觀眾頁用這個座位代號重新進房（網頁送 fresh → unsubAi 交給他）

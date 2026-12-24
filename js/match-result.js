@@ -156,7 +156,8 @@ function renderRanked() {
   const d = document.getElementById('mr-panel'), r = rankedPending; if (!d || !r) return;
   let el = d.querySelector('.mr-ranked'); if (!el) { el = document.createElement('div'); el.className = 'mr-ranked'; d.querySelector('.mr-btns')?.before(el); }
   if (r.cup) {   // 12-17 盃賽：不算積分。決賽顯示冠軍（稱號）／亞軍；其他場顯示這輪贏輸、下一場是哪一輪
-    const tail = r.place === 1 ? `<span class="up">冠軍</span>${r.title ? `　獲得稱號「${esc(r.title)}」` : ''}` : r.place === 2 ? '<strong>亞軍</strong>'
+    const tail = r.place === 1 ? `<span class="up">冠軍</span>${r.title ? `　獲得稱號「${esc(r.title)}」` : ''}` : r.place === 2 ? '<strong>亞軍</strong>' : r.place === 3 ? '<strong>季軍</strong>'
+      : r.stay ? `<${r.won ? 'span class="up"' : 'strong'}>${r.won ? '獲勝' : '落敗'}</${r.won ? 'span' : 'strong'}>${r.next ? `　下一場${esc(r.next)}，回大廳等開打` : ''}`   // 12-24 循環／分組賽、準決賽輸了還有季軍戰：不是止步
       : r.won ? `<span class="up">晉級</span>${r.next ? `　下一場${esc(r.next)}，回大廳等開打` : ''}` : '<strong>止步</strong>';
     el.innerHTML = `<b>${esc(r.name || '盃賽')}</b> ${r.round ? esc(r.round) + ' ' : ''}${tail}`
       + (r.saved ? '' : '<span class="mr-why">結果稍後補記</span>');

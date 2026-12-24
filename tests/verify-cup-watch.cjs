@@ -122,7 +122,7 @@ const root = path.resolve(__dirname, '..');
   { // 12-20 盃賽比賽房等所有人最多 10 分鐘：比賽頁（等人、提早不請伺服器開、先站上場）＋伺服器擋提早開賽、給 at＋wait
     const g = fs.readFileSync(path.join(root, 'gym.html'), 'utf8'), sv = fs.readFileSync(path.join(root, 'server/rt/server.mjs'), 'utf8');
     assert.ok(g.includes('function cupWaitUntil(plan)') && g.includes('plan.cup ? Date.now() < cupWaitUntil(plan) : Date.now() - since < 30000') && g.includes("Date.now() < cupWaitUntil(plan) && !plan.picks.every"), '比賽頁盃賽等 10 分鐘');
-    assert.ok(sv.includes('rk?.cup && !rk.started && !(rk.go && !rk.goFf) && Date.now() - rk.at < CUP_WAIT') && sv.includes('at: Date.now(), wait: CUP_WAIT') && sv.includes('roomPresence:') && sv.includes('closeRoom:'), '伺服器擋提早開賽＋棄賽判斷');
+    assert.ok(sv.includes('rk?.cup && !rk.started && !(rk.go && !rk.goFf) && Date.now() - rk.at < (rk.cup.wait || CUP_WAIT)') && sv.includes('at: Date.now(), wait: m.wait || CUP_WAIT') && sv.includes('roomPresence:') && sv.includes('closeRoom:'), '伺服器擋提早開賽＋棄賽判斷');
   }
   { // 12-18 大廳隊伍卡少一個引號（data-team="${i} style=…）→ 點了名單沒有隊名、加入／加假人送出壞的隊伍：每個 data-team 都要是「"${…}"」
     const cup = fs.readFileSync(path.join(root, "js/cup.js"), "utf8"), all = cup.match(/data-team="/g) || [], ok = cup.match(/data-team="\$\{[^}"]+\}"/g) || [];
@@ -130,7 +130,7 @@ const root = path.resolve(__dirname, '..');
   }
   { // 12-20 輪名＋頒獎畫面：大廳用 cup-podium.js；比賽頁進場畫面寫盃名＋場次、開打提示、決賽打完蓋頒獎畫面
     const cup = fs.readFileSync(path.join(root, 'js/cup.js'), 'utf8'), gym = fs.readFileSync(path.join(root, 'gym.html'), 'utf8'), net = fs.readFileSync(path.join(root, 'src/gym/game/07-net.js'), 'utf8');
-    assert.match(cup, /from '\.\/cup-podium\.js'/); assert.match(cup, /podiumBlock\(c\)/); assert.match(cup, /下一場：\$\{matchLabel/);
+    assert.match(cup, /from '\.\/cup-podium\.js'/); assert.match(cup, /podiumBlock\(c\)/); assert.match(cup, /'下一場：'\}\$\{matchLabel/);
     assert.match(net, /import\('\.\/js\/cup-podium\.js'\)\.then\(m => m\.showPodium/); assert.match(gym, /cup-podium\.js/); assert.match(gym, /plan\.cup\.round/);
     const pd = fs.readFileSync(path.join(root, 'js/cup-podium.js'), 'utf8'); assert.ok(!/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(pd), '頒獎畫面不用 emoji');
     // 12-20 角色頒獎台：大廳結束的盃賽每次點進來都畫（upgrade3d）、只放報到的人、帶外觀；比賽頁的頒獎畫面也接 3D；3D 只拍一張圖、畫完釋放
@@ -141,14 +141,14 @@ const root = path.resolve(__dirname, '..');
     assert.doesNotMatch(cup, /seq: true/, '大廳結束的盃賽不用一隊一隊頒');
     // 12-21 盃賽開打推大廳（同一場只推一次：伺服器重開「重開」那次不推；上場的人不推）＋大廳橫幅「觀賽」直接進觀眾席；等候室聊天框
     const cm = fs.readFileSync(path.join(root, 'server/shared/cup.mjs'), 'utf8'), sv = fs.readFileSync(path.join(root, 'server/rt/server.mjs'), 'utf8');
-    assert.match(cm, /if \(!again\) deps\.onAir\?\.\(/); assert.match(sv, /onAir: x => \{ const skip = new Set\(x\.players\)/);
+    assert.match(cm, /if \(!again && \(r < PRE \|\| .*\)\) deps\.onAir\?\.\(/); assert.match(sv, /onAir: x => \{ const skip = new Set\(x\.players\)/);
     assert.match(sv, /m\.k === 'cup-chat'/); assert.match(sv, /cupWait\.chat\(ws, Number\(m\.id\), maskText\(text\)\)/); assert.match(sv, /cups\.teamOf\(id, p\.player\)\.then\(t => \{ if \(t != null\) cupWait\.setTeam\(ws, id, t\)/);
     assert.match(cup, /if \(m\.e === 'onair'\) \{ onAir\(m\); return; \}/); assert.match(cup, /\.oa-go'\)\.onclick = \(\) => \{ el\.remove\(\); watchRoom\(id, room\); \}/);
     assert.match(cup, /k: 'cup-chat', id: wait\.id, text/); assert.match(cup, /if \(m\.e === 'chat'\)/);
     // 12-21 主辦「不等了，直接開打」：選手、觀眾都能送（伺服器查 cup_can_run）；有隊整隊沒來＝不放行開賽、等判棄賽；比賽頁收到就不再等
     const net7 = fs.readFileSync(path.join(__dirname, '../src/gym/game/07-net.js'), 'utf8'), go = fs.readFileSync(path.join(__dirname, '../src/gym/game/07-z-cup-go.js'), 'utf8');
     assert.ok(sv.indexOf("m.t === 'cup-go') { cupGo(name, set, ws)") > 0 && sv.indexOf("m.t === 'cup-go') { cupGo(name, set, ws)") < sv.indexOf('if (me.w) {'), '觀眾也能按（在觀眾只收那行前面）');
-    assert.match(sv, /cupRpc\('cup_can_run', \{ p_id: rk\.cup\.id, p_user: me\.player \}\)/); assert.match(sv, /!rk\.started && !\(rk\.go && !rk\.goFf\) && Date\.now\(\) - rk\.at < CUP_WAIT/);
+    assert.match(sv, /cupRpc\('cup_can_run', \{ p_id: rk\.cup\.id, p_user: me\.player \}\)/); assert.match(sv, /!rk\.started && !\(rk\.go && !rk\.goFf\) && Date\.now\(\) - rk\.at < \(rk\.cup\.wait \|\| CUP_WAIT\)/);
     assert.match(sv, /roomGo: code => !!rankedRooms\.get\(code\)\?\.go/); assert.match(cm, /deps\.roomGo\?\.\(m\.room\)/);
     assert.match(net7, /function cupWaitUntil\(plan\) \{ return plan\?\.cup && !NET\.cupGo \?/); assert.match(net7, /if \(t === 'cup-go'\) \{ if \(from === 'srv'\) cupGoMsg\(d\); return; \}/);
     assert.match(go, /sessionStorage\.getItem\('vb\.cup\.run'\)/); assert.match(cup, /sessionStorage\.setItem\('vb\.cup\.run'/);

@@ -1,0 +1,124 @@
+'use strict';
+// 12-24 盃賽彈性安排的畫面（js/cup.js、js/cup-flex.js、js/cup-rules.js）：真瀏覽器＋假資料，不連台北、不連資料庫
+//   辦比賽三頁表單送出去的內容、預估時間、改天檢查；單淘汰／循環／分組的畫面；主辦面板（公告、時間、暫停、改判、退賽、取消要按兩次）；等候室倒數到下一場；沒貼 081 時不出現新設定
+// 用法：node tests/verify-cup-flex-ui.cjs（SHOT=資料夾 拍照）。會開瀏覽器，本機要先拿 交接\重工作.lock
+const { spawn, execFileSync } = require('node:child_process');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '..'), SHOT = process.env.SHOT || '';
+const exe = (() => {
+  const c = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].filter(Boolean).find((p) => fs.existsSync(p));
+  if (c) return c;
+  for (const n of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']) try { return execFileSync('which', [n], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (_) { /* 找下一個 */ }
+  return null;
+})();
+if (!exe) { console.error('找不到 Chrome／Edge'); process.exit(1); }
+const WS = require(require.resolve('ws', { paths: [path.join(root, 'server')] }));
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2' };
+const links = (fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<link[^>]+rel="stylesheet"[^>]*>/g) || []).filter((x) => !/intro/.test(x)).join('');
+// 假的大廳＋假資料庫：CUPS 由下面的情境放進去，CALLS 記按了什麼
+const PAGE = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">${links}</head><body><nav class="lobby-tabs"><button id="tab-team">球隊</button></nav><script>
+window.CALLS=[];window.SENT=[];window.CUPS=[];window.ME={tester:true,sched:true};window.VBPartyBridge={send(m){SENT.push(m);return true;}};
+window.__vbCupApi=async(op,id,arg)=>{if(!['list','get','me'].includes(op))CALLS.push([op,id,arg]);const c=CUPS.find(x=>x.id===id),now=new Date().toISOString();
+if(op==='me')return ME;if(op==='list')return CUPS.map(({teams,bracket,...x})=>({...x,now}));if(op==='get')return structuredClone({...c,now});
+if(op==='host'){const n={id:99,status:'open',ver:1,now,checkin_min:30,teams:[],hosts:[],n:0,nteams:0,host:'lead',signup_until:arg.starts_at,...arg};CUPS.push(n);return n;}
+if(op==='plan')Object.assign(c,arg);if(op==='stop'){c.status='cancelled';c.why='主辦取消';}return {...c,now};};</script><script type="module" src="/js/cup.js"></script></body></html>`;
+const web = http.createServer((q, r) => {
+  const u = decodeURIComponent(q.url.split('?')[0]); if (u === '/t') { r.writeHead(200, { 'content-type': MIME['.html'] }); r.end(PAGE); return; }
+  const f = path.join(root, path.normalize(u)); if (!f.startsWith(root)) { r.writeHead(404); r.end(); return; }
+  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });
+});
+const kill = (p) => { try { process.platform === 'win32' ? execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'ignore' }) : p.kill('SIGKILL'); } catch (_) { /* 已關 */ } };
+const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.log('過：' + t);
+(async () => {
+  if (SHOT) fs.mkdirSync(SHOT, { recursive: true });
+  await new Promise((r) => web.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${web.address().port}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cup-ui-'));
+  const ch = spawn(exe, ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--window-size=1440,810', 'about:blank'], { stdio: 'ignore' });
+  if (process.platform === 'win32') try { execFileSync('powershell', ['-NoProfile', '-Command', `$p=Get-Process -Id ${ch.pid};$p.PriorityClass='BelowNormal';$p.ProcessorAffinity=15`], { stdio: 'ignore' }); } catch (_) { /* 降不了優先權就算了 */ }
+  let code = 1;
+  try {
+    const pf = path.join(dir, 'DevToolsActivePort'); for (const t = Date.now(); !fs.existsSync(pf) || !fs.readFileSync(pf, 'utf8').includes('\n');) { assert(Date.now() - t < 20000, '瀏覽器沒開'); await sl(100); }
+    const port = fs.readFileSync(pf, 'utf8').split('\n')[0], tg = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((x) => x.type === 'page'), w = new WS(tg.webSocketDebuggerUrl); await new Promise((r) => w.on('open', r));
+    let id = 0; const wait = new Map(), errs = []; w.on('message', (b) => { const m = JSON.parse(b); if (m.id) { wait.get(m.id)?.(m); wait.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') errs.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); });
+    const cdp = (method, params = {}) => new Promise((r, j) => { const n = ++id; wait.set(n, (m) => (m.error ? j(new Error(m.error.message)) : r(m.result))); w.send(JSON.stringify({ id: n, method, params })); });
+    const ev = async (js) => { const r = await cdp('Runtime.evaluate', { expression: `(async()=>{${js}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
+    const size = (W, H, m) => cdp('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: !!m });
+    const shot = async (n) => { if (!SHOT) return; await sl(350); fs.writeFileSync(path.join(SHOT, n + '.txt'), (await ev(`const o=[],w=document.createTreeWalker(document.getElementById('cup-panel'),4);while(w.nextNode()){const t=w.currentNode.data.trim();if(t&&!w.currentNode.parentElement.closest('[data-raw]'))o.push(t)}for(const e of document.querySelectorAll('#cup-panel [placeholder],#cup-panel [title],#cup-panel [aria-label]'))for(const k of ['placeholder','title','aria-label'])if(e.getAttribute(k))o.push(e.getAttribute(k));return o`)).join('\n')); fs.writeFileSync(path.join(SHOT, n + '.png'), Buffer.from((await cdp('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
+    await cdp('Runtime.enable'); await cdp('Page.enable');
+    const page = async (phone) => { await size(phone ? 844 : 1440, phone ? 390 : 810, phone); await cdp('Page.navigate', { url: base + '/t' }); for (const t = Date.now(); !(await ev('return !!window.VBCup').catch(() => 0));) { assert(Date.now() - t < 15000, '頁面沒好'); await sl(100); }
+      await ev(`${phone ? "document.documentElement.classList.add('m-touch');" : ''} window.R=await import('/js/cup-rules.js');
+        window.q=(s)=>document.querySelector('#cup-panel '+s);window.tx=(s='')=>(s?q(s):document.querySelector('#cup-panel'))?.innerText.replace(/\\s+/g,' ')||'';
+        window.op=(o,x='')=>q('[data-op="'+o+'"]'+x).click();window.tick=(ms=60)=>new Promise(r=>setTimeout(r,ms));window.setv=(n,v)=>{const i=q('[name="'+n+'"]');i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));};
+        window.mk=(o)=>{const n=o.teamsN||8,now=Date.now(),NM=['北投飛鷹','海風','山頂','晨曦','老街','雷霆','木棉花','白浪'],st=now+(o.inMin??-90)*6e4;
+          const c={id:o.id||1,name:'週末友誼盃',starts_at:new Date(st).toISOString(),signup_until:new Date(st-3e5).toISOString(),checkin_min:30,score_to:25,best_of:3,min_lv:5,max_teams:n,min_humans:3,title:'友誼盃冠軍',fee:100,trophy:'cup',about:'',status:'open',ver:1,now:new Date().toISOString(),roster:8,mode:'team',team_fee:300,format:'ko',third:false,best_final:null,draw:'rand',courts:0,rest_min:10,wait_min:10,plan:{},notice:'',max_lv:null,locked:false,code:null,ended_at:null,n:n*6,nteams:n,hosts:[{name:'小宇',ok:true,lead:true}],host:'lead',me:{team:0,checked:true},cap:null,...o.c};
+          c.squads=Array.from({length:n},(_,t)=>({t,name:NM[t]}));c.teams=Array.from({length:n},(_,t)=>({t,names:Array.from({length:6},(_,k)=>({name:'球員'+(t*10+k),checked:true,me:t===0&&k===0}))}));
+          if(o.done!=null){c.bracket=R.drawBracket([...Array(n).keys()],[],()=>0,{order:true,format:c.format,third:c.third,bo:c.best_of});let e=st,k=0;
+            while(k<o.done){const x=R.allMatches(c.bracket).find(({m})=>m.st==='wait'&&m.a>=0&&m.b>=0&&m.a!=null&&m.b!=null);if(!x)break;const aw=k%3!==1;Object.assign(x.m,{st:'done',w:aw?x.m.a:x.m.b,at:e,end:e+=12e5,sets:aw?[2,k%2]:[1,2],log:aw?[[25,20],[k%2?20:25,k%2?25:18]]:[[20,25],[25,23],[10,15]]});R.advance(c.bracket);k++;}
+            for(let p=0;p<(o.play||0);p++){const x=R.allMatches(c.bracket).find(({m})=>m.st==='wait'&&m.a>=0&&m.b>=0);if(x)Object.assign(x.m,{st:'play',room:'R'+p,at:now-6e5});}
+            if(o.hold)c.bracket.hold=o.hold;}
+          CUPS.length=0;CUPS.push(c);return c;};window.openC=async()=>{VBCup.open(CUPS[0].id);await tick(150);};window.reply=(op,err)=>dispatchEvent(new CustomEvent('vb-cup',{detail:{k:'cup',e:'run',op,cup:{id:CUPS[0].id},...(err?{err}:{ok:1})}}));return 1`); };
+    await page();
+
+    // 1. 辦比賽表單
+    await ev(`CUPS=[];VBCup.open();await tick();q('[data-go="host"]').click();await tick(150);return 1`);
+    assert.deepEqual(await ev(`return [...document.querySelectorAll('[data-ft]')].map(x=>x.innerText)`), ['基本', '賽程', '報名']); await shot('form-base');
+    await ev(`setv('cupname','彈性盃');setv('max_teams','8');q('[data-ft="plan"]').click();return 1`);
+    assert.match(await ev(`return tx('.cx-est')`), /報滿 8 隊共 7 場 約 1 小時.*預計 .* 打完/); assert.deepEqual(await ev(`return [...document.querySelectorAll('.cx-daygrid label')].map(x=>x.innerText.trim())`), ['準決賽', '決賽']);
+    await ev(`setv('format','gko');setv('rest_min','15');setv('courts','1');return 1`); assert.match(await ev(`return tx('.cx-est')`), /共 15 場.*分 2 組.*一天打不完可以分天/);
+    assert.deepEqual(await ev(`return [...document.querySelectorAll('.cx-daygrid label')].map(x=>x.innerText.trim())`), ['分組賽第 2 輪', '分組賽第 3 輪', '準決賽', '決賽']);
+    const D = new Date(Date.now() + 3 * 864e5); D.setHours(20, 0, 0, 0); const lt = `${D.getFullYear()}-${String(D.getMonth() + 1).padStart(2, '0')}-${String(D.getDate()).padStart(2, '0')}T20:00`;
+    await ev(`setv('plan_ko','${lt}');setv('third','1');setv('best_final','5');return 1`); await shot('form-plan'); assert.match(await ev(`return tx('.cx-est')`), new RegExp(`共 16 場 預計 ${D.getMonth() + 1}/${D.getDate()} 2\\d:\\d\\d 打完`));
+    await ev(`setv('format','rr');return 1`); assert.match(await ev(`return tx('.cx-est')`), /循環賽最多 6 隊/); await ev(`q('.cup-form [type=submit]').click();await tick();return 1`); assert.match(await ev(`return tx('.cup-msg')`), /循環賽最多 6 隊/); assert.equal(await ev(`return CALLS.length`), 0);
+    await ev(`setv('format','gko');setv('plan_ko','${lt}');q('[data-ft="join"]').click();setv('code','ab12');setv('close_min','1440');return 1`); await shot('form-join');
+    await ev(`setv('mode','team');await tick();return 1`); assert.equal(await ev(`return q('[name=plan_ko]').value`), lt, '換報名方式重畫：填過的都在'); assert.equal(await ev(`return q('[name=code]').value`), 'ab12');
+    await ev(`q('.cup-form [type=submit]').click();await tick(120);return 1`);
+    const [op, , p] = (await ev('return CALLS'))[0]; assert.equal(op, 'host'); assert.deepEqual([p.format, p.third, p.best_final, p.rest_min, p.courts, p.code, p.close_min, p.mode, p.draw, p.plan.ko], ['gko', true, 5, 15, 1, 'AB12', 1440, 'team', 'rand', D.toISOString()]);
+    ok('辦比賽：三頁表單、預估時間、改天、送出去的內容');
+
+    // 2. 單淘汰：分天打、暫停、主辦面板
+    await ev(`CALLS.length=SENT.length=0;const d=new Date(Date.now()+864e5);d.setHours(20,0,0,0);mk({done:4,c:{status:'playing',third:true,notice:'決賽改到明天晚上，大家記得回來',plan:{k0:d.toISOString()}}});await openC();return 1`);
+    assert.match(await ev(`return tx('.cg-list')`), /^準決賽 .*開打.*季軍戰.*決賽 \d+\/\d+ 20:00 起.*\d+\/\d+ 20:00 開打.*已打完/); assert.match(await ev(`return tx('.cup-notice')`), /決賽改到明天/); await shot('ko');
+    await ev(`q('[data-game="1:0"]').click();await tick();return 1`); assert.match(await ev(`return tx('.cx-run')`), /準決賽 第 1 場.*現在開打.*判 .* 獲勝/); await shot('game');
+    await ev(`op('now');await tick();return 1`); assert.equal(await ev('return SENT.filter(x=>x.k==="cup-run").length'), 0, '按一次不做'); assert.match(await ev(`return tx('[data-op="now"]')`), /再按一次/);
+    await ev(`op('now');await tick();return 1`); assert.deepEqual(await ev('return SENT.filter(x=>x.k==="cup-run")'), [{ k: 'cup-run', id: 1, op: 'now', r: 1, i: 0 }]); await ev(`reply('now','賽程暫停中，先按繼續');await tick();return 1`); assert.match(await ev(`return tx('.cup-msg')`), /先按繼續/);
+    await ev(`q('[data-side="games"]').click();q('[data-side="run"]').click();await tick();setv('hold_why','設備');setv('notice','等一下');return 1`); await shot('run');
+    await ev(`dispatchEvent(new CustomEvent('vb-cup',{detail:{e:'wait',cup:{id:1}}}));q('[name=rest_min]').value='20';op('plansave');await tick(150);reply('sync');await tick();return 1`);
+    const pl = (await ev('return CALLS')).find((x) => x[0] === 'plan')[2]; assert.equal(pl.rest_min, 20); assert.deepEqual(Object.keys(pl.plan), ['k0']); assert.equal(await ev(`return q('[name=notice]').value`), '等一下', '存時間時打到一半的公告還在');
+    await ev(`SENT.length=0;op('hold');await tick();reply('hold');await tick(80);return 1`); assert.deepEqual(await ev('return SENT[0]'), { k: 'cup-run', id: 1, op: 'hold', min: 0, why: '設備' }); assert.match(await ev(`return tx('.cup-msg')`), /暫停了/);
+    await ev(`CUPS[0].bracket.hold={until:0,why:'設備',at:Date.now()};CUPS[0].ver++;await openC();q('[data-side="run"]').click();return 1`); assert.match(await ev(`return tx('.cup-state')+tx('.cx-hold')`), /賽程暫停・設備.*賽程暫停・設備/); assert.ok(await ev(`return !!q('[data-op="resume"]')`));
+    await ev(`op('stop');await tick();return 1`); assert.ok(!(await ev('return CALLS')).some((x) => x[0] === 'stop')); await ev(`op('stop');await tick(120);return 1`); assert.ok((await ev('return CALLS')).some((x) => x[0] === 'stop'));
+    ok('單淘汰：分天、暫停、公告、現在開打、取消要按兩次');
+
+    // 3. 循環賽、分組賽
+    await ev(`mk({teamsN:5,done:6,play:1,c:{status:'playing',format:'rr',me:{team:2,checked:true}}});await openC();return 1`); assert.equal(await ev(`return document.querySelectorAll('.cx-tb tbody tr').length`), 5); await shot('rr'); assert.match(await ev(`return tx('.cg-list')`), /^循環賽 第 4 輪.*比賽中.*已打完/);
+    await ev(`q('.cx-tb tr[data-team="1"]').click();await tick();return 1`); assert.match(await ev(`return tx('.cup-ros')`), /海風.*這隊退賽/);
+    await ev(`SENT.length=0;op('tout');await tick();op('tout');await tick();reply('out');return 1`); assert.deepEqual(await ev('return SENT[0]'), { k: 'cup-run', id: 1, op: 'out', t: 1 });
+    await ev(`mk({done:12,play:2,inMin:-200,c:{status:'playing',format:'gko',third:true}});await openC();return 1`); assert.match(await ev(`return tx('.cup-br')`), /準決賽.*決賽.*季軍戰/); await shot('gko'); await ev(`q('[data-main="pre"]').click();return 1`); assert.equal(await ev(`return document.querySelectorAll('.cx-tb tr.up').length`), 4); await shot('gko-table');
+    await ev(`mk({inMin:600,c:{format:'gko',mode:'solo',locked:true,code:null,host:null,me:null,max_teams:8}});ME={tester:false,sched:true};await openC();return 1`); assert.match(await ev(`return tx()`), /8 隊分 2 組.*要邀請碼|要邀請碼.*8 隊分 2 組/); await shot('gko-open');
+    ok('循環賽、分組賽：積分表、場次、退賽、抽籤前說明');
+
+    // 4. 個人加入要邀請碼（帶出去）、抽籤前移人
+    await page(); await ev(`mk({inMin:600,c:{mode:'solo',locked:true,me:null}});CUPS[0].teams=[{t:0,names:[{name:'甲'},{name:'乙'}]}];CUPS[0].squads=[];await openC();q('[data-team="0"].ct').click();await tick();setv('code','zz99');return 1`); await shot('roster');
+    await ev(`op('join');await tick(120);return 1`); assert.deepEqual((await ev('return CALLS')).pop(), ['join', 1, { t: 0, code: 'zz99' }]);
+    await ev(`setv('put_who','乙');setv('put_to','3');op('put');await tick(120);return 1`); assert.deepEqual((await ev('return CALLS')).pop(), ['put', 1, { name: '乙', t: 3 }]); await ev(`setv('put_who','甲');op('putout');await tick();op('putout');await tick(120);return 1`); assert.deepEqual((await ev('return CALLS')).pop(), ['put', 1, { name: '甲', t: null }]);
+    ok('邀請碼、移人、請出去');
+
+    // 5. 等候室：休息中倒數到自己下一場；暫停寫暫停
+    await ev(`mk({done:4,inMin:-45,c:{status:'playing',rest_min:10,me:{team:0,checked:true}}});await openC();op('wait');await tick();return 1`); assert.match(await ev(`return tx('.wr-clock')`), /距離你的下一場 0\d:\d\d/); assert.match(await ev(`return tx('.wr-mid')`), /準決賽/); await shot('wait');
+    await ev(`CUPS[0].bracket.hold={until:0,why:'',at:Date.now()};CUPS[0].ver++;op('leave-wait');await openC();op('wait');return 1`); assert.match(await ev(`return tx('.wr-clock')`), /賽程暫停 暫停中/);
+    await ev(`op('leave-wait');dispatchEvent(new CustomEvent('vb-cup',{detail:{e:'soon',cup:{id:1,name:'週末友誼盃'},at:Date.now()+18e5,round:'準決賽 第 1 場'}}));return 1`); assert.match(await ev(`return document.getElementById('cup-onair').innerText.replace(/\\s+/g,' ')`), /快開打了.*準決賽 第 1 場.*開打/);
+    ok('等候室倒數到下一場、暫停、快開打橫幅');
+
+    // 6. 打完再辦一場；沒貼 081：不出現新設定
+    await ev(`mk({teamsN:4,done:9,c:{status:'done',format:'rr',rest_min:15}});await openC();return 1`); assert.match(await ev(`return tx('.cup-state')`), /奪冠/); await ev(`op('copy');await tick();return 1`); assert.deepEqual(await ev(`return [q('[name=cupname]').value,q('[name=format]').value,q('[name=rest_min]').value]`), ['週末友誼盃', 'rr', '15']);
+    await page(); await ev(`ME={tester:true};mk({done:4,c:{status:'playing',format:undefined,rest_min:undefined,plan:undefined}});await openC();return 1`); assert.equal(await ev(`return !!q('[data-side="run"]')`), false); await ev(`q('.cup-back').click();q('[data-go="host"]').click();await tick(120);return 1`); assert.equal(await ev(`return !!q('[name=format]')`), false); assert.equal(await ev(`return document.querySelectorAll('[data-ft]').length`), 2);
+    await ev(`setv('cupname','舊');q('.cup-form [type=submit]').click();await tick(120);return 1`); assert.equal('format' in (await ev('return CALLS')).pop()[2], false);
+    ok('再辦一場、資料庫還沒更新時照舊');
+
+    // 7. 手機橫放：表單每一頁都一個畫面放得下、沒有左右超出
+    await page(true); await ev(`CUPS=[];VBCup.open();await tick();q('[data-go="host"]').click();await tick(150);return 1`);
+    for (const k of ['base', 'plan', 'join']) { await ev(`q('[data-ft="${k}"]').click();return 1`); await shot('phone-form-' + k); const m = await ev(`const b=q('.cup-in');return [b.scrollHeight-b.clientHeight,b.scrollWidth-b.clientWidth]`); assert.ok(m[1] <= 1, `${k} 左右超出 ${m}`); if (m[0] > 2) console.log(`  手機 ${k} 要往下捲 ${m[0]}px`); }
+    await ev(`mk({done:12,play:2,inMin:-200,c:{status:'playing',format:'gko',third:true}});await openC();return 1`); await shot('phone-gko'); await ev(`q('[data-side="run"]').click();return 1`); await shot('phone-run'); assert.ok((await ev(`const b=q('.cup-in');return b.scrollWidth-b.clientWidth`)) <= 1);
+    ok('手機橫放');
+    assert.deepEqual(errs, [], '網頁沒有錯誤'); code = 0; console.log('PASS 盃賽彈性安排畫面');
+  } catch (e) { console.error(e); } finally { kill(ch); web.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* 還在寫 */ } process.exit(code); }
+})();
