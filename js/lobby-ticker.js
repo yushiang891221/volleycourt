@@ -8,12 +8,12 @@ const LEVEL = { 3: '高手', 4: '校隊', 5: '企聯' };
 export function feedLine(f, achievements = {}) {
   const d = f.data || {}, n = `<b>${esc(d.nick)}</b>`;
   switch (f.kind) {
-    case 'join': return { cls: 'tk-join', html: `🎉 歡迎新球員 ${n} 加入 Play One` };
-    case 'team_new': return { cls: 'tk-team', html: `🛡️ 球隊「<b>${esc(d.team)}</b>」成立了！隊長 ${n}` };
-    case 'team_level': return { cls: 'tk-team', html: `🛡️ 球隊「<b>${esc(d.team)}</b>」升到 Lv${esc(d.level)}` };
-    case 'war': return { cls: 'tk-war', html: `⚔️ 球隊戰：「<b>${esc(d.win)}</b>」擊敗「${esc(d.lose)}」` };
-    case 'win': return { cls: 'tk-win', html: `🏐 ${n} ${d.human ? '在真人對戰' : `在${LEVEL[d.lv] || ''}難度`}拿下勝利` };
-    case 'ach': { const a = achievements[d.key]; return { cls: 'tk-ach', html: `🏆 ${n} 解鎖成就「<b>${esc(a ? a.name : d.key)}</b>」` }; }
+    case 'join': return { cls: 'tk-join', html: `歡迎新球員 ${n} 加入 Play One` };
+    case 'team_new': return { cls: 'tk-team', html: `球隊「<b>${esc(d.team)}</b>」成立了！隊長 ${n}` };
+    case 'team_level': return { cls: 'tk-team', html: `球隊「<b>${esc(d.team)}</b>」升到 Lv${esc(d.level)}` };
+    case 'war': return { cls: 'tk-war', html: `球隊戰：「<b>${esc(d.win)}</b>」擊敗「${esc(d.lose)}」` };
+    case 'win': return { cls: 'tk-win', html: `${n} ${d.human ? '在真人對戰' : `在${LEVEL[d.lv] || ''}難度`}拿下勝利` };
+    case 'ach': { const a = achievements[d.key]; return { cls: 'tk-ach', html: `${n} 解鎖成就「<b>${esc(a ? a.name : d.key)}</b>」` }; }
     default: return null;
   }
 }
@@ -34,7 +34,7 @@ export function mountTicker(el, { fetchFeed, achievements } = {}) {
   let last = '';
   const render = (feed) => {
     const parts = [
-      ...announcements().map((t) => ({ cls: 'tk-news', html: `📣 ${esc(t)}` })),
+      ...announcements().map((t) => ({ cls: 'tk-news', html: `${esc(t)}` })),
       { cls: 'tk-brand', html: 'PLAY ONE VOLLEYBALL LEAGUE' },
       ...feed.map((f) => feedLine(f, achievements || {})).filter(Boolean),
     ];

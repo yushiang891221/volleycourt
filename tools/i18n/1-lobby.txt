@@ -79,7 +79,7 @@ ping（毫秒） | ping (ms) | ping（ミリ秒）
 量測中 | Checking | 測定中
 目前人數 | Players | 人数
 找不到伺服器清單，請稍後再試。 | Could not load the server list. Please try again later. | サーバー一覧を取得できません。しばらくしてからお試しください。
-⚠️ 伺服器都連不上，自動重試中 | No server is responding. Retrying automatically | サーバーに接続できません。自動で再試行しています
+伺服器都連不上，自動重試中 | No server is responding. Retrying automatically | サーバーに接続できません。自動で再試行しています
 選擇伺服器 | Choose a server | サーバーを選択
 進入{} | Enter {0*} | {0*}に入る
 {n} 人在線 | {0} online | {0}人オンライン
@@ -224,7 +224,7 @@ ping（毫秒） | ping (ms) | ping（ミリ秒）
 你 | You | あなた
 [大廳] | [Lobby] | [ロビー]
 [隊伍] | [Party] | [パーティー]
-📢 公告： | Notice: | お知らせ：
+公告： | Notice: | お知らせ：
 隊伍 | Party | パーティー
 每秒最多發送一則 | One message per second | 送信は1秒に1回までです
 揪團 | Find players | 募集
@@ -453,7 +453,7 @@ AI 強度 | AI level | AI
 看積分賽的排名，跟大家比一比。 | See how you rank against everyone. | ランクマッチの順位を見られます。
 公告、成就、裝備、好友、球隊、排行榜都在這裡。 | News, achievements, locker, friends, team and leaderboard are here. | お知らせ、実績、衣装、フレンド、チーム、ランキングはここです。
 匿名留言給作者，每週可領 500 金幣。 | Send the maker an anonymous note. Get 500 coins every week. | 作者に匿名で意見を送れます。毎週500コインもらえます。
-👋 歡迎來到 Play One | Welcome to Play One | Play Oneへようこそ
+歡迎來到 Play One | Welcome to Play One | Play Oneへようこそ
 花一點時間認識大廳的 {n} 個功能吧！點畫面任何地方就會換下一個。 | Here is a quick look at {0} things in the lobby. Tap anywhere to go on. | ロビーの{0}つの機能を紹介します。画面を押すと次へ進みます。
 開始介紹 | Start | はじめる
 上一步 | Back | 戻る
@@ -461,12 +461,12 @@ AI 強度 | AI level | AI
 下一步 | Next | 次へ
 大廳功能介紹 | Lobby tour | ロビーの紹介
 ## 跑馬燈
-🎉 歡迎新球員 | Welcome, | ようこそ
+歡迎新球員 | Welcome, | ようこそ
 加入 Play One | , to Play One | さん
-🛡️ 球隊「 | Team " | チーム「
+球隊「 | Team " | チーム「
 」成立了！隊長 | " was formed! Leader: | 」が誕生！リーダー：
 」升到 Lv{n} | " reached Lv{0} | 」がLv{0}になりました
-⚔️ 球隊戰：「 | Team battle: " | チーム戦：「
+球隊戰：「 | Team battle: " | チーム戦：「
 」擊敗「{}」 | " beat "{0}" | 」が「{0}」に勝利
 在真人對戰拿下勝利 | won against real players | さんが対人戦で勝利
 在{}難度拿下勝利 | won on {0*} level | さんが{0*}レベルで勝利

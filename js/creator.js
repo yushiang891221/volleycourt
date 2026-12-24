@@ -5,6 +5,7 @@
 // 左邊：排球場上的角色（可以拖曳轉身、滾輪拉近）；右邊：部位格子 → 樣式格子，直接點選。
 // 人物：看不見的公仔骨架擺姿勢，新角色跟著它（js/avatar-real.js），縮成跟以前公仔差不多高，鏡頭、背景照片不用改。
 import * as THREE from 'three';
+import { uiIcon } from './ui-icons.js';
 import { preloadAvatars, KITS, PREVIEW_POSES, applyStaticPose, lookFromReal } from './avatar-toy.js';
 import { preloadReal, makePlayer, syncReal, realReadyOf } from './avatar-real.js';
 import { REAL_OPTIONS, REAL_DEFAULTS, encodeReal, decodeReal, faceList, hairList, eyeList, browList, normReal, randomReal } from './real-look.js';
@@ -228,7 +229,7 @@ export function openCreator({ look = null, looks = null, background = 'assets/im
     for (const c of CATS) {
       const el = document.createElement('div'); el.className = 'cc-cat' + (c.k === cat ? ' on' : '');
       if (c.k === 'num') el.innerHTML = `<div class="ic">${L.num}</div>`;
-      else if (c.k === 'preview') el.innerHTML = `<div class="ic">▶</div>`;
+      else if (c.k === 'preview') el.innerHTML = `<div class="ic">${uiIcon('play')}</div>`;
       else if (c.swatch) el.innerHTML = `<div class="ic"><div style="width:30px;height:30px;border-radius:50%;background:${swatchOf(c.k, L[c.k], L)};box-shadow:inset 0 -4px 8px #0002"></div></div>`;
       else el.appendChild(img(thumbs.shot(L, kit, c.tshot || c.shot, c.pose || '', c.k === 'eye' || c.k === 'brow' || c.k === 'mark')));
       el.append(c.name); el.onclick = () => { const p0 = CATS.find((x) => x.k === cat).pose; cat = c.k; zoom = 0; if (p0 !== c.pose) rebuild(); drawCats(); drawGrid(); };

@@ -349,7 +349,7 @@ body.touch-ui .wk-toss { left: auto; right: calc(50% + 70px); } body.touch-ui .w
 .emo-menu button[data-slot="0"] { clip-path: polygon(50% 50%, 0 0, 0 100%); --x: 18.5%; --y: 50%; } .emo-menu button[data-slot="1"] { clip-path: polygon(50% 50%, 100% 0, 100% 100%); --x: 81.5%; --y: 50%; }
 .emo-menu button[data-slot="2"] { clip-path: polygon(50% 50%, 0 0, 100% 0); --x: 50%; --y: 18.5%; } .emo-menu button[data-slot="3"] { clip-path: polygon(50% 50%, 0 100%, 100% 100%); --x: 50%; --y: 81.5%; }
 .ew-c { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 5px; transition: transform .1s; }
-.ew-c svg { width: calc(var(--d) * .13); height: calc(var(--d) * .13); filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); } .ew-c canvas { width: calc(var(--d) * .25); height: calc(var(--d) * .25); filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
+.ew-c svg { width: calc(var(--d) * .17); height: calc(var(--d) * .17); filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); } .ew-c canvas { width: calc(var(--d) * .25); height: calc(var(--d) * .25); filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
 .ew-c.spr b { display: none; }   /* 噴漆只放圖案 */
 .ew-c b { font-weight: 800; font-size: clamp(13px, calc(var(--d) * .042), 18px); line-height: 1.1; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.75); }
 .emo-menu button.on .ew-c { transform: translate(-50%, -50%) scale(1.1); }
@@ -363,7 +363,7 @@ body:has(#emo-menu:not([hidden])) .label-layer, body:not(.touch-ui) .walk-ui:has
 /* 手機：從「炫技」鍵往右下打開的扇形（17-touch.js） */
 body.touch-ui .emo-menu { inset: 0; width: auto; height: auto; margin: 0; pointer-events: none; } body.touch-ui :is(.ew-ring, .ew-x) { display: none; } .tview.temo { touch-action: none; }
 .fan svg { overflow: visible; } .fan > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .fan .f { fill: rgba(15,23,36,.62); stroke: rgba(255,244,223,.55); stroke-width: 1.3; } .fan .a { fill: none; stroke: none; } .fan g.on .f { fill: rgba(23,179,163,.88); } .fan g.on .a { stroke: #5FF0D8; stroke-width: 6; }
-.fan span { position: absolute; transform: translate(-50%, -50%); line-height: 0; color: #fff; transition: transform .08s; } .fan span.on { transform: translate(-50%, -50%) scale(1.15); } .fan span svg { width: 27px; height: 27px; } .fan span canvas { width: 42px; height: 42px; }
+.fan span { position: absolute; transform: translate(-50%, -50%); line-height: 0; color: #fff; transition: transform .08s; } .fan span.on { transform: translate(-50%, -50%) scale(1.15); } .fan span svg { width: 36px; height: 36px; } .fan span canvas { width: 42px; height: 42px; }
 .fan b { position: absolute; transform: translateY(-50%); padding: 7px 12px; border-radius: 8px; background: rgba(23,179,163,.92); color: #fff; font-weight: 800; font-size: 18px; line-height: 1; white-space: nowrap; } .fan b[hidden] { display: none; }
 .emo-menu.off .fan { opacity: .55; filter: grayscale(1); }
 .emo-menu[hidden], .set-wheel[hidden] { display: none !important; }
@@ -374,7 +374,7 @@ body.touch-ui .emo-menu { inset: 0; width: auto; height: auto; margin: 0; pointe
 .set-wheel .sw-opt.on { background: #F2B705; color: #1B2638; border-color: #fff; }
 .walk-ui.rk .set-wheel { display: none !important; }
 .walk-ui.rk .emo-menu { display: none !important; }
-.emo-b { margin-right: 4px; font-size: 16px; }
+.emo-b { margin-right: 4px; font-size: 16px; } .emo-b svg { width: 1.9em; height: 1.9em; vertical-align: -.6em; }
 .wk-cross.on { opacity: 1; transform: scale(1.12); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9.5' stroke='rgba(20,28,40,.55)' stroke-width='3.4'/%3E%3Cg stroke='rgba(20,28,40,.35)' stroke-width='2.4'%3E%3Cpath d='M12 12C12.4 8.2 10.4 4.9 6.7 3.9' transform='rotate(0 12 12)'/%3E%3Cpath d='M12 12C12.4 8.2 10.4 4.9 6.7 3.9' transform='rotate(120 12 12)'/%3E%3Cpath d='M12 12C12.4 8.2 10.4 4.9 6.7 3.9' transform='rotate(240 12 12)'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='9.5' stroke='%23F2B705' stroke-width='1.6'/%3E%3Cg stroke='%23F2B705' stroke-width='1.2' opacity='.9'%3E%3Cpath d='M12 12C12.4 8.2 10.4 4.9 6.7 3.9' transform='rotate(0 12 12)'/%3E%3Cpath d='M12 12C12.4 8.2 10.4 4.9 6.7 3.9' transform='rotate(120 12 12)'/%3E%3Cpath d='M12 12C12.4 8.2 10.4 4.9 6.7 3.9' transform='rotate(240 12 12)'/%3E%3C/g%3E%3C/svg%3E"); }
 .wk-act { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: rgba(27,38,56,.88); color: #fff; border: 1px solid #F2B705; font-size: 14px; font-weight: 700; }
 .camview { position: absolute; top: 56px; right: max(12px, env(safe-area-inset-right, 0px)); width: min(340px, 46%); background: #1B2638; border: 1px solid #F2B705; border-radius: 10px; padding: 6px; display: flex; flex-direction: column; gap: 4px; z-index: 10; }
@@ -754,7 +754,7 @@ body.touch-ui .set-charge { left:max(12px, env(safe-area-inset-left)); top:64px;
 .vm-sb { background: var(--po-dots), var(--pl-panel); color: var(--pl-text); border: 2px solid var(--po-ink); border-radius: 6px; box-shadow: 5px 5px 0 rgba(16,23,35,.55); padding: 5px 6px 5px 12px; gap: 10px; }
 .vm-sb #vm-title { color: var(--po-sun); font-weight: 900; }
 .vm-sb span { font-weight: 900; font-size: 14px; color: var(--po-cream); }
-.vm-sb span.srv::after { content: ' 🏐'; color: inherit; }
+.vm-sb span.srv::after { content: ' ' var(--ic-ball); color: inherit; }
 .vm-sb em#vm-sc { display: inline-flex; align-items: stretch; gap: 0; min-width: 0; border-radius: 0; overflow: hidden; font: inherit; border: 2px solid var(--po-ink); box-shadow: 3px 3px 0 var(--po-ink); }
 .vm-sb em#vm-sc i { font-family: var(--pl-sport); font-style: normal; font-weight: 400; font-size: 30px; line-height: 1; padding: 5px 12px; min-width: 54px; text-align: center; color: var(--po-cream); text-shadow: 2px 2px 0 rgba(16,23,35,.55); }
 .vm-sb em#vm-sc i.sa { background: var(--po-dots), var(--po-clay); } .vm-sb em#vm-sc i.sb { background: var(--po-dots), var(--po-teal); }
@@ -1095,6 +1095,9 @@ body:not(.touch-ui) .walk-ui .walk-top:not(.open), #w-host[hidden] { display: no
 .walk-ui .walk-top { top: 68px; right: max(14px, env(safe-area-inset-right, 0px)); left: auto !important; z-index: 22; width: 230px; flex-direction: column; flex-wrap: nowrap !important; gap: 0 !important; padding: 6px 0;
   background: rgba(11,27,58,.95); border: 1px solid rgba(255,244,223,.14); border-top: 3px solid #FFB81C; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
 .walk-ui .walk-top button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 18px; font-size: 15px; font-weight: 500; letter-spacing: .5px; color: #FFF4DF; cursor: pointer; }
+/* 線條圖示（遊戲裡不准用 emoji）：發球的球、設定、回大廳 */
+:root { --ic-ball: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%23FFB81C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9.5'/><path d='M12 12 6 5.4M12 12l9-1M12 12l-3 8.5M9 3.5c4 1 7 4 8 8M3.5 15c4 1 8-1 10-4'/></svg>"); --ic-set: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23FFB81C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='3'/><circle cx='12' cy='12' r='6.8'/><path d='M12 2.5v2.7M12 18.8v2.7M2.5 12h2.7M18.8 12h2.7M5.3 5.3l1.9 1.9M16.8 16.8l1.9 1.9M18.7 5.3l-1.9 1.9M7.2 16.8l-1.9 1.9'/></svg>"); --ic-out: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23FFB81C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M13.5 4H5v16h8.5M10 12h11M17.5 8.5 21 12l-3.5 3.5'/></svg>"); }
+.walk-ui .walk-top #w-settings::before { content: var(--ic-set) !important; } .walk-ui .walk-top #w-exit::before { content: var(--ic-out) !important; }
 .walk-ui .walk-top button::before { content: attr(data-ic); width: 18px; text-align: center; color: #FFB81C; font-size: 15px; }
 .walk-ui .walk-top button:hover, .walk-ui .walk-top button:focus-visible { background: rgba(255,184,28,.13); box-shadow: inset 3px 0 0 #FFB81C; }
 .walk-ui .walk-top #w-exit { margin-top: 5px; border-top: 1px solid rgba(255,244,223,.12); color: #ff8a6e; }
@@ -1166,7 +1169,7 @@ html body .vm-sb .vm-msg.vm-msg { position: static !important; transform: none !
 @keyframes vmScFlash { 0% { box-shadow: inset 0 0 0 3px #FFB81C; filter: brightness(1.5); } 100% { box-shadow: inset 0 0 0 0 transparent; filter: none; } }
 /* 發球倒數：寫在計分板發球那隊的 🏐 後面，最後 3 秒變紅 */
 .vm-cd { display: none !important; }
-body .vm-sb span.srv[data-cd]::after { content: ' 🏐 ' attr(data-cd); color: #FFB81C; font-family: Anton, sans-serif; }
+body .vm-sb span.srv[data-cd]::after { content: ' ' var(--ic-ball) ' ' attr(data-cd); color: #FFB81C; font-family: Anton, sans-serif; }
 body .vm-sb span.srv.hurry[data-cd]::after { color: #FF8A6E; }
 /* 手機計分板縮小（原本分數 30px 太擋） */
 body.touch-ui .vm-hud .vm-sb { padding: 2px 4px 2px 7px; gap: 5px; border-width: 1.5px; box-shadow: 2px 2px 0 rgba(16,23,35,.5); }
@@ -1342,7 +1345,7 @@ body:not(.touch-ui) .vm-sb em#vm-sc i { width: 42px; min-width: 0; box-sizing: b
 body:not(.touch-ui) .vm-sb span#vm-a::after { content: none !important; }
 body:not(.touch-ui) .vm-sb span#vm-a::before, body:not(.touch-ui) .vm-sb span#vm-b::after { content: '' !important; display: inline-block; width: 1.4em; text-align: center; vertical-align: middle; white-space: nowrap; color: #FFB81C; font-family: Anton, sans-serif; }
 body:not(.touch-ui) .vm-sb span#vm-a::before { margin-right: .25em; } body:not(.touch-ui) .vm-sb span#vm-b::after { margin-left: .25em; }
-body:not(.touch-ui) .vm-sb span#vm-a.srv::before, body:not(.touch-ui) .vm-sb span#vm-b.srv::after { content: '🏐' !important; }
+body:not(.touch-ui) .vm-sb span#vm-a.srv::before, body:not(.touch-ui) .vm-sb span#vm-b.srv::after { content: var(--ic-ball) !important; }
 body:not(.touch-ui) .vm-sb span#vm-a.srv[data-cd]::before, body:not(.touch-ui) .vm-sb span#vm-b.srv[data-cd]::after { content: attr(data-cd) !important; }
 body:not(.touch-ui) .vm-sb span.srv.hurry::before, body:not(.touch-ui) .vm-sb span.srv.hurry::after { color: #FF8A6E; }
 body.touch-ui .vm-sb em#vm-sc i { width: 36px; min-width: 0; box-sizing: border-box; padding-left: 0; padding-right: 0; }
