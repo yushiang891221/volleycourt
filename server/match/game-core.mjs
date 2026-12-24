@@ -1266,13 +1266,13 @@ export function createGameCore(S = {}) {
     if (H && H.stage !== 'wait') { if (now < H.end + 600 || H.stage !== 'off') return; H = null; }
     if (!H) { H = { sid, by: sid, team, t0: now, members: new Set(), plan: [], stage: 'wait', end: 0, last: now }; EMO.hi5.set(sid, H); if (VM.on && VM.host) emoAiPlan(H); }
     if (H.members.has(id)) return;
-    if (id !== sid && !VM.ai.has(id)) { const p = emoPos(id), q = emoPos(sid); if (!p || !q || emoD(p, q) > EMO.R + 0.6) return; }   // 離太遠的不算（電腦隊友會自己跑過來）
+    if (id !== sid && !VM.ai.has(id)) { const p = emoPos(id), q = emoPos(sid); if (!p || !q || emoD(p, q) > EMO.R + 0.6 || emoNet(p, q)) return; }   // 離太遠的不算（電腦隊友會自己跑過來）
     if (id !== sid) { const own = EMO.hi5.get(id); if (own && own.stage === 'wait') { emoHi5Off(own, now); EMO.hi5.delete(id); } }   // 自己原本也在等人：改加入別人那一組
     H.members.add(id); H.last = now; const left = H.t0 + EMO.WIN - now;
     if (id === vmMe()) { walk.emote = { k: 'up', t0: now, until: now + left }; toast(id === sid ? '舉手等旁邊的隊友按 T 回擊掌…' : '回擊掌！', 1400); return; }
     const a = VM.ai.get(id); if (a) { a.pose = 14; a.swingT = left / 1000 + 0.1; }
     emoBubble(id, 'hi5');
-    if (id === sid && !a && emoTeam(vmMe()) === team) { const mp = emoPos(vmMe()), q = emoPos(id); toast(mp && q && emoD(mp, q) <= EMO.R ? `${emoName(id)} 想擊掌：按住 T 往左回擊掌` : `${emoName(id)} 想擊掌：走到他旁邊按 T`, 1600); }
+    if (id === sid && !a && emoTeam(vmMe()) === team) { const mp = emoPos(vmMe()), q = emoPos(id); if (!(mp && q && emoNet(mp, q))) toast(mp && q && emoD(mp, q) <= EMO.R ? `${emoName(id)} 想擊掌：按住 T 往左回擊掌` : `${emoName(id)} 想擊掌：走到他旁邊按 T`, 1600); }
   }
   function emoHi5Ok() { return !VM.on || VM.phase === 'dead' || VM.phase === 'over' || (VM.phase === 'serve' && !emoTossed()); }
   function emoAiPlan(H) {
@@ -1280,7 +1280,7 @@ export function createGameCore(S = {}) {
     /* 12-17 正式站錯誤紀錄「VM.team[H.team] is not iterable」（自訂房 4v4）：不在場上的人（隊伍 -1）或舊版沒帶隊伍的擊掌 → 沒有電腦隊友要過來，直接略過 */
     const T = VM.team[H.team]; if (!Array.isArray(T)) return;
     const c = emoPos(H.by); if (!c) return;
-    for (const id of T) { if (!VM.ai.has(id) || id === H.by || (VM.phase === 'serve' && id === vmServer())) continue; /* 吹哨後只有旁邊的人回，不要從遠的地方跑來、來不及接發球 */ const p = emoPos(id); if (p && emoD(p, c) <= (VM.phase === 'serve' && performance.now() >= VM.whT ? EMO.R : 9) && fxRandom() < 0.92) H.plan.push({ id, at: H.t0 + 60 + fxRandom() * 190 }); }
+    for (const id of T) { if (!VM.ai.has(id) || id === H.by || (VM.phase === 'serve' && id === vmServer())) continue; /* 吹哨後只有旁邊的人回，不要從遠的地方跑來、來不及接發球 */ const p = emoPos(id); if (p && !emoNet(p, c) && emoD(p, c) <= (VM.phase === 'serve' && performance.now() >= VM.whT ? EMO.R : 9) && fxRandom() < 0.92) H.plan.push({ id, at: H.t0 + 60 + fxRandom() * 190 }); }
   }
   function emoPos(id) {
     if (id === vmMe()) return new THREE.Vector3(walk.x, 2.1, walk.z);
@@ -1288,19 +1288,36 @@ export function createGameCore(S = {}) {
     const p2 = NET.peers.get(id); return p2 ? Number.isFinite(p2.x) ? new THREE.Vector3(p2.x, 2.1, p2.z) : new THREE.Vector3(p2.av.g.position.x, 2.1, p2.av.g.position.z) : null;
   }
   function emoSet(id, k, sec) { const now = performance.now(); if (id === vmMe()) walk.emote = { k, t0: now, until: now + sec * 1000 }; else { const a = VM.ai.get(id); if (a) { a.pose = k === 'slap' ? 15 : 17; a.swingT = sec; } } }
+  const EMO_NET = 0.35;
+  function emoSide(s, x, z) { const dx = s[2] - s[0], dz = s[3] - s[1], L = Math.hypot(dx, dz) || 1; return { d: ((x - s[0]) * dz - (z - s[1]) * dx) / L, t: ((x - s[0]) * dx + (z - s[1]) * dz) / L, L, nx: dz / L, nz: -dx / L }; }
+  const emoSegs = () => (VM.on && VM.c ? [[...toWorldOf(VM.c, 0, -5.5), ...toWorldOf(VM.c, 0, 5.5)]] : solidSegs(false));
+  function emoNet(p, q, segs = emoSegs()) {   // 兩個點中間有沒有網子
+    return segs.some((s) => { const a = emoSide(s, p.x, p.z), b = emoSide(s, q.x, q.z); if (a.d * b.d >= 0) return false; const t = a.t + (b.t - a.t) * a.d / (a.d - b.d); return t > -0.1 && t < a.L + 0.1; });
+  }
+  function emoKeep(p, q, pad = EMO_NET) {   // 從 p 走到 q：會跨過網子或太貼網，就停在自己這一邊
+    let { x, z } = q;
+    for (const s of emoSegs()) {
+      const a = emoSide(s, p.x, p.z), b = emoSide(s, x, z), sg = a.d < 0 ? -1 : 1; if (b.d * sg >= pad) continue;
+      if (!(b.t > -pad && b.t < b.L + pad) && !emoNet(p, { x, z }, [s])) continue;
+      x += b.nx * (sg * pad - b.d); z += b.nz * (sg * pad - b.d);
+    }
+    return { x, z };
+  }
   function emoMove(id, q, C, sec) {
+    if (id === vmMe()) q = emoKeep(walk, q);
     if (id === vmMe()) { const k = Math.min(1, EMO.dt / Math.max(EMO.dt, sec)); walk.x += (q.x - walk.x) * k; walk.z += (q.z - walk.z) * k; let d = Math.atan2(-(C.x - walk.x), -(C.z - walk.z)) - walk.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); walk.yaw += d * Math.min(1, EMO.dt * 14); return; }
     const a = VM.ai.get(id); if (!a) return; a.faceW = { x: C.x, z: C.z }; if (!VM.host) return; emoAiTo(a, q);
     if (sec < 0.4) { const k = Math.min(1, EMO.dt / Math.max(EMO.dt, sec)), g = a.hi5To; a.x += (g.x - a.x) * k; a.z += (g.z - a.z) * k; if (sec <= 0) a.vx = a.vz = 0; }   // 最後 0.4 秒對準站位，拍的時候已經站好
   }
-  function emoAiTo(a, q) { const [x, z] = vmL(q.x, q.z); a.hi5To = { x, z }; }
-  function emoHi5Humans(H) { const c = emoPos(H.by); for (const p2 of NET.peers.values()) { if (H.members.has(p2.id) || emoTeam(p2.id) !== H.team) continue; const p = emoPos(p2.id); if (c && p && emoD(p, c) <= EMO.R + 0.6) return true; } return false; }
+  function emoAiTo(a, q) { const [ax, az] = vmW(a.x, a.z), k = emoKeep({ x: ax, z: az }, q), [x, z] = vmL(k.x, k.z); a.hi5To = { x, z }; }
+  function emoHi5Humans(H) { const c = emoPos(H.by); for (const p2 of NET.peers.values()) { if (H.members.has(p2.id) || emoTeam(p2.id) !== H.team) continue; const p = emoPos(p2.id); if (c && p && emoD(p, c) <= EMO.R + 0.6 && !emoNet(p, c)) return true; } return false; }
   function emoHi5Go(H, ids) {
     if (VM.on && VM.phase === 'serve') ids = ids.filter((id) => id !== emoServer());
     const now = performance.now(), ps = ids.map((id) => [id, emoPos(id)]).filter((q) => q[1]), n = ps.length, C = new THREE.Vector3(); if (n < 2) return;
     for (const i of ids) H.members.add(i);
     for (const [, p] of ps) C.add(p); C.divideScalar(n);
-    const r = (n === 2 ? EMO.GAP : EMO.RING) / (2 * Math.sin(Math.PI / n)), an = ps.map(([id, p], i) => ({ id, p, t: emoD(p, C) < 1e-3 ? i : Math.atan2(p.z - C.z, p.x - C.x) })).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
+    const r = (n === 2 ? EMO.GAP : EMO.RING) / (2 * Math.sin(Math.PI / n)); Object.assign(C, emoKeep(C, C, r + EMO_NET));   // 太靠網：整圈往自己這邊挪，才不會有人站到網子上
+    const an = ps.map(([id, p], i) => ({ id, p, t: emoD(p, C) < 1e-3 ? i : Math.atan2(p.z - C.z, p.x - C.x) })).sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
     let sx = 0, sz = 0; an.forEach((o, i) => { const t = o.t - i * 2 * Math.PI / n; sx += Math.cos(t); sz += Math.sin(t); }); const base = Math.atan2(sz, sx);   // 平均分開站，轉到大家走最少的角度
     H.C = C; H.to = new Map(); H.ring = an.map((o) => o.id); let far = 0;
     an.forEach((o, i) => { const t = base + i * 2 * Math.PI / n, q = { x: C.x + Math.cos(t) * r, z: C.z + Math.sin(t) * r }; H.to.set(o.id, q); far = Math.max(far, emoD(o.p, q)); });

@@ -15,7 +15,7 @@ function bonkDo() {
   let best = null, bd = BONK.R;
   for (const id of [...(VM.on ? VM.ai.keys() : []), ...NET.peers.keys()]) {
     if (id === me || (VM.on && emoTeam(id) !== emoTeam(me))) continue;
-    const p = emoPos(id), d = p ? emoD(p, mp) : 99; if (d < bd) { bd = d; best = id; }
+    const p = emoPos(id), d = p ? emoD(p, mp) : 99; if (d < bd && !emoNet(p, mp)) { bd = d; best = id; }
   }
   if (!best) { toast('旁邊沒有隊友', 1300); return; }
   const h = bonkAim(best); bonkStart(me, best, h);
@@ -97,8 +97,14 @@ function bonkStep() {
     // 自己揮拳：打到之前走到他旁邊、轉向他（連線的人在他自己的畫面走，位置會傳過來）；從背後來的繞到側面，才打得到臉
     if (by === me && ts < K.at) {
       const gap = BONK.GAP + (part === 'b' ? 0.14 : 0);   // 打肚子站遠一點：對方會彎下來，第一人稱才不會看到他的頭穿過鏡頭
-      let g = Math.atan2(-f.x, -f.z); if (v) { const vy = new THREE.Vector3(0, 0, 1).applyQuaternion(v.g.quaternion), va = Math.atan2(vy.x, vy.z), r = Math.atan2(Math.sin(g - va), Math.cos(g - va)); const mx = part === 'f' ? 1.9 : 1.2; if (Math.abs(r) > mx) g = va + Math.sign(r) * mx; }
-      emoMove(me, { x: bd.x + Math.sin(g) * gap - o.x, z: bd.z + Math.cos(g) * gap - o.z }, { x: hp.x - o.x, z: hp.z - o.z }, Math.max(0.03, (K.up - 40 - ts) / 1000));
+      let g = Math.atan2(-f.x, -f.z);
+      const at = (g) => ({ x: bd.x + Math.sin(g) * gap - o.x, z: bd.z + Math.cos(g) * gap - o.z }), over = (g) => emoD(at(g), emoKeep(walk, at(g)));   // over＝那個位置超過網子多少
+      if (v) {
+        const vy = new THREE.Vector3(0, 0, 1).applyQuaternion(v.g.quaternion), va = Math.atan2(vy.x, vy.z), r = Math.atan2(Math.sin(g - va), Math.cos(g - va)), mx = part === 'f' ? 1.9 : 1.2, side = (sd) => va + sd * (r * sd > 0 ? Math.min(r * sd, mx) : mx);
+        if (!K.sd) { K.sd = r < 0 ? -1 : 1; if (over(side(K.sd)) > 0.05 && over(side(-K.sd)) < over(side(K.sd))) { K.sd = -K.sd; K.turn = true; } }   // 那一側會踩到網子：改從另一側打，選定就不換
+        g = K.turn ? side(K.sd) : side(r < 0 ? -1 : 1);
+      }
+      emoMove(me, at(g), { x: hp.x - o.x, z: hp.z - o.z }, Math.max(0.03, (K.up - 40 - ts) / 1000));
     }
     // 被打的是電腦：死球時它會走回站位 → 打到之前先站住（電腦由主機／伺服器動，這裡只在自己這台跑電腦時有用）
     { const ai = VM.ai.get(K.t); if (ai && VM.host) { if (ts < K.at + 120 && !(VM.phase === 'serve' && K.t === emoServer())) { if (!K.hold) K.hold = vmL(ai.av.g.position.x, ai.av.g.position.z); ai.hi5To = { x: K.hold[0], z: K.hold[1] }; } else if (K.hold) { ai.hi5To = null; K.hold = null; } } }
