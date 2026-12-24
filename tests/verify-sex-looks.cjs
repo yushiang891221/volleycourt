@@ -50,7 +50,7 @@ const run = (s) => vm.runInContext(s, ctx);
   // 12-24 配件、我的 3 格造型（086）：假帳號伺服器，照資料庫的規則存（null＝不動）
   const cloud = () => { const c = { m: M, f: F, equip: null, mine: null, n: 0, on: true }; c.svc = { myLooks: async () => (c.on ? JSON.parse(JSON.stringify({ m: c.m, f: c.f, equip: c.equip, mine: c.mine })) : { m: c.m, f: c.f }), setMyLooks: async (m, f, e, j) => { c.n++; if (!c.on) return false; if (e != null) c.equip = e; if (j != null) c.mine = JSON.parse(JSON.stringify(j)); return true; } }; return c; };
   const device = (uid, eq = '', list = null) => { const d = { 'vb.settings.look': F, 'vb.settings.looks': JSON.stringify({ m: M, f: F }), 'vb.account.owner': uid }; if (eq) d['vb.settings.equip'] = eq; if (list) d['vb.look.mine'] = JSON.stringify({ owner: uid, list }); return d; };
-  const on = (d) => { store.clear(); for (const k in d) store.set(k, d[k]); }, off = () => Object.fromEntries(store), login = async (c, foreign = false) => { ctx.svc = c.svc; await run(`loadSexLooks(svc, ${foreign})`); }, eqNow = () => store.get('vb.settings.equip') || '', listNow = () => JSON.parse(store.get('vb.look.mine') || '{}').list || null;
+  const on = (d) => { store.clear(); for (const k in d) store.set(k, d[k]); }, off = () => Object.fromEntries(store), login = async (c, foreign = '') => { ctx.svc = c.svc; await run(`loadSexLooks(svc, '${foreign}')`); }, eqNow = () => store.get('vb.settings.equip') || '', listNow = () => JSON.parse(store.get('vb.look.mine') || '{}').list || null;
   const slot = { l: F, e: 'e1000', k: { t: 'team', i: 2, c: 'x' } }, three = [slot, null, { l: M, e: '', k: { t: 'tee', n: 1 } }];
   { const c = cloud(); on(device('甲'));   // 手機先登入、沒戴東西：不能存成「什麼都沒戴」
     await login(c); assert.equal(c.equip, null); let phone = off();
@@ -59,7 +59,10 @@ const run = (s) => vm.runInContext(s, ctx);
     on(phone); await login(c); assert.equal(eqNow(), 'e1200', '手機拿到電腦的配件'); assert.equal(JSON.stringify(listNow()), JSON.stringify(three), '順序排回來，比較才會準'); let n = c.n; await login(c); assert.equal(c.n, n, '一樣就不再存');
     run('saveEquip({})'); assert.equal(run('extrasDirty()'), true); await login(c); assert.equal(c.equip, '', '全部脫掉也要存得到'); assert.equal(run('extrasDirty()'), false);
     on(pc); await login(c); assert.equal(eqNow(), '', '電腦跟著脫掉'); run("saveEquip({ glasses: 1 })"); await login(c); assert.equal(c.equip, 'e0100', '這台後來改的存上去，不被舊的蓋掉');
-    on({ ...off(), 'vb.account.owner': '乙' }); const c2 = cloud(); await login(c2, true); assert.equal(eqNow(), '', '別的帳號戴的不帶進來'); assert.equal(c2.equip, null); assert.equal(c2.mine, null, '別人的 3 格不帶進來'); }
+    on({ ...off(), 'vb.account.owner': '乙' }); const c2 = cloud(); await login(c2, '甲'); assert.equal(eqNow(), '', '別的帳號戴的不帶進來'); assert.equal(c2.equip, null); assert.equal(c2.mine, null, '別人的 3 格不帶進來'); }
+  { const c1 = cloud(), c2 = cloud(); on(device('甲', 'e1200')); store.set('vb.account.owner', '乙'); await login(c2, '甲'); assert.equal(eqNow(), '');   // 共用一台：甲還沒用新版登入過，乙就先登入
+    run("saveEquip({ glasses: 1 })"); await login(c2); assert.equal(c2.equip, 'e0100'); store.set('vb.account.owner', '甲'); await login(c1, '乙'); assert.equal(eqNow(), 'e1200', '換回甲：他戴的還給他'); assert.equal(c1.equip, 'e1200');
+    store.set('vb.account.owner', '乙'); await login(c2, '甲'); assert.equal(eqNow(), 'e0100'); c1.equip = ''; store.set('vb.account.owner', '甲'); await login(c1, '乙'); assert.equal(eqNow(), '', '帳號裡有存過就用帳號的，不拿舊的蓋掉'); }
   { const c = cloud(); c.on = false; on(device('丙', 'e1200', three)); await login(c); assert.equal(eqNow(), 'e1200'); assert.equal(store.has('vb.looks.synced'), false, '沒貼 086：照舊只存這台'); c.on = true; await login(c); assert.equal(c.equip, 'e1200', '貼好之後自動補上去'); assert.deepEqual(c.mine, three); }
   { // js/auth.js：086 沒貼或格子壞掉，男女外觀還是要存進去
     const a2 = read('js/auth.js'), i = a2.indexOf('async setMyLooks('), body = a2.slice(i, a2.indexOf('\n    },', i) + 6), mk = (errs) => { const got = []; return [new Function('client', 'userId', 'console', `return ({ ${body} })`)({ rpc: async (n) => { got.push(n); return { error: errs[n] || null }; } }, async () => {}, { warn() {} }), got]; };
