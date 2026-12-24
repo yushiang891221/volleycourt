@@ -1,5 +1,7 @@
 // 大廳功能介紹（2026-11-20 使用者：剛創好角色的那一次，讓玩家看到每個功能的介紹；改成一次只介紹一個，點一下換下一個）
 //   12-07 使用者：只有新帳號（剛捏好角色，js/intro.js 記 po.guide.must）一定要看完、不能略過，看完就不再出現；公告裡的「看大廳功能介紹」拿掉了
+//   12-24 使用者（管理網頁）選「打完第一場再看」：新帳號一進大廳直接能打；打完第一場回到大廳才出現。只改時間，一定要看完照舊。
+//     po.guide.must：'1'＝新帳號還沒打完第一場（js/intro.js；當訪客時打完過的直接是 '2'）→ '2'＝打完了、回大廳要出現（js/match-result.js）→ 看完就拿掉
 //   每一步：畫面變暗、只有這個按鈕是亮的＋金框，旁邊一張說明卡（第幾個／共幾個、上一步／下一步／略過）；點畫面任何地方＝下一步
 //   位置每一步照按鈕實際在畫面上的位置算；看不到的按鈕（手機收起來、沒加入球隊）就跳過
 (() => {
@@ -130,10 +132,11 @@
     at = -1; draw();
     addEventListener('resize', relayout); addEventListener('scroll', relayout, true); addEventListener('keydown', onKey, true);
   }
-  // 新帳號第一次進大廳：已取好暱稱、沒有其他視窗開著時自動出現（電腦、手機都會）
-  function seen() { try { return localStorage.getItem(MUST) !== '1'; } catch (_) { return true; } }   // 12-07：只有新帳號才自動出現
+  // 新帳號打完第一場回到大廳：已取好暱稱、沒有其他視窗開著時自動出現（電腦、手機都會）
+  function seen() { try { return localStorage.getItem(MUST) !== '2'; } catch (_) { return true; } }   // 12-07 只有新帳號才自動出現；12-24 打完第一場之後
   const auto = setInterval(() => {
     if (seen() || root) { clearInterval(auto); return; }
+    if (document.documentElement.classList.contains('guest')) return;   // 登出了變訪客：等他登入回來
     const shell = document.getElementById('lobby-shell');
     if (!shell || shell.inert || !globalThis.VBIntro?.entered) return;
     if (document.querySelector('dialog[open]')) return;   // 12-07 使用者：手機的新帳號也要看（手機版介紹看得到的按鈕：邀請、聊天、在線、設定、更多…）
