@@ -294,10 +294,15 @@ export function createAccountService(client) {
       if (error) throw Object.assign(new Error('讀取男女外觀失敗'), { notReady: error.code === 'PGRST202' });
       return data || {};
     },
-    async setMyLooks(m, f) {
+    // 12-24 配件和「我的 3 格造型」一起存（supabase/086）：equip、mine 給 null＝不動。回傳 true＝配件和 3 格也存進去了；086 還沒貼或那兩樣格式不對時，男女外觀照存、回 false
+    async setMyLooks(m, f, equip = null, mine = null) {
       await userId();
+      const r = await client.rpc('save_my_looks', { p_m: m, p_f: f, p_equip: equip, p_mine: mine });
+      if (!r.error) return true;
+      if (r.error.code !== 'PGRST202') { if (!/bad (equip|mine)/.test(r.error.message || '')) throw new Error('男女外觀存進帳號失敗'); console.warn('[外觀] 配件或造型格子的格式不對，沒有存進帳號', r.error.message); }
       const { error } = await client.rpc('set_my_looks', { p_m: m, p_f: f });
       if (error) throw Object.assign(new Error('男女外觀存進帳號失敗'), { notReady: error.code === 'PGRST202' });
+      return false;
     },
     // 12-07 遊玩時數（037）：每 60 秒回報一次在線，秒數由資料庫自己算；還沒執行 037 時回 null、不丟錯
     async onlinePing() { await userId(); const { data, error } = await client.rpc('online_ping'); return error ? null : data; },
