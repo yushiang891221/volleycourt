@@ -86,7 +86,7 @@ const CSS = `
 .th-tc-main{flex:1;min-width:0}.th-tc-name{display:flex;align-items:center;gap:8px}.th-tc-name b{min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.th-tc-name .th-badge{flex:none}
 .th-tc small{display:block;margin-top:4px;color:var(--pl-mute,#8fa6ba);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .th-crest{flex:none;display:grid;place-items:center;width:52px;height:58px;font-size:28px;line-height:1;background:var(--po-teal-d,#14736b);clip-path:polygon(0 0,100% 0,100% 68%,50% 100%,0 68%);padding-bottom:8px}
-.th-crest.th-crest-art{background:none;clip-path:none;padding-bottom:0}.th-crest-art .art-ic{width:150%;height:150%;margin:-25%}
+.th-crest.th-crest-art{background:none;clip-path:none;padding-bottom:0}.th-crest-art .art-ic{width:150%;height:150%;margin:-25%}.th-crest-own .art-ic{width:124%;height:124%;margin:-12%}
 .th-crest-txt{background:var(--po-clay,#d8583a);color:var(--po-cream,#fff4df);font-size:26px;font-weight:900}
 .th-create{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(380px,100%);margin:0 auto;padding:18px 0}
 .th-create .th-crest{width:92px;height:104px;font-size:48px;padding-bottom:14px}
@@ -218,7 +218,7 @@ export async function openTeamHub({ api, progress } = {}) {
   };
   // ---------- 沒有球隊：分頁 搜尋（有哪些隊伍）／創立 ----------
   const badgeArt = (badge, name) => crestSvg(badge || '', name) || artIcon('team', badgeIcon(badge));
-  const crest = (badge, name) => { const art = badgeArt(badge, name); return `<span class="th-crest${art ? ' th-crest-art' : ' th-crest-txt'}" aria-hidden="true">${art || esc([...(name || '')][0] || '?')}</span>`; };   // 有徽章用徽章，沒有就用隊名第一個字
+  const crest = (badge, name) => { const art = badgeArt(badge, name); return `<span class="th-crest${art ? ' th-crest-art' : ' th-crest-txt'}${art && !badgeIcon(badge) ? ' th-crest-own' : ''}" aria-hidden="true">${art || esc([...(name || '')][0] || '?')}</span>`; };   // 有徽章用徽章，沒有就用隊名第一個字
   const teamCard = (t, lv) => {
     const why = lv < TEAM_LEVEL_REQ ? `Lv${TEAM_LEVEL_REQ} 才能申請` : !t.open ? '不開放' : t.members >= t.cap ? '已滿' : '';
     const mine = team && t.id === team.id;
