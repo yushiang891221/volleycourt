@@ -25,7 +25,7 @@ const LIST = [
   // 第一人稱看不穿身體 verify-fp-clip 不放這裡（使用者 12-17「這部分的檢查讓你直接檢查」：GitHub 沒顯示卡，畫 3D 要 4 分多、整輪從 3 分變 7 分）
   //   → 角色線改到 11-z-fp-body.js、avatar-real.js、動作（act.json）、球衣／配件時，自己在本機跑 node tests/verify-fp-clip.cjs（約 1.5 分鐘）
   // 12-24 第一人稱扣完球落地，畫面不再一格往上彈 12 度（不開瀏覽器）
-  'verify-fp-land-ease',
+  'verify-fp-land-ease', 'verify-fp-soft-cam' /* 撲球、接球鏡頭慢慢起步慢慢停 */,
   // 介面：無畫面 Chrome 開新手教學面板、按鍵說明、窄畫面，量位置和大小（約 3 秒；12-17 改成 Linux 也找得到瀏覽器）
   'verify-controls-ui',
   'verify-lobby-bg-play',   // 12-24 背景影片一邊下載一邊播、只下載一次
@@ -57,7 +57,7 @@ const LIST = [
   'verify-guest-queue',   // 12-24 訪客專用配對：跟積分賽分開、15 秒沒人改跟電腦打
   'verify-web002-state', 'verify-web002b', 'verify-web004', 'verify-web005e', 'verify-web014', 'verify-web016', 'verify-web028b', 'verify-chat-week',
   // 資料庫（PGlite 測試資料庫，要先 cd server && npm ci）
-  'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-heartbeat-3min', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-nickname-emoji-db', 'verify-nickname-rule-db',
+  'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-heartbeat-3min', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-daily-missions-db', 'verify-daily-claim', 'verify-nickname-emoji-db', 'verify-nickname-rule-db',
   'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db', 'verify-cups-flex-db', 'verify-cups-flow-db',
   'verify-emote-wheel',   // 12-24 炫技輪盤 8 格兩頁
   'verify-crash-mark', 'verify-loading-gl',   // 12-23 手機當掉：疑似閃退只在真的閃退時記、載入畫面畫完就還 3D
