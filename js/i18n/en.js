@@ -1,5 +1,7 @@
 /* 由 tools/build-i18n.cjs 產生，不要直接改；改 tools/i18n/*.txt */
 VBI18n.add({"開網頁就能玩，和朋友一起打排球。":"Play volleyball with friends, right in your browser.",
+"開啟聲音":"Turn sound on",
+"關閉聲音":"Turn sound off",
 "點排球開始遊戲":"Tap the ball to start",
 "Play One｜遊戲大廳":"Play One | Lobby",
 "與球友一起上場，打好每一球。":"Step on the court together and make every ball count.",

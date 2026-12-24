@@ -2,6 +2,8 @@
 # {} 任何字、{n} 數字；譯文用 {0}{1} 放回去，{0*} 表示放回去的字也要翻
 ## 開始畫面
 開網頁就能玩，和朋友一起打排球。 | Play volleyball with friends, right in your browser. | ブラウザですぐ遊べる、友だちとバレーボール。
+開啟聲音 | Turn sound on | 音を出す
+關閉聲音 | Turn sound off | 音を消す
 點排球開始遊戲 | Tap the ball to start | ボールを押してスタート
 Play One｜遊戲大廳 | Play One | Lobby | Play One｜ロビー
 與球友一起上場，打好每一球。 | Step on the court together and make every ball count. | 仲間とコートへ。一球一球を大切に。
