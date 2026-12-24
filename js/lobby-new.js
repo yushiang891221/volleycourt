@@ -87,14 +87,14 @@ function strip(key, title, cl, fg, cut) {
 const INK = '#101723', CR = '#FFF4DF';
 const S = {
   rank: strip('rank', '積分賽', '#D8583A', CR, .5), room: strip('room', '自訂房間', '#1E9489', CR, .47),
-  cup: strip('cup', '比賽', '#FFB81C', INK, .44), free: strip('free', '練習', '#2D55D0', CR, .42),
+  cup: strip('cup', '大型盃賽', '#FFB81C', INK, .44), free: strip('free', '練習', '#2D55D0', CR, .42),
 };
 Object.values(S).forEach((b, i) => { b.style.setProperty('--i', 3 - i); modes.append(b); });
 const open = (panel, ...a) => import('./lobby-panels.js?v=1224e').then(m => m[panel](...a)).catch(() => toast('暫時無法開啟，請稍後再試'));
 const slide = k => () => { shutAll(); pick = pick === k ? '' : k; focus = null; drawRank(true); };   // 點了那條留在最上面，其他收走、項目從左邊滑出來；再點一次＝返回
 S.rank.onclick = slide('rank'); S.free.onclick = slide('free');
 S.room.onclick = flip(S.room, '#l2-rooms, #room-dialog', () => open('openRooms'));
-S.cup.onclick = flip(S.cup, '#cup-panel', () => (window.VBCup ? window.VBCup.open() : toast('比賽還在載入，請稍後再試')));
+S.cup.onclick = flip(S.cup, '#cup-panel', () => (window.VBCup ? window.VBCup.open() : toast('大型盃賽還在載入，請稍後再試')));
 const sub = (k, t) => { const s = S[k].querySelector('small'); if (s.textContent !== t) s.textContent = t; };
 // 幾間房在等人（js/lobby.js renderRooms 發的）
 let rooms = [];

@@ -33,7 +33,7 @@
   const ITEMS_NEW = [
     ['.l2-card[data-k="rank"]', '積分賽', '點一下，選 2 對 2 或 6 對 6 就開始配對。', 'right'],
     ['.l2-card[data-k="room"]', '自訂房間', '自己開房間，或加入別人的房間。', 'right'],
-    ['.l2-card[data-k="cup"]', '比賽', '報名、報到和看賽程都在這裡。', 'right'],
+    ['.l2-card[data-k="cup"]', '大型盃賽', '報名、報到和看賽程都在這裡。', 'right'],
     ['.l2-card[data-k="free"]', '練習', '新手教學、自由練習、挑戰模式、排球小教室。', 'right'],
     ['.l2-ic[data-l2=fr]', '好友', '好友名單，看誰在線上、邀請好友一起打。', 'down'],
     ['.l2-side .l2-stk:nth-child(1)', '球衣', '換球衣、護膝、帽子和配件，也能調整外觀。', 'left'],

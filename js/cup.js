@@ -909,7 +909,7 @@ function drawDlg() {
   if (view === 'wait' && cur && wait) { h2.textContent = cur.name; back.hidden = false; const f = chatFocus(); if (talkEl) talkEl.remove(); box.innerHTML = waitHtml(cur); mountChat(box, f); return; }
   if (view === 'cup' && cur) { h2.textContent = cur.name; back.hidden = false; const y = box.scrollTop; box.innerHTML = detailHtml(cur); box.scrollTop = y;
     const pd = box.querySelector('.cup-pod .pd'); if (pd) upgrade3d(pd, podOf(cur), podTeams(cur), { trophy: cur.trophy }); }   // 12-20 角色頒獎台（比賽結束後每次點進來都看得到）
-  else { h2.textContent = '比賽'; back.hidden = true; box.innerHTML = listHtml(); }
+  else { h2.textContent = '大型盃賽'; back.hidden = true; box.innerHTML = listHtml(); }
 }
 
 async function showCup(id) {
@@ -958,7 +958,7 @@ addEventListener('resize', () => { if (dlg?.open) fitDlg(); });
 export async function openCup(id) {
   if (!CUP_OPEN) return;
   if (!dlg) {
-    dlg = document.createElement('dialog'); dlg.id = 'cup-panel'; dlg.setAttribute('aria-label', '比賽');
+    dlg = document.createElement('dialog'); dlg.id = 'cup-panel'; dlg.setAttribute('aria-label', '大型盃賽');
     dlg.innerHTML = '<header><button type="button" class="cup-back" aria-label="回到比賽清單" hidden>‹</button><h2></h2><button type="button" class="cup-x" aria-label="關閉">✕</button></header><div class="cup-in"></div>';
     dlg.addEventListener('click', (e) => {
       const el = e.target;
