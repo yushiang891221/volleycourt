@@ -811,7 +811,7 @@ function makeAvatar(color, ch, team = -1, tj = null, soon = false) {   // tj＝�
 }
 function avInScene(av) { let o = av.g; while (o.parent) o = o.parent; return o === scene; }
 let rankedPreview = null;
-window.rankedPeerLook = (id) => NET.peers.get(id)?.ch || null;
+window.rankedPeerLook = (id, late) => { const p = NET.peers.get(id); return p && (late || p.tj !== undefined) ? p.ch || null : null; };   // 12-25：外觀每次都送、球衣最多 4 秒才送一次 → 球衣也到了才算知道（以前先畫成隊服，之後不會重畫）；late＝不能再等，沒球衣也先畫
 window.rankedPeerDev = (id) => NET.peers.get(id)?.dv || '';   // 12-18 載入畫面名條旁的裝置圖示
 window.rankedPeerTj = (id) => tjOk(NET.peers.get(id)?.tj);   // 12-07 載入畫面也穿對方自己的球衣   // 新載入畫面（js/match-loading.js）用：連線玩家的外觀
 window.renderRankedLoadingCharacters = () => {
@@ -831,7 +831,7 @@ window.renderRankedLoadingCharacters = () => {
     const R = rankedPreview; R.gl.setPixelRatio(dpr); R.gl.setSize(canvas.clientWidth, canvas.clientHeight, false);
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight), halfH = six ? 4.4 : 3.2, halfW = halfH * aspect;
     R.cam.left = -halfW; R.cam.right = halfW; R.cam.top = halfH; R.cam.bottom = -halfH; R.cam.updateProjectionMatrix();
-    const stamp = JSON.stringify({ picks: plan.picks, me, peers: [...NET.peers].map(([id, p]) => [id, p.ch || '']) });
+    const stamp = JSON.stringify({ picks: plan.picks, me, peers: [...NET.peers].map(([id, p]) => [id, p.ch || '', p.tj || 0]) });
     if (R.made !== stamp) {
       while (R.sc.children.length > 2) R.sc.remove(R.sc.children[R.sc.children.length - 1]);
       const edge = matchMedia('(max-width: 900px)').matches ? .99 : .98;
@@ -840,7 +840,7 @@ window.renderRankedLoadingCharacters = () => {
         for (let k = 0; k < n; k++) {
           const slot = t * n + k, id = plan.picks?.[slot], peer = id === me ? null : NET.peers.get(id);
           const look = (id ? (id === me ? myChar() : peer?.ch) : null) || aiLook(plan.roster?.[slot]?.bid || (id ? `loading-${id}` : `ai${t}${k}`));   // 12-14 使用者：載入畫面跟遊戲裡同名字的人長得不一樣 → 照帳號（bid）
-          const av = makeAvatar(t ? '#22A99B' : '#F28A3D', look, t), g = av.g;
+          const av = makeAvatar(t ? '#22A99B' : '#F28A3D', look, t, id === me ? readWornJersey() : tjOk(peer?.tj)), g = av.g;
           const x = six
             ? -halfW * edge + (2 * halfW * edge) * (k + .5) / n
             : (shown ? 1 : -1) * halfW * (shown ? (k ? .72 : .28) : (k ? .28 : .72));
@@ -1550,6 +1550,7 @@ function netPeer(id, d) {
     scene.add(av.g);
     p2 = { id, n: netNick(d.n), c: netColor(d.c), av, tag, x: 0, z: 0, y: 0, yaw: 0, pose: 0, ball: null, buf: [], vx: 0, vz: 0 };
     NET.peers.set(id, p2); if (ROOM) ROOM.join(id);
+    NET.tjAt = -Infinity;   // 12-25 有人進來：下一筆就帶球衣，不用等 4 秒
     if (NET.on) toast(`${p2.n} 進來了`);
   } else { p2.n = netNick(d.n, p2.n); setTagText(p2.tag.element, peerTag(p2)); }
   if (d && ['phone', 'tablet', 'pc'].includes(d.dv)) p2.dv = d.dv;

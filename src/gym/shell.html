@@ -500,7 +500,7 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
     })();
     if (devWait.length) { const t1 = performance.now(), iv2 = setInterval(() => { if (!window.__ml || performance.now() - t1 > 20000) return clearInterval(iv2); devWait = devWait.filter(([t, k, id]) => { const dv = window.rankedPeerDev?.(id); if (dv) ml.setDevice(t, k, dv); return !dv; }); if (!devWait.length) clearInterval(iv2); }, 500); }
     // 連線玩家的外觀：連上之後從遊戲拿（每半秒看一次，拿齊或畫面關掉就停）
-    let full = 0; const t0 = performance.now(); if (wait.length) { const iv = setInterval(() => { if (!window.__ml) return clearInterval(iv); if ((window.__mlState?.value || 0) >= 100) full = full || performance.now(); const late = (full && performance.now() - full > 3000) || performance.now() - t0 > 10000;   /* 到 100% 三秒後還拿不到：先用電腦外觀，不要空著 */ wait = wait.filter(([t, k, id]) => { const ch = window.rankedPeerLook?.(id) || (late ? A.aiLook(`loading-${id}`) : null); if (ch) ml.setLook(t, k, ch); return !ch; }); if (!wait.length) clearInterval(iv); }, 500); }
+    let full = 0; const t0 = performance.now(); if (wait.length) { const iv = setInterval(() => { if (!window.__ml) return clearInterval(iv); if ((window.__mlState?.value || 0) >= 100) full = full || performance.now(); const late = (full && performance.now() - full > 3000) || performance.now() - t0 > 10000;   /* 到 100% 三秒後還拿不到：先用電腦外觀，不要空著 */ wait = wait.filter(([t, k, id]) => { const ch = window.rankedPeerLook?.(id, late) || (late ? A.aiLook(`loading-${id}`) : null); if (ch) ml.setLook(t, k, ch); return !ch; }); if (!wait.length) clearInterval(iv); }, 500); }
   })().catch(giveUp);
 })();
 </script>
