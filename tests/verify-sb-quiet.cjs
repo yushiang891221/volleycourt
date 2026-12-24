@@ -1,5 +1,5 @@
 // 12-16 使用者「還可以讓使用者無感的再減少用量嗎」：
-//   經驗（my_progress）同時讀合成一次、20 秒內讀過用那份，剛改過資料一定重讀；大廳名單一次 24 人；
+//   經驗（my_progress）同時讀合成一次、20 秒內讀過用那份，剛改過資料一定重讀；大廳不讀離線帳號名單（12-24 使用者「只列在線的就好」，以前一次讀 24 人）；
 //   帳號完整同步 3 小時（被別處登入踢掉會清掉紀錄）；台北通行證記到到期
 const fs = require('fs'), path = require('path'), os = require('os'), assert = require('assert');
 const root = path.join(__dirname, '..');
@@ -23,10 +23,10 @@ globalThis.__svc = { signedIn: async () => 'u1', progress: async () => { reads++
   assert.ok(/loadProgress\(\{ force: true \}\)/.test(fs.readFileSync(path.join(root, 'js/login-week.js'), 'utf8')), '七天領完重讀');
   assert.ok(/loadProgress\(\{ force: true \}\)/.test(fs.readFileSync(path.join(root, 'js/team-panel.js'), 'utf8')), '球隊頁重讀');
   const lobby = fs.readFileSync(path.join(root, 'js/lobby.js'), 'utf8');
-  assert.ok(/const ACCOUNT_PAGE_SIZE=24;/.test(lobby) && /const ACCOUNT_CACHE='vb\.lobby\.accounts2';/.test(lobby), '大廳名單一次 24 人、暫存換新名字');
+  assert.ok(/function renderPlayers\(/.test(lobby) && !/lobby_accounts/.test(lobby), '大廳不再向資料庫讀離線帳號名單');
   const af = fs.readFileSync(path.join(root, 'js/account-flow.js'), 'utf8'), sg = fs.readFileSync(path.join(root, 'js/session-guard.js'), 'utf8');
   assert.ok(/SYNC_MS = 3 \* 3600e3/.test(af) && /ls\.del\('vb\.account\.synced'\)/.test(sg), '完整同步 3 小時、被踢清掉');
   assert.ok(/now \+ 3600000/.test(fs.readFileSync(path.join(root, 'server/shared/verify-player.mjs'), 'utf8')), '台北通行證記到到期');
-  console.log('PASS 大廳名單 24 人、完整同步 3 小時（被踢清掉）、台北通行證記到到期');
+  console.log('PASS 大廳不讀離線帳號名單、完整同步 3 小時（被踢清掉）、台北通行證記到到期');
   fs.rmSync(dir, { recursive: true, force: true });
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
