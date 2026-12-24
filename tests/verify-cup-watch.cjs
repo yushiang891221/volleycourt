@@ -53,7 +53,8 @@ const root = path.resolve(__dirname, '..');
   const code = cut('function roomJoin(', '// 使用者 2026-11-19：比賽打到一半離開');
   const relayed = [], hostGot = [];
   const env = {
-    HOST_ID: 'srv', MAX_PEOPLE: 32, MAX_BYTES: 16384, MAX_RATE: 80, ST_BATCH_MIN: 5, WATCH_MAX, WATCH_ID, console: { log() {}, warn() {} },
+    HOST_ID: 'srv', safeMsg: f => f, pong: ws => ws.send('pong'),   /* 12-24 server.mjs 新加的：這裡不吞錯誤，出錯照樣看得到 */
+    MAX_PEOPLE: 32, MAX_BYTES: 16384, MAX_RATE: 80, ST_BATCH_MIN: 5, WATCH_MAX, WATCH_ID, console: { log() {}, warn() {} },
     rooms: new Map(), rankedRooms: new Map(), hosts: new Map(),
     cast: (set, from, obj) => { for (const ws of set) if (ws !== from) relayed.push([ws.meta.id, from?.meta?.id, obj.t || obj.a || obj.k]); },
     cleanPeer: (d) => d, relaySt() {}, rankedTeamChat() {}, leftMidMatch() {}, againCheck() {}, againTeam() {}, againVote() {}, rankedLike() {}, rankedQuit() {}, rankedResult() {}, serverRecord() {},
