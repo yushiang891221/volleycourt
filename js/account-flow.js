@@ -4,9 +4,9 @@ import { getAccountService, authMode, cleanNickname } from './auth.js';
 import { asGuest, guestName, isGuestName, dropBack } from './guest.js';
 import { roomWaiting, takeRoom } from './guest-trial.js';
 import { realToR1 } from './real-look.js';
-import { readLook, saveLook, readSexLooks, keepSexLook, SEX_LOOKS_KEY, normalizeLook, readMyJerseys, saveMyJerseys, MY_JERSEYS_KEY, MY_JERSEY_MAX, readTeamWear, wearTeamJersey } from './appearance.js';
+import { readLook, saveLook, readSexLooks, keepSexLook, SEX_LOOKS_KEY, readEquip, saveEquip, normalizeLook, readMyJerseys, saveMyJerseys, MY_JERSEYS_KEY, MY_JERSEY_MAX, readTeamWear, wearTeamJersey } from './appearance.js';
 import { decodeJersey } from './jersey.js';
-import { decodeLook } from './avatar-toy.js';
+import { decodeLook, encodeEquip, decodeEquip } from './avatar-toy.js';
 import { trialStep } from './trial-steps.js';
 
 const OWNER_KEY = 'vb.account.owner';
@@ -121,7 +121,7 @@ export async function accountGate({ login = false } = {}) {
       // 12-11 省資料庫流量：這個分頁 30 分鐘內完整同步過（打完比賽回大廳）→ 不再重讀帳號、男女外觀、球隊球衣；同帳號檢查照常
       const quick = recentSync(uid);
       if (quick && owner === uid) {
-        profile = quick; cacheNickname(profile.nickname); watchNickname();
+        profile = quick; cacheNickname(profile.nickname); watchNickname(); extrasLater();
         try { const g = await import('./session-guard.js'); if (g.hasClaim()) g.watch(); else await g.claim(); } catch {}
         return 'account';
       }
@@ -135,7 +135,7 @@ export async function accountGate({ login = false } = {}) {
       if (profile.appearance && !(realToR1(readLook()) === profile.appearance && readLook() !== profile.appearance)) saveLook(decodeLook(profile.appearance));   // 帳號只存得下 r1（還沒執行 029 SQL）時，這台電腦保留完整的 r2
       else if (owner && owner !== uid) store.del('vb.settings.look');
       watchNickname();
-      await loadSexLooks();
+      await loadSexLooks(service, !!owner && owner !== uid);
       await syncTeamWear();   // 球隊球衣 T3：照帳號裡「穿球隊第幾件」更新這台電腦（個人設計的球衣已經拿掉，不再同步）
       try { const g = await import('./session-guard.js'); await g.claim(); } catch {}   // WEB-007：登記「現在是這台裝置」，別處登入的會被踢掉
       rememberSync(uid);
@@ -164,19 +164,53 @@ export async function syncAppearance() {
   await uploadSexLooks();
 }
 
+// 配件在別的地方換（領到耳機自動戴上…）：等一下一起存，連換好幾次只送最後一次
+let extrasT = 0;
+function extrasLater() { clearTimeout(extrasT); extrasT = setTimeout(() => { if (service && profile && extrasDirty()) uploadSexLooks(); }, 1500); }
+addEventListener('vb-look-change', extrasLater);
+
 // ---- 男生、女生各一套外觀：存進帳號（supabase/030_sex_looks.sql 還沒執行時，就只存在這台電腦，不會出錯） ----
 // 現在用的那套以 profiles.appearance 為準，這裡只補另一個性別那套
-export async function loadSexLooks(svc = service) {   // svc 可以換成假的（檢查用）
+// 12-24 配件、我的 3 格造型也一起（supabase/086；還沒貼時 myLooks 不會帶 equip、mine，就只存在這台）
+export async function loadSexLooks(svc = service, foreign = false) {   // svc 可以換成假的（檢查用）；foreign＝這台上一個登入的是別的帳號
   try {
     const now = decodeLook(readLook()); if (!now.real) return;
     const saved = await svc.myLooks(), key = now.real.sex ? 'm' : 'f';   // 另一個性別
     if (saved[key]) keepSexLook(saved[key]);   // 帳號裡有：用帳號的
-    else if (readSexLooks()[key === 'f' ? 1 : 0]) await uploadSexLooks(svc);   // 帳號還沒有：把這台電腦的傳上去
+    const up = takeExtras(saved, foreign);
+    if (up || (!saved[key] && readSexLooks()[key === 'f' ? 1 : 0])) await uploadSexLooks(svc);   // 帳號還沒有：把這台電腦的傳上去
   } catch (e) { if (!e?.notReady) console.warn('[外觀] 讀取帳號裡的男女外觀失敗', e?.message); }
 }
 export async function uploadSexLooks(svc = service) {
-  try { const [m, f] = readSexLooks(); await svc.setMyLooks(m, f); return true; }
+  try {
+    const [m, f] = readSexLooks(), was = readSynced(), eq = encodeEquip(readEquip()), mine = readMineText();
+    // 從來沒戴過配件就不要存「什麼都沒戴」：不然先在手機登入，電腦上戴的會被脫掉
+    if (await svc.setMyLooks(m, f, eq || was?.eq ? eq : null, mine ? JSON.parse(mine) : null)) markSynced(eq, mine);
+    return true;
+  }
   catch (e) { if (!e?.notReady) console.warn('[外觀] 男女外觀存進帳號失敗', e?.message); return false; }
+}
+
+// 上次跟帳號一樣時的樣子。這台跟它不同＝這台後來改過、還沒存到 → 這台的存上去；相同 → 用帳號的（別台改的會過來）
+const SYNCED_KEY = 'vb.looks.synced', MINE_KEY = 'vb.look.mine', ownerNow = () => localStorage.getItem('vb.account.owner') || '';
+function readSynced() { try { const v = JSON.parse(localStorage.getItem(SYNCED_KEY) || 'null'); return v && v.uid === ownerNow() ? v : null; } catch { return null; } }
+function markSynced(eq, mine) { try { localStorage.setItem(SYNCED_KEY, JSON.stringify({ uid: ownerNow(), eq, mine })); } catch {} }
+function readMineText() { try { const v = JSON.parse(localStorage.getItem(MINE_KEY) || 'null'); return v && v.owner === ownerNow() && Array.isArray(v.list) && v.list.length === 3 ? JSON.stringify(v.list) : ''; } catch { return ''; } }   // js/look-draft.js 存的 { owner, list }
+function extrasDirty() { const was = readSynced(), mine = readMineText(); return !!was && (was.eq !== encodeEquip(readEquip()) || (!!mine && was.mine !== mine)); }
+// 資料庫回來的欄位順序會變：照 js/look-draft.js 的順序重排，比較才會準
+const mineSlot = (s) => (s && s.k ? { l: s.l, e: s.e, k: s.k.t === 'team' ? { t: 'team', i: s.k.i, c: s.k.c } : s.k.t === 'tee' ? { t: 'tee', n: s.k.n } : { t: s.k.t } } : null);
+function takeExtras(saved, foreign) {   // 回傳 true＝這台的要存上去
+  if (!('equip' in saved)) return false;
+  const was = readSynced(), eq = encodeEquip(readEquip()), mine = readMineText(); let up = false;
+  if (was && was.eq !== eq) up = true;
+  else if (saved.equip != null) { if (saved.equip !== eq) saveEquip(decodeEquip(saved.equip) || {}); }
+  else if (foreign) { if (eq) saveEquip({}); }   // 別的帳號戴的：不要帶進來
+  else if (eq) up = true;
+  if (mine && was && was.mine !== mine) up = true;
+  else if (Array.isArray(saved.mine)) localStorage.setItem(MINE_KEY, JSON.stringify({ owner: ownerNow(), list: saved.mine.map(mineSlot) }));
+  else if (mine) up = true;
+  if (!up) markSynced(encodeEquip(readEquip()), readMineText());
+  return up;
 }
 
 // ---- 個人球衣 J3：存進帳號（supabase/017_my_jerseys.sql 還沒執行時，就只存在這台電腦，不會出錯） ----
