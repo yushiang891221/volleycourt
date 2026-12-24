@@ -324,7 +324,7 @@ async function cfTransport(room, cid, base) {
     kind: 'cf',
     publish: (t, d) => {
       netCount(); if (closed || ws?.readyState !== 1) return;
-      if (mainNet) { if (vmAwayMute(t)) return; if (t === 'room-match-sync' && vmAwayFresh()) d = { ...d, fresh: 1 }; }   /* 12-24 積分賽切到別的視窗：先讓電腦代打（13-z-away.js） */
+      if (mainNet) { if (vmAwayMute(t)) return; if (t === 'room-match-sync' && vmAwayFresh()) d = { ...d, fresh: 1 }; }   /* 12-24 積分賽切到別的視窗：先讓電腦代打（07-z-away.js） */
       const now = Date.now(); if (now - burst.t > 1000) { burst.t = now; burst.n = 0; }
       if (++burst.n > 70) { burst.drop[t] = (burst.drop[t] || 0) + 1; if (!burst.noted && mainNet) { burst.noted = true; setTimeout(() => globalThis.errReport?.note('net', '一秒送超過 70 則，多的先不送（以前會被伺服器斷線）', { types: JSON.stringify(burst.drop).slice(0, 150), vm: VM.on ? 1 : 0 }), 1500); } return; }
       ws.send(JSON.stringify({ k: 'm', t, d }));
@@ -1126,6 +1126,7 @@ function avGroundPts(av) {
 }
 function avDrive(av, P, k, sp = 0, air = false) {
   if (!av.rig) return;
+  P = lifePose(av, P, sp, air);   // 12-24 沒碰球的人：防守墊步、得分失分反應（07-z-life.js）
   av._swg = !!P.hd && (P.arm ?? 1) < 0.5;   // 攻擊擺臂、拋球：手不跟跑步擺（avatar-mocap.js）
   if (P.kf) k = Math.max(k, 0.75);   // 已經照時間排好的動作：緊跟著，不要再慢半拍
   if (av.left && P.hd) P = avMirror(P);

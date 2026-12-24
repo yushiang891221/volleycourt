@@ -1,9 +1,11 @@
 // 12-23 使用者「要做」：訪客試玩走到哪一步，看新玩家在哪裡離開。用法：走到那一步就叫 trialStep('done')，重複叫沒關係
 //   open 打開體驗場、start 可以動了、taught 接舉扣攔都教完、skip 按了跳過教學、done 打完一場（要在 markTrialDone 之後叫）、
 //   login 體驗過的裝置第一次登入、real 登入後第一次進真的比賽（練習、體驗場不要叫）
+//   12-24 記細一點（開場 3 分鐘，資料庫要貼 085；沒貼之前新的八步存不進去，其他照舊）：move、recv、set、spike、block 教學裡第一次做到、
+//   free 教完或跳過後自己第一次碰到球（發球不算）、doneT 教完的人打完、doneS 按跳過的人打完（done 照送；沒教完也沒按跳過就打完的只有 done）
 //   每台裝置每一步只送一次；只送「哪一步、哪種裝置」，沒有帳號和代號。送不出去就算了，永遠不丟錯、不用等。
 //   不送：本機、爬蟲、測試站的「用訪客身分測試」（可以一直重來）
-const SENT = 'vb.trial.steps', STEPS = ['open', 'start', 'taught', 'skip', 'done', 'login', 'real'];
+const SENT = 'vb.trial.steps', STEPS = ['open', 'start', 'move', 'recv', 'set', 'spike', 'block', 'taught', 'skip', 'free', 'done', 'doneT', 'doneS', 'login', 'real'];
 let here = [];   // 不能存檔的瀏覽器：至少這一頁不重複送
 
 export function trialStep(step) {

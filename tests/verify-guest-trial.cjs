@@ -93,6 +93,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
       await until('體驗場開賽', `window.__gym?.vm?.on && document.getElementById('game-loading').hidden`, 150000);
       if (!MOBILE) for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: startAt[0], y: startAt[1], button: 'left', clickCount: 1 });   // 滑鼠還停在「開始遊戲」的位置，進場先點一下
       assert.equal(await ev(`__gym.teach.on`), true, '載入時按到 Enter、進場點一下，都不能把教學跳過');
+      if (MOBILE) assert.equal(await ev(`['.tgyro', '#temo'].map((s) => getComputedStyle(document.querySelector(s)).visibility).join()`), 'hidden,hidden', '教學時藏陀螺儀和炫技鍵');
       const tags = () => ev(`[document.body.classList.contains('hide-nametags'), VBSettings.values.nameTags, JSON.parse(localStorage.getItem('vb.settings') || '{}').nameTags ?? null]`);   // 名牌預設關，只有這一場（12-23 使用者）
       assert.deepEqual(await tags(), [true, false, null], '體驗場名牌要預設關、不存');
       await ev(`VBSettings.update({ showFps: false })`); assert.deepEqual(await tags(), [true, false, true], '改別的設定時，名牌要存原本的開');
@@ -110,10 +111,11 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     if (MOBILE) await ev(`document.querySelector('.tc-skip').click()`); else for (const type of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, code: 'Enter', key: 'Enter', windowsVirtualKeyCode: 13 });
     const sk = await ev(`(async () => { const g = __gym, t = g.vm.t, seen = []; for (let i = 0; i < 30; i++) { await new Promise((r) => setTimeout(r, 100)); if (g.teach.prompt || g.teach.clock.held) seen.push(g.teach.prompt); } return { on: g.teach.on, went: g.vm.t > t || g.vm.phase !== 'rally', seen, lv: ['ai1', 'ai2', 'aiT'].map((k) => g.vm.ai.get(k).lv ?? null), skip: getComputedStyle(document.querySelector('.tc-skip')).display, cls: document.documentElement.className }; })()`);
     assert.equal(sk.on, false); assert(sk.went, '跳過後比賽要接著走'); assert.deepEqual(sk.seen, [], '跳過後不再提示、不再暫停'); assert.deepEqual(sk.lv, [null, null, 2]); assert.equal(sk.skip, 'none'); assert(!/tc-/.test(sk.cls), sk.cls);
+    if (MOBILE) assert.equal(await ev(`['.tgyro', '#temo'].map((s) => getComputedStyle(document.querySelector(s)).visibility).join()`), 'visible,visible', '跳過後陀螺儀和炫技鍵要回來');
     assert.deepEqual(errs, [], '跳過教學有網頁錯誤');
     ok('教完沒打完就離開，再進來照樣暫停；暫停中按跳過（手機先轉直再轉橫）：比賽接著打、不再提示');
     };
-    if (AGAIN) { steps.length = 0; await again(); await walked(['open', 'start', 'skip'], '打開、可以動、按跳過'); assert.deepEqual(outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u)), [], '教學不能連資料庫、台北、大廳'); console.log('PASS 體驗場每次都教、跳過、名牌'); return; }
+    if (AGAIN) { steps.length = 0; await again(); await walked(['open', 'start', 'move', 'skip'], '打開、可以動、走到黃圈、按跳過'); assert.deepEqual(outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u)), [], '教學不能連資料庫、台北、大廳'); console.log('PASS 體驗場每次都教、跳過、名牌'); return; }
     outside = []; errs = []; steps.length = 0;
     await go('gym.html?site=bs-shenjing&trial=1&debug' + PWA);
     if (SHOT) { await sl(6000); await shot('2-載入'); }
@@ -178,8 +180,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.equal(await ev(`location.hash + '|' + __gym.vm.on + '|' + localStorage.getItem('vb.trial.done')`), '#left|true|null', '離開要直接回去登入那邊，沒打完不算用掉');
     await ev(`window.VBLobby.home = window.VBLobby.home0; window.__leavingOk = false; __gym.vmOpenMenu(__gym.vm.c)`);
     assert.equal(await ev(`document.getElementById('rk-menu').hidden`), true, '體驗場不能自己再開一場');
-    if (TEACH) await walked(['open', 'start', 'taught'], '教完');
-    if (TEACH && !AGAIN && !process.env.FULL && TEACH !== 'learn') { await again(); await walked(['open', 'start', 'taught', 'skip'], '再進來：打開、可以動不重複算'); }
+    const learnt = ['open', 'start', 'move', ...Object.keys(holds), 'taught']; if (TEACH) await walked(learnt, '教完');   // holds 的順序＝真的學會的順序
+    if (TEACH && !AGAIN && !process.env.FULL && TEACH !== 'learn') { await again(); await walked([...learnt, 'skip'], '再進來：打開、可以動不重複算'); }
     if (TEACH === 'only' || TEACH === 'learn') { assert.deepEqual(outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u)), [], '教學不能連資料庫、台北、大廳'); assert.deepEqual(errs, [], '教學有網頁錯誤'); console.log('PASS 體驗場邊打邊教'); return; }
     // 直接跳到最後一分（FULL=1：真的從 0：0 打到完，玩家站著不動，約 2～5 分鐘）
     if (process.env.FULL) { let sc = ''; const tm = setInterval(async () => { try { const s = await ev(`__gym.vm.sc.join('：')`); if (s !== sc) { sc = s; console.log(`  ${Math.round((Date.now() - T0) / 1000)} 秒　${s}`); } } catch (_) { /* 換頁中 */ } }, 1000); await until('整場打完', `!!document.querySelector('#mr-panel [data-close]')`, 600000); clearInterval(tm); console.log('整場打完：' + await ev(`__gym.vm.sc.join('：')`)); }
@@ -189,7 +191,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await sl(SHOT ? 1500 : 300); await shot('4-結算');
     assert.deepEqual(end, { btn: ['再打一場', '回大廳'], reward: '登入可以存紀錄、打積分登入', done: '1', like: 0 });
     const wrote = outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u));
-    assert.deepEqual(wrote, [], '體驗場不能連資料庫、台北、大廳'); await walked(['open', 'start', ...(TEACH ? ['taught'] : []), 'done'], '打完（沒教完就打完不算按跳過）');
+    assert.deepEqual(wrote, [], '體驗場不能連資料庫、台北、大廳'); await walked(TEACH ? [...learnt, 'done', 'doneT'] : ['open', 'start', 'done'], '打完（沒教完就打完不算按跳過）');
     assert.deepEqual(errs, [], '體驗場有網頁錯誤');
     ok('體驗場開得起來、打得完，沒有連資料庫也沒有連伺服器');
     await ev(`document.querySelector('#mr-panel .mr-go').click()`);   // 12-24 訪客不限場數：再打一場直接開，第二場起不教
