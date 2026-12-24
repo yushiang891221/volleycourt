@@ -3,7 +3,11 @@
 // 你＋電腦隊友 對 兩個電腦，全部在自己這台跑：不連大廳、不連房間、不記戰績
 const TRIAL_RULES = { to: 5, lv: 1, mate: 2 };   // 先到 5 分（約 2～3 分鐘）、對手「新手」、隊友強一級（接得到球，新玩家才有球可以打）
 function trialHome() { window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }
-function trialAgain() { window.__leavingOk = true; location.href = TRIAL_URL; }   // 12-24 結算按「再打一場」：重新開這一頁
+// 12-24 結算按「再打一場」：先找別的訪客，最多 15 秒，沒有就跟電腦打（使用者選的）；按「返回」回到結算。跟大廳的「快速 2 對 2」同一個等待畫面
+function trialAgain() {
+  const leave = (url) => { window.__leavingOk = true; location.href = url; };
+  import('./js/guest-wait.js').then((m) => m.guestQuick({ leave })).catch(() => leave(TRIAL_URL));
+}
 function trialStart() {
   const c = state.items.find((i) => i.id === roomMainCourt()), sg = -1; if (!c) { entryFail?.('找不到球場，請重新整理'); return; }
   window.__mrFriends = [];   // 結算不去讀好友名單

@@ -1,9 +1,15 @@
-// 12-24 訪客模式：大廳按「快速 2 對 2」後的等待畫面（倒數、跟電腦打、返回）。連線和規則在 js/guest-queue.js，樣式在 css/guest-lobby.css，這裡只管畫面和換頁。
+// 12-24 訪客模式：大廳按「快速 2 對 2」、結算按「再打一場」後的等待畫面（倒數、跟電腦打、返回）。連線和規則在 js/guest-queue.js，樣式在 css/guest-wait.css，這裡只管畫面和換頁。
 //   用法：import('./guest-wait.js').then((m) => m.guestQuick())。重複按沒關係，同時只會有一個。
 //   第一場（還沒打完體驗場）不配對，直接去體驗場，那場有教學。
 import { startGuestQueue, GUEST_WAIT } from './guest-queue.js';
 import { guestName, TRIAL_URL } from './guest.js';
 import { trialDone } from './guest-trial.js';
+
+// 樣式到了才讓人叫 guestQuick（不然會先閃一下沒排版的字）；一秒半還沒到就先開
+if (!document.getElementById('guest-wait-css')) {
+  const l = document.createElement('link'); l.id = 'guest-wait-css'; l.rel = 'stylesheet'; l.href = 'css/guest-wait.css?v=1224a';
+  const got = new Promise((r) => { l.onload = l.onerror = r; setTimeout(r, 1500); }); document.head.append(l); await got;
+}
 
 let dlg = null, q = null, leaving = false;
 const go = (url) => { leaving = true; location.href = url; };
