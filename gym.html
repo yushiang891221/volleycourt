@@ -9696,7 +9696,7 @@ function ballArrowStep() {
 // 12-24 第一人稱扣完球落地，畫面會瞬間往上彈：扣球在空中時鏡頭自動低最多 12 度（walk.air.camOff，打到球後一直留著），落地那一格整個拿掉
 //   → 瞄的方向（walk.pitch）照舊馬上回去、判定不變，只有畫面用 0.35 秒慢慢回來；空中揮空後突然換角度也一樣接順
 const LAND_EASE = 0.35;
-const LAND_EASE_ON = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 使用者還沒說可以上正式站，先只在測試站
+const LAND_EASE_ON = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 使用者還沒說可以上正式站，先只在測試站
 function walkLandEase(dt) {
   const co = (walk.air && walk.air.camOff) || 0, dc = co - (walk.leP || 0), L = walk.le || (walk.le = { a: 0, t: 1, v: 0 }); walk.leP = co;
   L.t = Math.min(1, L.t + dt / LAND_EASE); L.v = L.a * (1 - L.t * L.t * (3 - 2 * L.t));
@@ -16782,7 +16782,7 @@ function funClothTick() {
 // 只動畫面：每台自己照球和人的位置算，判定、移動速度、連線資料都不變，伺服器（台北）不用換。
 //   自己、隊友、對手、電腦、別的真人都走 avDrive（07-net.js），所以都會做；第一人稱看自己時不做（鏡頭會跟著晃）
 // 12-24 使用者看過測試站：防守墊步「我沒有看到有湊效欸」、攔網「手會一直抖」→ 改好給他看過之前，正式站先不開（LIFE_TEST）
-const LIFE_TEST = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const LIFE_TEST = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const LIFE = { on: LIFE_TEST && !/[?&]nolife\b/.test(location.search), turn: false, react: false,   // 一次上一種：先上防守墊步，轉身追球、得分反應給使用者看過再打開
   air: new Map(), last: [-1e9, -1e9], bt: 9, n: { split: 0, turn: 0, react: 0 } };   // nolife＝拍前後對照用
 const SPL = { wait: 0.12, dip: 0.1, hop: 0.17, h: 0.055, hold: 0.62 };   // 對方離地後幾秒開始蹲、蹲多久、離地多久、跳多高（公尺）、壓低站多久
@@ -23780,7 +23780,7 @@ const FP_NET_WIDE = 10; var FP_NW = { v: 0, t: 0 };   // var：02-render-setup.j
 //   → 攔網鏡頭往後退 FPB_BLK_BACK（不再加寬：試過加寬 6～10 度，畫面邊緣反而多看到肩膀、袖套裡面）；接球放寬 FP_RCV_WIDE 度、鏡頭高 FPB_RCV_UP；助跑起跳到扣完放寬 FP_ATK_WIDE 度（只畫面，判定、別人看到的都不變）
 // 12-24 使用者選「攔網時兩隻手要更清楚」：退 10 → 20 公分、手放在畫面上半 60% 以內（以前 80%，往前看只剩手指尖在上緣）。試過退 30 公分：會看到自己胸口
 //   12-24 使用者看過測試站「手會一直抖」：修好給他看過之前，正式站照舊（10 公分、80%）
-const FPB_BLK_NEW = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const FPB_BLK_NEW = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const FPB_BLK_BACK = FPB_BLK_NEW ? 0.2 : 0.1, FPB_BLK_TOP = FPB_BLK_NEW ? 0.6 : 0.8, FP_RCV_WIDE = 9, FP_ATK_WIDE = 8, FPB_RCV_UP = 0.12;
 function fpNetWide() {
   let want = 0;
