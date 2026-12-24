@@ -4,7 +4,9 @@
 //                        3. 得分、失分後人物自己有小反應
 // 只動畫面：每台自己照球和人的位置算，判定、移動速度、連線資料都不變，伺服器（台北）不用換。
 //   自己、隊友、對手、電腦、別的真人都走 avDrive（07-net.js），所以都會做；第一人稱看自己時不做（鏡頭會跟著晃）
-const LIFE = { on: !/[?&]nolife\b/.test(location.search), turn: false, react: false,   // 一次上一種：先上防守墊步，轉身追球、得分反應給使用者看過再打開
+// 12-24 使用者看過測試站：防守墊步「我沒有看到有湊效欸」、攔網「手會一直抖」→ 改好給他看過之前，正式站先不開（LIFE_TEST）
+const LIFE_TEST = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const LIFE = { on: LIFE_TEST && !/[?&]nolife\b/.test(location.search), turn: false, react: false,   // 一次上一種：先上防守墊步，轉身追球、得分反應給使用者看過再打開
   air: new Map(), last: [-1e9, -1e9], bt: 9, n: { split: 0, turn: 0, react: 0 } };   // nolife＝拍前後對照用
 const SPL = { wait: 0.12, dip: 0.1, hop: 0.17, h: 0.055, hold: 0.62 };   // 對方離地後幾秒開始蹲、蹲多久、離地多久、跳多高（公尺）、壓低站多久
 const lifeEase = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };

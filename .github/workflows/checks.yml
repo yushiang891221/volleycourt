@@ -5,7 +5,7 @@ name: 自動檢查
 
 on:
   push:
-    branches: [game-site, main]
+    branches: [game-site, main, 'release-*']   # release-*：只上使用者說可以的那幾件時用（12-24），6 台照跑
   pull_request:
     branches: [game-site, main]
   workflow_dispatch:   # 也可以在 GitHub 的 Actions 頁面手動按「Run workflow」
