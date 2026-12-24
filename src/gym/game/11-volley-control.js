@@ -1085,7 +1085,7 @@ function vbSpikeScore(b, H, C, chg, d) {
 // ---- 12-24 使用者「打球手感先改哪一個」選「扣球說太早太晚」：只多說原因，判定、時機、球速都不動
 //   打到了但時機沒抓好（上面第①項低於 min＝差 0.045 秒以上，球速最多剩八成）→ 跳字第二行的高度換成「揮太早／揮太晚」（紅字，跟舉球、接球沒打好同色）；時機好照舊寫高度
 //   揮空：球這一跳到過手邊才揮＝揮太晚；球還會掉到手邊＝揮太早；根本構不到就不說
-//   先放測試站比較：左邊「測試」裡的「扣球提示 新／舊」（存在這台裝置，網址 ?spt=0／1 也可以）；正式站先用舊的
+//   先放測試站比較：左邊「測試」裡的「扣球提示 新／舊」（存在這台裝置，網址 ?spt=0／1 也可以）；正式站用新的
 const SPKTIP = { on: false, min: 0.8 };
 (function spkTipInit() {
   let test = false, v = null;
@@ -1093,8 +1093,8 @@ const SPKTIP = { on: false, min: 0.8 };
     test = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     const u = new URLSearchParams(location.search).get('spt') ?? localStorage.getItem('vbSpkTip'); if (/^[01]$/.test(u || '')) v = +u;
   } catch (e) { /* 沒有 localStorage 就用預設 */ }
+  SPKTIP.on = test ? v !== 0 : true;   // 12-24 使用者看過測試站說可以：正式站一律用新的，沒有切換鈕
   if (!test) return;
-  SPKTIP.on = v !== 0;
   if (typeof document === 'undefined' || /[?&]lobby=1/.test(location.search)) return;
   const make = () => {
     const el = document.createElement('button'); el.type = 'button';

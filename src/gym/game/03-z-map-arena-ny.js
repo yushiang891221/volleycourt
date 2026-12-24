@@ -5,9 +5,10 @@
 const ARENA_NY_DAYS = [['2027-01-28', '2027-02-21']];   // 頭尾都算：初一 2/6 前九天～元宵 2/20 隔天
 const ARENA_NY_C = { red: '#B3161B', deep: '#7E0C12', gold: '#FFCB57', cream: '#FFF1CF' };
 function arenaNyDay(ms) { const d = new Date(ms + 8 * 3600e3).toISOString().slice(0, 10); return ARENA_NY_DAYS.some(([a, b]) => d >= a && d <= b); }
+const ARENA_NY_LIVE = false;   // 12-24 使用者看過測試站「這個先不能上正式 因為還沒過年」：1 月下旬問過他，他說可以才改成 true（那時照上面的日期自動換上、收掉）
 const ARENA_NY_ON = (() => {
   const pv = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$/.test(location.hostname), lo = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), q = pv || lo ? new URLSearchParams(location.search).get('ny') : null;
-  return q === '1' || (q !== '0' && (pv || arenaNyDay(Date.now())));
+  return q === '1' || (q !== '0' && (pv || (ARENA_NY_LIVE && arenaNyDay(Date.now()))));
 })();
 // 看板（big＝場邊擋板、不是 big＝二樓燈帶）：尺寸跟平常的一樣，直接換圖
 function arenaNyLed(h, big) {
