@@ -32,11 +32,11 @@ for (const [n, o] of [['本機', { host: 'localhost' }], ['別的網域', { host
 { const a = await open({}, { net: false }); assert.equal(a.go('open'), true); await new Promise((r) => setTimeout(r, 5)); }   // 斷線：沒有沒接住的錯誤（有的話 Node 會直接失敗）
 { // 12-24 開場 3 分鐘：教學那段程式真的跑一次，看每種走法送哪幾步
   const teach = read('src/gym/game/13-z-trial-teach.js').replace(/\r/g, ''), cut = (n) => { const i = teach.indexOf('function ' + n + '('), j = teach.indexOf('\n', i), one = teach.slice(i, j); return one.endsWith('}') ? one : teach.slice(i, teach.indexOf('\n}', i) + 2); };
-  const run = (play) => { const got = [], T = { on: true, done: {}, lv: [], clock: { go() {} } }, F = new Function('trialStep', 'TEACH', `const VM = {}, teachRing = () => {}, teachUi = () => {}, document = { documentElement: { classList: { remove() {} } } }, TEACH_HIT = ['recv', 'set', 'spike', 'block'];\n${['teachEnd', 'teachSkip', 'teachFree', 'teachOver', 'teachDone'].map(cut).join('\n')}\nreturn { teachEnd, teachSkip, teachFree, teachOver, teachDone };`)((s) => got.push(s), T); play(F, T); return got.join(); };
-  assert.equal(run((f) => { f.teachFree('bump'); for (const k of ['recv', 'set', 'spike', 'block']) f.teachDone(k); f.teachEnd(true); f.teachFree('serve'); f.teachFree('bump'); f.teachFree('set'); f.teachOver(); }), 'recv,set,spike,block,taught,free,doneT', '教完的人；教的時候碰球、發球都不算自己打');
-  assert.equal(run((f) => { f.teachDone('recv'); f.teachSkip(); f.teachSkip(); f.teachFree('spike'); f.teachOver(); }), 'recv,skip,free,doneS', '按跳過的人');
-  assert.equal(run((f) => { f.teachDone('recv'); f.teachEnd(false); f.teachFree('bump'); f.teachOver(); }), 'recv', '沒教完也沒按跳過就打完：不算哪一種');
-  const m2 = read('src/gym/game/12-match-2v2.js'); assert.match(m2, /if \(TRIAL && id === vmMe\(\)\) teachFree\(kind\);/); assert.match(m2, /markTrialDone\(\); teachOver\(\);/);
+  const run = (play) => { const got = [], T = { on: true, done: {}, lv: [], clock: { go() {} } }, F = new Function('trialStep', 'TEACH', `const VM = {}, vmMe = () => 'me', teachRing = () => {}, teachUi = () => {}, document = { documentElement: { classList: { remove() {} } } }, TEACH_HIT = ['recv', 'set', 'spike', 'block'];\n${['teachEnd', 'teachSkip', 'teachFree', 'teachOver', 'teachDone'].map(cut).join('\n')}\nreturn { teachEnd, teachSkip, hit: (id, k) => VM.freeHit?.(id, k), teachOver, teachDone };`)((s) => got.push(s), T); play(F, T); return got.join(); };
+  assert.equal(run((f) => { f.hit('me', 'bump'); for (const k of ['recv', 'set', 'spike', 'block']) f.teachDone(k); f.teachEnd(true); f.hit('me', 'serve'); f.hit('aiT', 'set'); f.hit('me', 'bump'); f.hit('me', 'set'); f.teachOver(); }), 'recv,set,spike,block,taught,free,doneT', '教完的人；教的時候碰球、發球都不算自己打');
+  assert.equal(run((f) => { f.teachDone('recv'); f.teachSkip(); f.teachSkip(); f.hit('me', 'spike'); f.teachOver(); }), 'recv,skip,free,doneS', '按跳過的人');
+  assert.equal(run((f) => { f.teachDone('recv'); f.teachEnd(false); f.hit('me', 'bump'); f.teachOver(); }), 'recv', '沒教完也沒按跳過就打完：不算哪一種');
+  const m2 = read('src/gym/game/12-match-2v2.js'); assert.match(m2, /VM\.freeHit\?\.\(id, kind\);/); assert.match(m2, /markTrialDone\(\); teachOver\(\);/);
 }
 console.log('PASS 網頁：每台每步一次、沒體驗過的登入不算、測試和爬蟲不送、壞掉不影響遊戲');
 
