@@ -11,7 +11,7 @@ export function authMode(url = SUPABASE_URL, key = SUPABASE_ANON_KEY) {
 
 // 表情符號：圖形符號（😱⭐⚽）、國旗、變體選擇字元、零寬連接字（拼成一個表情用的），跟 supabase/053 同一組範圍
 const EMOJI_NAME = /[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{E0000}-\u{E007F}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/u, EMOJI_MSG = '暱稱不能用表情符號';
-export function cleanNickname(value, max = 8) {   // 只有新取、改名才會走到這裡；帳號裡以前取的名字（9～12 字、有符號）不經過這裡、照用
+export function cleanNickname(value, max = 8) {   // 只有第一次取名才會走到這裡（12-24 使用者：取好就不准再改）；帳號裡以前取的名字（9～12 字、有符號）不經過這裡、照用
   if (typeof value !== 'string' || /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value)) {
     throw new Error('暱稱不能包含控制字元或換行。');
   }
@@ -44,6 +44,7 @@ export function migrationPatch(profile, local = {}) {
 function publicError(error) {
   if (error?.code === '23505') return new Error('這個暱稱已有人使用，請換一個。');
   if (/emoji nickname/.test(error?.message || '')) return new Error(EMOJI_MSG);   // supabase/053
+  if (/locked nickname/.test(error?.message || '')) return new Error('名字取好就不能改了');   // supabase/078
   if (/symbol nickname/.test(error?.message || '')) return new Error(NICK_MSG);   // supabase/078
   if (/long nickname/.test(error?.message || '')) return new Error('暱稱需要 2～8 字。');   // supabase/078
   if (/bad nickname/.test(error?.message || '')) return new Error(NAME_MSG);   // supabase/046 擋下的髒話暱稱

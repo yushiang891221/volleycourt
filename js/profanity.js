@@ -136,7 +136,7 @@ export const NAME_MSG = '這個名字不能用';
 
 // 暱稱能用的字（2026-12-24 使用者：「名字都要限制在8個字不能用符號不能髒話這樣」）：只列「可以用的文字和數字」，沒列到的
 //   （_ . ~ - *、【】「」、全形標點、箭頭、方塊、表情、看不見的空白字 U+3164…）一律擋；用列舉可以用的，才不會每次冒出新符號又要補。
-//   字中間可以有一個一般空格（英文名字）。資料庫 supabase/078 是同一份範圍，tests/verify-nickname-rule-db.cjs 會逐字比對。
+//   空格也不行（使用者 12-24「不行有空格」；前後的空格網頁會先去掉）。資料庫 supabase/078 是同一份範圍，tests/verify-nickname-rule-db.cjs 會逐字比對。
 export const NICK_CHARS = [
   [0x30, 0x39], [0x41, 0x5a], [0x61, 0x7a],   // 數字、英文
   [0xc0, 0xd6], [0xd8, 0xf6], [0xf8, 0x1bf], [0x1c4, 0x24f], [0x1e00, 0x1eff],   // 帶音標的拉丁字母（é、ñ、越南文）
@@ -148,7 +148,7 @@ export const NICK_CHARS = [
   [0xff10, 0xff19], [0xff21, 0xff3a], [0xff41, 0xff5a], [0xff66, 0xff9f]   // 全形英數、半形片假名
 ];
 const NICK_CLASS = '[' + NICK_CHARS.map(([a, b]) => `\\u{${a.toString(16)}}-\\u{${b.toString(16)}}`).join('') + ']+';
-const NICK_RE = new RegExp(`^${NICK_CLASS}(?: ${NICK_CLASS})*$`, 'u');
+const NICK_RE = new RegExp(`^${NICK_CLASS}$`, 'u');
 export const badNickChars = name => typeof name === 'string' && !NICK_RE.test(name);
 export const NICK_MSG = '暱稱只能用文字和數字';
 

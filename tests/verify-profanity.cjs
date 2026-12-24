@@ -90,8 +90,9 @@ async function serverCheck() {
     assert.equal(r, P.badName(n), `SQL 跟網頁對「${n}」的判斷不一樣（SQL ${r}）`);
   }
   const id = await db.player('乾淨名字');
-  await assert.rejects(db.as(id, `update public.profiles set nickname = '幹你娘' where id = '${id}'`), /bad nickname/, '改成髒話要被擋');
-  await db.as(id, `update public.profiles set nickname = '幹部小明' where id = '${id}'`);
+  const admin = (sql) => db.query(sql);   // 12-24 起玩家自己不能改名（supabase/078），這裡用管理員身分測髒話檢查
+  await assert.rejects(admin(`update public.profiles set nickname = '幹你娘' where id = '${id}'`), /bad nickname/, '改成髒話要被擋');
+  await admin(`update public.profiles set nickname = '幹部小明' where id = '${id}'`);
   await assert.rejects(db.query(`insert into auth.users(id) values (gen_random_uuid()) returning id`).then(r => db.query(`insert into public.profiles(id, nickname) values ($1, 'ｆｕｃｋ')`, [r.rows[0].id])), /bad nickname/, '新帳號取髒話要被擋');
   // 舊名字（觸發器之前就取的）照樣能改外觀
   await db.exec(`alter table public.profiles disable trigger vb_profiles_name_guard; update public.profiles set nickname = '白痴王' where id = '${id}'; alter table public.profiles enable trigger vb_profiles_name_guard;`);
