@@ -161,6 +161,32 @@ export function createAi(G) {
     for (const id of G.VM.team[a.team]) { const o = G.VM.ai.get(id); if (o && o !== a && String(id) < String(a.id) && !o.ext) off({ x: o.tx, z: o.tz }, 1.0); }   // 健檢第 5 項：兩個電腦要去的地方太近 → 其中一個讓開
     return x === nav.x && z === nav.z ? nav : { x, z };
   };
+  /* 12-24 使用者「先修隊友同時碰球」：沒輪到碰球的電腦跑位時，常常剛好經過或站在要碰球的隊友旁邊（球旁 0.75 m 內＝兩個人一起碰到，球會噴掉）
+     → 球快到了（1.2 秒內），離「隊友要碰球的那一點」留 1.25 m：要去的地方在裡面就改到外面、人已經在裡面就往外走、路會穿過去就從旁邊繞。
+     正要碰球、快攻、攔網、助跑、跳在空中的不受限；剛碰過球的人本來就不算一起碰 */
+  const vmHumUnder = function (a, p) {   // 真人隊友已經站在球下面（0.65 m 內，而且比電腦近）→ 他的位置
+    const d = Math.hypot(a.x - p.x, a.z - p.z);
+    for (const id of G.VM.team[a.team]) { if (G.VM.ai.has(id) || G.VM.touch.last === id) continue; const q = G.vmPos(id), e = q ? Math.hypot(q.x - p.x, q.z - p.z) : 99; if (e < 0.65 && e < d) return q; }
+    return null;
+  };
+  const CLEAR_R = 1.25;
+  const vmClearBall = function (a, nav) {
+    const V = G.VM, b = V.ball; if (V.phase !== 'rally' || !b || AI_BUSY.get(a) === V.t || a.run || a.y > 0.05 || a.ext || a.blk || V.team[a.team].length < 2) return nav;
+    const own = V.touch.team === a.team; if (own && (V.touch.last === a.id || V.touch.n >= 3)) return nav;
+    const P = V.poss[a.team], B = G.vmBallL(b); if (!P || (!own && Math.sign(B.x) !== G.vmSide(a.team))) return nav;   // 對面打過來的球：過網、分好工才讓
+    const duty = vmDuty(P) || (V.six && P.stage === 2 ? vm6Nearest(a.team, B) : null); if (!duty || duty === a.id) return nav;
+    const p = P.stage === 1 ? G.vmPredL(B, 2.2) || G.vmPredL(B, 1.0) : G.vmPredL(B, 1.0); if (!p || p.t > 1.2) return nav;
+    const R = CLEAR_R, hx = a.x - p.x, hz = a.z - p.z, h = Math.hypot(hx, hz);
+    if (h < R - 0.1) {   // 人在裡面：往外走；剛好在正中間就往碰球的人的反方向
+      let ux = hx / h, uz = hz / h; if (h < 0.25) { const q = G.vmPos(duty), e = q ? Math.hypot(p.x - q.x, p.z - q.z) : 0; if (e > 0.05) { ux = (p.x - q.x) / e; uz = (p.z - q.z) / e; } else { ux = G.vmSide(a.team); uz = 0; } }
+      return { x: p.x + ux * (R + 0.2), z: p.z + uz * (R + 0.2) };
+    }
+    let x = nav.x, z = nav.z; const g = Math.hypot(x - p.x, z - p.z);
+    if (g < R) { const ux = g > 0.25 ? (x - p.x) / g : hx / h, uz = g > 0.25 ? (z - p.z) / g : hz / h; x = p.x + ux * R; z = p.z + uz * R; }
+    const dx = x - a.x, dz = z - a.z, L = Math.hypot(dx, dz), k = L > 0.05 ? -(hx * dx + hz * dz) / (L * L) : 0;   // 路上離那一點最近的地方
+    if (k > 0 && k < 1) { const cx = a.x + dx * k - p.x, cz = a.z + dz * k - p.z, c = Math.hypot(cx, cz); if (c < R - 0.05) { const s = c > 0.05 ? 1 / c : 0, nx = s ? cx * s : -dz / L, nz = s ? cz * s : dx / L; x = p.x + nx * (R + 0.15); z = p.z + nz * (R + 0.15); } }
+    return x === nav.x && z === nav.z ? nav : { x, z };
+  };
   function vmPossession(team, B) {
     const P = vmPossession0(team, B), ids = G.VM.team[team], st = (id) => ids.find((i) => i !== id);
     return vmBackup(team, B, vmClaimFix(team, B, P, st), st);
@@ -235,7 +261,7 @@ export function createAi(G) {
     const dashK = a.dashT > G.VM.t ? 1.35 : 1;   // 道具模式衝刺鞋（a.dashT＝穿到什麼時候，07-z-fun-items2／server host.mjs 設）：跑快 35%、不耗體力
     const spMax = aiLv(a).speed * dashK * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1));   // 累了跑比較慢
     const hi = a.hi5To && !live && !downNow ? [a.tx, a.tz] : null; if (hi) { a.tx = a.hi5To.x; a.tz = a.hi5To.z; }   // 擊掌：跑到隊友旁邊（07-net.js emoAiTo）；原本要站的位置留著，擊完掌自己跑回去
-    const nav = vmAvoidBodies(a, vmExtNav(a, sd, vmGiveRoom(a, vmAiYieldRoute(a)))), x0 = a.x * sd;
+    const nav = vmAvoidBodies(a, vmExtNav(a, sd, vmClearBall(a, vmGiveRoom(a, vmAiYieldRoute(a))))), x0 = a.x * sd;
     if (hi) [a.tx, a.tz] = hi;
     const dx = nav.x - a.x, dz = nav.z - a.z, d = Math.hypot(dx, dz), sp = d > 0.05 ? (a.run ? Math.max(spMax, 4.8 * dashK * (0.85 + 0.15 * G.clamp((a.sta ?? 1) / 0.3, 0, 1))) : Math.min(spMax, d * 5)) : 0, kk = 1 - Math.exp(-dt * (a.run ? 12 : 9));   // 助跑：不減速一路衝到起跳點
     if (a.kt > 0) { a.kt -= dt; if (a.y <= 0) { const fr = Math.exp(-dt * 4); a.vx *= fr; a.vz *= fr; } }   // 被撞開：站不穩的這一下不能控制，慢慢停住
@@ -624,6 +650,7 @@ export function createAi(G) {
     } else if (P.setter === a.id && st <= 1) {      // 舉球：先到網前，球傳過來就跑到它下面
       if (st === 0) { a.tx = sd * (G.VM.six ? 1.1 : 1.4); a.tz = G.VM.six ? -sd * 1.0 : 0; return; }
       const pHi = G.vmPredL(B, 2.2), pLo = pHi ? null : G.vmPredL(B, 1.0), p = pHi || pLo; if (p) { a.tx = p.x + sd * 0.25; a.tz = p.z; }
+      { const h = p && vmHumUnder(a, p); if (h && !(B.y < 1.1 && B.vy < 0)) { let ex = a.x - p.x, ez = a.z - p.z, e = Math.hypot(ex, ez); if (e < 0.3) { ex = p.x - h.x || sd; ez = p.z - h.z; e = Math.hypot(ex, ez); } a.tx = p.x + ex / e * 1.2; a.tz = p.z + ez / e * 1.2; a.run = false; return; } }   // 12-24：真人已經站在球下面＝他要舉，電腦退到旁邊；球掉到 1.1 m 還沒人碰才去救（擠在一起伸手，球會噴掉）
       const dh = Math.hypot(B.x - a.x, B.z - a.z);
       if (!pHi && aiRescue(a, B, sd, P)) return;   // 12-12：球在身後、太遠太低 → 背舉／撲／往上撈
       if (!pHi && dh < 1.2 && B.y < 1.5 && B.y > 0.35 && B.vy < 0 && G.VM.six) {
