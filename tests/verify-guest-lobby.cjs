@@ -7,7 +7,7 @@ const open = keys('GUEST_OPEN'), locked = keys('GUEST_LOCKED'), known = new Set(
 
 const map = [...gl.slice(gl.indexOf('const MAP'), gl.indexOf('const ALL')).matchAll(/', '(\w+)'\]/g)].map((m) => m[1]);
 const used = [...nw.matchAll(/dataset\.g = '(\w+)'/g)].map((m) => m[1]);
-for (const re of [/\[\['rank', '(\w+)'\], \['room', '(\w+)'\], \['cup', '(\w+)'\]\]/, /'equip-open', -6, '(\w+)'\], \[openTeam, '球隊', 'team-open', 5, '(\w+)'\], \[openRank, '排行', '', 4, '(\w+)'\]/, /dataset\.g = \{ task: '(\w+)', mail: '(\w+)', fr: '(\w+)', news: '(\w+)', set: '(\w+)' \}/]) { const m = nw.match(re); assert(m, `新大廳的按鈕沒有寫功能代號：${re}`); used.push(...m.slice(1)); }
+for (const re of [/\[\['rank', '(\w+)'\], \['room', '(\w+)'\], \['cup', '(\w+)'\]\]/, /'equip-open', -6, '(\w+)'\], \[openTeam, '球隊', 'team-open', 5, '(\w+)'\], \[openRank, '排行', '', 4, '(\w+)'\]/, /dataset\.g = \{ task: '(\w+)', shop: '(\w+)', mail: '(\w+)', fr: '(\w+)', news: '(\w+)', set: '(\w+)' \}/]) { const m = nw.match(re); assert(m, `新大廳的按鈕沒有寫功能代號：${re}`); used.push(...m.slice(1)); }
 for (const k of [...map, ...used]) assert(known.has(k), `大廳用了沒登記的功能代號：${k}`);
 for (const k of ['ranked', 'room', 'cup', 'equip', 'team', 'board', 'missions', 'mail', 'friends', 'profile', 'feedback', 'chat', 'challenge']) assert(used.includes(k), `新大廳這個功能沒有標：${k}`);
 for (const k of ['ranked', 'room', 'cup', 'party', 'equip', 'team', 'board', 'missions', 'mail', 'friends', 'profile', 'feedback', 'chat']) assert(map.includes(k), `舊大廳這個功能沒有標：${k}`);
