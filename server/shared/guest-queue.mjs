@@ -28,8 +28,10 @@ export function createGuestQueue({ openRoom, locked = () => null, now = Date.now
   const queue = new Map();   // ws → { player, name, since }（照進來的順序）
   const send = (ws, obj) => { if (ws.readyState === 1) try { ws.send(JSON.stringify(obj)); } catch (_) { /* 斷了就算了 */ } };
   const bye = ws => later(() => { try { ws.close(1000, 'done'); } catch (_) { /* 已經關了 */ } }, BYE_MS);   // 網頁收到後會自己關；沒關的替他關，不佔訪客名額
-  function newName() {   // 名字由伺服器取，網頁不能自己帶；同時在排的人不重號
+  // 名字由伺服器組（「訪客」＋四位數），網頁只能帶它在大廳用的那個號碼（js/guest.js guestName），不是四位數就不理；同時在排的人不重號
+  function newName(no) {
     const used = new Set([...queue.values()].map(e => e.name));
+    if (typeof no === 'string' && /^[1-9]\d{3}$/.test(no) && !used.has('訪客' + no)) return '訪客' + no;
     for (;;) { const name = '訪客' + crypto.randomInt(1000, 10000); if (!used.has(name)) return name; }
   }
   const status = (ws, e) => send(ws, { k: 'gq', state: 'wait', name: e.name, left: Math.max(0, Math.ceil(GUEST_WAIT - (now() - e.since) / 1000)), n: queue.size });
@@ -45,6 +47,7 @@ export function createGuestQueue({ openRoom, locked = () => null, now = Date.now
       if (binary || raw.length > MAX_MSG) return;
       const s = raw.toString(); if (s === 'ping') { if (ws.readyState === 1) ws.send('pong'); return; }
       let m; try { m = JSON.parse(s); } catch (_) { return; }
+      if (m?.k === 'gq-no' && !e.named && queue.has(ws)) { e.named = true; e.name = ''; e.name = newName(m.no); return; }   // 只收一次
       if (m?.k === 'gq-cancel' && queue.delete(ws)) try { ws.close(1000, 'cancel'); } catch (_) { /* 已經關了 */ }
     });
     status(ws, e);
