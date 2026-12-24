@@ -17273,7 +17273,7 @@ const vcLocal = () => !!(NET.tx && !NET.tx.kind && new URLSearchParams(location.
 const vcLink = () => NET.on && !!NET.tx && (/^cf/.test(NET.tx.kind || '') || vcLocal());
 const vcTeams = () => (window.__gym && window.__vcTeams) || (VM.on ? VM.team : null);   // __vcTeams：除錯網址（&debug）測試用，兩個分頁不用真的開一場
 const vcMyTeam = () => { const T = vcTeams(); return !T ? -1 : T[0].includes(NET.me) ? 0 : T[1].includes(NET.me) ? 1 : -1; };
-function vcCan() { return !LOBBY_MODE && !CUP_WATCH && typeof RTCPeerConnection === 'function' && vcLink() && vcMyTeam() >= 0; }
+function vcCan() { return !GUEST_SEAT && !LOBBY_MODE && !CUP_WATCH && typeof RTCPeerConnection === 'function' && vcLink() && vcMyTeam() >= 0; }
 function vcMates() {
   const t = vcMyTeam(); if (t < 0 || !VC.info) return [];
   return vcTeams()[t].filter((id) => id !== NET.me && NET.peers.has(id) && (!VC.info.mates || VC.info.mates.has(id)));
