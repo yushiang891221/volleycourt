@@ -54,12 +54,12 @@ function run(d) {
     draw();
   }
   async function buy(it) {
-    busy = true; sure = false; say('購買中…'); draw();
+    if (busy) return; busy = true; sure = false; say('購買中…'); draw();
     try {
       if (TEST_SITE) { await buyTest(it.id, it.price); S.coins = testState().coins; }
       else { const r = await P.shopApi('buy', it.id, it.price); saveShopOwned(r.own); S.coins = r.coins; P.loadProgress({ force: true }).catch(() => {}); }   // 大廳的金幣跟著變
       say('買到了');
-    } catch (e) { say(e.message || '沒有買成，請再試一次', true); await load(); }   // 斷線時不知道有沒有買到：重讀一次，看到的一定是真的
+    } catch (e) { await load(); if (ownsShop(it.id)) say('買到了'); else say(e.message || '沒有買成，請再試一次', true); }   // 斷線時不知道有沒有買到：重讀一次，照真的寫
     busy = false; if (alive()) draw();
   }
   function wear(id, on) { const x = SHOP[id]; saveEquip(wearEquip(readEquip(), x.slot, on ? x.n : 0)); say(on ? '穿上了' : '脫下了'); if (on) tryOn(); else stage.wear(T.readDraft()); draw(); }   // 存進帳號由 js/account-flow.js 聽 vb-look-change
@@ -69,7 +69,7 @@ function run(d) {
     const shots = new Map();
     g.replaceChildren(...S.items.map((it) => {
       const x = SHOP[it.id], own = ownsShop(it.id), c = btn('sp-c' + (it.id === sel ? ' on' : ''), null, () => { if (busy || sel === it.id) return; sel = it.id; sure = false; say(''); tryOn(); draw(); }), im = mk('img');
-      const s = spec(VIEW[x.slot][1], L, x.slot === 'shoe' ? { sock: L.sock, sockColor: L.sockColor } : x.slot === 'band' ? { hair: L.hair, hairColor: L.hairColor } : {}, { [x.slot]: x.n }, 'orange', x.slot !== 'band'), u = shotUrl(s);
+      const s = spec(VIEW[x.slot][1], L, x.slot === 'shoe' ? { sock: L.sock, sockColor: L.sockColor } : { hair: L.hair, hairColor: L.hairColor }, { [x.slot]: x.n }), u = shotUrl(s);
       im.alt = ''; if (u) im.src = u; else { im.hidden = true; c.dataset.shot = it.id; shots.set(it.id, s); }
       c.dataset.id = it.id; c.setAttribute('aria-pressed', String(it.id === sel)); c.append(im, mk('b', '', x.name), own ? mk('em', '', worn(it.id) ? '穿著' : '有了') : coin(it.price, 'em', 'sp-coin')); return c;
     }));
