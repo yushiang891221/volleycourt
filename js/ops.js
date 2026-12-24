@@ -87,12 +87,18 @@
         ${(r.cohorts || []).map((c) => `<tr><td>${md(c.d)}</td><td>${num(c.n)}</td><td>${c.d === r.today ? '—' : cell(c.d1, c.n)}</td><td>${cell(c.back, c.n)}</td><td>${cell(c.now, c.n)}</td></tr>`).join('') || '<tr><td colspan="5" class="mute">沒有新玩家</td></tr>'}</table>
       <p class="mute">另外登入了但沒取名就離開：${num(r.unnamed)} 人。以前沒有每天的上線紀錄，「來過幾天」是用註冊日、有打比賽的日子和最後上線日估的（會偏少），之後每天都會記。</p>`);
   }
+  function drawDaily(r) {   // 12-24 每日任務
+    if (!r || r.error) return put('c-daily', `<p class="mute">${esc(r?.error || '—')}</p>`);
+    const list = (r.days || []).slice(-14).reverse();
+    put('c-daily', list.length ? `<table class="tbl"><tr><th>日期</th><th>有領的人</th><th>三個都領完</th><th>發出金幣</th></tr>
+      ${list.map((x) => `<tr><td>${md(x.d)}</td><td>${num(x.any)}</td><td>${cell(x.all, x.any)}</td><td>${num(x.coins)}</td></tr>`).join('')}</table>` : '<p class="mute">還沒有人領過</p>');
+  }
   let statsAt = 0;
   async function loadStats() {
     statsAt = Date.now();
     try {
       const r = await fetch('/api/ops?stats=1', { cache: 'no-store', credentials: 'same-origin' });
-      if (r.ok) drawStats((await r.json()).retention);
+      if (r.ok) { const d = await r.json(); drawStats(d.retention); drawDaily(d.daily); }
     } catch { statsAt = 0; }
   }
 

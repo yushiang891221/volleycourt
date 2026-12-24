@@ -139,6 +139,14 @@ async function retention(env) {
   return r.json();
 }
 
+// 12-24 每日任務（supabase/084 ops_daily_stats）：每天幾人領了、幾人三個都領完、發出多少金幣，只有合計
+async function dailyStats(env) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ops_daily_stats`, { method: 'POST', headers: { ...sb(env), 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(10000) });
+  if (r.status === 404) return { error: '還沒執行 084 SQL' };
+  if (!r.ok) throw new Error(`每日任務統計 ${r.status}`);
+  return { days: await r.json() };
+}
+
 async function deploys(env) {
   if (!env.CF_API_TOKEN || !env.CF_ACCOUNT_ID) return { off: true };
   const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/pages/projects/volleycourt-static/deployments?per_page=12`, {
@@ -165,7 +173,10 @@ export async function onRequestGet({ request, env }) {
   const hasKey = !!env.SUPABASE_SERVICE_ROLE_KEY;
   const noKey = { error: '沒有 Supabase 金鑰' };
   if (url.searchParams.get('cups') === '1') return json({ cups: hasKey ? await safe(cupRpc(env, 'cup_admin_list', {})) : noKey });
-  if (url.searchParams.get('stats') === '1') return json({ at: new Date().toISOString(), retention: hasKey ? await safe(retention(env)) : noKey });
+  if (url.searchParams.get('stats') === '1') {
+    const [keep, daily] = hasKey ? await Promise.all([safe(retention(env)), safe(dailyStats(env))]) : [noKey, noKey];
+    return json({ at: new Date().toISOString(), retention: keep, daily });
+  }
   const lobbyP = hasKey ? safe(taipeiOps(env, tokenOf(request))) : Promise.resolve(noKey);
   const [tp, prod, day, err, dep, on, lobby] = await Promise.all([
     safe(taipei()), safe(prodVer(origin)),
