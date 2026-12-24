@@ -46,7 +46,7 @@ html #system-mail .sm-detail h3 { margin: 5px 0 12px; color: var(--po-cream); fo
 html #system-mail .sm-detail > p:not(.sm-kicker):not(.sm-status) { color: var(--pl-mute); line-height: 1.7; }
 html #system-mail .sm-rewards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; list-style: none; }
 html #system-mail .sm-rewards li { display: flex; align-items: center; gap: 9px; padding: 9px 10px; color: var(--pl-text); background: var(--pl-row); border: 1.5px solid var(--pl-line-2); border-radius: 5px; }
-html #system-mail .sm-rewards li span { font-size: 22px; }
+html #system-mail .sm-rewards li span { font-size: 34px; line-height: 1; }
 html #system-mail .sm-status { min-height: 24px; color: var(--pl-green); }
 html #system-mail .sm-actions { display: flex; justify-content: flex-end; border: 0; padding: 4px 0 0; }
 html #system-mail .sm-claim { padding: 9px 18px; color: var(--po-ink); background: var(--po-sun); border: 1.5px solid var(--po-ink); border-radius: 4px; font: inherit; font-weight: 900; cursor: pointer; }
@@ -150,7 +150,7 @@ html #ach-panel .ach-t p, html #ach-panel .ach-t-pr, html #ach-panel .ach-t-one,
 html #ach-panel .ach-t-done { background: var(--po-teal); color: var(--po-cream); border: 1.5px solid var(--po-ink); border-radius: 3px; font-weight: 900; }
 html #ach-panel .ach-badge { background: var(--po-sun); color: var(--po-ink); border: 1.5px solid var(--po-ink); border-radius: 3px; font-weight: 900; }
 html #ach-panel .ach-badge.off { background: transparent; color: var(--pl-dim); border-color: var(--pl-line-2); }
-html #ach-panel .ach-me-ic, html #ach-panel .ach-s-ic { border: 2px solid var(--po-ink); border-radius: 5px; background: var(--po-cream); }
+html #ach-panel .ach-me-ic { border: 2px solid var(--po-ink); border-radius: 5px; background: var(--po-cream); color: var(--po-ink); }
 html #ach-panel .ach-cats button { background: var(--pl-well); color: var(--pl-text-2); border: 1.5px solid var(--pl-line); border-radius: 3px; }
 html #ach-panel .ach-s:hover { border-color: var(--po-sun); }
 html #ach-panel .ach-s.on { background: linear-gradient(100deg, var(--po-clay) 0 6px, rgba(216,88,58,.32) 6px, rgba(216,88,58,.08)); border-color: var(--po-clay); box-shadow: none; }
@@ -280,10 +280,10 @@ html #equip-panel button.eqx-slot.pick { border-color: var(--po-sun); background
 /* 12-16 裝備分頁：照部位分 6 類＋線條圖示（不再 15 個擠成一團） */
 html #equip-panel .eqx-tabs svg { flex: none; }
 /* 12-22 裝備面板不再用 emoji：格子、目前穿戴、輪盤、金幣列都是線條圖示；目前穿戴有縮圖就放縮圖 */
-html #equip-panel .eqx-ii { color: var(--po-cream); } html #equip-panel .eqx-ii svg { width: 34px; height: 34px; stroke-width: 1.7; }
+html #equip-panel .eqx-ii { color: var(--po-cream); } html #equip-panel .eqx-ii svg { width: 34px; height: 34px; stroke-width: 1.7; } html #equip-panel .eqx-ii svg.art-ic { width: 92%; height: 92%; stroke-width: 2.6; }
 html #equip-panel .eqx-item.lock .eqx-ii svg { opacity: .55; }
 html #equip-panel .eqx-wi { width: 36px; height: 36px; overflow: hidden; color: var(--po-cream); } html #equip-panel .eqx-wi svg { width: 18px; height: 18px; }
 html #equip-panel .eqx-wi.has-img { background: var(--po-cream); } html #equip-panel .eqx-wi img { width: 100%; height: 100%; object-fit: cover; display: block; }
 html #equip-panel .eqx-slot b svg { width: 24px; height: 24px; }
 html #equip-panel .eqx-money span { display: inline-flex; align-items: center; gap: 6px; } html #equip-panel .eqx-money svg { width: 16px; height: 16px; }
-.me-stage .me-eq i svg, .me-stage .me-r i svg { width: 14px; height: 14px; display: block; }
+.me-stage .me-eq i svg, .me-stage .me-r i svg { width: 14px; height: 14px; display: block; } .me-stage .me-r i svg.art-ic { width: 24px; height: 24px; }

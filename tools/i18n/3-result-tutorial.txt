@@ -84,7 +84,7 @@ km/h 最快扣球 | km/h top spike | km/h 最速スパイク
 最終比分 | Final score | 最終スコア
 最終比分（伺服器裁判） | Final score | 最終スコア
 贏了 | Victory | 勝利
-🏆 贏了！ | Victory! | 勝利！
+贏了！ | Victory! | 勝利！
 敗方最佳 | Best in defeat | 敗れてもMVP
 看我的 | Me | 自分
 ・這場主要負責：{} |  · Main role: {0*} | ・主な役割：{0*}
@@ -140,7 +140,7 @@ km/h 最快扣球 | km/h top spike | km/h 最速スパイク
 戰績記錄失敗（伺服器） | Could not save the result (server) | 結果を記録できませんでした（サーバー）
 戰績記錄失敗 | Could not save the result | 結果を記録できませんでした
 這場已經記過了 | This match is already saved | この試合は記録済みです
-⬆ 升到 Lv{n}！ | Level {0}! | Lv{0}になった！
+升到 Lv{n}！ | Level {0}! | Lv{0}になった！
 {}離開比賽（棄權）・比分 {} | {0*} left (forfeit) · {1} | {0*}が退出（棄権）・{1}
 {}離開比賽（棄權） | {0*} left (forfeit) | {0*}が退出（棄権）
 這場沒有可以分享的畫面 | Nothing to share from this match | この試合にシェアできる画像はありません
@@ -170,10 +170,10 @@ km/h 最快扣球 | km/h top spike | km/h 最速スパイク
 撲救救起來 | Diving save | フライングで救球
 攔到 {n} km/h 重扣 | Touched a {0} km/h spike at the net | {0} km/hの強打をワンタッチ
 扣球 {n} km/h | {0} km/h spike | {0} km/hのスパイク
-🎬 第 {}／{} 球 | Rally {0}/{1} | {0}／{1}本目
+第 {}／{} 球 | Rally {0}/{1} | {0}／{1}本目
 Esc 取消 | Esc to cancel | Escで中止
 點一下跳過 | Tap to skip | タップでスキップ
-🎬 下載我的得分精華（{} 球） | Download my highlights ({0}) | 自分の得点ハイライトを保存（{0}本）
+下載我的得分精華（{} 球） | Download my highlights ({0}) | 自分の得点ハイライトを保存（{0}本）
 已取消，精華還在，可以再按一次下載 | Cancelled. You can download it again any time | 中止しました。もう一度保存できます
 得分精華存好了（WebM，可以用瀏覽器或 VLC 播） | Highlights saved (WebM; plays in a browser or VLC) | ハイライトを保存しました（WebM：ブラウザやVLCで再生）
 影片存好了（WebM，可以用瀏覽器或 VLC 播） | Video saved (WebM; plays in a browser or VLC) | 動画を保存しました（WebM：ブラウザやVLCで再生）
@@ -295,7 +295,7 @@ Esc 取消 | Esc to cancel | Escで中止
 新手教學 第 {n}／{n} 段 | Tutorial {0}/{1} | チュートリアル {0}／{1}
 做到了！ | Nice! | できた！
 已略過這步 | Skipped | スキップしました
-💡 提示 | Hint | ヒント
+提示 | Hint | ヒント
 略過這步 | Skip step | スキップ
 離開教學 | Leave | 終了
 回選單 | Menu | メニュー

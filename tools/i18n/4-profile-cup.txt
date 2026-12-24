@@ -261,7 +261,7 @@
 開房比賽連續贏 5 場 | Win 5 room matches in a row | ルームの試合で5連勝
 絕處逢生（逆轉勝） | Comeback (from behind) | 起死回生（逆転）
 對方到局末點、我方落後 5 分以上，最後逆轉拿下這局 | Win a set after trailing by 5+ at set point | 相手のセットポイントで5点以上の差から逆転
-🎖 解鎖成就「{}」・可以套用稱號「{}」 | Achievement unlocked: "{0*}" · New title: "{1*}" | 実績「{0*}」を解除・称号「{1*}」が使えます
+解鎖成就「{}」・可以套用稱號「{}」 | Achievement unlocked: "{0*}" · New title: "{1*}" | 実績「{0*}」を解除・称号「{1*}」が使えます
 已解鎖 | Unlocked | 解除済み
 未解鎖 | Locked | 未解除
 ## 炫技、噴漆的名字

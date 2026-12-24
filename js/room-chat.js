@@ -38,7 +38,7 @@
     });
     panel.append(tabsEl, log, form);
     fab = document.createElement('button'); fab.type = 'button'; fab.className = 'rc-fab'; fab.hidden = true;
-    fab.setAttribute('aria-label', '聊天'); fab.textContent = '💬';
+    fab.setAttribute('aria-label', '聊天');   // 圖示在 css/room-chat.css（.rc-fab::before）
     const dot = document.createElement('i'); dot.hidden = true; fab.append(dot);
     fab.addEventListener('click', () => open());
     peek = document.createElement('div'); peek.className = 'rc-peek'; peek.hidden = true; peek.setAttribute('aria-hidden', 'true');
@@ -66,7 +66,7 @@
     log.replaceChildren();
     for (const m of box[ch]) {
       const row = document.createElement('p'); row.className = 'room-chat-line' + (m.mine ? ' self' : '') + (m.gm ? ' gm' : '');
-      const b = document.createElement('b'); b.textContent = m.gm ? '📢 公告' : m.mine ? '你' : m.name;
+      const b = document.createElement('b'); b.textContent = m.gm ? '公告' : m.mine ? '你' : m.name;
       row.append(b, document.createTextNode(m.gm ? m.text.slice(4) : m.text)); log.append(row);
     }
     if (!box[ch].length) { const p = document.createElement('p'); p.className = 'rc-empty'; p.textContent = '還沒有人說話'; log.append(p); }

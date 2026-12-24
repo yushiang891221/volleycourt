@@ -74,9 +74,9 @@
   }
   api.t = tr; api.miss = new Set();   // miss＝沒翻到的（檢查用）
   // 玩家打的字：只換固定的頭尾
-  const RAWOK = /^(球友|玩家|你|隊友|球員|電腦球員|敗方最佳|📢 公告|還沒有人說話|盃賽|未加入|替補|電腦代打|隊長|副隊長)$/;
-  const raw = s => exact.has(norm(s)) && RAWOK.test(norm(s)) ? exact.get(norm(s)) : s.replace(/^電腦(?= · )/, () => exact.get('電腦')).replace(/^((?:🤖 )?AI・)(.+)$/, (m, a, b) => a + (exact.get(b === '舉球' ? '舉球員' : b) || b)).replace(/（電腦）$/, () => (exact.get('（電腦）') || '（電腦）')).replace(/（你）$/, () => (lang === 'en' ? ' ' : '') + (exact.get('（你）') || '（你）'));
-  const chat = s => s.replace(/^(📢 公告：|\[大廳\]|\[隊伍\])/, m => exact.get(m) || m);
+  const RAWOK = /^(球友|玩家|你|隊友|球員|電腦球員|敗方最佳|公告|還沒有人說話|盃賽|未加入|替補|電腦代打|隊長|副隊長)$/;
+  const raw = s => exact.has(norm(s)) && RAWOK.test(norm(s)) ? exact.get(norm(s)) : s.replace(/^電腦(?= · )/, () => exact.get('電腦')).replace(/^(AI・)(.+)$/, (m, a, b) => a + (exact.get(b === '舉球' ? '舉球員' : b) || b)).replace(/（電腦）$/, () => (exact.get('（電腦）') || '（電腦）')).replace(/（你）$/, () => (lang === 'en' ? ' ' : '') + (exact.get('（你）') || '（你）'));
+  const chat = s => s.replace(/^(公告：|\[大廳\]|\[隊伍\])/, m => exact.get(m) || m);
   function text(n) {
     let s = n.data; const d = done.get(n); if (d && d[1] === s) return;
     if (d && document.readyState === 'loading' && s.startsWith(d[1])) s = d[0] + s.slice(d[1].length);   // 網頁分段讀進來：上次只拿到半句，接回原文重翻

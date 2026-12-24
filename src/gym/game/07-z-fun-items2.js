@@ -582,7 +582,7 @@ function itRollTick(now) {
   const r = IT2.roll, q = !r && IT2.q && !IT.have.length;
   if (r) {
     const H = s.clientHeight || 48;
-    if (s.dataset.r !== String(r.t0)) { s.dataset.r = String(r.t0); s.classList.remove('q', 'empty'); s.classList.add('roll'); s.innerHTML = '<div class="fi-reel">' + r.reel.map((k) => `<i style="height:${H}px">${IT_ICON[k] || '❔'}</i>`).join('') + '</div>'; }
+    if (s.dataset.r !== String(r.t0)) { s.dataset.r = String(r.t0); s.classList.remove('q', 'empty'); s.classList.add('roll'); s.innerHTML = '<div class="fi-reel">' + r.reel.map((k) => `<i style="height:${H}px">${IT_ICON[k] || '?'}</i>`).join('') + '</div>'; }
     const rl = s.firstElementChild; if (rl) rl.style.transform = `translateY(${(-r.pos * H).toFixed(1)}px)`;
   } else if (s.classList.contains('roll')) { s.classList.remove('roll'); delete s.dataset.r; IT.sig = ''; }
   else if (q) { if (!s.classList.contains('q')) { s.classList.add('q'); s.classList.remove('empty'); s.textContent = '?'; } }

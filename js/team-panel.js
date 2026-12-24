@@ -14,14 +14,16 @@ export const TEAM_LEVELS = [   // 跟 019 SQL 的 team_level／team_cap 一樣
   { lv: 5, exp: 25000, cap: 30, jerseys: 5, open: '球隊徽章外框' },
 ];
 export const ROLE_NAME = { owner: '隊長', vice: '副隊長', member: '隊員' };
-const BADGES = ['🏐', '🔥', '⚡', '🦅', '🐯', '🌊', '⭐', '👑'];   // 跟 022 SQL 的 team_badge_ok 一樣
+import { BADGES, badgeIcon } from './emoji-compat.js';   // 徽章：資料庫存的是舊字，顯示時換成彩色隊徽
+import { artIcon } from './art-icons.js';
+import { uiIcon } from './ui-icons.js';
 const TABS = [['home', '主頁'], ['members', '成員'], ['jersey', '球衣'], ['shop', '商店'], ['chat', '聊天'], ['war', '球隊戰'], ['teams', '所有隊伍']];
 // 動態的說法
 export function logText(l) {
   const a = esc(l.actor || '有人'), t = esc(l.target || '某人');
   return { create: `${a} 建立了球隊`, join: `${a} 加入了球隊`, leave: `${a} 離開了球隊`, kick: `${a} 把 ${t} 移出球隊`, vice: `${a} 把 ${t} 升為副隊長`,
     warmatch: `球隊戰配到對手「${esc(l.data?.vs)}」`, warwin: `球隊戰贏了「${esc(l.data?.vs)}」（+25 積分、+500 經驗）`, warloss: `球隊戰輸給「${esc(l.data?.vs)}」（+100 經驗）`,
-    member: `${a} 把 ${t} 改為隊員`, jersey: `${a} 更新了球隊球衣`, buy: `${a} 用 ${Number(l.data?.price || 0).toLocaleString()} 球隊資金買了${{ jersey_slot: '額外球衣格', cap5: '擴充人數', gold: '金色隊名', badge: '徽章 ' + esc(l.data?.arg || '') }[l.data?.item] || '東西'}`, owner: `${t} 成為新的隊長`, rename: `${a} 把隊名改成「${esc(l.data?.name)}」`, levelup: `球隊升到 Lv${l.data?.level}！`,
+    member: `${a} 把 ${t} 改為隊員`, jersey: `${a} 更新了球隊球衣`, buy: `${a} 用 ${Number(l.data?.price || 0).toLocaleString()} 球隊資金買了${{ jersey_slot: '額外球衣格', cap5: '擴充人數', gold: '金色隊名', badge: '徽章 ' + artIcon('team', badgeIcon(l.data?.arg)) }[l.data?.item] || '東西'}`, owner: `${t} 成為新的隊長`, rename: `${a} 把隊名改成「${esc(l.data?.name)}」`, levelup: `球隊升到 Lv${l.data?.level}！`,
     donate: `${a} 捐了 ${Number(l.data?.amount || 0).toLocaleString()} 金幣` }[l.kind] || esc(l.kind);
 }
 const when = (t) => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
@@ -72,7 +74,7 @@ const CSS = `
 .th-msg.mine{align-self:flex-end;background:#3a2a17;border:1px solid #f07c2466}
 .th-gold{color:#f7c948!important;text-shadow:0 0 10px #f7c94866}
 .th-shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.th-item{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 10px;border-radius:12px;background:#1b2b40;border:1px solid #26384c;text-align:center}
-.th-item.on{border-color:#f2b705}.th-item-ic{font-size:34px;line-height:1.2}.th-item small{color:#8fa6ba;min-height:32px}.th-price{color:#f2b705;font-weight:700}
+.th-item.on{border-color:#f2b705}.th-item-ic{font-size:34px;line-height:1.2}.th-item-ic .art-ic{width:62px;height:62px}.th-item small{color:#8fa6ba;min-height:32px}.th-price{color:#f2b705;font-weight:700}
 .th-war{padding:10px 0}.th-vs{display:flex;align-items:center;justify-content:center;gap:22px;font-size:22px;margin:6px 0 12px}.th-vs span{color:#f07c24;font-weight:900}
 #team-hub button.th-btn.th-big{font-size:18px;padding:12px 28px}
 .th-search{display:flex;gap:8px;max-width:460px;margin:0 0 14px}.th-search input{flex:1;min-width:0}.th-search button{flex:none}
@@ -82,6 +84,7 @@ const CSS = `
 .th-tc-main{flex:1;min-width:0}.th-tc-name{display:flex;align-items:center;gap:8px}.th-tc-name b{min-width:0;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.th-tc-name .th-badge{flex:none}
 .th-tc small{display:block;margin-top:4px;color:var(--pl-mute,#8fa6ba);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .th-crest{flex:none;display:grid;place-items:center;width:52px;height:58px;font-size:28px;line-height:1;background:var(--po-teal-d,#14736b);clip-path:polygon(0 0,100% 0,100% 68%,50% 100%,0 68%);padding-bottom:8px}
+.th-crest.th-crest-art{background:none;clip-path:none;padding-bottom:0}.th-crest-art .art-ic{width:150%;height:150%;margin:-25%}
 .th-crest-txt{background:var(--po-clay,#d8583a);color:var(--po-cream,#fff4df);font-size:26px;font-weight:900}
 .th-create{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(380px,100%);margin:0 auto;padding:18px 0}
 .th-create .th-crest{width:92px;height:104px;font-size:48px;padding-bottom:14px}
@@ -211,7 +214,7 @@ export async function openTeamHub({ api, progress } = {}) {
         <div class="th-row"><input type="number" id="th-amount" min="1" max="100000" step="1" placeholder="金額" aria-label="捐款金額"><button type="button" class="th-btn orange" data-op="donate">捐款</button></div></div>`;
   };
   // ---------- 沒有球隊：分頁 搜尋（有哪些隊伍）／創立 ----------
-  const crest = (badge, name) => `<span class="th-crest${badge ? '' : ' th-crest-txt'}" aria-hidden="true">${esc(badge || [...(name || '')][0] || '?')}</span>`;   // 有徽章用徽章，沒有就用隊名第一個字
+  const crest = (badge, name) => `<span class="th-crest${badgeIcon(badge) ? ' th-crest-art' : ' th-crest-txt'}" aria-hidden="true">${artIcon('team', badgeIcon(badge)) || esc([...(name || '')][0] || '?')}</span>`;   // 有徽章用徽章，沒有就用隊名第一個字
   const teamCard = (t, lv) => {
     const why = lv < TEAM_LEVEL_REQ ? `Lv${TEAM_LEVEL_REQ} 才能申請` : !t.open ? '不開放' : t.members >= t.cap ? '已滿' : '';
     const mine = team && t.id === team.id;
@@ -277,8 +280,8 @@ export async function openTeamHub({ api, progress } = {}) {
         </div></div>
         <div class="th-box"><h3>球隊徽章</h3><p class="th-note">每個 1,000。</p>
         <div class="th-shop">${BADGES.map((b) => owned.includes(b)
-          ? `<div class="th-item${team.badge === b ? ' on' : ''}"><span class="th-item-ic">${b}</span><b>${team.badge === b ? '使用中' : '已擁有'}</b>${isMgr() ? `<button type="button" class="th-btn" data-op="badge" data-arg="${team.badge === b ? '' : b}">${team.badge === b ? '不顯示' : '換成這個'}</button>` : ''}</div>`
-          : item('badge', b, b, '徽章', '顯示在隊名旁邊', 1000, 0, 1)).join('')}</div></div>`;
+          ? `<div class="th-item${team.badge === b ? ' on' : ''}"><span class="th-item-ic">${artIcon('team', badgeIcon(b))}</span><b>${team.badge === b ? '使用中' : '已擁有'}</b>${isMgr() ? `<button type="button" class="th-btn" data-op="badge" data-arg="${team.badge === b ? '' : b}">${team.badge === b ? '不顯示' : '換成這個'}</button>` : ''}</div>`
+          : item('badge', b, artIcon('team', badgeIcon(b)), '徽章', '顯示在隊名旁邊', 1000, 0, 1)).join('')}</div></div>`;
     },
     chat: () => `<div class="th-box th-chatbox"><h3>球隊聊天室</h3><div class="th-chat" aria-live="polite"></div>
       <div class="th-row"><input type="text" id="th-say" maxlength="200" placeholder="說點什麼（Enter 送出，最多 200 字）"><button type="button" class="th-btn orange" data-op="say">送出</button></div>

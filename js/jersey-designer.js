@@ -6,7 +6,7 @@ import { makePlayer, syncReal, realReadyOf, realFontsOf, preloadReal } from './a
 import { myLookCode } from './appearance.js';
 import { PALETTE, STYLES, PRESETS, CUTS, NECKS, LAYOUTS, FONTS, TEXT_MAX, DEFAULT_DESIGN, applyPreset, normalizeJersey, encodeJersey, decodeJersey, drawJerseyTorso, jerseyColors, ensureJerseyFonts, jerseyProblem } from './jersey.js';
 
-const TABS = [['cut', '👕 款式'], ['style', '🎨 花紋'], ['color', '🖌️ 配色'], ['design', '🔤 字與號碼']];
+const TABS = [['cut', '款式'], ['style', '花紋'], ['color', '配色'], ['design', '字與號碼']];
 const COLOR_PARTS = [['body', '主色'], ['accent', '花紋色'], ['trim', '領口／袖口邊'], ['ink', '字與號碼'], ['shorts', '球褲']];
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

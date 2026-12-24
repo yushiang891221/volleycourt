@@ -84,7 +84,7 @@ function coRender() {
   const el = $('co-badge'); if (!el) return;
   const names = [...CO.peers.values()].map((p2) => p2.n);
   el.hidden = !CO.on || !names.length;
-  el.innerHTML = `<b>👥 ${names.length + 1} 人一起編輯</b>：你、${names.map(esc).join('、')}`;
+  el.innerHTML = `<b>${names.length + 1} 人一起編輯</b>：你、${names.map(esc).join('、')}`;
 }
 async function coStart() {
   if (GAME_ONLY) return;
