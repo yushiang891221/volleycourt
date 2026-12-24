@@ -1245,6 +1245,7 @@ export function createGameCore(S = {}) {
     if (!(server === vmMe() ? walk.serve || walk.jserve : vmTossOut(server) != null)) return false;   // 自己發球：開始拋的動作就算（手要拿來拋球）
     EMO.tossLock = { server, seq: VM.srvSeq }; return true;
   }
+  function emoActing() { return !!(walk.air || walk.dive || walk.down > 0 || walk.recv || walk.swing || walk.setQ || walk.setAim || walk.ohQ || walk.jumpPrep || walk.spike || walk.charge || walk.serve || walk.jserve || walk.hold); }
   function emoMineOn() {
     const me = vmMe(), e = walk.emote; if (e && (e.keyframes || performance.now() < e.until)) return true;
     if (BONK.on.has(me)) return true;
@@ -1341,8 +1342,8 @@ export function createGameCore(S = {}) {
   function emoAiDrop(a) { if (VM.host && (a.pose === 14 || a.pose === 15 || a.pose === 17)) { a.pose = 0; a.swingT = 0; } }
   function emoStopAll(now) {
     for (const H of EMO.hi5.values()) if (H.stage !== 'off') { emoBusyMark(H.members, now); emoHi5Off(H, now); for (const id of H.members) { const a = VM.ai.get(id); if (a) emoAiDrop(a); } }
-    for (const [by, K] of [...BONK.on]) { if (now - K.t0 < K.at + BONK.TAIL) emoBusyMark([by], now); bonkEnd(by); }
-    if (walk.emote && emoTeam(vmMe()) !== -1) walk.emote = null;
+    for (const [by, K] of [...BONK.on]) { if (K.live) continue; if (now - K.t0 < K.at + BONK.TAIL) emoBusyMark([by], now); bonkEnd(by); }
+    if (walk.emote && !walk.emote.live && emoTeam(vmMe()) !== -1) walk.emote = null;
   }
   function emoBusyMark(ids, now = performance.now()) { const M = EMO.busyT || (EMO.busyT = new Map()); for (const id of ids) M.set(id, now); }
   function emoBusy(id) {
@@ -1358,6 +1359,7 @@ export function createGameCore(S = {}) {
     const now = performance.now(), tossed = emoTossed();
     if (VM.on && VM.phase === 'serve' && !tossed) { const srv = emoServer(); for (const H of EMO.hi5.values()) emoHi5Leave(H, srv); if (srv !== vmMe()) bonkEnd(srv); }
     if (tossed) emoStopAll(now);
+    if (walk.emote?.live && emoActing()) walk.emote = null;   // 回合中：一打球就把手放下來
     if (EMO.later && (!VM.on || VM.phase === 'rally' || VM.phase === 'over' || now - EMO.later.t > 12000)) EMO.later = null;   // 加入的人「去站位」可能比「換發球」早到一點，所以不看是不是發球階段
     if (EMO.later && !emoMineOn()) { const L = EMO.later; EMO.later = null; L.go(); }
     for (const [sid, H] of EMO.hi5) {
@@ -1902,7 +1904,7 @@ export function createGameCore(S = {}) {
   }
   function vmAwayLeft(...a) { return S.vmAwayLeft ? S.vmAwayLeft(...a) : undefined; }
   function vmAwayNote(...a) { return S.vmAwayNote ? S.vmAwayNote(...a) : undefined; }
-  const BONK = { on: new Map(), R: 2.5, UP: 210, UP2: 370, DN: 100, STOP: 45, TAIL: 520, OUCH: 480, GAP: 0.7 };
+  const BONK = { on: new Map(), R: 2.5, UP: 210, UP2: 370, DN: 100, STOP: 45, TAIL: 520, OUCH: 480, GAP: 0.7, RL: 1.2, CD: 3000 };
   function bonkEnd(by) {
     const K = BONK.on.get(by); if (!K) return; BONK.on.delete(by);
     const a = emoAvOf(by), v = emoAvOf(K.t), ai = VM.ai.get(K.t); if (a) a._bonk = null; if (ai && K.hold) ai.hi5To = null; if (v && ![...BONK.on.values()].some((q) => q.t === K.t)) v._bonkd = null;

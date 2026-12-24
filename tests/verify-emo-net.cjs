@@ -1,7 +1,7 @@
 // 12-25 使用者「地上會留著體力圈但比賽已經結束了」「做炫技的時候明明隔著網子卻會讓人為了打到人而穿過網子」
 //   1. 比賽一停、進結算，體力圈馬上收掉（每種結束都走 vmStop）
 //   2. 揮拳、擊掌找人時隔著網子的不算；走過去、圍圈時整路都不跨過網子
-const assert = require('node:assert/strict'), path = require('node:path'), fs = require('node:fs'), url = require('node:url'), vm = require('node:vm');
+const assert = require('node:assert/strict'), path = require('node:path'), fs = require('node:fs'), vm = require('node:vm');
 const root = path.resolve(__dirname, '..'), read = (f) => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n');
 const pass = (s) => console.log('PASS ' + s);
 function fn(src, name) { const i = src.indexOf(`function ${name}(`); assert(i >= 0, name); return src.slice(i, src.indexOf('\n}', i) + 2); }
@@ -23,26 +23,8 @@ function fn(src, name) { const i = src.indexOf(`function ${name}(`); assert(i >=
     pass('體力圈：結算、比賽停掉都收掉');
   }
   // ---- 2. 不過網
-  // 比賽核心照抄一份到暫存區，多交出炫技的函式（正式的那份不用改）
-  const NAMES = ['emoNet', 'emoKeep', 'emoMove', 'emoAiTo', 'emoHi5Go', 'emoHi5Join', 'emoPos', 'emoTeam', 'emoD', 'emoHi5Ok', 'emoTossed', 'emoServer', 'solidSegs'];
-  const find = (m) => require.resolve(m, { paths: [path.join(root, 'server'), ...(process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean)] });
-  const core = read('server/match/game-core.mjs').replace(/from '([^']+)'/g, (all, m) => m.startsWith('node:') ? all : `from '${url.pathToFileURL(m[0] === '.' ? path.join(root, 'server/match', m) : m === 'three' ? path.join(path.dirname(find('three')), 'three.module.js') : find(m)).href}'`).replaceAll('import.meta.url', JSON.stringify(url.pathToFileURL(path.join(root, 'server/match/game-core.mjs')).href)).replace('  return { GAME_RNG,', `  return { ${NAMES.join(', ')}, GAME_RNG,`);
-  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'emo-net-')), file = path.join(dir, 'core.mjs'); fs.writeFileSync(file, core); process.on('exit', () => { fs.unlinkSync(file); fs.rmdirSync(dir); });
-  const { createGameCore } = await import(url.pathToFileURL(file).href);
-  const venue = read('server/match/venue-bs-shenjing.json'), bonk = read('src/gym/game/07-z-bonk.js'), net = read('src/gym/game/07-net.js');
-  const THREE = await import(url.pathToFileURL(path.join(path.dirname(find('three')), 'three.module.js')).href);
-  function game(match) {
-    const G = { clock: 100000 }, g = createGameCore({ env: { performance: { now: () => G.clock } } }); g.setState(JSON.parse(venue));
-    const c = g.state.items.find((i) => i.type === 'vb'); g.vm6Start(c, -1, {}, [[null, null, null, g.vmMe(), null, null], Array(6).fill(null)]); g.VM.phase = 'dead';
-    const V = g.VM, peers = g.NET.peers, w = g.walk, sd = Math.sign(g.vmL(...g.vmW(1, 0))[0]);
-    if (!match) V.on = false;
-    // 旁邊那個人（不在比賽裡＝誰都能打）；face＝他面向哪裡（球場座標）
-    const put = (x, z, px, pz, fx = 0, fz = 1) => { [w.x, w.z] = g.vmW(x, z); const [a, b] = g.vmW(px, pz), [p, q] = g.vmW(px + fx, pz + fz), o = new THREE.Group(); o.position.set(a, 0, b); o.rotation.y = Math.atan2(p - a, q - b); peers.set('p', { id: 'p', x: a, z: b, n: 'p', av: { g: o } }); };
-    const said = [], x = { ...g, THREE, Math, Map, Object, walk: w, VM: V, NET: g.NET, EMO: g.EMO, performance: { now: () => G.clock }, clamp: (v, a, b) => Math.max(a, Math.min(b, v)), toast: (t) => said.push(t), camera: new THREE.PerspectiveCamera(), emoAvOf: (id) => (id === 'p' ? peers.get('p').av : null), sfx() {}, vbBurst() {}, coarse: () => false, navigator: {}, tpActive: () => true, reduceMotion: true, MFX: { on: false }, fxFade() {}, document: { createElement: () => ({ style: {} }), body: { appendChild() {} } }, hands: {}, pose: '' };
-    vm.createContext(x); vm.runInContext(bonk + '\nthis.BONK = BONK;', x);
-    return Object.assign(G, { g, V, w, put, x, said, sd, at: () => g.vmL(w.x, w.z) });
-  }
-  const g0 = game(false).g; for (const n of NAMES) assert.equal(typeof g0[n], 'function', n + ' 要在比賽核心裡');
+  const { NAMES, game, net } = await require('./emo-core.cjs')();
+  const g0 = game(false).g; for (const n of NAMES) assert(g0[n], n + ' 找不到');
   // 揮拳：隔著網子找不到人
   { const G = game(false); G.put(0.6, 0, -0.6, 0); G.x.bonkDo(); assert.equal(G.x.BONK.on.size, 0, '隔著網子不能揮拳'); assert(G.said.includes('旁邊沒有隊友'));
     G.put(0.6, 0, 1.6, 0); G.x.bonkDo(); assert.equal(G.x.BONK.on.size, 1, '同一邊照舊'); pass('揮拳：隔著網子的人不算'); }
