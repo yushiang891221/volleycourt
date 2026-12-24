@@ -23,6 +23,7 @@ export function cleanNickname(value, max = 8) {   // 只有第一次取名才會
 }
 
 // 外觀只認新角色的代碼（r1）；帳號裡還是舊公仔代碼（t2）的人要重新建角色
+const weekFlag = { noDaily: false };   // 資料庫還沒有每日任務（supabase/084 沒貼）
 export const validAppearance = code => typeof code === 'string' && /^(r1[0-9a-z]{9}|r2[0-9a-z]{12})[0-9]{2}$/.test(code);
 export const profileStep = profile => !profile?.nickname ? 'nickname' : !validAppearance(profile.appearance) ? 'creator' : 'lobby';
 
@@ -173,8 +174,13 @@ export function createAccountService(client) {
     // 七天任務＋球款（supabase/036_login_week.sql）：op＝week 讀面板（arg true＝只讀不寫）、claim 領第幾天、ball 換球
     async week(op, arg) {
       await userId();
-      const [fn, args] = op === 'claim' ? ['claim_week_day', { p_day: arg }] : op === 'ball' ? ['set_ball', { p_ball: arg }] : op === 'tee' ? ['pick_week_tee', { p_tee: arg ?? null }] : op === 'follow' ? ['claim_follow_spray', {}] : ['login_week', { p_dry: !!arg }];   // week 的 arg＝true：只讀（測試站）；tee：選限量 T 恤（null＝只讀，supabase/044）；follow：點脆送噴漆（supabase/049）
+      const [fn, args] = op === 'claim' ? ['claim_week_day', { p_day: arg }] : op === 'ball' ? ['set_ball', { p_ball: arg }] : op === 'tee' ? ['pick_week_tee', { p_tee: arg ?? null }] : op === 'follow' ? ['claim_follow_spray', {}] : op === 'daily' ? ['claim_daily', {}] : ['login_week', { p_dry: !!arg }];   // week 的 arg＝true：只讀（測試站）；tee：選限量 T 恤（null＝只讀，supabase/044）；follow：點脆送噴漆（supabase/049）
+      if (op === 'week' && !weekFlag.noDaily) {   // 12-24 每日任務（supabase/084）：七天＋每日一次讀回來；還沒貼 084 就照舊只讀七天，這次開網頁不再試
+        const r = await client.rpc('my_missions', { p_dry: !!arg }); if (!r.error) return r.data;
+        if (r.error.code !== 'PGRST202') throw new Error('讀取任務失敗，請稍後再試'); weekFlag.noDaily = true;
+      }
       const { data, error } = await client.rpc(fn, args);
+      if (error && op === 'daily') throw new Error('領取失敗，請稍後再試');
       if (error) { const m = error.message || ''; throw Object.assign(new Error(error.code === 'PGRST202' ? '七天任務還沒開通' : m.includes('not yet') ? '這一天的任務還沒全部完成' : m.includes('locked') ? '你還沒有這顆球' : '讀取七天任務失敗，請稍後再試'), { notReady: error.code === 'PGRST202' }); }
       return data;
     },
