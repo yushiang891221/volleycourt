@@ -91,3 +91,4 @@ T 換頁 | T: next page | Tで次へ
 拿到 {n} 次 MVP | Be MVP {0} times | MVPを{0}回
 玩 {n} 場娛樂模式 | Play {0} fun-mode matches | お楽しみモード{0}試合
 跟真人玩家對戰 {n} 場 | Play {0} matches vs people | 人と{0}試合対戦
+觀戰 | Watch | 観戦

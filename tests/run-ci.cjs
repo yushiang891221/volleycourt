@@ -65,6 +65,7 @@ const LIST = [
   'verify-log-country',   // 12-23 比賽順暢度記兩碼國家、各國延遲查詢
   'verify-phone-dead-60',   // 12-23 手機死球、等發球、拋球、重播 60 張；載東西頓一下不會降畫質
   // 12-24 電腦手機省計算（使用者「FPS 穩定 50～55、畫面不變差」）：名牌、骨架共用、人物位置只重算有動的（人物加零件也要對）、最後一段合成一趟、沙地坑影先算好
+  'verify-room-watch',   // 12-24 打到一半的房間可以進去觀戰
   'verify-ai-mind',   // 12-24 2 對 2 電腦自己決定、不呆站
   'verify-label-layer', 'verify-share-skeleton', 'verify-fast-tree', 'verify-post-final', 'verify-sand-shade',
   'verify-touch-late',   // 12-22 手機按鍵晚到多記：哪顆鍵、貼邊、遊戲閒忙、另一指、主畫面
