@@ -1,6 +1,6 @@
 'use strict';
-// 12-23 手機當掉：進場載入畫面（js/match-loading.js）在手機、平板畫完人物就要把 3D 還給手機（以前跟球場各開一份、疊到進場）
-//   無畫面瀏覽器真的開 2 對 2、6 對 6：數還活著的 3D 有幾份；補外觀、轉向後要重畫得出來、顏色一樣、畫完又還掉；電腦照舊留到關掉
+// 12-23 手機當掉：進場載入畫面（js/match-loading.js）在手機、平板畫完人物就要把 3D 還給手機（以前跟球場各開一份、疊到進場）；12-24 改成場地照片＋兩隊看板，只畫頭像，電腦也畫完就還
+//   無畫面瀏覽器真的開 2 對 2、6 對 6：數還活著的 3D 有幾份；晚到的外觀補得上、畫完又還掉
 //   用法：node tests/verify-loading-gl.cjs [存截圖的資料夾]
 const { spawn, execFileSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
 const root = path.resolve(__dirname, '..'), shots = process.argv[2];
@@ -11,11 +11,11 @@ const mm = window.matchMedia.bind(window); window.matchMedia = (q) => /pointer:\
 window.errs = []; addEventListener('error', (e) => errs.push(e.message)); addEventListener('unhandledrejection', (e) => errs.push(String(e.reason)));
 window.gls = []; const g0 = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { const c = g0.call(this, k, ...a); if (/webgl/.test(k) && c && !gls.includes(c)) gls.push(c); return c; };
 window.live = () => gls.filter((c) => !c.isContextLost()).length;
-// 兩張人物畫布：有東西的格子數、平均顏色
-window.look = () => ['home', 'away'].map((t) => { const c = document.querySelector('.ml-team.' + t), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 28) if (d[i + 3] > 200) { n++; r += d[i]; g += d[i + 1]; b += d[i + 2]; } return { w: c.width, h: c.height, n: +(n / (d.length / 28) * 100).toFixed(2), rgb: n ? [r / n | 0, g / n | 0, b / n | 0] : null }; });
+// 每個人的頭像：有東西的比例、平均顏色（照隊伍、第幾個排）
+window.look = () => [...document.querySelectorAll('.ml-av canvas')].map((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 28) if (d[i + 3] > 200) { n++; r += d[i]; g += d[i + 1]; b += d[i + 2]; } return { n: +(n / (d.length / 28) * 100).toFixed(1), rgb: n ? [r / n, g / n, b / n].map(Math.round) : null }; });
 </script><script type="module">
-import { mountMatchLoading } from '/js/match-loading.js'; import { aiLook } from '/js/appearance.js';
-window.go = async (n) => { const P = (t, k) => ({ name: '球員' + t + k, look: t && !k ? null : aiLook('t' + t + k), id: 'x' + t + k }); window.ml = await mountMatchLoading(document.getElementById('r'), { teams: [0, 1].map((t) => Array.from({ length: n }, (_, k) => P(t, k))), tips: ['提示一', '提示二'] }); window.lk = aiLook('late'); return 1; };
+import { mountMatchLoading, loadingMap, roomLoading } from '/js/match-loading.js'; import { aiLook } from '/js/appearance.js'; window.loadingMap = loadingMap;
+window.go = async (n) => { const P = (t, k) => ({ name: '球員' + t + k, look: t && !k ? null : aiLook('t' + t + k), id: 'x' + t + k }); window.ml = await mountMatchLoading(document.getElementById('r'), n ? { map: 'snow', mode: '積分賽', title: '對戰', teams: [0, 1].map((t) => Array.from({ length: n }, (_, k) => P(t, k))), tips: ['提示一', '提示二'] } : { solo: true, code: 'K7Q2', ...roomLoading('K7Q2', null) }); window.lk = aiLook('late'); return 1; };
 window.ready = 1;
 </script>`;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
@@ -55,20 +55,29 @@ let br, ws, prof;
   const near = (a, b, d) => a && b && a.every((v, i) => Math.abs(v - b[i]) <= d);
   const open = async (u, n) => { await size(844, 390); await cmd('Page.navigate', { url: base + u }); if (!await until('window.ready === 1')) throw Error('頁面沒載好'); await ev(`go(${n})`); };
 
-  for (const n of process.env.ONLY_FAIL ? [] : [2, 6]) {
-    const nm = n === 2 ? '2 對 2' : '6 對 6';
-    await open('/t-phone', n); const a = await ev('look()');
-    ok(a[0].n > 1 && a[1].n > 0.5, `手機 ${nm}：人物有畫出來 ${JSON.stringify(a)}`);
-    ok(await until('live() === 0', 10), `手機 ${nm}：畫完 3D 就還掉（還活著 ${await ev('live()')} 份）`);
-    const b = await ev('look()'); ok(JSON.stringify(a) === JSON.stringify(b), '還掉之後畫面還在'); await shot(`phone-${n}-1`);
-    await ev('ml.relayout()'); const c = await ev('look()'); ok(near(c[0].rgb, a[0].rgb, 3) && Math.abs(c[0].n - a[0].n) < 0.3, `重開 3D 再畫一次顏色一樣（${a[0].rgb} → ${c[0].rgb}）`);
-    await until('live() === 0', 10);
-    await ev('ml.setLook(1, 0, lk)'); await until(`look()[1].n > ${a[1].n} + 0.3`, 20); const d = await ev('look()');
-    ok(d[1].n > a[1].n + 0.3, `晚到的外觀補得上（對手佔畫面 ${a[1].n}% → ${d[1].n}%）`); ok(await until('live() === 0', 10), '補完又還掉'); await shot(`phone-${n}-2`);
-    await size(740, 360); await until('look()[0].w === 740', 15); const e = await ev('look()'); ok(e[0].w === 740 && e[0].n > 1 && near(e[0].rgb, d[0].rgb, 8), '畫面大小變了：重畫、顏色正常'); ok(await until('live() === 0', 10), '重畫完又還掉'); await shot(`phone-${n}-3`);
-    await ev('ml.relayout(); ml.destroy(); 1'); await sl(300); ok(await ev('live()') === 0 && await ev(`!document.querySelector('.ml')`), '正在畫的時候關掉：也全部還掉');
+  for (const [u, dev] of process.env.ONLY_FAIL ? [] : [['/t-phone', '手機'], ['/t-pc', '電腦']]) for (const n of [2, 6]) {
+    const nm = `${dev} ${n} 對 ${n}`;
+    await open(u, n); ok(await ev(`document.querySelectorAll('.ml-plate').length === ${n * 2} && document.querySelector('.ml-title').textContent === '對戰'`), `${nm}：頭像還沒畫，看板和模式介紹就先出來`);
+    await ev('ml.heads()'); const a = await ev('look()');
+    ok(a.length === n * 2 && a.every((x, i) => (i === n ? x.n === 0 : x.n > 15)), `${nm}：頭像都有畫，還不知道外觀的那個先空著 ${JSON.stringify(a.map((x) => x.n))}`);
+    ok(new Set(a.filter((x) => x.rgb).map((x) => x.rgb.join())).size > n, `${nm}：每個人的頭像不一樣`);
+    ok(await until('live() === 0', 10), `${nm}：畫完 3D 就還掉（還活著 ${await ev('live()')} 份）`); await shot(`${u.slice(3)}-${n}-1`);
+    await ev('ml.setLook(1, 0, lk)'); const d = await ev('look()'); ok(d[n].n > 15 && JSON.stringify(d.filter((_, i) => i !== n)) === JSON.stringify(a.filter((_, i) => i !== n)), `${nm}：晚到的外觀補得上、別人的不變`); ok(await until('live() === 0', 10), '補完又還掉');
+    await size(740, 360); await sl(300); ok(await ev(`[...document.querySelectorAll('.ml-plate,.ml-head,.ml-pct')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })`), '畫面大小變了：都還在畫面裡');
+    await ev('ml.setLook(0, 0, lk); 1'); await until('live() > 0', 10); await ev('ml.destroy(); 1'); await sl(300); ok(await ev('live()') === 0 && await ev(`!document.querySelector('.ml')`), '正在畫的時候關掉：也全部還掉');
     const er = await ev('errs'); ok(!er.length, '沒有錯誤 ' + er.join('｜'));
-    console.log('  前後一共開了', await ev('gls.length'), '次 3D');
+  }
+  if (!process.env.ONLY_FAIL) {
+    // 自訂房間：不放看板、不開 3D；連上才知道的場地、玩法會補上
+    await open('/t-phone', 0); ok(await ev(`!document.querySelector('.ml-plate') && gls.length === 0 && document.querySelector('.ml-title').textContent === '自訂房間'`), '自訂房間：沒有看板、完全不開 3D');
+    await ev(`ml.setRoom({ map: 'beach', fun: 'none' })`); ok(await ev(`document.querySelector('.ml-title').textContent === '一般模式' && document.querySelector('.ml-line').textContent.includes('沙灘') && document.querySelector('.ml-pic').src.endsWith('/beach.webp')`), '自訂房間：連上後換成房主選的沙灘');
+    await ev(`ml.setRoom({ map: 'snow', fun: 'dark' })`); ok(await ev(`document.querySelector('.ml-title').textContent === '關燈' && document.querySelector('.ml').dataset.map === 'arena'`), '自訂房間：娛樂模式一律室內');
+    // 進場前算的場地要跟遊戲真的抽到的一樣（算法各寫一份）
+    const src = fs.readFileSync(path.join(root, 'src/gym/game/03-z-map-scene.js'), 'utf8'), pool = src.match(/const MAP_POOL = \[[^\]]*\];/)[0], pick = src.match(/function mapRoomPick\(room\) \{.*\}/)[0];
+    const game = new Function(`${pool}${pick}return mapRoomPick;`)(), rooms = Array.from({ length: 300 }, (_, i) => `rk-${(i * 7919).toString(36)}-${i}`);
+    const mine = await ev(`${JSON.stringify(rooms)}.map((r) => loadingMap(new URLSearchParams({ ranked: '1', room: r })))`);
+    ok(rooms.every((r, i) => (game(r) || 'arena') === mine[i]) && new Set(mine).size === 3, '積分賽：載入畫面的場地跟遊戲抽到的一樣（300 個房號）');
+    ok(await ev(`loadingMap(new URLSearchParams('ranked=1&room=a&cup=3')) === 'arena' && loadingMap(new URLSearchParams('practice=1')) === 'gym' && loadingMap(new URLSearchParams('trial=1')) === 'arena'`), '盃賽固定體育館、練習是練習館');
   }
   // 真的遊戲頁、手機 3D 開不起來：要看得到整句「關掉再開」
   {
@@ -80,5 +89,4 @@ let br, ws, prof;
     ok(seen, `${nm}：3D 開不起來時，整句提示看得到、在最上層`); if (!seen) console.log('  現在', await ev(`location.href + '｜' + (document.getElementById('entry-fail')?.outerHTML || '沒有') + '｜' + document.getElementById('entry-stage')?.textContent`));
     await shot('phone-fail'); await cmd('Page.removeScriptToEvaluateOnNewDocument', { identifier: sc.result.identifier });
   }
-  await open('/t-pc', 2); await sl(2500); const p = await ev('look()'); ok(await ev('live()') === 1 && p[0].n > 1, '電腦：照舊留著 3D、人物有畫'); await ev('ml.destroy(); 1'); ok(await ev('live()') === 0 && !(await ev('errs')).length, '電腦：關掉時還掉、沒有錯誤');
 })().catch((e) => { console.log('FAIL ' + (e.stack || e)); bad++; }).finally(async () => { try { ws?.close(); } catch { /* 沒關係 */ } try { br?.kill(); } catch { /* 沒關係 */ } server.close(); await sl(500); try { fs.rmSync(prof, { recursive: true, force: true }); } catch { /* 沒關係 */ } console.log(bad ? 'FAIL ' + bad : 'PASS verify-loading-gl'); process.exit(bad ? 1 : 0); });

@@ -1459,7 +1459,7 @@ function netDropPeer(id) {
   NET.peers.delete(id); if (ROOM) ROOM.leave(id); toast(`${p2.n} 離開了`);
 }
 // 姿勢代碼：0 一般、1 拿球、2 舉球、3 墊球、4 攻擊／發球
-// ---- T：互動——按住 T 叫出選單（游標往左＝擊掌、往右＝嘲諷），放開 T 或點一下確定
+// ---- T：互動——按住 T 叫出選單（左、右、上、下四格，8 格分兩頁），放開 T 或點一下確定
 //   擊掌：先舉手邀請（最多 2.5 秒）；身邊 3.5 m 內的隊友這段時間也按 T 選擊掌；死球時自己半場的 AI 隊友會跑過來
 //     → 大家往中間靠，手掌對手掌拍（兩個人面對面；三個人以上圍一圈，左右手各拍旁邊的人）；旁邊沒人回就放下手
 //   嘲諷：對對面挺胸比「來啊」，名條上冒表情（大家都看得到）
@@ -1750,20 +1750,37 @@ function emoKeyPeer(peer, now) {
 const emoTeam = (id) => (VM.on ? vmTeamOf(id) : 'all');
 const emoName = (id) => (VM.names && VM.names[id]) || (NET.peers.get(id) || {}).n || '隊友';
 const emoD = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+// 12-24 使用者：輪盤 8 格＝兩頁，叫出來後按 T 換頁（按住 T 滾滑鼠滾輪也行）。放開 T 時有指到就做、沒指到就留 4 秒等換頁；只有一頁時跟以前一樣放開就關
 function emoMenuOpen() {
-  if (EMO.menu || walk.dive || walk.down > 0 || walk.sit || walk.paused || window.__rkOn) return;
-  // WEB-010：T 輪盤四格（左、右、上、下），放的是玩家在「球衣與裝備 → 動作與表情」選的
-  const w = myWheel(), menu = $('emo-menu'); menu.querySelectorAll('button').forEach((b) => b.remove());
-  w.forEach((k, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.emo = k; b.dataset.slot = i; b.textContent = `${wheelInfo(k).icon} ${wheelInfo(k).name}`; menu.append(b); });
-  EMO.menu = { dx: 0, dy: 0, pick: null, w }; menu.hidden = false; emoMenuDraw();
+  if (EMO.menu) { if (!emoMenuPage()) emoMenuClose(false); return; }
+  if (walk.dive || walk.down > 0 || walk.sit || walk.paused || window.__rkOn) return;
+  // WEB-010：T 輪盤一頁四格（左、右、上、下），放的是玩家在「球衣與裝備 → 炫技」選的
+  const all = myWheel(); EMO.menu = { all, pages: wheelPages(all), page: all.slice(0, 4).some(Boolean) ? 0 : 1 }; $('emo-menu').hidden = false; emoMenuFill();
 }
+function emoMenuFill() {
+  const m = EMO.menu, menu = $('emo-menu'); clearTimeout(EMO.menuT); menu.querySelectorAll('button').forEach((b) => b.remove());
+  Object.assign(m, { dx: 0, dy: 0, pick: null, stay: false, w: m.all.slice(m.page * 4, m.page * 4 + 4) });
+  m.w.forEach((k, i) => { if (!k) return; const b = document.createElement('button'); b.type = 'button'; b.dataset.emo = k; b.dataset.slot = i; b.textContent = `${wheelInfo(k).icon} ${wheelInfo(k).name}`; menu.append(b); });
+  if (m.pages > 1) { const b = document.createElement('button'); b.type = 'button'; b.className = 'emo-pg'; b.dataset.page = ''; b.setAttribute('aria-label', '換頁'); b.textContent = `${m.page + 1}/2`; menu.append(b); }
+  emoMenuDraw();
+}
+function emoMenuPage() { const m = EMO.menu; if (!m || m.pages < 2) return false; m.page = 1 - m.page; emoMenuFill(); return true; }
+function emoMenuUp() { const m = EMO.menu; if (!m) return; if (m.pick || m.pages < 2) { emoMenuClose(true); return; } m.stay = true; clearTimeout(EMO.menuT); EMO.menuT = setTimeout(() => emoMenuClose(false), 4000); }   /* 放開 T */
 function emoMenuMove(dx, dy = 0) {
   const m = EMO.menu; if (!m) return; m.dx = clamp(m.dx + dx, -90, 90); m.dy = clamp(m.dy + dy, -70, 70);
   const ax = Math.abs(m.dx), ay = Math.abs(m.dy), slot = Math.max(ax, ay) < 25 ? -1 : ax >= ay ? (m.dx < 0 ? 0 : 1) : (m.dy < 0 ? 2 : 3);
   m.pick = slot >= 0 ? m.w[slot] || null : null; emoMenuDraw();
 }
-function emoMenuDraw() { const m = EMO.menu; if (!m) return; $('emo-cur').style.transform = `translate(${m.dx}px, ${m.dy}px)`; for (const el of $('emo-menu').querySelectorAll('[data-emo]')) el.classList.toggle('on', el.dataset.emo === m.pick); }
-function emoMenuClose(ok) { const m = EMO.menu; if (!m) return; EMO.menu = null; $('emo-menu').hidden = true; if (ok && m.pick) emoDo(m.pick); }
+function emoMenuDraw() { const m = EMO.menu; if (!m) return; const c = $('emo-cur'); c.style.transform = `translate(${m.dx}px, ${m.dy}px)`; c.style.opacity = m.pages > 1 && Math.hypot(m.dx, m.dy) < 14 ? 0 : 1; for (const el of $('emo-menu').querySelectorAll('[data-emo]')) el.classList.toggle('on', el.dataset.emo === m.pick); }
+function emoMenuClose(ok) { const m = EMO.menu; if (!m) return; clearTimeout(EMO.menuT); EMO.menu = null; $('emo-menu').hidden = true; if (ok && m.pick) emoDo(m.pick); }
+{
+  let rolled = 0;
+  addEventListener('wheel', (e) => { if (!EMO.menu || EMO.menu.pages < 2 || !e.deltaY) return; e.preventDefault(); e.stopPropagation(); if (performance.now() - rolled < 180) return; rolled = performance.now(); emoMenuPage(); }, { passive: false, capture: true });
+  addEventListener('keydown', (e) => { if (EMO.menu?.stay && [' ', 'b', 'v', 'f', 'sf', 'oh'].includes(VBSettings.key(e))) emoMenuClose(false); }, true);   // 輪盤留著時按了打球的鍵：先收起來
+  addEventListener('blur', () => emoMenuClose(false)); document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) emoMenuClose(false); });
+  // 沒鎖定滑鼠時直接點（手機在 17-touch.js 接）
+  $('emo-menu').addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); if (!b || !EMO.menu) return; e.preventDefault(); e.stopPropagation(); if (b.dataset.emo) { EMO.menu.pick = b.dataset.emo; emoMenuClose(true); } else emoMenuPage(); });
+}
 function emoDo(k) {
   if (!myWheel().includes(k)) return;
   if (sprayOfWheel(k)) { sprayDo(sprayOfWheel(k)); return; }   // 12-07 噴漆也在 T 輪盤

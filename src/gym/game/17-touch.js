@@ -98,7 +98,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   document.addEventListener('pointerdown', (e) => {
     if (!EMO.menu || !document.body.classList.contains('touch-ui') || (e.target.closest && e.target.closest('#temo'))) return;
     const op = e.target.closest && e.target.closest('#emo-menu [data-emo]');   // 選單按鈕每次打開重做，綁不到事件：這裡統一接
-    e.stopPropagation(); e.preventDefault(); if (op) EMO.menu.pick = op.dataset.emo; emoMenuClose(!!op);
+    e.stopPropagation(); e.preventDefault(); if (e.target.closest && e.target.closest('#emo-menu [data-page]')) { emoMenuPage(); return; }   /* 12-24 中間那顆＝換頁 */
+    if (op) EMO.menu.pick = op.dataset.emo; emoMenuClose(!!op);
   }, true);
   const gbtnStep = (on) => {
     // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）

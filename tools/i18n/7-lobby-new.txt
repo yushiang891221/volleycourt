@@ -55,3 +55,18 @@
 取消配對 | Cancel | キャンセル
 尋找中 | Searching | 検索中
 只有隊長可以換 | Only the leader can change this | リーダーだけが変更できます
+頭部 | Head | 頭
+手臂 | Arms | 腕
+腿腳 | Legs | 脚
+改名 | Rename | 変更
+版本 | Version | バージョン
+體育館 | Arena | アリーナ
+一局 15 分 | One set to 15 | 15点1セット
+一般模式 | Standard | 通常モード
+定級賽 {n}/10 | Placement {0}/10 | 認定戦 {0}/10
+調整外觀（捏臉） | Edit look | 見た目を変える
+放到哪一格 | goes in which slot? | をどこに入れる？
+拿掉 | Remove | 外す
+換頁 | Next page | 次へ
+T 換頁 | T: next page | Tで次へ
+空 | Empty | 空き

@@ -39,7 +39,7 @@
 html{background:#0b1220}#plan-host{display:none!important}
 #game-loading{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:#0b1220;color:#e9eef7;transition:opacity .3s;font-family:'Noto Sans TC',sans-serif}
 #game-loading.done{opacity:0;pointer-events:none}#game-loading[hidden]{display:none}#game-loading .entry-box{width:min(420px,80vw)}#game-loading .entry-box h1{font-size:28px;color:#f5a268}#game-loading .entry-box small{color:#61cdb8;letter-spacing:3px}#game-loading .entry-box progress{width:100%;height:8px;accent-color:#ed9458}#game-loading .entry-box p{color:#a3b4ca}#game-loading .entry-box a{color:#f5a268}
-#ml-root{display:none;position:absolute;inset:0;z-index:5}html.ml-entry #game-loading:not(.done) #ml-root{display:block}html.ml-entry #game-loading:not(.done)>:not(#ml-root):not(#entry-fail){display:none!important}
+#ml-root{display:none;position:absolute;inset:0;z-index:5}html.ml-entry #game-loading{background:#0B1424}html.ml-entry #game-loading:not(.done) #ml-root{display:block}html.ml-entry #game-loading:not(.done)>:not(#ml-root):not(#entry-fail){display:none!important}
 #entry-fail{position:absolute;left:50%;top:50%;z-index:9;transform:translate(-50%,-50%);box-sizing:border-box;width:max-content;max-width:min(86vw,520px);margin:0;padding:16px 22px;background:#101723;border:3px solid #FFF4DF;color:#FFF4DF;font:900 18px/1.5 'Noto Sans TC','Microsoft JhengHei',sans-serif;text-align:center}#entry-fail[hidden]{display:none}#entry-fail:not([hidden])~.entry-box>:not(a){visibility:hidden}
 #ml-root .ml-back{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:9;padding:6px 12px;background:rgba(16,23,35,.82);color:#FFF4DF;border:1px solid rgba(255,244,223,.8);font:700 13px 'Noto Sans TC',sans-serif;text-decoration:none}
 #ranked-loading{display:none;position:absolute;inset:0;overflow:hidden;background:#07152e;color:#fff4df;font-family:'Noto Sans TC',sans-serif}
@@ -898,6 +898,7 @@ body.touch-ui .vpad button.tb.on::after { content: ""; position: absolute; inset
 .tmenu[hidden] { display: none; }
 .tview { position: absolute; top: max(8px, env(safe-area-inset-top, 0px)); right: calc(max(10px, env(safe-area-inset-right, 0px)) + 52px); height: 44px; min-height: 0; padding: 0 12px; border-radius: 12px; font-size: 15px; font-weight: 800; background: rgba(15,23,36,.7); color: #fff; border: 1px solid rgba(255,255,255,.35); z-index: 30; } .tview[hidden] { display: none; } body.lobby-mode .tview { display: none !important; }
 .tview.temo { right: auto; left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px)); top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px); width: 42px; height: 42px; padding: 0; border-radius: 50%; background: rgba(11,27,58,.85); border: 2px solid #FFF4DF; font-size: 13px; font-weight: 800; line-height: 1; } body.lobby-mode .temo { display: none !important; }   /* 12-16 手機炫技鍵：左上對話鍵正下方，同樣圓鈕 */
+.emo-menu button.emo-pg { left: 0; top: 0; padding: 5px 13px; border-color: transparent; color: #F2B705; } body.touch-ui .emo-menu button.emo-pg { padding: 11px 18px; }
 body.touch-ui .emo-menu { top: 50%; } body.touch-ui .emo-menu i { display: none; }   /* 手機：輪盤往下放（上面那格不被「準備」蓋住），不畫游標點 */
 .tspray { right: calc(max(10px, env(safe-area-inset-right, 0px)) + 120px); font-size: 20px; padding: 0 10px; } body.lobby-mode .tspray { display: none !important; }
 .tgyro { position: absolute; top: calc(max(8px, env(safe-area-inset-top, 0px)) + 74px); right: max(10px, env(safe-area-inset-right, 0px)); height: 36px; min-height: 0; padding: 0 14px; border-radius: 12px; font-size: 14px; font-weight: 800; background: rgba(242,183,5,.92); color: #1B2638; border: 0; z-index: 30; }
@@ -1874,8 +1875,9 @@ html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important
      遊戲本體跟著載不起來 → 每次都「球館載入失敗」。舊 Safari（16 以前）不用新載入畫面；其他瀏覽器出過一次這種錯，這個分頁之後也不用 */
   let noMl = false; try { noMl = sessionStorage.getItem('vb.noML') === '1'; } catch (e) { /* 讀不到就照常 */ }
   if (noMl || /(?:iPhone|iPad|iPod).* OS 1[0-6]_\d|Version\/1[0-6][.\d]* (?:Mobile\/\w+ )?Safari/.test(navigator.userAgent)) { giveUp('舊 Safari'); return; }
+  let roomInit = null; try { const o = JSON.parse(sessionStorage.getItem('vb.roomInit') || 'null'); if (params.get('host') === '1' && Date.now() - o?.at < 5 * 60e3) roomInit = o; } catch (e) { /* 讀不到就等連上 */ }   /* 12-24 自己開的房間：場地、玩法先知道（js/room-flow-ui.js 套用後會清掉，所以一開始就讀） */
   (async () => {
-    const [{ mountMatchLoading, loadingTips }, A] = await Promise.all([import('./js/match-loading.js'), import('./js/appearance.js')]);
+    const [{ mountMatchLoading, loadingTips, loadingMap, mapName, roomLoading }, A] = await Promise.all([import('./js/match-loading.js'), import('./js/appearance.js')]);
     const myLook = A.readLook() ? A.myLookCode() : A.normalizeLook(A.readLook());
     const myName = [...(window.VBSettings?.values?.nickname || '球友')].slice(0, 12).join('');
     let opts, wait = [], devWait = [];   // wait：還不知道外觀的連線玩家 [隊, 第幾個, id]
@@ -1890,14 +1892,15 @@ html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important
         if (!look) wait.push([t, k, id]);
         if (!bot && id !== me) devWait.push([t, k, id]);   /* 12-18 名條旁的裝置圖示：連上之後從遊戲拿（rankedPeerDev） */
         const cupTeam = plan.cup && Number.isInteger(plan.cup.teams?.[tt]) ? `${String.fromCharCode(65 + plan.cup.teams[tt])} 隊` : '';   /* 12-21 盃賽：名條寫第幾隊，不寫天梯段位、分數（盃賽不算積分） */
-        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: cupTeam || info.tier || (bot || placed >= 10 ? rankFor(rating) : `開啟天梯模式 ${placed}/10`), rating: !cupTeam && Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
+        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: cupTeam || info.tier || (bot || placed >= 10 ? rankFor(rating) : `定級賽 ${placed}/10`), rating: !cupTeam && (bot || placed >= 10) && Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
       }));
-      opts = { teams, tips: loadingTips('ranked'), ...(plan.cup ? { title: String(plan.cup.round || '盃賽').slice(0, 16) } : {}) };   /* 12-21 盃賽：中間那條寫場次（決賽、準決賽…），不寫 6 VS 6 */
+      const map = loadingMap(params);
+      opts = { teams, map, tips: loadingTips('ranked'), ...(plan.cup ? { mode: '大型盃賽', title: String(plan.cup.round || '盃賽').slice(0, 16), line: [mapName(map)] } : { mode: '積分賽', title: n > 2 ? '6 對 6' : '2 對 2', line: [mapName(map), '一局 15 分'] }) };   /* 12-21 盃賽：中間寫場次（決賽、準決賽…） */
     } else {
-      const you = { name: myName, look: myLook, me: true };
+      const code = (params.get('room') || '').replace(/[^\w-]/g, '').slice(0, 12), map = loadingMap(params);
       opts = params.has('room')
-        ? { solo: true, teams: [[you]], title: '自訂房間', sub: `房號<b>${(params.get('room') || '—').replace(/[^\w-]/g, '').slice(0, 12)}</b>`, tips: loadingTips('room') }
-        : { solo: true, teams: [[you]], ...(params.get('trial') === '1' ? { title: '體驗賽', tips: loadingTips('practice') } : params.get('tutorial') === '1' ? { title: '新手教學' } : { title: '練習模式', tips: loadingTips('practice') }) };
+        ? { solo: true, code: code || '—', ...roomLoading(code || '—', roomInit || window.__mlRoom), tips: loadingTips('room') }
+        : { solo: true, map, ...(params.get('trial') === '1' ? { title: '體驗賽', tips: loadingTips('practice') } : params.get('tutorial') === '1' ? { title: '新手教學' } : { title: '練習模式', tips: loadingTips('practice') }) };
     }
     const ml = await mountMatchLoading(document.getElementById('ml-root'), opts);
     if (window.__mlDone) { ml.destroy(); return; }
@@ -1922,7 +1925,7 @@ import { decodeJersey, CUT_TOP } from './js/jersey.js';
 import { loadBallTextures, makeBallMaterial } from './js/ball-look.js';
 import { SPRAYS, drawSpray, mySpray } from './js/spray.js';   // 噴漆（12-07）
 import { pickServer } from './js/servers.js';   // 選伺服器：房間連哪一台   // 個人球衣 J4：別人送來的球衣代碼
-import { myTitle, myWheel, EMOTES, loadProgress, wheelInfo, sprayOfWheel, teamApi } from './js/progress.js';   // WEB-010：稱號、T 輪盤
+import { myTitle, myWheel, wheelPages, EMOTES, loadProgress, wheelInfo, sprayOfWheel, teamApi } from './js/progress.js';   // WEB-010：稱號、T 輪盤
 import { getAccountService } from './js/auth.js';
 import { trialAllowed, markTrialDone, keepRoom } from './js/guest-trial.js';   // 12-23 沒登入先體驗一場 2 對 2
 import { trialStep } from './js/trial-steps.js';   // 12-23 訪客試玩走到哪一步（done 在 markTrialDone 裡面送）
@@ -4750,6 +4753,7 @@ setRealBarefoot(mapWanted() === 'beach'); setRealWinter(mapWanted() === 'snow');
 // 自訂房間的一般模式：房主選場地（12-12 使用者「自訂模式的一般模式也要可以選圖」）。房間設定 rules.map（'' 室內／'beach'），娛樂模式一律室內；
 //   積分賽照舊用房號抽（mapWanted）、網址 ?map= 指定的照網址。只在沒有比賽進行時換（比賽中進來的觀眾等這場打完才換）
 function mapRoomRule(rules) {
+  if (rules && !netRanked()) { window.__mlRoom = { map: rules.map, fun: rules.fun }; window.__ml?.setRoom?.(window.__mlRoom); }   // 12-24 載入畫面還在的話，換成房主選的場地、玩法
   if (!rules || netRanked() || new URLSearchParams(location.search).has('map')) return;
   const want = (rules.fun || 'none') === 'none' && MAP_KINDS.has(rules.map) ? rules.map : mapIndoor();
   if (want !== (MAPX.kind ?? '') && !VM.on) mapSwitch(want);
@@ -12717,7 +12721,7 @@ function netDropPeer(id) {
   NET.peers.delete(id); if (ROOM) ROOM.leave(id); toast(`${p2.n} 離開了`);
 }
 // 姿勢代碼：0 一般、1 拿球、2 舉球、3 墊球、4 攻擊／發球
-// ---- T：互動——按住 T 叫出選單（游標往左＝擊掌、往右＝嘲諷），放開 T 或點一下確定
+// ---- T：互動——按住 T 叫出選單（左、右、上、下四格，8 格分兩頁），放開 T 或點一下確定
 //   擊掌：先舉手邀請（最多 2.5 秒）；身邊 3.5 m 內的隊友這段時間也按 T 選擊掌；死球時自己半場的 AI 隊友會跑過來
 //     → 大家往中間靠，手掌對手掌拍（兩個人面對面；三個人以上圍一圈，左右手各拍旁邊的人）；旁邊沒人回就放下手
 //   嘲諷：對對面挺胸比「來啊」，名條上冒表情（大家都看得到）
@@ -13008,20 +13012,37 @@ function emoKeyPeer(peer, now) {
 const emoTeam = (id) => (VM.on ? vmTeamOf(id) : 'all');
 const emoName = (id) => (VM.names && VM.names[id]) || (NET.peers.get(id) || {}).n || '隊友';
 const emoD = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+// 12-24 使用者：輪盤 8 格＝兩頁，叫出來後按 T 換頁（按住 T 滾滑鼠滾輪也行）。放開 T 時有指到就做、沒指到就留 4 秒等換頁；只有一頁時跟以前一樣放開就關
 function emoMenuOpen() {
-  if (EMO.menu || walk.dive || walk.down > 0 || walk.sit || walk.paused || window.__rkOn) return;
-  // WEB-010：T 輪盤四格（左、右、上、下），放的是玩家在「球衣與裝備 → 動作與表情」選的
-  const w = myWheel(), menu = $('emo-menu'); menu.querySelectorAll('button').forEach((b) => b.remove());
-  w.forEach((k, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.emo = k; b.dataset.slot = i; b.textContent = `${wheelInfo(k).icon} ${wheelInfo(k).name}`; menu.append(b); });
-  EMO.menu = { dx: 0, dy: 0, pick: null, w }; menu.hidden = false; emoMenuDraw();
+  if (EMO.menu) { if (!emoMenuPage()) emoMenuClose(false); return; }
+  if (walk.dive || walk.down > 0 || walk.sit || walk.paused || window.__rkOn) return;
+  // WEB-010：T 輪盤一頁四格（左、右、上、下），放的是玩家在「球衣與裝備 → 炫技」選的
+  const all = myWheel(); EMO.menu = { all, pages: wheelPages(all), page: all.slice(0, 4).some(Boolean) ? 0 : 1 }; $('emo-menu').hidden = false; emoMenuFill();
 }
+function emoMenuFill() {
+  const m = EMO.menu, menu = $('emo-menu'); clearTimeout(EMO.menuT); menu.querySelectorAll('button').forEach((b) => b.remove());
+  Object.assign(m, { dx: 0, dy: 0, pick: null, stay: false, w: m.all.slice(m.page * 4, m.page * 4 + 4) });
+  m.w.forEach((k, i) => { if (!k) return; const b = document.createElement('button'); b.type = 'button'; b.dataset.emo = k; b.dataset.slot = i; b.textContent = `${wheelInfo(k).icon} ${wheelInfo(k).name}`; menu.append(b); });
+  if (m.pages > 1) { const b = document.createElement('button'); b.type = 'button'; b.className = 'emo-pg'; b.dataset.page = ''; b.setAttribute('aria-label', '換頁'); b.textContent = `${m.page + 1}/2`; menu.append(b); }
+  emoMenuDraw();
+}
+function emoMenuPage() { const m = EMO.menu; if (!m || m.pages < 2) return false; m.page = 1 - m.page; emoMenuFill(); return true; }
+function emoMenuUp() { const m = EMO.menu; if (!m) return; if (m.pick || m.pages < 2) { emoMenuClose(true); return; } m.stay = true; clearTimeout(EMO.menuT); EMO.menuT = setTimeout(() => emoMenuClose(false), 4000); }   /* 放開 T */
 function emoMenuMove(dx, dy = 0) {
   const m = EMO.menu; if (!m) return; m.dx = clamp(m.dx + dx, -90, 90); m.dy = clamp(m.dy + dy, -70, 70);
   const ax = Math.abs(m.dx), ay = Math.abs(m.dy), slot = Math.max(ax, ay) < 25 ? -1 : ax >= ay ? (m.dx < 0 ? 0 : 1) : (m.dy < 0 ? 2 : 3);
   m.pick = slot >= 0 ? m.w[slot] || null : null; emoMenuDraw();
 }
-function emoMenuDraw() { const m = EMO.menu; if (!m) return; $('emo-cur').style.transform = `translate(${m.dx}px, ${m.dy}px)`; for (const el of $('emo-menu').querySelectorAll('[data-emo]')) el.classList.toggle('on', el.dataset.emo === m.pick); }
-function emoMenuClose(ok) { const m = EMO.menu; if (!m) return; EMO.menu = null; $('emo-menu').hidden = true; if (ok && m.pick) emoDo(m.pick); }
+function emoMenuDraw() { const m = EMO.menu; if (!m) return; const c = $('emo-cur'); c.style.transform = `translate(${m.dx}px, ${m.dy}px)`; c.style.opacity = m.pages > 1 && Math.hypot(m.dx, m.dy) < 14 ? 0 : 1; for (const el of $('emo-menu').querySelectorAll('[data-emo]')) el.classList.toggle('on', el.dataset.emo === m.pick); }
+function emoMenuClose(ok) { const m = EMO.menu; if (!m) return; clearTimeout(EMO.menuT); EMO.menu = null; $('emo-menu').hidden = true; if (ok && m.pick) emoDo(m.pick); }
+{
+  let rolled = 0;
+  addEventListener('wheel', (e) => { if (!EMO.menu || EMO.menu.pages < 2 || !e.deltaY) return; e.preventDefault(); e.stopPropagation(); if (performance.now() - rolled < 180) return; rolled = performance.now(); emoMenuPage(); }, { passive: false, capture: true });
+  addEventListener('keydown', (e) => { if (EMO.menu?.stay && [' ', 'b', 'v', 'f', 'sf', 'oh'].includes(VBSettings.key(e))) emoMenuClose(false); }, true);   // 輪盤留著時按了打球的鍵：先收起來
+  addEventListener('blur', () => emoMenuClose(false)); document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) emoMenuClose(false); });
+  // 沒鎖定滑鼠時直接點（手機在 17-touch.js 接）
+  $('emo-menu').addEventListener('pointerdown', (e) => { const b = e.target.closest('button'); if (!b || !EMO.menu) return; e.preventDefault(); e.stopPropagation(); if (b.dataset.emo) { EMO.menu.pick = b.dataset.emo; emoMenuClose(true); } else emoMenuPage(); });
+}
 function emoDo(k) {
   if (!myWheel().includes(k)) return;
   if (sprayOfWheel(k)) { sprayDo(sprayOfWheel(k)); return; }   // 12-07 噴漆也在 T 輪盤
@@ -18661,14 +18682,14 @@ addEventListener('keydown', (e) => {
   if (k === 'v' && !e.repeat && !e.metaKey) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbReceive(); return; }   // 接球：V（按住 Shift＝撲救）
   if (k === ' ') { e.preventDefault(); walk.keys.add(' '); if (!e.repeat) { if (walk.hold && vbAtServeLine()) vbTossStart('space'); else vbJump('attack', true); } return; }
   if (k === 'b' && !e.repeat) { e.preventDefault(); if (walk.setAim) vbManualSetCancel(); vbJump('block'); return; }
-  if (k === 't') { e.preventDefault(); if (!e.repeat) emoMenuOpen(); return; }   // 互動選單：按住 T，游標往左擊掌、往右嘲諷，放開確定
+  if (k === 't') { e.preventDefault(); if (!e.repeat) emoMenuOpen(); return; }   // 互動選單：按住 T 指一格、放開確定；開著再按 T＝換頁
   if (k === 'p' && !e.repeat) { e.preventDefault(); if (roomViewLock()) { toast(`房主規定：這場只能用${roomViewName()}`, 1800); return; } TP.manual = !tpActive(); toast(TP.manual ? '第三人稱：看得到自己和球（P 換回第一人稱）' : '第一人稱（P 換成第三人稱）', 1800); return; }
   if (k === 'f' && !e.repeat) { e.preventDefault(); passToFacing(); return; }
 
   if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) { e.preventDefault(); walk.keys.add(k); }
 }, true);
 addEventListener('blur', () => { walk.crouch = false; vbManualSetCancel(); });
-addEventListener('keyup', (e) => { const k = VBSettings.key(e); if (walk.setAim && !walk.setAim.shot && k === (walk.setAim.back ? 'oh' : 'sf')) vbManualSetRelease();   /* 放開 Q／E＝推球 */ if (k === 'crouch' || e.key === 'Control') walk.crouch = false; if (k === 't') emoMenuClose(true); if (k === 'v' && typeof vbReceiveEnd === 'function') vbReceiveEnd(); if (k === ' ') vbTossRelease('space'); if (k === ' ' && typeof vbJumpRelease === 'function') vbJumpRelease(); walk.keys.delete(k); });
+addEventListener('keyup', (e) => { const k = VBSettings.key(e); if (walk.setAim && !walk.setAim.shot && k === (walk.setAim.back ? 'oh' : 'sf')) vbManualSetRelease();   /* 放開 Q／E＝推球 */ if (k === 'crouch' || e.key === 'Control') walk.crouch = false; if (k === 't') emoMenuUp(); if (k === 'v' && typeof vbReceiveEnd === 'function') vbReceiveEnd(); if (k === ' ') vbTossRelease('space'); if (k === ' ' && typeof vbJumpRelease === 'function') vbJumpRelease(); walk.keys.delete(k); });
 addEventListener('blur', () => walk.keys.clear());
 addEventListener('blur', () => vbReceiveEnd());   // 視窗失焦：當作放開 V
 // 按鍵、滑鼠鍵卡住的保險（2026-11-18 使用者：Ctrl＋右鍵卡住後角色自己一直往右走）
@@ -18786,10 +18807,6 @@ function vbPointerRelease() { if (vbTossRelease('mouse')) return; const g = walk
 addEventListener('pointerup', (e) => { if (e.button === 0 || e.button === 2) vbPointerRelease(); });
 // 左右鍵一起按時瀏覽器只送一次放開（另一鍵的放開收不到）：滑鼠一動就照「現在真的按著哪些鍵」對一次；Ctrl 也一樣
 addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (walk.chargeArm || walk.charge || walk.tossChg?.src === 'mouse') && !(e.buttons & 3)) vbPointerRelease(); if (walk.crouch && walk.crouchCtrl && !e.ctrlKey) walk.crouch = false; });
-for (const el of document.querySelectorAll('#emo-menu [data-emo]')) {   // 沒鎖定滑鼠時：直接指、點選單
-  el.addEventListener('pointerenter', () => { if (EMO.menu) { EMO.menu.pick = el.dataset.emo; emoMenuDraw(); } });
-  el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (EMO.menu) { EMO.menu.pick = el.dataset.emo; emoMenuClose(true); } });
-}
 addEventListener('pointercancel', () => { vbManualSetCancel(); walk.chargeArm = null; walk.chargeArmGround = false; walk.charge = null; vbChgHud(); });
 addEventListener('blur', () => { walk.charge = null; walk.chargeArm = null; walk.chargeArmGround = false; vbChgHud(); });
 renderer.domElement.addEventListener('pointercancel', (e) => { if (walk.look && walk.look.id === e.pointerId) walk.look = null; });
@@ -28119,7 +28136,8 @@ function touchAimOf(dx, dy) {   // 拖曳量 → 方向偏移（左右各約 35 
   document.addEventListener('pointerdown', (e) => {
     if (!EMO.menu || !document.body.classList.contains('touch-ui') || (e.target.closest && e.target.closest('#temo'))) return;
     const op = e.target.closest && e.target.closest('#emo-menu [data-emo]');   // 選單按鈕每次打開重做，綁不到事件：這裡統一接
-    e.stopPropagation(); e.preventDefault(); if (op) EMO.menu.pick = op.dataset.emo; emoMenuClose(!!op);
+    e.stopPropagation(); e.preventDefault(); if (e.target.closest && e.target.closest('#emo-menu [data-page]')) { emoMenuPage(); return; }   /* 12-24 中間那顆＝換頁 */
+    if (op) EMO.menu.pick = op.dataset.emo; emoMenuClose(!!op);
   }, true);
   const gbtnStep = (on) => {
     // 還沒允許：顯示「開啟陀螺儀」；被拒絕：提示要關掉 App 重開（iPhone 拒絕後同一次開啟不能再問）

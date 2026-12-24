@@ -636,6 +636,8 @@ OK 繃 | Bandage | ばんそうこう
 動作 | Pose | 動き
 角色載入中… | Loading character… | キャラクターを読み込み中…
 左 | Left | 左
+上 | Up | 上
+下 | Down | 下
 右 | Right | 右
 ## 設定
 設定 | Settings | 設定
@@ -659,11 +661,11 @@ OK 繃 | Bandage | ばんそうこう
 落點圈 | Landing marker | 落下点マーク
 按鍵提示 | Key hints | 操作ヒント
 比賽／陪練預設第三人稱 | Third person by default | 初期視点を三人称にする
-第一人稱廣角鏡頭（像運動攝影機，看得更廣） | Wide first-person lens | 一人称の広角レンズ
+第一人稱廣角鏡頭 | Wide first-person lens | 一人称の広角レンズ
 顯示隊友耐力圈 | Show teammate stamina | 仲間のスタミナを表示
 顯示球員名牌 | Show name tags | 名札を表示
-顯示按鍵面板（練習房左下角） | Show key panel (practice) | 操作パネルを表示（練習）
-轉動手機轉視角（陀螺儀） | Turn phone to look (gyro) | スマホの傾きで視点操作（ジャイロ）
+練習按鍵面板 | Practice key panel | 練習の操作パネル
+轉動手機轉視角 | Tilt phone to look | 傾けて視点操作
 陀螺儀靈敏度 | Gyro sensitivity | ジャイロ感度
 顯示模式 | Display mode | 表示モード
 進入全螢幕 | Full screen | 全画面にする

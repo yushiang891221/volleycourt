@@ -39,7 +39,7 @@
 html{background:#0b1220}#plan-host{display:none!important}
 #game-loading{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:#0b1220;color:#e9eef7;transition:opacity .3s;font-family:'Noto Sans TC',sans-serif}
 #game-loading.done{opacity:0;pointer-events:none}#game-loading[hidden]{display:none}#game-loading .entry-box{width:min(420px,80vw)}#game-loading .entry-box h1{font-size:28px;color:#f5a268}#game-loading .entry-box small{color:#61cdb8;letter-spacing:3px}#game-loading .entry-box progress{width:100%;height:8px;accent-color:#ed9458}#game-loading .entry-box p{color:#a3b4ca}#game-loading .entry-box a{color:#f5a268}
-#ml-root{display:none;position:absolute;inset:0;z-index:5}html.ml-entry #game-loading:not(.done) #ml-root{display:block}html.ml-entry #game-loading:not(.done)>:not(#ml-root):not(#entry-fail){display:none!important}
+#ml-root{display:none;position:absolute;inset:0;z-index:5}html.ml-entry #game-loading{background:#0B1424}html.ml-entry #game-loading:not(.done) #ml-root{display:block}html.ml-entry #game-loading:not(.done)>:not(#ml-root):not(#entry-fail){display:none!important}
 #entry-fail{position:absolute;left:50%;top:50%;z-index:9;transform:translate(-50%,-50%);box-sizing:border-box;width:max-content;max-width:min(86vw,520px);margin:0;padding:16px 22px;background:#101723;border:3px solid #FFF4DF;color:#FFF4DF;font:900 18px/1.5 'Noto Sans TC','Microsoft JhengHei',sans-serif;text-align:center}#entry-fail[hidden]{display:none}#entry-fail:not([hidden])~.entry-box>:not(a){visibility:hidden}
 #ml-root .ml-back{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));z-index:9;padding:6px 12px;background:rgba(16,23,35,.82);color:#FFF4DF;border:1px solid rgba(255,244,223,.8);font:700 13px 'Noto Sans TC',sans-serif;text-decoration:none}
 #ranked-loading{display:none;position:absolute;inset:0;overflow:hidden;background:#07152e;color:#fff4df;font-family:'Noto Sans TC',sans-serif}
@@ -463,8 +463,9 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
      遊戲本體跟著載不起來 → 每次都「球館載入失敗」。舊 Safari（16 以前）不用新載入畫面；其他瀏覽器出過一次這種錯，這個分頁之後也不用 */
   let noMl = false; try { noMl = sessionStorage.getItem('vb.noML') === '1'; } catch (e) { /* 讀不到就照常 */ }
   if (noMl || /(?:iPhone|iPad|iPod).* OS 1[0-6]_\d|Version\/1[0-6][.\d]* (?:Mobile\/\w+ )?Safari/.test(navigator.userAgent)) { giveUp('舊 Safari'); return; }
+  let roomInit = null; try { const o = JSON.parse(sessionStorage.getItem('vb.roomInit') || 'null'); if (params.get('host') === '1' && Date.now() - o?.at < 5 * 60e3) roomInit = o; } catch (e) { /* 讀不到就等連上 */ }   /* 12-24 自己開的房間：場地、玩法先知道（js/room-flow-ui.js 套用後會清掉，所以一開始就讀） */
   (async () => {
-    const [{ mountMatchLoading, loadingTips }, A] = await Promise.all([import('./js/match-loading.js'), import('./js/appearance.js')]);
+    const [{ mountMatchLoading, loadingTips, loadingMap, mapName, roomLoading }, A] = await Promise.all([import('./js/match-loading.js'), import('./js/appearance.js')]);
     const myLook = A.readLook() ? A.myLookCode() : A.normalizeLook(A.readLook());
     const myName = [...(window.VBSettings?.values?.nickname || '球友')].slice(0, 12).join('');
     let opts, wait = [], devWait = [];   // wait：還不知道外觀的連線玩家 [隊, 第幾個, id]
@@ -479,14 +480,15 @@ html.ranked-entry #game-loading:not(.done) .entry-box{display:none}html.ranked-e
         if (!look) wait.push([t, k, id]);
         if (!bot && id !== me) devWait.push([t, k, id]);   /* 12-18 名條旁的裝置圖示：連上之後從遊戲拿（rankedPeerDev） */
         const cupTeam = plan.cup && Number.isInteger(plan.cup.teams?.[tt]) ? `${String.fromCharCode(65 + plan.cup.teams[tt])} 隊` : '';   /* 12-21 盃賽：名條寫第幾隊，不寫天梯段位、分數（盃賽不算積分） */
-        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: cupTeam || info.tier || (bot || placed >= 10 ? rankFor(rating) : `開啟天梯模式 ${placed}/10`), rating: !cupTeam && Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
+        return { name: id === me ? (info.name || myName) : info.name || (id && plan.names?.[id]) || `AI 球員 ${k + 1}`, title: info.title || (bot ? '電腦球員' : ''), tier: cupTeam || info.tier || (bot || placed >= 10 ? rankFor(rating) : `定級賽 ${placed}/10`), rating: !cupTeam && (bot || placed >= 10) && Number.isFinite(rating) ? rating : undefined, look, me: id === me, bot, id };
       }));
-      opts = { teams, tips: loadingTips('ranked'), ...(plan.cup ? { title: String(plan.cup.round || '盃賽').slice(0, 16) } : {}) };   /* 12-21 盃賽：中間那條寫場次（決賽、準決賽…），不寫 6 VS 6 */
+      const map = loadingMap(params);
+      opts = { teams, map, tips: loadingTips('ranked'), ...(plan.cup ? { mode: '大型盃賽', title: String(plan.cup.round || '盃賽').slice(0, 16), line: [mapName(map)] } : { mode: '積分賽', title: n > 2 ? '6 對 6' : '2 對 2', line: [mapName(map), '一局 15 分'] }) };   /* 12-21 盃賽：中間寫場次（決賽、準決賽…） */
     } else {
-      const you = { name: myName, look: myLook, me: true };
+      const code = (params.get('room') || '').replace(/[^\w-]/g, '').slice(0, 12), map = loadingMap(params);
       opts = params.has('room')
-        ? { solo: true, teams: [[you]], title: '自訂房間', sub: `房號<b>${(params.get('room') || '—').replace(/[^\w-]/g, '').slice(0, 12)}</b>`, tips: loadingTips('room') }
-        : { solo: true, teams: [[you]], ...(params.get('trial') === '1' ? { title: '體驗賽', tips: loadingTips('practice') } : params.get('tutorial') === '1' ? { title: '新手教學' } : { title: '練習模式', tips: loadingTips('practice') }) };
+        ? { solo: true, code: code || '—', ...roomLoading(code || '—', roomInit || window.__mlRoom), tips: loadingTips('room') }
+        : { solo: true, map, ...(params.get('trial') === '1' ? { title: '體驗賽', tips: loadingTips('practice') } : params.get('tutorial') === '1' ? { title: '新手教學' } : { title: '練習模式', tips: loadingTips('practice') }) };
     }
     const ml = await mountMatchLoading(document.getElementById('ml-root'), opts);
     if (window.__mlDone) { ml.destroy(); return; }

@@ -280,7 +280,7 @@
           + card('lessons', 'clay', 'tut', '新手教學', '六段基本操作', `<em class="pt-badge">${doneCount}/${sections.length}</em>`)
           + card('freeMenu', 'teal', 'free', '自由練習', '攻擊、舉球、接發球、發球')
           + card('setup', 'blue', 'drill', '挑戰模式', '一分鐘挑戰・排行榜')
-          + (root.VBClassStage ? card('classroom', 'sun', 'class', '排球小教室', '輪轉、位置、防守、球路、規則') : '')   // 12-23 使用者「做一個排球小教室」：場景在 13-z-classroom.js、畫面在 js/classroom.js
+          + (root.VBClassStage ? card('classroom', 'sun', 'class', '排球小教室', '輪轉、防守、球路、規則') : '')   // 12-23 使用者「做一個排球小教室」：場景在 13-z-classroom.js、畫面在 js/classroom.js
           + '</div>');
         return;
       }
