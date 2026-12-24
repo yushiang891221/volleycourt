@@ -69,6 +69,22 @@
 換頁 | Next page | 次へ
 T 換頁 | T: next page | Tで次へ
 空 | Empty | 空き
+## 整套造型
+整套 | Sets | セット
+清爽 | Fresh | さわやか
+街頭 | Street | ストリート
+熱血 | Fiery | 熱血
+冷靜 | Cool | クール
+清新 | Breezy | さわやか
+甜美 | Sweet | スイート
+帥氣 | Sharp | クール
+活力 | Lively | 元気
+之前的 {n} | Earlier {0} | 前の姿 {0}
+造型存到帳號失敗，稍後會再同步。 | Couldn't save your look. We'll sync it again later. | 見た目を保存できませんでした。あとでもう一度同期します。
+藍白球衣・短袖 | Blue & white, short sleeve | 青白・半袖
+藍白球衣・長袖 | Blue & white, long sleeve | 青白・長袖
+藍白球衣・短版 | Blue & white, cropped | 青白・ショート丈
+藍白球衣・無袖 | Blue & white, sleeveless | 青白・ノースリーブ
 今天的任務 | Today's missions | 今日のミッション
 每日 | Daily | デイリー
 新手七天 | First 7 days | 最初の7日間
@@ -91,6 +107,124 @@ T 換頁 | T: next page | Tで次へ
 拿到 {n} 次 MVP | Be MVP {0} times | MVPを{0}回
 玩 {n} 場娛樂模式 | Play {0} fun-mode matches | お楽しみモード{0}試合
 跟真人玩家對戰 {n} 場 | Play {0} matches vs people | 人と{0}試合対戦
+## 造型間
+造型 | Style | スタイル
+復原 | Undo | 元に戻す
+全身 | Full body | 全身
+頭髮 | Hair | 髪
+臉 | Face | 顔
+頭上 | Headwear | 頭
+眼睛 | Eyes | 目
+眉毛 | Brows | 眉
+眉色 | Brow color | 眉の色
+特徵 | Marks | 特徴
+眼鏡 | Glasses | メガネ
+項鍊 | Necklace | ネックレス
+袖套 | Sleeves | アームカバー
+護肘 | Elbow | 肘
+護腕 | Wrist | 手首
+膠帶 | Tape | テープ
+護踝 | Ankle | 足首
+球鞋 | Shoes | シューズ
+襪色 | Sock color | 靴下の色
+不貼 | None | なし
+不要儲存 | Don't save | 保存しない
+還沒儲存 | Not saved yet | まだ保存していません
+繼續改 | Keep editing | 続ける
+已儲存 | Saved | 保存しました
+已存好 | Saved | 保存しました
+自己改 | Customize | 自分で変える
+換掉 | Replace | 入れ替える
+退一格 | Back | 一つ消す
+長袖不能戴 | Long sleeves | 長袖は不可
+換掉帽子 | Removes cap | 帽子を外す
+換掉頭帶 | Removes band | バンドを外す
+換掉耳機 | Removes phones | ヘッドホンを外す
+換掉袖套 | Removes sleeve | カバーを外す
+換掉護肘 | Removes elbow | 肘を外す
+換掉護腕 | Removes wrist | 手首を外す
+我的 {n} | Mine {0} | マイ {0}
+球隊 {n} | Team {0} | チーム {0}
+{n} 個 | {0} | {0} 個
+橘色 {n} | Orange {0} | オレンジ {0}
+藍白 {n} | Blue {0} | 青白 {0}
+球隊 {n} 號 | Team {0} | チーム {0}
+限量 {n} | Limited {0} | 限定 {0}
+橘色短袖 | Orange short | オレンジ半袖
+橘色長袖 | Orange long | オレンジ長袖
+橘色短版 | Orange crop | オレンジ短め
+橘色無袖 | Orange tank | オレンジ袖なし
+藍白短袖 | Blue short | 青白半袖
+藍白長袖 | Blue long | 青白長袖
+藍白短版 | Blue crop | 青白短め
+藍白無袖 | Blue tank | 青白袖なし
+把現在的造型存到我的 {n} | Save this look to Mine {0} | この姿をマイ {0} に保存
+我的 {n} 換成現在的造型 | Replace Mine {0} with this look | マイ {0} をこの姿にする
+輪盤至少要放 1 個 | Keep at least 1 on the wheel | ホイールに1つ以上必要です
+儲存失敗，請再按一次 | Save failed, please try again | 保存できませんでした。もう一度押してください
+存到帳號失敗，稍後會再同步 | Account sync failed, will retry later | アカウントに保存できませんでした。後で同期します
+球衣存到帳號失敗 | Jersey sync failed | ユニフォームを保存できませんでした
+換球失敗 | Ball change failed | ボールを変更できませんでした
+輪盤存檔失敗 | Wheel save failed | ホイールを保存できませんでした
+黑帽子 | Black cap | 黒の帽子
+白帽子 | White cap | 白の帽子
+白頭帶 | White band | 白バンド
+黑頭帶 | Black band | 黒バンド
+紅頭帶 | Red band | 赤バンド
+藍頭帶 | Blue band | 青バンド
+霧白耳機 | White phones | 白ヘッドホン
+午夜藍耳機 | Navy phones | 紺ヘッドホン
+曜石黑耳機 | Black phones | 黒ヘッドホン
+煙燻粉耳機 | Pink phones | ピンクヘッドホン
+鼠尾草耳機 | Sage phones | 緑ヘッドホン
+薰衣草耳機 | Lilac phones | 紫ヘッドホン
+粗框眼鏡 | Thick frame | 太めメガネ
+細框眼鏡 | Thin frame | 細めメガネ
+墨鏡 | Shades | サングラス
+銀項鍊 | Silver | シルバー
+金項鍊 | Gold | ゴールド
+單手白 | One white | 片腕 白
+單手黑 | One black | 片腕 黒
+雙手白 | Both white | 両腕 白
+雙手黑 | Both black | 両腕 黒
+黑護肘 | Black elbow | 黒の肘
+白護肘 | White elbow | 白の肘
+白護腕 | White wrist | 白の手首
+黑護腕 | Black wrist | 黒の手首
+白膠帶 | White tape | 白テープ
+黑護踝 | Black ankle | 黒の足首
+黑護膝 | Black knee | 黒の膝
+白護膝 | White knee | 白の膝
+基本款 | Basic | 基本
+白黑 | White black | 白黒
+白銀 | White silver | 白銀
+白紅 | White/red | 白赤
+白灰青 | Gray/teal | 灰青
+白金 | White/gold | 白金
+全黑 | All black | 全黒
+海軍藍 | Navy | ネイビー
+紅白 | Red/white | 赤白
+螢光黃 | Neon | 蛍光黄
+白藍 | White/blue | 白青
+建立角色 | Create player | キャラクター作成
+貓耳雙馬尾 | Cat ears | 猫耳ツイン
+髮夾短髮 | Hairpin | ヘアピン
+長直髮 | Straight | ストレート
+齊瀏海雙辮 | Twin tails | 前髪ツイン
+瀏海鮑伯 | Bangs bob | 前髪ボブ
+側馬尾 | Side tail | サイド結び
+染髮 | Dye | ヘアカラー
+染色 | Dye color | カラー
+不染 | None | なし
+髮尾 | Tips | 毛先
+臉旁 | Face frame | 顔まわり
+內層 | Inner | インナー
+瀏海 | Bangs | 前髪
+還沒染 | No dye yet | 未カラー
+換髮型、臉、球衣和配件，也能存三套。 | Change your hair, face, jersey and accessories, and save three looks. | 髪型、顔、ユニフォーム、アクセサリーを変えて、3つまで保存できます。
+經典黃藍球 | Classic | クラシック
+紅白藍膠面球 | Tricolor | トリコロール
+紅綠白旋風球 | Whirlwind | つむじ風
 觀戰 | Watch | 観戦
 ## 整套造型
 整套 | Sets | セット
@@ -108,3 +242,4 @@ T 換頁 | T: next page | Tで次へ
 藍白球衣・長袖 | Blue & white, long sleeve | 青白・長袖
 藍白球衣・短版 | Blue & white, cropped | 青白・ショート丈
 藍白球衣・無袖 | Blue & white, sleeveless | 青白・ノースリーブ
+頭頂 | Top | トップ

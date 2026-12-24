@@ -104,7 +104,9 @@ async function askSkip() {   // 顯示登入畫面，等到他按「先不登入
 }
 export async function askLogin() {   // 訪客在大廳按了鎖住的功能（js/guest.js login）
   if (document.querySelector('.acct')) return;
-  service = service || await getAccountService(); const top = [...document.querySelectorAll('dialog[open]')].pop(); top?.close?.();   // 大視窗會蓋住登入畫面
+  service = service || await getAccountService(); const top = [...document.querySelectorAll('dialog[open]')].pop();
+  if (top?._dirty?.()) { top._ask(() => askLogin()); return; }   // 造型間改到一半：先問要不要儲存
+  top?.close?.();   // 大視窗會蓋住登入畫面
   await askSkip();
 }
 export async function accountGate({ login = false } = {}) {
