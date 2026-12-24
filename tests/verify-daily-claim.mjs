@@ -42,7 +42,7 @@ async function page({ test = false, daily = true, claimed = [1], api = {}, ls = 
   assert.equal((await page({ daily: false, claimed: all })).btn.hidden, true);
 }
 { // 測試站：只記在這台，不送到正式帳號；重新整理還記得
-  const ls = {}, a = await page({ test: true, ls }); await a.open(); await a.claim(); assert.equal(a.times('daily'), 0, '測試站不能動到正式帳號的金幣'); assert.match(a.msg(), /測試站.*25 金幣/);
-  const b = await page({ test: true, ls }); await b.open(); assert.deepEqual(b.q('.lw7-dc').map((x) => x.textContent), ['已領', '已領', '15']);
+  const ls = {}, a = await page({ test: true, ls }); await a.open(); a.tab('daily'); await a.claim(); assert.equal(a.times('daily'), 0, '測試站不能動到正式帳號的金幣'); assert.match(a.msg(), /測試站.*25 金幣/);
+  const b = await page({ test: true, ls }); await b.open(); b.tab('daily'); assert.deepEqual(b.q('.lw7-dc').map((x) => x.textContent), ['已領', '已領', '15']);
 }
 console.log('PASS 任務面板：分頁、領取一次、領過、斷線、七天領完、沒有每日、測試站只記本機');
