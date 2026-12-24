@@ -284,6 +284,7 @@ function offerTutorial(){
  if(tutorialWelcomeHandled)return;
  try {
   if(localStorage.getItem('vb.tutorial.welcome')==='1' || localStorage.getItem('vb.tutorial.graduated')==='1')return;
+  if(localStorage.getItem('vb.trial.done')==='1')return;   // 12-24 訪客第一場打完過（場上已經教過）：不再問要不要去新手教學；練習裡照樣有
  } catch {}
  tutorialWelcomeHandled=true;
  $('tutorial-welcome').showModal();
