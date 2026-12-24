@@ -24185,10 +24185,10 @@ const FPB_SOFT_UP = 0.6, FPB_SF = { d: 0, dv: 0, ts: 0, tv: 0, y: null, yv: 0, l
 function fpbSpring(x, v, to, w, dt) { const d = x - to, k = (v + w * d) * dt, e = Math.exp(-w * dt); return [to + (d + k) * e, (v - w * k) * e]; }   // 回傳 [位置, 速度]；每秒幾格都一樣
 // 攔網貼著網子起跳、落地：手甩過去會碰到網子，整個人被推開 40 公分左右再回來（手才不會穿網）→ 鏡頭跟著頭一格彈 45 公分。改成鏡頭慢慢往後（留在頭前面沒有身體，不會破圖）；頭回來時最多只慢 6 公分
 // 退太慢的話起跳那一瞬間離手太近，兩隻手佔畫面 39 → 52.7%（verify-fp-clip 上限 52）→ 12 改 18，49.9%（GitHub 實際量，男生長袖）。使用者還沒說可以上正式站，先只在測試站
-const FPB_BACK_W = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 18 : 12;
+const FPB_BACK_W = 18;   // 使用者 12-24 看過測試站「可以，上正式站」（以前 12）
 function fpbSoftBack(d, dt) { const S = FPB_SF; [S.d, S.dv] = fpbSpring(S.d, S.dv, d, FPB_BACK_W, dt); if (S.d > d + 0.06) { S.d = d + 0.06; S.dv = 0; } return S.d = Math.max(0, S.d); }
 // 往下看時畫面本來就在眼睛下面 9 公分，撲球、接球只准到 5 公分 → 開始和結束各跳 4 公分。使用者還沒說可以上正式站，先只在測試站
-const FPB_LOW_NEW = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const FPB_LOW_NEW = true;   // 使用者 12-24 看過測試站「可以，上正式站」
 function fpbSoftPos(app, cam0, E, ffx, ffz, dt) {
   const S = FPB_SF, on = walk.dive || walk.down > 0 || walk.recv || walk.crouch, y = cam0.y + app.y, f = app.x * ffx + app.z * ffz;
   S.hold = walk.air ? 0 : on ? 0.6 : Math.max(0, S.hold - dt);
