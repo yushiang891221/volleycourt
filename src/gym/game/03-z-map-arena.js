@@ -95,6 +95,7 @@ function arenaCrowdTex(seat = () => ['#1B3A78', '#2450A0', '#16305F']) {   // se
 }
 // 場邊 LED 擋板、二樓前緣的燈帶
 function arenaLedTex(h, big) {
+  if (ARENA_NY_ON) return arenaNyLed(h, big);   // 過年換裝（03-z-map-arena-ny.js）
   return canvasTex(2048, h, (c, W, H) => {
     c.fillStyle = ARENA_C.navy; c.fillRect(0, 0, W, H);
     const F = (px) => `italic 900 ${px}px "Anton", "Arial Black", "Noto Sans TC", "Microsoft JhengHei", sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'center';
@@ -225,7 +226,7 @@ function arenaRoof() {
   for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), bm), a = (i * Math.PI) / 2; m.position.set(Math.sin(a) * 2.6, 0, Math.cos(a) * 2.6); m.rotation.y = a; m.raycast = () => {}; B.add(m); }
   for (const [w, h, y] of [[5.4, 0.3, 1.4], [5.4, 0.3, -1.4], [5.1, 2.6, 0]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), dk); m.position.y = y; m.raycast = () => {}; B.add(m); }
   for (const [x, z] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 4.5, 5), dk); m.position.set(x, 3.6, z); m.raycast = () => {}; B.add(m); }
-  g.add(B); ARENA.key = ''; return g;
+  g.add(B); if (ARENA_NY_ON) g.add(arenaNyRoof()); ARENA.key = ''; return g;
 }
 // 球員通道：出入口那一邊，一樓看台中間的黑色門洞
 function arenaTunnel() {
@@ -236,7 +237,7 @@ function arenaTunnel() {
 }
 function arenaBuild() {
   const g = new THREE.Group(); g.userData.mapScene = true; ARENA.roof = arenaRoof();
-  g.add(arenaFloor(), arenaStands(), ARENA.roof, arenaTunnel()); if (ARENA.lampMirror) { g.add(ARENA.lampMirror); ARENA.lampMirror = null; } return g;
+  g.add(arenaFloor(), arenaStands(), ARENA.roof, arenaTunnel()); if (ARENA.lampMirror) { g.add(ARENA.lampMirror); ARENA.lampMirror = null; } if (ARENA_NY_ON) g.add(arenaNyPaper()); return g;
 }
 function arenaBoardDraw(d) {
   const { cv, tex } = ARENA.board, c = cv.getContext('2d'), F = (w, px) => `${w} ${px}px "Arial Black", "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
@@ -252,6 +253,7 @@ function arenaBoardDraw(d) {
 function arenaTick(dt) {
   ARENA.t += dt; if (ARENA.ribbon) ARENA.ribbon.offset.x = (ARENA.t * 0.012) % 1;
   if (ARENA.roof) ARENA.roof.visible = camera.position.y < 11;
+  if (ARENA_NY_ON) arenaNyTick(dt);
   if (ARENA.board) {
     const d = VM.on ? { names: [vmTeamLabel(0), vmTeamLabel(1)], sc: [...(VM.sc || [0, 0])], sets: typeof vmMulti === 'function' && vmMulti() ? [...(VM.sets || [0, 0])] : null } : null, k = JSON.stringify(d);
     if (k !== ARENA.key) { ARENA.key = k; arenaBoardDraw(d); }
