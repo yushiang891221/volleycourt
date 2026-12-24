@@ -178,7 +178,7 @@ function open() {
 }
 
 function mount() {
-  if (btn) return;
+  if (btn || window.VBGuest?.on) return;   // 訪客（沒登入）不讀任務；大廳的任務鍵由 js/guest-lobby.js 上鎖
   css();
   btn = mk('button', 'lw7-btn'); btn.type = 'button'; btn.id = 'login-week-open'; btn.hidden = true; btn.title = '七天任務';
   btn.append(mk('span', 'lw7-ico', '🎁'), mk('span', 'lw7-lbl', '七天任務'), mk('i', 'lw7-dot'));
