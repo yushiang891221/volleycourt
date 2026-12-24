@@ -15,6 +15,8 @@ const FAKE = `(() => { const plan = [[{coins:50},[['login',1],['play',1],['kill'
   const S = window.__S = { claimed: [1], day: 5, daily: { day: '2027-03-01', tasks: [{k:'play',need:2,coins:10,have:2,claimed:false},{k:'perfect',need:3,coins:15,have:3,claimed:false},{k:'fun',need:1,coins:15,have:0,claimed:false}] } }; window.__calls = [];
   window.__vbWeekApi = async (op, arg) => { window.__calls.push(op); if (op === 'tee') return 0; if (op === 'daily') { let c = 0; for (const t of S.daily.tasks) if (!t.claimed && t.have >= t.need) { t.claimed = true; c += t.coins; } return { coins: c }; }
     return JSON.parse(JSON.stringify({ today: '2027-03-01', ...(S.daily && { daily: S.daily }), balls: ['classic'], ball: 'classic', sprays: [], days: plan.map(([gift, t], i) => ({ day: i + 1, open: i < S.day, opens: '2027-03-0' + (i + 1), done: i === 0, claimed: S.claimed.includes(i + 1), gift, tasks: t.map(([k, need]) => ({ k, need, have: i === 0 ? need : i < S.day ? Math.min(1, need) : 0 })) })) })); }; })();`;
+// 有不對的先記下來、照樣拍完，一次看齊
+const bad = [], A = new Proxy(assert, { get: (o, k) => (...a) => { try { o[k](...a); } catch (e) { bad.push(e.message.slice(0, 700)); } } });
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://prod.test:${server.address().port}/`, prof = fs.mkdtempSync(path.join(os.tmpdir(), 'daily-panel-'));
   const br = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--window-size=1280,720', '--no-first-run', '--mute-audio', '--disable-background-networking', '--host-resolver-rules=MAP prod.test 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', `--unsafely-treat-insecure-origin-as-secure=${base.slice(0, -1)}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: 'ignore', windowsHide: true });
@@ -36,28 +38,28 @@ const FAKE = `(() => { const plan = [[{coins:50},[['login',1],['play',1],['kill'
       await send('Page.navigate', { url: base + 'index.html#lobby' }); await until('訪客大廳', `window.VBIntro?.entered === true && window.VBGuest?.on === true && !!document.querySelector('[data-l2=task]')`); await sl(800);
       errs = []; await ev(`window.VBGuest = { ...window.VBGuest, on: false, blocked: () => false, ask: () => false }; import('/js/login-week.js?panel')`); await until('任務鍵', `!!document.getElementById('login-week-open')`); await sl(300);
     };
-    const open = async () => { await ev(`document.getElementById('login-week')?.open && document.getElementById('login-week').close(); document.getElementById('login-week-open').click()`); await sl(700); };
+    const open = async () => { await ev(`document.getElementById('login-week')?.open && document.getElementById('login-week').close(); document.getElementById('login-week-open').onclick()`); await until('任務面板', `document.getElementById('login-week')?.open`, 8000); await sl(700); };   // 不用 .click()：訪客大廳會把點擊攔下來去登入
     const reload = async () => { await ev(`document.getElementById('login-week')?.close(); document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))`); await sl(400); };
     const look = () => ev(`(() => { const d = document.getElementById('login-week'), q = (s) => [...d.querySelectorAll(s)], b = d.querySelector('.lw7-body'), r = d.getBoundingClientRect();
       const nav = d.querySelector('.lw7-tabs'), hx = d.querySelector('.k-x').getBoundingClientRect(), nr = nav.getBoundingClientRect();
       return { kit: !!nav.closest('.k-h'), tabs: nav.hidden ? [] : q('.lw7-tabs button').map((x) => x.textContent + (x.getAttribute('aria-selected') === 'true' ? '*' : '') + (x.lastChild.hidden ? '' : '!')), top: getComputedStyle(d.querySelector('.lw7-top')).display, navOk: nav.hidden || nr.right <= hx.left,
         rows: q('.lw7-tasks li').map((l) => l.querySelector('.lw7-tn').textContent), cut: q('.lw7-tn, .lw7-claim, .lw7-tabs button, .lw7-dc, .lw7-st').filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent), scroll: b.scrollHeight - b.clientHeight, claim: d.querySelector('.lw7-claim').textContent, off: d.querySelector('.lw7-claim').disabled, out: r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1, h: Math.round(b.clientHeight) }; })()`);
-    const good = (s, what) => { assert.deepEqual([s.kit, s.top, s.navOk, s.cut, s.out], [true, 'none', true, [], false], what + '：外框、分頁、截字 ' + JSON.stringify(s)); assert.ok(s.scroll <= 1, what + '：要捲 ' + s.scroll); };
+    const good = (s, what) => { A.deepEqual([s.kit, s.top, s.navOk, s.cut, s.out], [true, 'none', true, [], false], what + '：外框、分頁、截字 ' + JSON.stringify(s)); A.ok(s.scroll <= 1, what + '：要捲 ' + s.scroll); };
     const btn = () => ev(`!document.getElementById('login-week-open').hidden`), tab = async (k) => { await ev(`document.querySelector('.lw7-tabs [data-k=${k}]').click()`); await sl(250); };
 
-    await lobby(1280, 720, false); assert.equal(await btn(), true); assert.equal(await ev(`!document.querySelector('.lw7-dot').hidden`), true, '有東西可以領要亮紅點');
-    await open(); let s = await look(); await shot('1-電腦每日'); good(s, '電腦每日'); assert.deepEqual(s.tabs, ['每日*!', '新手七天']); assert.deepEqual(s.rows, ['打完 2 場比賽', '完美接球 3 次', '玩 1 場娛樂模式']); assert.equal(s.claim, '領取 25 金幣');
-    await ev(`document.querySelector('.lw7-claim').click()`); await sl(700); s = await look(); await shot('2-電腦領完兩個'); good(s, '領完'); assert.deepEqual([s.claim, s.off, s.tabs[0]], ['做完就能領', true, '每日*']); assert.equal(await ev(`document.querySelector('.lw7-msg').textContent`), '領到 25 金幣'); assert.equal(await ev(`__calls.filter((x) => x === 'daily').length`), 1);
-    await tab('week'); s = await look(); await shot('3-電腦七天'); good(s, '電腦七天'); assert.deepEqual(s.tabs, ['每日', '新手七天*']);
-    await ev(`__S.claimed = [1,2,3,4,5,6,7]`); await reload(); assert.equal(await btn(), true, '七天領完，任務鍵還在'); await open(); s = await look(); await shot('4-七天都領完'); good(s, '七天都領完'); assert.deepEqual(s.tabs, []); assert.equal(s.rows.length, 3);
-    await ev(`__S.daily = null`); await reload(); assert.equal(await btn(), false, '沒有每日、七天也領完：鍵收起來');
-    await ev(`__S.claimed = [1]`); await reload(); assert.equal(await btn(), true); await open(); s = await look(); good(s, '資料庫還沒貼 084'); assert.deepEqual([s.tabs, s.rows.length], [[], 5], '照舊只有七天'); assert.deepEqual(errs, []);
+    await lobby(1280, 720, false); A.equal(await btn(), true); A.equal(await ev(`!document.querySelector('.lw7-dot').hidden`), true, '有東西可以領要亮紅點');
+    await open(); let s = await look(); await shot('1-電腦每日'); good(s, '電腦每日'); A.deepEqual(s.tabs, ['每日*!', '新手七天']); A.deepEqual(s.rows, ['打完 2 場比賽', '完美接球 3 次', '玩 1 場娛樂模式']); A.equal(s.claim, '領取 25 金幣');
+    await ev(`document.querySelector('.lw7-claim').click()`); await sl(700); s = await look(); await shot('2-電腦領完兩個'); good(s, '領完'); A.deepEqual([s.claim, s.off, s.tabs[0]], ['做完就能領', true, '每日*']); A.equal(await ev(`document.querySelector('.lw7-msg').textContent`), '領到 25 金幣'); A.equal(await ev(`__calls.filter((x) => x === 'daily').length`), 1);
+    await tab('week'); s = await look(); await shot('3-電腦七天'); good(s, '電腦七天'); A.deepEqual(s.tabs, ['每日', '新手七天*']);
+    await ev(`__S.claimed = [1,2,3,4,5,6,7]`); await reload(); A.equal(await btn(), true, '七天領完，任務鍵還在'); await open(); s = await look(); await shot('4-七天都領完'); good(s, '七天都領完'); A.deepEqual(s.tabs, []); A.equal(s.rows.length, 3);
+    await ev(`__S.daily = null`); await reload(); A.equal(await btn(), false, '沒有每日、七天也領完：鍵收起來');
+    await ev(`__S.claimed = [1]`); await reload(); A.equal(await btn(), true); await open(); s = await look(); good(s, '資料庫還沒貼 084'); A.deepEqual([s.tabs, s.rows.length], [[], 5], '照舊只有七天'); A.deepEqual(errs, []);
     console.log('過：電腦（每日、領取、七天、七天都領完、還沒貼 084）');
     for (const [w, h, lang] of [[844, 390, 'zh'], [640, 360, 'zh'], [844, 390, 'en'], [844, 390, 'ja'], [1280, 720, 'en'], [1280, 720, 'ja']]) {
       const phone = w < 1000, what = `${phone ? '手機' : '電腦'}${w}x${h}-${lang}`; await lobby(w, h, phone, lang);
-      await open(); s = await look(); await shot(`5-${what}-每日`); good(s, what + ' 每日'); if (lang !== 'zh') assert.ok(!s.rows.some((x) => /打完|完美接球|娛樂/.test(x)), '要翻譯：' + s.rows);
-      await tab('week'); await ev(`document.querySelectorAll('.lw7-day')[4].click()`); s = await look(); await shot(`5-${what}-七天`); assert.deepEqual([s.navOk, s.out], [true, false], what + ' 七天'); console.log(`過：${what}（內容高 ${s.h}；七天那頁多 ${s.scroll}${s.cut.length ? '、截字 ' + s.cut : ''}）`);
+      await open(); s = await look(); await shot(`5-${what}-每日`); good(s, what + ' 每日'); if (lang !== 'zh') A.ok(!s.rows.some((x) => /打完|完美接球|娛樂/.test(x)), '要翻譯：' + s.rows);
+      await tab('week'); await ev(`document.querySelectorAll('.lw7-day')[4].click()`); s = await look(); await shot(`5-${what}-七天`); A.deepEqual([s.navOk, s.out], [true, false], what + ' 七天'); console.log(`過：${what}（內容高 ${s.h}；七天那頁多 ${s.scroll}${s.cut.length ? '、截字 ' + s.cut : ''}）`);
     }
-    assert.deepEqual(errs, []); console.log('PASS 任務面板');
+    A.deepEqual(errs, []); if (bad.length) throw new Error(`${bad.length} 個不對：\n` + bad.join('\n---\n')); console.log('PASS 任務面板');
   } catch (e) { code = 1; console.error('✗', e.message); } finally { clearTimeout(stop); kill(br); server.close(); await sl(300); try { fs.rmSync(prof, { recursive: true, force: true }); } catch { /* 還在關 */ } process.exit(code); }
 })();
