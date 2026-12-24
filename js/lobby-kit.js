@@ -73,8 +73,8 @@ function seg(s) {
 
 // ── 12-24 使用者「全部介面點了不要整個畫面切 上下還是要在」：大面板只換中間，不蓋全畫面 ──
 //   用 show() 不用 showModal()：上面的功能列、下面的隊伍和聊天照樣按得到，按別顆就換過去。
-//   左邊「玩」的（房間、練習、比賽）放在四條海報右邊；其他的放在上下兩排中間（左右兩邊先滑出去）。
-const CENTER = '#l2-rooms, #cup-panel, #room-dialog', de = document.documentElement, native = HTMLDialogElement.prototype.showModal;
+//   左邊「玩」的（房間、練習）放在四條海報右邊；其他的放在上下兩排中間（左右兩邊先滑出去）。
+const CENTER = '#l2-rooms, #room-dialog', de = document.documentElement, native = HTMLDialogElement.prototype.showModal;
 const isKit = (d) => Object.keys(K).some((s) => d.matches(s));
 let stack = [], hit = null;   // hit＝剛剛按的地方（從那個方向滑出來）
 export const topPanel = () => { stack = stack.filter((d) => d.open && d.isConnected); return stack[stack.length - 1] || null; };
@@ -88,7 +88,7 @@ function put(d) {
 }
 const refresh = () => {
   for (const d of document.querySelectorAll('dialog[open]')) { dress(d); d._onOpen?.(); d.querySelectorAll('select[data-kit]').forEach((s) => s._kit?.()); }
-  const t = topPanel(), small = de.classList.contains('m-touch'), kind = (d) => (!d.matches(CENTER) || (small && d.matches('#cup-panel, #room-dialog')) ? 'wide' : d.id === 'cup-panel' ? 'half' : 'center'), z = t ? kind(t) : '';   // half＝比賽：賽程比較寬，右邊三張貼紙讓開
+  const t = topPanel(), small = de.classList.contains('m-touch'), kind = (d) => (!d.matches(CENTER) || (small && d.matches('#room-dialog')) ? 'wide' : 'center'), z = t ? kind(t) : '';   // 比賽也是滿版，左邊滑走（12-24 使用者「大型盃賽是要滿的吧」）
   for (const d of stack) { d.classList.toggle('k-under', d !== t); d.dataset.zone = kind(d); }
   de.classList.toggle('kit-on', !!t); if (z) de.dataset.kz = z; else delete de.dataset.kz;
   if (refresh.t !== t) { refresh.t = t; dispatchEvent(new CustomEvent('vb-kit', { detail: t })); }

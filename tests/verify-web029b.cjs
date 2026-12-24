@@ -4,9 +4,9 @@ const read=p=>fs.readFileSync(require('node:path').join(__dirname,'..',p),'utf8'
 const lobby=read('js/lobby.js'),party=read('js/lobby-party.js'),ranked=read('js/lobby-ranked.js');
 const sent=[],api={canLead:()=>true},send=m=>sent.push(m);
 vm.runInNewContext(party.slice(party.indexOf('  api.onStartMatch ='),party.indexOf('  api.leaveParty =')),{api,send});
-api.onStartMatch('6v6');api.onCancelMatch();api.onStartAI();
-assert.deepEqual(sent.map(m=>JSON.parse(JSON.stringify(m))),[{k:'mm-start',mode:'6v6'},{k:'mm-cancel'},{k:'mm-ai-now'}]);
-api.canLead=()=>false;api.onStartMatch('2v2');api.onCancelMatch();assert.equal(sent.length,4);
+api.onStartMatch('6v6');api.onCancelMatch();
+assert.deepEqual(sent.map(m=>JSON.parse(JSON.stringify(m))),[{k:'mm-start',mode:'6v6'},{k:'mm-cancel'}]);
+api.canLead=()=>false;api.onStartMatch('2v2');api.onCancelMatch();assert.equal(sent.length,3);
 const stored=new Map(),notices=[],states=[],location={href:''};
 const ctx={URLSearchParams,location,sessionStorage:{setItem:(k,v)=>stored.set(k,v)},localStorage:{setItem:(k,v)=>stored.set(k,v)},notify:m=>notices.push(m),window:{PlayOneLobby:{setMatchState:m=>states.push(m)}},VBLobby:{carry:q=>q.set('lobby','ws://test')}};
 const handler=lobby.slice(lobby.indexOf(" if(m.k==='mm-status')"),lobby.indexOf(" if(m.k==='party')window"));
@@ -21,7 +21,7 @@ for(const host of [true,false]){
  assert.equal(q.get('host'),host?'1':null);assert.equal(stored.get('po.lobby.page'),'home');
 }
 assert.match(ranked,/disabled = !leader && match.state !== 'searching'/);
-assert.match(ranked,/!match.canAI/);
+assert.doesNotMatch(ranked,/match-ai/);
 console.log('PASS 大廳訊息、隊員取消、sessionStorage、網址與 carry');
 let timers=[];
 const sandbox={window:{},Date,setTimeout:f=>(timers.push(f),timers.length),clearTimeout(){},setInterval:()=>1,clearInterval(){}};

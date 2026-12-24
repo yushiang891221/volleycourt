@@ -56,10 +56,10 @@ function loginScreen(message = inAppBrowser() ? '這裡不能登入 Google，請
   });
 }
 
-function nicknameScreen(hint = '') {
+function nicknameScreen() {
   return new Promise(resolve => {
-    const el = panel(`<span class="eyebrow">WELCOME TO THE COURT</span><h2>取一個暱稱</h2><p>球友會在球場上看到這個名字（2～8 個字）。</p>
-      <form><input maxlength="8" autocomplete="nickname" placeholder="你的暱稱" value=""><button class="acct-orange">確定</button></form><div class="acct-err" role="status">${hint}</div>`);
+    const el = panel(`<span class="eyebrow">WELCOME TO THE COURT</span><h2>取一個暱稱</h2><p>球友會在球場上看到這個名字（2～8 個字），取好就不能改。</p>
+      <form><input maxlength="8" autocomplete="nickname" placeholder="你的暱稱" value=""><button class="acct-orange">確定</button></form><div class="acct-err" role="status"></div>`);
     const input = el.querySelector('input'), err = el.querySelector('.acct-err'), btn = el.querySelector('button');
     input.value = (window.VBSettings && window.VBSettings.values.nickname) || ''; input.focus();
     el.querySelector('form').onsubmit = async e => {
@@ -97,10 +97,10 @@ export async function accountGate() {
         try { const g = await import('./session-guard.js'); if (g.hasClaim()) g.watch(); else await g.claim(); } catch {}
         return 'account';
       }
-      const local = { owner: owner || uid, nickname: window.VBSettings && window.VBSettings.values.nickname, appearance: readLook() };
+      const local = { owner: owner || uid, appearance: readLook() };   // 12-24 名字取好就不能改：這台電腦存的名字不自動帶進帳號，只先填在取名畫面讓他確認
       const r = await service.migrate(local); profile = r.profile;
       store.set(OWNER_KEY, uid); if (!owner) trialStep('login');   // 體驗過的裝置第一次登入（沒體驗過的由 trial-steps.js 擋掉）
-      if (!profile.nickname) await nicknameScreen(r.nicknameConflict ? '這個暱稱已有人使用，請換一個。' : '');
+      if (!profile.nickname) await nicknameScreen();
       else cacheNickname(profile.nickname);
       if (owner && owner !== uid) store.del(SEX_LOOKS_KEY);   // 這台電腦存的男女外觀是別的帳號的：不要帶進來
       // 外觀：帳號有就用帳號的（覆蓋本機），沒有就讓 intro 開捏臉畫面
@@ -188,13 +188,12 @@ export async function syncTeamWear(svc = service) {
 addEventListener('vb-team-change', () => { syncTeamWear().catch(() => {}); });
 
 let watching = false;
-function watchNickname() {   // 設定裡改暱稱 → 同步到帳號
+function watchNickname() {   // 12-24 使用者：名字取好就不准再改 → 這台電腦的名字跟帳號不一樣就換回帳號的
   if (watching) return; watching = true;
-  addEventListener('vb-settings-change', async () => {
+  addEventListener('vb-settings-change', () => {
     const name = window.VBSettings && window.VBSettings.values.nickname;
-    if (syncing || !service || !profile || !name || name === profile.nickname) return;
-    try { profile = await service.save({ nickname: name }); rememberSync(); }
-    catch (e) { cacheNickname(profile.nickname); alert((e && e.message) || '暱稱儲存失敗'); }
+    if (syncing || !profile?.nickname || name === profile.nickname) return;
+    cacheNickname(profile.nickname);
   });
 }
 

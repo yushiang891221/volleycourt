@@ -11,7 +11,7 @@ assert(js.includes("matchMedia('(pointer: coarse), (max-width: 819px)')"));
 assert(js.includes("const slim = () => mobile.matches && (!document.documentElement.classList.contains('po-hud-m') || mode === '6v6');"));
 assert(js.includes('setParty(slim() ? party.slice(0, 1) : party)'));
 assert(css.includes('.avatar-card'));
-assert(js.includes('!match.canAI'));   /* WEB-029：「直接用 AI 開打」改看伺服器給的 canAI（等滿 10 秒） */
+assert(!js.includes('match-ai') && !h.includes('match-ai'), '不該再有「直接用 AI 開打」（12-24 使用者拿掉：時間到伺服器會自己補電腦）');
 console.log('WEB-027 結構檢查通過；互動與手機畫面由 capture-web027.cjs 驗證。');
 
 // WEB-027B：入口唯一、預設收合與收合切換。
