@@ -205,7 +205,8 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 
     // ---- 2. 體驗過了
     await go('index.html'); await until('開始畫面', INTRO); outside = []; errs = []; await ev(`document.getElementById('start').click()`); await until('再按開始到訪客大廳', LOBBY); await sl(1500); await guestLobby('再按開始');
-    assert.equal(await ev(`VBGuest.ask('quick')`), false); assert.equal(await ev(`VBGuest.ask('ranked')`), true); await until('按鎖住的功能要登入', LOGIN); await ev(`document.querySelector('.acct-skip').click()`); await until('不登入就留在大廳', LOBBY); assert.equal(await ev(`sessionStorage.getItem('vb.guest.back')`), null, '不登入就不用記剛剛按的');
+    assert.deepEqual(await ev(`[document.querySelectorAll('.g-lk').length > 3, !!document.querySelector('[data-gquick]'), !!document.querySelector('dialog:modal')]`), [true, true, false], '訪客大廳要有鎖頭、有快速 2 對 2、不要一進來就跳視窗'); await shot('6-再按開始的大廳');
+    await ev(`document.querySelector('.l2-card[data-k=rank]').click()`); await until('按鎖住的積分賽要登入', LOGIN); assert.match(await ev(`sessionStorage.getItem('vb.guest.back')`), /ranked/); await ev(`document.querySelector('.acct-skip').click()`); await until('不登入就留在大廳', LOBBY); assert.equal(await ev(`sessionStorage.getItem('vb.guest.back')`), null, '不登入就不用記剛剛按的');
     const GYM = `location.pathname.endsWith('/gym.html') && !!window.__siteId`;
     await go('gym.html?site=bs-shenjing&trial=1&debug' + PWA); await until('打過還能再打', `${GYM} && window.__gym?.vm?.on`, 150000);
     outside = []; errs = []; await go('gym.html?site=bs-shenjing&practice=1&debug' + PWA); await until('訪客能練習', `${GYM} && window.__gym?.walk?.on`, 150000); await sl(1000); await shot('7-訪客練習');
@@ -235,6 +236,11 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     assert(outside.some((u) => /supabase.*profiles/.test(u)), '登入的人照舊讀自己的帳號');
     await go('gym.html?site=bs-shenjing&trial=1'); await until('登入的人開體驗場網址要回大廳', `location.pathname.endsWith('/index.html') && location.hash === '#lobby'`);
     await go('gym.html?site=bs-shenjing&practice=1&debug' + PWA); await until('登入的人練習照樣進得去', `location.pathname.endsWith('/gym.html') && window.__siteId`, 90000);
+    // 訪客按了積分賽才登入：回來直接打開積分賽（這個分頁剛同步過帳號，不用連資料庫）
+    const look = (await ev(`import('/js/appearance.js').then((m) => m.myLookCode())`));
+    await fresh({ ...login, 'vb.settings.look': look, 'vb.trial.done': '1', 'vb.guide.lobby': '1' }); await ev(`sessionStorage.setItem('vb.account.synced', JSON.stringify({ uid: '${uid}', at: Date.now(), profile: { id: '${uid}', nickname: '測試員', appearance: 'r1aaaaaaaaa00' } })); sessionStorage.setItem('vb.guest.back', JSON.stringify({ key: 'ranked', at: Date.now() }))`);
+    await go('index.html#lobby'); await until('登入的人進大廳', `window.VBIntro?.entered === true && !VBGuest.on`); assert.equal(await ev(`document.querySelectorAll('.g-lk').length`), 0, '登入的人不能看到鎖頭'); assert.equal(await ev(`VBSettings.values.nickname`), '測試員');
+    await ev(`window.__cl = setInterval(() => document.querySelector('dialog:modal')?.close(), 200)`); await until('登入回來打開積分賽', `[...document.querySelectorAll('.big')].some((e) => e.offsetWidth && /2 對 2/.test(e.textContent))`, 15000).catch(async (e) => { await shot('8-登入回來'); throw e; }); await shot('8-登入回來'); await ev(`clearInterval(window.__cl)`);
     // 體驗過的裝置第一次登入（帳號資料用假的）：只算一次；本來就登入過的裝置不算
     for (const [what, store, want] of [['體驗過第一次登入', { 'vb.trial.done': '1' }, ['login']], ['本來就登入過', { 'vb.trial.done': '1', 'vb.account.owner': uid }, []], ['沒體驗過', {}, []]]) {
       await fresh(store); await go('index.html'); await until('開始畫面', INTRO); steps.length = 0;
