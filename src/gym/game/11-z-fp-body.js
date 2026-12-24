@@ -172,7 +172,6 @@ function fpbAfter(av) {
   //   → 改成像真人：往下看時頭往前低，眼睛跑到胸口前面 → 鏡頭至少在眼睛前面 FPB_FWD（往下看越多越前面），肩膀、上臂留在鏡頭後面，從外面看自己的胸口、腿、腳，不用挖
   { const dn = FPBODY.dn = clamp((-camera.rotation.x - 0.15) / 0.85, 0, 1), F = FPB_FWD[0] + (FPB_FWD[1] - FPB_FWD[0]) * dn, ahead = (E.x - cam0.x - FPBODY.o.x) * ffx + (E.z - cam0.z - FPBODY.o.z) * ffz;
     if (ahead > -F) { FPBODY.o.x += (ahead + F) * ffx; FPBODY.o.z += (ahead + F) * ffz; }
-    FPBODY.o.y -= 0.04 * dn;   // 低頭時眼睛也低一點
     // 12-18 攔網：鏡頭退到眼睛後面 FPB_BLK_BACK（頭藏起來了、背在更下面，往前看不會看到自己），舉在頭頂前面的兩隻手才進得了畫面；往下看就慢慢回到眼睛（往下看要從外面看身體）
     //   接球：鏡頭高 FPB_RCV_UP，看得到前臂也看得到遠一點的球；兩個都慢慢變（不會一下跳）
     const k = 1 - Math.exp(-dt * 10), blk = walk.air && walk.air.block ? FPB_BLK_BACK * (1 - dn) : 0, ru = walk.recv ? FPB_RCV_UP : 0;
@@ -183,7 +182,9 @@ function fpbAfter(av) {
   av.g.updateMatrixWorld(true); fpbHsPut(av, hs);
   fpbKickStep(dt); fpbKickArms(B);   // 碰球那一下手被球推一下
   const app = FPBODY.app.copy(FPBODY.o);
-  { const ah2 = (E.x - cam0.x - app.x) * ffx + (E.z - cam0.z - app.z) * ffz; const d0 = Math.max(0, FPBODY.bk - ah2), d = FPV_SOFT ? fpbSoftBack(d0, dt) : d0; if (d > 0) { app.x -= d * ffx; app.z -= d * ffz; } app.y += FPBODY.ru; }   // 加在這一格（不加進 FPBODY.o，不然每格疊上去）
+  { const ah2 = (E.x - cam0.x - app.x) * ffx + (E.z - cam0.z - app.z) * ffz; const d0 = Math.max(0, FPBODY.bk - ah2), d = FPV_SOFT ? fpbSoftBack(d0, dt) : d0; if (d > 0) { app.x -= d * ffx; app.z -= d * ffz; } app.y += FPBODY.ru;
+    // 低頭時眼睛也低一點。12-24 使用者「這個角度第一人稱畫面手一直在抖」「沒拿球同樣視角也會抖」：以前每格都往 FPBODY.o 扣一次再慢慢補回來，每格時間長短不一，往下看 15～24 度時鏡頭每格上下跳 2～4 公釐 → 這一格直接算好，最低照舊
+    app.y = Math.max(app.y - Math.min(0.19 * FPBODY.dn, 0.05 + 0.04 * FPBODY.dn), E.y - cam0.y - 0.05 - 0.04 * FPBODY.dn + FPBODY.ru); }   // 加在這一格（不加進 FPBODY.o，不然每格疊上去）
   if (FPV_SOFT) fpbSoftPos(app, cam0, E, ffx, ffz, dt);
   camera.position.copy(cam0).add(app); walk.blApp = app;   // 畫完那一格 02-render-setup.js 會減回去
   fpbArmClear(B, camera.position);   // 手臂離眼睛太近：從肩膀往外轉開（只畫面）
