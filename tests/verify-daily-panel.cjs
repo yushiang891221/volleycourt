@@ -1,6 +1,6 @@
 // 12-24 任務面板（js/login-week.js）：在真的新大廳裡打開，每日／新手七天兩個分頁、領取、七天都領完、資料庫還沒貼 084；
 //   電腦、手機、最矮的手機、英文、日文都不能要捲、不能截字。資料是假的（__vbWeekApi），對外全部擋掉。
-// 用法：node tests/verify-daily-panel.cjs   （SHOT=資料夾 順便拍照）。要開瀏覽器：先排隊拿畫面線
+// 用法：node tests/verify-daily-panel.cjs   （SHOT=資料夾 順便拍照）。12-24 起 GitHub 會跑，本機不用排隊跑
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http');
 const { spawn, execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..'), SHOT = process.env.SHOT || '';
@@ -19,7 +19,7 @@ const FAKE = `(() => { const plan = [[{coins:50},[['login',1],['play',1],['kill'
 const bad = [], A = new Proxy(assert, { get: (o, k) => (...a) => { try { o[k](...a); } catch (e) { bad.push(e.message.slice(0, 700)); } } });
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://prod.test:${server.address().port}/`, prof = fs.mkdtempSync(path.join(os.tmpdir(), 'daily-panel-'));
-  const br = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--window-size=1280,720', '--no-first-run', '--mute-audio', '--disable-background-networking', '--host-resolver-rules=MAP prod.test 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', `--unsafely-treat-insecure-origin-as-secure=${base.slice(0, -1)}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: 'ignore', windowsHide: true });
+  const br = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--window-size=1280,720', '--no-first-run', '--mute-audio', '--disable-background-networking', '--host-resolver-rules=MAP prod.test 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', `--unsafely-treat-insecure-origin-as-secure=${base.slice(0, -1)}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : []), 'about:blank'], { stdio: 'ignore', windowsHide: true });
   const stop = setTimeout(() => { console.error('超過 4 分鐘，停'); kill(br); process.exit(1); }, 240000); let code = 0;
   try {
     let tg; for (const t0 = Date.now(); !tg && Date.now() - t0 < 45000;) { await sl(250); try { const p = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(); tg = (await (await fetch(`http://127.0.0.1:${p}/json`)).json()).find((t) => t.type === 'page'); } catch { /* 還沒開好 */ } }
