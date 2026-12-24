@@ -24,7 +24,7 @@ function drawRooms() {
   const ul = mk('div', 'rl-list');
   for (const r of list) {
     const row = mk('div', 'k-row'), tx = mk('div', 'k-tx'), n = mk('b', '', r.name); n.dataset.raw = ''; const s = mk('small'), h = mk('span', '', r.hostName || ''); h.dataset.raw = '';
-    s.append(h); if (Number.isFinite(r.latency)) s.append(mk('span', 'rl-ms', `${r.latency} ms`)); if (r.status === 'playing') s.append(mk('span', 'rl-ms', '比賽中'));
+    if (r.no) s.append(mk('span', 'rl-no', `NO.${r.no}`)); /* 12-24 補回舊大廳的房號：跟朋友說「進 12 號房」找得到 */ s.append(h); if (Number.isFinite(r.latency)) s.append(mk('span', 'rl-ms', `${r.latency} ms`)); if (r.status === 'playing') s.append(mk('span', 'rl-ms', '比賽中'));
     tx.append(n, s); const nm = mk('span', 'k-tag', MODE(r.mode)); row.append(nm, tx); if (r.locked) { const l = mk('span', 'rl-lock'); l.innerHTML = svg('lock'); l.title = '有密碼'; row.append(l); }
     row.append(mk('span', 'rl-n', `${r.count} / ${r.max}`)); const play = r.status === 'playing', full = r.count >= r.max, b = btn(play && !full ? 'k-bt gy' : 'k-bt', full ? '滿了' : play ? '觀戰' : '加入', () => R.join(r)); b.disabled = full; /* 12-24 使用者「為什麼現在變成比賽中就不能加入了」：打到一半也能進去看，下一場再選位（舊大廳本來就可以） */ if (b.disabled) b.classList.add('no'); row.append(b); ul.append(row);
   }

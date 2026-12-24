@@ -8,4 +8,5 @@ assert.deepStrictEqual([run(false, false).a[1], run(false, false).off], ['加入
 assert.deepStrictEqual([run(true, false).a[1], run(true, false).off], ['觀戰', false]);
 assert.deepStrictEqual([run(false, true).a[1], run(false, true).off], ['滿了', true]);
 assert.deepStrictEqual([run(true, true).a[1], run(true, true).off], ['滿了', true]);
+assert(/if \(r\.no\) s\.append\(mk\('span', 'rl-no', `NO\.\$\{r\.no\}`\)\)/.test(s), '房間列表要有房號（舊大廳有，跟朋友說房號才找得到）');
 console.log('通過：打到一半的房間可以進去觀戰，滿了才不能按');
