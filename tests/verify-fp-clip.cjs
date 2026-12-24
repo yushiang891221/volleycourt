@@ -51,7 +51,8 @@ const PAGE = String.raw`(async () => {
   await sl(2000);
   const g = window.__gym, walk = g.walk, T = g.THREE, F = { q: [], t: performance.now() }, C = window.__fpb.C;
   performance.now = () => F.t; window.requestAnimationFrame = (cb) => { F.q.push(cb); return F.q.length; };
-  await sl(100);
+  // 12-24 認遊戲主迴圈（14-loop.js 的 tick）排進假時鐘才開始量；以前固定等 0.1 秒，電腦慢一點就全是空跑（原因見 verify-move-poses.cjs）
+  { const main = () => F.q.some((cb) => String(cb).includes('drawFrame(')), t1 = Date.now(); while (!main() && Date.now() - t1 < 60000) await sl(5); if (!main()) return { err: '檢查本身的問題：換成假時鐘後 60 秒，遊戲主迴圈都沒有排進來' }; }
   // 量：自己的角色另外畫一張 320×180（只畫自己、分色：外面綠、切口／裡面紅、描邊藍），算各佔畫面幾 %
   const RT = new T.WebGLRenderTarget(320, 180), PX = new Uint8Array(320 * 180 * 4), r = g.renderer, o = r.render, M = { want: false, last: null };
   r.render = function (sc, cam) {
