@@ -132,6 +132,7 @@ function srvJudgeStalled(why) {
   if (now - (NET.stallSay || 0) > 4000) { NET.stallSay = now; netStatus('連線中斷：等伺服器回應中（積分賽不會改由你的電腦裁判）', 'warn'); vmSay('連線不穩：等伺服器回應中', 'warn', 3000); console.warn('[伺服器裁判]', why); }
 }
 function srvJudgeFailed(why) {
+  if (GUEST_SEAT) { guestJudgeFailed(why); return; }   // 12-24 訪客房：等一下，真的回不來就改跟電腦打（13-z-guest-room.js）
   if (netRanked()) {   // 積分賽：伺服器真的出錯（開賽失敗、比賽途中出錯）就這場不算，回大廳；不在本機重開
     if (/超過 3 秒/.test(why)) { srvJudgeStalled(why); return; }
     NET.srvFailed = true;
@@ -179,7 +180,7 @@ if (globalThis.errReport) globalThis.errReport.ctx = () => ({ room: NET.on ? 1 :
 // 某個人傳過來的訊息大概晚了幾秒到（量出來的一半來回時間＋一格畫面；還沒量到先當 0.1 秒）
 const netLat = (id) => clamp(((NET.lat.get(id) ?? 100) + 16) / 1000, 0.02, 0.35);
 const NET_MAX = 20;
-(LOBBY_MODE || TRIAL ? null : window.VBGameLobby)?.start(   /* 大廳模式：上層的大廳已經連著，不要再算一次人 */() => ({
+(LOBBY_MODE || GUEST ? null : window.VBGameLobby)?.start(   /* 大廳模式：上層的大廳已經連著，不要再算一次人 */() => ({
   name: VBSettings.values.nickname || '球友',
   practice: new URLSearchParams(location.search).has('practice'),
   active: NET.on, code: NET.room, isHost: !!ROOM?.isHost,
@@ -254,12 +255,13 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 const netQuiet = () => typeof document !== 'undefined' && (document.hidden || Date.now() - NET_VIS.shown < 15000);
 // Cloudflare 房間伺服器（rt-worker/）：WebSocket 直接連，伺服器只轉發；斷線自動重連（最多 8 次、約 20 秒），重連後重新報到、補上這段時間進出的人
 async function cfTransport(room, cid, base) {
-  const url = base + '/room/' + encodeURIComponent(room) + '?id=' + encodeURIComponent(cid) + '&b=1', members = new Map(), mainNet = cid === NET.me;
+  const guest = GUEST_SEAT;   // 12-24 訪客房：走自己的網址、用座位的票，沒有登入通行證
+  const url = base + (guest ? '/guest-room/' : '/room/') + encodeURIComponent(room) + '?id=' + encodeURIComponent(cid) + '&b=1', members = new Map(), mainNet = cid === NET.me;
   let ws = null, onMsg = null, onPres = null, mine = null, closed = false, tries = 0, ping = 0, lastMessage = Date.now();
   // 12-15 錯誤紀錄「比賽連線斷了 1008（rate limit）」：伺服器一秒收到超過 160 則就斷線（超過 80 則的本來就丟掉不轉）→ 一秒超過 70 則的先不送，不會被斷線；記一次是哪幾種送太快
   const burst = { t: 0, n: 0, drop: {}, noted: false };
   const open = async () => {
-    const token = typeof DEV_LOCAL !== 'undefined' && DEV_LOCAL ? 'dev.local.token' : await gameAccount.accessToken();   /* 本機開發（localhost＋&dev）用測試通行證，只有開了 ALLOW_DEV_TOKEN 的本機伺服器收 */
+    const token = guest ? guest.key : typeof DEV_LOCAL !== 'undefined' && DEV_LOCAL ? 'dev.local.token' : await gameAccount.accessToken();   /* 本機開發（localhost＋&dev）用測試通行證，只有開了 ALLOW_DEV_TOKEN 的本機伺服器收 */
     return new Promise((ok, bad) => {
     const w = new WebSocket(url, ['volleycourt', token]); let done = false;
     const to = setTimeout(() => { if (!done) { done = true; try { w.close(); } catch (e) { /* ignore */ } bad(new Error('timeout')); } }, 6000);
@@ -278,6 +280,7 @@ async function cfTransport(room, cid, base) {
     };
     w.onclose = (e) => {
       if (mainNet && CUP_WATCH && (e.code === 4003 || e.code === 4004 || e.code === 4029)) { closed = true; clearInterval(ping); cwGone(e.code); }   // 12-18 盃賽觀眾：比賽結束、觀眾席滿了 → 不重連，告訴他、回大廳
+      if (guest && (e.code === 4003 || e.code === 4004)) { closed = true; clearInterval(ping); }   // 12-24 訪客房收掉了：不用重連（還在打的話 guestJudgeFailed 會改跟電腦打）
       if (e.code === 4001 && w === ws) {
         closed = true; clearInterval(ping);
         if (mainNet) { NET.srvFailed = true; if (VM.on) vmStop(true); netStatus('已在其他分頁連線，這個分頁已停止重連；請使用最新開啟的遊戲分頁', 'warn'); }
@@ -1976,7 +1979,7 @@ function chatBubbleStep() {
 }
 RoomChat.configure({
   online: () => NET.on,
-  enabled: () => !LOBBY_MODE,   // 大廳背景的球館不放聊天
+  enabled: () => !LOBBY_MODE && !GUEST,   // 大廳背景的球館不放聊天；12-24 訪客不能聊天
   available: () => walk.on && !walk.paused && !VBSettings.isOpen,
   inMatch: () => VM.on || !!(window.VBTutorial && ['running', 'success', 'complete'].includes(window.VBTutorial.view().phase)),   /* 12-10 使用者：比賽中完全不顯示（教學中也不顯示）；12-11 練習模式的選單、拋球練習（menu／setup／drill／lessons）不算教學，可以聊天 */
   matchChat: () => NET.on && VM.on,   /* 12-16 自訂房比賽中可以打字（只房間頻道、不冒泡泡）；積分賽只有隊伍頻道（下面 teamOnly） */

@@ -77,6 +77,7 @@
     async function start(){
       if(stopped||nap)return;const g=++gen;onstate('connecting');
       try{
+        await window.VBGuest?.ready;if(window.VBGuest?.on){stopped=true;onstate('guest');return;}   /* 12-24 訪客不連有帳號的人的大廳（在線名單、聊天、房間） */
         const url=await endpoint();const {getAccountService}=await import('./auth.js');
         const token=await (await getAccountService()).accessToken();
         if(stopped||nap||g!==gen)return;ws=new WebSocket(url, ['volleycourt', token]);

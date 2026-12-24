@@ -279,7 +279,7 @@
           + '<div class="pt-cards">'
           + card('lessons', 'clay', 'tut', '新手教學', '六段基本操作', `<em class="pt-badge">${doneCount}/${sections.length}</em>`)
           + card('freeMenu', 'teal', 'free', '自由練習', '攻擊、舉球、接發球、發球')
-          + card('setup', 'blue', 'drill', '挑戰模式', '一分鐘挑戰・排行榜')
+          + (root.VBGuest?.blocked('challenge') ? card('setup', 'blue', 'drill', '挑戰模式', root.VBGuest.LOCK_TEXT, `<em class="pt-badge">${root.VBGuest.LOCK_ICON}</em>`) : card('setup', 'blue', 'drill', '挑戰模式', '一分鐘挑戰・排行榜'))   // 12-24 訪客鎖住：成績要寫排行榜
           + (root.VBClassStage ? card('classroom', 'sun', 'class', '排球小教室', '輪轉、防守、球路、規則') : '')   // 12-23 使用者「做一個排球小教室」：場景在 13-z-classroom.js、畫面在 js/classroom.js
           + '</div>');
         return;
@@ -716,7 +716,7 @@
         if (target.name === 'setType') setType = target.value;
         if (target.name === 'interval' && target.validity.valid) interval = target.valueAsNumber;
       });
-      const setup = () => { stop(); coach.release?.(); phase = 'setup'; render(); };
+      const setup = () => { if (root.VBGuest?.ask('challenge')) return; stop(); coach.release?.(); phase = 'setup'; render(); };
       const beginDrill = () => {
         coach.stop?.(); result = null; freeRun = false;
         const ok = coach.startChallenge ? coach.startChallenge(CHG[drill][0]) : coach.startDrill(drill, setType, interval);
@@ -752,7 +752,7 @@
         else actions[b?.dataset.action]?.();
       };
       menu.addEventListener('click', click); panel.addEventListener('click', click); hud.addEventListener('click', click);
-      root.addEventListener?.('vb-settings-change', render); render();
+      root.addEventListener?.('vb-settings-change', render); root.addEventListener?.('vb-guest', render); render();
     }
     return { open, start: startOne, startFull, go: k => (Object.hasOwn(quick, k) ? quick[k] : open)(),   /* 12-24 新大廳先選好練什麼 */
       stop: quit, reset, emit, frame, mount, skip: () => succeed(true), view,

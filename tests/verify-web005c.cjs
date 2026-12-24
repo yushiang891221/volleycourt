@@ -40,7 +40,7 @@ for (const team of [-1, 0, 1, undefined]) {
 }
 console.log('PASS storage, first-entry decision, legacy fallback, deterministic AI and team kits');
 
-async function introFlow(saved, hash = '') {
+async function introFlow(saved, hash = '', who = 'account') {
   const elements = new Map(), events = [];
   const element = id => {
     if (!elements.has(id)) elements.set(id, { hidden: false, inert: true, open: false,
@@ -57,7 +57,7 @@ async function introFlow(saved, hash = '') {
     addEventListener() {}, dispatchEvent: event => events.push(event.type), Event,
     Image: class {}, setTimeout, clearTimeout, cancelAnimationFrame() {},
     requestAnimationFrame() { return 1; },
-    load: async file => file === './account-flow.js' ? { accountGate: async () => 'guest' } : file === './appearance.js' ? { needsCreator: () => !saved } : {
+    load: async file => file === './account-flow.js' ? { accountGate: async () => who } : file === './appearance.js' ? { needsCreator: () => !saved || who === 'guest' /* 12-24 訪客不捏臉，直接進大廳 */ } : {
       editAppearance: () => { opened++; return new Promise(resolve => { finishCreator = resolve; }); }
     }
   });
@@ -78,7 +78,7 @@ async function introFlow(saved, hash = '') {
 
 (async () => {
   await introFlow(false); await introFlow(true);
-  await introFlow(false, '#lobby'); await introFlow(true, '#lobby');
+  await introFlow(false, '#lobby'); await introFlow(true, '#lobby'); await introFlow(true, '#lobby', 'guest');
   console.log('PASS actual intro flow, repeated clicks and hash entry');
   for (const file of ['js/appearance.js', 'js/character-panel.js', 'js/intro.js', 'js/lobby.js', 'js/avatar-toy.js', 'js/creator.js']) {
     const result = spawnSync(process.execPath, ['--check', '--input-type=module'], { input: read(file), encoding: 'utf8' });

@@ -3,8 +3,8 @@
 //      LINE 內建瀏覽器自動改用手機的預設瀏覽器打開；FB／IG 等內建瀏覽器教他用瀏覽器開
 //   2. 從主畫面打開後：直拿手機＝黑畫面「請將手機轉過來」，要橫拿才看得到、按得到東西（包含開始遊戲）
 //   3. 頁面固定大小、不能捲動、不能縮放；大廳（data-fit＝設計寬度）整個等比縮進手機畫面
-//   12-23 使用者「訪客用手機點連結就能直接玩一場」：沒登入、還沒體驗過的手機，在瀏覽器裡也能直接按「開始遊戲」玩體驗場（js/guest-trial.js），
-//      打完或要登入時才請他加到主畫面。iPhone 主畫面 App 的存檔跟 Safari 分開，所以要先加再登入，不然登入過還要再登一次
+//   12-23 使用者「訪客用手機點連結就能直接玩一場」、12-24「不登入也能玩」：沒登入過的手機在瀏覽器裡一直都能玩（js/guest.js），
+//      要登入時才請他加到主畫面。iPhone 主畫面 App 的存檔跟 Safari 分開，所以要先加再登入，不然登入過還要再登一次
 //      LINE、IG、FB 這類 App 裡的瀏覽器照舊請他改用 Safari／Chrome：那些 App 鎖直的，轉不成橫的，玩不了
 //   本機測試：網址加 ?pwa=skip（只在 localhost 有效）跳過第 1 關
 (() => {
@@ -88,13 +88,13 @@
   add('meta', { name: 'theme-color', content: '#111B2B' });
   const vp = document.querySelector('meta[name=viewport]'); if (vp) vp.setAttribute('content', 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
 
-  // ---- 沒登入、還沒體驗過：在瀏覽器裡也放行（比賽頁自己還有一道守門 js/guest-trial.js 的 trialAllowed，這裡只決定要不要蓋教學頁）
+  // ---- 訪客（這台沒登入過）：在瀏覽器裡也放行，不限場數（12-24）。真正的守門在比賽頁（js/guest.js 的 guestPage），這裡只決定要不要蓋教學頁
   const get = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-  const newbie = (() => { try { return !['vb.trial.done', 'vb.account.owner'].some((k) => localStorage.getItem(k)) && !Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)); } catch (e) { return false; } })();   // 不能存檔的瀏覽器：照舊
+  const newbie = (() => { try { return !localStorage.getItem('vb.account.owner') && !Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)); } catch (e) { return false; } })();   // 不能存檔的瀏覽器：照舊
   if (q.get('played') === '1') try { localStorage.setItem('vb.trial.done', '1'); } catch (e) { /* ignore */ }   // iPhone 在 Safari 體驗過才加到主畫面：主畫面那份也記得（assets/played.webmanifest）
   const guestPage = /\/gym(\.html)?$/.test(location.pathname)
-    ? q.getAll('trial').join() === '1' && [...q.keys()].every((k) => ['site', 'trial', 'openExternalBrowser'].concat(local ? ['debug', 'touchsim', 'real'] : []).includes(k))
-    : location.hash !== '#lobby' && !['party', 'room', 'kicked', 'deleted', 'code', 'error'].some((k) => q.has(k));   // 組隊、房間連結照舊先登入
+    ? ['trial', 'practice', 'lobby'].some((k) => q.get(k) === '1') && !['ranked', 'watch', 'cup', 'host'].some((k) => q.has(k))
+    : !['login', 'party', 'room', 'kicked', 'deleted', 'code', 'error'].some((k) => q.has(k));   // 組隊、房間連結照舊先登入
   const tryOut = !app && !skip && !inApp && newbie && guestPage;
 
   const css = `
@@ -227,7 +227,7 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
   // 還在瀏覽器裡：整頁換成加入主畫面教學（底下的網頁不載入畫面、不能玩）
   const gate = () => {
     gated = true;
-    const played = get('vb.trial.done') === '1' && !get('vb.account.owner'), canTry = !inApp && newbie && !played;
+    const played = get('vb.trial.done') === '1' && !get('vb.account.owner'), canTry = !inApp && newbie;
     if (ios && played) { const m = document.querySelector('link[rel=manifest]'); if (m) m.setAttribute('href', '/assets/played.webmanifest'); }   // iPhone：主畫面那份存檔是空的，用網址帶過去，免得又體驗一次
     let steps;
     if (inApp) steps = [
@@ -247,10 +247,10 @@ dialog.m-rotate::backdrop, dialog.m-gate::backdrop { background: transparent; }
 <h1>${inApp && newbie && guestPage ? '用瀏覽器打開，直接玩一場' : played ? '加到主畫面，登入繼續打' : '先把 Play One 加到主畫面'}</h1>
 <button type="button" class="m-btn" id="m-install" hidden>一鍵安裝 Play One</button>${inApp && android ? `<a class="m-btn" id="m-chrome" href="intent://${location.host}${location.pathname}${location.search}#Intent;scheme=https;package=com.android.chrome;end" style="text-align:center;text-decoration:none">用 Chrome 開啟</a>` : ''}
 <ol>${steps.map((s, i) => `<li><span class="n">${i + 1}</span><span>${s}</span></li>`).join('')}</ol>
-${canTry && location.hash === '#lobby' ? '<button type="button" class="m-btn" id="m-try" style="margin-top:18px">先體驗一場</button>' : ''}
+${canTry ? `<button type="button" class="m-btn" id="m-try" style="margin-top:18px">${played ? '先不登入，繼續玩' : '先不登入，直接玩'}</button>` : ''}
 <div class="m-ok" id="m-ok" hidden>安裝好了！回到手機主畫面，點 Play One 圖示開始玩。</div>
 <p class="m-why">${ios && !/Safari/.test(ua.replace(/CriOS|FxiOS|EdgiOS/, 'X')) && !inApp ? '找不到「加入主畫面」：請改用 Safari 打開這個網址。' : '已經加過了？直接到主畫面點 Play One 圖示。'}</p></div>`;
-    { const t = g.querySelector('#m-try'); if (t) t.addEventListener('click', () => { location.href = 'index.html'; }); }   // 沒打完就離開：不算用掉，可以再玩
+    { const t = g.querySelector('#m-try'); if (t) t.addEventListener('click', () => { window.__leavingOk = true; try { for (const k of ['vb.afterLogin', 'vb.guest.back']) sessionStorage.removeItem(k); } catch (e) { /* 沒存就沒事 */ } history.replaceState(null, '', played ? '/index.html#lobby' : '/index.html'); location.reload(); }); }   // 打過的回訪客大廳；沒打過的從開始畫面進第一場
     if (window.__vbGuestTest) window.__vbGuestTest.bar(g);
     front(g); watchDialogs(() => front(g));
     de.classList.add('m-gated');

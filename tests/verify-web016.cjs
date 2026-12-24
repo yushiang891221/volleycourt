@@ -96,7 +96,7 @@ console.log('PASS 離線多久的文字');
   // ---- 其他接線
   assert.match(lobby, /openFriendsPanel\(\(\) => players\.map\(p => p\.name\)\)/);
   assert.match(read('css/lobby.css'), /\.player\.offline \.state/);
-  assert.match(lobby, /function connectLobby\(\)\{if\(client\)return;startAccountList\(\)/);
+  assert.match(lobby, /function connectLobby\(\)\{if\(client\|\|guest\(\)\)return;startAccountList\(\)/);
   assert.match(read('gym.html'), /import \{ startLastSeen \} from '.\/js\/last-seen.js'; startLastSeen\(\)/);
 
   // ---- SQL 權限：013（最後上線）＋034（分批名單）
