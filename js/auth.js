@@ -184,6 +184,12 @@ export function createAccountService(client) {
       if (error) { const m = error.message || ''; throw Object.assign(new Error(error.code === 'PGRST202' ? '七天任務還沒開通' : m.includes('not yet') ? '這一天的任務還沒全部完成' : m.includes('locked') ? '你還沒有這顆球' : '讀取七天任務失敗，請稍後再試'), { notReady: error.code === 'PGRST202' }); }
       return data;
     },
+    async shop(op, id, price) {   // 金幣商店（supabase/087）
+      await userId();
+      const { data, error } = op === 'buy' ? await client.rpc('shop_buy', { p_item: id, p_price: price }) : await client.rpc('my_shop');
+      if (error) { const m = error.message || ''; throw new Error(error.code === 'PGRST202' ? '商店還沒開' : m.includes('not enough coins') ? '金幣不夠' : m.includes('price changed') ? '價格換了，再看一次' : m.includes('not on sale') ? '這件現在沒有賣' : op === 'buy' ? '沒有買成，請再試一次' : '商店打不開，請稍後再試'); }
+      return data;
+    },
     async cup(op, id, arg) {   // 12-17 辦比賽（supabase/058）：list 比賽清單、get 一場、join 加入／換隊（arg＝隊伍）、leave 退出、checkin 報到、
       //   host 發起辦比賽（arg＝表單）、yes／no 被邀請的主辦同意／拒絕、quit 主辦退出（整場取消、全退）
       await userId();

@@ -55,7 +55,7 @@ const KNEE = ['不戴', '黑護膝', '白護膝'], KIT_CUT = (n) => (n > 3 ? '�
 // 鏡頭看哪裡：[中心高度, 看到多高, 最少看到多寬, 轉幾度]；e＝眼睛的高度（男女、臉型高矮不同都對得準）
 const VIEW = { hit: (e) => [(e + 0.58) / 2, (e + 0.62) * 1.04, 0.6, 0.1], full: (e) => [(e + 0.19) / 2, (e + 0.19) * 1.06, 0.6, 0.1], hair: (e) => [e - 0.05, 0.6, 0.46, 0.35], face: (e) => [e - 0.03, 0.42, 0.36, 0.08], head: (e) => [e - 0.03, 0.56, 0.44, 0.25], jersey: (e) => [e - 0.42, 0.86, 0.62, 0.1], arm: (e) => [e - 0.52, 0.84, 0.7, 0.35], leg: () => [0.3, 0.7, 0.5, 0.4] };
 
-function makeStage(host) {   // 中間那個人：按住拖曳轉、滾輪或兩指拉近、點兩下還原。東西沒變就不重畫
+export function makeStage(host) {   // 中間那個人：按住拖曳轉、滾輪或兩指拉近、點兩下還原。東西沒變就不重畫
   const r = safeRenderer(THREE, { antialias: true, alpha: true }), cv = r.domElement, note = trackUses(THREE, r); cv.className = 'lr-cv'; host.append(cv);
   r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = 1.05; r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.05, 20); lights(scene);

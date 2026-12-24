@@ -8,7 +8,7 @@ import { readLook, saveLook, readSexLooks, keepSexLook, SEX_LOOKS_KEY, readEquip
 import { decodeJersey } from './jersey.js';
 import { decodeLook, encodeEquip, decodeEquip } from './avatar-toy.js';
 import { trialStep } from './trial-steps.js';
-import { saveShopOwned } from './shop-own.js';
+import { saveShopOwned, paidOnly } from './shop-own.js';
 
 const OWNER_KEY = 'vb.account.owner';
 let service = null, profile = null;
@@ -185,9 +185,11 @@ export async function loadSexLooks(svc = service, foreign = '') {   // svc 可�
     if (up || (!saved[key] && readSexLooks()[key === 'f' ? 1 : 0])) await uploadSexLooks(svc);   // 帳號還沒有：把這台電腦的傳上去
   } catch (e) { if (!e?.notReady) console.warn('[外觀] 讀取帳號裡的男女外觀失敗', e?.message); }
 }
+// 這台戴的配件代碼；商店的東西沒真的買過就不算（測試站假裝買的不能存進帳號）
+const wornCode = () => encodeEquip(paidOnly(readEquip()));
 export async function uploadSexLooks(svc = service) {
   try {
-    const [m, f] = readSexLooks(), was = readSynced(), eq = encodeEquip(readEquip()), mine = readMineText();
+    const [m, f] = readSexLooks(), was = readSynced(), eq = wornCode(), mine = readMineText();
     // 從來沒戴過配件就不要存「什麼都沒戴」：不然先在手機登入，電腦上戴的會被脫掉
     if (await svc.setMyLooks(m, f, eq || was?.eq ? eq : null, mine ? JSON.parse(mine) : null)) markSynced(eq, mine);
     return true;
@@ -199,15 +201,15 @@ export async function uploadSexLooks(svc = service) {
 const SYNCED_KEY = 'vb.looks.synced', MINE_KEY = 'vb.look.mine', ownerNow = () => localStorage.getItem('vb.account.owner') || '';
 function readSynced() { try { const v = JSON.parse(localStorage.getItem(SYNCED_KEY) || 'null'); return v && v.uid === ownerNow() ? v : null; } catch { return null; } }
 function markSynced(eq, mine) { try { localStorage.setItem(SYNCED_KEY, JSON.stringify({ uid: ownerNow(), eq, mine })); } catch {} }
-function readMineText() { try { const v = JSON.parse(localStorage.getItem(MINE_KEY) || 'null'); return v && !v.auto && v.owner === ownerNow() && Array.isArray(v.list) && v.list.length === 3 ? JSON.stringify(v.list) : ''; } catch { return ''; } }   // js/look-draft.js 存的 { owner, list }
+function readMineText() { try { const v = JSON.parse(localStorage.getItem(MINE_KEY) || 'null'); return v && !v.auto && v.owner === ownerNow() && Array.isArray(v.list) && v.list.length === 3 ? JSON.stringify(v.list.map((s) => (s?.e ? { ...s, e: encodeEquip(paidOnly(decodeEquip(s.e) || {})) } : s))) : ''; } catch { return ''; } }   // js/look-draft.js 存的 { owner, list }
 const KEPT_KEY = 'vb.looks.kept', readKept = () => { try { return JSON.parse(localStorage.getItem(KEPT_KEY) || '{}') || {}; } catch { return {}; } }, keptEquip = (uid) => readKept()[uid] || '';
 function keepEquip(uid, eq) { try { localStorage.setItem(KEPT_KEY, JSON.stringify({ ...readKept(), [uid]: eq })); } catch {} }
-function extrasDirty() { const was = readSynced(), mine = readMineText(); return !!was && (was.eq !== encodeEquip(readEquip()) || (!!mine && was.mine !== mine)); }
+function extrasDirty() { const was = readSynced(), mine = readMineText(); return !!was && (was.eq !== wornCode() || (!!mine && was.mine !== mine)); }
 // 資料庫回來的欄位順序會變：照 js/look-draft.js 的順序重排，比較才會準
 const mineSlot = (s) => (s && s.k ? { l: s.l, e: s.e, k: s.k.t === 'team' ? { t: 'team', i: s.k.i, c: s.k.c } : s.k.t === 'tee' ? { t: 'tee', n: s.k.n } : { t: s.k.t } } : null);
 function takeExtras(saved, foreign) {   // 回傳 true＝這台的要存上去
   if (!('equip' in saved)) return false;
-  const was = readSynced(), eq = encodeEquip(readEquip()), mine = readMineText(), kept = keptEquip(ownerNow()); let up = false;
+  const was = readSynced(), eq = wornCode(), mine = readMineText(), kept = keptEquip(ownerNow()); let up = false;
   if (was && was.eq !== eq) up = true;
   else if (saved.equip != null) { if (saved.equip !== eq) saveEquip(decodeEquip(saved.equip) || {}); }
   else if (foreign) {   // 別的帳號戴的：不要帶進來。他可能還沒存進帳號過，先替他留著，換回他時還給他
@@ -218,7 +220,7 @@ function takeExtras(saved, foreign) {   // 回傳 true＝這台的要存上去
   if (mine && was && was.mine !== mine) up = true;
   else if (Array.isArray(saved.mine)) localStorage.setItem(MINE_KEY, JSON.stringify({ owner: ownerNow(), list: saved.mine.map(mineSlot) }));
   else if (mine) up = true;
-  if (!up) markSynced(encodeEquip(readEquip()), readMineText());
+  if (!up) markSynced(wornCode(), readMineText());
   return up;
 }
 

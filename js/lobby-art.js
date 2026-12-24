@@ -2,6 +2,7 @@
 export const I = {
   shield: '<path d="M12 3l8 3v6c0 4.6-3.4 8-8 9-4.6-1-8-4.4-8-9V6z"/>',
   like: '<path d="M7 21V10l5-7c1.4 0 2.3 1.1 2 2.5L13.3 9H19a2 2 0 0 1 2 2.3l-1.3 7.6A2.5 2.5 0 0 1 17.2 21zM3 10h2.5v11H3z" fill="currentColor" stroke="none"/>',
+  shop: '<path d="M5 8h14l1 12H4zM9 11V7a3 3 0 0 1 6 0v4"/>',
   coin: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/>',
   crown: '<path d="M3 17h18l1-10-5.5 4L12 4 7.5 11 2 7z" fill="currentColor" stroke="none"/>',
   send: '<path d="M4 12l16-8-5 16-3.5-6.5z"/>',

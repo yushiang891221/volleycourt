@@ -93,12 +93,19 @@
     put('c-daily', list.length ? `<table class="tbl"><tr><th>日期</th><th>有領的人</th><th>三個都領完</th><th>發出金幣</th></tr>
       ${list.map((x) => `<tr><td>${md(x.d)}</td><td>${num(x.any)}</td><td>${cell(x.all, x.any)}</td><td>${num(x.coins)}</td></tr>`).join('')}</table>` : '<p class="mute">還沒有人領過</p>');
   }
+  function drawShop(r) {   // 12-25 金幣商店
+    if (!r || r.error) return put('c-shop', `<p class="mute">${esc(r?.error || '—')}</p>`);
+    const NAME = { band6: '閃電頭帶', glasses4: '藍鏡面墨鏡', shoe11: '櫻花粉球鞋', shoe12: '夜光球鞋' }, days = (r.days || []).slice(-14).reverse(), items = Object.entries(r.items || {}).sort((a, b) => b[1] - a[1]);
+    put('c-shop', days.length || items.length ? `<table class="tbl"><tr><th>日期</th><th>有買的人</th><th>賣幾件</th><th>花掉金幣</th></tr>
+      ${days.map((x) => `<tr><td>${md(x.d)}</td><td>${num(x.people)}</td><td>${num(x.sold)}</td><td>${num(x.coins)}</td></tr>`).join('')}</table>
+      <div class="sub">每件總共賣幾個</div><table class="tbl">${items.map(([k, n]) => `<tr><td>${esc(NAME[k] || k)}</td><td>${num(n)}</td></tr>`).join('')}</table>` : '<p class="mute">還沒有人買過</p>');
+  }
   let statsAt = 0;
   async function loadStats() {
     statsAt = Date.now();
     try {
       const r = await fetch('/api/ops?stats=1', { cache: 'no-store', credentials: 'same-origin' });
-      if (r.ok) { const d = await r.json(); drawStats(d.retention); drawDaily(d.daily); }
+      if (r.ok) { const d = await r.json(); drawStats(d.retention); drawDaily(d.daily); drawShop(d.shop); }
     } catch { statsAt = 0; }
   }
 
