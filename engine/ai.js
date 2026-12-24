@@ -380,7 +380,7 @@ export function createAi(G) {
       }
     }
     // 12-25 使用者「人穿過網子」：上面被人推開是在擋網子之後才算，會被推到網子上甚至過網 → 最後再擋一次（救標誌桿外側的球從柱子外面繞，不擋）
-    if (a.ext) { const q = netGate(gx, gz, a.x, a.z, [[0, -5.5, 0, 5.5]], 0.33); if (q) [a.x, a.z] = q; } else a.x = sd * Math.max(a.x * sd, 0.35);
+    if (a.ext) { const q = netGate(gx, gz, a.x, a.z, [[0, -5.5, 0, 5.5]], gx * sd > 0 ? 0.35 : 0.5); if (q) [a.x, a.z] = q; }   /* 自己這邊 0.35、在對面 0.5：再近的話下一步 vmExtClamp 會把他一次搬到柱子外面 */ else a.x = sd * Math.max(a.x * sd, 0.35);
     if (a.y > 0 || a.vy > 0) { a.vy -= G.JUMP_G * (a.vy < 0 && G.VM.six && G.VM.role[a.id] === 'MB' && G.vmPro(a) ? 0.6 : 1) * dt; a.y += a.vy * dt;   /* 企聯中間手：下降比較慢＝滯空久 */ if (a.y <= 0) { a.y = 0; a.vy = 0; } }
     { const want = a.blk && a.y > 0.05 ? a.blk.bsZ || 0 : 0, d = want - (a.bs || 0); a.bs = (a.bs || 0) + G.clamp(d, -1.6 * dt, 1.6 * dt); }   // 攔網雙手往左右移（跟你一樣有速度上限）
   }

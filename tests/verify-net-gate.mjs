@@ -60,7 +60,7 @@ const paths = {
   '被撞飛': [X => { const [a, b] = X.dir(3, R(-1, 1)); X.u.knock = { vx: a, vz: b, t: 0.3 }; }],
   '站在隊友和網子中間被推開': [X => { X.place(X.sd * R(0.32, 0.55), R(-4, 4)); X.q = X.mate('m1', X.sd * R(0.6, 1.1), X.P.toLocalOf(X.w.court, X.u.x, X.u.z)[1] + R(-0.25, 0.25)); X.v = R(0.3, 5); }, (X, k) => { if (k === 'before') { X.q.x = Math.min(-0.35, X.q.x + X.v * X.dt); X.q.av.g.position.set(X.at(X.q.x, X.q.z)[0], 0, X.at(X.q.x, X.q.z)[1]); } }],
   '兩個隊友夾著往網子擠': [X => { const z = R(-3, 3); X.place(X.sd * 0.4, z); X.a = [X.mate('m1', X.sd * 0.9, z + 0.3), X.mate('m2', X.sd * 0.9, z - 0.3)]; go(X); }, (X, k) => { if (k === 'before') for (const q of X.a) { q.x = Math.min(-0.35, q.x + 1.5 * X.dt); q.av.g.position.set(X.at(q.x, q.z)[0], 0, X.at(q.x, q.z)[1]); } }],
-  '接球輔助自動跑': [X => { X.W.vbAssist = () => X.dir(4.9, 0); go(X); }], '冰上滑、香蕉滑倒': [X => { X.W.funWalkVel = () => X.dir(5.5, 0); if (rnd() < 0.5) { const [a, b] = X.dir(4.5, 0); X.u.dive = { t: 0, vx: a, vz: b }; } }],
+  '接球輔助自動跑': [X => { const v = X.dir(R(2.6, 6), 0); X.W.vbAssist = () => v; }], '冰上滑、香蕉滑倒': [X => { X.W.funWalkVel = () => X.dir(5.5, 0); if (rnd() < 0.5) { const [a, b] = X.dir(4.5, 0); X.u.dive = { t: 0, vx: a, vz: b }; } }],
   '擊掌對準站位': [X => { X.g = X.at(R(0.4, 1.5), R(-2, 2)); }, (X, k) => { if (k === 'after') X.P.emoMove('me', { x: X.g[0], z: X.g[1] }, { x: 0, z: 0 }, Math.max(0, 0.5 - X.t)); }],
   '結算圍圈走過去': [X => { X.W.VM.phase = 'over'; X.W.RH = { on: true, groups: [{ to: new Map([['me', { x: X.at(1.2, 0)[0], z: X.at(1.2, 0)[1] }]]), C: { x: 0, z: 0 } }] }; }, (X, k) => { if (k === 'after') { const o = X.P.rhXZ('me', X.u.x, X.u.z, X.dt); [X.u.x, X.u.z] = o; } }],
   '結束後自由走動': [X => { X.W.VM.on = false; go(X); X.u.keys.add('shift'); }], '沙灘雪地走路和撲': [X => { go(X); if (rnd() < 0.5) { const [a, b] = X.dir(6.5, 0); X.u.dive = { t: 0, vx: a, vz: b }; X.u.diveFish = true; } }, null, { open: true }],
@@ -103,6 +103,17 @@ for (let i = 0; i < N * 2; i++) {
       const sg = V.sg; g.step(1 / 60);
       for (const a of V.ai.values()) { const q = prev.get(a.id), sd = g.vmSide(a.team); if (q && sg === V.sg && netCross(q[0], q[1], a.x, a.z, [[0, -5.5, 0, 5.5]])) hits++; if (!a.ext && a.x * sd < 0.33 && Math.abs(a.z) < 5.4) close++; prev.set(a.id, [a.x, a.z]); } }
     const nm = `電腦球員 ${six ? '6 對 6' : '2 對 2'}`; note(nm + '：穿過去', hits); note(nm + '：站到網子上', close);
+  }
+  // 去標誌桿外側救球的電腦，在網子兩邊被隊友往網子擠：不能過網，也不能一次被搬到柱子外面（12-13 出過的瞬移）
+  for (const over of [false, true]) for (let k = 0; k < 40; k++) {
+    let s = 501 + k * 17, clock = 1e5; Math.random = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const g = createGameCore({ env: { performance: { now: () => clock } } }); g.setState(JSON.parse(venue)); g.walk.x = 40; g.walk.z = 40; g.GAME_RNG.s = 501 + k; const c = g.state.items.find(i => i.type === 'vb');
+    g.NET.on = true; g.NET.tx = { kind: 'cf', publish() {} }; const h = { id: 'hum', n: 'hum', x: 0, z: 0, buf: [], last: { x: 0, z: 0, y: 0, vx: 0, vz: 0, t: clock } }; g.NET.peers.set('hum', h); g.vmStart(c, -1, null, [], [['hum', null], [null, null]]);
+    const V = g.VM, sd = g.vmSide(0), a = [...V.ai.values()].find(q => q.team === 0), out = k % 2 ? 1 : -1, near = over ? -0.55 : 0.4; for (let i = 0; i < 30; i++) { clock += 1000 / 60; g.step(1 / 60); }
+    a.x = sd * near; a.z = out * (over ? R(4.9, 5.1) : R(1, 4.6));   /* 對面的邊線裡面本來就不准進去 */ a.vx = a.vz = 0; let far = 0, hits = 0;
+    for (let i = 0; i < 40; i++) { clock += 1000 / 60; a.ext = out; a.extGo = !over; a.kt = 0.2; a.vx = a.vz = 0; const [x, z] = g.vmW(a.x + (over ? -sd : sd) * 0.3, a.z); Object.assign(h, { x, z }); h.last = { ...h.last, x, z, t: clock }; const p = [a.x, a.z]; g.step(1 / 60);
+      if (netCross(p[0], p[1], a.x, a.z, [[0, -5.5, 0, 5.5]])) hits++; if (Math.hypot(a.x - p[0], a.z - p[1]) > 0.45) far++; }
+    note(`救標誌桿外側的電腦被擠（${over ? '在對面' : '自己這邊'}）：穿過去`, hits); note(`救標誌桿外側的電腦被擠（${over ? '在對面' : '自己這邊'}）：瞬移`, far);
   }
   Math.random = rr;
 }
