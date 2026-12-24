@@ -15,6 +15,13 @@ const { makeDb } = require('./supabase-db.cjs');
   const toy = fs.readFileSync(path.join(__dirname, '../js/avatar-toy.js'), 'utf8'), block = toy.slice(toy.indexOf('export const EQUIP = {'), toy.indexOf('const EQ_KEYS')), slots = [...block.matchAll(/^  ([a-z]+): \{ name:/gm)].map((m) => m[1]); assert.equal(slots.length, 11);
   for (const x of all) assert.equal(x.id, x.kind === 'eq' ? slots[x.pos - 2] + parseInt(x.code, 36) : 'spray' + x.spray, '商品代號、位置、編號對不上');
 
+  // 網頁的商店編號清單跟資料庫一樣；沒買不能戴、買了能戴、別的帳號買的不算、免費的照樣能戴
+  const store = new Map(), src = fs.readFileSync(path.join(__dirname, '../js/shop-own.js'), 'utf8').replace(/export /g, ''); let fired = 0;
+  const O = new Function('localStorage', 'dispatchEvent', 'Event', src + '; return { SHOP_EQ, canWear, ownsShop, saveShopOwned, shopOwned };')({ getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, () => { fired++; }, class {});
+  assert.deepEqual(Object.entries(O.SHOP_EQ).flatMap(([s, l]) => l.map((n) => s + n)).sort(), all.filter((x) => x.kind === 'eq').map((x) => x.id).sort());
+  store.set('vb.account.owner', '甲'); assert.ok(O.canWear('band', 1) && O.canWear('hat', 1) && O.canWear('band', 0) && !O.canWear('band', 6)); O.saveShopOwned(['band6']); O.saveShopOwned(['band6']); assert.equal(fired, 1, '一樣就不再通知'); assert.ok(O.canWear('band', 6) && !O.canWear('band', 5) && O.ownsShop('band6'));
+  store.set('vb.account.owner', '乙'); assert.equal(O.canWear('band', 6), false, '別的帳號買的不算'); store.delete('vb.account.owner'); assert.deepEqual(O.shopOwned(), [], '沒登入＝沒買過');
+
   // 每週換：每批都有便宜和貴的，換掉的會回來，週一才換
   const weeks = {}; for (const [d, next] of [['2026-12-28', '2027-01-04'], ['2027-01-03', '2027-01-04'], ['2027-01-04', '2027-01-11'], ['2027-01-11', '2027-01-18'], ['2026-12-20', '2026-12-21']]) { await day(d); const s = await shop(); assert.equal(s.next, next); weeks[d] = s.items.map((x) => x.id).join(); assert.ok(s.items.length >= 4); assert.ok(s.items.some((x) => x.price <= 100) && s.items.some((x) => x.price >= 400), d); }
   assert.equal(weeks['2026-12-28'], weeks['2027-01-03'], '同一週不變'); assert.notEqual(weeks['2026-12-28'], weeks['2027-01-04'], '下週換一批'); assert.equal(weeks['2026-12-28'], weeks['2027-01-11'], '換掉的會回來');
