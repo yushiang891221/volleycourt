@@ -2545,12 +2545,19 @@ function vbDraw() {
   if (!vbDirect()) {
     /* 12-25 角落陰影比賽中是關的，打完回到房間又打開 → 這時做的精華影片才看得到球上那一片（原因在上面 overrideVisibility）；背景牆邊的陰影也會蓋到半透明的光尾上 → 回放一律不算，跟比賽中一樣 */
     const h0 = phoneLightOn(), ao = gtao.enabled; if (RP.on) gtao.enabled = false;
-    try { composer.render(); } finally { gtao.enabled = ao; phoneLightOff(h0); } return;
+    try { composer.render(); } finally { gtao.enabled = ao; phoneLightOff(h0); } vbDrawHud(); return;
   }
   const ex = renderer.toneMappingExposure, dim = typeof funDimPass !== 'undefined' && funDimPass.enabled ? funDimPass.uniforms.k.value : 1;
   renderer.toneMappingExposure = ex * dim; renderer.setRenderTarget(null);
   const h0 = phoneLightOn();
   try { renderer.render(scene, camera); } finally { renderer.toneMappingExposure = ex; phoneLightOff(h0); }
+  vbDrawHud();
+}
+// 下載精華影片時左上角的字：最後直接疊在畫面上（09-replay.js hlHud）
+function vbDrawHud() {
+  if (!RP.on || !RP.hudS) return;
+  const ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(null);
+  try { renderer.render(RP.hudS, RP.hudC); } finally { renderer.autoClear = ac; }
 }
 // 手機拿掉補光：畫的那一下天空光加亮補光的量，畫完放回（地圖程式照樣設自己的天空光、補光亮度）
 function phoneLightOn() { if (!PHONE_LIGHT) return -1; const h0 = hemi.intensity; fill.visible = false; hemi.intensity = h0 + fill.intensity; return h0; }
@@ -18355,7 +18362,7 @@ function closeReplay() {
   if (RP.recorder && RP.recorder.state !== 'inactive') RP.recorder.stop();
   for (const tr of RP.trails.values()) { for (const mm of [tr.glow, tr.core]) if (mm) { mm.geometry.dispose(); mm.material.dispose(); } if (tr.halo) { tr.halo.parent && tr.halo.parent.remove(tr.halo); tr.halo.material.dispose(); } }
   if (RP.hl && !RP.hl.rec) for (const [id, av] of RP.actors) if (av.rpSig) rpPoolPut(rpPid(id), av);
-  RP.on = false; scene.remove(RP.g); rpDispose(RP.g); RP.g = null; if (RP.hud) { camera.remove(RP.hud); rpDispose(RP.hud); RP.hud = null; }
+  RP.on = false; scene.remove(RP.g); rpDispose(RP.g); RP.g = null; if (RP.hud) { RP.hud.removeFromParent(); rpDispose(RP.hud); RP.hud = null; RP.hudS = null; }
   ballsGroup.visible = true; for (const p2 of NET.peers.values()) p2.av.g.visible = true; hands.visible = !!walk.hold;
   rpLive(true); rpCover(false);
   if (RP.cam0) { camera.position.copy(RP.cam0.p); camera.quaternion.copy(RP.cam0.q); RP.cam0 = null; }
@@ -18513,12 +18520,8 @@ function updateReplay(dt) {
   const cutTo = !RP.camP || RP.camP.distanceTo(camera.position) > 1; (RP.camP ||= new THREE.Vector3()).copy(camera.position);
   for (const id of live) rpTrail(A, id, RP.ballsM.get(id), cutTo);
   // 角落資訊
-  if (RP.hud && RP.hl && performance.now() - RP.hudT > 100) {   // 得分精華（下載的影片）：Play One 配色的簡單標籤
-    RP.hudT = performance.now();
-    const c = RP.hudCv.getContext('2d'); c.clearRect(0, 0, 512, 120); c.fillStyle = '#0B1B3A'; c.fillRect(0, 0, 512, 120); c.fillStyle = '#D8583A'; c.beginPath(); c.moveTo(14, 16); c.lineTo(156, 16); c.lineTo(146, 56); c.lineTo(4, 56); c.fill(); c.fillStyle = '#FFB81C'; c.fillRect(0, 112, 512, 8);
-    c.fillStyle = '#FFF4DF'; c.font = "26px Anton, 'Arial Black', sans-serif"; c.fillText('REPLAY', 30, 46); c.font = "900 32px 'Noto Sans TC', sans-serif"; c.fillText(uiT(hlSeg()?.title || ''), 18, 96, 480);
-    RP.hud.material.map.needsUpdate = true;
-  } else if (RP.hud && performance.now() - RP.hudT > 100) {
+  if (RP.hud && RP.hl) hlHud();
+  else if (RP.hud && performance.now() - RP.hudT > 100) {
     RP.hudT = performance.now();
     const c = RP.hudCv.getContext('2d'); c.clearRect(0, 0, 512, 160); c.fillStyle = 'rgba(27,38,56,.82)'; c.fillRect(0, 0, 512, 160); c.fillStyle = '#F2B705'; c.fillRect(0, 0, 6, 160);
     c.fillStyle = '#F2B705'; c.font = 'bold 30px sans-serif'; c.fillText(uiT('球路偵測回放'), 22, 42);
@@ -18529,7 +18532,7 @@ function updateReplay(dt) {
     RP.hud.material.map.needsUpdate = true;
   }
   const aspect = renderer.domElement.width / renderer.domElement.height, dist = 1, hh = Math.tan(((camera.fov / 2) * Math.PI) / 180) * dist;
-  if (RP.hud) { if (RP.hl) { RP.hud.position.set(-hh * aspect + 0.25, hh - 0.09, -dist); RP.hud.scale.set(0.44, 0.103, 1); } else { RP.hud.position.set(-hh * aspect + 0.36, hh - 0.13, -dist); RP.hud.scale.set(0.64, 0.2, 1); } }   /* 12-16 使用者「Replay 面板縮小」：得分精華的角落標籤縮到 2/3 */
+  if (RP.hud && !RP.hl) { RP.hud.position.set(-hh * aspect + 0.36, hh - 0.13, -dist); RP.hud.scale.set(0.64, 0.2, 1); }
 }
 // 錄影片用的畫面＋聲音（2026-11-18 使用者要求下載的精華也要有擊球、落地聲）：遊戲音效的總線另外接一條到錄影，
 //   跟喇叭音量無關（關靜音也錄得到）；music＝另外配背景音樂（只進影片、喇叭聽不到；只有下載的個人精華用）。done() 錄完拔掉
@@ -18807,8 +18810,7 @@ function hlOpen0(clips, rec) {
   RP.g = new THREE.Group(); scene.add(RP.g); RP.actors.clear(); RP.ballsM.clear(); RP.trails.clear(); RP.camP = null; RP.marks = [];
   ballsGroup.visible = false; hands.visible = false; rpCover(true); rpHideLive(); walk.paused = true;
   if (rec) {   // 影片裡沒有網頁上的字：用畫面角落的資訊框寫這球是誰得分
-    const hcv = document.createElement('canvas'); hcv.width = 512; hcv.height = 120; RP.hudCv = hcv; RP.hudT = 0;
-    RP.hud = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hcv), depthTest: false, transparent: true })); RP.hud.renderOrder = 30; RP.hud.material.map.colorSpace = THREE.SRGBColorSpace; camera.add(RP.hud);   /* 12-25 牌子照寫的深藍畫（以前沒標顏色格式會變淺藍，是被角落陰影壓暗才看起來深） */
+    hlHudMake();
     const S = rpStream(renderer.domElement, true);   // 個人精華：配背景音樂
     RP.chunks = []; RP.recorder = new MediaRecorder(S.stream, { mimeType: S.type, videoBitsPerSecond: 6e6 });
     RP.recorder.ondataavailable = (e) => { if (e.data.size) RP.chunks.push(e.data); };
@@ -18888,12 +18890,13 @@ function hlCss() {
 .hl-word{position:absolute;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:.12em;white-space:nowrap}
 .hl-word b{font:400 1em/1 Anton,'Noto Sans TC',sans-serif;letter-spacing:.06em;color:#FFF4DF;text-shadow:.05em .05em 0 #D8583A,.085em .085em 0 #101723}
 .hl-word i{font:400 .2em/1 Anton,'Noto Sans TC',sans-serif;font-style:normal;letter-spacing:.2em;color:#101723;background:#FFB81C;padding:.3em 1.1em;clip-path:polygon(.5em 0,100% 0,calc(100% - .5em) 100%,0 100%)}
-.hl-tag{position:fixed;left:50%;bottom:128px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:8px 18px 8px 8px;border-radius:6px;background:radial-gradient(rgba(255,244,223,.09) 1.3px,transparent 1.7px) 0 0/11px 11px,rgba(11,27,58,.92);border:2px solid #101723;color:#FFF4DF;font:900 19px/1.3 'Noto Sans TC','Segoe UI',sans-serif;pointer-events:none;box-shadow:0 0 0 2px rgba(255,244,223,.8),5px 5px 0 2px rgba(16,23,35,.55)}
+.hl-tag{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:4px 0 4px 22px;color:#fff;font:900 22px/1.3 'Noto Sans TC','Segoe UI',sans-serif;white-space:nowrap;pointer-events:none;text-shadow:0 1px 3px rgba(8,12,22,.9),0 2px 12px rgba(8,12,22,.7)}
+.hl-tag::before{content:'';position:absolute;left:6px;top:4px;bottom:4px;width:6px;background:#FFB81C;transform:skewX(-12deg)}
 .hl-tag:not(.rec){display:none!important}
-.hl-tag b{background:#D8583A;color:#FFF4DF;font:400 17px/1 Anton,'Arial Black',sans-serif;letter-spacing:.12em;padding:7px 14px;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.hl-tag b{color:#FFB81C;font:400 18px/1 Anton,'Arial Black',sans-serif;letter-spacing:.14em}
 .hl-tag small{font-weight:500;font-size:13px;opacity:.7;margin-left:6px}
-body.touch-ui .hl-tag{left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));bottom:auto;transform:none;gap:6px;padding:3px 10px 3px 3px;font-size:12px;border-width:1px;box-shadow:none;opacity:.9}
-body.touch-ui .hl-tag b{font-size:11px;padding:4px 8px}body.touch-ui .hl-tag small{display:none}
+body.touch-ui .hl-tag{left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));bottom:auto;transform:none;gap:8px;padding:3px 0 3px 16px;font-size:14px}
+body.touch-ui .hl-tag b{font-size:12px}body.touch-ui .hl-tag small{display:none}
 body.touch-ui .hl-skip{font-size:15px}
 .hl-tag .hl-x{display:none;font-style:normal}body.touch-ui .hl-tag.rec{top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:38%;transform:translateX(-50%);pointer-events:auto}body.touch-ui .hl-tag.rec .hl-x{display:grid;place-items:center;width:26px;height:26px;margin-left:4px;border-radius:50%;background:rgba(255,244,223,.18);font-size:14px}
 body:has(.hl-tag:not([hidden])) .temo{display:none!important}
@@ -18940,6 +18943,28 @@ function hlWipeStep0(T, p0) {
   if (p0 != null) return;
   if (p < 1) { requestAnimationFrame(hlWipeStep); return; }
   T.el.remove(); HL.tr = null;
+}
+// 下載影片左上角的字（12-25 使用者「那個REPLAY蠻醜的」→ 三種裡選甲：不要底框，黃斜線＋白色大字）
+//   整張畫面都算完才疊上去（02-render-setup.js vbDraw）：白就是白、黃就是黃，也不會跟著鏡頭遠近變大變小
+const HL_HUD = { w: 1200, h: 320, k: 3 };   // k：畫面高 900 時的 1 點＝圖上 3 點
+function hlHudMake() {
+  const cv = document.createElement('canvas'); cv.width = HL_HUD.w; cv.height = HL_HUD.h; RP.hudCv = cv; RP.hudW = '';
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
+  RP.hud = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, fog: false }));
+  RP.hudS = new THREE.Scene(); RP.hudS.add(RP.hud); RP.hudC = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
+}
+function hlHud() {
+  const as = renderer.domElement.width / renderer.domElement.height, C = RP.hudC, u = 1 / (900 * HL_HUD.k), w = HL_HUD.w * u, h = HL_HUD.h * u;
+  if (C.right !== as) { C.right = as; C.updateProjectionMatrix(); }
+  RP.hud.scale.set(w, h, 1); RP.hud.position.set(w / 2 + 6 / 900, 1 - h / 2 - 6 / 900, 0);
+  const t = uiT(hlSeg()?.title || '').replace(/^(你\s*|You:?\s*|あなた[のがは]?\s*)/, ''), key = t + (document.fonts && document.fonts.check("20px Anton") ? 1 : 0);   // 自己的精華，不用寫「你」
+  if (RP.hudW === key) return; RP.hudW = key;
+  const c = RP.hudCv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, HL_HUD.w, HL_HUD.h); c.setTransform(HL_HUD.k, 0, 0, HL_HUD.k, 0, 0);
+  c.shadowColor = 'rgba(8,12,22,.75)'; c.shadowBlur = 18; c.shadowOffsetY = 4;
+  c.fillStyle = '#FFB81C'; c.beginPath(); c.moveTo(30, 20); c.lineTo(38, 20); c.lineTo(24, 88); c.lineTo(16, 88); c.fill();
+  c.textBaseline = 'alphabetic'; c.font = "19px Anton, 'Arial Black', sans-serif"; if ('letterSpacing' in c) c.letterSpacing = '3px'; c.fillText('REPLAY', 46, 38);
+  if ('letterSpacing' in c) c.letterSpacing = '0px'; c.fillStyle = '#FFFFFF'; c.font = "900 40px 'Noto Sans TC', sans-serif"; c.fillText(t, 43, 80, 340);
+  RP.hud.material.map.needsUpdate = true;
 }
 function hlTagShow() {
   hlCss();

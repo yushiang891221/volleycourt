@@ -210,12 +210,19 @@ function vbDraw() {
   if (!vbDirect()) {
     /* 12-25 角落陰影比賽中是關的，打完回到房間又打開 → 這時做的精華影片才看得到球上那一片（原因在上面 overrideVisibility）；背景牆邊的陰影也會蓋到半透明的光尾上 → 回放一律不算，跟比賽中一樣 */
     const h0 = phoneLightOn(), ao = gtao.enabled; if (RP.on) gtao.enabled = false;
-    try { composer.render(); } finally { gtao.enabled = ao; phoneLightOff(h0); } return;
+    try { composer.render(); } finally { gtao.enabled = ao; phoneLightOff(h0); } vbDrawHud(); return;
   }
   const ex = renderer.toneMappingExposure, dim = typeof funDimPass !== 'undefined' && funDimPass.enabled ? funDimPass.uniforms.k.value : 1;
   renderer.toneMappingExposure = ex * dim; renderer.setRenderTarget(null);
   const h0 = phoneLightOn();
   try { renderer.render(scene, camera); } finally { renderer.toneMappingExposure = ex; phoneLightOff(h0); }
+  vbDrawHud();
+}
+// 下載精華影片時左上角的字：最後直接疊在畫面上（09-replay.js hlHud）
+function vbDrawHud() {
+  if (!RP.on || !RP.hudS) return;
+  const ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(null);
+  try { renderer.render(RP.hudS, RP.hudC); } finally { renderer.autoClear = ac; }
 }
 // 手機拿掉補光：畫的那一下天空光加亮補光的量，畫完放回（地圖程式照樣設自己的天空光、補光亮度）
 function phoneLightOn() { if (!PHONE_LIGHT) return -1; const h0 = hemi.intensity; fill.visible = false; hemi.intensity = h0 + fill.intensity; return h0; }
