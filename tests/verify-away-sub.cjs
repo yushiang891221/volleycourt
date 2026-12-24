@@ -29,10 +29,12 @@ function page({ search = '?ranked=1', phone = false, watch = false } = {}) {
 }
 {   // 代打中打完：VM.wire 已經清掉，還是要收到結算（同一場的才收）
   const { parse } = require('node:module').createRequire(path.join(root, 'server/package.json'))('acorn'), m = fs.readFileSync(path.join(root, 'src/gym/game/13-match-6v6.js'), 'utf8'), fn = parse(m, { ecmaVersion: 'latest', sourceType: 'module', allowAwaitOutsideFunction: true }).body.find(n => n.id?.name === 'vmOnNet');
-  const run = (VM, d) => { const got = []; new Function('VM', 'netRanked', 'toBtn', 'vmNums2', 'drawScore', 'ROOM', 'vmGotResult', 'vmAwayNote', 'clearTimeout', 'd', m.slice(fn.start, fn.end) + "; vmOnNet(d, 'srv');")(VM, () => true, () => {}, x => x, () => {}, null, x => got.push(x), () => {}, () => {}, d); return got.length; };
+  let last = null;
+  const run = (VM, d) => { const got = []; new Function('VM', 'netRanked', 'toBtn', 'vmNums2', 'drawScore', 'ROOM', 'vmGotResult', 'vmAwayNote', 'clearTimeout', 'd', m.slice(fn.start, fn.end) + "; vmOnNet(d, 'srv');")(VM, () => true, () => {}, x => x, () => {}, null, x => { last = x; got.push(x); }, () => {}, () => {}, d); return got.length; };
   const d = { e: 'result', id: 'r1', session: 's1', sc: [15, 9], team: [['p'], ['q']] }, V = o => ({ host: false, hostId: 'srv', wire: null, ...o });
-  const v = V({ subMe: true, subSes: 's1' }); assert.equal(run(v, d), 1, '代打中打完：開結算'); assert(!v.subMe && v.phase === 'over', '不再一直要回位置'); assert.equal(run(v, d), 0, '同一份結算只開一次');
-  assert.equal(run(V({ subMe: true, subSes: 's0' }), d), 0, '別場的結算不收'); assert.equal(run(V({ subSes: 's1' }), d), 0, '沒在代打、也沒有比賽：照舊不收'); assert.equal(run(V({ wire: { session: 's1' } }), d), 1, '人在場上：照舊');
+  const v = V({ subMe: true, subSes: 's1' }); assert.equal(run(v, d), 1, '代打中打完：開結算'); assert.equal(last.subEnd, true, '告訴結算「代打到打完」'); assert(!v.subMe && v.phase === 'over', '不再一直要回位置'); assert.equal(run(v, d), 0, '同一份結算只開一次');
+  assert.equal(run(V({ subMe: true, subSes: 's0' }), d), 0, '別場的結算不收'); assert.equal(run(V({ subSes: 's1' }), d), 0, '沒在代打、也沒有比賽：照舊不收'); assert.equal(run(V({ wire: { session: 's1' } }), d), 1, '人在場上：照舊'); assert(!last.subEnd, '人在場上打完：照常等經驗');
+  { const v2 = fs.readFileSync(path.join(root, 'src/gym/game/11-volley-control.js'), 'utf8'), a = v2.indexOf('if (d.subEnd)'), b = v2.indexOf('srvRewardWait(d.id)'); assert(a > 0 && a < b, '代打到打完：馬上寫原因，不等伺服器的戰績'); }
 }
 { const net = fs.readFileSync(path.join(root, 'src/gym/game/07-net.js'), 'utf8');
   assert(/publish: \(t, d\) => \{\s*netCount\(\);[^\n]*\n\s*if \(mainNet\) \{ if \(vmAwayMute\(t\)\) return; if \(t === 'room-match-sync' && vmAwayFresh\(\)\) d = \{ \.\.\.d, fresh: 1 \}; \}/.test(net), '送訊息的出口有先問 vmAwayMute');
