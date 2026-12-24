@@ -67,8 +67,12 @@ function source(name) {
     const line = gym.split('\n').find((l) => l.includes('gtao.overrideVisibility = function')), o = (q) => ({ visible: true, ...q }), S = { 光圈: o({ isSprite: true, material: { transparent: true } }), 光尾: o({ isMesh: true, material: { transparent: true, depthWrite: false } }), 球: o({ isMesh: true, material: { transparent: false, depthWrite: true } }) };
     const g2 = { scene: { traverse: (f) => Object.values(S).forEach(f) } }; new Function('gtao', 'ov', line)(g2, () => {}); g2.overrideVisibility(); assert.deepEqual(Object.values(S).map((q) => q.visible), [false, false, true], '角落陰影不能算到光圈、光尾'); }
   { const up = source('updateReplay'); assert(up.indexOf('rpTrail(A, id') > up.indexOf('camera.updateProjectionMatrix()'), '光尾要等鏡頭擺好再畫');
-    const seen = [], gtao = { enabled: true }, RP = { on: true }, run = new Function('RP', 'gtao', 'composer', 'vbDirect', 'phoneLightOn', 'phoneLightOff', `${source('vbDraw')}; vbDraw();`), go = () => run(RP, gtao, { render: () => seen.push(gtao.enabled) }, () => false, () => 0, () => {});
+    const seen = [], gtao = { enabled: true }, RP = { on: true }, run = new Function('RP', 'gtao', 'composer', 'vbDirect', 'phoneLightOn', 'phoneLightOff', `const vbDrawHud = () => {}; ${source('vbDraw')}; vbDraw();`), go = () => run(RP, gtao, { render: () => seen.push(gtao.enabled) }, () => false, () => 0, () => {});
     go(); RP.on = false; go(); assert.deepEqual(seen, [false, true], '回放不算角落陰影（背景的陰影會蓋到球上）'); assert.equal(gtao.enabled, true, '畫完放回原本的設定'); }
+
+  { // 影片角落的字：做影片時最後才疊、畫完放回清畫面的設定；平常不畫
+    const log = [], renderer = { autoClear: true, setRenderTarget() {}, render(s) { log.push([s, this.autoClear]); } }, run = (RP) => new Function('RP', 'renderer', `${source('vbDrawHud')}; vbDrawHud();`)(RP, renderer);
+    run({ on: true, hudS: 'S', hudC: 'C' }); run({ on: true, hudS: null }); run({ on: false, hudS: 'S' }); assert.deepEqual(log, [['S', false]]); assert.equal(renderer.autoClear, true); assert.match(source('closeReplay'), /RP\.hudS = null/); assert.equal((source('vbDraw').match(/vbDrawHud\(\)/g) || []).length, 2, '電腦、手機兩種畫法都要疊'); }
 
   // ---- 1、2 陌生人、名牌、聊天：播放中每一格都藏，播完放回來
   { const cls = new Set(), mk = () => ({ av: { g: { visible: true } }, ball: { visible: true } }), old = mk(), NET = { peers: new Map([['a', old]]) }, spray = { m: { visible: true } }, SPRAY = { list: new Map([['a', spray]]) }, timers = [], bubble = { timer: 5, label: { element: { remove() {} } } }, chatBubbles = new Map([['a', bubble]]);
