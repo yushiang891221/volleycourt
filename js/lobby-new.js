@@ -125,6 +125,8 @@ function when(ms) {   // 今天 20:00／明天 20:00／週六 20:00／1/10 19:30
 let pick = '', focus = null;
 const big = Object.fromEntries(['2v2', '6v6'].map(k => { const b = strip(k, NAME[k], k === '2v2' ? '#D8583A' : '#FFB81C', k === '2v2' ? CR : INK, .47); b.classList.add('big'); b.onclick = () => zoom(k); return [k, b]; }));
 const go = btn('l2-btn l2-go', '開始配對'), ask = btn('l2-btn l2-ask', '邀請'), goBox = mk('div', 'l2-gob'); go.onclick = () => start(focus); goBox.append(go, ask);
+// 12-24 使用者（圈選 2 對 2 這張卡）「這裡也要有揪團吧」：跟邀請一樣換到隊伍畫面，順便在揪團頁發一張卡
+const lfg1 = btn('l2-btn l2-lfg', '揪團'); lfg1.hidden = true; goBox.append(lfg1); lfg1.onclick = () => { joined = true; drawRank(); $('lfg-post')?.click(); };
 ask.onclick = () => { if (!canLead()) return toast('只有隊長可以邀請'); joined = true; drawRank(); api.openInvite(); };   // 先找朋友再配對：直接換到隊伍畫面
 rank.append(big['2v2'], big['6v6'], goBox);
 function zoom(k) {
@@ -178,7 +180,7 @@ quit.onclick = () => {
 bar.append(mmN, mmT, seg, go2, cancel, quit);
 // 揪團：js/lobby.js 連上伺服器後把按鈕放進聊天框 → 搬到「開始配對」和「退出隊伍」中間（12-24 使用者）；不是隊長、滿了、配對中不顯示
 function drawLfg() {
-  const b = $('lfg-post'); if (!b) return;
+  const b = $('lfg-post'); lfg1.hidden = !b || searching() || !canLead() || !focus || members.length >= SIZE[focus]; if (!b) return;
   if (b.parentNode !== bar) { b.className = 'l2-btn l2-lfg'; go2.after(b); b.addEventListener('click', () => { setCh('lfg'); }); }   // 揪團卡出現在聊天的揪團那頁
   b.hidden = searching() || !canLead() || members.length >= SIZE[mode];
 }
