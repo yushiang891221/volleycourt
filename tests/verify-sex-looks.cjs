@@ -64,6 +64,12 @@ const run = (s) => vm.runInContext(s, ctx);
     run("saveEquip({ glasses: 1 })"); await login(c2); assert.equal(c2.equip, 'e0100'); store.set('vb.account.owner', '甲'); await login(c1, '乙'); assert.equal(eqNow(), 'e1200', '換回甲：他戴的還給他'); assert.equal(c1.equip, 'e1200');
     store.set('vb.account.owner', '乙'); await login(c2, '甲'); assert.equal(eqNow(), 'e0100'); c1.equip = ''; store.set('vb.account.owner', '甲'); await login(c1, '乙'); assert.equal(eqNow(), '', '帳號裡有存過就用帳號的，不拿舊的蓋掉'); }
   { const c = cloud(); c.on = false; on(device('丙', 'e1200', three)); await login(c); assert.equal(eqNow(), 'e1200'); assert.equal(store.has('vb.looks.synced'), false, '沒貼 086：照舊只存這台'); c.on = true; await login(c); assert.equal(c.equip, 'e1200', '貼好之後自動補上去'); assert.deepEqual(c.mine, three); }
+  { // 造型間第一次打開會自動先塞格子（js/look-draft.js firstMine，saveMine 第二個參數 false）：那份不能蓋掉別台存好的
+    const ld = read('js/look-draft.js'); run("var MINE_KEY2 = 'vb.look.mine';" + ld.match(/^export function saveMine.*$/m)[0].replace('export ', '').replace('MINE_KEY', 'MINE_KEY2') + '\n' + ld.match(/^const owner = .*$/m)[0].replace('const owner', 'var owner'));
+    const auto = [{ l: M, e: '', k: { t: 'orange' } }, null, null], fill = (tell) => { ctx.list = auto; run(`saveMine(list, ${tell})`); assert.ok(listNow()); };
+    const c = cloud(); on(device('甲')); await login(c); fill(false); const phone = off(); c.mine = JSON.parse(JSON.stringify(three));   // 手機打開過造型間；之後電腦存了 3 格
+    on(phone); assert.equal(run('extrasDirty()'), false); run("saveEquip({ glasses: 1 })"); await run('uploadSexLooks(svc)'); assert.deepEqual(c.mine, three, '手機換配件，不可以順便把自動塞的存上去'); await login(c); assert.deepEqual(c.mine, three, '自動塞的蓋掉電腦存的'); assert.equal(JSON.stringify(listNow()), JSON.stringify(three));
+    fill(true); assert.equal(run('extrasDirty()'), true, '自己按存的要存上去'); await login(c); assert.deepEqual(c.mine, auto); }
   { // js/auth.js：086 沒貼或格子壞掉，男女外觀還是要存進去
     const a2 = read('js/auth.js'), i = a2.indexOf('async setMyLooks('), body = a2.slice(i, a2.indexOf('\n    },', i) + 6), mk = (errs) => { const got = []; return [new Function('client', 'userId', 'console', `return ({ ${body} })`)({ rpc: async (n) => { got.push(n); return { error: errs[n] || null }; } }, async () => {}, { warn() {} }), got]; };
     let [o, got] = mk({}); assert.equal(await o.setMyLooks(M, F, '', null), true); assert.deepEqual(got, ['save_my_looks']);

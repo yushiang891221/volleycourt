@@ -104,7 +104,9 @@ async function askSkip() {   // 顯示登入畫面，等到他按「先不登入
 }
 export async function askLogin() {   // 訪客在大廳按了鎖住的功能（js/guest.js login）
   if (document.querySelector('.acct')) return;
-  service = service || await getAccountService(); const top = [...document.querySelectorAll('dialog[open]')].pop(); top?.close?.();   // 大視窗會蓋住登入畫面
+  service = service || await getAccountService(); const top = [...document.querySelectorAll('dialog[open]')].pop();
+  if (top?._dirty?.()) { top._ask(() => askLogin()); return; }   // 造型間改到一半：先問要不要儲存
+  top?.close?.();   // 大視窗會蓋住登入畫面
   await askSkip();
 }
 export async function accountGate({ login = false } = {}) {
@@ -195,7 +197,7 @@ export async function uploadSexLooks(svc = service) {
 const SYNCED_KEY = 'vb.looks.synced', MINE_KEY = 'vb.look.mine', ownerNow = () => localStorage.getItem('vb.account.owner') || '';
 function readSynced() { try { const v = JSON.parse(localStorage.getItem(SYNCED_KEY) || 'null'); return v && v.uid === ownerNow() ? v : null; } catch { return null; } }
 function markSynced(eq, mine) { try { localStorage.setItem(SYNCED_KEY, JSON.stringify({ uid: ownerNow(), eq, mine })); } catch {} }
-function readMineText() { try { const v = JSON.parse(localStorage.getItem(MINE_KEY) || 'null'); return v && v.owner === ownerNow() && Array.isArray(v.list) && v.list.length === 3 ? JSON.stringify(v.list) : ''; } catch { return ''; } }   // js/look-draft.js 存的 { owner, list }
+function readMineText() { try { const v = JSON.parse(localStorage.getItem(MINE_KEY) || 'null'); return v && !v.auto && v.owner === ownerNow() && Array.isArray(v.list) && v.list.length === 3 ? JSON.stringify(v.list) : ''; } catch { return ''; } }   // js/look-draft.js 存的 { owner, list }
 const KEPT_KEY = 'vb.looks.kept', readKept = () => { try { return JSON.parse(localStorage.getItem(KEPT_KEY) || '{}') || {}; } catch { return {}; } }, keptEquip = (uid) => readKept()[uid] || '';
 function keepEquip(uid, eq) { try { localStorage.setItem(KEPT_KEY, JSON.stringify({ ...readKept(), [uid]: eq })); } catch {} }
 function extrasDirty() { const was = readSynced(), mine = readMineText(); return !!was && (was.eq !== encodeEquip(readEquip()) || (!!mine && was.mine !== mine)); }

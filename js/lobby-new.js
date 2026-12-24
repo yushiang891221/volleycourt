@@ -98,7 +98,7 @@ function arrange() {   // 訪客：能玩的兩條放最上面，其他三條變
 }
 arrange();
 const open = (panel, ...a) => import('./lobby-panels.js?v=1224e').then(m => m[panel](...a)).catch(() => toast('暫時無法開啟，請稍後再試'));
-const slide = k => () => { shutAll(); pick = pick === k ? '' : k; focus = null; drawRank(true); };   // 點了那條留在最上面，其他收走、項目從左邊滑出來；再點一次＝返回
+const slide = k => function go() { if (shutAll(go) === false) return; pick = pick === k ? '' : k; focus = null; drawRank(true); };   // 點了那條留在最上面，其他收走、項目從左邊滑出來；再點一次＝返回
 S.rank.onclick = slide('rank'); S.free.onclick = slide('free');
 S.room.onclick = flip(S.room, '#l2-rooms, #room-dialog', () => open('openRooms'));
 S.cup.onclick = flip(S.cup, '#cup-panel', () => (window.VBCup ? window.VBCup.open() : toast('大型盃賽還在載入，請稍後再試')));
@@ -202,7 +202,7 @@ function note(t) { noteEl.textContent = t; }
 
 // ── 右邊三張貼紙 ─────────────────────────────────────────
 const openEquip = btn('l2-stk'), openTeam = btn('l2-stk'), openRank = btn('l2-stk');
-for (const [b, t, id, r, g] of [[openEquip, '球衣', 'equip-open', -6, 'equip'], [openTeam, '球隊', 'team-open', 5, 'team'], [openRank, '排行', '', 4, 'board']]) {
+for (const [b, t, id, r, g] of [[openEquip, '造型', 'equip-open', -6, 'equip'], [openTeam, '球隊', 'team-open', 5, 'team'], [openRank, '排行', '', 4, 'board']]) {
   b.dataset.g = g;
   b.style.setProperty('--r', `${r}deg`); b.append(mk('span', 'art'), mk('b', '', t)); b.onclick = flip(b, { 'equip-open': '#equip-panel', 'team-open': '#team-hub' }[id] || '#rank-board', () => $(id || 'rank-open').click()); side.append(b);
 }

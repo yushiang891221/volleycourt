@@ -14,6 +14,7 @@ import { buildTail } from './hair-tail.js';
 import { paintShoe } from './shoe-look.js';
 import { hairSwayInit, hairSwayStep, hairWarm } from './hair-sway.js';
 import { faceMark } from './face-mark.js';
+import { hairDye } from './hair-dye.js';
 import { makeToyAvatar, kitOf, OPTIONS as TOY_OPTIONS, TOY_KNEE_TO_REAL } from './avatar-toy.js';
 import { CUT_TOP, drawJerseyTorso, ensureJerseyFonts, jerseyFontsReady } from './jersey.js';
 import { drapeJersey, flatV, WAIST } from './jersey-drape.js';
@@ -1210,6 +1211,7 @@ async function attachHead(R, L) {
   if (hat) for (const g of groups.values()) { await realBreath(); hairUnderHat(g, gf, hat, Hf.url); }
   await realBreath(); if (R.dead) return;
   hairSwayInit(R, [...groups.values()].map(g => ({ g, box: g.userData.box })), tailS, gf.userData.santa);   // 甩動（12-13）：戴帽子改完形狀之後才算；聖誕帽尾巴也一起甩（12-22）
+  if (L.dye) { await realBreath(); if (R.dead) return; hairDye([...groups.values()], L.dye, L.dyeC); }   // 頭髮第二個顏色（12-24，js/hair-dye.js）
   if (L.mark) faceMark(gf, L.mark);   // 臉上小特徵（12-23，js/face-mark.js）
   for (const g of groups.values()) patchLit(g);
   if (typeof window !== 'undefined' && window.wakeRender) window.wakeRender(300);   // 遊戲只在有變化時重畫：頭比較晚載完，叫它畫一次
@@ -1558,9 +1560,13 @@ async function loadBumpPose() {
   try { const j = await (await fetch(asset('assets/models/bump_pose.json?v=4'))).json(); for (const s of ['m', 'f']) { if (!j[s]) continue; BUMP_POSE[s] = {}; for (const [n, a] of Object.entries(j[s])) BUMP_POSE[s][n] = new THREE.Quaternion().fromArray(a); } }
   catch (e) { console.warn('[real] 墊球手型載入失敗', e); }
 }
-export function preloadReal() {
+let bumpLoad = null, solo = false; const tplLoad = {};
+const loadOne = (s) => tplLoad[s] ||= loadTpl(s).then(t => { TPL[s] = t; }, e => { console.warn('[real] 模型載入失敗', s, e); });
+export function preloadReal(sex = null) {   // sex 0 男／1 女：只抓那一個（造型間，12-24；少抓約 1.2 MB）；不給＝兩個都要，比賽一律兩個
   loadMocap(); loadAct();   // 動捕移動、撲救資料（不擋載入；失敗就維持程式腳步、公仔撲救）
-  if (!loading) loading = Promise.all([loadBumpPose(), ...['m', 'f'].map(async s => { try { TPL[s] = await loadTpl(s); } catch (e) { console.warn('[real] 模型載入失敗', s, e); } })]).then(() => !!(TPL.m && TPL.f));
+  bumpLoad ||= loadBumpPose();
+  if (sex != null) { const s = sex ? 'f' : 'm'; solo = true; return Promise.all([bumpLoad, loadOne(s)]).then(() => !!TPL[s]); }
+  if (!loading) loading = Promise.all([bumpLoad, loadOne('m'), loadOne('f')]).then(() => !!(TPL.m && TPL.f));
   return loading;
 }
 export const realReady = () => !!(TPL.m && TPL.f);
@@ -2458,7 +2464,7 @@ export function attachRealSoon(av, look, kitArg, ds, alive, done) {
   return realBreath().then(() => { if (!alive()) return null; const R = attachReal(av, look, kitArg, ds, true, true); if (R && done) done(av); return R; });
 }
 export function attachReal(av, look, kitArg, ds = 1, prep = false, hidden = false) {
-  if (!realReady()) return null;
+  if (!realReady() && !(solo && TPL[realLookOf(look, kitArg).sx])) return null;
   const t0 = performance.now(), R = makeReal(realLookOf(look, kitArg), prep); globalThis.vbPerfJob?.('人物', performance.now() - t0); if (!R) return null;   /* 12-15 開局卡頓紀錄 */
   if (!hidden) hideToy(av);
   R.ds = ds; av.real = R; R.av = av; av.g.add(R.root); fastTree(av.g);

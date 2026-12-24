@@ -19,7 +19,7 @@ export const GUEST_LOCKED = {
   ranked: '積分賽', board: '排行榜', record: '戰績', profile: '個人檔案', challenge: '挑戰模式',
   cup: '大型盃賽', room: '自訂房間', watch: '觀戰',
   friends: '好友', party: '組隊', team: '球隊', chat: '聊天', voice: '語音', mail: '信箱', feedback: '匿名建議',
-  missions: '任務', rewards: '獎勵', shop: '商店', equip: '球衣與裝備', look: '捏臉',
+  missions: '任務', rewards: '獎勵', shop: '商店', equip: '造型', look: '造型',
 };
 export const LOCK_TEXT = '登入後開放', LOGIN_TIP = '登入可以存紀錄、打積分';
 export const LOCK_ICON = '<svg class="guest-lock" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>';
