@@ -487,7 +487,7 @@ function vbBlockFx(pos, type, mine = false) {
   scene.add(g);
   if (!mine && typeof vbPop === 'function') vbPop(VB_BLOCK_WORD[type] || 'One Touch', '', pos.clone());
   vbBurst(pos, col, n, type === 'stuff' ? 3.6 : 2.4); if (type === 'stuff' || type === 'out') vbBurst(pos, '#FFFFFF', 10, 1.6);
-  if (type === 'stuff' && pos.distanceTo(camera.position) < 10) vbShake(0.32, 0.11);
+  if (type === 'stuff' && pos.distanceTo(camera.position) < 10) vbShake(0.32, TCH_CFG.block.still && FPBODY.act && walk.air && walk.air.block ? 0.035 : 0.11);   // 12-24 使用者「手會一直抖」：自己第一人稱攔網，手就在眼前，震小一點
   const t0 = performance.now();
   (function anim() {
     const k = (performance.now() - t0) / 1100; if (k >= 1 || !g.parent) { vmFxDrop(g); return; }

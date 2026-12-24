@@ -2009,6 +2009,7 @@ function driveReal0(av, dt) {
   //   → 整個攔網過程：聳肩＋兩手往上 10 cm，兩手腕固定距 BLK_GAP（掌心內緣約 18 cm，比球小）；球靠近時整組手移到球朝自己那一面（07-net.js realStepBall 預測的碰球點）
   //   只動畫面，攔網判定不變
   { const bw = R.bkW = (R.bkW || 0) + ((tk === 'block' ? 1 : 0) - (R.bkW || 0)) * Math.min(1, dt * 12);
+    if (bw <= 0.01) R.bkO = null;
     if (bw > 0.01) {
       const lift = bw * BLK_LIFT * ds * sstep(0.1, 0.6, jy);   // 手臂本來就快打直了，只抬手高不了多少 → 空中整個人再往上一點（BLK_LIFT），落地前降回來
       if (lift > 1e-4) { root.position.y += lift / gs; root.updateMatrixWorld(true); }
@@ -2017,14 +2018,16 @@ function driveReal0(av, dt) {
         rotWorld(cl, fw, 0.22 * bw); cl.updateMatrixWorld(true); if (wpos(B['upperarm_' + sd]).y < y0) { cl.quaternion.copy(q0); rotWorld(cl, fw, -0.22 * bw); cl.updateMatrixWorld(true); }
       }
       const SL = wpos(B.upperarm_l), SR = wpos(B.upperarm_r), side = SL.clone().sub(SR).setY(0).normalize();
-      const C = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).add(V(0, BLK_HAND * ds, 0)), sw = tk === 'block' && av._stepB ? Math.min(1, av._stepW || 0) : 0;
+      const C = wpos(B.hand_l).add(wpos(B.hand_r)).multiplyScalar(0.5).add(V(0, BLK_HAND * ds, 0)), sw = tk === 'block' && av._stepB ? Math.min(1, av._stepW || 0) : 0, bo = R.bkO || (R.bkO = [0, 0]); let ox = 0, oy = 0;
       if (sw > 0.01) {
         const mid = SL.clone().add(SR).multiplyScalar(0.5), toMe = mid.clone().sub(av._stepB).setY(0); if (toMe.lengthSq() < 1e-6) toMe.copy(side).cross(V(0, 1, 0)); toMe.normalize();
         // 12-11 使用者「攔網動作感覺會刻意去找那顆球」：以前整組手（還有身體）跟著球跑 → 手先擺好封網，球快到才順著球的方向挪一點（左右最多 15 cm、上下 8 cm），不往球伸過去
         const D = av._stepB.clone().addScaledVector(toMe, (0.105 + 0.05) * ds).add(V(0, -0.06 * ds, 0)).sub(C), lat = D.dot(side), dy = D.y;
         const k = sw * sw * (3 - 2 * sw);
-        C.addScaledVector(side, Math.max(-0.15, Math.min(0.15, lat)) * ds * k); C.y += Math.max(-0.08, Math.min(0.08, dy)) * ds * k;
+        ox = Math.max(-0.15, Math.min(0.15, lat)) * k; oy = Math.max(-0.08, Math.min(0.08, dy)) * k;
       }
+      // 12-24 使用者「手會一直抖」：預測的碰球點一格一格跳、球一過去就沒有 → 手跟著一格跳 15 公分。改成順順地移過去、順順地回來
+      { const f = 1 - Math.exp(-dt * 16); bo[0] += (ox - bo[0]) * f; bo[1] += (oy - bo[1]) * f; C.addScaledVector(side, bo[0] * ds); C.y += bo[1] * ds; }
       for (const sd of ['r', 'l']) {
         const sx = sd === 'l' ? 1 : -1, up = B['upperarm_' + sd], lo = B['lowerarm_' + sd], ha = B['hand_' + sd], S = sx > 0 ? SL : SR;
         const tgt = C.clone().addScaledVector(side, sx * BLK_GAP / 2 * ds), pole = S.clone().addScaledVector(side, sx * 0.4).add(V(0, -0.3, 0));
