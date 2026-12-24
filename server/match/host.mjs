@@ -27,7 +27,7 @@ export class MatchHost {
   // publish(t, d)：把訊息送給房間裡所有人（寄件人是 srv）
   constructor(publish, log = () => {}) {
     this.result = null; this.pointLog = [];
-    this.frameTimes = new Map(); this.frameAcks = null; this.paused = false;
+    this.frameTimes = new Map(); this.frameAcks = null; this.paused = false; this.away = new Map(); this.tells = new Set();
     this.publish = (t, d) => {
       if (t === 'vm' && d?.e === 'result') this.result = structuredClone(d);
       if (t === 'match-frame' && this.frameAcks) {
@@ -75,6 +75,7 @@ export class MatchHost {
     const seats = d.seats.map(t => t.map(id => (typeof id === 'string' && id ? id : null)));
     this.frameAcks = d.requireFrameAck ? new Map(seats.flat().filter(Boolean).map(id => [id, performance.now()])) : null;
     this.frameTimes.clear(); this.paused = false; this.missAt = new Map(); this.subbed = new Set(); this.subInfo = new Map(); this.forfeitBy = null;
+    this.away = new Map(); this.tells = new Set();   // 12-24 away：網頁說「我切走了」的人（id → hid 頁面藏起來／blur 點到別的視窗）；tells：網頁會說自己切走的人（沒說＝真的沒回應）
     this.itStat = this.fun === 'items' ? { at: Date.now(), six: !!d.six, k: {}, pend: [], last: null, done: false } : null;
     if (d.six) g.vm6Start(c, d.sg === 1 ? 1 : -1, {}, seats); else g.vmStart(c, d.sg === 1 ? 1 : -1, null, [], seats);
     this.pointLog = g.VM.pointLog = []; g.VM.pSnap = null;   // 12-22 詳細對戰紀錄：每一分一筆（src/gym/game/12-match-2v2.js vmPLogPoint），只留在伺服器，server.mjs 結算時讀；棄權結束也留到當下
@@ -107,7 +108,10 @@ export class MatchHost {
       let missing = [...this.frameAcks].filter(([, at]) => now - at > 3000).map(([id]) => id);
       for (const id of this.missAt.keys()) if (!missing.includes(id)) this.missAt.delete(id);   // 回來了：重新計時
       for (const id of missing) if (!this.missAt.has(id)) this.missAt.set(id, now - 3000);
-      const all = this.frameAcks.size >= 2 && missing.length === this.frameAcks.size;   // 全部真人一起沒回＝伺服器那邊斷線
+      // 12-24 自己切走視窗的人不是斷線：時間到就換電腦，不算在「全部斷線」裡，也不讓還在打的人停下來等他（以前剛好另一個人慢 3 秒就整場暫停，最多等 10 秒）
+      for (const id of missing) if (this.away.has(id) && now - this.missAt.get(id) >= SUB_MS) this.subAi(id);
+      missing = missing.filter(id => !this.away.has(id) && !this.subbed.has(id));
+      const here = [...this.frameAcks.keys()].filter(id => !this.away.has(id)).length, all = here >= 2 && missing.length === here;   // 全部真人一起沒回＝伺服器那邊斷線
       if (!this.paused && !all) {   // 只有幾個人斷線：不暫停，5 秒換電腦
         const late = missing.filter(id => now - this.missAt.get(id) >= SUB_MS);
         for (const id of late) this.subAi(id);
@@ -174,6 +178,8 @@ export class MatchHost {
     }
     if (t === 'st' && d && typeof d === 'object') this.noteLook(from, d);
     if (t === 'match-frame-ack') {
+      if (d?.away) { if (this.frameAcks?.has(from)) this.away.set(from, d.away === 'hid' ? 'hid' : 'blur'); return; }   // 切走了：不算有回報
+      this.away.delete(from); if (d?.w) this.tells.add(from);
       const sent = this.frameTimes.get(d?.frame), now = performance.now();
       if (this.frameAcks?.has(from) && d?.session === this.g.VM.wire?.session && sent != null && now - sent < 2500) this.frameAcks.set(from, now);
       return;
@@ -237,12 +243,14 @@ export class MatchHost {
     L.set(id, o);
   }
   // 斷線太久的真人改由電腦接手（同一個代號、同一個位置，比賽繼續；他本人算中途離開）。網頁收到 vm／e:'sub' 就把他換成電腦
-  subAi(id) {
+  // 為什麼換電腦（只寫紀錄）：切走視窗、真的沒回應；舊網頁不會說自己切走，分不出來
+  subWhy(id) { const a = this.away.get(id); return a ? (a === 'hid' ? '切走（頁面藏起來）' : '切走（點到別的視窗）') : this.tells.has(id) ? '沒回應' : '沒回應或切走（舊網頁分不出）'; }
+  subAi(id, why = this.subWhy(id)) {
     const g = this.g, VM = g.VM; this.frameAcks?.delete(id); this.missAt.delete(id);
     const team = VM.team?.[0]?.includes(id) ? 0 : VM.team?.[1]?.includes(id) ? 1 : -1; if (team < 0 || VM.ai.has(id)) return;
     const p = g.NET.peers.get(id), [x, z] = p && Number.isFinite(p.x) && Number.isFinite(p.z) ? g.vmL(p.x, p.z) : [g.vmSide(team) * 6, 0];
     const orig = String(VM.names[id] || '球友'), name = `${orig.slice(0, 12)}（電腦）`;
-    this.subInfo.set(id, { name: orig, peer: g.NET.peers.get(id) || null, at: Date.now() });
+    this.subInfo.set(id, { name: orig, peer: g.NET.peers.get(id) || null, at: Date.now(), why }); this.away.delete(id);
     const av = { g: new THREE.Group(), body: new THREE.Group(), hands: [new THREE.Group(), new THREE.Group()], phase: 0, fall: null };
     const a = { id, team, name, color: '#8B8D98', ch: VM.chars?.[id] || null, av, tag: { position: { set() {} }, element: {} }, x, z, vx: 0, vz: 0, y: 0, vy: 0, pose: 0, swingT: 0, reactAt: 0, tx: x, tz: z };
     const rk = this.rkT ? +this.rkT[team] : 0; if (rk > 0) a.rk = Math.min(1, rk);
@@ -251,8 +259,8 @@ export class MatchHost {
     if (VM.startData) { VM.startData.subs = { ...(VM.startData.subs || {}), [id]: name }; if (look) VM.startData.subLooks = { ...(VM.startData.subLooks || {}), [id]: look }; }   // 重新整理、晚進來的人也知道他是電腦（用他的角色）
     if (VM.wire) VM.wire.dirty = true; g.NET.forceSt = true;
     this.publish('vm', { e: 'sub', id, name, team, look });
-    this.log('ai takeover', JSON.stringify({ id, sc: VM.sc, sets: VM.sets }));
-    try { this.onSub?.(id); } catch (e) { this.log('onSub error', e && e.message); }
+    this.log('ai takeover', JSON.stringify({ id, why, sc: VM.sc, sets: VM.sets }));
+    try { this.onSub?.(id, why); } catch (e) { this.log('onSub error', e && e.message); }
   }
   // 12-22 盃賽替補（使用者「局間可換＋斷線先替補」）：這個座位換成替補（座位代號不變）。電腦代打中先記新名字，替補連進來換回時用他的名字、不用等換回冷卻
   renameSeat(id, name) { const i = this.subInfo.get(id); if (i) i.name = String(name || '球友').slice(0, 24); this.backs?.delete(id); }
@@ -272,8 +280,8 @@ export class MatchHost {
     this.frameAcks?.set(id, performance.now() + BACK_GRACE); this.missAt.delete(id);
     if (VM.wire) VM.wire.dirty = true; g.NET.forceSt = true;
     this.publish('vm', { e: 'unsub', id, name, p: [+a.x.toFixed(2), +a.z.toFixed(2)] });   // p：代打的電腦剛剛站的位置（球場座標），他的網頁重新開賽後站回那裡（12-11：以前沒放回場上）
-    this.log('ai handback', JSON.stringify({ id, sec: info ? Math.round((Date.now() - info.at) / 1000) : null, sc: VM.sc, sets: VM.sets }));
-    try { this.onUnsub?.(id); } catch (e) { this.log('onUnsub error', e && e.message); }
+    const sec = info ? Math.round((Date.now() - info.at) / 1000) : null; this.log('ai handback', JSON.stringify({ id, why: info?.why, sec, sc: VM.sc, sets: VM.sets }));
+    try { this.onUnsub?.(id, info?.why, sec); } catch (e) { this.log('onUnsub error', e && e.message); }
     return true;
   }
   // 12-10 錯誤紀錄：iPhone 重新載入頁面連回比賽，剛好輪到他發球 →「換你發球」早就送過了、他沒收到，畫面上沒球（網頁 1.5 秒後才自己補）。
