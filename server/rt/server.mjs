@@ -254,7 +254,7 @@ function roomJoin(ws, name, id, player, b = false) {
   ws.on('close', (code) => {
     set.delete(ws);
     const me = ws.meta;
-    if (!me.w && !me.replaced && code !== 1000) set.dropAt = Date.now();   // 不是自己按離開（1000）：可能是網路斷了、當掉
+    if (!me.w && !me.replaced && code !== 1000) set.dropAt = Date.now();   // 不是自己按離開（1000）：網路斷了、當掉、重新整理或關掉網頁（4010）
     if (me.w) { if (!hasPlayers(set)) roomGone(name, set, rk); else if (rk?.cup?.bench?.some(t => t.some(x => x.player === me.player))) cupBenchList(name); return; }   // 觀眾走了：不用通知誰（替補離開觀眾席：更新替補名單）
     if (rankedRooms.get(name) && hosts.get(name)?.running && !me.replaced) { const g = hosts.get(name).g; console.log('[積分]', name, '比賽中斷線', me.id, code, JSON.stringify({ at: new Date().toISOString(), sc: g.VM.sc, ph: g.VM.phase, buf: ws.bufferedAmount })); }   // buf：還卡在伺服器沒送出去的資料（查手機下行卡住）
     leftMidMatch(name, set, me);

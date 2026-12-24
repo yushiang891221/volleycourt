@@ -44,7 +44,7 @@ try {
       const c = await join('EEE', 'pnew5', 9); assert.equal(c.id, 'pseat'); assert.deepEqual(c.hello, ['pbob5']); assert.deepEqual(b.see('leave').sort(), ['pidle', 'pseat']);
     },
     async '比賽中網頁正常關掉再打開：座位也還他；別的帳號拿不走'() {
-      const a = await join('FFF', 'pold6', 11), b = await join('FFF', 'pbob6', 12); start(a, 'pold6', 'pbob6'); await wait(300); a.ws.close(1001); await wait(200);
+      const a = await join('FFF', 'pold6', 11), b = await join('FFF', 'pbob6', 12); start(a, 'pold6', 'pbob6'); await wait(300); a.ws.close(4010, 'page gone'); await wait(200);
       const z = await join('FFF', 'pzed6', 13); assert.equal(z.id, 'pzed6'); const c = await join('FFF', 'pnew6', 11); assert.equal(c.id, 'pold6'); assert.equal(b.see('enter').filter(x => x === 'pold6').length, 1);
     },
     async '同一頁自己重連（代號一樣）：馬上換，不用等'() {
@@ -90,7 +90,8 @@ try {
     class W { constructor(u) { urls.push(u); socks.push(this); this.readyState = 1; setTimeout(() => { if (socks.length === 1) this.onmessage({ data: '{"k":"as","id":"pold9"}' }); this.onmessage({ data: '{"k":"hello","members":[]}' }); }, 5); } send() {} close() {} }
     const ctx = { WebSocket: W, GUEST_SEAT: null, DEV_LOCAL: true, CUP_WATCH: false, NET: { me: 'pnew9' }, VM: {}, NET_VIS: { pokes: new Set() }, netQuiet: () => true, netStatus() {}, netCount() {}, vmAwayMute: () => false, vmAwayFresh: () => false, renderMpList() {}, setTimeout, clearTimeout, setInterval, clearInterval, console, encodeURIComponent, Date, performance };
     vm.runInNewContext(src.slice(i, j) + ';globalThis.go = cfTransport', ctx); const tx = await ctx.go('R', 'pnew9', 'ws://x');
-    assert.equal(ctx.NET.me, 'pold9'); assert.equal(tx.back, true); assert.match(urls[0], /id=pnew9&b=1&re=1$/); socks[0].onclose({ code: 1006 }); await wait(900); assert.match(urls[1], /id=pold9&b=1$/); tx.close(); console.log('通過 網頁拿回原本代號、重連照用');
+    assert.equal(ctx.NET.me, 'pold9'); assert.equal(tx.back, true); assert.match(urls[0], /id=pnew9&b=1&re=1$/); socks[0].onclose({ code: 1006 }); await wait(900); assert.match(urls[1], /id=pold9&b=1$/); const last = []; socks.at(-1).close = c => last.push(c); tx.close(4010); tx.close(); assert.deepEqual(last, [4010, 1000], '關掉網頁和按離開要分得出來');
+    assert.match(src, /addEventListener\('pagehide', \(\) => \{ NET\.pageGone = true; netLeave\(true\)/); assert.match(src, /NET\.tx\.close\(NET\.pageGone \? 4010 : 1000\)/); console.log('通過 網頁拿回原本代號、重連照用');
   }
   for (const [name, ranked, silent, want] of [['第一次逾時：馬上再連一次就進得去', false, 1, 2], ['兩次都逾時：照舊當成連不上，不會一直試', false, 9, 2], ['積分賽逾時：照舊由外面重試，這裡不多連', true, 9, 1]]) {
     const src = fs.readFileSync(path.join(root, 'src/gym/game/07-net.js'), 'utf8').replace(/\r\n/g, '\n'), i = src.indexOf('async function cfTransport('), j = src.indexOf('\n}\n', i) + 3, urls = [];
