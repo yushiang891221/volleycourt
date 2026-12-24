@@ -3076,7 +3076,7 @@ function myAvPose() {
 const BK_HOLD = 800;
 // 12-24 第一人稱量到：畫自己身體以後，滑出去的前三成被「鏡頭跟頭」拉回頭裡 → 停住 0.13 秒再一格跳 1 公尺，滑回來也一格跳 88 公分，不是使用者要的平順
 //   → 一開始滑就先收起自己的身體（離頭太近會看到頭裡面，滑出三成才畫，跟以前一樣），從眼睛現在的位置（跟頭那一點差距也算）開始滑
-const BK_SMOOTH = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 使用者還沒說可以上正式站，先只在測試站
+const BK_SMOOTH = true;   // 12-24 使用者在管理總表按「可以」（背舉鏡頭不再跳一下）：正式站也開
 function tpBackStep(dt) {
   const a = walk.setAim, now = performance.now(), tp = tpActive();
   if (!tp && a && a.back && VBSettings.values.setLook !== false) TP.bkT = now;   // 12-07：設定「背舉視角轉移」關掉＝按住背舉時鏡頭也不移
