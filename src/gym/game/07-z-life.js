@@ -61,6 +61,14 @@ function lifeTick() {
     LIFE.last[t] = now; lifeSplit(1 - t, now, SPL.wait);
   }
 }
+// 練習模式（12-24 使用者「練習模式接扣的時候沒有這件事」）：只有自己一個人守，第三人稱看得到
+//   接扣：網前的人 0.95 秒後扣到球 → 算好在扣到那一刻落地；接發球、教學：球被打過來那一刻做
+function lifeSolo(av) {
+  if (!LIFE.on || VM.on || !walk.on) return; const now = performance.now(), d = TUT_COACH.drill, b = d && d.mode === 'defense' && d.strike ? TUT_COACH.ball : null;
+  if (b && LIFE.sb !== b) { LIFE.sb = b; av._spl = now + (0.95 - SPL.dip - SPL.hop) * 1000; LIFE.sAt = now + 1600; }
+  for (const q of balls) { const h = Math.hypot(q.v.x, q.v.z), h0 = q._lh ?? h; q._lh = h; if (h < 9 || h - h0 < 4 || now < (LIFE.sAt || 0)) continue;
+    const dx = walk.x - q.m.position.x, dz = walk.z - q.m.position.z, r = Math.hypot(dx, dz); if (r > 3.5 && dx * q.v.x + dz * q.v.z > 0.8 * r * h) { av._spl = now; LIFE.sAt = now + 1000; } }
+}
 // 得分後約 0.9 秒畫面就換成精華，所以一得分馬上做
 // 得分那一刻（09-replay.js hlOnPoint：主機和加入的人都會跑到）
 function lifeOnPoint(win, by) {
@@ -86,7 +94,7 @@ function lifePose(av, P, sp, air) {
   }
   if (av._spl) {
     const t = (now - av._spl) / 1000, t1 = SPL.dip, t2 = t1 + SPL.hop, t3 = t2 + SPL.hold;
-    if (VM.phase !== 'rally' || !idle || t > t3 + 0.25 || sp > (t < t2 ? 2.4 : 1.5)) { av._spl = null; return P; }   // 要跑就馬上跑
+    if ((VM.on && VM.phase !== 'rally') || !idle || t > t3 + 0.25 || sp > (t < t2 ? 2.4 : 1.5)) { av._spl = null; return P; }   // 要跑就馬上跑
     if (t <= 0) return P;
     if (t < t1) return { ...avMix(P, AVP.splDip, lifeEase(t / t1)), kf: 1 };
     if (t < t2) { const u = (t - t1) / SPL.hop; av._hop = SPL.h * 4 * u * (1 - u); if (!av._splN || av._splN !== av._spl) { av._splN = av._spl; LIFE.n.split++; } return { ...avMix(AVP.splDip, AVP.splAir, lifeEase(u * 1.4)), kf: 1 }; }
