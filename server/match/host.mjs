@@ -161,7 +161,7 @@ export class MatchHost {
     try { this.receiveMsg(t, t === 'st' ? cleanSt(d) : d, from); } catch (e) { if (!(Date.now() - this.badAt < 10000)) { this.badAt = Date.now(); this.log('receive error', String(t).slice(0, 20), from, e && e.message); } }
   }
   receiveMsg(t, d, from) {
-    if (from === HOST_ID) return;
+    if (from === HOST_ID || t === 'chat') return;   // 聊天跟裁判無關（server.mjs 已經轉給大家）；以前交給比賽核心會記「RoomChat is not defined」
     if (this.subbed?.has(from)) {   // 電腦代打中：他送來的擊球、位置都不算；他要比賽資料＝連回來了 → 換回他打
       if (t !== 'room-match-sync') return;
       if (this.result) { this.publish('vm', this.result); return; }   // 12-24 代打時比賽已經打完：他回來只補送結算（以前什麼都沒回，會停在空球場）

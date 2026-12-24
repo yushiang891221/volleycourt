@@ -109,6 +109,38 @@ function flushSt(set) {
     if (parts.length) { try { ws.send(`{"k":"mb","m":[${parts.join(',')}]}`); } catch (_) { /* ignore */ } }
   }
 }
+// 12-24 使用者「還有玩家當掉然後跑出兩個」：網路突然斷、網頁當掉時舊連線不會關，重新打開網頁又是新的代號 → 場上站兩個他
+//   → 自訂房間同一個帳號再進來時，先敲一下他的舊連線（瀏覽器自己會回，切到背景也會回）：有回＝真的開兩個分頁，照舊；沒回＝斷了，換成新的
+//   → 新版網頁（re=1）把原本的代號還給他，座位跟著回來。積分賽、盃賽代號固定，本來就會頂掉舊的，不走這裡
+const KNOCK_MS = 2500;   // 網頁等進房最多 6 秒
+function answers(ws, ms = KNOCK_MS) {
+  return new Promise(ok => {
+    if (ws.readyState !== 1) return ok(false);
+    const end = v => { clearTimeout(t); ws.off('pong', yes); ws.off('message', yes); ok(v); }, yes = () => end(true), t = setTimeout(() => end(false), ms);
+    ws.on('pong', yes); ws.on('message', yes); try { ws.ping(); } catch (_) { end(false); }
+  });
+}
+async function roomEnter(ws, name, id, player, b = false, re = false) {
+  const plain = () => !rankedRooms.has(name) && !WATCH_ID.test(id), mine = plain() ? [...(rooms.get(name) || [])].filter(o => o.meta.player === player && o.meta.id !== id) : [];
+  if (mine.length) {
+    const alive = await Promise.all(mine.map(o => answers(o)));
+    if (ws.readyState !== 1) return;   // 等的時候他又走了
+    mine.splice(0, mine.length, ...mine.filter((o, i) => !alive[i] && rooms.get(name)?.has(o)));
+  }
+  if (plain()) {
+    const h = hosts.get(name), used = x => [...(rooms.get(name) || [])].some(o => o.meta.id === x && !mine.includes(o)), seated = x => !!h?.running && !!h.g.VM.team?.some(t => t.includes(x));
+    // 還哪個代號：這場有座位的先（包含網頁正常關掉、位子空著的），沒有就用斷掉那條的
+    const old = re && !seated(id) ? [...(h?.seatOf || [])].filter(([x, p]) => p === player && seated(x)).map(([x]) => x).concat(mine.map(o => o.meta.id)).find(x => !used(x)) : null;
+    for (const o of mine) {
+      const set = rooms.get(name), me = o.meta; set.delete(o);
+      if (me.id !== old) leftMidMatch(name, set, me);
+      me.replaced = true; if (me.d) cast(set, null, { k: 'p', a: 'leave', id: me.id, d: {} });
+      console.log('[房間]', name, '舊連線沒有回應，換成剛進來的', me.id, old ? '座位還他' : ''); try { o.terminate(); } catch (_) { /* ignore */ }
+    }
+    if (old) { ws.send(JSON.stringify({ k: 'as', id: old })); id = old; }
+  }
+  roomJoin(ws, name, id, player, b);
+}
 function roomJoin(ws, name, id, player, b = false) {
   const set = rooms.get(name) || new Set(); rooms.set(name, set);
   const rk = rankedRooms.get(name);
@@ -181,6 +213,7 @@ function roomJoin(ws, name, id, player, b = false) {
         hosts.get(name)?.stop();   // 每次開賽都用全新的一份比賽，不沿用上一場（或上一次失敗）的殘留
         const boardMap = typeof m.d?.rules?.map === 'string' ? m.d.rules.map : null;   // 12-22 詳細對戰紀錄：計分板記地圖
         const h = new MatchHost((t, d) => { if (t === 'vm' && d && d.e === 'result' && canWrite()) d = { ...d, rec: 'srv' }; cast(set, null, { k: 'm', t, d, f: HOST_ID }); if (d && d.rec === 'srv') serverRecord(name, d, set, { fun: h.fun, ai: [...(h.g?.VM?.ai?.keys?.() || [])], late: h.lateLeft, subbed: h.subbed, forfeit: h.forfeitBy, byId: rk?.byId, names: h.g?.VM?.names, map: boardMap, rk: rk && !rk.cup ? name : null, cup: !!rk?.cup, pointLog: h.pointLog }); if (rk && !rk.reported && t === 'vm' && d && d.e === 'result') { console.log('[積分]', name, '比賽結束', JSON.stringify({ at: new Date().toISOString(), reason: h.forfeitBy ? 'forfeit' : 'score-limit', forfeit: h.forfeitBy, sc: d.sc, sets: d.sets, sec: Math.round((Date.now() - rk.started) / 1000), inRoom: [...set].filter(o => o.readyState === 1).map(o => o.meta.id), late: [...(h.lateLeft?.keys() || [])], subbed: [...(h.subbed || [])] })); rankedResult(name, rk, d, set, h.lateLeft, h.subbed, h.forfeitBy); } }, (...a) => console.log('[比賽]', name, ...a)); hosts.set(name, h);
+        if (!rk) h.seatOf = new Map([...set].map(o => [o.meta.id, o.meta.player]));   // 12-24 斷線、當掉再進來時，靠帳號找回原本的代號（roomEnter）
         h.owner = me.id;   // 開賽的房主（道具模式的電腦滑倒只收他送的）
         h.onSub = id => { console.log('[積分]', name, '斷線 5 秒，電腦代打', id); if (rk?.cup) setTimeout(() => cupBenchFill(name), 0); };   // 12-22 盃賽：同隊有替補在觀眾席就換他上   // 中途離開怎麼記：打完時還是電腦代打才算（serverRecord），連回來就照常算
         h.onUnsub = id => console.log('[積分]', name, '連回來了，換回本人', id);
@@ -1090,7 +1123,7 @@ server.on('upgrade', async (req, socket, head) => {
       const t = url.searchParams.get('token');
       if (!/^[\w-]{8,40}$/.test(id) || !/^[\w-]{24,80}$/.test(t || '')) return reject(400, 'Bad Request');
       wss.handleUpgrade(req, socket, head, ws => { ws.on('error', () => {}); L.join(ws, id, t, player, url.searchParams.get('pd') === '1'); });   // 超大訊息、斷線的錯誤要接住
-    } else wss.handleUpgrade(req, socket, head, ws => { ws.on('error', () => {}); roomJoin(ws, m[1], id, player, url.searchParams.get('b') === '1'); });
+    } else wss.handleUpgrade(req, socket, head, ws => { ws.on('error', () => {}); roomEnter(ws, m[1], id, player, url.searchParams.get('b') === '1', url.searchParams.get('re') === '1').catch(e => { console.warn('[房間] 進房失敗', e && e.message); ws.close(1011, 'join failed'); }); });
   } catch (e) { console.warn('upgrade failed', e.message); reject(500, 'Internal Server Error'); }
 });
 keepAlive(wss); keepAlive(gwss);
