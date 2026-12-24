@@ -61,7 +61,7 @@ const LIST = [
   'verify-guest-queue',   // 12-24 訪客專用配對：跟積分賽分開、15 秒沒人改跟電腦打
   'verify-web002-state', 'verify-web002b', 'verify-web004', 'verify-web005e', 'verify-web014', 'verify-web016', 'verify-web028b', 'verify-chat-week',
   // 資料庫（PGlite 測試資料庫，要先 cd server && npm ci）
-  'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-heartbeat-3min', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-daily-missions-db', 'verify-daily-claim', 'verify-nickname-emoji-db', 'verify-nickname-rule-db',
+  'verify-friend-affinity-db', 'verify-friend-detail-db', 'verify-heartbeat-db', 'verify-heartbeat-3min', 'verify-leaderboard-tabs-db', 'verify-login-week-db', 'verify-daily-missions-db', 'verify-shop-db', 'verify-daily-claim', 'verify-nickname-emoji-db', 'verify-nickname-rule-db',
   'verify-player-likes-db', 'verify-server-record-db', 'verify-team-db', 'verify-web031-db', 'verify-web030-db', 'verify-online-time-db', 'verify-cups-db', 'verify-cups-flex-db', 'verify-cups-flow-db',
   'verify-emo-net',   // 12-25 體力圈比賽結束就收、炫技不能過網
   'verify-emote-wheel',   // 12-24 炫技輪盤 8 格兩頁
