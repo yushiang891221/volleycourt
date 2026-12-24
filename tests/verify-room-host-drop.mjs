@@ -30,7 +30,7 @@ function page(room, id, { creator = false, load = 0 } = {}) {
   const P = { id, line: 'ok', socks: new Set(), held: [], local: 0, frames: 0, sent: [], says: [], sc: null, ses: null, first: null, down: false };
   class Sock {
     constructor(u, pr) { this.readyState = 0; P.socks.add(this); if (P.line === 'cut') { setTimeout(() => { this.readyState = 3; this.onclose?.({ code: 1006 }); }, 60); return; }
-      const w = this.w = new WS(u, pr, { origin: 'http://localhost' }); w.on('open', () => { this.readyState = 1; }); w.on('message', m => this.pass(() => this.onmessage?.({ data: String(m) }))); w.on('close', c => { if (this.dead) return; this.readyState = 3; this.onclose?.({ code: c }); }); w.on('error', () => {}); }
+      const w = this.w = new WS(u, pr, { origin: 'http://localhost' }); w.on('open', () => { this.readyState = 1; }); w.on('message', m => this.pass(() => { if (this.readyState !== 3) this.onmessage?.({ data: String(m) }); })); w.on('close', c => { if (this.dead) return; this.readyState = 3; this.onclose?.({ code: c }); }); w.on('error', () => {}); }
     pass(f) { if (this.dead) return; if (P.line === 'lag') P.held.push(f); else f(); }
     send(s) { this.pass(() => { try { this.w?.send(s); } catch { /* 斷了 */ } }); }
     close(c, r) { this.readyState = 3; try { this.w?.close(c, r); } catch { /* 斷了 */ } setTimeout(() => this.onclose?.({ code: c }), 0); }
@@ -110,6 +110,14 @@ try {
     // 只有一個人：全部人都斷線，舊的伺服器會收掉房間 → 回來 9 秒左右收回等待，不會永遠停著
     a.cut(); await sl(2500); a.back(); await until(() => !a.c.VM.on && a.R.snapshot.flow.phase === 'waiting' || a.on && !a.c.NET.srvStalled && a.frames && performance.now() - a.c.VM.wire.rxAt < 300, '一個人斷線回來：接著打，或收回等待', 25000); assert.equal(a.local, 0);
     console.log('PASS 開賽時房主自己斷線不接手；一個人的房間斷線不會永遠停著'); a.quit();
+  }
+  {   // 12-25 一個人的房間（跟電腦打）比賽中只有「收」塞住：5 秒會換新連線。以前先關舊的再接新的，伺服器看到房間空了就把比賽收掉，連回來那場已經不在
+      // （原本「塞住 6 秒」那一段在 GitHub 時過時不過就是踩到這個：開賽資料比塞住早到就會）
+    for (const sec of [6, 9]) {
+      const p = await page('HI' + sec + Date.now().toString(36).toUpperCase(), 'one' + sec, { creator: true }).open(); await until(() => p.R.isHost, '房主'); const n0 = starts(); p.R.toggleReady(); p.R.begin(); p.R.pick(0); await until(() => p.on && p.frames > 20, '開打', 12000);
+      p.lag(); await sl(sec * 1000); p.back(); await flowing([p], `一個人比賽中塞住 ${sec} 秒之後`); await sl(3000); await flowing([p], `一個人比賽中塞住 ${sec} 秒、再過一下`); assert(p.on, '還在打'); assert.equal(p.ses, p.first, '同一場'); assert.equal(p.local, 0); assert.equal(starts(), n0 + 1, '沒有重開'); p.quit();
+    }
+    console.log('PASS 一個人的房間比賽中塞住 6、9 秒：換新連線後還是同一場，比分不歸零');
   }
   {   // 台北真的說出錯：照舊由房主接手
     const G = await room4(), [a, ...o] = G.p; for (const q of G.p) q.c.srvJudgeFailed('比賽途中出錯'); assert.equal(a.local, 1, '房主接手'); assert(o.every(q => q.local === 0)); console.log('PASS 伺服器回報出錯：照舊由房主接手'); for (const q of G.p) q.quit();

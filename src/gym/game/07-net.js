@@ -326,14 +326,20 @@ async function cfTransport(room, cid, base) {
     };
   });
   };
+  /* 12-25 換新連線：先接上新的，再關舊的。以前先關舊的，房間只有我一個真人（跟電腦打）時，伺服器看到沒人了就把比賽收掉，連回來那場已經不在
+     新的接上時伺服器會自己把同一個人的舊連線換掉（4001，ws 已經不是它，不會當成被別的分頁頂掉）；試了 3 次還接不上就先關舊的 */
+  let old = null;
+  const dropOld = (why) => { const s = old; old = null; if (s) try { s.close(4000, why || 'swapped'); } catch (e) { /* ignore */ } };
+  const swap = (why) => { dropOld(why); old = ws; ws = null; old.onmessage = null; reconnect(); };
   const reconnect = async () => {
     clearInterval(ping);
-    if (closed) return;
+    if (closed) { dropOld(); return; }
+    if (tries >= 3) dropOld('heartbeat timeout');
     if (tries >= 8) { if (mainNet) { netStatus('連線中斷了，請重新進入房間', 'warn'); globalThis.errReport?.note('net', '重連 8 次都失敗，放棄連線', { vm: VM.on ? 1 : 0 }); } return; }
     tries++; if (mainNet) netStatus('連線中斷，重新連線中…', 'busy');
     await new Promise((r) => setTimeout(r, Math.min(5000, 600 * tries)));
-    if (closed) return;
-    try { ws = await open(); if (closed) { ws.close(1000, 'bye'); return; } tries = 0; keepAlive(); if (mine) ws.send(JSON.stringify({ k: 'enter', d: mine })); if (!(mainNet && vmAwayMute('room-match-sync'))) ws.send(JSON.stringify({ k: 'm', t: 'room-match-sync', d: {} })); if (mainNet && NET.on) renderMpList(); } catch (e) { reconnect(); }
+    if (closed) { dropOld(); return; }
+    try { ws = await open(); dropOld(); if (closed) { ws.close(1000, 'bye'); return; } tries = 0; keepAlive(); if (mine) ws.send(JSON.stringify({ k: 'enter', d: mine })); if (!(mainNet && vmAwayMute('room-match-sync'))) ws.send(JSON.stringify({ k: 'm', t: 'room-match-sync', d: {} })); if (mainNet && NET.on) renderMpList(); } catch (e) { reconnect(); }
   };
   const keepAlive = () => {
     clearInterval(ping); lastMessage = Date.now(); lines++; let tick = 0;
@@ -344,7 +350,7 @@ async function cfTransport(room, cid, base) {
       const live = mainNet && VM.on && VM.hostId === SRV_ID && !VM.srvDone && VM.phase !== 'over' && !(typeof document !== 'undefined' && document.hidden);
       if (Date.now() - lastMessage > (live ? 5000 : 12000)) {
         // TCP 可能仍顯示 OPEN，資料卻卡在重傳；不能只等瀏覽器的 close 事件。
-        const stale = ws; ws = null; stale.close(4000, 'heartbeat timeout'); if (mainNet && !netQuiet()) globalThis.errReport?.note('net', live ? '比賽中 5 秒沒收到伺服器資料，換新連線' : '比賽連線 12 秒沒有回應（心跳逾時）', { vm: VM.on ? 1 : 0 }); reconnect(); return;
+        if (mainNet && !netQuiet()) globalThis.errReport?.note('net', live ? '比賽中 5 秒沒收到伺服器資料，換新連線' : '比賽連線 12 秒沒有回應（心跳逾時）', { vm: VM.on ? 1 : 0 }); swap('heartbeat timeout'); return;
       }
       if (++tick % 4 === 0 && ws.readyState === 1) ws.send('ping');
     }, 1000);
@@ -353,7 +359,7 @@ async function cfTransport(room, cid, base) {
   const poke = () => {   // 切回來：馬上問一聲，2 秒內沒任何回音＝連線其實已經死了，直接換
     if (closed || !ws || ws.readyState !== 1 || Date.now() - lastMessage < 2500) return;
     const asked = Date.now(); try { ws.send('ping'); } catch (e) { /* 送不出去就等下面換新的 */ }
-    setTimeout(() => { if (!closed && ws && lastMessage < asked) { const stale = ws; ws = null; try { stale.close(4000, 'back from background'); } catch (e) { /* ignore */ } reconnect(); } }, 2000);
+    setTimeout(() => { if (!closed && ws && lastMessage < asked) swap('back from background'); }, 2000);
   };
   NET_VIS.pokes.add(poke);
   return {
@@ -375,7 +381,7 @@ async function cfTransport(room, cid, base) {
     enter: async (info) => { mine = info; if (!closed && ws?.readyState === 1) ws.send(JSON.stringify({ k: 'enter', d: info })); },
     members: async () => [...members.values()],
     onPresence: (fn) => { onPres = fn; },
-    close: () => { closed = true; clearInterval(ping); NET_VIS.pokes.delete(poke); try { ws.close(1000, 'bye'); } catch (e) { /* ignore */ } },
+    close: () => { closed = true; clearInterval(ping); NET_VIS.pokes.delete(poke); dropOld('bye'); try { ws.close(1000, 'bye'); } catch (e) { /* ignore */ } },
   };
 }
 // 連線設定：網站的 api/rt-config 回傳房間伺服器網址（Vercel 環境變數 RT_CF_URL）和先用哪一個（RT_PREFER：ably 預設／cf）
