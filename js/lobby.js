@@ -128,7 +128,9 @@ function fitPlayerPage(){
  if(!playerRowH)return;
  const css=getComputedStyle(list), gap=parseFloat(css.rowGap)||0;
  const height=list.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom);
- const size=Math.max(1,Math.floor((height+gap)/(playerRowH+gap)));
+ /* 12-24 使用者：「怎麼一頁3個人」：好友面板的「在線」排成兩欄，以前只當一欄算 → 乘上實際欄數 */
+ const cols=css.display==='grid'?Math.max(1,css.gridTemplateColumns.split(' ').length):1;
+ const size=cols*Math.max(1,Math.floor((height+gap)/(playerRowH+gap)));
  if(size===playersPerPage)return;
  playerPage=Math.floor(playerPage*playersPerPage/size);
  playersPerPage=size;
