@@ -22,7 +22,7 @@ function vmAwayNote() {   // 電腦在幫你打的時候，畫面中間留一句
   if (show) AWAY.el.textContent = vmAway() ? '電腦先幫你打，點一下換你' : '換你了';
   AWAY.el.hidden = !show; clearTimeout(AWAY.timer); if (show) AWAY.timer = setTimeout(vmAwayNote, 500);
 }
-if (netRanked()) {
+{   // 不是積分賽：vmAway 一律 false、AWAY.from 不會有值，什麼都不做（放在 07 這段：13 那段會被教學的檢查整段拿去單獨跑）
   const look = () => setTimeout(() => {
     if (vmAway() || !AWAY.from) return;
     const now = performance.now(), long = now - AWAY.from >= 4000; AWAY.from = 0; AWAY.back = now; if (long) AWAY.tok = now;

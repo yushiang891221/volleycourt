@@ -1553,7 +1553,7 @@ html.tc-on #wk-keys, html.tc-on #wk-act, html[data-tc] #wk-act, html.tc-hold .mp
 html[data-tc] body.touch-ui .vpad button.tb { opacity: .22 !important; filter: grayscale(.7) !important; }
 html[data-tc="bump"] body.touch-ui .vpad button.tb-bump, html[data-tc="set"] body.touch-ui .vpad button.tb-set, html[data-tc="spike"] body.touch-ui .vpad button.tb-spike, html[data-tc="block"] body.touch-ui .vpad button.tb-block, html[data-tc="jump"] body.touch-ui .vpad button.tb-jump { opacity: 1 !important; filter: brightness(1.15) !important; box-shadow: 0 0 0 5px #F2B705, 0 0 30px 10px rgba(242,183,5,.6); }
 html[data-tc="jump"] body.touch-ui .vpad button.tb-spike { opacity: 1 !important; filter: none !important; }
-/* 12-24 積分賽切到別的視窗、電腦先代打（13-z-away.js） */
+/* 12-24 積分賽切到別的視窗、電腦先代打（07-z-away.js） */
 #away-note { position: absolute; left: 50%; top: 34%; z-index: 12; transform: translateX(-50%); padding: 10px 22px; border-radius: 8px; background: rgba(12, 20, 42, .82); color: #FFF4DF; font: 900 20px/1.3 'Noto Sans TC', system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
 #away-note[hidden] { display: none; }
 body:has(#away-note:not([hidden])) #room-flow { visibility: hidden; }   /* 代打時別再寫「等待所有球員進場」 */
@@ -11721,7 +11721,7 @@ async function cfTransport(room, cid, base) {
     kind: 'cf',
     publish: (t, d) => {
       netCount(); if (closed || ws?.readyState !== 1) return;
-      if (mainNet) { if (vmAwayMute(t)) return; if (t === 'room-match-sync' && vmAwayFresh()) d = { ...d, fresh: 1 }; }   /* 12-24 積分賽切到別的視窗：先讓電腦代打（13-z-away.js） */
+      if (mainNet) { if (vmAwayMute(t)) return; if (t === 'room-match-sync' && vmAwayFresh()) d = { ...d, fresh: 1 }; }   /* 12-24 積分賽切到別的視窗：先讓電腦代打（07-z-away.js） */
       const now = Date.now(); if (now - burst.t > 1000) { burst.t = now; burst.n = 0; }
       if (++burst.n > 70) { burst.drop[t] = (burst.drop[t] || 0) + 1; if (!burst.noted && mainNet) { burst.noted = true; setTimeout(() => globalThis.errReport?.note('net', '一秒送超過 70 則，多的先不送（以前會被伺服器斷線）', { types: JSON.stringify(burst.drop).slice(0, 150), vm: VM.on ? 1 : 0 }), 1500); } return; }
       ws.send(JSON.stringify({ k: 'm', t, d }));
@@ -12523,6 +12523,7 @@ function avGroundPts(av) {
 }
 function avDrive(av, P, k, sp = 0, air = false) {
   if (!av.rig) return;
+  P = lifePose(av, P, sp, air);   // 12-24 沒碰球的人：防守墊步、得分失分反應（07-z-life.js）
   av._swg = !!P.hd && (P.arm ?? 1) < 0.5;   // 攻擊擺臂、拋球：手不跟跑步擺（avatar-mocap.js）
   if (P.kf) k = Math.max(k, 0.75);   // 已經照時間排好的動作：緊跟著，不要再慢半拍
   if (av.left && P.hd) P = avMirror(P);
@@ -14025,6 +14026,38 @@ function netTick(dt, now) {
     av._held = p2.ball && p2.ballT && p2.pose === 1 && av.hands ? p2.ball : null; if (p2.ball) p2.ball.userData.held = !!av._held; if (p2.ball && p2.ballT) { const S = p2.tsS; if (av._held) avHeldBall(av, p2.ball.position); else if (peerTossDraw(p2, av, dt)) { /* 照拋物線畫好了 */ } else if (p2.tossing && S && S.v) { const h = Math.min(0.25, (performance.now() - S.t) / 1000); p2.ball.position.lerp(S.p.clone().addScaledVector(S.v, h).add(new THREE.Vector3(0, -4.9 * h * h, 0)), 0.6); } else p2.ball.position.lerp(new THREE.Vector3(...p2.ballT), k); }   // 別人拿著球：畫在他兩手中間
     if (p2.aiAv && p2.aiT) { const A = p2.aiAv, T = p2.aiT; A.g.position.lerp(new THREE.Vector3(T[0], 0, T[1]), k); A.g.rotation.y = T[2]; avDrive(A, avPoseOf(T[3], 0.5), k, 0); }
   }
+}
+// 12-24 使用者（管理網頁「積分賽切到別的視窗，先讓電腦代打？」）：「要代打」
+//   以前切到別的分頁，連線還活著、網頁照樣回報收到畫格，伺服器不知道人不在，角色就站著不動。
+//   → 人不在的時候不回報（match-frame-ack）：伺服器照斷線那套，5 秒後電腦代打（host.mjs SUB_MS）；5 秒內回來等於沒事
+//   → 回來馬上要回自己的位置；人還沒回來之前不要（room-match-sync），不然會換來換去
+// 不在＝分頁藏起來；電腦再加「視窗失去焦點」（鍵盤滑鼠都不會進遊戲）。手機不看焦點。盃賽不做（有替補那一套）
+const AWAY = { from: 0, tok: -1e9, back: -1e9, el: null, timer: 0 };   // from＝什麼時候離開的；tok＝剛回來、可以馬上換回一次
+function vmAway() {
+  if (!netRanked() || CUP_WATCH || /[?&]cup=\d+/.test(location.search)) return false;
+  const away = document.hidden || (!coarse() && !document.hasFocus());   // 用 hasFocus 看，不看 blur：點到頁面裡的小框架不算離開
+  if (away && !AWAY.from) AWAY.from = performance.now();
+  return away;
+}
+// 送訊息的出口（07-net.js cfTransport）先問：這一則現在不要送？
+function vmAwayMute(t) { return (t === 'match-frame-ack' || (t === 'room-match-sync' && VM.subMe)) && vmAway(); }
+// 真的離開過、剛回來：第一次要回位置不用等伺服器的「換回冷卻」（5～30 秒）。只有一次，之後再問、網路斷線、網頁卡住都照原本的
+function vmAwayFresh() { if (!VM.subMe || performance.now() - AWAY.tok > 10000) return false; AWAY.tok = -1e9; return true; }
+// 被代打是因為離開（不是斷線）？手機整頁停住時，「被代打」的消息會等回來後才收到
+function vmAwayLeft() { return vmAway() || performance.now() - AWAY.tok < 10000; }
+function vmAwayNote() {   // 電腦在幫你打的時候，畫面中間留一句
+  const show = !!VM.subMe && (vmAway() || performance.now() - AWAY.back < 4000);
+  if (!AWAY.el) { if (!show) return; AWAY.el = document.createElement('div'); AWAY.el.id = 'away-note'; AWAY.el.setAttribute('role', 'status'); ($('stage') || document.body).append(AWAY.el); }
+  if (show) AWAY.el.textContent = vmAway() ? '電腦先幫你打，點一下換你' : '換你了';
+  AWAY.el.hidden = !show; clearTimeout(AWAY.timer); if (show) AWAY.timer = setTimeout(vmAwayNote, 500);
+}
+{   // 不是積分賽：vmAway 一律 false、AWAY.from 不會有值，什麼都不做（放在 07 這段：13 那段會被教學的檢查整段拿去單獨跑）
+  const look = () => setTimeout(() => {
+    if (vmAway() || !AWAY.from) return;
+    const now = performance.now(), long = now - AWAY.from >= 4000; AWAY.from = 0; AWAY.back = now; if (long) AWAY.tok = now;
+    if (VM.subMe) { VM.backAsk = 0; vmAskBack(); vmAwayNote(); }
+  }, 0);
+  for (const k of ['focus', 'blur']) addEventListener(k, look); document.addEventListener('visibilitychange', look);
 }
 // 12-16 使用者「死球的時候可以巴隊友頭」→ 12-23「把巴頭改成揮他一拳，被打到的動畫做得生動一點」：T 輪盤「揮拳」。只有好玩、不影響比賽
 //   自己走到最近的隊友旁邊（2.5 m 內）→ 拳頭往後拉、上身扭開 → 從側面一記勾拳打在臉上 → 他頭甩過去、身體歪一邊、手甩開、踉蹌半步
@@ -16741,6 +16774,111 @@ function funClothTick() {
   }
 }
 { const prev = scene.onBeforeRender; scene.onBeforeRender = function (...a) { if (prev) prev.apply(this, a); funDarkFollow(); funClothTick(); funServeCd(); funBoard(); funSteps(); }; }
+// ---------------------------------------------------------------- 沒碰球的人也像真的在打球（12-24）
+// 使用者 12-24 選「都要」：1. 對方扣球前，防守的人小跳一下、分腿壓低站穩（防守墊步）
+//                        2. 球飛到身後很遠：轉身跑過去，到位再轉回來（轉身追球）
+//                        3. 得分、失分後人物自己有小反應
+// 只動畫面：每台自己照球和人的位置算，判定、移動速度、連線資料都不變，伺服器（台北）不用換。
+//   自己、隊友、對手、電腦、別的真人都走 avDrive（07-net.js），所以都會做；第一人稱看自己時不做（鏡頭會跟著晃）
+const LIFE = { on: !/[?&]nolife\b/.test(location.search), turn: false, react: false,   // 一次上一種：先上防守墊步，轉身追球、得分反應給使用者看過再打開
+  air: new Map(), last: [-1e9, -1e9], bt: 9, n: { split: 0, turn: 0, react: 0 } };   // nolife＝拍前後對照用
+const SPL = { wait: 0.12, dip: 0.1, hop: 0.17, h: 0.055, hold: 0.62 };   // 對方離地後幾秒開始蹲、蹲多久、離地多久、跳多高（公尺）、壓低站多久
+const lifeEase = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+function lifeHash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }   // 同一個人、同一分，每台算出來一樣 → 兩邊畫面做一樣的反應
+AVP.splDip = { ...AVP.ready, hip: [0.5, 0.5], kn: [0.92, 0.92], hab: [0.12, 0.12], sp: 0.42 };
+AVP.splAir = { ...AVP.ready, sh: [[-0.7, 0.34], [-0.7, 0.34]], el: [0.8, 0.8], hip: [0.42, 0.42], kn: [0.62, 0.62], hab: [0.3, 0.3], sp: 0.34 };
+AVP.splLow = { ...AVP.ready, sh: [[-0.68, 0.3], [-0.68, 0.3]], el: [0.78, 0.78], hip: [0.95, 0.95], kn: [1.42, 1.42], hab: [0.33, 0.33], sp: 0.6 };
+// 反應：[離開始幾秒, 姿勢]；得分三種、失分三種
+const RX = (o) => ({ ...AVP.idle, arm: 0, ...o });
+const RX_FIST0 = RX({ sh: [[-1.15, 0.2], [-0.1, 0.14]], el: [1.75, 0.45], sp: 0.02 }), RX_FIST1 = RX({ sh: [[-0.35, 0.16], [-0.1, 0.14]], el: [1.95, 0.45], sp: 0.2, hip: [0.2, 0.2], kn: [0.36, 0.36], head: [0.05, 0] });
+const RX_UP = RX({ sh: [[-2.72, 0.42], [-2.72, 0.42]], el: [0.3, 0.3], sp: -0.1, head: [-0.15, 0] }), RX_UP1 = RX({ sh: [[-2.5, 0.5], [-2.5, 0.5]], el: [0.75, 0.75], sp: -0.04, head: [-0.1, 0] });
+const RX_CL0 = RX({ sh: [[-1.02, 0.12], [-1.02, 0.12]], el: [1.2, 1.2], sp: 0.08 }), RX_CL1 = RX({ sh: [[-1.02, -0.2], [-1.02, -0.2]], el: [1.05, 1.05], sp: 0.08 });
+const RX_DOWN = RX({ sh: [[0.02, 0.06], [0.02, 0.06]], el: [0.16, 0.16], sp: 0.24, head: [0.5, 0] });
+const RX_KNEE = RX({ sh: [[-0.62, 0.12], [-0.62, 0.12]], el: [0.3, 0.3], hip: [0.62, 0.62], kn: [0.72, 0.72], hab: [0.14, 0.14], sp: 0.78, head: [0.35, 0] });
+const RX_SHK = (a) => RX({ sh: [[-0.12, 0.3], [-0.12, 0.3]], el: [0.5, 0.5], sp: 0.1, head: [0.28, a] });
+const LIFE_RX = {
+  win: [
+    [[0, RX_FIST0], [0.16, RX_FIST0], [0.3, RX_FIST1], [0.62, RX_FIST0], [0.76, RX_FIST1], [1.15, RX_FIST1]],
+    [[0, RX_UP], [0.5, RX_UP], [0.72, RX_UP1], [0.94, RX_UP], [1.3, RX_UP]],
+    [[0, RX_CL0], [0.16, RX_CL1], [0.3, RX_CL0], [0.44, RX_CL1], [0.58, RX_CL0], [0.72, RX_CL1], [0.86, RX_CL0], [1, RX_CL1], [1.14, RX_CL0], [1.28, RX_CL1]],
+  ],
+  lose: [
+    [[0, RX_DOWN], [1.5, RX_DOWN]],
+    [[0, RX_KNEE], [1.35, RX_KNEE]],
+    [[0, RX_SHK(0)], [0.2, RX_SHK(0.4)], [0.5, RX_SHK(-0.4)], [0.8, RX_SHK(0.32)], [1.1, RX_SHK(0)], [1.3, RX_SHK(0)]],
+  ],
+};
+// 每格一次（vmRenderAi 開頭）：看對方有沒有人跳起來要打、球還有多久掉下來、反應該不該停
+function lifeTick() {
+  if (!LIFE.on || !VM.on) return;
+  const now = performance.now(), b = VM.ball && balls.includes(VM.ball) ? VM.ball : null;
+  LIFE.stop = emoTossed() || !(VM.phase === 'dead' || VM.phase === 'serve');   // 球拋起來、比賽中：反應一定停
+  for (const p2 of NET.peers.values()) if (p2.av) p2.av._lfp = p2;   // 別的真人：轉身追球在 lifePose 裡轉（netTick 會打包進伺服器核心，不在那裡接）
+  LIFE.bt = 9; LIFE.bs = 0;
+  if (VM.phase !== 'rally' || !b) { LIFE.air.clear(); return; }
+  const B = vmBallL(b), h = B.y - 1.1, d = B.vy * B.vy + 2 * B.g * h; if (d >= 0 && B.g > 0) LIFE.bt = Math.max(0, (B.vy + Math.sqrt(d)) / B.g) / (VB.ts || 1);
+  { const tb = LIFE.bt * (VB.ts || 1), x = B.x + B.vx * tb; LIFE.bs = Math.sign(x); [LIFE.lx, LIFE.lz] = vmW(x, B.z + B.vz * tb); }   // 球會掉在哪（場地座標）
+  for (const t of [0, 1]) for (const id of VM.team[t]) {
+    if (!id) continue;
+    const a = VM.ai.get(id), p2 = a ? null : NET.peers.get(id), me = id === vmMe();
+    const up = me ? !!walk.air && !walk.air.block && !walk.setAim && !walk.setQ : a ? a.y > 0.05 && [4, 5, 29, 30].includes(a.pose) : !!p2 && p2.y > 0.05 && [4, 5, 29, 30].includes(p2.pose);
+    const was = LIFE.air.get(id); LIFE.air.set(id, up); if (!up || was) continue;
+    const q = vmPos(id), sd = vmSide(t); if (!q || B.x * sd < -0.3 || Math.hypot(B.x - q.x, B.z - q.z) > 2.6 || B.y < 2 || now - LIFE.last[t] < 900) continue;   // 球要在他那邊、在他附近的高處
+    LIFE.last[t] = now;
+    for (const o of VM.team[1 - t]) { const av = o && emoAvOf(o), w = o && vmPos(o); if (!av || !w || Math.abs(w.x) < 1.5) continue;   // 網前準備攔網的人不做
+      av._spl = now + (SPL.wait + 0.07 * lifeHash(o)) * 1000; }   // 每個人差一點點，不會像機器人同時跳
+  }
+}
+// 得分那一刻（09-replay.js hlOnPoint：主機和加入的人都會跑到）
+function lifeOnPoint(win, by) {
+  if (!LIFE.on || !LIFE.react || !VM.on || VM.phase === 'over') return;
+  const now = performance.now(), key = `${VM.setNo || 1}:${(VM.sc[0] | 0) + (VM.sc[1] | 0)}`;
+  for (const t of [0, 1]) for (const id of VM.team[t]) {
+    const av = id && emoAvOf(id); if (!av) continue; av._spl = null;
+    const r = lifeHash(`${id}|${key}`), r2 = lifeHash(`${key}|${id}`); if (id !== by && r2 < 0.3) { av._rx = null; continue; }   // 三成的人不做：不會每一分全場都一樣
+    av._rx = { K: LIFE_RX[t === win ? 'win' : 'lose'][id === by ? (r < 0.5 ? 0 : 1) : Math.min(2, Math.floor(r * 3))], t0: now + 250 + r2 * 450, me: id === vmMe() || !VM.ai.has(id) }; LIFE.n.react++;
+  }
+}
+// avDrive 選好姿勢之後：本來只是站著（或預備）的人才換；有在做別的動作一律不動
+function lifePose(av, P, sp, air) {
+  av._hop = 0; const now = performance.now();
+  if (av._lfp && VM.on) { const q = av._lfp, dt = Math.min(0.1, (now - (av._lft || now)) / 1000); av._lft = now; if (q.av === av) lifeFace(av, dt, q.vx || 0, q.vz || 0, !!q.keyPose || !!av.fall || air || q.pose !== 0, vmTeamOf(q.id)); }
+  if (!av._spl && !av._rx) return P;
+  const idle = (P === AVP.idle || P === AVP.ready || P.rest) && !air && !av.fall && av.realSeat == null && !(av === TP.av && FPBODY.act);
+  if (av._rx) {
+    const X = av._rx, t = (now - X.t0) / 1000, K = X.K, end = K[K.length - 1][0];
+    if (LIFE.stop || !idle || t > end + 0.35 || (t > 0 && sp > (X.me ? 0.6 : 2.4))) av._rx = null;   // 真人一移動就停；電腦慢慢走回位置時手可以繼續
+    else if (t > 0) { let i = 0; while (i < K.length - 1 && t >= K[i + 1][0]) i++; const a = K[i], b = K[Math.min(i + 1, K.length - 1)], u = a === b ? 1 : (t - a[0]) / (b[0] - a[0]);
+      return { ...avMix(P, avMix(a[1], b[1], lifeEase(u)), lifeEase(t / 0.22) * (1 - lifeEase((t - end) / 0.35))), kf: 1 }; }
+  }
+  if (av._spl) {
+    const t = (now - av._spl) / 1000, t1 = SPL.dip, t2 = t1 + SPL.hop, t3 = t2 + SPL.hold;
+    if (VM.phase !== 'rally' || !idle || t > t3 + 0.25 || sp > (t < t2 ? 1.3 : 1)) { av._spl = null; return P; }   // 要跑就馬上跑
+    if (t <= 0) return P;
+    if (t < t1) return { ...avMix(P, AVP.splDip, lifeEase(t / t1)), kf: 1 };
+    if (t < t2) { const u = (t - t1) / SPL.hop; av._hop = SPL.h * 4 * u * (1 - u); if (!av._splN || av._splN !== av._spl) { av._splN = av._spl; LIFE.n.split++; } return { ...avMix(AVP.splDip, AVP.splAir, lifeEase(u * 1.4)), kf: 1 }; }
+    return { ...avMix(avMix(AVP.splAir, AVP.splLow, lifeEase((t - t2) / 0.12)), P, lifeEase((t - t3) / 0.25)), kf: 1 };
+  }
+  return P;
+}
+// 轉身追球：往身後跑很快、球還要一陣子才掉下來 → 身體轉到跑的方向；快到了（球 0.5 秒內到）、慢下來、要做動作就轉回來。回傳要轉多少（弧度）
+function lifeTurn(av, ry, vx, vz, busy, team) {
+  if (!LIFE.on || !LIFE.turn || !VM.on || VM.phase !== 'rally' || busy) { av._chs = 0; return 0; }
+  const sp = Math.hypot(vx, vz), rel = Math.atan2(Math.sin(Math.atan2(vx, vz) - ry), Math.cos(Math.atan2(vx, vz) - ry)), now = performance.now(), on = av._chs > 0 && now > av._chs;
+  const gx = LIFE.lx - av.g.position.x, gz = LIFE.lz - av.g.position.z, gd = Math.hypot(gx, gz);   // 球離他還多遠；要真的往那裡跑（隊友補位、小碎步不轉）
+  const ok = gd > (on ? 0.9 : 2.5) && (gx * vx + gz * vz) > gd * sp * (on ? 0.5 : 0.8) && LIFE.bs === vmSide(team) && LIFE.bt > (on ? 0.5 : 0.75) && sp > (on ? 1.8 : 2.6) && Math.abs(rel) > (on ? 1.2 : 1.9);
+  if (!ok) { av._chs = 0; return 0; }
+  if (!av._chs) av._chs = now + 90;   // 連續往後跑 0.09 秒才轉，免得抖
+  if (now <= av._chs) return 0;
+  if (av._chn !== av._chs) { av._chn = av._chs; LIFE.n.turn++; }
+  return rel;
+}
+// 自己（第三人稱）、別的真人：方向每格都重設，所以轉的量自己記著慢慢轉
+function lifeFace(av, dt, vx, vz, busy, team) {
+  const w = lifeTurn(av, av.g.rotation.y, vx, vz, busy, team); let d = w - (av._chT || 0); d = Math.atan2(Math.sin(d), Math.cos(d));
+  av._chT = (av._chT || 0) + d * Math.min(1, dt * 9); if (Math.abs(av._chT) < 1e-3 && !w) av._chT = 0; av._chT = Math.atan2(Math.sin(av._chT), Math.cos(av._chT));
+  av.g.rotation.y += av._chT;
+}
 // ---------------------------------------------------------------- 每個動作自己的特效
 // 2026-12-14 使用者：「要做每個動作做了有點特效嗎？讓真正做那個動作才會比較有感」→ 以前扣、舉、接、攔碰到球都是一樣的白色小光點，跳起來、落地在體育館沒有任何特效。
 //   扣球＝順著球飛的方向噴速度線＋衝擊環；接球＝手臂上一圈往外擴的環（接得差就斷斷續續、很淡）；舉球＝指尖一小圈光＋往上飄的短光；
@@ -18175,6 +18313,7 @@ function hlTop(P, n) {
 }
 // 得分了：by＝打出這一分的人（null＝對手失誤送分，不重播；undefined＝舊版伺服器沒帶，只重播落地得分）
 function hlOnPoint(win, why, by, kind) {
+  lifeOnPoint(win, by);   // 12-24 得分、失分後的小反應（07-z-life.js）
   if (!walk.on) return;
   HL.sk = new Set(); hlSkipDraw();   /* 12-16：這一球誰按了跳過 */
   if (by === undefined) { if (!/落地得分/.test(why || '')) return; by = null; }
@@ -22934,6 +23073,7 @@ function tpBegin(dt) {
   av.g.visible = true; av.g.position.set(walk.sit ? walk.sit.x : walk.x, 0, walk.sit ? walk.sit.z : walk.z);   /* 坐著：畫在座位上（裁判椅、沙發），不是站起來前的位置 */
   av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = (walk.bodyYaw ?? walk.yaw) + Math.PI; /* 撲救倒地時身體方向鎖住 */ av.g.rotation.x = 0; av.fall = (walk.dive && walk.dive.t > 0.06) || walk.down > 0 ? { a: 1, d: walk.diveDir || 0, fish: walk.diveFish === 'slip' ? 'slip' : !!walk.diveFish, t: walk.diveFish === 'slip' ? (performance.now() - (walk.slipT0 || 0)) / 1000 : walk.dive ? walk.dive.t : 0.45 + ((walk.down0 || 0.75) - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
   const v = walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
+  if (VM.on) lifeFace(av, dt, v[0], v[1], fb || !!walk.air || !!av.fall || !!walk.recv || !!walk.setAim || !!walk.setQ || !!walk.swing || !!walk.jumpPrep || !!walk.emote, vmTeamOf(vmMe()));   // 第三人稱：轉身追球
   avDrive(av, ...myAvPose(), sp, air > 0.05);
   { const js = walk.jserve, b = js && js.ball; av._srvBall = null;   // 12-10 發球（第三人稱）：球掉到手邊、或按下打的那一下，揮臂手伸到球後面（js/avatar-real.js spikeOnBall）；打出去後 0.15 秒手還跟著球
     if (b && !js.hit && js.t > 0.3) { const P = b.position, S = av.arms ? av.arms[av.left ? 1 : 0].getWorldPosition(new THREE.Vector3()) : null; if (S && (walk.swing || (P.y < S.y + 1.9 && P.y > S.y + 0.3 && Math.hypot(P.x - S.x, P.z - S.z) < 1.0 && js.v0 && js.v0.y - 9.8 * (js.t - JS_REL) < 0))) av._srvBall = b; }
@@ -23635,7 +23775,8 @@ const FPBODY = { lv: 0, act: false, fresh: true, o: new THREE.Vector3(), r: new 
 const FP_NET_WIDE = 10; var FP_NW = { v: 0, t: 0 };   // var：02-render-setup.js 每格讀
 // 12-18 使用者「攔網的視角可以再離網子遠一點 然後看到兩隻手嗎」「接球的視角可以再稍微廣一點點然後高一點」「攻擊可能也要再廣一點點 不然舉出來的高球沒有在視野裡」
 //   → 攔網鏡頭往後退 FPB_BLK_BACK（不再加寬：試過加寬 6～10 度，畫面邊緣反而多看到肩膀、袖套裡面）；接球放寬 FP_RCV_WIDE 度、鏡頭高 FPB_RCV_UP；助跑起跳到扣完放寬 FP_ATK_WIDE 度（只畫面，判定、別人看到的都不變）
-const FPB_BLK_BACK = 0.1, FP_RCV_WIDE = 9, FP_ATK_WIDE = 8, FPB_RCV_UP = 0.12;
+// 12-24 使用者選「攔網時兩隻手要更清楚」：退 10 → 20 公分、手放在畫面上半 60% 以內（以前 80%，往前看只剩手指尖在上緣）。試過退 30 公分：會看到自己胸口
+const FPB_BLK_BACK = 0.2, FPB_BLK_TOP = 0.6, FP_RCV_WIDE = 9, FP_ATK_WIDE = 8, FPB_RCV_UP = 0.12;
 function fpNetWide() {
   let want = 0;
   if (!walk.on || RP.on || walk.hold || walk.sit || (typeof tpActive === 'function' && tpActive())) want = 0;
@@ -23774,7 +23915,7 @@ function fpbAfter(av) {
     const below = H.y < camera.position.y - 0.2, fw2 = below ? Math.max(0.1, fwd) : fwd;   // 手在正下方（接球往前探）：往下看；手在旁邊或後面又比眼睛高（撲救、舉球）：轉畫面也看不到
     const elev2 = Math.atan2(H.y - camera.position.y, fw2);
     if (fw2 < 0.1) want = 0;
-    else if (elev2 < p - half * 0.72) want = elev2 + half * 0.72 - p; else if (elev2 > p + half * 0.8) want = elev2 - half * 0.8 - p;
+    else if (elev2 < p - half * 0.72) want = elev2 + half * 0.72 - p; else { const top = walk.air && walk.air.block ? FPB_BLK_TOP : 0.8; if (elev2 > p + half * top) want = elev2 - half * top - p; }
     want = clamp(want, -0.7, 0.4);
   }
   const tossOut = walk.jserve && !walk.jserve.hit && walk.jserve.t >= JS_REL;
@@ -25266,7 +25407,7 @@ function vm6NetReady(a, x, z) {
   return Math.sign(vmL(b.m.position.x, b.m.position.z)[0]) === -sd;
 }
 function vmRenderAi(dt) {
-  const k = 1 - Math.exp(-dt * 12);
+  const k = 1 - Math.exp(-dt * 12); lifeTick();
   for (const a of VM.ai.values()) {
     const av = a.av; let x, z;
     if (VM.host) [x, z] = vmW(a.x, a.z);
@@ -25282,6 +25423,7 @@ function vmRenderAi(dt) {
     if (a.pose === 9 && (a.y > 0.02 || av.body.position.y > 0.02)) ry = Math.atan2(ax - bx, az - bz);   // 12-15 使用者「電腦攔網在空中會轉身體，球有更大的空檔飛過去」：攔網跳起來到落地都正對網子（以前球過網到自己這邊就轉頭看球，手跟著轉開）
     if (a.faceW) ry = Math.atan2(a.faceW.x - x, a.faceW.z - z);   // 擊掌：面向圍起來的中間
     if ((!VM.host || a.swingT > 0 || a.y > 0) && ((a.pose >= 10 && a.pose <= 12) || a.pose === 24)) ry = av.g.rotation.y;   // 12-07 撲救倒地中不轉身（以前趴著還一直轉向球＝在地上原地轉圈）
+    ry += lifeTurn(av, ry, a._lvx = (a._lvx || 0) + ((x - av._lx || 0) / Math.max(dt, 1e-3) - (a._lvx || 0)) * Math.min(1, dt * 12), a._lvz = (a._lvz || 0) + ((z - av._lz || 0) / Math.max(dt, 1e-3) - (a._lvz || 0)) * Math.min(1, dt * 12), a.y > 0 || a.swingT > 0 || (!VM.host && a.pose > 0) || !!a.faceW || !!a.antic || !!netR, a.team); av._lx = x; av._lz = z;   // 12-24 轉身追球（07-z-life.js）
     let dr = ry - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * Math.min(1, dt * 8);
     av.phase += dt * Math.min(12, sp * 5.5);
     // AI：碰球那一下照動作做（swingT 從 0.35～0.4 倒數＝動作進度）；攔網的人在網前雙手舉在肩前；球在場上時低重心準備
@@ -26786,38 +26928,6 @@ const TUT_COACH = {
   release() { unlockMouse(); walk.keys.clear(); }
 };
 
-// 12-24 使用者（管理網頁「積分賽切到別的視窗，先讓電腦代打？」）：「要代打」
-//   以前切到別的分頁，連線還活著、網頁照樣回報收到畫格，伺服器不知道人不在，角色就站著不動。
-//   → 人不在的時候不回報（match-frame-ack）：伺服器照斷線那套，5 秒後電腦代打（host.mjs SUB_MS）；5 秒內回來等於沒事
-//   → 回來馬上要回自己的位置；人還沒回來之前不要（room-match-sync），不然會換來換去
-// 不在＝分頁藏起來；電腦再加「視窗失去焦點」（鍵盤滑鼠都不會進遊戲）。手機不看焦點。盃賽不做（有替補那一套）
-const AWAY = { from: 0, tok: -1e9, back: -1e9, el: null, timer: 0 };   // from＝什麼時候離開的；tok＝剛回來、可以馬上換回一次
-function vmAway() {
-  if (!netRanked() || CUP_WATCH || /[?&]cup=\d+/.test(location.search)) return false;
-  const away = document.hidden || (!coarse() && !document.hasFocus());   // 用 hasFocus 看，不看 blur：點到頁面裡的小框架不算離開
-  if (away && !AWAY.from) AWAY.from = performance.now();
-  return away;
-}
-// 送訊息的出口（07-net.js cfTransport）先問：這一則現在不要送？
-function vmAwayMute(t) { return (t === 'match-frame-ack' || (t === 'room-match-sync' && VM.subMe)) && vmAway(); }
-// 真的離開過、剛回來：第一次要回位置不用等伺服器的「換回冷卻」（5～30 秒）。只有一次，之後再問、網路斷線、網頁卡住都照原本的
-function vmAwayFresh() { if (!VM.subMe || performance.now() - AWAY.tok > 10000) return false; AWAY.tok = -1e9; return true; }
-// 被代打是因為離開（不是斷線）？手機整頁停住時，「被代打」的消息會等回來後才收到
-function vmAwayLeft() { return vmAway() || performance.now() - AWAY.tok < 10000; }
-function vmAwayNote() {   // 電腦在幫你打的時候，畫面中間留一句
-  const show = !!VM.subMe && (vmAway() || performance.now() - AWAY.back < 4000);
-  if (!AWAY.el) { if (!show) return; AWAY.el = document.createElement('div'); AWAY.el.id = 'away-note'; AWAY.el.setAttribute('role', 'status'); ($('stage') || document.body).append(AWAY.el); }
-  if (show) AWAY.el.textContent = vmAway() ? '電腦先幫你打，點一下換你' : '換你了';
-  AWAY.el.hidden = !show; clearTimeout(AWAY.timer); if (show) AWAY.timer = setTimeout(vmAwayNote, 500);
-}
-if (netRanked()) {
-  const look = () => setTimeout(() => {
-    if (vmAway() || !AWAY.from) return;
-    const now = performance.now(), long = now - AWAY.from >= 4000; AWAY.from = 0; AWAY.back = now; if (long) AWAY.tok = now;
-    if (VM.subMe) { VM.backAsk = 0; vmAskBack(); vmAwayNote(); }
-  }, 0);
-  for (const k of ['focus', 'blur']) addEventListener(k, look); document.addEventListener('visibilitychange', look);
-}
 // ---------------------------------------------------------------- 排球小教室的 3D 場景（12-23 使用者）
 //   「做一個排球小教室 讓大家可以點進去上課 從輪轉開始介紹 搭配點選按鈕以及動畫」
 //   「人物可以做的好看一點嗎 然後也要帶進去動畫轉場帶去每個位置每個角色會做什麼事」
@@ -28247,7 +28357,7 @@ function start(hot) {
 
 
 // 除錯用：網址加 ?debug 才會開放（截圖檢查鏡頭）
-if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, get ok() { return OK1; }, get okMark() { return okMark(); }, okAimAdd: (x, y) => okAimAdd(x, y), get okAiming() { return okAiming(); }, get okCam() { return OK_CAM; }, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get EMO() { return EMO; }, vmMe: () => vmMe(), get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
+if (new URLSearchParams(location.search).has('debug')) window.__gym = { THREE, LIFE, get ok() { return OK1; }, get okMark() { return okMark(); }, okAimAdd: (x, y) => okAimAdd(x, y), get okAiming() { return okAiming(); }, get okCam() { return OK_CAM; }, setMenuOpen: n => setMenuOpen(n), setMenuMove: (x, y) => setMenuMove(x, y), setMenuClose: p => setMenuClose(p), scene, camera, controls, renderer, walk, get state() { return state; }, setMode, frameView, get skill() { return skill; }, get net() { return NET; }, get balls() { return balls; }, hitWorldBall: (b, k) => hitWorldBall(b, k), openCamView: (it) => openCamView(it), get rec() { return REC; }, get co() { return CO; }, get rk() { return RK; }, get vb() { return VB; }, get vm() { return VM; }, get EMO() { return EMO; }, vmMe: () => vmMe(), get hl() { return HL; }, vmOver: () => vmOver(), hlResultBtn: () => vmResultHlBtn(), vmStart: (c, sg, m, o, seats) => vmStart(c, sg, m, o, seats), vm6Start: (c, sg, asg, seats) => vm6Start(c, sg, asg, seats), mkAi: (...q) => vmMkAi(...q), v6form: (t) => vm6RecvForm(t), staCost: (k, id) => staCost(k, id), v6overlap: () => vm6Overlap(), vmTouch: (b, id, k) => vmOnTouch(b, id, k), rkCourts: () => rkCourts(), rkStart: (c, o) => rkStart(c, o), rkPress: (s) => rkPress(s), sfxPlay: (...a) => sfxPlay(...a), makeAvatar: (c, ch) => makeAvatar(c, ch), vbAttack: (t, c) => vbAttack(t, c), chgOf: (c) => vbChargeOf(c), setMove: (dx, dy) => setMenuMove(dx, dy), chgStart: (k) => vbChargeStart(k), chgRelease: () => vbChargeRelease(), doSet: (b, n, q, hy, v) => vbDoSet(b, n, q, hy, v), get fov() { return camera.fov; }, npc: (m) => vbNpcToggle(m), get npcS() { return VB.npc; }, get tut() { return TUT_COACH; }, pass: () => passToFacing(), recv: () => vbReceive(), set: (n) => vbSet(n), grab: () => grabBall(), freeBall: () => vmFreeBall(), serveAim: () => vbServeAim(), netJoin: (r) => netJoin(r), emo: (k) => emoDo(k), get netq() { return NETQ; }, rng: GAME_RNG, roomReady: () => roomReady(), roomStart: () => roomStart(), roomCourtOf: (id) => roomCourtOf(id), vmOpenMenu: (c) => vmOpenMenu(c), AVP, avDrive: (...a) => avDrive(...a), avMix: (...a) => avMix(...a), step: (dt) => { lastT = performance.now() - dt * 1000; drawFrame(true); }, rebuild: () => planChanged(), fixtures: (z) => zoneFixtures(z), layout: (z) => zoneLayout(z), wake: () => window.wakeRender(2000), frame: () => { controls.update(); drawFrame(true); }, KIT, get touchLog() { return TOUCH_LOG; }, BODY_REACH };
 if (window.__gym) Object.assign(window.__gym, { hemi, sun, fill, MAPX, REAL_AVS, get batch() { return BATCH; }, get rp() { return RP; } });   /* 12-22 拍大廳背景照片用（volleygame/大廳背景/shot.cjs 的 __X） */
 if (window.__gym) Object.assign(window.__gym, { warmSeats: (...q) => vbWarmSeats(...q), batchOn, batchOff, BATCH, rpPool: RP_POOL, avDrive, avPoseOf, AVP, newBallMesh, get RP() { return RP; } });   /* 偵錯：量手和球的距離 */
 if (window.__gym) Object.assign(window.__gym, { vbDive: () => vbDive(), get VB() { return VB; }, get pose() { return pose; }, get hands() { return hands; }, get TP() { return TP; } });   /* 偵錯：撲救後手有沒有收回 */

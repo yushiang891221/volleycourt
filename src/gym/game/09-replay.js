@@ -433,6 +433,7 @@ function hlTop(P, n) {
 }
 // 得分了：by＝打出這一分的人（null＝對手失誤送分，不重播；undefined＝舊版伺服器沒帶，只重播落地得分）
 function hlOnPoint(win, why, by, kind) {
+  lifeOnPoint(win, by);   // 12-24 得分、失分後的小反應（07-z-life.js）
   if (!walk.on) return;
   HL.sk = new Set(); hlSkipDraw();   /* 12-16：這一球誰按了跳過 */
   if (by === undefined) { if (!/落地得分/.test(why || '')) return; by = null; }
