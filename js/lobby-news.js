@@ -1,7 +1,7 @@
 // 12-07 使用者：大廳公告分則，像信箱一樣——左邊是一則一則的標題（沒看過的有紅點），右邊看內容
 //   內容照舊寫在 index.html 的 #lobby-news（每則＝一個 h3 加下面的段落），這裡把它拆開、照順序排，再加上活動公告
-//   順序：最新的在上面（七天活動、網址更新、維護公告、作者想說的話；七天活動到 1/1，之後自動不顯示）；其他沒排到的放最後
-import { WEEK_ON, TEST_SITE, WEEK_END, WEEK_END_TEXT } from './ball-look.js';
+//   順序：最新的在上面（七天活動、網址更新、維護公告、作者想說的話；七天活動有期限時，過了自動不顯示）；其他沒排到的放最後
+import { WEEK_ON, TEST_SITE, WEEK_END, WEEK_END_TEXT, WEEK_FOREVER } from './ball-look.js';
 
 // 12-07 使用者：不用編號、最新的在最上面（七天活動 → 網址更新 → 維護公告 → 作者的話）；封底跟著那一則走，不跟位置
 const ORDER = ['計分板', '體育館', '沙灘', '娛樂', '七天', '網址', '維護', '作者']   /* 12-09 娛樂模式公告放最上面；12-14 沙灘＋12 月更新放最上面；12-18 計分板換新、三摳！放最上面 */, COVER_OF = ['作者', '維護', '網址', '七天'];
@@ -40,10 +40,10 @@ const markRead = (id) => { try { localStorage.setItem(READ_KEY, JSON.stringify([
 // 七天登入禮物活動（只在七天任務開著、活動還沒結束時出現）
 function weekItem() {
   if (!WEEK_ON || (!TEST_SITE && taipeiToday() > WEEK_END)) return null;
-  const h = mk('h3', '', '七天登入禮物活動');
+  const h = mk('h3', '', WEEK_FOREVER ? '新手七天禮物' : '七天登入禮物活動');
   const body = [
     mk('p', '', '為了感謝大家遊玩 Play One，我們準備了七天登入禮物，送給每一位來打球的你！'),
-    mk('p', '', `<b>限量活動，到 ${WEEK_END_TEXT} 結束。</b>`),
+    mk('p', '', WEEK_FOREVER ? '<b>沒有期限，之後加入的人也拿得到。</b>' : `<b>限量活動，到 ${WEEK_END_TEXT} 結束。</b>`),
     mk('p', '', '謝謝大家願意給這個排球遊戲一個機會，希望大家玩得開心！'),
   ];
   return { h, body };
