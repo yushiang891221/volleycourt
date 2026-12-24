@@ -352,7 +352,7 @@ function wheelOpen() {
   wheel.open = { all, pages: P.wheelPages(all), page: all.slice(0, 4).some(Boolean) ? 0 : 1 }; wheel.el.hidden = false; wheelFill();
 }
 function wheelFill() {
-  const m = wheel.open; clearTimeout(wheel.t); Object.assign(m, { dx: 0, dy: 0, pick: null, keys: m.all.slice(m.page * 4, m.page * 4 + 4) });
+  const m = wheel.open; clearTimeout(wheel.t); Object.assign(m, { dx: 0, dy: 0, pick: null, stay: false, keys: m.all.slice(m.page * 4, m.page * 4 + 4) });
   wheel.el.replaceChildren(...m.keys.flatMap((k, i) => { if (!k) return []; const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.dataset.emo = k; b.dataset.slot = i; const w = P.wheelInfo(k); b.textContent = `${w.icon} ${w.name}`; if (w.spray) b.title = '噴漆要在球館裡用'; return [b]; }),
     ...(m.pages > 1 ? [Object.assign(document.createElement('span'), { className: 'lw-pg', textContent: `${m.page + 1}/2` })] : []), Object.assign(document.createElement('i'), { className: 'lw-cur' }));
   wheelDraw();
@@ -365,12 +365,12 @@ function wheelMove(dx, dy) {   // 跟遊戲 emoMenuMove 一樣：離中心 25 �
 }
 function wheelDraw() { const m = wheel.open; if (!m) return; const c = wheel.el.querySelector('.lw-cur'); c.style.transform = `translate(${m.dx}px, ${m.dy}px)`; c.hidden = m.pages > 1 && Math.hypot(m.dx, m.dy) < 14; for (const b of wheel.el.querySelectorAll('[data-emo]')) b.classList.toggle('on', b.dataset.emo === m.pick); }
 function wheelClose(ok) { const m = wheel.open; if (!m) return; clearTimeout(wheel.t); wheel.open = null; wheel.el.hidden = true; if (ok && m.pick && !P.sprayOfWheel(m.pick)) { playEmote(0, m.pick); api.onSelfEmote?.(m.pick); } }
-function wheelUp() { const m = wheel.open; if (!m) return; if (m.pick || m.pages < 2) { wheelClose(true); return; } clearTimeout(wheel.t); wheel.t = setTimeout(() => wheelClose(false), 4000); }
+function wheelUp() { const m = wheel.open; if (!m) return; if (m.pick || m.pages < 2) { wheelClose(true); return; } m.stay = true; clearTimeout(wheel.t); wheel.t = setTimeout(() => wheelClose(false), 4000); }
 const typing = t => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 addEventListener('keydown', e => { if (e.code !== 'KeyT' || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return; e.preventDefault(); if (!e.repeat) wheelOpen(); });
 addEventListener('keyup', e => { if (e.code === 'KeyT') wheelUp(); });
 addEventListener('pointerdown', e => { if (!wheel.open) return; e.preventDefault(); e.stopPropagation(); wheelClose(true); }, true);   // 點一下＝做指到的那個（沒指到就關掉）
-let wheelRoll = 0; addEventListener('wheel', e => { if (!wheel.open || wheel.open.pages < 2 || !e.deltaY) return; e.preventDefault(); e.stopPropagation(); if (performance.now() - wheelRoll < 180) return; wheelRoll = performance.now(); wheelPage(); }, { passive: false, capture: true });
+let wheelRoll = 0; addEventListener('wheel', e => { if (!wheel.open || wheel.open.pages < 2 || !e.deltaY) return; e.preventDefault(); e.stopPropagation(); if (performance.now() - wheelRoll < 180) return; wheelRoll = performance.now(); const stay = wheel.open.stay; wheelPage(); if (stay) wheelUp(); /* T 已經放開：換頁後照樣 4 秒自己收 */ }, { passive: false, capture: true });
 addEventListener('mousemove', e => { if (wheel.open) wheelMove(e.movementX, e.movementY); });
 addEventListener('blur', () => wheelClose(false));
 function summary(prog = P.cachedProgress() || {}) {

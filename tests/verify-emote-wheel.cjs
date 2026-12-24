@@ -37,4 +37,14 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   run('emoMenuClose(false)'); wheel = ['space', 'clap']; run('emoMenuOpen()'); assert.deepEqual(drawn, ['ace'], '噴漆放圖案'); assert.equal(menu.dataset.pages, 1); assert.deepEqual(shown(), ['space', 'clap'], '只有一頁不提示滾輪'); run('emoMenuClose(false); emoMenuOpen(); emoMenuClose(false)'); assert.deepEqual(drawn, ['ace'], '圖案只畫一次');
   assert(read('src/gym/game/09-replay.js').includes('emoMenuClose(e.button !== 2)'), '右鍵取消');
   console.log('PASS 遊戲輪盤：T 換頁、滾輪換頁、放開就做、一頁時照舊');
+
+  // 大廳的輪盤（js/lobby-ranked.js）：放開 T 之後用滾輪換頁，一樣 4 秒自己收
+  const lob = read('js/lobby-ranked.js'), a = lob.indexOf('const wheel = {'), b = lob.indexOf('const typing = t =>', a), r = lob.match(/^let wheelRoll = 0;.*$/m)[0]; assert(a > 0 && b > a);
+  const node = () => ({ dataset: {}, style: {}, classList: { toggle() {} }, setAttribute() {}, append() {}, kids: [], replaceChildren(...k) { this.kids = k; }, querySelector() { return node(); }, querySelectorAll() { return this.kids.filter((x) => x.dataset?.emo); } });
+  const lt = [], lh = {}, L = { gymMode: false, mobile: { matches: false }, shown: [1], $: () => null, document: { querySelector: () => null, createElement: node }, Object, Math, api: {}, playEmote() {}, now: 1000, performance: { now: () => L.now }, addEventListener: (t, f) => { lh[t] = f; },
+    setTimeout: (f, ms) => { lt.push({ f, ms }); return lt.length; }, clearTimeout: (n) => { if (n && lt[n - 1]) lt[n - 1].off = true; }, P: { ...P, myWheel: () => ['taunt', 'thumb', 'clap', 'hi5', 'bonk'] } };
+  L.$ = (id) => (id === 'party-stage' ? node() : null); vm.createContext(L); vm.runInContext(lob.slice(a, b) + r + ';this.W = wheel;', L); const lr = (s) => vm.runInContext(s, L), spin = () => lh.wheel({ deltaY: 1, preventDefault() {}, stopPropagation() {} });
+  lr('wheelOpen()'); spin(); assert.equal(L.W.open.page, 1); assert(!lt.some((x) => !x.off), 'T 還按著：滾輪換頁不會自己收');
+  lr('wheelUp()'); L.now += 300; spin(); assert.equal(L.W.open.page, 0); assert.equal(lt.filter((x) => !x.off).length, 1); lt.find((x) => !x.off).f(); assert.equal(L.W.open, null, 'T 放開後滾輪換頁：4 秒自己收');
+  console.log('PASS 大廳輪盤：滾輪換頁後會自己收');
 })().catch((e) => { console.error(e); process.exit(1); });
