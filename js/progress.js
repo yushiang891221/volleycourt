@@ -138,6 +138,7 @@ export const EMOTES = {
   crown: { name: '王者', icon: '👑', ach: 'pro1' },
 };
 export const DEFAULT_WHEEL = ['taunt', 'thumb', 'clap', 'hi5'];
+export const WHEEL_MAX = 8;   // 12-24 使用者：輪盤 8 格，一頁 4 格（左、右、上、下）、共兩頁
 export function emoteUnlocked(key, prog) {
   const e = EMOTES[key]; if (!e) return false;
   if (e.mail) return !!prog?.welcome_mail_claimed_at;
@@ -166,18 +167,25 @@ export function cacheProgress(p) {
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch {}
   try { dispatchEvent(new Event('vb-progress-change')); } catch {}
 }
-// 12-07 使用者：噴漆也用 T 輪盤（跟動作共用 4 格，Z 鍵拿掉）。輪盤代號＝'sp'＋噴漆代號（動作沒有 sp 開頭的）
+// 12-07 使用者：噴漆也用 T 輪盤（跟動作共用格子，Z 鍵拿掉）。輪盤代號＝'sp'＋噴漆代號（動作沒有 sp 開頭的）
 export const sprayOfWheel = (k) => (typeof k === 'string' && k.startsWith('sp') && SPRAYS[k.slice(2)] ? k.slice(2) : null);
 export const wheelInfo = (k) => { const s = sprayOfWheel(k); return s ? { icon: '🎨', name: SPRAYS[s].name, spray: s } : EMOTES[k] ? { icon: EMOTES[k].icon, name: EMOTES[k].name } : null; };
 export const wheelOk = (k, p) => { const s = sprayOfWheel(k); return s ? ownedSprays().includes(s) : !!EMOTES[k] && emoteUnlocked(k, p); };
 // 測試站（跟正式站同一個帳號）：輪盤只存在這台電腦，不寫進正式帳號
 const WHEEL_TEST = typeof location !== 'undefined' && /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname), WHEEL_TEST_KEY = 'vb.wheel.test';
+// 輪盤整理：第 0～3 個＝第一頁、4～7＝第二頁；空格是 null（存進資料庫是空字串，supabase/077）、同一招只留第一個、最後面的空格不留
+function wheelFix(list, p) {
+  const seen = new Set(), w = (Array.isArray(list) ? list : []).slice(0, WHEEL_MAX).map((k) => (wheelOk(k, p) && !seen.has(k) ? (seen.add(k), k) : null));
+  while (w.length && !w[w.length - 1]) w.pop();
+  return w;
+}
+export const wheelPages = (w) => (w.slice(4).some(Boolean) ? 2 : 1);
 export function myWheel() {
   // 炫技權限只採用這次工作階段載入的帳號資料；舊版共用快取可能屬於另一個帳號。
   const p = currentProgressOwner ? cachedProgress() : null;
   let saved = Array.isArray(p?.wheel) && p.wheel.length ? p.wheel : DEFAULT_WHEEL;
   if (WHEEL_TEST) { try { const t = JSON.parse(localStorage.getItem(WHEEL_TEST_KEY) || 'null'); if (Array.isArray(t) && t.length) saved = t; } catch {} }
-  const allowed = saved.filter((k) => wheelOk(k, p)).slice(0, 4);
+  const allowed = wheelFix(saved, p);
   return allowed.length ? allowed : DEFAULT_WHEEL;
 }
 // 12-17 盃賽稱號（supabase/058）：冠軍拿到成就代碼 cup編號，上面的表沒有 → 從資料庫查盃賽名＋稱號字、存在這台裝置。
@@ -222,10 +230,10 @@ export async function setWheel(w) {
   const s = await svc();
   if (s) currentProgressOwner = await s.signedIn() || null;
   else currentProgressOwner = null;
-  const p = cachedProgress() || {}, safe = [...new Set(Array.isArray(w) ? w : [])].filter((k) => wheelOk(k, p)).slice(0, 4);
+  const p = cachedProgress() || {}, safe = wheelFix(w, p);
   p.wheel = safe.length ? safe : DEFAULT_WHEEL;
   if (WHEEL_TEST) { try { localStorage.setItem(WHEEL_TEST_KEY, JSON.stringify(p.wheel)); } catch {} try { dispatchEvent(new Event('vb-progress-change')); } catch {} return; }
-  if (s) { try { await s.setWheel(p.wheel); } catch (error) { if (error?.code !== 'PGRST202') throw error; } }
+  if (s) { try { await s.setWheel(p.wheel.map((k) => k || '')); } catch (error) { if (error?.code !== 'PGRST202') throw error; } }
   cacheProgress(p);
 }
 export async function claimWelcomeMail() {

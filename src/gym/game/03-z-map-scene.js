@@ -34,6 +34,7 @@ setRealBarefoot(mapWanted() === 'beach'); setRealWinter(mapWanted() === 'snow');
 // 自訂房間的一般模式：房主選場地（12-12 使用者「自訂模式的一般模式也要可以選圖」）。房間設定 rules.map（'' 室內／'beach'），娛樂模式一律室內；
 //   積分賽照舊用房號抽（mapWanted）、網址 ?map= 指定的照網址。只在沒有比賽進行時換（比賽中進來的觀眾等這場打完才換）
 function mapRoomRule(rules) {
+  if (rules && !netRanked()) { window.__mlRoom = { map: rules.map, fun: rules.fun }; window.__ml?.setRoom?.(window.__mlRoom); }   // 12-24 載入畫面還在的話，換成房主選的場地、玩法
   if (!rules || netRanked() || new URLSearchParams(location.search).has('map')) return;
   const want = (rules.fun || 'none') === 'none' && MAP_KINDS.has(rules.map) ? rules.map : mapIndoor();
   if (want !== (MAPX.kind ?? '') && !VM.on) mapSwitch(want);

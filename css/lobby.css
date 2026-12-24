@@ -313,7 +313,7 @@ dialog { max-height: calc((100dvh - 36px) / var(--z, 1)); }
 .eqx-top h2 { margin: 0; font-size: 20px; color: #fff; flex: 1; }
 .eqx-back { background: transparent; border: 0; color: #e5edf7; font-size: 22px; cursor: pointer; padding: 0 6px; }
 .eqx-money { display: flex; gap: 10px; } .eqx-money span { padding: 6px 14px; border: 1px solid #2c3b52; border-radius: 10px; background: #121d2e; font-size: 13px; color: #c5d2e2; } .eqx-money b { color: #fff; }
-.eqx-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.45fr 0.95fr; gap: 14px; padding: 14px; }
+.eqx-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 2fr; gap: 14px; padding: 14px; }
 .eqx-cols > section { min-height: 0; border: 1px solid #22314a; border-radius: 14px; background: #121c2b; padding: 12px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
 .eqx-stage { position: relative; flex: 1; min-height: 0; display: flex; gap: 10px; border-radius: 12px; background: radial-gradient(circle at 40% 30%, #1d2c44, #0f1826 70%); overflow: hidden; }
 .eqx-img { flex: 1; min-width: 0; height: 100%; object-fit: contain; }
@@ -365,6 +365,17 @@ dialog { max-height: calc((100dvh - 36px) / var(--z, 1)); }
 .eqx-wheel { width: 210px; height: 210px; }
 .eqx-slot { width: 70px; margin-left: -35px; gap: 1px; line-height: 1.15; }
 .eqx-slot.s0 { left: 19%; top: 37%; } .eqx-slot.s1 { left: 81%; top: 37%; } .eqx-slot.s2 { left: 50%; top: 5%; } .eqx-slot.s3 { left: 50%; top: 69%; }
+/* 12-24 炫技輪盤：點炫技跳出來，左、右、上、下四格一頁、中間換頁（js/character-panel.js popShow）。新舊大廳共用 */
+#equip-panel .eqx-pop { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; background: rgba(8,13,24,.8); } #equip-panel .eqx-pop[hidden] { display: none; }
+#equip-panel .eqx-popbox { padding: 16px 22px 20px; background: #101723; } html.m-touch #equip-panel .eqx-popbox { padding: 9px 16px 12px; }
+#equip-panel .eqx-popbox p { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 14px; color: #FFF4DF; font-size: 20px; line-height: 1.2; white-space: nowrap; } #equip-panel .eqx-popbox p svg { width: 28px; height: 28px; color: #FFB81C; } #equip-panel .eqx-popbox p b { color: #FFB81C; }
+#equip-panel .eqx-wh { display: grid; grid-template: repeat(3, 84px) / repeat(3, 132px); gap: 8px; justify-content: center; }
+#equip-panel .eqx-wh button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; background: #1B2942; border: 2px solid rgba(255,244,223,.28); color: #FFF4DF; font: 800 15px/1.15 'Noto Sans TC', sans-serif; cursor: pointer; white-space: nowrap; overflow: hidden; }
+#equip-panel .eqx-wh button svg { width: 28px; height: 28px; } #equip-panel .eqx-wh button small { font-size: 12px; font-weight: 700; } #equip-panel .eqx-wh button b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#equip-panel .eqx-wh .s0 { grid-area: 2 / 1; } #equip-panel .eqx-wh .s1 { grid-area: 2 / 3; } #equip-panel .eqx-wh .s2 { grid-area: 1 / 2; } #equip-panel .eqx-wh .s3 { grid-area: 3 / 2; } #equip-panel .eqx-wh .eqx-pg { grid-area: 2 / 2; border-color: transparent; background: rgba(255,244,223,.14); } #equip-panel .eqx-pg b { font-size: 22px; }
+#equip-panel .eqx-slotmark { white-space: nowrap; }
+#equip-panel .eqx-wh .no { border-style: dashed; color: rgba(255,244,223,.7); } #equip-panel .eqx-wh .me { background: #FFB81C; border-color: #FFB81C; color: #101723; } #equip-panel .eqx-wh button:is(:hover, :focus-visible) { border-color: #FFB81C; }
+html.m-touch #equip-panel .eqx-wh { grid-template: repeat(3, 66px) / repeat(3, 118px); gap: 7px; } html.m-touch #equip-panel .eqx-popbox p { margin-bottom: 9px; font-size: 17px; }
 /* 裝備面板：即時預覽（拖曳旋轉） */
 .eqx-stage canvas.eqx-img { display: block; width: 100%; height: 100%; flex: 1; min-width: 0; }
 .eqx-drag { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 11px; color: #9bafc0; background: #0b1220aa; padding: 3px 10px; border-radius: 10px; pointer-events: none; white-space: nowrap; }
