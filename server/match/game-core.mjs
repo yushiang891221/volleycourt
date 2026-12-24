@@ -29,6 +29,7 @@ export function createGameCore(S = {}) {
   const guestLogin = S.guestLogin || (() => null);
   const TRIAL_URL = S.TRIAL_URL || (() => null);
   const mergeGeometries = S.mergeGeometries || (() => null);
+  const trialStep = S.trialStep || (() => null);
   const markTrialDone = S.markTrialDone || (() => null);
   const CSS2DObject = S.CSS2DObject || class extends THREE.Object3D { constructor(el) { super(); this.element = el; } };
   const normalizeLook = S.normalizeLook || (() => null);
@@ -2696,6 +2697,7 @@ export function createGameCore(S = {}) {
     // 只有比賽球算：發球階段只認輪到的人發出去的那一下；開打之後別顆球（有人手上本來拿著的、場外的）碰到、落地都不算
     if (!touchCounts(VM, id, kind, VM.phase === 'serve' ? vmServer() : null)) return;   /* B2：規則判定在 engine/rules.js */
     VM.steer?.(b, id, kind);   // 體驗場教學：電腦這一下的球改送到要教的地方
+    if (TRIAL && id === vmMe()) teachFree(kind);
     if (VM.wire) {
       VM.wire.dirty = true;
       // 2026-12-02 使用者：聽不到別人接球——電腦碰球以前只改上一個事件的 actor（序號沒變，大家當成已經播過），改成給一個新事件（n 區分，不動 seq）
@@ -2821,7 +2823,7 @@ export function createGameCore(S = {}) {
   function vmTeamLabel(t) { return t ? '白隊' : '橘隊'; }
   function vmPointMsg(win, why) { return `${why}・${vmTeamLabel(win)}得分　${VM.sc[0]}：${VM.sc[1]}`; }
   function vmOver() {
-    if (TRIAL) { markTrialDone(); VM.phase = 'over'; vmSendResult(); return; }   // 體驗場打完：記在這台裝置，下一場起不教
+    if (TRIAL) { markTrialDone(); teachOver(); VM.phase = 'over'; vmSendResult(); return; }   // 體驗場打完：記在這台裝置，下一場起不教
     vmSendResult();   // WEB-010 戰績（開房比賽才送）
     // 練習房也有 ROOM（練習模式），但練習沒有開房的評分面板：照樣結束這場（回到準備），再顯示比分框（2026-11-18 使用者回報結算面板不見了）
     if (ROOM && !vmIsPractice()) { if (ROOM.isHost) { toast(`比賽結束 ${VM.sc[0]}：${VM.sc[1]}，請重新準備`,4000); ROOM.end(); } return; }
@@ -4504,6 +4506,9 @@ export function createGameCore(S = {}) {
     toBtn();
   }
   function toBtn(...a) { return S.toBtn ? S.toBtn(...a) : undefined; }
+  var TEACH = null;
+  function teachFree(kind) { const T = TEACH; if (T && !T.on && !T.freed && (T.learned || T.quit) && kind !== 'serve') { T.freed = true; trialStep('free'); } }
+  function teachOver() { const T = TEACH; if (T?.learned) trialStep('doneT'); else if (T?.quit) trialStep('doneS'); }
   function trialHome() { window.__leavingOk = true; location.href = window.VBLobby?.home() || 'index.html#lobby'; }
   function trialAgain() {
     const leave = (url) => { window.__leavingOk = true; location.href = url; };

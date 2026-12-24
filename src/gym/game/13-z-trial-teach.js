@@ -47,9 +47,12 @@ function teachEnd(learned) {
   T.on = false; T.skip = !learned; T.plan = null; if (T.skip || T.served) VM.steer = null; T.mv = null; T.clock.go(); teachRing(false); teachUi('');
   for (const [a, lv] of T.lv) if (lv == null) delete a.lv; else a.lv = lv;
   document.documentElement.classList.remove('tc-on');
-  if (learned) { trialStep('taught'); teachUi('end'); T.endAt = performance.now() + 6000; }
+  if (learned) { T.learned = true; trialStep('taught'); teachUi('end'); T.endAt = performance.now() + 6000; }
 }
-function teachSkip() { if (TEACH?.on) trialStep('skip'); teachEnd(false); }   // 沒教完就打完一場也會走 teachEnd(false)，那不算按跳過
+function teachSkip() { if (TEACH?.on) { TEACH.quit = true; trialStep('skip'); } teachEnd(false); }   // 沒教完就打完一場也會走 teachEnd(false)，那不算按跳過
+// 12-24 開場 3 分鐘：看新玩家放手後在哪裡走掉（js/trial-steps.js）。第一次自己碰到球（發球不算，那顆鍵還在亮）、打完時是教完的還是按跳過的
+function teachFree(kind) { const T = TEACH; if (T && !T.on && !T.freed && (T.learned || T.quit) && kind !== 'serve') { T.freed = true; trialStep('free'); } }
+function teachOver() { const T = TEACH; if (T?.learned) trialStep('doneT'); else if (T?.quit) trialStep('doneS'); }
 // ---- 每格一次（drawFrame 一開始）；回傳 true＝暫停中，這一格只畫圖
 function teachTick(dt) {
   const T = TEACH; if (!T) return false;
@@ -78,7 +81,7 @@ function teachServe(dt) {
   if (T.done.move || T.moveSeq === VM.srvSeq) { teachRing(false); teachUi(''); return; }
   // 先走到黃圈，走到了對面才發球；20 秒還沒走到就先打，下一次發球再教
   const [x, z] = teachRing(true); teachUi('move'); T.moveT += dt;
-  if (Math.hypot(walk.x - x, walk.z - z) < 0.75) T.done.move = true;
+  if (Math.hypot(walk.x - x, walk.z - z) < 0.75) { T.done.move = true; trialStep('move'); }
   else if (T.moveT > 20) { T.moveT = 0; T.moveSeq = VM.srvSeq; }
   else { VM.serveAt = Math.max(VM.serveAt, VM.t + 1.2); if (!VM.whDone) VM.whT = Math.max(VM.whT, now + 600); }
 }
@@ -147,7 +150,7 @@ function teachBlock(dt) {
   T.yaw = walk.yaw; T.pitch = walk.pitch; T.clock.hold(); teachUi('block', true);
 }
 function teachDone(k) {
-  const T = TEACH; T.done[k] = true;
+  const T = TEACH; T.done[k] = true; trialStep(k);
   if (TEACH_HIT.every((x) => T.done[x])) { T.done.move = true; if (k === 'spike' || k === 'block') T.endWait = true; else teachEnd(true); }   // 最後學的是扣球、攔網：等這球落地再說「換你自己打」
 }
 // ---- 來回中：輪到的動作自動幫他站好、面向對，時間到就暫停
