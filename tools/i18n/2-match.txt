@@ -62,7 +62,7 @@ AI 隊 | AI team | AIチーム
 觀眾 | Audience | 観客
 ## 載入畫面
 點一下關閉 | Tap to close | タップで閉じる
-⚠ 遊戲出錯（請截圖回報） | Something went wrong (please send us a screenshot) | エラーが発生しました（スクリーンショットを送ってください）
+遊戲出錯（請截圖回報） | Something went wrong (please send us a screenshot) | エラーが発生しました（スクリーンショットを送ってください）
 讀取配對資料 | Loading match data | マッチ情報を読み込み中
 載入配對名單 | Loading players | メンバーを読み込み中
 載入遊戲程式 | Loading game | ゲームを読み込み中
@@ -177,7 +177,6 @@ AI 隊友和對手同一個強度{} | AI teammates and opponents play at the sam
 聊天訊息 | Chat message | チャット
 說點什麼… | Say something… | メッセージ…
 收起 | Close | 閉じる
-📢 公告 | Notice | お知らせ
 【公告】 | [Notice] | 【お知らせ】
 還沒有人說話 | No messages yet | まだメッセージはありません
 聊天送出失敗，請稍後再試 | Could not send. Please try again | 送信できませんでした。あとでお試しください
@@ -292,7 +291,7 @@ AI 隊友和對手同一個強度{} | AI teammates and opponents play at the sam
 場景互動 · | Interact · | 調べる ·
 切換視角 · | Switch view · | 視点切替 ·
 準備 · Enter 聊天 | Ready · Enter to chat | 準備・Enterでチャット
-Esc 放開滑鼠；右上角 ⚙ 可查看與調整鍵位 | Esc frees the mouse. Change keys in Settings at the top right | Escでマウスを解放。右上の設定でキー変更
+Esc 放開滑鼠；右上角「設定」可查看與調整鍵位 | Esc frees the mouse. Change keys in Settings at the top right | Escでマウスを解放。右上の設定でキー変更
 正面舉球 | Front set | トス
 按越久越大力，球到手上時放開 | Hold longer for more power. Let go when the ball reaches your hands | 長く押すほど強く。手に来たら離す
 力道 | Power | 強さ
@@ -308,7 +307,7 @@ Esc 放開滑鼠；右上角 ⚙ 可查看與調整鍵位 | Esc frees the mouse.
 炫技動作 | Emotes | エモート
 現在不能炫技 | You cannot emote now | 今はエモートを使えません
 陀螺儀被拒絕：關掉 App 重開再按允許 | Gyro was denied. Restart the app and tap Allow | ジャイロが拒否されました。アプリを開き直して「許可」を押してください
-📱 開啟陀螺儀 | Turn on gyro | ジャイロをオン
+開啟陀螺儀 | Turn on gyro | ジャイロをオン
 左半邊按住＝移動 | Hold the left side to move | 左側を長押しで移動
 拖到位置放開 | Drag to a spot, then let go | ドラッグして離す
 另一指點畫面換 | Tap with another finger to switch | もう1本の指でタップして切替
@@ -382,7 +381,7 @@ Esc 放開滑鼠；右上角 ⚙ 可查看與調整鍵位 | Esc frees the mouse.
 慢 | Slow | 遅い
 正常 | Normal | 普通
 輕 | Light | 軽い
-⚙️ 體力設定 | Stamina settings | スタミナ設定
+體力設定 | Stamina settings | スタミナ設定
 每個動作耗掉多少體力（%） | Stamina cost per action (%) | 動作ごとの消費スタミナ（%）
 回復（停下來 0.8 秒後開始回） | Recovery (starts after 0.8 s of rest) | 回復（0.8秒休むと始まる）
 好了 | Done | OK
@@ -433,7 +432,7 @@ Esc 放開滑鼠；右上角 ⚙ 可查看與調整鍵位 | Esc frees the mouse.
 蓄過頭一點 | held a bit too long | 少しためすぎ
 跳飄！飄得很兇 | Jump float! Wicked movement | ジャンプフローター！よく揺れてる
 跳飄！ | Jump float! | ジャンプフローター！
-發球進了！Ace 🏐 | It's in! Ace | 決まった！エース
+發球進了！Ace | It's in! Ace | 決まった！エース
 發球出界（或沒過網） | Serve out (or into the net) | サーブアウト（またはネット）
 輪到 {} 發球 | {0} to serve | {0} のサーブ
 輪到 {} 發球：拿著球按滑鼠左鍵 | {0} to serve: left click with the ball | {0} のサーブ：ボールを持って左クリック
@@ -592,7 +591,6 @@ Esc 放開滑鼠；右上角 ⚙ 可查看與調整鍵位 | Esc frees the mouse.
 離網太遠 | too far from net | ネットから遠い
 修正球 | Adjusted set | 二段トス
 碰手了！ | Touched! | ワンタッチ！
-攔網成功！🧱 | Blocked! | ブロック成功！
 攔網成功！ | Blocked! | ブロック成功！
 撐到球了（球留在你這邊，快接起來） | Soft block. It is on your side: get it up | ワンチ。自コートに落ちるので拾おう
 撐到球了 | Soft block | ワンチ
@@ -658,7 +656,7 @@ Esc 放開滑鼠；右上角 ⚙ 可查看與調整鍵位 | Esc frees the mouse.
 標誌桿外救球 | Saving outside the antenna | アンテナの外から救球
 掛網 | Net | ネット
 掛網了！ | Into the net! | ネット！
-漂亮！扣球得分 🏐 | Nice! Kill | ナイス！スパイク決定
+漂亮！扣球得分 | Nice! Kill | ナイス！スパイク決定
 可惜，出界了 | So close. Out | 惜しい、アウト
 得分 | Point | 得点
 橘隊得分 | Orange scores | オレンジの得点
@@ -677,7 +675,7 @@ Esc 放開滑鼠；右上角 ⚙ 可查看與調整鍵位 | Esc frees the mouse.
 比賽結束 | Match over | 試合終了
 比賽結束 {}：{}，請重新準備 | Match over {0}–{1}. Get ready again | 試合終了 {0}－{1}。もう一度準備してください
 再一局 | Play again | もう一度
-🏆 你們贏了！ | You won! | 勝利！
+你們贏了！ | You won! | 勝利！
 橘隊贏了 | Orange wins | オレンジの勝ち
 白隊贏了 | White wins | ホワイトの勝ち
 最後一局 {n}：{n} | Last set {0}–{1} | 最終セット {0}－{1}
@@ -704,15 +702,15 @@ TOUCH・出界 | TOUCH · Out | ワンタッチ・アウト
 旁邊開打 {} 了（你在旁邊看） | {0*} started (you are watching) | {0*} が始まりました（観戦中）
 ## 擊掌、嘲諷、噴漆、道具
 發球後到死球前不能用 | Not during a rally | ラリー中は使えません
-😜 嘲諷！ | Taunt! | 挑発！
+嘲諷！ | Taunt! | 挑発！
 手上有球，先發球或放下球才能擊掌 | You are holding a ball | ボールを持っています
-🙌 舉手等旁邊的隊友按 T 回擊掌… | Waiting for a teammate to press T… | 仲間がTを押すのを待っています…
-🙌 回擊掌！ | High five! | ハイタッチ！
+舉手等旁邊的隊友按 T 回擊掌… | Waiting for a teammate to press T… | 仲間がTを押すのを待っています…
+回擊掌！ | High five! | ハイタッチ！
 {} 想擊掌：按住 T 往左回擊掌 | {0} wants a high five: hold T and go left | {0} がハイタッチ待ち：T長押しで左
 {} 想擊掌：走到他旁邊按 T | {0} wants a high five: walk over and press T | {0} がハイタッチ待ち：近づいてT
-旁邊沒人回擊掌…😅 | No one was there… | だれもいなかった…
-擊掌！🙌 ×{} | High five! ×{0} | ハイタッチ！×{0}
-{} 在嘲諷你們 😜 | {0} is taunting you | {0} に挑発された
+旁邊沒人回擊掌 | No one was there… | だれもいなかった…
+擊掌 ×{} | High five! ×{0} | ハイタッチ！×{0}
+{} 在嘲諷你們 | {0} is taunting you | {0} に挑発された
 先收起道具才能打球 | Put the item away to play | アイテムをしまってからプレー
 先按 {} 收起道具才能打球 | Press {0} to put the item away | {0} でアイテムをしまおう
 死球的時候才能揮拳 | Only between rallies | ラリーの合間だけ使えます
@@ -825,11 +823,8 @@ AI（{} 的對手） | AI (vs {0}) | AI（{0}の相手）
 站到排球場上再開打 | Stand on the court to start | コートに立って始めよう
 沒有人 | No one | なし
 2 對 2 沙排 | 2v2 beach | ビーチ2対2
-🏖️ 2 對 2 沙排 | 2v2 beach | ビーチ2対2
-🏖️ 2 對 2 | 2v2 | 2対2
 6 對 6 室內 | 6v6 indoor | 室内6対6
-🏐 6 對 6 | 6v6 | 6対6
-🏐 6 對 6 室內排球 | 6v6 indoor | 室内6対6
+6 對 6 室內排球 | 6v6 indoor | 室内6対6
 打到幾分 | Points to win | 何点先取
 AI 強度（隊友和對手一樣） | AI level (teammates and opponents) | AIの強さ（味方も相手も同じ）
 開始：你＋AI 對 AI 隊 | Start: you + AI vs AI | 開始：あなた＋AI 対 AI
@@ -841,11 +836,11 @@ AI 對手 | AI opponent | AIの相手
 房間裡的朋友 | Friends in this room | ルームの仲間
 每局幾分（決勝局 15 分） | Points per set (deciding set: 15) | 1セットの点数（最終セットは15点）
 離開 2 對 2 了 | You left 2v2 | 2対2を抜けました
-錄好了（{} 秒）：按「▶ 球路回放」看球路 | Recorded {0} s. Press "Replay" to watch | {0}秒録画しました。「リプレイ」で見られます
+錄好了（{} 秒）：按「球路回放」看球路 | Recorded {0} s. Press "Replay" to watch | {0}秒録画しました。「リプレイ」で見られます
 ■ 停止 | ■ Stop | ■ 停止
 ● 錄影 | ● Record | ● 録画
-▶ 球路回放 | Replay | リプレイ
-▶ 回放 | Replay | リプレイ
+球路回放 | Replay | リプレイ
+回放 | Replay | リプレイ
 球路偵測回放 | Ball tracking replay | ボール軌道リプレイ
 擊球 {n} 最快 {n} km/h | Hits {0}  Top {1} km/h | 打球 {0}　最速 {1} km/h
 上一球 {n} km/h {} 秒 | Last {0} km/h  {1} s | 直前 {0} km/h　{1}秒

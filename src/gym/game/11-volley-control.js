@@ -2322,7 +2322,7 @@ function vbBlockTest(b, h) {
   const word = vbBlockApply(b, kind, lx, lz, hz, plane, sg, Math.sin(r), Math.cos(r), Math.cos(r), -Math.sin(r), pow, funPanK() > 1); if (word === PAN_WORD) kind = 'pan';   /* 平底鍋：球彈回去、不穿過鍋子 */
   tutEv('block', { kind, aim: walk.blkAim || 0, mate: TUT_COACH.together() }, b);
   vbImpact(b, 'block', (kind === 'stuff' ? 1 : kind === 'through' ? 0.3 : 0.7)); if (kind === 'stuff') vbHitStop(b, 1);   /* 12-11 擊中停頓：自己攔死才停 */ vbBlockFx(p.clone(), word === '碰手了！' ? 'touch' : BLK_FX[kind], true);
-  toast({ stuff: '攔網成功！🧱', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
+  toast({ stuff: '攔網成功！', soft: '撐到球了（球留在你這邊，快接起來）', through: '被打穿了', top: '球擦過指尖彈大了', pan: PAN_WORD }[kind] || (word === '打手出界！' ? '被打手出界了' : '碰到手了（球留在你這邊）'), 1500);
   b.spike = null; vbMine(b); b.blkT = performance.now();
   /* 12-17 使用者：攔死「Monster Block !」、第二行擋下的球速；12-23：碰到＝One Touch !、打手出界＝Touch Out、被打穿＝打穿（後兩種沒擋下來，只寫球速）；使用者「不要驚嘆號」 */
   if (kind !== 'pan' && typeof vbPop === 'function') { const w = VB_BLOCK_WORD[word === '碰手了！' ? 'touch' : kind]; vbPop(w || 'One Touch', `${!w || kind === 'stuff' ? '擋下 ' : ''}<b class="sp-k">${vinK}</b><small>km/h</small>`, p.clone(), vinK); }
@@ -2838,8 +2838,8 @@ async function vmGotResult(d) {
     const r = d.rec === 'srv' ? await srvRewardWait(d.id).then(async (x) => { if (!x.ok) throw new Error(x.why === 'daily' ? '今天記錄的場數到上限了' : '戰績記錄失敗（伺服器）'); const ex = x.r && !x.r.dup ? await recordMatchExtra(d.id, { p: perf.p, clean: perf.clean, lk: perf.lk }).catch(() => null) : null; return x.r && ex?.new?.length ? { ...x.r, new: [...(x.r.new || []), ...ex.new] } : x.r; }) : await recordMatch({ id: d.id, level: [3, 4, 5].includes(d.lv) ? d.lv : 3, human: !!d.human, won, sets, points: [15, 20, 25].includes(d.pts) ? d.pts : 25, seconds: clamp(d.sec | 0, 60, 4 * 3600), perf });
     if (MR) { if (!r) MR.setMatchReward(null); else if (r.dup) MR.setMatchRewardError('這場已經記過了'); else MR.setMatchReward(r, cachedProgress(), EXP_PER_LEVEL); }
     if (!r || r.dup) return;
-    if (!MR) toast(`${won ? '🏆 贏了！' : '比賽結束'}${my ? `　評分 ${my.gr}・${my.rt}` : ''}${mvp ? '　⭐MVP' : ''}　+${r.exp} 經驗　+${r.coins} 金幣${r.levelUp ? `　⬆ 升到 Lv${r.level}！` : ''}`, 5200);
-    (r.new || []).forEach((k, i) => setTimeout(() => toast(`🎖 解鎖成就「${ACHIEVEMENTS[k]?.name || k}」・可以套用稱號「${ACHIEVEMENTS[k]?.title || ''}」`, 3600), 4400 + i * 3800));
+    if (!MR) toast(`${won ? '贏了！' : '比賽結束'}${my ? `　評分 ${my.gr}・${my.rt}` : ''}${mvp ? '　MVP' : ''}　+${r.exp} 經驗　+${r.coins} 金幣${r.levelUp ? `　升到 Lv${r.level}！` : ''}`, 5200);
+    (r.new || []).forEach((k, i) => setTimeout(() => toast(`解鎖成就「${ACHIEVEMENTS[k]?.name || k}」・可以套用稱號「${ACHIEVEMENTS[k]?.title || ''}」`, 3600), 4400 + i * 3800));
   } catch (e) { if (MR) MR.setMatchRewardError((e && e.message) || '戰績記錄失敗'); toast((e && e.message) || '戰績記錄失敗', 2600); }
 }
 // 12-05：等伺服器私下傳來這場的戰績（match-reward）；先到的先存著，最多等 20 秒

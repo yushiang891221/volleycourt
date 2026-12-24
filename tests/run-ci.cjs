@@ -12,7 +12,8 @@ const LIST = [
   // 動作：真的讓角色做撲救／接球／舉球／攔網／扣球，量頭和手（無畫面 Chrome，約 15 秒）
   'verify-move-poses',
   // 12-23 沒登入先體驗一場 2 對 2（無畫面 Chrome 從開始畫面走到結算、登入；確認體驗場不連資料庫、改網址進不了別的模式）
-  'verify-guest-trial',
+  'verify-guest-trial', 'verify-title-music',
+  'verify-guest-wait',   // 12-24 訪客大廳按快速 2 對 2 的等待畫面：倒數、返回、沒人就跟電腦打、來人進同一間
   'verify-guest-lobby',   // 12-24 訪客看到的大廳：每顆按鈕都標了功能代號、該鎖的有鎖、不連大廳
   'verify-guest-lock',   // 12-24 訪客模式：哪些網址進得去、哪些功能鎖住
   // 體驗場邊打邊教（12-23）：教完五個動作一支，再進來照樣教／跳過／名牌一支。兩支放相鄰，GitHub 分台時會在不同台同時跑
@@ -23,6 +24,7 @@ const LIST = [
   //   → 角色線改到 11-z-fp-body.js、avatar-real.js、動作（act.json）、球衣／配件時，自己在本機跑 node tests/verify-fp-clip.cjs（約 1.5 分鐘）
   // 介面：無畫面 Chrome 開新手教學面板、按鍵說明、窄畫面，量位置和大小（約 3 秒；12-17 改成 Linux 也找得到瀏覽器）
   'verify-controls-ui',
+  'verify-lobby-bg',   // 12-24 大廳背景影片：檔案都在、播不了會往下退
   // 12-23 排球小教室：教的站位、輪轉、小測驗跟比賽同一套（不開瀏覽器）。真的走完一課：本機跑 node tests/verify-classroom-3d.cjs
   'verify-classroom', 'verify-practice-entry' /* 12-24 練習模式每種入口都打得開 */,
   // 比賽、AI、規則
@@ -59,6 +61,8 @@ const LIST = [
   'verify-face-mark',   // 12-23 臉上小特徵：外觀代碼來回、舊代碼不變、每一種都有圖
   'verify-touch-hold',   // 12-23 手機卡鍵：手指沒離開不能中斷、離開一定要停；重播和倒地先按住要接上（無畫面 Chrome 真觸控）
   'verify-match-detail-db', 'verify-match-board',   // 12-22 詳細對戰紀錄（supabase/072＋壓縮格式）
+  'verify-team-crest',   // 12-24 自己設計的隊徽：每種零件畫得出來、資料庫收得下、隊名可選
+  'verify-no-emoji',   // 12-24 整個遊戲不准有 emoji（使用者）：直接寫的、編碼寫的都抓，約 5 秒
   'verify-like-daily-db',   // 12-22 點讚一天一次（supabase/074）
 ];
 
@@ -76,7 +80,7 @@ const TOTAL_MS = 16 * 60000, dur = (ms) => (ms % 60000 ? (ms / 1000) + ' 秒' : 
 //   秒數不用很準，只影響平不平均、不影響有沒有跑；要更新就看每台「最慢的五支」那則標示（GitHub 不登入也看得到）
 const SHARD = (process.env.CI_SHARD || '1/1').split('/').map(Number);
 if (!(SHARD.length === 2 && SHARD.every(Number.isInteger) && SHARD[0] >= 1 && SHARD[0] <= SHARD[1])) throw new Error('CI_SHARD 格式不對：' + process.env.CI_SHARD);
-const COST = { 'verify-ai-quick': 45, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
+const COST = { 'verify-ai-quick': 45, 'verify-ai-touch-together': 35, 'verify-ai-six-zones': 25, 'verify-ai-human-mates': 39, 'verify-guest-teach': 237, 'verify-guest-phone': 167, 'verify-guest-wait': 90, 'verify-title-music': 70, 'verify-guest-trial': 141, 'verify-touch-hold': 102, 'verify-guest-again': 91, 'verify-loading-gl': 89, 'verify-ai-three-reports': 59, 'verify-set-owner': 35, 'verify-move-poses': 30, 'verify-ai-serve-net': 26,
   'verify-manual-set-match': 12, 'verify-controls-ui': 11, 'verify-chat-week': 11, 'verify-ext-save': 9, 'verify-web020': 9, 'verify-srv-host': 7 }, COST_DEF = 1;
 function shards(n) {
   const cost = (x) => COST[x] || COST_DEF, box = Array.from({ length: n }, () => ({ sec: 0, set: new Set() }));

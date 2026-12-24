@@ -1798,9 +1798,9 @@ function emoDo(k) {
   if (Object.hasOwn(EMO_KEYS, k)) { emoKeyStart(k); return; }
   const me = vmMe(), now = performance.now();
   if (emoKeyBlocked(me)) { toast('發球後到死球前不能用'); return; }   /* 12-23 使用者：所有動作球拋出去就停 */
-  if (k === 'taunt') { walk.emote = { k: 'taunt', t0: now, until: now + 1600 }; toast('😜 嘲諷！', 1100); if (NET.on) NET.tx.publish('emo', { e: 'taunt', id: me }); return; }
+  if (k === 'taunt') { walk.emote = { k: 'taunt', t0: now, until: now + 1600 }; toast('嘲諷！', 1100); if (NET.on) NET.tx.publish('emo', { e: 'taunt', id: me }); return; }
   if (k === 'bonk') { bonkDo(); return; }   // 12-16 巴隊友頭（07-z-bonk.js）
-  if (k !== 'hi5' && EMOTES[k]) { walk.emote = { k: 'up', hi5: 0, t0: now, until: now + 1100 }; toast(`${EMOTES[k].icon} ${EMOTES[k].name}`, 1100); if (NET.on) NET.tx.publish('emo', { e: 'em', k, id: me }); return; }   // WEB-010 解鎖的表情：頭上冒圖示
+  if (k !== 'hi5' && EMOTES[k]) { walk.emote = { k: 'up', hi5: 0, t0: now, until: now + 1100 }; toast(EMOTES[k].name, 1100); if (NET.on) NET.tx.publish('emo', { e: 'em', k, id: me }); return; }   // WEB-010 解鎖的表情：頭上冒圖示
   if (walk.hold) { toast('手上有球，先發球或放下球才能擊掌', 1400); return; }
   // 旁邊（3.5 m 內）有同隊的人正舉手等擊掌 → 回他；沒有就自己舉手邀請
   const mp = emoPos(me); let sid = me;
@@ -1817,9 +1817,9 @@ function emoHi5Join(sid, id, team) {
   if (id !== sid && !VM.ai.has(id)) { const p = emoPos(id), q = emoPos(sid); if (!p || !q || emoD(p, q) > EMO.R + 0.6) return; }   // 離太遠的不算（電腦隊友會自己跑過來）
   if (id !== sid) { const own = EMO.hi5.get(id); if (own && own.stage === 'wait') { emoHi5Off(own, now); EMO.hi5.delete(id); } }   // 自己原本也在等人：改加入別人那一組
   H.members.add(id); H.last = now; const left = H.t0 + EMO.WIN - now;
-  if (id === vmMe()) { walk.emote = { k: 'up', t0: now, until: now + left }; toast(id === sid ? '🙌 舉手等旁邊的隊友按 T 回擊掌…' : '🙌 回擊掌！', 1400); return; }
+  if (id === vmMe()) { walk.emote = { k: 'up', t0: now, until: now + left }; toast(id === sid ? '舉手等旁邊的隊友按 T 回擊掌…' : '回擊掌！', 1400); return; }
   const a = VM.ai.get(id); if (a) { a.pose = 14; a.swingT = left / 1000 + 0.1; }
-  emoBubble(id, '🙌');
+  emoBubble(id, 'hi5');
   if (id === sid && !a && emoTeam(vmMe()) === team) { const mp = emoPos(vmMe()), q = emoPos(id); toast(mp && q && emoD(mp, q) <= EMO.R ? `${emoName(id)} 想擊掌：按住 T 往左回擊掌` : `${emoName(id)} 想擊掌：走到他旁邊按 T`, 1600); }
 }
 // AI 隊友（主機、伺服器決定）：死球到拋球前，9 m 內（自己半場）的都會跑過來一起擊掌（12-14 使用者「沒有多人擊掌」：以前要剛好站在 2.5 m 內才回，場上大家隔 3 m 以上，幾乎湊不到人）
@@ -1933,7 +1933,7 @@ function emoStep(dt) {
       const lead = H.by === vmMe(), near = () => [...H.members].every((id) => { if (!VM.ai.has(id)) return true; const p = emoPos(id); return p && c && emoD(p, c) < 1.8; });
       if (lead && H.members.size > 1 && now - H.last > 250 && (now - H.t0 > 600 || near()) && (now - H.t0 > 1500 || !emoHi5Humans(H))) { const m = [...H.members]; if (NET.on) NET.tx.publish('emo', { e: 'hi5go', s: sid, id: sid, m }); emoHi5Go(H, m); continue; }
       if (now < H.t0 + EMO.WIN + (lead ? 0 : 400)) continue;
-      if (H.members.size < 2) { if (mine) { walk.emote = null; toast('旁邊沒人回擊掌…😅', 1500); } emoHi5Off(H, now); continue; }
+      if (H.members.size < 2) { if (mine) { walk.emote = null; toast('旁邊沒人回擊掌', 1500); } emoHi5Off(H, now); continue; }
       { const m = [...H.members]; if (lead && NET.on) NET.tx.publish('emo', { e: 'hi5go', s: sid, id: sid, m }); emoHi5Go(H, m); }
     } else if (H.stage === 'gather' || H.stage === 'slap') {
       for (const [id, q] of H.to) emoMove(id, q, H.C, (H.tS - 220 - now) / 1000);
@@ -1942,7 +1942,7 @@ function emoStep(dt) {
         H.stage = 'slap'; for (const id of H.ring) emoSet(id, 'slap', 0.65);
         for (const p of H.pts || []) vbBurst(p, '#F2B705', H.ring.length > 2 ? 12 : 14, 2.4);
         sfx('block', 0.8, new THREE.Vector3(H.C.x, 1.75, H.C.z));
-        if (H.ring.includes(vmMe())) toast(`擊掌！🙌 ×${H.ring.length}`, 1500);
+        if (H.ring.includes(vmMe())) toast(`擊掌 ×${H.ring.length}`, 1500);
       }
       if (H.stage === 'slap' && now > H.tS + 680) emoHi5Off(H, now);
     } else if (now > H.end + 3000) EMO.hi5.delete(sid);
@@ -1998,10 +1998,10 @@ RoomChat.configure({
   release: () => { walk.keys.clear(); updateLockHint(); },
   bubble: chatBubble
 });
-function emoBubble(id, txt) {
+function emoBubble(id, k) {   /* k＝炫技代號；both＝兩個人同時碰到球 */
   const a = VM.ai.get(id), p2 = NET.peers.get(id), el = (a && a.tag && a.tag.element) || (p2 && p2.tag && p2.tag.element); if (!el) return;
   let b = el.querySelector('.emo-b'); if (!b) { b = document.createElement('span'); b.className = 'emo-b'; el.prepend(b); }
-  b.textContent = txt; clearTimeout(b._t); b._t = setTimeout(() => b.remove(), 2200);
+  b.innerHTML = k === 'both' ? uiIcon('both') : emoIcon(k); clearTimeout(b._t); b._t = setTimeout(() => b.remove(), 2200);
 }
 // 擊掌的連線訊息：網頁和台北伺服器（電腦隊友由它控制）都要跑
 function emoHi5Net(d, from) {
@@ -2018,8 +2018,8 @@ function emoHi5Net(d, from) {
 function emoOnNet(d, from) {
   if (d.e === 'bonk') { bonkNet(d, from); return; }   // 12-16 巴頭（07-z-bonk.js）
   if (d.e === 'em' && Object.hasOwn(EMO_KEYS, d.k)) { emoKeyReceive({ ...d, id: from || d.id }); return; }
-  if (d.e === 'taunt') { emoBubble(d.id, '😜'); if (VM.on && emoTeam(d.id) >= 0 && emoTeam(d.id) !== emoTeam(vmMe())) toast(`${emoName(d.id)} 在嘲諷你們 😜`, 1400); }
-  else if (d.e === 'em' && EMOTES[d.k]) emoBubble(d.id, EMOTES[d.k].icon);   // WEB-010
+  if (d.e === 'taunt') { emoBubble(d.id, 'taunt'); if (VM.on && emoTeam(d.id) >= 0 && emoTeam(d.id) !== emoTeam(vmMe())) toast(`${emoName(d.id)} 在嘲諷你們`, 1400); }
+  else if (d.e === 'em' && EMOTES[d.k]) emoBubble(d.id, d.k);   // WEB-010
 }
 function emoPose(k, t) {
   if (k === 'slap') return AVP.hi5Hit;

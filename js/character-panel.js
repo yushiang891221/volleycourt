@@ -9,6 +9,8 @@ import { BALLS, TEST_SITE, WEEK_ON, myBall, setMyBall, weekGot } from './ball-lo
 import { LIMITED_TEES } from './jersey-limited.js';
 import { SPRAYS, drawSpray, mySpray, setMySpray, ownedSprays } from './spray.js';
 import { emoIcon, WHEEL_RING, WHEEL_MOUSE } from './emote-icons.js';
+import { uiIcon } from './ui-icons.js';
+import { artIcon } from './art-icons.js';
 import { safeRenderer, idleRenderer } from './gl-safe.js';
 
 let editing = false;
@@ -181,7 +183,7 @@ export function livePreview(old, bg = '#0B362B') {   // bg＝null：透明底（
 }
 // 球衣與裝備（三欄）：左＝角色預覽（可轉）、目前穿戴、玩家資料、調整外觀；右＝分類＋物品格；點炫技會跳出輪盤選位置
 //   護膝存在外觀裡（會同步到帳號）；帽子、眼鏡、項鍊、護腕存在這台電腦；球隊球衣要加入球隊才有
-const EQ_TABS = [['jersey', '球衣', '👕'], ['knee', '護膝', '🦵'], ['hat', '帽子', '🧢'], ['glasses', '眼鏡', '🕶️'], ['neck', '項鍊', '📿'], ['wrist', '護腕', '🎽'], ['band', '頭帶', '🎀'], ['sleeve', '袖套', '🦾'], ['tape', '膠帶', '🩹'], ['elbow', '護肘', '💪'], ['ankle', '護踝', '🦶'], ['shoe', '球鞋', '👟'], ['ball', '排球', '🏐'], ['spray', '炫技', '✨']].filter(([k]) => (k !== 'ball' && k !== 'spray') || WEEK_ON);   // 排球分頁跟著七天任務，正式站先不顯示
+const EQ_TABS = [['jersey', '球衣'], ['knee', '護膝'], ['hat', '帽子'], ['glasses', '眼鏡'], ['neck', '項鍊'], ['wrist', '護腕'], ['band', '頭帶'], ['sleeve', '袖套'], ['tape', '膠帶'], ['elbow', '護肘'], ['ankle', '護踝'], ['shoe', '球鞋'], ['ball', '排球'], ['spray', '炫技']].filter(([k]) => (k !== 'ball' && k !== 'spray') || WEEK_ON);   // 排球分頁跟著七天任務，正式站先不顯示
 // 12-16 分頁照部位分類、圖示改線條圖（使用者：分頁「全部擠在一起」「要用 icon 但不想用 emoji」「把類別分類好」）
 //   EQ_TABS／tabsNow 還是一格一格的部位（目前穿戴清單用）；上面的分頁改用 EQ_GROUPS，一個分頁裡分段列出
 const SVG = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -203,11 +205,9 @@ const ICON_MEDAL = SVG('<circle cx="12" cy="15" r="6"/><path d="M8.5 10 6 3h4l2 
 const EQ_GROUPS = [['jersey', '球衣', ['jersey']], ['head', '頭部', ['@head', 'glasses', 'neck']], ['arm', '手臂', ['sleeve', 'elbow', 'wrist', 'tape']], ['leg', '腿腳', ['knee', 'ankle', 'shoe']], ['ball', '排球', ['ball']], ['spray', '炫技', ['spray']]]
   .filter(([k]) => (k !== 'ball' && k !== 'spray') || WEEK_ON);
 // 12-07 耳機分頁：七天任務第 1 天領過才出現（沒領過連分頁都不顯示）
-const PHONES_TAB = ['phones', '耳機', '🎧'], tabsNow = () => [...EQ_TABS, ...(weekGot(1) ? [PHONES_TAB] : [])];
-const ITEM_ICON = { phones: ['🚫', '🎧', '🎧', '🎧', '🎧', '🎧', '🎧'], knee: ['⬛', '⬜', '🚫'], hat: ['🚫', '🧢', '🧢'], glasses: ['🚫', '👓', '👓', '🕶️'], neck: ['🚫', '⚪', '🟡'], wrist: ['🚫', '⬜', '⬛'], band: ['🚫', '⬜', '⬛', '🟥', '🟦'], sleeve: ['🚫', '⬜', '⬛', '⬜', '⬛'], tape: ['🚫', '⬜', '🟫'], elbow: ['🚫', '⬛', '⬜'], ankle: ['🚫', '⬛', '⬜'], shoe: Array(11).fill('👟') };
+const PHONES_TAB = ['phones', '耳機'], tabsNow = () => [...EQ_TABS, ...(weekGot(1) ? [PHONES_TAB] : [])];
 const ITEM_TINT = { phones: ['', '#DCD9D2', '#2E3D5C', '#262629', '#D8C2C4', '#8D9783', '#C3B4DA'], knee: ['#1c1c21', '#f2f2ee', ''], hat: ['', '#22252b', '#f2f2ee'], glasses: ['', '#1c1e24', '#d4af5a', '#14171c'], neck: ['', '#d9dde3', '#e8b94a'], wrist: ['', '#f4f4f0', '#22252b'], band: ['', '#f4f4f0', '#24262c', '#d3263a', '#2650b8'], sleeve: ['', '#f4f4f0', '#24262c', '#f4f4f0', '#24262c'], tape: ['', '#f6f6f2', '#e7c3a0'], elbow: ['', '#24262c', '#f4f4f0'], ankle: ['', '#24262c', '#f4f4f0'], shoe: ['#d8d6d0', '#2A2B30', '#A9ADB5', '#E0262E', '#1F5A5E', '#C9A24A', '#202125', '#1B2A55', '#D7262E', '#E3F23A', '#2350C8'] };
 const dayText = (t) => { const x = new Date(t); return isNaN(x) ? '?' : x.toLocaleDateString('zh-TW'); };
-const SLEEVE_ICON = ['👕', '🥋', '🩱', '🎽'];   // 短袖、長袖、短版、無袖
 // 12-16 省 Supabase 流量：換球衣、護膝一直點，以前每點一下就存一次帳號（profiles＋男女外觀兩次）→ 停手 1 秒才存最後那次
 let syncT = 0;
 const syncLook = (onErr) => { clearTimeout(syncT); syncT = setTimeout(async () => { try { const { syncAppearance } = await import('./account-flow.js'); await syncAppearance(); } catch (x) { onErr?.(x); } }, 1000); };
@@ -249,23 +249,23 @@ export async function openEquipPanel() {
       // 0～3 基本球衣（短袖、長袖、短版、無袖）、10＋n 目前球隊的第 n 件（可以穿）、100＋k 紀念球衣（待過的球隊，不能穿）
       // 200＋n 限量 T 恤（七天任務第 7 天，領過才出現）
       const worn = readTeamWear(), top = decodeLook(readLook()).top, tee = worn ? -1 : readTee();
-      const own = readOwnTee(), tees = weekGot(7) ? LIMITED_TEES.map((t, n) => ({ i: 200 + n, shot: { at: 'torso', tee: n }, name: `限量 T 恤・${t.text}`, icon: '👕', tint: '#121212', on: tee === n })).filter((t, n) => own < 0 || n === own) : [];   // 12-11 四款只能選一款：選過就只剩那款
-      const basic = BASIC_JERSEYS.map((b, n) => ({ i: n, name: b.name, icon: SLEEVE_ICON[n], tint: '#F07C24', on: !worn && tee < 0 && top === b.top, shot: { at: 'torso', top: b.top } }));
-      const mine = ((team && team.jerseys) || []).map((c, n) => { const dd = decodeJersey(c); return dd && { i: 10 + n, shot: { at: 'torso', design: c }, name: `${team.name}・球衣 ${n + 1}（${CUTS[dd.cut]}）`, icon: SLEEVE_ICON[dd.cut], tint: PALETTE[dd.body], on: !!worn && worn.idx === n && worn.code === c }; }).filter(Boolean);
+      const own = readOwnTee(), tees = weekGot(7) ? LIMITED_TEES.map((t, n) => ({ i: 200 + n, shot: { at: 'torso', tee: n }, name: `限量 T 恤・${t.text}`, tint: '#121212', on: tee === n })).filter((t, n) => own < 0 || n === own) : [];   // 12-11 四款只能選一款：選過就只剩那款
+      const basic = BASIC_JERSEYS.map((b, n) => ({ i: n, name: b.name, tint: '#F07C24', on: !worn && tee < 0 && top === b.top, shot: { at: 'torso', top: b.top } }));
+      const mine = ((team && team.jerseys) || []).map((c, n) => { const dd = decodeJersey(c); return dd && { i: 10 + n, shot: { at: 'torso', design: c }, name: `${team.name}・球衣 ${n + 1}（${CUTS[dd.cut]}）`, tint: PALETTE[dd.body], on: !!worn && worn.idx === n && worn.code === c }; }).filter(Boolean);
       const keep = [];
-      history.forEach((h, k) => (h.jerseys || []).forEach((c, n) => { const dd = decodeJersey(c); if (dd) keep.push({ i: 100 + keep.length, shot: { at: 'torso', design: c }, name: `紀念｜${h.team}・球衣 ${n + 1}`, icon: SLEEVE_ICON[dd.cut], tint: PALETTE[dd.body], on: false, lock: `${dayText(h.joined)}～${dayText(h.left)} 待在這隊` }); }));
+      history.forEach((h, k) => (h.jerseys || []).forEach((c, n) => { const dd = decodeJersey(c); if (dd) keep.push({ i: 100 + keep.length, shot: { at: 'torso', design: c }, name: `紀念｜${h.team}・球衣 ${n + 1}`, tint: PALETTE[dd.body], on: false, lock: `${dayText(h.joined)}～${dayText(h.left)} 待在這隊` }); }));
       return [...basic, ...tees, ...mine, ...keep];
     }
     if (k === 'spray') {   // 12-07 噴漆：8 張內建都能用，選的存在這台裝置
       const cur = mySpray(), own = ownedSprays(), shots = (openEquipPanel._spr ||= {});
-      return Object.entries(SPRAYS).map(([key, s], i) => ({ i, key, name: s.name, icon: '🎨', img: shots[key] ||= drawSpray(key, 128).toDataURL(), on: cur === key, lock: own.includes(key) ? '' : s.from }));
+      return Object.entries(SPRAYS).map(([key, s], i) => ({ i, key, name: s.name, img: shots[key] ||= drawSpray(key, 128).toDataURL(), on: cur === key, lock: own.includes(key) ? '' : s.from }));
     }
     if (k === 'ball') {   // 12-06 球款：擁有的才能換（測試站全部都能換，只存在這台電腦）
       const own = prog.balls || ['classic'], cur = myBall();
       return Object.entries(BALLS).map(([key, b], i) => ({ i, key, name: b.name, img: b.img, on: cur === key, lock: TEST_SITE || own.includes(key) ? '' : b.from, owned: own.includes(key) }));
     }
     const L = decodeLook(readLook()), eq = fitEquip(readEquip(), L), list = k === 'knee' ? OPTIONS.knee : EQUIP[k].items, cur = k === 'knee' ? L.knee : eq[k] | 0;
-    return list.map((name, i) => ({ i, name, icon: ITEM_ICON[k][i], tint: ITEM_TINT[k][i], on: cur === i, lock: k === 'knee' && L.pants === 1 ? '穿長褲時不戴護膝' : L.top === 2 && LONG_ARM_OFF.includes(k) && i > 0 ? '穿長袖球衣時不戴' : '', shot: { at: k, item: k, value: i } }));
+    return list.map((name, i) => ({ i, name, tint: ITEM_TINT[k][i], on: cur === i, lock: k === 'knee' && L.pants === 1 ? '穿長褲時不戴護膝' : L.top === 2 && LONG_ARM_OFF.includes(k) && i > 0 ? '穿長袖球衣時不戴' : '', shot: { at: k, item: k, value: i } }));
   };
   const drawWorn = () => {
     const need = [];
@@ -404,13 +404,13 @@ export async function mountAchievements(d, other = null) {
   };
   const drawMe = () => {
     const nick = other ? other.nickname : (window.VBSettings && window.VBSettings.values.nickname) || '球友', lv = P.levelOf(prog.exp), t = prog.title && P.ACHIEVEMENTS[prog.title];
-    d.querySelector('.ach-me').innerHTML = `<div class="ach-me-ic">🏐</div><div class="ach-me-tx"><b>${esc(nick)}</b><span>Lv${lv}・總成就點數 ${P.achPoints(got())} PT・已解鎖 ${got().length} / ${Object.keys(P.ACHIEVEMENTS).length}</span></div>${t ? `<span class="ach-badge">${esc(t.title)}</span>` : '<span class="ach-badge off">未套用稱號</span>'}`;
+    d.querySelector('.ach-me').innerHTML = `<div class="ach-me-ic">${uiIcon('ball')}</div><div class="ach-me-tx"><b>${esc(nick)}</b><span>Lv${lv}・總成就點數 ${P.achPoints(got())} PT・已解鎖 ${got().length} / ${Object.keys(P.ACHIEVEMENTS).length}</span></div>${t ? `<span class="ach-badge">${esc(t.title)}</span>` : '<span class="ach-badge off">未套用稱號</span>'}`;
   };
   const drawCats = () => { d.querySelector('.ach-cats').innerHTML = P.ACH_CATS.map(([k, name]) => `<button type="button" role="tab" data-cat="${k}" aria-selected="${cat === k}">${name}${k === 'all' ? `（${P.ACH_SERIES.length}）` : ''}</button>`).join(''); };
   const drawList = () => {
     d.querySelector('.ach-series').innerHTML = P.ACH_SERIES.filter((S) => cat === 'all' || S.cat === cat).map((S) => {
       const pr = seriesPr(S); S = P.achVisible(S, pr.done > 0);
-      return `<button type="button" class="ach-s${S.id === sel ? ' on' : ''}${pr.done === pr.total ? ' done' : ''}" data-s="${S.id}"><span class="ach-s-ic">${S.icon}</span><span class="ach-s-tx"><b>${esc(S.name)}</b><small>${esc(S.desc)}</small></span><span class="ach-s-b">${pr.badge}</span><span class="ach-s-ar">${S.id === sel ? '◀' : '›'}</span></button>`;
+      return `<button type="button" class="ach-s${S.id === sel ? ' on' : ''}${pr.done === pr.total ? ' done' : ''}" data-s="${S.id}"><span class="ach-s-ic">${artIcon('ach', S.id)}</span><span class="ach-s-tx"><b>${esc(S.name)}</b><small>${esc(S.desc)}</small></span><span class="ach-s-b">${pr.badge}</span><span class="ach-s-ar">${S.id === sel ? '‹' : '›'}</span></button>`;
     }).join('');
   };
   const drawDetail = () => {
@@ -420,7 +420,7 @@ export async function mountAchievements(d, other = null) {
       const foot = P.ACHIEVEMENTS[k].hidden && !t.ok ? '' : t.ok ? '<div class="ach-t-done">✓ 已達成</div>' : other ? '<div class="ach-t-one">尚未達成</div>' : t.one ? '<div class="ach-t-one">一場比賽內達成就解鎖</div>' : `<div class="ach-t-pr"><span>進度：${t.cur} / ${t.need}</span><span>${pct}%</span></div><div class="ach-bar"><i style="width:${pct}%"></i></div>`;
       return `<div class="ach-t${t.ok ? ' ok' : ''}"><div class="ach-t-h"><span class="ach-t-n">${i + 1}</span><b>${esc(a.name)}</b>${a.title ? `<span class="ach-badge sm">稱號「${esc(a.title)}」</span>` : ''}</div><p>${esc(a.desc)}${k === 'tutorial' ? '' : `・${P.ACH_POINTS[k] || 0} PT`}</p>${foot}</div>`;
     }).join('');
-    d.querySelector('.ach-detail').innerHTML = `<div class="ach-hero"><div class="ach-hero-ic">${S.icon}</div><h3>${esc(S.name)}</h3><p>${esc(S.desc)}</p><div class="ach-hero-pr"><span>項目總進度</span><b>${pr.pct}%</b></div><div class="ach-bar big"><i style="width:${pr.pct}%"></i></div></div><div class="ach-tiers-h"><span>階梯式成就進度（點右邊切換項目）</span><b>已達成 ${pr.done} / ${pr.total}</b></div><div class="ach-tiers">${tiers}</div>`;
+    d.querySelector('.ach-detail').innerHTML = `<div class="ach-hero"><div class="ach-hero-ic">${artIcon('ach', S.id)}</div><h3>${esc(S.name)}</h3><p>${esc(S.desc)}</p><div class="ach-hero-pr"><span>項目總進度</span><b>${pr.pct}%</b></div><div class="ach-bar big"><i style="width:${pr.pct}%"></i></div></div><div class="ach-tiers-h"><span>階梯式成就進度（點右邊切換項目）</span><b>已達成 ${pr.done} / ${pr.total}</b></div><div class="ach-tiers">${tiers}</div>`;
   };
   const drawAll = () => { drawMe(); drawCats(); drawList(); drawDetail(); };
   d.querySelector('.ach-cats').onclick = (e) => {
@@ -480,7 +480,7 @@ export function mountCharacterCard(card) {
     const P = await import('./progress.js'); prog = prog || P.cachedProgress() || {};
     const exp = prog.exp | 0, lv = P.levelOf(exp), into = P.expInLevel(exp), st = prog.stats || {}, w = st.w || {}, l = st.l || {};
     card.querySelector('.me-lvn').textContent = `Lv${lv}`; card.querySelector('.me-bar i').style.width = `${(into / P.EXP_PER_LEVEL) * 100}%`;
-    card.querySelector('.me-exp').textContent = `${into} / ${P.EXP_PER_LEVEL}`; card.querySelector('.me-coins').textContent = `🪙 ${prog.coins | 0}　⏱ 遊玩 ${((prog.play_seconds | 0) / 3600).toFixed(1)} 小時`;
+    card.querySelector('.me-exp').textContent = `${into} / ${P.EXP_PER_LEVEL}`; card.querySelector('.me-coins').innerHTML = `${uiIcon('coin')} ${prog.coins | 0}　${uiIcon('clock')} 遊玩 ${((prog.play_seconds | 0) / 3600).toFixed(1)} 小時`;
     card.querySelector('.me-title').textContent = prog.title && P.ACHIEVEMENTS[prog.title] ? `「${P.ACHIEVEMENTS[prog.title].title}」` : '';
     statsEl.innerHTML = P.STAT_KEYS.map(([k, name]) => { const a = w[k] | 0, b = l[k] | 0; return `<tr><td>${name}</td><td>${a}</td><td>${b}</td><td>${a + b ? Math.round((a / (a + b)) * 100) + '%' : '—'}</td></tr>`; }).join('');
   };

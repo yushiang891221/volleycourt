@@ -47,8 +47,6 @@ AI・{n}號位 | AI · Zone {0} | AI・ゾーン{0}
 {}（你） | {0} (you) | {0}（あなた）
 等球員進場 {}/{}・最晚 {}:{} 開打 | Waiting for players {0}/{1} · Starts by {2}:{3} | 選手の入場待ち {0}/{1}・遅くとも {2}:{3} に開始
 ・最晚 {} 開打 |  · Starts by {0} | ・遅くとも {0} に開始
-🙋 陪練舉球 | Setting partner | トス役
-🤝 陪練對碰 | Pepper partner | 対人パス
 收工 | Finish | 終わる
 他站在網前，你把球拋給他（F）或接到網前（V），他舉給你攻擊 | They stand at the net. Toss (F) or pass (V) to them and they set you | ネット前に立ちます。F（投げる）かV（レシーブ）で渡すとトスしてくれます
 兩個人對碰：你拋給他、他墊給你；你舉給他他就打你、你扣他他就接起來給你 | Pepper: toss, bump, set and hit back and forth | 対人：パス、トス、スパイクを2人で続けます
@@ -93,7 +91,7 @@ AI・{n}號位 | AI · Zone {0} | AI・ゾーン{0}
 還沒有錄影：先按「● 錄影」，打完球再按停止 | Nothing recorded yet. Press Record first | まだ録画がありません。先に「録画」を押そう
 先打開一支智慧球場攝影機 | Open a court camera first | 先にコートカメラを開こう
 開始錄影（最多 3 分鐘）：去打球吧，打完按「■ 停止」 | Recording (up to 3 min). Go play, then press Stop | 録画開始（最大3分）。プレーして「停止」を押そう
-開始錄球路（最多 3 分鐘）：打完按「■ 停止」，再按「▶ 回放」 | Recording ball paths (up to 3 min). Press Stop, then Replay | 軌道を記録中（最大3分）。「停止」のあと「リプレイ」
+開始錄球路（最多 3 分鐘）：打完按「■ 停止」，再按「回放」 | Recording ball paths (up to 3 min). Press Stop, then Replay | 軌道を記録中（最大3分）。「停止」のあと「リプレイ」
 七天任務第 {n} 天 | 7-day missions, day {0} | 7日間ミッション {0}日目
 邀請好友完成新手教學 | Invite a friend who finishes the tutorial | 招待した友だちがチュートリアルを修了
 真人對戰 | vs players | 対人戦

@@ -46,7 +46,7 @@ for (const [role, name] of [['OH', '攻擊手'], ['S', '舉球員'], ['MB', '中
     assert.equal(P.achProgress(id, {})[0], 0);
     assert.equal(P.achProgress(id, state)[1], n);
     const series = P.ACH_SERIES.find(s => s.tiers.includes(id));
-    assert(series.icon && series.cat === 'role');
+    assert(series.cat === 'role');
     assert.equal(series.tiers.length, 4);
   }
 }
@@ -100,7 +100,7 @@ assert(read('js/character-panel.js').includes('P.achProgress(k, prog)'));
 assert(read('js/character-panel.js').includes('P.ACH_CATS.map'));
 // 12-17 修檢查：12-10 個人檔案改四分頁（提交 a8909ea），別人的成就改用共用面板 character.mountAchievements 顯示（系列圖示＋成就名稱都在共用面板裡）
 assert(read('js/public-profile.js').includes('character.mountAchievements(w, self ? null : { nickname: data.nickname, exp: data.exp, title: data.title, achievements: data.achievements || [] })'));
-assert(read('js/character-panel.js').includes('<span class="ach-s-ic">${S.icon}</span>'));
+assert(read('js/character-panel.js').includes('<span class="ach-s-ic">${artIcon(\'ach\', S.id)}</span>'));
 assert(read('js/character-panel.js').includes('P.achVisible(P.ACHIEVEMENTS[k], t.ok)'));
 assert(read('js/public-profile.js').includes('P.ACHIEVEMENTS[k]?.title'));
 console.log('PASS WEB-014 位置時間、勝場門檻、重複解鎖、傳送條件、共用面板與 SQL 逐字差異');

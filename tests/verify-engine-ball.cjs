@@ -3,7 +3,7 @@ require('./engine-for-tests.cjs').installAi(require('node:vm'));   /* B3：AI �
 // 隨機丟很多顆球（一般、加速度、飄球、擦網、撞網、撞牆、碰天花板、落地彈跳、停住等回報），每一小步比對位置、速度和觸發的事件。
 const assert = require('node:assert/strict'), cp = require('node:child_process'), vm = require('node:vm'), path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const oldFile = cp.execFileSync('git', ['-c', `safe.directory=${root.replaceAll('\\', '/')}`, 'show', 'c65ac3c:src/gym/game/06-interact.js'], { cwd: root, encoding: 'utf8', maxBuffer: 8e6 });
+const oldFile = cp.execFileSync('git', ['-c', `safe.directory=${root.replaceAll('\\', '/')}`, 'show', 'c65ac3c:src/gym/game/06-interact.js'], { cwd: root, encoding: 'utf8', maxBuffer: 8e6 }).replaceAll(' \u{1F3D0}', '');   // 12-24 提示字拿掉 emoji
 const a = oldFile.indexOf('    for (let k = 0; k < steps; k++) {\n'), endMark = '      vbBlockTest(b, h); vmBlockTest(b, h);\n    }\n';
 const body = oldFile.slice(oldFile.indexOf('\n', a) + 1, oldFile.indexOf(endMark, a) + '      vbBlockTest(b, h); vmBlockTest(b, h);\n'.length).replace('b.v.set(0, 0, 0); b.err = null; b.acc = null; b.float = null; break; }', 'b.v.set(0, 0, 0); b.err = null; b.acc = null; b.float = null; return false; }');
 assert(body.includes('return false;') && body.includes('vmCrossCheck'), '舊版球的程式要抽得出來');
@@ -55,7 +55,7 @@ vm.runInContext(`function oldStep(b, h) {\n${body}  return true; }`, oldCtx);
     const hooks = {
       floorWait(b, p) { if (!(envNew.NET.on && b.room && !envNew.NET.ownBall && !b.floorReport && !b.waitFloor && b.v.y < 0)) return false; p.y = BALL_R; b.waitFloor = { t: envNew.clock.t, v: b.v.clone() }; b.v.set(0, 0, 0); b.err = null; b.acc = null; b.float = null; return true; },
       floorLand(b, p) {
-        if (b.spike) { const [lx, lz] = toLocalOf(b.spike.c, p.x, p.z), inside = Math.sign(lx) === -b.spike.sg && Math.abs(lx) <= 9 && Math.abs(lz) <= 4.5; envNew.toast(b.serve ? (inside ? '發球進了！Ace 🏐' : '發球出界（或沒過網）') : (inside ? '漂亮！扣球得分 🏐' : '可惜，出界了')); b.spike = null; }
+        if (b.spike) { const [lx, lz] = toLocalOf(b.spike.c, p.x, p.z), inside = Math.sign(lx) === -b.spike.sg && Math.abs(lx) <= 9 && Math.abs(lz) <= 4.5; envNew.toast(b.serve ? (inside ? '發球進了！Ace' : '發球出界（或沒過網）') : (inside ? '漂亮！扣球得分' : '可惜，出界了')); b.spike = null; }
         if (b.v.y < -2.5 && envNew.clock.t - envNew.SFX.floorT > 120) { envNew.SFX.floorT = envNew.clock.t; envNew.netBallSound(b, 'floor', Math.min(1, -b.v.y / 9), p); }
       },
       floorEvent: b => envNew.netFloorHit(b),

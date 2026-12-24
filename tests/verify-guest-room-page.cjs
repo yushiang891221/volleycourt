@@ -5,7 +5,7 @@
 //   3. 伺服器突然沒了：不跳錯誤，改在自己這台跟電腦打
 //   4. 票過期、房間不在：直接跟電腦打
 //   5. 打完：看得到結算、沒有寫任何東西
-// 用法：node tests/verify-guest-room-page.cjs（SHOT=資料夾 拍照；約 3 分鐘）
+// 用法：node tests/verify-guest-room-page.cjs（SHOT=資料夾 拍照；約 2.5 分鐘）。只在本機跑：預設用顯示卡，SOFT=1 用軟體繪圖（頁面自己會卡 1～2 秒，伺服器會多換幾次電腦，偶爾不過）
 const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..'), SHOT = process.env.SHOT || '';
@@ -46,20 +46,21 @@ const bot = async (f) => { const w = await conn(`/guest-room/${f.room}?id=${f.me
   const base = `http://127.0.0.1:${web.address().port}/`, prof = path.join(dir, 'prof'); let br = null, ws = null;
   try {
     br = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, `--window-size=${SHOT ? '1280,720' : '640,360'}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--mute-audio', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
-      ...(process.env.GPU ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']), ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : []), 'about:blank'], { stdio: 'ignore', windowsHide: true });
+      ...(!process.env.SOFT ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']), ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : []), 'about:blank'], { stdio: 'ignore', windowsHide: true });
     if (process.platform === 'win32') try { os.setPriority(br.pid, 19); } catch (_) { /* 設不了就算了 */ }
     let tg = null; for (const t0 = Date.now(); !tg && Date.now() - t0 < 45000;) { await sl(250); try { const port = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(); tg = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); } catch (_) { /* 還沒好 */ } }
     assert(tg, '無畫面瀏覽器沒開起來'); ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-    let id = 0, outside = [], errs = [], socks = []; const pend = new Map();
+    const T0 = Date.now(), logs = []; let id = 0, outside = [], errs = [], socks = []; const pend = new Map();
     ws.onmessage = (m) => { const d = JSON.parse(m.data);
       if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); }
       else if (d.method === 'Network.requestWillBeSent') { const u = d.params.request.url; if (/^https?:/.test(u) && !u.startsWith(base)) outside.push(u); }
       else if (d.method === 'Network.webSocketCreated') socks.push(d.params.url);
       else if (d.method === 'Network.webSocketFrameSent') { const s = d.params.response.payloadData, t = s[0] === '{' ? JSON.parse(s).t || 'k' : s; big[t] = Math.max(big[t] || 0, Buffer.byteLength(s)); }
+      else if (d.method === 'Runtime.consoleAPICalled') { const s = d.params.args.map((a) => a.value ?? a.description ?? '').join(' '); if (/訪客房|伺服器/.test(s)) logs.push(`${((Date.now() - T0) / 1000).toFixed(1)} ${s.slice(0, 160)}`); }
       else if (d.method === 'Runtime.exceptionThrown') errs.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text || '').split('\n')[0].slice(0, 200)); };
     const send = (method, params = {}) => new Promise((r, j) => { const i = ++id, tm = setTimeout(() => { pend.delete(i); j(new Error('瀏覽器 60 秒沒回應：' + method)); }, 60000); pend.set(i, (d) => { clearTimeout(tm); r(d); }); ws.send(JSON.stringify({ id: i, method, params })); });
     const ev = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result?.result?.value; };
-    const until = async (what, x, ms = 30000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { let v; try { v = await ev(x); } catch (_) { /* 換頁中 */ } if (v) return v; await sl(200); } throw new Error(`等不到：${what}　${JSON.stringify(await ev(`({ url: location.href, on: window.__gym?.vm?.on, host: window.__gym?.vm?.hostId, stage: document.getElementById('entry-stage')?.textContent, fail: document.getElementById('entry-fail')?.textContent })`).catch(() => null))}　${errs.slice(-3)}　${out.slice(-500)}`); };
+    const until = async (what, x, ms = 30000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { let v; try { v = await ev(x); } catch (_) { /* 換頁中 */ } if (v) return v; await sl(200); } throw new Error(`等不到：${what}　${JSON.stringify(await ev(`({ url: location.href, on: window.__gym?.vm?.on, host: window.__gym?.vm?.hostId, stage: document.getElementById('entry-stage')?.textContent, fail: document.getElementById('entry-fail')?.textContent })`).catch(() => null))}　${errs.slice(-3)}　${logs.slice(-5).join('｜')}　${out.slice(-500)}`); };
     const shot = async (n) => { if (!SHOT) return; const r = await send('Page.captureScreenshot', { format: 'png' }); fs.mkdirSync(SHOT, { recursive: true }); fs.writeFileSync(path.join(SHOT, n + '.png'), Buffer.from(r.result.data, 'base64')); };
     await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable'); await send('Emulation.setTimezoneOverride', { timezoneId: 'Asia/Taipei' });
     const go = async (f) => { await send('Page.navigate', { url: base + 'privacy.html' }); await until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`); outside = []; errs = []; socks = []; await ev(`localStorage.clear(); sessionStorage.setItem('vb.guest', ${JSON.stringify(JSON.stringify({ room: f.room, me: f.me, key: f.key, plan: f.plan }))})`); await send('Page.navigate', { url: `${base}gym.html?site=bs-shenjing&trial=1&debug&gr=${f.room}` }); };
@@ -76,9 +77,13 @@ const bot = async (f) => { const w = await conn(`/guest-room/${f.room}?id=${f.me
     // ---- 2. 重新整理
     await send('Page.reload'); await sl(500); await until('重新整理回到比賽', IN + ` && __gym.vm.hostId === 'srv'`, 150000); await until('換回本人', `!__gym.vm.subMe && !__gym.vm.ai.has(__gym.net.me)`, 30000); await sl(1500); s = await look(); mine(s); await shot('2-重新整理'); ok('重新整理回到同一場、站在自己那邊');
     // ---- 5. 打完（讓比賽一直走到 5 分）
-    await until('打完', `__gym.vm.phase === 'over'`, 240000); await until('結算', `!!document.querySelector('#mr-panel [data-close]')`, 20000); await sl(1500); await shot('3-結算'); const end = await ev(`({ sc: __gym.vm.sc, done: localStorage.getItem('vb.trial.done'), txt: document.getElementById('mr-panel').innerText.slice(0, 300) })`);
+    await ev(`(() => { const G = window.__gap = { max: 0, at: performance.now(), all: [] }; setInterval(() => { const n = performance.now(), d = n - G.at; G.at = n; if (d > 700) G.all.push(Math.round(n / 100) / 10 + '秒卡' + Math.round(d)); }, 50); })()`);
+    // 頁面凍住 14 秒（手機切到別的 App）再回來：電腦先代打，回來還是同一場、換回本人
+    await ev(`(() => { const t = Date.now(); while (Date.now() - t < 14000); })()`); await sl(3000); s = await look(); assert.equal(s.host, 'srv', '凍住再回來不能被踢去跟電腦打：' + logs.slice(-3)); await until('換回本人', `!__gym.vm.subMe && !__gym.vm.ai.has(__gym.net.me)`, 40000).catch(async (e) => { console.log('頁面自己卡住的時間：' + JSON.stringify(await ev(`__gap.all.slice(-30)`))); throw e; }); if (process.env.GAP) { await sl(20000); console.log('卡住：' + JSON.stringify(await ev(`__gap.all`)), out.match(/ai (takeover|handback)[^\n]*/g)); } ok('頁面凍住 14 秒再回來：還在同一場、換回本人');
+    for (const t0 = Date.now(); ;) { const q = await ev(`({ p: __gym.vm.phase, h: __gym.vm.hostId, sc: __gym.vm.sc.join(':') })`); if (q.p === 'over') break; assert(q.h === 'srv' && Date.now() - t0 < 300000, '中途變了 ' + JSON.stringify(q) + logs.join('｜') + out.slice(-600)); await sl(300); } await until('結算', `!!document.querySelector('#mr-panel [data-close]')`, 20000); await sl(1500); await shot('3-結算'); const end = await ev(`({ sc: __gym.vm.sc, done: localStorage.getItem('vb.trial.done'), txt: document.getElementById('mr-panel').innerText.slice(0, 300) })`);
     assert.equal(Math.max(...end.sc), 5, JSON.stringify(end)); assert.equal(end.done, '1', '打完一場要記在這台裝置'); await sl(4000); assert.equal(await ev(`__gym.vm.on && __gym.vm.phase !== 'over'`), false, '打完不能自己又開一場'); ok('打完 ' + end.sc.join(':') + '，看得到結算');
     assert.deepEqual(outside.filter((u) => /supabase|playone/.test(u)), [], '不能連資料庫'); assert.deepEqual([...new Set(socks.map((u) => new URL(u).pathname))], ['/guest-room/' + fb.room], '只連自己的訪客房'); assert.deepEqual(api.filter((u) => !/trial|err|beat/.test(u)), []); assert.deepEqual(errs, [], '網頁錯誤');
+    assert.equal(await ev(`document.querySelectorAll('#mr-panel .mr-like, #mr-panel .mr-friend').length`), 0, '訪客不能點讚、加好友'); assert(!Object.keys(big).some((t) => /^vc|chat/.test(t)), '訪客不送語音、聊天 ' + Object.keys(big));
     console.log('每種訊息最大幾個位元組：' + JSON.stringify(big)); assert(Math.max(...Object.values(big)) < 5000, '離伺服器上限 6144 太近'); b.close();
     // ---- 3. 伺服器突然沒了
     const [fc, fd] = await pair(); b = await bot(fd); await go(fc); await until('第二場', IN + ` && __gym.vm.hostId === 'srv'`, 150000); s = await look(); assert.equal(s.k, 0); mine(s); kill(rt); const t0 = Date.now();

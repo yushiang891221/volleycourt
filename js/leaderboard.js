@@ -2,7 +2,9 @@
 // 12-16 使用者「排行榜照草案做」：三個分頁——天梯（2v2／6v6 分數）、本週紀錄（最快扣球、最高打點、ACE，週一 00:00 歸零）、生涯（勝場、最長連勝、等級）
 //   本週／生涯走 supabase/051 的 leaderboard_board；本週只算伺服器記的比賽（防作弊）
 // 每列只顯示：名次、頭像、名稱、段位、分數（使用者 2026-11-18 定）；右鍵（手機長按）打開個人檔案。
-import { tierOf, tierIcon } from './ranks.js';
+import { tierOf } from './ranks.js';
+import { artIcon } from './art-icons.js';
+import { uiIcon } from './ui-icons.js';
 import { getAccountService, authMode } from './auth.js';
 import { myLookCode } from './appearance.js';
 
@@ -20,7 +22,7 @@ let avatarQueue = Promise.resolve();
 
 // 每列要顯示的：天梯＝段位＋分數；其他＝單位＋數字
 function cells(r, kind) {
-  if (!FMT[kind]) { const tier = tierOf(r.rating); return { sub: `<span class="rb-ti">${tierIcon(tier)} </span>${esc(tier)}`, score: r.rating ?? '—' }; }
+  if (!FMT[kind]) { const tier = tierOf(r.rating); return { sub: `<span class="rb-ti">${artIcon('tier', tier)} </span>${esc(tier)}`, score: r.rating ?? '—' }; }
   const s = stat(kind, r.v); return { sub: esc(s.u), score: esc(s.n) };
 }
 function row(r, me, kind) {

@@ -2,6 +2,7 @@
 // 第一次進大廳開始，第 N 天的任務在第 N 天打開；每天 5 個任務全部完成就能領當天禮物（第 3 天＝紅白藍球）
 // 任務只算伺服器記的連線比賽，所以這裡只顯示和送「領取」；換球在裝備面板（js/character-panel.js 的排球分頁），數字都由資料庫算
 import { weekApi } from './progress.js';
+import { uiIcon } from './ui-icons.js';
 import { SPRAYS, drawSpray, setOwnedSprays, addOwnedSpray, setMySpray } from './spray.js';
 import { BALLS, TEST_SITE, WEEK_ON, WEEK_GOT_KEY, WEEK_END, WEEK_END_TEXT as END_TEXT, myBall, setMyBall } from './ball-look.js';
 import { readEquip, saveEquip, readTee, wearTee, TEE_KEY, readOwnTee, setOwnTee } from './appearance.js';
@@ -13,7 +14,8 @@ const TASK = {
   fun: (n) => `玩 ${n} 場娛樂模式`, pvp: (n) => `跟真人玩家對戰 ${n} 場`,   // 12-09 第 4～7 天（supabase/041）
 };
 // 12-07 第 1 天多送耳罩式耳機（6 色）、第 7 天多送限量黑 T（4 款字）：領過的天數記在本機，裝備面板照這個決定要不要出現（js/ball-look.js 的 weekGot）
-const EXTRA = { 1: { name: '耳罩式耳機', icon: '🎧' }, 7: { name: '限量 T 恤', icon: '👕' } };
+const EXTRA = { 1: { name: '耳罩式耳機', icon: 'phones' }, 7: { name: '限量 T 恤', icon: 'shirt' } };
+const icB = (k, tag = 'b', cls = '') => { const e = mk(tag, cls); e.innerHTML = uiIcon(k); return e; };   // 圖示
 const giftText = (g, day) => (EXTRA[day] ? `${EXTRA[day].name}＋` : '') + giftOnly(g);
 const giftOnly = (g) => [g?.ball && (BALLS[g.ball]?.name || '新球'), g?.spray && `噴漆「${SPRAYS[g.spray]?.name || '新噴漆'}」`, (g?.coins || !(g?.ball || g?.spray)) && `${g?.coins || 0} 金幣`].filter(Boolean).join('＋');   // 12-08 管理平台可以一天送好幾樣
 const sprayImg = {}, sprayUrl = (k) => (sprayImg[k] ||= drawSpray(k, 128).toDataURL());
@@ -62,8 +64,8 @@ function render() {
     b.classList.toggle('on', i === pick); b.classList.toggle('locked', !d.open); b.classList.toggle('ready', d.open && d.done && !d.claimed); b.classList.toggle('claimed', d.claimed);
     b.append(mk('span', 'lw7-dn', `第 ${d.day} 天`));
     const g = mk('span', 'lw7-gift');
-    if (EXTRA[d.day]) g.append(mk('b', '', EXTRA[d.day].icon), mk('em', '', `＋${d.gift?.coins || 0}`));
-    else if (d.gift?.ball || (d.gift?.spray && SPRAYS[d.gift.spray])) { const im = mk('img'); im.src = d.gift.ball ? BALLS[d.gift.ball]?.img || '' : sprayUrl(d.gift.spray); im.alt = ''; g.append(im); } else g.append(mk('b', '', '🪙'), mk('em', '', String(d.gift?.coins || 0)));
+    if (EXTRA[d.day]) g.append(icB(EXTRA[d.day].icon), mk('em', '', `＋${d.gift?.coins || 0}`));
+    else if (d.gift?.ball || (d.gift?.spray && SPRAYS[d.gift.spray])) { const im = mk('img'); im.src = d.gift.ball ? BALLS[d.gift.ball]?.img || '' : sprayUrl(d.gift.spray); im.alt = ''; g.append(im); } else g.append(icB('coin'), mk('em', '', String(d.gift?.coins || 0)));
     b.append(g, mk('span', 'lw7-st', d.claimed ? '已領取' : !d.open ? '未開放' : d.done ? '可以領' : `${d.tasks.filter((t) => t.have >= t.need).length} / ${d.tasks.length}`));
     if (d.gift?.ball || d.gift?.spray || EXTRA[d.day]) b.classList.add('big');
     b.onclick = () => { pick = i; render(); };
@@ -94,7 +96,7 @@ function render() {
       }
       const r = await weekApi('claim', d.day);
       if (r?.gift?.ball) { await weekApi('ball', r.gift.ball).catch(() => {}); setMyBall(r.gift.ball); toast(`拿到「${BALLS[r.gift.ball]?.name}」！已經換上，可以到「球衣與裝備 → 排球」換球`); }
-      else if (r?.gift?.spray) { addOwnedSpray(r.gift.spray); setMySpray(r.gift.spray); toast(`拿到${giftText(r.gift)}！遊戲中按 Z（手機右上 🎨）噴，可到「球衣與裝備 → 噴漆」換`); }
+      else if (r?.gift?.spray) { addOwnedSpray(r.gift.spray); setMySpray(r.gift.spray); toast(`拿到${giftText(r.gift)}！遊戲中按 T（手機「炫技」）噴，可到「球衣與裝備 → 噴漆」換`); }
       else if (r?.gift?.coins) toast(`領到 ${giftText(r.gift, d.day)}${extraTip(d.day)}`);
       if (d.day === 7) setTimeout(pickTee, 0);
       if (EXTRA[d.day]) { try { localStorage.setItem(WEEK_GOT_KEY, JSON.stringify([...new Set([...JSON.parse(localStorage.getItem(WEEK_GOT_KEY) || '[]'), d.day])])); } catch {} }
@@ -181,7 +183,7 @@ function mount() {
   if (btn || window.VBGuest?.on) return;   // 訪客（沒登入）不讀任務；大廳的任務鍵由 js/guest-lobby.js 上鎖
   css();
   btn = mk('button', 'lw7-btn'); btn.type = 'button'; btn.id = 'login-week-open'; btn.hidden = true; btn.title = '七天任務';
-  btn.append(mk('span', 'lw7-ico', '🎁'), mk('span', 'lw7-lbl', '七天任務'), mk('i', 'lw7-dot'));
+  btn.append(icB('gift', 'span', 'lw7-ico'), mk('span', 'lw7-lbl', '七天任務'), mk('i', 'lw7-dot'));
   btn.setAttribute('aria-label', '七天任務');
   btn.onclick = open;
   document.body.append(btn);

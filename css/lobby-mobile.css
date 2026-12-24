@@ -244,7 +244,7 @@ html.m-touch #ach-panel.m-full .ach-cats { grid-row: 2; grid-column: 1; width: a
 html.m-touch #ach-panel.m-full .ach-series { grid-row: 2; grid-column: 2; min-height: 0; overflow-y: auto !important; }
 html.m-touch #ach-panel.m-full .ach-detail { order: 2; min-height: 0; overflow-y: auto !important; padding: 6px !important; }
 html.m-touch #ach-panel.m-full .ach-hero { padding: 8px !important; min-height: 0 !important; height: auto !important; }
-html.m-touch #ach-panel.m-full .ach-hero-ic { font-size: 26px !important; line-height: 1.1 !important; height: auto !important; margin: 0 !important; }
+html.m-touch #ach-panel.m-full .ach-hero-ic { font-size: 48px !important; line-height: 1.1 !important; height: auto !important; margin: 0 !important; }
 html.m-touch #ach-panel.m-full .ach-hero h3 { font-size: 14px !important; margin: 2px 0 !important; }
 html.m-touch #ach-panel.m-full .ach-hero p { font-size: 11px !important; margin: 0 0 4px !important; }
 html.m-touch dialog.m-full > form:only-child > header, html.m-touch dialog.m-full > form:only-child > nav, html.m-touch dialog.m-full > header { flex: none !important; }

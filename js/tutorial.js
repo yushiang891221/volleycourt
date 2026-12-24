@@ -289,7 +289,7 @@
         ? full && next?.enabled
           ? `<p>這段完成！馬上進入下一段：${next.name}</p><button data-action="next">現在就開始</button> <button data-action="stop">離開教學</button>`
           : `<p>這段完成！${view().allDone ? '恭喜！六段教學全部完成。' : ''}</p>${!full && next?.enabled ? `<button data-start="${next.id}">下一段</button>` : ''} <button data-action="open">回選單</button> <button data-action="stop">自由練習</button>`
-        : `<p>${highlight(instruction())}</p><p role="status">${phase === 'success' ? skipped ? '已略過這步' : '做到了！' + (section?.id === 'block' ? ' ' + T(hint) : '') : T(hint)}</p>${touch()?'<button data-action="cue">💡 提示</button> ':''}<button data-action="skip">略過這步</button> <button data-action="stop">離開教學</button>`;
+        : `<p>${highlight(instruction())}</p><p role="status">${phase === 'success' ? skipped ? '已略過這步' : '做到了！' + (section?.id === 'block' ? ' ' + T(hint) : '') : T(hint)}</p>${touch()?'<button data-action="cue">提示</button> ':''}<button data-action="skip">略過這步</button> <button data-action="stop">離開教學</button>`;
       const head = full && section ? `新手教學 第 ${sections.indexOf(section) + 1}／${sections.length} 段・` : '';
       const markup = `<strong>${head}${T(section?.name || '')} ${step + 1}／${section?.count || 0}</strong>${body}`;
       panel.dataset.phase = phase;
@@ -690,7 +690,7 @@
         +'body.touch-ui .vpad button.tut-glow{box-shadow:0 0 0 .6vh #ffd34e,0 0 3vh 1vh #ffd34ecc!important;animation:vbTutGlow 1s ease-in-out infinite}'
         +'@keyframes vbTutGlow{50%{box-shadow:0 0 0 .3vh #ffd34e,0 0 1.2vh .3vh #ffd34e66}}'
         +'body.touch-ui .vpad button.tut-press{filter:brightness(1.6);box-shadow:0 0 0 .8vh #fff,0 0 4vh 1.5vh #fff!important;animation:none}'
-        +'body.touch-ui .vpad button.tut-press::after{content:"👆";position:absolute;right:-1.5vh;bottom:-3.5vh;font-size:7vh;line-height:1;pointer-events:none;filter:drop-shadow(0 0 .6vh #000)}';
+        +'body.touch-ui .vpad button.tut-press::after{content:"▲";color:#fff;position:absolute;right:-1.5vh;bottom:-3.5vh;font-size:7vh;line-height:1;pointer-events:none;filter:drop-shadow(0 0 .6vh #000)}';
       dots=document.createElement('div');dots.className='vb-tut-progress';dots.setAttribute('aria-label','本項練習完成次數');
       hud = document.createElement('div'); hud.className = 'pt-ch'; hud.hidden = true;
       for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup']) hud.addEventListener(type, (e) => { if (e.target.closest('button')) e.stopPropagation(); });
