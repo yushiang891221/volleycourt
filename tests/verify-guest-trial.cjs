@@ -195,6 +195,7 @@ const sl = (ms) => new Promise((r) => setTimeout(r, ms));
     await ev(`document.querySelector('#mr-panel .mr-go').click()`);   // 12-24 訪客不限場數：再打一場直接開，第二場起不教
     await until('再打一場', `location.search === '?site=bs-shenjing&trial=1' && !window.__gym && !!document.querySelector('.scorebug, #vm-score, #walk-ui') && document.getElementById('game-loading')?.hidden`, 150000);
     assert.deepEqual(await ev(`[!!document.getElementById('teach'), /tc-/.test(document.documentElement.className)]`), [false, false], '第二場起不教'); await sl(300); await shot('5-第二場');
+    if (/GUEST_MATCH = false;/.test(fs.readFileSync(path.join(root, 'js/guest-wait.js'), 'utf8'))) assert.deepEqual(outside.filter((u) => /supabase|\/api\/|^WS|playone/.test(u)), [], '訪客配對關著：再打一場不能連台北');   // 12-24 使用者「都先只跟電腦好了」
     ok('結算按「再打一場」直接開下一場，不再教');
     outside = []; errs = []; await ev(`document.getElementById('vm-x').click()`); await until('離開到訪客大廳', LOBBY); await sl(SHOT ? 5000 : 2500); await shot('6-訪客大廳');
     const guestLobby = async (what) => {

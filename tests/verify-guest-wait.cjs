@@ -1,5 +1,6 @@
 'use strict';
 // 12-24 訪客在大廳按「快速 2 對 2」的等待畫面（js/guest-wait.js）：真的伺服器＋無畫面瀏覽器
+//   0. 現在的樣子（js/guest-wait.js 的 GUEST_MATCH 關著）：按了直接跟電腦打，不連台北、等待畫面一下都不出現。1～4 是自己把開關打開來測，以後要開才知道沒壞
 //   1. 倒數、名字、返回（不再排隊、可以再按）、Esc
 //   2. 「跟電腦打」、15 秒沒人、維修 → 去自己這台跟電腦打；第一場還沒打過 → 不排隊直接去（那場有教學）
 //   3. 來了另一個訪客 → 進同一間訪客房，座位的票不在網址裡
@@ -18,11 +19,14 @@ if (!exe) { console.error('找不到 Chrome／Edge'); process.exit(1); }
 const WS = require(require.resolve('ws', { paths: [path.join(root, 'server')] }));
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.wasm': 'application/wasm', '.mp4': 'video/mp4' };
 const RT = 19950 + Math.floor(Math.random() * 40), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guest-wait-'));
+let open = false;   // 訪客配對的開關：false＝照原檔（關著），true＝送出去的 js/guest-wait.js 改成開
 const web = http.createServer((q, r) => {
   let u; try { u = decodeURIComponent(q.url.split('?')[0]); } catch (_) { r.writeHead(400); r.end(); return; }
   if (u === '/api/rt-config') { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ cf: `ws://127.0.0.1:${RT}`, prefer: 'cf', servers: [{ id: 'tw', name: '台北', url: `ws://127.0.0.1:${RT}` }] })); return; }
   const f = path.join(root, path.normalize(u === '/' ? '/index.html' : u)); if (!f.startsWith(root) || u.startsWith('/api/')) { r.writeHead(404); r.end(); return; }
-  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });
+  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; }
+    if (open && u === '/js/guest-wait.js') { const t = String(d); d = t.replace(/GUEST_MATCH = (true|false);/, 'GUEST_MATCH = true;'); if (!d.includes('GUEST_MATCH = true;')) throw new Error('js/guest-wait.js 找不到開關 GUEST_MATCH'); }
+    r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); r.end(d); });
 });
 const kill = (p) => { try { process.platform === 'win32' ? execFileSync('taskkill', ['/PID', String(p.pid), '/T', '/F'], { stdio: 'ignore' }) : p.kill('SIGKILL'); } catch (_) { /* 已關 */ } };
 const sl = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.log('過：' + t);
@@ -47,8 +51,8 @@ const guest = () => new Promise((r, j) => { const w = new WS(`ws://127.0.0.1:${R
     let port = 0, url = ''; for (const t0 = Date.now(); !url && Date.now() - t0 < 45000;) { await sl(250); try { port = fs.readFileSync(path.join(prof, 'DevToolsActivePort'), 'utf8').split('\n')[0].trim(); url = (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()).webSocketDebuggerUrl; } catch (_) { /* 還沒好 */ } }
     assert(url, '無畫面瀏覽器沒開起來');
     const link = async (u) => {
-      const ws = new WebSocket(u), pend = new Map(), T = { errs: [], log: [] }; let id = 0; await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-      ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') T.errs.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text || '').split('\n')[0].slice(0, 200)); else if (d.method === 'Runtime.consoleAPICalled') T.log.push(new Date().toISOString().slice(14, 23) + ' ' + d.params.args.map((x) => x.value ?? x.description ?? '').join(' ').slice(0, 300)); else if (d.method === 'Page.javascriptDialogOpening') T.send('Page.handleJavaScriptDialog', { accept: true }); };
+      const ws = new WebSocket(u), pend = new Map(), T = { errs: [], log: [], net: [] }; let id = 0; await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+      ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') T.errs.push((d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text || '').split('\n')[0].slice(0, 200)); else if (d.method === 'Network.webSocketCreated') T.net.push('連線 ' + d.params.url); else if (d.method === 'Network.requestWillBeSent') { if (/\/api\/rt-/.test(d.params.request.url)) T.net.push('問伺服器在哪 ' + d.params.request.url); } else if (d.method === 'Runtime.consoleAPICalled') T.log.push(new Date().toISOString().slice(14, 23) + ' ' + d.params.args.map((x) => x.value ?? x.description ?? '').join(' ').slice(0, 300)); else if (d.method === 'Page.javascriptDialogOpening') T.send('Page.handleJavaScriptDialog', { accept: true }); };
       T.send = (method, params = {}) => new Promise((r, j) => { const i = ++id, tm = setTimeout(() => { pend.delete(i); j(new Error('瀏覽器 60 秒沒回應：' + method)); }, 60000); pend.set(i, (d) => { clearTimeout(tm); r(d); }); ws.send(JSON.stringify({ id: i, method, params })); });
       T.ev = async (expression) => { const r = await T.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text); return r.result?.result?.value; };
       T.until = async (what, x, ms = 30000) => { for (const t0 = Date.now(); Date.now() - t0 < ms;) { let v; try { v = await T.ev(x); } catch (_) { /* 換頁中 */ } if (v) return v; await sl(150); } throw new Error(`等不到：${what}　${JSON.stringify(await T.ev(`({ url: location.href, box: document.getElementById('guest-wait')?.innerText, sc: window.__gym?.vm?.sc })`).catch(() => ''))}　${T.errs.join('｜')}　${out.slice(-300)}`); };
@@ -59,7 +63,7 @@ const guest = () => new Promise((r, j) => { const w = new WS(`ws://127.0.0.1:${R
     // 每個人一個獨立的瀏覽器資料（像兩台電腦）
     const person = async () => {
       const ctx = (await top.send('Target.createBrowserContext')).result.browserContextId, tid = (await top.send('Target.createTarget', { url: 'about:blank', browserContextId: ctx, width: 1280, height: 720, newWindow: true })).result.targetId;
-      const T = await link(`ws://127.0.0.1:${port}/devtools/page/${tid}`); tabs.push(T); await T.send('Runtime.enable'); await T.send('Page.enable');
+      const T = await link(`ws://127.0.0.1:${port}/devtools/page/${tid}`); tabs.push(T); await T.send('Runtime.enable'); await T.send('Page.enable'); await T.send('Network.enable');
       // 進大廳：第一場打過了、沒登入
       T.lobby = async (done = true) => { await T.send('Page.navigate', { url: base + 'privacy.html' }); await T.until('空白頁', `location.pathname === '/privacy.html' && document.readyState === 'complete'`); await T.ev(`sessionStorage.clear(); ${done ? `localStorage.setItem('vb.trial.done', '1')` : `localStorage.removeItem('vb.trial.done')`}`); T.errs = [];
         await T.send('Page.navigate', { url: base + 'index.html?pwa=skip#lobby' }); await T.until('訪客的大廳', `window.VBIntro?.entered && window.VBGuest?.on`, 60000); };
@@ -69,6 +73,15 @@ const guest = () => new Promise((r, j) => { const w = new WS(`ws://127.0.0.1:${R
     };
     const A = await person(), BOX = `document.getElementById('guest-wait')`, bots = `location.pathname.endsWith('/gym.html') && location.search === '?site=bs-shenjing&trial=1'`;
     const fit = `(() => { const d = ${BOX}, r = d.getBoundingClientRect(), n = d.querySelectorAll('p, button'); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && d.scrollHeight <= d.clientHeight + 1 && [...n].every((x) => x.scrollWidth <= x.clientWidth + 1); })()`;
+    if (process.env.FULL !== 'only') {
+    // ---- 0. 開關關著（使用者 12-24「都先只跟電腦好了」）：第一場打過的人按了也直接進場
+    if (/GUEST_MATCH = false;/.test(fs.readFileSync(path.join(root, 'js/guest-wait.js'), 'utf8'))) {
+      await A.lobby(); await A.ev(`new MutationObserver(() => { if (${BOX}) sessionStorage.setItem('saw', '1'); }).observe(document.documentElement, { childList: true, subtree: true })`);
+      A.net.length = 0; const t = Date.now(); await A.press(); await A.until('關著：直接跟電腦打', bots, 10000); const ms = Date.now() - t; await A.until('比賽頁開起來', `document.readyState === 'complete'`, 60000); await sl(2000);
+      assert.equal(await A.ev(`sessionStorage.getItem('saw')`), null, '關著：等待畫面不能出現'); assert.deepEqual(A.net, [], '關著：不能連台北，也不用問伺服器在哪'); assert.equal(await people(), 0); assert.deepEqual(A.errs, []); ok(`開關關著：${(ms / 1000).toFixed(1)} 秒直接跟電腦打，沒有任何連線、沒有等待畫面`);
+    }
+    }
+    open = true;
     if (process.env.FULL !== 'only') {
     // ---- 1. 倒數、返回
     await A.lobby(); await A.press(); await A.until('等待畫面', `${BOX}?.open`); await A.until('排進去了', `+document.querySelector('#guest-wait .gw-n').textContent < 15`); await sl(400);
@@ -82,7 +95,7 @@ const guest = () => new Promise((r, j) => { const w = new WS(`ws://127.0.0.1:${R
       await A.send('Emulation.clearDeviceMetricsOverride'); await A.send('Emulation.setTouchEmulationEnabled', { enabled: false }); await A.send('Emulation.setUserAgentOverride', { userAgent: '' }); ok('手機大小'); }
     // ---- 2. 跟電腦打的幾種
     await A.lobby(); await A.open(); await A.ev(`document.querySelector('#guest-wait button.go').click()`); await A.until('按了跟電腦打', bots); ok('按「跟電腦打」');
-    await A.lobby(); await A.open(); const t0 = Date.now(); await A.until('15 秒沒人', bots, 22000); assert(Date.now() - t0 > 12000, '太早放棄'); ok(`沒湊到人：${((Date.now() - t0) / 1000).toFixed(0)} 秒後跟電腦打`);
+    await A.lobby(); await A.open(); const t0 = Date.now(); await A.until('15 秒沒人', bots, 22000); assert(Date.now() - t0 > 12000, '太早放棄'); assert(A.net.some((x) => /\/guest\?/.test(x)), '開著時應該看得到排隊的連線（看不到＝上面「沒有任何連線」是白測的）'); ok(`沒湊到人：${((Date.now() - t0) / 1000).toFixed(0)} 秒後跟電腦打`);
     await A.lobby(false); await A.press(); await A.until('第一場不排隊', bots); assert.equal(await people(), 0); ok('第一場直接去教學那場');
     // ---- 3. 配到人
     await A.lobby(); await A.open(); const w = await guest(); await A.until('進訪客房', `location.pathname.endsWith('/gym.html') && /^\\?site=bs-shenjing&trial=1&gr=G[0-9A-F]{20}$/.test(location.search)`);
