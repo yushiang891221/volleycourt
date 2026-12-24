@@ -15,7 +15,7 @@ import { markTrialDone, trialDone, keepRoom } from './js/guest-trial.js';   // 1
 import { guestPage, asGuest, guestName, blocked as guestBlocked, ask as guestAsk, login as guestLogin, LOGIN_TIP, LOCK_ICON, TRIAL_URL } from './js/guest.js';   // 12-24 訪客模式
 import { trialStep } from './js/trial-steps.js';   // 12-23 訪客試玩走到哪一步（done 在 markTrialDone 裡面送）
 import { ballSubstep, ballSubsteps, sandSink, sandDepth } from './engine/ball.js';   // B1：球的物理（伺服器共用）
-import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding } from './engine/rules.js';   // B2：排球規則（伺服器共用）
+import { touchCounts, judgeTouch, judgeCross, scorePoint, judgeLanding, netGate, netCross } from './engine/rules.js';   // B2：排球規則（伺服器共用）
 import { createAi } from './engine/ai.js';   // B3：AI 球員（伺服器共用）
 // 純畫面／聲音效果（粒子、音高、鏡頭晃動、腳步聲、環境動畫）用自己的亂數：比賽邏輯的 Math.random 不受畫面影響，伺服器（沒有畫面）跟網頁才會算出一樣的比賽
 // 比賽邏輯專用亂數（AI、發球、擦網、攔網結果…）：平常照 Math.random；設定種子（GAME_RNG.s）後每次算出一樣的比賽（伺服器與網頁比對用）
