@@ -14,7 +14,9 @@ export const TEAM_LEVELS = [   // 跟 019 SQL 的 team_level／team_cap 一樣
   { lv: 5, exp: 25000, cap: 30, jerseys: 5, open: '球隊徽章外框' },
 ];
 export const ROLE_NAME = { owner: '隊長', vice: '副隊長', member: '隊員' };
-import { BADGES, badgeIcon } from './emoji-compat.js';   // 徽章：資料庫存的是舊字，顯示時換成彩色隊徽
+import { badgeIcon } from './emoji-compat.js';   // 舊徽章：資料庫存的是舊字，顯示時換成彩色隊徽
+import { crestSvg } from './team-crest.js';   // 12-24 自己設計的隊徽（零件拼的）
+import { crestDesigner, CREST_CSS } from './team-crest-designer.js';
 import { artIcon } from './art-icons.js';
 import { uiIcon } from './ui-icons.js';
 const TABS = [['home', '主頁'], ['members', '成員'], ['jersey', '球衣'], ['shop', '商店'], ['chat', '聊天'], ['war', '球隊戰'], ['teams', '所有隊伍']];
@@ -23,7 +25,7 @@ export function logText(l) {
   const a = esc(l.actor || '有人'), t = esc(l.target || '某人');
   return { create: `${a} 建立了球隊`, join: `${a} 加入了球隊`, leave: `${a} 離開了球隊`, kick: `${a} 把 ${t} 移出球隊`, vice: `${a} 把 ${t} 升為副隊長`,
     warmatch: `球隊戰配到對手「${esc(l.data?.vs)}」`, warwin: `球隊戰贏了「${esc(l.data?.vs)}」（+25 積分、+500 經驗）`, warloss: `球隊戰輸給「${esc(l.data?.vs)}」（+100 經驗）`,
-    member: `${a} 把 ${t} 改為隊員`, jersey: `${a} 更新了球隊球衣`, buy: `${a} 用 ${Number(l.data?.price || 0).toLocaleString()} 球隊資金買了${{ jersey_slot: '額外球衣格', cap5: '擴充人數', gold: '金色隊名', badge: '徽章 ' + artIcon('team', badgeIcon(l.data?.arg)) }[l.data?.item] || '東西'}`, owner: `${t} 成為新的隊長`, rename: `${a} 把隊名改成「${esc(l.data?.name)}」`, levelup: `球隊升到 Lv${l.data?.level}！`,
+    member: `${a} 把 ${t} 改為隊員`, jersey: `${a} 更新了球隊球衣`, buy: l.data?.item === 'crest' ? `${a} 設計了新的隊徽` : `${a} 用 ${Number(l.data?.price || 0).toLocaleString()} 球隊資金買了${{ jersey_slot: '額外球衣格', cap5: '擴充人數', gold: '金色隊名', badge: '徽章 ' + artIcon('team', badgeIcon(l.data?.arg)) }[l.data?.item] || '東西'}`, owner: `${t} 成為新的隊長`, rename: `${a} 把隊名改成「${esc(l.data?.name)}」`, levelup: `球隊升到 Lv${l.data?.level}！`,
     donate: `${a} 捐了 ${Number(l.data?.amount || 0).toLocaleString()} 金幣` }[l.kind] || esc(l.kind);
 }
 const when = (t) => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
@@ -165,7 +167,7 @@ html.m-touch #team-hub .th-need{padding:5px 4px}html.m-touch #team-hub .th-need 
 let openNow = false;
 export async function openTeamHub({ api, progress } = {}) {
   if (openNow) return; openNow = true;
-  if (!document.getElementById('th-css')) { const s = document.createElement('style'); s.id = 'th-css'; s.textContent = CSS; document.head.append(s); }
+  if (!document.getElementById('th-css')) { const s = document.createElement('style'); s.id = 'th-css'; s.textContent = CSS + CREST_CSS; document.head.append(s); }
   const P = progress || await import('./progress.js');
   const call = api || ((op, arg) => P.teamApi(op, arg));
   const dlg = document.createElement('dialog'); dlg.id = 'team-hub'; dlg.setAttribute('aria-labelledby', 'th-title');
@@ -173,6 +175,7 @@ export async function openTeamHub({ api, progress } = {}) {
   document.body.append(dlg);
   const $q = (s) => dlg.querySelector(s);
   let team = null, prog = {}, tab = 'home', draft = '', apps = [], list = [], listReady = false, listErr = '', query = '', chat = [], chatTimer = 0, chatBusy = false, war = null, warTimer = 0;
+  let crestDraft = '';   // 隊徽設計到一半（換分頁再回來接著改）
   const say = (t, good = false) => { const e = $q('.th-err'); e.textContent = t || ''; e.classList.toggle('th-ok', good); };
   const run = async (fn, okText) => { say(''); try { const r = await fn(); if (okText && r !== false) say(okText, true); }   /* 回傳 false＝玩家按了取消，不顯示成功訊息 */ catch (x) { say((x && x.message) || '操作失敗'); } };
   const reload = async () => {
@@ -214,7 +217,8 @@ export async function openTeamHub({ api, progress } = {}) {
         <div class="th-row"><input type="number" id="th-amount" min="1" max="100000" step="1" placeholder="金額" aria-label="捐款金額"><button type="button" class="th-btn orange" data-op="donate">捐款</button></div></div>`;
   };
   // ---------- 沒有球隊：分頁 搜尋（有哪些隊伍）／創立 ----------
-  const crest = (badge, name) => `<span class="th-crest${badgeIcon(badge) ? ' th-crest-art' : ' th-crest-txt'}" aria-hidden="true">${artIcon('team', badgeIcon(badge)) || esc([...(name || '')][0] || '?')}</span>`;   // 有徽章用徽章，沒有就用隊名第一個字
+  const badgeArt = (badge, name) => crestSvg(badge || '', name) || artIcon('team', badgeIcon(badge));
+  const crest = (badge, name) => { const art = badgeArt(badge, name); return `<span class="th-crest${art ? ' th-crest-art' : ' th-crest-txt'}" aria-hidden="true">${art || esc([...(name || '')][0] || '?')}</span>`; };   // 有徽章用徽章，沒有就用隊名第一個字
   const teamCard = (t, lv) => {
     const why = lv < TEAM_LEVEL_REQ ? `Lv${TEAM_LEVEL_REQ} 才能申請` : !t.open ? '不開放' : t.members >= t.cap ? '已滿' : '';
     const mine = team && t.id === team.id;
@@ -278,10 +282,9 @@ export async function openTeamHub({ api, progress } = {}) {
           ${item('cap5', '', IC.people, '擴充人數', '人數上限 +5', 3000, (team.extra_cap | 0) / 5, 2)}
           ${item('gold', '', IC.star, '金色隊名', '隊名在球隊主頁和找球隊列表變成金色', 5000, team.gold_name ? 1 : 0, 1)}
         </div></div>
-        <div class="th-box"><h3>球隊徽章</h3><p class="th-note">每個 1,000。</p>
-        <div class="th-shop">${BADGES.map((b) => owned.includes(b)
-          ? `<div class="th-item${team.badge === b ? ' on' : ''}"><span class="th-item-ic">${artIcon('team', badgeIcon(b))}</span><b>${team.badge === b ? '使用中' : '已擁有'}</b>${isMgr() ? `<button type="button" class="th-btn" data-op="badge" data-arg="${team.badge === b ? '' : b}">${team.badge === b ? '不顯示' : '換成這個'}</button>` : ''}</div>`
-          : item('badge', b, artIcon('team', badgeIcon(b)), '徽章', '顯示在隊名旁邊', 1000, 0, 1)).join('')}</div></div>`;
+        <div class="th-box"><h3>隊徽</h3><div class="th-row">${owned.length ? '' : crest(team.badge, team.name)}${isMgr() ? '<button type="button" class="th-btn orange" data-op="crest">設計隊徽</button>' : '<span class="th-note">隊長、副隊長可以設計</span>'}</div>
+        ${owned.length ? `<div class="th-shop" style="margin-top:12px">${owned.map((b) => { const on = team.badge === b, art = badgeArt(b, team.name);
+          return art ? `<div class="th-item${on ? ' on' : ''}"><span class="th-item-ic">${art}</span><b>${on ? '使用中' : '已擁有'}</b>${isMgr() ? `<button type="button" class="th-btn" data-op="badge" data-arg="${on ? '' : esc(b)}">${on ? '不顯示' : '換成這個'}</button>` : ''}</div>` : ''; }).join('')}</div>` : ''}</div>`;
     },
     chat: () => `<div class="th-box th-chatbox"><h3>球隊聊天室</h3><div class="th-chat" aria-live="polite"></div>
       <div class="th-row"><input type="text" id="th-say" maxlength="200" placeholder="說點什麼（Enter 送出，最多 200 字）"><button type="button" class="th-btn orange" data-op="say">送出</button></div>
@@ -363,6 +366,13 @@ export async function openTeamHub({ api, progress } = {}) {
       donate: () => run(async () => { const n = Math.floor(+v('#th-amount')); if (!(n >= 1)) throw new Error('請輸入金額'); if (!confirm(`捐 ${n.toLocaleString()} 金幣給球隊？`)) return false; await call('donate', n); await reload(); }, '✓ 謝謝你的捐款！'),
       say: () => run(async () => { const inp = $q('#th-say'), t = inp.value.trim(); if (!t) return; await call('say', t); inp.value = ''; await pullChat(); inp.focus(); }),
       buy: () => run(async () => { if (!confirm(`用 ${(+b.dataset.price).toLocaleString()} 球隊資金購買「${name}${b.dataset.arg ? ' ' + b.dataset.arg : ''}」？`)) return false; await call('buy', { item: id, arg: b.dataset.arg || null }); await reload(); }, '✓ 購買完成'),
+      crest: () => {
+        const own = (team.badges || []).filter((x) => x.startsWith('c1.')), price = (team.badges || []).length && !own.length ? 0 : 1000;   // 跟 supabase/080 一樣：買過舊徽章的第一次免費
+        const poor = Number(team.funds) < price, base = crestDraft || own[0] || ''; say('');
+        crestDesigner($q('.th-body'), { code: base, teamName: team.name, canSave: !poor, saveText: price ? `存檔（${price.toLocaleString()}）` : '存檔（免費）', onChange: (c) => { crestDraft = c; }, onClose: () => { crestDraft = ''; draw(); },
+          onSave: (c) => run(async () => { if (!confirm(price ? `用 ${price.toLocaleString()} 球隊資金存成新隊徽？` : '第一次免費，存成新隊徽？')) return false; await call('crest', c); crestDraft = ''; await reload(); }, '✓ 隊徽換好了') });
+        if (poor) say('球隊資金不夠，可以先試');
+      },
       badge: () => run(async () => { await call('badge', b.dataset.arg || null); await reload(); }, '✓ 徽章已更換'),
       warQueue: () => run(async () => { await call('warQueue'); await pullWar(); }, '開始找對手…'),
       warLeave: () => run(async () => { await call('warLeave'); await pullWar(); }, '已取消排隊'),

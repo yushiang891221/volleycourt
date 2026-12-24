@@ -204,6 +204,22 @@ const { makeDb } = require('./supabase-db.cjs');
     await fails(v, 'set_team_badge', ['⭐'], 'bad item'); await call(v, 'set_team_badge', ['🔥']); assert.equal((await call(o, 'my_team')).badge, '🔥'); await call(v, 'set_team_badge', [null]); assert.equal((await call(o, 'my_team')).badge, null);
     assert((await call(o, 'my_team')).log.some((l) => l.kind === 'buy'));
     ok('T5 商店：Lv2 開放、只有隊長能買、扣球隊資金、球衣格／人數／徽章／金色隊名都生效、買到上限、徽章只能用買過的');
+    // 12-24 使用者「可以讓大家自己畫或是自己設計」→「只要拼的」：隊徽（supabase/080）
+    const code = (g, n = 0) => `c1.shield.half.teal.navy.cream.${g}.own.none.${n}`;
+    await fails(v, 'set_team_crest', [`c1.<svg>.half.teal.navy.cream.ball.own.none.0`], 'bad crest'); await fails(v, 'set_team_crest', [null], 'bad crest'); await fails(v, 'set_team_crest', ['🔥'], 'bad crest');
+    assert.equal((await call(v, 'set_team_crest', [code('eagle')])).price, 0, '買過舊徽章的球隊第一次免費（資金 0 也可以）');
+    t = await call(o, 'my_team'); assert.equal(t.badge, code('eagle')); assert.deepEqual(t.badges, ['🔥', '⚡', '🦅', code('eagle')], '舊徽章還在');
+    assert.equal((await call(v, 'team_list', ['商店']))[0].badge, code('eagle'), '找球隊列表看得到');
+    await fails(o, 'set_team_crest', [code('eagle')], 'same crest'); await fails(o, 'set_team_crest', [code('wolf', 1)], 'funds');
+    await db.query('update public.teams set funds = 1500 where id = $1', [ts.id]);
+    assert.deepEqual(await call(o, 'set_team_crest', [code('wolf', 1)]), { funds: 500, price: 1000 });
+    t = await call(o, 'my_team'); assert.equal(t.funds, 500); assert.deepEqual(t.badges, ['🔥', '⚡', '🦅', code('wolf', 1)], '只留最新的一個設計');
+    await call(v, 'set_team_badge', ['⚡']); await call(v, 'set_team_badge', [code('wolf', 1)]); assert.equal((await call(o, 'my_team')).funds, 500, '換來換去不用錢');
+    await fails(o, 'team_buy', ['badge', code('ball')], 'bad item');
+    const m = await db.player('商店隊員', { exp: LV10 }); await call(m, 'join_team', [ts.code]); await fails(m, 'set_team_crest', [code('ball')], 'not manager');
+    const n = await db.player('新隊隊長', { exp: LV10, coins: 9000 }); await call(n, 'create_team', ['新隊徽隊']); await fails(n, 'set_team_crest', [code('ball')], 'shop locked');
+    await call(n, 'donate_coins', [4000]); assert.equal((await call(n, 'set_team_crest', [code('ball')])).price, 1000, '沒買過舊徽章的照收');
+    ok('T5 隊徽：隊長、副隊長能設計，2 級開放，一次 1000，買過舊徽章的第一次免費，沒改不扣錢，亂寫的代碼擋掉');
   }
 
   // ---------- T6 球隊戰 ----------

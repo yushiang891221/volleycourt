@@ -57,6 +57,7 @@ const LIST = [
   'verify-face-mark',   // 12-23 臉上小特徵：外觀代碼來回、舊代碼不變、每一種都有圖
   'verify-touch-hold',   // 12-23 手機卡鍵：手指沒離開不能中斷、離開一定要停；重播和倒地先按住要接上（無畫面 Chrome 真觸控）
   'verify-match-detail-db', 'verify-match-board',   // 12-22 詳細對戰紀錄（supabase/072＋壓縮格式）
+  'verify-team-crest',   // 12-24 自己設計的隊徽：每種零件畫得出來、資料庫收得下、隊名可選
   'verify-no-emoji',   // 12-24 整個遊戲不准有 emoji（使用者）：直接寫的、編碼寫的都抓，約 5 秒
   'verify-like-daily-db',   // 12-22 點讚一天一次（supabase/074）
 ];
