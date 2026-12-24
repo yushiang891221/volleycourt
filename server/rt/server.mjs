@@ -114,7 +114,7 @@ function roomJoin(ws, name, id, player, b = false) {
   const rk = rankedRooms.get(name);
   // 12-18 盃賽觀眾：代號 wch 開頭、不在名單上的人，最多 WATCH_MAX 位；比賽不在了（打完、沒這間）就不進（不能拿這個代號開一般房間）
   const watch = WATCH_ID.test(id);
-  if (watch && (!rk?.cup || rk.result || [...rk.byId.values()].includes(player))) { if (!set.size) rooms.delete(name); return ws.close(4003, 'not a cup match'); }
+  if (watch && (!rk?.cup || rk.result || rk.cancelled || [...rk.byId.values()].includes(player))) { if (!set.size) rooms.delete(name); return ws.close(4003, 'not a cup match'); }
   if (watch && [...set].filter(o => o.meta?.w).length >= WATCH_MAX) return ws.close(4029, 'watchers full');
   if (rk && !watch && (!rk.byId.has(id) || (rk.byId.get(id) !== player && process.env.ALLOW_DEV_TOKEN !== '1'))) {
     if (rk.cup?.bench?.some(t => t.some(x => x.player === player))) try { ws.send(JSON.stringify({ k: 'm', t: 'cup-bench', d: { room: name }, f: HOST_ID })); } catch (_) { /* ignore */ }   // 12-22 被替補換下、用舊的比賽頁連回來：改成觀眾
@@ -347,6 +347,7 @@ function againResolve(name, set, rk, t) {
 function rankedActiveFor(ws) {
   const pl = ws.meta?.player; if (!pl) return;
   for (const [code, rk] of rankedRooms) {
+    if (rk.cancelled) continue;   // 12-24 主辦重打、改判關掉的房間：不要帶回去
     const h = hosts.get(code); if (!h?.running || h.forfeitBy || !h.g?.VM?.on || h.g.VM.phase === 'over') continue;
     const id = [...rk.byId].find(([, p]) => p === pl)?.[0]; if (!id) continue;
     if (rk.quit?.has(id)) continue;   // 12-17 盃賽自己按離開的：不硬拉回去（大廳比賽卡按「回到比賽」才回去，cupEnter）
@@ -858,7 +859,7 @@ const cups = createCups({
   roomIdle: code => { const rk = rankedRooms.get(code); return !!rk && !rk.started && !rk.came?.size && !hosts.get(code)?.running; },
   push: (player, msg) => { for (const ws of L.sockets()) if (ws.meta.player === player) L.send(ws, msg); },
 });
-if (canWrite()) setInterval(() => cups.tick(), 15e3).unref();
+if (canWrite()) setInterval(() => cups.tick().catch(e => console.warn('[盃賽] 定時處理失敗', e && e.message)), 15e3).unref();
 // 12-24 使用者「考慮到主辦方須顧慮的多種面向 來把盃賽系統完善」：大廳盃賽頁的主辦工具（js/cup.js）→ 查 cup_can_run（這場的主辦、或測試員）→ cup.mjs 的 run 改賽程表 → 回一行結果
 function cupRun(ws, m) {
   const pl = ws.meta?.player, id = Number(m.id), op = String(m.op || '').slice(0, 10), int = v => (Number.isInteger(v) ? v : undefined);
@@ -920,7 +921,7 @@ function cupSubMsg(name, ws, d) {
 function cupEnter(ws) {
   const pl = ws.meta?.player; if (!pl) return;
   for (const [code, rk] of rankedRooms) {
-    if (!rk.cup || rk.result) continue;
+    if (!rk.cup || rk.result || rk.cancelled) continue;   // cancelled：主辦重打、判棄賽關掉的房間，不能再帶人回去（要去的是新開的那間）
     const id = [...rk.byId].find(([, p]) => p === pl)?.[0];
     // 12-22 替補（071 每隊 6～8 人）：帶進觀眾席看隊友打（大廳收到 bench 就進觀眾席）
     if (!id && rk.cup.bench?.some(t => t.some(b => b.player === pl))) { const pc = rk.plan.cup || {}; L.send(ws, { k: 'cup', e: 'bench', cup: { id: rk.cup.id, name: rk.cup.name }, room: code, round: pc.round, a: pc.teams?.[0], b: pc.teams?.[1], ...(Array.isArray(pc.tn) ? { tn: pc.tn } : {}) }); return; }
