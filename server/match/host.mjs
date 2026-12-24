@@ -202,6 +202,13 @@ export class MatchHost {
       if (this.g.VM.on && this.g.VM.startData) { this.publish('vm', this.g.VM.startData); this.g.NET.forceSt = true; if (this.g.VM.wire) this.g.VM.wire.dirty = true; this.serveAgain(from); }
       return;
     }
+    // 12-25 房主斷線比賽照打（換下一位當房主），電腦的道具改由新房主那台算 → 這裡也要跟著換人，不然新房主送的都不收（電腦踩香蕉不倒、鞋子鍋子沒用）
+    //   term＝這間房換過幾次房主（js/room-settings.js）：比較大的才是現在的，斷線又回來的舊房主搶不回去
+    if (t === 'room-settings') {
+      if (this.fun === 'items' && d?.e === 'state' && Array.isArray(d.order) && d.order[0] === from && Number.isInteger(d.term) && d.term >= 0 && d.term < 1e6) {
+        if (from === this.owner) this.ownerTerm = Math.max(this.ownerTerm ?? 0, d.term); else if (this.owner && d.term > (this.ownerTerm ?? 0)) { this.owner = from; this.ownerTerm = d.term; }
+      }
+    }
     if (this.paused && !['st', 'ping', 'pong'].includes(t)) return;
     // 道具模式（2026-12-07 使用者：電腦踩到香蕉要真的滑倒）：房主那台判斷電腦踩到香蕉會送 fun-item slip →
     //   伺服器讓那個電腦躺 2.8 秒（engine/ai.js a.down：不能動、不能碰球）。只收開賽的房主送的、道具模式才收、同一個電腦 4 秒內只算一次
