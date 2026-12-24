@@ -42,9 +42,26 @@ const root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join
   const lob = read('js/lobby-ranked.js'), a = lob.indexOf('const wheel = {'), b = lob.indexOf('const typing = t =>', a), r = lob.match(/^let wheelRoll = 0;.*$/m)[0]; assert(a > 0 && b > a);
   const node = () => ({ dataset: {}, style: {}, classList: { toggle() {} }, setAttribute() {}, append() {}, kids: [], replaceChildren(...k) { this.kids = k; }, querySelector() { return node(); }, querySelectorAll() { return this.kids.filter((x) => x.dataset?.emo); } });
   const lt = [], lh = {}, L = { gymMode: false, mobile: { matches: false }, shown: [1], $: () => null, document: { querySelector: () => null, createElement: node }, Object, Math, api: {}, playEmote() {}, now: 1000, performance: { now: () => L.now }, addEventListener: (t, f) => { lh[t] = f; },
-    setTimeout: (f, ms) => { lt.push({ f, ms }); return lt.length; }, clearTimeout: (n) => { if (n && lt[n - 1]) lt[n - 1].off = true; }, P: { ...P, myWheel: () => ['taunt', 'thumb', 'clap', 'hi5', 'bonk'] } };
+    setTimeout: (f, ms) => { lt.push({ f, ms }); return lt.length; }, clearTimeout: (n) => { if (n && lt[n - 1]) lt[n - 1].off = true; }, P: { ...P, myWheel: () => ['taunt', 'thumb', 'clap', 'hi5', 'bonk', 'space'] }, emoIcon: (k) => k, drawSpray: () => node(), WHEEL_RING: '', WHEEL_MOUSE: '' };
   L.$ = (id) => (id === 'party-stage' ? node() : null); vm.createContext(L); vm.runInContext(lob.slice(a, b) + r + ';this.W = wheel;', L); const lr = (s) => vm.runInContext(s, L), spin = () => lh.wheel({ deltaY: 1, preventDefault() {}, stopPropagation() {} });
   lr('wheelOpen()'); spin(); assert.equal(L.W.open.page, 1); assert(!lt.some((x) => !x.off), 'T 還按著：滾輪換頁不會自己收');
   lr('wheelUp()'); L.now += 300; spin(); assert.equal(L.W.open.page, 0); assert.equal(lt.filter((x) => !x.off).length, 1); lt.find((x) => !x.off).f(); assert.equal(L.W.open, null, 'T 放開後滾輪換頁：4 秒自己收');
-  console.log('PASS 大廳輪盤：滾輪換頁後會自己收');
+  L.now += 300; lr('wheelOpen(); wheelMove(-60, 0)'); assert.equal(L.W.open.pick, 'taunt'); assert.equal(L.W.el.dataset.pick, 0); assert.equal(L.W.el.dataset.empty, ''); spin(); lr('wheelMove(60, 0)'); assert.equal(L.W.open.pick, null, '大廳不能噴漆：選不到'); assert.equal(L.W.el.dataset.empty, '1 2 3', '噴漆和空格變暗');
+  console.log('PASS 大廳輪盤：滾輪換頁後會自己收、噴漆選不到');
+
+  // 手機的扇形（17-touch.js）：八個一次看到、按住滑過去放開就做、滑回按鈕取消、點一下留著
+  const tu = read('src/gym/game/17-touch.js'), fa = tu.indexOf('  const FAN = {'), fb = tu.indexOf('  const gbtnStep = (on) => {', fa); assert(fa > 0 && fb > fa);
+  const fd = [], btn = { on: {}, addEventListener(t, f) { this.on[t] = f; }, setPointerCapture() {}, getBoundingClientRect: () => ({ left: 94, top: 12, width: 42, height: 42 }) }, down = {}, kid = () => ({ dataset: {}, style: {}, append() {}, querySelectorAll: () => [], remove() {} });
+  const F = { EMO: { menu: null }, Math, Object, ebtn: btn, clamp: c.clamp, buzz() {}, toast: (x) => fd.push(x), myWheel: () => F.w, wheelInfo: P.wheelInfo, emoIcon: () => '', emoSprayPic: () => null, emoMenuOff() {}, $: () => ({ querySelectorAll: () => [], append() {} }), emoMenuOpen: () => F.EMO.fan(), emoMenuClose: (ok) => { const m = F.EMO.menu; F.EMO.menu = null; if (ok && m.pick) fd.push(m.pick); },
+    document: { body: { classList: { contains: () => true } }, createElement: kid, addEventListener: (t, f) => { down[t] = f; } } };
+  vm.createContext(F); vm.runInContext(tu.slice(fa, fb) + ';this.at = fanAt;', F);
+  const all8 = ['space', 'taunt', 'spveg', 'clap', 'hi5', 'thumb', 'spblock', 'bonk'], ev = (x, y, type) => ({ pointerId: 1, clientX: x, clientY: y, type, stopPropagation() {}, preventDefault() {}, target: {} }), go = (t, x, y) => btn.on[t](ev(x, y, t));
+  const cell = (i) => { const f = F.EMO.menu.fan, g = f.rings.find((q) => i < q.at + q.n), a = (-4 + 100 * (i - g.at + 0.5) / g.n) * Math.PI / 180, r = (g.r0 + g.r1) / 2; return [f.cx + r * Math.cos(a), f.cy + r * Math.sin(a), Math.min(g.r1 - g.r0, r * (100 / g.n) * Math.PI / 180)]; };
+  for (let n = 1; n <= 8; n++) { F.w = all8.slice(0, n); F.EMO.menu = null; F.EMO.fan(); for (let i = 0; i < n; i++) { const [x, y, size] = cell(i); assert.equal(F.at(x, y), i, n + ' 個的第 ' + i + ' 格'); assert(size >= 44, n + ' 個時每格至少 44 點寬：' + size.toFixed(0)); assert(x > 20 && y > 20 && y < 300); } }
+  F.EMO.menu = null; go('pointerdown', 115, 33); let [px, py] = cell(4); go('pointermove', 150, 60); go('pointermove', px, py); go('pointerup', px, py); assert.deepEqual(fd, ['hi5'], '滑到第 5 格放開就做'); assert.equal(F.EMO.menu, null);
+  go('pointerdown', 115, 33); go('pointermove', px, py); go('pointermove', 116, 34); go('pointerup', 116, 34); assert.equal(fd.length, 1, '滑回按鈕＝取消'); assert.equal(F.EMO.menu, null);
+  go('pointerdown', 115, 33); go('pointerup', 115, 33); assert(F.EMO.menu, '點一下：留著'); [px, py] = cell(1); down.pointerdown(ev(px, py)); assert.deepEqual(fd, ['hi5', 'taunt'], '再點一格就做');
+  go('pointerdown', 115, 33); go('pointerup', 115, 33); down.pointerdown(ev(700, 300)); assert.equal(F.EMO.menu, null, '點別的地方關掉'); go('pointerdown', 115, 33); go('pointerup', 115, 33); go('pointerdown', 115, 33); go('pointerup', 115, 33); assert.equal(F.EMO.menu, null, '再點一下按鈕關掉');
+  go('pointerdown', 115, 33); go('pointermove', px, py); go('pointercancel', px, py); assert.equal(fd.length, 2, '被系統打斷不會亂做'); F.w = ['taunt', null, 'clap']; F.EMO.fan(); assert.equal(F.EMO.menu.w.length, 2, '空格不佔位置');
+  console.log('PASS 手機扇形：1～8 個都點得到、滑選、取消、點選');
 })().catch((e) => { console.error(e); process.exit(1); });

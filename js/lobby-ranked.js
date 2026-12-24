@@ -6,6 +6,8 @@ import { preloadAvatars, hasAvatarAsset, decodeLook } from './avatar-toy.js';
 import { preloadHeadsFor } from './avatar-real.js';
 import { myLookCode, aiLook } from './appearance.js';
 import * as P from './progress.js';
+import { emoIcon, WHEEL_RING, WHEEL_MOUSE } from './emote-icons.js';   // 炫技輪盤的圖示、底圖
+import { drawSpray } from './spray.js';
 import { devIcon, devKind } from './device-icon.js';   // 12-18 組隊名牌旁的裝置圖示
 import { installParty } from './lobby-party.js';
 import { tierOf, TIERS } from './ranks.js';
@@ -348,28 +350,32 @@ function wheelOpen() {
   if (wheel.open) { if (wheel.open.pages > 1) wheelPage(); else wheelClose(false); return; }
   if (gymMode || mobile.matches || $('home-page')?.hidden || document.querySelector('dialog[open]') || !shown.length) return;
   const all = P.myWheel(); if (!all.length) return;
-  if (!wheel.el) { wheel.el = document.createElement('div'); wheel.el.id = 'lobby-wheel'; wheel.el.setAttribute('aria-label', '炫技輪盤'); $('party-stage').append(wheel.el); }
+  if (!wheel.el) { wheel.el = document.createElement('div'); wheel.el.id = 'lobby-wheel'; wheel.el.setAttribute('aria-label', '炫技輪盤');
+    wheel.ring = document.createElement('div'); wheel.ring.innerHTML = WHEEL_RING; wheel.tip = document.createElement('p'); wheel.tip.className = 'ew-x'; wheel.tip.innerHTML = '<kbd>右鍵</kbd><span>取消</span>'; $('party-stage').append(wheel.el); }
   wheel.open = { all, pages: P.wheelPages(all), page: all.slice(0, 4).some(Boolean) ? 0 : 1 }; wheel.el.hidden = false; wheelFill();
 }
 function wheelFill() {
   const m = wheel.open; clearTimeout(wheel.t); Object.assign(m, { dx: 0, dy: 0, pick: null, stay: false, keys: m.all.slice(m.page * 4, m.page * 4 + 4) });
-  wheel.el.replaceChildren(...m.keys.flatMap((k, i) => { if (!k) return []; const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.dataset.emo = k; b.dataset.slot = i; const w = P.wheelInfo(k); b.textContent = `${w.icon} ${w.name}`; if (w.spray) b.title = '噴漆要在球館裡用'; return [b]; }),
-    ...(m.pages > 1 ? [Object.assign(document.createElement('span'), { className: 'lw-pg', textContent: `${m.page + 1}/2` })] : []), Object.assign(document.createElement('i'), { className: 'lw-cur' }));
+  // 12-24 使用者「大廳也改」：跟比賽一樣的四格扇形圓輪盤。噴漆要在球館裡才能噴 → 這裡顯示成灰的、選不到
+  wheel.el.replaceChildren(wheel.ring, ...m.keys.flatMap((k, i) => { if (!k) return []; const w = P.wheelInfo(k), c = document.createElement('span'); c.dataset.emo = k; c.dataset.slot = i; c.className = w.spray ? 'ew-c spr' : 'ew-c'; if (w.spray) c.append(wheelPic(w.spray)); else c.innerHTML = `${emoIcon(k)}<b>${w.name}</b>`; return [c]; }),
+    ...(m.pages > 1 ? [Object.assign(document.createElement('span'), { className: 'lw-pg', innerHTML: `${WHEEL_MOUSE}<span>${m.page + 1}/2</span>` })] : []), wheel.tip);
+  wheel.el.dataset.empty = [0, 1, 2, 3].filter(i => !m.keys[i] || P.sprayOfWheel(m.keys[i])).join(' ');
   wheelDraw();
 }
+const wheelPics = new Map(); function wheelPic(id) { let c = wheelPics.get(id); if (!c) wheelPics.set(id, c = drawSpray(id, 160)); return c; }   // 噴漆縮圖畫一次就留著
 function wheelPage() { wheel.open.page = 1 - wheel.open.page; wheelFill(); }
 function wheelMove(dx, dy) {   // 跟遊戲 emoMenuMove 一樣：離中心 25 以內不選，看左右／上下哪個移比較多
-  const m = wheel.open; if (!m) return; m.dx = Math.max(-90, Math.min(90, m.dx + dx)); m.dy = Math.max(-70, Math.min(70, m.dy + dy));
+  const m = wheel.open; if (!m) return; m.dx += dx; m.dy += dy; const far = Math.hypot(m.dx, m.dy) / 56; if (far > 1) { m.dx /= far; m.dy /= far; }
   const ax = Math.abs(m.dx), ay = Math.abs(m.dy), slot = Math.max(ax, ay) < 25 ? -1 : ax >= ay ? (m.dx < 0 ? 0 : 1) : (m.dy < 0 ? 2 : 3);
-  m.pick = slot >= 0 ? m.keys[slot] || null : null; wheelDraw();
+  const k = slot >= 0 ? m.keys[slot] : null; m.pick = k && !P.sprayOfWheel(k) ? k : null; wheelDraw();
 }
-function wheelDraw() { const m = wheel.open; if (!m) return; const c = wheel.el.querySelector('.lw-cur'); c.style.transform = `translate(${m.dx}px, ${m.dy}px)`; c.hidden = m.pages > 1 && Math.hypot(m.dx, m.dy) < 14; for (const b of wheel.el.querySelectorAll('[data-emo]')) b.classList.toggle('on', b.dataset.emo === m.pick); }
-function wheelClose(ok) { const m = wheel.open; if (!m) return; clearTimeout(wheel.t); wheel.open = null; wheel.el.hidden = true; if (ok && m.pick && !P.sprayOfWheel(m.pick)) { playEmote(0, m.pick); api.onSelfEmote?.(m.pick); } }
+function wheelDraw() { const m = wheel.open; if (!m) return; wheel.el.dataset.pick = m.pick ? m.keys.indexOf(m.pick) : ''; for (const b of wheel.el.querySelectorAll('[data-emo]')) b.classList.toggle('on', b.dataset.emo === m.pick); }
+function wheelClose(ok) { const m = wheel.open; if (!m) return; clearTimeout(wheel.t); wheel.open = null; wheel.el.hidden = true; if (ok && m.pick) { playEmote(0, m.pick); api.onSelfEmote?.(m.pick); } }
 function wheelUp() { const m = wheel.open; if (!m) return; if (m.pick || m.pages < 2) { wheelClose(true); return; } m.stay = true; clearTimeout(wheel.t); wheel.t = setTimeout(() => wheelClose(false), 4000); }
 const typing = t => t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 addEventListener('keydown', e => { if (e.code !== 'KeyT' || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return; e.preventDefault(); if (!e.repeat) wheelOpen(); });
 addEventListener('keyup', e => { if (e.code === 'KeyT') wheelUp(); });
-addEventListener('pointerdown', e => { if (!wheel.open) return; e.preventDefault(); e.stopPropagation(); wheelClose(true); }, true);   // 點一下＝做指到的那個（沒指到就關掉）
+addEventListener('pointerdown', e => { if (!wheel.open) return; e.preventDefault(); e.stopPropagation(); wheelClose(e.button !== 2); if (e.button === 2) addEventListener('contextmenu', x => { x.preventDefault(); x.stopPropagation(); }, { capture: true, once: true }); }, true);   // 點一下＝做指到的那個（沒指到就關掉）；右鍵＝取消（那一下不跳選單）
 let wheelRoll = 0; addEventListener('wheel', e => { if (!wheel.open || wheel.open.pages < 2 || !e.deltaY) return; e.preventDefault(); e.stopPropagation(); if (performance.now() - wheelRoll < 180) return; wheelRoll = performance.now(); const stay = wheel.open.stay; wheelPage(); if (stay) wheelUp(); /* T 已經放開：換頁後照樣 4 秒自己收 */ }, { passive: false, capture: true });
 addEventListener('mousemove', e => { if (wheel.open) wheelMove(e.movementX, e.movementY); });
 addEventListener('blur', () => wheelClose(false));

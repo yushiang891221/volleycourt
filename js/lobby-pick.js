@@ -16,7 +16,7 @@
   // 舊版專用的樣式、程式只在舊版載；順序跟原本一樣（document.write 才排得進同一個位置）
   window.VBLobbyPick = {
     head() { if (!isNew) document.write(css('css/lobby-mobile.css?v=1211d') + '<script src="js/lobby-mobile.js" defer></scr' + 'ipt><script src="js/lobby-hud.js?v=1211a" defer></scr' + 'ipt>'); },
-    ranked() { if (!isNew) document.write(css('css/lobby-ranked.css?v=1224a')); },
+    ranked() { if (!isNew) document.write(css('css/lobby-ranked.css?v=1224b')); },
     module() { document.write(`<script type="module" src="js/${isNew ? 'lobby-new.js?v=1224f' : 'lobby-ranked.js?v=1218'}"></scr` + 'ipt>'); },
     tail() { document.write(isNew ? css('css/lobby-new.css?v=1224e') + css('css/lobby-kit.css?v=1224f') : css('css/lobby-hud.css?v=1211a')); },
   };
