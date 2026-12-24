@@ -8,7 +8,7 @@ assert(/fpbSpring\(FPB_SF\.ts, FPB_SF\.tv, want \+ fd/.test(F) && /if \(FPV_SOFT
 assert(!/walk\.(pitch|yaw|low|x|z) ?[-+]?= /.test(fn('fpbSoftPos')), '只能動畫面，不能動瞄準和位置');
 for (const fps of [30, 60, 144]) {
   const c = { Math, clamp: (v, a, b) => Math.min(b, Math.max(a, v)), walk: { air: null, dive: null, down: 0, recv: null, crouch: false } };
-  vm.createContext(c); vm.runInContext(F.match(/const FPB_SOFT_UP = .+/)[0].replace('const', 'var') + '\n' + fn('fpbSpring') + '\n' + fn('fpbSoftBack') + '\n' + fn('fpbSoftPos'), c);
+  c.FPB_LOW_NEW = !process.env.FPB_LOW_OLD; vm.createContext(c); vm.runInContext(F.match(/const FPB_SOFT_UP = .+/)[0].replace('const', 'var') + '\n' + fn('fpbSpring') + '\n' + fn('fpbSoftBack') + '\n' + fn('fpbSoftPos'), c);
   const dt = 1 / fps; let x = 0, v = 0, first = 0, worst = 0, t90 = 0, over = 0;
   for (let i = 0; i < fps * 2; i++) { const p = x; [x, v] = c.fpbSpring(x, v, 40, 10, dt); if (!i) first = x; worst = Math.max(worst, x - p); over = Math.max(over, x - 40); if (!t90 && x > 36) t90 = (i + 1) * dt; }
   assert(first < 0.05 * 40 * (60 / fps) ** 2, `${fps} 張：第一格就轉 ${first.toFixed(2)} 度`); assert(worst < 2.6 * 60 / fps, `${fps} 張：一格轉 ${worst.toFixed(2)} 度`); assert(over < 0.01, '晃過頭'); assert(t90 < 0.5, '太慢，半秒還沒到');
@@ -21,6 +21,9 @@ for (const fps of [30, 60, 144]) {
     if (py != null) { drop = Math.max(drop, py - y); rawDrop = Math.max(rawDrop, pr - e); } py = y; pr = e; }
   assert(Math.abs(y - 1.82) < 0.01, '站起來後沒有回到原本高度');
   assert(drop < rawDrop * 0.85, '撲救高度沒有變順');
+  // 往下看著接球：畫面本來就在眼睛下面 9 公分，按下、放開、結束都不能上下跳
+  { let py2 = null, hop = 0; c.walk.dive = null; c.walk.down = 0; for (let i = 0; i < fps * 2; i++) { const t = i * dt; c.walk.recv = t >= 0.3 && t < 0.8 ? {} : null; const app = { x: 0, y: -0.09, z: 0 }; c.fpbSoftPos(app, { x: 0, y: 1.8, z: 0 }, { x: 0, y: 1.8, z: 0 }, 1, 0, dt); if (py2 != null) hop = Math.max(hop, Math.abs(app.y - py2)); py2 = app.y; } c.walk.recv = null;
+    assert(hop < 0.001, `往下看著接球，鏡頭一格跳 ${(hop * 100).toFixed(1)} 公分`); }
   // 攔網起跳：頭被推開 43 公分再 4 格（1/60 秒）退回來，之後鏡頭要在眼睛後面 20 公分
   const push = (t) => t < 0.1 ? 0 : t < 0.117 ? 0.43 : t < 0.133 ? 0.27 : t < 0.15 ? 0.12 : t < 0.167 ? 0.04 : Math.min(0.2, (t - 0.167) * 2); let bp = 0, jump = 0, lag = 0, d = 0;
   for (let i = 0; i < fps * 1.2; i++) { const t = i * dt, d0 = push(t); d = c.fpbSoftBack(d0, dt); jump = Math.max(jump, Math.abs(d - bp)); lag = Math.max(lag, d - d0); bp = d; }
