@@ -201,7 +201,10 @@ const statsHtml = (st, g = {}) => `<div class="mr-stats">
 const SPK_TIER = [[135, '跟世界紀錄等級的重扣一樣快！'], [128, '國際賽頂尖主攻等級'], [118, '職業聯賽主攻等級'], [105, '大專公開組等級'], [90, '高中校隊等級'], [0, '練下去就會變快！']];
 const spkHtml = (k) => { const km = Math.round(Number(k?.k) || 0), h = Number(k?.h) || 0; if (!(km > 0 && km < 200)) return '';
   return `<div class="mr-spk"><b>${km}</b><span> km/h 最快扣球${h > 1 && h < 5 ? `・最高打點 ${h.toFixed(2)} m` : ''}</span><small>${SPK_TIER.find(([v]) => km >= v)[1]}</small></div>`; };
+// 12-24 新帳號打完第一場（練習不會開結算）：回大廳才介紹功能，見 js/lobby-guide.js
+function guideReady() { try { if (localStorage.getItem('po.guide.must') === '1') localStorage.setItem('po.guide.must', '2'); } catch { /* 不能存：就不介紹 */ } }
 export function showMatchResult({ won, final, scoreLabel = '最終比分', spk = null, my, isMvp, st, rate, perf, mvp, bestLoser, teams, myTeam, me, nameOf, teamLabel }) {
+  guideReady();
   my = cleanRate(my) || cleanRate({}); rate = Object.fromEntries(Object.entries(rate && typeof rate === 'object' ? rate : {}).map(([k, v]) => [k, cleanRate(v)]).filter(([, v]) => v));
   css();
   let d = document.getElementById('mr-panel');
