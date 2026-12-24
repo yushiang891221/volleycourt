@@ -2408,10 +2408,17 @@ function vbMatePass(b) {   // （自動檢查只抽出 vbAssist 來跑時沒有�
 }
 /* 12-18 使用者（手機）：「一傳到舉球中間沒有落點圈」→ 練習模式的拋球（自己拋起來要舉的球、專項舉球陪練傳過來的球）以前有藍色站位圈，12-17 藍圈拿掉後什麼都沒有 → 也畫白色落點圈。
    隊友一傳、練習拋球這兩種只畫圈（VB.land）：不放進 VB.target，所以不會亮「接球」鍵、不會提示按住接球、也不把人帶過去（這球是要舉的） */
+/* 12-24 使用者「剛發現多個練習模式都沒有落點圈」：以前只有舉球挑戰有圈，接發球、跑動舉球、接球挑戰、自己墊起來的球都沒有 → 只要是飛過來要你碰的球都畫，一樣只畫圈（VB.land）。
+   不傳球＝這種練習有沒有要碰的球；傳球＝這一顆要不要畫（還沒碰到、還沒落地）。攻擊有黃圈、發球有瞄準圈、攔網不用接 → 不在表裡。以後加新的練習：會飛過來的就加進這張表 */
+const DRILL_FEED = { set: 'bump', fset: 'bump', srecv: '', defense: 'spike' };   // 練習代號 → 飛過來時這顆球最後一下是什麼（發球沒有記號）
+function vbDrillFeed(b) {
+  const D = TUT_COACH.drill, k = D && DRILL_FEED[D.mode]; if (k === undefined) return false;
+  return !b || (b === TUT_COACH.ball && !TUT_COACH.settled && !b.mine && !b.floorHit && (b.lk || '') === k);
+}
 function vbAssist(inputMag, dt) {
   VB.target = null; VB.land = null;
-  const drill = !!TUT_COACH.drill, prac = !VM.on && !VB.npc && (!TUT_COACH.id || (drill && TUT_COACH.drill.mode === 'set'));   // 自由練習（沒開陪練）、專項舉球
-  if ((drill && !prac) || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;   // 專項要自行判讀球路與移位（舉球專項只畫傳過來的球）
+  const drill = !!TUT_COACH.drill, prac = !VM.on && !VB.npc && !TUT_COACH.id;   // prac＝自由練習的自己玩（沒開陪練）
+  if ((drill && !vbDrillFeed()) || TUT_COACH.id === 'block' || (TUT_COACH.id === 'recv' && TUT_COACH.index === 0)) return null;
   if (walk.hold || walk.sit) return null;
   const ct = vbCourt(); if (!ct) return null;
   const sg = Math.sign(ct.lx) || 1, hold = typeof vbRcvHold === 'function' && vbRcvHold(), aM = VB.assistM > 0 ? VB.assistM : 0; let best = null, land = null;
@@ -2419,7 +2426,7 @@ function vbAssist(inputMag, dt) {
     /* 12-07 使用者：攔網 touch 過的球沒有落點提示、很難抓去哪接 → 攔網碰過的球（自己攔到的也算，攔網不算一次觸球）整個半場都提示，不自動帶身體 */
     /* 12-14 使用者：TOUCH OUT 的球都沒有落點 → 舉球後 4 秒內不畫的規則也擋到攔網碰過的球（舉球到攔網不到 2 秒）；最後一下是攔網就照畫，攔完又舉起來的照舊不畫。自己攔完還在空中也先畫出來 */
     const blk = b.lk === 'block' || (b.blkT && performance.now() - b.blkT < 5000 && !(b.setT > b.blkT)), mate = !blk && typeof vbMatePass === 'function' && vbMatePass(b),
-      feed = !blk && prac && (b.selfToss ? !b.lk : b.lk === 'bump' && !b.mine), far = blk || mate || feed;
+      feed = drill ? vbDrillFeed(b) : !blk && VB.npc ? !!b.lkNpc && !b.mine && !b.floorHit && b.lk !== 'set' /* 陪練對碰打過來、墊過來的（舉給你的有黃圈） */ : !blk && prac && (b.selfToss && !b.lk || b.lk === 'bump' && (!b.mine || !b.floorHit)), far = blk || mate || feed;
     if (drill && !feed) continue;
     if (b.rest > 0.3 || (VM.on && b.floorHit) /* 已經落地：不要再畫彈起來的落點 */ || (!far && (b.mine || walk.air || (b.setT && (b.lk === 'set' || !b.lk) && performance.now() - b.setT < 4000)))) continue;   /* 12-15：只擋「剛舉起來還沒人扣」的球；以前舉球後 4 秒內全擋，比賽裡對面的扣球都沒有圈 */
     const bp = vbTruePos(b), keep = VB.target && VB.target.b === b, [cl] = toLocalOf(ct.c, bp.x, bp.z); if (Math.sign(cl) !== sg) b.oppT = performance.now();   /* keep：已經在提示的球，門檻放寬一點才消失（不會在邊界閃） */
@@ -3067,6 +3074,9 @@ function myAvPose() {
 //   按住背舉時鏡頭平順滑到身體右前上方、斜看身後（看得到自己、球路、攻擊點），推球後再停 0.8 秒讓你看球飛，再平順滑回眼睛
 //   只動畫面用的鏡頭（跟第三人稱一樣只在畫這一格時移過去），判定、瞄準方向都照第一人稱
 const BK_HOLD = 800;
+// 12-24 第一人稱量到：畫自己身體以後，滑出去的前三成被「鏡頭跟頭」拉回頭裡 → 停住 0.13 秒再一格跳 1 公尺，滑回來也一格跳 88 公分，不是使用者要的平順
+//   → 一開始滑就先收起自己的身體（離頭太近會看到頭裡面，滑出三成才畫，跟以前一樣），從眼睛現在的位置（跟頭那一點差距也算）開始滑
+const BK_SMOOTH = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 使用者還沒說可以上正式站，先只在測試站
 function tpBackStep(dt) {
   const a = walk.setAim, now = performance.now(), tp = tpActive();
   if (!tp && a && a.back && VBSettings.values.setLook !== false) TP.bkT = now;   // 12-07：設定「背舉視角轉移」關掉＝按住背舉時鏡頭也不移
@@ -3076,7 +3086,8 @@ function tpBackStep(dt) {
   const k = TP.bk; return tp ? 0 : k * k * (3 - 2 * k);   // 頭尾放慢（smoothstep）
 }
 function tpBegin(dt) {
-  const tp = tpActive(), bk = tpBackStep(dt), fb = !tp && bk <= 0.3 && fpbWant(), on = tp || bk > 0.001 || fb; $('walk-ui').classList.toggle('tp', tp);   /* fb：第一人稱也畫自己的身體（11-z-fp-body.js） */
+  const tp = tpActive(), bk = tpBackStep(dt), fb = !tp && bk <= (BK_SMOOTH ? 0 : 0.3) && fpbWant(), on = tp || bk > 0.001 || fb; $('walk-ui').classList.toggle('tp', tp);   /* fb：第一人稱也畫自己的身體（11-z-fp-body.js） */
+  if (FPBODY.act && !fb) (TP.bkO || (TP.bkO = new THREE.Vector3())).copy(FPBODY.app);   /* 眼睛跟頭差多少，背舉鏡頭從那裡開始滑 */
   FPBODY.act = fb;
   if (!on) { if (TP.av) { TP.av.g.visible = false; TP.ball.visible = false; } return false; }
   const kit = teamKit(VM.on ? vmTeamOf(vmMe()) : -1);
@@ -3088,6 +3099,7 @@ function tpBegin(dt) {
   av.realSeat = walk.sit ? walk.sit.eye - 0.62 : null;   /* 坐著：新角色的髖放在座位高度（眼睛高度往下約 62 cm） */ av.g.rotation.order = 'YXZ'; av.g.rotation.y = (walk.bodyYaw ?? walk.yaw) + Math.PI; /* 撲救倒地時身體方向鎖住 */ av.g.rotation.x = 0; av.fall = (walk.dive && walk.dive.t > 0.06) || walk.down > 0 ? { a: 1, d: walk.diveDir || 0, fish: walk.diveFish === 'slip' ? 'slip' : !!walk.diveFish, t: walk.diveFish === 'slip' ? (performance.now() - (walk.slipT0 || 0)) / 1000 : walk.dive ? walk.dive.t : 0.45 + ((walk.down0 || 0.75) - walk.down) } : null; av.body.position.y += (air - av.body.position.y) * 0.6;
   const v = walk.vel || [0, 0], sp = walk.air ? 0 : Math.hypot(v[0], v[1]); av.phase += dt * Math.min(12, sp * 5.5);
   if (VM.on) lifeFace(av, dt, v[0], v[1], fb || !!walk.air || !!av.fall || !!walk.recv || !!walk.setAim || !!walk.setQ || !!walk.swing || !!walk.jumpPrep || !!walk.emote, vmTeamOf(vmMe()));   // 第三人稱：轉身追球
+  else lifeSolo(av);   // 練習模式：防守墊步
   avDrive(av, ...myAvPose(), sp, air > 0.05);
   { const js = walk.jserve, b = js && js.ball; av._srvBall = null;   // 12-10 發球（第三人稱）：球掉到手邊、或按下打的那一下，揮臂手伸到球後面（js/avatar-real.js spikeOnBall）；打出去後 0.15 秒手還跟著球
     if (b && !js.hit && js.t > 0.3) { const P = b.position, S = av.arms ? av.arms[av.left ? 1 : 0].getWorldPosition(new THREE.Vector3()) : null; if (S && (walk.swing || (P.y < S.y + 1.9 && P.y > S.y + 0.3 && Math.hypot(P.x - S.x, P.z - S.z) < 1.0 && js.v0 && js.v0.y - 9.8 * (js.t - JS_REL) < 0))) av._srvBall = b; }
@@ -3104,7 +3116,8 @@ function tpBegin(dt) {
     C.x = clamp(C.x, Math.min(...xs) + 0.3, Math.max(...xs) - 0.3); C.z = clamp(C.z, Math.min(...zs) + 0.3, Math.max(...zs) - 0.3);
     const L = P0.clone().addScaledVector(fh, -2.0); L.y = 2.6 + air;
     const m4 = new THREE.Matrix4().lookAt(C, L, camera.up), qB = new THREE.Quaternion().setFromRotationMatrix(m4);
-    camera.position.lerpVectors(E, C, bk); camera.quaternion.copy(TP.saved.q).slerp(qB, bk); camera.updateMatrixWorld(true);
+    const from = E.clone(); if (BK_SMOOTH && !fb && fpbWant()) { hands.visible = false; if (TP.bkO) from.add(TP.bkO); }   /* 不能改 E：畫完要還原成它，判定照它 */
+    camera.position.lerpVectors(from, C, bk); camera.quaternion.copy(TP.saved.q).slerp(qB, bk); camera.updateMatrixWorld(true);
     return true;
   }
   hands.visible = false; if (walk.hold) walk.hold.visible = false;

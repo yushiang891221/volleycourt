@@ -6,13 +6,14 @@
   const form = document.getElementById('room-form'), mode = document.getElementById('mode'), box = document.getElementById('room-opts');
   if (!form || !mode || !box) return;
   const v = { count: 2, fun: 'none', map: '', lv: 3, to: 25, bestOf: 1, view: 'free', speed: 0.7, tactics: 'roles' };
+  const PADDY_ON = /^(private-test\.|[0-9a-f]{8}\.)volleycourt-static\.pages\.dev$|^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // 12-24 水田先只在測試站和本機選得到（開放時跟 js/room-settings.js 一起改）
   const ROWS = [
     ['count', '每隊人數', [1, 2, 3, 4, 5, 6].map((n) => [n, `${n}v${n}`])],
     ['tactics', '6 人模式', [['roles', '跑位'], ['rotation', '輪轉']]],
     ['lv', 'AI 強度', [[5, '企聯'], [4, '校隊'], [3, '高手'], [1, '新手']]],
     ['to', '每局分數', [[15, '15 分'], [20, '20 分'], [25, '25 分']]],
     ['bestOf', '局數', [[1, '一局'], [3, '三戰兩勝'], [5, '五戰三勝']]],
-    ['map', '場地', [['', '室內'], ['beach', '沙灘'], ['snow', '雪地']]],   // 12-12 使用者：自訂房間一般模式可以選場地（娛樂模式一律室內，不顯示）
+    ['map', '場地', [['', '室內'], ['beach', '沙灘'], ['snow', '雪地'], ...(PADDY_ON ? [['paddy', '水田']] : [])]],   // 12-12 使用者：自訂房間一般模式可以選場地（娛樂模式一律室內，不顯示）
     ['view', '比賽視角', [['free', '自由'], ['first', '第一人稱'], ['third', '第三人稱']]],
   ];
   const FUN = [['none', '一般'], ['dark', '關燈'], ['cloth', '黑布'], ['items', '道具']];

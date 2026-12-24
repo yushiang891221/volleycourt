@@ -6,6 +6,7 @@ const TMAP_R = { x0: -3, x1: 11, z: 6.2 };   // 離網距離：對面 3 m ～ �
 const TMAP_COL = { free: '#1F6F6B', court: '#D3643A', far: 'rgba(8,14,24,.42)', line: 'rgba(255,255,255,.92)', mate: '#F2B705', me: '#FFFFFF', ball: '#FFF06A' };
 // 沙灘地圖（12-11 使用者：小地圖也要換成沙灘版）：外圍深一點的沙、場內淺沙、藍色織帶場線、三米線是挖出來的溝、網柱藍色；沙子有細細的顆粒
 const TMAP_SNOW = { free: '#E4EBF3', court: '#F4F7FB', far: 'rgba(20,32,52,.24)', line: '#2F6FD6', l3: 'rgba(90,110,140,.7)', post: '#1E62C8' };   // 聖誕雪地：白白的雪、藍色織帶
+const TMAP_PADDY = { free: '#8E7C5F', court: '#A5926F', far: 'rgba(30,20,8,.28)', line: '#F2D03A', l3: 'rgba(255,140,60,.8)', post: '#D5DADE' };   // 水田：泥水、黃色浮條
 const TMAP_BEACH = { free: '#DCCBA8', court: '#ECDDBE', far: 'rgba(40,28,10,.26)', line: '#2F6FD6', l3: 'rgba(92,66,32,.75)', post: '#1E62C8' };
 function tmapSand() {
   if (TMAP.sand) return TMAP.sand;
@@ -80,9 +81,9 @@ function tmapTick() {
   const X = (lz) => (-s * lz + TMAP_R.z) * k, Y = (lx) => (s * lx - TMAP_R.x0) * k;
   const toL = (dx, dz) => [dx * Math.cos(rot) - dz * Math.sin(rot), dx * Math.sin(rot) + dz * Math.cos(rot)];
   // 12-17 使用者「降熱度又提升 FPS」：地板、球場、沙紋、線、網子每次都一樣 → 畫一次存起來，之後每次貼上去（畫面一樣，少十幾次填色＋沙紋）
-  const beach = typeof MAPX !== 'undefined' && mapSoft(), C = beach ? (MAPX.kind === 'snow' ? TMAP_SNOW : TMAP_BEACH) : TMAP_COL;
+  const beach = typeof MAPX !== 'undefined' && mapSoft(), C = beach ? (MAPX.kind === 'snow' ? TMAP_SNOW : MAPX.kind === 'paddy' ? TMAP_PADDY : TMAP_BEACH) : TMAP_COL;
   const cl = X(4.5 * s) < X(-4.5 * s) ? X(4.5 * s) : X(-4.5 * s), cw = 9 * k, cloth = typeof FUN !== 'undefined' && FUN.mode === 'cloth';
-  const bk = [beach, s, cloth, w, h, pr, TMAP.cv.width, TMAP.cv.height].join();
+  const bk = [beach && MAPX.kind, s, cloth, w, h, pr, TMAP.cv.width, TMAP.cv.height].join();
   if (TMAP.bgK !== bk) {
     const bg = TMAP.bg || (TMAP.bg = document.createElement('canvas')); bg.width = TMAP.cv.width; bg.height = TMAP.cv.height;
     tmapBg(bg.getContext('2d'), { X, Y, k, s, pr, w, h, beach, C, cl, cw, cloth }); TMAP.bgK = bk;
