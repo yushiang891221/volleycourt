@@ -345,7 +345,7 @@ function vbTrailStart(b, q, kind) {
   const style = inkStyle(kind), col = style ? inkCol(vbTrailColor(q)) : vbTrailColor(q);   /* style：新樣式（11-z-trail-ink.js）；0＝這裡原本的光帶 */
   TRAIL.list.push({ b, col, style, pts: [{ p: vbTrailAt(b.m.position), t: now, s: 0 }], live: true, fade: 1, rate: 2, t0: now, glow: style ? inkMesh() : vbTrailMesh(), core: vbTrailMesh(true), halo: vbHaloSprite(col) });
   TRAIL.list[TRAIL.list.length - 1].halo.userData.ballMesh = b.m;
-  if (style) TRAIL.list[TRAIL.list.length - 1].halo.material.map = inkHaloTex();
+  if (style) TRAIL.list[TRAIL.list.length - 1].halo.material.map = inkHaloTex(style);
   { const T = TRAIL.list[TRAIL.list.length - 1]; vbXray(T.glow, 0.35); vbXray(T.core, 0.35); vbXray(T.halo, 1).material.map = vbHaloRingTex(); }   /* 光帶被擋住的那一段淡淡畫出來；光圈被擋住照樣整圈 */
   while (TRAIL.list.length > 12) vbTrailDrop(TRAIL.list[0]);
 }
